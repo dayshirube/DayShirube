@@ -1,8 +1,14 @@
 # DayShirube（デイシルベ）— AI 秘書と回す業務コックピット
 
-> 最終更新: 2026-12-06 / 版: [VERSION](VERSION) を見る
+> 最終更新: 2026-12-07 / 版: [VERSION](VERSION) を見る
 > [English](README.md) | 日本語
 > 変更履歴: [CHANGELOG.md](CHANGELOG.md)
+
+[DayShirube をダウンロード](https://dayshirube.com/ja/download.html) · [はじめかた](#1-はじめかた)
+
+![今日のゴール・作業中の時間枠・期限が近いタスクが並ぶ「今日」画面](app/guide/ja/images/today.png)
+
+**「今日」** を開くと、今日のゴール、いま取り組む作業、近づいている期限がひと目で分かります。
 
 ## 要約
 
@@ -44,6 +50,10 @@
    - **Mac（Apple シリコン・Intel）** — 署名・公証済みの DMG を開き、DayShirube を「アプリケーション」にドラッグして、そこから開きます。Python は同梱されています。
    - **Windows 11 x64（試験版）** — `DayShirube-Setup.exe` を開き、言語を選んで案内に沿って進めます。「DayShirube を開く」にチェックを入れたまま完了します。未署名の試験版のため、SmartScreen の警告が出たり、Windows のセキュリティ設定で実行が止まったりすることがあります。
 3. 画面の **「はじめに」** に沿って勤務時間や仕事の大枠を設定します。AI 接続は後回しにでき、ローカル利用ならアカウント登録も不要です。次回は Mac の「アプリケーション」か Windows のスタートメニューから開けます。
+
+![表示言語を選んでセットアップを始める「DayShirube へようこそ」画面](app/guide/ja/images/start.png)
+
+最初の画面で表示言語を選びます。チャットの返答と音声入力にも同じ言語が使われます。
 
 [インストールと初回セットアップ](docs/commands.md#インストールと初回セットアップ)に、Mac の `DayShirube.command`、Windows の ZIP・WSL で始める方法もあります。Linux の試験利用では、本体フォルダで `python3 tools/first_run.py` を実行します。Claude Code で設定する場合は、本体フォルダで起動して `/setup` と入力します。以後、Claude Code は**ワークスペースで**起動します。2台目で同じデータを使う場合は [PC 間の同期](docs/commands.md#pc-間の同期2台以上で使う) を見てください。
 
@@ -148,6 +158,10 @@ flowchart TD
 ## 4. 画面の一覧
 
 サーバーを起動して `http://localhost:8765/` を開きます。詳しくは [docs/screens.md](docs/screens.md) を見ます。
+
+![未着手・進行中・待ち・完了の4列にタスクが並ぶボード](app/guide/ja/images/board.png)
+
+**「ボード」** では、タスクの状態・期限・次の一手をまとめて確認できます。
 
 | 目的 | 画面 | ひとことで |
 |---|---|---|
