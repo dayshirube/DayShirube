@@ -24,15 +24,13 @@ DayShirube keeps the app (this repository) separate from your data (a *workspace
 | Local only | Free | None, or your own Claude Code / Codex / Antigravity subscription | Not needed |
 | DayShirube AI / Cloud | Paid plan with a free trial (opening soon) | No AI subscription needed; use it from your phone | Created from Settings → Account |
 
-1. Clone this repository, e.g. `git clone https://github.com/dayshirube/DayShirube.git ~/projects/dayshirube`.
-2. Start it:
-   - **macOS**: double-click `DayShirube.command`. It creates a workspace at `~/DayShirube` and opens the setup screen. If macOS blocks it the first time, allow it in System Settings → Privacy & Security.
-   - **Linux** (experimental): run `python3 tools/first_run.py` in this folder.
-   - **Windows 11 x64**: run `DayShirube-Setup.exe` and follow the installer. See [Start on Windows](docs/commands.md#windows-単体で始める) for the ZIP option or [WSL](docs/commands.md#windows-で始めるwsl) for WSL setup.
-   - **With Claude Code**: run `claude` in this folder and type `/setup`. It asks about your working hours, recurring meetings, projects and people, then creates the workspace.
-3. From then on, use the screen at `http://localhost:8765/`, or start your AI agent **in the workspace folder**.
+1. Download the app from the [official download page](https://dayshirube.com/download.html) or [GitHub Releases](https://github.com/dayshirube/DayShirube/releases).
+2. Install and open DayShirube.
+   - **Mac (Apple silicon and Intel)** — Open the signed and notarized DMG, drag DayShirube to Applications, then open it from Applications. Python is bundled.
+   - **Windows 11 x64 (preview)** — Run `DayShirube-Setup.exe`, choose a language and follow the installer. Leave “Open DayShirube” checked and select “Finish”. The preview is unsigned, so SmartScreen may warn or Windows security settings may block it.
+3. Follow **Getting started** to set up your work hours and projects. You can skip connecting AI and start using DayShirube locally without an account. To reopen the app, use Applications on Mac or the Start menu on Windows.
 
-A signed and notarized macOS app (DMG) will be published on the Releases page.
+For other ways to start, see the [installation and command guide (Japanese)](docs/commands.md#インストールと初回セットアップ), including the Windows ZIP and WSL options. When running from source, clone this repository and use `DayShirube.command` on Mac or `python3 tools/first_run.py` on experimental Linux. You can also run `claude` in the repository and type `/setup` for guided workspace setup.
 
 Requirements when running from source: Python 3.10+ and Git. Node.js is only needed for development.
 

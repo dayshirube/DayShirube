@@ -37,20 +37,15 @@
 | 使い方 | 料金 | AI | アカウント |
 |---|---|---|---|
 | ローカルだけで使う | 無料 | なしか、自分の契約（Claude Code・Codex・Antigravity） | 不要 |
-| DayShirube AI・Cloud を使う | 有料プラン（無料枠あり） | AI を契約しなくてよい・スマホから使える | 画面の「設定 → アカウント」で作る（[DayShirube Cloud でつなぐ](docs/commands.md#dayshirube-cloud-でつなぐおすすめ)） |
+| DayShirube AI・Cloud を使う | 有料プラン（無料枠は近日公開） | AI を契約しなくてよい・スマホから使える | 画面の「設定 → アカウント」で作る（[DayShirube Cloud でつなぐ](docs/commands.md#dayshirube-cloud-でつなぐおすすめ)） |
 
-どちらも下の手順で入れてから、画面の「はじめに」で選びます。あとから切り替えられます。
+1. [公式ダウンロードページ](https://dayshirube.com/ja/download.html)または [GitHub Releases](https://github.com/dayshirube/DayShirube/releases) からアプリを入手します。
+2. OS に合ったアプリをインストールして開きます。
+   - **Mac（Apple シリコン・Intel）** — 署名・公証済みの DMG を開き、DayShirube を「アプリケーション」にドラッグして、そこから開きます。Python は同梱されています。
+   - **Windows 11 x64（試験版）** — `DayShirube-Setup.exe` を開き、言語を選んで案内に沿って進めます。「DayShirube を開く」にチェックを入れたまま完了します。未署名の試験版のため、SmartScreen の警告が出たり、Windows のセキュリティ設定で実行が止まったりすることがあります。
+3. 画面の **「はじめに」** に沿って勤務時間や仕事の大枠を設定します。AI 接続は後回しにでき、ローカル利用ならアカウント登録も不要です。次回は Mac の「アプリケーション」か Windows のスタートメニューから開けます。
 
-1. このリポジトリ（配布 ZIP なら展開したフォルダ）を置きます（例: `~/projects/bridge`）。
-2. 始め方を選びます。
-   - **Mac アプリ**: `DayShirube-<版>.dmg` を開き、DayShirube をアプリケーションに入れて開きます。Python も不要で、「はじめに」が開きます（[Mac のアプリ](docs/release.md)）。
-   - **AI なし（Mac・ZIP）**: `DayShirube.command` をダブルクリックします。ワークスペース（`~/DayShirube`）ができて画面の「はじめに」が開くので、上から順に入力します（[docs/commands.md](docs/commands.md) の「ダブルクリックで始める」）。AI はあとからつなげます。初回に macOS に止められたら「システム設定」→「プライバシーとセキュリティ」→「このまま開く」。
-   - **Windows アプリ**: Windows 11 x64 用の `DayShirube-Setup.exe` を実行し、案内に沿ってインストールします。ZIP で試す方法もあります。[Windows 単体で始める](docs/commands.md#windows-単体で始める)
-   - **Windows（WSL）**: Ubuntu の WSL でワークスペースを作り、Windows のデスクトップから「Bridge」を開きます。AI はあとからつなげます。手順は [Windows で始める](docs/commands.md#windows-で始めるwsl) を見てください。
-   - **AI あり**: ここで Claude Code を起動し、`/setup` と入力します。勤務時間・固定会議・大枠・メンバーを聞かれるので答えると、ワークスペース（例: `~/projects/personal`）ができます。
-3. 以後は画面か、**ワークスペースで**起動した Claude Code で使います。
-4. 画面は `http://localhost:8765/` です。毎回開くなら自動起動を一度だけ登録します（[docs/commands.md](docs/commands.md) の「編集モードのサーバー」。WSL・Mac とも。登録しない Mac では `DayShirube.command` か、ワークスペースの「Bridge.command」をダブルクリック）。
-5. 2台目の PC で同じデータを使うなら、新しく作らずに `/setup` で「2台目」と伝えます（[docs/commands.md](docs/commands.md) の「PC 間の同期」）。
+[インストールと初回セットアップ](docs/commands.md#インストールと初回セットアップ)に、Mac の `DayShirube.command`、Windows の ZIP・WSL で始める方法もあります。Linux の試験利用では、本体フォルダで `python3 tools/first_run.py` を実行します。Claude Code で設定する場合は、本体フォルダで起動して `/setup` と入力します。以後、Claude Code は**ワークスペースで**起動します。2台目で同じデータを使う場合は [PC 間の同期](docs/commands.md#pc-間の同期2台以上で使う) を見てください。
 
 ```bash
 cd ~/projects/bridge && claude      # 初回だけ: /setup
