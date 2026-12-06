@@ -75,6 +75,13 @@ class AccountTest(unittest.TestCase):
                 self.assertEqual(call.args, ("https://cloud.example/api/ai/usage",))
                 self.assertEqual(call.kwargs["token"], "t" * 40)
 
+    def test_trial_closed_before_launch(self):
+        self.link()
+        closed = {"open": False, "limit_microusd": 0, "remaining_microusd": 0, "reserved_microusd": 0,
+                  "expires_at": None, "days": 7, "groups": {}}
+        with patch.object(cloud_link, "_get", return_value=closed):
+            self.assertEqual(account.trial_usage(self.ws), {"state": "closed"})
+
     def test_trial_old_gateway_denial_and_failure(self):
         self.link()
         for status, reason, expected in ((401, "invalid_pc_key", "key_invalid"), (401, "ログインしてください", "unavailable"),

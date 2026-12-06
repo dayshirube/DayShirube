@@ -1,0 +1,1 @@
+- 公開に向けて README を英語にし（日本語は README.ja.md）、SECURITY.md（脆弱性の非公開の報告先）と CONTRIBUTING.md（Issue・PR の受け方）を追加。

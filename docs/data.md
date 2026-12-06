@@ -125,7 +125,7 @@ Windows で選んだ通知音の名前は `preferences.notify_sound_windows` に
 
 AI・AI ＋ Cloud の契約付与分と単発購入分は Cloud の Azure Table `Subscriptions` に利用者ID単位で保存します。契約期間、残高、利用予約、入金ごとの記録を持ちます。PC は `/me` から現在の残高を読み取ります。
 
-招待βの試用枠は、Cloud の Azure Table `AiTrialUsage` に利用者ID単位で記録します。PCを増やしても残枠と期限は共通です。要求ごとに予約額と状態を保存し、完了時に用途ごとの回数・入出力トークン・推定原価を更新します。
+無料枠（試用枠）は、Cloud の Azure Table `AiTrialUsage` に利用者ID単位で記録します。Cloud の設定で1人の枠を 0 にすると無料枠を閉じ、残高の行を作らずに止めます（`/api/ai/usage` は `open: false`）。PCを増やしても残枠と期限は共通です。要求ごとに予約額と状態を保存し、完了時に用途ごとの回数・入出力トークン・推定原価を更新します。
 
 DayShirube Cloud の PC 用の鍵は、秘密の保管庫の `dayshirube-cloud` に入口の URL、PC の識別子、有効期限と一緒に保管します。クラウド入口のテーブルには利用者名・識別子・期限があり、クラウド入口での取り消しはその登録を削除します。
 

@@ -50,7 +50,8 @@ function trialUsageCard() {
   if (!request) return "";
   const trial = request.data;
   const messages = { unlinked: "アカウントをつないでください。", unavailable: "試用枠を取得できません。",
-    key_invalid: "設定のアカウントから、このPCをつなぎ直してください。", not_invited: "このアカウントはDayShirube AIの招待対象外です。" };
+    key_invalid: "設定のアカウントから、このPCをつなぎ直してください。", not_invited: "このアカウントはDayShirube AIの招待対象外です。",
+    closed: "DayShirube AI の無料枠は準備中です。始まると、ここに残りが表示されます。" };
   let content = tr("読み込み中…");
   if (trial?.state === "ready" || trial?.state === "expired") {
     const pct = trial.remaining_pct;
@@ -70,7 +71,7 @@ function trialUsageCard() {
     content = `<p>${tr("無料試用にはデータ送信への同意が必要です。")}</p>
       <a class="btn" href="${esc(trial.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>`;
   } else if (trial) content = tr(messages[trial.state] || "試用枠を取得できません。");
-  return `<section class="panel reveal" data-trial-usage><div class="panel-head"><h2>${I.spark}${tr("招待アカウントの試用枠")}</h2></div>
+  return `<section class="panel reveal" data-trial-usage><div class="panel-head"><h2>${I.spark}${tr("DayShirube AI の無料枠")}</h2></div>
     <div class="set-block" aria-live="polite">${content}</div></section>`;
 }
 

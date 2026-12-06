@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-REPO = "dayshirube/bridge"
+REPO = "dayshirube/DayShirube"
 BUNDLE_ID = "com.dayshirube.app"
 APP_NAME = "DayShirube.app"
 VERSION_TAG = re.compile(r"v?((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))", re.ASCII)

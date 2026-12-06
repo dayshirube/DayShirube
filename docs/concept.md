@@ -12,7 +12,7 @@
 | 原則 | **正はファイル、手を動かすのは Claude、画面は見る窓**（軽い操作と Claude を呼ぶ入口も兼ねる） |
 
 - 機能を足すときは、「どの層に入るか」「どの目的のためか」をこの資料で確かめます。
-- 使い方の入口は [README.md](../README.md)（詳細は [screens.md](screens.md)・[data.md](data.md)・[commands.md](commands.md)）、Claude 向けの共通ルールは [rules/BRIDGE.md](../rules/BRIDGE.md) です。
+- 使い方の入口は [README.ja.md](../README.ja.md)（詳細は [screens.md](screens.md)・[data.md](data.md)・[commands.md](commands.md)）、Claude 向けの共通ルールは [rules/BRIDGE.md](../rules/BRIDGE.md) です。
 
 ## 1. 全体像（4つの層）
 
@@ -132,7 +132,7 @@ flowchart TD
 
 ## 関連資料
 
-- [README.md](../README.md)（使い方）
+- [README.ja.md](../README.ja.md)（使い方）
 - [rules/BRIDGE.md](../rules/BRIDGE.md)（Claude 向けの共通ルール）
 - [folder-standard.md](folder-standard.md)（作業フォルダの標準）
 - [agents.md](agents.md)（いろいろな AI とつなぐ）

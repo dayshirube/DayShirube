@@ -108,6 +108,10 @@ def ask_ai(conf: dict, operation: str, prompt: str, *, request_id: str | None = 
                 raise RuntimeError("DayShirube AIの試用期間が終了しました。") from None
             if exc.code == 429 and reason == "quota_exceeded":
                 raise RuntimeError("この依頼に必要なDayShirube AIの試用枠が足りません。") from None
+            if exc.code == 429 and reason == "trial_not_open":
+                raise RuntimeError("DayShirube AI の無料枠は準備中です。始まるまでお待ちください。") from None
+            if exc.code == 429 and reason == "trial_daily_limit":
+                raise RuntimeError("今日は無料枠の受付が混み合っているため止めています。明日またお使いください（有料プランはこのまま使えます）。") from None
             if exc.code == 400 and reason == "invalid_operation":
                 if operation == "agent_step_fast":
                     raise RuntimeError("この Cloud では高速を使えません。速度を標準に切り替えて送信してください。") from None

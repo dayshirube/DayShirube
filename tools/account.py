@@ -63,6 +63,8 @@ def trial_usage(ws: Path) -> dict:
         return {"state": "unlinked"}
     try:
         data = cloud_link.ai_usage(conf)
+        if data.get("open") is False:   # 入口が無料枠を閉じている（公開前など）
+            return {"state": "closed"}
         limit, left, reserved, days = (data[k] for k in ("limit_microusd", "remaining_microusd", "reserved_microusd", "days"))
         expires = data["expires_at"]
         if not all(type(n) is int and n >= 0 for n in (limit, left, reserved, days)) or left > limit:

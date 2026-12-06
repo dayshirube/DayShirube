@@ -44,6 +44,7 @@ class CloudLinkTest(unittest.TestCase):
 
     def test_ai_expiry_and_lack_of_funds_explain_the_rejection(self):
         for code, message in (("trial_expired", "試用期間"), ("quota_exceeded", "試用枠が足りません"),
+                              ("trial_daily_limit", "明日またお使いください"), ("trial_not_open", "無料枠は準備中です"),
                               ("paid_allowance_exceeded", "プランと利用状況")):
             error = urllib.error.HTTPError(self.url, 429, "", {}, io.BytesIO(json.dumps({"error": code}).encode()))
             with self.subTest(code=code), patch.object(cloud_link, "_post", side_effect=error), self.assertRaisesRegex(RuntimeError, message):

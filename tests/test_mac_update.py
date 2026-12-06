@@ -30,7 +30,7 @@ class MacUpdateTest(unittest.TestCase):
         ]}
         result = mac_update.release_from_payload(payload, "1.7.3")
         self.assertEqual(result, self.update)
-        self.assertEqual(result.url, "https://github.com/dayshirube/bridge/releases/download/v1.8.0/DayShirube-1.8.0.dmg")
+        self.assertEqual(result.url, "https://github.com/dayshirube/DayShirube/releases/download/v1.8.0/DayShirube-1.8.0.dmg")
         self.assertIsNone(mac_update.release_from_payload(payload, "1.8.0"))
         self.assertIsNone(mac_update.release_from_payload({**payload, "prerelease": True}, "1.7.3"))
         self.assertIsNone(mac_update.release_from_payload({**payload, "tag_name": "../v1.8.0"}, "1.7.3"))
