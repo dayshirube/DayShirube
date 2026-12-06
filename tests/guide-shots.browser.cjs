@@ -75,8 +75,8 @@ tasks:
   - id: 00000000-0000-4000-8000-000000000001
     start: "20:00"
     end: "20:30"
-    title: 夜の読書
-    task: null
+    title: トップページの構成を決める
+    task: WEB-1
 `);
   w(`data/daily/${day(0)}.md`, `# ${day(0)}(${WDJ})
 

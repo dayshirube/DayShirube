@@ -146,7 +146,7 @@
 .ds-modal > div { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; color: var(--ink); background: var(--surface); border-radius: 22px; padding: 22px; box-shadow: var(--shadow-lg); display: grid; gap: 14px; }
 .ds-modal h3 { margin: 0; font-size: calc(16px * var(--fs, 1)); }
 .ds-modal p { margin: 0; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); white-space: pre-wrap; }
-.ds-modal .ds-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.ds-modal .ds-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 /* 一覧（左）と中身（右）・欄 */
 .ds-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }

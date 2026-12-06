@@ -940,6 +940,8 @@ const UI_MESSAGES_EN = {
   "このタスクの作業フォルダでチャットを開き、次の一手・再開メモを渡して始める": "Open a chat in this task's folder with its next action and resume notes",
   "このタスクの作業フォルダでチャットを開き、次の一手・再開メモ・リンクを渡して始める": "Open a chat in this task's folder with its next action, resume notes, and links",
   "作業開始": "Start work",
+  "保存して作業開始": "Save and start work",
+  "作業を開始するタスクを選んでください": "Choose a task to start work",
   "週報と KPT": "Weekly report & KPT",
   "（未実施）": " (pending)",
   "ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る": "Open a workspace chat and run /weekly to draft the report and reflect with KPT",

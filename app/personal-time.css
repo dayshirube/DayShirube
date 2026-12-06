@@ -27,6 +27,7 @@
 .pt-stat:hover, .pt-stat:active { transform: none; box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring); }
 .pt-stat .stat-value { font-size: calc(28px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
 .pt-stat-sub { margin-top: 2px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-stat-action { margin-top: 8px; }
 
 /* 2列 */
 .pt-grid { align-items: start; }

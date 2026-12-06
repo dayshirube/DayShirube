@@ -50,19 +50,22 @@ function nowState() {
 }
 const hmStr = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const minsStr = uiMinutes;
+const canStartWork = (task) => SERVED && task && !["done", "dropped"].includes(task.status);
+function workStartButton(task) {
+  return `<button type="button" class="btn sm primary" data-start-work="${esc(task.id)}" title="${tr("このタスクの作業フォルダでチャットを開き、次の一手・再開メモを渡して始める")}">${I.target}${tr("作業開始")}</button>`;
+}
 function nowPanel() {
   if (!isWork(TODAY) && !D.daily?.[iso(TODAY)]) return "";
   const S = nowState(), { cur, next, now, plan } = S;
   const morningDone = /朝の確認[:：]\s*済/.test(plan?.meta || "");
   const reviewDone = !!plan?.review;
-  const live = (t) => t && !["done", "dropped"].includes(t.status);
   const label = (b) => esc(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""));
   const icon = (k) => ({ meeting: I.cal, comm: I.note, focus: I.target, review: I.log, weekly: I.note, lunch: I.moon }[k] || I.clock);
   const acts = [];
   if (SERVED && !morningDone && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
   if (cur && SERVED) {
     if (cur.kind === "meeting") acts.push(`<button class="btn sm primary" data-now-memo title="${tr("メモ帳を開き、この会議の枠で新しいメモを書く（あとで /memo で議事録に）")}">${I.note}${tr("会議メモを書く")}</button>`);
-    else if (live(cur.task)) acts.push(`<button class="btn sm primary" data-start-work="${esc(cur.task.id)}" title="${tr("このタスクの作業フォルダでチャットを開き、次の一手・再開メモを渡して始める")}">${I.target}${tr("作業開始")}</button>`);
+    else if (canStartWork(cur.task)) acts.push(workStartButton(cur.task));
   }
   // 週報と KPT: 枠の時間になったら出し、KPT を書くまで（枠を過ぎても）出し続ける
   const wb = S.bl.find((b) => b.kind === "weekly");

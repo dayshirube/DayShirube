@@ -280,6 +280,7 @@
   // onChange(入力欄, 枠): 入力欄の change で呼ぶ。他の欄の有効・無効や値を連動させる。
   // onSave(値): 決定で呼ぶ（async でよい）。終わるまで枠を開いたままボタンを止め、失敗（throw）したらそのエラーを出して書き直してもらう。
   //   成功したら閉じて、onSave の戻り値（undefined なら値）を返す
+  // saveAnd: { label, disabled, onSave } は同じ入力チェックと保存中の制御を使う追加の確定操作。
   // 戻り値は Promise<値の object か null（キャンセル）>。Enter で決定（textarea の中は改行。⌘/Ctrl+Enter で決定）
   function dialog(o) {
     let saving = false;
@@ -287,7 +288,7 @@
       const err = m.el.querySelector(".ds-error"); err.textContent = msg; err.hidden = false;
       if (input) { const g = input.closest("details"); if (g) g.open = true; input.focus(); }
     };
-    const submit = async () => {
+    const submit = async (onSave = o.onSave) => {
       if (saving) return;
       const v = values(m.el);
       const miss = flat(o.fields).find((f) => {
@@ -298,8 +299,8 @@
       const msg = miss ? t("{0}を入力してください", { 0: miss.label || miss.name })
         : bad ? `${bad.closest(".ds-field")?.querySelector("span")?.textContent.replace(/\s*\*$/, "") || bad.name}: ${bad.validationMessage}` : o.validate?.(v);
       if (msg) return show(msg, miss ? m.el.querySelector(`[name="${CSS.escape(miss.name)}"]`) : bad);
-      if (!o.onSave) return m.done(v);
-      run(() => o.onSave(v), v);
+      if (!onSave) return m.done(v);
+      run(() => onSave(v), v);
     };
     // 保存・別の操作を、終わるまで枠を開いたまま動かす。失敗したらエラーを出して開いたまま
     const run = async (fn, v) => {
@@ -319,12 +320,18 @@
     };
     const m = modal(`<h3>${esc(o.title || "")}</h3>${o.body ? `<p>${esc(o.body)}</p>` : ""}${o.fields?.length ? fields(o.fields, o.values) : ""}
       <p class="ds-error" role="alert"${o.error ? "" : " hidden"}>${esc(o.error || "")}</p>
-      <div class="ds-actions">${o.more ? `<button type="button" class="ds-btn${o.more.danger ? " danger" : ""}" data-r="more">${esc(o.more.label)}</button><span class="ds-spacer"></span>` : ""}<button type="button" class="ds-btn" data-r="0">${esc(t("キャンセル"))}</button><button type="button" class="ds-btn ${o.danger ? "danger" : "primary"}" data-r="1">${esc(o.ok || "OK")}</button></div>`,
+      <div class="ds-actions">${o.more ? `<button type="button" class="ds-btn${o.more.danger ? " danger" : ""}" data-r="more">${esc(o.more.label)}</button><span class="ds-spacer"></span>` : ""}<button type="button" class="ds-btn" data-r="0">${esc(t("キャンセル"))}</button><button type="button" class="ds-btn ${o.danger ? "danger" : "primary"}" data-r="1">${esc(o.ok || "OK")}</button>${o.saveAnd ? `<button type="button" class="ds-btn" data-r="save-and"${o.saveAnd.disabled ? " disabled" : ""}>${esc(o.saveAnd.label)}</button>` : ""}</div>`,
       { label: o.title, busy: () => saving, onKey: (e) => {
         const tag = e.target.tagName;
         if (e.key === "Enter" && !e.isComposing && tag !== "BUTTON" && (tag !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
       } });
-    m.el.addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (!b) return; b.dataset.r === "1" ? submit() : b.dataset.r === "more" ? more() : m.done(null); });
+    m.el.addEventListener("click", (e) => {
+      const action = e.target.closest("[data-r]")?.dataset.r;
+      if (action === "1") submit();
+      if (action === "save-and") submit(o.saveAnd.onSave);
+      if (action === "more") more();
+      if (action === "0") m.done(null);
+    });
     if (o.onChange) m.el.addEventListener("change", (e) => { if (e.target.name) o.onChange(e.target, m.el); });
     if (o.wide) m.el.classList.add("wide");
     const first = (o.focus && m.el.querySelector(`[name="${CSS.escape(o.focus)}"]`)) || m.el.querySelector("[name]:not(:disabled)") || m.el.querySelector('[data-r="1"]');

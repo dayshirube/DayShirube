@@ -1,6 +1,7 @@
 # パック（職種や仕事ごとの機能のまとまり）
 
 > 最終更新: 2026-12-07
+> 変更履歴: 2026-12-07 共通ダイアログに入力を検証する追加の確定操作を追加
 > 変更履歴: 2026-12-07 共通ダイアログの入力欄を連動させる onChange を追加
 > 変更履歴: 2026-12-05 版の履歴（CHANGELOG.md）・派生の木・派生の公開範囲（sharing）を追記
 > 変更履歴: 2026-12-05 公式パックの値の派生と customize・overrides.yaml を追記
@@ -380,6 +381,7 @@ const v = await DSUI.dialog({ title: "本を足す", ok: "足す", fields: [   /
 // more に confirm（確かめる文）と onMore: async (値) => … を渡すと、確かめてから onSave と同じく終わるまで待つ（「削除」の失敗も枠の中に出す）
 // onChange(入力欄, 枠) は入力欄の change で呼ぶ。他の欄の値や disabled を更新できる。保存時は有効な欄の必須条件を確認する。
 // onSave: async (値) => …  決定で保存まで待つ。失敗（throw）したら枠を開いたままエラーを出す。成功で閉じて onSave の戻り値を返す（保存中は Esc・外を押しても閉じない）
+// saveAnd: { label, disabled, onSave } は追加の確定操作。通常の保存と同じ入力チェックを通してから onSave を呼ぶ。
 // error: 開いたときから出すエラー（保存に失敗して開き直すとき、values に書いた値を渡す）。more: { label, danger } 左に置く別の操作（「消す」など）。押すと確かめずに { ...値, $more: true }
 const key = await DSUI.ask({ title: "チケット番号", label: "番号", value: "PROJ-1", singleLine: true });   // 1つだけ書いてもらう（本体の ask() と同じ形）。キャンセルは null
 el.innerHTML = DSUI.stepper({ value: 5, min: 1, max: 120, unit: "分前", data: { prefNum: "x" } });   // 数を増減する欄（− 値 ＋）。ブラウザの数の欄の代わり。押し終わってから change を1回

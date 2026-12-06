@@ -203,19 +203,20 @@ function personalStats(day, { work, plans, free, freeAll }) {
   const longest = [...free].sort((a, b) => (b.e - b.s) - (a.e - a.s))[0];
   const blocks = [...work.map((b) => ({ ...b, title: tr("勤務") })), ...plans].sort((a, b) => a.s - b.s);
   const current = blocks.find((b) => b.s <= now && now < b.e);
+  const task = BY_ID[firstTaskId(current?.task)];
   const next = blocks.find((b) => b.s >= Math.max(now, 0));
   const tasks = personalTasks();
   const overdue = tasks.filter((t) => t.dueD && t.dueD < TODAY).length;
   const soon = tasks.filter((t) => t.dueD && t.dueD >= TODAY && (t.dueD - TODAY) / 864e5 <= 7).length;
   const event = personalNextEvent();
   const days = event ? Math.round((event.d - TODAY) / 864e5) : null;
-  const stat = (icon, label, value, sub, cls = "") => `<div class="stat pt-stat ${cls}">
-    <div class="stat-label">${icon}${label}</div><div class="stat-value">${value}</div><div class="pt-stat-sub">${sub}</div></div>`;
+  const stat = (icon, label, value, sub, cls = "", action = "") => `<div class="stat pt-stat ${cls}">
+    <div class="stat-label">${icon}${label}</div><div class="stat-value">${value}</div><div class="pt-stat-sub">${sub}</div>${action ? `<div class="pt-stat-action">${action}</div>` : ""}</div>`;
   return `<section class="stats pt-stats" data-pt-part="stats">
     ${stat(I.clock, isToday ? tr("残りの空き時間") : tr("この日の空き時間"), minsStr(total),
       longest ? tr("いちばん長い枠 {time}", { time: timeSpan(longest) }) : tr("空きはありません"), "is-accent")}
     ${stat(I.cal, current ? tr("今の予定") : tr("次の予定"), current ? `${tr("〜")}${personalClock(current.e)}` : next ? personalClock(next.s) : tr("なし"),
-      current ? esc(current.title) : next ? esc(next.title) : isToday ? tr("このあとの予定はありません") : tr("予定はありません"))}
+      current ? esc(current.title) : next ? esc(next.title) : isToday ? tr("このあとの予定はありません") : tr("予定はありません"), "", canStartWork(task) ? workStartButton(task) : "")}
     ${stat(I.target, tr("自分のタスク"), personalProjects().length ? `${tasks.length}<small>${tr("件")}</small>` : "—",
       !personalProjects().length ? tr("大枠に area: personal を付けると数えます")
         : overdue ? tr("期限超過 {count}件", { count: overdue }) : soon ? tr("1週間以内が期限 {count}件", { count: soon }) : tr("期限の近いものはありません"),
@@ -354,7 +355,7 @@ function updatePersonalTime() {
   const previousMinute = personalScrollMinute(viewport, day);
   const listOpen = $(".personal-list-details", body).open;
   const selector = focused.closest(".personal-timeline-panel") ? ".personal-timeline-panel" : focused.closest(".personal-list-details") ? ".personal-list-details" : "#personal-time-body";
-  const buttons = ["data-personal-add", "data-personal-edit", "data-personal-retry", "data-open-task"];
+  const buttons = ["data-personal-add", "data-personal-edit", "data-personal-retry", "data-open-task", "data-start-work"];
   const attr = body.contains(focused) && buttons.find((key) => focused.hasAttribute(key));
   const value = attr && focused.getAttribute(attr);
   const previous = PT_PARTS;
@@ -382,6 +383,7 @@ async function personalEventDialog(day, original, slot) {
   const start = original?.start || fmtHM(slot.s);
   const end = original?.end || fmtHM(slot.title ? slot.e : Math.min(slot.s + 30, slot.e));
   const tasks = TASKS.filter((task) => isActive(task) || task.id === original?.task).sort(sortTasks);
+  const canStart = tasks.some(canStartWork);
   const taskOptions = [{ value: "", label: tr("なし") },
     ...tasks.map((task) => ({ value: task.id, label: `${task.project.name} ・ ${task.title}` }))];
   if (original?.task && !BY_ID[original.task]) taskOptions.push({ value: original.task });
@@ -391,9 +393,9 @@ async function personalEventDialog(day, original, slot) {
     const end = fields.midnight ? "24:00" : fields.end;
     const result = await api("/api/personal-schedule", { action, date, id, previous: original, start, end, title, task: task || null });
     D.personal_schedule = result.schedule;
-    return action;
+    return { action };
   };
-  const action = await DSUI.dialog({
+  const result = await DSUI.dialog({
     title: tr(original ? "自分時間の予定を編集" : "自分時間に予定を入れる"),
     body: slot ? `${date} ・ ${timeSpan(slot)}` : date,
     ok: tr("保存"),
@@ -411,6 +413,8 @@ async function personalEventDialog(day, original, slot) {
       if (control.name === "task") {
         const title = $('[name="title"]', dialog);
         const task = BY_ID[control.value];
+        const startButton = $('[data-r="save-and"]', dialog);
+        if (startButton) startButton.disabled = !canStartWork(task);
         if (!title.value.trim() && task) title.value = task.title.slice(0, 120);
       }
     },
@@ -426,13 +430,27 @@ async function personalEventDialog(day, original, slot) {
       }
     },
     onSave: (fields) => save("save", fields),
+    saveAnd: canStart ? {
+      label: tr("保存して作業開始"),
+      disabled: !canStartWork(BY_ID[original?.task]),
+      async onSave(fields) {
+        if (!canStartWork(BY_ID[fields.task])) throw new Error(tr("作業を開始するタスクを選んでください"));
+        await save("save", fields);
+        return { action: "save", task: fields.task };
+      },
+    } : null,
     more: original ? {
       label: tr("削除"), danger: true, confirm: tr("「{0}」を削除しますか？", { 0: original.title }),
     } : null,
     onMore: () => save("delete"),
   });
-  if (!action) return;
+  if (!result) return;
+  const { action, task } = result;
   updatePersonalTime();
+  if (task) {
+    startWork(task);
+    return;
+  }
   (action === "save" && $(`[data-personal-edit="${id}"]`) || $(".today-view-switch .on"))?.focus({ preventScroll: true });
   DSUI.toast(action === "delete" ? tr("予定を削除しました") : tr("予定を保存しました"));
 }

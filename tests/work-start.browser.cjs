@@ -36,6 +36,14 @@ async function waitForServer(origin, server) {
     fs.mkdirSync(testHome);
     const misc = path.join(ws, "data/projects/misc.yaml");
     fs.writeFileSync(misc, fs.readFileSync(misc, "utf8").replace("tasks: []", "tasks:\n  - id: MISC-1\n    title: 書類を出す\n    status: todo\n    priority: mid\n    next_action: 書類を集める\n    last_touched: 2026-12-01\n    log: []"));
+    const schedule = path.join(ws, "data/personal_schedule.yaml");
+    fs.writeFileSync(schedule, `2026-12-06:
+  - id: 00000000-0000-4000-8000-000000000001
+    start: "20:00"
+    end: "20:30"
+    title: 書類の準備
+    task: MISC-1
+`);
     const profile = path.join(ws, "data/profile.yaml");
     fs.writeFileSync(profile, fs.readFileSync(profile, "utf8").replace("pack_welcome: true", "pack_welcome: false"));
     const port = await availablePort();
@@ -53,14 +61,15 @@ async function waitForServer(origin, server) {
     page.on("pageerror", e => errors.push(e.stack || e.message));
     page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
 
-    await page.goto(origin + "/#/today");
+    const today = origin + "/?today=2026-12-06&now=20:05#/today";
+    await page.goto(today);
     await page.waitForFunction(() => typeof BY_ID !== "undefined" && BY_ID["MISC-1"]);
     let saved = 0;
     await page.route("**/api/task", async (route) => { await delay(3000); saved++; return route.continue(); });   // 遅い保存
     let message = "";
     page.on("request", (r) => { if (r.url().endsWith("/api/chat") && r.method() === "POST") message = r.postDataJSON()?.message || message; });
     const t0 = Date.now();
-    await page.evaluate(() => { startWork("MISC-1"); });
+    await page.locator('.pt-stats [data-start-work="MISC-1"]').click();
     await page.waitForFunction(() => location.hash === "#/chat", null, {timeout: 2000});
     assert.ok(Date.now() - t0 < 2000, "保存を待たずにチャットへ移る: " + (Date.now() - t0) + "ms");
     assert.equal(saved, 0, "移った時点では保存はまだ");
@@ -68,8 +77,30 @@ async function waitForServer(origin, server) {
     assert.match(fs.readFileSync(misc, "utf8"), /status: doing/, "保存は後から終わる");
     await page.waitForFunction(() => BY_ID["MISC-1"].status === "doing");
     assert.match(message, /MISC-1「書類を出す」[\s\S]*状態: 進行中/, "最初の依頼は進行中として送る");
-    assert.deepEqual(errors.filter((e) => !/status of 400/.test(e)), [], "試験の環境で AI を動かせない（400）ほかにエラーが無い");
-    console.log("作業開始: 遅い保存を待たずにチャットへ移り、進行中への保存が後から反映されるのを確認");
+    await page.goto(today);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.locator(".personal-timeline [data-personal-edit]").click();
+    const editor = page.getByRole("dialog", { name: "自分時間の予定を編集" });
+    const start = editor.getByRole("button", { name: "保存して作業開始" });
+    assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await editor.locator('[name="task"]').selectOption("");
+    assert.equal(await start.isDisabled(), true);
+    await editor.locator('[name="title"]').fill("書類の用意");
+    await editor.locator('[name="task"]').selectOption("MISC-1");
+    assert.equal(await start.isEnabled(), true);
+    await page.route("**/api/personal-schedule", route => route.fulfill({
+      status: 500, json: { error: "試験用の予定保存エラー" },
+    }), { times: 1 });
+    await start.click();
+    await editor.getByRole("alert").filter({ hasText: "試験用の予定保存エラー" }).waitFor();
+    assert.equal(new URL(page.url()).hash, "#/today");
+    const startingTask = page.waitForRequest(r => r.url().endsWith("/api/task") && r.postDataJSON()?.action === "work_start");
+    await start.click();
+    assert.equal((await startingTask).postDataJSON().id, "MISC-1");
+    await page.waitForFunction(() => location.hash === "#/chat");
+    assert.match(fs.readFileSync(schedule, "utf8"), /title: 書類の用意/);
+    assert.deepEqual(errors.filter((e) => !/status of (400|500)/.test(e)), [], "試験用の AI と保存の応答以外にエラーが無い");
+    console.log("自分時間の今の予定と予定編集から作業開始し、チャットへの遷移と保存を確認");
   } catch (error) {
     console.error(serverLog, errors);
     throw error;
