@@ -109,6 +109,7 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await input("dinner_end").inputValue(), "20:00");
 
     await page.goto(origin + "/?today=2026-11-28&now=06:00#/today");
+    await page.locator('[data-today-view="personal"]').click();
     const breakfast = page.getByRole("button", { name: /朝食.*07:00/ });
     const dinner = page.getByRole("button", { name: /夕食.*19:00/ });
     await dinner.waitFor();

@@ -111,7 +111,7 @@ async function linkNowBlock(id) {
 let tl = null;
 document.addEventListener("pointerdown", (e) => {
   if (!EDIT || e.button !== 0) return;
-  const line = e.target.closest(".timeline.tl-edit"); if (!line || e.target.closest(".tl-note")) return;
+  const line = e.target.closest(".timeline.tl-edit"); if (!line || e.target.closest(".tl-note, .tl-personal")) return;
   const blk = e.target.closest(".tl-block[data-bi]");
   const t0 = +line.dataset.t0, px = +line.dataset.px;
   if (!blk) {

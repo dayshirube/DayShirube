@@ -88,7 +88,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('[data-today-view="work"]').click();
     assert.equal(await timeline.locator('.tl-actual').count(), 0, 'the same preference applies to work hours');
     await timeline.getByText('チーム定例', { exact: true }).waitFor();
-    assert.equal(await timeline.getByText('副業の原稿作業', { exact: true }).count(), 0);
+    await timeline.getByRole('button', { name: /副業の原稿作業を編集/ }).waitFor();
     await page.locator('[data-today-view="personal"]').click();
     await page.locator('.ds-day[data-vday="2026-11-29"]').click();
     await plans.locator('[title="23:00–23:15 夜の読書"]').waitFor();

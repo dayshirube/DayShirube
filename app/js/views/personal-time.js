@@ -1,7 +1,8 @@
 /* Bridge — 今日の自分時間。勤務と予定が入っている時間から、使える枠を見つける。 */
 "use strict";
 
-const personalToday = () => localStorage.getItem("focus-today-view") !== "work";
+const personalToday = () => localStorage.getItem("focus-today-view") === "personal";
+const personalEntries = (day) => D.personal_schedule?.[iso(day)] || [];
 const personalDayKind = (day) => ({
   cls: same(day, TODAY) ? "today" : "",
   label: same(day, TODAY) ? tr("今日") : isWork(day) ? tr("勤務日") : tr("休日"),
@@ -12,8 +13,8 @@ const timeSpan = ({ s, e }) => `${personalClock(s)}–${personalClock(e)}`;
 function todayViewSwitch() {
   return `<div class="today-controls">
     <nav class="seg today-view-switch" data-seg-keys="cycle" aria-label="${tr("今日の表示")}" title="${tr("x キーで切り替え")}">
-      <button type="button" class="${personalToday() ? "on" : ""}" aria-pressed="${personalToday()}" data-today-view="personal">${I.moon}${tr("自分時間")}</button>
       <button type="button" class="${personalToday() ? "" : "on"}" aria-pressed="${!personalToday()}" data-today-view="work">${I.building}${tr("勤務の時間割")}</button>
+      <button type="button" class="${personalToday() ? "on" : ""}" aria-pressed="${personalToday()}" data-today-view="personal">${I.moon}${tr("自分時間")}</button>
     </nav>
     ${SERVED ? `<label class="today-actual-toggle"><input type="checkbox" data-today-actual ${actualVisible() ? "checked" : ""}>${tr("実績を表示")}</label>` : ""}
   </div>`;
@@ -64,7 +65,7 @@ function personalGoogleEvents(day) {
 }
 
 function personalDayPlan(day, excludedId = null, extendToMidnight = false) {
-  const entries = D.personal_schedule?.[iso(day)] || [];
+  const entries = personalEntries(day);
   const meetings = meetingsFor(day);
   const blocks = D.daily?.[iso(day)]?.blocks || [];
   const isLeave = (title) => /半休|休暇|有休|有給|代休|振替休|全休/.test(title || "");
@@ -446,7 +447,8 @@ async function personalEventDialog(day, original, slot) {
   });
   if (!result) return;
   const { action, task } = result;
-  updatePersonalTime();
+  if (personalToday()) updatePersonalTime();
+  else render(false);
   if (task) {
     startWork(task);
     return;
@@ -476,7 +478,7 @@ document.addEventListener("click", (event) => {
       const [s, e] = target.dataset.personalAdd.split("-").map(Number);
       personalEventDialog(day, null, { s, e });
     } else {
-      const event = D.personal_schedule?.[iso(day)]?.find((b) => b.id === target.dataset.personalEdit);
+      const event = personalEntries(day).find((b) => b.id === target.dataset.personalEdit);
       if (event) personalEventDialog(day, event, null);
     }
   }

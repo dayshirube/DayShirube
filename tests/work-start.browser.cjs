@@ -61,15 +61,20 @@ async function waitForServer(origin, server) {
     page.on("pageerror", e => errors.push(e.stack || e.message));
     page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
 
+    await page.addInitScript(() => localStorage.setItem("focus-edit", "on"));
     const today = origin + "/?today=2026-12-06&now=20:05#/today";
     await page.goto(today);
     await page.waitForFunction(() => typeof BY_ID !== "undefined" && BY_ID["MISC-1"]);
+    assert.equal(await page.locator('[data-today-view="work"]').getAttribute("aria-pressed"), "true");
+    const personalEvent = page.locator('.timeline.tl-edit [data-personal-edit]');
+    await personalEvent.getByText("書類の準備", { exact: true }).waitFor();
+    assert.equal(await page.locator('#now-card [data-day-skill="review"]').count(), 0);
     let saved = 0;
     await page.route("**/api/task", async (route) => { await delay(3000); saved++; return route.continue(); });   // 遅い保存
     let message = "";
     page.on("request", (r) => { if (r.url().endsWith("/api/chat") && r.method() === "POST") message = r.postDataJSON()?.message || message; });
     const t0 = Date.now();
-    await page.locator('.pt-stats [data-start-work="MISC-1"]').click();
+    await page.locator('#now-card [data-start-work="MISC-1"]').click();
     await page.waitForFunction(() => location.hash === "#/chat", null, {timeout: 2000});
     assert.ok(Date.now() - t0 < 2000, "保存を待たずにチャットへ移る: " + (Date.now() - t0) + "ms");
     assert.equal(saved, 0, "移った時点では保存はまだ");
@@ -79,7 +84,7 @@ async function waitForServer(origin, server) {
     assert.match(message, /MISC-1「書類を出す」[\s\S]*状態: 進行中/, "最初の依頼は進行中として送る");
     await page.goto(today);
     await page.setViewportSize({ width: 320, height: 720 });
-    await page.locator(".personal-timeline [data-personal-edit]").click();
+    await personalEvent.click();
     const editor = page.getByRole("dialog", { name: "自分時間の予定を編集" });
     const start = editor.getByRole("button", { name: "保存して作業開始" });
     assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -100,7 +105,12 @@ async function waitForServer(origin, server) {
     await page.waitForFunction(() => location.hash === "#/chat");
     assert.match(fs.readFileSync(schedule, "utf8"), /title: 書類の用意/);
     assert.deepEqual(errors.filter((e) => !/status of (400|500)/.test(e)), [], "試験用の AI と保存の応答以外にエラーが無い");
-    console.log("自分時間の今の予定と予定編集から作業開始し、チャットへの遷移と保存を確認");
+    await page.goto(today);
+    await personalEvent.getByText("書類の用意", { exact: true }).waitFor();
+    await page.locator('[data-today-view="personal"]').click();
+    await page.reload();
+    await page.locator(".personal-timeline [data-personal-edit]").getByText("書類の用意", { exact: true }).waitFor();
+    console.log("勤務の時間割から自分時間の予定の編集・作業開始と、自分時間の表示切り替えを確認");
   } catch (error) {
     console.error(serverLog, errors);
     throw error;

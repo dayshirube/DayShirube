@@ -6,7 +6,7 @@
 // 自分時間では毎日、勤務の時間割では営業日と予定のある日を移動先にする。
 const VDAY = () => (state.day ? pd(state.day) : TODAY);
 const hasExc = (d) => (P.schedule_exceptions || []).some((x) => String(x.date).slice(0, 10) === iso(d));
-const viewable = (d) => personalToday() || isWork(d) || !!D.daily?.[iso(d)] || hasExc(d);
+const viewable = (d) => personalToday() || isWork(d) || !!D.daily?.[iso(d)] || hasExc(d) || personalEntries(d).length > 0;
 const isTentative = (plan) => /仮/.test(plan?.meta || "");
 function stepDay(dir) {
   let d = VDAY();
@@ -16,8 +16,9 @@ function stepDay(dir) {
 function dayKind(d) {
   const plan = D.daily?.[iso(d)];
   if (same(d, TODAY)) return { cls: "today", label: tr("今日") };
-  if (d < TODAY) return plan ? { cls: "past", label: tr("実績") } : { cls: "none", label: tr("記録なし") };
-  if (!plan) return { cls: "none", label: tr("未作成") };
+  const hasPlan = !!plan || personalEntries(d).length > 0;
+  if (d < TODAY) return hasPlan ? { cls: "past", label: tr("実績") } : { cls: "none", label: tr("記録なし") };
+  if (!hasPlan) return { cls: "none", label: tr("未作成") };
   return isTentative(plan) ? { cls: "tent", label: tr("仮") } : { cls: "plan", label: tr("計画") };
 }
 function dayStrip(personal = false) {
@@ -37,15 +38,18 @@ const BK_PRI = { meeting: 0, comm: 1, focus: 2, weekly: 3, review: 3, other: 4, 
 // 今日から1週間以内の週報（締め日＝profile の week_end の日付）。KPT の Keep が書かれていれば済み
 const weeklyDone = () => { const W = (D.weekly || []).find((x) => x.date >= iso(TODAY) && x.date <= iso(addDays(TODAY, 6))); const k = W?.kpt?.keep || []; return !!k.length && !(k.length === 1 && /未記入/.test(k[0])); };
 function nowState() {
-  const plan = D.daily?.[iso(TODAY)], n = new Date(), now = n.getHours() * 60 + n.getMinutes();
+  const plan = D.daily?.[iso(TODAY)], now = nowMin();
   let bl = (plan?.blocks || []).filter((b) => !/不参加/.test(b.title)).map((b) => ({ s: hm(b.start), e: hm(b.end), title: b.title, action: b.action, task: BY_ID[firstTaskId(b.task)] }));
   if (!bl.length) bl = meetingsFor(TODAY).filter((m) => !m.off).map((m) => ({ s: m.s, e: m.e, title: "🗓 " + m.title }));
+  const wh = P.work_hours || { start: "09:00", end: "17:30" };
+  const dayEnd = Math.max(hm(wh.end), ...bl.map((b) => b.e));
   bl.forEach((b) => (b.kind = blockKind(b.title)));
+  bl.push(...personalEntries(TODAY).map((b) => ({
+    s: hm(b.start), e: hm(b.end), title: b.title, task: BY_ID[b.task], kind: "other",
+  })));
   bl.sort((a, b) => a.s - b.s);
   const cur = bl.filter((b) => b.s <= now && now < b.e).sort((a, b) => BK_PRI[a.kind] - BK_PRI[b.kind])[0] || null;
   const next = bl.find((b) => b.s > now && b !== cur) || null;
-  const wh = P.work_hours || { start: "09:00", end: "17:30" };
-  const dayEnd = Math.max(hm(wh.end), ...bl.map((b) => b.e));
   return { plan, now, cur, next, bl, start: hm(wh.start), dayEnd };
 }
 const hmStr = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -55,14 +59,15 @@ function workStartButton(task) {
   return `<button type="button" class="btn sm primary" data-start-work="${esc(task.id)}" title="${tr("このタスクの作業フォルダでチャットを開き、次の一手・再開メモを渡して始める")}">${I.target}${tr("作業開始")}</button>`;
 }
 function nowPanel() {
-  if (!isWork(TODAY) && !D.daily?.[iso(TODAY)]) return "";
+  const workPlan = isWork(TODAY) || !!D.daily?.[iso(TODAY)];
+  if (!workPlan && !personalEntries(TODAY).length) return "";
   const S = nowState(), { cur, next, now, plan } = S;
   const morningDone = /朝の確認[:：]\s*済/.test(plan?.meta || "");
   const reviewDone = !!plan?.review;
   const label = (b) => esc(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""));
   const icon = (k) => ({ meeting: I.cal, comm: I.note, focus: I.target, review: I.log, weekly: I.note, lunch: I.moon }[k] || I.clock);
   const acts = [];
-  if (SERVED && !morningDone && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
+  if (SERVED && workPlan && !morningDone && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
   if (cur && SERVED) {
     if (cur.kind === "meeting") acts.push(`<button class="btn sm primary" data-now-memo title="${tr("メモ帳を開き、この会議の枠で新しいメモを書く（あとで /memo で議事録に）")}">${I.note}${tr("会議メモを書く")}</button>`);
     else if (canStartWork(cur.task)) acts.push(workStartButton(cur.task));
@@ -70,7 +75,7 @@ function nowPanel() {
   // 週報と KPT: 枠の時間になったら出し、KPT を書くまで（枠を過ぎても）出し続ける
   const wb = S.bl.find((b) => b.kind === "weekly");
   if (SERVED && wb && now >= wb.s && !weeklyDone()) acts.push(`<button class="btn sm ${cur === wb || now >= wb.e ? "primary" : ""}" data-day-skill="weekly" title="${tr("ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る")}">${I.note}${tr("週報と KPT")}${now >= wb.e ? tr("（未実施）") : ""}</button>`);
-  if (SERVED && !reviewDone && (cur?.kind === "review" || now >= S.dayEnd - 30)) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
+  if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= S.dayEnd - 30)) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
   const taskChip = (t) => t ? `<button class="task-id" data-task="${esc(t.id)}" title="${tr("タスクを開く")}">${esc(t.id)}</button>${t.status === "done" ? `<span class="badge st-done">${tr("完了")}</span>` : ""}` : "";
   let main;
   if (cur) {
@@ -81,8 +86,9 @@ function nowPanel() {
       ${cur.action && cur.action !== "-" ? `<div class="now-act">${I.arrow}<span>${md(cur.action)}</span></div>` : ""}
       <div class="now-bar"><i style="width:${pct}%"></i></div></div></div>`;
   } else {
-    const msg = now < S.start ? (next ? tr("始業前です。最初の枠は {time} から", { time: hmStr(next.s) }) : tr("始業前です")) : now >= S.dayEnd ? (reviewDone ? tr("今日の棚卸は済んでいます。お疲れさまでした") : tr("今日の枠は終わりました。棚卸をして、翌営業日の計画を作りましょう"))
-      : next ? tr("空き時間です（次の枠まで{time}）", { time: minsStr(next.s - now) }) : tr("この後の枠はありません");
+    const freeMsg = next ? tr("空き時間です（次の枠まで{time}）", { time: minsStr(next.s - now) }) : tr("この後の枠はありません");
+    const msg = !workPlan ? freeMsg : now < S.start ? (next ? tr("始業前です。最初の枠は {time} から", { time: hmStr(next.s) }) : tr("始業前です")) : now >= S.dayEnd ? (reviewDone ? tr("今日の棚卸は済んでいます。お疲れさまでした") : tr("今日の枠は終わりました。棚卸をして、翌営業日の計画を作りましょう"))
+      : freeMsg;
     main = `<div class="now-cur k-free"><div class="now-ico">${I.clock}</div><div class="now-body"><div class="now-title"><b>${msg}</b></div></div></div>`;
   }
   const nx = next ? `<div class="now-next"><small>${tr("次")}</small><span class="now-nt">${hmStr(next.s)}</span>${icon(next.kind)}${taskChip(next.task)}<span class="now-nl">${label(next)}</span><span class="sub">${tr("あと{time}", { time: minsStr(next.s - now) })}</span></div>` : "";
@@ -241,8 +247,11 @@ function timeline(plan, mts, day = TODAY) {
       ...(lunchFor(day) ? [{ s: hm(lunchFor(day).start), e: hm(lunchFor(day).end), title: tr("昼休み"), type: "lunch" }] : []),
       ...freeBlocks(mts).map((b) => ({ ...b, title: tr("空き時間"), action: tr("{count}分", { count: b.e - b.s }), type: "free" }))];
   }
-  // 終日の予定は上の帯に出す（today-actual.js の allDayBar）。範囲の外にはみ出す予定は範囲に切る
-  blocks = blocks.filter((b) => b.e > start && b.s < end && !isAllDay(b)).map((b) => ({ ...b, s0: b.s, e0: b.e, s: Math.max(b.s, start), e: Math.min(b.e, end) }));
+  blocks.push(...personalEntries(day).map((b) => ({
+    s: hm(b.start), e: hm(b.end), title: b.title, task: BY_ID[b.task], type: "tl-personal", personalId: b.id,
+  })));
+  // 自分時間の予定は時刻の列から編集できるようにし、その他の終日予定は上の帯に出す。範囲の外にはみ出す予定は範囲に切る
+  blocks = blocks.filter((b) => b.e > start && b.s < end && (b.personalId || !isAllDay(b))).map((b) => ({ ...b, s0: b.s, e0: b.e, s: Math.max(b.s, start), e: Math.min(b.e, end) }));
   layoutTimelineBlocks(blocks);
   const now = nowMin(); const isToday = same(day, TODAY) && (same(TODAY, pd(iso(new Date()))) || params.get("today"));
   let html = "";
@@ -251,11 +260,16 @@ function timeline(plan, mts, day = TODAY) {
     const h = (b.e - b.s) * PX - 3; const short = h < 66;
     const cur = isToday && now >= b.s && now < b.e && !/skipped/.test(b.type), past = isToday && now >= b.e;
     const ed = canEdit && b.bi != null;
+    const personalEdit = b.personalId && SERVED && day >= TODAY && !D.personal_schedule_error;
+    const tag = personalEdit ? "button" : "div";
+    const period = `${fmtHM(b.s0)}–${fmtHM(b.e0)}`;
+    const editAttrs = personalEdit ? `type="button" data-personal-edit="${esc(b.personalId)}" aria-label="${esc(tr("{title}を編集（{time}）", { title: b.title, time: period }))}"`
+      : b.task ? `data-task="${esc(b.task.id)}"` : "";
     const notes = /meeting/.test(b.type) ? (D.meeting_notes || []).filter((n) => n.date === iso(day) && n.start === fmtHM(b.s)) : [];
     const noteHtml = notes.map((n) => n.minutes ? `<button class="tl-note" data-doc="${esc(n.minutes)}" title="${tr("議事録を開く")}">${I.note}${tr("議事録")}</button>` : `<button class="tl-note" data-memo-go="${esc(n.memo)}" data-src="${esc(n.source || "")}" title="${n.source ? tr("この会議の {0} の要約（整理待ち）", { 0: recapLabel(n.source) }) : tr("この会議のメモ（未整理）")}">${I.edit}${n.source ? tr("要約") : tr("メモ")}</button>`).join("");
-    html += `<div class="tl-block reveal ${b.type} ${short ? "short" : ""} ${cur ? "current" : ""} ${past ? "past" : ""}" style="top:${(b.s - start) * PX + 1}px;height:${h}px;${b.lanes > 1 ? `left:calc(${(b.lane / b.lanes) * 100}% + ${b.lane ? 3 : 0}px);right:auto;width:calc(${100 / b.lanes}% - ${b.lane ? 3 : 0}px - ${b.lane < b.lanes - 1 ? 3 : 0}px);` : ""}--i:${i};${b.task ? `--pc:${b.task.project.color}` : ""}" ${b.task ? `data-task="${esc(b.task.id)}"` : ""} ${ed ? `data-bi="${b.bi}"` : ""} ${b.type === "free" ? `data-free="${b.s}-${b.e}"` : ""}>
-      <div class="tl-time">${fmtHM(b.s0)}–${fmtHM(b.e0)}${b.task ? `<span class="task-id">${b.task.parentT ? `${esc(b.task.parentT.id)} › ` : ""}${esc(b.task.id)}</span>` : ""}</div>
-      <div class="tl-title">${esc(b.title)}${noteHtml}${ed && !b.task && !b.type && !/空き/.test(b.title) ? `<button class="tl-note tl-link" data-tl-link="${b.bi}" title="${tr("この枠にタスクを付ける（付けた枠の時間が、見積と実績に数えられます）")}">${I.plus}${tr("タスク")}</button>` : ""}</div>${b.action ? `<div class="tl-action">${md(b.action)}</div>` : ""}${ed ? `<i class="tl-resize" title="${tr("ドラッグで終了時刻を変更")}"></i>` : ""}</div>`;
+    html += `<${tag} class="tl-block reveal ${b.type} ${short ? "short" : ""} ${cur ? "current" : ""} ${past ? "past" : ""}" style="top:${(b.s - start) * PX + 1}px;height:${h}px;${b.lanes > 1 ? `left:calc(${(b.lane / b.lanes) * 100}% + ${b.lane ? 3 : 0}px);right:auto;width:calc(${100 / b.lanes}% - ${b.lane ? 3 : 0}px - ${b.lane < b.lanes - 1 ? 3 : 0}px);` : ""}--i:${i};${b.task ? `--pc:${b.task.project.color}` : ""}" ${editAttrs} ${ed ? `data-bi="${b.bi}"` : ""} ${b.type === "free" ? `data-free="${b.s}-${b.e}"` : ""}>
+      <span class="tl-time">${period}${b.task ? `<span class="task-id">${b.task.parentT ? `${esc(b.task.parentT.id)} › ` : ""}${esc(b.task.id)}</span>` : ""}</span>
+      <span class="tl-title">${esc(b.title)}${noteHtml}${ed && !b.task && !b.type && !/空き/.test(b.title) ? `<button class="tl-note tl-link" data-tl-link="${b.bi}" title="${tr("この枠にタスクを付ける（付けた枠の時間が、見積と実績に数えられます）")}">${I.plus}${tr("タスク")}</button>` : ""}</span>${b.action ? `<div class="tl-action">${md(b.action)}</div>` : ""}${ed ? `<i class="tl-resize" title="${tr("ドラッグで終了時刻を変更")}"></i>` : ""}</${tag}>`;
   });
   if (isToday && now >= start && now <= end) html += `<div class="tl-now" style="top:${(now - start) * PX}px"></div>`;
   // 定時以降は薄い帯で「残業」と分かるようにする
