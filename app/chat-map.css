@@ -1,0 +1,27 @@
+/* DayShirube — チャットの地図（app/js/features/chat-map.js） */
+.cmap { display: grid; gap: 8px; }
+.cmap-title { font-weight: 600; }
+.cmap-box { height: 320px; border-radius: 8px; border: 1px solid var(--line); overflow: hidden; display: grid; place-items: center; z-index: 0; }
+.cmap-box.leaflet-container { display: block; }
+.cmap-box.big { height: 560px; }
+.cmap-pin span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font: 600 calc(12px * var(--fs, 1))/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); box-sizing: border-box; }
+.cmap-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
+.cmap-legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.cmap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: calc(13px * var(--fs, 1)); }
+.cmap-list li { display: flex; align-items: baseline; gap: 8px; }
+.cmap-no { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: calc(11px * var(--fs, 1)); font-weight: 600; }
+.cmap-name { flex: 1; min-width: 0; }
+.cmap-line { flex: none; width: 18px; height: 4px; border-radius: 2px; align-self: center; }   /* 移動の一覧の線の色 */
+.cmap-moves { padding-top: 6px; border-top: 1px solid var(--line); }
+.cmap-gmap { flex: none; font-size: calc(12px * var(--fs, 1)); }
+/* 暗い表示のときは、地図の画像を少し暗くする */
+:root[data-theme="dark"] .cmap-box .leaflet-tile-pane { filter: brightness(.8) contrast(1.05); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cmap-box .leaflet-tile-pane { filter: brightness(.8) contrast(1.05); } }
+/* 画面全体の svg の決まり（styles.css。20px のアイコン）を、Leaflet が線を描く svg には当てない */
+.cmap-box .leaflet-overlay-pane svg { width: auto; height: auto; fill: initial; stroke: initial; stroke-width: initial; flex: initial; }
+/* 資料の中の地図（docs-map.js） */
+.md-body .md-map { margin: 12px 0 16px; }
+/* 本文の画像の角丸・縁取り（styles.css の .md-body img）を地図のタイルとピンに当てない（継ぎ目が白く出る） */
+.md-body .cmap-box img { border-radius: 0; box-shadow: none; max-width: none; }
+.md-body .cmap-list { padding-left: 0; }
+.md-body .cmap-list li { margin: 0; }

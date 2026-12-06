@@ -1,0 +1,20 @@
+/* Markdown の表（md-table.js）。PC（index.html）とスマホ（m.html）の両方で読む。
+   列幅は区切り行の - の数の比。表の中にカーソルがあると右上に操作バー、その表の境目に目印 */
+.mdt-host { position: relative; }
+table.mdt-sized { table-layout: fixed; width: 100%; }
+.mdt-bar { position: absolute; z-index: 30; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface); box-shadow: 0 6px 20px rgba(0,0,0,.12), 0 0 0 1px var(--line); max-width: calc(100% - 8px); overflow-x: auto; }
+.mdt-bar[hidden] { display: none; }
+.mdt-bar button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); cursor: pointer; }
+.mdt-bar button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.mdt-bar button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mdt-sep { flex: none; width: 1px; height: 18px; margin: 0 3px; background: var(--line); }
+.mdt-resizing .toastui-editor-ww-container td, .mdt-resizing .toastui-editor-ww-container th, .mdt-dragging, .mdt-dragging * { cursor: col-resize !important; }
+.mdt-dragging { user-select: none; -webkit-user-select: none; }
+/* 指で使う画面: カーソルのある表の境目に色を付けて、つかめる場所を見せる。横の動きは列幅に使う */
+@media (pointer: coarse) {
+  .mdt-host table.mdt-cur th:not(:last-child), .mdt-host table.mdt-cur td:not(:last-child) { box-shadow: inset -2px 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  .mdt-host table.mdt-cur { touch-action: pan-y; }
+  .mdt-bar .mdt-align { display: none; }
+  .mdt-bar button { width: 36px; height: 36px; }
+  .mdt-bar button svg { width: 18px; height: 18px; }
+}

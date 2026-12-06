@@ -1,0 +1,101 @@
+/* 「今日」の自分時間と勤務の時間割を、スマホ幅で読みやすくする。 */
+@media (max-width: 600px) {
+  .view[data-route="today"] { padding: 12px 12px 96px; }
+  .view[data-route="today"] .panel { padding: 12px; }
+  .view[data-route="today"] .panel-head { flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
+  .view[data-route="today"] .panel-head > h2 { flex: 0 1 auto; white-space: normal; }
+
+  .today-controls { justify-content: space-between; gap: 4px 8px; margin-bottom: 10px; }
+  .today-view-switch button { min-height: 36px; padding-inline: 8px; }
+  .today-actual-toggle { min-height: 40px; }
+  .today-actual-toggle input { margin: 0; }
+
+  .view[data-route="today"] .start-banner { padding: 8px 10px; margin-bottom: 10px; }
+  .view[data-route="today"] .start-banner:has([data-start-hide]) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px;
+  }
+  .view[data-route="today"] .start-banner .memo-spacer { display: none; }
+  .view[data-route="today"] .start-banner a { grid-area: 2 / 2; justify-self: start; }
+  .view[data-route="today"] [data-start-hide] { grid-area: 1 / 3; }
+  .view[data-route="today"] .next-step { margin-bottom: 10px; }
+  .next-step-row { gap: 6px 10px; }
+  .next-step-body { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+  .next-step-meta { white-space: normal; }
+
+  .view[data-route="today"] .hero { padding: 14px; margin-bottom: 12px; border-radius: var(--r-lg); }
+  .view[data-route="today"] .hero-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 8px;
+  }
+  .view[data-route="today"] .hero-row > div:first-child { display: contents; }
+  .view[data-route="today"] .hero .eyebrow,
+  .view[data-route="today"] .clock small { display: none; }
+  .view[data-route="today"] .hero h1 { grid-area: 1 / 1; font-size: calc(23px * var(--fs, 1)); margin: 0; }
+  .view[data-route="today"] .clock { grid-area: 1 / 2; font-size: calc(24px * var(--fs, 1)); }
+  .view[data-route="today"] .hero-tags { grid-column: 1 / -1; gap: 4px; margin-top: 4px; }
+  .view[data-route="today"] .hero-tag { padding: 3px 7px; gap: 4px; font-size: calc(11.5px * var(--fs, 1)); }
+  .view[data-route="today"] .hero-kind { margin-left: 5px; padding: 2px 6px; }
+  .view[data-route="today"] .goals { gap: 4px; margin-top: 8px; }
+  .view[data-route="today"] .goals li { padding: 5px 8px; gap: 6px; }
+  .view[data-route="today"] .goals li span { min-width: 0; overflow-wrap: anywhere; }
+  .view[data-route="today"] .goals li b { width: 18px; height: 18px; }
+  .pt-daybar { margin-top: 10px; }
+
+  .view[data-route="today"] .stats { gap: 6px; margin-bottom: 12px; }
+  .view[data-route="today"] .stat { padding: 8px 10px; }
+  .view[data-route="today"] .stat-label svg { flex: none; }
+  .view[data-route="today"] .stat-value { font-size: calc(22px * var(--fs, 1)); }
+  .view[data-route="today"] .stats:not(.pt-stats) .stat {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 44px;
+  }
+  .view[data-route="today"] .stats:not(.pt-stats) .stat-value { margin: 0; white-space: nowrap; }
+  .pt-stat-sub { white-space: normal; overflow-wrap: anywhere; }
+
+  .now-card { margin-bottom: 12px; }
+  .now-row { gap: 8px; }
+  .now-cur { gap: 8px; }
+  .now-ico { width: 30px; height: 30px; }
+  .now-title { gap: 4px; font-size: calc(15px * var(--fs, 1)); }
+  .now-title b, .now-act span { min-width: 0; overflow-wrap: anywhere; }
+  .now-acts .btn { min-height: 40px; }
+  .now-next { flex-wrap: wrap; gap: 4px 6px; margin-top: 8px; padding-top: 6px; }
+  .now-next .now-nl { flex: 1 1 104px; white-space: normal; overflow-wrap: anywhere; }
+
+  .personal-date-nav { margin-bottom: 10px; }
+  .view[data-route="today"] .day-strip {
+    display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 4px; margin-top: 0;
+  }
+  .view[data-route="today"] .ds-days { display: flex; gap: 2px; }
+  .view[data-route="today"] .ds-day {
+    align-content: center; flex: 1 1 0; min-height: 44px; padding: 2px 0; border-radius: 8px;
+    overflow-wrap: anywhere;
+  }
+  .view[data-route="today"] .ds-day b { font-size: calc(11.5px * var(--fs, 1)); line-height: 1.15; white-space: normal; }
+  .view[data-route="today"] .ds-day small { display: block; margin: 0; font-size: calc(10px * var(--fs, 1)); }
+  .view[data-route="today"] .ds-day span { font-size: calc(10px * var(--fs, 1)); line-height: 1.2; }
+  .view[data-route="today"] .day-strip > .icon-btn { width: 24px; height: 44px; }
+  .view[data-route="today"] .day-strip > .btn { grid-column: 2 / -1; justify-self: end; min-height: 36px; }
+
+  .view[data-route="today"] .tl-dual { --today-axis: clamp(34px, calc(35px * var(--fs, 1)), 58px); }
+  .view[data-route="today"] .tl-dual-h,
+  .view[data-route="today"] .tl-dual-grid { margin-left: var(--today-axis); gap: 6px; }
+  .tl-actual-heading { display: none; }
+  .tl-actual-heading-short { display: inline; }
+  .view[data-route="today"] .tl-hour { left: calc(-1 * var(--today-axis)); }
+  .view[data-route="today"] .tl-scroll,
+  .view[data-route="today"] .personal-tl-scroll { max-height: min(520px, 55svh); overscroll-behavior-y: auto; }
+  .view[data-route="today"] .tl-block.short { gap: 4px; }
+  .view[data-route="today"] .tl-block:not(.short) .tl-title { white-space: normal; overflow-wrap: anywhere; }
+  .view[data-route="today"] .tl-act { padding-inline: 4px; }
+  .view[data-route="today"] .tl-act:not(.short) .tl-act-count { display: inline-block; }
+  .personal-tl-block {
+    flex-direction: column; justify-content: center; align-items: flex-start;
+    gap: 1px; padding-inline: 6px; font-size: calc(12px * var(--fs, 1));
+  }
+  .personal-tl-block b { order: -1; max-width: 100%; }
+  .personal-tl-time { font-size: calc(10px * var(--fs, 1)); }
+}
+
+/* 勤務枠のドラッグ操作を案内する文は、マウスで使うときに表示する。 */
+@media (max-width: 600px) and (pointer: coarse) {
+  .view[data-route="today"] .tl-hint { display: none; }
+}

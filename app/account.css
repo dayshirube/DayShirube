@@ -1,0 +1,121 @@
+/* Bridge — 設定の「アカウント」（app/js/features/settings-account.js）。本体の色・角の丸み・影（styles.css の :root）を使う。
+ * 今のプランは左の線ではなく薄い塗りで示す。 */
+
+.acct-card { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 18px; align-items: start; padding: 24px; background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface) 68%); }
+.acct-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.acct-main h2 { font-size: calc(20px * var(--fs, 1)); letter-spacing: -.025em; }
+.acct-main > .sub { margin: 0; max-width: 62ch; line-height: 1.65; }
+.acct-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.acct-email { overflow-wrap: anywhere; }
+.acct-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.acct-actions .btn { text-decoration: none; }
+.acct-actions .btn svg { width: 14px; height: 14px; }
+.acct-quiet { background: transparent; box-shadow: none; color: var(--ink-2); }
+.acct-quiet:hover { background: var(--surface-2); }
+
+/* 左の印: つないでいない＝人の印、つないだ＝メールの頭文字、つないでいる途中＝ゆっくり脈打つ地球 */
+.acct-mark, .acct-avatar, .acct-pulse { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; }
+.acct-mark { border-radius: 14px; }
+.acct-mark svg, .acct-pulse svg { width: 26px; height: 26px; }
+.acct-avatar { background: linear-gradient(135deg, var(--c1), var(--c7)); color: #fff; font-size: calc(24px * var(--fs, 1)); font-weight: 750; letter-spacing: -.02em; }
+.acct-pulse { background: var(--accent-soft); color: var(--accent); position: relative; }
+.acct-pulse::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 var(--accent-soft); animation: acct-pulse 1.8s var(--ease) infinite; }
+@keyframes acct-pulse { 0% { box-shadow: 0 0 0 0 var(--accent-soft); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { .acct-pulse::after { animation: none; } }
+
+.acct-endpoint { margin-top: 10px; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.acct-endpoint > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; border-radius: inherit; list-style: none; cursor: pointer; }
+.acct-endpoint > summary::-webkit-details-marker { display: none; }
+.acct-endpoint > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acct-endpoint > summary .acct-endpoint-chip { flex: 1 1 13rem; }
+.acct-endpoint-chip { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; max-width: 100%; }
+.acct-endpoint-icon { display: inline-flex; color: var(--ink-3); padding-top: 2px; }
+.acct-endpoint-icon svg { width: 15px; height: 15px; }
+.acct-endpoint-info { display: grid; gap: 3px; }
+.acct-endpoint-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
+.acct-endpoint-chip code { padding: 0; background: none; color: var(--ink); font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
+.acct-endpoint-toggle { margin-inline-start: auto; }
+.acct-endpoint-toggle > span { display: inline-flex; transform: rotate(90deg); }
+.acct-endpoint[open] .acct-endpoint-toggle > span { transform: rotate(-90deg); }
+.acct-endpoint > summary:hover .acct-endpoint-toggle { background: var(--surface-2); }
+.acct-endpoint form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px; border-top: 1px solid var(--line); }
+.acct-endpoint form .ds-field { flex: 1 1 16rem; min-width: 0; }
+.acct-endpoint form .ds-input { font-weight: 400; }
+.acct-endpoint form .btn { margin-inline-start: auto; }
+.acct-warn-text { color: var(--critical); font-weight: 650; }
+
+/* 比較する幅は設定の本文に合わせる。カードの高さと料金の基準線をそろえる。 */
+.acct-catalog { container-type: inline-size; }
+.acct-catalog .panel-head { flex-wrap: wrap; }
+.acct-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.acct-plan { --plan-tone: var(--ink-2); padding: 20px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.acct-plan[data-plan="ai"] { --plan-tone: var(--c7); }
+.acct-plan[data-plan="cloud"] { --plan-tone: var(--accent); }
+.acct-plan[data-plan="set"] { --plan-tone: var(--c3); }
+.acct-plan.on { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.acct-plan-head, .acct-plan-tag, .acct-symbol, .acct-catalog-foot, .acct-fine { display: flex; align-items: center; }
+.acct-plan-head { gap: 9px; flex-wrap: wrap; }
+.acct-plan-head h3 { font-size: calc(15px * var(--fs, 1)); margin: 0; color: var(--ink); }
+.acct-symbol { width: 32px; height: 32px; justify-content: center; border-radius: 10px; color: var(--plan-tone); background: color-mix(in srgb, var(--plan-tone) 12%, var(--surface)); }
+.acct-symbol svg { width: 17px; height: 17px; }
+.acct-plan-tag { gap: 3px; margin-left: auto; padding: 3px 8px; border-radius: 999px; color: var(--ink); background: var(--accent-soft); font-size: calc(11.5px * var(--fs, 1)); font-weight: 650; }
+.acct-plan-tag svg { width: 13px; height: 13px; }
+.acct-price { margin-top: 12px; font-size: calc(30px * var(--fs, 1)); font-weight: 730; letter-spacing: -.035em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.acct-price small { font-size: calc(13px * var(--fs, 1)); font-weight: 500; color: var(--ink-2); letter-spacing: 0; margin-left: 3px; }
+.acct-plan ul { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.acct-plan li { display: grid; grid-template-columns: 14px 1fr; gap: 7px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); line-height: 1.55; }
+.acct-plan li svg { width: 14px; height: 14px; margin-top: 3px; color: var(--ink-2); }
+.acct-catalog-foot { justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.acct-fine { gap: 7px; margin: 0; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }
+.acct-fine svg, .acct-catalog-foot .btn svg { width: 15px; height: 15px; flex: none; }
+@container (max-width: 530px) {
+  .acct-plans { grid-template-columns: minmax(0, 1fr); }
+  .acct-catalog .panel-head { display: grid; grid-template-columns: 1fr auto; justify-items: start; }
+  .acct-catalog .panel-head .badge { grid-row: 2; }
+  .acct-catalog .panel-head .memo-spacer { display: none; }
+  .acct-catalog .panel-head button { grid-column: 2; grid-row: 1; }
+  .acct-plan { padding: 16px; }
+}
+@media (max-width: 640px) {
+  .acct-card { grid-template-columns: 1fr; padding: 20px; gap: 12px; }
+  .acct-mark, .acct-avatar, .acct-pulse { width: 44px; height: 44px; border-radius: 12px; }
+}
+
+.acct-avatar .developer-avatar { width:100%; height:100% }
+.acct-avatar:has(> button.developer-avatar) { background: none; }
+.acct-developer form { display:flex; gap:20px; align-items:flex-start; margin-top:12px }
+.acct-developer [hidden] { display:none }
+.acct-dev-icon { display:grid; justify-items:center; gap:6px; flex:none }
+.acct-dev-pick { position:relative; display:block; cursor:pointer; border-radius:50% }
+.acct-dev-pick .developer-avatar { width:72px; height:72px; font-size:1.6rem; transition:box-shadow .15s }
+.acct-dev-pick:hover .developer-avatar { box-shadow:0 0 0 2px var(--accent) }
+.acct-dev-pick:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:3px }
+.acct-dev-pick input { position:absolute; inset:0; opacity:0; width:1px; height:1px; pointer-events:none }
+.acct-dev-pick-ic { position:absolute; right:-2px; bottom:-2px; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; color:#fff; background:var(--accent); box-shadow:0 0 0 2px var(--surface) }
+.acct-dev-pick-ic svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2 }
+.acct-dev-fields { flex:1; min-width:0; max-width:40rem; grid-template-columns:repeat(2, minmax(0, 1fr)) }
+.acct-dev-wide { grid-column:1 / -1 }
+@media (max-width: 640px) { .acct-developer form { flex-direction:column; align-items:stretch } .acct-dev-fields { grid-template-columns:1fr } }
+.acct-dev-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+
+.support-panel { padding:clamp(16px, 3vw, 28px); display:grid; gap:18px; min-width:0 }
+.support-panel h2 { margin:0 0 4px }
+.support-head,.support-send { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px }
+.support-panel fieldset,.support-fields,.support-panel label { display:grid; gap:8px; min-width:0 }
+.support-panel fieldset { border:0; margin:0; padding:0; gap:16px }
+.support-panel label { font-weight:600; font-size:calc(13px * var(--fs, 1)) }
+.support-panel :is(input,textarea) { box-sizing:border-box; width:100%; border:1px solid var(--line); background:var(--page); color:var(--ink); border-radius:8px; padding:9px 12px; font:inherit }
+.support-panel textarea { resize:vertical; min-height:76px }
+.support-panel summary { cursor:pointer; font-size:calc(13px * var(--fs, 1)); color:var(--ink-2) }
+.support-fields { margin-top:12px; max-width:36rem }
+.support-log { display:flex; flex-direction:column; align-items:flex-start; gap:12px; overflow:auto; max-height:48vh; padding:4px 4px 8px }
+.support-log .bot-msg { max-width:90% }
+.support-text { white-space:pre-wrap; overflow-wrap:anywhere }
+
+.support-history { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.support-history [data-support-picker] { flex:1 1 15rem }
+.support-panel .ds-pick-btn { width:100% }
+.support-panel .ds-pick-btn small { flex:none }
+.support-panel .ds-pick-btn .ds-chev { margin-inline-start:auto }
+.support-panel .ds-pick-menu { width:100%; min-width:0; max-width:100%; overflow-wrap:anywhere }
+.acct-main > .pair-code { align-self: flex-start; margin-top: 4px; }

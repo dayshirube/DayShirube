@@ -1,0 +1,125 @@
+/* 既存の画面を並べる。1列のときは通常のレイアウトのままにする。 */
+:root:not([data-screen-columns]) .screen-columns-grid,
+:root:not([data-screen-columns]) .screen-column-main { display: contents; }
+.screen-column[hidden], .screen-columns-bar[hidden], .screen-column-head[hidden], .screen-column-divider[hidden] { display: none; }
+
+:root[data-screen-columns] .shell > .main { height: 100dvh; container: screen-host / inline-size; }
+:root[data-screen-columns] .topbar { flex: none; }
+:root[data-screen-columns] .screen-columns-bar { display: flex; flex: none; justify-content: flex-end; padding: 10px 16px 6px; }
+:root[data-screen-columns] .screen-columns-grid {
+  --column-min-width: 320px;
+  --column-divider-width: 12px;
+  --column-default-width: minmax(var(--column-min-width), 1fr);
+  --column-default-tracks: var(--column-default-width) var(--column-divider-width) var(--column-default-width);
+  display: grid;
+  grid-template-columns: var(--column-tracks, var(--column-default-tracks));
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow: auto hidden;
+}
+:root[data-screen-columns="3"] .screen-columns-grid {
+  --column-default-tracks: var(--column-default-width) var(--column-divider-width) var(--column-default-width)
+    var(--column-divider-width) var(--column-default-width);
+}
+:root[data-screen-columns] .screen-column:not([hidden]) {
+  display: grid;
+  grid-template-rows: 38px minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+:root[data-screen-columns] .screen-column-main { position: relative; container: primary-column / size; }
+:root[data-screen-columns] .screen-column-main > .pack-ai-fab { position: absolute; right: 12px; bottom: 12px; }
+:root[data-column-frame] .pack-ai-fab { right: 12px; bottom: 12px; }
+.screen-column-head { display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--line); }
+.screen-column-head select {
+  font: inherit;
+  font-size: calc(13px * var(--fs, 1));
+  font-weight: 600;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.screen-column iframe { display: block; width: 100%; height: 100%; border: 0; }
+.screen-column-divider {
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  color: var(--ink-3);
+}
+.screen-column-divider::after {
+  content: "";
+  width: 3px;
+  height: 22px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: .4;
+}
+.screen-column-divider:is(:hover, :focus-visible, .dragging) { color: var(--accent); background: var(--accent-soft); }
+.screen-column-divider:is(:hover, :focus-visible, .dragging)::after { opacity: 1; }
+.screen-column-divider:focus-visible { outline-offset: -2px; }
+.screen-columns-grid.column-resizing { cursor: col-resize; user-select: none; }
+.screen-columns-grid.column-resizing iframe { pointer-events: none; }
+
+:root[data-screen-columns] .screen-column-main > .view { min-height: 0; overflow: auto; padding: 12px; }
+:root[data-column-frame] .shell { display: block; }
+:root[data-column-frame] .main { container: primary-column / inline-size; }
+:root[data-column-frame] .sidebar-dock,
+:root[data-column-frame] .topbar-dock,
+:root[data-column-frame] .bg-orbs,
+:root:is([data-column-frame], [data-screen-columns]) :is([data-chat-panel], [data-doc-dock]) { display: none; }
+:root[data-column-frame] .view { padding: 12px; }
+:root[data-column-frame] { scrollbar-gutter: auto; }
+
+@media (max-width: 860px) {
+  :root:not([data-screen-columns]) [data-screen-columns-open] { display: none; }
+  :root[data-screen-columns] .sidebar-dock { display: none; }
+  :root[data-column-frame] .view { padding-bottom: 18px; }
+}
+@container screen-host (max-width: 1007px) {
+  :root[data-screen-columns="3"] .screen-columns-grid { --column-min-width: 280px; }
+}
+@container primary-column (max-width: 860px) {
+  .grid-2, .bento, .memo-layout:not(.chat-layout) { grid-template-columns: minmax(0, 1fr); }
+  .view[data-route="board"] .board, .view[data-route="week"] .week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day-col, .b-col, .b-list { min-height: 0; }
+  .b-empty { min-height: 52px; }
+  .chat-layout:not(.side-off) { grid-template-columns: minmax(0, 1fr); }
+  .chat-layout:not(.side-off) .chat-side { height: auto; min-height: 0; max-height: 150px; position: static; }
+  .chat-layout.side-off { grid-template-columns: 44px minmax(0, 1fr); }
+  .chat-layout.side-off .chat-side.rail {
+    flex-direction: column; height: var(--chat-h); min-height: 0; max-height: none; position: static;
+  }
+  .chat-layout .chat-main { height: var(--chat-h); min-height: 280px; }
+  .chat-panes { grid-template-columns: minmax(0, 1fr); }
+}
+@container primary-column (max-width: 620px) {
+  .personal-date-nav { width: 100%; min-width: 0; }
+  .day-strip { flex-wrap: wrap; gap: 4px; }
+  .day-strip .ds-day { flex: 1 0 auto; min-width: max-content; }
+}
+@container primary-column (max-width: 480px) {
+  .view[data-route="board"] .board, .view[data-route="week"] .week { grid-template-columns: minmax(0, 1fr); }
+}
+@container primary-column (max-width: 400px) {
+  .panel-head { flex-wrap: wrap; }
+  .panel-head > h2 { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .page-head.calendar-head { display: flex; flex-wrap: wrap; }
+  .calendar-head > :first-child { flex-basis: 100%; }
+  .calendar-head h1 > .muted { display: inline-block; white-space: nowrap; }
+  .calendar-controls { margin-inline-start: auto; }
+  .chat-layout.side-off { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .chat-layout.side-off .chat-side.rail { height: auto; flex-direction: row; }
+  .chat-layout.side-off .chat-main { height: calc(var(--chat-h) - 54px); }
+  .chat-empty { width: 100%; min-width: 0; }
+  .chat-sugg .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; justify-content: center; }
+}
+:root[data-screen-columns] .screen-column-main .chat-layout { --chat-h: calc(100cqh - 64px); }
+:root[data-column-frame] .chat-layout { --chat-h: calc(100dvh - 30px); }

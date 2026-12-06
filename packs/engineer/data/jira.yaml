@@ -1,0 +1,9 @@
+settings:
+  browse_url: ""          # チケット番号の前までの URL
+  projects: []            # チケットを作る大枠の id
+  description_format: markdown  # markdown / jira_wiki
+  headings:
+    background: Background
+    details: Details
+    deliverables: Deliverables
+tickets: []

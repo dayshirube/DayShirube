@@ -1,0 +1,36 @@
+/* Markdown のブロック（md-blocks.js）: 「/」のメニュー・情報パネル・展開・目次。PC（index.html）とスマホ（m.html）で読む */
+.mdb-menu { position: fixed; z-index: 1000; display: grid; width: 220px; max-height: 300px; overflow-y: auto; padding: 4px; border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.16), 0 0 0 1px var(--line); }
+.mdb-menu[hidden] { display: none; }
+.mdb-menu button { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: calc(13px * var(--fs, 1)); text-align: left; cursor: pointer; }
+.mdb-menu button.on, .mdb-menu button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.mdb-ic { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); font-weight: 700; }
+.mdb-ic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mdb-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--mdb-c); }
+/* パネルの色 */
+.mdb-note { --mdb-c: #2a78d6; } .mdb-tip { --mdb-c: #1f9d55; } .mdb-important { --mdb-c: #8250df; } .mdb-warning { --mdb-c: #c98a00; } .mdb-caution { --mdb-c: #d64545; }
+/* 情報パネル（エディタの blockquote・読む画面の blockquote） */
+blockquote.mdb-panel, .toastui-editor-contents blockquote.mdb-panel { margin: 10px 0; padding: 10px 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--mdb-c) 10%, transparent); color: var(--ink); }
+blockquote.mdb-panel > p, .toastui-editor-contents blockquote.mdb-panel p { color: var(--ink); }
+.md-body blockquote.mdb-panel::before, .m-md blockquote.mdb-panel::before, .memo-preview blockquote.mdb-panel::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: calc(12px * var(--fs, 1)); font-weight: 700; color: var(--mdb-c); }
+.toastui-editor-contents p.mdb-head { margin: 0 0 2px; font-size: calc(12px * var(--fs, 1)); font-weight: 700; color: var(--mdb-c) !important; line-height: 1.6; }
+.toastui-editor-contents p.mdb-head::before { content: attr(data-label); }
+.toastui-editor-contents p.mdb-head .mdb-mark { display: none; }   /* タイトルのないパネルは [!NOTE] を隠して見出しだけ */
+.mdb-mark { font-size: 0; }
+/* 展開 */
+details.mdb-expand { margin: 10px 0; padding: 8px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+details.mdb-expand > summary { cursor: pointer; font-weight: 600; }
+details.mdb-expand[open] > summary { margin-bottom: 6px; }
+.toastui-editor-contents blockquote.mdb-expand { margin: 10px 0; padding: 8px 12px; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.toastui-editor-contents blockquote.mdb-expand p { color: var(--ink); }
+.toastui-editor-contents p.mdb-sum { font-weight: 600; }
+.toastui-editor-contents p.mdb-sum::before { content: "▸ "; color: var(--ink-3); }
+/* 目次（エディタの中は Toast UI の ul・li の見た目を打ち消す） */
+.mdb-toc, .toastui-editor-contents .mdb-toc { margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); font-size: calc(13px * var(--fs, 1)); line-height: 1.6; }
+.mdb-toc > b { display: block; margin-bottom: 4px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
+.mdb-toc ul, .toastui-editor-contents .mdb-toc ul { margin: 0; padding: 0; list-style: none; }
+.mdb-toc li, .toastui-editor-contents .mdb-toc li { margin: 0; padding: 0; }
+.mdb-toc li::before, .toastui-editor-contents .mdb-toc li::before { display: none; }
+.mdb-toc button, .toastui-editor-contents .mdb-toc button { padding: 1px 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
+.mdb-toc button:hover { text-decoration: underline; }
+.mdb-toc p { margin: 0; }
+.toastui-editor-contents p.mdb-toc-src { margin-bottom: -6px; font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); }   /* [TOC] の行（消せば目次も消える）。下に目次の部品 */

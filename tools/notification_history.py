@@ -1,0 +1,72 @@
+"""このワークスペースの通知履歴。複数のタブや通知元からの更新を SQLite で直列化する。"""
+from contextlib import closing
+from itertools import chain
+import json
+import sqlite3
+import time
+from pathlib import Path
+
+HISTORY_LIMIT = 100
+HISTORY_SECONDS = 30 * 24 * 60 * 60
+
+
+def _connect(folder: Path):
+    folder.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(folder / "notifications.sqlite3")
+    db.row_factory = sqlite3.Row
+    db.execute("""CREATE TABLE IF NOT EXISTS notifications (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+        kind TEXT NOT NULL, title TEXT NOT NULL, link TEXT NOT NULL,
+        created REAL NOT NULL, seen INTEGER NOT NULL DEFAULT 0
+    )""")
+    return db
+
+
+def event_id(*parts: str) -> str:
+    return json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
+
+
+def meeting(day: str, start: str, title: str) -> tuple:
+    return (event_id("meeting", day, start, title), "meeting", f"{start} {title}", day)
+
+
+def _insert(db, items):
+    db.executemany(
+        "INSERT OR IGNORE INTO notifications(id, kind, title, link, created) VALUES (?, ?, ?, ?, ?)",
+        ((*item, time.time()) for item in items),
+    )
+    db.execute("DELETE FROM notifications WHERE created < ?", (time.time() - HISTORY_SECONDS,))
+
+
+
+def record(folder: Path, items) -> None:
+    with closing(_connect(folder)) as db, db:
+        _insert(db, items)
+
+
+def status(folder: Path, items=(), read_ids=(), read_through=None, *, approvals=()) -> dict:
+    approvals = tuple(approvals)
+    approval_ids = tuple(item[0] for item in approvals)
+    # 許可待ちの既読はタブ間で共有し、回答済みや再起動前のものは一覧・件数から外す。
+    visible = "kind != 'chat-approval'"
+    order = "seq DESC"
+    if approval_ids:
+        visible += " OR id IN (" + ", ".join("?" for _ in approval_ids) + ")"
+        order = "(kind = 'chat-approval') DESC, " + order
+    with closing(_connect(folder)) as db, db:
+        _insert(db, chain(items, approvals))
+        db.executemany("UPDATE notifications SET seen = 1 WHERE id = ?", ((item,) for item in read_ids))
+        if read_through is not None:
+            db.execute("UPDATE notifications SET seen = 1 WHERE NOT seen AND seq <= ?", (read_through,))
+        rows = [dict(row) for row in db.execute(
+            f"""SELECT id, kind, title, link, created, seen, seq FROM notifications
+                WHERE {visible} ORDER BY {order} LIMIT ?""",
+            (*approval_ids, HISTORY_LIMIT),
+        )]
+        unread = db.execute(f"SELECT COUNT(*) FROM notifications WHERE NOT seen AND ({visible})", approval_ids).fetchone()[0]
+        through = max((row["seq"] for row in rows), default=0)
+    for row in rows:
+        if row["kind"] == "due-soon":
+            # 期限を変更したあとも、通知時の期限を表示する。
+            row["due"] = json.loads(row["id"])[2]
+    return {"items": rows, "unread": unread, "through": through}

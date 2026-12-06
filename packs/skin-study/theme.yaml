@@ -1,0 +1,30 @@
+# 着せ替え「夜の書斎」。値だけを書き、CSS は本体が作る（tools/theme.py）。書き方は本体の docs/packs.md
+version: 1
+light:
+  page: "#efeae0"
+  surface: "#f9f6ef"
+  surface-2: "#ebe4d6"
+  ink: "#1b2233"
+  ink-2: "#434b5e"
+  ink-3: "#6c7284"
+  line: "#d9d1c1"
+  accent: "#1f4e79"
+  orbs: ["#c9a45c", "#1f4e79", "#7a5c3a"]
+  hero: ["#1f4e79", "#c9a45c", "#141a2a"]
+dark:
+  page: "#0e1320"
+  surface: "#161c2b"
+  surface-2: "#1d2436"
+  ink: "#ece6d6"
+  ink-2: "#c2bba8"
+  ink-3: "#8d8a80"
+  line: "#283047"
+  accent: "#ac8c4d"
+  orbs: ["#c9a45c", "#2b4c7e", "#6b4a2a"]
+  hero: ["#c9a45c", "#2b4c7e", "#0b0f1a"]
+shape:
+  radius: small
+  shadow: standard
+texture: grain
+font: serif
+glass: true

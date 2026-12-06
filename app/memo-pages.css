@@ -1,0 +1,33 @@
+/* メモ帳のページの階層と [[リンク]]（memo-pages.js） */
+.memo-node { display: flex; align-items: flex-start; gap: 0; padding-left: calc(var(--d, 0) * 14px); }
+.memo-node .memo-item { flex: 1; min-width: 0; }
+.memo-fold { flex: none; display: grid; place-items: center; width: 18px; height: 34px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
+span.memo-fold { cursor: default; }
+.memo-fold svg { width: 12px; height: 12px; transition: transform .15s; }
+.memo-fold.open svg { transform: rotate(90deg); }
+.memo-fold:hover { color: var(--ink); }
+/* 一覧のドラッグ（親を変える） */
+.memo-node.dragging { opacity: .45; }
+.memo-node.memo-drop .memo-item { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.memo-drop-top { display: none; margin: 4px 4px 2px; padding: 8px; border-radius: 9px; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); text-align: center; box-shadow: inset 0 0 0 1px var(--line); }
+.memo-dragging .memo-drop-top { display: block; }
+.memo-drop-top.memo-drop { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+/* パンくず（タイトルの上） */
+.memo-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin: 2px 0 -6px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); min-height: 28px; }
+.memo-crumb > button:not(.btn) { padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
+.memo-crumb > button:not(.btn):hover { background: var(--surface-2); color: var(--ink); }
+.memo-crumb-sep { color: var(--ink-3); }
+.memo-parent-pick .chat-pick-btn { width: 28px; height: 28px; padding: 0; justify-content: center; }
+.memo-child-btn { margin-left: auto; }
+/* 子ページ・このページへのリンク（本文の下） */
+.memo-rel { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.memo-rel h4 { margin: 0 0 4px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
+.memo-rel button { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 0; border-radius: 7px; background: none; color: var(--accent); font: inherit; font-size: calc(13px * var(--fs, 1)); cursor: pointer; }
+.memo-rel button:hover { background: var(--accent-soft); }
+.memo-rel svg { width: 14px; height: 14px; }
+/* [[リンク]]（書く画面の飾り・読む画面のリンク）。まだ無いページは点線 */
+.mdl-link { color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 2px; cursor: pointer; text-decoration: none; }
+.mdl-link.missing { color: var(--warning); background: none; text-decoration: underline dashed; text-underline-offset: 3px; }
+a.mdl-link:hover { text-decoration: underline; }
+.mdl-opt { display: grid; min-width: 0; } .mdl-opt b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mdl-opt small { color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mdl-menu { width: 260px; }

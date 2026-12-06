@@ -1,0 +1,13 @@
+# 自分用のハーネス（AI に守らせる約束）。共通の既定は本体の rules/harness.yaml。
+# ここに書いたものは既定に足される。直したら `python3 tools/tasks.py harness build` で各 AI へ配る（画面: AIの道具箱 › ルール・設定）。
+# 書き方は本体の docs/harness.md。
+
+# protect:          # 読む・書く・コマンドで触ることを止めるファイル（ワークスペースからの相対パス）
+#   - data/mine.private.yaml
+# after_edit:       # このパスを書き換えたら走らせるコマンド
+#   - when: data/people.yaml
+#     run: python3 tools/tasks.py check
+# never:            # 文で頼む約束
+#   - 見積の数字は、本人に確かめるまで確定と書かない。
+# disable:          # 既定の約束をやめる（種類の名前か、項目そのもの）
+#   - notify

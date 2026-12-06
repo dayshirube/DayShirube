@@ -1,0 +1,236 @@
+/* Bridge — チャットの右パネル（タブ）
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
+"use strict";
+
+// ================= 右の列（chat-doc.js の資料パネル）にタブを付ける =================
+// 会話の上の帯の［右パネル］で開く・閉じる。新しいタブは「開く」画面（検索・URL・フォルダ・変更・新しい順）。
+// タブと開閉状態は会話ごとに、このページを開いている間だけ覚える。
+const chatPanelKey = () => CH.cur || CH.msgs;
+const chatPanels = new Map();
+let CHP = { tabs: [], cur: "", q: "", open: false };
+let chpOwner = chatPanelKey();
+let chpDrawerPanel = null;
+let chpVisit = 0;
+function chatPanelOpening() {
+  if (!chatVisible()) return () => true;
+  const visit = chpVisit;
+  return () => visit === chpVisit && chatVisible();
+}
+let chpEditingCheck = null;
+function chatPanelCanSwitch() {
+  if (!drawer.classList.contains("open") || !drawer.classList.contains("doc")) return true;
+  if (CODEV.busy || DOCED.busy) return false;
+  if (!codeDirty() && !(docEditing() && DOCED.dirty)) return true;
+  if (!chpEditingCheck) chpEditingCheck = docEditLeaveOk().finally(() => { chpEditingCheck = null; });
+  return chpEditingCheck;
+}
+function chatPanelSwitch() {
+  const key = chatPanelKey();
+  if (key === chpOwner) return;
+  const open = chpDrawerPanel === CHP && drawer.classList.contains("open");
+  if (open) {
+    CHP.open = true;
+    chpHide();
+  }
+  Object.assign(CHP, { dir: CHD.dir, dirCwd: CHD.dirCwd, view: CHD.view });
+  if (CHP.tabs.length) chatPanels.set(chpOwner, CHP);
+  chpOwner = key;
+  CHP = chatPanels.get(key) || { tabs: [], cur: "", q: "", open: false };
+  Object.assign(CHD, { dir: CHP.dir || "", dirCwd: CHP.dirCwd, view: CHP.view });
+  const visit = ++chpVisit;
+  const tab = CHP.tabs.find((t) => chpKey(t) === CHP.cur);
+  if (CHP.open && tab && chatVisible()) queueMicrotask(() => {
+    if (visit === chpVisit && !drawer.classList.contains("open")) chpOpen(tab, null, true);
+  });
+}
+function chpHide() {
+  docEditEnd();
+  codeDispose();
+  DOCS.cur = null;
+  hideDrawer(false);
+  $("#drawerBody").replaceChildren();
+  chatDockSync();
+}
+function chatPanelClosed() {
+  if (chpDrawerPanel) chpDrawerPanel.open = false;
+}
+function chatPanelStarted(msgs, sid) {
+  const panel = chpOwner === msgs ? CHP : chatPanels.get(msgs);
+  if (panel) chatPanels.set(sid, panel);
+  chatPanels.delete(msgs);
+  if (chpOwner === msgs) chpOwner = sid;
+}
+const CHP_MAX = 8;
+const chpKey = (t) => t.kind + ":" + (t.kind === "web" && t.id ? t.id : t.path || t.url || t.sid || t.id || "");
+const chpBase = (p) => String(p || "").split("/").filter(Boolean).pop() || p;
+function chpLabel(t) {
+  if (t.kind === "home") return tr("新しいタブ");
+  if (t.kind === "folder") return tr("フォルダ");
+  if (t.kind === "changes") return tr("変更");
+  if (t.kind === "follow") return tr("この応答の変更");
+  if (t.kind === "term") return t.title || tr("ターミナル");
+  if (t.kind === "web") { if (t.title) return t.title; try { return new URL(t.url).host; } catch { return "Web"; } }
+  return chpBase(t.path);
+}
+const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term" };
+
+// 今、右の列に出ているもの
+function chpDetect(m) {
+  if (m.dataset.chp === "web") return { kind: "web", id: m.dataset.wid, url: m.dataset.url, title: m.dataset.title };
+  if (m.dataset.chp === "term") return { kind: "term", id: m.dataset.term, title: m.dataset.title };
+  if (m.dataset.chp) return { kind: m.dataset.chp };
+  if (m.classList.contains("chat-follow-panel")) return { kind: "follow" };
+  if (m.classList.contains("chat-web-doc")) { const u = m.querySelector(".mdoc-path")?.title; return u ? { kind: "web", url: u } : null; }
+  if (m.querySelector(".aied-h")) return String(CODEV.path || "").startsWith("ai:") ? { kind: "changes", sid: CODEV.path.slice(3) } : null;
+  const p = m.querySelector(".mdoc-bar .mdoc-path[title]")?.title;
+  return p ? { kind: "doc", path: p } : null;
+}
+// タブに入れる。今のタブが「新しいタブ」なら、そこを置き換える（ブラウザと同じ）
+function chpNote(t) {
+  const k = chpKey(t);
+  const had = CHP.tabs.find((x) => chpKey(x) === k);
+  if (had) { Object.assign(had, t); CHP.cur = k; return; }   // 同じタブの中で移った（Web の行き先・題など）
+  const i = CHP.tabs.findIndex((x) => chpKey(x) === CHP.cur);
+  if (i >= 0 && CHP.tabs[i].kind === "home" && t.kind !== "home") CHP.tabs[i] = t;
+  else CHP.tabs.splice(i < 0 || t.kind === "home" ? CHP.tabs.length : i + 1, 0, t);   // 新しいタブは最後に、開いたものは今のタブの隣に
+  while (CHP.tabs.length > CHP_MAX) CHP.tabs.splice(CHP.tabs.findIndex((x) => chpKey(x) !== k), 1);
+  CHP.cur = k;
+}
+function chpStrip() {
+  return `<div class="chp-tabs" role="tablist" aria-label="${tr("右パネルのタブ")}">${CHP.tabs.map((t) => {
+    const k = chpKey(t), on = k === CHP.cur, name = chpLabel(t);
+    return `<div class="chp-tab${on ? " on" : ""}" title="${esc(t.path || t.url || name)}"><button type="button" role="tab" aria-selected="${on}" data-chp-tab="${esc(k)}">${I[CHP_ICON[t.kind]] || I.file}<span>${esc(name)}</span></button><button type="button" class="chp-x" data-chp-close="${esc(k)}" aria-label="${tr("{0} を閉じる", { 0: esc(name) })}">${I.x}</button></div>`;
+  }).join("")}<button type="button" class="icon-btn sm chp-add" data-chp-new aria-label="${tr("新しいタブ")}" title="${tr("新しいタブ")}">${I.plus}</button></div>`;
+}
+// chat-doc.js の chatDockSync から呼ばれる（右の列に何かを出すたび）
+function chatPanelSync() {
+  const m = $("#drawerBody > .mdoc");
+  const dock = !!m && drawer.classList.contains("dock");
+  const old = m?.querySelector(":scope > .chp-tabs"), x = old?.scrollLeft || 0; old?.remove();
+  drawer.classList.toggle("chp", dock);
+  const t = m && chatVisible() && chpDetect(m);
+  chpDrawerPanel = t ? CHP : null;
+  if (t) chpNote(t);
+  if (!dock) { chpBtnSync(); return; }
+  m.insertAdjacentHTML("afterbegin", chpStrip());
+  // タブが多くて横にはみ出すとき: 前の位置を保ち、今のタブが見えるように
+  const strip = m.firstElementChild, on = strip.querySelector(".chp-tab.on"); strip.scrollLeft = x;
+  if (on && (on.offsetLeft < strip.scrollLeft || on.offsetLeft + on.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = on.offsetLeft - 12;
+  chpBtnSync();
+}
+
+// ---- 開く ----
+const chpSid = () => (CH.cur && chatSess(CH.cur) ? CH.cur : "");
+function chpShell(kind, title, body, attrs = "") {
+  return `<div class="mdoc chp-view" data-chp="${kind}" ${attrs}><div class="mdoc-bar"><strong class="mdoc-path chp-title">${esc(title)}</strong>
+    <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></div>${body}</div>`;
+}
+function chpShow(html, from) {
+  DOCS.cur = null; DOCS.stack = [];
+  if (typeof codeDispose === "function") codeDispose();
+  CHD.on = true;
+  openDrawer(html, drawer.classList.contains("open") && drawer.classList.contains("dock"), { center: true, from, focus: false });
+}
+function chpHomeHtml() {
+  const sid = chpSid(), cwd = chatDocCwd();
+  const card = (attrs, icon, name, note, off) => `<button type="button" class="chp-card" ${attrs} ${off ? "disabled" : ""}>${I[icon]}<b>${esc(name)}</b><small>${esc(note)}</small></button>`;
+  return chpShell("home", tr("新しいタブ"), `<div class="chp-home">
+    <label class="chp-search">${I.globe}<input type="search" data-chp-q value="${esc(CHP.q)}" placeholder="${tr("ファイル・Web を検索するか、URL を入力")}" aria-label="${tr("ファイル・Web を検索するか、URL を入力")}" enterkeyhint="go" autocomplete="off"></label>
+    <div class="chp-hits">${chpHits()}</div>
+    <div class="chp-terms"></div>
+    <div class="chp-h">${tr("開く")}</div>
+    <div class="chp-cards">
+      ${card("data-screen-columns-open", "split", tr("画面を並べる"), tr("サイドバーの画面を2列・3列に表示"), false)}
+      ${card(`data-chp-open="folder"`, "folder", tr("フォルダ"), cwd ? chpBase(cwd) : tr("会話のフォルダがありません"), !cwd)}
+      ${card(`data-chp-open="recent"`, "clock", tr("新しい順"), tr("最近変わった資料"), !cwd)}
+      ${card(`data-chp-open="changes"`, "swap", tr("変更"), sid ? tr("この会話で AI が直したファイル") : tr("会話を始めると見られます"), !sid)}
+      ${D.bridge?.native_windows ? "" : card(`data-chp-open="term"`, "term", tr("ターミナル"), cwd ? tr("{0} で開く", { 0: chpBase(cwd) }) : tr("会話のフォルダがありません"), !cwd)}
+    </div></div>`);
+}
+// 検索: 会話のフォルダの資料を名前で。URL らしければ「開く」を先頭に
+function chpUrl(q) {
+  q = q.trim(); if (!q || /\s/.test(q)) return null;
+  if (!/^https?:\/\//i.test(q)) { if (!/^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/.test(q)) return null; q = "https://" + q; }
+  return chatWebUrl(q);
+}
+function chpHits() {
+  const q = CHP.q.trim(); if (!q) return "";
+  const url = chpUrl(q);
+  const web = url ? `<button type="button" class="chat-pick-opt chat-doc-row" data-chp-web="${esc(url.href)}">${I.globe}<span><b>${esc(url.href)}</b><small>${tr("右に開く（埋め込めないサイトは本文だけ）")}</small></span></button>` : "";
+  const cwd = chatDocCwd(), base = cwd.replace(/\/$/, "") + "/", ql = q.toLowerCase();
+  const hits = cwd ? (DOCS.list || []).filter((d) => d.path.startsWith(base) && d.path.slice(base.length).toLowerCase().includes(ql)).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 30) : [];
+  const rows = hits.map((d) => { const sub = d.path.slice(base.length), i = sub.lastIndexOf("/"); return `<button type="button" class="chat-pick-opt chat-doc-row" data-chat-docpick="${esc(d.path)}">${I.file}<span><b>${esc(sub.slice(i + 1))}</b>${i > 0 ? `<small>${esc(sub.slice(0, i))}</small>` : ""}</span><em>${esc(d.mtime ? d.mtime.slice(5) : "")}</em></button>`; }).join("");
+  const find = url ? "" : `<button type="button" class="chat-pick-opt chat-doc-row" data-chp-search="${esc(q)}">${I.globe}<span><b>${tr("「{0}」を Web で検索", { 0: esc(q) })}</b><small>${tr("ブラウザの別ウィンドウで開きます")}</small></span></button>`
+    + `<button type="button" class="chat-pick-opt chat-doc-row" data-chp-ask="${esc(q)}">${I.spark}<span><b>${tr("AI に調べてもらう")}</b><small>${tr("チャットの入力欄に頼み方を入れます（送るのは自分で）")}</small></span></button>`;
+  return web + rows + find;
+}
+function chpFolderHtml(view) {
+  CHD.view = view === "recent" ? "recent" : "tree";
+  const menu = chatDocMenu();
+  return chpShell("folder", tr("フォルダ"), menu ? `<div class="chp-folder">${menu}</div>` : `<p class="sub chp-none">${tr("この会話のフォルダには、開ける資料がありません")}</p>`);
+}
+async function chpOpen(t, from, restoring = false) {
+  if (!chatVisible() || (!chatDockFits() && t.kind !== "doc")) return;
+  const visit = chpVisit;
+  if (t.kind !== "changes" && String(CODEV.path || "").startsWith("ai:")) CODEV.path = null;   // 読み込み中の「変更」が、後から開いたタブを上書きしないように
+  if (t.kind === "home" || t.kind === "folder") {
+    if (!DOCS.list) await loadDocs();
+    if (visit !== chpVisit || !chatVisible()) return;
+    chpShow(t.kind === "home" ? chpHomeHtml() : chpFolderHtml(t.view || (restoring && CHP.view)), from);
+    if (t.kind === "home") { if (!restoring) drawer.querySelector("[data-chp-q]")?.focus(); if (!D.bridge?.native_windows) termFillHome(); }
+    return;
+  }
+  if (t.kind === "changes") { const sid = t.sid || chpSid(); if (sid) openAiSession(sid, null, from); return; }
+  if (t.kind === "follow") { if (!chatFollowShow(t.changes || chatFollowChanges.get(CH.msgs), true)) chpOpen({ kind: "changes" }, from); return; }
+  if (t.kind === "web") { const W = t.id && WEBS.get(t.id); if (W?.info) { webRender(t.id, W.mode || "page", from); return; } const u = chatWebUrl(t.url); if (u) chatOpenWeb(u, "", from, t.id); return; }
+  if (t.kind === "term") { if (t.id) termShow(t.id, from); else termNew(chatDocCwd(), from); return; }
+  if (t.kind === "doc") openDoc(t.path, { from, focus: !restoring });
+}
+
+// ---- 会話の上の帯のボタン ----
+function chatPanelBtn() {
+  if (!SERVED) return "";
+  const on = drawer.classList.contains("open") && drawer.classList.contains("dock");
+  return `<button type="button" class="icon-btn sm chp-toggle${on ? " on" : ""}" data-chat-panel aria-pressed="${on}" aria-label="${tr("右パネル")}" data-tip="${tr("右パネル|フォルダ・変更・資料・Web をチャットの右に開きます")}">${I.panel}</button>`;
+}
+function chpBtnSync() {
+  const on = drawer.classList.contains("open") && drawer.classList.contains("dock");
+  $$("[data-chat-panel]").forEach((b) => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+}
+new MutationObserver(chpBtnSync).observe(drawer, { attributes: true, attributeFilter: ["class"] });
+
+document.addEventListener("click", (e) => {
+  const el = e.target instanceof Element && e.target; if (!el) return;
+  let b;
+  if ((b = el.closest("[data-chat-panel]"))) {
+    e.preventDefault();
+    if (drawer.classList.contains("open") && drawer.classList.contains("dock")) { closeDrawer(); return; }
+    chpOpen(CHP.tabs.find((x) => chpKey(x) === CHP.cur) || { kind: "home" }, b); return;
+  }
+  if (!drawer.contains(el)) return;
+  if ((b = el.closest("[data-chp-tab]"))) { e.preventDefault(); const t = CHP.tabs.find((x) => chpKey(x) === b.dataset.chpTab); if (t && chpKey(t) !== CHP.cur) chpOpen(t, b); return; }
+  if ((b = el.closest("[data-chp-new]"))) { e.preventDefault(); CHP.q = ""; const home = CHP.tabs.find((x) => x.kind === "home"); if (home) CHP.cur = "home:"; chpOpen({ kind: "home" }, b); return; }
+  if ((b = el.closest("[data-chp-close]"))) {
+    e.preventDefault(); e.stopPropagation();
+    const k = b.dataset.chpClose, i = CHP.tabs.findIndex((x) => chpKey(x) === k); if (i < 0) return;
+    const gone = CHP.tabs.splice(i, 1)[0];
+    if (gone.kind === "term") termClose(gone.id);
+    if (k !== CHP.cur) { b.closest(".chp-tab")?.remove(); return; }
+    const next = CHP.tabs[Math.min(i, CHP.tabs.length - 1)];
+    CHP.cur = next ? chpKey(next) : "";
+    if (next) chpOpen(next, b); else closeDrawer();
+    return;
+  }
+  if ((b = el.closest("[data-chp-open]"))) { e.preventDefault(); const v = b.dataset.chpOpen; chpOpen(v === "recent" ? { kind: "folder", view: "recent" } : { kind: v }, b); return; }
+  if ((b = el.closest("[data-chp-search]"))) { e.preventDefault(); webSearch(b.dataset.chpSearch); return; }
+  if ((b = el.closest("[data-chp-ask]"))) { e.preventDefault(); webAskAi(b.dataset.chpAsk); return; }
+  if ((b = el.closest("[data-chp-web]"))) { e.preventDefault(); const u = chatWebUrl(b.dataset.chpWeb); if (u) chatOpenWeb(u, u.host, b); }
+});
+document.addEventListener("input", (e) => {
+  const q = e.target.closest?.("[data-chp-q]"); if (!q) return;
+  CHP.q = q.value; const box = drawer.querySelector(".chp-hits"); if (box) box.innerHTML = chpHits();
+});
+document.addEventListener("keydown", (e) => {
+  const q = e.target.closest?.("[data-chp-q]"); if (!q || e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault(); drawer.querySelector(".chp-hits [data-chp-web], .chp-hits [data-chat-docpick], .chp-hits [data-chp-search]")?.click();
+});

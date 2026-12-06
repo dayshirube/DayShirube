@@ -1,0 +1,42 @@
+.tr-fx { min-width: 0; padding: clamp(17px, 2.4vw, 28px); border: 1px solid var(--tr-line); border-radius: 16px; background: var(--tr-paper); color: var(--tr-ink); }
+.tr-fx-heading, .tr-fx-quote, .tr-fx-foot, .tr-fx-adoption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.tr-fx-heading { align-items: flex-start; }
+.tr-fx-heading h3 { margin: 0 0 3px; color: var(--tr-ink); font-size: calc(18px * var(--fs, 1)); }
+.tr-fx-heading small, .tr-fx-asof, .tr-fx-foot small, .tr-fx-note, .tr-fx-saved, .tr-fx-estimate small { color: var(--tr-muted); font-size: calc(12px * var(--fs, 1)); }
+.tr-fx-tabs { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: 10px; border: 1px solid var(--tr-line); }
+.tr-fx-tabs button { background: transparent; color: var(--tr-muted); border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: calc(12px * var(--fs, 1)); }
+.tr-fx-tabs button[aria-pressed="true"] { background: var(--tr-green); color: var(--tr-paper); font-weight: 650; }
+.tr-fx-quote { margin-top: 20px; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.tr-fx-quote small { display: block; font-size: calc(12px * var(--fs, 1)); color: var(--tr-muted); }
+.tr-fx-quote strong { display: block; font: 600 clamp(28px, 4vw, 38px)/1.22 Georgia, "Times New Roman", serif; letter-spacing: -.035em; color: var(--tr-ink); }
+.tr-fx-quote em { font: 500 calc(15px * var(--fs, 1))/1 sans-serif; padding-left: 6px; }
+.tr-fx-trend { color: var(--tr-green); font-weight: 650; font-size: calc(13px * var(--fs, 1)); }
+.tr-fx-asof { margin: 1px 0 10px; }
+.tr-fx svg.tr-fx-plot { display: block; width: 100%; height: auto; min-height: 108px; max-height: 220px; fill: none; stroke: none; cursor: crosshair; }
+.tr-fx-plot .tr-fx-grid { stroke: var(--tr-line); stroke-width: 1; stroke-dasharray: 3 4; }
+.tr-fx-plot text { fill: var(--tr-muted); stroke: none; font: calc(12px * var(--fs, 1)) system-ui, sans-serif; }
+.tr-fx-plot .tr-fx-area { fill: var(--tr-green); opacity: .09; }
+.tr-fx-plot .tr-fx-line, .tr-fx-plot .tr-fx-end { stroke: var(--tr-green); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.tr-fx-plot .tr-fx-end { fill: var(--tr-paper); stroke-width: 2; }
+.tr-fx-marker { pointer-events: none; }
+.tr-fx-marker line { stroke: var(--tr-green); stroke-width: 1; stroke-dasharray: 3 3; }
+.tr-fx-marker circle, .tr-fx-marker rect { fill: var(--tr-ink); }
+.tr-fx-marker text { fill: var(--tr-paper); font-size: calc(11px * var(--fs, 1)); }
+.tr-fx-foot { margin: 5px 0 14px; }
+.tr-fx .tr-link { font-size: calc(12px * var(--fs, 1)); }
+.tr-fx-estimate { padding: 14px 0; border-top: 1px solid var(--tr-line); display: grid; gap: 14px; align-items: end; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tr-fx-estimate label { display: block; color: var(--tr-muted); font-size: calc(12px * var(--fs, 1)); }
+.tr-fx-estimate label span { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.tr-fx-estimate label b { font-size: calc(12px * var(--fs, 1)); }
+.tr-fx-estimate input { font: inherit; font-size: calc(15px * var(--fs, 1)); border: 1px solid var(--tr-line); background: var(--tr-paper); color: var(--tr-ink); border-radius: 7px; min-width: 0; width: 100%; max-width: 136px; padding: 5px 8px; }
+.tr-fx-estimate output { display: block; font: 600 calc(21px * var(--fs, 1))/1.5 Georgia, serif; color: var(--tr-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tr-fx-adoption { justify-content: flex-start; }
+.tr-fx-notice { padding: 10px 12px; border-left: 3px solid var(--tr-green); color: var(--tr-ink); font-size: calc(13px * var(--fs, 1)); }
+.tr-fx-notice button { color: var(--tr-green); cursor: pointer; text-decoration: underline; background: none; border: none; font: inherit; }
+.tr-fx-table { margin-top: 16px; border-top: 1px solid var(--tr-line); padding-top: 10px; }
+.tr-fx-table summary { color: var(--tr-muted); font-size: calc(12px * var(--fs, 1)); cursor: pointer; }
+.tr-fx-table > div { max-height: 210px; overflow: auto; margin: 6px 0; }
+.tr-fx-table table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: calc(12px * var(--fs, 1)); }
+.tr-fx-table td, .tr-fx-table th { padding: 5px 3px; border-bottom: 1px solid var(--tr-line); text-align: left; }
+.tr-fx-table th:last-child, .tr-fx-table td:last-child { text-align: right; }
+.tr-fx-note { display: block; margin-top: 6px; line-height: 1.6; }

@@ -1,0 +1,198 @@
+// node tests/security-watch.browser.cjs <playwright-core> <テスト専用Chromium または -> <パックのフォルダ> [画面写真.png]
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const net = require("node:net");
+const { execFileSync, spawn } = require("node:child_process");
+const { once } = require("node:events");
+const launch = require("./browser-launch.cjs");
+
+async function test() {
+  const root = path.resolve(__dirname, ".."), ws = fs.mkdtempSync(path.join(os.tmpdir(), "security-watch-test-"));
+  const cli = path.join(root, "tools/tasks.py"), env = { ...process.env, BRIDGE_HOME: ws };
+  let server, browser;
+  try {
+    fs.cpSync(path.join(root, "template/workspace"), ws, { recursive: true });
+    fs.cpSync(path.resolve(process.argv[4]), path.join(ws, "packs/security-watch"), { recursive: true });
+    execFileSync("python3", [cli, "pack", "on", "security-watch", "--yes"], { cwd: ws, env, stdio: "pipe" });
+    const probe = net.createServer(); probe.listen(0, "127.0.0.1"); await once(probe, "listening");
+    const port = probe.address().port; await new Promise(resolve => probe.close(resolve));
+    const origin = "http://127.0.0.1:" + port;
+    server = spawn("python3", [cli, "serve", String(port)], { cwd: ws, env, stdio: "ignore" });
+    for (let n = 0; ; n++) {
+      if (n > 100 || server.exitCode !== null) throw Error("試験サーバーが起動しませんでした");
+      try { if ((await fetch(origin + "/data.js")).ok) break; } catch {}
+      await new Promise(r => setTimeout(r, 100));
+    }
+    browser = await launch();
+    const context = await browser.newContext({ viewport: { width: 1400, height: 980 }, locale: "ja-JP" });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    const errors = [], queries = [], external = [];
+    page.on("request", req => { if (req.url().startsWith("https://")) external.push([req.url(), req.postData()]); });
+    page.on("pageerror", e => errors.push(e.message));
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
+    const cve = "CVE-2099-0001";
+    await page.route("https://api.osv.dev/**", route => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ headers: { ...cors, "access-control-allow-methods": "POST, OPTIONS" } });
+      const body = route.request().postDataJSON(); queries.push(body);
+      if (body.package.name === "offline-demo") return route.fulfill({ status: 503, headers: cors });
+      const affected = name => ({ package: { ecosystem: "npm", name }, ranges: [{ type: "SEMVER", events: [{ introduced: "0" }, { fixed: name === "example-ledger" ? "1.0.1" : "99.0.0" }] }] });
+      const vulns = body.version === "2.0.0" || body.page_token ? [] : [{ id: "DEMO-101", aliases: [cve], summary: "請求書PDFの生成に時間がかかる問題（架空例）",
+        database_specific: { severity: "HIGH", cwe_ids: ["CWE-400"] }, published: "2026-11-30T12:00:00Z", affected: [affected("example-ledger"), affected("other")] }];
+      return route.fulfill({ headers: cors, json: body.page_token || !vulns.length ? { vulns } : { vulns, next_page_token: "next" } });
+    });
+    await page.route("https://raw.githubusercontent.com/cisagov/**", r => r.fulfill({ headers: cors, json: { dateReleased: "2026-12-01", count: 1, vulnerabilities: [{ cveID: cve }] } }));
+    await page.route("https://api.first.org/**", r => r.fulfill({ headers: cors, json: { status: "OK", data: [{ cve, epss: "0.12", date: "2026-12-01" }] } }));
+    await page.goto(origin + "/#/security-watch");
+    const fr = page.frameLocator('iframe[data-pack-frame="security-watch"]');
+    const click = act => fr.locator('[data-act="' + act + '"]').first().click();
+    const fill = (id, text) => fr.locator("#" + id).fill(text);
+    const tab = value => fr.locator('#tabs [data-v="' + value + '"]').click();
+    const notice = text => fr.locator("#notice").filter({ hasText: text }).waitFor();
+    const stored = () => JSON.parse(fs.readFileSync(path.join(ws, "data/pack-store/security-watch.json"), "utf8"));
+    const upload = data => fr.locator("#report-file").setInputFiles({ name: "scan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+    const pick = async (id, value) => {
+      await fr.locator("#" + id + " .ds-pick-btn").click();
+      await fr.locator("#" + id + ' [role="option"][data-v="' + value + '"]').click();
+    };
+    await click("asset-new"); await fill("asset-name", "受注ポータル（架空例）"); await fill("owner", "開発チーム");
+    await fr.locator("#exposure").selectOption("外部公開"); await fr.locator("#importance").selectOption("高"); await click("save-asset");
+    await tab("intake"); await fill("pkg-name", "example-ledger"); await fill("pkg-version", "1.0.0"); await click("lookup"); await notice("新規 1件");
+    assert.deepEqual(queries[0], { package: { name: "example-ledger", ecosystem: "npm" }, version: "1.0.0" });
+    assert.equal(queries[1].page_token, "next");
+    await fr.locator(".received-row").filter({ hasText: "High" }).waitFor(); await click("review");
+    const brief = fr.locator("#editor .brief");
+    assert.equal(await brief.locator(".flow li").count(), 3);
+    assert.match(await brief.innerText(), /時間・メモリ/);
+    assert.match(await brief.innerText(), /1\.0\.1/); assert.ok(!(await brief.innerText()).includes("99.0.0"));
+    assert.match(await brief.innerText(), /未判定/); assert.match(await brief.innerText(), /修正後の確認/);
+    if (process.argv[5]) {
+      fs.mkdirSync(path.dirname(process.argv[5]), { recursive: true });
+      await brief.screenshot({ path: path.join(path.dirname(process.argv[5]), "explanation.png") });
+    }
+    await click("ai-finding"); const consent = page.locator("dialog.ask-ok[open]");
+    await consent.waitFor(); assert.ok((await consent.textContent()).includes(cve)); assert.ok(!(await consent.textContent()).includes("受注ポータル"));
+    await consent.locator("button[value=ok]").click(); await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("CVE-2099-0001"));
+    await fill("action", "修正済みの版を検証環境で確認する"); await click("intel");
+    await fr.getByText(/掲載あり.*12%/).waitFor();
+    assert.equal(await fr.locator("#action").inputValue(), "修正済みの版を検証環境で確認する");
+    await fr.locator("#impact").selectOption("影響あり"); await fr.locator("#phase").selectOption("完了"); await click("save-review");
+    await fr.locator("#form-error").filter({ hasText: "根拠" }).waitFor();
+    await fill("decision", "本番の部品表で対象版を確認"); await click("save-review");
+    await fr.locator("#form-error").filter({ hasText: "証跡" }).waitFor();
+    await fr.locator("#phase").selectOption("対応中"); await click("save-review"); await notice("対応を保存");
+    await tab("intake");
+    const deps = { checked_at: "2026-11-18T12:00:00Z", errors: ["metadata failed"], items: [
+      { name: "example-ledger", version: "1.0.0", kind: "vendor", vulns: [{ id: cve, summary: "同じ指摘", fixed: "1.0.1" }] },
+      { name: "partial", version: "1", vulns: null },
+    ] };
+    await upload(deps); await notice("欠損・照会失敗"); assert.equal(stored().findings.length, 1);
+    assert.equal(stored().findings[0].phase, "対応中");
+    const sarif = { version: "2.1.0", runs: [{ tool: { driver: { name: "サンプル静的検査", rules: [{ id: "CFG-201", shortDescription: { text: "監査ログの保存期間を確認" } }] } },
+      results: [{ ruleId: "CFG-201", message: { text: "raw-message-excluded" }, partialFingerprints: { locationHash: "abc" }, locations: [{ physicalLocation: { artifactLocation: { uri: "config/log.yaml" }, region: { startLine: 8 } } }] }] }] };
+    await upload(sarif); await notice("新規 1件"); await upload(sarif); await notice("新規 0件");
+    assert.equal(stored().findings.length, 2); assert.ok(!JSON.stringify(stored()).includes("raw-message-excluded"));
+    await fill("pkg-name", "offline-demo"); await fill("pkg-version", "1.0.0"); await click("lookup"); await notice("照会が完了していません");
+    assert.equal(stored().findings.length, 2);
+    await fill("pkg-name", "example-ledger"); await fill("pkg-version", "2.0.0"); await click("lookup"); await notice("抽出 0件");
+    assert.equal(stored().findings[0].phase, "対応中");
+    await tab("controls"); assert.equal(await fr.locator(".control").count(), 12);
+    await fr.locator('[data-act="control"][data-id="recovery"]').click(); await fr.locator("#outcome").selectOption("要対応"); await click("save-control");
+    await fr.locator("#form-error").filter({ hasText: "根拠" }).waitFor(); await fill("evidence", "復元訓練の記録を運用担当と照合する"); await click("save-control"); await notice("対応一覧に反映");
+    await tab("queue"); assert.equal(await fr.locator(".record").count(), 3);
+    if (process.argv[5]) {
+      fs.mkdirSync(path.dirname(process.argv[5]), { recursive: true }); await fr.locator("main").screenshot({ path: process.argv[5] });
+    }
+    await click("report"); assert.match(await fr.locator("#report-text").inputValue(), /未点検 11/); await click("close");
+    await click("review"); await fr.locator("#phase").selectOption("完了"); await fill("verification", "配備版2.0.0、照会記録を照合"); await click("save-review"); await notice("対応を保存");
+    await page.reload(); await fr.locator(".record").first().waitFor(); assert.equal(await fr.locator(".record").count(), 2);
+    await tab("intake"); await upload({ ...deps, checked_at: new Date().toISOString() }); await notice("新規 0件");
+    const reopened = stored().findings[0]; assert.equal(reopened.phase, "再確認待ち");
+    assert.ok(reopened.history.some(h => h.phase === "完了" && h.verification.includes("配備版2.0.0")));
+    const other = await context.newPage(); await other.goto(origin + "/#/security-watch");
+    const stale = other.frameLocator('iframe[data-pack-frame="security-watch"]');
+    await stale.locator('[data-act="asset-edit"]').click();
+    await click("asset-new"); await fill("asset-name", "経理端末（架空例）"); await click("save-asset"); await notice("対象を保存");
+    await stale.locator("#owner").fill("上書きしない"); await stale.locator('[data-act="save-asset"]').click();
+    await stale.locator("#form-error").filter({hasText:"別の画面"}).waitFor();
+    assert.equal(stored().assets.length, 2); assert.equal(stored().assets[0].owner, "開発チーム");
+    await other.close();
+    await tab("queue"); assert.equal(await fr.locator(".record").count(), 0); await tab("controls");
+    assert.equal(await fr.getByRole("button", { name: "未点検", exact: true }).count(), 12);
+    await tab("intake");
+    const severities = await fr.locator("main").evaluate(() => [
+      { severity: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" },
+      { severity: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H" },
+      { severity: "CVSS:4.0/AV:N" }, { severity: "MODERATE" }, { severity: 0 }, { severity: "unclassified" },
+      { cvss: "9.5", cvssVersion: "v2.0" }, { cvss: "3.9", cvssVersion: "v3.1" },
+    ].map(f => SecurityGuidance.severity(f).level));
+    assert.deepEqual(severities, ["Critical", "Critical", "未評価", "Medium", "None", "未評価", "High", "Low"]);
+    const code = (name, contents) => ({ name, mimeType: "text/plain", buffer: Buffer.from(contents) });
+    const files = [
+      code("client.py", "import requests\n# requests.get(url, verify=False)\nlabel = 'private-sentinel'\nrequests.get(endpoint,\n verify=False)\n"),
+      code("settings.ts", "const secure = { rejectUnauthorized: true };\nconst other = { rejectUnauthorized: false };"),
+      code("readme.txt", "private-sentinel"),
+    ];
+    const externalBefore = external.length;
+    await fr.locator("#code-files").setInputFiles(files); await notice("新規 2件");
+    const codeFindings = stored().findings.filter(f => f.kind === "ローカルコード");
+    assert.deepEqual(codeFindings.map(x => x.location).sort(), ["client.py#4", "settings.ts#2"]);
+    assert.ok(!JSON.stringify(stored()).includes("private-sentinel")); assert.equal(externalBefore, external.length);
+    await fr.locator(".received-row").filter({ hasText: "HTTPクライアント" }).locator("button").click();
+    assert.match(await brief.innerText(), /通信相手の身元/); assert.match(await brief.innerText(), /信頼できない証明書/);
+    await click("ai-finding"); await consent.waitFor();
+    const prompt = await consent.innerText(); assert.match(prompt, /CWE-295/); assert.ok(!prompt.includes("client.py"));
+    await consent.locator("button[value=ok]").click(); await click("close");
+    await fr.locator("#code-files").setInputFiles(files); await notice("新規 0件");
+    // フォルダ選択の経路で6種のルールと、除外・安全な設定を確かめる。
+    const folder = path.join(ws, "example-project");
+    fs.mkdirSync(path.join(folder, "vendor"), { recursive: true });
+    fs.writeFileSync(path.join(folder, "vendor/ignored.py"), "yaml.unsafe_load(data)");
+    fs.writeFileSync(path.join(folder, "entries.py"), "import flask, ssl, yaml\nssl._create_unverified_context()\nyaml.unsafe_load(source)\napp.run(debug=True)\nyaml.safe_load(source)");
+    fs.writeFileSync(path.join(folder, "client.js"), "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';\nprocess.env.NODE_TLS_REJECT_UNAUTHORIZED='0' + suffix;");
+    await fr.locator("#code-folder").setInputFiles(folder); await notice("新規 4件");
+    const summaries = stored().findings.filter(f => f.kind === "ローカルコード");
+    assert.equal(new Set(summaries.map(x => x.ref)).size, 6); assert.ok(!summaries.some(x => x.location.includes("vendor/")));
+    await tab("queue"); await pick("level-filter", "Medium"); assert.equal(await fr.locator(".record").count(), 1);
+    await pick("level-filter", "Critical"); assert.equal(await fr.locator(".record").count(), 0);
+    await pick("level-filter", "すべて"); await tab("intake"); await fill("pkg-name", "public-demo"); await fill("pkg-version", "1.0.0");
+    await fr.locator("#watch-hours").selectOption("168"); await click("watch-add"); await notice("定期取得を登録");
+    const monitor = stored().watches[0]; assert.equal(monitor.hours, 168);
+    await page.goto(origin + "/#/packs");
+    const worker = [
+      "from pathlib import Path", "import sys, threading, security_watch as sw",
+      "row = dict(id='DEMO-SCHEDULED', summary='定期取得した架空の告知', database_specific=dict(severity='CRITICAL', cwe_ids=['CWE-400']))",
+      "result = sw.tick(Path(sys.argv[1]), threading.Lock(), lookup=lambda w: ({row['id']: row}, []))",
+      "assert result == 1",
+    ].join("\n");
+    execFileSync("python3", ["-c", worker, ws], { cwd: root, env: { ...env, PYTHONPATH: path.join(root, "tools") } });
+    assert.ok(!stored().findings.some(f => f.ref === "DEMO-SCHEDULED"));
+    await page.goto(origin + "/#/security-watch");
+    await fr.locator("#asset-pick").waitFor(); await pick("asset-pick", monitor.assetId);
+    await fr.locator(".record").filter({ hasText: "定期取得した架空の告知" }).waitFor();
+    await tab("intake"); await fr.getByText(/毎週.*取得 1件.*次回/).waitFor();
+    await click("watch-sync"); await notice("新しい受信結果はありません");
+    assert.equal(stored().findings.filter(f => f.ref === "DEMO-SCHEDULED").length, 1);
+    await click("watch-toggle"); await fr.getByRole("button", { name: "再開", exact: true }).waitFor();
+    assert.equal(stored().watches[0].enabled, false);
+    await click("watch-toggle"); await fr.getByRole("button", { name: "停止", exact: true }).waitFor();
+    await click("watch-toggle"); await notice("定期取得の設定を更新");
+    await page.setViewportSize({ width: 470, height: 840 }); await fr.locator("main").waitFor();
+    assert.ok(await fr.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth + 1), "狭い画面で横にはみ出さない");
+    if (process.env.SECURITY_WATCH_LIVE === "1") {
+      await page.unrouteAll(); await tab("intake");
+      await fr.locator("#eco").selectOption("PyPI"); await fill("pkg-name", "packaging"); await fill("pkg-version", "24.2");
+      await click("lookup"); await notice("PyPI / packaging"); assert.deepEqual(stored().runs[0].notes, []);
+      await click("manual"); await fill("title", "公開指標の接続確認"); await fill("ref", "CVE-2021-44228");
+      await click("save-manual"); await click("intel"); await fr.getByText(/掲載あり.*FIRST EPSS.*%/).waitFor({timeout:20000});
+      console.log("OSV / CISA KEV / FIRST EPSS 実接続をパック画面で確認");
+    }
+    assert.deepEqual(errors, []);
+    console.log("security-watch: installation, severity and diagram, remediation, six local rules, folder and file scan, weekly watch while closed, pause/resume, OSV/KEV/EPSS, reports, recheck and mobile OK");
+  } finally {
+    try { await browser?.close(); } finally { if (server) { const stopped = once(server, "exit"); server.kill(); await stopped; } fs.rmSync(ws, { recursive: true, force: true }); }
+  }
+}
+test().catch(e => { console.error(e); process.exitCode = 1; });

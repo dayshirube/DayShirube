@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/pack-sdk.js"></script>
+<body style="font-family: sans-serif">
+<h1 id="h">あいさつ</h1>
+<p id="tasks">…</p><p id="store">…</p><p id="secret">…</p><p id="net">…</p>
+<script>
+(async () => {
+  const set = (id, v) => { document.getElementById(id).textContent = v; };
+  try { set("tasks", "tasks:" + (await DayShirube.call("tasks.list")).length); } catch (e) { set("tasks", "tasks:NG " + e.message); }
+  try { const n = ((await DayShirube.call("store.get")) || { n: 0 }).n + 1; await DayShirube.call("store.set", { value: { n } }); set("store", "store:" + n); } catch (e) { set("store", "store:NG " + e.message); }
+  try { await DayShirube.call("secrets.get", { name: "x" }); set("secret", "secret:OK"); } catch (e) { set("secret", "secret:blocked"); }
+  try { await fetch("/api/secrets"); set("net", "net:OK"); } catch (e) { set("net", "net:blocked"); }
+  try { set("h", "parent:" + (parent.document ? "reachable" : "")); } catch (e) { set("h", "parent:blocked"); }
+})();
+</script>

@@ -1,0 +1,73 @@
+/* チャットの右パネル（chat-panel.js）: 右の列の上にタブ、新しいタブの「開く」画面 */
+.chp-toggle.on { color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 860px) { [data-chat-panel] { display: none; } }
+
+/* タブ: 右の列のいちばん上に固定。その下の帯（資料の名前・閉じる）もタブの下に固定する */
+.chp-tabs { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: 4px; height: 46px; margin: 0 -18px; padding: 8px 12px 0;
+  overflow-x: auto; scrollbar-width: none; background: var(--surface); border-bottom: 1px solid var(--line); }
+.chp-tabs::-webkit-scrollbar { display: none; }
+.drawer.chp .chp-tabs ~ .mdoc-bar { top: 46px; }
+.chp-tab { display: flex; align-items: center; flex: 0 1 auto; min-width: 72px; max-width: 200px; height: 32px; border-radius: 9px 9px 0 0; color: var(--ink-3); }
+.chp-tab:hover { background: var(--surface-2); color: var(--ink); }
+.chp-tab.on { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+.chp-tab > button[data-chp-tab] { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; }
+.chp-tab > button[data-chp-tab] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chp-tab svg { flex: none; width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; }
+.chp-x { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin-right: 4px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; }
+.chp-tab:hover .chp-x, .chp-tab.on .chp-x, .chp-x:focus-visible { opacity: 1; }
+.chp-x:hover { background: var(--line); color: var(--ink); }
+.chp-x svg { width: 12px; height: 12px; }
+.chp-add { flex: none; margin-left: 2px; }
+/* タブがあるときは、右上の閉じるボタンは帯の中のもの（mdoc-close）だけ */
+.drawer.chp > .drawer-close { display: none; }
+
+/* 新しいタブ・フォルダ */
+.chp-view .chp-title { direction: ltr; color: var(--ink); font-size: calc(14px * var(--fs, 1)); }
+.chp-home { padding: 28px 4px 12px; }
+.chp-search { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06)); }
+.chp-search:focus-within { border-color: var(--accent); }
+.chp-search svg { width: 17px; height: 17px; flex: none; stroke: var(--ink-3); stroke-width: 2; fill: none; }
+.chp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: calc(14px * var(--fs, 1)); }
+.chp-hits { display: grid; gap: 1px; margin-top: 6px; }
+.chp-hits:empty { display: none; }
+.chp-none { padding: 12px 4px; }
+.chp-h { margin: 26px 2px 10px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-3); }
+.chp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.chp-card { display: grid; justify-items: start; align-content: start; gap: 4px; min-height: 104px; padding: 16px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.chp-card:hover:not(:disabled) { background: var(--accent-soft); }
+.chp-card:disabled { opacity: .5; cursor: not-allowed; }
+.chp-card svg { width: 20px; height: 20px; margin-bottom: 10px; stroke: var(--ink-2, var(--ink)); stroke-width: 1.8; fill: none; }
+.chp-card b { font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
+.chp-card small { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); line-height: 1.4; overflow-wrap: anywhere; }
+.chp-folder { padding-top: 4px; }
+.chp-folder .chat-doc-head { top: 92px; margin: 0 0 4px; border-radius: 10px; background: var(--surface-2); border: 0; }
+
+/* 変更（ai-edits.js）を右の列で: 一覧を上、差分を下に */
+.drawer.dock .code-wide .code-split { grid-template-columns: minmax(0, 1fr); }
+.drawer.dock .code-wide .code-side { max-height: 180px; overflow: auto; }
+
+/* ターミナル（chat-terminal.js）: 右の列の高さいっぱいに */
+.drawer.dock:has(.chp-view[data-chp="term"]) { overflow: hidden; }
+.drawer.dock:has(.chp-view[data-chp="term"]) #drawerBody { height: 100%; }
+.chp-view[data-chp="term"] { display: flex; flex-direction: column; height: 100%; }
+.chp-view[data-chp="term"] .chp-title { flex: 0 0 auto; }
+.chp-term-cwd { flex: 1; min-width: 0; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chp-term { flex: 1; min-height: 0; margin-top: 6px; }
+.chp-term-box { height: 100%; }
+.chp-term .xterm { height: 100%; padding: 4px 0 0 2px; }
+.chp-term .xterm-viewport, .chp-term .xterm-screen, .chp-term .xterm-scrollable-element { background: transparent !important; }
+.chp-term .xterm-viewport { scrollbar-width: thin; }
+
+/* Web（chat-web.js）: 戻る・進む・読み込み直す・アドレス欄。埋め込めないサイトは本文だけ（chp-reader） */
+.chp-webbar { gap: 4px; flex-wrap: nowrap !important; }
+.chp-webbar .icon-btn:disabled { opacity: .35; cursor: default; }
+.chp-addr { flex: 1; min-width: 0; margin: 0 4px; }
+.chp-addr input { width: 100%; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: calc(12.5px * var(--fs, 1)); outline: 0; }
+.chp-addr input:focus { border-color: var(--accent); background: var(--surface); }
+.chp-web-mode { flex: none; }
+.chp-web-mode button { font-size: calc(12px * var(--fs, 1)); padding: 3px 9px; }
+.chp-reader { max-width: 760px; }
+.chp-reader h1 { font-size: calc(22px * var(--fs, 1)); }
+.chp-reader img { max-width: 100%; height: auto; border-radius: 8px; }
+.chp-reader table { display: block; overflow-x: auto; }
+.chp-reader pre { overflow-x: auto; }

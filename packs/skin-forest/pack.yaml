@@ -1,0 +1,7 @@
+# 公式パック（デザインパック）。書き方は docs/packs.md
+id: skin-forest
+name: 森と苔
+description: 淡い若葉色の背景・深い緑の差し色・大きめの角丸で、やわらかく静かな画面に。暗いテーマは夜の森です。
+version: "1.0.0"
+icon: "M12 3 6 11h3l-4 6h14l-4-6h3L12 3ZM12 17v4"
+kind: skin   # 着せ替え。設定の「見た目」で選んだときだけ読む。色は theme.yaml（CSS は本体が作る）

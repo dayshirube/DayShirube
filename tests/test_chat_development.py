@@ -1,0 +1,162 @@
+"""Exercise a development turn against temporary Git repositories."""
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import chat_development
+import tasks
+
+
+SESSION = "10000000-1000-4000-8000-000000000001"
+FAKE_CLAUDE = f"""#!/usr/bin/env python3
+import json, subprocess, sys
+from pathlib import Path
+
+request = json.loads(sys.stdin.readline())["message"]["content"][0]["text"]
+prompt = sys.argv[sys.argv.index("--append-system-prompt") + 1]
+name = "direct.txt" if request.startswith("direct") else "tracked.txt"
+Path(name).write_text(request)
+print(json.dumps({{"type": "system", "subtype": "init", "session_id": {SESSION!r}}}))
+if {chat_development.DIRECT_PREFIX.strip()!r} in prompt:
+    digest = subprocess.check_output(["git", "hash-object", name], text=True).strip()
+    reply = {chat_development.DIRECT_PREFIX!r} + json.dumps({{name: digest}})
+else:
+    assert {chat_development.READY!r} in prompt
+    reply = {chat_development.READY!r} if request != "unfinished" else "検証は未完了"
+print(json.dumps({{"type": "assistant", "message": {{"id": "a", "content": [{{"type": "text", "text": reply}}]}}}}))
+print(json.dumps({{"type": "result", "is_error": False}}))
+"""
+
+
+def git(cwd, *args):
+    return subprocess.check_output(["git", "-C", str(cwd), *args], text=True).strip()
+
+
+class ChatDevelopmentTest(unittest.TestCase):
+    def setUp(self):
+        stack = self.enterContext(ExitStack())
+        root = Path(stack.enter_context(TemporaryDirectory())).resolve()
+        self.source = root / "app"
+        self.workspace = root / "workspace"
+        self.source.mkdir()
+        self.workspace.mkdir()
+        data = self.workspace / "data"
+        data.mkdir()
+        (data / "profile.yaml").write_text("{}\n")
+        git(self.source, "init", "-q")
+        git(self.source, "config", "user.email", "fixture@example.com")
+        git(self.source, "config", "user.name", "Fixture")
+        git(self.source, "config", "commit.gpgsign", "false")
+        (self.source / "tracked.txt").write_text("base")
+        git(self.source, "add", "tracked.txt")
+        git(self.source, "commit", "-qm", "base")
+        self.base = git(self.source, "rev-parse", "HEAD")
+        (self.source / "tracked.txt").write_text("another conversation")
+        git(self.source, "add", "tracked.txt")
+        fake = root / "claude"
+        fake.write_text(FAKE_CLAUDE)
+        fake.chmod(0o755)
+        for name, value in {
+            "APP": self.source, "ROOT": self.workspace, "DATA": data, "GEN": self.workspace / ".bridge",
+            "CHAT_SESSIONS": data / "sessions.json", "CHAT_LOGS": data / "logs", "CHAT_JOBS": {},
+            "_chat_cwd": lambda project, session: self.source if not session else Path(tasks._chat_session_rows()[0]["cwd"]),
+            "_claude_bin": lambda: str(fake), "claude_sessions": lambda: [],
+            "load_ui": lambda: {"language": "ja"}, "pack_hooks": lambda *_: [],
+            "_chat_save_after": lambda *_: None, "notify_chat_completed": lambda *_: None,
+        }.items():
+            stack.enter_context(patch.object(tasks, name, value))
+
+    def turn(self, message, **options):
+        jid = tasks.chat_start_request({"message": message, "title": "開発", "agent": "claude", **options}, local_controls=True)
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            result = tasks.chat_poll(jid, 0)
+            if result["done"]:
+                return tasks.CHAT_JOBS[jid], [e for e in result["events"] if e["k"] == "development"]
+            time.sleep(.02)
+        self.fail("開発チャットが終了しませんでした")
+
+    def test_opt_in_commit_and_resume_keep_the_original_index(self):
+        job, events = self.turn("first", development=True)
+        cwd = Path(job["cwd"])
+        first = git(cwd, "rev-parse", "--short", "HEAD")
+        self.assertEqual(events, [{"k": "development", "commit": first}])
+        self.assertEqual(git(cwd, "show", "HEAD:tracked.txt"), "first")
+        self.assertTrue(git(cwd, "branch", "--show-current").startswith("dayshirube/chat-"))
+
+        _, events = self.turn("unfinished", session=SESSION)
+        self.assertEqual(events, [])
+        self.assertEqual(git(cwd, "rev-parse", "--short", "HEAD"), first)
+        self.assertEqual((cwd / "tracked.txt").read_text(), "unfinished")
+
+        job, events = self.turn("second", session=SESSION)
+        self.assertEqual(Path(job["cwd"]), cwd)
+        self.assertEqual(events, [{"k": "development", "commit": git(cwd, "rev-parse", "--short", "HEAD")}])
+        self.assertEqual(git(cwd, "show", "HEAD:tracked.txt"), "second")
+        self.assertEqual(git(self.source, "rev-parse", "HEAD"), self.base)
+        self.assertEqual(git(self.source, "show", ":tracked.txt"), "another conversation")
+
+    def test_remote_and_existing_chat_cannot_opt_in(self):
+        with self.assertRaisesRegex(ValueError, "この PC"):
+            tasks.chat_start_request({"development": True}, local_controls=False)
+        with self.assertRaisesRegex(ValueError, "新しい開発チャット"):
+            tasks.chat_start_request({"development": True, "session": SESSION}, local_controls=True)
+        self.assertFalse(chat_development.parent(self.workspace).exists())
+
+    def test_failed_launch_does_not_leave_a_worktree(self):
+        with patch.object(tasks, "_claude_bin", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "claude コマンド"):
+                self.turn("first", development=True)
+        self.assertEqual(list(chat_development.parent(self.workspace).iterdir()), [])
+        self.assertEqual(git(self.source, "branch", "--list", "dayshirube/*"), "")
+
+    def test_direct_commit_uses_current_branch_and_preserves_other_staged_changes(self):
+        branch = git(self.source, "branch", "--show-current")
+        job, events = self.turn("direct first")
+        self.assertEqual(Path(job["cwd"]), self.source)
+        self.assertEqual(events, [{"k": "development", "commit": git(self.source, "rev-parse", "--short", "HEAD")}])
+        self.assertEqual(git(self.source, "branch", "--show-current"), branch)
+        self.assertEqual(git(self.source, "show", "HEAD:direct.txt"), "direct first")
+        self.assertEqual(git(self.source, "show", "HEAD:tracked.txt"), "base")
+        self.assertEqual(git(self.source, "show", ":tracked.txt"), "another conversation")
+        self.assertFalse(chat_development.parent(self.workspace).exists())
+
+        _, events = self.turn("direct second", session=SESSION)
+        self.assertIn("commit", events[0])
+        self.assertEqual(git(self.source, "show", "HEAD:direct.txt"), "direct second")
+
+    def test_direct_commit_leaves_existing_changes_uncommitted(self):
+        _, events = self.turn("overlap")
+        self.assertIn("開始前からの変更", events[0]["error"])
+        self.assertEqual(git(self.source, "rev-parse", "HEAD"), self.base)
+        self.assertEqual(git(self.source, "show", ":tracked.txt"), "another conversation")
+
+    def test_direct_commit_rechecks_contents_before_committing(self):
+        path = self.source / "new.txt"
+        path.write_text("base")
+        git(self.source, "add", path.name)
+        git(self.source, "commit", "--only", "-qm", "add tracked fixture", "--", path.name)
+        head = git(self.source, "rev-parse", "HEAD")
+        baseline = chat_development.direct_start(self.source)
+        path.write_text("reviewed")
+        digest = git(self.source, "hash-object", path.name)
+        path.write_text("changed later")
+        events = [
+            {"k": "text", "text": chat_development.DIRECT_PREFIX + json.dumps({path.name: digest})},
+            {"k": "done", "ok": True},
+        ]
+        with self.assertRaisesRegex(ValueError, "コミット直前"):
+            chat_development.finish_direct(self.source, baseline, events, stopped=False, exit_code=0)
+        self.assertEqual(git(self.source, "rev-parse", "HEAD"), head)
+        self.assertEqual(path.read_text(), "changed later")
+
+
+if __name__ == "__main__":
+    unittest.main()

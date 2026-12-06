@@ -1,0 +1,30 @@
+# 着せ替え「和紙と墨」。値だけを書き、CSS は本体が作る（tools/theme.py）。書き方は本体の docs/packs.md
+version: 1
+light:
+  page: "#f3efe6"        # 生成りの和紙
+  surface: "#fbf9f4"
+  surface-2: "#efe9dd"
+  ink: "#1d1b18"         # 墨
+  ink-2: "#4f4a42"
+  ink-3: "#7d766b"
+  line: "#ddd5c6"
+  accent: "#c0392b"      # 朱
+  orbs: ["#d9a066", "#c0392b", "#8c9a6b"]   # 背景のにじみ: 柿・朱・苔
+  hero: ["#c0392b", "#d9a066", "#2b211b"]   # スマホの「今日」のカード: 朱と柿、地は墨
+dark:
+  page: "#121110"        # 墨の夜
+  surface: "#1c1a18"
+  surface-2: "#252220"
+  ink: "#ece6da"
+  ink-2: "#bdb4a5"
+  ink-3: "#8f877a"
+  line: "#2f2b27"
+  accent: "#e0604f"      # 灯る朱
+  orbs: ["#d9a066", "#c0392b", "#8c9a6b"]
+  hero: ["#c0392b", "#d9a066", "#2b211b"]
+shape:
+  radius: small          # 角は控えめに
+  shadow: soft
+texture: paper           # 和紙の細かな繊維
+font: standard
+glass: true

@@ -1,0 +1,225 @@
+/* Bridge — スマホの画面（m.html。docs/screens.md の「スマホの画面」）。
+ * PC の画面（index.html）の部品は読み込まず、ここだけで完結させる。使う API は PC の画面と同じ:
+ *   /api/data（画面のデータ）・/api/status・/api/task（タスク。task.js）・/api/memo・/api/memos（メモ。memo.js）・/api/chat（チャット。chat.js）
+ * 既定のタブ: 今日・タスク・メモ・資料・チャット。「その他」から並びを変え、パックを開く（nav.js・pack.js）。
+ * ここは土台（API・知らせ・下から出るシート・描画）と今日タブ
+ * 資料は資料タブ・チャット・タスクのリンクから読むだけ（doc.js。/api/docs・/api/docs/search・/api/md・/api/raw・/api/pdf）
+ * 開いたら控え（cache.js）をすぐ出し、裏で最新を取り直す
+ * 読み込む順は m.html。cache.js の控えを先に読み、mobile.js で描く。 */
+"use strict";
+
+let D = window.TASK_DATA || mcache.get("data");   // 前回の控え（裏で /api/data を取り直す）
+let loadingD = !D;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const hm = (s) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + (m || 0); };
+const IC = {
+  refresh: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  corner: '<svg viewBox="0 0 24 24"><path d="M15 10l5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>',
+  send: '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  spark: '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.5A8 8 0 1 1 21 12z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  note: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>',
+  building: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M11 21v-3h2v3"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  tool: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
+};
+const mins = uiMinutes;
+const STATUS = { todo: "未着手", doing: "進行中", waiting: "待ち" };   // 終わっていない状態（task.js の ST_ALL は完了も含む）
+const M = {
+  tab: localStorage.getItem("m-tab") || "today",
+  filter: "open", memos: mcache.get("memos"), memosAt: 0, memoText: localStorage.getItem("m-memo-draft") || "", memoTitle: localStorage.getItem("m-memo-title-draft") || "", memoList: false, memoCtx: null, saving: false,
+  taskSheet: null, memoSheet: null, sheet: false, todayMore: false,
+  chat: (() => { try { return JSON.parse(localStorage.getItem("m-chat")) || {}; } catch { return {}; } })(),
+  agents: null, msgs: [], job: null, run: null, next: 0, chatText: "", imgs: [], files: [], unread: false,
+};
+M.chat = { sid: M.chat.sid || null, agent: M.chat.agent || null, effort: M.chat.effort || "", speed: M.chat.speed || "", model: M.chat.model || "" };
+
+async function api(path, body) {
+  path = path.replace(/^\//, "");   // m.html からの相対にする（外からの入口は /<接続口>/m.html の下にあるので、/api/… だと Relay 自体に行ってしまう）
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1" }, body: JSON.stringify(body) } : { cache: "no-store", headers: { "X-Focus": "1" } });
+  if (r.status === 401 && location.port !== "8765") { mcache.drop(); location.href = "pair"; throw new Error(tr("端末が登録されていません")); }   // 外からの入口（tools/remote.py）で鍵が無効になったとき
+  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+
+let toastTimer;
+function toast(text, { err = false, label, run } = {}) {
+  const t = $("#m-toast");
+  t.className = "m-toast show" + (err ? " err" : "");
+  t.innerHTML = `<span>${esc(text)}</span>${label ? `<button>${esc(label)}</button>` : ""}`;
+  if (label) t.querySelector("button").onclick = () => { t.className = "m-toast"; run(); };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = "m-toast"; }, label ? 8000 : 6000);
+}
+
+// ================= 下から出るシート（会話の一覧・タスクの詳細・メモ。1つずつ） =================
+function openSheet(inner, label, cls = "") {
+  let el = $(".m-sheet-bg");
+  if (!el || el.classList.contains("out")) { el?.remove(); el = document.createElement("div"); el.className = "m-sheet-bg"; document.body.appendChild(el); }
+  let sh = el.querySelector(".m-sheet");   // 開いているシートは中身だけ差し替える（出てくる動きを繰り返さない）
+  if (!sh) { sh = document.createElement("div"); sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); el.appendChild(sh); }
+  sh.className = `m-sheet ${cls}`; sh.setAttribute("aria-label", label); sh.innerHTML = inner;
+  return el;
+}
+function closeSheet() {
+  Object.assign(M, { sheet: false, renaming: null, taskSheet: null, memoSheet: null, memoList: false }); MD.stack = [];
+  const el = $(".m-sheet-bg"); if (!el) return; el.classList.add("out"); setTimeout(() => el.remove(), 200);
+}
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-sheet-close]") || e.target.classList?.contains("m-sheet-bg")) closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".m-sheet-bg")) closeSheet(); });
+
+// ================= データ =================
+function tasks() {
+  return (D?.projects || []).flatMap((p, i) => (p.tasks || []).map((t) => ({ ...t, proj: p, pc: `var(--c${p.color || (i % 8) + 1})` })));
+}
+async function reload(quiet = false) {
+  try { D = (await api("/api/data")).data || D; mcache.set("data", D); if (!quiet) toast(tr("読み直しました")); }
+  catch (e) { if (!quiet) toast(tr("読み直せませんでした: {0}", { 0: e.message }), { err: true }); }
+  loadingD = false;
+  render();
+}
+
+// ================= 今日 =================
+// 一番上の青いカードに日付・在宅/出社・会議の数・作業できる時間・今の枠（残り時間）・次の枠・今の枠に合わせたボタン・今日のゴール。
+// その下に今日のフォーカス（期限切れ・今日が期限・時間割に入れた・進行中）と待ち、時間割（つないだタスクの枠は押すと詳細）
+const blockKind = (t) => /🗓|会議|定例|MTG/i.test(t) ? "meeting" : /昼|食/.test(t) ? "lunch" : /睡眠|フリー|休/.test(t) ? "rest" : "";
+const DAY_SKILL = {
+  morning: { text: "おはよう。朝の確認をお願いします（/morning）。今日の計画を見せて、変更点を確認してください。", title: "朝の確認" },
+  review: { text: "お疲れさま。棚卸をお願いします（/review）。今日の予定と実績を突き合わせて、翌営業日の計画を作ってください。", title: "棚卸" },
+};
+const FOLD = 5;
+const plain = (t) => String(t || "").replace(/^(🎯|🗓|💬|📝)\s*/u, "");   // 青いカードでは頭の絵文字を外す
+function viewToday() {
+  const now = new Date(), today = iso(now), day = D?.daily?.[today], cur = now.getHours() * 60 + now.getMinutes();
+  const hour = now.getHours(), greet = hour < 5 ? tr("遅くまでお疲れさまです") : hour < 11 ? tr("おはようございます") : hour < 17 ? tr("こんにちは") : tr("お疲れさまです");
+  const all = tasks(), byId = Object.fromEntries(all.map((t) => [t.id, t]));
+  const blocks = (day && !day.error ? day.blocks || [] : []).map((b) => ({ ...b, s: hm(b.start), e: b.end ? hm(b.end) : hm(b.start), t: byId[(String(b.task || "").match(/[A-Z][A-Z0-9]*-\d+/) || [])[0]], kind: blockKind(b.title || "") }))
+    .sort((a, b) => a.s - b.s);
+  const goals = (day?.goals || []).filter(Boolean);
+  const nowB = blocks.find((b) => b.s <= cur && cur < b.e), next = blocks.find((b) => b.s > cur);
+  const sub = (b) => b.t ? `${esc(b.t.id)} ${esc(b.t.title)}` : b.action ? esc(b.action) : "";
+  // 青いカードの札: 在宅/出社・会議の数・作業できる時間（休日は「休日」だけ）
+  const mts = meetingsFor(now), work = isWorkDay(now), free = freeMinutes(now, mts);
+  const office = (prof().office_days || []).includes(WK[now.getDay()]);
+  const tags = work ? [`${office ? IC.building + tr("出社日") : IC.home + tr("在宅")}`, `${IC.cal}${tr("会議 {count}件", { count: mts.filter((m) => !m.off).length })}`, `${IC.clock}${tr("作業可能")} ${mins(free)}`] : [tr("{0}休日", { 0: IC.moon })];
+  // 今の枠に合わせたボタン: 会議中（終わって15分まで）→ 会議メモ、朝で計画の確認がまだ → 朝の確認、終業30分前から → 棚卸
+  const slot = nowSlot(), acts = [];
+  if (slot?.kind === "meeting") acts.push(`<button class="m-hero-btn" data-meeting-memo>${IC.note}${tr("会議メモを書く")}</button>`);
+  if (nowB?.t && !["done", "dropped"].includes(nowB.t.status)) acts.push(`<button class="m-hero-btn" data-task-open="${esc(nowB.t.id)}">${tr("{0}{1} を開く", { 0: IC.play, 1: esc(nowB.t.id) })}</button>`);
+  if (!/朝の確認[:：]\s*済/.test(day?.meta || "") && cur < 13 * 60 && (work || day)) acts.push(`<button class="m-hero-btn" data-day-skill="morning">${IC.play}${tr("朝の確認")}</button>`);
+  const wh = prof().work_hours || { start: "09:00", end: "17:30" }, dayEnd = Math.max(hm(wh.end), ...blocks.filter((b) => b.kind !== "rest").map((b) => b.e));
+  if (work && !day?.review && cur >= dayEnd - 30) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
+  let card;
+  if (nowB) {
+    const pct = Math.round(((cur - nowB.s) / Math.max(1, nowB.e - nowB.s)) * 100);
+    card = `<div class="m-now-time"><span>${esc(nowB.start)} – ${esc(nowB.end || "")}</span><span>${tr("あと{time}", { time: mins(nowB.e - cur) })}</span></div>
+      <p class="m-now-title">${esc(plain(nowB.title))}</p>${sub(nowB) ? `<div class="m-now-sub">${sub(nowB)}</div>` : ""}
+      <div class="m-now-bar" role="progressbar" aria-label="${tr("この枠の経過")}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
+  } else if (blocks.length) {
+    card = `<div class="m-now-time"><span>${tr("今")}</span>${next ? `<span>${tr("次まで{time}", { time: mins(next.s - cur) })}</span>` : ""}</div><p class="m-now-title">${next ? tr("空き時間") : tr("今日の予定はおしまい")}</p>`;
+  } else {
+    card = `<p class="m-now-title">${tr("今日の計画はまだありません")}</p><div class="m-now-sub">${tr("「朝の確認」で、チャットに計画を作ってもらえます")}</div>`;
+  }
+  const nx = nowB && next ? `<div class="m-now-next"><b>${esc(next.start)}</b><span>${esc(plain(next.title))}</span></div>` : "";
+  // 今日のフォーカス（PC の画面の「今日のフォーカス」と同じ考え方。長期のものは期限が近いときだけ）と待ち
+  const open = all.filter((t) => ["todo", "doing", "waiting"].includes(t.status));
+  const planned = new Set(blocks.map((b) => b.task).filter(Boolean));
+  const near = (t) => t.due && String(t.due).slice(0, 10) <= iso(new Date(now.getTime() + 7 * 864e5));
+  const focus = open.filter((t) => t.status !== "waiting" && ((t.due && String(t.due).slice(0, 10) <= today) || planned.has(t.id) || (t.status === "doing" && (t.kind !== "long-term" || near(t))))).sort(byDue);
+  const waiting = open.filter((t) => t.status === "waiting").sort(byDue);
+  const fold = (xs, k) => (M.todayMore === k ? xs : xs.slice(0, FOLD)).map((t) => taskRow(t, { compact: true })).join("")
+    + (xs.length > FOLD && M.todayMore !== k ? `<button class="m-more" data-today-more="${k}">${tr("残り {count}件を表示", { count: xs.length - FOLD })}</button>` : "");
+  const row = (b) => {
+    const st = cur >= b.e ? " past" : b === nowB ? " now" : "";
+    const attr = b.t ? `role="button" tabindex="0" data-task-open="${esc(b.t.id)}" style="--pc:${b.t.pc}"` : "";
+    return `<div class="m-block ${b.kind}${st}${b.t ? " has-task" : ""}" ${attr}><time>${esc(b.start)}<small>${esc(b.end || "")}</small></time>
+      <div class="m-block-body"><div class="m-block-title">${esc(b.title)}</div>${sub(b) ? `<div class="m-block-sub">${sub(b)}</div>` : ""}</div></div>`;
+  };
+  return `<section class="m-hero">
+      <div class="m-hero-top"><div><div class="m-hero-greet">${greet}</div><h1>${uiDayTitle(now)}</h1></div>
+        <button class="m-icon" id="m-reload" aria-label="${tr("最新にする")}">${IC.refresh}</button></div>
+      <div class="m-hero-tags">${tags.map((x) => `<span>${x}</span>`).join("")}</div>
+      <div class="m-now">${card}${nx}</div>
+      ${acts.length ? `<div class="m-hero-acts">${acts.join("")}</div>` : ""}
+      ${goals.length ? `<ul class="m-goals" aria-label="${tr("今日のゴール")}">${goals.map((g) => `<li>${IC.check}<span>${esc(g)}</span></li>`).join("")}</ul>` : ""}
+    </section>
+    <section class="m-panel"><div class="m-panel-head">${tr("今日のフォーカス")}<small>${focus.length}${tr("件")}</small></div>${focus.length ? fold(focus, "focus") : `<div class="m-empty">${tr("今日やるべきタスクはありません")}</div>`}</section>
+    ${waiting.length ? `<section class="m-panel"><div class="m-panel-head">${tr("待ち")}<small>${waiting.length}${tr("件")}</small></div>${fold(waiting, "waiting")}</section>` : ""}
+    ${blocks.length ? `<section class="m-panel"><div class="m-panel-head">${tr("時間割")}<small>${blocks.length}${tr("枠")}</small></div><div class="m-tl">${blocks.map(row).join("")}</div></section>` : ""}`;
+}
+
+// ================= 描画 =================
+const VIEWS = { today: viewToday, tasks: viewTasks, memo: viewMemo, docs: viewDocs, chat: viewChat, more: viewMore };
+const mScreenAi = $("#m-screen-ai");
+mScreenAi.innerHTML = IC.spark;
+function mScreenAiTitle(tab) { return tr(tab?.title || "その他"); }
+mScreenAi.addEventListener("click", () => {
+  if (mScreenAi.hidden) return;
+  const tab = mTabChoices().get(M.tab);
+  const screen = mScreenAiTitle(tab);
+  const pack = tab?.pack && mScreenPacks().find(p => p.id === tab.pack);
+  const about = pack ? tr("「{0}」パックについて（画面: {1}）。", { 0: pack.name, 1: screen })
+    : tr("「{0}」の画面について。", { 0: screen });
+  const skillNote = pack?.skills?.length ? tr("パックのスキル（{0}）とルールを見てから答えてください。", { 0: pack.skills.join("・") }) + "\n" : "";
+  chatDraft(about + "\n" + skillNote);
+});
+function render() {
+  setUiLanguage(D?.ui?.language);
+  mLookApply();   // 着せ替えと差し色（look.js）
+  const choices = mTabChoices();
+  mSyncTabs(choices);
+  const view = $("#m-view"), selected = choices.get(M.tab);
+  mScreenAi.hidden = !D || M.tab === "chat";
+  if (!mScreenAi.hidden) {
+    const label = tr("「{0}」について AI と話す", { 0: mScreenAiTitle(selected) });
+    mScreenAi.setAttribute("aria-label", label);
+    mScreenAi.title = label;
+  }
+  view.classList.toggle("m-pack-view", !!selected?.pack);
+  if (selected?.pack) { mRenderPack(view, selected); return; }
+  const keep = document.activeElement?.id === "m-chat-in" ? $("#m-chat-in").value : null;
+  const edFocus = M.tab === "memo" && memoEdFocused();
+  const ae = document.activeElement, mf = ["m-memo", "m-memo-title"].includes(ae?.id) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;   // メモを書いている途中で描き直しても、書く位置を保つ
+  if (!D && loadingD) { $("#m-view").innerHTML = `<div class="m-empty">${tr("読み込み中…")}</div>`; return; }
+  if (!D) { $("#m-view").innerHTML = `<div class="m-empty">${tr("データを読み込めませんでした。DayShirube の画面（serve）から開いてください。")}</div>`; return; }
+  try { chatPaintWithVideo($("#m-view"), VIEWS[M.tab]()); }
+  catch (e) { $("#m-view").innerHTML = `<div class="m-empty">${tr("この画面を描けませんでした")}<br><code>${esc(e.message)}</code></div>`; }
+  if (keep != null && M.tab === "chat") { const b = $("#m-chat-in"); b.value = keep; b.focus(); }
+  if (M.tab === "memo") memoMount(edFocus);
+  if (mf) { const b = document.getElementById(mf.id); if (b) { b.focus({ preventScroll: true }); b.setSelectionRange(mf.s, mf.e); } }
+  if (M.taskSheet && !$(".m-edit") && !document.activeElement?.classList.contains("m-inline")) paintTaskSheet();   // データが変わったら詳細も描き直す（書き換え中は触らない）
+}
+
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest(".m-tabs button");
+  if (tab) { mSwitchTab(tab.dataset.tab); return; }
+  const listedTab = e.target.closest("[data-open-tab]");
+  if (listedTab) { mSwitchTab(listedTab.dataset.openTab); return; }
+  if (e.target.closest("[data-edit-tabs]")) { mEditTabs(); return; }
+  const rl = e.target.closest("#m-reload"); if (rl) { rl.classList.add("spin"); M.memosAt = 0; reload(); return; }
+  const f = e.target.closest("[data-filter]"); if (f) { M.filter = f.dataset.filter; render(); return; }
+  const d = e.target.closest("[data-done]"); if (d) { doneTask(d.dataset.done, d); return; }
+  const mo = e.target.closest("[data-today-more]"); if (mo) { M.todayMore = mo.dataset.todayMore; render(); return; }
+  if (e.target.closest("[data-meeting-memo]")) { startMeetingMemo(nowSlot()); return; }
+  const sk = e.target.closest("[data-day-skill]"); if (sk) { const x = DAY_SKILL[sk.dataset.daySkill]; chatStartNew(x.text, `${x.title}（${new Date().getMonth() + 1}/${new Date().getDate()}）`); return; }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (D) mcache.set("data", D); return; }   // 状態を変えた後の D も控えに
+  if (!M.job) reload(true);   // 開き直したら最新に
+});
+render();
+reload(true);   // 控えを出したまま、裏で最新に
+setInterval(() => { if (M.tab === "today" && !document.hidden) render(); }, 60000);   // 今の枠と残り時間を進める

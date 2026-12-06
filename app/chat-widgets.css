@@ -1,0 +1,76 @@
+/* DayShirube — チャットの生成 UI（app/js/features/chat-widgets.js） */
+.cw { display: grid; gap: 10px; }
+.cw-title { font-weight: 600; }
+/* 比較 */
+.cw-compare { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.cw-card { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; background: var(--surface); display: grid; gap: 6px; align-content: start; }
+.cw-card.pick { border-color: var(--accent); background: var(--accent-soft); }
+.cw-card header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cw-badge { font-size: 11px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 8px; }
+.cw-tag { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.cw-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.cw-card li { padding-left: 18px; position: relative; }
+.cw-good li::before { content: "＋"; position: absolute; left: 0; color: var(--good); font-weight: 700; }
+.cw-bad li::before { content: "－"; position: absolute; left: 0; color: var(--critical); font-weight: 700; }
+.cw-card .sub, .cw-stat .sub, .cw-timeline .sub { margin: 0; }
+/* 比較の「これにする」（カードの下端にそろえる）と、選んで送ったカード */
+.cw-card:has(.cw-act) { display: flex; flex-direction: column; }
+.cw-act { margin-top: auto; padding-top: 6px; display: flex; }
+.cw-act .cw-pick { flex: 1; justify-content: center; text-align: center; }
+.cw-card.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.cw-compare:has(.chosen) .cw-card:not(.chosen) { opacity: .55; }
+/* 流れ */
+.cw-timeline { list-style: none; margin: 0; padding: 0; display: grid; }
+.cw-timeline li { display: grid; grid-template-columns: 14px 72px 1fr; gap: 10px; align-items: baseline; position: relative; padding: 0 0 12px; margin: 0; }
+.cw-timeline li::before { content: ""; position: absolute; left: 6px; top: 12px; bottom: -2px; width: 2px; background: var(--line); }
+.cw-timeline li:last-child::before { display: none; }
+.cw-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink-3); background: var(--surface); align-self: start; margin-top: 5px; position: relative; z-index: 1; }
+.cw-timeline .done .cw-dot { background: var(--ink-3); }
+.cw-timeline .now .cw-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.cw-timeline .now b { color: var(--accent); }
+.cw-timeline .done { color: var(--ink-2); }
+.cw-when { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* 数字 */
+.cw-stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+.cw-stat { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; background: var(--surface); }
+.cw-label { font-size: 12px; color: var(--ink-2); }
+.cw-value { font-size: 26px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cw-value small { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+.cw-delta { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.cw-delta.good { color: var(--good); } .cw-delta.bad { color: var(--critical); }
+/* 自由な画面 */
+.cw-frame { width: 100%; height: 120px; border: 0; display: block; background: transparent; }
+.md-body .cw ul { padding-left: 0; }
+.md-body .md-cw { margin: 12px 0 16px; }
+/* スマホ（js/mobile/inline.js） */
+.m-cw { margin: 10px 0; }
+.m-msg.ai .m-cw ul, .m-msg.ai .m-cw ol, .m-doc-md .m-cw ul, .m-doc-md .m-cw ol { padding-left: 0; margin: 0; }   /* mobile.css の本文のリストの字下げを外す */
+.m-cw li { margin: 0; }
+.m-cw .cpv-err, .m-cw-wait { font-size: 13px; color: var(--ink-3); }
+.m-cw .cpv-err { color: var(--critical); }
+.chat-path.m-doclink { background: none; border: 0; }
+.md-body .cw-card li, .md-body .cw-timeline li { margin: 0; }
+.md-body .chat-alert { margin: 12px 0; }
+
+/* 本文の中のタスクの番号・注記・パス（app/js/features/chat-inline.js） */
+.chat-task { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; margin: 0 1px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font: 500 12px/1.6 ui-monospace, "SF Mono", Consolas, monospace; color: var(--ink); vertical-align: baseline; }
+.chat-task:hover { border-color: var(--accent); }
+.chat-task:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chat-task i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.chat-task.st-doing i { background: var(--accent); }
+.chat-task.st-waiting i { background: var(--warning); }
+.chat-task.st-done i { background: var(--good); }
+.chat-task.st-done, .chat-task.st-dropped { color: var(--ink-3); text-decoration: line-through; }
+.chat-path { all: unset; cursor: pointer; }
+.chat-path code { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent); text-underline-offset: 2px; }
+.chat-path:hover code { color: var(--accent); }
+.chat-path:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+.chat-alert { --ac: var(--accent); margin: 10px 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--ac) 30%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--ac) 8%, transparent); }
+.chat-alert.k-tip { --ac: var(--good); }
+.chat-alert.k-important { --ac: #8a5cf5; }
+.chat-alert.k-warning { --ac: var(--warning); }
+.chat-alert.k-caution { --ac: var(--critical); }
+.chat-alert-head { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: color-mix(in srgb, var(--ac) 70%, var(--ink)); }
+.chat-alert-head svg { width: 15px; height: 15px; }
+.chat-alert > :last-child { margin-bottom: 0; }
+.chat-alert p { margin: 4px 0 0; }

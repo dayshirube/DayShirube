@@ -1,0 +1,53 @@
+/* 設定 → AI の「AI とのつながり」（settings-ai.js）と、接続の引き出し（agent-setup.js）。カードは連携と同じ .int-card */
+
+/* パネルの中にカードを並べるときは、カードの影を消して縁だけにする */
+.ai-conns { margin-top: 4px; }
+.ai-conns .int-card { box-shadow: inset 0 0 0 1px var(--line); background: transparent; }
+.ai-conns .int-actions .set-switch { padding-top: 0; }
+.ai-note { margin: 8px 0 4px; }
+.ai-note a[href] { color: var(--accent); }
+.ai-dl { margin-top: 8px; grid-template-columns: max-content 1fr; column-gap: 20px; align-items: center; }
+.ai-dl dt { white-space: nowrap; padding-top: 0; }
+
+/* Codex の接続（アカウント）の行 */
+.ai-accts { display: flex; flex-direction: column; }
+.ai-acct { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+.ai-acct + .ai-acct { border-top: 1px solid var(--line); }
+.ai-acct-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ai-acct-name b { font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
+.ai-acct > .badge, .ai-acct > .btn { flex: none; white-space: nowrap; }
+@media (max-width: 560px) {   /* 狭い幅: 名前を1行に取り、状態と操作は次の行の右へ */
+  .ai-acct { flex-wrap: wrap; row-gap: 6px; }
+  .ai-acct-name { flex-basis: 100%; }
+  .ai-acct > .badge { margin-left: auto; }
+}
+
+/* 接続の引き出し: 状態・3段（CLI・ログイン・試す） */
+.conn-state { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.conn-steps { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; }
+.conn-step { position: relative; display: flex; gap: 12px; padding-bottom: 18px; }
+.conn-step:last-child { padding-bottom: 0; }
+.conn-step:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--line); }
+.conn-step.ok:not(:last-child)::before { background: color-mix(in srgb, var(--good) 40%, var(--line)); }
+.conn-step-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  font-size: calc(12.5px * var(--fs, 1)); font-weight: 700; background: var(--surface-2); color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
+.conn-step-mark svg { width: 15px; height: 15px; stroke-width: 2.6; }
+.conn-step.ok .conn-step-mark { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); box-shadow: none; }
+.conn-step.todo .conn-step-mark { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.conn-step-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 4px; }
+.conn-step-body > b { font-size: calc(14px * var(--fs, 1)); }
+.conn-step.wait .conn-step-body > b { color: var(--ink-3); }
+.conn-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* コピーできるコマンド */
+.conn-cmd { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 6px 6px 12px; border-radius: var(--r-sm); background: var(--surface-2); }
+.conn-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: calc(12.5px * var(--fs, 1)); background: none; padding: 0; }
+.conn-cmd .copy { flex: none; }
+.conn-path { font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
+
+/* フォルダごとの確認（Codex） */
+.conn-folder { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.conn-select { font: inherit; font-size: calc(13px * var(--fs, 1)); color: var(--ink); background: var(--surface-2); border: 0; border-radius: 10px; padding: 6px 10px; outline: none; min-width: 0; max-width: 100%; }
+.conn-select:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.conn-folder-status { margin: 8px 0 0; overflow-wrap: anywhere; }
+.conn-folder-status:empty { display: none; }

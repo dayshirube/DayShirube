@@ -1,0 +1,146 @@
+"""初回の設定の案内（画面の「はじめに」）: 何が済んでいて、次に何をするかを、データから判定する。
+
+画面（app/js/features/start.js）は、ここが返す手順を上から並べ、各手順の入口（画面・ボタン・AI への依頼文）を出す。
+判定はデータを読むだけで、何も書き換えない。AI への依頼文は「DayShirube のセットアップ」と書く
+（Codex などで「/setup」だけだと、その AI 自身の初期設定と取り違えることがあるため）。
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+DESKTOP_MARK = Path.home() / ".config" / "bridge" / "desktop-shortcut"   # setup.py --desktop-shortcut が書く（中身は .lnk の場所）
+
+
+def _service_enabled() -> bool:
+    if sys.platform == "darwin":   # Mac: launchd の LaunchAgent（tools/autostart_mac.py）
+        import autostart_mac
+        return autostart_mac.enabled()
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-enabled", "bridge-serve"], capture_output=True, text=True, timeout=5)
+        return r.stdout.strip() == "enabled"
+    except Exception:
+        return False
+
+
+def _desktop_shortcut() -> bool:
+    try:
+        return Path(DESKTOP_MARK.read_text(encoding="utf-8").strip()).exists()
+    except Exception:
+        return False
+
+
+def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
+    """ctx: profile・projects・work_folders・doc_folders・launcher_private_items・agents・daily_count・ws。
+
+    1手順 = {id, title, why, done, detail, actions:[{kind, label, ...}], optional}。AI の手順だけ paths（2択のカード）と connected（つないだ AI の id）も持つ
+      action の kind: route（画面へ）・chat（AI に依頼文を送る）・setup（AI の接続の確認。agent-setup.js）・copy（コマンドをコピー）・day（1日の回し方を試す）・form（画面で入力する。basics・project・person。POST /api/start → tools/onboarding_edit.py）・add-folder（フォルダを足すダイアログ。folder: work / doc）・add-launch（ランチャーに足すダイアログ）・autostart（ログイン時の自動起動を登録。POST /api/start）
+    """
+    def t(ja: str, en: str) -> str:
+        return en if language == "en" else ja
+
+    prof = ctx.get("profile") or {}
+    wh = prof.get("work_hours") or {}
+    meetings = len(prof.get("every_weekday") or []) + sum(len(v or []) for v in (prof.get("weekly_meetings") or {}).values()) + len(prof.get("biweekly_meetings") or [])
+    ags = [a for a in ctx.get("agents") or [] if a.get("ok")]
+    ws = ctx.get("ws") or ""
+    core = ctx.get("core") or ""
+    n_projects = len(ctx.get("projects") or [])
+    n_own = sum(1 for p in ctx.get("projects") or [] if p.get("id") != "misc")   # テンプレートの「その他・庶務」は数えない
+    n_folders = len(ctx.get("work_folders") or [])
+    n_libraries = len(ctx.get("doc_folders") or [])
+    n_items = ctx.get("launcher_private_items") or 0
+    n_days = ctx.get("daily_count") or 0
+    mac = sys.platform == "darwin"
+    desktop, service = (Path(ws, "Bridge.command").is_file() if mac and ws else _desktop_shortcut()), _service_enabled()
+    import onboarding_edit
+    outside = onboarding_edit.app_outside_applications()   # アプリを DMG などから直接開いている → 自動起動を登録させない
+    ask = lambda text, title: {"kind": "chat", "label": t("AI に頼む", "Ask AI"), "text": text, "title": title}
+    out = [
+        {"id": "ai", "title": t("チャットで使う AI をつなぐ", "Connect an AI for Chat"), "optional": True,
+         "why": t("無くても使えます。つなぐと、設定・計画・棚卸・議事録を話しかけるだけで任せられます。どちらか1つを選んでください。", "Connect one to delegate setup, planning, reviews, and minutes by chatting. Choose one of these options."),
+         "done": bool(ags), "detail": t("、", ", ").join(t("{name}（{model}）", "{name} ({model})").format(
+             name=a["label"], model=a.get("default_model") or t("既定のモデル", "default model")) for a in ags) or t("まだつないでいません", "Not connected yet"),
+         "connected": [a.get("id") for a in ags],
+         # 画面は2択のカードで出す（start.js の startAiPaths）。own = 自分の契約の AI、dayshirube = アカウントの有料プラン
+         "paths": [
+             {"id": "own", "title": t("契約している AI を使う", "Use your AI plan"), "tag": t("無料", "Free"),
+              "desc": t("持っている契約に合うものを1つ。ログインはターミナルで行います。", "Pick the one that matches your plan. You sign in from Terminal."),
+              "items": [
+                  {"agent": "claude", "name": "Claude Code", "plan": t("Claude（Pro・Max など）", "Claude (Pro, Max, etc.)")},
+                  {"agent": "codex", "name": "Codex", "plan": t("ChatGPT（Plus・Pro など）", "ChatGPT (Plus, Pro, etc.)"),
+                   "install": f"python3 {core}/tools/setup.py {ws} --link --install-codex && codex login"},
+                  {"agent": "antigravity", "name": "Antigravity", "plan": t("Google アカウント（無料から）", "Google account (free tier available)"),
+                   "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash && ~/.local/bin/agy"}]},
+             {"id": "dayshirube", "title": t("DayShirube AI を使う", "Use DayShirube AI"), "tag": t("有料・招待の試用あり", "Paid · invited trial"),
+              "desc": t("AI の契約は要りません。アカウントを作って、この PC をつなぎます。", "No AI subscription needed. Create an account and link this PC."),
+              "agent": "bridge-ai", "label": t("アカウントを作る・つなぐ", "Create account or link"), "route": "settings?tab=account"}],
+         "actions": []},
+        {"id": "hours", "title": t("勤務時間と固定の会議", "Work hours and recurring meetings"), "optional": False,
+         "why": t("時間割（今日・今週）と、会議の準備・報告の相手に使います。", "These times appear in your daily and weekly schedule and help DayShirube prepare for meetings and reports."),
+         "done": bool(wh.get("start") and ctx.get("me_name")),   # テンプレートに勤務時間の既定値があるので、名前が入ったら済み（会議は無い人もいる）
+         "detail": t("勤務 {start}〜{end}・固定の会議 {count}件", "Hours {start}–{end} · Recurring meetings: {count}").format(
+             start=wh.get("start", "?"), end=wh.get("end", "?"), count=meetings),
+         "actions": [{"kind": "form", "form": "basics", "label": t("ここで入力する", "Fill in here"),
+                      "values": {"name": ctx.get("me_name") or "", "work_start": wh.get("start") or "09:00", "work_end": wh.get("end") or "17:30"}},
+                     ask(t("DayShirube のセットアップの続きです。勤務時間を聞いて data/profile.yaml に書いてください。昼休み・出社日・毎日・毎週・隔週の固定の会議もあれば聞いて書き、無ければ空のままにしてください。", "Continue DayShirube setup. Ask me for my work hours and save them in data/profile.yaml. Ask about lunch breaks, office days, and daily, weekly, or biweekly recurring meetings. Leave entries blank when they do not apply."), t("DayShirube のセットアップ: 勤務時間と会議", "DayShirube setup: hours and meetings")),
+                     {"kind": "route", "label": t("今週を見る", "View this week"), "route": "week"}]},
+        {"id": "projects", "title": t("大枠（プロジェクト）とメンバー", "Projects and people"), "optional": False,
+         "why": t("タスクは大枠ごとにまとめます。報告の相手（メンバー）もここで決めます。", "Group tasks by project and add the people you work with and report to."),
+         "done": n_own > 0, "detail": t("大枠 {count}件・メンバー {people}人", "Projects: {count} · People: {people}").format(count=n_own, people=len(ctx.get("people") or [])),
+         # 画面はその場で足す欄と、足した名前の一覧を出す（start.js の startProjectsBody）
+         "projects": [str(p.get("name") or p.get("id")) for p in ctx.get("projects") or [] if p.get("id") != "misc"], "people": list(ctx.get("people") or []),
+         "actions": [{"kind": "form", "form": "project", "label": t("大枠を足す", "Add a project")},
+                     {"kind": "form", "form": "person", "label": t("メンバーを足す", "Add a person")},
+                     ask(t("DayShirube のセットアップの続きです。今抱えている仕事の大枠（プロジェクト）と、一緒に仕事をするメンバー・報告の相手を聞いて登録してください。最後に tasks.py check。", "Continue DayShirube setup. Ask about my current projects, collaborators, and reporting contacts and register them. Then run tasks.py check."), t("DayShirube のセットアップ: 大枠とメンバー", "DayShirube setup: projects and people")),
+                     {"kind": "route", "label": t("カテゴリを見る", "View categories"), "route": "projects"}]},
+        {"id": "folders", "title": t("作業フォルダ", "Work folders"), "optional": True,
+         "why": t("大枠とフォルダを結ぶと、チャットの作業先・議事録の置き場になります。", "Link a folder to a project to use it as Chat's workspace and minutes folder."),
+         "done": n_folders > 0, "detail": t("{count}件", "Folders: {count}").format(count=n_folders),
+         "actions": [{"kind": "add-folder", "folder": "work", "label": t("作業フォルダを足す", "Add a work folder")},
+                     ask(t("DayShirube のセットアップの続きです。対象の大枠と作業フォルダのパスを確認し、docs/folder-standard.md に沿って整えてください。tasks.py new-folder で不足している入口を作り、既存のファイルは残してください。README.md と STATUS.yaml には確認できた内容を書き、最後に tasks.py sync と tasks.py check をしてください。", "Continue DayShirube setup. Confirm the project and work folder path and follow docs/folder-standard.md. Use tasks.py new-folder to fill in missing entry-point files while preserving existing files. Write verified information in README.md and STATUS.yaml, then run tasks.py sync and tasks.py check."), t("DayShirube のセットアップ: 作業フォルダ", "DayShirube setup: work folders"))]},
+        {"id": "docs", "title": t("資料庫", "Document libraries"), "optional": True,
+         "why": t("手順書・共有の資料など、読むだけのフォルダです。", "Read-only folders for manuals and shared documents."),
+         "done": n_libraries > 0, "detail": t("{count}件", "Libraries: {count}").format(count=n_libraries),
+         "actions": [{"kind": "add-folder", "folder": "doc", "label": t("資料庫を足す", "Add a library")}]},
+        {"id": "launcher", "title": t("ランチャー", "Launcher"), "optional": True,
+         "why": t("よく開くサイト・アプリ・フォルダを、ボタン1つで開けます。", "Open frequently used websites, apps, and folders in one click."),
+         "done": n_items > 0, "detail": t("自分用 {count}件", "Personal items: {count}").format(count=n_items),
+         "actions": [{"kind": "add-launch", "label": t("アプリ・サイトを足す", "Add an app or site")}]},
+        *([] if sys.platform == "win32" else [
+        {"id": "open", "title": t("自動で開く", "Open automatically"), "optional": True,
+         "why": (t("DayShirube を「アプリケーション」フォルダへ移して開き直すと、使えるようになります。", "Move DayShirube to the Applications folder and reopen it to use this.")
+                 if outside and not service else t("PC にログインしたら、DayShirube を裏で起動しておきます。", "Start DayShirube in the background when you sign in.")),
+         "done": service if mac else desktop or service,   # Mac の Bridge.command は自動ではないので、済みにしない
+         "detail": t("・", " · ").join(x for x, ok in (((t("Finder から開く Bridge.command", "Bridge.command for Finder") if mac else t("デスクトップのショートカット", "Desktop shortcut")), desktop), (t("ログイン時に自動で起動", "Starts at login"), service)) if ok) or t("まだ", "Not configured"),
+         "actions": [*([] if service or outside else [{"kind": "autostart", "label": t("ログイン時に自動で起動する", "Start at login")}]),
+                     *([] if mac or desktop else [{"kind": "copy", "label": t("デスクトップに置くコマンド", "Copy desktop shortcut command"), "text": f"python3 {core}/tools/setup.py {ws} --desktop-shortcut"}])]}]),
+        {"id": "day", "title": t("1日の回し方を試す", "Try the daily routine"), "optional": False,
+         "why": t("今日の画面のタイムラインで予定を足すと、時間割ができます。AI をつないだら、朝に「朝の確認」、終業時に「棚卸」で計画を任せられます。", "Add blocks on Today's timeline to make a plan. With an AI connected, use Morning check-in and End-of-day review to plan for you."),
+         "done": n_days > 0, "detail": t("時間割 {count}日分", "Daily plans: {count}").format(count=n_days),
+         "actions": [{"kind": "route", "label": t("今日の時間割に手で入れる", "Plan today by hand"), "route": "today"},
+                     {"kind": "day", "label": t("朝の確認を始める", "Start morning check-in"), "day": "morning"}, {"kind": "day", "label": t("棚卸を始める", "Start end-of-day review"), "day": "review"}]},
+    ]
+    order = ["hours", "projects", "ai", "day"]   # AI が無くても、上から順に進められる並び
+    out.sort(key=lambda s: order.index(s["id"]) if s["id"] in order else len(order))
+    return out
+
+
+def summary(st: list[dict]) -> dict:
+    need = [s for s in st if not s["optional"]]
+    return {"done": sum(1 for s in st if s["done"]), "total": len(st), "need_left": sum(1 for s in need if not s["done"]),
+            "next": next((s["id"] for s in st if not s["done"] and not s["optional"]), None) or next((s["id"] for s in st if not s["done"]), None)}
+
+
+def mark_desktop_shortcut(lnk: Path | None) -> None:
+    """setup.py --desktop-shortcut / --remove-desktop-shortcut から呼ぶ。"""
+    try:
+        if lnk:
+            DESKTOP_MARK.parent.mkdir(parents=True, exist_ok=True)
+            DESKTOP_MARK.write_text(str(lnk), encoding="utf-8")
+        elif DESKTOP_MARK.exists():
+            os.remove(DESKTOP_MARK)
+    except OSError:
+        pass

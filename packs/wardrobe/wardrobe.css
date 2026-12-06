@@ -1,0 +1,81 @@
+/* 見出し、切り替え、一覧はホストと同じ余白・配色を使い、服の写真に暖色を残す。 */
+.wd-app {
+  --wd-green:#35483a;
+  max-width:1480px; margin:0 auto; color:var(--ink); font-family:inherit; min-width:0;
+  container-type:inline-size;
+}
+.wd-app *, .wd-app *::before, .wd-app *::after { box-sizing:border-box; }
+.wd-app button { font:inherit; cursor:pointer; }
+.wd-app button:focus-visible, .wd-app input:focus-visible, .wd-app select:focus-visible {
+  outline:2px solid var(--accent); outline-offset:3px;
+}
+.wd-icon { display:inline-block; flex:none; vertical-align:middle; }
+.wd-navigation { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:0 0 12px; border-bottom:1px solid var(--line); }
+.wd-actions,.wd-mode,.wd-add,.wd-collection,.wd-cover-link { display:flex;align-items:center; }
+.wd-actions { gap:12px; }
+.wd-mode { padding:2px; border:1px solid var(--line); border-radius:7px; gap:1px; }
+.wd-mode button { border:0; border-radius:4px; padding:5px 9px; color:var(--ink-2); background:transparent; line-height:1.3; font-size:calc(11px * var(--fs, 1)); font-weight:600; }
+.wd-mode button[aria-pressed=true] { background:var(--ink);color:var(--surface); }
+.wd-add, .wd-app .wd-cover-link { border:0; background:var(--wd-green); color:#fff; border-radius:7px; gap:7px; font-weight:650; font-size:calc(13px * var(--fs, 1)); padding:9px 14px; justify-content:center; line-height:1.4; }
+.wd-add:hover, .wd-app .wd-cover-link:hover { background:#465e4b; }
+.wd-cover { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; border-radius:13px; background:#c5b18c; color:#29291e; }
+.wd-cover>img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:57% 42%; z-index:-2; }
+.wd-cover::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgba(246,238,216,.95),rgba(246,238,216,.88) 22%,rgba(246,238,216,.47) 37%,rgba(246,238,216,0) 55%); }
+.wd-cover-body { padding:clamp(20px,3.4cqw,50px); }
+.wd-collection { margin-bottom:6px; font-size:calc(12px * var(--fs, 1)); font-weight:650; gap:8px; letter-spacing:.08em; }
+.wd-cover p { margin:0; font-size:calc(12px * var(--fs, 1)); display:flex; gap:5px; align-items:baseline; color:#3b3a30; }
+.wd-cover p strong {font-size:calc(17px * var(--fs, 1));font-variant-numeric:tabular-nums;}
+.wd-cover p span { color:#766d5c; margin:0 4px; }
+.wd-app .wd-cover-link { margin-top:18px; width:max-content; padding:9px 13px; }
+.wd-content {margin-top:22px; min-width:0;}
+.wd-navigation + .wd-content { margin-top:0; }
+.wd-navigation .ds-tabs { margin:0 0 -13px; border-bottom:0; }   /* 下の線は .wd-navigation のものを使う */
+.wd-navigation .ds-tabs button[aria-selected="true"]::after { background:light-dark(var(--wd-green), var(--ink)); }
+.wd-state { text-align:center; padding:50px 18px; background:var(--surface); border:1px solid var(--line); border-radius:12px; color:var(--ink-2); }
+.wd-state h2 { font-size:calc(19px * var(--fs, 1)); color:var(--ink); margin:12px 0 5px; }
+.wd-state p { margin:6px auto 18px; }
+.wd-section-head { display:flex; align-items:center; gap:16px; justify-content:space-between; margin:24px 0 20px; }
+.wd-section-head h1 { font-size:clamp(23px,3cqw,34px); line-height:1.3; margin:0; letter-spacing:-.04em; }
+.wd-section-head p { margin:5px 0 0; font-size:calc(12px * var(--fs, 1)); color:var(--ink-2); }
+.wd-look-grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:18px; }
+.wd-look-grid:has(> :only-child) { grid-template-columns:minmax(0,min(460px,100%)); }
+.wd-look { min-width:0; border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow:hidden; }
+.wd-look-open { display:block; width:100%; border:none; text-align:left; color:var(--ink); padding:0; background:none; }
+.wd-look-board { display:grid; height:clamp(180px,22cqw,285px); background:#ebe7df; grid-template-columns:3fr 2fr; grid-auto-rows:1fr; border-bottom:1px solid var(--line); }
+.wd-look-piece { min-height:0; min-width:0; overflow:hidden; display:grid; place-items:center; background:#e7e3dd; border:1px solid rgba(252,251,246,.8); }
+.wd-look-piece img,.wd-look-piece svg { width:100%; height:100%; object-fit:contain; }
+.wd-look-board .wd-look-piece:first-child { grid-row:span 3; }
+.wd-look-board[data-count-items="3"] .wd-look-piece:first-child { grid-row:span 2; }
+.wd-look-board[data-count-items="2"] .wd-look-piece:first-child { grid-row:auto; }
+.wd-look-board[data-count-items="1"] { grid-template-columns:1fr; }
+.wd-look-meta { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:15px 16px 5px; color:var(--ink-2); font-size:calc(11px * var(--fs, 1)); }
+.wd-look-open strong { font-size:calc(18px * var(--fs, 1)); display:block; overflow-wrap:anywhere; padding:0 16px; }
+.wd-look-colors { display:flex; }
+.wd-look-colors i { width:13px; height:13px; border-radius:50%; background:var(--swatch); border:1px solid var(--surface); margin-left:-2px; }
+.wd-look-open-text {display:flex; align-items:center; gap:6px; margin:11px 16px 15px; color:var(--ink-2);font-size:calc(12px * var(--fs, 1));}
+.wd-look-open:hover .wd-look-open-text { color:var(--ink);text-decoration:underline; }
+.wd-look-remove { display:flex; gap:7px; align-items:center; justify-content:flex-end; font-size:calc(11px * var(--fs, 1)); padding:0 10px 8px; }
+.wd-look-remove button { display:grid; place-items:center; min-width:30px; min-height:30px; border:1px solid var(--line); border-radius:5px; background:var(--surface-2); color:var(--ink-2); font-size:calc(12px * var(--fs, 1)); }
+@container (max-width:700px) {
+  .wd-navigation .ds-tabs button {font-size:calc(12px * var(--fs, 1)); padding:8px 6px 10px; gap:4px;}
+  .wd-navigation { gap:8px; }
+  .wd-actions { margin-left:auto; gap:6px; }
+  .wd-cover::before {background:linear-gradient(90deg,rgba(246,238,216,.96),rgba(246,238,216,.87) 31%,rgba(246,238,216,.25) 66%,transparent 88%);}
+}
+@container (max-width:460px) {
+  .wd-navigation {margin-bottom:12px;}
+  .wd-navigation .ds-tabs { margin:0; flex:1 0 100%; display:grid; grid-template-columns:repeat(4,1fr); gap:2px; }
+  .wd-navigation .ds-tabs button { flex-direction:column; justify-content:center; padding:5px 3px; font-size:calc(11px * var(--fs, 1)); gap:3px; }
+  .wd-navigation .ds-tabs button .wd-icon { width:15px;height:15px; }
+  .wd-actions {justify-content:space-between; width:100%; padding-top:2px;}
+  .wd-add {font-size:calc(12px * var(--fs, 1)); padding:7px 10px;}
+  .wd-cover {border-radius:9px;}
+  .wd-cover-body {padding:16px;}
+  .wd-cover>img {object-position:62% 50%;}
+  .wd-cover p{font-size:calc(11px * var(--fs, 1));}
+  .wd-app .wd-cover-link {font-size:calc(12px * var(--fs, 1)); margin-top:13px;}
+  .wd-content {margin-top:17px;}
+}
+/* 空のとき（部品 DSUI.empty）のボタンを、ワードローブの緑にそろえる */
+.wd-app .ds-empty .ds-btn.primary { background:var(--wd-green); border-color:var(--wd-green); color:#fff; }
+.wd-app .ds-empty .ds-btn.primary:hover { background:#465e4b; }

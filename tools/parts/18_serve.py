@@ -1,0 +1,1718 @@
+# tasks.py の一部: 編集モードのサーバー（tasks.py serve）。
+#
+# 単独では動かない。tasks.py が番号の順に、tasks.py と同じ名前空間に読み込む（どのファイルの関数・定数も、ほかのファイルからそのまま使える）。
+# 新しい機能は、合うファイルに足すか、番号を付けた新しいファイルを足す（docs/code-structure.md）。
+from __future__ import annotations
+
+DEPS_FILE = GEN / "deps.json"   # 部品（画面のライブラリなど）の版と脆弱性を調べた結果（tools/deps.py）。1日1回
+
+
+def deps_status(force: bool = False) -> dict:
+    """前に調べた結果（1日以内）を返す。古ければ調べ直す（ネットに出す。送るのは部品の名前と版だけ）。"""
+    import json
+    try:
+        old = json.loads(DEPS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        old = None
+    if old and not force:
+        try:
+            if dt.datetime.now() - dt.datetime.fromisoformat(old["checked_at"]) < dt.timedelta(hours=24):
+                return old
+        except Exception:
+            pass
+    try:
+        import deps
+        r = deps.check()
+    except Exception as ex:
+        return old or {"error": f"調べられませんでした（ネットにつながっていない など）: {ex}"}
+    try:
+        GEN.mkdir(exist_ok=True)
+        DEPS_FILE.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+    return r
+
+
+def _startup_identity() -> dict:
+    import hashlib
+    def key(path):
+        return hashlib.sha256(os.fsencode(path.resolve())).hexdigest()
+    return {"workspace": key(ROOT), "core": key(APP)}
+
+
+def serve(port: int = 8765) -> None:
+    """Webアプリをブラウザから編集できるようにするローカルサーバー（127.0.0.1 のみ）。"""
+    import json
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import mac_update
+
+    class H(SimpleHTTPRequestHandler):
+        def parse_request(self) -> bool:
+            if not super().parse_request():
+                return False
+            # 更新系 API も応答に画面データを含む。メソッド・経路を選ぶ前に接続先を確かめる。
+            if not self._local_ok():
+                self.send_error(403)
+                return False
+            return True
+
+        def log_message(self, fmt_, *a):
+            if "/api/" in str(a[0] if a else ""):
+                sys.stderr.write("%s %s\n" % (dt.datetime.now().strftime("%H:%M:%S"), fmt_ % a))
+
+        def log_request(self, code="-", size="-"):   # 成功した GET（画面の定期確認など）は出さない。失敗と書き込みだけ残す
+            c = getattr(code, "value", code)
+            if self.command == "GET" and str(c).isdigit() and int(c) < 400:
+                return
+            super().log_request(code, size)
+
+        def end_headers(self):
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def _json(self, code, obj):
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _chat_stream(self, jid: str, since: int) -> None:
+            """会話の返事を SSE で送る（形は chat_poll と同じ {events, next, done, session}）。終わったら閉じる。"""
+            import time
+            try:
+                r = chat_poll(jid, since)
+            except ValueError as ex:   # 無いジョブ（serve の再起動後など）
+                return self._json(404, {"error": str(ex)})
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.end_headers()
+            self.close_connection = True
+            quiet = time.monotonic()
+            try:
+                while True:
+                    if r["events"] or r["done"]:
+                        self.wfile.write(("data: " + json.dumps(r, ensure_ascii=False) + "\n\n").encode("utf-8"))
+                        self.wfile.flush()
+                        quiet = time.monotonic()
+                        if r["done"]:
+                            return
+                    elif time.monotonic() - quiet > 15:   # 閉じた画面に気づくため
+                        self.wfile.write(b": ping\n\n")
+                        self.wfile.flush()
+                        quiet = time.monotonic()
+                    time.sleep(0.2)
+                    r = chat_poll(jid, r["next"])
+            except (OSError, ValueError):   # 画面が閉じた・ジョブが消えた
+                return
+
+        def _local_ok(self) -> bool:
+            hosts = self.headers.get_all("Host", [])
+            if len(hosts) != 1:
+                return False
+            return re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?", hosts[0], re.I | re.ASCII) is not None
+
+        def _term_ok(self) -> bool:
+            """ターミナル: この PC の画面からだけ（スマホ・Cloud の入口 remote.py を通ったものは X-Bridge-Remote が付く）"""
+            return (self._local_ok() and self.headers.get("X-Focus") == "1" and not self.headers.get("X-Bridge-Remote")
+                    and self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none"))
+
+        def _doc_api(self) -> bool:
+            from urllib.parse import parse_qs, unquote, urlparse
+            u = urlparse(self.path)
+            if u.path.startswith("/doc-file/"):   # HTML の資料と、そこから相対パスで読む部品（<iframe> からなのでヘッダ検査なし）
+                if not self._local_ok():
+                    self._json(403, {"error": "forbidden"}); return True
+                try:
+                    raw = unquote(u.path[len("/doc-file"):])
+                    f = doc_safe_path(str(to_linux_path(raw)) if sys.platform == "win32" else raw, set(DOC_FILE_MIME))
+                    body = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", DOC_FILE_MIME[f.suffix.lower()])
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    # 別の出どころとして動かす（Bridge の画面・API・保存には触れない）。スクリプト・フォーム・新しいタブは許す
+                    self.send_header("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads")
+                    self.end_headers()
+                    self.wfile.write(body)
+                except PermissionError as ex:
+                    self._json(403, {"error": str(ex)})
+                except (FileNotFoundError, OSError) as ex:
+                    self._json(404, {"error": str(ex)})
+                return True
+            if u.path.startswith("/api/pack-image/"):  # 入っている標準パックが管理する写真
+                if not self._local_ok() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                    self._json(403, {"error": "forbidden"}); return True
+                image = pack_hook("jpeg", u.path)
+                try:
+                    if image is None:
+                        raise FileNotFoundError
+                    body = image(parse_qs(u.query))
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (ValueError, OSError):
+                    self._json(404, {"error": "写真が見つかりません"})
+                return True
+            if u.path.startswith("/api/memo-img/"):   # メモに貼った画像（<img> からなのでヘッダ検査なし。data/memos/img/ の画像のみ）
+                if not self._local_ok():
+                    self._json(403, {"error": "forbidden"}); return True
+                try:
+                    f = memo_image_path(unquote(u.path[len("/api/memo-img/"):]))
+                    body = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", IMG_MIME[f.suffix.lower()])
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "max-age=86400")
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (FileNotFoundError, OSError) as ex:
+                    self._json(404, {"error": str(ex)})
+                return True
+            if u.path not in ("/api/settings", "/api/remote", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+                return False
+            if not self._local_ok():
+                self._json(403, {"error": "forbidden"})
+                return True
+            q = parse_qs(u.query)
+            try:
+                if u.path in ("/api/raw", "/api/chat-image"):  # <img> から読み込む（旧画面の URL にも対応）
+                    raw = (q.get("path") or [""])[0]
+                    chat_image = u.path == "/api/chat-image" or q.get("chat") == ["1"]
+                    chat_preview = chat_media.workspace_preview_path(raw, GEN) if chat_image else None
+                    f = chat_preview or doc_safe_path(raw, IMG_EXT)
+                    body = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", IMG_MIME[f.suffix.lower()])
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Content-Security-Policy", "sandbox")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    if chat_image:
+                        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return True
+                if u.path == "/api/pdf":  # PDF（<iframe> で画面の中に出すのでヘッダ検査なし。許可フォルダの PDF のみ）
+                    f = doc_safe_path((q.get("path") or [""])[0], PDF_EXT)
+                    body = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/pdf")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return True
+                if self.headers.get("X-Focus") != "1":
+                    self._json(403, {"error": "forbidden"})
+                    return True
+                if u.path == "/api/web":   # 右パネルの Web: ページを取って、埋め込めるかと本文を返す（tools/web_fetch.py。この PC の画面からだけ）
+                    if not self._term_ok():
+                        self._json(403, {"error": "この PC の画面からだけ使えます"})
+                        return True
+                    import web_fetch
+                    try:
+                        self._json(200, web_fetch.fetch((q.get("url") or [""])[0]))
+                    except (ValueError, OSError) as ex:
+                        self._json(400, {"error": str(ex)})
+                    return True
+                if u.path == "/api/terminal":   # ターミナルの続きの出力（tools/terminal.py。この PC の画面からだけ）
+                    if sys.platform == "win32":
+                        self._json(501, {"error": "画面内のターミナルを開くには WSL 版を使ってください"})
+                        return True
+                    if not self._term_ok():
+                        self._json(403, {"error": "ターミナルはこの PC の画面からだけ使えます"})
+                        return True
+                    import terminal
+                    try:
+                        self._json(200, terminal.handle_get((q.get("id") or [""])[0], int((q.get("since") or ["0"])[0])))
+                    except LookupError as ex:
+                        self._json(404, {"error": str(ex)})
+                    return True
+                if u.path == "/api/office":  # PowerPoint・Word の中身（資料ビューアが画面の中で描く。office-view.js。許可フォルダのものだけ）
+                    f = doc_safe_path((q.get("path") or [""])[0], OFFICE_EXT)
+                    body = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return True
+                if u.path == "/api/docs":
+                    lim = (q.get("limit") or ["0"])[0]
+                    limit = int(lim) if len(lim) <= 9 and lim.isascii() and lim.isdigit() else 0
+                    rev = (q.get("rev") or [""])[0]
+                    fresh = (q.get("fresh") or [""])[0] == "1"
+                    view = (q.get("view") or [""])[0]
+                    if view == "catalog":
+                        payload = docs_catalog(rev)
+                    elif view in ("tree", "recent"):
+                        payload = docs_browse((q.get("library") or [""])[0], (q.get("dir") or [""])[0],
+                                              recent=view == "recent", limit=limit or 200, rev=rev, fresh=fresh)
+                    else:
+                        payload = docs_api(rev, fresh, min(limit, 5000))
+                    self._json(200, payload)
+                elif u.path == "/api/search":   # 横断検索（24_search.py の search_all）
+                    self._json(200, search_all((q.get("q") or [""])[0]))
+                elif u.path == "/api/docs/search":   # 資料の本文の検索（12_docs.py の docs_search）
+                    self._json(200, docs_search((q.get("q") or [""])[0], (q.get("meta") or [""])[0] == "1",
+                                                projects=tuple(q.get("project") or ()),
+                                                header_only=(q.get("head") or [""])[0] == "1"))
+                elif u.path == "/api/code":   # コードの変更（最後のコミットから）・履歴・コミットごとの差分（読むだけ）
+                    try:
+                        self._code_api(q)
+                    except (PermissionError, FileNotFoundError, OSError):
+                        raise
+                    except Exception as ex:   # git の失敗・指定の誤り
+                        self._json(400, {"error": str(ex)})
+                elif u.path == "/api/launcher":
+                    import launcher_apps, launcher_home
+                    merged = launcher_merged()
+                    its = launcher_items(merged)
+                    auto = launcher_home.auto_items(its, GEN, include_hidden=True)
+                    if any(a["id"] not in load_icons() for a in auto if not a.get("hidden")):
+                        threading.Thread(target=refresh_icons_bg, daemon=True).start()   # 新しく見つけたアプリのアイコンを裏で取る
+                    self._json(200, {"launcher": merged, "icons": load_icons(), "missing": launcher_home.mac_missing(its) if launcher_home.IS_MAC else launcher_apps.missing_apps(its),
+                                     "usage": launcher_home.load_usage(GEN), "auto": auto})
+                elif u.path == "/api/launcher/apps":   # スタートメニューのアプリを探す（追加の画面から）
+                    import launcher_apps
+                    try:
+                        self._json(200, {"apps": launcher_apps.search((q.get("q") or [""])[0])})
+                    except Exception as ex:
+                        self._json(200, {"apps": [], "error": str(ex)})
+                elif u.path == "/api/versions":
+                    self._json(200, {"versions": load_versions()})
+                elif u.path in ("/api/claude", "/api/toolbox"):
+                    ag = (q.get("agent") or [""])[0]
+                    toolbox = u.path == "/api/toolbox" or q.get("view") == ["toolbox"]
+                    if toolbox and not ag:
+                        import harness
+                        try:
+                            hs = harness.status(ROOT)
+                        except Exception as ex:
+                            hs = {"error": str(ex)}
+                        self._json(200, {"tabs": agent_tabs(), "harness": hs})
+                        return True
+                    if ag == "codex" or (ag and ag.startswith("codex-") and ag != "codex-api"):
+                        if chat_agent_adapter(ag) is None:
+                            self._json(404, {"error": "Codex 接続が見つかりません"})
+                            return True
+                        if q.get("plan") == ["1"]:
+                            self._json(200, codex_plan(ag))
+                            return True
+                        overview = codex_overview(ag)
+                    else:
+                        from antigravity_accounts import STORE
+                        if ag == "antigravity" or STORE.owns(ag):
+                            overview = antigravity_overview(ag)
+                        else:
+                            overview = bridge_api_overview() if ag == "codex-api" else claude_overview(ag or "claude")
+                    if toolbox:
+                        overview = {k: overview[k] for k in ("skills", "scopes")}
+                    self._json(200, overview)
+                elif u.path == "/api/deps":
+                    self._json(200, deps_status(force=(q.get("refresh") or [""])[0] == "1"))
+                elif u.path == "/api/apps":
+                    import installed_apps
+                    self._json(200, installed_apps.load(installed_apps.inventory_path(GEN)))
+                elif u.path == "/api/pc":   # PC の状態を読む（数秒）
+                    import pc_health
+                    self._json(200, pc_health.status())
+                elif u.path == "/api/google-calendar":
+                    import google_calendar
+                    try:
+                        first, stop, zone = ((q.get(k) or [""])[0] for k in ("start", "end", "tz"))
+                        self._json(200, google_calendar.calendar_range(GEN, first, stop, zone))
+                    except ValueError as ex:
+                        self._json(400, {"error": str(ex)})
+                elif u.path == "/api/google-calendar/links":
+                    return self._calendar_links({"event": (q.get("event") or [""])[0]})
+                elif u.path == "/api/licenses":   # 「DayShirube 版」→ ライセンス: 本体の LICENSE と THIRD_PARTY_NOTICES.md（部品のライセンス文は /vendor/ の静的ファイル）
+                    self._json(200, {n: (APP / f).read_text(encoding="utf-8") if (APP / f).is_file() else ""
+                                     for n, f in (("license", "LICENSE"), ("notices", "THIRD_PARTY_NOTICES.md"))})
+                elif u.path == "/api/start":
+                    self._json(200, start_overview())
+                elif u.path == "/api/health":   # 起動の確かめと、新しいコードへの切り替え待ち（画面の上の知らせ。server-update.js）
+                    import autoreload
+                    self._json(200, {**_startup_identity(), "reload": autoreload.state(),
+                                     "app_update": updater.status() if updater and self._term_ok() else None,
+                                     "chats": sum(1 for job in CHAT_JOBS.copy().values() if not job["done"])})
+                elif u.path == "/api/codex/folder":
+                    self._json(200, codex_folder_settings((q.get("project") or [""])[0], (q.get("session") or [None])[0]))
+                elif u.path == "/api/agent-setup":
+                    ag = (q.get("agent") or ["claude"])[0]
+                    self._json(200, agent_setup(ag))
+                elif u.path == "/api/remote":   # スマホから開く（入口・Relay・端末。tools/remote.py）
+                    import remote
+                    self._json(200, remote.status(ROOT))
+                elif u.path == "/api/account":   # アカウントとプラン（DayShirube Cloud。tools/account.py）
+                    if not self._local_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        import account
+                        self._json(200, account.trial_usage(ROOT) if q.get("usage") == ["1"] else account.status(ROOT))
+                elif u.path == "/api/settings":   # 設定画面（今は AI とデータ。tools/settings.py）
+                    self._json(200, settings_overview())
+                elif u.path == "/api/chat/stream":   # 返事待ち（SSE）。届いた分をすぐ送る。画面は失敗したら /api/chat?job= の問い合わせに戻る
+                    if not self._local_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        self._chat_stream((q.get("job") or [""])[0], int((q.get("since") or ["0"])[0]))
+                elif u.path == "/api/chat":
+                    if q.get("job"):
+                        self._json(200, chat_poll(q["job"][0], int((q.get("since") or ["0"])[0])))
+                    elif q.get("bot_requests"):
+                        self._json(200, chat_bot_request_status(q["bot_requests"]))
+                    elif q.get("handoff"):
+                        self._json(200, chat_handoff_draft(q["handoff"][0], (q.get("agent") or [None])[0]))
+                    elif q.get("cache"):   # キャッシュ（Claude は残り時間、Codex は前回の効いた割合。tools/chat_cache.py）
+                        import chat_cache, codex_stats
+                        seg = _chat_segments(_chat_thread_id(q["cache"][0]))[-1]
+                        ag = seg.get("agent") or "claude"
+                        import codex_accounts
+                        account = chat_agent_adapter(ag)
+                        home = account.home if isinstance(account, codex_accounts.ManagedCodex) else codex_stats.codex_home() if ag == "codex" else None
+                        self._json(200, {"agent": ag, "cache": chat_cache.claude_cache(claude_home_of(ag) / "projects", seg["native"]) if is_claude_agent(ag)
+                                         else chat_cache.codex_cache(home, seg["native"]) if home else None})
+                    elif q.get("session"):
+                        self._json(200, {"history": chat_history(q["session"][0], (q.get("through") or [None])[0])})
+                    elif q.get("limits") == ["codex"]:
+                        self._json(200, {"limits": codex_usage_limits((q.get("agent") or ["codex"])[0])})
+                    else:
+                        self._json(200, {"sessions": chat_all_sessions(), "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(),
+                                         "development_project": _chat_development_project() if self._term_ok() else None})
+                elif u.path == "/api/minutes":
+                    self._json(200, list_minutes())
+                elif u.path == "/api/person":   # 人の時間の流れ: 議事録・メモ・日々の計画に名前が出たところ（tools/people_index.py）
+                    import people_index
+                    self._json(200, {"items": people_index.timeline(q.get("name") or [], list_minutes()["minutes"], MEMO_DIR, DATA / "daily")})
+                elif u.path == "/api/activity":   # その日の実績: AI と作業していた時間帯（今日タブの右の列。tools/activity.py）
+                    self._json(200, {"blocks": day_activity_blocks(to_date((q.get("date") or [""])[0] or dt.date.today().isoformat()))})
+                elif u.path == "/api/pack-catalog":   # パックの置き場の一覧（tools/pack_catalog.py。?cached=1 で控えだけ）
+                    import pack_catalog
+                    self._json(200, pack_catalog.listing(ROOT, refresh=(q.get("cached") or [""])[0] != "1") | {"urls": pack_catalog.catalogs(ROOT)})
+                elif pack_hook("get", u.path):   # 入っているパックの API（/api/learning など。packs/<id>/server.py）
+                    self._json(200, pack_hook("get", u.path)(q))
+                elif u.path == "/api/notify-history":
+                    self._json(200, notify_history_status())
+                elif u.path == "/api/notify":   # 計画の通知（OS の通知）の状態
+                    self._json(200, notify_status())
+                elif u.path == "/api/bots":   # AI の bot の一覧・受信箱（?bot=<id> でその bot との会話も）（parts/27_bots.py）
+                    self._json(200, bots_status((q.get("bot") or [None])[0]))
+                elif u.path == "/api/slack":   # 設定の「連携」の Slack の状態
+                    self._json(200, slack_api())
+                elif u.path == "/api/secrets":   # 秘密の保管庫の一覧（値は返さない）と、生の秘密の見分け方（貼り付けの検出用）
+                    import secrets_vault
+                    self._json(200, {"secrets": secrets_vault.listing(DATA, MEMO_DIR), "patterns": secrets_vault.PATTERNS, "lock": secrets_vault.lock_state(DATA)})
+                elif u.path == "/api/skills":   # 外のスキル: 取り込んだ一覧とおすすめ。?src= で出どころの中を探す（tools/skill_import.py）
+                    import skill_import
+                    fs = [str(f["path"]) for f in work_folders()]
+                    src = (q.get("src") or [""])[0]
+                    try:
+                        res = skill_import.scan(src, ROOT, fs) if src else {"installed": skill_import.installed(ROOT, fs), "recommended": skill_import.RECOMMENDED}
+                    except Exception as ex:
+                        res = {"error": str(ex)}
+                    self._json(200, res)
+                elif u.path == "/api/skill-grow":
+                    if self.headers.get("X-Focus") != "1":
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        try:
+                            self._json(200, {"skills": skill_grow.overview(ROOT, growth_folders()), "auto": skill_grow.auto_history(ROOT)})
+                        except (OSError, ValueError) as ex:
+                            self._json(400, {"error": str(ex)})
+                elif u.path == "/api/memos":
+                    self._json(200, {"memos": list_memos(), "templates": memo_templates()})
+                elif u.path == "/api/recordings":   # 会議の録音・録画の一覧（22_recordings.py）
+                    self._json(200, rec_list())
+                elif u.path == "/api/memo":
+                    import memo_versions   # 版の履歴（?history=1・?v=<版>）とコメント
+                    mid = (q.get("id") or [""])[0]
+                    m = read_memo(_memo_path(mid))
+                    if q.get("history") == ["1"]:
+                        self._json(200, {"id": m["id"], "versions": memo_versions.versions(MEMO_DIR, m["id"])})
+                    elif q.get("v"):
+                        self._json(200, {"id": m["id"], **memo_versions.version(MEMO_DIR, m["id"], q["v"][0])})
+                    else:
+                        self._json(200, {"id": m["id"], "meta": _jsonable(memo_visible_meta(m["meta"])), "text": m["body"].rstrip("\n"),
+                                         "comments": memo_versions.comments(MEMO_DIR, m["id"])})
+                else:
+                    raw = (q.get("path") or [""])[0]
+                    import drawio
+                    if drawio.is_drawio(raw):   # draw.io の図（tools/drawio.py）
+                        f = doc_drawio_path(raw)
+                        if q.get("assets") == ["1"]:   # エディタの左の一覧に出す素材庫
+                            self._json(200, {"libraries": drawio.library(drawio_asset_dirs(f))})
+                            return True
+                        self._json(200, {"path": str(f), **drawio.read(f), "editable": doc_editable(f),
+                                         "mtime": dt.datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d %H:%M")})
+                        return True
+                    try:
+                        f = doc_safe_path(raw, DOC_EXT | CODE_VIEW_EXT)
+                        editable = doc_editable(f)
+                    except PermissionError:
+                        f = installed_skill_path(raw)
+                        if f is None:
+                            raise
+                        editable = False
+                    code = f.suffix.lower() in CODE_VIEW_EXT
+                    if code and f.stat().st_size > CODE_MAX_BYTES:
+                        raise OSError("大きすぎるファイルです（2MB まで）")
+                    self._json(200, {"path": str(f), "text": f.read_text(encoding="utf-8", errors="replace"), "editable": editable, "kind": "code" if code else "md",
+                                     "mtime": dt.datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d %H:%M")})
+            except PermissionError as ex:
+                self._json(403, {"error": str(ex)})
+            except (FileNotFoundError, OSError) as ex:
+                self._json(404, {"error": str(ex)})
+            return True
+
+        def _calendar_links(self, req: dict) -> bool:
+            import google_calendar
+            try:
+                action = req.get("action", "")
+                target = None
+                if action:
+                    kind, value = req.get("kind"), req.get("target")
+                    if kind not in ("doc", "note") or not isinstance(value, str) or not value:
+                        raise ValueError("ノートか資料を選んでください")
+                    target = {"kind": kind, "target": value}
+                    if action == "add":
+                        if kind == "note":
+                            notes = pack_hook("payload", "learning")   # 学習パックのノート（外していれば無い）
+                            subject = next((s for s in (notes()["subjects"] if notes else []) if s["subject"] == value), None)
+                            if subject is None:
+                                raise ValueError("ノートが見つかりません")
+                            target["title"] = subject["title"]
+                        else:
+                            doc = doc_safe_path(value, DOC_EXT | PDF_EXT | HTML_EXT | CODE_EXT)
+                            target.update(target=str(doc), title=_doc_title(doc) if doc.suffix.lower() in DOC_EXT else doc.name)
+                links = google_calendar.event_links(GEN, req.get("event"), action, target)
+                self._json(200, {"links": links})
+            except (ValueError, PermissionError, FileNotFoundError) as ex:
+                self._json(400, {"error": str(ex)})
+            except OSError:
+                self._json(500, {"error": "紐づけを読み書きできませんでした"})
+            return True
+
+        def _code_api(self, q) -> None:
+            """/api/code: コードの変更・履歴・コミットの差分（tools/codeview.py。読むだけ）"""
+            import codeview
+            import codenotes
+            act, arg = (q.get("action") or [""])[0], (lambda k: (q.get(k) or [""])[0])
+
+            def diff_path(raw, must_exist=True):
+                p = doc_safe_any(raw, must_exist=must_exist)
+                if codenotes.is_secret(Path(raw)) or codenotes.is_secret(p):
+                    raise PermissionError("秘密が入りうるファイルの差分は出せません")
+                return p
+
+            def visible(raw):
+                try:
+                    diff_path(str(raw), must_exist=False)
+                    return True
+                except PermissionError:
+                    return False
+
+            if act == "changes":
+                res = codeview.changes(diff_path(arg("path")))
+                res["files"] = [f for f in res["files"] if visible(f["path"])]
+                self._json(200, res)
+            elif act == "log":
+                self._json(200, codeview.log(doc_safe_any(arg("path"))))
+            elif act == "commit":
+                res = codeview.commit(doc_safe_any(arg("path")), arg("sha"))
+                res["files"] = [f for f in res["files"] if visible(f["path"]) and
+                                (not f["old_rel"] or visible(Path(res["repo"]) / f["old_rel"]))]
+                self._json(200, res)
+            elif act == "file":   # path = リポジトリの中の何か（開いているファイル）、rel = 見たいファイル
+                top = codeview.repo_root(doc_safe_any(arg("path")))
+                if not top:
+                    raise FileNotFoundError("Git のリポジトリではありません")
+                for r in filter(None, (arg("rel"), arg("old_rel"))):
+                    diff_path(str(top / r), must_exist=False)
+                self._json(200, codeview.file_at(top, arg("sha"), arg("rel"), arg("old_rel") or None))
+            elif act in ("outline", "note"):   # コードの構造（アウトライン）と AI の説明（tools/codenotes.py）
+                p = doc_safe_any(arg("path"))
+                kind = "dir" if p.is_dir() else "file"
+                res = codenotes.note_get(GEN, p, kind)
+                if kind == "file":
+                    res["outline"] = codenotes.outline(p)
+                    res["secret"] = codenotes.is_secret(p)
+                else:
+                    res["items"] = codenotes.folder_items(p)
+                    top = codeview.repo_root(p)
+                    res["root"] = str(top) if top and visible(top) else None
+                self._json(200, res)
+            elif act in ("ai_session", "ai_file", "ai_for"):   # AI（Claude Code）の会話ごとの変更（tools/ai_edits.py。~/.claude を読むだけ）
+                import ai_edits, chat_edits
+                if act != "ai_for":   # 引き継ぎで AI が替わった会話は、区間ごとの記録をまとめる（tools/chat_edits.py。Codex は tools/codex_edits.py の記録）
+                    sid = arg("session")
+                    claude_ids, codex_ids = _chat_edit_sources(sid)
+                if act == "ai_session":
+                    res = chat_edits.session(CHAT_LOGS, sid, claude_ids, codex_ids)
+                    res["files"] = [f for f in res["files"] if visible(f["path"])]
+                    paths = {f["path"] for f in res["files"]}
+                    res["edits"] = [e for e in res["edits"] if e["path"] in paths]
+                    self._json(200, res)
+                elif act == "ai_file":
+                    f = diff_path(arg("path"), must_exist=False)
+                    self._json(200, chat_edits.file_diff(CHAT_LOGS, sid, str(f), claude_ids, codex_ids))
+                else:   # このファイルを直した会話（新しい順）
+                    f = str(doc_safe_any(arg("path")))
+                    ss = [{"id": o["id"], "title": o.get("title"), "first": o.get("first"), "end": o.get("end"), "start": o.get("start"), "count": o["edits"][f], "files": len(o["edits"])}
+                          for o in claude_sessions_all() if f in (o.get("edits") or {})]
+                    self._json(200, {"path": f, "sessions": ss})
+            else:
+                self._json(400, {"error": "action が不明です"})
+
+        def _bytes(self, code, body: bytes, mime: str, *, same_origin: bool = False):
+            self.send_response(code)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            if same_origin:
+                self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _workspace_data(self, path: str) -> None:
+            if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
+                raise PermissionError("forbidden")
+            if path == "/api/data":
+                if self.headers.get("X-Focus") != "1":
+                    raise PermissionError("forbidden")
+                recur_once()
+                refresh_outputs()
+                body = json.dumps({"data": app_payload()}, ensure_ascii=False).encode("utf-8")
+                self._bytes(200, body, "application/json; charset=utf-8", same_origin=True)
+            else:
+                # HTTP ではモジュール専用にする。別サイトの通常の script には解釈できず、モジュールの読込には同一オリジンか CORS の許可が要る。
+                body = b"export {};\n" + (GEN / "data.js").read_bytes()
+                self._bytes(200, body, "text/javascript; charset=utf-8", same_origin=True)
+
+        def _gen_or_ext(self) -> bool:
+            """本体の app/ 以外から返すもの: 画面のデータ（/data.js）・アイコン（/icons/）・拡張のファイル（/ext/<id>/）"""
+            import posixpath
+            from urllib.parse import unquote, urlparse
+            path = unquote(urlparse(self.path).path)
+            try:
+                # 古い app/data.js が残る大文字小文字を区別しないディスクでも、静的配信に落とさない。
+                data_path = "/" + posixpath.normpath(path).lstrip("/").lower()
+                if data_path in ("/data.js", "/api/data"):
+                    self._workspace_data(data_path)
+                elif path.startswith("/icons/"):
+                    f = (ICON_DIR / path[len("/icons/"):]).resolve()
+                    if ICON_DIR.resolve() not in f.parents:
+                        raise PermissionError("icons の外")
+                    mime = {".png": "image/png", ".ico": "image/x-icon", ".svg": "image/svg+xml", ".json": "application/json"}.get(f.suffix.lower(), "application/octet-stream")
+                    self._bytes(200, f.read_bytes(), mime)
+                elif path in ("/packs.js", "/packs.css"):   # 入っているパックの画面の JS・CSS（tools/packs.py の bundle）
+                    import packs
+                    js = path.endswith(".js")
+                    body = packs.bundle(ROOT, "scripts" if js else "styles").encode("utf-8")
+                    self._bytes(200, body, "text/javascript; charset=utf-8" if js else "text/css; charset=utf-8")
+                elif path.startswith("/skin/") and path.endswith(".css"):   # 設定の「見た目」で選んだ着せ替え（tools/packs.py の skin_css）
+                    import packs
+                    self._bytes(200, packs.skin_css(ROOT, path[len("/skin/"):-len(".css")]).encode("utf-8"), "text/css; charset=utf-8")
+                elif path.startswith("/pack-doc/"):   # パックの説明に載せる画像・図・HTML（tools/packs.py の doc_file。HTML は CSP の sandbox の中）
+                    import packs
+                    if not self._local_ok():
+                        raise PermissionError("forbidden")
+                    pid, _, rel = path[len("/pack-doc/"):].partition("/")
+                    body, mime, csp = packs.doc_file(ROOT, pid, rel)
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Content-Security-Policy", csp)
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif path.startswith("/pack-frame/"):   # 本体の外のパックの、枠の中の画面（tools/packs.py の frame_file。CSP で通信を止める）
+                    import packs
+                    if not self._local_ok():
+                        raise PermissionError("forbidden")
+                    pid, _, rel = path[len("/pack-frame/"):].partition("/")
+                    body, mime, csp = packs.frame_file(ROOT, pid, rel)
+                    total = len(body)
+                    rng = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "") if mime.startswith("video/") and total else None
+                    if rng and (rng.group(1) or rng.group(2)):   # 動画の <video> がシークできるように、範囲の指定に応える
+                        a = int(rng.group(1)) if rng.group(1) else max(0, total - int(rng.group(2)))
+                        b = min(int(rng.group(2)), total - 1) if rng.group(1) and rng.group(2) else total - 1
+                        if a > b:
+                            self.send_response(416); self.send_header("Content-Range", f"bytes */{total}"); self.end_headers(); return True
+                        body = body[a:b + 1]
+                        self.send_response(206)
+                        self.send_header("Content-Range", f"bytes {a}-{b}/{total}")
+                    else:
+                        self.send_response(200)
+                    if mime.startswith("video/"):
+                        self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Content-Security-Policy", csp)
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif path.startswith("/ext/"):
+                    import extensions
+                    if not self._local_ok():
+                        raise PermissionError("forbidden")
+                    ext_id, _, rel = path[len("/ext/"):].partition("/")
+                    body, mime = extensions.static_file(ROOT, ext_id, rel)
+                    self._bytes(200, body, mime)
+                else:
+                    return False
+            except PermissionError as ex:
+                self._json(403, {"error": str(ex)})
+            except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+                self._json(404, {"error": "not found"})
+            return True
+
+        def _ext_api(self, method: str) -> bool:
+            """/api/version・/api/extensions・/api/ext/<id>/<sub>（拡張の api.py）"""
+            from urllib.parse import parse_qs, urlparse
+            u = urlparse(self.path)
+            if u.path not in ("/api/version", "/api/extensions") and not u.path.startswith("/api/ext/"):
+                return False
+            if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                self._json(403, {"error": "forbidden"})
+                return True
+            import extensions
+            try:
+                if u.path == "/api/version":
+                    self._json(200, _core_info())
+                elif u.path == "/api/extensions":
+                    self._json(200, {"extensions": extensions.list_extensions(ROOT), "api_version": extensions.API_VERSION, "dir": str(extensions.ext_root(ROOT))})
+                else:
+                    ext_id, _, sub = u.path[len("/api/ext/"):].partition("/")
+                    body = None
+                    if method == "POST":
+                        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    self._json(200, extensions.call_api(ROOT, ext_id, method, sub, parse_qs(u.query), body, sys.modules[__name__]))
+            except FileNotFoundError as ex:
+                self._json(404, {"error": str(ex)})
+            except Exception as ex:
+                self._json(400, {"error": f"{type(ex).__name__}: {ex}"})
+            return True
+
+        def _chat_video(self) -> bool:
+            from urllib.parse import parse_qs, urlparse
+            u = urlparse(self.path)
+            if u.path != "/api/chat-video":
+                return False
+            if not self._local_ok() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self._json(403, {"error": "forbidden"}); return True
+            raw = (parse_qs(u.query).get("path") or [""])[0]
+            try:
+                file = chat_media.workspace_preview_path(raw, GEN, chat_media.VIDEO_MIME) or doc_safe_path(raw, chat_media.VIDEO_MIME)
+                with file.open("rb") as fh:
+                    size = os.fstat(fh.fileno()).st_size
+                    try:
+                        span = chat_media.video_range(self.headers.get("Range", ""), size)
+                    except ValueError:
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{size}")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return True
+                    first, last = span or (0, size - 1)
+                    remaining = last - first + 1
+                    self.send_response(206 if span else 200)
+                    self.send_header("Content-Type", chat_media.VIDEO_MIME[file.suffix.lower()])
+                    self.send_header("Content-Length", str(remaining))
+                    self.send_header("Accept-Ranges", "bytes")
+                    if span:
+                        self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+                    self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                    self.send_header("Content-Security-Policy", "sandbox")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    fh.seek(first)
+                    while remaining:
+                        chunk = fh.read(min(remaining, 1024 * 1024))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except PermissionError:
+                self._json(403, {"error": "forbidden"})
+            except (OSError, ValueError):
+                self._json(404, {"error": "not found"})
+            return True
+
+        def _rec_file(self) -> bool:
+            """/rec-file/<id>: 録音・録画の再生とダウンロード（<audio>/<video> からなのでヘッダ検査なし。Range でシークできる）"""
+            from urllib.parse import parse_qs, unquote, urlparse
+            u = urlparse(self.path)
+            if not u.path.startswith("/rec-file/"):
+                return False
+            if not self._local_ok():
+                self._json(403, {"error": "forbidden"}); return True
+            try:
+                rid = unquote(u.path[len("/rec-file/"):])
+                f, _ = _rec_paths(rid)
+                total = f.stat().st_size
+                a, b = 0, total - 1
+                rng = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
+                if rng and total:
+                    if rng.group(1):
+                        a = int(rng.group(1)); b = int(rng.group(2)) if rng.group(2) else total - 1
+                    else:
+                        a = max(0, total - int(rng.group(2) or 0))
+                    b = min(b, total - 1)
+                    if a > b:
+                        self.send_response(416); self.send_header("Content-Range", f"bytes */{total}"); self.end_headers(); return True
+                self.send_response(206 if rng and total else 200)
+                self.send_header("Content-Type", "video/webm" if rid.split("_")[-1].startswith("video") else "audio/webm")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(b - a + 1 if total else 0))
+                if rng and total:
+                    self.send_header("Content-Range", f"bytes {a}-{b}/{total}")
+                if (parse_qs(u.query).get("dl") or [""])[0] == "1":
+                    self.send_header("Content-Disposition", f'attachment; filename="{rid}.webm"')
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                with f.open("rb") as fh:
+                    fh.seek(a); left = b - a + 1 if total else 0
+                    while left > 0:
+                        buf = fh.read(min(1024 * 1024, left))
+                        if not buf:
+                            break
+                        self.wfile.write(buf); left -= len(buf)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except ValueError as ex:
+                self._json(400, {"error": str(ex)})
+            except (FileNotFoundError, OSError):
+                self._json(404, {"error": "not found"})
+            return True
+
+        def do_GET(self):
+            if self._chat_video() or self._rec_file():
+                return
+            if self._gen_or_ext() or self._ext_api("GET"):
+                return
+            if self._doc_api():
+                return
+            return super().do_GET()
+
+        def do_POST(self):
+            # 他サイトからの書き込みを防ぐ: 独自ヘッダ必須（ブラウザはプリフライトになり、ここでは応答しない）
+            if self.headers.get("X-Focus") != "1":
+                return self._json(403, {"error": "forbidden"})
+            if self.path == "/api/google-calendar/links":
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if not isinstance(req, dict) or req.get("action") not in ("add", "remove"):
+                        raise ValueError("操作が不明です")
+                except ValueError as ex:
+                    return self._json(400, {"error": str(ex)})
+                return self._calendar_links(req)
+            if self.path == "/api/google-calendar/push":   # 時間割を Google カレンダーへ書き出す（画面の「時間割を書き出す」）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    r = gcal_push(dt.date.fromisoformat(str(req.get("day"))))
+                except (ValueError, TypeError, AttributeError):
+                    return self._json(400, {"error": "日付が不正です"})
+                return self._json(200, {**r, "text": gcal_push_text(r)})
+            if self._ext_api("POST"):
+                return
+            if self.path == "/api/personal-schedule":
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import personal_schedule
+                    length = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < length <= 8192:
+                        raise ValueError("予定の入力が長すぎます")
+                    req = json.loads(self.rfile.read(length))
+                    with _BACKUP_LOCK:
+                        task_ids = {t["id"] for project in load_projects() for t in project["tasks"]}
+                        schedule = personal_schedule.change(DATA, req, task_ids)
+                        build_app()
+                        backup("画面: 自分時間の予定を更新")
+                    return self._json(200, {"schedule": schedule})
+                except (ValueError, OSError, yaml.YAMLError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/code-note":  # コードの説明を AI に作らせる（裏で動かす。結果は .bridge/code-notes/）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import codenotes
+                    import codeview
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    p = doc_safe_any(str(req.get("path") or ""))
+                    if p.is_file():
+                        p = doc_safe_path(str(p), DOC_EXT | CODE_EXT)
+                        if p.stat().st_size > CODE_MAX_BYTES:
+                            raise OSError("大きすぎるファイルです（2MB まで）")
+                    return self._json(200, codenotes.note_make(GEN, p, "dir" if p.is_dir() else "file", _claude_bin(), codeview.repo_root(p)))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/launch":  # データは書き換えない（編集モードがオフでも使える）。Host も検査
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    import launcher_home
+                    if req.get("project") is not None:
+                        done = launch_project_link(str(req["project"]), int(req.get("link", -1)))
+                        launcher_home.record(GEN, f"link:{req['project']}:{int(req.get('link', -1))}")
+                        return self._json(200, {"launched": done})
+                    done = launch(str(req.get("id") or ""))
+                    launcher_home.record(GEN, str(req.get("id")))
+                    return self._json(200, {"launched": done})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/account":  # アカウントにつなぐ・外す・プランを読み直す（tools/account.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import account
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    res = account.action(ROOT, {**req, "serve_port": port})
+                    if req.get("action") == "developer":
+                        build_app()   # サイドバーの下のアイコン（D.profile）を新しくする
+                    return self._json(200, res)
+                except (OSError, ValueError, RuntimeError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/remote":  # スマホから開く: 入れる・切る・端末の登録のコード・無効化（tools/remote.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import remote
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, remote.action(ROOT, {**req, "serve_port": port}))
+                except (OSError, ValueError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/settings":  # 設定画面の書き込み（profile.yaml・people.yaml の該当の行だけ。tools/settings.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    import settings
+                    with settings.WRITE_LOCK:
+                        if isinstance(req, dict) and isinstance(req.get("profile"), dict):   # プロフィールの欄
+                            with _BACKUP_LOCK:
+                                settings.save_profile(DATA, req["profile"])
+                                build_app()
+                        elif isinstance(req, dict) and isinstance(req.get("pref"), str):   # 通知と連携の欄（1つずつ）
+                            settings.save_pref(DATA, req["pref"], req.get("value"))
+                        elif isinstance(req, dict) and isinstance(req.get("chat_default"), dict):
+                            if req["chat_default"].get("field") == "mode" and not self._term_ok():
+                                return self._json(403, {"error": "許可の既定値は、この PC の画面で変更してください"})
+                            settings.save_chat_default(DATA, load_profile(), req["chat_default"])
+                        elif isinstance(req, dict) and isinstance(req.get("bridge_ai"), bool):
+                            settings.set_top_scalar(DATA / "profile.yaml", "bridge_ai", req["bridge_ai"], settings.BRIDGE_AI_NOTE)
+                        elif isinstance(req, dict) and ("quota" in req or "quota_topup" in req):   # DayShirube AI の使える量の枠
+                            import bridge_ai_quota
+                            bridge_ai_quota.save(DATA, req)
+                        else:
+                            raise ValueError("保存する設定を指定してください")
+                    return self._json(200, {"settings": settings_overview(), "data": app_payload()})
+                except (OSError, ValueError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/start":  # はじめに: AI なしで入力したもの（名前・勤務時間・会議・大枠・メンバー。tools/onboarding_edit.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    import onboarding_edit
+                    kind = req.get("kind") if isinstance(req, dict) else None
+                    if kind == "basics":
+                        onboarding_edit.save_basics(DATA, req)
+                    elif kind == "project":
+                        onboarding_edit.add_project(req, load_projects=load_projects, new_project=new_project)
+                    elif kind == "person":
+                        onboarding_edit.add_person(DATA, req)
+                    elif kind == "autostart":
+                        onboarding_edit.enable_autostart(ROOT, APP)
+                    else:
+                        raise ValueError("kind は basics・project・person・autostart のどれかです")
+                    refresh_outputs()
+                    with _BACKUP_LOCK:
+                        backup(f"画面: はじめに（{kind}）")
+                    return self._json(200, {"start": start_overview(), "data": app_payload()})
+                except (OSError, ValueError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/decide":  # 今なにする？（OpenAI の Decisions API で次のタスクを1つ選ぶ。データは書き換えない。tools/decide.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                import decide
+                today, prof = dt.date.today(), load_profile()
+                rule = lambda note=None: {**decide.rule_pick(load_projects(), today, lambda t: is_background(t, today, holidays(prof))), **({"note": note} if note else {})}
+                if not bridge_ai_enabled(prof):   # DayShirube AI を使わないワークスペース（会社など）: 外部に送らずルールだけで選ぶ
+                    return self._json(200, rule())
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if not isinstance(req, dict):
+                        raise ValueError("依頼の形式が不正です")
+                    return self._json(200, decide.next_task(ROOT, load_projects(), summary(today), request_id=req.get("request_id")))
+                except (OSError, RuntimeError, ValueError) as ex:
+                    return self._json(200, rule(f"DayShirube AI が使えないので、ルールで選びました（{ex}）"[:200]))
+            if self.path == "/api/codex/test":
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if not isinstance(req, dict):
+                        raise ValueError("設定が不正です。")
+                    return self._json(200, codex_test_folder(str(req.get("project") or "")))
+                except (OSError, ValueError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/versions":  # 版の取り直し（読み取りのみ。データは書き換えない）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    try:
+                        refresh_icons()  # 新しく登録した項目のアイコンも一緒に取る
+                    except Exception as ex:
+                        sys.stderr.write(f"icons 失敗: {ex}\n")
+                    return self._json(200, {"versions": refresh_versions(), "icons": load_icons()})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/terminal":  # 右パネルのターミナル（tools/terminal.py）。この PC の画面からだけ
+                if sys.platform == "win32":
+                    return self._json(501, {"error": "画面内のターミナルを開くには WSL 版を使ってください"})
+                if not self._term_ok():
+                    return self._json(403, {"error": "ターミナルはこの PC の画面からだけ使えます"})
+                import terminal
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, terminal.handle_post(req if isinstance(req, dict) else {}))
+                except LookupError as ex:
+                    return self._json(404, {"error": str(ex)})
+                except (ValueError, TypeError, OSError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/agent-setup":
+                if not self._term_ok():
+                    return self._json(403, {"error": "この PC の画面から操作してください"})
+                from agent_accounts import stores
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    action = req.get("action") if isinstance(req, dict) else None
+                    verb, _, kind = str(action or "").partition("-")   # add-codex・rename-claude など
+                    store = stores().get(kind)
+                    if store is None or verb not in ("add", "rename", "remove"):
+                        raise ValueError("接続の操作が不正です")
+                    target = str(req.get("id") or "")
+                    with _CHAT_LOCK:
+                        if verb == "add":
+                            fields = {field["key"]: req.get(field["key"]) for field in store.setup_fields}
+                            return self._json(200, store.add(GEN, req.get("name"), **fields))
+                        if verb == "rename":
+                            return self._json(200, store.rename(GEN, target, req.get("name")))
+                        if any(job["agent"] == target for job in chat_running()):
+                            raise ValueError("この接続で動いている会話があります。終わってから外してください")
+                        store.remove(GEN, target)
+                    return self._json(200, {"ok": True})
+                except (ValueError, OSError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/chat":  # 画面のチャット: Claude Code の CLI を動かす（localhost・独自ヘッダ必須）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "limits":  # 使用量を取り直す
+                        return self._json(200, {"limits": limits_refresh(str(req.get("agent") or "claude"))})
+                    if req.get("action") == "stop":
+                        chat_stop(str(req.get("job") or ""))
+                        return self._json(200, {"ok": True})
+                    if req.get("action") == "approval-command":
+                        if not self._term_ok():
+                            return self._json(403, {"error": "コマンド全文はこの PC の画面で確認してください"})
+                        return self._json(200, chat_approve_command(str(req.get("job") or ""), str(req.get("id") or "")))
+                    if req.get("action") == "approve":   # 承認カード（tools/chat_approve.py）
+                        remember = req.get("remember") is True
+                        if remember and not self._term_ok():
+                            return self._json(403, {"error": "承認の記憶はこの PC の画面から操作してください"})
+                        chat_approve_answer(str(req.get("job") or ""), str(req.get("id") or ""), req.get("allow") is True,
+                                            remember=remember)
+                        return self._json(200, {"ok": True})
+                    if req.get("action") == "forget-approvals":
+                        if not self._term_ok():
+                            return self._json(403, {"error": "承認の記憶はこの PC の画面から操作してください"})
+                        chat_approve.forget_approvals()
+                        return self._json(200, {"ok": True})
+                    if req.get("action") == "suggest":  # 次に送りそうな一言（tools/chat_suggest.py）
+                        import chat_suggest, codex_accounts
+                        import codex_setup
+                        adapter = chat_agent_adapter(req.get("agent"))
+                        account = adapter if isinstance(adapter, codex_accounts.ManagedCodex) else claude_account(req.get("agent"))
+                        return self._json(200, chat_suggest.suggest(ROOT, str(req.get("user") or ""), str(req.get("reply") or ""),
+                                                                    agent=str(req.get("agent") or "claude"), bridge_ai=bridge_ai_enabled(),
+                                                                    claude=_claude_bin(), codex=codex_setup.find_bin(), account=account))
+                    if req.get("action") == "suggest-title":
+                        return self._json(200, {"title": chat_suggest_title(req.get("session"))})
+                    if req.get("action") == "rename":
+                        return self._json(200, {"sessions": chat_rename(req.get("session"), str(req.get("title") or ""))})
+                    if req.get("action") in ("bot-request", "retry-bot-request"):
+                        return self._json(200, chat_bot_request(req))
+                    if req.get("action") == "delegate":
+                        return self._json(200, delegate_requests(req))
+                    jid = chat_start_request(req, local_controls=self._term_ok())
+                    return self._json(200, {"job": jid})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path.startswith("/api/chat-file"):  # チャット・AI bot へのファイルの添付（本文はファイルそのもの。tools/chat_files.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import chat_files
+                    from urllib.parse import parse_qs, urlparse
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if n > chat_files.MAX_BYTES:
+                        raise ValueError(f"大きすぎます（{chat_files.MAX_BYTES // 1024 // 1024}MB まで）")
+                    name = (parse_qs(urlparse(self.path).query).get("name") or [""])[0]
+                    return self._json(200, chat_files.save(CHAT_LOGS / "files", name, self.rfile.read(n)))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/memo":  # メモ帳の保存・削除（data/memos/）。編集モードがオフでも書ける
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    req.pop("_extra", None)
+                    if req.get("action") == "image":   # 画像の貼り付け。メモを保存したときに一緒にバックアップされる
+                        return self._json(200, memo_image_save(str(req.get("data") or "")))
+                    res = import_recap(str(req.get("text") or ""), req.get("context")) if req.get("action") == "import" else memo_action(req)
+                    if not req.get("quiet"):   # 自動保存は Git にコミットしない（Ctrl+S やほかの保存のついでに入る）
+                        with _BACKUP_LOCK:
+                            backup(f"メモ: {res.get('id') or res.get('deleted')} を{ {'delete': '削除', 'import': '取り込み', 'move': '移動', 'template': '保存', 'comment': 'コメント'}.get(req.get('action'), '保存') }")
+                    if "meta" in res:
+                        res["meta"] = memo_visible_meta(res["meta"])
+                    return self._json(200, {"memo": res, "memos": list_memos()})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/minutes/trash":
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if not isinstance(req, dict) or not isinstance(req.get("path"), str):
+                        raise ValueError("議事録のパスが不正です")
+                    with _BACKUP_LOCK:
+                        trash_minutes(req["path"])
+                        docs_invalidate()
+                        build_app()
+                    return self._json(200, {"ok": True})
+                except (OSError, ValueError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path.startswith("/api/recording"):  # 会議の録音・録画（22_recordings.py）。編集モードがオフでも使える
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    from urllib.parse import parse_qs, urlparse
+                    u = urlparse(self.path)
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if u.path == "/api/recording/chunk":   # 本文は WebM のかけら（JSON ではない）
+                        if n > REC_CHUNK_MAX:
+                            raise ValueError("大きすぎます")
+                        q = parse_qs(u.query)
+                        return self._json(200, rec_chunk((q.get("id") or [""])[0], int((q.get("seq") or ["-1"])[0]), self.rfile.read(n)))
+                    if u.path != "/api/recording":
+                        return self._json(404, {"error": "not found"})
+                    req = json.loads(self.rfile.read(n) or b"{}")
+                    act = req.get("action")
+                    if act == "start":
+                        return self._json(200, rec_start(req))
+                    if act == "stop":
+                        return self._json(200, rec_stop(str(req.get("id") or ""), req.get("duration_ms")))
+                    if act == "delete":
+                        return self._json(200, rec_delete(str(req.get("id") or "")))
+                    if act == "link":
+                        return self._json(200, rec_link(str(req.get("id") or ""), req.get("memo"), req.get("context")))
+                    raise ValueError("action が不明です")
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/secrets":  # 秘密の保管庫（data/secrets.private.yaml）: 追加・値の取り出し・削除。画面からだけ
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import secrets_vault
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    try:
+                        res = secrets_vault.action(DATA, req, MEMO_DIR)
+                    except secrets_vault.Locked as ex:   # 画面はパスワードを聞いて、もう一度呼ぶ
+                        return self._json(423, {"error": str(ex), "locked": True})
+                    if req.get("action") in ("get", "unlock", "lock", "lock-set", "lock-off"):
+                        return self._json(200, res)
+                    if res.get("renamed_in"):  # 名前を変えたら、参照を書き換えたメモをバックアップ（保管庫は Git に入らない）
+                        with _BACKUP_LOCK:
+                            backup(f"秘密の名前を変更: {req.get('rename')} → {res['name']}")
+                    return self._json(200, {**res, "secrets": secrets_vault.listing(DATA, MEMO_DIR)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if pack_hook("post", self.path):  # 入っているパックの API（packs/<id>/server.py）。編集モードと同じ約束
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    with _BACKUP_LOCK:
+                        res = pack_hook("post", self.path)(req)
+                    return self._json(200, res)
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/ui":  # ワークスペースの表示設定。編集モードがオフでも書ける
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    with _BACKUP_LOCK:
+                        res = save_ui(req)
+                        build_app()
+                        backup("画面: 表示設定を更新")
+                    return self._json(200, res)
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/theme":  # 着せ替えを編集する（tools/theme_editor.py）。{action: preview|load|save|detach}
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import theme_editor
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    act = req.get("action")
+                    if act == "preview":
+                        return self._json(200, theme_editor.preview(req.get("theme")))
+                    if act == "load":
+                        return self._json(200, theme_editor.load(ROOT, str(req.get("id") or "")))
+                    with _BACKUP_LOCK:
+                        if act == "save":
+                            res = theme_editor.save(ROOT, req)
+                            backup_note = f"画面: 着せ替え {res['id']} を保存"
+                        elif act == "detach":
+                            import pack_fork
+                            import packs
+                            pid = str(req.get("id") or "")
+                            pack_fork.detach(ROOT, pid)
+                            res = {"id": pid, "packs": packs.list_packs(ROOT, with_welcome=True)}
+                            backup_note = f"画面: 着せ替え {pid} を元から切り離した"
+                        else:
+                            raise ValueError("action は preview・load・save・detach")
+                        build_app()
+                        backup(backup_note)
+                    return self._json(200, {**res, "ui": load_ui()})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/pack-sharing":   # 自分のパックの派生の公開範囲（tools/pack_lineage.py）
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import pack_lineage
+                    import packs
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    with _BACKUP_LOCK:
+                        pid = str(req.get("id") or "")
+                        pack_lineage.set_sharing(ROOT, pid, str(req.get("sharing") or ""))
+                        build_app()
+                        backup(f"画面: パックの公開範囲 {pid}")
+                    return self._json(200, {"packs": packs.list_packs(ROOT, with_welcome=True)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/pack-customize":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import pack_customize
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "load":
+                        return self._json(200, pack_customize.editor(ROOT, str(req.get("id") or ""), derive=req.get("derive") is True))
+                    if req.get("action") != "save":
+                        raise ValueError("値の派生の操作を指定してください")
+                    with _BACKUP_LOCK:
+                        pid = pack_customize.save(ROOT, req)
+                        build_app()
+                        backup(f"画面: 値の派生 {pid}")
+                    return self._json(200, {"id": pid})
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/pack-code-fork":
+                if not self._term_ok():   # PC の同じ画面から操作する
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import pack_code_fork
+                    import pack_code_merge
+                    import packs
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    act, pid = req.get("action"), str(req.get("id") or "")
+                    choices = req.get("choices")
+                    source = str(req.get("source") or "")
+                    if act == "preview":
+                        try:
+                            review = pack_code_fork.rebase(ROOT, pid, source=source, choices=choices)
+                        except pack_code_merge.ChoiceError as ex:
+                            return self._json(200, {"choice_error": str(ex)})
+                        return self._json(200, review)
+                    with _BACKUP_LOCK:
+                        if act == "create":
+                            pack_code_fork.create(ROOT, str(req.get("parent") or ""), pid, str(req.get("name") or ""))
+                        elif act == "apply":
+                            token = req.get("token")
+                            if not isinstance(token, str) or not token:
+                                raise ValueError("元の更新内容を先に確認してください")
+                            result = pack_code_fork.rebase(ROOT, pid, apply=True, expected=token, source=source, choices=choices)
+                            if not result["applied"]:
+                                return self._json(409, {"error": result["error"] or "取り込める更新がありません"})
+                        elif act == "undo":
+                            pack_code_fork.undo(ROOT, pid)
+                        else:
+                            raise ValueError("action が不明です")
+                        build_app()
+                        backup(f"画面: コード派生 {pid} ({act})")
+                    return self._json(200, {"packs": packs.list_packs(ROOT, with_welcome=True)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/pack-catalog":  # 置き場: 写す（add）・更新の中身を見る（check）・更新する（update）・置き場の一覧を変える（catalogs）
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import pack_catalog
+                    import packs
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    act, pid = req.get("action"), str(req.get("id") or "")
+                    if act == "check":
+                        return self._json(200, {"change": pack_catalog.check_update(ROOT, pid)})
+                    if act == "publish-preview":
+                        import pack_publish
+                        with packs.state_lock(ROOT):
+                            candidate = pack_publish.preview(ROOT, pid)
+                        return self._json(200, {k: candidate[k] for k in ("id", "sha256", "files", "excluded")}
+                                          | {"version": candidate["pack"]["version"], "path": str(candidate["path"])})
+                    with _BACKUP_LOCK:
+                        if act == "add":
+                            res = {"pack": pack_catalog.add_from_catalog(ROOT, pid, str(req.get("catalog") or ""))}
+                        elif act == "update":
+                            token = req.get("token")
+                            if not isinstance(token, str) or not token:
+                                raise ValueError("取り込む更新を先に確認してください")
+                            res = {"change": pack_catalog.apply_update(ROOT, pid, expected=token)}
+                        elif act == "catalogs":
+                            res = {"urls": pack_catalog.set_catalogs(ROOT, [str(x) for x in req.get("urls") or []])}
+                        else:
+                            raise ValueError("action が不明です")
+                        build_app()
+                        backup(f"パックの置き場: {act} {pid}".strip())
+                    return self._json(200, res | {"packs": packs.list_packs(ROOT, with_welcome=True)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path in ("/api/pack-store", "/api/mobile-pack-store"):  # 隔離枠の保存。スマホは枠の画面があるパックだけ
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import packs
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    pid, action = str(req.get("id") or ""), req.get("action")
+                    if self.path == "/api/mobile-pack-store" and not packs.mobile_screen_pack(ROOT, pid):
+                        return self._json(403, {"error": "スマホで開けるパックではありません"})
+                    if action == "list":
+                        return self._json(200, {"records": packs.store_records(ROOT, pid, req.get("group"))})
+                    if action not in ("get", "set"):
+                        raise ValueError("保存の操作を確認してください")
+                    write = action == "set"
+                    slot = {"group": req.get("group"), "key": req.get("key")}
+                    with _BACKUP_LOCK:
+                        if write and "expected" in req and packs.store(ROOT, pid, **slot) != req["expected"]:
+                            return self._json(409, {"error": "別の画面で更新されています。開き直してから保存してください"})
+                        value = packs.store(ROOT, pid, req.get("value"), write=write, **slot)
+                        if write:
+                            backup(f"パック {req.get('id')} の保存")
+                    return self._json(200, {"value": value})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/packs":  # パックを入れる・外す（tools/packs.py）。{id, enabled}
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import packs
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "welcome-ready":
+                        with _BACKUP_LOCK:
+                            packs.confirm_welcome(ROOT, req.get("id"), req.get("installation"))
+                            build_app()
+                            backup("画面: パックの準備完了")
+                        return self._json(200, {"packs": packs.list_packs(ROOT, with_welcome=True)})
+                    if req.get("action") in ("uninstall", "restore"):   # マイパックから除く／アンインストールした自作のパックを戻す
+                        pid = str(req.get("id") or "")
+                        with _BACKUP_LOCK:
+                            res = packs.uninstall(ROOT, pid) if req["action"] == "uninstall" else packs.restore(ROOT, pid, confirm=req.get("confirm") is True)
+                            build_app()
+                            backup(f"画面: パック {pid} を" + ("アンインストールした" if req["action"] == "uninstall" else "戻した"))
+                        return self._json(200, res | {"pack_shelf": packs.shelved(ROOT)})
+                    if not isinstance(req.get("enabled"), bool):
+                        raise ValueError("enabled は true か false")
+                    if req.get("kind") == "extension":   # 自分の拡張（extensions/<id>/extension.yaml の enabled）
+                        import extensions
+                        with _BACKUP_LOCK:
+                            extensions.set_enabled(ROOT, str(req.get("id") or ""), req["enabled"])
+                            build_app()
+                            backup("画面: 拡張を" + ("入れた" if req["enabled"] else "外した"))
+                        return self._json(200, {"packs": packs.list_packs(ROOT, with_welcome=True), "pack_extensions": packs.extension_items(ROOT)})
+                    with _BACKUP_LOCK:
+                        res = packs.set_enabled(ROOT, str(req.get("id") or ""), req["enabled"], confirm=req.get("confirm") is True)   # 本体の外のパックは画面の確認が要る
+                        build_app()
+                        backup("画面: パックを" + ("入れた" if req["enabled"] else "外した"))
+                    return self._json(200, res)
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/harness":  # ハーネス: 元（rules/harness.yaml ＋ data/harness.yaml）から各 AI へ配り直す（tools/harness.py）
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import harness
+                    return self._json(200, {"done": harness.build(ROOT), "status": harness.status(ROOT)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/skill-grow":
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    result = skill_grow.action(ROOT, growth_folders(), req)
+                    if req["action"] != "grow" and not result.get("duplicate"):
+                        with _BACKUP_LOCK:
+                            backup(f"スキルの改善: {req['action']}")
+                    return self._json(200, {**result, "skills": skill_grow.overview(ROOT, growth_folders()), "auto": skill_grow.auto_history(ROOT)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/skills":  # 外のスキル: 入れる・取り直す・移す・外す（tools/skill_import.py）
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    from skill_grow import change_lock
+                    import skill_import
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    fs, act, name = [str(f["path"]) for f in work_folders()], req.get("action"), str(req.get("name") or "")
+                    with change_lock(ROOT):
+                        if act == "add":
+                            done = skill_import.add(ROOT, str(req.get("src") or ""), str(req.get("to") or "user"), paths=[str(x) for x in req.get("paths") or []], folders=fs)
+                        elif act == "update":
+                            done = skill_import.update(ROOT, name, fs)
+                        elif act == "move":
+                            done = skill_import.move(ROOT, name, str(req.get("to") or ""), fs)
+                        elif act == "remove":
+                            done = skill_import.remove(ROOT, name, fs)
+                        else:
+                            raise ValueError("action が不明です")
+                    if any(x.startswith("✓") or "外しました" in x or "移しました" in x for x in done):
+                        backup(f"スキル: {act} {name or req.get('src') or ''}".strip())
+                    return self._json(200, {"done": done, "installed": skill_import.installed(ROOT, fs)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/slack":  # 設定の「連携」の Slack: つなぐ・外す・試しに送る
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, slack_api(req))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/bots":  # AI の bot: 今すぐ動かす・オンオフ・案の承認／見送り・話す
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, bots_action(req))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/notify-history":
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < size <= 128 * 1024:
+                        raise ValueError("通知の指定が不正です")
+                    req = json.loads(self.rfile.read(size))
+                    if not isinstance(req, dict):
+                        raise ValueError("通知の指定が不正です")
+                    return self._json(200, notify_history_status(req))
+                except ValueError as ex:
+                    return self._json(400, {"error": str(ex)})
+                except Exception:
+                    return self._json(500, {"error": "通知履歴を更新できませんでした"})
+            if self.path == "/api/notify/test":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    return self._json(200, notify_test())
+                except Exception:
+                    return self._json(500, {"error": "テスト通知を送信できませんでした"})
+            if self.path == "/api/notify":  # 計画の通知（OS の通知）: 今日は止める・再開
+                if not self._local_ok() or self.headers.get("X-Focus") != "1":
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, notify_mute(bool(req.get("mute"))))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/deps":  # 画面のライブラリを上げる（同じ大きな版の中で・取り下げと出たばかりの版は使わない）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import deps
+                    done = deps.update()
+                    return self._json(200, {"done": done, "status": deps_status(force=True)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/apps":  # PC に入っているアプリを取り直す・確認済みにする（データは .bridge/）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import installed_apps
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    f = installed_apps.inventory_path(GEN)
+                    with _APPS_LOCK:
+                        if req.get("action") == "refresh":
+                            return self._json(200, installed_apps.refresh(f))
+                        if req.get("action") == "ack":
+                            return self._json(200, installed_apps.ack(f, req.get("key") or None))
+                    raise ValueError("action が不明です")
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/restart":  # 画面の「サーバーを再起動」: 自動再起動が効かず古いコードのままのとき（tools/autoreload.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                import autoreload
+                autoreload.restart()
+                return self._json(200, {"ok": True})
+            if self.path == "/api/reload-now":  # 画面の「今すぐ切り替える」: 進行中のチャットを待たずに新しいコードで起動し直す（tools/autoreload.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                import autoreload
+                if not autoreload.state()["waiting"]:
+                    return self._json(409, {"error": "切り替えを待っている更新はありません"})
+                autoreload.force()
+                return self._json(200, {"ok": True})
+            if self.path == "/api/app-update":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                if not updater:
+                    return self._json(409, {"error": "App update is unavailable"})
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < length <= 1024:
+                        raise ValueError("Invalid app update request")
+                    req = json.loads(self.rfile.read(length))
+                    if isinstance(req, dict) and req.get("action") == "check":
+                        return self._json(200, updater.check())
+                    if isinstance(req, dict) and req.get("action") == "install" and isinstance(req.get("version"), str):
+                        return self._json(200, updater.apply(req["version"]))
+                    raise ValueError("Invalid app update request")
+                except ValueError as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/open-file":  # チャットの「アプリで開く」（.pptx などを PC の既定のアプリで。tools/open_file.py）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import open_file
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    f = doc_safe_path(str(Path(str(req.get("path") or "")).expanduser()), open_file.OPEN_EXT)
+                    return self._json(200, {"opened": open_file.open_with_app(f)})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/pc":  # PC の状態: 電源設定などの操作
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import pc_health
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, pc_health.action(req))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/md":  # 資料の Mermaid の図を書き換える（資料ビューアの「図を編集」）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    action = req.get("action")
+                    path = str(req.get("path") or "")
+                    if action == "save":
+                        result = doc_save_text(path, str(req.get("old") or ""), str(req.get("new") or ""))
+                    elif action == "pdf":
+                        result = doc_save_pdf(path, str(req.get("html") or ""), bool(req.get("overwrite")))
+                    elif action == "word":
+                        result = doc_save_word(path, str(req.get("data") or ""), bool(req.get("overwrite")))
+                    elif action == "snap":   # Word に貼る画像（埋め込みの draw.io・HTML）。ファイルは書かない
+                        return self._json(200, doc_snap(path, str(req.get("kind") or ""), int(req.get("width") or 690), int(req.get("height") or 0)))
+                    elif action == "drawio":
+                        result = doc_save_drawio(path, str(req.get("rev") or ""), str(req.get("xml") or ""), str(req.get("svg") or ""))
+                    elif action == "mermaid":
+                        result = doc_save_mermaid(path, int(req.get("index")), str(req.get("old") or ""), str(req.get("new") or ""))
+                    else:
+                        raise ValueError("action が不明です")
+                    docs_invalidate()
+                    return self._json(200, result)
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/folders":  # 資料庫・作業フォルダの登録・外す（資料の画面から）
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") in ("pick", "places"):   # パスを手で入れずに選ぶ（tools/folder_pick.py）。登録はしない
+                        import folder_pick
+                        if self.headers.get("X-Bridge-Remote"):   # PC の前にいる人だけ（スマホから PC に選ぶ画面を出さない）
+                            return self._json(403, {"error": "この PC の画面からだけ使えます"})
+                        if req["action"] == "places":
+                            return self._json(200, {"places": folder_pick.places()})
+                        prompt = {"work": "作業フォルダにするフォルダを選んでください", "chat": "会話を始めるフォルダを選んでください"}.get(
+                            str(req.get("kind") or ""), "資料庫にするフォルダを選んでください")
+                        return self._json(200, {"path": folder_pick.pick(str(req.get("start") or ""), prompt)})
+                    if req.get("action") == "add_doc":
+                        res = doc_folder_add(str(req.get("path") or ""), str(req.get("name") or ""))
+                        msg = f"画面: 資料庫 {res['name']} を登録"
+                    elif req.get("action") == "add_work":   # 作業フォルダ（大枠と結ぶ）。入口のファイルは無いものだけ作る
+                        res = work_folder_add(str(req.get("path") or ""), str(req.get("project") or ""), str(req.get("name") or ""),
+                                              scaffold=req.get("scaffold") is not False)
+                        msg = f"画面: 作業フォルダ {res['name']} を登録"
+                    elif req.get("action") == "remove":   # 資料庫・作業フォルダの登録を外す（中身は消さない）
+                        res = folder_remove(str(req.get("path") or ""))
+                        msg = f"画面: フォルダ {res['name']} の登録を外す"
+                    else:
+                        raise ValueError("action が不明です")
+                    refresh_outputs()
+                    with _BACKUP_LOCK:
+                        backup(msg)
+                    docs_invalidate()
+                    catalog = docs_catalog() if req.get("catalog") else docs_api(fresh=True)
+                    return self._json(200, {"result": res, **catalog, "data": app_payload()})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/launcher":  # 自分用の項目の追加・編集・削除（画面の編集モード）。Git には入らない
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "try":
+                        return self._json(200, {"launcher": launcher_private_action(req)})
+                    with _BACKUP_LOCK:
+                        result = launcher_private_action(req)
+                    return self._json(200, {"launcher": result})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path not in ("/api/status", "/api/daily", "/api/task"):
+                return self._json(404, {"error": "not found"})
+            try:
+                req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                if req.get("undo"):
+                    res, msg = undo(req["undo"], req.get("fallback")), "画面: 直前の変更を元に戻す"
+                elif self.path == "/api/daily":
+                    res = save_daily(req["date"], req["blocks"], req.get("change") or "")
+                    msg = f"画面: {res['date']} の時間割 {req.get('change') or ''}".strip()
+                elif self.path == "/api/task":
+                    with worklog_lock():
+                        res = task_action(req)
+                        if req.get("action") == "add" and self.headers.get("X-Bridge-Remote") == "limited":
+                            _UNDO.pop(res.pop("undo"), None)   # 通常権限の端末には追加だけを許可する
+                    msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録"}.get(req.get("action"), "を編集")
+                else:
+                    res = set_status(req["id"], req["status"], note=req.get("note") or "",
+                                     waiting_for=req.get("waiting_for"))
+                    msg = f"画面: {res['id']} を{STATUS_JA[res['to']]}に"
+                refresh_outputs()
+                with _BACKUP_LOCK:
+                    backup(msg)
+                return self._json(200, {"result": res, "data": app_payload()})
+            except Exception as ex:
+                return self._json(400, {"error": str(ex)})
+
+    import threading
+    import skill_grow
+    import security_watch
+    _BACKUP_LOCK = threading.Lock()
+    _APPS_LOCK = threading.Lock()
+    _recur_day = []
+
+    def growth_folders():
+        return [str(f["path"]) for f in work_folders() if not f.get("read_only")]
+
+    def recur_once():  # 定常タスクの自動生成は1日1回
+        today = dt.date.today()
+        if _recur_day == [today]:
+            return
+        _recur_day[:] = [today]
+        try:
+            rec_cleanup()   # 古い録音・録画も1日1回消す
+        except Exception as ex:
+            sys.stderr.write(f"録音の片付け 失敗: {ex}\n")
+        try:
+            if local_off("recurring"):   # この PC では作らない（data/local.yaml の skip。2台で使うとき、もう1台が作る）
+                return
+            if pcsync_on():   # 先に、ほかの PC の変更を取り込む（もう1台が今日の分を作っていたら、二重に作らない）
+                pcsync_pull(refresh=False)
+            made = generate_recurring(today)
+            if made:
+                with _BACKUP_LOCK:
+                    backup("定常タスクを追加: " + "、".join(made))
+        except Exception as ex:
+            sys.stderr.write(f"recur 失敗: {ex}\n")
+
+    def icons_bg():  # まだアイコンの無いランチャー項目だけ、裏で取る
+        try:
+            refresh_icons()
+        except Exception as ex:
+            sys.stderr.write(f"icons 失敗: {ex}\n")
+
+    def busy() -> bool:   # 起動し直すと困る処理（チャット・スキル改善・依頼の途中）
+        # 承認カードの窓口（tools/chat_approve.py）は serve の中にある。AI のプロセスが残っているあいだは起動し直さない
+        return (any(not job["done"] or job.get("saving") or job.get("naming") or job.get("bot_request") or job.get("bot_continuation") or job.get("request_batch")
+                    or (job.get("proc") is not None and job["proc"].poll() is None)
+                    for job in CHAT_JOBS.copy().values())
+                or skill_grow.running(ROOT) or bot_requests_in_progress())
+
+    def stop_busy() -> None:
+        with _CHAT_LOCK:
+            for jid, job in CHAT_JOBS.items():
+                if not job["done"] and job["proc"].poll() is None:
+                    try:
+                        chat_stop(jid)
+                    except ProcessLookupError:
+                        pass
+        if bot_requests_in_progress():
+            bots_obj().stop_requested()
+
+    updater = mac_update.Updater.for_server(APP, busy, _CHAT_LOCK)
+    with ThreadingHTTPServer(("127.0.0.1", port), partial(H, directory=str(APP / "app"))) as httpd:
+        recur_once()
+        _migrate_old_outputs()
+        threading.Thread(target=icons_bg, daemon=True).start()
+        threading.Thread(target=lambda: deps_status(), daemon=True).start()
+        threading.Thread(target=gcal_push_loop, daemon=True).start()   # 時間割を Google カレンダーへ（preferences.gcal_push のときだけ）
+        threading.Thread(target=plan_notify_loop, daemon=True).start()   # 計画の通知（OS の通知。preferences.notify_os のときだけ鳴る）
+        threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
+        threading.Thread(target=chat_requests_loop, daemon=True).start()
+        threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()
+        threading.Thread(target=security_watch.loop, args=(ROOT, _BACKUP_LOCK, backup), daemon=True).start()
+        threading.Thread(target=slack_listen, daemon=True).start()   # Slack の bot（つないだときだけ。tools/slack_link.py）
+        refresh_outputs()
+        backup("自動バックアップ: serve 起動時")
+        threading.Thread(target=pcsync_loop, daemon=True).start()   # PC 間の同期（リモートがあるときだけ。起動してすぐ取り込み、あとは数分おき。parts/26_pcsync.py）
+        import remote
+        threading.Thread(target=remote.run_in_serve, args=(ROOT, port), daemon=True).start()   # スマホの入口と Azure Relay（preferences.remote のときだけ。tools/remote.py）
+        import autoreload
+        autoreload.start(APP / "tools", lambda: busy() or bool(updater and updater.status()["phase"] == "installing"), stop_busy)
+        if updater:
+            mac_update.cleanup_previous(updater.app, APP)
+            threading.Thread(target=updater.poll, daemon=True).start()
+        print(f"DayShirube 編集モード: http://localhost:{port}/   （止めるときは Ctrl+C）", flush=True)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass

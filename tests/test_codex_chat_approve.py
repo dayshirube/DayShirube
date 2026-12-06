@@ -1,0 +1,256 @@
+"""Codex App Server の承認を DayShirube のチャットジョブから往復する。"""
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import chat_approve
+import codex_accounts
+import tasks
+
+SESSION = "10000000-1000-4000-8000-000000000001"
+FAKE = r'''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+
+def send(**data):
+    print(json.dumps(data), flush=True)
+
+def receive(method=None):
+    data = json.loads(sys.stdin.readline())
+    if method:
+        assert data["method"] == method, data
+    return data
+
+if sys.argv[1] == "exec":
+    send(type="thread.started", thread_id=%r)
+    send(type="turn.completed")
+    sys.exit()
+assert sys.argv[1] == "app-server"
+Path("codex-runtime.json").write_text(json.dumps({
+    "home": os.environ.get("CODEX_HOME"), "args": sys.argv[2:],
+    "api_key": bool(os.environ.get("CODEX_API_KEY")),
+}))
+send(id=receive("initialize")["id"], result={})
+receive("initialized")
+thread = receive()
+assert thread["method"] in ("thread/start", "thread/resume")
+policy = thread["params"]["approvalPolicy"]
+assert policy in ("on-request", "never")
+Path("policy.txt").write_text(policy)
+assert thread["params"]["approvalsReviewer"] == "user"
+assert thread["params"]["sandbox"] == "workspace-write"
+if thread["method"] == "thread/resume":
+    assert thread["params"]["threadId"] == %r
+send(id=thread["id"], result={"thread": {"id": %r}})
+turn = receive("turn/start")
+Path("turn.json").write_text(json.dumps(turn["params"]))
+send(id=turn["id"], result={"turn": {"id": "test-turn"}})
+context = {"threadId": %r, "turnId": "test-turn"}
+message = turn["params"]["input"][0]["text"].split("---")[-1]
+if "コマンド" in message:
+    command = "echo changed-argument" if "別の引数" in message else "echo private-argument"
+    send(id=16, method="item/commandExecution/requestApproval", params={
+        **context, "itemId": "command", "command": command, "cwd": "/example/business",
+        "commandActions": [{"type": "unknown", "command": command}],
+    })
+    assert receive() == {"id": 16, "result": {"decision": "accept"}}
+item = {"type": "fileChange", "id": "test-item",
+        "changes": [{"path": "/example/business/terms.md", "kind": {"type": "update"}, "diff": "private draft"}]}
+send(method="item/started", params={**context, "item": item})
+send(id=17, method="item/fileChange/requestApproval", params={**context, "itemId": item["id"]})
+decision = receive()
+assert decision["id"] == 17
+assert decision["result"]["decision"] in ("accept", "decline")
+if decision["result"]["decision"] == "accept":
+    Path("terms.md").write_text("approved")
+send(method="item/completed", params={**context, "item": {
+    "type": "agentMessage", "id": "answer", "text": decision["result"]["decision"],
+}})
+send(method="turn/completed", params={**context, "turn": {"id": "test-turn", "status": "completed"}})
+sys.stdin.read()
+''' % (SESSION, SESSION, SESSION, SESSION)
+
+
+class CodexChatApprove(unittest.TestCase):
+    def setUp(self):
+        stack = self.enterContext(ExitStack())
+        self.root = Path(stack.enter_context(TemporaryDirectory()))
+        data = self.root / "data"
+        data.mkdir()
+        (data / "profile.yaml").touch()
+        fake = self.root / "codex"
+        fake.write_text(FAKE)
+        fake.chmod(0o755)
+        for name, value in {
+            "ROOT": self.root, "DATA": data, "GEN": self.root / ".bridge", "CHAT_SESSIONS": data / "sessions.json",
+            "CHAT_LOGS": data / "logs", "CHAT_JOBS": {}, "HARNESS_PENDING": {},
+            "_chat_cwd": lambda *_: self.root, "load_profile": lambda: {}, "load_ui": lambda: {"language": "ja"},
+            "pack_hooks": lambda *_: [], "_chat_save_after": lambda *_: None, "notify_chat_completed": lambda *_: None,
+        }.items():
+            stack.enter_context(patch.object(tasks, name, value))
+        stack.enter_context(patch("harness.ChatGuard", return_value=None))
+        stack.enter_context(patch("agents.Codex.bin", return_value=str(fake)))
+        stack.callback(lambda: [tasks.chat_stop(job) for job in list(tasks.CHAT_JOBS)])
+
+    def wait(self, job, predicate):
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            reply = tasks.chat_poll(job, 0)
+            if predicate(reply):
+                return reply["events"]
+            if reply["done"]:
+                self.fail(f"承認を待たずに終了しました: {reply['events']}")
+            time.sleep(.02)
+        self.fail("チャットの返事が届きませんでした")
+
+    def approve(self, job, tool="Edit"):
+        events = self.wait(job, lambda r: any(e["k"] == "approve" for e in r["events"]))
+        card = next(e for e in events if e["k"] == "approve")
+        self.assertEqual(card["name"], tool)
+        if tool == "Edit":
+            self.assertIn("/example/business/terms.md", card["text"])
+            self.assertNotIn("private draft", card["text"])
+        return card
+
+    def test_allow_then_decline_in_resumed_chat(self):
+        for session, allow, mode, speed in ((None, True, "safe", "fast"), (SESSION, False, "auto", "default"),
+                                            (SESSION, False, "safe", None), (SESSION, False, "safe", "invalid")):
+            job = tasks.chat_start_request({"message": "事業フォルダに反映して", "session": session,
+                                            "model": "test-model", "mode": mode, "title": "反映",
+                                            "agent": "codex", "effort": "low", "service_tier": speed})
+            card = self.approve(job)
+            tasks.chat_approve_answer(job, card["id"], allow)
+            with self.assertRaises(ValueError):
+                tasks.chat_approve_answer(job, card["id"], allow)
+            events = self.wait(job, lambda r: r["done"])
+            self.assertIn({"k": "approved", "id": card["id"], "allow": allow}, events)
+            self.assertEqual(next(e["text"] for e in events if e["k"] == "text"), "accept" if allow else "decline")
+            self.assertTrue(events[-1]["ok"])
+            turn = json.loads((self.root / "turn.json").read_text())
+            self.assertEqual(turn["effort"], "low")
+            self.assertEqual(turn["threadId"], SESSION)
+            if speed == "fast":
+                self.assertEqual(turn["serviceTierForTurn"], "priority")
+            else:
+                self.assertEqual(turn["serviceTierForTurn"], "default")
+
+    def test_managed_account_is_reused_when_resuming(self):
+        with patch.dict(os.environ, {"HOME": str(self.root), "CODEX_API_KEY": "test-key"}):
+            first = codex_accounts.add(tasks.GEN, "仕事用")
+            second = codex_accounts.add(tasks.GEN, "個人用")
+            work = codex_accounts.ManagedCodex(first)
+            personal = codex_accounts.ManagedCodex(second)
+            self.assertNotEqual(work.home, personal.home)
+            with self.assertRaisesRegex(ValueError, "ログイン"):
+                tasks.chat_start("未ログイン", None, None, "safe", agent=personal.id)
+            (work.home / "auth.json").write_text("{}")
+            (personal.home / "auth.json").write_text("{}")
+            for sid, requested in ((None, work.id), (SESSION, personal.id)):
+                job = tasks.chat_start("編集して", sid, None, "safe", title="編集", agent=requested)
+                card = self.approve(job)
+                tasks.chat_approve_answer(job, card["id"], False)
+                self.assertTrue(self.wait(job, lambda r: r["done"])[-1]["ok"])
+                runtime = json.loads((self.root / "codex-runtime.json").read_text())
+                self.assertEqual(runtime["home"], str(work.home))
+                self.assertIn(f"sqlite_home={json.dumps(str(work.state_dir()))}", runtime["args"])
+                self.assertFalse(runtime["api_key"])
+                self.assertEqual(tasks._chat_agent_of(SESSION), work.id)
+
+    def test_timeout_declines(self):
+        with patch.object(chat_approve, "WAIT_SECONDS", .15):
+            job = tasks.chat_start("編集して", None, None, "safe", title="反映", agent="codex")
+            events = self.wait(job, lambda r: r["done"])
+        self.assertTrue(any(e["k"] == "approved" and e["expired"] and not e["allow"] for e in events))
+        self.assertEqual(next(e["text"] for e in events if e["k"] == "text"), "decline")
+        self.assertFalse((self.root / "terms.md").exists())
+
+    def test_command_then_file_ask_separately(self):
+        job = tasks.chat_start("コマンドで確認して編集して", None, None, "safe", title="反映", agent="codex")
+        events = self.wait(job, lambda r: any(e["k"] == "approve" for e in r["events"]))
+        first = next(e for e in events if e["k"] == "approve")
+        self.assertEqual(first["name"], "Bash")
+        self.assertEqual(first["text"], "echo … （/example/business）")
+        tasks.chat_approve_answer(job, first["id"], True)
+        events = self.wait(job, lambda r: sum(e["k"] == "approve" for e in r["events"]) == 2)
+        second = next(e for e in events if e["k"] == "approve" and e["id"] != first["id"])
+        self.assertFalse((self.root / "terms.md").exists())
+        tasks.chat_approve_answer(job, second["id"], True)
+        self.wait(job, lambda r: r["done"])
+        self.assertEqual((self.root / "terms.md").read_text(), "approved")
+
+    def test_stopping_closes_pending_approval(self):
+        job = tasks.chat_start("編集して", None, None, "safe", title="反映", agent="codex")
+        card = self.approve(job)
+        tasks.chat_stop(job)
+        self.wait(job, lambda r: r["done"])
+        with self.assertRaises(ValueError):
+            tasks.chat_approve_answer(job, card["id"], True)
+        self.assertFalse((self.root / "terms.md").exists())
+
+    def test_unattended_does_not_wait_for_approval(self):
+        job = tasks.chat_start("編集して", None, None, "safe", title="反映", agent="codex", ask=False)
+        events = self.wait(job, lambda r: r["done"])
+        self.assertFalse(any(e["k"] == "approve" for e in events))
+        self.assertTrue(events[-1]["ok"])
+
+    def test_no_confirmation_denies_requests_outside_the_sandbox(self):
+        req = {"message": "編集して", "agent": "codex", "mode": "no-confirm"}
+        with self.assertRaisesRegex(ValueError, "この PC"):
+            tasks.chat_start_request(req)
+        job = tasks.chat_start_request(req, local_controls=True)
+        events = self.wait(job, lambda r: r["done"])
+        self.assertEqual((self.root / "policy.txt").read_text(), "never")
+        self.assertFalse(any(e["k"] == "approve" for e in events))
+        self.assertFalse((self.root / "terms.md").exists())
+
+    def test_remembered_approvals_match_the_full_request_and_can_be_cleared(self):
+        self.addCleanup(chat_approve.forget_approvals)
+        req = {"message": "コマンドで確認して編集して", "agent": "codex", "mode": "safe", "title": "反映"}
+        job = tasks.chat_start_request(req, local_controls=True)
+        first = self.approve(job, "Bash")
+        self.assertTrue(first["can_remember"])
+        tasks.chat_approve_answer(job, first["id"], True, remember=True)
+        events = self.wait(job, lambda r: sum(e["k"] == "approve" for e in r["events"]) == 2)
+        second = next(e for e in events if e["k"] == "approve" and e["id"] != first["id"])
+        self.assertTrue(second["can_remember"])
+        tasks.chat_approve_answer(job, second["id"], True, remember=True)
+        events = self.wait(job, lambda r: r["done"])
+        self.assertEqual(sum(e.get("remembered", False) for e in events), 2)
+
+        same_job = tasks.chat_start_request(req, local_controls=True)
+        events = self.wait(same_job, lambda r: r["done"])
+        self.assertFalse(any(e["k"] == "approve" for e in events))
+        self.assertTrue(events[-1]["ok"])
+
+        other = tasks.chat_start_request({**req, "message": "コマンドを別の引数で実行して"}, local_controls=True)
+        changed = self.approve(other, "Bash")
+        self.assertEqual(changed["text"], first["text"])  # 表示が同じでも引数を照合する。
+        tasks.chat_approve_answer(other, changed["id"], True)
+        self.wait(other, lambda r: r["done"])
+
+        another_mode = tasks.chat_start_request({**req, "mode": "auto"}, local_controls=True)
+        self.assertTrue(self.approve(another_mode, "Bash")["can_remember"])
+        tasks.chat_stop(another_mode)
+        self.wait(another_mode, lambda r: r["done"])
+
+        remote = tasks.chat_start_request(req)
+        self.assertNotIn("can_remember", self.approve(remote, "Bash"))
+        tasks.chat_stop(remote)
+        self.wait(remote, lambda r: r["done"])
+
+        chat_approve.forget_approvals()
+        reset = tasks.chat_start_request(req, local_controls=True)
+        self.assertTrue(self.approve(reset, "Bash")["can_remember"])
+        tasks.chat_stop(reset)
+        self.wait(reset, lambda r: r["done"])
+
+
+if __name__ == "__main__":
+    unittest.main()

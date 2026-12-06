@@ -1,0 +1,128 @@
+/* Bridge — 設定の「AI」（#/settings?tab=ai）。
+ * 上から「AI とのつながり」（AI ごとのカード。対応する AI は複数の接続を持てる）・チャットの既定値（settings-chat.js）・チャットの動き。
+ * カードは連携と同じ部品（settingsIntCard。settings-integrations.js）。接続の詳しい確認は引き出し（agent-setup.js の openAgentSetup）。
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
+"use strict";
+
+function settingsAI(a, prefs, chat) {
+  return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.link}${tr("AI とのつながり")}</h2></div>
+    <div class="int-list ai-conns">${aiConnCards(a)}</div></section>
+  ${chat?.agents?.some((agent) => agent.chat_defaults) ? settingsChatDefaults(chat) : ""}
+  ${aiBehavior(a, prefs)}`;
+}
+
+const aiDetailBtn = (id, label = tr("詳細")) => `<button type="button" class="btn sm" data-ai-conn="${esc(id)}">${esc(label)}</button>`;
+
+const aiConnIcon = (id) => `<img src="brand/${id === "bridge-ai" ? "bridge-64" : esc(id)}.png" alt="" width="26" height="26">`;
+
+function aiConnCards(a) {
+  const by = Object.fromEntries(a.agents.map((x) => [x.id, x]));
+  const cards = [aiBridgeCard(a, by["bridge-ai"] || by["codex-api"])];
+  for (const row of a.agents.filter((agent) => !agent.bridge_ai && !["bridge-ai", "codex-api"].includes(agent.id))) {
+    const { id, label: name, how, ok } = row;
+    const icon = ["claude", "codex", "antigravity"].includes(id) ? aiConnIcon(id) : I.term;
+    cards.push(row.connection ? aiAcctCard(row, icon) : settingsIntCard({
+      id, icon, name, desc: tr(how || ""), on: ok, status: ok ? tr("使える") : "",
+      actions: aiDetailBtn(id, ok ? tr("詳細") : tr("つなぐ")),
+    }));
+  }
+  return cards.join("");
+}
+
+// DayShirube AI: 使う／使わない・API キー・作業用のログイン・代金と予算
+function aiBridgeCard(a, row) {
+  const ok = (b, t) => `<span class="badge ${b ? "st-done" : "st-waiting"}">${b ? I.check : I.alert}${esc(t)}</span>`;
+  const sw = `<label class="set-switch"><input type="checkbox" data-set-bridge-ai ${a.bridge_ai ? "checked" : ""} ${SETTINGS.saving ? "disabled" : ""} aria-label="${tr("DayShirube AI を使う")}"><span class="set-switch-ui" aria-hidden="true"></span></label>`;
+  const ready = a.bridge_ai && a.key_saved && a.codex_api_login;
+  const rows = a.bridge_ai ? [
+    [tr("OpenAI の API キー"), a.key_saved ? `${ok(true, tr("保管済み"))} <small class="sub">${esc(a.key_name || "")}</small>` : `${ok(false, tr("未登録"))} <small class="sub">${tr("メモ帳に貼ると保管されます")}</small>`],
+    [tr("作業用のログイン"), a.codex_api_login ? ok(true, tr("ログイン済み")) : `${ok(false, tr("未ログイン"))} <small class="sub">${tr("キーを保管したあと")} <code>python3 tools/codex_api.py login</code></small>`],
+    [tr("今月の代金（目安）"), `<b>$${(a.month_cost ?? 0).toFixed(a.month_cost >= 10 ? 0 : 3)}</b> <a class="btn sm" href="#/claude" data-set-open-usage>${tr("使用量")}</a>`],
+    [tr("このPCの予算目安"), settingsQuota(a)],
+  ] : [];
+  return settingsIntCard({ id: "bridge-ai", icon: aiConnIcon("bridge-ai"), name: "DayShirube AI", desc: tr(row?.how || "振り分けて安く済ませる（従量課金）"),
+    on: ready, warn: a.bridge_ai && !ready, status: !a.bridge_ai ? tr("使わない") : ready ? tr("使える") : tr("未設定"),
+    actions: `${a.bridge_ai ? aiDetailBtn("codex-api") : ""}${sw}`,
+    body: `<p class="sub ai-note">${tr("依頼やタスク・予定を OpenAI に送ります（最大30日保存されることがあります）。")} <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">${tr("詳しく")}</a></p>
+      ${rows.length ? `<dl class="setup-dl ai-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>` : ""}` });
+}
+
+// 既定のアカウントと、追加した接続（契約ごと）を行で並べる
+function aiAcctCard(row, icon) {
+  const { id: kind, connection: K } = row, accts = row.accounts || [];
+  const line = (id, name, note, good, badge) => `<div class="ai-acct">
+    <div class="ai-acct-name"><b>${esc(name)}</b><small class="sub">${esc(note)}</small></div>
+    <span class="badge ${good ? "st-done" : "st-waiting"}">${good ? I.check : I.alert}${esc(badge)}</span>
+    ${aiDetailBtn(id, good ? tr("詳細") : tr("ログイン"))}</div>`;
+  const rows = [line(kind, tr("既定のアカウント"), tr("ターミナルの {0} と同じログイン", { 0: K.cmd }), row.ok, row.ok ? tr("使える") : tr("未設定")),
+    ...accts.map((x) => line(x.id, x.name, tr("チャットでは「{0}」", { 0: `${row.label}（${x.name}）` }), x.login, x.login ? tr("ログイン済み") : tr("要ログイン")))];
+  return settingsIntCard({ id: kind, icon, name: row.label, desc: tr(row.how), on: row.ok || accts.some((x) => x.login),
+    status: accts.length ? tr("{0}件の接続", { 0: accts.length + 1 }) : row.ok ? tr("使える") : "",
+    actions: `<button type="button" class="btn sm" data-ai-acct-add="${kind}">${I.plus}${tr("アカウントを追加")}</button>`,
+    body: `<div class="ai-accts">${rows.join("")}</div>` });
+}
+
+// チャットの動き: 新しい会話の許可・上限に達したときの引き継ぎ・自動で動くもの
+function aiBehavior(a, prefs) {
+  const blocks = [
+    prefs?.labels.chat_mode ? settingsChatMode(prefs) : "",
+    ...(prefs ? ["chat_auto_handoff", "codex_auto_handoff"].filter((key) => prefs.labels[key]).map((key) => settingsAutoHandoff(prefs, a.agents, key)) : []),
+    chatAppOk() ? `<div class="set-agent"><div><b>${tr("Codex の承認の記憶")}</b><small class="sub">${tr("「今後も許可」で覚えた操作を忘れさせます")}</small></div>
+      <button type="button" class="btn sm" data-set-forget-approvals>${tr("記憶を消す")}</button></div>` : "",
+  ].filter(Boolean);
+  const switches = prefs ? `<div class="set-block">
+      ${setPrefSwitch(prefs, "auto_worklog")}
+      ${setPrefSwitch(prefs, "pack_welcome", tr("インストールすると新しい会話を開き、できることの紹介と準備を AI に頼みます"))}
+      ${setPrefSwitch(prefs, "skill_pick", a.bridge_ai && a.key_saved ? tr("送る前に、依頼の文とスキルの名前・説明を OpenAI の Decisions API に送り、合うスキル（0〜2個）を AI に伝えます") : a.bridge_ai && a.cloud_linked ? tr("送る前に、依頼の文とスキルの名前・説明を DayShirube Cloud（Decisions API）に送り、合うスキル（0〜2個）を AI に伝えます。試用枠・利用枠に少し数えます") : tr("DayShirube AI と、OpenAI の API キーか DayShirube Cloud へのつなぎが要ります"), !(a.bridge_ai && (a.key_saved || a.cloud_linked)))}
+      ${prefs.labels.skill_grow ? setPrefSwitch(prefs, "skill_grow", tr("チャットで確かめた改善点を記録し、同じスキルに気づきが2件以上たまると、手順書と気づきを Claude Code に送って改善案を作ります")) : ""}
+      ${prefs.labels.skill_grow_auto_adopt ? setPrefSwitch(prefs, "skill_grow_auto_adopt", tr("気づき1件から案を作り、数行の追記・言い回しの直しは自動で採用します。本体のスキル・説明や見出しの変更は確認に回します"), !prefs.values.skill_grow) : ""}
+    </div>` : "";
+  if (!blocks.length && !switches) return "";
+  return `<section class="panel reveal" style="--i:2"><div class="panel-head"><h2>${I.chat}${tr("チャットの動き")}</h2></div>
+    ${blocks.length ? `<div class="set-block">${blocks.join("")}</div>` : ""}${switches}</section>`;
+}
+
+// 接続を足す・名前を変える・外す（/api/agent-setup。action は add-claude・rename-codex など）
+const aiAcctKind = (id) => id.replace(/-[0-9a-f]{32}$/, "");
+async function aiAcctPost(body) {
+  const row = await api("/api/agent-setup", body);
+  CH.stale = true; CL.cache = {}; CL.data = null;
+  await loadSettings(true);
+  return row;
+}
+async function aiAcctAdd(kind) {
+  const row = SETTINGS.data?.ai?.agents.find((agent) => agent.id === kind);
+  if (!row?.connection) return;
+  const name = await ask({ title: tr("{0} のアカウントを追加", { 0: row.label }), label: tr("接続名"), placeholder: tr("仕事用"),
+    singleLine: true, required: true, maxLength: 40, ok: tr("追加"),
+    hint: tr("追加したあと、表示されるコマンドでログインします。") });
+  if (!name) return;
+  const fields = {};
+  for (const field of row.connection.fields) {
+    const value = await ask({ title: tr("{0} のアカウントを追加", { 0: row.label }), label: tr(field.label), hint: tr(field.hint),
+      singleLine: true, required: true, maxLength: 80, ok: tr("追加") });
+    if (!value) return;
+    fields[field.key] = value;
+  }
+  try { const added = await aiAcctPost({ action: "add-" + kind, name, ...fields }); openAgentSetup(added.id); }
+  catch (e) { toast(tr(e.message), "err"); }
+}
+async function aiAcctRename(id, cur) {
+  const name = await ask({ title: tr("接続名を変える"), label: tr("接続名"), value: cur, singleLine: true, required: true, maxLength: 40, ok: tr("保存") });
+  if (!name || name === cur) return;
+  try { await aiAcctPost({ action: "rename-" + aiAcctKind(id), id, name }); openAgentSetup(id); toast(tr("接続名を変えました"), "ok"); }
+  catch (e) { toast(tr(e.message), "err"); }
+}
+async function aiAcctRemove(id, cur, note) {
+  const detail = note || "この接続のログインと会話の記録を、この PC から消します。";
+  if (!await askOk(tr("「{0}」を外しますか？", { 0: cur }) + "\n" + tr(detail))) return;
+  try { await aiAcctPost({ action: "remove-" + aiAcctKind(id), id }); closeDrawer(); toast(tr("接続を外しました"), "ok"); }
+  catch (e) { toast(tr(e.message), "err"); }
+}
+
+document.addEventListener("click", (e) => {
+  const conn = e.target.closest("[data-ai-conn]"); if (conn) { openAgentSetup(conn.dataset.aiConn); return; }
+  const add = e.target.closest("[data-ai-acct-add]"); if (add) { aiAcctAdd(add.dataset.aiAcctAdd); return; }
+  const ren = e.target.closest("[data-ai-acct-rename]"); if (ren) { aiAcctRename(ren.dataset.aiAcctRename, ren.dataset.name); return; }
+  const rm = e.target.closest("[data-ai-acct-remove]"); if (rm) aiAcctRemove(rm.dataset.aiAcctRemove, rm.dataset.name, rm.dataset.note);
+});

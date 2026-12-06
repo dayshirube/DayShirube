@@ -1,0 +1,54 @@
+// Usage: node tests/mobile-chat-approve.browser.cjs <playwright-core module> [chromium executable or -] [url]
+// スマホの画面のチャット: 許可の問い合わせ（イベント approve）が承認カードになり、［拒否］で答えると「拒否しました」に変わる。
+const assert = require('node:assert/strict');
+const launchChromium = require('./browser-launch.cjs');
+
+(async () => {
+  const browser = await launchChromium();
+  try {
+    const origin = process.argv[4] || 'http://127.0.0.1:8765';
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => {
+      localStorage.setItem('m-tab', 'chat');
+      localStorage.setItem('m-chat', JSON.stringify({ sid: 's1', agent: 'claude' }));
+    });
+    const json = body => ({ contentType: 'application/json', body: JSON.stringify(body) });
+    let answered = null;
+    const sent = [];
+    await page.route('**/data.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.TASK_DATA = { ui: { language: "ja" }, projects: [] };' }));
+    await page.route('**/api/data', route => route.fulfill(json({ data: { ui: { language: 'ja' }, projects: [] } })));
+    await page.route('**/api/status', route => route.fulfill(json({})));
+    await page.route('**/api/chat?**', route => {
+      const q = new URL(route.request().url()).searchParams;
+      if (q.get('session')) return route.fulfill(json({ history: [{ role: 'user', text: '確認用コマンドを実行して' }] }));
+      const events = [{ k: 'init', session: 's1' }, { k: 'approve', id: 'r1', name: 'Bash', text: 'python3 …' }];
+      if (answered !== null) events.push({ k: 'approved', id: 'r1', allow: answered }, { k: 'done', ok: true, ms: 1000 });
+      return route.fulfill(json({ events: events.slice(+q.get('since') || 0), next: events.length, done: answered !== null, session: 's1' }));
+    });
+    await page.route('**/api/chat', route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON(); sent.push(body);
+        if (body.action === 'approve') answered = body.allow;
+        return route.fulfill(json({ ok: true }));
+      }
+      return route.fulfill(json({ agents: [{ id: 'claude', label: 'Claude', ok: true, models: [['', '既定']] }],
+        sessions: [{ id: 's1', cwd: '/w', title: 't' }], running: [{ job: 'j1', session: 's1' }] }));
+    });
+    await page.goto(`${origin}/m.html`);
+    const card = page.locator('.m-approve.open');
+    await card.waitFor();
+    assert.match(await card.textContent(), /python3 …/);
+    await page.reload();
+    await card.waitFor();
+    await card.getByRole('button', { name: '拒否' }).click();
+    await page.locator('.m-approve-state', { hasText: '拒否しました' }).waitFor();
+    assert.deepEqual(sent.filter(b => b.action === 'approve'), [{ action: 'approve', job: 'j1', id: 'r1', allow: false }]);
+    assert.deepEqual(errors, []);
+    console.log('ok mobile-chat-approve');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exit(1); });

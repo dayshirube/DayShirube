@@ -1,0 +1,15 @@
+id: misc
+prefix: MISC
+name: その他・庶務
+short: 庶務         # UI の短縮名
+status: active
+color: 1            # UI の色スロット（1-8）。大枠ごとに重ならないように
+goal: "どの大枠にも入らない庶務・手続き系のタスクを管理する"
+due: null
+members: []
+report_to: []
+# area: personal     # 仕事ではない大枠（プライベート・趣味）に付けると、今日の「自分時間」に出る
+links: []
+notes: ""
+
+tasks: []

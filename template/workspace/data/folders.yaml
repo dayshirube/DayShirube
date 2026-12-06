@@ -1,0 +1,11 @@
+# 作業フォルダの登録。tools/tasks.py の scan（吸い上げ）と sync（書き戻し）が使う。
+# path は Linux パス。project は data/projects/<id>.yaml の id。
+# sync は各フォルダ直下に TASKS.md（自動生成・手で編集しない）を1つだけ作る。既存ファイルは触らない。
+# role: 作業（既定）＝大枠の作業フォルダ。資料＝資料庫（資料の画面で読むだけ。TASKS.md を作らない・タスクと結ばない。project は無くてよい）
+# allow: [名前, ...] に、ビルドや実行で場所が決まっている最上位の項目を書くと、置き場の確認から外せる。
+# read_only: [相対パス, ...] に、資料ビューアから編集しない範囲を指定できる。
+# 資料庫が docs/ などの配下を指す場合はその中身として扱う。別の名前で管理する分類は within: docs などで所属を指定できる。
+# 例:
+#   - {path: /home/you/projects/app, project: app, role: 作業}
+#   - {path: /home/you/docs/library, role: 資料, name: 共有資料庫}
+folders: []

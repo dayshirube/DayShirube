@@ -1,0 +1,761 @@
+/* DayShirube — パック（職種や仕事ごとの機能のまとまり）を入れる・外す
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。
+ * 定義は本体の packs/<id>/pack.yaml、状態はワークスペースの data/packs.yaml（tools/packs.py・docs/packs.md）。 */
+"use strict";
+
+// パックの画面を足す（packs/<id>/*.js の最後で呼ぶ。/packs.js は router.js の後・boot.js の前に読む）
+// icon: 画面固有の SVG の中身。省略した場合は pack.yaml の icon を使う。
+// group: 置く目的（plan・work・record・info）。after も group も無ければ「パック」の見出しの下（AI の前）。key: 画面を開く文字キー（空いていれば）
+const PACK_KEYS = {};
+const packIconPath = (d) => d ? `<path d="${esc(d)}"/>` : "";
+function packView({ route, title, render, after, icon, group, key }) {
+  VIEWS[route] = render;
+  if (key) PACK_KEYS[route] = key;
+  if (NAV_ALIAS[route] && NAV_ALIAS[route] !== route) return;   // 本体の項目の切り替えの中に並ぶ画面（使い方の中の「パックを作る」など）は、サイドバーに出さない
+  if ($(`#nav a[data-route="${route}"]`)) return;
+  const a = document.createElement("a");
+  a.href = `#/${route}`; a.dataset.route = route;
+  const glyph = icon || packIconPath((D.packs || []).find(p => p.official && p.routes?.includes(route))?.icon);
+  a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${glyph || '<rect x="4" y="4" width="16" height="16" rx="4"/>'}</svg><span>${esc(tr(title))}</span>`;
+  a.querySelector("span").dataset.packDefaultLabel = title;
+  const at = after && $(`#nav a[data-route="${after}"]`);
+  if (at) { at.after(a); return; }
+  const head = $(`#nav .nav-group[data-group="${group || "packs"}"]`) || $(`#nav .nav-group[data-group="packs"]`);
+  let end = head; while (end.nextElementSibling && !end.nextElementSibling.classList.contains("nav-group")) end = end.nextElementSibling;
+  end.after(a);
+}
+
+// ---------- 本体の外のパックの画面（枠の中）。本体の画面・API には触れず、窓口（PACK_BROKER）だけを通す ----------
+// sandbox="allow-scripts"（allow-same-origin なし）なので、枠の中は本体と別のオリジンになる。通信はサーバーの CSP で止める（tools/packs.py の frame_file）
+function packFrame({ pack, route, title, file, after, group, key, icon }) {
+  packView({ route, title, after, group, key, icon: packIconPath(icon), render: () => `${packSubHead(route)}<div class="pk-frame-wrap"><iframe class="pk-frame" data-pack-frame="${esc(pack)}" data-pack-route="${esc(route)}" sandbox="allow-scripts" allow="clipboard-write"
+    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(title)}" referrerpolicy="no-referrer"></iframe></div>` });
+}
+
+// 本体の外のパックが今日の画面に出す小さな欄（pack.yaml の cards）。枠の中で動き、窓口は画面と同じ
+function packSlotFrame({ pack, slot, file, title, height }) {
+  packSlotAdd(slot, () => `<section class="panel pk-slot-card"><iframe class="pk-slot-frame" data-pack-frame="${esc(pack)}" data-pack-route="" sandbox="allow-scripts"
+    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(title)}" style="height:${+height || 160}px" referrerpolicy="no-referrer"></iframe></section>`);
+}
+
+// 切り替えの中の画面なら、枠の上に切り替え（使い方 ／ パックを作る など）を出す
+const packSubHead = (route) => { const seg = NAV_ALIAS[route] && NAV_ALIAS[route] !== route ? subSeg(route) : ""; return seg ? `<div class="pk-sub-head">${seg}</div>` : ""; };
+
+const packPerm = (id, perm) => !!(D.packs || []).find((p) => p.id === id && p.enabled && (p.permissions || []).includes(perm));
+const packTaskLite = (t) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority || "", due: t.due || null,
+  next_action: t.next_action || "", project: { id: t.project.id, name: t.project.name } });
+function packTasks(args) {
+  if (args?.projectIds === undefined) return TASKS.map(packTaskLite);
+  if (!Array.isArray(args.projectIds)) throw new Error(tr("大枠を一覧で指定してください"));
+  const ids = new Set(args.projectIds);
+  return TASKS.filter(t => ids.has(t.project.id)).map(t => ({
+    ...packTaskLite(t), assignee: t.assignee || "", start: t.start || null, parent: t.parent || null,
+    ...(args.caseNotes === true ? {
+      requirements: t.requirements || [], waitingFor: t.waiting_for || "",
+      resumeNote: t.resume_note || "",
+      milestones: (t.milestones || []).map(m => ({ title: m.title, date: m.date || null, done: !!m.done })),
+      references: (t.links || []).flatMap(link => {
+        const url = typeof link === "string" ? link : link?.url || link?.path;
+        if (!url) return [];
+        const target = url.startsWith("file:") ? linuxPath(url) : url;
+        if (!/^https?:\/\//i.test(target) && !(/^(?:\/|[a-z]:[\\/])/i.test(target) && /\.\w+$/.test(target))) return [];
+        return [{ target, label: link.title || target.split(/[\\/]/).pop() || target }];
+      }),
+      latestWork: (t.log || []).findLast(entry => entry?.note?.startsWith("[作業]")) || null,
+    } : {}),
+    ...(args.history === true ? {
+      completedDates: [...new Set((t.log || []).filter(entry => entry?.date &&
+        /^(?:\[[^\]]+\]\s*)?(?:未着手|進行中|待ち|中止)\s*→\s*完了(?:$|\s|（)/.test(entry.note || "")).map(entry => entry.date))],
+      waitingSince: t.status === "waiting" ? t.waiting_since || null : null,
+    } : {}),
+  }));
+}
+async function packChatDraft(args, id, frame) {
+  const text = args?.text;
+  if (typeof text !== "string" || !text.trim() || text.length > 4000) throw new Error(tr("下書きは1〜4000文字で指定してください"));
+  if (document.querySelector("dialog[open]")) return false;
+  if (args.choosePhotos === true) return packChatPhotoDraft(text, id, frame);
+  const valid = () => frame.isConnected && (D.packs || []).some(p => p.id === id && p.enabled);
+  const allowed = await askOk(tr("「{0}」の依頼文を新しいチャットの下書きに入れますか？", { 0: id }) + "\n" + text,
+    { ok: tr("下書きに追加"), danger: false });
+  if (!allowed || !valid()) return false;
+  const pane = await chatOpenDraft(text, { open: false, valid });
+  if (!pane) return false;
+  toast(tr("依頼文を下書きに追加しました"), "ok", { label: tr("チャットを開く"), run: () => chatShowDraft(pane) });
+  return true;
+}
+
+// 利用者が本体のファイル選択欄で選んだ画像を、新しい会話の下書きに添える。
+async function packChatPhotoDraft(text, id, frame) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "ask ask-ok";
+  dlg.innerHTML = `<form method="dialog"><h3>${esc(tr("写真を新しいチャットの下書きに添える"))}</h3>
+    <p class="ask-hint">${esc(id)} · ${esc(text)}</p>
+    <label>${tr("写真を選ぶ")}<input class="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple required></label>
+    ${askActions(tr("写真を添えてチャットを開く"))}</form>`;
+  document.body.appendChild(dlg);
+  const closed = new Promise(resolve => dlg.addEventListener("close", resolve, {once: true}));
+  dlg.showModal();
+  await closed;
+  const files = [...dlg.querySelector("input").files];
+  const accepted = dlg.returnValue === "ok";
+  dlg.remove();
+  const valid = () => frame.isConnected && (D.packs || []).some(p => p.id === id && p.enabled);
+  if (!accepted || !files.length || !valid()) return false;
+  if (files.length > CHAT_IMG_MAX) throw Error(tr("画像は1回に {0} 枚までです", {0: CHAT_IMG_MAX}));
+  const photos = [];
+  for (const file of files) photos.push(await chatImgPrep(file));
+  const pane = await chatOpenDraft(text, { images: photos, open: false, valid });
+  if (!pane) return false;
+  chatShowDraft(pane);
+  return true;
+}
+
+// 参照先は本体の画面で開く。パックに資料やチャットの中身は返さない。
+async function packOpenReference(args, id, frame) {
+  const target = args?.target;
+  if (document.activeElement !== frame || !navigator.userActivation.isActive) throw Error(tr("資料リンクを押してください"));
+  if (typeof target !== "string" || target.length > 4096) throw Error(tr("リンク先を確認してください"));
+  if (/^chat:[\w-]+$/.test(target)) {
+    await openBotRequestChat(target.slice(5)); return true;
+  }
+  if (/^https?:\/\//i.test(target)) {
+    const url = chatWebUrl(target);
+    if (!url) throw Error(tr("URLを確認してください"));
+    openDrawer(`<div class="mdoc"><div class="mdoc-bar"><h2>${tr("Web資料")}</h2>
+      <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}">${I.x}</button></div>
+      <p><a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(url.href)}</a></p></div>`);
+    drawer.querySelector("a").focus();
+    return true;
+  }
+  if (!/^(?:\/(?!\/)|[a-z]:[\\/])/i.test(target)) throw Error(tr("資料の絶対パスを指定してください"));
+  await openDoc(target); return true;
+}
+
+// 窓口: 名前 → [要る権限（null は誰でも）, 処理(引数, パックの id)]
+const PACK_BROKER = {
+  "tasks.list": ["tasks", packTasks],
+  "projects.list": ["tasks", (a) => PROJECTS.map((p) => ({ id: p.id, name: p.name, color: p.color,
+    ...(a?.cases === true ? { goal: p.goal || "", due: p.due || null, wiki: !!PACK_BROKER["ui.openProjectWiki"] } : {}) }))],
+  "ui.openTask": ["tasks", (a) => {
+    if (!BY_ID[a?.id]) return false;
+    if (a.detail === "issue" && typeof openPm === "function") openPm(a.id);
+    else openTask(a.id);
+    return true;
+  }],
+  "chat.draft": [null, packChatDraft],
+  "osvWatch.available": ["osv-watch", (_args, id) => id === "security-watch" && SERVED && packPerm(id, "network") && packPerm(id, "records") &&
+    (D.packs || []).some(p => p.id === id && p.network?.includes("https://api.osv.dev"))],
+  "ui.openReference": [null, packOpenReference],
+  "ui.showReport": [null, packShowReport],
+  "ui.toast": [null, (a) => { toast(String(a?.text || "").slice(0, 200)); return true; }],
+  "ui.style": [null, packFrameStyle],
+  // 欄（cards）の高さを中身に合わせる
+  "ui.resize": [null, (a, id, frame) => {
+    if (!frame.classList.contains("pk-slot-frame")) return false;
+    frame.style.height = `${Math.min(480, Math.max(60, Math.round(+a?.height || 0)))}px`;
+    return true;
+  }],
+  // 同じパックの画面を開く（欄から本体の画面へ）
+  "ui.openScreen": [null, (a, id) => {
+    const route = String(a?.route || "");
+    const pack = (D.packs || []).find((p) => p.id === id);
+    if (!(pack?.screens || []).some((s) => s.route === route)) throw new Error(tr("このパックの画面ではありません"));
+    location.hash = `#/${route}`;
+    return true;
+  }],
+  ...packStoreBroker(),
+};
+listenPackBroker("iframe[data-pack-frame]", id => (D.packs || []).find(pack => pack.id === id), PACK_BROKER);
+
+// 切り替えの中の画面（ボードの中の Jira など）を足す。NAV_SUBS に場所だけ書いておき、画面はパックが入れる
+// { route, render, shown?: 出すか（例: 使っているときだけ）, badge?: 切り替えに出す数 }
+const SUB_PACK = {};
+function packSub({ route, render, shown, badge }) { VIEWS[route] = render; SUB_PACK[route] = { shown, badge }; }
+const subShown = (r) => !!VIEWS[r] && (!SUB_PACK[r]?.shown || SUB_PACK[r].shown());
+const subBadges = () => Object.fromEntries(Object.entries(SUB_PACK).filter(([, x]) => x.badge).map(([r, x]) => [r, x.badge()]));
+
+// 本体の画面の、パックが欄を差し込める場所。packSlotAdd(場所, 関数) で足し、本体は packSlot(場所, …引数) で並べる
+// 場所: today.side（今日の画面の右の列。フォーカスの上）・today.tasks（同じ列の「未整理」の下）・today.personal（自分時間の今日の、数字の行の下）・today.personal.side（自分時間の右の列）・task.badges（タスクの札の印）・
+//       task.detail（タスクの詳細の欄）・settings.integrations（設定の「連携」）・data（データを読み込んだとき。HTML は返さない）
+const PACK_SLOTS = {};
+function packSlotAdd(name, fn) { (PACK_SLOTS[name] ||= []).push(fn); }
+function packSlotList(name, ...args) {
+  return (PACK_SLOTS[name] || []).map((fn) => { try { return fn(...args) || ""; } catch (ex) { console.error(ex); return ""; } });
+}
+function packSlot(name, ...args) { return packSlotList(name, ...args).join(""); }
+
+// 外したパックの画面（サイドバー・画面の上の切り替えから外す。URL では開ける）
+function packOffRoutes() {
+  const items = D.packs || [];
+  const active = new Set(items.filter(p => p.enabled && !p.error).flatMap(p => p.routes || []));
+  return new Set(items.filter(p => !p.enabled && !p.error).flatMap(p => p.routes || []).filter(route => !active.has(route)));
+}
+
+const PACK_PERM = { records: "記録をグループ・件名ごとに保存する", tasks: "タスクと大枠を読む", network: "インターネットに接続する（pack.yaml の network に書いた宛先だけ）" };
+
+const PACK_MANAGE_URL = "#/packs?tab=installed";
+const packManageOpen = () => new URLSearchParams(location.hash.split("?")[1]).get("tab") === "installed";
+
+function packIcon(id, path) {
+  const icons = {
+    "focus-timer": I.clock, hello: I.chat, extensions: I.spark,
+  };
+  const icon = path ? `<svg viewBox="0 0 24 24">${packIconPath(path)}</svg>` : (Object.hasOwn(icons, id) ? icons[id] : I.folder);
+  return `<span class="pk-icon" data-pk-icon="${esc(id)}" aria-hidden="true">${icon}</span>`;
+}
+
+const DAYSHIRUBE_AUTHOR_ICON = "brand/bridge-180.png";
+
+function developerAvatar(name, icon) {
+  const image = icon === DAYSHIRUBE_AUTHOR_ICON ||
+    (typeof icon === "string" && icon.length <= 262144 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(icon));
+  if (image) return `<button type="button" class="developer-avatar" data-img-zoom aria-label="${esc(tr("画像を拡大"))}" title="${esc(tr("画像を拡大"))}"><img alt="${esc(name || tr("アイコン画像"))}" src="${esc(icon)}"></button>`;
+  return `<span class="developer-avatar" aria-hidden="true">${esc(Array.from(name || "◇")[0])}</span>`;
+}
+
+// どこから来たパックか: 公式（本体の標準・公式の置き場の DayShirube 作）／公式カタログ（ほかの人が公式の置き場に出した）／置き場の名前／手元
+function packOrigin(item, kind) {
+  if (kind === "ext") return { label: "自分の拡張", cls: "" };
+  if (kind !== "catalog" && item.official) return { label: "公式", cls: "official" };
+  const fromOfficial = kind === "catalog"
+    ? PACK_CAT.data?.catalogs?.some((c) => c.verified && c.url === item.catalog_url)
+    : /^dayshirube\/packs\//.test(item.source || "");
+  if (fromOfficial) return item.author === "DayShirube" ? { label: "公式", cls: "official" } : { label: "公式カタログ", cls: "" };
+  if (kind === "catalog") return { label: item.catalog || "カタログ", cls: "", raw: true };
+  return { label: "手元", cls: "" };
+}
+
+// 作者（押すと開発者ページ。features/developer-page.js）と出どころを、どのカードにも1行で出す。作者が無ければ「作者の記載なし」
+function packDeveloper(item, kind = "pack") {
+  const origin = packOrigin(item, kind);
+  const badge = `<span class="pk-origin ${origin.cls}">${esc(origin.raw ? origin.label : tr(origin.label))}</span>`;
+  if (kind === "ext") return `<div class="pk-developer">${badge}</div>`;
+  const officialAuthor = item.author === "DayShirube" && origin.cls === "official";
+  const icon = officialAuthor ? DAYSHIRUBE_AUTHOR_ICON :
+    (typeof developerSelf === "function" && developerSelf(item.author_id, item.author)?.author_icon) || item.author_icon;
+  const who = item.author
+    ? `${developerAvatar(item.author, icon)}<button type="button" class="pk-dev-name" data-pk-dev="${esc(item.author_id || "")}"
+    data-pk-dev-name="${esc(item.author)}" title="${esc(tr("開発者ページを開く"))}">${esc(item.author)}</button>`
+    : `<span class="pk-dev-none">${tr("作者の記載なし")}</span>`;
+  return `<div class="pk-developer">${who}${badge}</div>`;
+}
+
+const packDisplayName = item => item.custom_values?.name !== undefined && item.custom_values.name !== item.name
+  ? item.custom_values.name : item.official ? tr(item.name) : item.name;
+const packDisplayDescription = item => item.custom_values?.description !== undefined && item.custom_values.description !== item.description
+  ? item.custom_values.description : item.official ? tr(item.description || "") : item.description;
+
+function packValue(id, key, fallback) {
+  return (D.packs || []).find(p => p.id === id && p.official)?.custom_values?.[key] ?? fallback;
+}
+
+function packText(id, key, fallback) {
+  const p = (D.packs || []).find(p => p.id === id && p.official);
+  const value = p?.custom_values?.[key] ?? p?.customize?.[key]?.default;
+  return value === undefined || value === p?.customize?.[key]?.default ? tr(value ?? fallback) : value;
+}
+
+function packNavTitle(route, fallback) {
+  const p = (D.packs || []).find(item => item.official && item.custom_values?.name && item.routes?.includes(route));
+  return p && p.custom_values.name !== p.name && (p.routes.length === 1 || tr(p.name) === fallback)
+    ? p.custom_values.name : fallback;
+}
+
+// カードを押すと、そのパックの説明（README.md と中身の表）を資料のように開く。kind: pack / catalog / ext
+function packCard({ item, icon, controls, kind = "pack", meta = "", manageStatus = "" }) {
+  const catalog = kind === "catalog" ? ` data-pk-catalog="${esc(item.catalog_url || "")}"` : "";
+  const developer = item.hideDeveloper ? "" : packDeveloper(item, kind);
+  return `<article class="pk-card" data-pk-doc="${esc(item.id)}" data-pk-kind="${kind}"${catalog}>
+    <div class="pk-card-head">${packIcon(icon, item.icon)}
+      <div>
+        <h3><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(item))}</button></h3>
+        ${meta ? `<p class="pk-meta">${meta}</p>` : ""}
+      </div>
+    </div>
+    ${packDisplayDescription(item) ? `<p class="pk-description">${esc(packDisplayDescription(item))}</p>` : ""}
+    ${item.error ? `<p class="pk-err">${esc(item.error)}</p>` : ""}
+    ${developer || controls || manageStatus ? `<div class="pk-card-bottom">
+      ${manageStatus ? `<div class="pk-manage-status">${developer}${manageStatus}</div>` : developer}
+      ${controls ? `<div class="pk-card-foot">${controls}</div>` : ""}
+    </div>` : ""}
+  </article>`;
+}
+
+function packSection(title, cards, { titleControls = "", panel = "", lead = "", empty = "" } = {}) {
+  return `<section class="pk-section">
+    <header class="pk-section-head">
+      <div class="pk-section-title"><h2>${esc(tr(title))}</h2>${titleControls}</div>
+    </header>
+    ${panel}
+    ${lead ? `<p class="pk-section-lead">${esc(tr(lead))}</p>` : ""}
+    ${cards.length ? `<div class="pk-list">${cards.join("")}</div>` : empty}
+  </section>`;
+}
+
+function packToggle(item, extension) {
+  const disabled = !SERVED || (item.error && !item.enabled);
+  const feature = item.kind === "feature";
+  const checked = feature ? item.direct : item.enabled;
+  const accessName = esc(tr(feature ? "{0} を個別に追加" : "{0} を入れる", { 0: packDisplayName(item) }));
+  return `<label class="pk-toggle">
+    <input type="checkbox" class="ne-sw" ${extension ? "data-pack-ext" : "data-pack"}="${esc(item.id)}"
+      ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${accessName}">
+    <span>${tr(feature ? "個別に追加" : checked ? "利用中" : item.owned ? "停止中" : "オフ")}</span>
+  </label>`;
+}
+
+function packFeatureControls(item, manage) {
+  const parents = (item.included_by || []).map(id => {
+    const parent = D.packs.find(p => p.id === id && (p.official || p.code_fork));
+    return parent ? packDisplayName(parent) : id;
+  });
+  const controls = [];
+  if (parents.length) controls.push(`<span class="pk-status on">${esc(tr("「{0}」で利用中", { 0: parents.join("・") }))}</span>`);
+  if (manage) {
+    controls.push(packToggle(item, false));
+  } else if (item.direct) {
+    controls.push(`<span class="pk-status on">${tr("個別に追加済み")}</span>`);
+  } else {
+    controls.push(`<button type="button" class="pk-action primary" data-pack-install="${esc(item.id)}" ${!SERVED || item.error ? "disabled" : ""}>
+      ${tr(item.enabled ? "個別にも追加" : "この機能だけ追加")}</button>`);
+  }
+  if (item.enabled && item.routes?.length) {
+    controls.push(`<a class="pk-action" href="#/${encodeURIComponent(item.routes[0])}">${esc(tr("{0}を開く", { 0: packDisplayName(item) }))}${I.arrow}</a>`);
+  }
+  return controls.join("");
+}
+
+function packManageCard(p) {
+  const { guide, ready } = packWelcomeActions(p);
+  const update = SERVED && !p.official && p.source
+    ? `<button type="button" class="pk-action" data-pkcat-update="${esc(p.id)}">${I.refresh}${tr("更新を確認")}</button>` : "";
+  const uninstall = SERVED && p.kind !== "feature"
+    ? `<button type="button" class="pk-action pk-uninstall" data-pack-uninstall="${esc(p.id)}">${I.trash}${tr("アンインストール")}</button>` : "";
+  const fork = SERVED && p.kind === "skin" && p.theme && !p.error
+    ? `<button type="button" class="pk-action" data-look-fork="${esc(p.id)}">${I.plus}${tr("これをもとに作る")}</button>` : "";
+  const detach = SERVED && p.kind === "skin" && p.based_on && !p.error && !p.source_catalog
+    && p.based_on.mode === "values" ? `<button type="button" class="pk-action" data-look-detach="${esc(p.id)}">${tr("元から切り離す")}</button>` : "";
+  const share = SERVED && !p.error && !p.source_catalog && p.based_on?.mode === "values"
+    && (p.based_on.source === "official" || p.based_on.catalog?.startsWith("https://"))
+    ? `<button type="button" class="pk-action" data-pkcat-publish="${esc(p.id)}">${tr("配布候補を作る")}</button>` : "";
+  const codeFork = SERVED ? packCodeForkActions(p) : "";
+  const values = SERVED && !p.error ? packCustomizeActions(p) : "";
+  const menu = ready || update || fork || detach || share || codeFork || values || uninstall ? `<details class="pk-manage-menu">
+    <summary aria-label="${esc(tr("「{0}」のその他の操作", {0: packDisplayName(p)}))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
+    <div class="pk-manage-options">${ready || ""}${update}${fork}${values}${detach}${share}${codeFork}${uninstall}</div>
+  </details>` : "";
+  const manageStatus = p.kind === "feature"
+    ? `<div class="pk-card-foot">${packFeatureControls(p, true)}</div>` : packToggle(p, false);
+  const base = p.based_on;
+  const baseVersion = base?.mode === "code" ? base.version : base?.current;
+  const meta = base
+    ? `<button type="button" class="pk-title" data-pk-base="${esc(base.id)}">${esc(tr("「{0}」をもとに", { 0: lookEdParentName(base) }))}${baseVersion ? ` (v${esc(baseVersion)})` : ""}</button>${base.mode === "code" && base.updated ? ` · ${esc(tr("元の更新あり"))}` : ""}`
+    : p.welcome ? esc(tr(PACK_WELCOME_STATES[p.welcome.state])) : "";
+  return packCard({ item: p, icon: p.id, controls: (guide || "") + menu, manageStatus,
+    meta });
+}
+
+// マイパック: 持っているパックだけ（利用中 → 停止中の順）。外すと止まり、アンインストールで「見つける」側に戻る
+function packManage(official, local) {
+  const exts = (D.pack_extensions || []).map((item) => packCard({
+    item, icon: "extensions", kind: "ext", controls: packToggle(item, true),
+  }));
+  const owned = [...local, ...official.filter(p => p.kind !== "feature" && p.owned)].sort((a, b) => b.enabled - a.enabled);
+  const mine = packSection("持っているパック", owned.map(packManageCard), {
+    empty: `<p class="sub">${tr("まだパックを入れていません。")} <a href="#/packs">${tr("見つける")}</a></p>`,
+  });
+  const featureCards = official.filter(p => p.kind === "feature" && p.direct).map(packManageCard);
+  return mine
+    + (featureCards.length ? packSection("個別に追加した機能", featureCards) : "")
+    + (exts.length ? packSection("自分の拡張", exts, {
+    lead: "自分で置いた拡張です。本体と同じ権限で動きます。",
+  }) : "");
+}
+
+// 自分で置いた拡張は本体と同じ権限で動く。
+document.addEventListener("change", async (e) => {
+  const sw = e.target.closest?.("[data-pack-ext]"); if (!sw) return;
+  const id = sw.dataset.packExt, on = sw.checked;
+  sw.disabled = true;
+  try {
+    const res = await api("/api/packs", { id, enabled: on, kind: "extension" });
+    D.pack_extensions = res.pack_extensions; render(false);
+    toast(on ? tr("入れました。画面は開き直すと反映されます") : tr("外しました。画面は開き直すと反映されます"));
+  } catch (ex) {
+    sw.checked = !on; sw.disabled = false;
+    toast(tr("保存できませんでした: {error}", { error: ex.message }), "err");
+  }
+});
+
+function officialPackAction(item) {
+  if (item.kind === "feature") return packFeatureControls(item, false);
+  if (!item.enabled) {
+    return `<button type="button" class="pk-action primary" data-pack-install="${esc(item.id)}" ${!SERVED || item.error ? "disabled" : ""}>
+      ${tr(item.owned ? "再開する" : item.features?.length ? "パックごと追加" : "インストール")}</button>`;
+  }
+  if (item.id === "calendar") {
+    return `<a class="pk-action" href="#/${navTarget("calendar")}">${tr("カレンダーを開く")}${I.arrow}</a>`;
+  }
+  return `<span class="pk-status on">${tr("利用中")}</span>`;
+}
+
+function packDiscover(official) {
+  const featured = official.find((p) => p.id === "calendar");
+  const feature = featured ? `<section class="pk-feature" aria-labelledby="pk-feature-title" data-pk-doc="${esc(featured.id)}" data-pk-kind="pack">
+    <div class="pk-feature-copy">
+      <div class="pk-feature-label">${tr("ピックアップ")}</div>
+      <h2 id="pk-feature-title"><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(featured))}</button></h2>
+      <p class="pk-description">${esc(packDisplayDescription(featured) || "")}</p>
+      <div class="pk-feature-actions">
+        <div class="pk-card-foot">${officialPackAction(featured)}</div>
+        ${packDeveloper(featured)}
+      </div>
+    </div>
+    <div class="pk-art" aria-hidden="true">${packIcon(featured.id, featured.icon)}</div>
+  </section>` : "";
+  const card = item => packCard({ item, icon: item.id, controls: officialPackAction(item) });
+  const cards = official.filter(item => item !== featured && item.kind !== "feature").map(card);
+  const featureCards = official.filter(item => item.kind === "feature").map(card);
+  const local = (D.pack_shelf || []).map((item) => packCard({
+    item, icon: item.id, controls: `<button type="button" class="pk-action primary" data-pack-restore="${esc(item.id)}" ${!SERVED || item.error ? "disabled" : ""}>${tr("入れる")}</button>`,
+  }));
+  return feature + (local.length ? packSection("アンインストールした自作のパック", local, { lead: "入れる前に中身を確かめます。" }) : "")
+    + packCatalogSection() + (cards.length ? packSection("標準パック", cards) : "")
+    + (featureCards.length ? packSection("個別に追加できる機能", featureCards) : "");
+}
+
+// ---------- パックの説明（カードを押すと開く資料） ----------
+function packDocItem(kind, id, catalogUrl) {
+  if (kind === "ext") return (D.pack_extensions || []).find((x) => x.id === id);
+  if (kind === "catalog") {
+    const p = (PACK_CAT.data?.packs || []).find((x) => x.id === id && (!catalogUrl || x.catalog_url === catalogUrl));
+    const guide = D.pack_catalog_guides?.[id];
+    if (guide?.readme && p && !p.readme && guide.sha256 === p.sha256 &&
+        PACK_CAT.data.catalogs?.some((c) => c.verified && c.url === p.catalog_url)) {
+      return { ...p, readme: guide.readme };
+    }
+    return p;
+  }
+  return (D.packs || []).find((x) => x.id === id) || (D.pack_shelf || []).find((x) => x.id === id);
+}
+
+function packDocMarkdown(p, kind) {
+  const cell = (v) => String(v).replace(/\|/g, "\\|").replace(/\n/g, " ");
+  const screens = p.screens?.length ? p.screens.map((x) => x.title || x.route) : (p.routes || []);
+  const rows = [
+    [tr("状態"), kind === "catalog" ? tr(p.installed ? "追加済み" : "未追加") : tr(p.enabled ? "利用中" : "オフ")],
+    [tr("種類"), tr(kind === "ext" ? "自分の拡張" : p.kind === "feature" ? "個別に追加できる機能" : p.official ? "標準パック" : kind === "catalog" ? (p.catalog || "カタログ") : "手元のパック")],
+    [tr("版"), p.version && "v" + p.version],
+    [tr("画面"), screens.join("・")],
+    [tr("スキル"), (p.skills || []).join("・")],
+    [tr("権限"), kind === "ext" ? "" : (p.permissions || []).map((x) => tr(PACK_PERM[x] || x)).join("・") || (p.official ? "" : tr("なし"))],
+    [tr("動くもの"), (p.runs || []).join("・")],
+    [tr("出どころ"), !p.official && p.source],
+  ].filter(([, v]) => v);
+  const table = `| ${tr("項目")} | ${tr("中身")} |\n|---|---|\n` + rows.map(([k, v]) => `| ${cell(k)} | ${cell(v)} |`).join("\n");
+  let body = (p.readme || "").replace(/^#\s+[^\n]*\n+/, "");   // 先頭の見出しは題と重なるので省く
+  if (!body) body = p.description || "";
+  return body + `\n\n## ${tr("このパックの中身")}\n\n` + table;
+}
+
+function openPackDoc(card, parentButton = null, from = null) {
+  const kind = parentButton ? "pack" : card.dataset.pkKind;
+  const p = packDocItem(kind, parentButton?.dataset.pkBase || card.dataset.pkDoc, card.dataset.pkCatalog); if (!p) return;
+  if (typeof packLineageStart === "function") packLineageStart(p, kind, card.dataset.pkCatalog);
+  const lineage = typeof packLineageParts === "function" ? packLineageParts(p, kind) : null;   // 版の履歴・派生（pack-lineage.js）
+  const featureCards = kind === "pack" && p.official ? (p.features || [])
+    .map(id => D.packs.find(item => item.id === id && item.official && item.kind === "feature"))
+    .filter(Boolean)
+    .map(item => packCard({ item, icon: item.id, controls: packFeatureControls(item, packManageOpen()) })) : [];
+  const html = DOMPurify.sanitize(marked.parse(packDocMarkdown(p, kind), { gfm: true }), { ADD_ATTR: ["target"] })
+    .replace(/<a href="(https?:[^"]+)"/g, '<a target="_blank" rel="noopener" href="$1"');
+  const foot = parentButton ? null : card.querySelector(".pk-card-foot, .pk-tree-act");
+  openDrawer(`<div class="pk-doc-head">${packIcon(kind === "ext" ? "extensions" : p.id, p.icon)}<h2 class="d-title">${esc(packDisplayName(p))}</h2></div>
+    <div class="pk-doc-byline">${packDeveloper(p, kind)}${lineage ? lineage.badge : ""}</div>
+    ${p.error ? `<p class="pk-err">${esc(p.error)}</p>` : ""}
+    ${foot ? `<div class="pk-card-foot pk-doc-actions" data-pk-catalog="${esc(card.dataset.pkCatalog || "")}">${foot.innerHTML}</div>` : ""}
+    ${lineage ? lineage.bar : ""}
+    <div ${lineage ? lineage.docAttrs : ""}>
+      ${featureCards.length ? packSection("個別に追加できる機能", featureCards) : ""}
+      <div class="d-sec md-body pk-doc">${html}</div>
+    </div>
+    ${lineage ? lineage.panels : ""}`, false, { center: true, from: from || parentButton || card });
+  if (kind !== "catalog" && kind !== "ext") packDocMedia($("#drawerBody .pk-doc"), p.id);
+}
+
+// 説明の中の画像・図。README からの相対パスを /pack-doc/<id>/ で読む（tools/packs.py の doc_file）
+//   ![説明](shot.png)・![](図.svg) → 画像 / ![図](構成.drawio) → draw.io の図 / ![表](demo.html "480") → 枠の中の HTML（高さは title）/ ```mermaid → 図
+async function packDocMedia(body, id) {
+  if (!body) return;
+  const url = (rel) => `/pack-doc/${encodeURIComponent(id)}/${rel.split("/").map(encodeURIComponent).join("/")}`;
+  const jobs = [];
+  body.querySelectorAll("img[src]").forEach((im) => {
+    const src = im.getAttribute("src");
+    if (/^(https?:|data:|\/)/i.test(src) || src.includes("..")) return;
+    const rel = src.split("#")[0], title = im.getAttribute("alt") || rel.split("/").pop(), h = parseInt(im.getAttribute("title") || "", 10);
+    let box = null;
+    if (/\.html?$/i.test(rel)) {
+      box = document.createElement("div"); box.className = "md-embed is-html";
+      box.innerHTML = `<iframe class="md-embed-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" src="${esc(url(rel))}" title="${esc(title)}" style="height:${h > 80 ? h : 420}px"></iframe>`;
+    } else if (/\.drawio$/i.test(rel)) {
+      box = document.createElement("div"); box.className = "md-embed is-drawio";
+      const view = document.createElement("div"); view.className = "md-embed-dw"; view.innerHTML = `<div class="sub">${tr("図を描いています…")}</div>`;
+      if (h > 80) view.style.minHeight = h + "px";
+      box.appendChild(view);
+      jobs.push(async () => {
+        try {
+          const xml = await (await fetch(url(rel))).text();
+          const GV = await loadDrawioViewer(); if (!view.isConnected) return;
+          const el = document.createElement("div"); el.className = "mxgraph";
+          el.dataset.mxgraph = JSON.stringify({ xml, toolbar: "pages zoom", "toolbar-position": "inline", nav: true, resize: true, center: true, "dark-mode": "auto" });
+          view.replaceChildren(el); GV.createViewerForElement(el);
+        } catch (e) { view.innerHTML = `<div class="sub">${tr("図を描けませんでした: {error}", { error: esc(e?.message || String(e)) })}</div>`; }
+      });
+    } else { im.src = url(rel); im.loading = "lazy"; im.classList.add("pk-doc-img"); return; }
+    const par = im.parentElement;
+    if (par?.tagName === "P" && par.childNodes.length === 1) par.replaceWith(box); else im.replaceWith(box);
+  });
+  jobs.forEach((run) => run());
+  const mm = [...body.querySelectorAll("pre > code.language-mermaid")];
+  if (!mm.length || typeof loadMermaid !== "function") return;
+  try {
+    const m = await loadMermaid();
+    const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+    const cfg = { startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default", fontFamily: getComputedStyle(document.body).fontFamily, htmlLabels: true, flowchart: { htmlLabels: true, padding: 12 } };
+    DOCS.mmCfg ||= cfg; m.initialize(cfg);
+    const nodes = mm.map((c) => { const d = document.createElement("div"); d.className = "mermaid"; d.dataset.src = c.textContent; d.textContent = c.textContent; c.parentElement.replaceWith(d); return d; });
+    await mermaidDraw(m, nodes);
+  } catch { mm.forEach((c) => c.parentElement?.classList.add("mermaid-err")); }
+}
+
+document.addEventListener("click", (e) => {
+  const menu = e.target.closest?.(".pk-manage-menu");
+  for (const open of $$(".pk-manage-menu[open]")) {
+    if (open !== menu) open.open = false;
+    else if (e.target.closest(".pk-manage-options button:not(:disabled)")) {
+      open.querySelector("summary").focus();
+      open.open = false;
+    }
+  }
+}, true);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.isComposing || $("dialog[open]")) return;
+  const menu = $(".pk-manage-menu[open]");
+  if (!menu) return;
+  if (menu.contains(document.activeElement)) menu.querySelector("summary").focus();
+  menu.open = false;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
+document.addEventListener("click", (e) => {
+  const card = e.target.closest?.("[data-pk-doc]"); if (!card) return;
+  const parent = e.target.closest("[data-pk-base]");
+  if (!parent && e.target.closest("button:not([data-pk-doc-open]),a,input,label,form,.pk-manage-menu")) return;
+  e.preventDefault();
+  openPackDoc(card, parent);
+});
+
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest?.("[data-look-detach]"); if (!button) return;
+  const p = (D.packs || []).find((x) => x.id === button.dataset.lookDetach); if (!p?.based_on) return;
+  if (!(await askOk(tr("今の見た目を保存して「{0}」から切り離しますか？", { 0: lookEdParentName(p.based_on) }),
+    { ok: tr("元から切り離す") }))) return;
+  button.disabled = true;
+  try {
+    const res = await api("/api/theme", { action: "detach", id: p.id });
+    if (button.closest("#drawer")) closeDrawer();
+    D.packs = res.packs; render(false);
+    toast(tr("元から切り離しました"), "ok");
+  } catch (ex) {
+    button.disabled = false;
+    toast(tr("保存できませんでした: {error}", { error: ex.message }), "err");
+  }
+});
+
+// アンインストールした自作のパックを戻して入れる（tools/packs.py の restore）
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-pack-restore]"); if (!b) return;
+  const p = (D.pack_shelf || []).find((x) => x.id === b.dataset.packRestore); if (!p || !(await packConfirm(p))) return;
+  b.disabled = true;
+  try { await api("/api/packs", { action: "restore", id: p.id, confirm: true }); location.reload(); }
+  catch (ex) { b.disabled = false; toast(tr("保存できませんでした: {error}", { error: ex.message }), "err"); }
+});
+
+// マイパックから除く（tools/packs.py の uninstall）。記録（data/pack-store）は残す
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-pack-uninstall]"); if (!b) return;
+  const p = (D.packs || []).find((x) => x.id === b.dataset.packUninstall && x.owned); if (!p) return;
+  const how = p.official ? "「見つける」からいつでも入れ直せます。"
+    : p.source ? "パックのファイルを消します。置き場から入れ直せます。" : "パックのファイルは packs/_uninstalled/ に移し、「見つける」から戻せます。";
+  if (!(await askOk(tr("「{0}」をアンインストールしますか？", { 0: packDisplayName(p) }) + "\n" + tr(how) + tr("記録は残ります。"),
+    { ok: tr("アンインストール"), danger: true }))) return;
+  if (b.closest("#drawer")) closeDrawer();
+  b.disabled = true;
+  try {
+    const res = await api("/api/packs", { action: "uninstall", id: p.id });
+    if (p.enabled && (p.code_fork || p.scripts?.length || p.styles?.length || p.screens?.length)) { location.reload(); return; }
+    D.packs = res.packs; D.pack_shelf = res.pack_shelf;
+    applyNav(); render(false);
+    toast(tr("アンインストールしました"));
+  } catch (ex) { b.disabled = false; toast(tr("保存できませんでした: {error}", { error: ex.message }), "err"); }
+});
+
+let packSearchQuery = "";
+
+function filterPackCards(root) {
+  const results = root.querySelector(".pk-discovery");
+  if (!results) return;
+  const normalize = text => text.normalize("NFKC").toLocaleLowerCase(uiLocale());
+  const terms = normalize(packSearchQuery).trim().split(/\s+/).filter(Boolean);
+  let count = 0;
+  for (const card of results.querySelectorAll("[data-pk-doc]")) {
+    const text = normalize(Array.from(card.querySelectorAll(".pk-title, .pk-description, .pk-dev-name"), el => el.textContent).join(" "));
+    card.hidden = !terms.every(term => text.includes(term));
+    if (!card.hidden) count++;
+  }
+  for (const section of results.querySelectorAll(".pk-section")) {
+    section.hidden = terms.length > 0 && !section.querySelector(".pk-card:not([hidden]), .pk-catalog-feedback");
+  }
+  root.querySelector("[data-pk-search-clear]").hidden = !packSearchQuery;
+  const status = root.querySelector(".pk-search-status");
+  if (!terms.length) status.textContent = "";
+  else if (SERVED && (!PACK_CAT.loaded || PACK_CAT.pending) && !count) status.textContent = tr("読み込み中…");
+  else status.textContent = count ? tr("{0}件", { 0: count }) : tr("一致するパックが見つかりません。");
+}
+
+function packsAfter({ el, quiet }) {
+  if (!quiet && !packManageOpen()) packCatalogLoad();
+  filterPackCards(el);
+}
+
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "packSearch") return;
+  packSearchQuery = e.target.value;
+  filterPackCards(e.target.closest(".pk-wrap"));
+});
+
+document.addEventListener("click", (e) => {
+  const clear = e.target.closest?.("[data-pk-search-clear]");
+  if (!clear) return;
+  const search = $("#packSearch");
+  search.value = "";
+  search.focus();
+  packSearchQuery = "";
+  filterPackCards(clear.closest(".pk-wrap"));
+});
+
+function viewPacks() {
+  const packs = D.packs || [];
+  const official = packs.filter((p) => p.official);
+  const manage = packManageOpen();
+  return `<div class="pk-wrap">
+    <header class="pk-toolbar">
+      <nav class="pk-tabs" aria-label="${tr("パックの表示")}">
+        <a href="#/packs"${manage ? "" : ' aria-current="page"'}>${tr("見つける")}</a>
+        <a href="${PACK_MANAGE_URL}"${manage ? ' aria-current="page"' : ""}>${tr("マイパック")}</a>
+      </nav>
+      ${manage ? "" : `<div class="pk-search" role="search">
+        <label for="packSearch">${I.search}<span class="pk-sr-only">${tr("パックを検索")}</span></label>
+        <input type="search" id="packSearch" value="${esc(packSearchQuery)}" placeholder="${tr("パックを検索")}" autocomplete="off">
+        <button type="button" data-pk-search-clear aria-label="${tr("検索をクリア")}" hidden>${I.x}</button>
+      </div>`}
+    </header>
+    ${packWelcomeNotice(packs, manage)}
+    ${manage ? packManage(official, packs.filter((p) => !p.official)) : `
+      <p class="pk-search-status" role="status"></p>
+      <div class="pk-discovery">${packDiscover(official)}</div>`}
+  </div>`;
+}
+
+// 本体の外のパックを入れる前の確認（権限と、PC で動くもの）
+// ai_text（「【skills/x/SKILL.md】\n本文」のつながり）を、ファイルごとの {path, name, description, body} に分ける
+function packAiDocs(text) {
+  return String(text || "").split(/^【(.+?)】\n/m).slice(1).reduce((out, x, i, a) => {
+    if (i % 2) return out;
+    let body = (a[i + 1] || "").trim(), name = "", description = "";
+    const fm = body.match(/^---\n([\s\S]*?)\n---\n?/);
+    if (fm) {
+      name = (fm[1].match(/^name:\s*(.+)$/m) || [])[1] || "";
+      description = (fm[1].match(/^description:\s*(.+)$/m) || [])[1] || "";
+      body = body.slice(fm[0].length).trim();
+    }
+    body = body.replace(/^#\s+[^\n]*\n+/, "");   // 先頭の大見出しは名前と重なるので省く
+    out.push({ path: x, name: name || x, description, body });
+    return out;
+  }, []);
+}
+
+// 本体の外のパックを入れる前の確認。権限・動くものを並べ、AI への指示は資料として読める形で出す
+function packConfirm(p) {
+  const li = (xs) => xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="pk-cf-none">${tr("なし")}</p>`;
+  const docs = packAiDocs(p.ai_text).map((d, i) => `<details class="pk-cf-doc"${i ? "" : " open"}>
+    <summary><b>${esc(d.path.startsWith("skills/") ? tr("スキル") + " · " + d.name : tr("ルール"))}</b>${d.description ? `<span>${esc(d.description)}</span>` : ""}</summary>
+    <div class="md-body">${DOMPurify.sanitize(marked.parse(d.body, { gfm: true }))}</div></details>`).join("");
+  return new Promise((resolve) => {
+    const dlg = document.createElement("dialog"); dlg.className = "ask pk-confirm";
+    dlg.innerHTML = `<form method="dialog">
+      <div class="pk-cf-head">${packIcon(p.id, p.icon)}<div><h3>${esc(tr("{0} を入れますか？", { 0: p.name }))}</h3>
+        <p class="pk-cf-lead">${tr(p.code_fork ? "この PC で作ったコード派生です。本体と同じ権限で動きます。元のパックと切り替えて使います。" : "本体の外のパックです。画面は枠の中で動き、本体の画面・秘密・ファイルには触れません。")}</p></div></div>
+      ${p.source ? `<p class="pk-cf-src">${tr("出どころ")} · <code>${esc(p.source)}</code></p>` : ""}
+      <div class="pk-cf-grid">
+        <section><h4>${tr("申告している権限")}</h4>${li((p.permissions || []).map((x) => tr(PACK_PERM[x] || x)))}</section>
+        <section><h4>${tr("動くもの")}</h4>${li(p.runs || [])}</section>
+      </div>
+      ${docs ? `<section><h4>${tr("AI への指示")}</h4><p class="pk-cf-note">${tr("入れると AI が読みます。外に送らせるなど、おかしな頼みが無いか確かめてください。")}</p>${docs}</section>` : ""}
+      ${askActions(tr("入れる"))}
+    </form>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener("close", () => { const v = dlg.returnValue === "ok"; dlg.remove(); resolve(v); });
+    dlg.showModal(); dlg.querySelector("button[value=cancel]").focus();
+  });
+}
+
+document.addEventListener("change", async (e) => {
+  const sw = e.target.closest?.("[data-pack]"); if (!sw) return;
+  const id = sw.dataset.pack, on = sw.checked, p = (D.packs || []).find((x) => x.id === id);
+  let confirm = false;
+  if (on && p && !p.official) {
+    confirm = await packConfirm(p);
+    if (!confirm) { sw.checked = false; return; }
+  }
+  await savePackToggle(p, on, confirm, sw);
+});
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.("[data-pack-install]");
+  if (!button) return;
+  const p = D.packs.find((item) => item.official && item.id === button.dataset.packInstall);
+  if (p && !(p.kind === "feature" ? p.direct : p.enabled)) savePackToggle(p, true, false, button);
+});
+
+async function savePackToggle(p, on, confirm, control) {
+  if (control.closest?.("#drawer")) closeDrawer();
+  const keepStore = !location.hash && route() === "packs";
+  control.disabled = true;
+  try {
+    const res = await api("/api/packs", { id: p.id, enabled: on, confirm });
+    if (keepStore) history.replaceState(history.state, "", "#/packs");
+    // /packs.js と /packs.css は、有効なパックだけを含む。変更後に読み直してタブも揃える。
+    const changed = res.packs.filter(item =>
+      item.enabled !== D.packs.find(prev => prev.id === item.id && prev.official === item.official)?.enabled);
+    const justEnabled = changed.some(item => item.id === p.id && item.official === p.official && item.enabled);
+    const reload = changed.some(item => item.code_fork || item.scripts?.length || item.styles?.length || item.screens?.length);
+    if (reload) {
+      if (justEnabled) packWelcomeQueue(p.id);   // まとめて入れた場合も、案内は選んだ項目の1回だけ。
+      location.reload();
+      return;
+    }
+    D.packs = res.packs;
+    applyNav();
+    render(false);
+    toast(tr(p.kind === "feature" && !on ? "個別の追加を外しました" : on ? "入れました" : "外しました"));
+    if (justEnabled) packWelcome(p.id);
+  } catch (ex) {
+    if (control.type === "checkbox") control.checked = !on;
+    control.disabled = false;
+    toast(tr("保存できませんでした: {error}", { error: ex.message }), "err");
+  }
+}

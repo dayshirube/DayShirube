@@ -1,0 +1,188 @@
+// Run with tests/code-viewer-server.py, using the same arguments as code-viewer.browser.cjs.
+// 許可の問い合わせ（イベント approve）が承認カードになり、［許可］で答えを送ると「許可しました」に変わる。
+const assert = require('node:assert/strict');
+const launchChromium = require('./browser-launch.cjs');
+
+(async () => {
+  const browser = await launchChromium(['--single-process', '--disable-gpu']);
+  try {
+    const origin = process.argv[4] || 'http://127.0.0.1:8976';
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const sid = 'approve-fixture', job = 'job-approve';
+    const failedSid = 'failed-fixture';
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('focus-chat-panes')) {
+        localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: 'other-chat', agent: 'claude' }]));
+      }
+    });
+    const sent = [];
+    let answered = null;
+    let expired = false;
+    let finished = false;
+    const ask = { k: 'approve', id: 'r1', name: 'Bash', text: 'python3 …', can_remember: true, has_command: true };
+    const command = 'cd "/workspace/example" &&\npython3 tools/tasks.py check\n# ' + 'long-path-'.repeat(18) + '<end>';
+    const readNotices = new Set();
+    await page.route('**/api/notify-history', route => {
+      const body = route.request().postDataJSON();
+      if (body?.action === 'read') body.ids.forEach(id => readNotices.add(id));
+      const items = [
+        ...(!expired ? [{ id: 'waiting', kind: 'chat-approval', title: '承認', link: sid }] : []),
+        { id: 'failed', kind: 'chat-failed', title: '週報を作る', link: failedSid },
+        { id: 'no-session', kind: 'chat-failed', title: '資料を確認する', link: '' },
+      ].map(item => ({ ...item, created: Date.now() / 1000, seen: readNotices.has(item.id) ? 1 : 0 }));
+      return route.fulfill({ json: { items, unread: items.filter(item => !item.seen).length, through: 3 } });
+    });
+    await page.route(url => url.pathname === '/api/chat', route => {
+      const req = route.request();
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        if (body.action === 'suggest') return route.fulfill({ json: { text: '' } });
+        if (body.action === 'approval-command') {
+          assert.deepEqual(body, { action: 'approval-command', job, id: 'r1' });
+          sent.push(body);
+          return route.fulfill({ json: { command, cwd: '/workspace/example' } });
+        }
+        sent.push(body);
+        if (body.action === 'approve') answered = body;
+        return route.fulfill({ json: { ok: true } });
+      }
+      const query = new URL(req.url()).searchParams;
+      if (query.has('job')) {
+        const since = +query.get('since');
+        const edits = Array.from({ length: 9 }, (_, i) => ({ k: 'tool', name: 'Edit', path: `/workspace/note-${i + 1}.md` }));
+        const events = [{ k: 'init', session: sid, agent: 'codex' }, ...edits, ask, { ...ask, id: 'r2', can_remember: false }];
+        if (answered !== null) events.push({ k: 'approved', id: 'r1', allow: answered.allow, remembered: answered.remember });
+        if (expired) events.push(
+          { k: 'approved', id: 'r2', allow: false, expired: true },
+          { k: 'phase', s: 'tool', name: 'Bash' },
+        );
+        if (finished) events.push({ k: 'done', ok: true, ms: 1000 });
+        return route.fulfill({ json: { events: events.slice(since), next: events.length, done: finished, session: sid } });
+      }
+      const history = query.get('session') === sid ? [
+        ...Array.from({ length: 80 }, (_, i) => ({ role: 'tool', name: 'Read', text: `確認済みの資料 ${i + 1}` })),
+        { role: 'user', text: '確認用コマンドを実行して' },
+      ] : query.get('session') === failedSid ? [{ role: 'user', text: '今週の週報を作って' }] : [];
+      return route.fulfill({ json: query.has('session') ? { history } : {
+        sessions: [{ id: sid, cwd: '/tmp', agent: 'codex', title: '承認' },
+                   { id: failedSid, cwd: '/tmp/weekly', agent: 'codex', title: '週報を作る' },
+                   { id: 'other-chat', cwd: '/tmp', agent: 'claude', title: '別の会話' }],
+        running: finished ? [] : [{ job, session: sid, started: new Date().toISOString(), agent: 'codex' }],
+        agents: [
+          { id: 'claude', label: 'Claude', ok: true, models: [['', '既定']], modes: [['safe', '許可']] },
+          { id: 'codex', label: 'Codex', ok: true, models: [['', '既定']],
+            modes: [['safe', '許可: 範囲外の操作は確認'], ['no-confirm', '許可: 確認なし（作業範囲内）']] },
+        ],
+        cli: true,
+      } });
+    });
+
+    await page.route(url => url.pathname === '/api/chat/stream', route => route.fulfill({
+      contentType: 'text/event-stream', body: '',
+    }));
+    await page.goto(origin + '/#/today', { waitUntil: 'commit' });
+    const notices = page.getByRole('dialog', { name: '通知', exact: true });
+    await page.getByRole('button', { name: '通知（未読 3 件）', exact: true }).waitFor();
+    await page.mouse.move(640, 2);
+    await page.locator('#notifyBtn').click();
+    await notices.getByRole('button', { name: /AI の許可待ち.*承認/ }).click();
+    await notices.waitFor({ state: 'detached' });
+    const card = page.locator('.chat-approve.open[data-approve-id="r1"]');
+    const row = page.locator(`[data-chat-open="${sid}"]`);
+    const folder = page.locator('[data-chat-fold="/tmp"]');
+    const count = folder.getByText('許可待ち 1件', { exact: true });
+    await card.waitFor();
+    const log = page.locator('.chat-log');
+    assert.equal(await log.locator('.chat-files').evaluate(el => el.open), false);
+    await page.waitForFunction(() => {
+      const log = document.querySelector('.chat-log').getBoundingClientRect();
+      const card = document.querySelector('.chat-approve.open').getBoundingClientRect();
+      return card.top >= log.top && card.bottom <= log.bottom;
+    });
+    await row.getByText('許可待ち', { exact: true }).waitFor();
+    await row.locator('.chat-approval-mark').waitFor();
+    assert.equal(await row.locator('.chat-spin').count(), 0);
+    assert.equal(await card.locator('.chat-approve-tool').textContent(), 'Bash');
+    assert.equal(await card.locator('.chat-approve-text').textContent(), 'python3 …');
+    assert.doesNotMatch(await row.textContent(), /Bash|python3/);
+    await page.getByRole('button', { name: '別の会話', exact: false }).click();
+    await card.waitFor({ state: 'detached' });
+    await row.getByText('許可待ち', { exact: true }).waitFor();
+    await row.click();
+    await card.waitFor();
+    await folder.click();
+    await count.waitFor();
+    assert.equal(await row.count(), 0);
+    await page.reload({ waitUntil: 'commit' });
+    await card.waitFor();
+    await count.waitFor();
+    const tools = log.locator('.chat-tools').first();
+    await tools.locator('summary').click();
+    await card.scrollIntoViewIfNeeded();
+    const fullCommand = card.getByRole('button', { name: 'コマンド全文', exact: true });
+    const height = await card.evaluate(el => el.offsetHeight);
+    const scrollTop = await log.evaluate(el => el.scrollTop);
+    assert.equal(sent.filter(b => b.action === 'approval-command').length, 0);
+    await fullCommand.press('Enter');
+    const commandDialog = page.getByRole('dialog', { name: 'コマンド全文', exact: true });
+    await commandDialog.getByText('実行フォルダ: /workspace/example', { exact: true }).waitFor();
+    assert.equal(await commandDialog.locator('pre').textContent(), command);
+    assert.ok(await commandDialog.locator('pre').evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.equal(await card.evaluate(el => el.offsetHeight), height);
+    assert.equal(await log.evaluate(el => el.scrollTop), scrollTop);
+    await page.keyboard.press('Escape');
+    await commandDialog.waitFor({ state: 'detached' });
+    assert.ok(await fullCommand.evaluate(el => el === document.activeElement));
+    const beforeApproval = await log.evaluate(el => el.scrollTop);
+    assert.ok(beforeApproval > 1000);
+    await card.getByRole('button', { name: '次回も許可', exact: true }).click();
+    await page.locator('.chat-approve.done.ok').waitFor();
+    await page.getByText('許可を記憶しました', { exact: true }).waitFor();
+    const { top, max } = await log.evaluate(el => ({ top: el.scrollTop, max: el.scrollHeight - el.clientHeight }));
+    assert.ok(Math.abs(Math.min(beforeApproval, max) - top) < 100, `許可を答えても上へ飛ばない: ${beforeApproval} → ${top}`);
+    assert.equal(await tools.evaluate(el => el.open), true, '許可を答えても、開いていたツールの履歴を保つ');
+    await count.waitFor();
+    expired = true;
+    await page.locator('.chat-approve-state', { hasText: '時間切れのため拒否しました' }).waitFor();
+    await count.waitFor({ state: 'detached' });
+    assert.ok(await log.evaluate(el => el.scrollTop) > 1000, '最後の許可待ちが解消したときも表示位置を保つ');
+    await folder.getByRole('img', { name: '応答中の会話 1件' }).waitFor();
+    await folder.click();
+    await row.getByText(/Bash を実行中/).waitFor();
+    await row.locator('.chat-spin').waitFor();
+    finished = true;
+    await row.locator('.chat-spin').waitFor({ state: 'detached' });
+    assert.equal(await tools.evaluate(el => el.open), true);
+    assert.ok(await log.evaluate(el => el.scrollTop) > 1000, '返答が完了しても、開いている履歴と表示位置を保つ');
+    assert.deepEqual(sent.filter(b => b.action === 'approve'), [{ action: 'approve', job, id: 'r1', allow: true, remember: true }]);
+    assert.equal(await page.locator('[data-chat-approve]').count(), 0);
+
+    await page.mouse.move(640, 2);
+    await page.locator('#notifyBtn').click();
+    assert.equal(await notices.getByText('AI の許可待ち', { exact: false }).count(), 0);
+    const withoutChat = notices.getByRole('button', { name: /AI の作業失敗.*資料を確認する.*会話の作成前に失敗しました/ });
+    await withoutChat.click();
+    await page.getByRole('button', { name: '通知（未読 1 件）', exact: true }).waitFor({ state: 'attached' });
+    await notices.getByRole('button', { name: /AI の作業失敗.*週報を作る/ }).click();
+    await page.locator('.chat-log').getByText('今週の週報を作って', { exact: true }).waitFor();
+    assert.deepEqual([...readNotices], ['waiting', 'no-session', 'failed']);
+    const mode = page.locator('.chat-pick').filter({ has: page.locator('[data-chat-pick-opt="mode"][data-v="no-confirm"]') });
+    await mode.locator('[data-chat-pick]').click();
+    await mode.getByRole('option', { name: /確認なし（作業範囲内）/ }).click();
+    assert.match(await mode.locator('[data-chat-pick]').getAttribute('aria-label'), /確認なし/);
+    await page.route(url => url.pathname === '/api/settings', route => route.fulfill({
+      json: { ai: { bridge_ai: false, agents: [] } },
+    }));
+    await page.goto(origin + '/#/settings?tab=ai', { waitUntil: 'commit' });
+    await page.getByRole('button', { name: '記憶を消す' }).click();
+    await page.getByText('承認の記憶を消しました', { exact: true }).waitFor();
+    assert.deepEqual(sent.filter(b => b.action === 'forget-approvals'), [{ action: 'forget-approvals' }]);
+    assert.deepEqual(errors, []);
+    console.log('ok chat-approve');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exit(1); });

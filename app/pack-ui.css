@@ -1,0 +1,19 @@
+/* DayShirube — 枠の中のパックの画面の土台（色・文字・ページの余白）と部品。本体と同じ色・角丸・文字で、世界観をそろえる。
+ * パックの HTML で <link rel="stylesheet" href="/pack-ui.css"> と読む。色は /pack-ui.js が本体から受け取って上書きする。
+ * 部品の見た目は ui-parts.css（本体の画面も同じものを読む）。使い方は docs/packs.md の「部品（pack-ui）」。 */
+@import url("ui-parts.css");
+:root {
+  --page: #f4f4f1; --surface: #fcfcfb; --surface-2: #f3f3f0; --ink: #0b0b0b; --ink-2: #52514e; --ink-3: #898781;
+  --line: #e1e0d9; --ring: rgba(11, 11, 11, .08); --accent: #2a78d6; --accent-soft: rgba(42, 120, 214, .12);
+  --good: #0ca30c; --critical: #d03b3b; --critical-soft: rgba(208, 59, 59, .10); --warning: #eda100;
+  --shadow-sm: 0 1px 2px rgba(20, 20, 15, .05), 0 1px 1px rgba(20, 20, 15, .03);
+  --shadow-lg: 0 24px 64px -16px rgba(20, 20, 15, .28);
+  --r-sm: 10px; --r: 16px; --ease: cubic-bezier(.2, .8, .2, 1);
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  color-scheme: light dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 20px 24px 48px; font: calc(14px * var(--fs, 1))/1.55 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

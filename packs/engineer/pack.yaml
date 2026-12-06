@@ -1,0 +1,10 @@
+id: engineer
+name: チケット管理
+description: 外部のチケットの起票文・番号・進捗コメントをタスクにまとめる
+version: 3
+icon: "M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 9h.01M14 12h.01M14 15h.01"
+routes: [jira]
+customize: {name: true, description: true}
+scripts: [jira.js]   # 画面（ボードの中の「チケット」・今日の欄・タスクの詳細・設定の連携）
+styles: [jira.css]
+# server.py（サーバーの処理）・rules.md（AI へのルール）・skills/（スキル）・data/（データの雛形）はフォルダにあれば使う

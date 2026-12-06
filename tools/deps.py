@@ -1,0 +1,436 @@
+"""Bridge が使っている外部の部品（画面のライブラリ・Python のライブラリ・Codex）の版と、既知の脆弱性を調べて、上げる。
+
+  python3 tools/deps.py check            新しい版と、今の版の既知の脆弱性（OSV）を一覧にする
+  python3 tools/deps.py update [名前…]   画面のライブラリを、同じ大きな版（x）の中の最新に上げる（名前が無ければ全部）
+  python3 tools/deps.py update --major [名前…]   大きな版（x）も上げる（画面が壊れることがあるので、確かめてから）
+  python3 tools/deps.py fetch 名前…      VENDOR.json に書いた今の版を取り寄せ直す（部品を新しく足したとき）
+  python3 tools/deps.py bundle-licenses 名前…   依存をまとめて取り込んだ部品（mermaid など）の、依存のライセンス文を集める
+                                             （npm で依存を解決し、<vendor の名前>.DEPENDENCIES.LICENSE.txt に書く。npm が要る）
+
+- 画面のライブラリは app/vendor/ に同梱している（外部の CDN は使わない）。中身と版は app/vendor/VENDOR.json。
+- 取り寄せ先: npm の公式レジストリ（registry.npmjs.org。公開されている sha512 と照らし合わせる）と、
+  Toast UI の公式 CDN（uicdn.toast.com。HTTPS だけ）と、draw.io の公式リポジトリのリリースの印（tag）の中身
+  （raw.githubusercontent.com/jgraph/drawio/。npm に公式の版が無いため。版は GitHub のリリースで調べる）と、Toast UI のライセンス文だけ
+  GitHub の同じ版の印（raw.githubusercontent.com/nhn/tui.editor/）。ほかの場所からは取らない。
+- 各部品のライセンス文は <名前>.LICENSE.txt として一緒に取り寄せる（THIRD_PARTY_NOTICES.md から案内する）。
+- 脆弱性は OSV（api.osv.dev。Google の公開データベース）に、部品の名前と版だけを送って調べる。個人の情報は送らない。
+- 守り（乗っ取られた版を入れないため）: npm で非推奨（取り下げ）にされた版は使わない。出てから COOLDOWN_DAYS 日たっていない版は
+  待つ（乗っ取りの多くは数日で見つかって取り下げられる）。今の版に脆弱性があって急ぐときだけ --now で待たずに上げられる。
+- 上げたら VENDOR.json（版・sha256）を書き換え、changelog.d/ に1行残す（release.py が CHANGELOG.md へ取り込む）。Git の作業コピーなら、コミットは自分で。
+"""
+from __future__ import annotations
+
+import base64
+import fnmatch
+import hashlib
+import io
+import json
+import re
+import sys
+import tarfile
+import urllib.request
+from pathlib import Path
+
+CORE = Path(__file__).resolve().parent.parent
+VENDOR = CORE / "app" / "vendor"
+MANIFEST = VENDOR / "VENDOR.json"
+REGISTRY = "https://registry.npmjs.org/"
+OSV = "https://api.osv.dev/v1/query"
+URL_HOSTS = ("https://uicdn.toast.com/", "https://raw.githubusercontent.com/jgraph/drawio/",
+             "https://raw.githubusercontent.com/nhn/tui.editor/")   # 最後はライセンス文だけ（npm の Toast UI に入っていないため）
+UA = {"User-Agent": "bridge-deps"}
+COOLDOWN_DAYS = 7
+
+
+def _get(url: str, data: bytes | None = None, timeout: int = 30) -> bytes:
+    import http.client
+    req = urllib.request.Request(url, data=data, headers={**UA, **({"Content-Type": "application/json"} if data else {})})
+    for attempt in range(3):   # プロキシ越しなどで途中で切れることがある → 取り直す（中身は呼び出し側で sha と照合する）
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except http.client.IncompleteRead:
+            if attempt == 2 and data is None:   # それでも切れるときは curl で（再開・再試行に強い）
+                import subprocess
+                return subprocess.run(["curl", "-fsSL", "--retry", "5", "--retry-all-errors", "-A", UA["User-Agent"], url],
+                                      check=True, capture_output=True, timeout=timeout * 4).stdout
+            if attempt == 2:
+                raise
+
+
+def _ver(v: str) -> tuple:
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$", str(v or ""))
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4) is None) if m else (0, 0, 0, False)
+
+
+def load_manifest() -> dict:
+    return json.loads(MANIFEST.read_text(encoding="utf-8"))
+
+
+def npm_meta(name: str) -> dict:
+    return json.loads(_get(REGISTRY + name.replace("/", "%2F")))
+
+
+def pkg_meta(name: str, x: dict) -> dict:
+    """版の一覧（npm の形 {versions, time}）。source が github:持ち主/名前 の部品は GitHub のリリースから作る"""
+    src = str(x.get("source") or "")
+    if not src.startswith("github:"):
+        return npm_meta(name)
+    rel = json.loads(_get(f"https://api.github.com/repos/{src[7:]}/releases?per_page=30"))
+    rel = [r for r in rel if not r.get("draft") and not r.get("prerelease")]
+    return {"versions": {r["tag_name"].lstrip("v"): {} for r in rel}, "time": {r["tag_name"].lstrip("v"): r["published_at"] for r in rel}}
+
+
+def npm_targets(meta: dict, cur: str, now: bool = False) -> dict:
+    """{same: 同じ大きな版の中で上げてよい最新, latest: 上げてよい最新, held: [待つ・使わない版と理由]}。正式版（-beta などでない）だけ。"""
+    import datetime as dt
+    c, times, held = _ver(cur), meta.get("time") or {}, []
+    ok = []
+    for v, info in (meta.get("versions") or {}).items():
+        if not _ver(v)[3] or _ver(v) <= c:
+            continue
+        if info.get("deprecated"):
+            held.append({"version": v, "reason": "取り下げ", "note": str(info["deprecated"])[:120]})
+            continue
+        try:
+            age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(times[v].replace("Z", "+00:00"))).days
+        except Exception:
+            age = None
+        if age is not None and age < COOLDOWN_DAYS and not now:
+            held.append({"version": v, "reason": "待ち", "note": f"出てから{age}日（{COOLDOWN_DAYS}日たってから上げる）", "days_left": COOLDOWN_DAYS - age})
+            continue
+        ok.append(v)
+    held.sort(key=lambda h: _ver(h["version"]))
+    return {"same": max((v for v in ok if _ver(v)[0] == c[0]), key=_ver, default=None), "latest": max(ok, key=_ver, default=None), "held": held}
+
+
+def osv(name: str, version: str, ecosystem: str = "npm") -> list[dict]:
+    """その版に当てはまる既知の脆弱性 [{id, summary, severity, fixed}]。"""
+    body = json.dumps({"package": {"name": name, "ecosystem": ecosystem}, "version": version}).encode()
+    out = []
+    for v in json.loads(_get(OSV, body)).get("vulns", []) or []:
+        fixed = sorted({e["fixed"] for a in v.get("affected", []) for r in a.get("ranges", []) for e in r.get("events", []) if "fixed" in e}, key=_ver)
+        sev = (v.get("database_specific") or {}).get("severity") or next((s.get("score") for s in v.get("severity", []) or []), None)
+        out.append({"id": v.get("id"), "summary": (v.get("summary") or v.get("details") or "")[:160], "severity": sev, "fixed": fixed[-1] if fixed else None})
+    return out
+
+
+def _python_items() -> list[dict]:
+    items = []
+    try:
+        import yaml
+        items.append({"name": "PyYAML", "kind": "python", "version": yaml.__version__, "ecosystem": "PyPI",
+                      "how": "OS のパッケージ（sudo apt upgrade python3-yaml）か pip（pip install -U --user pyyaml）で上げる"})
+    except Exception:
+        pass
+    try:
+        import codex_setup
+        exe = codex_setup.find_bin()
+        if exe and codex_setup.is_managed(exe):
+            items.append({"name": "@openai/codex", "label": "Codex CLI", "kind": "codex", "version": codex_setup.PINNED, "ecosystem": "npm",
+                          "how": "本体の codex_setup.PINNED を確かめてから上げ、setup.py --install-codex で入れ直す（docs/agents.md）"})
+    except Exception:
+        pass
+    return items
+
+
+def check() -> dict:
+    """{items: [{name, kind, version, same, latest, vulns, status, how?}], errors: []}。status: ok / update / major / vuln"""
+    import datetime as dt
+    res, errors = [], []
+    for name, x in load_manifest().items():
+        cur = x["version"]
+        it = {"name": name, "kind": "vendor", "version": cur, "files": list({**x.get("files", {}), **x.get("urls", {}), **{d + "/": 1 for d in x.get("dirs", {})}})}
+        try:
+            it.update(npm_targets(pkg_meta(name, x), cur))
+        except Exception as ex:
+            errors.append(f"{name}: 版を調べられません（{ex}）")
+        try:
+            it["vulns"] = [] if x.get("source") else osv(name, cur)   # GitHub から取る部品は OSV に載らない（リリースの告知で確かめる）
+        except Exception as ex:
+            errors.append(f"{name}: 脆弱性を調べられません（{ex}）")
+            it["vulns"] = None
+        res.append(it)
+    for it in _python_items():
+        try:
+            it["vulns"] = osv(it["name"], it["version"], it["ecosystem"])
+            if it["ecosystem"] == "npm":
+                it["latest"] = (npm_meta(it["name"]).get("dist-tags") or {}).get("latest")
+        except Exception as ex:
+            errors.append(f"{it['name']}: 調べられません（{ex}）")
+            it["vulns"] = None
+        res.append(it)
+    for it in res:
+        cur = _ver(it["version"])
+        it["status"] = ("vuln" if it.get("vulns") else
+                        "update" if it.get("same") else
+                        "major" if it.get("latest") else
+                        "wait" if any(h["reason"] == "待ち" for h in it.get("held") or []) else "ok")
+        it["pulled"] = [h for h in it.get("held") or [] if h["reason"] == "取り下げ"]
+    return {"checked_at": dt.datetime.now().isoformat(timespec="seconds"), "items": res, "errors": errors,
+            "counts": {k: sum(1 for i in res if i["status"] == k) for k in ("vuln", "update", "major", "wait", "ok")},
+            "pulled": sum(len(i.get("pulled") or []) for i in res)}
+
+
+def _sri_ok(data: bytes, integrity: str) -> bool:
+    for part in (integrity or "").split():
+        algo, _, b64 = part.partition("-")
+        if algo in ("sha512", "sha384", "sha256") and hashlib.new(algo, data).digest() == base64.b64decode(b64):
+            return True
+    return False
+
+
+def _is_license(local: str) -> bool:
+    return bool(re.search(r"\.(LICENSE|NOTICES?)[^/]*$|(^|/)LICENSE[^/]*$", local))
+
+
+def _npm_archive(name: str, version: str) -> tuple[dict, bytes]:
+    meta = json.loads(_get(REGISTRY + name.replace("/", "%2F") + "/" + version))
+    url, integrity = meta["dist"]["tarball"], meta["dist"].get("integrity")
+    if not url.startswith(REGISTRY):
+        raise RuntimeError(f"想定外の取り寄せ先: {url}")
+    tgz = _get(url, timeout=120)
+    if not _sri_ok(tgz, integrity):
+        raise RuntimeError(f"{name}@{version}: 公開されている sha512 と一致しません")
+    return meta, tgz
+
+
+def _fetch_files(name: str, x: dict, version: str) -> dict[str, bytes]:
+    """新しい版のファイル（vendor の中のファイル名 → 中身）。照合できないものは例外。"""
+    got = {}
+    if x.get("files") or x.get("dirs"):
+        _, tgz = _npm_archive(name, version)
+        with tarfile.open(fileobj=io.BytesIO(tgz), mode="r:gz") as tf:
+            for local, member in (x.get("files") or {}).items():
+                m = tf.getmember(member)   # 名前を決めて1つずつ読む（展開はしない）
+                if not m.isfile():
+                    raise RuntimeError(f"{member} がファイルではありません")
+                got[local] = tf.extractfile(m).read()
+            # フォルダごとの部品（Monaco など）: パッケージの中のフォルダ → vendor の中のフォルダ。exclude のものは入れない
+            for local_dir, member_dir in (x.get("dirs") or {}).items():
+                pre = member_dir.rstrip("/") + "/"
+                for m in tf.getmembers():
+                    if not m.name.startswith(pre) or not m.isfile():
+                        continue
+                    rel = m.name[len(pre):]
+                    if any(fnmatch.fnmatch(rel, pat) for pat in x.get("exclude") or []):
+                        continue
+                    got[f"{local_dir}/{rel}"] = tf.extractfile(m).read()
+    for local, tmpl in (x.get("urls") or {}).items():
+        url = tmpl.replace("{v}", version)
+        if not url.startswith(URL_HOSTS):
+            raise RuntimeError(f"想定外の取り寄せ先: {url}")
+        data = _get(url, timeout=120)
+        if _is_license(local):   # ライセンス文には版が書かれていない（版の印 {v} の付いた場所から取るので、版はそろう）
+            if "{v}" not in tmpl:
+                raise RuntimeError(f"{local}: 版の印の付いた場所から取ってください")
+        elif version not in data[:400].decode("utf-8", "replace") and f'VERSION="{version}"'.encode() not in data:
+            raise RuntimeError(f"{url} の先頭に版 {version} が書かれていません")
+        got[local] = data
+    tops = tuple(d.split("/")[0] + "/" for d in (x.get("dirs") or {}))   # 「/」を含めてよいのは、フォルダの部品の置き場の中だけ
+    for local in got:
+        bad = any(p in ("", ".", "..") or p.startswith(".") for p in local.split("/"))
+        if bad or ("/" in local and not local.startswith(tops)) or local in ("VENDOR.json",):
+            raise RuntimeError(f"置き場所が不正: {local}")
+    return got
+
+
+def _tree_sha256(files: dict[str, bytes], prefix: str) -> str:
+    """フォルダの部品の照合用: 中のファイル（パスと中身の sha256）を並べたものの sha256"""
+    h = hashlib.sha256()
+    for k in sorted(k for k in files if k.startswith(prefix + "/")):
+        h.update(f"{k[len(prefix) + 1:]}\0{hashlib.sha256(files[k]).hexdigest()}\n".encode())
+    return h.hexdigest()
+
+
+def _write(name: str, x: dict, files: dict[str, bytes]) -> None:
+    """取り寄せたファイルを vendor に置く。フォルダの部品は、一度別の場所に書いてから入れ替える（古い版のファイルを残さない）"""
+    import shutil
+    for d in x.get("dirs") or {}:
+        tmp = VENDOR / (d + ".new")
+        shutil.rmtree(tmp, ignore_errors=True)
+        for k, data in files.items():
+            if k.startswith(d + "/"):
+                q = tmp / k[len(d) + 1:]
+                q.parent.mkdir(parents=True, exist_ok=True)
+                q.write_bytes(data)
+        old = VENDOR / (d + ".old")
+        shutil.rmtree(old, ignore_errors=True)
+        if (VENDOR / d).exists():
+            (VENDOR / d).replace(old)
+        tmp.replace(VENDOR / d)
+        shutil.rmtree(old, ignore_errors=True)
+    for local, data in files.items():
+        if any(local.startswith(d + "/") for d in x.get("dirs") or {}):
+            continue
+        (VENDOR / local).parent.mkdir(parents=True, exist_ok=True)
+        tmp = VENDOR / (local + ".new")
+        tmp.write_bytes(data)
+        tmp.replace(VENDOR / local)
+    x["sha256"] = {**{local: hashlib.sha256(data).hexdigest() for local, data in files.items()
+                      if not any(local.startswith(d + "/") for d in x.get("dirs") or {})},
+                   **{d + "/": _tree_sha256(files, d) for d in x.get("dirs") or {}}}
+
+
+def fetch(names: list[str]) -> list[str]:
+    """VENDOR.json に書いた今の版をそのまま取り寄せて置く（新しく足した部品・消えたファイルの入れ直し）"""
+    man = load_manifest()
+    done = []
+    for name in names:
+        x = man[name]
+        _write(name, x, _fetch_files(name, x, x["version"]))
+        done.append(f"{name} {x['version']}")
+    MANIFEST.write_text(json.dumps(man, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return done
+
+
+def update(names: list[str] | None = None, major: bool = False, now: bool = False) -> list[str]:
+    """画面のライブラリを上げる。変えたものの説明の一覧を返す。"""
+    man = load_manifest()
+    done = []
+    for name, x in man.items():
+        if names and name not in names:
+            continue
+        cur = x["version"]
+        tg = npm_targets(pkg_meta(name, x), cur, now=now)
+        target = tg["latest"] if major else tg["same"]
+        if not target:
+            continue
+        _write(name, x, _fetch_files(name, x, target))
+        x["version"] = target
+        done.append(f"{name} {cur} → {target}")
+    if done:
+        MANIFEST.write_text(json.dumps(man, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        _changelog("画面のライブラリを上げた（`tools/deps.py update`）: " + "、".join(done))
+    return done
+
+
+def _changelog(line: str) -> None:
+    """変更履歴は changelog.d/ に1ファイル（release.py が版を作るときに CHANGELOG.md へ取り込む）。"""
+    import datetime as dt
+    today = dt.date.today().isoformat()
+    f = CORE / "changelog.d" / f"{today}-deps-update.md"
+    try:
+        f.parent.mkdir(exist_ok=True)
+        with f.open("a", encoding="utf-8") as out:
+            out.write(f"- **{today}** {line}\n")
+    except OSError:
+        pass
+
+
+def text(r: dict) -> str:
+    lab = {"vuln": "⚠ 脆弱性あり", "update": "↑ 上げられる", "major": "↑ 大きな更新あり（確かめてから）", "wait": "… 新しい版を待ち中", "ok": "✓ 最新"}
+    rows = []
+    for i in r["items"]:
+        nxt = i.get("same") if i["status"] == "update" else i.get("latest") if i["status"] in ("major", "vuln") else None
+        rows.append(f"{lab[i['status']]:<20} {i.get('label') or i['name']:<20} {i['version']}{f' → {nxt}' if nxt and nxt != i['version'] else ''}")
+        for v in i.get("vulns") or []:
+            fx = f"（{v['fixed']} で修正）" if v.get("fixed") else ""
+            rows.append(f"    {v['id']} {v.get('severity') or ''} {v['summary']}{fx}")
+        for h in i.get("held") or []:
+            rows.append(f"    {h['version']}: {'取り下げられた版なので使わない' if h['reason'] == '取り下げ' else h['note']}")
+        if i["status"] != "ok" and i.get("how"):
+            rows.append(f"    上げ方: {i['how']}")
+    rows += [f"  ! {e}" for e in r["errors"]]
+    c = r["counts"]
+    rows.append(f"脆弱性 {c['vuln']}件・上げられる {c['update']}件・大きな更新 {c['major']}件・待ち {c['wait']}件"
+                + (f"・取り下げられた版 {r['pulled']}件（使わない）" if r.get("pulled") else "") + f"（{r['checked_at']}）")
+    if c["vuln"] or c["update"]:
+        rows.append("上げるとき: python3 tools/deps.py update")
+    return "\n".join(rows)
+
+
+BUNDLED = {"mermaid", "drawio"}
+# draw.io の各タグの build.xml、同梱ファイルのバナー、rough/README.md を照合した版。
+# Regenerator runtime はバナーに版がないため、配布元のライセンス文の取得版を指定する。
+DRAWIO_BUNDLED = {"32.7.4": {"dompurify": "3.4.18", "pako": "2.2.0", "regenerator-runtime": "0.14.1",
+                            "roughjs": "4.6.6", "spin.js": "2.0.0"}}
+
+
+def _mermaid_bundled(version: str) -> list[tuple[str, str]]:
+    """実際に同梱する mermaid.min.js のソースマップに載っている npm パッケージ。"""
+    _, tgz = _npm_archive("mermaid", version)
+    with tarfile.open(fileobj=io.BytesIO(tgz), mode="r:gz") as tf:
+        script = tf.extractfile("package/dist/mermaid.min.js").read()
+        if script != (VENDOR / "mermaid.min.js").read_bytes():
+            raise RuntimeError("mermaid.min.js がソースマップの配布版と一致しません")
+        sources = json.load(tf.extractfile("package/dist/mermaid.min.js.map"))["sources"]
+    packages = set()
+    for path in sources:
+        if "/node_modules/" not in path:
+            continue
+        match = re.search(r"/\.pnpm/([^/]+)/node_modules/((?:@[^/]+/)?[^/]+)/", path)
+        if not match:
+            raise RuntimeError(f"Mermaid のソースマップで依存の版を判定できません: {path}")
+        location, name = match.groups()
+        prefix = name.replace("/", "+") + "@"
+        installed = location.removeprefix(prefix).split("_", 1)[0].split("(", 1)[0]
+        if not location.startswith(prefix) or not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)*", installed):
+            raise RuntimeError(f"Mermaid のソースマップで依存の版を判定できません: {path}")
+        packages.add((name, installed))
+    if not packages:
+        raise RuntimeError("Mermaid のソースマップに npm 依存が見つかりません")
+    return sorted(packages)
+
+
+def bundle_licenses(name: str) -> str:
+    """バンドルに収録された版のライセンス文をまとめる。"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    x = load_manifest()[name]
+    version = x["version"]
+    if name == "mermaid":
+        packages = _mermaid_bundled(version)
+        evidence = "公式 npm 配布物のソースマップで同梱版を確認しました。"
+    else:
+        if version not in DRAWIO_BUNDLED:
+            raise RuntimeError(f"draw.io {version} のビルド設定とバナーを照合し、DRAWIO_BUNDLED に部品の版を記録してください")
+        packages = sorted(DRAWIO_BUNDLED[version].items())
+        evidence = "公開タグのビルド設定と同梱部品のバナーで版を確認しました。Regenerator runtime は版の記載がないため、配布元の MIT ライセンス文を記載します。"
+
+    def notice(package: tuple[str, str]) -> str:
+        dep, installed = package
+        meta, data = _npm_archive(dep, installed)
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
+            mem = sorted((m for m in tf.getmembers() if m.isfile() and re.fullmatch(r"[^/]+/(licen[cs]e|copying|notice)(\.[a-z]+)?", m.name, re.I)),
+                         key=lambda m: m.name)
+            texts = [tf.extractfile(m).read().decode("utf-8", "replace").strip() for m in mem]
+            if not texts and "package/README.md" in tf.getnames():
+                readme = tf.extractfile("package/README.md").read().decode("utf-8", "replace")
+                section = re.search(r"^#{1,6} (?:MIT )?License[^\S\r\n]*\r?\n(.*?)(?=^#{1,6} |\Z)",
+                                    readme, re.MULTILINE | re.DOTALL | re.IGNORECASE)
+                if section and "Permission is hereby granted" in section[1]:
+                    texts = [section[1].strip()]
+        if not texts:
+            raise RuntimeError(f"{dep}@{installed}: ライセンス文が見つかりません")
+        label = "（ライセンス文の取得版 " + installed + "）" if name == "drawio" and dep == "regenerator-runtime" else installed
+        return f"## {dep} {label}（{meta.get('license') or 'ライセンス文を参照'}）\n\n" + "\n\n".join(texts)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        parts = list(pool.map(notice, packages))
+    head = (f"# {name} に取り込まれている部品のライセンス文\n\n"
+            f"{name} {version} の部品（{len(packages)} 件）のライセンス文です。{evidence}"
+            f"npm の公開ハッシュと照合して取得しています。\n\n")
+    out = VENDOR / f"{name}.DEPENDENCIES.LICENSE.txt"
+    out.write_text(head + "\n\n---\n\n".join(parts) + "\n", encoding="utf-8")
+    return f"{out.name}: {len(packages)} 件"
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a or a[0] == "check":
+        r = check()
+        print(json.dumps(r, ensure_ascii=False, indent=1) if "--json" in a else text(r))
+    elif a[0] == "fetch" and a[1:]:
+        print("\n".join(fetch(a[1:])))
+    elif a[0] == "bundle-licenses" and a[1:]:
+        print("\n".join(bundle_licenses(n) for n in a[1:]))
+    elif a[0] == "update":
+        names = [x for x in a[1:] if not x.startswith("--")]
+        done = update(names or None, major="--major" in a, now="--now" in a)
+        print("\n".join(done) if done else "上げるものはありません（大きな版を上げるときは --major）")
+        if done:
+            print("画面を再読み込み（Ctrl+F5）して、資料の図・メモ帳のエディタ・Markdown の表示を確かめてください。Git の作業コピーなら、確かめてからコミット。")
+    else:
+        print(__doc__)
+        sys.exit(1)

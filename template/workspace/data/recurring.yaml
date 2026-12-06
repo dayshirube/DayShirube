@@ -1,0 +1,11 @@
+# 定常タスク（繰り返し）。時期が来た回を tools/tasks.py が自動でタスクにする（serve は1日1回、手動は `tasks.py recur`）。
+#   id            この行の名前（重複させない）
+#   project       追加先の大枠（data/projects/<id>.yaml の id）
+#   title         タスク名。{month}（期限の月）・{date}（期限 M/D）・{year} が使える
+#   rule          monthly（day: 1〜31）/ weekly（weekday: mon〜sun）。期限が休日なら前の営業日に寄せる
+#   lead_days     期限の何営業日前にタスクを作るか（既定 5）
+#   priority / estimate_h / next_action / people / links   作るタスクの中身（next_action も {date} 等が使える）
+#   until         この日より後の回は作らない（任意）
+#   paused        true で一時停止（任意）
+#   last_generated  最後に作った回の期限（自動で書く。手で消すと作り直す）
+recurring: []

@@ -1,0 +1,107 @@
+"""tools/prepush.py: changelog.d/ のまとめと、push の前の二重チェック。"""
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import prepush  # noqa: E402
+import release  # noqa: E402
+
+
+def git(cwd, *a):
+    return subprocess.run(["git", "-C", str(cwd), "-c", "user.name=tester-person", "-c", "user.email=tester@example.com", *a],
+                          capture_output=True, text=True, check=True).stdout
+
+
+class Prepush(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name) / "repo"
+        self.d.mkdir()
+        git(self.d, "init", "-q", "-b", "main")
+        git(self.d, "config", "user.name", "tester-person")
+        git(self.d, "config", "user.email", "tester@example.com")
+        (self.d / "VERSION").write_text("1.2.3\n", encoding="utf-8")
+        (self.d / "CHANGELOG.md").write_text("# 変更履歴\n\n## 1.2.3（2026-12-01）\n- 前の行\n", encoding="utf-8")
+        (self.d / "changelog.d").mkdir()
+        (self.d / "changelog.d/README.md").write_text("説明\n", encoding="utf-8")
+        git(self.d, "add", "-A")
+        git(self.d, "commit", "-q", "-m", "base")
+        git(self.d, "tag", "base")
+        self.saved = (prepush.APP, release.APP, release.CHANGELOG, release.FRAGMENTS, release.VERSION_FILE)
+        prepush.APP = release.APP = self.d
+        release.CHANGELOG, release.FRAGMENTS, release.VERSION_FILE = self.d / "CHANGELOG.md", self.d / "changelog.d", self.d / "VERSION"
+
+    def tearDown(self):
+        prepush.APP, release.APP, release.CHANGELOG, release.FRAGMENTS, release.VERSION_FILE = self.saved
+        self.tmp.cleanup()
+
+    def commit(self, name, text):
+        (self.d / name).write_text(text, encoding="utf-8")
+        git(self.d, "add", "-A")
+        git(self.d, "commit", "-q", "-m", "c")
+
+    def test_personal_info_found_and_placeholders_pass(self):
+        self.commit("a.md", "例: /Users/<user>/x と /home/user/y と me@example.com と noreply@anthropic.com\n")
+        self.assertEqual(prepush.personal_info("base"), [])
+        # 本物らしい値は、この検査自身に拾われないよう、その場で組み立てる
+        self.commit("b.md", "場所は /Users/" + "tanaka-real/Documents と /home/" + "hanako/x。連絡 real.person" + "@corp.test\n")
+        hits = prepush.personal_info("base")
+        self.assertEqual(len(hits), 1)
+        self.assertIn("/Users/" + "tanaka-real", hits[0])
+        self.assertIn("real.person" + "@corp.test", hits[0])
+        self.assertIn("b.md:1", hits[0])
+
+    def test_identity_from_git_config_is_found(self):
+        self.commit("c.md", "作った人は tester-person です\n")
+        self.assertTrue(any("tester-person" in h for h in prepush.personal_info("base")))
+
+    def test_fold_commits_only_clean_tracked_fragments(self):
+        self.commit("changelog.d/2026-12-05-a.md", "- 変更A\n")
+        (self.d / "changelog.d/2026-12-06-wip.md").write_text("- 書きかけ\n", encoding="utf-8")   # 未コミット
+        notes, problems = prepush.fold()
+        self.assertEqual(problems, [])
+        self.assertTrue(any("2026-12-06-wip.md" in n for n in notes))
+        self.assertIn("## 1.2.3（2026-12-01）\n- 変更A\n- 前の行\n", (self.d / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.d / "changelog.d/2026-12-05-a.md").exists())
+        self.assertTrue((self.d / "changelog.d/2026-12-06-wip.md").exists())
+        self.assertIn("変更履歴をまとめる", git(self.d, "log", "-1", "--format=%s"))
+        self.assertEqual(git(self.d, "status", "--porcelain").strip(), "?? changelog.d/2026-12-06-wip.md")
+
+    def test_fold_stops_on_bad_format_and_duplicate(self):
+        self.commit("changelog.d/2026-12-05-a.md", "書式が違う\n- 前の行\n")
+        notes, problems = prepush.fold()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("「- 」で始まっていません", problems[0])
+        self.assertIn("すでにある行", problems[0])
+        self.assertTrue((self.d / "changelog.d/2026-12-05-a.md").exists())
+
+    def test_fold_stops_when_changelog_is_dirty(self):
+        self.commit("changelog.d/2026-12-05-a.md", "- 変更A\n")
+        (self.d / "CHANGELOG.md").write_text("手で変えた\n", encoding="utf-8")
+        _, problems = prepush.fold()
+        self.assertIn("未コミットの変更", problems[0])
+
+    def test_find_node_outside_path_prefers_newest_nvm(self):
+        """PATH に node が無くても、nvm の中の新しい版を使う（版の数字で比べる。v9 より v22）。無ければ None。"""
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            for v in ("v9.11.2", "v22.1.0", "v18.20.0"):
+                node = home / ".nvm" / "versions" / "node" / v / "bin" / "node"
+                node.parent.mkdir(parents=True)
+                node.write_text("#!/bin/sh\n")
+                node.chmod(0o755)
+            with mock.patch.object(prepush.shutil, "which", return_value=None), \
+                 mock.patch.object(prepush.Path, "home", return_value=home), \
+                 mock.patch.object(prepush.sys, "platform", "linux"), \
+                 mock.patch.object(prepush.Path, "is_file", lambda p: "/.nvm/" in str(p) and p.exists()):
+                self.assertIn("v22.1.0", prepush.find_node())
+                for node in (home / ".nvm" / "versions" / "node").glob("*/bin/node"):
+                    node.unlink()
+                self.assertIsNone(prepush.find_node())
+
+if __name__ == "__main__":
+    unittest.main()

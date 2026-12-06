@@ -1,0 +1,40 @@
+/* チケット管理パック */
+.badge.jira-badge { background: color-mix(in srgb, #2684ff 14%, transparent); color: color-mix(in srgb, #2684ff 75%, var(--ink)); }
+.badge.jira-badge.js-draft { background: var(--surface-2); color: var(--ink-2); }
+.badge.jira-badge.js-resolved { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.badge.jira-badge.warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 70%, transparent); }
+.j-empty { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); }
+.j-card { padding: 14px 16px; border-radius: 16px; background: var(--surface-2); display: grid; gap: 12px; }
+.j-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.j-key { font-size: calc(17px * var(--fs, 1)); font-weight: 700; color: #2684ff; text-decoration: none; font-variant-numeric: tabular-nums; }
+a.j-key:hover { text-decoration: underline; }
+.j-key.none { color: var(--ink-3); font-size: calc(15px * var(--fs, 1)); }
+.j-field { display: grid; gap: 4px; }
+.j-label { display: flex; align-items: center; gap: 6px; font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; color: var(--ink-3); letter-spacing: .04em; }
+.j-summary { font-weight: 600; }
+.j-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: calc(12.5px * var(--fs, 1))/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--surface); padding: 10px 12px; border-radius: 10px; max-height: 280px; overflow: auto; }
+.j-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.j-todo, .j-steps { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: calc(12.5px * var(--fs, 1)); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.j-todo { list-style: none; display: grid; gap: 4px; }
+.j-todo li { display: flex; gap: 6px; align-items: center; }
+.j-todo svg { width: 13px; height: 13px; color: color-mix(in srgb, var(--warning) 60%, var(--ink)); flex: none; }
+.j-steps { background: var(--accent-soft); padding-left: 30px; }
+.j-sub { margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; color: var(--ink-3); }
+.j-sub svg { width: 14px; height: 14px; }
+.j-comments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.j-comments li { padding: 10px 12px; border-radius: 14px; background: var(--surface-2); display: grid; gap: 8px; justify-items: start; }
+.j-comments li.posted { opacity: .75; }
+.j-c-head { display: flex; align-items: center; gap: 6px; width: 100%; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
+.j-list { display: grid; gap: 6px; }
+.j-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); cursor: pointer; transition: background .2s; }
+.j-row:hover { background: color-mix(in srgb, var(--pc) 10%, var(--surface-2)); }
+.j-row .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pc); flex: none; }
+.j-row-key { min-width: 96px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.j-row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.j-row-main small { color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
+.j-row-todo { display: flex; align-items: center; gap: 4px; color: color-mix(in srgb, var(--warning) 55%, var(--ink)) !important; }
+.j-row-todo svg { width: 12px; height: 12px; }
+details.j-none > summary { cursor: pointer; list-style: none; margin-bottom: 0; }
+details.j-none > summary::-webkit-details-marker { display: none; }
+details.j-none[open] > summary { margin-bottom: 14px; }
+.jira-today .panel-head .inline-link { margin-left: auto; font-size: calc(12.5px * var(--fs, 1)); }

@@ -1,0 +1,7 @@
+id: hello-pack
+name: あいさつ（試し）
+description: パックの試し。枠の中の画面・スキルを1つずつ持つ（server.py は読み込まれない）
+version: 2
+screens:
+  - {route: hello, title: あいさつ, file: index.html, after: chat}
+permissions: [tasks]

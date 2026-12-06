@@ -1,0 +1,40 @@
+/* サイドバーのアイコンのみ表示（nav-style.js。data/ui.yaml の nav_style: icons）。PC の幅だけ。スマホの下のバーは変えない */
+@media (min-width: 861px) {
+  :root[data-nav="icons"] { --rail-w: 68px; }
+  :root[data-nav="icons"] .sidebar { width: var(--rail-w); padding: 18px 8px; gap: 14px; scrollbar-width: none; }
+  :root[data-nav="icons"] .side-resizer { display: none; }
+
+  /* 項目: 名前を見た目から外し（読み上げには残す）、名前は title で出す */
+  :root[data-nav="icons"] .brand { justify-content: center; padding: 4px 0; }
+  :root[data-nav="icons"] .brand-name,
+  :root[data-nav="icons"] .nav a > span:not(.nav-run) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :root[data-nav="icons"] .nav a { justify-content: center; padding: 11px 0; }
+  :root[data-nav="icons"] .nav-key { display: none; }
+  :root[data-nav="icons"] .nav-run { position: absolute; top: 3px; right: 5px; min-width: 16px; height: 16px; padding: 0 4px; font-size: calc(10px * var(--fs, 1)); margin: 0; }
+  /* 見出しは細い区切り線に */
+  :root[data-nav="icons"] .nav-group { height: 1px; margin: 9px 10px; padding: 0; overflow: hidden; color: transparent; background: var(--line); }
+  :root[data-nav="icons"] .nav-indicator + .nav-group { display: none; }
+
+  /* 下の欄: 設定のボタンだけ */
+  :root[data-nav="icons"] .foot-card { display: flex; justify-content: center; padding: 6px 0; box-shadow: none; }
+  :root[data-nav="icons"] .foot-card .updated { display: none; }
+}
+
+/* タッチの大きな画面: サイドバーは列のひとつ */
+@media (min-width: 861px) and (hover: none) {
+  :root[data-nav="icons"] .shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+}
+
+/* PC（マウスあり）は普段サイドバーを隠して左端で出すが、アイコンのみのときは細い列を常に出す */
+@media (min-width: 861px) and (hover: hover) {
+  :root[data-nav="icons"] .main { margin-left: var(--rail-w); }
+  :root[data-nav="icons"] .sidebar-dock { width: var(--rail-w); }
+  :root[data-nav="icons"] .sidebar-dock > .sidebar { width: var(--rail-w); background: var(--glass); box-shadow: none; }
+  :root[data-nav="icons"] .sidebar-dock > * { opacity: 1; pointer-events: auto; }
+  :root[data-nav="icons"] .topbar-dock { left: var(--rail-w); }
+  :root[data-nav="icons"] .topbar-dock > .topbar { left: 0; }
+}
+
+/* 「サイドバーを整える」の表示の切り替え */
+.ne-style { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); }

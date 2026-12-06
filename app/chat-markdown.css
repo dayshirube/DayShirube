@@ -1,0 +1,32 @@
+.chat-user-markdown { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.chat-user-markdown > :first-child { margin-top: 0; }
+.chat-user-markdown > :last-child { margin-bottom: 0; }
+.chat-user-markdown :is(p, ul, ol, pre, blockquote, table) { margin: .65em 0; }
+.chat-user-markdown :is(ul, ol) { padding-inline-start: 1.5em; }
+.chat-user-markdown li > :is(ul, ol) { margin: .15em 0; }
+.chat-user-markdown :is(h1, h2, h3, h4, h5, h6) { margin: .9em 0 .35em; line-height: 1.35; }
+.chat-user-markdown h1 { font-size: 1.55em; }
+.chat-user-markdown h2 { font-size: 1.3em; }
+.chat-user-markdown h3 { font-size: 1.15em; }
+.chat-user-markdown h4, .chat-user-markdown h5, .chat-user-markdown h6 { font-size: 1em; }
+.chat-user-markdown a { color: inherit; text-decoration: underline; }
+.chat-user-markdown code { padding: .12em .3em; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.chat-user-markdown pre { overflow-x: auto; padding: .6em .8em; border-radius: 6px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.chat-user-markdown pre code { padding: 0; background: none; }
+.chat-user-markdown blockquote { padding-inline-start: .75em; border-inline-start: 3px solid currentColor; }
+.chat-user-markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.chat-user-markdown :is(th, td) { border: 1px solid color-mix(in srgb, currentColor 38%, transparent); padding: .3em .6em; white-space: nowrap; }
+.chat-user-markdown th { background: color-mix(in srgb, currentColor 12%, transparent); }
+.chat-bubble { min-width: 0; }
+
+.chat-markdown-preview {
+  box-sizing: border-box; width: min(680px, calc(100% - 24px)); max-height: 82dvh;
+  padding: 0; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.chat-markdown-preview::backdrop { background: rgb(0 0 0 / 40%); }
+.chat-markdown-preview[open] { display: flex; flex-direction: column; }
+.chat-markdown-preview form { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.chat-markdown-preview form h2 { margin: 0; font-size: 1rem; }
+.chat-markdown-preview form button { min-height: 36px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; }
+.chat-markdown-preview .chat-user-markdown { padding: 14px 16px; overflow: auto; line-height: 1.6; }

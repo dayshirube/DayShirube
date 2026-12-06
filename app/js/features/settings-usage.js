@@ -1,0 +1,159 @@
+/* 設定の「プランと利用状況」。契約は /api/account、この PC の月枠と内訳は /api/settings から読む。 */
+"use strict";
+
+const USAGE_PURPOSE = {
+  morning: "朝の計画", next: "今なにする？", answer: "チャットでの相談",
+  agent: "エージェントに頼んだ作業", assistant: "振り分け・入力補助など", other: "その他",
+};
+
+function settingsUsage(ai) {
+  const personalChat = ai?.bridge_ai && !SETTINGS.error ? ai.chat_uses_personal_api : undefined;
+  return accountUsageCard(personalChat) + trialUsageCard() + localUsageCard(ai)
+    + (ai?.usage && ai.bridge_ai && !SETTINGS.error ? usageBreakdown(ai.usage) : "");
+}
+
+let trialUsageRequest = null;
+
+function refreshVisibleTrialUsage() {
+  if (!document.hidden && route() === "settings" && setTab() === "usage" && ACCT.data?.linked) {
+    loadTrialUsage(ACCT.data, true);
+  }
+}
+// 他のPCでの利用と、決済画面から戻った後に届いた入金を表示中に取り直す。
+window.addEventListener("focus", refreshVisibleTrialUsage);
+setInterval(() => {
+  if (document.hidden || route() !== "settings" || setTab() !== "usage" || !ACCT.data?.linked) return;
+  loadAccount(true);
+  if (ACCT.data.ai_usage_source === "trial") refreshVisibleTrialUsage();
+}, 60000);
+
+function loadTrialUsage(account, force = false) {
+  if (!account?.linked || account.ai_usage_source !== "trial" || account.key_invalid || ACCT.error) {
+    trialUsageRequest = null;
+    return null;
+  }
+  const key = [account.cloud_url, account.key_id, account.email].join("|");
+  if (trialUsageRequest?.key === key && (trialUsageRequest.loading || !force)) return trialUsageRequest;
+  const request = { key, loading: true, data: null };
+  trialUsageRequest = request;
+  api("/api/account?usage=1").then(data => { request.data = data; })
+    .catch(() => { request.data = { state: "unavailable" }; })
+    .finally(() => {
+      request.loading = false;
+      if (request === trialUsageRequest && route() === "settings" && setTab() === "usage") render(false);
+    });
+  return request;
+}
+
+function trialUsageCard() {
+  const request = loadTrialUsage(ACCT.data, !document.querySelector("[data-trial-usage]"));
+  if (!request) return "";
+  const trial = request.data;
+  const messages = { unlinked: "アカウントをつないでください。", unavailable: "試用枠を取得できません。",
+    key_invalid: "設定のアカウントから、このPCをつなぎ直してください。", not_invited: "このアカウントはDayShirube AIの招待対象外です。" };
+  let content = tr("読み込み中…");
+  if (trial?.state === "ready" || trial?.state === "expired") {
+    const pct = trial.remaining_pct;
+    const remaining = pct > 0 && pct < 1 ? tr("残り1%未満") : tr("残り {0}%", { 0: Math.floor(pct) });
+    const balance = trial.state === "expired" ? tr("試用期間が終了しました。") : remaining;
+    const term = trial.expires_at ? tr("試用期限は {0}", { 0: new Date(trial.expires_at * 1000).toLocaleString(uiLocale()) })
+      : tr("初回のAI利用から {0} 日間", { 0: trial.days });
+    const details = trial.groups.map(row => `<div class="set-agent"><b>${tr(USAGE_PURPOSE[row.purpose])}</b>
+        <span class="memo-spacer"></span><span>${tr("{0} 回", { 0: row.count })}</span></div>`).join("");
+    content = `<strong class="usage-balance">${balance}</strong>
+      <div class="t-kids-bar usage-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      <small class="sub">${term}</small>
+      <p class="sub">${tr("同じアカウントのすべてのPCで共有します。上限または期限に達すると試用は停止します。")}</p>
+      ${trial.reserved ? `<p class="sub">${tr("処理中の依頼分は残枠から差し引いています。")}</p>` : ""}
+      ${details}`;
+  } else if (trial?.state === "consent_required") {
+    content = `<p>${tr("無料試用にはデータ送信への同意が必要です。")}</p>
+      <a class="btn" href="${esc(trial.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>`;
+  } else if (trial) content = tr(messages[trial.state] || "試用枠を取得できません。");
+  return `<section class="panel reveal" data-trial-usage><div class="panel-head"><h2>${I.spark}${tr("招待アカウントの試用枠")}</h2></div>
+    <div class="set-block" aria-live="polite">${content}</div></section>`;
+}
+
+function accountUsageCard(personalChat) {
+  const account = ACCT.data;
+  const plan = account?.plan;
+  const title = tr("プランのAI利用枠");
+  const accountLink = `<a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("契約を確認")}</a>`;
+  let content;
+  if (ACCT.error || account?.key_invalid || (account?.linked && !plan?.plan_name)) {
+    content = tr("プランを確認できません");
+  } else if (!account) {
+    content = tr("読み込み中…");
+  } else if (!account.linked) {
+    content = tr("アカウントをつなぐと、プランのAI利用枠を確認できます。");
+  } else {
+    const allowance = account.allowance;
+    let details = tr("プランのAI利用枠を取得できません。");
+    if (allowance) details = accountBalance(allowance, account, personalChat);
+    else if (plan.ai === false) details = tr("このプランにはAI利用枠が含まれていません。");
+    else if (account.ai_usage_source === "trial") details = tr("このアカウントでは招待試用枠を使用します。");
+    content = `<div class="set-block"><small class="sub">${tr("今のプラン")}</small><b>${esc(tr(plan.plan_name))}</b></div>${details}`;
+  }
+  return `<section class="panel reveal usage-plan"><div class="panel-head"><h2>${I.ticket}${title}</h2>${accountLink}</div>
+    <div aria-live="polite">${content}</div></section>`;
+}
+
+function accountBalance(allowance, account, personalChat) {
+  const included = allowance.included_microusd;
+  const remaining = allowance.included_remaining_microusd;
+  const purchased = allowance.purchased_remaining_microusd;
+  if (![included, remaining, purchased].every(n => Number.isSafeInteger(n) && n >= 0)) {
+    return tr("プランのAI利用枠を取得できません。");
+  }
+  const rows = [
+    [tr("プラン付与分"), allowanceUsd(included)],
+    [tr("付与分の残り"), allowanceUsd(remaining)],
+    [tr("追加購入分の残り"), allowanceUsd(purchased)],
+  ];
+  if (allowance.period_end) rows.push([tr("付与分の期限"), acctDate(allowance.period_end, "Asia/Tokyo")]);
+  const offer = account.topup;
+  const buy = offer && account.topup_url && Number.isSafeInteger(offer.price_jpy) && offer.price_jpy > 0
+    && Number.isSafeInteger(offer.credit_microusd) && offer.credit_microusd > 0;
+  const totalLeft = remaining + purchased;
+  const exhausted = buy ? tr("AI利用枠を使い切りました。追加購入か次回の付与で再開できます。自動で追加料金はかかりません。")
+    : tr("AI利用枠を使い切りました。次回の付与で再開できます。自動で追加料金はかかりません。");
+  return `<div class="set-block"><strong class="usage-balance">${tr("残り {0}", { 0: allowanceUsd(totalLeft) })}</strong>
+    <small class="sub">${tr("アカウント全体のAI利用枠（API原価・米ドル）")}</small>
+    ${typeof personalChat === "boolean" ? `<small class="sub">${personalChat ? tr("このPCのチャットは個人APIキーを使います。") : tr("このPCのチャットはプランの利用枠を使います。")}</small>` : ""}
+    ${totalLeft === 0 ? `<p>${exhausted}</p>` : ""}
+    <dl class="setup-dl">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join("")}</dl></div>
+    ${buy ? `<div class="set-block"><div class="acct-actions"><a class="btn primary" href="${esc(account.topup_url)}" target="_blank" rel="noopener" data-acct-topup>${tr("AI利用枠を追加購入")}${I.arrow}</a>
+      <small class="sub">${tr("{0} 分を {1} で追加（1回払い）", { 0: allowanceUsd(offer.credit_microusd), 1: acctYen(offer.price_jpy) })}</small></div>
+      ${account.test ? `<small class="sub">${tr("テスト中・請求は発生しません")}</small>` : ""}</div>` : ""}`;
+}
+
+function localUsageCard(ai) {
+  const q = ai?.quota;
+  let summary = tr("読み込み中…");
+  let renewal = "";
+  if (SETTINGS.error || (ai?.bridge_ai && !ai.usage)) summary = tr("使用量を取得できません");
+  else if (ai && !ai.bridge_ai) summary = tr("DayShirube AI はオフです");
+  else if (q) {
+    summary = tr("残り {0}%", { 0: q.remaining_pct });
+    const [year, month] = q.month.split("-").map(Number);
+    const date = new Date(year, month, 1).toLocaleDateString(uiLocale(), { month: "long", day: "numeric" });
+    renewal = tr("月枠の更新は {0}", { 0: date });
+  } else if (ai) summary = tr("予算目安は未設定です");
+  return `<section class="panel reveal"><div class="panel-head"><h2>${I.spark}${tr("このPCの予算目安")}</h2>
+    <a class="btn sm" href="#/settings?tab=ai" data-set-tab="ai">${tr("予算の設定")}</a></div>
+    <div class="set-block"><b>${summary}</b>${renewal ? `<small class="sub">${renewal}</small>` : ""}
+      <small class="sub">${tr("自分のAPIキーで使う月の予算です。")}${q && ai.bridge_ai ? tr("目安に達すると、チャットは軽量モデルに切り替わります。") : ""}</small></div></section>`;
+}
+
+function usageBreakdown(usage) {
+  const total = usage.groups.reduce((sum, item) => sum + item.cost, 0);
+  const rows = usage.groups.map(({ purpose, count, cost }) => {
+    const share = total ? (cost / total).toLocaleString(uiLocale(), { style: "percent", maximumFractionDigits: 1 }) : "—";
+    const recorded = purpose === "agent" ? tr("{0} 会話", { 0: count }) : tr("{0} 回", { 0: count });
+    return `<div class="set-agent"><b>${tr(USAGE_PURPOSE[purpose] || "その他")}</b><span class="memo-spacer"></span>
+      <small class="sub">${recorded}</small><b>${share}</b></div>`;
+  });
+  return `<section class="panel reveal"><div class="panel-head"><h2>${I.chart}${tr("今月の用途別内訳")}</h2></div>
+    ${rows.length ? `<p class="sub">${tr("このPCの推定API原価に占める割合です。自動処理も含みます。")}</p>${rows.join("")}`
+      : `<p class="sub">${tr("今月の利用記録はまだありません。")}</p>`}</section>`;
+}

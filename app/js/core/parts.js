@@ -1,0 +1,105 @@
+/* Bridge — 部品（タスクカード・バッジなど）
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
+"use strict";
+
+// ================= 部品 =================
+const initials = (name) => esc(String(name).replace(/[（(].*$/, "").trim().slice(0, 1) || "?");
+const hue = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 7);
+const avatar = (n, cls = "") => { const x = personOf(n); return `<span class="avatar ${cls}" style="--h:${hue(pkey(n))}" title="${esc(n)}${x?.role ? " — " + esc(x.role) : ""}" data-person="${esc(pkey(n))}">${initials(n)}</span>`; };
+const linkType = (u) => {
+  u = u || "";
+  if (u.startsWith("onenote:") || /\.one\b|sourcedoc=|onenote/i.test(u)) return ["note", "OneNote"];
+  if (/teams\.microsoft/.test(u)) return ["chat", "Teams"];
+  if (/atlassian|confluence/.test(u)) return ["file", "Confluence"];
+  if (u.startsWith("file:")) return /\.(xlsx?|csv)$/i.test(u) ? ["sheet", "Excel"] : /\.[a-z0-9]{2,5}$/i.test(decodeURI(u)) ? ["file", tr("ファイル")] : ["folder", tr("フォルダ")];
+  return ["globe", "Web"];
+};
+// コピー用のパス。WSL なら Windows のエクスプローラーに貼れる \\wsl.localhost\<名前>\…、Mac などは /Users/… のまま
+const wslDistro = () => (typeof D !== "undefined" && D?.wsl_distro) || null;
+const fileUrl = (p) => wslDistro() ? `file://wsl.localhost/${wslDistro()}${p}` : `file://${p}`;   // サーバーのパス → file:// の URL
+const safeDecode = (u) => { try { return decodeURI(u); } catch { return String(u); } };
+const winPath = (u) => {
+  const s = safeDecode(u);
+  if (s.startsWith("file:///")) return s.slice(7);   // file:///Users/… → /Users/…（Mac・WSL 以外）
+  return s.replace(/^file:\/\//, "\\\\").replace(/\//g, "\\");   // file://wsl.localhost/… や共有フォルダ → \\…
+};
+// file://wsl.localhost/<名前>/home/... や file:///Users/... → サーバーのパス（資料ビューアに渡す）
+const linuxPath = (u) => safeDecode(String(u)).replace(/^file:\/\/(wsl\.localhost\/[^/]+)?/, "").replace(/^(?!\/)/, "/");
+const isMdUrl = (u) => SERVED && /^file:/.test(u || "") && /\.(md|markdown)$/i.test(decodeURI(u).split("#")[0]);
+const linkChip = (l) => {
+  const [ic, kind] = linkType(l.url);
+  if (isMdUrl(l.url)) {
+    const copy = `<button class="copy" data-copy="${esc(winPath(l.url))}" title="${tr("パスをコピー")}">${I.copy}</button>`;
+    return `<span class="link-wrap"><a class="link" href="${esc(l.url)}" data-doc="${esc(linuxPath(l.url))}" title="${tr("アプリ内で開く（Markdown）: {0}", { 0: esc(l.url) })}">${I.file}<span>${esc(l.title || "Markdown")}</span></a>${copy}</span>`;
+  }
+  const copy = l.url?.startsWith("file:") ? `<button class="copy" data-copy="${esc(winPath(l.url))}" title="${tr("パスをコピー")}">${I.copy}</button>` : "";
+  return `<span class="link-wrap"><a class="link" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(kind)}: ${esc(l.url)}">${I[ic]}<span>${esc(l.title || kind)}</span></a>${copy}</span>`;
+};
+const projTag = (p) => `<span class="proj" style="--pc:${p.color}"><span class="dot"></span>${esc(p.name)}</span>`;
+const statusBadge = (t) => t.status && t.status !== "todo" ? `<span class="badge st-${t.status}">${t.status === "doing" ? I.play : t.status === "waiting" ? I.pause : t.status === "done" ? I.check : ""}${tr(STATUS[t.status] || t.status)}</span>` : `<span class="badge">${tr("未着手")}</span>`;
+const copyBtn = (text, msg, label = "") => `<button class="copy ${label ? "copy-lbl" : ""}" data-copy="${esc(text)}" data-copy-msg="${esc(msg)}" title="${esc(msg.replace(/しました$/, "する"))}">${I.copy}${label ? `<span>${esc(label)}</span>` : ""}</button>`;
+// お知らせの1行（kind: info・warn・ok）。action は右端に置くボタンなどの HTML
+const notice = (kind, body, action = "") => `<div class="notice ${kind}" role="status">${{ ok: I.check, info: I.clock }[kind] || I.alert}<span>${body}</span>${action}</div>`;
+// 確認番号（スマホの登録・PC をアカウントにつなぐ）。4桁ずつ区切って大きく出し、横のボタンで番号だけ（区切りなし）をコピーする
+const pairCode = (code, label = "") => `<div class="pair-code">${label ? `<small>${label}</small>` : ""}<span class="pair-code-row"><code dir="ltr">${esc(String(code).slice(0, 4))} ${esc(String(code).slice(4))}</code>${copyBtn(String(code), tr("番号をコピーしました"))}</span></div>`;
+const dueBadge = (t) => { const d = dueInfo(t); return d ? `<span class="badge ${d.cls}">${I[d.icon]}${esc(d.label)}</span>` : ""; };
+
+const tick = (t) => EDIT ? `<button class="tick ${t.status === "done" ? "on" : ""}" data-tick="${esc(t.id)}" aria-label="${t.status === "done" ? tr("未完了に戻す") : tr("完了にする")}" title="${t.status === "done" ? tr("未完了に戻す") : tr("完了にする")}">${I.check}</button>` : "";
+const vtName = (t) => `view-transition-name:t-${String(t.id).replace(/[^\w-]/g, "_")}`;
+// 親子の表示
+const crumb = (t) => t.parentT ? `<button class="t-crumb" data-open-task="${esc(t.parentT.id)}" title="${tr("親タスクを開く")}">${I.corner}<span class="task-id">${esc(t.parentT.id)}</span><span>${esc(t.parentT.title)}</span></button>` : "";
+const kidsDone = (t) => t.kids.filter((k) => k.status === "done").length;
+const kidsBar = (t) => t.kids.length ? `<div class="t-kids-bar" title="${tr("子タスク {0}/{1} 完了", { 0: kidsDone(t), 1: t.kids.length })}"><i style="width:${Math.round((kidsDone(t) / t.kids.length) * 100)}%"></i></div><span class="t-kids-count">${tr("子")} ${kidsDone(t)}/${t.kids.length} ${tr("完了")}</span>` : "";
+const kidRow = (k) => `<button class="t-kid st-${k.status}" data-open-task="${esc(k.id)}"><span class="t-kid-dot"></span><span class="task-id">${esc(k.id)}</span><span class="t-kid-title">${esc(k.title)}</span><small>${tr(STATUS[k.status] || "")}</small></button>`;
+const kidsList = (t) => t.kids.length ? `<div class="t-kids">${[...t.kids].sort((a, b) => (a.status === "done") - (b.status === "done") || String(a.id).localeCompare(String(b.id), undefined, { numeric: true })).map(kidRow).join("")}</div>` : "";
+function taskCard(t, i = 0, opts = {}) {
+  const people = (t.people || []).slice(0, 4).map((n) => avatar(n)).join("");
+  const nLinks = (t.links || []).length;
+  const stale = isStale(t) ? `<span title="${tr("{0}営業日以上 触っていない", { 0: staleDays() })}">${I.zz}${tr("放置気味")}</span>` : "";
+  if (opts.compact) {
+    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}" style="--pc:${t.project.color};--i:${i}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
+      <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${dueBadge(t)}</div>
+      <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div></article>`;
+  }
+  return `<article class="task reveal ${t.status === "done" ? "done" : ""} ${opts.board ? "b-card" : ""}" style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
+    <div class="task-top">${projTag(t.project)}<span class="task-id">${esc(t.id)}</span>${opts.board && EDIT ? `<span class="grip" aria-hidden="true">${I.grip}</span>` : ""}</div>
+    ${opts.inGroup && !opts.skipParent ? "" : crumb(t)}
+    <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div>
+    ${t.kids.length ? `<div class="t-kids-head">${kidsBar(t)}</div>${opts.inGroup ? "" : kidsList(t)}` : ""}
+    <div class="task-top">${opts.board ? "" : statusBadge(t)}${dueBadge(t)}${t.priority === "high" ? `<span class="badge">${tr("優先度 高")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting" title="${tr("クイック追加したまま。期限・次の一手を決める")}">${tr("未整理")}</span>` : ""}${waitBadge(t)}${packSlot("task.badges", t)}</div>
+    ${t.next_action ? `<div class="task-next">${I.arrow}<span>${esc(t.next_action)}</span></div>` : ""}
+    ${t.status === "waiting" && t.waiting_for ? `<div class="task-next">${I.pause}<span>${esc(t.waiting_for)}</span></div>` : ""}
+    ${(people || nLinks || stale || t.estimate_h) ? `<div class="task-meta">${people ? `<span class="avatars">${people}</span>` : ""}${t.estimate_h ? `<span>${I.clock}${t.estimate_h}h</span>` : ""}${nLinks ? `<span>${I.link}${nLinks}</span>` : ""}${stale}</div>` : ""}
+  </article>`;
+}
+// 親と子が同じ一覧にいるときは、子を親の下にまとめる
+function taskList(ts, opts = {}) {
+  if (!ts.length) return `<div class="empty">${opts.empty || tr("なし")}</div>`;
+  const off = opts.offset || 0; const inList = new Set(ts.map((t) => t.id)); let n = 0;
+  // 一覧の中でいちばん近い祖先（途中の親が一覧にいなくても、その上の祖先の下にまとめる）
+  const nearestIn = (t) => { for (let a = t.parentT; a; a = a.parentT) if (inList.has(a.id)) return a; return null; };
+  const node = (t, nested) => { // 孫以下も同じ形でまとめる
+    const kids = opts.compact ? [] : ts.filter((k) => nearestIn(k) === t);
+    const o = nested ? { ...opts, inGroup: true, skipParent: nested !== true } : opts;
+    if (!kids.length) return taskCard(t, off + n++, o);
+    return `<div class="t-group" style="--pc:${t.project.color}">${taskCard(t, off + n++, { ...opts, inGroup: true })}
+      <div class="t-group-kids">${kids.map((k) => node(k, k.parentT === t ? true : "skip")).join("")}</div></div>`;
+  };
+  // 祖先が一覧にいるタスクは、その祖先の下に出す
+  const html = ts.filter((t) => opts.compact || !nearestIn(t)).map((t) => node(t, false)).join("");
+  return `<div class="stack">${html}</div>`;
+}
+
+// 長期・バックグラウンドの1行表示（目の端に入る程度の強さ）
+function bgRow(t) {
+  const m = nextMs(t);
+  const touched = t.touchedD ? bizDays(t.touchedD, TODAY) : null;
+  const bits = [
+    t.dueD ? tr("あと{0}営業日", { 0: bizDays(TODAY, t.dueD) }) : tr("期限なし"),
+    m ? tr("次: {0} {1}", { 0: md_(m.d), 1: esc(m.title) }) : "",
+    touched == null ? tr("触った記録なし") : touched === 0 ? tr("今日触った") : tr("触って{0}日", { 0: touched }),
+  ].filter(Boolean);
+  return `<button class="bg-row ${isStale(t) ? "is-stale" : ""}" style="--pc:${t.project.color}" data-task="${esc(t.id)}" title="${esc(t.resume_note || t.next_action || "")}">
+    <span class="dot"></span><span class="task-id">${esc(t.id)}</span><span class="bg-title">${esc(t.title)}</span>
+    <span class="bg-meta">${bits.join(" ／ ")}</span></button>`;
+}

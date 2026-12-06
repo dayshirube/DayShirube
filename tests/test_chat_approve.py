@@ -1,0 +1,174 @@
+"""チャットの承認カード: CLI の許可の問い合わせを画面に出し、［許可］［拒否］の答えを CLI に返す（偽の claude で通しに確かめる）。"""
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import tasks
+import chat_approve
+
+# 発言を読み、MCP に Bash の許可を問い合わせ、答えを result に書く。
+FAKE = r'''#!/usr/bin/env python3
+import json, os, sys
+from urllib.request import Request, urlopen
+open(sys.argv[0] + ".argv", "w").write(json.dumps(sys.argv[1:]))
+def out(o): print(json.dumps(o), flush=True)
+first = json.loads(sys.stdin.readline())
+out({"type": "system", "subtype": "init", "session_id": "10000000-1000-4000-8000-000000000001"})
+config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
+def rpc(method, params):
+    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    req = Request(config["url"], data, {name: os.path.expandvars(value) for name, value in config["headers"].items()})
+    with urlopen(req, timeout=8) as reply:
+        return json.load(reply)["result"]
+rpc("initialize", {"protocolVersion": "2025-03-26"})
+name = rpc("tools/list", {})["tools"][0]["name"]
+inp = {"command": "echo fictional-credential", "description": "fictional-credential"}
+call = rpc("tools/call", {"name": name, "arguments": {"tool_name": "Bash", "input": inp}})
+r = json.loads(call["content"][0]["text"])
+if r["behavior"] == "allow":
+    assert r["updatedInput"] == inp
+out({"type": "result", "is_error": r["behavior"] == "deny", "result": r["behavior"] + ":" + json.dumps(r.get("updatedInput") or r.get("message"), ensure_ascii=False)
+     + ":" + first["message"]["content"][0]["text"]})
+sys.stdin.read()
+'''
+
+
+class ChatApprove(unittest.TestCase):
+    def setUp(self):
+        stack = self.enterContext(ExitStack())
+        self.root = Path(stack.enter_context(TemporaryDirectory()))
+        data = self.root / "data"
+        data.mkdir()
+        (data / "profile.yaml").touch()
+        self.fake = self.root / "claude"
+        self.fake.write_text(FAKE)
+        self.fake.chmod(0o755)
+        for name, val in {
+            "ROOT": self.root, "DATA": data, "GEN": self.root / ".bridge", "CHAT_SESSIONS": data / "sessions.json",
+            "CHAT_LOGS": data / "logs", "CLAUDE_HOME": self.root / ".claude", "CLAUDE_LIMITS": data / "limits.json",
+            "CHAT_JOBS": {}, "HARNESS_PENDING": {}, "_chat_cwd": lambda *_: self.root, "_claude_bin": lambda: str(self.fake),
+            "load_profile": lambda: {}, "load_projects": lambda: [], "load_ui": lambda: {"language": "ja"}, "pack_hooks": lambda *_: [],
+            "CLAUDE_USER_SETTINGS": self.root / "user-settings.json",
+        }.items():
+            stack.enter_context(patch.object(tasks, name, val))
+        stack.enter_context(patch("harness.ChatGuard", return_value=None))
+
+    def wait(self, job, pred):
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            reply = tasks.chat_poll(job, 0)
+            if pred(reply):
+                return reply
+            time.sleep(.02)
+        self.fail("待ちきれませんでした")
+
+    def run_with(self, allow):
+        job = tasks.chat_start("やって", None, None, "safe")
+        ask = next(e for e in self.wait(job, lambda r: any(e["k"] == "approve" for e in r["events"]))["events"] if e["k"] == "approve")
+        self.assertEqual((ask["name"], ask["text"]), ("Bash", "echo …"))
+        self.assertTrue(ask["has_command"])
+        self.assertNotIn("fictional-credential", json.dumps(ask))
+        self.assertEqual(tasks.chat_approve_command(job, ask["id"]),
+                         {"command": "echo fictional-credential", "cwd": ""})
+        notice = tasks.notify_history_status()["items"][0]
+        self.assertEqual((notice["kind"], notice["link"]), ("chat-approval", tasks.chat_poll(job, 0)["session"]))
+        self.assertNotIn("fictional-credential", json.dumps(notice))
+        tasks.chat_approve_answer(job, ask["id"], allow)
+        with self.assertRaises(ValueError):
+            tasks.chat_approve_command(job, ask["id"])
+        self.assertNotIn("chat-approval", [item["kind"] for item in tasks.notify_history_status()["items"]])
+        with self.assertRaises(ValueError):   # 2回目は答えられない
+            tasks.chat_approve_answer(job, ask["id"], allow)
+        events = self.wait(job, lambda r: r["done"])["events"]
+        self.assertIn({"k": "approved", "id": ask["id"], "allow": allow}, events)
+        return next(e for e in events if e["k"] == "done")
+
+    def test_allow_passes_original_input(self):
+        done = self.run_with(True)
+        self.assertTrue(done["ok"])
+        argv = json.loads(Path(str(self.fake) + ".argv").read_text())
+        self.assertIn("mcp__dayshirube_approval__ask", argv)
+        self.assertIn("--mcp-config", argv)
+        self.assertNotIn("やって", argv)   # 発言は標準入力から
+
+    def test_timeout_denies_and_rejects_late_approval(self):
+        with patch.object(chat_approve, "WAIT_SECONDS", 0.15):
+            job = tasks.chat_start("やって", None, None, "safe")
+            events = self.wait(job, lambda r: r["done"])["events"]
+        ask = next(e for e in events if e["k"] == "approve")
+        self.assertIn({"k": "approved", "id": ask["id"], "allow": False, "expired": True}, events)
+        self.assertIn(chat_approve.TIMEOUT_MESSAGE, next(e["text"] for e in events if e["k"] == "done"))
+        with self.assertRaises(ValueError):
+            tasks.chat_approve_answer(job, ask["id"], True)
+
+    def test_tasks_command_shows_subcommand_and_task_id_only(self):
+        preview = chat_approve._preview("Bash", {"command": 'python3 tools/tasks.py worklog PROJ-123 --log "token=abc"'})
+        self.assertEqual(preview, "tasks.py worklog PROJ-123 …")
+        self.assertEqual(chat_approve._preview("Bash", {"command": "python3 tasks.py new-task 秘密の題"}), "tasks.py new-task …")
+
+    def test_deny_tells_the_reason(self):
+        done = self.run_with(False)
+        self.assertFalse(done["ok"])   # 偽の claude は、拒否を失敗として返す（理由の文を確かめるため）
+        self.assertIn("本人が画面で拒否しました", done["text"])
+        self.assertIn(":やって", done["text"])
+
+    def test_unattended_request_does_not_ask(self):
+        self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\nopen(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
+                             "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}))\n")
+        job = tasks.chat_start("やって", None, None, "safe", ask=False)
+        self.wait(job, lambda r: r["done"])
+        argv = json.loads(Path(str(self.fake) + ".argv").read_text())
+        self.assertNotIn("--permission-prompt-tool", argv)
+        self.assertNotIn("--mcp-config", argv)
+        self.assertIn("やって", argv)
+
+    def test_auto_deny_keeps_auto_mode_without_opening_approval_cards(self):
+        self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
+                             "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
+                             "json.loads(sys.stdin.readline())\n"
+                             "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}))\n")
+        req = {"message": "やって", "agent": "claude", "model": "opus", "mode": "auto-deny", "service_tier": "fast"}
+        with self.assertRaises(ValueError):
+            tasks.chat_start_request(req, local_controls=False)
+        job = tasks.chat_start_request(req, local_controls=True)
+        events = self.wait(job, lambda r: r["done"])["events"]
+        self.assertTrue(next(event for event in events if event["k"] == "done")["ok"])
+        self.assertIsNone(tasks.CHAT_JOBS[job]["approvals"])
+        argv = json.loads(Path(str(self.fake) + ".argv").read_text())
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "auto")
+        self.assertEqual(json.loads(argv[argv.index("--settings") + 1]),
+                         {"permissions": {"denyInsteadOfPrompting": True}, "fastMode": True})
+        self.assertNotIn("--permission-prompt-tool", argv)
+        self.assertNotIn("--mcp-config", argv)
+        self.assertIn("おまかせ（自動判定）", argv[argv.index("--append-system-prompt") + 1])
+
+    def test_each_turn_says_approval_cards_work_again(self):
+        # CLI の「no approval surface」は会話の残り全部と言うが、往復ごとに窓口を作り直すので持ち越させない
+        hint = tasks._claude_approval_hint("auto", True)
+        self.assertIn("承認カード", hint)
+        self.assertIn("前の往復", hint)
+        self.assertEqual(tasks._claude_approval_hint("reply", True), "")
+        self.assertEqual(tasks._claude_approval_hint("safe", False), "")
+
+    def test_user_setting_that_denies_prompts_is_shown(self):
+        # ユーザー設定の denyInsteadOfPrompting は起動引数で打ち消せず、承認カードが出なくなる（2026-12-05 に実際に起きた）
+        (self.root / "user-settings.json").write_text('{"permissions": {"denyInsteadOfPrompting": true}}')
+        self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
+                             "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
+                             "json.loads(sys.stdin.readline())\n"
+                             "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}))\n")
+        job = tasks.chat_start("やって", None, None, "safe")
+        events = self.wait(job, lambda r: r["done"])["events"]
+        self.assertIn({"k": "toolerr", "text": tasks.CLAUDE_DENY_NOTICE}, events)
+        argv = json.loads(Path(str(self.fake) + ".argv").read_text())
+        self.assertIn("denyInsteadOfPrompting", argv[argv.index("--append-system-prompt") + 1])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,8 @@
+id: pc
+name: PC と連携
+description: PC の状態・アプリ・ランチャーと、Slack などの AI bot
+version: 1
+icon: "M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"
+routes: [pc, apps, launcher, bots]
+customize: {name: true, description: true}
+skills: []

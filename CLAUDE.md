@@ -1,0 +1,23 @@
+# Bridge 本体（開発用）
+
+このフォルダは Bridge のアプリ本体（共有・公開するリポジトリ）。ここで Claude Code を起動するのは、Bridge 自体を直すときと `/setup` のとき。
+会話は日本語。結論ファースト・簡潔に。
+
+## 最初に読むもの
+- 考え方: `docs/concept.md`（4つの層・本体とワークスペース・5つの目的）
+- 使い方: `README.md`
+- Claude 向けの共通ルール: `rules/BRIDGE.md`（ワークスペースの `.claude/rules/bridge.md` がここへのリンク）
+
+## ルール
+- **個人の情報を本体に入れない。** 人名・社名・会議名・個人のパス（`/home/<user>`）・URL は、コード・スキル・共通ルール・README に書かない。例は「田中さん」「PROJ-123」「~/projects/personal」のような架空のものにする。人ごとの値はワークスペース（`data/` か、ワークスペースの CLAUDE.md）に置く。
+- コミット前に、固有名詞が混ざっていないか `git diff --cached` で確認する。生成物（画面のデータ・アイコン）はワークスペースの `.bridge/` に出るので本体には入らない。`dist/`（配布用 ZIP）も入れない。
+- **README.md は入口だけ**（要約・はじめかた・1日の流れ・画面の一覧のひとこと・注意点・資料の案内）。詳しい説明は README に足さず `docs/` に書く。README は入口が変わるときだけ直す。
+- 仕組み（データ構成・ルール・スキル・画面）を変えたら、該当する `docs/` の資料（画面＝`docs/screens.md`・データ＝`docs/data.md`・コマンドとバックアップ＝`docs/commands.md`。最終更新日も）と `rules/BRIDGE.md` を同じ変更で直し、変更履歴は `changelog.d/` に変更ごとの新しいファイル（`YYYY-MM-DD-<短い英字>.md`。「- 」で始まる1行）を作って書く（`CHANGELOG.md` は直接書き換えない。並行作業でぶつかって自動コミットできなくなるため。版を作るとき `release.py` が取り込む）。配る版を作るときは `tools/release.py bump` → `build`（`docs/release.md`）。
+- **push の前に必ず `python3 tools/release.py prepush` を実行する**（`tools/prepush.py`）。`changelog.d/` を `CHANGELOG.md` にまとめて1コミットにし、個人の情報の混入・構文・単体テストを二重チェックする。「→ push してよい」と出たときだけ push する。✗ が出たら push せず、理由を直すか本人に伝える（`--no-tests` はテストを省くとき。省いたことは報告する）。書きかけの `changelog.d/` のファイルは、まとめずに残る。
+- **使う人向けの説明書は画面の「使い方」**（`app/guide/ja/*.md`）。画面の名前・操作・頼み方を変えたら、該当する章も同じ変更で直す。見た目を変えたら写真も撮り直す（`tests/guide-shots.browser.cjs`）。開発者向けの詳しい説明は `docs/screens.md` に書き、説明書には仕組み（パス・API）を書かない。
+- **機能はファイルを分けて足す**（`docs/code-structure.md`）。画面は `app/js/features/` か `app/js/views/` に（新しいファイルなら `index.html` に1行）。サーバーの新しいまとまりは `tools/<名前>.py` に書き、`tasks.py` からは呼ぶだけにする。大きいファイルに足し続けない。
+- **本体（共通 Core）と個人の部分を分ける。** ある人だけの画面・API は、本体ではなくその人のワークスペースの `extensions/`（`docs/extensions.md`）に、自分だけのスキルはワークスペースの `skills/` に置く。拡張に見せる約束は `window.Bridge` と `api.py` の `handle` だけ。変えるときは拡張 API の版（`app/js/core/extensions.js` と `tools/extensions.py`）と CHANGELOG を見る。
+- `tools/` の Python を変えても再起動は要らない（serve が数秒で自分で起動し直す。`tools/autoreload.py`）。反映されないときは serve のログの `[自動再起動]` を見る。
+- 動作確認はワークスペースで行う（`cd <ワークスペース> && python3 tools/tasks.py check`）。データの場所は `BRIDGE_HOME` → 今のフォルダ → `~/.config/bridge/home`。
+- ブラウザテストは Playwright のテスト専用 Chromium を使う（`docs/code-structure.md` の「ブラウザテスト」）。macOS の Codex から、普段使いの Google Chrome をテスト用に起動すると問題レポートが出る。
+- ワークスペースのテンプレートは `template/workspace/`（`tools/setup.py` が写す）。データの項目を増やしたら、テンプレートも直す。

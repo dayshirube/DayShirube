@@ -1,0 +1,8 @@
+id: documents
+name: 資料づくり
+description: 作業フォルダの資料を読む・直す・書き出す画面（Markdown・draw.io・Office）
+version: 1
+icon: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"
+routes: [docs]
+customize: {name: true, description: true}
+skills: []

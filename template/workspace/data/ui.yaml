@@ -1,0 +1,9 @@
+# ワークスペースの表示設定
+nav_hidden: []
+week_show_weekends: false
+nav_style: labels
+skin: ""
+accent: ""
+theme: ""
+text_size: standard
+language: ja

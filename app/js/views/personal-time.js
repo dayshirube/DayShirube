@@ -1,0 +1,474 @@
+/* Bridge — 今日の自分時間。勤務と予定が入っている時間から、使える枠を見つける。 */
+"use strict";
+
+const personalToday = () => localStorage.getItem("focus-today-view") !== "work";
+const personalDayKind = (day) => ({
+  cls: same(day, TODAY) ? "today" : "",
+  label: same(day, TODAY) ? tr("今日") : isWork(day) ? tr("勤務日") : tr("休日"),
+});
+const personalClock = (minutes) => minutes === 1440 ? tr("翌0:00") : fmtHM(minutes);
+const timeSpan = ({ s, e }) => `${personalClock(s)}–${personalClock(e)}`;
+
+function todayViewSwitch() {
+  return `<div class="today-controls">
+    <nav class="seg today-view-switch" data-seg-keys="cycle" aria-label="${tr("今日の表示")}" title="${tr("x キーで切り替え")}">
+      <button type="button" class="${personalToday() ? "on" : ""}" aria-pressed="${personalToday()}" data-today-view="personal">${I.moon}${tr("自分時間")}</button>
+      <button type="button" class="${personalToday() ? "" : "on"}" aria-pressed="${!personalToday()}" data-today-view="work">${I.building}${tr("勤務の時間割")}</button>
+    </nav>
+    ${SERVED ? `<label class="today-actual-toggle"><input type="checkbox" data-today-actual ${actualVisible() ? "checked" : ""}>${tr("実績を表示")}</label>` : ""}
+  </div>`;
+}
+
+document.addEventListener("change", (event) => {
+  if (!event.target.matches("[data-today-actual]")) return;
+  localStorage.setItem("focus-today-actual", event.target.checked ? "on" : "off");
+  if (personalToday()) updatePersonalTime();
+  else {
+    render(false);
+    $("[data-today-actual]")?.focus({ preventScroll: true });
+  }
+});
+
+function personalRange(entries, extendToMidnight = false) {
+  const { start, end } = P.personal_hours || {};
+  const validTime = (t) => typeof t === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
+  const configured = validTime(start) && (validTime(end) || end === "24:00") && start < end;
+  const earliest = Math.min(configured ? hm(start) : 420, ...entries.map((b) => hm(b.start)));
+  const latest = Math.max(configured ? hm(end) : 1380, ...entries.map((b) => hm(b.end)));
+  return { s: earliest, e: extendToMidnight ? 1440 : latest };
+}
+
+function personalGaps(range, busy) {
+  const gaps = [];
+  let cursor = range.s;
+  for (const { s, e } of [...busy].sort((a, b) => a.s - b.s)) {
+    if (s >= range.e) break;
+    if (s > cursor) gaps.push({ s: cursor, e: s });
+    cursor = Math.max(cursor, e);
+    if (cursor >= range.e) break;
+  }
+  if (cursor < range.e) gaps.push({ s: cursor, e: range.e });
+  return gaps;
+}
+
+function personalGoogleRange(day) {
+  const monday = addDays(day, -((day.getDay() + 6) % 7));
+  return googleCalendarRange(monday, addDays(monday, 7));
+}
+
+function personalGoogleEvents(day) {
+  return googleCalendarEvents(personalGoogleRange(day), day)
+    .filter((event) => event.start && event.end && event.busy !== false)
+    .map((event) => ({ title: event.title, source: "Google", s: hm(event.start), e: hm(event.end) }))
+    .filter(({ s, e }) => s < e);
+}
+
+function personalDayPlan(day, excludedId = null, extendToMidnight = false) {
+  const entries = D.personal_schedule?.[iso(day)] || [];
+  const range = personalRange(entries, extendToMidnight);
+  const meetings = meetingsFor(day);
+  const blocks = D.daily?.[iso(day)]?.blocks || [];
+  const isLeave = (title) => /半休|休暇|有休|有給|代休|振替休|全休/.test(title || "");
+  const wh = P.work_hours || { start: "09:00", end: "17:30" };
+  const work = isWork(day) ? personalGaps({ s: hm(wh.start), e: hm(wh.end) }, meetings.filter((m) => m.once && isLeave(m.title))) : [];
+  const timeOf = (b) => ({ ...b, s: hm(b.start), e: hm(b.end) });
+  const daily = blocks.filter((b) => !/不参加/.test(b.title) && !isLeave(b.title)).map(timeOf);
+  const fixed = meetings.filter((m) => !isLeave(m.title) && !blocks.some((b) =>
+    hm(b.start) === m.s && b.title.includes(m.title.replace(/（.*$/, ""))));
+  const existing = [...fixed, ...daily].filter((b) => b.s < b.e).map((b) => ({
+    ...b, title: b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""), source: "DayShirube",
+  }));
+  const external = [...existing, ...personalGoogleEvents(day)];
+  const personal = entries.filter((b) => b.id !== excludedId).map(timeOf);
+  const busy = [...work, ...external, ...personal];
+  const available = { ...range, s: same(day, TODAY) ? Math.max(range.s, nowMin()) : range.s };
+  return {
+    range, work, personal,
+    free: personalGaps(available, busy),
+    freeAll: personalGaps(range, busy),
+    other: external.filter(({ s, e }) =>
+      personalGaps({ s: Math.max(s, range.s), e: Math.min(e, range.e) }, work).length),
+  };
+}
+
+const PERSONAL_MINUTE_PX = 1.45;
+
+function personalTimeline(day, range, work, plans, free, editable) {
+  const firstHour = Math.floor(range.s / 60) * 60;
+  const start = actualVisible() ? 0 : firstHour;
+  const end = actualVisible() ? 1440 : Math.ceil(range.e / 60) * 60;
+  const offset = (minutes) => (minutes - start) * PERSONAL_MINUTE_PX;
+  const blocks = [
+    ...work.map((b) => ({ ...b, title: tr("勤務時間"), kind: "work" })),
+    ...plans.map((b) => ({ ...b, kind: b.id ? "plan" : "external" })),
+    ...free.map((b) => ({ ...b, title: tr("空き時間"), kind: "free" })),
+  ].filter((b) => b.s < range.e && range.s < b.e);
+  const clipped = blocks.map((b) => ({ ...b, original: b, s: Math.max(b.s, range.s), e: Math.min(b.e, range.e) }));
+  layoutTimelineBlocks(clipped);
+  const hours = [];
+  for (let hour = start; hour <= end; hour += 60) {
+    hours.push(`<div class="tl-hour" style="top:${offset(hour)}px"><span>${personalClock(hour)}</span></div>`);
+  }
+  const entries = clipped.map((b) => {
+    const period = timeSpan(b.original);
+    const label = b.kind === "free" && editable ? tr("予定を入れる") : b.title;
+    const edit = editable && b.id;
+    const add = editable && b.kind === "free";
+    const element = edit || add ? "button" : "div";
+    const action = edit ? `type="button" data-personal-edit="${esc(b.id)}" aria-label="${esc(tr("{title}を編集（{time}）", { title: b.title, time: period }))}"`
+      : add ? `type="button" data-personal-add="${b.s}-${b.e}" aria-label="${tr("{time} に予定を入れる", { time: period })}"` : "";
+    const height = Math.max(1, offset(b.e) - offset(b.s) - 2);
+    return `<${element} class="personal-tl-block personal-tl-${b.kind}" ${action}
+      title="${esc(period + ' ' + label)}"
+      style="top:${offset(b.s) + 1}px;height:${height}px;left:${100 * b.lane / b.lanes}%;width:calc(${100 / b.lanes}% - 4px)">
+      <span class="personal-tl-time">${period}</span><b>${esc(label)}</b>
+    </${element}>`;
+  });
+  const now = nowMin();
+  const marker = same(day, TODAY) && start <= now && now <= end
+    ? `<div class="tl-now" style="top:${offset(now)}px" aria-label="${tr("現在")} ${personalClock(now)}"></div>` : "";
+  const planHtml = `<div class="timeline personal-timeline" style="height:${offset(end)}px">${hours.join("")}${entries.join("")}${marker}</div>`;
+  return `<section class="panel personal-timeline-panel">
+    <div class="panel-head"><h2 id="personal-tl-heading">${I.clock}${tr("タイムライン")}</h2>
+      ${editable ? `<span class="sub">${tr("空き枠を押すと予定を追加")}</span>` : ""}</div>
+    ${timelineColumns(day, planHtml, {
+      rest: planRestOf(D.daily?.[iso(day)], [...meetingsFor(day), ...plans]),
+      minutePx: PERSONAL_MINUTE_PX,
+      scrollAttrs: `class="personal-tl-scroll" tabindex="0" role="region" aria-labelledby="personal-tl-heading" data-day-key="${iso(day)}" data-start="${start}" data-first-hour="${firstHour}"`,
+    })}
+  </section>`;
+}
+
+function scrollPersonalTimeline(day, previousMinute) {
+  const viewport = $(".personal-tl-scroll");
+  if (viewport?.dataset.dayKey !== iso(day)) return;
+  const marker = $(".personal-timeline .tl-now", viewport);
+  const offset = ((previousMinute ?? Number(viewport.dataset.firstHour)) - Number(viewport.dataset.start)) * PERSONAL_MINUTE_PX;
+  viewport.scrollTop = previousMinute == null && marker ? Math.max(0, marker.offsetTop - 45) : offset;
+}
+
+function personalScrollMinute(viewport, day) {
+  return viewport?.dataset.dayKey === iso(day) ? Number(viewport.dataset.start) + viewport.scrollTop / PERSONAL_MINUTE_PX : null;
+}
+
+function viewPersonalTime() {
+  const day = VDAY();
+  const previousMinute = personalScrollMinute($(".personal-tl-scroll"), day);
+  requestAnimationFrame(() => scrollPersonalTimeline(day, previousMinute));
+  return `<div class="personal-time">
+    <div class="personal-date-nav">${dayStrip(true)}</div>
+    <div id="personal-time-body">${personalTimeBody(day)}</div>
+  </div>`;
+}
+
+// 自分用の大枠（area: personal）と、その未完了のタスク
+const personalProjects = () => PROJECTS.filter((p) => p.area === "personal");
+const personalTasks = () => TASKS.filter((t) => t.project.area === "personal" && isActive(t)).sort(sortTasks);
+
+// 自分用の大枠に結びついた、これからの単発の予定（schedule_exceptions の project）
+function personalNextEvent() {
+  const ids = new Set(personalProjects().map((p) => p.id));
+  return (P.schedule_exceptions || [])
+    .filter((x) => ids.has(x.project) && pd(String(x.date).slice(0, 10)) >= TODAY)
+    .map((x) => ({ ...x, d: pd(String(x.date).slice(0, 10)) }))
+    .sort((a, b) => a.d - b.d)[0] || null;
+}
+
+function personalDayBar(day, range, work, plans, freeAll) {
+  const span = range.e - range.s;
+  const pos = (m) => `${(100 * (Math.min(Math.max(m, range.s), range.e) - range.s) / span).toFixed(2)}%`;
+  const seg = (b, kind) => `<i class="pt-bar-${kind}" style="left:${pos(b.s)};width:calc(${pos(b.e)} - ${pos(b.s)})"></i>`;
+  const now = nowMin();
+  const isToday = same(day, TODAY);
+  const ticks = [];
+  for (let h = Math.ceil(range.s / 60) * 60; h < range.e - 60; h += 180) ticks.push(`<span style="left:${pos(h)}">${personalClock(h)}</span>`);
+  return `<div class="pt-daybar" role="img" aria-label="${esc(tr("{time} の使い方", { time: timeSpan(range) }))}">
+    <div class="pt-bar">
+      ${freeAll.map((b) => seg(b, "free")).join("")}${work.map((b) => seg(b, "work")).join("")}${plans.map((b) => seg(b, "plan")).join("")}
+      ${isToday && now > range.s ? `<i class="pt-bar-past" style="width:${pos(now)}"></i>` : ""}
+      ${isToday && range.s <= now && now <= range.e ? `<i class="pt-bar-now" style="left:${pos(now)}"></i>` : ""}
+    </div>
+    <div class="pt-bar-ticks">${ticks.join("")}</div>
+    <div class="pt-bar-legend"><span><i class="pt-bar-free"></i>${tr("空き")}</span><span><i class="pt-bar-plan"></i>${tr("予定")}</span><span><i class="pt-bar-work"></i>${tr("勤務")}</span></div>
+  </div>`;
+}
+
+function personalStats(day, { work, plans, free, freeAll }) {
+  const isToday = same(day, TODAY);
+  const now = isToday ? nowMin() : -1;
+  const total = free.reduce((sum, b) => sum + b.e - b.s, 0);
+  const longest = [...free].sort((a, b) => (b.e - b.s) - (a.e - a.s))[0];
+  const blocks = [...work.map((b) => ({ ...b, title: tr("勤務") })), ...plans].sort((a, b) => a.s - b.s);
+  const current = blocks.find((b) => b.s <= now && now < b.e);
+  const next = blocks.find((b) => b.s >= Math.max(now, 0));
+  const tasks = personalTasks();
+  const overdue = tasks.filter((t) => t.dueD && t.dueD < TODAY).length;
+  const soon = tasks.filter((t) => t.dueD && t.dueD >= TODAY && (t.dueD - TODAY) / 864e5 <= 7).length;
+  const event = personalNextEvent();
+  const days = event ? Math.round((event.d - TODAY) / 864e5) : null;
+  const stat = (icon, label, value, sub, cls = "") => `<div class="stat pt-stat ${cls}">
+    <div class="stat-label">${icon}${label}</div><div class="stat-value">${value}</div><div class="pt-stat-sub">${sub}</div></div>`;
+  return `<section class="stats pt-stats" data-pt-part="stats">
+    ${stat(I.clock, isToday ? tr("残りの空き時間") : tr("この日の空き時間"), minsStr(total),
+      longest ? tr("いちばん長い枠 {time}", { time: timeSpan(longest) }) : tr("空きはありません"), "is-accent")}
+    ${stat(I.cal, current ? tr("今の予定") : tr("次の予定"), current ? `${tr("〜")}${personalClock(current.e)}` : next ? personalClock(next.s) : tr("なし"),
+      current ? esc(current.title) : next ? esc(next.title) : isToday ? tr("このあとの予定はありません") : tr("予定はありません"))}
+    ${stat(I.target, tr("自分のタスク"), personalProjects().length ? `${tasks.length}<small>${tr("件")}</small>` : "—",
+      !personalProjects().length ? tr("大枠に area: personal を付けると数えます")
+        : overdue ? tr("期限超過 {count}件", { count: overdue }) : soon ? tr("1週間以内が期限 {count}件", { count: soon }) : tr("期限の近いものはありません"),
+      overdue ? "is-critical" : soon ? "is-warning" : "")}
+    ${stat(I.spark, tr("次のイベント"), event ? (days ? `${tr("あと")}${days}<small>${tr("日")}</small>` : tr("今日")) : "—",
+      event ? `${md_(event.d)} ${esc(event.title)}` : tr("自分用の大枠の予定はありません"))}
+  </section>`;
+}
+
+function personalWeekPanel(day) {
+  const monday = addDays(day, -((day.getDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => {
+    const plan = personalDayPlan(d);
+    const free = plan.freeAll.reduce((sum, b) => sum + b.e - b.s, 0);
+    return { d, free, span: plan.range.e - plan.range.s };
+  });
+  const max = Math.max(...days.map((x) => x.span), 1);
+  const total = days.reduce((sum, x) => sum + x.free, 0);
+  return `<section class="panel pt-week" data-pt-part="week">
+    <div class="panel-head"><h2>${I.chart}${tr("今週の空き時間")}</h2><span class="sub">${tr("合計 {time}", { time: minsStr(total) })}</span></div>
+    <div class="pt-week-bars">${days.map(({ d, free }) => `<button type="button" class="pt-week-day ${same(d, day) ? "on" : ""} ${same(d, TODAY) ? "today" : ""} ${d < TODAY ? "past" : ""}"
+      data-vday="${iso(d)}" aria-pressed="${same(d, day)}" title="${esc(`${md_(d)} ${minsStr(free)}`)}">
+      <span class="pt-week-val">${free >= 60 ? `${Math.round(free / 6) / 10}h` : `${free}m`}</span>
+      <span class="pt-week-track"><i style="height:${(100 * free / max).toFixed(1)}%"></i></span>
+      <b>${uiLanguage === "ja" ? WD[d.getDay()] : uiWeekday(d)}</b></button>`).join("")}</div>
+  </section>`;
+}
+
+function personalTasksPanel() {
+  if (!personalProjects().length) {
+    return `<section class="panel" data-pt-part="tasks"><div class="panel-head"><h2>${I.target}${tr("自分のタスク")}</h2></div>
+      <div class="empty">${tr("大枠（プロジェクト）に area: personal を付けると、そのタスクがここに出ます。AI に「プライベートの大枠を自分用にして」と頼めます。")}</div></section>`;
+  }
+  const tasks = personalTasks();
+  return `<section class="panel" data-pt-part="tasks"><div class="panel-head"><h2>${I.target}${tr("自分のタスク")} <span class="count">${tasks.length}</span></h2></div>
+    ${taskList(todayMore("personal") ? tasks : tasks.slice(0, TODAY_FOLD), { compact: true, empty: tr("やることはありません 🎉") })}${moreBtn("personal", tasks.length)}</section>`;
+}
+
+// 1分ごとの描き直しでは、変わった欄だけを置き換える（パックの欄の枠を読み直さない）
+let PT_PARTS = null;
+
+function personalMealSlots({ free, personal, other }) {
+  return [["breakfast", "朝食"], ["dinner", "夕食"]].flatMap(([key, name]) => {
+    const period = P[key];
+    if (!period?.start || !period?.end) return [];
+    const s = hm(period.start), e = hm(period.end), title = tr(name);
+    const alreadyPlanned = [...personal, ...other].some((entry) => entry.title === title || entry.title === name);
+    return !alreadyPlanned && s < e && free.some((gap) => gap.s <= s && e <= gap.e) ? [{ key, s, e, title }] : [];
+  });
+}
+
+function personalTimeBody(day) {
+  const plan = personalDayPlan(day);
+  const { range, work, personal, free, freeAll, other } = plan;
+  const editable = SERVED && day >= TODAY && !D.personal_schedule_error;
+  const mealSlots = editable ? personalMealSlots(plan) : [];
+  const total = free.reduce((sum, b) => sum + b.e - b.s, 0);
+  const upcoming = same(day, TODAY);
+  const calendar = personalGoogleRange(day);
+  const calendarStatus = calendar?.pending && calendar?.data?.configured ? "loading" : calendar?.data?.errors?.length ? "error" : "";
+  const plans = [...personal, ...other].sort((a, b) => a.s - b.s || a.e - b.e);
+  const hour = new Date().getHours();
+  const greet = !upcoming ? personalDayKind(day).label : hour < 11 ? tr("おはようございます") : hour < 17 ? tr("こんにちは") : tr("お疲れさまです");
+  const parts = {
+    hero: `<section class="hero personal-hero" data-pt-part="hero">
+    <div class="hero-row">
+      <div>
+        <div class="eyebrow">${greet}</div>
+        <h1>${uiDayTitle(day)}</h1>
+        <div class="hero-tags">
+          <span class="hero-tag">${work.length ? I.building + tr("勤務 {time}", { time: work.map(timeSpan).join(" ／ ") }) : I.moon + tr("勤務なし")}</span>
+          <span class="hero-tag">${I.cal}${tr("予定 {count}件", { count: plans.length })}</span>
+          <span class="hero-tag">${I.clock}${upcoming ? tr("残り") : tr("空き")} ${minsStr(total)}</span>
+        </div>
+      </div>
+      ${upcoming ? `<div class="clock" id="clock"></div>` : ""}
+    </div>
+    ${personalDayBar(day, range, work, plans, freeAll)}
+  </section>`,
+    status: `<div data-pt-part="status">
+  ${D.personal_schedule_error ? `<p class="notice err" role="alert">${esc(D.personal_schedule_error)}</p>` : ""}
+  ${SERVED && calendarStatus === "loading" ? `<p class="pt-status" role="status">${tr("Google カレンダーを確認中…")}</p>` : ""}
+  ${SERVED && calendarStatus === "error" ? `<p class="pt-status" role="status">${tr("Google の一部またはすべての予定を取得できませんでした")} <button type="button" class="btn sm" data-personal-retry>${tr("再試行")}</button></p>` : ""}
+  </div>`,
+    stats: personalStats(day, { work, plans, free, freeAll }),
+    left: `<div class="stack" style="gap:20px" data-pt-part="left">
+  ${mealSlots.length ? `<section class="panel">
+    <div class="panel-head"><h2>${I.cal}${tr("食事の予定を入れる")}</h2></div>
+    <div class="personal-list">${mealSlots.map((meal) => `<button class="btn sm" type="button" data-personal-meal="${meal.key}">${esc(meal.title)} ・ ${timeSpan(meal)}</button>`).join(" ")}</div>
+  </section>` : ""}
+  ${personalTimeline(day, range, work, plans, free, editable)}
+  <details class="panel personal-list-details">
+  <summary>${tr("時間枠を一覧で見る")}</summary>
+  <div class="personal-columns">
+    <section>
+      <div class="panel-head"><h2>${I.clock}${tr("空いている時間")}</h2></div>
+      ${free.length ? `<ul class="personal-list">${free.map((b) => `<li class="personal-row">
+        <div><b class="personal-time-label">${timeSpan(b)}</b><small>${minsStr(b.e - b.s)}</small></div>
+        ${editable ? `<button type="button" class="btn sm" data-personal-add="${b.s}-${b.e}" aria-label="${tr("{time} に予定を入れる", { time: timeSpan(b) })}">${I.plus}${tr("予定を入れる")}</button>` : ""}
+      </li>`).join("")}</ul>` : `<p class="empty">${upcoming ? tr("今日の空き時間はありません") : tr("空き時間はありません")}</p>`}
+    </section>
+    <section>
+      <div class="panel-head"><h2>${I.cal}${tr("勤務時間外の予定")}</h2></div>
+      ${plans.length ? `<ul class="personal-list">${plans.map((b) => `<li class="personal-row">
+        <div>
+          <b class="personal-time-label">${timeSpan(b)}</b>
+          <span class="personal-event-title">${esc(b.title)}</span>
+          ${b.source ? `<small>${b.source}</small>` : ""}
+          ${b.task && BY_ID[b.task] ? `<button type="button" class="task-id" data-open-task="${esc(b.task)}">${esc(b.task)}</button>` : ""}
+        </div>
+        ${editable && b.id ? `<button type="button" class="btn sm" data-personal-edit="${esc(b.id)}" aria-label="${esc(tr("{title}を編集", { title: b.title }))}">${tr("編集")}</button>` : ""}
+      </li>`).join("")}</ul>` : `<p class="empty">${tr("予定はまだありません")}</p>`}
+    </section>
+  </div></details>
+    </div>`,
+    tasks: personalTasksPanel(),
+    week: personalWeekPanel(day),
+  };
+  // パックの欄は1つずつ別の部分にする（隣の欄が変わっても、枠の中のパックを読み直さない）
+  packSlotList("today.personal", day).forEach((html, i) => { parts[`slot-${i}`] = `<div data-pt-part="slot-${i}">${html}</div>`; });
+  packSlotList("today.personal.side", day).forEach((html, i) => { parts[`side-${i}`] = `<div class="pt-side" data-pt-part="side-${i}">${html}</div>`; });
+  const pick = (prefix) => Object.keys(parts).filter((key) => key.startsWith(prefix)).map((key) => parts[key]).join("");
+  PT_PARTS = { day: iso(day), html: parts };
+  return `${parts.hero}${parts.status}${parts.stats}${pick("slot-")}
+  <div class="grid-2 pt-grid">${parts.left}
+    <div class="stack" style="gap:20px">${parts.tasks}${parts.week}${pick("side-")}</div>
+  </div>`;
+}
+
+function updatePersonalTime() {
+  const body = $("#personal-time-body");
+  if (!body) return;
+  const day = VDAY();
+  const focused = document.activeElement;
+  const viewport = $(".personal-tl-scroll", body);
+  const previousMinute = personalScrollMinute(viewport, day);
+  const listOpen = $(".personal-list-details", body).open;
+  const selector = focused.closest(".personal-timeline-panel") ? ".personal-timeline-panel" : focused.closest(".personal-list-details") ? ".personal-list-details" : "#personal-time-body";
+  const buttons = ["data-personal-add", "data-personal-edit", "data-personal-retry", "data-open-task"];
+  const attr = body.contains(focused) && buttons.find((key) => focused.hasAttribute(key));
+  const value = attr && focused.getAttribute(attr);
+  const previous = PT_PARTS;
+  const html = personalTimeBody(day);
+  const keep = previous?.day === iso(day) && $$("[data-pt-part]", body).length === Object.keys(PT_PARTS.html).length;
+  if (!keep) body.innerHTML = html;
+  else {
+    for (const [key, part] of Object.entries(PT_PARTS.html)) {
+      if (previous.html[key] !== part) $(`[data-pt-part="${key}"]`, body).outerHTML = part;
+    }
+  }
+  $(".personal-list-details", body).open = listOpen;
+  scrollPersonalTimeline(day, previousMinute);
+  if (focused === viewport) $(".personal-tl-scroll", body).focus({ preventScroll: true });
+  if (attr) {
+    const replacement = $$("button", $(selector)).find((button) => button.getAttribute(attr) === value);
+    (replacement || $(".today-view-switch .on"))?.focus({ preventScroll: true });
+  }
+  tickClock();
+}
+
+function personalEventDialog(day, original, slot) {
+  const date = iso(day);
+  const id = original?.id || crypto.randomUUID();
+  const dialog = document.createElement("dialog");
+  dialog.className = "ask tl-dlg";
+  const tasks = TASKS.filter((task) => isActive(task) || task.id === original?.task).sort(sortTasks);
+  const start = original?.start || fmtHM(slot.s);
+  const end = original?.end || fmtHM(slot.title ? slot.e : Math.min(slot.s + 30, slot.e));
+  dialog.innerHTML = `<form method="dialog">
+    <h3>${original ? tr("自分時間の予定を編集") : tr("自分時間に予定を入れる")}</h3>
+    <p class="sub">${date}${slot ? ` ・ ${timeSpan(slot)}` : ""}</p>
+    <label>${tr("予定名")}<input name="title" value="${esc(original?.title || slot?.title || "")}" maxlength="120" required></label>
+    <div class="row2">
+      <label>${tr("開始")}<input type="time" name="start" value="${esc(start)}" required></label>
+      <label>${tr("終了")}<input type="time" name="end" value="${esc(end === "24:00" ? "23:59" : end)}" required ${end === "24:00" ? "disabled" : ""}></label>
+    </div>
+    <label class="personal-midnight"><input type="checkbox" name="midnight" ${end === "24:00" ? "checked" : ""}>${tr("翌0:00に終了")}</label>
+    <label>${tr("タスク（任意）")}<select name="task"><option value="">${tr("なし")}</option>
+      ${tasks.map((task) => `<option value="${esc(task.id)}" ${task.id === original?.task ? "selected" : ""}>${esc(task.project.name)} ・ ${esc(task.title)}</option>`).join("")}
+      ${original?.task && !BY_ID[original.task] ? `<option value="${esc(original.task)}" selected>${esc(original.task)}</option>` : ""}
+    </select></label>
+    <p class="err" role="alert" hidden></p>
+    ${askActions(tr("保存"), { value: "save", left: original ? `<button type="submit" class="btn danger" value="delete" formnovalidate>${tr("削除")}</button>` : "" })}
+  </form>`;
+  document.body.append(dialog);
+  const form = $("form", dialog), fields = form.elements, error = $(".err", dialog);
+  const showError = (message) => { error.textContent = message; error.hidden = false; };
+  let saving = false;
+  fields.midnight.addEventListener("change", () => { fields.end.disabled = fields.midnight.checked; });
+  fields.task.addEventListener("change", () => {
+    if (!fields.title.value.trim() && BY_ID[fields.task.value]) fields.title.value = BY_ID[fields.task.value].title.slice(0, 120);
+  });
+  form.addEventListener("submit", async (event) => {
+    const action = event.submitter?.value || "save";
+    if (action === "cancel") return;
+    event.preventDefault();
+    if (saving) return;
+    const { start, task, title } = Object.fromEntries(new FormData(form));
+    const end = fields.midnight.checked ? "24:00" : fields.end.value;
+    if (action === "save") {
+      if (!title.trim()) return showError(tr("予定名を入力してください"));
+      if (start >= end) return showError(tr("終了は開始より後にしてください"));
+      const timeChanged = start !== original?.start || end !== original?.end;
+      const ranges = personalDayPlan(day, id, fields.midnight.checked)[original ? "freeAll" : "free"];
+      if (timeChanged && !ranges.some((b) => b.s <= hm(start) && hm(end) <= b.e)) {
+        return showError(tr("勤務や他の予定と重ならない空き時間を選んでください"));
+      }
+    }
+    if (action === "delete" && !await askOk(tr("「{0}」を削除しますか？", { 0: original.title }))) return;
+    saving = true;
+    error.hidden = true;
+    const buttons = $$("button", form);
+    buttons.forEach((button) => { button.disabled = true; });
+    try {
+      const result = await api("/api/personal-schedule", { action, date, id, previous: original, start, end, title, task: task || null });
+      D.personal_schedule = result.schedule;
+      dialog.close();
+      updatePersonalTime();
+      (action === "save" && $(`[data-personal-edit="${id}"]`) || $(".today-view-switch .on"))?.focus({ preventScroll: true });
+      toast(action === "delete" ? tr("予定を削除しました") : tr("予定を保存しました"), "ok");
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      saving = false;
+      buttons.forEach((button) => { button.disabled = false; });
+    }
+  });
+  dialog.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+  fields.title.focus();
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-today-view], [data-personal-add], [data-personal-edit], [data-personal-retry], [data-personal-meal]");
+  if (!target) return;
+  const day = VDAY();
+  if (target.dataset.todayView) {
+    localStorage.setItem("focus-today-view", target.dataset.todayView);
+    state.tlExtra = 0;
+    render(false);
+    $(".today-view-switch .on")?.focus({ preventScroll: true });
+  } else if (target.hasAttribute("data-personal-retry")) {
+    const calendar = personalGoogleRange(day);
+    if (calendar) { fetchGoogleCalendar(calendar); updatePersonalTime(); }
+    updatePersonalTime();
+  } else if (SERVED && day >= TODAY) {
+    if (target.dataset.personalMeal) {
+      const meal = personalMealSlots(personalDayPlan(day)).find(({ key }) => key === target.dataset.personalMeal);
+      if (meal) personalEventDialog(day, null, meal);
+    } else if (target.dataset.personalAdd) {
+      const [s, e] = target.dataset.personalAdd.split("-").map(Number);
+      personalEventDialog(day, null, { s, e });
+    } else {
+      const event = D.personal_schedule?.[iso(day)]?.find((b) => b.id === target.dataset.personalEdit);
+      if (event) personalEventDialog(day, event, null);
+    }
+  }
+});

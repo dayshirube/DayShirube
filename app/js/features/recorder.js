@@ -1,0 +1,204 @@
+/* Bridge — 会議の録音・録画（メモ帳の「⏺ 録音」「⏺ 録画」）
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。
+ * 自分の声＝マイク（getUserMedia）、相手の声＝画面の共有の「システムの音声」（getDisplayMedia）。2つを混ぜて MediaRecorder で WebM にし、
+ * 10秒ごとにサーバー（/api/recording/chunk）へ送る。ブラウザが落ちても、送った分は data/recordings/ に残る。
+ * 録音中であることは Teams の相手には出ない。始める前に一言、同意をもらう（開始の画面で文面をコピーできる）。 */
+"use strict";
+
+const REC = { on: false, list: null, loading: false, open: false };
+const REC_SAY = {
+  ja: "メモ用に、この会議を録音させてもらってもいいですか？（自分の議事録を作るためだけに使います）",
+  en: "Would you mind if I record this meeting? It's only for my own notes.",
+};
+const recFmt = (ms) => { const s = Math.max(0, Math.round((ms || 0) / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h ? h + ":" : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}`; };
+const recSize = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round((b || 0) / 1e3)) + " KB";
+const recKey = (c) => c ? `${c.date}|${c.time}|${c.title}` : "";
+// 種類: mic＝自分の声だけ（すぐ始まる。画面の共有なし）／ meeting＝会議の録音（相手の声も。画面の共有を通す）／ video＝録画
+const recLabel = (k) => k === "video" ? tr("録画") : k === "meeting" ? tr("会議の録音") : tr("録音");
+
+async function loadRecs(force = false) {
+  if (!SERVED || REC.loading || (REC.list && !force)) return;
+  REC.loading = true;
+  try { REC.list = (await apiGet("/api/recordings")).recordings; } catch { REC.list = []; }
+  REC.loading = false; if (route() === "memo") render(false);
+}
+// 開いているメモの録音: メモに結びついたもの ＋ 同じ時間帯（会議の枠）のもの
+function recsForMemo(c) {
+  if (!c || !REC.list) return [];
+  const k = recKey(c.context);
+  return REC.list.filter((r) => (c.id && r.memo === c.id) || (k && recKey(r.context) === k));
+}
+
+// ---------- 開始の前（会議の録音だけ）: 画面の共有の選び方と、同意の一言 ----------
+// ブラウザは、相手の声（PC から出ている音）を「画面の共有」を通してしか取れない。会議の録音でも画面は録らず、音だけを使う
+function recHowto(kind) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement("dialog"); dlg.className = "ask rec-ask";
+    dlg.innerHTML = `<form method="dialog">
+      <h3>${tr("{0} {1}を始める", { 0: kind === "video" ? I.circle : I.mic, 1: recLabel(kind) })}</h3>
+      <ol class="rec-howto">
+        <li>${tr("次に出る「共有する画面」で")}<b>${tr("画面全体")}</b>${tr("を選ぶ")}</li>
+        <li><b>${tr("「システムの音声も共有する」をオン")}</b>${tr("にして「共有」")}</li>
+      </ol>
+      <div class="sub">${kind === "video" ? tr("画面と音声（自分＋相手）を録ります。") : tr("画面は録りません。相手の声（PC から出ている音）を取るために、ブラウザの決まりで画面の共有を通します。")}</div>
+      <details class="rec-say"><summary>${tr("相手に一言（コピー）")}</summary>
+        <div class="rec-say-row"><span>${esc(REC_SAY.ja)}</span><button type="button" class="btn sm" data-say="ja">${tr("{0}コピー", { 0: I.copy })}</button></div>
+        <div class="rec-say-row"><span>${esc(REC_SAY.en)}</span><button type="button" class="btn sm" data-say="en">${I.copy}Copy</button></div>
+      </details>
+      ${askActions(tr("始める"), { cancel: tr("やめる"), value: "go", icon: I.circle })}
+    </form>`;
+    document.body.appendChild(dlg);
+    dlg.querySelectorAll("[data-say]").forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(REC_SAY[b.dataset.say]); toast(tr("コピーしました")); } catch { toast(tr("コピーできませんでした"), "err"); } });
+    dlg.addEventListener("close", () => { resolve(dlg.returnValue === "go"); dlg.remove(); });
+    dlg.showModal(); dlg.querySelector("[value=go]").focus();
+  });
+}
+
+// ---------- 録音・録画 ----------
+async function recStart(kind) {
+  if (!SERVED) { toast(tr("録音は serve 経由（http://localhost:8765）で使えます"), "err"); return; }
+  if (REC.on) { toast(tr("{0}中です（右下の ■ で止める）", { 0: recLabel(REC.kind) }), "warn"); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast(tr("このブラウザでは録音できません（Chrome か Edge で開く）"), "err"); return; }
+  if (kind === "meeting" && !(await recHowto(kind))) return;   // 録画は自分の作業を録る用。すぐ画面の選択へ
+  const c = route() === "memo" ? MEMO.cur : null;
+  const context = c ? c.context : memoNowCtx();
+  const R = { kind, streams: [], seq: 0, queue: [], sending: false, failed: 0, t0: 0, id: null, context, memo: c?.id || null, memoObj: c };
+  let display = null, mic;
+  if (kind !== "mic") try {
+    display = await navigator.mediaDevices.getDisplayMedia({
+      video: kind === "video" ? { frameRate: { ideal: 15, max: 30 } } : { frameRate: { ideal: 1, max: 5 }, width: { max: 640 } },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+      systemAudio: "include", selfBrowserSurface: "exclude", surfaceSwitching: kind === "video" ? "include" : "exclude", monitorTypeSurfaces: "include",
+    });
+  } catch (e) { if (e.name !== "NotAllowedError") toast("画面の共有を始められませんでした: " + e.message, "err"); return; }
+  if (display) R.streams.push(display);
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); R.streams.push(mic); }
+  catch { if (kind === "mic") { toast(tr("マイクが使えません（ブラウザのマイクの許可を見てください）"), "err"); return; } toast(tr("マイクが使えません。相手の声だけ録ります"), "warn"); }
+  const sys = display?.getAudioTracks()[0];
+  if (!sys && !mic) { recRelease(R); toast(tr("音が取れません（「システムの音声も共有する」をオンにして、もう一度）"), "err"); return; }
+  if (!sys && kind === "meeting") toast(tr("相手の声（システムの音声）が入っていません。画面全体を選び「システムの音声も共有する」をオンにすると入ります"), "warn");
+  // マイクとシステムの音声を1本に混ぜる
+  const ac = new AudioContext(); R.ac = ac; await ac.resume().catch(() => {});
+  const dest = ac.createMediaStreamDestination();
+  if (sys) ac.createMediaStreamSource(new MediaStream([sys])).connect(dest);
+  if (mic) ac.createMediaStreamSource(mic).connect(dest);
+  const tracks = [...dest.stream.getAudioTracks(), ...(kind === "video" ? display.getVideoTracks() : [])];
+  const types = kind === "video" ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] : ["audio/webm;codecs=opus", "audio/webm"];
+  const mime = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  let mr;
+  try { mr = new MediaRecorder(new MediaStream(tracks), { mimeType: mime || undefined, audioBitsPerSecond: 64000, ...(kind === "video" ? { videoBitsPerSecond: 1_000_000 } : {}) }); }
+  catch (e) { recRelease(R); toast("録音を始められませんでした: " + e.message, "err"); return; }
+  try { R.id = (await api("/api/recording", { action: "start", kind: kind === "video" ? "video" : "audio", mime, context, memo: R.memo, sys_audio: !!sys, mic: !!mic })).id; }
+  catch (e) { recRelease(R); toast("サーバーに録音を作れませんでした: " + e.message, "err"); return; }
+  R.mr = mr; R.sys = !!sys; R.mic = !!mic;
+  mr.ondataavailable = (e) => { if (e.data?.size) { R.queue.push({ seq: R.seq++, blob: e.data }); recPump(R); } };
+  mr.onstop = () => recFinish(R);
+  display?.getVideoTracks().forEach((t) => t.addEventListener("ended", () => recStop()));   // Chrome の「共有を停止」でも止める
+  mr.start(10_000);
+  R.t0 = Date.now();
+  Object.assign(REC, { on: true, kind, cur: R });
+  recBar();
+  REC.tick = setInterval(recBar, 1000);
+  toast(tr("{0}を始めました{1}", { 0: recLabel(kind), 1: R.sys || kind === "mic" ? "" : tr("（自分の声だけ）") }));
+  if (route() === "memo") render(false);
+}
+function recRelease(R) {
+  R.streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+  R.ac?.close().catch(() => {});
+}
+// かけらを1つずつ順に送る。失敗したら少し待って送り直す（順番は崩さない）
+async function recPump(R) {
+  if (R.sending) return; R.sending = true;
+  while (R.queue.length) {
+    const x = R.queue[0];
+    try {
+      const r = await fetch(`/api/recording/chunk?id=${encodeURIComponent(R.id)}&seq=${x.seq}`, { method: "POST", headers: { "X-Focus": "1", "Content-Type": "application/octet-stream" }, body: x.blob });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const nx = +((j.error || "").match(/次は (\d+)/) || [])[1]; if (nx > x.seq) { R.queue.shift(); continue; } throw new Error(j.error || "HTTP " + r.status); }   // 届いていたのに返事が失われた分は飛ばす
+      R.queue.shift(); R.failed = 0; R.size = j.size;
+    } catch (e) {
+      R.failed++; recBar();
+      if (R.failed === 3) toast("録音をサーバーに送れていません（ブラウザの中にためて、送り直します）: " + e.message, "err");
+      await new Promise((res) => setTimeout(res, Math.min(30_000, 2000 * R.failed)));
+    }
+  }
+  R.sending = false;
+  if (R.stopped && !R.queue.length) recDone(R);
+}
+function recStop() {
+  const R = REC.cur; if (!R || R.stopping) return;
+  R.stopping = true; R.dur = Date.now() - R.t0;
+  try { if (R.mr.state !== "inactive") R.mr.stop(); else recFinish(R); } catch { recFinish(R); }
+  recBar();
+}
+function recFinish(R) {   // MediaRecorder が最後のかけらを出し終えた
+  if (R.stopped) return; R.stopped = true;
+  recRelease(R);
+  if (!R.sending && !R.queue.length) recDone(R); else recPump(R);
+}
+async function recDone(R) {
+  if (R.done) return; R.done = true;
+  clearInterval(REC.tick);
+  try {
+    const m = await api("/api/recording", { action: "stop", id: R.id, duration_ms: R.dur || Date.now() - R.t0 });
+    toast(tr("{0}を保存しました（{1}・{2}）", { 0: recLabel(R.kind), 1: recFmt(m.duration_ms), 2: recSize(m.size) }));
+    if (!R.memo && R.memoObj?.id) await api("/api/recording", { action: "link", id: R.id, memo: R.memoObj.id }).catch(() => {});   // 録音中に保存したメモに結びつける
+  } catch (e) { toast("止める処理に失敗しました（録音のファイルは残っています）: " + e.message, "err"); }
+  Object.assign(REC, { on: false, cur: null });
+  recBar(); loadRecs(true);
+}
+
+// ---------- どの画面でも出る、右下の録音中の印 ----------
+function recBar() {
+  let el = $("#recBar");
+  const R = REC.cur;
+  if (!REC.on || !R) { el?.remove(); return; }
+  if (!el) { el = document.createElement("div"); el.id = "recBar"; el.className = "rec-bar"; document.body.appendChild(el); }
+  const pend = R.queue.length;
+  el.innerHTML = `<span class="rec-dot"></span><b>${tr("{0}中", { 0: recLabel(R.kind) })}</b><span class="rec-time">${recFmt(R.stopping ? R.dur : Date.now() - R.t0)}</span>
+    <span class="rec-src" title="${tr("入っている音")}">${R.mic ? tr("自分") : ""}${R.mic && R.sys ? "＋" : ""}${R.sys ? tr("相手") : ""}</span>
+    ${pend > 1 || R.failed ? `<span class="rec-warn" title="${tr("サーバーに送れていない分")}">${tr("未送信 {0}", { 0: pend })}</span>` : ""}
+    ${R.context ? `<span class="rec-ctx">${esc(ctxLabel(R.context))}</span>` : ""}
+    <button class="btn sm" data-rec-stop ${R.stopping ? "disabled" : ""}>${R.stopping ? tr("保存中…") : tr("■ 止める")}</button>`;
+}
+window.addEventListener("beforeunload", (e) => { if (REC.on) { e.preventDefault(); e.returnValue = ""; } });
+
+// ---------- メモ帳: ボタンと、このメモの録音の一覧 ----------
+function recBarHtml(c) {
+  if (!SERVED) return "";
+  loadRecs();
+  const mine = recsForMemo(c);
+  const btns = REC.on ? `<button class="btn sm rec-on" data-rec-stop title="${tr("{0}を止めて保存", { 0: recLabel(REC.kind) })}">${tr("{0}{1}中 ■", { 0: I.circle, 1: recLabel(REC.kind) })}</button>`
+    : `<button class="btn sm" data-rec-start="mic" title="${tr("マイクで録音（自分の声・対面の会話）。すぐ始まる")}">${tr("{0}録音", { 0: I.mic })}</button>
+       <button class="btn sm" data-rec-start="video" title="${tr("自分の作業を録画（選んだ画面・ウィンドウ・タブ＋マイクの声）。渡せる動画ファイルにする")}">${tr("{0}録画", { 0: I.circle })}</button>`;
+  const list = mine.length ? `<button class="badge ${REC.open ? "on" : ""}" data-rec-toggle title="${tr("このメモ（会議の枠）の録音・録画")}">${tr("{0}録音 {1}", { 0: I.play, 1: mine.length })}</button>` : "";
+  return btns + list;
+}
+function recListHtml(c) {
+  if (!REC.open) return "";
+  const mine = recsForMemo(c); if (!mine.length) return "";
+  const st = { recording: tr("録音中"), interrupted: tr("中断（途中まで）"), done: "" };
+  return `<div class="rec-list">${mine.map((r) => `<div class="rec-item">
+      <div class="rec-item-h"><b>${r.kind === "video" ? "🎬" : "🎙"} ${esc(r.started.slice(5, 16).replace("T", " "))}</b>
+        <span class="sub">${r.duration_ms ? recFmt(r.duration_ms) + " · " : ""}${recSize(r.size)}${r.sys_audio ? "" : tr(" · 自分の声だけ")}</span>
+        ${st[r.status] ? `<span class="badge st-waiting">${st[r.status]}</span>` : ""}
+        <span class="memo-spacer"></span>
+        <a class="btn sm" href="/rec-file/${encodeURIComponent(r.id)}?dl=1" download>${tr("保存")}</a>
+        <button class="icon-btn sm" data-rec-del="${esc(r.id)}" title="${tr("削除")}" aria-label="${tr("削除")}" ${r.status === "recording" && REC.cur?.id === r.id ? "disabled" : ""}>${I.trash}</button></div>
+      ${r.status === "recording" && REC.cur?.id === r.id ? "" : r.kind === "video" ? `<video controls preload="metadata" src="/rec-file/${encodeURIComponent(r.id)}"></video>` : `<audio controls preload="metadata" src="/rec-file/${encodeURIComponent(r.id)}"></audio>`}
+    </div>`).join("")}<div class="sub rec-note">${tr("置き場: data/recordings/（Git に入れない）。{0}", { 0: REC_KEEP_NOTE() })}</div></div>`;
+}
+const REC_KEEP_NOTE = () => { const d = P?.preferences?.recordings_keep_days ?? 30; return +d > 0 ? tr("{0}日で自動で消えます（profile の preferences.recordings_keep_days）", { 0: d }) : tr("自動では消しません"); };
+
+document.addEventListener("click", async (e) => {
+  if (!(e.target instanceof Element)) return;
+  const s = e.target.closest("[data-rec-start]"); if (s) { recStart(s.dataset.recStart); return; }
+  if (e.target.closest("[data-rec-stop]")) { recStop(); return; }
+  if (e.target.closest("[data-rec-toggle]")) { REC.open = !REC.open; render(false); return; }
+  const d = e.target.closest("[data-rec-del]");
+  if (d) {
+    if (!await askOk(tr("この録音を削除しますか？（元に戻せません）"))) return;
+    try { await api("/api/recording", { action: "delete", id: d.dataset.recDel }); toast(tr("削除しました")); loadRecs(true); }
+    catch (err) { toast(tr("削除できませんでした: {error}", { error: err.message }), "err"); }
+  }
+});

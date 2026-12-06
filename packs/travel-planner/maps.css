@@ -1,0 +1,33 @@
+.tr-geo { min-width:0; }
+.tr-geo-full { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(218px,1fr); gap:18px; align-items:start; margin-top:16px; }
+.tr-geo-full .tr-geo-main,.tr-geo-full .tr-geo-places { border:1px solid var(--tr-line); border-radius:12px; background:var(--tr-paper); padding:14px; }
+.tr-geo-full .tr-geo-places h3 { font-size:calc(16px * var(--fs, 1)); margin-bottom:8px; }
+.tr-geo-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px; margin-bottom:8px; }
+.tr-geo-switch { display:flex; gap:2px; padding:2px; border:1px solid var(--tr-line); border-radius:8px; width:fit-content; }
+.tr-app .tr-geo-fit { background:transparent; border:0; color:var(--tr-green); font-size:calc(11px * var(--fs, 1)); padding:4px; }
+.tr-app .tr-geo-switch button { border:0; border-radius:5px; background:transparent; padding:4px 10px; font-size:calc(12px * var(--fs, 1)); color:var(--tr-muted); }
+.tr-app .tr-geo-switch button[aria-pressed="true"] { background:var(--tr-green); color:var(--tr-paper); font-weight:650; }
+.tr-geo .tr-geo-box { height:clamp(270px,39cqw,510px); background:var(--tr-tint); border-radius:7px; }
+.tr-geo-compact .tr-geo-box { height:clamp(185px,17cqw,260px); }
+.tr-geo .leaflet-popup { color:#27352c; }
+.tr-geo .cmap-pin span { background:#28654c!important; }
+.tr-geo .tr-geo-note,.tr-geo-nopins { color:var(--tr-muted); font-size:calc(11px * var(--fs, 1)); margin-top:7px; line-height:1.5; }
+.tr-geo-nopins .tr-icon { vertical-align:middle; margin-right:3px; }
+.tr-geo-places { min-width:0; }
+.tr-geo .tr-geo-stops { padding:0; margin:0; list-style:none; display:grid; }
+.tr-geo-compact .tr-geo-stops { margin-top:6px; max-height:216px; overflow-y:auto; }
+.tr-geo-stop { padding:8px 0; }
+.tr-geo-stop + .tr-geo-stop { border-top:1px solid var(--tr-line); }
+.tr-geo-stop-head { display:flex; gap:9px; align-items:center; }
+.tr-geo-stop-head small { display:block; color:var(--tr-muted); font-size:calc(10px * var(--fs, 1)); }
+.tr-geo .tr-geo-number { flex:none; min-width:23px; height:23px; display:grid; place-items:center; background:#28654c; border:1px solid #28654c; color:white; font-size:calc(12px * var(--fs, 1)); font-weight:700; line-height:1; border-radius:50%; }
+.tr-geo-number.unlocated { border:1px dashed var(--tr-muted); color:var(--tr-muted); background:transparent; }
+.tr-geo-number.unlocated .tr-icon { height:13px; width:13px; }
+.tr-app button.tr-geo-focus,.tr-geo-stop-head strong { display:block; padding:0; border:0; background:transparent; font-size:calc(13px * var(--fs, 1)); line-height:1.4; color:var(--tr-ink); font-weight:650; text-align:left; }
+.tr-geo-focus:not(:disabled):hover { text-decoration:underline; }
+.tr-geo-focus:disabled { opacity:1; cursor:default; }
+.tr-geo-links { margin:3px 0 0 32px; display:flex; gap:4px 12px; flex-wrap:wrap; }
+.tr-geo-links .tr-link { font-size:calc(11px * var(--fs, 1)); }
+.tr-geo-diagram { border:1px solid var(--tr-line); border-radius:8px; overflow:hidden; }
+.tr-geo .tr-geo-diagram .tr-route-diagram { display:block; width:100%; margin:0; border:0; }
+@container(max-width:700px){ .tr-geo-full { grid-template-columns:1fr; gap:12px; }.tr-geo-full .tr-geo-box{ height:300px; } }

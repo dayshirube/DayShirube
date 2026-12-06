@@ -1,0 +1,203 @@
+"""スキルの改善案と、採用後の取り直しを手元のスキルで確かめる。"""
+import datetime as dt
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+CORE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CORE / "tools"))
+import skill_grow as grow
+import skill_import as imports
+
+
+BEFORE = """---
+name: sample
+description: 週報に使う
+---
+
+# 手順
+
+今週の進捗を書く。
+
+# 備考
+
+締めは木曜。
+"""
+AFTER = BEFORE.replace("今週の進捗を書く。", "前回の Try を確認し、今週の進捗を書く。")
+
+
+def answer(_):
+    return json.dumps({"summary": "Try を確認する手順を追加", "skill": AFTER})
+
+
+class SkillGrow(unittest.TestCase):
+    def setUp(self):
+        storage = tempfile.TemporaryDirectory()
+        self.addCleanup(storage.cleanup)
+        self.root = Path(storage.name).resolve()
+        self.ws = self.root / "workspace"
+        self.skill = self.ws / "skills" / "sample" / "SKILL.md"
+        self.skill.parent.mkdir(parents=True)
+        self.skill.write_text(BEFORE, encoding="utf-8")
+
+    def note(self, note="前回の Try を先に確認", scope="workspace"):
+        return grow.add_note(self.ws, [], "sample", scope, note)
+
+    def make(self, scope="workspace", ask=answer):
+        return grow.make(self.ws, [], "sample", scope, ask=ask)
+
+    def decide(self, draft, accept=True):
+        return grow.decide(self.ws, [], draft["skill"], draft["scope"], draft["id"], adopt=accept)
+
+    def test_draft_preserves_skill_and_new_notes(self):
+        first = self.note()
+        self.assertEqual(self.note()["id"], first["id"])
+        draft = self.make()
+        self.assertIn("+前回の Try", draft["diff"])
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), BEFORE)
+        later = self.note("対象週の日付も確かめる")
+        self.decide(draft)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
+        rows = grow.overview(self.ws, [])
+        self.assertIsNone(rows[0]["proposal"])
+        self.assertEqual([n["id"] for n in rows[0]["notes"]], [later["id"]])
+
+    def test_dismiss_and_stale_draft(self):
+        self.note()
+        draft = self.make()
+        newer = self.make()
+        with self.assertRaisesRegex(ValueError, "改善案が変わりました"):
+            self.decide(draft)
+        external = BEFORE + "\n手元で追記。\n"
+        self.skill.write_text(external, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "手順書が変わりました"):
+            self.decide(newer)
+        self.decide(newer, accept=False)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), external)
+        self.assertEqual(grow.overview(self.ws, []), [])
+
+    def test_invalid_proposal_and_scope(self):
+        self.note()
+        draft = self.make()
+        with self.assertRaisesRegex(ValueError, "name や設定"):
+            self.make(ask=lambda p: answer(p).replace("name: sample", "name: changed"))
+        self.assertEqual(grow.overview(self.ws, [])[0]["proposal"]["id"], draft["id"])
+        other = self.root / "external" / "sample" / "SKILL.md"
+        other.parent.mkdir(parents=True)
+        other.write_text(BEFORE, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "DayShirube が管理する"):
+            grow.action(self.ws, [], {"action": "note", "path": str(other), "text": "気づき"})
+
+    def test_adoption_can_resume_after_note_write_fails(self):
+        self.note()
+        draft = self.make()
+        with patch.object(grow, "_save_notes", side_effect=OSError("write failed")):
+            with self.assertRaisesRegex(OSError, "write failed"):
+                self.decide(draft)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
+        self.decide(draft)
+        self.assertEqual(grow.overview(self.ws, []), [])
+
+    def test_core_copy_relinks_without_editing_core(self):
+        fake_core = self.root / "core"
+        original = fake_core / "skills" / "sample" / "SKILL.md"
+        original.parent.mkdir(parents=True)
+        original.write_text(BEFORE, encoding="utf-8")
+        self.skill.unlink()
+        for agent in (".claude", ".agents"):
+            link = self.ws / agent / "skills" / "sample"
+            link.parent.mkdir(parents=True)
+            link.symlink_to(original.parent, target_is_directory=True)
+        self.skill.parent.rmdir()
+        with patch.object(grow, "CORE", fake_core):
+            self.note(scope="core")
+            self.decide(self.make(scope="core"))
+        self.assertEqual(original.read_text(encoding="utf-8"), BEFORE)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
+        for agent in (".claude", ".agents"):
+            self.assertEqual((self.ws / agent / "skills" / "sample").resolve(), self.skill.parent)
+
+    def test_import_update_carries_change_and_preserves_on_conflict(self):
+        origin = self.root / "origin" / "sample"
+        origin.mkdir(parents=True)
+        source = origin / "SKILL.md"
+        source.write_text(BEFORE, encoding="utf-8")
+        self.skill.unlink()
+        self.skill.parent.rmdir()
+        imports.add(self.ws, str(origin), "workspace")
+        self.note()
+        self.decide(self.make())
+        upstream = BEFORE.replace("締めは木曜。", "締めは金曜。")
+        source.write_text(upstream, encoding="utf-8")
+        self.assertTrue(imports.update(self.ws, "sample")[0].startswith("✓"))
+        merged = self.skill.read_text(encoding="utf-8")
+        self.assertEqual(merged, AFTER.replace("締めは木曜。", "締めは金曜。"))
+        self.assertEqual((self.skill.parent / imports.UPSTREAM).read_text(encoding="utf-8"), upstream)
+        source.write_text(upstream.replace("今週の進捗を書く。", "今週の進捗は箇条書きにする。"), encoding="utf-8")
+        self.assertTrue(imports.update(self.ws, "sample")[0].startswith("×"))
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), merged)
+
+    def test_automatic_opt_in_and_interval(self):
+        self.note()
+        self.note("締めの曜日も確認")
+        today = dt.date(2026, 11, 30)
+        opt_in = {"preferences": {"skill_grow": True}}
+        grow.auto(self.ws, [], {}, today=today, ask=answer)
+        self.assertIsNone(grow.overview(self.ws, [])[0]["proposal"])
+        grow.auto(self.ws, [], opt_in, today=today, ask=answer)
+        p = grow.overview(self.ws, [])[0]["proposal"]
+        self.assertIsNotNone(p)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), BEFORE)
+        grow.decide(self.ws, [], "sample", "workspace", p["id"], adopt=False)
+        self.note()
+        self.note("締めの曜日も確認")
+        grow.auto(self.ws, [], opt_in, today=today + dt.timedelta(days=6), ask=answer)
+        self.assertIsNone(grow.overview(self.ws, [])[0]["proposal"])
+        grow.auto(self.ws, [], opt_in, today=today + dt.timedelta(days=7), ask=answer)
+        self.assertIsNotNone(grow.overview(self.ws, [])[0]["proposal"])
+
+    def test_small_fix_adopted_automatically_and_reverted(self):
+        auto_on = {"preferences": {"skill_grow": True, "skill_grow_auto_adopt": True}}
+        today = dt.date(2026, 11, 30)
+        self.note()
+        grow.auto(self.ws, [], auto_on, today=today, ask=answer)   # 気づき1件でも作って採用する
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
+        self.assertEqual(grow.overview(self.ws, []), [])   # 気づきも閉じ、確認待ちは残らない
+        adopted = grow.auto_history(self.ws)
+        self.assertEqual([a["skill"] for a in adopted], ["sample"])
+        grow.revert(self.ws, [], adopted[0]["id"])
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), BEFORE)
+        self.assertTrue(grow.auto_history(self.ws)[0]["reverted"])
+        with self.assertRaisesRegex(ValueError, "戻せる直し"):
+            grow.revert(self.ws, [], adopted[0]["id"])
+
+    def test_large_fix_waits_for_review(self):
+        auto_on = {"preferences": {"skill_grow": True, "skill_grow_auto_adopt": True}}
+        rewrite = BEFORE.replace("# 備考\n\n締めは木曜。\n", "締めは金曜。\n")
+        big = lambda _: json.dumps({"summary": "備考を消す", "skill": rewrite})
+        self.note()
+        grow.auto(self.ws, [], auto_on, today=dt.date(2026, 11, 30), ask=big)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), BEFORE)
+        self.assertIsNotNone(grow.overview(self.ws, [])[0]["proposal"])
+        self.assertEqual(grow.auto_history(self.ws), [])
+
+    def test_fenced_answer(self):
+        self.note()
+        draft = self.make(ask=lambda p: "```json\n" + answer(p) + "\n```")
+        self.assertIn("+前回の Try", draft["diff"])
+
+    def test_small_rules(self):
+        diff = lambda old, new: "\n".join(grow.difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm=""))
+        self.assertTrue(grow.small(diff(BEFORE, AFTER), BEFORE, AFTER))
+        described = AFTER.replace("週報に使う", "週報と KPT に使う")
+        self.assertFalse(grow.small(diff(BEFORE, described), BEFORE, described))
+        many = BEFORE + "".join(f"- 追記{i}\n" for i in range(grow.SMALL_ADDED + 1))
+        self.assertFalse(grow.small(diff(BEFORE, many), BEFORE, many))
+        self.assertFalse(grow.small("", BEFORE, BEFORE))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,24 @@
+# DayShirube のハーネス（AI に守らせる約束）の既定。全員共通。
+# ここが元。各 AI の設定（.claude/settings.json のフック・deny）と、ルールの文（AGENTS.md・CLAUDE.md の区画）は
+# `python3 tools/tasks.py harness build` がここから作る。作られた側は手で直さない。
+# 人ごとの追加・取りやめは、ワークスペースの data/harness.yaml に書く（docs/harness.md）。
+
+protect:            # 読む・書く・コマンドで触ることを止めるファイル（ワークスペースからの相対パス）
+  - data/launcher.private.yaml
+  - data/secrets.private.yaml
+
+after_edit:         # このパスを書き換えたら走らせるコマンド（失敗したら AI に直させる）
+  - when: data/**
+    run: python3 tools/tasks.py check
+    note: DayShirube の画面のチャットでは、終了時にサーバーが画面用データを更新し、Git バックアップを行う。AI は手動のバックアップを実行せず、バックアップのために承認を求めない。端末で直接作業した場合は `python3 tools/tasks.py html` と `python3 tools/tasks.py backup "<何をしたか>"` を使う。
+
+on_start:           # 会話の始めに渡すもの
+  - brief           # 今日の時間割・期限・待ちの要点（tools/hooks/session_brief.py）
+
+on_done:            # 返事が終わったら
+  - notify          # OS の通知（tools/hooks/notify_done.py。Claude のときだけ）
+
+never:              # 文章でしか頼めない約束（全 AI のルールの文に入れる）
+  - Teams・メールには自動で書き込まない。文面を作って見せ、送るのは本人。
+  - 個人情報・社内の情報を、外部のサービスに送らない。
+  - メモの `🔒名前` は秘密の参照。値を聞いたり推測したりせず、参照のまま扱う。

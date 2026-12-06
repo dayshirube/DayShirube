@@ -1,0 +1,195 @@
+/* 資料を Word（.docx）にする（資料の画面の「Word」）。
+ * 画面に出ている本文をたどり、ライブラリ docx（app/vendor/docx.umd.js。押したときだけ読み込む）で Word の部品に置き換える。
+ * - 見出し → Word の「見出し 1〜6」（ナビゲーション・目次が使える）／段落・太字・斜体・コード・リンク・箇条書き・番号・表・引用・コード
+ * - Mermaid・SVG・画像 → PNG（画面で変換）／埋め込みの draw.io・HTML → この PC の Chrome で PNG にしてもらう（tools/doc_snap.py）
+ * - 印刷と同じく .no-print は入れない。保存は PDF と同じ置き場（資料と同じフォルダ、資料庫ならダウンロード）
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
+
+const WORD = { busy: false };
+const WORD_MAX_W = 620;   // 画像の最大の幅（px。A4 の本文の幅に収まる）
+const WORD_MONO = "Consolas";
+const wordFont = () => String(P?.preferences?.office_font || "Yu Gothic");   // 本文・見出しの書体（profile の preferences.office_font）
+
+async function loadDocx() {
+  if (window.docx) return window.docx;
+  await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "vendor/docx.umd.js"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  return window.docx;
+}
+
+const wordSkip = (el) => el.matches?.(".no-print,.code-copy,.mm-tools,.md-img-tools,.md-embed-bar,.mdoc-meta,.cmap-no,script,style");
+
+// 文字の並び（段落の中身）→ TextRun などの配列
+function wordRuns(D, node, fmt = {}) {
+  const out = [];
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, " "); if (t) out.push(new D.TextRun({ text: t, ...fmt })); continue; }
+    if (n.nodeType !== 1 || wordSkip(n)) continue;
+    const tag = n.tagName;
+    if (tag === "BR") { out.push(new D.TextRun({ text: "", break: 1, ...fmt })); continue; }
+    if (tag === "STRONG" || tag === "B") { out.push(...wordRuns(D, n, { ...fmt, bold: true })); continue; }
+    if (tag === "EM" || tag === "I") { out.push(...wordRuns(D, n, { ...fmt, italics: true })); continue; }
+    if (tag === "DEL" || tag === "S") { out.push(...wordRuns(D, n, { ...fmt, strike: true })); continue; }
+    if (tag === "CODE") { out.push(new D.TextRun({ text: n.textContent, ...fmt, font: WORD_MONO, shading: { type: D.ShadingType.CLEAR, color: "auto", fill: "F2F2F0" } })); continue; }
+    if (tag === "INPUT" && n.type === "checkbox") { out.push(new D.TextRun({ text: n.checked ? "☑ " : "☐ ", ...fmt })); continue; }
+    if (tag === "A") {
+      const href = n.getAttribute("href") || "";
+      if (/^https?:/i.test(href)) { out.push(new D.ExternalHyperlink({ link: href, children: wordRuns(D, n, { ...fmt, style: "Hyperlink" }) })); continue; }
+    }
+    if (tag === "IMG" || n.classList?.contains("md-img")) continue;   // 画像は段落とは別に（wordBlocks）
+    out.push(...wordRuns(D, n, fmt));
+  }
+  return out;
+}
+
+// PNG（Blob か ArrayBuffer）→ 画像の段落。幅は WORD_MAX_W まで
+async function wordImage(D, data, w, h, caption = "", type = "png") {
+  const buf = data instanceof Blob ? await data.arrayBuffer() : data;
+  const s = Math.min(1, WORD_MAX_W / (w || WORD_MAX_W));
+  const ps = [new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 120, after: caption ? 40 : 160 }, children: [new D.ImageRun({ type, data: buf, transformation: { width: Math.round(w * s), height: Math.round(h * s) } })] })];
+  if (caption) ps.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: 160 }, children: [new D.TextRun({ text: caption, size: 18, color: "777777" })] }));
+  return ps;
+}
+const b64ToBuf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+
+async function wordImgEl(D, im) {
+  const src = im.currentSrc || im.src;
+  if (/\.svg(?:$|[?&#])|%2Esvg|image\/svg/i.test(decodeURIComponent(src))) {
+    const svg = await (await fetch(src)).text();
+    const p = await svgToPng(svg); return wordImage(D, p.blob, p.w, p.h);
+  }
+  const blob = await imgPng(im), bmp = await createImageBitmap(blob);
+  return wordImage(D, blob, bmp.width, bmp.height);
+}
+
+async function wordEmbed(D, e) {
+  const full = e.querySelector("[data-doc]")?.dataset.doc, title = e.querySelector(".md-embed-bar span")?.textContent || "";
+  try {
+    if (e.classList.contains("is-drawio")) {
+      const r = await api("/api/md", { action: "snap", path: full, kind: "drawio" });
+      return wordImage(D, b64ToBuf(r.png), r.w / 2, r.h / 2);
+    }
+    const text = await (await fetch(docFileUrl(full))).text();
+    const h = (await docEmbedPrintHeight(text)) || 420;
+    const r = await api("/api/md", { action: "snap", path: full, kind: "html", width: 690, height: h });
+    return wordImage(D, b64ToBuf(r.png), r.w / 2, r.h / 2);
+  } catch (ex) {
+    return [new D.Paragraph({ children: [new D.TextRun({ text: tr("（図「{0}」を入れられませんでした: {1}）", { 0: title, 1: ex.message }), color: "B00020" })] })];
+  }
+}
+
+// ブロック（見出し・段落・リスト・表…）→ Word の部品の配列
+async function wordBlocks(D, parent, ctx = {}) {
+  const out = [];
+  for (const el of parent.children) {
+    if (wordSkip(el)) continue;
+    const tag = el.tagName;
+    const quote = ctx.quote ? { indent: { left: 360 }, border: { left: { style: D.BorderStyle.SINGLE, size: 18, color: "3572B0", space: 10 } } } : {};
+    if (/^H[1-6]$/.test(tag)) { out.push(new D.Paragraph({ heading: D.HeadingLevel["HEADING_" + tag[1]], children: wordRuns(D, el) })); continue; }
+    if (tag === "P") {
+      const imgs = [...el.querySelectorAll("img")].filter((im) => !wordSkip(im));
+      const runs = wordRuns(D, el);
+      if (runs.length && el.textContent.trim()) out.push(new D.Paragraph({ ...quote, spacing: { after: 120 }, children: runs }));
+      for (const im of imgs) { try { out.push(...(await wordImgEl(D, im))); } catch {} }
+      continue;
+    }
+    if (tag === "UL" || tag === "OL") { out.push(...(await wordList(D, el, 0, ctx))); continue; }
+    if (tag === "TABLE") { out.push(wordTable(D, el), new D.Paragraph({ spacing: { after: 80 }, children: [] })); continue; }
+    if (tag === "PRE") {
+      const lines = (el.querySelector("code")?.textContent ?? el.textContent).replace(/\n$/, "").split("\n");
+      out.push(...lines.map((ln, i) => new D.Paragraph({ shading: { type: D.ShadingType.CLEAR, color: "auto", fill: "F5F5F3" }, spacing: { before: i ? 0 : 80, after: i === lines.length - 1 ? 160 : 0, line: 260 }, children: [new D.TextRun({ text: ln || " ", font: WORD_MONO, size: 18 })] })));
+      continue;
+    }
+    if (tag === "BLOCKQUOTE") { out.push(...(await wordBlocks(D, el, { ...ctx, quote: true }))); continue; }
+    if (tag === "HR") { out.push(new D.Paragraph({ border: { bottom: { style: D.BorderStyle.SINGLE, size: 6, color: "CCCCCC", space: 1 } }, children: [] })); continue; }
+    if (el.classList.contains("mermaid")) {
+      try { const p = await svgToPng(await mermaidExportSvg(el.dataset.src)); out.push(...(await wordImage(D, p.blob, p.w, p.h))); }
+      catch { out.push(new D.Paragraph({ children: [new D.TextRun({ text: el.dataset.src || "", font: WORD_MONO, size: 18 })] })); }
+      continue;
+    }
+    if (el.classList.contains("cmap-box")) {   // 地図は画面に出ている形を画像に（chat-map.js）
+      try { const p = await cmapSnapshot(el); if (p) out.push(...(await wordImage(D, p.blob, p.w, p.h, "", p.type))); } catch {}
+      continue;
+    }
+    if (el.classList.contains("md-embed")) { out.push(...(await wordEmbed(D, el))); continue; }
+    if (el.classList.contains("md-cw") && el.querySelector("iframe.cw-frame")) {   // AI が作った画面（docs-widgets.js）は Word に入らない
+      out.push(new D.Paragraph({ children: [new D.TextRun({ text: tr("（動く画面。HTML か PDF で見られます）"), italics: true, color: "777777" })] }));
+      continue;
+    }
+    if (tag === "IMG" || el.classList.contains("md-img")) { const im = tag === "IMG" ? el : el.querySelector("img"); if (im) { try { out.push(...(await wordImgEl(D, im))); } catch {} } continue; }
+    if (tag === "DETAILS") { const sm = el.querySelector("summary"); if (sm) out.push(new D.Paragraph({ children: wordRuns(D, sm, { bold: true }) })); out.push(...(await wordBlocks(D, el, ctx))); continue; }
+    if (tag === "SUMMARY") continue;
+    if (el.children.length) out.push(...(await wordBlocks(D, el, ctx)));   // div などは中をたどる
+    else if (el.textContent.trim()) out.push(new D.Paragraph({ ...quote, children: wordRuns(D, el) }));
+  }
+  return out;
+}
+
+async function wordList(D, list, level, ctx) {
+  const out = [], ordered = list.tagName === "OL";
+  const inst = ordered ? (WORD.olInst = (WORD.olInst || 0) + 1) : 0;
+  for (const li of list.children) {
+    if (li.tagName !== "LI" || wordSkip(li)) continue;
+    const inline = li.cloneNode(true); inline.querySelectorAll("ul,ol").forEach((x) => x.remove());
+    // li の中が <p> で包まれているとき（項目の間に空行がある Markdown）も、中の文字をそのまま使う
+    out.push(new D.Paragraph({ ...(ordered ? { numbering: { reference: "ol", level: Math.min(level, 8), instance: inst } } : { bullet: { level: Math.min(level, 8) } }), spacing: { after: 60 }, children: wordRuns(D, inline) }));
+    for (const sub of li.children) if (sub.tagName === "UL" || sub.tagName === "OL") out.push(...(await wordList(D, sub, level + 1, ctx)));
+  }
+  return out;
+}
+
+const WORD_PAGE_W = 11906 - 1134 * 2;   // A4 の本文の幅（twip）
+
+function wordTable(D, t) {
+  const border = { style: D.BorderStyle.SINGLE, size: 4, color: "D9D9D6" };
+  const trs = [...t.querySelectorAll("tr")];
+  // 列の幅: 画面での幅の比で本文の幅を分ける（Word 以外〔Pages・Google ドキュメント〕でも表が本文の幅いっぱいになる）
+  const first = trs[0] ? [...trs[0].children] : [], tot = first.reduce((a, c) => a + (c.getBoundingClientRect().width || 1), 0) || 1;
+  // 細すぎる列は 1000 twip（約 1.8cm）まで広げ、合計を本文の幅にそろえる（「項目」が1文字ずつ折り返さないように）
+  const raw = first.map((c) => Math.max(1000, WORD_PAGE_W * (c.getBoundingClientRect().width || 1) / tot)), sum = raw.reduce((a, b) => a + b, 0) || 1;
+  const cols = raw.map((w) => Math.round(w * WORD_PAGE_W / sum));
+  const rows = trs.map((tr0) => {
+    const head = !!tr0.closest("thead") || [...tr0.children].every((c) => c.tagName === "TH");
+    return new D.TableRow({ tableHeader: head, children: [...tr0.children].map((c, i) => new D.TableCell({
+      width: cols[i] ? { size: cols[i], type: D.WidthType.DXA } : undefined,
+      shading: head ? { type: D.ShadingType.CLEAR, color: "auto", fill: "F2F2F0" } : undefined,
+      margins: { top: 60, bottom: 60, left: 100, right: 100 },
+      borders: { top: border, bottom: border, left: border, right: border },
+      children: [new D.Paragraph({ children: wordRuns(D, c, head ? { bold: true } : {}) })],
+    })) });
+  });
+  return new D.Table({ width: { size: WORD_PAGE_W, type: D.WidthType.DXA }, columnWidths: cols.length ? cols : undefined, rows });
+}
+
+async function docWord(overwrite = false) {
+  const src = drawer.querySelector(".md-body"), path = DOCS.cur?.path; if (!src || !path) { toast(tr("資料を読み込み中です"), "warn"); return; }
+  if (WORD.busy) return; WORD.busy = true; WORD.olInst = 0;
+  const btn = drawer.querySelector("[data-doc-word]"); if (btn) { btn.disabled = true; btn.innerHTML = tr("{0}作っています…", { 0: I.down }); }
+  try {
+    const D = await loadDocx(), F = wordFont();
+    const children = await wordBlocks(D, src);
+    const title = (src.querySelector("h1")?.textContent || path.split("/").pop().replace(/\.md$/i, "")).trim();
+    const doc = new D.Document({
+      title, creator: "DayShirube",
+      styles: {
+        default: { document: { run: { font: F, size: 21 }, paragraph: { spacing: { line: 320 } } },
+          heading1: { run: { font: F, size: 36, bold: true, color: "1A1A1A" }, paragraph: { spacing: { before: 240, after: 160 } } },
+          heading2: { run: { font: F, size: 28, bold: true, color: "1A1A1A" }, paragraph: { spacing: { before: 320, after: 120 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: "DDDDDD", space: 4 } } } },
+          heading3: { run: { font: F, size: 24, bold: true, color: "1A1A1A" }, paragraph: { spacing: { before: 240, after: 80 } } } },
+      },
+      numbering: { config: [{ reference: "ol", levels: Array.from({ length: 9 }, (_, i) => ({ level: i, format: [D.LevelFormat.DECIMAL, D.LevelFormat.LOWER_LETTER, D.LevelFormat.LOWER_ROMAN][i % 3], text: `%${i + 1}.`, alignment: D.AlignmentType.START, style: { paragraph: { indent: { left: 420 * (i + 1), hanging: 300 } } } })) }] },
+      sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, children }],
+    });
+    const blob = await D.Packer.toBlob(doc);
+    const data = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+    const r = await api("/api/md", { action: "word", path, data, overwrite });
+    if (r.exists) {
+      WORD.busy = false;
+      if (await askOk(tr("同じ名前の Word があります。上書きしますか？\n{0}", { 0: r.path }))) return docWord(true);
+      return;
+    }
+    const name = r.path.split("/").pop();
+    await docsCheck({ self: true });
+    toast(r.downloads ? tr("Word を「ダウンロード」に保存しました（{0}。資料庫には書きません）", { 0: name }) : tr("Word を保存しました（同じフォルダの {0}）", { 0: name }), "ok", r.downloads ? null : { label: tr("開く"), run: () => openDoc(r.path) });
+  } catch (e) { toast(tr("Word を作れませんでした: {0}", { 0: e.message }), "err"); }
+  finally { WORD.busy = false; const b = drawer.querySelector("[data-doc-word]"); if (b) { b.disabled = false; b.innerHTML = `${I.down}Word`; } }
+}

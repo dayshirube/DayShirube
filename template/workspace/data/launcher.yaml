@@ -1,0 +1,21 @@
+# ランチャー（画面の「ランチャー」のボタン）。ここに書いたものだけが起動できる（画面からは id だけを送る）。
+# 追加・変更は Claude に「ランチャーに〇〇を追加」と頼む。起動は tools/tasks.py serve 経由（http://localhost:8765）のみ。
+#
+# kind:
+#   url   Web サイトを Chrome で開く（target=URL。profile=Chrome のプロファイル名、任意。Mac は Chrome が無ければ既定のブラウザ）
+#   app   アプリを起動（Windows: target=スタートメニューの AppID。確認: powershell.exe -Command Get-StartApps／Mac: target=.app のパスか、mac: にアプリ名）
+#   open  フォルダ・ファイルを既定のアプリで開く（target=この PC のパス。WSL は Linux パス）
+#   exe   exe を直接起動（Windows・WSL だけ。target=exe の Linux パス、args=引数のリスト）
+# version: 版の取り方（省略可）。appx は AppID（! を含むもの）から自動。apppath:EXE名 / file:Linuxパス / false（取らない）
+# projects: 使う大枠の id のリスト（省略すると「共通」）。画面の「プロジェクト別」で、その大枠の下に出る
+# icon: chat / mail / globe / ticket / note / code / book / folder / file / sheet / link（本物のアイコンが取れないときの代わり。本物は tasks.py icons でワークスペースの .bridge/icons/ に取得）
+settings:   # chrome_path は Windows・WSL のときだけ使う（Mac は /Applications の Chrome）
+  chrome_path: /mnt/c/Program Files/Google/Chrome/Application/chrome.exe
+# sets: まとめて開くセット（画面の「ホーム」）。items は上の id の並び、hours に今が入ると先頭に出る（省略可）。無ければグループをセットにする
+#   - {name: 始業, items: [auto-outlook, auto-teams], hours: "08:30-10:00"}   # 自動で並ぶアプリは auto-<名前>
+# この PC に入っている仕事のアプリ（Teams・Outlook・Slack・Zoom・Notion など）は、書かなくても画面に自動で並ぶ。
+# ここには、自動で出ないもの（社内の Web サイト・フォルダ・決まった使い方のアプリ）を書く。例:
+#   - name: 業務ツール
+#     items:
+#       - {id: portal, title: 社内ポータル, kind: url, target: "https://portal.example.com", icon: globe}
+groups: []

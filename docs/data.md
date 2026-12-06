@@ -1,0 +1,318 @@
+# データ構成
+
+> 最終更新: 2026-12-06
+> 変更履歴: 2026-12-06 メモの place（登録していない場所の作業メモ）を追記
+> 変更履歴: 2026-12-06 Windows の保管庫の暗号化と通知音の保存先を追記
+> 変更履歴: 2026-12-06 朝食・夕食の任意の目安をプロフィールに追加
+> 変更履歴: 2026-12-06 チャットの既定速度と非表示モデルの保存項目を追記
+> 変更履歴: 2026-12-05 パックの CHANGELOG.md と pack.yaml の sharing（派生の公開範囲）を追記
+> 変更履歴: 2026-12-05 値の派生の保存形式を追記
+> 変更履歴: 2026-12-05 取り込んだパックの配布元と着せ替えの元の参照を追記
+> 変更履歴: 2026-12-05 通知履歴の期限前の予告を追記
+> 変更履歴: 2026-12-05 通知履歴の AI の許可待ちと作業失敗を追記
+> 変更履歴: 2026-12-05 通知履歴の期限超過と催促候補を追記
+> 変更履歴: 2026-12-05 自分用コード派生の控えと PC ごとの作成記録を追記
+> 変更履歴: 2026-12-05 着せ替えの派生元（based_on）と変更した値の保存先を追記
+> 変更履歴: 2026-12-05 チャットの自動引き継ぎの選択肢を更新
+> 変更履歴: 2026-12-05 新しい会話の許可（preferences.chat_mode）を追記
+> 変更履歴: 2026-12-05 チャットの既定値と同時実行数（chat_defaults）を追記
+> 変更履歴: 2026-12-05 表示設定の明るさ（theme）と文字の大きさ（text_size）を追記
+> 変更履歴: 2026-12-05 メモの版の履歴（data/memos/history/）とコメント（data/memos/comments/）を追記
+> 変更履歴: 2026-12-05 メモのテンプレート（data/memos/templates/）を追記
+> 変更履歴: 2026-12-05 メモの親ページ（parent）と [[リンク]] を追記
+> 変更履歴: 2026-12-05 メモの情報パネル・展開・目次の書き方を追記
+> 変更履歴: 2026-12-05 メモの表の列幅（区切り行の - の数）を追記
+> 変更履歴: 2026-12-05 macOS の通知音の保存項目を追記
+> 変更履歴: 2026-12-04 チャットの返答完了通知の設定を追記
+> 変更履歴: 2026-12-03 チケット管理の起票先・番号・書式を汎用化
+> 変更履歴: [CHANGELOG.md](../CHANGELOG.md)
+
+## 要約
+
+開発者プロフィール（名前・開発者 ID・ひとこと・リンク・256／128／64px のアイコン）は `data/developer_profiles/` に保存します。ワークスペース内で接続先と利用者ごとに分け、未接続時はローカル用を使います。
+
+スマホ版の下タブの選択と並び順は、そのブラウザの localStorage に接続先のパスごとに保存します。パック内で入力した記録は、PC 版と同じ `data/pack-store/` に保存します。
+
+| 項目 | 内容 |
+|---|---|
+| 何か | ワークスペースの `data/` を中心に、どこに何があるか・タスクが持つ項目・Claude に読ませる仕組み |
+| 対象 | Bridge を使う人。データや仕組みを変える開発者 |
+| 結論 | **状態の正は `data/` です。** 会話の記憶ではなくファイルを読み直すので、セッションを変えても同じ動きになります。手で直さずに Claude に頼み、生成物は触りません |
+
+- Claude 向けの書き方の決まり（YAML の書式・ID の付け方など）は [rules/BRIDGE.md](../rules/BRIDGE.md) にあります。
+
+## セッションを変えても同じ動きになる仕組み
+
+理由: Claude は会話をまたいで記憶を持たないため、ルールと状態をファイルに置いています。
+
+| 仕組み | 置き場所 | 役割 | 読み込み |
+|---|---|---|---|
+| CLAUDE.md・共通ルール | ワークスペースの `CLAUDE.md`（自分のルール）と `.claude/rules/bridge.md`（本体の `rules/BRIDGE.md` へのリンク） | 基本ルールと、4つの層（記録・頭脳・窓・外）ごとのデータ構成・書き方・回し方 | 起動時に自動 |
+| 入口の資料 | ワークスペースの `README.md`・`CHANGELOG.md`・`STATUS.yaml`・`AGENTS.md` | ワークスペースの説明・ルールや構成の変更履歴・今の状況・Codex など向けの入口（作業フォルダの入口と同じ型。資料の画面の「このワークスペース」から開ける） | 必要なとき |
+| スキル（スラッシュコマンド） | 本体の `skills/`（ワークスペースの `.claude/skills/` からリンク） | 朝・終業時・会議・文面・チケット管理・メモ・週報・学習などの手順 | 起動時に自動（呼ばれたら本文を読む） |
+| データ | `data/` | タスク・会議・日報 | 手順の中で毎回読む |
+| ツール | `tools/tasks.py` | 期限・空き時間の計算、整合性チェック、Webアプリ用データの生成 | 手順の中で実行 |
+| フック | `.claude/settings.json` ＋ `tools/hooks/` | 編集後の自動チェック、セッション開始時の今日の状況の受け渡しなど（下の「フック」） | 【自動】 |
+
+## ファイルの一覧
+
+### Claude に頼んで直すもの
+
+| パス | 内容 |
+|---|---|
+| `data/profile.yaml` | 勤務時間・昼休み（曜日別の上書き `lunch_by_weekday` あり）・朝食・夕食の目安（`breakfast`・`dinner`。各 `start`・`end` を `HH:MM` で指定し、目安が無ければ `null`）・出社日・固定会議・祝日・単発の予定や半休（`schedule_exceptions`）・通知・バックアップ・対応タスクへの作業ログの自動記録（`preferences.auto_worklog`）・パックを入れたら AI が使い始めを手伝うか（`preferences.pack_welcome`。既定はオン）・チャットの依頼に合うスキルの自動の選択（`preferences.skill_pick`。選んだ記録は `.bridge/skill_picks.jsonl`）・スキルの気づき記録と改善案の自動作成（`preferences.skill_grow`。既定はオフ）・そのうち小さな直しの自動採用（`preferences.skill_grow_auto_adopt`。既定はオフ。採用の記録は `.bridge/skill_auto_adopted.json`）・スマホから開く入口と DayShirube Cloud へのつなぎ（`preferences.remote`・`remote_cloud`）・資料を Word にするときの書体（`preferences.office_font`。既定は Yu Gothic）・Bridge AI を使うか（`bridge_ai: false` で OpenAI の API に送る機能を止める）・個人APIキーで使うこのPCの予算目安（`bridge_ai_quota` の `monthly_usd`・`extra_usd`・`extra_month`）の設定 |
+| `data/pack-store/travel-split/group-groups/<UUID>.json` | 「割り勘」で作ったグループごとのメンバー・支出・精算履歴。単独で追加しても「旅のしおり」の「割り勘グループ」から開いても同じファイルを読み書きする |
+| `data/pack-store/travel-planner/group-trips/<UUID>.json` | 旅のしおり1冊。旅程（終了時刻・前の予定からの移動）・スポットの住所と現地時間・予約の状態と番号・出発前の準備と持ち物・旅行中の実費・割り勘のメンバーと精算・表紙・旅費と採用レート・出典付きガイド・分類・振り返りを版付きで保存。為替の履歴キャッシュは `.bridge/travel-rates/<通貨>.json` |
+| `data/pack-store/travel-planner/group-ideas/<UUID>.json` | 旅先の候補。AI が調べた行き先の理由・季節・日数・1人の旅費の目安・見どころ・出典と、写真（縮小JPEG・撮影者・利用条件）を1件ずつ版付きで保存。一覧は写真を含まない |
+| `data/pack-store/travel-planner/group-album-<旅行UUID>/<写真UUID>.json` | 旅ごとのアルバム。縮小JPEG・サムネイル・撮影日と時刻・結びつけた旅程の予定（`item`）・場所・ひとことを1枚ずつ版付きで保存。旅行一覧では必要なカードの枚数とサムネイルを取得する |
+| `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。改善案はこの PC の `.bridge/skill_proposals/` に置く |
+| `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
+| `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。配下にタスク |
+| `data/folders.yaml` | 作業フォルダと資料庫の登録。資料庫は `role: 資料` で、大枠は任意。別の名前で管理する資料の分類は `within: docs` などで所属する共通フォルダを指定する。`exclude: [名前]` で一覧から外し、`allow: [名前]` で固定パスを配置の確認から外せる。`read_only: [相対パス]` で登録先の一部を資料ビューアから編集できないようにする |
+| `data/launcher.yaml` | ランチャーの登録（Web サイトは Chrome、アプリは Windows のスタートメニューの ID で起動。Mac は名前の合う .app）。`sets` でまとめて開くセットを作れる。登録した項目だけが起動できる |
+| `data/recurring.yaml` | 定常タスク（繰り返し）のルール（下の「定常タスク」） |
+| `data/attendance.json` | 勤怠パック。日ごとの打刻 `days`（`in`・`out`・休憩 `breaks: [{start, end}]`・場所 `place`（office・home・out・trip）と行き先 `placeNote`・メモ `note`）、在席の状態 `presence`（`status`: auto か手で選んだ状態・選んだ日 `date`・ひと言 `note`）、有給の付与 `grants`（付与日・日数。2年で失効）、休暇 `leaves`（種類・期間・時間休の時間・理由・状態 draft／requested／approved／rejected／cancelled）、設定（1日の勤務時間 `dayHours`・申請文の宛名 `approver`）。最初の打刻で作成し、パックを外しても保持する。 |
+| `data/english.json` | 英会話パック。設定（レベル・目標時間・興味）、終了した会話の全文と振り返り（使ってみた表現と使えたか・言い直しの種類・その会話で意識したこと）、表現帳と復習予定（会話で使えた回数）、動画と視聴状況を保存する。初回保存時に作成し、パックを外しても保持する。 |
+| `data/reading-log.json` | 読書記録パック。週の読書日数の目標と版（`revision`・目標の版 `goalRev`）、本ごとの書誌（書名・著者・ISBN・出版社・出版年・新聞などの書評の掲載）・状態・ページ・次に読む印・最後に変わった版 `rev`・読了日の履歴 `finishes`（再読ごとに足す。日付不明は null）・読書の回・抜き書き。各回に日付・到達ページ・読んだ分数・本人のメモ・次回のしおり、メモと抜き書きに振り返りの段階 `recall`（`step`・次の日 `due`・最後に答えた日 `last`。1→7→30→90日）を保存する。`afterword` は本人の本文・戻りたい場面・更新日。旧版の `finishedOn`・`reviewedOn` は読むときに今の形へ直す。最初の入力時に作成し、パックを外しても保持する。 |
+| `data/reading-log-covers.json` | 読書記録パックの表紙の画像（本の ID → data URL）。本探しで取り込んだ表紙か、本人が撮った写真を縮めたもの。 |
+| `data/jira.yaml` | 外部チケットとタスクの対応（下の「チケット管理」）。チケット管理パックを入れたときに雛形が入る（`packs/engineer/data/`） |
+| `data/ui.yaml` | ワークスペースごとの画面の設定。`language` は `ja`（既定）または `en`。表示、チャットの返答、音声認識の既定に使います。`nav_hidden` はサイドバーで隠す画面、`week_show_weekends` は週表示に土日を含める設定です（既定は `false`）。`nav_style` はサイドバーの表示で、`labels`（既定）か `icons`（アイコンのみ）です。`skin` は着せ替えのパックの id（空なら標準）、`accent` は差し色（`blue`・`indigo`・`violet`・`pink`・`red`・`orange`・`green`・`teal`・`graphite`。空なら着せ替えの色）です。`theme` は明るさ（`light`・`dark`。空なら OS に合わせる。PC の画面だけ）、`text_size` は文字の大きさ（`small`・`standard`（既定）・`large`・`xlarge`。PC・スマホ・パックの枠の中）です |
+| `data/packs.yaml` | 直接追加した標準パック・機能（`installed_official`）と手元のパック（`enabled`）、持ったまま止めている標準パック（`paused`）。アンインストールした自作のパックは `packs/_uninstalled/` に移る。旧形式の `disabled` も読める。`welcome` は導入ごとの識別子と、本人が「準備済み」にした記録。案内の会話は同じワークスペースの `data/chat_sessions.json` から照合する。[パックの使い方](packs.md) |
+| `packs/<id>/pack.yaml`・`theme.yaml` | 派生した着せ替えは `pack.yaml` の `based_on` に元の情報を、`theme.yaml` に形式の版と変更した値を保存します。適用するときは元の最新の値に重ねます。カタログから受け取ったパックは取得元の URL を `source_catalog` に記録します。派生がカタログのパックを元にしている場合は `based_on.catalog` と元の ID で照合します。切り離すと現在の色と形を `theme.yaml` に保存し、`based_on` を外します。 |
+| `packs/<id>/CHANGELOG.md`・`pack.yaml` の `sharing` | 版の履歴は `## 版 — YYYY-MM-DD` と箇条書きで新しい順に書きます（パックの説明の「版の履歴」）。`sharing` は派生の公開範囲で、`open`（改造して公開してよい）か `personal`（自分用の改造まで）。書いていなければ公式は `open`、それ以外は `personal`。置き場の `catalog.json` の各パックにも `history`・`sharing`・`based_on`・`kind` を載せられます。 |
+| `packs/<id>/pack.yaml`・`overrides.yaml` | 公式パックの値の派生は `kind: customization` と `based_on` で元を指定し、変更した文言・選択肢・表示と順番だけを保存します。使う派生の ID は `data/packs.yaml` の `enabled` に保存します。 |
+| `packs/<id>/.base/`・`.prev/` | コード派生の3者マージの土台と、更新前の派生一式。利用データは元のパックと共有します。 |
+| `data/packs.yaml` の `forks` と `.bridge/code-forks/` | コード派生を作成した記録と、同期されない PC ごとの控え。両方が一致した派生をその PC で有効にできます。 |
+| `data/pack-reports/<id>.json` | この端末でパック画面に関連付けた HTML 資料。ルート名ごとに資料の相対パスと切り替えの表示名を指定する（[パックの窓口](packs.md)）。 |
+| `data/document-organizer/<提案ID>.json` | 資料整理の対象、原本のハッシュ、変更箇所、理由、出典と本人の決定。本文診断（`editorial`）は観点・見出し・該当行またはページ・原文と改善案・矛盾の照合箇所を保持します。同じ版の別々の一節を個別に適用・復元でき、中断した操作も再開できます。 |
+| `data/document-organizer/selections/<選択ID>.json` | 構成案を依頼した作業フォルダと、選んだ相対パスごとの SHA-256。構成案は選択 ID と参照確認の結果（パス・行・理由）を提案に保存します。 |
+| `data/pack-store/security-watch.json` | セキュリティ確認の対象台帳、監視する部品・固定版・間隔、告知の深刻度と分類、指摘・対応履歴、基本点検、対象別の直近10回の照会・取込記録。ローカルコード点検はルール・相対位置を保存する |
+| `data/pack-store/career.json` | キャリアパックの経歴・会社・強み・役割・ロードマップ。経験の `score` は当時の意欲（1〜5の0.5刻みの数値、未入力は `null` または省略）、`reason` は本人の理由。自分のキャリアの四象限は任意の `personalSwot`、役割別の四象限は各 `targets` の `s/w/o/t` に保存する。 |
+| ↳ `companies[]` | 会社名と魅力・疑問に加え、採用区分 `track`、募集職種 `position`、求人票 `url`、条件 `conditions`、選考状況 `stage`、次の予定 `nextAction` と期日 `due` を任意で保存する。以前の会社メモは採用区分「未定」・選考状況「企業研究」で表示する。 |
+| `data/pack-store/security-watch/group-osv-watch/<登録ID>.json` | 編集サーバーが受信したOSVの公開情報と、前回の成否・最終成功・次回取得。画面が開くまで未反映の指摘を保持する |
+| `data/pack-store/<id>/group-<group>/<key>.json` | グループごとの個別記録。チーム運営では新規の議論1テーマに1ファイルを使い、日付付きの追記・カード・資料・図を保存する |
+| `data/pack-store/body-make/group-days/YYYY-MM-DD.json` | ボディメイクの1日分の計測。体重・体組成計の体脂肪率・部位の周囲長と厚み・身長・任意の推定式・メモをその日の値として保存する。RFMと体型モデルは表示時に計算する。 |
+| `data/pack-store/meal-kitchen.json` と `meal-kitchen/group-entries/`・`group-storage-photos/` | 食品ごとの購入日・表示期限・置き場所と段、間取り上の収納の位置、確認済みの候補ID。名前だけの旧在庫も読める。`entries` は食事・レシピ・写真からの候補、`storage-photos` は本人が登録した間取りや収納の参考写真。食事の合計には確定した記録と食べた人分を使う |
+| `data/pack-store/<id>.json` | パックごとの記録。画面から更新前の値を添えて保存すると、先に別の画面が書いた変更を保護できる（[パックの窓口](packs.md)）。チーム運営の議論ボードはチームごとに画像・出典、静的な図、カード間の接続と自由配置の手描き線を保存する |
+| `data/wardrobe/wardrobe.private.json` と `media/*.private.jpg` | ワードローブの服・コーデ・全身写真の向きと、縮小した写真。台帳の版で同時編集を検出する。端末内で保管し、自動 Git 同期からは除外する。 |
+| `data/local.yaml` | その PC だけの設定（Git に入れない・PC 間の同期で送らない）。`paths: [{from, to}]` で、同期したデータのパスをその PC の場所に読み替える。`skip: [gcal_memo, gcal_push, recurring]` で、その PC では止める自動の処理（[commands.md](commands.md) の「PC 間の同期」） |
+
+チャットの完了通知は `data/profile.yaml` の `preferences.notify_chat` で切り替えます。既定はオフです。通知音は `preferences.notify_sound` で切り替えます。既定はオンです。
+macOS で選んだ通知音の名前は `preferences.notify_sound_name` に保存します。未設定の場合や、保存した音がその Mac にない場合は Glass を使います。
+Windows で選んだ通知音の名前は `preferences.notify_sound_windows` に保存します。既定は Windows 標準の通知音（Default）です。
+
+### Claude が書くもの
+
+| パス | 内容 |
+|---|---|
+| `data/daily/YYYY-MM-DD.md` | その日のゴール・時間割・棚卸。`/review` が翌営業日の分を作る |
+| `data/weekly/YYYY-MM-DD.md` | 週報（締め日の日付。締め日は `profile.yaml` の `week_end`（mon〜sun。既定は thu＝金〜木の1週間））。数字・完了・進行中・待ち・次の期限は `tasks.py weekly` が自動で書き、KPT（Keep・Problem・Try）と前回の Try の結果は `/weekly` で本人と書く |
+| `data/memos/YYYY-MM-DD_HHMM.md` | 画面のメモ帳のメモ（先頭にタイトル（任意）・書いた時間帯＝会議・作業の枠と、未整理/整理済み）。会議メモは `/memo` で議事録にして、大枠の作業フォルダの `minutes/` に書き出す。ふつうのメモは `/memo` でタスクに振り分け、作ったタスクの ID を `tasks` に残す（メモは受け口。原文は残す）。front matter に `place`（フォルダのパス）があるメモは、登録していない場所での作業メモ（`tasks.py place-log` が1場所1つ作り、1行ずつ足す。タイトルは「📍 〈フォルダ名〉 の作業メモ」）。貼った画像は `data/memos/img/`（本文では `![キャプション](/api/memo-img/<名前>?w=<幅%>)` と、すぐ下の行の `*キャプション*`）。表の列幅は区切り行の `-` の数の比（`| --- | --------- |` で 1:3。全部同じ数なら指定なし）。情報パネルは `> [!NOTE]`（TIP・IMPORTANT・WARNING・CAUTION も）、展開は `> [!EXPAND]- タイトル`、目次は `[TOC]` だけの行。front matter の `parent` は親ページのメモの id（ページの階層）。本文の `[[タイトル]]`（`[[タイトル|見せる文字]]`）はほかのメモへのリンク、`@名前` は `people.yaml` のメンバー、タスク ID は画面で状態つきの印になる |
+| `data/memos/history/<メモの id>/<YYYY-MM-DD_HHMMSS>.md` | メモの版の履歴（保存した本文。front matter に `title`・`saved`・保存ボタンで閉じた版は `sealed`）。自動保存は 10 分以内なら同じ版にまとめる。1つのメモで 50 版まで。メモを消すと一緒に消える |
+| `data/memos/comments/<メモの id>.yaml` | メモへのコメント（`id`・`at`・`by`・`text`、本文の文字へのコメントは `quote`、`resolved`、返信は `replies`） |
+| `data/memos/templates/<名前>.md` | メモ帳の自分のテンプレート（新しいページで選ぶ。中身は本文の Markdown だけ）。画面の「テンプレートに保存」で作る |
+| `minutes/.trash/` | 議事録のゴミ箱。作業フォルダまたはワークスペースの `minutes/` から画面で移した Markdown を保持する。同じ名前のファイルがあれば連番を付ける |
+| `data/bots/<id>.yaml` | AI bot の定義（1体1枚）。名前・役割（`role`）・きっかけの時刻（`when`）・1日の上限・Claude のモデル・会話に使う AI（`chat_agent`、省略時は Claude）・オンオフ（`enabled`）。結果と案は `.bridge/bots/`（`docs/bots.md`） |
+| `diagram-assets/` | draw.io の図の素材庫（ロゴ・アイコンの SVG・PNG。サブフォルダがまとまり）。エディタの左の一覧「自分の素材」と、AI が書く図の `image=asset:<名前>` に使う。作業フォルダの `diagram-assets/` にも置ける（そちらが先）。`tools/drawio.py` |
+| `data/harness.yaml` | 自分用のハーネス（AI に守らせる約束）の追加・取りやめ。`protect`（触らせないファイル）・`after_edit`（書き換えたら走らせるコマンド）・`on_start`・`on_done`・`never`（文で頼む約束）・`disable`（既定をやめる）。共通の既定は本体の `rules/harness.yaml`。直したら `tasks.py harness build` で各 AI へ配る（`docs/harness.md`） |
+
+### 本人だけが触るもの（Claude には読ませない・Git に入れない）
+
+| パス | 内容 |
+|---|---|
+| `data/launcher.private.yaml` | ランチャーの「自分用」。画面の編集モードで作る |
+| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには `🔒名前` だけが残る。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`） |
+
+AI・AI ＋ Cloud の契約付与分と単発購入分は Cloud の Azure Table `Subscriptions` に利用者ID単位で保存します。契約期間、残高、利用予約、入金ごとの記録を持ちます。PC は `/me` から現在の残高を読み取ります。
+
+招待βの試用枠は、Cloud の Azure Table `AiTrialUsage` に利用者ID単位で記録します。PCを増やしても残枠と期限は共通です。要求ごとに予約額と状態を保存し、完了時に用途ごとの回数・入出力トークン・推定原価を更新します。
+
+DayShirube Cloud の PC 用の鍵は、秘密の保管庫の `dayshirube-cloud` に入口の URL、PC の識別子、有効期限と一緒に保管します。クラウド入口のテーブルには利用者名・識別子・期限があり、クラウド入口での取り消しはその登録を削除します。
+
+dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存します。ログイン中の履歴はアカウント単位で、退会時に削除します。ゲストの履歴はブラウザの Cookie または本人が保管した引き継ぎコードで開けます。
+
+### 生成物（手で編集しない・Git 管理外）
+
+| パス | 内容 |
+|---|---|
+| `.bridge/data.js` | Webアプリ用データ。`tasks.py html` で作り直す |
+| `.bridge/icons/` | ランチャーのアイコン（アプリは Windows のシェル・Mac の .app から、Web サイトは favicon）。`tasks.py icons`（全部取り直しは `--force`） |
+| `.bridge/installed_apps.json`（Windows/WSL）、`.bridge/installed_apps_macos.json`（macOS） | 画面の「アプリ」の一覧、前回からの変化、確認済みの記録。`python3 tools/installed_apps.py <ワークスペース>` でも取り直せる |
+| `.bridge/code-notes/` | 資料の画面の「AI で説明を作る」の結果 |
+| `.bridge/notifications.sqlite3` | 会議、タスクの期限前・期限当日・期限超過・催促候補、AI の許可待ち・作業完了・作業失敗と既読状態を、この PC のワークスペースに30日間保存する。許可待ちの表示は現在のジョブの状態に従う。期限の通知は種類・タスク・期限日の組み合わせで記録する。催促候補はタスクと待ち始めた日または最後に催促した日の組み合わせで記録する |
+| `.bridge/chat_requests.sqlite3` | チャットと AI bot の間の依頼、進捗、結果。分担した依頼の組と自動再開の状態、チャットから頼んで作った子の会話（`child_session`）も保存する。再試行では新しい子が進捗を返し、過去の試行も一覧で親の下に残る。サーバーを起動し直しても残る。この PC のワークスペース内に保存する |
+| `.bridge/session_reviews.sqlite3` | 「AI管制塔」を使っている間に完了した依頼と返事、到着時刻と確認順。同じ会話に新しい返事が届くと古い未確認の返事は確認済みにし、件数（`earlier`）を新しい返事に引き継ぐ。普段のチャット（スマホも）で読んだ・続けて送った会話の返事も確認済みにする。確認・返信後はその往復の本文を消し、処理済みの印と会話の最初の依頼の抜粋を保持する。返事の種類（質問・失敗・報告）と、会話とタスクのひも付け（`session_tasks`。空は本人が外した印）と、実行枠が空くのを待つ予約（`queued`。送る内容と、始められなかった理由）も持つ。往復ごとに変えたファイル・行数・テストの成否（`work`。会話の出来事から作り、確認後に消す）も残す。本人が「この会話は終わり」にした会話と時刻（`closed_sessions`。その後に始めた依頼の返事が届くと外す）も持つ |
+| `.bridge/claude-accounts.json`・`.bridge/codex-accounts.json`・`.bridge/antigravity-accounts.json` | この PC の AI 接続一覧。認証情報はワークスペース外に置く。Antigravity の一覧には接続 ID・名前・Google Cloud プロジェクト ID を保存し、ADC は `~/.local/share/bridge/antigravity-accounts/<ID>/` に置く |
+| `.bridge/google-calendar/credentials.json` | Google カレンダー用の非公開の認証ファイル。 `accounts` に `client_id`・`client_secret`・`refresh_token` を持つアカウントを並べる。フォルダは本人専用とし、Git の管理外に置く |
+| `.bridge/gcal_push_state.json` | Google カレンダーへ最後に書き出した時間割の印（日ごと。変わった日だけ書き出すため） |
+| `.bridge/google-calendar/links.json` | Google カレンダーの予定と Bridge のノート・資料の紐づけ。ワークスペースのローカルファイル |
+| `data/chat_logs/` | Claude 以外の AI（Codex など）の会話の記録。ツールが返した画像、本人がチャットに貼った画像、AI の返事に貼られた一時フォルダの画像の控えは `images/` に保存し、会話の再表示に使う。チャット・AI bot に添付したファイル（Word・PDF など）は `files/<日付-ハッシュ>/` に置き、Office は文字だけ取り出した `<名前>.txt` も並べる（`tools/chat_files.py`）。Codex の会話で直したファイルの「会話の前の中身」と1回ごとの前後は `edits/<会話>.json`（カードの「± 差分」） |
+| `data/chat_sessions.json` / `data/claude_limits.json` | チャットの会話一覧（初回の命名待ちは `awaiting_title`、自動生成した会話名は `title`、手で保存した会話名は `custom_title`。AI を切り替えた会話は、最初のセッションの行の `segments` に区間と引き継ぎメモを記録。利用上限で自動で切り替わった区間は `reason: claude_usage_limit` を持つ）／最後に見えた使用量の上限（5時間・7日） |
+| `data/claude_cache.json` | AI エージェントタブの会話ログ集計のキャッシュ（ファイルの更新時刻ごと）。`tasks.py claude` で確認 |
+| `.bridge/launcher_auto.json` | ランチャーに自動で並ぶアプリのうち、出さないことにしたもの（`hidden`） |
+| `.bridge/launcher_usage.json` | ランチャーの項目を使った回数と最後に使った日時（ホームの並び順・「さっき使った」） |
+| `data/versions.json` | ランチャーのアプリのバージョンのキャッシュ（取得日時つき）。`tasks.py versions` でも取り直せる |
+
+新しい会話の許可は `data/profile.yaml` の `preferences.chat_mode` で設定します（`safe`＝データの変更は確認・`auto`＝おまかせ）。未設定時と新規ワークスペースの既定は `safe` です。会話の中で変えた許可は、その会話だけに効きます。
+
+「設定 → AI」のチャット設定は `data/profile.yaml` の `chat_defaults.<AI ID>` に保存します。`model` と `effort` の空欄は自動選択です。`mode` は PC のチャットの許可で、空欄は `preferences.chat_mode` に従います。Codex の「確認なし（作業範囲内）」は `no-confirm`、Claude Code の「おまかせ（確認が必要な操作は自動で拒否）」は `auto-deny` です。`max_running` は AI ごとに1〜8件で、未設定時は4件です。`speed` は Claude Code・Codex・Cloud 経由の DayShirube AI の既定値（`default`＝標準、`fast`＝高速）で、未設定時は標準です。`hidden_models` はチャットの候補から外すモデル ID の一覧です。
+
+チャットの自動引き継ぎは `data/profile.yaml` の `preferences` に保存します。Claude の上限時は `chat_auto_handoff`（`"off"`、`"codex"`、`"antigravity"`）、Codex の上限時は `codex_auto_handoff`（`"off"`、`"claude"`、`"antigravity"`）です。いずれも既定は `"off"` です。以前の `chat_auto_handoff` の `true` は `"codex"`、`false` は `"off"` として読み込みます。
+
+### 自分で足すもの（本体を更新しても消えない）
+
+| パス | 内容 |
+|---|---|
+| `extensions/<id>/` | 自分の画面・API・見た目（[extensions.md](extensions.md)） |
+| `skills/<名前>/` | 自分だけのスキル。`.claude/skills/` にリンクされる。外から取り込んだもの（ワークスペースだけで使う）は `.source.json` に出どころと版 |
+| `skills-user/<名前>/` | 外から取り込んだ、どのフォルダの AI からも使うスキル。`~/.claude/skills/` と `~/.agents/skills/` にリンクされる（別の PC では `setup.py --link` が張り直す） |
+
+### 本体側
+
+| パス | 内容 |
+|---|---|
+| `app/` | Webアプリ本体。`index.html`・`styles.css`・`js/core/`（土台・API・ルーティング・拡張の口）・`js/views/`（今日・今週などの画面）・`js/features/`（チャット・ランチャー・資料などの機能）。分け方は [code-structure.md](code-structure.md) |
+| `tools/hooks/` | フックの本体（下の「フック」） |
+| `docs/folder-standard.md` | 作業フォルダの標準（入口・用途別の共通フォルダ・命名） |
+
+## フック
+
+Claude Code のフック（自動の仕掛け）です。`tools/hooks/` ＋ ワークスペースの `.claude/settings.json` にあります。止めるときは、settings.json の該当する行を消します。
+
+| いつ | 何をする |
+|---|---|
+| `data/` を編集した後 | `tasks.py check` で検査 |
+| 本人専用のファイルに触ろうとしたとき | `*.private.yaml`（自分用ランチャー・秘密の保管庫）を読むコマンド・検索、値を返す `/api/secrets` を呼ぶコマンド、`data/` ごとの `grep -r` を止める |
+| 3分以上かかった依頼が終わったとき | OS の通知（Windows・Mac） |
+| セッション開始時 | 今日の時間割・期限・待ちを読み込ませる。外へのバックアップの時期が来ていれば裏で写す |
+| 作業フォルダ（`folders.yaml` に登録）で会話を始めたとき | そのフォルダのタスク・今日の枠・作業ログの案内を渡す（`folder_brief.py`。`~/.claude/settings.json` に `/setup` が登録） |
+
+## 大枠（カテゴリ）
+
+- 大枠（プロジェクト）は `data/projects/<id>.yaml` に1つずつ置きます。
+- ID の接頭辞（例: `DEV`）・名前・作業フォルダ・報告先（`report_to`）・関わる人（`members`）を持ちます。
+- 仕事ではない大枠（プライベート・趣味など）には `area: personal` を付けます。「今日 → 自分時間」の「自分のタスク」と「次のイベント」に出ます（省略すると仕事の大枠）。
+- 追加は、Claude に「〇〇という大枠を追加して」と伝えます。ファイル作成・色の割り当て・ID 接頭辞の決定まで Claude が行います。
+
+## メンバー情報
+
+目的: 「誰に報告するか」「誰を催促するか」を、朝の計画と棚卸で自動で提案するためです。
+
+- `people.yaml` の冒頭に、自分（`me`: 名前・所属・役割）と拠点・組織（`orgs`）を書きます。
+- 追加・更新は「田中さんは△△担当の先輩」のように伝えます。
+- メンバー画面の「最後の接点」は、過去の会議・予定（題・`report_to`・`attendees` に名前があるもの）、タスクの log（名前・別名が出た行と、その人と一緒・待ち・提出のタスクの行）・待ち始め・催促・`last_contact` から出します。「次に会う」は 30 日先までの会議で、`report_to`・`attendees`（固定会議に書く）・題に名前があるものです。最後の接点から `profile.yaml` の `people_fade_days`（既定 365 日）たった人は薄く見せます。
+
+| 項目 | 意味 |
+|---|---|
+| `org` / `team` / `role` | 拠点 / 所属 / 役割 |
+| `relation` | 自分との関係（先輩・同期・報告先など） |
+| `circles` | 関わり（`work` 仕事 / `side` 副業 / `private` 私的。複数可）。メンバー画面の絞り込みに使う |
+| `last_contact` | 記録に残らない接点（電話・会食など）の日付。メンバー画面の「最後」に使う |
+| `handles` | 担当していること |
+| `report_for` | この人に報告・相談すること |
+| `notes` | 補足。不明点は **要確認** と書く |
+
+## タスクが持つ情報
+
+| 項目 | 意味 |
+|---|---|
+| `status` | todo（未着手）/ doing（進行中）/ waiting（待ち）/ done（完了）/ dropped（中止） |
+| `due` / `due_time` | 期限日 / 時刻（任意） |
+| `kind` | deadline（納期あり）/ long-term（長期）/ routine（定常） |
+| `requirements` | 要求・条件・完了条件 |
+| `people` | 一緒に作業する人 |
+| `links` | Confluence・ローカルファイル・OneNote・Teams のリンク |
+| `next_action` | 次にやる具体的な一手（15〜60分で着手できるもの） |
+| `waiting_for` | 待ちのとき、誰の何を待っているか |
+| `deliver_to` | 提出・共有する相手（`people.yaml` の name のリスト）。メンバー画面の「渡す」に出る |
+| `last_touched` | 最後に手を動かした日。5営業日空くと「放置気味」と出る |
+| `log` | 進捗の記録 |
+| `waiting_since` / `last_nudged` | 待ち始めた日 / 最後に催促した日（待ち日数・催促候補に使う。画面が自動で書く） |
+| `estimate_h` / `estimate_orig_h` | 残りの見積 / 当初見積（見積と実績の比較用） |
+| `inbox` | `true` なら未整理（画面のクイック追加のまま）。次の一手を決めると消える |
+| `resume_note` | 再開メモ。前回どこまでやったか・次に何を考えるか（長期タスク用。触った日の棚卸で更新） |
+| `milestones` | 途中の区切り `{date, title, done}`（長期タスク用） |
+| `parent` | 親タスクの ID（下の「親子タスク」） |
+| `start` / `assignee` / `category` / `milestone` | プロジェクト管理パック（`pm`）の項目。開始日・担当（1人）・カテゴリ・マイルストーンの名前。大枠ごとのマイルストーン・カテゴリと課題の型は `data/pm.yaml`。コメントは log に `[コメント] 名前: 本文`。Wiki は大枠の作業フォルダの `docs/wiki/*.md`（無ければワークスペースの `wiki/<大枠>/`） |
+| `depends_on` | プロジェクト管理パック（`pm`）で先に完了が必要な課題 ID のリスト。別の大枠の課題も指定できる。未登録の課題は空として扱う。自己参照・循環は登録時に拒否する |
+
+### 親子タスク
+
+大きいタスクは、親を1つ作り、子に `parent: <親のID>` を書いて分けます（例: 親 DEV-8「画面のテスト」、子 DEV-11〜15）。
+
+| 場所 | 表示 |
+|---|---|
+| 今日のフォーカスなどの一覧 | 親と子が両方あるときは、子を親の下にまとめる。親カードに「子 n/m 完了」の進捗バー |
+| 子だけが出るとき・ボード | カードの上に親へのリンク（押すと親を開く） |
+| タスクの詳細 | 親には子タスクの一覧と進捗、子には親へのリンク |
+| タイムライン・summary・TASKS.md | 「DEV-8 › DEV-13」「（親: …）」「（子 n/m 完了）」 |
+
+- 子が全部済んだら、親を完了にします。
+- 親の「放置気味」は、子を触った日も含めて判定します。
+
+### 長期・バックグラウンド
+
+理由: 期限が遠く優先度も高くない長期タスクが「今日のフォーカス」の上に並ぶと、毎日目に入って邪魔になるためです。かといって完全に隠すと、内容を忘れて再開がつらくなります。
+
+| 条件 | 表示 |
+|---|---|
+| `kind: long-term`、優先度が high でない、期限が10営業日より先、次のマイルストーンが5営業日より先 | 今日の画面の右下「長期・バックグラウンド」に1行で（残り営業日・次のマイルストーン・最後に触ってから何日） |
+| 期限が10営業日以内 / マイルストーンが5営業日以内 / 今日の時間割に入れた | 自動で「今日のフォーカス」に上がる |
+
+- 時間割には週1回30分を入れます（`/review` で、その週に触っていなければ）。
+- 1行を押すと詳細が開き、先頭に再開メモとマイルストーンが出ます。各フォルダの `TASKS.md` にも再開メモが載ります。
+
+## チケット管理
+
+外部のチケットの起票文・番号・進捗コメント・完了を手元のタスクと紐づけます。文面を用意し、起票や投稿は本人が普段使う場所で行います。
+
+```mermaid
+flowchart LR
+    A["&nbsp;Claude に頼む&nbsp;"] --> B["&nbsp;下書き&nbsp;"]
+    B --> C["&nbsp;コピーして起票&nbsp;"]
+    C --> D["&nbsp;番号を登録&nbsp;"]
+    D --> E["&nbsp;進捗コメント&nbsp;"]
+    E --> F["&nbsp;完了を記録&nbsp;"]
+```
+
+1. Claude に「DEV-4 をチケットにしたい」と頼むと、下書き（要約・背景/内容/成果物）を作ります。
+2. 画面でコピーして、普段使う場所でチケットを作ります。
+3. 「PROJ-123 で作った」と伝えて、番号を登録します。
+4. 進捗コメントを下書きし、投稿したら「投稿した」にします。
+5. 完了コメントを用意し、起票先でチケットを閉じてから完了を記録します。
+
+| 項目 | 内容 |
+|---|---|
+| データ | `data/jira.yaml`。タスク1つ = チケット1つ（`task` にタスクID）。1タスクで複数チケットが要るときは子タスクに分ける |
+| 状態 | `draft`（下書き・未発行）→ `open`（番号登録済み）→ `resolved`（完了済み） |
+| 説明欄 | 背景・内容・成果物の3つ。見出しは `settings.headings` で変更できます。書式は `settings.description_format` で `markdown`（新規の既定）または `jira_wiki` を指定します。チケットや起票先を設定済みの旧データは、書式を指定するまで Jira の Wiki 記法を使います。 |
+| 対象の大枠 | `jira.yaml` の `settings.projects`。ボードの「チケット」の「チケット未作成のタスク」に出ます。 |
+| 番号とリンク | `42` や `PROJ-123` などを登録できます。`settings.browse_url` に番号より前の URL を設定すると番号から起票先を開けます。GitHub Issues の例は `https://github.com/owner/repo/issues/` です。 |
+| 記録 | 下書き作成・番号登録・コメント投稿・完了はタスクのログに `[チケット] …` と残ります。 |
+| 要対応 | 未発行の下書き・未投稿のコメント・タスクは完了しているのに開いたままのチケット。ボードの「チケット」や「今日」、`summary` に出ます。 |
+
+- AI に頼むときは `/ticket` を使います。「DEV-4 のチケットの下書きを作って」「PROJ-123 で発行した」と伝えても操作できます。
+
+## 定常タスク（繰り返し）
+
+目的: 毎月・毎週のタスクを、その都度登録し忘れないようにするためです。
+
+| 項目 | 内容 |
+|---|---|
+| データ | `data/recurring.yaml`。1行 = 1つの繰り返し（大枠・タスク名・`monthly`＋`day` か `weekly`＋`weekday`・何営業日前に作るか `lead_days`・見積・次の一手・リンク） |
+| 動き | 期限の `lead_days` 営業日前になると、その回のタスクを自動で追加（`kind: routine`。log に `[定常] …`）。作った回は `last_generated` に残り、二重には作らない |
+| タイミング | 編集モードのサーバーが1日1回。手動は `python3 tools/tasks.py recur` |
+| 例 | 「毎月25日に月次レポート確認（7営業日前に作成）」 |
+
+- 追加・変更は、Claude に「毎週金曜に〇〇」「毎月10日に〇〇」のように伝えます。
+- 隔週は未対応です。
+
+## 作業フォルダとの行き来
+
+- 作業フォルダは `data/folders.yaml` に登録します。フォルダの型は [folder-standard.md](folder-standard.md) を見ます。
+- **フォルダ → タスク**: `scan` が更新ファイルを見つけ、`/review` で対応するタスクの進捗に反映します。
+- **タスク → フォルダ**: `sync` が各フォルダ直下に `TASKS.md`（そのフォルダの大枠のタスク・期限・次の一手）を書きます。
+  - 自動生成なので、手で編集しません。
+  - そのフォルダで Claude Code を起動しても、状況が分かります。
+- タスクの正はワークスペース側です。フォルダ側の `TODO.md` は、取り込んだらワークスペース側へ寄せ、二重管理にしません。
+- 作業フォルダが Git 管理下なら、`TASKS.md` を `.gitignore` に入れるかを決めます。

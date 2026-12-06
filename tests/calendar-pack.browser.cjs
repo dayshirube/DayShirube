@@ -1,0 +1,65 @@
+// 新規の試験用ワークスペースで実行する。カレンダーを入れ、最後に初期状態に戻す。
+const assert = require('node:assert/strict');
+const launchChromium = require('./browser-launch.cjs');
+
+(async () => {
+  const browser = await launchChromium();
+  try {
+    const origin = process.argv[4];
+    assert.ok(origin, '新規の試験用サーバーを指定する');
+    const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(origin);
+    const install = page.getByRole('button', { name: 'インストール' }).and(page.locator('[data-pack-install="calendar"]'));
+    await install.waitFor();
+    assert.deepEqual(await page.evaluate(() => D.packs.filter(p => p.enabled).map(p => p.id)), []);
+    assert.equal(await page.evaluate(() => typeof VIEWS.week), 'undefined');
+    const nav = page.locator('#nav a[data-route="calendar"]');
+    assert.ok(await nav.isHidden());
+    await install.click();
+    await page.getByRole('link', { name: 'カレンダーを開く' }).waitFor();
+    assert.deepEqual(await page.evaluate(() => D.packs.filter(p => p.enabled).map(p => p.id)), ['calendar']);
+    await page.mouse.move(5, 130);
+    await nav.click();
+    await page.locator('#view[data-route="week"] .week').waitFor();
+    await page.locator('[data-week="1"]').click();
+    await page.waitForFunction(() => state.weekOffset === 1);
+    await page.locator('[data-week="0"]').click();
+    const weekends = page.locator('[data-week-weekends]');
+    const before = await weekends.getAttribute('aria-pressed') === 'true';
+    await weekends.click();
+    await page.waitForFunction(before => D.ui.week_show_weekends !== before, before);
+    assert.equal(await page.locator('.day-col').count(), before ? 5 : 7);
+    await page.reload();
+    await page.locator('.day-col').first().waitFor();
+    assert.equal(await page.locator('.day-col').count(), before ? 5 : 7);
+    await weekends.click();
+    await page.waitForFunction(before => D.ui.week_show_weekends === before, before);
+
+    await page.getByRole('tab', { name: '月', exact: true }).click();
+    await page.locator('[data-month="1"]').click();
+    await page.waitForFunction(() => state.monthOffset === 1);
+    await page.locator('[data-month="0"]').click();
+    await page.locator('.cal-cell.today').click();
+    await page.locator('#drawer.open .d-title').waitFor();
+    await page.locator('#drawerClose').click();
+    await page.getByRole('tab', { name: '長期', exact: true }).click();
+    await page.locator('.gantt').waitFor();
+    await page.locator('[data-long="list"]').click();
+    await page.waitForFunction(() => state.longMode === 'list' && !document.querySelector('.gantt'));
+    await page.reload();
+    await page.locator('#view[data-route="long"] .gantt').waitFor();
+    assert.equal(await nav.getAttribute('href'), '#/long');
+    await page.goto(origin + '/#/packs?tab=installed');
+    await page.locator('[data-pack="calendar"]').click();
+    await page.waitForFunction(() => typeof VIEWS.week === 'undefined' && !D.packs.some(p => p.enabled));
+    assert.ok(await nav.isHidden());
+    await page.goto(origin + '/#/week');
+    await install.waitFor();
+    assert.deepEqual(errors, []);
+    console.log('初期画面・インストール・週/月/長期・日付詳細・設定の保持・削除 OK');
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

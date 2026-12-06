@@ -1,0 +1,10 @@
+id: body-make
+name: ボディメイク
+description: 2日分の採寸モデルを並べて回し、体型の変化を比較。体重の7日平均と体脂肪率を日々の記録から確認する。
+version: "1.2.0"
+icon: "M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4zM3.8 7.4l8.2 4.7 8.2-4.7M12 12.1v9.1"
+routes: [body-make]
+customize: {name: true, description: true}
+permissions: [records]
+scripts: [metrics.js, mesh.js, model.js, comparison.js, chart.js, editor.js, dashboard.js]
+styles: [body-make.css]

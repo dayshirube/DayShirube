@@ -1,0 +1,53 @@
+.rl-app .rl-activity { display: grid; gap: 16px; min-width: 0; }
+.rl-app .rl-ac-header, .rl-app .rl-ac-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rl-app .rl-ac-header h2, .rl-app .rl-ac-header h3 { margin: 0; font-size: calc(17px * var(--fs, 1)); color: var(--ink); font-weight: 670; letter-spacing: -.025em; }
+.rl-app .rl-ac-range, .rl-app .rl-ac-caption { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); line-height: 1.6; font-variant-numeric: tabular-nums; }
+.rl-app .rl-ac-range { margin: 3px 0 0; }
+.rl-app .rl-ac-nav { justify-content: start; gap: 5px; }
+.rl-app .rl-ac-nav .btn { padding: 5px 9px; }
+.rl-app .rl-ac-nav button:disabled { opacity: .45; cursor: default; }
+.rl-app .rl-ac-nav button span { font: calc(19px * var(--fs, 1))/1 sans-serif; }
+.rl-app .rl-ac-metrics { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 20px 0 32px; }
+.rl-app .rl-ac-metrics div { display: grid; align-content: start; gap: 4px; padding-inline: clamp(15px, 3vw, 42px); border-inline-start: 1px solid var(--line); }
+.rl-app .rl-ac-metrics div:first-child { padding-inline-start: 0; border: 0; }
+.rl-app .rl-ac-metrics dt { display: flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
+.rl-app .rl-ac-metrics dt svg { color: var(--rl-green); }
+.rl-app .rl-ac-metrics dd { margin: 0; font-size: clamp(18px, 2.4vw, 27px); line-height: 1.3; font-weight: 620; color: var(--ink); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.rl-app .rl-ac-plot { --rl-ac-height: clamp(95px, 13vw, 138px); display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 7px; }
+.rl-app .rl-ac-axis { position: relative; height: var(--rl-ac-height); font-size: calc(10px * var(--fs, 1)); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rl-app .rl-ac-axis span { position: absolute; inset-inline-end: 0; transform: translateY(-50%); }
+.rl-app .rl-ac-axis span:nth-child(2) { top: 42.857%; }
+.rl-app .rl-ac-axis span:last-child { top: 100%; }
+.rl-app .rl-ac-bars { isolation: isolate; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); position: relative; }
+.rl-app .rl-ac-bars::before { content: ""; z-index: -1; pointer-events: none; position: absolute; inset: 0 0 auto; height: var(--rl-ac-height); border-block: 1px solid var(--line); box-sizing: border-box; background: linear-gradient(to bottom, transparent calc(42.857% - .5px), var(--line) calc(42.857% - .5px), var(--line) calc(42.857% + .5px), transparent calc(42.857% + .5px)); }
+.rl-app .rl-ac-week { display: grid; grid-template-rows: var(--rl-ac-height) auto; min-width: 0; font: inherit; padding: 0; border: 0; border-radius: 5px; text-align: center; color: var(--ink-2); background: transparent; cursor: pointer; }
+.rl-app .rl-ac-well { display: flex; justify-content: center; align-items: end; height: 100%; margin: 0 2px; }
+.rl-app .rl-ac-fill { position: relative; width: min(49%, 38px); height: var(--rl-ac-level); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--rl-green) 52%, var(--surface)); }
+.rl-app .rl-ac-fill b { position: absolute; bottom: calc(100% + 2px); inset-inline-start: 50%; transform: translateX(-50%); font-size: calc(11px * var(--fs, 1)); font-weight: 550; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rl-app .rl-ac-week-label { padding: 6px 0; font-size: calc(11px * var(--fs, 1)); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.rl-app .rl-ac-week:hover .rl-ac-well, .rl-app .rl-ac-week[aria-pressed="true"] { background: color-mix(in srgb, var(--rl-green) 8%, transparent); }
+.rl-app .rl-ac-week[aria-pressed="true"] .rl-ac-fill { background: var(--rl-green); }
+.rl-app .rl-ac-week[aria-pressed="true"] :is(.rl-ac-week-label, .rl-ac-fill b) { color: var(--rl-green); font-weight: 750; }
+.rl-app .rl-ac-caption { margin: 10px 0 0; font-size: calc(11px * var(--fs, 1)); }
+.rl-app .rl-ac-day-count { padding: 3px 9px; border-radius: 999px; color: var(--rl-green); background: color-mix(in srgb, var(--rl-green) 10%, var(--surface)); font-size: calc(12px * var(--fs, 1)); font-weight: 620; }
+.rl-app .rl-ac-day { display: grid; grid-template-columns: minmax(60px, 94px) minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 12px; }
+.rl-app .rl-ac-day h4 { margin: 5px 0 0; font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
+.rl-app .rl-ac-day ul { list-style: none; margin: 0; padding: 0; }
+.rl-app .rl-ac-day li + li { border-top: 1px solid var(--ring); }
+.rl-app .rl-ac-entry { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; width: 100%; min-width: 0; text-align: left; font: inherit; padding: 6px 5px; border: 0; background: transparent; color: var(--ink); border-radius: 5px; cursor: pointer; }
+.rl-app .rl-ac-entry:hover { background: var(--surface-2); }
+.rl-app .rl-ac-entry:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.rl-app .rl-ac-entry > svg, .rl-app .rl-ac-entry small { color: var(--ink-2); }
+.rl-app .rl-ac-entry-text { min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.rl-app .rl-ac-entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+.rl-app .rl-ac-entry-head strong { font-weight: 640; font-size: calc(14px * var(--fs, 1)); }
+.rl-app .rl-ac-entry small { font-size: calc(11px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.rl-app .rl-ac-entry-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.65; }
+@media(max-width: 610px) {
+  .rl-app .rl-ac-metrics div { padding-inline: 11px; }
+  .rl-app .rl-ac-metrics dt { font-size: calc(11px * var(--fs, 1)); gap: 3px; }
+  .rl-app .rl-ac-plot { grid-template-columns: 12px minmax(0, 1fr); gap: 3px; }
+  .rl-app .rl-ac-week-label { font-size: calc(9px * var(--fs, 1)); }
+  .rl-app .rl-ac-day { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .rl-app .rl-ac-day h4 { margin-top: 0; }
+}

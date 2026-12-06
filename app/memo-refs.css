@@ -1,0 +1,36 @@
+/* メモ帳の @メンバー・タスクのチップ・テンプレート（memo-refs.js） */
+.mdr-person, .mdr-task { border-radius: 5px; padding: 0 3px; font: inherit; }
+button.mdr-person, button.mdr-task { border: 0; cursor: pointer; line-height: inherit; }
+.mdr-person { color: var(--accent); background: var(--accent-soft); }
+.mdr-task { color: var(--ink-2); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.mdr-task::after { content: attr(data-st); margin-left: 4px; font-size: .78em; color: var(--ink-3); }
+.mdr-task.st-doing::after { color: var(--accent); }
+.mdr-task.st-waiting::after { color: color-mix(in srgb, var(--warning) 60%, var(--ink)); }
+.mdr-task.st-done, .mdr-task.st-dropped { text-decoration: line-through; text-decoration-color: var(--ink-3); }
+.mdr-task.st-done::after { color: var(--good); }
+button.mdr-person:hover, button.mdr-task:hover { filter: brightness(.95); text-decoration-line: underline; }
+/* スマホの「タスクにする」 */
+.m-mdr-task-dialog {
+  position: fixed; inset: 0 0 var(--kb, 0px); margin: auto;
+  width: min(440px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - var(--kb, 0px) - 32px);
+  padding: 0; border: 0; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg);
+}
+.m-mdr-task-dialog::backdrop { background: rgba(10, 10, 10, .3); }
+.m-mdr-task-dialog form { display: grid; gap: 14px; padding: 20px; }
+.m-mdr-task-dialog h3 { margin: 0; font-size: calc(16px * var(--fs, 1)); }
+.m-mdr-task-dialog label { display: grid; gap: 6px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.m-mdr-task-dialog :is(input, select) { width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font-size: calc(16px * var(--fs, 1)); }
+.m-mdr-task-dialog .err { margin: 0; color: var(--critical); font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
+.m-mdr-task-dialog .ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* テンプレート（空の新しいページのタイトルの下） */
+.memo-tpls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 10px; }
+.memo-tpls > .sub { font-size: calc(12px * var(--fs, 1)); margin-right: 2px; }
+.memo-tpl, .memo-tpl.own > button:first-child { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink-2); font: inherit; font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; }
+.memo-tpl svg { width: 13px; height: 13px; }
+.memo-tpl:hover, .memo-tpl.own > button:first-child:hover { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+span.memo-tpl.own { display: inline-flex; align-items: center; padding: 0; border: 0; }
+.memo-tpl-x { display: grid; place-items: center; width: 20px; height: 20px; margin-left: -2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; }
+.memo-tpl.own:hover .memo-tpl-x, .memo-tpl-x:focus-visible { opacity: 1; }
+.memo-tpl-x:hover { background: var(--surface-2); color: var(--ink); }
+.memo-tpl-x svg { width: 11px; height: 11px; }
+@media (pointer: coarse) { .memo-tpl-x { opacity: 1; } }

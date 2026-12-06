@@ -1,0 +1,635 @@
+# tasks.py の一部: AI エージェントタブ（Claude Code・Codex の使用量・セッション・スキル・ハーネス・はじめに）。
+#
+# 単独では動かない。tasks.py が番号の順に、tasks.py と同じ名前空間に読み込む（どのファイルの関数・定数も、ほかのファイルからそのまま使える）。
+# 新しい機能は、合うファイルに足すか、番号を付けた新しいファイルを足す（docs/code-structure.md）。
+from __future__ import annotations
+
+# ---------- Claude Code の管理（使用量・セッション・スキル・ハーネス）。~/.claude の記録をローカルで読むだけ ----------
+CLAUDE_HOME = Path.home() / ".claude"
+CLAUDE_CACHE = DATA / "claude_cache.json"  # 生成物（.gitignore）。会話ログの集計をファイルの更新時刻ごとにキャッシュ
+_CL_SKIP_PROMPT = re.compile(r"^\s*(<|Caveat:|\[Request interrupted)")
+
+
+def _task_id_re():
+    pre = sorted({str(pr.get("prefix")) for pr in load_projects() if pr.get("prefix")}, key=len, reverse=True)
+    return re.compile(r"\b(?:%s)-\d+\b" % "|".join(map(re.escape, pre))) if pre else None
+
+
+def _cl_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text")
+    return ""
+
+
+def _cl_parse(f: Path, tid_re) -> dict:
+    """会話ログ1本（.jsonl）を集計する"""
+    import json
+    s = {"title": None, "first": None, "cwd": None, "start": None, "end": None, "turns": 0, "tok": [0, 0, 0, 0],
+         "days": {}, "models": {}, "cost": 0.0, "skills": {}, "tasks": {}, "entry": None, "version": None, "edits": {}}
+    seen = set()
+    with f.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                j = json.loads(line)
+            except Exception:
+                continue
+            t, ts = j.get("type"), j.get("timestamp")
+            if ts:
+                s["start"] = s["start"] or ts
+                s["end"] = ts
+            s["cwd"] = s["cwd"] or j.get("cwd")
+            s["entry"] = s["entry"] or j.get("entrypoint")
+            s["version"] = j.get("version") or s["version"]
+            if t in ("custom-title", "agent-name"):
+                s["title"] = j.get("customTitle") or j.get("agentName") or s["title"]
+            elif t == "cost-state":
+                s["cost"] = max(s["cost"], float(j.get("totalCostUSD") or 0))
+            elif t == "user" and not j.get("isSidechain") and not j.get("isMeta"):
+                txt = _cl_text((j.get("message") or {}).get("content"))
+                for cmd in re.findall(r"<command-name>/?([\w:.-]+)</command-name>", txt):
+                    s["skills"][cmd] = s["skills"].get(cmd, 0) + 1
+                if txt and not _CL_SKIP_PROMPT.match(txt):
+                    s["turns"] += 1
+                    s["first"] = s["first"] or re.sub(r"\s+", " ", txt).strip()[:160]
+                    for x in (tid_re.findall(txt) if tid_re else []):
+                        s["tasks"][x] = s["tasks"].get(x, 0) + 2  # 本人の依頼に出た ID は重く数える
+            elif t == "assistant":
+                m = j.get("message") or {}
+                for c in m.get("content") or []:
+                    if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+                        p = str((c.get("input") or {}).get("file_path") or (c.get("input") or {}).get("notebook_path") or "")
+                        if p:   # この会話で AI が直したファイル（回数。失敗した呼び出しも数える。画面の「AI の編集」の入口）
+                            p = p if p.startswith("/") else str(Path(s["cwd"] or "/") / p)
+                            s["edits"][p] = s["edits"].get(p, 0) + 1
+                    if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill":
+                        k = str((c.get("input") or {}).get("skill") or "")
+                        if k:
+                            s["skills"][k] = s["skills"].get(k, 0) + 1
+                    elif isinstance(c, dict) and c.get("type") == "text" and tid_re:
+                        for x in tid_re.findall(c.get("text", "")):
+                            s["tasks"][x] = s["tasks"].get(x, 0) + 1
+                u = m.get("usage")
+                key = (m.get("id"), j.get("requestId"))
+                if u and key not in seen:
+                    seen.add(key)
+                    v = [u.get("input_tokens") or 0, u.get("output_tokens") or 0, u.get("cache_read_input_tokens") or 0, u.get("cache_creation_input_tokens") or 0]
+                    s["tok"] = [a + b for a, b in zip(s["tok"], v)]
+                    day = (ts or "")[:10]
+                    if day:
+                        # UTC → 日本時間の日付
+                        try:
+                            day = (dt.datetime.fromisoformat(ts.replace("Z", "+00:00")) + dt.timedelta(hours=9)).date().isoformat()
+                        except Exception:
+                            pass
+                        d = s["days"].setdefault(day, [0, 0, 0, 0])
+                        s["days"][day] = [a + b for a, b in zip(d, v)]
+                    mdl = m.get("model") or "?"
+                    s["models"][mdl] = s["models"].get(mdl, 0) + v[0] + v[1] + v[3]
+    return s
+
+
+def claude_sessions(home: Path | None = None, cache_file: Path | None = None) -> list[dict]:
+    """全プロジェクトの会話ログ（サブエージェントは親のセッションに合算）。集計はキャッシュする。
+    home: 追加した Claude Code 接続の設定フォルダ（既定は ~/.claude）。cache_file はその接続の集計の控え"""
+    import json
+    home = home or CLAUDE_HOME
+    cache_path = cache_file or CLAUDE_CACHE
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    except Exception:
+        cache = {}
+    tid_re = _task_id_re()
+    sig = "v2|" + (tid_re.pattern if tid_re else "")   # v2: 直したファイル（edits）を集めるようにした
+    if cache.get("_sig") != sig:
+        cache = {"_sig": sig}
+    out, live = {}, set()
+    root = home / "projects"
+    for f in root.glob("*/**/*.jsonl"):
+        rel = f.relative_to(root).parts
+        sid = rel[1].removesuffix(".jsonl")
+        st = f.stat()
+        k = str(f)
+        live.add(k)
+        c = cache.get(k)
+        if not c or c.get("m") != st.st_mtime or c.get("z") != st.st_size:
+            c = {"m": st.st_mtime, "z": st.st_size, "s": _cl_parse(f, tid_re)}
+            cache[k] = c
+        x = c["s"]
+        o = out.setdefault(sid, {"id": sid, "slug": rel[0], "title": None, "first": None, "cwd": None, "start": None, "end": None, "turns": 0,
+                                 "tok": [0, 0, 0, 0], "days": {}, "models": {}, "cost": 0.0, "skills": {}, "tasks": {}, "entry": None, "subagents": 0, "edits": {}})
+        sub = len(rel) > 2
+        o["subagents"] += 1 if sub else 0
+        for key in ("title", "first", "cwd", "entry"):
+            if not sub and x.get(key):
+                o[key] = x[key]
+        o["start"] = min(filter(None, [o["start"], x["start"]]), default=None)
+        o["end"] = max(filter(None, [o["end"], x["end"]]), default=None)
+        o["turns"] += 0 if sub else x["turns"]
+        o["tok"] = [a + b for a, b in zip(o["tok"], x["tok"])]
+        o["cost"] += x["cost"] if not sub else 0
+        for d, v in x["days"].items():
+            o["days"][d] = [a + b for a, b in zip(o["days"].get(d, [0, 0, 0, 0]), v)]
+        for dct in ("models", "skills", "tasks", "edits"):
+            for kk, vv in x[dct].items():
+                o[dct][kk] = o[dct].get(kk, 0) + vv
+    for o in out.values():
+        o.setdefault("edits", {})
+    for k in [k for k in cache if k != "_sig" and k not in live]:
+        cache.pop(k)
+    try:
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    # 実行中のセッション（~/.claude/sessions/<pid>.json のうち、プロセスが生きているもの）
+    running = {}
+    for f in (home / "sessions").glob("*.json"):
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if r.get("pid") and Path(f"/proc/{r['pid']}").exists():
+            running[r.get("sessionId")] = r
+    res = []
+    for o in out.values():
+        if not o["start"]:
+            continue
+        o["running"] = o["id"] in running
+        o["cwd"] = o["cwd"] or (running.get(o["id"]) or {}).get("cwd")
+        res.append(o)
+    res.sort(key=lambda o: o["end"] or "", reverse=True)
+    return res
+
+
+def _front(path: Path) -> dict:
+    try:
+        m = re.match(r"^---\n(.*?)\n---", path.read_text(encoding="utf-8"), re.S)
+        return (yaml.safe_load(m.group(1)) or {}) if m else {}
+    except Exception:
+        return {}
+
+
+def _claude_json() -> dict:
+    import json
+    try:
+        return json.loads((Path.home() / ".claude.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def agent_scopes() -> list[tuple[str, Path, str | None]]:
+    """ハーネスを見る場所: 作業フォルダ（資料庫は除く）とワークスペース。（名前・フォルダ・大枠）"""
+    out = []
+    for f in work_folders():
+        pth = Path(f["path"])
+        if pth.exists():
+            out.append((pth.name, pth, f.get("project")))
+    if ROOT.resolve() not in [x[1].resolve() for x in out]:
+        out.append(("ワークスペース", ROOT, None))
+    return out
+
+
+def installed_skill_path(raw: str) -> Path | None:
+    """一覧に使うディレクトリ直下の手順書だけを、資料の読み取り用に解決する。"""
+    path = Path(raw)
+    if path.name != "SKILL.md" or not path.is_absolute() or ".." in path.parts:
+        return None
+    import agents, agy_stats, codex_stats
+    scopes = agent_scopes()
+    dirs = {directory for _, directory, _ in codex_stats.skill_dirs(scopes)}
+    dirs.update(base / ".claude" / "skills" for _, base, _ in scopes)
+    dirs.update((CLAUDE_HOME / "skills", agents.CodexAPI.home() / "skills",
+                 Path.home() / ".gemini" / "skills", agy_stats.agy_home() / "skills"))
+    if path.parent.parent not in dirs or not path.is_file():
+        return None
+    real = path.resolve()
+    return real if real.name == "SKILL.md" else None
+
+
+def claude_harness(sessions: list[dict]) -> dict:
+    """スキルと、ハーネス（CLAUDE.md・設定・許可・フック・MCP・記憶・エージェント）を、場所（スコープ）ごとに集める。秘密の値は返さない"""
+    import json
+    cj = _claude_json()
+    usage = cj.get("skillUsage") or {}
+    used = {}
+    for o in sessions:
+        for k, v in o["skills"].items():
+            u = used.setdefault(k.split(":")[-1], {"n": 0, "last": None})
+            u["n"] += v
+            u["last"] = max(filter(None, [u["last"], o["end"]]), default=None)
+    scopes = [("ユーザー共通（全プロジェクト）", CLAUDE_HOME, None)] + agent_scopes()
+    skills, out = [], []
+    for label, base, pid in scopes:
+        user = base == CLAUDE_HOME
+        cl = base / "CLAUDE.md"
+        cmd = {"path": str(cl), "exists": cl.exists()}
+        if cl.exists():
+            t = cl.read_text(encoding="utf-8", errors="replace")
+            cmd.update(lines=t.count("\n") + 1, mtime=dt.datetime.fromtimestamp(cl.stat().st_mtime).isoformat(timespec="minutes"))
+        rdir = (base if user else base / ".claude") / "rules"
+        cmd["extra"] = sorted(p.name for p in rdir.glob("*.md")) if rdir.exists() else []  # .claude/rules/ も自動で読まれる
+        sett = {}
+        for name in ("settings.json", "settings.local.json"):
+            sp = (base if user else base / ".claude") / name
+            if sp.exists():
+                try:
+                    sett[name] = json.loads(sp.read_text(encoding="utf-8"))
+                except Exception:
+                    sett[name] = {"_error": "読めない"}
+        perms = {"allow": [], "deny": [], "ask": []}
+        hooks, misc = [], {}
+        for name, d in sett.items():
+            pm = d.get("permissions") or {}
+            for k in perms:
+                perms[k] += [{"rule": r, "file": name} for r in pm.get(k) or []]
+            for ev, arr in (d.get("hooks") or {}).items():
+                for h in arr or []:
+                    for hh in h.get("hooks") or []:
+                        hooks.append({"event": ev, "matcher": h.get("matcher") or "", "command": str(hh.get("command") or hh.get("type"))[:200], "file": name})
+            for k in ("model", "effortLevel", "defaultMode"):
+                if d.get(k) or pm.get(k):
+                    misc[k] = d.get(k) or pm.get(k)
+        mcp = []
+        if user:
+            mcp += [{"name": n, "from": "~/.claude.json"} for n in (cj.get("mcpServers") or {})]
+        else:
+            pj = (cj.get("projects") or {}).get(str(base)) or {}
+            mcp += [{"name": n, "from": "~/.claude.json"} for n in (pj.get("mcpServers") or {})]
+            mj = base / ".mcp.json"
+            if mj.exists():
+                try:
+                    mcp += [{"name": n, "from": ".mcp.json"} for n in (json.loads(mj.read_text(encoding="utf-8")).get("mcpServers") or {})]
+                except Exception:
+                    pass
+        slug = re.sub(r"[^\w]", "-", str(base))
+        memdir = CLAUDE_HOME / "projects" / slug / "memory"
+        mem = sorted(p.name for p in memdir.glob("*.md")) if memdir.exists() and not user else []
+        sdir = (base if user else base / ".claude") / "skills"
+        agents = sorted(p.stem for p in ((base if user else base / ".claude") / "agents").glob("*.md"))
+        nsk = 0
+        for sk in sorted(sdir.glob("*/SKILL.md")) if sdir.exists() else []:
+            real = str(sk.resolve())  # ワークスペースの .claude/skills は本体へのリンク。同じスキルは1つにまとめ、ワークスペースの側で出す
+            dup = next((x for x in skills if x.get("real") == real), None)
+            nsk += 1  # 一覧では1つにまとめても、この場所で使える数には入れる
+            if dup:
+                if base.resolve() == ROOT.resolve():
+                    dup.update({"scope": label, "project": pid})
+                continue
+            fm = _front(sk)
+            name = str(fm.get("name") or sk.parent.name)
+            u1, u2 = usage.get(name) or {}, used.get(name) or {}
+            last = None
+            if u1.get("lastUsedAt"):
+                last = dt.datetime.fromtimestamp(u1["lastUsedAt"] / 1000).isoformat(timespec="minutes")
+            if u2.get("last"):
+                l2 = (dt.datetime.fromisoformat(u2["last"].replace("Z", "+00:00")) + dt.timedelta(hours=9)).replace(tzinfo=None).isoformat(timespec="minutes")
+                last = max(filter(None, [last, l2]))
+            skills.append({"name": name, "description": str(fm.get("description") or "")[:400], "scope": label, "path": str(sk),
+                           "count": max(int(u1.get("usageCount") or 0), u2.get("n", 0)), "last": last, "project": pid,
+                           "mtime": dt.datetime.fromtimestamp(sk.stat().st_mtime).isoformat(timespec="minutes"), "real": real})
+        warn = []
+        if not cmd["exists"] and not user:
+            warn.append("CLAUDE.md がない（作業ルールが伝わらない）")
+        for r in perms["allow"]:
+            if re.fullmatch(r"Bash(\(\*\))?|Bash\(\*:?\*?\)", r["rule"]):
+                warn.append(f"Bash をすべて許可している（{r['rule']}）")
+        out.append({"label": label, "path": str(base), "project": pid, "user": user, "claude_md": cmd, "settings": list(sett),
+                    "perms": perms, "hooks": hooks, "misc": misc, "mcp": mcp, "memory": mem, "memory_dir": str(memdir) if mem else None,
+                    "agents": agents, "skills": nsk, "warn": warn})
+    return {"skills": skills, "scopes": out}
+
+
+def managed_codex_accounts():
+    import codex_accounts
+    return [codex_accounts.ManagedCodex(row) for row in codex_accounts.list_accounts(GEN)]
+
+
+def claude_sessions_all() -> list[dict]:
+    """既定（~/.claude）と、追加した Claude Code 接続の会話を合わせて新しい順に。"""
+    out = claude_sessions()
+    for acc in managed_claude_accounts():
+        out += [{**o, "agent": acc.id} for o in claude_sessions(acc.home, GEN / f"{acc.id}_cache.json")]
+    return sorted(out, key=lambda o: o["end"] or "", reverse=True)
+
+
+def activity_accounts() -> list[tuple[str, Path, str]]:
+    """実績の列で読む、追加した接続（Claude Code・Codex）の設定フォルダ。"""
+    return [*(("claude", a.home, a.id) for a in managed_claude_accounts()),
+            *(("codex", a.home, a.id) for a in managed_codex_accounts())]
+
+
+def managed_claude_accounts():
+    import claude_accounts
+    return [claude_accounts.ManagedClaude(row) for row in claude_accounts.list_accounts(GEN)]
+
+
+def claude_account(agent):
+    """追加した Claude Code 接続（tools/claude_accounts.py）。既定の claude や他の AI なら None。"""
+    import claude_accounts
+    return claude_accounts.find(GEN, agent)
+
+
+def is_claude_agent(agent) -> bool:
+    """既定の Claude Code か、追加した Claude Code 接続（登録済み）か。"""
+    return agent == "claude" or claude_account(agent) is not None
+
+
+def claude_home_of(agent) -> Path:
+    account = claude_account(agent)
+    return account.home if account else CLAUDE_HOME
+
+
+def chat_account_adapters():
+    """登録された接続のうち、共通チャットの実行インターフェースを持つもの。"""
+    import agents
+    from agent_accounts import stores
+    return [account for store in stores().values() if store.kind != "claude"
+            for account in store.accounts(GEN) if isinstance(account, agents.Agent)]
+
+
+def chat_agent_adapter(agent):
+    import agents
+    from agent_accounts import stores
+    if not isinstance(agent, str):
+        return None
+    if agent in agents.AGENTS:
+        return agents.AGENTS[agent]
+    for store in stores().values():
+        if store.kind != "claude" and store.owns(agent):
+            return store.find(GEN, agent)
+    return None
+
+
+def agent_tabs() -> list[dict]:
+    """AI エージェントタブで切り替えられる AI（記録か CLI がある AI）。"""
+    import agents, agy_stats, codex_setup, codex_stats
+    from antigravity_accounts import STORE
+    return [{"id": "claude", "label": "Claude Code", "ok": CLAUDE_HOME.exists() or bool(_claude_bin())},
+            *({"id": a.id, "label": a.label, "ok": True, "claude_account": a.name} for a in managed_claude_accounts()),
+            {"id": "codex", "label": "Codex", "ok": codex_stats.codex_home().exists() or bool(codex_setup.find_bin())},
+            *({"id": a.id, "label": a.label, "ok": True, "codex_account": a.name} for a in managed_codex_accounts()),
+            {"id": "codex-api", "label": "DayShirube AI", "ok": bridge_ai_enabled() and (agents.CodexAPI.home() / "auth.json").exists()},
+            {"id": "antigravity", "label": "Antigravity", "ok": agy_stats.agy_home().exists() or bool(agy_stats.find_bin())},
+            *({"id": account.id, "label": account.label, "ok": True, "account": account.name, "account_provider": STORE.kind}
+              for account in STORE.accounts(GEN))]
+
+
+def settings_overview() -> dict:
+    """設定画面の「AI とデータ」（tools/settings.py）。今月の代金は DayShirube AI の記録から（使っているときだけ）。"""
+    import settings, bridge_ai_quota
+    prof = load_profile() if (DATA / "profile.yaml").exists() else {}
+    usage = None
+    if bridge_ai_enabled(prof):
+        prices = ((prof.get("agents") or {}).get("codex-api") or {}).get("prices")
+        try:
+            usage = bridge_ai_quota.monthly_usage(ROOT, prices)
+        except (OSError, ValueError):
+            pass
+    try:
+        import google_calendar
+        gcal_on = google_calendar.credentials_path(GEN).is_file()   # 認証情報があれば設定の「連携」に表示する
+        gcal = google_calendar.write_status(GEN) if gcal_on else []
+    except Exception as ex:   # 認証が無い・つながらないときも画面は出す
+        gcal_on, gcal = True, [{"writable": False, "error": str(ex)}]
+    prefs = settings.prefs_overview(prof, notify_status(), gcal, gcal_on)
+    try:
+        gcal_target = int((prof.get("preferences") or {}).get("gcal_push_account", 1))
+    except (TypeError, ValueError):
+        gcal_target = None
+    prefs.update(gcal_accounts=[row for row in gcal if row.get("index", 0) > 0], gcal_target=gcal_target)
+    rows = chat_agents()
+    return {"profile": settings.profile_overview(prof, load_people_doc().get("me") or {}),
+            "prefs": prefs,
+            "ai": settings.ai_overview(ROOT, prof, rows[0], usage),
+            "chat": {"agents": rows, "max_running_options": settings.CHAT_RUNNING_CHOICES}}
+
+
+def bridge_api_overview() -> dict:
+    """DayShirube AI（OpenAI の API キーで動かす Codex）の集計。会話ごとに、モデル別の単価で代金の目安を出す。"""
+    import agents, codex_api, codex_stats
+    titles = {x["id"]: x.get("title") for x in _json_load(CHAT_SESSIONS, []) if x.get("agent") == "codex-api" and x.get("title")}
+    GEN.mkdir(exist_ok=True)
+    o = codex_stats.overview(agent_scopes(), ROOT, GEN / "codex_api_cache.json", _task_id_re(), titles, home=agents.CodexAPI.home())
+    prices = ((load_profile().get("agents") or {}).get("codex-api") or {}).get("prices") if (DATA / "profile.yaml").exists() else None
+    import oneshot
+    o["sessions"] = sorted(o["sessions"] + oneshot.sessions(GEN, ROOT), key=lambda x: x.get("end") or "", reverse=True)   # 1回で済ませる試作も混ぜて比べる
+    unknown = set()
+    for s in o["sessions"]:
+        if "oneshot" in s:
+            continue
+        s["turns"] = s["turns"] or 1   # 画面からの1回の実行（codex exec）は発言の数え方に乗らない
+        s["cost"], u = codex_api.cost(s.get("mtok") or {}, prices)
+        unknown |= set(u)
+    notes = ["この PC の個人 API キーで動いた会話と、1回で済む AI 処理を集計します。"]
+    if unknown:
+        notes.append(f"単価の分からないモデルは代金に入れていません: {', '.join(sorted(unknown))}（profile.yaml の agents.codex-api.prices で足せます）")
+    return {**o, "agent": "codex-api", "limits": None, "notes": notes, "tabs": agent_tabs()}
+
+
+def antigravity_overview(agent="antigravity") -> dict:
+    import agy_stats
+    from antigravity_accounts import STORE
+    rows = _json_load(CHAT_SESSIONS, [])
+    owners = {row["id"]: row.get("agent") for row in rows if STORE.owns(row.get("agent"))}
+    if agent != "antigravity" and not STORE.find(GEN, agent):
+        raise ValueError("Antigravity 接続が見つかりません")
+    titles = {row["id"]: row["title"] for row in rows if row.get("agent") == agent and row.get("title")}
+    GEN.mkdir(exist_ok=True)
+    overview = agy_stats.overview(agent_scopes(), ROOT, GEN, _task_id_re(), titles,
+                                  include=lambda sid: owners.get(sid, "antigravity") == agent)
+    return {**overview, "agent": agent, "tabs": agent_tabs()}
+
+
+_CODEX_BILLING = {}
+
+
+def codex_billing(agent: str = "codex") -> str | None:
+    """Codex のログインが ChatGPT のプラン（subscription）か API キー（api）か。codex login status を10分だけ覚えておく。"""
+    import time
+    cached = _CODEX_BILLING.get(agent)
+    if cached and time.monotonic() - cached[0] < 600:
+        return cached[1]
+    import codex_accounts, codex_connection, codex_setup
+    exe = codex_setup.find_bin()
+    account = chat_agent_adapter(agent)
+    if isinstance(account, codex_accounts.ManagedCodex):
+        v = codex_connection.billing(exe, Path.home(), env=account.process_env(), options=codex_accounts.AUTH_FILE) if exe else None
+    else:
+        v = codex_connection.billing(exe, Path.home()) if exe else None
+    if v:
+        _CODEX_BILLING[agent] = (time.monotonic(), v)
+    return v
+
+
+def codex_overview(agent: str = "codex") -> dict:
+    import codex_stats
+    account = chat_agent_adapter(agent) if agent != "codex" else None
+    titles = {x["id"]: x.get("title") for x in _json_load(CHAT_SESSIONS, []) if x.get("agent") == agent and x.get("title")}
+    GEN.mkdir(exist_ok=True)
+    cache = GEN / ("codex_cache.json" if account is None else f"{account.id}_cache.json")
+    o = codex_stats.overview(agent_scopes(), ROOT, cache, _task_id_re(), titles, home=account.home if account else None)
+    o["agent"] = agent
+    o["billing"] = codex_billing(agent)
+    if account:
+        o["notes"] = o["notes"][1:]
+    if o["billing"] == "api":   # API キー（従量課金）: プランの枠は無いので、単価で代金の目安を出す
+        import codex_api
+        prices = ((load_profile().get("agents") or {}).get("codex-api") or {}).get("prices") if (DATA / "profile.yaml").exists() else None
+        for s in o["sessions"]:
+            s["cost"], _ = codex_api.cost(s.get("mtok") or {}, prices)
+        o["limits"] = None
+    return {**o, "tabs": agent_tabs()}
+
+
+def codex_usage_limits(agent: str = "codex") -> dict | None:
+    import codex_accounts, codex_stats
+    account = chat_agent_adapter(agent) if agent != "codex" else None
+    if agent != "codex" and not isinstance(account, codex_accounts.ManagedCodex):
+        raise ValueError("Codex 接続が見つかりません")
+    if codex_billing(agent) == "api":
+        return {"billing": "api"}
+    GEN.mkdir(exist_ok=True)
+    cache = GEN / ("codex_cache.json" if account is None else f"{account.id}_cache.json")
+    _, limits = codex_stats.read_usage(agent_scopes(), cache, _task_id_re(), {}, home=account.home if account else None)
+    return limits
+
+
+def codex_plan(agent: str) -> dict:
+    billing = codex_billing(agent)
+    limits = codex_usage_limits(agent) if billing == "subscription" else None
+    return {"billing": billing, "plan_type": (limits or {}).get("plan_type")}
+
+
+def codex_folder_settings(project: str, session: str | None = None) -> dict:
+    import codex_connection
+    import codex_setup
+    try:
+        cwd = _chat_cwd(project, session)
+    except ValueError as ex:
+        return {"folder_error": str(ex), "models": []}
+    executable = codex_setup.find_bin()
+    auth = codex_connection.login_state(executable, cwd) if executable else "unavailable"
+    model, choices = None, []
+    if executable and auth != "signed_out":
+        model, choices = codex_connection.model_settings(executable, cwd)
+    return {"cwd": str(cwd), "auth": auth, "model": model, "models": choices}
+
+
+def codex_test_folder(project: str) -> dict:
+    import codex_connection
+    import codex_setup
+    cwd = _chat_cwd(project, None)
+    executable = codex_setup.find_bin()
+    if not executable:
+        raise ValueError("先に Codex CLI をセットアップしてください。")
+    codex_connection.test_connection(executable, cwd)
+    return {"cwd": str(cwd)}
+
+
+def agent_setup(agent: str) -> dict:
+    """AI の接続の確認（設定 → AI の引き出し。app/js/features/agent-setup.js）: CLI の場所・版・ログイン・既定のモデル・入れ方。"""
+    if agent == "codex-api":
+        import codex_api
+        return {"agent": "codex-api", **codex_api.status_dict(), "managed": False, "doc": "docs/agents.md",
+                "install": "API キーをメモ帳に貼って保管し、python3 tools/codex_api.py login", "login_cmd": "python3 tools/codex_api.py login"}
+    if agent == "antigravity":
+        import agy_stats
+        s = agy_stats.status()
+        return {"agent": "antigravity", **s, "managed": False, "doc": "docs/agents.md",
+                "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash", "login_cmd": "agy（起動して Google アカウントでログイン → /exit）"}
+    if agent == "codex":
+        import codex_setup
+        s = codex_setup.status()
+        return {"agent": "codex", **s, "install": "python3 tools/setup.py <ワークスペース> --link --install-codex",
+                "login_cmd": "codex login", "doc": "docs/agents.md"}
+    if agent.startswith("codex-"):
+        account = chat_agent_adapter(agent)
+        if account is None:
+            raise ValueError("Codex 接続が見つかりません")
+        _CODEX_BILLING.pop(agent, None)
+        exe = account.bin()
+        return {"agent": agent, "name": account.label, "account": account.name, "account_provider": account.provider, "path": exe, "default_model": account.default_model(),
+                "login": "ログイン済み" if exe and codex_billing(agent) else "未ログイン",
+                "login_cmd": account.login_command(exe or "codex"), "state_dir": str(account.state_dir()),
+                "install": account.install, "doc": "docs/agents.md"}
+    adapter = chat_agent_adapter(agent)
+    if adapter:
+        return adapter.setup()
+    import shlex
+    import claude_setup
+    account = claude_account(agent)
+    if agent != "claude" and account is None:
+        raise ValueError("Claude Code 接続が見つかりません")
+    if account:
+        exe = _claude_bin()
+        ok = claude_setup.auth_status(exe, env=account.process_env()) if exe else None
+        return {"agent": agent, "name": account.label, "account": account.name, "account_provider": "claude", "path": exe, "default_model": account.default_model(),
+                "login": "ログイン済み" if ok else "未ログイン" if ok is False else "不明", "managed": False,
+                "login_cmd": account.login_command(exe or "claude"), "state_dir": str(account.home),
+                "install": "Claude Code を入れてください（https://claude.com/claude-code）", "doc": "docs/agents.md"}
+    cs = claude_setup.status()
+    exe, ver, login = cs["path"], cs["version"], None
+    if exe:
+        ok = claude_setup.auth_status(exe)
+        login = "ログイン済み" if ok else "未ログイン（期限切れ）" if ok is False else "不明"
+    model = None
+    try:
+        import json
+        model = json.loads((CLAUDE_HOME / "settings.json").read_text(encoding="utf-8")).get("model")
+    except Exception:
+        pass
+    cli = shlex.quote(exe) if exe and cs["source"] != "path" else "claude"
+    return {"agent": "claude", "path": exe, "version": ver, "login": login, "default_model": model, "managed": False,
+            "source": cs["source_label"],
+            "install": "Claude Code を入れてください（https://claude.com/claude-code）。Mac は Claude デスクトップアプリに同梱の版も使えます",
+            "login_cmd": f"{cli} auth login", "doc": "docs/agents.md"}
+
+
+def start_overview() -> dict:
+    """画面の「はじめに」: 初回の設定の手順と、済んだかどうか（tools/onboarding.py）。"""
+    import onboarding
+    prof = load_profile() if (DATA / "profile.yaml").exists() else {}
+    try:
+        n_priv = sum(len(g.get("items") or []) for g in load_launcher_private().get("groups") or [])
+    except Exception:
+        n_priv = 0
+    ctx = {"profile": prof, "projects": load_projects(), "work_folders": work_folders(), "doc_folders": [f for f in load_folders() if is_doc_folder(f)],
+           "launcher_private_items": n_priv, "agents": chat_agents(), "daily_count": len(list((DATA / "daily").glob("*.md"))),
+           "ws": str(ROOT), "core": str(APP)}
+    try:
+        pdoc = load_people_doc()
+        ctx["me_name"] = str((pdoc.get("me") or {}).get("name") or "")
+        ctx["people"] = [str(p.get("name")) for p in pdoc.get("people") or [] if isinstance(p, dict) and p.get("name")]
+    except Exception:
+        pass
+    st = onboarding.steps(ctx, language=load_ui()["language"])
+    return {"steps": st, **onboarding.summary(st)}
+
+
+def claude_overview(agent: str = "claude") -> dict:
+    account = claude_account(agent)
+    if agent != "claude" and account is None:
+        raise ValueError("Claude Code 接続が見つかりません")
+    ss = claude_sessions(account.home, GEN / f"{account.id}_cache.json") if account else claude_sessions()
+    by_task = {}
+    for o in ss:
+        for k, v in o["tasks"].items():
+            if v >= 2:
+                by_task.setdefault(k, []).append(o["id"])
+    slim = [{k: o[k] for k in ("id", "title", "first", "cwd", "start", "end", "turns", "tok", "days", "models", "cost", "skills", "tasks", "running", "subagents", "entry")} | {"edited": len(o.get("edits") or {})} for o in ss]
+    return {"agent": agent, "generated_at": dt.datetime.now().isoformat(timespec="seconds"), "sessions": slim, "by_task": by_task,
+            "limits": _json_load(claude_limits_file(agent), None), "tabs": agent_tabs(), **claude_harness(ss),
+            **({"home": str(account.home)} if account else {})}
+
+
+def day_activity_blocks(day: dt.date) -> list[dict]:
+    """今日タブの実績の列: Claude Code・Codex の会話のやりとりの時刻から、作業していた時間帯（tools/activity.py）。"""
+    import json
+    import activity
+    import codex_stats
+    try:
+        titles = {x["id"]: x.get("custom_title") or x.get("title") for x in json.loads((DATA / "chat_sessions.json").read_text(encoding="utf-8"))}
+    except Exception:
+        titles = {}
+    return activity.day_activity(day, CLAUDE_HOME, codex_stats.codex_home(), titles, work_folders(), activity_accounts())

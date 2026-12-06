@@ -1,0 +1,397 @@
+/* Bridge — 設定の「アカウント」（#/settings?tab=account）。この PC を DayShirube のアカウントに結びつけ、今のプランと値段を出す。
+ * 申し込み・支払いと解約は、ブラウザで入口の /billing（Stripe）を開く。有料かどうかの判定は入口だけで、ここは表示するだけ。
+ * サーバーは tools/account.py（/api/account）。結びつけは tools/remote.py の cloud_* をそのまま使う。 */
+"use strict";
+
+const ACCT = { data: null, loading: false, error: "", busy: false, pollTimer: null, seen: 0, refreshOnFocus: false,
+  expired: false, lastNew: false, retryAt: 0, retryTimer: null, justLinked: false };
+
+async function loadAccount(force = false) {
+  if (ACCT.loading || ACCT.busy || ((ACCT.data || ACCT.error) && !force)) return;
+  ACCT.loading = true;
+  try { ACCT.data = await api("/api/account"); ACCT.error = ""; ACCT.seen = Date.now(); }
+  catch (e) { ACCT.error = e.message; }
+  ACCT.loading = false; if (route() === "settings" && ["account", "usage"].includes(setTab())) render(false);
+}
+
+async function accountPost(body, done) {
+  if (ACCT.busy || ACCT.loading) return null;
+  ACCT.busy = true; render(false);
+  let j = null;
+  try {
+    j = await api("/api/account", body);
+    ACCT.data = j.account;
+    ACCT.error = "";
+    if (body.action === "disconnect") { REMOTE.data = null; REMOTE.error = ""; }
+    ACCT.seen = Date.now();
+    if (done) toast(done, "ok");
+  } catch (e) {
+    if (body.action === "refresh") ACCT.error = e.message;
+    toast(tr("できませんでした: {0}", { 0: tr(e.message) }), "err");
+  }
+  ACCT.busy = false; render(false);
+  return j;
+}
+
+// 外のページ（入口・Stripe）をブラウザの新しいタブで開く。押した瞬間に窓を開けておき、URL はあとで入れる（ポップアップの遮断を避ける）
+function accountOpen(url, win) {
+  if (!url) { win?.close(); return; }
+  if (win && !win.closed) { win.opener = null; win.location.href = url; return; }
+  window.open(url, "_blank", "noopener");
+}
+
+const acctYen = (n) => n === 0 ? "¥0" : n ? `¥${Number(n).toLocaleString(uiLocale())}` : "—";
+const acctDate = (s, timeZone) => s ? new Date(s * 1000).toLocaleDateString(uiLocale(), { dateStyle: "medium", timeZone }) : "";
+
+function allowanceUsd(micros) {
+  const belowCent = micros > 0 && micros < 10000;
+  const cents = belowCent ? 1 : Math.round(micros / 10000);
+  const value = (cents / 100).toLocaleString(uiLocale(), { style: "currency", currency: "USD",
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+  return belowCent ? tr("{0}未満", { 0: value }) : value;
+}
+
+function settingsAccount() {
+  if (!SERVED) return "";
+  loadAccount();
+  const a = ACCT.data;
+  if (!a) return `<section class="panel" role="status">${ACCT.error
+    ? `<p>${esc(ACCT.error)}</p><button class="btn sm" data-settings-reload>${tr("再試行")}</button>`
+    : tr("読み込み中…")}</section>`;
+  if (a.pairing) accountPoll();
+  const support = a.support_url ? `<p><a class="btn sm" href="#/settings?tab=support" data-set-tab="support">${tr("お問い合わせ・返信を確認")}</a></p>` : "";
+  return accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
+}
+
+// 選ぶ欄のアイコンは押すと画像を選ぶ（拡大のボタンにしない）
+const developerPickAvatar = (name, icon) => developerAvatar(name, icon).replace(/^<button[^>]*>/, '<span class="developer-avatar">').replace(/<\/button>$/, "</span>");
+
+function developerSettings(profile) {
+  return `<section class="panel acct-developer"><h2>${tr("開発者プロフィール")}</h2>
+    <p class="sub">${tr("自動保存されます。名前とアイコンは新しく作るパックに載り、ID・ひとこと・リンクは開発者ページに出ます。")}</p>
+    <form data-developer-form>
+      <div class="acct-dev-icon">
+        <label class="acct-dev-pick" data-tip="${esc(tr("アイコン画像を選ぶ|PNG・JPEG・WebP。正方形に切り取ります"))}">
+          <span data-developer-preview>${developerPickAvatar(profile.author, profile.author_icon)}</span>
+          <span class="acct-dev-pick-ic">${I.image}</span>
+          <input type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-label="${esc(tr("アイコン画像"))}">
+        </label>
+        <button type="button" class="btn sm acct-quiet" data-developer-remove ${profile.author_icon ? "" : "hidden"}>${tr("画像を外す")}</button>
+      </div>
+      <div class="ds-fields acct-dev-fields">
+        <label class="ds-field">${tr("開発者名")}<input class="ds-input" name="author" maxlength="60" value="${esc(profile.author || "")}"></label>
+        <label class="ds-field">${tr("開発者 ID")}<input class="ds-input mono" name="id" maxlength="32" pattern="[a-z0-9][a-z0-9\\-]{1,31}" placeholder="tanaka-dev" dir="ltr" value="${esc(profile.id || "")}"></label>
+        <label class="ds-field acct-dev-wide">${tr("ひとこと")}<textarea class="ds-input" name="bio" maxlength="160" rows="2">${esc(profile.bio || "")}</textarea></label>
+        <label class="ds-field acct-dev-wide"><span>${tr("リンク")} <small>${tr("https・1行に1つ・3つまで")}</small></span><textarea class="ds-input mono" name="links" rows="2" dir="ltr" placeholder="https://example.com">${esc((profile.links || []).join("\n"))}</textarea></label>
+      </div>
+    </form>
+    <div class="acct-dev-actions">
+      <button type="button" class="btn sm" data-developer-page>${tr("開発者ページを見る")}</button>
+      <button type="button" class="btn sm" data-developer-export ${profile.id ? "" : "disabled"} title="${esc(tr("置き場の catalog.json の developers に入れる形でコピーします"))}">${tr("置き場用にコピー")}</button>
+    </div></section>`;
+}
+
+// 正方形に切り取り、size px の PNG にする（256: 自分の画面 / 128: 置き場 / 64: パック。tools/developer_profile.py）
+function developerIcon(image, size) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const side = Math.min(image.width, image.height);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+  return canvas.toDataURL("image/png");
+}
+
+async function developerImage(file) {
+  const image = await createImageBitmap(file);
+  try {
+    return { author_icon: developerIcon(image, 256), public_icon: developerIcon(image, 128), pack_icon: developerIcon(image, 64) };
+  } finally { image.close(); }
+}
+
+const DEVELOPER_ICONS = { author_icon: "", public_icon: "", pack_icon: "" };
+
+// 名前の確定と画像選択が続いても、変更した項目だけを順に反映する。
+let developerWrites = Promise.resolve();
+
+function paintDeveloper(profile) {
+  const preview = document.querySelector("[data-developer-preview]");
+  if (!preview) return;
+  preview.innerHTML = developerPickAvatar(profile.author, profile.author_icon);
+  document.querySelector("[data-developer-remove]").hidden = !profile.author_icon;
+  document.querySelector("[data-developer-export]").disabled = !profile.id;
+  const accountIcon = document.querySelector(".acct-avatar");
+  if (accountIcon) accountIcon.innerHTML = developerAvatar(profile.author || ACCT.data.email, profile.author_icon);
+  D.developer_profile = { ...profile };   // サイドバーの下のアイコン（D.profile はワークスペースの profile.yaml なので触らない）
+  renderChrome();
+}
+
+function saveDeveloper(change) {
+  const account = ACCT.data;
+  const sameAccount = () => ACCT.data?.linked === account.linked && ACCT.data?.key_id === account.key_id && ACCT.data?.cloud_url === account.cloud_url;
+  developerWrites = developerWrites.then(async () => {
+    if (!sameAccount()) return;
+    const previous = ACCT.data.developer || {};
+    const profile = { author: "", id: "", bio: "", links: [], ...DEVELOPER_ICONS, ...previous, ...change };
+    if (change.file) {
+      try { Object.assign(profile, await developerImage(change.file)); }
+      catch { toast(tr("アイコンの画像を読み込めません"), "err"); return; }
+      delete profile.file;
+    }
+    if (!sameAccount()) return;
+    paintDeveloper(profile);
+    try {
+      const result = await api("/api/account", { action: "developer", ...profile });
+      if (sameAccount()) {
+        ACCT.data.developer = result.account.developer;
+        paintDeveloper(ACCT.data.developer);
+        toast(tr("保存しました"), "ok");
+      }
+    } catch (error) {
+      if (sameAccount()) paintDeveloper(previous);
+      toast(tr("できませんでした: {0}", { 0: tr(error.message) }), "err");
+    }
+  });
+}
+
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!input.closest("[data-developer-form]")) return;
+  if (input.name === "author") saveDeveloper({ author: input.value.trim() });
+  if (input.name === "id") {
+    if (input.value && !input.checkValidity()) { toast(tr("開発者 ID は英小文字・数字・ハイフンの2〜32文字にしてください（例: tanaka-dev）"), "err"); return; }
+    saveDeveloper({ id: input.value.trim() });
+  }
+  if (input.name === "bio") saveDeveloper({ bio: input.value.trim() });
+  if (input.name === "links") saveDeveloper({ links: input.value.split("\n").map((x) => x.trim()).filter(Boolean) });
+  if (input.name === "image" && input.files.length) {
+    saveDeveloper({ file: input.files[0] });
+    input.value = "";
+  }
+});
+
+document.addEventListener("submit", (event) => {
+  if (!event.target.matches("[data-developer-form]")) return;
+  event.preventDefault();
+  event.target.elements.author.blur();
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-developer-remove]")) saveDeveloper({ ...DEVELOPER_ICONS });
+  const profile = ACCT.data?.developer || {};
+  const page = event.target.closest("[data-developer-page]");
+  if (page) openDeveloperPage(profile.id, profile.author, page, profile);
+  if (event.target.closest("[data-developer-export]") && profile.id) {
+    const entry = { id: profile.id, name: profile.author || profile.id, icon: profile.public_icon || "", bio: profile.bio || "", links: profile.links || [] };
+    copyText(JSON.stringify(entry, null, 2), tr("コピーしました"));
+  }
+});
+
+const acctHost = (url) => { try { return new URL(url).host; } catch { return url || ""; } };
+// 今どの入口につなごうとしているか（本番と試験の入口を取り違えないよう、いつも出す）
+function acctEndpoint(url, isDefault) {
+  return `<span class="acct-endpoint-chip" title="${esc(url)}">
+    <span class="acct-endpoint-icon" aria-hidden="true">${I.globe}</span>
+    <span class="acct-endpoint-info">
+      <span class="acct-endpoint-caption">${tr("接続先")}${isDefault ? "" : ` <span class="badge">${tr("指定")}</span>`}</span>
+      <code dir="ltr">${esc(acctHost(url))}</code>
+    </span>
+  </span>`;
+}
+
+// つなぐ前の知らせ: 番号の期限切れ・入口の混雑（自動でやり直す）・入口に届かない
+function acctStartNotice(a) {
+  if (ACCT.retryAt > Date.now()) {
+    return notice("info", tr("混み合っています。{0} 秒後にやり直します", { 0: `<b data-acct-retry-left>${Math.ceil((ACCT.retryAt - Date.now()) / 1000)}</b>` }),
+      `<button class="btn sm acct-quiet" data-acct-retry-cancel>${tr("やめる")}</button>`);
+  }
+  if (ACCT.expired) {
+    return notice("warn", tr("番号の期限が切れました"), `<button class="btn sm primary" data-acct-connect ${ACCT.lastNew ? 'data-new="1"' : ""}>${tr("新しい番号を出す")}</button>`);
+  }
+  return a.warning ? notice("warn", `<span title="${esc(tr(a.warning))}">${tr("{0} に届きません", { 0: esc(acctHost(a.cloud_url)) })}</span>`) : "";
+}
+
+// 上のカード: つないでいない／つないでいる途中／つないだ、の3つの形
+function accountCard(a) {
+  const dis = ACCT.busy || ACCT.retryAt > Date.now() ? "disabled" : "";
+  const pend = a.pairing;
+  if (pend) {
+    const left = Math.max(0, Math.round(pend.expires - Date.now() / 1000));
+    return `<section class="panel reveal acct-card acct-pairing" style="--i:0" aria-live="polite">
+      <div class="acct-pulse" aria-hidden="true">${I.globe}</div>
+      <div class="acct-main">
+        <h2>${tr("ブラウザで続けてください")}</h2>
+        <p class="sub">${tr("ブラウザに同じ番号が出たら［この PC をつなぐ］を押します。")}</p>
+        ${pairCode(pend.code, tr("PC の確認番号（メールの6桁とは別）"))}
+        <div class="acct-actions">
+          <a class="btn sm" href="${esc(pend.verify_url)}" target="_blank" rel="noopener">${tr("ブラウザで開き直す")}</a>
+          <span class="memo-spacer"></span>
+          ${acctEndpoint(pend.url || a.cloud_url, a.cloud_default)}
+          <span class="badge">${I.clock}${tr("あと {0} 分", { 0: Math.max(1, Math.ceil(left / 60)) })}</span>
+          <button class="btn sm acct-quiet" data-acct-cancel ${ACCT.busy ? "disabled" : ""}>${tr("やめる")}</button>
+        </div>
+      </div></section>`;
+  }
+  if (!a.linked) {
+    return `<section class="panel reveal acct-card" style="--i:0">
+      <img class="acct-mark" src="brand/bridge-64.png" alt="" width="56" height="56">
+      <div class="acct-main">
+        <h2>${tr("DayShirube アカウント")}</h2>
+        <p class="sub">${tr("DayShirube AI やスマホから使うときにつなぎます。")}</p>
+        ${acctStartNotice(a)}
+        <div class="acct-actions">
+          <button class="btn primary" data-acct-connect data-new="1" ${dis}>${tr("はじめて使う")}${I.arrow}</button>
+          <button class="btn" data-acct-connect ${dis}>${tr("アカウントを持っている")}</button>
+        </div>
+        <details class="acct-endpoint" data-detail-key="account-endpoint">
+          <summary>
+            ${acctEndpoint(a.cloud_url, a.cloud_default)}
+            <span class="btn sm acct-quiet acct-endpoint-toggle">${tr("接続先を変える")}<span aria-hidden="true">${I.right}</span></span>
+          </summary>
+          <form data-acct-endpoint>
+            <label class="ds-field">${tr("入口の URL")}
+              <input class="ds-input mono" type="url" name="url" dir="ltr" spellcheck="false" required placeholder="https://…" value="${esc(a.cloud_url)}" ${dis}>
+            </label>
+            <button type="submit" class="btn" ${dis}>${tr("この接続先につなぐ")}</button>
+          </form>
+        </details>
+      </div></section>`;
+  }
+  const p = a.plan || {};
+  const who = a.email || tr("アカウント");
+  const badge = p.active ? `<span class="badge st-done">${I.check}${esc(p.plan_name || "")}</span>` : a.plan?.plan ? `<span class="badge">${tr("無料")}</span>` : "";
+  const renew = p.active && p.period_end ? `<small class="sub">${tr("次の更新 {0}（日本時間）", { 0: esc(acctDate(p.period_end, "Asia/Tokyo")) })}${p.status === "past_due" ? ` · <b class="acct-warn-text">${tr("お支払いを確認できていません")}</b>` : ""}</small>` : "";
+  const keyLine = a.key_id ? `<small class="sub">${tr("この PC {0} · 鍵の期限 {1}", { 0: `<code dir="ltr">${esc(a.key_id)}</code>`, 1: esc(acctDate(a.key_expires)) })}</small>` : "";
+  const warn = a.key_invalid ? notice("warn", tr("この PC の鍵が期限切れか、取り消されています。いったん外して、つなぎ直してください。"))
+    : a.warning ? notice("warn", esc(tr(a.warning))) : "";
+  return `<section class="panel reveal acct-card" style="--i:0">
+    <div class="acct-avatar">${developerAvatar(a.developer?.author || who, a.developer?.author_icon)}</div>
+    <div class="acct-main">
+      <div class="acct-title"><h2 class="acct-email">${esc(who)}</h2>${badge}</div>
+      ${renew}${keyLine}${warn}
+      ${ACCT.justLinked && !a.key_invalid ? notice("ok", tr("つながりました"), `<a class="btn sm primary" href="#/chat" data-acct-try>${tr("チャットで試す")}${I.arrow}</a>`) : ""}
+      <div class="acct-actions">
+        ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")}</button>` : ""}
+        ${p.ai && !a.key_invalid ? `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("利用枠を見る")}</a>` : ""}
+        ${p.active ? `<button class="btn sm" data-acct-open="billing">${tr("支払いと解約")}${I.arrow}</button>` : ""}
+        <button class="btn sm acct-quiet" data-acct-open="keys">${I.shield}${tr("PC の鍵")}</button>
+        <span class="memo-spacer"></span>
+        <button class="btn sm acct-quiet" data-acct-disconnect ${dis}>${tr("この PC を外す")}</button>
+      </div>
+    </div></section>`;
+}
+
+// プランのカード（無料・AI・Cloud・セット）。今のプランは薄い塗りで示す
+function accountPlans(a) {
+  const plans = a.plans || [];
+  const cur = a.linked && !a.key_invalid ? a.plan?.plan : null;
+  const canBuy = cur === "free" && a.billing && plans.some((p) => p.id !== "free" && p.price > 0);
+  const icons = { free: I.home, ai: I.spark, cloud: I.globe, set: I.board };
+  const card = (p) => {
+    const on = p.id === cur;
+    const name = p.id === "free" ? tr("ローカル（OSS）") : tr(p.name);
+    const included = Number.isSafeInteger(p.included_microusd) && p.included_microusd >= 0
+      ? tr("毎月のAI利用枠 {0} 分", { 0: allowanceUsd(p.included_microusd) }) : "";
+    return `<article class="acct-plan${on ? " on" : ""}" data-plan="${esc(p.id)}"${on ? ' aria-current="true"' : ""}>
+      <div class="acct-plan-head"><span class="acct-symbol" aria-hidden="true">${icons[p.id] || I.ticket}</span>
+        <h3>${esc(name)}</h3>${on ? `<span class="acct-plan-tag">${I.check}${tr("今のプラン")}</span>` : ""}</div>
+      <div class="acct-price">${p.price == null ? `<small>${tr("料金未掲載")}</small>` : acctYen(p.price)}${p.price > 0 ? `<small>${tr(" / 月")}</small>` : ""}</div>
+      <ul>${included ? `<li>${I.check}<span>${esc(included)}</span></li>` : ""}${(p.features || []).map((f) => `<li>${I.check}<span>${esc(tr(f))}</span></li>`).join("")}</ul></article>`;
+  };
+  return `<section class="panel reveal acct-catalog" style="--i:1">
+    <div class="panel-head"><h2>${tr("プランを比較")}</h2>${a.test ? `<span class="badge st-waiting">${tr("テスト中・請求は発生しません")}</span>` : ""}<span class="memo-spacer"></span>
+      <button class="btn sm" data-acct-refresh aria-label="${tr("読み直す")}" title="${tr("読み直す")}" ${ACCT.busy ? "disabled" : ""}>${I.refresh}</button></div>
+    ${plans.length ? `<div class="acct-plans">${plans.map(card).join("")}</div>` : `<p class="sub">${tr("料金一覧を取得できませんでした。少し待ってから読み直してください。")}</p>`}
+    ${plans.length && a.billing ? `<div class="acct-catalog-foot"><p class="acct-fine">${I.shield}<span>${tr("支払いは Stripe で手続きします。")}</span></p>
+      ${canBuy ? `<button class="btn primary" data-acct-open="billing">${tr("申し込み画面でプランを選ぶ")}${I.arrow}</button>` : ""}</div>` : ""}
+  </section>`;
+}
+
+// つなぐのを待つあいだ、結びついたかを数秒おきに聞く
+function accountPoll() {
+  if (ACCT.pollTimer !== null) return;
+  ACCT.pollTimer = setTimeout(async () => {
+    try {
+      if (ACCT.busy || !ACCT.data?.pairing) return;
+      const code = ACCT.data.pairing.code;
+      const j = await api("/api/account", { action: "poll" });
+      if (ACCT.data?.pairing?.code !== code || ACCT.busy) return;
+      ACCT.data = j.account;
+      if (j.result === "ok") {
+        REMOTE.data = null; REMOTE.error = "";
+        ACCT.seen = Date.now(); ACCT.justLinked = true;
+        toast(tr("アカウントにつなぎました"), "ok");
+      } else if (j.result && j.result !== "pending") {
+        ACCT.expired = true;   // カードに［新しい番号を出す］を出す
+      }
+      if (route() === "settings" && setTab() === "account") render(false);
+    } catch {
+      // 通信が切れたままでも、期限を過ぎたコードを表示し続けない。
+      if (ACCT.data?.pairing && ACCT.data.pairing.expires <= Date.now() / 1000) {
+        ACCT.data.pairing = null; ACCT.expired = true;
+        if (route() === "settings" && setTab() === "account") render(false);
+      }
+    } finally {
+      ACCT.pollTimer = null;
+      if (ACCT.data?.pairing) accountPoll();
+    }
+  }, 3000);
+}
+
+// win: 押した瞬間に開けておいた窓（自動のやり直しでは null。そのときはカードの［ブラウザで開き直す］から開く）
+async function accountConnect(win = window.open("", "_blank"), url, isNew = ACCT.lastNew) {
+  ACCT.lastNew = !!isNew; ACCT.expired = false; ACCT.justLinked = false;
+  const j = await accountPost({ action: "connect", url, new: ACCT.lastNew });
+  if (j?.retry_after) { win?.close(); accountRetry(j.retry_after, url); return; }
+  accountOpen(j?.open, win);
+}
+
+// 入口が混んでいる（429）: 言われた秒数を数え、0 になったら自動でもう一度出してもらう
+function accountRetry(seconds, url) {
+  clearInterval(ACCT.retryTimer);
+  ACCT.retryAt = Date.now() + seconds * 1000;
+  render(false);
+  ACCT.retryTimer = setInterval(() => {
+    const left = Math.ceil((ACCT.retryAt - Date.now()) / 1000);
+    const el = document.querySelector("[data-acct-retry-left]");
+    if (left > 0) { if (el) el.textContent = left; return; }
+    clearInterval(ACCT.retryTimer); ACCT.retryTimer = null; ACCT.retryAt = 0;
+    accountConnect(null, url);
+  }, 1000);
+}
+
+document.addEventListener("submit", (e) => {
+  if (!e.target.matches("[data-acct-endpoint]")) return;
+  e.preventDefault();
+  accountConnect(undefined, e.target.elements.url.value.trim(), false);
+});
+
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("[data-acct-topup]")) ACCT.refreshOnFocus = true;
+  const connect = e.target.closest("[data-acct-connect]");
+  if (connect) { accountConnect(undefined, undefined, connect.dataset.new === "1"); return; }
+  if (e.target.closest("[data-acct-retry-cancel]")) { clearInterval(ACCT.retryTimer); ACCT.retryTimer = null; ACCT.retryAt = 0; render(false); return; }
+  if (e.target.closest("[data-acct-try]")) ACCT.justLinked = false;
+  if (e.target.closest("[data-acct-reconnect]")) {
+    if (!await askOk(tr("この PC の鍵を外して、もう一度つなぎますか？"), { ok: tr("つなぎ直す") })) return;
+    const win = window.open("", "_blank");
+    const j = await accountPost({ action: "disconnect" });
+    if (j) accountConnect(win, undefined, false); else win?.close();
+    return;
+  }
+  if (e.target.closest("[data-acct-cancel]")) { accountPost({ action: "cancel" }); return; }
+  if (e.target.closest("[data-acct-refresh]")) { accountPost({ action: "refresh" }); return; }
+  if (e.target.closest("[data-acct-disconnect]") && await askOk(tr("この PC をアカウントから外しますか？（スマホからも開けなくなります。もう一度つなぐにはログインが要ります）"))) {
+    accountPost({ action: "disconnect" }, tr("外しました")); return;
+  }
+  const o = e.target.closest("[data-acct-open]");
+  if (o && ACCT.data) accountOpen(o.dataset.acctOpen === "keys" ? ACCT.data.keys_url : ACCT.data.billing_url);
+});
+
+// Stripe や入口から戻ってきたら、プランを読み直す（申し込みの反映をすぐ見せる。30秒に1回まで）
+window.addEventListener("focus", () => {
+  if (route() !== "settings" || !["account", "usage"].includes(setTab()) || !ACCT.data?.linked) return;
+  if (!ACCT.refreshOnFocus && Date.now() - ACCT.seen < 30000) return;
+  ACCT.refreshOnFocus = false;
+  accountPost({ action: "refresh" });
+});

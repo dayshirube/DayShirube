@@ -1,0 +1,28 @@
+.sf-app { display: grid; gap: 18px; max-width: 1040px; margin-inline: auto; }
+.sf-app h1, .sf-app h2, .sf-note { margin: 0; }
+.sf-app h1 { font-size: clamp(24px, 4vw, 34px); line-height: 1.25; overflow-wrap: anywhere; }
+.sf-app h2 { margin-bottom: 16px; }
+.sf-app .panel { min-width: 0; }
+.sf-back { color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); justify-self: start; }
+.sf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.sf-app fieldset, .sf-app label { display: grid; gap: 7px; }
+.sf-app fieldset { min-width: 0; padding: 0; border: 0; margin: 0; gap: 16px; }
+.sf-app label { font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
+.sf-app input, .sf-app textarea, .sf-app select { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 400; }
+.sf-app textarea { resize: vertical; }
+.sf-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sf-app form button { justify-self: start; }
+.sf-note, .sf-groups span, .sf-history small { color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.sf-groups, .sf-history, .sf-moves { padding: 0; margin: 0; list-style: none; }
+.sf-groups li + li, .sf-history li + li, .sf-moves li + li { border-top: 1px solid var(--line); }
+.sf-groups a, .sf-history li, .sf-moves li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 10px; overflow-wrap: anywhere; }
+.sf-groups a { color: var(--ink); }
+.sf-groups a:hover strong { text-decoration: underline; }
+.sf-groups span, .sf-history b, .sf-moves button { flex-shrink: 0; }
+.sf-history small { display: block; }
+.sf-scroll { overflow-x: auto; }
+.sf-app table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--fs, 1)); }
+.sf-app th, .sf-app td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.sf-app tr th:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.sf-app .sf-moves, .sf-scroll + .sf-note { margin-top: 12px; }
+@media (max-width: 760px) { .sf-grid { grid-template-columns: 1fr; } }

@@ -1,0 +1,190 @@
+# 本体のコードの分け方
+
+> 対象: 本体 1.1.0 以降
+> 最終更新: 2026-12-05
+> 変更履歴: 2026-12-05 チャットの生成 UI（`chat-widgets.js`・`chat-inline.js`・`docs-widgets.js`・スマホの `inline.js`）を追加
+> 変更履歴: 2026-12-05 公式パックの値の宣言・保存・編集画面を追記
+> 変更履歴: 2026-12-05 着せ替えの派生のカタログ取得と、配布候補の画面を追記
+> 変更履歴: 2026-12-05 コード派生の3者マージと解消案の検証を pack_code_merge.py に分けた
+> 変更履歴: 2026-12-05 使い方（guide.js・app/guide/ja/*.md）と、その写真の撮り直し（tests/guide-shots.browser.cjs）を追加
+> 変更履歴: 2026-12-05 スマホのメモでも @メンバー・タスク・テンプレート・コメント・版の履歴（memo-host.js）
+> 変更履歴: 2026-12-05 メモ帳の版の履歴とコメント（memo-history.js・tools/memo_versions.py）を追加
+> 変更履歴: 2026-12-05 メモ帳の @メンバー・タスク・テンプレート（memo-refs.js）を追加
+> 変更履歴: 2026-12-05 PC のアイコンの説明を tooltip.js にまとめた
+> 変更履歴: 2026-12-03 部品にお知らせの1行（notice）と確認番号（pairCode）を追加
+> 変更履歴: 2026-12-03 プロジェクト管理・Wiki・チーム運営・家計簿のブラウザテストの実行方法を追記
+> 変更履歴: 2026-12-03 チケット管理パックの名称を更新
+> 変更履歴: 2026-12-02 部品（DSUI）を本体の画面でも読む（`ui-host.js`）。2026-12-01 セキュリティ確認パックの定期取得を追加
+> 変更履歴: 2026-11-30 ブラウザテストの起動手順、bot からチャットへの依頼を追加
+
+## 結論
+
+- **画面は `app/js/` の機能ごとのファイル**、サーバーと CLI は `tools/`（`tasks.py` の中身は `tools/parts/` の機能ごとのファイル）。1つのファイルに機能を足し続けない。
+- 画面文言の翻訳は `app/js/core/i18n.js` の `tr()` と `app/js/locales/en.js` を使います。PC・スマホは `data/ui.yaml` の言語を共有します。初回案内は `tools/onboarding.py`、スマホの端末登録は `tools/remote.py` で言語を選びます。画面操作の状態は ID や属性で判定します。
+- 新しい機能は、①当てはまる `app/js/features/*.js` に足すか、②新しいファイルを作って `index.html` に1行足す。
+- 拡張に見せるものは `window.Bridge`（`app/js/core/extensions.js`）だけ。ここを変えるときは拡張 API の版と CHANGELOG を見る。
+
+## 画面（app/）
+
+ビルドしない素の JS。`index.html` に書いた順に読み込む。ファイルの直下の `const` / `function` は全ファイルで共有する（1つの大きなファイルを分けた形）。後のファイルで定義したものを、読み込みの途中（ファイルの直下）で呼ばない（関数の中から呼ぶのはよい）。
+
+CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着せ替えに従わせる。文字の大きさは `font-size: calc(13px * var(--fs, 1))` の形で書く（設定の「文字の大きさ」。`look.css`）。画面全体の `zoom` は `100vh` やポップアップの位置がずれるので使わない。
+
+| フォルダ | ファイル | 役割 |
+|---|---|---|
+| `js/human/` | `model.js`・`viewer.js` | 採寸値に合わせた人体モデルと WebGL 描画。ボディメイクの画面を開くと読み込む。素材は `app/assets/human/`、生成手順は `tools/human_assets.py` |
+| `js/core/` | `base.js` | データの読み込み（`D`）・ユーティリティ・データ整形（`TASKS` など）・状態（`state`） |
+| | `icons.js` `parts.js` | アイコンと、タスクカード・バッジ・お知らせの1行（`notice`）・確認番号（`pairCode`）などの部品 |
+| | `actions.js` | API（`api()`）・ダイアログ（入力は `ask()`、はい／いいえは `askOk()`、自前のダイアログの下のボタン（キャンセル＋登録・保存など）は `askActions()`（`ask-actions.js`。スマホと共通）。ブラウザの `confirm()` は使わない）・状態の変更・データの差し替え（`apply()`） |
+| | `drawer.js` | 右の詳細パネル（タスク・人・資料） |
+| | `notify.js` | 予定の通知 |
+| | `router.js` | 画面の切り替え（`VIEWS`）・描画・サイドバー |
+| | `ui-host.js` | 部品（`DSUI`。`app/pack-ui.js`・`app/ui-parts.css`）を本体の訳・知らせ・確かめるにつなぐ。標準パックは本体の内部を直接呼ばず `DSUI` を使う（`docs/packs.md` の「部品（pack-ui）」） |
+| | `pack-frame.js` | PC・スマホ共通のパックの窓口。送信元の枠、有効なパックと権限を確認し、記録の保存と配色を共通化する |
+| | `extensions.js` | 個人の拡張の読み込みと `window.Bridge` |
+| | `tooltip.js` | PC の共通ツールチップ。アイコンの説明は `data-tip="操作名\|説明"` を優先し、無ければ `title` や `aria-label` を使う |
+| | `boot.js` | キー操作・イベント・起動（最後に読む） |
+| `js/mobile/` | `mobile.js`・`chat.js`・`day.js`・`task.js`・`memo.js`・`doc.js`・`update.js`・`cache.js` | スマホの画面（`m.html`・`mobile.css`）。PC の画面の部品は使わず、これだけで完結。`mobile.js` は土台（API・知らせ・下から出るシート・描画）と今日タブ、`chat.js` はチャット、`day.js` は今日の予定の計算（固定会議・作業できる時間・今の時間帯）、`task.js` はタスクの行と詳細、`memo.js` はメモ、`doc.js` は資料タブ（一覧・検索）と資料を読むシート（チャット・タスクのリンクから）、`update.js` は本体の新しいコードへの切り替え待ちの知らせ、`cache.js` は端末に覚えておく控え（開いたらすぐ出し、裏で取り直す。いちばん先に読む）。`mobile.js` のあとに `update.js` を読む。例外として、生成 UI・注記・タスクの札は PC と共通の `js/features/chat-widgets.js`・`chat-inline.js`・`chat-widgets.css` を読み、スマホで違うところだけ `inline.js` が `CIN_HOST` で差し替える（スマホの入口で通すファイルは `tools/remote.py` の `ALLOW_GET`） |
+| | `nav.js`・`pack.js` | 下タブの選択・並べ替えと「その他」、利用中のパックの隔離枠とスマホ側の窓口 |
+| `js/views/` | `today.js` `today-actual.js` `today-worklog.js` `week.js` `calendar.js` `long.js` `board.js` `projects.js` `people.js` `retro.js` `timeline-edit.js` | タスク管理の画面 |
+| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `apps.js` `pc.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
+
+画面を足すとき（本体）:
+
+1. `js/views/<名前>.js` か `js/features/<名前>.js` を作り、`function viewXxx() { return "…HTML…"; }` を書く。
+2. `index.html` の `router.js` より前に `<script src="js/…">` を足す。
+3. `router.js` の `VIEWS` に `xxx: viewXxx` を、`index.html` のサイドバーにリンクを、`boot.js` の `NAV_KEY_LIST` にキーを足す。
+
+## サーバー・CLI（tools/）
+
+| ファイル | 役割 |
+|---|---|
+| `tasks.py` | 入口: ワークスペースの決定・定数・CLI（`main`）。`parts/` を番号の順に同じ名前空間へ読み込む |
+| `parts/NN_*.py` | `tasks.py` の中身を機能ごとに分けたもの（下の表）。どのファイルの関数・定数も、ほかのファイルからそのまま使える |
+| `pack_lint.py` | `pack check` の止めない助言（CSS・`<style>` で文字の大きさを px のまま書いた所。`fs-fixed` の行は除く） |
+| `pack_code_fork.py` | 自分用コード派生の作成、取り込む版の照合・点検・入れ替え、前の版への切り替え。マイパックの操作は `app/js/features/pack-code-fork.js`。 |
+| `pack_code_merge.py` | 3者マージ、競合した3つの版の表示、選んだ解消案の検証。版の選択とAIからの提案の確認は `app/js/features/pack-code-resolve.js`。 |
+| `pack_catalog.py` | カタログから着せ替えの元と派生を取得・照合し、点検した一式を配置する。`app/js/features/pack-catalog.js` が追加・更新・配布候補の確認を扱う。 |
+| `pack_customize.py` | 公式パックの `customize` の点検と、値の派生の読み込み・保存。編集画面は `app/js/features/pack-customize.js`。 |
+| `codeview.py` | 資料の画面のコード: Git の変更（最後のコミットから）・履歴・コミットごとの差分（読むだけ） |
+| `codenotes.py` | コードの構造（アウトライン）と、AI が書く説明（ファイルの役割・フォルダの責務。`.bridge/code-notes/` に残す） |
+| `ai_edits.py` | AI（Claude Code）の会話ごとの変更: 直したファイル・会話の前と今・1回ごとの差分（`~/.claude` を読むだけ） |
+| `codex_stats.py` | AI エージェントタブの Codex 側（`~/.codex` の記録の集計） |
+| `onboarding.py` | 「はじめに」の手順と、済んだかどうかの判定 |
+| `security_watch.py` | 編集サーバーが登録済みの公開部品をOSVに定期照会し、取得結果と次回・再試行の予定を保存する |
+| `installed_apps.py` | 画面の「アプリ」: PowerShell または macOS のアプリバンドルから一覧を取得し、前回からの変化を記録する |
+| `pc_health.py` | 画面の「PC」の状態と操作。Windows/WSL では PowerShell・powercfg・`.wslconfig` を使う |
+| `pc_health_mac.py` | macOS の CPU・メモリ（プレッシャー・圧縮・スワップ）・熱・ディスク・起動してからの日数・プロセス・電源を読み、電源設定やアクティビティモニタを開く |
+| `pc_ai.py` | PC の状態の「AI・Bridge が使っている分」。Claude Code・Codex・serve とその子孫のプロセスを ps で集める（macOS・WSL 共通） |
+| `pc_watch.py` | PC の状態の「見張る」。数十秒のあいだ CPU を数秒おきに測り、推移と重かったプロセスを返す |
+| `pc_running_mac.py` | PC の状態の「アプリ別」（macOS）。動いているアプリごとのメモリ・CPU と、アプリの終了（NSRunningApplication の terminate） |
+| `pc_startup.py` | PC の状態の「ログイン時に起動するもの」。macOS の LaunchAgents・ログイン項目、Windows のスタートアップ（読むだけ） |
+| `autostart_mac.py` | Mac の自動起動（launchd の LaunchAgent）の登録・解除・状態。`autostart.sh` が Mac のときに呼ぶ |
+| `google_calendar.py` | Google カレンダーの予定を読み取り、時間割の枠を書き出し（`push_day`。Bridge の印の付いた予定だけを作り直す）、書き込みの権限での認証（`authorize`）をし、ノート・資料の紐づけをローカル保存する（`/api/google-calendar`、`app/js/features/google-calendar.js`、`calendar-links.js`） |
+| `codex_setup.py` | Codex の公式の単体版を入れる・状態を見る |
+| `launcher_apps.py` | ランチャー: スタートメニューのアプリを探す |
+| `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
+| `windows_setup.py` `start.sh` | デスクトップから開く（Windows 側のショートカット） |
+| `extensions.py` | 個人の拡張（一覧・静的ファイル・`api.py` の呼び出し・雛形） |
+| `release.py` | 版・ZIP の作成・更新・巻き戻し |
+| `agents.py` | チャットでつなぐ AI（Codex など）のアダプタ |
+| `claude_setup.py` | Claude Code の CLI を探し、`claude auth status` で本人のログイン状態を確認する |
+| `claude_accounts.py` | 追加した Claude Code 接続（アカウント）の一覧・追加・名前の変更・外す。接続ごとの設定フォルダ（`CLAUDE_CONFIG_DIR`）と起動時の環境 |
+| `setup.py` | ワークスペースの作成・リンク・Windows 側の起動まわり |
+| `terminal.py` | 右パネルのターミナル: 疑似端末（pty）でログインシェルを動かし、出力をためて画面に渡す（`/api/terminal`）。シェルは serve とは別の常駐プロセス（番人。利用者だけのソケットで serve から取り次ぐ）が持ち、serve が起動し直しても続く。この PC の画面からだけ（serve の `_term_ok`。スマホ・Cloud の入口は通さない） |
+| `web_fetch.py` | 右パネルの Web: ページを1つ取り、埋め込めるか（X-Frame-Options・CSP）と本文を返す（`/api/web`）。PC の内側のアドレスへは取りに行かず、内側への転送も断る。この PC の画面からだけ |
+| `remote.py` | スマホから外で開くための入口（端末の登録と鍵・スマホの画面と API だけを serve に通す）。serve とは別のプロセス |
+| `cloud_link.py` | PC から DayShirube Cloud の入口に WebSocket でつなぎっぱなしにする（コードでの結びつけ・PC 用の鍵の保管・つなぎ直し）。受け渡しは `relay_link.py` の部品を使う |
+| `relay_link.py` | PC から外向きにつなぐ最小限の WebSocket と、届いた依頼を `remote.py` に渡す受け渡し・つなぎ直し（`cloud_link.py`・`slack_link.py` が使う。Azure Relay でつなぐ方法は外した） |
+| `bots.py` `slack_link.py` | AI bot（定義・いつ動くか・読むだけの実行・受信箱・案の承認）と、その Slack の出入り口（Socket Mode。`docs/bots.md`） |
+| `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
+| `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
+| `hooks/` | Claude Code のフック |
+
+`tools/parts/` の分け方:
+
+| ファイル | 中身 |
+|---|---|
+| `01_load.py` | データの読み込み・営業日・時間の計算 |
+| `02_summary.py` `03_check.py` | サマリ（`tasks.py summary`・フック）・整合性チェック |
+| `04_payload.py` | 画面のデータ（`data.js`）の出力 |
+| `05_folders.py` | 作業フォルダ・資料庫の連携（scan・sync・new-folder・new-project・new-topic） |
+| `06_status.py` `08_task_edit.py` | 状態の変更・時間割の編集・タスクの編集（外部チケットはチケット管理パック `packs/engineer/`） |
+| `09_load_report.py` `10_retro_weekly.py` | 負荷・会議での報告・ふりかえり・週報 |
+| `11_recurring_backup.py` | 定常タスク・Git の自動バックアップ |
+| `12_docs.py` `13_launcher.py` `14_memo_minutes.py` | 資料・ランチャー・メモ帳・議事録 |
+| `15_claude.py` `16_chat.py` `17_icons.py` | AI エージェントタブ（Codex・はじめに も）・チャット・アイコン |
+| `18_serve.py` | 編集モードのサーバー（HTTP の入口） |
+| `26_pcsync.py` | PC 間の同期を、自動コミット（送り出し）・serve（起動時と数分おきの取り込み）・`tasks.py pcsync` につなぐ。パスの読み替え `local_path` |
+| `27_bots.py` | AI bot を serve の裏の実行（30秒ごと）・`/api/bots`・`tasks.py bots`・Slack の DM への返事につなぐ（中身は `tools/bots.py`・`tools/slack_link.py`） |
+| `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |
+| `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
+| `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |
+| `23_gcal_push.py` | スマホのカレンダーの「メモ …」の予定をメモ帳に取り込む（`gcal_memo_take`。`preferences.gcal_memo`）。時間割を Google カレンダーへ書き出す（`tasks.py gcal`・`/api/google-calendar/push`・serve の裏で1分ごと。`preferences.gcal_push`） |
+| `19_plan_notify.py` | 計画の通知（OS の通知。serve の裏で30秒ごと。WSL は `tools/wintoast.py`、Mac は `tools/macnotify.py` で出す） |
+| `app/js/features/chat-preview.js` | チャットのコードのプレビュー（図・HTML・SVG・Markdown・表） |
+| `app/js/features/chat-doc.js` | チャットの横に資料を並べる（資料のビューアを右の列に置く・会話のフォルダの資料を選ぶ「📄 資料」） |
+| `app/js/features/chat-panel.js` | チャットの右パネル（右の列のタブ・新しいタブの「開く」画面・フォルダ・変更）。見た目は `app/chat-panel.css` |
+| `app/js/features/chat-terminal.js` | 右パネルのターミナル（xterm.js を初めて開くときに読み込む。タブを切り替えても動き続ける）。サーバーは `tools/terminal.py` |
+| `app/js/features/chat-web.js` | 右パネルの Web（行き来の履歴・アドレス欄・埋め込めないサイトは本文だけ・検索はブラウザで）。出典の「右で開く」もここ。サーバーは `tools/web_fetch.py` |
+| `app/js/features/chat-side.js` | チャットの左の会話一覧をたたむ・チャットの高さ |
+| `app/js/features/chat-scroll.js` | チャットのスクロール位置を保つ（一番下なら下に付いたまま・上で読んでいたら見ている行を保つ。送信で下へ戻る） |
+| `app/js/features/last-value.js` | 前回の値をすぐ出す（PC・チャット・AI エージェント。ブラウザに覚えて、裏で取り直す） |
+| `app/js/features/voice-key.js` | どこでも `M` で音声入力（チャットは入力欄、ほかは検索欄へ） |
+| `app/js/features/search-all.js` | 横断検索（上の検索欄で Enter。結果を中央のドロワーに出し、押すと会話・メモ・資料へ移る。タスクは画面側で探す） |
+| `app/js/features/keys.js` | ショートカットキーの一覧（キーボードの絵） |
+| `app/js/features/seg-keys.js` | ← → で画面の上の切り替え（種類別 ／ プロジェクト別 など）を動かす |
+| `app/js/features/sidebar-resize.js` | サイドバーの幅をドラッグで変える（ブラウザに覚える） |
+| `app/js/features/doc-edit.js` | 資料の本文の編集（資料ビューアの「編集」。保存は `/api/md` の `save`） |
+| `app/js/features/md-table.js` | Markdown の表（メモ帳・資料の編集の「書く」）。列幅のドラッグ（区切り行の `-` の数の比）・操作バー・最後のセルの Tab・タブ区切りの貼り付け。読む画面にも幅を当てる（`mdtPreview`）。スマホのメモ（`m.html`）でも読む。見た目は `app/md-table.css` |
+| `app/js/features/memo-pages.js` | メモ帳のページの階層（front matter の `parent`）・パンくず・子ページ・リンク元・`[[タイトル]]` のリンクと `[[` の候補。見た目は `app/memo-pages.css`。サーバーは `tools/parts/14_memo_minutes.py`（親の検査・タイトル変更でリンクを直す・`move` で親だけ変える） |
+| `app/js/features/memo-host.js` | `memo-refs.js`・`memo-history.js` を PC（`index.html`）とスマホ（`m.html`）の両方で動かす窓口 `MDX`（人・タスク・アイコン・知らせ・今開いているメモの違いを吸収） |
+| `app/js/features/memo-refs.js` | メモ帳の `@メンバー`（`@` の候補・印）・本文のタスク ID の状態つきの印・「/」の「タスクにする」・テンプレート（組み込みと `data/memos/templates/`）。見た目は `app/memo-refs.css`。「/」のメニューには `mdbCreate({ items })` で項目を足す |
+| `app/js/features/memo-history.js` | メモ帳の版の履歴（一覧・行の差分・この版に戻す）とコメント（ページ・本文の文字への印・返信・解決・「AI にレビュー」）。見た目は `app/memo-history.css`。サーバーは `tools/memo_versions.py`（`memo_action` の save・delete・comment と `GET /api/memo?history=1`・`?v=` から呼ぶ。AI のコメントは `tasks.py memo-comment` → `memo_versions.cli`） |
+| `app/js/features/md-blocks.js` | 「/」のメニュー・情報パネル（`> [!NOTE]`）・展開（`> [!EXPAND]-`）・目次（`[TOC]`）。エディタは ProseMirror の飾り（decorations）で見せ、読む画面は `mdbPreview`。見た目は `app/md-blocks.css` |
+| （学習ノート） | 学習パックへ移した（`packs/learning/server.py`。`docs/packs.md`） |
+| `22_recordings.py` | 会議の録音・録画（`data/recordings/` への保存・一覧・古いものの片付け・WebM に長さを書く） |
+
+- **読み込みの約束**: `tasks.py` が `parts/` を番号の順に `exec` する（1つのファイルを分けたのと同じ。画面の `app/js/` と同じ考え方）。ファイルの直下で、後の番号のファイルの関数を呼ばない（関数の中から呼ぶのはよい）。各ファイルの先頭に `from __future__ import annotations` を書く。
+- **新しいまとまり**（例: Codex の集計、はじめに）は、ほかに頼らず単独で動くなら `tools/<名前>.py` のモジュールにして `import` する。`tasks.py` のデータや関数を広く使うなら `parts/` に番号を付けて足す。
+
+## 確かめ方
+
+- 構文: `for f in app/js/*/*.js; do node --check "$f"; done`、`python3 -m py_compile tools/*.py`
+- 画面: ワークスペースの複製で `BRIDGE_HOME=<複製> python3 tools/tasks.py serve 8766` を起動し、全部の画面を開いてコンソールにエラーが出ないか見る（普段使いの 8765 とは別に）。
+
+### 使い方の写真
+
+画面の「使い方」に載せる写真（`app/guide/ja/images/*.png`）は、見本のデータで撮り直します。画面の見た目を変えたら実行し、写真もコミットします。
+
+```bash
+node tests/guide-shots.browser.cjs "$playwright_core" -    # 保存先を変えるなら3つ目に書く
+```
+
+- テンプレートのワークスペースに架空の人・大枠・タスク・時間割（前の4営業日も）・メモ・ランチャーと、作業フォルダの資料（一時フォルダの `dayshirube-sample/projects/web`）を足し、別のポートの試験サーバーで開きます。今日・カレンダー・ボード・メンバー・メモ帳・ふりかえり・資料・ランチャー・チャット・パック・設定（見た目）・はじめに・PC・AI エージェント・スマホを撮ります。画面の時計は写す日の 10:40 に止めます（土日は直前の金曜）。
+- サーバーは空のホーム（`HOME`）で動かし、自分の PC の AI の会話（`~/.claude`・`~/.codex`）を写しません。パックのカタログも読みません（ほかの人のパックを写さない）。
+- PC（`/api/pc`）と AI エージェント（`/api/claude`）は、この PC の実際の状態と会話の記録を読む画面なので、ブラウザで API の答えを見本の値に差し替えて撮ります（スクリプトの `pcSample`・`agentSample`）。画面が読む項目を変えたら、見本の値も合わせます。
+- 撮ったあとは、写真に自分の情報が写っていないかを開いて確かめます。
+
+### ブラウザテスト
+
+`tests/*.browser.cjs` は、既定で Playwright のテスト専用 Chromium（headless shell）を使います。macOS の Codex から普段使いの Google Chrome を直接起動すると、アプリの登録時にクラッシュして問題レポートが出ることがあります。
+
+下の例は `playwright-core` が入っているディレクトリを指定し、テスト専用 Chromium を用意してから、別ポートの試験サーバーでスマホのタスク画面を確かめます。
+
+```bash
+playwright_core=/path/to/node_modules/playwright-core
+export PLAYWRIGHT_BROWSERS_PATH="${TMPDIR:-/tmp}/bridge-playwright-browsers"
+node "$playwright_core/cli.js" install chromium --only-shell
+node tests/mobile-tasks.browser.cjs "$playwright_core" - http://127.0.0.1:8766
+```
+
+実行ファイルの引数は省略できます。URL など後ろの引数を指定するときは、実行ファイルの位置に `-` を置くと既定が使われます。上の例ではブラウザを一時ディレクトリに入れます。別のシェルからテストを実行するときも同じ `PLAYWRIGHT_BROWSERS_PATH` を指定してください。
+
+プロジェクト管理・Wiki、チーム運営、家計簿のテストは、それぞれ一時ワークスペースに試験データを作り、空いているポートで試験サーバーを起動します。試験中は実際の AI セッションの履歴を読み込まず、コード変更による自動再起動も止めます。チーム運営と家計簿は、試験に使うパックのフォルダを指定します。
+
+```bash
+node tests/pm-dependencies.browser.cjs "$playwright_core"
+node tests/team-ops.browser.cjs "$playwright_core" - /path/to/packs/team-ops
+node tests/money-book.browser.cjs "$playwright_core" - /path/to/packs/money-book
+```

@@ -1,0 +1,17 @@
+# 生成物（ワークスペースのデータから作られる。個人情報を含むので絶対に入れない）
+app/data.js
+app/icons/
+__pycache__/
+*.pyc
+*.tmpcheck
+# 間違って本体の中に作ったワークスペースのデータ
+/data/
+/minutes/
+# ワークスペースの管理用（Bridge 自身を作業フォルダとして登録したとき、tasks.py sync が書く・自分の状況）
+/TASKS.md
+/STATUS.yaml
+# 配布用の ZIP（tools/release.py build）
+/dist/
+
+# ローカルの ZIP 更新実験
+/.bridge-update/

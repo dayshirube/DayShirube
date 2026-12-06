@@ -1,0 +1,10 @@
+.tr-photo-preview{min-height:120px;height:clamp(120px,24vh,180px);display:grid;place-items:center;overflow:hidden;border:1px solid var(--tr-line);border-radius:9px;background:var(--tr-tint);color:var(--tr-green)}
+.tr-photo-preview img{width:100%;height:100%;object-fit:cover}
+.tr-photo-preview span{display:flex;align-items:center;gap:8px;font-size:calc(14px * var(--fs, 1))}
+.tr-photo-preview [hidden]{display:none}
+.tr-photo-pick{display:grid;gap:7px}
+.tr-photo-pick a{width:fit-content;font-size:calc(12px * var(--fs, 1));color:var(--tr-green);text-underline-offset:3px}
+.tr-photo-pick input[type=file]{max-width:100%;font-size:calc(12px * var(--fs, 1))}
+.tr-photo-pick input::file-selector-button{margin-right:8px;border:0;background:var(--tr-tint);color:var(--tr-green);border-radius:4px;padding:4px 8px;cursor:pointer}
+.tr-photo-status{font-size:calc(12px * var(--fs, 1));color:var(--tr-muted)}
+.tr-photo-status:empty{display:none}

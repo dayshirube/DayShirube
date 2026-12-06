@@ -1,0 +1,30 @@
+# 着せ替え「森と苔」。値だけを書き、CSS は本体が作る（tools/theme.py）。書き方は本体の docs/packs.md
+version: 1
+light:
+  page: "#eef1ea"
+  surface: "#f8faf5"
+  surface-2: "#e6ebe0"
+  ink: "#1c2a20"
+  ink-2: "#435346"
+  ink-3: "#6a7a6c"
+  line: "#d3dccd"
+  accent: "#2f6b45"
+  orbs: ["#9cc08a", "#2f6b45", "#c7b27a"]
+  hero: ["#2f6b45", "#9cc08a", "#14231a"]
+dark:
+  page: "#0f1511"
+  surface: "#172019"
+  surface-2: "#1e2920"
+  ink: "#e3ebdf"
+  ink-2: "#b6c4b2"
+  ink-3: "#87968a"
+  line: "#26332a"
+  accent: "#5d9f70"
+  orbs: ["#3e6b4a", "#2f6b45", "#6b6a3e"]
+  hero: ["#3f8a5a", "#9cc08a", "#0b120d"]
+shape:
+  radius: large
+  shadow: soft
+texture: none
+font: standard
+glass: true

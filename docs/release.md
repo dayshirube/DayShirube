@@ -1,0 +1,159 @@
+# 版の管理・配布・更新
+
+> 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
+> 最終更新 2026-12-06
+
+## 結論
+
+- 本体の版は `VERSION`（x.y.z）。開発中の変更点は `changelog.d/` に変更ごとの1ファイルで書き、版を作るときに `CHANGELOG.md` の版の見出しの下へ取り込む。
+- 配るときは **`bump`（changelog.d/ を取り込む）→ CHANGELOG を見直す → `build`** で `dist/DayShirube-<版>.zip` を作る。ZIP に個人のデータは入らない。
+- Mac 配布版は、新しい版の通知から「更新する」を押すとアプリ本体を入れ替える。
+- ZIP を受け取った人は **`python3 tools/release.py update <ZIP>`**。本体のフォルダだけ入れ替わり、ワークスペース（データ・拡張・スキル・会話）はそのまま。前の版は `rollback` で戻せる。
+
+```mermaid
+flowchart LR
+  dev["本体（Git）"] -- "bump / build" --> zip["dist/DayShirube-1.1.0.zip<br>VERSION・CHANGELOG<br>BUILD.json・MANIFEST.txt"]
+  zip -- "update" --> core["利用者の本体"]
+  core -- "前の版" --> bak[".bridge-backups/1.0.0-…"]
+  bak -- "rollback" --> core
+  ws["ワークスペース<br>data/ extensions/ skills/"] -. "触らない" .- core
+```
+
+## 版の上げ方
+
+| 上げる所 | いつ | 例 |
+|---|---|---|
+| x（1.0.0 → 2.0.0） | 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す。利用者が何か直す必要がある | 拡張 API の名前を変える |
+| y（1.0.0 → 1.1.0） | 機能を足す（今までのものは動く） | 新しい画面・スキル |
+| z（1.0.0 → 1.0.1） | 直しだけ | 表示崩れ・起動の不具合 |
+
+## 招待制βの案内文
+
+> DayShirube（デイシルベ）の招待制βへようこそ。AI 秘書と一緒に今日の予定を立て、作業の続きを記録できるアプリです。
+>
+> 初めて使う方は、配布 ZIP を展開し、中の `bridge/README.md` の「はじめかた」に沿って設定してください。画面が開いたら「はじめに」から勤務時間や担当の仕事を登録できます。
+
+## 配る側（本体の開発者）
+
+```bash
+python3 tools/release.py bump 1.1.0      # VERSION を書き換え、CHANGELOG の先頭に「## 1.1.0（日付）」を作り、changelog.d/ の行をその下へ移す
+# CHANGELOG の見出しの下を見直す（bump のあとに足した変更は release.py notes で今の版に入れる）
+python3 tools/release.py build           # dist/DayShirube-1.1.0.zip（Git で管理しているファイル＋まだ登録していない新しいファイル。.gitignore は除く）
+```
+
+- ZIP の中身: `bridge/` の下に本体のファイル、`BUILD.json`（版・作った日時・コミット・拡張 API の版）、`MANIFEST.txt`（入れたファイルの一覧。更新のときに使う）。
+- CHANGELOG に今の版の見出しが無いとき、`changelog.d/` に取り込んでいない変更が残っているときは `build` が止まる（何が変わったか分からない ZIP を作らないため）。
+
+### push の前（prepush）
+
+```bash
+python3 tools/release.py prepush [--no-tests]
+```
+
+1. `changelog.d/` のうち、コミット済みで変更のないファイルを `CHANGELOG.md` の今の版にまとめ、「変更履歴をまとめる」の1コミットにする。書きかけ（未コミット）のファイルは残す。`CHANGELOG.md` に未コミットの変更がある・書式（「- 」で始まる行）が違う・同じ行が重なるときは、まとめずに止まる。
+2. 二重チェック（push に含まれる `origin/<ブランチ>..HEAD` の追加行が対象）: 個人の情報（`/Users/<名前>/`・`/home/<名前>/`、メールアドレス、この PC の Git のユーザー名・メール・ホームのフォルダ名。例の名前 `<user>`・`user`・`example.com` は通す。値はコードに書かず実行時に取る）／Python と JS の構文（JS は node で確かめる。PATH に無ければ nvm・Homebrew・Windows の標準の場所から探し、見つからなければ JS だけ飛ばして知らせる）／単体テスト（`tests/test_*.py`）／push 先に自分にない変更がないこと。未コミットの変更が残っていれば、push に含まれないことを知らせる。
+3. すべて通ると「→ push してよい」。✗ が1つでもあれば、理由を出して push しない。
+4. git の pre-push フックにはしていない（push の最中にコミットを作ると、押した内容と送られる内容がずれるため）。AI も人も、push の前にこのコマンドを実行する（`CLAUDE.md`）。
+
+### 開発中の変更履歴（changelog.d/）
+
+- 変更ごとに `changelog.d/YYYY-MM-DD-<短い英字>.md` を新しく作り、「- 」で始まる行で書く（例: `changelog.d/2026-12-06-chat-image-copy.md`）。
+- `CHANGELOG.md` を直接書き換えない。並行して作業する会話がどれも同じファイルの先頭に足すと、ほかの会話の変更が混ざり、チャットの自動コミットから外れるため。
+- `bump` と `notes` が、新しいファイル名の順に `CHANGELOG.md` の版の見出しのすぐ下へ移し、取り込んだファイルを消す。`changelog.d/README.md` は説明なので取り込まない。
+- 配る前に、固有名詞（人名・社内の URL）が混ざっていないか確かめる。
+
+## 受け取る側（利用者）
+
+```bash
+python3 ~/projects/bridge/tools/release.py version                      # 今の版
+python3 ~/projects/bridge/tools/release.py update ~/Downloads/DayShirube-1.1.0.zip
+python3 ~/projects/bridge/tools/release.py rollback                     # 1つ前の版に戻す
+```
+
+`update` がすること:
+
+1. ZIP の形と版を確かめる（今より古い・同じ版なら止める。入れ直すときは `--force`）。
+2. 本体の隣の一時フォルダに展開し、必要なファイルと Python の構文を確かめる。
+3. 本体の中に自分で足したファイル（前の版の `MANIFEST.txt` に無いもの。例: `STATUS.yaml`）を新しい版へ写す。
+4. 今の本体を `.bridge-backups/<版>-<日時>/` に移し、新しい版をその場所に置く（前の版は3つまで残す）。
+5. ワークスペースのリンクを張り直し（`setup.py --link`）、編集モード（`bridge-serve`）がこの本体を動かしていれば再起動する。
+
+- 本体が Git の作業コピー（開発者）のときは止める。`git pull` で更新する。
+- 本体のファイルを直接書き換えていた場合、その変更は新しい版で消える（バックアップには残る）。自分だけの変更は `extensions/`・`skills/`・`CLAUDE.md` に置く。
+
+## Windows 単体用 ZIP
+
+Git の作業コピーで `python3 tools/windows_app.py` を実行すると、`dist/DayShirube-<版>-windows-x64.zip` を作れます。作成側では `curl` と `zstd` を使います。Windows 用 CPython・PyYAML の版と SHA-256 は `tools/windows_app.py` に固定してあり、取得物を確認してから同梱します。
+
+利用者は ZIP を展開して `DayShirube.cmd` を開きます。更新するときは DayShirube を終了し、新しい ZIP を別のフォルダに展開して、その中の `DayShirube.cmd` を開きます。ワークスペースはユーザーフォルダの下にあるため、新しい本体からも同じデータを開けます。
+
+## Mac のアプリ（DayShirube.app・`tools/mac_app.py`）
+
+配布 ZIP と同じ本体を `DayShirube.app` に入れ、署名・公証した DMG にします。ダウンロードした人が警告なしで開けるようにするためです。
+
+```bash
+python3 tools/mac_app.py identities                       # 署名に使える証明書
+python3 tools/mac_app.py build --notarize <プロファイル名>   # dist/DayShirube.app と dist/DayShirube-<版>.dmg
+python3 tools/mac_app.py build --sign -                    # 自分の Mac で試すだけ（仮の署名・公証なし）
+```
+
+| 準備（1回だけ） | やり方 |
+|---|---|
+| Developer ID Application の証明書 | Xcode → 設定 → Accounts → Manage Certificates → ＋ → Developer ID Application（アカウント所有者の権限が要る。App Store 用の Apple Distribution では公証できない） |
+| 公証の認証情報 | `xcrun notarytool store-credentials <プロファイル名> --apple-id <ID> --team-id <チーム ID>`（App 用パスワードを聞かれる。キーチェーンに保存され、以後はプロファイル名だけ） |
+
+- 起動すると、本体を `~/Library/Application Support/DayShirube/bridge` に写してそこで動かします（アプリの中は署名で固めるので書き換えない。アプリのほうが新しい版のときだけ写し直す）。初回は `~/DayShirube` を作って「はじめに」を開きます（`tools/first_run.py --from-app`）。
+- serve は裏で動き、アプリはすぐ終わります（Dock に残らない）。ログは `~/Library/Logs/DayShirube.log` と `<ワークスペース>/.bridge/serve.log`。うまくいかないときはダイアログで知らせます。
+- **Python を同梱します**（Mac に最初から入る `/usr/bin/python3` は 3.9 で足りないため）。[python-build-standalone](https://github.com/astral-sh/python-build-standalone) の 3.13 を Apple シリコン用と Intel 用の両方入れ、起動時に選びます。版は `mac_app.py` の `PY_RELEASE`・`PY_VERSION` で固定し、SHA256SUMS で確かめます。PyYAML も先に入れておくので、初回にネットは要りません。
+  - 1.7.3 のビルド指定は、OpenSSL 3.5.10 を含む [python-build-standalone 20261201](https://github.com/astral-sh/python-build-standalone/releases/tag/20261201) です。
+  - 取ってきたものは `dist/cache/`（Git の対象外）に置いて使い回します。ダウンロードは curl（pip・urllib はプロキシ越しで失敗・途中で切れることがあったため）。
+  - 使わない部品（Tcl/Tk・pip・試験用）は外し、標準ライブラリの .pyc は組み立て時に作って入れます（起動中にアプリの中へ書くと署名が壊れるため）。中の実行ファイルは1つずつ署名します。
+  - 大きさ: アプリ約 150MB、DMG 約 70MB。`--arch arm64` で片方だけにすると半分ほど。
+- **AI からも同梱の Python を使う**（`tools/python_shim.py`）: アプリを開くたびに同梱の Python の場所を `~/.config/bridge/python-path` に書きます。3.10 以上の `python3` がほかに無い Mac だけ、`~/.local/bin/python3` に中継ファイル（印付きのスクリプト）を置き、ルール・スキルの `python3 tools/tasks.py …` を同梱の Python で動かします。
+  - 自分の印が無いファイルは上書きしません。消せば元に戻ります。アプリを動かしても、次に開いたときに場所が追いつきます。
+  - フック（`setup.py` の SessionStart・`harness.py` の各フック）は、中継ファイルがあればその絶対パスで書きます（フックは PATH が短いことがあるため）。無ければ今までどおり `python3`。
+
+### Mac アプリの更新を配る
+
+1. 版を上げ、Developer ID で署名・公証した `DayShirube-<版>.dmg` を作ります。更新に使う DMG には Apple シリコンと Intel の両方を含めます。
+2. `dayshirube/bridge` の公開 GitHub Releases に、版と同じ `v<版>` タグで安定版を公開し、DMG を添付します。更新は最新の安定版リリースを参照します。
+3. 更新機能入りの旧版をインストールした試験用 Mac で、通知、チャット終了待ち、更新・再起動、同じワークスペースが開くことを通しで確認します。
+
+画面左下のバージョンを開くか「設定 → 開発者」に移ると「アプリの更新を確認」が出ます。Mac 配布版は起動中に6時間ごとにも確認します。更新を押すと、DMG とアプリが同じ開発チームの Developer ID で署名されていることを確認し、アプリを macOS の Gatekeeper に照会します。実行中のチャットなどが終わってから、本体とアプリを入れ替えて再起動します。
+
+公開前や仮署名版では、実際の配布アップデートを通しで確認できません。アプリの置き場所に書き込み権限がない場合は、配布 DMG から通常の方法でアプリを入れ直します。
+
+## 他者の部品のライセンス表示
+
+- 同梱している他者の部品と、そのライセンスは [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にまとめています。配布 ZIP にもアプリにも入ります。
+- 画面のライブラリのライセンス文は `app/vendor/<名前>.LICENSE.txt` です。`VENDOR.json` に書いておくと、`tools/deps.py fetch` が本体と一緒に取り寄せます。部品を足す・上げるときは、ライセンス文と THIRD_PARTY_NOTICES.md の表も直します。
+- Mermaid・draw.io が実際に取り込んだ依存のライセンス文を `app/vendor/<名前>.DEPENDENCIES.LICENSE.txt` にまとめます。Mermaid は公式 npm 配布物のソースマップを使います。draw.io は公開タグのビルド設定と同梱ファイルを照合して `tools/deps.py` の収録版を更新します。版を上げたら `python3 tools/deps.py bundle-licenses mermaid drawio` で作り直します。
+- 画面では、左下の「DayShirube 版」→「ライセンス」で THIRD_PARTY_NOTICES.md を開けます。
+- Mac のアプリは、同梱の Python に組み込まれた部品のライセンス文（python-build-standalone の完全版の `python/licenses/`）と PyYAML のライセンス文を、`Contents/Resources/licenses/` に入れます（`mac_app.py` の `add_licenses`）。
+
+## 本体とワークスペースの分け方（何が更新で入れ替わるか）
+
+| 置き場所 | 中身 | 更新で |
+|---|---|---|
+| 本体 | `app/` `tools/` `skills/` `skills-global/` `rules/` `docs/` `template/` `VERSION` `CHANGELOG.md` | 入れ替わる |
+| ワークスペース | `data/` `minutes/` `CLAUDE.md` `AGENTS.md` `extensions/` `skills/` | 残る |
+| ワークスペースの生成物 | `.bridge/`（画面のデータ・アイコン・表示専用の index.html）、`data/chat_logs/` など | 残る（作り直せる） |
+| ホーム | `~/.config/bridge/home`（ワークスペースの場所）、`~/.claude/settings.json` のフック、`~/.codex/AGENTS.md` の案内 | 残る（`setup.py --link` が張り直す） |
+
+## 使っている部品の版と脆弱性（`tools/deps.py`）
+
+画面のライブラリ（`app/vendor/` の marked・DOMPurify・Mermaid・Toast UI Editor・Monaco・draw.io の表示用）と、PyYAML・Codex CLI の版を調べ、既知の脆弱性があれば知らせる。
+
+```bash
+python3 tools/deps.py check              # 新しい版と、今の版の既知の脆弱性
+python3 tools/deps.py update             # 画面のライブラリを、同じ大きな版（x）の中で上げる
+python3 tools/deps.py update --major     # 大きな版も上げる（画面が壊れることがあるので、確かめてから）
+python3 tools/deps.py update --now <名前> # 今の版に脆弱性があって急ぐとき: 7日待たずに上げる
+```
+
+- 画面: 左下の「DayShirube 版」に、脆弱性があれば「⚠ 脆弱性 n」、上げられる部品があれば「↑n」が付く。押すと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
+- 調べ方: 版は npm の公式レジストリ（draw.io は npm に公式の版が無いので、GitHub の jgraph/drawio のリリース）、脆弱性は OSV（api.osv.dev。draw.io は載らないのでリリースの告知で確かめる）。送るのは部品の名前と版だけ。
+- 取り寄せ: npm の公式レジストリ（公開されている sha512 と照らし合わせる）と、Toast UI の公式 CDN（HTTPS）と、draw.io の公式リポジトリのリリースの印の中身（`raw.githubusercontent.com/jgraph/drawio/v<版>/`）だけ。中身と版・sha256 は `app/vendor/VENDOR.json`。
+- 守り: npm で取り下げられた版（乗っ取りなどで非推奨にされた版）は使わない。出てから7日たっていない版は待つ（乗っ取られた版の多くは数日で見つかって取り下げられるため）。
+- 上げると `changelog.d/<日付>-deps-update.md` に1行残る（版を作るときに取り込む）。画面を再読み込みして、資料の図・メモ帳のエディタ・Markdown の表示を確かめてからコミットする。
+

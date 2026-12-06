@@ -1,0 +1,60 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./data/launcher.private.yaml)",
+      "Edit(./data/launcher.private.yaml)",
+      "Read(./data/secrets.private.yaml)",
+      "Edit(./data/secrets.private.yaml)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hooks/check_after_edit.py\"",
+            "timeout": 60,
+            "statusMessage": "データのチェック（tasks.py check）"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hooks/guard_private.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hooks/notify_done.py\" 2>/dev/null || true",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hooks/session_brief.py\"",
+            "timeout": 60,
+            "statusMessage": "今日の予定と期限を読み込み中"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+id: wardrobe
+name: ワードローブ
+description: 服の写真・購入日・お店・ブランドを記録。女性・男性の見本や自分の全身写真で360°試着し、手持ちと気になる服のコーデを残せます。
+version: "1.1.0"
+icon: "M9.6 6.5a2.4 2.4 0 1 1 3.9 1.9c-1 .7-1.5 1.1-1.5 2.3v1L3.7 17a1.45 1.45 0 0 0 .8 2.7h15a1.45 1.45 0 0 0 .8-2.7L12 11.7"
+routes: [wardrobe]
+customize: {name: true, description: true}
+permissions: [records]
+scripts: [data.js, samples.js, skin.js, materials.js, profile.js, geometry.js, mesh.js, fitting.js, catalog.js, catalog-editor.js, lookbook.js, wardrobe.js]
+styles: [wardrobe.css, catalog.css, fitting.css]

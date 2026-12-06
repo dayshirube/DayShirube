@@ -1,0 +1,25 @@
+# Bridge ワークスペース（データ）。このリポジトリは自分だけで使う（公開しない。2台以上で使うときも、リモートは非公開にする）
+# 生成物・キャッシュ
+data/versions.json
+data/claude_cache.json
+data/chat_sessions.json
+data/claude_limits.json
+data/chat_logs/
+__pycache__/
+*.tmpcheck
+# 自分用のランチャー（Claude に読ませない・バックアップにも入れない）
+data/launcher.private.yaml
+# 秘密の保管庫（メモ帳の `🔒名前` の値。Claude に読ませない・バックアップにも入れない）
+data/secrets.private.yaml
+*.private.yaml
+# この PC だけの設定（PC 間の同期で送らない。data/local.yaml のパスの読み替えなど）
+data/local.yaml
+data/pack-reports/
+*.local.yaml
+# 生成物（画面のデータ・アイコン。tasks.py html / serve が作る）
+.bridge/
+# 本体へのリンク（自分のスキルの正は skills/、自分の画面・API は extensions/。どちらもバックアップに入る）
+tools
+.claude/skills/
+.agents/skills/
+.claude/rules/bridge.md

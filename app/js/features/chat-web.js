@@ -1,0 +1,143 @@
+/* Bridge — チャットの右パネルの Web
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。
+ * サーバーは tools/web_fetch.py（/api/web。この PC の画面からだけ）。 */
+"use strict";
+
+// ================= 右の列で Web のページを見る =================
+// 先にサーバーでページを取り、埋め込みを許すサイトはそのまま（iframe）、断るサイトは本文だけを読みやすく出す（DOMPurify を通す）。
+// タブごとに行き来の履歴（戻る・進む）を持つ。読みやすい表示の中のリンクは、同じタブで開く。
+// PDF と、埋め込みを断ると分かっているサイトは、ブラウザの別ウィンドウで開く。検索サイトはサーバーからは取れないので、ブラウザで開く。
+const WEBS = new Map();
+let webSeq = 0;
+const WEB_SEPARATE = ["www.e-tax.nta.go.jp", "trademark.justia.com", "trademarks.justia.com"];
+const WEB_SEARCH = "https://www.google.com/search?q=";
+const webShown = (wid) => !!drawer.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(wid)}"]`);
+
+// 出典の「右に開く」・右パネルの URL 欄・タブから
+async function chatOpenWeb(url, label, from, wid) { return webGo(url, { label, from, wid }); }
+
+async function webGo(url, { label = "", from = null, wid = "", push = true, mode = null } = {}) {
+  const current = chatPanelOpening();
+  if (!await docEditLeaveOk() || !current() || !chatVisible()) return;
+  wid = wid || "w" + ++webSeq;
+  const W = WEBS.get(wid) || { hist: [], i: -1 };
+  WEBS.set(wid, W);
+  if (push) { W.hist = W.hist.slice(0, W.i + 1); W.hist.push(url.href); W.i = W.hist.length - 1; }
+  Object.assign(W, { url: url.href, label: label || W.label || "", mode, info: null, title: "", seq: (W.seq || 0) + 1 });
+  const seq = W.seq;
+  const separate = /\.pdf$/i.test(url.pathname) || WEB_SEPARATE.includes(url.hostname);
+  webRender(wid, separate ? "separate" : "loading", from);
+  if (separate) { chatOpenWebWindow(url); return; }
+  if (url.origin === location.origin) W.info = { local: true, frame_ok: true };
+  else {
+    try { W.info = await apiGet("/api/web?url=" + encodeURIComponent(url.href)); }
+    catch (e) { W.info = { error: e.message, frame_ok: true }; }   // 取れなくても、まず埋め込みで試す
+  }
+  if (!current() || W.seq !== seq || !webShown(wid) || !drawer.classList.contains("open")) return;
+  if (W.info.url && W.info.url !== W.url) { W.url = W.info.url; W.hist[W.i] = W.url; }   // 転送された先
+  if (W.info.html) W.read = webReader(W.info.html, W.url);
+  W.title = W.read?.title || "";
+  W.mode = mode || (W.info.frame_ok || !W.read ? "page" : "read");
+  webRender(wid, W.mode);
+}
+
+// 本文だけを取り出す（記事・main があればそこ）。リンク・画像は絶対アドレスに直し、DOMPurify でスクリプトなどを外す
+function webReader(html, base) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const title = (doc.querySelector("meta[property='og:title']")?.content || doc.title || "").trim();
+  const root = doc.querySelector("article") || doc.querySelector("main, [role=main]") || doc.body;
+  if (!root) return { title, html: "" };
+  root.querySelectorAll("script, style, noscript, iframe, object, embed, form, nav, aside, footer, svg, canvas, button, input, select, textarea, dialog, template, [aria-hidden=true], [hidden]").forEach((e) => e.remove());
+  if (root === doc.body) root.querySelectorAll("header").forEach((e) => e.remove());
+  const abs = (v) => { try { return new URL(v, base).href; } catch { return ""; } };
+  root.querySelectorAll("a[href]").forEach((a) => { const h = a.getAttribute("href"); if (!h.startsWith("#")) { a.setAttribute("href", abs(h)); a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener noreferrer"); } });
+  root.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("data-src") || img.getAttribute("src") || "";
+    if (!src || src.startsWith("data:")) { img.remove(); return; }
+    img.setAttribute("src", abs(src)); img.removeAttribute("srcset"); img.setAttribute("loading", "lazy"); img.setAttribute("referrerpolicy", "no-referrer");
+  });
+  const clean = DOMPurify.sanitize(root.innerHTML, { FORBID_ATTR: ["style", "class", "id", "width", "height"], ALLOWED_URI_REGEXP: /^(?:https?:|#)/i, ADD_ATTR: ["target"] });
+  return { title, html: clean };
+}
+
+function webRender(wid, state, from) {
+  const W = WEBS.get(wid); if (!W) return;
+  let url; try { url = new URL(W.url); } catch { return; }
+  const href = esc(url.href), name = W.title || W.label || url.host;
+  const openWindow = `<a class="btn sm" href="${href}" target="_blank" rel="noopener noreferrer" data-chat-web-window>${tr("{0}右の別ウィンドウで開く", { 0: I.expand })}</a>`;
+  const info = W.info || {};
+  let body;
+  if (state === "separate") body = `<div class="chat-web-unavailable"><h2>${esc(W.label || url.host)}</h2><p>${tr("このページは右側の別ウィンドウで開きます。")}</p>${openWindow}</div>`;
+  else if (state === "loading") body = `<p class="sub chp-none">${tr("読み込み中…")}</p>`;
+  else if (state === "read") body = `<div class="chat-web-hint">${info.frame_ok ? "" : `<span class="sub">${tr("このサイトはほかのページへの埋め込みを断っているので、本文だけを表示しています。")}</span>`}${openWindow}</div>
+    <article class="md-body chp-reader">${W.read?.title ? `<h1>${esc(W.read.title)}</h1>` : ""}${W.read?.html || `<p class="sub">${tr("本文を取り出せませんでした")}</p>`}</article>`;
+  else {
+    const same = url.origin === location.origin;   // DayShirube 自身は、画面の中身に触れないよう切り離す
+    const hint = info.local || info.html ? "" : `<div class="chat-web-hint"><span class="sub">${info.error ? esc(info.error) + " " : ""}${tr("サイトの制限などで表示されないときは")}</span>${openWindow}</div>`;   // 埋め込めると確かめられなかったときだけ
+    body = `${hint}
+      <iframe class="pdf-view chat-web-frame" src="${href}" title="${esc(name)}" sandbox="allow-scripts ${same ? "" : "allow-same-origin "}allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`;
+  }
+  const canRead = !!W.read && state !== "separate";
+  const seg = canRead ? `<div class="seg chp-web-mode"><button type="button" class="${state === "page" ? "on" : ""}" data-web-mode="page">${tr("ページ")}</button><button type="button" class="${state === "read" ? "on" : ""}" data-web-mode="read">${tr("本文")}</button></div>` : "";
+  const html = `<div class="mdoc chp-view chat-web-doc" data-chp="web" data-wid="${esc(wid)}" data-url="${href}" data-title="${esc(name)}">
+    <div class="mdoc-bar chp-webbar">
+      <button type="button" class="icon-btn sm" data-web-back ${W.i > 0 ? "" : "disabled"} aria-label="${tr("戻る")}" title="${tr("戻る")}">${I.left}</button>
+      <button type="button" class="icon-btn sm" data-web-fwd ${W.i < W.hist.length - 1 ? "" : "disabled"} aria-label="${tr("進む")}" title="${tr("進む")}">${I.right}</button>
+      <button type="button" class="icon-btn sm" data-web-reload aria-label="${tr("読み込み直す")}" title="${tr("読み込み直す")}">${I.refresh}</button>
+      <form class="chp-addr" data-web-addr><input name="u" value="${href}" aria-label="${tr("アドレス")}" spellcheck="false" autocomplete="off" enterkeyhint="go"></form>
+      ${seg}
+      <span class="mdoc-path" title="${href}" hidden><bdi>${esc(url.host)}</bdi></span>
+      <a class="icon-btn sm" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${tr("別タブで開く")}" title="${tr("ブラウザの別タブで開く")}">${I.link}</a>
+      ${chatDockBtn()}
+      <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>
+    </div>
+    ${body}
+  </div>`;
+  DOCS.cur = null; DOCS.stack = [];
+  if (typeof codeDispose === "function") codeDispose();
+  CHD.on = true;
+  openDrawer(html, drawer.classList.contains("open") && drawer.classList.contains("dock"), { center: true, from, focus: false });
+}
+
+// 検索: サーバーからは取れないので、ブラウザの別ウィンドウで開く
+function webSearch(q) { chatOpenWebWindow(new URL(WEB_SEARCH + encodeURIComponent(q))); }
+// AI に調べてもらう: 入力欄に頼み方を入れる（送るのは本人）
+function webAskAi(q) {
+  const box = $(".chat-main.on .chat-input") || $(".chat-input"); if (!box) return;
+  box.value = tr("「{0}」について Web で調べて、出典つきで教えて", { 0: q });
+  box.dispatchEvent(new Event("input", { bubbles: true })); box.focus();
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target instanceof Element && e.target; if (!el || !drawer.contains(el)) return;
+  const view = el.closest('.chp-view[data-chp="web"]'); if (!view) return;
+  const wid = view.dataset.wid, W = WEBS.get(wid); if (!W) return;
+  let b;
+  if ((b = el.closest("[data-web-back],[data-web-fwd]"))) {
+    e.preventDefault(); W.i += b.matches("[data-web-back]") ? -1 : 1;
+    webGo(new URL(W.hist[W.i]), { wid, push: false }); return;
+  }
+  if (el.closest("[data-web-reload]")) { e.preventDefault(); webGo(new URL(W.url), { wid, push: false, mode: W.mode }); return; }
+  if ((b = el.closest("[data-web-mode]"))) { e.preventDefault(); W.mode = b.dataset.webMode; webRender(wid, W.mode); return; }
+  const a = el.closest(".chp-reader a[href]");
+  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+    const h = a.getAttribute("href");
+    if (h.startsWith("#")) return;
+    const u = chatWebUrl(h); e.preventDefault(); if (u) webGo(u, { wid });
+  }
+});
+// AI の返事の中の Web のリンクも右のタブで開く（⌘・Ctrl・Shift を押しながらならブラウザ）
+document.addEventListener("click", (e) => {
+  const a = e.target instanceof Element && e.target.closest(".chat-md a[href]");
+  if (!a || drawer.contains(a) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  if (!chatVisible() || !chatDockFits()) return;
+  const u = chatWebUrl(a.getAttribute("href")); if (!u) return;
+  e.preventDefault(); webGo(u, { label: a.textContent.trim(), from: a });
+});
+document.addEventListener("submit", (e) => {
+  const f = e.target.closest?.("[data-web-addr]"); if (!f) return;
+  e.preventDefault();
+  const wid = f.closest(".chp-view")?.dataset.wid, q = f.elements.u.value.trim(); if (!q) return;
+  const u = chpUrl(q);
+  if (u) webGo(u, { wid }); else webSearch(q);
+});

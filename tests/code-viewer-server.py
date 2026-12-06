@@ -1,0 +1,61 @@
+import os, sys, tempfile, shutil
+from pathlib import Path
+core=Path(__file__).resolve().parents[1]
+root=Path(tempfile.mkdtemp(prefix='bridge-code-viewer-fixture-'))
+workspace=root/'workspace'
+shutil.copytree(core/'template/workspace',workspace)
+source=root/'documents'
+source.mkdir()
+(source/'demo.ts').write_text('const greeting = "Hello";\n// hello world\n\nfunction greet(name: string) {\n  return greeting + name;\n}\n'+ '\n'.join(f'const line{i} = "'+ ('long text '*50 if i==30 else 'demo')+'";' for i in range(7,101))+'\n')
+(source/'README.md').write_text('# Code fixture\n\nMarkdown remains readable.\n')
+(source / 'guides' / 'reference').mkdir(parents=True)
+(source / 'guides' / 'reference' / 'start.md').write_text('# Fixture guide\n\nThis document is inside a folder.\n')
+section = root / 'specifications'
+section.mkdir()
+(section / 'guide.md').write_text('# Fixture specification\n')
+work = root / 'work'
+work.mkdir()
+(work / 'README.md').write_text('# Work fixture\n\n- `old-topic/`\n')
+(work / 'STATUS.yaml').write_text('summary: Fixture status\n')
+(work / 'loose.md').write_text('# Loose fixture\n')
+(work / 'docs').mkdir()
+for i in range(7):
+    (work / 'docs' / f'note-{i}.md').write_text(f'# Fixture note {i}\n')
+for name in ('src', 'old-topic', 'fixed'):
+    (work / name).mkdir()
+    (work / name / 'note.md').write_text('# Fixture note\n')
+(workspace / 'data/folders.yaml').write_text(
+    f'folders:\n  - role: 資料\n    name: Code fixture\n    path: {source}\n'
+    f'  - role: 資料\n    name: Specs fixture\n    path: {section}\n    within: docs\n'
+    f'  - role: 作業\n    name: Work fixture\n    project: misc\n    path: {work}\n    allow: [fixed]\n'
+)
+learning = workspace / 'data/learning'
+subject = learning / 'fixture-subject'
+chapters = subject / 'chapters'
+(chapters / '01_permissions').mkdir(parents=True)
+(subject / 'map.yaml').write_text('title: Fixture subject\nareas: []\n')
+(chapters / '01_permissions.md').write_text('# Permission basics\n\n- [Access paths](01_permissions/02_access-paths.md)\n')
+(chapters / '01_permissions' / '02_access-paths.md').write_text('# Access paths\n')
+(chapters / '02_single.md').write_text('# Single page chapter\n')
+profile = workspace / 'data/profile.yaml'
+profile.write_text(profile.read_text().replace('learning:\n', f'learning:\n  dir: {learning}\n', 1))
+os.environ['BRIDGE_HOME']=str(workspace)
+os.environ['BRIDGE_AUTORELOAD'] = '0'
+sys.path.insert(0,str(core/'tools'))
+import activity
+import tasks
+# Keep browser acceptance local and independent of account integrations.
+activity.days_activity = lambda days, *_args, **_kwargs: {day: [] for day in days}
+tasks.deps_status=lambda **kwargs: {'items':[], 'counts':{}, 'checked_at':'2026-11-21T00:00:00'}
+tasks.refresh_icons=lambda **kwargs: {}
+tasks.plan_notify_loop=lambda: None
+tasks._claude_bin=lambda: None
+if '--chat-agents' in sys.argv:
+    import agents
+    agents.Codex.bin = lambda self: '/usr/bin/false'
+    agents.Antigravity.bin = lambda self: None
+else:
+    tasks.chat_agents=lambda: [{"id": "claude", "label": "Claude Code", "ok": False}]
+(root/'config.json').write_text(__import__('json').dumps({'workspace':str(workspace),'documents':str(source)}))
+print('Fixture:',root,flush=True)
+tasks.serve(8976)

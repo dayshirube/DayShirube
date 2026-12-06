@@ -1,0 +1,228 @@
+/* DayShirube — チャットの生成 UI
+ * AI が返事に次のコードブロックを書くと、chat-preview.js の「プレビュー ／ コード」の中で部品にする。
+ *   型（JSON。見た目は本体とそろう）:
+ *     ```compare  {"title": "…", "items": [{"name": "案A", "tag": "早い", "good": ["…"], "bad": ["…"], "note": "…", "pick": true, "send": "案Aで進めて"}]}
+ *     ```timeline {"title": "…", "items": [{"when": "12/5", "title": "…", "note": "…", "state": "done|now|next"}]}
+ *     ```stats    {"title": "…", "items": [{"label": "…", "value": "42", "unit": "件", "delta": "+3", "tone": "good|bad", "note": "…"}]}
+ *   自由（型に無い表現）:
+ *     ```widget   HTML。DayShirube から切り離した枠（スクリプトだけ許す・外から読み込めない・フォームの送信と移動は止める）で動かす。
+ *                 画面の色・書体を CSS の変数（--accent など）と基本の見た目として枠に渡し、高さは中身に合わせる。
+ * 部品からの操作は「次の発言を返す」だけ（設計: ワークスペースの design/02_設計_部品から操作する生成UI.md）。
+ *   - 比較のカードの「これにする」→ send の文（無ければ「〈name〉で進めて」）を送る。選択肢（chat-choices.js）と同じ扱い
+ *   - 枠の中の DayShirube.draft(文) → 入力欄に下書きとして入れる（送信は本人）。押した直後だけ・1秒に1回・500字まで
+ *   - 押せるのはいちばん新しい返事の部品だけ（styles.css・mobile.css の :has(~ 本人の発言)）。資料・書き出しには出さない
+ * PC とスマホで違うところ（ボタンの形・入力欄への入れ方）は CW_HOST で差し替える（スマホは js/mobile/inline.js）。
+ * 書き方は tools/parts/16_chat.py の CHAT_CHOICES で AI に伝えている。 */
+"use strict";
+
+const CW_KINDS = { compare: "比較", timeline: "流れ", stats: "数字", widget: "画面" };
+const CW_VARS = ["--page", "--surface", "--surface-2", "--ink", "--ink-2", "--ink-3", "--line", "--accent", "--accent-soft",
+  "--good", "--warning", "--serious", "--critical", "--critical-soft", "--r-sm", "--r", "--r-lg", "--font", "--shadow-sm", "--shadow"];
+const CW_DRAFT_MAX = 500;
+
+function cwParse(src) {
+  let d;
+  try { d = JSON.parse(src); } catch { throw new Error(tr("JSON を読めません")); }
+  if (Array.isArray(d)) d = { items: d };
+  const items = Array.isArray(d?.items) ? d.items.filter((x) => x && typeof x === "object") : [];
+  if (!items.length) throw new Error(tr("items がありません"));
+  return { title: String(d.title ?? ""), items };
+}
+const cwS = (v) => esc(String(v ?? ""));
+const cwList = (a) => (Array.isArray(a) ? a : a ? [a] : []).map(String);
+// 比較のカードから送る文
+const cwSendText = (it) => String(it.send || "").trim() || tr("「{0}」で進めて", { 0: String(it.name ?? "") });
+
+// act: 操作のボタンを出すか（チャットの返事だけ。資料・書き出しでは出さない）
+function cwCompare({ items }, act) {
+  return `<div class="cw-compare" style="--cw-n:${Math.min(items.length, 4)}">${items.map((it) => `
+    <section class="cw-card${it.pick ? " pick" : ""}">
+      <header><b>${cwS(it.name)}</b>${it.pick ? `<span class="cw-badge">${tr("おすすめ")}</span>` : ""}${it.tag ? `<span class="cw-tag">${cwS(it.tag)}</span>` : ""}</header>
+      ${cwList(it.good).length ? `<ul class="cw-good">${cwList(it.good).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${cwList(it.bad).length ? `<ul class="cw-bad">${cwList(it.bad).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${it.note ? `<p class="sub">${cwS(it.note)}</p>` : ""}
+      ${act ? `<div class="cw-act">${CW_HOST.pickButton(cwSendText(it))}</div>` : ""}
+    </section>`).join("")}</div>`;
+}
+function cwTimeline({ items }) {
+  const st = (s) => (["done", "now", "next"].includes(s) ? s : "next");
+  return `<ol class="cw-timeline">${items.map((it) => `
+    <li class="${st(it.state)}"><span class="cw-dot"></span><span class="cw-when">${cwS(it.when)}</span>
+      <div><b>${cwS(it.title)}</b>${it.note ? `<div class="sub">${cwS(it.note)}</div>` : ""}</div></li>`).join("")}</ol>`;
+}
+function cwStats({ items }) {
+  return `<div class="cw-stats">${items.map((it) => `
+    <div class="cw-stat"><div class="cw-label">${cwS(it.label)}</div>
+      <div class="cw-value">${cwS(it.value)}${it.unit ? `<small>${cwS(it.unit)}</small>` : ""}</div>
+      ${it.delta ? `<div class="cw-delta ${it.tone === "bad" ? "bad" : it.tone === "good" ? "good" : ""}">${cwS(it.delta)}</div>` : ""}
+      ${it.note ? `<div class="sub">${cwS(it.note)}</div>` : ""}</div>`).join("")}</div>`;
+}
+
+// プレビューの中身（chat-preview.js の cpvPreview から呼ぶ）。描くのは cwMount
+function cwHtml(lang, src) {
+  return `<div class="cw" data-cw="${esc(lang)}"><span class="sub">${tr("返事が終わったら表示します")}</span></div>`;
+}
+
+// 型（compare・timeline・stats）を描く。チャットと資料（docs-widgets.js）で共通。act はチャットの返事のときだけ true
+function cwFill(box, lang, src, errHint, act = false) {
+  if (lang === "widget") { cwFrame(box, src); return; }
+  try {
+    const d = cwParse(src);
+    const body = lang === "compare" ? cwCompare(d, act) : lang === "timeline" ? cwTimeline(d) : cwStats(d);
+    box.innerHTML = (d.title ? `<div class="cw-title">${esc(d.title)}</div>` : "") + body;
+  } catch (e) {
+    box.innerHTML = `<div class="cpv-err">${tr("{0}表示できませんでした（{1}）", { 0: typeof I === "object" ? I.alert : "", 1: esc(e.message) })}${errHint || ""}</div>`;
+  }
+}
+function cwMount(wrap, lang, src, live) {
+  const box = wrap.querySelector(".cw"); if (!box || live) return;
+  cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai"));
+  cwMarkChosen(box, wrap.closest(".chat-msg"));
+}
+// この返事のあとの本人の発言（無ければ null）
+function cwNextUser(msg, sel = ".chat-msg.user") {
+  for (let n = msg?.nextElementSibling; n; n = n.nextElementSibling) if (n.matches?.(sel)) return n;
+  return null;
+}
+// 選んで送ったカードに印を付ける（次の本人の発言が、そのカードの文と同じ）
+function cwMarkChosen(box, msg) {
+  const said = cwNextUser(msg)?.textContent.trim(); if (!said) return;
+  for (const b of box.querySelectorAll(".cw-pick")) {
+    if (b.dataset.chatChoice === said || b.dataset.hint === said) b.closest(".cw-card")?.classList.add("chosen");
+  }
+}
+
+// 型の部品（compare・timeline・stats）を PNG にする（チャットの「画像コピー」）。白い背景・明るい配色。
+// 部品の HTML と chat-widgets.css を SVG の foreignObject に入れて canvas に描く。「これにする」は外す。
+// 色は今の画面の値（着せ替えのアクセントを残す）。暗い配色のときは styles.css の明るい値にアクセントだけ今の値
+async function cwToPng(box, scale = 2) {
+  const cs = getComputedStyle(document.documentElement);
+  const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  const cur = (v) => `${v}:${cs.getPropertyValue(v).trim()};`;
+  const vars = dark ? (((await (await fetch("styles.css")).text()).match(/:root\s*\{([^}]*)\}/) || [])[1] || "") + cur("--accent") + cur("--accent-soft")
+    : CW_VARS.map(cur).join("");
+  const css = (await (await fetch("chat-widgets.css")).text()).split("/* 自由な画面 */")[0];
+  const clone = box.cloneNode(true);
+  clone.querySelectorAll(".cw-act").forEach((x) => x.remove());
+  clone.querySelectorAll(".chosen").forEach((x) => x.classList.remove("chosen"));
+  const pad = 16, w = Math.ceil(box.getBoundingClientRect().width) + pad * 2;
+  const shot = document.createElement("div");
+  shot.className = "cw-shot";
+  shot.setAttribute("style", `${vars}color-scheme:light;box-sizing:border-box;width:${w}px;padding:${pad}px;background:#fff;color:var(--ink);font:14px/1.6 var(--font);`);
+  const style = document.createElement("style");
+  style.textContent = css.replace(/\/\*[\s\S]*?\*\//g, "") + ".cw-shot *{box-sizing:border-box}.cw-shot .sub{color:var(--ink-3);font-size:12px}";
+  shot.append(style, clone);
+  // 高さは画面の外に置いて測る（「これにする」を外した分だけ低くなる）
+  const stage = document.createElement("div");
+  stage.style.cssText = "position:fixed;left:-10000px;top:0;visibility:hidden";
+  stage.appendChild(shot); document.body.appendChild(stage);
+  const h = Math.ceil(shot.getBoundingClientRect().height);
+  stage.remove();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(shot)}</foreignObject></svg>`;
+  const img = new Image();
+  await new Promise((ok, ng) => { img.onload = ok; img.onerror = () => ng(new Error(tr("画像の変換に失敗"))); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const cv = document.createElement("canvas"); cv.width = w * scale; cv.height = h * scale;
+  const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+  const blob = await new Promise((r) => cv.toBlob(r, "image/png")); if (!blob) throw new Error(tr("PNG を作れません"));
+  return blob;
+}
+
+// ---- PC とスマホで違うところ（スマホは js/mobile/inline.js が差し替える） ----
+const CW_HOST = {
+  // 比較のカードのボタン。chat-choices.js と同じ data-chat-choice で送る（答えたあとは styles.css で押せなくなる）
+  pickButton: (text) => `<button type="button" class="btn sm chat-choice cw-pick" data-chat-choice="${esc(text)}" title="${esc(text)}">${tr("これにする")}</button>`,
+  // 枠からの下書きを、その返事の窓の入力欄に入れる
+  async draft(frame, text) {
+    const msg = frame.closest(".chat-msg.ai"), pane = frame.closest(".chat-main[data-pane]");
+    if (!msg || !pane) { toast(tr("チャットの返事の中でだけ使えます"), "warn"); return; }
+    if (cwNextUser(msg)) { toast(tr("いちばん新しい返事の中でだけ使えます"), "warn"); return; }
+    const i = +pane.dataset.pane;
+    chatActivate(i);
+    const ta = chatTa(i); if (!ta) return;
+    const cur = ta.value.trim();
+    if (cur && cur !== text && !(await askOk(tr("入力欄の文を置き換えますか？") + "\n\n" + text))) return;
+    ta.value = text;
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    ta.focus();
+    toast(tr("入力欄に入れました。確かめて送ってください"));
+  },
+};
+
+// ---- 自由な画面（```widget）: 切り離した枠に、画面の色・書体を渡して動かす ----
+// root: 枠に渡す :root の中身（変数と color-scheme）。省くと今の画面の値。渡すとき（docs-export.js）は明るい配色を渡す
+function cwTheme(root) {
+  if (root == null) {
+    const cs = getComputedStyle(document.documentElement);
+    const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+    root = CW_VARS.map((v) => `${v}:${cs.getPropertyValue(v).trim()};`).join("") + `color-scheme:${dark ? "dark" : "light"}`;
+  }
+  return `:root{${root}}
+*{box-sizing:border-box}html,body{margin:0;background:transparent}
+body{font:14px/1.6 var(--font);color:var(--ink);padding:2px}
+h1,h2,h3{margin:0 0 8px;line-height:1.3}h1{font-size:20px}h2{font-size:17px}h3{font-size:15px}
+p{margin:0 0 8px}.sub{color:var(--ink-3);font-size:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:var(--r-sm);padding:6px 12px}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 8px}
+input[type=range]{accent-color:var(--accent);padding:0}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}`;
+}
+// 枠の中身の HTML。外から読み込ませない（画像・書体は data: だけ）。フォームの送信も止める（枠に allow-forms を付けず、form-action も 'none'）。
+// DayShirube の画面やデータには届かない（枠に allow-same-origin を付けない）。枠の中での移動は CSP では止められないので、cwFrame で移ったら枠を消す
+// 枠の中には DayShirube.draft(文) だけを用意する（押した直後かどうかの印を一緒に送る。受け取る側で確かめる）
+function cwDoc(src, root) {
+  const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
+  const api = `<script>window.DayShirube=Object.freeze({draft(t){parent.postMessage({cwDraft:String(t??"").slice(0,${CW_DRAFT_MAX}),act:!!(navigator.userActivation&&navigator.userActivation.isActive)},"*")}})<\/script>`;
+  const fit = `<script>(()=>{const s=()=>parent.postMessage({cwH:Math.ceil(document.documentElement.getBoundingClientRect().height)},"*");
+new ResizeObserver(s).observe(document.documentElement);addEventListener("load",s);s();})()<\/script>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">
+<style>${cwTheme(root)}</style>${api}</head><body>${src}${fit}</body></html>`;
+}
+function cwFrame(box, src) {
+  const doc = cwDoc(src);
+  const f = document.createElement("iframe");
+  f.className = "cw-frame";
+  f.setAttribute("sandbox", "allow-scripts");
+  f.setAttribute("referrerpolicy", "no-referrer");
+  f.title = tr("AI が作った画面");
+  f.srcdoc = doc;
+  CW_SRC.set(f, src);
+  // 2回目の読み込み = 枠の中でほかのページへ移った（外へ文を持ち出せる道）。枠を消して知らせる
+  let loads = 0;
+  f.addEventListener("load", () => {
+    if (++loads < 2) return;
+    const n = document.createElement("div"); n.className = "cpv-err";
+    n.textContent = tr("この画面がほかのページへ移ろうとしたので止めました");
+    f.replaceWith(n);
+  });
+  box.replaceChildren(f);
+}
+// 明暗を切り替えたら、枠の中も色を合わせて描き直す（枠の外からは中に触れないので、作り直す）
+const CW_SRC = new WeakMap();
+function cwRetheme() {
+  for (const f of document.querySelectorAll("iframe.cw-frame")) { const src = CW_SRC.get(f); if (src != null) cwFrame(f.parentElement, src); }
+}
+new MutationObserver(cwRetheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", cwRetheme);
+// 枠からの知らせ: 高さ（cwH）と下書き（cwDraft）。届いた相手が本当にその枠かを確かめる
+const CW_LAST_DRAFT = new WeakMap();
+let CW_ASKING = false;   // 下書きの確認を出している間は、次を受け付けない
+addEventListener("message", (e) => {
+  const d = e.data; if (!d || typeof d !== "object") return;
+  if (typeof d.cwH !== "number" && typeof d.cwDraft !== "string") return;
+  const f = [...document.querySelectorAll("iframe.cw-frame")].find((x) => x.contentWindow === e.source); if (!f) return;
+  if (typeof d.cwH === "number") { f.style.height = Math.max(60, Math.min(d.cwH + 4, 1600)) + "px"; return; }
+  // 下書き: その枠の中で押した直後だけ・1秒に1回・500字まで・空は無視。
+  // 押したかは枠の申告（偽れる）ではなく、この画面の側で確かめる。「押された」の印は画面全体で1つなので、
+  // 枠が選ばれている（枠の中を押した）ことも見る（入力欄で打っている間に、ほかの枠から入れられないように）。
+  // userActivation の無い古いブラウザだけ枠の申告を使う
+  if (CW_ASKING || document.activeElement !== f) return;
+  if (!(navigator.userActivation ? navigator.userActivation.isActive : d.act === true)) return;
+  const now = Date.now(); if (now - (CW_LAST_DRAFT.get(f) || 0) < 1000) return;
+  CW_LAST_DRAFT.set(f, now);
+  const text = d.cwDraft.slice(0, CW_DRAFT_MAX).trim(); if (!text) return;
+  CW_ASKING = true;
+  Promise.resolve(CW_HOST.draft(f, text)).finally(() => { CW_ASKING = false; });
+});

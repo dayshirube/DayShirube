@@ -1,0 +1,51 @@
+// Run with tests/code-viewer-server.py, using the same arguments as code-viewer.browser.cjs.
+// AI の返事の ```choices がボタンになり、押すとその文が次の発言として送られる。
+const assert = require('node:assert/strict');
+const launchChromium = require('./browser-launch.cjs');
+
+(async () => {
+  const browser = await launchChromium(['--single-process', '--disable-gpu']);
+  try {
+    const origin = process.argv[4] || 'http://127.0.0.1:8976';
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const sid = 'choices-fixture';
+    await page.addInitScript(sid => {
+      localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: sid, agent: 'codex' }]));
+    }, sid);
+    const sent = [];
+    await page.route(url => url.pathname === '/api/chat', route => {
+      const req = route.request();
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        if (body.action === 'suggest') return route.fulfill({ json: { text: '' } });
+        sent.push(body);
+        return route.fulfill({ status: 500, json: { error: 'stop here' } });
+      }
+      const query = new URL(req.url()).searchParams;
+      return route.fulfill({ json: query.has('session') ? { history: [
+        { role: 'user', text: '資料を作って' },
+        { role: 'assistant', text: 'どちらで作りますか。\n\n```choices\n形式を選んでください\n- Markdown で作る\n- スライドで作る\n```' },
+      ] } : {
+        sessions: [{ id: sid, cwd: '/tmp', agent: 'codex', title: '選択肢' }],
+        agents: [{ id: 'codex', label: 'Codex', ok: true, models: [['', '既定']], modes: [['auto', 'おまかせ']] }],
+        cli: true,
+      } });
+    });
+
+    await page.goto(origin + '/#/chat');
+    const choice = page.getByRole('button', { name: 'スライドで作る' });
+    await choice.waitFor();
+    await page.getByText('形式を選んでください').waitFor();
+    assert.equal(await page.locator('.chat-md pre code.language-choices').count(), 0);
+    await choice.click();
+    await page.waitForTimeout(500);
+    assert.ok(sent.some(b => b.message === 'スライドで作る'), JSON.stringify(sent));
+    assert.deepEqual(errors, []);
+    console.log('ok chat-choices');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exit(1); });

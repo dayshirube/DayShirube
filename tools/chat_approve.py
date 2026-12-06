@@ -1,0 +1,312 @@
+"""AI の許可の問い合わせを、PC・スマホで共用する承認カードにする。"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import re
+import secrets
+import threading
+import time
+
+from secrets_vault import find_raw
+
+SERVER_NAME = "dayshirube_approval"
+TOOL_NAME = "ask"
+TOKEN_ENV = "DAYSHIRUBE_APPROVAL_TOKEN"
+URL_ENV = "DAYSHIRUBE_APPROVAL_URL"
+WAIT_SECONDS = 180
+DENY_MESSAGE = "本人が画面で拒否しました。この操作はせず、別の方法を考えるか、文章で確認してください。"
+TIMEOUT_MESSAGE = "承認の待ち時間を過ぎました。この操作はせず、別の方法を考えるか、文章で確認してください。"
+CLOSED_MESSAGE = "承認の問い合わせは終了しました。この操作は実行しないでください。"
+
+_sessions: dict[str, Approvals] = {}
+_server_lock = threading.Lock()
+_server: ThreadingHTTPServer | None = None
+_remembered: set[str] = set()
+_remembered_lock = threading.Lock()
+
+
+def forget_approvals() -> None:
+    with _remembered_lock:
+        _remembered.clear()
+
+
+def user_line(content) -> str:
+    """最初の発言（stream-json の1行）"""
+    return json.dumps({"type": "user", "message": {"role": "user", "content": content}}, ensure_ascii=False) + "\n"
+
+
+def _mask(text: str) -> str:
+    for hit in reversed(find_raw(text)):
+        text = text[:hit["start"]] + "•••" + text[hit["end"]:]
+    return " ".join(text.split())[:160]
+
+
+_SUBCOMMAND = re.compile(r"[a-z][a-z-]{0,30}")
+_TASK_ID = re.compile(r"[A-Z][A-Z0-9]{0,15}-\d{1,6}")
+
+
+def _tasks_command(command: str) -> str | None:
+    """DayShirube のコマンドなら「tasks.py サブコマンド タスクID」。メモなどの自由記述の引数は出さない。"""
+    import shlex
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    for i, w in enumerate(words):
+        if w == "tasks.py" or w.endswith("/tasks.py"):
+            shown = ["tasks.py"]
+            rest = words[i + 1:]
+            if rest and _SUBCOMMAND.fullmatch(rest[0]):
+                shown.append(rest[0])
+                if len(rest) > 1 and _TASK_ID.fullmatch(rest[1]):
+                    shown.append(rest[1])
+            return " ".join(shown) + (" …" if len(rest) > len(shown) - 1 else "")
+    return None
+
+
+def _program(command: str) -> str:
+    command = command.strip()
+    if tasks := _tasks_command(command):
+        return tasks
+    program = re.match(r"[\w./:\\-]+(?=\s|$)", command)
+    if program:
+        return program[0] + (" …" if program.end() < len(command) else "")
+    return "…" if command else ""
+
+
+def _preview(name: str, inp: dict) -> str:
+    # シェルの引数や任意の説明文には、書式で検出できない秘密も入り得る。
+    if name in ("Bash", "PowerShell"):
+        commands = inp.get("commands") or [str(inp.get("command") or "")]
+        preview = "、".join(dict.fromkeys(_program(command) for command in commands))
+        if cwd := inp.get("cwd"):
+            preview = f"{preview} （{cwd}）"
+        return _mask(preview)
+    return _mask(str(inp.get("file_path") or inp.get("notebook_path") or inp.get("path") or ""))
+
+
+@dataclass
+class Pending:
+    deadline: float
+    ready: threading.Event = field(default_factory=threading.Event)
+    response: dict | None = None
+    fingerprint: str | None = None
+    command: str = ""
+    cwd: str = ""
+
+
+class Approvals:
+    """1つの会話の問い合わせ。画面の再接続にはチャットジョブのイベントを再送する。"""
+
+    def __init__(self, emit, *, remember_scope: tuple[str, ...] | None = None):
+        self.emit = emit
+        self.remember_scope = remember_scope
+        self.on_request = None   # 問い合わせが来たとき（OS の通知を出す。16_chat.py が付ける）
+        self.token = secrets.token_urlsafe(32)
+        self.pending: dict[str, Pending] = {}
+        self.lock = threading.Lock()
+        self.closed = False
+
+    def _listen(self) -> int:
+        global _server
+        with _server_lock:
+            if _server is None:
+                _server = ThreadingHTTPServer(("127.0.0.1", 0), _McpHandler)
+                threading.Thread(target=_server.serve_forever, daemon=True).start()
+            _sessions[self.token] = self
+            return _server.server_port
+
+    def agent_env(self) -> dict[str, str]:
+        """DayShirube AI（tools/bridge_ai_agent.py）が同じ問い合わせ口を使うための環境変数（ask_via_env で呼ぶ）。"""
+        return {URL_ENV: f"http://127.0.0.1:{self._listen()}/mcp", TOKEN_ENV: self.token}
+
+    def launch_options(self) -> tuple[list[str], dict[str, str]]:
+        port = self._listen()
+        config = {"mcpServers": {SERVER_NAME: {
+            "type": "http", "url": f"http://127.0.0.1:{port}/mcp",
+            "headers": {"Authorization": "Bearer ${" + TOKEN_ENV + "}"},
+        }}}
+        return ["--permission-prompt-tool", f"mcp__{SERVER_NAME}__{TOOL_NAME}",
+                "--mcp-config", json.dumps(config)], {TOKEN_ENV: self.token}
+
+    def request(self, name: str, inp: dict, *, identity: tuple | None = None) -> dict:
+        rid = secrets.token_urlsafe(12)
+        request = Pending(time.monotonic() + WAIT_SECONDS)
+        if name in ("Bash", "PowerShell") and isinstance(inp.get("command"), str):
+            request.command = inp["command"]
+            request.cwd = str(inp.get("cwd") or "")
+        if self.remember_scope is not None and identity is not None:
+            payload = json.dumps([self.remember_scope, identity], sort_keys=True, separators=(",", ":"))
+            request.fingerprint = hashlib.sha256(payload.encode()).hexdigest()
+        with self.lock:
+            if self.closed:
+                return {"behavior": "deny", "message": CLOSED_MESSAGE}
+            if request.fingerprint is not None:
+                with _remembered_lock:
+                    if request.fingerprint in _remembered:
+                        return {"behavior": "allow", "updatedInput": inp}
+            self.pending[rid] = request
+            event = {"k": "approve", "id": rid, "name": _mask(name), "text": _preview(name, inp)}
+            if request.command:
+                event["has_command"] = True
+            if request.fingerprint is not None:
+                event["can_remember"] = True
+            self.emit(event)
+        if self.on_request:
+            try:
+                self.on_request()
+            except Exception:
+                pass
+        request.ready.wait(max(0, request.deadline - time.monotonic()))
+        with self.lock:
+            if request.response is None:
+                self._finish(rid, False, expired=True)
+            response = request.response
+        if response["behavior"] == "allow":
+            return {**response, "updatedInput": inp}
+        return response
+
+    def _finish(self, rid: str, allow: bool | None, *, expired: bool = False, remember: bool = False) -> None:
+        request = self.pending.pop(rid)
+        if allow:
+            request.response = {"behavior": "allow"}
+        else:
+            message = TIMEOUT_MESSAGE if expired else DENY_MESSAGE if allow is False else CLOSED_MESSAGE
+            request.response = {"behavior": "deny", "message": message}
+        self.emit({"k": "approved", "id": rid, "allow": allow, **({"expired": True} if expired else {}),
+                   **({"remembered": True} if remember else {})})
+        request.ready.set()
+
+    def answer(self, rid: str, allow: bool, *, remember: bool = False) -> None:
+        with self.lock:
+            request = self.pending.get(rid)
+            if request is None:
+                raise ValueError("この問い合わせはもう答えられません")
+            if time.monotonic() >= request.deadline:
+                self._finish(rid, False, expired=True)
+                raise ValueError("承認の待ち時間を過ぎました")
+            if remember:
+                if not allow or request.fingerprint is None:
+                    raise ValueError("この許可は記憶できません")
+                with _remembered_lock:
+                    _remembered.add(request.fingerprint)
+            self._finish(rid, allow, remember=remember)
+
+    def command_details(self, rid: str) -> dict:
+        with self.lock:
+            request = self.pending.get(rid)
+            if not request or not request.command or time.monotonic() >= request.deadline:
+                raise ValueError("表示できるコマンドはありません")
+            return {"command": request.command, "cwd": request.cwd}
+
+    def latest_waiting(self) -> str | None:
+        """ベルに出す、その会話の最新の許可待ち。"""
+        with self.lock:
+            now = time.monotonic()
+            return next((rid for rid in reversed(self.pending) if self.pending[rid].deadline > now), None)
+
+    def close(self) -> None:
+        with _server_lock:
+            _sessions.pop(self.token, None)
+        with self.lock:
+            self.closed = True
+            for rid in list(self.pending):
+                self._finish(rid, None)
+
+
+class _McpHandler(BaseHTTPRequestHandler):
+    """Claude CLI が呼ぶローカル専用の MCP ツール。トークンは会話ごとに発行する。"""
+
+    def log_message(self, *_args):
+        pass
+
+    def do_GET(self):
+        self.send_error(405)
+
+    def do_POST(self):
+        auth = self.headers.get("Authorization", "")
+        with _server_lock:
+            approvals = _sessions.get(auth.removeprefix("Bearer ")) if auth.startswith("Bearer ") else None
+        if self.path != "/mcp" or self.headers.get("Origin") or approvals is None:
+            self.send_error(403)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 8 * 1024 * 1024:
+                self.send_error(413)
+                return
+            self.connection.settimeout(10)
+            msg = json.loads(self.rfile.read(size))
+        except (OSError, ValueError):
+            self.send_error(400)
+            return
+        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+            self.send_error(400)
+            return
+        if "id" not in msg:
+            self.send_response(202)
+            self.end_headers()
+            return
+
+        response = {"jsonrpc": "2.0", "id": msg["id"]}
+        try:
+            response["result"] = self._call(approvals, msg)
+        except ValueError as err:
+            response["error"] = {"code": -32602, "message": str(err)}
+        body = json.dumps(response, ensure_ascii=False).encode("utf-8")
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except OSError:
+            pass   # CLI が停止して接続を閉じた
+
+    @staticmethod
+    def _call(approvals: Approvals, msg: dict) -> dict:
+        method, params = msg.get("method"), msg.get("params") or {}
+        if not isinstance(params, dict):
+            raise ValueError("Expected an object for params")
+        if method == "initialize":
+            return {"protocolVersion": params.get("protocolVersion", "2025-03-26"),
+                    "capabilities": {"tools": {}}, "serverInfo": {"name": SERVER_NAME, "version": "1"}}
+        if method == "ping":
+            return {}
+        if method == "tools/list":
+            return {"tools": [{
+                "name": TOOL_NAME, "description": "Ask DayShirube to confirm the pending Claude tool call.",
+                "inputSchema": {"type": "object", "properties": {
+                    "tool_name": {"type": "string"}, "input": {"type": "object"},
+                }, "required": ["tool_name", "input"]},
+            }]}
+        if method != "tools/call" or params.get("name") != TOOL_NAME:
+            raise ValueError("Unknown MCP method or tool")
+        args = params.get("arguments") or {}
+        if not isinstance(args, dict) or not isinstance(args.get("tool_name"), str) or not isinstance(args.get("input"), dict):
+            raise ValueError("Expected a tool name and input object")
+        result = approvals.request(args["tool_name"], args["input"])
+        return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}]}
+
+
+def ask_via_env(name: str, inp: dict, env=None, *, probe: bool = False) -> dict | None:
+    """子のプロセスから、チャットの承認カードで本人に聞く。問い合わせ口が無ければ None（聞けない）。
+    返すのは {"behavior": "allow"} か {"behavior": "deny", "message": …}。"""
+    import os
+    import urllib.request
+    env = os.environ if env is None else env
+    url, token = env.get(URL_ENV), env.get(TOKEN_ENV)
+    if not url or not token:
+        return None
+    if probe:   # 聞ける口があるかだけ
+        return {"behavior": "allow"}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": TOOL_NAME, "arguments": {"tool_name": name, "input": inp}}}
+    req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=WAIT_SECONDS + 30) as r:
+        result = json.load(r).get("result") or {}
+    return json.loads(result["content"][0]["text"])

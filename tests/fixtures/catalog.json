@@ -1,0 +1,12 @@
+{
+  "name": "試しの置き場",
+  "developers": [
+    {"id": "tameshi-dev", "name": "試しの開発者", "bio": "試しのひとこと", "links": ["https://example.com", "javascript:alert(1)"]},
+    {"id": "Bad ID", "name": "読まれない"}
+  ],
+  "packs": [
+    {"id": "hello-pack", "name": "あいさつ（試し）", "description": "枠の中の画面とスキルの試し", "version": "2",
+     "author": "試し", "author_id": "tameshi-dev", "permissions": ["tasks"], "source": "hello-pack"},
+    {"id": "learning", "name": "学習", "description": "本体のパックと同じ id（入れ済みと出る）", "version": "2", "source": ""}
+  ]
+}

@@ -1,0 +1,85 @@
+"""serve の更新待ち、手動切り替え、読み込み失敗からの復旧を確認する。"""
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import autoreload
+
+
+class Restarted(Exception):
+    pass
+
+
+class AutoReload(unittest.TestCase):
+    def setUp(self):
+        autoreload.STATE.update(pending=False, since=None, waiting=False, error=False)
+        autoreload.FORCE.clear()
+        self.addCleanup(autoreload.FORCE.clear)
+        self.files = {"a.py": 1}
+        self.preflight = Mock(return_value=None)
+        self.busy = Mock(return_value=True)
+        self.stop_busy = Mock(side_effect=lambda: setattr(self.busy, "return_value", False))
+
+    def run_loop(self, *steps):
+        # 監視をテストのスレッドで1回ずつ進め、別のテストに処理を残さない。
+        actions = iter(steps)
+        with (
+            patch.object(autoreload.time, "sleep", side_effect=lambda _: next(actions)()),
+            patch.object(autoreload, "SETTLE", 0),
+            patch.object(autoreload, "snapshot", side_effect=lambda _: self.files.copy()),
+            patch.object(autoreload, "preflight", self.preflight),
+            patch.object(autoreload.os, "execv", side_effect=Restarted),
+        ):
+            with self.assertRaises(Restarted):
+                autoreload.loop(Path("."), self.busy, self.stop_busy)
+
+    def change(self, stamp):
+        self.files["a.py"] = stamp
+
+    def assert_waiting(self):
+        self.assertTrue(autoreload.state()["pending"])
+        self.assertTrue(autoreload.state()["waiting"])
+        self.preflight.assert_not_called()
+        self.stop_busy.assert_not_called()
+
+    def test_waits_until_chat_finishes(self):
+        def finish_chat():
+            self.assert_waiting()
+            self.busy.return_value = False
+
+        self.run_loop(lambda: self.change(2), lambda: None, finish_chat)
+        self.preflight.assert_called_once()
+        self.stop_busy.assert_not_called()
+
+    def test_force_validates_then_stops_chat(self):
+        def request_force():
+            self.assert_waiting()
+            autoreload.force()
+
+        self.run_loop(lambda: self.change(2), lambda: None, request_force)
+        self.preflight.assert_called_once()
+        self.stop_busy.assert_called_once()
+
+    def test_failed_preflight_keeps_chat_and_retries_after_edit(self):
+        def request_force():
+            self.assert_waiting()
+            self.preflight.return_value = "SyntaxError"
+            autoreload.force()
+
+        def fix():
+            self.assertTrue(autoreload.state()["error"])
+            self.assertFalse(autoreload.state()["waiting"])
+            self.assertFalse(autoreload.FORCE.is_set())
+            self.stop_busy.assert_not_called()
+            self.change(3)
+            self.preflight.return_value = None
+            self.busy.return_value = False
+
+        self.run_loop(lambda: self.change(2), lambda: None, request_force, fix, lambda: None)
+        self.assertEqual(self.preflight.call_count, 2)
+        self.stop_busy.assert_not_called()
+
+if __name__ == "__main__":
+    unittest.main()

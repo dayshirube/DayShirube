@@ -1,0 +1,185 @@
+{
+ "marked": {
+  "version": "18.3.0",
+  "files": {
+   "marked.umd.js": "package/lib/marked.umd.js",
+   "marked.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "marked.umd.js": "f8c7f128939415995e2219e8a84bec42fab27f5980d22e361339e6901da5eadf",
+   "marked.LICENSE.txt": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
+  }
+ },
+ "dompurify": {
+  "version": "3.5.0",
+  "files": {
+   "purify.min.js": "package/dist/purify.min.js",
+   "dompurify.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "purify.min.js": "f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67",
+   "dompurify.LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  }
+ },
+ "mermaid": {
+  "version": "12.4.0",
+  "files": {
+   "mermaid.min.js": "package/dist/mermaid.min.js",
+   "mermaid.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "mermaid.min.js": "c0891e4c0413d0710ad193b431d8cbbe9d031636e51c467d11daa4721ba22094",
+   "mermaid.LICENSE.txt": "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80"
+  }
+ },
+ "@toast-ui/editor": {
+  "version": "3.2.2",
+  "files": {
+   "toastui-ja-jp.min.js": "package/dist/i18n/ja-jp.js"
+  },
+  "urls": {
+   "toastui-editor-all.min.js": "https://uicdn.toast.com/editor/{v}/toastui-editor-all.min.js",
+   "toastui-editor.min.css": "https://uicdn.toast.com/editor/{v}/toastui-editor.min.css",
+   "toastui-editor.LICENSE.txt": "https://raw.githubusercontent.com/nhn/tui.editor/editor@{v}/LICENSE"
+  },
+  "sha256": {
+   "toastui-ja-jp.min.js": "704c30ca2b07cdff57239d0254085ac34e2081d42d86c8f6085a534db8c16881",
+   "toastui-editor-all.min.js": "f50e1b7c0fc4e5d9a1ccd0d8be78cb3a950ccb3bf676fbf1627810c76aeaedd8",
+   "toastui-editor.min.css": "c70e24c68fefc205e8e504edc07fd6a5efd3044a623b4be7e3ac16cc8a736ed9",
+   "toastui-editor.LICENSE.txt": "1c7c070da956f0c3122883c1b4eb706b1b819971082ccde001fe2d241d90e3c0"
+  }
+ },
+ "monaco-editor": {
+  "version": "0.58.0",
+  "files": {
+   "monaco/LICENSE": "package/LICENSE"
+  },
+  "dirs": {
+   "monaco/vs": "package/min/vs"
+  },
+  "exclude": [
+   "language/typescript/*",
+   "language/css/*",
+   "language/html/*",
+   "*.d.ts",
+   "nls/lang/[!j]*",
+   "nls/lang/j[!a]*"
+  ],
+  "sha256": {
+   "monaco/LICENSE": "33e4ff1a06ef62ba21788ea162564ee8165269a24a9ce6ef301837447eab0ac6",
+   "monaco/vs/": "4e3fb8570966a0419025f774cb1c07a5072528fb0b5652976c11694e5a05c214"
+  }
+ },
+ "drawio": {
+  "version": "32.7.7",
+  "source": "github:jgraph/drawio",
+  "urls": {
+   "drawio-viewer.min.js": "https://raw.githubusercontent.com/jgraph/drawio/v{v}/src/main/webapp/js/viewer-static.min.js",
+   "drawio.LICENSE.txt": "https://raw.githubusercontent.com/jgraph/drawio/v{v}/LICENSE"
+  },
+  "sha256": {
+   "drawio-viewer.min.js": "96a2186cdecaf94c51d414871029ec0a6a39e8e189c400f06bd99e49eb52bbc9",
+   "drawio.LICENSE.txt": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+  }
+ },
+ "@aiden0z/pptx-renderer": {
+  "version": "1.4.0",
+  "files": {
+   "pptx-renderer.browser.es.js": "package/dist/aiden0z-pptx-renderer.browser.es.js",
+   "pptx-renderer.LICENSE.txt": "package/LICENSE",
+   "pptx-renderer.NOTICES.md": "package/THIRD_PARTY_NOTICES.md",
+   "pptx-renderer.mtx-decompressor-MPL-2.0.LICENSE.txt": "package/licenses/mtx-decompressor-MPL-2.0.txt",
+   "pptx-renderer.ECMA-text-copyright-notice.LICENSE.txt": "package/licenses/ECMA-text-copyright-notice.txt"
+  },
+  "sha256": {
+   "pptx-renderer.browser.es.js": "eed96db79a8300ef66a57e8a5f4f2c06a5cb78ac30b7eecd5df921c05ac5069b",
+   "pptx-renderer.LICENSE.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+   "pptx-renderer.NOTICES.md": "4e49f2e111bff02e594594abbca7924076649d9cc8826d80e42fd7ed2f4fa11c",
+   "pptx-renderer.mtx-decompressor-MPL-2.0.LICENSE.txt": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+   "pptx-renderer.ECMA-text-copyright-notice.LICENSE.txt": "9a08c202df693f91f1f3b1674a64f5989d6269d5d89f710bc65e0fb2757d8f1f"
+  }
+ },
+ "jszip": {
+  "version": "3.10.2",
+  "files": {
+   "jszip.min.js": "package/dist/jszip.min.js",
+   "jszip.LICENSE.txt": "package/LICENSE.markdown"
+  },
+  "sha256": {
+   "jszip.min.js": "7f839b2d4688b845c105ebf5d2f9803075f91ea0fe72bdaac176c3a04dd3d2c1",
+   "jszip.LICENSE.txt": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4"
+  }
+ },
+ "docx-preview": {
+  "version": "0.4.1",
+  "files": {
+   "docx-preview.min.js": "package/dist/docx-preview.min.js",
+   "docx-preview.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "docx-preview.min.js": "c4a133c65a112799e35b143c572dfff9e923a3bf39b5fd3b07a06aa0f8f530c2",
+   "docx-preview.LICENSE.txt": "8668bf4417d161e4eb4d47d6044526e4914d9eb3c748573d9bb7e87708c1253f"
+  }
+ },
+ "docx": {
+  "version": "9.16.2",
+  "files": {
+   "docx.umd.js": "package/dist/index.umd.cjs",
+   "docx.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "docx.umd.js": "36a9b7902389ad781de63517b2ea5c315f73234acbfb2b40e789fc58821aa5ed",
+   "docx.LICENSE.txt": "b5b2364c0c95a26b2a2399d7e706a61acac680be1d5b180b00592ee85830bffb"
+  }
+ },
+ "leaflet": {
+  "version": "1.9.4",
+  "files": {
+   "leaflet.js": "package/dist/leaflet.js",
+   "leaflet.css": "package/dist/leaflet.css",
+   "leaflet.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "leaflet.js": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
+   "leaflet.css": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
+   "leaflet.LICENSE.txt": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb"
+  }
+ },
+ "three": {
+  "version": "0.187.0",
+  "files": {
+   "three.module.js": "package/build/three.module.js",
+   "three.core.js": "package/build/three.core.js",
+   "three.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "three.module.js": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341",
+   "three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+   "three.LICENSE.txt": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+  }
+ },
+ "@xterm/xterm": {
+  "version": "6.0.0",
+  "files": {
+   "xterm.js": "package/lib/xterm.js",
+   "xterm.css": "package/css/xterm.css",
+   "xterm.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "xterm.js": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972",
+   "xterm.css": "854a7c0fb70e8b1a083c16797ab827299fb18744f5ad34f227b48337e33293c6",
+   "xterm.LICENSE.txt": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd"
+  }
+ },
+ "@xterm/addon-fit": {
+  "version": "0.11.0",
+  "files": {
+   "xterm-addon-fit.js": "package/lib/addon-fit.js",
+   "xterm-addon-fit.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "xterm-addon-fit.js": "ba3ea256ce0620a0992a197d6c9baea64823fc93d8da07a9e366ca9943c18527",
+   "xterm-addon-fit.LICENSE.txt": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
+  }
+ }
+}

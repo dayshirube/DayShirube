@@ -1,0 +1,141 @@
+/* スマホの下タブ。並びはこのブラウザに覚え、「その他」からすべての候補と設定を開く。 */
+"use strict";
+
+const mNav = document.querySelector(".m-tabs");
+const mNavMore = mNav.querySelector('[data-tab="more"]');
+const mNativeTabs = new Map([...mNav.querySelectorAll('button[data-tab]:not([data-tab="more"])')].map(button => [
+  button.dataset.tab, { button, title: button.textContent.trim(), icon: button.querySelector("svg").outerHTML },
+]));
+const mNavLimit = 5;
+const mNavKey = "m-tabs:" + location.pathname;
+let mPinnedTabs = mReadPinnedTabs();
+
+function mReadPinnedTabs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(mNavKey));
+    if (Array.isArray(saved)) return [...new Set(saved.filter(key => typeof key === "string"))].slice(0, mNavLimit);
+  } catch {}
+  return [...mNativeTabs.keys()];
+}
+
+function mTabChoices() {
+  return new Map([...mNativeTabs, ...mPackTabs()]);
+}
+
+function mSyncTabs(choices) {
+  const keys = mPinnedTabs.filter(key => choices.has(key));
+  if (M.tab !== "more" && !choices.has(M.tab) && !loadingD) M.tab = keys[0] || "more";
+  const active = keys.includes(M.tab) ? M.tab : "more";
+  const order = [...keys, "more"];
+  mNav.style.setProperty("--m-tab-count", order.length);
+  mNav.style.setProperty("--ti", order.indexOf(active));
+
+  for (const button of mNav.querySelectorAll('button[data-pack-tab]')) {
+    if (!keys.includes(button.dataset.tab)) button.remove();
+  }
+  const current = new Map([...mNav.querySelectorAll("button[data-tab]")].map(button => [button.dataset.tab, button]));
+  for (const [key, tab] of mNativeTabs) tab.button.hidden = !keys.includes(key);
+  let next = mNavMore;
+  for (const key of [...keys].reverse()) {
+    const tab = choices.get(key);
+    let button = current.get(key);
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.dataset.tab = key;
+      button.dataset.packTab = "";
+      button.setAttribute("role", "tab");
+    }
+    if (tab.pack) {
+      const label = tr(tab.title);
+      const markup = `${tab.icon}<span>${esc(label)}</span>`;
+      if (button.innerHTML !== markup) button.innerHTML = markup;
+    }
+    if (button.nextElementSibling !== next || !button.isConnected) mNav.insertBefore(button, next);
+    next = button;
+  }
+  for (const button of mNav.querySelectorAll("button[data-tab]")) {
+    const key = button.dataset.tab;
+    const selected = key === active;
+    button.classList.toggle("on", selected);
+    button.setAttribute("aria-selected", String(selected));
+    button.classList.toggle("has-mark", (!!M.job || M.unread) && key === (keys.includes("chat") ? "chat" : "more"));
+  }
+}
+
+function mSwitchTab(key) {
+  if (key !== "more" && !mTabChoices().has(key)) return;
+  document.body.classList.remove("m-chat-up", "m-chat-down");
+  M.tab = key;
+  localStorage.setItem("m-tab", key);
+  if (key === "chat") M.unread = false;
+  if (key === "docs" && Date.now() - MD.at > 60000) loadMDocs();
+  render();
+  scrollTo(0, key === "chat" ? document.body.scrollHeight : 0);
+}
+
+function viewMore() {
+  const choices = [...mTabChoices()];
+  const section = (title, entries) => entries.length ? `<section class="m-panel m-nav-section">
+    <h2>${esc(tr(title))}</h2>${entries.map(([key, tab]) => `<button type="button" class="m-nav-row" data-open-tab="${esc(key)}">
+      ${tab.icon}<span>${esc(tr(tab.title))}</span></button>`).join("")}</section>` : "";
+  return `<header class="m-nav-head"><h1>${esc(tr("その他"))}</h1>
+      <button type="button" class="m-btn ghost" data-edit-tabs>${esc(tr("下タブを編集"))}</button></header>
+    ${section("標準の画面", choices.filter(([key, tab]) => !tab.pack && !mPinnedTabs.includes(key)))}
+    ${section("パック", choices.filter(([, tab]) => tab.pack))}`;
+}
+
+function mEditTabs() {
+  const choices = mTabChoices();
+  const title = tr("下タブを編集");
+  let draft = mPinnedTabs.filter(key => choices.has(key));
+  const el = openSheet(`<div class="m-sheet-head"><b>${esc(title)}</b>
+    <button class="m-icon" data-sheet-close aria-label="${esc(tr("キャンセル"))}">${IC.x}</button></div>
+    <p class="m-nav-limit">${esc(tr("下タブに表示する画面を5つまで選べます。"))}</p>
+    <div class="m-nav-rows"></div>
+    <div class="m-nav-actions"><button type="button" class="m-btn ghost" data-tab-reset>${esc(tr("初期設定に戻す"))}</button>
+    <button type="button" class="m-btn" data-tab-save>${esc(tr("保存"))}</button></div>`, title);
+  const rows = el.querySelector(".m-nav-rows");
+  function paint(focusKey, action) {
+    const hidden = [...choices.keys()].filter(key => !draft.includes(key));
+    const row = (key, index) => {
+      const tab = choices.get(key), name = tr(tab.title);
+      const inBar = index >= 0;
+      return `<div class="m-nav-row" data-choice="${esc(key)}">${tab.icon}<span>${esc(name)}</span>
+        ${inBar ? `<button type="button" class="m-icon" data-move="-1" aria-label="${esc(tr("{name}を上へ", { name }))}" ${index ? "" : "disabled"}>↑</button>
+        <button type="button" class="m-icon" data-move="1" aria-label="${esc(tr("{name}を下へ", { name }))}" ${index < draft.length - 1 ? "" : "disabled"}>↓</button>` : ""}
+        <button type="button" class="m-icon" data-toggle-tab aria-label="${esc(tr(inBar ? "{name}を外す" : "{name}を追加", { name }))}"
+          ${!inBar && draft.length >= mNavLimit ? "disabled" : ""}>${inBar ? IC.x : IC.plus}</button></div>`;
+    };
+    rows.innerHTML = `<h3>${esc(tr("下タブに表示"))} · ${draft.length}/${mNavLimit}</h3>
+      ${draft.map(row).join("")}<h3>${esc(tr("追加できる画面"))}</h3>${hidden.map(key => row(key, -1)).join("")}`;
+    const updated = [...rows.querySelectorAll("[data-choice]")].find(row => row.dataset.choice === focusKey);
+    (updated?.querySelector(action + ":not(:disabled)") || updated?.querySelector("[data-toggle-tab]:not(:disabled)"))?.focus({ preventScroll: true });
+  }
+  paint();
+  el.querySelector("[data-sheet-close]").focus();
+  rows.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const key = button.closest("[data-choice]").dataset.choice;
+    const index = draft.indexOf(key);
+    if (button.hasAttribute("data-toggle-tab")) {
+      if (index >= 0) draft.splice(index, 1);
+      else if (draft.length < mNavLimit) draft.push(key);
+      paint(key, "[data-toggle-tab]");
+      return;
+    }
+    const next = index + Number(button.dataset.move);
+    [draft[index], draft[next]] = [draft[next], draft[index]];
+    paint(key, `[data-move="${button.dataset.move}"]`);
+  });
+  el.querySelector("[data-tab-reset]").onclick = () => { draft = [...mNativeTabs.keys()]; paint(); };
+  el.querySelector("[data-tab-save]").onclick = () => {
+    try { localStorage.setItem(mNavKey, JSON.stringify(draft)); }
+    catch { toast(tr("設定を保存できませんでした"), { err: true }); return; }
+    mPinnedTabs = draft;
+    closeSheet();
+    render();
+    $("[data-edit-tabs]")?.focus();
+  };
+}

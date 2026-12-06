@@ -1,0 +1,10 @@
+/* 1日の流れ：終了時刻、予定の間の移動・空き時間、確認したいこと。 */
+.tr-time span { display:block; font-size:calc(11px * var(--fs, 1)); font-weight:500; color:var(--tr-muted); }
+.tr-leg { display:grid; grid-template-columns:42px 34px minmax(0,1fr); gap:10px; align-items:center; position:relative; margin:-6px 0; }
+.tr-leg::before { content:""; position:absolute; left:68px; top:0; bottom:0; border-left:1px dashed var(--tr-line); }
+.tr-leg-dot { position:relative; z-index:1; justify-self:center; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--tr-paper); border:1px solid var(--tr-line); color:var(--tr-muted); }
+.tr-leg-dot .tr-icon { width:12px !important; height:12px !important; }
+.tr-leg p { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:calc(12px * var(--fs, 1)); color:var(--tr-ink); }
+.tr-leg .tr-muted { font-size:calc(11.5px * var(--fs, 1)); }
+.tr-warn { list-style:none; margin:6px 0 2px; padding:7px 10px; display:grid; gap:2px; border-radius:8px; background:var(--tr-warn-bg); color:var(--tr-warn); font-size:calc(12px * var(--fs, 1)); font-weight:600; }
+.tr-warn li::before { content:"！"; margin-right:4px; }

@@ -1,0 +1,27 @@
+id: reading-log
+name: 読書記録
+description: 書名か ISBN で本を探して本棚へ。「今日読んだ」のひと押しと10分タイマーで読書を続け、抜き書きの一節クイズで読んだ本を思い出します。
+version: "1.2.0"
+icon: "M12 6.1C9.8 4.4 6.3 4 2.5 4.6v14.2c3.8-.6 7.3-.2 9.5 1.5 2.2-1.7 5.7-2.1 9.5-1.5V4.6c-3.8-.6-7.3-.2-9.5 1.5Zm0 0v14.2"
+routes: [reading-log]
+customize:
+  name: true
+  description: true
+  desk-tab: {type: text, label: 読書の机のタブ名, default: 読書の机}
+  opening-tab:
+    type: choice
+    label: 最初に開くタブ
+    default: desk
+    items: {desk: 読書の机, shelf: 本棚, activity: 読書の歩み, review: 振り返り}
+  desk-main:
+    type: layout
+    label: 読書の机の本の欄
+    items: {reading: 並行して読んでいる本, queue: 積読の本}
+  desk-side:
+    type: layout
+    label: 読書の机の振り返り欄
+    items: {week: 今週の読書, recall: 今日の振り返り}
+permissions: [records, network]
+network: [https://openlibrary.org, https://covers.openlibrary.org, https://api.openbd.jp, https://cover.openbd.jp]
+scripts: [reading-ui.js, timer.js, activity.js, library.js, afterword.js, reception.js, editor.js, dashboard.js]
+styles: [reading.css, activity.css, library.css, editor.css, afterword.css, reception.css, habit.css]

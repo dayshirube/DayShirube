@@ -1,0 +1,24 @@
+# メンバー情報
+# タスクの people / 大枠の members / report_to には、ここの name をそのまま書く（例: "田中さん"）。
+#   name        表示名（敬称込み）。タスクから参照するキー
+#   org         拠点（orgs のキー）。
+#   team        所属チーム・部署（UI のグループ分けに使う）
+#   role        役割
+#   relation    自分との関係（先輩・同期・報告先など）
+#   circles     関わり（work 仕事 / side 副業 / private 私的。複数可。メンバー画面の絞り込みに使う）
+#   handles     担当していること
+#   report_for  この人に報告・相談する内容
+#   aliases     別の表記（Copilot の議事録のローマ字名など。議事録の整理で人を特定するのに使う）
+#   notes       補足（不明点は「要確認」）
+
+# 自分
+me:
+  name: ""
+  aliases: []
+  org: ""
+  affiliations: []
+
+# 拠点・組織（任意）。例: HQ: {label: "本社"}
+orgs: {}
+
+people: []

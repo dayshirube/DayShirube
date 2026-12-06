@@ -1,0 +1,30 @@
+# 着せ替え「目にやさしいセピア」。値だけを書き、CSS は本体が作る（tools/theme.py）。書き方は本体の docs/packs.md
+version: 1
+light:
+  page: "#f4ecdc"
+  surface: "#fbf6ec"
+  surface-2: "#efe5d2"
+  ink: "#3b2f22"
+  ink-2: "#5e4f3d"
+  ink-3: "#86765f"
+  line: "#e2d6bf"
+  accent: "#9a5b25"
+  orbs: ["#e3c38f", "#c99a6b", "#b9a77f"]
+  hero: ["#9a5b25", "#d0a062", "#3b2f22"]
+dark:
+  page: "#1b1712"
+  surface: "#25201a"
+  surface-2: "#2e281f"
+  ink: "#eadfcb"
+  ink-2: "#c4b59c"
+  ink-3: "#988a74"
+  line: "#3a3227"
+  accent: "#ba864f"
+  orbs: ["#8a6a3e", "#6b4e2e", "#5b5a3e"]
+  hero: ["#b8793a", "#d6a565", "#241c14"]
+shape:
+  radius: standard
+  shadow: soft
+texture: paper
+font: standard
+glass: false

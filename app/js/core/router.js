@@ -1,0 +1,197 @@
+/* Bridge — ルーティング・描画・サイドバー
+ * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
+"use strict";
+
+// ================= ルーティング・描画 =================
+const VIEWS = { today: viewToday, board: viewBoard, projects: viewProjects, people: viewPeople, retro: viewRetro, docs: viewDocs, launcher: viewLauncher, memo: viewMemo, minutes: viewMinutes, claude: viewClaude, toolbox: viewToolbox, "toolbox-rules": viewToolbox, bots: viewBots, chat: viewChat, start: viewStart, settings: viewSettings, apps: viewApps, pc: viewPc, packs: viewPacks, guide: viewGuide };
+// 画面を描いた後に呼ぶ処理（拡張の画面の after）。route → 関数
+const VIEW_AFTER = { settings: ({ el }) => settingsSupportAfter(el), packs: packsAfter, guide: guideAfter };
+// サイドバーの1項目の中に、切り替えで並ぶ画面（画面の上の「週 ／ 月 ／ 長期」など）。項目の route → [画面の route, 名前]
+// 古い URL（#/week・#/projects など）はそのまま開ける。サイドバーの項目を押すと、その中で最後に見た画面を開く
+const NAV_SUBS = {
+  claude: [["claude", "利用状況"], ["toolbox", "スキル"], ["toolbox-rules", "ルール・設定"]],
+  calendar: [["week", "週"], ["calendar", "月"], ["long", "長期"]],
+  board: [["board", "状態別"], ["projects", "カテゴリ別"], ["jira", "チケット"]],
+  memo: [["memo", "メモ"], ["minutes", "議事録"]],
+  pc: [["pc", "状態"], ["apps", "アプリ"]],
+  guide: [["guide", "使い方"], ["hello", "パックを作る"]],   // パックを作る＝公式の hello パック（入れたときだけ出る）
+};
+const NAV_ALIAS = Object.fromEntries(Object.entries(NAV_SUBS).flatMap(([g, xs]) => xs.map(([r]) => [r, g])));   // 画面 → サイドバーのどの項目の中か
+// サイドバーの項目（やキー）で開く画面: その中で最後に見た画面（無ければ先頭）
+function navTarget(g) {
+  const xs = NAV_SUBS[g]; if (!xs) return g;
+  let last = null; try { last = localStorage.getItem("focus-nav-" + g); } catch {}
+  const off = typeof packOffRoutes === "function" ? packOffRoutes() : new Set();   // 外したパックの画面は開かない
+  const ok = xs.filter(([r]) => !off.has(r) && subShown(r));
+  return ok.some(([r]) => r === last) ? last : (ok[0] || xs[0])[0];
+}
+function navRemember(r) {
+  const g = NAV_ALIAS[r]; if (!g) return;
+  try { localStorage.setItem("focus-nav-" + g, r); } catch {}
+  const a = $(`#nav a[data-route="${g}"]`); if (a) a.setAttribute("href", "#/" + r);
+}
+// 画面の上の切り替え（週 ／ 月 ／ 長期 など）。badge: route → 数（チケットの要対応など）
+function subSeg(cur, badge = {}) {
+  const g = NAV_ALIAS[cur]; if (!g) return "";
+  const off = packOffRoutes();   // 外したパックの画面（features/packs.js）
+  const xs = NAV_SUBS[g].filter(([r]) => subShown(r) && !off.has(r));
+  if (xs.length < 2) return "";
+  return `<div class="seg sub-seg" data-seg-main role="tablist" aria-label="${tr("表示")}">${xs.map(([r, name]) => `<a class="${r === cur ? "on" : ""}" href="#/${r}" role="tab"${r === cur ? ' aria-selected="true"' : ""}>${esc(tr(name))}${badge[r] ? `<span class="seg-n">${badge[r]}</span>` : ""}</a>`).join("")}</div>`;
+}
+const EXT_OWNER = {};   // route → その画面を足した拡張の id（エラー表示用）
+// パックのない初期状態では、最初にストアを開く。個別の URL はその画面を優先する。
+function homeRoute() {
+  const hidden = D?.ui?.nav_hidden || [];
+  if (D?.packs?.length && !D.packs.some((p) => p.enabled) && !hidden.includes("packs")) return "packs";
+  return hidden.includes("chat") ? "today" : "chat";
+}
+const route = () => { const r = (location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute()); return VIEWS[r] ? r : homeRoute(); };
+
+function viewHtml(r) {
+  try { return VIEWS[r](); }
+  catch (ex) { console.error(`画面 ${r} の描画で失敗`, ex); return `<div class="empty">${tr("この画面（{0}）を描けませんでした。", { 0: esc(r) })}<br><code>${esc(ex.message || ex)}</code>${EXT_OWNER[r] ? `<br>${tr("拡張「{0}」の画面です。ワークスペースの extensions/ を確認してください。", { 0: esc(EXT_OWNER[r]) })}` : ""}</div>`; }
+}
+
+// 同じ画面の描き直し（データの更新・返事の到着など）は「静かに」: 入場アニメを出さず、スクロール位置・開いた「ツール」・入力中の場所を保つ
+const SCROLLERS = ".chat-log, .memo-list, .chat-side, .cl-list, .support-log";
+// 依頼カードの見出しは進捗で変わる。開閉状態は会話と依頼の ID で引き継ぐ。
+function detailKey(d) {
+  if (d.dataset.detailKey) return d.dataset.detailKey;
+  const session = d.closest("[data-chat-bot-requests]")?.dataset.chatBotRequests;
+  const request = d.dataset.botRequestId || d.dataset.requestBatch;
+  return session && request ? `request:${session}:${request}` : d.querySelector("summary")?.textContent;
+}
+// 日本語入力の変換中に描き直すと入力欄が作り直されて変換が途切れる。静かな描き直しは変換が終わるまで待つ
+const IME = { on: false, wait: false };
+document.addEventListener("compositionstart", () => { IME.on = true; }, true);
+document.addEventListener("compositionend", () => { IME.on = false; if (IME.wait) { IME.wait = false; setTimeout(() => { if (!IME.on) render(false); }); } }, true);
+function render(animate = true) {
+  const r = route(), view = $("#view"), same = !animate && view.dataset.route === r;
+  if (same && IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
+  const keep = same ? {
+    y: window.scrollY,
+    sc: $$(SCROLLERS, view).map((el) => [el.className + "|" + (el.dataset.pane || ""), el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 120]),
+    open: $$("details[open]:not(.doc-dir)", view).map(detailKey),
+    modelMenu: r === "settings" ? settingsChatModelMenuState(view) : null,
+    act: document.activeElement,
+    sel: (() => { const a = document.activeElement; return a && "selectionStart" in a ? [a.selectionStart, a.selectionEnd] : null; })(),
+  } : null;
+  const paint = () => {
+    navRemember(r);
+    $("#settingsBtn").setAttribute("aria-current", r === "settings" ? "page" : "false");
+    const timeline = r === "today" ? $(".tl-scroll", view) : null;
+    const timelineScroll = timeline && { day: timeline.dataset.day, top: timeline.scrollTop };
+    view.dataset.route = r;
+    chatPaintWithVideo(view, viewHtml(r));
+    if (r === "today") tlScrollInit($(".tl-scroll", view), timelineScroll);
+    if (chatVisible()) {
+      chatDelegateSync();
+    }
+    $$("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === (NAV_ALIAS[r] || r)));
+    moveIndicator();
+    if (keep) {
+      view.classList.add("quiet"); requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove("quiet")));
+      afterPaint(true);
+      $$(SCROLLERS, view).forEach((el) => { const k = keep.sc.find((x) => x[0] === el.className + "|" + (el.dataset.pane || "")); if (el.classList.contains("support-log")) { el.scrollTop = !k || k[2] ? el.scrollHeight : k[1]; return; } if (k) el.scrollTop = el.classList.contains("chat-log") && chatPinned(el.dataset.pane) ? el.scrollHeight : k[1]; });
+      $$("details:not(.doc-dir)", view).forEach((d) => { if (keep.open.includes(detailKey(d))) d.open = true; });
+      window.scrollTo(0, keep.y);
+      const a = keep.act;
+      if (a && a.matches?.(".chat-input, #memoTitle, #memoText, #packSearch, [data-support-form] [id]")) {
+        let n = a.classList.contains("chat-input") ? $(`.chat-input[data-pane="${a.dataset.pane}"]`) : $("#" + a.id);
+        // 中身が同じなら、書いていた入力欄そのものを戻す（⌘Z の取り消し履歴や拡張がつけた状態を保つ）
+        if (n && n !== a && n.tagName === a.tagName && n.value === a.value) {
+          for (const at of [...a.attributes]) if (at.name !== "style" && !n.hasAttribute(at.name)) a.removeAttribute(at.name);
+          for (const at of [...n.attributes]) if (at.name !== "style") a.setAttribute(at.name, at.value);
+          n.replaceWith(a); n = a;
+        }
+        if (n && !n.disabled) { n.focus({ preventScroll: true }); if (keep.sel) { try { n.setSelectionRange(...keep.sel); } catch {} } }
+      }
+      if (r === "memo") memoAfter(a?.matches(".memo-ed .toastui-editor-ww-container .ProseMirror") && MEMO.edFor === MEMO.cur);
+      if (r === "docs") docsRestoreFocus(a);
+      if (keep.modelMenu) settingsRestoreChatModelMenu(keep.modelMenu);
+      viewAfter(r, true);
+      bridgeEmit("render", r);
+      return;
+    }
+    afterPaint(); if (r === "memo") memoAfter(); if (r === "chat") { chatScroll(); if (!chatBusy()) chatTa()?.focus(); }
+    viewAfter(r, false);
+    bridgeEmit("render", r);
+  };
+  if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(paint);
+  else paint();
+}
+
+function viewAfter(r, quiet) {
+  const fn = VIEW_AFTER[r]; if (!fn) return;
+  try { fn({ quiet, el: $("#view") }); } catch (ex) { console.error(`[拡張] ${r} の after で失敗`, ex); }
+}
+
+function afterPaint(quiet = false) {
+  $$(".chat-input").forEach(chatGrow);
+  if (quiet) { $$("[data-count]").forEach((el) => { const small = el.querySelector("small")?.outerHTML || ""; el.innerHTML = el.dataset.count + small; }); $$(".reveal", $("#view")).forEach((el) => el.classList.remove("reveal")); $$(".ring .fg").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset)); tickClock(); return; }
+  // 数字のカウントアップ
+  $$("[data-count]").forEach((el) => {
+    const to = +el.dataset.count; const small = el.querySelector("small")?.outerHTML || ""; const t0 = performance.now();
+    const step = (now) => { const p = Math.min(1, (now - t0) / 700); const e = 1 - Math.pow(1 - p, 3); el.innerHTML = Math.round(to * e) + small; if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  // 進捗リング
+  requestAnimationFrame(() => requestAnimationFrame(() => $$(".ring .fg").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset))));
+  tickClock();
+}
+
+function moveIndicator() {
+  const a = $("#nav a.active"), ind = $("#navIndicator"); if (!a) return;
+  const horizontal = matchMedia("(max-width: 860px)").matches;
+  ind.style.height = `${a.offsetHeight}px`;
+  ind.style.width = horizontal ? `${a.offsetWidth}px` : "";
+  ind.style.transform = horizontal ? `translateX(${a.offsetLeft}px)` : `translateY(${a.offsetTop}px)`;
+}
+
+function tickClock() {
+  const el = $("#clock"); if (!el) return;
+  const n = new Date();
+  el.innerHTML = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}<small>${tr("データ更新")} ${esc((D.generated_at || "").replace("T", " "))}</small>`;
+}
+setInterval(() => {
+  tickClock();
+  if (route() !== "today" || state.day || drawer.classList.contains("open")) return;
+  if (personalToday()) {
+    updatePersonalTime();
+    actualTick();
+    return;
+  }
+  const tl = $(".timeline");
+  if (tl) {
+    if (tl.nextElementSibling?.classList.contains("tl-extend")) tl.nextElementSibling.remove();
+    tl.outerHTML = timeline(D.daily?.[iso(TODAY)], meetingsFor(TODAY));
+  }
+  const nc = $("#now-card");
+  if (nc) nc.outerHTML = nowPanel();
+  actualTick();
+}, 60000);
+
+// ================= サイドバー・フィルタ =================
+// サイドバーの下のモードを押すと、右上のペンと同じく編集をオン・オフ（serve で開いているときだけ）
+document.addEventListener("click", (e) => { if (!(e.target instanceof Element) || !e.target.closest("[data-mode-toggle]")) return; const eb = $("#editBtn"); if (SERVED && eb && !eb.hidden) eb.click(); else toast(tr("ファイルを直接開いているので編集できません（python3 tools/tasks.py serve で開く）"), "warn"); });
+// サイドバーの下のアイコン（設定 → アカウントの開発者プロフィール）。押すとアカウントを開く
+function footAvatar() {
+  const p = D.developer_profile || {}, icon = typeof p.author_icon === "string" && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.author_icon) ? p.author_icon : "";
+  if (!icon && !p.author) return "";
+  const label = p.author || tr("アカウント");
+  return `<a class="foot-avatar" href="#/settings?tab=account" title="${esc(label)}" aria-label="${esc(label)}">${icon ? `<img alt="" src="${esc(icon)}">` : esc(Array.from(p.author)[0])}</a>`;
+}
+// 作業コピーのときだけ、版の横に拡張の数と部品の印（配った版の利用者には出さない）
+function devBadge() {
+  return `${EXT_LOADED.length ? tr(" · 拡張 {0}{1}", { 0: EXT_LOADED.filter((x) => x.loaded).length, 1: EXT_LOADED.some((x) => x.error) ? " ⚠" : "" }) : ""}${depsBadge()}`;
+}
+function renderChrome() {
+  setUiLanguage(D.ui?.language);
+  packWelcomeBadge();
+  if ($("#legend")) $("#legend").innerHTML = PROJECTS.map((p) => `<div title="${esc(p.name)}"><span class="dot" style="--pc:${p.color}"></span>${esc(p.short || p.name)}</div>`).join("");
+  // サイドバーの下: 1行目＝モード（押すと編集のオン・オフ）と、データを作った時刻（今日なら時刻だけ）。2行目＝版（押すと詳しく）
+  const gen = (D.generated_at || "").replace("T", " "), genShort = gen.startsWith(iso(TODAY)) ? gen.slice(11, 16) : gen.slice(5, 16).replace("-", "/");
+  $("#updated").innerHTML = `<div class="foot-row"><button type="button" class="mode ${EDIT ? "on" : ""}" data-mode-toggle title="${EDIT ? tr("編集モード: チェック・ドラッグで状態を変更できます（押すとオフ）") : SERVED ? tr("表示のみ。変更は Claude に伝えてください（押すと編集をオン）") : tr("ファイルを直接開いています。編集するには python3 tools/tasks.py serve")}"><i></i>${EDIT ? tr("編集中") : tr("表示専用")}</button><span class="foot-time" title="${tr("データ更新: {0}", { 0: esc(gen) })}">${esc(genShort)} ${tr("更新")}</span></div><div class="foot-row">${footAvatar()}<button class="about-btn" type="button" data-about title="${tr("版・はじめに・ライセンス")}">DayShirube ${esc(D.bridge?.version || "")}${D.bridge?.git ? devBadge() : ""}</button></div>`;
+  $("#filters").innerHTML = `<button class="chip ${state.proj.size ? "" : "on"}" data-proj="">${tr("すべて")}</button>` +
+    PROJECTS.map((p) => `<button class="chip ${state.proj.has(p.id) ? "on" : ""}" style="--pc:${p.color}" data-proj="${esc(p.id)}"><span class="dot"></span>${esc(p.short || p.name)}</button>`).join("");
+}

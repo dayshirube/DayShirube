@@ -1,0 +1,71 @@
+"""チャットのサブエージェント（Claude の Agent ツール）の動きを、画面に出す知らせにする。
+
+Claude Code の stream-json は、サブエージェントの中の出力に parent_tool_use_id（呼んだ Agent ツールの id）を付けて流す。
+それを見て、どのサブエージェントが今なにをしているかを知らせる（メインの返事の文には混ぜない）。
+
+知らせ: {"k": "agent", "id": Agent ツールの id, "s": 状態, "at": 時刻(ms), ...}
+  s: run（起動）・think・prep・tool・after・write・bg（裏で作業中）・done
+  run のとき type（Explore など）・desc（任せた内容）・parent（入れ子なら親の id）。tool のとき name・text。done のとき ok。
+"""
+import time
+
+AGENT_TOOLS = ("Agent", "Task")
+
+
+def _now() -> int:
+    return int(time.time() * 1000)
+
+
+class SubAgents:
+    def __init__(self):
+        self.known: dict[str, dict] = {}   # Agent ツールの id → {"label", "type", "bg", "done"}
+
+    @staticmethod
+    def owner(j: dict) -> str | None:
+        """この出力を出したサブエージェント（Agent ツールの id）。メインなら None"""
+        return j.get("parent_tool_use_id") or None
+
+    def label(self, pid: str) -> str:
+        return (self.known.get(pid) or {}).get("label") or "サブエージェント"
+
+    def started(self, c: dict, parent: str | None) -> dict | None:
+        """Agent ツールを呼んだ（tool_use）"""
+        if c.get("name") not in AGENT_TOOLS or not c.get("id"):
+            return None
+        inp = c.get("input") or {}
+        typ = str(inp.get("subagent_type") or inp.get("name") or "general-purpose")
+        desc = str(inp.get("description") or "")[:80]
+        self.known[c["id"]] = {"label": (desc or typ)[:24], "type": typ, "bg": bool(inp.get("run_in_background")), "done": False}
+        return {"k": "agent", "id": c["id"], "s": "run", "type": typ, "desc": desc, "parent": parent, "at": _now()}
+
+    def state(self, pid: str, s: str, **kw) -> dict | None:
+        x = self.known.get(pid)
+        if not x or x["done"]:
+            return None
+        return {"k": "agent", "id": pid, "s": s, "at": _now(), **kw}
+
+    def result(self, c: dict) -> dict | None:
+        """Agent ツールの結果が返った（tool_result）。裏で動かしたものは、まだ終わっていない"""
+        pid = c.get("tool_use_id")
+        x = self.known.get(pid)
+        if not x or x["done"]:
+            return None
+        if x["bg"] and not c.get("is_error"):
+            return self.state(pid, "bg")
+        x["done"] = True
+        return {"k": "agent", "id": pid, "s": "done", "ok": not c.get("is_error"), "at": _now()}
+
+    def system(self, j: dict) -> dict | None:
+        """system の task_progress・task_notification（Claude Code の版によって出る）"""
+        pid = j.get("tool_use_id")
+        if pid not in self.known:
+            return None
+        if j.get("subtype") == "task_notification":
+            x = self.known[pid]
+            if x["done"]:
+                return None
+            x["done"] = True
+            return {"k": "agent", "id": pid, "s": "done", "ok": j.get("status") in (None, "completed"), "at": _now()}
+        if j.get("subtype") == "task_progress" and j.get("last_tool_name"):
+            return self.state(pid, "tool", name=j["last_tool_name"], text=str(j.get("description") or "")[:160])
+        return None

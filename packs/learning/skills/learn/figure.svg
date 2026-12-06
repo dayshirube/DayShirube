@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" role="img" aria-label="図の説明を書く" data-steps="手順1の説明|手順2の説明|手順3の説明">
+  <!-- 学習ノートの章の図のひな形。chapters/figures/ に写して使う（書き方は lesson.md）。
+       この <style> はそのまま残す: 資料として開いたとき・書き出したときの色。ノートの画面では、表示に合わせた色に置き換わる。 -->
+  <style>
+    text{font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;font-size:14px;fill:#0b0b0b}
+    .a-ink{fill:#0b0b0b}.a-ink2{fill:#52514e}.a-ink3{fill:#898781}.a-white{fill:#fff}.a-accent{fill:#2a78d6}.a-soft{fill:#dfeaf8}.a-surf{fill:#fcfcfb}.a-surf2{fill:#f3f3f0}.a-hot{fill:#e2553d}.a-good{fill:#0ca30c}.a-warn{fill:#eda100}.a-none{fill:none}
+    .l-ink{stroke:#0b0b0b;fill:none}.l-ink3{stroke:#898781;fill:none}.l-line{stroke:#e1e0d9;fill:none}.l-accent{stroke:#2a78d6;fill:none}.l-hot{stroke:#e2553d;fill:none}.l-good{stroke:#0ca30c;fill:none}
+    .w2{stroke-width:2}.w3{stroke-width:3}.w6{stroke-width:6}.dash{stroke-dasharray:5 5}
+    .t-s{font-size:11.5px}.t-m{font-size:16px;font-weight:700}.t-l{font-size:22px;font-weight:750}.t-b{font-weight:700}.t-mid{text-anchor:middle}.t-end{text-anchor:end}
+  </style>
+  <!-- 手順ごとに増える部品に data-from="番号"（0 から）。いつも見せる土台には付けない -->
+  <g data-from="0"><rect x="40" y="70" width="200" height="60" rx="10" class="a-accent"/><text x="140" y="106" class="t-mid t-b a-white">はじめ</text></g>
+  <g data-from="1"><path d="M250 100h90M332 93l9 7-9 7" class="l-ink3 w2"/><rect x="350" y="70" width="160" height="60" rx="10" class="a-surf2"/><text x="430" y="106" class="t-mid">まんなか</text></g>
+  <g data-from="2"><path d="M520 100h60M572 93l9 7-9 7" class="l-ink3 w2"/><rect x="590" y="70" width="140" height="60" rx="10" class="a-soft"/><text x="660" y="106" class="t-mid t-b a-accent">おわり</text></g>
+</svg>

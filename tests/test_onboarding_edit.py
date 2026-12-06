@@ -1,0 +1,116 @@
+"""「はじめに」を AI なしで進める入力（tools/onboarding_edit.py）と、その判定（tools/onboarding.py）。"""
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+CORE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CORE / "tools"))
+import onboarding  # noqa: E402
+import onboarding_edit  # noqa: E402
+
+
+class OnboardingEditTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = Path(self.tmp.name) / "data"
+        shutil.copytree(CORE / "template" / "workspace" / "data", self.data)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def load(self, name):
+        return yaml.safe_load((self.data / name).read_text(encoding="utf-8"))
+
+    def test_basics_writes_hours_name_and_meetings_without_duplicates(self):
+        req = {"name": "田中", "work_start": "09:30", "work_end": "18:00",
+               "meetings": [{"freq": "daily", "start": "09:30", "end": "09:45", "title": "朝会"},
+                            {"freq": "tue", "start": "10:00", "end": "11:00", "title": "定例"},
+                            {"freq": "daily", "start": "", "end": "", "title": ""}]}
+        onboarding_edit.save_basics(self.data, req)
+        onboarding_edit.save_basics(self.data, req)   # 2回送っても重ならない
+        p = self.load("profile.yaml")
+        self.assertEqual(p["work_hours"], {"start": "09:30", "end": "18:00"})
+        self.assertEqual(p["every_weekday"], [{"time": "09:30-09:45", "title": "朝会"}])
+        self.assertEqual(p["weekly_meetings"], {"tue": [{"time": "10:00-11:00", "title": "定例"}]})
+        self.assertEqual(self.load("people.yaml")["me"]["name"], "田中")
+        self.assertIn("preferences:", (self.data / "profile.yaml").read_text(encoding="utf-8"))   # ほかの欄は残る
+
+    def test_basics_rejects_bad_input(self):
+        base = {"name": "田中", "work_start": "09:00", "work_end": "17:00"}
+        for bad in ({**base, "name": ""}, {**base, "work_end": "08:00"},
+                    {**base, "meetings": [{"freq": "tue", "start": "11:00", "end": "10:00", "title": "x"}]},
+                    {**base, "meetings": [{"freq": "xx", "start": "10:00", "end": "11:00", "title": "x"}]}):
+            with self.assertRaises(ValueError):
+                onboarding_edit.save_basics(self.data, bad)
+
+    def test_add_person_appends_and_rejects_duplicates(self):
+        onboarding_edit.add_person(self.data, {"name": "佐藤さん", "relation": "上司"})
+        onboarding_edit.add_person(self.data, {"name": "鈴木さん"})
+        with self.assertRaises(ValueError):
+            onboarding_edit.add_person(self.data, {"name": "鈴木さん"})
+        doc = self.load("people.yaml")
+        self.assertEqual(doc["people"], [{"name": "佐藤さん", "relation": "上司"}, {"name": "鈴木さん"}])
+        self.assertIn("me", doc)
+
+    def test_add_project_picks_free_id(self):
+        made = []
+        projects = [{"id": "misc", "prefix": "MISC", "name": "その他"}, {"id": "p1", "prefix": "P1", "name": "既存"}]
+        pid = onboarding_edit.add_project({"name": "新サービス"}, load_projects=lambda: projects,
+                                          new_project=lambda *a: made.append(a))
+        self.assertEqual(pid, "p2")
+        self.assertEqual(made, [("p2", "P2", "新サービス", "")])
+        with self.assertRaises(ValueError):
+            onboarding_edit.add_project({"name": "既存"}, load_projects=lambda: projects, new_project=lambda *a: None)
+
+    def test_steps_can_finish_without_ai(self):
+        ctx = {"profile": self.load("profile.yaml"), "projects": [{"id": "misc"}], "agents": []}
+        st = onboarding.steps(ctx)
+        self.assertEqual([s["id"] for s in st][:4], ["hours", "projects", "ai", "day"])
+        by = {s["id"]: s for s in st}
+        self.assertTrue(by["ai"]["optional"])
+        self.assertFalse(by["hours"]["done"])      # テンプレートの勤務時間だけでは済みにしない
+        self.assertFalse(by["projects"]["done"])   # 「その他・庶務」だけでは済みにしない
+        self.assertTrue(all(any(a["kind"] in ("form", "route") for a in s["actions"]) for s in st if not s["optional"]))
+        ctx.update(me_name="田中", projects=[{"id": "misc"}, {"id": "p1"}], daily_count=1)
+        self.assertEqual(onboarding.summary(onboarding.steps(ctx))["need_left"], 0)
+
+    def test_optional_steps_open_dialogs_and_windows_has_no_autostart(self):
+        from unittest import mock
+        ctx = {"profile": self.load("profile.yaml"), "projects": [{"id": "misc"}, {"id": "p1", "name": "新サービス"}], "agents": [], "people": ["佐藤さん"]}
+        by = {s["id"]: s for s in onboarding.steps(ctx)}
+        self.assertEqual(by["projects"]["projects"], ["新サービス"])   # 「その他・庶務」は出さない
+        self.assertEqual(by["projects"]["people"], ["佐藤さん"])
+        self.assertEqual([a["kind"] for a in by["docs"]["actions"]], ["add-folder"])
+        self.assertEqual([a["kind"] for a in by["launcher"]["actions"]], ["add-launch"])
+        with mock.patch.object(onboarding, "_service_enabled", return_value=False):
+            self.assertIn("autostart", [a["kind"] for a in {s["id"]: s for s in onboarding.steps(ctx)}["open"]["actions"]])
+        with mock.patch.object(onboarding.sys, "platform", "win32"), mock.patch.object(onboarding, "_service_enabled", return_value=False), \
+                mock.patch.object(onboarding, "_desktop_shortcut", return_value=False):
+            self.assertNotIn("open", [s["id"] for s in onboarding.steps(ctx)])   # Windows 単体版には自動起動の仕組みが無い
+        with mock.patch.object(onboarding_edit.sys, "platform", "win32"), self.assertRaises(ValueError):
+            onboarding_edit.enable_autostart(Path(self.tmp.name), CORE)
+
+    def test_autostart_needs_the_app_in_applications(self):
+        from unittest import mock
+        res = "/Contents/Resources/python-arm64/bin/python3.13"
+        with mock.patch.object(onboarding_edit.sys, "platform", "darwin"):
+            for path, outside in (("/Applications/DayShirube.app" + res, False), (str(Path.home() / "Applications/DayShirube.app") + res, False),
+                                  ("/Volumes/DayShirube/DayShirube.app" + res, True), (str(Path.home() / "Downloads/DayShirube.app") + res, True),
+                                  ("/private/var/folders/x/T/AppTranslocation/AB12/d/DayShirube.app" + res, True), ("/opt/homebrew/bin/python3", False)):
+                self.assertEqual(onboarding_edit.app_outside_applications(path), outside, path)
+            ctx = {"profile": self.load("profile.yaml"), "projects": [], "agents": [], "ws": self.tmp.name}
+            with mock.patch.object(onboarding_edit, "app_outside_applications", return_value=True), \
+                    mock.patch.object(onboarding, "_service_enabled", return_value=False), mock.patch.object(onboarding.sys, "platform", "darwin"):
+                step = {s["id"]: s for s in onboarding.steps(ctx)}["open"]
+                self.assertEqual(step["actions"], [])   # ボタンを出さず、移すよう案内する
+                self.assertIn("アプリケーション", step["why"])
+                with self.assertRaises(ValueError):
+                    onboarding_edit.enable_autostart(Path(self.tmp.name), CORE)
+
+
+if __name__ == "__main__":
+    unittest.main()

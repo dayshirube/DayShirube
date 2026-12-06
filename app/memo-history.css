@@ -1,0 +1,61 @@
+/* メモ帳の版の履歴とコメント（memo-history.js） */
+/* 版の履歴のダイアログ: 左に版、右に今との違い・全文 */
+dialog.ask.mh-dlg { width: min(960px, calc(100vw - 32px)); }
+.mh-body { display: grid; grid-template-columns: 220px 1fr; gap: 12px; height: min(62vh, 560px); }
+.mh-list { overflow: auto; display: grid; align-content: start; gap: 2px; padding-right: 4px; }
+.mh-list button { display: grid; gap: 1px; text-align: left; padding: 7px 10px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.mh-list button b { font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; }
+.mh-list button small { font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh-list button:hover { background: var(--surface-2); }
+.mh-list button.on { background: var(--accent-soft); }
+.mh-view { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-width: 0; min-height: 0; }
+.mh-top { display: flex; align-items: center; gap: 12px; }
+.mh-key { display: flex; align-items: center; gap: 4px; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
+.mh-key i { font-style: normal; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; margin-left: 6px; }
+.mh-key i.add { background: color-mix(in srgb, var(--good) 18%, transparent); } .mh-key i.del { background: color-mix(in srgb, var(--critical) 14%, transparent); }
+.mh-out { overflow: auto; min-height: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); padding: 10px 14px; font-weight: 400; }
+.mh-diff { margin: 0; font: calc(12.5px * var(--fs, 1))/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.mh-l { padding: 0 6px 0 22px; position: relative; border-radius: 4px; }
+.mh-l i { position: absolute; left: 6px; font-style: normal; color: var(--ink-3); }
+.mh-l.add { background: color-mix(in srgb, var(--good) 14%, transparent); }
+.mh-l.del { background: color-mix(in srgb, var(--critical) 12%, transparent); color: var(--ink-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--critical) 45%, transparent); }
+.mh-skip { padding: 2px 6px 2px 22px; color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
+@media (max-width: 700px) { .mh-body { grid-template-columns: 1fr; grid-template-rows: 140px 1fr; } }
+
+/* コメント（本文の下） */
+.memo-cmts { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.memo-cmts h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
+.memo-cmts h4 svg { width: 14px; height: 14px; }
+.memo-cmts h4 { max-width: 760px; }
+.memo-cmts h4 .btn { font-weight: 600; color: var(--ink); font-size: calc(12px * var(--fs, 1)); }
+.mc-reviewing { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--accent); animation: mc-pulse 1.4s ease-in-out infinite; }
+@keyframes mc-pulse { 50% { opacity: .45; } }
+.mc-item.ai { background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); }
+.mc-item header b { display: inline-flex; align-items: center; gap: 4px; }
+.mc-item.ai header b { color: var(--accent); }
+.mc-item header b svg { width: 13px; height: 13px; }
+.mc-item { padding: 8px 12px; border-radius: 12px; background: var(--surface-2); max-width: 760px; }
+.mc-item.mc-flash, .mc-mark.mc-flash { animation: mc-flash 1.2s ease; }
+@keyframes mc-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+.mc-item header { display: flex; align-items: center; gap: 8px; font-size: calc(12.5px * var(--fs, 1)); }
+.mc-item header .sub { font-size: calc(11.5px * var(--fs, 1)); }
+.mc-item header .icon-btn { opacity: 0; }
+.mc-item:hover header .icon-btn, .mc-item header .icon-btn:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .mc-item header .icon-btn { opacity: 1; } }
+.mc-item p { margin: 2px 0 0; font-size: calc(13.5px * var(--fs, 1)); white-space: pre-wrap; }
+.mc-item.done { opacity: .7; }
+.mc-quote { display: block; max-width: 100%; margin: 4px 0 2px; padding: 0 0 0 8px; border: 0; border-left: 3px solid color-mix(in srgb, var(--warning) 60%, transparent); background: none; color: var(--ink-2); font: inherit; font-size: calc(12.5px * var(--fs, 1)); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.mc-reply { margin: 6px 0 0 12px; }
+.mc-reply-btn { margin-top: 2px; padding: 2px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: calc(12px * var(--fs, 1)); cursor: pointer; }
+.mc-done summary { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); cursor: pointer; margin-bottom: 6px; }
+.mc-done .mc-item + .mc-item { margin-top: 6px; }
+.mc-new { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; max-width: 760px; }
+.mc-new textarea { width: 100%; resize: vertical; min-height: 38px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13.5px * var(--fs, 1)); }
+.mc-pending { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mc-pending .mc-quote { margin: 0; cursor: default; }
+/* 本文の印（コメントを付けた文字） */
+.mc-mark { background: color-mix(in srgb, var(--warning) 22%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--warning) 60%, transparent); color: inherit; border-radius: 2px; cursor: pointer; }
+/* 文字を選ぶと出るボタン */
+.mc-sel-btn { position: fixed; z-index: 60; box-shadow: var(--shadow); }
+.mc-sel-btn svg { width: 14px; height: 14px; }
+.mc-to { font-size: calc(12.5px * var(--fs, 1)); color: var(--accent); font-weight: 600; }

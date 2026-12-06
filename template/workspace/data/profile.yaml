@@ -1,0 +1,118 @@
+# 勤務プロファイル（朝のスケジュール作成で使う）。/setup で聞いた内容を書く
+
+work_hours:
+  start: "09:00"
+  end: "17:30"
+
+# 「今日 → 自分時間」の時間帯。省略時は 07:00–23:00
+personal_hours:
+  start: "07:00"
+  end: "23:00"
+
+lunch:
+  start: "12:00"
+  end: "13:00"
+lunch_by_weekday: {}          # 曜日ごとの昼休み（例: fri: {start: "12:30", end: "13:30"}）
+
+# 朝食・夕食の目安（空き時間に合う日に、自分時間から予定に追加できる）
+breakfast: null
+dinner: null
+
+# 出社日（それ以外は在宅想定）
+office_days: []
+
+# スケジュールの組み方の好み
+preferences:
+  auto_worklog: false        # true で、AI が作業の区切りにログを記録する
+  pack_welcome: true         # 新規のワークスペース会話でパックの初回案内を始め、準備を確認する件数を表示する
+  skill_pick: false          # true で、チャットの依頼に合うスキルを Decisions API で選んで AI に渡す（OpenAI の API キーが要る）
+  skill_grow: false          # true で、チャットから気づきを記録し、Claude Code で改善案を自動作成する
+  skill_grow_auto_adopt: false  # true で、そのうち小さな直し（数行の追記・言い回し）は確認せずに採用する（本体のスキルは除く）
+  remote: false              # true で、外のスマホから開く入口を serve と一緒に動かす（tools/remote.py。設定の画面で切り替え）
+  remote_cloud: false        # true で、その入口を DayShirube Cloud の入口につなぐ（設定の「つなぐ」でコードで結びつけると自動でオン）
+  focus_time: "午前"          # 集中作業を入れたい時間帯
+  min_block_minutes: 30       # これ未満の空き時間は「細切れ作業（メール・チャット返信等）」に回す
+  buffer_minutes: 10          # 会議の前後に確保するバッファ
+  fill_ratio: 0.75            # 空き時間のうち計画で埋める割合（残りは割り込み用）
+  chat_auto_handoff: "off"    # Claude の利用上限に達したとき。off / codex / antigravity
+  codex_auto_handoff: "off"   # Codex の利用上限に達したとき。off / claude / antigravity
+  chat_mode: safe             # 新しい会話の許可。safe＝データの変更は確認（使い始め）・auto＝おまかせ（設定の「AI」で切り替え）
+  notify_os: false            # true で、計画の通知を OS の通知（Windows・macOS）で出す（ブラウザを閉じていても。serve が動いている間。前の名前の notify_windows も効く）
+  notify_chat: false          # true で、チャットの返答が終わったら OS の通知を出す
+  notify_sound: true          # true で OS の通知に音を付ける（書いていなければオン）
+  notify_sound_name: "Glass"  # macOS の通知音。「設定 → 通知」で選べる
+  notify_meetings: false      # true で会議も知らせる（Outlook・Teams も知らせるので既定はオフ）
+  notify_minutes: 5           # 会議を何分前に知らせるか
+  gcal_push: false            # true で、今日・明日の時間割を Google カレンダーへ書き出す（serve が、時間割が変わるたびに。要 `tasks.py gcal auth`）
+  # gcal_push_skip: [空き, 昼休み]   # 書き出さない枠（題に含む言葉）。会議（🗓）は常に出さない
+  # office_font: Meiryo UI     # 資料を Word にするときの書体（既定は Yu Gothic）
+  gcal_memo: false            # true で、スマホの Google カレンダーに作った「メモ …」の予定を、メモ帳に取り込む（serve が1分おきに。取り込んだ予定は消す）
+  # gcal_memo_prefix: メモ      # 取り込む予定の、題の頭の言葉
+  # gcal_memo_keep: true        # 取り込んだ予定を消さずに、題に ✓ を付けて残す
+
+# 学習ノート（/learn）。時間割に入れる学習の枠
+learning:
+  daily_review_min: 15        # 毎日の復習（今日の復習が0件の日は入れない）
+  weekly_sessions: 2          # 週の学習の回数
+  session_min: 30             # 1回の学習の長さ
+  # session_days: [火, 金]    # 学習の曜日（無ければ会議の少ない日）
+  # dir: ~/projects/learning  # 置き場（無ければ大枠 learning の作業フォルダ）
+
+# 外へのバックアップ（tasks.py offsite）。ワークスペースと作業フォルダの Git を bundle にして、PC の外（OneDrive など）へ写す
+# backup:
+#   offsite_dir: "/mnt/c/Users/you/OneDrive - Company/bridge-backup"   # 写し先（無ければ写さない）
+#   every_days: 7                                                     # 何日おきに自動で写すか（セッション開始のフックが裏で動かす）
+
+# PC 間の同期（tasks.py pcsync）。非公開のリモートをつなぐと（pcsync init <URL>）、2台以上の PC で同じデータを使える。書かなくても動く
+# sync:
+#   auto: true        # false で自動の取り込み・送り出しを止める（手で tasks.py pcsync now）
+#   every_min: 5      # serve が、ほかの PC の変更を取り込む間隔（分）
+
+# 習慣（タスクではない生活の枠）。時間割の題にこの言葉を含む枠を、ふりかえりの画面で数える（やった日・時間・連続）
+# 書き方: - ウォーキング  /  - {name: 読書, match: [読書, 本を読む], per_week: 5}（per_week＝週の目標の日数）
+habits: []
+
+# 何営業日触っていないタスクを「放置気味」として警告するか
+stale_days: 5
+
+# 週の区切り（週報を締める曜日。mon〜sun）。thu なら金〜木で1週間。/weekly はこの日に行う
+week_end: thu
+
+# 待ちタスクで、何営業日 返答が無ければ「催促候補」にするか（最後の催促からも数える）
+nudge_days: 3
+
+# メンバー画面で、最後の接点からこの日数たった人を薄く見せる（消さない）
+people_fade_days: 365
+
+# 平日毎日ある会議（例: - {time: "09:30-09:45", title: "デイリー"}）
+every_weekday: []
+
+# 曜日ごとの固定会議（mon/tue/wed/thu/fri）
+# report_to: その会議で報告する相手（people.yaml の name）。attendees: 出る人（メンバー画面の「次に会う」に使う）。対象の大枠は report_projects（無ければ、報告先がその人の大枠）
+# project: その会議の大枠の id（任意）。整理した議事録を、その大枠の作業フォルダの minutes/ に置く
+weekly_meetings: {}
+
+# 隔週の会議。anchor（開催実績のある日）から14日おきに開催
+# 例: - {weekday: fri, anchor: 2026-11-13, time: "10:00-10:30", title: "〇〇定例", project: xxx}
+biweekly_meetings: []
+
+# その他の不定期な定例（自動判定しない。朝に要確認として表示）
+other_recurring: []
+
+# 祝日・休暇（YYYY-MM-DD）。営業日計算から除外される
+holidays: []
+
+# 単発の予定・半休・休日イベント（/review・/morning が計画を組むとき必ず読む）
+# 例: - {date: 2026-11-14, time: "13:00-17:30", title: "午後半休"}
+schedule_exceptions: []
+
+# DayShirube AI（OpenAI の API に送る機能: チャットの DayShirube AI・Codex（API キー）・今日の「今なにする？」の AI 判断）。
+# 会社の業務など、外部の AI に送りたくないワークスペースでは false にする（「今なにする？」はルールだけで選ぶ）
+# bridge_ai: false
+
+# 設定 → AI で保存する AI ごとのモデル・深さ・同時実行数。空欄は CLI の既定、同時実行は既定で AI ごとに4件。
+chat_defaults: {}
+
+# DayShirube AI の使える量の枠（月の API 代のドル）。使い切ったら止めずに軽いモデルで続ける。書かなければ枠なし。画面の「設定」で変えられる
+# bridge_ai_quota:
+#   monthly_usd: 15

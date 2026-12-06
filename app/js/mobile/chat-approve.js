@@ -1,0 +1,31 @@
+/* DayShirube スマホ — チャットの承認カード（［許可］［拒否］）。PC の js/features/chat-approve.js と同じ動き。
+ * サーバー（tools/chat_approve.py）のイベント approve でカードを出し、押した答えを /api/chat の action: "approve" で返す。 */
+"use strict";
+
+function mchatApproveEvent(e) {
+  if (e.k === "approve") {
+    if (M.msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
+    const last = M.msgs[M.msgs.length - 1];
+    if (last?.live && !last.text) M.msgs.pop(); else if (last) last.live = false;
+    M.msgs.push({ role: "approve", job: M.run?.job, id: e.id, name: e.name, text: e.text });
+    if (M.tab !== "chat") toast(tr("許可待ち"), { label: tr("開く"), run: () => { M.tab = "chat"; localStorage.setItem("m-tab", "chat"); render(); } });
+  } else {
+    const m = M.msgs.find((x) => x.role === "approve" && x.id === e.id);
+    if (m) { m.answer = e.allow; m.expired = e.expired; }
+  }
+}
+function mchatApproveHtml(m) {
+  const open = m.answer === undefined && M.run?.job && M.run.job === m.job;
+  const state = m.answer === true ? tr("許可しました") : m.expired ? tr("時間切れのため拒否しました")
+    : m.answer === false ? tr("拒否しました") : tr("答えずに終わりました");
+  return `<div class="m-approve${open ? " open" : ""}"><b>${tr("許可しますか？")}</b> <small>${esc(m.name || "")}</small>
+    ${m.text ? `<p>${esc(m.text)}</p>` : ""}
+    ${open ? `<div class="m-approve-btns"><button data-m-approve="1" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("許可")}</button><button data-m-approve="0" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("拒否")}</button></div>`
+      : `<small class="m-approve-state">${state}</small>`}</div>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-m-approve]"); if (!b || b.disabled) return;
+  const btns = b.parentElement.querySelectorAll("button"); btns.forEach((x) => (x.disabled = true));
+  try { await api("/api/chat", { action: "approve", job: b.dataset.job, id: b.dataset.id, allow: b.dataset.mApprove === "1" }); }
+  catch (err) { btns.forEach((x) => (x.disabled = false)); toast(tr("答えを送れませんでした: {0}", { 0: err.message }), { err: true }); }
+});

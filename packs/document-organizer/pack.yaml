@@ -1,0 +1,9 @@
+id: document-organizer
+name: 資料の自動整理
+description: 現在と整理後のフォルダをツリーで比較し、資料の重複・矛盾・事実・構成・図解を原文と改善案で見直す。
+version: 4
+icon: "M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 14l2 2 5-5"
+routes: [document-organizer]
+customize: {name: true, description: true}
+scripts: [trees.js, editorial.js, organizer.js]
+styles: [organizer.css]

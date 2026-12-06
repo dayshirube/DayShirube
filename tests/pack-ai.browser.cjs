@@ -1,0 +1,133 @@
+// node tests/pack-ai.browser.cjs <playwright-core> <テスト専用 Chromium または ->
+// チャット以外の画面から、今の画面を話題にした下書きを作る。
+const assert = require("node:assert/strict");
+const {execFileSync, spawn} = require("node:child_process");
+const {once} = require("node:events");
+const fs = require("node:fs");
+const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
+const {setTimeout: delay} = require("node:timers/promises");
+const launchChromium = require("./browser-launch.cjs");
+
+async function availablePort() {
+  const probe = net.createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  return port;
+}
+
+async function waitForServer(origin, server) {
+  for (let i = 0; i < 120 && server.exitCode === null; i++) {
+    try { if ((await fetch(origin + "/packs.js")).ok) return; } catch {}
+    await delay(150);
+  }
+  throw Error("試験サーバーが起動しませんでした");
+}
+
+(async () => {
+  const app = path.resolve(__dirname, "..");
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "pack-ai-test-"));
+  const ws = path.join(temp, "workspace"), testHome = path.join(temp, "home");
+  let browser, server, serverLog = "", errors = [];
+  try {
+    fs.cpSync(path.join(app, "template/workspace"), ws, {recursive: true});
+    fs.mkdirSync(testHome);
+    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({installed_official: ["attendance"], enabled: ["attendance"], catalogs: []}));
+    const profile = path.join(ws, "data/profile.yaml");
+    fs.writeFileSync(profile, fs.readFileSync(profile, "utf8").replace("pack_welcome: true", "pack_welcome: false"));
+    const port = await availablePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const pythonLibs = execFileSync("python3", ["-c", "import site; print(site.getuserbase())"], {encoding: "utf8"}).trim();
+    server = spawn("python3", [path.join(app, "tools/tasks.py"), "serve", String(port)], {
+      cwd: ws, env: {PATH: process.env.PATH, HOME: testHome, USERPROFILE: testHome, BRIDGE_HOME: ws,
+        BRIDGE_AUTORELOAD: "0", PYTHONUTF8: "1", PYTHONUSERBASE: pythonLibs}, stdio: ["ignore", "ignore", "pipe"],
+    });
+    server.stderr.on("data", chunk => { serverLog = (serverLog + chunk).slice(-3000); });
+    await waitForServer(origin, server);
+    browser = await launchChromium();
+    const page = await browser.newPage({viewport: {width: 1280, height: 900}, reducedMotion: "reduce", locale: "ja-JP"});
+    page.setDefaultTimeout(10000);
+    page.on("pageerror", e => errors.push(e.stack || e.message));
+    page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+
+    await page.goto(origin + "/#/today");
+    const btn = page.locator("#packAiBtn");
+    await page.getByRole("button", {name: "「今日」について AI と話す"}).waitFor();
+    if (process.env.SCREEN_SHOT) await page.screenshot({path: process.env.SCREEN_SHOT});
+    await btn.click();
+    await page.waitForFunction(() => chatTa()?.value === "「今日」の画面について。\n");
+    await btn.waitFor({state: "hidden"});
+    await page.goto(origin + "/#/settings");
+    await page.getByRole("button", {name: "「設定」について AI と話す"}).waitFor();
+    await page.goto(origin + "/#/attendance");
+    await page.locator("[data-at-root]").waitFor();
+    await btn.waitFor();
+    assert.match(await btn.getAttribute("aria-label"), /勤怠.*AI と話す/);
+    assert.equal((await btn.textContent()).trim(), "");
+    assert.equal(await btn.locator("svg").count(), 1);
+    let sent = 0;
+    // チャットを開くと Claude の使用量を取り直す。試験用の HOME の claude はログインしていないので、空の結果を返す
+    await page.route("**/api/chat", (route) => {
+      const body = route.request().postDataJSON?.();
+      if (body?.action === "limits") return route.fulfill({json: {limits: null}});
+      if (body?.message) sent++;
+      return route.continue();
+    });
+    if (process.env.SHOT) await page.screenshot({path: process.env.SHOT});
+    await btn.click();
+    await page.waitForFunction(() => location.hash === "#/chat");
+    const ta = page.locator(".chat-input").first();
+    await ta.waitFor();
+    await page.waitForFunction(() => CH.draft.startsWith("「勤怠」パックについて"));   // 下書きは入力欄の用意を待ってから入る
+    const text = await page.evaluate(() => CH.panes[CH.ap].draft);
+    assert.match(text, /^「勤怠」パックについて（画面: .+）。/, "下書きにパックと画面の名前");
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains("chat-input")), true, "入力欄にフォーカス");
+    assert.equal(sent, 0, "押しただけでは送らない");
+    await btn.waitFor({state: "hidden"});
+
+    await page.goto(origin + "/#/today");
+    await btn.waitFor();
+    await page.evaluate(() => setScreenColumns(2));
+    await page.locator("html[data-screen-columns='2']").waitFor({state: "attached"});
+    const primary = await page.locator("#screen-column-1").boundingBox();
+    const icon = await btn.boundingBox();
+    assert.ok(icon.x + icon.width <= primary.x + primary.width + 1, "分割中も左の列に表示する");
+    const second = page.frameLocator('iframe[data-column-index="1"]');
+    await page.locator('#screen-column-2 [data-screen-route]').selectOption("chat");
+    await second.locator('#view[data-route="chat"]').waitFor();
+    await second.locator("#packAiBtn").waitFor({state: "hidden"});
+
+    await browser.close();
+    browser = await launchChromium();
+    const mobile = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, locale: "ja-JP"});
+    mobile.on("pageerror", e => errors.push(e.stack || e.message));
+    await mobile.goto(origin + "/m.html");
+    const mobileAi = mobile.locator("#m-screen-ai");
+    for (const [id, title] of [["today", "今日"], ["tasks", "タスク"], ["memo", "メモ"], ["docs", "資料"], ["more", "その他"]]) {
+      await mobile.locator(`.m-tabs [data-tab="${id}"]`).tap();
+      await mobile.getByRole("button", {name: `「${title}」について AI と話す`}).waitFor();
+    }
+    if (process.env.MOBILE_SHOT) {
+      await mobile.locator('.m-tabs [data-tab="today"]').tap();
+      await mobile.screenshot({path: process.env.MOBILE_SHOT});
+      await mobile.locator('.m-tabs [data-tab="more"]').tap();
+    }
+    await mobileAi.tap();
+    await mobile.waitForFunction(() => document.querySelector("#m-chat-in")?.value === "「その他」の画面について。\n");
+    await mobileAi.waitFor({state: "hidden"});
+    await mobile.close();
+    assert.deepEqual(errors, []);
+    console.log("screen-ai: desktop and mobile tabs, pack context and unsent drafts passed");
+  } catch (error) {
+    console.error(serverLog, errors);
+    throw error;
+  } finally {
+    await browser?.close();
+    if (server && server.exitCode === null && server.signalCode === null) {
+      const stopped = once(server, "exit"); server.kill(); await stopped;
+    }
+    fs.rmSync(temp, {recursive: true, force: true});
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,309 @@
+# いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
+
+> 最終更新: 2026-12-06
+> 変更履歴: 2026-12-06 Cloud でのスキルの選択を Claude・Codex のチャットにも広げた
+> 変更履歴: 2026-12-06 Antigravity の追加接続（Google Cloud ADC）と共通の接続管理を追加
+> 変更履歴: 2026-12-06 DayShirube AI の Cloud チャットに速度設定を追加
+> 変更履歴: 2026-12-06 Claude Code の速度切り替え、アプリの速度の既定値、モデルの表示設定を追加
+> 変更履歴: 2026-12-06 資料の新規保存と比較時の照合、評価で実行未完了の扱いを追記
+> 変更履歴: 2026-12-06 PC・スマホの Codex チャットに速度の選択を追加
+> 変更履歴: 2026-12-06 本体を直接編集するチャットの自動コミットを追加
+> 変更履歴: 2026-12-06 Claude Code の複数アカウント（設定 → AI で追加・接続ごとの設定フォルダ）を追加。2026-12-05 DayShirube 本体の開発チャットに会話専用ブランチを追加
+> 変更履歴: 2026-12-05 Codex の複数アカウント登録・会話ごとの接続・契約別の集計を追加
+> 変更履歴: 2026-12-05 ユーザー設定の denyInsteadOfPrompting で承認カードが出ないときに知らせるようにした
+> 変更履歴: 2026-12-05 Claude Code の自動判定で確認が必要な操作を自動で拒否する選択肢を追加
+> 変更履歴: 2026-12-05 Claude と Codex の利用上限時の引き継ぎ先をそれぞれ選べるようにした
+> 変更履歴: 2026-12-05 DayShirube AI が図を画像にして見て直せるようにした（入口は data URL の画像だけを1歩4枚まで受け付ける）
+> 変更履歴: 2026-12-05 DayShirube AI が PDF・Office の文字を読めるようにし、資料の保存と直し方の決まりを足した
+> 変更履歴: 2026-12-05 Cloud 経由の DayShirube AI に許可モード（データの変更は確認／おまかせ）を追加
+> 変更履歴: 2026-12-05 Cloud 経由の DayShirube AI のチャットを道具つきのエージェントにした
+> 変更履歴: 2026-12-04 PC の Codex チャットに確認なしモードと承認の記憶を追加
+> 変更履歴: 2026-12-04 初期設定の接続確認手順への案内を追加
+> 変更履歴: 2026-12-03 Codex の対話チャットを App Server につなぎ、承認カードに対応
+> 変更履歴: 2026-12-03 Claude Code の公式 CLI でのログイン手順と DayShirube AI のデータ送信先を明記
+> 変更履歴: 2026-12-03 スキルとルールの入口を「AI エージェント」に統合
+> 変更履歴: 2026-11-17 初版（Codex 対応・つなぎ口 `tools/agents.py`）／2026-11-27 Claude デスクトップアプリ同梱の claude を使う（`tools/claude_setup.py`）／2026-11-29 Codex の会話でも作った・直した資料と差分を出す（`tools/codex_edits.py`）／2026-11-29 Google の Antigravity CLI（`agy`）に対応／2026-11-30 ハーネス: Codex・Antigravity の約束をチャットが代わりに守る（`tools/harness.py`）／2026-11-30 深さ（`efforts`）と、AI の値（キャッシュ・上限・深さ）の確かめ方／2026-11-30 Antigravity のトークンを会話ごとの DB から読む
+
+| 項目 | 内容 |
+|---|---|
+| 目的 | Claude Code 以外の AI（OpenAI Codex CLI・Google Antigravity CLI）でも、DayShirube のチャット・ルール・スキルを使えるようにする |
+| 対象 | DayShirube を使う人と、新しい AI をつなぎたい開発者 |
+| 結論 | 画面のチャットで AI を選べる。ルールは `AGENTS.md`、スキルは `.agents/skills/` で共有する。新しい AI はアダプタのクラスを1つ足すとつながる |
+
+初期設定で AI をつなぐときは、再ログインとデータの扱いも含めて [セットアップの手順3](../skills/setup/SKILL.md#3-画面を使えるようにする) を確認します。
+
+チャットの AI は `tasks.py chat-activity` で、同じワークスペースで DayShirube が起動した別の会話を調べられます。会話名、AI、分かる場合はモデル、作業フォルダ、現在の処理とツール名、開始・終了時刻、PID と起動プログラムを返します。記録は `.bridge/chat-activity.json` に直近24時間、完了分は最大200実行を保持します。処理は約1秒間隔で観測し、直近40回の変化を保存します。
+
+## 仕組み
+
+```mermaid
+flowchart TD
+  A["&nbsp;画面のチャット（AI を選ぶ）&nbsp;"] --> B["&nbsp;tasks.py chat_start&nbsp;"]
+  B -->|claude| C["&nbsp;claude -p（tasks.py 内）&nbsp;"]
+  B -->|codex・antigravity| D["&nbsp;tools/agents.py のアダプタ&nbsp;"]
+  D --> E["&nbsp;codex exec --json ／ agy -p --output-format stream-json&nbsp;"]
+  C --> F["&nbsp;DayShirube 共通のイベント&nbsp;"]
+  E --> F
+  F --> G["&nbsp;画面に表示・会話の記録&nbsp;"]
+```
+
+- AI の CLI を「1回の依頼 = 1回のコマンド実行」で動かし、出てくる JSON の行を DayShirube 共通のイベントに直して画面に流します。
+- 入力欄の AI メニューで別の AI を選ぶと、**次の発言から**その AI が同じ作業フォルダで続けます（モデルを変えるのと同じ感覚）。DayShirube が前後の履歴を同じ会話に表示します。
+- 引き継ぎメモは、次の発言の頭に付けて送ります（画面の履歴には本人の発言だけを出し、メモは「ここから 〇〇」を開くと見られます）。送る前に入力欄の上の帯の「メモを見る・直す」で手直しもできます。
+  - 初めての AI: 新しいセッションを作り、元の依頼・直近のやり取り・作業ログに出たファイルを伝えます。
+  - 前に使った AI に戻る: その AI の最後のセッションを再開し、離れていた間のやり取りと触ったファイルだけを伝えます（前の記憶はそのまま）。
+- 会話の区切りは `data/chat_sessions.json` の最初のセッションの行の `segments`（AI のセッション・その AI の履歴の何件目からか・引き継ぎメモ・本人の発言）に残します。以前の形（引き継ぎ先の行の `thread`・`handoff_note`）もそのまま読めます。
+- Claude 以外の会話の記録は、DayShirube が `data/chat_logs/<会話ID>.jsonl` に残します（バックアップには入れません）。
+
+### チャットの既定値を選ぶ
+
+［表示するモデル］でチャットの候補を AI ごとに絞れます。既定のモデルと、すでに会話で選んでいるモデルは使用できます。Claude Code の高速は、会話か DayShirube の既定のモデルで Opus を選ぶと利用できます。通常のチャットでは送信ごとに `--settings` の `fastMode` を渡します。高速の利用には対応する Claude Code と契約が必要です。[出典：Claude Code の Fast モード](https://code.claude.com/docs/en/fast-mode)
+
+「設定 → AI」で、チャットのモデル、深さ（Claude と Codex）、速度（Claude と Codex）、同時実行する会話数を AI ごとに選べます。会話で個別に選んだ値を優先します。 既定と同じ候補は［標準（既定）］のように一つにまとめます。モデルや深さを自動にすると、接続先の既定値を使います。
+
+### DayShirube 本体の開発チャットを自動コミットする
+
+この PC の Claude Code・Codex チャットで DayShirube 本体を直接編集すると、保存した変更を普段どおり画面で確認できます。AI が担当ファイルを確かめてコミット可能と報告した区切りで、DayShirube が現在のブランチにローカルコミットします。コミット番号はチャットと AI管制塔で確認できます。
+
+会話の開始前から変更があったファイル、ほかの会話が同時に編集したことが分かるファイル、確認後に内容が変わったファイルが含まれると、そのコミットを保留します。既存のステージ済み変更は保ったままです。
+
+#### 専用ブランチを使う
+
+この PC のチャットで、開始フォルダに DayShirube 本体、AI に Claude Code または Codex を選び、［専用ブランチで自動コミット］にチェックを入れて送ります。登録された本体が Git 管理されている場合に使えます。
+
+開始時点の本体のコミットから、ワークスペース配下の `.bridge/chat-worktrees/` にその会話の作業コピーを作ります。続きも同じ作業コピーで実行します。AI が差分の検証を終え、コミット可能と報告したときに、DayShirube が `dayshirube/chat-…` にローカルコミットし、画面にコミット番号を出します。本体への取り込みは別途行います。
+
+### 利用上限で続ける
+
+「設定 › AI」で、利用上限に達した AI ごとに引き継ぎ先を選びます。使い始めの設定はどちらも「自動で引き継がない」です。
+
+- Claude の上限時は Codex または Antigravity、Codex の上限時は Claude Code または Antigravity を選べます。
+- 元の依頼と引き継ぎメモは同じ会話・作業フォルダで一度だけ引き継ぎます。Claude Code と Codex の間では画像も渡せます。Antigravity に渡せるのはテキストの依頼です。引き継ぎ先には、実行済みの操作と現在のファイルを確認してから進めるよう伝えます。
+- 履歴には切り替えの理由と引き継ぎ先が表示され、その後の発言も同じ AI に届きます。元の AI に戻すときは PC 版の AI メニューを使います。
+- 利用上限に達したときに切り替えます。選んだ AI を使えない場合はその時点で止まり、チャットに理由が出ます。
+
+## AI ごとの対応
+
+「AI エージェント」の「スキル」には各手順書と対応するAIが並びます。「ルール・設定」では場所を選んでAIごとの設定を確認できます。
+
+| 機能 | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| ルール | `CLAUDE.md` ＋ `.claude/rules/bridge.md` | `AGENTS.md`（上の2つを読むように書いてある） | `AGENTS.md`（Codex と共通。`GEMINI.md` も読む） |
+| スキル | `.claude/skills/` ・ `~/.claude/skills/` | `.agents/skills/` ・ `~/.agents/skills/`（中身は同じ。本体の `skills/` へのリンク） | `.agents/skills/`（Codex と共通） |
+| 自動の仕掛け（フック） | あり（データのチェック・今日の状況の受け渡しなど） | なし。DayShirube のチャットから使うときは、チャットが代わりに守る（守るファイルに触れたら止める・data/ を書き換えたら返事のあと check・始めに今日の状況を渡す。`docs/harness.md`）。ほかは `AGENTS.md` と `~/.codex/AGENTS.md` に文章で頼む | Codex と同じ |
+| 画面のチャット | 使用量のメーター・途中経過の表示 | この PC の記録から使用量を表示（返事は段落ごと） | 返事は途中経過も出る。使用量のメーターは無し |
+| AI エージェントタブ（使用量） | `~/.claude` の記録から | 右上で「Codex」に切り替え。`~/.codex/sessions` の記録から（プランの5時間・7日の枠も。この PC の記録だけ） | 右上で「Antigravity」に切り替え。トークンは agy の会話ごとの記録（`conversations/<ID>.db`）から読む。ターミナルで使った分も（読めない会話だけ `.bridge/agy_usage.jsonl`。`tools/agy_stats.py`）。プランの枠は出ない |
+| 接続の確認 | 設定 → AI の「AI とのつながり」の「詳細」。CLI の場所・版・ログイン状態と、未ログイン時にターミナルで実行するコマンドを表示 | 同じ（場所・版・ログイン・既定のモデル・状態 DB、「返事のテスト」「ツールのテスト」） | 同じ（場所・版・ログイン＝`agy models` が通るか。「返事のテスト」「ツールのテスト」）。確認: `python3 tools/agy_stats.py status` |
+| 作った・直した資料（カード・ツールの行の差分） | Edit・Write の記録から | 返事の始めに作業フォルダの文字のファイルを覚え、コマンド・ファイル変更のたびに見直して差分を作る（`tools/codex_edits.py`。シェルで書き換えても出る。コマンドの外（Codex が考えている間）の変化は数えない。大きいフォルダは上限を超えた分はパスだけ。カードの「± 差分」用に、会話の前の中身と1回ごとの前後を `data/chat_logs/edits/<会話>.json` に残す。途中で Claude と Codex を引き継いだ会話は、両方の記録をまとめて出す＝`tools/chat_edits.py`） | Codex と同じ仕組み（編集のツールとコマンドのたびに作業フォルダを見直す） |
+| 画像 | あり | あり（`-i` で渡す） | なし（非対話で渡す方法が無い） |
+| 許可 | 「編集と tasks.py だけ」/「おまかせ」 | 作業フォルダとワークスペースに書き込める。ネット接続は許可メニューで選ぶ。「確認なし（作業範囲内）」を選ぶと、範囲外の要求は確認なしで拒否する。承認カードでは1回の許可か、同じ操作を起動中に覚える許可を選べる | 「このフォルダとデータの編集・tasks.py・読むだけのコマンド」/「おまかせ（コマンドも可）」。許可の無い操作は止まらずに飛ばされ、チャットに「許可が無いので実行しませんでした」と出る |
+
+## Claude を使い始める手順
+
+DayShirube は利用者の PC にある公式の Claude Code を呼び出します（`tasks.py` の `15_claude.py`・`16_chat.py`）。
+
+- PC のチャットで「おまかせ（確認が必要な操作は自動で拒否）」を選ぶと、Claude Code を自動判定モードで起動し、その回の起動引数で `permissions.denyInsteadOfPrompting` を有効にします。Claude Code v2.1.319 以降が対応します。 [出典：Claude Code の設定リファレンス](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting)
+- ユーザー設定（`~/.claude/settings.json`）の `permissions.denyInsteadOfPrompting: true` は起動引数で打ち消せず、すべての Claude チャットで承認カードが出なくなります。この設定があると、チャットは画面と AI にその旨を出します（`16_chat.py` の `_claude_user_denies_prompts`）。自動で拒否したいときはユーザー設定ではなく許可メニューで選びます。
+- 探す順: 環境変数 `BRIDGE_CLAUDE_BIN` → PATH → よく入る場所（`~/.local/bin/claude`・`~/.claude/local/claude`・`/opt/homebrew/bin`・`/usr/local/bin`・nvm）→ **Mac の Claude デスクトップアプリに同梱の claude**（`~/Library/Application Support/Claude/claude-code/<版>/<ID>/claude.app/Contents/MacOS/claude`）。
+- 同梱版はアプリの更新で場所が変わるので、リンクは作らず毎回いちばん新しい版を探します。デスクトップアプリで一度 Code タブを開くと置かれます。
+- 確認: `python3 tools/claude_setup.py status`（場所・版・どこで見つけたか）。画面では設定 → AI の Claude Code の「詳細」。
+- 未ログインや期限切れのときは、接続の確認（設定 → AI）に出るコマンドをターミナルで実行します。PATH にある版なら `claude auth login` です。Claude Code の公式手順で本人のアカウントにログインし、DayShirube に戻って送信し直します。
+- 利用量は本人の Claude 契約または本人が設定した API の契約に計上されます。[出典：Claude Code の法務・コンプライアンス](https://code.claude.com/docs/en/legal-and-compliance)
+- Claude Code の回答に含まれる事実は、使う前に元の資料などで確認してください。[出典：Anthropic 商用利用規約 D.3](https://www.anthropic.com/legal/commercial-terms)
+
+### Claude Code のアカウントを追加する
+
+1. PC の「設定 → AI」の Claude Code のカードで「アカウントを追加」を押し、接続名を入力します。名前の変更と外すのは、その行の「詳細」から。
+2. 表示されたコマンド（`CLAUDE_CONFIG_DIR=<接続の設定フォルダ> claude auth login`）をターミナルに貼り、使いたい Claude アカウントでログインします。「ログインを確かめる」で接続を確かめます。
+3. 新規チャットの AI メニューで「Claude Code（仕事用）」など、登録した接続を選びます。「Claude」は既定（`~/.claude`）の接続です。会話を再開すると、開始時に使った接続で続けます。
+
+追加した接続は、この PC の `~/.local/share/bridge/claude-accounts/<ID>/` を設定フォルダ（`CLAUDE_CONFIG_DIR`）にして、ログイン・設定・会話記録を接続ごとに分けます（`tools/claude_accounts.py`）。起動するときは `ANTHROPIC_API_KEY` などの環境変数を外し、既定のアカウントや API キーに計上されないようにします。一覧はワークスペースの `.bridge/claude-accounts.json`、使用量の上限の控えは `.bridge/<ID>_limits.json`。利用状況は接続を選んで確認します。外すと、その接続の設定フォルダ（ログインと会話の記録）を消します。
+- 追加した接続も既定と同じように使えます: 利用上限に達したときの自動の引き継ぎ（設定 → AI の「Claude の利用上限に達したとき」に従う。`16_chat.py` の `chat_provider`）・「この会話の変更」（`tools/ai_edits.py` が会話の記録のある設定フォルダを探す）・今日とふりかえりの実績の列（`tools/activity.py` の `accounts`。追加した Codex 接続も読む）。
+- 送る前のログインの判定は、設定フォルダの `.claude.json` に `oauthAccount` があるかで見る目安です（CLI は呼ばない）。「詳細」は `claude auth status` で確かめます。
+
+## Codex を使い始める手順
+
+画面から送った Codex のチャットは、既存のセッションも Codex App Server の標準入出力で動かします。Codex が許可を求めたコマンド・編集は、PC または登録済みスマホで承認できます。［許可］はその問い合わせの1回に適用され、［拒否］または3分経過で拒否を返します。無人の依頼処理は従来の `codex exec --json` で動きます。[出典：Codex App Server の承認仕様](https://learn.chatgpt.com/docs/app-server#approvals)
+
+PC・スマホ版の Codex チャットでは、入力欄の稲妻で［既定］［標準］［高速］を選べます。［既定］は DayShirube の「設定 → AI」の値を使い、初期値は［標準］です。選択した速度は次の送信の `turn/start` に `serviceTierForTurn` で渡します。高速の提供条件と利用枠の消費は、モデル・契約に従います。[出典：Codex App Server](https://learn.chatgpt.com/docs/app-server#start-a-turn) [出典：Codex の速度設定](https://learn.chatgpt.com/docs/agent-configuration/speed)
+
+1. Codex CLI（公式の単体版）を入れ、リンクを作り、ログインします（`/setup` 済みの人も一度だけ実行）。
+   ```bash
+   python3 tools/setup.py <ワークスペースのパス> --link --install-codex
+   codex login              # ChatGPT のプラン、または API キーでログイン
+   python3 tools/codex_setup.py status   # 場所・版・ログイン・状態 DB を確認
+   ```
+   - 入れるのは GitHub の公式リリースの Linux 版（`codex` と、同じ版の `codex-code-mode-host`）。公開されている SHA-256 と照らし合わせてから `~/.local/opt/codex/<版>/` に置き、`~/.local/bin/codex` をそこへのリンクにします。版は DayShirube で確かめた `codex_setup.PINNED`（最新にするときは `--install-codex latest`）。
+   - npm 版にしない理由: WSL では Windows 側の npm 版 `codex`（`/mnt/c/...`）が先に見つかり、Linux に node が無いと動きません。DayShirube は `/mnt/` の下の codex を使いません。
+   - 状態 DB を分ける理由: Codex のデスクトップアプリと状態 DB（`state_*.sqlite`）を共有すると、版の違いで移行に失敗し（`migration … was previously applied but has been modified`）、会話の再開ができないことがあります。DayShirube が入れた単体版には `-c sqlite_home=~/.local/share/bridge/codex-state` を渡します。デスクトップアプリ側の DB には触りません。初回は履歴の索引を作るので、最初の返事に時間がかかることがあります。
+   - 議事録の整理などツールを使う依頼には `codex-code-mode-host` が要ります（テキストの返事だけ試して OK でも、ツールが動かないことがある）。確かめるときは「README.md を読んで1行で要約して」のようにファイルを読ませてみます。
+   - ワークスペースに `.agents/skills`（本体の `skills/` へのリンク）を作ります。
+   - `~/.agents/skills/bridge-log` と、`~/.codex/AGENTS.md` の DayShirube の案内を足します。
+   - ワークスペースに `AGENTS.md` が無ければ、`template/workspace/AGENTS.md` を写してください。
+3. 編集モードのサービスを再起動し、チャットの AI の欄で「Codex」を選びます。
+   ```bash
+   systemctl --user restart bridge-serve   # 画面に Codex が出るようにする（PATH を読み直すため。コードの変更だけなら自動で起動し直す）
+   ```
+
+### Codex のアカウントを追加する
+
+1. PC の「設定 → AI」の Codex のカードで「アカウントを追加」を押し、接続名を入力します。名前の変更と外すのは、その行の「詳細」から。
+2. 表示されたコマンドをターミナルに貼り、使いたい ChatGPT アカウントで公式 CLI にログインします。「ログイン状態を確認」で接続を確かめます。
+3. 新規チャットの AI メニューで「Codex（仕事用）」など、登録した接続を選びます。「Codex」はシステム既定の接続です。通常の再開では会話に記録された接続を使います。
+
+追加した接続は、この PC の `~/.local/share/bridge/codex-accounts/` に認証・設定・会話記録・状態 DB を接続ごとに持ちます。接続名と ID の一覧はワークスペースの `.bridge/codex-accounts.json` に保存します。利用状況は接続を選んで確認します。「プラン・集計範囲」には各接続の契約区分と、使用量の記録にあるプラン名を表示します。
+
+## DayShirube AI（Codex を API キー＝従量課金で使う）
+
+個人のCodex APIログインがない場合、招待済みのPCではチャットで「DayShirube AI」を選び、Cloud経由で頼める。チャットは道具つきのエージェント（`tools/bridge_ai_agent.py`）で、モデル・指示・道具の定義は Cloud の入口が決め（`agent_step`。モデルは `gpt-6-luna`）、ファイルを読む・書く・`tasks.py` を動かすのはこの PC。書き換えたあとの check → html → sync も PC が自動で回す。PDF・Word・Excel・PowerPoint は、読む道具が中の文字だけを取り出して渡す（`tools/doc_text.py`。PDF は macOS の PDFKit、ほかの OS は pdftotext。中の図・スキャンした PDF は読めない）。PNG・JPEG は画像として AI に渡す（`tools/agent_images.py`。長い辺 1600px・1枚 180,000 文字までに縮め、会話に残すのは直近2枚。`drawio png`・`doc shot` が書く一時フォルダの PNG も読める）。図を作ったら画像にして見て直す。スキルは本体の `skills/` とワークスペースのものに加え、`skills-global/` の資料作成（`doc-writing`）・図（`drawio`）も使う。許可が「データの変更は確認」のときは、ファイルの書き換えと `tasks.py` のデータを変えるコマンドの前に承認カードで聞き（読むだけのコマンドは聞かない。拒否すると変更せずに続ける。承認カードを出せない依頼では変更しない）、「おまかせ」は聞かずに変える。Codex（API キー）に回したときも同じで、確認モードは Codex App Server を読むだけの枠で動かし、書き換え・コマンドの許可を承認カードで聞く。1依頼は呼び出し24回・$0.10・ウェブ検索3回まで、1日の依頼は試用30回・有料200回まで。入口が古い版のときは1回の呼び出しで答える。AI が読んだワークスペースの内容は中継を通って OpenAI に送られる（保存しない設定）。評価は `tests/bridge_ai_eval/`（ワークスペースの一時複製で依頼を流して採点。`--compare-to claude` で同じ依頼を Claude Code にもさせ、その仕事を手本に並べて比べる採点も付く）。 朝の確認はタスクサマリと日誌を中継に送り、時間割を下書きする。「今なにする？」は個人キーがあれば本人契約を使い、キーがない連携済みPCでは候補とサマリを中継に送る。
+
+有料プラン（こちらで AI の代金を払う形）の試作で、原価を測るための口です。ChatGPT のプランの Codex とは別の AI「DayShirube AI」としてチャットと AI エージェントタブに出ます。モデルは `data/profile.yaml` の `agents.codex-api.models`（例: `gpt-6.1-terra`・`gpt-6-luna`）。
+
+1. OpenAI のサイトで API キーを作り、使いすぎないよう月の上限（予算）を決めておきます。
+2. 画面のメモ帳にキーを貼ります。自動で秘密の保管庫に移ります（名前は `openai-api` にしておくと確実。OpenAI のキーが1つだけなら自動の名前のままでよい）。
+3. ワークスペースでログインします。キーは画面にもログにも出ません。
+   ```bash
+   python3 tools/codex_api.py login     # 保管庫のキーで、別の設定フォルダにログイン
+   python3 tools/codex_api.py status    # ログインの状態
+   ```
+4. チャットの AI の欄で「DayShirube AI」を選びます（ログインするまでは「未インストール」）。Codex（API キー）そのものは DayShirube AI の部品なので、選択肢には出しません（`Agent.hidden`）。
+5. 使った量と代金の目安は、AI エージェントタブで「DayShirube AI」に切り替えると見られます（会話ごとの代金・期間の合計・1往復あたり）。単価はモデルごとに `tools/codex_api.py` の `PRICES`（OpenAI の料金表の Standard。キャッシュ書き込みは30分の単価）で、違うときは `data/profile.yaml` の `agents.codex-api.prices`（`モデル: [入力, キャッシュ読み込み, 書き込み, 出力]`）で上書きします。ターミナルでも見られます（`--price` は全モデルを同じ単価で計算し直す）。
+   ```bash
+   python3 tools/codex_api.py usage 7
+   ```
+
+仕組み:
+- 設定フォルダ（`CODEX_HOME`）を `~/.local/share/bridge/codex-api` に分けます。会話の記録・ログイン・設定・状態 DB はここに置き、`~/.codex`（ChatGPT のプラン）には触りません。`AGENTS.md` には `~/.codex/AGENTS.md` と同じ DayShirube の案内を書きます。
+- アダプタは Codex と同じ（`tools/agents.py` の `CodexAPI`。`env()` で設定フォルダを渡す）。
+
+メモ・文字起こし・見積書をもとに作る資料は新しいファイルへ保存します。比較表に載せる金額・日付・番号は、参照した資料ごとに照合します。評価では、利用上限などで実行が完了しなかった回答を採点と手本比較の対象から外し、有効件数を表示します。
+
+### 決まった仕事を「1回で済ませる」試作
+
+AI に何度もファイルを読みに行かせる代わりに、DayShirube がデータ（`tasks.py summary`・今日と前の日誌）とルール（時間割の組み方・daily の書式）を先に集め、OpenAI の API を1回だけ呼びます（`tools/oneshot.py`）。今は朝の計画だけ。結果は比べるための下書きで、`data/daily/` には書きません。
+
+```bash
+python3 tools/oneshot.py morning --model gpt-6-luna      # 朝の計画（既定は gpt-6-luna）。結果は .bridge/oneshot/
+python3 tools/oneshot.py list                            # 今までの結果と代金
+```
+
+- 使った量は `.bridge/oneshot_usage.jsonl` に残し、AI エージェントタブの DayShirube AI の一覧にも「朝の計画（1回で済ませる試作）」として出します。
+- Responses API の応答は `store: false` でアプリケーション状態への保存を無効にします。OpenAI の不正利用監視ログには、入力や出力が標準で最大30日保存されることがあります。[出典：OpenAI API のデータ保持](https://developers.openai.com/api/docs/guides/your-data)
+- 2026-11-29 の試し: 入力 約3,200 トークンで、Luna 約 $0.002（21秒）・Terra 約 $0.011（16秒）。
+
+### DayShirube AI を使わないワークスペース
+
+会社の業務など、外部の AI（OpenAI）にデータを送りたくないワークスペースでは、画面の「設定」で DayShirube AI を「使わない」にします（`data/profile.yaml` の `bridge_ai: false` を書く）。
+
+- チャットから DayShirube AI と Codex（API キー）が消え、AI エージェントタブにも出ません（続きの会話を送ろうとしても止まる）。
+- 今日の「今なにする？」は、AI を使わずルールだけで選びます（`decide.rule_pick`。待ちのタスクは外す）。
+- Claude Code・Codex（ChatGPT のプラン）・Antigravity は、それぞれの契約のまま使えます。
+
+### 使える量の枠
+
+DayShirube AI の Cloud チャットでは、稲妻の速度メニューから［高速］を選べます。高速は Cloud の対応版が必要です。GPT‑6 Luna の高速単価で利用枠を予約し、OpenAI が実際に処理した速度の単価で精算します。高速のモデル単価は標準の2倍です。[出典：GPT‑6 Luna の料金](https://developers.openai.com/api/docs/models/gpt-6-luna)
+
+招待βのCloud中継では、同じアカウントのPCが1つの試用枠を共有します。dev の枠は初回から14日・原価合計0.50米ドルです。チャット・朝の計画・「今なにする？」の依頼が残枠に収まらないときや、試用期限の後は、AIを呼ぶ前に停止します。
+
+AI または AI ＋ Cloud の契約で使う残高は「設定 → プランと利用状況」で確認できます。アカウントに付与された枠、付与分の残りと期限、追加購入分の残りを米ドルの API 原価で表示します。同じアカウントの PC はこの残高を共有します。設定画面には、この PC のチャットが個人 API キーとプラン枠のどちらを使うかも表示します。
+
+- テスト条件は契約期間ごとに $5 分、追加は1回500円で $1.50 分です。表示する金額は接続先の Cloud が返します。
+- 中継は契約分、追加購入分の順に消費します。契約分は Stripe の契約期間で更新し、追加購入の未使用分は次の期間にも使えます。依頼に必要な残高が足りないときは処理を止めます。
+- 追加購入を受け付けているときは「AI利用枠を追加購入」から Cloud の購入画面を開きます。対象アカウントと金額を確認して Stripe で支払うと、入金確認後に残高が増えます。
+- 個人 API キーでの利用は、この PC の予算目安（`bridge_ai_quota.monthly_usd`）と用途別の推定原価に反映します。予算に達するとチャットは軽量モデルを使います。PC で予算目安を増やす操作では契約の残高は変わりません。
+
+### DayShirube AI（振り分けて、安く済むものは1回で）
+
+チャットの AI「DayShirube AI」は、依頼ごとに Decisions API で行き先を選び、安く済むものは1回の呼び出しで、それ以外だけエージェントで動かします（`tools/bridge_ai.py`、アダプタは `agents.BridgeAI`）。Codex（API キー）にログインしていれば選べます。
+
+```mermaid
+flowchart TD
+  A["&nbsp;チャットの依頼&nbsp;"] --> B["&nbsp;Decisions API で行き先を選ぶ&nbsp;"]
+  B -->|朝の計画| C["&nbsp;1回で計画の下書き（Terra）&nbsp;"]
+  B -->|軽い質問| D["&nbsp;1回で答える（Terra）&nbsp;"]
+  B -->|それ以外・自信 0.7 未満| E["&nbsp;Codex（API キー）が作業&nbsp;"]
+```
+
+- チャットには「振り分け」の行（行き先と確信度）が出ます。朝の計画は下書きで、日誌には書きません（「この計画で日誌に保存して」と頼むとエージェントが書く）。
+- 軽い質問には、タスクのサマリと直前のやり取りを添えて答えます。ファイルは読めないので、調べ物が要るときはそう答えます。
+- 会話は `.bridge/bridge_ai/<会話>.json`（やり取り・Codex のスレッド ID）。初めてエージェントに回すときは、それまでのやり取りを添えます。
+- 作業のモデルはチャットのモデル欄で選びます（Codex に回した分）。1回で済ませる分は Terra。
+- 2026-11-29 の試し（同じ会話で3回）: 朝の計画 約 $0.009・軽い質問 約 $0.004・ファイルを読む作業（Codex・Luna）約 $0.003。振り分けは1回 約 $0.00003。
+
+### Decisions API（選ぶだけの判断）
+
+OpenAI の Decisions API（`POST /v1/decisions`、モデルは `gpt-6-luna` だけ）は、用意した選択肢から1つを選ぶだけの API です。文章を書かせないので速く（1秒以内）、出力の代金がかかりません（入力 $0.10／100万トークン）。`tools/decide.py` から使います。
+
+- **今なにする？**（今日の画面）: 終わっていないタスク（最大250）と「休む」から1つ選ぶ。`/api/decide`。
+- **チャットの振り分け**（DayShirube AI）: 依頼を「朝の計画・棚卸・メモ・タスクの変更・軽い質問・本格的な作業」に振り分ける（`decide.route`）。
+- **スキルの選択**（どの AI のチャットでも。設定の `skill_pick` がオンのとき）: 依頼の文と、その場所で使えるスキルの名前・説明（本文は送らない）から、合うものを 0〜2 個選び、システムの指示に「まずこれを読んで」と足す。合うものが無ければ渡さない。失敗・4秒を超えたら渡さずに進む（`tools/skill_pick.py`。選んだ記録は `.bridge/skill_picks.jsonl`）。OpenAI のキーが無く Cloud につないでいれば、どの AI のチャットでも入口の `skill_pick`（`next_task` と同じ選ぶ操作。確率も返す）で選ぶ。候補は、DayShirube AI なら AI が読める本体の `skills`・`skills-global` とワークスペースの `skills`、Claude・Codex ならその場所で使えるスキル（キーがあるときと同じ）。
+- 使った量は `.bridge/oneshot_usage.jsonl` に残し、AI エージェントタブの DayShirube AI に出す。
+- 2026-11-29 の試し: 次のタスク選び 約2,000トークン・0.3秒・約 $0.0003。振り分け 約230トークン・0.23秒・約 $0.00002（6問とも妥当）。2026-11-30 のスキルの選択: 15個から 0.2〜0.6秒・約 $0.0002（デバッグ・朝の計画・文面・図・Jira・学び・記録・雑談の8問とも妥当）。
+
+## Antigravity を使い始める手順
+
+Antigravity CLI（`agy`）は Google の Gemini CLI の後継です（2026-06-18 から、Google AI Pro・Ultra と無料の人は Gemini CLI が使えなくなった）。Google アカウントの無料枠・Google AI Plus / Pro / Ultra で動きます（Google Workspace のプランには含まれない）。
+
+Antigravity で接続を追加する場合は、Google Cloud の対応プロジェクトと [Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install-sdk) を用意します。設定の［AI → アカウントを追加］で接続名とプロジェクト ID を入力し、表示されたコマンドをターミナルで実行します。詳細画面でログインを確かめてから、新規チャットで接続名を選びます。会話を再開するときもその接続を使います。個人向け Google OAuth は既定の Antigravity 接続で使います。追加接続では [Google Cloud の ADC](https://antigravity.google/docs/install/?tab=cli#application-default-credentials-adc) を使うため、課金と権限は指定したプロジェクトに従います。
+
+接続の追加・名前変更・解除の処理は `tools/agent_accounts.py` に共通化しています。新しい AI は、接続ごとの認証方法・保存先・確認方法を実装して `stores()` に登録します。追加接続で必要な入力欄はストアから画面に渡します。チャットの既定値には元の AI の設定を使い、会話には追加した接続の ID を保存します。
+
+1. 入れて、一度起動してログインします。
+   ```bash
+   curl -fsSL https://antigravity.google/cli/install.sh | bash
+   agy        # 利用規約の画面 → Google アカウントでログイン → /exit
+   ```
+   - `~/.local/bin` が PATH に無いと言われたら、`echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc` を足します。DayShirube は PATH に無くても `~/.local/bin/agy` を探します。
+   - 利用規約の画面の「Interactions data を Google に提供する」のチェックは、仕事の内容を送るので外しておくのがおすすめです（Enter で切り替え → ↓ で Done → Enter）。
+2. `python3 tools/setup.py <ワークスペース> --link` をもう一度実行します。`~/.gemini/GEMINI.md`（どのフォルダでも読むルール）に、Codex と同じ DayShirube の案内を足します（作業フォルダで話しかけると、そのフォルダのタスクを自分で見に行く）。
+3. チャットの AI の欄で「Antigravity」を選びます。ルールは `AGENTS.md`、スキルは `.agents/skills/` を Codex と共通で使います。
+
+仕組み:
+- `agy -p <依頼> --output-format stream-json --mode accept-edits --settings <許可>` を作業フォルダで動かします。続きは `--conversation <ID>`（`init` の `conversation_id`）。
+- 非対話では許可を聞けないので、許可の規則（`permissions.allow`）を毎回 `--settings` で渡します（`~/.gemini/antigravity-cli/settings.json` は書き換えない）。書ける場所は作業フォルダとワークスペース。規則は前方一致（`command(ls)` で `ls -la` も通る）。
+- 安全側の許可には、`~/.gemini/GEMINI.md` の案内が使う `python3 "<本体>/tools/tasks.py"` も入れています。
+- ワークスペースは `--add-dir` で足します。コマンドは最後に足したフォルダで動くので、作業フォルダを最後にもう一度足します（1.5.20 で確認）。
+- 出力は `init`・`step_update`（`step_type` が `agent_response` なら文章の差分 `text_delta`、`tool` ならツール。`state` は ACTIVE・DONE・ERROR）・`result`（`status`・`usage`・飛ばした操作の `denied_actions`）。
+
+## 新しい AI をつなぐ（開発者向け）
+
+1. `tools/agents.py` に `Agent` の子クラスを作ります。
+   - `cmd`（コマンド名）・`label`・`models`・`modes`・`images` を決めます。
+   - 考える深さを選べる AI は `efforts` を決め、`argv()` で `effort=` を受け取ります（画面の「深さ」に出る）。
+   - `argv()`: 新しい会話と続きのコマンドを組み立てます。書ける場所はワークスペースと今のフォルダに絞ります。
+   - `parse()`: 出力の1行を、ファイル冒頭に書いた共通のイベントに直します。会話の ID は `init` で返します。
+   - 変更の中身を出さない AI は `watch_edits = True` にし、`edit_point()` で「どの行で作業フォルダを見直すか」を返すと、Codex と同じ仕組みで差分が出ます。
+2. `AGENTS` に登録します。画面のチャットに自動で出ます（コマンドが見つからなければ「未インストール」）。
+3. その AI が読むルールのファイル・スキルの場所に、`setup.py` でリンクや案内を足します。
+
+### AI の値は手元で確かめる
+
+キャッシュの期限・読める上限・深さの段階は、AI の版やプランで変わります。資料や覚えではなく、手元の記録とコマンドで確かめます。
+
+| 知りたいこと | Claude Code | Codex |
+|---|---|---|
+| キャッシュの期限 | 会話の記録（`~/.claude/projects/*/<ID>.jsonl`）の `usage.cache_creation` が `ephemeral_1h` か `ephemeral_5m` か | 記録に残らない。`cached_input_tokens` ÷ `input_tokens` で効いた割合だけ分かる |
+| 読める上限 | 過去の記録の最大の読み込み量（`input_tokens`＋`cache_read`＋`cache_creation`）。2026-11 時点で約97万トークンまで使えた（＝100万） | 記録（`~/.codex/sessions/**/rollout-*.jsonl`）の `token_count` の `model_context_window` |
+| 深さの段階・渡し方 | `claude --help` の `--effort` | `~/.codex/models_cache.json` の `supported_reasoning_levels`。渡し方は `-c model_reasoning_effort="low"` |
+| 効いたかの確認 | 安いモデル（`--model haiku`）で1回動かす | 1回動かし、記録に `reasoning_effort` が残るか見る |
+
+読み取りは `tools/chat_cache.py` にまとめています。
+
+## 注意点・制約
+
+- Codex の出力の形（`thread.started`・`item.completed` の `agent_message`・`turn.completed`）は公開資料から作りました。実物ではまだ試していません。**要確認**: 入れたら1往復試し、ずれがあれば `parse()` を直します。
+- Codex の続きの会話（`codex exec resume`）で、画像・サンドボックスのオプションが効くかは **要確認** です。
+- Antigravity の出力の形は 1.5.20 で実物を確かめました（読む・編集・コマンド・続きの会話・飛ばされた操作）。版が上がって形が変わったら `parse()` を直します。
+- Codex・Antigravity にはフックが無いため、`tasks.py check` などのルールは文章で頼んでいるだけです。データを書き換えたあとは、画面の表示がおかしくないか見てください。
+- Codex の候補は作業フォルダの CLI 設定から、Antigravity の既定モデルの候補は `agy models` から読み取ります。候補を補う場合は `data/profile.yaml` にモデル名を書けます。
+  ```yaml
+  agents:
+    codex:
+      models: [gpt-5-codex]   # 例。Codex で使えるモデル名を書く
+  ```
+
+## 関連資料
+
+- `docs/concept.md`（DayShirube の考え方・ロードマップ）
+- `rules/BRIDGE.md`（共通ルール）
+- [Codex の非対話モード](https://developers.openai.com/codex/noninteractive)・[Codex の Agent Skills](https://developers.openai.com/codex/skills)

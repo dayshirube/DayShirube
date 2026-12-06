@@ -1,0 +1,12 @@
+id: travel-planner
+name: 旅のしおり
+description: 写真で旅先を選び、AIと旅程・地図・旅費・現地ガイドを一冊のしおりに。予約・やること・持ち物を出発までに整え、旅行中は今日の次の予定をすぐ開けます。帰ったら撮った写真と振り返りを旅ごとのアルバムに残せます。
+version: 3
+icon: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM16 8l-2.5 5.5L8 16l2.5-5.5z"
+routes: [travel-planner]
+customize: {name: true, description: true}
+features: [travel-split]
+scripts: [destinations.js, travel-model.js, rates.js, places.js, flow.js, prep.js, split.js, costs.js, today.js, booklet.js, maps.js, forms.js, photos.js, photo-meta.js, album.js, ideas.js, library.js, planner.js]
+styles: [travel.css, rates.css, photos.css, maps.css, places.css, album.css, library.css, prep.css, flow.css, costs.css]
+permissions: [records, network]
+network: [https://api.frankfurter.dev, https://tile.openstreetmap.org]
