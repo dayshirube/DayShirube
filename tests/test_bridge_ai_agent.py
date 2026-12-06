@@ -87,6 +87,24 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(len(s["agent_items"]), 2)
         self.assertIn("上限", out[-1]["text"])
 
+    def test_rejected_key_replies_through_cloud_with_current_skill_hint(self):
+        prior = [{"role": "user", "content": "前"}, msg("前の答え")]
+        session = {"id": "s3", "history": [], "codex": None, "agent_items": prior}
+        out = []
+        args = ["bridge_ai.py", "--workspace", str(self.ws), "--cwd", str(self.ws),
+                "--session", "s3", "--system", "/sparring を読んでください", "--", "一緒に考えたい"]
+        with mock.patch.object(sys, "argv", args), mock.patch.object(bridge_ai, "_load", return_value=session), \
+             mock.patch.object(bridge_ai.agents.CodexAPI, "bin", return_value="codex"), \
+             mock.patch.object(bridge_ai.decide, "route", side_effect=bridge_ai.decide.AuthenticationError("401")), \
+             mock.patch.object(cloud_link, "load", return_value={"url": "x"}), \
+             mock.patch.object(cloud_link, "ask_ai", return_value={"output": [msg("案を検討しました")]}) as ask, \
+             mock.patch.object(bridge_ai, "emit", lambda *e: out.extend(e)):
+            self.assertEqual(bridge_ai.main(), 0)
+        self.assertEqual(ask.call_args.args[1], "agent_step")
+        self.assertEqual(ask.call_args.args[2][:2], prior)
+        self.assertIn("/sparring を読んでください", ask.call_args.kwargs["context"])
+        self.assertTrue(out[-1]["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -204,12 +204,11 @@ def cloud_agent(ws: Path, cwd: Path, conf: dict, s: dict, message: str, system: 
     import bridge_ai_agent
     before = list(s.get("agent_items") or [])
     sess = {"items": list(before)}
-    first = not before
     approve = None
     if mode != "auto":   # 確認モード: データを変える前に、チャットの承認カードで本人に聞く（tools/chat_approve.py）
         approve = chat_approve.ask_via_env
     try:
-        r = bridge_ai_agent.run_turn(ws, cwd, sess, message, system=system if first else "", key="", relay=conf, approve=approve,
+        r = bridge_ai_agent.run_turn(ws, cwd, sess, message, system=system, key="", relay=conf, approve=approve,
                                      language=os.environ.get("DAYSHIRUBE_REPLY_LANGUAGE", "ja"), speed=speed)
     except cloud_link.Unsupported:
         raise
@@ -227,6 +226,14 @@ def cloud_agent(ws: Path, cwd: Path, conf: dict, s: dict, message: str, system: 
          {"k": "done", "ok": True, "text": None, "usage": {"input_tokens": u["input_tokens"], "output_tokens": u["output_tokens"],
                                                           "cost_usd": round(u["cost_usd"], 6)}})
     return 0
+
+
+def _cloud_turn(ws, cwd, conf, session, message, system, mode, legacy_message) -> int:
+    try:
+        return cloud_agent(ws, cwd, conf, session, message, system, mode,
+                           speed=os.environ.get("DAYSHIRUBE_AI_SPEED", "default"))
+    except cloud_link.Unsupported:   # 古い入口は、1回の呼び出しで答える
+        return cloud_chat(ws, conf, session, legacy_message)
 
 
 def quota(ws: Path) -> dict | None:
@@ -258,14 +265,11 @@ def main() -> int:
     msg = _user_part(raw)
     s = _load(ws, a.session)
     emit({"k": "init", "session": s["id"], "model": "DayShirube AI"})
+    legacy_message = msg if a.session else raw.strip()
     if not agents.CodexAPI().bin():
         conf = cloud_link.load(ws)
         if conf:
-            try:
-                return cloud_agent(ws, cwd, conf, s, msg, a.system, a.mode,
-                                   speed=os.environ.get("DAYSHIRUBE_AI_SPEED", "default"))
-            except cloud_link.Unsupported:   # 古い入口は、1回の呼び出しで答える
-                return cloud_chat(ws, conf, s, msg if a.session else raw.strip())
+            return _cloud_turn(ws, cwd, conf, s, msg, a.system, a.mode, legacy_message)
     q = quota(ws)
     light = bool(q and q["over"])   # 枠を使い切ったら、止めずに軽いモデルで続ける
     if light:
@@ -275,6 +279,8 @@ def main() -> int:
     try:
         r = decide.route(ws, msg, _recap(s["history"], 4, 300))
     except RuntimeError as ex:   # 振り分けられないときは、エージェントで続ける
+        if isinstance(ex, decide.AuthenticationError) and (conf := cloud_link.load(ws)):
+            return _cloud_turn(ws, cwd, conf, s, msg, a.system, a.mode, legacy_message)
         r = {"route": "agent_work", "confidence": 0, "cost": 0, "sec": None, "error": str(ex)}
     conf = r.get("confidence") or 0
     route = r["route"] if conf >= MIN_CONFIDENCE else "agent_work"

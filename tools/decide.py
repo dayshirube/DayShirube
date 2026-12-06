@@ -38,6 +38,10 @@ ROUTES = [
 ]
 
 
+class AuthenticationError(RuntimeError):
+    """Decisions API が個人のキーを受け付けなかった。"""
+
+
 def call(inp, questions: list[dict], key: str, timeout: float = 60) -> tuple[dict, float]:
     body = {"model": MODEL, "input": inp, "questions": questions}
     req = urllib.request.Request(API_URL, data=json.dumps(body).encode(), method="POST",
@@ -47,6 +51,8 @@ def call(inp, questions: list[dict], key: str, timeout: float = 60) -> tuple[dic
         with urllib.request.urlopen(req, timeout=timeout) as r:
             d = json.load(r)
     except urllib.error.HTTPError as ex:
+        if ex.code == 401:
+            raise AuthenticationError("Decisions API が個人の API キーを受け付けませんでした（401）") from None
         raise RuntimeError(f"Decisions API がエラーを返しました（{ex.code}）: {ex.read().decode('utf-8', 'replace')[:300]}") from None
     except urllib.error.URLError as ex:
         raise RuntimeError(f"Decisions API につながりません: {ex.reason}") from None

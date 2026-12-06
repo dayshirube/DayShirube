@@ -5,7 +5,7 @@ AI は自分でもスキルを選ぶが、数が増えると選び間違い・�
 
 - 選ぶ元: ユーザー共通（~/.claude/skills・~/.agents/skills）・ワークスペース・作業フォルダの .claude/skills。同じ名前は近い場所を優先
 - 送るもの: 依頼の文（先頭 2000 字）と、スキルの名前と説明だけ。手順書の本文は送らない
-- キーが無く Cloud につないだ DayShirube AI は、入口の skill_pick（Decisions API・代金は試用枠・利用枠）で選び、候補は AI が読める本体の skills・skills-global とワークスペースの skills
+- キーが無いか認証に失敗し、Cloud につないだ DayShirube AI は、入口の skill_pick（Decisions API・代金は試用枠・利用枠）で選び、候補は AI が読める本体の skills・skills-global とワークスペースの skills
 - 止める: 設定の skill_pick がオフ・profile.yaml の bridge_ai: false・OpenAI のキーも Cloud のつなぎも無い・API が遅い／失敗したとき（チャットはそのまま進む）
 - 記録: .bridge/skill_picks.jsonl（いつ・どこで・何を選んだか。あとでスキルを育てる材料）
 """
@@ -139,6 +139,9 @@ def record(ws: Path, cwd: Path, message: str, res: dict, agent: str) -> None:
 
 def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str) -> tuple[str, dict | None]:
     """(システムの指示に足す文, チャットに出すイベント)。使わないとき・失敗したときは ("", None か知らせ)。"""
+    import cloud_link
+    import decide
+
     if not enabled(prof) or not message.strip():
         return "", None
     cloud = _cloud_conf(ws)
@@ -147,7 +150,13 @@ def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str) -> tuple
     if not skills:
         return "", None
     try:
-        res = pick(ws, message, skills, cloud=cloud)
+        try:
+            res = pick(ws, message, skills, cloud=cloud)
+        except decide.AuthenticationError:
+            if agent != "bridge-ai" or cloud or not (cloud := cloud_link.load(ws)):
+                raise
+            skills = cloud_skills(ws)
+            res = pick(ws, message, skills, cloud=cloud)
     except Exception as ex:   # キーが無い・つながらない・遅い: チャットは止めない
         return "", {"k": "tool", "name": "スキルの選択", "text": f"選べませんでした（{str(ex)[:120]}）"}
     record(ws, cwd, message, res, agent)

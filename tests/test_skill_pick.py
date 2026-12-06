@@ -114,6 +114,25 @@ class SkillPick(unittest.TestCase):
         self.assertEqual(text, '')   # 試用枠が尽きても、チャットは止めない
         self.assertIn('選べませんでした', ev['text'])
 
+    def test_rejected_key_uses_cloud_skills_only_for_dayshirube_ai(self):
+        import bridge_ai_agent
+        import cloud_link
+        on = {'preferences': {'skill_pick': True}}
+        conf = {'url': 'https://example.invalid', 'token': 't'}
+        with mock.patch.object(sp, '_cloud_conf', return_value=None), \
+             mock.patch.object(decide, 'call', side_effect=decide.AuthenticationError('401')), \
+             mock.patch.object(cloud_link, 'load', return_value=conf), \
+             mock.patch.object(bridge_ai_agent, 'skills_list', return_value=[('sparring', '企画を一緒に考える')]), \
+             mock.patch.object(cloud_link, 'ask_ai', return_value={'choice': 'sparring', 'confidence': 0.99}) as ask:
+            hint, event = sp.for_chat(self.ws, on, self.ws, '新しい企画を一緒に考えたい', 'bridge-ai')
+            self.assertIn('/sparring', hint)
+            self.assertIn('/sparring（0.99）', event['text'])
+            self.assertEqual([c['value'] for c in ask.call_args.kwargs['choices']], ['sparring', sp.NONE])
+            hint, event = sp.for_chat(self.ws, on, self.ws, '新しい企画を一緒に考えたい', 'codex')
+            self.assertEqual(hint, '')
+            self.assertIn('選べませんでした', event['text'])
+            ask.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()
