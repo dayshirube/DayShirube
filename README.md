@@ -7,9 +7,9 @@ DayShirube is a personal work cockpit that runs on your own PC. Tasks, the daily
 
 [Download DayShirube](https://dayshirube.com/download.html) · [Quick start](#quick-start)
 
-![Today screen showing daily goals, the current work block and upcoming deadlines](app/guide/ja/images/today.png)
+![Today screen showing daily goals, the current work block and upcoming deadlines](docs/images/readme-en/today.png)
 
-The **Today** screen shows what you planned, what to work on now, and which deadlines are coming up. The screenshots use the Japanese interface. You can select English during setup.
+The **Today** screen shows what you planned, what to work on now, and which deadlines are coming up.
 
 | | |
 |---|---|
@@ -36,7 +36,7 @@ DayShirube keeps the app (this repository) separate from your data (a *workspace
    - **Windows 11 x64 (preview)** — Run `DayShirube-Setup.exe`, choose a language and follow the installer. Leave “Open DayShirube” checked and select “Finish”. The preview is unsigned, so SmartScreen may warn or Windows security settings may block it.
 3. Follow **Getting started** to set up your work hours and projects. You can skip connecting AI and start using DayShirube locally without an account. To reopen the app, use Applications on Mac or the Start menu on Windows.
 
-![Getting started screen with a language picker and a button to start setup](app/guide/ja/images/start.png)
+![Getting started screen with a language picker and a button to start setup](docs/images/readme-en/start.png)
 
 Choose your display language on the welcome screen. It also sets the language for chat replies and voice input.
 
@@ -66,7 +66,7 @@ flowchart LR
 
 Chat (talk to several AI agents side by side), Today (timetable and focus), Calendar, Board (kanban), People, Notes and minutes, Documents, Launcher, AI agents, Settings, plus optional **packs** (small apps such as a focus timer, reading log or trip planner) from the [official pack catalog](https://github.com/dayshirube/packs). See [docs/screens.md](docs/screens.md) (Japanese).
 
-![Task board with four columns for to-do, in progress, waiting and done](app/guide/ja/images/board.png)
+![Task board with four columns for to-do, in progress, waiting and done](docs/images/readme-en/board.png)
 
 The **Board** shows each task’s status, deadline and next action.
 
