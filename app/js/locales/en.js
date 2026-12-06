@@ -1087,6 +1087,7 @@ const UI_MESSAGES_EN = {
   "この案内を出さない（左下の「DayShirube 版」から開けます）": "Hide this message. You can reopen setup from the DayShirube version menu.",
   "はじめにを開く": "Open setup guide",
   "閉じる": "Close",
+  "会話を開く": "Open conversation",
   "Markdown 原文で編集": "Edit Markdown source",
   "書式付き表示に戻す": "Show formatted Markdown",
   "Markdown プレビュー": "Markdown preview",

@@ -72,7 +72,8 @@ function personalDayPlan(day, excludedId = null, extendToMidnight = false) {
   const wh = P.work_hours || { start: "09:00", end: "17:30" };
   const work = isWork(day) ? personalGaps({ s: hm(wh.start), e: hm(wh.end) }, meetings.filter((m) => m.once && isLeave(m.title))) : [];
   const timeOf = (b) => ({ ...b, s: hm(b.start), e: hm(b.end) });
-  const daily = blocks.filter((b) => !/不参加/.test(b.title) && !isLeave(b.title)).map(timeOf);
+  const daily = blocks.map((b, bi) => ({ ...timeOf(b), bi }))
+    .filter((b) => !/不参加/.test(b.title) && !isLeave(b.title));
   const fixed = meetings.filter((m) => !isLeave(m.title) && !blocks.some((b) =>
     hm(b.start) === m.s && b.title.includes(m.title.replace(/（.*$/, ""))));
   const existing = [...fixed, ...daily].filter((b) => b.s < b.e).map((b) => ({
@@ -117,15 +118,17 @@ function personalTimeline(day, range, work, plans, free, editable) {
     const label = b.kind === "free" && editable ? tr("予定を入れる") : b.title;
     const edit = editable && b.id;
     const add = editable && b.kind === "free";
-    const element = edit || add ? "button" : "div";
     const action = edit ? `type="button" data-personal-edit="${esc(b.id)}" aria-label="${esc(tr("{title}を編集（{time}）", { title: b.title, time: period }))}"`
-      : add ? `type="button" data-personal-add="${b.s}-${b.e}" aria-label="${tr("{time} に予定を入れる", { time: period })}"` : "";
+      : add ? `type="button" data-personal-add="${b.s}-${b.e}" aria-label="${tr("{time} に予定を入れる", { time: period })}"`
+      : `type="button" data-personal-details='${esc(JSON.stringify({
+        title: b.title, period, task: firstTaskId(b.task), action: b.action, bi: b.bi, source: b.source,
+      }))}'`;
     const height = Math.max(1, offset(b.e) - offset(b.s) - 2);
-    return `<${element} class="personal-tl-block personal-tl-${b.kind}${height < 32 ? " short" : ""}" ${action}
+    return `<button class="personal-tl-block personal-tl-${b.kind}${height < 32 ? " short" : ""}" ${action}
       title="${esc(period + ' ' + label)}"
       style="top:${offset(b.s) + 1}px;height:${height}px;left:${100 * b.lane / b.lanes}%;width:calc(${100 / b.lanes}% - 4px)">
       <span class="personal-tl-time">${period}</span><b>${esc(label)}</b>
-    </${element}>`;
+    </button>`;
   });
   const now = nowMin();
   const marker = same(day, TODAY) && start <= now && now <= end
@@ -356,7 +359,7 @@ function updatePersonalTime() {
   const previousMinute = personalScrollMinute(viewport, day);
   const listOpen = $(".personal-list-details", body).open;
   const selector = focused.closest(".personal-timeline-panel") ? ".personal-timeline-panel" : focused.closest(".personal-list-details") ? ".personal-list-details" : "#personal-time-body";
-  const buttons = ["data-personal-add", "data-personal-edit", "data-personal-retry", "data-open-task", "data-start-work"];
+  const buttons = ["data-personal-add", "data-personal-edit", "data-personal-details", "data-personal-retry", "data-open-task", "data-start-work"];
   const attr = body.contains(focused) && buttons.find((key) => focused.hasAttribute(key));
   const value = attr && focused.getAttribute(attr);
   const previous = PT_PARTS;
@@ -457,8 +460,26 @@ async function personalEventDialog(day, original, slot) {
   DSUI.toast(action === "delete" ? tr("予定を削除しました") : tr("予定を保存しました"));
 }
 
+async function showPersonalDetails(day, entry) {
+  const task = BY_ID[entry.task];
+  const canStart = canStartWork(task);
+  const canEdit = SERVED && day >= TODAY && Number.isInteger(entry.bi);
+  const body = [`${iso(day)} ・ ${entry.period}`, entry.source,
+    task ? `${task.id} ${task.title}` : "", entry.action === "-" ? "" : entry.action].filter(Boolean).join("\n");
+  const result = await DSUI.dialog({
+    title: entry.title,
+    body,
+    ok: tr(canStart ? "作業開始" : canEdit ? "編集" : "閉じる"),
+    cancel: canStart || canEdit,
+    more: canStart && canEdit ? { label: tr("編集") } : null,
+  });
+  if (!result) return;
+  if (canEdit && (result.$more || !canStart)) await editBlock(entry.bi);
+  else if (canStart) startWork(task.id);
+}
+
 document.addEventListener("click", (event) => {
-  const target = event.target.closest("[data-today-view], [data-personal-add], [data-personal-edit], [data-personal-retry], [data-personal-meal]");
+  const target = event.target.closest("[data-today-view], [data-personal-add], [data-personal-edit], [data-personal-retry], [data-personal-meal], [data-personal-details]");
   if (!target) return;
   const day = VDAY();
   if (target.dataset.todayView) {
@@ -470,6 +491,8 @@ document.addEventListener("click", (event) => {
     const calendar = personalGoogleRange(day);
     if (calendar) { fetchGoogleCalendar(calendar); updatePersonalTime(); }
     updatePersonalTime();
+  } else if (target.dataset.personalDetails) {
+    showPersonalDetails(day, JSON.parse(target.dataset.personalDetails));
   } else if (SERVED && day >= TODAY) {
     if (target.dataset.personalMeal) {
       const meal = personalMealSlots(personalDayPlan(day)).find(({ key }) => key === target.dataset.personalMeal);

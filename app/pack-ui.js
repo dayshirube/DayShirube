@@ -280,6 +280,7 @@
   // onChange(入力欄, 枠): 入力欄の change で呼ぶ。他の欄の有効・無効や値を連動させる。
   // onSave(値): 決定で呼ぶ（async でよい）。終わるまで枠を開いたままボタンを止め、失敗（throw）したらそのエラーを出して書き直してもらう。
   //   成功したら閉じて、onSave の戻り値（undefined なら値）を返す
+  // cancel: false は閉じるボタンだけでよい詳細表示に使う。
   // saveAnd: { label, disabled, onSave } は同じ入力チェックと保存中の制御を使う追加の確定操作。
   // 戻り値は Promise<値の object か null（キャンセル）>。Enter で決定（textarea の中は改行。⌘/Ctrl+Enter で決定）
   function dialog(o) {
@@ -320,7 +321,7 @@
     };
     const m = modal(`<h3>${esc(o.title || "")}</h3>${o.body ? `<p>${esc(o.body)}</p>` : ""}${o.fields?.length ? fields(o.fields, o.values) : ""}
       <p class="ds-error" role="alert"${o.error ? "" : " hidden"}>${esc(o.error || "")}</p>
-      <div class="ds-actions">${o.more ? `<button type="button" class="ds-btn${o.more.danger ? " danger" : ""}" data-r="more">${esc(o.more.label)}</button><span class="ds-spacer"></span>` : ""}<button type="button" class="ds-btn" data-r="0">${esc(t("キャンセル"))}</button><button type="button" class="ds-btn ${o.danger ? "danger" : "primary"}" data-r="1">${esc(o.ok || "OK")}</button>${o.saveAnd ? `<button type="button" class="ds-btn" data-r="save-and"${o.saveAnd.disabled ? " disabled" : ""}>${esc(o.saveAnd.label)}</button>` : ""}</div>`,
+      <div class="ds-actions">${o.more ? `<button type="button" class="ds-btn${o.more.danger ? " danger" : ""}" data-r="more">${esc(o.more.label)}</button><span class="ds-spacer"></span>` : ""}${o.cancel === false ? "" : `<button type="button" class="ds-btn" data-r="0">${esc(t("キャンセル"))}</button>`}<button type="button" class="ds-btn ${o.danger ? "danger" : "primary"}" data-r="1">${esc(o.ok || "OK")}</button>${o.saveAnd ? `<button type="button" class="ds-btn" data-r="save-and"${o.saveAnd.disabled ? " disabled" : ""}>${esc(o.saveAnd.label)}</button>` : ""}</div>`,
       { label: o.title, busy: () => saving, onKey: (e) => {
         const tag = e.target.tagName;
         if (e.key === "Enter" && !e.isComposing && tag !== "BUTTON" && (tag !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }

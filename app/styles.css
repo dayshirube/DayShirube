@@ -2984,6 +2984,8 @@ dialog.tl-link-dlg { width: min(560px, calc(100vw - 32px)); }
 .tl-act-hour { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--line); }
 .tl-act { position: absolute; border-radius: 8px; padding: 3px 8px; overflow: hidden; font-size: calc(11.5px * var(--fs, 1)); line-height: 1.35;
   background: color-mix(in srgb, var(--pc) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--pc) 45%, transparent); }
+button.tl-act { display: flex; flex-direction: column; align-items: stretch; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; }
+button.tl-act:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tl-act b { display: block; font-size: calc(12px * var(--fs, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-act span { color: var(--ink-3); white-space: nowrap; }
 .tl-act.short span { display: none; }

@@ -15,11 +15,15 @@ function actualBands(raw) {
     xs.sort((a, b) => a.s - b.s);
     let cur = null;
     for (const x of xs) {
-      if (cur && x.s <= cur.e + 5) { cur.e = Math.max(cur.e, x.e); cur.titles.add(x.title); continue; }
-      cur = { s: x.s, e: x.e, project, titles: new Set([x.title]) }; out.push(cur);
+      if (!cur || x.s > cur.e + 5) {
+        cur = { s: x.s, e: x.e, project, sessions: new Map() };
+        out.push(cur);
+      }
+      cur.e = Math.max(cur.e, x.e);
+      cur.sessions.set(x.session || x.title, { id: x.session, title: x.title });
     }
   }
-  return out.map((b) => ({ ...b, titles: [...b.titles] }));
+  return out.map((b) => ({ ...b, sessions: [...b.sessions.values()] }));
 }
 
 function actualCol(day, planRest, minutePx, hiddenActual) {
@@ -33,13 +37,32 @@ function actualCol(day, planRest, minutePx, hiddenActual) {
   const html = bands.map((b) => {
     const p = PROJECTS.find((x) => x.id === b.project), off = planRest.some((r) => r.s < b.e && b.s < r.e);
     const h = (b.e - b.s) * minutePx - 2, w = 100 / (b.lanes || 1);
-    const tip = `${fmtHM(b.s)}–${fmtHM(b.e)} ${p ? p.name : tr("作業フォルダ外")}\n${b.titles.map((t) => "・" + t).join("\n")}${off ? "\n" + tr("予定は休み・睡眠の時間") : ""}`;
-    return `<div class="tl-act ${off ? "off" : ""} ${h < 34 ? "short" : ""}" style="top:${b.s * minutePx + 1}px;height:${Math.max(h, 4)}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--pc:${p?.color || "var(--ink-3)"}" title="${esc(tip)}">
-      <b>${esc(p ? p.short || p.name : tr("その他"))}</b><span>${fmtHM(b.s)}–${fmtHM(b.e)}</span> <span class="tl-act-count">· ${tr("会話 {0}", { 0: b.titles.length })}</span></div>`;
+    const tip = `${fmtHM(b.s)}–${fmtHM(b.e)} ${p ? p.name : tr("作業フォルダ外")}\n${b.sessions.map((session) => "・" + session.title).join("\n")}${off ? "\n" + tr("予定は休み・睡眠の時間") : ""}`;
+    const details = { project: p?.name || tr("作業フォルダ外"), period: `${fmtHM(b.s)}–${fmtHM(b.e)}`, sessions: b.sessions, off };
+    return `<button type="button" class="tl-act ${off ? "off" : ""} ${h < 34 ? "short" : ""}" style="top:${b.s * minutePx + 1}px;height:${Math.max(h, 4)}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px);--pc:${p?.color || "var(--ink-3)"}" title="${esc(tip)}" data-actual-details='${esc(JSON.stringify(details))}'
+      aria-label="${esc(`${details.project} ${details.period} ・ ${tr("会話 {0}", { 0: b.sessions.length })}`)}">
+      <b>${esc(p ? p.short || p.name : tr("その他"))}</b><span>${fmtHM(b.s)}–${fmtHM(b.e)}</span> <span class="tl-act-count">· ${tr("会話 {0}", { 0: b.sessions.length })}</span></button>`;
   }).join("");
   const nowLine = isToday ? `<div class="tl-now" style="top:${now * minutePx}px;left:0"></div>` : "";
   return `<div class="tl-actual" data-act-day="${d}">${hours}${html}${bands.length ? "" : `<div class="tl-act-empty">${a.err ? tr("実績を読めませんでした（サーバーが新しいコードを読み込む前のことがあります）") : tr("AI との作業の記録はありません")}</div>`}${nowLine}</div>`;
 }
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-actual-details]");
+  if (!button) return;
+  const { project, period, sessions, off } = JSON.parse(button.dataset.actualDetails);
+  const options = sessions.filter((session) => session.id).map((session) => ({ value: session.id, label: session.title }));
+  const body = [period, off ? tr("予定は休み・睡眠の時間") : "", ...sessions.filter((session) => !session.id).map((session) => session.title)]
+    .filter(Boolean).join("\n");
+  const result = await DSUI.dialog({
+    title: project,
+    body,
+    ok: tr(options.length ? "会話を開く" : "閉じる"),
+    cancel: options.length > 0,
+    fields: options.length ? [{ name: "session", label: tr("会話"), type: "select", value: options[0].value, options }] : [],
+  });
+  if (result?.session) await openChatSession(result.session, true);
+});
 
 // 予定のうち、休み・睡眠の時間（実績が重なったら色を変える）
 function planRestOf(plan, mts) {

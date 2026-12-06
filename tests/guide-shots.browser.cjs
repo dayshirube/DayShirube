@@ -277,11 +277,21 @@ async function run() {
       await (crop ? page.locator(crop) : page).screenshot({ path: path.join(out, name + ".png") });
       console.log("撮った:", name);
     };
+    const activityApi = (url) => url.pathname === "/api/activity";
+    await page.route(activityApi, (r) => r.fulfill({ json: { blocks: [
+      { s: 480, e: 505, title: "サイトの公開手順を整理", session: "sample-activity-1", project: "web" },
+      { s: 502, e: 520, title: "公開前の確認事項", session: "sample-activity-2", project: "web" },
+    ] } }));
     await shot("today-personal-edit", "#/today", '[data-today-view="personal"]', async () => {
       await page.locator('[data-today-view="personal"]').click();
       await page.locator('.personal-timeline [data-personal-edit]').click();
     }, '.ds-modal [role="dialog"]');
     await page.keyboard.press("Escape");
+    await shot("today-activity-details", "#/today", ".personal-tl-scroll", async () => {
+      await page.locator(".personal-tl-scroll .tl-act").click();
+    }, '.ds-modal [role="dialog"]');
+    await page.keyboard.press("Escape");
+    await page.unroute(activityApi);
     await page.locator('[data-today-view="work"]').click();
 
     const acts = {
