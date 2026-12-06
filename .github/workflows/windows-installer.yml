@@ -1,0 +1,80 @@
+name: Windows installer
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      attach_draft:
+        description: Attach a tagged Windows build to a draft GitHub Release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      DAYSHIRUBE_UPDATE_CERT_SHA256: ${{ vars.DAYSHIRUBE_UPDATE_CERT_SHA256 }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13'
+      - name: Install build tools
+        run: |
+          choco install nsis.install --version=3.12.0 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          choco install zstandard --version=1.5.7.20250308 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and exercise the isolated preview installer
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          python tools/windows_installer.py --preview --makensis $compiler
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell.exe -NoProfile -NonInteractive -File tests/windows-setup-smoke.ps1 -Setup dist/windows-preview/DayShirube-Setup.exe -SkipDesktop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build tagged release installer
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag and VERSION must agree' }
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          python tools/windows_installer.py --makensis $compiler
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-x64
+          path: |
+            dist/windows/DayShirube-Setup.exe*
+            dist/windows-preview/DayShirube-Setup.exe*
+          if-no-files-found: error
+          compression-level: 0
+
+  draft_release:
+    needs: build
+    if: github.repository == 'dayshirube/DayShirube' && github.event_name == 'workflow_dispatch' && inputs.attach_draft && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: windows-release-review
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: windows-x64
+          path: artifacts
+      - name: Attach to draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd artifacts/windows
+          sha256sum --check DayShirube-Setup.exe.sha256
+          gh release create "$RELEASE_TAG" DayShirube-Setup.exe DayShirube-Setup.exe.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes

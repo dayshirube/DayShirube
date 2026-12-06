@@ -4,7 +4,7 @@
 const HOOK_IDEAS = [
   ["データ編集後のチェック", "data/ を書き換えたら自動で tasks.py check を実行し、壊れていたらその場で直させる", "PostToolUse（Edit・Write）"],
   ["自分用ファイルの保護", "launcher.private.yaml を cat などのコマンドで読もうとしたら止める（今の禁止設定は Read ツールだけ）", "PreToolUse（Bash）"],
-  ["終わったら通知", "長い作業が終わったら Windows の通知を出す", "Stop・Notification"],
+  ["終わったら通知", "長い作業が終わったら OS の通知を出す", "Stop・Notification"],
   ["セッション開始時の状況共有", "セッションを始めたら今日の予定と期限を自動で読み込ませる", "SessionStart"],
 ];
 // ルール・設定: AI を列、項目を行にした比較表。生の設定は <details> の中に入れる

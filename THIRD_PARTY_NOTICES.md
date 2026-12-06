@@ -30,6 +30,10 @@ MakeHuman の基本形、体型の変形、骨格、骨の重みを CC0 1.0 Univ
 |---|---|---|
 | [CPython（python-build-standalone の Windows 配布物）](https://github.com/astral-sh/python-build-standalone/releases/tag/20261201) | 3.13.18 | `runtime/LICENSE.txt`・`runtime/licenses/` |
 | [PyYAML](https://pypi.org/project/PyYAML/6.0.3/) | 6.0.3 | `runtime/Lib/site-packages/pyyaml-6.0.3.dist-info/licenses/LICENSE` |
+| [truststore](https://pypi.org/project/truststore/0.10.5/) | 0.10.5 | `runtime/Lib/site-packages/truststore-0.10.5.dist-info/licenses/LICENSE` |
+| [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) | 1.0.4370.26 | `licenses/WebView2-LICENSE.txt`・`licenses/WebView2-NOTICE.txt` |
+
+Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License) で作成し、Microsoft の [WebView2 Evergreen ブートストラッパー](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#online-only-deployment) を同梱します。ブートストラッパーの取得先と SHA-256 は `tools/windows_installer.py` に記録しています。
 
 ## 画面のライブラリ（`app/vendor/`。配布 ZIP とアプリの両方）
 

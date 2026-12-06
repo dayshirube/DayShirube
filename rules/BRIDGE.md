@@ -52,7 +52,7 @@ DayShirube AI の招待試用で同意が必要な場合は、「設定 → プ�
 
 「割り勘」のグループは機能ID `travel-split` に保存する。あとから「旅のしおり」を追加しても、旅の一覧の「割り勘グループ」で同じグループを開く。旅行の予算にある支出への転記は不要。
 
-Windows 単体では Python 同梱の Windows x64 用 ZIP を展開し、`DayShirube.cmd` で開く。WSL で使う場合のショートカット起動と、画像変換・PDF 読み取りに使う部品の準備は本体の `docs/commands.md`。保管庫は Mac のキーチェーンか Windows ユーザーの DPAPI で暗号化する。別 PC の保管庫には、その PC で使う秘密を登録する。
+Windows 11 x64 では `DayShirube-Setup.exe` でインストールするか、単体用 ZIP をすべて展開して `DayShirube.exe` で開く。ブラウザで使う場合は `DayShirube.cmd`。ワークスペースはインストール先の外に置き、更新やアンインストール時に保持する。WSL で使う場合のショートカット起動と、画像変換・PDF 読み取りに使う部品の準備は本体の `docs/commands.md`。保管庫は Mac のキーチェーンか Windows ユーザーの DPAPI で暗号化する。別 PC の保管庫には、その PC で使う秘密を登録する。
 
 パック画面ではサイドバーや上部タブが伝える画面名・説明を本文に繰り返さず、対象の選択・操作・件数や記事名などから表示する。見出しを省いた場所に空の行を残さない。
 パックの表示枠は画面に残っている高さに合わせる。狭い画面では下部ナビの上に収め、長い内容は枠の中でスクロールできるようにする。
@@ -173,7 +173,7 @@ Windows 単体では Python 同梱の Windows x64 用 ZIP を展開し、`DayShi
 |---|---|
 | スキル（`.claude/skills/`） | `/morning` `/review` `/weekly` `/memo` `/learn` `/ticket` `/task`（下の「日次ルーティン」）・`/make-pack`（パックを作る・直す。部品 DSUI で画面を作り、データは AI が更新する） |
 | `tools/tasks.py` | サマリ出力・整合性チェック・Webアプリ用データ生成・負荷の計算（`capacity`）・報告まとめ（`report`）・Git 自動バックアップ（`backup`）・外へのバックアップ（`offsite`。`tools/offsite.py`） |
-| `.claude/settings.json` の hooks（`tools/hooks/`） | フック: data/ を Edit・Write したら自動で `tasks.py check`（失敗したらその場で直す）／自分用ランチャーを読むコマンド・検索を止める／3分以上かかった依頼の終わりに OS の通知（Windows・Mac）／セッション開始時に今日の時間割・期限・待ちを自動で渡す／作業フォルダで会話を始めると、そのフォルダのタスク・今日の枠・作業ログの案内を渡す（`folder_brief.py`。ユーザー共通の `~/.claude/settings.json` に `/setup` が登録）。フックの deny・登録と、AGENTS.md・CLAUDE.md の「必ず守ること」の区画は、ハーネスの元（本体の `rules/harness.yaml` ＋ `data/harness.yaml`）から `tasks.py harness build` が作る。区画や DayShirube のフックを手で直さず、約束を変えたいときは `data/harness.yaml` を直して配り直す（`docs/harness.md`）。確認は AI エージェントの「ルール・設定」 |
+| `.claude/settings.json` の hooks（`tools/hooks/`） | フック: data/ を Edit・Write したら自動で `tasks.py check`（失敗したらその場で直す）／自分用ランチャーを読むコマンド・検索を止める／3分以上かかった依頼の終わりに OS の通知（Windows・WSL・Mac・Linux デスクトップ）／セッション開始時に今日の時間割・期限・待ちを自動で渡す／作業フォルダで会話を始めると、そのフォルダのタスク・今日の枠・作業ログの案内を渡す（`folder_brief.py`。ユーザー共通の `~/.claude/settings.json` に `/setup` が登録）。フックの deny・登録と、AGENTS.md・CLAUDE.md の「必ず守ること」の区画は、ハーネスの元（本体の `rules/harness.yaml` ＋ `data/harness.yaml`）から `tasks.py harness build` が作る。区画や DayShirube のフックを手で直さず、約束を変えたいときは `data/harness.yaml` を直して配り直す（`docs/harness.md`）。確認は AI エージェントの「ルール・設定」 |
 
 ## 日次ルーティン
 
@@ -214,7 +214,7 @@ Windows 単体では Python 同梱の Windows x64 用 ZIP を展開し、`DayShi
 - 固定会議は `every_weekday`（毎日）/ `weekly_meetings`（毎週）/ `biweekly_meetings`（隔週・anchor から14日おき）で管理。設定のプロフィールにはこの3種類を表示し、日付を指定した予定はカレンダーで確認する。
 - 負荷: `summary` の「⏱ 負荷」（`tasks.py capacity`）で 🟠余裕なし・🔴不足 が出たら、計画を組む前に警告し、調整案（誰に相談・何を削る・期限の交渉）を出す。期限のあるタスクには `estimate_h` を入れる（「見積なし」に出たものは本人に確認）。
 - 負荷の相談（画面の「負荷を相談」・「忙しい」「間に合わない」と言われたとき）: ①`summary` の「⏱ 負荷」と今日〜5営業日の時間割から、どの期限で何h足りないか・原因のタスクを示す。②案を表で出す（区分＝削る／延ばす／人に頼む／見積を見直す、対象タスク、効く時間、相談先、副作用）。相談先は大枠の `report_to`（ワークスペースの CLAUDE.md の報告先の決まりを優先）。③延ばす・頼むなら、相談の文面を `/draft` の言い方で作る。④本人が決めたら、`due`・`estimate_h`・時間割を直し、`log` に理由を残す。決まらない案は押し付けない。
-- 計画の通知（`preferences.notify_os: true`。前の名前の `notify_windows` も効く）: serve が裏で、今日の時間割から OS の通知（WSL は Windows、Mac は macOS）を出す。休みの日は、時間割を作った日だけ。朝（朝の確認が済んでいなければ、最初の作業の枠で今日のゴール）・枠の始まり（タスクと一手）・🎯 の枠の終わり（「予定どおり？」）・昼休みの後（午後の作業と負荷）。同じ時刻のものは1つにまとめ、会議は `notify_meetings: true` のときだけ。音は `notify_sound`（書いていなければ鳴らす。許可待ち・bot など OS の通知すべてに効く）。画面のベルで「今日は止める」。送った記録は `.bridge/notify_state.json`。通知を押すと今日の画面が開く（Mac は DayShirube の通知アプリまたは terminal-notifier が使えるとき）。だから、日中に時間割を直したら daily を書き換えておく（通知はそれに従う）。
+- 計画の通知（`preferences.notify_os: true`。前の名前の `notify_windows` も効く）: serve が裏で、今日の時間割から OS の通知を出す。Windows 単体版・WSL・Linux デスクトップでは DayShirube の名前とアイコンで表示する。休みの日は、時間割を作った日だけ。朝（朝の確認が済んでいなければ、最初の作業の枠で今日のゴール）・枠の始まり（タスクと一手）・🎯 の枠の終わり（「予定どおり？」）・昼休みの後（午後の作業と負荷）。同じ時刻のものは1つにまとめ、会議は `notify_meetings: true` のときだけ。音は `notify_sound`（書いていなければ鳴らす。許可待ち・bot など OS の通知すべてに効く）。画面のベルで「今日は止める」。送った記録は `.bridge/notify_state.json`。リンク付きの予定通知を押すと今日の画面が開く（Mac は DayShirube の通知アプリまたは terminal-notifier が使えるとき）。Linux では会議やチャットはベルの通知履歴から開ける。だから、日中に時間割を直したら daily を書き換えておく（通知はそれに従う）。
 - AI bot（`data/bots/<id>.yaml`・`docs/bots.md`）: 役割ごとの AI が決めた時刻に読むだけの権限で動き、結果と案を受信箱（画面の AI bot・`tasks.py bots inbox`）に出す。bot として動いているとき（環境変数 `DAYSHIRUBE_BOT`）は、ファイルを書き換えず、変えたいことは案にする。bot を足す・役割を変えると頼まれたら、そのファイルを直す（`enabled` を true にするのは本人が頼んだときだけ。`auto_approve` は本人が「次回も許可」したコマンドなので、頼まれない限り足さない）。
 - bot の案で本人が「チャットで頼む」を押すと、サーバーが「安全」モードで新しいチャットを始める。待機と実行の状態・結果は元の bot の会話に表示する。途中で失敗・中断した依頼をやり直すときは本人が「再試行」を押す。
 - チャットから AI bot へは本人が依頼文を送る。bot は読み取りと検索で調査し、結果を元の会話に返す。本人が選んだときは対応する会話を自動で再開し、結果をもとに返事を作る。書き換え・外部送信の案は本人の確認を待つ。
@@ -399,7 +399,7 @@ Mac 配布版の更新は、画面の「更新する」を押して適用する�
 - 通知履歴は「すべて」「タスク」「AI」「会議」で絞り込める。ベルの未読件数と一括既読は、絞り込み中も全種類が対象。
 - チャットの返答完了は、設定の「チャットの返答が終わったら OS の通知で知らせる」（`preferences.notify_chat`。既定はオフ）で通知できる。音は「通知で音を鳴らす」の設定に従う。
 - PC のチャット通知を開くと、該当する会話の承認カードか最新の返事の先頭を表示する。返事ごとの「変更ファイル」は件数付きの1行で出す。本人が開いたときにファイルや差分を確認できる。
-- 「設定 → 通知」で標準音を選べる。Mac は `preferences.notify_sound_name`（既定は Glass）、Windows は `preferences.notify_sound_windows`（既定は Default）を使う。Mac の「試聴」はバナーを出さず選んだ音だけを再生する。「テスト通知を送る」は普段の通知と同じ設定で送る。
+- 「設定 → 通知」で標準音を選べる。Mac は `preferences.notify_sound_name`（既定は Glass）、Windows は `preferences.notify_sound_windows`（既定は Default）を使う。Linux はデスクトップの通知音設定に従う。Mac の「試聴」はバナーを出さず選んだ音だけを再生する。「テスト通知を送る」は普段の通知と同じ設定で送る。
 - 設定は上部バーの歯車、ショートカットキーの一覧は `?`、通知状態と予定通知の切り替えはベルから開く。ベルで開いた通知画面の歯車は通知設定に移る。
 - PC のアイコンにマウスを置くか Tab キーで移ると、操作の説明が共通の吹き出しで出る。
 

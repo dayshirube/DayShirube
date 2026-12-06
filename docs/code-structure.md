@@ -1,7 +1,10 @@
 # 本体のコードの分け方
 
 > 対象: 本体 1.1.0 以降
-> 最終更新: 2026-12-05
+> 最終更新: 2026-12-06
+> 変更履歴: 2026-12-06 Windows・WSL・Linux デスクトップの通知部品を追記
+> 変更履歴: 2026-12-06 Windows インストーラー・更新確認・サーバー終了管理を追加
+> 変更履歴: 2026-12-06 Windows 単体版の WebView2 ランチャーを追加
 > 変更履歴: 2026-12-05 チャットの生成 UI（`chat-widgets.js`・`chat-inline.js`・`docs-widgets.js`・スマホの `inline.js`）を追加
 > 変更履歴: 2026-12-05 公式パックの値の宣言・保存・編集画面を追記
 > 変更履歴: 2026-12-05 着せ替えの派生のカタログ取得と、配布候補の画面を追記
@@ -85,6 +88,9 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `launcher_apps.py` | ランチャー: スタートメニューのアプリを探す |
 | `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
 | `windows_setup.py` `start.sh` | デスクトップから開く（Windows 側のショートカット） |
+| `windows_app.py` `windows_desktop/DayShirube.cs` | Windows 単体用 ZIP と専用ウィンドウの `DayShirube.exe`。`first_run.py --desktop` でサーバーを裏で起動し、起動確認後に WebView2 で同じ画面を開く |
+| `windows_installer.py` `windows_desktop/DayShirube.nsi` | Windows のユーザー単位のセットアップ、ファイルの入れ替え、アンインストール |
+| `windows_desktop/WindowsUpdate.cs` | Windows の安定版リリース確認と、SHA-256・署名の照合を伴う更新 |
 | `extensions.py` | 個人の拡張（一覧・静的ファイル・`api.py` の呼び出し・雛形） |
 | `release.py` | 版・ZIP の作成・更新・巻き戻し |
 | `agents.py` | チャットでつなぐ AI（Codex など）のアダプタ |
@@ -121,7 +127,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |
 | `23_gcal_push.py` | スマホのカレンダーの「メモ …」の予定をメモ帳に取り込む（`gcal_memo_take`。`preferences.gcal_memo`）。時間割を Google カレンダーへ書き出す（`tasks.py gcal`・`/api/google-calendar/push`・serve の裏で1分ごと。`preferences.gcal_push`） |
-| `19_plan_notify.py` | 計画の通知（OS の通知。serve の裏で30秒ごと。WSL は `tools/wintoast.py`、Mac は `tools/macnotify.py` で出す） |
+| `19_plan_notify.py` | 計画の通知（serve の裏で30秒ごと）。`tools/osnotify.py` が Windows・WSL の `wintoast.py`、macOS の `macnotify.py`、Linux の `linuxnotify.py` を選ぶ。Claude Code の完了フックも同じ送り先を使う。Windows のバナーは `DayShirubeNotification.cs` が出し、通知センターにはリンク付きの履歴を保存する |
 | `app/js/features/chat-preview.js` | チャットのコードのプレビュー（図・HTML・SVG・Markdown・表） |
 | `app/js/features/chat-doc.js` | チャットの横に資料を並べる（資料のビューアを右の列に置く・会話のフォルダの資料を選ぶ「📄 資料」） |
 | `app/js/features/chat-panel.js` | チャットの右パネル（右の列のタブ・新しいタブの「開く」画面・フォルダ・変更）。見た目は `app/chat-panel.css` |

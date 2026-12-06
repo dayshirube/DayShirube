@@ -3594,7 +3594,7 @@ const UI_MESSAGES_EN = {
   "自分用ファイルの保護": "Protect private files",
   "launcher.private.yaml を cat などのコマンドで読もうとしたら止める（今の禁止設定は Read ツールだけ）": "Block attempts to read launcher.private.yaml via shell commands, in addition to the Read tool restriction",
   "終わったら通知": "Notify on completion",
-  "長い作業が終わったら Windows の通知を出す": "Show a Windows notification when a long task finishes",
+  "長い作業が終わったら OS の通知を出す": "Show a desktop notification when a long task finishes",
   "セッション開始時の状況共有": "Share context at session start",
   "セッションを始めたら今日の予定と期限を自動で読み込ませる": "Load today's schedule and deadlines when a session starts",
   "PreToolUse（Bash）": "PreToolUse (Bash)",
