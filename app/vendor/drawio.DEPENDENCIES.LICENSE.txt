@@ -1,8 +1,8 @@
 # drawio に取り込まれている部品のライセンス文
 
-drawio 32.7.4 の部品（5 件）のライセンス文です。公開タグのビルド設定と同梱部品のバナーで版を確認しました。Regenerator runtime は版の記載がないため、配布元の MIT ライセンス文を記載します。npm の公開ハッシュと照合して取得しています。
+drawio 32.7.7 の部品（5 件）のライセンス文です。公開タグのビルド設定と同梱部品のバナーで版を確認しました。Regenerator runtime は版の記載がないため、配布元の MIT ライセンス文を記載します。npm の公開ハッシュと照合して取得しています。
 
-## dompurify 3.4.18（(MPL-2.0 OR Apache-2.0)）
+## dompurify 3.5.0（(MPL-2.0 OR Apache-2.0)）
 
 Apache License
                            Version 2.0, January 2004

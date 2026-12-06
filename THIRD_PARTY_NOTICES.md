@@ -37,12 +37,12 @@ MakeHuman の基本形、体型の変形、骨格、骨の重みを CC0 1.0 Univ
 
 | 部品 | 版 | ライセンス | ライセンス文 |
 |---|---|---|---|
-| [marked](https://github.com/markedjs/marked) | 18.2.0 | MIT | `app/vendor/marked.LICENSE.txt` |
-| [DOMPurify](https://github.com/cure53/DOMPurify) | 3.4.17 | Apache-2.0（MPL-2.0 との選択制。DayShirube は Apache-2.0 を選ぶ） | `app/vendor/dompurify.LICENSE.txt` |
-| [Mermaid](https://github.com/mermaid-js/mermaid) | 12.3.0 | MIT | `app/vendor/mermaid.LICENSE.txt` |
+| [marked](https://github.com/markedjs/marked) | 18.3.0 | MIT | `app/vendor/marked.LICENSE.txt` |
+| [DOMPurify](https://github.com/cure53/DOMPurify) | 3.5.0 | Apache-2.0（MPL-2.0 との選択制。DayShirube は Apache-2.0 を選ぶ） | `app/vendor/dompurify.LICENSE.txt` |
+| [Mermaid](https://github.com/mermaid-js/mermaid) | 12.4.0 | MIT | `app/vendor/mermaid.LICENSE.txt` |
 | [TOAST UI Editor](https://github.com/nhn/tui.editor) | 3.2.2 | MIT | `app/vendor/toastui-editor.LICENSE.txt` |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | 0.57.0 | MIT | `app/vendor/monaco/LICENSE` |
-| [draw.io（ビューア）](https://github.com/jgraph/drawio) | 32.7.4 | Apache-2.0 | `app/vendor/drawio.LICENSE.txt` |
+| [draw.io（ビューア）](https://github.com/jgraph/drawio) | 32.7.7 | Apache-2.0 | `app/vendor/drawio.LICENSE.txt` |
 | [pptx-renderer](https://github.com/aiden0z/pptx-renderer) | 1.4.0 | Apache-2.0（中の一部は下の注記） | `app/vendor/pptx-renderer.LICENSE.txt`・`app/vendor/pptx-renderer.NOTICES.md` |
 | [JSZip](https://github.com/Stuk/jszip) | 3.10.2 | MIT（GPLv3 との選択制。DayShirube は MIT を選ぶ） | `app/vendor/jszip.LICENSE.txt` |
 | [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) | 0.4.1 | Apache-2.0 | `app/vendor/docx-preview.LICENSE.txt` |
@@ -56,7 +56,7 @@ MakeHuman の基本形、体型の変形、骨格、骨の重みを CC0 1.0 Univ
 - **pptx-renderer** は mtx-decompressor 1.4.2（MPL-2.0）を変更せずに含みます。ライセンス文は `app/vendor/pptx-renderer.mtx-decompressor-MPL-2.0.LICENSE.txt`、ソースは <https://github.com/ChristopherVR/mtx-decompressor/tree/v1.4.2> です。ECMA-376 の図形定義の注記は `app/vendor/pptx-renderer.ECMA-text-copyright-notice.LICENSE.txt` にあります。詳しくは `app/vendor/pptx-renderer.NOTICES.md` を見てください。
 - **Mermaid** の `mermaid.min.js` は、公式のソースマップで確認した npm 依存部品を65件（同じ部品の異なる版を含む）収録しています。各部品のライセンス文は `app/vendor/mermaid.DEPENDENCIES.LICENSE.txt` にあります。
   - **elkjs 0.12.0** は、Eclipse Public License 2.0（<https://www.eclipse.org/legal/epl-2.0/>）のもとで配布します。対応するソースは [elkjs 0.12.0 のリリース](https://github.com/kieler/elkjs/releases/tag/0.12.0) から入手できます。
-- **draw.io のビューア** は、jgraph の mxGraph（Apache-2.0。draw.io と同じライセンス文）のほかに、pako 2.2.0（MIT AND Zlib）、spin.js 2.0.0・roughjs 4.6.6・regenerator-runtime（MIT）、DOMPurify 3.4.18（Apache-2.0 を選択）を含みます。ライセンス文は `app/vendor/drawio.DEPENDENCIES.LICENSE.txt` にあります。
+- **draw.io のビューア** は、jgraph の mxGraph（Apache-2.0。draw.io と同じライセンス文）のほかに、pako 2.2.0（MIT AND Zlib）、spin.js 2.0.0・roughjs 4.6.6・regenerator-runtime（MIT）、DOMPurify 3.5.0（Apache-2.0 を選択）を含みます。ライセンス文は `app/vendor/drawio.DEPENDENCIES.LICENSE.txt` にあります。
 - 依存のライセンス文は `python3 tools/deps.py bundle-licenses mermaid drawio` で作り直せます。draw.io の版を上げるときは、公開タグのビルド設定と同梱ファイルで依存の版を確かめます。
 
 ## Mac のアプリに同梱する Python（`DayShirube.app` だけ）

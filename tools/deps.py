@@ -344,6 +344,8 @@ BUNDLED = {"mermaid", "drawio"}
 # draw.io の各タグの build.xml、同梱ファイルのバナー、rough/README.md を照合した版。
 # Regenerator runtime はバナーに版がないため、配布元のライセンス文の取得版を指定する。
 DRAWIO_BUNDLED = {"32.7.4": {"dompurify": "3.4.18", "pako": "2.2.0", "regenerator-runtime": "0.14.1",
+                            "roughjs": "4.6.6", "spin.js": "2.0.0"},
+                  "32.7.7": {"dompurify": "3.5.0", "pako": "2.2.0", "regenerator-runtime": "0.14.1",
                             "roughjs": "4.6.6", "spin.js": "2.0.0"}}
 
 
