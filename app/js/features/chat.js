@@ -904,6 +904,7 @@ function chatEmpty() {
     <span>${tr("予定やタスクについて相談できます。候補を押すと、入力欄に入ります。")}</span>
     <div class="chat-sugg">${CHAT_SUGGESTIONS.map((prompt) => tr(prompt)).map((prompt) => `<button type="button" class="chip" data-chat-sugg="${esc(prompt)}">${esc(prompt)}</button>`).join("")}</div>
     ${note ? `<span>${esc(tr(note))}</span>` : ""}
+    ${typeof startHint === "function" ? startHint() : ""}
   </div>`;
 }
 // プランの使用量。枠ごとに取得時刻を持つ（Fable の枠は Fable を使ったときだけ届く）。リセット時刻を過ぎた枠は 0% として出す

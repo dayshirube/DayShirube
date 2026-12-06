@@ -28,4 +28,5 @@ Object.assign(UI_MESSAGES_EN, {
   "破棄して移動": "Discard and leave",
   "サイドバーから外す": "Hide from sidebar",
   "サイドバーに戻す": "Show in sidebar",
+  "初めての設定を続ける": "Continue setup",
 });

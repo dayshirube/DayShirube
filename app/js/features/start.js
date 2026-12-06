@@ -13,14 +13,19 @@ const startIsDone = (id) => id === "ai" ? startConnected().length > 0 : startSte
 const startNext = () => START_PAGES.find((id) => !startIsDone(id)) || "complete";
 const startChecking = () => Object.values(START.connections).includes("checking");
 
-async function loadStart(force = false) {
-  if (!SERVED || START.loading || (!force && START.language === uiLanguage && Date.now() - START.at < 30000)) return;
+// withAI=false はチャットの案内用。AI の接続確認（時間のかかる問い合わせ）をしない
+async function loadStart(force = false, withAI = true) {
+  if (!SERVED || START.loading) return;
+  if (!force && START.language === uiLanguage && Date.now() - START.at < 30000) {
+    if (withAI && START.data && !START.check) checkStartAI();
+    return;
+  }
   START.loading = true;
   const language = uiLanguage;
   try {
     START.data = await apiGet("/api/start");
     START.error = "";
-    if (force || !START.check) checkStartAI();
+    if (withAI && (force || !START.check)) checkStartAI();
   } catch (e) { START.error = e.message; }
   START.language = language;
   START.at = Date.now();
@@ -29,6 +34,8 @@ async function loadStart(force = false) {
 }
 function paintStart() {
   if ((route() === "start" && !START.draft) || route() === "today") render(false);
+  // チャットは入力中を消さないよう、案内の部分だけ差し替える
+  document.querySelectorAll("[data-start-hint]").forEach((el) => { el.outerHTML = startHint(); });
 }
 async function checkStartAI() {
   const check = ++START.check;
@@ -132,6 +139,13 @@ function startBanner() {
   return `<div class="readonly-note start-banner" style="background:var(--accent-soft)">${I.target}<span><b>${tr("初めての設定")}</b> ·
     ${tr("次は「{title}」。", { title: esc(startStep(startNext()).title) })}</span><span class="memo-spacer"></span>
     <a class="btn sm primary" href="#/start">${tr("はじめにを開く / Getting started")}</a><button type="button" class="icon-btn sm" data-start-hide aria-label="${tr("閉じる")}">${I.x}</button></div>`;
+}
+// 初回の設定を途中で閉じた人向け。ホーム（チャット）の空の画面から「はじめに」へ戻れるようにする
+function startHint() {
+  if (!SERVED || localStorage.getItem("focus-start-hide") === "1") return "";
+  loadStart(false, false);
+  const show = START.data && START.language === uiLanguage && !(startIsDone("hours") && startIsDone("projects"));
+  return `<span data-start-hint>${show ? `<a class="btn sm primary" href="#/start">${tr("初めての設定を続ける")}</a>` : ""}</span>`;
 }
 function startAiPaths(s) {
   const on = new Set(s.connected || []);

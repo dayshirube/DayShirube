@@ -13,10 +13,11 @@
 }
 .start-wizard > header h1 { margin: 4px 0 0; }
 .start-wizard-body { margin-block: 20px; }
-.start-wizard .start-form { display: grid; gap: 14px; }
+.start-wizard .start-form { display: grid; gap: 14px; padding: clamp(12px, 3vw, 18px); }
 .start-wizard .start-form .ds-field { max-width: 34rem; }
 .start-wizard .start-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.start-wizard .start-form legend { padding: 0; margin-bottom: 6px; }
+.start-wizard .start-form legend { padding: 0; margin-bottom: 6px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
+.start-wizard .start-form > :is(button, h2) { justify-self: start; margin: 0; }
 .start-wizard [data-start-meetings] > summary { cursor: pointer; margin-block: 6px 10px; }
 .start-wizard .start-meet { margin-block: 10px; }
 .start-wizard .start-meet input { max-width: 100%; }
