@@ -27,14 +27,14 @@ def _one_line(v) -> str:
 def _save_checked(path: Path, before: str, after: str, token_id: str) -> str:
     """YAML として読めることを確かめて保存 → check。NG なら元に戻す。元に戻す用のトークンを返す。"""
     yaml.safe_load(after)
-    path.write_text(after, encoding="utf-8")
+    _replace_task_file(path, after)
     import contextlib
     import io
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         ok = check() == 0
     if not ok:
-        path.write_text(before, encoding="utf-8")
+        _replace_task_file(path, before)
         raise RuntimeError("check NG のため取り消した:\n" + buf.getvalue())
     token = f"{token_id}:{dt.datetime.now().timestamp()}"
     _UNDO[token] = (path, before, after)

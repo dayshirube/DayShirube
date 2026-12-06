@@ -110,6 +110,25 @@ def _log_pop_board(lines, start, end, ind) -> bool:
 _UNDO: dict[str, tuple[Path, str | None, str]] = {}
 
 
+def _replace_task_file(path: Path, content: str) -> None:
+    """チェックが読んでいるファイルに、完成した内容を一度に反映する。"""
+    import stat
+    from tempfile import NamedTemporaryFile
+
+    path = path.resolve()
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else None
+    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=".task-edit-", delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write(content)
+            stream.close()
+            if mode is not None:
+                temp.chmod(mode)
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
 def undo(token: str, fallback: dict | None = None) -> dict:
     """直前の set_status を取り消す。その後にファイルが変わっていなければ、書き換え前の内容に完全に戻す。"""
     hit = _UNDO.pop(token, None)
@@ -117,7 +136,7 @@ def undo(token: str, fallback: dict | None = None) -> dict:
         if hit[1] is None:
             hit[0].unlink()
         else:
-            hit[0].write_text(hit[1], encoding="utf-8")
+            _replace_task_file(hit[0], hit[1])
         return {"id": token.split(":")[0], "restored": "exact"}
     if fallback:  # サーバー再起動後や、間に別の編集があった場合は項目単位で戻す
         set_status(fallback["id"], fallback["status"], revert=fallback)
@@ -163,7 +182,7 @@ def set_status(task_id: str, status: str, note: str = "", waiting_for: str | Non
     got = next(t for t in doc["tasks"] if t.get("id") == task_id)
     if got.get("status") != status:
         raise RuntimeError("書き換えの検証に失敗（status が一致しない）")
-    path.write_text(after, encoding="utf-8")
+    _replace_task_file(path, after)
     token = f"{task_id}:{dt.datetime.now().timestamp()}"
     _UNDO[token] = (path, before, after)
     import contextlib
@@ -172,7 +191,7 @@ def set_status(task_id: str, status: str, note: str = "", waiting_for: str | Non
     with contextlib.redirect_stdout(buf):
         ok = check() == 0
     if not ok:
-        path.write_text(before, encoding="utf-8")
+        _replace_task_file(path, before)
         raise RuntimeError("check NG のため取り消した:\n" + buf.getvalue())
     return {"id": task_id, "from": old.get("status"), "to": status, "undo": token,
             "prev": {"last_touched": str(old.get("last_touched") or ""), "waiting_for": old.get("waiting_for") or ""}}

@@ -87,6 +87,25 @@ class WorklogResults(unittest.TestCase):
         self.assertIn("Git バックアップ: 対象外", out)
         self.assertEqual(self.blocked.read_text(encoding="utf-8"), "手書きの一覧\n")
 
+    def test_worklog_publishes_complete_yaml_in_one_replace(self):
+        before = self.project.read_text(encoding="utf-8")
+        replace = Path.replace
+        observed = []
+
+        def inspect(path, target):
+            if target == self.project:
+                observed.append(path)
+                self.assertEqual(path.parent, self.project.parent)
+                self.assertEqual(self.project.read_text(encoding="utf-8"), before)
+                self.assertIn("[作業] 動作確認", path.read_text(encoding="utf-8"))
+            return replace(path, target)
+
+        with patch.object(Path, "replace", inspect):
+            self.run_worklog()
+
+        self.assertEqual(len(observed), 1)
+        self.assertFalse(observed[0].exists())
+
     def test_backup_reports_commit_then_clean_workspace(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         status, _ = tasks.git_backup_result("作業を記録")
