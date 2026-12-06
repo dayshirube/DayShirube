@@ -1,0 +1,31 @@
+/* English messages for the pack store (features, packs as sets of features, categories). */
+"use strict";
+
+Object.assign(UI_MESSAGES_EN, {
+  "仕事": "Work",
+  "暮らし": "Life",
+  "学び": "Learning",
+  "そのほか": "Other",
+  "種類で絞る": "Filter by category",
+  "{0}つの機能のセット": "A set of {0} features",
+  "{0}つの機能のセット#one": "A set of 1 feature",
+  "おすすめ": "Recommended",
+  "再開": "Resume",
+  "まとめて追加": "Get all",
+  "よく一緒に使う機能のセットです。まとめて追加でき、中の機能は1つずつでも追加できます。": "Sets of features that work well together. Get the whole set, or add the features one at a time.",
+  "機能のセットです。外すと、個別に追加していない中の機能も止まります。": "Sets of features. Turning a set off also stops the features in it that you did not add on their own.",
+  "選ぶのは設定の「見た目」です。": "Choose one in Settings → Appearance.",
+  "「{0}」にも入っています": "Also in \"{0}\"",
+  "「{0}」に含まれる": "Included in \"{0}\"",
+  "{0}つき": "Includes {0}",
+  "着せ替えは設定の「見た目」で選べます": "Choose a theme in Settings → Appearance",
+  "パックを外しても使う": "Keep using without the pack",
+  "{0} を使う": "Use {0}",
+  "追加しました": "Added",
+  "入っている機能": "Features in this pack",
+  "この機能が入っているパック": "Packs that include this feature",
+  "分類": "Category",
+  "AI の手順": "AI skills",
+  "みんなのパック": "Community packs",
+  "配布元を登録すると、ほかの人が作ったパックがここに並びます。": "Add a source to see packs made by other people here.",
+});

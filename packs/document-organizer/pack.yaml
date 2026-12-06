@@ -1,4 +1,5 @@
 id: document-organizer
+category: work
 name: 資料の自動整理
 description: 現在と整理後のフォルダをツリーで比較し、資料の重複・矛盾・事実・構成・図解を原文と改善案で見直す。
 version: 4

@@ -255,3 +255,128 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .dev-bio { margin:14px 0 0; white-space:pre-line; overflow-wrap:anywhere }
 .dev-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
 .dev-page .pk-section { margin-top:22px }
+
+/* ---------- ストアの形（2026-12-07）: 機能は1行ずつ、パックは機能のセット、詳細はアプリのページのように ---------- */
+.pk-icon[data-pk-icon="board"] { --pk-icon-fill: #245ecc; }
+.pk-icon[data-pk-icon="people"] { --pk-icon-fill: #1f7a68; }
+.pk-icon[data-pk-icon="memo"] { --pk-icon-fill: #b26a12; }
+.pk-icon[data-pk-icon="retro"] { --pk-icon-fill: #7546c0; }
+.pk-icon[data-pk-icon="ai-sessions"] { --pk-icon-fill: #2b3f66; }
+.pk-icon[data-pk-icon="document-organizer"] { --pk-icon-fill: #3d6b8f; }
+.pk-icon[data-pk-icon="pm"] { --pk-icon-fill: #a2412f; }
+.pk-icon[data-pk-icon="english"] { --pk-icon-fill: #b03a62; }
+.pk-icon[data-pk-icon="travel-planner"] { --pk-icon-fill: #0b7a9c; }
+.pk-icon[data-pk-icon="travel-split"] { --pk-icon-fill: #2f8a4c; }
+.pk-icon[data-pk-icon="wardrobe"] { --pk-icon-fill: #8c4a8a; }
+.pk-icon[data-pk-icon="body-make"] { --pk-icon-fill: #c0532b; }
+
+.pk-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 4px; }
+.pk-chips button {
+  min-height: 34px; padding: 4px 15px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink-2); font: inherit; font-size: calc(13px * var(--fs, 1)); font-weight: 650; cursor: pointer;
+}
+.pk-chips button:hover { color: var(--ink); background: var(--surface-2); }
+.pk-chips button[aria-pressed="true"] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+
+/* 1行（アイコン・名前・ひとこと・右に操作）。枠は付けず、区切りの線だけ */
+.pk-rows { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 28px; }
+.pk-rows.is-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.pk-card.pk-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px;
+  padding: 12px 6px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+.pk-card.pk-row:hover { border-color: var(--line); box-shadow: none; background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.pk-row > .pk-icon { width: 58px; height: 58px; border-radius: 15px; }
+.pk-row > .pk-icon svg { width: 28px; height: 28px; }
+.pk-row-text { min-width: 0; }
+.pk-row h3 { margin: 0; font-size: calc(15px * var(--fs, 1)); line-height: 1.35; }
+.pk-card.pk-row p.pk-description {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  margin-top: 1px; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5;
+}
+.pk-card.pk-row p.pk-meta { margin-top: 3px; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-2); }
+.pk-row > .pk-card-foot { flex-wrap: nowrap; gap: 8px; }
+.pk-row > .pk-card-foot .pk-manage-menu { margin-inline-start: 0; }
+.pk-row .pk-manage-options { inset-block-end: auto; inset-block-start: calc(100% + 6px); }
+
+/* 追加・開く（丸い札の形） */
+.pk-action.pk-get, .pk-action.pk-get.primary {
+  min-width: 68px; min-height: 30px; padding: 3px 16px; border-radius: 999px;
+  color: var(--accent); background: var(--accent-soft); font-weight: 750; letter-spacing: .02em;
+}
+.pk-action.pk-get:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.pk-action.pk-get.primary { color: #fff; background: var(--accent); }
+.pk-action.pk-get.primary:hover { background: color-mix(in srgb, var(--accent), #000 14%); }
+
+/* パック（機能のセット） */
+.pk-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.pk-card.pk-set {
+  gap: 12px; padding: 20px 20px 18px; border-radius: 20px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 62%);
+}
+.pk-set-head { display: flex; align-items: center; gap: 14px; }
+.pk-set-head .pk-icon { width: 58px; height: 58px; border-radius: 15px; }
+.pk-set-head .pk-icon svg { width: 28px; height: 28px; }
+.pk-card.pk-set p.pk-set-label { font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; letter-spacing: .04em; color: var(--accent); }
+.pk-card.pk-set h3 { font-size: calc(19px * var(--fs, 1)); letter-spacing: -.02em; }
+.pk-set-parts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pk-set-parts li {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  font-size: calc(12.5px * var(--fs, 1)); font-weight: 650;
+}
+.pk-set-parts .pk-icon { width: 26px; height: 26px; border-radius: 8px; box-shadow: none; }
+.pk-set-parts .pk-icon svg { width: 15px; height: 15px; stroke-width: 1.9; }
+.pk-set > .pk-card-foot { justify-content: flex-end; margin-top: auto; }
+
+/* ピックアップのセットは、中の機能のアイコンを重ねる */
+.pk-art.is-set { display: grid; grid-template-columns: repeat(2, auto); place-content: center; gap: 14px; }
+.pk-art.is-set::after { display: none; }
+.pk-art.is-set .pk-icon {
+  z-index: 1; width: 72px; height: 72px; border-radius: 20px; transform: rotate(-8deg);
+  box-shadow: inset 0 0 0 1px #ffffff55, 0 14px 28px #10194080;
+}
+.pk-art.is-set .pk-icon:nth-child(even) { transform: rotate(-8deg) translateY(18px); }
+.pk-art.is-set .pk-icon svg { width: 34px; height: 34px; }
+
+.pk-look-link {
+  display: flex; align-items: center; gap: 10px; margin-top: 30px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: 14px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1));
+}
+.pk-look-link:hover { color: var(--ink); background: var(--surface-2); }
+.pk-look-link svg { width: 18px; height: 18px; flex: none; }
+.pk-look-link span { flex: 1; }
+
+/* 詳細（アプリのページのように） */
+.pk-doc-hero { display: flex; align-items: flex-start; gap: 20px; margin: 4px 0 18px; }
+.pk-doc-hero > .pk-icon { width: 112px; height: 112px; border-radius: 26px; }
+.pk-doc-hero > .pk-icon svg { width: 54px; height: 54px; stroke-width: 1.4; }
+.pk-doc-hero-text { min-width: 0; }
+.pk-doc-hero .d-title { margin: 2px 0 0; font-size: calc(26px * var(--fs, 1)); letter-spacing: -.03em; }
+.pk-doc-lead { margin: 6px 0 0; color: var(--ink-2); font-size: calc(14px * var(--fs, 1)); line-height: 1.6; }
+.pk-doc-hero .pk-doc-byline { margin-top: 4px; }
+.pk-doc-hero .pk-doc-actions { margin: 10px 0 0; }
+.pk-doc-hero .pk-doc-actions .pk-get { min-width: 92px; min-height: 34px; font-size: calc(13.5px * var(--fs, 1)); }
+.pk-facts {
+  display: flex; margin: 0 0 18px; padding: 12px 0; overflow-x: auto;
+  border-block: 1px solid var(--line);
+}
+.pk-facts > div { flex: 1 0 auto; min-width: 84px; padding: 0 14px; text-align: center; }
+.pk-facts > div + div { border-inline-start: 1px solid var(--line); }
+.pk-facts dt { color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); font-weight: 650; }
+.pk-facts dd { margin: 3px 0 0; font-size: calc(15px * var(--fs, 1)); font-weight: 750; }
+#drawer .pk-rows .pk-card.pk-row { padding-inline: 2px; }
+
+@media (max-width: 620px) {
+  .pk-rows.is-grid { grid-template-columns: minmax(0, 1fr); }
+  .pk-row > .pk-icon { width: 50px; height: 50px; border-radius: 13px; }
+  .pk-doc-hero { gap: 14px; }
+  .pk-doc-hero > .pk-icon { width: 76px; height: 76px; border-radius: 19px; }
+  .pk-doc-hero > .pk-icon svg { width: 38px; height: 38px; }
+  .pk-doc-hero .d-title { font-size: calc(21px * var(--fs, 1)); }
+  .pk-art.is-set .pk-icon { width: 44px; height: 44px; border-radius: 12px; }
+  .pk-art.is-set .pk-icon svg { width: 22px; height: 22px; }
+  .pk-art.is-set { gap: 6px; }
+  .pk-art.is-set .pk-icon:nth-child(n+3) { display: none; }
+}

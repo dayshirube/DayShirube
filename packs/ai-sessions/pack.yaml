@@ -1,4 +1,5 @@
 id: ai-sessions
+category: work
 name: AI管制塔
 description: AIに仕事を頼み、届いた結果を一件ずつ確認。その場で依頼を見返して、続きの相談もできます。
 version: 7

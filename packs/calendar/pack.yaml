@@ -1,4 +1,5 @@
 id: calendar
+category: work
 name: カレンダー
 description: 週・月の予定とタスクの期限を確認し、長期の計画をタイムラインで見渡せます。
 version: 1

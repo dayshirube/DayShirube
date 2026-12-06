@@ -181,7 +181,9 @@ class Packs(unittest.TestCase):
 
     def test_new_workspace_has_only_the_starter_packs(self):
         packs.initialize_workspace(self.ws)
-        self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]}, {"basics", "calendar"})
+        self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]},
+                         {"basics", "board", "people", "memo", "retro", "calendar"})   # 業務の基本は機能のセット
+        self.assertEqual(self.by_id()["memo"]["included_by"], ["basics"])
         self.assertTrue(all(p["welcome"]["state"] == "ready"
                             for p in packs.list_packs(self.ws, with_welcome=True) if p["enabled"]))
         for view in ("viewWeek", "viewCalendar", "viewLong"):
@@ -189,7 +191,7 @@ class Packs(unittest.TestCase):
 
         packs.set_enabled(self.ws, "calendar", False)
         packs.initialize_workspace(self.ws)
-        self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]}, {"basics"})
+        self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]}, {"basics", "board", "people", "memo", "retro"})
         self.assertNotIn("function viewWeek(", packs.bundle(self.ws, "scripts"))
 
     def test_split_calendar_inherits_legacy_basics_setting(self):

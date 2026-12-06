@@ -16,7 +16,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await page.locator('.pk-card details').count(), 0, 'cards have no 詳細 toggle');
 
     // 標準パックのカードを押すと README が開く
-    await page.locator('.pk-card[data-pk-doc="basics"]').click({ position: { x: 30, y: 30 } });
+    await page.locator('[data-pk-doc="basics"] [data-pk-doc-open]').first().click();   // ピックアップかパックのカード
     const drawer = page.locator('#drawer.open');
     await drawer.waitFor();
     assert.match(await drawer.locator('.d-title').innerText(), /業務の基本/);

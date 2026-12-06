@@ -1,4 +1,5 @@
 id: engineer
+category: work
 name: チケット管理
 description: 外部のチケットの起票文・番号・進捗コメントをタスクにまとめる
 version: 3

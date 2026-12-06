@@ -1,9 +1,10 @@
 # 公式パック。書き方は docs/packs.md
+# 中身は機能（features）のセット。入れると中の機能がまとめて使えるようになる。
 id: basics
 name: 業務の基本
-description: タスクのボード・メンバー・メモと議事録・ふりかえり。会議の準備・週報・文面のスキル
-version: 2
+category: work
+description: ボード・メンバー・メモ帳・ふりかえりのセット。会議の準備・週報・文面のスキルもまとめて使えます
+version: 3
 icon: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z"
-routes: [board, projects, people, memo, minutes, retro]
+features: [board, people, memo, retro]
 customize: {name: true, description: true}
-skills: [memo, meeting, weekly, draft]   # morning・review は「今日」とセットなので本体

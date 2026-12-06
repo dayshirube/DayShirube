@@ -1,0 +1,10 @@
+# 公式の機能。「業務の基本」パックにも入っている。書き方は docs/packs.md
+id: board
+kind: feature
+category: work
+name: ボード
+description: タスクを状態別・大枠別に並べ、止まっている仕事と進み具合をひと目で確認します。
+version: 1
+icon: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z"
+routes: [board, projects]
+customize: {name: true, description: true}

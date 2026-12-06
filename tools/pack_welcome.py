@@ -19,7 +19,8 @@ def attach(ws: Path, items: list[dict], saved: dict) -> None:
         record = saved.get(pid)
         record = record if isinstance(record, dict) else {}
         installation = record.get("installation", "")
-        if pack.get("kind") in ("skin", "customization"):   # 見た目や設定だけの変更は AI の案内が要らない
+        if pack.get("kind") in ("skin", "customization") or (pack.get("kind") == "feature" and not pack.get("direct")):
+            # 見た目や設定だけの変更と、パック（セット）から入った機能は、それぞれの案内が要らない（パックの案内で足りる）
             pack["welcome"] = {"installation": installation, "state": "ready"}
             continue
         state = "pending" if installation else "unknown"

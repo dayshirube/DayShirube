@@ -1,5 +1,6 @@
 # 公式パック。書き方は docs/packs.md
 id: pm
+category: work
 name: プロジェクト管理
 description: 前提課題と着手・期限への影響を確認する。ガント・一覧・WBS、マイルストーン、課題の詳細とWikiにも対応。
 version: 2

@@ -1,5 +1,6 @@
 id: travel-split
 kind: feature
+category: life
 name: 割り勘
 description: メンバーと立て替えた支出を記録し、誰が誰にいくら払えばよいかを確認できます。
 version: 1

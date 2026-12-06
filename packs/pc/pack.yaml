@@ -1,4 +1,5 @@
 id: pc
+category: work
 name: PC と連携
 description: PC の状態・アプリ・ランチャーと、Slack などの AI bot
 version: 1

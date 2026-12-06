@@ -45,14 +45,14 @@ function packCatalogSection() {
   });
   const status = messages ? ""
     : !d ? `<p class="sub" role="status">${tr("読み込み中…")}</p>`
-    : `<p class="sub">${tr("追加できるパックはありません。")}</p>`;
+    : `<p class="sub">${tr("配布元を登録すると、ほかの人が作ったパックがここに並びます。")}</p>`;
   const panel = `<div class="pk-urls" id="pk-catalog-sources" ${PACK_CAT.sourcesOpen ? "" : "hidden"}>
     ${urls.map((u) => `<div class="pk-url"><code>${esc(u)}</code><button class="pk-action" type="button" data-pkcat-rm="${esc(u)}">${tr("外す")}</button></div>`).join("")}
     <form class="pk-url" data-pkcat-form>
       <input name="url" aria-label="${tr("カタログの URL")}" placeholder="https://…/catalog.json" required>
       <button class="pk-action" type="submit">${tr("足す")}</button>
     </form></div>`;
-  return packSection("カタログ", cards, { titleControls, panel: panel + feedback, empty: status });
+  return packSection("みんなのパック", cards, { titleControls, panel: panel + feedback, empty: status });
 }
 
 async function packCatalogPost(body, msg) {

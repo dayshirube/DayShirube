@@ -11,14 +11,14 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin);
-    const install = page.getByRole('button', { name: 'インストール' }).and(page.locator('[data-pack-install="calendar"]'));
+    const install = page.getByRole('button', { name: '追加', exact: true }).and(page.locator('[data-pack-install="calendar"]'));
     await install.waitFor();
     assert.deepEqual(await page.evaluate(() => D.packs.filter(p => p.enabled).map(p => p.id)), []);
     assert.equal(await page.evaluate(() => typeof VIEWS.week), 'undefined');
     const nav = page.locator('#nav a[data-route="calendar"]');
     assert.ok(await nav.isHidden());
     await install.click();
-    await page.getByRole('link', { name: 'カレンダーを開く' }).waitFor();
+    await page.waitForFunction(() => typeof D !== 'undefined' && D.packs?.find(p => p.id === 'calendar')?.enabled);   // 入れると読み直す
     assert.deepEqual(await page.evaluate(() => D.packs.filter(p => p.enabled).map(p => p.id)), ['calendar']);
     await page.mouse.move(5, 130);
     await nav.click();

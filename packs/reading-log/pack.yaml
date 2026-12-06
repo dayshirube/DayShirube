@@ -1,4 +1,5 @@
 id: reading-log
+category: learn
 name: 読書記録
 description: 書名か ISBN で本を探して本棚へ。「今日読んだ」のひと押しと10分タイマーで読書を続け、抜き書きの一節クイズで読んだ本を思い出します。
 version: "1.2.0"

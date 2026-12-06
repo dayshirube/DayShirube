@@ -1,0 +1,11 @@
+# 公式の機能。「業務の基本」パックにも入っている。書き方は docs/packs.md
+id: memo
+kind: feature
+category: work
+name: メモ帳
+description: 思いついたことや会議中のメモを書き、AI でタスクや議事録に整えます。
+version: 1
+icon: "M5 4h10l4 4v12H5zM8 11h8M8 15h5M14 4v4h5"
+routes: [memo, minutes]
+customize: {name: true, description: true}
+skills: [memo, meeting]

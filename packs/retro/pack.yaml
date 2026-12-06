@@ -1,0 +1,11 @@
+# 公式の機能。「業務の基本」パックにも入っている。書き方は docs/packs.md
+id: retro
+kind: feature
+category: work
+name: ふりかえり
+description: 時間の使い方と見積を実績と照らし合わせ、週報と「続けること・困ったこと・次に試すこと」で振り返ります。
+version: 1
+icon: "M4 20V10M10 20V4M16 20v-7M22 20H2"
+routes: [retro]
+customize: {name: true, description: true}
+skills: [weekly]

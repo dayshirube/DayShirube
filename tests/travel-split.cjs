@@ -47,7 +47,7 @@ module.exports = async function checkTravelSplit({page, origin, workspace, photo
 
   await page.goto(origin + '/#/packs');
   await parent.locator('[data-pk-doc-open]').click();
-  await drawer.getByText('個別に追加済み', {exact: true}).waitFor();
+  await drawer.locator('.pk-row[data-pk-doc="travel-split"] a.pk-get').waitFor();   // 追加済みの機能は「開く」
   await drawer.locator('[data-pack-install="travel-planner"]').click();
   await openFromSidebar('travel-planner');
   await page.locator('.tr-home').getByRole('link', {name: '割り勘グループ'}).click();

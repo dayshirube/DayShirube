@@ -35,6 +35,10 @@ CATALOG_GUIDE_HASHES = {
 }
 
 
+# ストアの並べ方（pack.yaml の category）。work: 仕事・life: 暮らし・learn: 学び
+PACK_CATEGORIES = ("work", "life", "learn")
+
+
 def _names(v) -> list[str]:
     return [str(x) for x in (v or []) if isinstance(x, str) and NAME_RE.match(x)]
 
@@ -204,7 +208,8 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
                     "author": str(m.get("author") or ("DayShirube" if official else "")),
                     "author_icon": developer_profile.avatar(m.get("author_icon")),
                     "author_id": developer_profile.dev_id(m.get("author_id")),
-                    "version": str(m.get("version") or ""), "routes": routes, "icon": icon_path(m.get("icon")),
+                    "version": str(m.get("version") or ""), "routes": routes,
+                    "category": str(m.get("category")) if m.get("category") in PACK_CATEGORIES else "", "icon": icon_path(m.get("icon")),
                     "skills": sorted(set(_names(m.get("skills"))) | set(own)), "own_skills": own,
                     "scripts": _files(d, m.get("scripts")), "styles": _files(d, m.get("styles")),
                     "server": privileged and (d / "server.py").is_file(), "rules": (d / "rules.md").is_file(),
