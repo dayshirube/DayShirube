@@ -38,20 +38,20 @@ function viewStart() {
     return `<button class="btn sm ${primary ? "primary" : ""} ${START.form === k ? "on" : ""}" data-start-act="${esc(k)}" ${a.kind === "autostart" && START.saving ? "disabled" : ""}>${esc(a.kind === "autostart" && START.saving ? tr("登録しています…") : label)}</button>`;
   };
   const hasAI = !!S.steps.find((s) => s.id === "ai")?.done;
-  // 必須の手順と AI・1日の回し方は大きなカードで番号付き、ほかの任意の手順は「あとからでよいこと」に1行ずつ
-  const main = S.steps.map((s, si) => [s, si]).filter(([s]) => !s.optional || ["ai", "day"].includes(s.id));
-  const extra = S.steps.map((s, si) => [s, si]).filter(([s]) => s.optional && !["ai", "day"].includes(s.id));
+  const steps = S.steps.map((s, si) => [s, si]);
+  const main = steps.filter(([s]) => !s.optional);
+  const extra = steps.filter(([s]) => s.optional);
   const row = ([s, si]) => `<li class="start-row ${s.done ? "done" : ""}" data-start-step="${esc(s.id)}"><span class="start-row-mark">${s.done ? I.check : ""}</span>
       <div class="start-row-t"><b>${esc(s.title)}</b><small>${esc(s.why)}</small></div>
       ${s.done ? `<small class="start-row-d">${esc(s.detail || "")}</small>` : ""}<div class="start-acts">${s.actions.map((a, i) => act(a, i, si)).join("")}</div></li>`;
   const step = ([s, si], n) => `<li class="start-step ${s.done ? "done" : ""} ${S.next === s.id ? "next" : ""}" data-start-step="${esc(s.id)}">
       <span class="start-mark">${s.done ? I.check : n + 1}</span>
-      <div class="start-body"><div class="start-h"><b>${esc(s.title)}</b>${s.optional ? `<span class="badge">${tr("任意")}</span>` : ""}${S.next === s.id ? `<span class="badge st-doing">${tr("次はこれ")}</span>` : ""}<span class="memo-spacer"></span><small class="sub">${s.id === "hours" && !s.done ? "" : esc(s.detail || "")}</small></div>
+      <div class="start-body"><div class="start-h"><b>${esc(s.title)}</b>${S.next === s.id ? `<span class="badge st-doing">${tr("次はこれ")}</span>` : ""}<span class="memo-spacer"></span><small class="sub">${s.id === "hours" && !s.done ? "" : esc(s.detail || "")}</small></div>
         <p class="start-why">${esc(s.why)}</p>
         ${startStepBody(s, si, act)}</div></li>`;
   return head + `<section class="panel reveal start-prog" style="--i:0"><div class="start-bar"><i style="width:${pct}%"></i></div><span>${tr("{done} / {total} 済み", S)} · ${S.need_left ? tr("必須の残り {count}", { count: S.need_left }) : tr("必須はすべて済み")}</span></section>
     <div class="readonly-note reveal" style="background:var(--accent-soft)">${I.note}<span>${hasAI ? `${tr("「AI に頼む」は新しい会話を始め、DayShirube のセットアップを依頼します。")} ${tr("/setup だけを送ると、AI 自身の設定と取り違えることがあります。")}`
-      : tr("AI が無くても、この画面で入力して始められます。AI はあとからつなげます。")}</span></div>
+      : tr("DayShirube を AI 秘書として使うには、AI を1つつないでください。勤務時間や大枠は、接続前にこの画面で入力できます。")}</span></div>
     <ol class="start-list reveal" style="--i:1">${main.map(step).join("")}</ol>
     ${extra.length ? `<section class="start-extra reveal" style="--i:2"><h2>${tr("あとからでよいこと")}</h2><ul class="start-rows">${extra.map(row).join("")}</ul></section>` : ""}
     <p class="ask-hint">${tr("あとから見るときは、左下の「DayShirube 版」から開けます。")}</p>`;
@@ -142,19 +142,28 @@ document.addEventListener("click", (e) => {
 });
 
 // 画面で入力する（AI なし）。手順の下に開く。名前・勤務時間・会議（basics）、大枠（project）、メンバー（person）
-const START_FREQ = () => [["daily", tr("毎日（平日）")], ...SET_WD.map(([k], i) => [k, tr("毎週{day}", { day: uiWeekday(new Date(2024, 0, i + 1), "long") })])];
+function startMeetingFrequency(value = "daily") {
+  const options = [["daily", tr("毎日（平日）")], ...SET_WD.map(([k], i) => [k, tr("毎週{day}", { day: setWdName(i) })])];
+  const label = options.find(([key]) => key === value)[1];
+  return `<div data-start-frequency><input type="hidden" name="freq" value="${esc(value)}">${pickHtml({
+    icon: "cal", label, down: true, cls: "set-pick", ariaLabel: `${tr("会議の頻度")} ${label}`,
+    groups: [{ items: options.map(([key, name]) => ({ attrs: `data-start-freq="${key}"`, name, on: key === value })) }],
+  })}</div>`;
+}
+function startMeetingRow() {
+  return `<div class="start-meet">${startMeetingFrequency()}<input type="time" name="start" step="300" class="set-time" placeholder="10:00"> 〜
+    <input type="time" name="end" step="300" class="set-time" placeholder="10:30"><input type="text" name="title" maxlength="60" placeholder="${tr("例: チーム定例")}"></div>`;
+}
 function startForm(s, si, open = -1) {
   const i = open >= 0 ? open : s.actions.findIndex((a, j) => a.kind === "form" && START.form === `${si}:${j}`); if (i < 0) return "";
   const a = s.actions[i], v = a.values || {}, dis = START.saving ? "disabled" : "";
-  const tm = (n, val, ph) => `<input type="time" name="${n}" value="${esc(val || "")}" step="300" placeholder="${ph}" class="set-time">`;
   const foot = (label) => `<div class="ask-actions">${open >= 0 ? "" : `<button class="icon-btn" type="button" data-start-close aria-label="${tr("閉じる")}" title="${tr("閉じる")}">${I.x}</button>`}<button class="btn primary" type="submit" ${dis}>${label}</button></div>`;
   let body = "";
   if (a.form === "basics") {
-    const row = () => `<div class="start-meet"><select name="freq">${START_FREQ().map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select>${tm("start", "", "10:00")} 〜 ${tm("end", "", "10:30")}<input type="text" name="title" maxlength="60" placeholder="${tr("例: チーム定例")}"></div>`;
     body = `<dl class="setup-dl set-form">
       <dt>${tr("名前")}</dt><dd><input type="text" name="name" value="${esc(v.name || "")}" maxlength="40" required placeholder="${tr("例: 田中")}"></dd>
       <dt>${tr("勤務時間")}</dt><dd class="set-work-hours">${settingsProfileTime("work_start", v.work_start || "09:00")}<span aria-hidden="true">〜</span>${settingsProfileTime("work_end", v.work_end || "17:30")}</dd>
-      <dt>${tr("固定の会議")}</dt><dd>${Array.from({ length: START.rows }, row).join("")}<button class="btn sm" type="button" data-start-row>${tr("会議を足す")}</button> <small class="sub">${tr("無ければ空のまま。昼休み・出社日は「設定」で")}</small></dd></dl>` + foot(tr("保存"));
+      <dt>${tr("固定の会議")}</dt><dd>${startMeetingRow().repeat(START.rows)}<button class="btn sm" type="button" data-start-row>${tr("会議を足す")}</button> <small class="sub">${tr("無ければ空のまま。昼休み・出社日は「設定」で")}</small></dd></dl>` + foot(tr("保存"));
   } else if (a.form === "project") {
     body = `<dl class="setup-dl set-form">
       <dt>${tr("大枠の名前")}</dt><dd><input type="text" name="name" maxlength="40" required placeholder="${tr("例: 新サービスの立ち上げ")}"></dd>
@@ -186,6 +195,17 @@ document.addEventListener("submit", (e) => { const f = e.target.closest?.("[data
 document.addEventListener("click", (e) => {
   const el = e.target; if (!(el instanceof Element)) return;
   if (el.closest("[data-start-close]")) { START.form = null; render(false); return; }
+  const option = el.closest("[data-start-freq]");
+  if (option) {
+    const row = option.closest(".start-meet");
+    chatPickClose();
+    row.querySelector("[data-start-frequency]").outerHTML = startMeetingFrequency(option.dataset.startFreq);
+    row.querySelector("[data-chat-pick]").focus();
+    return;
+  }
   const add = el.closest("[data-start-row]");
-  if (add) { const dd = add.parentElement, rows = dd.querySelectorAll(".start-meet"); const n = rows[rows.length - 1].cloneNode(true); n.querySelectorAll("input").forEach((x) => { x.value = ""; }); rows[rows.length - 1].after(n); START.rows = rows.length + 1; }
+  if (add) {
+    add.insertAdjacentHTML("beforebegin", startMeetingRow());
+    START.rows += 1;
+  }
 });

@@ -25,13 +25,32 @@ const launchChromium = require('./browser-launch.cjs');
     await picker.getByRole('option', { name: value, exact: true }).click();
   }
   assert.equal(await form.locator('[name=work_start]').inputValue(), '09:30');
-  await form.locator('.start-meet [name=freq]').selectOption('tue');
+  const frequency = form.locator('[data-start-frequency]').first();
+  const frequencyButton = frequency.getByRole('button', { name: /会議の頻度|Meeting frequency/ });
+  await frequencyButton.click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await frequency.locator('[name=freq]').inputValue(), 'tue');
+  assert.match(await frequencyButton.innerText(), /火曜日|Tuesday/);
+  assert.equal(await frequencyButton.getAttribute('aria-expanded'), 'false');
+  assert.equal(await frequencyButton.evaluate(button => button === document.activeElement), true);
   await form.locator('.start-meet [name=start]').fill('10:00');
   await form.locator('.start-meet [name=end]').fill('11:00');
   await form.locator('.start-meet [name=title]').fill('チーム定例');
   await form.locator('[data-start-row]').click();
   assert.equal(await form.locator('.start-meet').count(), 2);
+  const second = form.locator('.start-meet').nth(1);
+  assert.equal(await second.locator('[name=freq]').inputValue(), 'daily');
+  assert.equal(await second.getByRole('button', { name: /会議の頻度|Meeting frequency/ }).getAttribute('aria-expanded'), 'false');
+  assert.equal(await frequency.locator('[name=freq]').inputValue(), 'tue');
+  const savedBasics = page.waitForResponse(res => res.url().endsWith('/api/start') && res.request().method() === 'POST');
   await form.locator('button[type=submit]').click();
+  const basics = await savedBasics;
+  assert.ok(basics.ok());
+  assert.deepEqual(basics.request().postDataJSON().meetings, [
+    { freq: 'tue', start: '10:00', end: '11:00', title: 'チーム定例' },
+  ]);
   await page.waitForSelector('[data-start-form=basics]', { state: 'detached' });
   await page.waitForFunction(() => document.querySelector('.start-step')?.classList.contains('done'));
   assert.match(await first.innerText(), /09:30/);   // 選んだ時刻で保存された

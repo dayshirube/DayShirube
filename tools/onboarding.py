@@ -59,8 +59,8 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
     outside = onboarding_edit.app_outside_applications()   # アプリを DMG などから直接開いている → 自動起動を登録させない
     ask = lambda text, title: {"kind": "chat", "label": t("AI に頼む", "Ask AI"), "text": text, "title": title}
     out = [
-        {"id": "ai", "title": t("チャットで使う AI をつなぐ", "Connect an AI for Chat"), "optional": True,
-         "why": t("無くても使えます。つなぐと、設定・計画・棚卸・議事録を話しかけるだけで任せられます。どちらか1つを選んでください。", "Connect one to delegate setup, planning, reviews, and minutes by chatting. Choose one of these options."),
+        {"id": "ai", "title": t("AI 秘書をつなぐ", "Connect your AI assistant"), "optional": False,
+         "why": t("チャットで計画・棚卸・議事録を任せるには AI の接続が必要です。下のどちらかを選んでつないでください。", "Connect an AI to delegate planning, reviews, and meeting notes in chat. Choose one of the options below."),
          "done": bool(ags), "detail": t("、", ", ").join(t("{name}（{model}）", "{name} ({model})").format(
              name=a["label"], model=a.get("default_model") or t("既定のモデル", "default model")) for a in ags) or t("まだつないでいません", "Not connected yet"),
          "connected": [a.get("id") for a in ags],
@@ -123,7 +123,7 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
          "actions": [{"kind": "route", "label": t("今日の時間割に手で入れる", "Plan today by hand"), "route": "today"},
                      {"kind": "day", "label": t("朝の確認を始める", "Start morning check-in"), "day": "morning"}, {"kind": "day", "label": t("棚卸を始める", "Start end-of-day review"), "day": "review"}]},
     ]
-    order = ["hours", "projects", "ai", "day"]   # AI が無くても、上から順に進められる並び
+    order = ["hours", "projects", "ai", "day"]
     out.sort(key=lambda s: order.index(s["id"]) if s["id"] in order else len(order))
     return out
 

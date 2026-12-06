@@ -66,16 +66,20 @@ class OnboardingEditTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             onboarding_edit.add_project({"name": "既存"}, load_projects=lambda: projects, new_project=lambda *a: None)
 
-    def test_steps_can_finish_without_ai(self):
+    def test_ai_connection_counts_toward_setup_completion(self):
         ctx = {"profile": self.load("profile.yaml"), "projects": [{"id": "misc"}], "agents": []}
         st = onboarding.steps(ctx)
         self.assertEqual([s["id"] for s in st][:4], ["hours", "projects", "ai", "day"])
         by = {s["id"]: s for s in st}
-        self.assertTrue(by["ai"]["optional"])
+        self.assertFalse(by["ai"]["optional"])
         self.assertFalse(by["hours"]["done"])      # テンプレートの勤務時間だけでは済みにしない
         self.assertFalse(by["projects"]["done"])   # 「その他・庶務」だけでは済みにしない
-        self.assertTrue(all(any(a["kind"] in ("form", "route") for a in s["actions"]) for s in st if not s["optional"]))
+        self.assertTrue(all(any(a["kind"] in ("form", "route") for a in s["actions"]) for s in st if not s["optional"] and s["id"] != "ai"))
         ctx.update(me_name="田中", projects=[{"id": "misc"}, {"id": "p1"}], daily_count=1)
+        pending = onboarding.summary(onboarding.steps(ctx))
+        self.assertEqual(pending["need_left"], 1)
+        self.assertEqual(pending["next"], "ai")
+        ctx.update(agents=[{"id": "codex", "label": "Codex", "ok": True}])
         self.assertEqual(onboarding.summary(onboarding.steps(ctx))["need_left"], 0)
 
     def test_optional_steps_open_dialogs_and_windows_has_no_autostart(self):
