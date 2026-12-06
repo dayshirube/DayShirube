@@ -220,6 +220,7 @@ function timeline(plan, mts, day = TODAY) {
   const start = 0;
   const end = 24 * 60;
   const PX = 1.25; // px / 分
+  const scheduled = mts.map((m) => ({ s: m.s, e: m.e, title: m.title, type: m.off ? "leave" : "meeting" }));
   let blocks;
   if (plan?.blocks?.length) {
     blocks = plan.blocks.map((b, bi) => {
@@ -228,10 +229,12 @@ function timeline(plan, mts, day = TODAY) {
       const type = /不参加/.test(b.title) ? "meeting skipped" : isMtg ? "meeting" : /昼/.test(b.title) ? "lunch" : "";
       return { s, e, title: b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""), action: b.action, task: t, type, bi };
     });
+    blocks.push(...scheduled.filter((m) => !blocks.some((b) =>
+      b.s === m.s && b.title.includes(m.title.replace(/（.*$/, "")))));
   } else if (!isWork(day)) {
-    blocks = mts.map((m) => ({ s: m.s, e: m.e, title: m.title, type: m.off ? "leave" : "meeting" }));
+    blocks = scheduled;
   } else {
-    blocks = [...mts.map((m) => ({ s: m.s, e: m.e, title: m.title, type: m.off ? "leave" : "meeting" })),
+    blocks = [...scheduled,
       ...(lunchFor(day) ? [{ s: hm(lunchFor(day).start), e: hm(lunchFor(day).end), title: tr("昼休み"), type: "lunch" }] : []),
       ...freeBlocks(mts).map((b) => ({ ...b, title: tr("空き時間"), action: tr("{count}分", { count: b.e - b.s }), type: "free" }))];
   }

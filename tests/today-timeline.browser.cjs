@@ -56,9 +56,17 @@ const launchChromium = require('./browser-launch.cjs');
 
     const actualToggle = page.getByRole('checkbox', { name: /実績を表示|Show actuals/ });
     const personal = page.locator('.personal-tl-scroll');
+    await timeline.getByText('チーム定例', { exact: true }).waitFor();
     await page.locator('[data-today-view="personal"]').click();
+    const plans = personal.locator('.personal-timeline');
+    assert.equal(await plans.locator('.personal-tl-work').count(), 1, 'show one work block');
+    assert.equal(await plans.getByText('チーム定例', { exact: true }).count(), 0);
+    await plans.locator('[title="08:00–08:30 朝の散歩"]').waitFor();
+    await plans.locator('[title="17:30–18:00 試作品の確認"]').waitFor();
+    await plans.locator('[title="20:00–20:30 副業の原稿作業"]').waitFor();
     assert.equal(await actualToggle.isChecked(), true, 'actuals are visible by default in personal time as well');
     await personal.locator('.tl-act[title*="Midnight work"]').waitFor();
+    assert.equal(await personal.locator('.tl-act[title*="Midday work"]').count(), 0);
     const alignment = await personal.evaluate(el => ({
       plan: el.querySelector('.personal-timeline .tl-now').getBoundingClientRect().top,
       actual: el.querySelector('.tl-actual .tl-now').getBoundingClientRect().top,
@@ -79,6 +87,17 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(Math.abs(await minuteAtTop() - beforeToggle) < 1, 'toggling retains the time in view');
     await page.locator('[data-today-view="work"]').click();
     assert.equal(await timeline.locator('.tl-actual').count(), 0, 'the same preference applies to work hours');
+    await timeline.getByText('チーム定例', { exact: true }).waitFor();
+    assert.equal(await timeline.getByText('副業の原稿作業', { exact: true }).count(), 0);
+    await page.locator('[data-today-view="personal"]').click();
+    await page.locator('.ds-day[data-vday="2026-11-29"]').click();
+    await plans.locator('[title="23:00–23:15 夜の読書"]').waitFor();
+    assert.equal(await plans.locator('.personal-tl-work').count(), 0);
+    await page.locator('.personal-list-details summary').click();
+    const night = page.locator('.personal-row').filter({ hasText: '夜の読書' });
+    assert.match(await night.innerText(), /23:00–23:15/);
+    await page.locator('[data-today-view="work"]').click();
+    await timeline.getByText('夜の読書', { exact: true }).waitFor();
     const count = activityDates.length;
     await page.locator('[data-vday="2026-11-25"]').click();
     await page.reload();
@@ -101,6 +120,12 @@ const launchChromium = require('./browser-launch.cjs');
       && day.querySelector('span').scrollWidth <= day.clientWidth + 1)), 'all seven dates and their statuses fit their buttons');
     await dates.last().click();
     assert.equal(await dates.last().getAttribute('aria-pressed'), 'true');
+    const late = plans.locator('[title="23:00–23:15 夜の読書"]');
+    await late.waitFor();
+    assert.ok(await late.evaluate(el => [...el.children].every(child =>
+      child.getBoundingClientRect().top >= el.getBoundingClientRect().top
+      && child.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom)),
+    'the short holiday event fits its time and title on a narrow screen');
     await page.locator('.day-strip [data-vday=""]').click();
     assert.equal(await page.locator('.ds-day.today').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-today-view="work"]').click();

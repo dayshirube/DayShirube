@@ -33,8 +33,8 @@ function personalRange(entries, extendToMidnight = false) {
   const { start, end } = P.personal_hours || {};
   const validTime = (t) => typeof t === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
   const configured = validTime(start) && (validTime(end) || end === "24:00") && start < end;
-  const earliest = Math.min(configured ? hm(start) : 420, ...entries.map((b) => hm(b.start)));
-  const latest = Math.max(configured ? hm(end) : 1380, ...entries.map((b) => hm(b.end)));
+  const earliest = Math.min(configured ? hm(start) : 420, ...entries.map((b) => b.s));
+  const latest = Math.max(configured ? hm(end) : 1380, ...entries.map((b) => b.e));
   return { s: earliest, e: extendToMidnight ? 1440 : latest };
 }
 
@@ -65,7 +65,6 @@ function personalGoogleEvents(day) {
 
 function personalDayPlan(day, excludedId = null, extendToMidnight = false) {
   const entries = D.personal_schedule?.[iso(day)] || [];
-  const range = personalRange(entries, extendToMidnight);
   const meetings = meetingsFor(day);
   const blocks = D.daily?.[iso(day)]?.blocks || [];
   const isLeave = (title) => /半休|休暇|有休|有給|代休|振替休|全休/.test(title || "");
@@ -78,16 +77,19 @@ function personalDayPlan(day, excludedId = null, extendToMidnight = false) {
   const existing = [...fixed, ...daily].filter((b) => b.s < b.e).map((b) => ({
     ...b, title: b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""), source: "DayShirube",
   }));
-  const external = [...existing, ...personalGoogleEvents(day)];
-  const personal = entries.filter((b) => b.id !== excludedId).map(timeOf);
-  const busy = [...work, ...external, ...personal];
+  const outsideWork = (plans) => plans.flatMap((plan) =>
+    personalGaps(plan, work).map((slot) => ({ ...plan, ...slot })));
+  const other = outsideWork([...existing, ...personalGoogleEvents(day)]);
+  const saved = outsideWork(entries.map(timeOf));
+  const personal = saved.filter((b) => b.id !== excludedId);
+  const range = personalRange([...work, ...other, ...saved], extendToMidnight);
+  const busy = [...work, ...other, ...personal];
   const available = { ...range, s: same(day, TODAY) ? Math.max(range.s, nowMin()) : range.s };
   return {
     range, work, personal,
     free: personalGaps(available, busy),
     freeAll: personalGaps(range, busy),
-    other: external.filter(({ s, e }) =>
-      personalGaps({ s: Math.max(s, range.s), e: Math.min(e, range.e) }, work).length),
+    other,
   };
 }
 
@@ -118,7 +120,7 @@ function personalTimeline(day, range, work, plans, free, editable) {
     const action = edit ? `type="button" data-personal-edit="${esc(b.id)}" aria-label="${esc(tr("{title}を編集（{time}）", { title: b.title, time: period }))}"`
       : add ? `type="button" data-personal-add="${b.s}-${b.e}" aria-label="${tr("{time} に予定を入れる", { time: period })}"` : "";
     const height = Math.max(1, offset(b.e) - offset(b.s) - 2);
-    return `<${element} class="personal-tl-block personal-tl-${b.kind}" ${action}
+    return `<${element} class="personal-tl-block personal-tl-${b.kind}${height < 32 ? " short" : ""}" ${action}
       title="${esc(period + ' ' + label)}"
       style="top:${offset(b.s) + 1}px;height:${height}px;left:${100 * b.lane / b.lanes}%;width:calc(${100 / b.lanes}% - 4px)">
       <span class="personal-tl-time">${period}</span><b>${esc(label)}</b>
@@ -133,6 +135,7 @@ function personalTimeline(day, range, work, plans, free, editable) {
       ${editable ? `<span class="sub">${tr("空き枠を押すと予定を追加")}</span>` : ""}</div>
     ${timelineColumns(day, planHtml, {
       rest: planRestOf(D.daily?.[iso(day)], [...meetingsFor(day), ...plans]),
+      hiddenActual: work,
       minutePx: PERSONAL_MINUTE_PX,
       scrollAttrs: `class="personal-tl-scroll" tabindex="0" role="region" aria-labelledby="personal-tl-heading" data-day-key="${iso(day)}" data-start="${start}" data-first-hour="${firstHour}"`,
     })}

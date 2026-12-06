@@ -93,6 +93,8 @@
   }
   .personal-tl-block b { order: -1; max-width: 100%; }
   .personal-tl-time { font-size: calc(10px * var(--fs, 1)); }
+  .personal-tl-block.short { gap: 0; line-height: 1; font-size: calc(10px * var(--fs, 1)); }
+  .personal-tl-block.short .personal-tl-time { font-size: calc(9px * var(--fs, 1)); }
 }
 
 /* 勤務枠のドラッグ操作を案内する文は、マウスで使うときに表示する。 */

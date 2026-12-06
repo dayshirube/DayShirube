@@ -39,6 +39,25 @@ chapters = subject / 'chapters'
 (chapters / '02_single.md').write_text('# Single page chapter\n')
 profile = workspace / 'data/profile.yaml'
 profile.write_text(profile.read_text().replace('learning:\n', f'learning:\n  dir: {learning}\n', 1))
+daily = workspace / 'data' / 'daily'
+daily.mkdir(exist_ok=True)
+(daily / '2026-11-23.md').write_text(
+    '## 時間割\n'
+    '| 08:00-08:30 | 朝の散歩 | - | - |\n'
+    '| 10:00-10:30 | 🗓 チーム定例 | - | - |\n'
+    '| 17:00-18:00 | 🎯 試作品の確認 | - | - |\n',
+    encoding='utf-8',
+)
+(daily / '2026-11-29.md').write_text(
+    '## 時間割\n| 23:00-23:15 | 夜の読書 | - | - |\n', encoding='utf-8',
+)
+(workspace / 'data' / 'personal_schedule.yaml').write_text(
+    '2026-11-23:\n'
+    '  - id: 00000000-0000-4000-8000-000000000001\n'
+    '    start: "20:00"\n    end: "20:30"\n'
+    '    title: 副業の原稿作業\n    task: null\n',
+    encoding='utf-8',
+)
 os.environ['BRIDGE_HOME']=str(workspace)
 os.environ['BRIDGE_AUTORELOAD'] = '0'
 sys.path.insert(0,str(core/'tools'))

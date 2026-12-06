@@ -22,11 +22,13 @@ function actualBands(raw) {
   return out.map((b) => ({ ...b, titles: [...b.titles] }));
 }
 
-function actualCol(day, planRest, minutePx) {
+function actualCol(day, planRest, minutePx, hiddenActual) {
   const d = iso(day), a = ACT[d];
   const hours = Array.from({ length: 25 }, (_, h) => `<div class="tl-act-hour" style="top:${h * 60 * minutePx}px"></div>`).join("");
   if (!a) return `<div class="tl-actual" data-act-day="${d}">${hours}<div class="tl-act-empty">${tr("読み込み中…")}</div></div>`;
-  const bands = actualBands(a.blocks); layoutTimelineBlocks(bands);
+  const entries = hiddenActual.length ? a.blocks.flatMap((entry) =>
+    personalGaps(entry, hiddenActual).map((slot) => ({ ...entry, ...slot }))) : a.blocks;
+  const bands = actualBands(entries); layoutTimelineBlocks(bands);
   const isToday = same(day, TODAY), now = nowMin();
   const html = bands.map((b) => {
     const p = PROJECTS.find((x) => x.id === b.project), off = planRest.some((r) => r.s < b.e && b.s < r.e);
@@ -42,7 +44,7 @@ function actualCol(day, planRest, minutePx) {
 // 予定のうち、休み・睡眠の時間（実績が重なったら色を変える）
 function planRestOf(plan, mts) {
   const xs = [...(plan?.blocks || []).map((b) => ({ s: hm(b.start), e: hm(b.end), t: b.title })), ...mts.map((m) => ({ s: m.s, e: m.e, t: m.title }))];
-  return xs.filter((x) => ACT_REST.test(x.t || ""));
+  return xs.filter((x) => ACT_REST.test(x.t || "")).map(({ s, e }) => ({ s, e }));
 }
 
 // 終日の予定（0:00〜24:00 を覆うもの）は、Teams・Google カレンダーのように時刻の列の上に帯で出す
@@ -53,14 +55,14 @@ function allDayBar(plan, mts) {
   return xs.length ? `<div class="tl-allday"><span>${tr("終日")}</span>${xs.map((t) => `<b class="${ACT_REST.test(t) ? "rest" : ""}">${esc(t)}</b>`).join("")}</div>` : "";
 }
 
-function timelineColumns(day, planHtml, { rest, scrollAttrs, minutePx = ACT_PX, allDay = "" }) {
+function timelineColumns(day, planHtml, { rest, scrollAttrs, minutePx = ACT_PX, allDay = "", hiddenActual = [] }) {
   const show = actualVisible();
   const d = iso(day), a = ACT[d];
   if (show && (!a || (same(day, TODAY) && Date.now() - a.at > 60000))) loadActual(day);
-  return `<div class="tl-dual" data-rest='${esc(JSON.stringify(rest))}' data-act-minute-px="${minutePx}">
+  return `<div class="tl-dual" data-rest='${esc(JSON.stringify(rest))}' data-act-hidden='${esc(JSON.stringify(hiddenActual))}' data-act-minute-px="${minutePx}">
     ${allDay}
     ${show ? `<div class="tl-dual-h"><span>${tr("予定")}</span><span title="${tr("実績（AI と作業していた時間）")}"><span class="tl-actual-heading">${tr("実績（AI と作業していた時間）")}</span><span class="tl-actual-heading-short">${tr("実績")}</span></span></div>` : ""}
-    <div ${scrollAttrs}><div class="tl-dual-grid${show ? "" : " plan-only"}">${planHtml}${show ? actualCol(day, rest, minutePx) : ""}</div></div></div>`;
+    <div ${scrollAttrs}><div class="tl-dual-grid${show ? "" : " plan-only"}">${planHtml}${show ? actualCol(day, rest, minutePx, hiddenActual) : ""}</div></div></div>`;
 }
 
 function dualTimeline(plan, mts, day) {
@@ -81,7 +83,7 @@ async function loadActual(day) {
   const sc = wrap?.querySelector(".tl-scroll");
   // 別の日は、初回の実績が届いたとき、まだ初期位置を見ていれば最初の作業も見せる
   const atInitialTop = previousTop !== null && sc && Math.abs(sc.scrollTop - previousTop) < 1;
-  if (col) col.outerHTML = actualCol(day, JSON.parse(wrap.dataset.rest), Number(wrap.dataset.actMinutePx));
+  if (col) col.outerHTML = actualCol(day, JSON.parse(wrap.dataset.rest), Number(wrap.dataset.actMinutePx), JSON.parse(wrap.dataset.actHidden));
   if (atInitialTop) sc.scrollTop = tlHistoryTop(d);
 }
 
