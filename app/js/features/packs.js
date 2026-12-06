@@ -5,7 +5,7 @@
 
 // パックの画面を足す（packs/<id>/*.js の最後で呼ぶ。/packs.js は router.js の後・boot.js の前に読む）
 // icon: 画面固有の SVG の中身。省略した場合は pack.yaml の icon を使う。
-// group: 置く目的（plan・work・record・info）。after も group も無ければ「パック」の見出しの下（AI の前）。key: 画面を開く文字キー（空いていれば）
+// group: 置く目的（plan・work・record・info）。after も group も無ければ「拡張」の見出しの下（AI の後）。key: 画面を開く文字キー（空いていれば）
 const PACK_KEYS = {};
 const packIconPath = (d) => d ? `<path d="${esc(d)}"/>` : "";
 function packView({ route, title, render, after, icon, group, key }) {

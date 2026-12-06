@@ -33,11 +33,14 @@ async function run() {
     }
     const sections = page.locator(".sub-seg").getByRole("tab");
     assert.deepEqual(await nav.locator("a[data-route]:not([hidden])").evaluateAll(items =>
-      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "memo", "claude"]);
-    await page.locator("#navPacksLink").waitFor();
+      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "memo", "claude", "packs"]);
+    const packsEntry = nav.locator('[data-group="packs"] + [data-route="packs"]');
+    assert.equal(await nav.locator('[data-group="packs"]').textContent(), "拡張");
+    await page.locator("#navPacksLink").waitFor({ state: "hidden" });
     await openSidebar();
-    await page.locator("#navPacksLink").click();
-    await page.locator('#view[data-route="packs"]').waitFor();
+    await packsEntry.click();
+    await page.getByRole("link", { name: "見つける", exact: true }).waitFor();
+    await page.getByRole("searchbox", { name: "パックを検索" }).waitFor();
     await openSidebar();
     await nav.locator('[data-route="guide"]').click();
     await page.locator('[data-guide-visibility="hide"]').click();
@@ -106,7 +109,7 @@ async function run() {
     assert.equal(await page.locator("[data-cl-agent].on").textContent(), "Claude Code");
 
     assert.deepEqual(errors, []);
-    console.log("AI エージェント: 初期の6項目・使い方の表示切替・パックへの入口、タブ、従来URL、AI選択の復元、ショートカット、DayShirube AI の表示順と非表示を確認");
+    console.log("AI エージェント: 初期項目・使い方の表示切替・拡張グループのパックへの入口、タブ、従来URL、AI選択の復元、ショートカット、DayShirube AI の表示順と非表示を確認");
   } finally {
     await browser.close();
   }

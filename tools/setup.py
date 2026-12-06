@@ -278,7 +278,7 @@ def main() -> int:
             elif fresh and src == TPL / "data" / "ui.yaml":
                 import yaml
                 ui = yaml.safe_load(src.read_text(encoding="utf-8"))
-                ui["nav_hidden"] = ["bots", "packs", "people", "retro"]
+                ui["nav_hidden"] = ["bots", "people", "retro"]
                 dst.write_text("# ワークスペースの表示設定\n" + yaml.safe_dump(ui, allow_unicode=True, sort_keys=False), encoding="utf-8")
             else:
                 shutil.copy2(src, dst)
