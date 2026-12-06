@@ -2714,6 +2714,10 @@ dialog.tl-link-dlg { width: min(560px, calc(100vw - 32px)); }
 .set-agent + .set-agent { border-top: 1px dashed var(--line); }
 .set-agent > div { display: flex; flex-direction: column; }
 .set-agent.off { opacity: .6; }
+.set-about-link { min-height: 44px; color: var(--ink); text-decoration: none; }
+.set-about-link:hover { color: var(--accent); }
+.set-about-link > span { flex: 1; min-width: 0; }
+.set-about-link svg { width: 16px; height: 16px; flex: none; }
 .set-block .setup-dl { grid-template-columns: max-content 1fr; column-gap: 20px; align-items: center; }
 .set-block .setup-dl dt { white-space: nowrap; padding-top: 0; }
 .set-form { padding: 4px 0 8px; }

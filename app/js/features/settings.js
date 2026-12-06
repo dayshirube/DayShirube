@@ -14,14 +14,14 @@ async function loadSettings(force = false) {
 }
 
 // 設定の欄（左の並び。狭い画面では上）。選んだ欄は URL に残し、読み直しても同じ欄を開く
-const SET_TABS = [["general", "一般", "users"], ["look", "見た目", "image"], ["account", "アカウント", "ticket"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "clock"], ["ai", "AI", "spark"], ["integrations", "連携", "link"], ["remote", "スマホ", "globe"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "chat"]];
+const SET_TABS = [["general", "一般", "users"], ["look", "見た目", "image"], ["account", "アカウント", "ticket"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "clock"], ["ai", "AI", "spark"], ["integrations", "連携", "link"], ["remote", "スマホ", "globe"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "chat"], ["about", "アプリ情報", "note"]];
 const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1] || "").get("tab"); return SET_TABS.some(([k]) => k === t) ? t : "general"; };
 
 function viewSettings() {   // 画面の題は上の帯に出るので、見出しの行は作らない
-  if (!SERVED) return `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   const tab = setTab();
+  if (!SERVED && tab !== "about") return `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (tab === "usage") loadAccount(!ACCT.error && Date.now() - ACCT.seen > 60000);
-  if (!["account", "remote", "developer", "support", "look"].includes(tab)) loadSettings(tab === "usage" && Date.now() - SETTINGS.checkedAt > 60000);
+  if (!["account", "remote", "developer", "support", "look", "about"].includes(tab)) loadSettings(tab === "usage" && Date.now() - SETTINGS.checkedAt > 60000);
   const nav = `<nav class="set-nav" role="tablist" aria-label="${tr("設定")}">${SET_TABS.map(([k, name, icon]) => `<a href="#/settings?tab=${k}" data-set-tab="${k}" role="tab"${k === tab ? ' class="on" aria-selected="true"' : ""}>${I[icon] || ""}<span>${esc(tr(name))}</span></a>`).join("")}</nav>`;
   return `<div class="set-layout">${nav}<div class="set-main" data-set-main="${tab}">${settingsBody(tab)}</div></div>`;
 }
@@ -30,6 +30,7 @@ function settingsBody(tab) {
   if (tab === "remote") return typeof settingsRemote === "function" ? settingsRemote() : "";   // settings-remote.js
   if (tab === "account") return typeof settingsAccount === "function" ? settingsAccount() : "";   // settings-account.js
   if (tab === "support") return settingsSupport();
+  if (tab === "about") return settingsAbout();
   if (tab === "look") return typeof settingsLook === "function" ? settingsLook() : "";   // look.js
   if (tab === "usage") return settingsUsage(SETTINGS.data?.ai);
   if (tab === "developer") return typeof settingsDeveloper === "function" ? settingsDeveloper() : "";   // settings-developer.js
