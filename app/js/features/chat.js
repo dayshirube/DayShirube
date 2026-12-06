@@ -761,8 +761,7 @@ function chatMsgHtml(m, cwd, agent) {
   if (m.role === "meta") return m.text ? `<div class="chat-meta">${esc(m.text)}</div>` : "";
   const typing = chatTyping(m), full = m.text || "";
   const wl = !m.live && !typing && full && full.match(WL_RE);
-  const body = (typing ? full.slice(0, m.shown) : wl ? full.replace(WL_RE, "").trim() : full)
-    .replace(/(?:^|\r?\n)自動コミット: \{[^\r\n]*$/u, "");
+  const body = typing ? full.slice(0, m.shown) : wl ? full.replace(WL_RE, "").trim() : full;
   let html = "";
   if (body) {   // 出し終えた返事は、整えた HTML を覚えておく（流している返事の描き直しのたびに、全部を整え直さないように）
     const complete = !m.live && !typing;

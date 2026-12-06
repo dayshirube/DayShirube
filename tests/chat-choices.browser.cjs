@@ -12,6 +12,7 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const sid = 'choices-fixture';
+    const manifest = `自動コミット: ${JSON.stringify({ 'private-diff.txt': 'a'.repeat(40) })}`;
     await page.addInitScript(sid => {
       localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: sid, agent: 'codex' }]));
     }, sid);
@@ -27,7 +28,7 @@ const launchChromium = require('./browser-launch.cjs');
       const query = new URL(req.url()).searchParams;
       return route.fulfill({ json: query.has('session') ? { history: [
         { role: 'user', text: '資料を作って' },
-        { role: 'assistant', text: 'どちらで作りますか。\n\n```choices\n形式を選んでください\n- Markdown で作る\n- スライドで作る\n```' },
+        { role: 'assistant', text: `どちらで作りますか。\n\n\`\`\`text\n${manifest}\n\`\`\`\n\n${manifest}\n\n\`\`\`choices\n形式を選んでください\n- Markdown で作る\n- スライドで作る\n\`\`\`` },
       ] } : {
         sessions: [{ id: sid, cwd: '/tmp', agent: 'codex', title: '選択肢' }],
         agents: [{ id: 'codex', label: 'Codex', ok: true, models: [['', '既定']], modes: [['auto', 'おまかせ']] }],
@@ -39,7 +40,17 @@ const launchChromium = require('./browser-launch.cjs');
     const choice = page.getByRole('button', { name: 'スライドで作る' });
     await choice.waitFor();
     await page.getByText('形式を選んでください').waitFor();
+    assert.equal(await page.locator('.chat-md p').filter({ hasText: 'private-diff.txt' }).count(), 0);
+    assert.equal(await page.locator('.chat-md pre code').textContent(), manifest + '\n');
     assert.equal(await page.locator('.chat-md pre code.language-choices').count(), 0);
+    const partial = await page.evaluate(manifest => chatMsgHtml({
+      role: 'assistant', text: `保存しました。\r\n\r\n${manifest}`, live: true, shown: 50,
+    }, '/tmp', 'codex'), manifest);
+    assert.match(partial, /保存しました。/);
+    assert.doesNotMatch(partial, /自動コミット|private-diff/);
+    const worktreeReply = await page.evaluate(() => chatReplyHtml('変更を確認しました。\n検証済み・自動コミット可\n', '/tmp', true));
+    assert.match(worktreeReply, /変更を確認しました。/);
+    assert.doesNotMatch(worktreeReply, /自動コミット/);
     await choice.click();
     await page.waitForTimeout(500);
     assert.ok(sent.some(b => b.message === 'スライドで作る'), JSON.stringify(sent));

@@ -86,13 +86,28 @@ function chatReplyImages(root, cwd) {
   }
 }
 
+// コミットの指示行は表示だけから除く。コード例と、サーバーが読む原文は残す。
+function chatWithoutCommitMetadata(body) {
+  if (!body.includes("自動コミット")) return body;
+  let fence;
+  return body.split(/\r?\n/).filter(line => {
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+      return true;
+    }
+    if (marker && (marker[1][0] === "~" || !marker[2].includes("`"))) fence = marker[1];
+    return !/^自動コミット:[ \t]*(?:\{|$)/.test(line) && line.trimEnd() !== "検証済み・自動コミット可";
+  }).join("\n");
+}
+
 function chatReplyHtml(body, cwd, complete) {
   const template = document.createElement("template");
   const renderer = complete ? new marked.Renderer() : undefined;
   if (renderer) renderer.blockquote = function ({ text, tokens }) {
     return `<blockquote data-chat-quote-source="${esc(text)}">\n${this.parser.parse(tokens)}</blockquote>\n`;
   };
-  template.innerHTML = mdHtml(body, renderer && { renderer });
+  template.innerHTML = mdHtml(chatWithoutCommitMetadata(body), renderer && { renderer });
   chatReplyImages(template.content, cwd);
   chatMediaLinks(template.content, (src) => chatLocalFile(src, cwd), complete);
   if (typeof chatChoicesDom === "function") chatChoicesDom(template.content, complete);   // 選択肢のボタン（chat-choices.js）
