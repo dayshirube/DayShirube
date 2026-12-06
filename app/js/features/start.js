@@ -68,7 +68,7 @@ function viewStart() {
   loadStart();
   if (!START.data || START.language !== uiLanguage) return `<section class="panel start-wizard"><h1>${tr("はじめに")}</h1>
     <p role="status">${esc(START.error || tr("確認しています…"))}</p>${START.error ? `<button class="btn" data-start-refresh>${tr("再試行")}</button>` : ""}
-    ${startButton("today", "いったん閉じる")}</section>`;
+    ${startButton("today", "スキップ")}</section>`;
   const page = startPage(), s = startStep(page);
   const previousScreen = document.querySelector("#view [data-start-page]");
   START.focusHeading = previousScreen?.dataset.startPage !== page ||
@@ -79,7 +79,7 @@ function viewStart() {
   const next = startButton("next", "続ける", true, !startIsDone(page));
   let body = "", actions = "";
   if (page === "welcome") {
-    body = `<p>${tr("AI 秘書をつなぎ、勤務時間と仕事の大枠を設定します。")}</p>${languageSettings()}`;
+    body = `<p>${tr("AI 秘書をつなぎ、勤務時間と仕事の大枠を設定します。3分ほどで終わります。")}</p>${languageSettings()}${startLook()}`;
     actions = startButton("next", "始める", true);
   } else if (page === "ai") {
     const ready = startConnected();
@@ -93,7 +93,8 @@ function viewStart() {
     actions = `${previous}<button type="submit" form="start-main-form" class="btn primary">${tr("保存して続ける")}</button>
       ${page === "projects" && s.done ? next : ""}`;
   } else if (page === "complete") {
-    body = `<p>${tr("チャットを開いて、今日の仕事について AI 秘書に相談してみましょう。")}</p>
+    body = `<p>${tr("毎日はこの流れで回します。まずはチャットで、今日の仕事を AI 秘書に相談してみましょう。")}</p>
+      ${startDayFlow()}
       <nav class="start-acts" aria-label="${tr("設定を見直す")}">${START_PAGES.map((id) => startButton(id, startStep(id).title)).join("")}</nav>`;
     actions = `${startButton("later", "あとから設定")}${startButton("chat", "チャットを開く", true)}`;
   } else if (page === "later") {
@@ -104,7 +105,7 @@ function viewStart() {
   }
   return `<section class="panel start-wizard" data-start-page="${page}">
     <header><div>${n >= 0 ? `<small class="sub">${n + 1} / ${START_PAGES.length}</small>` : ""}<h1 tabindex="-1">${esc(s?.title || tr(titles[page]))}</h1></div>
-      ${startButton("today", "いったん閉じる")}</header>
+      ${startButton("today", ["complete", "later"].includes(page) ? "閉じる" : "スキップ")}</header>
     <div class="start-wizard-body">${body}</div>
     <p data-start-error role="alert" ${START.saveError ? "" : "hidden"}>${esc(START.saveError)}</p>
     <div class="start-wizard-actions">${actions}</div>
@@ -133,19 +134,65 @@ function startOptional() {
 }
 
 function startBanner() {
-  if (!SERVED || localStorage.getItem("focus-start-hide") === "1") return "";
+  if (!SERVED) return "";
   loadStart();
-  if (!START.data || startNext() === "complete" || (startNext() === "ai" && startChecking())) return "";
+  if (START.data && startNext() === "complete") return startFirstSteps();
+  if (localStorage.getItem("focus-start-hide") === "1") return "";
+  if (!START.data || (startNext() === "ai" && startChecking())) return "";
   return `<div class="readonly-note start-banner" style="background:var(--accent-soft)">${I.target}<span><b>${tr("初めての設定")}</b> ·
     ${tr("次は「{title}」。", { title: esc(startStep(startNext()).title) })}</span><span class="memo-spacer"></span>
     <a class="btn sm primary" href="#/start">${tr("はじめにを開く / Getting started")}</a><button type="button" class="icon-btn sm" data-start-hide aria-label="${tr("閉じる")}">${I.x}</button></div>`;
 }
 // 初回の設定を途中で閉じた人向け。ホーム（チャット）の空の画面から「はじめに」へ戻れるようにする
 function startHint() {
-  if (!SERVED || localStorage.getItem("focus-start-hide") === "1") return "";
+  if (!SERVED) return "";
   loadStart(false, false);
-  const show = START.data && START.language === uiLanguage && !(startIsDone("hours") && startIsDone("projects"));
-  return `<span data-start-hint>${show ? `<a class="btn sm primary" href="#/start">${tr("初めての設定を続ける")}</a>` : ""}</span>`;
+  const ready = START.data && START.language === uiLanguage;
+  const setup = ready && !(startIsDone("hours") && startIsDone("projects"));
+  const html = !ready ? "" : !setup ? startFirstSteps()
+    : localStorage.getItem("focus-start-hide") === "1" ? "" : `<a class="btn sm primary" href="#/start">${tr("初めての設定を続ける")}</a>`;
+  return `<span data-start-hint>${html}</span>`;
+}
+
+// 見た目（ようこそ画面）。保存と反映は設定の「見た目」と同じ（look.js の data-look-*）
+function startLook() {
+  if (typeof LOOK_THEMES === "undefined") return "";
+  const ui = D.ui || {};
+  const theme = ["light", "dark"].includes(ui.theme) ? ui.theme : "";
+  const text = LOOK_TEXT_SIZES.some(([k]) => k === ui.text_size) ? ui.text_size : "standard";
+  const seg = (attr, items, cur) => `<div class="seg" role="group">${items.map(([v, label]) =>
+    `<button type="button" ${attr}="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${esc(tr(label))}</button>`).join("")}</div>`;
+  const ac = ui.accent || "";
+  const accents = LOOK_ACCENTS.map(([k, label, c]) => `<button type="button" class="look-ac${ac === k ? " on" : ""}" style="--c:${c}" data-look-accent="${k}" data-tip="${esc(tr(label))}" aria-label="${esc(tr(label))}" aria-pressed="${ac === k}">${I.check || ""}</button>`).join("");
+  return `<div class="start-look" data-start-look>
+    <div class="start-look-row"><b>${tr("明るさ")}</b>${seg("data-look-theme", LOOK_THEMES, theme)}</div>
+    <div class="start-look-row"><b>${tr("文字の大きさ")}</b>${seg("data-look-text", LOOK_TEXT_SIZES, text)}</div>
+    <div class="start-look-row"><b>${tr("差し色")}</b><div class="look-accents"><button type="button" class="look-ac auto${ac ? "" : " on"}" data-look-accent="" aria-pressed="${!ac}">${tr("標準")}</button>${accents}</div></div>
+    <small class="sub">${tr("着せ替えはあとで「設定 → 見た目」から選べます。")}</small>
+  </div>`;
+}
+
+// 完了画面: 1日の回し方
+function startDayFlow() {
+  const rows = [["朝", "チャットで「おはよう」", "今日の時間割とゴールを確かめる"], ["日中", "「今日」の画面", "今の枠を見ながら作業。思いつきはメモ帳へ"],
+    ["会議のあと", "「議事録にして」", "決まったこととやることに分けて残す"], ["終わり", "「お疲れ」", "振り返って、明日の時間割まで作る"]];
+  return `<ol class="start-flow">${rows.map(([when, what, why]) => `<li><small>${tr(when)}</small><b>${tr(what)}</b><span class="sub">${tr(why)}</span></li>`).join("")}</ol>`;
+}
+
+// 設定のあとの「はじめの一歩」。チャットの空の画面と「今日」に出す。全部済むか閉じると出さない
+const startFirstHidden = () => localStorage.getItem("focus-first-steps-hide") === "1";
+function startFirstSteps() {
+  const items = START.data?.first_steps || [];
+  if (!items.length || startFirstHidden() || items.every((x) => x.done)) return "";
+  const done = items.filter((x) => x.done).length;
+  return `<section class="start-first" aria-label="${tr("はじめの一歩")}">
+    <header><b>${tr("はじめの一歩")}</b><small class="sub">${done} / ${items.length}</small><span class="memo-spacer"></span>
+      <button type="button" class="icon-btn sm" data-first-hide aria-label="${tr("閉じる")}">${I.x}</button></header>
+    <ul>${items.map((x) => `<li class="${x.done ? "done" : ""}"><span class="start-row-mark">${x.done ? I.check : ""}</span>
+      <div><b>${esc(x.title)}</b><small class="sub">${esc(x.why)}</small></div>
+      ${x.done ? "" : x.action.kind === "route" ? `<a class="btn sm" href="#/${esc(x.action.route)}">${esc(x.action.label)}</a>`
+        : `<button type="button" class="btn sm" data-first-chat="${esc(x.action.text)}">${esc(x.action.label)}</button>`}</li>`).join("")}</ul>
+  </section>`;
 }
 function startAiPaths(s) {
   const on = new Set(s.connected || []);
@@ -206,6 +253,7 @@ function startForm(page) {
   if (kind === "basics") {
     fields = `${field("名前", "name", { required: true, placeholder: "例: 田中" })}
       <fieldset><legend>${tr("勤務時間")}</legend><div class="set-work-hours">${settingsProfileTime("work_start", v.work_start)}<span aria-hidden="true">〜</span>${settingsProfileTime("work_end", v.work_end)}</div></fieldset>
+      <fieldset><legend>${tr("昼休み")}</legend><div class="set-work-hours">${settingsProfileTime("lunch_start", v.lunch_start)}<span aria-hidden="true">〜</span>${settingsProfileTime("lunch_end", v.lunch_end)}</div></fieldset>
       <details data-start-meetings ${START.meetingOpen || v.meetings?.length ? "open" : ""}>
         <summary>${tr("固定の会議を追加")}</summary>
         ${(v.meetings?.length ? v.meetings : [{}]).map(startMeetingRow).join("")}
@@ -226,7 +274,7 @@ function startForm(page) {
 function startReadForm(form) {
   const fd = new FormData(form);
   const req = { kind: form.dataset.startForm };
-  for (const name of ["name", "goal", "relation", "work_start", "work_end"]) {
+  for (const name of ["name", "goal", "relation", "work_start", "work_end", "lunch_start", "lunch_end"]) {
     if (fd.has(name)) req[name] = fd.get(name);
   }
   if (req.kind === "basics") req.meetings = [...form.querySelectorAll(".start-meet")].map((row) =>
@@ -375,6 +423,13 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (el.closest("[data-start-refresh]")) { loadStart(true); return; }
+  const firstChat = el.closest("[data-first-chat]");
+  if (firstChat) { chatOpenDraft(firstChat.dataset.firstChat); return; }
+  if (el.closest("[data-first-hide]")) { localStorage.setItem("focus-first-steps-hide", "1"); paintStart(); return; }
+  if (el.closest("[data-start-look] [data-look-theme], [data-start-look] [data-look-text], [data-start-look] [data-look-accent]")) {
+    setTimeout(() => { const box = document.querySelector("[data-start-look]"); if (box) box.outerHTML = startLook(); });   // look.js が保存したあと、選んだ印を描き直す
+    return;
+  }
   if (el.closest("[data-start-hide]")) { localStorage.setItem("focus-start-hide", "1"); render(false); return; }
   const form = el.closest("[data-start-form]");
   if (!form || START.saving) return;

@@ -39,9 +39,17 @@ class OnboardingEditTest(unittest.TestCase):
         self.assertEqual(self.load("people.yaml")["me"]["name"], "田中")
         self.assertIn("preferences:", (self.data / "profile.yaml").read_text(encoding="utf-8"))   # ほかの欄は残る
 
+    def test_basics_saves_lunch(self):
+        onboarding_edit.save_basics(self.data, {"name": "田中", "work_start": "09:00", "work_end": "17:00", "lunch_start": "11:30", "lunch_end": "12:30"})
+        self.assertEqual(self.load("profile.yaml")["lunch"], {"start": "11:30", "end": "12:30"})
+
+    def test_first_steps_follow_the_data(self):
+        st = {x["id"]: x["done"] for x in onboarding.first_steps({"n_daily": 1, "n_tasks": 0, "n_memos": 2, "reviewed": False})}
+        self.assertEqual(st, {"plan": True, "task": False, "memo": True, "review": False})
+
     def test_basics_rejects_bad_input(self):
         base = {"name": "田中", "work_start": "09:00", "work_end": "17:00"}
-        for bad in ({**base, "name": ""}, {**base, "work_end": "08:00"},
+        for bad in ({**base, "name": ""}, {**base, "work_end": "08:00"}, {**base, "lunch_start": "13:00", "lunch_end": "12:00"},
                     {**base, "meetings": [{"freq": "tue", "start": "11:00", "end": "10:00", "title": "x"}]},
                     {**base, "meetings": [{"freq": "xx", "start": "10:00", "end": "11:00", "title": "x"}]}):
             with self.assertRaises(ValueError):

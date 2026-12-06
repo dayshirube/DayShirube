@@ -32,3 +32,27 @@
 .start-wizard-confirm p { flex: 1 0 100%; margin: 0; }
 .start-wizard [data-start-error] { color: var(--critical); }
 .start-wizard .start-rows { margin-bottom: 20px; }
+
+/* ようこそ画面の見た目 */
+.start-look { display: grid; gap: 12px; margin-top: 14px; padding: clamp(12px, 3vw, 18px); border: 1px solid var(--line); border-radius: 14px; }
+.start-look-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.start-look-row > b { min-width: 7em; font-size: calc(13px * var(--fs, 1)); }
+.start-look .look-accents { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 完了画面の1日の流れ */
+.start-flow { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.start-flow li { display: grid; gap: 4px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.start-flow small { color: var(--accent); font-weight: 600; }
+.start-flow .sub { font-size: calc(12px * var(--fs, 1)); }
+
+/* 設定のあとの「はじめの一歩」（チャットの空の画面・今日） */
+.start-first { width: min(100%, 560px); margin: 12px auto 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); text-align: left; }
+.view[data-route="today"] .start-first { width: auto; margin: 0 0 12px; }
+.start-first header { display: flex; align-items: center; gap: 8px; }
+.start-first ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.start-first li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.start-first li > div { flex: 1; display: grid; min-width: 0; }
+.start-first li.done b { color: var(--ink-2); text-decoration: line-through; }
+.start-first li .btn { flex: none; }
+.start-first b { color: var(--ink); font-size: calc(13px * var(--fs, 1)); font-weight: 600; }
+.chat-empty:has(.start-first) .chat-sugg { display: none; }   /* はじめの一歩があるうちは、一般の候補を出さない */

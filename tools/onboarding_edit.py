@@ -50,11 +50,17 @@ def save_basics(data: Path, req: dict) -> None:
         raise ValueError("名前を入れてください（40文字まで）")
     if not (settings.HM.match(ws_) and settings.HM.match(we_)) or ws_ >= we_:
         raise ValueError("勤務時間は HH:MM〜HH:MM で入れてください")
+    ls_, le_ = str(req.get("lunch_start") or ""), str(req.get("lunch_end") or "")
+    if (ls_ or le_) and (not (settings.HM.match(ls_) and settings.HM.match(le_)) or ls_ >= le_):
+        raise ValueError("昼休みは HH:MM〜HH:MM で入れてください")
     adds = [_meeting(m) for m in req.get("meetings") or [] if isinstance(m, dict) and any(str(m.get(k) or "").strip() for k in ("start", "end", "title"))]   # 頻度だけの空の行は無視
     prof = data / "profile.yaml"
     settings.set_value(prof, ["work_hours", "start"], settings.q(ws_))
     settings.set_value(prof, ["work_hours", "end"], settings.q(we_))
     settings.set_value(data / "people.yaml", ["me", "name"], settings.q(name))
+    if ls_ or le_:   # 昼休み（任意）。時間割の空きを正しく出すため
+        settings.set_value(prof, ["lunch", "start"], settings.q(ls_))
+        settings.set_value(prof, ["lunch", "end"], settings.q(le_))
     if not adds:
         return
     p = yaml.safe_load(prof.read_text(encoding="utf-8")) or {}

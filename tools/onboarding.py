@@ -87,7 +87,8 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
          "detail": t("勤務 {start}〜{end}・固定の会議 {count}件", "Hours {start}–{end} · Recurring meetings: {count}").format(
              start=wh.get("start", "?"), end=wh.get("end", "?"), count=meetings),
          "actions": [{"kind": "form", "form": "basics", "label": t("ここで入力する", "Fill in here"),
-                      "values": {"name": ctx.get("me_name") or "", "work_start": start if HM.fullmatch(start) else "09:00", "work_end": end if HM.fullmatch(end) else "17:30"}},
+                      "values": {"name": ctx.get("me_name") or "", "work_start": start if HM.fullmatch(start) else "09:00", "work_end": end if HM.fullmatch(end) else "17:30",
+                                 "lunch_start": str((prof.get("lunch") or {}).get("start") or "12:00"), "lunch_end": str((prof.get("lunch") or {}).get("end") or "13:00")}},
                      ask(t("DayShirube のセットアップの続きです。勤務時間を聞いて data/profile.yaml に書いてください。昼休み・出社日・毎日・毎週・隔週の固定の会議もあれば聞いて書き、無ければ空のままにしてください。", "Continue DayShirube setup. Ask me for my work hours and save them in data/profile.yaml. Ask about lunch breaks, office days, and daily, weekly, or biweekly recurring meetings. Leave entries blank when they do not apply."), t("DayShirube のセットアップ: 勤務時間と会議", "DayShirube setup: hours and meetings")),
                      {"kind": "route", "label": t("今週を見る", "View this week"), "route": "week"}]},
         {"id": "projects", "title": t("仕事の大枠をつくる", "Create a project"), "optional": False,
@@ -122,6 +123,31 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
                      *([] if mac or desktop else [{"kind": "copy", "label": t("デスクトップに置くコマンド", "Copy desktop shortcut command"), "text": f"python3 {core}/tools/setup.py {ws} --desktop-shortcut"}])]}]),
     ]
     return out
+
+
+def first_steps(ctx: dict, *, language: str = "ja") -> list[dict]:
+    """設定のあとの「はじめの一歩」。1日の流れを一度ずつ試すと済みになる（データを読むだけ）。
+
+    1つ = {id, title, why, done, action:{kind: chat|route, text|route, label}}。画面は start.js の startFirstSteps。
+    """
+    def t(ja: str, en: str) -> str:
+        return en if language == "en" else ja
+
+    chat = lambda text: {"kind": "chat", "text": text}
+    return [
+        {"id": "plan", "title": t("朝「おはよう」で今日の計画を作る", "Say \"Good morning\" to plan your day"),
+         "why": t("AI が予定とタスクから時間割を作ります。", "The AI builds a schedule from your meetings and tasks."),
+         "done": bool(ctx.get("n_daily")), "action": chat(t("おはよう", "Good morning")) | {"label": t("話しかける", "Ask")}},
+        {"id": "task", "title": t("やることをタスクにする", "Turn a to-do into a task"),
+         "why": t("チャットで頼むか、ボードで直接足せます。", "Ask in chat or add it on the board."),
+         "done": bool(ctx.get("n_tasks")), "action": chat(t("今抱えている仕事を聞いて、タスクに登録して。", "Ask about my current work and register it as tasks.")) | {"label": t("話しかける", "Ask")}},
+        {"id": "memo", "title": t("会議や思いつきをメモ帳に書く", "Write a note in Notes"),
+         "why": t("あとで「議事録にして」「タスクにして」と頼めます。", "Later, ask the AI to turn it into minutes or tasks."),
+         "done": bool(ctx.get("n_memos")), "action": {"kind": "route", "route": "memo", "label": t("メモ帳を開く", "Open Notes")}},
+        {"id": "review", "title": t("終わりに「お疲れ」で振り返る", "Say \"Done for today\" to review"),
+         "why": t("今日を振り返り、明日の時間割まで作ります。", "The AI reviews today and plans tomorrow."),
+         "done": bool(ctx.get("reviewed")), "action": chat(t("お疲れ", "Done for today")) | {"label": t("話しかける", "Ask")}},
+    ]
 
 
 def summary(st: list[dict]) -> dict:

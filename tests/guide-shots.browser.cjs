@@ -267,7 +267,7 @@ async function run() {
     await page.route((u) => u.pathname === "/api/launcher", async (r) => { if (r.request().method() !== "GET") return r.continue(); const res = await r.fetch(); const j = await res.json();
       await r.fulfill({ response: res, json: { ...j, missing: [], auto: [{ id: "auto-slack", title: "Slack", kind: "app", target: "/Applications/Slack.app", icon: "chat", auto: true }, { id: "auto-zoom", title: "Zoom", kind: "app", target: "/Applications/zoom.us.app", icon: "chat", auto: true }] } }); });
     await page.clock.setFixedTime(new Date(`${day(0)}T10:40:00+09:00`));
-    await page.addInitScript(() => { try { localStorage.setItem("focus-edit", "on"); localStorage.setItem("focus-start-hide", "1"); localStorage.setItem("focus-today-view", "work"); } catch {} });
+    await page.addInitScript(() => { try { localStorage.setItem("focus-edit", "on"); localStorage.setItem("focus-start-hide", "1"); if (!sessionStorage.getItem("shot-first-steps")) localStorage.setItem("focus-first-steps-hide", "1"); localStorage.setItem("focus-today-view", "work"); } catch {} });
     const shot = async (name, hash, ready, act, crop) => {
       await page.goto(origin + "/" + hash);
       await page.locator(ready).first().waitFor({ state: "attached" });
@@ -308,6 +308,22 @@ async function run() {
     for (const [name, hash] of [["today", "today"], ["week", "week"], ["board", "board"], ["people", "people"], ["memo", "memo"], ["retro", "retro"],
       ["docs", "docs"], ["launcher", "launcher"], ["chat", "chat"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["pc", "pc"], ["agent", "claude"]])
       await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name]);
+
+    // はじめに: 完了画面と、設定のあとの「はじめの一歩」（今日の画面の上）
+    const startAgentApi = (u) => u.pathname === "/api/start" && u.searchParams.has("agent");
+    await page.route(startAgentApi, (r) => r.fulfill({ json: { state: "ready" } }));   // 撮る PC の AI の接続によらず、つないだあとの画面にする
+    await page.route((u) => u.pathname === "/api/start" && !u.search, async (r) => { const res = await r.fetch(); const j = await res.json();
+      await r.fulfill({ response: res, json: { ...j, ai_candidates: [{ id: "claude", label: "Claude" }],
+        first_steps: j.first_steps.map((x, i) => ({ ...x, done: i < 2 })) } }); });   // 見本は全部済んでいるので、途中の状態にする
+    await page.goto(origin + "/#/start?step=complete");
+    await page.reload();   // ハッシュだけの移動では、前に読んだ「はじめに」の状態が残る
+    await shot("start-complete", "#/start?step=complete", '[data-start-page="complete"]', () => page.evaluate(() => document.activeElement?.blur()), ".start-wizard");
+    await page.evaluate(() => { localStorage.removeItem("focus-first-steps-hide"); sessionStorage.setItem("shot-first-steps", "1"); });
+    await page.goto(origin + "/#/today");
+    await page.reload();
+    await shot("start-first-steps", "#/today", ".start-first", null, ".start-first");
+    await page.evaluate(() => { localStorage.setItem("focus-first-steps-hide", "1"); sessionStorage.removeItem("shot-first-steps"); });
+    await page.unroute(startAgentApi);
 
     const isChatApi = url => url.pathname === "/api/chat";
     await page.route(isChatApi, async r => {

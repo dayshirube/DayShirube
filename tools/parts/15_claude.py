@@ -634,8 +634,14 @@ def start_overview() -> dict:
         ctx["people"] = [str(p.get("name")) for p in pdoc.get("people") or [] if isinstance(p, dict) and p.get("name")]
     except Exception:
         pass
-    st = onboarding.steps(ctx, language=load_ui()["language"])
-    return {"steps": st, "ai_candidates": [{"id": a["id"], "label": a["label"]} for a in chat_agents() if a["ok"]], **onboarding.summary(st)}
+    days = sorted((DATA / "daily").glob("*.md"))
+    ctx |= {"n_daily": len(days), "n_tasks": sum(len(p["tasks"]) for p in ctx["projects"]),
+            "n_memos": sum(1 for _ in (DATA / "memos").glob("*.md")) if (DATA / "memos").is_dir() else 0,
+            "reviewed": any("\n## 棚卸" in f.read_text(encoding="utf-8", errors="replace") for f in days[-14:])}
+    language = load_ui()["language"]
+    st = onboarding.steps(ctx, language=language)
+    return {"steps": st, "first_steps": onboarding.first_steps(ctx, language=language),
+            "ai_candidates": [{"id": a["id"], "label": a["label"]} for a in chat_agents() if a["ok"]], **onboarding.summary(st)}
 
 
 def claude_overview(agent: str = "claude") -> dict:
