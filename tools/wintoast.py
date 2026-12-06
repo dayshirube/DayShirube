@@ -1,52 +1,119 @@
-"""Windows の通知（トースト）を Windows の Python または WSL から出す。
-
-    import wintoast
-    wintoast.show("10:00 Terraform の state を移す", "OPS-8 · 届いた state を確認", url="http://localhost:8765/#/today")
-
-url を渡すと、通知を押したときにそのページをブラウザで開く。
-"""
+"""Windows 単体版と WSL で、DayShirube 名義の Windows 通知を出す。"""
 from __future__ import annotations
 
 import base64
+import hashlib
 import subprocess
 from pathlib import Path
-from xml.sax.saxutils import escape
+from xml.etree import ElementTree as ET
 
-from windows_host import POWERSHELL as PS
+from windows_host import NATIVE, POWERSHELL
 
-APP_ID = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"  # 登録なしで出せる送り元（PowerShell）
+ROOT = Path(__file__).resolve().parent.parent
+HELPER = ROOT / "DayShirube.Notification.exe"
+ICON = ROOT / "app" / "brand" / "bridge.ico"
+SOURCE = Path(__file__).with_name("windows_desktop") / "DayShirubeNotification.cs"
 SOUND_NAMES = ("Default", "IM", "Mail", "Reminder", "SMS")
+
+# WSL からもユーザーの Windows セッションにある同じ通知プログラムを起動する。
+SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+function Read-Bytes { return ,([Convert]::FromBase64String([Console]::ReadLine())) }
+function Read-Value { return [Text.Encoding]::UTF8.GetString((Read-Bytes)) }
+$bundled = Read-Value
+$cacheKey = Read-Value
+$sourceBytes = Read-Bytes
+$iconBytes = Read-Bytes
+$historyXml = Read-Value
+$tag = Read-Value
+$payload = @([Console]::ReadLine(), [Console]::ReadLine(), [Console]::ReadLine(), [Console]::ReadLine())
+$cache = Join-Path $env:LOCALAPPDATA ("DayShirube\Notifications\shell-" + $cacheKey)
+$helper = Join-Path $cache 'DayShirube.Notification.exe'
+$icon = Join-Path $cache 'DayShirube.ico'
+if (!(Test-Path -LiteralPath $helper -PathType Leaf)) {
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($cache)) | Out-Null
+    $scratch = $cache + '-' + [Guid]::NewGuid().ToString('N')
+    [IO.Directory]::CreateDirectory($scratch) | Out-Null
+    try {
+        $output = Join-Path $scratch 'DayShirube.Notification.exe'
+        $buildIcon = Join-Path $scratch 'DayShirube.ico'
+        [IO.File]::WriteAllBytes($buildIcon, $iconBytes)
+        if ($bundled) {
+            [IO.File]::Copy($bundled, $output)
+        } else {
+            $source = Join-Path $scratch 'DayShirubeNotification.cs'
+            [IO.File]::WriteAllBytes($source, $sourceBytes)
+            $compiler = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
+            & $compiler /nologo /target:winexe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/out:$output" "/win32icon:$buildIcon" $source | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'DayShirube notification helper could not be compiled.' }
+            [IO.File]::Delete($source)
+        }
+        try { [IO.Directory]::Move($scratch, $cache) }
+        catch [IO.IOException] { if (!(Test-Path -LiteralPath $helper -PathType Leaf)) { throw } }
+    } finally {
+        if ([IO.Directory]::Exists($scratch)) { [IO.Directory]::Delete($scratch, $true) }
+    }
+}
+$eventName = 'Local\DayShirube.Notify.' + [Guid]::NewGuid().ToString('N')
+$ready = [Threading.EventWaitHandle]::new($false, 'ManualReset', $eventName)
+try {
+    $start = [Diagnostics.ProcessStartInfo]::new($helper, ('"' + $icon + '" ' + $eventName))
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $child = [Diagnostics.Process]::Start($start)
+    try {
+        foreach ($value in $payload) { $child.StandardInput.WriteLine($value) }
+        $child.StandardInput.Close()
+        if (!$ready.WaitOne(4000)) { exit 1 }
+    } finally { $child.Dispose() }
+} finally { $ready.Dispose() }
+
+# The shell balloon carries the visible logo. Keep the clickable entry in Notification Center.
+try {
+    [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime] > $null
+    [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType=WindowsRuntime] > $null
+    $content = New-Object Windows.Data.Xml.Dom.XmlDocument
+    $content.LoadXml($historyXml)
+    $toast = [Windows.UI.Notifications.ToastNotification]::new($content)
+    if ($tag) { $toast.Tag = $tag }
+    $toast.SuppressPopup = $true
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('DayShirube').Show($toast)
+} catch { Write-Warning $_ }
+"""
+COMMAND = base64.b64encode(SCRIPT.encode("utf-16-le")).decode("ascii")
 
 
 def available() -> bool:
-    return Path(PS).exists()
+    return Path(POWERSHELL).is_file() and ICON.is_file() and ((NATIVE and HELPER.is_file()) or SOURCE.is_file())
 
 
 def show(title: str, body: str = "", url: str | None = None, tag: str | None = None,
          sound: bool = False, sound_name: str | None = None) -> bool:
-    """通知を1つ出す（待たない）。出せない環境なら False"""
     if not available():
         return False
-    launch = f' activationType="protocol" launch="{escape(url, {chr(34): "&quot;"})}"' if url else ""
-    lines = "".join(f"<text>{escape(t)}</text>" for t in [title, *[x for x in body.split("\n") if x.strip()][:2]])
-    audio = ""
-    if not sound:
-        audio = '<audio silent="true"/>'
-    elif sound_name in SOUND_NAMES and sound_name != "Default":
-        audio = f'<audio src="ms-winsoundevent:Notification.{sound_name}"/>'
-    xml = f'<toast{launch}><visual><binding template="ToastGeneric">{lines}</binding></visual>{audio}</toast>'
-    ps = r"""
-[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
-[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
-$x = New-Object Windows.Data.Xml.Dom.XmlDocument
-$x.LoadXml('%s')
-$n = [Windows.UI.Notifications.ToastNotification]::new($x)
-%s
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('%s').Show($n)
-""" % (xml.replace("'", "''"), f"$n.Tag = '{tag[:60].replace(chr(39), '')}'" if tag else "", APP_ID)
+    text = "\n".join(line.strip() for line in body.splitlines() if line.strip())
+    selected_sound = (sound_name if sound_name in SOUND_NAMES else "Default") if sound else ""
+    toast = ET.Element("toast", {"activationType": "protocol", "launch": url} if url else {})
+    binding = ET.SubElement(ET.SubElement(toast, "visual"), "binding", template="ToastGeneric")
+    for line in (title, *text.splitlines()[:2]):
+        ET.SubElement(binding, "text").text = line.replace("\0", "")
+    ET.SubElement(toast, "audio", silent="true")
     try:
-        subprocess.Popen([PS, "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(ps.encode("utf-16-le")).decode()],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        return True
-    except OSError:
+        # The notification can remain on screen while the installed app is updated or removed.
+        bundled = NATIVE and HELPER.is_file()
+        helper_path = str(HELPER).encode() if bundled else b""
+        icon = ICON.read_bytes()
+        build_input = (HELPER if bundled else SOURCE).read_bytes()
+        key = hashlib.sha256(build_input + icon).hexdigest()[:16].encode("ascii")
+        assets = (helper_path, key, b"" if bundled else build_input, icon)
+        message = tuple(value.replace("\0", "").encode() for value in (title, text, url or "", selected_sound))
+        history = (ET.tostring(toast, encoding="utf-8"), (tag or "")[:60].encode("utf-8"))
+        payload = b"\n".join(map(base64.b64encode, (*assets, *history, *message))) + b"\n"
+        result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-EncodedCommand", COMMAND],
+                                input=payload, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+                                creationflags=subprocess.CREATE_NO_WINDOW if NATIVE else 0)
+        return result.returncode == 0
+    except (OSError, subprocess.SubprocessError):
         return False

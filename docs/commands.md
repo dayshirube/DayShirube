@@ -169,7 +169,7 @@ Windows のブラウザで `http://localhost:8765/` を開きます（ブック�
 python3 tools/tasks.py summary              # 今日のサマリ（期限・空き時間・放置気味）
 python3 tools/tasks.py summary 2026-11-13   # 指定日のサマリ
 python3 tools/tasks.py check                # データの書式チェック
-python3 tools/tasks.py notify test          # 選んだ通知音で OS のテスト通知を1件送る。Mac アプリ版では DayShirube 名義で届く
+python3 tools/tasks.py notify test          # OS のテスト通知を1件送る。Windows・WSL・Linux デスクトップ・Mac アプリ版では DayShirube 名義で届く
 python3 tools/tasks.py capacity             # 負荷（期限までの見積合計と空き時間）
 python3 tools/tasks.py report               # 次の会議で報告すること（文面）
 python3 tools/tasks.py retro                # 今週のふりかえり（時間の使い方・見積と実績・計画と実績・週報の下書き）

@@ -1,4 +1,4 @@
-# tasks.py の一部: 計画の通知（OS の通知＝Windows のトースト・macOS の通知で、計画のほうから知らせる）。
+# tasks.py の一部: 計画の通知（Windows・macOS・Linux の OS 通知で知らせる）。
 #
 # 単独では動かない。tasks.py が番号の順に、tasks.py と同じ名前空間に読み込む（どのファイルの関数・定数も、ほかのファイルからそのまま使える）。
 # serve が裏で30秒ごとに plan_notify_tick() を呼ぶ。profile の preferences.notify_os: true（前の名前の notify_windows: true も同じ）のときだけ動く。
@@ -30,10 +30,9 @@ def _notify_save(s: dict) -> None:
 
 
 def _notifier(pref: dict | None = None):
-    """この PC で通知を出す部品: (名前, モジュール)。WSL は Windows のトースト、Mac は macOS の通知。出せなければ (None, None)"""
-    import wintoast
-    import macnotify
-    name, mod = ("windows", wintoast) if wintoast.available() else ("mac", macnotify) if macnotify.available() else (None, None)
+    """この PC で使える OS 通知を選び、設定した音を渡す。"""
+    import osnotify
+    name, mod = osnotify.backend()
     if not mod:
         return None, None
     # 音（preferences.notify_sound。書いていなければ鳴らす）を、どの通知にも同じく付ける
@@ -42,8 +41,8 @@ def _notifier(pref: dict | None = None):
     sound = pref.get("notify_sound", True) is not False
     options = {"sound": sound}
     if name == "mac":
-        options["sound_name"] = macnotify.resolve_sound(pref.get("notify_sound_name"))
-    elif "notify_sound_windows" in pref and hasattr(wintoast, "SOUND_NAMES"):
+        options["sound_name"] = mod.resolve_sound(pref.get("notify_sound_name"))
+    elif name == "windows" and "notify_sound_windows" in pref:
         options["sound_name"] = pref["notify_sound_windows"]
     return name, SimpleNamespace(show=functools.partial(mod.show, **options), opens_url=getattr(mod, "opens_url", lambda: True))
 

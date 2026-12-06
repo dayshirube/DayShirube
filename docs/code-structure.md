@@ -126,7 +126,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |
 | `23_gcal_push.py` | スマホのカレンダーの「メモ …」の予定をメモ帳に取り込む（`gcal_memo_take`。`preferences.gcal_memo`）。時間割を Google カレンダーへ書き出す（`tasks.py gcal`・`/api/google-calendar/push`・serve の裏で1分ごと。`preferences.gcal_push`） |
-| `19_plan_notify.py` | 計画の通知（OS の通知。serve の裏で30秒ごと。WSL は `tools/wintoast.py`、Mac は `tools/macnotify.py` で出す） |
+| `19_plan_notify.py` | 計画の通知（serve の裏で30秒ごと）。`tools/osnotify.py` が Windows・WSL の `wintoast.py`、macOS の `macnotify.py`、Linux の `linuxnotify.py` を選ぶ。Claude Code の完了フックも同じ送り先を使う。Windows のバナーは `DayShirubeNotification.cs` が出し、通知センターにはリンク付きの履歴を保存する |
 | `app/js/features/chat-preview.js` | チャットのコードのプレビュー（図・HTML・SVG・Markdown・表） |
 | `app/js/features/chat-doc.js` | チャットの横に資料を並べる（資料のビューアを右の列に置く・会話のフォルダの資料を選ぶ「📄 資料」） |
 | `app/js/features/chat-panel.js` | チャットの右パネル（右の列のタブ・新しいタブの「開く」画面・フォルダ・変更）。見た目は `app/chat-panel.css` |

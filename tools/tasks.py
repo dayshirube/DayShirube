@@ -219,10 +219,15 @@ def main(argv):
         print(search_text(" ".join(argv[2:])))
     elif cmd == "notify":  # notify [test|today]: 計画の通知（parts/19_plan_notify.py）
         st = notify_test() if arg == "test" else notify_status()
-        osname = {"windows": "Windows の通知", "mac": "macOS の通知"}.get(st["os"], "この PC では出せません")
+        osname = {"windows": "Windows の通知", "mac": "macOS の通知", "linux": "Linux の通知"}.get(st["os"], "この PC では出せません")
+        click_note = ""
+        if st["available"] and not st["opens"]:
+            click_note = " ／ 押しても対象画面は開きません"
+            if st["os"] == "mac":
+                click_note += "（DayShirube の通知アプリか terminal-notifier が使えるときに開きます）"
         print(f"通知: {osname} ／ 設定（preferences.notify_os）: {'オン' if st['enabled'] else 'オフ'}"
               f"{' ／ 今日は止めています' if st['muted'] else ''} ／ 今日送った数: {st['sent']}"
-              f"{'' if st['opens'] or not st['available'] else ' ／ 押しても画面は開きません（DayShirube の通知アプリか terminal-notifier が使えるときに開きます）'}")
+              f"{click_note}")
         if arg == "test":
             print("試しの通知を出しました" if st["shown"] else "試しの通知を出せませんでした")
             return 0 if st["shown"] else 1

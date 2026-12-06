@@ -6,10 +6,12 @@ from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import macnotify
 import chat_approve
+import linuxnotify
 import notification_history
 import tasks
 import wintoast
@@ -117,16 +119,43 @@ class ChatNotification(unittest.TestCase):
         win_show.assert_called_once_with("Windows", sound=True, sound_name="Reminder")
 
     def test_windows_toast_uses_standard_sound_or_silent_flag(self):
-        with patch.object(wintoast, "available", return_value=True), patch.object(wintoast.subprocess, "Popen") as popen:
+        with patch.object(wintoast, "available", return_value=True), patch.object(wintoast.subprocess, "run") as run:
+            run.return_value.returncode = 0
             for sound, name, expected in (
-                (True, "Reminder", '<audio src="ms-winsoundevent:Notification.Reminder"/>'),
-                (False, "Reminder", '<audio silent="true"/>'),
-                (True, "Other", None),
+                (True, "Reminder", "Reminder"),
+                (False, "Reminder", ""),
+                (True, "Other", "Default"),
             ):
                 with self.subTest(sound=sound, name=name):
-                    self.assertTrue(wintoast.show("通知", sound=sound, sound_name=name))
-                    command = base64.b64decode(popen.call_args.args[0][-1]).decode("utf-16-le")
-                    if expected:
-                        self.assertIn(expected, command)
+                    url = "http://localhost:8765/#/chat?session=a&other=b"
+                    self.assertTrue(wintoast.show("通知 '<&>", "本文", url, "bridge-test", sound, name))
+                    values = list(map(base64.b64decode, run.call_args.kwargs["input"].split(b"\n")[:-1]))
+                    self.assertEqual(values[6:], [text.encode() for text in ("通知 '<&>", "本文", url, expected)])
+                    toast = ET.fromstring(values[4])
+                    self.assertEqual(toast.attrib, {"activationType": "protocol", "launch": url})
+                    self.assertEqual(toast.find("audio").attrib, {"silent": "true"})
+                    self.assertEqual(values[5], b"bridge-test")
+                    if wintoast.NATIVE and wintoast.HELPER.is_file():
+                        self.assertEqual(values[0], str(wintoast.HELPER).encode())
+                        self.assertEqual(values[2], b"")
                     else:
-                        self.assertNotIn("<audio", command)
+                        self.assertEqual(values[2], wintoast.SOURCE.read_bytes())
+                    self.assertEqual(values[3], wintoast.ICON.read_bytes())
+
+    def test_linux_notifier_sends_day_shirube_identity_and_respects_mute(self):
+        with TemporaryDirectory() as folder, patch.dict("os.environ", XDG_DATA_HOME=folder), \
+             patch.object(wintoast, "available", return_value=False), patch.object(macnotify, "available", return_value=False), \
+             patch.object(linuxnotify.sys, "platform", "linux"), patch.object(linuxnotify, "_call", return_value=True) as call:
+            name, notifier = tasks._notifier({"notify_sound": False})
+            self.assertEqual(name, "linux")
+            self.assertFalse(notifier.opens_url())
+            self.assertTrue(notifier.show('会議 "<>"', "A&B", url="http://localhost:8765/#/today", tag="bridge-test"))
+            method, app_name, _, icon, title, body, actions, hints, _ = call.call_args.args
+            self.assertEqual((method, app_name, actions), ("Notify", "DayShirube", "[]"))
+            self.assertIn(linuxnotify.ICON.as_uri(), icon)
+            self.assertEqual(title, r'"会議 \"<>\""')
+            self.assertEqual(body, '"A&amp;B"')
+            self.assertIn(linuxnotify.APP_ID, hints)
+            self.assertIn("'suppress-sound': <true>", hints)
+            entry = Path(folder) / "applications" / f"{linuxnotify.APP_ID}.desktop"
+            self.assertIn(f"Name=DayShirube\nIcon={linuxnotify.ICON}\n", entry.read_text(encoding="utf-8"))

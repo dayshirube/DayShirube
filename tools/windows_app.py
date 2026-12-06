@@ -105,6 +105,11 @@ def _build_launcher(root: Path, package: Path, csc: Path, path_converter: str | 
                         "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
                         *(f"/reference:{winpath(root / name)}" for name in assemblies),
                         winpath(source / "DayShirube.cs"), winpath(source / "WindowsUpdate.cs"), winpath(signing)], check=True)
+        subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
+                        f"/out:{winpath(root / 'DayShirube.Notification.exe')}",
+                        f"/win32icon:{winpath(release.APP / 'app/brand/bridge.ico')}",
+                        "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
+                        winpath(source / "DayShirubeNotification.cs")], check=True)
     finally:
         signing.unlink()
 
