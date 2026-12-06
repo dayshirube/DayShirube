@@ -28,7 +28,7 @@ DayShirube keeps the app (this repository) separate from your data (a *workspace
 2. Start it:
    - **macOS**: double-click `DayShirube.command`. It creates a workspace at `~/DayShirube` and opens the setup screen. If macOS blocks it the first time, allow it in System Settings → Privacy & Security.
    - **Linux** (experimental): run `python3 tools/first_run.py` in this folder.
-   - **Windows**: see [Start on Windows](docs/commands.md#windows-単体で始める) (standalone) or [WSL](docs/commands.md#windows-で始めるwsl).
+   - **Windows**: run `DayShirube-Setup.exe` on Windows 11 x64 when the installer is available on [Releases](https://github.com/dayshirube/DayShirube/releases). See [Start on Windows](docs/commands.md#windows-単体で始める) for the portable ZIP and WSL instructions.
    - **With Claude Code**: run `claude` in this folder and type `/setup`. It asks about your working hours, recurring meetings, projects and people, then creates the workspace.
 3. From then on, use the screen at `http://localhost:8765/`, or start your AI agent **in the workspace folder**.
 

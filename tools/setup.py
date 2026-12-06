@@ -237,7 +237,7 @@ def main() -> int:
         print("ワークスペースは本体の外に作ってください"); return 1
     if sys.platform == "win32" and {"--join", "--mac-launcher", "--desktop-shortcut",
                                     "--remove-desktop-shortcut", "--install-codex"}.intersection(args[1:]):
-        print("Windows 単体では、本体の DayShirube.cmd から開いてください。")
+        print("Windows 単体では、本体の DayShirube.exe から開いてください。")
         return 1
     made = []
     prev_home = ""
@@ -278,7 +278,7 @@ def main() -> int:
                 shutil.copy2(src, dst)
             made.append(str(dst.relative_to(ws)))
     if sys.platform == "win32":
-        # Windows 単体のブラウザ版では本体の tools から実行する。
+        # Windows 単体版では本体の tools から実行する。
         # データを作るだけならシンボリックリンクの権限や AI の設定は不要。
         made += ensure_gitignore(ws)
         made += _register_workspace(ws)

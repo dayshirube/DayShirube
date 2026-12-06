@@ -45,7 +45,7 @@
 2. 始め方を選びます。
    - **Mac アプリ**: `DayShirube-<版>.dmg` を開き、DayShirube をアプリケーションに入れて開きます。Python も不要で、「はじめに」が開きます（[Mac のアプリ](docs/release.md)）。
    - **AI なし（Mac・ZIP）**: `DayShirube.command` をダブルクリックします。ワークスペース（`~/DayShirube`）ができて画面の「はじめに」が開くので、上から順に入力します（[docs/commands.md](docs/commands.md) の「ダブルクリックで始める」）。AI はあとからつなげます。初回に macOS に止められたら「システム設定」→「プライバシーとセキュリティ」→「このまま開く」。
-   - **Windows 単体**: Windows x64 用の ZIP を展開し、`DayShirube.cmd` をダブルクリックします。WSL・Python・Git の事前インストールは不要です。[Windows 単体で始める](docs/commands.md#windows-単体で始める)
+   - **Windows アプリ**: Windows 11 x64 用の `DayShirube-Setup.exe` が公開されたら、実行して案内に沿ってインストールします。ZIP で試す方法もあります。[Windows 単体で始める](docs/commands.md#windows-単体で始める)
    - **Windows（WSL）**: Ubuntu の WSL でワークスペースを作り、Windows のデスクトップから「Bridge」を開きます。AI はあとからつなげます。手順は [Windows で始める](docs/commands.md#windows-で始めるwsl) を見てください。
    - **AI あり**: ここで Claude Code を起動し、`/setup` と入力します。勤務時間・固定会議・大枠・メンバーを聞かれるので答えると、ワークスペース（例: `~/projects/personal`）ができます。
 3. 以後は画面か、**ワークスペースで**起動した Claude Code で使います。

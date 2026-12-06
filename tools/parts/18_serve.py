@@ -1680,7 +1680,8 @@ def serve(port: int = 8765) -> None:
     def stop_busy() -> None:
         with _CHAT_LOCK:
             for jid, job in CHAT_JOBS.items():
-                if not job["done"] and job["proc"].poll() is None:
+                proc = job.get("proc")
+                if not job["done"] and proc is not None and proc.poll() is None:
                     try:
                         chat_stop(jid)
                     except ProcessLookupError:
@@ -1688,8 +1689,16 @@ def serve(port: int = 8765) -> None:
         if bot_requests_in_progress():
             bots_obj().stop_requested()
 
+    managed_desktop = sys.platform == "win32" and os.environ.get("BRIDGE_WINDOWS_DESKTOP_MANAGED") == "1"
+
+    class DesktopHTTPServer(ThreadingHTTPServer):
+        # On a cold start WebView2 requests many assets at once. The bundled
+        # Python's default backlog of five can refuse connections on Windows.
+        request_queue_size = 128
+
+    server = DesktopHTTPServer if managed_desktop else ThreadingHTTPServer
     updater = mac_update.Updater.for_server(APP, busy, _CHAT_LOCK)
-    with ThreadingHTTPServer(("127.0.0.1", port), partial(H, directory=str(APP / "app"))) as httpd:
+    with server(("127.0.0.1", port), partial(H, directory=str(APP / "app"))) as httpd:
         recur_once()
         _migrate_old_outputs()
         threading.Thread(target=icons_bg, daemon=True).start()
@@ -1711,6 +1720,18 @@ def serve(port: int = 8765) -> None:
         if updater:
             mac_update.cleanup_previous(updater.app, APP)
             threading.Thread(target=updater.poll, daemon=True).start()
+        if managed_desktop:
+            def close_with_desktop():
+                # The private stdin pipe closes on normal exit and when the launcher crashes.
+                try:
+                    sys.stdin.buffer.read(1)
+                finally:
+                    try:
+                        stop_busy()
+                    finally:
+                        httpd.shutdown()
+
+            threading.Thread(target=close_with_desktop, daemon=True).start()
         print(f"DayShirube 編集モード: http://localhost:{port}/   （止めるときは Ctrl+C）", flush=True)
         try:
             httpd.serve_forever()

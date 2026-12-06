@@ -60,6 +60,12 @@ import yaml
 
 import yaml_cache  # noqa: E402  （tools/ は実行時に読み込み先に入っている）
 
+if __name__ == "__main__" and sys.platform == "win32" and os.environ.get("BRIDGE_WINDOWS_DESKTOP_MANAGED") == "1":
+    # Use Windows chain building so a fresh Windows install can retrieve missing CA certificates.
+    import truststore
+
+    truststore.inject_into_ssl()
+
 yaml_cache.install()   # 同じ中身の YAML は解析し直さない（/api/data を速くする。tools/yaml_cache.py）
 
 APP = Path(__file__).resolve().parent.parent   # アプリ本体（Bridge のリポジトリ: app/ tools/ docs/ skills/）

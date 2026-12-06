@@ -1,0 +1,89 @@
+# Windows 版のインストールと配布
+
+> 最終更新 2026-12-06
+> 変更履歴 2026-12-06 現状調査、技術選定、実装順、公開前の試験項目を追加
+
+Windows 11 x64 では、NSIS で作る **DayShirube-Setup.exe** を使います。専用ウィンドウと同梱の Python を使い、ローカル利用はアカウントなしで始められます。公開前にクリーンな Windows で試験し、コード署名と公開の承認を得ます。
+
+## 着手時の状況
+
+| 項目 | 状況 |
+|---|---|
+| WebView2、アイコン、Python・PyYAML 同梱、黒い窓なし | 単体 ZIP で実装済み。Windows 実機で初回起動を確認済み |
+| ポート競合、外部ネットワークからのアクセス | 単体 ZIP はポート競合時にループバックの空きポートを使います。サーバーは `127.0.0.1` に限定し、Host と書き込みの専用ヘッダー・要求元を検査しています |
+| インストール、標準のアンインストール、二重起動、終了管理 | 着手時点では ZIP の手動展開です。起動したサーバーはウィンドウ終了後も動いていました |
+| Windows の更新通知、インストーラーの署名検証、配布 CI | 着手時点では未実装です。macOS は独立した更新機構を使っています |
+| Cloud、DayShirube AI、新規ユーザー・別バージョンでの通し試験 | 追加検証が必要です。Windows 単体のチャット内ターミナルは WSL 版で利用できます |
+
+## 技術選定
+
+| 候補 | 保守・セキュリティ・利用体験 | 判断 |
+|---|---|---|
+| NSIS | OSS のライセンスで導入できます。圧縮された単一 EXE、ユーザー単位のインストール、日英のウィザードに対応します。入れ替え失敗時の復旧はスクリプトで扱います | 採用。[NSIS のライセンス](https://nsis.sourceforge.io/License) · [NSIS スクリプト参照](https://nsis.sourceforge.io/Docs/Chapter4.html) |
+| Inno Setup | ユーザー単位のインストールとウィザードを少ない記述で作れます。開発元は商用ユーザーにライセンス購入を求めています | 購入前の相談が必要です。[非管理者インストール](https://jrsoftware.org/inno-setup/documentation/topic_admininstallmode.htm) · [商用ライセンス](https://jrsoftware.org/inno-setup/purchase) |
+| WiX と Burn | MSI の企業配布と前提部品を扱うブートストラッパーに適します。今回のユーザー単位の EXE では MSI と EXE の定義を管理します | 企業配布が必要になったときに再評価します。[WiX 公式資料](https://docs.firegiant.com/wix/using-wix/) |
+| MSIX | Windows のアプリパッケージとして配布・更新できます。直販では署名と信頼の配布、既存のローカル構成の互換性確認が必要です | Store 配布が必要になったときに再評価します。[Microsoft の配布方式比較](https://learn.microsoft.com/windows/apps/package-and-deploy/choose-distribution-path) |
+
+WebView2 は Evergreen を使います。インストーラーは Microsoft の公式ブートストラッパーを同梱し、ランタイムが欠けている PC だけで実行します。その場合はインターネット接続が必要です。[WebView2 Runtime の配布](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)
+
+## 実装と試験の順番
+
+~~~mermaid
+flowchart LR
+    bundle["&nbsp;WebView2・Python を同梱&nbsp;"] --> setup["&nbsp;インストーラーを作る&nbsp;"]
+    setup --> smoke["&nbsp;導入・終了・復旧を試験&nbsp;"]
+    smoke --> sign["&nbsp;署名と更新を確認&nbsp;"]
+    sign --> publish["&nbsp;承認後に Releases と公式サイトへ&nbsp;"]
+~~~
+
+1. **インストールとデータ分離**。ユーザー単位で `%LOCALAPPDATA%\Programs\DayShirube\app` に本体を置きます。スタートメニュー、任意のデスクトップショートカット、完了画面からの起動、Windows の「インストールされているアプリ」からの削除に対応します。
+2. **アプリとサーバーの管理**。二重起動は既存のウィンドウを表示します。サイズと位置を保存します。ウィンドウを閉じるかメニューの「終了」を選ぶと、アプリが起動したサーバーに終了を伝えます。アプリの異常終了時も同じ終了経路を使います。タスクトレイは、閉じても通知やスマホ連携を動かしたい利用者に向けて別途検討します。
+3. **更新と配布**。GitHub の安定版リリースから新しい Windows インストーラーを探し、メニューに更新を表示します。署名の設定後は利用者が同意するとダウンロードし、SHA-256 と Authenticode の発行元を検証してからセットアップを開きます。セットアップ完了画面の「DayShirube を開く」で再起動できます。[GitHub Releases API](https://docs.github.com/en/rest/releases/releases)
+4. **リリース判定**。タグで Windows 成果物を作り、承認後に GitHub Release と公式サイトに配布先を反映します。利用者への公開はリポジトリ管理者が操作します。
+
+## データと復旧
+
+| 保存するもの | 保存先と扱い |
+|---|---|
+| 新規ワークスペース | `%LOCALAPPDATA%\DayShirube\Workspace`。タスク・メモ・設定・議事録を保存します |
+| 既存ワークスペース | 登録済みのフォルダを優先し、旧 ZIP の `%USERPROFILE%\DayShirube` も使えます。既存データを別の場所に移す場合は、先にバックアップし、フォルダを指定して開きます |
+| ウィンドウと表示エンジンの設定 | ユーザーのレジストリと `%LOCALAPPDATA%\DayShirube\WebView2` に置きます |
+| サーバーログ | ワークスペースの `.bridge/serve.log` に記録し、起動時に 5 MiB 以上なら直前のログを 1 世代残します |
+| 更新直前の本体 | `%LOCALAPPDATA%\Programs\DayShirube\previous` に 1 世代残します |
+
+インストールは全ファイルを一時領域に展開してから本体を切り替えます。切り替え中に失敗した場合は旧本体への復元を試みます。中断された場合はセットアップを開き直すと旧本体を確認してから再試行します。互換性が確認できている旧版に戻すには、その版の検証済みインストーラーを使います。先にワークスペースをバックアップしてください。
+
+アンインストールはプログラムとショートカットを削除します。ワークスペースは保持されます。データの削除を希望する場合は、アンインストール後に保存先を確認してエクスプローラーで削除します。
+
+## ビルドと署名
+
+Windows 上の開発環境では Python、curl、zstd、NSIS、.NET Framework の C# コンパイラを使います。WSL からも Windows の C# コンパイラと WSL の NSIS を使って組み立てられます。利用者はセットアップを実行するだけです。
+
+~~~powershell
+# 別の製品名で導入するローカル試験版
+python tools/windows_installer.py --preview --makensis "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+
+# 試験用 Windows ユーザーで、試験版を導入・更新・削除
+powershell.exe -NoProfile -File tests/windows-setup-smoke.ps1 -Setup dist/windows-preview/DayShirube-Setup.exe
+~~~
+
+- 公開用は版と変更履歴を確定して `--preview` を外します。`dist/windows/` に EXE と `.exe.sha256` が出ます。
+- Authenticode を導入したら、許可する署名証明書の SHA-256 を `DAYSHIRUBE_UPDATE_CERT_SHA256` に設定してアプリをビルドします。更新に使うセットアップを署名・タイムスタンプし、署名後の最終ファイルからチェックサムを作り直します。実行直前にも SHA-256 と署名を再検証します。証明書の交代時は新旧の SHA-256 をカンマ区切りで含めた版を先に配ります。
+- 未署名の試験版では、更新の詳細と公式リリースページへのリンクを表示します。署名付きインストーラーを用意した段階で、検証から再起動までを通しで確認します。
+- 初期 CI はタグの Windows ビルドと成果物を作ります。明示的に `attach_draft` を選んだタグの実行は `windows-release-review` の下で草稿を作ります。別途その GitHub Environment に承認者を設定してください。
+- 公式サイトの日本語・英語の「Windows 11 x64」ボタンには、公開承認後に `dayshirube/DayShirube` の `releases/latest/download/DayShirube-Setup.exe` を設定します。最新安定版を切り替える前に、同じリリースに Windows の EXE と SHA-256 が揃っていることを確かめます。[公開リリースの一覧](https://github.com/dayshirube/DayShirube/releases)
+- 版と SHA-256 はビルドのソースに、第三者ライセンスは `THIRD_PARTY_NOTICES.md` と添付文書に記録します。SBOM は Python に組み込まれたネイティブ部品と画面の依存物も対象に含める必要があるため、CycloneDX の生成と実体照合を別途行います。
+
+## 公開前に確認する項目
+
+開発用 Windows 実機では、昇格なしで試験インストーラーを実行し、1.7.3 から公開ソースに適用した 1.8.0 への更新を確認しました。日本語と英語のインストール画面、アプリの初回画面と日英の設定保存、二重起動、通常終了と強制終了後の復旧、ループバックの待ち受けと不正な要求の拒否、アンインストールと再インストール後のデータ保持を試験しました。試験時はアプリの `PATH` から外部の Python・Git・Node.js・WSL を外しました。
+
+| 試験環境 | 確認すること |
+|---|---|
+| Windows 11 x64 の標準ユーザー。Python、Git、Node.js、WSL が未導入 | 日英のウィザード、デスクトップショートカットの選択、UAC なしの導入、完了後の起動、アカウント登録なしのローカル操作 |
+| WebView2 未導入の試験環境 | ランタイムの自動導入と、ネット未接続時の案内 |
+| Windows 11 x64 の試験アカウント | Cloud 接続、DayShirube AI のチャット、スキル選択 |
+| 版の異なるインストーラー 2 本 | 更新通知と変更内容、破損・誤署名の拒否、同意後の再起動、既存データの保持、失敗からの復旧 |
+| 既存の WSL 版と Windows 単体版を使う PC | ポート競合、二重起動、通常終了・異常終了、アンインストールと再インストール |
+
+チャット内のターミナルと WSL 用の AI CLI 自動準備は WSL 版で使います。画像変換や PDF 本文の読み取りには Windows 用の追加部品が必要です。[Windows の使い方](commands.md#windows-単体で始める)

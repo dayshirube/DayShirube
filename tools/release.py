@@ -120,22 +120,25 @@ def _tracked() -> list[str]:
     return sorted({f for f in r.stdout.split("\0") if f and (APP / f).is_file()})
 
 
-def build(*, windows_runtime: Path | None = None) -> Path:
+def build(*, windows_bundle: Path | None = None, preview: bool = False) -> Path:
     v = version()
     if f"## {v}" not in CHANGELOG.read_text(encoding="utf-8"):
         raise ValueError(f"CHANGELOG.md に「## {v}」の見出しがありません（release.py bump {v} で作れます）")
-    if pending():
-        raise ValueError(f"changelog.d/ に取り込んでいない変更が {len(pending())} 件あります（release.py notes で今の版に入れてから build）")
+    fragments = pending()
+    if fragments and not preview:
+        raise ValueError(f"changelog.d/ に取り込んでいない変更が {len(fragments)} 件あります（release.py notes で今の版に入れてから build）")
     files = {f: APP / f for f in _tracked() if not f.startswith("dist/")}
-    if windows_runtime is not None:
-        files.update({f"runtime/{p.relative_to(windows_runtime).as_posix()}": p
-                      for p in sorted(windows_runtime.rglob("*")) if p.is_file()})
+    if windows_bundle is not None:
+        files.update({p.relative_to(windows_bundle).as_posix(): p
+                      for p in sorted(windows_bundle.rglob("*")) if p.is_file()})
     commit = subprocess.run(["git", "-C", str(APP), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "-C", str(APP), "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
     meta = {"version": v, "built_at": dt.datetime.now().isoformat(timespec="seconds"), "commit": commit + ("+変更あり" if dirty else ""),
             "api_version": _api_version()}
     DIST.mkdir(exist_ok=True)
-    suffix = "-windows-x64" if windows_runtime is not None else ""
+    suffix = "-windows-x64" if windows_bundle is not None else ""
+    if preview:
+        suffix += "-preview"
     out = DIST / f"DayShirube-{v}{suffix}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name, path in files.items():

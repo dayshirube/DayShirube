@@ -1,7 +1,9 @@
 # 本体のコードの分け方
 
 > 対象: 本体 1.1.0 以降
-> 最終更新: 2026-12-05
+> 最終更新: 2026-12-06
+> 変更履歴: 2026-12-06 Windows インストーラー・更新確認・サーバー終了管理を追加
+> 変更履歴: 2026-12-06 Windows 単体版の WebView2 ランチャーを追加
 > 変更履歴: 2026-12-05 チャットの生成 UI（`chat-widgets.js`・`chat-inline.js`・`docs-widgets.js`・スマホの `inline.js`）を追加
 > 変更履歴: 2026-12-05 公式パックの値の宣言・保存・編集画面を追記
 > 変更履歴: 2026-12-05 着せ替えの派生のカタログ取得と、配布候補の画面を追記
@@ -85,6 +87,9 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `launcher_apps.py` | ランチャー: スタートメニューのアプリを探す |
 | `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
 | `windows_setup.py` `start.sh` | デスクトップから開く（Windows 側のショートカット） |
+| `windows_app.py` `windows_desktop/DayShirube.cs` | Windows 単体用 ZIP と専用ウィンドウの `DayShirube.exe`。`first_run.py --desktop` でサーバーを裏で起動し、起動確認後に WebView2 で同じ画面を開く |
+| `windows_installer.py` `windows_desktop/DayShirube.nsi` | Windows のユーザー単位のセットアップ、ファイルの入れ替え、アンインストール |
+| `windows_desktop/WindowsUpdate.cs` | Windows の安定版リリース確認と、SHA-256・署名の照合を伴う更新 |
 | `extensions.py` | 個人の拡張（一覧・静的ファイル・`api.py` の呼び出し・雛形） |
 | `release.py` | 版・ZIP の作成・更新・巻き戻し |
 | `agents.py` | チャットでつなぐ AI（Codex など）のアダプタ |
