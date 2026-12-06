@@ -1,1 +1,0 @@
-- Windows 11 x64 試験版 v1.8.2 を GitHub Releases に公開し、公式サイトの日英の Windows ダウンロードと SHA-256 を更新した。
