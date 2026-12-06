@@ -376,77 +376,65 @@ function updatePersonalTime() {
   tickClock();
 }
 
-function personalEventDialog(day, original, slot) {
+async function personalEventDialog(day, original, slot) {
   const date = iso(day);
   const id = original?.id || crypto.randomUUID();
-  const dialog = document.createElement("dialog");
-  dialog.className = "ask tl-dlg";
-  const tasks = TASKS.filter((task) => isActive(task) || task.id === original?.task).sort(sortTasks);
   const start = original?.start || fmtHM(slot.s);
   const end = original?.end || fmtHM(slot.title ? slot.e : Math.min(slot.s + 30, slot.e));
-  dialog.innerHTML = `<form method="dialog">
-    <h3>${original ? tr("自分時間の予定を編集") : tr("自分時間に予定を入れる")}</h3>
-    <p class="sub">${date}${slot ? ` ・ ${timeSpan(slot)}` : ""}</p>
-    <label>${tr("予定名")}<input name="title" value="${esc(original?.title || slot?.title || "")}" maxlength="120" required></label>
-    <div class="row2">
-      <label>${tr("開始")}<input type="time" name="start" value="${esc(start)}" required></label>
-      <label>${tr("終了")}<input type="time" name="end" value="${esc(end === "24:00" ? "23:59" : end)}" required ${end === "24:00" ? "disabled" : ""}></label>
-    </div>
-    <label class="personal-midnight"><input type="checkbox" name="midnight" ${end === "24:00" ? "checked" : ""}>${tr("翌0:00に終了")}</label>
-    <label>${tr("タスク（任意）")}<select name="task"><option value="">${tr("なし")}</option>
-      ${tasks.map((task) => `<option value="${esc(task.id)}" ${task.id === original?.task ? "selected" : ""}>${esc(task.project.name)} ・ ${esc(task.title)}</option>`).join("")}
-      ${original?.task && !BY_ID[original.task] ? `<option value="${esc(original.task)}" selected>${esc(original.task)}</option>` : ""}
-    </select></label>
-    <p class="err" role="alert" hidden></p>
-    ${askActions(tr("保存"), { value: "save", left: original ? `<button type="submit" class="btn danger" value="delete" formnovalidate>${tr("削除")}</button>` : "" })}
-  </form>`;
-  document.body.append(dialog);
-  const form = $("form", dialog), fields = form.elements, error = $(".err", dialog);
-  const showError = (message) => { error.textContent = message; error.hidden = false; };
-  let saving = false;
-  fields.midnight.addEventListener("change", () => { fields.end.disabled = fields.midnight.checked; });
-  fields.task.addEventListener("change", () => {
-    if (!fields.title.value.trim() && BY_ID[fields.task.value]) fields.title.value = BY_ID[fields.task.value].title.slice(0, 120);
-  });
-  form.addEventListener("submit", async (event) => {
-    const action = event.submitter?.value || "save";
-    if (action === "cancel") return;
-    event.preventDefault();
-    if (saving) return;
-    const { start, task, title } = Object.fromEntries(new FormData(form));
-    const end = fields.midnight.checked ? "24:00" : fields.end.value;
-    if (action === "save") {
-      if (!title.trim()) return showError(tr("予定名を入力してください"));
-      if (start >= end) return showError(tr("終了は開始より後にしてください"));
-      const timeChanged = start !== original?.start || end !== original?.end;
-      const ranges = personalDayPlan(day, id, fields.midnight.checked)[original ? "freeAll" : "free"];
-      if (timeChanged && !ranges.some((b) => b.s <= hm(start) && hm(end) <= b.e)) {
-        return showError(tr("勤務や他の予定と重ならない空き時間を選んでください"));
+  const tasks = TASKS.filter((task) => isActive(task) || task.id === original?.task).sort(sortTasks);
+  const taskOptions = [{ value: "", label: tr("なし") },
+    ...tasks.map((task) => ({ value: task.id, label: `${task.project.name} ・ ${task.title}` }))];
+  if (original?.task && !BY_ID[original.task]) taskOptions.push({ value: original.task });
+
+  const save = async (action, fields = {}) => {
+    const { start, title, task } = fields;
+    const end = fields.midnight ? "24:00" : fields.end;
+    const result = await api("/api/personal-schedule", { action, date, id, previous: original, start, end, title, task: task || null });
+    D.personal_schedule = result.schedule;
+    return action;
+  };
+  const action = await DSUI.dialog({
+    title: tr(original ? "自分時間の予定を編集" : "自分時間に予定を入れる"),
+    body: slot ? `${date} ・ ${timeSpan(slot)}` : date,
+    ok: tr("保存"),
+    fields: [
+      { name: "title", label: tr("予定名"), value: original?.title || slot?.title || "", maxlength: 120, required: true },
+      { row: [
+        { name: "start", label: tr("開始"), type: "time", value: start, required: true },
+        { name: "end", label: tr("終了"), type: "time", value: end === "24:00" ? "23:59" : end, required: true, disabled: end === "24:00" },
+      ] },
+      { name: "midnight", label: tr("翌0:00に終了"), type: "check", value: end === "24:00" },
+      { name: "task", label: tr("タスク（任意）"), type: "select", value: original?.task || "", options: taskOptions },
+    ],
+    onChange(control, dialog) {
+      if (control.name === "midnight") $('[name="end"]', dialog).disabled = control.checked;
+      if (control.name === "task") {
+        const title = $('[name="title"]', dialog);
+        const task = BY_ID[control.value];
+        if (!title.value.trim() && task) title.value = task.title.slice(0, 120);
       }
-    }
-    if (action === "delete" && !await askOk(tr("「{0}」を削除しますか？", { 0: original.title }))) return;
-    saving = true;
-    error.hidden = true;
-    const buttons = $$("button", form);
-    buttons.forEach((button) => { button.disabled = true; });
-    try {
-      const result = await api("/api/personal-schedule", { action, date, id, previous: original, start, end, title, task: task || null });
-      D.personal_schedule = result.schedule;
-      dialog.close();
-      updatePersonalTime();
-      (action === "save" && $(`[data-personal-edit="${id}"]`) || $(".today-view-switch .on"))?.focus({ preventScroll: true });
-      toast(action === "delete" ? tr("予定を削除しました") : tr("予定を保存しました"), "ok");
-    } catch (err) {
-      showError(err.message);
-    } finally {
-      saving = false;
-      buttons.forEach((button) => { button.disabled = false; });
-    }
+    },
+    validate(fields) {
+      const { start, midnight } = fields;
+      const end = midnight ? "24:00" : fields.end;
+      if (start >= end) return tr("終了は開始より後にしてください");
+      if (start !== original?.start || end !== original?.end) {
+        const ranges = personalDayPlan(day, id, midnight)[original ? "freeAll" : "free"];
+        if (!ranges.some((b) => b.s <= hm(start) && hm(end) <= b.e)) {
+          return tr("勤務や他の予定と重ならない空き時間を選んでください");
+        }
+      }
+    },
+    onSave: (fields) => save("save", fields),
+    more: original ? {
+      label: tr("削除"), danger: true, confirm: tr("「{0}」を削除しますか？", { 0: original.title }),
+    } : null,
+    onMore: () => save("delete"),
   });
-  dialog.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  dialog.showModal();
-  fields.title.focus();
+  if (!action) return;
+  updatePersonalTime();
+  (action === "save" && $(`[data-personal-edit="${id}"]`) || $(".today-view-switch .on"))?.focus({ preventScroll: true });
+  DSUI.toast(action === "delete" ? tr("予定を削除しました") : tr("予定を保存しました"));
 }
 
 document.addEventListener("click", (event) => {

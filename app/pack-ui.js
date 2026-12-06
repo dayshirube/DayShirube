@@ -277,6 +277,7 @@
   // wide: 幅を広く（長い文を書く欄）。select: 最初の欄の文字を選んだ状態で開く（そのまま打ち直せる）。focus: 最初に入る欄の name（既定は触れる最初の欄）
   // error: 開いたときから出しておくエラー（保存に失敗して開き直すとき）。more: { label, danger, confirm } 左に置く別の操作（「消す」など）。
   //   onMore が無ければ、押すと確かめずに { ...値, $more: true } を返す。onMore(値) があれば、confirm の文で確かめてから onSave と同じく終わるまで待つ
+  // onChange(入力欄, 枠): 入力欄の change で呼ぶ。他の欄の有効・無効や値を連動させる。
   // onSave(値): 決定で呼ぶ（async でよい）。終わるまで枠を開いたままボタンを止め、失敗（throw）したらそのエラーを出して書き直してもらう。
   //   成功したら閉じて、onSave の戻り値（undefined なら値）を返す
   // 戻り値は Promise<値の object か null（キャンセル）>。Enter で決定（textarea の中は改行。⌘/Ctrl+Enter で決定）
@@ -289,7 +290,10 @@
     const submit = async () => {
       if (saving) return;
       const v = values(m.el);
-      const miss = flat(o.fields).find((f) => f.required && !f.disabled && f.type !== "check" && (f.type === "checks" ? !v[f.name]?.length : String(v[f.name] ?? "").trim() === ""));
+      const miss = flat(o.fields).find((f) => {
+        if (!f.required || f.type === "check" || !m.el.querySelector(`[name="${CSS.escape(f.name)}"]:not(:disabled)`)) return false;
+        return f.type === "checks" ? !v[f.name]?.length : String(v[f.name] ?? "").trim() === "";
+      });
       const bad = !miss && [...m.el.querySelectorAll("[name]")].find((x) => !x.disabled && x.checkValidity && !x.checkValidity());
       const msg = miss ? t("{0}を入力してください", { 0: miss.label || miss.name })
         : bad ? `${bad.closest(".ds-field")?.querySelector("span")?.textContent.replace(/\s*\*$/, "") || bad.name}: ${bad.validationMessage}` : o.validate?.(v);
@@ -321,6 +325,7 @@
         if (e.key === "Enter" && !e.isComposing && tag !== "BUTTON" && (tag !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
       } });
     m.el.addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (!b) return; b.dataset.r === "1" ? submit() : b.dataset.r === "more" ? more() : m.done(null); });
+    if (o.onChange) m.el.addEventListener("change", (e) => { if (e.target.name) o.onChange(e.target, m.el); });
     if (o.wide) m.el.classList.add("wide");
     const first = (o.focus && m.el.querySelector(`[name="${CSS.escape(o.focus)}"]`)) || m.el.querySelector("[name]:not(:disabled)") || m.el.querySelector('[data-r="1"]');
     first.focus(); if (o.select) first.select?.();

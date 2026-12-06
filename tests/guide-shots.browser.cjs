@@ -71,6 +71,13 @@ tasks:
   - {id: SAL-1, title: 料金表を新しくする, status: doing, priority: medium, due: ${bday(2)}, estimate_h: 2, next_action: 新しい料金を表に入れる, last_touched: ${bday(0)}}
   - {id: SAL-2, title: 事例を2件足す, status: todo, due: ${bday(10)}, next_action: 載せてよい事例を田中さんに聞く, last_touched: ${bday(-1)}}
 `);
+  w("data/personal_schedule.yaml", `${day(0)}:
+  - id: 00000000-0000-4000-8000-000000000001
+    start: "20:00"
+    end: "20:30"
+    title: 夜の読書
+    task: null
+`);
   w(`data/daily/${day(0)}.md`, `# ${day(0)}(${WDJ})
 
 > 計画: 前日の棚卸で作成 / 朝の確認: 済
@@ -270,6 +277,13 @@ async function run() {
       await (crop ? page.locator(crop) : page).screenshot({ path: path.join(out, name + ".png") });
       console.log("撮った:", name);
     };
+    await shot("today-personal-edit", "#/today", '[data-today-view="personal"]', async () => {
+      await page.locator('[data-today-view="personal"]').click();
+      await page.locator('.personal-timeline [data-personal-edit]').click();
+    }, '.ds-modal [role="dialog"]');
+    await page.keyboard.press("Escape");
+    await page.locator('[data-today-view="work"]').click();
+
     const acts = {
       retro: () => page.getByRole("button", { name: "土日を表示" }).click(),
       memo: () => page.getByText("朝会のメモ").first().click(),   // 見本のメモを開いた状態で

@@ -193,7 +193,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && e.target.closest?.(".monaco-editor")) return;   // コードのエディタの中の Esc は、エディタのもの（検索を閉じるなど）
   if (e.key === "Escape" && e.target.closest?.("dialog[open]")) return;   // ダイアログの中の Esc は、そのダイアログを閉じるだけ（下の資料までは閉じない）
   if (e.key === "Escape") { if (drawer.classList.contains("open")) closeDrawer(); else if (document.activeElement.id === "search") { e.target.value = ""; state.q = ""; e.target.blur(); render(false); } }
-  if (document.querySelector("dialog[open]")) return;
+  if (document.querySelector("dialog[open], .ds-modal")) return;
   const typing = (() => { const a = document.activeElement; return !!a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable || !!a.closest?.("[contenteditable=true], .toastui-editor-popup, .monaco-editor")); })();  // 入力中（メモの見たままエディタも）は、ショートカットを効かせない
   if (e.key === "/" && !typing) { e.preventDefault(); $("#search").focus(); }
   // 入力中でも画面を移れるように: Alt+数字（数字キーと同じ画面へ。Alt+文字はブラウザのショートカットとぶつかるので数字だけ）
