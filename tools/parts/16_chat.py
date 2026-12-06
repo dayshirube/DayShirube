@@ -979,11 +979,12 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             model = model or defaults["model"] or None
             effort = effort or defaults["effort"] or None
         speed = service_tier if service_tier in ("default", "fast") else defaults.get("speed")
+        language = load_ui()["language"]
         skill_hint, skill_ev = "", None
         if handoff_from is None and mode != "reply":   # bot の結果を受けたターンは返事だけを作る
             try:
                 import skill_pick
-                skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent)
+                skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language)
             except Exception:
                 pass
         system = "\n\n".join(filter(None, (skill_hint, skill_grow.guidance(prof)))) if mode != "reply" else ""
@@ -991,7 +992,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             guidance = chat_development.DIRECT_GUIDANCE if baseline else chat_development.GUIDANCE
             system = "\n\n".join(filter(None, (system, guidance)))
         options = {"thread": session, "handoff_from": handoff_from, "seg": seg, "through": through,
-                   "language": load_ui()["language"], "extra_system": system}
+                   "language": language, "extra_system": system}
         if agent == "bridge-ai" and request_id:
             options["request_id"] = str(request_id)
         if chat_provider(agent) in ("claude", "codex"):   # 追加した接続も、元の AI の「上限に達したとき」の設定に従う

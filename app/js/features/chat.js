@@ -456,6 +456,12 @@ function chatApply(run, r) {
     }
     else if (e.k === "delta") { const m = live(); if (m.bid && m.bid !== e.id) { m.live = false; const n = live(); n.bid = e.id; n.text += e.text; } else { m.bid = e.id; m.text += e.text; } }
     else if (e.k === "text") { const m = msgs.slice().reverse().find((x) => x.bid === e.id); if (m) m.text = e.text; else { const n = live(); n.bid = e.id; n.text = e.text; } }
+    else if (e.k === "skill_pick") {
+      const last = msgs.at(-1);
+      if (last?.live && !last.text) msgs.pop();
+      else if (last?.live) last.live = false;
+      msgs.push({ role: "skill_pick", name: e.name, text: e.text });
+    }
     else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
     else if (e.k === "image") {
       if (e.bid && msgs.some((m) => m.role === "image" && m.bid === e.bid)) continue;
@@ -754,7 +760,7 @@ function chatMsgHtml(m, cwd, agent) {
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
   if (m.role === "user") return `<div class="chat-msg user"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map(chatImageButton).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
-  if (m.role === "tool") return `<div class="chat-tool">${I.target}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`;
+  if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`;
   if (m.role === "approve") return chatApproveHtml(m);
   if (m.role === "toolerr") return `<div class="chat-tool err">${I.alert}<span>${esc(m.text)}</span></div>`;
   if (m.role === "error") {

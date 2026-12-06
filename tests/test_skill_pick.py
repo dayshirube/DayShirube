@@ -71,12 +71,19 @@ class SkillPick(unittest.TestCase):
         with mock.patch.object(decide, 'call', return_value=(answer('morning', {'morning': 0.9, sp.NONE: 0.1}), 0.2)):
             text, ev = sp.for_chat(self.ws, on, self.ws, '朝の計画を立てて', 'claude')
         self.assertIn('/morning', text)
+        self.assertEqual(ev['k'], 'skill_pick')
+        self.assertIn('個人の OpenAI API キー', ev['name'])
         self.assertIn('/morning（0.90）', ev['text'])
         self.assertIn('"morning"', (self.ws / '.bridge/skill_picks.jsonl').read_text())
         with mock.patch.object(decide, 'call', side_effect=RuntimeError('つながりません')):
             text, ev = sp.for_chat(self.ws, on, self.ws, '依頼', 'codex')
         self.assertEqual(text, '')   # 失敗してもチャットは止めない
-        self.assertIn('選べませんでした', ev['text'])
+        self.assertIn('自動選択ができなかった', ev['text'])
+        self.assertNotIn('つながりません', ev['text'])
+        with mock.patch.object(decide, 'call', return_value=({'answers': []}, 0.2)):
+            hint, event = sp.for_chat(self.ws, on, self.ws, '依頼', 'codex')
+        self.assertEqual(hint, '')
+        self.assertIn('自動選択ができなかった', event['text'])
 
     def test_cloud(self):
         """OpenAI のキーが無く Cloud につないだチャットは、どの AI でも入口の skill_pick で選ぶ（DayShirube AI の候補は AI が読めるスキル、Claude・Codex はその場所のスキル）。"""
@@ -91,6 +98,7 @@ class SkillPick(unittest.TestCase):
              mock.patch.object(cloud_link, 'ask_ai', return_value=reply) as ask, mock.patch.object(decide, 'call') as direct:
             text, ev = sp.for_chat(self.ws, on, self.ws, '朝の計画を立てて', 'bridge-ai')
             self.assertIn('/morning', text)
+            self.assertIn('DayShirube Cloud', ev['name'])
             direct.assert_not_called()
             self.assertEqual(ask.call_args[0][1], 'skill_pick')
             self.assertEqual([c['value'] for c in ask.call_args.kwargs['choices']], ['morning', 'doc-writing', sp.NONE])
@@ -103,16 +111,20 @@ class SkillPick(unittest.TestCase):
             direct.assert_not_called()
         # キーがあれば Cloud につないでいても、今までどおり自分のキーで選ぶ
         with mock.patch.object(codex_api, 'openai_key', return_value=('k', 'openai-api')), mock.patch.object(cloud_link, 'load', return_value=conf), \
-             mock.patch.object(cloud_link, 'ask_ai') as ask, mock.patch.object(decide, 'call', return_value=({'answers': []}, 0.1)) as direct, \
+             mock.patch.object(cloud_link, 'ask_ai') as ask, mock.patch.object(decide, 'call', return_value=(answer(sp.NONE, {sp.NONE: 1}), 0.1)) as direct, \
              mock.patch.object(decide, '_record', return_value=0):
-            sp.for_chat(self.ws, on, self.ws, '依頼', 'claude')
+            hint, event = sp.for_chat(self.ws, on, self.ws, '依頼', 'claude', language='en')
+            self.assertEqual(hint, '')
+            self.assertEqual(event['name'], 'Skill selection (Personal OpenAI API key)')
+            self.assertEqual(event['text'], 'No matching skill for this request')
             ask.assert_not_called()
             direct.assert_called_once()
         with mock.patch.object(codex_api, 'openai_key', return_value=(None, None)), mock.patch.object(cloud_link, 'load', return_value=conf), \
              mock.patch.object(cloud_link, 'ask_ai', side_effect=RuntimeError('試用枠が足りません')):
             text, ev = sp.for_chat(self.ws, on, self.ws, '依頼', 'bridge-ai')
         self.assertEqual(text, '')   # 試用枠が尽きても、チャットは止めない
-        self.assertIn('選べませんでした', ev['text'])
+        self.assertIn('DayShirube Cloud', ev['name'])
+        self.assertIn('自動選択ができなかった', ev['text'])
 
     def test_rejected_key_uses_cloud_skills_only_for_dayshirube_ai(self):
         import bridge_ai_agent
@@ -126,11 +138,13 @@ class SkillPick(unittest.TestCase):
              mock.patch.object(cloud_link, 'ask_ai', return_value={'choice': 'sparring', 'confidence': 0.99}) as ask:
             hint, event = sp.for_chat(self.ws, on, self.ws, '新しい企画を一緒に考えたい', 'bridge-ai')
             self.assertIn('/sparring', hint)
+            self.assertIn('DayShirube Cloud', event['name'])
             self.assertIn('/sparring（0.99）', event['text'])
             self.assertEqual([c['value'] for c in ask.call_args.kwargs['choices']], ['sparring', sp.NONE])
             hint, event = sp.for_chat(self.ws, on, self.ws, '新しい企画を一緒に考えたい', 'codex')
             self.assertEqual(hint, '')
-            self.assertIn('選べませんでした', event['text'])
+            self.assertIn('個人の OpenAI API キー', event['name'])
+            self.assertIn('自動選択ができなかった', event['text'])
             ask.assert_called_once()
 
 

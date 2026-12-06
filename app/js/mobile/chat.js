@@ -70,6 +70,7 @@ function msgHtml(m) {
   if (m.role === "err") return `<div class="m-msg err">${esc(m.text)}</div>`;
   if (m.role === "image") return mchatToolImages(m.paths || []);   // ツールが返した画像（chat-media.js）
   if (m.role === "meta") return `<div class="m-msg meta">${esc(m.text)}</div>`;
+  if (m.role === "skill_pick") return `<div class="m-msg meta"><b>${esc(m.name)}</b> <span>${esc(m.text)}</span></div>`;
   const full = (m.text || "").replace(WL_RE, "").trimEnd(), flowing = typing(m), body = flowing ? full.slice(0, m.shown) : full;
   if (!body) return `<div class="m-msg ai"><span class="m-dots" aria-label="${tr("考えています")}"><i></i><i></i><i></i></span></div>`;
   const done = !m.live && !flowing;
@@ -333,6 +334,12 @@ async function poll() {
       }
       else if (e.k === "delta") { r.phase = "write"; const m = liveMsg(); if (m.bid && m.bid !== e.id) { m.live = false; const n = liveMsg(); n.bid = e.id; n.text += e.text; } else { m.bid = e.id; m.text += e.text; } }
       else if (e.k === "text") { r.phase = "write"; const m = M.msgs.slice().reverse().find((x) => x.bid === e.id); if (m) m.text = e.text; else { const n = liveMsg(); n.bid = e.id; n.text = e.text; } }
+      else if (e.k === "skill_pick") {
+        const last = M.msgs.at(-1);
+        if (last?.live && !last.text) M.msgs.pop();
+        else if (last?.live) last.live = false;
+        M.msgs.push({ role: "skill_pick", name: e.name, text: e.text });
+      }
       else if (e.k === "tool") {
         if (e.sub) continue;   // サブエージェントの中のツール
         r.phase = "tool"; r.pname = e.name; r.ptext = String(e.text || "").slice(0, 80);

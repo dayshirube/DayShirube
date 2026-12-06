@@ -102,8 +102,8 @@ def pick(ws: Path, message: str, skills: list[dict], context: str = "", cloud: d
                              decide._key(ws), timeout=TIMEOUT)
         cost = decide._record(ws, "skill_pick", d, sec)
     a = (d.get("answers") or [{}])[0]
-    if a.get("type") != "choice":
-        return {"skills": [], "cost": cost, "sec": sec}
+    if a.get("type") != "choice" or not a.get("choice"):
+        raise ValueError("スキルの自動選択の結果を読み取れません")
     probs = {x.get("value"): x.get("probability") or 0 for x in a.get("probabilities") or []}
     first = a.get("choice")
     probs.setdefault(first, a.get("confidence") or 0)
@@ -137,7 +137,7 @@ def record(ws: Path, cwd: Path, message: str, res: dict, agent: str) -> None:
         pass
 
 
-def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str) -> tuple[str, dict | None]:
+def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja") -> tuple[str, dict | None]:
     """(システムの指示に足す文, チャットに出すイベント)。使わないとき・失敗したときは ("", None か知らせ)。"""
     import cloud_link
     import decide
@@ -149,6 +149,7 @@ def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str) -> tuple
     skills = cloud_skills(ws) if agent == "bridge-ai" and cloud else available(ws, cwd)
     if not skills:
         return "", None
+    en = language == "en"
     try:
         try:
             res = pick(ws, message, skills, cloud=cloud)
@@ -157,9 +158,17 @@ def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str) -> tuple
                 raise
             skills = cloud_skills(ws)
             res = pick(ws, message, skills, cloud=cloud)
-    except Exception as ex:   # キーが無い・つながらない・遅い: チャットは止めない
-        return "", {"k": "tool", "name": "スキルの選択", "text": f"選べませんでした（{str(ex)[:120]}）"}
-    record(ws, cwd, message, res, agent)
-    got = res["skills"]
-    text = "、".join(f"/{x['name']}（{x['probability']:.2f}）" for x in got) if got else "合うスキルなし"
-    return hint(got), {"k": "tool", "name": "スキルの選択", "text": f"{text}・{len(skills)}個から {res['sec']}秒"}
+    except Exception:   # キーが無い・つながらない・遅い: チャットは止めない
+        got = []
+        text = "Automatic selection was unavailable. The chat will continue." if en else "自動選択ができなかったため、チャットを続けます"
+    else:
+        record(ws, cwd, message, res, agent)
+        got = res["skills"]
+        if got:
+            fmt, sep = ("/{name} ({probability:.2f})", ", ") if en else ("/{name}（{probability:.2f}）", "、")
+            text = sep.join(fmt.format(**skill) for skill in got)
+        else:
+            text = "No matching skill for this request" if en else "この依頼に合うスキルはありませんでした"
+    source = "DayShirube Cloud" if cloud else ("Personal OpenAI API key" if en else "個人の OpenAI API キー")
+    name = f"Skill selection ({source})" if en else f"スキルの選択（{source}）"
+    return hint(got), {"k": "skill_pick", "name": name, "text": text}
