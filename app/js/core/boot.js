@@ -82,7 +82,17 @@ document.addEventListener("click", async (e) => {
   const lsh = el.closest("[data-launch-unhide]"); if (lsh) { e.stopPropagation(); hideAutoLaunch(lsh.dataset.launchUnhide, false); return; }
   const ll = el.closest("[data-launch-link]"); if (ll) { e.stopPropagation(); doLaunch(ll); return; }
   const lb = el.closest("[data-launch]"); if (lb) { e.stopPropagation(); doLaunch(lb); return; }
-  const mc = el.closest("[data-md-copy]"); if (mc) { e.stopPropagation(); copyDoc(mc.dataset.mdCopy); return; }
+  const mc = el.closest("[data-md-copy]");
+  if (mc) {
+    e.stopPropagation();
+    const picker = mc.closest(".doc-copy-pick");
+    if (picker) {
+      picker.querySelector("[data-chat-pick]").focus();
+      chatPickClose();
+    }
+    copyDoc(mc.dataset.mdCopy);
+    return;
+  }
   const mmb = el.closest("[data-mm]"); if (mmb) { e.stopPropagation(); mermaidAction(mmb); return; }
   if (el.closest("[data-docs-add]")) { docsAddDlg(); return; }
   if (el.closest("[data-docs-retry]")) { docsRetryCatalog(); return; }

@@ -130,7 +130,7 @@ function weeklyPanel(w) {
   const cards = KPT_META.map(([id, name, sub, ic]) => `<div class="kpt kpt-${id}"><div class="kpt-h">${I[ic]}<b>${name}</b><small>${tr(sub)}</small></div>${empty(k[id]) ? `<div class="sub kpt-empty">${tr("未記入")}</div>` : `<ul>${k[id].map((x) => `<li>${md(x)}</li>`).join("")}</ul>`}</div>`).join("");
   const prev = (k.prev_try || []).length ? `<div class="kpt-prev"><b>${tr("{0}前回の Try", { 0: I.log })}</b>${k.prev_try.map((x) => `<span class="kpt-chk ${x.done ? "done" : ""}">${x.done ? I.check : "<i></i>"}${md(x.text)}</span>`).join("")}</div>` : "";
   const body = W.text.replace(/^# .*\n+/, "").replace(/^> .*\n+/m, "");
-  return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="memo-spacer"></span>${copyBtn(W.text, tr("週報（Markdown）をコピーしました"), "MD")}<button class="btn sm" data-doc="${esc(W.path)}" title="${tr("資料のビューアで開く（リッチのコピーで Teams・OneNote に貼れる）")}">${tr("{0}コピー用に開く", { 0: I.copy })}</button></div>
+  return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="memo-spacer"></span>${copyBtn(W.text, tr("週報（Markdown）をコピーしました"), "MD")}<button class="btn sm" data-doc="${esc(W.path)}" title="${tr("資料のビューアで開く（本文を書式付きでコピーできます）")}">${tr("{0}コピー用に開く", { 0: I.copy })}</button></div>
     ${prev}<div class="kpt-grid">${cards}</div>
     <details class="wk-details" ${empty(k.keep) && empty(k.problem) ? "open" : ""}><summary>${tr("週報の本文（数字・完了・待ち・次の期限）")}</summary><article class="md-body">${mdHtml(body)}</article></details></section>`;
 }

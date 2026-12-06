@@ -46,6 +46,27 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await tabs.count(), 1);
     assert.match(await tabs.first().innerText(), /README\.md/);
 
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const copyButton = dock.getByRole('button', { name: 'コピー', exact: true });
+    const copyMenu = dock.getByRole('menu', { name: 'コピー', exact: true });
+    const copyOptions = copyMenu.getByRole('menuitem');
+    await copyButton.press('Enter');
+    assert.deepEqual(await copyOptions.locator('b').allTextContents(), ['書式付き', 'Markdown 原文']);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await copyMenu.waitFor({ state: 'hidden' });
+    assert.equal(await copyButton.evaluate(el => document.activeElement === el), true);
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()).startsWith('# Code fixture'));
+    await copyButton.click();
+    await copyOptions.first().click();
+    await copyMenu.waitFor({ state: 'hidden' });
+    await page.waitForFunction(async () => (await navigator.clipboard.read()).some(item => item.types.includes('text/html')));
+    const copiedHtml = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return (await item.getType('text/html')).text();
+    });
+    assert.match(copiedHtml, /<h1[^>]*>Code fixture<\/h1>/);
+
     const exportButton = dock.getByRole('button', { name: '書き出し', exact: true });
     const exportMenu = dock.getByRole('menu', { name: '書き出し', exact: true });
     assert.equal(await dock.getByRole('menuitem').count(), 0);

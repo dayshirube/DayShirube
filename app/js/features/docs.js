@@ -552,7 +552,7 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
   const isPdf = /\.pdf$/i.test(path), pdfSib = !isPdf && /\.(md|markdown)$/i.test(path) && docsIndexed(path.replace(/\.(md|markdown)$/i, ".pdf"));
   const skillPanel = () => route() === "toolbox" && path.endsWith("/SKILL.md")
     ? `<section class="skill-insights" data-skill-path="${esc(path)}">${toolboxSkillUsage(path)}</section>` : "";
-  const shell = (inner) => `<div class="mdoc ${isPdf || isHtml ? "is-pdf" : ""}"><div class="mdoc-bar">${treeBtn}${DOCS.stack.length > 1 ? `<button class="btn sm" data-doc-back>${tr("{0}戻る", { 0: I.left })}</button>` : ""}${rd ? `<button class="btn sm" data-doc="${esc(rd)}" title="${esc(rd)}">${tr("{0}フォルダの README", { 0: I.folder })}</button>` : ""}<span class="mdoc-path" title="${esc(path)}"><bdi>${esc(path.replace(/^\/home\/[^/]+\/projects\//, ""))}</bdi></span>${copyBtn(winPath(fileUrl(path)), tr("パスをコピーしました"))}${isHtml ? `<a class="btn sm" href="${esc(docFileUrl(path))}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（ここと同じく、DayShirube には触れない形で動く）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isPdf ? `<a class="btn sm" href="/api/pdf?path=${encodeURIComponent(path)}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（印刷・ダウンロード）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isOffice ? officeBarBtns(path): isImg ? "" : isCode ? `<button class="btn sm" data-md-copy="raw" title="${tr("ファイルの中身をそのままコピー")}">${tr("{0}コピー", { 0: I.copy })}</button>` : isDrawio ? (SERVED ? `<button class="btn sm" data-drawio-edit title="${tr("draw.io のエディタで直す（エディタはインターネットから読み込む。図の中身は外に送らない）")}">${tr("{0}編集", { 0: I.edit })}</button>` : "") : `${SERVED ? `<button class="btn sm" data-doc-edit title="${tr("本文を直す（メモ帳と同じエディタ。保存は Markdown のまま）")}">${tr("{0}編集", { 0: I.edit })}</button>` : ""}${pdfSib ? `<button class="btn sm" data-doc="${esc(pdfSib.path)}" title="${tr("この資料から作った PDF を開く")}">${tr("{0}PDF を開く", { 0: I.file })}</button>` : ""}<button class="btn sm" data-md-copy="raw" title="${tr("Markdown のソースをそのままコピー")}">${I.copy}MD</button><button class="btn sm" data-md-copy="rich" title="${tr("見出し・表・図を整えた形でコピー（Confluence などに貼り付け）")}">${tr("{0}リッチ", { 0: I.copy })}</button>${docExportPicker()}`}${typeof chatDockBtn === "function" ? chatDockBtn() : ""}<button class="icon-btn sm" data-doc-max title="${tr("{0}（端のドラッグで好きな大きさに。端のダブルクリックでも切り替え）", { 0: DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる") })}">${DOCSIZE.max ? I.shrink : I.expand}</button><button class="icon-btn sm mdoc-close" data-doc-close title="${tr("閉じる（Esc）")}" aria-label="${tr("閉じる")}">${I.x}</button></div><div class="mdoc-grid ${treeOn ? "t" : ""}" style="${DOCSIZE.tw ? `--tw:${DOCSIZE.tw}px;` : ""}${DOCSIZE.cw ? `--cw:${DOCSIZE.cw}px;` : ""}">${tree}<div class="mdoc-main">${skillPanel()}${inner}</div><nav class="mdoc-toc" hidden></nav></div></div>`;
+  const shell = (inner) => `<div class="mdoc ${isPdf || isHtml ? "is-pdf" : ""}"><div class="mdoc-bar">${treeBtn}${DOCS.stack.length > 1 ? `<button class="btn sm" data-doc-back>${tr("{0}戻る", { 0: I.left })}</button>` : ""}${rd ? `<button class="btn sm" data-doc="${esc(rd)}" title="${esc(rd)}">${tr("{0}フォルダの README", { 0: I.folder })}</button>` : ""}<span class="mdoc-path" title="${esc(path)}"><bdi>${esc(path.replace(/^\/home\/[^/]+\/projects\//, ""))}</bdi></span>${copyBtn(winPath(fileUrl(path)), tr("パスをコピーしました"))}${isHtml ? `<a class="btn sm" href="${esc(docFileUrl(path))}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（ここと同じく、DayShirube には触れない形で動く）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isPdf ? `<a class="btn sm" href="/api/pdf?path=${encodeURIComponent(path)}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（印刷・ダウンロード）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isOffice ? officeBarBtns(path): isImg ? "" : isCode ? `<button class="btn sm" data-md-copy="raw" title="${tr("ファイルの中身をそのままコピー")}">${tr("{0}コピー", { 0: I.copy })}</button>` : isDrawio ? (SERVED ? `<button class="btn sm" data-drawio-edit title="${tr("draw.io のエディタで直す（エディタはインターネットから読み込む。図の中身は外に送らない）")}">${tr("{0}編集", { 0: I.edit })}</button>` : "") : `${SERVED ? `<button class="btn sm" data-doc-edit title="${tr("本文を直す（メモ帳と同じエディタ。保存は Markdown のまま）")}">${tr("{0}編集", { 0: I.edit })}</button>` : ""}${pdfSib ? `<button class="btn sm" data-doc="${esc(pdfSib.path)}" title="${tr("この資料から作った PDF を開く")}">${tr("{0}PDF を開く", { 0: I.file })}</button>` : ""}${docCopyPicker()}${docExportPicker()}`}${typeof chatDockBtn === "function" ? chatDockBtn() : ""}<button class="icon-btn sm" data-doc-max title="${tr("{0}（端のドラッグで好きな大きさに。端のダブルクリックでも切り替え）", { 0: DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる") })}">${DOCSIZE.max ? I.shrink : I.expand}</button><button class="icon-btn sm mdoc-close" data-doc-close title="${tr("閉じる（Esc）")}" aria-label="${tr("閉じる")}">${I.x}</button></div><div class="mdoc-grid ${treeOn ? "t" : ""}" style="${DOCSIZE.tw ? `--tw:${DOCSIZE.tw}px;` : ""}${DOCSIZE.cw ? `--cw:${DOCSIZE.cw}px;` : ""}">${tree}<div class="mdoc-main">${skillPanel()}${inner}</div><nav class="mdoc-toc" hidden></nav></div></div>`;
   const treeTop = drawer.querySelector(".mdoc-tree")?.scrollTop || 0;
   const reopen = drawer.classList.contains("open") && drawer.classList.contains("center") && drawer.querySelector(".mdoc");
   openDrawer(shell(`<div class="sub" style="padding:24px 4px">${tr("読み込み中…")}</div>`), !!reopen, { center: true, from, focus });
@@ -638,7 +638,7 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
       m.initialize(DOCS.mmCfg);
       const nodes = mm.map((c) => { const d = document.createElement("div"); d.className = "mermaid"; d.dataset.src = c.textContent; d.textContent = c.textContent; c.parentElement.replaceWith(d); return d; });
       await mermaidDraw(m, nodes);
-      nodes.forEach((d) => d.insertAdjacentHTML("beforeend", `<span class="mm-tools">${SERVED ? `<button class="btn sm" data-mm="edit" title="${tr("図のコードをその場で直す（右に仕上がりが出ます）")}">${tr("{0}編集", { 0: I.edit })}</button>` : ""}<button class="btn sm" data-mm="save" title="${tr("PNG 画像として保存")}">${tr("{0}保存", { 0: I.down })}</button><button class="btn sm" data-mm="copy" title="${tr("画像としてコピー（Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.copy })}</button></span>`));
+      nodes.forEach((d) => d.insertAdjacentHTML("beforeend", `<span class="mm-tools">${SERVED ? `<button class="btn sm" data-mm="edit" title="${tr("図のコードをその場で直す（右に仕上がりが出ます）")}">${tr("{0}編集", { 0: I.edit })}</button>` : ""}<button class="btn sm" data-mm="save" title="${tr("PNG 画像として保存")}">${tr("{0}保存", { 0: I.down })}</button><button class="btn sm" data-mm="copy" title="${tr("画像としてコピー")}">${tr("{0}画像コピー", { 0: I.copy })}</button></span>`));
     } catch (e) { mm.forEach((c) => c.parentElement?.classList.add("mermaid-err")); toast(tr("図の描画に失敗しました（コードのまま表示）"), "warn"); }
   }
 }
@@ -696,6 +696,15 @@ async function mermaidAction(btn) {
     } else { await navigator.clipboard.write([new ClipboardItem({ "image/png": png.blob })]); toast(tr("図を画像としてコピーしました")); }
   } catch (e) { toast(tr("画像にできませんでした: {error}", { error: e.message }), "err"); }
 }
+function docCopyPicker() {
+  return pickHtml({
+    label: tr("コピー"), icon: "copy", down: true, actions: true, cls: "doc-copy-pick",
+    groups: [{ items: [
+      { attrs: 'data-md-copy="rich"', name: tr("書式付き"), note: tr("見出しや表の書式を保ってコピー") },
+      { attrs: 'data-md-copy="raw"', name: tr("Markdown 原文"), note: tr("Markdown のソースをそのままコピー") },
+    ] }],
+  });
+}
 async function copyDoc(kind) {
   const cur = DOCS.cur; if (!cur) { toast(tr("資料を読み込み中です"), "warn"); return; }
   if (kind === "raw") {
@@ -704,7 +713,7 @@ async function copyDoc(kind) {
     copyText(text, code ? tr("コードをコピーしました") : tr("Markdown をコピーしました"));
     return;
   }
-  toast(tr("リッチ形式を作っています…"));
+  toast(tr("書式付きのコピーを準備しています…"));
   try {
     const body = drawer.querySelector(".md-body").cloneNode(true);
     body.querySelectorAll(".code-copy,.mm-tools").forEach((x) => x.remove());
@@ -725,17 +734,17 @@ async function copyDoc(kind) {
     body.querySelectorAll("[data-doc],[data-anchor],[data-copy]").forEach((a) => { if (a.tagName === "A" && !a.getAttribute("href")) a.replaceWith(...a.childNodes); });
     const html = `<div>${body.innerHTML}</div>`;
     await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([cur.text], { type: "text/plain" }) })]);
-    toast(tr("リッチ形式でコピーしました（Confluence に貼り付け）"));
+    toast(tr("書式付きでコピーしました"));
     if (pngs.length) docFigDialog(pngs);
-  } catch (e) { toast(tr("リッチコピーに失敗: {error}", { error: e.message }), "err"); }
+  } catch (e) { toast(tr("書式付きでコピーできませんでした: {error}", { error: e.message }), "err"); }
 }
-// リッチコピーの後: 図を1枚ずつ画像としてコピーする小窓（Confluence など、HTML に埋め込んだ画像を捨てる貼り付け先向け）
+// 書式付きコピーの後、図を1枚ずつ画像としてコピーできる小窓
 function docFigDialog(pngs) {
   document.querySelector("dialog.fig-dlg")?.remove();
   const dlg = document.createElement("dialog"); dlg.className = "ask fig-dlg";
-  dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("図は1枚ずつ貼ってください")}</h3>
+  dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("図を個別にコピー")}</h3>
     <button type="submit" class="icon-btn" value="ok" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
-    <div class="sub" style="font-size:calc(12.5px * var(--fs, 1));line-height:1.7">${tr("文章・表はコピーしました。Confluence などは、一緒にコピーした図を捨てることがあります。図が入らなかったら、本文の「（図n）」の位置で、下のボタンを押してから貼り付けてください。")}</div>
+    <div class="sub" style="font-size:calc(12.5px * var(--fs, 1));line-height:1.7">${tr("貼り付けた本文に図が入らなかった場合は、下から図をコピーし、本文の「（図n）」の位置に貼り付けてください。")}</div>
     <div class="fig-list">${pngs.map((g, i) => `<button type="button" class="btn" data-fig="${i}"><img src="${g.dataUrl}" alt=""><span>${tr("図{0} をコピー", { 0: i + 1 })}</span></button>`).join("")}</div></form>`;
   dlg.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-fig]"); if (!b) return;
@@ -950,7 +959,7 @@ function docImgTools(body) {
     im.replaceWith(w); w.appendChild(im);
     w.insertAdjacentHTML("beforeend", `<span class="md-img-tools">
       <button type="button" class="code-copy" data-img-zoom aria-label="${tr("画像を拡大")}" title="${tr("拡大して見る（画像を押しても開きます）")}">${I.expand}</button>
-      <button type="button" class="code-copy" data-img-copy aria-label="${tr("画像をコピー")}" title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${I.copy}</button>
+      <button type="button" class="code-copy" data-img-copy aria-label="${tr("画像をコピー")}" title="${tr("画像としてコピー")}">${I.copy}</button>
       <button type="button" class="code-copy" data-img-save aria-label="${tr("画像を保存")}" title="${tr("画像を保存")}">${I.down}</button>
     </span>`);
   });
