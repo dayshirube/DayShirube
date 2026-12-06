@@ -38,7 +38,7 @@ function paintNotificationHistory() {
   bell.setAttribute("aria-label", unread ? tr("通知（未読 {0} 件）", { 0: unread }) : tr("通知"));
   const history = $("[data-notify-history]");
   if (!history) return;
-  const readAll = history.querySelector("[data-notify-read-all]");
+  const readAll = $("[data-notify-read-all]");
   if (!unread && document.activeElement === readAll) {
     $("[data-notify-close]")?.focus({ preventScroll: true });
   }
@@ -83,7 +83,7 @@ function bindNotificationHistory(dialog) {
     history.querySelector("ul").scrollTop = 0;
     paintNotificationHistory();
   });
-  history.querySelector("[data-notify-read-all]").addEventListener("click", () => {
+  dialog.querySelector("[data-notify-read-all]").addEventListener("click", () => {
     syncNotificationHistory({ action: "read-all", through: NOTIFICATION_HISTORY.data.through });
   });
   history.querySelector("ul").addEventListener("click", (event) => {

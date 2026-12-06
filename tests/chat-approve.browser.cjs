@@ -84,7 +84,7 @@ const launchChromium = require('./browser-launch.cjs');
       contentType: 'text/event-stream', body: '',
     }));
     await page.goto(origin + '/#/today', { waitUntil: 'commit' });
-    const notices = page.getByRole('dialog', { name: '通知', exact: true });
+    const notices = page.getByRole('dialog', { name: '通知履歴', exact: true });
     await page.getByRole('button', { name: '通知（未読 3 件）', exact: true }).waitFor();
     await page.mouse.move(640, 2);
     await page.locator('#notifyBtn').click();

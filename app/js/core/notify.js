@@ -28,11 +28,14 @@ function showNotifications() {
   dialog.className = "ask notify-dialog";
   dialog.setAttribute("aria-labelledby", "notifyTitle");
   dialog.innerHTML = `<form method="dialog">
-    <header class="ask-head"><h3 id="notifyTitle">${tr("通知")}</h3>
-      <button type="submit" class="icon-btn" data-notify-close autofocus aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
-    ${SERVED ? `<section data-notify-history aria-labelledby="notifyHistoryTitle">
-      <div class="notify-history-head"><h4 id="notifyHistoryTitle">${tr("通知履歴")}</h4>
-        <button type="button" class="icon-btn" data-notify-read-all disabled aria-label="${tr("すべて既読にする")}" title="${tr("すべて既読にする")}">${I.checks}</button></div>
+    <header class="ask-head">
+      <h3 id="notifyTitle">${tr(SERVED ? "通知履歴" : "通知")}</h3>
+      <div class="head-actions">
+        ${SERVED ? `<button type="button" class="icon-btn" data-notify-read-all disabled aria-label="${tr("すべて既読にする")}" title="${tr("すべて既読にする")}">${I.checks}</button>` : ""}
+        <button type="submit" class="icon-btn" data-notify-close autofocus aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>
+      </div>
+    </header>
+    ${SERVED ? `<section data-notify-history>
       <div class="seg notify-history-filters" role="group" aria-label="${tr("通知の種類")}">
         <button type="button" class="on" data-notify-filter="all" aria-pressed="true">${tr("すべて")}</button>
         <button type="button" data-notify-filter="task" aria-pressed="false">${tr("タスク")}</button>
