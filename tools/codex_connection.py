@@ -21,6 +21,7 @@ def sqlite_args(executable: str, state: Path | None = None) -> list[str]:
 
 _TEST_LOCK = threading.Lock()
 _REPLY = "BRIDGE_CODEX_OK"
+MANAGED_PREFERENCES_ERROR = "Failed to synchronize managed preferences"
 
 
 def login_state(executable: str, cwd: Path) -> str:
@@ -54,9 +55,10 @@ def billing(executable: str, cwd: Path, *, env: dict | None = None, options=()) 
 
 
 @asynccontextmanager
-async def app_server(executable: str, cwd: Path):
+async def app_server(executable: str, cwd: Path, *, chat_args: list[str] | None = None):
+    args = chat_args if chat_args is not None else [executable, "app-server", *sqlite_args(executable)]
     process = await asyncio.create_subprocess_exec(
-        executable, "app-server", *sqlite_args(executable), cwd=cwd,
+        *args, cwd=cwd, start_new_session=chat_args is not None,
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL, limit=8 * 1024 * 1024,
     )
@@ -75,6 +77,8 @@ async def app_server(executable: str, cwd: Path):
                 packet = json.loads(line)
                 if packet.get("id") == sequence and ("result" in packet or "error" in packet):
                     if "error" in packet:
+                        if MANAGED_PREFERENCES_ERROR in str(packet["error"].get("message", "")):
+                            raise ValueError(MANAGED_PREFERENCES_ERROR)
                         raise ValueError(f"Codex CLI が {method} の情報を返せませんでした。")
                     return packet.get("result") or {}
             raise ValueError("Codex CLI から情報を取得できませんでした。")
@@ -129,11 +133,24 @@ def model_settings(executable: str, cwd: Path) -> tuple[str | None, list[list[st
         return None, []
 
 
-def test_connection(executable: str, cwd: Path) -> None:
+async def _check_chat_start(executable: str, cwd: Path, workspace: Path) -> None:
+    import codex_chat
+
+    async with app_server(executable, cwd, chat_args=codex_chat.argv(executable, workspace, "safe")) as exchange:
+        await exchange("thread/start", {"cwd": str(cwd), "ephemeral": True, "sandbox": "workspace-write",
+                                        "approvalPolicy": "on-request", "approvalsReviewer": "user"})
+
+
+def test_connection(executable: str, cwd: Path, *, workspace: Path | None = None) -> None:
     """確認用の一言を送り、返答を検証する。Bridge の会話として保存しない。"""
     if not _TEST_LOCK.acquire(blocking=False):
         raise ValueError("接続テストを実行中です。完了を待ってください。")
     try:
+        if workspace is not None:
+            try:
+                asyncio.run(asyncio.wait_for(_check_chat_start(executable, cwd, workspace), timeout=12))
+            except asyncio.TimeoutError as ex:
+                raise ValueError("Codex の会話の初期化が時間内に終わりませんでした") from ex
         args = [
             executable, "exec", "--json", "--ephemeral", "--skip-git-repo-check",
             "--sandbox", "read-only", "-c", 'approval_policy="never"', *sqlite_args(executable),

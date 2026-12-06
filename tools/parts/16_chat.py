@@ -901,9 +901,11 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
     DayShirube の会話 ID を、現在の AI のセッション ID に解決して起動する。
     handoff_from（今の AI のセッション）があれば agent に引き継ぐ: 引き継ぎメモ（handoff_note で手直しできる）を発言の頭に付けて送る。
     前に使った AI なら、そのセッションを再開して、離れていた間のやり取りだけを渡す。"""
-    import chat_development, codex_accounts, settings
+    import autoreload, chat_development, codex_accounts, settings
     user_request = message
     with _CHAT_LOCK:
+        if autoreload.RESTARTING.is_set():
+            raise ValueError("サーバーの再起動が終わってから送ってください")
         session = _chat_thread_id(_chat_session_id(session)) if session else None
         if session and any(not j["done"] and j["session"] == session for j in CHAT_JOBS.values()):
             raise ValueError("この会話は返事を作っている途中です")

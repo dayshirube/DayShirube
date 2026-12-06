@@ -753,6 +753,10 @@ function chatMsgHtml(m, cwd, agent) {
   if (m.role === "approve") return chatApproveHtml(m);
   if (m.role === "toolerr") return `<div class="chat-tool err">${I.alert}<span>${esc(m.text)}</span></div>`;
   if (m.role === "error") {
+    if (clIsCodex(agent) && codexManagedPreferencesError(m.text)) {
+      const restart = canRestartDayShirube() ? `<button type="button" class="btn sm" data-srv-restart>${tr("サーバーを再起動")}</button>` : "";
+      return `<div class="readonly-note">${I.alert}<span>${tr("Codex が Mac の管理設定を読み込めませんでした")}</span>${restart}</div>`;
+    }
     const loginHelp = clIsClaude(agent) && CLAUDE_AUTH_ERROR.test(m.text || "")
       ? ` <button type="button" class="btn sm" data-cl-setup="${esc(agent)}">${tr("CLI のログイン手順")}</button>`
       : "";

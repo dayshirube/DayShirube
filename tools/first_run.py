@@ -7,7 +7,7 @@
 --from-app: アプリの中の本体を ~/Library/Application Support/DayShirube/bridge に写し（無いか、アプリのほうが新しい版のとき）、
             そこから --detach で起動する。アプリは署名で中身を変えられないため、書き換わる本体はアプリの外に置く。
             うまくいかないときは、ターミナルの代わりにダイアログで知らせる。
---detach:   serve を裏で動かしたまま終わる（ログは <ワークスペース>/.bridge/serve.log）。
+--detach:   serve を裏で動かしたまま終わる（Mac は現在の GUI セッションの LaunchAgent。ログは <ワークスペース>/.bridge/serve.log）。
 
 1. PyYAML が無ければ ~/.config/bridge/python に入れる（pip --target。OS の Python を汚さない）
 2. ワークスペースを決める: BRIDGE_HOME → ~/.config/bridge/home → 無ければ ~/DayShirube を作る（tools/setup.py）
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -169,10 +170,33 @@ def main(argv: list[str]) -> int:
     return _main(argv)
 
 
+def wait_for_predecessor(pid: int, port: int) -> None:
+    """引き継ぎ先は、古い serve が閉じてからポートを開く。"""
+    if pid <= 1:
+        raise SystemExit("引き継ぐ DayShirube のプロセスが不正です")
+    for _ in range(80):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        # 同じ LaunchAgent を後日に起動したとき、再利用された PID を待たない。
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+                pass
+        except ConnectionRefusedError:
+            return
+        except TimeoutError:
+            pass
+        time.sleep(0.25)
+    raise SystemExit("前の DayShirube が終了しなかったため、再起動できませんでした")
+
+
 def _main(argv: list[str]) -> int:
     def opt(name: str) -> str | None:
         return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
     port = int(opt("--port") or 8765)
+    if previous_pid := opt("--wait-for-pid"):
+        wait_for_predecessor(int(previous_pid), port)
     if ".app/Contents/Resources/python-" in sys.executable:   # DayShirube.app の同梱の Python で動いている → AI の python3 もこれに向ける
         import python_shim
         say(python_shim.ensure(sys.executable))
@@ -201,31 +225,42 @@ def _main(argv: list[str]) -> int:
     say(f"DayShirube を起動します（データ: {ws}）")
     detach = "--detach" in argv
     windows = sys.platform == "win32"
-    # Windows のログでも日本語を読めるよう、子プロセスに UTF-8 モードを指定する。
-    args = [sys.executable, "-X", "utf8", str(APP / "tools" / "tasks.py"), "serve", str(port)]
-    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if windows and detach else 0
-    log = open(ws / ".bridge" / "serve.log", "ab") if detach else None
-    try:
-        proc = subprocess.Popen(args, cwd=str(ws), env=env, stdout=log, stderr=log,
-                                stdin=subprocess.DEVNULL if detach else None, start_new_session=detach and not windows,
-                                creationflags=flags)
-    finally:
-        if log:
-            log.close()
+    log_path = ws / ".bridge" / "serve.log"
+    proc = None
+    if detach and sys.platform == "darwin":
+        import autostart_mac
+        try:
+            autostart_mac.start_session(ws, port, env)
+        except (ValueError, OSError, subprocess.TimeoutExpired) as ex:
+            raise SystemExit(str(ex)) from ex
+    else:
+        # Windows のログでも日本語を読めるよう、子プロセスに UTF-8 モードを指定する。
+        args = [sys.executable, "-X", "utf8", str(APP / "tools" / "tasks.py"), "serve", str(port)]
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if windows and detach else 0
+        log = log_path.open("ab") if detach else None
+        try:
+            proc = subprocess.Popen(args, cwd=str(ws), env=env, stdout=log, stderr=log,
+                                    stdin=subprocess.DEVNULL if detach else None, start_new_session=detach and not windows,
+                                    creationflags=flags)
+        finally:
+            if log:
+                log.close()
     for _ in range(120):
-        if proc.poll() is not None:
-            raise SystemExit(f"DayShirube を起動できませんでした（ログ: {ws / '.bridge' / 'serve.log'}）" if detach else proc.returncode or 1)
+        if proc is not None and proc.poll() is not None:
+            raise SystemExit(f"DayShirube を起動できませんでした（ログ: {log_path}）" if detach else proc.returncode or 1)
         if serving_root(port, ws) == str(ws):
             break
         time.sleep(0.25)
     else:
-        proc.terminate()
-        proc.wait()
-        raise SystemExit(f"ポート {port} で DayShirube の起動を確認できませんでした")
+        if proc is not None:
+            proc.terminate()
+            proc.wait()
+        detail = f"（ログ: {log_path}）" if detach else ""
+        raise SystemExit(f"ポート {port} で DayShirube の起動を確認できませんでした{detail}")
     if "--no-open" not in argv:
         open_browser(url)
     if detach:
-        say(f"開きました: {url}（裏で動いています。ログ: {ws / '.bridge' / 'serve.log'}）")
+        say(f"開きました: {url}（裏で動いています。ログ: {log_path}）")
         return 0
     say(f"起動しました: {url}" if "--no-open" in argv else f"開きました: {url}\nこの窓を閉じると DayShirube も止まります（使っている間は開いたままに）。")
     try:

@@ -1522,11 +1522,25 @@ def serve(port: int = 8765) -> None:
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/restart":  # 画面の「サーバーを再起動」: 自動再起動が効かず古いコードのままのとき（tools/autoreload.py）
-                if not self._local_ok():
+                if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
                 import autoreload
-                autoreload.restart()
-                return self._json(200, {"ok": True})
+                with _CHAT_LOCK:
+                    started = autoreload.state()["started"]
+                    if autoreload.RESTARTING.is_set():
+                        return self._json(200, {"ok": True, "started": started})
+                    if sys.platform == "darwin":
+                        if busy() or (updater and updater.status()["phase"] == "installing"):
+                            return self._json(409, {"error": "進行中の処理が終わってから、サーバーを再起動してください"})
+                        import autostart_mac
+                        if not autostart_mac.managed(port):
+                            try:
+                                autostart_mac.start_session(ROOT, port, previous_pid=os.getpid())
+                            except (ValueError, OSError, subprocess.TimeoutExpired) as ex:
+                                sys.stderr.write(f"Mac の再起動を予約できませんでした: {ex}\n")
+                                return self._json(503, {"error": "Mac のログインセッションで再起動できません。DayShirube を終了し、ログイン中の Mac から開き直してください"})
+                    autoreload.restart(fresh_process=sys.platform == "darwin")
+                return self._json(200, {"ok": True, "started": started})
             if self.path == "/api/reload-now":  # 画面の「今すぐ切り替える」: 進行中のチャットを待たずに新しいコードで起動し直す（tools/autoreload.py）
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})

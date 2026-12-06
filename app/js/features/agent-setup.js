@@ -57,7 +57,8 @@ async function openAgentSetup(a = CL.agent) {
         <option value="">${tr("ワークスペース")}</option>
         ${chatFolders().map((f) => `<option value="${esc(f.pid)}">${esc(f.p.name)}</option>`).join("")}
       </select><button class="btn sm" type="button" data-codex-folder-test disabled>${tr("会話を保存せず試す")}</button></div>
-      <p class="sub conn-folder-status" role="status" data-codex-folder-status></p></div>` : "";
+      <p class="sub conn-folder-status" role="status" data-codex-folder-status></p>
+      <button type="button" class="btn sm" data-codex-restart data-srv-restart hidden>${tr("サーバーを再起動")}</button></div>` : "";
   const own = managed ? `<div class="d-sec"><h4>${tr("この接続")}</h4><div class="conn-acts">
       <button type="button" class="btn sm" data-ai-acct-rename="${esc(a)}" data-name="${esc(s.account || name)}">${I.edit}${tr("名前を変える")}</button>
       <button type="button" class="btn sm danger" data-ai-acct-remove="${esc(a)}" data-name="${esc(s.account || name)}" data-note="${esc(s.removal_note || "")}">${I.trash}${tr("外す")}</button></div></div>` : "";
@@ -78,6 +79,7 @@ async function refreshCodexFolder(section) {
   const project = $("[data-codex-project]", section);
   const status = $("[data-codex-folder-status]", section);
   const button = $("[data-codex-folder-test]", section);
+  $("[data-codex-restart]", section).hidden = true;
   const selected = project.value;
   button.disabled = true;
   status.textContent = tr("確認中…");
@@ -99,15 +101,19 @@ function bindCodexFolder(section) {
   const project = $("[data-codex-project]", section);
   const status = $("[data-codex-folder-status]", section);
   const button = $("[data-codex-folder-test]", section);
+  const restart = $("[data-codex-restart]", section);
   project.addEventListener("change", () => refreshCodexFolder(section));
   button.addEventListener("click", async () => {
     button.disabled = project.disabled = true;
+    restart.hidden = true;
     status.textContent = tr("Codex の応答を待っています…");
     try {
       const result = await api("/api/codex/test", { project: project.value });
       status.textContent = tr("接続できました ／ {0}", { 0: result.cwd });
     } catch (e) {
-      status.textContent = e.message;
+      const syncFailed = codexManagedPreferencesError(e.message);
+      status.textContent = syncFailed ? tr("Codex が Mac の管理設定を読み込めませんでした") : e.message;
+      restart.hidden = !syncFailed || !canRestartDayShirube();
     } finally {
       button.disabled = project.disabled = false;
     }

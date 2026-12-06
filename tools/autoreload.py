@@ -33,6 +33,7 @@ _IDLE = {"pending": False, "since": None, "waiting": False, "error": False}
 STATE = _IDLE.copy()
 STARTED = time.time_ns()
 FORCE = threading.Event()   # 画面の「今すぐ切り替える」: 進行中のチャットを待たずに起動し直す
+RESTARTING = threading.Event()
 
 
 def state() -> dict:
@@ -116,13 +117,22 @@ def loop(tools: Path, busy: Callable[[], bool], stop_busy: Callable[[], None]) -
         os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
-def restart() -> None:
-    """画面の「サーバーを再起動」: 少し待って（返事を返してから）今のコードで起動し直す。自動再起動が効かないときの手動の手段"""
+def restart(*, fresh_process: bool = False) -> None:
+    """画面への応答を返す時間を置いてから、serve を起動し直す。"""
+    RESTARTING.set()
+
     def go():
         time.sleep(0.5)
         _log("画面の操作で起動し直します")
         sys.stdout.flush()
-        os.execv(sys.executable, [sys.executable, *sys.argv])
+        try:
+            if fresh_process:
+                # launchd が新しい子を作る。execv では失効した Mach ポートを引き継ぐ。
+                os._exit(os.EX_TEMPFAIL)
+            os.execv(sys.executable, [sys.executable, *sys.argv])
+        except OSError as ex:
+            _log(f"再起動できませんでした: {ex}")
+            RESTARTING.clear()
     threading.Thread(target=go, daemon=True).start()
 
 

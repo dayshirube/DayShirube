@@ -523,7 +523,7 @@ def codex_test_folder(project: str) -> dict:
     executable = codex_setup.find_bin()
     if not executable:
         raise ValueError("先に Codex CLI をセットアップしてください。")
-    codex_connection.test_connection(executable, cwd)
+    codex_connection.test_connection(executable, cwd, workspace=ROOT if sys.platform == "darwin" else None)
     return {"cwd": str(cwd)}
 
 

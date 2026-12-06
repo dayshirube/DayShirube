@@ -93,6 +93,35 @@ function srvUpShow(html, key) {
 }
 function srvUpHide() { SRVUP.el?.remove(); SRVUP.el = null; }
 
+function codexManagedPreferencesError(text) {
+  return String(text || "").includes("Failed to synchronize managed preferences");
+}
+
+function canRestartDayShirube() {
+  return SERVED && ["localhost", "127.0.0.1"].includes(location.hostname);
+}
+
+async function restartDayShirube(button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const { started } = await api("/api/restart", {});
+    toast(tr("切り替えています…"));
+    if (!started) { setTimeout(() => location.reload(), 4000); return; }
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      let health;
+      try { health = await api("/api/health"); } catch { continue; }
+      if (health.reload?.started && health.reload.started !== started) { location.reload(); return; }
+    }
+    toast(tr("サーバーの再起動を確認できませんでした"), "err");
+  } catch (ex) {
+    toast(tr("切り替えられませんでした: {0}", { 0: ex.message }), "err");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function srvUpCheck() {
   let h;
   try { h = await api("/api/health"); } catch {
@@ -139,11 +168,8 @@ document.addEventListener("click", async (e) => {
   if (el.closest("[data-app-update-check]")) return appUpdateAction("check");
   if (el.closest("[data-app-update-install]")) return appUpdateAction("install");
   if (el.closest("[data-srv-hide]")) { SRVUP.hidden = SRVUP.el?.dataset.key || ""; srvUpHide(); return; }
-  if (el.closest("[data-srv-restart]")) {   // 古いコードのまま動いているサーバーを、手で起動し直す
-    try { await api("/api/restart", {}); toast(tr("切り替えています…")); setTimeout(() => location.reload(), 4000); }
-    catch (ex) { toast(tr("切り替えられませんでした: {0}", { 0: ex.message }), "err"); }
-    return;
-  }
+  const restart = el.closest("[data-srv-restart]");
+  if (restart) return restartDayShirube(restart);
   if (el.closest("[data-srv-reload]")) { location.reload(); return; }
   if (el.closest("[data-srv-now]")) {
     const ok = tr("今すぐ切り替える");

@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import chat_approve
 import codex_accounts
+import codex_connection
 import tasks
 
 SESSION = "10000000-1000-4000-8000-000000000001"
@@ -30,6 +31,8 @@ def receive(method=None):
 
 if sys.argv[1] == "exec":
     send(type="thread.started", thread_id=%r)
+    if "--ephemeral" in sys.argv:
+        send(type="item.completed", item={"type": "agent_message", "text": "BRIDGE_CODEX_OK"})
     send(type="turn.completed")
     sys.exit()
 assert sys.argv[1] == "app-server"
@@ -48,6 +51,13 @@ assert thread["params"]["approvalsReviewer"] == "user"
 assert thread["params"]["sandbox"] == "workspace-write"
 if thread["method"] == "thread/resume":
     assert thread["params"]["threadId"] == %r
+if thread["params"].get("ephemeral"):
+    if os.environ.get("DAYSHIRUBE_TEST_BAD_PREFERENCES"):
+        send(id=thread["id"], error={"message": "failed to load configuration: Failed to synchronize managed preferences"})
+    else:
+        send(id=thread["id"], result={"thread": {"id": "temporary"}})
+    sys.stdin.read()
+    sys.exit()
 send(id=thread["id"], result={"thread": {"id": %r}})
 turn = receive("turn/start")
 Path("turn.json").write_text(json.dumps(turn["params"]))
@@ -98,6 +108,15 @@ class CodexChatApprove(unittest.TestCase):
         stack.enter_context(patch("harness.ChatGuard", return_value=None))
         stack.enter_context(patch("agents.Codex.bin", return_value=str(fake)))
         stack.callback(lambda: [tasks.chat_stop(job) for job in list(tasks.CHAT_JOBS)])
+
+    def test_connection_checks_chat_start_before_exec(self):
+        exe = str(self.root / "codex")
+        codex_connection.test_connection(exe, self.root, workspace=self.root)
+        with patch.dict(os.environ, {"DAYSHIRUBE_TEST_BAD_PREFERENCES": "1"}), \
+             patch.object(codex_connection.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "Failed to synchronize managed preferences"):
+                codex_connection.test_connection(exe, self.root, workspace=self.root)
+            run.assert_not_called()
 
     def wait(self, job, predicate):
         end = time.monotonic() + 5

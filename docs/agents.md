@@ -1,6 +1,7 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
 > 最終更新: 2026-12-06
+> 変更履歴: 2026-12-06 Mac の Codex 接続確認に App Server の会話初期化を追加
 > 変更履歴: 2026-12-06 Cloud でのスキルの選択を Claude・Codex のチャットにも広げた
 > 変更履歴: 2026-12-06 Antigravity の追加接続（Google Cloud ADC）と共通の接続管理を追加
 > 変更履歴: 2026-12-06 DayShirube AI の Cloud チャットに速度設定を追加
@@ -122,6 +123,8 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
 - 送る前のログインの判定は、設定フォルダの `.claude.json` に `oauthAccount` があるかで見る目安です（CLI は呼ばない）。「詳細」は `claude auth status` で確かめます。
 
 ## Codex を使い始める手順
+
+Mac の「会話を保存せず試す」は、App Server で一時会話を初期化してから短い返答を確認します。管理設定の同期に失敗した場合は、チャットと接続確認に［サーバーを再起動］が出ます。
 
 画面から送った Codex のチャットは、既存のセッションも Codex App Server の標準入出力で動かします。Codex が許可を求めたコマンド・編集は、PC または登録済みスマホで承認できます。［許可］はその問い合わせの1回に適用され、［拒否］または3分経過で拒否を返します。無人の依頼処理は従来の `codex exec --json` で動きます。[出典：Codex App Server の承認仕様](https://learn.chatgpt.com/docs/app-server#approvals)
 

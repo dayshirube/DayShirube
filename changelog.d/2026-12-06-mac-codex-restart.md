@@ -1,0 +1,1 @@
+- macOS の DayShirube を GUI ログインの LaunchAgent で起動・復旧し、Codex の接続確認でチャットの初期化まで確かめるようにした。

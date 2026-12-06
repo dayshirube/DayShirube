@@ -1,6 +1,7 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-06
+> 変更履歴: 2026-12-06 macOS のバックグラウンド起動と手動再起動を GUI セッションの LaunchAgent に変更
 > 変更履歴: 2026-12-06 「はじめに」から自動起動を登録できることを追記
 > 変更履歴: 2026-12-06 登録していない場所の作業メモ（place-log）を追加
 > 変更履歴: 2026-12-06 PC 間のパスの読み替えを Windows のパスにも広げ、check のリンク確認でも使うようにした
@@ -105,6 +106,9 @@ bash tools/autostart.sh uninstall   # 自動起動をやめる
 | linger（`loginctl enable-linger`） | ターミナルを開いていなくても動かす |
 | Windows のスタートアップ `bridge-wsl.vbs` | Windows ログオン時に WSL を裏で起動したままにする（WSL は使わないと自動で止まるため） |
 | Mac: launchd の `~/Library/LaunchAgents/com.dayshirube.serve.plist` | ログインしたら serve を裏で起動。落ちたら 30 秒あけて起動し直す。同じワークスペースの serve が既に動いていれば何もしない。登録したときの Python と PATH を使い、ログは `<ワークスペース>/.bridge/autostart.log`（`tools/autostart_mac.py`。管理者の権限は不要） |
+
+- Mac のアプリから開くと、現在の GUI ログイン用の LaunchAgent が serve を起動します。ログアウトで終了し、再ログイン後はアプリを開くと新しいセッションで起動します。ログイン時の自動起動を登録済みなら、ログイン時に起動します。
+- Mac で画面の［サーバーを再起動］を押すと、進行中の処理がないことを確認し、LaunchAgent から別のプロセスを起動します。画面は新しいサーバーの応答を確認してから再読み込みします。
 
 - 本体の Python（`tools/*.py`・`tools/parts/*.py`）を変えると、serve が数秒後に自分で起動し直します（`tools/autoreload.py`）。
   - チャットの返事やログインが終わるまでは、画面の上に更新待ちのお知らせが出ます。この機能が入る前のサーバーにつながっている場合も、お知らせが出ます。

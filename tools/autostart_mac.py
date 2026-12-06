@@ -16,16 +16,19 @@
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import plistlib
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parent.parent
 AGENTS = Path.home() / "Library" / "LaunchAgents"
 LABEL = "com.dayshirube.serve"
+JOB_ENV = "DAYSHIRUBE_LAUNCHD_JOB"
 
 
 def label(port: int = 8765) -> str:
@@ -44,6 +47,13 @@ def _launchctl(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["/bin/launchctl", *args], capture_output=True, text=True, timeout=30)
 
 
+def managed(port: int, env=None) -> bool:
+    env = os.environ if env is None else env
+    # 既存のログイン項目にも対応する。新しい項目では launchd が付けた名前と照合する。
+    service = env.get("XPC_SERVICE_NAME", "")
+    return service == label(port) or (service.startswith(label(port) + ".session.") and env.get(JOB_ENV) == service)
+
+
 def workspace() -> Path:
     """BRIDGE_HOME → 今のフォルダ → ~/.config/bridge/home（tasks.py と同じ順）。ワークスペースでなければ例外"""
     sys.path.insert(0, str(CORE / "tools"))
@@ -57,15 +67,26 @@ def workspace() -> Path:
     raise SystemExit("ワークスペースが分かりません。BRIDGE_HOME=<ワークスペース> を付けて実行してください")
 
 
-def build(ws: Path, port: int = 8765, python: str | None = None, path_env: str | None = None) -> dict:
+def build(ws: Path, port: int = 8765, python: str | None = None, path_env: str | None = None,
+          *, session: str | None = None, previous_pid: int | None = None, env=None) -> dict:
     """LaunchAgent の中身（plist の辞書）"""
-    log = str(ws / ".bridge" / "autostart.log")
+    env = os.environ if env is None else env
+    service = session or label(port)
+    log = str(ws / ".bridge" / ("serve.log" if session else "autostart.log"))
+    args = [python or sys.executable, str(CORE / "tools" / "first_run.py"),
+            "--workspace", str(ws), "--port", str(port), "--no-open"]
+    if previous_pid is not None:
+        args.extend(["--wait-for-pid", str(previous_pid)])
+    inherited = ("BRIDGE_AUTORELOAD", "BRIDGE_CLAUDE_BIN", "BRIDGE_REMOTE_PORT", "CODEX_HOME",
+                 "LANG", "LC_ALL", "PYTHONPATH", "PYTHONPYCACHEPREFIX")
+    variables = {key: env[key] for key in inherited if key in env}
+    variables.update({"BRIDGE_HOME": str(ws), "PATH": path_env or env.get("PATH", "/usr/bin:/bin"), JOB_ENV: service})
     return {
-        "Label": label(port),
-        "ProgramArguments": [python or sys.executable, str(CORE / "tools" / "first_run.py"),
-                             "--workspace", str(ws), "--port", str(port), "--no-open"],
+        "Label": service,
+        "ProgramArguments": args,
         "WorkingDirectory": str(ws),
-        "EnvironmentVariables": {"BRIDGE_HOME": str(ws), "PATH": path_env or os.environ.get("PATH", "/usr/bin:/bin")},
+        "EnvironmentVariables": variables,
+        "LimitLoadToSessionType": "Aqua",
         "RunAtLoad": True,
         "KeepAlive": {"SuccessfulExit": False},
         "ThrottleInterval": 30,
@@ -73,6 +94,29 @@ def build(ws: Path, port: int = 8765, python: str | None = None, path_env: str |
         "StandardOutPath": log,
         "StandardErrorPath": log,
     }
+
+
+def start_session(ws: Path, port: int, env=None, previous_pid: int | None = None) -> None:
+    """今の GUI ログインだけで使うジョブ。ログイン時の自動起動設定は変更しない。"""
+    identity = hashlib.sha256(os.fsencode(CORE) + b"\0" + os.fsencode(ws.resolve())).hexdigest()[:12]
+    service = f"{label(port)}.session.{identity}"
+    if previous_pid is not None:
+        service += f".{previous_pid}"
+    domain = _domain()
+    target = f"{domain}/{service}"
+    if _launchctl("print", target).returncode == 0:
+        result = _launchctl("kickstart", target)
+    else:
+        with tempfile.TemporaryDirectory(prefix="dayshirube-launch-") as directory:
+            config = Path(directory) / f"{service}.plist"
+            with config.open("wb") as out:
+                plistlib.dump(build(ws, port, session=service, previous_pid=previous_pid, env=env), out)
+            result = _launchctl("bootstrap", domain, str(config))
+        # 同じ画面を同時に開いたときは、先に登録されたジョブが起動する。
+        if result.returncode and _launchctl("print", target).returncode == 0:
+            return
+    if result.returncode:
+        raise ValueError(f"Mac のログインセッションで DayShirube を起動できません: {(result.stderr or result.stdout).strip()[:200]}")
 
 
 def installed(port: int = 8765) -> dict | None:

@@ -81,5 +81,17 @@ class AutoReload(unittest.TestCase):
         self.assertEqual(self.preflight.call_count, 2)
         self.stop_busy.assert_not_called()
 
+    def test_mac_restart_exits_for_launchd(self):
+        self.addCleanup(autoreload.RESTARTING.clear)
+        with patch.object(autoreload.threading, "Thread", side_effect=lambda target, **kw: Mock(start=target)), \
+             patch.object(autoreload.time, "sleep"), \
+             patch.object(autoreload.os, "_exit", side_effect=Restarted) as exit_process, \
+             patch.object(autoreload.os, "execv") as execv:
+            with self.assertRaises(Restarted):
+                autoreload.restart(fresh_process=True)
+        self.assertTrue(autoreload.RESTARTING.is_set())
+        exit_process.assert_called_once_with(75)
+        execv.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

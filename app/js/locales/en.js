@@ -818,6 +818,8 @@ const UI_MESSAGES_EN = {
   "中身を読み込む": "Load files",
   "検索中…": "Searching…",
   "サーバーを再起動": "Restart server",
+  "サーバーの再起動を確認できませんでした": "Could not verify that the server restarted",
+  "Codex が Mac の管理設定を読み込めませんでした": "Codex could not read the Mac’s managed settings",
   "更新を適用してから、資料を開き直してください。": "Apply the update, then reopen Documents.",
   "この提案を適用しますか？": "Apply this proposal?",
   "この提案を見送りますか？": "Dismiss this proposal?",

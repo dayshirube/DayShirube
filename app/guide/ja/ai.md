@@ -97,6 +97,8 @@ PC のチャットで DayShirube 本体の作業フォルダと Claude Code か 
 
 Antigravity の追加接続には Google Cloud のプロジェクト ID と `gcloud` が必要です。入力後、表示されたコマンドで Google Cloud にログインします。個人向け Google アカウントは、既定の Antigravity 接続から使えます。
 
+Mac で「Codex が Mac の管理設定を読み込めませんでした」と出たら、進行中の作業が終わってから［サーバーを再起動］を押します。画面が開き直ったら、短いメッセージを送って確認できます。
+
 ## モデル・深さ・速度・同時に進める会話数
 
 ![AI ごとのチャット設定](images/chat-settings-aligned.png)
