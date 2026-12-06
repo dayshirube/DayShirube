@@ -31,13 +31,29 @@ function viewGuide() {
   else body = DOMPurify.sanitize(marked.parse(GUIDE.text[cur].replace(/\]\(images\//g, "](guide/ja/images/"), { gfm: true, breaks: false }));   // 写真は章からの相対（images/…）
   const i = GUIDE_CHAPTERS.findIndex(([k]) => k === cur), next = GUIDE_CHAPTERS[i + 1];
   const foot = next ? `<a class="btn guide-next" href="#/guide?c=${next[0]}">${tr("次へ: {0}", { 0: esc(tr(next[1])) })}</a>` : "";
-  return `<div class="page-head guide-head reveal"><div><h1>${tr("使い方")}</h1><div class="sub">${tr("DayShirube の使い方。分からないことは、チャットで AI に聞くこともできます")}</div></div><div class="head-tools">${subSeg("guide")}</div></div>
+  const hidden = D.ui?.nav_hidden?.includes("guide");
+  const visibility = SERVED ? `<button type="button" class="btn sm" data-guide-visibility="${hidden ? "show" : "hide"}">${tr(hidden ? "サイドバーに戻す" : "サイドバーから外す")}</button>` : "";
+  return `<div class="page-head guide-head reveal"><div><h1>${tr("使い方")}</h1><div class="sub">${tr("DayShirube の使い方。分からないことは、チャットで AI に聞くこともできます")}</div></div><div class="head-tools">${subSeg("guide")}${visibility}</div></div>
     <div class="guide reveal">${nav}<article class="panel md-body guide-body" data-guide-body="${cur}">${body}${foot}</article></div>`;
 }
 
 // 本文の外へのリンクは別のタブで開く。画面の中のリンク（#/…）はそのまま移る。
 // 写真（app/guide/ja/images/）は下に説明の文を添える。撮り直しは tests/guide-shots.browser.cjs
 function guideAfter({ el }) {
+  const visibility = el.querySelector("[data-guide-visibility]");
+  visibility?.addEventListener("click", async () => {
+    visibility.disabled = true;
+    try {
+      await setNavItemVisible("guide", visibility.dataset.guideVisibility === "show");
+      if (route() === "guide") {
+        render(false);
+        document.querySelector("[data-guide-visibility]")?.focus({ preventScroll: true });
+      }
+    } catch (ex) {
+      visibility.disabled = false;
+      toast(tr("保存できませんでした: {error}", { error: ex.message }), "err");
+    }
+  });
   el.querySelectorAll(".guide-body a[href]").forEach((a) => {
     if (/^https?:/i.test(a.getAttribute("href"))) { a.target = "_blank"; a.rel = "noopener"; }
   });

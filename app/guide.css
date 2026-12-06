@@ -1,5 +1,7 @@
 /* 使い方（#/guide。js/features/guide.js）。左に章、右に本文 */
 .guide-head, .guide { max-width: 1120px; margin-inline: auto; }
+.guide-head .head-tools { width: 100%; }
+.guide-head [data-guide-visibility] { margin-inline-start: auto; }
 .guide { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
 .guide-nav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; padding: 8px; }
 .guide-nav a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; color: var(--ink-2); text-decoration: none; font-size: calc(14px * var(--fs, 1)); font-weight: 600; }

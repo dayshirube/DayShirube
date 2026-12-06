@@ -254,7 +254,8 @@ def main() -> int:
             print(f"✗ {ex}"); return 1
     ws.mkdir(parents=True, exist_ok=True)
     if not link_only:
-        if not (ws / "data" / "profile.yaml").exists():
+        fresh = not (ws / "data" / "profile.yaml").exists()
+        if fresh:
             import packs
             packs.initialize_workspace(ws)
         for src in TPL.rglob("*"):
@@ -274,6 +275,11 @@ def main() -> int:
                 today = __import__("datetime").date.today().isoformat()
                 t = src.read_text(encoding="utf-8").replace("（セットアップした日）", today).replace("updated: ''", f"updated: '{today}'")
                 dst.write_text(t, encoding="utf-8")
+            elif fresh and src == TPL / "data" / "ui.yaml":
+                import yaml
+                ui = yaml.safe_load(src.read_text(encoding="utf-8"))
+                ui["nav_hidden"] = ["bots", "packs", "people", "retro"]
+                dst.write_text("# ワークスペースの表示設定\n" + yaml.safe_dump(ui, allow_unicode=True, sort_keys=False), encoding="utf-8")
             else:
                 shutil.copy2(src, dst)
             made.append(str(dst.relative_to(ws)))

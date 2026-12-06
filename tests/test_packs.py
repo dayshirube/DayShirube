@@ -179,19 +179,17 @@ class Packs(unittest.TestCase):
         self.assertTrue(ps["learning"]["enabled"])
         self.assertIn("learn", ps["learning"]["own_skills"])
 
-    def test_new_workspace_installs_calendar_independently(self):
-        import pack_catalog
+    def test_new_workspace_has_only_the_starter_packs(self):
         packs.initialize_workspace(self.ws)
-        self.assertFalse(any(p["enabled"] for p in self.by_id().values()))
-        self.assertNotIn("function viewWeek(", packs.bundle(self.ws, "scripts"))
-        packs.set_enabled(self.ws, "calendar", True)
-        pack_catalog.set_catalogs(self.ws, [])
-        packs.initialize_workspace(self.ws)
-        self.assertEqual([p["id"] for p in self.by_id().values() if p["enabled"]], ["calendar"])
-        bundle = packs.bundle(self.ws, "scripts")
+        self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]}, {"basics", "calendar"})
+        self.assertTrue(all(p["welcome"]["state"] == "ready"
+                            for p in packs.list_packs(self.ws, with_welcome=True) if p["enabled"]))
         for view in ("viewWeek", "viewCalendar", "viewLong"):
-            self.assertIn(f"function {view}(", bundle)
+            self.assertIn(f"function {view}(", packs.bundle(self.ws, "scripts"))
+
         packs.set_enabled(self.ws, "calendar", False)
+        packs.initialize_workspace(self.ws)
+        self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]}, {"basics"})
         self.assertNotIn("function viewWeek(", packs.bundle(self.ws, "scripts"))
 
     def test_split_calendar_inherits_legacy_basics_setting(self):
@@ -209,7 +207,7 @@ class Packs(unittest.TestCase):
         import yaml
         ui = self.ws / "data" / "ui.yaml"
         ui.write_text("accent: green\nnav_style: icons\n", encoding="utf-8")
-        (self.ws / "data" / "packs.yaml").write_text("installed_official: []\n", encoding="utf-8")   # 新しいワークスペースと同じく何も入っていない
+        (self.ws / "data" / "packs.yaml").write_text("installed_official: []\n", encoding="utf-8")   # 着せ替えを入れる前の状態
         packs.set_enabled(self.ws, "skin-sumi", True)
         d = yaml.safe_load(ui.read_text(encoding="utf-8"))
         self.assertEqual((d["skin"], d["accent"], d["nav_style"]), ("skin-sumi", "green", "icons"))

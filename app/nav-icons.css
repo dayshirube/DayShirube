@@ -38,3 +38,4 @@
 
 /* 「サイドバーを整える」の表示の切り替え */
 .ne-style { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); }
+.sidebar:not(:has(#nav a[data-route="packs"][hidden])) #navPacksLink { display: none; }

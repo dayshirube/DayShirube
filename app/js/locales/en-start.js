@@ -26,4 +26,6 @@ Object.assign(UI_MESSAGES_EN, {
   "移動する前に変更を保存しますか？": "Save your changes before leaving this step?",
   "保存して移動": "Save and leave",
   "破棄して移動": "Discard and leave",
+  "サイドバーから外す": "Hide from sidebar",
+  "サイドバーに戻す": "Show in sidebar",
 });

@@ -3,6 +3,22 @@
 "use strict";
 
 // ================= サイドバーを整える: 画面ごとに出す・隠すを選ぶ（data/ui.yaml の nav_hidden。人ごと） =================
+let navVisibilityWrite = Promise.resolve();
+
+function setNavItemVisible(routeName, visible) {
+  const result = navVisibilityWrite.then(async () => {
+    const hidden = new Set(D.ui?.nav_hidden || []);
+    if (visible) hidden.delete(routeName);
+    else hidden.add(routeName);
+    const next = [...hidden];
+    const ui = SERVED ? await api("/api/ui", { nav_hidden: next }) : { nav_hidden: next };
+    D.ui = { ...(D.ui || {}), nav_hidden: ui.nav_hidden };
+    applyNav();
+  });
+  navVisibilityWrite = result.catch(() => {});
+  return result;
+}
+
 // 隠した画面は、サイドバーとキーの割り当てから外れる（URL で開くことはできる）。「今日」は隠せない
 function navEditOpen() {
   if ($("#navEditDlg")) return;
@@ -25,14 +41,17 @@ function navEditOpen() {
   document.body.appendChild(dlg);
   dlg.addEventListener("change", async (e) => {
     const sw = e.target.closest("[data-ne-route]"); if (!sw) return;
-    const prev = D.ui?.nav_hidden || [];
-    const switches = $$("[data-ne-route]", dlg);
-    const listed = new Set(switches.map((x) => x.dataset.neRoute));
-    const hidden = [...prev.filter((route) => !listed.has(route)), ...switches.filter((x) => !x.checked).map((x) => x.dataset.neRoute)];
-    D.ui = { ...(D.ui || {}), nav_hidden: hidden }; applyNav();
-    if (!SERVED) { toast(tr("この設定は serve 経由（http://localhost:8765）で保存できます"), "warn"); return; }
-    try { const ui = await api("/api/ui", { nav_hidden: hidden }); D.ui = { ...D.ui, nav_hidden: ui.nav_hidden }; applyNav(); }
-    catch (ex) { D.ui = { ...(D.ui || {}), nav_hidden: prev }; applyNav(); sw.checked = !sw.checked; toast(tr("保存できませんでした: {error}", { error: ex.message }), "err"); }
+    const link = $(`#nav a[data-route="${CSS.escape(sw.dataset.neRoute)}"]`);
+    sw.disabled = true;
+    try {
+      await setNavItemVisible(sw.dataset.neRoute, sw.checked);
+      if (!SERVED) toast(tr("この設定は serve 経由（http://localhost:8765）で保存できます"), "warn");
+    } catch (ex) {
+      toast(tr("保存できませんでした: {error}", { error: ex.message }), "err");
+    } finally {
+      sw.checked = !link?.hidden;
+      sw.disabled = false;
+    }
   });
   dlg.addEventListener("close", () => dlg.remove()); showDismissibleDialog(dlg);
 }

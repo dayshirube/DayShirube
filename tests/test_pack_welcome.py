@@ -30,7 +30,7 @@ class PackWelcome(unittest.TestCase):
         return next(p for p in tasks._packs() if p["id"] == pid)
 
     def test_pending_survives_reload_and_only_user_confirms_setup(self):
-        packs.initialize_workspace(self.ws)
+        packs._save_state(self.ws, {"installed_official": []})
         packs.set_enabled(self.ws, "calendar", True)
         packs.set_enabled(self.ws, "pm", True)
         self.assertEqual(self.pack().get("welcome", {}).get("state"), "pending")
@@ -60,7 +60,7 @@ class PackWelcome(unittest.TestCase):
         self.assertEqual(self.pack()["welcome"]["state"], "started")
 
     def test_two_pack_confirmations_keep_both_records(self):
-        packs.initialize_workspace(self.ws)
+        packs._save_state(self.ws, {"installed_official": []})
         ids = ["calendar", "pm"]
         for pid in ids:
             packs.set_enabled(self.ws, pid, True)
@@ -76,7 +76,7 @@ class PackWelcome(unittest.TestCase):
         self.assertEqual([self.pack(pid)["welcome"]["state"] for pid in ids], ["ready", "ready"])
 
     def test_new_workspace_job_is_idempotent_and_keeps_its_pack_identity(self):
-        packs.initialize_workspace(self.ws)
+        packs._save_state(self.ws, {"installed_official": []})
         packs.set_enabled(self.ws, "calendar", True)
         marker = {"id": "calendar", "installation": self.pack()["welcome"]["installation"]}
         request = {"message": "使い始め", "welcome": marker, "session": str(uuid.uuid4()), "project": "app",
@@ -100,7 +100,7 @@ class PackWelcome(unittest.TestCase):
         self.assertEqual(self.pack()["welcome"]["state"], "started")
 
     def test_busy_agent_leaves_installation_pending(self):
-        packs.initialize_workspace(self.ws)
+        packs._save_state(self.ws, {"installed_official": []})
         packs.set_enabled(self.ws, "calendar", True)
         marker = {"id": "calendar", "installation": self.pack()["welcome"]["installation"]}
         tasks.CHAT_JOBS.update({str(i): {"done": False, "agent": "codex", "session": None}
