@@ -3,7 +3,7 @@
  * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
 "use strict";
 
-const SETTINGS = { data: null, loading: false, saving: false, error: null, checkedAt: 0 };
+const SETTINGS = { data: null, loading: false, saving: false, previewingSound: false, error: null, checkedAt: 0 };
 
 async function loadSettings(force = false) {
   if (!SERVED || SETTINGS.loading || ((SETTINGS.data || SETTINGS.error) && !force)) return;
@@ -231,7 +231,7 @@ function setPrefSwitch(x, k, note = "", dis = false) {
     <label class="set-switch"><input type="checkbox" data-set-pref="${k}" aria-label="${label}" ${x.values[k] ? "checked" : ""} ${dis || SETTINGS.saving ? "disabled" : ""}><span class="set-switch-ui" aria-hidden="true"></span></label></div>`;
 }
 
-function settingsNotifySound(x) {
+function settingsNotifySound(x, canPreview) {
   const sounds = x.notify_sounds;
   if (!sounds?.length) return "";
   const key = x.notify_sound_key || "notify_sound_name";
@@ -242,6 +242,7 @@ function settingsNotifySound(x) {
     <label for="set-notify-sound"><b>${esc(title)}</b></label><span class="memo-spacer"></span>
     ${pickHtml({ id: "set-notify-sound", label: current, cap: title, capHidden: true, title, down: true,
       cls: "set-pick set-pick-end", disabled: !x.values.notify_sound || SETTINGS.saving, groups: [{ items }] })}
+    ${canPreview ? `<button type="button" class="btn sm" data-set-notify-preview="${esc(current)}" ${SETTINGS.saving || SETTINGS.previewingSound ? "disabled" : ""}>${tr("試聴")}</button>` : ""}
   </div>`;
 }
 
@@ -254,7 +255,7 @@ function settingsNotify(x) {
       ${setPrefSwitch(x, "notify_os", x.notify_available ? "" : tr("この PC では使えません"), !x.notify_available)}
       ${x.labels.notify_chat ? setPrefSwitch(x, "notify_chat", "", !x.notify_available) : ""}
       ${setPrefSwitch(x, "notify_sound", "", !x.notify_available)}
-      ${settingsNotifySound(x)}
+      ${settingsNotifySound(x, canTest && x.notify_os_name === "mac")}
       ${setPrefSwitch(x, "notify_meetings")}
       <div class="set-agent"><div><b>${esc(tr(x.labels.notify_minutes))}</b></div><span class="memo-spacer"></span>${DSUI.stepper({ value: x.values.notify_minutes, min: 1, max: 120, unit: tr("分前"), label: tr(x.labels.notify_minutes), data: { setPrefNum: "notify_minutes" } })}</div>
     </div></section>`;
@@ -412,10 +413,30 @@ document.addEventListener("click", async (e) => {
     if (picker.disabled || SETTINGS.saving) return;
     if (sound.getAttribute("aria-selected") === "true") { picker.focus(); return; }
     picker.disabled = true;
-    const test = sound.closest("section").querySelector("[data-set-notify-test]");
-    if (test) test.disabled = true;
+    sound.closest("section").querySelectorAll("[data-set-notify-test], [data-set-notify-preview]").forEach((button) => { button.disabled = true; });
     await settingsSavePref(sound.dataset.notifySoundKey, sound.dataset.setNotifySound);
     if (document.activeElement === document.body) $("#set-notify-sound")?.focus({ preventScroll: true });
+    return;
+  }
+  const preview = e.target.closest("[data-set-notify-preview]");
+  if (preview) {
+    if (SETTINGS.saving || SETTINGS.previewingSound) return;
+    SETTINGS.previewingSound = true;
+    preview.disabled = true;
+    const audio = new Audio("/api/notify/preview-sound?name=" + encodeURIComponent(preview.dataset.setNotifyPreview));
+    try {
+      await new Promise((resolve, reject) => {
+        audio.addEventListener("ended", resolve, { once: true });
+        audio.addEventListener("error", reject, { once: true });
+        audio.play().catch(reject);
+      });
+    } catch {
+      toast(tr("通知音を再生できませんでした"), "err");
+    } finally {
+      SETTINGS.previewingSound = false;
+      const button = $("[data-set-notify-preview]");
+      if (button) button.disabled = SETTINGS.saving;
+    }
     return;
   }
   const test = e.target.closest("[data-set-notify-test]");

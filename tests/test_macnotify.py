@@ -69,6 +69,19 @@ class MacNotify(unittest.TestCase):
         self.assertEqual(len(commands), 1)
         self.assertEqual(commands[0][0], str(app / "Contents/MacOS/DayShirubeNotifications"))
 
+    def test_preview_converts_only_named_system_sounds(self):
+        self.addCleanup(macnotify.preview_sound.cache_clear)
+        with TemporaryDirectory() as folder, patch.object(macnotify, "SOUND_DIR", Path(folder)), \
+             patch.object(macnotify, "available", return_value=True), patch.object(subprocess, "run") as run:
+            sound = Path(folder) / "Ping.aiff"
+            sound.touch()
+            with self.assertRaises(FileNotFoundError):
+                macnotify.preview_sound("../Ping")
+            run.assert_not_called()
+            run.side_effect = lambda args, **kwargs: Path(args[-1]).write_bytes(b"RIFF preview")
+            self.assertEqual(macnotify.preview_sound("Ping"), b"RIFF preview")
+            self.assertEqual(run.call_args.args[0][:-1], ["/usr/bin/afconvert", "-f", "WAVE", "-d", "LEI16", str(sound)])
+
     def test_only_installed_standard_sounds_are_listed_and_saved(self):
         with TemporaryDirectory() as folder, patch.object(macnotify, "SOUND_DIR", Path(folder)):
             data = Path(folder)

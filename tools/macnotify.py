@@ -14,6 +14,7 @@ import sys
 import threading
 from functools import lru_cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import macnotify_app
 
@@ -39,6 +40,19 @@ def resolve_sound(name: object) -> str:
     if name in SOUND_NAMES and (SOUND_DIR / f"{name}.aiff").is_file():
         return str(name)
     return SOUND
+
+
+@lru_cache(maxsize=len(SOUND_NAMES))
+def preview_sound(name: str) -> bytes:
+    """ブラウザで試聴できる WAV に、指定した標準音を変換する。"""
+    sound = SOUND_DIR / f"{name}.aiff"
+    if not available() or name not in SOUND_NAMES or not sound.is_file():
+        raise FileNotFoundError
+    with TemporaryDirectory(prefix="dayshirube-sound-") as folder:
+        preview = Path(folder) / "preview.wav"
+        subprocess.run(["/usr/bin/afconvert", "-f", "WAVE", "-d", "LEI16", str(sound), str(preview)],
+                       check=True, capture_output=True, timeout=5)
+        return preview.read_bytes()
 
 
 def _terminal_notifier() -> str | None:

@@ -4,6 +4,8 @@
 # 新しい機能は、合うファイルに足すか、番号を付けた新しいファイルを足す（docs/code-structure.md）。
 from __future__ import annotations
 
+import subprocess
+
 DEPS_FILE = GEN / "deps.json"   # 部品（画面のライブラリなど）の版と脆弱性を調べた結果（tools/deps.py）。1日1回
 
 
@@ -176,6 +178,39 @@ def serve(port: int = 8765) -> None:
                     self.wfile.write(body)
                 except (FileNotFoundError, OSError) as ex:
                     self._json(404, {"error": str(ex)})
+                return True
+            if u.path == "/api/notify/preview-sound":
+                if not self._local_ok() or self.headers.get("X-Bridge-Remote") or self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
+                    self._json(403, {"error": "forbidden"})
+                    return True
+                import macnotify
+                try:
+                    audio = macnotify.preview_sound((parse_qs(u.query).get("name") or [""])[0])
+                except (OSError, subprocess.SubprocessError):
+                    self._json(404, {"error": "sound unavailable"})
+                    return True
+                size = len(audio)
+                try:
+                    span = chat_media.video_range(self.headers.get("Range", ""), size)
+                except ValueError:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return True
+                first, last = span or (0, size - 1)
+                self.send_response(206 if span else 200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(last - first + 1))
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                if span:
+                    self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+                self.end_headers()
+                try:
+                    self.wfile.write(audio[first:last + 1])
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
                 return True
             if u.path not in ("/api/settings", "/api/remote", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
