@@ -5,7 +5,7 @@ AI は自分でもスキルを選ぶが、数が増えると選び間違い・�
 
 - 選ぶ元: ユーザー共通（~/.claude/skills・~/.agents/skills）・ワークスペース・作業フォルダの .claude/skills。同じ名前は近い場所を優先
 - 送るもの: 依頼の文（先頭 2000 字）と、スキルの名前と説明だけ。手順書の本文は送らない
-- キーが無いか認証に失敗し、Cloud につないだ DayShirube AI は、入口の skill_pick（Decisions API・代金は試用枠・利用枠）で選び、候補は AI が読める本体の skills・skills-global とワークスペースの skills
+- Cloud に接続済みなら入口の skill_pick（代金は試用枠・利用枠）で選ぶ。未接続のときは個人の OpenAI の API キーを使う
 - 止める: 設定の skill_pick がオフ・profile.yaml の bridge_ai: false・OpenAI のキーも Cloud のつなぎも無い・API が遅い／失敗したとき（チャットはそのまま進む）
 - 記録: .bridge/skill_picks.jsonl（いつ・どこで・何を選んだか。あとでスキルを育てる材料）
 """
@@ -55,14 +55,6 @@ def available(ws: Path, cwd: Path) -> list[dict]:
     return list(out.values())
 
 
-def _cloud_conf(ws: Path) -> dict | None:
-    """OpenAI のキーが無く Cloud につないでいるなら、そのつなぎ（どの AI のチャットでも。選ぶのは入口の skill_pick）。"""
-    import codex_api
-    import cloud_link
-    key, _ = codex_api.openai_key(ws=ws)
-    return None if key else cloud_link.load(ws)
-
-
 def cloud_skills(ws: Path) -> list[dict]:
     """Cloud 経由の DayShirube AI が読めるスキル（本体の skills・skills-global とワークスペースの skills）。"""
     import bridge_ai_agent
@@ -74,7 +66,7 @@ def enabled(prof: dict) -> bool:
 
 
 def _cloud_answer(conf: dict, inp: str, choices: list[dict]) -> tuple[dict, float]:
-    """OpenAI のキーが無い人: DayShirube Cloud の入口（skill_pick）に選んでもらう。答えは Decisions API の1問分の形にそろえる。"""
+    """Cloud の skill_pick の応答を Decisions API の1問分の形にそろえる。"""
     import cloud_link
     import time
     t0 = time.monotonic()
@@ -86,7 +78,7 @@ def _cloud_answer(conf: dict, inp: str, choices: list[dict]) -> tuple[dict, floa
 
 
 def pick(ws: Path, message: str, skills: list[dict], context: str = "", cloud: dict | None = None) -> dict:
-    """{"skills": [{name, probability}], "cost", "sec"}。合うものが無ければ空。cloud: キーが無いとき使う Cloud のつなぎ。"""
+    """{"skills": [{name, probability}], "cost", "sec"}。合うものが無ければ空。"""
     import decide
     if not skills:
         return {"skills": [], "cost": 0, "sec": 0}
@@ -140,24 +132,17 @@ def record(ws: Path, cwd: Path, message: str, res: dict, agent: str) -> None:
 def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja") -> tuple[str, dict | None]:
     """(システムの指示に足す文, チャットに出すイベント)。使わないとき・失敗したときは ("", None か知らせ)。"""
     import cloud_link
-    import decide
 
     if not enabled(prof) or not message.strip():
         return "", None
-    cloud = _cloud_conf(ws)
+    cloud = cloud_link.load(ws)
     # 候補: DayShirube AI は自分が読めるスキル、Claude・Codex はその場所（cwd）で使えるスキル。Cloud でも同じ
     skills = cloud_skills(ws) if agent == "bridge-ai" and cloud else available(ws, cwd)
     if not skills:
         return "", None
     en = language == "en"
     try:
-        try:
-            res = pick(ws, message, skills, cloud=cloud)
-        except decide.AuthenticationError:
-            if agent != "bridge-ai" or cloud or not (cloud := cloud_link.load(ws)):
-                raise
-            skills = cloud_skills(ws)
-            res = pick(ws, message, skills, cloud=cloud)
+        res = pick(ws, message, skills, cloud=cloud)
     except Exception:   # キーが無い・つながらない・遅い: チャットは止めない
         got = []
         text = "Automatic selection was unavailable. The chat will continue." if en else "自動選択ができなかったため、チャットを続けます"

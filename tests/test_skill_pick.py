@@ -86,14 +86,14 @@ class SkillPick(unittest.TestCase):
         self.assertIn('自動選択ができなかった', event['text'])
 
     def test_cloud(self):
-        """OpenAI のキーが無く Cloud につないだチャットは、どの AI でも入口の skill_pick で選ぶ（DayShirube AI の候補は AI が読めるスキル、Claude・Codex はその場所のスキル）。"""
+        """Cloud につないだチャットは、個人キーがあってもどの AI でも入口の skill_pick で選ぶ（DayShirube AI の候補は AI が読めるスキル、Claude・Codex はその場所のスキル）。"""
         import cloud_link
         import codex_api
         import bridge_ai_agent
         on = {'preferences': {'skill_pick': True}}
         conf = {'url': 'https://example.invalid', 'token': 't'}
         reply = {'choice': 'morning', 'confidence': 0.9, 'probabilities': [{'value': 'morning', 'probability': 0.9}, {'value': sp.NONE, 'probability': 0.1}]}
-        with mock.patch.object(codex_api, 'openai_key', return_value=(None, None)), mock.patch.object(cloud_link, 'load', return_value=conf), \
+        with mock.patch.object(codex_api, 'openai_key', return_value=('k', 'openai-api')), mock.patch.object(cloud_link, 'load', return_value=conf), \
              mock.patch.object(bridge_ai_agent, 'skills_list', return_value=[('morning', '朝の計画'), ('doc-writing', '資料')]), \
              mock.patch.object(cloud_link, 'ask_ai', return_value=reply) as ask, mock.patch.object(decide, 'call') as direct:
             text, ev = sp.for_chat(self.ws, on, self.ws, '朝の計画を立てて', 'bridge-ai')
@@ -105,12 +105,13 @@ class SkillPick(unittest.TestCase):
             # Claude・Codex も Cloud で選ぶ。候補はその場所で使えるスキル（AI が読めるスキルの一覧ではない）
             for agent in ('claude', 'codex'):
                 with mock.patch.object(sp, 'available', return_value=[{'name': 'draft', 'description': '文面', 'scope': 'app'}]):
-                    sp.for_chat(self.ws, on, self.ws, '依頼', agent)
+                    _, event = sp.for_chat(self.ws, on, self.ws, '依頼', agent)
+                self.assertIn('DayShirube Cloud', event['name'])
                 self.assertEqual([c['value'] for c in ask.call_args.kwargs['choices']], ['draft', sp.NONE])
             self.assertEqual(ask.call_count, 3)
             direct.assert_not_called()
-        # キーがあれば Cloud につないでいても、今までどおり自分のキーで選ぶ
-        with mock.patch.object(codex_api, 'openai_key', return_value=('k', 'openai-api')), mock.patch.object(cloud_link, 'load', return_value=conf), \
+        # Cloud が未接続なら個人キーで選ぶ
+        with mock.patch.object(cloud_link, 'load', return_value=None), \
              mock.patch.object(cloud_link, 'ask_ai') as ask, mock.patch.object(decide, 'call', return_value=(answer(sp.NONE, {sp.NONE: 1}), 0.1)) as direct, \
              mock.patch.object(decide, '_record', return_value=0):
             hint, event = sp.for_chat(self.ws, on, self.ws, '依頼', 'claude', language='en')
@@ -119,33 +120,14 @@ class SkillPick(unittest.TestCase):
             self.assertEqual(event['text'], 'No matching skill for this request')
             ask.assert_not_called()
             direct.assert_called_once()
-        with mock.patch.object(codex_api, 'openai_key', return_value=(None, None)), mock.patch.object(cloud_link, 'load', return_value=conf), \
-             mock.patch.object(cloud_link, 'ask_ai', side_effect=RuntimeError('試用枠が足りません')):
+        with mock.patch.object(cloud_link, 'load', return_value=conf), \
+             mock.patch.object(cloud_link, 'ask_ai', side_effect=RuntimeError('試用枠が足りません')), \
+             mock.patch.object(decide, 'call') as direct:
             text, ev = sp.for_chat(self.ws, on, self.ws, '依頼', 'bridge-ai')
         self.assertEqual(text, '')   # 試用枠が尽きても、チャットは止めない
         self.assertIn('DayShirube Cloud', ev['name'])
         self.assertIn('自動選択ができなかった', ev['text'])
-
-    def test_rejected_key_uses_cloud_skills_only_for_dayshirube_ai(self):
-        import bridge_ai_agent
-        import cloud_link
-        on = {'preferences': {'skill_pick': True}}
-        conf = {'url': 'https://example.invalid', 'token': 't'}
-        with mock.patch.object(sp, '_cloud_conf', return_value=None), \
-             mock.patch.object(decide, 'call', side_effect=decide.AuthenticationError('401')), \
-             mock.patch.object(cloud_link, 'load', return_value=conf), \
-             mock.patch.object(bridge_ai_agent, 'skills_list', return_value=[('sparring', '企画を一緒に考える')]), \
-             mock.patch.object(cloud_link, 'ask_ai', return_value={'choice': 'sparring', 'confidence': 0.99}) as ask:
-            hint, event = sp.for_chat(self.ws, on, self.ws, '新しい企画を一緒に考えたい', 'bridge-ai')
-            self.assertIn('/sparring', hint)
-            self.assertIn('DayShirube Cloud', event['name'])
-            self.assertIn('/sparring（0.99）', event['text'])
-            self.assertEqual([c['value'] for c in ask.call_args.kwargs['choices']], ['sparring', sp.NONE])
-            hint, event = sp.for_chat(self.ws, on, self.ws, '新しい企画を一緒に考えたい', 'codex')
-            self.assertEqual(hint, '')
-            self.assertIn('個人の OpenAI API キー', event['name'])
-            self.assertIn('自動選択ができなかった', event['text'])
-            ask.assert_called_once()
+        direct.assert_not_called()
 
 
 if __name__ == '__main__':
