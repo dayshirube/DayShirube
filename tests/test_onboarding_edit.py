@@ -69,18 +69,36 @@ class OnboardingEditTest(unittest.TestCase):
     def test_ai_connection_counts_toward_setup_completion(self):
         ctx = {"profile": self.load("profile.yaml"), "projects": [{"id": "misc"}], "agents": []}
         st = onboarding.steps(ctx)
-        self.assertEqual([s["id"] for s in st][:4], ["hours", "projects", "ai", "day"])
+        self.assertEqual([s["id"] for s in st][:3], ["ai", "hours", "projects"])
         by = {s["id"]: s for s in st}
         self.assertFalse(by["ai"]["optional"])
         self.assertFalse(by["hours"]["done"])      # テンプレートの勤務時間だけでは済みにしない
         self.assertFalse(by["projects"]["done"])   # 「その他・庶務」だけでは済みにしない
         self.assertTrue(all(any(a["kind"] in ("form", "route") for a in s["actions"]) for s in st if not s["optional"] and s["id"] != "ai"))
-        ctx.update(me_name="田中", projects=[{"id": "misc"}, {"id": "p1"}], daily_count=1)
+        ctx.update(me_name="田中", projects=[{"id": "misc"}, {"id": "p1"}])
         pending = onboarding.summary(onboarding.steps(ctx))
         self.assertEqual(pending["need_left"], 1)
         self.assertEqual(pending["next"], "ai")
         ctx.update(agents=[{"id": "codex", "label": "Codex", "ok": True}])
         self.assertEqual(onboarding.summary(onboarding.steps(ctx))["need_left"], 0)
+
+    def test_cloud_connection_needs_a_usable_allowance(self):
+        from unittest import mock
+        paid = {"linked": True, "plan": {"active": True, "ai": True}, "ai_usage_source": "plan",
+                "allowance": {"included_remaining_microusd": 0, "purchased_remaining_microusd": 0}}
+        with mock.patch("cloud_link.load", return_value={"token": "test"}), \
+                mock.patch("account.status", return_value=paid), \
+                mock.patch("account.trial_usage", return_value={"state": "closed"}) as trial:
+            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "setup")
+            trial.assert_not_called()
+            paid["allowance"]["included_remaining_microusd"] = 100
+            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "ready")
+            paid["ai_usage_source"] = "trial"
+            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "setup")
+            trial.return_value = {"state": "ready", "remaining_pct": 50}
+            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "ready")
+            trial.return_value = {"state": "unavailable"}
+            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "error")
 
     def test_optional_steps_open_dialogs_and_windows_has_no_autostart(self):
         from unittest import mock

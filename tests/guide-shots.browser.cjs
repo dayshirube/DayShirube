@@ -292,7 +292,7 @@ async function run() {
 
     // [写真の名前, 画面の URL]
     for (const [name, hash] of [["today", "today"], ["week", "week"], ["board", "board"], ["people", "people"], ["memo", "memo"], ["retro", "retro"],
-      ["docs", "docs"], ["launcher", "launcher"], ["chat", "chat"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start"], ["pc", "pc"], ["agent", "claude"]])
+      ["docs", "docs"], ["launcher", "launcher"], ["chat", "chat"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["pc", "pc"], ["agent", "claude"]])
       await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name]);
 
     const isChatApi = url => url.pathname === "/api/chat";

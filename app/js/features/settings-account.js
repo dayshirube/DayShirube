@@ -55,12 +55,14 @@ function settingsAccount() {
   if (!SERVED) return "";
   loadAccount();
   const a = ACCT.data;
-  if (!a) return `<section class="panel" role="status">${ACCT.error
+  const returnToStart = new URLSearchParams(location.hash.split("?")[1]).get("start") === "1";
+  const back = returnToStart ? `<a class="btn" href="#/start?step=ai">${tr("はじめにに戻る")}</a>` : "";
+  if (!a) return back + `<section class="panel" role="status">${ACCT.error
     ? `<p>${esc(ACCT.error)}</p><button class="btn sm" data-settings-reload>${tr("再試行")}</button>`
     : tr("読み込み中…")}</section>`;
   if (a.pairing) accountPoll();
   const support = a.support_url ? `<p><a class="btn sm" href="#/settings?tab=support" data-set-tab="support">${tr("お問い合わせ・返信を確認")}</a></p>` : "";
-  return accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
+  return back + accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
 }
 
 // 選ぶ欄のアイコンは押すと画像を選ぶ（拡大のボタンにしない）

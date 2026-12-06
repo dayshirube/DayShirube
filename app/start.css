@@ -1,0 +1,33 @@
+.start-wizard {
+  width: min(100%, 820px);
+  margin: clamp(12px, 4vw, 48px) auto;
+  padding: clamp(16px, 4vw, 36px);
+  min-width: 0;
+}
+.start-wizard > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.start-wizard > header h1 { margin: 4px 0 0; }
+.start-wizard-body { margin-block: 20px; }
+.start-wizard .start-form { display: grid; gap: 14px; }
+.start-wizard .start-form .ds-field { max-width: 34rem; }
+.start-wizard .start-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.start-wizard .start-form legend { padding: 0; margin-bottom: 6px; }
+.start-wizard [data-start-meetings] > summary { cursor: pointer; margin-block: 6px 10px; }
+.start-wizard .start-meet { margin-block: 10px; }
+.start-wizard .start-meet input { max-width: 100%; }
+.start-wizard .start-wizard-actions, .start-wizard-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.start-wizard-actions { justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--line); }
+.start-wizard-confirm { margin-top: 16px; }
+.start-wizard-confirm p { flex: 1 0 100%; margin: 0; }
+.start-wizard [data-start-error] { color: var(--critical); }
+.start-wizard .start-rows { margin-bottom: 20px; }

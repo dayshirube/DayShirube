@@ -586,6 +586,37 @@ def agent_setup(agent: str) -> dict:
             "login_cmd": f"{cli} auth login", "doc": "docs/agents.md"}
 
 
+def start_ai_status(agent: str) -> dict:
+    """初回設定用の読み取り確認。CLI の有無だけでは利用可能としない。"""
+    import onboarding
+    import subprocess
+    if agent == "bridge-ai":
+        return {"state": onboarding.cloud_ai_state(ROOT)}
+    item = next((a for a in chat_agents() if a["id"] == agent and a["ok"]), None)
+    if not item:
+        return {"state": "setup"}
+    try:
+        if agent == "codex":
+            import codex_connection
+            state = codex_connection.login_state(item["path"], ROOT)
+            return {"state": {"signed_in": "ready", "signed_out": "setup"}.get(state, "error")}
+        if agent == "claude":
+            import claude_setup
+            logged_in = claude_setup.auth_status(item["path"])
+        else:
+            status = agent_setup(agent)
+            logged_in = status.get("logged_in")
+            if logged_in is None:
+                login = (status.get("login") or "").lower()
+                if login.startswith(("ログイン済み", "logged in")):
+                    logged_in = True
+                elif login.startswith(("未ログイン", "not logged in")):
+                    logged_in = False
+        return {"state": {True: "ready", False: "setup"}.get(logged_in, "error")}
+    except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+        return {"state": "error"}
+
+
 def start_overview() -> dict:
     """画面の「はじめに」: 初回の設定の手順と、済んだかどうか（tools/onboarding.py）。"""
     import onboarding
@@ -595,7 +626,7 @@ def start_overview() -> dict:
     except Exception:
         n_priv = 0
     ctx = {"profile": prof, "projects": load_projects(), "work_folders": work_folders(), "doc_folders": [f for f in load_folders() if is_doc_folder(f)],
-           "launcher_private_items": n_priv, "agents": chat_agents(), "daily_count": len(list((DATA / "daily").glob("*.md"))),
+           "launcher_private_items": n_priv,
            "ws": str(ROOT), "core": str(APP)}
     try:
         pdoc = load_people_doc()
@@ -604,7 +635,7 @@ def start_overview() -> dict:
     except Exception:
         pass
     st = onboarding.steps(ctx, language=load_ui()["language"])
-    return {"steps": st, **onboarding.summary(st)}
+    return {"steps": st, "ai_candidates": [{"id": a["id"], "label": a["label"]} for a in chat_agents() if a["ok"]], **onboarding.summary(st)}
 
 
 def claude_overview(agent: str = "claude") -> dict:

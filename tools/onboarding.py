@@ -1,6 +1,6 @@
 """初回の設定の案内（画面の「はじめに」）: 何が済んでいて、次に何をするかを、データから判定する。
 
-画面（app/js/features/start.js）は、ここが返す手順を上から並べ、各手順の入口（画面・ボタン・AI への依頼文）を出す。
+画面（app/js/features/start.js）は、ここが返す手順を一画面ずつ案内する。
 判定はデータを読むだけで、何も書き換えない。AI への依頼文は「DayShirube のセットアップ」と書く
 （Codex などで「/setup」だけだと、その AI 自身の初期設定と取り違えることがあるため）。
 """
@@ -10,6 +10,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+from settings import HM
 
 DESKTOP_MARK = Path.home() / ".config" / "bridge" / "desktop-shortcut"   # setup.py --desktop-shortcut が書く（中身は .lnk の場所）
 
@@ -33,7 +35,7 @@ def _desktop_shortcut() -> bool:
 
 
 def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
-    """ctx: profile・projects・work_folders・doc_folders・launcher_private_items・agents・daily_count・ws。
+    """ctx: profile・projects・work_folders・doc_folders・launcher_private_items・agents・ws。
 
     1手順 = {id, title, why, done, detail, actions:[{kind, label, ...}], optional}。AI の手順だけ paths（2択のカード）と connected（つないだ AI の id）も持つ
       action の kind: route（画面へ）・chat（AI に依頼文を送る）・setup（AI の接続の確認。agent-setup.js）・copy（コマンドをコピー）・day（1日の回し方を試す）・form（画面で入力する。basics・project・person。POST /api/start → tools/onboarding_edit.py）・add-folder（フォルダを足すダイアログ。folder: work / doc）・add-launch（ランチャーに足すダイアログ）・autostart（ログイン時の自動起動を登録。POST /api/start）
@@ -43,16 +45,17 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
 
     prof = ctx.get("profile") or {}
     wh = prof.get("work_hours") or {}
+    start = str(wh.get("start") or "")
+    end = str(wh.get("end") or "")
+    valid_hours = bool(HM.fullmatch(start) and HM.fullmatch(end) and start < end)
     meetings = len(prof.get("every_weekday") or []) + sum(len(v or []) for v in (prof.get("weekly_meetings") or {}).values()) + len(prof.get("biweekly_meetings") or [])
     ags = [a for a in ctx.get("agents") or [] if a.get("ok")]
     ws = ctx.get("ws") or ""
     core = ctx.get("core") or ""
-    n_projects = len(ctx.get("projects") or [])
     n_own = sum(1 for p in ctx.get("projects") or [] if p.get("id") != "misc")   # テンプレートの「その他・庶務」は数えない
     n_folders = len(ctx.get("work_folders") or [])
     n_libraries = len(ctx.get("doc_folders") or [])
     n_items = ctx.get("launcher_private_items") or 0
-    n_days = ctx.get("daily_count") or 0
     mac = sys.platform == "darwin"
     desktop, service = (Path(ws, "Bridge.command").is_file() if mac and ws else _desktop_shortcut()), _service_enabled()
     import onboarding_edit
@@ -78,17 +81,17 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
               "desc": t("AI の契約は要りません。アカウントを作って、この PC をつなぎます。", "No AI subscription needed. Create an account and link this PC."),
               "agent": "bridge-ai", "label": t("アカウントを作る・つなぐ", "Create account or link"), "route": "settings?tab=account"}],
          "actions": []},
-        {"id": "hours", "title": t("勤務時間と固定の会議", "Work hours and recurring meetings"), "optional": False,
+        {"id": "hours", "title": t("働く時間を設定", "Set your work hours"), "optional": False,
          "why": t("時間割（今日・今週）と、会議の準備・報告の相手に使います。", "These times appear in your daily and weekly schedule and help DayShirube prepare for meetings and reports."),
-         "done": bool(wh.get("start") and ctx.get("me_name")),   # テンプレートに勤務時間の既定値があるので、名前が入ったら済み（会議は無い人もいる）
+         "done": bool(valid_hours and ctx.get("me_name")),   # テンプレートに勤務時間の既定値があるので、名前が入ったら済み（会議は無い人もいる）
          "detail": t("勤務 {start}〜{end}・固定の会議 {count}件", "Hours {start}–{end} · Recurring meetings: {count}").format(
              start=wh.get("start", "?"), end=wh.get("end", "?"), count=meetings),
          "actions": [{"kind": "form", "form": "basics", "label": t("ここで入力する", "Fill in here"),
-                      "values": {"name": ctx.get("me_name") or "", "work_start": wh.get("start") or "09:00", "work_end": wh.get("end") or "17:30"}},
+                      "values": {"name": ctx.get("me_name") or "", "work_start": start if HM.fullmatch(start) else "09:00", "work_end": end if HM.fullmatch(end) else "17:30"}},
                      ask(t("DayShirube のセットアップの続きです。勤務時間を聞いて data/profile.yaml に書いてください。昼休み・出社日・毎日・毎週・隔週の固定の会議もあれば聞いて書き、無ければ空のままにしてください。", "Continue DayShirube setup. Ask me for my work hours and save them in data/profile.yaml. Ask about lunch breaks, office days, and daily, weekly, or biweekly recurring meetings. Leave entries blank when they do not apply."), t("DayShirube のセットアップ: 勤務時間と会議", "DayShirube setup: hours and meetings")),
                      {"kind": "route", "label": t("今週を見る", "View this week"), "route": "week"}]},
-        {"id": "projects", "title": t("大枠（プロジェクト）とメンバー", "Projects and people"), "optional": False,
-         "why": t("タスクは大枠ごとにまとめます。報告の相手（メンバー）もここで決めます。", "Group tasks by project and add the people you work with and report to."),
+        {"id": "projects", "title": t("仕事の大枠をつくる", "Create a project"), "optional": False,
+         "why": t("今取り組んでいる仕事をひとつ登録します。タスクは大枠ごとにまとめます。", "Add one project you are working on. Projects group related tasks."),
          "done": n_own > 0, "detail": t("大枠 {count}件・メンバー {people}人", "Projects: {count} · People: {people}").format(count=n_own, people=len(ctx.get("people") or [])),
          # 画面はその場で足す欄と、足した名前の一覧を出す（start.js の startProjectsBody）
          "projects": [str(p.get("name") or p.get("id")) for p in ctx.get("projects") or [] if p.get("id") != "misc"], "people": list(ctx.get("people") or []),
@@ -117,21 +120,14 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
          "detail": t("・", " · ").join(x for x, ok in (((t("Finder から開く Bridge.command", "Bridge.command for Finder") if mac else t("デスクトップのショートカット", "Desktop shortcut")), desktop), (t("ログイン時に自動で起動", "Starts at login"), service)) if ok) or t("まだ", "Not configured"),
          "actions": [*([] if service or outside else [{"kind": "autostart", "label": t("ログイン時に自動で起動する", "Start at login")}]),
                      *([] if mac or desktop else [{"kind": "copy", "label": t("デスクトップに置くコマンド", "Copy desktop shortcut command"), "text": f"python3 {core}/tools/setup.py {ws} --desktop-shortcut"}])]}]),
-        {"id": "day", "title": t("1日の回し方を試す", "Try the daily routine"), "optional": False,
-         "why": t("今日の画面のタイムラインで予定を足すと、時間割ができます。AI をつないだら、朝に「朝の確認」、終業時に「棚卸」で計画を任せられます。", "Add blocks on Today's timeline to make a plan. With an AI connected, use Morning check-in and End-of-day review to plan for you."),
-         "done": n_days > 0, "detail": t("時間割 {count}日分", "Daily plans: {count}").format(count=n_days),
-         "actions": [{"kind": "route", "label": t("今日の時間割に手で入れる", "Plan today by hand"), "route": "today"},
-                     {"kind": "day", "label": t("朝の確認を始める", "Start morning check-in"), "day": "morning"}, {"kind": "day", "label": t("棚卸を始める", "Start end-of-day review"), "day": "review"}]},
     ]
-    order = ["hours", "projects", "ai", "day"]
-    out.sort(key=lambda s: order.index(s["id"]) if s["id"] in order else len(order))
     return out
 
 
 def summary(st: list[dict]) -> dict:
     need = [s for s in st if not s["optional"]]
     return {"done": sum(1 for s in st if s["done"]), "total": len(st), "need_left": sum(1 for s in need if not s["done"]),
-            "next": next((s["id"] for s in st if not s["done"] and not s["optional"]), None) or next((s["id"] for s in st if not s["done"]), None)}
+            "next": next((s["id"] for s in need if not s["done"]), None)}
 
 
 def mark_desktop_shortcut(lnk: Path | None) -> None:
@@ -144,3 +140,33 @@ def mark_desktop_shortcut(lnk: Path | None) -> None:
             os.remove(DESKTOP_MARK)
     except OSError:
         pass
+
+
+def cloud_ai_state(ws: Path) -> str:
+    """利用枠を読むだけ。AI への依頼や試用の開始は行わない。"""
+    import account
+    import cloud_link
+    import vault_crypt
+
+    try:
+        if not cloud_link.load(ws):
+            return "setup"
+        info = account.status(ws)
+        if not info.get("linked") or info.get("key_invalid"):
+            return "setup"
+        plan = info.get("plan")
+        if plan is None:
+            return "error"
+        if info.get("ai_usage_source") == "plan":
+            if plan.get("active") is not True or plan.get("ai") is not True:
+                return "setup"
+            balance = info.get("allowance")
+            if balance is None:
+                return "error"
+            return "ready" if balance["included_remaining_microusd"] + balance["purchased_remaining_microusd"] > 0 else "setup"
+        trial = account.trial_usage(ws)
+        if trial["state"] == "unavailable":
+            return "error"
+        return "ready" if trial["state"] == "ready" and trial.get("remaining_pct", 0) > 0 else "setup"
+    except (OSError, ValueError, KeyError, vault_crypt.Unavailable):
+        return "error"

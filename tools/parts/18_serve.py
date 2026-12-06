@@ -376,7 +376,8 @@ def serve(port: int = 8765) -> None:
                     self._json(200, {n: (APP / f).read_text(encoding="utf-8") if (APP / f).is_file() else ""
                                      for n, f in (("license", "LICENSE"), ("notices", "THIRD_PARTY_NOTICES.md"))})
                 elif u.path == "/api/start":
-                    self._json(200, start_overview())
+                    agent = (q.get("agent") or [""])[0]
+                    self._json(200, start_ai_status(agent) if agent else start_overview())
                 elif u.path == "/api/health":   # 起動の確かめと、新しいコードへの切り替え待ち（画面の上の知らせ。server-update.js）
                     import autoreload
                     self._json(200, {**_startup_identity(), "reload": autoreload.state(),
@@ -972,16 +973,18 @@ def serve(port: int = 8765) -> None:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     import onboarding_edit
                     kind = req.get("kind") if isinstance(req, dict) else None
-                    if kind == "basics":
-                        onboarding_edit.save_basics(DATA, req)
-                    elif kind == "project":
-                        onboarding_edit.add_project(req, load_projects=load_projects, new_project=new_project)
-                    elif kind == "person":
-                        onboarding_edit.add_person(DATA, req)
-                    elif kind == "autostart":
-                        onboarding_edit.enable_autostart(ROOT, APP)
-                    else:
-                        raise ValueError("kind は basics・project・person・autostart のどれかです")
+                    import settings
+                    with settings.WRITE_LOCK:
+                        if kind == "basics":
+                            onboarding_edit.save_basics(DATA, req)
+                        elif kind == "project":
+                            onboarding_edit.add_project(req, load_projects=load_projects, new_project=new_project)
+                        elif kind == "person":
+                            onboarding_edit.add_person(DATA, req)
+                        elif kind == "autostart":
+                            onboarding_edit.enable_autostart(ROOT, APP)
+                        else:
+                            raise ValueError("kind は basics・project・person・autostart のどれかです")
                     refresh_outputs()
                     with _BACKUP_LOCK:
                         backup(f"画面: はじめに（{kind}）")
