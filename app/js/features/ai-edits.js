@@ -89,7 +89,12 @@ document.addEventListener("click", (e) => {
   const el = e.target instanceof Element && e.target; if (!el) return;
   let b;
   if ((b = el.closest("[data-aied-open]"))) { e.preventDefault(); e.stopPropagation(); const path = CODEV.path; codeLeaveOk().then((ok) => ok && openAiSession(b.dataset.aiedOpen, path)); return; }
-  if ((b = el.closest("[data-aied-session]"))) { e.preventDefault(); e.stopPropagation(); openAiSession(b.dataset.aiedSession, null, b); return; }
+  if ((b = el.closest("[data-aied-session]"))) {
+    e.preventDefault(); e.stopPropagation();
+    const from = b.closest(".chat-sess-menu")?.querySelector("[data-chat-pick]") || b;
+    openAiSession(b.dataset.aiedSession, null, from);
+    return;
+  }
   if (!drawer.contains(el)) return;
   if ((b = el.closest("[data-aied-sess]"))) { e.preventDefault(); drawer.querySelectorAll("[data-aied-sess]").forEach((x) => x.classList.toggle("on", x === b)); const op = drawer.querySelector("[data-aied-open]"); if (op) op.dataset.aiedOpen = b.dataset.aiedSess; aiFileView(drawer.querySelector(".aied-box"), b.dataset.aiedSess, CODEV.path, CODEV.path); return; }
   if ((b = el.closest("[data-aied-file]"))) { e.preventDefault(); drawer.querySelectorAll("[data-aied-file]").forEach((x) => x.classList.toggle("on", x === b)); aiFileView(drawer.querySelector(".aied-box"), AIED.sid, b.dataset.aiedFile, CODEV.path); return; }

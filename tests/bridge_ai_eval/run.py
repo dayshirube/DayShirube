@@ -316,6 +316,8 @@ RUNNERS = {
     "agent-low": lambda ws, asks, key: run_agent(ws, asks, key, effort="low"),
     "agent-luna-medium": lambda ws, asks, key: run_agent(ws, asks, key, model="gpt-6-luna", effort="medium"),
     "agent-luna-high": lambda ws, asks, key: run_agent(ws, asks, key, model="gpt-6-luna", effort="high"),
+    "agent-haiku": lambda ws, asks, key: run_agent(ws, asks, key, model="claude-haiku-5-5"),      # Claude API（ant のサインイン）
+    "agent-sonnet": lambda ws, asks, key: run_agent(ws, asks, key, model="claude-sonnet-5-5"),
     "claude": run_claude,                                                          # 手本（Claude Code・Opus）
     "claude-sonnet": lambda ws, asks, key: run_claude(ws, asks, key, model="sonnet"),
 }

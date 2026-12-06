@@ -42,6 +42,9 @@ const launchChromium = require('./browser-launch.cjs');
     });
     const step = (id) => page.locator(`[data-start-page="${id}"]`);
     const go = (id) => page.locator(`[data-start-go="${id}"]`);
+    const headingFocused = (id) => page.waitForFunction(
+      (step) => document.activeElement.matches(`[data-start-page="${step}"] h1`), id, { timeout: 5000 },
+    );
     await page.goto(`${base}/#/start`, { waitUntil: 'domcontentloaded' });
     await step('welcome').waitFor();
     await go('next').click();
@@ -55,8 +58,11 @@ const launchChromium = require('./browser-launch.cjs');
     login = true;
     await back.click();
     await step('ai').waitFor();
+    await step('ai').getByRole('status').filter({ hasText: /利用可能|Ready to use/ }).waitFor();
+    await headingFocused('ai');
     await go('next').click();
     await step('hours').waitFor();
+    await headingFocused('hours');
     assert.ok(authChecks > 1, 'the connection is rechecked after returning from Account');
 
     const form = page.locator('[data-start-form=basics]');
@@ -95,16 +101,20 @@ const launchChromium = require('./browser-launch.cjs');
     assert.deepEqual(saved.meetings[0], { freq: 'tue', start: '10:00', end: '11:00', title: 'チーム定例' });
 
     await step('projects').waitFor();
+    await headingFocused('projects');
     await go('today').click();
     await page.locator('.start-banner a[href="#/start"]').click();
     await step('projects').waitFor();
+    await headingFocused('projects');
     await page.reload();
     await step('projects').waitFor();
     await page.locator('[data-start-form=project] [name=name]').fill('新サービス');
     await submit.click();
     await step('complete').waitFor();
+    await headingFocused('complete');
     await go('later').click();
     await step('later').waitFor();
+    await headingFocused('later');
     await page.locator('[data-start-form=person] [name=name]').fill('佐藤さん');
     await page.locator('[data-start-form=person] button[type=submit]').click();
     await page.locator('[data-start-form=person]').getByText('佐藤さん', { exact: true }).waitFor();

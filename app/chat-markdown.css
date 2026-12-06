@@ -30,3 +30,25 @@
 .chat-markdown-preview form h2 { margin: 0; font-size: 1rem; }
 .chat-markdown-preview form button { min-height: 36px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; }
 .chat-markdown-preview .chat-user-markdown { padding: 14px 16px; overflow: auto; line-height: 1.6; }
+
+/* 装飾も入力欄と同じ折り返しと行送りにする。文字の幅が変わる書体・サイズは使わない。 */
+.chat-draft { position: relative; min-width: 0; }
+.chat-draft textarea { display: block; }
+.chat-draft-mirror {
+  display: none; position: absolute; inset: 0 auto 0 0; box-sizing: border-box;
+  padding: 10px 12px; overflow: hidden; pointer-events: none; user-select: none;
+  color: var(--ink); font: inherit; font-size: calc(14px * var(--fs, 1)); line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: break-word;
+}
+.chat-draft.formatted .chat-draft-mirror { display: block; z-index: 1; }
+.chat-draft.formatted textarea { color: transparent; caret-color: var(--ink); }
+.chat-draft-mark { color: var(--ink-3); }
+.chat-draft-bullet { position: relative; color: transparent; }
+.chat-draft-bullet::after { content: "•"; position: absolute; inset-inline-start: 0; color: var(--ink-2); }
+.chat-draft-heading { text-shadow: .35px 0 currentColor; color: var(--accent); }
+.chat-draft-strong { text-shadow: .45px 0 currentColor; }
+.chat-draft-code { background: var(--surface-3, var(--accent-soft)); border-radius: 2px; }
+@media (forced-colors: active) {
+  .chat-draft.formatted .chat-draft-mirror { display: none; }
+  .chat-draft.formatted textarea { color: CanvasText; }
+}

@@ -45,3 +45,89 @@ document.addEventListener("click", (event) => {
   document.body.append(dialog);
   dialog.showModal();
 });
+
+// 入力中のカーソル・選択・取り消しは textarea が管理する。装飾の側も原文と同じ文字幅で描く。
+function chatDraftMarkup(text) {
+  let fence = "";
+  let styled = false;
+  const mark = (value) => `<span class="chat-draft-mark">${esc(value)}</span>`;
+  const rows = text.split("\n").map((line) => {
+    const delimiter = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (delimiter && delimiter[1][0] === fence[0] && delimiter[1].length >= fence.length && !delimiter[2].trim()) {
+        fence = "";
+        return mark(line);
+      }
+      return `<span class="chat-draft-code">${esc(line)}</span>`;
+    }
+    if (delimiter) {
+      fence = delimiter[1];
+      styled = true;
+      return mark(line);
+    }
+    const prefix = line.match(/^( {0,3}#{1,6}(?=\s|$)|[ \t]*(?:[-+*]|\d+[.)])(?=\s))/);
+    const body = prefix ? line.slice(prefix[0].length) : line;
+    let at = 0, html = "";
+    for (const token of body.matchAll(/(`+)([^`]+?)\1(?!`)|(?<!\\)(\*\*|__)(?=\S)(.+?)(?<=\S)\3/g)) {
+      const [, code, snippet, bold, strong] = token;
+      html += esc(body.slice(at, token.index)) + mark(code || bold)
+        + `<span class="chat-draft-${code ? "code" : "strong"}">${esc(snippet ?? strong)}</span>` + mark(code || bold);
+      at = token.index + token[0].length;
+      styled = true;
+    }
+    html += esc(body.slice(at));
+    if (!prefix) return html;
+    styled = true;
+    const bullet = prefix[0].match(/^([ \t]*)([-+*])$/);
+    if (bullet) return esc(bullet[1]) + `<span class="chat-draft-bullet">${bullet[2]}</span>` + html;
+    return mark(prefix[0]) + (prefix[0].includes("#") ? `<span class="chat-draft-heading">${html}</span>` : html);
+  });
+  // 最後が改行でも textarea と同じ行数を確保する。
+  return styled ? rows.join("\n") + "\n" : "";
+}
+
+const chatDraftComposition = new WeakSet();
+
+function chatDraftSync(input, repaint = true) {
+  const box = input?.closest(".chat-draft");
+  if (!box) return;
+  const mirror = box.querySelector(".chat-draft-mirror");
+  const composing = chatDraftComposition.has(input);
+  if (!composing && repaint && mirror.source !== input.value) {
+    mirror.innerHTML = chatDraftMarkup(input.value);
+    mirror.source = input.value;
+  }
+  const selecting = input === document.activeElement && input.selectionStart !== input.selectionEnd;
+  box.classList.toggle("formatted", !box.hasAttribute("data-draft-raw") && !selecting && !composing && !!mirror.firstChild);
+  mirror.style.width = input.clientWidth + "px";
+  mirror.scrollTop = input.scrollTop;
+}
+
+const chatDraftResize = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => {
+  for (const { target } of entries) chatDraftSync(target.querySelector("textarea"), false);
+}) : null;
+
+function chatDraftObserve() {
+  if (!chatDraftResize) return;
+  chatDraftResize.disconnect();
+  document.querySelectorAll(".chat-draft").forEach((box) => chatDraftResize.observe(box));
+}
+
+for (const event of ["scroll", "focusin", "focusout", "select", "keyup", "click"]) {
+  document.addEventListener(event, (e) => {
+    if (e.target.matches?.(".chat-draft textarea")) chatDraftSync(e.target, false);
+  }, true);
+}
+document.addEventListener("selectionchange", () => {
+  const input = document.activeElement;
+  if (input?.matches(".chat-draft textarea")) chatDraftSync(input, false);
+});
+for (const event of ["compositionstart", "compositionend"]) {
+  document.addEventListener(event, (e) => {
+    const input = e.target;
+    if (!input.matches?.(".chat-draft textarea")) return;
+    if (event === "compositionstart") chatDraftComposition.add(input);
+    else chatDraftComposition.delete(input);
+    chatDraftSync(input);
+  }, true);
+}

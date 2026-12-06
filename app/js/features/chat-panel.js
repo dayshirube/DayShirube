@@ -140,6 +140,7 @@ function chpHomeHtml() {
     <div class="chp-terms"></div>
     <div class="chp-h">${tr("開く")}</div>
     <div class="chp-cards">
+      ${card("data-chat-split", "chat", tr("会話を追加"), tr("もう1つ会話を並べます（最大{0}つ）", { 0: CHAT_MAX_PANES }), CH.panes.length >= CHAT_MAX_PANES)}
       ${card("data-screen-columns-open", "split", tr("画面を並べる"), tr("サイドバーの画面を2列・3列に表示"), false)}
       ${card(`data-chp-open="folder"`, "folder", tr("フォルダ"), cwd ? chpBase(cwd) : tr("会話のフォルダがありません"), !cwd)}
       ${card(`data-chp-open="recent"`, "clock", tr("新しい順"), tr("最近変わった資料"), !cwd)}
@@ -191,7 +192,7 @@ async function chpOpen(t, from, restoring = false) {
 function chatPanelBtn() {
   if (!SERVED) return "";
   const on = drawer.classList.contains("open") && drawer.classList.contains("dock");
-  return `<button type="button" class="icon-btn sm chp-toggle${on ? " on" : ""}" data-chat-panel aria-pressed="${on}" aria-label="${tr("右パネル")}" data-tip="${tr("右パネル|フォルダ・変更・資料・Web をチャットの右に開きます")}">${I.panel}</button>`;
+  return `<button type="button" class="icon-btn sm chp-toggle${on ? " on" : ""}" data-chat-panel aria-pressed="${on}" aria-label="${tr("右パネル")}" data-tip="${tr("右パネル|会話を追加したり、資料や Web を横に開いたりできます")}">${I.panel}</button>`;
 }
 function chpBtnSync() {
   const on = drawer.classList.contains("open") && drawer.classList.contains("dock");

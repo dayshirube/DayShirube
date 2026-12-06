@@ -2,7 +2,7 @@
 "use strict";
 
 const START = { data: null, loading: false, language: null, at: 0, error: "", connections: {}, check: 0,
-  saving: false, draft: null, pending: "", saveError: "", meetingOpen: false };
+  saving: false, draft: null, pending: "", saveError: "", meetingOpen: false, focusHeading: false };
 const START_PAGES = ["ai", "hours", "projects"];
 const startKey = () => "focus-start-opened:" + D.root;
 const startOpened = () => localStorage.getItem(startKey()) === "1";
@@ -56,12 +56,16 @@ function startButton(target, label, primary = false, disabled = false) {
   return `<button type="button" class="btn ${primary ? "primary" : ""}" data-start-go="${target}" ${disabled ? "disabled" : ""}>${esc(tr(label))}</button>`;
 }
 function viewStart() {
+  START.focusHeading = false;
   if (!SERVED) return `<h1>${tr("はじめに")}</h1><p class="readonly-note">${tr("経由（http://localhost:8765）で使えます。")}</p>`;
   loadStart();
   if (!START.data || START.language !== uiLanguage) return `<section class="panel start-wizard"><h1>${tr("はじめに")}</h1>
     <p role="status">${esc(START.error || tr("確認しています…"))}</p>${START.error ? `<button class="btn" data-start-refresh>${tr("再試行")}</button>` : ""}
     ${startButton("today", "いったん閉じる")}</section>`;
   const page = startPage(), s = startStep(page);
+  const previousScreen = document.querySelector("#view [data-start-page]");
+  START.focusHeading = previousScreen?.dataset.startPage !== page ||
+    previousScreen.querySelector("h1") === document.activeElement;
   const titles = { welcome: "DayShirube へようこそ", checking: "AI の接続を確認しています", complete: "設定できました", later: "あとから設定" };
   const n = START_PAGES.indexOf(page);
   const previous = n > 0 ? startButton(START_PAGES[n - 1], "戻る") : n === 0 ? startButton("welcome", "戻る") : "";
@@ -104,6 +108,12 @@ function viewStart() {
       <button type="button" class="btn" data-start-choice="cancel">${tr("キャンセル")}</button>
     </div>` : ""}
   </section>`;
+}
+
+function startAfterPaint(name) {
+  if (name !== "start" || !START.focusHeading) return;
+  START.focusHeading = false;
+  document.querySelector("#view [data-start-page] h1")?.focus();
 }
 
 function startOptional() {
@@ -237,7 +247,6 @@ function startGo(target, discard = false) {
   const hash = "#/start?step=" + dest;
   if (location.hash === hash) render(false);
   else location.hash = hash;
-  requestAnimationFrame(() => document.querySelector(".start-wizard h1")?.focus());
 }
 
 async function startOpenChat(agent) {

@@ -79,12 +79,51 @@ async function checkFormat(root) {
         await quote.getByRole('button', { name: '引用をコピー' }).click();
         assert.equal(await page.evaluate(() => window.copiedText), markdown);
       }
-      await input.fill(payload);
-      await page.getByRole('button', { name: 'Markdown プレビュー' }).click();
-      const preview = page.getByRole('dialog', { name: 'Markdown プレビュー' });
-      await checkFormat(preview);
-      assert.equal(await preview.locator('code.language-choices').count(), 1);
-      await preview.getByRole('button', { name: '閉じる' }).click();
+      if (mobile) {
+        await input.fill(payload);
+        await page.getByRole('button', { name: 'Markdown プレビュー' }).click();
+        const preview = page.getByRole('dialog', { name: 'Markdown プレビュー' });
+        await checkFormat(preview);
+        assert.equal(await preview.locator('code.language-choices').count(), 1);
+        await preview.getByRole('button', { name: '閉じる' }).click();
+      } else {
+        const draft = page.locator('.chat-draft');
+        const mirror = draft.locator('.chat-draft-mirror');
+        const sample = '## 見直すポイント\n- **見積もり**を確認\n- `README.md` を読む';
+        await input.fill(sample);
+        await mirror.waitFor();
+        assert.equal(await mirror.locator('.chat-draft-heading').textContent(), ' 見直すポイント');
+        assert.equal(await mirror.locator('.chat-draft-strong').textContent(), '見積もり');
+        assert.equal(await mirror.locator('.chat-draft-code').textContent(), 'README.md');
+        assert.equal(await mirror.locator('.chat-draft-bullet').count(), 2);
+        assert.equal(await mirror.textContent(), sample + '\n');
+        const other = page.getByRole('button', {name: 'その他の操作', exact: true});
+        await other.click();
+        await page.getByRole('menuitem', {name: 'Markdown 原文で編集'}).click();
+        await mirror.waitFor({state: 'hidden'});
+        assert.equal(await input.inputValue(), sample);
+        await other.click();
+        await page.getByRole('menuitem', {name: '書式付き表示に戻す'}).click();
+        await mirror.waitFor();
+        await input.dispatchEvent('compositionstart');
+        await mirror.waitFor({state: 'hidden'});
+        await input.dispatchEvent('compositionend');
+        await mirror.waitFor();
+        assert.equal(await page.getByRole('button', {name: 'Markdown プレビュー'}).count(), 0);
+        if (process.argv[5]) await draft.screenshot({path: process.argv[5]});
+        await page.setViewportSize({width: 390, height: 844});
+        await input.fill(sample + '\n' + ('長い文章の折り返しを確かめる。'.repeat(20) + '\n').repeat(5));
+        await input.evaluate(el => { el.scrollTop = el.scrollHeight; });
+        await page.waitForFunction(() => {
+          const textarea = document.querySelector('.chat-input');
+          const mirror = document.querySelector('.chat-draft-mirror');
+          return textarea.scrollTop > 0 && Math.abs(textarea.scrollTop - mirror.scrollTop) < 1
+            && textarea.clientWidth === mirror.clientWidth;
+        });
+        await page.setViewportSize({width: 1280, height: 900});
+        await input.fill(payload);
+        assert.equal(await mirror.textContent(), payload + '\n');
+      }
       assert.equal(await input.inputValue(), payload);
       await page.locator('[data-chat-send]').first().click();
       const user = page.locator(mobile ? '.m-msg.user' : '.chat-msg.user').last();

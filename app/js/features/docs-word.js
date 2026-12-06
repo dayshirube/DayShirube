@@ -163,7 +163,6 @@ function wordTable(D, t) {
 async function docWord(overwrite = false) {
   const src = drawer.querySelector(".md-body"), path = DOCS.cur?.path; if (!src || !path) { toast(tr("資料を読み込み中です"), "warn"); return; }
   if (WORD.busy) return; WORD.busy = true; WORD.olInst = 0;
-  const btn = drawer.querySelector("[data-doc-word]"); if (btn) { btn.disabled = true; btn.innerHTML = tr("{0}作っています…", { 0: I.down }); }
   try {
     const D = await loadDocx(), F = wordFont();
     const children = await wordBlocks(D, src);
@@ -191,5 +190,5 @@ async function docWord(overwrite = false) {
     await docsCheck({ self: true });
     toast(r.downloads ? tr("Word を「ダウンロード」に保存しました（{0}。資料庫には書きません）", { 0: name }) : tr("Word を保存しました（同じフォルダの {0}）", { 0: name }), "ok", r.downloads ? null : { label: tr("開く"), run: () => openDoc(r.path) });
   } catch (e) { toast(tr("Word を作れませんでした: {0}", { 0: e.message }), "err"); }
-  finally { WORD.busy = false; const b = drawer.querySelector("[data-doc-word]"); if (b) { b.disabled = false; b.innerHTML = `${I.down}Word`; } }
+  finally { WORD.busy = false; }
 }

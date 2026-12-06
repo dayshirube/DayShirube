@@ -34,6 +34,8 @@ HERE = Path(__file__).resolve().parent
 APP = HERE.parent
 sys.path.insert(0, str(HERE))
 
+import claude_api  # noqa: E402
+
 MODEL = os.environ.get("DAYSHIRUBE_AI_MODEL", "gpt-6.1-terra")
 MAX_STEPS = 24
 API_URL = "https://api.openai.com/v1/responses"
@@ -490,6 +492,8 @@ def run_turn(ws: Path, cwd: Path, session: dict, message: str, *, system: str = 
             if relay:
                 resp = call_relay(relay, turn, steps, inst, _fit(body["input"], len(inst.encode())), speed=speed)
                 usage["cost_usd"] += resp["cost_usd"]
+            elif claude_api.is_claude(model):
+                resp = claude_api.call(body)
             else:
                 resp = call(body, key)
         except RuntimeError:

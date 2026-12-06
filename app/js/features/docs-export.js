@@ -96,10 +96,33 @@ async function docExportPage(inner, path, { extra = "", before = "" } = {}) {
     <body>${before}<article class="md-body">${inner}</article></body></html>`;
 }
 
+function docExportPicker() {
+  return pickHtml({
+    label: tr("書き出し"), down: true, actions: true, cls: "doc-export-pick",
+    groups: [{ items: [
+      { attrs: 'data-doc-export="html"', name: "HTML" },
+      { attrs: 'data-doc-export="pdf"', name: "PDF" },
+      { attrs: 'data-doc-export="word"', name: "Word" },
+    ] }],
+  });
+}
+
+async function docRunExport(option) {
+  const run = { html: docHtmlDownload, pdf: docPdf, word: docWord }[option.dataset.docExport];
+  const label = option.querySelector("b");
+  const format = label.textContent;
+  option.disabled = true;
+  label.textContent = tr("{0}作っています…", { 0: format + " · " });
+  try { await run(); }
+  finally {
+    option.disabled = false;
+    label.textContent = format;
+  }
+}
+
 // 「HTML」: 1つのファイルとしてダウンロード
 async function docHtmlDownload() {
   const src = drawer.querySelector(".md-body"), path = DOCS.cur?.path; if (!src || !path) { toast(tr("資料を読み込み中です"), "warn"); return; }
-  const btn = drawer.querySelector("[data-doc-html]"); if (btn) btn.disabled = true;
   try {
     const body = await docExportBody(src);
     const html = await docExportPage(body.innerHTML, path, { extra: "\n      .md-body { max-width: 920px; margin: 0 auto; padding: 32px 24px 64px; }" });
@@ -109,5 +132,4 @@ async function docHtmlDownload() {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast(tr("HTML を「ダウンロード」に保存しました（{0}。相手はブラウザで開くだけで見られます）", { 0: a.download }), "ok");
   } catch (e) { toast(tr("HTML を作れませんでした: {0}", { 0: e.message }), "err"); }
-  finally { if (btn) btn.disabled = false; }
 }

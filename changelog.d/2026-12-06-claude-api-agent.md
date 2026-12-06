@@ -1,0 +1,1 @@
+- DayShirube AI の秘書のループで、Claude（Messages API）も試せるようにした（実験用。`tools/claude_api.py`。`ant auth login` のサインインか ANTHROPIC_API_KEY で動き、評価に `agent-haiku`・`agent-sonnet` を追加）。中継（Cloud）はまだ OpenAI のみ

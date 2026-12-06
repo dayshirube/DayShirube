@@ -46,6 +46,43 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await tabs.count(), 1);
     assert.match(await tabs.first().innerText(), /README\.md/);
 
+    const exportButton = dock.getByRole('button', { name: '書き出し', exact: true });
+    const exportMenu = dock.getByRole('menu', { name: '書き出し', exact: true });
+    assert.equal(await dock.getByRole('menuitem').count(), 0);
+    await exportButton.click();
+    const formats = exportMenu.getByRole('menuitem');
+    assert.deepEqual(await formats.locator('b').allTextContents(), ['HTML', 'PDF', 'Word']);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await formats.nth(1).evaluate(el => document.activeElement === el), true);
+    await page.keyboard.press('Escape');
+    await exportMenu.waitFor({ state: 'hidden' });
+    assert.equal(await exportButton.evaluate(el => document.activeElement === el), true);
+    await exportButton.press('Enter');
+    const download = page.waitForEvent('download');
+    await formats.first().click();
+    assert.equal((await download).suggestedFilename(), 'README.html');
+    await exportMenu.waitFor({ state: 'hidden' });
+
+    // The picker hands PDF and Word to their existing save paths.
+    const exports = [];
+    await page.route(url => url.pathname === '/api/md', route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const payload = route.request().postDataJSON();
+      exports.push(payload);
+      const ext = payload.action === 'word' ? 'docx' : 'pdf';
+      return route.fulfill({ json: { path: readme.replace(/\.md$/, '.' + ext), downloads: true } });
+    });
+    for (const format of ['pdf', 'word']) {
+      await exportButton.click();
+      const saved = page.waitForResponse(r => r.url().endsWith('/api/md') && r.request().method() === 'POST');
+      await exportMenu.locator(`[data-doc-export="${format}"]`).click();
+      await saved;
+      await exportMenu.waitFor({ state: 'hidden' });
+    }
+    assert.deepEqual(exports.map(({ action, path }) => [action, path]), [['pdf', readme], ['word', readme]]);
+    assert.match(exports[0].html, /Markdown remains readable/);
+    assert.match(exports[1].data, /^UEsDB/);
+
     // The placement button is distinct from fullscreen and stays focused when it switches actions.
     const drawer = page.locator('#drawer.open');
     const center = drawer.getByRole('button', { name: '中央に出す', exact: true });

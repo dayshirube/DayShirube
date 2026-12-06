@@ -295,6 +295,7 @@ if (settingsBtn) settingsBtn.innerHTML = I.settings;
 if (!COLUMN_FRAME) { renderNotifyBtn(); loadNotifyWin().then(notifyCheck); syncNotificationHistory(); }
 redirectCodexBookmark();
 const noticeSession = chatNoticeSession();
+Bridge.on("render", startAfterPaint);
 renderChrome(); render(false);
 if (noticeSession) chatOpenNotice(noticeSession);
 if (params.get("task")) openTask(params.get("task"));

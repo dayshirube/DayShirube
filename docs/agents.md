@@ -2,6 +2,7 @@
 
 > 最終更新: 2026-12-06
 > 変更履歴: 2026-12-06 Mac の Codex 接続確認に App Server の会話初期化を追加
+> 変更履歴: 2026-12-06 DayShirube AI のループで Claude（Messages API）も評価できるようにした（`tools/claude_api.py`）
 > 変更履歴: 2026-12-06 Cloud でのスキルの選択を Claude・Codex のチャットにも広げた
 > 変更履歴: 2026-12-06 Antigravity の追加接続（Google Cloud ADC）と共通の接続管理を追加
 > 変更履歴: 2026-12-06 DayShirube AI の Cloud チャットに速度設定を追加
@@ -158,7 +159,7 @@ PC・スマホ版の Codex チャットでは、入力欄の稲妻で［既定�
 
 ## DayShirube AI（Codex を API キー＝従量課金で使う）
 
-個人のCodex APIログインがない場合、招待済みのPCではチャットで「DayShirube AI」を選び、Cloud経由で頼める。チャットは道具つきのエージェント（`tools/bridge_ai_agent.py`）で、モデル・指示・道具の定義は Cloud の入口が決め（`agent_step`。モデルは `gpt-6-luna`）、ファイルを読む・書く・`tasks.py` を動かすのはこの PC。書き換えたあとの check → html → sync も PC が自動で回す。PDF・Word・Excel・PowerPoint は、読む道具が中の文字だけを取り出して渡す（`tools/doc_text.py`。PDF は macOS の PDFKit、ほかの OS は pdftotext。中の図・スキャンした PDF は読めない）。PNG・JPEG は画像として AI に渡す（`tools/agent_images.py`。長い辺 1600px・1枚 180,000 文字までに縮め、会話に残すのは直近2枚。`drawio png`・`doc shot` が書く一時フォルダの PNG も読める）。図を作ったら画像にして見て直す。スキルは本体の `skills/` とワークスペースのものに加え、`skills-global/` の資料作成（`doc-writing`）・図（`drawio`）も使う。許可が「データの変更は確認」のときは、ファイルの書き換えと `tasks.py` のデータを変えるコマンドの前に承認カードで聞き（読むだけのコマンドは聞かない。拒否すると変更せずに続ける。承認カードを出せない依頼では変更しない）、「おまかせ」は聞かずに変える。Codex（API キー）に回したときも同じで、確認モードは Codex App Server を読むだけの枠で動かし、書き換え・コマンドの許可を承認カードで聞く。1依頼は呼び出し24回・$0.10・ウェブ検索3回まで、1日の依頼は試用30回・有料200回まで。入口が古い版のときは1回の呼び出しで答える。AI が読んだワークスペースの内容は中継を通って OpenAI に送られる（保存しない設定）。評価は `tests/bridge_ai_eval/`（ワークスペースの一時複製で依頼を流して採点。`--compare-to claude` で同じ依頼を Claude Code にもさせ、その仕事を手本に並べて比べる採点も付く）。 朝の確認はタスクサマリと日誌を中継に送り、時間割を下書きする。「今なにする？」は個人キーがあれば本人契約を使い、キーがない連携済みPCでは候補とサマリを中継に送る。
+個人のCodex APIログインがない場合、招待済みのPCではチャットで「DayShirube AI」を選び、Cloud経由で頼める。チャットは道具つきのエージェント（`tools/bridge_ai_agent.py`）で、モデル・指示・道具の定義は Cloud の入口が決め（`agent_step`。モデルは `gpt-6-luna`）、ファイルを読む・書く・`tasks.py` を動かすのはこの PC。書き換えたあとの check → html → sync も PC が自動で回す。PDF・Word・Excel・PowerPoint は、読む道具が中の文字だけを取り出して渡す（`tools/doc_text.py`。PDF は macOS の PDFKit、ほかの OS は pdftotext。中の図・スキャンした PDF は読めない）。PNG・JPEG は画像として AI に渡す（`tools/agent_images.py`。長い辺 1600px・1枚 180,000 文字までに縮め、会話に残すのは直近2枚。`drawio png`・`doc shot` が書く一時フォルダの PNG も読める）。図を作ったら画像にして見て直す。スキルは本体の `skills/` とワークスペースのものに加え、`skills-global/` の資料作成（`doc-writing`）・図（`drawio`）も使う。許可が「データの変更は確認」のときは、ファイルの書き換えと `tasks.py` のデータを変えるコマンドの前に承認カードで聞き（読むだけのコマンドは聞かない。拒否すると変更せずに続ける。承認カードを出せない依頼では変更しない）、「おまかせ」は聞かずに変える。Codex（API キー）に回したときも同じで、確認モードは Codex App Server を読むだけの枠で動かし、書き換え・コマンドの許可を承認カードで聞く。1依頼は呼び出し24回・$0.10・ウェブ検索3回まで、1日の依頼は試用30回・有料200回まで。入口が古い版のときは1回の呼び出しで答える。AI が読んだワークスペースの内容は中継を通って OpenAI に送られる（保存しない設定）。評価は `tests/bridge_ai_eval/`（ワークスペースの一時複製で依頼を流して採点。`--compare-to claude` で同じ依頼を Claude Code にもさせ、その仕事を手本に並べて比べる採点も付く。ランナー `agent-haiku`・`agent-sonnet` は同じループを Claude の Messages API で動かす実験用で、`tools/claude_api.py` が項目と応答を変換する。認証は `ant auth login` か ANTHROPIC_API_KEY。Cloud の中継は OpenAI のみ）。 朝の確認はタスクサマリと日誌を中継に送り、時間割を下書きする。「今なにする？」は個人キーがあれば本人契約を使い、キーがない連携済みPCでは候補とサマリを中継に送る。
 
 有料プラン（こちらで AI の代金を払う形）の試作で、原価を測るための口です。ChatGPT のプランの Codex とは別の AI「DayShirube AI」としてチャットと AI エージェントタブに出ます。モデルは `data/profile.yaml` の `agents.codex-api.models`（例: `gpt-6.1-terra`・`gpt-6-luna`）。
 
@@ -240,6 +241,7 @@ OpenAI の Decisions API（`POST /v1/decisions`、モデルは `gpt-6-luna` だ�
 - **今なにする？**（今日の画面）: 終わっていないタスク（最大250）と「休む」から1つ選ぶ。`/api/decide`。
 - **チャットの振り分け**（DayShirube AI）: 依頼を「朝の計画・棚卸・メモ・タスクの変更・軽い質問・本格的な作業」に振り分ける（`decide.route`）。
 - **スキルの選択**（どの AI のチャットでも。設定の `skill_pick` がオンのとき）: 依頼の文と、その場所で使えるスキルの名前・説明（本文は送らない）から、合うものを 0〜2 個選び、システムの指示に「まずこれを読んで」と足す。合うものが無ければ渡さない。失敗・4秒を超えたら渡さずに進む（`tools/skill_pick.py`。選んだ記録は `.bridge/skill_picks.jsonl`）。OpenAI のキーが無く Cloud につないでいれば、どの AI のチャットでも入口の `skill_pick`（`next_task` と同じ選ぶ操作。確率も返す）で選ぶ。候補は、DayShirube AI なら AI が読める本体の `skills`・`skills-global` とワークスペースの `skills`、Claude・Codex ならその場所で使えるスキル（キーがあるときと同じ）。
+- DayShirube AI のチャットで個人の API キーの認証が拒否され、DayShirube Cloud が接続済みなら、スキルの選択と返答を Cloud 経由で続けます。
 - 使った量は `.bridge/oneshot_usage.jsonl` に残し、AI エージェントタブの DayShirube AI に出す。
 - 2026-11-29 の試し: 次のタスク選び 約2,000トークン・0.3秒・約 $0.0003。振り分け 約230トークン・0.23秒・約 $0.00002（6問とも妥当）。2026-11-30 のスキルの選択: 15個から 0.2〜0.6秒・約 $0.0002（デバッグ・朝の計画・文面・図・Jira・学び・記録・雑談の8問とも妥当）。
 

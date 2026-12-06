@@ -1515,6 +1515,8 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-where-info > .badge svg { flex: none; }
 .chat-where-tools { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 100%; margin-inline-start: auto; }
 .chat-where-tools > * { flex: none; }
+.chat-sess-menu .chat-pick-btn { width: 28px; height: 28px; justify-content: center; padding: 0; border-radius: 8px; }
+.chat-sess-menu.down .chat-pick-menu { left: auto; right: 0; width: 210px; transform-origin: top right; }
 .chat-pane-btns { display: inline-flex; gap: 4px; }
 /* ===== 週報・KPT ===== */
 .kpt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -2115,6 +2117,10 @@ dialog.mm-edit { width: min(1280px, calc(100vw - 40px)); max-width: none; }
 .drawer.center.doc { padding-top: 0; }
 .drawer.center.doc > .drawer-close { display: none; }
 .mdoc-bar { position: sticky; top: 0; z-index: 6; margin: 0 -28px 0; padding: 18px 28px 10px; margin-right: -28px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); transition: transform .28s ease, opacity .28s ease; }
+.mdoc-bar:has(.doc-export-pick) { flex-wrap: wrap; }
+.mdoc:has(.doc-export-pick) { min-height: 230px; }
+.doc-export-pick .chat-pick-btn { height: 28px; }
+.doc-export-pick.down .chat-pick-menu { left: auto; right: 0; width: 154px; transform-origin: top right; }
 .mdoc-bar.hide { transform: translateY(-105%); opacity: 0; pointer-events: none; }
 .mdoc-close { margin-left: 4px; }
 .mdoc-tree, .mdoc-toc { position: sticky; }
@@ -2449,6 +2455,12 @@ details.rec-say summary { cursor: pointer; font-size: calc(12.5px * var(--fs, 1)
   .drawer.center.doc.dock { --dock-top: var(--chat-inset); z-index: 38; }
 }
 .drawer.dock .mdoc-bar { margin: 0 -18px; padding: 12px 18px 8px; flex-wrap: wrap; row-gap: 6px; }
+.drawer.dock .doc-export-pick { position: static; }
+.drawer.dock .doc-export-pick.down .chat-pick-menu { right: 18px; }
+@media (max-width: 620px) {
+  .doc-export-pick { position: static; }
+  .doc-export-pick.down .chat-pick-menu { right: 28px; }
+}
 .drawer.dock [data-doc-max] { display: none; }
 @media (max-width: 860px) { [data-doc-dock] { display: none; } }
 .drawer.dock .pdf-view { height: calc(100vh - var(--dock-top, 76px) - 120px); }

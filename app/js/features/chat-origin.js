@@ -4,12 +4,51 @@ function chatOrigin(x) {
   if (!x || x.app) return "";
   return x.entry === "claude-desktop" ? tr("デスクトップ") : x.entry === "cli" ? tr("ターミナル") : "";
 }
-// 会話の見出しに出すボタン（Claude の会話だけ。Codex などは ID が画面のものなので出さない）
-function chatSessTools(ss) {
-  if (!ss || (ss.agent && ss.agent !== "claude")) return "";
-  const sid = ss.active_session || ss.id;
-  const editsLabel = tr("変更 {count}ファイル", { count: ss.edited });
-  const edits = ss.edited ? `<button type="button" class="icon-btn sm" data-aied-session="${esc(sid)}" aria-label="${esc(editsLabel)}" data-tip="${esc(editsLabel)}|${esc(tr("この会話で AI が直したファイルと差分"))}">${I.edit}</button>` : "";
-  const resume = `cd "${ss.cwd || "~"}" && claude --resume ${sid}`;
-  return edits + `<button type="button" class="icon-btn sm" data-copy="${esc(resume)}" data-copy-msg="${esc(tr("再開コマンドをコピーしました"))}" aria-label="${esc(tr("再開コマンド"))}" data-tip="${esc(tr("再開コマンド"))}|${esc(tr("ターミナルでこの会話を続けるコマンドをコピーします"))}">${I.copy}</button>`;
+// 会話の操作を共通メニューにまとめる。
+function chatSessMenu(ss) {
+  const items = [];
+  if (SERVED && ss && (!ss.agent || ss.agent === "claude")) {
+    const sid = ss.active_session || ss.id;
+    if (ss.edited) items.push({
+      name: tr("変更したファイル {count}件", { count: ss.edited }),
+      attrs: `data-aied-session="${esc(sid)}"`,
+    });
+    const resume = `cd "${ss.cwd || "~"}" && claude --resume ${sid}`;
+    items.push({
+      name: tr("再開コマンドをコピー"),
+      attrs: `data-copy="${esc(resume)}" data-copy-msg="${esc(tr("再開コマンドをコピーしました"))}"`,
+    });
+  }
+  if (ss) items.push({ name: tr("別の相手に頼む"), attrs: "data-chat-ask-bot" });
+  if (SERVED && ss && !(CH.task && BY_ID[CH.task])) {
+    items.push({ name: tr("タスクに記録"), attrs: chatBusy() ? "data-chat-record disabled" : "data-chat-record" });
+  }
+  if (SERVED && ss) items.push({ name: tr("スキルに残す"), attrs: chatLocked() ? "data-chat-skill disabled" : "data-chat-skill" });
+  items.push({ name: chatDraftModeLabel(CH.panes[CH.ap].draftRaw), attrs: "data-chat-draft-mode" });
+  return pickHtml({
+    label: tr("その他の操作"), icon: "ellipsis", iconOnly: true, down: true, actions: true,
+    cls: "chat-sess-menu", groups: [{ items }],
+  });
 }
+
+function chatDraftModeLabel(raw) {
+  return tr(raw ? "書式付き表示に戻す" : "Markdown 原文で編集");
+}
+
+// コピーなどが既存のクリック処理に渡る前に閉じ、フォーカスを上部に戻す。
+document.addEventListener("click", (e) => {
+  const option = e.target.closest?.(".chat-sess-menu .chat-pick-opt");
+  if (!option || option.disabled) return;
+  chatPickClose();
+  if (!option.hasAttribute("data-chat-draft-mode")) {
+    option.closest(".chat-sess-menu").querySelector("[data-chat-pick]").focus({ preventScroll: true });
+    return;
+  }
+  const input = option.closest(".chat-main").querySelector("textarea.chat-input");
+  const pane = CH.panes[Number(input.dataset.pane)];
+  pane.draftRaw = !pane.draftRaw;
+  input.closest(".chat-draft").toggleAttribute("data-draft-raw", pane.draftRaw);
+  option.querySelector("b").textContent = chatDraftModeLabel(pane.draftRaw);
+  input.focus({ preventScroll: true });
+  chatDraftSync(input);
+}, true);

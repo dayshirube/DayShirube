@@ -128,6 +128,7 @@ function viewAfter(r, quiet) {
 
 function afterPaint(quiet = false) {
   $$(".chat-input").forEach(chatGrow);
+  chatDraftObserve();
   if (quiet) { $$("[data-count]").forEach((el) => { const small = el.querySelector("small")?.outerHTML || ""; el.innerHTML = el.dataset.count + small; }); $$(".reveal", $("#view")).forEach((el) => el.classList.remove("reveal")); $$(".ring .fg").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset)); tickClock(); return; }
   // 数字のカウントアップ
   $$("[data-count]").forEach((el) => {

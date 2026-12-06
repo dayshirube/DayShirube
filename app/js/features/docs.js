@@ -552,7 +552,7 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
   const isPdf = /\.pdf$/i.test(path), pdfSib = !isPdf && /\.(md|markdown)$/i.test(path) && docsIndexed(path.replace(/\.(md|markdown)$/i, ".pdf"));
   const skillPanel = () => route() === "toolbox" && path.endsWith("/SKILL.md")
     ? `<section class="skill-insights" data-skill-path="${esc(path)}">${toolboxSkillUsage(path)}</section>` : "";
-  const shell = (inner) => `<div class="mdoc ${isPdf || isHtml ? "is-pdf" : ""}"><div class="mdoc-bar">${treeBtn}${DOCS.stack.length > 1 ? `<button class="btn sm" data-doc-back>${tr("{0}戻る", { 0: I.left })}</button>` : ""}${rd ? `<button class="btn sm" data-doc="${esc(rd)}" title="${esc(rd)}">${tr("{0}フォルダの README", { 0: I.folder })}</button>` : ""}<span class="mdoc-path" title="${esc(path)}"><bdi>${esc(path.replace(/^\/home\/[^/]+\/projects\//, ""))}</bdi></span>${copyBtn(winPath(fileUrl(path)), tr("パスをコピーしました"))}${isHtml ? `<a class="btn sm" href="${esc(docFileUrl(path))}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（ここと同じく、DayShirube には触れない形で動く）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isPdf ? `<a class="btn sm" href="/api/pdf?path=${encodeURIComponent(path)}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（印刷・ダウンロード）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isOffice ? officeBarBtns(path): isImg ? "" : isCode ? `<button class="btn sm" data-md-copy="raw" title="${tr("ファイルの中身をそのままコピー")}">${tr("{0}コピー", { 0: I.copy })}</button>` : isDrawio ? (SERVED ? `<button class="btn sm" data-drawio-edit title="${tr("draw.io のエディタで直す（エディタはインターネットから読み込む。図の中身は外に送らない）")}">${tr("{0}編集", { 0: I.edit })}</button>` : "") : `${SERVED ? `<button class="btn sm" data-doc-edit title="${tr("本文を直す（メモ帳と同じエディタ。保存は Markdown のまま）")}">${tr("{0}編集", { 0: I.edit })}</button>` : ""}${pdfSib ? `<button class="btn sm" data-doc="${esc(pdfSib.path)}" title="${tr("この資料から作った PDF を開く")}">${tr("{0}PDF を開く", { 0: I.file })}</button>` : ""}<button class="btn sm" data-md-copy="raw" title="${tr("Markdown のソースをそのままコピー")}">${I.copy}MD</button><button class="btn sm" data-md-copy="rich" title="${tr("見出し・表・図を整えた形でコピー（Confluence などに貼り付け）")}">${tr("{0}リッチ", { 0: I.copy })}</button><button class="btn sm" data-doc-html title="${tr("1つの HTML ファイルとしてダウンロード（図・動く表も中に入る。相手はブラウザで開くだけ）")}">${I.down}HTML</button><button class="btn sm" data-doc-pdf title="${tr("PDF にして、この資料と同じフォルダに保存（同じ名前.pdf）")}">${I.down}PDF</button><button class="btn sm" data-doc-word title="${tr("Word（.docx）にして、この資料と同じフォルダに保存（同じ名前.docx。図は画像になる）")}">${I.down}Word</button>`}${typeof chatDockBtn === "function" ? chatDockBtn() : ""}<button class="icon-btn sm" data-doc-max title="${tr("{0}（端のドラッグで好きな大きさに。端のダブルクリックでも切り替え）", { 0: DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる") })}">${DOCSIZE.max ? I.shrink : I.expand}</button><button class="icon-btn sm mdoc-close" data-doc-close title="${tr("閉じる（Esc）")}" aria-label="${tr("閉じる")}">${I.x}</button></div><div class="mdoc-grid ${treeOn ? "t" : ""}" style="${DOCSIZE.tw ? `--tw:${DOCSIZE.tw}px;` : ""}${DOCSIZE.cw ? `--cw:${DOCSIZE.cw}px;` : ""}">${tree}<div class="mdoc-main">${skillPanel()}${inner}</div><nav class="mdoc-toc" hidden></nav></div></div>`;
+  const shell = (inner) => `<div class="mdoc ${isPdf || isHtml ? "is-pdf" : ""}"><div class="mdoc-bar">${treeBtn}${DOCS.stack.length > 1 ? `<button class="btn sm" data-doc-back>${tr("{0}戻る", { 0: I.left })}</button>` : ""}${rd ? `<button class="btn sm" data-doc="${esc(rd)}" title="${esc(rd)}">${tr("{0}フォルダの README", { 0: I.folder })}</button>` : ""}<span class="mdoc-path" title="${esc(path)}"><bdi>${esc(path.replace(/^\/home\/[^/]+\/projects\//, ""))}</bdi></span>${copyBtn(winPath(fileUrl(path)), tr("パスをコピーしました"))}${isHtml ? `<a class="btn sm" href="${esc(docFileUrl(path))}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（ここと同じく、DayShirube には触れない形で動く）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isPdf ? `<a class="btn sm" href="/api/pdf?path=${encodeURIComponent(path)}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（印刷・ダウンロード）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isOffice ? officeBarBtns(path): isImg ? "" : isCode ? `<button class="btn sm" data-md-copy="raw" title="${tr("ファイルの中身をそのままコピー")}">${tr("{0}コピー", { 0: I.copy })}</button>` : isDrawio ? (SERVED ? `<button class="btn sm" data-drawio-edit title="${tr("draw.io のエディタで直す（エディタはインターネットから読み込む。図の中身は外に送らない）")}">${tr("{0}編集", { 0: I.edit })}</button>` : "") : `${SERVED ? `<button class="btn sm" data-doc-edit title="${tr("本文を直す（メモ帳と同じエディタ。保存は Markdown のまま）")}">${tr("{0}編集", { 0: I.edit })}</button>` : ""}${pdfSib ? `<button class="btn sm" data-doc="${esc(pdfSib.path)}" title="${tr("この資料から作った PDF を開く")}">${tr("{0}PDF を開く", { 0: I.file })}</button>` : ""}<button class="btn sm" data-md-copy="raw" title="${tr("Markdown のソースをそのままコピー")}">${I.copy}MD</button><button class="btn sm" data-md-copy="rich" title="${tr("見出し・表・図を整えた形でコピー（Confluence などに貼り付け）")}">${tr("{0}リッチ", { 0: I.copy })}</button>${docExportPicker()}`}${typeof chatDockBtn === "function" ? chatDockBtn() : ""}<button class="icon-btn sm" data-doc-max title="${tr("{0}（端のドラッグで好きな大きさに。端のダブルクリックでも切り替え）", { 0: DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる") })}">${DOCSIZE.max ? I.shrink : I.expand}</button><button class="icon-btn sm mdoc-close" data-doc-close title="${tr("閉じる（Esc）")}" aria-label="${tr("閉じる")}">${I.x}</button></div><div class="mdoc-grid ${treeOn ? "t" : ""}" style="${DOCSIZE.tw ? `--tw:${DOCSIZE.tw}px;` : ""}${DOCSIZE.cw ? `--cw:${DOCSIZE.cw}px;` : ""}">${tree}<div class="mdoc-main">${skillPanel()}${inner}</div><nav class="mdoc-toc" hidden></nav></div></div>`;
   const treeTop = drawer.querySelector(".mdoc-tree")?.scrollTop || 0;
   const reopen = drawer.classList.contains("open") && drawer.classList.contains("center") && drawer.querySelector(".mdoc");
   openDrawer(shell(`<div class="sub" style="padding:24px 4px">${tr("読み込み中…")}</div>`), !!reopen, { center: true, from, focus });
@@ -599,9 +599,7 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
   DOCS.cur = { path, text: j.text, editable: j.editable !== false };
   if (skillDoc && j.editable === false) {
     drawer.querySelector("[data-doc-edit]")?.remove();
-    drawer.querySelector("[data-doc-pdf]")?.remove();
-    drawer.querySelector("[data-doc-html]")?.remove();
-    drawer.querySelector("[data-doc-word]")?.remove();
+    drawer.querySelector(".doc-export-pick")?.remove();
   }
   const body = drawer.querySelector(".md-body"); if (!body) return;
   if (typeof mdtPreview === "function") mdtPreview(body, bodyText);   // 表の列幅（区切り行の - の数。md-table.js）
@@ -968,9 +966,13 @@ async function imgPng(im) {
 document.addEventListener("click", async (e) => {
   const el = e.target instanceof Element && e.target; if (!el) return;
   if (el.closest("[data-doc-close]")) { closeDrawer(); return; }
-  if (el.closest("[data-doc-pdf]")) { e.preventDefault(); e.stopPropagation(); docPdf(); return; }
-  if (el.closest("[data-doc-html]")) { e.preventDefault(); e.stopPropagation(); docHtmlDownload(); return; }
-  if (el.closest("[data-doc-word]")) { e.preventDefault(); e.stopPropagation(); docWord(); return; }
+  const exportOption = el.closest("[data-doc-export]");
+  if (exportOption) {
+    exportOption.closest(".doc-export-pick").querySelector("[data-chat-pick]").focus();
+    chatPickClose();
+    docRunExport(exportOption);
+    return;
+  }
   const linked = chatLinkedImage(e);
   if (linked) {
     e.preventDefault(); e.stopPropagation();
@@ -1035,7 +1037,6 @@ let DOC_PDF_BUSY = false;
 async function docPdf(overwrite = false) {
   const src = drawer.querySelector(".md-body"), path = DOCS.cur?.path; if (!src || !path) { toast(tr("資料を読み込み中です"), "warn"); return; }
   if (DOC_PDF_BUSY) return; DOC_PDF_BUSY = true;
-  const btn = drawer.querySelector("[data-doc-pdf]"); if (btn) { btn.disabled = true; btn.innerHTML = tr("{0}作っています…", { 0: I.down }); }
   try {
     const body = await docExportBody(src, { forPrint: true });   // Mermaid・画像・埋め込みの図と HTML を中に入れる（docs-export.js）
     const html = await docExportPage(body.innerHTML, path, {
@@ -1056,5 +1057,5 @@ async function docPdf(overwrite = false) {
     if (docShown() && DOCS.cur?.path === path) openDoc(path, { push: false });   // 「PDF を開く」とツリーに出す
     toast(r.downloads ? tr("PDF を「ダウンロード」に保存しました（{0}。資料庫には書きません）", { 0: name }) : tr("PDF を保存しました（同じフォルダの {0}）", { 0: name }), "ok", r.downloads ? null : { label: tr("開く"), run: () => openDoc(r.path) });
   } catch (e) { toast("PDF を作れませんでした: " + e.message, "err"); }
-  finally { DOC_PDF_BUSY = false; const b = drawer.querySelector("[data-doc-pdf]"); if (b) { b.disabled = false; b.innerHTML = `${I.down}PDF`; } }
+  finally { DOC_PDF_BUSY = false; }
 }

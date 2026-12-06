@@ -103,7 +103,12 @@ CH.panes.forEach(chatUnstash);  // 開き直したときも、窓の会話の下
 const chatLocked = () => chatBusy() || !!(CH.cur && chatSess(CH.cur)?.running);
 // 入力欄は行数に合わせて伸ばす（改行しても上の行が隠れない）
 // 空のときは測らない（狭いうちに測ると、薄字の案内が折り返して最大の高さになる）
-const chatGrow = (ta) => { if (!ta) return; if (!ta.value) { ta.style.height = ""; return; } ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 240) + "px"; };
+function chatGrow(ta) {
+  if (!ta) return;
+  ta.style.height = ta.value ? "auto" : "";
+  if (ta.value) ta.style.height = Math.min(ta.scrollHeight + 2, 240) + "px";
+  chatDraftSync(ta);
+}
 const runOfSid = (sid) => sid && chatRuns().find((r) => r.sid === sid);
 function chatNavBadge() { const n = chatRuns().length; const a = $('.nav a[href="#/chat"]'); if (!a) return; let b = a.querySelector(".nav-run"); if (!n) { b?.remove(); return; } if (!b) { b = document.createElement("span"); b.className = "nav-run"; a.appendChild(b); } b.textContent = n; b.title = tr("応答中の会話 {0}件", { 0: n }); }
 function chatGroupOf(cwd) {
@@ -1140,12 +1145,9 @@ function chatPaneHtml(i, compact = false) {
               { h: tr("登録していない場所"), items: [...places.map((x) => ({ attrs: `data-chat-place-opt="${esc(x)}"`, name: chatBaseName(x), note: cwdShort(x), on: x === place })),
                 { attrs: `data-chat-place-pick`, name: tr("ほかのフォルダを選ぶ…"), note: tr("ホームの下ならどこでも") }] }] })}<span>${tr("で始める")}</span>`; })()}</div>
           <div class="chat-where-tools">
-            ${CH.cur && SERVED ? chatSessTools(chatSess(CH.cur)) : ""}
-            ${CH.cur && chatSess(CH.cur) && SERVED ? `<button type="button" class="icon-btn sm" data-chat-skill ${chatLocked() ? "disabled" : ""} aria-label="${esc(tr("スキルに残す"))}" data-tip="${esc(tr("スキルに残す"))}|${esc(tr("この会話でうまくいった手順を、次回も使えるスキルにまとめる"))}">${I.book}</button>` : ""}
-            ${CH.cur && chatSess(CH.cur) && !(CH.task && BY_ID[CH.task]) && SERVED ? `<button class="icon-btn sm" data-chat-record ${chatBusy() ? "disabled" : ""} aria-label="${tr("タスクに記録")}" data-tip="${tr("タスクに記録|この会話でやったことを、合うタスク（無ければ新しいタスク）の作業メモにしてもらいます。書くのは、出てきたカードのボタンを押したとき")}">${I.log}</button>` : ""}
             ${typeof chatDocPickHtml === "function" ? chatDocPickHtml() : ""}
-            ${CH.cur && chatSess(CH.cur) ? `<button type="button" class="icon-btn sm" data-chat-ask-bot aria-label="${esc(tr("別の相手に頼む"))}" data-tip="${esc(tr("別の相手に頼む"))}|${esc(tr("新しいチャット・既存のチャット・AI bot に作業を頼みます"))}">${I.users}</button>` : ""}
-            <span class="chat-pane-btns" ${compact ? "hidden" : ""}>${n < CHAT_MAX_PANES ? `<button class="icon-btn sm" data-chat-split aria-label="${tr("横に並べる")}" data-tip="${tr("横に並べる|もう1つ会話を並べます（最大{0}つ）", { 0: CHAT_MAX_PANES })}">${I.split}</button>` : ""}${n > 1 ? `<button class="icon-btn sm" data-chat-close aria-label="${tr("この窓を閉じる")}" data-tip="${tr("この窓を閉じる|返事の途中でも裏で続きます")}">${I.x}</button>` : ""}</span>${typeof chatPanelBtn === "function" && !compact && i === n - 1 ? chatPanelBtn() : ""}
+            ${chatSessMenu(CH.cur && chatSess(CH.cur))}
+            <span class="chat-pane-btns" ${compact ? "hidden" : ""}>${n > 1 ? `<button class="icon-btn sm" data-chat-close aria-label="${tr("この窓を閉じる")}" data-tip="${tr("この窓を閉じる|返事の途中でも裏で続きます")}">${I.x}</button>` : ""}</span>${typeof chatPanelBtn === "function" && !compact && i === n - 1 ? chatPanelBtn() : ""}
           </div>
         </div>
         ${chatDevelopmentAvailable(CH.panes[i], chatAgentId()) ? `<label class="chat-development-choice"><input type="checkbox" data-chat-development ${CH.panes[i].development ? "checked" : ""} ${busy ? "disabled" : ""}> ${tr("専用ブランチで自動コミット")}</label>` : ""}
@@ -1156,7 +1158,9 @@ function chatPaneHtml(i, compact = false) {
           ${chatHandoffBarHtml()}
           <div class="chat-queue" data-pane="${i}">${chatQueueHtml(i)}</div>
           <div class="chat-imgs" data-pane="${i}">${chatImgsHtml(i)}</div>
-          <textarea class="chat-input" data-pane="${i}" aria-label="${tr("メッセージ")}" rows="2" placeholder="${esc(chatBusy() ? tr("返事の途中でも送れます（返事が終わったらすぐ送ります）") : chatLocked() ? tr("処理中も書けます") : (typeof chatSuggestPh === "function" && chatSuggestPh(i)) || tr("話しかける（Enter で送信、Shift+Enter で改行）"))}">\n${esc(CH.draft)}</textarea>
+          <div class="chat-draft" ${CH.panes[i].draftRaw ? "data-draft-raw" : ""}>
+            <div class="chat-draft-mirror" aria-hidden="true"></div>
+          <textarea class="chat-input" data-pane="${i}" aria-label="${tr("メッセージ")}" rows="2" placeholder="${esc(chatBusy() ? tr("返事の途中でも送れます（返事が終わったらすぐ送ります）") : chatLocked() ? tr("処理中も書けます") : (typeof chatSuggestPh === "function" && chatSuggestPh(i)) || tr("話しかける（Enter で送信、Shift+Enter で改行）"))}">\n${esc(CH.draft)}</textarea></div>
           <div class="chat-ctl">${(() => { const ag = chatAgent();
               const models = chatModelOptions(ag);   // Codex は、作業先のフォルダの設定（既定のモデル・選べるモデル）も足す
               const speeds = chatSpeedOptions(ag, models.some(([id]) => id === CH.model) ? CH.model : "");
@@ -1167,7 +1171,6 @@ function chatPaneHtml(i, compact = false) {
                 + chatPickHtml("mode", chatMode(ag, CH.mode), chatModeOptions(ag), { notes: chatModeNotes(ag) }); })()}
             <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.edit}</button>` : ""}
             <div class="chat-actions">
-              ${chatMarkdownButton("icon-btn chat-ctl-icon", I.eye)}
               ${folderPickHtml(`.chat-input[data-pane="${i}"]`, { compact: true, images: true, files: true })}
               ${chatMicHtml(i)}
               ${chatBusy() ? `<button class="btn chat-action-icon chat-stop" data-chat-stop aria-label="${tr("停止")}" data-tip="${tr("停止|返事の途中で止めます。送信待ちがあれば、止めたあとすぐ送ります")}">${I.pause}</button><button class="btn primary chat-action-icon" data-chat-send aria-label="${tr("送信待ちに入れる")}" data-tip="${tr("送信待ちに入れる|返事が終わったらすぐ送ります（Enter でも）")}">${I.send}</button>` : `<button class="btn primary chat-action-icon" data-chat-send aria-label="${tr("送信")}" data-tip="${tr("送信|Enter で送信、Shift+Enter で改行")}">${I.send}</button>`}
@@ -1238,18 +1241,20 @@ async function chatRegisterPlace(path, pid) {
 }
 
 function pickHtml(o) {
+  const role = o.actions ? "menu" : "listbox";
   const chev = `<span class="chat-pick-chev">${I.down}</span>`;
   const caption = o.iconOnly ? "" : o.bare ? chev : `${o.cap && !o.capHidden ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(o.label)}</b>${chev}`;
   const hint = esc(o.tip || o.title || (o.cap ? o.cap + "を選ぶ" : o.label));
   const hintAttr = o.tip || o.iconOnly || o.bare ? "data-tip" : "title";
-  return `<div class="chat-pick ${o.down ? "down" : ""} ${o.cls || ""}"><button type="button" class="chat-pick-btn ${o.hot ? "hot" : ""} ${o.iconOnly ? "chat-action-icon" : ""} ${o.bare ? "bare" : ""}" ${o.id ? `id="${esc(o.id)}"` : ""} data-chat-pick aria-haspopup="listbox" aria-expanded="false" ${o.disabled ? "disabled" : ""} ${o.ariaLabel || o.iconOnly || o.bare ? `aria-label="${esc(o.ariaLabel || o.label)}"` : ""} ${hintAttr}="${hint}">${I[o.icon] || ""}${caption}</button>
-    <div class="chat-pick-menu" role="listbox" ${o.multiple ? 'aria-multiselectable="true"' : ""} aria-label="${esc(o.cap || o.label)}">${o.menu ?? pickMenuHtml(o)}</div></div>`;
+  return `<div class="chat-pick ${o.down ? "down" : ""} ${o.cls || ""}"><button type="button" class="chat-pick-btn ${o.hot ? "hot" : ""} ${o.iconOnly ? "chat-action-icon" : ""} ${o.bare ? "bare" : ""}" ${o.id ? `id="${esc(o.id)}"` : ""} data-chat-pick aria-haspopup="${role}" aria-expanded="false" ${o.disabled ? "disabled" : ""} ${o.ariaLabel || o.iconOnly || o.bare ? `aria-label="${esc(o.ariaLabel || o.label)}"` : ""} ${hintAttr}="${hint}">${I[o.icon] || ""}${caption}</button>
+    <div class="chat-pick-menu" role="${role}" ${o.multiple ? 'aria-multiselectable="true"' : ""} aria-label="${esc(o.cap || o.label)}">${o.menu ?? pickMenuHtml(o)}</div></div>`;
 }
 // メニューの中身だけ（資料の階層をたどるときに、開いたまま差し替える）
 function pickMenuHtml(o) {
   const opt = (x) => {
     const note = x.slideNote ? `<small class="chat-list-title"><span>${esc(x.note)}</span></small>` : `<small>${esc(x.note)}</small>`;
-    return `<button type="button" role="option" aria-selected="${!!x.on}" class="chat-pick-opt ${x.on ? "on" : ""}" ${x.attrs}><span><b>${esc(x.name)}</b>${x.note ? note : ""}</span>${x.on ? I.check : ""}</button>`;
+    const role = o.actions ? 'role="menuitem"' : `role="option" aria-selected="${!!x.on}"`;
+    return `<button type="button" ${role} class="chat-pick-opt ${x.on ? "on" : ""}" ${x.attrs}><span><b>${esc(x.name)}</b>${x.note ? note : ""}</span>${x.on ? I.check : ""}</button>`;
   };
   return o.groups.filter((g) => g.items.length).map((g) => `${g.h ? `<div class="chat-pick-h">${esc(g.h)}</div>` : ""}${g.items.map(opt).join("")}`).join("");
 }
@@ -1337,10 +1342,10 @@ function voiceToggle() {
     let fin = "", mid = "";
     for (let i = ev.resultIndex; i < ev.results.length; i++) (ev.results[i].isFinal ? (fin += ev.results[i][0].transcript) : (mid += ev.results[i][0].transcript));
     if (fin) VOICE.base += fin;
-    P.draft = VOICE.base + mid; const ta = chatTa(CH.panes.indexOf(P)); if (ta) { ta.value = P.draft; ta.scrollTop = ta.scrollHeight; }
+    P.draft = VOICE.base + mid; const ta = chatTa(CH.panes.indexOf(P)); if (ta) { ta.value = P.draft; chatGrow(ta); ta.scrollTop = ta.scrollHeight; }
   };
   r.onerror = (ev) => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "audio-capture") VOICE.want = false; if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast(tr("マイクが許可されていません（アドレスバー左のアイコンから許可）"), "err"); else if (ev.error !== "no-speech" && ev.error !== "aborted") toast(tr("音声入力のエラー: {error}", { error: ev.error }), "err"); };
-  r.onend = () => { if (VOICE.rec !== r) return; if (VOICE.want) { try { r.start(); return; } catch {} } VOICE.on = false; VOICE.rec = null; P.draft = VOICE.base; const ta = chatTa(CH.panes.indexOf(P)); if (ta) ta.value = P.draft; voiceBtn(); };
+  r.onend = () => { if (VOICE.rec !== r) return; if (VOICE.want) { try { r.start(); return; } catch {} } VOICE.on = false; VOICE.rec = null; P.draft = VOICE.base; const ta = chatTa(CH.panes.indexOf(P)); if (ta) { ta.value = P.draft; chatGrow(ta); } voiceBtn(); };
   try { r.start(); VOICE.on = true; voiceBtn(); chatTa()?.focus(); } catch (e) { toast(tr("音声入力を始められませんでした: {error}", { error: e.message }), "err"); }
 }
 document.addEventListener("keydown", (e) => {
