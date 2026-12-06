@@ -5,7 +5,13 @@
 
 DayShirube is a personal work cockpit that runs on your own PC. Tasks, the daily plan, notes, meeting minutes, weekly reports, documents and your AI chats all live in one local web app. An AI agent (Claude Code, Codex, Antigravity or DayShirube AI) acts as your secretary: it plans tomorrow at the end of the day, checks the plan with you in the morning, and keeps the records up to date.
 
+**Stop switching between apps.** If something is missing, ask the AI to build it; if something doesn't fit, have it reshaped. Most of your work ends up happening in DayShirube.
+
 [Download DayShirube](https://dayshirube.com/download.html) · [Quick start](#quick-start)
+
+[![Watch the 40-second intro video of DayShirube](docs/images/readme-en/intro-video.jpg)](https://dayshirube.com/#video)
+
+**Watch the 40-second intro** (opens the video on dayshirube.com).
 
 ![Today screen showing daily goals, the current work block and upcoming deadlines](docs/images/readme-en/today.png)
 

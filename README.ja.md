@@ -4,7 +4,13 @@
 > [English](README.md) | 日本語
 > 変更履歴: [CHANGELOG.md](CHANGELOG.md)
 
+**アプリを行き来しない。** 足りないものは AI に頼んで作り、合わないところは作り変える。仕事のほとんどが DayShirube の中で完結します。
+
 [DayShirube をダウンロード](https://dayshirube.com/ja/download.html) · [はじめかた](#1-はじめかた)
+
+[![DayShirube の40秒の紹介動画を見る](docs/images/readme-ja/intro-video.jpg)](https://dayshirube.com/ja/#video)
+
+**40秒の紹介動画**（押すと dayshirube.com の動画が開きます）
 
 ![今日のゴール・作業中の時間枠・期限が近いタスクが並ぶ「今日」画面](app/guide/ja/images/today.png)
 
