@@ -127,7 +127,7 @@ PC のメモ帳では「録音」でマイクの音を、「録画」で作業�
 
 ![タスクだけに絞り込んだ通知履歴](images/notifications.png)
 
-Mac では [設定の「通知」](#/settings?tab=notify) で、現在の音の名前を押して通知音を選べます。隣の「試聴」で選んだ音だけを再生できます。「テスト通知を送る」で DayShirube のロゴと選んだ音を確認できます。初回は Mac の「システム設定 → 通知」で DayShirube を許可してください。
+[設定の「通知」](#/settings?tab=notify) の「テスト通知を送る」で、DayShirube の名前とアイコンを確認できます。Windows（WSL を含む）と Mac では音の名前を押して通知音を選べます。Linux デスクトップではデスクトップの通知設定が使われます。Mac では隣の「試聴」で選んだ音だけを再生できます。初回は「システム設定 → 通知」で DayShirube を許可してください。
 
 ![Mac の通知設定。通知音の右に「試聴」ボタン](images/settings-notify-sound.png)
 

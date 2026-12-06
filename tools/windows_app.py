@@ -1,7 +1,10 @@
-"""Windows x64 用の Python 同梱 ZIP を作る。ビルド環境には curl と zstd が必要。"""
+"""Windows x64 用の Python・WebView2 ランチャー同梱 ZIP を作る。"""
 from __future__ import annotations
 
+import argparse
 import hashlib
+import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -21,6 +24,11 @@ PY_RUNTIME = PY_PREFIX + "install_only_stripped.tar.gz"
 PY_LICENSES = PY_PREFIX + "pgo-full.tar.zst"
 YAML_WHEEL = "pyyaml-6.0.3-cp313-cp313-win_amd64.whl"
 YAML_URL = "https://files.pythonhosted.org/packages/97/c9/39d5b874e8b28845e4ec2202b5da735d0199dbe5b8fb85f91398814a9a46/" + YAML_WHEEL
+TRUSTSTORE_WHEEL = "truststore-0.10.5-py3-none-any.whl"
+TRUSTSTORE_URL = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/" + TRUSTSTORE_WHEEL
+WEBVIEW_VERSION = "1.0.4370.26"
+WEBVIEW_PACKAGE = f"microsoft.web.webview2.{WEBVIEW_VERSION}.nupkg"
+WEBVIEW_URL = f"https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/{WEBVIEW_VERSION}/{WEBVIEW_PACKAGE}"
 CACHE = release.DIST / "cache" / "windows-x64"
 
 
@@ -51,14 +59,73 @@ def _copy_files(archive: tarfile.TarFile, prefix: str, target: Path) -> None:
             shutil.copyfileobj(source, output)
 
 
-def build() -> Path:
+def _windows_compiler() -> tuple[Path, str | None]:
+    if os.name == "nt":
+        system = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        path_converter = None
+    else:
+        path_converter = shutil.which("wslpath")
+        if not path_converter:
+            raise RuntimeError("DayShirube.exe のビルドは Windows または WSL で実行してください")
+        system = Path(subprocess.check_output([path_converter, "-u", r"C:\Windows"], text=True).strip())
+    csc = system / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+    if not csc.is_file():
+        raise RuntimeError("Windows の .NET Framework C# コンパイラが見つかりません")
+    return csc, path_converter
+
+
+def _build_launcher(root: Path, package: Path, csc: Path, path_converter: str | None) -> None:
+    def winpath(path: Path) -> str:
+        if path_converter is None:
+            return str(path)
+        return subprocess.check_output([path_converter, "-aw", str(path)], text=True).strip()
+
+    assemblies = ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll")
+    members = {**{name: f"lib/net462/{name}" for name in assemblies},
+               "WebView2Loader.dll": "runtimes/win-x64/native/WebView2Loader.dll",
+               "licenses/WebView2-LICENSE.txt": "LICENSE.txt",
+               "licenses/WebView2-NOTICE.txt": "NOTICE.txt"}
+    with zipfile.ZipFile(package) as sdk:
+        for name, member in members.items():
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(sdk.read(member))
+
+    certificates = [pin.strip().upper() for pin in os.environ.get("DAYSHIRUBE_UPDATE_CERT_SHA256", "").split(",") if pin.strip()]
+    if any(not re.fullmatch(r"[A-F0-9]{64}", pin) for pin in certificates):
+        raise ValueError("DAYSHIRUBE_UPDATE_CERT_SHA256 must contain SHA-256 certificate fingerprints")
+    signing = root / "BuildSigning.cs"
+    values = ", ".join(f'"{pin}"' for pin in certificates)
+    signing.write_text(f"internal static class BuildSigning {{ internal static readonly string[] Certificates = {{ {values} }}; }}\n",
+                       encoding="utf-8")
+    try:
+        source = release.APP / "tools" / "windows_desktop"
+        subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
+                        f"/out:{winpath(root / 'DayShirube.exe')}", f"/win32icon:{winpath(release.APP / 'app/brand/bridge.ico')}",
+                        "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
+                        *(f"/reference:{winpath(root / name)}" for name in assemblies),
+                        winpath(source / "DayShirube.cs"), winpath(source / "WindowsUpdate.cs"), winpath(signing)], check=True)
+        subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
+                        f"/out:{winpath(root / 'DayShirube.Notification.exe')}",
+                        f"/win32icon:{winpath(release.APP / 'app/brand/bridge.ico')}",
+                        "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
+                        winpath(source / "DayShirubeNotification.cs")], check=True)
+    finally:
+        signing.unlink()
+
+
+def build(*, preview: bool = False) -> Path:
+    csc, path_converter = _windows_compiler()
     runtime = _fetch(PY_RUNTIME, PY_BASE + quote(PY_RUNTIME),
                      "cf57a88854708ab4db73fbc025cad94bc690edf199302e64c6dcad5723417382")
     licenses = _fetch(PY_LICENSES, PY_BASE + quote(PY_LICENSES),
                       "87ff3df2a1b7311f1fe831dc7f705c8102dd01377a44c9de9b30d9d3aa4f5969")
     yaml = _fetch(YAML_WHEEL, YAML_URL, "79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c")
-    with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
+    truststore = _fetch(TRUSTSTORE_WHEEL, TRUSTSTORE_URL, "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c")
+    webview = _fetch(WEBVIEW_PACKAGE, WEBVIEW_URL, "1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4")
+    with tempfile.TemporaryDirectory(dir=release.DIST) as directory:
+        bundle = Path(directory)
+        root = bundle / "runtime"
         with tarfile.open(runtime, "r:gz") as archive:
             _copy_files(archive, "python/", root)
         with subprocess.Popen(["zstd", "-dc", str(licenses)], stdout=subprocess.PIPE) as proc:
@@ -67,12 +134,16 @@ def build() -> Path:
             proc.stdout.read()   # tar の末尾のパディングまで読み、zstd の完了を待つ
             if proc.wait() != 0 or not (root / "licenses").is_dir():
                 raise RuntimeError("Python に組み込まれた部品のライセンス文を取得できませんでした")
-        with zipfile.ZipFile(yaml) as wheel:
-            wheel.extractall(root / "Lib" / "site-packages")
+        for package in (yaml, truststore):
+            with zipfile.ZipFile(package) as wheel:
+                wheel.extractall(root / "Lib" / "site-packages")
         if not (root / "python.exe").is_file():
             raise RuntimeError("Windows の Python が見つかりません")
-        return release.build(windows_runtime=root)
+        _build_launcher(bundle, webview, csc, path_converter)
+        return release.build(windows_bundle=bundle, preview=preview)
 
 
 if __name__ == "__main__":
-    print(build())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview", action="store_true", help="変更履歴の取り込み前に、別名で試験用 ZIP を作る")
+    print(build(preview=parser.parse_args().preview))

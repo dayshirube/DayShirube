@@ -1,0 +1,1 @@
+- Windows 単体版・WSL・Linux デスクトップの OS 通知を DayShirube の名前とアイコンで表示する。

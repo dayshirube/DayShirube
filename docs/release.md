@@ -83,9 +83,13 @@ python3 ~/projects/bridge/tools/release.py rollback                     # 1つ�
 
 ## Windows 単体用 ZIP
 
-Git の作業コピーで `python3 tools/windows_app.py` を実行すると、`dist/DayShirube-<版>-windows-x64.zip` を作れます。作成側では `curl` と `zstd` を使います。Windows 用 CPython・PyYAML の版と SHA-256 は `tools/windows_app.py` に固定してあり、取得物を確認してから同梱します。
+Windows または WSL の Git の作業コピーで `python3 tools/windows_app.py` を実行すると、`dist/DayShirube-<版>-windows-x64.zip` を作れます。作成側では `curl`・`zstd`・Windows の .NET Framework の C# コンパイラを使います。CPython・PyYAML・WebView2 SDK の版と SHA-256 は `tools/windows_app.py` に固定してあり、取得物を確認してから同梱します。変更履歴の取り込み前に起動を試す場合は `--preview` を付けると `-windows-x64-preview.zip` になります。
 
-利用者は ZIP を展開して `DayShirube.cmd` を開きます。更新するときは DayShirube を終了し、新しい ZIP を別のフォルダに展開して、その中の `DayShirube.cmd` を開きます。ワークスペースはユーザーフォルダの下にあるため、新しい本体からも同じデータを開けます。
+利用者は ZIP をすべて展開して `DayShirube.exe` を開きます。起動したサーバーは専用ウィンドウの終了と一緒に止まるため、別の版に切り替えるときは終了してから新しい ZIP を別のフォルダに展開します。ワークスペースは本体とは別のフォルダにあります。
+
+## Windows インストーラー
+
+`python tools/windows_installer.py --makensis <NSIS コンパイラ>` で `dist/windows/DayShirube-Setup.exe` と SHA-256 を作ります。`--preview` を付けると、別の製品名で入れられる試験版を `dist/windows-preview/` に作ります。公開用のビルド、署名、復旧、公開前の試験は [Windows のインストールと配布](windows-release.md) を参照してください。
 
 ## Mac のアプリ（DayShirube.app・`tools/mac_app.py`）
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ダブルクリックで DayShirube を始める（Mac は DayShirube.command、Windows は DayShirube.cmd）。
+"""ダブルクリックで DayShirube を始める。
 
   python3 tools/first_run.py [--workspace <パス>] [--port 8765] [--no-open] [--detach]
   python3 <DayShirube.app>/Contents/Resources/bridge/tools/first_run.py --from-app   DayShirube.app から（tools/mac_app.py が作る）
@@ -8,6 +8,7 @@
             そこから --detach で起動する。アプリは署名で中身を変えられないため、書き換わる本体はアプリの外に置く。
             うまくいかないときは、ターミナルの代わりにダイアログで知らせる。
 --detach:   serve を裏で動かしたまま終わる（Mac は現在の GUI セッションの LaunchAgent。ログは <ワークスペース>/.bridge/serve.log）。
+--desktop: Windows の DayShirube.exe 用。serve の応答を確認し、ブラウザを開かず URL を渡す。
 
 1. PyYAML が無ければ ~/.config/bridge/python に入れる（pip --target。OS の Python を汚さない）
 2. ワークスペースを決める: BRIDGE_HOME → ~/.config/bridge/home → 無ければ ~/DayShirube を作る（tools/setup.py）
@@ -36,17 +37,17 @@ def say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def ensure_yaml(env: dict) -> None:
+def ensure_yaml(env: dict, creationflags: int) -> None:
     """PyYAML が読めるようにする。無ければ PYLIB に入れ、子の環境の PYTHONPATH に足す。"""
     env["PYTHONPATH"] = os.pathsep.join(x for x in (str(PYLIB), env.get("PYTHONPATH", "")) if x)
-    ok = subprocess.run([sys.executable, "-c", "import yaml"], env=env, capture_output=True).returncode == 0
-    if ok:
+    probe = [sys.executable, "-c", "import yaml"]
+    if subprocess.run(probe, env=env, capture_output=True, creationflags=creationflags).returncode == 0:
         return
     say("必要な部品（PyYAML）を入れています…")
     PYLIB.mkdir(parents=True, exist_ok=True)
     r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                        "--target", str(PYLIB), "pyyaml"], env=env)
-    if r.returncode != 0 or subprocess.run([sys.executable, "-c", "import yaml"], env=env, capture_output=True).returncode != 0:
+                        "--target", str(PYLIB), "pyyaml"], env=env, creationflags=creationflags)
+    if r.returncode != 0 or subprocess.run(probe, env=env, capture_output=True, creationflags=creationflags).returncode != 0:
         raise SystemExit("PyYAML を入れられませんでした。ネットにつながっているか確かめて、もう一度開いてください。\n"
                          f"（手で入れるとき: {sys.executable} -m pip install --target {PYLIB} pyyaml）")
 
@@ -68,16 +69,31 @@ def find_workspace(arg: str | None) -> Path | None:
     return None
 
 
-def create_workspace(ws: Path, env: dict) -> None:
+def hidden_console() -> dict:
+    """Windows の Git などにも同じ隠れたコンソールを引き継がせる。"""
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = subprocess.SW_HIDE
+    return {"creationflags": subprocess.CREATE_NEW_CONSOLE, "startupinfo": startup}
+
+
+def create_workspace(ws: Path, env: dict, *, desktop: bool) -> None:
     if ws.exists() and any(ws.iterdir()) and not is_workspace(ws):
         raise SystemExit(f"{ws} は DayShirube 以外のファイルがあるので使えません。--workspace <空のフォルダ> で場所を指定してください。")
     say(f"データのフォルダ（ワークスペース）を作ります: {ws}")
     args = [sys.executable, "-X", "utf8", str(APP / "tools" / "setup.py"), str(ws)]
     if sys.platform == "darwin":
         args.append("--mac-launcher")
-    r = subprocess.run(args, env=env)
+    r = subprocess.run(args, env=env, **(hidden_console() if desktop else {}))
     if r.returncode != 0 or not is_workspace(ws):
         raise SystemExit("ワークスペースを作れませんでした（上のメッセージを見てください）")
+
+
+def desktop_workspace_default() -> Path:
+    location = os.environ.get("BRIDGE_WINDOWS_WORKSPACE_DEFAULT")
+    if location and not is_workspace(DEFAULT_WS):
+        return Path(location)
+    return DEFAULT_WS
 
 
 def serving_root(port: int, ws: Path | None = None) -> str | None:
@@ -104,6 +120,31 @@ def serving_root(port: int, ws: Path | None = None) -> str | None:
     import re
     m = re.search(r'"root":\s*("(?:\\.|[^"\\])*")', body)
     return json.loads(m.group(1)) if m else ""
+
+
+def desktop_server(ws: Path, port_file: Path) -> tuple[int, str | None]:
+    """既に開いた同じワークスペースを優先し、WSL などと競合するときは空きポートを使う。"""
+    import socket
+
+    try:
+        last_port = int(port_file.read_text(encoding="ascii").strip())
+    except (ValueError, OSError):
+        last_port = 8765
+    if 1 <= last_port <= 65535 and last_port != 8765 and serving_root(last_port, ws) == str(ws):
+        return last_port, str(ws)
+
+    for port in (8765, 0):  # 0 は Windows に空きポートを選んでもらう
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                if port == 0:
+                    raise
+            else:
+                return probe.getsockname()[1], None
+        if serving_root(port, ws) == str(ws):
+            return port, str(ws)
 
 
 def open_browser(url: str) -> None:
@@ -167,6 +208,10 @@ def main(argv: list[str]) -> int:
             if ex.code not in (None, 0):
                 alert(str(ex.code)); return 1
             return 0
+    if sys.platform == "win32" and "--desktop" in argv:
+        from file_lock import exclusive
+        with exclusive(CFG / "desktop-start.lock"):
+            return _main(argv)
     return _main(argv)
 
 
@@ -194,37 +239,57 @@ def wait_for_predecessor(pid: int, port: int) -> None:
 def _main(argv: list[str]) -> int:
     def opt(name: str) -> str | None:
         return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
-    port = int(opt("--port") or 8765)
+    port_arg = opt("--port")
+    port = int(port_arg or 8765)
+    windows = sys.platform == "win32"
+    desktop = windows and "--desktop" in argv
+    managed = desktop and "--managed" in argv
+    creationflags = subprocess.CREATE_NO_WINDOW if desktop else 0
+    browser = not desktop and "--no-open" not in argv
     if previous_pid := opt("--wait-for-pid"):
         wait_for_predecessor(int(previous_pid), port)
     if ".app/Contents/Resources/python-" in sys.executable:   # DayShirube.app の同梱の Python で動いている → AI の python3 もこれに向ける
         import python_shim
         say(python_shim.ensure(sys.executable))
     env = dict(os.environ)
-    if sys.platform == "win32":
+    if windows:
         env["PYTHONUTF8"] = "1"   # serve から呼ぶ tasks.py なども UTF-8 で出力させる（既定の cp932 だと読み取りで落ちる）
     else:
         env["PATH"] = os.pathsep.join([str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin", env.get("PATH", "")])
-    ensure_yaml(env)
+    ensure_yaml(env, creationflags)
     ws = find_workspace(opt("--workspace"))
+    if desktop and ws is None:
+        ws = desktop_workspace_default()
+    if desktop and os.environ.get("BRIDGE_WINDOWS_WORKSPACE_DEFAULT"):
+        install = APP.parent.resolve()
+        if ws == install or install in ws.resolve().parents:
+            raise SystemExit("インストール先の外にあるワークスペースを指定してください。\nSelect a workspace outside the installation directory.")
     fresh = ws is None or not is_workspace(ws)
     if fresh:
         ws = (ws or DEFAULT_WS).expanduser().resolve()
-        create_workspace(ws, env)
+        create_workspace(ws, env, desktop=desktop)
     env["BRIDGE_HOME"] = str(ws)
+    port_file = ws / ".bridge" / "desktop-port" if desktop and port_arg is None else None
+    if port_file is not None:
+        port, root = desktop_server(ws, port_file)
+    else:
+        root = serving_root(port, ws)
     url = f"http://localhost:{port}/" + ("#/start" if fresh else "")   # 初回は「はじめに」、2回目からは今日の画面
-    root = serving_root(port, ws)
     if root == str(ws):
-        say("DayShirube は動いています。" + ("" if "--no-open" in argv else "ブラウザで開きます。"))
-        if "--no-open" not in argv:
+        say("DayShirube は動いています。" + ("ブラウザで開きます。" if browser else ""))
+        if desktop:
+            say(f"DAYSHIRUBE_READY={url}")
+        if browser:
             open_browser(url)
         return 0
     if root is not None:
         raise SystemExit(f"ポート {port} は別のアプリ（か別のワークスペースの DayShirube）が使っています。止めてから開き直してください。")
     (ws / ".bridge").mkdir(exist_ok=True)
     say(f"DayShirube を起動します（データ: {ws}）")
-    detach = "--detach" in argv
-    windows = sys.platform == "win32"
+    detach = desktop or "--detach" in argv
+    if managed:
+        env["BRIDGE_WINDOWS_DESKTOP_MANAGED"] = "1"
+        env["BRIDGE_AUTORELOAD"] = "0"
     log_path = ws / ".bridge" / "serve.log"
     proc = None
     if detach and sys.platform == "darwin":
@@ -236,12 +301,17 @@ def _main(argv: list[str]) -> int:
     else:
         # Windows のログでも日本語を読めるよう、子プロセスに UTF-8 モードを指定する。
         args = [sys.executable, "-X", "utf8", str(APP / "tools" / "tasks.py"), "serve", str(port)]
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if windows and detach else 0
+        process_options = hidden_console() if desktop else {}
+        if windows and detach and not desktop:
+            process_options["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        if managed and log_path.is_file() and log_path.stat().st_size >= 5 * 1024 * 1024:
+            log_path.replace(log_path.with_suffix(".log.1"))
         log = log_path.open("ab") if detach else None
         try:
             proc = subprocess.Popen(args, cwd=str(ws), env=env, stdout=log, stderr=log,
-                                    stdin=subprocess.DEVNULL if detach else None, start_new_session=detach and not windows,
-                                    creationflags=flags)
+                                    stdin=sys.stdin if managed else subprocess.DEVNULL if detach else None,
+                                    start_new_session=detach and not windows,
+                                    **process_options)
         finally:
             if log:
                 log.close()
@@ -257,7 +327,14 @@ def _main(argv: list[str]) -> int:
             proc.wait()
         detail = f"（ログ: {log_path}）" if detach else ""
         raise SystemExit(f"ポート {port} で DayShirube の起動を確認できませんでした{detail}")
-    if "--no-open" not in argv:
+    if desktop:
+        if port_file is not None:
+            port_file.write_text(f"{port}\n", encoding="ascii")
+        if managed:
+            say("DAYSHIRUBE_OWNED=1")
+        say(f"DAYSHIRUBE_READY={url}")
+        return proc.wait() if managed else 0
+    if browser:
         open_browser(url)
     if detach:
         say(f"開きました: {url}（裏で動いています。ログ: {log_path}）")

@@ -4,7 +4,7 @@
 
 // ================= 予定の通知（このタブを開いている間だけ。会議は数分前、作業は開始時刻） =================
 const NOTIFY = { on: localStorage.getItem("focus-notify") === "on", sent: new Set(), win: null };
-// OS の通知（Windows・macOS。serve が計画から出す。preferences.notify_os）が使えるときは、通知画面から「今日は止める／再開」を選べる
+// OS の予定通知（preferences.notify_os）が使えるときは、通知画面から「今日は止める／再開」を選べる
 const notifyWin = () => NOTIFY.win?.enabled && NOTIFY.win.available;
 function renderNotifyBtn() {
   const b = $("#notifyBtn"); if (!b) return;

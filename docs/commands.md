@@ -1,6 +1,9 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-06
+> 変更履歴: 2026-12-06 Windows・WSL・Linux のテスト通知の送り元を追記
+> 変更履歴: 2026-12-06 Windows インストーラー・終了・アンインストールの手順を追加
+> 変更履歴: 2026-12-06 Windows 単体版を専用ウィンドウで開く手順を追加
 > 変更履歴: 2026-12-06 macOS のバックグラウンド起動と手動再起動を GUI セッションの LaunchAgent に変更
 > 変更履歴: 2026-12-06 「はじめに」から自動起動を登録できることを追記
 > 変更履歴: 2026-12-06 登録していない場所の作業メモ（place-log）を追加
@@ -66,13 +69,19 @@ PC の初期データは同じオリジンの JavaScript モジュールとし�
 
 ### Windows 単体で始める
 
-1. `DayShirube-<版>-windows-x64.zip` をエクスプローラーで「すべて展開」します。
-2. 展開した `bridge` フォルダの `DayShirube.cmd` をダブルクリックします。最初の起動でユーザーフォルダの下に `DayShirube` が作られ、ブラウザの「はじめに」が開きます。
-3. 使っている間は起動時の黒い窓を開いたままにします。終了するときは Ctrl+C か、窓を閉じます。
+1. Windows 11 x64 用の `DayShirube-Setup.exe` を実行し、使う言語を選びます。必要に応じてデスクトップショートカットを作れます。
+2. インストールの完了画面で DayShirube を開きます。次回はスタートメニューから開けます。新規利用では専用ウィンドウの「はじめに」が開きます。ローカル利用はアカウント登録なしで始められます。
+3. ウィンドウを閉じるか、上の「DayShirube → 終了」を選びます。アプリが起動したサーバーも終了します。サーバーのログはワークスペースの `.bridge/serve.log` にあります。
 
-Windows 11 x64 で確認しています。Python と PyYAML は ZIP に同梱しています。タスク、時間割、メモ帳、資料庫などは AI をつながずに使えます。Git for Windows を入れるとローカル Git バックアップも使えます。チャット内のターミナルや WSL 用の AI セットアップは、下の WSL 版の手順を使います。
+ZIP で試す場合はエクスプローラーで「すべて展開」し、`bridge` フォルダの `DayShirube.exe` をダブルクリックします。
 
-既存のワークスペースを開く場合は、コマンドプロンプトから `DayShirube.cmd --workspace "フォルダのパス"` を実行します。写真変換には Windows 版 ImageMagick、DayShirube AI の PDF 文字読み取りには `pdftotext.exe` が必要です。使う部品を PATH に追加してから開き直します。
+対応環境は Windows 11 x64 です。Python と PyYAML は ZIP に同梱しています。専用ウィンドウには [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) を使います。タスク、時間割、メモ帳、資料庫などは AI をつながずに使えます。Git for Windows を入れるとローカル Git バックアップも使えます。チャット内のターミナルや WSL 用の AI セットアップは、下の WSL 版の手順を使います。
+
+既存のワークスペースを指定するには `DayShirube.exe --workspace "フォルダのパス"` を実行します。ポート 8765 が WSL 版などで使用中なら、専用ウィンドウは別の空きポートを使います。既定のブラウザで使う場合は `DayShirube.cmd` を開きます。`.cmd` でサーバーも起動した場合は、起動時の黒い窓を閉じるとサーバーが止まります。
+
+写真変換には Windows 版 ImageMagick、DayShirube AI の PDF 文字読み取りには `pdftotext.exe` が必要です。使う部品を PATH に追加してから開き直します。
+
+更新は上の「DayShirube → 更新を確認」から見られます。アンインストールは Windows の「設定 → アプリ → インストールされているアプリ」から行います。タスクや議事録を保存したワークスペースは残ります。新規インストールのワークスペースは `%LOCALAPPDATA%\DayShirube\Workspace` にあり、設定済みのワークスペースや旧 ZIP のデータがあれば既存の場所を使います。
 
 ### Windows で始める（WSL）
 
@@ -165,7 +174,7 @@ Windows のブラウザで `http://localhost:8765/` を開きます（ブック�
 python3 tools/tasks.py summary              # 今日のサマリ（期限・空き時間・放置気味）
 python3 tools/tasks.py summary 2026-11-13   # 指定日のサマリ
 python3 tools/tasks.py check                # データの書式チェック
-python3 tools/tasks.py notify test          # 選んだ通知音で OS のテスト通知を1件送る。Mac アプリ版では DayShirube 名義で届く
+python3 tools/tasks.py notify test          # OS のテスト通知を1件送る。Windows・WSL・Linux デスクトップ・Mac アプリ版では DayShirube 名義で届く
 python3 tools/tasks.py capacity             # 負荷（期限までの見積合計と空き時間）
 python3 tools/tasks.py report               # 次の会議で報告すること（文面）
 python3 tools/tasks.py retro                # 今週のふりかえり（時間の使い方・見積と実績・計画と実績・週報の下書き）
