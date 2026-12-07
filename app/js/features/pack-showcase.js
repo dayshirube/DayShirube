@@ -85,6 +85,28 @@ function packShelfHtml(theme, shown) {
 // 棚の前へ・次へ（テーマの棚と、絞り込んでいないときの種類ごとの棚）
 const packShelfNav = () => `<div class="pk-shelf-nav"><button type="button" class="icon-btn" data-pk-shelf="-1" aria-label="${esc(tr("前へ"))}">${I.left}</button><button type="button" class="icon-btn" data-pk-shelf="1" aria-label="${esc(tr("次へ"))}">${I.right}</button></div>`;
 
+// ---------- 作る: AI と作る入口（色の面・例のボタン・右に公式パックの写真を重ねる） ----------
+const PACK_IDEAS = ["家計簿", "筋トレの記録", "レシピ帳", "子どもの予定", "請求書の管理", "観た映画の記録"];
+
+function packCreateStartHtml(official) {
+  const shots = official.filter(p => p.kind !== "skin" && !p.error).flatMap(p => packShots(p, 1)).slice(0, 3);
+  const art = shots.length ? `<div class="pk-shot is-mosaic pk-create-art" data-n="${shots.length}" aria-hidden="true">${shots.map(packShotImg).join("")}</div>` : "";
+  return `<section class="pk-create-start">
+    <div class="pk-create-copy">
+      <p class="pk-create-label">${I.spark}<span>${tr("AI と一緒に作る")}</span></p>
+      <h2>${tr("欲しい画面を、話して作る")}</h2>
+      <p>${tr("作りたいものをチャットで伝えると、AI が目的を聞きながら画面・データ・手順を作ります。")}</p>
+      <div class="pk-card-foot">
+        <button type="button" class="pk-action pk-get primary" data-pk-create-chat>${I.chat}${tr("チャットで相談する")}</button>
+        ${VIEWS.hello ? `<a class="pk-action pk-create-sample" href="#/hello">${tr("作り方の見本")}${I.right}</a>` : ""}
+      </div>
+      <div class="pk-ideas" role="group" aria-label="${esc(tr("作るものの例"))}">${PACK_IDEAS.map(x =>
+        `<button type="button" data-pk-create-chat="${esc(tr(x))}">${esc(tr(x))}</button>`).join("")}</div>
+    </div>
+    ${art}
+  </section>`;
+}
+
 // ---------- 色: カードにアイコンの色（--pk-icon-fill）を --pk-tone として渡す ----------
 function packApplyTones(root = document) {
   for (const card of root.querySelectorAll(".pk-wrap [data-pk-doc]:not([data-pk-toned])")) {

@@ -50,7 +50,7 @@
 .pk-rows.is-grid:has(.has-shot) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 22px 18px; }
 .pk-card.pk-row.has-shot {
   grid-template-columns: auto minmax(0, 1fr) auto; align-content: start; gap: 12px;
-  overflow: hidden; padding: 0 0 14px; border: 1px solid var(--line); border-radius: 20px;
+  padding: 0 0 14px; border: 1px solid var(--line); border-radius: 20px;   /* 角は写真側で丸める（「…」のメニューを切らない） */
   background: var(--surface); box-shadow: var(--shadow-sm);
   transition: transform .45s var(--pk-ease), box-shadow .45s var(--pk-ease), border-color .3s;
 }
@@ -59,7 +59,8 @@
   border-color: color-mix(in srgb, var(--pk-tone) 45%, var(--line));
   box-shadow: 0 22px 44px -22px color-mix(in srgb, var(--pk-tone) 70%, #000);
 }
-.pk-row.has-shot > .pk-shot { grid-column: 1 / -1; }
+.pk-row.has-shot > .pk-shot { grid-column: 1 / -1; border-radius: 19px 19px 0 0; }
+.pk-row.has-shot:has(.pk-manage-menu[open]) { position: relative; z-index: 5; }
 .pk-row.has-shot > .pk-icon { width: 44px; height: 44px; margin-inline-start: 14px; border-radius: 12px; }
 .pk-row.has-shot > .pk-icon svg { width: 22px; height: 22px; }
 .pk-row.has-shot > .pk-card-foot { margin-inline-end: 14px; }
@@ -230,3 +231,54 @@
 
 /* 検索・絞り込みの間は、おすすめ枠・注目・棚を隠す（filterPackCards が hidden を付ける） */
 .pk-discovery .pk-curated[hidden] { display: none; }
+
+/* ---------- 作る: AI と作る入口 ---------- */
+.pk-create-start {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); align-items: stretch; gap: 0;
+  overflow: hidden; isolation: isolate; padding: 0; min-height: 300px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, #ffffff30); border-radius: 22px; color: #fff;
+  background:
+    radial-gradient(ellipse at 85% 20%, color-mix(in srgb, var(--accent) 80%, #fff 10%), transparent 58%),
+    radial-gradient(ellipse at 10% 110%, #8b5cf680, transparent 55%),
+    linear-gradient(115deg, #111833, color-mix(in srgb, var(--accent) 50%, #111833));
+}
+.pk-create-start::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5;
+  background: linear-gradient(#c0d6ff22 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, #c0d6ff22 1px, transparent 1px) 0 0 / 28px 28px;
+  mask-image: radial-gradient(ellipse at 75% 40%, #000 10%, transparent 70%);
+}
+.pk-create-copy { display: grid; align-content: center; gap: 10px; padding: 30px clamp(24px, 4vw, 44px); }
+.pk-create-start .pk-create-label { display: flex; align-items: center; gap: 7px; margin: 0; color: #c7d5ff; font-size: calc(12px * var(--fs, 1)); font-weight: 700; letter-spacing: .05em; }
+.pk-create-label svg { width: 16px; height: 16px; fill: currentColor; stroke: none; animation: pk-twinkle 3.2s ease-in-out infinite; }
+@keyframes pk-twinkle { 50% { transform: rotate(18deg) scale(1.15); opacity: .7; } }
+.pk-create-start h2 { margin: 0; font-size: clamp(24px, 3.4vw, 34px); line-height: 1.2; letter-spacing: -.03em; }
+.pk-create-start .pk-create-copy > p:not(.pk-create-label) { max-width: 32em; margin: 0 0 6px; color: #e6ecff; font-size: calc(13.5px * var(--fs, 1)); line-height: 1.7; }
+.pk-create-start .pk-action.pk-get { color: color-mix(in srgb, var(--accent) 75%, #000); background: #fff; }
+.pk-create-start .pk-action.pk-get:hover { background: #ffffffd8; }
+.pk-create-start .pk-create-sample { color: #e6ecff; background: #ffffff14; border-color: #ffffff30; }
+.pk-create-start .pk-create-sample:hover { background: #ffffff26; }
+.pk-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pk-ideas button {
+  min-height: 32px; padding: 4px 13px; border: 1px solid #ffffff38; border-radius: 99px; cursor: pointer;
+  color: #fff; background: #ffffff12; font: inherit; font-size: calc(12.5px * var(--fs, 1)); font-weight: 650;
+  transition: background .25s, transform .35s var(--pk-ease, ease), border-color .25s;
+}
+.pk-ideas button::before { content: "+ "; opacity: .7; }
+.pk-ideas button:hover { background: #ffffff2a; border-color: #ffffff70; transform: translateY(-2px); }
+.pk-ideas button:focus-visible { outline: 2px solid #c7ddff; outline-offset: 2px; }
+/* 右: 公式パックの写真を扇に（色の面は透明にして枠の背景を見せる） */
+.pk-shot.pk-create-art { aspect-ratio: auto; background: none; margin: 0; }
+.pk-shot.pk-create-art::before { display: none; }
+.pk-create-art img { width: 82%; }
+.pk-create-art img:nth-child(1) { inset-block-start: 30%; inset-inline-start: 4%; animation: pk-float 7s ease-in-out infinite alternate; }
+.pk-create-art img:nth-child(2) { inset-block-start: 14%; inset-inline-start: 22%; animation: pk-float 8s ease-in-out -2s infinite alternate; }
+.pk-create-art img:nth-child(3) { inset-block-start: 2%; inset-inline-start: 42%; animation: pk-float 9s ease-in-out -4s infinite alternate; }
+@keyframes pk-float { to { translate: 0 -10px; } }
+@media (max-width: 760px) {
+  .pk-create-start { grid-template-columns: minmax(0, 1fr); }
+  .pk-shot.pk-create-art { min-height: 170px; margin-block-start: -10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-create-label svg, .pk-create-art img { animation: none; }
+  .pk-ideas button { transition: none; }
+}
