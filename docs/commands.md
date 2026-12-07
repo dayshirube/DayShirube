@@ -202,7 +202,7 @@ python3 tools/tasks.py next-id <大枠id>      # 次のタスクIDを表示
 python3 tools/tasks.py harness              # AI に守らせる約束と、AI ごとの守りの強さ（docs/harness.md）
 python3 tools/tasks.py harness build        # 約束（rules/harness.yaml ＋ data/harness.yaml）を settings.json と AGENTS.md・CLAUDE.md の区画へ配る
 python3 tools/tasks.py harness check        # 配った先が元とずれていれば一覧（終了コード 1）
-python3 tools/tasks.py pack                 # パック（職種ごとの画面とスキルのまとまり）の一覧。pack on|off <id> で入れる・止める、pack uninstall <id> でマイパックから除く（docs/packs.md）
+python3 tools/tasks.py pack                 # パック（職種ごとの画面とスキルのまとまり）の一覧。pack on|off <id> で入れる・止める、pack pause|resume <id> で標準パック・パックに含まれる機能を持ったまま止める・再開、pack uninstall <id> でマイパックから除く（docs/packs.md）
 python3 tools/tasks.py pack check <id>      # 作成したパックの定義とアイコンの設定を点検する（px の文字の大きさ・CHANGELOG.md に今の版が無いことは助言で知らせる）
 python3 tools/tasks.py pack sharing <id> [open|personal]  # 自分のパックをもとにした派生を、配ってよいか（open）自分用までか（personal）
 python3 tools/tasks.py pack add <id> --catalog <カタログURL>  # 指定した置き場から写す。着せ替えの派生は必要な元も写す

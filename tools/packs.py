@@ -3,7 +3,7 @@
 本体の packs/<id>/（公式。最初から入っている）と、ワークスペースの packs/<id>/（自分や他の人のもの。最初は外れていて、
 権限と動くものを本人が確かめてから入れる）を読む。パックは画面・サーバーの処理・スキル・AI へのルール・ハーネス・データの雛形を持てる。
 data/packs.yaml の installed_official は本人が直接入れた標準パック・機能、enabled は入れたワークスペースのパック、
-paused は持ったまま止めている標準パック（マイパックに残る）。標準パックが含む機能は同じ ID で有効になる。
+paused は持ったまま止めている標準パック・機能（マイパックに残る。パックに含まれる機能も個別に止められる）。標準パックが含む機能は同じ ID で有効になる。
 旧形式の disabled は外した標準パックとして読む。アンインストールした自作のパックは packs/_uninstalled/ に移す。
 詳しくは docs/packs.md。
 """
@@ -141,6 +141,7 @@ def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[
                 if feature in features:
                     included_by.setdefault(feature, []).append(parent)
     off = manifests.keys() - active - included_by.keys()
+    off |= included_by.keys() & set(d.get("paused") or [])   # パックに含まれていても、個別に止めた機能は動かさない
     on_local = {str(x) for x in (d.get("enabled") or []) if ID_RE.match(str(x))}
     local = local_root(ws)
     if local.is_dir():
@@ -290,7 +291,7 @@ def list_packs(ws: Path, *, with_welcome: bool = False, check_updates: bool = Tr
             original = [pid for pid in item["included_by"] if pid not in replacements]
             forked = [fork["id"] for fork in replacements.values() if item["id"] in fork["features"]]
             item["included_by"] = original + forked
-            item["enabled"] = bool(item["included_by"]) or (item["direct"] and item["id"] not in (state.get("paused") or []))
+            item["enabled"] = (bool(item["included_by"]) or item["direct"]) and item["id"] not in (state.get("paused") or [])
     originals = {item["id"]: item for item in out if item["official"]}
     for item in out:
         profile = item.get("customization")
@@ -729,7 +730,7 @@ def set_enabled(ws: Path, pack_id: str, on: bool, confirm: bool = False) -> dict
                 paused.add(pack_id)   # 外す＝持ったまま止める（マイパックに残る）
             d.pop("disabled", None)
             d["installed_official"] = sorted(installed)
-            d["paused"] = sorted(paused & installed)
+            d["paused"] = sorted(paused & (installed | {f for parent in installed for f in packs.get(parent, {}).get("features", [])}))
         else:
             if on:
                 enabled.add(pack_id)
@@ -760,6 +761,23 @@ def set_enabled(ws: Path, pack_id: str, on: bool, confirm: bool = False) -> dict
             _select_skin(ws, pack_id)   # 着せ替えは入れたらすぐ使う（設定の「見た目」で戻せる）
         _redeploy(ws)
         return {"packs": list_packs(ws, with_welcome=True)}
+
+
+def set_paused(ws: Path, pack_id: str, paused: bool) -> dict:
+    """持っている標準パック・機能（パックに含まれる機能も）を、持ったまま止める／再開する。外す（uninstall）とは別。"""
+    with state_lock(ws):
+        packs = packs_by_id(ws)
+        p = packs.get(pack_id)
+        if not p or not p["official"] or not (p.get("owned") or p.get("included_by")):
+            raise ValueError(f"パック {pack_id} は入っていません")
+        d = _state(ws)
+        d.setdefault("installed_official", sorted(k for k, row in packs.items() if row["official"] and row["direct"]))
+        d.pop("disabled", None)
+        now = set(d.get("paused") or [])
+        d["paused"] = sorted(now | {pack_id} if paused else now - {pack_id})
+        _save_state(ws, d)
+        _redeploy(ws)
+    return {"packs": list_packs(ws, with_welcome=True)}
 
 
 def _select_skin(ws: Path, pack_id: str) -> None:
@@ -810,7 +828,8 @@ def uninstall(ws: Path, pack_id: str) -> dict:
             installed = set(d.get("installed_official", [k for k, row in packs.items() if row["official"] and row["direct"]]))
             d.pop("disabled", None)
             d["installed_official"] = sorted(installed - {pack_id})
-            d["paused"] = sorted(set(d.get("paused") or []) - {pack_id})
+            only_here = {f for f in p["features"] if not packs.get(f, {}).get("direct") and packs.get(f, {}).get("included_by") == [pack_id]}
+            d["paused"] = sorted(set(d.get("paused") or []) - {pack_id} - only_here)
             _forget_welcome(d, packs, p)
         else:
             if p.get("customization"):

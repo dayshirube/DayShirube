@@ -161,7 +161,7 @@ function applyNav() {
     if (label.textContent !== title) label.textContent = title;
   });
   links.forEach((a) => { if (packHide(a.dataset.route)) hidden.add(a.dataset.route); });
-  links.forEach((a) => { a.hidden = a.dataset.route !== "today" && hidden.has(a.dataset.route); const k = a.querySelector(".nav-key"); if (k) k.outerHTML = ""; });
+  links.forEach((a) => { a.hidden = a.dataset.route !== "chat" && hidden.has(a.dataset.route); const k = a.querySelector(".nav-key"); if (k) k.outerHTML = ""; });
   $$("#nav .nav-group").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("nav-group")) { if (n.matches("a[data-route]") && !n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
   const vis = links.filter((a) => !a.hidden).map((a) => a.dataset.route);
   const letterOf = Object.fromEntries(Object.entries(NAV_LETTERS).map(([k, r]) => [r, k]));

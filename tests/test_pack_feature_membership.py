@@ -24,6 +24,18 @@ class PackFeatureMembership(unittest.TestCase):
     def item(self, pid):
         return next(p for p in packs.list_packs(self.ws) if p["id"] == pid)
 
+    def test_feature_in_a_pack_can_be_paused_alone_and_resumed(self):
+        packs.set_enabled(self.ws, self.parent, True)
+        packs.set_paused(self.ws, self.feature, True)
+        self.assertFalse(self.item(self.feature)["enabled"])
+        self.assertTrue(self.item(self.parent)["enabled"])
+        self.assertNotIn("/* pack travel-split: split-feature.js */", packs.bundle(self.ws, "scripts"))
+        packs.set_paused(self.ws, self.feature, False)
+        self.assertTrue(self.item(self.feature)["enabled"])
+        packs.set_paused(self.ws, self.feature, True)
+        packs.uninstall(self.ws, self.parent)   # パックを外すと、そのパックだけで持っていた機能の停止の印も消える
+        self.assertNotIn(self.feature, packs._state(self.ws).get("paused") or [])
+
     def test_direct_then_parent_share_one_registration_and_the_same_records(self):
         packs.set_enabled(self.ws, self.feature, True)
         self.assertFalse(self.item(self.parent)["enabled"])

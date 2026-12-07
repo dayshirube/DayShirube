@@ -9,7 +9,7 @@
   python3 tools/tasks.py ext [new <id> [名前]]  個人の拡張（ワークスペースの extensions/）の一覧 / 雛形を作る
   python3 tools/tasks.py pack [on|off <id>]     パック（職種ごとの機能のまとまり。本体とワークスペースの packs/）の一覧 / 入れる・外す
   python3 tools/tasks.py pack publish <id> --preview  パックの配布候補とハッシュを手元で確認する
-  python3 tools/tasks.py pack add <出どころ>      手元のフォルダ・GitHub からパックを写す（入れるのは pack on <id> --yes）。pack show・pack remove・pack uninstall も
+  python3 tools/tasks.py pack add <出どころ>      手元のフォルダ・GitHub からパックを写す（入れるのは pack on <id> --yes）。pack show・pack remove・pack uninstall・pack pause|resume も
   python3 tools/tasks.py pack new <id> [名前]     配れるパック（枠の中の画面）の雛形を作る。自分だけの改造は ext new
   python3 tools/tasks.py pack check <id>          パックの定義とアイコンの設定を点検する
   python3 tools/tasks.py pack fork <元> <新しいid> [名前] [--mode code]  着せ替えか自分用のコード派生を作る
@@ -477,6 +477,9 @@ def main(argv):
             return 0
         elif sub == "remove" and len(argv) > 3:
             packs.remove(ROOT, argv[3])
+            build_app()
+        elif sub in ("pause", "resume") and len(argv) > 3:   # 標準パック・機能を持ったまま止める／再開する
+            packs.set_paused(ROOT, argv[3], sub == "pause")
             build_app()
         elif sub == "uninstall" and len(argv) > 3:   # マイパックから除く（自作は packs/_uninstalled/ へ）
             packs.uninstall(ROOT, argv[3])

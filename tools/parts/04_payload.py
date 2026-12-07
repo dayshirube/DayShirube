@@ -62,7 +62,7 @@ def load_ui() -> dict:
         d = {}
     language = d.get("language")
     return {
-        "nav_hidden": [str(x) for x in d.get("nav_hidden") or [] if str(x) != "today"],
+        "nav_hidden": [str(x) for x in d.get("nav_hidden") or [] if str(x) != "chat"],
         "week_show_weekends": d.get("week_show_weekends") is True,
         "nav_style": "icons" if d.get("nav_style") == "icons" else "labels",
         "skin": str(d.get("skin") or "") if re.fullmatch(r"[a-z0-9-]{1,40}", str(d.get("skin") or "")) else "",
@@ -111,7 +111,7 @@ def save_ui(req: dict) -> dict:
         hid = req["nav_hidden"]
         if not isinstance(hid, list) or not all(isinstance(x, str) and re.fullmatch(r"[a-z0-9_-]{1,40}", x) for x in hid):
             raise ValueError("nav_hidden は画面の名前（英小文字）の一覧")
-        d["nav_hidden"] = sorted({x for x in hid if x != "today"})
+        d["nav_hidden"] = sorted({x for x in hid if x != "chat"})
     if "nav_style" in req:
         if req["nav_style"] not in ("labels", "icons"):
             raise ValueError("nav_style は labels または icons を指定してください")

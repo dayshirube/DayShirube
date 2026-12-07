@@ -43,7 +43,7 @@ const EXT_OWNER = {};   // route → その画面を足した拡張の id（エ�
 function homeRoute() {
   const hidden = D?.ui?.nav_hidden || [];
   if (D?.packs?.length && !D.packs.some((p) => p.enabled) && !hidden.includes("packs")) return "packs";
-  return hidden.includes("chat") ? "today" : "chat";
+  return "chat";   // チャットはサイドバーから隠せない（nav-edit.js）
 }
 const route = () => { const r = (location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute()); return VIEWS[r] ? r : homeRoute(); };
 
