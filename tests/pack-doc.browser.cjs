@@ -16,7 +16,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await page.locator('.pk-card details').count(), 0, 'cards have no 詳細 toggle');
 
     // 標準パックのカードを押すと README が開く
-    await page.locator('[data-pk-doc="basics"] [data-pk-doc-open]').first().click();   // ピックアップかパックのカード
+    await page.locator('[data-pk-doc="basics"] [data-pk-doc-open]:visible').first().click();   // おすすめ枠かパックのカード（隠れたスライドは除く）
     const drawer = page.locator('#drawer.open');
     await drawer.waitFor();
     assert.match(await drawer.locator('.d-title').innerText(), /業務の基本/);
@@ -27,7 +27,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.keyboard.press('Escape');
 
     // 学習: README の SVG（docs/map.svg）を /pack-doc/ で読む
-    await page.locator('[data-pk-doc="learning"] .pk-title').first().click();
+    await page.locator('[data-pk-doc="learning"] .pk-title:visible').first().click();
     await drawer.locator('.pk-doc img[src^="/pack-doc/learning/"]').waitFor();
     assert.ok(await drawer.locator('.pk-doc img').evaluate((im) => im.complete && im.naturalWidth > 0), 'svg loaded');
     await page.keyboard.press('Escape');

@@ -11,7 +11,7 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin);
-    const install = page.getByRole('button', { name: '追加', exact: true }).and(page.locator('[data-pack-install="calendar"]'));
+    const install = page.getByRole('button', { name: '追加', exact: true }).and(page.locator('[data-pack-install="calendar"]')).first();   // おすすめ枠・注目・一覧に同じボタンがある（隠れたスライドは役割の一覧に出ない）
     await install.waitFor();
     assert.deepEqual(await page.evaluate(() => D.packs.filter(p => p.enabled).map(p => p.id)), []);
     assert.equal(await page.evaluate(() => typeof VIEWS.week), 'undefined');
