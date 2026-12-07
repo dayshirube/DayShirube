@@ -67,7 +67,7 @@ function serverReady(origin) {
       await card(id).getByRole("button", { name, exact: true }).click();
     };
     const returned = action => page.waitForResponse(r => r.url().endsWith("/api/pack-customize") && r.request().postDataJSON()?.action === action);
-    await page.goto(origin + "/#/packs?tab=installed");
+    await page.goto(origin + "/#/packs?tab=create");
     await menu("reading-log", "値の派生を作る");
     await dialog.getByLabel("パックの名前", { exact: true }).fill("読書用の設定");
     await dialog.getByLabel("表示名", { exact: true }).fill("読みもの帳");
@@ -100,7 +100,7 @@ function serverReady(origin) {
     assert.ok(reading.ok(), await reading.text());
     assert.equal((await reading.json()).books[0].id, book.id);
 
-    await page.goto(origin + "/#/packs?tab=installed");
+    await page.goto(origin + "/#/packs?tab=create");
     await menu(id, "変更した値を編集");
     await dialog.getByRole("group", { name: "読書の机の振り返り欄" }).getByRole("button", { name: "元の表示と順番に戻す" }).click();
     const changed = returned("save");

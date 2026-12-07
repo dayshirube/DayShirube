@@ -162,7 +162,7 @@ function viewToday() {
 }
 
 // ================= 描画 =================
-const VIEWS = { today: viewToday, tasks: viewTasks, memo: viewMemo, docs: viewDocs, chat: viewChat, more: viewMore };
+const VIEWS = { today: viewToday, tasks: viewTasks, memo: viewMemo, docs: viewDocs, chat: viewChat, more: viewMore, settings: viewMobileSettings };
 const mScreenAi = $("#m-screen-ai");
 mScreenAi.innerHTML = IC.spark;
 function mScreenAiTitle(tab) { return tr(tab?.title || "その他"); }
@@ -182,7 +182,7 @@ function render() {
   const choices = mTabChoices();
   mSyncTabs(choices);
   const view = $("#m-view"), selected = choices.get(M.tab);
-  mScreenAi.hidden = !D || M.tab === "chat";
+  mScreenAi.hidden = !D || ["chat", "settings"].includes(M.tab);
   if (!mScreenAi.hidden) {
     const label = tr("「{0}」について AI と話す", { 0: mScreenAiTitle(selected) });
     mScreenAi.setAttribute("aria-label", label);
@@ -193,6 +193,10 @@ function render() {
   const keep = document.activeElement?.id === "m-chat-in" ? $("#m-chat-in").value : null;
   const edFocus = M.tab === "memo" && memoEdFocused();
   const ae = document.activeElement, mf = ["m-memo", "m-memo-title"].includes(ae?.id) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;   // メモを書いている途中で描き直しても、書く位置を保つ
+  if (["more", "settings"].includes(M.tab)) {
+    view.innerHTML = VIEWS[M.tab]();
+    return;
+  }
   if (!D && loadingD) { $("#m-view").innerHTML = `<div class="m-empty">${tr("読み込み中…")}</div>`; return; }
   if (!D) { $("#m-view").innerHTML = `<div class="m-empty">${tr("データを読み込めませんでした。DayShirube の画面（serve）から開いてください。")}</div>`; return; }
   try { chatPaintWithVideo($("#m-view"), VIEWS[M.tab]()); }
@@ -218,8 +222,10 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (D) mcache.set("data", D); return; }   // 状態を変えた後の D も控えに
+  if (M.tab === "settings") mCheckConnection();
   if (!M.job) reload(true);   // 開き直したら最新に
 });
 render();
+if (M.tab === "settings") mCheckConnection();
 reload(true);   // 控えを出したまま、裏で最新に
 setInterval(() => { if (M.tab === "today" && !document.hidden) render(); }, 60000);   // 今の枠と残り時間を進める

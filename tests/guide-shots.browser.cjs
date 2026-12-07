@@ -310,6 +310,7 @@ async function run() {
       },
     };
     await shot("settings-profile", "#/settings?tab=general", "[data-set-profile]", null, "[data-set-profile]");
+    await shot("settings-about", "#/settings?tab=about", "[data-set-about]", null, ".set-layout");
     await page.setViewportSize({ width: 390, height: 844 });
     await shot("today-narrow", "#/today", '#view[data-route="today"] .now-card');
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -395,6 +396,7 @@ async function run() {
     await page.unroute("**/api/notify-history");
 
     await page.evaluate(async () => {
+      await lookSave({ skin: "" });   // 設定の写真で選んだ着せ替え（和紙と墨）を標準に戻してから、パックの画面を写す
       for (const id of ["basics", "ai-sessions"]) {
         const res = await api("/api/packs", { id, enabled: true, confirm: false });
         D.packs = res.packs;
@@ -404,9 +406,38 @@ async function run() {
       await page.locator('.pk-card[data-pk-doc="calendar"] .pk-manage-menu summary').click();
     }, ".pk-wrap");
 
+    // 作るタブ: 着せ替えの派生を1つ作り、その「…」を開いて写す
+    await page.goto(origin + "/#/settings?tab=look");
+    await page.waitForFunction(() => typeof lookEdOpen === "function");
+    await page.evaluate(async () => {
+      await lookEdOpen("skin-sumi", true);
+      LOOK_ED.name = "和紙と緑";
+      for (const mode of ["light", "dark"]) LOOK_ED.theme[mode] = { ...(LOOK_ED.theme[mode] || {}), accent: mode === "light" ? "#3f7d5c" : "#7fc4a0" };
+      await lookEdSave();
+      // 保存すると派生が入って見た目が変わるので、写す前に止める（作るタブではスイッチが切れた状態で写る）
+      const made = D.packs.find((p) => p.name === "和紙と緑");
+      D.packs = (await api("/api/packs", { id: made.id, enabled: false, confirm: false })).packs;
+    });
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.goto(origin + "/#/packs?tab=create"); await page.reload();
+    await shot("pack-create", "#/packs?tab=create", ".pk-create-start", async () => {
+      await page.locator(".pk-row", { hasText: "和紙と緑" }).locator(".pk-manage-menu summary").click();
+      await page.evaluate(() => document.scrollingElement.scrollTo(0, 0));
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
     // スマホの画面（今日のタブ）
     await page.setViewportSize({ width: 390, height: 780 });
     await shot("mobile", "m.html", "main *, #app *, body > *");
+    await page.route("**/api/mobile-connection", (route) => route.fulfill({
+      json: { computer: "仕事用 Mac", registered: true, device: "仕事用 iPhone",
+        version: fs.readFileSync(path.join(core, "VERSION"), "utf8").trim() },
+    }));
+    await shot("mobile-settings", "m.html", ".m-tabs", async () => {
+      await page.locator('[data-tab="more"]').click();
+      await page.locator('[data-open-tab="settings"]').click();
+      await page.getByText("接続中", { exact: true }).waitFor();
+    });
   } finally {
     await browser?.close();
     server?.kill();

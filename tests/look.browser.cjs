@@ -100,8 +100,8 @@ const launchChromium = require('./browser-launch.cjs');
   await p.waitForFunction(() => CH.panes.some((x) => (x.draft || '').includes('/make-pack') && x.draft.endsWith('雰囲気: ')));   // 試験用では AI が無く入力欄は出ない
   await p.evaluate(() => { location.hash = '#/settings?tab=look'; }); await p.locator('.look-skin.on').waitFor();
 
-  // マイパックから公式の着せ替えをもとに作り、保存して選ぶ
-  await p.goto(origin + '/#/packs?tab=installed');
+  // 作るタブで公式の着せ替えをもとに作り、保存して選ぶ
+  await p.goto(origin + '/#/packs?tab=create');
   const parentCard = p.locator('.pk-card[data-pk-doc="skin-sumi"]');
   await parentCard.locator('summary').click();
   await parentCard.getByRole('button', { name: 'これをもとに作る' }).click();
@@ -123,7 +123,7 @@ const launchChromium = require('./browser-launch.cjs');
   await p.getByRole('button', { name: 'やめる' }).click();
 
   // 元の説明を開き、今の配色で切り離す
-  await p.goto(origin + '/#/packs?tab=installed');
+  await p.goto(origin + '/#/packs?tab=create');
   const forkCard = p.locator(`.pk-card[data-pk-doc="${forkId}"]`);
   await forkCard.locator('[data-pk-base="skin-sumi"]').click();
   await p.locator('#drawer .d-title').getByText('和紙と墨').waitFor();

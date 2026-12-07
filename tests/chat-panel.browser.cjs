@@ -51,7 +51,7 @@ const launchChromium = require('./browser-launch.cjs');
     const copyMenu = dock.getByRole('menu', { name: 'コピー', exact: true });
     const copyOptions = copyMenu.getByRole('menuitem');
     await copyButton.press('Enter');
-    assert.deepEqual(await copyOptions.locator('b').allTextContents(), ['書式付き', 'Markdown 原文']);
+    assert.deepEqual(await copyOptions.locator('b').allTextContents(), ['書式付き', 'Markdown']);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await copyMenu.waitFor({ state: 'hidden' });

@@ -24,7 +24,7 @@ function mTabChoices() {
 
 function mSyncTabs(choices) {
   const keys = mPinnedTabs.filter(key => choices.has(key));
-  if (M.tab !== "more" && !choices.has(M.tab) && !loadingD) M.tab = keys[0] || "more";
+  if (!["more", "settings"].includes(M.tab) && !choices.has(M.tab) && !loadingD) M.tab = keys[0] || "more";
   const active = keys.includes(M.tab) ? M.tab : "more";
   const order = [...keys, "more"];
   mNav.style.setProperty("--m-tab-count", order.length);
@@ -64,7 +64,7 @@ function mSyncTabs(choices) {
 }
 
 function mSwitchTab(key) {
-  if (key !== "more" && !mTabChoices().has(key)) return;
+  if (!["more", "settings"].includes(key) && !mTabChoices().has(key)) return;
   document.body.classList.remove("m-chat-up", "m-chat-down");
   M.tab = key;
   localStorage.setItem("m-tab", key);
@@ -72,6 +72,10 @@ function mSwitchTab(key) {
   if (key === "docs" && Date.now() - MD.at > 60000) loadMDocs();
   render();
   scrollTo(0, key === "chat" ? document.body.scrollHeight : 0);
+  if (key === "settings") {
+    mCheckConnection();
+    $("#m-view h1")?.focus({ preventScroll: true });
+  }
 }
 
 function viewMore() {
@@ -81,6 +85,8 @@ function viewMore() {
       ${tab.icon}<span>${esc(tr(tab.title))}</span></button>`).join("")}</section>` : "";
   return `<header class="m-nav-head"><h1>${esc(tr("その他"))}</h1>
       <button type="button" class="m-btn ghost" data-edit-tabs>${esc(tr("下タブを編集"))}</button></header>
+    <section class="m-panel m-nav-section"><button type="button" class="m-nav-row" data-open-tab="settings">
+      ${IC.tool}<span>${esc(tr("設定"))}</span></button></section>
     ${section("標準の画面", choices.filter(([key, tab]) => !tab.pack && !mPinnedTabs.includes(key)))}
     ${section("パック", choices.filter(([, tab]) => tab.pack))}`;
 }

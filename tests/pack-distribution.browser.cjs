@@ -111,7 +111,7 @@ function entry(folder, version, name) {
     // 別の自作派生で、画面から配布候補を作る。候補は試験用ワークスペース内にだけ保存する。
     const official = await post("/api/theme", { action: "load", id: "skin-sumi" });
     const local = await post("/api/theme", { action: "save", base: "skin-sumi", name: "配布用の着せ替え", theme: official.theme });
-    await page.goto(origin + "/#/packs?tab=installed");
+    await page.goto(origin + "/#/packs?tab=create");
     await page.reload();
     await card(local.id).locator(".pk-manage-menu summary").click();
     await card(local.id).getByRole("button", { name: "配布候補を作る", exact: true }).click();

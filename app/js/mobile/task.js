@@ -12,7 +12,8 @@ function dueBadge(t) {
   const today = iso(new Date()), soon = iso(new Date(Date.now() + 3 * 864e5)), d = String(t.due).slice(0, 10), [, m, dd] = d.split("-").map(Number);
   const cls = d < today ? "over" : d === today ? "today" : d <= soon ? "soon" : "";
   const weekday = uiWeekday(new Date(d + "T00:00"), uiLanguage === "ja" ? "narrow" : "short");
-  return `<span class="badge ${cls}">${d < today ? "期限切れ " : d === today ? "今日まで " : ""}${m}/${dd}（${weekday}）</span>`;
+  const label = d < today ? tr("期限切れ") + " " : d === today ? tr("今日まで") + " " : "";
+  return `<span class="badge ${cls}">${label}${m}/${dd}${uiLanguage === "ja" ? `（${weekday}）` : ` (${weekday})`}</span>`;
 }
 // 一覧の1行。丸で完了、ほかの所を押すと詳細
 function taskRow(t, { compact = false } = {}) {

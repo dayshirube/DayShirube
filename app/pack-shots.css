@@ -64,6 +64,8 @@
 .pk-row.has-shot > .pk-icon { width: 44px; height: 44px; margin-inline-start: 14px; border-radius: 12px; }
 .pk-row.has-shot > .pk-icon svg { width: 22px; height: 22px; }
 .pk-row.has-shot > .pk-card-foot { margin-inline-end: 14px; }
+/* 止めているもの（スイッチがオフ）は、写真とアイコンを薄くして利用中と見分ける */
+.pk-row.has-shot:has(> .pk-card-foot .pk-toggle input:not(:checked)) > :is(.pk-shot, .pk-icon) { opacity: .45; filter: grayscale(.7); }
 /* 操作が3つ（開く・スイッチ・…）並ぶと名前と説明が細くなるので、操作は名前の下の行に右寄せで置く */
 .pk-row.has-shot > .pk-card-foot:has(> .pk-toggle) {
   grid-column: 1 / -1; justify-content: flex-end; margin: -4px 14px 0; padding-top: 10px; border-top: 1px solid var(--line);

@@ -22,16 +22,16 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.pk-card').first().waitFor();
     assert.ok(await page.locator('.pk-card').count() >= 5, 'official packs should be listed');
 
-    const sw = page.locator('[data-pack="learning"]');
+    // 公式パックは画面ではスイッチを持たない（「…」の外す／見つけるの追加）。試験ではサーバーに直接頼んで読み直す
+    const setPack = async (id, on) => {
+      await page.evaluate(([x, v]) => api('/api/packs', { id: x, enabled: v, confirm: false }), [id, on]);
+      await page.reload(); await page.waitForFunction(([x, v]) => typeof D !== 'undefined' && D.packs.find((p) => p.id === x).enabled === v, [id, on]);
+    };
     const notebook = page.locator('#nav a[data-route="notebook"]');
-    if (!(await sw.isChecked())) {   // 前の試験が途中で止まって外れたままなら、入れて開き直す（パックの画面は開いたときに読み込む）
-      await sw.click(); await page.waitForFunction(() => D.packs.find((p) => p.id === 'learning').enabled);
-      await page.reload(); await page.locator('.pk-card').first().waitFor();
-    }
+    if (!(await page.evaluate(() => D.packs.find((p) => p.id === 'learning').enabled))) await setPack('learning', true);
     assert.equal(await notebook.isHidden(), false, 'notebook is shown while the learning pack is on');
 
-    await page.locator('[data-pack="learning"]').click();
-    await page.waitForFunction(() => !D.packs.find((p) => p.id === 'learning').enabled);
+    await setPack('learning', false);
     assert.equal(await notebook.isHidden(), true, 'notebook is hidden after the learning pack is off');
     if (process.argv[5]) await page.screenshot({ path: process.argv[5] });
 
@@ -42,9 +42,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await page.evaluate(() => typeof viewNotebook), 'undefined');
     assert.equal(await page.evaluate(async () => (await fetch('/api/learning', { headers: { 'X-Focus': '1' } })).status), 404);
 
-    await page.locator('[data-pack="learning"]').click();
-    await page.waitForFunction(() => D.packs.find((p) => p.id === 'learning').enabled);
-    await page.reload();
+    await setPack('learning', true);
     await page.locator('#nav a[data-route="notebook"]').waitFor({ state: 'attached' });
     await page.goto(origin + '/#/notebook');
     await page.locator('#view[data-route="notebook"]').waitFor();
@@ -60,27 +58,21 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.pk-card').first().waitFor();
 
     // もう一度外して入れ直す（画面の切り替えで、サイドバーの項目が消えて戻る）
-    await page.locator('[data-pack="learning"]').click();
-    await page.waitForFunction(() => !D.packs.find((p) => p.id === 'learning').enabled);
-    await page.locator('[data-pack="learning"]').click();
-    await page.waitForFunction(() => D.packs.find((p) => p.id === 'learning').enabled);
-    await notebook.waitFor({ state: 'visible' });
+    await setPack('learning', false);
+    await setPack('learning', true);
+    await notebook.waitFor({ state: 'attached' });
 
     // チケット管理パックを外すと画面と API が消え、入れ直すと戻る
-    const eng = page.locator('[data-pack="engineer"]');
     assert.equal(await page.locator('.pk-card[data-pk-doc="engineer"] .pk-title').innerText(), 'チケット管理');
-    if (await eng.isChecked()) {
-      await eng.click(); await page.waitForFunction(() => !D.packs.find((p) => p.id === 'engineer').enabled);
-    }
-    await page.reload(); await page.locator('.pk-card').first().waitFor();
+    assert.equal(await page.locator('[data-pack="engineer"]').count(), 0, '公式パックは入れる・外すのスイッチを持たない');
+    assert.equal(await page.locator('[data-pack-pause="engineer"]').count(), 1, '公式パックは止めるスイッチを持つ');
+    await setPack('engineer', false);
     assert.equal(await page.evaluate(() => typeof VIEWS.jira), 'undefined');
     assert.equal(await page.evaluate(async () => (await fetch('/api/jira', { method: 'POST', headers: { 'X-Focus': '1' }, body: '{}' })).status), 404);
     for (const r of ['board', 'projects', 'settings?tab=integrations']) { await page.goto(origin + '/#/' + r); await page.waitForTimeout(600); }
     assert.equal(await page.locator('.sub-seg a[href="#/jira"]').count(), 0, 'no ticket tab on the board');
     await page.goto(origin + '/#/packs?tab=installed'); await page.locator('.pk-card').first().waitFor();
-    await page.locator('[data-pack="engineer"]').click();
-    await page.waitForFunction(() => D.packs.find((p) => p.id === 'engineer').enabled);
-    await page.reload(); await page.locator('.pk-card').first().waitFor();
+    await setPack('engineer', true);
     assert.equal(await page.evaluate(() => typeof VIEWS.jira), 'function', 'the ticket view comes back');
     assert.deepEqual(errors, []);
     console.log('packs.browser: ok');

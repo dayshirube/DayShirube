@@ -212,7 +212,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -388,6 +388,9 @@ def serve(port: int = 8765) -> None:
                 elif u.path == "/api/agent-setup":
                     ag = (q.get("agent") or ["claude"])[0]
                     self._json(200, agent_setup(ag))
+                elif u.path == "/api/mobile-connection":
+                    import remote
+                    self._json(200, remote.mobile_connection())
                 elif u.path == "/api/remote":   # スマホから開く（入口・Relay・端末。tools/remote.py）
                     import remote
                     self._json(200, remote.status(ROOT))
@@ -1394,6 +1397,13 @@ def serve(port: int = 8765) -> None:
                             build_app()
                             backup(f"画面: パック {pid} を" + ("アンインストールした" if req["action"] == "uninstall" else "戻した"))
                         return self._json(200, res | {"pack_shelf": packs.shelved(ROOT)})
+                    if req.get("action") == "pause":   # 持ったまま止める／再開する（標準パック・パックに含まれる機能も）
+                        pid = str(req.get("id") or "")
+                        with _BACKUP_LOCK:
+                            res = packs.set_paused(ROOT, pid, req.get("paused") is True)
+                            build_app()
+                            backup(f"画面: パック {pid} を" + ("止めた" if req.get("paused") is True else "再開した"))
+                        return self._json(200, res)
                     if not isinstance(req.get("enabled"), bool):
                         raise ValueError("enabled は true か false")
                     if req.get("kind") == "extension":   # 自分の拡張（extensions/<id>/extension.yaml の enabled）

@@ -1,4 +1,4 @@
-// 新規の試験用ワークスペースで実行する。パックを入れると AI の会話が始まり、数字の足りない画面に文字キーが付く。最後に外す。
+// 新規の試験用ワークスペースで実行する。パックを入れても会話は始めず、その画面を初めて開くと右下に使い始めの案内が出る。数字の足りない画面に文字キーが付く。最後に外す。
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
@@ -62,40 +62,53 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(ids.includes('pm'), ids.join(','));
     await page.evaluate(async (xs) => { for (const id of xs) await api('/api/packs', { id, enabled: id !== 'pm', confirm: false }); }, ids);
     await page.reload();
-    full = true;
-    await page.locator('[data-pack-install="pm"]').click();
-    await page.waitForFunction(() => location.hash.startsWith('#/chat'), null, { timeout: 15000 });
+    // おすすめにも同じボタンが出ることがある。画面を持つパックは入れると読み直す
+    await Promise.all([page.waitForEvent('load'), page.locator('#view .pk-row [data-pack-install="pm"]').click()]);
+    await page.waitForFunction(() => typeof D !== 'undefined' && D.packs.find(p => p.id === 'pm')?.enabled);
+    assert.ok((await page.evaluate(() => location.hash)).startsWith('#/packs'), '入れただけでは会話を始めない');
+    assert.equal(sent.length, 0);
+    assert.equal(await page.locator('#nav [data-route="packs"] [data-pack-welcome-count]').count(), 0, 'サイドバーに数字を出さない');
     const keys = await page.evaluate(() => Object.fromEntries(NAV_KEY_LIST.map(([k, r]) => [r, k])));
     assert.equal(keys.pm, 'g');
     const vis = await page.evaluate(() => $$('#nav a[data-route]').filter(a => !a.hidden).map(a => a.dataset.route));
     const missing = vis.filter(r => !keys[r]);
     assert.deepEqual(missing, [], 'キーの無い画面: ' + missing.join(','));
     assert.equal(new Set(Object.values(keys)).size, Object.values(keys).length, 'キーの重複');
-    await page.locator('#toast').filter({hasText:'同時に4件'}).getByRole('button', {name:'マイパック'}).click({timeout:5000});
+    // 画面を初めて開くと、右下に使い始めの案内
+    await page.goto(origin + '/#/pm');
+    const start = page.locator('#pkStart[data-pk-start="pm"]');
+    await start.waitFor();
+    full = true;
+    await start.getByRole('button', {name:'AI と始める'}).click();
+    await page.locator('#toast').filter({hasText:'同時に4件'}).waitFor({timeout:5000});
     assert.match(sent[0].message, /「プロジェクト管理」パックを入れました[\s\S]*スキル（pm）[\s\S]*（G キー）/);
     assert.equal(sent[0].session, undefined);
     assert.equal(sent[0].project, '');
     assert.equal(sent[0].welcome.id, 'pm');
-    await page.reload();
-    const card = page.locator('.pk-card[data-pk-doc="pm"]');
-    const badge = page.locator('#nav [data-route="packs"] [data-pack-welcome-count]');
-    // 着せ替え・導入記録のないパック・親パックの有効化時に含まれた機能も ids に入る。
-    const pending = await page.evaluate(() => D.packs.filter(p =>
-      p.enabled && ['pending', 'started'].includes(p.welcome?.state)).map(p => p.id));
-    assert.ok(pending.includes('pm'));
-    assert.equal(Number(await badge.textContent({timeout:1500})), pending.length);
-    assert.match(await card.innerText(), /初回案内待ち/);
     full = false;
+    await page.goto(origin + '/#/pm');
     const retry = page.waitForRequest(req => req.method() === 'POST' && req.url() === origin + '/api/chat' && req.postDataJSON().message);
-    await card.getByRole('button', {name:'案内を始める', exact:true}).click();
+    await start.getByRole('button', {name:'AI と始める'}).click();
     const retried = (await retry).postDataJSON();
     assert.equal(retried.session, undefined);
     assert.equal(retried.project, '');
     assert.deepEqual(retried.welcome, sent[0].welcome);
+    // マイパック: 公式は止める・再開のスイッチ。「…」の「外す」は狭い画面でも収まり、確認が出る
     await page.goto(origin + '/#/packs?tab=installed');
+    const card = page.locator('.pk-row[data-pk-doc="pm"]');
+    await card.waitFor();
+    assert.equal(await card.locator('[data-pack-pause="pm"]').count(), 1);
+    // パックに含まれる機能も1つずつ止めて戻せる
+    await page.locator('.pk-row[data-pk-doc="board"] .pk-toggle').click();
+    await page.waitForFunction(() => D.packs.find(p => p.id === 'board')?.enabled === false);
+    assert.ok(await page.locator('#nav a[data-route="board"]').evaluate(a => a.hidden), '止めた機能はサイドバーから外れる');
+    await page.locator('.pk-row[data-pk-doc="board"] .pk-toggle').click();
+    await page.waitForFunction(() => D.packs.find(p => p.id === 'board')?.enabled === true);
+    await card.waitFor();
+    assert.equal(await page.locator('.pk-welcome-notice').count(), 0, 'ストアにお知らせを出さない');
     await page.setViewportSize({ width: 360, height: 800 });
     const more = card.getByLabel('「プロジェクト管理」のその他の操作');
-    const uninstall = card.getByRole('button', {name:'アンインストール'});
+    const uninstall = card.getByRole('button', {name:'外す'});
     await more.waitFor();
     assert.equal(await uninstall.isVisible(), false);
     await more.focus();
@@ -111,22 +124,25 @@ const launchChromium = require('./browser-launch.cjs');
     const cancel = page.getByRole('dialog').getByRole('button', {name:'キャンセル'});
     assert.equal(await cancel.evaluate(el => el === document.activeElement), true);
     await cancel.click();
-    await more.click();
-    await card.getByRole('button', {name:'準備済みにする'}).click();
-    await card.getByText('準備済み', {exact:true}).waitFor();
-    assert.equal(Number(await badge.textContent()), pending.length - 1);
+    await page.setViewportSize({ width: 1200, height: 900 });
+    // 「自分で始める／準備できた」で閉じると、開き直しても出ない
+    await page.goto(origin + '/#/pm');
+    await start.waitFor();
+    await start.locator('[data-pk-welcome-ready]').first().click();
+    await start.waitFor({state:'detached'});
     await page.reload();
-    await card.getByText('準備済み', {exact:true}).waitFor();
-    // 設定（profile.yaml の preferences.pack_welcome）がオフなら会話を始めない（キーのトーストだけ）
-    const off = await page.evaluate(async () => {
+    await page.waitForTimeout(800);
+    assert.equal(await start.count(), 0);
+    // 設定（profile.yaml の preferences.pack_welcome）がオフなら案内を出さない
+    const off = await page.evaluate(() => {
+      const pack = D.packs.find(p => p.id === 'pm');
       D.profile.preferences = { ...D.profile.preferences, pack_welcome: false };
-      let called = false; const start = window.chatOpenNew;
-      window.chatOpenNew = () => { called = true; }; await packWelcome('calendar');
-      window.chatOpenNew = start;
-      D.profile.preferences.pack_welcome = true;
-      return called;
+      const saved = pack.welcome; pack.welcome = { installation: 'x', state: 'pending' };
+      const found = packStartFor('pm');
+      pack.welcome = saved; D.profile.preferences.pack_welcome = true;
+      return found;
     });
-    assert.equal(off, false);
+    assert.equal(off, null);
     // インストール済みの画面によって空いている文字は変わる。m は音声入力で予約済み。
     const auto = await page.evaluate(() => {
       packView({ route: 'money-test', title: '試し', render: () => '' });
@@ -138,7 +154,7 @@ const launchChromium = require('./browser-launch.cjs');
     console.log('keys', JSON.stringify(keys), 'sent', sent.length);
     await page.evaluate(async (xs) => { for (const [id, on] of xs) await api('/api/packs', { id, enabled: on, confirm: false }); }, before);
     assert.deepEqual(errors, []);
-    console.log('パックを入れると会話が始まる・全画面にキー OK');
+    console.log('入れても会話は始めず、画面を開くと案内・全画面にキー・外す OK');
   } finally {
     await browser.close();
   }

@@ -32,6 +32,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -61,7 +62,7 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/chat-markdown.css", "/js/core/chat-markdown.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/js/mobile/mobile.js", "/js/mobile/chat.js", "/js/mobile/chat-attach.js", "/js/mobile/chat-approve.js",
-                       "/js/mobile/day.js", "/js/mobile/task.js", "/js/mobile/memo.js", "/js/mobile/doc.js", "/js/mobile/cache.js", "/js/mobile/nav.js", "/js/mobile/pack.js",
+                       "/js/mobile/day.js", "/js/mobile/task.js", "/js/mobile/memo.js", "/js/mobile/doc.js", "/js/mobile/cache.js", "/js/mobile/nav.js", "/js/mobile/pack.js", "/js/mobile/settings.js",
                        "/js/mobile/chat-media.js", "/js/mobile/update.js", "/vendor/marked.umd.js", "/vendor/purify.min.js",
                        "/md-table.css", "/js/features/md-table.js", "/md-blocks.css", "/js/features/md-blocks.js", "/memo-refs.css", "/memo-history.css", "/js/features/memo-host.js", "/js/features/memo-refs.js", "/js/features/memo-history.js", "/vendor/toastui-editor-all.min.js", "/vendor/toastui-editor.min.css",   # メモの見たままのエディタと表
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
@@ -151,6 +152,13 @@ def device_of(ws: Path, token: str | None) -> dict | None:
         if hmac.compare_digest(d.get("hash", ""), h):
             return d
     return None
+
+
+def mobile_connection(device: dict | None = None) -> dict:
+    """スマホの設定に出す接続先、端末の表示名、本体の版。"""
+    from release import version
+    return {"computer": socket.gethostname(), "registered": device is not None,
+            "device": device.get("name", "") if device else "", "version": version()}
 
 
 def touch(ws: Path, dev_id: str) -> None:
@@ -491,6 +499,10 @@ def make_handler(ws: Path, serve_port: int):
                 if u.path.startswith("/api/"):
                     return self._json(401, {"error": "端末が登録されていません"})
                 return self._send(303, b"", "text/plain", {"Location": "pair"})
+            if u.path == "/api/mobile-connection":
+                if u.query:
+                    return self._json(400, {"error": "使えない問い合わせです"})
+                return self._json(200, mobile_connection(dev))
             if u.path in ("/", ""):
                 pc = dev.get("full") and not _mobile_ua(self.headers.get("User-Agent") or "")
                 return self._send(303, b"", "text/plain", {"Location": "index.html" if pc else "m.html"})

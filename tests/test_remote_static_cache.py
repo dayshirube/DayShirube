@@ -3,6 +3,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 from pathlib import Path
 import sys
+import json
 import tempfile
 import threading
 import unittest
@@ -13,6 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 import remote
+from release import version
 
 
 def _serve(handler):
@@ -75,6 +77,21 @@ class RemoteStaticCacheTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(h["Cache-Control"], "no-store")
         self.assertIsNone(h["ETag"])
+
+    def test_mobile_connection_only_reports_current_device(self):
+        with patch.object(remote, "device_of", return_value={
+            "id": "d1", "name": "試験端末", "hash": "private", "full": False,
+        }):
+            status, headers, body = self.get("/api/mobile-connection")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["Cache-Control"], "no-store")
+            self.assertEqual(json.loads(body), {
+                "computer": remote.socket.gethostname(), "registered": True, "device": "試験端末",
+                "version": version(),
+            })
+            self.assertEqual(self.get("/api/mobile-connection?device=other")[0], 400)
+        with patch.object(remote, "device_of", return_value=None):
+            self.assertEqual(self.get("/api/mobile-connection")[0], 401)
 
     def test_chat_image_editor_files_pass_for_mobile_device(self):
         for path in ("/chat-image-editor.css", "/js/core/chat-image-editor.js"):

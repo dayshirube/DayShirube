@@ -154,7 +154,7 @@ PREFS = {
     "gcal_push": (bool, "時間割を Google カレンダーへ書き出す"),
     "gcal_memo": (bool, "スマホのカレンダーの「メモ …」を取り込む"),
     "auto_worklog": (bool, "AI が作業ログを自動で記録する"),
-    "pack_welcome": (bool, "パックを入れたら AI が使い始めを手伝う"),
+    "pack_welcome": (bool, "パックの使い始めを AI が手伝う"),
     "chat_mode": (str, "新しい会話の許可"),
     chat_quota.PREFERENCE: (str, "Claude の利用上限に達したとき"),
     chat_quota.CODEX_PREFERENCE: (str, "Codex の利用上限に達したとき"),
@@ -315,7 +315,7 @@ def ai_overview(ws: Path, profile: dict, claude_info: dict, usage: dict | None) 
                        accounts=store.account_rows(ws / ".bridge"))
     import cloud_link
     return {"bridge_ai": profile.get("bridge_ai") is not False, "key_saved": bool(key), "key_name": name if key else None,
-            "cloud_linked": bool(cloud_link.load(ws)) and not key,   # キー無しで Cloud につないだ人: スキルは AI が自分で選ぶ
+            "cloud_linked": bool(cloud_link.load(ws)),
             "chat_uses_personal_api": bool(agents.CodexAPI().bin()),
             "codex_api_login": (agents.CodexAPI.home() / "auth.json").exists(), "month_cost": month_cost,
             "usage": usage, "quota": bridge_ai_quota.status(profile, month_cost), "topup_usd": bridge_ai_quota.TOPUP_USD,

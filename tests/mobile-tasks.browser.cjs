@@ -39,7 +39,7 @@ const launchChromium = require('./browser-launch.cjs');
 
     language = 'en';
     await page.reload();
-    assert.match(await due.textContent(), /11\/30（Mon）$/);
+    assert.equal(await due.textContent(), 'Due today 11/30 (Mon)');
     assert.deepEqual(errors, []);
     console.log('Mobile task list, date filter, details and Today render correctly.');
   } finally {

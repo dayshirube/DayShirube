@@ -23,7 +23,7 @@ const launch = require("./browser-launch.cjs");
     const local = path.join(root, "catalog.json");
     fs.mkdirSync(home);
     fs.cpSync(path.join(repo, "template/workspace"), ws, { recursive: true });
-    fs.writeFileSync(path.join(ws, "data/packs.yaml"), `installed_official: [reading-log]\ncatalogs: [${JSON.stringify(local)}]\n`);
+    fs.writeFileSync(path.join(ws, "data/packs.yaml"), `installed_official: [reading-log, learning]\ncatalogs: [${JSON.stringify(local)}]\n`);
     fs.appendFileSync(path.join(ws, "data/ui.yaml"), "\nlanguage: ja\n");
     // 自分の値の派生（手元）と、自分で作ったパック
     const mine = path.join(ws, "packs/my-reading");
@@ -91,7 +91,8 @@ const launch = require("./browser-launch.cjs");
       const drawer = page.locator("#drawerBody");
       await page.goto(origin + "/#/packs");
       await page.locator('.pk-card[data-pk-doc="morning-reading"]').waitFor();   // 置き場を読み終えた
-      await page.locator('.pk-card[data-pk-doc="reading-log"] [data-pk-doc-open]').click();
+      await page.goto(origin + "/#/packs?tab=create");   // 版の履歴と派生は作る人向け
+      await page.locator('#view .pk-card[data-pk-doc="reading-log"] [data-pk-doc-open]').click();
       await drawer.getByRole("tab", { name: /版の履歴/ }).waitFor();
       assert.match(await drawer.locator(".pk-sharing").textContent(), /改造して公開できます/);
 
@@ -127,10 +128,10 @@ const launch = require("./browser-launch.cjs");
 
       // 派生のページへ: 元のパックの並び（公式 → 田中さん → 佐藤さん）
       await hist.getByRole("button", { name: /朝の読書/ }).click();
-      await drawer.locator(".pk-doc-head", { hasText: "朝の読書" }).waitFor();
+      await drawer.locator(".pk-doc-hero", { hasText: "朝の読書" }).waitFor();
       await drawer.getByRole("tab", { name: /派生/ }).click();
       await drawer.locator('[data-pk-panel="derived"] .pk-tree-row[data-pk-doc="morning-reading-kids"]').click();
-      await drawer.locator(".pk-doc-head", { hasText: "親子の朝読書" }).waitFor();
+      await drawer.locator(".pk-doc-hero", { hasText: "親子の朝読書" }).waitFor();
       assert.match(await drawer.locator(".pk-sharing").textContent(), /自分用の改造まで/);
       await drawer.getByRole("tab", { name: /派生/ }).click();
       const chain = drawer.locator(".pk-chain li");
@@ -143,7 +144,8 @@ const launch = require("./browser-launch.cjs");
       await drawer.waitFor({ state: "hidden" }).catch(() => {});
       await page.goto(origin + "/#/packs");
       await page.locator('.pk-card[data-pk-doc="morning-reading"]').waitFor();
-      await page.locator('.pk-card[data-pk-doc="learning"] [data-pk-doc-open]').click();
+      await page.goto(origin + "/#/packs?tab=create");
+      await page.locator('#view .pk-card[data-pk-doc="learning"] [data-pk-doc-open]').click();
       await drawer.getByRole("tab", { name: /派生/ }).click();
       await drawer.getByRole("button", { name: "枝", exact: true }).click();
       const big = drawer.locator('[data-pk-panel="derived"]');
@@ -165,7 +167,7 @@ const launch = require("./browser-launch.cjs");
 
       // 自分のパック: 公開範囲を選ぶ。版の履歴は CHANGELOG.md から
       if (scheme === "light") {
-        await page.goto(origin + "/#/packs?tab=installed");
+        await page.goto(origin + "/#/packs?tab=create");
         await page.locator('.pk-card[data-pk-doc="my-notes"] [data-pk-doc-open]').click();
         assert.match(await drawer.locator(".pk-sharing").textContent(), /自分用の改造まで/);
         await drawer.getByRole("tab", { name: /版の履歴/ }).click();

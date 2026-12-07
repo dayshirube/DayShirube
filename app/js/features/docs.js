@@ -701,7 +701,7 @@ function docCopyPicker() {
     label: tr("コピー"), icon: "copy", down: true, actions: true, cls: "doc-copy-pick",
     groups: [{ items: [
       { attrs: 'data-md-copy="rich"', name: tr("書式付き"), note: tr("見出しや表の書式を保ってコピー") },
-      { attrs: 'data-md-copy="raw"', name: tr("Markdown 原文"), note: tr("Markdown のソースをそのままコピー") },
+      { attrs: 'data-md-copy="raw"', name: "Markdown", note: tr("Markdown のソースをそのままコピー") },
     ] }],
   });
 }

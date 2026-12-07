@@ -6,9 +6,11 @@ const UI_MESSAGES = { en: UI_MESSAGES_EN };
 const UI_LOCALES = { ja: "ja-JP", en: "en-US" };
 let uiLanguage = null;
 
+// 数が1のときは「原文#one」の訳を先に探す（英語の単数形。例: "In 1 day"）
 function tr(message, values = {}) {
   const catalog = UI_MESSAGES[uiLanguage];
-  const text = catalog && Object.hasOwn(catalog, message) ? catalog[message] : message;
+  const one = values.count === 1 && catalog && Object.hasOwn(catalog, message + "#one") ? message + "#one" : null;
+  const text = one ? catalog[one] : catalog && Object.hasOwn(catalog, message) ? catalog[message] : message;
   return text.replace(/\{(\w+)\}/g, (token, name) => Object.hasOwn(values, name) ? values[name] : token);
 }
 

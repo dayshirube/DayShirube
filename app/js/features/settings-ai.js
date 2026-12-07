@@ -64,6 +64,13 @@ function aiAcctCard(row, icon) {
 
 // チャットの動き: 新しい会話の許可・上限に達したときの引き継ぎ・自動で動くもの
 function aiBehavior(a, prefs) {
+  const skillPickHelp = !a.bridge_ai
+    ? tr("自動選択を使うには、DayShirube AI を有効にしてください")
+    : a.cloud_linked
+      ? tr("DayShirube Cloud でスキルを選びます。依頼の文とスキルの名前・説明を送り、試用枠・利用枠を使います")
+      : a.key_saved
+        ? tr("送る前に、依頼の文とスキルの名前・説明を OpenAI の Decisions API に送り、合うスキル（0〜2個）を AI に伝えます")
+        : tr("自動選択を使うには、DayShirube Cloud に接続するか、個人の OpenAI API キーを登録してください");
   const blocks = [
     prefs?.labels.chat_mode ? settingsChatMode(prefs) : "",
     ...(prefs ? ["chat_auto_handoff", "codex_auto_handoff"].filter((key) => prefs.labels[key]).map((key) => settingsAutoHandoff(prefs, a.agents, key)) : []),
@@ -72,8 +79,8 @@ function aiBehavior(a, prefs) {
   ].filter(Boolean);
   const switches = prefs ? `<div class="set-block">
       ${setPrefSwitch(prefs, "auto_worklog")}
-      ${setPrefSwitch(prefs, "pack_welcome", tr("インストールすると新しい会話を開き、できることの紹介と準備を AI に頼みます"))}
-      ${setPrefSwitch(prefs, "skill_pick", a.bridge_ai && a.key_saved ? tr("送る前に、依頼の文とスキルの名前・説明を OpenAI の Decisions API に送り、合うスキル（0〜2個）を AI に伝えます") : a.bridge_ai && a.cloud_linked ? tr("送る前に、依頼の文とスキルの名前・説明を DayShirube Cloud（Decisions API）に送り、合うスキル（0〜2個）を AI に伝えます。試用枠・利用枠に少し数えます") : tr("DayShirube AI と、OpenAI の API キーか DayShirube Cloud へのつなぎが要ります"), !(a.bridge_ai && (a.key_saved || a.cloud_linked)))}
+      ${setPrefSwitch(prefs, "pack_welcome", tr("パックの画面を初めて開いたとき、AI と使い始める案内を出します"))}
+      ${setPrefSwitch(prefs, "skill_pick", skillPickHelp, !(a.bridge_ai && (a.key_saved || a.cloud_linked)))}
       ${prefs.labels.skill_grow ? setPrefSwitch(prefs, "skill_grow", tr("チャットで確かめた改善点を記録し、同じスキルに気づきが2件以上たまると、手順書と気づきを Claude Code に送って改善案を作ります")) : ""}
       ${prefs.labels.skill_grow_auto_adopt ? setPrefSwitch(prefs, "skill_grow_auto_adopt", tr("気づき1件から案を作り、数行の追記・言い回しの直しは自動で採用します。本体のスキル・説明や見出しの変更は確認に回します"), !prefs.values.skill_grow) : ""}
     </div>` : "";

@@ -90,9 +90,6 @@
 .pk-art .pk-icon svg { width: 50px; height: 50px; stroke-width: 1.4; }
 
 .pk-section { margin-top: 28px; }
-.pk-welcome-notice { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--surface-2); font-size: calc(14px * var(--fs, 1)); }
-.pk-welcome-notice a { margin-inline-start: 8px; }
-.nav-run.pk-welcome-count { animation: none; }
 .pk-section-head {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 8px 12px; margin-bottom: 12px;
@@ -122,8 +119,6 @@
 .pk-title { all: unset; cursor: pointer; }
 .pk-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pk-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.pk-doc-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
-.pk-doc-head .d-title { margin: 0; }
 .pk-doc-actions { margin: 6px 0 4px; }
 .pk-meta, .pk-card p.pk-meta { color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); overflow-wrap: anywhere; }
 .pk-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -380,3 +375,32 @@ button.developer-avatar { padding:0; cursor:zoom-in }
   .pk-art.is-set { gap: 6px; }
   .pk-art.is-set .pk-icon:nth-child(n+3) { display: none; }
 }
+
+/* 使い始めの案内（パックの画面を初めて開いたとき右下に出す。pack-welcome.js の packStartCard） */
+.pk-start {
+  position: fixed; z-index: 40; inset-inline-end: 24px; inset-block-end: 84px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start;
+  width: min(380px, calc(100vw - 32px)); padding: 14px 12px 14px 14px;
+  border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow);
+  animation: pk-start-in .25s ease-out;
+}
+.pk-start .pk-icon { width: 44px; height: 44px; border-radius: 12px; }
+.pk-start .pk-icon svg { width: 22px; height: 22px; }
+.pk-start-text b { display: block; font-size: calc(14px * var(--fs, 1)); line-height: 1.4; }
+.pk-start-text p { margin: 3px 0 10px; color: var(--ink-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.55; }
+.pk-start-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pk-start-actions .pk-get svg { width: 14px; height: 14px; }
+.pk-start-close { margin: -4px -2px 0 0; }
+@keyframes pk-start-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .pk-start { animation: none; } }
+@media (max-width: 620px) { .pk-start { inset-inline: 16px; inset-block-end: 96px; width: auto; } }
+
+/* 作る（作る人向け。packCreate） */
+.pk-create-start {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px;
+  padding: 20px 22px; border: 1px solid var(--line); border-radius: 20px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 70%);
+}
+.pk-create-start h2 { margin: 0; font-size: calc(19px * var(--fs, 1)); letter-spacing: -.02em; }
+.pk-create-start p { margin: 4px 0 0; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.pk-create-start .pk-get svg { width: 14px; height: 14px; }

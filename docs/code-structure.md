@@ -1,7 +1,7 @@
 # 本体のコードの分け方
 
 > 対象: 本体 1.1.0 以降
-> 最終更新: 2026-12-06
+> 最終更新: 2026-12-07
 > 変更履歴: 2026-12-06 Windows・WSL・Linux デスクトップの通知部品を追記
 > 変更履歴: 2026-12-06 Windows インストーラー・更新確認・サーバー終了管理を追加
 > 変更履歴: 2026-12-06 Windows 単体版の WebView2 ランチャーを追加
@@ -23,7 +23,7 @@
 ## 結論
 
 - **画面は `app/js/` の機能ごとのファイル**、サーバーと CLI は `tools/`（`tasks.py` の中身は `tools/parts/` の機能ごとのファイル）。1つのファイルに機能を足し続けない。
-- 画面文言の翻訳は `app/js/core/i18n.js` の `tr()` と `app/js/locales/en.js` を使います。PC・スマホは `data/ui.yaml` の言語を共有します。初回案内は `tools/onboarding.py`、スマホの端末登録は `tools/remote.py` で言語を選びます。画面操作の状態は ID や属性で判定します。
+- 画面文言の翻訳は `app/js/core/i18n.js` の `tr()` と `app/js/locales/en.js` を使います。英語で数が1のときの言い方は、訳の表に `原文#one` のキーで足します（`tr()` が `count` が1のときに先に探す）。PC・スマホは `data/ui.yaml` の言語を共有します。初回案内は `tools/onboarding.py`、スマホの端末登録は `tools/remote.py` で言語を選びます。画面操作の状態は ID や属性で判定します。
 - 新しい機能は、①当てはまる `app/js/features/*.js` に足すか、②新しいファイルを作って `index.html` に1行足す。
 - 拡張に見せるものは `window.Bridge`（`app/js/core/extensions.js`）だけ。ここを変えるときは拡張 API の版と CHANGELOG を見る。
 

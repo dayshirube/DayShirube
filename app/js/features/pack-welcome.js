@@ -1,9 +1,8 @@
-/* DayShirube — パックを入れた直後に、AI がそのパックの使い始めを手伝う
+/* DayShirube — パックや機能の使い始めを AI が手伝う
  * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。
- * 画面を持つパックは入れると読み直すので、どのパックかを sessionStorage に残し、読み直した後に始める。 */
+ * 入れただけでは会話を始めない。その画面を初めて開いたとき、画面の右下に「AI と始める／自分で始める」を出す（packStartCard）。 */
 "use strict";
 
-const PACK_WELCOME_KEY = "pack-welcome";
 const packWelcomeStarting = new Set();
 
 // 入れたパックの画面と、振られたキー（applyNav の後に読む）
@@ -38,8 +37,7 @@ async function packWelcome(id, manual = false) {
     const result = await chatOpenNew({proj: "", welcome}, text, tr("パックの使い始め: {0}", {0: p.name}).slice(0, 60));
     if (!result?.job) throw Error(result?.error || tr("案内を開始できませんでした"));
   } catch (err) {
-    toast(tr("「{0}」の初回案内を保留しました。{1}", {0: p.name, 1: err.message}), "warn",
-      {label: tr("マイパック"), run: () => { location.hash = PACK_MANAGE_URL; }});
+    toast(tr("「{0}」の案内を始められませんでした。{1}", {0: p.name, 1: err.message}), "warn");
   } finally {
     packWelcomeStarting.delete(id);
   }
@@ -50,7 +48,7 @@ function packWelcomeOpened(marker, sid) {
   if (info && info.installation === marker.installation) {
     info.session = sid;
     if (info.state !== "ready") info.state = "started";
-    packWelcomeBadge();
+    packStartCard();
   }
 }
 
@@ -63,33 +61,45 @@ function packWelcomeOutstanding(packs) {
   return packs.filter(p => p.enabled && PACK_WELCOME_NOTICE_STATES.includes(p.welcome?.state));
 }
 
+// 使い始めの案内はストアやサイドバーの数字で知らせない（前の版が付けた数字は消す）
 function packWelcomeBadge() {
-  const link = $('#nav a[data-route="packs"]');
-  if (!link) return;
-  const n = packWelcomeOutstanding(D.packs || []).length;
-  let badge = link.querySelector("[data-pack-welcome-count]");
-  if (!n) { badge?.remove(); return; }
-  if (!badge) {
-    badge = document.createElement("b");
-    badge.setAttribute("data-pack-welcome-count", "");
-    badge.className = "nav-run pk-welcome-count";
-    link.appendChild(badge);
-  }
-  badge.textContent = n;
-  badge.title = tr("準備を確認するパック {0}件", {0: n});
-  badge.setAttribute("aria-label", badge.title);
+  $('#nav a[data-route="packs"] [data-pack-welcome-count]')?.remove();
 }
 
-function packWelcomeNotice(packs, manage) {
-  const outstanding = packWelcomeOutstanding(packs);
-  const counts = PACK_WELCOME_NOTICE_STATES.map(state => {
-    const n = outstanding.filter(p => p.welcome.state === state).length;
-    return n ? tr("{0} {1}件", {0: tr(PACK_WELCOME_STATES[state]), 1: n}) : "";
-  }).filter(Boolean);
-  if (!counts.length) return "";
-  const link = manage ? "" : ` <a href="${PACK_MANAGE_URL}">${tr("マイパックで確認")}</a>`;
-  return `<p class="pk-welcome-notice" role="status">${esc(counts.join(" · "))}${link}</p>`;
+function packWelcomeNotice() { return ""; }
+
+// 開いている画面の、使い始めの案内がまだのパック。パック（セット）から入った機能は、そのパックの案内を出す
+function packStartFor(r) {
+  if (!SERVED || D.profile?.preferences?.pack_welcome === false) return null;
+  const packs = D.packs || [];
+  const owner = packs.find(p => p.enabled && !p.error && ((p.routes || []).includes(r) || (p.screens || []).some(s => s.route === r)));
+  if (!owner) return null;
+  const candidates = owner.kind === "feature" && !owner.direct
+    ? (owner.included_by || []).map(id => packs.find(p => p.id === id)) : [owner];
+  return candidates.find(p => p?.enabled && PACK_WELCOME_NOTICE_STATES.includes(p.welcome?.state)) || null;
 }
+
+function packStartCard() {
+  const old = $("#pkStart");
+  const p = packStartFor(route());
+  if (!p) { old?.remove(); return; }
+  if (old?.dataset.pkStart === p.id && old.dataset.state === p.welcome.state) return;
+  const started = p.welcome.state === "started" && p.welcome.session;
+  const card = document.createElement("aside");
+  card.id = "pkStart"; card.className = "pk-start"; card.dataset.pkStart = p.id; card.dataset.state = p.welcome.state;
+  card.setAttribute("aria-label", tr("「{0}」の使い始め", { 0: packDisplayName(p) }));
+  card.innerHTML = `${packIcon(p.id, p.icon)}
+    <div class="pk-start-text"><b>${esc(tr(started ? "「{0}」の準備の会話があります" : "「{0}」を使い始めます", { 0: packDisplayName(p) }))}</b>
+      <p>${esc(tr(started ? "続きは会話で。準備ができたら閉じてください。" : "AI ができることを紹介し、要る準備を一緒に整えます。"))}</p>
+      <div class="pk-start-actions">
+        <button type="button" class="pk-action pk-get primary" ${started ? "data-pk-welcome-open" : "data-pk-welcome-start"}="${esc(p.id)}">${I.chat}${tr(started ? "会話を開く" : "AI と始める")}</button>
+        <button type="button" class="pk-action" data-pk-welcome-ready="${esc(p.id)}">${tr(started ? "準備できた" : "自分で始める")}</button>
+      </div></div>
+    <button type="button" class="icon-btn sm pk-start-close" data-pk-welcome-ready="${esc(p.id)}" aria-label="${esc(tr("閉じる"))}">${I.x}</button>`;
+  if (old) old.replaceWith(card); else document.body.appendChild(card);
+}
+// 画面を描くたびに出し直す（extensions.js はこのファイルの後に読むので、読み終えてから登録する）
+addEventListener("load", () => { (BRIDGE_EVENTS.render ||= []).push(() => packStartCard()); packStartCard(); });
 
 // 別のタブで案内を開始・確認した結果を、画面に戻ったときのデータ取得で受け取る。
 function packWelcomeRefresh(incoming) {
@@ -104,7 +114,7 @@ function packWelcomeRefresh(incoming) {
       changed = true;
     }
   }
-  if (changed) packWelcomeBadge();
+  if (changed) packStartCard();
   return changed;
 }
 
@@ -133,32 +143,10 @@ document.addEventListener("click", async e => {
   try {
     const res = await api("/api/packs", {action: "welcome-ready", id, installation: p.welcome.installation});
     D.packs = res.packs;
-    packWelcomeBadge();
+    packStartCard();
     render(false);
   } catch (err) {
     b.disabled = false;
     toast(tr("保存できませんでした: {error}", {error: err.message}), "err");
   }
-});
-
-// 自動で開くきっかけだけをタブに持つ。案内待ちはワークスペースに残る。
-const packWelcomeKey = () => PACK_WELCOME_KEY + ":" + D.root;
-function packWelcomeQueue(id) {
-  try {
-    const key = packWelcomeKey();
-    const ids = JSON.parse(sessionStorage.getItem(key) || "[]");
-    sessionStorage.setItem(key, JSON.stringify([...new Set([...ids, id])]));
-  } catch {}
-}
-
-addEventListener("load", async () => {
-  let ids = [];
-  try {
-    const key = packWelcomeKey();
-    ids = JSON.parse(sessionStorage.getItem(key) || "[]");
-    sessionStorage.removeItem(key);
-    const legacy = sessionStorage.getItem(PACK_WELCOME_KEY);
-    if (legacy) { ids.push(legacy); sessionStorage.removeItem(PACK_WELCOME_KEY); }
-  } catch {}
-  for (const id of new Set(ids)) await packWelcome(id);
 });

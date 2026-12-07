@@ -83,7 +83,7 @@ function serverReady(origin) {
       return res.json();
     };
     const get = async route => (await page.request.get(origin + route, { headers: { "X-Focus": "1" } })).json();
-    const card = id => page.locator(`[data-pk-doc="${id}"]`).filter({ has: page.locator(".pk-toggle") });
+    const card = id => page.locator(`#view .pk-row[data-pk-doc="${id}"]`);
     const menu = async (id, action) => {
       await card(id).locator(".pk-manage-menu summary").click();
       await card(id).locator(`[data-pack-code="${action}"]`).click();
@@ -91,7 +91,7 @@ function serverReady(origin) {
 
     const seeded = await post("/api/reading-log", { action: "add", revision: 0, title: "試験の本" });
     const book = seeded.books[0];
-    await page.goto(origin + "/#/packs?tab=installed");
+    await page.goto(origin + "/#/packs?tab=create");
     await menu("reading-log", "create");
     await page.getByRole("dialog").locator("[name=name]").fill("自分の読書記録");
     await page.getByRole("dialog").getByRole("button", { name: "作る", exact: true }).click();
@@ -121,7 +121,7 @@ function serverReady(origin) {
     fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replace('"1.2.0"', '"1.3.0"'));
     fs.appendFileSync(path.join(upstream, "server.py"), "\n# upstream test patch\n");
     await post("/api/ui", { accent: "" });
-    await page.goto(origin + "/#/packs?tab=installed");
+    await page.goto(origin + "/#/packs?tab=create");
     await page.reload();
     await card("my-reading-log").getByText("元の更新あり", { exact: false }).waitFor();
     await menu("my-reading-log", "preview");
@@ -181,7 +181,7 @@ function serverReady(origin) {
     assert.equal((await get("/api/reading-log")).books[0].id, book.id);
 
     await Promise.all([page.waitForEvent("load"), card("my-reading-log").locator("input[data-pack]").uncheck()]);
-    await card("reading-log").locator("input[data-pack]").waitFor();
+    await page.waitForFunction(() => D.packs.find(p => p.id === "reading-log" && p.official)?.enabled);   // 公式版に戻る
     state = await get("/api/reading-log");
     assert.equal(state.local_patch, undefined);
     assert.equal(state.books[0].id, book.id);
