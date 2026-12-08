@@ -8,6 +8,9 @@
   python3 tools/tasks.py bots                 bot の一覧と、今日動いた回数・次に動く時刻
   python3 tools/tasks.py bots run <id>        今すぐ1回動かす（1日の上限は数える）
   python3 tools/tasks.py bots inbox           受信箱（まだ決めていない案）
+  python3 tools/tasks.py bots brief           朝のまとめに出す分（最大3件。/morning が使う）
+  python3 tools/tasks.py bots decide <run> <番号> yes|no|never   案を決める（no は7日控える、never は状況が変わるまで控える）
+  python3 tools/tasks.py bots tune <id> off|keep                 反応のない bot を止める／このまま続ける
 
 serve が裏で30秒ごとに tick() を呼び、時刻が来た bot を1体ずつ動かす。
 """
@@ -26,6 +29,7 @@ from pathlib import Path
 
 import yaml
 import agents
+import bot_quiet
 import chat_approve
 import chat_quota
 
@@ -70,7 +74,7 @@ RULES = """あなたは DayShirube（AI 秘書と回す業務コックピット�
 - command は `python3 tools/tasks.py` に続ける引数の配列。使えるのは {cmds} だけ。
 - draft は催促・報告などの文面の下書き。ask はファイルの書き換えなど、本人がチャットで頼むべき作業。
 - 案は最大 {max_props} 件。無ければ空の配列。
-"""
+{quiet}"""
 
 DELEGATED_RULES = """
 今回の依頼は DayShirube のチャットから届き、結果は依頼元に表示されます。
@@ -86,8 +90,9 @@ class BotBusy(ValueError):
 class Bots:
     """1つのワークスペースの bot。is_workday(date) は tasks.py の営業日の判定を渡す。"""
 
-    def __init__(self, ws: Path, *, claude: str | None = None, is_workday=None, on_done=None, on_ask=None):
+    def __init__(self, ws: Path, *, claude: str | None = None, is_workday=None, on_done=None, on_ask=None, task_mark=None):
         self.ws = Path(ws)
+        self.quiet = bot_quiet.Quiet(self.ws, task_mark)   # 見送られた件を控える（bot_quiet.py）
         self.dir = self.ws / "data" / "bots"
         self.gen = self.ws / ".bridge" / "bots"
         self.claude = claude
@@ -244,7 +249,7 @@ class Bots:
         return {"bots": bots, "runs": runs[:50], "pending": _pending(runs), "new": _pending(runs, unseen=True),
                 "chat_agents": [{"id": agent, "label": label, "ok": bool(self._chat_bin(agent))}
                                 for agent, label in CHAT_AGENTS.items()],
-                "cli": bool(self.claude), "dir": str(self.dir)}
+                "brief": self.brief(now), "cli": bool(self.claude), "dir": str(self.dir)}
 
     def mark_seen(self, bid: str) -> None:
         """その bot の会話を開いた: 結果を既読にする（案は決めるまで残るが、未読の数には入れない）"""
@@ -261,6 +266,7 @@ class Bots:
         """時刻が来た bot を動かす（同時に1体まで。裏で動かして、すぐ返る）。動かし始めた bot の id を返す"""
         with self.lock:
             now = now or dt.datetime.now()
+            self.expire(now)
             if self.running_readonly() or not self.claude:
                 return []
             st = self._state(now.date())
@@ -329,7 +335,8 @@ class Bots:
     def _argv(self, b: dict, request: dict | None = None) -> list[str]:
         now = dt.datetime.now()
         prompt = RULES.format(name=b["name"], now=f"{now:%Y-%m-%d %H:%M}（{'月火水木金土日'[now.weekday()]}）", role=b["role"] or "（役割が未設定）",
-                              cmds="・".join(sorted(ALLOWED_CMDS)), max_props=b["max_proposals"])
+                              cmds="・".join(sorted(ALLOWED_CMDS)), max_props=b["max_proposals"],
+                              quiet="" if request else "\n" + bot_quiet.prompt_section(self.quiet.active(b["id"]), self._last_summary(b["id"])))
         argv = [self.claude, "-p", request["message"] if request else "決めた役割に沿って、今の分を進めてください。",
                 "--output-format", "json", "--append-system-prompt", prompt + (DELEGATED_RULES if request else ""), "--max-turns", "40"]
         if request:
@@ -359,6 +366,10 @@ class Bots:
             if j.get("is_error"):
                 raise RuntimeError(str(j.get("result") or j.get("subtype") or "失敗しました")[:400])
             result = parse_result(str(j.get("result") or ""), b["max_proposals"], delegated=bool(request))
+            if not request:   # 見送られた件は、bot が出してもここで落とす（文面で頼むだけでは守られないことがある）
+                result["proposals"], n = self.quiet.filter(b["id"], result["proposals"])
+                if n:
+                    result["quieted"] = n
             result["cost"] = j.get("total_cost_usd")
             result["session"] = j.get("session_id")
             result["state"] = "done"
@@ -386,7 +397,7 @@ class Bots:
         for i, p in enumerate(run.get("proposals") or []):
             if p.get("state") == "pending" and p.get("command") and p["command"][0] in b.get("auto_approve", []):
                 try:
-                    self.decide(run["id"], i, True)
+                    self.decide(run["id"], i, True, auto=True)
                     run = self._update_run(run["id"], lambda r, i=i: r["proposals"][i].update(auto=True))
                 except Exception as ex:
                     sys.stderr.write(f"bot の案の自動実行 失敗: {ex}\n")
@@ -411,8 +422,8 @@ class Bots:
         with self.lock:
             self._set_field(b, "auto_approve", "[" + ", ".join(c for c in b["auto_approve"] if c != cmd) + "]")
 
-    def decide(self, rid: str, idx: int, approve: bool, runner=None, *, queue_chat=None) -> dict:
-        """案を承認（command なら tasks.py で実行）か見送る。runner(argv) は試験用の差し替え"""
+    def decide(self, rid: str, idx: int, approve: bool, runner=None, *, queue_chat=None, never: bool = False, auto: bool = False) -> dict:
+        """案を承認（command なら tasks.py で実行）か見送る。見送った件は控える（never なら状況が変わるまで）。runner(argv) は試験用の差し替え"""
         res: dict = {}
 
         def mark(r):
@@ -427,10 +438,14 @@ class Bots:
                     raise ValueError("チャットで頼める案ではありません")
                 queue_chat(r, p)
             p["state"] = "running" if approve and p.get("command") else ("approved" if approve else "dismissed")
+            r["reacted"] = r.get("reacted") or not auto   # 「次回も許可」で聞かずに実行した分は、本人の反応に数えない
             res["p"] = dict(p)
+            res["bot"] = r.get("bot")
 
         run = self._update_run(rid, mark)
         p = res["p"]
+        if not approve and res["bot"]:
+            self.quiet.record(res["bot"], p, "never" if never else "dismiss")
         if not (approve and p.get("command")):
             return run
         try:
@@ -664,12 +679,113 @@ class Bots:
                     self.asks.pop(bid, None)
 
     def dismiss_run(self, rid: str) -> dict:
+        gone = []
+
         def f(r):
-            r["closed"] = True
+            r["closed"] = r["reacted"] = True
             for p in r.get("proposals") or []:
                 if p.get("state") == "pending":
                     p["state"] = "dismissed"
-        return self._update_run(rid, f)
+                    gone.append(dict(p))
+        run = self._update_run(rid, f)
+        for p in gone:
+            self.quiet.record(run["bot"], p, "dismiss")
+        return run
+
+    # ---------- 控える・朝のまとめ（bot_quiet.py） ----------
+    def _last_summary(self, bid: str) -> str:
+        """前回の定期の回の結論（本人が反応していなければ、同じことを繰り返さないよう bot に渡す）"""
+        for r in reversed(self.inbox()):
+            if r.get("bot") == bid and not r.get("delegated") and r.get("state") == "done":
+                return "" if r.get("reacted") else str(r.get("summary") or "")
+        return ""
+
+    def _workdays_since(self, at: str, now: dt.datetime) -> int:
+        d, n = dt.date.fromisoformat(at[:10]), 0
+        while d < now.date():
+            d += dt.timedelta(days=1)
+            n += self.is_workday(d)
+        return n
+
+    def expire(self, now: dt.datetime | None = None) -> int:
+        """IGNORE_WORKDAYS 営業日だれも決めない案を片付け、「反応なし」と数える。片付けた数を返す"""
+        now = now or dt.datetime.now()
+        gone: list[tuple[str, dict]] = []
+        with self.lock:
+            runs = self.inbox()
+            for r in runs:
+                if r.get("closed") or r.get("delegated") or r.get("state") != "done" or not r.get("at"):
+                    continue
+                if self._workdays_since(r["at"], now) < bot_quiet.IGNORE_WORKDAYS:
+                    continue
+                for p in r.get("proposals") or []:
+                    if p.get("state") == "pending":
+                        p["state"] = "expired"
+                        gone.append((r["bot"], dict(p)))
+            if gone:
+                self._save_inbox(runs)
+        for bid, p in gone:
+            self.quiet.record(bid, p, "ignored", now.date())
+        return len(gone)
+
+    def silent(self, b: dict, runs: list[dict], today: dt.date | None = None) -> int:
+        """続けて反応のない定期の回の数（SILENT_RUNS 以上で「続けますか」を聞く。0 なら聞かない）"""
+        if not b["enabled"] or self.quiet.asked_ok(b["id"], today):
+            return 0
+        mine = [r for r in runs if r.get("bot") == b["id"] and not r.get("delegated") and r.get("state") == "done"]
+        said = [m["at"] for m in self.chat_log(b["id"])["msgs"] if m.get("role") == "user" and m.get("at")]
+        n = 0
+        for r in reversed(mine):
+            if r.get("reacted") or any(a >= r["at"] for a in said):
+                break
+            n += 1
+        return n if n >= bot_quiet.SILENT_RUNS else 0
+
+    def tune(self, bid: str, how: str) -> None:
+        """反応のない bot: off（定時を止める）/ keep（このまま。しばらく聞かない）/ role（役割をチャットで直す。聞くのはやめる）"""
+        if how not in ("off", "keep", "role"):
+            raise ValueError("off / keep / role のどれかです")
+        if how == "off":
+            self.set_enabled(bid, False)
+        self.quiet.set_asked(bid)
+
+    def brief(self, now: dt.datetime | None = None, limit: int = 3) -> list[dict]:
+        """朝のまとめ・「今日」に出す分（最大 limit 件）: 反応のない bot → 決めていない案（新しい順・同じ件は1つ）→ 今日の結論"""
+        now = now or dt.datetime.now()
+        runs = self.inbox()
+        bots = {b["id"]: b for b in self.list() if not b.get("error")}
+        out: list[dict] = []
+        for b in bots.values():
+            n = self.silent(b, runs, now.date())
+            if n:
+                out.append({"kind": "silent", "bot": b["id"], "name": b["name"], "icon": b["icon"], "runs": n,
+                            "title": f"結果に {n} 回続けて反応がありません。続けますか？"})
+        seen = set()
+        for r in reversed(runs):
+            if r.get("closed") or r.get("delegated"):
+                continue
+            for i, p in enumerate(r.get("proposals") or []):
+                k = (r.get("bot"), bot_quiet.key_of(p))
+                if p.get("state") != "pending" or k in seen:
+                    continue
+                seen.add(k)
+                b = bots.get(r.get("bot"), {})
+                out.append({"kind": "proposal", "run": r["id"], "index": i, "bot": r.get("bot"), "name": b.get("name") or r.get("name"),
+                            "icon": b.get("icon") or r.get("icon"), "title": p["title"], "why": p.get("why", ""),
+                            "type": "command" if p.get("command") else "draft" if p.get("draft") else "ask",
+                            **{k2: p[k2] for k2 in ("command", "draft", "ask") if p.get(k2)}})
+        today = now.date().isoformat()
+        done = {x["bot"] for x in out}
+        for r in reversed(runs):   # 案の無い bot は、今日の結論の1行目だけ（「変わりなし」は出さない）
+            line = str(r.get("summary") or "").strip().split("\n")[0].strip()
+            if (r.get("at") or "")[:10] != today or r.get("delegated") or r.get("state") != "done" or r.get("bot") in done:
+                continue
+            done.add(r.get("bot"))
+            if line and "変わりなし" not in line[:20] and not r.get("reacted"):
+                b = bots.get(r.get("bot"), {})
+                out.append({"kind": "summary", "run": r["id"], "bot": r.get("bot"), "name": b.get("name") or r.get("name"),
+                            "icon": b.get("icon") or r.get("icon"), "title": re.sub(r"[*#`>]", "", line)[:160]})
+        return out[:limit]
 
 
 def _run_until_result(argv: list[str], cwd: Path, env: dict, stdin: str, approvals) -> subprocess.CompletedProcess:
@@ -851,6 +967,24 @@ def text_status(st: dict) -> str:
         lines.append(f"bot がありません（{st['dir']} に <id>.yaml を置きます。docs/bots.md）")
     lines.append(f"受信箱: まだ決めていない案 {st['pending']} 件")
     return "\n".join(lines)
+
+
+def text_brief(items: list[dict]) -> str:
+    """朝のまとめ用（/morning が読む）。番号は bots decide にそのまま渡せる"""
+    if not items:
+        return "bot から: なし"
+    out = ["bot から:"]
+    for x in items:
+        who = f"{x.get('icon', '')} {x.get('name', '')}".strip()
+        if x["kind"] == "silent":
+            out.append(f"- {who}: {x['title']}  → bots tune {x['bot']} off|keep")
+        elif x["kind"] == "proposal":
+            kind = {"command": "実行", "draft": "下書き", "ask": "チャットで頼む"}[x["type"]]
+            body = f"  `tasks.py {' '.join(x['command'])}`" if x.get("command") else ""
+            out.append(f"- {who}（{kind}）{x['title']} — {x.get('why', '')}{body}  → bots decide {x['run']} {x['index']} yes|no|never")
+        else:
+            out.append(f"- {who}: {x['title']}")
+    return "\n".join(out)
 
 
 def text_run(r: dict) -> str:

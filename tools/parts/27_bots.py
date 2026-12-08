@@ -14,8 +14,23 @@ def bots_obj():
         import bots
         hol = holidays(load_profile())
         _BOTS = bots.Bots(ROOT, claude=_claude_bin(), is_workday=lambda d: is_workday(d, hol), on_done=_bot_done,
-                           on_ask=_bot_ask)
+                           on_ask=_bot_ask, task_mark=_bot_task_mark)
     return _BOTS
+
+
+_TASK_MARKS: dict = {"at": 0.0, "marks": {}}
+
+
+def _bot_task_mark(tid: str) -> str | None:
+    """控えを解く目印: タスクの状態・期限・次の一手・作業ログの数（変わったら、見送った件をまた出してよい）。10秒だけ使い回す"""
+    import time
+    if time.time() - _TASK_MARKS["at"] > 10:
+        marks = {}
+        for p in load_projects():
+            for t in p.get("tasks") or []:
+                marks[t.get("id")] = "|".join(str(x) for x in (t.get("status"), t.get("due"), t.get("next_action"), len(t.get("log") or [])))
+        _TASK_MARKS.update(at=time.time(), marks=marks)
+    return _TASK_MARKS["marks"].get(tid)
 
 
 def _bot_ask(bot: dict, card: dict) -> None:
@@ -85,8 +100,10 @@ def bots_action(req: dict) -> dict:
     elif act == "retry-request":
         ChatRequests(GEN).retry(str(req.get("request")), bot=req.get("view"))
     elif act == "decide":
-        b.decide(str(req.get("run")), int(req.get("index")), bool(req.get("approve")))
+        b.decide(str(req.get("run")), int(req.get("index")), bool(req.get("approve")), never=bool(req.get("never")))
         refresh_outputs()
+    elif act == "tune":   # 反応のない bot: off（定時を止める）/ keep（このまま）/ role（役割をチャットで直す）
+        b.tune(str(req.get("bot")), str(req.get("how")))
     elif act == "approve-always":   # 承認して、同じ種類のコマンドを次から聞かずに実行する
         b.approve_always(str(req.get("run")), int(req.get("index")))
         refresh_outputs()
@@ -149,8 +166,22 @@ def bots_cli(args: list[str]) -> int:
     elif args[0] == "inbox":
         runs = [r for r in reversed(b.inbox()) if not r.get("closed") and any(p.get("state") == "pending" for p in r.get("proposals") or [])]
         print("\n\n".join(bots.text_run(r) for r in runs) or "まだ決めていない案はありません")
+    elif args[0] == "brief":
+        print(bots.text_brief(b.brief()))
+    elif args[0] == "decide" and len(args) > 3 and args[3] in ("yes", "no", "never"):
+        run = next((r for r in b.inbox() if r["id"] == args[1]), None)
+        props = (run or {}).get("proposals") or []
+        if args[3] == "yes" and 0 <= int(args[2]) < len(props) and props[int(args[2])].get("ask"):
+            bot_chat_request(args[1], int(args[2]), "")   # チャットで頼む案: 画面の［チャットで頼む］と同じく新しいチャットへ
+        else:
+            b.decide(args[1], int(args[2]), args[3] == "yes", never=args[3] == "never")
+        refresh_outputs()
+        print({"yes": "承認しました", "no": "見送りました（7日は出しません）", "never": "見送りました（状況が変わるまで出しません）"}[args[3]])
+    elif args[0] == "tune" and len(args) > 2:
+        b.tune(args[1], args[2])
+        print({"off": "定時を止めました", "keep": "このまま続けます（30日は聞きません）", "role": "役割の見直しを記録しました"}.get(args[2], "済み"))
     else:
-        print("使い方: tasks.py bots [run <id>|inbox]")
+        print("使い方: tasks.py bots [run <id>|inbox|brief|decide <run> <番号> yes|no|never|tune <id> off|keep]")
         return 1
     return 0
 

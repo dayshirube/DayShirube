@@ -1,6 +1,6 @@
 # コマンドとバックアップ
 
-> 最終更新: 2026-12-07
+> 最終更新: 2026-12-09
 > 変更履歴: 2026-12-07 公開中の Mac 版・Windows 試験版の導入と初回セットアップを追記
 > 変更履歴: 2026-12-06 Windows・WSL・Linux のテスト通知の送り元を追記
 > 変更履歴: 2026-12-06 Windows インストーラー・終了・アンインストールの手順を追加
@@ -231,6 +231,9 @@ python3 tools/tasks.py skill revert <ID>            # 自動で採用した小�
 python3 tools/tasks.py bots                 # AI bot の一覧と、今日動いた回数・次に動く時刻（docs/bots.md）
 python3 tools/tasks.py bots run <id>        # bot を今すぐ1回動かす
 python3 tools/tasks.py bots inbox           # bot の案のうち、まだ決めていないもの
+python3 tools/tasks.py bots brief           # 朝のまとめに出す bot の結果と案（最大3件）
+python3 tools/tasks.py bots decide <run> <番号> yes|no|never   # bot の案を決める（no・never は同じ件を控える）
+python3 tools/tasks.py bots tune <id> off|keep                 # 反応のない bot を止める／このまま続ける
 ```
 
 `pack rebase` で競合したら、マイパックの **元の更新を取り込む** から解消する版を選び、差分を確認して取り込みます。

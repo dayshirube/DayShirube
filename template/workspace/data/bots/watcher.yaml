@@ -4,7 +4,7 @@ icon: 🔭
 description: 期限が近いもの・止まっている待ちを見つけて、催促の下書きと状態の変更を案にする
 enabled: false
 when:
-  - at: "10:00"
+  - at: "08:45"   # 始業前。朝の確認（/morning）と「今日」の「bot から」に間に合わせる
     days: workdays
   - at: "15:00"
     days: workdays

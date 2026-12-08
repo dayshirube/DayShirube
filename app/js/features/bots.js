@@ -94,7 +94,7 @@ function botHead(b) {
 function botProposal(r, p, i) {
   const busy = !!BOTS.busy, k = p.command ? "command" : p.draft ? "draft" : "ask";
   const kind = { command: tr("実行"), draft: tr("下書き"), ask: tr("チャットで頼む") }[k];
-  const state = { done: tr(p.auto ? "次回も許可のため実行しました" : "実行しました"), approved: tr("承認しました"), dismissed: tr("見送りました"), error: tr("失敗しました"), invalid: tr("実行できない案"), running: tr("実行中…") }[p.state];
+  const state = { done: tr(p.auto ? "次回も許可のため実行しました" : "実行しました"), approved: tr("承認しました"), dismissed: tr("見送りました"), error: tr("失敗しました"), invalid: tr("実行できない案"), running: tr("実行中…"), expired: tr("反応がなく片付けました") }[p.state];
   const body = p.command ? `<code class="bot-cmd">tasks.py ${p.command.map(esc).join(" ")}</code>` : p.draft ? `<blockquote class="bot-draft">${esc(p.draft).replace(/\n/g, "<br>")}</blockquote>` : `<div class="bot-draft">${esc(p.ask)}</div>`;
   const okLabel = { command: tr("許可"), draft: tr("コピー"), ask: tr("チャットで頼む") }[k];
   const always = tr("この bot が「{0}」を案にしたら、次からは聞かずに実行します（役割の auto_approve から外せます）", { 0: p.command?.[0] || "" });
@@ -102,7 +102,8 @@ function botProposal(r, p, i) {
     : `<button class="btn sm primary" data-bot-ok="${esc(r.id)}" data-i="${i}" ${busy ? "disabled" : ""}>${okLabel}</button>
       ${p.command ? `<button type="button" class="btn sm" data-bot-always="${esc(r.id)}" data-i="${i}" ${busy ? "disabled" : ""} data-tip="${esc(tr("次回も許可"))}|${esc(always)}">${tr("次回も許可")}</button>` : ""}
       ${p.ask ? `<button type="button" class="btn sm" data-bot-delegate-run="${esc(r.id)}" data-i="${i}" ${busy ? "disabled" : ""}>${tr("依頼先を選ぶ")}</button>` : ""}
-      <button class="btn sm" data-bot-no="${esc(r.id)}" data-i="${i}" ${busy ? "disabled" : ""}>${tr("見送る")}</button>`;
+      <button class="btn sm" data-bot-no="${esc(r.id)}" data-i="${i}" ${busy ? "disabled" : ""} data-tip="${esc(tr("見送る"))}|${esc(tr("同じ件は7日出しません"))}">${tr("見送る")}</button>
+      <button class="btn sm" data-bot-never="${esc(r.id)}" data-i="${i}" ${busy ? "disabled" : ""} data-tip="${esc(tr("もう出さない"))}|${esc(tr("タスクの状態・期限・作業ログが変わるまで、同じ件を出しません"))}">${tr("もう出さない")}</button>`;
   return `<li class="bot-prop ${p.state}"><div><span class="bot-kind">${kind}</span><b>${esc(p.title)}</b>${p.why ? `<div class="sub">${esc(p.why)}</div>` : ""}${body}</div><div class="bot-prop-act">${act}</div></li>`;
 }
 
@@ -117,6 +118,7 @@ function botMsg(x, b) {
       ${x.origin_session ? `<div><button type="button" class="btn sm" data-bot-open-request-chat="${esc(x.origin_session)}">${tr("依頼元のチャットを開く")}</button></div>` : ""}
       ${x.origin_bot ? `<div><a class="btn sm" href="#/bots?${encodeURIComponent(x.origin_bot)}">${tr("依頼元の bot を開く")}</a></div>` : ""}
       ${x.summary ? `<div class="md-body">${botMd(x.summary)}</div>` : ""}
+      ${x.quieted ? `<small class="sub">${tr("見送った件と同じ案 {0}件は出していません", { 0: x.quieted })}</small>` : ""}
       ${(x.proposals || []).length ? `<ul class="bot-props">${x.proposals.map((p, i) => botProposal(x, p, i)).join("")}</ul>` : ""}</div></div>`;
   }
   if (x.role === "approve") return botApproveHtml(x);
@@ -284,6 +286,7 @@ document.addEventListener("click", (e) => {
   const run = el.closest("[data-bot-run]"); if (run) { botsAction({ action: "run", bot: run.dataset.botRun }); return; }
   const cl = el.closest("[data-bot-close]"); if (cl) { botsAction({ action: "dismiss", run: cl.dataset.botClose }); return; }
   const no = el.closest("[data-bot-no]"); if (no) { botsAction({ action: "decide", run: no.dataset.botNo, index: +no.dataset.i, approve: false }); return; }
+  const nv = el.closest("[data-bot-never]"); if (nv) { botsAction({ action: "decide", run: nv.dataset.botNever, index: +nv.dataset.i, approve: false, never: true }, tr("状況が変わるまで出しません")); return; }
   const open = el.closest("[data-bot-open-request-chat]");
   if (open) { openBotRequestChat(open.dataset.botOpenRequestChat); return; }
   const retry = el.closest("[data-bot-retry-request]");
