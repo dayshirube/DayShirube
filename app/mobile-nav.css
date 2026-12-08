@@ -23,6 +23,10 @@
 body:has(#m-screen-ai:not([hidden])) .m-pack-frame {
   height: calc(100dvh - var(--bottom) - env(safe-area-inset-top) - 56px);
 }
+/* パックの集中モード（窓口 ui.immersive）: 下のタブと AI のボタンを隠し、枠を画面いっぱいに */
+body.m-immersive .m-tabs, body.m-immersive #m-screen-ai { display: none !important; }
+body.m-immersive #m-view.m-pack-view { padding-bottom: env(safe-area-inset-bottom); }
+body.m-immersive .m-pack-frame { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important; }
 
 /* 設定はスマホ共通のパネル・一覧行・ボタンを使う。 */
 .m-settings-head { justify-content: flex-start; padding-bottom: 8px; }

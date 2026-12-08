@@ -189,6 +189,7 @@ function render() {
     mScreenAi.title = label;
   }
   view.classList.toggle("m-pack-view", !!selected?.pack);
+  if (!selected?.pack) document.body.classList.remove("m-immersive");   // パックの集中モード（ui.immersive）は、ほかの画面に移ったら解く
   if (selected?.pack) { mRenderPack(view, selected); return; }
   const keep = document.activeElement?.id === "m-chat-in" ? $("#m-chat-in").value : null;
   const edFocus = M.tab === "memo" && memoEdFocused();

@@ -304,7 +304,7 @@ python3 tools/tasks.py pack update <id> --yes  # 置き換える
 
 本文は、対象の選択・日付・件数・操作、記事名などから始めます。画面全体の名前はサイドバー、切り替え先の名前は上部タブに表示します。本文では同じ名前や説明を繰り返さず、空いた余白を詰めます。
 
-スマホ版の「その他」には利用中の `screens` が並び、下タブにも追加できます。スマホの窓口は記録の読み書き、タスクと大枠の基本情報、タスク詳細・資料・チャットを開く操作、チャットの下書き、色と通知です。PC 本体に組み込む `scripts`・`styles` の画面と、PC 専用の窓口は PC 版で使います。パック内のファイルは HTML から相対パスで読みます。共通部品の `/pack-sdk.js`・`/pack-ui.js`・`/pack-ui.css` などは、配信時に接続先のパスに合わせます。
+スマホ版の「その他」には利用中の `screens` が並び、下タブにも追加できます。スマホの窓口は記録の読み書き、タスクと大枠の基本情報、タスク詳細・資料・チャットを開く操作、チャットの下書き、色と通知、スマホへの知らせの予約（`notify.at`）、集中モード（`ui.immersive`）です。スマホの枠は画面の点灯を保つこと（`navigator.wakeLock`）も許します。PC 本体に組み込む `scripts`・`styles` の画面と、PC 専用の窓口は PC 版で使います。パック内のファイルは HTML から相対パスで読みます。共通部品の `/pack-sdk.js`・`/pack-ui.js`・`/pack-ui.css` などは、配信時に接続先のパスに合わせます。
 
 ```yaml
 # pack.yaml
@@ -341,6 +341,8 @@ network: [https://api.example.com]
 | `ui.style` | - | 本体の色（`--ink`・`--surface`・`--accent` など） |
 | `ui.resize` | - | 欄（`cards`）の高さを変える `{height}`（60〜480px） |
 | `ui.openScreen` | - | 同じパックの画面を開く `{route}`（欄から画面へ） |
+| `notify.at` | - | この時刻にスマホへ知らせる `{tag, at, title, body}`。`at` はミリ秒の時刻（今から24時間以内）、`title` は80字・`body` は200字まで。同じ `tag`（40字まで。本体が頭にパックの id を付ける）は置き換え、`at: null` で取り消す。送るのは PC の入口（`tools/webpush.py`）で、届くのはスマホの「設定 → 通知」をオンにした端末だけ。時刻が来た分は、置き換えても取り消さずに送る。PC・スマホの画面の両方で使える |
+| `ui.immersive` | - | スマホの画面で、下のタブと AI のボタンを隠す `{on}`（`false` で戻す）。いま見えているパックの画面からだけ効き、ほかの画面に移ると本体が戻す。隠している間も、パックの画面の中に戻るボタンを置く。PC の画面には無い（呼ぶと断られる） |
 | `osvWatch.available` | osv-watch | セキュリティ確認専用。編集サーバーによる定期照会を使えるかを返す。対象は登録した公開部品と固定版、宛先は `https://api.osv.dev`。利用には network と records の宣言も必要 |
 | `store.list` | records | `{group}` でグループの個別記録を一覧にする。戻り値はキーから各記録の `index` への対応表 |
 | `store.get` / `store.set`（個別記録） | records | `{group,key}` を添えて1件を読む・書く。書き込みには `value`、競合検出には `expected` を渡す。各記録256 KiB、パック合計64 MiB。グループはUTF-8で70バイトまで、キーは英小文字・数字・ハイフン・アンダースコアで1〜40文字 |
@@ -349,7 +351,8 @@ network: [https://api.example.com]
 - 古い本体でその機能以外も使うパックは、権限を `optional_permissions` に宣言できます。対応する本体では権限の確認画面に表示されます。パック側で、その機能を使えないときの表示を用意します。
 - 枠は `sandbox="allow-scripts"` と `allow="clipboard-write"`（クリップボードへの書き込み。表を他のアプリに貼る用）だけなので、**`<form>` の送信（submit イベントも起きない）と `alert()`・`confirm()` は使えない**。登録はボタンの click と Enter キーで受け、消す確認は画面の中（2回押す・「元に戻す」）で行う。ファイルのダウンロードもできないので、書き出しはスキル（AI）に任せる。
 - サイドバーの置き場は `group`（`plan` 計画・`work` 業務・`record` 記録・`info` 情報）か `after`（その画面の後ろ）。どちらも無ければ「拡張」の見出しの下（AI の後）。`key` は開く文字キー（英小文字1字）。本体の画面のキー（c・p・a・t・b）と画面の中の操作のキー（n・m・s・v・x）に重なると振らない。`key` が無く、数字（1〜0）も埋まっている画面には、route の文字から空いている文字キーを自動で振る。
-- 窓口に無いもの（秘密・ファイル・チャットなど）は断る。足すときは `app/js/features/packs.js` の `PACK_BROKER` に、要る権限と一緒に足す。
+- 窓口に無いもの（秘密・ファイル・チャットなど）は断る。足すときは `app/js/features/packs.js` の `PACK_BROKER` に、要る権限と一緒に足す（`notify.at` は `app/js/features/pack-notify.js`）。スマホの窓口は `app/js/mobile/pack.js`。
+- 窓口が無い画面（PC の `ui.immersive` など）で呼ぶと「使えない窓口です」で断られる。パックは `catch` して、無いときはその機能を使わない作りにする。
 - 枠のファイルは `/pack-frame/<id>/<file>` で配る（html・js・css・json・画像・woff2・動画の webm / mp4）。
 - **写真・動画はパックのフォルダの中のものだけ**を `<img>`・`<video>` で出せる（CSP の `img-src 'self'`・`media-src 'self'`。動画は範囲の指定に応えるのでシークできる）。外のサイトの画像・動画の埋め込み（iframe）はできないので、外の動画は `ui.openReference` でリンクとして開く。
 - 図を Mermaid で描くときは、本体と同じもの（`/vendor/mermaid.min.js`）を枠から読める。

@@ -17,6 +17,7 @@ function mPackTabs() {
 function mRenderPack(view, tab) {
   const src = `pack-frame/${encodeURIComponent(tab.pack)}/${tab.file.split("/").map(encodeURIComponent).join("/")}`;
   if (view.querySelector(".m-pack-frame")?.getAttribute("src") === src) return;
+  document.body.classList.remove("m-immersive");   // 別のパックに替えたら、集中モードは解く
   view.innerHTML = `<iframe class="m-pack-frame" data-pack-frame="${esc(tab.pack)}" sandbox="allow-scripts" allow="clipboard-write; screen-wake-lock *"
     src="${esc(src)}" title="${esc(tr(tab.title))}" referrerpolicy="no-referrer"></iframe>`;
 }
@@ -69,6 +70,12 @@ listenPackBroker("iframe.m-pack-frame", id => mScreenPacks().find(pack => pack.i
   "ui.openReference": [null, mPackReference],
   "ui.toast": [null, args => { toast(String(args?.text || "").slice(0, 200)); return true; }],
   "ui.style": [null, packFrameStyle],
+  // 集中モード: 下のタブと AI のボタンを隠す（on: false で戻す）。いま見えている枠からだけ。ほかの画面に移ると本体が戻す
+  "ui.immersive": [null, (args, id, frame) => {
+    const on = !!args?.on && frame.isConnected && document.querySelector(".m-pack-frame") === frame;
+    document.body.classList.toggle("m-immersive", on);
+    return on;
+  }],
   // この時刻にスマホへ知らせる（同じ tag は置き換え。at: null で取り消す）。PC の入口が送る（tools/webpush.py）
   "notify.at": [null, async (args, id) => {
     const tag = String(args?.tag || "").slice(0, 40);
