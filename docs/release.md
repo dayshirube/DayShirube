@@ -1,7 +1,7 @@
 # 版の管理・配布・更新
 
 > 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
-> 最終更新 2026-12-06
+> 最終更新 2026-12-09
 
 ## 結論
 
@@ -108,7 +108,7 @@ python3 tools/mac_app.py build --sign -                    # 自分の Mac で�
 
 - 起動すると、本体を `~/Library/Application Support/DayShirube/bridge` に写してそこで動かします（アプリの中は署名で固めるので書き換えない。アプリのほうが新しい版のときだけ写し直す）。初回は `~/DayShirube` を作って「はじめに」を開きます（`tools/first_run.py --from-app`）。
 - serve は裏で動き、アプリはすぐ終わります（Dock に残らない）。ログは `~/Library/Logs/DayShirube.log` と `<ワークスペース>/.bridge/serve.log`。うまくいかないときはダイアログで知らせます。
-- **Python を同梱します**（Mac に最初から入る `/usr/bin/python3` は 3.9 で足りないため）。[python-build-standalone](https://github.com/astral-sh/python-build-standalone) の 3.13 を Apple シリコン用と Intel 用の両方入れ、起動時に選びます。版は `mac_app.py` の `PY_RELEASE`・`PY_VERSION` で固定し、SHA256SUMS で確かめます。PyYAML も先に入れておくので、初回にネットは要りません。
+- **Python を同梱します**（Mac に最初から入る `/usr/bin/python3` は 3.9 で足りないため）。[python-build-standalone](https://github.com/astral-sh/python-build-standalone) の 3.13 を Apple シリコン用と Intel 用の両方入れ、起動時に選びます。版は `mac_app.py` の `PY_RELEASE`・`PY_VERSION` で固定し、SHA256SUMS で確かめます。PyYAML も先に入れておくので、初回にネットは要りません（版と SHA-256 は `tools/requirements-pyyaml.txt` で固定）。
   - 1.7.3 のビルド指定は、OpenSSL 3.5.10 を含む [python-build-standalone 20261201](https://github.com/astral-sh/python-build-standalone/releases/tag/20261201) です。
   - 取ってきたものは `dist/cache/`（Git の対象外）に置いて使い回します。ダウンロードは curl（pip・urllib はプロキシ越しで失敗・途中で切れることがあったため）。
   - 使わない部品（Tcl/Tk・pip・試験用）は外し、標準ライブラリの .pyc は組み立て時に作って入れます（起動中にアプリの中へ書くと署名が壊れるため）。中の実行ファイルは1つずつ署名します。
@@ -157,6 +157,7 @@ python3 tools/deps.py update --now <名前> # 今の版に脆弱性があって�
 
 - 画面: 左下の「DayShirube 版」に、脆弱性があれば「⚠ 脆弱性 n」、上げられる部品があれば「↑n」が付く。押すと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
 - 調べ方: 版は npm の公式レジストリ（draw.io は npm に公式の版が無いので、GitHub の jgraph/drawio のリリース）、脆弱性は OSV（api.osv.dev。draw.io は載らないのでリリースの告知で確かめる）。送るのは部品の名前と版だけ。
+- PyYAML は版を固定し、自動では上げない。`tools/requirements-pyyaml.txt`（版と PyPI の全ファイルの SHA-256）を、初回起動（`first_run.py` が `pip --require-hashes` で入れる）と Mac アプリの作成（`mac_app.py`）が使う。上げるときは脆弱性の知らせを見てから、このファイルの版とハッシュを差し替える。Windows の同梱分は `windows_app.py` の `YAML_WHEEL` で別に固定。
 - 取り寄せ: npm の公式レジストリ（公開されている sha512 と照らし合わせる）と、Toast UI の公式 CDN（HTTPS）と、draw.io の公式リポジトリのリリースの印の中身（`raw.githubusercontent.com/jgraph/drawio/v<版>/`）だけ。中身と版・sha256 は `app/vendor/VENDOR.json`。
 - 守り: npm で取り下げられた版（乗っ取りなどで非推奨にされた版）は使わない。出てから7日たっていない版は待つ（乗っ取られた版の多くは数日で見つかって取り下げられるため）。
 - 上げると `changelog.d/<日付>-deps-update.md` に1行残る（版を作るときに取り込む）。画面を再読み込みして、資料の図・メモ帳のエディタ・Markdown の表示を確かめてからコミットする。

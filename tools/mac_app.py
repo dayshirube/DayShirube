@@ -110,6 +110,17 @@ def fetch_python(arch: str) -> Path:
 
 
 WHEELS = ["pyyaml"]   # 同梱の Python に先に入れておく部品（初回にネットが要らないように）
+PINS = str(Path(__file__).resolve().parent / "requirements-{}.txt")   # 部品ごとの版と SHA-256（固定。自動では上げない）
+
+
+def pinned(pkg: str) -> tuple[str, set[str]]:
+    """requirements-<pkg>.txt から、固定した版と許す SHA-256 の集まりを読む。"""
+    import re
+    text = Path(PINS.format(pkg)).read_text(encoding="utf-8")
+    ver = re.search(rf"^{re.escape(pkg)}==(\S+)", text, re.M | re.I)
+    if not ver:
+        raise SystemExit(f"{Path(PINS.format(pkg)).name} に {pkg} の版がありません")
+    return ver.group(1), set(re.findall(r"--hash=sha256:([0-9a-f]{64})", text))
 
 
 def fetch_wheels(arch: str) -> Path:
@@ -122,19 +133,23 @@ def fetch_wheels(arch: str) -> Path:
     tag = "cp" + PY_VERSION.rsplit(".", 1)[0].replace(".", "")
     plat = "arm64" if arch == "arm64" else "x86_64"
     for pkg in WHEELS:
-        if any(d.glob(f"*{tag}*{plat}*.whl")):
+        ver, hashes = pinned(pkg)
+        for old in d.glob(f"{pkg}-*.whl"):   # 前の版や、固定したハッシュと違うものは使い回さない
+            if f"-{ver}-" not in old.name or hashlib.sha256(old.read_bytes()).hexdigest() not in hashes:
+                old.unlink()
+        if any(d.glob(f"{pkg}-{ver}-*{tag}*{plat}*.whl")):
             continue
-        meta = json.loads(subprocess.run(["curl", "-fsSL", "--retry", "3", f"https://pypi.org/pypi/{pkg}/json"],
+        meta = json.loads(subprocess.run(["curl", "-fsSL", "--retry", "3", f"https://pypi.org/pypi/{pkg}/{ver}/json"],
                                          check=True, capture_output=True).stdout)
         whl = next((u for u in meta["urls"] if u["filename"].endswith(".whl") and f"-{tag}-{tag}-" in u["filename"]
                     and "macosx" in u["filename"] and plat in u["filename"]), None)
         if not whl:
-            raise SystemExit(f"{pkg} {meta['info']['version']} に {tag}・{plat} の wheel がありません")
-        dst = d / whl["filename"]
+            raise SystemExit(f"{pkg} {ver} に {tag}・{plat} の wheel がありません")
+        dst = d / whl["filename"].lower()
         _download(whl["url"], dst)
-        if hashlib.sha256(dst.read_bytes()).hexdigest() != whl["digests"]["sha256"]:
+        if hashlib.sha256(dst.read_bytes()).hexdigest() not in hashes:   # PyPI の申告ではなく、手元に固定した値と照らす
             dst.unlink()
-            raise SystemExit(f"{whl['filename']} の SHA256 が合いません")
+            raise SystemExit(f"{whl['filename']} の SHA256 が requirements-{pkg}.txt と合いません")
     return d
 
 

@@ -120,7 +120,7 @@ def _python_items() -> list[dict]:
     try:
         import yaml
         items.append({"name": "PyYAML", "kind": "python", "version": yaml.__version__, "ecosystem": "PyPI",
-                      "how": "OS のパッケージ（sudo apt upgrade python3-yaml）か pip（pip install -U --user pyyaml）で上げる"})
+                      "how": "OS のパッケージ（sudo apt upgrade python3-yaml）で上げる。DayShirube が入れた分は tools/requirements-pyyaml.txt の版とハッシュを差し替える"})
     except Exception:
         pass
     try:

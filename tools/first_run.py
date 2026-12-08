@@ -29,6 +29,7 @@ from pathlib import Path
 APP = Path(__file__).resolve().parent.parent
 CFG = Path.home() / ".config" / "bridge"
 PYLIB = CFG / "python"            # PyYAML などを入れる場所（Bridge.command も PYTHONPATH に足す）
+PYYAML_REQ = Path(__file__).resolve().parent / "requirements-pyyaml.txt"   # PyYAML の版と SHA-256（固定）
 DEFAULT_WS = Path.home() / "DayShirube"
 APP_CORE = Path.home() / "Library" / "Application Support" / "DayShirube" / "bridge"   # DayShirube.app が本体を置く場所
 
@@ -45,11 +46,13 @@ def ensure_yaml(env: dict, creationflags: int) -> None:
         return
     say("必要な部品（PyYAML）を入れています…")
     PYLIB.mkdir(parents=True, exist_ok=True)
+    # 版とハッシュを固定して入れる（その時点の最新を入れない。上げるのは requirements-pyyaml.txt を直したときだけ）
     r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                        "--target", str(PYLIB), "pyyaml"], env=env, creationflags=creationflags)
+                        "--require-hashes", "--only-binary", ":all:", "--no-deps",
+                        "--target", str(PYLIB), "-r", str(PYYAML_REQ)], env=env, creationflags=creationflags)
     if r.returncode != 0 or subprocess.run(probe, env=env, capture_output=True, creationflags=creationflags).returncode != 0:
         raise SystemExit("PyYAML を入れられませんでした。ネットにつながっているか確かめて、もう一度開いてください。\n"
-                         f"（手で入れるとき: {sys.executable} -m pip install --target {PYLIB} pyyaml）")
+                         f"（手で入れるとき: {sys.executable} -m pip install --require-hashes --target {PYLIB} -r {PYYAML_REQ}）")
 
 
 def is_workspace(p: Path) -> bool:
