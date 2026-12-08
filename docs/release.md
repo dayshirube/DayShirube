@@ -152,11 +152,12 @@ python3 tools/mac_app.py build --sign -                    # 自分の Mac で�
 python3 tools/deps.py check              # 新しい版と、今の版の既知の脆弱性
 python3 tools/deps.py update             # 画面のライブラリを、同じ大きな版（x）の中で上げる
 python3 tools/deps.py update --major     # 大きな版も上げる（画面が壊れることがあるので、確かめてから）
-python3 tools/deps.py update --now <名前> # 今の版に脆弱性があって急ぐとき: 7日待たずに上げる
+python3 tools/deps.py update --now <名前> # 待ち期間をすべて飛ばす（手で確かめたうえで急ぐとき）
 ```
 
 - 画面: 左下の「DayShirube 版」に、脆弱性があれば「⚠ 脆弱性 n」、上げられる部品があれば「↑n」が付く。押すと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
 - 調べ方: 版は npm の公式レジストリ（draw.io は npm に公式の版が無いので、GitHub の jgraph/drawio のリリース）、脆弱性は OSV（api.osv.dev。draw.io は載らないのでリリースの告知で確かめる）。送るのは部品の名前と版だけ。
+- 待ち期間: 出てから7日たっていない版は上げない（乗っ取られた版の多くは数日で見つかって取り下げられる）。ただし今の版に既知の脆弱性があるときは、それを直す最小の版（OSV の修正された版以上で一番小さい版）だけは待たずに上げる（`fix_version`）。それより新しい版は待つ。
 - PyYAML は版を固定し、自動では上げない。`tools/requirements-pyyaml.txt`（版と PyPI の全ファイルの SHA-256）を、初回起動（`first_run.py` が `pip --require-hashes` で入れる）と Mac アプリの作成（`mac_app.py`）が使う。上げるときは脆弱性の知らせを見てから、このファイルの版とハッシュを差し替える。Windows の同梱分は `windows_app.py` の `YAML_WHEEL` で別に固定。
 - 取り寄せ: npm の公式レジストリ（公開されている sha512 と照らし合わせる）と、Toast UI の公式 CDN（HTTPS）と、draw.io の公式リポジトリのリリースの印の中身（`raw.githubusercontent.com/jgraph/drawio/v<版>/`）だけ。中身と版・sha256 は `app/vendor/VENDOR.json`。
 - 守り: npm で取り下げられた版（乗っ取りなどで非推奨にされた版）は使わない。出てから7日たっていない版は待つ（乗っ取られた版の多くは数日で見つかって取り下げられるため）。

@@ -15,7 +15,9 @@
 - 各部品のライセンス文は <名前>.LICENSE.txt として一緒に取り寄せる（THIRD_PARTY_NOTICES.md から案内する）。
 - 脆弱性は OSV（api.osv.dev。Google の公開データベース）に、部品の名前と版だけを送って調べる。個人の情報は送らない。
 - 守り（乗っ取られた版を入れないため）: npm で非推奨（取り下げ）にされた版は使わない。出てから COOLDOWN_DAYS 日たっていない版は
-  待つ（乗っ取りの多くは数日で見つかって取り下げられる）。今の版に脆弱性があって急ぐときだけ --now で待たずに上げられる。
+  待つ（乗っ取りの多くは数日で見つかって取り下げられる）。ただし今の版に既知の脆弱性があるときは、それを直す最小の版
+  （OSV の「修正された版」以上で一番小さい版）だけは待たずに上げてよい（fix_version）。それより新しい版は待つ。
+  --now は、待ち期間をすべて飛ばすとき（手で確かめたうえで急ぐとき）。
 - 上げたら VENDOR.json（版・sha256）を書き換え、changelog.d/ に1行残す（release.py が CHANGELOG.md へ取り込む）。Git の作業コピーなら、コミットは自分で。
 """
 from __future__ import annotations
@@ -81,10 +83,28 @@ def pkg_meta(name: str, x: dict) -> dict:
     return {"versions": {r["tag_name"].lstrip("v"): {} for r in rel}, "time": {r["tag_name"].lstrip("v"): r["published_at"] for r in rel}}
 
 
-def npm_targets(meta: dict, cur: str, now: bool = False) -> dict:
-    """{same: 同じ大きな版の中で上げてよい最新, latest: 上げてよい最新, held: [待つ・使わない版と理由]}。正式版（-beta などでない）だけ。"""
+def fix_version(meta: dict, cur: str, vulns: list[dict] | None) -> str | None:
+    """今の版の既知の脆弱性をすべて直す、出ている正式版のうち一番小さい版（無ければ None）。
+    脆弱性ごとに「今より新しい修正された版」の最小を取り、その最大以上で一番小さい版（取り下げられた版は除く）。"""
+    c, need = _ver(cur), None
+    for v in vulns or []:
+        fixes = [f for f in (v.get("fixed_all") or ([v["fixed"]] if v.get("fixed") else [])) if _ver(f) > c]
+        if fixes:
+            f = min(fixes, key=_ver)
+            need = f if need is None or _ver(f) > _ver(need) else need
+    if need is None:
+        return None
+    cands = [v for v, info in (meta.get("versions") or {}).items()
+             if _ver(v)[3] and _ver(v) >= _ver(need) and not info.get("deprecated")]
+    return min(cands, key=_ver, default=None)
+
+
+def npm_targets(meta: dict, cur: str, now: bool = False, vulns: list[dict] | None = None) -> dict:
+    """{same: 同じ大きな版の中で上げてよい最新, latest: 上げてよい最新, held: [待つ・使わない版と理由], fix: 修正版}。
+    正式版（-beta などでない）だけ。今の版に脆弱性があれば、それを直す最小の版（fix）は待ち期間を飛ばす。"""
     import datetime as dt
     c, times, held = _ver(cur), meta.get("time") or {}, []
+    fix = fix_version(meta, cur, vulns)
     ok = []
     for v, info in (meta.get("versions") or {}).items():
         if not _ver(v)[3] or _ver(v) <= c:
@@ -96,12 +116,13 @@ def npm_targets(meta: dict, cur: str, now: bool = False) -> dict:
             age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(times[v].replace("Z", "+00:00"))).days
         except Exception:
             age = None
-        if age is not None and age < COOLDOWN_DAYS and not now:
+        if age is not None and age < COOLDOWN_DAYS and not now and v != fix:
             held.append({"version": v, "reason": "待ち", "note": f"出てから{age}日（{COOLDOWN_DAYS}日たってから上げる）", "days_left": COOLDOWN_DAYS - age})
             continue
         ok.append(v)
     held.sort(key=lambda h: _ver(h["version"]))
-    return {"same": max((v for v in ok if _ver(v)[0] == c[0]), key=_ver, default=None), "latest": max(ok, key=_ver, default=None), "held": held}
+    return {"same": max((v for v in ok if _ver(v)[0] == c[0]), key=_ver, default=None), "latest": max(ok, key=_ver, default=None),
+            "held": held, "fix": fix if fix in ok else None}
 
 
 def osv(name: str, version: str, ecosystem: str = "npm") -> list[dict]:
@@ -111,7 +132,8 @@ def osv(name: str, version: str, ecosystem: str = "npm") -> list[dict]:
     for v in json.loads(_get(OSV, body)).get("vulns", []) or []:
         fixed = sorted({e["fixed"] for a in v.get("affected", []) for r in a.get("ranges", []) for e in r.get("events", []) if "fixed" in e}, key=_ver)
         sev = (v.get("database_specific") or {}).get("severity") or next((s.get("score") for s in v.get("severity", []) or []), None)
-        out.append({"id": v.get("id"), "summary": (v.get("summary") or v.get("details") or "")[:160], "severity": sev, "fixed": fixed[-1] if fixed else None})
+        out.append({"id": v.get("id"), "summary": (v.get("summary") or v.get("details") or "")[:160], "severity": sev,
+                    "fixed": fixed[-1] if fixed else None, "fixed_all": fixed})
     return out
 
 
@@ -142,14 +164,14 @@ def check() -> dict:
         cur = x["version"]
         it = {"name": name, "kind": "vendor", "version": cur, "files": list({**x.get("files", {}), **x.get("urls", {}), **{d + "/": 1 for d in x.get("dirs", {})}})}
         try:
-            it.update(npm_targets(pkg_meta(name, x), cur))
-        except Exception as ex:
-            errors.append(f"{name}: 版を調べられません（{ex}）")
-        try:
             it["vulns"] = [] if x.get("source") else osv(name, cur)   # GitHub から取る部品は OSV に載らない（リリースの告知で確かめる）
         except Exception as ex:
             errors.append(f"{name}: 脆弱性を調べられません（{ex}）")
             it["vulns"] = None
+        try:
+            it.update(npm_targets(pkg_meta(name, x), cur, vulns=it["vulns"]))   # 修正版は待ち期間を飛ばす
+        except Exception as ex:
+            errors.append(f"{name}: 版を調べられません（{ex}）")
         res.append(it)
     for it in _python_items():
         try:
@@ -292,7 +314,11 @@ def update(names: list[str] | None = None, major: bool = False, now: bool = Fals
         if names and name not in names:
             continue
         cur = x["version"]
-        tg = npm_targets(pkg_meta(name, x), cur, now=now)
+        try:
+            vulns = [] if x.get("source") else osv(name, cur)
+        except Exception:
+            vulns = []   # 調べられないときは、ふだんどおり待ち期間を守る
+        tg = npm_targets(pkg_meta(name, x), cur, now=now, vulns=vulns)
         target = tg["latest"] if major else tg["same"]
         if not target:
             continue
@@ -327,6 +353,8 @@ def text(r: dict) -> str:
         for v in i.get("vulns") or []:
             fx = f"（{v['fixed']} で修正）" if v.get("fixed") else ""
             rows.append(f"    {v['id']} {v.get('severity') or ''} {v['summary']}{fx}")
+        if i.get("fix"):
+            rows.append(f"    {i['fix']}: 脆弱性の修正版なので、待ち期間を飛ばして上げられる")
         for h in i.get("held") or []:
             rows.append(f"    {h['version']}: {'取り下げられた版なので使わない' if h['reason'] == '取り下げ' else h['note']}")
         if i["status"] != "ok" and i.get("how"):
