@@ -90,6 +90,14 @@ class Meeting(unittest.TestCase):
         self.b._save_inbox([*self.b.inbox(), run("w2", "watcher", "PROJ-3 の催促", at=f"{TODAY}T23:59:00")])
         self.assertIn("PROJ-3 の催促", [x["title"] for x in self.b.brief()])
 
+    def test_chair_waits_for_other_bots(self):
+        (Path(self.tmp.name) / "data" / "bots" / "watcher.yaml").write_text(
+            "name: 見張り役\nicon: 🔭\nenabled: true\nwhen:\n  - at: \"08:45\"\nrole: |\n  見る\n", encoding="utf-8")
+        started = []
+        self.b.start = lambda bid, trigger="": started.append(bid) or {}
+        self.b.tick(dt.datetime(2026, 12, 9, 9, 0))   # 水曜   # 08:45 と 08:55 のどちらも時刻が来ている
+        self.assertEqual(started, ["watcher"])
+
     def test_chair_never_silent(self):
         self.assertEqual(self.b.silent(self.b.get("chair"), [run(f"c{i}", "chair", summary="x") for i in range(9)]), 0)
 

@@ -1,0 +1,20 @@
+# AI の bot（1体1枚）。書き方は本体の docs/bots.md。画面: AI › AI bot
+name: 週報の下書き係
+icon: 📝
+description: 週の区切りの日の夕方に、1週間の完了・進行中・待ちをまとめて週報の下書きを出す
+enabled: false          # true にすると、下の時刻に自分で動く（画面のスイッチでも切り替えられる）
+when:
+  - at: "16:00"
+    days: thu           # data/profile.yaml の week_end（週の区切り）と同じ曜日にする
+max_runs_per_day: 1
+chat_agent: claude
+model: sonnet
+max_proposals: 2
+slack: true
+role: |
+  週報の下書き係。この1週間（data/profile.yaml の week_end で締める7日）の実績を、タスクと作業ログ（`python3 tools/tasks.py report`・`summary`）から集める。
+  - 完了したこと・進んだこと（大枠ごとに1〜3行）
+  - 待ち・止まっていること（相手と、止まっている日数）
+  - 来週の期限
+  前回の週報（data/weekly/ の最新）の Try ができたかも一言添える。
+  まとめた下書きを summary に書き、「/weekly でこの下書きをもとに週報を保存して」と頼む ask を1つ出す。数字や実績は記録にあるものだけ。推測で足さない。

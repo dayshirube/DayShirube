@@ -275,7 +275,8 @@ class Bots:
                 return []
             st = self._state(now.date())
             cur = now.hour * 60 + now.minute
-            for b in self.list():
+            # まとめ役は最後に回す: ほかの bot の時刻が来ている間は待つ（今朝の結果がそろってから会議を開く）
+            for b in sorted(self.list(), key=lambda x: x.get("kind") == "chair"):
                 if not b["enabled"] or b.get("error"):
                     continue
                 for s in self.slots(b, now.date()):
