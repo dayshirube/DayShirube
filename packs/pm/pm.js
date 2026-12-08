@@ -379,6 +379,13 @@ function pmLinkify(root) {
 new MutationObserver(() => document.querySelectorAll("#drawerBody .md-body:not([data-pm-linked])").forEach(pmLinkify))
   .observe(document.getElementById("drawerBody"), { childList: true, subtree: true });
 
+// 資料の課題の番号は、本体が先に札（chat-inline.js）にする。資料の中では、札を押してもタスクではなく課題（出てくる Wiki 付き）を開く
+document.getElementById("drawerBody").addEventListener("click", (e) => {
+  const chip = e.target.closest(".md-body .chat-task[data-task]");
+  if (!chip) return;
+  e.preventDefault(); e.stopPropagation(); openPm(chip.dataset.task);
+});
+
 // タスクの詳細から、プロジェクト管理の項目を見る・開く
 packSlotAdd("task.detail", (t) => (t.assignee || t.start || t.milestone || t.category || pmDependencyIds(t).length)
   ? `<div class="d-sec"><h4>${tr("プロジェクト")}</h4><p class="sub">${[t.assignee && tr("担当 {0}", { 0: esc(t.assignee) }), t.start && tr("開始 {0}", { 0: esc(t.start) }), t.milestone && "◆ " + esc(t.milestone), t.category && esc(t.category)].filter(Boolean).join("・")}</p><button class="btn sm" data-pm-open="${esc(t.id)}">${tr("プロジェクトで開く")}</button></div>` : "");

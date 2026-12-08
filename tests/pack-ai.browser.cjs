@@ -52,6 +52,14 @@ async function waitForServer(origin, server) {
     page.on("pageerror", e => errors.push(e.stack || e.message));
     page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
 
+    let sent = 0;
+    // チャットを開くと Claude の使用量を取り直す。試験用の HOME の claude はログインしていないので、空の結果を返す
+    await page.route("**/api/chat", (route) => {
+      const body = route.request().postDataJSON?.();
+      if (body?.action === "limits") return route.fulfill({json: {limits: null}});
+      if (body?.message) sent++;
+      return route.continue();
+    });
     await page.goto(origin + "/#/today");
     const btn = page.locator("#packAiBtn");
     await page.getByRole("button", {name: "「今日」について AI と話す"}).waitFor();
@@ -67,14 +75,6 @@ async function waitForServer(origin, server) {
     assert.match(await btn.getAttribute("aria-label"), /勤怠.*AI と話す/);
     assert.equal((await btn.textContent()).trim(), "");
     assert.equal(await btn.locator("svg").count(), 1);
-    let sent = 0;
-    // チャットを開くと Claude の使用量を取り直す。試験用の HOME の claude はログインしていないので、空の結果を返す
-    await page.route("**/api/chat", (route) => {
-      const body = route.request().postDataJSON?.();
-      if (body?.action === "limits") return route.fulfill({json: {limits: null}});
-      if (body?.message) sent++;
-      return route.continue();
-    });
     if (process.env.SHOT) await page.screenshot({path: process.env.SHOT});
     await btn.click();
     await page.waitForFunction(() => location.hash === "#/chat");

@@ -73,7 +73,7 @@ async function checkWiki(page, origin, wiki) {
   await list.getByRole("button", { name: /公開の手順/ }).waitFor();
   await design.click();
   const drawer = page.locator("#drawer.open");
-  const links = drawer.locator(".md-body a.pm-tlink");
+  const links = drawer.locator(".md-body [data-task]");   // 資料の課題の番号は本体が押せる形にする（chat-inline.js）
   await links.last().waitFor();
   assert.deepEqual(await links.allTextContents(), ["REL-1", "REL-2"]);
   await links.filter({ hasText: "REL-2" }).click();
