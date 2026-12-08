@@ -1,7 +1,8 @@
 # 本体のコードの分け方
 
 > 対象: 本体 1.1.0 以降
-> 最終更新: 2026-12-07
+> 最終更新: 2026-12-09
+> 変更履歴: 2026-12-09 スマホのメモ参照・パックの下タブのテストも一時ワークスペースで動くようにした
 > 変更履歴: 2026-12-06 Windows・WSL・Linux デスクトップの通知部品を追記
 > 変更履歴: 2026-12-06 Windows インストーラー・更新確認・サーバー終了管理を追加
 > 変更履歴: 2026-12-06 Windows 単体版の WebView2 ランチャーを追加
@@ -189,10 +190,14 @@ node tests/mobile-tasks.browser.cjs "$playwright_core" - http://127.0.0.1:8766
 
 実行ファイルの引数は省略できます。URL など後ろの引数を指定するときは、実行ファイルの位置に `-` を置くと既定が使われます。上の例ではブラウザを一時ディレクトリに入れます。別のシェルからテストを実行するときも同じ `PLAYWRIGHT_BROWSERS_PATH` を指定してください。
 
-プロジェクト管理・Wiki、チーム運営、家計簿のテストは、それぞれ一時ワークスペースに試験データを作り、空いているポートで試験サーバーを起動します。試験中は実際の AI セッションの履歴を読み込まず、コード変更による自動再起動も止めます。チーム運営と家計簿は、試験に使うパックのフォルダを指定します。
+プロジェクト管理・Wiki、チーム運営、家計簿、スマホのメモ参照・パックの下タブのテストは、それぞれ一時ワークスペースに試験データを作り、空いているポートで試験サーバーを起動します。試験中は実際の AI セッションの履歴を読み込まず、コード変更による自動再起動も止めます。チーム運営と家計簿は、試験に使うパックのフォルダを指定します。
 
 ```bash
 node tests/pm-dependencies.browser.cjs "$playwright_core"
 node tests/team-ops.browser.cjs "$playwright_core" - /path/to/packs/team-ops
 node tests/money-book.browser.cjs "$playwright_core" - /path/to/packs/money-book
+node tests/mobile-memo-refs.browser.cjs "$playwright_core"
+node tests/mobile-pack-tabs.browser.cjs "$playwright_core" - /path/to/packs/career
 ```
+
+スマホのテストの一時ワークスペースは `tests/mobile-fixture.cjs` が作ります（パックの `data/` は写しません）。

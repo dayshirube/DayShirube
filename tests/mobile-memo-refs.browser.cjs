@@ -1,11 +1,15 @@
 // スマホのメモ（js/mobile/memo.js）: テンプレート・@メンバー・タスクの印と追加・コメント・版の履歴・AI にレビュー
-// people.yaml に「田中さん」（別名 Tanaka）と大枠 misc（MISC-）がある試験用ワークスペースのサーバーで:
 //   node tests/mobile-memo-refs.browser.cjs <playwright-core> [chromium|-] [URL]
+// URL を省くと、「田中さん」（別名 Tanaka）と大枠 misc（MISC-）がある使い捨てのワークスペースを作って試す。
+// URL を渡すときは、そのサーバーのワークスペースに同じデータを用意しておく。
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
+const startFixture = require('./mobile-fixture.cjs');
 
+let fixture;
 (async () => {
-  const base = process.argv[4] || 'http://127.0.0.1:8979';
+  if (!process.argv[4]) fixture = await startFixture({ people: [{ name: '田中さん', aliases: ['Tanaka'], team: '開発', relation: '同僚', circles: ['work'] }] });
+  const base = process.argv[4] || fixture.origin;
   const browser = await launchChromium();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   page.setDefaultTimeout(10000);
@@ -133,4 +137,5 @@ const launchChromium = require('./browser-launch.cjs');
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('ok: mobile-memo-refs');
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error(e); process.exitCode = 1; })
+  .finally(async () => { await fixture?.close(); process.exit(); });

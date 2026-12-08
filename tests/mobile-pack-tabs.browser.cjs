@@ -1,12 +1,17 @@
+// node tests/mobile-pack-tabs.browser.cjs <playwright-core> - <career パックのフォルダ>
+//   career パックを入れた使い捨てのワークスペースを作って試す（パックの data/ は写さない）。
 // node tests/mobile-pack-tabs.browser.cjs <playwright-core> - <試験用 m.html のURL> [試験端末の Cookie 値を入れたファイル]
-// 試験ワークスペースで career パックを有効にして実行する。
+//   既存のサーバーで試す。そのワークスペースで career パックを有効にしておく。
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const launch = require("./browser-launch.cjs");
+const startFixture = require("./mobile-fixture.cjs");
 
 async function run() {
-  const url = new URL(process.argv[4]);
-  const browser = await launch();
+  if (!process.argv[4]) throw Error("career パックのフォルダか、試験用 m.html の URL を渡してください");
+  const fixture = /^https?:/.test(process.argv[4]) ? null : await startFixture({ packs: { career: process.argv[4] } });
+  const url = new URL(fixture ? fixture.origin + "/m.html" : process.argv[4]);
+  const browser = await launch().catch(async (error) => { await fixture?.close(); throw error; });
   try {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
@@ -97,6 +102,7 @@ async function run() {
     console.log(`ok mobile pack tabs and touch drag (${score})`);
   } finally {
     await browser.close();
+    await fixture?.close();
   }
 }
 
