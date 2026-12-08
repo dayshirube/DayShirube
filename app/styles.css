@@ -510,6 +510,7 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  svg, svg * { transition-duration: 0s !important; }   /* 図（Mermaid）は描いた直後に大きさを測るため、途中の値を測って図が極端に大きくなる。図の中は動きを止める */
   .bg-orbs span { animation: none; }
 }
 

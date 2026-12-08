@@ -516,6 +516,7 @@ body:has(.m-chat-bar) .m-toast { bottom: calc(var(--bottom) + 80px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  svg, svg * { transition-duration: 0s !important; }   /* 図（Mermaid）は描いた直後に大きさを測るため、途中の値を測って図が極端に大きくなる。図の中は動きを止める */
 }
 .m-sheet-head .m-icon + b { flex: 1; min-width: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

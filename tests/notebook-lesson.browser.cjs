@@ -208,6 +208,14 @@ async function run() {
     await page.waitForFunction(() => document.querySelector(".pb-steps").classList.contains("playing"));
     // Mermaid が図になる
     await root.locator(".nbl-md .mermaid svg").waitFor({ timeout: 20000 });
+    // 「視差効果を減らす」でも図の大きさを正しく測る（全体の transition-duration: .01ms で、測る途中の値を拾って極端に大きくなっていた）
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const reducedWidth = await page.evaluate(async () => {
+      const d = document.createElement("div"); d.className = "mermaid"; d.dataset.src = document.querySelector(".nbl-md .mermaid").dataset.src; document.body.appendChild(d);
+      try { await mermaidDraw(window.mermaid, [d]); return +d.querySelector("svg").getAttribute("viewBox").split(" ")[2]; } finally { d.remove(); }
+    });
+    assert.ok(reducedWidth > 0 && reducedWidth < 600, `動きを減らす設定でも図が等倍で描ける（幅 ${reducedWidth}）`);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     // 試算: つまみを動かすと式の結果が変わる
     const calc = root.locator(".pb-calc"), result = () => calc.locator("[data-r='0']").textContent();
     assert.equal(await result(), "8万円");

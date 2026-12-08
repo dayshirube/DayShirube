@@ -10,4 +10,4 @@ scripts: [notebook.js, lesson.js]   # 画面（本体と同じ名前空間で読
 styles: [notebook.css, lesson.css]   # 見た目（/packs.css にまとめて、本体の CSS の後に読む）
 # server.py（サーバーの処理）・rules.md（AI へのルール）・skills/（スキル）はフォルダにあれば使う
 talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
-  - {say: "Azure の仮想ネットワークがよく分からない", then: "科目の地図のどこにあるかを先に示してから1対1で教え、学んだことを章に残します。翌日から間をあけて復習に出ます"}
+  - {say: "Azure の仮想ネットワークがよく分からない", then: "科目の地図のどこにあるかを先に示してから1対1で教え、学んだことを章に残します。翌日から間をあけて復習に出ます", shot: docs/talk-lesson.webp}

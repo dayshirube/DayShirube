@@ -90,4 +90,5 @@ Object.assign(UI_MESSAGES_EN, {
   "入れたあと": "After adding",
   "初めて開くと AI が使い始めを案内": "AI walks you through it the first time you open it",
   "話すとこうなる": "Just say it",
+  "続きを読む": "Read more",
 });

@@ -703,9 +703,22 @@ function openPackDoc(card, parentButton = null, from = null) {
   const band = $("#drawerBody .pk-doc-band");
   const tone = band && getComputedStyle(band.querySelector(".pk-icon")).getPropertyValue("--pk-icon-fill").trim();
   if (tone) for (const el of [band, $("#drawerBody .pk-talk")]) el?.style.setProperty("--pk-tone", tone);
+  packDocLeadClamp(band?.querySelector(".pk-doc-lead"));
   const body = $("#drawerBody .pk-doc:not(.pk-doc-spec)");
   if (body) packDocDropLead(body, packDisplayDescription(p));
   if (kind !== "catalog" && kind !== "ext" && body) packDocMedia(body, p.id);
+}
+
+// スマホでは説明を3行で切り（pack-store.css）、切れたときだけ「続きを読む」で全文を出す
+function packDocLeadClamp(lead) {
+  if (!lead) return;
+  requestAnimationFrame(() => {
+    if (!lead.isConnected || lead.scrollHeight <= lead.clientHeight + 2) return;
+    const more = document.createElement("button");
+    more.type = "button"; more.className = "pk-doc-lead-more"; more.textContent = tr("続きを読む");
+    more.addEventListener("click", () => { lead.classList.add("is-open"); more.remove(); });
+    lead.after(more);
+  });
 }
 
 // 説明の中の画像・図。README からの相対パスを /pack-doc/<id>/ で読む（tools/packs.py の doc_file）
