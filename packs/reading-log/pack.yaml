@@ -26,3 +26,6 @@ permissions: [records, network]
 network: [https://openlibrary.org, https://covers.openlibrary.org, https://api.openbd.jp, https://cover.openbd.jp]
 scripts: [reading-ui.js, timer.js, activity.js, library.js, afterword.js, reception.js, editor.js, dashboard.js]
 styles: [reading.css, activity.css, library.css, editor.css, afterword.css, reception.css, habit.css]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "『センス・オブ・ワンダー』を本棚に入れて", then: "書名で候補を探して著者・出版社を見せ、選んだ本を積読に入れます", shot: docs/search.webp}
+  - {say: "今日は80ページまで読んだ。「静かな章だった」と残して", then: "読んだ日・到達ページ・本人の言葉を記録します。読書の机のしおりと、今週の読書日数に反映されます", shot: docs/desk.webp}

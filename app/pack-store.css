@@ -363,6 +363,128 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .pk-facts dd { margin: 3px 0 0; font-size: calc(15px * var(--fs, 1)); font-weight: 750; }
 #drawer .pk-rows .pk-card.pk-row { padding-inline: 2px; }
 
+/* 説明の頭: 一覧のカードと同じ色の面（--pk-tone はアイコンの色を JS が渡す）に、名前と画面写真のギャラリー */
+.pk-doc-band {
+  --pk-tone: var(--accent);
+  position: relative; margin: -28px -28px 22px; padding: 30px 28px 26px; color: #fff; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--pk-tone) 60%, #fff 25%) 0%, transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--pk-tone) 88%, #fff 6%), color-mix(in srgb, var(--pk-tone) 78%, #000));
+}
+.pk-doc-band .pk-doc-hero { margin: 0; padding-inline-end: 40px; }
+.pk-doc-band .pk-doc-hero > .pk-icon { width: 96px; height: 96px; border-radius: 24px; box-shadow: inset 0 0 0 1px #ffffff55, 0 18px 36px -18px #000a; }
+.pk-doc-band .pk-doc-hero > .pk-icon svg { width: 46px; height: 46px; }
+.pk-doc-label { margin: 2px 0 2px; font-size: calc(12px * var(--fs, 1)); font-weight: 700; letter-spacing: .05em; opacity: .85; }
+.pk-doc-band .pk-doc-hero .d-title { margin-top: 0; color: #fff; font-size: clamp(26px, 3vw, 34px); line-height: 1.15; }
+.pk-doc-band .pk-doc-lead { color: #ffffffe0; max-width: 46em; font-size: calc(14.5px * var(--fs, 1)); }
+.pk-doc-band .pk-developer, .pk-doc-band .pk-dev-name, .pk-doc-band .pk-dev-name:hover { color: #ffffffd8; }
+.pk-doc-band .pk-origin { color: #fff; border-color: #ffffff70; background: #ffffff1f; }
+.pk-doc-band .developer-avatar { border-color: #ffffff70; }
+.pk-doc-band .pk-doc-actions .pk-action.pk-get, .pk-doc-band .pk-doc-actions .pk-action.primary {
+  color: color-mix(in srgb, var(--pk-tone) 82%, #000); background: #fff; border-color: transparent; box-shadow: 0 10px 22px -14px #000;
+}
+.pk-doc-band .pk-doc-actions .pk-action.pk-get:hover { background: #ffffffe0; }
+.pk-doc-band .pk-doc-actions { color: #fff; }
+.pk-doc-band .pk-doc-actions :is(.sub, label, span:not(.pk-icon *)) { color: #ffffffe6; }
+.pk-doc-band .pk-doc-actions .pk-status { color: #fff; background: #ffffff26; box-shadow: inset 0 0 0 1px #ffffff55; }
+.pk-doc-band .pk-doc-actions :is(.icon-btn, summary) { color: #fff; background: #ffffff22; border-color: #ffffff50; }
+.pk-doc-band :is(.pk-lineage-badge, .pk-badge) { color: #fff; }
+
+.pk-doc-gallery {
+  display: flex; gap: 16px; margin: 24px -28px -6px; padding: 4px 28px 18px; overflow-x: auto;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 28px; scrollbar-width: thin; scrollbar-color: #ffffff60 transparent;
+}
+.pk-doc-gallery:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.pk-doc-shot { flex: none; margin: 0; scroll-snap-align: start; }
+.pk-doc-shot img {
+  display: block; height: clamp(220px, 38vh, 340px); width: auto; max-width: min(640px, 78vw); object-fit: cover; object-position: top left;
+  border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px #ffffff40, 0 26px 50px -26px #000c;
+}
+.pk-doc-gallery.is-one { overflow: visible; }
+.pk-doc-gallery.is-one .pk-doc-shot { width: 100%; }
+.pk-doc-gallery.is-one .pk-doc-shot img { width: 100%; max-width: none; height: auto; max-height: 420px; }
+
+/* 帯の方眼の光（一覧の写真の面と同じ） */
+.pk-doc-band::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .3;
+  background: linear-gradient(#ffffff40 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, #ffffff40 1px, transparent 1px) 0 0 / 24px 24px;
+  mask-image: radial-gradient(ellipse at 85% 20%, #000, transparent 65%);
+}
+.pk-doc-band > * { position: relative; }
+/* 写真の無いもの: 右に大きいアイコンと輪 */
+.pk-doc-band.is-plain { padding-bottom: 28px; }
+.pk-doc-band.is-plain .pk-doc-hero { padding-inline-end: 240px; min-height: 160px; align-items: center; }
+.pk-doc-band.is-plain .pk-doc-hero > .pk-icon { display: none; }   /* 右の大きい絵と重ねない */
+.pk-doc-art { position: absolute !important; top: 26px; inset-inline-end: 54px; width: 180px; height: 180px; display: grid; place-items: center; pointer-events: none; }
+.pk-doc-art i { position: absolute; inset: 0; border-radius: 50%; border: 1px solid #ffffff38; }
+.pk-doc-art i + i { inset: -34px; border-color: #ffffff20; }
+.pk-doc-art .pk-icon {
+  width: 116px; height: 116px; border-radius: 32px; transform: rotate(-8deg);
+  background: linear-gradient(150deg, #ffffff55, #ffffff14); box-shadow: inset 0 0 0 1px #ffffff80, 0 26px 50px -18px #0a1030b0;
+  backdrop-filter: blur(6px);
+}
+.pk-doc-art .pk-icon svg { width: 56px; height: 56px; stroke-width: 1.3; }
+.pk-doc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; }
+.pk-doc-tiles li {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
+  background: #ffffff1f; box-shadow: inset 0 0 0 1px #ffffff3a; backdrop-filter: blur(4px);
+}
+.pk-doc-tiles svg { flex: none; width: 18px; height: 18px; margin-top: 2px; opacity: .9; }
+.pk-doc-tiles div { display: grid; gap: 2px; min-width: 0; }
+.pk-doc-tiles span { font-size: calc(11.5px * var(--fs, 1)); font-weight: 650; opacity: .8; }
+.pk-doc-tiles b { font-size: calc(13.5px * var(--fs, 1)); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+
+.pk-status.is-conflict { color: var(--ink-2); background: color-mix(in srgb, var(--critical, #c2410c) 10%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--critical, #c2410c) 28%, transparent); }
+.pk-doc-band .pk-doc-actions .pk-status.is-conflict { display: none; }   /* 説明の中では下の案内で伝える */
+.pk-doc-conflict {
+  display: flex; align-items: flex-start; gap: 10px; max-width: 46em; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px;
+  font-size: calc(13px * var(--fs, 1)); line-height: 1.6; color: #fff; background: #0000002e; box-shadow: inset 0 0 0 1px #ffffff40;
+}
+.pk-doc-conflict > svg { flex: none; width: 17px; height: 17px; margin-top: 3px; }
+.pk-doc-conflict a { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: 6px; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.pk-doc-conflict a svg { width: 13px; height: 13px; }
+
+/* 話すとこうなる: 左にチャットの一往復、右に変わった画面 */
+.pk-talk { margin: 4px 0 26px; }
+.pk-talk-h { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: calc(18px * var(--fs, 1)); letter-spacing: -.02em; }
+.pk-talk-h svg { width: 19px; height: 19px; color: var(--pk-tone, var(--accent)); }
+.pk-talk-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pk-talk-item {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: center; padding: 16px; border-radius: 18px;
+  background: color-mix(in srgb, var(--pk-tone, var(--accent)) 6%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pk-tone, var(--accent)) 16%, var(--line));
+}
+.pk-talk-item.has-shot { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.pk-talk-chat { display: grid; gap: 10px; min-width: 0; }
+.pk-talk-chat p { position: relative; margin: 0; padding: 10px 14px; border-radius: 16px; font-size: calc(14px * var(--fs, 1)); line-height: 1.6; overflow-wrap: anywhere; }
+.pk-talk-who { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .04em; opacity: .75; }
+.pk-talk-who svg { width: 12px; height: 12px; }
+.pk-talk-say {
+  justify-self: end; max-width: 92%; border-end-end-radius: 6px; color: #fff; font-weight: 650;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--pk-tone, var(--accent)) 88%, #fff 8%), color-mix(in srgb, var(--pk-tone, var(--accent)) 85%, #000));
+}
+.pk-talk-then { justify-self: start; max-width: 96%; border-end-start-radius: 6px; color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.pk-talk-shot { margin: 0; min-width: 0; }
+.pk-talk-shot img {
+  display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border-radius: 12px;
+  background: var(--surface); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer.open .pk-talk-say { animation: pk-talk-in .45s var(--pk-ease, ease) both; }
+  .drawer.open .pk-talk-then { animation: pk-talk-in .45s var(--pk-ease, ease) .35s both; }
+  .drawer.open .pk-talk-item:nth-child(2) :is(.pk-talk-say, .pk-talk-then) { animation-delay: .5s, .85s; }
+  .drawer.open .pk-talk-item:nth-child(2) .pk-talk-then { animation-delay: .85s; }
+  .drawer.open .pk-talk-item:nth-child(3) .pk-talk-say { animation-delay: 1s; }
+  .drawer.open .pk-talk-item:nth-child(3) .pk-talk-then { animation-delay: 1.35s; }
+}
+@keyframes pk-talk-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+/* 種類・版・権限など作る人向けの情報は、一番下に畳む */
+.pk-doc-more { margin-top: 26px; border-top: 1px solid var(--line); }
+.pk-doc-more > summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 14px 2px 4px; cursor: pointer; font-size: calc(13.5px * var(--fs, 1)); }
+.pk-doc-more > summary span { color: var(--ink-3, var(--ink-2)); font-size: calc(12px * var(--fs, 1)); }
+.pk-doc-more[open] > summary { margin-bottom: 12px; }
+.pk-doc-more .pk-facts { margin-bottom: 12px; }
+
 @media (max-width: 620px) {
   .pk-rows.is-grid { grid-template-columns: minmax(0, 1fr); }
   .pk-row > .pk-icon { width: 50px; height: 50px; border-radius: 13px; }
@@ -370,6 +492,19 @@ button.developer-avatar { padding:0; cursor:zoom-in }
   .pk-doc-hero > .pk-icon { width: 76px; height: 76px; border-radius: 19px; }
   .pk-doc-hero > .pk-icon svg { width: 38px; height: 38px; }
   .pk-doc-hero .d-title { font-size: calc(21px * var(--fs, 1)); }
+  .pk-doc-band { margin: -28px -28px 18px; padding: 24px 20px 20px; }
+  .pk-doc-band .pk-doc-hero { flex-direction: column; gap: 12px; padding-inline-end: 0; }
+  .pk-doc-band .pk-doc-hero > .pk-icon { width: 56px; height: 56px; border-radius: 15px; }
+  .pk-doc-band .pk-doc-hero > .pk-icon svg { width: 28px; height: 28px; }
+  .pk-doc-band.is-plain .pk-doc-hero { padding-inline-end: 0; min-height: 0; }
+  .pk-doc-art { top: 64px; inset-inline-end: 18px; width: 110px; height: 110px; }
+  .pk-doc-band.is-plain .pk-doc-hero { padding-top: 150px; }
+  .pk-doc-art .pk-icon { width: 76px; height: 76px; border-radius: 22px; }
+  .pk-doc-art .pk-icon svg { width: 36px; height: 36px; }
+  .pk-doc-tiles { grid-template-columns: minmax(0, 1fr); }
+  .pk-talk-item.has-shot { grid-template-columns: minmax(0, 1fr); }
+  .pk-doc-gallery { margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; }
+  .pk-doc-shot img { height: 220px; max-width: 82vw; }
   .pk-art.is-set .pk-icon { width: 44px; height: 44px; border-radius: 12px; }
   .pk-art.is-set .pk-icon svg { width: 22px; height: 22px; }
   .pk-art.is-set { gap: 6px; }

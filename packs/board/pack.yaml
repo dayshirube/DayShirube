@@ -8,3 +8,5 @@ version: 1
 icon: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z"
 routes: [board, projects]
 customize: {name: true, description: true}
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "Web サイトのリニューアルに「お問い合わせフォームを直す」を足して。期限は金曜", then: "大枠に期限つきのタスクを足します。ボードの「未着手」の列に、次の一手と一緒に並びます", shot: docs/talk-add.webp}

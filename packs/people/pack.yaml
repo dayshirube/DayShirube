@@ -9,3 +9,5 @@ icon: "M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M
 routes: [people]
 customize: {name: true, description: true}
 skills: [draft]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "田中さんに資料の催促の文面を作って", then: "相手との関係や拠点に合わせた言い方で、催促の文面をチャットに出します。送るのは本人です"}

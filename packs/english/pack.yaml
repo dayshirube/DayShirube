@@ -9,3 +9,6 @@ customize: {name: true, description: true}
 permissions: [records]
 scripts: [english-ui.js, practice.js, talk.js, phrases.js, videos.js, english.js]
 styles: [english.css]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "今週の動画を探して", then: "レベルと興味に合わせて、字幕のある動画を3本（仕事に効く・雑談の話題・気楽な1本）選び、「動画」に並べます", shot: docs/videos.webp}
+  - {say: "この動画を見た（URL を貼る）", then: "字幕から要約と表現を3〜5個作り、要約は「見た動画」に、表現は表現帳に入れます（翌日から復習）。字幕を読めないときは貼り付けを頼みます", shot: docs/talk-note.webp}

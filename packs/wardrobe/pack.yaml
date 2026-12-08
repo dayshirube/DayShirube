@@ -9,3 +9,6 @@ customize: {name: true, description: true}
 permissions: [records]
 scripts: [data.js, samples.js, skin.js, materials.js, profile.js, geometry.js, mesh.js, fitting.js, catalog.js, catalog-editor.js, lookbook.js, wardrobe.js]
 styles: [wardrobe.css, catalog.css, fitting.css]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "週末の食事会に何を着ればいい？", then: "手持ちの服から組み合わせを2〜3案、トップス・ボトムス・アウター・靴の表で出します。気に入った案はコーデとして残せます", shot: docs/studio.webp}
+  - {say: "昨日、紺のカーディガンを買った", then: "手持ちの服として種類・色・購入日を記録し、クローゼットに並べます", shot: docs/closet.webp}

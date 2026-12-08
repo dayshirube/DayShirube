@@ -312,6 +312,8 @@ screens:
   - {route: hello, title: あいさつ, file: index.html, group: record, key: k}   # サイドバーの「記録」の最後に出し、k で開く
 cards:                        # 今日の画面に出す小さな欄（枠の中の HTML。窓口は screens と同じ）
   - {slot: today.personal.side, title: あいさつ, file: card.html, height: 150}   # slot: today.side・today.personal・today.personal.side。height: 60〜480
+talk:                         # 説明の「話すとこうなる」（3つまで）。say: チャットでの一言 / then: AI がすること / shot: 結果の画面（パックのフォルダの png・jpg・webp・gif。任意）
+  - {say: "今週の動画を探して", then: "字幕のある動画を3本選び、「動画」に並べます", shot: docs/videos.webp}
 permissions: [tasks]          # tasks: タスクと大枠を読む / network: 通信（network: に宛先）
 network: [https://api.example.com]
 ```

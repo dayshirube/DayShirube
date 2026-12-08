@@ -9,3 +9,6 @@ icon: "M5 4h10l4 4v12H5zM8 11h8M8 15h5M14 4v4h5"
 routes: [memo, minutes]
 customize: {name: true, description: true}
 skills: [memo, meeting]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "さっきの会議メモをまとめて", then: "決定事項・ToDo・待ちに整えた議事録を大枠の作業フォルダに保存し、ToDo をタスクに反映します", shot: docs/talk-minutes.webp}
+  - {say: "次の定例の準備して", then: "タスクと記録から、報告すること・聞くこと・決めたいこと・催促することを1枚にまとめ、会議の日の計画のメモに残します"}

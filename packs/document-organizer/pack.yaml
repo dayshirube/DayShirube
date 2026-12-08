@@ -8,3 +8,6 @@ routes: [document-organizer]
 customize: {name: true, description: true}
 scripts: [trees.js, editorial.js, organizer.js]
 styles: [organizer.css]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "この資料の重複と矛盾を見て", then: "資料を最後まで読み、重複・矛盾・事実の誤りを原文と改善案の組で「資料の改善」に登録します。採用するかは画面で決めます", shot: docs/editorial.png}
+  - {say: "画面で選んだファイルの置き場所を考えて", then: "README や使われ方から行き先を考え、現在と整理後のフォルダを並べた案を出します。移すかは画面で決めます", shot: docs/layout.png}

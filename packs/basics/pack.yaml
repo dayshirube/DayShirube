@@ -8,3 +8,6 @@ version: 3
 icon: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z"
 features: [board, people, memo, retro]
 customize: {name: true, description: true}
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "次の定例の準備して", then: "タスクと記録から、報告すること・聞くこと・決めたいこと・催促することを1枚にまとめ、会議の日の計画のメモに残します"}
+  - {say: "今週のふりかえり", then: "1週間の完了・進行中・待ち・時間をまとめ、前回の Try を確かめてから Keep・Problem・Try で週報に残します", shot: docs/talk-weekly.webp}

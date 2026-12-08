@@ -9,3 +9,5 @@ icon: "M4 20V10M10 20V4M16 20v-7M22 20H2"
 routes: [retro]
 customize: {name: true, description: true}
 skills: [weekly]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "今週のふりかえり", then: "1週間の完了・進行中・待ち・時間をまとめ、前回の Try を確かめてから Keep・Problem・Try で週報に残します", shot: docs/talk-weekly.webp}

@@ -11,3 +11,6 @@ scripts: [destinations.js, travel-model.js, rates.js, places.js, flow.js, prep.j
 styles: [travel.css, rates.css, photos.css, maps.css, places.css, album.css, library.css, prep.css, flow.css, costs.css]
 permissions: [records, network]
 network: [https://api.frankfurter.dev, https://tile.openstreetmap.org]
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "行き先の候補を探して。3月に5日、街歩きと美術館が好き", then: "希望に合う行き先を3つほど調べ、写真・理由・旅費の目安・出典つきの候補として「旅先を探す」に並べます", shot: docs/overview.jpg}
+  - {say: "リスボンの旅を、車を使わず静かな街を歩く旅程にして", then: "保存した旅を開いて日ごとの予定を組み直し、徒歩の移動時間と地図の訪問順に反映します", shot: docs/plan.jpg}

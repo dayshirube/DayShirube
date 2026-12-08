@@ -219,7 +219,7 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
                     "cards": [] if privileged else _cards(d, m.get("cards")),
                     "network": [] if official else [str(x) for x in (m.get("network") or []) if URL_RE.match(str(x))],
                     "ai_text": "" if official else _ai_text(d),
-                    "readme": _readme(d),
+                    "readme": _readme(d), "talk": _talk(d, m.get("talk")),
                     "history": pack_lineage.history(d), "sharing": pack_lineage.sharing(m, official or pack_lineage.official_catalog(m)),
                     "swatch": [str(x) for x in (m.get("swatch") or []) if re.fullmatch(r"#[0-9a-fA-F]{6}", str(x))][:4],
                     "harness": (d / "harness.yaml").is_file(), "dir": str(d),
@@ -391,6 +391,30 @@ def _screens(d: Path, v) -> list[dict]:
 
 
 CARD_SLOTS = {"today.side", "today.personal", "today.personal.side"}   # 枠のパックが欄を出せる場所（docs/packs.md）
+
+
+TALK_SHOT_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+def _talk(d: Path, v) -> list[dict]:
+    """「話すとこうなる」の例（pack.yaml の talk）。チャットでの一言（say）と、その結果（then）、結果の画面写真（shot・任意）。3つまで"""
+    out = []
+    for x in v if isinstance(v, list) else []:
+        if not isinstance(x, dict):
+            continue
+        say, then = str(x.get("say") or "").strip()[:80], str(x.get("then") or "").strip()[:140]
+        if not say or not then:
+            continue
+        shot = str(x.get("shot") or "").strip()
+        if shot:
+            f = (d / shot).resolve()
+            ok = (shot.lower().endswith(TALK_SHOT_EXT) and d.resolve() in f.parents and f.is_file()
+                  and not any(p.startswith(".") for p in f.relative_to(d.resolve()).parts))
+            shot = shot if ok else ""
+        out.append({"say": say, "then": then, "shot": shot})
+        if len(out) >= 3:
+            break
+    return out
 
 
 def _cards(d: Path, v) -> list[dict]:

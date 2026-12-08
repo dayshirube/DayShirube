@@ -560,7 +560,8 @@ function packDocItem(kind, id, catalogUrl) {
   return (D.packs || []).find((x) => x.id === id) || (D.pack_shelf || []).find((x) => x.id === id);
 }
 
-function packDocMarkdown(p, kind) {
+// 作る人向けの中身の表（説明の一番下の「詳しい情報」に入れる）
+function packDocSpecMarkdown(p, kind) {
   const cell = (v) => String(v).replace(/\|/g, "\\|").replace(/\n/g, " ");
   const screens = p.screens?.length ? p.screens.map((x) => x.title || x.route) : (p.routes || []);
   const rows = [
@@ -570,10 +571,74 @@ function packDocMarkdown(p, kind) {
     [tr("動くもの"), (p.runs || []).join("・")],
     [tr("出どころ"), !p.official && p.source],
   ].filter(([, v]) => v);
-  const table = `| ${tr("項目")} | ${tr("中身")} |\n|---|---|\n` + rows.map(([k, v]) => `| ${cell(k)} | ${cell(v)} |`).join("\n");
-  let body = (p.readme || "").replace(/^#\s+[^\n]*\n+/, "");   // 先頭の見出しは題と重なるので省く
-  if (!body) body = p.description || "";
-  return body + `\n\n## ${tr("このパックの中身")}\n\n` + table;
+  return `| ${tr("項目")} | ${tr("中身")} |\n|---|---|\n` + rows.map(([k, v]) => `| ${cell(k)} | ${cell(v)} |`).join("\n");
+}
+
+// README の本文。先頭の見出しは題と重なるので省く。写真のギャラリーに出した画像も本文から外す
+function packDocMarkdown(p, galleryRels = []) {
+  const body = (p.readme || "").replace(/^#\s+[^\n]*\n+/, "");
+  if (!galleryRels.length) return body;
+  return body.replace(PACK_SHOT_RE, (m, _alt, src) => (galleryRels.includes(src) ? "" : m));
+}
+
+// 本文の最初の段落が、題の下の一言と同じ話なら省く（同じ文を2回読ませない）
+function packDocDropLead(body, lead) {
+  const norm = (t) => String(t || "").replace(/[\s。、．，,.・「」『』（）()！!？?]/g, "");
+  const first = body.firstElementChild;
+  if (first?.tagName !== "P") return;
+  const a = norm(first.textContent), b = norm(lead);
+  if (!a || !b) return;
+  if (a === b || (a.length > 12 && b.includes(a)) || (b.length > 12 && a.includes(b))) first.remove();
+}
+
+const packDocSrc = (id, rel) => `/pack-doc/${encodeURIComponent(id)}/${rel.split("/").map(encodeURIComponent).join("/")}`;
+
+// 話すとこうなる（pack.yaml の talk）: チャットでの一言 → AI がすること → 変わった画面
+function packDocTalkHtml(p, talk) {
+  if (!talk.length) return "";
+  return `<section class="pk-talk" aria-label="${esc(tr("話すとこうなる"))}">
+    <h2 class="pk-talk-h">${I.chat}${tr("話すとこうなる")}</h2>
+    <ol class="pk-talk-list">${talk.map((t) => `<li class="pk-talk-item${t.shot ? " has-shot" : ""}">
+      <div class="pk-talk-chat">
+        <p class="pk-talk-say"><span class="pk-talk-who">${tr("あなた")}</span>${esc(t.say)}</p>
+        <p class="pk-talk-then"><span class="pk-talk-who">${I.spark}AI</span>${esc(t.then)}</p>
+      </div>
+      ${t.shot ? `<figure class="pk-talk-shot"><img src="${esc(packDocSrc(p.id, t.shot))}" alt="" loading="lazy" decoding="async"></figure>` : ""}
+    </li>`).join("")}</ol>
+  </section>`;
+}
+
+// みんなのパックと同じ ID のパックが手元にあるとき: 何が起きているかと、追加する方法
+function packDocConflictHtml(p) {
+  const mine = (D.packs || []).find((x) => x.id === p.id);
+  const name = mine ? packDisplayName(mine) : p.id;
+  return `<p class="pk-doc-conflict">${I.alert}<span>${esc(tr("手元の「{0}」と同じ ID（{1}）のため、このままでは追加できません。こちらを使うときは、マイパックの「…」→「外す」で手元のものを外してから追加してください。", { 0: name, 1: p.id }))}
+    <a href="${PACK_MANAGE_URL}">${tr("マイパックを開く")}${I.right}</a></span></p>`;
+}
+
+// 写真の無いパック: 色の面の右に大きいアイコンの絵、下に「入っているもの」をガラスの札で並べる
+function packDocPlainHtml(p, kind, iconId) {
+  const screens = p.screens?.length ? p.screens.map((x) => x.title || x.route) : (p.routes || []);
+  const feats = packIsSet(p) ? (p.features || []).map((id) => packDisplayName(D.packs.find((x) => x.id === id) || { name: id })) : [];
+  const tile = (icon, label, value) => `<li>${icon}<div><span>${esc(label)}</span><b>${esc(value)}</b></div></li>`;
+  const tiles = [
+    feats.length ? tile(I.checks, tr("入っている機能"), feats.join("・")) : "",
+    screens.length ? tile(I.panel, tr("増える画面"), screens.join("・")) : "",
+    (p.skills || []).length ? tile(I.chat, tr("AI に頼める手順"), tr("{0}つ", { 0: p.skills.length })) : "",
+    kind !== "ext" && !p.enabled && !p.id_in_use && SERVED && D.profile?.preferences?.pack_welcome !== false
+      ? tile(I.spark, tr("入れたあと"), tr("初めて開くと AI が使い始めを案内")) : "",
+  ].filter(Boolean);
+  return {
+    art: `<div class="pk-doc-art" aria-hidden="true"><i></i><i></i>${packIcon(iconId, p.icon)}</div>`,
+    tiles: tiles.length ? `<ul class="pk-doc-tiles">${tiles.join("")}</ul>` : "",
+  };
+}
+
+// 画面写真のギャラリー（README の画像を順に。セットは中の機能の写真）。色の面に浮かせて横にめくる
+function packDocGalleryHtml(shots) {
+  if (!shots.length) return "";
+  return `<div class="pk-doc-gallery${shots.length === 1 ? " is-one" : ""}" role="group" aria-label="${esc(tr("画面の写真"))}" tabindex="0">${shots.map((s) =>
+    `<figure class="pk-doc-shot">${packShotImg(s)}</figure>`).join("")}</div>`;
 }
 
 function openPackDoc(card, parentButton = null, from = null) {
@@ -586,11 +651,20 @@ function openPackDoc(card, parentButton = null, from = null) {
     .map(id => D.packs.find(item => item.id === id && item.official && item.kind === "feature"))
     .filter(Boolean)
     .map(item => packRow({ item, controls: packFeatureControls(item, packManageOpen()) })) : [];
-  const html = DOMPurify.sanitize(marked.parse(packDocMarkdown(p, kind), { gfm: true }), { ADD_ATTR: ["target"] })
+  const talk = kind === "ext" || kind === "catalog" ? [] : (p.talk || []);
+  const talkSrcs = talk.filter((t) => t.shot).map((t) => packDocSrc(p.id, t.shot));
+  const shots = kind === "ext" ? [] : packShotsFor(p, 8).filter((x) => !/\.svg$/i.test(x.src) && !talkSrcs.includes(x.src)).slice(0, 4);   // 図（SVG）は本文に、話すと…の写真はその欄に
+  const ownRels = [...(p.readme || "").matchAll(PACK_SHOT_RE)].map((m) => m[2]).filter((r) => !/^(https?:|data:|\/)/i.test(r) && !r.includes("..") && !/\.svg$/i.test(r))
+    .filter((r) => talkSrcs.includes(packDocSrc(p.id, r)) || shots.some((x) => x.src === packDocSrc(p.id, r)));
+  const md = (t) => DOMPurify.sanitize(marked.parse(t, { gfm: true }), { ADD_ATTR: ["target"] })
     .replace(/<a href="(https?:[^"]+)"/g, '<a target="_blank" rel="noopener" href="$1"');
+  const readme = packDocMarkdown(p, ownRels).trim() || (p.readme ? "" : (p.description || ""));
+  const html = readme ? md(readme) : "";
+  const spec = md(packDocSpecMarkdown(p, kind));
   const foot = parentButton ? null : card.querySelector(".pk-card-foot, .pk-tree-act");
   const facts = [
-    [tr("種類"), tr(kind === "ext" ? "自分の拡張" : kind === "catalog" ? "みんなのパック" : p.kind === "skin" ? "着せ替え" : packIsSet(p) ? "パック" : "機能")],
+    [tr("種類"), tr(kind === "ext" ? "自分の拡張" : p.kind === "skin" ? "着せ替え" : p.kind === "customization" ? "派生" : kind === "catalog" ? (p.kind === "feature" ? "機能" : "パック") : packIsSet(p) ? "パック" : "機能")],
+    kind === "catalog" && p.catalog ? [tr("配布元"), p.catalog] : null,
     p.category ? [tr("分類"), packCategoryName(p.category)] : null,
     p.version ? [tr("版"), "v" + p.version] : null,
     packIsSet(p) ? [tr("機能"), String((p.features || []).length)] : (p.routes?.length || p.screens?.length) ? [tr("画面"), String((p.screens?.length || p.routes.length))] : null,
@@ -599,22 +673,39 @@ function openPackDoc(card, parentButton = null, from = null) {
   const parents = kind === "pack" && p.official && p.kind === "feature"
     ? (D.packs || []).filter(x => x.official && x.features?.includes(p.id)) : [];
   const parentCards = parents.map(item => packRow({ item, controls: officialPackAction(item) }));
-  openDrawer(`<div class="pk-doc-hero">${packIcon(kind === "ext" ? "extensions" : p.id, p.icon)}
-      <div class="pk-doc-hero-text"><h2 class="d-title">${esc(packDisplayName(p))}</h2>
-        ${packDisplayDescription(p) ? `<p class="pk-doc-lead">${esc(packDisplayDescription(p))}</p>` : ""}
-        <div class="pk-doc-byline">${packDeveloper(p, kind)}${lineage ? lineage.badge : ""}</div>
-        ${foot ? `<div class="pk-card-foot pk-doc-actions" data-pk-catalog="${esc(card.dataset.pkCatalog || "")}">${foot.innerHTML}</div>` : ""}
-      </div></div>
-    ${facts.length ? `<dl class="pk-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
+  const label = [p.category ? packCategoryName(p.category) : "", featureCards.length ? tr("{0}つの機能のセット", { 0: featureCards.length }) : ""].filter(Boolean).join(" · ");
+  const plain = shots.length ? null : packDocPlainHtml(p, kind, kind === "ext" ? "extensions" : p.id);
+  openDrawer(`<header class="pk-doc-band${shots.length ? " has-gallery" : " is-plain"}">
+      ${plain ? plain.art : ""}
+      <div class="pk-doc-hero">${packIcon(kind === "ext" ? "extensions" : p.id, p.icon)}
+        <div class="pk-doc-hero-text">${label ? `<p class="pk-doc-label">${esc(label)}</p>` : ""}<h2 class="d-title">${esc(packDisplayName(p))}</h2>
+          ${packDisplayDescription(p) ? `<p class="pk-doc-lead">${esc(packDisplayDescription(p))}</p>` : ""}
+          <div class="pk-doc-byline">${packDeveloper(p, kind)}${lineage ? lineage.badge : ""}</div>
+          ${foot ? `<div class="pk-card-foot pk-doc-actions" data-pk-catalog="${esc(card.dataset.pkCatalog || "")}">${foot.innerHTML}</div>` : ""}
+          ${kind === "catalog" && p.id_in_use ? packDocConflictHtml(p) : ""}
+        </div></div>
+      ${plain ? plain.tiles : packDocGalleryHtml(shots)}
+    </header>
     ${p.error ? `<p class="pk-err">${esc(p.error)}</p>` : ""}
     ${lineage ? lineage.bar : ""}
     <div ${lineage ? lineage.docAttrs : ""}>
+      ${packDocTalkHtml(p, talk)}
       ${featureCards.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("入っている機能")}</h2></div></header><div class="pk-rows">${featureCards.join("")}</div></section>` : ""}
       ${parentCards.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("この機能が入っているパック")}</h2></div></header><div class="pk-rows">${parentCards.join("")}</div></section>` : ""}
-      <div class="d-sec md-body pk-doc">${html}</div>
+      ${html ? `<div class="d-sec md-body pk-doc">${html}</div>` : ""}
+      <details class="pk-doc-more">
+        <summary><b>${tr("詳しい情報")}</b><span>${esc(facts.map(([k, v]) => `${k} ${v}`).join(" · "))}</span></summary>
+        ${facts.length ? `<dl class="pk-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
+        <div class="md-body pk-doc pk-doc-spec">${spec}</div>
+      </details>
     </div>
     ${lineage ? lineage.panels : ""}`, false, { center: true, from: from || parentButton || card });
-  if (kind !== "catalog" && kind !== "ext") packDocMedia($("#drawerBody .pk-doc"), p.id);
+  const band = $("#drawerBody .pk-doc-band");
+  const tone = band && getComputedStyle(band.querySelector(".pk-icon")).getPropertyValue("--pk-icon-fill").trim();
+  if (tone) for (const el of [band, $("#drawerBody .pk-talk")]) el?.style.setProperty("--pk-tone", tone);
+  const body = $("#drawerBody .pk-doc:not(.pk-doc-spec)");
+  if (body) packDocDropLead(body, packDisplayDescription(p));
+  if (kind !== "catalog" && kind !== "ext" && body) packDocMedia(body, p.id);
 }
 
 // 説明の中の画像・図。README からの相対パスを /pack-doc/<id>/ で読む（tools/packs.py の doc_file）

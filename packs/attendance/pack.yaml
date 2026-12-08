@@ -10,3 +10,6 @@ customize: {name: true, description: true}
 scripts: [attendance-core.js, attendance-leave.js, attendance-month.js, attendance.js]
 styles: [attendance.css]
 # server.py（/api/attendance・tasks.py attendance）・skills/attendance（AI の手順）・rules.md はフォルダにあれば使う
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "今から外出、15時戻り", then: "場所を「外出」にし、「15時戻り」をひと言として残します。勤怠の画面の状態と場所に出ます", shot: docs/today.webp}
+  - {say: "来週の金曜に有給を取りたい", then: "有給の下書きを作り、宛名と相手に合わせた申請文を書きます。送るのは本人で、残り日数は申請したと伝えるまで減りません", shot: docs/leave.webp}

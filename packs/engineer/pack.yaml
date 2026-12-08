@@ -9,3 +9,6 @@ customize: {name: true, description: true}
 scripts: [jira.js]   # 画面（ボードの中の「チケット」・今日の欄・タスクの詳細・設定の連携）
 styles: [jira.css]
 # server.py（サーバーの処理）・rules.md（AI へのルール）・skills/（スキル）・data/（データの雛形）はフォルダにあれば使う
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "WEB-3 のチケットの下書きを作って", then: "タスクと記録から件名・背景・やること・完了条件の起票文を作ります。起票先に貼るのは本人です", shot: docs/talk-draft.webp}
+  - {say: "PROJ-123 で起票した", then: "発行された番号をタスクに紐づけます。進んだら進捗コメント、終わったら完了の文面まで下書きします", shot: docs/talk-issued.webp}

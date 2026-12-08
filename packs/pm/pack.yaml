@@ -10,3 +10,6 @@ customize: {name: true, description: true}
 scripts: [pm.js, dependencies.js]
 styles: [pm.css]
 # server.py（/api/pm・tasks.py pm）・skills/pm（AI の手順）はフォルダにあれば使う
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "ログイン画面の不具合を起票して", then: "件名・担当・開始日・期限を表で確かめてから課題にします。不具合の型なら再現の手順・期待・実際の見出しも入ります", shot: docs/list.png}
+  - {say: "遅れているのは？", then: "期限切れ・期限の近い課題、担当ごとの残り、前提課題の遅れが響く後続を表で出し、立て直す案を3つまでに絞ります", shot: docs/dash.png}
