@@ -1,1 +1,0 @@
-- 英語表示: スマホの期限の札（Overdue・Due today）を訳し、ボードなどの「1 day」「1 workday」を単数形に
