@@ -19,4 +19,9 @@ Object.assign(UI_MESSAGES_EN, {
   "AI bot「{0}」（data/bots/{1}.yaml）の結果に反応できていません。今の定義を読み、役割・時刻・知らせ方を見直す案を出してください。": "I haven't been responding to the AI bot \"{0}\" (data/bots/{1}.yaml). Read its current definition and suggest changes to its role, schedule, and how it reports.",
   "bot を見直す": "Revise bot",
   "チャットに頼みました": "Sent to a chat",
+  "{0} の結果から": "From {0}",
+  "意見が分かれた点 {0}件": "{0} point(s) where bots disagreed",
+  "今朝は見せない案 {0}件（bot の画面に残っています）": "{0} suggestion(s) held back this morning (still on the bot screen)",
+  "会議なし（今日まだ反応していない結果が 2 体分そろっていません）": "No meeting (fewer than 2 bots have unanswered results today)",
+  "動かし始めました": "Started",
 });

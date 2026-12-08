@@ -283,7 +283,7 @@ document.addEventListener("click", (e) => {
   }
   const dfl = el.closest("[data-bot-file-del]"); if (dfl) { (BOTS.files[botsCur()?.id] || []).splice(+dfl.dataset.botFileDel, 1); botPaintImgs(); return; }
   const di = el.closest("[data-bot-img-del]"); if (di) { (BOTS.imgs[botsCur()?.id] || []).splice(+di.dataset.botImgDel, 1); botPaintImgs(); return; }
-  const run = el.closest("[data-bot-run]"); if (run) { botsAction({ action: "run", bot: run.dataset.botRun }); return; }
+  const run = el.closest("[data-bot-run]"); if (run) { botsAction({ action: "run", bot: run.dataset.botRun }, (d) => d.note ? tr(d.note) : tr("動かし始めました")); return; }
   const cl = el.closest("[data-bot-close]"); if (cl) { botsAction({ action: "dismiss", run: cl.dataset.botClose }); return; }
   const no = el.closest("[data-bot-no]"); if (no) { botsAction({ action: "decide", run: no.dataset.botNo, index: +no.dataset.i, approve: false }); return; }
   const nv = el.closest("[data-bot-never]"); if (nv) { botsAction({ action: "decide", run: nv.dataset.botNever, index: +nv.dataset.i, approve: false, never: true }, tr("状況が変わるまで出しません")); return; }

@@ -86,7 +86,9 @@ def bots_action(req: dict) -> dict:
     b = bots_obj()
     act = req.get("action")
     if act == "run":
-        b.start(str(req.get("bot")), trigger="手動")
+        r = b.start(str(req.get("bot")), trigger="手動")
+        if r.get("state") == "skipped":   # まとめ役で会議が開けなかった: 理由を画面に返す
+            return {**bots_status(req.get("view")), "note": r["summary"]}
     elif act == "enable":
         b.set_enabled(str(req.get("bot")), bool(req.get("on")))
     elif act == "chat-agent":

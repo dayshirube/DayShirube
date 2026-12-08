@@ -19,6 +19,15 @@ function botTodayItem(x) {
       <button class="btn sm" data-bt-tune="role" data-bot="${esc(x.bot)}" data-name="${esc(x.name)}" ${dis}>${tr("役割を直す")}</button>
       <button class="btn sm" data-bt-tune="keep" data-bot="${esc(x.bot)}" ${dis}>${tr("このまま")}</button></div></li>`;
   }
+  if (x.kind === "meeting") {
+    const from = (x.bots || []).length ? tr("{0} の結果から", { 0: x.bots.join("・") }) : "";
+    const cs = x.conflicts || [];
+    return `<li class="bot-prop bt-meeting"><div>${who}${from ? ` <small class="sub">${esc(from)}</small>` : ""}<div><b>${esc(x.title)}</b></div>
+      ${cs.length ? `<details class="bt-conflicts"><summary class="sub">${tr("意見が分かれた点 {0}件", { 0: cs.length })}</summary><ul>${cs.map((c) => `<li><b>${esc(c.topic)}</b>
+        ${(c.sides || []).map((s) => `<div class="sub">${esc(s.name || s.bot)}: ${esc(s.says)}</div>`).join("")}
+        <div>→ ${esc(c.decision)}${c.why ? ` <span class="sub">（${esc(c.why)}）</span>` : ""}</div></li>`).join("")}</ul></details>` : ""}
+      ${x.dropped ? `<div class="sub">${tr("今朝は見せない案 {0}件（bot の画面に残っています）", { 0: x.dropped })}</div>` : ""}</div></li>`;
+  }
   if (x.kind === "summary") return `<li class="bot-prop"><div>${who}<div>${esc(x.title)}</div></div></li>`;
   const kind = { command: tr("実行"), draft: tr("下書き"), ask: tr("チャットで頼む") }[x.type];
   const ok = { command: tr("許可"), draft: tr("コピー"), ask: tr("チャットで頼む") }[x.type];
@@ -34,7 +43,8 @@ packSlotAdd("today.side", (day) => {
   botTodayLoad();
   const items = BOTS.data?.brief || [];
   if (!items.length) return "";
-  return `<section class="panel reveal" id="sec-bots"><div class="panel-head"><h2>${tr("bot から")} <span class="count">${items.length}</span></h2>
+  const n = items.filter((x) => x.kind !== "meeting").length;
+  return `<section class="panel reveal" id="sec-bots"><div class="panel-head"><h2>${tr("bot から")}${n ? ` <span class="count">${n}</span>` : ""}</h2>
     <a class="sub" href="#/bots">${tr("すべて見る")}</a></div><ul class="bot-props">${items.map(botTodayItem).join("")}</ul></section>`;
 });
 

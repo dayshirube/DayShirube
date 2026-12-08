@@ -2845,6 +2845,10 @@ dialog.tl-link-dlg { width: min(560px, calc(100vw - 32px)); }
 .bot-prop { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .bot-prop > div:first-child { min-width: 0; flex: 1; }
 .bot-prop.dismissed, .bot-prop.invalid, .bot-prop.expired { opacity: .55; }
+.bot-prop.bt-meeting { background: var(--accent-soft); border-color: transparent; }
+.bt-conflicts { margin-top: 6px; }
+.bt-conflicts summary { cursor: pointer; }
+.bt-conflicts ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .bot-prop-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; max-width: 45%; }
 .bot-kind { font-size: calc(11px * var(--fs, 1)); color: var(--accent); border: 1px solid var(--accent-soft); border-radius: 6px; padding: 0 6px; margin-right: 6px; }
 .bot-cmd { display: block; margin-top: 6px; font-size: calc(12px * var(--fs, 1)); white-space: pre-wrap; word-break: break-all; }

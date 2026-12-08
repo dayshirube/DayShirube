@@ -29,6 +29,7 @@ from pathlib import Path
 
 import yaml
 import agents
+import bot_meeting
 import bot_quiet
 import chat_approve
 import chat_quota
@@ -95,6 +96,8 @@ class Bots:
         self.quiet = bot_quiet.Quiet(self.ws, task_mark)   # 見送られた件を控える（bot_quiet.py）
         self.dir = self.ws / "data" / "bots"
         self.gen = self.ws / ".bridge" / "bots"
+        self.meetings = bot_meeting.Meetings(self.gen)   # まとめ役の会議の記録（bot_meeting.py）
+        self._meeting_items: dict[str, list[dict]] = {}   # 動いているまとめ役の回に渡した、今朝の結果
         self.claude = claude
         self.is_workday = is_workday or (lambda d: d.weekday() < 5)
         self.on_done = on_done   # 1回終わったら呼ぶ（Slack に送るなど）: on_done(bot, run)
@@ -132,6 +135,7 @@ class Bots:
                 "when": [{"at": str(w.get("at") or ""), "days": str(w.get("days") or "workdays")} for w in when if isinstance(w, dict) and w.get("at")],
                 "max_runs_per_day": int(b.get("max_runs_per_day") or 3), "model": b.get("model") if b.get("model") in MODELS else None,
                 "chat_agent": str(b.get("chat_agent") or "claude"),
+                "kind": "chair" if b.get("kind") == "chair" else "bot",   # chair: まとめ役（bot_meeting.py）
                 "max_proposals": int(b.get("max_proposals") or 5), "slack": bool(b.get("slack", True)),
                 "auto_approve": [str(c) for c in (b.get("auto_approve") or []) if str(c) in ALLOWED_CMDS],
                 "description": str(b.get("description") or "").strip(), "path": str(f)}
@@ -313,6 +317,15 @@ class Bots:
             st = self._state(dt.date.today())
             if st["count"].get(bid, 0) >= b["max_runs_per_day"]:
                 raise ValueError(f"{b['name']} は今日の上限（{b['max_runs_per_day']}回）まで動きました")
+            items = None
+            if b["kind"] == "chair" and not request:
+                now = dt.datetime.now()
+                items = bot_meeting.inputs(self.inbox(), {x["id"]: x for x in self.list() if not x.get("error")}, now.date())
+                if len(items) < bot_meeting.MIN_BOTS:   # 2体分そろわない日は AI を呼ばない（回数にも数えない）
+                    self.meetings.save(now.date(), {"state": "none", "at": now.isoformat(timespec="seconds"), "bots": [x["bot"] for x in items]})
+                    return {"id": "", "bot": bid, "name": b["name"], "icon": b["icon"], "trigger": trigger, "state": "skipped",
+                            "at": now.isoformat(timespec="seconds"), "proposals": [],
+                            "summary": f"会議なし（今日まだ反応していない結果が {bot_meeting.MIN_BOTS} 体分そろっていません）"}
             st["count"][bid] = st["count"].get(bid, 0) + 1
             self._save_state(st)
             run = {"id": uuid.uuid4().hex[:10], "bot": bid, "name": b["name"], "icon": b["icon"], "trigger": trigger,
@@ -323,6 +336,8 @@ class Bots:
             runs.append(run)
             self._save_inbox(runs)
             self.running[bid] = None
+            if items is not None:
+                self._meeting_items[run["id"]] = items
             if request:
                 self.requested.add(bid)
         t = threading.Thread(target=self._run, args=(b, run["id"], request), daemon=True)
@@ -355,7 +370,12 @@ class Bots:
         try:
             env = dict(os.environ, BRIDGE_HOME=str(self.ws), DAYSHIRUBE_BOT=b["id"])
             env["PATH"] = str(Path(self.claude).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
-            p = subprocess.Popen(self._argv(b, request), cwd=self.ws, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            items = self._meeting_items.pop(rid, None)
+            argv = self._argv(b, request)
+            if items is not None:   # まとめ役: 指示を会議用に差し替える（道具は同じ読むだけ）
+                argv[argv.index("--append-system-prompt") + 1] = bot_meeting.prompt(dt.datetime.now(), b["role"], items)
+                argv[2] = "今朝の bot の結果をまとめてください。"
+            p = subprocess.Popen(argv, cwd=self.ws, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  text=True, env=env, start_new_session=True)
             self.running[b["id"]] = p
             out, err = p.communicate(timeout=RUN_TIMEOUT)
@@ -365,8 +385,14 @@ class Bots:
                 raise RuntimeError((err or out or "返事が読めません").strip()[-400:])
             if j.get("is_error"):
                 raise RuntimeError(str(j.get("result") or j.get("subtype") or "失敗しました")[:400])
-            result = parse_result(str(j.get("result") or ""), b["max_proposals"], delegated=bool(request))
-            if not request:   # 見送られた件は、bot が出してもここで落とす（文面で頼むだけでは守られないことがある）
+            if items is not None:
+                m = bot_meeting.parse(str(j.get("result") or ""), items)
+                now = dt.datetime.now()
+                self.meetings.save(now.date(), {**m, "state": "done", "at": now.isoformat(timespec="seconds"), "chair": b["id"], "run": rid})
+                result = {"summary": bot_meeting.summary_md(m), "proposals": [], "meeting": now.date().isoformat()}
+            else:
+                result = parse_result(str(j.get("result") or ""), b["max_proposals"], delegated=bool(request))
+            if not request and items is None:   # 見送られた件は、bot が出してもここで落とす（文面で頼むだけでは守られないことがある）
                 result["proposals"], n = self.quiet.filter(b["id"], result["proposals"])
                 if n:
                     result["quieted"] = n
@@ -730,7 +756,7 @@ class Bots:
 
     def silent(self, b: dict, runs: list[dict], today: dt.date | None = None) -> int:
         """続けて反応のない定期の回の数（SILENT_RUNS 以上で「続けますか」を聞く。0 なら聞かない）"""
-        if not b["enabled"] or self.quiet.asked_ok(b["id"], today):
+        if not b["enabled"] or b["kind"] == "chair" or self.quiet.asked_ok(b["id"], today):
             return 0
         mine = [r for r in runs if r.get("bot") == b["id"] and not r.get("delegated") and r.get("state") == "done"]
         said = [m["at"] for m in self.chat_log(b["id"])["msgs"] if m.get("role") == "user" and m.get("at")]
@@ -750,42 +776,72 @@ class Bots:
         self.quiet.set_asked(bid)
 
     def brief(self, now: dt.datetime | None = None, limit: int = 3) -> list[dict]:
-        """朝のまとめ・「今日」に出す分（最大 limit 件）: 反応のない bot → 決めていない案（新しい順・同じ件は1つ）→ 今日の結論"""
+        """朝のまとめ・「今日」に出す分。今日まとめ役の会議があれば、その結論（数に入れない）と選んだ案。
+        無ければ（最大 limit 件）: 反応のない bot → 決めていない案（新しい順・同じ件は1つ）→ 今日の結論"""
         now = now or dt.datetime.now()
         runs = self.inbox()
         bots = {b["id"]: b for b in self.list() if not b.get("error")}
+        m = self.meetings.get(now.date())
+        m = m if m and m.get("state") == "done" else None
+        by_id = {r["id"]: r for r in runs}
         out: list[dict] = []
         for b in bots.values():
             n = self.silent(b, runs, now.date())
             if n:
                 out.append({"kind": "silent", "bot": b["id"], "name": b["name"], "icon": b["icon"], "runs": n,
                             "title": f"結果に {n} 回続けて反応がありません。続けますか？"})
+
+        def prop(r: dict, i: int) -> dict:
+            p, b = r["proposals"][i], bots.get(r.get("bot"), {})
+            return {"kind": "proposal", "run": r["id"], "index": i, "bot": r.get("bot"), "name": b.get("name") or r.get("name"),
+                    "icon": b.get("icon") or r.get("icon"), "title": p["title"], "why": p.get("why", ""),
+                    "type": "command" if p.get("command") else "draft" if p.get("draft") else "ask",
+                    **{k2: p[k2] for k2 in ("command", "draft", "ask") if p.get(k2)}}
+
+        def pending(ref: str) -> tuple[dict, int] | None:
+            rid, _, i = ref.partition(":")
+            r = by_id.get(rid)
+            ok = r and not r.get("closed") and i.isdigit() and int(i) < len(r.get("proposals") or []) and r["proposals"][int(i)].get("state") == "pending"
+            return (r, int(i)) if ok else None
+
         seen = set()
+        if m:   # 会議のあとに出た案だけ、ふつうの順で足す
+            for ref in m.get("pick") or []:
+                x = pending(ref)
+                if x:
+                    seen.add((x[0].get("bot"), bot_quiet.key_of(x[0]["proposals"][x[1]])))
+                    out.append(prop(*x))
+            skip = set(m.get("runs") or []) | {r["id"] for r in runs if (r.get("at") or "") <= m.get("at", "")}   # 会議で見た回と、それより前の回
+        else:
+            skip = set()
         for r in reversed(runs):
-            if r.get("closed") or r.get("delegated"):
+            if r.get("closed") or r.get("delegated") or r["id"] in skip:
                 continue
             for i, p in enumerate(r.get("proposals") or []):
                 k = (r.get("bot"), bot_quiet.key_of(p))
                 if p.get("state") != "pending" or k in seen:
                     continue
                 seen.add(k)
-                b = bots.get(r.get("bot"), {})
-                out.append({"kind": "proposal", "run": r["id"], "index": i, "bot": r.get("bot"), "name": b.get("name") or r.get("name"),
-                            "icon": b.get("icon") or r.get("icon"), "title": p["title"], "why": p.get("why", ""),
-                            "type": "command" if p.get("command") else "draft" if p.get("draft") else "ask",
-                            **{k2: p[k2] for k2 in ("command", "draft", "ask") if p.get(k2)}})
+                out.append(prop(r, i))
         today = now.date().isoformat()
         done = {x["bot"] for x in out}
-        for r in reversed(runs):   # 案の無い bot は、今日の結論の1行目だけ（「変わりなし」は出さない）
+        for r in reversed(runs):   # 案の無い bot は、今日の結論の1行目だけ（「変わりなし」・まとめ役・会議より前の分は出さない）
             line = str(r.get("summary") or "").strip().split("\n")[0].strip()
-            if (r.get("at") or "")[:10] != today or r.get("delegated") or r.get("state") != "done" or r.get("bot") in done:
+            if ((r.get("at") or "")[:10] != today or r.get("delegated") or r.get("state") != "done" or r.get("bot") in done
+                    or r["id"] in skip or bots.get(r.get("bot"), {}).get("kind") == "chair"):
                 continue
             done.add(r.get("bot"))
             if line and "変わりなし" not in line[:20] and not r.get("reacted"):
                 b = bots.get(r.get("bot"), {})
                 out.append({"kind": "summary", "run": r["id"], "bot": r.get("bot"), "name": b.get("name") or r.get("name"),
                             "icon": b.get("icon") or r.get("icon"), "title": re.sub(r"[*#`>]", "", line)[:160]})
-        return out[:limit]
+        out = out[:limit]
+        if m:
+            c = bots.get(m.get("chair"), {})
+            out.insert(0, {"kind": "meeting", "bot": m.get("chair"), "name": c.get("name") or "まとめ役", "icon": c.get("icon") or "🪑",
+                           "title": m.get("headline") or "", "conflicts": m.get("conflicts") or [], "dropped": len(m.get("drop") or []),
+                           "bots": [bots.get(x, {}).get("name", x) for x in m.get("bots") or []]})
+        return out
 
 
 def _run_until_result(argv: list[str], cwd: Path, env: dict, stdin: str, approvals) -> subprocess.CompletedProcess:
@@ -976,7 +1032,12 @@ def text_brief(items: list[dict]) -> str:
     out = ["bot から:"]
     for x in items:
         who = f"{x.get('icon', '')} {x.get('name', '')}".strip()
-        if x["kind"] == "silent":
+        if x["kind"] == "meeting":
+            out.append(f"- {who}（{'・'.join(x.get('bots') or [])} の結果から）: {x['title']}")
+            for c in x.get("conflicts") or []:
+                sides = "／".join(f"{s.get('name')}「{s.get('says')}」" for s in c.get("sides") or [])
+                out.append(f"  - 分かれた点 {c['topic']}: {sides} → {c['decision']}（{c['why']}）")
+        elif x["kind"] == "silent":
             out.append(f"- {who}: {x['title']}  → bots tune {x['bot']} off|keep")
         elif x["kind"] == "proposal":
             kind = {"command": "実行", "draft": "下書き", "ask": "チャットで頼む"}[x["type"]]

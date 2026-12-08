@@ -1,0 +1,16 @@
+# AI bot のまとめ役（kind: chair）。書き方は本体の docs/bots.md の「まとめ役」。画面: AI › AI bot
+# 朝にほかの bot の結果を1枚にまとめる。今日まだ反応していない結果が2体分そろわない日は、AI を呼ばずに「会議なし」で終わる。
+name: まとめ役
+icon: 🪑
+kind: chair
+description: 朝にほかの bot の結果を1枚にまとめ、意見が分かれた点を判断する
+enabled: false          # true にすると、下の時刻に自分で動く（ほかの bot の定時より後にする）
+when:
+  - at: "08:55"
+    days: workdays
+max_runs_per_day: 2
+chat_agent: claude
+model: sonnet
+slack: true
+role: |
+  （まとめ役への注文があれば書く。例: 期限が近い仕事を、学びより優先する）

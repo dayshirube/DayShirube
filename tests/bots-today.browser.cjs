@@ -49,6 +49,20 @@ const launchChromium = require('./browser-launch.cjs');
     brief = [];
     await page.evaluate(() => { BOT_TODAY.at = 0; render(false); });
     await page.waitForFunction(() => !document.querySelector('#sec-bots'));
+    // まとめ役の会議があれば、結論（件数に入れない）と分かれた点の折りたたみ
+    brief = [
+      { kind: 'meeting', bot: 'chair', name: 'まとめ役', icon: '🪑', title: '今日は PROJ-1 の見積を優先。復習は5分に縮める', bots: ['見張り役', '教師'], dropped: 1,
+        conflicts: [{ topic: '朝の30分', sides: [{ bot: 'teacher', name: '教師', says: '章を復習' }, { bot: 'watcher', name: '見張り役', says: '空きが足りない' }], decision: '復習は5分の問い1つ', why: '期限が近いため' }] },
+      { kind: 'proposal', run: 'r3', index: 0, bot: 'watcher', name: '見張り役', icon: '🔭', type: 'draft', title: 'PROJ-8 の催促の下書き', why: '返事が止まっている', draft: '確認をお願いします' },
+    ];
+    await page.evaluate(() => { BOT_TODAY.at = 0; render(false); });
+    await page.locator('#sec-bots .bt-meeting').waitFor();
+    assert.equal(await page.locator('#sec-bots .count').innerText(), '1');
+    assert.match(await page.locator('#sec-bots .bt-meeting').innerText(), /見張り役・教師 の結果から/);
+    assert.equal(await page.locator('.bt-conflicts[open]').count(), 0);
+    await page.locator('.bt-conflicts summary').click();
+    assert.match(await page.locator('.bt-conflicts').innerText(), /復習は5分の問い1つ/);
+    if (shots) await page.locator('#sec-bots').screenshot({ path: shots + '/bots-today-meeting.png' });
     assert.deepEqual(errors, []);
     console.log('bots-today: ok');
   } finally {
