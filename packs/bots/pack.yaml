@@ -1,0 +1,13 @@
+# 公式の機能。「PC と連携」パックにも入っている。書き方は docs/packs.md
+id: bots
+kind: feature
+category: work
+name: AI bot
+description: 役割ごとの AI が決めた時刻に自分で動き、結果と案を朝の確認と「今日」に届けます。
+version: 1
+icon: "M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3ZM12 8V4M9 4h6M9 13v1M15 13v1M9 17h6M2 13v2M22 13v2"
+routes: [bots]
+customize: {name: true, description: true}
+talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "期限が近いものを毎朝見張る bot を作って", then: "役割・時刻・知らせ方を相談して data/bots/ に定義を作ります。始業前に動き、結果は朝の確認と「今日」の「bot から」に届きます"}
+  - {say: "おはよう", then: "今日の計画と一緒に bot の案を最大3件聞きます。見送った件は、タスクが動くまで出しません"}

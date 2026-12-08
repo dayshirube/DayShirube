@@ -74,7 +74,7 @@ if '--chat-agents' in sys.argv:
     agents.Codex.bin = lambda self: '/usr/bin/false'
     agents.Antigravity.bin = lambda self: None
 else:
-    tasks.chat_agents=lambda: [{"id": "claude", "label": "Claude Code", "ok": False}]
+    tasks.chat_agents=lambda *args: [{"id": "claude", "label": "Claude Code", "ok": False}]
 if '--starter-packs' in sys.argv:   # 新しく作ったワークスペースと同じ最初の標準パックだけ（tools/setup.py と同じ。sidebar.browser.cjs）
     import packs
     packs.initialize_workspace(workspace)
