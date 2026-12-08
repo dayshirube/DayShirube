@@ -78,10 +78,17 @@ async function waitForServer(origin, server) {
     await page.waitForFunction(() => location.hash === "#/chat", null, {timeout: 2000});
     assert.ok(Date.now() - t0 < 2000, "保存を待たずにチャットへ移る: " + (Date.now() - t0) + "ms");
     assert.equal(saved, 0, "移った時点では保存はまだ");
+    // 既定は下書き: 送らずに入力欄へ入り、本人が送る
+    const input = page.locator(".chat-input").filter({visible: true}).first();
+    await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("MISC-1"));
+    assert.equal(message, "", "ボタンだけでは AI に送らない");
+    assert.equal(await page.evaluate(() => CH.panes[CH.ap].title), "作業: MISC-1 書類を出す");
+    assert.equal(await page.evaluate(() => CH.panes[CH.ap].task), "MISC-1");
+    await input.press("Enter");
     for (let i = 0; i < 80 && !/status: doing/.test(fs.readFileSync(misc, "utf8")); i++) await delay(100);
     assert.match(fs.readFileSync(misc, "utf8"), /status: doing/, "保存は後から終わる");
     await page.waitForFunction(() => BY_ID["MISC-1"].status === "doing");
-    assert.match(message, /MISC-1「書類を出す」[\s\S]*状態: 進行中/, "最初の依頼は進行中として送る");
+    assert.match(message, /MISC-1「書類を出す」[\s\S]*状態: 進行中/, "下書きは進行中として作り、送ると依頼になる");
     await page.goto(today);
     await page.setViewportSize({ width: 320, height: 720 });
     await personalEvent.click();

@@ -41,6 +41,7 @@ const launchChromium = require('./browser-launch.cjs');
     const firstRequest = page.waitForRequest(req => req.url() === origin + '/api/chat' && req.method() === 'POST' && req.postDataJSON().message === '初回案内の試験');
     await page.evaluate(async (sid) => {
       CH.restored = true;
+      CH.askMode = 'send';
       CH.list = [{ id: sid, cwd: '/example/app', agent: 'claude', title: '元の会話' }];
       CH.agents = [{ id: 'claude', ok: true, label: 'Claude', models: [], modes: [] }];
       CH.ap = 0;

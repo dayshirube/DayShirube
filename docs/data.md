@@ -1,6 +1,6 @@
 # データ構成
 
-> 最終更新: 2026-12-07
+> 最終更新: 2026-12-09
 > 変更履歴: 2026-12-07 preferences.pack_welcome を「画面を初めて開いたときの案内」に変更
 > 変更履歴: 2026-12-06 Claude Code の完了通知の対応 OS を追記
 > 変更履歴: 2026-12-06 日誌と自分時間の予定の保存先と表示を追記
@@ -158,6 +158,8 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `data/versions.json` | ランチャーのアプリのバージョンのキャッシュ（取得日時つき）。`tasks.py versions` でも取り直せる |
 
 新しい会話の許可は `data/profile.yaml` の `preferences.chat_mode` で設定します（`safe`＝データの変更は確認・`auto`＝おまかせ）。未設定時と新規ワークスペースの既定は `safe` です。会話の中で変えた許可は、その会話だけに効きます。
+
+画面のボタンから AI に頼むときの動きは `preferences.ask_mode` で設定します（`draft`＝下書きに入れる（既定）・`send`＝すぐ送る）。
 
 「設定 → AI」のチャット設定は `data/profile.yaml` の `chat_defaults.<AI ID>` に保存します。`model` と `effort` の空欄は自動選択です。`mode` は PC のチャットの許可で、空欄は `preferences.chat_mode` に従います。Codex の「確認なし（作業範囲内）」は `no-confirm`、Claude Code の「おまかせ（確認が必要な操作は自動で拒否）」は `auto-deny` です。`max_running` は AI ごとに1〜8件で、未設定時は4件です。`speed` は Claude Code・Codex・Cloud 経由の DayShirube AI の既定値（`default`＝標準、`fast`＝高速）で、未設定時は標準です。`hidden_models` はチャットの候補から外すモデル ID の一覧です。
 

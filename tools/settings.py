@@ -156,6 +156,7 @@ PREFS = {
     "auto_worklog": (bool, "AI が作業ログを自動で記録する"),
     "pack_welcome": (bool, "パックの使い始めを AI が手伝う"),
     "chat_mode": (str, "新しい会話の許可"),
+    "ask_mode": (str, "画面のボタンから AI に頼むとき"),
     chat_quota.PREFERENCE: (str, "Claude の利用上限に達したとき"),
     chat_quota.CODEX_PREFERENCE: (str, "Codex の利用上限に達したとき"),
     "skill_pick": (bool, "依頼に合うスキルを DayShirube AI で選んで渡す"),
@@ -165,6 +166,7 @@ PREFS = {
 
 PREFS_ON = {"pack_welcome", "notify_sound"}
 CHAT_MODES = ("safe", "auto")   # 新しい会話の許可。safe＝データの変更は確認（使い始めはこちら）・auto＝おまかせ
+ASK_MODES = ("draft", "send")   # 画面のボタンから AI に頼むとき。draft＝下書きに入れる・send＝すぐ送る
 CHAT_RUNNING_CHOICES = tuple(range(1, 9))
 CHAT_RUNNING_DEFAULT = 4
 CHAT_SPEEDS = (("default", "標準"), ("fast", "高速"))
@@ -228,6 +230,11 @@ def chat_mode(profile: dict) -> str:
     return v if v in CHAT_MODES else "safe"   # 書いていなければオンとみなす設定
 
 
+def ask_mode(profile: dict) -> str:
+    v = (profile.get("preferences") or {}).get("ask_mode")
+    return v if v in ASK_MODES else "draft"
+
+
 def prefs_overview(profile: dict, notify: dict, gcal: list[dict], gcal_connected: bool = True) -> dict:
     import macnotify
     import wintoast
@@ -236,6 +243,7 @@ def prefs_overview(profile: dict, notify: dict, gcal: list[dict], gcal_connected
     values = {k: bool(p.get(k, k in PREFS_ON)) for k, (t, _) in PREFS.items() if t is bool}
     values["notify_minutes"] = int(p.get("notify_minutes") or 5)
     values["chat_mode"] = chat_mode(profile)
+    values["ask_mode"] = ask_mode(profile)
     values[chat_quota.PREFERENCE] = chat_quota.handoff_choice(profile)
     values[chat_quota.CODEX_PREFERENCE] = chat_quota.handoff_choice(profile, "codex")
     # チャット終了まで再起動を待つ間は、先に読み込んだ macnotify が旧版の場合がある。
@@ -269,6 +277,10 @@ def save_pref(data: Path, key: str, value) -> None:
     elif key == "chat_mode":
         if value not in CHAT_MODES:
             raise ValueError("safe か auto で指定してください")
+        v = value
+    elif key == "ask_mode":
+        if value not in ASK_MODES:
+            raise ValueError("draft か send で指定してください")
         v = value
     elif key in (chat_quota.PREFERENCE, chat_quota.CODEX_PREFERENCE):
         if key == chat_quota.PREFERENCE and isinstance(value, bool):  # 前の設定画面から送られた値も受け取る

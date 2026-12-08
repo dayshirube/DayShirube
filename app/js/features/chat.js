@@ -15,7 +15,7 @@ const chatPane = (o = {}) => ({ cur: null, msgs: [], draft: "", task: null, imgs
   place: localStorage.getItem("focus-chat-place") || "",   // 登録していない場所で始めるときのパス（proj より優先。tools/parts/29_places.py）
   model: "", effort: "", speed: "", mode: "", agent: localStorage.getItem("focus-chat-agent") || "claude", ...o });
 ["cur", "msgs", "draft", "proj", "place", "model", "effort", "speed", "mode", "task", "agent"].forEach((k) => Object.defineProperty(CH, k, { get: () => CH.panes[CH.ap][k], set: (v) => { CH.panes[CH.ap][k] = v; } }));
-try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur ? (x.mode || "") : "", task: x.task || null, agent: x.agent || "claude" })); } catch {}
+try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur ? (x.mode || "") : "", task: x.task || null, title: x.title, agent: x.agent || "claude" })); } catch {}
 if (!CH.panes.length) CH.panes = [chatPane()];
 CH.ap = Math.min(+localStorage.getItem("focus-chat-ap") || 0, CH.panes.length - 1);
 // 会話ごとのモデル・許可（窓ではなく会話に付ける。別の会話へ移って戻っても、その会話で選んだものを使い続ける）
@@ -34,7 +34,7 @@ function chatSavePanes() {
     if (!o || o.model !== P.model || (o.effort || "") !== (P.effort || "") || (o.speed || "") !== P.speed || o.mode !== P.mode) { delete CHAT_SET[P.cur]; CHAT_SET[P.cur] = { model: P.model, effort: P.effort || "", speed: P.speed, mode: P.mode }; changed = true; } });
   if (changed) { const ks = Object.keys(CHAT_SET); ks.slice(0, Math.max(0, ks.length - 300)).forEach((k) => delete CHAT_SET[k]);
     try { localStorage.setItem("focus-chat-sess-set", JSON.stringify(CHAT_SET)); } catch {} }
-  try { localStorage.setItem("focus-chat-panes", JSON.stringify(CH.panes.map((x) => ({ cur: x.cur, draftSlot: x.cur ? undefined : x.draftSlot, proj: x.proj, place: x.place || undefined, model: x.model, effort: x.effort, speed: x.speed, mode: x.mode, task: x.task, agent: x.agent })))); localStorage.setItem("focus-chat-ap", CH.ap); } catch {} }
+  try { localStorage.setItem("focus-chat-panes", JSON.stringify(CH.panes.map((x) => ({ cur: x.cur, draftSlot: x.cur ? undefined : x.draftSlot, proj: x.proj, place: x.place || undefined, model: x.model, effort: x.effort, speed: x.speed, mode: x.mode, task: x.task, title: x.cur ? undefined : x.title, agent: x.agent })))); localStorage.setItem("focus-chat-ap", CH.ap); } catch {} }
 const chatTa = (i = CH.ap) => $(`.chat-input[data-pane="${i}"]`);
 const paneOfMsgs = (msgs) => CH.panes.findIndex((x) => x.msgs === msgs);
 // パックには選んだ一窓だけを表示する。裏の別ペインに届いた返事は未読にする。
@@ -146,7 +146,7 @@ async function chatLoadList() {
   if (!CH.list) { const c = lastGet("chat"); if (c?.v?.sessions) { CH.list = c.v.sessions; CH.limits = c.v.limits; CH.cli = c.v.cli; CH.agents = c.v.agents || null; CH.stale = true; setTimeout(() => { if (chatVisible()) render(false); }); } }
   const fetching = CH.fetching = apiGet("/api/chat");
   const activeUpdates = CH.activeUpdates = new Map();
-  try { const r = await fetching; CH.fetching = null; CH.activeUpdates = null; CH.stale = false; CH.list = r.sessions; CH.limits = r.limits; CH.cli = r.cli; CH.agents = r.agents || null; CH.defaultMode = r.default_mode;
+  try { const r = await fetching; CH.fetching = null; CH.activeUpdates = null; CH.stale = false; CH.list = r.sessions; CH.limits = r.limits; CH.cli = r.cli; CH.agents = r.agents || null; CH.defaultMode = r.default_mode; CH.askMode = r.ask_mode;
     CH.developmentProject = r.development_project;
     for (const [sid, state] of activeUpdates) { const row = chatSess(sid); if (row) Object.assign(row, state); }
     clearTimeout(chatTitleRefresh);
@@ -193,6 +193,7 @@ async function chatNewConversation(agent = "") {
   const pane = CH.panes[CH.ap];
   chatStash(pane);
   delete pane.draftSlot;
+  delete pane.title;
   Object.assign(pane, { cur: null, msgs: [], task: null, model: "", effort: "", speed: "", mode: "" });
   if (agent && CH.agents?.some((a) => a.id === agent && a.ok)) pane.agent = agent;
   chatUnstash(pane);
@@ -331,7 +332,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   msgs.push(outbound);
   msgs.push({ role: "assistant", text: "", live: true, shown: chatTypeOn() ? 0 : null });
   if (override == null) { P.draft = ""; chatStash(P); }
-  const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || text.slice(0, 40), welcome };
+  const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome };
   CH.runs[pending.job] = pending; chatNavBadge();
   render(false); chatScroll(CH.ap);
   try { const body = { message: text, request_id: agent === "bridge-ai" ? aiRequestId() : undefined,
@@ -339,7 +340,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
       development: !welcome && P.development && chatDevelopmentAvailable(P, agent) ? true : undefined,
       model: model || undefined, effort: effort || undefined, service_tier: speed || undefined, mode, agent: !sid || handoff ? agent : undefined,
       active_session: activeSession, handoff_from: handoff ? activeSession : undefined, handoff_note: handoff?.note || undefined,
-      title: sid ? undefined : title, welcome: welcome || undefined,
+      title: sid ? undefined : title || P.title, welcome: welcome || undefined,
       images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined };
     const r = await (P.submitChat ? P.submitChat(body) : api("/api/chat", body));
     chatTrackRun(r.job, pending);
@@ -633,13 +634,21 @@ async function startWork(id) {
     .catch((err) => toast(tr("進行中にできませんでした: {0}", { 0: err.message }), "err"));
   chatOpenNew({ proj: t.project.id, task: id }, prompt, `作業: ${id} ${t.title}`.slice(0, 60));
 }
-// 新しい会話を開いて最初のメッセージを送る。空いている窓を使い、無ければ窓を足す（最大まで）。それも無理なら選んでいる窓で
+// 画面のボタンから新しい会話を始める。設定（preferences.ask_mode）が下書きなら入力欄に入れるまで、すぐ送るなら最初のメッセージを送る。
+// 送るときは空いている窓を使い、無ければ窓を足す（最大まで）。それも無理なら選んでいる窓で
 // imgs: 最初のメッセージに付ける画像（chatImgPrep の形）。画像を読めない AI のときは外して送る
 // 断るのは、使う窓が動いているときだけ（選んでいる窓が動いていても、空いた窓・足した窓で始められる）
 async function chatOpenNew(o, text, title, imgs) {
   // 復元とフォーカス移動が終わったあとに窓を選ぶ。選択から送信までは同期して進める。
   const agent = CH.agent;
   const ready = await chatWhenReady();
+  // パックの使い始め（welcome）は、本人が始めると決めた案内なのでそのまま送る
+  if (!o.welcome && CH.askMode !== "send") {
+    let im = imgs || [];
+    if (im.length && !chatAgent(chatNewAgentId()).images) { toast(tr("この AI は画像を読めないため、画像を外します"), "warn"); im = []; }
+    const pane = await chatOpenDraft(typeof text === "function" ? text() : text, { images: im, proj: o.proj, task: o.task, title });
+    return pane ? { draft: true } : { error: tr("下書きを作れませんでした") };
+  }
   if (!await chatPanelCanSwitch()) return { error: tr("編集中の資料を閉じてから、会話を切り替えてください") };
   const paneBusy = (P) => chatRuns().some((r) => r.msgs === P.msgs) || !!(P.cur && chatSess(P.cur)?.running);
   let i = CH.panes.findIndex((x) => !x.cur && !x.msgs.length && !x.draft && !x.imgs?.length && !x.files?.length && !paneBusy(x));

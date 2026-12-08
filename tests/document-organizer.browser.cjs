@@ -147,6 +147,9 @@ async function run() {
     await item.getByText("更新から日数が経過").waitFor();
     await item.getByRole("button", { name: "この資料を調べる" }).click();
     await page.waitForURL("**/#/chat");
+    // 既定は下書き。本人が送る
+    await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("organize-documents"));
+    await page.locator(".chat-input").filter({ visible: true }).first().press("Enter");
     for (let i = 0; !sent.length && i < 60; i++) await page.waitForTimeout(100);
     const key = cli(["folders"]).find(f => f.name === "運用チームの資料").id;
     assert.ok(sent.some(text => text.includes(key) && text.includes(guide) && text.includes("propose") && text.includes("180 日")));
@@ -235,6 +238,8 @@ async function run() {
     assert.equal(await checkedFile("test_totals.py").isChecked(), false);
     await button("選んだ 2 件の構成案を頼む").click();
     await page.waitForURL("**/#/chat");
+    await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("organize-docs selection"));
+    await page.locator(".chat-input").filter({ visible: true }).first().press("Enter");
     for (let i = 0; !sent.some(s => s.includes("organize-docs selection")) && i < 60; i++) await page.waitForTimeout(100);
     const request = sent.find(s => s.includes("organize-docs selection"));
     const [, selectedRoot, selection] = request.match(/organize-docs selection (\S+) ([a-f0-9]{32})/);
@@ -285,8 +290,9 @@ async function run() {
     await focusMenu.getByRole("option", {name:"図解",exact:true}).click();
     await candidate.getByRole("button", {name:"この資料を調べる"}).click();
     await page.waitForURL("**/#/chat");
-    await page.waitForFunction(() => location.hash === "#/chat");
-    for (let i = 0; !sent.some(s => s.includes(handbook)) && i < 60; i++) await page.waitForTimeout(100);
+    await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("kind=editorial"));
+    await page.locator(".chat-input").filter({ visible: true }).first().press("Enter");
+    for (let i = 0; !sent.some(s => s.includes(handbook) && s.includes("診断する観点は 図解")) && i < 60; i++) await page.waitForTimeout(100);
     assert.ok(sent.some(s => s.includes(handbook) && s.includes("診断する観点は 図解") && s.includes("kind=editorial")));
     const duplicateTitle = "冒頭で同じ説明が二度続く", contradictionTitle = "公開直後の確認期限が二通りある";
     const diagramTitle = "承認と差し戻しの分岐を図で示す";

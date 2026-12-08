@@ -454,6 +454,12 @@ def chat_default_mode() -> str:
     return settings.chat_mode(load_profile() if (DATA / "profile.yaml").exists() else {})
 
 
+def chat_ask_mode() -> str:
+    """画面のボタンから AI に頼むとき（preferences.ask_mode。書いていなければ draft＝下書き）"""
+    import settings
+    return settings.ask_mode(load_profile() if (DATA / "profile.yaml").exists() else {})
+
+
 def chat_agents(agent_ids=None) -> list[dict]:
     """チャットで選べる AI。Claude は常に先頭。他の AI のモデルは profile.yaml の agents.<id>.models で足せる。"""
     import agents, settings

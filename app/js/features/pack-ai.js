@@ -29,7 +29,7 @@ function screenAiOpen() {
 }
 
 // ワークスペースの新しい会話に下書きを置く。元の会話の本文・添付はその会話に残す。
-async function chatOpenDraft(draft, { images = [], open = true, valid = () => true } = {}) {
+async function chatOpenDraft(draft, { images = [], open = true, valid = () => true, proj = "", task = null, title } = {}) {
   if (!SERVED) { toast(tr("チャットは serve 経由（http://localhost:8765）で使えます"), "err"); return false; }
   if (!await chatPanelCanSwitch() || !valid()) return false;
   if (images.length && !chatAgent(chatNewAgentId()).images) throw Error(tr("チャットで画像を送れるAIを選んでください"));
@@ -44,7 +44,7 @@ async function chatOpenDraft(draft, { images = [], open = true, valid = () => tr
     return false;
   }
   if (CH.panes[i]) chatStash(CH.panes[i]);
-  const pane = chatPane({ proj: "", agent: CH.agent, draft, imgs: images, draftSlot: "screen:" + aiRequestId() });
+  const pane = chatPane({ proj: proj || "", task: task || null, title, agent: CH.agent, draft, imgs: images, draftSlot: "screen:" + aiRequestId() });
   CH.panes[i] = pane;
   CH.ap = i;
   chatStash(pane);

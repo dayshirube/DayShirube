@@ -428,7 +428,7 @@ def serve(port: int = 8765) -> None:
                     elif q.get("limits") == ["codex"]:
                         self._json(200, {"limits": codex_usage_limits((q.get("agent") or ["codex"])[0])})
                     else:
-                        self._json(200, {"sessions": chat_all_sessions(), "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(),
+                        self._json(200, {"sessions": chat_all_sessions(), "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(), "ask_mode": chat_ask_mode(),
                                          "development_project": _chat_development_project() if self._term_ok() else None})
                 elif u.path == "/api/minutes":
                     self._json(200, list_minutes())

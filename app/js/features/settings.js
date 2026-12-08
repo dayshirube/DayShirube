@@ -66,6 +66,17 @@ function settingsChatMode(x) {
       cls: "set-pick set-pick-end", disabled: SETTINGS.saving, groups: [{ items }] })}</div>`;
 }
 
+// 画面のボタン（学ぶ・作業開始など）から AI に頼むとき（preferences.ask_mode）
+const SET_ASK_MODES = [["draft", "下書きに入れる", "依頼文を確かめ、AI やモデルを選んでから送ります"],
+  ["send", "すぐ送る", "ボタンを押すと、そのまま AI に送ります"]];
+function settingsAskMode(x) {
+  const title = tr(x.labels.ask_mode), cur = SET_ASK_MODES.find(([v]) => v === x.values.ask_mode) || SET_ASK_MODES[0];
+  const items = SET_ASK_MODES.map(([v, name, note]) => ({ attrs: `data-set-ask-mode="${v}"`, name: tr(name), note: tr(note), slideNote: true, on: v === cur[0] }));
+  return `<div class="set-agent"><div><label for="set-ask-mode"><b>${esc(title)}</b></label></div><span class="memo-spacer"></span>
+    ${pickHtml({ id: "set-ask-mode", label: tr(cur[1]), cap: title, capHidden: true, title, down: true,
+      cls: "set-pick set-pick-end", disabled: SETTINGS.saving, groups: [{ items }] })}</div>`;
+}
+
 function settingsAutoHandoff(prefs, agents, key) {
   const title = tr(prefs.labels[key]);
   const picker = `set-${key}`;
@@ -395,6 +406,14 @@ document.addEventListener("click", async (e) => {
     if (SETTINGS.saving || chatMode.getAttribute("aria-selected") === "true") return;
     await settingsSavePref("chat_mode", chatMode.dataset.setChatMode);
     if (typeof CH !== "undefined") CH.defaultMode = SETTINGS.data?.prefs?.values?.chat_mode || CH.defaultMode;
+    return;
+  }
+  const askMode = e.target.closest("[data-set-ask-mode]");
+  if (askMode) {
+    chatPickClose();
+    if (SETTINGS.saving || askMode.getAttribute("aria-selected") === "true") return;
+    await settingsSavePref("ask_mode", askMode.dataset.setAskMode);
+    if (typeof CH !== "undefined") CH.askMode = SETTINGS.data?.prefs?.values?.ask_mode || CH.askMode;
     return;
   }
   const handoff = e.target.closest("[data-set-auto-handoff]");

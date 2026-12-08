@@ -383,7 +383,7 @@
     }
     toast(message || t("コピーしました")); return true;
   }
-  // AI に頼む。本体の画面では新しい会話を開いて送る。枠の中では本人が確かめてチャットの下書きに入れる（送るのは本人）
+  // AI に頼む。本体の画面では新しい会話を開き、本人の設定（preferences.ask_mode）で下書きに入れるか送る。枠の中では本人が確かめてチャットの下書きに入れる（送るのは本人）
   // o = { title: 会話の名前, images: 添える画像, draft: true なら下書きまで }（本体の画面だけ）。戻り値は Promise（断られたら false か { error }）
   function chat(text, { title = "", images, draft = false } = {}) {
     if (draft && host()) return host().chatDraft?.(String(text), { images }) ?? Promise.resolve(false);

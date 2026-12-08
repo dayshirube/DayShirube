@@ -73,6 +73,7 @@ function aiBehavior(a, prefs) {
         : tr("自動選択を使うには、DayShirube Cloud に接続するか、個人の OpenAI API キーを登録してください");
   const blocks = [
     prefs?.labels.chat_mode ? settingsChatMode(prefs) : "",
+    prefs?.labels.ask_mode ? settingsAskMode(prefs) : "",
     ...(prefs ? ["chat_auto_handoff", "codex_auto_handoff"].filter((key) => prefs.labels[key]).map((key) => settingsAutoHandoff(prefs, a.agents, key)) : []),
     chatAppOk() ? `<div class="set-agent"><div><b>${tr("Codex の承認の記憶")}</b><small class="sub">${tr("「今後も許可」で覚えた操作を忘れさせます")}</small></div>
       <button type="button" class="btn sm" data-set-forget-approvals>${tr("記憶を消す")}</button></div>` : "",
