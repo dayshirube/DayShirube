@@ -61,7 +61,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(s.head.op, 1);
 
     // モデル・深さ（アイコンだけ。選ぶと色が付き、送るときに渡す）
-    assert.equal(await page.locator('#m-model option').first().textContent(), '既定（opus）');
+    assert.equal(await page.locator('#m-model option').first().textContent(), 'Opus（既定）');
     await page.selectOption('#m-model', 'sonnet');
     await page.selectOption('#m-effort', 'high');
     assert.equal(await page.locator('.m-pick.on').count(), 2);
