@@ -22,8 +22,9 @@ PY_BASE = f"https://github.com/astral-sh/python-build-standalone/releases/downlo
 PY_PREFIX = f"cpython-{PY_VERSION}+{PY_RELEASE}-x86_64-pc-windows-msvc-"
 PY_RUNTIME = PY_PREFIX + "install_only_stripped.tar.gz"
 PY_LICENSES = PY_PREFIX + "pgo-full.tar.zst"
-YAML_WHEEL = "pyyaml-6.0.3-cp313-cp313-win_amd64.whl"
-YAML_URL = "https://files.pythonhosted.org/packages/97/c9/39d5b874e8b28845e4ec2202b5da735d0199dbe5b8fb85f91398814a9a46/" + YAML_WHEEL
+YAML_WHEEL = "pyyaml-6.0.4-cp313-cp313-win_amd64.whl"   # 版は requirements-pyyaml.txt とそろえる
+YAML_SHA256 = "0a3a351f04dc124f9357512bdb80ac37cd1750cf1371da33e7cbb96d80ac865f"
+YAML_URL = "https://files.pythonhosted.org/packages/bd/09/e785d2a9d64de2449cc3aecaa03f1c34670d7a688dc00da7246a858b7e8f/" + YAML_WHEEL
 TRUSTSTORE_WHEEL = "truststore-0.10.5-py3-none-any.whl"
 TRUSTSTORE_URL = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/" + TRUSTSTORE_WHEEL
 WEBVIEW_VERSION = "1.0.4370.26"
@@ -120,7 +121,7 @@ def build(*, preview: bool = False) -> Path:
                      "cf57a88854708ab4db73fbc025cad94bc690edf199302e64c6dcad5723417382")
     licenses = _fetch(PY_LICENSES, PY_BASE + quote(PY_LICENSES),
                       "87ff3df2a1b7311f1fe831dc7f705c8102dd01377a44c9de9b30d9d3aa4f5969")
-    yaml = _fetch(YAML_WHEEL, YAML_URL, "79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c")
+    yaml = _fetch(YAML_WHEEL, YAML_URL, YAML_SHA256)
     truststore = _fetch(TRUSTSTORE_WHEEL, TRUSTSTORE_URL, "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c")
     webview = _fetch(WEBVIEW_PACKAGE, WEBVIEW_URL, "1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4")
     with tempfile.TemporaryDirectory(dir=release.DIST) as directory:

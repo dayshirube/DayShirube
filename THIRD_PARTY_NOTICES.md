@@ -29,7 +29,7 @@ MakeHuman の基本形、体型の変形、骨格、骨の重みを CC0 1.0 Univ
 | 部品 | 版 | ライセンス文 |
 |---|---|---|
 | [CPython（python-build-standalone の Windows 配布物）](https://github.com/astral-sh/python-build-standalone/releases/tag/20261201) | 3.13.18 | `runtime/LICENSE.txt`・`runtime/licenses/` |
-| [PyYAML](https://pypi.org/project/PyYAML/6.0.3/) | 6.0.3 | `runtime/Lib/site-packages/pyyaml-6.0.3.dist-info/licenses/LICENSE` |
+| [PyYAML](https://pypi.org/project/PyYAML/6.0.4/) | 6.0.4 | `runtime/Lib/site-packages/pyyaml-6.0.4.dist-info/licenses/LICENSE` |
 | [truststore](https://pypi.org/project/truststore/0.10.5/) | 0.10.5 | `runtime/Lib/site-packages/truststore-0.10.5.dist-info/licenses/LICENSE` |
 | [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) | 1.0.4370.26 | `licenses/WebView2-LICENSE.txt`・`licenses/WebView2-NOTICE.txt` |
 

@@ -1,6 +1,6 @@
 # 初回起動（first_run.py）と Mac アプリの作成（mac_app.py）が入れる PyYAML の版。自動では上げない。
 # 上げるときは脆弱性の知らせ（tools/deps.py・OSV）を見てから、版と全ファイルの SHA-256（PyPI の JSON）を差し替える。
-# Windows の ZIP に同梱する分は tools/windows_app.py の YAML_WHEEL で別に固定している。
+# Windows の ZIP に同梱する分（tools/windows_app.py の YAML_WHEEL・YAML_SHA256）も同じ版にそろえる（試験で確かめる）。
 pyyaml==6.0.4 \
     --hash=sha256:070c22b6f490d6cc30912be9fb9ab1af9c752769b39b53616f6510c3f038ee6a \
     --hash=sha256:0a3a351f04dc124f9357512bdb80ac37cd1750cf1371da33e7cbb96d80ac865f \

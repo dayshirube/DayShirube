@@ -17,6 +17,13 @@ class PyyamlPinTest(unittest.TestCase):
         text = (TOOLS / "requirements-pyyaml.txt").read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r"^\s*--hash=", text, re.M)), len(hashes))
 
+    def test_windows_bundle_uses_same_pin(self):
+        import windows_app
+        ver, hashes = mac_app.pinned("pyyaml")
+        self.assertTrue(windows_app.YAML_WHEEL.startswith(f"pyyaml-{ver}-"))
+        self.assertTrue(windows_app.YAML_URL.endswith("/" + windows_app.YAML_WHEEL))
+        self.assertIn(windows_app.YAML_SHA256, hashes)
+
     def test_first_run_installs_with_hashes(self):
         src = (TOOLS / "first_run.py").read_text(encoding="utf-8")
         self.assertIn('"--require-hashes"', src)
