@@ -17,7 +17,7 @@ function mPackTabs() {
 function mRenderPack(view, tab) {
   const src = `pack-frame/${encodeURIComponent(tab.pack)}/${tab.file.split("/").map(encodeURIComponent).join("/")}`;
   if (view.querySelector(".m-pack-frame")?.getAttribute("src") === src) return;
-  view.innerHTML = `<iframe class="m-pack-frame" data-pack-frame="${esc(tab.pack)}" sandbox="allow-scripts" allow="clipboard-write"
+  view.innerHTML = `<iframe class="m-pack-frame" data-pack-frame="${esc(tab.pack)}" sandbox="allow-scripts" allow="clipboard-write; screen-wake-lock *"
     src="${esc(src)}" title="${esc(tr(tab.title))}" referrerpolicy="no-referrer"></iframe>`;
 }
 
@@ -69,5 +69,12 @@ listenPackBroker("iframe.m-pack-frame", id => mScreenPacks().find(pack => pack.i
   "ui.openReference": [null, mPackReference],
   "ui.toast": [null, args => { toast(String(args?.text || "").slice(0, 200)); return true; }],
   "ui.style": [null, packFrameStyle],
+  // この時刻にスマホへ知らせる（同じ tag は置き換え。at: null で取り消す）。PC の入口が送る（tools/webpush.py）
+  "notify.at": [null, async (args, id) => {
+    const tag = String(args?.tag || "").slice(0, 40);
+    if (!tag) throw Error("tag が要ります");
+    await api("api/push/schedule", { tag: `${id}:${tag}`, at: args?.at ?? null, title: String(args?.title || "").slice(0, 80), body: String(args?.body || "").slice(0, 200) });
+    return true;
+  }],
   ...packStoreBroker("/api/mobile-pack-store"),
 });

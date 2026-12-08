@@ -70,6 +70,8 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/api/ai-sessions/count"}   # AI管制塔の判断待ちの件数だけ（本文は返さない）
 STATIC = {p for p in ALLOW_GET if not p.startswith("/api/") and p != "/data.js"}   # ETag で覚えさせる画面の部品
 # PC の画面も許可した端末でも通さないもの（外から触ると危ない・外では意味がない）
+# 鍵なしで返す画面の部品（ホーム画面に置いたときの manifest と、通知を受け取る service worker。中身は誰に見えてもよいもの）
+PUBLIC_GET = {"/sw.js", "/manifest.webmanifest", "/brand/bridge-192.png", "/brand/bridge-180.png"}
 FULL_DENY = {"/api/notify-history", "/api/remote", "/api/account", "/api/secrets", "/api/launch", "/api/codex/test", "/api/terminal", "/api/web"}   # ターミナル（PC を丸ごと操作できる）と Web の取り寄せ（PC の内側のネットワークに触れうる）は外から使わせない
 FULL_DENY_POST = {"/api/launcher", "/api/pc", "/api/open-file", "/api/deps", "/api/apps", "/api/harness"}
 _LOCK = threading.Lock()
@@ -204,6 +206,8 @@ def revoke(ws: Path, dev_id: str) -> int:
         devs = _load(f, [])
         keep = [] if dev_id == "all" else [d for d in devs if d["id"] != dev_id]
         _save(f, keep)
+    import webpush
+    webpush.drop_devices(ws, {d["id"] for d in keep})   # 外した端末には通知も送らない
     return len(devs) - len(keep)
 
 
@@ -494,11 +498,18 @@ def make_handler(ws: Path, serve_port: int):
                 if self._device():   # 登録済みなら、そのまま画面へ（鍵が一時的に通らなかったときに戻れるように）
                     return self._send(303, b"", "text/plain", {"Location": "m.html"})
                 return self._pair_page(prefill=(parse_qs(u.query).get("code") or [""])[0])   # pair?code=… のリンクなら入れておく
+            if u.path in PUBLIC_GET and not u.query:
+                return self._forward("GET", u.path, focus=False)
             dev = self._device()
             if not dev:
                 if u.path.startswith("/api/"):
                     return self._json(401, {"error": "端末が登録されていません"})
                 return self._send(303, b"", "text/plain", {"Location": "pair"})
+            if u.path in ("/api/push/key", "/api/push/pending"):   # スマホへの通知（tools/webpush.py）
+                import webpush
+                if u.path == "/api/push/key":
+                    return self._json(200, {"key": webpush.public_key(ws), "on": webpush.subscribed(ws, dev["id"])})
+                return self._json(200, {"items": webpush.pending(ws, dev["id"])})
             if u.path == "/api/mobile-connection":
                 if u.query:
                     return self._json(400, {"error": "使えない問い合わせです"})
@@ -607,6 +618,8 @@ def make_handler(ws: Path, serve_port: int):
             dev = self._device()
             if not dev:
                 return self._json(401, {"error": "端末が登録されていません"})
+            if u.path.startswith("/api/push/"):   # スマホへの通知の登録・試し・予約（PC の画面も許可した端末でも同じ）
+                return self._push_post(u.path, raw, dev)
             if dev.get("full"):   # PC の画面も許可した端末
                 return self._full_post(u, raw)
             if u.path == "/api/chat-file":   # 名前だけ渡す（置き場所・中身の検査は serve の chat_files.save）
@@ -623,6 +636,30 @@ def make_handler(ws: Path, serve_port: int):
             if ok is None:
                 return self._json(403, {"error": "スマホの画面からは使えない操作です"})
             self._forward("POST", u.path, json.dumps(ok, ensure_ascii=False).encode())
+
+        def _push_post(self, path: str, raw: bytes, dev: dict) -> None:
+            import webpush
+            try:
+                body = json.loads(raw or b"{}")
+            except ValueError:
+                body = None
+            if not isinstance(body, dict):
+                return self._json(400, {"error": "JSON ではありません"})
+            if path == "/api/push/subscribe":
+                if not webpush.subscribe(ws, dev["id"], body.get("endpoint")):
+                    return self._json(400, {"error": "この通知の送り先には送れません"})
+                return self._json(200, {"ok": True})
+            if path == "/api/push/unsubscribe":
+                return self._json(200, {"ok": True, "removed": webpush.unsubscribe(ws, dev["id"])})
+            if path == "/api/push/test":
+                return self._json(200, {"ok": True, "sent": webpush.test(ws, dev["id"])})
+            if path == "/api/push/schedule":   # パックの窓口 notify.at（js/mobile/pack.js が tag の頭にパックの id を付ける）
+                if not set(body) <= {"tag", "at", "title", "body"} or not isinstance(body.get("tag"), str):
+                    return self._json(400, {"error": "使えない問い合わせです"})
+                if not webpush.schedule(ws, body["tag"], body.get("at"), body.get("title", ""), body.get("body", "")):
+                    return self._json(400, {"error": "予約できない時刻です"})
+                return self._json(200, {"ok": True})
+            return self._json(404, {"error": "使えない操作です"})
 
         def _full_post(self, u, raw: bytes) -> None:
             if not full_ok("POST", u.path):
@@ -699,6 +736,12 @@ def run_in_serve(ws: Path, serve_port: int, every: float = 5) -> None:
             ensure(ws, serve_port)
         except Exception as ex:   # 入口の失敗で serve を止めない
             _BG["error"] = str(ex)[:200]
+        if _BG["httpd"]:
+            try:
+                import webpush
+                webpush.tick(ws)   # 時刻が来たスマホへの通知を送る
+            except Exception as ex:
+                sys.stderr.write(f"[remote] 通知を送れませんでした: {ex}\n")
         time.sleep(every)
 
 

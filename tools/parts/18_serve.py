@@ -1354,6 +1354,19 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, res | {"packs": packs.list_packs(ROOT, with_welcome=True)})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/push/schedule":  # PC の画面のパックから、スマホへの知らせを予約する（窓口 notify.at。js/features/pack-notify.js・tools/webpush.py）
+                if not self._local_ok() or self.headers.get("X-Bridge-Remote"):   # 外からは入口（tools/remote.py）が受ける
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import webpush
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if not isinstance(req, dict) or not set(req) <= {"tag", "at", "title", "body"} or not isinstance(req.get("tag"), str):
+                        raise ValueError("使えない問い合わせです")
+                    if not webpush.schedule(ROOT, req["tag"], req.get("at"), req.get("title", ""), req.get("body", "")):
+                        raise ValueError("予約できない時刻です")
+                    return self._json(200, {"ok": True})
+                except ValueError as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path in ("/api/pack-store", "/api/mobile-pack-store"):  # 隔離枠の保存。スマホは枠の画面があるパックだけ
                 if not self._local_ok() or self.headers.get("X-Focus") != "1":
                     return self._json(403, {"error": "forbidden"})

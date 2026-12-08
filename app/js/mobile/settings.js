@@ -42,6 +42,7 @@ function viewMobileSettings() {
         <dl class="m-settings-details">${row("この端末", mConnection ? device : "—")}</dl>
       </div>
     </section>
+    ${mPushSection()}
     <section aria-labelledby="m-settings-display">
       <h2 class="m-panel-head" id="m-settings-display">${esc(tr("見た目"))}</h2>
       <div class="m-panel">
@@ -65,6 +66,90 @@ function viewMobileSettings() {
     </section>
   </div>`;
 }
+
+// ================= 通知（PC の入口から、このスマホに知らせを送る。tools/webpush.py・sw.js） =================
+let mPush = { state: "", busy: false };   // state: "" 未確認・on・off・denied・pwa（ホーム画面から開けば使える）・none（使えない）・local（PC で開いている）
+const mPushIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+async function mPushCheck() {
+  if (location.port === "8765" || location.hostname === "localhost") return mPush.state = "local";
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    return mPush.state = mPushIos() && !navigator.standalone ? "pwa" : "none";
+  }
+  if (Notification.permission === "denied") return mPush.state = "denied";
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    const { on } = await api("api/push/key");
+    mPush.state = sub && on ? "on" : "off";
+  } catch { mPush.state = "none"; }
+  return mPush.state;
+}
+
+async function mPushOn() {
+  mPush.busy = true; render();
+  try {
+    if (await Notification.requestPermission() !== "granted") { mPush.state = "denied"; return; }
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const { key } = await api("api/push/key");
+    const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - key.length % 4) % 4)), (c) => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();   // 前の PC の鍵で登録していたときのため、毎回作り直す
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    await api("api/push/subscribe", { endpoint: sub.endpoint });
+    mPush.state = "on";
+    toast(tr("このスマホに通知を届けます"));
+  } catch (e) { toast(tr("通知をオンにできませんでした: {0}", { 0: e.message }), { err: true }); }
+  finally { mPush.busy = false; render(); }
+}
+
+async function mPushOff() {
+  mPush.busy = true; render();
+  try {
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+    await sub?.unsubscribe();
+    await api("api/push/unsubscribe", {});
+    mPush.state = "off";
+  } catch (e) { toast(e.message, { err: true }); }
+  finally { mPush.busy = false; render(); }
+}
+
+function mPushSection() {
+  if (!mPush.state) mPushCheck().then(() => M.tab === "settings" && render());
+  const note = {
+    on: "集中タイマーなど、パックが決めた時刻に、画面を閉じていても届きます。",
+    off: "画面を閉じていても、集中タイマーの終わりなどを知らせます。",
+    denied: "このスマホの設定で、DayShirube の通知が止められています。スマホの設定から許可してください。",
+    pwa: "iPhone では、Safari の共有ボタン →「ホーム画面に追加」で置いた DayShirube から開くと、通知を受け取れます（そこで端末の登録をもう一度します）。",
+    none: "このブラウザでは通知を受け取れません。",
+    local: "外からの入口（設定 → スマホ）で開いたときに使えます。",
+  }[mPush.state] || "確認中…";
+  const dis = mPush.busy ? "disabled" : "";
+  const btn = mPush.state === "on"
+    ? `<button type="button" class="m-nav-row m-settings-link" data-push-test ${dis}><span>${esc(tr("試しに送る"))}</span></button>
+       <button type="button" class="m-nav-row m-settings-link" data-push-off ${dis}><span>${esc(tr("通知を止める"))}</span></button>`
+    : mPush.state === "off" ? `<button type="button" class="m-nav-row m-settings-link" data-push-on ${dis}><span>${esc(tr("このスマホに通知を届ける"))}</span></button>` : "";
+  return `<section aria-labelledby="m-settings-push">
+      <h2 class="m-panel-head" id="m-settings-push">${esc(tr("通知"))}</h2>
+      <div class="m-panel">
+        <div class="m-nav-row m-settings-summary">
+          <div class="m-settings-tonal" aria-hidden="true">${IC.clock}</div>
+          <div class="m-settings-summary-text"><b>${esc(tr(mPush.state === "on" ? "オン" : "オフ"))}</b><small>${esc(tr(note))}</small></div>
+        </div>
+        ${btn}
+      </div>
+    </section>`;
+}
+
+document.addEventListener("click", async (event) => {
+  if (event.target.closest("[data-push-on]")) mPushOn();
+  else if (event.target.closest("[data-push-off]")) mPushOff();
+  else if (event.target.closest("[data-push-test]")) {
+    try { const { sent } = await api("api/push/test", {}); toast(sent ? tr("送りました。数秒で届きます") : tr("送れませんでした。「通知を止める」から入れ直してください"), { err: !sent }); }
+    catch (e) { toast(e.message, { err: true }); }
+  }
+});
 
 async function mCheckConnection() {
   if (mCheckingConnection) return;
