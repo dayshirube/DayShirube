@@ -1,4 +1,5 @@
-// Run with tests/code-viewer-server.py and the browser arguments in docs/code-structure.md.
+// Run with `python3 tests/code-viewer-server.py --starter-packs` and the browser arguments in docs/code-structure.md.
+// 新しいワークスペースの既定（最初の標準パックだけ）でメニューが収まるかを見る。--starter-packs が無いと全パックが入った状態になる。
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
@@ -35,6 +36,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(await nav.evaluate(el => el.scrollHeight > el.clientHeight), 'the menu should overflow on a short window');
     // クリック中も行が縮まず、項目の端で押しても画面が切り替わる。
     const link = nav.locator('a[data-route="packs"]');
+    await link.scrollIntoViewIfNeeded();   // 短い画面ではメニューの最後の行は隠れている
     const row = await link.boundingBox();
     await page.mouse.move(row.x + 36, row.y + 4);
     await page.mouse.down();
@@ -46,7 +48,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.mouse.wheel(0, 1000);
     await page.waitForFunction(() => {
       const menu = document.querySelector('#nav').getBoundingClientRect();
-      const last = document.querySelector('#nav a[data-route="bots"]').getBoundingClientRect();
+      const last = [...document.querySelectorAll('#nav a')].filter(a => a.offsetParent).at(-1).getBoundingClientRect();   // 表示している最後の項目
       return last.top >= menu.top && last.bottom <= menu.bottom + 1;
     });
     assert.deepEqual(await footer.boundingBox(), compactFoot, 'scrolling the menu should leave the footer in place');

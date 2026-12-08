@@ -75,6 +75,9 @@ if '--chat-agents' in sys.argv:
     agents.Antigravity.bin = lambda self: None
 else:
     tasks.chat_agents=lambda: [{"id": "claude", "label": "Claude Code", "ok": False}]
+if '--starter-packs' in sys.argv:   # 新しく作ったワークスペースと同じ最初の標準パックだけ（tools/setup.py と同じ。sidebar.browser.cjs）
+    import packs
+    packs.initialize_workspace(workspace)
 (root/'config.json').write_text(__import__('json').dumps({'workspace':str(workspace),'documents':str(source)}))
 print('Fixture:',root,flush=True)
 tasks.serve(8976)
