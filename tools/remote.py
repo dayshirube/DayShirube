@@ -157,11 +157,19 @@ def device_of(ws: Path, token: str | None) -> dict | None:
     return None
 
 
-def mobile_connection(device: dict | None = None) -> dict:
-    """スマホの設定に出す接続先、端末の表示名、本体の版。"""
+def mobile_connection(device: dict | None = None, *, ws: Path | None = None) -> dict:
+    """スマホの設定に出す接続情報と Cloud の入口。"""
+    import account
+    from cloud_link import DEFAULT_URL
     from release import version
+    try:
+        cloud_url = account.cloud_url(ws) if ws is not None else DEFAULT_URL
+        if "@" in urlparse(cloud_url).netloc:
+            cloud_url = None
+    except ValueError:
+        cloud_url = None
     return {"computer": socket.gethostname(), "registered": device is not None,
-            "device": device.get("name", "") if device else "", "version": version()}
+            "device": device.get("name", "") if device else "", "version": version(), "cloud_url": cloud_url}
 
 
 def touch(ws: Path, dev_id: str) -> None:
@@ -524,7 +532,7 @@ def make_handler(ws: Path, serve_port: int):
             if u.path == "/api/mobile-connection":
                 if u.query:
                     return self._json(400, {"error": "使えない問い合わせです"})
-                return self._json(200, mobile_connection(dev))
+                return self._json(200, mobile_connection(dev, ws=ws))
             if u.path in ("/", ""):
                 pc = dev.get("full") and not _mobile_ua(self.headers.get("User-Agent") or "")
                 return self._send(303, b"", "text/plain", {"Location": "index.html" if pc else "m.html"})

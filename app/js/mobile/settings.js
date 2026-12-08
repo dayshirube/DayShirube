@@ -42,6 +42,7 @@ function viewMobileSettings() {
         <dl class="m-settings-details">${row("この端末", mConnection ? device : "—")}</dl>
       </div>
     </section>
+    ${mAccountSection()}
     ${mPushSection()}
     <section aria-labelledby="m-settings-display">
       <h2 class="m-panel-head" id="m-settings-display">${esc(tr("見た目"))}</h2>
@@ -65,6 +66,27 @@ function viewMobileSettings() {
       </div>
     </section>
   </div>`;
+}
+
+function mAccountSection() {
+  let url;
+  try { url = new URL(mConnection?.cloud_url); }
+  catch { return ""; }
+  const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  if (url.username || url.password || (url.protocol !== "https:" && !local)) return "";
+  const links = [
+    ["プランと利用状況", "/billing"],
+    ["ログアウト", "/auth/logout"],
+    ["退会", "/account/delete"],
+  ];
+  return `<section aria-labelledby="m-settings-account">
+    <h2 class="m-panel-head" id="m-settings-account">${esc(tr("マイページ"))}</h2>
+    <div class="m-panel">
+      ${links.map(([label, path]) => `<a class="m-nav-row m-settings-link" href="${esc(url.origin + path)}">
+        <span>${esc(tr(label))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>`).join("")}
+    </div>
+  </section>`;
 }
 
 // ================= 通知（PC の入口から、このスマホに知らせを送る。tools/webpush.py・sw.js） =================

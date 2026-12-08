@@ -430,7 +430,7 @@ async function run() {
     await page.setViewportSize({ width: 390, height: 780 });
     await shot("mobile", "m.html", "main *, #app *, body > *");
     await page.route("**/api/mobile-connection", (route) => route.fulfill({
-      json: { computer: "仕事用 Mac", registered: true, device: "仕事用 iPhone",
+      json: { computer: "仕事用 Mac", registered: true, device: "仕事用 iPhone", cloud_url: "https://app.dayshirube.com",
         version: fs.readFileSync(path.join(core, "VERSION"), "utf8").trim() },
     }));
     await shot("mobile-settings", "m.html", ".m-tabs", async () => {
