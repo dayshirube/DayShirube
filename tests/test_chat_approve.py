@@ -28,7 +28,7 @@ def rpc(method, params):
         return json.load(reply)["result"]
 rpc("initialize", {"protocolVersion": "2025-03-26"})
 name = rpc("tools/list", {})["tools"][0]["name"]
-inp = {"command": "echo fictional-credential", "description": "fictional-credential"}
+inp = {"command": "cat fictional-credential", "description": "fictional-credential"}
 call = rpc("tools/call", {"name": name, "arguments": {"tool_name": "Bash", "input": inp}})
 r = json.loads(call["content"][0]["text"])
 if r["behavior"] == "allow":
@@ -71,11 +71,12 @@ class ChatApprove(unittest.TestCase):
     def run_with(self, allow):
         job = tasks.chat_start("やって", None, None, "safe")
         ask = next(e for e in self.wait(job, lambda r: any(e["k"] == "approve" for e in r["events"]))["events"] if e["k"] == "approve")
-        self.assertEqual((ask["name"], ask["text"]), ("Bash", "echo …"))
+        self.assertEqual((ask["name"], ask["text"]), ("Bash", "cat …"))
+        self.assertEqual(ask["summary"], "ファイルの中身を読み取ろうとしています。")
         self.assertTrue(ask["has_command"])
         self.assertNotIn("fictional-credential", json.dumps(ask))
         self.assertEqual(tasks.chat_approve_command(job, ask["id"]),
-                         {"command": "echo fictional-credential", "cwd": ""})
+                         {"command": "cat fictional-credential", "cwd": ""})
         notice = tasks.notify_history_status()["items"][0]
         self.assertEqual((notice["kind"], notice["link"]), ("chat-approval", tasks.chat_poll(job, 0)["session"]))
         self.assertNotIn("fictional-credential", json.dumps(notice))
@@ -111,6 +112,22 @@ class ChatApprove(unittest.TestCase):
         preview = chat_approve._preview("Bash", {"command": 'python3 tools/tasks.py worklog PROJ-123 --log "token=abc"'})
         self.assertEqual(preview, "tasks.py worklog PROJ-123 …")
         self.assertEqual(chat_approve._preview("Bash", {"command": "python3 tasks.py new-task 秘密の題"}), "tasks.py new-task …")
+
+    def test_shell_summary_checks_the_full_command_without_exposing_arguments(self):
+        cases = {
+            "git status --short": "Git で変更されたファイルや未登録のファイルを確認しようとしています。",
+            "cat confidential.md": "ファイルの中身を読み取ろうとしています。",
+            "umask 077": "新しいファイルを作るときのアクセス権を設定しようとしています。",
+            "umask 077 && other-tool private-argument": "新しいファイルを作るときのアクセス権を設定してから、別の操作を続けます。続く操作の影響は確認できません。",
+            "cat public.md > report.md": None,
+            "git status; other-tool": None,
+            'ls "$(other-tool)"': None,
+            "unknown-tool": None,
+        }
+        for command, expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(chat_approve._shell_summary("Bash", {"command": command}), expected)
+        self.assertIsNone(chat_approve._shell_summary("Bash", {"commands": ["git status"]}))
 
     def test_deny_tells_the_reason(self):
         done = self.run_with(False)

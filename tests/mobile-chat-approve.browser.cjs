@@ -24,7 +24,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.route('**/api/chat?**', route => {
       const q = new URL(route.request().url()).searchParams;
       if (q.get('session')) return route.fulfill(json({ history: [{ role: 'user', text: '確認用コマンドを実行して' }] }));
-      const events = [{ k: 'init', session: 's1' }, { k: 'approve', id: 'r1', name: 'Bash', text: 'python3 …' }];
+      const events = [{ k: 'init', session: 's1' }, { k: 'approve', id: 'r1', name: 'Bash', text: 'cat …', summary: 'ファイルの中身を読み取ろうとしています。' }];
       if (answered !== null) events.push({ k: 'approved', id: 'r1', allow: answered }, { k: 'done', ok: true, ms: 1000 });
       return route.fulfill(json({ events: events.slice(+q.get('since') || 0), next: events.length, done: answered !== null, session: 's1' }));
     });
@@ -40,7 +40,8 @@ const launchChromium = require('./browser-launch.cjs');
     await page.goto(`${origin}/m.html`);
     const card = page.locator('.m-approve.open');
     await card.waitFor();
-    assert.match(await card.textContent(), /python3 …/);
+    await card.getByText('ファイルの中身を読み取ろうとしています。', { exact: true }).waitFor();
+    assert.match(await card.textContent(), /cat …/);
     await page.reload();
     await card.waitFor();
     await card.getByRole('button', { name: '拒否' }).click();

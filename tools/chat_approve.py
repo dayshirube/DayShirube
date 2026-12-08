@@ -88,6 +88,31 @@ def _preview(name: str, inp: dict) -> str:
     return _mask(str(inp.get("file_path") or inp.get("notebook_path") or inp.get("path") or ""))
 
 
+_PATH_ARGS = r"(?:[ \t]+(?:[\w./][\w./-]*))+"  # シェルの展開、リダイレクト、オプションを含まない引数
+_BASH_SUMMARIES = (
+    (r"pwd", "今作業しているフォルダを確認しようとしています。"),
+    (r"ls(?:[ \t]+-[alh]{1,3})?(?:" + _PATH_ARGS + r")?", "フォルダの中にあるファイルやフォルダを一覧で確認しようとしています。"),
+    (r"cat" + _PATH_ARGS, "ファイルの中身を読み取ろうとしています。"),
+    (r"git[ \t]+status(?:[ \t]+(?:--short|-sb))?", "Git で変更されたファイルや未登録のファイルを確認しようとしています。"),
+    (r"git[ \t]+diff(?:[ \t]+--(?:stat|cached|name-only))?", "Git に記録した内容との差分を確認しようとしています。"),
+    (r"umask(?:[ \t]+-S)?", "新しいファイルを作るときのアクセス権の設定を確認しようとしています。"),
+    (r"umask[ \t]+[0-7]{3,4}", "新しいファイルを作るときのアクセス権を設定しようとしています。"),
+)
+
+
+def _shell_summary(name: str, inp: dict) -> str | None:
+    # コマンド全文と照合し、先頭のプログラム名だけから全体の影響を判断しない。
+    if name != "Bash" or not isinstance(command := inp.get("command"), str):
+        return None
+    command = command.strip()
+    for pattern, summary in _BASH_SUMMARIES:
+        if re.fullmatch(pattern, command, re.ASCII):
+            return summary
+    if re.match(r"umask[ \t]+[0-7]{3,4}[ \t]*&&[ \t]*\S", command):
+        return "新しいファイルを作るときのアクセス権を設定してから、別の操作を続けます。続く操作の影響は確認できません。"
+    return None
+
+
 @dataclass
 class Pending:
     deadline: float
@@ -150,6 +175,8 @@ class Approvals:
                         return {"behavior": "allow", "updatedInput": inp}
             self.pending[rid] = request
             event = {"k": "approve", "id": rid, "name": _mask(name), "text": _preview(name, inp)}
+            if summary := _shell_summary(name, inp):
+                event["summary"] = summary
             if request.command:
                 event["has_command"] = True
             if request.fingerprint is not None:

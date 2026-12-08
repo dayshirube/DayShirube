@@ -7,7 +7,7 @@ function mchatApproveEvent(e) {
     if (M.msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = M.msgs[M.msgs.length - 1];
     if (last?.live && !last.text) M.msgs.pop(); else if (last) last.live = false;
-    M.msgs.push({ role: "approve", job: M.run?.job, id: e.id, name: e.name, text: e.text });
+    M.msgs.push({ role: "approve", job: M.run?.job, id: e.id, name: e.name, text: e.text, summary: e.summary });
     if (M.tab !== "chat") toast(tr("許可待ち"), { label: tr("開く"), run: () => { M.tab = "chat"; localStorage.setItem("m-tab", "chat"); render(); } });
   } else {
     const m = M.msgs.find((x) => x.role === "approve" && x.id === e.id);
@@ -18,7 +18,9 @@ function mchatApproveHtml(m) {
   const open = m.answer === undefined && M.run?.job && M.run.job === m.job;
   const state = m.answer === true ? tr("許可しました") : m.expired ? tr("時間切れのため拒否しました")
     : m.answer === false ? tr("拒否しました") : tr("答えずに終わりました");
-  return `<div class="m-approve${open ? " open" : ""}"><b>${tr("許可しますか？")}</b> <small>${esc(m.name || "")}</small>
+  const shell = open && (m.name === "Bash" || m.name === "PowerShell");
+  return `<div class="m-approve${open ? " open" : ""}"><b>${tr("許可しますか？")}</b> <small>${shell ? tr("ターミナル操作") : esc(m.name || "")}</small>
+    ${shell ? `<p>${esc(tr(m.summary || "このターミナル操作の影響は確認できません。"))}</p>` : ""}
     ${m.text ? `<p>${esc(m.text)}</p>` : ""}
     ${open ? `<div class="m-approve-btns"><button data-m-approve="1" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("許可")}</button><button data-m-approve="0" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("拒否")}</button></div>`
       : `<small class="m-approve-state">${state}</small>`}</div>`;

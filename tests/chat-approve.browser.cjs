@@ -22,8 +22,9 @@ const launchChromium = require('./browser-launch.cjs');
     let answered = null;
     let expired = false;
     let finished = false;
-    const ask = { k: 'approve', id: 'r1', name: 'Bash', text: 'python3 …', can_remember: true, has_command: true };
-    const command = 'cd "/workspace/example" &&\npython3 tools/tasks.py check\n# ' + 'long-path-'.repeat(18) + '<end>';
+    const summary = '新しいファイルを作るときのアクセス権を設定してから、別の操作を続けます。続く操作の影響は確認できません。';
+    const ask = { k: 'approve', id: 'r1', name: 'Bash', text: 'umask … （/workspace/example）', summary, can_remember: true, has_command: true };
+    const command = 'umask 077 &&\npython3 tools/tasks.py check\n# ' + 'long-path-'.repeat(18) + '<end>';
     const readNotices = new Set();
     await page.route('**/api/notify-history', route => {
       const body = route.request().postDataJSON();
@@ -53,7 +54,7 @@ const launchChromium = require('./browser-launch.cjs');
       if (query.has('job')) {
         const since = +query.get('since');
         const edits = Array.from({ length: 9 }, (_, i) => ({ k: 'tool', name: 'Edit', path: `/workspace/note-${i + 1}.md` }));
-        const events = [{ k: 'init', session: sid, agent: 'codex' }, ...edits, ask, { ...ask, id: 'r2', can_remember: false }];
+        const events = [{ k: 'init', session: sid, agent: 'codex' }, ...edits, ask, { ...ask, id: 'r2', summary: undefined, can_remember: false }];
         if (answered !== null) events.push({ k: 'approved', id: 'r1', allow: answered.allow, remembered: answered.remember });
         if (expired) events.push(
           { k: 'approved', id: 'r2', allow: false, expired: true },
@@ -105,8 +106,11 @@ const launchChromium = require('./browser-launch.cjs');
     await row.getByText('許可待ち', { exact: true }).waitFor();
     await row.locator('.chat-approval-mark').waitFor();
     assert.equal(await row.locator('.chat-spin').count(), 0);
-    assert.equal(await card.locator('.chat-approve-tool').textContent(), 'Bash');
-    assert.equal(await card.locator('.chat-approve-text').textContent(), 'python3 …');
+    assert.equal(await card.locator('.chat-approve-tool').textContent(), 'ターミナル操作');
+    assert.equal(await card.locator('.chat-approve-text').textContent(), ask.text);
+    await card.getByText(summary, { exact: true }).waitFor();
+    await page.locator('[data-approve-id="r2"]').getByText('このターミナル操作の影響は確認できません。').waitFor();
+    if (process.argv[5]) await card.screenshot({ path: process.argv[5] });
     assert.doesNotMatch(await row.textContent(), /Bash|python3/);
     await page.getByRole('button', { name: '別の会話', exact: false }).click();
     await card.waitFor({ state: 'detached' });

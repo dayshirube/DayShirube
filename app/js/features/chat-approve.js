@@ -11,7 +11,7 @@ function chatApproveEvent(msgs, run, e) {
     if (msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = msgs[msgs.length - 1];
     if (last?.role === "assistant" && last.live) { if (last.text) last.live = false; else msgs.pop(); }
-    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, canRemember: e.can_remember, hasCommand: e.has_command });
+    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, canRemember: e.can_remember, hasCommand: e.has_command });
     if (!chatVisible(paneOfMsgs(msgs)) && !run.replay)
       toast(tr("許可待ち"), "", { label: tr("開く"), run: () => { if (run.sid) chatNotice(run.sid); else location.hash = "#/chat"; } });
   } else if (e.k === "approved") {
@@ -35,8 +35,11 @@ function chatApproveHtml(m) {
   const remember = m.canRemember && chatAppOk()
     ? `<button type="button" class="btn sm" data-chat-approve="remember" ${data} title="${esc(rememberLabel)}" aria-description="${esc(rememberLabel)}">${tr("次回も許可")}</button>` : "";
   const command = m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : "";
+  const shell = m.name === "Bash" || m.name === "PowerShell";
+  const summary = shell ? `<div class="chat-approve-summary">${esc(tr(m.summary || "このターミナル操作の影響は確認できません。"))}</div>` : "";
   return `<div class="chat-approve open" data-approve-id="${esc(m.id)}">
-    <div class="chat-approve-head">${I.shield}<b>${tr("許可しますか？")}</b>${tool}</div>
+    <div class="chat-approve-head">${I.shield}<b>${tr("許可しますか？")}</b>${shell ? `<span class="chat-approve-tool">${tr("ターミナル操作")}</span>` : tool}</div>
+    ${summary}
     ${preview}
     <div class="chat-approve-btns">${command}<button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${tr("許可")}</button>${remember}<button type="button" class="btn sm" data-chat-approve="0" ${data}>${tr("拒否")}</button></div>
   </div>`;
