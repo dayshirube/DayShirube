@@ -125,3 +125,25 @@ class MobilePostTest(unittest.TestCase):
         status, _, response = post(path, b"test attachment", {**headers, "Content-Type": "application/octet-stream"})
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(response), {"path": path, "body": "test attachment"})
+
+    def test_silent_connection_is_closed_before_headers(self):
+        import socket
+        import time
+        port = self.start_server(remote.make_handler(Path("."), 0))
+        with patch.object(remote, "HEADER_READ_TIMEOUT", 0.3), patch("sys.stderr"):
+            silent = socket.create_connection(("127.0.0.1", port), timeout=5)
+            self.addCleanup(silent.close)
+            started = time.monotonic()
+            self.assertEqual(silent.recv(1), b"")   # 何も送らない相手は、期限で切られる
+            self.assertLess(time.monotonic() - started, 3)
+
+            partial = socket.create_connection(("127.0.0.1", port), timeout=5)
+            self.addCleanup(partial.close)
+            partial.sendall(b"GET /m.html HTTP/1.1\r\nHost: x\r\n")   # ヘッダーの途中で止まる
+            self.assertEqual(partial.recv(1), b"")
+
+            # 期限内に送り終えた要求には答え、返事の書き出しには期限を残さない
+            ok = socket.create_connection(("127.0.0.1", port), timeout=5)
+            self.addCleanup(ok.close)
+            ok.sendall(b"GET /nothing HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+            self.assertTrue(ok.recv(64).startswith(b"HTTP/1."))

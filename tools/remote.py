@@ -50,6 +50,7 @@ MAX_CHAT_BODY = 36_000_000   # 登録した端末のチャットだけ（画像�
 MAX_FILE_BODY = 30 * 1024 * 1024   # 登録した端末のファイルの添付（/api/chat-file。tools/chat_files.py の MAX_BYTES と同じ）
 BODY_READ_TIMEOUT = 30  # 本文全体を読み終えるまでの秒数
 UPLOAD_READ_TIMEOUT = 120
+HEADER_READ_TIMEOUT = 30   # 要求の1行目とヘッダーを受け取り終えるまでの秒数（接続して黙ったままの相手にスレッドを持たせ続けない）
 CHAT_IMG_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 PACK_FRAME = re.compile(r"^/pack-frame/([a-z0-9][a-z0-9-]{0,40})/(.+)$")
 PACK_ASSET_TTL = 3600
@@ -390,11 +391,21 @@ def make_handler(ws: Path, serve_port: int):
     class H(BaseHTTPRequestHandler):
         server_version = "BridgeRemote"
 
+        def handle_one_request(self):
+            # ヘッダーを待つあいだだけ期限を付ける（キープアライブの次の要求も同じ）。返事の書き出しには付けない（遅い回線の動画など）
+            self.connection.settimeout(HEADER_READ_TIMEOUT)
+            super().handle_one_request()
+
+        def parse_request(self):
+            ok = super().parse_request()
+            self.connection.settimeout(None)
+            return ok
+
         def log_message(self, fmt, *a):   # 本文・クッキーは出さない
-            path = urlparse(self.path).path
+            path = urlparse(getattr(self, "path", "") or "").path   # ヘッダーの前に期限が切れたときは path が無い
             if path.startswith("/mobile-pack/"):
                 path = "/mobile-pack/…"
-            sys.stderr.write(f"[remote] {self.command} {path} {a[1] if len(a) > 1 else ''}\n")
+            sys.stderr.write(f"[remote] {getattr(self, 'command', None) or '-'} {path} {a[1] if len(a) > 1 else ''}\n")
 
         def _send_headers(self, code: int, size: int, ctype: str, extra: dict | None = None) -> None:
             self.send_response(code)
