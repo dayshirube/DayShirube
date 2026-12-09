@@ -24,6 +24,7 @@ REQUEST_COLUMNS = {
     "target_chat": "TEXT",
     "target_name": "TEXT",
     "child_session": "TEXT",   # チャットから新しいチャットに頼んだときの、子の会話（session は依頼元のまま）
+    "ask_approval": "INTEGER NOT NULL DEFAULT 0",
 }
 REQUEST_VIEW = """
     SELECT r.*, b.state AS batch_state, b.error AS batch_error, b.result AS batch_result, b.proposal_run, b.proposal_index
@@ -184,11 +185,13 @@ class ChatRequests:
                 message = target["message"]
                 db.execute("""
                     INSERT INTO requests (id, bot, bot_name, run, proposal, title, message, agent, at, direction,
-                                          session, batch_id, source_bot, source_bot_name, target_chat, target_name)
-                    VALUES (?, ?, ?, ?, -1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          session, batch_id, source_bot, source_bot_name, target_chat, target_name,
+                                          ask_approval)
+                    VALUES (?, ?, ?, ?, -1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (rid, bot, bot_name, rid, message.splitlines()[0][:80], message, target["agent"], at, direction,
                       origin_chat, batch_id, bot_id, origin_bot["name"] if origin_bot else None,
-                      target["id"] if target["kind"] == "chat" else None, target["name"]))
+                      target["id"] if target["kind"] == "chat" else None, target["name"],
+                      int(target.get("ask_approval", False))))
 
     def waiting(self, limit: int = -1, *, bots: bool = False) -> list[dict]:
         directions = (CHAT_TO_BOT, BOT_TO_BOT) if bots else (BOT_TO_CHAT, CHAT_TO_CHAT)

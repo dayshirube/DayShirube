@@ -54,7 +54,9 @@ def chat_bot_request_status(sessions: list[str]) -> dict:
     return {"sessions": {sid: requests.for_session(sid) for sid in roots}}
 
 
-def delegate_requests(req: dict, *, origin_bot: str | None = None) -> dict | None:
+def delegate_requests(req: dict, *, origin_bot: str | None = None, local_controls: bool = False) -> dict | None:
+    from codex_accounts import ManagedCodex
+
     requests = ChatRequests(GEN)
     try:
         batch_id = uuid.UUID(str(req.get("request") or "")).hex
@@ -122,7 +124,10 @@ def delegate_requests(req: dict, *, origin_bot: str | None = None) -> dict | Non
         if kind != "new-chat" and (kind, ident) in seen:
             raise ValueError("依頼先が重複しています")
         seen.add((kind, ident))
-        destinations.append({"kind": kind, "id": ident, "name": name, "agent": agent, "message": message})
+        ask = bool(local_controls and session and kind == "new-chat"
+                   and (agent == "codex" or isinstance(chat_agent_adapter(agent), ManagedCodex)))
+        destinations.append({"kind": kind, "id": ident, "name": name, "agent": agent, "message": message,
+                             "ask_approval": ask})
 
     if origin_bot and req.get("run"):
         run, index = str(req["run"]), int(req.get("index"))
@@ -351,7 +356,8 @@ def _start_queued_chat_requests(requests: ChatRequests) -> None:
             # 起動中のチャットを開き直すとき、依頼文に続くツール・本文はストリームから再現する。
             history_before = len(chat_history(target)) if target else 1
             jid = chat_start(message, target, None, "reply" if target else "safe",
-                             title=None if target else f"{origin}: {row['title']}"[:60], agent=agent, ask=False,
+                             title=None if target else f"{origin}: {row['title']}"[:60], agent=agent,
+                             ask=bool(row["ask_approval"]),
                              **({"folder": folder} if folder else {}))
         except Exception as exc:
             requests.finish(row["id"], "failed", str(exc)[:2000])

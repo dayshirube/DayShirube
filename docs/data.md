@@ -1,6 +1,7 @@
 # データ構成
 
 > 最終更新: 2026-12-09
+> 変更履歴: 2026-12-09 新規 Codex チャットへの依頼に承認の有無を保存
 > 変更履歴: 2026-12-07 preferences.pack_welcome を「画面を初めて開いたときの案内」に変更
 > 変更履歴: 2026-12-06 Claude Code の完了通知の対応 OS を追記
 > 変更履歴: 2026-12-06 日誌と自分時間の予定の保存先と表示を追記
@@ -63,7 +64,7 @@
 
 | パス | 内容 |
 |---|---|
-| `data/profile.yaml` | 勤務時間・昼休み（曜日別の上書き `lunch_by_weekday` あり）・朝食・夕食の目安（`breakfast`・`dinner`。各 `start`・`end` を `HH:MM` で指定し、目安が無ければ `null`）・出社日・固定会議・祝日・単発の予定や半休（`schedule_exceptions`）・通知・バックアップ・対応タスクへの作業ログの自動記録（`preferences.auto_worklog`）・パックの画面を初めて開いたとき AI と始める案内を出すか（`preferences.pack_welcome`。既定はオン）・チャットの依頼に合うスキルの自動の選択（`preferences.skill_pick`。選んだ記録は `.bridge/skill_picks.jsonl`）・スキルの気づき記録と改善案の自動作成（`preferences.skill_grow`。既定はオフ）・そのうち小さな直しの自動採用（`preferences.skill_grow_auto_adopt`。既定はオフ。採用の記録は `.bridge/skill_auto_adopted.json`）・スマホから開く入口と DayShirube Cloud へのつなぎ（`preferences.remote`・`remote_cloud`）・資料を Word にするときの書体（`preferences.office_font`。既定は Yu Gothic）・Bridge AI を使うか（`bridge_ai: false` で OpenAI の API に送る機能を止める）・個人APIキーで使うこのPCの予算目安（`bridge_ai_quota` の `monthly_usd`・`extra_usd`・`extra_month`）の設定 |
+| `data/profile.yaml` | 勤務時間・昼休み（曜日別の上書き `lunch_by_weekday` あり）・朝食・夕食の目安（`breakfast`・`dinner`。各 `start`・`end` を `HH:MM` で指定し、目安が無ければ `null`）・出社日・固定会議・祝日・単発の予定や半休（`schedule_exceptions`）・通知・バックアップ・対応タスクへの作業ログの自動記録（`preferences.auto_worklog`）・パックの画面を初めて開いたとき AI と始める案内を出すか（`preferences.pack_welcome`。既定はオン）・チャットの依頼に合うスキルの自動の選択（`preferences.skill_pick`。選んだ記録は `.bridge/skill_picks.jsonl`）・スキルの気づき記録と改善案の自動作成（`preferences.skill_grow`。既定はオフ）・そのうち小さな直しの自動採用（`preferences.skill_grow_auto_adopt`。既定はオフ。採用の記録は `.bridge/skill_auto_adopted.json`）・合うスキルが無かった依頼から新しいスキルの案を作るか（`preferences.skill_seed`。既定はオフ。案は `.bridge/skill_seeds/`、見送った名前と前回の確認は `.bridge/skill_seed_state.json`）・スマホから開く入口と DayShirube Cloud へのつなぎ（`preferences.remote`・`remote_cloud`）・資料を Word にするときの書体（`preferences.office_font`。既定は Yu Gothic）・Bridge AI を使うか（`bridge_ai: false` で OpenAI の API に送る機能を止める）・個人APIキーで使うこのPCの予算目安（`bridge_ai_quota` の `monthly_usd`・`extra_usd`・`extra_month`）の設定 |
 | `data/pack-store/travel-split/group-groups/<UUID>.json` | 「割り勘」で作ったグループごとのメンバー・支出・精算履歴。単独で追加しても「旅のしおり」の「割り勘グループ」から開いても同じファイルを読み書きする |
 | `data/pack-store/travel-planner/group-trips/<UUID>.json` | 旅のしおり1冊。旅程（終了時刻・前の予定からの移動）・スポットの住所と現地時間・予約の状態と番号・出発前の準備と持ち物・旅行中の実費・割り勘のメンバーと精算・表紙・旅費と採用レート・出典付きガイド・分類・振り返りを版付きで保存。為替の履歴キャッシュは `.bridge/travel-rates/<通貨>.json` |
 | `data/pack-store/travel-planner/group-ideas/<UUID>.json` | 旅先の候補。AI が調べた行き先の理由・季節・日数・1人の旅費の目安・見どころ・出典と、写真（縮小JPEG・撮影者・利用条件）を1件ずつ版付きで保存。一覧は写真を含まない |
@@ -117,6 +118,7 @@ Windows で選んだ通知音の名前は `preferences.notify_sound_windows` に
 | `data/memos/templates/<名前>.md` | メモ帳の自分のテンプレート（新しいページで選ぶ。中身は本文の Markdown だけ）。画面の「テンプレートに保存」で作る |
 | `minutes/.trash/` | 議事録のゴミ箱。作業フォルダまたはワークスペースの `minutes/` から画面で移した Markdown を保持する。同じ名前のファイルがあれば連番を付ける |
 | `data/bots/<id>.yaml` | AI bot の定義（1体1枚）。名前・役割（`role`）・きっかけの時刻（`when`）・1日の上限・Claude のモデル・会話に使う AI（`chat_agent`、省略時は Claude）・オンオフ（`enabled`）。結果と案は `.bridge/bots/`（`docs/bots.md`） |
+| `data/bots/quiet.json` | AI bot の控え（見送った件・反応のない件・「続けますか」に答えた日）。自動で書く。消すと控えが解ける（`docs/bots.md` の「控える」） |
 | `diagram-assets/` | draw.io の図の素材庫（ロゴ・アイコンの SVG・PNG。サブフォルダがまとまり）。エディタの左の一覧「自分の素材」と、AI が書く図の `image=asset:<名前>` に使う。作業フォルダの `diagram-assets/` にも置ける（そちらが先）。`tools/drawio.py` |
 | `data/harness.yaml` | 自分用のハーネス（AI に守らせる約束）の追加・取りやめ。`protect`（触らせないファイル）・`after_edit`（書き換えたら走らせるコマンド）・`on_start`・`on_done`・`never`（文で頼む約束）・`disable`（既定をやめる）。共通の既定は本体の `rules/harness.yaml`。直したら `tasks.py harness build` で各 AI へ配る（`docs/harness.md`） |
 
@@ -144,7 +146,7 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `.bridge/installed_apps.json`（Windows/WSL）、`.bridge/installed_apps_macos.json`（macOS） | 画面の「アプリ」の一覧、前回からの変化、確認済みの記録。`python3 tools/installed_apps.py <ワークスペース>` でも取り直せる |
 | `.bridge/code-notes/` | 資料の画面の「AI で説明を作る」の結果 |
 | `.bridge/notifications.sqlite3` | 会議、タスクの期限前・期限当日・期限超過・催促候補、AI の許可待ち・作業完了・作業失敗と既読状態を、この PC のワークスペースに30日間保存する。許可待ちの表示は現在のジョブの状態に従う。期限の通知は種類・タスク・期限日の組み合わせで記録する。催促候補はタスクと待ち始めた日または最後に催促した日の組み合わせで記録する |
-| `.bridge/chat_requests.sqlite3` | チャットと AI bot の間の依頼、進捗、結果。分担した依頼の組と自動再開の状態、チャットから頼んで作った子の会話（`child_session`）も保存する。再試行では新しい子が進捗を返し、過去の試行も一覧で親の下に残る。サーバーを起動し直しても残る。この PC のワークスペース内に保存する |
+| `.bridge/chat_requests.sqlite3` | チャットと AI bot の間の依頼、進捗、結果。分担した依頼の組と自動再開の状態、チャットから頼んで作った子の会話（`child_session`）も保存する。PC で新しい Codex チャットに頼むと承認を受け付ける印（`ask_approval`）が付く。承認待ちの操作自体は実行中のジョブで管理する。再試行では新しい子が進捗を返し、過去の試行も一覧で親の下に残る。依頼の記録はこの PC のワークスペース内に保存する |
 | `.bridge/session_reviews.sqlite3` | 「AI管制塔」を使っている間に完了した依頼と返事、到着時刻と確認順。同じ会話に新しい返事が届くと古い未確認の返事は確認済みにし、件数（`earlier`）を新しい返事に引き継ぐ。普段のチャット（スマホも）で読んだ・続けて送った会話の返事も確認済みにする。確認・返信後はその往復の本文を消し、処理済みの印と会話の最初の依頼の抜粋を保持する。返事の種類（質問・失敗・報告）と、会話とタスクのひも付け（`session_tasks`。空は本人が外した印）と、実行枠が空くのを待つ予約（`queued`。送る内容と、始められなかった理由）も持つ。往復ごとに変えたファイル・行数・テストの成否（`work`。会話の出来事から作り、確認後に消す）も残す。本人が「この会話は終わり」にした会話と時刻（`closed_sessions`。その後に始めた依頼の返事が届くと外す）も持つ |
 | `.bridge/claude-accounts.json`・`.bridge/codex-accounts.json`・`.bridge/antigravity-accounts.json` | この PC の AI 接続一覧。認証情報はワークスペース外に置く。Antigravity の一覧には接続 ID・名前・Google Cloud プロジェクト ID を保存し、ADC は `~/.local/share/bridge/antigravity-accounts/<ID>/` に置く |
 | `.bridge/google-calendar/credentials.json` | Google カレンダー用の非公開の認証ファイル。 `accounts` に `client_id`・`client_secret`・`refresh_token` を持つアカウントを並べる。フォルダは本人専用とし、Git の管理外に置く |

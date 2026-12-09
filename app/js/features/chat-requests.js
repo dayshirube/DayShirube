@@ -48,6 +48,7 @@ function chatPendingChildren(session, rows = CHAT_BOT_REQUESTS.bySession.get(ses
 function requestProgressText(sid) {
   const run = runOfSid(sid);
   if (!run) return tr("起動中…");
+  if (chatWaitingApproval(run)) return tr("許可待ち");
   const label = (CHAT_PHASE[run.phase] || CHAT_PHASE.think)(run);
   if (run.phase === "tool" && run.ptext) return label + " · " + run.ptext;
   const last = run.msgs.at(-1);
@@ -59,6 +60,11 @@ function requestProgress(row) {
   const sid = row?.child_session || row?.target_chat;
   return sid && row.state === "running"
     ? `<span class="chat-request-progress" data-request-progress="${esc(sid)}">${esc(requestProgressText(sid))}</span>` : "";
+}
+
+function requestApprovalHtml(sid) {
+  const approval = chatWaitingApproval(runOfSid(sid));
+  return approval ? chatApproveHtml(approval) : "";
 }
 
 function requestContinuationLabel(state) {
@@ -120,6 +126,8 @@ function chatBotRequestCards(rows, session) {
       <summary><b>${incoming ? tr("受け取った依頼") : esc(r.target_name || r.bot_name)}</b><span class="chat-request-title">${esc(r.title)}</span>
         ${chatRequestBadge(r.state)}${continuation ? `<small>${tr(continuation)}</small>` : ""}${requestProgress(r)}</summary>
       <div class="chat-bot-request-body"><div class="bot-draft">${esc(r.message)}</div>
+        ${r.state === "running" && r.ask_approval && r.child_session
+          ? `<div data-request-approval="${esc(r.child_session)}"></div>` : ""}
         ${r.result ? `<div class="md-body">${r.state === "done" ? chatReplyHtml(r.result, D.root, true) : esc(r.result)}</div>` : ""}
         ${(r.continuation_error || (!incoming && group.length === 1 && r.batch_error)) ? `<div class="sub">${esc(r.continuation_error || r.batch_error)}</div>` : ""}
         <div class="chat-bot-request-actions">

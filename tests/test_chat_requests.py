@@ -343,10 +343,12 @@ class ChatRequestTest(unittest.TestCase):
         req = self.batch_request(targets=[{"kind": "new-chat", "id": "codex", "message": "絵を作って"},
                                           {"kind": "new-chat", "id": "codex", "message": "図も作って"}])
         with patch.multiple(tasks, chat_agents=lambda: agents, _chat_cwd=lambda project, native: Path("/origin")):
-            self.assertEqual(tasks.delegate_requests(req), tasks.delegate_requests(req))   # 同じ ID の再送は1件
+            self.assertEqual(tasks.delegate_requests(req, local_controls=True),
+                             tasks.delegate_requests(req, local_controls=True))   # 同じ ID の再送は1件
             self.assertEqual([r["target_name"] for r in self.queue.batch_members(BATCH)], ["新しいチャット（Codex）"] * 2)
             tasks.chat_requests_tick(self.queue)
         self.assertEqual(self.start.call_count, 2)
+        self.assertTrue(all(call.kwargs["ask"] for call in self.start.call_args_list))
         call = self.start.call_args_list[0]
         self.assertEqual(call.args[1:4], (None, None, "safe"))
         self.assertEqual((call.kwargs["agent"], call.kwargs["folder"]), ("codex", Path("/origin")))
@@ -368,6 +370,16 @@ class ChatRequestTest(unittest.TestCase):
         missing["request"] = "3" * 32
         with self.assertRaisesRegex(ValueError, "CLI"):
             tasks.delegate_requests(missing)
+
+    def test_request_cannot_enable_approvals_without_local_pc(self):
+        req = self.batch_request(targets=[{"kind": "new-chat", "id": "codex", "message": "資料の確認",
+                                          "ask_approval": True}])
+        with patch.object(tasks, "chat_agents", return_value=[{"id": "codex", "ok": True}]):
+            tasks.delegate_requests(req)
+            tasks.delegate_requests(req, local_controls=True)
+            tasks.chat_requests_tick(self.queue)
+        self.assertEqual(self.start.call_count, 1)
+        self.assertFalse(self.start.call_args.kwargs["ask"])
 
     def test_retried_child_links_to_the_new_session(self):
         req = self.batch_request(targets=[{"kind": "new-chat", "id": "claude", "message": "資料の確認"}])

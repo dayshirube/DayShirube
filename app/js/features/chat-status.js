@@ -58,6 +58,10 @@ function chatStatusPaint() {
     const text = requestProgressText(sid);
     if (el.textContent !== text) el.textContent = text;
   }
+  for (const el of document.querySelectorAll("[data-request-approval]")) {
+    const html = requestApprovalHtml(el.dataset.requestApproval);
+    if ((el._h ?? "") !== html) { el._h = html; el.innerHTML = html; }
+  }
   document.querySelectorAll(".chat-run-line[data-run-sid]").forEach((el) => { const r = runOfSid(el.dataset.runSid); if (r) { const t = chatRunLine(r); if (el.textContent !== t) el.textContent = t; } });
   CH.panes.forEach((_, i) => { const b = $(`.chat-status[data-pane="${i}"]`); if (!b) return; const h = chatStatusHtml(i); if (b._h !== h) { b.innerHTML = h; b._h = h; b.classList.toggle("on", !!h); } });
 }

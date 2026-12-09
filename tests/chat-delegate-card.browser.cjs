@@ -34,8 +34,13 @@ const launchChromium = require('./browser-launch.cjs');
         sent.push(body);
         if (body.action === 'delegate') {
           rows = [{ id: 'r1', batch_id: body.request, state: 'queued', direction: 'chat-to-chat', session: sid,
-                    target_name: '新しいチャット（Codex）', message: body.targets[0].message, agent: 'codex', title: body.targets[0].message, batch_state: 'waiting' }];
+                    target_name: '新しいチャット（Codex）', message: body.targets[0].message, agent: 'codex', title: body.targets[0].message,
+                    batch_state: 'waiting', ask_approval: 1 }];
           return route.fulfill({ json: { requests: rows } });
+        }
+        if (body.action === 'approve') {
+          events.push({ k: 'approved', id: body.id, allow: body.allow });
+          return route.fulfill({ json: { ok: true } });
         }
         return route.fulfill({ status: 500, json: { error: 'stop here' } });
       }
@@ -108,14 +113,29 @@ const launchChromium = require('./browser-launch.cjs');
     events.push({ k: 'text', id: 'step', text: '画面案の見出しと配色を確認しています。' });
     await summary.getByText(/配色を確認しています/).waitFor();
     assert.equal(await card.getByRole('button', { name: '依頼しました' }).isDisabled(), true);
-    if (process.argv[5]) await page.locator('.chat-layout').screenshot({ path: process.argv[5] });
     await linked.click();
     await page.locator('.chat-log').getByText('説明用の絵を作ってください').waitFor();
     await page.locator('[data-chat-open="delegate-fixture"]').click();
+    events.push({ k: 'approve', id: 'child-approval', name: 'Bash', text: 'node …', has_command: true });
     await page.reload();
     await page.getByRole('button', { name: '依頼しました' }).waitFor();
     await linked.waitFor();
-    await summary.getByText(/配色を確認しています/).waitFor();
+    await summary.getByText('許可待ち', { exact: true }).waitFor();
+    if (!await panel.evaluate(el => el.open)) await summary.click();
+    const approval = panel.locator('.chat-approve');
+    await approval.waitFor();
+    if (process.argv[5]) await panel.screenshot({ path: process.argv[5] });
+    await approval.getByRole('button', { name: '許可', exact: true }).click();
+    assert.deepEqual(sent.find(b => b.action === 'approve'), {
+      action: 'approve', job: 'child-job', id: 'child-approval', allow: true,
+    });
+    await approval.waitFor({ state: 'detached' });
+    events.push({ k: 'approve', id: 'child-second-approval', name: 'Bash', text: 'git …' });
+    await approval.getByRole('button', { name: '拒否', exact: true }).click();
+    assert.deepEqual(sent.filter(b => b.action === 'approve').at(-1), {
+      action: 'approve', job: 'child-job', id: 'child-second-approval', allow: false,
+    });
+    await approval.waitFor({ state: 'detached' });
 
     // 結果を受けて元の会話が自動で続いたら、依頼カードは消える
     finished = true;
