@@ -117,7 +117,7 @@ function packManageStartHtml(sets, apps, skins) {
       <p class="pk-create-label">${I.spark}<span>${tr("マイパック")}</span></p>
       <h2>${tr("いま使っているもの")}</h2>
       <div class="pk-mine-stats">${stat(on(sets), "パック")}${stat(on(apps), "機能")}${stat(on(skins), "着せ替え")}</div>
-      <div class="pk-card-foot"><a class="pk-action pk-get primary" href="#/packs">${I.plus}${tr("パックを見つける")}</a></div>
+      <div class="pk-card-foot"><a class="pk-action pk-get primary" href="#/packs">${I.plus}${tr("パックを見つける")}</a>${typeof packBundleImportButton === "function" ? packBundleImportButton() : ""}</div>
     </div>
     <div class="pk-mine-art" aria-hidden="true">${used.slice(0, 7).map((p, i) => `<span style="--i:${i}">${packIcon(p.id, p.icon)}</span>`).join("")}</div>
   </section>`;
