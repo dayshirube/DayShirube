@@ -331,6 +331,15 @@ class ChatHandoff(unittest.TestCase):
         self.assertTrue(reply["events"][-1]["ok"])
         self.assertEqual([m["text"] for m in tasks.chat_history(ANTIGRAVITY) if m["role"] == "user"], ["今の依頼"])
 
+    def test_antigravity_command_interruption_is_readable(self):
+        self.antigravity.insert(1, {"event": "step_update", "step_update": {
+            "step_type": "tool", "tool_name": "run_command", "state": "ERROR",
+            "tool_info": {"error": {"message": "Command exited with code 143"}},
+        }})
+        reply = self.send(agent="antigravity")
+        error = next(e for e in reply["events"] if e["k"] == "toolerr")
+        self.assertEqual(error["text"], "コマンドが中断されました")
+
     def test_codex_other_failure_does_not_start_claude(self):
         self.profile["preferences"]["codex_auto_handoff"] = "claude"
         self.codex = [event("turn.failed", error={"message": "login required"})]
