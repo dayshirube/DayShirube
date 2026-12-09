@@ -90,6 +90,27 @@ class ChatApprove(unittest.TestCase):
         self.assertIn({"k": "approved", "id": ask["id"], "allow": allow}, events)
         return next(e for e in events if e["k"] == "done")
 
+    def test_claude_command_interruption_preserves_output(self):
+        self.fake.write_text(r'''#!/usr/bin/env python3
+import json
+print(json.dumps({"type": "user", "message": {"content": [
+    {"type": "tool_result", "is_error": True, "content": "Exit code 143\npartial output"},
+]}}))
+print(json.dumps({"type": "result", "is_error": False}))
+''')
+        job = tasks.chat_start("確認して", None, None, "safe", ask=False)
+        events = self.wait(job, lambda r: r["done"])["events"]
+        error = next(e for e in events if e["k"] == "toolerr")
+        self.assertEqual(error["text"], "コマンドが中断されました")
+        self.assertEqual(error["detail"], "partial output")
+
+    def test_ai_exit_without_diagnostics_has_readable_status(self):
+        for code, expected in ((-15, "返事が途中で止まりました"), (1, "失敗しました")):
+            with self.subTest(code=code):
+                job = {"events": []}
+                tasks._chat_emit_done(job, {"k": "done", "ok": False, "exit_code": code, "text": ""})
+                self.assertEqual(job["events"][0]["text"], expected)
+
     def test_allow_passes_original_input(self):
         done = self.run_with(True)
         self.assertTrue(done["ok"])
