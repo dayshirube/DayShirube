@@ -161,9 +161,27 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     if a.navigationType == .linkActivated && f.width == nil && f.height == nil, ["http", "https"].contains(u.scheme ?? "") { onNewTab?(u) } else { w.load(a.request) }
     return nil
   }
-  func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { log("右パネル \(id) 失敗: \(e.localizedDescription)") }
-  func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
-    if (e as NSError).code != NSURLErrorCancelled { log("右パネル \(id) 失敗: \(e.localizedDescription)") }
+  func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { showError(e) }
+  func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { showError(e) }
+
+  // A page that cannot be loaded shows a plain message with a retry button (instead of a blank panel).
+  // The failed address is kept as the base URL, so the address bar and "reload" still point at it.
+  func showError(_ e: Error) {
+    let ns = e as NSError
+    if ns.code == NSURLErrorCancelled || (ns.domain == "WebKitErrorDomain" && ns.code == 102) { return }   // cancelled, or turned into a download
+    log("右パネル \(id) 失敗: \(e.localizedDescription)")
+    guard let failed = (ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? view.url else { return }
+    func esc(_ t: String) -> String { t.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;") }
+    let target = String(reflecting: failed.absoluteString)   // a quoted string, safe to place in the script
+    let html = """
+    <!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark">
+    <style>body{font:15px -apple-system,system-ui,sans-serif;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}
+    main{max-width:420px;padding:24px}h1{font-size:18px;margin:0 0 8px}p{margin:6px 0;opacity:.7;overflow-wrap:anywhere}
+    button{margin-top:14px;font:inherit;padding:6px 16px;border-radius:8px;border:1px solid #8884;background:#8881}</style>
+    <main><h1>ページを開けませんでした</h1><p>\(esc(e.localizedDescription))</p><p>\(esc(failed.absoluteString))</p>
+    <button onclick="location.href=\(esc(target))">もう一度読み込む</button></main>
+    """
+    view.loadHTMLString(html, baseURL: failed)
   }
 
   // ダウンロード: ~/Downloads に保存して Finder で示す
@@ -422,6 +440,12 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         log("右パネル \(id) で開く: \(url.host ?? "")")
         p.view.load(URLRequest(url: url))
       }
+    case "find":
+      guard let p = panels[id] else { return }
+      let q = b["q"] as? String ?? ""
+      if q.isEmpty { p.view.evaluateJavaScript("getSelection().removeAllRanges()"); return }
+      let c = WKFindConfiguration(); c.backwards = b["back"] as? Bool ?? false; c.wraps = true; c.caseSensitive = false
+      p.view.find(q, configuration: c) { [weak self] r in self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webFound({id:\(String(reflecting: id)),found:\(r.matchFound)})") }
     case "extract": panels[id]?.extract { [weak self] json in self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webExtract(\(json))") }
     case "hide": shown?.view.removeFromSuperview(); shown = nil
     case "back": panels[id]?.view.goBack()
@@ -489,6 +513,15 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     web.pageZoom = z; UserDefaults.standard.set(z, forKey: ZOOM_KEY)
     for p in panels.values { p.view.pageZoom = z }   // 右パネルのページも同じ倍率に
   }
+  // Cmd+F / Cmd+L work on the right-panel page that is showing: the page's own box (in the DayShirube screen) takes focus
+  @objc func findInPage(_ s: Any?) {
+    guard shown != nil else { return }
+    window.makeFirstResponder(web); web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webFind && DayShirubeHost.webFind()")
+  }
+  @objc func focusAddress(_ s: Any?) {
+    guard shown != nil else { return }
+    window.makeFirstResponder(web); web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webFocusAddr && DayShirubeHost.webFocusAddr()")
+  }
   @objc func reload(_ s: Any?) { web.reload() }
   @objc func openInBrowser(_ s: Any?) { if let u = web.url { NSWorkspace.shared.open(u) } }
   @objc func showLog(_ s: Any?) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: LOG_PATH)]) }
@@ -517,6 +550,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     ])
     submenu("表示", [
       item("再読み込み", #selector(reload(_:)), "r", target: self), .separator(),
+      item("ページ内を検索", #selector(findInPage(_:)), "f", target: self),
+      item("アドレス欄へ移動", #selector(focusAddress(_:)), "l", target: self), .separator(),
       item("拡大", #selector(zoom(_:)), "+", tag: 1, target: self), item("縮小", #selector(zoom(_:)), "-", tag: -1, target: self),
       item("実際のサイズ", #selector(zoom(_:)), "0", tag: 0, target: self), .separator(),
       item("ブラウザで開く", #selector(openInBrowser(_:)), "", target: self),

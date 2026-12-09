@@ -116,6 +116,7 @@ function webRender(wid, state, from) {
       <button type="button" class="icon-btn sm" data-web-fwd ${(W.nav ? W.nav.canForward : W.i < W.hist.length - 1) ? "" : "disabled"} aria-label="${tr("進む")}" title="${tr("進む")}">${I.right}</button>
       <button type="button" class="icon-btn sm" data-web-reload aria-label="${tr("読み込み直す")}" title="${tr("読み込み直す")}">${I.refresh}</button>
       <form class="chp-addr" data-web-addr><input name="u" value="${href}" aria-label="${tr("アドレス")}" spellcheck="false" autocomplete="off" enterkeyhint="go"></form>
+      ${state === "native" ? `<form class="chp-find" data-web-find hidden><input name="q" type="search" placeholder="${tr("ページ内を検索")}" aria-label="${tr("ページ内を検索")}" autocomplete="off" spellcheck="false"><span class="sub" data-web-found></span><button type="button" class="icon-btn sm" data-web-find-close aria-label="${tr("閉じる")}">${I.x}</button></form>` : ""}
       ${seg}
       <span class="mdoc-path" title="${href}" hidden><bdi>${esc(url.host)}</bdi></span>
       ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-ai aria-label="${tr("このページを AI に渡す")}" title="${tr("このページを AI に渡す（選択中ならその部分）")}">${I.spark}</button>` : ""}

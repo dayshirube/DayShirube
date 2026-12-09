@@ -30,7 +30,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForFunction(() => window.__ds.some(m => m.op === 'show'));
     const show = await page.evaluate(() => window.__ds.filter(m => m.op === 'show').pop());
     assert.equal(show.url, 'https://login.microsoftonline.com/x/oauth2/authorize');
-    assert.equal(show.nav, true);
+    assert.equal(await page.evaluate(() => window.__ds.find(m => m.op === 'show').nav), true);   // the first one asks the app to load
     const drawerBox = await page.evaluate(() => { const r = document.getElementById('drawer').getBoundingClientRect(); return [r.left, r.right, r.bottom]; });
     assert.ok(Math.abs(show.rect.x - (drawerBox[0] + 1)) < 1.5 && Math.abs(show.rect.x + show.rect.w - (drawerBox[1] - 1)) < 1.5, 'rect fills the drawer width');
     assert.ok(show.rect.h > 100 && show.rect.y > 20);
@@ -75,6 +75,31 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForFunction(() => window.__ds.filter(m => m.op === 'show').pop()?.url === 'https://example.org/new');
     await page.evaluate(() => DayShirubeHost.webOpen('javascript:alert(1)'));
     assert.equal(await page.locator('#drawer .chp-tab').count(), before + 1);
+
+    // Find in page: the menu calls webFind; typing searches, Enter goes on, Shift+Enter goes back, Esc closes and clears
+    await page.evaluate(() => DayShirubeHost.webFind());
+    const find = view.locator('[data-web-find] input');
+    await find.waitFor();
+    assert.equal(await view.locator('[data-web-addr]').isVisible(), false);
+    await find.fill('abc');
+    await find.press('Enter');
+    await find.press('Shift+Enter');
+    const finds = await page.evaluate(() => window.__ds.filter(m => m.op === 'find').map(m => [m.q, !!m.back]));
+    assert.deepEqual(finds.slice(-3), [['abc', false], ['abc', false], ['abc', true]]);
+    await page.evaluate(id => DayShirubeHost.webFound({ id, found: false }), await view.getAttribute('data-wid'));
+    await view.locator('[data-web-found]').getByText('Not found').or(view.locator('[data-web-found]').getByText('見つかりません')).waitFor();
+    await find.press('Escape');
+    assert.equal(await view.locator('[data-web-find]').isHidden(), true);
+    assert.deepEqual(await page.evaluate(() => { const m = window.__ds.filter(x => x.op === 'find').pop(); return [m.q]; }), ['']);
+    // Cmd+L focuses the address bar
+    await page.evaluate(() => DayShirubeHost.webFocusAddr());
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-web-addr]') !== null), true);
+    // Loading shows a progress line on the bar
+    const wid2 = await view.getAttribute('data-wid');
+    await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/new', title: 'N', canBack: false, canForward: false, loading: true }), wid2);
+    assert.equal(await view.evaluate(el => el.classList.contains('web-loading')), true);
+    await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/new', title: 'N', canBack: false, canForward: false, loading: false }), wid2);
+    assert.equal(await view.evaluate(el => el.classList.contains('web-loading')), false);
 
     // Closing hides the overlay
     await view.locator('[data-doc-close]').click();

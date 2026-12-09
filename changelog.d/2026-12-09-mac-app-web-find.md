@@ -1,0 +1,1 @@
+- In the Mac app, the right-panel Web gets find in page (Cmd+F), Cmd+L for the address bar, a loading line on the bar, and a retry page for pages that fail to load.
