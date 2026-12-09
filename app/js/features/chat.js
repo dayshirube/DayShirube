@@ -92,6 +92,7 @@ try { CH.drafts = JSON.parse(localStorage.getItem("focus-chat-drafts") || "{}") 
 const CHAT_IMGS = {}, CHAT_FILES = {};
 function chatStash(P) {
   if (VOICE.on && VOICE.p === P) voiceHalt();
+  if (WHISPER.on && WHISPER.p === P) whisperStop();   // 切り替え先には書かない（voice-whisper.js が確かめる）
   const k = P.cur || P.draftSlot || "__new"; if ((P.draft || "").trim()) CH.drafts[k] = P.draft; else delete CH.drafts[k];
   if ((P.imgs || []).length) CHAT_IMGS[k] = P.imgs; else delete CHAT_IMGS[k];
   if ((P.files || []).length) CHAT_FILES[k] = P.files; else delete CHAT_FILES[k];
@@ -326,6 +327,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   const mode = chatMode(ag, welcome ? chatDefaultMode() : P.mode);
   if (override == null) { P.imgs = []; P.files = []; }
   if (VOICE.on && VOICE.p === P) { VOICE.rec.onresult = null; VOICE.base = ""; voiceStop(); }  // 送った文が止めた後に戻らないように
+  if (WHISPER.on && WHISPER.p === P) whisperStop(true);
   const mark = handoff && { role: "handoff", agent, text: "", pending: true };   // サーバーが引き継ぎを登録したら、メモを入れる
   if (mark) msgs.push(mark);
   const outbound = { role: "user", text, imgs: imgs.map((x) => x.url) };
@@ -1335,14 +1337,14 @@ document.addEventListener("keydown", (e) => {
 }, true);
 // 音声入力のボタン（送信の隣。押すと聞き始め、もう一度押すと止まる）
 function chatMicHtml(i) {
-  const on = VOICE.on && VOICE.p === CH.panes[i];
+  const on = (VOICE.on && VOICE.p === CH.panes[i]) || whisperOn(CH.panes[i]);
   const label = esc(tr("音声入力"));
-  if (!VOICE.ok) return `<button class="btn chat-mic chat-action-icon" disabled aria-label="${label}" data-tip="${label}|${esc(tr("このブラウザは音声入力に対応していません（Chrome か Edge で開いてください）"))}">${I.mic}</button>`;
-  const hint = esc(on ? tr("音声入力を止める") : tr("押して話す"));
+  if (!VOICE.ok && !WHISPER.ready) return `<button class="btn chat-mic chat-action-icon" disabled aria-label="${label}" data-tip="${label}|${esc(tr("このブラウザは音声入力に対応していません（Chrome か Edge で開いてください）"))}">${I.mic}</button>`;
+  const hint = esc(WHISPER.busy && WHISPER.p === CH.panes[i] ? tr("文字にしています…") : on ? (WHISPER.on ? tr("止めて文字にする") : tr("音声入力を止める")) : WHISPER.ready ? tr("押して話す（PC の中で高精度に聞き取る）") : tr("押して話す"));
   return `<button class="btn chat-mic chat-action-icon ${on ? "rec" : ""}" data-chat-mic aria-label="${label}" aria-pressed="${on}" data-tip="${label}|${hint}（Ctrl+M）">${I.mic}</button>`;
 }
 function withPane(i, fn) { const prev = CH.ap; CH.ap = i; try { return fn(); } finally { CH.ap = prev; } }
-// 音声入力（ブラウザの Web Speech API。Chrome では音声が Google の認識サーバーに送られる）
+// 音声入力（ブラウザの Web Speech API。Chrome では音声が Google の認識サーバーに送られる）。準備ができていれば Whisper（voice-whisper.js）を使う
 const VOICE = { ok: !!(window.SpeechRecognition || window.webkitSpeechRecognition), on: false, rec: null, base: "", p: null };
 const voiceIdx = () => CH.panes.indexOf(VOICE.p);
 function voiceBtn() { $$("[data-chat-mic]").forEach((b) => { const i = +b.closest(".chat-main[data-pane]")?.dataset.pane; if (!isNaN(i)) b.outerHTML = chatMicHtml(i); }); }
@@ -1350,6 +1352,8 @@ function voiceStop() { VOICE.want = false; if (VOICE.rec) { try { VOICE.rec.stop
 // 会話を切り替えるとき: 書き起こしを今の下書きで止め、切り替え先には書かない
 function voiceHalt() { const r = VOICE.rec; VOICE.want = false; VOICE.on = false; VOICE.rec = null; if (r) { r.onresult = null; r.onend = null; try { r.stop(); } catch {} } voiceBtn(); }
 function voiceToggle() {
+  if (WHISPER.ready || WHISPER.on) { if (VOICE.on) voiceStop(); return whisperToggle(); }   // 高精度の音声入力（voice-whisper.js）
+  if (!VOICE.on) whisperOffer();
   if (VOICE.on) { const same = VOICE.p === CH.panes[CH.ap]; voiceStop(); if (same) return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
   const r = new SR(); r.lang = uiLocale(); r.continuous = true; r.interimResults = true;
@@ -1365,7 +1369,7 @@ function voiceToggle() {
   try { r.start(); VOICE.on = true; voiceBtn(); chatTa()?.focus(); } catch (e) { toast(tr("音声入力を始められませんでした: {error}", { error: e.message }), "err"); }
 }
 document.addEventListener("keydown", (e) => {
-  if (chatVisible() && e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m" && VOICE.ok) { e.preventDefault(); voiceToggle(); return; }
+  if (chatVisible() && e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m" && (VOICE.ok || WHISPER.ready)) { e.preventDefault(); voiceToggle(); return; }
   if (!e.target.classList?.contains("chat-input")) return;
   chatActivate(+e.target.dataset.pane);
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); chatSend(); }

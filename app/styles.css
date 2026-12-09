@@ -1599,6 +1599,7 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-mic.rec svg { stroke: #fff; }
 @keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(214, 69, 69, .45); } 50% { box-shadow: 0 0 0 6px rgba(214, 69, 69, 0); } }
 @media (prefers-reduced-motion: reduce) { .chat-mic.rec { animation: none; } }
+.chat-mic.rec[style*="--lvl"] { animation: none; box-shadow: 0 0 0 calc(2px + var(--lvl) * 7px) color-mix(in srgb, var(--critical) 30%, transparent); transition: box-shadow .08s; }   /* 高精度の音声入力: 声の大きさで輪が広がる（voice-whisper.js） */
 .nav-run { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; animation: micPulse 1.6s ease-in-out infinite; }
 .memo-src.chat-run { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; background: var(--accent-soft); color: var(--accent); }
 .memo-src.chat-run .chat-spin { width: 9px; height: 9px; border-width: 1.6px; }
