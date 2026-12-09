@@ -1451,6 +1451,8 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 @container chat-ctl (max-width: 760px) {
   .chat-ctl > .chat-pick .chat-pick-btn :is(small, b) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .chat-ctl > .chat-pick .chat-pick-btn:not(.bare) { padding: 0 8px; gap: 3px; }
+  .chat-ctl .chat-cache { gap: 6px; }
+  .chat-ctl .chat-cache-i { font-size: 0; }   /* キャッシュ・会話の残りは、文字を隠してアイコンだけ（色の警告と、マウスを近づけたときの説明は残る） */
 }
 .chat-ctl select { font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink); background: var(--surface-2); border: 0; border-radius: 8px; padding: 5px 8px; }
 .chat-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); max-width: 520px; }
