@@ -54,6 +54,7 @@ async function whisperStart() {
     WHISPER.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   } catch (e) { toast(tr("マイクが使えません（アドレスバー左のアイコンか、システム設定のマイクで許可）"), "err"); return; }
   const ctx = WHISPER.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});   // Safari: マイクの許可を待つ間に押した扱いが切れると、止まった状態で作られる
   const src = ctx.createMediaStreamSource(WHISPER.stream);
   const proc = WHISPER.proc = ctx.createScriptProcessor(4096, 1, 1);
   Object.assign(WHISPER, { on: true, p: P, key: whisperKey(P), bufs: [], rate: ctx.sampleRate, peak: 0, t0: Date.now() });
