@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -32,6 +33,9 @@ LANGS = {"ja": "ja", "en": "en"}
 # 無音・雑音だけのときに出やすい決まり文句（これだけの結果は捨てる）
 NOISE = re.compile(r"^[\s。、.!！?？]*(ご視聴ありがとうございました|ご清聴ありがとうございました|チャンネル登録(をお願いします|よろしくお願いします)?|おやすみなさい|"
                    r"thank you( so much)? for watching|thanks for watching|字幕.*|\[.*\]|\(.*\)|（.*）|♪+)[\s。、.!！?？]*$", re.I)
+
+# 言いよどみ（「えーと、」「あのー、」など。区切りの読点ごと消す。ただの「あの」は意味があることがあるので残す）
+FILLER = re.compile(r"(?:(?<=^)|(?<=[、。！？\s]))(?:えーっと|えーと|えっと|えー+|あのー+|うーん|んー+|まあ+ー)[、,]?\s*")
 
 _PREP = {"running": False, "step": "", "done": 0, "total": 0, "error": ""}
 _LOCK = threading.Lock()
@@ -71,12 +75,30 @@ def status() -> dict:
             "size_mb": 574, "prep": dict(_PREP)}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def _expected_sha256(url: str) -> str:
+    """Hugging Face の最初の応答（転送の前）の X-Linked-Etag がファイルの sha256。転送先の ETag は別の値なので使わない"""
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "DayShirube"})
+    try:
+        h = urllib.request.build_opener(_NoRedirect).open(req, timeout=30).headers
+    except urllib.error.HTTPError as ex:   # 302 はここに来る
+        h = ex.headers
+    want = (h.get("X-Linked-Etag") or "").strip('"W/ ')
+    if not re.fullmatch(r"[0-9a-f]{64}", want):
+        raise ValueError("モデルの照合値を取れませんでした（あとでもう一度準備してください）")
+    return want
+
+
 def _download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
+    want = _expected_sha256(url)
     req = urllib.request.Request(url, headers={"User-Agent": "DayShirube"})
     with urllib.request.urlopen(req, timeout=60) as r:
-        want = (r.headers.get("X-Linked-Etag") or r.headers.get("ETag") or "").strip('"W/ ')
         _PREP["total"] = int(r.headers.get("Content-Length") or 0)
         _PREP["done"] = 0
         h = hashlib.sha256()
@@ -88,7 +110,7 @@ def _download(url: str, dest: Path) -> None:
                 f.write(b)
                 h.update(b)
                 _PREP["done"] += len(b)
-    if re.fullmatch(r"[0-9a-f]{64}", want) and h.hexdigest() != want:
+    if h.hexdigest() != want:
         part.unlink(missing_ok=True)
         raise ValueError("モデルのファイルが壊れています（もう一度準備してください）")
     os.replace(part, dest)
@@ -144,6 +166,7 @@ def build_prompt(lang: str, words: list[str]) -> str:
 def clean(text: str) -> str:
     lines = [ln.strip() for ln in text.splitlines()]
     lines = [ln for ln in lines if ln and not NOISE.match(ln)]
+    lines = [FILLER.sub("", ln) for ln in lines]
     s = "".join(lines) if any(re.search(r"[぀-ヿ一-鿿]", ln) for ln in lines) else " ".join(lines)
     return s.strip()
 
