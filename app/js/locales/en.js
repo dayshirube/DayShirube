@@ -3991,6 +3991,8 @@ const UI_MESSAGES_EN = {
   "チャットの入力欄に頼み方を入れます（送るのは自分で）": "Puts the request in the chat box (you send it)",
   "ファイル・Web を検索するか、URL を入力": "Search files or the web, or enter a URL",
   "ブラウザの別ウィンドウで開きます": "Opens in a separate browser window",
+  "右のタブに結果を出します": "Shows the results in the side tab",
+  "ログインの画面は右のタブでは開けないので、ブラウザの別ウィンドウで開きます。": "Sign-in pages can’t open in the side tab, so this opens in a separate browser window.",
   "ブラウザの別タブで開く": "Open in a new browser tab",
   "別タブで開く": "Open in new tab",
   "右に開く（埋め込めないサイトは本文だけ）": "Open on the right (text only for sites that block embedding)",

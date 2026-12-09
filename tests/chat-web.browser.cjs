@@ -33,12 +33,14 @@ const launchChromium = require('./browser-launch.cjs');
     };
     const fetched = [];
     await page.route(url => url.pathname === '/api/web', route => {
-      const u = new URL(route.request().url()).searchParams.get('url');
+      const sp = new URL(route.request().url()).searchParams, u = sp.get('url');
+      if (sp.get('q')) return route.fulfill({ json: { q: sp.get('q'), results: [{ title: 'Search hit', url: 'https://example.org/article', snippet: 'Hit snippet' }] } });
+      if (u === 'https://gw.example.org/start') return route.fulfill({ json: { url: 'https://tenant.ciamlogin.com/t/oauth2/v2.0/authorize', status: 200, ctype: 'text/html', frame_ok: false, login: true, html: '<title>Redirecting</title>' } });
       fetched.push(u);
       return pages[u] ? route.fulfill({ json: { url: u, status: 200, ctype: 'text/html', ...pages[u] } }) : route.fulfill({ status: 400, json: { error: 'not found' } });
     });
     await page.context().route('https://example.org/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Framed example</h1>' }));
-    await page.context().route('https://www.google.com/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Search fixture</h1>' }));
+    await page.context().route('https://**.ciamlogin.com/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Login fixture</h1>' }));
     await page.addInitScript(cur => { if (window === window.top) localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur }])); }, 'sess-1');
     await page.goto(origin + '/#/chat');
     await page.waitForFunction(() => typeof chatDocCwd === 'function' && chatDocCwd().endsWith('/documents'));
@@ -73,15 +75,33 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await dock.locator('[data-web-fwd]').isDisabled(), false);
     assert.equal(await tabs.count(), 1);
 
-    // The address bar navigates; a search term opens the search site in a browser window.
+    // The address bar navigates; a search term shows the results in the same tab, and a result opens there too.
     const addr = dock.locator('[data-web-addr] input');
     await addr.fill('https://example.org/next');
     await addr.press('Enter');
     await frame.contentFrame().getByRole('heading', { name: 'Framed example' }).waitFor();
     await addr.fill('xterm 使い方');
+    await addr.press('Enter');
+    const results = dock.locator('.chp-results');
+    await results.getByRole('heading', { name: '「xterm 使い方」の検索結果' }).waitFor();
+    await results.getByText('Hit snippet').waitFor();
+    await results.getByRole('link', { name: 'Search hit' }).click();
+    await reader.getByRole('heading', { name: 'Hello reader' }).waitFor();
+    await dock.locator('[data-web-back]').click();
+    await results.getByRole('link', { name: 'Search hit' }).waitFor();
+    assert.equal(await tabs.count(), 1);
+
+    // Sign-in pages refuse embedding: a known login address opens a browser window at once;
+    // one reached through a redirect shows a button instead of a blank frame.
+    await addr.fill('https://tenant.ciamlogin.com/t/oauth2/v2.0/authorize');
     const [popup] = await Promise.all([page.context().waitForEvent('page'), addr.press('Enter')]);
-    assert.equal(popup.url(), 'https://www.google.com/search?q=xterm%20%E4%BD%BF%E3%81%84%E6%96%B9');
+    assert.match(popup.url(), /ciamlogin\.com/);
     await popup.close();
+    await dock.locator('.chat-web-unavailable').waitFor();
+    await addr.fill('https://gw.example.org/start');
+    await addr.press('Enter');
+    await dock.locator('.chat-web-unavailable [data-chat-web-window]').waitFor();
+    assert.equal(await dock.locator('iframe').count(), 0);
 
     // From a new tab: search and "ask the AI" for words that are not a URL.
     await dock.locator('[data-chp-new]').click();

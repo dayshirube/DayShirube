@@ -2472,6 +2472,10 @@ details.rec-say summary { cursor: pointer; font-size: calc(12.5px * var(--fs, 1)
 .chat-web-unavailable { padding: 16px 0 24px; }
 .chat-web-unavailable h2 { margin: 0; font-size: calc(18px * var(--fs, 1)); overflow-wrap: anywhere; }
 .chat-web-frame { display: block; min-height: 240px; margin: 0; }
+.chp-results .chp-result { margin: 0 0 16px; }
+.chp-results .chp-result > a { font-weight: 600; font-size: calc(15px * var(--fs, 1)); }
+.chp-results .chp-result > small { display: block; overflow-wrap: anywhere; }
+.chp-results .chp-result > p { margin: 2px 0 0; }
 body:has(#drawer.dock.open) .view[data-route="chat"] { padding-right: calc(var(--dock-w, 46vw) + 24px); }
 .chat-docpick .chat-pick-btn { height: 28px; }
 /* 資料のメニュー: 上に場所（パンくず）と切り替えを固定、下はフォルダ・ファイルを1行ずつ */

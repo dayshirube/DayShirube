@@ -6,11 +6,17 @@
 // ================= 右の列で Web のページを見る =================
 // 先にサーバーでページを取り、埋め込みを許すサイトはそのまま（iframe）、断るサイトは本文だけを読みやすく出す（DOMPurify を通す）。
 // タブごとに行き来の履歴（戻る・進む）を持つ。読みやすい表示の中のリンクは、同じタブで開く。
-// PDF と、埋め込みを断ると分かっているサイトは、ブラウザの別ウィンドウで開く。検索サイトはサーバーからは取れないので、ブラウザで開く。
+// PDF と、埋め込みを断ると分かっているサイト・ログインの画面は、ブラウザの別ウィンドウで開く。
+// 検索は、サーバーが Bing の結果を読んで返し（/api/web?q=）、右のタブに一覧で出す。結果のリンクも同じタブで開く。
 const WEBS = new Map();
 let webSeq = 0;
 const WEB_SEPARATE = ["www.e-tax.nta.go.jp", "trademark.justia.com", "trademarks.justia.com"];
-const WEB_SEARCH = "https://www.google.com/search?q=";
+const WEB_SEARCH = "https://www.bing.com/search?setlang=ja&cc=JP&q=";
+const webIsSearch = (u) => u.hostname === "www.bing.com" && u.pathname === "/search" && u.searchParams.get("q");
+// ログインの画面（tools/web_fetch.py の is_login と同じ見分け方）。埋め込みを断るうえクッキーが要るので、右のタブでは開けない
+const WEB_LOGIN_HOSTS = ["ciamlogin.com", "b2clogin.com", "login.microsoftonline.com", "login.live.com", "accounts.google.com", "appleid.apple.com", "okta.com", "auth0.com", "onelogin.com"];
+const webIsLogin = (u) => WEB_LOGIN_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith("." + h))
+  || /\/(oauth2?|openid-connect|saml2?)\/|\/authorize\b|\/(auth\/)?(login|signin|sign-in|sso)(?=\/|\.|$)/i.test(u.pathname);
 const webShown = (wid) => !!drawer.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(wid)}"]`);
 
 // 出典の「右に開く」・右パネルの URL 欄・タブから
@@ -25,9 +31,17 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
   if (push) { W.hist = W.hist.slice(0, W.i + 1); W.hist.push(url.href); W.i = W.hist.length - 1; }
   Object.assign(W, { url: url.href, label: label || W.label || "", mode, info: null, title: "", seq: (W.seq || 0) + 1 });
   const seq = W.seq;
-  const separate = /\.pdf$/i.test(url.pathname) || WEB_SEPARATE.includes(url.hostname);
+  const separate = url.origin !== location.origin && (/\.pdf$/i.test(url.pathname) || WEB_SEPARATE.includes(url.hostname) || webIsLogin(url));
+  if (separate) W.info = { login: webIsLogin(url) };
   webRender(wid, separate ? "separate" : "loading", from);
   if (separate) { chatOpenWebWindow(url); return; }
+  const q = webIsSearch(url);
+  if (q) {
+    try { W.info = await apiGet("/api/web?q=" + encodeURIComponent(q)); } catch (e) { W.info = { q, error: e.message, results: [] }; }
+    if (!current() || W.seq !== seq || !webShown(wid) || !drawer.classList.contains("open")) return;
+    W.title = tr("「{0}」の検索結果", { 0: q }); W.read = null; W.mode = "search";
+    webRender(wid, "search"); return;
+  }
   if (url.origin === location.origin) W.info = { local: true, frame_ok: true };
   else {
     try { W.info = await apiGet("/api/web?url=" + encodeURIComponent(url.href)); }
@@ -35,6 +49,7 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
   }
   if (!current() || W.seq !== seq || !webShown(wid) || !drawer.classList.contains("open")) return;
   if (W.info.url && W.info.url !== W.url) { W.url = W.info.url; W.hist[W.i] = W.url; }   // 転送された先
+  if (W.info.login) { webRender(wid, "separate"); return; }   // 転送の先がログインの画面だった（押してもらって別ウィンドウへ）
   if (W.info.html) W.read = webReader(W.info.html, W.url);
   W.title = W.read?.title || "";
   W.mode = mode || (W.info.frame_ok || !W.read ? "page" : "read");
@@ -67,7 +82,11 @@ function webRender(wid, state, from) {
   const openWindow = `<a class="btn sm" href="${href}" target="_blank" rel="noopener noreferrer" data-chat-web-window>${tr("{0}右の別ウィンドウで開く", { 0: I.expand })}</a>`;
   const info = W.info || {};
   let body;
-  if (state === "separate") body = `<div class="chat-web-unavailable"><h2>${esc(W.label || url.host)}</h2><p>${tr("このページは右側の別ウィンドウで開きます。")}</p>${openWindow}</div>`;
+  if (state === "separate") body = `<div class="chat-web-unavailable"><h2>${esc(W.label || url.host)}</h2><p>${info.login ? tr("ログインの画面は右のタブでは開けないので、ブラウザの別ウィンドウで開きます。") : tr("このページは右側の別ウィンドウで開きます。")}</p>${openWindow}</div>`;
+  else if (state === "search") body = `<article class="md-body chp-reader chp-results"><h1>${esc(W.title)}</h1>${info.error
+    ? `<p class="sub">${esc(info.error)}</p><div class="chat-web-hint">${openWindow}</div>`
+    : (info.results || []).map((x) => { let host = ""; try { host = new URL(x.url).host; } catch { /* 表示だけ */ }
+      return `<section class="chp-result"><a href="${esc(x.url)}">${esc(x.title || x.url)}</a><small class="sub">${esc(host)}</small>${x.snippet ? `<p>${esc(x.snippet)}</p>` : ""}</section>`; }).join("")}</article>`;
   else if (state === "loading") body = `<p class="sub chp-none">${tr("読み込み中…")}</p>`;
   else if (state === "read") body = `<div class="chat-web-hint">${info.frame_ok ? "" : `<span class="sub">${tr("このサイトはほかのページへの埋め込みを断っているので、本文だけを表示しています。")}</span>`}${openWindow}</div>
     <article class="md-body chp-reader">${W.read?.title ? `<h1>${esc(W.read.title)}</h1>` : ""}${W.read?.html || `<p class="sub">${tr("本文を取り出せませんでした")}</p>`}</article>`;
@@ -99,8 +118,8 @@ function webRender(wid, state, from) {
   openDrawer(html, drawer.classList.contains("open") && drawer.classList.contains("dock"), { center: true, from, focus: false });
 }
 
-// 検索: サーバーからは取れないので、ブラウザの別ウィンドウで開く
-function webSearch(q) { chatOpenWebWindow(new URL(WEB_SEARCH + encodeURIComponent(q))); }
+// 検索: 右のタブに結果の一覧を出す
+function webSearch(q, wid, from) { return webGo(new URL(WEB_SEARCH + encodeURIComponent(q)), { wid, from, label: q }); }
 // AI に調べてもらう: 入力欄に頼み方を入れる（送るのは本人）
 function webAskAi(q) {
   const box = $(".chat-main.on .chat-input") || $(".chat-input"); if (!box) return;
@@ -139,5 +158,5 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   const wid = f.closest(".chp-view")?.dataset.wid, q = f.elements.u.value.trim(); if (!q) return;
   const u = chpUrl(q);
-  if (u) webGo(u, { wid }); else webSearch(q);
+  if (u) webGo(u, { wid }); else webSearch(q, wid);
 });
