@@ -1,0 +1,1 @@
+- Fix macOS in-app updates failing to pass Developer ID signature requirements to codesign.
