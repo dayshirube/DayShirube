@@ -142,6 +142,26 @@ function chatAfterDoneSoon() {
     if (COLUMN_FRAME) window.parent.syncNotificationHistory?.();
   }, 1500);
 }
+// 一覧（新着・応答中の印、使用量）だけが変わったときは、その部分だけを差し替える。
+// 画面全体を作り直すと、一瞬入れ替わって見え、画像の高さが戻るまで位置もずれる。ほかも変わっていれば、いつもどおり描き直す。
+// 履歴は chatPaintLog が差分だけ描くので、比べるときは外す（返事の途中に一覧を取り直しても描き直さない）
+const CHAT_SOFT_SIDE = [".chat-side-list", ".chat-side-foot"];
+function chatPaintSoft() {
+  if (!chatVisible()) return;
+  const view = $("#view");
+  if (route() !== "chat" || view.dataset.route !== "chat" || LAST_VIEW.r !== "chat" || !$(".chat-side-list", view)) { render(false, { ifChanged: true }); return; }
+  if (IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
+  const html = viewHtml("chat");
+  if (html === LAST_VIEW.html) return;
+  const parse = (h) => { const t = document.createElement("template"); t.innerHTML = `<div>${h}</div>`; return t.content.firstElementChild; };   // template の中は画像を読みに行かない
+  const nu = parse(html), old = parse(LAST_VIEW.html);
+  const parts = CHAT_SOFT_SIDE.map((s) => nu.querySelector(s)?.innerHTML);
+  const rest = (d) => { d.querySelectorAll([...CHAT_SOFT_SIDE, ".chat-log"].join(",")).forEach((el) => el.replaceChildren()); return d.innerHTML; };
+  if (rest(nu) !== rest(old)) { render(false); return; }
+  CHAT_SOFT_SIDE.forEach((s, k) => { const el = $(s, view); if (!el || parts[k] == null || el.innerHTML === parts[k]) return; const top = el.scrollTop; el.innerHTML = parts[k]; el.scrollTop = top; });
+  CH.panes.forEach((_, i) => chatPaintLog(i));
+  LAST_VIEW = { r: "chat", html };
+}
 async function chatLoadList() {
   // 一覧が無ければ、前回の一覧（ブラウザに覚えたもの。last-value.js）をすぐ出し、裏で取り直す。動いている会話は取り直した後で拾う
   if (!CH.list) { const c = lastGet("chat"); if (c?.v?.sessions) { CH.list = c.v.sessions; CH.limits = c.v.limits; CH.cli = c.v.cli; CH.agents = c.v.agents || null; CH.stale = true; setTimeout(() => { if (chatVisible()) render(false); }); } }
@@ -176,7 +196,7 @@ async function chatLoadList() {
       await Promise.all(CH.panes.map(async (P) => { if (P.cur && !P.msgs.length && !runOfSid(P.cur)) { try { P.msgs = (await apiGet("/api/chat?session=" + encodeURIComponent(P.cur))).history.map((m) => ({ ...m })); } catch { P.cur = null; } } }));
       chatSavePanes(); }
   } catch (e) { if (CH.fetching === fetching) { CH.fetching = null; CH.activeUpdates = null; } CH.list ||= []; CH.stale = false; }
-  if (chatVisible()) render(false);
+  chatPaintSoft();
 }
 // 一覧や bot から入るときも、裏で動く会話を復元してから開く窓を選ぶ。
 async function openChatSession(session, inNew = false, agent = "", alongside = "") {
@@ -517,7 +537,10 @@ function chatApply(run, r) {
   if (changed) chatTypeKick();
   chatStatusPaint();
   if (changed && chatVisible(paneOfMsgs(msgs))) { const pi = paneOfMsgs(msgs); chatPaintLog(pi); }   // 位置は chat-scroll.js が保つ
-  if ((r.done && chatVisible()) || (approvalChanged && route() === "chat")) render(false);
+  // 窓に出している会話の返事が終わったときだけ描き直す。裏の会話なら、一覧の印だけを変える（画面を動かさない）
+  const donePane = r.done ? paneOfMsgs(msgs) : -1;
+  if ((r.done && donePane >= 0 && chatVisible(donePane)) || (approvalChanged && route() === "chat")) render(false);
+  else if (r.done) chatPaintSoft();
 }
 // ================= チャットの画像添付（貼り付け・ドラッグ＆ドロップ・ボタン） =================
 // 長い辺が 1568px を超える画像は縮小（Claude が読む上限の目安）。PNG はできるだけ PNG のまま（文字がにじまないように）

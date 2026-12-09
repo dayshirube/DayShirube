@@ -151,10 +151,10 @@ async function nudgeTask(id) {
   } catch (err) { toast(tr("記録できませんでした: {0}", { 0: err.message }), "err"); }
 }
 // 新しいデータを反映して描画（ボードはカードが列の間を滑らかに移動する）
-function apply(data, animate = true) {
-  if (!animate) { hydrate(data); renderChrome(); render(false); bridgeEmit("data"); if (drawer.classList.contains("open") && drawer.dataset.task && BY_ID[drawer.dataset.task]) openTask(drawer.dataset.task, true); return; }
+function apply(data, animate = true, opts = {}) {
+  if (!animate) { hydrate(data); renderChrome(); render(false, opts); bridgeEmit("data"); if (drawer.classList.contains("open") && drawer.dataset.task && BY_ID[drawer.dataset.task]) openTask(drawer.dataset.task, true); return; }
   const paint = () => {
-    hydrate(data); renderChrome(); $("#view").innerHTML = viewHtml(route()); afterPaint(true); viewAfter(route(), true); bridgeEmit("data");
+    hydrate(data); renderChrome(); const html = viewHtml(route()); LAST_VIEW = { r: route(), html }; $("#view").innerHTML = html; afterPaint(true); viewAfter(route(), true); bridgeEmit("data");
     if (drawer.classList.contains("open") && drawer.dataset.task && BY_ID[drawer.dataset.task]) openTask(drawer.dataset.task, true);
   };
   if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(paint);

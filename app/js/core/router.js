@@ -65,9 +65,13 @@ function detailKey(d) {
 const IME = { on: false, wait: false };
 document.addEventListener("compositionstart", () => { IME.on = true; }, true);
 document.addEventListener("compositionend", () => { IME.on = false; if (IME.wait) { IME.wait = false; setTimeout(() => { if (!IME.on) render(false); }); } }, true);
-function render(animate = true) {
+// 最後に描いた画面の HTML。ifChanged のときは中身が同じなら描き直さない（データの読み直しだけで画面が入れ替わらないように）
+let LAST_VIEW = { r: "", html: "" };
+function render(animate = true, opts = {}) {
   const r = route(), view = $("#view"), same = !animate && view.dataset.route === r;
   if (same && IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
+  const html = same && opts.ifChanged ? viewHtml(r) : null;
+  if (html != null && LAST_VIEW.r === r && LAST_VIEW.html === html) return;
   const keep = same ? {
     y: window.scrollY,
     sc: $$(SCROLLERS, view).map((el) => [el.className + "|" + (el.dataset.pane || ""), el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 120]),
@@ -82,7 +86,8 @@ function render(animate = true) {
     const timeline = r === "today" ? $(".tl-scroll", view) : null;
     const timelineScroll = timeline && { day: timeline.dataset.day, top: timeline.scrollTop };
     view.dataset.route = r;
-    chatPaintWithVideo(view, viewHtml(r));
+    const h = html ?? viewHtml(r); LAST_VIEW = { r, html: h };
+    chatPaintWithVideo(view, h);
     if (r === "today") tlScrollInit($(".tl-scroll", view), timelineScroll);
     if (chatVisible()) {
       chatDelegateSync();

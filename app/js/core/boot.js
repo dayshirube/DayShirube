@@ -265,13 +265,18 @@ function toast(msg, kind = "ok", action = null, tap = null) {
 }
 // 別の場所（Claude など）で YAML が更新されたら、画面に戻ったときに取り込む
 if (SERVED) {
-  let busy = false;
+  let busy = false, lastInput = 0, pullLater = 0;
+  // スクロール・入力・クリックの最中に描き直すと画面が動いて見える。手が止まって少したつまで待つ
+  ["wheel", "scroll", "pointerdown", "keydown", "touchmove"].forEach((ev) => document.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true }));
   const pull = async () => {
-    if (busy || drag || document.hidden) return; busy = true;
+    if (busy || drag || document.hidden) return;
+    const idle = Date.now() - lastInput;
+    if (idle < 1500) { clearTimeout(pullLater); pullLater = setTimeout(pull, 1500 - idle + 50); return; }
+    busy = true;
     try {
       const j = await api("/api/data");
       if (JSON.stringify([j.data.projects, j.data.daily, j.data.people, j.data.profile, j.data.ui, j.data.capacity?.as_of, j.data.meeting_notes]) !== JSON.stringify([D.projects, D.daily, D.people, D.profile, D.ui, D.capacity?.as_of, D.meeting_notes])) {
-        apply(j.data, false);
+        apply(j.data, false, { ifChanged: true });   // 今の画面の中身が変わらなければ描き直さない
         if (!toastT) toast(tr("最新のデータを取り込みました"));
       } else if (packWelcomeRefresh(j.data.packs) && route() === "packs") render(false);
     } catch {}
