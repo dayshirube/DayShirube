@@ -11,7 +11,11 @@ import tempfile
 from pathlib import Path
 
 INSTRUCTIONS = ("ユーザーと AI アシスタントの会話の最後のやりとりを見て、ユーザーが次に送りそうな返信を1つだけ、"
-                "ユーザーの口調で、40字以内の1行で書く。前置き・引用符・説明は付けない。返信だけを出す。予測できなければ何も出さない。")
+                "ユーザーの口調で、40字以内の1行で書く。ユーザー本人が AI に送る文であり、AI が言いそうな質問や説明は書かない。"
+                "前置き・引用符・説明は付けない。返信だけを出す。予測できなければ何も出さない。")
+
+
+_SUGGEST_MAX = 60
 
 
 def _input(user: str, reply: str) -> str:
@@ -93,7 +97,11 @@ def _generate(ws, text, instructions, job, agent, bridge_ai, claude, codex, acco
     if job == "chat-title" and (len(out.strip()) > 60 or len(out.strip().splitlines()) != 1):
         return {"text": "", "by": by}
     line = next((x.strip() for x in out.splitlines() if x.strip()), "")
-    return {"text": _unpaired(_unquote(line))[:80], "by": by}
+    text = _unpaired(_unquote(line))
+    if job == "suggest" and len(text) > _SUGGEST_MAX:   # 途中で切れた文を出さない: 短く言い切れる所までか、無し
+        cut = max(text.rfind(c, 0, _SUGGEST_MAX) for c in "。？！?!")
+        text = text[:cut + 1] if cut >= 8 else ""
+    return {"text": text[:200], "by": by}
 
 
 def title(ws: Path, user: str, reply: str, *, agent: str, bridge_ai: bool, claude: str | None, codex: str | None, account=None) -> str:
