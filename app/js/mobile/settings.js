@@ -5,6 +5,11 @@ let mConnection = null;
 let mConnectionState = "確認中…";
 let mCheckingConnection = false;
 
+// The DayShirube mobile app (Capacitor shell) appends this to its user agent.
+const mAppPlatform = (/DayShirubeApp\/(ios|android)/.exec(navigator.userAgent) || [])[1] || "";
+// Local origin of the app's bundled launcher; "?pick" shows the entry picker.
+const mAppLauncher = { ios: "capacitor://localhost/?pick", android: "https://localhost/?pick" }[mAppPlatform] || "";
+
 function viewMobileSettings() {
   const row = (label, value) => `<div class="m-nav-row"><dt>${esc(tr(label))}</dt><dd>${esc(value)}</dd></div>`;
   const size = { small: "小さめ", normal: "標準", large: "大きめ", xlarge: "特大" };
@@ -40,6 +45,9 @@ function viewMobileSettings() {
           <button type="button" class="m-icon" data-check-connection aria-label="${esc(tr("接続を確認"))}" ${checking ? "disabled" : ""}>${IC.refresh}</button>
         </div>
         <dl class="m-settings-details">${row("この端末", mConnection ? device : "—")}</dl>
+        ${mAppLauncher ? `<a class="m-nav-row m-settings-link" href="${mAppLauncher}" data-change-entry>
+          <span>${esc(tr("接続先を変える"))}</span>${IC_BACK}
+        </a>` : ""}
       </div>
     </section>
     ${mAccountSection()}
@@ -58,7 +66,7 @@ function viewMobileSettings() {
       <div class="m-panel">
         <div class="m-nav-row m-settings-summary">
           <div class="m-settings-tonal" aria-hidden="true">${IC.spark}</div>
-          <div class="m-settings-summary-text"><b>DayShirube</b><small>${esc(tr("Web 版") + version)}</small></div>
+          <div class="m-settings-summary-text"><b>DayShirube</b><small>${esc(tr({ ios: "iOS アプリ", android: "Android アプリ" }[mAppPlatform] || "Web 版") + version)}</small></div>
         </div>
         ${links.map(([label, href]) => `<a class="m-nav-row m-settings-link" href="${href}" target="_blank" rel="noopener noreferrer">
           <span>${esc(tr(label))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9"/><path d="M19 14v5H5V5h5"/></svg>

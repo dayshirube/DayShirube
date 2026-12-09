@@ -1,6 +1,7 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-09
+> 変更履歴: 2026-12-09 スマホアプリの目印（User-Agent）と「接続先を変える」を追記
 > 変更履歴: 2026-12-09 dev-backlog（本体の未コミットの変更を会話ごとにコミット）を追記
 > 変更履歴: 2026-12-09 skill new（チャットで頼まれたスキルを下書きから登録）を追記
 > 変更履歴: 2026-12-09 pack export と、pack add でパックのファイル（ZIP）を取り込む方法を追記
@@ -398,6 +399,7 @@ python3 tools/remote.py revoke <ID|all>   # 端末の鍵を無効にする（ス
 - 鍵とコードはハッシュだけを `.bridge/remote/` に置きます（PC ごと。同期しません）。
 - ふだんは画面の「設定」→「スマホ」で使います。入口と Cloud へのつなぎは serve と一緒に動き（`preferences.remote`・`remote_cloud`）、端末の追加（コードを出す）・無効化もそこでできます。上のコマンドは、serve を使わずに試すとき用です。
 - 入口をインターネットに直接出さないでください。Tailscale のような、自分の端末だけがつながる仕組みの後ろに置きます。
+- スマホアプリ（別リポジトリ `dayshirube-mobile`。Capacitor）は、同梱のランチャーで接続先を選び、入口のスマホ画面をアプリ内で開きます。アプリは User-Agent に `DayShirubeApp/ios`・`DayShirubeApp/android` を付け、スマホの「設定 → 接続」はそれを見て「接続先を変える」（ランチャーの `?pick` に戻る）を出し、アプリ情報を「iOS アプリ」「Android アプリ」と表示します（`app/js/mobile/settings.js`）。
 
 #### DayShirube Cloud でつなぐ（おすすめ）
 

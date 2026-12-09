@@ -45,4 +45,4 @@ body.m-immersive .m-pack-frame { height: calc(100dvh - env(safe-area-inset-top) 
 .m-settings .m-settings-details:not(:last-child) { border-bottom: 1px solid var(--line); }
 .m-settings-link { width: 100%; text-decoration: none; text-align: start; color: var(--ink); }
 .m-settings-link svg { width: 16px; height: 16px; color: var(--ink-2); }
-button.m-settings-link svg { transform: rotate(180deg); }
+button.m-settings-link svg, a[data-change-entry] svg { transform: rotate(180deg); }

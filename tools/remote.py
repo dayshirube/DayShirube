@@ -334,7 +334,7 @@ input{width:100%;box-sizing:border-box;font-size:20px;padding:10px 12px;border:1
 PAIR_TEXT = {
     "ja": {
         "title": "DayShirube に端末を登録",
-        "instructions": "PC で <code>python3 tools/remote.py pair</code> を実行して出た8桁の数字を入れてください（区切りは入れなくてよい）。",
+        "instructions": "PC の DayShirube で「設定 → スマホ」の「端末を追加」を押し、出た8桁の数字を入れてください（区切りは入れなくてよい）。",
         "cloud": "ここはスマホを足すための画面です。PC をアカウントにつなぐときは、PC の「設定 → アカウント」のボタンからブラウザが開くので、番号を打ち込む必要はありません。",
         "code_label": "コード",
         "device_name": "この端末の名前",
@@ -343,7 +343,7 @@ PAIR_TEXT = {
     },
     "en": {
         "title": "Register a device with DayShirube",
-        "instructions": "On your computer, run <code>python3 tools/remote.py pair</code> and enter the 8-digit code.",
+        "instructions": "In DayShirube on your computer, open Settings > Mobile, press Add device, and enter the 8-digit code.",
         "cloud": "This page is for adding a phone. To connect a computer to your account, use the button in Settings > Account on that computer; it opens the browser for you, so you don't need to type a number.",
         "code_label": "Code",
         "device_name": "Device name",
