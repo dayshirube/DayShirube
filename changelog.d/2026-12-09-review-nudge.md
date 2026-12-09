@@ -1,1 +1,0 @@
-- Ten minutes before the end of your work hours, DayShirube now sends an OS notification asking whether to wrap up the day (review and plan the next working day), unless you already did. The Today screen's "Start review" button appears from the same time. Turn it off or change how many minutes before in Settings → Notifications.

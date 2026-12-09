@@ -5,6 +5,14 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.9.0（2026-12-09）
+- モバイル接続テストの架空 URL が公開前の個人情報チェックに誤検出される問題を修正。
+- Ten minutes before the end of your work hours, DayShirube now sends an OS notification asking whether to wrap up the day (review and plan the next working day), unless you already did. The Today screen's "Start review" button appears from the same time. Turn it off or change how many minutes before in Settings → Notifications.
+- When a reply arrives in a background chat, the screen no longer flashes or jumps: only the conversation list marks update, and the data refresh after a reply redraws only if what you are looking at changed (and waits while you scroll or type).
+- スマホアプリ（試作）の中で開いたとき、スマホの設定に「接続先を変える」を出し、アプリ情報を「iOS アプリ」「Android アプリ」と表示するようにした。端末登録の画面の説明を、コマンドではなく PC の「設定 → スマホ」の「端末を追加」で案内するように直した
+- In the Mac app, the right-panel Web no longer leaves a blank band above the bar, bar tooltips show above the buttons, and giving a page to the AI keeps the text already typed.
+- In the Mac app, the right-panel Web gets find in page (Cmd+F), Cmd+L for the address bar, a loading line on the bar, and a retry page for pages that fail to load.
+- In the Mac app, the right-panel Web gets clip-to-memo, print / save as PDF (Cmd+P, Shift+Cmd+P) and site icons on the tabs.
+- チャットのコマンド（bash）を「PowerShell」に切り替えて見られるようにした。簡単なものはその場で変換し、難しいものは AI に書き直しを頼める
 - チャットと資料（Markdown）の部品（compare・timeline・stats・map）がバッククォート1つで書かれても部品として出るようにし、AI への指示も「部品は行頭の ``` で開いて閉じる」とはっきりさせた。
 - チャットの右パネルの Web: 検索の結果を右のタブに一覧で出す（Bing の結果をこの PC で読む）。ログインの画面は真っ白の埋め込みにせず、ブラウザの別ウィンドウで開く。
 - チャットの右パネルの Web: Google などの検索サイトを開くと、本文だけの表示ではなく右のタブで使える検索欄・結果の一覧を出す。

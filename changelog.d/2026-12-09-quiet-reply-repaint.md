@@ -1,1 +1,0 @@
-- When a reply arrives in a background chat, the screen no longer flashes or jumps: only the conversation list marks update, and the data refresh after a reply redraws only if what you are looking at changed (and waits while you scroll or type).

@@ -1,1 +1,0 @@
-- In the Mac app, the right-panel Web no longer leaves a blank band above the bar, bar tooltips show above the buttons, and giving a page to the AI keeps the text already typed.
