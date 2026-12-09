@@ -12,7 +12,11 @@ const WEBS = new Map();
 let webSeq = 0;
 const WEB_SEPARATE = ["www.e-tax.nta.go.jp", "trademark.justia.com", "trademarks.justia.com"];
 const WEB_SEARCH = "https://www.bing.com/search?setlang=ja&cc=JP&q=";
-const webIsSearch = (u) => u.hostname === "www.bing.com" && u.pathname === "/search" && u.searchParams.get("q");
+// 検索サイト（Google・Bing・DuckDuckGo・Yahoo! 検索）。埋め込みを断るので、結果のページは右のタブの一覧に、入口（トップ）は検索欄に置き換える
+const WEB_ENGINES = /^(www\.)?(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.(co\.jp|com))$/i;
+const webIsEngine = (u) => WEB_ENGINES.test(u.hostname);
+const webIsSearch = (u) => webIsEngine(u) && (u.searchParams.get("q") || u.searchParams.get("p") || "").trim();
+const webIsEngineHome = (u) => webIsEngine(u) && /^\/(webhp|search)?$/.test(u.pathname);
 // ログインの画面（tools/web_fetch.py の is_login と同じ見分け方）。埋め込みを断るうえクッキーが要るので、右のタブでは開けない
 const WEB_LOGIN_HOSTS = ["ciamlogin.com", "b2clogin.com", "login.microsoftonline.com", "login.live.com", "accounts.google.com", "appleid.apple.com", "okta.com", "auth0.com", "onelogin.com"];
 const webIsLogin = (u) => WEB_LOGIN_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith("." + h))
@@ -42,6 +46,7 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
     W.title = tr("「{0}」の検索結果", { 0: q }); W.read = null; W.mode = "search";
     webRender(wid, "search"); return;
   }
+  if (webIsEngineHome(url)) { W.info = { home: true }; W.title = tr("Web で検索"); W.mode = "search"; webRender(wid, "search"); return; }
   if (url.origin === location.origin) W.info = { local: true, frame_ok: true };
   else {
     try { W.info = await apiGet("/api/web?url=" + encodeURIComponent(url.href)); }
@@ -83,7 +88,9 @@ function webRender(wid, state, from) {
   const info = W.info || {};
   let body;
   if (state === "separate") body = `<div class="chat-web-unavailable"><h2>${esc(W.label || url.host)}</h2><p>${info.login ? tr("ログインの画面は右のタブでは開けないので、ブラウザの別ウィンドウで開きます。") : tr("このページは右側の別ウィンドウで開きます。")}</p>${openWindow}</div>`;
-  else if (state === "search") body = `<article class="md-body chp-reader chp-results"><h1>${esc(W.title)}</h1>${info.error
+  else if (state === "search") body = `<article class="md-body chp-reader chp-results"><h1>${esc(W.title)}</h1>${info.home
+    ? `<form class="chp-search-form" data-web-search><input name="q" type="search" placeholder="${tr("検索する言葉")}" aria-label="${tr("検索する言葉")}" enterkeyhint="search" autocomplete="off"><button class="btn primary" type="submit">${tr("検索")}</button></form>`
+    : info.error
     ? `<p class="sub">${esc(info.error)}</p><div class="chat-web-hint">${openWindow}</div>`
     : (info.results || []).map((x) => { let host = ""; try { host = new URL(x.url).host; } catch { /* 表示だけ */ }
       return `<section class="chp-result"><a href="${esc(x.url)}">${esc(x.title || x.url)}</a><small class="sub">${esc(host)}</small>${x.snippet ? `<p>${esc(x.snippet)}</p>` : ""}</section>`; }).join("")}</article>`;
@@ -116,6 +123,7 @@ function webRender(wid, state, from) {
   if (typeof codeDispose === "function") codeDispose();
   CHD.on = true;
   openDrawer(html, drawer.classList.contains("open") && drawer.classList.contains("dock"), { center: true, from, focus: false });
+  if (state === "search" && info.home) drawer.querySelector(`.chp-view[data-wid="${CSS.escape(wid)}"] [data-web-search] input`)?.focus();
 }
 
 // 検索: 右のタブに結果の一覧を出す
@@ -154,6 +162,8 @@ document.addEventListener("click", (e) => {
   e.preventDefault(); webGo(u, { label: a.textContent.trim(), from: a });
 });
 document.addEventListener("submit", (e) => {
+  const sf = e.target.closest?.("[data-web-search]");
+  if (sf) { e.preventDefault(); const q = sf.elements.q.value.trim(); if (q) webSearch(q, sf.closest(".chp-view")?.dataset.wid); return; }
   const f = e.target.closest?.("[data-web-addr]"); if (!f) return;
   e.preventDefault();
   const wid = f.closest(".chp-view")?.dataset.wid, q = f.elements.u.value.trim(); if (!q) return;

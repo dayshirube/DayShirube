@@ -91,6 +91,17 @@ const launchChromium = require('./browser-launch.cjs');
     await results.getByRole('link', { name: 'Search hit' }).waitFor();
     assert.equal(await tabs.count(), 1);
 
+    // A search site's top page becomes a search box; its result URL becomes the list.
+    await addr.fill('https://www.google.com/');
+    await addr.press('Enter');
+    const box = dock.locator('[data-web-search] input');
+    await box.fill('xterm 使い方');
+    await box.press('Enter');
+    await results.getByRole('heading', { name: '「xterm 使い方」の検索結果' }).waitFor();
+    await addr.fill('https://www.google.com/search?q=hello');
+    await addr.press('Enter');
+    await results.getByRole('heading', { name: '「hello」の検索結果' }).waitFor();
+
     // Sign-in pages refuse embedding: a known login address opens a browser window at once;
     // one reached through a redirect shows a button instead of a blank frame.
     await addr.fill('https://tenant.ciamlogin.com/t/oauth2/v2.0/authorize');
