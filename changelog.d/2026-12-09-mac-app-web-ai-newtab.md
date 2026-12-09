@@ -1,0 +1,1 @@
+- In the Mac app, the right-panel Web bar gets a "give this page to the AI" button (selection or page text goes into the chat input as a draft), and links that open a new window open as a new right-panel tab.

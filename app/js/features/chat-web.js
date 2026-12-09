@@ -118,6 +118,7 @@ function webRender(wid, state, from) {
       <form class="chp-addr" data-web-addr><input name="u" value="${href}" aria-label="${tr("アドレス")}" spellcheck="false" autocomplete="off" enterkeyhint="go"></form>
       ${seg}
       <span class="mdoc-path" title="${href}" hidden><bdi>${esc(url.host)}</bdi></span>
+      ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-ai aria-label="${tr("このページを AI に渡す")}" title="${tr("このページを AI に渡す（選択中ならその部分）")}">${I.spark}</button>` : ""}
       <a class="icon-btn sm" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${tr("別タブで開く")}" title="${tr("ブラウザの別タブで開く")}">${I.link}</a>
       ${chatDockBtn()}
       <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>

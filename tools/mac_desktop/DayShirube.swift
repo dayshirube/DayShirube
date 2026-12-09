@@ -135,6 +135,12 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     observers.append(view.observe(\.canGoForward) { [weak self] _, _ in self.map { $0.onState?($0) } })
   }
 
+  // Read the page: the selection if there is one, else the visible text (capped). Calls back with a JSON object.
+  func extract(_ done: @escaping (String) -> Void) {
+    let js = "JSON.stringify({ title: document.title, url: location.href, selection: String(getSelection()).slice(0, 30000), text: (document.body ? document.body.innerText : '').slice(0, 30000) })"
+    view.evaluateJavaScript(js) { r, _ in done((r as? String) ?? "null") }
+  }
+
   // http・https だけ。メールのリンクなどは Mac の既定のアプリへ
   func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
     if a.shouldPerformDownload { return decisionHandler(.download, preferences) }
@@ -147,9 +153,12 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     let attachment = (http?.value(forHTTPHeaderField: "Content-Disposition") ?? "").lowercased().hasPrefix("attachment")
     decisionHandler(r.isForMainFrame && (attachment || !r.canShowMIMEType) ? .download : .allow)
   }
-  // 新しい窓（target=_blank・ログインのポップアップ）は、同じ右パネルで開く
+  // A link that opens a new window (target=_blank) becomes a new right-panel tab.
+  // A script popup (window.open with a size, e.g. a login) stays in this panel.
+  var onNewTab: ((URL) -> Void)?
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
-    if a.targetFrame == nil { w.load(a.request) }
+    guard a.targetFrame == nil, let u = a.request.url else { return nil }
+    if a.navigationType == .linkActivated && f.width == nil && f.height == nil, ["http", "https"].contains(u.scheme ?? "") { onNewTab?(u) } else { w.load(a.request) }
     return nil
   }
   func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { log("右パネル \(id) 失敗: \(e.localizedDescription)") }
@@ -413,6 +422,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         log("右パネル \(id) で開く: \(url.host ?? "")")
         p.view.load(URLRequest(url: url))
       }
+    case "extract": panels[id]?.extract { [weak self] json in self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webExtract(\(json))") }
     case "hide": shown?.view.removeFromSuperview(); shown = nil
     case "back": panels[id]?.view.goBack()
     case "forward": panels[id]?.view.goForward()
@@ -436,6 +446,10 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webEvent(\(s))")
       }
     }
+    p.onNewTab = { [weak self] u in
+      let arg = (try? JSONSerialization.data(withJSONObject: [u.absoluteString], options: [])).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+      self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webOpen(\(arg)[0])")
+    }
     panels[id] = p
     return p
   }
@@ -445,6 +459,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     let js = "(() => { try { chatOpenWeb(new URL(\(String(reflecting: u.absoluteString))), 'demo'); return 'ok ' + chatVisible(); } catch (e) { return 'error ' + e; } })()"
     web.evaluateJavaScript(js) { r, e in log("[demo-web] 右パネルを開く: \(r ?? e ?? "")") }
     DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [self] in
+      shown?.extract { log("[demo-web] page text: \($0.prefix(160))") }
       log("[demo-web] 重ねた位置: \(shown.map { NSStringFromRect($0.view.frame) } ?? "（出ていない）") 窓: \(NSStringFromRect(web.frame))")
       snap(web) { main in self.snap(self.shown?.view) { panel in
         if let main, let f = self.shown?.view.frame {

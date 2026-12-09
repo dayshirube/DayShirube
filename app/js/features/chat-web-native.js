@@ -33,7 +33,29 @@ if (WEB_NATIVE) {
     },
   };
 
-  // 戻る・進む・読み込み直すは、アプリの WKWebView を動かす（chat-web.js の履歴ではなく）
+  // Links that open a new window (target=_blank) become a new right-panel tab
+  window.DayShirubeHost.webOpen = (href) => {
+    let u; try { u = new URL(href); } catch { return; }
+    if (/^https?:$/.test(u.protocol) && typeof chatOpenWeb === "function") chatOpenWeb(u, "", null);
+  };
+  // The page text (or the selection) read by the app goes into the chat input as a draft; the user sends it
+  window.DayShirubeHost.webExtract = (r) => {
+    const box = $(".chat-main.on .chat-input") || $(".chat-input");
+    if (!box || !r) return;
+    const text = (r.selection || r.text || "").trim();
+    if (!text) { toast(tr("このページから文章を取り出せませんでした"), "err"); return; }
+    const head = tr(r.selection ? "次のページの選んだ部分について" : "次のページを読んで") + "\n" + (r.title || "") + "\n" + r.url + "\n\n";
+    box.value = head + "```\n" + text.replace(/```/g, "'''") + "\n```\n";
+    box.dispatchEvent(new Event("input", { bubbles: true })); box.focus();
+    box.setSelectionRange(0, 0);
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target instanceof Element && e.target.closest("[data-web-ai]");
+    const v = b && b.closest('.chp-view[data-chp="web"]'); if (!v) return;
+    e.preventDefault(); post({ op: "extract", id: v.dataset.wid });
+  });
+
+  // Back / forward / reload drive the app's WKWebView (not the history kept in chat-web.js)
   document.addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("[data-web-back],[data-web-fwd],[data-web-reload]");
     const v = b && b.closest('.chp-view[data-chp="web"]');

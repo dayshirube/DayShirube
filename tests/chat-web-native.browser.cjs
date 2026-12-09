@@ -62,7 +62,21 @@ const launchChromium = require('./browser-launch.cjs');
     await view.locator('[data-web-addr] input').press('Enter');
     await page.waitForFunction(() => /^https:\/\/www\.google\.com\/search\?hl=ja&q=/.test(window.__ds.filter(m => m.op === 'show').pop()?.url || ''));
 
-    // 閉じる → 隠して、タブの一覧からも外す
+    // "Give to AI": ask the app to read the page, then the text lands in the chat input as a draft
+    await view.locator('[data-web-ai]').click();
+    assert.equal(await page.evaluate(() => window.__ds.filter(m => m.op === 'extract').pop()?.id), await view.getAttribute('data-wid'));
+    await page.evaluate(() => DayShirubeHost.webExtract({ title: 'T', url: 'https://example.org/x', selection: '', text: 'Body text' }));
+    const draft = await page.evaluate(() => (document.querySelector('.chat-main.on .chat-input') || document.querySelector('.chat-input')).value);
+    assert.ok(draft.includes('https://example.org/x') && draft.includes('Body text'));
+    // A link that opens a new window becomes a new tab
+    const before = await page.locator('#drawer .chp-tab').count();
+    await page.evaluate(() => DayShirubeHost.webOpen('https://example.org/new'));
+    await page.waitForFunction(n => document.querySelectorAll('#drawer .chp-tab').length === n + 1, before);
+    await page.waitForFunction(() => window.__ds.filter(m => m.op === 'show').pop()?.url === 'https://example.org/new');
+    await page.evaluate(() => DayShirubeHost.webOpen('javascript:alert(1)'));
+    assert.equal(await page.locator('#drawer .chp-tab').count(), before + 1);
+
+    // Closing hides the overlay
     await view.locator('[data-doc-close]').click();
     await page.waitForFunction(() => window.__ds.filter(m => m.op === 'hide' || m.op === 'sync').length > 0 && window.__ds.slice(-3).some(m => m.op === 'hide'));
     assert.deepEqual(errors, []);
