@@ -7,7 +7,9 @@ AI は自分でもスキルを選ぶが、数が増えると選び間違い・�
 - 送るもの: 依頼の文（先頭 2000 字）と、スキルの名前と説明だけ。手順書の本文は送らない
 - Cloud に接続済みなら入口の skill_pick（代金は試用枠・利用枠）で選ぶ。未接続のときは個人の OpenAI の API キーを使う
 - 止める: 設定の skill_pick がオフ・profile.yaml の bridge_ai: false・OpenAI のキーも Cloud のつなぎも無い・API が遅い／失敗したとき（チャットはそのまま進む）
-- 記録: .bridge/skill_picks.jsonl（いつ・どこで・何を選んだか。あとでスキルを育てる材料）
+- 選ばない: 「続けて」「はい」など相づちだけの返事（記録もしない）
+- 表示: 選んだときと失敗したときだけチャットに出す。合うものが無いときは出さない
+- 記録: .bridge/skill_picks.jsonl（いつ・どこで・何を選んだか。合うものが無かった依頼は新しいスキルの案の材料。tools/skill_seed.py）
 """
 from __future__ import annotations
 
@@ -132,8 +134,9 @@ def record(ws: Path, cwd: Path, message: str, res: dict, agent: str) -> None:
 def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja") -> tuple[str, dict | None]:
     """(システムの指示に足す文, チャットに出すイベント)。使わないとき・失敗したときは ("", None か知らせ)。"""
     import cloud_link
+    import skill_seed
 
-    if not enabled(prof) or not message.strip():
+    if not enabled(prof) or skill_seed.trivial(message):
         return "", None
     cloud = cloud_link.load(ws)
     # 候補: DayShirube AI は自分が読めるスキル、Claude・Codex はその場所（cwd）で使えるスキル。Cloud でも同じ
@@ -149,11 +152,10 @@ def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, langu
     else:
         record(ws, cwd, message, res, agent)
         got = res["skills"]
-        if got:
-            fmt, sep = ("/{name} ({probability:.2f})", ", ") if en else ("/{name}（{probability:.2f}）", "、")
-            text = sep.join(fmt.format(**skill) for skill in got)
-        else:
-            text = "No matching skill for this request" if en else "この依頼に合うスキルはありませんでした"
+        if not got:
+            return "", None
+        fmt, sep = ("/{name} ({probability:.2f})", ", ") if en else ("/{name}（{probability:.2f}）", "、")
+        text = sep.join(fmt.format(**skill) for skill in got)
     source = "DayShirube Cloud" if cloud else ("Personal OpenAI API key" if en else "個人の OpenAI API キー")
     name = f"Skill selection ({source})" if en else f"スキルの選択（{source}）"
     return hint(got), {"k": "skill_pick", "name": name, "text": text}

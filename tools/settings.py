@@ -162,6 +162,7 @@ PREFS = {
     "skill_pick": (bool, "依頼に合うスキルを DayShirube AI で選んで渡す"),
     "skill_grow": (bool, "スキルの気づきを記録し、改善案を自動で作る"),
     "skill_grow_auto_adopt": (bool, "スキルの小さな直しは確認せずに採用する"),
+    "skill_seed": (bool, "合うスキルが無かった依頼から、新しいスキルの案を作る"),
 }
 
 PREFS_ON = {"pack_welcome", "notify_sound"}

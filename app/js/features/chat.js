@@ -474,7 +474,7 @@ function chatApply(run, r) {
       }
       msgs.push({ role: "image", bid: e.bid, paths: e.paths });
     }
-    else if (e.k === "toolerr") msgs.push({ role: "toolerr", text: e.text });
+    else if (e.k === "toolerr") msgs.push({ role: "toolerr", text: chatFailureText(e) });
     else if (e.k === "approve" || e.k === "approved") {
       approvalEvent = true;
       const wasWaiting = !!chatWaitingApproval(run);
@@ -490,7 +490,11 @@ function chatApply(run, r) {
       const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop();
       for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k].role === "handoff" && msgs[k].pending) msgs.splice(k, 1);   // 引き継ぐ前に失敗した
       msgs.forEach((x) => (x.live = false));
-      if (!e.ok) msgs.push({ role: "error", text: e.text || tr("失敗しました") });
+      if (e.stopped) {
+        run.stopped = true;
+        msgs.push({ role: "meta", text: tr("返事を中断しました") });
+      }
+      else if (!e.ok) msgs.push({ role: "error", text: chatFailureText(e) || tr("失敗しました") });
       msgs.push({ role: "meta", text: `${e.ms ? Math.round(e.ms / 1000) + "秒" : ""}` });
     }
   }
@@ -507,7 +511,7 @@ function chatApply(run, r) {
     else if (!run.onDone && typeof chatSuggestKick === "function") chatSuggestKick(run);   // 次に送りそうな一言（chat-suggest.js）
     const reading = chatVisible(paneOfMsgs(msgs));
     if (reading) chatReadNotify(run.sid);
-    if (run.onDone) { if (run.sid && !reading) { CH.unread.add(run.sid); chatSaveUnread(); } run.onDone(run, msgs.some((m) => m.role === "error")); }
+    if (run.onDone) { if (run.sid && !reading) { CH.unread.add(run.sid); chatSaveUnread(); } run.onDone(run, msgs.some((m) => m.role === "error") || !!run.stopped); }
     else if (!reading) { if (run.sid) { CH.unread.add(run.sid); chatSaveUnread(); } const sid = run.sid; toast(tr("返事が届きました: {0}", { 0: (chatSess(sid)?.title || run.title || tr("会話")).slice(0, 30) }), "ok", null, sid ? () => chatNotice(sid) : null); }
   }
   if (changed) chatTypeKick();
@@ -1341,7 +1345,7 @@ function chatMicHtml(i) {
   const on = (VOICE.on && VOICE.p === CH.panes[i]) || whisperOn(CH.panes[i]);
   const label = esc(tr("音声入力"));
   if (!VOICE.ok && !WHISPER.ready) return `<button class="btn chat-mic chat-action-icon" disabled aria-label="${label}" data-tip="${label}|${esc(tr("このブラウザは音声入力に対応していません（Chrome か Edge で開いてください）"))}">${I.mic}</button>`;
-  const hint = esc(WHISPER.busy && WHISPER.p === CH.panes[i] ? tr("文字にしています…") : on ? (WHISPER.on ? tr("止めて文字にする") : tr("音声入力を止める")) : WHISPER.ready ? tr("押して話す（PC の中で高精度に聞き取る）") : tr("押して話す"));
+  const hint = esc(WHISPER.busy && WHISPER.p === CH.panes[i] ? tr("文字にしています…") : on ? tr("音声入力を止める") : WHISPER.ready ? tr("押して話す（PC の中で高精度に聞き取る）") : tr("押して話す"));
   return `<button class="btn chat-mic chat-action-icon ${on ? "rec" : ""}" data-chat-mic aria-label="${label}" aria-pressed="${on}" data-tip="${label}|${hint}（Ctrl+M）">${I.mic}</button>`;
 }
 function withPane(i, fn) { const prev = CH.ap; CH.ap = i; try { return fn(); } finally { CH.ap = prev; } }
@@ -1354,6 +1358,7 @@ function voiceStop() { VOICE.want = false; if (VOICE.rec) { try { VOICE.rec.stop
 function voiceHalt() { const r = VOICE.rec; VOICE.want = false; VOICE.on = false; VOICE.rec = null; if (r) { r.onresult = null; r.onend = null; try { r.stop(); } catch {} } voiceBtn(); }
 function voiceToggle() {
   if (WHISPER.ready || WHISPER.on) { if (VOICE.on) voiceStop(); return whisperToggle(); }   // 高精度の音声入力（voice-whisper.js）
+  if (WHISPER.stale && !VOICE.on) { WHISPER.stale = false; return whisperStatus().then(() => voiceToggle()); }   // 画面を開いたときにサーバーが古かったら、押したときに確かめ直す
   if (!VOICE.on) whisperOffer();
   if (VOICE.on) { const same = VOICE.p === CH.panes[CH.ap]; voiceStop(); if (same) return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;

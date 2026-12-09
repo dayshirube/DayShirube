@@ -67,6 +67,8 @@ class SkillPick(unittest.TestCase):
         with mock.patch.object(decide, 'call') as call:
             self.assertEqual(sp.for_chat(self.ws, {}, self.ws, '依頼', 'claude'), ('', None))   # 既定はオフ
             self.assertEqual(sp.for_chat(self.ws, {**on, 'bridge_ai': False}, self.ws, '依頼', 'claude'), ('', None))
+            for ack in ('続けて', 'はい、お願いします', 'OK！', 'うん', ' '):   # 相づちは選ばない
+                self.assertEqual(sp.for_chat(self.ws, on, self.ws, ack, 'claude'), ('', None))
             call.assert_not_called()
         with mock.patch.object(decide, 'call', return_value=(answer('morning', {'morning': 0.9, sp.NONE: 0.1}), 0.2)):
             text, ev = sp.for_chat(self.ws, on, self.ws, '朝の計画を立てて', 'claude')
@@ -115,9 +117,8 @@ class SkillPick(unittest.TestCase):
              mock.patch.object(cloud_link, 'ask_ai') as ask, mock.patch.object(decide, 'call', return_value=(answer(sp.NONE, {sp.NONE: 1}), 0.1)) as direct, \
              mock.patch.object(decide, '_record', return_value=0):
             hint, event = sp.for_chat(self.ws, on, self.ws, '依頼', 'claude', language='en')
-            self.assertEqual(hint, '')
-            self.assertEqual(event['name'], 'Skill selection (Personal OpenAI API key)')
-            self.assertEqual(event['text'], 'No matching skill for this request')
+            self.assertEqual((hint, event), ('', None))   # 合うものが無いときはチャットに出さない（記録は残す）
+            self.assertIn('"q": "依頼", "skills": []', (self.ws / '.bridge/skill_picks.jsonl').read_text())
             ask.assert_not_called()
             direct.assert_called_once()
         with mock.patch.object(cloud_link, 'load', return_value=conf), \

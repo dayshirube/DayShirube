@@ -56,7 +56,7 @@ function paintMeta() { const b = $("#m-chat-meta"); if (!b) return; const h = me
 setInterval(() => { if (M.tab === "chat") paintMeta(); }, 15000);
 
 // ================= 描く =================
-const md = (t) => window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.parse(t || "")) : esc(t).replace(/\n/g, "<br>");
+const md = (t) => window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.parse(typeof cwLooseFence === "function" ? cwLooseFence(t || "") : t || "")) : esc(t).replace(/\n/g, "<br>");
 // 流している最中は、最後の段落の末尾にカーソルを置く
 const caret = (html) => { const c = `<span class="m-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|td|th|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
 const typing = (m) => m.shown != null && m.shown < (m.text || "").length;
@@ -350,13 +350,13 @@ async function poll() {
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop(); else if (m) m.live = false;
         M.msgs.push({ role: "image", paths: e.paths });
       }
-      else if (e.k === "toolerr") M.msgs.push({ role: "err", text: e.exit_code != null && e.text ? tr(e.text) : e.text });
+      else if (e.k === "toolerr") M.msgs.push({ role: "err", text: chatFailureText(e) });
       else if (e.k === "approve" || e.k === "approved") mchatApproveEvent(e);   // 承認カード（chat-approve.js）
       else if (e.k === "done") {
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop();
         M.msgs.forEach((x) => (x.live = false));
         if (e.stopped) M.msgs.push({ role: "meta", text: tr("返事を中断しました") });
-        else if (e.ok === false) M.msgs.push({ role: "err", text: e.text || tr("失敗しました") });
+        else if (e.ok === false) M.msgs.push({ role: "err", text: chatFailureText(e) || tr("失敗しました") });
         if (e.ms) M.msgs.push({ role: "meta", text: tr("{0}秒", { 0: Math.round(e.ms / 1000) }) });
       }
     }
