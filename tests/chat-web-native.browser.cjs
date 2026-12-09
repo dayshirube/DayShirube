@@ -123,11 +123,11 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(kept.startsWith('my note') && kept.includes('More body'));
     // The bar is not pushed down (the overlay starts right under it)
     assert.equal(await page.evaluate(() => Math.round(document.querySelector('.chp-webbar').getBoundingClientRect().top - document.querySelector('.chp-tabs').getBoundingClientRect().bottom)), 0);
-    // A tooltip over the overlay area asks the app to cut a hole
-    await page.evaluate(() => { const t = document.getElementById('tooltip'), r = document.querySelector('.chp-webbar').getBoundingClientRect(); t.style.cssText = `position:fixed;left:${r.left + 20}px;top:${r.bottom + 4}px;width:120px;height:30px`; t.classList.add('show'); if (t.showPopover && !t.matches(':popover-open')) t.showPopover(); });
-    await page.waitForFunction(() => window.__ds.filter(m => m.op === 'show').pop()?.cut);
-    await page.evaluate(() => { const t = document.getElementById('tooltip'); t.classList.remove('show'); if (t.hidePopover && t.matches(':popover-open')) t.hidePopover(); });
-    await page.waitForFunction(() => !window.__ds.filter(m => m.op === 'show').pop()?.cut);
+    // The bar's tooltips go above the buttons (the app's view covers the area below)
+    await view.locator('[data-web-clip]').hover();
+    await page.waitForFunction(() => document.getElementById('tooltip').classList.contains('show'));
+    assert.ok(await page.evaluate(() => document.getElementById('tooltip').getBoundingClientRect().bottom <= document.querySelector('.chp-webbar').getBoundingClientRect().top + 24));
+    await page.mouse.move(5, 5);
 
     // Closing hides the overlay
     await view.locator('[data-doc-close]').click();

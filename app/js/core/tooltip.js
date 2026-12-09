@@ -87,7 +87,9 @@
     const below = Math.max((pointer?.clientY ?? anchor.bottom) + 16, anchor.bottom + gap);
     const left = pointer ? pointer.clientX + 14 : anchor.left;
     const x = Math.max(gap, Math.min(left, innerWidth - tooltip.offsetWidth - gap));
-    const y = below + tooltip.offsetHeight + gap <= innerHeight
+    // data-tip-above: the page below is drawn by the Mac app on top of this screen, so a tooltip placed below would be hidden
+    const above = !!element.closest("[data-tip-above]");
+    const y = !above && below + tooltip.offsetHeight + gap <= innerHeight
       ? below : Math.max(gap, anchor.top - tooltip.offsetHeight - gap);
     tooltip.style.left = `${x}px`;
     tooltip.style.top = `${y}px`;

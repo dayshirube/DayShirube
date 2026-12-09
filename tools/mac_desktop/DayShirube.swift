@@ -444,7 +444,6 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       p.view.layer?.cornerRadius = (r["radius"] ?? 0) * z
       p.view.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]   // 下の2つの角だけ丸める（上は操作の行につながる）
       p.view.layer?.masksToBounds = true
-      applyCut(p.view, b["cut"] as? [String: Double], z)
       if (b["nav"] as? Bool ?? false) || p.view.url == nil {
         log("右パネル \(id) で開く: \(url.host ?? "")")
         p.view.load(URLRequest(url: url))
@@ -470,17 +469,6 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       }
     default: break
     }
-  }
-
-  // A hole in the overlay (for the tooltip of the screen under it). Coordinates come from the top-left, before zoom.
-  func applyCut(_ v: NSView, _ c: [String: Double]?, _ z: CGFloat) {
-    guard let c, let x = c["x"], let y = c["y"], let w = c["w"], let h = c["h"] else { v.layer?.mask = nil; return }
-    let m = CAShapeLayer(), path = CGMutablePath()
-    path.addRect(v.bounds)
-    path.addRect(CGRect(x: x * z, y: v.bounds.height - (y + h) * z, width: w * z, height: h * z))
-    m.frame = v.bounds; m.path = path; m.fillRule = .evenOdd
-    if ProcessInfo.processInfo.environment["DAYSHIRUBE_DEMO_JS"] != nil { log("[demo-web] cut: \(NSStringFromRect(CGRect(x: x * z, y: y * z, width: w * z, height: h * z)))") }
-    v.layer?.mask = m
   }
 
   func makePanel(_ id: String) -> Panel {

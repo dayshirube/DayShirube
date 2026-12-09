@@ -111,7 +111,7 @@ function webRender(wid, state, from) {
   const canRead = !!W.read && state !== "separate";
   const seg = canRead ? `<div class="seg chp-web-mode"><button type="button" class="${state === "page" ? "on" : ""}" data-web-mode="page">${tr("ページ")}</button><button type="button" class="${state === "read" ? "on" : ""}" data-web-mode="read">${tr("本文")}</button></div>` : "";
   const html = `<div class="mdoc chp-view chat-web-doc" data-chp="web" data-wid="${esc(wid)}" data-url="${href}" data-title="${esc(name)}">
-    <div class="mdoc-bar chp-webbar">
+    <div class="mdoc-bar chp-webbar"${state === "native" ? " data-tip-above" : ""}>
       <button type="button" class="icon-btn sm" data-web-back ${(W.nav ? W.nav.canBack : W.i > 0) ? "" : "disabled"} aria-label="${tr("戻る")}" title="${tr("戻る")}">${I.left}</button>
       <button type="button" class="icon-btn sm" data-web-fwd ${(W.nav ? W.nav.canForward : W.i < W.hist.length - 1) ? "" : "disabled"} aria-label="${tr("進む")}" title="${tr("進む")}">${I.right}</button>
       <button type="button" class="icon-btn sm" data-web-reload aria-label="${tr("読み込み直す")}" title="${tr("読み込み直す")}">${I.refresh}</button>

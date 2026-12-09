@@ -154,13 +154,6 @@ if (WEB_NATIVE) {
         const id = v.dataset.wid, url = v.dataset.url;
         const nav = sent[id] !== url; sent[id] = url;   // 画面がアドレスを変えたときだけ読み直す（ページの中の移動は上書きしない）
         msg = { op: "show", id, url, nav, rect };
-        // The tooltip is part of this page, so the app's view would hide it: ask the app to cut a hole where it is
-        const tip = document.getElementById("tooltip");
-        if (tip && tip.classList.contains("show")) {
-          const t = tip.getBoundingClientRect(), x0 = Math.max(t.left - 6, rect.x), y0 = Math.max(t.top - 6, rect.y);
-          const x1 = Math.min(t.right + 6, rect.x + rect.w), y1 = Math.min(t.bottom + 10, rect.y + rect.h);
-          if (x1 > x0 && y1 > y0) msg.cut = { x: Math.round(x0 - rect.x), y: Math.round(y0 - rect.y), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
-        }
       }
     }
     const s = JSON.stringify(msg);
