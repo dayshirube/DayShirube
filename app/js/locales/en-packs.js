@@ -91,4 +91,10 @@ Object.assign(UI_MESSAGES_EN, {
   "初めて開くと AI が使い始めを案内": "AI walks you through it the first time you open it",
   "話すとこうなる": "Just say it",
   "続きを読む": "Read more",
+  "ファイルに書き出す": "Export to a file",
+  "ファイルから追加": "Add from a file",
+  "{0} を書き出しました。Slack やメールで渡せます": "Exported {0}. You can share it by Slack or email",
+  "書き出せませんでした: {error}": "Could not export: {error}",
+  "「{0}」を追加しました。中身を確かめてから、スイッチで入れてください": "Added \"{0}\". Check what it does, then turn it on with the switch",
+  "追加できませんでした: {error}": "Could not add: {error}",
 });

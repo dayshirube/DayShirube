@@ -1,0 +1,1 @@
+- Claude Code・Antigravity・DayShirube AI でも、チャットに出る終了コードを中断や失敗が分かる文言で表示。

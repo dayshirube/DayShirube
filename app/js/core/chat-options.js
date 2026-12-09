@@ -26,3 +26,8 @@ function chatSpeedOptions(agent, model) {
   const defaultSpeed = speeds.some(([id]) => id === agent.chat_defaults?.speed) ? agent.chat_defaults.speed : speeds[0][0];
   return chatDefaultOptions(speeds, defaultSpeed);
 }
+
+function chatFailureText(event) {
+  const text = event.exit_code != null && event.text ? tr(event.text) : event.text;
+  return event.detail ? `${text} — ${event.detail}` : text;
+}

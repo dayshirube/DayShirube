@@ -1,0 +1,44 @@
+// 「スキルを育てる」に新しいスキルの案が出て、採用・見送りが送られる（tools/skill_seed.py）。
+// Run with tests/code-viewer-server.py and the same arguments as chat-sources.browser.cjs. Optional 5th argument: directory for screenshots.
+const assert = require('node:assert/strict');
+const launchChromium = require('./browser-launch.cjs');
+
+(async () => {
+  const browser = await launchChromium();
+  try {
+    const origin = process.argv[4] || 'http://127.0.0.1:8976';
+    const shots = process.argv[5];
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const seed = { name: 'deploy-dev', scope: 'user', available: true, notes: [], proposal: null,
+      seed: { id: 'a'.repeat(32), summary: '開発環境への配備をまとめた手順', examples: ['dev に配備して', '3ファイルをコミットして dev に配備して'],
+        skill: '---\nname: deploy-dev\ndescription: 配備のとき\n---\n\n# 手順\n', at: '2026-12-09T10:00:00' } };
+    const sent = [];
+    await page.route(url => url.pathname === '/api/skill-grow', route => {
+      if (route.request().method() === 'POST') {
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({ json: { done: 'ok', skills: [], auto: [] } });
+      }
+      return route.fulfill({ json: { skills: [seed], auto: [] } });
+    });
+    await page.goto(origin + '/#/claude');
+    await page.waitForFunction(() => typeof openSkillGrow === 'function');
+    await page.evaluate(() => openSkillGrow());
+    const card = page.locator('[data-sg-seed]');
+    await card.waitFor();
+    const text = await card.innerText();
+    assert.match(text, /新しいスキルの案/);
+    assert.match(text, /3ファイルをコミットして dev に配備して/);
+    if (shots) await page.screenshot({ path: shots + '/skill-grow-seed.png' });
+    await card.locator('[data-sg-seed-action="seed_adopt"]').click();
+    await page.waitForFunction(() => !document.querySelector('[data-sg-seed]'));
+    assert.deepEqual(sent, [{ action: 'seed_adopt', id: 'a'.repeat(32) }]);
+    assert.match(await page.locator('[data-sg-panel] .empty').innerText(), /気づきを記録/);
+    assert.deepEqual(errors, []);
+    console.log('skill-grow-seed: ok');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exit(1); });
