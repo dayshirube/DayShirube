@@ -52,3 +52,9 @@
   .chat-draft.formatted .chat-draft-mirror { display: none; }
   .chat-draft.formatted textarea { color: CanvasText; }
 }
+/* Shell code blocks: bash ⇄ PowerShell switch (chat-shell.js) */
+.cpv-bar.csh-bar { justify-content: flex-start; }
+.csh-seg button { padding: 2px 9px; font-size: calc(11.5px * var(--fs, 1)); }
+.csh-note { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
+.csh-note.warn { color: var(--serious); }
+.csh-note[hidden] { display: none; }
