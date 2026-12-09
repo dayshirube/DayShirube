@@ -1,0 +1,71 @@
+// Mac アプリの窓（WKWebView の dsWeb）を偽装して、右パネルの Web がアプリへ送る知らせを確かめる。
+// Run with tests/code-viewer-server.py and the same arguments as chat-web.browser.cjs.
+const assert = require('node:assert/strict');
+const launchChromium = require('./browser-launch.cjs');
+
+(async () => {
+  const browser = await launchChromium();
+  try {
+    const origin = process.argv[4] || 'http://127.0.0.1:8976';
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(6000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => {
+      window.__ds = [];
+      window.webkit = { messageHandlers: { dsWeb: { postMessage: m => window.__ds.push(m) } } };
+    });
+    const api = [];
+    await page.route(url => url.pathname === '/api/web', route => { api.push(route.request().url()); route.fulfill({ status: 500, json: { error: 'unused' } }); });
+    await page.goto(origin + '/#/chat');
+    await page.waitForFunction(() => typeof chatOpenWeb === 'function' && WEB_NATIVE === true);
+    await page.locator('[data-chat-panel]').click();
+
+    // 外のサイト（ログインの画面・検索も）は、サーバーを通さずアプリが重ねる。右パネルには場所だけ置く
+    await page.evaluate(() => chatOpenWeb(new URL('https://login.microsoftonline.com/x/oauth2/authorize'), 'login'));
+    const view = page.locator('#drawer .chp-view[data-chp="web"]');
+    await view.locator('.chat-web-native').waitFor();
+    assert.equal(await view.locator('.chat-web-unavailable').count(), 0);
+    assert.equal(await view.locator('.chp-web-mode').count(), 0);
+    await page.waitForFunction(() => window.__ds.some(m => m.op === 'show'));
+    const show = await page.evaluate(() => window.__ds.filter(m => m.op === 'show').pop());
+    assert.equal(show.url, 'https://login.microsoftonline.com/x/oauth2/authorize');
+    assert.equal(show.nav, true);
+    const drawerBox = await page.evaluate(() => { const r = document.getElementById('drawer').getBoundingClientRect(); return [r.left, r.right, r.bottom]; });
+    assert.ok(Math.abs(show.rect.x - (drawerBox[0] + 1)) < 1.5 && Math.abs(show.rect.x + show.rect.w - (drawerBox[1] - 1)) < 1.5, 'rect fills the drawer width');
+    assert.ok(show.rect.h > 100 && show.rect.y > 20);
+    assert.ok((await page.evaluate(() => window.__ds.filter(m => m.op === 'sync').pop())).ids.length >= 1);
+    assert.equal(api.length, 0, 'no /api/web in the app');
+
+    // アプリからの知らせ: ページの中で移った・題・戻れる → 画面に反映。同じアドレスは読み直さない
+    const wid = await view.getAttribute('data-wid');
+    await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/next', title: 'Next page', canBack: true, canForward: false, loading: false }), wid);
+    assert.equal(await view.locator('[data-web-addr] input').inputValue(), 'https://example.org/next');
+    assert.equal(await view.locator('[data-web-back]').isDisabled(), false);
+    assert.equal(await view.locator('[data-web-fwd]').isDisabled(), true);
+    await page.locator('#drawer .chp-tab.on').getByText('Next page').waitFor();
+    await page.waitForTimeout(200);
+    assert.equal((await page.evaluate(() => window.__ds.filter(m => m.op === 'show').pop())).nav, false);
+
+    // 戻る・読み込み直すはアプリへ（画面の履歴は使わない）
+    await view.locator('[data-web-back]').click();
+    await view.locator('[data-web-reload]').click();
+    const ops = await page.evaluate(() => window.__ds.filter(m => ['back', 'reload'].includes(m.op)).map(m => m.op));
+    assert.deepEqual(ops, ['back', 'reload']);
+
+    // アドレス欄から別のアドレスへ → 読み直す（nav）。検索の言葉は Google
+    await view.locator('[data-web-addr] input').fill('example.com/a');
+    await view.locator('[data-web-addr] input').press('Enter');
+    await page.waitForFunction(() => window.__ds.filter(m => m.op === 'show').pop()?.url === 'https://example.com/a');
+    assert.equal((await page.evaluate(() => window.__ds.filter(m => m.op === 'show').pop())).nav, true);
+    await view.locator('[data-web-addr] input').fill('日本語 検索');
+    await view.locator('[data-web-addr] input').press('Enter');
+    await page.waitForFunction(() => /^https:\/\/www\.google\.com\/search\?hl=ja&q=/.test(window.__ds.filter(m => m.op === 'show').pop()?.url || ''));
+
+    // 閉じる → 隠して、タブの一覧からも外す
+    await view.locator('[data-doc-close]').click();
+    await page.waitForFunction(() => window.__ds.filter(m => m.op === 'hide' || m.op === 'sync').length > 0 && window.__ds.slice(-3).some(m => m.op === 'hide'));
+    assert.deepEqual(errors, []);
+    console.log('chat-web-native ok');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

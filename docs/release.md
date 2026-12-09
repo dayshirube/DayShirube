@@ -110,6 +110,11 @@ python3 tools/mac_app.py build --sign -                    # 自分の Mac で�
 - **アプリは自分の窓を持ちます**（`tools/mac_desktop/DayShirube.swift`。`mac_app.py` が swiftc で Apple シリコンと Intel の両方を組み立てて1つにまとめる。Xcode のコマンドラインツールが要る）。起動すると同梱の Python で `first_run.py --from-app --window` を動かし、標準出力の `DAYSHIRUBE_READY=<アドレス>`（失敗は `DAYSHIRUBE_ERROR=<JSON の文字列>`）を窓（WKWebView）で開きます。ブラウザは開きません。
   - serve は今までどおり LaunchAgent で裏に残ります。窓（アプリ）を閉じてもスマホからの接続・通知・自動の処理は止まらず、アプリを開き直すと同じ serve に窓がつながります。
   - 窓には Dock のアイコンが出ます。移動できるのは DayShirube 自身（localhost の同じポート）と、その中の枠だけで、ほかのアドレスと `target=_blank` は普段のブラウザで開きます。ダウンロード（`a[download]`・添付）は `~/Downloads` に保存して Finder で示します。マイクは DayShirube 自身の画面にだけ許します（`Info.plist` の `NSMicrophoneUsageDescription`・署名の権限 `tools/mac_desktop/DayShirube.entitlements`）。
+  - **チャットの右パネルの Web は、本物のページを重ねて出します**（段階2。画面は `app/js/features/chat-web-native.js`、アプリ側は `DayShirube.swift` の `Panel`）。アプリの窓の中でだけ動き（`window.webkit.messageHandlers.dsWeb` があるとき）、ブラウザでは今までどおり（サーバーが本文を取る）です。
+    - 右パネルのタブには場所（`.chat-web-native`）だけ置き、画面が毎フレーム位置（右パネルの枠いっぱい・下の角の丸み）をアプリへ送ります。アプリはタブごとに2枚目の WKWebView を DayShirube の画面の上に重ね、メニューやダイアログがかぶるときは隠します。埋め込みの禁止（`X-Frame-Options`・CSP）はこの重ね方には関係せず、ログインの画面・Google の検索・PDF もそのまま使えます。
+    - 画面→アプリの知らせは `dsWeb` の `show`（アドレス・位置）・`hide`・`back`・`forward`・`reload`・`sync`（開いているタブの一覧。閉じたタブのページを捨てる）。受けるのは DayShirube 自身の最上位の枠だけ。アプリ→画面は `DayShirubeHost.webEvent`（アドレス・題・戻る／進む・読み込み中）で、アドレス欄・タブの名前・ボタンに反映します。
+    - 右パネルのクッキー・ログインは DayShirube の画面とは別の置き場（macOS 14 以降。13 は共通）に残ります。名乗りは Safari と同じ。新しい窓（`target=_blank`・ログインのポップアップ）は同じ右パネルで開き、メールなどのリンクは Mac のアプリへ。外のサイトのマイク・カメラはそのつど確認します。拡大／縮小は窓と同じ倍率にそろいます。
+    - 試験用: `--demo-web <URL>` と `--snapshot <png>`（右パネルでそのページを開き、重ねた窓の画像を保存して終わる）。確かめていないこと: パスキーでのログイン（署名なしのアプリでは通らない見込み）・音声認識の実使用・署名済みの DMG での動き。
   - 対応は macOS 13 以降です（Xcode のコマンドラインツールの Swift は、これ未満だと Intel 用をリンクできないため。`mac_app.py` の `MIN_MACOS`）。
   - 表示メニュー: 再読み込み・拡大／縮小（倍率は覚える）・ブラウザで開く・ログを表示。
   - 画面の設定（`localStorage`）は、アプリの窓とブラウザで別々です。ブラウザで使っていた人がアプリに移ると、一部の画面の設定（開いていた会話の並びなど）が初期に戻ります（データはワークスペースにあるので消えません）。

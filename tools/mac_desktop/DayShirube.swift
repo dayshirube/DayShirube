@@ -1,12 +1,13 @@
 // DayShirube.app の本体（tools/mac_app.py が swiftc で組み立てる）。
 // 同梱の Python で first_run.py --from-app --window を動かし（serve は今までどおり LaunchAgent で裏に残る）、
 // 出てきた DAYSHIRUBE_READY=<URL> を自分の窓（WKWebView）で開く。ブラウザは開かない。
-// 設計: docs/release.md の「Mac のアプリ」。右パネルの Web を重ねる部分は、次の段階で足す。
+// 設計: docs/release.md の「Mac のアプリ」。チャットの右パネルの Web は、2枚目の WKWebView（Panel）を重ねて出す（画面側は app/js/features/chat-web-native.js）。
 //
 // 試験用の引数（普段は使わない）:
 //   --url <URL>        Python を動かさず、このアドレスを開く（画面だけの確認）
 //   --snapshot <png>   開いて落ち着いたら窓の画像を保存して終わる
 //   --features         開いたページで、音声・マイク・クリップボードなどの機能が使えるかを標準出力に出して終わる
+//   --demo-web <URL>   開いたら右パネルの Web でこのページを出し、重ねた窓の画像（--snapshot の保存先）を残して終わる
 //   --workspace/--port そのまま first_run.py へ渡す
 import AppKit
 import WebKit
@@ -15,6 +16,8 @@ let HOME = NSHomeDirectory()
 let LOG_PATH = HOME + "/Library/Logs/DayShirube.log"
 let PYTHON_PAGE = URL(string: "https://www.python.org/downloads/macos/")!
 let ZOOM_KEY = "dayshirube.pageZoom"
+let SAFARI_NAME = "Version/18.0 Safari/605.1.15"   // Google などが古いブラウザ扱いしないよう、Safari と同じ名乗りにする
+let PANEL_STORE = UUID(uuidString: "6F1D2C55-6A4E-4C1B-9E55-0D5B1E7A9C01")!   // 右パネル専用のクッキーの置き場（macOS 14 以降。DayShirube の画面とは分ける）
 
 func log(_ s: String) {
   let line = "[window] " + s + "\n"
@@ -104,8 +107,102 @@ final class Core {
   }
 }
 
+
+// ---- 右パネルの Web: タブごとに1枚の WKWebView（DayShirube の画面の上に重ねる） ----
+final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+  let id: String
+  let view: WKWebView
+  var observers: [NSKeyValueObservation] = []
+  var onState: ((Panel) -> Void)?
+  var downloads: [ObjectIdentifier: URL] = [:]
+
+  init(id: String, zoom: CGFloat) {
+    self.id = id
+    let c = WKWebViewConfiguration()
+    if #available(macOS 14.0, *) { c.websiteDataStore = WKWebsiteDataStore(forIdentifier: PANEL_STORE) }   // 古い macOS では、画面と同じ置き場
+    c.applicationNameForUserAgent = SAFARI_NAME
+    view = WKWebView(frame: .zero, configuration: c)
+    super.init()
+    view.navigationDelegate = self
+    view.uiDelegate = self
+    view.allowsBackForwardNavigationGestures = true
+    if zoom != 1 { view.pageZoom = zoom }
+    if ProcessInfo.processInfo.environment["DAYSHIRUBE_APP_INSPECT"] != nil, #available(macOS 13.3, *) { view.isInspectable = true }
+    observers.append(view.observe(\.title) { [weak self] _, _ in self.map { $0.onState?($0) } })
+    observers.append(view.observe(\.url) { [weak self] _, _ in self.map { $0.onState?($0) } })
+    observers.append(view.observe(\.isLoading) { [weak self] _, _ in self.map { $0.onState?($0) } })
+    observers.append(view.observe(\.canGoBack) { [weak self] _, _ in self.map { $0.onState?($0) } })
+    observers.append(view.observe(\.canGoForward) { [weak self] _, _ in self.map { $0.onState?($0) } })
+  }
+
+  // http・https だけ。メールのリンクなどは Mac の既定のアプリへ
+  func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+    if a.shouldPerformDownload { return decisionHandler(.download, preferences) }
+    guard let u = a.request.url, let s = u.scheme?.lowercased() else { return decisionHandler(.cancel, preferences) }
+    if ["http", "https", "about", "blob", "data"].contains(s) { return decisionHandler(.allow, preferences) }
+    NSWorkspace.shared.open(u); decisionHandler(.cancel, preferences)
+  }
+  func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    let http = r.response as? HTTPURLResponse
+    let attachment = (http?.value(forHTTPHeaderField: "Content-Disposition") ?? "").lowercased().hasPrefix("attachment")
+    decisionHandler(r.isForMainFrame && (attachment || !r.canShowMIMEType) ? .download : .allow)
+  }
+  // 新しい窓（target=_blank・ログインのポップアップ）は、同じ右パネルで開く
+  func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+    if a.targetFrame == nil { w.load(a.request) }
+    return nil
+  }
+  func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { log("右パネル \(id) 失敗: \(e.localizedDescription)") }
+  func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
+    if (e as NSError).code != NSURLErrorCancelled { log("右パネル \(id) 失敗: \(e.localizedDescription)") }
+  }
+
+  // ダウンロード: ~/Downloads に保存して Finder で示す
+  func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
+  func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
+  func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String, completionHandler: @escaping (URL?) -> Void) {
+    let dest = uniqueDownload(name)
+    downloads[ObjectIdentifier(d)] = dest
+    completionHandler(dest)
+  }
+  func downloadDidFinish(_ d: WKDownload) {
+    if let u = downloads.removeValue(forKey: ObjectIdentifier(d)) { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+  }
+  func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) {
+    downloads.removeValue(forKey: ObjectIdentifier(d))
+    let a = NSAlert(); a.messageText = "ダウンロードできませんでした"; a.informativeText = e.localizedDescription; a.runModal()
+  }
+
+  // JavaScript の確認・ファイル選択
+  func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    let a = NSAlert(); a.messageText = m; a.runModal(); completionHandler()
+  }
+  func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "キャンセル")
+    completionHandler(a.runModal() == .alertFirstButtonReturn)
+  }
+  func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+    let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection; o.canChooseDirectories = p.allowsDirectories
+    completionHandler(o.runModal() == .OK ? o.urls : nil)
+  }
+  // 外のサイトのマイク・カメラは、そのつど確認する（許すのは DayShirube 自身の画面だけ）
+  @available(macOS 12.0, *)
+  func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+    decisionHandler(.prompt)
+  }
+}
+
+func uniqueDownload(_ name: String) -> URL {
+  let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: HOME + "/Downloads")
+  let safe = (name as NSString).lastPathComponent.isEmpty ? "download" : (name as NSString).lastPathComponent
+  var dest = dir.appendingPathComponent(safe), n = 1
+  let base = (safe as NSString).deletingPathExtension, ext = (safe as NSString).pathExtension
+  while FileManager.default.fileExists(atPath: dest.path) { dest = dir.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)"); n += 1 }
+  return dest
+}
+
 // ---- 窓 ----
-final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   var window: NSWindow!
   var web: WKWebView!
   var status: NSTextField!
@@ -117,9 +214,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   var directURL: URL?
   var observers: [NSKeyValueObservation] = []
   var downloads: [ObjectIdentifier: URL] = [:]
+  var panels: [String: Panel] = [:]
+  var shown: Panel?
+  var demoWeb: URL?
 
   func applicationDidFinishLaunching(_ n: Notification) {
     let cfg = WKWebViewConfiguration()
+    cfg.userContentController.add(self, name: "dsWeb")   // 右パネルの Web の位置・操作（画面 → アプリ）
     web = WKWebView(frame: .zero, configuration: cfg)
     web.navigationDelegate = self
     web.uiDelegate = self
@@ -192,6 +293,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     web.isHidden = false; status.isHidden = true; spinner.isHidden = true; spinner.stopAnimation(nil)
     if wantFeatures { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.printFeatures() } }
+    if let u = demoWeb, w === web { demoWeb = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.runDemoWeb(u) }; return }
     if let path = snapshotPath {
       DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
         self.web.takeSnapshot(with: nil) { img, _ in
@@ -253,11 +355,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
   func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
   func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String, completionHandler: @escaping (URL?) -> Void) {
-    let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: HOME + "/Downloads")
-    let safe = (name as NSString).lastPathComponent.isEmpty ? "download" : (name as NSString).lastPathComponent
-    var dest = dir.appendingPathComponent(safe), n = 1
-    let base = (safe as NSString).deletingPathExtension, ext = (safe as NSString).pathExtension
-    while FileManager.default.fileExists(atPath: dest.path) { dest = dir.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)"); n += 1 }
+    let dest = uniqueDownload(name)
     downloads[ObjectIdentifier(d)] = dest
     completionHandler(dest)
   }
@@ -292,6 +390,80 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     decisionHandler(["localhost", "127.0.0.1"].contains(o.host) && o.port == (port ?? 0) ? .grant : .deny)
   }
 
+  // ---- 右パネルの Web（画面からの知らせ） ----
+  // DayShirube 自身（起動した localhost の同じポート）のいちばん上の枠からだけ受ける
+  func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+    let o = m.frameInfo.securityOrigin
+    guard m.frameInfo.isMainFrame, ["localhost", "127.0.0.1"].contains(o.host), o.port == (port ?? 0),
+          let b = m.body as? [String: Any], let op = b["op"] as? String else { return }
+    let id = b["id"] as? String ?? ""
+    switch op {
+    case "show":
+      guard let url = URL(string: b["url"] as? String ?? ""), ["http", "https"].contains(url.scheme ?? ""),
+            let r = b["rect"] as? [String: Double], let x = r["x"], let y = r["y"], let w = r["w"], let h = r["h"] else { return }
+      let p = panels[id] ?? makePanel(id)
+      if shown !== p { shown?.view.removeFromSuperview(); web.superview?.addSubview(p.view, positioned: .above, relativeTo: web); shown = p }
+      let z = web.pageZoom, hh = web.bounds.height   // 画面の位置は拡大前の大きさで届くので、拡大率を掛ける
+      p.view.frame = NSRect(x: web.frame.minX + x * z, y: web.frame.minY + hh - (y + h) * z, width: w * z, height: h * z)
+      p.view.wantsLayer = true
+      p.view.layer?.cornerRadius = (r["radius"] ?? 0) * z
+      p.view.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]   // 下の2つの角だけ丸める（上は操作の行につながる）
+      p.view.layer?.masksToBounds = true
+      if (b["nav"] as? Bool ?? false) || p.view.url == nil {
+        log("右パネル \(id) で開く: \(url.host ?? "")")
+        p.view.load(URLRequest(url: url))
+      }
+    case "hide": shown?.view.removeFromSuperview(); shown = nil
+    case "back": panels[id]?.view.goBack()
+    case "forward": panels[id]?.view.goForward()
+    case "reload": panels[id]?.view.reload()
+    case "sync":   // 開いているタブの一覧。閉じたタブのページは捨てる
+      let keep = Set((b["ids"] as? [String]) ?? [])
+      for (k, p) in panels where !keep.contains(k) {
+        if shown === p { p.view.removeFromSuperview(); shown = nil }
+        p.view.stopLoading(); panels.removeValue(forKey: k)
+      }
+    default: break
+    }
+  }
+
+  func makePanel(_ id: String) -> Panel {
+    let p = Panel(id: id, zoom: web.pageZoom)
+    p.onState = { [weak self] p in
+      let e: [String: Any] = ["id": p.id, "url": p.view.url?.absoluteString ?? "", "title": p.view.title ?? "",
+                              "canBack": p.view.canGoBack, "canForward": p.view.canGoForward, "loading": p.view.isLoading]
+      if let d = try? JSONSerialization.data(withJSONObject: e), let s = String(data: d, encoding: .utf8) {
+        self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webEvent(\(s))")
+      }
+    }
+    panels[id] = p
+    return p
+  }
+
+  // --demo-web: 右パネルの Web でページを開き、下の画面と重ねた窓の画像を残す
+  func runDemoWeb(_ u: URL) {
+    let js = "(() => { try { chatOpenWeb(new URL(\(String(reflecting: u.absoluteString))), 'demo'); return 'ok ' + chatVisible(); } catch (e) { return 'error ' + e; } })()"
+    web.evaluateJavaScript(js) { r, e in log("[demo-web] 右パネルを開く: \(r ?? e ?? "")") }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [self] in
+      log("[demo-web] 重ねた位置: \(shown.map { NSStringFromRect($0.view.frame) } ?? "（出ていない）") 窓: \(NSStringFromRect(web.frame))")
+      snap(web) { main in self.snap(self.shown?.view) { panel in
+        if let main, let f = self.shown?.view.frame {
+          let out = NSImage(size: self.web.frame.size); out.lockFocus()
+          main.draw(in: NSRect(origin: .zero, size: out.size)); panel?.draw(in: f)
+          out.unlockFocus()
+          if let t = out.tiffRepresentation, let rep = NSBitmapImageRep(data: t), let png = rep.representation(using: .png, properties: [:]), let path = self.snapshotPath {
+            try? png.write(to: URL(fileURLWithPath: path)); log("画像: \(path)")
+          }
+        }
+        NSApp.terminate(nil)
+      } }
+    }
+  }
+  func snap(_ v: WKWebView?, _ done: @escaping (NSImage?) -> Void) {
+    guard let v else { return done(nil) }
+    v.takeSnapshot(with: nil) { img, _ in done(img) }
+  }
+
   // ---- 窓・メニュー ----
   func windowShouldClose(_ s: NSWindow) -> Bool { NSApp.terminate(nil); return true }   // 窓を閉じたらアプリも終わる（serve は裏で動き続ける）
   func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
@@ -300,6 +472,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   @objc func zoom(_ s: NSMenuItem) {
     let z = s.tag == 0 ? 1.0 : min(3.0, max(0.5, web.pageZoom + (s.tag > 0 ? 0.1 : -0.1)))
     web.pageZoom = z; UserDefaults.standard.set(z, forKey: ZOOM_KEY)
+    for p in panels.values { p.view.pageZoom = z }   // 右パネルのページも同じ倍率に
   }
   @objc func reload(_ s: Any?) { web.reload() }
   @objc func openInBrowser(_ s: Any?) { if let u = web.url { NSWorkspace.shared.open(u) } }
@@ -350,5 +523,6 @@ func value(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 +
 host.directURL = value("--url").flatMap { URL(string: $0) }
 host.snapshotPath = value("--snapshot")
 host.wantFeatures = args.contains("--features")
+host.demoWeb = value("--demo-web").flatMap { URL(string: $0) }
 app.delegate = host
 app.run()

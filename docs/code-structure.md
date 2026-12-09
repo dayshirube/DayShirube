@@ -136,6 +136,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `app/js/features/chat-panel.js` | チャットの右パネル（右の列のタブ・新しいタブの「開く」画面・フォルダ・変更）。見た目は `app/chat-panel.css` |
 | `app/js/features/chat-terminal.js` | 右パネルのターミナル（xterm.js を初めて開くときに読み込む。タブを切り替えても動き続ける）。サーバーは `tools/terminal.py` |
 | `app/js/features/chat-web.js` | 右パネルの Web（行き来の履歴・アドレス欄・埋め込めないサイトは本文だけ・検索はブラウザで）。出典の「右で開く」もここ。サーバーは `tools/web_fetch.py` |
+| `app/js/features/chat-web-native.js` | Mac アプリの窓の中でだけ動く。右パネルの Web を、アプリが重ねる本物のページ（2枚目の WKWebView）で出すため、位置・操作・タブの一覧を `dsWeb` でアプリへ送り、`DayShirubeHost.webEvent` を受ける（`tools/mac_desktop/DayShirube.swift`） |
 | `app/js/features/chat-side.js` | チャットの左の会話一覧をたたむ・チャットの高さ |
 | `app/js/features/chat-scroll.js` | チャットのスクロール位置を保つ（一番下なら下に付いたまま・上で読んでいたら見ている行を保つ。送信で下へ戻る） |
 | `app/js/features/last-value.js` | 前回の値をすぐ出す（PC・チャット・AI エージェント。ブラウザに覚えて、裏で取り直す） |

@@ -35,6 +35,10 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
   if (push) { W.hist = W.hist.slice(0, W.i + 1); W.hist.push(url.href); W.i = W.hist.length - 1; }
   Object.assign(W, { url: url.href, label: label || W.label || "", mode, info: null, title: "", seq: (W.seq || 0) + 1 });
   const seq = W.seq;
+  if (typeof webNativeOk === "function" && webNativeOk(url)) {   // Mac アプリ: 実物のページを、アプリが右パネルに重ねて出す（chat-web-native.js）
+    W.info = { native: true }; W.read = null; W.mode = "native";
+    webRender(wid, "native", from); return;
+  }
   const separate = url.origin !== location.origin && (/\.pdf$/i.test(url.pathname) || WEB_SEPARATE.includes(url.hostname) || webIsLogin(url));
   if (separate) W.info = { login: webIsLogin(url) };
   webRender(wid, separate ? "separate" : "loading", from);
@@ -94,6 +98,7 @@ function webRender(wid, state, from) {
     ? `<p class="sub">${esc(info.error)}</p><div class="chat-web-hint">${openWindow}</div>`
     : (info.results || []).map((x) => { let host = ""; try { host = new URL(x.url).host; } catch { /* 表示だけ */ }
       return `<section class="chp-result"><a href="${esc(x.url)}">${esc(x.title || x.url)}</a><small class="sub">${esc(host)}</small>${x.snippet ? `<p>${esc(x.snippet)}</p>` : ""}</section>`; }).join("")}</article>`;
+  else if (state === "native") body = `<div class="chat-web-native sub">${tr("読み込み中…")}</div>`;
   else if (state === "loading") body = `<p class="sub chp-none">${tr("読み込み中…")}</p>`;
   else if (state === "read") body = `<div class="chat-web-hint">${info.frame_ok ? "" : `<span class="sub">${tr("このサイトはほかのページへの埋め込みを断っているので、本文だけを表示しています。")}</span>`}${openWindow}</div>
     <article class="md-body chp-reader">${W.read?.title ? `<h1>${esc(W.read.title)}</h1>` : ""}${W.read?.html || `<p class="sub">${tr("本文を取り出せませんでした")}</p>`}</article>`;
@@ -107,8 +112,8 @@ function webRender(wid, state, from) {
   const seg = canRead ? `<div class="seg chp-web-mode"><button type="button" class="${state === "page" ? "on" : ""}" data-web-mode="page">${tr("ページ")}</button><button type="button" class="${state === "read" ? "on" : ""}" data-web-mode="read">${tr("本文")}</button></div>` : "";
   const html = `<div class="mdoc chp-view chat-web-doc" data-chp="web" data-wid="${esc(wid)}" data-url="${href}" data-title="${esc(name)}">
     <div class="mdoc-bar chp-webbar">
-      <button type="button" class="icon-btn sm" data-web-back ${W.i > 0 ? "" : "disabled"} aria-label="${tr("戻る")}" title="${tr("戻る")}">${I.left}</button>
-      <button type="button" class="icon-btn sm" data-web-fwd ${W.i < W.hist.length - 1 ? "" : "disabled"} aria-label="${tr("進む")}" title="${tr("進む")}">${I.right}</button>
+      <button type="button" class="icon-btn sm" data-web-back ${(W.nav ? W.nav.canBack : W.i > 0) ? "" : "disabled"} aria-label="${tr("戻る")}" title="${tr("戻る")}">${I.left}</button>
+      <button type="button" class="icon-btn sm" data-web-fwd ${(W.nav ? W.nav.canForward : W.i < W.hist.length - 1) ? "" : "disabled"} aria-label="${tr("進む")}" title="${tr("進む")}">${I.right}</button>
       <button type="button" class="icon-btn sm" data-web-reload aria-label="${tr("読み込み直す")}" title="${tr("読み込み直す")}">${I.refresh}</button>
       <form class="chp-addr" data-web-addr><input name="u" value="${href}" aria-label="${tr("アドレス")}" spellcheck="false" autocomplete="off" enterkeyhint="go"></form>
       ${seg}
@@ -127,7 +132,7 @@ function webRender(wid, state, from) {
 }
 
 // 検索: 右のタブに結果の一覧を出す
-function webSearch(q, wid, from) { return webGo(new URL(WEB_SEARCH + encodeURIComponent(q)), { wid, from, label: q }); }
+function webSearch(q, wid, from) { return webGo(new URL((typeof WEB_NATIVE !== "undefined" && WEB_NATIVE ? WEB_SEARCH_NATIVE : WEB_SEARCH) + encodeURIComponent(q)), { wid, from, label: q }); }
 // AI に調べてもらう: 入力欄に頼み方を入れる（送るのは本人）
 function webAskAi(q) {
   const box = $(".chat-main.on .chat-input") || $(".chat-input"); if (!box) return;
