@@ -1,4 +1,4 @@
-/* AI エージェント › スキルを育てる（tools/skill_grow.py） */
+/* AI エージェント › スキルを育てる（tools/skill_grow.py・新しいスキルの案は tools/skill_seed.py） */
 "use strict";
 
 const SKILL_GROW = { rows: [], auto: [], busy: "", error: "", request: 0 };
@@ -26,8 +26,25 @@ function skillGrowAutoHtml() {
     </details>`).join("")}</section>`;
 }
 
+// 新しいスキルの案: 合うスキルが無かった依頼から作った手順書の下書き。採用すると置き場所に追加する
+function skillSeedHtml(row) {
+  const s = row.seed, busy = SKILL_GROW.busy;
+  return `<section class="d-sec" data-sg-seed="${esc(s.id)}">
+    <h3>${esc(row.name)} <small class="sub">${tr("新しいスキルの案")} · ${esc(skillGrowScope(row.scope))}</small></h3>
+    <p class="sg-summary">${esc(s.summary)}</p>
+    ${s.examples?.length ? `<p class="sub">${tr("もとにした依頼")}</p><ul>${s.examples.map(q => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
+    <details><summary>${tr("SKILL.md の下書き")}</summary><pre class="sg-diff">${esc(s.skill)}</pre></details>
+    <div class="memo-actions">
+      <button type="button" class="btn sm" data-sg-seed-action="seed_dismiss" ${busy ? "disabled" : ""}>${tr("見送る")}</button>
+      <button type="button" class="btn sm primary" data-sg-seed-action="seed_adopt" ${busy ? "disabled" : ""}>${tr("スキルにする")}</button>
+    </div>
+  </section>`;
+}
+
 function skillGrowHtml() {
-  const { rows, busy, error } = SKILL_GROW;
+  const { busy, error } = SKILL_GROW;
+  const seeds = SKILL_GROW.rows.filter(row => row.seed).map(skillSeedHtml).join("");
+  const rows = SKILL_GROW.rows.filter(row => !row.seed);
   const controls = (row, p) => `<div class="memo-actions">
     <button type="button" class="btn sm" data-sg-action="grow" ${busy || !row.available || !row.notes.length ? "disabled" : ""}>${tr(p ? "改善案を作り直す" : "改善案を作る")}</button>
     ${p ? `<button type="button" class="btn sm" data-sg-action="dismiss" ${busy ? "disabled" : ""}>${tr("見送る")}</button>` : ""}
@@ -50,8 +67,8 @@ function skillGrowHtml() {
     <p class="sub">${tr("改善案を作ると、手順書と記録した気づきを Claude Code に送ります。")}</p>
     ${busy ? `<p role="status">${tr(busy)}</p>` : ""}
     ${error ? `<div class="cl-warn" role="alert">${I.alert}<span>${esc(error)}</span><button class="btn sm" data-skill-grow>${tr("再読み込み")}</button></div>` : ""}
-    ${cards}${skillGrowAutoHtml()}
-    ${cards || SKILL_GROW.auto.length || busy || error ? "" : `<div class="empty">${tr("スキルの手順書を開き、「気づきを記録」から追加できます。")}</div>`}
+    ${seeds}${cards}${skillGrowAutoHtml()}
+    ${seeds || cards || SKILL_GROW.auto.length || busy || error ? "" : `<div class="empty">${tr("スキルの手順書を開き、「気づきを記録」から追加できます。")}</div>`}
   </div>`;
 }
 
@@ -91,10 +108,11 @@ document.addEventListener("click", async e => {
     return;
   }
   const revert = e.target.closest("[data-sg-revert]");
-  const btn = revert || e.target.closest("[data-sg-action]");
+  const seed = e.target.closest("[data-sg-seed-action]");
+  const btn = revert || seed || e.target.closest("[data-sg-action]");
   if (!btn || SKILL_GROW.busy) return;
-  const row = revert ? { sgId: revert.dataset.sgRevert } : btn.closest("[data-sg-scope]").dataset;
-  const action = revert ? "revert" : btn.dataset.sgAction;
+  const row = revert ? { sgId: revert.dataset.sgRevert } : seed ? { sgId: seed.closest("[data-sg-seed]").dataset.sgSeed } : btn.closest("[data-sg-scope]").dataset;
+  const action = revert ? "revert" : seed ? seed.dataset.sgSeedAction : btn.dataset.sgAction;
   const request = SKILL_GROW.request;
   SKILL_GROW.error = "";
   SKILL_GROW.busy = action === "grow" ? "改善案を作成中…" : "保存中…";
@@ -111,6 +129,11 @@ document.addEventListener("click", async e => {
       loadToolbox(true);
     } else if (action === "dismiss") {
       toast(tr("改善案を見送りました"));
+    } else if (action === "seed_adopt") {
+      toast(tr("スキルを追加しました"));
+      loadToolbox(true);
+    } else if (action === "seed_dismiss") {
+      toast(tr("スキルの案を見送りました"));
     }
   } catch (ex) {
     if (request === SKILL_GROW.request) SKILL_GROW.error = ex.message;
