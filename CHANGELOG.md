@@ -4,6 +4,9 @@
 仕組み（データ構成・ルール・スキル・画面）を変えたら、このファイルではなく `changelog.d/` に変更ごとの新しいファイルを作って1行書く（版を作るときに `release.py` がここへ取り込む）。新しいものが上。
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
+## 1.9.1（2026-12-10）
+- Fix macOS in-app updates failing to pass Developer ID signature requirements to codesign.
+
 ## 1.9.0（2026-12-09）
 - モバイル接続テストの架空 URL が公開前の個人情報チェックに誤検出される問題を修正。
 - Ten minutes before the end of your work hours, DayShirube now sends an OS notification asking whether to wrap up the day (review and plan the next working day), unless you already did. The Today screen's "Start review" button appears from the same time. Turn it off or change how many minutes before in Settings → Notifications.
