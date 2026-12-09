@@ -121,7 +121,7 @@ function viewToday() {
   if (nowB?.t && !["done", "dropped"].includes(nowB.t.status)) acts.push(`<button class="m-hero-btn" data-task-open="${esc(nowB.t.id)}">${tr("{0}{1} を開く", { 0: IC.play, 1: esc(nowB.t.id) })}</button>`);
   if (!/朝の確認[:：]\s*済/.test(day?.meta || "") && cur < 13 * 60 && (work || day)) acts.push(`<button class="m-hero-btn" data-day-skill="morning">${IC.play}${tr("朝の確認")}</button>`);
   const wh = prof().work_hours || { start: "09:00", end: "17:30" }, dayEnd = Math.max(hm(wh.end), ...blocks.filter((b) => b.kind !== "rest").map((b) => b.e));
-  const reviewAt = hm(wh.end) - (+prof().preferences?.review_notify_minutes || 10);   // 終業前の棚卸の通知と同じ時刻から
+  const rAt = String(prof().preferences?.review_notify_at || ""), reviewAt = /^(1[2-9]|2[0-3]):[0-5]\d$/.test(rAt) ? hm(rAt) : hm(wh.end) - (+prof().preferences?.review_notify_minutes || 10);   // 終業前の棚卸の通知と同じ時刻から
   if (work && !day?.review && cur >= Math.min(dayEnd - 30, reviewAt)) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
   let card;
   if (nowB) {

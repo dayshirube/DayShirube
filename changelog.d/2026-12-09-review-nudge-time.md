@@ -1,0 +1,1 @@
+- The wrap-up reminder can now fire at a set time (for example 22:00) instead of before the end of work hours. Choose "At a set time" under Settings → Notifications; the Today screen's "Start review" button follows the same time.

@@ -45,6 +45,7 @@ preferences:
   notify_minutes: 5           # 会議を何分前に知らせるか
   notify_review: true         # true で、終業前に棚卸（翌営業日の計画づくり）を知らせる。棚卸が済んだ日・休みの日は出さない
   review_notify_minutes: 10   # 終業の何分前に棚卸を知らせるか
+  # review_notify_at: "22:00"  # 時刻で棚卸を知らせる（12:00〜23:59）。書くと終業の何分前より優先
   gcal_push: false            # true で、今日・明日の時間割を Google カレンダーへ書き出す（serve が、時間割が変わるたびに。要 `tasks.py gcal auth`）
   # gcal_push_skip: [空き, 昼休み]   # 書き出さない枠（題に含む言葉）。会議（🗓）は常に出さない
   # office_font: Meiryo UI     # 資料を Word にするときの書体（既定は Yu Gothic）

@@ -270,10 +270,40 @@ function settingsNotify(x) {
       ${settingsNotifySound(x, canTest && x.notify_os_name === "mac")}
       ${setPrefSwitch(x, "notify_meetings")}
       <div class="set-agent"><div><b>${esc(tr(x.labels.notify_minutes))}</b></div><span class="memo-spacer"></span>${DSUI.stepper({ value: x.values.notify_minutes, min: 1, max: 120, unit: tr("分前"), label: tr(x.labels.notify_minutes), data: { setPrefNum: "notify_minutes" } })}</div>
-      ${x.labels.notify_review ? `${setPrefSwitch(x, "notify_review")}
-      <div class="set-agent"><div><b>${esc(tr(x.labels.review_notify_minutes))}</b></div><span class="memo-spacer"></span>${DSUI.stepper({ value: x.values.review_notify_minutes, min: 1, max: 120, unit: tr("分前"), label: tr(x.labels.review_notify_minutes), data: { setPrefNum: "review_notify_minutes" } })}</div>` : ""}
+      ${x.labels.notify_review ? `${setPrefSwitch(x, "notify_review")}${settingsReviewWhen(x)}` : ""}
     </div></section>`;
 }
+
+// 終業前の棚卸: 「終業の前（何分前）」か「時刻で指定（12:00〜23:59）」をメニューで選ぶ
+const SET_REVIEW_HOURS = Array.from({ length: 12 }, (_, i) => String(12 + i));
+const SET_REVIEW_MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
+function settingsReviewWhen(x) {
+  const at = x.values.review_notify_at || "", dis = SETTINGS.saving || !x.values.notify_review;
+  const mode = pickHtml({ cap: tr("棚卸を知らせるとき"), capHidden: true, label: at ? tr("時刻で指定") : tr("終業の前"), disabled: dis, cls: "set-pick set-pick-end",
+    groups: [{ items: [{ attrs: 'data-set-review-mode="end"', name: tr("終業の前"), note: tr("勤務の終わりに合わせる"), on: !at }, { attrs: 'data-set-review-mode="at"', name: tr("時刻で指定"), note: tr("夜の作業のあとなど、決まった時刻に"), on: !!at }] }] });
+  const [h, m] = at ? at.split(":") : ["", ""];
+  const part = (kind, list, cur, cap) => pickHtml({ cap, capHidden: true, ariaLabel: `${cap} ${cur}`, label: cur, disabled: dis, cls: `set-pick set-work-${kind}`,
+    groups: [{ items: list.map((v) => ({ attrs: `data-set-review-at="${kind}" data-value="${v}"`, name: v, on: v === cur })) }] });
+  const value = at
+    ? `<span class="set-work-time set-review-at">${part("hour", SET_REVIEW_HOURS, h, tr("棚卸を知らせる時"))}<span aria-hidden="true">:</span>${part("minute", SET_REVIEW_MINUTES.includes(m) ? SET_REVIEW_MINUTES : [...SET_REVIEW_MINUTES, m].sort(), m, tr("棚卸を知らせる分"))}</span>`
+    : DSUI.stepper({ value: x.values.review_notify_minutes, min: 1, max: 120, unit: tr("分前"), label: tr(x.labels.review_notify_minutes), data: { setPrefNum: "review_notify_minutes" } });
+  // 狭い幅では、説明を細く折り返さずに、選ぶ欄を下の行へ回す
+  return `<div class="set-agent" style="flex-wrap:wrap"><div style="min-width:12em"><b>${esc(tr("棚卸を知らせるとき"))}</b><small class="sub">${tr("勤務日だけ。棚卸が済んだ日は知らせません")}</small></div><span class="set-agent-act" style="margin-left:auto">${mode}${value}</span></div>`;
+}
+document.addEventListener("click", (e) => {
+  const m = e.target.closest?.("[data-set-review-mode]"), a = e.target.closest?.("[data-set-review-at]");
+  if (!m && !a) return;
+  const cur = SETTINGS.data?.prefs?.values?.review_notify_at || "";
+  chatPickClose();
+  if (m) {
+    const want = m.dataset.setReviewMode === "at" ? (cur || "22:00") : "";
+    if (want !== cur) settingsSavePref("review_notify_at", want);
+    return;
+  }
+  const [h, mm] = (cur || "22:00").split(":");
+  const next = a.dataset.setReviewAt === "hour" ? `${a.dataset.value}:${mm}` : `${h}:${a.dataset.value}`;
+  if (next !== cur) settingsSavePref("review_notify_at", next);
+});
 
 async function settingsSavePref(key, value) {
   return settingsSaveChange({ pref: key, value });

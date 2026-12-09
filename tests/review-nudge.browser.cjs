@@ -18,6 +18,20 @@ const setMin = (page, v) => page.locator('[data-set-pref-num="review_notify_minu
   await page.evaluate(() => { location.hash = '#/today'; }); await page.waitForTimeout(1200);
   const a40 = await acts(); console.log('40min @16:55', a40); assert.ok(a40.includes('review'));
   await page.locator('[data-day-skill="review"]').evaluate((n) => n.closest('section, .panel, div').scrollIntoView());
+  // 時刻で指定: メニューで「時刻で指定」→ 16:50 にすると、16:55 にボタンが出る（終業の何分前より優先）
+  await page.evaluate(() => { location.hash = '#/settings?tab=notify'; }); await page.locator('[data-set-pref-num="review_notify_minutes"]').waitFor();
+  const pickSave = async (sel) => { const s = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'POST');
+    await page.locator(sel).locator('xpath=ancestor::div[contains(concat(" ",@class," ")," chat-pick ")][1]').locator('[data-chat-pick]').click(); await page.locator(sel).click(); await s; await page.waitForTimeout(300); };
+  await pickSave('[data-set-review-mode="at"]');
+  assert.equal(await page.locator('[data-set-pref-num="review_notify_minutes"]').count(), 0);
+  await pickSave('[data-set-review-at="hour"][data-value="16"]');
+  await pickSave('[data-set-review-at="minute"][data-value="50"]');
+  await page.evaluate(() => { location.hash = '#/today'; }); await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(() => P.preferences.review_notify_at), '16:50');
+  assert.ok((await acts()).includes('review'), 'set time 16:50 shows the button at 16:55');
+  await page.evaluate(() => { location.hash = '#/settings?tab=notify'; }); await page.locator('[data-set-review-at="hour"]').first().waitFor({ state: 'attached' });
+  await pickSave('[data-set-review-mode="end"]');
+  await page.locator('[data-set-pref-num="review_notify_minutes"]').waitFor();
   // 元に戻す
   await page.evaluate(() => { location.hash = '#/settings?tab=notify'; }); await page.locator('[data-set-pref-num="review_notify_minutes"]').waitFor();
   saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'POST'); await setMin(page, 10); await saved;

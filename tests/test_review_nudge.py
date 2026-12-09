@@ -42,6 +42,14 @@ class ReviewNudge(unittest.TestCase):
         self.assertEqual(self.events(WED, profile(review_notify_minutes="x"))[0]["at"], 17 * 60 + 20)
         self.assertEqual(self.events(WED, profile(review_notify_minutes=500))[0]["at"], 17 * 60 + 20)
 
+    def test_set_time_overrides_minutes_and_needs_no_work_end(self):
+        [e] = self.events(WED, profile(review_notify_at="22:00", review_notify_minutes=30))
+        self.assertEqual((e["at"], e["title"]), (22 * 60, "棚卸しますか？"))
+        no_end = {"work_hours": {"start": "09:00"}, "preferences": {"review_notify_at": "21:30"}}
+        self.assertEqual(self.events(WED, no_end)[0]["at"], 21 * 60 + 30)
+        for bad in ("00:30", "25:00", "x", ""):   # その日のうちでなければ、終業の何分前に戻す
+            self.assertEqual(self.events(WED, profile(review_notify_at=bad))[0]["at"], 17 * 60 + 20, bad)
+
     def test_not_sent_when_off_on_holidays_or_after_review(self):
         self.assertEqual(self.events(WED, profile(notify_review=False)), [])
         self.assertEqual(self.events(SAT, profile(), daily="# 12/12\n## 時間割\n"), [])
@@ -57,9 +65,15 @@ class ReviewNudge(unittest.TestCase):
             (data / "profile.yaml").write_text("preferences:\n  notify_os: true\n", encoding="utf-8")
             settings.save_pref(data, "review_notify_minutes", 15)
             settings.save_pref(data, "notify_review", False)
+            settings.save_pref(data, "review_notify_at", "22:05")
+            with self.assertRaises(ValueError):
+                settings.save_pref(data, "review_notify_at", "01:00")
             text = (data / "profile.yaml").read_text(encoding="utf-8")
             self.assertIn("review_notify_minutes: 15", text)
             self.assertIn("notify_review: false", text)
+            self.assertIn('review_notify_at: "22:05"', text)
+            settings.save_pref(data, "review_notify_at", "")
+            self.assertEqual(settings.prefs_overview(tasks.yaml.safe_load((data / "profile.yaml").read_text(encoding="utf-8")), {}, [])["values"]["review_notify_at"], "")
 
 
 if __name__ == "__main__":

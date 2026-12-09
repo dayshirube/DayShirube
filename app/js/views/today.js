@@ -51,7 +51,7 @@ function nowState() {
   const cur = bl.filter((b) => b.s <= now && now < b.e).sort((a, b) => BK_PRI[a.kind] - BK_PRI[b.kind])[0] || null;
   const next = bl.find((b) => b.s > now && b !== cur) || null;
   // 終業前の棚卸の通知（設定の「終業の何分前に棚卸を知らせるか」）と同じ時刻から、棚卸のボタンを出す
-  const reviewAt = hm(wh.end) - (+P.preferences?.review_notify_minutes || 10);
+  const rAt = String(P.preferences?.review_notify_at || ""), reviewAt = /^(1[2-9]|2[0-3]):[0-5]\d$/.test(rAt) ? hm(rAt) : hm(wh.end) - (+P.preferences?.review_notify_minutes || 10);
   return { plan, now, cur, next, bl, start: hm(wh.start), dayEnd, reviewAt };
 }
 const hmStr = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;

@@ -232,14 +232,26 @@ def plan_events(day: dt.date) -> list[dict]:
                    "body": ("午後の作業: " + "、".join(dict.fromkeys(x for b in rest for x in re.split(r"\s*/\s*", b["task"]))) + "\n" if rest else "") + load})
     # 終業前: 棚卸がまだなら、棚卸と翌営業日の計画づくりを促す（勤務日だけ。済んだら出さない）
     hol = holidays(profile)
-    if pref.get("notify_review", True) is not False and wh.get("end") and is_workday(day, hol) and not (plan or {}).get("review"):
+    at = review_notify_at(pref)
+    if at is None and wh.get("end"):
+        at = hm(wh["end"]) - review_notify_minutes(pref)
+    if pref.get("notify_review", True) is not False and at is not None and is_workday(day, hol) and not (plan or {}).get("review"):
         nxt = day + dt.timedelta(days=1)
         while not is_workday(nxt, hol):
             nxt += dt.timedelta(days=1)
-        ev.append({"at": hm(wh["end"]) - review_notify_minutes(pref), "key": "review", "prio": -1,
-                   "title": "まもなく終業です。棚卸しますか？",
+        ev.append({"at": at, "key": "review", "prio": -1,
+                   "title": "棚卸しますか？" if review_notify_at(pref) is not None else "まもなく終業です。棚卸しますか？",
                    "body": f"今日をふりかえって、{nxt.month}/{nxt.day}（{'月火水木金土日'[nxt.weekday()]}）の計画を作ります。今日の画面の「棚卸を始める」から"})
     return ev
+
+
+REVIEW_AT = re.compile(r"(?:1[2-9]|2[0-3]):[0-5]\d")   # 時刻で指定するときは、その日のうち（12:00〜23:59）
+
+
+def review_notify_at(pref: dict) -> int | None:
+    """棚卸を時刻で知らせるとき（preferences.review_notify_at: "22:00" など）の分。空なら None（終業の何分前で知らせる）"""
+    v = str(pref.get("review_notify_at") or "").strip()
+    return hm(v) if REVIEW_AT.fullmatch(v) else None
 
 
 def review_notify_minutes(pref: dict) -> int:

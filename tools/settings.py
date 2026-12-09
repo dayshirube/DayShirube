@@ -151,8 +151,9 @@ PREFS = {
     "notify_sound_windows": (str, "通知音"),
     "notify_meetings": (bool, "会議も知らせる"),
     "notify_minutes": (int, "会議の何分前に知らせるか"),
-    "notify_review": (bool, "終業前に棚卸を知らせる"),
+    "notify_review": (bool, "棚卸を知らせる"),
     "review_notify_minutes": (int, "終業の何分前に棚卸を知らせるか"),
+    "review_notify_at": (str, "棚卸を知らせる時刻"),
     "gcal_push": (bool, "時間割を Google カレンダーへ書き出す"),
     "gcal_memo": (bool, "スマホのカレンダーの「メモ …」を取り込む"),
     "auto_worklog": (bool, "AI が作業ログを自動で記録する"),
@@ -168,6 +169,7 @@ PREFS = {
 }
 
 PREFS_ON = {"pack_welcome", "notify_sound", "notify_review"}
+REVIEW_AT = re.compile(r"(?:1[2-9]|2[0-3]):[0-5]\d")   # 棚卸を時刻で知らせるとき（その日のうち。tools/parts/19_plan_notify.py と同じ）
 CHAT_MODES = ("safe", "auto")   # 新しい会話の許可。safe＝データの変更は確認（使い始めはこちら）・auto＝おまかせ
 ASK_MODES = ("draft", "send")   # 画面のボタンから AI に頼むとき。draft＝下書きに入れる・send＝すぐ送る
 CHAT_RUNNING_CHOICES = tuple(range(1, 9))
@@ -246,6 +248,8 @@ def prefs_overview(profile: dict, notify: dict, gcal: list[dict], gcal_connected
     values = {k: bool(p.get(k, k in PREFS_ON)) for k, (t, _) in PREFS.items() if t is bool}
     values["notify_minutes"] = int(p.get("notify_minutes") or 5)
     values["review_notify_minutes"] = int(p.get("review_notify_minutes") or 10)
+    at = str(p.get("review_notify_at") or "").strip()
+    values["review_notify_at"] = at if REVIEW_AT.fullmatch(at) else ""
     values["chat_mode"] = chat_mode(profile)
     values["ask_mode"] = ask_mode(profile)
     values[chat_quota.PREFERENCE] = chat_quota.handoff_choice(profile)
@@ -292,6 +296,10 @@ def save_pref(data: Path, key: str, value) -> None:
         targets = chat_quota.TARGETS if key == chat_quota.PREFERENCE else chat_quota.CODEX_TARGETS
         if value not in ("off", *targets):
             raise ValueError("利用上限に達したときの動作を一覧から選んでください")
+        v = q(value)
+    elif key == "review_notify_at":   # 空＝終業の何分前で知らせる
+        if not isinstance(value, str) or (value and not REVIEW_AT.fullmatch(value)):
+            raise ValueError("12:00〜23:59 の時刻で指定してください")
         v = q(value)
     elif t is str:
         import macnotify
