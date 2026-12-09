@@ -27,7 +27,7 @@ const launchChromium = require('./browser-launch.cjs');
       + 'n.oninput=()=>o.textContent=n.value;document.getElementById("b").onclick=()=>{o.textContent=n.value*2};'
       + 'let leak="no";try{leak=String(parent.document.title)}catch(e){leak="blocked"}document.body.dataset.leak=leak;'
       + 'document.body.dataset.accent=getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();<\/script>';
-    const text = ['比べると', '```compare', compare, '```', '```timeline', timeline, '```', '```stats', stats, '```', '```widget', widget, '```', '```compare', '{壊れた', '```'].join('\n');
+    const text = ['比べると', '```compare', compare, '```', '```timeline', timeline, '```', '```stats', stats, '```', '```widget', widget, '```', '```compare', '{壊れた', '```', '', '`stats', stats, '`', '', '文中の `compare` はそのまま'].join('\n');
     await page.addInitScript(id => window === top && localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: id, agent: 'codex' }])), sid);
     let external = 0;
     await page.route(/example\.com/, route => { external++; return route.abort(); });
@@ -69,6 +69,10 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok((await f.locator('body').getAttribute('data-accent')).length > 0);
     await page.waitForFunction(() => { const x = document.querySelector('iframe.cw-frame'); return x && parseInt(x.style.height) > 60; });
     assert.equal(external, 0, '外の画像を読みに行った');
+    // バッククォート1つで書いた部品も部品にする。文中の `compare` は短いコードのまま
+    await blocks.nth(5).locator('.cw-stat').first().waitFor();
+    assert.equal(await blocks.nth(5).locator('.cw-stat').count(), 2);
+    assert.equal(await page.locator('.chat-md p code', { hasText: 'compare' }).count(), 1);
     // 読めない JSON は理由を出す
     await blocks.nth(4).locator('.cpv-err').waitFor();
     // コード → プレビューに戻しても出ている
