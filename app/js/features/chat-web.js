@@ -119,6 +119,7 @@ function webRender(wid, state, from) {
       ${state === "native" ? `<form class="chp-find" data-web-find hidden><input name="q" type="search" placeholder="${tr("ページ内を検索")}" aria-label="${tr("ページ内を検索")}" autocomplete="off" spellcheck="false"><span class="sub" data-web-found></span><button type="button" class="icon-btn sm" data-web-find-close aria-label="${tr("閉じる")}">${I.x}</button></form>` : ""}
       ${seg}
       <span class="mdoc-path" title="${href}" hidden><bdi>${esc(url.host)}</bdi></span>
+      ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-clip aria-label="${tr("メモに切り抜く")}" title="${tr("メモに切り抜く（選択中ならその部分）")}">${I.note}</button>` : ""}
       ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-ai aria-label="${tr("このページを AI に渡す")}" title="${tr("このページを AI に渡す（選択中ならその部分）")}">${I.spark}</button>` : ""}
       <a class="icon-btn sm" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${tr("別タブで開く")}" title="${tr("ブラウザの別タブで開く")}">${I.link}</a>
       ${chatDockBtn()}

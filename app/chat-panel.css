@@ -12,6 +12,7 @@
 .chp-tab.on { background: var(--surface-2); color: var(--ink); font-weight: 600; }
 .chp-tab > button[data-chp-tab] { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; }
 .chp-tab > button[data-chp-tab] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chp-tab img.chp-ico { flex: none; width: 14px; height: 14px; border-radius: 3px; }
 .chp-tab svg { flex: none; width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; }
 .chp-x { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin-right: 4px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; }
 .chp-tab:hover .chp-x, .chp-tab.on .chp-x, .chp-x:focus-visible { opacity: 1; }

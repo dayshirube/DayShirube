@@ -1,0 +1,1 @@
+- In the Mac app, the right-panel Web gets clip-to-memo, print / save as PDF (Cmd+P, Shift+Cmd+P) and site icons on the tabs.

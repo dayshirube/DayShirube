@@ -101,6 +101,21 @@ const launchChromium = require('./browser-launch.cjs');
     await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/new', title: 'N', canBack: false, canForward: false, loading: false }), wid2);
     assert.equal(await view.evaluate(el => el.classList.contains('web-loading')), false);
 
+    // Clip to a memo: the app reads the page (mode memo), the selection is saved as a quote with its source
+    const saved = [];
+    await page.route(url => url.pathname === '/api/memo', route => { saved.push(route.request().postDataJSON()); route.fulfill({ json: { memo: { id: 'm1', meta: {} }, memos: [] } }); });
+    await view.locator('[data-web-clip]').click();
+    assert.equal(await page.evaluate(() => window.__ds.filter(m => m.op === 'extract').pop()?.mode), 'memo');
+    await page.evaluate(() => DayShirubeHost.webExtract({ title: 'Clip T', url: 'https://example.org/c', selection: 'line one\nline two', text: 'x' }, 'memo'));
+    await page.waitForFunction(() => document.querySelector('#toast.show'));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].action, 'save');
+    assert.ok(saved[0].text.includes('https://example.org/c') && saved[0].text.includes('> line one\n> line two'));
+    // Tab favicon replaces the globe once the app reports the icon address
+    const wid3 = await view.getAttribute('data-wid');
+    await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/new', title: 'N', canBack: false, canForward: false, loading: false, icon: 'https://example.org/favicon.ico' }), wid3);
+    await page.waitForFunction(id => document.querySelector(`#drawer .chp-tab > button[data-chp-tab="web:${id}"] img.chp-ico`), wid3);
+
     // Closing hides the overlay
     await view.locator('[data-doc-close]').click();
     await page.waitForFunction(() => window.__ds.filter(m => m.op === 'hide' || m.op === 'sync').length > 0 && window.__ds.slice(-3).some(m => m.op === 'hide'));

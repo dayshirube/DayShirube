@@ -156,10 +156,18 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
   // A link that opens a new window (target=_blank) becomes a new right-panel tab.
   // A script popup (window.open with a size, e.g. a login) stays in this panel.
   var onNewTab: ((URL) -> Void)?
+  var icon = ""   // the page's icon address (sent to the screen for the tab)
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
     guard a.targetFrame == nil, let u = a.request.url else { return nil }
     if a.navigationType == .linkActivated && f.width == nil && f.height == nil, ["http", "https"].contains(u.scheme ?? "") { onNewTab?(u) } else { w.load(a.request) }
     return nil
+  }
+  func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+    let js = "(() => { const l = document.querySelector('link[rel~=\"icon\"], link[rel=\"apple-touch-icon\"]'); return l && l.href ? l.href : (location.protocol.startsWith('http') ? location.origin + '/favicon.ico' : ''); })()"
+    w.evaluateJavaScript(js) { [weak self] r, _ in
+      guard let self, let u = r as? String, u != self.icon else { return }
+      self.icon = u; self.onState?(self)
+    }
   }
   func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { showError(e) }
   func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { showError(e) }
@@ -446,7 +454,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       if q.isEmpty { p.view.evaluateJavaScript("getSelection().removeAllRanges()"); return }
       let c = WKFindConfiguration(); c.backwards = b["back"] as? Bool ?? false; c.wraps = true; c.caseSensitive = false
       p.view.find(q, configuration: c) { [weak self] r in self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webFound({id:\(String(reflecting: id)),found:\(r.matchFound)})") }
-    case "extract": panels[id]?.extract { [weak self] json in self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webExtract(\(json))") }
+    case "extract":
+      let mode = String(reflecting: b["mode"] as? String ?? "")   // a quoted string for the script ("" = give to the AI)
+      panels[id]?.extract { [weak self] json in self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webExtract(\(json), \(mode))") }
     case "hide": shown?.view.removeFromSuperview(); shown = nil
     case "back": panels[id]?.view.goBack()
     case "forward": panels[id]?.view.goForward()
@@ -465,7 +475,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     let p = Panel(id: id, zoom: web.pageZoom)
     p.onState = { [weak self] p in
       let e: [String: Any] = ["id": p.id, "url": p.view.url?.absoluteString ?? "", "title": p.view.title ?? "",
-                              "canBack": p.view.canGoBack, "canForward": p.view.canGoForward, "loading": p.view.isLoading]
+                              "canBack": p.view.canGoBack, "canForward": p.view.canGoForward, "loading": p.view.isLoading, "icon": p.icon]
       if let d = try? JSONSerialization.data(withJSONObject: e), let s = String(data: d, encoding: .utf8) {
         self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webEvent(\(s))")
       }
@@ -483,6 +493,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     let js = "(() => { try { chatOpenWeb(new URL(\(String(reflecting: u.absoluteString))), 'demo'); return 'ok ' + chatVisible(); } catch (e) { return 'error ' + e; } })()"
     web.evaluateJavaScript(js) { r, e in log("[demo-web] 右パネルを開く: \(r ?? e ?? "")") }
     DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [self] in
+      if ProcessInfo.processInfo.environment["DAYSHIRUBE_DEMO_PDF"] != nil { savePDF(nil) }
       shown?.extract { log("[demo-web] page text: \($0.prefix(160))") }
       log("[demo-web] 重ねた位置: \(shown.map { NSStringFromRect($0.view.frame) } ?? "（出ていない）") 窓: \(NSStringFromRect(web.frame))")
       snap(web) { main in self.snap(self.shown?.view) { panel in
@@ -522,6 +533,31 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     guard shown != nil else { return }
     window.makeFirstResponder(web); web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webFocusAddr && DayShirubeHost.webFocusAddr()")
   }
+  // Print / save as PDF the right-panel page that is showing (the print dialog also has "PDF > Save as PDF")
+  @objc func printPage(_ s: Any?) {
+    guard let p = shown?.view else { return }
+    let op = p.printOperation(with: NSPrintInfo.shared)
+    op.view?.frame = p.bounds
+    op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+  }
+  // Save the page as a PDF straight into ~/Downloads and show it in Finder
+  @objc func savePDF(_ s: Any?) {
+    guard let p = shown, let url = p.view.url else { return }
+    let name = ((p.view.title ?? "").isEmpty ? (url.host ?? "page") : p.view.title!).replacingOccurrences(of: "/", with: "-")
+    let dest = uniqueDownload(String(name.prefix(80)) + ".pdf")
+    let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+    info.jobDisposition = .save
+    info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = dest
+    let op = p.view.printOperation(with: info)
+    op.showsPrintPanel = false; op.showsProgressPanel = false
+    op.view?.frame = p.view.bounds
+    op.runModal(for: window, delegate: self, didRun: #selector(pdfDone(_:success:contextInfo:)), contextInfo: Unmanaged.passRetained(dest as NSURL).toOpaque())
+  }
+  @objc func pdfDone(_ op: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?) {
+    guard let c = contextInfo else { return }
+    let dest = Unmanaged<NSURL>.fromOpaque(c).takeRetainedValue() as URL
+    if success { NSWorkspace.shared.activateFileViewerSelecting([dest]) } else { log("PDF を保存できませんでした: \(dest.path)") }
+  }
   @objc func reload(_ s: Any?) { web.reload() }
   @objc func openInBrowser(_ s: Any?) { if let u = web.url { NSWorkspace.shared.open(u) } }
   @objc func showLog(_ s: Any?) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: LOG_PATH)]) }
@@ -550,6 +586,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     ])
     submenu("表示", [
       item("再読み込み", #selector(reload(_:)), "r", target: self), .separator(),
+      item("ページを印刷…", #selector(printPage(_:)), "p", target: self),
+      item("ページを PDF で保存", #selector(savePDF(_:)), "p", [.command, .shift], target: self), .separator(),
       item("ページ内を検索", #selector(findInPage(_:)), "f", target: self),
       item("アドレス欄へ移動", #selector(focusAddress(_:)), "l", target: self), .separator(),
       item("拡大", #selector(zoom(_:)), "+", tag: 1, target: self), item("縮小", #selector(zoom(_:)), "-", tag: -1, target: self),

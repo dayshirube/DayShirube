@@ -19,6 +19,7 @@ if (WEB_NATIVE) {
     webEvent(e) {
       const W = WEBS.get(e.id); if (!W) return;
       if (e.url) { W.url = e.url; sent[e.id] = e.url; }
+      if (e.icon) W.icon = e.icon;
       W.title = e.title || W.title || ""; W.nav = { canBack: !!e.canBack, canForward: !!e.canForward };
       const v = drawer.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(e.id)}"]`);
       if (!v) return;
@@ -33,13 +34,30 @@ if (WEB_NATIVE) {
     },
   };
 
+  // Tab favicon: the app tells the page's icon address; the tab strip shows it in place of the globe
+  const tabIcons = () => {
+    for (const b of drawer.querySelectorAll(".chp-tab > button[data-chp-tab^='web:']")) {
+      const W = WEBS.get(b.dataset.chpTab.slice(4)), svg = b.querySelector(":scope > svg");
+      if (!W?.icon || !svg) continue;
+      const img = document.createElement("img");
+      img.className = "chp-ico"; img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = W.icon;
+      img.onerror = () => img.replaceWith(svg);
+      svg.replaceWith(img);
+    }
+  };
+  if (typeof chatPanelSync === "function") {
+    const orig = chatPanelSync;
+    chatPanelSync = function (...a) { const r = orig.apply(this, a); tabIcons(); return r; };
+  }
+
   // Links that open a new window (target=_blank) become a new right-panel tab
   window.DayShirubeHost.webOpen = (href) => {
     let u; try { u = new URL(href); } catch { return; }
     if (/^https?:$/.test(u.protocol) && typeof chatOpenWeb === "function") chatOpenWeb(u, "", null);
   };
   // The page text (or the selection) read by the app goes into the chat input as a draft; the user sends it
-  window.DayShirubeHost.webExtract = (r) => {
+  window.DayShirubeHost.webExtract = (r, mode) => {
+    if (mode === "memo") return webClipToMemo(r);
     const box = $(".chat-main.on .chat-input") || $(".chat-input");
     if (!box || !r) return;
     const text = (r.selection || r.text || "").trim();
@@ -49,6 +67,22 @@ if (WEB_NATIVE) {
     box.dispatchEvent(new Event("input", { bubbles: true })); box.focus();
     box.setSelectionRange(0, 0);
   };
+  // Clip to a memo: the selection as a quote (or just the link when nothing is selected), with the source
+  async function webClipToMemo(r) {
+    if (!r) return;
+    const sel = (r.selection || "").trim(), title = (r.title || r.url).trim();
+    const text = `# ${title.replace(/\n+/g, " ")}\n\n${tr("出典")}: [${r.url}](${r.url})\n` + (sel ? "\n" + sel.split("\n").map((l) => "> " + l).join("\n") + "\n" : "");
+    try {
+      const res = await api("/api/memo", { action: "save", title, text, context: typeof memoNowCtx === "function" ? memoNowCtx() : undefined, quiet: true });
+      const id = res.memo?.id;
+      toast(tr("メモに切り抜きました"), "ok", null, id && typeof memoOpen === "function" ? () => { location.hash = "#/memo"; setTimeout(() => memoOpen(id), 50); } : null);
+    } catch (e) { toast(tr("メモに残せませんでした") + ": " + e.message, "err"); }
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target instanceof Element && e.target.closest("[data-web-clip]");
+    const v = b && b.closest('.chp-view[data-chp="web"]'); if (!v) return;
+    e.preventDefault(); post({ op: "extract", id: v.dataset.wid, mode: "memo" });
+  });
   document.addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("[data-web-ai]");
     const v = b && b.closest('.chp-view[data-chp="web"]'); if (!v) return;
