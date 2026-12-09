@@ -197,6 +197,11 @@ class AccountTest(unittest.TestCase):
             st = account.status(self.ws)
         self.assertEqual(st["allowance"], balance)
         self.assertEqual(st["ai_usage_source"], "plan")
+        for expiry, shown in ((1910000000, True), ("1910000000", False), (-1, False)):
+            with self.subTest(expiry=expiry), patch.object(cloud_link, "me", return_value={
+                    **me, "allowance": {**balance, "purchased_next_expiry": expiry}}):
+                got = account.action(self.ws, {"action": "refresh"})["account"]["allowance"]
+                self.assertEqual(got, {**balance, "purchased_next_expiry": expiry} if shown else balance)
         self.assertEqual(st["topup"], offer)
         self.assertEqual(st["topup_url"], "https://cloud.example/billing#ai-topup")
         for changes in ({"allowance": None}, {"allowance": {**balance, "included_remaining_microusd": -1}},

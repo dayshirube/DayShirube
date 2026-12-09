@@ -112,6 +112,9 @@ function accountBalance(allowance, account, personalChat) {
     [tr("追加購入分の残り"), allowanceUsd(purchased)],
   ];
   if (allowance.period_end) rows.push([tr("付与分の期限"), acctDate(allowance.period_end, "Asia/Tokyo")]);
+  if (purchased > 0 && Number.isSafeInteger(allowance.purchased_next_expiry)) {
+    rows.push([tr("追加購入分の次の期限"), acctDate(allowance.purchased_next_expiry, "Asia/Tokyo")]);
+  }
   const offer = account.topup;
   const buy = offer && account.topup_url && Number.isSafeInteger(offer.price_jpy) && offer.price_jpy > 0
     && Number.isSafeInteger(offer.credit_microusd) && offer.credit_microusd > 0;

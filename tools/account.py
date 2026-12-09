@@ -119,6 +119,10 @@ def _ai_balance(me: dict, url: str) -> dict:
             balance = None
         else:
             balance["period_end"] = end
+            # 追加購入分のうち次に失効する日時（購入から6か月）。古い入口は返さない。
+            expiry = source.get("purchased_next_expiry")
+            if type(expiry) is int and 0 < expiry <= 253402300799:
+                balance["purchased_next_expiry"] = expiry
     offer = None
     if balance is not None and me.get("ai") is True and me.get("active") is True and me.get("billing") is True:
         offer = _amounts(me.get("topup"), ("price_jpy", "credit_microusd"), minimum=1)
