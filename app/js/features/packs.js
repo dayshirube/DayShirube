@@ -400,9 +400,10 @@ function packManageMenu(p, creator = false) {
   const keep = SERVED && !creator && p.kind === "feature" && !p.direct && p.included_by?.length
     ? `<button type="button" class="pk-action" data-pack-install="${esc(p.id)}">${I.plus}${tr("パックを外しても使う")}</button>` : "";
   const start = creator ? "" : (guide || "").replace(" primary", "");
-  return keep || start || update || fork || detach || share || codeFork || values || uninstall ? `<details class="pk-manage-menu">
+  const exp = typeof packBundleAction === "function" ? packBundleAction(p) : "";   // ファイルに書き出す（pack-bundle.js）
+  return keep || start || update || fork || detach || share || codeFork || values || exp || uninstall ? `<details class="pk-manage-menu">
     <summary aria-label="${esc(tr("「{0}」のその他の操作", {0: packDisplayName(p)}))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
-    <div class="pk-manage-options">${keep}${start}${update}${fork}${values}${detach}${share}${codeFork}${uninstall}</div>
+    <div class="pk-manage-options">${keep}${start}${update}${fork}${values}${detach}${share}${codeFork}${exp}${uninstall}</div>
   </details>` : "";
 }
 
