@@ -1,1 +1,0 @@
-- Windows の ZIP に同梱する PyYAML を 6.0.4 にそろえた（`tools/windows_app.py`。初回起動・Mac アプリと同じ版とハッシュ）

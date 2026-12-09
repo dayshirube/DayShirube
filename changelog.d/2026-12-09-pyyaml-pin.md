@@ -1,1 +1,0 @@
-- PyYAML を版とハッシュで固定（`tools/requirements-pyyaml.txt`。6.0.4）。初回起動と Mac アプリの作成が、その時点の最新を自動で入れないようにした
