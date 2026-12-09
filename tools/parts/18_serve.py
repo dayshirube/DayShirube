@@ -255,7 +255,7 @@ def serve(port: int = 8765) -> None:
                         return True
                     import web_fetch
                     try:
-                        self._json(200, web_fetch.fetch((q.get("url") or [""])[0]))
+                        self._json(200, web_fetch.search(q["q"][0]) if q.get("q") else web_fetch.fetch((q.get("url") or [""])[0]))   # q= は Web 検索
                     except (ValueError, OSError) as ex:
                         self._json(400, {"error": str(ex)})
                     return True
@@ -390,7 +390,7 @@ def serve(port: int = 8765) -> None:
                     self._json(200, agent_setup(ag))
                 elif u.path == "/api/mobile-connection":
                     import remote
-                    self._json(200, remote.mobile_connection())
+                    self._json(200, remote.mobile_connection(ws=ROOT))
                 elif u.path == "/api/remote":   # スマホから開く（入口・Relay・端末。tools/remote.py）
                     import remote
                     self._json(200, remote.status(ROOT))
@@ -1108,7 +1108,7 @@ def serve(port: int = 8765) -> None:
                     if req.get("action") in ("bot-request", "retry-bot-request"):
                         return self._json(200, chat_bot_request(req))
                     if req.get("action") == "delegate":
-                        return self._json(200, delegate_requests(req))
+                        return self._json(200, delegate_requests(req, local_controls=self._term_ok()))
                     jid = chat_start_request(req, local_controls=self._term_ok())
                     return self._json(200, {"job": jid})
                 except Exception as ex:
@@ -1156,6 +1156,25 @@ def serve(port: int = 8765) -> None:
                         build_app()
                     return self._json(200, {"ok": True})
                 except (OSError, ValueError) as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path.startswith("/api/voice"):  # 音声入力の文字起こし（tools/voice.py。Whisper を PC の中で）。編集モードがオフでも使える
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import voice
+                    from urllib.parse import parse_qs, urlparse
+                    u = urlparse(self.path)
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if u.path == "/api/voice/transcribe":   # 本文は WAV（JSON ではない）
+                        if not 0 < n <= voice.WAV_MAX:
+                            raise ValueError("音声が空か、長すぎます")
+                        q = parse_qs(u.query)
+                        return self._json(200, voice.transcribe(self.rfile.read(n), (q.get("lang") or ["ja"])[0], voice_words(), (q.get("prev") or [""])[0][:200]))
+                    if u.path != "/api/voice":
+                        return self._json(404, {"error": "not found"})
+                    req = json.loads(self.rfile.read(n) or b"{}")
+                    return self._json(200, voice.prepare() if req.get("action") == "prepare" else voice.status())
+                except Exception as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path.startswith("/api/recording"):  # 会議の録音・録画（22_recordings.py）。編集モードがオフでも使える
                 if not self._local_ok():
@@ -1431,6 +1450,27 @@ def serve(port: int = 8765) -> None:
                         build_app()
                         backup("画面: パックを" + ("入れた" if req["enabled"] else "外した"))
                     return self._json(200, res)
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/pack-bundle":  # パックをファイル1つ（ZIP）で書き出す・取り込む（tools/pack_bundle.py）。{action, id | data(base64)}
+                if not self._local_ok() or self.headers.get("X-Bridge-Remote"):
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import base64
+                    import pack_bundle
+                    import packs
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "export":
+                        name, data = pack_bundle.export(ROOT, str(req.get("id") or ""))
+                        return self._json(200, {"name": name, "data": base64.b64encode(data).decode("ascii")})
+                    if req.get("action") != "import":
+                        raise ValueError("action が不明です")
+                    data = base64.b64decode(str(req.get("data") or ""), validate=True)
+                    with _BACKUP_LOCK:
+                        p = pack_bundle.import_bytes(ROOT, data)
+                        build_app()
+                        backup(f"画面: パック {p['id']} をファイルから追加")
+                    return self._json(200, {"id": p["id"], "packs": packs.list_packs(ROOT, with_welcome=True)})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/harness":  # ハーネス: 元（rules/harness.yaml ＋ data/harness.yaml）から各 AI へ配り直す（tools/harness.py）

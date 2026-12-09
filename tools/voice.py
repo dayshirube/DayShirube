@@ -12,16 +12,20 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import platform
 import re
 import shutil
+import signal
+import socket
 import subprocess
 import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 MODEL_NAME = "ggml-large-v3-turbo-q5_0.bin"
@@ -171,7 +175,111 @@ def clean(text: str) -> str:
     return s.strip()
 
 
-def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None) -> dict:
+# ---------- 常駐の whisper-server（モデルを読み込んだまま待つ。話の区切りごとに速く返せる） ----------
+SERVER_STATE = MODEL_DIR / "server.json"   # {pid, port}。serve が起動し直しても同じものを使い回す
+SERVER_IDLE = 15 * 60                      # 使わないまま15分たったら止める（メモリ約1GB を返す）
+_SRV = {"last": 0.0}
+_SRV_LOCK = threading.Lock()
+
+
+def _server_bin() -> str | None:
+    c = cli()
+    p = Path(c).with_name("whisper-server") if c else None
+    return str(p) if p and p.exists() else shutil.which("whisper-server")
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _ping(port: int) -> bool:
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1).close()
+        return True
+    except urllib.error.HTTPError:
+        return True
+    except OSError:
+        return False
+
+
+def _server_port() -> int | None:
+    """動いている whisper-server のポート。無ければ起動する（起動に失敗したら None。whisper-cli で続ける）"""
+    with _SRV_LOCK:
+        try:
+            st = json.loads(SERVER_STATE.read_text())
+            if _alive(int(st["pid"])) and _ping(int(st["port"])):
+                _watch(int(st["pid"]))   # serve が起動し直したあとも、使わなくなったら止める
+                return int(st["port"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        exe = _server_bin()
+        if not exe:
+            return None
+        with socket.socket() as so:
+            so.bind(("127.0.0.1", 0))
+            port = so.getsockname()[1]
+        pub = MODEL_DIR / "public"   # 空のフォルダ（whisper-server の静的ファイルの置き場。何も見せない）
+        pub.mkdir(parents=True, exist_ok=True)
+        threads = str(max(2, min(8, (os.cpu_count() or 4) - 1)))
+        proc = subprocess.Popen([exe, "-m", str(model_path()), "-l", "ja", "-t", threads, "--host", "127.0.0.1", "--port", str(port), "--public", str(pub)],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(120):
+            if proc.poll() is not None:
+                return None
+            if _ping(port):
+                SERVER_STATE.write_text(json.dumps({"pid": proc.pid, "port": port}))
+                _watch(proc.pid)
+                return port
+            time.sleep(0.25)
+        proc.kill()
+        return None
+
+
+def _watch(pid: int) -> None:
+    if _SRV.get("watch") != pid:
+        _SRV["watch"] = pid
+        threading.Thread(target=_idle_watch, args=(pid,), daemon=True).start()
+
+
+def _idle_watch(pid: int) -> None:
+    while _alive(pid) and _SRV.get("watch") == pid:
+        time.sleep(30)
+        if _SRV["last"] and time.time() - _SRV["last"] > SERVER_IDLE:
+            stop_server()
+            return
+
+
+def stop_server() -> None:
+    try:
+        st = json.loads(SERVER_STATE.read_text())
+        os.kill(int(st["pid"]), signal.SIGTERM)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    SERVER_STATE.unlink(missing_ok=True)
+
+
+def _via_server(port: int, wav: bytes, lang: str, prompt: str) -> str:
+    b = "----ds" + uuid.uuid4().hex
+    parts = []
+    for k, v in (("response_format", "json"), ("temperature", "0"), ("language", lang), ("prompt", prompt)):
+        parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="in.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode() + wav + b"\r\n")
+    parts.append(f"--{b}--\r\n".encode())
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/inference", data=b"".join(parts), method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        j = json.loads(r.read().decode("utf-8"))
+    if "error" in j:
+        raise ValueError(str(j["error"]))
+    return str(j.get("text") or "")
+
+
+def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, prev: str = "") -> dict:
+    """prev: 直前に書き起こした文の終わり（話の区切りごとに送るとき、続きとして聞き取らせる）"""
     if not wav or len(wav) > WAV_MAX:
         raise ValueError("音声が空か、長すぎます")
     if wav[:4] != b"RIFF" or wav[8:12] != b"WAVE":
@@ -182,11 +290,19 @@ def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None) -> 
     lang = LANGS.get((lang or "ja")[:2], "auto")
     threads = str(max(2, min(8, (os.cpu_count() or 4) - 1)))
     t0 = time.time()
+    prompt = build_prompt(lang, words or []) + re.sub(r"\s+", " ", prev or "")[-120:]
+    _SRV["last"] = t0
+    port = _server_port()
+    if port:
+        try:
+            return {"text": clean(_via_server(port, wav, lang, prompt)), "sec": round(time.time() - t0, 2)}
+        except (OSError, ValueError):   # 常駐が落ちていたら、1回だけの起動で続ける
+            SERVER_STATE.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="ds-voice-") as d:
         f = Path(d) / "in.wav"
         f.write_bytes(wav)
         cmd = [exe, "-m", str(model_path()), "-f", str(f), "-l", lang, "-t", threads, "-nt", "-np",
-               "--prompt", build_prompt(lang, words or [])]
+               "--prompt", prompt]
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if p.returncode != 0:
         raise ValueError("文字にできませんでした: " + (p.stderr or "").strip()[-300:])

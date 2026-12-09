@@ -11,11 +11,12 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/api/chat', (route) => route.fulfill({ json: { sessions: [], cli: true } }));
-    let ready = false, sent = null;
+    let ready = false, sent = null, calls = 0;
     await page.route('**/api/voice', (route) => route.fulfill({ json: { ready, can_prepare: true, prep: { running: false } } }));
     await page.route('**/api/voice/transcribe**', (route) => {
-      sent = { url: route.request().url(), body: route.request().postDataBuffer() };
-      return route.fulfill({ json: { text: '今日はPROJ-123を進めます。', sec: 0.4 } });
+      sent = sent || { url: route.request().url(), body: route.request().postDataBuffer() };
+      calls++;
+      return route.fulfill({ json: { text: calls === 1 ? '今日はPROJ-123を進めます。' : '続き。', sec: 0.4 } });
     });
     const base = process.argv[4] || 'http://127.0.0.1:8976';
 
@@ -39,15 +40,33 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForFunction(() => document.querySelector('.chat-mic.rec')?.style.getPropertyValue('--lvl') !== '');
     await page.locator('[data-chat-mic]').first().click();
     await page.waitForFunction(() => !WHISPER.busy && !WHISPER.on);
-    assert.equal(await ta.inputValue(), 'メモ:今日はPROJ-123を進めます。');
+    assert.match(await ta.inputValue(), /^メモ:今日はPROJ-123を進めます。(続き。)*$/);
     assert.ok(sent, 'WAV was not sent');
     assert.match(sent.url, /lang=ja/);
     const b = sent.body;
     assert.equal(b.toString('ascii', 0, 4), 'RIFF');
     assert.equal(b.readUInt32LE(24), 16000);
     assert.equal(b.readUInt16LE(22), 1);
-    assert.ok(b.length > 44 + 16000, 'too short');
+    assert.ok(b.length > 44 + 8000, 'too short');
     assert.equal(await page.locator('.chat-mic.rec').count(), 0);
+
+    // 話の区切り（無音）で、止める前に送られる
+    sent = null; calls = 1;
+    await page.evaluate(() => { CH.panes[CH.ap].draft = ''; document.querySelector('.chat-input').value = ''; });
+    await page.locator('[data-chat-mic]').first().click();
+    await page.waitForFunction(() => WHISPER.on);
+    await page.evaluate(() => {
+      const rate = WHISPER.rate, n = 4096, frames = (amp, sec) => { for (let k = 0; k < Math.ceil(sec * rate / n); k++) {
+        const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = amp * Math.sin(i / 8);
+        WHISPER.proc.onaudioprocess({ inputBuffer: { getChannelData: () => d } }); } };
+      WHISPER.stream.getTracks().forEach((t) => t.enabled = false);   // 偽のマイクの代わりに、声（1秒）と無音（0.8秒）を流す
+      frames(0.3, 1.0); frames(0, 0.8);
+    });
+    await page.waitForFunction(() => document.querySelector('.chat-input').value.includes('続き。'));
+    assert.ok(await page.evaluate(() => WHISPER.on), 'still recording after a segment');
+    assert.match(sent.url, /prev=/);
+    await page.locator('[data-chat-mic]').first().click();
+    await page.waitForFunction(() => !WHISPER.busy && !WHISPER.on);
 
     // 送ったら録音は捨てる
     await page.locator('[data-chat-mic]').first().click();
