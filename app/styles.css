@@ -1446,6 +1446,12 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-request-group > summary { cursor: pointer; padding: 5px 8px; }
 .chat-ctl { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .chat-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+/* 入力欄の下の AI・モデル・深さ・速度・許可は、幅が足りないときアイコンだけにして1行に収める（名前は読み上げと、マウスを近づけたときの説明に残る） */
+.chat-ctl { container: chat-ctl / inline-size; }
+@container chat-ctl (max-width: 760px) {
+  .chat-ctl > .chat-pick .chat-pick-btn :is(small, b) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .chat-ctl > .chat-pick .chat-pick-btn:not(.bare) { padding: 0 8px; gap: 3px; }
+}
 .chat-ctl select { font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink); background: var(--surface-2); border: 0; border-radius: 8px; padding: 5px 8px; }
 .chat-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); max-width: 520px; }
 .chat-empty span { font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-3); }
