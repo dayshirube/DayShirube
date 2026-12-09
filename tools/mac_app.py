@@ -10,7 +10,8 @@
   --arch       同梱する Python: both（既定。Apple シリコンと Intel の両方）・arm64・x86_64
 
 アプリの中身:
-  Contents/MacOS/DayShirube           起動の小さなスクリプト（Python を確かめ、first_run.py --from-app を呼ぶ）
+  Contents/MacOS/DayShirube           アプリの本体（tools/mac_desktop/DayShirube.swift を swiftc で組み立てる。Apple シリコンと Intel の両方）。
+                                      同梱の Python で first_run.py --from-app --window を動かし、出てきたアドレスを自分の窓（WKWebView）で開く
   Contents/Resources/bridge/         配布 ZIP と同じ本体（release.py build で作る）
   Contents/Resources/DayShirube.icns アイコン（app/brand/ から）
   Contents/Helpers/DayShirube Notifications.app 通知の送信元
@@ -40,24 +41,11 @@ PY_RELEASE, PY_VERSION = "20261201", "3.13.18"   # python-build-standalone の�
 PY_BASE = f"https://github.com/astral-sh/python-build-standalone/releases/download/{PY_RELEASE}/"
 PY_ARCH = {"arm64": "aarch64", "x86_64": "x86_64"}
 CACHE = APP / "dist" / "cache" / "python"   # 取ってきた Python の置き場（dist/ は Git の対象外）
-LAUNCHER = """#!/bin/bash
-# DayShirube.app の起動（tools/mac_app.py が作る）。同梱の Python で本体の first_run.py を呼ぶ
-RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
-export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-export PYTHONPYCACHEPREFIX="$HOME/Library/Caches/DayShirube/pycache"   # アプリの中に .pyc を書かない（署名が壊れる）
-LOG="$HOME/Library/Logs/DayShirube.log"
-mkdir -p "$(dirname "$LOG")"
-PY="$RES/python-$(/usr/bin/uname -m)/bin/python3"
-if [ ! -x "$PY" ]; then   # 同梱が無い（この Mac の種類の分が無い）ときは、Mac の Python 3.10 以上
-    PY=python3
-    if ! python3 -c "import sys; sys.exit(sys.version_info < (3, 10))" >/dev/null 2>&1; then
-        /usr/bin/osascript -e 'display dialog "DayShirube には Python 3.10 以上が要ります（Mac に最初から入っている Python は 3.9 で足りません）。開くページから macOS 用の Python を入れてから、もう一度開いてください。" with title "DayShirube" buttons {"OK"} default button 1 with icon caution'
-        /usr/bin/open "https://www.python.org/downloads/macos/"
-        exit 1
-    fi
-fi
-exec "$PY" "$RES/bridge/tools/first_run.py" --from-app >>"$LOG" 2>&1
-"""
+SWIFT_MAIN = APP / "tools" / "mac_desktop" / "DayShirube.swift"
+ENTITLEMENTS = APP / "tools" / "mac_desktop" / "DayShirube.entitlements"
+MIN_MACOS = "13.0"   # Xcode のコマンドラインツールの Swift は、これ未満だと Intel 用（x86_64）をリンクできない。右パネルの Web を重ねる段階で、ログインの置き場の分離（macOS 14〜）は #available で分ける
+
+
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -228,6 +216,22 @@ def macho_files(root: Path) -> list[Path]:
     return out
 
 
+def build_executable(exe: Path, archs) -> None:
+    """アプリの本体（Swift）を、使う Mac の種類ごとに組み立てて、1つの実行ファイルにまとめる。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        parts = []
+        for arch in archs:
+            out = Path(tmp) / f"{NAME}-{arch}"
+            run(["swiftc", "-O", "-swift-version", "5", "-target", f"{arch}-apple-macos{MIN_MACOS}",
+                 "-module-cache-path", str(Path(tmp) / "modules"), "-o", str(out), str(SWIFT_MAIN)])
+            parts.append(out)
+        if len(parts) == 1:
+            shutil.copyfile(parts[0], exe)
+        else:
+            run(["lipo", "-create", *map(str, parts), "-output", str(exe)])
+    exe.chmod(0o755)
+
+
 def build_app(out: Path, bundle_id: str, archs: list[str] = ()) -> Path:
     v = release.version()
     app = out / f"{NAME}.app"
@@ -239,9 +243,7 @@ def build_app(out: Path, bundle_id: str, archs: list[str] = ()) -> Path:
         release.DIST = Path(tmp)
         z = release.build()
         run(["ditto", "-x", "-k", str(z), str(res)])
-    exe = app / "Contents" / "MacOS" / NAME
-    exe.write_text(LAUNCHER, encoding="utf-8")
-    exe.chmod(0o755)
+    build_executable(app / "Contents" / "MacOS" / NAME, archs)
     icon = res / f"{NAME}.icns"
     macnotify_app.make_icns(icon)
     macnotify_app.build(
@@ -262,9 +264,12 @@ def build_app(out: Path, bundle_id: str, archs: list[str] = ()) -> Path:
         plistlib.dump({
             "CFBundleName": NAME, "CFBundleDisplayName": NAME, "CFBundleIdentifier": bundle_id,
             "CFBundleExecutable": NAME, "CFBundleIconFile": NAME, "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": v, "CFBundleVersion": v, "LSMinimumSystemVersion": "12.0",
-            "LSUIElement": True,   # 起動したら裏で serve を動かしてすぐ終わる（Dock に残さない）
+            "CFBundleShortVersionString": v, "CFBundleVersion": v, "LSMinimumSystemVersion": MIN_MACOS,
             "NSHumanReadableCopyright": "DayShirube",
+            "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True,
+            "NSMicrophoneUsageDescription": "チャットの音声入力と録音のために、マイクを使います。",
+            "NSSpeechRecognitionUsageDescription": "チャットの音声入力のために、音声認識を使います。",
+            "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},   # 画面は http://localhost（この Mac の中）で開く
         }, f)
     return app
 
@@ -288,6 +293,8 @@ def sign(path: Path, identity: str) -> None:
                 __import__("time").sleep(3)
             else:
                 raise SystemExit(f"{p} に署名できませんでした: {r.stderr.strip()}")
+    if path.suffix == ".app":   # アプリの本体にだけ、マイクの権限を付ける
+        cmd += ["--entitlements", str(ENTITLEMENTS)]
     run(cmd + [str(path)])
     run(["codesign", "--verify", "--strict", "--verbose=2", str(path)])
 

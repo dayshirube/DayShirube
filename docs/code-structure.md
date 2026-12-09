@@ -90,6 +90,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
 | `windows_setup.py` `start.sh` | デスクトップから開く（Windows 側のショートカット） |
 | `windows_app.py` `windows_desktop/DayShirube.cs` | Windows 単体用 ZIP と専用ウィンドウの `DayShirube.exe`。`first_run.py --desktop` でサーバーを裏で起動し、起動確認後に WebView2 で同じ画面を開く |
+| `mac_app.py` `mac_desktop/DayShirube.swift` | Mac の `DayShirube.app`。Swift の窓（WKWebView）が同梱の Python で `first_run.py --from-app --window` を動かし、出てきたアドレスを開く。組み立て・署名・DMG は `mac_app.py`（`mac_desktop/DayShirube.entitlements` はマイクの権限） |
 | `windows_installer.py` `windows_desktop/DayShirube.nsi` | Windows のユーザー単位のセットアップ、ファイルの入れ替え、アンインストール |
 | `windows_desktop/WindowsUpdate.cs` | Windows の安定版リリース確認と、SHA-256・署名の照合を伴う更新 |
 | `extensions.py` | 個人の拡張（一覧・静的ファイル・`api.py` の呼び出し・雛形） |

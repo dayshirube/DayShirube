@@ -107,7 +107,15 @@ python3 tools/mac_app.py build --sign -                    # 自分の Mac で�
 | 公証の認証情報 | `xcrun notarytool store-credentials <プロファイル名> --apple-id <ID> --team-id <チーム ID>`（App 用パスワードを聞かれる。キーチェーンに保存され、以後はプロファイル名だけ） |
 
 - 起動すると、本体を `~/Library/Application Support/DayShirube/bridge` に写してそこで動かします（アプリの中は署名で固めるので書き換えない。アプリのほうが新しい版のときだけ写し直す）。初回は `~/DayShirube` を作って「はじめに」を開きます（`tools/first_run.py --from-app`）。
-- serve は裏で動き、アプリはすぐ終わります（Dock に残らない）。ログは `~/Library/Logs/DayShirube.log` と `<ワークスペース>/.bridge/serve.log`。うまくいかないときはダイアログで知らせます。
+- **アプリは自分の窓を持ちます**（`tools/mac_desktop/DayShirube.swift`。`mac_app.py` が swiftc で Apple シリコンと Intel の両方を組み立てて1つにまとめる。Xcode のコマンドラインツールが要る）。起動すると同梱の Python で `first_run.py --from-app --window` を動かし、標準出力の `DAYSHIRUBE_READY=<アドレス>`（失敗は `DAYSHIRUBE_ERROR=<JSON の文字列>`）を窓（WKWebView）で開きます。ブラウザは開きません。
+  - serve は今までどおり LaunchAgent で裏に残ります。窓（アプリ）を閉じてもスマホからの接続・通知・自動の処理は止まらず、アプリを開き直すと同じ serve に窓がつながります。
+  - 窓には Dock のアイコンが出ます。移動できるのは DayShirube 自身（localhost の同じポート）と、その中の枠だけで、ほかのアドレスと `target=_blank` は普段のブラウザで開きます。ダウンロード（`a[download]`・添付）は `~/Downloads` に保存して Finder で示します。マイクは DayShirube 自身の画面にだけ許します（`Info.plist` の `NSMicrophoneUsageDescription`・署名の権限 `tools/mac_desktop/DayShirube.entitlements`）。
+  - 対応は macOS 13 以降です（Xcode のコマンドラインツールの Swift は、これ未満だと Intel 用をリンクできないため。`mac_app.py` の `MIN_MACOS`）。
+  - 表示メニュー: 再読み込み・拡大／縮小（倍率は覚える）・ブラウザで開く・ログを表示。
+  - 画面の設定（`localStorage`）は、アプリの窓とブラウザで別々です。ブラウザで使っていた人がアプリに移ると、一部の画面の設定（開いていた会話の並びなど）が初期に戻ります（データはワークスペースにあるので消えません）。
+  - 試験用の引数: `--url <URL>`（Python を動かさず画面だけ開く）・`--snapshot <png>`（開いて窓の画像を保存して終わる）・`--features`（音声・マイク・クリップボードなどが使えるかを出す）。`--workspace`・`--port` は `first_run.py` へそのまま渡す。
+  - アプリを更新しても、動いている窓のプログラムは次に開き直すまで古いままです（画面は serve の更新に合わせて読み込み直す）。
+- ログは `~/Library/Logs/DayShirube.log` と `<ワークスペース>/.bridge/serve.log`。うまくいかないときは窓のダイアログで知らせます。
 - **Python を同梱します**（Mac に最初から入る `/usr/bin/python3` は 3.9 で足りないため）。[python-build-standalone](https://github.com/astral-sh/python-build-standalone) の 3.13 を Apple シリコン用と Intel 用の両方入れ、起動時に選びます。版は `mac_app.py` の `PY_RELEASE`・`PY_VERSION` で固定し、SHA256SUMS で確かめます。PyYAML も先に入れておくので、初回にネットは要りません（版と SHA-256 は `tools/requirements-pyyaml.txt` で固定）。
   - 1.7.3 のビルド指定は、OpenSSL 3.5.10 を含む [python-build-standalone 20261201](https://github.com/astral-sh/python-build-standalone/releases/tag/20261201) です。
   - 取ってきたものは `dist/cache/`（Git の対象外）に置いて使い回します。ダウンロードは curl（pip・urllib はプロキシ越しで失敗・途中で切れることがあったため）。

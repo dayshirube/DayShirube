@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ダブルクリックで DayShirube を始める。
 
-  python3 tools/first_run.py [--workspace <パス>] [--port 8765] [--no-open] [--detach]
+  python3 tools/first_run.py [--workspace <パス>] [--port 8765] [--no-open] [--detach] [--window]
   python3 <DayShirube.app>/Contents/Resources/bridge/tools/first_run.py --from-app   DayShirube.app から（tools/mac_app.py が作る）
 
 --from-app: アプリの中の本体を ~/Library/Application Support/DayShirube/bridge に写し（無いか、アプリのほうが新しい版のとき）、
@@ -9,6 +9,7 @@
             うまくいかないときは、ターミナルの代わりにダイアログで知らせる。
 --detach:   serve を裏で動かしたまま終わる（Mac は現在の GUI セッションの LaunchAgent。ログは <ワークスペース>/.bridge/serve.log）。
 --desktop: Windows の DayShirube.exe 用。serve の応答を確認し、ブラウザを開かず URL を渡す。
+--window:  Mac の DayShirube.app の窓用。ブラウザを開かず、serve の応答を確認して DAYSHIRUBE_READY=<URL> を標準出力に出して終わる。
 
 1. PyYAML が無ければ ~/.config/bridge/python に入れる（pip --target。OS の Python を汚さない）
 2. ワークスペースを決める: BRIDGE_HOME → ~/.config/bridge/home → 無ければ ~/DayShirube を作る（tools/setup.py）
@@ -188,7 +189,10 @@ def install_core(src: Path, dst: Path = APP_CORE) -> Path:
 
 
 def alert(msg: str) -> None:
-    """アプリから起動したとき（ターミナルが無い）のお知らせ。"""
+    """アプリから起動したとき（ターミナルが無い）のお知らせ。--window のときは、アプリの窓が見せるので標準出力に1行で渡す。"""
+    if "--window" in sys.argv:
+        say("DAYSHIRUBE_ERROR=" + json.dumps(msg, ensure_ascii=False))
+        return
     script = 'on run argv\ndisplay dialog (item 1 of argv) with title "DayShirube" buttons {"OK"} default button 1 with icon caution\nend run'
     subprocess.run(["/usr/bin/osascript", "-e", script, msg], check=False)
 
@@ -248,7 +252,8 @@ def _main(argv: list[str]) -> int:
     desktop = windows and "--desktop" in argv
     managed = desktop and "--managed" in argv
     creationflags = subprocess.CREATE_NO_WINDOW if desktop else 0
-    browser = not desktop and "--no-open" not in argv
+    window = "--window" in argv   # DayShirube.app が自分の窓で開く。ブラウザは開かず、アドレスを DAYSHIRUBE_READY= で知らせる
+    browser = not desktop and not window and "--no-open" not in argv
     if previous_pid := opt("--wait-for-pid"):
         wait_for_predecessor(int(previous_pid), port)
     if ".app/Contents/Resources/python-" in sys.executable:   # DayShirube.app の同梱の Python で動いている → AI の python3 もこれに向ける
@@ -280,7 +285,7 @@ def _main(argv: list[str]) -> int:
     url = f"http://localhost:{port}/" + ("#/start" if fresh else "")   # 初回は「はじめに」、2回目からは今日の画面
     if root == str(ws):
         say("DayShirube は動いています。" + ("ブラウザで開きます。" if browser else ""))
-        if desktop:
+        if desktop or window:
             say(f"DAYSHIRUBE_READY={url}")
         if browser:
             open_browser(url)
@@ -337,6 +342,9 @@ def _main(argv: list[str]) -> int:
             say("DAYSHIRUBE_OWNED=1")
         say(f"DAYSHIRUBE_READY={url}")
         return proc.wait() if managed else 0
+    if window:
+        say(f"DAYSHIRUBE_READY={url}")
+        return 0
     if browser:
         open_browser(url)
     if detach:
