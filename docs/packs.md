@@ -1,6 +1,7 @@
 # パック（職種や仕事ごとの機能のまとまり）
 
-> 最終更新: 2026-12-07
+> 最終更新: 2026-12-09
+> 変更履歴: 2026-12-09 パックをファイル1つ（ZIP）で書き出す・取り込む（`pack export`・`pack add <ファイル.zip>`・画面の「ファイルに書き出す」「ファイルから追加」）を足した
 > 変更履歴: 2026-12-07 マイパックの公式パック・機能（パックに含まれる機能も）にスイッチを戻し、持ったまま止める・再開できるようにした（paused。`pack pause|resume`）。外すのは「…」
 > 変更履歴: 2026-12-07 派生・版の履歴・公開範囲・配布候補・着せ替えの作り変えを「作る」タブ（#/packs?tab=create）に移し、見つける・マイパックからは外した
 > 変更履歴: 2026-12-07 入れても会話を始めず、画面を初めて開いたとき右下で案内するようにした。サイドバーの数字とストアのお知らせ・準備済みにするをやめ、公式のパックはスイッチをやめて「外す」だけにした
@@ -248,6 +249,18 @@ python3 tools/tasks.py pack remove <id>      # 外して消す（data/pack-store
 python3 tools/tasks.py pack uninstall <id>   # マイパックから除く（自作は packs/_uninstalled/ へ移す）
 ```
 
+### ファイルで渡す（GitHub を使わない）
+
+```bash
+python3 tools/tasks.py pack export <id> [--out <フォルダかファイル>]   # ワークスペースのパックを <id>-<版>.zip に（既定は ~/Downloads）
+python3 tools/tasks.py pack add <ファイル.zip>                          # 受け取ったファイルを packs/<id> に写す（まだ入れない）
+```
+
+- 画面では、作る・マイパックの「…」の **ファイルに書き出す** と、マイパックの上の **ファイルから追加**（`app/js/features/pack-bundle.js`・`POST /api/pack-bundle {action: export|import}`・`tools/pack_bundle.py`）。Slack・メールなどで渡す。
+- 書き出せるのはワークスペースのパックだけ（本体の標準パックと自分用のコード派生は出せない）。`.git`・`__pycache__`・`.DS_Store`・`.env*` は入れない。`pack.yaml` の出どころは GitHub の URL だけ残し、手元のパスは消す。
+- ZIP は `<id>/` のフォルダと `dayshirube-pack.json`（`format`・`id`・`name`・`version`・`sha256`）。取り込むときは中身のハッシュ（`tree_hash`）を照らし、壊れた・書き換えられたファイルは断る。パックの外を指すパス・リンク・20MB を超えるファイル・展開後 60MB か 2000 件を超える中身も断る。ハッシュは運ぶ途中の破損の確認で、作者の証明ではない（作者の確認は置き場の審査）。
+- 取り込んだパックは置き場から写したときと同じく外れた状態で並び、スイッチで入れるときに権限を確かめる。同じ ID が手元にあれば断る（外してから取り込む）。
+
 ### 置き場（catalog）と更新
 
 ```bash
@@ -436,7 +449,7 @@ if (!await DSUI.openTask("PROJ-1")) …                          // タスクを
 | `DSUI.fields(欄, 値)`・`DSUI.values(el)` | 入力欄を並べた HTML・その値を読む（`dialog` の中身と同じ。画面に直接置くときに） |
 | `DSUI.chip(札, 選んだか)`・`DSUI.icon` | 札1つの HTML・小さなアイコン（`down` `left` `right` `check` `plus` `x` `search` `inbox`） |
 | `DSUI.yen` | 円の書式 |
-| `DSUI.copy`・`DSUI.chat`・`DSUI.openTask`・`DSUI.openDoc` | コピー・AI に頼む・タスクと資料を開く。どれも Promise。標準パックは `DSUI.chat(text, {draft: true})` で送信前の下書きを開く。本体の画面では本体のもの、枠の中では窓口（`chat.draft`・`ui.openTask`・`ui.openReference`。`/pack-sdk.js` が要る）を使う |
+| `DSUI.copy`・`DSUI.chat`・`DSUI.openTask`・`DSUI.openDoc` | コピー・AI に頼む・タスクと資料を開く。どれも Promise。本体の画面の `DSUI.chat` は、本人の設定（画面のボタンから AI に頼むとき。既定は下書き）に従う。`DSUI.chat(text, {draft: true})` は設定にかかわらず下書きを開く。本体の画面では本体のもの、枠の中では窓口（`chat.draft`・`ui.openTask`・`ui.openReference`。`/pack-sdk.js` が要る）を使う |
 
 | クラス | 中身 |
 |---|---|
@@ -616,7 +629,8 @@ CLI からは `tasks.py pack fork <元のid> <新しいid> [名前]` で作り�
 | `reading-log` | 読書記録 | 書名・ISBN で本探し・表紙・「今日読んだ」と10分タイマー・連続達成・間隔をあけた振り返りと一節クイズ・抜き書き・読了のあとがき | reading-log |
 | `learning` | 学習 | ノート（章をレッスンとして読む画面・章の点検。コードもパックの中） | learn（パックの中） |
 | `pm` | プロジェクト管理 | 前提課題と日程への影響、ガント・一覧・WBS・Wiki・課題の詳細 | pm（パックの中） |
-| `pc` | PC と連携 | PC・アプリ・ランチャー・AI bot | - |
+| `pc` | PC と連携 | PC・アプリ・ランチャー。AI bot（`bots`）を含む | - |
+| `bots` | AI bot（機能） | 役割ごとの AI が定時に動き、結果と案を朝の確認と「今日」に届ける。「PC と連携」にも入っている | - |
 | `skin-sumi` | 和紙と墨 | 画面は無し。本体を生成りの和紙・墨・朱に着せ替えるデザインパックの見本 | - |
 | `skin-sepia` | 目にやさしいセピア | 画面は無し。生成りの紙・こげ茶の文字・琥珀の差し色。青白い光を抑える | - |
 | `skin-contrast` | くっきり | 画面は無し。白黒をはっきり分け、線と文字を濃くし、影・にじみ・半透明を無くす | - |
