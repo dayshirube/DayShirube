@@ -100,7 +100,7 @@ def verify_app(app: Path, requirement: str, *, assess: bool = False) -> None:
     required = f'{requirement} and identifier "{BUNDLE_ID}"'
     if assess:
         required += " and notarized"
-    run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R", required, app)
+    run("/usr/bin/codesign", "--verify", "--deep", "--strict", f"-R={required}", app)
     if assess:
         run("/usr/sbin/spctl", "--assess", "--type", "execute", app)
 
@@ -116,7 +116,7 @@ def stage_app(release: Release, requirement: str, staging: Path, report_download
         if dmg.stat().st_size != release.size:
             raise ValueError("Incomplete update download")
         report_download(None)
-        run("/usr/bin/codesign", "--verify", "--strict", "-R", requirement, dmg)
+        run("/usr/bin/codesign", "--verify", "--strict", f"-R={requirement}", dmg)
         mount = Path(tmp) / "mount"
         mount.mkdir()
         run("/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, dmg)

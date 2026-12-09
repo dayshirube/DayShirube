@@ -35,6 +35,15 @@ class MacUpdateTest(unittest.TestCase):
         self.assertIsNone(mac_update.release_from_payload({**payload, "prerelease": True}, "1.7.3"))
         self.assertIsNone(mac_update.release_from_payload({**payload, "tag_name": "../v1.8.0"}, "1.7.3"))
 
+    def test_app_requirement_is_inline_and_includes_notarization(self):
+        with patch.object(mac_update, "run") as runner:
+            mac_update.verify_app(self.app, "trusted signature", assess=True)
+        expected = f'-R=trusted signature and identifier "{mac_update.BUNDLE_ID}" and notarized'
+        self.assertEqual(runner.call_args_list[0].args, (
+            "/usr/bin/codesign", "--verify", "--deep", "--strict", expected, self.app,
+        ))
+        self.assertEqual(runner.call_args_list[1].args, ("/usr/sbin/spctl", "--assess", "--type", "execute", self.app))
+
     def test_rejected_dmg_never_mounts(self):
         updater = mac_update.Updater(self.app, self.core, "1.7.3", Mock(), threading.RLock())
         updater.release = self.update
@@ -49,6 +58,7 @@ class MacUpdateTest(unittest.TestCase):
                     f.write(b"st")
                 self.assertEqual(updater.status()["progress"], 100)
             elif args[0].endswith("/codesign"):
+                self.assertIn("-R=trusted signature", args)
                 self.assertEqual(updater.status()["phase"], "verifying")
                 self.assertIsNone(updater.status()["progress"])
                 raise subprocess.CalledProcessError(1, args)
