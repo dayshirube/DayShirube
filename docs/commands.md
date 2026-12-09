@@ -1,6 +1,9 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-09
+> 変更履歴: 2026-12-09 dev-backlog（本体の未コミットの変更を会話ごとにコミット）を追記
+> 変更履歴: 2026-12-09 skill new（チャットで頼まれたスキルを下書きから登録）を追記
+> 変更履歴: 2026-12-09 pack export と、pack add でパックのファイル（ZIP）を取り込む方法を追記
 > 変更履歴: 2026-12-07 公開中の Mac 版・Windows 試験版の導入と初回セットアップを追記
 > 変更履歴: 2026-12-06 Windows・WSL・Linux のテスト通知の送り元を追記
 > 変更履歴: 2026-12-06 Windows インストーラー・終了・アンインストールの手順を追加
@@ -177,6 +180,8 @@ Windows のブラウザで `http://localhost:8765/` を開きます（ブック�
 
 `python3 tools/tasks.py chat-activity` は、DayShirube が同じワークスペースで起動した AI の現在と直近の稼働を JSON で返します。`--at 2026-12-02T19:41:05+09:00` を付けると、指定時刻に稼働が記録された会話を照会できます。時差を省くと PC の現地時刻で解釈します。サーバーが止まったなどで更新が途絶えたときは `status: stale` になります。
 
+`python3 tools/tasks.py dev-backlog` は、DayShirube 本体に溜まった未コミットの変更を、最後に直した会話（Claude Code の記録と Codex の編集記録）ごとにまとめて表示します。`--commit` で会話ごとに1つずつコミットします（ファイル単位。push はしない）。稼働中の会話が直したファイルと、10分以内に書き換わったファイルは作業中として残します。会話の記録が無い変更（シェルで書き換えたものなど）は `--include-unknown` を付けたときだけまとめてコミットします。`--only <会話ID>` で会話を絞れます（`tools/dev_backlog.py`）。
+
 ### ワードローブ
 
 標準パックを入れたワークスペースで `python3 tools/tasks.py wardrobe list` を実行すると、服の購入記録と保存したコーデを読めます。`wardrobe apply` は標準入力に操作と読み込んだ版を受け取り、該当する記録を更新します。[入力項目](../packs/wardrobe/skills/wardrobe/SKILL.md)
@@ -206,6 +211,7 @@ python3 tools/tasks.py pack                 # パック（職種ごとの画面�
 python3 tools/tasks.py pack check <id>      # 作成したパックの定義とアイコンの設定を点検する（px の文字の大きさ・CHANGELOG.md に今の版が無いことは助言で知らせる）
 python3 tools/tasks.py pack sharing <id> [open|personal]  # 自分のパックをもとにした派生を、配ってよいか（open）自分用までか（personal）
 python3 tools/tasks.py pack add <id> --catalog <カタログURL>  # 指定した置き場から写す。着せ替えの派生は必要な元も写す
+python3 tools/tasks.py pack export <id> [--out <場所>]  # パックをファイル1つ（ZIP）に書き出す。pack add <ファイル.zip> で取り込む（docs/packs.md の「ファイルで渡す」）
 python3 tools/tasks.py pack fork <元のid> <新しいid> [名前]  # 元の更新に追従する着せ替え・値の派生を作る。pack on <新しいid> --yes で使う
 python3 tools/tasks.py pack detach <id>     # 今の見た目を保って、着せ替えを元から切り離す
 python3 tools/tasks.py pack fork reading-log my-reading "自分の本棚" --mode code  # 自分用のコード派生を作る。pack on my-reading --yes で切り替える
@@ -228,6 +234,7 @@ python3 tools/tasks.py skill grow <名前>            # Claude Code で改善案
 python3 tools/tasks.py skill adopt <名前> <案ID>    # 表示した改善案を採用
 python3 tools/tasks.py skill dismiss <名前> <案ID>  # 表示した改善案を見送る
 python3 tools/tasks.py skill revert <ID>            # 自動で採用した小さな直しを元に戻す（ID は proposals に出る）
+python3 tools/tasks.py skill new <名前> --from <下書き> [--scope user|workspace|<作業フォルダ>]  # SKILL.md の下書きを新しいスキルとして登録しリンク（既定の置き場所は今のフォルダに合わせる）。proposals には新しいスキルの案も出る
 python3 tools/tasks.py bots                 # AI bot の一覧と、今日動いた回数・次に動く時刻（docs/bots.md）
 python3 tools/tasks.py bots run <id>        # bot を今すぐ1回動かす
 python3 tools/tasks.py bots inbox           # bot の案のうち、まだ決めていないもの
@@ -376,7 +383,7 @@ python3 tools/tasks.py offsite run   # 今すぐ写す
 
 登録済みスマホは、直接接続と Cloud 経由のどちらでも、通常権限でチャットの承認カードに答えられます。PC 版の画面を許可する設定は不要です。
 
-スマホの入口は端末登録前から、本文を読む前に長さと上限を確認します。本文を受け取る期限は通常の操作で30秒、登録済み端末のチャットや添付ファイルなど大きな本文を許す操作で120秒です。
+スマホの入口は端末登録前から、本文を読む前に長さと上限を確認します。本文を受け取る期限は通常の操作で30秒、登録済み端末のチャットや添付ファイルなど大きな本文を許す操作で120秒です。要求の1行目とヘッダーも30秒以内に届かなければ接続を切ります（返事の書き出しには期限を付けません）。
 
 PC の Bridge（serve）の前に、スマホの画面だけを通す入口（`tools/remote.py`）を置きます。入口は、登録した端末の鍵（クッキー）が無いと登録の画面しか出しません。通すのはスマホの画面とその API（大枠とタイトルを指定したタスクの追加・状態の切り替え・次の一手と待っているものの書き換え・新しいメモと読むこと・チャット〈画像の添付・会話の題の変更・承認カードの答えを含む〉・資料の一覧・検索と読むこと〈登録フォルダと AI が作ったファイルだけ。書き換えはしない〉）だけです。設定の「登録した端末」で **PC の画面も許可** した端末には、PC の画面とその API も通します（`/` を開くと PC なら PC の画面、スマホならスマホの画面。クラウドの入口からは `<入口>/index.html`）。その場合も、秘密の保管庫・端末の管理・AI へのログイン・PC でアプリを開く操作・画面のターミナル・Web の取り寄せ・ランチャーの書き換え・PC の電源などの設定（`remote.py` の `FULL_DENY`・`FULL_DENY_POST`）は通しません。外から始める Claude Code の会話は「編集と tasks.py だけ」（`acceptEdits` と既存の許可リスト）で動きます。Claude Code が確認を求めたコマンド・編集は、［許可］を押すと PC でその1回だけ実行されます。`auto` の分類器や明示的な拒否ルールが拒否を確定した操作は、Claude Code が問い合わせを渡さないためカードの対象外です。外から始める Codex は作業フォルダとワークスペースへの書き込みを許可します。Codex がほかの場所への書き込みなどで許可を求めると、登録済み端末の承認カードから1回の操作を許可できます。
 

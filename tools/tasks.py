@@ -19,6 +19,7 @@
   python3 tools/tasks.py sync                   各フォルダに TASKS.md（タスクの自動生成ビュー）を書き出す
   python3 tools/tasks.py serve [port]           Webアプリを編集モードで開くローカルサーバー（既定 8765）
   python3 tools/tasks.py chat-activity [--at ISO日時]   画面が起動したAIの稼働状況・直近の稼働時刻を読み出す（JSON）
+  python3 tools/tasks.py dev-backlog [--commit]   本体に溜まった未コミットの変更を、直した会話ごとにまとめる（--commit で会話ごとにコミット。tools/dev_backlog.py）
   python3 tools/tasks.py set-status <ID> <status> [メモ]   タスクの状態を変える（log にも追記）
   python3 tools/tasks.py capacity [YYYY-MM-DD]  負荷（期限までの見積合計と空き時間）を表示
   python3 tools/tasks.py report [YYYY-MM-DD]    次の会議で報告すること（報告先ごとの文面）を表示
@@ -188,6 +189,11 @@ def main(argv):
         return check()
     elif cmd == "chat-activity":
         return chat_activity.cli(GEN, argv[2:])
+    elif cmd == "dev-backlog":
+        import dev_backlog
+        running = lambda: {r[k] for r in chat_activity.query(GEN)["active"] if Path(r["cwd"]).resolve() == APP.resolve()
+                           for k in ("session", "native_session") if r.get(k)}
+        return dev_backlog.cli(APP, lambda: dev_backlog.sessions(CHAT_LOGS, claude_sessions_all, _chat_session_rows()), running, argv[2:])
     elif cmd == "drift":
         # 引数なし: 今日（終わった枠は除く）以降の時間割 / 日付を渡す: その日の時間割を全部
         if arg:
@@ -463,9 +469,20 @@ def main(argv):
         elif sub == "publish":
             import pack_publish
             return pack_publish.cli(ROOT, argv[3:])
+        elif sub == "export":   # ファイル1つ（ZIP）に書き出す（tools/pack_bundle.py）
+            import pack_bundle
+            return pack_bundle.cli(ROOT, argv[3:])
         elif sub == "add" and len(argv) > 3:
             import pack_catalog
             src = argv[3]
+            if src.lower().endswith(".zip") and Path(src).expanduser().is_file():   # 書き出したパックのファイル
+                import pack_bundle
+                p = pack_bundle.import_file(ROOT, src)
+                print(f"写しました（まだ入れていません）: {packs.local_root(ROOT) / p['id']}\n\n{packs.describe(p)}\n\n"
+                      f"中身を確かめてから、tasks.py pack on {p['id']} --yes で入れてください。")
+                build_app()
+                backup(f"パックをファイルから追加: {p['id']}")
+                return 0
             catalog = argv[5] if len(argv) == 6 and argv[4] == "--catalog" else ""
             if len(argv) != 4 and not catalog:
                 raise ValueError("tasks.py pack add <id> [--catalog <配布元>]")
