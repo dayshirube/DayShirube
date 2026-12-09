@@ -36,7 +36,8 @@ const openBotRequestChat = (session) => openChatSession(session, true);
 const CHAT_BOT_REQUESTS = { bySession: new Map(), refresh: new Set(), key: "", timer: null, loading: false, revision: 0 };
 
 function waitingForChild(r) {
-  return r.direction === "chat-to-chat" && !r.target_chat && !r.child_session && ["queued", "running"].includes(r.state);
+  return r.direction === "chat-to-chat" && !r.target_chat && ["queued", "running"].includes(r.state)
+    && (!r.child_session || chatSess(r.child_session)?.parent !== r.session);
 }
 
 function chatPendingChildren(session, rows = CHAT_BOT_REQUESTS.bySession.get(session) || []) {
@@ -134,6 +135,7 @@ function chatBotRequestCards(rows, session) {
           ${link}
           ${retry && !incoming ? `<button type="button" class="btn sm" data-chat-retry-bot="${esc(r.id)}">${tr("再試行")}</button>` : ""}
           ${canDraft && !incoming ? `<button type="button" class="btn sm" data-chat-draft-bot="${esc(r.id)}">${tr("結果を入力欄に入れる")}</button>` : ""}
+          <button type="button" class="btn sm" data-chat-collapse-request>${tr("閉じる")}</button>
         </div></div></details>`;
     }).join("");
     return group.length > 1 ? requestGroupCard(group, body) : body;
@@ -193,10 +195,13 @@ async function pollChatBotRequests() {
       const phase = (r) => r.target_chat === session ? r.state : (r.batch_state || r.continuation);
       const previous = new Map((state.bySession.get(session) || []).map((r) => [r.id, r]));
       updateList ||= rows.some((r) => {
+        const prior = previous.get(r.id);
         if (r.state === "running" && (r.child_session || r.target_chat)) {
-          return !runOfSid(r.child_session || r.target_chat) || (r.child_session && chatSess(r.child_session)?.parent !== session);
+          return !runOfSid(r.child_session || r.target_chat) || waitingForChild(r);
         }
-        return r.child_session && previous.has(r.id) && previous.get(r.id).child_session !== r.child_session;
+        // A short request can already be finished when this tab first sees it.
+        return r.child_session && prior?.child_session !== r.child_session
+          && chatSess(r.child_session)?.parent !== session;
       });
       paintChatBotRequests(session, rows);
       pending ||= rows.some((r) => ["queued", "running"].includes(r.state) || ["ready", "running"].includes(phase(r)));
@@ -248,10 +253,14 @@ async function postChatBotRequest(session, body) {
 
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !chatVisible()) return;
-  const button = event.target.closest("[data-chat-ask-bot],[data-chat-retry-bot],[data-chat-draft-bot],[data-chat-open-request-link]");
+  const button = event.target.closest("[data-chat-ask-bot],[data-chat-retry-bot],[data-chat-draft-bot],[data-chat-open-request-link],[data-chat-collapse-request]");
   if (!button || !CH.cur) return;
   const pane = CH.panes[CH.ap];
-  if (button.dataset.chatOpenRequestLink) {
+  if (button.hasAttribute("data-chat-collapse-request")) {
+    const details = button.closest("details");
+    details.open = false;
+    details.firstElementChild.focus();
+  } else if (button.dataset.chatOpenRequestLink) {
     openBotRequestChat(button.dataset.chatOpenRequestLink).catch((err) => toast(tr(err.message), "err"));
   } else if (button.hasAttribute("data-chat-ask-bot")) {
     openDelegateDialog({ session: pane.cur }).catch((err) => toast(tr(err.message), "err"));

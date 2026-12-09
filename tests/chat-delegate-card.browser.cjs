@@ -19,6 +19,7 @@ const launchChromium = require('./browser-launch.cjs');
     const sent = [];
     let rows = [];
     const child = { id: 'child', cwd: '/example/DayShirube', agent: 'codex', title: '毎日のトレンドの画面案を作る', parent: sid, updated: '2026-12-01T10:04:00' };
+    const quickChild = { ...child, id: 'quick-child', title: '短い依頼' };
     const events = [];
     let finished = false;
     const agents = [
@@ -53,7 +54,8 @@ const launchChromium = require('./browser-launch.cjs');
         { role: 'assistant', text: '見出しを一覧できる画面案を Codex に頼みます。\n\n```delegate\nto: codex\n毎日のトレンドの画面案を1枚作り、/tmp/pack/shot.png に保存してください。\n```' },
       ] } : {
         running: rows[0]?.state === 'running' ? [{ session: child.id, job: 'child-job', agent: 'codex', continuation_history: 1 }] : [],
-        sessions: [...[1, 2, 3].map(i => ({ id: 'other' + i, cwd: '/example/DayShirube', agent: 'claude', title: ['今週のタスク整理', '会議メモをまとめる', '新しい画面の相談'][i - 1] })),
+        sessions: [...(rows.some(r => r.child_session === quickChild.id) ? [quickChild] : []),
+                   ...[1, 2, 3].map(i => ({ id: 'other' + i, cwd: '/example/DayShirube', agent: 'claude', title: ['今週のタスク整理', '会議メモをまとめる', '新しい画面の相談'][i - 1] })),
                    ...(rows[0]?.child_session ? [child] : []),
                    { id: sid, cwd: '/example/DayShirube', agent: 'claude', title: '毎日のトレンドを朝にチェックする', updated: '2026-12-01T10:00:00' }],
         agents, cli: true,
@@ -108,6 +110,11 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await panel.evaluate(el => el.open), true);
     assert.equal(await input.inputValue(), 'あとで送る文章');
     assert.equal(await summary.evaluate(el => getComputedStyle(el).listStyleType), 'none');
+    await panel.getByRole('button', { name: '閉じる', exact: true }).click();
+    assert.equal(await panel.evaluate(el => el.open), false);
+    assert.equal(await summary.evaluate(el => el === document.activeElement), true);
+    await summary.press('Enter');
+    assert.equal(await panel.evaluate(el => el.open), true);
     await summary.press('Enter');
     assert.equal(await panel.evaluate(el => el.open), false);
     events.push({ k: 'text', id: 'step', text: '画面案の見出しと配色を確認しています。' });
@@ -143,6 +150,12 @@ const launchChromium = require('./browser-launch.cjs');
     rows = rows.map(r => ({ ...r, state: 'done', batch_state: 'done', result: '作りました' }));
     await page.locator('.chat-bot-request').waitFor({ state: 'detached', timeout: 15000 });
     await page.getByRole('button', { name: '依頼しました' }).waitFor();
+    // A request from another window can finish before this window first polls it.
+    rows = [...rows, { id: 'r2', state: 'done', direction: 'chat-to-chat', session: sid,
+                      child_session: quickChild.id, title: quickChild.title, message: '短い依頼です',
+                      continuation: 'manual', result: '完了しました' }];
+    await page.locator('.chat-bot-request').getByText(quickChild.title, { exact: true }).waitFor();
+    await page.locator('.chat-child[data-chat-open="quick-child"]').waitFor();
     assert.deepEqual(errors, []);
     console.log('ok chat-delegate-card');
   } finally {
