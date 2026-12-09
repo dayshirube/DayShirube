@@ -20,6 +20,8 @@ import json
 import os
 from pathlib import Path
 
+INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
+
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CLAUDE_MODELS = (("sonnet", "Sonnet"), ("opus", "Opus"), ("haiku", "Haiku（速い）"), ("fable", "Fable"))
 
@@ -178,7 +180,7 @@ class Codex(Agent):
                 events = []
                 code = it.get("exit_code")
                 if code not in (None, 0):
-                    interrupted = code in (-15, -2, 130, 143)
+                    interrupted = code in INTERRUPTED_EXIT_CODES
                     fallback = "コマンドが中断されました" if interrupted else "コマンドの実行に失敗しました"
                     output = str(it.get("aggregated_output") or "")[-300:]
                     events.append({"k": "toolerr", "text": output or fallback, "exit_code": code,
