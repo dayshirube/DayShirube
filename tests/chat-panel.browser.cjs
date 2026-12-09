@@ -178,6 +178,33 @@ const launchChromium = require('./browser-launch.cjs');
     await dock.getByRole('heading', { name: 'Code fixture' }).waitFor();
     assert.deepEqual(await tabs.allInnerTexts(), ['README.md']);
 
+    // A second app: a sidebar screen opens in a tab, as in "arrange screens".
+    await dock.locator('[data-chp-new]').click();
+    const screen = dock.locator('[data-chp-screen]').first();
+    const screenName = (await screen.innerText()).trim();
+    assert.equal(await dock.locator('[data-chp-screen="chat"]').count(), 0);
+    // One button per sidebar item (week / month / long-term are switched inside the screen).
+    assert.equal(await dock.locator('.chp-scr').filter({ hasText: '·' }).count(), 0);
+    assert.equal(await dock.locator('[data-chp-screen="calendar"]').count(), 1);
+    assert.equal(await dock.locator('[data-chp-screen="week"]').count(), 0);
+    await screen.click();
+    const frame = dock.locator('iframe.chp-screen-frame');
+    await frame.waitFor();
+    assert.deepEqual(await tabs.allInnerTexts(), ['README.md', screenName]);
+    await page.waitForFunction(() => {
+      const doc = document.querySelector('#drawer .chp-screen-frame')?.contentDocument;
+      return doc?.documentElement.hasAttribute('data-column-frame') && doc.querySelector('#view')?.children.length > 0;
+    });
+    const box = await frame.boundingBox();
+    assert.ok(box.height > 400, 'the screen fills the right column');
+    // The tab already shows the name and ×, so no second title bar.
+    assert.equal(await dock.locator('.chp-view[data-chp="screen"] > .mdoc-bar').isVisible(), false);
+    const tabBottom = (await dock.locator('.chp-tabs').boundingBox()).y + 46;
+    assert.ok(box.y - tabBottom < 4, 'the screen starts right under the tabs');
+    if (shots) await page.screenshot({ path: shots + '/chat-panel-screen.png' });
+    await tabs.first().locator('[data-chp-tab]').click();
+    await dock.getByRole('heading', { name: 'Code fixture' }).waitFor();
+
     assert.deepEqual(errors, []);
     console.log('Chat panel: home, search, folder, tabs, changes, toggle and conversation isolation passed');
   } finally {

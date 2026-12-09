@@ -40,7 +40,9 @@
 .chp-card b { font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
 .chp-card small { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); line-height: 1.4; overflow-wrap: anywhere; }
 .chp-folder { padding-top: 4px; }
-.chp-folder .chat-doc-head { top: 92px; margin: 0 0 4px; border-radius: 10px; background: var(--surface-2); border: 0; }
+/* タブの名前と × と同じことしか出さない帯（新しいタブ・フォルダ・画面）は、タブがあるときは出さない */
+.drawer.chp .chp-view:is([data-chp="home"], [data-chp="folder"], [data-chp="screen"]) > .mdoc-bar { display: none; }
+.chp-folder .chat-doc-head { top: 46px; margin: 0 0 4px; border-radius: 10px; background: var(--surface-2); border: 0; }
 
 /* 変更（ai-edits.js）を右の列で: 一覧を上、差分を下に */
 .drawer.dock .code-wide .code-split { grid-template-columns: minmax(0, 1fr); }
@@ -71,3 +73,14 @@
 .chp-reader img { max-width: 100%; height: auto; border-radius: 8px; }
 .chp-reader table { display: block; overflow-x: auto; }
 .chp-reader pre { overflow-x: auto; }
+
+/* 画面（2つ目のアプリ）: サイドバーの画面をタブで開く */
+.chp-screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.chp-scr { display: flex; align-items: center; gap: 8px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13px * var(--fs, 1)); text-align: left; cursor: pointer; }
+.chp-scr:hover { border-color: var(--accent); background: var(--accent-soft); }
+.chp-scr svg { flex: none; width: 16px; height: 16px; stroke: var(--ink-2, var(--ink)); stroke-width: 1.8; fill: none; }
+.chp-scr span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer.dock:has(.chp-view[data-chp="screen"]) { overflow: hidden; }
+.drawer.dock:has(.chp-view[data-chp="screen"]) #drawerBody { height: 100%; }
+.chp-view[data-chp="screen"] { display: flex; flex-direction: column; height: 100%; }
+.chp-screen-frame { flex: 1; min-height: 0; width: calc(100% + 36px); margin: 0 -18px; border: 0; background: transparent; }

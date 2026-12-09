@@ -145,11 +145,12 @@ function columnScreens() {
   return $$("#nav a[data-route]:not([hidden])").flatMap((link) => {
     const group = link.dataset.route;
     const title = $("span", link)?.textContent?.trim() || group;
+    const icon = $("svg", link)?.outerHTML || "";
     const children = NAV_SUBS[group]?.filter(([name]) => Object.hasOwn(VIEWS, name) && !off.has(name) && subShown(name));
     if (children?.length) return children.map(([name, label]) => ({
-      route: name, title: children.length === 1 ? title : `${title} · ${tr(label)}`,
+      route: name, title: children.length === 1 ? title : `${title} · ${tr(label)}`, icon, group, name: title,
     }));
-    return Object.hasOwn(VIEWS, group) ? [{ route: group, title }] : [];
+    return Object.hasOwn(VIEWS, group) ? [{ route: group, title, icon, group, name: title }] : [];
   });
 }
 
@@ -252,14 +253,17 @@ function restoreScreenColumns() {
   setScreenColumns(COLUMN_LAYOUT.count, { restore: true });
 }
 
+// 画面を並べた列と、チャットの右パネルで開いた画面（chat-panel.js）
+const columnFrames = () => [...$$(".screen-column iframe", COLUMN_GRID), ...$$("#drawer .chp-screen-frame")];
 function columnFrameFor(source) {
-  return $$(".screen-column iframe", COLUMN_GRID).find((frame) => frame.contentWindow === source);
+  return columnFrames().find((frame) => frame.contentWindow === source);
 }
 
 function columnReportRoute(source, name) {
   const frame = columnFrameFor(source);
   if (!frame || !Object.hasOwn(VIEWS, name)) return;
   frame.dataset.route = name;
+  if (!frame.dataset.columnIndex) return;   // 右パネルの画面は列の記憶に入れない
   rememberColumnRoute(Number(frame.dataset.columnIndex), name);
   syncColumnSelectors();
 }
@@ -273,7 +277,7 @@ function receiveScreenColumnData(data) {
 function shareScreenColumnData(source, data) {
   if (source !== window && !columnFrameFor(source)) return;
   if (source !== window) receiveScreenColumnData(data);
-  for (const frame of $$(".screen-column iframe", COLUMN_GRID)) {
+  for (const frame of columnFrames()) {
     if (frame.contentWindow === source) continue;
     try { frame.contentWindow.receiveScreenColumnData?.(data); }
     catch (error) {
