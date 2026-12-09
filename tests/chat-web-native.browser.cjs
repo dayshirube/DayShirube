@@ -113,8 +113,21 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(saved[0].text.includes('https://example.org/c') && saved[0].text.includes('> line one\n> line two'));
     // Tab favicon replaces the globe once the app reports the icon address
     const wid3 = await view.getAttribute('data-wid');
-    await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/new', title: 'N', canBack: false, canForward: false, loading: false, icon: 'https://example.org/favicon.ico' }), wid3);
-    await page.waitForFunction(id => document.querySelector(`#drawer .chp-tab > button[data-chp-tab="web:${id}"] img.chp-ico`), wid3);
+    await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/new', title: 'N', canBack: false, canForward: false, loading: false, icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC' }), wid3);
+    try { await page.waitForFunction(id => document.querySelector(`#drawer .chp-tab > button[data-chp-tab="web:${id}"] img.chp-ico`), wid3); } catch (e) { console.log('DBG', wid3, await page.evaluate(() => document.querySelector('.chp-tabs')?.innerHTML.slice(0, 900))); throw e; }
+
+    // The draft already typed is kept when the page is given to the AI
+    await page.evaluate(() => { const b = document.querySelector('.chat-main.on .chat-input') || document.querySelector('.chat-input'); b.value = 'my note'; });
+    await page.evaluate(() => DayShirubeHost.webExtract({ title: 'T', url: 'https://example.org/y', selection: '', text: 'More body' }));
+    const kept = await page.evaluate(() => (document.querySelector('.chat-main.on .chat-input') || document.querySelector('.chat-input')).value);
+    assert.ok(kept.startsWith('my note') && kept.includes('More body'));
+    // The bar is not pushed down (the overlay starts right under it)
+    assert.equal(await page.evaluate(() => Math.round(document.querySelector('.chp-webbar').getBoundingClientRect().top - document.querySelector('.chp-tabs').getBoundingClientRect().bottom)), 0);
+    // A tooltip over the overlay area asks the app to cut a hole
+    await page.evaluate(() => { const t = document.getElementById('tooltip'), r = document.querySelector('.chp-webbar').getBoundingClientRect(); t.style.cssText = `position:fixed;left:${r.left + 20}px;top:${r.bottom + 4}px;width:120px;height:30px`; t.classList.add('show'); if (t.showPopover && !t.matches(':popover-open')) t.showPopover(); });
+    await page.waitForFunction(() => window.__ds.filter(m => m.op === 'show').pop()?.cut);
+    await page.evaluate(() => { const t = document.getElementById('tooltip'); t.classList.remove('show'); if (t.hidePopover && t.matches(':popover-open')) t.hidePopover(); });
+    await page.waitForFunction(() => !window.__ds.filter(m => m.op === 'show').pop()?.cut);
 
     // Closing hides the overlay
     await view.locator('[data-doc-close]').click();

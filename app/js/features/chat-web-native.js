@@ -34,21 +34,19 @@ if (WEB_NATIVE) {
     },
   };
 
-  // Tab favicon: the app tells the page's icon address; the tab strip shows it in place of the globe
+  // Tab favicon: the app tells the page's icon address; the tab strip shows it in place of the globe.
+  // The strip is rebuilt often, so a MutationObserver puts the icons back (an icon that fails to load is given up on).
   const tabIcons = () => {
     for (const b of drawer.querySelectorAll(".chp-tab > button[data-chp-tab^='web:']")) {
       const W = WEBS.get(b.dataset.chpTab.slice(4)), svg = b.querySelector(":scope > svg");
-      if (!W?.icon || !svg) continue;
+      if (!W?.icon || W.iconBad === W.icon || !svg) continue;
       const img = document.createElement("img");
       img.className = "chp-ico"; img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = W.icon;
-      img.onerror = () => img.replaceWith(svg);
+      img.onerror = () => { W.iconBad = W.icon; img.replaceWith(svg); };
       svg.replaceWith(img);
     }
   };
-  if (typeof chatPanelSync === "function") {
-    const orig = chatPanelSync;
-    chatPanelSync = function (...a) { const r = orig.apply(this, a); tabIcons(); return r; };
-  }
+  new MutationObserver(tabIcons).observe(drawer, { childList: true, subtree: true });
 
   // Links that open a new window (target=_blank) become a new right-panel tab
   window.DayShirubeHost.webOpen = (href) => {
@@ -63,9 +61,10 @@ if (WEB_NATIVE) {
     const text = (r.selection || r.text || "").trim();
     if (!text) { toast(tr("このページから文章を取り出せませんでした"), "err"); return; }
     const head = tr(r.selection ? "次のページの選んだ部分について" : "次のページを読んで") + "\n" + (r.title || "") + "\n" + r.url + "\n\n";
-    box.value = head + "```\n" + text.replace(/```/g, "'''") + "\n```\n";
+    const block = head + "```\n" + text.replace(/```/g, "'''") + "\n```\n", had = box.value.trim();
+    box.value = had ? had + "\n\n" + block : block;   // keep what was already typed
     box.dispatchEvent(new Event("input", { bubbles: true })); box.focus();
-    box.setSelectionRange(0, 0);
+    box.setSelectionRange(had.length, had.length);
   };
   // Clip to a memo: the selection as a quote (or just the link when nothing is selected), with the source
   async function webClipToMemo(r) {
@@ -155,6 +154,13 @@ if (WEB_NATIVE) {
         const id = v.dataset.wid, url = v.dataset.url;
         const nav = sent[id] !== url; sent[id] = url;   // 画面がアドレスを変えたときだけ読み直す（ページの中の移動は上書きしない）
         msg = { op: "show", id, url, nav, rect };
+        // The tooltip is part of this page, so the app's view would hide it: ask the app to cut a hole where it is
+        const tip = document.getElementById("tooltip");
+        if (tip && tip.classList.contains("show")) {
+          const t = tip.getBoundingClientRect(), x0 = Math.max(t.left - 6, rect.x), y0 = Math.max(t.top - 6, rect.y);
+          const x1 = Math.min(t.right + 6, rect.x + rect.w), y1 = Math.min(t.bottom + 10, rect.y + rect.h);
+          if (x1 > x0 && y1 > y0) msg.cut = { x: Math.round(x0 - rect.x), y: Math.round(y0 - rect.y), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
+        }
       }
     }
     const s = JSON.stringify(msg);
