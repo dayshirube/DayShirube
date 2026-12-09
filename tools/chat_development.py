@@ -4,9 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import subprocess
-import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -23,26 +21,31 @@ GUIDANCE = (
 )
 DIRECT_GUIDANCE = (
     "このチャットは DayShirube 本体で作業し、自分の変更だけをローカルに自動コミットできます。"
-    "変更後に担当ファイルの git diff を見て自分の差分だけだと確認してください。"
+    "変更後に担当ファイルの git diff を確認してください。"
     "コミットできる区切りなら、返事の末尾に独立した1行で「自動コミット: 」に続けて、"
     "担当ファイルのリポジトリ相対パスをキー、git hash-object -- <ファイル> が返したハッシュを値にした JSON を書いてください。"
     "この行は選択肢カードなどの後に置き、コードブロックで囲まないでください。"
-    "削除したファイルの値は null にします。開始前から変更があったファイルや、ほかの変更が混ざったファイルは含めません。"
+    "削除したファイルの値は null にします。開始前から変更があったファイルも含めてかまいません（DayShirube が今回の差分だけをコミットし、前からの変更は残します）。ほかの会話が同時に編集しているファイルは含めません。"
     "Git のコミットを実行したり、次の一手として本人にコミットを尋ねたりする必要はありません。"
     "検証が未完了ならその旨を報告してください。継続して直せる区切りならコミットに含めてかまいません。"
 )
 DIRECT_PREFIX = "自動コミット: "
 
 
-def _git(cwd: Path, *args: str, git_dir: Path | None = None, allowed=(0,), hooks="/dev/null"):
+def _git(cwd: Path, *args: str, git_dir: Path | None = None, allowed=(0,), hooks="/dev/null",
+         data: bytes | None = None, index: Path | None = None):
     # 呼び出し元の Git 環境が、別リポジトリや index を指すことを防ぐ。
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    if index is not None:
+        env["GIT_INDEX_FILE"] = str(index)
     command = ["git", "-C", str(cwd), "--literal-pathspecs", "-c", f"core.hooksPath={hooks}"]
     if git_dir is not None:
         command += [f"--git-dir={git_dir}", f"--work-tree={cwd}"]
-    result = subprocess.run([*command, *args], env=env, text=True, capture_output=True, timeout=60)
+    # data を渡すと入出力をバイト列のまま扱う（改行コードを変えない）。
+    result = subprocess.run([*command, *args], env=env, text=data is None, input=data, capture_output=True, timeout=60)
     if result.returncode not in allowed:
-        raise ValueError(result.stderr.strip() or "Git の処理に失敗しました")
+        error = result.stderr if data is None else result.stderr.decode(errors="replace")
+        raise ValueError(error.strip() or "Git の処理に失敗しました")
     return result
 
 
@@ -86,14 +89,39 @@ def _status(cwd: Path) -> dict[str, str]:
     return {row[3:]: row[:2] for row in output.split("\0") if row}
 
 
-def direct_start(cwd: Path) -> tuple[str, str, set[str]]:
+SNAPSHOT_LIMIT = 5 * 1024 * 1024
+
+
+def direct_start(cwd: Path) -> tuple[str, str, set[str], dict[str, str]]:
+    """開始時のブランチ・コミット・変更中のファイルと、変更中のファイルの中身の控えを返す。"""
+    status = _status(cwd)
+    snapshots = {}
+    for name, code in status.items():
+        path = cwd / name
+        # 未ステージの変更だけのファイルは、終了時に「控え → 今」の差分だけを取り出せる。
+        if code == " M" and path.is_file() and not path.is_symlink() and path.stat().st_size <= SNAPSHOT_LIMIT:
+            snapshots[name] = _git(cwd, "hash-object", "-w", "--", name).stdout.strip()
     return (_git(cwd, "symbolic-ref", "HEAD").stdout.strip(),
-            _git(cwd, "rev-parse", "HEAD").stdout.strip(), set(_status(cwd)))
+            _git(cwd, "rev-parse", "HEAD").stdout.strip(), set(status), snapshots)
 
 
 def _check_git_operation(git_dir: Path) -> None:
     if any((git_dir / name).exists() for name in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-apply", "rebase-merge", "sequencer")):
         raise ValueError("マージや履歴の操作が途中です")
+
+
+def _merge_own_changes(cwd: Path, ours: str, base: str, theirs: str) -> str | None:
+    """HEAD の版（ours）に、開始時の控え（base）から今（theirs）までの差分だけを当てた blob を返す。"""
+    with tempfile.TemporaryDirectory(prefix="dayshirube-merge-") as temp:
+        paths = []
+        for label, digest in (("ours", ours), ("base", base), ("theirs", theirs)):
+            path = Path(temp) / label
+            path.write_bytes(_git(cwd, "cat-file", "blob", digest, data=b"").stdout)
+            paths.append(str(path))
+        merged = _git(cwd, "merge-file", "-p", *paths, data=b"", allowed=range(0, 128))
+    if merged.returncode:
+        return None   # 前からの変更と同じ行（または隣の行）を書き換えた
+    return _git(cwd, "hash-object", "-w", "--no-filters", "--stdin", data=merged.stdout).stdout.decode().strip()
 
 
 def finish_direct(cwd: Path, baseline, events: list[dict], *, stopped: bool, exit_code: int, overlap=()) -> str:
@@ -109,60 +137,74 @@ def finish_direct(cwd: Path, baseline, events: list[dict], *, stopped: bool, exi
                 or not path.parts or "\0" in name or (cwd / path).resolve() != cwd / path
                 or (digest is not None and (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", digest)))):
             raise ValueError("コミット対象のパスまたはハッシュを確認できません")
-    branch, head, dirty = baseline
+    branch, head, dirty, *rest = baseline   # 旧形式（控え無し）の開始状態も受け付ける
+    snapshots = rest[0] if rest else {}
     if _git(cwd, "symbolic-ref", "HEAD").stdout.strip() != branch:
         raise ValueError("作業中にブランチが変わりました")
     committed = _git(cwd, "diff", "--name-only", "-z", head, "HEAD", "--", *files).stdout.split("\0")
     status = _status(cwd)
-    conflicts = [name for name in files if name in dirty or name in committed or name in overlap
-                 or status.get(name, "") not in (" M", " D", "??")]
+
+    def conflict(name):
+        if name in committed or name in overlap:
+            return True
+        if name in dirty:   # 開始前からの変更は、控えがあり未ステージのままなら今回の差分だけを取り出す
+            return name not in snapshots or files[name] is None or status.get(name) != " M"
+        return status.get(name, "") not in (" M", " D", "??")
+
+    conflicts = [name for name in files if conflict(name)]
     if conflicts:
         raise ValueError("会話の開始前からの変更、または並行作業の変更を含むファイルがあります。 " + "、".join(conflicts))
     _check_git_operation(Path(_git(cwd, "rev-parse", "--absolute-git-dir").stdout.strip()))
-    with tempfile.TemporaryDirectory(prefix="dayshirube-commit-") as temp:
-        hooks = Path(temp)
-        manifest = hooks / "files.json"
-        manifest.write_text(json.dumps({"branch": branch, "files": files}), encoding="utf-8")
-        hook = hooks / "pre-commit"
-        helper = " ".join(shlex.quote(str(arg)) for arg in (sys.executable, "-I", "-c", _VERIFY_COMMIT_INDEX, manifest))
-        hook.write_text(f"#!/bin/sh\nexec {helper}\n", encoding="utf-8")
-        hook.chmod(0o700)
-        new = [name for name in files if status.get(name) == "??"]
-        if new:
-            if any(_git(cwd, "hash-object", "--", name).stdout.strip() != files[name] for name in new):
-                raise ValueError("コミット直前に新しいファイルの内容が変わりました")
-            _git(cwd, "add", "-N", "--", *new)
-        result = _git(cwd, "commit", "--only", "-m", "DayShirube: 会話の変更を保存", "--", *files, hooks=hooks)
-    saved = re.search(r"^\[[^\n]+ ([0-9a-f]+)\]", result.stdout, re.MULTILINE)
-    if not saved:
-        raise ValueError("Git のコミット番号を確認できません")
-    return saved[1]
 
-
-# Git が用意した index を確定前に照合する。稼働中に編集された本体のファイルを読み直さない。
-_VERIFY_COMMIT_INDEX = r"""
-import json, subprocess, sys
-from pathlib import Path
-
-manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-if subprocess.check_output(["git", "symbolic-ref", "HEAD"], text=True).strip() != manifest["branch"]:
-    sys.exit("コミット直前にブランチが変わりました")
-files = manifest["files"]
-if files:
-    command = ["git", "--literal-pathspecs", "diff", "--cached", "--name-only", "--no-renames", "-z"]
-    changed = set(subprocess.check_output(command, text=True).split("\0")) - {""}
-    command = ["git", "--literal-pathspecs", "ls-files", "--stage", "-z", "--", *files]
-    blobs = {}
-    for row in subprocess.check_output(command, text=True).split("\0"):
+    current = _git(cwd, "rev-parse", "HEAD").stdout.strip()
+    tracked = {}
+    for row in _git(cwd, "ls-tree", "-z", current, "--", *files).stdout.split("\0"):
         if row:
             info, name = row.split("\t", 1)
-            mode, digest, stage = info.split()
-            if mode not in ("100644", "100755") or stage != "0":
-                sys.exit("自動コミット対象のファイル形式を確認できません")
-            blobs[name] = digest
-    if changed != set(files) or any(blobs.get(name) != digest for name, digest in files.items()):
-        sys.exit("コミット直前に対象のファイルまたは内容が変わりました")
-"""
+            mode, _kind, digest = info.split()
+            tracked[name] = (mode, digest)
+    entries, mixed = [], []
+    for name, digest in files.items():
+        path = cwd / name
+        if digest is None:
+            if path.exists() or path.is_symlink():
+                raise ValueError("コミット直前に対象のファイルまたは内容が変わりました")
+            entries.append(f"0 {'0' * len(current)}\t{name}")
+            continue
+        if path.is_symlink() or not path.is_file() or tracked.get(name, ("100644",))[0] not in ("100644", "100755"):
+            raise ValueError("自動コミット対象のファイル形式を確認できません")
+        # 確かめた中身そのものを Git に書き、その blob をコミットする（あとから変わっても混ざらない）。
+        blob = _git(cwd, "hash-object", "-w", "--", name).stdout.strip()
+        if blob != digest:
+            raise ValueError("コミット直前に対象のファイルまたは内容が変わりました")
+        mode = tracked.get(name, ("100755" if os.name != "nt" and os.access(path, os.X_OK) else "100644",))[0]
+        if name in dirty:
+            blob = _merge_own_changes(cwd, tracked[name][1], snapshots[name], blob)
+            if blob is None:
+                mixed.append(name)
+                continue
+            if blob == tracked[name][1]:
+                continue   # このファイルに今回の変更は無い
+        entries.append(f"{mode} {blob}\t{name}")
+    if mixed:
+        raise ValueError("会話の開始前からの変更と同じ箇所を書き換えたファイルがあります。 " + "、".join(mixed))
+    if not entries:
+        return ""
+    info = ("\0".join(entries) + "\0").encode()
+    with tempfile.TemporaryDirectory(prefix="dayshirube-commit-") as temp:
+        index = Path(temp) / "index"
+        _git(cwd, "read-tree", current, index=index)
+        _git(cwd, "update-index", "-z", "--index-info", data=info, index=index)
+        tree = _git(cwd, "write-tree", index=index).stdout.strip()
+    commit = _git(cwd, "commit-tree", tree, "-p", current, "-m", "DayShirube: 会話の変更を保存").stdout.strip()
+    # 作業中にブランチが進んでいたら書き換えない。
+    _git(cwd, "update-ref", "-m", "DayShirube: 会話の変更を保存", branch, commit, current)
+    try:
+        # 本体の index もコミットした中身に合わせる。ほかのファイルと前からの変更は未ステージのまま残る。
+        _git(cwd, "update-index", "-z", "--index-info", data=info)
+    except ValueError as exc:
+        raise ValueError(f"{commit[:7]} にコミットしましたが index を更新できませんでした（git status で確認してください）: {exc}") from exc
+    return _git(cwd, "rev-parse", "--short", commit).stdout.strip()
 
 
 def finish(source: Path, cwd: Path, events: list[dict], *, stopped: bool, exit_code: int) -> str:

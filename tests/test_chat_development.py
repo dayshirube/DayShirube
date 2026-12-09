@@ -157,6 +157,46 @@ class ChatDevelopmentTest(unittest.TestCase):
         self.assertEqual(git(self.source, "rev-parse", "HEAD"), head)
         self.assertEqual(path.read_text(), "changed later")
 
+    def _mixed_fixture(self):
+        path = self.source / "mixed.txt"
+        lines = [f"line {i}" for i in range(1, 11)]
+        path.write_text("\n".join(lines) + "\n")
+        git(self.source, "add", path.name)
+        git(self.source, "commit", "--only", "-qm", "add mixed fixture", "--", path.name)
+        lines[0] = "earlier change"   # 会話の開始前からある未コミットの変更
+        path.write_text("\n".join(lines) + "\n")
+        return path, lines, chat_development.direct_start(self.source)
+
+    def _finish(self, baseline, path):
+        digest = git(self.source, "hash-object", path.name)
+        events = [{"k": "text", "text": chat_development.DIRECT_PREFIX + json.dumps({path.name: digest})},
+                  {"k": "done", "ok": True}]
+        return chat_development.finish_direct(self.source, baseline, events, stopped=False, exit_code=0)
+
+    def test_direct_commit_takes_only_this_turns_lines_from_a_mixed_file(self):
+        path, lines, baseline = self._mixed_fixture()
+        lines[8] = "this turn"
+        path.write_text("\n".join(lines) + "\n")
+        commit = self._finish(baseline, path)
+        self.assertEqual(git(self.source, "rev-parse", "--short", "HEAD"), commit)
+        committed = git(self.source, "show", "HEAD:mixed.txt").splitlines()
+        self.assertEqual((committed[0], committed[8]), ("line 1", "this turn"))
+        self.assertEqual(path.read_text().splitlines()[:1], ["earlier change"])
+        self.assertEqual(git(self.source, "status", "--porcelain", "--", path.name), "M mixed.txt")
+        self.assertIn("+earlier change", git(self.source, "diff", "--", path.name))
+        self.assertNotIn("this turn", git(self.source, "diff", "--", path.name))
+        self.assertEqual(git(self.source, "show", ":tracked.txt"), "another conversation")
+
+    def test_direct_commit_holds_a_mixed_file_when_the_same_lines_changed(self):
+        path, lines, baseline = self._mixed_fixture()
+        head = git(self.source, "rev-parse", "HEAD")
+        lines[0] = "rewritten by this turn"
+        path.write_text("\n".join(lines) + "\n")
+        with self.assertRaisesRegex(ValueError, "同じ箇所"):
+            self._finish(baseline, path)
+        self.assertEqual(git(self.source, "rev-parse", "HEAD"), head)
+        self.assertEqual(path.read_text().splitlines()[0], "rewritten by this turn")
+
 
 if __name__ == "__main__":
     unittest.main()
