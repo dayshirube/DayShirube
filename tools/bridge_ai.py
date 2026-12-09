@@ -151,7 +151,7 @@ def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | No
         err = p.stderr.read()
     p.wait()
     if p.returncode and not said:
-        emit({"k": "done", "ok": False, "text": (err or "")[-500:] or f"終了コード {p.returncode}"})
+        emit({"k": "done", "ok": False, "text": (err or "")[-500:], "exit_code": p.returncode})
     s["history"].append({"role": "assistant", "text": "\n\n".join(said)})
 
 
