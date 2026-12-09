@@ -20,6 +20,14 @@ const CW_VARS = ["--page", "--surface", "--surface-2", "--ink", "--ink-2", "--in
   "--good", "--warning", "--serious", "--critical", "--critical-soft", "--r-sm", "--r", "--r-lg", "--font", "--shadow-sm", "--shadow"];
 const CW_DRAFT_MAX = 500;
 
+// AI がバッククォート1つで部品を書いたとき（`compare … ` のように開いて閉じた）も部品にする。
+// 行頭の `種類（compare・timeline・stats・map）で始まり、JSON の後に ` で閉じたものだけを ``` に直す。本物のコードの中は触らない
+const CW_LOOSE = /^`(compare|timeline|stats|map)[ \t]*\n?[ \t]*(\{[\s\S]*?\}|\[[\s\S]*?\])[ \t]*\n?[ \t]*`[ \t]*$/gm;
+function cwLooseFence(text) {
+  if (!text || !text.includes("`")) return text || "";
+  return text.split(/(^```[^\n]*\n[\s\S]*?(?:^```[ \t]*$|(?![\s\S])))/m).map((part, i) => i % 2 ? part
+    : part.replace(CW_LOOSE, (all, kind, json) => { try { JSON.parse(json); } catch { return all; } return "```" + kind + "\n" + json + "\n```"; })).join("");
+}
 function cwParse(src) {
   let d;
   try { d = JSON.parse(src); } catch { throw new Error(tr("JSON を読めません")); }

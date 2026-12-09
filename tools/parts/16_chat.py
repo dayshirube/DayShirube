@@ -10,7 +10,7 @@ import chat_media
 import chat_quota
 import chat_subagents
 import codex_chat
-from agents import CLAUDE_EFFORTS, CLAUDE_MODELS
+from agents import CLAUDE_EFFORTS, CLAUDE_MODELS, INTERRUPTED_EXIT_CODES
 
 # ---------- チャット（画面から Claude Code の CLI を動かす。サブスクのログインで動くので API の従量課金は使わない） ----------
 CHAT_SESSIONS = DATA / "chat_sessions.json"   # 生成物（.gitignore）。画面のチャットの一覧
@@ -62,7 +62,8 @@ CHAT_CHOICES = ("本人に選んでもらう質問は、返事の最後に ```ch
                 "画面で決めた条件を返してもらうときは、ボタンの onclick で DayShirube.draft('この条件で…') を呼ぶと、その文が本人の入力欄に入る"
                 "（送るのは本人。500字まで）。"
                 "どれも、使うと分かりやすくなるときだけ使い、1つの返事に2つまで。部品は文章の代わりではなく文章に添えるもので、"
-                "条件・理由・例外は文章や表で書く。本文で書き方に触れるときは `compare` のようにバッククォート1つで囲み、行頭に ``` を書かない。"
+                "条件・理由・例外は文章や表で書く。部品にするときは、行頭にバッククォート3つ（```compare）で開き、JSON の後の行頭の ``` で閉じる（`compare のように1つだと部品にならず、そのまま表示される）。"
+                "部品にせず本文で名前に触れるだけのときは `compare` のようにバッククォート1つで囲む。"
                 "\n\n注意・前提・決定事項など目立たせたい1〜3行は、GitHub と同じ注記（> [!NOTE]・> [!TIP]・> [!IMPORTANT]・> [!WARNING]・> [!CAUTION]）で書くと色付きの枠になる。"
                 "タスクの番号（PROJ-123 の形）とコードの書式のファイルのパス（`docs/a.md:12` のように / を含む）は画面で押せるので、そのまま書く。")
 
@@ -643,8 +644,10 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                 except Exception:
                     pass
             for e in evs:
-                if e["k"] == "toolerr" and e.get("interrupted") and job.get("stopped"):
-                    continue   # 停止したことは返事の末尾で一度だけ知らせる
+                if e["k"] == "toolerr":
+                    e = _chat_exit_notice(e)
+                    if e.get("interrupted") and job.get("stopped"):
+                        continue   # 停止したことは返事の末尾で一度だけ知らせる
                 why = guard.blocked(e) if guard and not job.get("blocked") else None
                 if why:   # 守るファイルに触れた: 返事を止めて知らせる
                     job["blocked"] = why
@@ -731,9 +734,32 @@ def shutil_rm(d: Path) -> None:
     shutil.rmtree(d, ignore_errors=True)
 
 
+def _chat_exit_notice(event: dict) -> dict:
+    raw = event.get("text")
+    detail = raw.strip() if isinstance(raw, str) else ""
+    code = event.get("exit_code")
+    # CLI によっては終了コードが出力の先頭行に付く。後続の診断は画面に残す。
+    first, _, rest = detail.partition("\n")
+    match = re.fullmatch(r"(?:Exit code|Command exited with code|終了コード)[ \t]*:?[ \t]*(-?\d+)", first.strip(), re.I)
+    if match:
+        code, detail = int(match[1]), rest.strip()
+    elif detail or (raw is not None and not isinstance(raw, str)):
+        return event
+    if not code:
+        return event
+    interrupted = code in INTERRUPTED_EXIT_CODES
+    if event["k"] == "toolerr":
+        label = "コマンドが中断されました" if interrupted else "コマンドの実行に失敗しました"
+    else:
+        label = "返事が途中で止まりました" if interrupted else "失敗しました"
+    return {**event, "text": label, "detail": detail, "exit_code": code, "interrupted": interrupted}
+
+
 def _chat_emit_done(job: dict, event: dict) -> None:
     if job.get("stopped"):
         event = {**event, "ok": False, "stopped": True, "text": None}
+    elif not event.get("ok"):
+        event = _chat_exit_notice(event)
     job["events"].append(event)
 
 
@@ -1215,7 +1241,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                     if c.get("is_error"):
                         txt = c.get("content")
                         txt = txt if isinstance(txt, str) else json.dumps(txt, ensure_ascii=False)
-                        emit({"k": "toolerr", "text": txt[:300]})
+                        error = _chat_exit_notice({"k": "toolerr", "text": txt[:300]})
+                        if not (error.get("interrupted") and job.get("stopped")):
+                            emit(error)
                     elif tool_images := _chat_tool_image(c.get("tool_use_id"), c.get("content")):
                         emit({"k": "image", **tool_images})
             elif t == "rate_limit_event":
