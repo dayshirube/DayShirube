@@ -67,7 +67,7 @@ class Prepush(unittest.TestCase):
         self.assertIn("## 1.2.3（2026-12-01）\n- 変更A\n- 前の行\n", (self.d / "CHANGELOG.md").read_text(encoding="utf-8"))
         self.assertFalse((self.d / "changelog.d/2026-12-05-a.md").exists())
         self.assertTrue((self.d / "changelog.d/2026-12-06-wip.md").exists())
-        self.assertIn("変更履歴をまとめる", git(self.d, "log", "-1", "--format=%s"))
+        self.assertIn("Collect changelog entries", git(self.d, "log", "-1", "--format=%s"))
         self.assertEqual(git(self.d, "status", "--porcelain").strip(), "?? changelog.d/2026-12-06-wip.md")
 
     def test_fold_stops_on_bad_format_and_duplicate(self):

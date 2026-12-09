@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """push の前の仕上げと二重チェック（`python3 tools/release.py prepush`）。
 
-1. changelog.d/ の変更履歴を CHANGELOG.md の今の版にまとめ、「変更履歴をまとめる」の1コミットにする
+1. changelog.d/ の変更履歴を CHANGELOG.md の今の版にまとめ、「Collect changelog entries」の1コミットにする
    （コミット済みで書式が正しいものだけ。書きかけの変更・CHANGELOG.md に未コミットの変更があるときは、まとめずに知らせる）
 2. 二重チェック: push に含まれる変更（origin/<ブランチ>..HEAD）に個人の情報が混ざっていないか／構文／単体テスト／未コミットの変更
 3. 通れば「push してよい」、1つでも引っかかれば理由を出して終わる（push はしない）
@@ -97,7 +97,7 @@ def fold() -> tuple[list[str], list[str]]:
     n = release.notes(files=ready)
     paths = ["CHANGELOG.md"] + [rel(f) for f in ready]
     git("add", "-A", "--", *paths)
-    git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "変更履歴をまとめる", "--", *paths)
+    git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Collect changelog entries", "--", *paths)
     notes.append(f"changelog.d/ の {len(ready)} ファイル（{n} 行）を CHANGELOG.md にまとめて、コミットしました")
     return notes, problems
 

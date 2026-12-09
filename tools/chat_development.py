@@ -30,6 +30,7 @@ DIRECT_GUIDANCE = (
     "検証が未完了ならその旨を報告してください。継続して直せる区切りならコミットに含めてかまいません。"
 )
 DIRECT_PREFIX = "自動コミット: "
+COMMIT_MESSAGE = "DayShirube: Save chat changes"
 
 
 def _git(cwd: Path, *args: str, git_dir: Path | None = None, allowed=(0,), hooks="/dev/null",
@@ -196,9 +197,9 @@ def finish_direct(cwd: Path, baseline, events: list[dict], *, stopped: bool, exi
         _git(cwd, "read-tree", current, index=index)
         _git(cwd, "update-index", "-z", "--index-info", data=info, index=index)
         tree = _git(cwd, "write-tree", index=index).stdout.strip()
-    commit = _git(cwd, "commit-tree", tree, "-p", current, "-m", "DayShirube: 会話の変更を保存").stdout.strip()
+    commit = _git(cwd, "commit-tree", tree, "-p", current, "-m", COMMIT_MESSAGE).stdout.strip()
     # 作業中にブランチが進んでいたら書き換えない。
-    _git(cwd, "update-ref", "-m", "DayShirube: 会話の変更を保存", branch, commit, current)
+    _git(cwd, "update-ref", "-m", COMMIT_MESSAGE, branch, commit, current)
     try:
         # 本体の index もコミットした中身に合わせる。ほかのファイルと前からの変更は未ステージのまま残る。
         _git(cwd, "update-index", "-z", "--index-info", data=info)
@@ -230,7 +231,7 @@ def finish(source: Path, cwd: Path, events: list[dict], *, stopped: bool, exit_c
         _git(cwd, "add", "-A", git_dir=git_dir)
         if not staged():
             return ""
-        _git(cwd, "commit", "-m", "DayShirube: 検証済みの会話の変更を保存", git_dir=git_dir)
+        _git(cwd, "commit", "-m", "DayShirube: Save verified chat changes", git_dir=git_dir)
     except (ValueError, OSError, subprocess.SubprocessError):
         _git(cwd, "read-tree", "HEAD", git_dir=git_dir)
         raise

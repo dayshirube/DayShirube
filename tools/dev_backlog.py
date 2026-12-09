@@ -69,12 +69,15 @@ def plan(repo: Path, chats: list[dict], running: set[str], *, now: float | None 
     return {"groups": sorted(groups.values(), key=lambda g: g["end"]), "unknown": unknown, "busy": busy}
 
 
-def commit(repo: Path, files: list[str], title: str) -> str:
-    """files の今の中身をそのまま1つのコミットにする。ほかのファイルとステージ済みの変更はそのまま。"""
+def commit(repo: Path, files: list[str], chat_id: str = "") -> str:
+    """Commit the current contents of `files` as one commit, leaving other files and staged changes alone.
+
+    The message carries only the chat ID: chat titles may hold personal details and the repository is public.
+    """
     git = chat_development._git
     _check(repo)
     git(repo, "add", "-A", "--", *files)
-    git(repo, "commit", "--only", "-m", f"DayShirube: 「{title}」の変更をまとめて保存", "--", *files)
+    git(repo, "commit", "--only", "-m", f"DayShirube: Save leftover changes from chat {chat_id[:8]}" if chat_id else "DayShirube: Save leftover changes without a chat record", "--", *files)
     return git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
 
 
@@ -118,7 +121,7 @@ def cli(repo: Path, chats_fn, running_fn, argv: list[str]) -> int:
     done = []
     for g in chosen:   # 古い会話から順に積む
         try:
-            sha = commit(repo, [f["path"] for f in g["files"]], g["title"])
+            sha = commit(repo, [f["path"] for f in g["files"]], g["id"])
         except ValueError as exc:
             print(f"✗ {g['title']}: {exc}")
             return 1

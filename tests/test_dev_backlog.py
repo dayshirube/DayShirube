@@ -60,9 +60,9 @@ class DevBacklogTest(unittest.TestCase):
 
     def test_commit_takes_only_the_group_files(self):
         group = self.plan()["groups"][0]
-        sha = dev_backlog.commit(self.repo, [f["path"] for f in group["files"]], group["title"])
+        sha = dev_backlog.commit(self.repo, [f["path"] for f in group["files"]], group["id"])
         self.assertEqual(git(self.repo, "rev-parse", "--short", "HEAD"), sha)
-        self.assertIn("「会話1」", git(self.repo, "log", "-1", "--format=%s"))
+        self.assertEqual(git(self.repo, "log", "-1", "--format=%s"), "DayShirube: Save leftover changes from chat one")
         self.assertEqual(git(self.repo, "show", "--name-status", "--format=", "HEAD").splitlines(), ["M\ta.txt", "D\tgone.txt"])
         status = subprocess.check_output(["git", "-C", str(self.repo), "status", "--porcelain"], text=True)
         self.assertIn(" M b.txt", status)
@@ -78,7 +78,7 @@ class DevBacklogTest(unittest.TestCase):
             import os
             os.utime(p, (old, old))
         self.assertEqual(run("--commit", "--only", "tw"), 0)
-        self.assertEqual(git(self.repo, "log", "-1", "--format=%s"), "DayShirube: 「会話2」の変更をまとめて保存")
+        self.assertEqual(git(self.repo, "log", "-1", "--format=%s"), "DayShirube: Save leftover changes from chat two")
         self.assertEqual(run("--commit", "--include-unknown"), 0)
         self.assertEqual(git(self.repo, "status", "--porcelain"), "")
 

@@ -50,7 +50,7 @@ python3 tools/release.py build           # dist/DayShirube-1.1.0.zip（Git で�
 python3 tools/release.py prepush [--no-tests]
 ```
 
-1. `changelog.d/` のうち、コミット済みで変更のないファイルを `CHANGELOG.md` の今の版にまとめ、「変更履歴をまとめる」の1コミットにする。書きかけ（未コミット）のファイルは残す。`CHANGELOG.md` に未コミットの変更がある・書式（「- 」で始まる行）が違う・同じ行が重なるときは、まとめずに止まる。
+1. `changelog.d/` のうち、コミット済みで変更のないファイルを `CHANGELOG.md` の今の版にまとめ、「Collect changelog entries」の1コミットにする。書きかけ（未コミット）のファイルは残す。`CHANGELOG.md` に未コミットの変更がある・書式（「- 」で始まる行）が違う・同じ行が重なるときは、まとめずに止まる。
 2. 二重チェック（push に含まれる `origin/<ブランチ>..HEAD` の追加行が対象）: 個人の情報（`/Users/<名前>/`・`/home/<名前>/`、メールアドレス、この PC の Git のユーザー名・メール・ホームのフォルダ名。例の名前 `<user>`・`user`・`example.com` は通す。値はコードに書かず実行時に取る）／Python と JS の構文（JS は node で確かめる。PATH に無ければ nvm・Homebrew・Windows の標準の場所から探し、見つからなければ JS だけ飛ばして知らせる）／単体テスト（`tests/test_*.py`）／push 先に自分にない変更がないこと。未コミットの変更が残っていれば、push に含まれないことを知らせる。
 3. すべて通ると「→ push してよい」。✗ が1つでもあれば、理由を出して push しない。
 4. git の pre-push フックにはしていない（push の最中にコミットを作ると、押した内容と送られる内容がずれるため）。AI も人も、push の前にこのコマンドを実行する（`CLAUDE.md`）。
