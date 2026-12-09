@@ -24,7 +24,7 @@ import yaml
 import skill_import
 
 CORE = Path(__file__).resolve().parent.parent
-COMMANDS = {"note", "proposals", "grow", "adopt", "dismiss", "revert"}
+COMMANDS = {"note", "proposals", "grow", "adopt", "dismiss", "revert", "new"}
 AUTO_DAYS = 7
 AUTO_MIN_NOTES = 2
 SMALL_ADDED = 15     # 自動で採用する「小さな直し」: 足す行の上限
@@ -171,9 +171,14 @@ def note_command() -> str:
 
 
 def guidance(profile: dict) -> str:
+    import skill_seed
+    seed = (enabled(profile) or skill_seed.enabled(profile)) and (
+        "スキルを使わずに、決まった段取りのある作業を終え、同じ種類の依頼がまた来そうなときは、返事の最後に「この進め方をスキルにしますか」と一言で提案してください（雑談・一度きりの質問では不要）。"
+        "頼まれたら、name と使う場面を書いた description を先頭の YAML に置いた SKILL.md の下書きを一時ファイルに書き、"
+        f"`python3 {quote(str(CORE / 'tools' / 'tasks.py'))} skill new <英小文字の名前> --from <下書きのパス>` で登録してください。")
     if not enabled(profile):
-        return ""
-    return (f"使ったスキルについて実際に確かめた改善案を本人に伝えるときは、DayShirube が管理するスキルなら"
+        return seed or ""
+    return seed + (f"使ったスキルについて実際に確かめた改善案を本人に伝えるときは、DayShirube が管理するスキルなら"
             f"`{note_command()} <スキルのフォルダ名> '<改善案を1文で>' --path '<読んだ SKILL.md の絶対パス>'` で気づきも残してください。"
             "会話の内容は手順に使える形に一般化し、秘密の値や本人が記録しないよう指定した情報は含めないでください。")
 
@@ -195,7 +200,7 @@ PROMPT = """SKILL.md の改善案を作ってください。入力 JSON の skil
 """
 
 
-def _ask_ai(payload: dict) -> str:
+def _ask_ai(payload: dict, prompt: str = PROMPT) -> str:
     import claude_setup
     exe = claude_setup.find_bin()
     if not exe:
@@ -204,7 +209,7 @@ def _ask_ai(payload: dict) -> str:
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", os.defpath)
     cmd = [exe, "-p", "--model", "sonnet", "--output-format", "json", "--max-turns", "1",
            "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--tools", "",
-           "--append-system-prompt", PROMPT]
+           "--append-system-prompt", prompt]
     with tempfile.TemporaryDirectory() as cwd:
         run = subprocess.run(cmd, input=_json_text(payload), capture_output=True, text=True,
                              timeout=180, env=env, cwd=cwd)
@@ -450,8 +455,11 @@ def overview(ws: Path, folders) -> list[dict]:
             p = _read_proposal(file)
             group = groups.setdefault((p["skill"], p["scope"]), {"notes": [], "proposal": None})
             group["proposal"] = {k: p[k] for k in ("id", "summary", "diff", "at")}
-        return [{"name": name, "scope": scope, "available": bool(_skill(ws, folders, name, scope)), **group}
+        rows = [{"name": name, "scope": scope, "available": bool(_skill(ws, folders, name, scope)), **group}
                 for (name, scope), group in sorted(groups.items())]
+    import skill_seed   # 新しいスキルの案（種）も同じ一覧に出す
+    return rows + [{"name": s["name"], "scope": s["scope"], "available": True, "notes": [], "proposal": None,
+                    "seed": {k: s.get(k) for k in ("id", "summary", "examples", "skill", "at")}} for s in skill_seed.overview(ws)]
 
 
 def action(ws: Path, folders, req: dict) -> dict:
@@ -462,6 +470,9 @@ def action(ws: Path, folders, req: dict) -> dict:
         scope = scope_for(ws, folders, name, path=path)
         row = add_note(ws, folders, name, scope, str(req.get("text") or ""))
         return {"name": name, "scope": scope, "duplicate": row.get("duplicate", False)}
+    if act in ("seed_adopt", "seed_dismiss"):
+        import skill_seed
+        return {"done": skill_seed.decide(ws, str(req.get("id") or ""), adopt=act == "seed_adopt")}
     name, scope = _name(str(req.get("name") or "")), str(req.get("scope") or "")
     if act == "grow":
         make(ws, folders, name, scope)
@@ -474,6 +485,9 @@ def action(ws: Path, folders, req: dict) -> dict:
 
 
 def running(ws: Path) -> bool:
+    import skill_seed
+    if skill_seed.running():
+        return True
     with _LOCK:
         return any(root == ws for root, _, _ in _RUNNING)
 
@@ -537,9 +551,11 @@ def loop(ws: Path, folders, profile) -> None:
         try:
             today = dt.date.today()
             prof = profile()
-            if checked != today and enabled(prof):
-                auto(ws, folders(), prof, today=today)
+            import skill_seed
+            if checked != today and (enabled(prof) or skill_seed.enabled(prof)):
                 checked = today
+                auto(ws, folders(), prof, today=today)
+                skill_seed.auto(ws, folders(), prof, today=today)
         except Exception as ex:
             print(f"スキルの改善案の確認に失敗: {ex}", file=sys.stderr)
         time.sleep(60)
@@ -548,7 +564,11 @@ def loop(ws: Path, folders, profile) -> None:
 def main(ws: Path, folders, argv: list[str]) -> int:
     command, *args = argv
     parser = argparse.ArgumentParser(prog=f"tasks.py skill {command}")
-    if command == "revert":
+    if command == "new":
+        parser.add_argument("name")
+        parser.add_argument("--from", dest="draft", required=True, help="SKILL.md の下書きのパス")
+        parser.add_argument("--scope", default="", help="user / workspace / 登録した作業フォルダのパス（既定は今のフォルダに合わせる）")
+    elif command == "revert":
         parser.add_argument("adopted_id", help="proposals の「自動で採用した直し」に出る ID")
     elif command != "proposals":
         parser.add_argument("name")
@@ -565,6 +585,9 @@ def main(ws: Path, folders, argv: list[str]) -> int:
             if not rows:
                 print("記録した気づき・確認待ちの改善案はありません")
             for row in rows:
+                if s := row.get("seed"):
+                    print(f"新しいスキルの案 {row['name']} [{row['scope']}] {s['id']}\n  {s['summary']}")
+                    continue
                 print(f"{row['name']} [{row['scope']}]")
                 for note in row["notes"]:
                     print(f"  {note['text']}")
@@ -576,6 +599,10 @@ def main(ws: Path, folders, argv: list[str]) -> int:
             return 0
         if command == "revert":
             print(revert(ws, folders, opts.adopted_id))
+            return 0
+        if command == "new":
+            import skill_seed
+            print(skill_seed.new(ws, folders, opts.name, Path(opts.draft), Path.cwd(), opts.scope))
             return 0
         name = _name(opts.name)
         scope = opts.scope or scope_for(ws, folders, name, cwd=Path.cwd(), path=getattr(opts, "path", "") or "")
