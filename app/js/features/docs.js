@@ -593,7 +593,7 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
   }
   const skillDoc = path.endsWith("/SKILL.md");
   const bodyText = skillDoc ? j.text.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "") : j.text;
-  const html = DOMPurify.sanitize(marked.parse(bodyText, { gfm: true, breaks: false }), { ADD_ATTR: ["target"] });
+  const html = DOMPurify.sanitize(marked.parse(cwLooseFence(bodyText), { gfm: true, breaks: false }), { ADD_ATTR: ["target"] });
   openDrawer(shell(`<div class="mdoc-meta sub">${tr("更新 {0}", { 0: esc(j.mtime) })}</div><article class="md-body">${html}</article>`), true);
   drawer.scrollTop = 0;
   DOCS.cur = { path, text: j.text, editable: j.editable !== false };
