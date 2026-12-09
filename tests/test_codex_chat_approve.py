@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import agents
 import chat_approve
 import codex_accounts
 import codex_connection
@@ -208,10 +209,24 @@ class CodexChatApprove(unittest.TestCase):
         job = tasks.chat_start("編集して", None, None, "safe", title="反映", agent="codex")
         card = self.approve(job)
         tasks.chat_stop(job)
-        self.wait(job, lambda r: r["done"])
+        events = self.wait(job, lambda r: r["done"])
+        self.assertTrue(next(e for e in events if e["k"] == "done")["stopped"])
         with self.assertRaises(ValueError):
             tasks.chat_approve_answer(job, card["id"], True)
         self.assertFalse((self.root / "terms.md").exists())
+
+    def test_command_exit_reports_interruption_or_failure(self):
+        agent = agents.Codex()
+        for code, output, expected in (
+            (143, "", "コマンドが中断されました"),
+            (1, "", "コマンドの実行に失敗しました"),
+            (1, "file not found", "file not found"),
+        ):
+            with self.subTest(code=code, output=output):
+                events = agent.parse({"type": "item.completed", "item": {
+                    "type": "command_execution", "exit_code": code, "aggregated_output": output,
+                }}, {})
+                self.assertEqual(events[0]["text"], expected)
 
     def test_unattended_does_not_wait_for_approval(self):
         job = tasks.chat_start("編集して", None, None, "safe", title="反映", agent="codex", ask=False)

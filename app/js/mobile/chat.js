@@ -350,12 +350,13 @@ async function poll() {
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop(); else if (m) m.live = false;
         M.msgs.push({ role: "image", paths: e.paths });
       }
-      else if (e.k === "toolerr") M.msgs.push({ role: "err", text: e.text });
+      else if (e.k === "toolerr") M.msgs.push({ role: "err", text: e.exit_code != null && e.text ? tr(e.text) : e.text });
       else if (e.k === "approve" || e.k === "approved") mchatApproveEvent(e);   // 承認カード（chat-approve.js）
       else if (e.k === "done") {
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop();
         M.msgs.forEach((x) => (x.live = false));
-        if (e.ok === false) M.msgs.push({ role: "err", text: e.text || tr("失敗しました") });
+        if (e.stopped) M.msgs.push({ role: "meta", text: tr("返事を中断しました") });
+        else if (e.ok === false) M.msgs.push({ role: "err", text: e.text || tr("失敗しました") });
         if (e.ms) M.msgs.push({ role: "meta", text: tr("{0}秒", { 0: Math.round(e.ms / 1000) }) });
       }
     }

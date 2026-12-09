@@ -176,8 +176,13 @@ class Codex(Agent):
                 return [{"k": "text", "id": it.get("id"), "text": it.get("text") or ""}]
             if k == "command_execution":
                 events = []
-                if it.get("exit_code") not in (None, 0):
-                    events.append({"k": "toolerr", "text": str(it.get("aggregated_output") or "")[-300:] or f"終了コード {it.get('exit_code')}"})
+                code = it.get("exit_code")
+                if code not in (None, 0):
+                    interrupted = code in (-15, -2, 130, 143)
+                    fallback = "コマンドが中断されました" if interrupted else "コマンドの実行に失敗しました"
+                    output = str(it.get("aggregated_output") or "")[-300:]
+                    events.append({"k": "toolerr", "text": output or fallback, "exit_code": code,
+                                   "interrupted": interrupted})
                 return [*events, {"k": "phase", "s": "after"}]
             if k == "file_change":   # 1ファイルごとに1行。パスを付けると、画面が「この返事で作った・直した資料」のカードにまとめる
                 if st.get("watch"):   # 差分は codex_edits.Watch が作る（チャットの reader が呼ぶ）

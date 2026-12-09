@@ -643,6 +643,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                 except Exception:
                     pass
             for e in evs:
+                if e["k"] == "toolerr" and e.get("interrupted") and job.get("stopped"):
+                    continue   # 停止したことは返事の末尾で一度だけ知らせる
                 why = guard.blocked(e) if guard and not job.get("blocked") else None
                 if why:   # 守るファイルに触れた: 返事を止めて知らせる
                     job["blocked"] = why
@@ -699,10 +701,10 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         if notes and job["native"]:
             HARNESS_PENDING[job["native"]] = "前の返事のあと、DayShirube のチェックが失敗しました。先に直してください。\n" + "\n".join(notes)
         outcome = final.get("e") or {"k": "done", "ok": False,
-                                     "text": job.get("blocked") or (err or "")[-800:] or f"終了コード {proc.returncode}"}
+                                     "text": job.get("blocked") or (err or "")[-800:], "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model)
-        if auto_handoff and not job.get("blocked") and chat_quota.codex_reached(outcome, err, structured=quota_error):
+        if auto_handoff and not (job.get("blocked") or job.get("stopped")) and chat_quota.codex_reached(outcome, err, structured=quota_error):
             try:
                 if _chat_continue_on_quota(jid, seg["message"] if seg else message, mode, cwd, images, language,
                                            extra_system, history_start, ask=ask):
@@ -711,7 +713,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                 outcome["text"] = f"Codex の利用上限に達しました。自動で引き継げませんでした。\n{exc}"
         if replacement and not job["native"]:
             outcome.update(ok=False, text=f"利用上限に達しました。{ag.label} を開始できませんでした。\n" + (outcome.get("text") or "")[-800:])
-        job["events"].append(outcome)
+        _chat_emit_done(job, outcome)
     threading.Thread(target=_chat_read_job, args=(jid, reader, tmp), daemon=True).start()
     return jid
 
@@ -729,6 +731,12 @@ def shutil_rm(d: Path) -> None:
     shutil.rmtree(d, ignore_errors=True)
 
 
+def _chat_emit_done(job: dict, event: dict) -> None:
+    if job.get("stopped"):
+        event = {**event, "ok": False, "stopped": True, "text": None}
+    job["events"].append(event)
+
+
 def _chat_read_job(jid: str, reader, tmp: Path | None = None) -> None:
     import time
     job = CHAT_JOBS[jid]
@@ -738,7 +746,7 @@ def _chat_read_job(jid: str, reader, tmp: Path | None = None) -> None:
         reader()
     except (OSError, ValueError) as exc:
         chat_stop(jid, requested=False)
-        job["events"].append({"k": "done", "ok": False, "text": str(exc)})
+        _chat_emit_done(job, {"k": "done", "ok": False, "text": str(exc)})
     finally:
         if approvals is not None:
             approvals.close()
@@ -1228,7 +1236,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         proc.wait()
         if final is None:
             msg = "\n".join(l for l in (err or "").splitlines() if "MCP servers blocked" not in l)[-800:]
-            final = {"k": "done", "ok": False, "text": msg or f"終了コード {proc.returncode}"}
+            final = {"k": "done", "ok": False, "text": msg, "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model, job["cwd"])
         if chat_quota.reached(final, err, rejected=rejected, api_error=quota_error) and not job.get("stopped"):
@@ -1242,7 +1250,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                     final["text"] = f"Claude の利用上限に達しました。自動で引き継げませんでした。\n{exc}"
         if replacement and not job["native"]:
             final.update(ok=False, text="利用上限に達しました。Claude Code を開始できませんでした。\n" + (final.get("text") or "")[-800:])
-        emit(final)
+        _chat_emit_done(job, final)
     threading.Thread(target=_chat_read_job, args=(jid, reader), daemon=True).start()
     return jid
 
