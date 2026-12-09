@@ -95,7 +95,7 @@ class RemoteStaticCacheTest(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(json.loads(body)["cloud_url"], "https://cloud.example.test")
                 self.assertNotIn(b"private", body)
-            with patch("cloud_link.load", return_value={"url": "https://user:private@cloud.example.test", "token": "private"}):
+            with patch("cloud_link.load", return_value={"url": "https://user:private@example.com", "token": "private"}):
                 status, _, body = self.get("/api/mobile-connection")
                 self.assertEqual(status, 200)
                 self.assertIsNone(json.loads(body)["cloud_url"])
