@@ -18,7 +18,7 @@ const launchChromium = require('./browser-launch.cjs');
     const compare = JSON.stringify({ items: [{ name: '毎週', good: ['戻しやすい'], pick: true }, { name: '月1', bad: ['差分が大きい'] }] });
     const timeline = JSON.stringify({ title: '流れ', items: [{ when: '12/4', title: '署名', state: 'now' }, { when: '12/6', title: '配る' }] });
     const text = ['# リリースの手順', '', '担当は TEST-1 です。', '', '> [!IMPORTANT]', '> 公証の前に版を確かめる。', '',
-      '```compare', compare, '```', '', '```timeline', timeline, '```', '',
+      '```compare', compare, '```', '', '```timeline', timeline, '```', '', '`stats', JSON.stringify({ items: [{ label: '完了', value: '3' }] }), '`', '',
       '```widget', '<div class="card" id="w">試算 <b id="v">1</b></div><script>document.getElementById("v").textContent=getComputedStyle(document.documentElement).getPropertyValue("--surface").trim()<\/script>', '```', '',
       '設定は `sub/setting.yaml:3` と `/tmp/other/a.md` を見る。'].join('\n');
     await page.route(url => url.pathname === '/api/md', route => route.fulfill({ json: { text, mtime: '2026-12-05 10:00', editable: true } }));
@@ -30,6 +30,7 @@ const launchChromium = require('./browser-launch.cjs');
     await body.locator('.md-cw .cw-card').first().waitFor();
     assert.equal(await body.locator('.md-cw .cw-card.pick').count(), 1);
     assert.equal(await body.locator('.md-cw .cw-timeline li.now').count(), 1);
+    assert.equal(await body.locator('.md-cw .cw-stat').count(), 1, 'バッククォート1つで書いた部品も部品にする');
     assert.equal(await body.locator('.cw-pick').count(), 0, '資料には「これにする」を出さない');
     assert.equal(await body.locator('pre code.language-compare, pre code.language-timeline, pre code.language-widget').count(), 0);
     assert.equal(await body.locator('.mdb-panel.mdb-important').count(), 1);

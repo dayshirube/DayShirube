@@ -84,7 +84,7 @@ async function openMDoc(path, hash = "", push = true) {
   const meta = esc(tr("更新 {0}", { 0: j.mtime || "" }));
   if (j.kind === "drawio") { mdocShell(path, mdocNote(tr("この形式はスマホでは開けません。PC の画面で開いてください。"))); return; }
   if (j.kind === "code") { mdocShell(path, `<pre class="m-doc-code"><code>${esc(j.text)}</code></pre>`, meta); return; }
-  const html = minlineHtml(mdocLinks(DOMPurify.sanitize(marked.parse(j.text || "", { gfm: true, breaks: false })), mdocDir(path)), mdocDir(path), true);   // 生成 UI・注記・タスクの札・パス（inline.js）
+  const html = minlineHtml(mdocLinks(DOMPurify.sanitize(marked.parse(cwLooseFence(j.text || ""), { gfm: true, breaks: false })), mdocDir(path)), mdocDir(path), true);   // 生成 UI・注記・タスクの札・パス（inline.js）
   const body = mdocShell(path, `<article class="m-doc-md">${html}</article>`, meta);
   if (hash) mdocJump(body, hash);
   mdocMermaid(body).then(() => { if (hash && cur()) mdocJump(body, hash); });

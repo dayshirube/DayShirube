@@ -32,7 +32,7 @@ const launchChromium = require('./browser-launch.cjs');
     ] } : {})));
     const sent = [];
     await page.route('**/api/chat', route => route.request().method() === 'POST' ? (sent.push(route.request().postDataJSON()), route.fulfill({ status: 500, ...json({ error: 'stop' }) })) : route.fulfill(json({ agents: [{ id: 'claude', label: 'Claude', ok: true, models: [['', 'モデル: 既定']] }], sessions: [{ id: 's1', cwd: '/w', title: 't' }], running: [] })));
-    const docText = ['# 手順', '', '> [!TIP]', '> 小さく出す。', '', '担当は TEST-1。', '', '```timeline', JSON.stringify({ items: [{ when: '12/4', title: '署名', state: 'now' }] }), '```'].join('\n');
+    const docText = ['# 手順', '', '> [!TIP]', '> 小さく出す。', '', '担当は TEST-1。', '', '```timeline', JSON.stringify({ items: [{ when: '12/4', title: '署名', state: 'now' }] }), '```', '', '`stats', JSON.stringify({ items: [{ label: '完了', value: '3' }] }), '`'].join('\n');
     const opened = [];
     await page.route('**/api/md?**', route => { opened.push(new URL(route.request().url()).searchParams.get('path')); return route.fulfill(json({ text: docText, mtime: '2026-12-05 10:00' })); });
     await page.goto(`${origin}/m.html`);
@@ -68,6 +68,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await page.locator('.m-doc-md .chat-task').count(), 1);
     assert.equal(await page.locator('.m-doc-md .cw-timeline li.now').count(), 1);
     assert.equal(await page.locator('.m-doc-md .cw-pick').count(), 0);
+    assert.equal(await page.locator('.m-doc-md .cw-stat').count(), 1, 'バッククォート1つで書いた部品も部品にする');
     await page.waitForTimeout(800);   // シートが開き切ってから撮る
     await page.screenshot({ path: require('node:path').join(process.env.SHOT_DIR || require('node:os').tmpdir(), 'mobile-doc-widgets.png'), fullPage: false });
     // 最後に「これにする」で送る
