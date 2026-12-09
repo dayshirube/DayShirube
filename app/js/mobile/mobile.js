@@ -115,13 +115,14 @@ function viewToday() {
   const mts = meetingsFor(now), work = isWorkDay(now), free = freeMinutes(now, mts);
   const office = (prof().office_days || []).includes(WK[now.getDay()]);
   const tags = work ? [`${office ? IC.building + tr("出社日") : IC.home + tr("在宅")}`, `${IC.cal}${tr("会議 {count}件", { count: mts.filter((m) => !m.off).length })}`, `${IC.clock}${tr("作業可能")} ${mins(free)}`] : [tr("{0}休日", { 0: IC.moon })];
-  // 今の枠に合わせたボタン: 会議中（終わって15分まで）→ 会議メモ、朝で計画の確認がまだ → 朝の確認、終業30分前から → 棚卸
+  // 今の枠に合わせたボタン: 会議中（終わって15分まで）→ 会議メモ、朝で計画の確認がまだ → 朝の確認、終業30分前（または棚卸の通知の時刻）から → 棚卸
   const slot = nowSlot(), acts = [];
   if (slot?.kind === "meeting") acts.push(`<button class="m-hero-btn" data-meeting-memo>${IC.note}${tr("会議メモを書く")}</button>`);
   if (nowB?.t && !["done", "dropped"].includes(nowB.t.status)) acts.push(`<button class="m-hero-btn" data-task-open="${esc(nowB.t.id)}">${tr("{0}{1} を開く", { 0: IC.play, 1: esc(nowB.t.id) })}</button>`);
   if (!/朝の確認[:：]\s*済/.test(day?.meta || "") && cur < 13 * 60 && (work || day)) acts.push(`<button class="m-hero-btn" data-day-skill="morning">${IC.play}${tr("朝の確認")}</button>`);
   const wh = prof().work_hours || { start: "09:00", end: "17:30" }, dayEnd = Math.max(hm(wh.end), ...blocks.filter((b) => b.kind !== "rest").map((b) => b.e));
-  if (work && !day?.review && cur >= dayEnd - 30) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
+  const reviewAt = hm(wh.end) - (+prof().preferences?.review_notify_minutes || 10);   // 終業前の棚卸の通知と同じ時刻から
+  if (work && !day?.review && cur >= Math.min(dayEnd - 30, reviewAt)) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
   let card;
   if (nowB) {
     const pct = Math.round(((cur - nowB.s) / Math.max(1, nowB.e - nowB.s)) * 100);

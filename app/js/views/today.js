@@ -50,7 +50,9 @@ function nowState() {
   bl.sort((a, b) => a.s - b.s);
   const cur = bl.filter((b) => b.s <= now && now < b.e).sort((a, b) => BK_PRI[a.kind] - BK_PRI[b.kind])[0] || null;
   const next = bl.find((b) => b.s > now && b !== cur) || null;
-  return { plan, now, cur, next, bl, start: hm(wh.start), dayEnd };
+  // 終業前の棚卸の通知（設定の「終業の何分前に棚卸を知らせるか」）と同じ時刻から、棚卸のボタンを出す
+  const reviewAt = hm(wh.end) - (+P.preferences?.review_notify_minutes || 10);
+  return { plan, now, cur, next, bl, start: hm(wh.start), dayEnd, reviewAt };
 }
 const hmStr = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const minsStr = uiMinutes;
@@ -75,7 +77,7 @@ function nowPanel() {
   // 週報と KPT: 枠の時間になったら出し、KPT を書くまで（枠を過ぎても）出し続ける
   const wb = S.bl.find((b) => b.kind === "weekly");
   if (SERVED && wb && now >= wb.s && !weeklyDone()) acts.push(`<button class="btn sm ${cur === wb || now >= wb.e ? "primary" : ""}" data-day-skill="weekly" title="${tr("ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る")}">${I.note}${tr("週報と KPT")}${now >= wb.e ? tr("（未実施）") : ""}</button>`);
-  if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= S.dayEnd - 30)) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
+  if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= Math.min(S.dayEnd - 30, S.reviewAt))) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
   const taskChip = (t) => t ? `<button class="task-id" data-task="${esc(t.id)}" title="${tr("タスクを開く")}">${esc(t.id)}</button>${t.status === "done" ? `<span class="badge st-done">${tr("完了")}</span>` : ""}` : "";
   let main;
   if (cur) {

@@ -230,7 +230,25 @@ def plan_events(day: dt.date) -> list[dict]:
                 if bad else "負荷は収まっています")
         ev.append({"at": at, "key": "midday", "title": "午後の見直し", "prio": 2,
                    "body": ("午後の作業: " + "、".join(dict.fromkeys(x for b in rest for x in re.split(r"\s*/\s*", b["task"]))) + "\n" if rest else "") + load})
+    # 終業前: 棚卸がまだなら、棚卸と翌営業日の計画づくりを促す（勤務日だけ。済んだら出さない）
+    hol = holidays(profile)
+    if pref.get("notify_review", True) is not False and wh.get("end") and is_workday(day, hol) and not (plan or {}).get("review"):
+        nxt = day + dt.timedelta(days=1)
+        while not is_workday(nxt, hol):
+            nxt += dt.timedelta(days=1)
+        ev.append({"at": hm(wh["end"]) - review_notify_minutes(pref), "key": "review", "prio": -1,
+                   "title": "まもなく終業です。棚卸しますか？",
+                   "body": f"今日をふりかえって、{nxt.month}/{nxt.day}（{'月火水木金土日'[nxt.weekday()]}）の計画を作ります。今日の画面の「棚卸を始める」から"})
     return ev
+
+
+def review_notify_minutes(pref: dict) -> int:
+    """終業の何分前に棚卸を知らせるか（preferences.review_notify_minutes。既定は10分前）"""
+    try:
+        n = int(pref.get("review_notify_minutes", 10))
+    except (TypeError, ValueError):
+        return 10
+    return n if 1 <= n <= 120 else 10
 
 
 def plan_notify_tick(now: dt.datetime | None = None, send=None) -> list[dict]:

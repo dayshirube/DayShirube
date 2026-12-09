@@ -1691,6 +1691,8 @@ const UI_MESSAGES_EN = {
   "テスト通知を送信できませんでした": "Could not send the test notification",
   "会議も知らせる": "Notify about meetings",
   "会議の何分前に知らせるか": "Meeting reminder lead time",
+  "終業前に棚卸を知らせる": "Remind me to wrap up the day before work ends",
+  "終業の何分前に棚卸を知らせるか": "Wrap-up reminder lead time",
   "時間割を Google カレンダーへ書き出す": "Export schedule to Google Calendar",
   "作業ログを自動で記録する": "Log work automatically",
   "状態を変える": "Change status",

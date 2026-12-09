@@ -270,6 +270,8 @@ function settingsNotify(x) {
       ${settingsNotifySound(x, canTest && x.notify_os_name === "mac")}
       ${setPrefSwitch(x, "notify_meetings")}
       <div class="set-agent"><div><b>${esc(tr(x.labels.notify_minutes))}</b></div><span class="memo-spacer"></span>${DSUI.stepper({ value: x.values.notify_minutes, min: 1, max: 120, unit: tr("分前"), label: tr(x.labels.notify_minutes), data: { setPrefNum: "notify_minutes" } })}</div>
+      ${x.labels.notify_review ? `${setPrefSwitch(x, "notify_review")}
+      <div class="set-agent"><div><b>${esc(tr(x.labels.review_notify_minutes))}</b></div><span class="memo-spacer"></span>${DSUI.stepper({ value: x.values.review_notify_minutes, min: 1, max: 120, unit: tr("分前"), label: tr(x.labels.review_notify_minutes), data: { setPrefNum: "review_notify_minutes" } })}</div>` : ""}
     </div></section>`;
 }
 

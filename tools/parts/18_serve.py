@@ -954,7 +954,9 @@ def serve(port: int = 8765) -> None:
                                 settings.save_profile(DATA, req["profile"])
                                 build_app()
                         elif isinstance(req, dict) and isinstance(req.get("pref"), str):   # 通知と連携の欄（1つずつ）
-                            settings.save_pref(DATA, req["pref"], req.get("value"))
+                            with _BACKUP_LOCK:   # 画面も同じ値を使う（棚卸を始めるボタンの時刻など）ので、画面用データも作り直す
+                                settings.save_pref(DATA, req["pref"], req.get("value"))
+                                build_app()
                         elif isinstance(req, dict) and isinstance(req.get("chat_default"), dict):
                             if req["chat_default"].get("field") == "mode" and not self._term_ok():
                                 return self._json(403, {"error": "許可の既定値は、この PC の画面で変更してください"})
