@@ -1029,7 +1029,7 @@ dialog.ask-ok .btn.danger { background: var(--critical-soft); font-weight: 600; 
 .zoom-ov { position: fixed; inset: 0; z-index: 90; background: rgba(10,10,10,.55); backdrop-filter: blur(4px); display: flex; flex-direction: column; animation: fade .2s; }
 .zoom-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 12px; }
 .zoom-pct { min-width: 52px; text-align: center; color: #fff; font-variant-numeric: tabular-nums; font-size: calc(13px * var(--fs, 1)); }
-.zoom-body { flex: 1; overflow: auto; padding: 0 20px 20px; text-align: center; }
+.zoom-body { flex: 1; overflow: auto; padding: 0 20px 20px; text-align: center; touch-action: pan-x pan-y; }
 .zoom-body svg { display: inline-block; height: auto; background: var(--surface); border-radius: 16px; padding: 20px; box-sizing: content-box;  fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial; flex: initial; }
 .md-body .mermaid foreignObject { overflow: visible; }
 

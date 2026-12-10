@@ -498,6 +498,29 @@ async function settled() {
     await new Promise((r) => requestAnimationFrame(r));
   }
 }
+// Pinch zoom for the zoom overlay: trackpad pinch (wheel + ctrlKey in Chromium, gesture events in Safari)
+// and two-finger touch. Keeps the point under the fingers in place. getZ/setZ read and apply the zoom level.
+function zoomPinch(body, target, getZ, setZ, min, max) {
+  const zoomAt = (next, x, y) => {
+    const r0 = target.getBoundingClientRect(); if (!r0.width) return;
+    const fx = (x - r0.left) / r0.width, fy = (y - r0.top) / r0.height;
+    setZ(Math.min(max, Math.max(min, next)));
+    const r1 = target.getBoundingClientRect();
+    body.scrollLeft += r1.left + fx * r1.width - x; body.scrollTop += r1.top + fy * r1.height - y;
+  };
+  body.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoomAt(getZ() * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); }, { passive: false });
+  let g0 = 0;
+  body.addEventListener("gesturestart", (e) => { e.preventDefault(); g0 = getZ(); });
+  body.addEventListener("gesturechange", (e) => { e.preventDefault(); zoomAt(g0 * e.scale, e.clientX, e.clientY); });
+  let t0 = null;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  body.addEventListener("touchstart", (e) => { if (e.touches.length === 2) t0 = { d: dist(e.touches), z: getZ() }; }, { passive: true });
+  body.addEventListener("touchmove", (e) => {
+    if (!t0 || e.touches.length !== 2) return; e.preventDefault();
+    zoomAt(t0.z * dist(e.touches) / t0.d, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
+  }, { passive: false });
+  body.addEventListener("touchend", (e) => { if (e.touches.length < 2) t0 = null; });
+}
 // 図をクリックで拡大（ズーム +/−、スクロール、Esc で閉じる）
 function zoomDiagram(svg) {
   const vb = (svg.getAttribute("viewBox") || "").split(/\s+/).map(Number); const w0 = vb[2] || svg.getBoundingClientRect().width || 600;
@@ -509,6 +532,7 @@ function zoomDiagram(svg) {
   const c = svg.cloneNode(true); c.removeAttribute("height"); c.style.maxWidth = "none"; body.appendChild(c);
   const apply = () => { c.style.width = `${Math.round(w0 * z)}px`; pct.textContent = `${Math.round(z * 100)}%`; }; apply();
   ov.addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (b) { const v = b.dataset.z; if (v === "x") ov.remove(); else if (v === "0") { z = Math.min(2.5, Math.max(0.2, (body.clientWidth - 40) / w0)); apply(); } else { z = Math.min(6, Math.max(0.2, z * (v === "1" ? 1.25 : 0.8))); apply(); } } else if (e.target === ov || e.target === body) ov.remove(); });
+  zoomPinch(body, c, () => z, (v) => { z = v; apply(); }, 0.2, 6);
   document.body.appendChild(ov);
 }
 // 同じフォルダの README.md（無ければ、上の階層で最も近い README.md）。この資料自身が README のときは出さない
@@ -1009,7 +1033,7 @@ document.addEventListener("click", async (e) => {
   } catch (ex) { toast(tr("画像をコピーできませんでした: {error}", { error: ex.message }), "err"); }
 }, true);
 
-// ---- 画像の拡大（図の拡大と同じ操作: −／＋／全体／原寸、ホイールでスクロール、Esc・外側で閉じる）。拡大画面からもコピーできる ----
+// ---- Image zoom (same controls as diagrams: -/+/fit/actual size, pinch to zoom, wheel to scroll, Esc or outside click to close). Can copy from the overlay ----
 function zoomImage(im) {
   let w0 = im.naturalWidth || im.width || 600, h0 = im.naturalHeight || w0, z = 1;
   const ov = document.createElement("div"); ov.className = "zoom-ov"; ov.id = "zoomOv";
@@ -1036,6 +1060,7 @@ function zoomImage(im) {
   const initialFit = () => { z = vector || im.closest(".developer-avatar") ? fitZ() : Math.min(1, fitZ()); apply(); };
   c.onload = () => { w0 = c.naturalWidth; h0 = c.naturalHeight; initialFit(); };
   c.onerror = () => { if (ov.isConnected) { ov.remove(); toast(tr("画像を読み込めませんでした"), "err"); } };
+  zoomPinch(body, c, () => z, (v) => { z = v; apply(); }, 0.05, 8);
   document.body.appendChild(ov);
   initialFit();
   c.src = src;
