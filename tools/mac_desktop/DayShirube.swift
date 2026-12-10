@@ -16,6 +16,7 @@ let HOME = NSHomeDirectory()
 let LOG_PATH = HOME + "/Library/Logs/DayShirube.log"
 let PYTHON_PAGE = URL(string: "https://www.python.org/downloads/macos/")!
 let ZOOM_KEY = "dayshirube.pageZoom"
+let OPEN_NOTE = Notification.Name("com.dayshirube.app.open")   // posted by the notification helper (tools/macnotify_main.m) on a click
 let SAFARI_NAME = "Version/18.0 Safari/605.1.15"   // Google などが古いブラウザ扱いしないよう、Safari と同じ名乗りにする
 let PANEL_STORE = UUID(uuidString: "6F1D2C55-6A4E-4C1B-9E55-0D5B1E7A9C01")!   // 右パネル専用のクッキーの置き場（macOS 14 以降。DayShirube の画面とは分ける）
 
@@ -287,6 +288,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
     buildMenu()
+    DistributedNotificationCenter.default().addObserver(self, selector: #selector(openFromNotification(_:)), name: OPEN_NOTE, object: nil)
 
     if let u = directURL { open(u); return }
     core = Core(extra: forwardedArgs())
@@ -312,6 +314,17 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     port = u.port
     log("開く: \(u.absoluteString)")
     web.load(URLRequest(url: u))
+  }
+
+  // A clicked OS notification: show its page in this window. Only DayShirube's own screen; anything else goes to the browser.
+  @objc func openFromNotification(_ n: Notification) {
+    guard let s = n.object as? String, let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") else { return }
+    guard port != nil, isLocal(u, port: port) else { NSWorkspace.shared.open(u); return }
+    log("open from notification: \(u.absoluteString)")
+    web.load(URLRequest(url: u))
+    if window.isMiniaturized { window.deminiaturize(nil) }
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
   }
 
   func fail(_ m: String) {

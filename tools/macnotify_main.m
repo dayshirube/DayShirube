@@ -3,13 +3,44 @@
 @interface NotificationDelegate : NSObject <NSApplicationDelegate>
 @end
 
+// Must match OPEN_NOTE in tools/mac_desktop/DayShirube.swift.
+static NSString *const OpenInDesktopNote = @"com.dayshirube.app.open";
+
+// The desktop app that owns this helper: "<id>.notifications" lives inside "<id>";
+// the source-checkout copy (".notifications.dev") pairs with the default app id.
+static NSString *DesktopBundleID(void) {
+    NSString *own = NSBundle.mainBundle.bundleIdentifier ?: @"";
+    NSString *suffix = @".notifications";
+    if ([own hasSuffix:suffix] && own.length > suffix.length) {
+        return [own substringToIndex:own.length - suffix.length];
+    }
+    return @"com.dayshirube.app";
+}
+
+// Hand the link to the running desktop app so it opens in its own window, not the browser.
+static BOOL OpenInDesktopApp(NSURL *url) {
+    NSRunningApplication *desktop =
+        [NSRunningApplication runningApplicationsWithBundleIdentifier:DesktopBundleID()].firstObject;
+    if (!desktop) {
+        return NO;
+    }
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:OpenInDesktopNote
+                                                                  object:url.absoluteString
+                                                                userInfo:nil
+                                                      deliverImmediately:YES];
+    [desktop activateWithOptions:NSApplicationActivateAllWindows];
+    return YES;
+}
+
 @implementation NotificationDelegate
 - (void)applicationDidFinishLaunching:(NSNotification *)event {
     NSUserNotification *notification = event.userInfo[NSApplicationLaunchUserNotificationKey];
     NSURL *url = [NSURL URLWithString:notification.userInfo[@"url"] ?: @""];
     // Only open browser links that were attached by DayShirube.
     if ([url.scheme isEqualToString:@"http"] || [url.scheme isEqualToString:@"https"]) {
-        [NSWorkspace.sharedWorkspace openURL:url];
+        if (!OpenInDesktopApp(url)) {
+            [NSWorkspace.sharedWorkspace openURL:url];
+        }
     }
     [NSApp terminate:nil];
 }
