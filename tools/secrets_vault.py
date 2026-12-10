@@ -2,7 +2,7 @@
 
 - 値はワークスペースの data/secrets.private.yaml（Git に入れない・Claude Code には読ませない。権限 600）に置く。
   Mac のキーチェーンまたは Windows の DPAPI で暗号化する（vault_crypt.py。平文は次に読んだときに暗号化へ移す）。
-- メモの本文には参照 `🔒名前`（名前は英数字と - .。`…` で囲んでもよい）だけを書く。AI が読むのはこの参照だけ。
+- メモの本文には参照 `🔒name` または `🔒『日本語の名前』` だけを書く。AI が読むのはこの参照だけ。
 - 画面（メモ帳）は、参照を ●●●● で出し、「表示」「コピー」で値を取りにくる（/api/secrets）。
 - メモの保存のときに、本文に生の秘密（ghp_…・AKIA…・AccountKey=…・password: … など）が混ざっていたら、
   自動で保管庫へ移して参照に置き換える（mask_text）。見分け方の正規表現は画面の貼り付けの検出にも渡す（PATTERNS）。
@@ -29,9 +29,12 @@ from pathlib import Path
 import yaml
 
 FILE_NAME = "secrets.private.yaml"
-NAME = r"[A-Za-z0-9](?:[.-]?[A-Za-z0-9]){0,59}"   # 英数字と - .（_ は Markdown のエディタが \_ にするので使わない）
-NAME_RE = re.compile(rf"^{NAME}$")
-REF_RE = re.compile(rf"🔒({NAME})(?![A-Za-z0-9])")
+ASCII_NAME = r"[A-Za-z0-9](?:[.-]?[A-Za-z0-9]){0,59}"
+NAME_CHAR = r"[A-Za-z0-9ぁ-ゖ゙-ゟァ-ヺー-ヿ々〇㐀-鿿豈-﫿０-９Ａ-Ｚａ-ｚ𠀀-𲎯]"
+NAME = rf"{NAME_CHAR}(?:[.-]?{NAME_CHAR}){{0,59}}"
+NAME_RE = re.compile(NAME)
+# Delimit Unicode names so adjacent prose cannot change a legacy ASCII reference.
+REF_RE = re.compile(rf"🔒(?:『({NAME})』|({ASCII_NAME})(?![A-Za-z0-9]|[.-][A-Za-z0-9]))")
 
 # 生の秘密の見分け方: [種類（名前の候補）, 正規表現, 大文字小文字を区別しない]。値は名前付きグループ v（無ければ全体）。
 # JS でも使う（画面が (?P< を (?< に直す）ので、両方で通る書き方だけにする
@@ -142,14 +145,18 @@ def _now() -> str:
 
 def _check_name(name: str) -> str:
     name = str(name or "").strip().lstrip("🔒")
-    if not NAME_RE.match(name):
-        raise ValueError("名前は英数字と - . で60文字まで（例: github-token、azure.storage-key）")
+    if not NAME_RE.fullmatch(name):
+        raise ValueError("名前には日本語・英数字を使えます。区切りにはハイフンかピリオドを使ってください。")
     return name
+
+
+def _reference(name: str) -> str:
+    return f"🔒{name}" if name.isascii() else f"🔒『{name}』"
 
 
 def refs(text: str) -> list[str]:
     """本文の中の参照（`🔒名前`）の名前。出てきた順・重複なし"""
-    return list(dict.fromkeys(REF_RE.findall(text or "")))
+    return list(dict.fromkeys(m[1] or m[2] for m in REF_RE.finditer(text or "")))
 
 
 def listing(data: Path, memo_dir: Path | None = None) -> list[dict]:
@@ -299,7 +306,7 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
     if old and old != name and memo_dir and memo_dir.exists():
         for f in memo_dir.glob("*.md"):
             t = f.read_text(encoding="utf-8")
-            t2 = re.sub(rf"🔒{re.escape(old)}(?![A-Za-z0-9]|[.-][A-Za-z0-9])", f"🔒{name}", t)
+            t2 = REF_RE.sub(lambda m: _reference(name) if (m[1] or m[2]) == old else m[0], t)
             if t2 != t:
                 f.write_text(t2, encoding="utf-8")
                 changed.append(f.stem)
@@ -345,7 +352,7 @@ def _mask_hits(data: Path, text: str, hint: str, hits: list[dict]) -> tuple[str,
             s[name] = {"value": val, "note": f"自動で移した（{hint}）" if hint else "自動で移した", "created": _now(), "updated": _now()}
             by_val[val] = name
             moved.append(name)
-        out += [text[pos:a], f"🔒{name}"]
+        out += [text[pos:a], _reference(name)]
         pos = b
     out.append(text[pos:])
     if moved:

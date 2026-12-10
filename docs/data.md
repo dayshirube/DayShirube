@@ -1,6 +1,7 @@
 # データ構成
 
-> 最終更新: 2026-12-09
+> 最終更新: 2026-12-11
+> 変更履歴: 2026-12-11 保管庫の日本語名とメモ本文での参照形式を追記
 > 変更履歴: 2026-12-09 新規 Codex チャットへの依頼に承認の有無を保存
 > 変更履歴: 2026-12-07 preferences.pack_welcome を「画面を初めて開いたときの案内」に変更
 > 変更履歴: 2026-12-06 Claude Code の完了通知の対応 OS を追記
@@ -127,7 +128,7 @@ Windows で選んだ通知音の名前は `preferences.notify_sound_windows` に
 | パス | 内容 |
 |---|---|
 | `data/launcher.private.yaml` | ランチャーの「自分用」。画面の編集モードで作る |
-| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには `🔒名前` だけが残る。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`） |
+| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`） |
 
 AI・AI ＋ Cloud の契約付与分と単発購入分は Cloud の Azure Table `Subscriptions` に利用者ID単位で保存します。契約期間、残高、利用予約、入金ごとの記録を持ちます。PC は `/me` から現在の残高を読み取ります。
 
