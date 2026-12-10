@@ -167,6 +167,11 @@ def load_state(gen: Path) -> dict:
 
 def _save_state(gen: Path, **kv) -> dict:
     st = load_state(gen)
+    if "error" in kv:   # error_since: when the current run of failures began (cleared on success)
+        if kv["error"] is None:
+            kv["error_since"] = None
+        elif not st.get("error_since"):
+            kv["error_since"] = kv.get("error_at") or _now()
     for k, v in kv.items():
         if v is None:
             st.pop(k, None)
@@ -344,7 +349,7 @@ def brief(gen: Path, root: Path) -> str:
                    f"本人に伝え、頼まれたら `git merge {c.get('remote', 'origin/master')}` で両方の変更を残す形に直してコミットし、`tasks.py pcsync now` で送る（共通ルールの「PC 間の同期」）。")
     elif merging(root):
         out.append("⚠ マージの途中です（競合を直している）。直し終えたらコミットする。それまで自動バックアップと同期は止まります。")
-    if st.get("error"):
+    if st.get("error") and _error_problem(st):   # brief network blips retry on their own; don't mention them
         out.append(f"同期できていません: {st['error']}（{str(st.get('error_at', ''))[:16]}。圏外なら次につながったとき自動で送ります）")
     if st.get("check"):
         out.append("ほかの PC の変更を取り込んだあと、データのチェックに失敗しています（同じ ID のタスクが両方の PC で作られた、など）。"
@@ -353,6 +358,26 @@ def brief(gen: Path, root: Path) -> str:
 
 
 BLOCKED_MIN = 15   # コミットしていない変更で取り込めない状態が、これより続いたら知らせる
+ERROR_QUIET_MIN = 60   # network failures retry on their own; only surface them once they last this long
+
+_NETWORK_ERR = re.compile(r"CONNECT tunnel|proxy|Could not resolve|resolve host|timed out|Failed to connect|Connection (refused|reset|closed)|Network is unreachable|SSL|TLS|early EOF|unexpected disconnect", re.I)
+_AUTH_ERR = re.compile(r"Username|Authentication|could not read|denied|Repository not found|returned error: 40[13]|\b40[13]\b", re.I)
+
+
+def _error_problem(st: dict) -> str:
+    """One short line for a push/pull failure. Raw git output stays in `tasks.py pcsync`."""
+    err = str(st.get("error") or "")
+    if _AUTH_ERR.search(err) and not _NETWORK_ERR.search(err):
+        return "GitHub にログインできていないため、同期できていません（`gh auth login` と `gh auth setup-git` で直ります）"
+    since = st.get("error_since") or st.get("error_at") or ""
+    try:
+        mins = (dt.datetime.now() - dt.datetime.fromisoformat(since)).total_seconds() / 60
+    except ValueError:
+        mins = 0
+    if mins < ERROR_QUIET_MIN:
+        return ""
+    hours = int(mins // 60)
+    return f"{hours}時間ほど同期できていません。つながると自動で再開します（詳しくは Claude に「同期の状態は？」）"
 
 
 def problem(root: Path, gen: Path) -> str:
@@ -366,8 +391,7 @@ def problem(root: Path, gen: Path) -> str:
     if merging(root):
         return "競合を直している途中（マージの途中）なので、同期が止まっています。直してコミットすると再開します"
     if st.get("error"):
-        hint = "。GitHub にログインしていないなら `gh auth login` と `gh auth setup-git`" if re.search(r"Username|Authentication|could not read|403|denied", st["error"]) else ""
-        return f"同期できていません: {st['error']}{hint}"
+        return _error_problem(st)
     b = st.get("blocked_at")
     if b:
         try:
