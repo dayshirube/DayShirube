@@ -56,6 +56,7 @@ def prepare(cache: Path) -> Path:
     folder = cache / digest.hexdigest()[:16]
     app = folder / APP_NAME
     if (app / EXECUTABLE).is_file():
+        retire_older(cache, folder)
         return app
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache) as tmp:
@@ -71,4 +72,18 @@ def prepare(cache: Path) -> Path:
         except OSError:
             if not (app / EXECUTABLE).is_file():
                 raise
+    retire_older(cache, folder)
     return app
+
+
+def retire_older(cache: Path, keep: Path) -> None:
+    """Unregister and delete older dev copies. They share one bundle id, so macOS may launch a stale
+    copy on a notification click, and the old code does not open the page in the desktop app."""
+    for old in cache.iterdir() if cache.is_dir() else ():
+        if old == keep or not old.is_dir() or old.name.startswith("tmp"):
+            continue
+        try:
+            subprocess.run([LSREGISTER, "-u", str(old / APP_NAME)], capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        shutil.rmtree(old, ignore_errors=True)
