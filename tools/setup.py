@@ -6,6 +6,7 @@
   python3 tools/setup.py <ワークスペースのパス> --join <URL>    2台目の PC: 1台目が同期しているワークスペースを clone して参加する
                                                                （認証の確認・data/local.yaml・自動起動の付け替えまで。tools/join.py）
   追加のオプション（どちらにも付けられる）:
+    --keep-default          このワークスペースを既定にしない
     --desktop-shortcut      Windows のデスクトップに「Bridge」を置く（ダブルクリックで WSL の serve を起動し、応答してからブラウザで開く）
     --remove-desktop-shortcut   上のショートカットを消す
     --mac-launcher          Mac 用。ワークスペースに「Bridge.command」を置く（ダブルクリックで serve を起動し、応答してからブラウザで開く。既にあれば作らない）
@@ -208,22 +209,24 @@ def link_skills(ws: Path) -> list[str]:
     return made
 
 
-def _register_workspace(ws: Path) -> list[str]:
-    """次に開くワークスペースを記録し、Git があればローカルバックアップを用意する。"""
-    cfg = Path.home() / ".config" / "bridge"
-    cfg.mkdir(parents=True, exist_ok=True)
-    (cfg / "home").write_text(str(ws) + "\n", encoding="utf-8")
+def _register_workspace(ws: Path, *, make_default: bool) -> list[str]:
+    """Optionally remember the workspace and initialize its local Git backup."""
+    if make_default:
+        cfg = Path.home() / ".config" / "bridge"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "home").write_text(str(ws) + "\n", encoding="utf-8")
     if not (ws / ".git").exists() and shutil.which("git"):
         if subprocess.run(["git", "init", "-q", str(ws)], check=False).returncode == 0:
             return [".git（自動バックアップ用・リモートなし）"]
     return []
 
 
-def _show_workspace(ws: Path, made: list[str]) -> None:
+def _show_workspace(ws: Path, made: list[str], *, make_default: bool) -> None:
     print(f"ワークスペース: {ws}")
     for item in made:
         print(f"  + {item}")
-    print(f"  ~/.config/bridge/home = {ws}")
+    if make_default:
+        print(f"  ~/.config/bridge/home = {ws}")
 
 
 def main() -> int:
@@ -233,6 +236,7 @@ def main() -> int:
     ws = Path(args[0]).expanduser().resolve()
     name = args[args.index("--name") + 1] if "--name" in args else ""
     link_only = "--link" in args or "--join" in args
+    make_default = "--keep-default" not in args
     if ws == APP or APP in ws.parents:
         print("ワークスペースは本体の外に作ってください"); return 1
     if sys.platform == "win32" and {"--join", "--mac-launcher", "--desktop-shortcut",
@@ -287,8 +291,8 @@ def main() -> int:
         # Windows 単体版では本体の tools から実行する。
         # データを作るだけならシンボリックリンクの権限や AI の設定は不要。
         made += ensure_gitignore(ws)
-        made += _register_workspace(ws)
-        _show_workspace(ws, made)
+        made += _register_workspace(ws, make_default=make_default)
+        _show_workspace(ws, made, make_default=make_default)
         return 0
     # 本体へのリンク
     for rel, target in (("tools", APP / "tools"), (".claude/rules/bridge.md", APP / "rules" / "BRIDGE.md")):
@@ -334,7 +338,7 @@ def main() -> int:
     hook = install_global_hook()
     if hook:
         made.append(hook)
-    made += _register_workspace(ws)
+    made += _register_workspace(ws, make_default=make_default)
     if "--mac-launcher" in args:
         made.append(install_mac_launcher(ws))
     if "--desktop-shortcut" in args:
@@ -354,7 +358,7 @@ def main() -> int:
     if "--join" in args:
         import join
         made += join.switch(ws, APP, prev_home)
-    _show_workspace(ws, made)
+    _show_workspace(ws, made, make_default=make_default)
     return 0
 
 
