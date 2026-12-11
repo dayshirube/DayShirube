@@ -12,7 +12,7 @@
  *   - 枠の中の DayShirube.draft(文) → 入力欄に下書きとして入れる（送信は本人）。押した直後だけ・1秒に1回・500字まで
  *   - 押せるのはいちばん新しい返事の部品だけ（styles.css・mobile.css の :has(~ 本人の発言)）。資料・書き出しには出さない
  * PC とスマホで違うところ（ボタンの形・入力欄への入れ方）は CW_HOST で差し替える（スマホは js/mobile/inline.js）。
- * 書き方は tools/parts/16_chat.py の CHAT_CHOICES で AI に伝えている。 */
+ * 書き方は tools/parts/16_chat.py の CHAT_REPLY_FORMATS で AI に伝えている。 */
 "use strict";
 
 const CW_KINDS = { compare: "比較", timeline: "流れ", stats: "数字", widget: "画面" };
@@ -28,6 +28,29 @@ function cwLooseFence(text) {
   return text.split(/(^```[^\n]*\n[\s\S]*?(?:^```[ \t]*$|(?![\s\S])))/m).map((part, i) => i % 2 ? part
     : part.replace(CW_LOOSE, (all, kind, json) => { try { JSON.parse(json); } catch { return all; } return "```" + kind + "\n" + json + "\n```"; })).join("");
 }
+
+// Recover an explicit end-of-reply choice list when the model omits the fence.
+function chatPlainChoices(root) {
+  const list = root.lastElementChild;
+  if (!list?.matches("ul, ol") || list.children.length < 2 || list.children.length > 5) return;
+  const prompt = list.previousElementSibling;
+  const question = prompt?.textContent.trim() || "";
+  if (!prompt?.matches("p, h1, h2, h3, h4, h5, h6") ||
+      !/^(?:(?:次は)?どうしますか[？?]|ど(?:ちら|れ)を選びますか[？?]|what(?: would you like to do)? next\?|which (?:option )?would you like\?)$/i.test(question)) return;
+  if (root.querySelector(".language-choices, .language-compare, .language-delegate, .cw-compare")) return;
+  const items = [...list.children];
+  if (items.some(item => !item.matches("li") || item.querySelector("a, button, code, img, input, ul, ol, pre, br, video, audio"))) return;
+  const options = items.map(item => item.textContent.trim());
+  if (options.some(option => !option || /[\r\n]/.test(option))) return;
+  const pre = document.createElement("pre");
+  const code = document.createElement("code");
+  code.className = "language-choices";
+  code.textContent = [question, ...options.map(option => "- " + option)].join("\n");
+  pre.append(code);
+  prompt.remove();
+  list.replaceWith(pre);
+}
+
 function cwParse(src) {
   let d;
   try { d = JSON.parse(src); } catch { throw new Error(tr("JSON を読めません")); }

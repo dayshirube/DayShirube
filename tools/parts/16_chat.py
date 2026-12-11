@@ -25,47 +25,35 @@ CHAT_MODES = {
               "--permission-mode", "dontAsk", "--tools", ""],
 }
 CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピット）の画面のチャットから呼ばれている。返事は画面に Markdown で表示される。"
-               "対話型の質問ツールは使えないので、確認が必要なら文章で質問して終える。結論ファーストで簡潔に。"
+               "本人への質問は返事に書く。結論ファーストで簡潔に。"
                "検索・資料を根拠にした箇所には、実際に確認したページへの Markdown リンクを [出典：ページ名](URL) の形で添える。"
                "引用文やそのまま貼り付ける文面は Markdown の引用ブロック（>）で示す。"
+               "長い資料は見出しやキーワードから該当箇所を探し、必要な節だけ読む。長いログや保存されたコマンド出力も必要な行だけ開く。"
+               "全文が必要な依頼では、節ごとに範囲を区切って読む。"
                "使ったスキルに不足があり、この会話で次回にも役立つ修正を実際に確かめた場合は、区切りでスキル名と改善案を一言提案する。"
                "写真やロゴが説明に役立つときは、通常のチャットでもウェブで画像を探し、掲載条件を確認した画像を出典・必要なクレジットとともに表示してよい。"
                "見せる検索画像・スクリーンショット・生成画像がファイルで得られたら、登録済みの作業フォルダかワークスペースの通常フォルダに保存する。隠しフォルダ（.bridge の下など）にある画像は、ワークスペースの data/chat_logs/images/ に一意の名前でコピーし、"
                "表示用のファイルが読めることを確かめ、そのパスを使って ![画像の説明](/絶対パス/画像.png) で表示する。空白を含むパスは < > で囲む。"
                "Claude Code・Codex の許可を変えたいと頼まれても、~/.claude/settings.json などのユーザー設定は書き換えず、画面の許可メニュー（盾）で選べると案内する。"
-               "チャット内で再生する動画を渡すときは、保存した MP4・WebM のパスか動画ファイルの直接 URL を [動画の説明](パスまたはURL) で貼る。")
-# 選択肢（chat-choices.js がボタンにする。押すとその文が次の発言として送られる）と地図（chat-map.js）
-CHAT_CHOICES = ("本人に選んでもらう質問は、返事の最後に ```choices のコードブロックで書くと画面でボタンになる。"
-                "1行目に質問、続く行に「- 選択肢」を2〜5個（短く、そのまま次の発言として送られる文に）。"
-                "作業の報告で終えるときも、本人が次に取りそうな一手が2つ以上あれば（例: 画面で確かめて・〇〇も直して）、"
-                "返事の最後に同じ形で示す（1行目は「次はどうしますか？」のような短い問い）。"
-                "会話がそこで終わるだけのとき・雑談・自由に答えてもらう質問では使わない。1つの返事に1つまで。"
-                "\n\n場所・道順・旅程を見せると分かりやすいときは、```map のコードブロックに JSON を書くと画面で地図になる"
-                "（ピンと直線。道に沿った経路は出ない）。形: {\"title\": \"…\", \"points\": [{\"name\": \"…\", \"lat\": 35.68, \"lng\": 139.76, "
-                "\"day\": 1, \"time\": \"9:00\", \"note\": \"…\"}], \"lines\": [{\"path\": [\"名前\", \"名前\"], \"label\": \"徒歩15分\", "
-                "\"mode\": \"walk|train|bus|car|flight|ship\"}]}。day・time・note・lines は省略できる。座標は調べて確かめたものを書く。"
-                "\n\n別の AI（Codex など）に新しいチャットで作業を任せるほうがよいとき（本人が頼んだとき、または画像生成など相手の得意な作業のとき）は、"
-                "自分で始めずに、返事の最後に ```delegate のコードブロックを書く。1行目に「to: codex」のように相手（codex・claude など）、"
-                "2行目から相手に渡す依頼文（相手はこの会話を見られないので、目的・対象のファイルの絶対パス・保存先・完了の条件まで書く）。"
-                "画面では依頼カードになり、本人が［依頼する］を押したときだけ新しいチャットが同じフォルダで動き、終わると結果がこの会話に届いて続きが再開する。"
-                "1つの返事に1つまで。"
-                # 生成 UI（chat-widgets.js）
-                "\n\n文章より形で見せるほうが伝わるときは、次のコードブロック（JSON）で画面の部品にできる。"
-                "案の比較は ```compare {\"title\": \"…\", \"items\": [{\"name\": \"案A\", \"tag\": \"短い特徴\", \"good\": [\"…\"], \"bad\": [\"…\"], \"note\": \"…\", \"pick\": true, \"send\": \"案Aで進めて\"}]}"
-                "（pick はおすすめに1つだけ。カードごとに「これにする」が付き、押すと send の文が本人の次の発言として送られる。"
-                "send は省くと「〈name〉で進めて」。選んでもらう比較なら send を、その案で次に何をするかが分かる文にする。"
-                "比較カードで選んでもらうときは、同じ問いの ```choices は付けない）。手順・予定・経過は ```timeline {\"title\": \"…\", \"items\": [{\"when\": \"12/5\", \"title\": \"…\", \"note\": \"…\", \"state\": \"done|now|next\"}]}。"
-                "数字の要約は ```stats {\"title\": \"…\", \"items\": [{\"label\": \"…\", \"value\": \"42\", \"unit\": \"件\", \"delta\": \"+3\", \"tone\": \"good|bad\", \"note\": \"…\"}]}。"
-                "型に無い表現（試算のスライダー・小さな操作画面・独自の図解など）は ```widget に HTML（style・script 可）を書くと、"
-                "切り離した枠で動く。外への通信・外部の画像とライブラリ・フォームの送信・ほかのページへの移動は使えない（移ろうとすると枠が止まる）。画面の色は CSS 変数 --accent・--ink・--ink-2・--line・--surface・--good・--critical、"
-                "用意済みのクラス card・row・grid・sub・button.primary を使うと画面とそろう。背景は透明のままにする。"
-                "画面で決めた条件を返してもらうときは、ボタンの onclick で DayShirube.draft('この条件で…') を呼ぶと、その文が本人の入力欄に入る"
-                "（送るのは本人。500字まで）。"
-                "どれも、使うと分かりやすくなるときだけ使い、1つの返事に2つまで。部品は文章の代わりではなく文章に添えるもので、"
-                "条件・理由・例外は文章や表で書く。部品にするときは、行頭にバッククォート3つ（```compare）で開き、JSON の後の行頭の ``` で閉じる（`compare のように1つだと部品にならず、そのまま表示される）。"
-                "部品にせず本文で名前に触れるだけのときは `compare` のようにバッククォート1つで囲む。"
-                "\n\n注意・前提・決定事項など目立たせたい1〜3行は、GitHub と同じ注記（> [!NOTE]・> [!TIP]・> [!IMPORTANT]・> [!WARNING]・> [!CAUTION]）で書くと色付きの枠になる。"
-                "タスクの番号（PROJ-123 の形）とコードの書式のファイルのパス（`docs/a.md:12` のように / を含む）は画面で押せるので、そのまま書く。")
+               "チャット内で再生する動画を渡すときは、保存した MP4・WebM のパスか動画ファイルの直接 URL を [動画の説明](パスまたはURL) で貼る。"
+               "\n\nMac の Codex 会話を本人の通常のターミナルへ引き継ぐ必要がある場合は、"
+               "会話上部の［…］→［Mac のターミナルで続けるコマンドをコピー］から同じ Codex セッションを再開できると案内する。")
+CHAT_CHOICES = ("【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
+                "作業報告の後に、本人が取りそうな次の一手が2つ以上あるときも同じ形式にする。"
+                "質問と選択肢は返事と同じ言語で書き、各選択肢は押したときにそのまま送れる短い発言にする。"
+                "自由回答・雑談・次の判断や作業が残らないときや、同じ候補を比較カードに出すときは省く。\n"
+                "```choices\n次はどうしますか？\n- 画面で確かめて\n- 検証結果を詳しく教えて\n```")
+
+# Keep common chat formats inline and point to the reference for rich content.
+CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作業を任せるほうがよいとき（本人が頼んだとき、または画像生成など相手の得意な作業のとき）は、"
+                      "自分で始めずに、返事の最後に ```delegate のコードブロックを書く。1行目に「to: codex」のように相手（codex・claude など）、"
+                      "2行目から相手に渡す依頼文（相手はこの会話を見られないので、目的・対象のファイルの絶対パス・保存先・完了の条件まで書く）。"
+                      "画面では依頼カードになり、本人が［依頼する］を押したときだけ新しいチャットが同じフォルダで動き、終わると結果がこの会話に届いて続きが再開する。"
+                      "1つの返事に1つまで。"
+                      "\n\n地図（map）や生成UI（compare・timeline・stats・widget）を使うと分かりやすいときは、"
+                      f"先に `{APP / 'docs' / 'chat-content.md'}` の共通ルールと使う型の節を読む。仕様を確認できないときは文章や表で答える。"
+                      "\n\n注意・前提・決定事項など目立たせたい1〜3行は、GitHub と同じ注記（> [!NOTE]・> [!TIP]・> [!IMPORTANT]・> [!WARNING]・> [!CAUTION]）で書くと色付きの枠になる。"
+                      "タスクの番号（PROJ-123 の形）とコードの書式のファイルのパス（`docs/a.md:12` のように / を含む）は画面で押せるので、そのまま書く。")
 
 
 def _chat_system(language: str) -> str:
@@ -225,13 +213,13 @@ def chat_sessions_list() -> list[dict]:
     return sorted(_chat_session_rows(), key=_chat_updated_key, reverse=True)
 
 
-def _chat_native_history(sid: str, agent: str) -> list[dict]:
+def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> list[dict]:
     """過去のやりとり（会話ログから、本人の発言と Claude の文章・使ったツール）"""
     import json
     if not re.match(r"^[0-9a-f-]{36}$", sid or ""):
         raise ValueError("session id が不正")
     if not is_claude_agent(agent):
-        return _chat_log_read(sid)
+        return _chat_log_read(sid, compactions=compactions)
     f = next((claude_home_of(agent) / "projects").glob(f"*/{sid}.jsonl"), None)
     out = []
     if not f:
@@ -242,6 +230,10 @@ def _chat_native_history(sid: str, agent: str) -> list[dict]:
         except Exception:
             continue
         if j.get("isSidechain"):
+            continue
+        if j.get("type") == "system" and j.get("subtype") == "compact_boundary":
+            if compactions:
+                out.append({"role": "compaction"})
             continue
         m = j.get("message") or {}
         if j.get("type") == "user" and not j.get("isMeta"):
@@ -423,7 +415,7 @@ def _chat_log_add(sid: str, rec: dict) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-def _chat_log_read(sid: str) -> list[dict]:
+def _chat_log_read(sid: str, *, compactions: bool = False) -> list[dict]:
     import json
     f = CHAT_LOGS / f"{sid}.jsonl"
     out = []
@@ -431,6 +423,8 @@ def _chat_log_read(sid: str) -> list[dict]:
         try:
             rec = json.loads(line)
         except ValueError:
+            continue
+        if not compactions and isinstance(rec, dict) and rec.get("role") == "compaction":
             continue
         if isinstance(rec, dict) and rec.get("role") == "assistant" and isinstance(rec.get("text"), str):
             rec["text"] = chat_media.keep_reply_images(rec["text"], CHAT_LOGS / "images", f"history:{sid}:{i}")
@@ -541,16 +535,30 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     guidance = "\n\n".join(filter(None, (worklog_guidance(), place_guidance(cwd)))) if mode != "reply" else ""
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
                      "画面の承認カードで本人が答えると、そのまま処理が続きます。") if ask_codex else ""
-    instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_CHOICES, _chat_activity_hint(mode), approval_hint)))
+    if (agent_id == "codex" or account is not None) and mode != "reply":
+        if not ask_codex:
+            approval_hint = ("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません。"
+                             "カードで扱えるコマンド・編集が止まったら、手入力の依頼で盾の［範囲外の操作は確認］を選ぶと試せることを案内してください。")
+        approval_hint += (
+            "\nOpenAI のキー発行画面を連携ツールで開けないときは、同じ操作の再試行を求める前に"
+            "[OpenAI Platform の API キー画面](https://platform.openai.com/api-keys)を示し、本人が画面上で発行するよう案内してください。"
+            "キーの値はチャットに貼らないよう伝えてください。"
+            "\n署名・公証などで実行環境を変える必要があると判断したら、失敗した操作と理由を観測結果に沿って説明し、"
+            "対象の作業フォルダ・タスク・確認済みの範囲・残った操作を短い引用ブロックにまとめてください。"
+            "DayShirube 内の別チャットも同じ実行制限を使うことがあるため、環境が変わると確認できた経路を案内してください。"
+        )
+    instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode), approval_hint)))
     try:   # ハーネス: この AI が設定では守れない約束を、チャットが代わりに守る（tools/harness.py）
         import harness
         guard = harness.ChatGuard(ROOT) if mode != "reply" else None
     except Exception:
         guard = None
-    brief = guard.brief() if guard and not session else ""
-    system = "\n\n".join(filter(None, (instructions, guidance, brief, extra_system)))
+    jid = replacement or uuid.uuid4().hex[:12]
+    brief = guard.brief(chat_job=jid) if guard and not session else ""
+    system = "\n\n".join(filter(None, (instructions, guidance, brief, extra_system, CHAT_CHOICES)))
     if session:   # 再開する Codex にも、現在の設定を渡す
-        text = f"{instructions}\n\n{guidance or 'DayShirube の作業ログ自動記録はオフです。'}{chr(10) * 2 + extra_system if extra_system else ''}\n\n---\n\n{text}"
+        resumed = "\n\n".join(filter(None, (instructions, guidance or "DayShirube の作業ログ自動記録はオフです。", extra_system, CHAT_CHOICES)))
+        text = f"{resumed}\n\n---\n\n{text}"
         if mode != "reply" and HARNESS_PENDING.get(session):   # 前の返事のあとのチェックが失敗していたら、まず直してもらう
             text = HARNESS_PENDING.pop(session) + "\n\n---\n\n" + text
     extra = {"effort": effort} if effort and effort in dict(ag.efforts or []) else {}
@@ -559,7 +567,6 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         text = text if session else f"{system}\n\n---\n\n{text}"
     else:
         argv = ag.argv(exe, text, session, model or None, mode, cwd, ROOT.resolve(), paths, system, **extra)
-    jid = replacement or uuid.uuid4().hex[:12]
     env = dict(os.environ, BRIDGE_HOME=str(ROOT))
     # 実体のフォルダ（同じ版の codex-code-mode-host などがある）・リンクのフォルダ・~/.local/bin を先に
     dirs = [str(Path(exe).resolve().parent), str(Path(exe).parent), str(Path.home() / ".local" / "bin")]
@@ -625,10 +632,18 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         if app_server:
             stream = codex_chat.events(proc, approvals, cwd=cwd, session=session, model=model, effort=extra.get("effort"),
                                        message=text, images=paths, blocked=guard.blocked if guard else None,
-                                       service_tier=service_tier)
+                                       service_tier=service_tier, show_key_form=remember_approvals)
         else:
             stream = _chat_json_lines(proc.stdout)
         for j in stream:
+            if app_server and j.get("type") == "context.compacted":
+                if job["native"]:
+                    _chat_log_add(job["native"], {"role": "compaction"})
+                job["events"].append({"k": "compaction"})
+                continue
+            if app_server and j.get("type") == "openai.key_form":
+                job["events"].append({"k": "openai_key_form", **{k: j[k] for k in ("html", "output", "targets") if k in j}})
+                continue
             if app_server and j.get("type") == "turn.failed":
                 quota_error = (j.get("error") or {}).get("codexErrorInfo") == "usageLimitExceeded"
             evs = ag.parse(j, st)
@@ -1016,8 +1031,11 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             development = bool(baseline)
         import skill_grow
         if mode != "reply":
+            chosen_effort = effort
             model = model or defaults["model"] or None
             effort = effort or defaults["effort"] or None
+            if claude_like and model == "auto":   # おまかせ: the depth pick decides the effort unless this chat chose one
+                effort = chosen_effort or None
         speed = service_tier if service_tier in ("default", "fast") else defaults.get("speed")
         language = load_ui()["language"]
         skill_hint, skill_ev, picked = "", None, None
@@ -1045,6 +1063,12 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             # Lean setup (tools/chat_plan.py): never trims a running conversation, so the prompt cache survives
             options["plan"] = chat_plan.merge(chat_plan.saved(ROOT, resume), picked, bool(resume)) if mode != "reply" else None
             options["plan_how"] = "decisions" if picked else "kept"
+            if model == "auto" and options["plan"]:
+                import chat_plan as _cp
+                m, e = _cp.model_for(options["plan"])
+                label = f"{dict(CLAUDE_MODELS).get(m, m)}・{effort or e}"
+                ev = {"k": "skill_pick", "name": "Model (auto)" if language == "en" else "モデルの選択（おまかせ）", "text": label}
+                skill_ev = [skill_ev, ev] if skill_ev else ev
             options["skill_notes"] = mode != "reply" and skill_grow.enabled(prof)
             options["ask"] = ask and mode != "reply"
             if mode != "reply":
@@ -1075,7 +1099,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if jid in CHAT_JOBS:
             CHAT_JOBS[jid].update(user_request=user_request, new_thread=not session, auto_title=not (session or title), reply_mode=mode, reply_model=model, reply_effort=effort, development=development, development_baseline=baseline)
         if skill_ev and jid in CHAT_JOBS:
-            CHAT_JOBS[jid]["events"].insert(0, skill_ev)
+            for ev in reversed(skill_ev if isinstance(skill_ev, list) else [skill_ev]):
+                CHAT_JOBS[jid]["events"].insert(0, ev)
         return jid
 
 
@@ -1107,13 +1132,16 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     user_denies = ask and mode not in ("reply", "auto-deny") and _claude_user_denies_prompts()
     stream_in = ask or bool(imgs)
     import chat_plan
+    if model == "auto":   # おまかせ: Sonnet or Opus and the effort from the depth pick (standard without a pick)
+        model, auto_effort = chat_plan.model_for(plan)
+        effort = effort or auto_effort
     plan_deny, plan_args = chat_plan.claude_args(plan) if plan else ([], [])
     plan_hint = chat_plan.hint(plan, language) if plan else ""
     argv = [exe, "-p", *(["--input-format", "stream-json"] if stream_in else [message]), "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--append-system-prompt", "\n\n".join(filter(None, (_chat_system(language), CHAT_CHOICES, ws_hint, _chat_activity_hint(mode),
+            "--append-system-prompt", "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, ws_hint, _chat_activity_hint(mode),
                                                                _claude_approval_hint(mode, ask, user_denies),
                                                                worklog_guidance() if mode != "reply" else "",
-                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint))),
+                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint, CHAT_CHOICES))),
             "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *plan_args, *mode_args, *ws_args]
     launch_settings = {}
     if mode == "auto-deny":
@@ -1184,7 +1212,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                 pass   # 起動できなかった理由は CLI の標準エラーから受け取る
         final = None
         pending_edits = {}
-        rejected, quota_error = False, False
+        rejected_limit, quota_error = None, False
         for line in proc.stdout:
             try:
                 j = json.loads(line)
@@ -1196,10 +1224,13 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                 _chat_bind_session(job, j.get("session_id"), model)
                 if plan:
                     chat_plan.remember(ROOT, job["native"], plan)
-                    chat_plan.record(ROOT, job["native"], cwd, plan, plan_how)
+                    chat_plan.record(ROOT, job["native"], cwd, {**plan, "model": model, "effort": effort}, plan_how)
                 job["activity_model"] = j.get("model") or model
                 _billing_save(j.get("apiKeySource"), agent)
                 emit({"k": "init", "session": job["session"], "agent": agent, "native": job["native"], "model": j.get("model")})
+            elif t == "system" and j.get("subtype") == "compact_boundary":
+                if not pid and not j.get("isSidechain"):
+                    emit({"k": "compaction"})
             elif t == "system":
                 emit(subs.system(j))
             elif t == "stream_event":
@@ -1263,7 +1294,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                         emit({"k": "image", **tool_images})
             elif t == "rate_limit_event":
                 info = j.get("rate_limit_info") or {}
-                rejected = rejected or info.get("status") == "rejected"
+                if info.get("status") == "rejected":
+                    rejected_limit = info
                 emit({"k": "limit", "info": _limits_merge(info, agent)})
             elif t == "result":
                 failed = bool(j.get("is_error"))
@@ -1282,14 +1314,17 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             final = {"k": "done", "ok": False, "text": msg, "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model, job["cwd"])
-        if chat_quota.reached(final, err, rejected=rejected, api_error=quota_error) and not job.get("stopped"):
+        if chat_quota.reached(final, err, rejected=rejected_limit is not None, api_error=quota_error) and not job.get("stopped"):
             final.update(ok=False, text=final.get("text") or "Claude の利用上限に達しました。")
+            if rejected_limit is not None:
+                final["claude_quota"] = {"window": rejected_limit.get("rateLimitType"), "resets_at": rejected_limit.get("resetsAt")}
             if auto_handoff:
                 try:
                     if _chat_continue_on_quota(jid, seg["message"] if seg else message, mode, cwd, images, language,
                                                extra_system, history_start, ask=ask):
                         return
                 except (OSError, RuntimeError, ValueError) as exc:
+                    final.pop("claude_quota", None)
                     final["text"] = f"Claude の利用上限に達しました。自動で引き継げませんでした。\n{exc}"
         if replacement and not job["native"]:
             final.update(ok=False, text="利用上限に達しました。Claude Code を開始できませんでした。\n" + (final.get("text") or "")[-800:])
@@ -1370,13 +1405,16 @@ def chat_running() -> list[dict]:
                 for jid, j in CHAT_JOBS.items() if not j["done"]]
 
 
-def chat_poll(jid: str, since: int) -> dict:
+def chat_poll(jid: str, since: int, *, local_controls: bool = False) -> dict:
     job = CHAT_JOBS.get(jid)
     if not job:
         raise ValueError("ジョブが見つかりません")
     done = job["done"]
     end = len(job["events"])
-    return {"events": job["events"][since:end], "next": end, "done": done, "session": job["session"]}
+    events = job["events"][since:end]
+    if not local_controls:
+        events = [event for event in events if event["k"] != "openai_key_form"]
+    return {"events": events, "next": end, "done": done, "session": job["session"]}
 
 
 def chat_approve_notify(job: dict) -> bool:
