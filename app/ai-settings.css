@@ -24,6 +24,35 @@
 
 /* 接続の引き出し: 状態・3段（CLI・ログイン・試す） */
 .conn-state { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.conn-setup-next {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+.conn-more { margin-top: 14px; }
+.conn-more > summary { color: var(--ink-2); cursor: pointer; }
+.conn-login-status { margin: 8px 0 0; }
+.conn-login-status.is-checking:not([hidden]) { display: flex; align-items: flex-start; gap: 8px; }
+.conn-login-status.is-checking::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: .28em;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .conn-login-status.is-checking::before { animation: conn-check-spin .8s linear infinite; }
+}
+@keyframes conn-check-spin { to { transform: rotate(360deg); } }
 .conn-steps { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; }
 .conn-step { position: relative; display: flex; gap: 12px; padding-bottom: 18px; }
 .conn-step:last-child { padding-bottom: 0; }
