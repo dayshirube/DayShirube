@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import chat_plan as cp  # noqa: E402
 import skill_pick as sp  # noqa: E402
 
-LEAN = {"tools": "standard", "connectors": "off"}
+LEAN = {"tools": "standard", "connectors": "off", "depth": "standard"}
 
 
 class ChatPlanTest(unittest.TestCase):
@@ -31,9 +31,15 @@ class ChatPlanTest(unittest.TestCase):
         self.assertEqual(cp.merge(None, None, resumed=False), cp.FULL)       # no pick: keep everything
         self.assertEqual(cp.merge(None, LEAN, resumed=True), cp.FULL)        # older conversation without a plan
         self.assertEqual(cp.merge(cp.FULL, LEAN, resumed=True), cp.FULL)     # never trim mid-conversation
-        self.assertEqual(cp.merge(LEAN, {"tools": "standard", "connectors": "on"}, resumed=True),
-                         {"tools": "standard", "connectors": "on"})          # turning on later is allowed
+        self.assertEqual(cp.merge(LEAN, {**LEAN, "connectors": "on"}, resumed=True),
+                         {**LEAN, "connectors": "on"})                       # turning on later is allowed
+        self.assertEqual(cp.merge({**LEAN, "depth": "deep"}, {**LEAN, "depth": "light"}, resumed=True)["depth"], "deep")
         self.assertEqual(cp.merge(LEAN, None, resumed=True), LEAN)
+
+    def test_auto_model_follows_depth(self):
+        self.assertEqual(cp.model_for({"depth": "light"}), ("sonnet", "low"))
+        self.assertEqual(cp.model_for({"depth": "deep"}), ("opus", "high"))
+        self.assertEqual(cp.model_for(None), ("sonnet", "medium"))
 
     def test_remember_and_saved(self):
         cp.remember(self.ws, "s1", LEAN)
@@ -43,7 +49,8 @@ class ChatPlanTest(unittest.TestCase):
 
     def test_read_answers_rejects_unknown_values(self):
         ok = [{"type": "choice", "choice": "standard"}, {"type": "choice", "choice": "off"}]
-        self.assertEqual(cp.read_answers(ok), LEAN)
+        self.assertEqual(cp.read_answers(ok), LEAN)   # an entrance without the depth question
+        self.assertEqual(cp.read_answers([*ok, {"type": "choice", "choice": "deep"}])["depth"], "deep")
         self.assertIsNone(cp.read_answers([{"type": "choice", "choice": "standard"}, {"type": "choice", "choice": None}]))
         self.assertIsNone(cp.read_answers([]))
 
