@@ -43,14 +43,6 @@ function accountOpen(url, win) {
 const acctYen = (n) => n === 0 ? "¥0" : n ? `¥${Number(n).toLocaleString(uiLocale())}` : "—";
 const acctDate = (s, timeZone) => s ? new Date(s * 1000).toLocaleDateString(uiLocale(), { dateStyle: "medium", timeZone }) : "";
 
-function allowanceUsd(micros) {
-  const belowCent = micros > 0 && micros < 10000;
-  const cents = belowCent ? 1 : Math.round(micros / 10000);
-  const value = (cents / 100).toLocaleString(uiLocale(), { style: "currency", currency: "USD",
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
-  return belowCent ? tr("{0}未満", { 0: value }) : value;
-}
-
 function settingsAccount() {
   if (!SERVED) return "";
   loadAccount();
@@ -292,8 +284,7 @@ function accountPlans(a) {
   const card = (p) => {
     const on = p.id === cur;
     const name = p.id === "free" ? tr("ローカル（OSS）") : tr(p.name);
-    const included = Number.isSafeInteger(p.included_microusd) && p.included_microusd >= 0
-      ? tr("毎月のAI利用枠 {0} 分", { 0: allowanceUsd(p.included_microusd) }) : "";
+    const included = Number.isSafeInteger(p.included_microusd) && p.included_microusd > 0 ? tr("毎月のAI利用枠") : "";
     return `<article class="acct-plan${on ? " on" : ""}" data-plan="${esc(p.id)}"${on ? ' aria-current="true"' : ""}>
       <div class="acct-plan-head"><span class="acct-symbol" aria-hidden="true">${icons[p.id] || I.ticket}</span>
         <h3>${esc(name)}</h3>${on ? `<span class="acct-plan-tag">${I.check}${tr("今のプラン")}</span>` : ""}</div>

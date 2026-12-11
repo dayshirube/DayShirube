@@ -125,7 +125,8 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       assert.equal(await page.locator('.acct-plan.on').count(), 0, 'つないでいないときは今のプランを示さない');
       assert.equal(await page.locator('.acct-plan [data-acct-open]').count(), 0);
       assert.match(await page.locator('.acct-plan').nth(1).innerText(), /¥980/);
-      assert.match(await page.locator('[data-plan="ai"]').innerText(), /毎月のAI利用枠 \$5 分/);
+      assert.match(await page.locator('[data-plan="ai"]').innerText(), /毎月のAI利用枠/);
+      assert.doesNotMatch(await page.locator('[data-plan="ai"]').innerText(), /\$|米ドル/);
       assert.doesNotMatch(await page.locator('[data-plan="set"]').innerText(), /毎月のAI利用枠/);
       assert.match(await page.locator('.set-nav').innerText(), /アカウント/);
       await snap('1-unlinked');
