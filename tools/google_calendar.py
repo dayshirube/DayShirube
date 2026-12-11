@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import re
 import tempfile
@@ -43,7 +44,33 @@ def _request(url: str, params: dict, token: str = "") -> dict:
             detail = json.load(ex)
         except (ValueError, OSError):
             pass
-        if detail.get("error") in ("invalid_grant", "invalid_client", "unauthorized_client"):
+        error = detail.get("error") if isinstance(detail, dict) else None
+        if isinstance(error, dict):
+            entries = [
+                entry
+                for key in ("errors", "details")
+                if isinstance(error.get(key), list)
+                for entry in error[key]
+                if isinstance(entry, dict)
+            ]
+            reasons = [entry.get("reason") for entry in entries]
+        else:
+            reasons = [error]
+        safe_reasons = sorted({
+            reason for reason in reasons
+            if isinstance(reason, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", reason)
+        })
+        operation = {
+            TOKEN_URL: "oauth_token",
+            EVENTS_URL: "list_events",
+            TOKENINFO_URL: "token_info",
+        }.get(url, "other")
+        logging.getLogger(__name__).warning(
+            "%s Google Calendar request failed: operation=%s status=%d reasons=%s",
+            dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            operation, ex.code, ",".join(safe_reasons) or "unknown",
+        )
+        if error in ("invalid_grant", "invalid_client", "unauthorized_client"):
             raise CalendarError("Googleの認証が失効しています。再認証が必要です") from None
         if ex.code in (401, 403):
             raise CalendarError("予定の読み取り権限を確認してください") from None
