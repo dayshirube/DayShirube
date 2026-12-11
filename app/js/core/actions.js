@@ -104,6 +104,8 @@ function taskDlg(t) {
       <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
       ${isNew ? `<label>${tr("大枠")}<select name="project">${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === defProj ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
       <div class="row2"><label>${tr("期限")}<input type="date" name="due" value="${esc(t?.due ? String(t.due).slice(0, 10) : "")}"></label><div class="ask-field">${tr("見積（残り・時間）")}${DSUI.stepper({ name: "estimate_h", value: t?.estimate_h ?? "", min: 0, max: 999, step: 0.25, unit: tr("時間"), placeholder: "1.5", label: tr("見積（残り・時間）") })}</div></div>
+      ${isNew || ["todo", "doing"].includes(t.status) ? '<button type="button" class="btn sm" data-estimate-suggestion hidden></button>' : ""}
+      <label class="docs-check" title="${tr("自分で決めた目安の期限にする（過ぎても期限超過に数えない）")}"><input type="checkbox" name="due_target" ${t?.due_type === "target" ? "checked" : ""}>${tr("この期限は目安（約束ではない）")}</label>
       <label>${tr("優先度")}<select name="priority">${Object.entries(PRI).map(([k, l]) => `<option value="${k}" ${k === (t?.priority || "mid") ? "selected" : ""}>${tr(l)}</option>`).join("")}</select></label>
       <label>${tr("次の一手")}${isNew ? tr("（任意）") : ""}<input name="next_action" value="${esc(t?.next_action || "")}" placeholder="${tr("15〜60分で着手できる具体的な行動")}" ${isNew ? "" : "required"}></label>
       ${!isNew && t.status === "waiting" ? `<label>${tr("待っているもの")}<input name="waiting_for" value="${esc(t.waiting_for || "")}"></label>` : ""}
@@ -112,10 +114,11 @@ function taskDlg(t) {
     </form>`;
     document.body.appendChild(dlg);
     const f = $("form", dlg);
+    bindEstimateSuggestion(f, t);
     // Enter は「キャンセル」ではなく保存にする
     f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && !e.isComposing) { e.preventDefault(); $("button[value=ok]", dlg).click(); } });
     dlg.addEventListener("close", () => {
-      const v = dlg.returnValue === "ok" ? { title: f.title.value.trim(), due: f.due.value || null, estimate_h: f.estimate_h.value === "" ? null : +f.estimate_h.value, priority: f.priority.value, next_action: f.next_action.value.trim() } : null;
+      const v = dlg.returnValue === "ok" ? { title: f.title.value.trim(), due: f.due.value || null, estimate_h: f.estimate_h.value === "" ? null : +f.estimate_h.value, priority: f.priority.value, next_action: f.next_action.value.trim(), due_type: f.due_target.checked ? "target" : null } : null;
       if (v && f.project) v.project = f.project.value;
       if (v && f.waiting_for) v.waiting_for = f.waiting_for.value.trim();
       dlg.remove(); resolve(v);

@@ -39,10 +39,11 @@ function subSeg(cur, badge = {}) {
   return `<div class="seg sub-seg" data-seg-main role="tablist" aria-label="${tr("表示")}">${xs.map(([r, name]) => `<a class="${r === cur ? "on" : ""}" href="#/${r}" role="tab"${r === cur ? ' aria-selected="true"' : ""}>${esc(tr(name))}${badge[r] ? `<span class="seg-n">${badge[r]}</span>` : ""}</a>`).join("")}</div>`;
 }
 const EXT_OWNER = {};   // route → その画面を足した拡張の id（エラー表示用）
-// パックのない初期状態では、最初にストアを開く。個別の URL はその画面を優先する。
+// パックのない初期状態では、最初にストアを開く。朝（今日の計画があり、朝の確認がまだ）は「今日」。個別の URL はその画面を優先する。
 function homeRoute() {
   const hidden = D?.ui?.nav_hidden || [];
   if (D?.packs?.length && !D.packs.some((p) => p.enabled) && !hidden.includes("packs")) return "packs";
+  if (typeof morningPending === "function" && morningPending()) return "today";   // morning: show today's plan first (features/plan-draft.js)
   return "chat";   // チャットはサイドバーから隠せない（nav-edit.js）
 }
 const route = () => { const r = (location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute()); return VIEWS[r] ? r : homeRoute(); };
@@ -53,7 +54,7 @@ function viewHtml(r) {
 }
 
 // 同じ画面の描き直し（データの更新・返事の到着など）は「静かに」: 入場アニメを出さず、スクロール位置・開いた「ツール」・入力中の場所を保つ
-const SCROLLERS = ".chat-log, .memo-list, .chat-side, .cl-list, .support-log";
+const SCROLLERS = ".chat-log, .memo-list, .chat-side, .chat-side-list, .cl-list, .support-log";
 // 依頼カードの見出しは進捗で変わる。開閉状態は会話と依頼の ID で引き継ぐ。
 function detailKey(d) {
   if (d.dataset.detailKey) return d.dataset.detailKey;
@@ -69,6 +70,7 @@ document.addEventListener("compositionend", () => { IME.on = false; if (IME.wait
 let LAST_VIEW = { r: "", html: "" };
 function render(animate = true, opts = {}) {
   const r = route(), view = $("#view"), same = !animate && view.dataset.route === r;
+  if (r === "chat" && view.dataset.route === r && chatSideDeferPaint(() => render(animate, opts), true)) return;
   if (same && IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
   const html = same && opts.ifChanged ? viewHtml(r) : null;
   if (html != null && LAST_VIEW.r === r && LAST_VIEW.html === html) return;
@@ -97,8 +99,9 @@ function render(animate = true, opts = {}) {
     if (keep) {
       view.classList.add("quiet"); requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove("quiet")));
       afterPaint(true);
-      $$(SCROLLERS, view).forEach((el) => { const k = keep.sc.find((x) => x[0] === el.className + "|" + (el.dataset.pane || "")); if (el.classList.contains("support-log")) { el.scrollTop = !k || k[2] ? el.scrollHeight : k[1]; return; } if (k) el.scrollTop = el.classList.contains("chat-log") && chatPinned(el.dataset.pane) ? el.scrollHeight : k[1]; });
+      // Expanded history contributes to the scroll range, so restore it first.
       $$("details:not(.doc-dir)", view).forEach((d) => { if (keep.open.includes(detailKey(d))) d.open = true; });
+      $$(SCROLLERS, view).forEach((el) => { const k = keep.sc.find((x) => x[0] === el.className + "|" + (el.dataset.pane || "")); if (el.classList.contains("support-log")) { el.scrollTop = !k || k[2] ? el.scrollHeight : k[1]; return; } if (k) el.scrollTop = el.classList.contains("chat-log") && chatPinned(el.dataset.pane) ? el.scrollHeight : k[1]; });
       window.scrollTo(0, keep.y);
       const a = keep.act;
       if (a && a.matches?.(".chat-input, #memoTitle, #memoText, #packSearch, [data-support-form] [id]")) {

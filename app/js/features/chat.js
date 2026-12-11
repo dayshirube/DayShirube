@@ -6,7 +6,7 @@
 // 会話ごとの実行（runs）: job → {job, since, sid, msgs, title}。ペインの msgs は実行中の run.msgs と同じ配列を指す（裏で動く会話も並行して進む）
 // ペイン（panes）: チャットの窓を横に並べる（最大 CHAT_MAX_PANES）。CH.cur / msgs / draft / proj / model / mode は「選んでいるペイン」（CH.ap）のもの
 const CHAT_MAX_PANES = 3;
-const CH = { list: null, runs: {}, unread: new Set(), limits: null, cli: true, agents: null, open: {}, panes: [], ap: 0, restored: false };
+const CH = { list: null, runs: {}, unread: new Set(), limits: null, cli: true, agents: null, open: {}, runningOnly: new Set(), panes: [], ap: 0, restored: false };
 CH.openMode = localStorage.getItem("focus-chat-open") || "switch";
 try { CH.unread = new Set(JSON.parse(localStorage.getItem("focus-chat-unread") || "[]")); } catch {}  // 新着の印。読み直しても残す
 const chatSaveUnread = () => { try { localStorage.setItem("focus-chat-unread", JSON.stringify([...CH.unread])); } catch {} };
@@ -148,6 +148,7 @@ function chatAfterDoneSoon() {
 const CHAT_SOFT_SIDE = [".chat-side-list", ".chat-side-foot"];
 function chatPaintSoft() {
   if (!chatVisible()) return;
+  if (chatSideDeferPaint(chatPaintSoft)) return;
   const view = $("#view");
   if (route() !== "chat" || view.dataset.route !== "chat" || LAST_VIEW.r !== "chat" || !$(".chat-side-list", view)) { render(false, { ifChanged: true }); return; }
   if (IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
@@ -193,7 +194,15 @@ async function chatLoadList() {
     }
     chatNavBadge();
     if (!CH.restored) { CH.restored = true;  // 前回並べていた会話の履歴を読み直す
-      await Promise.all(CH.panes.map(async (P) => { if (P.cur && !P.msgs.length && !runOfSid(P.cur)) { try { P.msgs = (await apiGet("/api/chat?session=" + encodeURIComponent(P.cur))).history.map((m) => ({ ...m })); } catch { P.cur = null; } } }));
+      await Promise.all(CH.panes.map(async (P) => {
+        if (!P.cur || P.msgs.length || runOfSid(P.cur) || chatHistoryLoading(P)) return;
+        const sid = P.cur, msgs = P.msgs;
+        const isCurrent = () => P.cur === sid && P.msgs === msgs && !chatHistoryLoading(P);
+        try {
+          const { history } = await apiGet("/api/chat?session=" + encodeURIComponent(sid));
+          if (isCurrent()) P.msgs = runOfSid(sid)?.msgs || history;
+        } catch { if (isCurrent() && !runOfSid(sid)) P.cur = null; }
+      }));
       chatSavePanes(); }
   } catch (e) { if (CH.fetching === fetching) { CH.fetching = null; CH.activeUpdates = null; } CH.list ||= []; CH.stale = false; }
   chatPaintSoft();
@@ -224,11 +233,26 @@ async function chatNewConversation(agent = "") {
 }
 // 本人がその会話の返事を読んだ・続けて送った知らせ。パック（AI管制塔など）が既読の扱いに使う。
 function chatReadNotify(sid) { if (sid) window.dispatchEvent(new CustomEvent("bridge:chat-read", { detail: { sid } })); }
-async function chatReadHistory(pane, sid) {
+const chatHistoryLoading = (pane) => pane.historyLoad?.sid === pane.cur && pane.historyLoad?.msgs === pane.msgs;
+async function chatReadHistory(pane, sid, opening = false) {
+  const request = pane.historyLoad = { sid, msgs: pane.msgs };
+  const isCurrent = () => CH.panes.includes(pane) && pane.historyLoad === request && chatHistoryLoading(pane);
+  if (opening && chatVisible()) render(false);
   try {
     const { history } = await apiGet("/api/chat?session=" + encodeURIComponent(sid));
-    if (pane.cur === sid) pane.msgs = runOfSid(sid)?.msgs || history.map((m) => ({ ...m }));
-  } catch (e) { toast(tr("履歴を読めませんでした: {error}", { error: e.message }), "err"); }
+    if (!isCurrent()) return;
+    pane.msgs = runOfSid(sid)?.msgs || history;
+  } catch (e) {
+    if (!isCurrent()) return;
+    toast(tr("履歴を読めませんでした: {error}", { error: e.message }), "err");
+  } finally {
+    if (pane.historyLoad === request) delete pane.historyLoad;
+  }
+  const i = CH.panes.indexOf(pane);
+  if (opening && chatVisible(i) && $(`.chat-log[data-pane="${i}"]`)?.dataset.chatVideoLog === sid) {
+    chatPaintLog(i);
+    chatScroll(i);
+  }
 }
 async function chatOpen(sid, inNew = false, refreshHistory = false) {
   const allowed = sid === CH.cur || chatPanelCanSwitch();
@@ -251,8 +275,8 @@ async function chatOpen(sid, inNew = false, refreshHistory = false) {
   chatSavePanes();
   const run = runOfSid(sid); if (run) { P.msgs = run.msgs; if (chatVisible()) { render(false); chatScroll(); } return; }
   const ss = sid && chatSess(sid); if (ss && ss.running) toast(tr("この会話はデスクトップアプリなどで開いたまま動いています（読むだけ。続きはそちらで）"), "warn");
-  if (sid) await chatReadHistory(P, sid);
-  if (chatVisible()) { render(false); chatScroll(); }
+  if (sid) await chatReadHistory(P, sid, true);
+  else if (chatVisible()) { render(false); chatScroll(CH.ap); }
 }
 function chatNotice(sid) {
   location.hash = "#/chat?" + new URLSearchParams({ session: sid });
@@ -320,6 +344,12 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   const text = typed.trim() ? typed + note : note.trimStart();
   const imgs = override == null ? (P.imgs || []) : (oimgs || []);
   if (!text && !imgs.length) return;
+  if (override == null && !imgs.length && !files?.length && isIcsChatCommand(typed)) {
+    P.draft = "";
+    chatStash(P);
+    if (ta) { ta.value = ""; chatGrow(ta); }
+    return openIcsManager();
+  }
   // この画面で返事を書いている途中なら、送信待ちに入れて、返事が終わったらすぐ送る（割り込み。返事を待たずに書いておける）
   const busyRun = curRun();
   if (busyRun && override == null) {
@@ -327,6 +357,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
     if (ta) { ta.value = ""; chatGrow(ta); }
     chatPaintImgs(CH.ap); chatPaintQueue(CH.ap); return;
   }
+  if (chatHistoryLoading(P)) { toast(tr("読み込み中…")); return; }
   if (!fromQueue && chatLocked()) { toast(tr("処理中です。終わってから送信できます（入力した文は残ります）")); return; }
   const msgs = P.msgs, sid = P.cur, agent = chatAgentId();
   const handoff = sid && chatNextAgent(P) ? { agent, note: P.next.note } : null;   // 別の AI を予約していれば、この発言から引き継ぐ
@@ -479,13 +510,14 @@ function chatApply(run, r) {
     }
     else if (e.k === "delta") { const m = live(); if (m.bid && m.bid !== e.id) { m.live = false; const n = live(); n.bid = e.id; n.text += e.text; } else { m.bid = e.id; m.text += e.text; } }
     else if (e.k === "text") { const m = msgs.slice().reverse().find((x) => x.bid === e.id); if (m) m.text = e.text; else { const n = live(); n.bid = e.id; n.text = e.text; } }
-    else if (e.k === "skill_pick") {
+    else if (e.k === "skill_pick" || e.k === "compaction") {
       const last = msgs.at(-1);
       if (last?.live && !last.text) msgs.pop();
       else if (last?.live) last.live = false;
-      msgs.push({ role: "skill_pick", name: e.name, text: e.text });
+      msgs.push({ role: e.k, name: e.name, text: e.text });
     }
     else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
+    else if (e.k === "openai_key_form") msgs.push({ ...e, role: "openai_key_form" });
     else if (e.k === "image") {
       if (e.bid && msgs.some((m) => m.role === "image" && m.bid === e.bid)) continue;
       const last = msgs[msgs.length - 1];
@@ -792,7 +824,42 @@ async function saveWorklog(k, btn) {
   catch (err) { btn.disabled = false; toast(tr("記録できませんでした: {0}", { 0: err.message }), "err"); }
 }
 const CLAUDE_AUTH_ERROR = /authenticate|oauth|session expired|not logged|please run \/login|invalid api key/i;
+function chatOpenAIKeyFormHtml(m) {
+  if (m._formHtml) return m._formHtml;
+  const title = tr("OpenAI API キーの発行先");
+  const platform = `<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">${tr("OpenAI Platform で発行")}</a>`;
+  if (!m.html) return `<div class="readonly-note">${I.alert}<span>${tr("発行画面を読み込めませんでした")} ${platform}</span></div>`;
+  // The official picker runs in an opaque origin. Give it the single read-only
+  // result already fetched by Codex, with no connection back to the chat.
+  const payload = JSON.stringify({ toolOutput: m.output, targets: m.targets }).replace(/</g, "\\u003c");
+  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
+  const src = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">
+    <style>.openai-platform-form .openai-platform-actions,
+      .openai-platform-form .openai-platform-fine-print,
+      .openai-platform-targets ~ * { display: none !important; }</style>
+    <script>{
+      const { toolOutput, targets } = ${payload};
+      window.openai = Object.freeze({
+        toolOutput,
+        theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+        locale: ${JSON.stringify(document.documentElement.lang === "en" ? "en" : "ja")},
+        callTool: async (name) => {
+          if (name !== "list_openai_api_key_targets") throw new Error("OpenAI Platform required");
+          return { structuredContent: { organizations: targets } };
+        }
+      });
+    }</script>${m.html.replace(/^\s*<!doctype html>/i, "")}`;
+  m._formHtml = `<section class="card">
+    <b>${title}</b>
+    <iframe title="${esc(title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"
+      style="width:100%;height:520px;border:0" srcdoc="${esc(src)}"></iframe>
+    <p class="sub">${tr("ここでは発行先を確認できます。キーの作成は OpenAI Platform で続けてください。")} ${platform}</p>
+  </section>`;
+  return m._formHtml;
+}
+
 function chatMsgHtml(m, cwd, agent) {
+  if (m.role === "compaction") return `<div class="chat-meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
@@ -800,6 +867,7 @@ function chatMsgHtml(m, cwd, agent) {
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
   if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`;
   if (m.role === "approve") return chatApproveHtml(m);
+  if (m.role === "openai_key_form") return chatOpenAIKeyFormHtml(m);
   if (m.role === "toolerr") return `<div class="chat-tool err">${I.alert}<span>${esc(m.text)}</span></div>`;
   if (m.role === "error") {
     if (clIsCodex(agent) && codexManagedPreferencesError(m.text)) {
@@ -897,12 +965,15 @@ const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pan
 function chatLogHtml(pane) {
   // 画面全体を描いた直後も、そのときの HTML を基準にして、同じ行は描き直さない。
   pane.renderedItems = pane.msgs.length ? chatPaneItems(pane) : [];
-  return pane.renderedItems.length ? pane.renderedItems.join("") : chatEmpty();
+  return pane.renderedItems.length ? pane.renderedItems.join("") : chatLogPlaceholder(pane);
 }
+const chatLogPlaceholder = (pane) => chatHistoryLoading(pane)
+  ? `<div class="chat-empty" role="status">${tr("読み込み中…")}</div>`
+  : chatEmpty();
 // 変わった単位だけ差し替える（全体を書き換えると、ちらつき・スクロールの飛び・開いた「ツール」が閉じるため）
 function chatPaintLog(i) {
   const b = $(`.chat-log[data-pane="${i}"]`); if (!b) return; const pane = CH.panes[i], m = pane?.msgs || [];
-  if (!m.length) { b.innerHTML = chatEmpty(); b._items = null; return; }
+  if (!m.length) { b.innerHTML = chatLogPlaceholder(pane); b._items = null; return; }
   const items = chatPaneItems(pane), prev = b._items || pane.renderedItems || [];   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
   const openFiles = new Set($$(".chat-files[open]", b).map(detailKey));
   if (b.children.length !== prev.length) {
@@ -951,7 +1022,7 @@ function chatEmpty() {
     ${typeof startHint === "function" ? startHint() : ""}
   </div>`;
 }
-// プランの使用量。枠ごとに取得時刻を持つ（Fable の枠は Fable を使ったときだけ届く）。リセット時刻を過ぎた枠は 0% として出す
+// Plan usage is reported per window. A previous window's snapshot expires at reset.
 const LIM_LABELS = { five_hour: "5時間", seven_day: "7日間", seven_day_overage_included: "Fable 7日" };
 const LIM_NOTES = { seven_day_overage_included: "Fable 用の別枠（Fable を使ったときだけ届くので、Fable で話すたびに更新）" };
 const CHAT_LIMITS = { claudeBusy: false, claudeAutoAt: 0, codex: new Map() };
@@ -966,11 +1037,16 @@ function limitMeter(L, showRefresh = true) {
   if (!L?.unifiedWindows) return "";
   const w = L.unifiedWindows, now = Date.now() / 1000;
   const keys = ["five_hour", "seven_day", "seven_day_overage_included", ...Object.keys(w).filter((k) => !LIM_LABELS[k])];
-  const row = (k) => { const x = w[k]; if (!x) return ""; const label = LIM_LABELS[k] || k; const reset = x.resetsAt && x.resetsAt < now;
-    const pct = reset ? 0 : Math.round((x.utilization || 0) * 100); const cls = pct >= 90 ? "crit" : pct >= 70 ? "warn" : "";
+  const row = (k) => { const x = w[k]; if (!x) return ""; const label = tr(LIM_LABELS[k] || k); const reset = x.resetsAt && x.resetsAt <= now;
+    const pct = Number.isFinite(x.utilization) ? Math.round(x.utilization * 100) : null;
+    const blocked = !reset && x.status === "rejected";
+    const cls = reset ? "reset" : blocked || pct >= 90 ? "crit" : pct >= 70 ? "warn" : "";
     const rs = x.resetsAt ? new Date(x.resetsAt * 1000) : null; const rsT = rs ? `${mdw(rs)} ${fmtHM(rs.getHours() * 60 + rs.getMinutes())}` : "";
-    const tip = `${label}: ${reset ? tr("{0} にリセット済み（前回 {1}%）", { 0: rsT, 1: Math.round((x.utilization || 0) * 100) }) : tr("{0}% 使用{1}", { 0: pct, 1: rsT ? tr("（{0} にリセット）", { 0: rsT }) : "" })}・${agoText(x.at || L.at)}に取得${LIM_NOTES[k] ? `\n${LIM_NOTES[k]}` : ""}`;
-    return `<div class="lim ${cls}${reset ? " reset" : ""}" title="${esc(tip)}"><span>${esc(label)}</span><span class="lim-bar"><i style="width:${pct}%"></i></span><b>${reset ? "0%" : `${pct}%`}</b><small class="lim-rs">${x.resetsAt && !reset ? esc(limUntil(x.resetsAt)) : ""}</small></div>`; };
+    const usage = pct == null ? "—" : `${pct}%`;
+    const status = reset ? tr("リセット後の記録待ち") : blocked ? tr("上限に到達") : usage;
+    const tip = [label, status, rsT && !reset ? tr("{0} に枠がリセットされます。", { 0: rsT }) : "", tr("{0}に取得", { 0: agoText(x.at || L.at) }), LIM_NOTES[k]].filter(Boolean).join(" · ");
+    const remaining = reset ? tr("更新待ち") : x.resetsAt ? limUntil(x.resetsAt) : blocked ? tr("上限に到達") : "";
+    return `<div class="lim ${cls}" title="${esc(tip)}"><span>${esc(label)}</span><span class="lim-bar"><i style="width:${reset ? 0 : Math.min(pct ?? 0, 100)}%"></i></span><b>${reset ? "—" : usage}</b><small class="lim-rs">${esc(remaining)}</small></div>`; };
   return `<div class="lims">${keys.map(row).join("")}<div class="lim-foot"><span>${tr("{0}に取得", { 0: esc(agoText(L.at)) })}</span>${showRefresh ? chatLimitRefreshButton("claude") : ""}</div></div>`;
 }
 function chatLimitRefreshButton(agent) {
@@ -1133,20 +1209,24 @@ function viewChat() {
       <span class="memo-item-t"><b class="chat-list-title"><span>${esc(x.title)}</span></b>${mark}</span>${status}</button>`;
   };
   const list = chatGrpSort([...groups.values()]).map((g) => {
-    const folded = !q && CH.fold.has(g.key);   // 見出しを押すと、まとまりごと たたむ（検索中は全部出す）。たたんでも応答中・新着の数は見出しに出す
+    const runningOnly = !q && CH.runningOnly.has(g.key);
+    const folded = !q && !runningOnly && CH.fold.has(g.key);
     const open = !!CH.open[g.key];
-    const items = folded ? [] : chatNestChildren(g.items);
-    const compact = q || folded ? null : chatRecentSessions(g.items, 4, keep);
-    const expanded = compact && chatRecentSessions(g.items, 20, keep);
+    const runs = g.items.map((x) => runOfSid(x.id)).filter(Boolean);
+    const replying = new Set(runs.filter((run) => !chatWaitingApproval(run)).map((run) => run.sid));
+    const nWaiting = runs.length - replying.size;
+    const nRun = replying.size;
+    const items = folded ? [] : chatNestChildren(runningOnly ? g.items.filter((x) => replying.has(x.id)) : g.items);
+    const compact = q || folded || runningOnly ? null : chatRecentSessions(g.items, 4, keep);
+    const expanded = compact && chatRecentSessions(g.items, 10, keep);
     const visible = open ? expanded : compact;
     const shown = visible ? items.filter((x) => visible.has(x.id)) : items;
     const more = expanded && [...expanded].some((id) => !compact.has(id));
-    const runs = folded ? g.items.map((x) => runOfSid(x.id)).filter(Boolean) : [];
-    const nWaiting = runs.filter(chatWaitingApproval).length;
-    const nRun = runs.length - nWaiting;
+    const runLabel = tr("応答中の会話 {0}件", { 0: nRun });
+    const runButton = !q && (nRun || runningOnly) ? `<button type="button" class="memo-src chat-run" data-chat-running-only="${esc(g.key)}" aria-pressed="${runningOnly}" aria-label="${runLabel}" title="${runLabel}">${nRun ? `<span class="chat-spin" aria-hidden="true"></span>` : ""}${nRun}</button>` : "";
     const nNew = g.items.filter((x) => CH.unread.has(x.id)).length;
-    return `<div class="chat-grp${folded ? " folded" : ""}" data-grp="${esc(g.key)}"><div class="chat-grp-h" data-chat-fold="${esc(g.key)}" draggable="true" role="button" aria-expanded="${!folded}" title="${tr("{0}（ドラッグで並べ替え）", { 0: folded ? tr("開く") : tr("たたむ") })}"><span class="chat-grp-chev">${I.right}</span><span class="dot" style="background:${g.color}"></span><b title="${esc(g.label)}">${esc(g.label)}</b>${folded ? `<span class="count">${g.items.length}</span>${nWaiting ? `<span class="memo-src chat-approval-count">${esc(tr("許可待ち {0}件", { 0: nWaiting }))}</span>` : ""}${nRun ? `<span class="memo-src chat-run" role="img" aria-label="${tr("応答中の会話 {0}件", { 0: nRun })}" title="${tr("応答中の会話 {0}件", { 0: nRun })}"><span class="chat-spin"></span>${nRun}</span>` : ""}${nNew ? `<span class="memo-src chat-new">${tr("新着")} ${nNew}</span>` : ""}` : ""}<span class="memo-spacer"></span>${g.pid != null ? `<button class="icon-btn sm" data-chat-new-proj="${esc(g.pid)}" title="${tr("{0} で新しい会話", { 0: esc(g.label) })}">${I.plus}</button>` : ""}</div>
-      ${shown.map((x) => item(x) + chatPendingChildren(x.id)).join("")}
+    return `<div class="chat-grp${folded ? " folded" : ""}" data-grp="${esc(g.key)}"><div class="chat-grp-h" data-chat-fold="${esc(g.key)}" draggable="true" title="${tr("{0}（ドラッグで並べ替え）", { 0: folded ? tr("開く") : tr("たたむ") })}"><button type="button" class="chat-grp-toggle" aria-expanded="${!folded}"><span class="chat-grp-chev">${I.right}</span><span class="dot" style="background:${g.color}"></span><b title="${esc(g.label)}">${esc(g.label)}</b></button>${folded ? `<span class="count">${g.items.length}</span>${nWaiting ? `<span class="memo-src chat-approval-count">${esc(tr("許可待ち {0}件", { 0: nWaiting }))}</span>` : ""}${nNew ? `<span class="memo-src chat-new">${tr("新着")} ${nNew}</span>` : ""}` : ""}${runButton}<span class="memo-spacer"></span>${g.pid != null ? `<button class="icon-btn sm" data-chat-new-proj="${esc(g.pid)}" title="${tr("{0} で新しい会話", { 0: esc(g.label) })}">${I.plus}</button>` : ""}</div>
+      ${shown.map((x) => item(x) + (runningOnly ? "" : chatPendingChildren(x.id))).join("")}
       ${more ? `<button type="button" class="chat-more" data-chat-grp="${esc(g.key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}">
         <span aria-hidden="true">${I.right}</span>${open ? tr("たたむ") : tr("以前の会話")}
       </button>` : ""}</div>`; }).join("");
@@ -1165,20 +1245,16 @@ function chatPaneHtml(i, compact = false) {
     const workTask = CH.task && BY_ID[CH.task];
     const busy = chatBusy();
     const spinner = busy ? `<span class="chat-spin" role="img" aria-label="${tr("応答中")}" title="${tr("応答中")}"></span>` : "";
-    const titleSpinner = workTask ? "" : spinner;
+    const titleSpinner = spinner;
     return `<section class="panel chat-main ${!compact && n > 1 && i === ap ? "on" : ""}" data-pane="${i}">
-        ${workTask ? `<div class="chat-work">
-          ${spinner || I.target}
-          <button class="task-id" data-task="${esc(CH.task)}" title="${tr("タスクを開く")}">${esc(CH.task)}</button>
-          <b title="${esc(workTask.title)}">${esc(workTask.title)}</b>
-          <button type="button" class="icon-btn sm" data-chat-endwork ${busy ? "disabled" : ""} aria-label="${tr("作業を終える")}" data-tip="${tr("作業を終える")}|${tr("今日やったことをまとめて、タスクに記録する作業メモを出してもらう")}">${I.check}</button>
-          <button type="button" class="icon-btn sm" data-chat-unwork title="${tr("この会話とタスクのひも付けを外す")}">${I.x}</button>
-        </div>` : ""}
         <div class="chat-where">
           <div class="chat-where-info">${(() => { const ss = CH.cur && chatSess(CH.cur);
           if (ss) {
             const g = chatGroupOf(ss.cwd);
-            return `<div class="chat-where-title">${titleSpinner || `<span class="dot" style="background:${g.color}"></span>`}<b title="${esc(ss.title)}">${esc(ss.title)}</b><button type="button" class="icon-btn sm chat-rename" data-chat-rename="${esc(ss.id)}" data-tip="${tr("会話名を変更")}" aria-label="${tr("会話名を変更")}">${I.edit}</button></div>
+            // A task-linked chat shows the task ID once, so drop the auto-generated "作業: ID " prefix from the title.
+            const prefix = workTask ? `作業: ${CH.task} ` : "", raw = String(ss.title || "");
+            const shown = prefix && raw.startsWith(prefix) && raw.length > prefix.length ? raw.slice(prefix.length) : raw;
+            return `<div class="chat-where-title">${titleSpinner || `<span class="dot" style="background:${g.color}"></span>`}${workTask ? `<button class="task-id chat-work-id" data-task="${esc(CH.task)}" data-tip="${tr("タスクを開く")}">${esc(CH.task)}</button>` : ""}<b title="${esc(ss.title)}" data-chat-rename-dbl="${esc(ss.id)}">${esc(shown)}</b><button type="button" class="icon-btn sm chat-rename" data-chat-rename="${esc(ss.id)}" data-tip="${tr("会話名を変更")}" aria-label="${tr("会話名を変更")}">${I.edit}</button></div>
               <small class="chat-where-cwd" data-tip="${tr("この会話が動くフォルダ|{0}", { 0: esc(ss.cwd) })}">${I.folder}<span>${esc(String(ss.cwd || "").split(/[\\/]/).filter(Boolean).pop() || g.sub)}</span></small>
               ${chatRequestOrigin(ss.bot_request)}${chatRegOffer(ss)}${ss.running ? `<span class="badge st-waiting">${I.alert}${tr("デスクトップで開いている（ここでは読むだけ）")}</span>` : ""}`;
           }
@@ -1190,6 +1266,7 @@ function chatPaneHtml(i, compact = false) {
               { h: tr("登録していない場所"), items: [...places.map((x) => ({ attrs: `data-chat-place-opt="${esc(x)}"`, name: chatBaseName(x), note: cwdShort(x), on: x === place })),
                 { attrs: `data-chat-place-pick`, name: tr("ほかのフォルダを選ぶ…"), note: tr("ホームの下ならどこでも") }] }] })}<span>${tr("で始める")}</span>`; })()}</div>
           <div class="chat-where-tools">
+            ${workTask ? `<span class="chat-work-btns"><button type="button" class="icon-btn sm" data-chat-endwork ${busy ? "disabled" : ""} aria-label="${tr("作業を終える")}" data-tip="${tr("作業を終える")}|${tr("今日やったことをまとめて、タスクに記録する作業メモを出してもらう")}">${I.check}</button><button type="button" class="icon-btn sm" data-chat-unwork aria-label="${tr("この会話とタスクのひも付けを外す")}" data-tip="${tr("この会話とタスクのひも付けを外す")}">${I.unlink}</button></span>` : ""}
             ${typeof chatDocPickHtml === "function" ? chatDocPickHtml() : ""}
             ${chatSessMenu(CH.cur && chatSess(CH.cur))}
             <span class="chat-pane-btns" ${compact ? "hidden" : ""}>${n > 1 ? `<button class="icon-btn sm" data-chat-close aria-label="${tr("この窓を閉じる")}" data-tip="${tr("この窓を閉じる|返事の途中でも裏で続きます")}">${I.x}</button>` : ""}</span>${typeof chatPanelBtn === "function" && !compact && i === n - 1 ? chatPanelBtn() : ""}

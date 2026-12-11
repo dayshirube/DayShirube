@@ -28,7 +28,25 @@ document.addEventListener("click", async (e) => {
   const cho = el.closest("[data-chat-open]"); if (cho) { chatOpen(cho.dataset.chatOpen, (CH.openMode === "new") !== (e.ctrlKey || e.metaKey || e.shiftKey)); return; }
   const com = el.closest("[data-chat-openmode]"); if (com) { CH.openMode = com.dataset.chatOpenmode; localStorage.setItem("focus-chat-open", CH.openMode); render(false); return; }
   const cnp = el.closest("[data-chat-new-proj]"); if (cnp) { e.stopPropagation(); CH.proj = cnp.dataset.chatNewProj; localStorage.setItem("focus-chat-proj", CH.proj); chatNewConversation(); return; }
-  const cfd = el.closest("[data-chat-fold]"); if (cfd) { const k = cfd.dataset.chatFold; CH.fold.has(k) ? CH.fold.delete(k) : CH.fold.add(k); try { localStorage.setItem("focus-chat-fold", JSON.stringify([...CH.fold])); } catch {} render(false); return; }
+  const running = el.closest("[data-chat-running-only]");
+  if (running) {
+    const key = running.dataset.chatRunningOnly;
+    if (!CH.runningOnly.delete(key)) CH.runningOnly.add(key);
+    render(false);
+    const selector = CSS.escape(key);
+    ($(`[data-chat-running-only="${selector}"]`) || $(`[data-chat-fold="${selector}"] .chat-grp-toggle`))?.focus({ preventScroll: true });
+    return;
+  }
+  const cfd = el.closest("[data-chat-fold]");
+  if (cfd) {
+    const key = cfd.dataset.chatFold;
+    if (CH.runningOnly.delete(key)) CH.fold.delete(key);
+    else if (!CH.fold.delete(key)) CH.fold.add(key);
+    delete CH.open[key];
+    try { localStorage.setItem("focus-chat-fold", JSON.stringify([...CH.fold])); } catch {}
+    render(false);
+    return;
+  }
   const cgp = el.closest("[data-chat-grp]");
   if (cgp) {
     const key = cgp.dataset.chatGrp;
