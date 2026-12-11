@@ -1,0 +1,1 @@
+- Today: scrolling over the sticky timeline panel now passes on to the page once the panel reaches its top or bottom, so the page can be scrolled back up.
