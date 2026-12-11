@@ -57,9 +57,9 @@
    - **Windows 11 x64（試験版）** — `DayShirube-Setup.exe` を開き、言語を選んで案内に沿って進めます。「DayShirube を開く」にチェックを入れたまま完了します。未署名の試験版のため、SmartScreen の警告が出たり、Windows のセキュリティ設定で実行が止まったりすることがあります。
 3. 画面の **「はじめに」** に沿って勤務時間や仕事の大枠を設定します。AI 接続は後回しにでき、ローカル利用ならアカウント登録も不要です。次回は Mac の「アプリケーション」か Windows のスタートメニューから開けます。
 
-![表示言語を選んでセットアップを始める「DayShirube へようこそ」画面](app/guide/ja/images/start.png)
+![初回起動時の「DayShirube へようこそ」画面と開始ボタン](app/guide/ja/images/start-intro.png)
 
-最初の画面で表示言語を選びます。チャットの返答と音声入力にも同じ言語が使われます。
+「セットアップを始める」を押すと、表示言語を選べます。チャットの返答と音声入力にも同じ言語が使われます。
 
 [インストールと初回セットアップ](docs/commands.md#インストールと初回セットアップ)に、Mac の `DayShirube.command`、Windows の ZIP・WSL で始める方法もあります。Linux の試験利用では、本体フォルダで `python3 tools/first_run.py` を実行します。Claude Code で設定する場合は、本体フォルダで起動して `/setup` と入力します。以後、Claude Code は**ワークスペースで**起動します。2台目で同じデータを使う場合は [PC 間の同期](docs/commands.md#pc-間の同期2台以上で使う) を見てください。
 

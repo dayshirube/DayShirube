@@ -42,9 +42,9 @@ DayShirube keeps the app (this repository) separate from your data (a *workspace
    - **Windows 11 x64 (preview)** — Run `DayShirube-Setup.exe`, choose a language and follow the installer. Leave “Open DayShirube” checked and select “Finish”. The preview is unsigned, so SmartScreen may warn or Windows security settings may block it.
 3. Follow **Getting started** to set up your work hours and projects. You can skip connecting AI and start using DayShirube locally without an account. To reopen the app, use Applications on Mac or the Start menu on Windows.
 
-![Getting started screen with a language picker and a button to start setup](docs/images/readme-en/start.png)
+![First-launch welcome screen with a Start setup button](docs/images/readme-en/start.png)
 
-Choose your display language on the welcome screen. It also sets the language for chat replies and voice input.
+Select **Start setup**, then choose your display language. It also sets the language for chat replies and voice input.
 
 For other ways to start, see the [installation and command guide (Japanese)](docs/commands.md#インストールと初回セットアップ), including the Windows ZIP and WSL options. When running from source, clone this repository and use `DayShirube.command` on Mac or `python3 tools/first_run.py` on experimental Linux. You can also run `claude` in the repository and type `/setup` for guided workspace setup.
 
