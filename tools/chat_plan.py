@@ -7,8 +7,10 @@ also answers two more questions:
 
 - tools: "standard" (files, commands, search, web) or "parallel" (adds Agent and Workflow)
 - connectors: "off" (no MCP connectors) or "on" (mail, calendar, Slack, Drive, ...)
+- depth: "light" / "standard" / "deep". Used only when the chat model is "auto" (おまかせ):
+  light = Sonnet at low effort, standard = Sonnet, deep = Opus at high effort.
 
-A conversation never loses tools or connectors once it had them: the tool list is the start of the
+A conversation never loses tools or connectors, or goes to a lighter model, once it had them: the tool list is the start of the
 prompt cache, so trimming mid-conversation would rewrite the whole cache. Turning them on later is
 allowed (one cache rewrite). Resumed conversations with no saved plan keep everything.
 Failures fall back to the full setup, so the chat always continues.
@@ -37,8 +39,24 @@ CONNECTORS_Q = {"type": "choice", "name": "connectors", "choices": [
 ], "instructions": ("Choose on only when the request names an external service or clearly needs one. "
                      "Task IDs, plans, schedules and notes are kept inside DayShirube, so they mean off.")}
 
-RANK = {"tools": ("standard", "parallel"), "connectors": ("off", "on")}
-FULL = {"tools": "parallel", "connectors": "on"}
+DEPTH_Q = {"type": "choice", "name": "depth", "choices": [
+    {"value": "light", "description": "Quick and routine: a short answer, a status check, one small edit, adding or updating a task, "
+                                      "greetings, simple lookups."},
+    {"value": "standard", "description": "Ordinary work: planning the day, organizing notes, writing a document or message, "
+                                         "a normal bug fix or feature, research with a few sources."},
+    {"value": "deep", "description": "Hard reasoning: design or architecture decisions, tricky bugs whose cause is unclear, "
+                                     "large refactors, security, careful review, long multi-step investigations, or the user asks for the best quality."},
+], "instructions": "Choose how much reasoning this request needs. Do not under-rate hard requests; quality matters more than cost there."}
+
+QUESTIONS = [TOOLS_Q, CONNECTORS_Q, DEPTH_Q]
+RANK = {"tools": ("standard", "parallel"), "connectors": ("off", "on"), "depth": ("light", "standard", "deep")}
+FULL = {"tools": "parallel", "connectors": "on", "depth": "standard"}
+DEPTH_MODEL = {"light": ("sonnet", "low"), "standard": ("sonnet", "medium"), "deep": ("opus", "high")}
+
+
+def model_for(plan: dict | None) -> tuple[str, str]:
+    """(model, effort) for the "auto" model choice."""
+    return DEPTH_MODEL[(plan or {}).get("depth") if (plan or {}).get("depth") in DEPTH_MODEL else "standard"]
 
 
 def _store(ws: Path) -> Path:
@@ -55,7 +73,9 @@ def _load(ws: Path) -> dict:
 
 def saved(ws: Path, native: str | None) -> dict | None:
     p = _load(ws).get(native) if native else None
-    return {k: p[k] for k in RANK if p.get(k) in RANK[k]} if isinstance(p, dict) and all(p.get(k) in RANK[k] for k in RANK) else None
+    if not isinstance(p, dict) or any(p.get(k) not in RANK[k] for k in ("tools", "connectors")):
+        return None
+    return {**{k: p[k] for k in ("tools", "connectors")}, "depth": p.get("depth") if p.get("depth") in RANK["depth"] else "standard"}
 
 
 def remember(ws: Path, native: str | None, plan: dict | None) -> None:
@@ -85,14 +105,15 @@ def merge(prev: dict | None, picked: dict | None, resumed: bool) -> dict:
 
 
 def read_answers(answers: list[dict]) -> dict | None:
-    """The tools/connectors answers of a Decisions API reply (questions 2 and 3), or None."""
-    if len(answers) < len(RANK):
-        return None
+    """The setup answers of a Decisions API reply (after the skill question), or None.
+    tools and connectors are required; depth falls back to standard (an entrance that does not ask it)."""
     out = {}
-    for key, a in zip(RANK, answers):
-        if not isinstance(a, dict) or a.get("type") != "choice" or a.get("choice") not in RANK[key]:
+    for i, key in enumerate(RANK):
+        a = answers[i] if i < len(answers) else None
+        ok = isinstance(a, dict) and a.get("type") == "choice" and a.get("choice") in RANK[key]
+        if not ok and key != "depth":
             return None
-        out[key] = a["choice"]
+        out[key] = a["choice"] if ok else "standard"
     return out
 
 
@@ -126,6 +147,6 @@ def record(ws: Path, native: str | None, cwd: Path, plan: dict, how: str) -> Non
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fp:
             fp.write(json.dumps({"at": dt.datetime.now().isoformat(timespec="seconds"), "native": native, "cwd": str(cwd),
-                                 "how": how, **{k: plan[k] for k in RANK}}, ensure_ascii=False) + "\n")
+                                 "how": how, **{k: plan.get(k) for k in (*RANK, "model", "effort")}}, ensure_ascii=False) + "\n")
     except OSError:
         pass
