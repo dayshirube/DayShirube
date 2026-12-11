@@ -1,6 +1,9 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
 > 最終更新: 2026-12-12
+> 変更履歴: 2026-12-12 Mac の初回セットアップからも AI CLI のログインを開けるようにした
+> 変更履歴: 2026-12-12 Windows 単体版の初回設定から AI CLI のサインインを開けるようにした
+> 変更履歴: 2026-12-12 Windows 単体版の CLI の検出先とログイン状態の表示を明記
 > 変更履歴: 2026-12-12 引き継ぎで記録から確認した次の一手と AI の追加提案を分けるようにした
 > 変更履歴: 2026-12-11 dev Gateway の秘書応答を架空データで定期評価するコマンドを追加
 > 変更履歴: 2026-12-11 秘書の状況報告・方針相談で新しい記録と既存の決定を照合し、子タスクの集計を CLI から取得するようにした
@@ -108,6 +111,14 @@ flowchart TD
 | 作った・直した資料（カード・ツールの行の差分） | Edit・Write の記録から | 返事の始めに作業フォルダの文字のファイルを覚え、コマンド・ファイル変更のたびに見直して差分を作る（`tools/codex_edits.py`。シェルで書き換えても出る。コマンドの外（Codex が考えている間）の変化は数えない。大きいフォルダは上限を超えた分はパスだけ。カードの「± 差分」用に、会話の前の中身と1回ごとの前後を `data/chat_logs/edits/<会話>.json` に残す。途中で Claude と Codex を引き継いだ会話は、両方の記録をまとめて出す＝`tools/chat_edits.py`） | Codex と同じ仕組み（編集のツールとコマンドのたびに作業フォルダを見直す） |
 | 画像 | あり | あり（`-i` で渡す） | なし（非対話で渡す方法が無い） |
 | 許可 | 「編集と tasks.py だけ」/「おまかせ」 | 作業フォルダとワークスペースに書き込める。ネット接続は許可メニューで選ぶ。「確認なし（作業範囲内）」を選ぶと、範囲外の要求は確認なしで拒否する。承認カードでは1回の許可か、同じ操作を起動中に覚える許可を選べる | 「このフォルダとデータの編集・tasks.py・読むだけのコマンド」/「おまかせ（コマンドも可）」。許可の無い操作は止まらずに飛ばされ、チャットに「許可が無いので実行しませんでした」と出る |
+
+## Windows 単体版で CLI をつなぐ
+
+「はじめに」または「設定 → AI」で接続画面を開くと、CLI の検出、ログイン状態、試す操作を順に確認できます。インストール済みでも CLI が未検出なら、Windows PowerShell で案内された `--version` コマンドを実行し、必要に応じて DayShirube を開き直して［CLI を探し直す］を押します。
+
+Windows 単体版は PATH と各 CLI の標準インストール先を探します。Codex の npm 版はパッケージ内の Windows 用実行ファイルを使います。WSL で動く DayShirube は WSL 側の CLI を使います。 [出典：Codex の Windows インストーラー](https://github.com/openai/codex/blob/main/scripts/install/install.ps1) [出典：Codex の npm 起動処理](https://github.com/openai/codex/blob/main/codex-cli/bin/codex.js) [出典：Claude Code セットアップ](https://code.claude.com/docs/en/setup) [出典：Antigravity CLI のセットアップ](https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli)
+
+Mac と Windows 単体版の初回セットアップでは、検出した既定接続の実行ファイルを［ログインを開く］から別ウィンドウで起動できます。認証は本人がその画面で行います。DayShirube はログイン状態を確認し、次の設定へ進むボタンを表示します。ターミナルを開けないときは、手動のコマンドを表示します。
 
 ## Claude を使い始める手順
 
