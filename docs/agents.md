@@ -1,6 +1,7 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
 > 最終更新: 2026-12-11
+> 変更履歴: 2026-12-11 dev Gateway の秘書応答を架空データで定期評価するコマンドを追加
 > 変更履歴: 2026-12-11 秘書の状況報告・方針相談で新しい記録と既存の決定を照合し、子タスクの集計を CLI から取得するようにした
 > 変更履歴: 2026-12-09 本体を直接編集するチャットの自動コミットを差分単位にした（開始前から変更があったファイルも今回の分だけ保存）
 > 変更履歴: 2026-12-07 スキルの自動選択は接続済みの DayShirube Cloud を優先
@@ -256,6 +257,18 @@ OpenAI の Decisions API（`POST /v1/decisions`、モデルは `gpt-6-luna` だ�
 - DayShirube AI のチャットで個人の API キーの認証が拒否され、DayShirube Cloud が接続済みなら、返答を Cloud 経由で続けます。PC とスマホのチャットでは、送信後にスキルの自動選択に使った接続先と結果を表示します。
 - 使った量は `.bridge/oneshot_usage.jsonl` に残し、AI エージェントタブの DayShirube AI に出す。
 - 2026-11-29 の試し: 次のタスク選び 約2,000トークン・0.3秒・約 $0.0003。振り分け 約230トークン・0.23秒・約 $0.00002（6問とも妥当）。2026-11-30 のスキルの選択: 15個から 0.2〜0.6秒・約 $0.0002（デバッグ・朝の計画・文面・図・Jira・学び・記録・雑談の8問とも妥当）。
+
+### dev Gateway の秘書品質を定期確認する
+
+`tests/bridge_ai_eval/secretary_probe.py` は、架空の直下タスクの集計と、古い日誌を最新ログで補正できるかを、配備済みの dev Gateway で1件ずつ確認します。接続済みのワークスペースは dev の認証にだけ使います。結果・期待値・分かる範囲の料金を指定先に日時付き JSON で残し、不一致があれば終了コード1、接続を取得できなければ2で終了します。Gateway の試験アカウントの利用枠を使います。
+
+```sh
+python3 tests/bridge_ai_eval/secretary_probe.py --workspace <dev接続済みワークスペース> --out <評価結果のフォルダ>
+```
+
+配備後に手動で1回実行し、結果を確認してから定期実行を登録します。Mac では同じコマンドに `--plist <出力先>/com.dayshirube.secretary-eval.plist` を付けると、毎週月曜10:00（Mac の現地時刻）の LaunchAgent を生成できます。ファイルを `~/Library/LaunchAgents/` に置き、`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.dayshirube.secretary-eval.plist` を通常のターミナルで実行します。ログインしている Mac と dev 接続が必要です。停止は `launchctl bootout gui/$(id -u)/com.dayshirube.secretary-eval` です。
+
+失敗が続く場合は JSON の回答と期待値を比べ、事実の抽出は道具、作業手順はスキル、共通の判断は CORE で見直します。変更後は手動で同じ2件を実行し、追加の依頼でも確かめます。
 
 ## Antigravity を使い始める手順
 
