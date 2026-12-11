@@ -38,6 +38,13 @@ class ChatPlanTest(unittest.TestCase):
 
     def test_auto_model_follows_depth(self):
         self.assertEqual(cp.model_for({"depth": "light"}), ("sonnet", "medium"))
+
+    def test_codex_model_for(self):
+        self.assertEqual(cp.codex_model_for({"depth": "light"}), ("gpt-6.1-terra", "medium"))
+        self.assertEqual(cp.codex_model_for(None), ("gpt-6.2-sol", "medium"))
+        prof = {"agents": {"codex": {"auto": {"deep": {"model": "gpt-x", "effort": "high"}, "light": "gpt-y"}}}}
+        self.assertEqual(cp.codex_model_for({"depth": "deep"}, prof), ("gpt-x", "high"))
+        self.assertEqual(cp.codex_model_for({"depth": "light"}, prof), ("gpt-y", "medium"))
         self.assertEqual(cp.model_for({"depth": "deep"}), ("opus", "high"))
         self.assertEqual(cp.model_for(None), ("sonnet", "medium"))
 

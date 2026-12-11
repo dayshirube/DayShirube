@@ -55,9 +55,34 @@ FULL = {"tools": "parallel", "connectors": "on", "depth": "standard"}
 DEPTH_MODEL = {"light": ("sonnet", "medium"), "standard": ("sonnet", "medium"), "deep": ("opus", "high")}
 
 
+# Codex "auto" (2026-12-11 evaluation): Terra is best and cheapest for quick requests; Sol at medium beat high elsewhere.
+# Model names change, so profile.yaml agents.codex.auto can override each depth: {light: {model, effort}} or a model name.
+CODEX_DEPTH_MODEL = {"light": ("gpt-6.1-terra", "medium"), "standard": ("gpt-6.2-sol", "medium"),
+                     "deep": ("gpt-6.2-sol", "medium")}
+
+
+def _depth(plan: dict | None) -> str:
+    d = (plan or {}).get("depth")
+    return d if d in RANK["depth"] else "standard"
+
+
 def model_for(plan: dict | None) -> tuple[str, str]:
     """(model, effort) for the "auto" model choice."""
-    return DEPTH_MODEL[(plan or {}).get("depth") if (plan or {}).get("depth") in DEPTH_MODEL else "standard"]
+    return DEPTH_MODEL[_depth(plan)]
+
+
+def codex_model_for(plan: dict | None, prof: dict | None = None) -> tuple[str, str]:
+    """(model, effort) for the Codex "auto" model choice."""
+    depth = _depth(plan)
+    model, effort = CODEX_DEPTH_MODEL[depth]
+    own = ((((prof or {}).get("agents") or {}).get("codex") or {}).get("auto") or {})
+    own = own.get(depth) if isinstance(own, dict) else None
+    if isinstance(own, str):
+        own = {"model": own}
+    if isinstance(own, dict):
+        model = str(own.get("model") or model)
+        effort = str(own.get("effort") or effort)
+    return model, effort
 
 
 def _store(ws: Path) -> Path:

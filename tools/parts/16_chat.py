@@ -499,7 +499,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                       seg: dict | None = None, through: int | None = None, language: str = "ja", effort: str | None = None,
                       extra_system: str = "", replacement: str | None = None, request_id: str | None = None,
                       ask: bool = False, remember_approvals: bool = False, auto_handoff: bool = False,
-                      service_tier: str | None = None) -> str:
+                      service_tier: str | None = None, plan: dict | None = None, plan_how: str = "") -> str:
     import base64, json, subprocess, tempfile, threading, time, uuid
     import codex_accounts
     ag = chat_agent_adapter(agent_id)
@@ -722,6 +722,10 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                                      "text": job.get("blocked") or (err or "")[-800:], "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model)
+            if plan:   # Codex おまかせ: keep the depth so later turns do not move to a lighter model
+                import chat_plan
+                chat_plan.remember(ROOT, job["native"], plan)
+                chat_plan.record(ROOT, job["native"], cwd, {**plan, "model": model, "effort": effort}, plan_how)
         if auto_handoff and not (job.get("blocked") or job.get("stopped")) and chat_quota.codex_reached(outcome, err, structured=quota_error):
             try:
                 if _chat_continue_on_quota(jid, seg["message"] if seg else message, mode, cwd, images, language,
@@ -1034,15 +1038,17 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             chosen_effort = effort
             model = model or defaults["model"] or None
             effort = effort or defaults["effort"] or None
-            if claude_like and model == "auto":   # おまかせ: the depth pick decides the effort unless this chat chose one
+            if model == "auto":   # おまかせ: the depth pick decides the effort unless this chat chose one
                 effort = chosen_effort or None
+        codex_like = not claude_like and (agent == "codex" or account)
+        codex_auto = codex_like and model == "auto"
         speed = service_tier if service_tier in ("default", "fast") else defaults.get("speed")
         language = load_ui()["language"]
         skill_hint, skill_ev, picked = "", None, None
         if handoff_from is None and mode != "reply":   # bot の結果を受けたターンは返事だけを作る
             try:
                 import skill_pick
-                if claude_like:
+                if claude_like or codex_auto:
                     skill_hint, skill_ev, picked = skill_pick.for_claude(ROOT, prof, cwd, message, agent, language=language)
                 else:
                     skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language)
@@ -1073,7 +1079,17 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             options["ask"] = ask and mode != "reply"
             if mode != "reply":
                 options["speed"] = speed
-        elif agent == "codex" or account:
+        elif codex_like:
+            if codex_auto:   # おまかせ: Terra or Sol by the depth pick; a running conversation is never moved down
+                import chat_plan
+                plan = chat_plan.merge(chat_plan.saved(ROOT, resume), picked, bool(resume)) if mode != "reply" else None
+                model, auto_effort = chat_plan.codex_model_for(plan, prof)
+                effort = effort or auto_effort
+                if plan:
+                    options["plan"], options["plan_how"] = plan, "decisions" if picked else "kept"
+                    ev = {"k": "skill_pick", "name": "Model (auto)" if language == "en" else "モデルの選択（おまかせ）",
+                          "text": f"{model}・{effort}"}
+                    skill_ev = [skill_ev, ev] if skill_ev else ev
             options["ask"] = ask
             options["remember_approvals"] = local_controls and ask
             if mode != "reply":
