@@ -1,1 +1,0 @@
-- Codex のチャットにもモデルの「おまかせ」を追加した（すぐ済む用件は Terra、それ以外は Sol。profile.yaml の agents.codex.auto で変えられる）。

@@ -4,9 +4,20 @@
 仕組み（データ構成・ルール・スキル・画面）を変えたら、このファイルではなく `changelog.d/` に変更ごとの新しいファイルを作って1行書く（版を作るときに `release.py` がここへ取り込む）。新しいものが上。
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
-## 1.9.0（2026-12-09）
+## 1.9.2（2026-12-11）
+- Improve local chat dictation with project names and preferred spellings, model warm-up at microphone start, and faster transcription of short passages.
+- Retry repeated local dictation results with the full audio window and an empty prompt.
+- AI 秘書の予定確認・会議準備・方針相談で最新の記録を照合し、子タスクの内訳と残りを読み取り専用の `tasks.py children` で確認できるようにした。
+- ふりかえりの集中作業と大枠ごとの時間に、時間割の枠の外で AI と作業した時間（深夜・土日・時間割なしの日）を足すようにした
+- Preserve the default workspace when opening a different workspace on Mac, and check for a port conflict before setting up a new workspace.
+- Launch the universal Mac app in the Mac’s native architecture to avoid Rosetta and select the matching bundled Python.
+- 詳細（カテゴリの詳細・資料など中央に出る画面）を開く動きが止まったままになっても、少し待つと画面の中央に出るようにしました（Mac アプリを長く開いていると、右下に半分はみ出して止まることがありました）。
+- Reveal local dictation results gradually and let users preview and apply an AI revision before sending.
+- 画面のデータ（data.js）を書き終えてから差し替えるようにし、書き換え中に開いた画面が壊れたデータを読まないようにした
+- Codex のチャットにもモデルの「おまかせ」を追加した（すぐ済む用件は Terra、それ以外は Sol。profile.yaml の agents.codex.auto で変えられる）。
+- With several chat panes, the framed row in the conversation list now matches the framed (selected) pane instead of the other one
+- おまかせのモデルで、軽い用件も Sonnet・medium で動くようにした（low では質が下がったため）。
 - Show timetables in the weekly calendar and let users add and move work blocks across dates.
-- メモ帳の保管庫で日本語の名前を使えるようにし、保存画面の説明を短くした。
 - Today: scrolling over the sticky timeline panel now passes on to the page once the panel reaches its top or bottom, so the page can be scrolled back up.
 - チャットの AI に、長い資料やログは必要な節・行を検索してから読むよう案内。
 - 画面チャットでスキル化や気づきの記録の案内が起動フックと重複する問題を修正。
@@ -34,7 +45,6 @@
 - Claude Code のモデルに「おまかせ（依頼ごとに選ぶ）」を追加。スキル選択と同じ Decisions API の呼び出しで深さを選び、軽い用件は Sonnet・low、ふつうは Sonnet、難しい依頼は Opus・high で動かす（同じ会話では軽いほうへ戻さない）。
 - 画像と図の拡大画面で、トラックパッドの2本指のピンチ（とタッチのピンチ）で拡大・縮小できるようにした
 - Today: the PC sync notice is now a small muted line instead of a colored box
-- モバイル接続テストの架空 URL が公開前の個人情報チェックに誤検出される問題を修正。
 - ふりかえりの一番上に「計画の健康状態」（計画がある日・前夜に作った・期限超過・計画どおり。目標の線と日ごとの点）を足した。`tasks.py health` でも見られる。週報の KPT の材料にもする。
 - 棚卸をしなかった夜や計画の無い朝に、AI を使わずルールで時間割を下書きするようにした（`tasks.py plan draft`・`preferences.plan_draft`・`plan_windows`）
 - 「今日」に、ルールで作った下書きの帯（［このままでよい］［AI と直す］）を出し、朝の通知でも下書きだと分かるようにした
@@ -54,7 +64,6 @@
 - Show a QR code next to the phone registration code when the PC is connected through DayShirube Cloud; scanning it opens the registration page with the code filled in.
 - Shorten phone registration instructions and show the required code length next to the input.
 - iOS アプリで通知を受けられるようにした（文面を PC で暗号化し、DayShirube Cloud 経由で APNs に送る）
-- Fix macOS in-app updates failing to pass Developer ID signature requirements to codesign.
 - スマホの「マイページ」に AI のデータ送信の同意を追加し、iOS アプリではプランの項目を出さないようにした
 - Copy a command from a Mac chat to resume the same Codex session in Terminal.
 - Guide users to the official OpenAI API key page or provide a concise handoff when Codex cannot continue in the current environment.
@@ -65,17 +74,24 @@
 - PC チャットの応答完了時に、ツール履歴を開いて読んでいる会話本文のスクロール位置を保持するよう修正。
 - Chat: while the DayShirube screen is in front on this PC, a finished reply shows only the in-app notice, not an OS notification too
 - Show the remaining monthly AI allowance as a percentage in desktop settings.
-- Ten minutes before the end of your work hours, DayShirube now sends an OS notification asking whether to wrap up the day (review and plan the next working day), unless you already did. The Today screen's "Start review" button appears from the same time. Turn it off or change how many minutes before in Settings → Notifications.
 - The wrap-up reminder can now fire at a set time (for example 22:00) instead of before the end of work hours. Choose "At a set time" under Settings → Notifications; the Today screen's "Start review" button follows the same time.
+- チャットのコマンドの切り替えに cmd（コマンドプロンプト）を足し、bash・PowerShell・cmd のどの向きでも見られるようにした
+- チャットのコマンドの切り替えを逆向きにも対応し、PowerShell のコマンドを bash で見られるようにした
+- ターミナル操作の承認カードで、`env` を付けた既知の Bash 操作にも説明を表示。
+- メモ帳の保管庫で日本語の名前を使えるようにし、保存画面の説明を短くした。
+
+## 1.9.1（2026-12-10）
+- Fix macOS in-app updates failing to pass Developer ID signature requirements to codesign.
+
+## 1.9.0（2026-12-09）
+- モバイル接続テストの架空 URL が公開前の個人情報チェックに誤検出される問題を修正。
+- Ten minutes before the end of your work hours, DayShirube now sends an OS notification asking whether to wrap up the day (review and plan the next working day), unless you already did. The Today screen's "Start review" button appears from the same time. Turn it off or change how many minutes before in Settings → Notifications.
 - When a reply arrives in a background chat, the screen no longer flashes or jumps: only the conversation list marks update, and the data refresh after a reply redraws only if what you are looking at changed (and waits while you scroll or type).
 - スマホアプリ（試作）の中で開いたとき、スマホの設定に「接続先を変える」を出し、アプリ情報を「iOS アプリ」「Android アプリ」と表示するようにした。端末登録の画面の説明を、コマンドではなく PC の「設定 → スマホ」の「端末を追加」で案内するように直した
 - In the Mac app, the right-panel Web no longer leaves a blank band above the bar, bar tooltips show above the buttons, and giving a page to the AI keeps the text already typed.
 - In the Mac app, the right-panel Web gets find in page (Cmd+F), Cmd+L for the address bar, a loading line on the bar, and a retry page for pages that fail to load.
 - In the Mac app, the right-panel Web gets clip-to-memo, print / save as PDF (Cmd+P, Shift+Cmd+P) and site icons on the tabs.
 - チャットのコマンド（bash）を「PowerShell」に切り替えて見られるようにした。簡単なものはその場で変換し、難しいものは AI に書き直しを頼める
-- チャットのコマンドの切り替えに cmd（コマンドプロンプト）を足し、bash・PowerShell・cmd のどの向きでも見られるようにした
-- チャットのコマンドの切り替えを逆向きにも対応し、PowerShell のコマンドを bash で見られるようにした
-- ターミナル操作の承認カードで、`env` を付けた既知の Bash 操作にも説明を表示。
 - チャットと資料（Markdown）の部品（compare・timeline・stats・map）がバッククォート1つで書かれても部品として出るようにし、AI への指示も「部品は行頭の ``` で開いて閉じる」とはっきりさせた。
 - チャットの右パネルの Web: 検索の結果を右のタブに一覧で出す（Bing の結果をこの PC で読む）。ログインの画面は真っ白の埋め込みにせず、ブラウザの別ウィンドウで開く。
 - チャットの右パネルの Web: Google などの検索サイトを開くと、本文だけの表示ではなく右のタブで使える検索欄・結果の一覧を出す。
