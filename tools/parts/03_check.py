@@ -86,6 +86,8 @@ def check() -> int:
                 _num(t.get("estimate_orig_h"))
             except Exception:
                 errors.append(f"{f}:{tid} estimate_orig_h は数値にする")
+            if t.get("due_type") not in (None, "target"):
+                errors.append(f"{f}:{tid} due_type は target か省略（省略は約束の期限）")
             if t.get("inbox") not in (None, True, False):
                 errors.append(f"{f}:{tid} inbox は true / false にする")
             for k in ("due", "start", "last_touched", "waiting_since", "last_nudged"):

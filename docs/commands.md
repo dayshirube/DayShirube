@@ -1,6 +1,7 @@
 # コマンドとバックアップ
 
-> 最終更新: 2026-12-10
+> 最終更新: 2026-12-11
+> 変更履歴: 2026-12-10 plan draft（計画の自動下書き）・overdue（期限超過の振り分け）を追記
 > 変更履歴: 2026-12-09 スマホアプリの目印（User-Agent）と「接続先を変える」を追記
 > 変更履歴: 2026-12-09 dev-backlog（本体の未コミットの変更を会話ごとにコミット）を追記
 > 変更履歴: 2026-12-09 skill new（チャットで頼まれたスキルを下書きから登録）を追記
@@ -254,6 +255,13 @@ python3 tools/tasks.py pm set DEV-1 depends_on=OPS-2,DEV-3  # 前提課題を設
 python3 tools/tasks.py worklog DEV-1 --log "準備ができた"  # 対応するタスクの作業ログに追記し、今の時間割の枠が同じ大枠の作業ならそこにも付ける（実績）
 python3 tools/tasks.py place-log ~/scratch/idea --log "方針を決めた"  # 登録していない場所での作業を、場所ごとのメモ（メモ帳の「📍 idea の作業メモ」）に1行足す。タスクが分からないときの記録先
 python3 tools/tasks.py recur                    # 時期が来た定常タスクを追加（普段は自動）
+python3 tools/tasks.py health [日数]              # 計画の健康状態（計画がある日・前夜に作った・期限超過・計画どおり。既定は直近14営業日）
+python3 tools/tasks.py event import <JSON|-> [--dry]  # 予定のスクショから読んだ単発の予定を schedule_exceptions に追加（docs/data.md「予定のスクショ取り込み」。event list [日付] でその日の会議）
+python3 tools/tasks.py overdue                    # 期限を過ぎたタスクと新しい日付の案（docs/data.md「期限超過の振り分け」）
+python3 tools/tasks.py overdue apply --all        # 案のまま反映。個別は apply ID=today|tomorrow|friday|monday|nudge|none|done|dropped|keep|YYYY-MM-DD[:target|:promise] …
+python3 tools/tasks.py plan draft [日付] [--dry]  # ルールで時間割を下書き（既定は翌営業日。普段は serve が棚卸の無い夜・計画の無い朝に自動で。docs/data.md）
+python3 tools/tasks.py quick-review [日付]      # 時間割の棚卸候補を見る（省略時は今日）
+python3 tools/tasks.py quick-review apply DEV-1=done DEV-2=carry --note "準備まで済んだ"  # 棚卸を保存。--date YYYY-MM-DD で3日前まで指定
 python3 tools/tasks.py weekly                   # 今週の週報を作る・自動部分を更新（日付を付けるとその週）
 python3 tools/tasks.py memo-tasks 2026-11-10_1300 DEV-12   # ふつうのメモをタスクにした印（ID なし＝タスクにしなかった）
 python3 tools/tasks.py memo-comment 2026-11-10_1300 "期限は？" --quote "来月から移す"   # メモにコメント（AI のレビュー。--by の既定は AI、--quote なしでページへ、--list で一覧。本文は変えない）
@@ -394,7 +402,20 @@ tailscale serve --bg 8766              # Tailscale の中だけに HTTPS で出�
 python3 tools/remote.py pair           # 使い捨てのコード（10分・5回まで）。スマホで開いた登録の画面に入れる
 python3 tools/remote.py devices        # 登録した端末
 python3 tools/remote.py revoke <ID|all>   # 端末の鍵を無効にする（スマホをなくしたとき）
+python3 tools/remote.py review-code [--off]   # 審査用の使い回せるコード（デモ用のワークスペースだけで使う）
 ```
+
+**アプリの審査用のデモ**（App Store の審査担当者が試す PC）は、ふだんのワークスペースとは別に、架空のデータだけで作ります。
+
+```bash
+node tests/sample-workspace.cjs <デモの場所>/workspace <デモの場所>/work   # 見本のデータ（日付は今日から。提出の直前に作る）
+# profile.yaml の preferences.remote を true にし、ホームを分けて別のポートで起動（本人の AI の会話・ログインを見せない）
+BRIDGE_HOME=<デモの場所>/workspace HOME=<デモの場所>/home PYTHONUSERBASE=<元の user base> BRIDGE_REMOTE_PORT=8786 \
+  python3 tools/tasks.py serve 8785
+BRIDGE_HOME=<デモの場所>/workspace python3 tools/remote.py review-code   # 審査メモに書くコード。審査が終わったら --off
+```
+
+- 審査用のコードは期限が無く、何台でも登録できます（`.bridge/remote/review_pair.json`）。間違いが合計30回でコードを捨てます。
 
 - 鍵とコードはハッシュだけを `.bridge/remote/` に置きます（PC ごと。同期しません）。
 - ふだんは画面の「設定」→「スマホ」で使います。入口と Cloud へのつなぎは serve と一緒に動き（`preferences.remote`・`remote_cloud`）、端末の追加（コードを出す）・無効化もそこでできます。上のコマンドは、serve を使わずに試すとき用です。
@@ -411,6 +432,7 @@ python3 tools/remote.py revoke <ID|all>   # 端末の鍵を無効にする（ス
    - 番号の期限が切れたら、PC のカードの「新しい番号を出す」で出し直します。入口が混んでいる（429）ときは、PC が待ち時間を数えて自動でやり直します。
 3. PC にプランと鍵の識別子・有効期限が表示されます。鍵は秘密の保管庫（`dayshirube-cloud`）に保存されます。有料プランは「申し込み画面でプランを選ぶ」から、契約後の支払方法と解約は「支払いと解約」から手続きします。
 4. スマホから使う場合は「設定 → スマホ」で「外の入口を動かす」と「DayShirube Cloud でつなぐ」をオンにします。PC から入口へ WebSocket で接続し、スマホからの依頼を中継します。
+   - スマホの登録は同じ画面の「端末を追加」から行います。Cloud につながっていれば、`<入口>/pair?code=<8桁>` の QR コードも出ます。スマホのカメラで読むと、ログインのあと（入口が `next` で `/pair?code=` を引き継ぐ）、コードが入った登録画面が開きます。QR の描画は `app/vendor/qrcode-generator.js`（画面で必要なときだけ読み込む）。登録できたスマホには「登録できました」の画面（`remote.py` の `PAIRED_HTML`。チェックのアニメーション）を2秒出してから、スマホの画面（`m.html`）へ移ります。登録のときだけで、2回目以降に開くときは出ません。
 
 - 招待試用を使う場合は、PC の接続完了画面か「設定 → プランと利用状況」で「無料試用のデータ送信を確認する」を開きます。送信する情報と提供先を読み、同意してから AI に依頼します。
 - 「設定 → アカウント」の「この PC を外す」は、入口で鍵を取り消してから保管庫の鍵を消します。入口につながらないときは、接続を確認してやり直します。
@@ -429,7 +451,7 @@ python3 tools/remote.py revoke <ID|all>   # 端末の鍵を無効にする（ス
 | いつ | 動き |
 |---|---|
 | serve の起動時と 5 分おき（`sync.every_min`） | ほかの PC の変更を取り込み、画面のデータを作り直す。送り残しがあれば送る |
-| 会話の開始時（SessionStart のフック） | 取り込んでから、今日の状況を Claude に渡す |
+| 会話の開始時（SessionStart のフック） | 取り込んでから、今日の状況とタスクの要点を Claude に渡す。全件と詳細は `tasks.py summary` または `tasks.py folder-tasks [パス]` で確認できる。作業フォルダの要点だけなら `folder-tasks [パス] --brief` |
 | 自動コミットのたび | 裏で送り出す（圏外なら、次につながったときに送る） |
 | 同じ所を両方の PC で変えたとき（競合） | 混ぜずに元へ戻し、OS の通知と、会話の開始時の1行で知らせる。Claude に「同期の競合を直して」と頼む |
 | 同期が止まっているとき | 今日の画面の上と `tasks.py check` の警告に1行で出す（競合・GitHub に未ログイン・圏外やプロキシなど通信の失敗が1時間以上続く・コミットしていない変更で15分以上取り込めない・まだ一度も同期していない）。直ると消える。git の生の出力は出さず、`tasks.py pcsync` で見る（`pcsync.py` の `problem`） |
@@ -456,7 +478,7 @@ python3 ~/Developer/bridge/tools/setup.py ~/Developer/bridge-workspace --join <U
 |---|---|
 | clone | ワークスペースが無ければ clone する。既にあって別のリモートなら、何もせずに止める |
 | 認証の確認 | 入力を求めない形で取り込みを試す（裏の同期と同じ条件）。だめなら `gh auth setup-git` を案内して止める |
-| `data/local.yaml` | 無ければ `skip: [gcal_memo, gcal_push, recurring]` を書く（1台目と二重に動かさない） |
+| `data/local.yaml` | 無ければ `skip: [gcal_memo, gcal_push, recurring, plan_draft]` を書く（1台目と二重に動かさない） |
 | つなぐ | `--link` と同じ（本体へのリンク・`~/.config/bridge/home`） |
 | 切り替えの知らせ | 前のワークスペースがあれば、その場所を出す（前のデータは残る） |
 | 自動起動 | WSL の `bridge-serve` が前のワークスペースを指していれば、付け替える |
@@ -470,7 +492,7 @@ python3 ~/Developer/bridge/tools/setup.py ~/Developer/bridge-workspace --join <U
 | その PC に無いフォルダ | 登録だけ残り、資料の一覧などには出ない（エラーにはしない） |
 | 片方でしか動かない拡張 | `extension.yaml` に `os: mac`（`wsl`・`linux`・`windows`）を書くと、合わない PC では読み込まない |
 | PC ごとに入れ直すもの | Google カレンダーの認証（`tasks.py gcal auth`）、Python の部品、Git の認証（裏で送り出すので、聞かれずに push できること）、画面の開き方（WSL はショートカット・自動起動、Mac は `setup.py --mac-launcher`） |
-| 2台で serve を同時に動かす | 同じ自動の処理を両方でしないように、片方の `data/local.yaml` に `skip: [gcal_memo, gcal_push, recurring]`（スマホのメモの取り込み・カレンダーへの書き出し・定常タスクの自動生成を、その PC では止める）。定常タスクは、作る前にほかの PC の変更を取り込むので、同時でなければ二重にはならない |
+| 2台で serve を同時に動かす | 同じ自動の処理を両方でしないように、片方の `data/local.yaml` に `skip: [gcal_memo, gcal_push, recurring, plan_draft]`（スマホのメモの取り込み・カレンダーへの書き出し・定常タスクの自動生成・計画の自動下書きを、その PC では止める）。定常タスクは、作る前にほかの PC の変更を取り込むので、同時でなければ二重にはならない |
 | 自動を止める | `data/profile.yaml` の `sync.auto: false`（手で `pcsync now`） |
 | 外へのバックアップとの関係 | リモートがあるリポジトリは、リモートが外の写しなので `offsite` の対象から外れる |
 

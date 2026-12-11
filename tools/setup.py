@@ -74,7 +74,7 @@ def install_codex_note(f: Path | None = None) -> str:
     f = f or Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "AGENTS.md"
     block = f"""{CODEX_BEGIN}
 ## Bridge（タスク管理）との連携
-- 会話を始めたら、まず `python3 "{APP}/tools/tasks.py" folder-tasks "$PWD"` を実行する。今のフォルダが Bridge の作業フォルダなら、その大枠の終わっていないタスク・次の一手・再開メモが出る（「登録された作業フォルダではありません」なら、以降の Bridge の案内は無視してよい）。
+- 会話を始めたら、まず `python3 "{APP}/tools/tasks.py" folder-tasks "$PWD" --brief` を実行する。登録済みの作業フォルダなら、タスクの要点と今日の枠が出る。全件・次の一手の全文・再開メモが必要なときは `--brief` を外す（「登録された作業フォルダではありません」なら、以降の Bridge の案内は無視してよい）。
 - 作業フォルダなら: フォルダに `CLAUDE.md` があれば読み、そのルールにも従う。依頼がどのタスクの作業かを踏まえて進める。`STATUS.yaml` があれば、状況が変わったときに更新を提案する。
 - 作業の区切りや会話の終わりには、`bridge-log` スキルに従う。`folder-tasks` に自動記録の案内が出たら、毎回の確認を待たずに記録する。
 {CODEX_END}"""

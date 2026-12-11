@@ -16,7 +16,7 @@ Bridge が自動で取り込み（pull）と送り出し（push）をする。�
 PC ごとの設定（同期しない。ワークスペースの data/local.yaml。.gitignore に入れる）:
   paths:
     - {from: /Users/you/Developer, to: /home/you/dev}   # 同期したデータのパスを、この PC の場所に読み替える
-  skip: [gcal_memo, gcal_push, recurring]               # この PC では止める自動の処理（2台で serve を同時に動かすとき、片方で止める）
+  skip: [gcal_memo, gcal_push, recurring, plan_draft]   # この PC では止める自動の処理（2台で serve を同時に動かすとき、片方で止める）
   書かなくても、別の PC のホーム（/Users/<名前>/… ・/home/<名前>/…）は、この PC のホームに読み替える。
 
 使い方（tasks.py から呼ぶ）:
@@ -68,7 +68,7 @@ def local_conf(root: Path) -> dict:
 
 
 def local_off(root: Path, name: str) -> bool:
-    """この PC では止める自動の処理か（data/local.yaml の skip: [gcal_memo, gcal_push, recurring]）。
+    """この PC では止める自動の処理か（data/local.yaml の skip: [gcal_memo, gcal_push, recurring, plan_draft]）。
     2台で serve を同時に動かすとき、同じ処理を両方でしないように、片方で止める。
     （キーを off にしないのは、YAML が off を false と読むため）"""
     off = local_conf(root).get("skip") or []

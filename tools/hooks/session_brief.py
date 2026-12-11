@@ -28,9 +28,17 @@ else:
     out.append("（今日の daily はまだない。/morning で作る）")
 try:
     s = subprocess.run([sys.executable, str(TASKS), "summary"], capture_output=True, text=True, cwd=ROOT, timeout=60).stdout
-    keep = ("⚠ 計画とタスクの食い違い", "🔴 期限超過", "🟠 5営業日以内", "⏸ 待ち", "⏱ 負荷", "🗣 今日の会議")
+    task_sections = ("## 🔴 期限超過", "## 🟠 5営業日以内", "## ⏸ 待ち")
+    keep = ("## ⚠ 計画とタスクの食い違い", "## ⏱ 負荷", "## 🗣 今日の会議")
     for block in re.split(r"\n(?=## )", s):
-        if block.startswith("## ") and any(k in block.split("\n", 1)[0] for k in keep):
+        if block.startswith(task_sections):
+            heading, *lines = block.strip().splitlines()
+            tasks = [line for line in lines if line.startswith("- ")]
+            short = [line[:170] + "…" if len(line) > 170 else line for line in tasks[:3]]
+            if len(tasks) > 3:
+                short.append(f"ほか {len(tasks) - 3} 件。")
+            out.append("\n".join([heading, *short]))
+        elif block.startswith(keep):
             out.append(block.strip()[:2500])
 except Exception as ex:
     out.append(f"（summary を取れなかった: {ex}）")
@@ -43,9 +51,10 @@ try:  # 外へのバックアップ（tools/offsite.py）: 期限なら裏で写
     note = offsite.brief(ROOT / ".bridge", prof)
     if note:
         out.append("## 💾 外へのバックアップ\n" + note)
-    import skill_grow   # スキルの気づき: 設定がオンなら、ターミナルの会話でも記録の仕方を渡す
-    if hint := skill_grow.guidance(prof):
-        out.append("## 🌱 スキルの気づき\n" + hint)
+    if not os.environ.get("DAYSHIRUBE_CHAT_JOB"):
+        import skill_grow
+        if hint := skill_grow.guidance(prof):
+            out.append("## 🌱 スキルの気づき\n" + hint)
 except Exception:
     pass
 try:  # PC 間の同期（tools/pcsync.py）: 競合・失敗があるときだけ添える

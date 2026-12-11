@@ -34,6 +34,10 @@ preferences:
   min_block_minutes: 30       # これ未満の空き時間は「細切れ作業（メール・チャット返信等）」に回す
   buffer_minutes: 10          # 会議の前後に確保するバッファ
   fill_ratio: 0.75            # 空き時間のうち計画で埋める割合（残りは割り込み用）
+  plan_draft: true            # true で、棚卸の無い夜・計画の無い朝に、ルールで時間割を下書きする（AI なし。tasks.py plan draft）
+  plan_draft_after_review_min: 120  # 棚卸の通知から何分たっても棚卸が無ければ、翌営業日を下書きするか
+  # plan_windows: ["20:00-23:00"]   # 勤務時間のほかに、計画でタスクを置く時間帯（夜や早朝に作業する人）
+  # plan_draft_in_work_hours: false # 勤務時間にはタスクを置かない（勤務時間が別の仕事のとき）
   chat_auto_handoff: "off"    # Claude の利用上限に達したとき。off / codex / antigravity
   codex_auto_handoff: "off"   # Codex の利用上限に達したとき。off / claude / antigravity
   chat_mode: safe             # 新しい会話の許可。safe＝データの変更は確認（使い始め）・auto＝おまかせ（設定の「AI」で切り替え）

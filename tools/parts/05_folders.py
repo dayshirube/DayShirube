@@ -11,6 +11,78 @@ from typing import NamedTuple
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "archive"}
 GEN_MARK = "<!-- 自動生成: personal/tools/tasks.py sync。手で編集しない（正は personal/data） -->"
 
+def _brief_text(value: str, limit: int = 100) -> str:
+    text = " ".join(str(value or "").split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _folder_task_brief(tasks: list[dict], here: Path) -> None:
+    from shlex import quote
+
+    limit = 5
+    today = dt.date.today()
+    daily_name = f"{today.isoformat()}.md"
+    try:
+        blocks = parse_daily(DATA / "daily" / daily_name)["blocks"]
+    except FileNotFoundError:
+        blocks = []
+    task_ids = {t["id"] for t in tasks}
+    scheduled = [(block, task_ids.intersection(re.findall(r"\b[A-Z]+-\d+\b", block.get("task") or ""))) for block in blocks]
+    relevant = [(block, ids) for block, ids in scheduled if ids]
+    planned_ids = {tid for _, ids in relevant for tid in ids}
+    ranked = sorted(tasks, key=lambda t: (
+        t["id"] not in planned_ids, t.get("status") != "doing",
+        to_date(t.get("due")) or dt.date.max, PRIORITIES.get(t.get("priority"), 1),
+    ))
+    for t in ranked[:limit]:
+        due = f" / 期限 {t['due']}" if t.get("due") else ""
+        print(f"- {t['id']} [{STATUS_JA.get(t.get('status'), t.get('status'))}] {_brief_text(t.get('title'))}{due}")
+        if t.get("next_action"):
+            print(f"  次の一手: {_brief_text(t['next_action'])}")
+    if len(ranked) > limit:
+        print(f"ほか {len(ranked) - limit} 件。")
+    if relevant:
+        print("## 今日の時間割（このフォルダ）")
+        for block, _ in relevant[:limit]:
+            action = f" / {_brief_text(block['action'])}" if block.get("action") else ""
+            print(f"- {block['start']}-{block['end']} {block['task']} {_brief_text(block['title'])}{action}")
+        if len(relevant) > limit:
+            print(f"ほか {len(relevant) - limit} 枠。全枠は `data/daily/{daily_name}` の時間割。")
+    if ranked:
+        command = f"python3 {quote(str(APP / 'tools' / 'tasks.py'))} folder-tasks {quote(str(here))}"
+        print(f"全件・次の一手の全文・再開メモが必要なら `{command}` を確認する。")
+
+
+def folder_tasks(path: str, *, brief: bool = False) -> int:
+    here = Path(path).resolve()
+    hits = [f for f in work_folders() if here == Path(f["path"]).resolve() or Path(f["path"]).resolve() in here.parents]
+    if not hits:
+        print(f"{here} は登録された作業フォルダではありません（data/folders.yaml）")
+        return 1
+    pid = max(hits, key=lambda f: len(str(Path(f["path"]).resolve()))).get("project")
+    project = next((p for p in load_projects() if p.get("id") == pid), None)
+    if not project:
+        print(f"大枠 {pid} が見つかりません")
+        return 1
+    tasks = [t for t in project.get("tasks") or [] if t.get("status") not in ("done", "dropped")]
+    print(f"# {project.get('name')}（{pid}）の終わっていないタスク" + (f"（{len(tasks)}件）" if brief else ""))
+    if guidance := worklog_guidance():
+        print(guidance)
+    if brief:
+        _folder_task_brief(tasks, here)
+        return 0
+    for t in tasks:
+        due = f" 期限 {t['due']}" if t.get("due") else ""
+        print(f"- {t['id']} [{STATUS_JA.get(t.get('status'), t.get('status'))}] {t.get('title')}{due}")
+        if t.get("next_action"):
+            print(f"    次の一手: {t['next_action']}")
+        if t.get("status") == "waiting" and t.get("waiting_for"):
+            print(f"    待ち: {t['waiting_for']}")
+        if t.get("resume_note") and t.get("status") in ("doing", "waiting"):
+            note = [x for x in str(t["resume_note"]).strip().splitlines() if x.strip()][:4]
+            print("    再開メモ: " + "\n      ".join(note))
+    return 0
+
 
 def load_folders() -> list[dict]:
     f = DATA / "folders.yaml"
