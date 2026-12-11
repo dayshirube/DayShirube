@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.9.0（2026-12-09）
+- 会議メモの議事録を整理した本文から直接保存できるようにし、AI 秘書が同じ会議の下書きと正式版を二重に残す問題を修正した。
 - Detect Windows CLI executables in PATH and standard install locations, and show separate CLI discovery and sign-in states in AI setup.
 - Slowed the handwritten title on first launch so each stroke is easier to follow.
 - Refreshed the setup welcome with a handwritten DayShirube title and a progress bar, and fixed appearance selection so one click updates the theme and selected state together.
