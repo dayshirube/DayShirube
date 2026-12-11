@@ -283,6 +283,12 @@ class Box:
             raise PermissionError(f"tasks.py {argv[0]} はここでは使えません（本人が画面かターミナルで行う）")
         if argv[0] == "minutes":
             confirm = len(argv) > 2
+        elif argv[0] == "worklog":
+            note_at = argv.index("--log") + 1 if "--log" in argv else len(argv)
+            if note_at >= len(argv) or argv[1].startswith("-") or not argv[note_at].strip():
+                raise ValueError("履歴の参照は data/projects/ の該当タスクの log を読んでください。"
+                                 "作業を追記する場合は worklog <ID> --log <本文> を指定してください。")
+            confirm = True
         else:
             confirm = (argv[0] not in TASKS_READ and argv[:2] not in (["doc", "cites"], ["doc", "difference"])
                        and not (argv[0] == "gcal" or "--help" in argv or "-h" in argv))

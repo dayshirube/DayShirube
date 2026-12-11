@@ -21,6 +21,23 @@ class RelayTest(unittest.TestCase):
         self.ws = Path(tempfile.mkdtemp())
         (self.ws / "data").mkdir()
 
+    def test_worklog_needs_a_note_before_requesting_approval(self):
+        approve = mock.Mock(return_value={"behavior": "deny"})
+        box = agent.Box(self.ws, approve=approve)
+        with mock.patch.object(agent.subprocess, "run") as execute:
+            for args in ("worklog DEMO-1", "worklog DEMO-1 --next later",
+                         "worklog DEMO-1 --log", "worklog DEMO-1 --log '  '"):
+                with self.subTest(args=args):
+                    self.assertIn("data/projects/", box.run("tasks", {"args": args}))
+            approve.assert_not_called()
+            for note in ("progress", "--help"):
+                with self.subTest(note=note):
+                    result = box.run("tasks", {"args": f"worklog DEMO-1 --log {note}"})
+                    self.assertIn("許可しませんでした", result)
+                    approve.assert_called_once()
+                    approve.reset_mock()
+            execute.assert_not_called()
+
     def test_children_counts_and_sorts_direct_active_children_without_approval(self):
         projects = self.ws / "data" / "projects"
         projects.mkdir()
