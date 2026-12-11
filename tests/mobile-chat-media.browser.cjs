@@ -23,7 +23,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       '```mermaid', 'flowchart LR', '  A --> B', '```', '',
       '```svg', '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20"/></svg>', '```', '',
       '```csv', '名前,数', 'a,1', '```', '',
-      '```choices', 'どうしますか？', '- 続けて', '- やめる', '```',
+      '**次はどうしますか？**', '', '- 続けて', '- やめる',
     ].join('\n');
     await page.route('**/data.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.TASK_DATA = { ui: { language: "ja" }, projects: [] };' }));
     await page.route('**/api/data', route => route.fulfill(json({ data: { ui: { language: 'ja' }, projects: [] } })));
@@ -67,6 +67,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await page.locator('.m-zoom').click();
 
     // 選択肢は押すとその文を送る
+    assert.equal(await page.evaluate(() => {
+      const html = mchatHtml(md('```choices\nどうしますか？\n- 続けて\n- やめる\n```'), '/w', true);
+      const root = document.createElement('template');
+      root.innerHTML = html;
+      return root.content.querySelectorAll('.m-choice').length;
+    }), 2);
     await ai.locator('.m-choice', { hasText: '続けて' }).click();
     await page.waitForFunction(() => document.querySelector('.m-msg.err'));
     assert.equal(sent[0].message, '続けて');

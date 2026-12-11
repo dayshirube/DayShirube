@@ -30,8 +30,9 @@ function mchatChoices(text) {
 // 返事の HTML（marked → DOMPurify の後）を整える。done = 返事を出し終えた（流している途中は図にせず、選択肢も押せない）
 function mchatHtml(html, cwd, done) {
   html = minlineHtml(html, cwd, done, true);   // 生成 UI・注記・タスクの札・パス（inline.js）。比較の「これにする」も
-  if (!/<(?:a|img|video|pre)[\s>]/.test(html)) return html;
+  if (!/<(?:a|img|video|pre)[\s>]/.test(html) && !(done && /<\/(?:ul|ol)>\s*$/.test(html))) return html;
   const t = document.createElement("template"); t.innerHTML = html;
+  if (done) chatPlainChoices(t.content);
   chatMediaLinks(t.content, (src) => mdocLocal(src, cwd), done);
   t.content.querySelectorAll("img[src]").forEach((im) => {
     const src = mchatImgSrc(im.getAttribute("src"), cwd);
