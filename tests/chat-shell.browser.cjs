@@ -20,7 +20,9 @@ const launchChromium = require('./browser-launch.cjs');
         { role: 'user', text: 'run it' },
         { role: 'assistant', text: [
           '```bash', 'cd ~/demo && "/opt/my app/run" --url "http://localhost:8765/#/chat"', '```', '',
-          '```sh', 'for f in *.md; do echo $f; done', '```',
+          '```sh', 'for f in *.md; do echo $f; done', '```', '',
+          '```powershell', "$env:FOO = '1'; if ($?) { npm test }", '```',
+          '', '```cmd', 'cd /d C:\\work && npm test', '```',
         ].join('\n') },
       ] } : {
         sessions: [{ id: sid, cwd: '/tmp', agent: 'codex', title: 'shell' }],
@@ -29,11 +31,15 @@ const launchChromium = require('./browser-launch.cjs');
     });
     await page.goto(origin + '/#/chat');
     const blocks = page.locator('.chat-md .cpv.csh');
-    await blocks.nth(1).waitFor();
-    const simple = blocks.nth(0), loop = blocks.nth(1);
-    await simple.locator('[data-csh="ps"]').click();
     // the chat redraws messages now and then; wait until the block shows the expected text
     const shows = async (block, text) => { for (let i = 0; i < 40; i++) { if (await block.locator('pre code').textContent() === text) return true; await page.waitForTimeout(100); } return false; };
+    await blocks.nth(2).waitFor();
+    const psBlock = blocks.nth(2);
+    // nothing chosen yet: every block stays in the shell it was written in
+    assert.ok(await shows(psBlock, "$env:FOO = '1'; if ($?) { npm test }"));
+    assert.ok(await psBlock.locator('.csh-note').isHidden());
+    const simple = blocks.nth(0), loop = blocks.nth(1);
+    await simple.locator('[data-csh="ps"]').click();
     const ps = "Set-Location ~/demo; if ($?) { & '/opt/my app/run' --url 'http://localhost:8765/#/chat' }";
     assert.ok(await shows(simple, ps));
     await simple.locator('.csh-bar [data-copy]').click();
@@ -48,6 +54,19 @@ const launchChromium = require('./browser-launch.cjs');
     await blocks.nth(0).locator('[data-csh="sh"]').click();
     assert.ok(await shows(blocks.nth(0), 'cd ~/demo && "/opt/my app/run" --url "http://localhost:8765/#/chat"'));
     assert.ok(await blocks.nth(1).locator('[data-csh-ai]').isHidden());
+    // choosing bash converts PowerShell blocks back
+    assert.ok(await shows(blocks.nth(2), 'export FOO=1 && npm test'));
+    assert.equal(await blocks.nth(2).locator('.csh-note').textContent(), '自動変換（実行前に確認）');
+    await blocks.nth(2).locator('.csh-bar [data-copy]').click();
+    assert.equal(await page.evaluate(() => window.copiedText), 'export FOO=1 && npm test');
+    // cmd blocks convert too, and cmd is a third choice for the others
+    const cmdBlock = blocks.nth(3);
+    assert.equal(await cmdBlock.locator('[data-csh]').count(), 3);
+    assert.ok(await shows(cmdBlock, "cd 'C:\\work' && npm test"));
+    await cmdBlock.locator('[data-csh="cmd"]').click();
+    assert.ok(await shows(cmdBlock, 'cd /d C:\\work && npm test'));
+    assert.ok(await shows(blocks.nth(0), 'cd /d %USERPROFILE%\\demo && "/opt/my app/run" --url "http://localhost:8765/#/chat"'));
+    assert.ok(await shows(blocks.nth(2), 'set "FOO=1" && npm test'));
     await page.screenshot({ path: process.env.SHOT || '/dev/null' }).catch(() => {});
     console.log('ok chat-shell');
   } finally { await browser.close(); }

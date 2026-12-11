@@ -6,12 +6,20 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+from threading import Timer
 
 from codex_connection import sqlite_args
 
 
 COMMAND_APPROVAL = "item/commandExecution/requestApproval"
 FILE_APPROVAL = "item/fileChange/requestApproval"
+MCP_ELICITATION = "mcpServer/elicitation/request"
+OPENAI_KEY_SETUP = "openai_platform.open_codex_api_key_setup"
+OPENAI_PLATFORM_CONNECTOR = "connector_2de447f3f15448ebab48783d7e4f5d81"
+OPENAI_KEY_FORM_URI = "ui://openai-platform/codex-api-key-setup.html"
+OPENAI_KEY_TARGETS = "openai_platform.list_openai_api_key_targets"
+KEY_FORM_READ = 4
+KEY_FORM_TARGETS = 5
 ITEM_TYPES = {
     "agentMessage": "agent_message", "commandExecution": "command_execution",
     "fileChange": "file_change", "mcpToolCall": "mcp_tool_call", "webSearch": "web_search",
@@ -44,6 +52,58 @@ def _tool_request(method: str, params: dict, item: dict) -> tuple[str, dict]:
     command = params.get("command") or item.get("command") or ""
     return "Bash", {"command": command, "commands": [action["command"] for action in actions if action.get("command")],
                     "cwd": params.get("cwd") or item.get("cwd")}
+
+
+def _openai_key_setup_item(item: dict) -> bool:
+    return (item.get("type") == "mcpToolCall" and item.get("server") == "codex_apps"
+            and item.get("tool") == OPENAI_KEY_SETUP)
+
+
+def _openai_key_setup_approval(params: dict, items: dict) -> bool:
+    meta = params.get("_meta")
+    # The platform setup tool asks for approval with an empty form. A form
+    # that asks for values must not be handled as a yes/no approval.
+    return (
+        params.get("serverName") == "codex_apps"
+        and params.get("mode") == "form"
+        and params.get("requestedSchema") == {"type": "object", "properties": {}}
+        and isinstance(meta, dict)
+        and meta.get("codex_approval_kind") == "mcp_tool_call"
+        and meta.get("source") == "connector"
+        and meta.get("connector_id") == OPENAI_PLATFORM_CONNECTOR
+        and meta.get("tool_name") == OPENAI_KEY_SETUP
+        and sum(_openai_key_setup_item(item) for item in items.values()) == 1
+    )
+
+
+def _key_form_output(item: dict) -> dict | None:
+    context = item.get("appContext") or {}
+    result = item.get("result") or {}
+    output = result.get("structuredContent") or {}
+    if (item.get("status") == "completed" and not result.get("isError")
+            and context.get("connectorId") == OPENAI_PLATFORM_CONNECTOR
+            and context.get("resourceUri") == OPENAI_KEY_FORM_URI
+            and output.get("mode") == "codex_target_selection"):
+        return {"mode": "codex_target_selection", "api_key_name": str(output.get("api_key_name") or "")[:200]}
+    return None
+
+
+def _key_form_html(result: dict, origin: str) -> str | None:
+    contents = result.get("contents") or []
+    if result.get("originCallId") != origin or len(contents) != 1:
+        return None
+    resource = contents[0]
+    html = resource.get("text")
+    if (resource.get("uri") == OPENAI_KEY_FORM_URI and resource.get("mimeType") == "text/html"
+            and isinstance(html, str) and 0 < len(html) <= 1_000_000):
+        return html
+    return None
+
+
+def _turn_result(turn: dict, usage: dict | None) -> dict:
+    if turn["status"] == "completed":
+        return {"type": "turn.completed", "usage": usage}
+    return {"type": "turn.failed", "error": turn.get("error") or {"message": "Codex の処理を中断しました"}}
 
 
 def _approval_identity(method: str, params: dict, item: dict, tool_input: dict, cwd: Path) -> tuple | None:
@@ -97,7 +157,8 @@ def _close(proc) -> None:
 
 
 def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None, effort: str | None,
-           message: str, images: list[Path], blocked=None, sandbox: str = "workspace-write", service_tier: str | None = None):
+           message: str, images: list[Path], blocked=None, sandbox: str = "workspace-write",
+           service_tier: str | None = None, show_key_form: bool = False):
     thread = {"cwd": str(cwd), "sandbox": sandbox, "approvalPolicy": "on-request" if approvals else "never",
               "approvalsReviewer": "user"}
     if model:
@@ -108,12 +169,37 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
     inputs.extend({"type": "localImage", "path": str(path)} for path in images)
     items = {}
     thread_id, turn_id, usage = None, None, None
+    approved_key_item, key_form, pending, finished = None, None, None, None
+    resource_timeout = None
     try:
         _send(proc, id=1, method="initialize", params={"clientInfo": {"name": "DayShirube", "version": "1"}})
         for line in proc.stdout:
             packet = json.loads(line)
             method, rid = packet.get("method"), packet.get("id")
             if method is None:
+                if pending is not None and rid == pending:
+                    result = packet.get("result") or {}
+                    pending = None
+                    if rid == KEY_FORM_READ and (html := _key_form_html(result, approved_key_item)):
+                        key_form["html"] = html
+                        pending = KEY_FORM_TARGETS
+                        _send(proc, id=pending, method="mcpServer/tool/call", params={
+                            "threadId": thread_id, "server": "codex_apps", "tool": OPENAI_KEY_TARGETS, "arguments": {},
+                        })
+                    elif rid == KEY_FORM_TARGETS:
+                        targets = (result.get("structuredContent") or {}).get("organizations")
+                        if not result.get("isError") and isinstance(targets, list) and len(json.dumps(targets)) <= 256_000:
+                            yield {"type": "openai.key_form", **key_form, "targets": targets}
+                        else:
+                            yield {"type": "openai.key_form"}
+                    else:
+                        yield {"type": "openai.key_form"}
+                    if pending is None and finished is not None:
+                        yield finished
+                        return
+                    if pending is None:
+                        resource_timeout.cancel()
+                    continue
                 if error := packet.get("error"):
                     yield {"type": "turn.failed", "error": error}
                     return
@@ -159,16 +245,44 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                             if approvals.request(name, tool_input, identity=identity)["behavior"] == "allow":
                                 decision = "accept"
                     _send(proc, id=rid, result={"decision": decision})
+                elif method == MCP_ELICITATION and _openai_key_setup_approval(params, items):
+                    allowed = False
+                    if approvals and current and turn_id and params.get("turnId") == turn_id:
+                        why = blocked({"k": "tool", "name": "OpenAI Platform", "text": OPENAI_KEY_SETUP}) if blocked else None
+                        if why:
+                            yield {"type": "error", "message": why}
+                        else:
+                            allowed = approvals.request("OpenAI Platform", {"path": "OpenAI API key setup"})["behavior"] == "allow"
+                    if allowed and show_key_form and approved_key_item is None:
+                        approved_key_item = next(i for i, item in items.items() if _openai_key_setup_item(item))
+                    _send(proc, id=rid, result={"action": "accept" if allowed else "decline",
+                                               "content": {} if allowed else None})
                 elif method == "item/permissions/requestApproval":
                     _send(proc, id=rid, result={"permissions": {}, "scope": "turn"})
                 else:
                     _send(proc, id=rid, error={"code": -32601, "message": "Request is unavailable in DayShirube chat"})
             elif current and method in ("item/started", "item/completed"):
                 item = params["item"]
-                if method == "item/started" and item["type"] in ("commandExecution", "fileChange"):
+                if method == "item/started" and (item["type"] in ("commandExecution", "fileChange")
+                                                  or _openai_key_setup_item(item)):
                     items[item["id"]] = item
                 if method == "item/completed":
                     items.pop(item["id"], None)
+                    if item["type"] == "contextCompaction":
+                        yield {"type": "context.compacted"}
+                    if item["id"] == approved_key_item and _openai_key_setup_item(item):
+                        if output := _key_form_output(item):
+                            key_form = {"output": output}
+                            pending = KEY_FORM_READ
+                            _send(proc, id=pending, method="mcpServer/resource/read", params={
+                                "threadId": thread_id, "server": "codex_apps", "uri": OPENAI_KEY_FORM_URI,
+                                "originCallId": approved_key_item,
+                            })
+                            resource_timeout = Timer(45, proc.terminate)
+                            resource_timeout.daemon = True
+                            resource_timeout.start()
+                        else:
+                            yield {"type": "openai.key_form"}
                 if item["type"] in ITEM_TYPES and item.get("status") != "declined":
                     yield {"type": method.replace("/", "."), "item": _legacy_item(item)}
             elif current and method == "item/agentMessage/delta":
@@ -178,13 +292,16 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                 usage = {"input_tokens": tokens["inputTokens"], "cached_input_tokens": tokens["cachedInputTokens"],
                          "output_tokens": tokens["outputTokens"]}
             elif current and method == "turn/completed" and params["turn"]["id"] == turn_id:
-                turn = params["turn"]
-                if turn["status"] == "completed":
-                    yield {"type": "turn.completed", "usage": usage}
-                else:
-                    yield {"type": "turn.failed", "error": turn.get("error") or {"message": "Codex の処理を中断しました"}}
-                return
+                finished = _turn_result(params["turn"], usage)
+                if pending is None or finished["type"] == "turn.failed":
+                    yield finished
+                    return
             elif current and method == "error":
                 yield {"type": "error", **(params.get("error") or {})}
+        if finished is not None:
+            yield {"type": "openai.key_form"}
+            yield finished
     finally:
+        if resource_timeout is not None:
+            resource_timeout.cancel()
         _close(proc)

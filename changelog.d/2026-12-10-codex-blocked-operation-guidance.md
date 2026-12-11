@@ -1,0 +1,1 @@
+- Guide users to the official OpenAI API key page or provide a concise handoff when Codex cannot continue in the current environment.

@@ -12,7 +12,7 @@ const launchChromium = require("./browser-launch.cjs");
     page.on("pageerror", error => errors.push(error.message));
 
     const sessions = ["chat", "task-idle", "task-busy"].map(id => ({
-      id, title: "試験用の会話", cwd: "/work", updated: "2026-12-03",
+      id, title: id === "task-idle" ? "作業: MISC-1 幅の狭いチャットに表示する長い名前のタスク" : "試験用の会話", cwd: "/work", updated: "2026-12-03",
     }));
     let finished = false;
     const sent = [];
@@ -40,27 +40,39 @@ const launchChromium = require("./browser-launch.cjs");
     }, sessions.map(s => s.id));
 
     const panes = page.locator(".chat-main");
-    const work = panes.nth(1).locator(".chat-work");
+    const work = panes.nth(1).locator(".chat-where");
     const idleFinish = work.locator("[data-chat-endwork]");
     const busyFinish = panes.nth(2).locator("[data-chat-endwork]");
     assert.equal(await panes.count(), 3);
-    const bar = await work.boundingBox();
+    assert.equal(await page.locator(".chat-work").count(), 0, "the task band is merged into the chat header");
+    assert.equal(await work.locator(".chat-work-id").textContent(), "MISC-1");
+    assert.equal(await work.locator(".chat-where-title b").textContent(), "幅の狭いチャットに表示する長い名前のタスク");
     const button = await idleFinish.boundingBox();
     const unwork = await work.locator("[data-chat-unwork]").boundingBox();
-    assert.ok(bar.height < 48 && button.width === unwork.width && button.height === unwork.height,
-      `作業の帯は1行で、チェックと解除は同じ大きさ: 帯 ${bar.height}px、チェック ${button.width}×${button.height}px`);
+    assert.ok(button.width === unwork.width && button.height === unwork.height,
+      `finish and unlink buttons share a size: ${button.width}x${button.height}px`);
+    const pencil = work.locator(".chat-rename");
+    assert.equal(await pencil.evaluate(el => getComputedStyle(el).opacity), "0");
+    await work.locator(".chat-where-title b").hover();
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll(".chat-main")[1].querySelector(".chat-rename")).opacity === "1");
+    await work.locator(".chat-where-title b").dblclick();
+    await page.locator(".modal, dialog, [role=dialog]").getByText("会話名を変更").first().waitFor();
+    await page.keyboard.press("Escape");
+    await work.locator(".chat-sess-menu .chat-pick-btn, .chat-sess-menu button").first().click();
+    await work.locator(".chat-sess-menu [data-chat-rename]").waitFor();
+    await page.keyboard.press("Escape");
     assert.equal(await idleFinish.textContent(), "");
     assert.equal(await idleFinish.getAttribute("aria-label"), "作業を終える");
     await idleFinish.hover();
     assert.equal(await page.locator("#tooltip.show b").textContent(), "作業を終える");
 
-    const topSpinners = page.locator(".chat-main :is(.chat-where, .chat-work) .chat-spin");
+    const topSpinners = page.locator(".chat-main .chat-where .chat-spin");
     assert.equal(await topSpinners.count(), 0);
     await panes.nth(2).locator(".chat-input").fill("作業を始めて");
     await panes.nth(2).locator(".chat-input").press("Enter");
-    const taskSpinner = panes.nth(2).locator(".chat-work").getByRole("img", { name: "応答中" });
+    const taskSpinner = panes.nth(2).locator(".chat-where").getByRole("img", { name: "応答中" });
     await taskSpinner.waitFor();
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".chat-work .chat-spin")).animationName === "chatspin");
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll(".chat-main")[2].querySelector(".chat-where .chat-spin")).animationName === "chatspin");
     assert.equal(await topSpinners.count(), 1);
     assert.equal(await busyFinish.isDisabled(), true);
     assert.equal(await idleFinish.isEnabled(), true);
@@ -79,7 +91,7 @@ const launchChromium = require("./browser-launch.cjs");
     assert.equal(sent.at(-1).session, "task-idle");
     assert.match(sent.at(-1).message, /作業を終えます。.*bridge-worklog/);
     assert.deepEqual(errors, []);
-    console.log("3つのチャットで帯が1行に収まり、応答中の表示と作業終了が会話ごとに動作する");
+    console.log("task-linked chats use one header row; rename, spinner and finish work per chat");
   } finally {
     await browser.close();
   }

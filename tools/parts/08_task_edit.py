@@ -7,7 +7,7 @@ from __future__ import annotations
 # ---------- タスクの編集・追加・催促（Webアプリから） ----------
 SCREEN_TAG = "[画面]"
 FIELD_JA = {"title": "タイトル", "due": "期限", "priority": "優先度", "estimate_h": "見積",
-            "next_action": "次の一手", "waiting_for": "待ち"}
+            "next_action": "次の一手", "waiting_for": "待ち", "due_type": "期限の種類"}
 INBOX_NEXT = "期限と次の一手を決める（棚卸で整理）"
 
 
@@ -67,6 +67,15 @@ def update_task(task_id: str, fields: dict) -> dict:
                 continue
             out = v.isoformat() if v else "null"
             changes.append(f"期限 {o or 'なし'} → {v or 'なし'}")
+        elif key == "due_type":   # "target" = a self-set aim; absent = a promise (tools/overdue.py)
+            v = "target" if v in ("target", True) else None
+            o = "target" if old.get("due_type") == "target" else None
+            if v == o:
+                continue
+            e += _set_field(lines, s, e, ind, key, v) if v else _del_field(lines, s, e, ind, key)
+            changes.append("期限を目安に" if v else "期限を約束に")
+            expect[key] = v
+            continue
         elif key == "priority":
             o = old.get("priority")
             if v not in PRIORITIES:
@@ -94,7 +103,7 @@ def update_task(task_id: str, fields: dict) -> dict:
     after = "\n".join(lines)
     got = next(t for t in yaml.safe_load(after)["tasks"] if t.get("id") == task_id)
     for key, v in expect.items():
-        g = to_date(got.get(key)) if key == "due" else _num(got.get(key)) if key == "estimate_h" else \
+        g = to_date(got.get(key)) if key == "due" else got.get(key) if key == "due_type" else _num(got.get(key)) if key == "estimate_h" else \
             got.get(key) if key == "priority" else _one_line(got.get(key))
         if g != v:
             raise RuntimeError(f"書き換えの検証に失敗（{key} が一致しない）")
@@ -141,6 +150,8 @@ def add_task(req: dict) -> dict:
             raise ValueError(f"kind 不正: {kind}")
         block.append(f"{b}kind: {kind}")
     block += [f"{b}due: {due.isoformat() if due else 'null'}", f"{b}estimate_h: {est if est is not None else 'null'}"]
+    if due and req.get("due_type") == "target":
+        block.append(f"{b}due_type: target")
     if est is not None:
         block.append(f"{b}estimate_orig_h: {est}")
     block += [f"{b}requirements: []", f"{b}people: {json.dumps(list(req.get('people') or []), ensure_ascii=False)}",
@@ -333,4 +344,6 @@ def task_action(req: dict) -> dict:
         return add_task(req)
     if act == "nudge":
         return nudge_task(req["id"])
+    if act == "triage":   # parts/32_overdue.py
+        return overdue_apply(req.get("items"))
     raise ValueError(f"不明な操作: {act}")

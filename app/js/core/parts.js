@@ -55,13 +55,15 @@ const kidsList = (t) => t.kids.length ? `<div class="t-kids">${[...t.kids].sort(
 function taskCard(t, i = 0, opts = {}) {
   const people = (t.people || []).slice(0, 4).map((n) => avatar(n)).join("");
   const nLinks = (t.links || []).length;
+  const weekDrag = opts.weekDrag && isActive(t) && !["paused", "dropped"].includes(t.project.status) ? " week-task-source" : "";
+  const draggable = weekDrag ? ' draggable="true"' : "";
   const stale = isStale(t) ? `<span title="${tr("{0}営業日以上 触っていない", { 0: staleDays() })}">${I.zz}${tr("放置気味")}</span>` : "";
   if (opts.compact) {
-    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}" style="--pc:${t.project.color};--i:${i}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
+    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
       <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${dueBadge(t)}</div>
       <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div></article>`;
   }
-  return `<article class="task reveal ${t.status === "done" ? "done" : ""} ${opts.board ? "b-card" : ""}" style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
+  return `<article class="task reveal ${t.status === "done" ? "done" : ""} ${opts.board ? "b-card" : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
     <div class="task-top">${projTag(t.project)}<span class="task-id">${esc(t.id)}</span>${opts.board && EDIT ? `<span class="grip" aria-hidden="true">${I.grip}</span>` : ""}</div>
     ${opts.inGroup && !opts.skipParent ? "" : crumb(t)}
     <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div>

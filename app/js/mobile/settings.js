@@ -83,7 +83,9 @@ function mAccountSection() {
   const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
   if (url.username || url.password || (url.protocol !== "https:" && !local)) return "";
   const links = [
-    ["プランと利用状況", "/billing"],
+    // The iOS app may not link to purchases outside in-app purchase (App Store 3.1.1).
+    ...(mAppPlatform === "ios" ? [] : [["プランと利用状況", "/billing"]]),
+    ["AI のデータ送信（無料試用の同意）", "/ai/trial/consent"],
     ["ログアウト", "/auth/logout"],
     ["退会", "/account/delete"],
   ];
@@ -98,10 +100,23 @@ function mAccountSection() {
 }
 
 // ================= 通知（PC の入口から、このスマホに知らせを送る。tools/webpush.py・sw.js） =================
-let mPush = { state: "", busy: false };   // state: "" 未確認・on・off・denied・pwa（ホーム画面から開けば使える）・none（使えない）・local（PC で開いている）
+let mPush = { state: "", busy: false };   // state: "" 未確認・on・off・denied・pwa（ホーム画面から開けば使える）・none（使えない）・local（PC で開いている）・nocloud（アプリだが PC が Cloud につながっていない）
 const mPushIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+// Inside the DayShirube iOS app, Web Push does not work; the app registers with APNs itself
+// (native plugin "AppPush", repo dayshirube-mobile) and the PC sends through DayShirube Cloud (tools/apppush.py).
+const mAppPush = () => window.Capacitor?.Plugins?.AppPush;
+
+async function mPushCheckApp(push) {
+  try {
+    if ((await push.status()).permission === "denied") return mPush.state = "denied";
+    const { on, cloud } = await api("api/push/key");
+    mPush.state = on ? "on" : cloud ? "off" : "nocloud";
+  } catch { mPush.state = "none"; }
+  return mPush.state;
+}
 
 async function mPushCheck() {
+  if (mAppPush()) return mPushCheckApp(mAppPush());
   if (location.port === "8765" || location.hostname === "localhost") return mPush.state = "local";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     return mPush.state = mPushIos() && !navigator.standalone ? "pwa" : "none";
@@ -119,6 +134,16 @@ async function mPushCheck() {
 async function mPushOn() {
   mPush.busy = true; render();
   try {
+    const app = mAppPush();
+    if (app) {
+      let r;
+      try { r = await app.register(); }
+      catch (e) { if (e?.code === "denied" || e?.message === "denied") { mPush.state = "denied"; return; } throw e; }
+      await api("api/push/subscribe", { apns: r.token, env: r.env, key: r.key });
+      mPush.state = "on";
+      toast(tr("このスマホに通知を届けます"));
+      return;
+    }
     if (await Notification.requestPermission() !== "granted") { mPush.state = "denied"; return; }
     const reg = await navigator.serviceWorker.register("sw.js");
     await navigator.serviceWorker.ready;
@@ -137,8 +162,10 @@ async function mPushOn() {
 async function mPushOff() {
   mPush.busy = true; render();
   try {
-    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
-    await sub?.unsubscribe();
+    if (!mAppPush()) {
+      const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+      await sub?.unsubscribe();
+    }
     await api("api/push/unsubscribe", {});
     mPush.state = "off";
   } catch (e) { toast(e.message, { err: true }); }
@@ -154,6 +181,7 @@ function mPushSection() {
     pwa: "iPhone では、Safari の共有ボタン →「ホーム画面に追加」で置いた DayShirube から開くと、通知を受け取れます（そこで端末の登録をもう一度します）。",
     none: "このブラウザでは通知を受け取れません。",
     local: "外からの入口（設定 → スマホ）で開いたときに使えます。",
+    nocloud: "アプリへの通知は、PC を DayShirube Cloud につないでいるときに届きます（PC の「設定 → アカウント」）。",
   }[mPush.state] || "確認中…";
   const dis = mPush.busy ? "disabled" : "";
   const btn = mPush.state === "on"

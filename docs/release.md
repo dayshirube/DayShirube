@@ -1,7 +1,8 @@
 # 版の管理・配布・更新
 
 > 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
-> 最終更新 2026-12-09
+> 最終更新 2026-12-11
+> 変更履歴: 2026-12-11 Mac アプリと開発用ショートカットの起動手順を明記
 
 ## 結論
 
@@ -108,6 +109,7 @@ python3 tools/mac_app.py build --sign -                    # 自分の Mac で�
 
 - 起動すると、本体を `~/Library/Application Support/DayShirube/bridge` に写してそこで動かします（アプリの中は署名で固めるので書き換えない。アプリのほうが新しい版のときだけ写し直す）。初回は `~/DayShirube` を作って「はじめに」を開きます（`tools/first_run.py --from-app`）。
 - **アプリは自分の窓を持ちます**（`tools/mac_desktop/DayShirube.swift`。`mac_app.py` が swiftc で Apple シリコンと Intel の両方を組み立てて1つにまとめる。Xcode のコマンドラインツールが要る）。起動すると同梱の Python で `first_run.py --from-app --window` を動かし、標準出力の `DAYSHIRUBE_READY=<アドレス>`（失敗は `DAYSHIRUBE_ERROR=<JSON の文字列>`）を窓（WKWebView）で開きます。ブラウザは開きません。
+  - Finder の「アプリケーション」から `DayShirube.app` を開くと、Terminal を使わずに起動できます。ソース版の `DayShirube.command` と、ワークスペースに残っている旧 `Bridge.command` は Terminal で開きます。新規ワークスペースを Mac アプリで作るときは、旧ショートカットの作成を省きます。
   - serve は今までどおり LaunchAgent で裏に残ります。窓（アプリ）を閉じてもスマホからの接続・通知・自動の処理は止まらず、アプリを開き直すと同じ serve に窓がつながります。
   - 窓には Dock のアイコンが出ます。移動できるのは DayShirube 自身（localhost の同じポート）と、その中の枠だけで、ほかのアドレスと `target=_blank` は普段のブラウザで開きます。ダウンロード（`a[download]`・添付）は `~/Downloads` に保存して Finder で示します。マイクは DayShirube 自身の画面にだけ許します（`Info.plist` の `NSMicrophoneUsageDescription`・署名の権限 `tools/mac_desktop/DayShirube.entitlements`）。
   - **チャットの右パネルの Web は、本物のページを重ねて出します**（段階2。画面は `app/js/features/chat-web-native.js`、アプリ側は `DayShirube.swift` の `Panel`）。アプリの窓の中でだけ動き（`window.webkit.messageHandlers.dsWeb` があるとき）、ブラウザでは今までどおり（サーバーが本文を取る）です。

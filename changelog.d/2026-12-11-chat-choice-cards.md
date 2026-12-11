@@ -1,0 +1,1 @@
+- Use the same choice-card guidance for all chat AIs and display explicit end-of-reply choice lists as buttons on desktop and mobile.

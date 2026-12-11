@@ -39,7 +39,8 @@ MANIFEST = VENDOR / "VENDOR.json"
 REGISTRY = "https://registry.npmjs.org/"
 OSV = "https://api.osv.dev/v1/query"
 URL_HOSTS = ("https://uicdn.toast.com/", "https://raw.githubusercontent.com/jgraph/drawio/",
-             "https://raw.githubusercontent.com/nhn/tui.editor/")   # 最後はライセンス文だけ（npm の Toast UI に入っていないため）
+             "https://raw.githubusercontent.com/nhn/tui.editor/",   # license text only (not in the npm Toast UI package)
+             "https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/")   # license text only (not in the npm package)
 UA = {"User-Agent": "bridge-deps"}
 COOLDOWN_DAYS = 7
 

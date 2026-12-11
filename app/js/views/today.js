@@ -69,7 +69,8 @@ function nowPanel() {
   const label = (b) => esc(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""));
   const icon = (k) => ({ meeting: I.cal, comm: I.note, focus: I.target, review: I.log, weekly: I.note, lunch: I.moon }[k] || I.clock);
   const acts = [];
-  if (SERVED && workPlan && !morningDone && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
+  const banded = plan?.blocks?.length && (isPlanDraft(plan) || morningPending());   // the band above already offers "AI と直す" (features/plan-draft.js)
+  if (SERVED && workPlan && !morningDone && !banded && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
   if (cur && SERVED) {
     if (cur.kind === "meeting") acts.push(`<button class="btn sm primary" data-now-memo title="${tr("メモ帳を開き、この会議の枠で新しいメモを書く（あとで /memo で議事録に）")}">${I.note}${tr("会議メモを書く")}</button>`);
     else if (canStartWork(cur.task)) acts.push(workStartButton(cur.task));
@@ -77,7 +78,8 @@ function nowPanel() {
   // 週報と KPT: 枠の時間になったら出し、KPT を書くまで（枠を過ぎても）出し続ける
   const wb = S.bl.find((b) => b.kind === "weekly");
   if (SERVED && wb && now >= wb.s && !weeklyDone()) acts.push(`<button class="btn sm ${cur === wb || now >= wb.e ? "primary" : ""}" data-day-skill="weekly" title="${tr("ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る")}">${I.note}${tr("週報と KPT")}${now >= wb.e ? tr("（未実施）") : ""}</button>`);
-  if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= Math.min(S.dayEnd - 30, S.reviewAt))) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
+  if (EDIT && hasQuickReview(plan)) acts.push(`<button type="button" class="btn sm" data-quick-review>${I.check}${tr("1分の棚卸")}</button>`);
+  else if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= Math.min(S.dayEnd - 30, S.reviewAt))) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
   const taskChip = (t) => t ? `<button class="task-id" data-task="${esc(t.id)}" title="${tr("タスクを開く")}">${esc(t.id)}</button>${t.status === "done" ? `<span class="badge st-done">${tr("完了")}</span>` : ""}` : "";
   let main;
   if (cur) {
@@ -105,13 +107,15 @@ function viewToday() {
 // PC 間の同期が止まっているときの知らせ（tools/pcsync.py の problem。直ると消える）
 function syncBanner() {
   if (!D.sync_problem) return "";
-  return `<div class="readonly-note reveal start-banner" role="alert" style="background:var(--serious-soft)">${I.alert}<span><b>${tr("PC 間の同期")}</b>: ${esc(D.sync_problem)}</span></div>`;
+  // Quiet one-liner: muted text, no colored box (sync retries on its own)
+  return `<div class="sync-note reveal" role="status" style="display:flex;align-items:center;gap:6px;margin:0 4px 10px;font-size:calc(12px * var(--fs, 1));color:var(--ink-2)">${I.alert.replace("<svg ", '<svg style="width:14px;height:14px;color:var(--warning)" ')}<span>${tr("PC 間の同期")}: ${esc(D.sync_problem)}</span></div>`;
 }
 
 function viewWorkToday() {
   const ts = active();
   const day = VDAY(); const isT = same(day, TODAY);
   const googleCalendar = googleCalendarRange(day, addDays(day, 1));
+  const icsCalendar = icsCalendarRange(day, addDays(day, 1));
   const todayPlan = D.daily?.[iso(TODAY)];
   const plan = D.daily?.[iso(day)];
   const kind = dayKind(day);
@@ -122,10 +126,10 @@ function viewWorkToday() {
   const skipped = (plan?.blocks || []).filter((b) => /不参加/.test(b.title));
   const mts = meetingsFor(day).filter((m) => !skipped.some((b) => hm(b.start) === m.s && b.title.includes(m.title.replace(/（.*$/, ""))));
 
-  const overdue = ts.filter((t) => t.dueD && t.dueD < TODAY);
+  const overdue = ts.filter(isOverdue);
   const dueToday = ts.filter((t) => same(t.dueD, TODAY));
   const planned = new Set((todayPlan?.blocks || []).flatMap((b) => String(b.task || "").match(/[A-Z][A-Z0-9]*-\d+/g) || []));
-  const focus = ts.filter((t) => overdue.includes(t) || dueToday.includes(t) || planned.has(t.id)
+  const focus = ts.filter((t) => overdue.includes(t) || isPastTarget(t) || dueToday.includes(t) || planned.has(t.id)
     || (t.status === "doing" && !isBg(t))
     || (t.kind === "long-term" && t.status !== "waiting" && isNear(t)));
   const waiting = ts.filter((t) => t.status === "waiting");
@@ -160,6 +164,9 @@ function viewWorkToday() {
     </div>
     ${plan?.goals?.length ? `<ol class="goals">${plan.goals.map((g, i) => `<li><b>${i + 1}</b><span>${md(g)}</span></li>`).join("")}</ol>` : ""}
   </section>
+  ${planDraftBand(plan, day)}
+  ${planMorningBand(plan, day)}
+  ${isT ? overdueBand(ts) : ""}
   ${isT ? nowPanel() : ""}
 
   <section class="stats">
@@ -169,9 +176,9 @@ function viewWorkToday() {
 
   <div class="grid-2">
     <section class="panel reveal tl-panel" style="--i:3">
-      <div class="panel-head"><h2>${I.clock}${tr("タイムライン")}</h2><span class="sub">${plan ? esc(plan.meta || tr("計画あり")) : past ? tr("この日の記録はありません") : tr("固定会議のみ — /review で計画（仮）を作成")}</span></div>
+      <div class="panel-head"><h2>${I.clock}${tr("タイムライン")}</h2>${!past ? scheduleShotBtn(day) : ""}<span class="sub">${plan ? esc(plan.meta || tr("計画あり")) : past ? tr("この日の記録はありません") : tr("固定会議のみ — /review で計画（仮）を作成")}</span></div>
       ${dayStrip()}
-      ${isTentative(plan) ? `<div class="tl-tent">${I.alert}${tr("仮の予定です。前日の棚卸（/review）で確定します")}</div>` : ""}
+      ${isTentative(plan) && !isPlanDraft(plan) ? `<div class="tl-tent">${I.alert}${tr("仮の予定です。前日の棚卸（/review）で確定します")}</div>` : ""}
       ${EDIT && !past ? `<div class="tl-hint">${I.grip}${tr("ドラッグで移動・下端で長さ変更・クリックで編集・空きをクリックで追加")}</div>` : ""}
       ${dualTimeline(plan, mts, day)}
       ${workDoneSec(day)}
@@ -181,6 +188,7 @@ function viewWorkToday() {
     </section>
     <div class="stack" style="gap:20px">
       ${googleCalendarDayPanel(googleCalendar, day)}
+      ${icsDayPanel(icsCalendar, day)}
       ${capPanel(false, 4)}
       ${packSlot("today.side", day)}
       <section class="panel reveal" style="--i:4" id="sec-focus">

@@ -63,7 +63,7 @@ async function cpvEnhance(root = document) {
     const wrap = document.createElement("div"); wrap.className = "cpv";
     pre.replaceWith(wrap); wrap.appendChild(pre);
     if (!kind) {
-      if (typeof cshMount === "function" && CSH_LANGS.has(lang)) { cshMount(wrap, pre, lang, src); continue; }   // bash ⇄ PowerShell (chat-shell.js)
+      if (typeof cshMount === "function" && cshIs(lang)) { cshMount(wrap, pre, lang, src); continue; }   // bash ⇄ PowerShell ⇄ cmd (chat-shell.js)
       pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar solo">${lang ? `<span class="cpv-lang">${esc(lang)}</span>` : ""}${copy}</div>`);
       continue;
     }

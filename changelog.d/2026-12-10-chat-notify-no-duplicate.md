@@ -1,0 +1,1 @@
+- Chat: while the DayShirube screen is in front on this PC, a finished reply shows only the in-app notice, not an OS notification too

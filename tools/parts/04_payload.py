@@ -17,7 +17,10 @@ def _jsonable(o):
 
 def parse_daily(path: Path) -> dict:
     """daily/YYYY-MM-DD.md から ゴール・時間割・棚卸 を抜き出す。"""
-    text = path.read_text(encoding="utf-8")
+    return parse_daily_text(path.read_text(encoding="utf-8"))
+
+
+def parse_daily_text(text: str) -> dict:
     sections, cur = {}, None
     for line in text.splitlines():
         if line.startswith("## "):
@@ -187,7 +190,7 @@ def build_app() -> Path:
         **{k: fn() for k, fn in pack_hooks("payload")},   # 入っているパックのデータ（learning など）
         "capacity": _jsonable(capacity(dt.date.today(), now=True)),
         "reports": _jsonable(reports(dt.date.today())),
-        "retro": _jsonable(retro(dt.date.today(), now=True)),
+        "retro": _jsonable({**retro(dt.date.today(), now=True), "health": plan_health()}),   # parts/33_plan_health.py
         "habits": _jsonable(habits(dt.date.today())),
         "recurring": _jsonable(load_recurring()),
         "repo_status": _jsonable(load_repo_status()),

@@ -28,6 +28,18 @@ function chatSpeedOptions(agent, model) {
 }
 
 function chatFailureText(event) {
+  if (event.claude_quota) {
+    const { window, resets_at: resetAt } = event.claude_quota;
+    const label = window === "five_hour" ? tr("Claude の5時間枠に達しました。")
+      : window === "seven_day" ? tr("Claude の7日間枠に達しました。")
+      : window === "seven_day_overage_included" ? tr("Claude の Fable 7日枠に達しました。")
+      : tr("Claude の利用上限に達しました。");
+    if (!Number.isFinite(resetAt) || resetAt * 1000 <= Date.now()) return label;
+    const reset = new Date(resetAt * 1000).toLocaleString(document.documentElement.lang || undefined, {
+      month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+    return label + " " + tr("{0} に枠がリセットされます。", { 0: reset });
+  }
   const text = event.exit_code != null && event.text ? tr(event.text) : event.text;
   return event.detail ? `${text} — ${event.detail}` : text;
 }

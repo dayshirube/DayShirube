@@ -95,9 +95,10 @@ class ChatHandoff(unittest.TestCase):
                 if e["type"] == "thread.started":
                     packets += [{"id": 2, "result": {"thread": {"id": e["thread_id"]}}},
                                 {"id": 3, "result": {"turn": {"id": "turn-1"}}}]
-                elif e["type"] == "item.completed":
-                    packets.append({"method": "item/completed", "params": {
-                        **context, "item": {**e["item"], "type": "agentMessage"},
+                elif e["type"] in ("item.started", "item.completed"):
+                    item = e["item"]
+                    packets.append({"method": e["type"].replace(".", "/"), "params": {
+                        **context, "item": {**item, "type": "agentMessage" if item["type"] == "agent_message" else item["type"]},
                     }})
                 elif e["type"] == "turn.completed":
                     packets.append({"method": "turn/completed", "params": {
@@ -139,6 +140,34 @@ class ChatHandoff(unittest.TestCase):
                 return reply
             time.sleep(.01)
         self.fail("ジョブが終わりませんでした")
+
+    def test_codex_compaction_is_shown_once_and_saved_at_completion(self):
+        item = {"id": "compact", "type": "contextCompaction"}
+        self.codex[1:1] = [event("item.started", item=item), event("item.completed", item=item)]
+        result = self.send(agent="codex")
+        self.assertEqual([e for e in result["events"] if e["k"] == "compaction"], [{"k": "compaction"}])
+        self.assertEqual([m["role"] for m in tasks.chat_history(CODEX)], ["user", "compaction", "assistant"])
+        self.assertEqual([m["role"] for m in tasks._chat_native_history(CODEX, "codex")], ["user", "assistant"])
+
+    def test_claude_compaction_preserves_saved_handoff_offsets(self):
+        compact = event("system", subtype="compact_boundary")
+        sidechain = {**compact, "isSidechain": True, "parent_tool_use_id": "child"}
+        self.claude[1:] = [compact, sidechain, event("result", is_error=False)]
+        result = self.send(agent="claude")
+        self.assertEqual([e for e in result["events"] if e["k"] == "compaction"], [{"k": "compaction"}])
+        self.record_claude(event("user", message={"content": "First turn"}), compact,
+                           event("user", message={"content": "Second turn"}), sidechain)
+        rows = [{"id": CLAUDE, "segments": [
+            {"native": CLAUDE, "agent": "claude", "start": 0},
+            {"native": CODEX, "agent": "codex", "start": 0},
+            {"native": CLAUDE, "agent": "claude", "start": 2, "message": "Resumed turn"},
+        ]}]
+        with (tasks.CLAUDE_HOME / "projects" / "test" / f"{CLAUDE}.jsonl").open("a") as log:
+            log.write(json.dumps(event("user", message={"content": "Resume prompt"})) + "\n")
+        with patch.object(tasks, "_chat_session_rows", return_value=rows):
+            self.assertEqual([m["role"] for m in tasks.chat_history(CLAUDE)],
+                             ["user", "compaction", "user", "handoff", "handoff", "user"])
+            self.assertEqual(tasks.chat_history(CLAUDE)[-1]["text"], "Resumed turn")
 
     def test_title_uses_the_first_completed_reply_once(self):
         self.send("リリースしたいけど、課金プランとかどうしよう", agent="codex")
@@ -437,6 +466,15 @@ class ChatHandoff(unittest.TestCase):
         ]
         self.assertFalse(self.send()["events"][-1]["ok"])
         self.assertEqual(len(self.calls), 1)
+
+    def test_claude_quota_reports_the_rejected_window_and_reset(self):
+        self.profile["preferences"][chat_quota.PREFERENCE] = "off"
+        reset_at = 1_800_000_000
+        self.claude.insert(1, event("rate_limit_event", rate_limit_info={
+            "status": "rejected", "rateLimitType": "five_hour", "resetsAt": reset_at,
+        }))
+        reply = self.send()
+        self.assertEqual(reply["events"][-1]["claude_quota"], {"window": "five_hour", "resets_at": reset_at})
 
     def test_failed_codex_start_does_not_retry_or_move_conversation(self):
         self.codex = [event("turn.failed", error={"message": "login required"})]

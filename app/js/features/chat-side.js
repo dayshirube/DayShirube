@@ -38,6 +38,37 @@ function chatMeasureSlidingText(e) {
 document.addEventListener("pointerover", chatMeasureSlidingText);
 document.addEventListener("focusin", chatMeasureSlidingText);
 
+// Replacing a pressed row before pointerup prevents the browser from clicking that row.
+let chatSidePointer = null;
+let chatSidePendingPaint = null;
+function chatSideDeferPaint(paint, full = false) {
+  if (chatSidePointer === null) {
+    if (full) chatSidePendingPaint = null;
+    return false;
+  }
+  if (full || !chatSidePendingPaint) chatSidePendingPaint = paint;
+  return true;
+}
+document.addEventListener("pointerdown", (e) => {
+  if (e.isPrimary && e.button === 0 && e.target.closest?.(".chat-side-list :is([data-chat-open], [data-chat-running-only])")) {
+    chatSidePointer = e.pointerId;
+  }
+}, true);
+function chatSideReleasePointer(e) {
+  if (chatSidePointer === null || (e.type !== "blur" && e.pointerId !== chatSidePointer)) return;
+  chatSidePointer = null;
+  // Give the native click a chance to switch chats before flushing the pending paint.
+  setTimeout(() => {
+    if (chatSidePointer !== null) return;
+    const paint = chatSidePendingPaint;
+    chatSidePendingPaint = null;
+    if (route() === "chat") paint?.();
+  }, 0);
+}
+document.addEventListener("pointerup", chatSideReleasePointer, true);
+document.addEventListener("pointercancel", chatSideReleasePointer, true);
+window.addEventListener("blur", chatSideReleasePointer);
+
 // チャットの高さ: 上の帯（検索など）の下から画面の下まで。帯の高さは窓の幅で変わるので測る
 function chatTopSync() { const tb = $(".topbar"); if (tb) document.documentElement.style.setProperty("--chat-top", Math.round(tb.getBoundingClientRect().height + 32) + "px"); }
 addEventListener("resize", chatTopSync); addEventListener("load", chatTopSync); setTimeout(chatTopSync, 0);

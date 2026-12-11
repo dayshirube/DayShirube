@@ -1,0 +1,1 @@
+- Add tasks from the phone by choosing a project and entering a title.

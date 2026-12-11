@@ -1,0 +1,1 @@
+- Shorten phone registration instructions and show the required code length next to the input.

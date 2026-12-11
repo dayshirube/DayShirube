@@ -3,6 +3,7 @@ from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
+import shlex
 import sys
 from tempfile import TemporaryDirectory
 import time
@@ -119,6 +120,26 @@ class CodexChatApprove(unittest.TestCase):
                 codex_connection.test_connection(exe, self.root, workspace=self.root)
             run.assert_not_called()
 
+    def test_terminal_resume_uses_the_active_session_and_account(self):
+        root = "20000000-2000-4000-8000-000000000002"
+        folder = self.root / "A folder's $(name)"
+        with patch.object(Path, "home", return_value=self.root), patch.object(tasks, "_chat_cwd", return_value=folder):
+            account = codex_accounts.ManagedCodex(codex_accounts.add(tasks.GEN, "Work"))
+            tasks._chat_touch(root, "Previous conversation", None, str(folder), "claude")
+            tasks._chat_touch(SESSION, "Signing", None, str(folder), account.id, root, segment={"agent": account.id})
+            command = tasks.chat_codex_resume_command(root)
+
+            cd, cwd, separator, *argv = shlex.split(command)
+            self.assertEqual((cd, cwd, separator), ("cd", str(folder), "&&"))
+            self.assertEqual(argv[:5], ["env", "-u", "CODEX_API_KEY", "-u", "OPENAI_API_KEY"])
+            self.assertIn(f"CODEX_HOME={account.home}", argv)
+            self.assertIn(f"BRIDGE_HOME={self.root}", argv)
+            self.assertIn(f"sqlite_home={json.dumps(str(account.state_dir()))}", argv)
+            self.assertEqual(argv[-2:], ["resume", SESSION])
+            with patch.dict(tasks.CHAT_JOBS, {"running": {"done": False, "session": root, "native": SESSION}}):
+                with self.assertRaisesRegex(ValueError, "返事が終わってから"):
+                    tasks.chat_codex_resume_command(root)
+
     def wait(self, job, predicate):
         end = time.monotonic() + 5
         while time.monotonic() < end:
@@ -154,6 +175,10 @@ class CodexChatApprove(unittest.TestCase):
             self.assertEqual(next(e["text"] for e in events if e["k"] == "text"), "accept" if allow else "decline")
             self.assertTrue(events[-1]["ok"])
             turn = json.loads((self.root / "turn.json").read_text())
+            prompt = turn["input"][0]["text"]
+            self.assertIn("https://platform.openai.com/api-keys", prompt)
+            self.assertIn("対象の作業フォルダ・タスク・確認済みの範囲・残った操作", prompt)
+            self.assertNotIn("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません", prompt)
             self.assertEqual(turn["effort"], "low")
             self.assertEqual(turn["threadId"], SESSION)
             if speed == "fast":
@@ -241,6 +266,8 @@ class CodexChatApprove(unittest.TestCase):
         job = tasks.chat_start_request(req, local_controls=True)
         events = self.wait(job, lambda r: r["done"])
         self.assertEqual((self.root / "policy.txt").read_text(), "never")
+        turn = json.loads((self.root / "turn.json").read_text())
+        self.assertIn("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません", turn["input"][0]["text"])
         self.assertFalse(any(e["k"] == "approve" for e in events))
         self.assertFalse((self.root / "terms.md").exists())
 

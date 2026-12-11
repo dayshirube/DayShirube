@@ -14,6 +14,27 @@ const launchChromium = require('./browser-launch.cjs');
   const post = (body) => page.evaluate((b) => api('/api/secrets', b), body);
   await post({ action: 'set', name: 'test-token', value: 'value-12345' });
 
+  await page.evaluate(() => memoNew());
+  await page.locator('#memoTitle').fill('Vault test');
+  await page.locator('[data-sec-insert]').click();
+  const secret = page.locator('dialog.sec-dlg[open]');
+  const japanese = '審査用パスワード';
+  await secret.locator('[name=sname]').fill(japanese);
+  await secret.locator('[name=svalue]').fill('dummy-content');
+  await secret.locator('button[value=ok]').click();
+  await secret.waitFor({ state: 'detached' });
+  await page.waitForFunction((name) => MEMO.cur.text.trim() === `🔒『${name}』`, japanese);
+  await page.locator('[data-memo-save]').click();
+  await page.waitForFunction(() => MEMO.cur.id && !MEMO.cur.dirty);
+  const memoId = await page.evaluate(() => MEMO.cur.id);
+  await page.locator('.memo-mode-pick [data-chat-pick]').click();
+  await page.locator('[data-memo-mode="view"]').click();
+  await page.locator(`.memo-preview [data-sec-ref="${japanese}"]`).click();
+  await page.locator('#secPop [data-pop-show]').click();
+  await page.waitForSelector('#secPop .sec-row-v.shown');
+  assert.equal(await page.locator('#secPop .sec-row-v').innerText(), 'dummy-content');
+  await page.keyboard.press('Escape');
+
   // 付ける
   await page.evaluate(() => secPanel());
   await page.locator('.sec-panel [data-sec-lock]').click();
@@ -50,6 +71,8 @@ const launchChromium = require('./browser-launch.cjs');
   await off.locator('button[value=ok]').click();
   await page.waitForFunction(() => SEC.lock && SEC.lock.on === false);
   await post({ action: 'delete', name: 'test-token' });
+  await post({ action: 'delete', name: japanese });
+  await page.evaluate((id) => api('/api/memo', { action: 'delete', id }), memoId);
 
   assert.deepEqual(errors, []);
   await browser.close();

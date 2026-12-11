@@ -24,20 +24,11 @@ def main() -> None:
     tasks = ws / "tools" / "tasks.py"
     if not tasks.exists():
         return
-    r = subprocess.run([sys.executable, str(tasks), "folder-tasks", str(cwd)], capture_output=True, text=True,
+    r = subprocess.run([sys.executable, str(tasks), "folder-tasks", str(cwd), "--brief"], capture_output=True, text=True,
                        cwd=ws, env={**os.environ, "BRIDGE_HOME": str(ws)}, timeout=30)
     if r.returncode != 0 or not r.stdout.strip():
         return  # 登録していないフォルダ
-    out = ["# Bridge: この作業フォルダのタスク（SessionStart フックが自動で渡したもの）", r.stdout.strip()[:3500]]
-    # 今日の時間割のうち、このフォルダのタスクの枠
-    import datetime as dt, re
-    ids = set(re.findall(r"^- ([A-Z]+-\d+) ", r.stdout, re.M))
-    daily = ws / "data" / "daily" / f"{dt.date.today().isoformat()}.md"
-    if ids and daily.exists():
-        rows = [l for l in daily.read_text(encoding="utf-8").splitlines()
-                if l.startswith("| ") and any(re.search(rf"\b{i}\b", l) for i in ids)]
-        if rows:
-            out.append("## 今日の時間割のうち、このフォルダの枠\n| 時間 | 内容 | タスク | 一手 |\n|---|---|---|---|\n" + "\n".join(rows))
+    out = [r.stdout.strip()]
     st = next((p for p in [cwd, *cwd.parents] if (p / "STATUS.yaml").exists()), None)
     if st:
         out.append(f"このフォルダの現況: {st / 'STATUS.yaml'}（状況が変わったら更新を提案する）")
@@ -53,15 +44,16 @@ def main() -> None:
         out.append("学びの記録: 本人が理解のための質問（〇〇とは・違い・なぜ・仕組み）をして答えたら、答えの最後に "
                    f"`python3 {ws}/tools/tasks.py learn-note <科目> \"<問い>\" \"<要点1〜2文>\" \"<このフォルダ名の作業中>\"` で学習ノートの未整理の学びに残し、"
                    "「学習ノートに残しました」と一言添える（科目は `tasks.py learn` で確認。手順だけの質問・エラーの直し方は残さない）。")
-    try:  # スキルの気づき（tools/skill_grow.py）: 設定がオンなら、どの作業フォルダでも記録の仕方を渡す
-        import yaml
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        import skill_grow
-        hint = skill_grow.guidance(yaml.safe_load((ws / "data" / "profile.yaml").read_text(encoding="utf-8")) or {})
-        if hint:
-            out.append("スキルの気づき: " + hint)
-    except Exception:
-        pass
+    if not os.environ.get("DAYSHIRUBE_CHAT_JOB"):
+        try:
+            import yaml
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            import skill_grow
+            hint = skill_grow.guidance(yaml.safe_load((ws / "data" / "profile.yaml").read_text(encoding="utf-8")) or {})
+            if hint:
+                out.append("スキルの気づき: " + hint)
+        except Exception:
+            pass
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n\n".join(out)[:7000]}}, ensure_ascii=False))
 
 

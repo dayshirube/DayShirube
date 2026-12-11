@@ -1,0 +1,1 @@
+- Show the remaining monthly AI allowance as a percentage in desktop settings.

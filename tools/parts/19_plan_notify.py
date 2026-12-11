@@ -60,6 +60,12 @@ def notify_status() -> dict:
             "enabled": _notify_on(p), "muted": bool(s.get("mute")), "sent": len(s.get("sent") or [])}
 
 
+def _overdue_count(today: dt.date) -> int:
+    """Open tasks past a promised due date (targets are not counted; tools/overdue.py)."""
+    return sum(1 for _, t in iter_tasks(load_projects())
+               if t.get("due_type") != "target" and to_date(t.get("due")) and to_date(t.get("due")) < today)
+
+
 def _task_notifications(today: dt.date) -> list[tuple]:
     import notification_history as history
     profile = load_profile()
@@ -77,6 +83,8 @@ def _task_notifications(today: dt.date) -> list[tuple]:
             # 次の営業日までの期限を知らせる。休日に起動しても、期限前なら同じ予告を拾う。
             if due > today:
                 kind = "due-soon"
+            elif due < today and task.get("due_type") == "target":
+                continue   # a self-set aim passed: the triage band shows it, no alert
             else:
                 kind = "due" if due == today else "overdue"
             items.append((history.event_id(kind, task_id, due.isoformat()), kind, title, task_id))
@@ -155,7 +163,8 @@ def notify_chat_completed(jid: str, job: dict) -> None:
     title = (job.get("title") or "")[:120]
     history.record(GEN, [(history.event_id("chat", jid), "chat", title, session)])
     pref = load_profile().get("preferences") or {}
-    if pref.get("notify_chat") is True and not job.get("stopped"):
+    import notify_presence
+    if pref.get("notify_chat") is True and not job.get("stopped") and not notify_presence.screen_active():   # in front: the in-app toast is enough
         _, notifier = _notifier(pref)
         if notifier:
             notifier.show("チャットの返答が届きました", title, url=notify_chat_url(session), tag=f"bridge-chat-{jid}")
@@ -202,8 +211,15 @@ def plan_events(day: dt.date) -> list[dict]:
     # 朝: 朝の確認が済んでいなければ、今日のゴール（計画が無ければ、作るように）
     if "朝の確認: 済" not in head:
         goals = (plan or {}).get("goals") or []
-        ev.append({"at": work_start, "key": "morning", "prio": -1, "title": (("おはようございます。" if work_start < 12 * 60 else "") + "今日の計画") if plan else "今日の計画がまだありません",
-                   "body": " ／ ".join(_short(g, 40) for g in goals[:3]) if goals else "DayShirube の今日の画面から「朝の確認」（/morning）を頼めます"})
+        draft = "自動下書き・仮" in (plan or {}).get("meta", "")   # rule draft (parts/31_plan_draft.py)
+        title = (("おはようございます。" if work_start < 12 * 60 else "") + ("ルールで作った今日の下書きがあります" if draft else "今日の計画")) if plan else "今日の計画がまだありません"
+        body = " ／ ".join(_short(g, 40) for g in goals[:3]) if goals else "DayShirube の今日の画面から「朝の確認」（/morning）を頼めます"
+        if draft:
+            body += "\n今日の画面で「このままでよい」か「AI と直す」を選べます"
+        over = _overdue_count(day)
+        if over:
+            body += f"\n期限超過 {over}件。今日の画面の「振り分ける」で日付を決め直せます"
+        ev.append({"at": work_start, "key": "morning", "prio": -1, "title": title, "body": body})
     lunch_end = None
     for b in blocks:
         s_, e_ = hm(b["start"]), hm(b["end"])
@@ -241,7 +257,7 @@ def plan_events(day: dt.date) -> list[dict]:
             nxt += dt.timedelta(days=1)
         ev.append({"at": at, "key": "review", "prio": -1,
                    "title": "棚卸しますか？" if review_notify_at(pref) is not None else "まもなく終業です。棚卸しますか？",
-                   "body": f"今日をふりかえって、{nxt.month}/{nxt.day}（{'月火水木金土日'[nxt.weekday()]}）の計画を作ります。今日の画面の「棚卸を始める」から"})
+                   "body": f"今日をふりかえって、{nxt.month}/{nxt.day}（{'月火水木金土日'[nxt.weekday()]}）の計画を作ります。「今日」から棚卸を始めましょう。"})
     return ev
 
 

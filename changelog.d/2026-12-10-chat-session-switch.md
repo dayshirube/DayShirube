@@ -1,0 +1,1 @@
+- Show the selected desktop chat and its draft immediately, then fill in the history without rebuilding the chat screen.

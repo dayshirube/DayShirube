@@ -106,11 +106,9 @@ function accountBalance(allowance, account, personalChat) {
   if (![included, remaining, purchased].every(n => Number.isSafeInteger(n) && n >= 0)) {
     return tr("プランのAI利用枠を取得できません。");
   }
-  const rows = [
-    [tr("プラン付与分"), allowanceUsd(included)],
-    [tr("付与分の残り"), allowanceUsd(remaining)],
-    [tr("追加購入分の残り"), allowanceUsd(purchased)],
-  ];
+  const pct = included > 0 ? (remaining * 100) / included : 0;
+  const balance = pct > 0 && pct < 1 ? tr("残り1%未満") : tr("残り {0}%", { 0: Math.floor(pct) });
+  const rows = [];
   if (allowance.period_end) rows.push([tr("付与分の期限"), acctDate(allowance.period_end, "Asia/Tokyo")]);
   if (purchased > 0 && Number.isSafeInteger(allowance.purchased_next_expiry)) {
     rows.push([tr("追加購入分の次の期限"), acctDate(allowance.purchased_next_expiry, "Asia/Tokyo")]);
@@ -118,16 +116,17 @@ function accountBalance(allowance, account, personalChat) {
   const offer = account.topup;
   const buy = offer && account.topup_url && Number.isSafeInteger(offer.price_jpy) && offer.price_jpy > 0
     && Number.isSafeInteger(offer.credit_microusd) && offer.credit_microusd > 0;
-  const totalLeft = remaining + purchased;
+  const noBalance = remaining === 0 && purchased === 0;
   const exhausted = buy ? tr("AI利用枠を使い切りました。追加購入か次回の付与で再開できます。自動で追加料金はかかりません。")
     : tr("AI利用枠を使い切りました。次回の付与で再開できます。自動で追加料金はかかりません。");
-  return `<div class="set-block"><strong class="usage-balance">${tr("残り {0}", { 0: allowanceUsd(totalLeft) })}</strong>
-    <small class="sub">${tr("アカウント全体のAI利用枠（API原価・米ドル）")}</small>
+  return `<div class="set-block"><small class="sub">${tr("毎月のAI利用枠")}</small>
+    <strong class="usage-balance">${balance}</strong>
+    ${purchased > 0 ? `<small class="sub">${tr("追加購入分も利用できます。")}</small>` : ""}
     ${typeof personalChat === "boolean" ? `<small class="sub">${personalChat ? tr("このPCのチャットは個人APIキーを使います。") : tr("このPCのチャットはプランの利用枠を使います。")}</small>` : ""}
-    ${totalLeft === 0 ? `<p>${exhausted}</p>` : ""}
-    <dl class="setup-dl">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join("")}</dl></div>
+    ${noBalance ? `<p>${exhausted}</p>` : ""}
+    ${rows.length ? `<dl class="setup-dl">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join("")}</dl>` : ""}</div>
     ${buy ? `<div class="set-block"><div class="acct-actions"><a class="btn primary" href="${esc(account.topup_url)}" target="_blank" rel="noopener" data-acct-topup>${tr("AI利用枠を追加購入")}${I.arrow}</a>
-      <small class="sub">${tr("{0} 分を {1} で追加（1回払い）", { 0: allowanceUsd(offer.credit_microusd), 1: acctYen(offer.price_jpy) })}</small></div>
+      <small class="sub">${tr("{0}（1回払い）", { 0: acctYen(offer.price_jpy) })}</small></div>
       ${account.test ? `<small class="sub">${tr("テスト中・請求は発生しません")}</small>` : ""}</div>` : ""}`;
 }
 

@@ -11,10 +11,12 @@ function viewWeek() {
   const showWeekends = D.ui?.week_show_weekends === true;
   const days = Array.from({ length: showWeekends ? 7 : 5 }, (_, i) => addDays(mon, i));
   const lastDay = days[days.length - 1];
+  const canSchedule = EDIT && lastDay >= TODAY;
   const nextMon = addDays(mon, 7);
   const ts = active();
   const label = state.weekOffset === 0 ? tr("今週") : state.weekOffset === 1 ? tr("来週") : state.weekOffset === -1 ? tr("先週") : tr("{0} の週", { 0: md_(mon) });
   const googleCalendar = googleCalendarRange(mon, addDays(lastDay, 1));
+  const icsCalendar = icsCalendarRange(mon, addDays(lastDay, 1));
   const inWeek = ts.filter((t) => t.dueD && t.dueD >= mon && t.dueD < nextMon);
   const overdue = state.weekOffset === 0 ? ts.filter((t) => t.dueD && t.dueD < mon) : [];
   const wh = P.work_hours || { start: "09:00", end: "17:30" };
@@ -29,29 +31,32 @@ function viewWeek() {
   ${SERVED ? `<div class="head-tools week-tools">
     <button class="btn sm week-weekends" type="button" data-week-weekends aria-pressed="${showWeekends}"${weekWeekendSaving ? ' aria-disabled="true"' : ""}>${tr("土日を表示")}</button>
     ${googleCalendarRangeBar(googleCalendar)}
+    ${icsControls(icsCalendar)}
   </div>` : ""}
   <div class="week${showWeekends ? " with-weekends" : ""}">
     ${days.map((d, i) => {
-      const mts = meetingsFor(d).filter((m) => !m.off), leaves = meetingsFor(d).filter((m) => m.off); const due = ts.filter((t) => same(t.dueD, d));   // 休みは会議に数えない
-      const mtgMin = mts.reduce((s, m) => s + m.e - m.s, 0); const load = Math.min(100, Math.round((mtgMin / dayLen) * 100));
+      const blocks = weekScheduleBlocks(d);
+      const due = ts.filter((t) => same(t.dueD, d));
+      const mtgMin = blocks.reduce((sum, b) => sum + (b.meeting ? hm(b.end) - hm(b.start) : 0), 0);
+      const load = dayLen > 0 ? Math.min(100, Math.round((mtgMin / dayLen) * 100)) : 0;
       const hol = HOL.has(iso(d)); const office = (P.office_days || []).includes(WK[d.getDay()]);
       const weekend = d.getDay() === 0 || d.getDay() === 6;
-      return `<div class="day-col reveal ${same(d, TODAY) ? "is-today" : ""} ${hol ? "is-holiday" : ""} ${weekend ? "is-weekend" : ""}" style="--i:${i}">
+      return `<div class="day-col reveal ${same(d, TODAY) ? "is-today" : ""} ${hol ? "is-holiday" : ""} ${weekend ? "is-weekend" : ""}" style="--i:${i}" data-week-date="${iso(d)}"${EDIT && d >= TODAY ? " data-week-drop" : ""}>
         <div class="day-head"><div><span class="dnum">${d.getDate()}</span> <span class="dwk">${uiLanguage === "ja" ? WD[d.getDay()] + "曜" : uiWeekday(d)}</span></div>
           <span class="muted" title="${office ? tr("出社日") : tr("在宅")}">${hol ? `<span class="cal-hol" title="${esc(holLabel(d).title)}">${holLabel(d).long}</span>` : office ? I.building : ""}</span></div>
         ${hol || weekend ? "" : `<div title="${tr("会議 {0}分 / 稼働 {1}分", { 0: mtgMin, 1: dayLen })}"><div class="day-sec">${tr("会議 {0}h · {1}%", { 0: Math.round(mtgMin / 6) / 10, 1: load })}</div><div class="day-load"><i style="width:${load}%"></i></div></div>`}
-        ${leaves.map((m) => `<div class="mtg leave" title="${esc(m.title)}"><b>${m.s <= 0 && m.e >= 1440 ? tr("終日") : fmtHM(m.s)}</b><span>${esc(m.title)}</span></div>`).join("")}
-        ${mts.map((m) => `<div class="mtg" title="${esc(m.title)}"><b>${fmtHM(m.s)}</b><span>${esc(m.title)}</span></div>`).join("")}
+        ${weekScheduleRows(d, blocks)}
         ${googleCalendarEvents(googleCalendar, d).length ? `<div class="day-sec">${tr("Google カレンダー")}</div>${googleCalendarRows(googleCalendar, d, true)}` : ""}
-        ${due.length ? `<div class="day-sec">${tr("期限")}</div>${taskList(due, { compact: true })}` : ""}
+        ${icsCalendarEvents(icsCalendar, d).length ? `<div class="day-sec">${tr("購読カレンダー")}</div>${icsCalendarRows(icsCalendar, d)}` : ""}
+        ${due.length ? `<div class="day-sec">${tr("期限")}</div>${taskList(due, { compact: true, weekDrag: canSchedule })}` : ""}
       </div>`;
     }).join("")}
   </div>
   ${state.weekOffset === 0 ? `<div style="margin-top:20px">${capPanel(true, 6)}</div>` : ""}
   <div class="grid-2" style="margin-top:20px">
-    <section class="panel reveal" style="--i:6"><div class="panel-head"><h2>${tr("{0}この週に期限", { 0: I.flame })} <span class="count">${inWeek.length}</span></h2></div>${taskList(inWeek, { empty: tr("この週に期限のタスクはありません") })}</section>
+    <section class="panel reveal" style="--i:6"><div class="panel-head"><h2>${tr("{0}この週に期限", { 0: I.flame })} <span class="count">${inWeek.length}</span></h2></div>${taskList(inWeek, { empty: tr("この週に期限のタスクはありません"), weekDrag: canSchedule })}</section>
     <section class="panel reveal" style="--i:7"><div class="panel-head"><h2>${overdue.length ? I.alert + tr("期限超過") : I.play + tr("進行中（期限なし・先の期限）")} <span class="count">${(overdue.length ? overdue : ts.filter((t) => t.status === "doing" && !inWeek.includes(t))).length}</span></h2></div>
-      ${taskList(overdue.length ? overdue : ts.filter((t) => t.status === "doing" && !inWeek.includes(t)))}</section>
+      ${taskList(overdue.length ? overdue : ts.filter((t) => t.status === "doing" && !inWeek.includes(t)), { weekDrag: canSchedule })}</section>
   </div>`;
 }
 

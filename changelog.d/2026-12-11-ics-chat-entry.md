@@ -1,0 +1,1 @@
+- Open ICS subscriptions from chat and reserve Today for subscribed events.

@@ -113,9 +113,10 @@ class MobilePostTest(unittest.TestCase):
             finally:
                 connection.close()
 
-        status, response_headers, _ = post("/pair", urlencode({"code": remote.new_code(ws), "name": "Test phone"}),
-                                          {"Content-Type": "application/x-www-form-urlencoded"})
-        self.assertEqual(status, 303)
+        status, response_headers, page = post("/pair", urlencode({"code": remote.new_code(ws), "name": "Test phone"}),
+                                             {"Content-Type": "application/x-www-form-urlencoded"})
+        self.assertEqual(status, 200)   # the "registered" page, which moves on to the phone screen by itself
+        self.assertIn(b'content="2;url=m.html"', page)
         headers = {"Cookie": response_headers["Set-Cookie"].split(";", 1)[0], "X-Focus": "1"}
         chat_headers = {**headers, "Content-Type": "application/json"}
         status, _, response = post("/api/chat", json.dumps({"message": "test message"}), chat_headers)

@@ -210,7 +210,7 @@ function personalStats(day, { work, plans, free, freeAll }) {
   const task = BY_ID[firstTaskId(current?.task)];
   const next = blocks.find((b) => b.s >= Math.max(now, 0));
   const tasks = personalTasks();
-  const overdue = tasks.filter((t) => t.dueD && t.dueD < TODAY).length;
+  const overdue = tasks.filter(isOverdue).length;
   const soon = tasks.filter((t) => t.dueD && t.dueD >= TODAY && (t.dueD - TODAY) / 864e5 <= 7).length;
   const event = personalNextEvent();
   const days = event ? Math.round((event.d - TODAY) / 864e5) : null;

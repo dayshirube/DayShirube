@@ -157,10 +157,18 @@ function holLabel(d) {
   return x ? { short: tr("休"), long: tr("休暇"), title: x.title } : { short: tr("祝"), long: tr("祝日"), title: tr("祝日") };
 }
 
+// Due dates are promises unless the task says `due_type: target` (a self-set aim). Only promises count as overdue.
+const isTarget = (t) => t.due_type === "target";
+const isOverdue = (t) => !!t.dueD && t.dueD < TODAY && !isTarget(t);
+const isPastTarget = (t) => !!t.dueD && t.dueD < TODAY && isTarget(t);
 function dueInfo(t) {
   if (!t.dueD) return null;
   const bd = bizDays(TODAY, t.dueD);
   const time = t.due_time ? ` ${t.due_time}` : "";
+  if (isTarget(t)) {
+    if (t.dueD < TODAY) return { cls: "soon", label: `${tr("目安")} ${mdw(t.dueD)} · ${tr("{count}営業日過ぎ", { count: -bd })}`, icon: "clock" };
+    return { cls: "", label: `${tr("目安")} ${mdw(t.dueD)} · ${same(t.dueD, TODAY) ? tr("今日") : tr("あと{count}営業日", { count: bd })}`, icon: "cal" };
+  }
   if (t.dueD < TODAY) return { cls: "over", label: `${mdw(t.dueD)} · ${tr("{count}営業日超過", { count: -bd })}`, icon: "alert" };
   if (same(t.dueD, TODAY)) return { cls: "today", label: tr("今日{time}まで", { time }), icon: "flame" };
   if (bd <= 3) return { cls: "soon", label: `${mdw(t.dueD)}${time} · ${tr("あと{count}日", { count: bd })}`, icon: "clock" };

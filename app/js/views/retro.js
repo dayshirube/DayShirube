@@ -70,6 +70,7 @@ function viewRetro() {
       <button class="icon-btn" data-retro="1" aria-label="${tr("次の週")}" ${cur ? "disabled" : ""}>${I.right}</button>
     </div>
   </div>
+  ${healthPanel(R.health)}
   <section class="stats">${stats.map((x, k) => `<div class="stat reveal" style="--i:${k + 1}"><div class="stat-label">${x.icon}${x.label}</div><div class="stat-value">${x.v}</div>${x.sub ? `<div class="rt-sub">${esc(x.sub)}</div>` : ""}</div>`).join("")}</section>
   <div class="grid-2">
     <section class="panel reveal" style="--i:5">

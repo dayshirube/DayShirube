@@ -15,6 +15,7 @@ function viewCalendar() {
   const m = new Date(TODAY.getFullYear(), TODAY.getMonth() + state.monthOffset, 1);
   const first = addDays(m, -((m.getDay() + 6) % 7));
   monthGoogleCalendar = googleCalendarRange(first, addDays(first, 42));
+  monthIcsCalendar = icsCalendarRange(first, addDays(first, 42));
   const ts = TASKS.filter((t) => t.dueD && t.status !== "dropped" && matches(t));
   const projDue = PROJECTS.filter((p) => p.due);
   const cells = [];
@@ -25,12 +26,16 @@ function viewCalendar() {
     const mts = meetingsFor(d).filter((m) => !m.off); const hol = HOL.has(iso(d));   // 休み（有給など）は会議に数えない
     const pd_ = projDue.filter((p) => p.due === iso(d));
     const googleEvents = googleCalendarEvents(monthGoogleCalendar, d);
+    const subscribed = icsCalendarEvents(monthIcsCalendar, d);
     cells.push(`<div class="cal-cell ${d.getMonth() !== m.getMonth() ? "out" : ""} ${d.getDay() % 6 === 0 ? "weekend" : ""} ${hol ? "holiday" : ""} ${same(d, TODAY) ? "today" : ""}" data-day="${iso(d)}">
       <div class="cal-num"><b>${d.getDate()}</b>${hol ? `<span class="cal-hol" title="${esc(holLabel(d).title)}">${holLabel(d).short}</span>` : mts.length ? `<span class="cal-mt" title="${tr("会議 {0}件", { 0: mts.length })}">${I.users}${mts.length}</span>` : ""}</div>
       ${pd_.map((p) => `<div class="cal-chip" style="--pc:${p.color}" title="${tr("{0}（大枠の期限）", { 0: esc(p.name) })}"><span class="dot"></span><span>${esc(p.short || p.name)} 〆</span></div>`).join("")}
       ${due.slice(0, 3).map((t) => `<div class="cal-chip" style="--pc:${t.project.color};${t.status === "done" ? "opacity:.5;text-decoration:line-through" : ""}" title="${esc(t.id)} ${esc(t.title)}"><span class="dot"></span><span>${esc(t.title)}</span></div>`).join("")}
       ${due.length > 3 ? `<div class="cal-more">${tr("+{0}件", { 0: due.length - 3 })}</div>` : ""}
       ${googleEvents.slice(0, 2).map((e) => `<div class="cal-chip" title="${tr("{0}（Google カレンダー）", { 0: esc((e.start ? `${e.start}–${e.end} ` : (tr("終日") + " ")) + e.title) })}">${I.cal}<span>${e.start ? esc(e.start) + " " : ""}${esc(e.title)}</span></div>`).join("")}
+      ${subscribed.slice(0, 2).map((event) => `<div class="cal-chip" title="${esc(event.source)}">
+        ${I.cal}<span>${event.start ? esc(event.start) + " " : ""}${esc(event.title || tr("無題"))}</span></div>`).join("")}
+      ${subscribed.length > 2 ? `<div class="cal-more">${tr("+{0}件", { 0: subscribed.length - 2 })}</div>` : ""}
       ${googleEvents.length > 2 ? `<div class="cal-more" title="${esc(googleEvents.slice(2).map((e) => e.title).join("、"))}">${tr("Google +{0}件", { 0: googleEvents.length - 2 })}</div>` : ""}
     </div>`);
   }
@@ -40,6 +45,7 @@ function viewCalendar() {
     <div class="head-tools cal-month-title">
       <h1>${uiLanguage === "ja" ? `${m.getFullYear()}年 ${m.getMonth() + 1}月` : m.toLocaleDateString(uiLocale(), { month: "long", year: "numeric" })}</h1>
       ${googleCalendarRangeBar(monthGoogleCalendar)}
+      ${icsControls(monthIcsCalendar)}
     </div>`, `
       <button class="icon-btn" data-month="-1" aria-label="${tr("前の月")}">${I.left}</button>
       <button class="btn" data-month="0">${tr("今月")}</button>

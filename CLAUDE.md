@@ -6,14 +6,14 @@
 ## 最初に読むもの
 - 考え方: `docs/concept.md`（4つの層・本体とワークスペース・5つの目的）
 - 使い方: `README.md`
-- Claude 向けの共通ルール: `rules/BRIDGE.md`（ワークスペースの `.claude/rules/bridge.md` がここへのリンク）
+- Claude 向けの共通ルール: `rules/BRIDGE.md`（ワークスペースの `.claude/rules/bridge.md` がここへのリンク。毎回の会話で丸ごと読まれる）。画面の場所・操作・表示の説明は `rules/screens-reference.md`（必要なときだけ読む）
 
 ## ルール
 - **個人の情報を本体に入れない。** 人名・社名・会議名・個人のパス（`/home/<user>`）・URL は、コード・スキル・共通ルール・README に書かない。例は「田中さん」「PROJ-123」「~/projects/personal」のような架空のものにする。人ごとの値はワークスペース（`data/` か、ワークスペースの CLAUDE.md）に置く。
 - **コミットメッセージとコードは英語で書く**（OSS として公開するため）。識別子・コメント・docstring・テスト名・開発者向けのログやエラーも英語にする。画面に出る文言は今までどおり翻訳の仕組み（`app/js/locales/`）を通す。既存の日本語のコメントは、そのファイルを直すときに触った範囲だけ英語にする。会話名など個人の情報になりうる値はコミットメッセージに入れない。
 - コミット前に、固有名詞が混ざっていないか `git diff --cached` で確認する。生成物（画面のデータ・アイコン）はワークスペースの `.bridge/` に出るので本体には入らない。`dist/`（配布用 ZIP）も入れない。
 - **README.md は入口だけ**（要約・はじめかた・1日の流れ・画面の一覧のひとこと・注意点・資料の案内）。詳しい説明は README に足さず `docs/` に書く。README は入口が変わるときだけ直す。
-- 仕組み（データ構成・ルール・スキル・画面）を変えたら、該当する `docs/` の資料（画面＝`docs/screens.md`・データ＝`docs/data.md`・コマンドとバックアップ＝`docs/commands.md`。最終更新日も）と `rules/BRIDGE.md` を同じ変更で直し、変更履歴は `changelog.d/` に変更ごとの新しいファイル（`YYYY-MM-DD-<短い英字>.md`。「- 」で始まる1行）を作って書く（`CHANGELOG.md` は直接書き換えない。並行作業でぶつかって自動コミットできなくなるため。版を作るとき `release.py` が取り込む）。配る版を作るときは `tools/release.py bump` → `build`（`docs/release.md`）。
+- 仕組み（データ構成・ルール・スキル・画面）を変えたら、該当する `docs/` の資料（画面＝`docs/screens.md`・データ＝`docs/data.md`・コマンドとバックアップ＝`docs/commands.md`。最終更新日も）と `rules/BRIDGE.md` を同じ変更で直し（画面の場所・操作・表示の説明は `rules/screens-reference.md` に書き、`rules/BRIDGE.md` には AI の振る舞いに関わることだけを足す）、変更履歴は `changelog.d/` に変更ごとの新しいファイル（`YYYY-MM-DD-<短い英字>.md`。「- 」で始まる1行）を作って書く（`CHANGELOG.md` は直接書き換えない。並行作業でぶつかって自動コミットできなくなるため。版を作るとき `release.py` が取り込む）。配る版を作るときは `tools/release.py bump` → `build`（`docs/release.md`）。
 - **push の前に必ず `python3 tools/release.py prepush` を実行する**（`tools/prepush.py`）。`changelog.d/` を `CHANGELOG.md` にまとめて1コミットにし、個人の情報の混入・構文・単体テストを二重チェックする。「→ push してよい」と出たときだけ push する。✗ が出たら push せず、理由を直すか本人に伝える（`--no-tests` はテストを省くとき。省いたことは報告する）。書きかけの `changelog.d/` のファイルは、まとめずに残る。
 - **使う人向けの説明書は画面の「使い方」**（`app/guide/ja/*.md`）。画面の名前・操作・頼み方を変えたら、該当する章も同じ変更で直す。見た目を変えたら写真も撮り直す（`tests/guide-shots.browser.cjs`）。開発者向けの詳しい説明は `docs/screens.md` に書き、説明書には仕組み（パス・API）を書かない。
 - **機能はファイルを分けて足す**（`docs/code-structure.md`）。画面は `app/js/features/` か `app/js/views/` に（新しいファイルなら `index.html` に1行）。サーバーの新しいまとまりは `tools/<名前>.py` に書き、`tasks.py` からは呼ぶだけにする。大きいファイルに足し続けない。

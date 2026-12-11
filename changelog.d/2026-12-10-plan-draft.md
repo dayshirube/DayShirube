@@ -1,0 +1,1 @@
+- 棚卸をしなかった夜や計画の無い朝に、AI を使わずルールで時間割を下書きするようにした（`tasks.py plan draft`・`preferences.plan_draft`・`plan_windows`）

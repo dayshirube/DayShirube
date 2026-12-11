@@ -18,6 +18,7 @@ const I = {
   moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
   users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>',
   link: '<svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>',
+  unlink: '<svg viewBox="0 0 24 24"><path d="M15 12l2.5-2.5a3.5 3.5 0 0 0-5-5L10 7"/><path d="M9 12l-2.5 2.5a3.5 3.5 0 0 0 5 5L14 17"/><path d="M4 4l16 16"/></svg>',
   cloud: '<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10 6 6 0 0 1 11.4 1.6A4.2 4.2 0 0 1 17.5 18z"/></svg>',
   folder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   file: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',

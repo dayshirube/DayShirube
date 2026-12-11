@@ -51,10 +51,25 @@ const launchChromium = require('./browser-launch.cjs');
     await more.press('Enter');
     const close = group.getByRole('button', { name: 'たたむ', exact: true });
     assert.equal(await close.getAttribute('aria-expanded'), 'true');
-    assert.deepEqual(await ids(group), [...top(20), ...priority]);
+    assert.deepEqual(await ids(group), [...top(10), ...priority]);
     assert.equal((await ids(other)).length, 4, '展開するのは選んだフォルダだけ');
     assert.equal(await close.evaluate(el => el === document.activeElement), true);
     await close.press('Enter');
+    assert.deepEqual(await ids(group), [...top(4), ...priority]);
+
+    const heading = group.locator('.chat-grp-toggle');
+    const running = group.locator('[data-chat-running-only]');
+    await heading.click();
+    assert.deepEqual(await ids(group), []);
+    await running.click();
+    assert.deepEqual(await ids(group), ['session-35']);
+    assert.equal(await running.getAttribute('aria-pressed'), 'true');
+    assert.equal(await more.count(), 0);
+    assert.equal((await ids(other)).length, 4);
+    await running.press('Enter');
+    assert.deepEqual(await ids(group), []);
+    await running.press('Enter');
+    await heading.click();
     assert.deepEqual(await ids(group), [...top(4), ...priority]);
 
     const search = page.locator('#search');
@@ -67,6 +82,15 @@ const launchChromium = require('./browser-launch.cjs');
     await search.fill('');
     await more.waitFor();
     assert.ok(await older.isVisible(), '検索を終えても、開いている古い会話を左の一覧に残す');
+    await running.click();
+    await page.evaluate(() => {
+      const run = CH.runs['running-child'];
+      chatApply(run, { done: true, events: [{ k: 'done', ok: true }] });
+    });
+    await running.and(group.getByRole('button', { name: '応答中の会話 0件' })).waitFor();
+    assert.deepEqual(await ids(group), []);
+    await running.click();
+    assert.ok(await older.isVisible());
     assert.deepEqual(errors, []);
     console.log('ok chat-list');
   } finally {

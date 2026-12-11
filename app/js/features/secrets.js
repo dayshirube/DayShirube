@@ -6,9 +6,13 @@
 // 値は data/secrets.private.yaml（Git に入れない・Claude に読ませない）。メモには 🔒名前 だけが残り、AI はそれしか見ない。
 // 画面では ●●●● で出し、押すと「コピー」「表示」。貼り付けに秘密らしいものがあれば、保管庫へ移してから貼る。
 const SEC = { list: null, rx: null, loading: null, lock: { on: false } };
-const SEC_NAME = "[A-Za-z0-9](?:[.\\-]?[A-Za-z0-9]){0,59}";   // - はエスケープ（input の pattern は v フラグで解釈され、[.-] だと式ごと無視される）
-const SEC_REF = () => new RegExp(`🔒(${SEC_NAME})(?![A-Za-z0-9])`, "g");
-const secRefs = (text) => [...new Set([...(text || "").matchAll(SEC_REF())].map((m) => m[1]))];
+const SEC_ASCII_NAME = "[A-Za-z0-9](?:[.\\-]?[A-Za-z0-9]){0,59}";
+const SEC_NAME_CHAR = "[A-Za-z0-9ぁ-ゖ゙-ゟァ-ヺー-ヿ々〇㐀-鿿豈-﫿０-９Ａ-Ｚａ-ｚ𠀀-𲎯]";
+const SEC_NAME = `${SEC_NAME_CHAR}(?:[.\\-]?${SEC_NAME_CHAR}){0,59}`;
+const SEC_REF = () => new RegExp(`🔒(?:『(${SEC_NAME})』|(${SEC_ASCII_NAME})(?![A-Za-z0-9]|[.-][A-Za-z0-9]))`, "gu");
+const secRefName = (match) => match[1] || match[2];
+const secReference = (name) => /^[A-Za-z0-9.-]+$/.test(name) ? `🔒${name}` : `🔒『${name}』`;
+const secRefs = (text) => [...new Set([...(text || "").matchAll(SEC_REF())].map(secRefName))];
 async function loadSecrets(force = false) {
   if (!SERVED) return [];
   if (SEC.list && !force) return SEC.list;
@@ -116,11 +120,11 @@ function secEdit({ name = "", value = "", note = "", rename = null, title = tr("
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
     dlg.innerHTML = `<form method="dialog"><h3>🔒 ${esc(title)}</h3>
-      <label>${tr("名前（メモには 🔒名前 だけが残ります。英数字と - .）")}<input name="sname" required pattern="${SEC_NAME}" title="${tr("英数字と - . だけ（例: github-token）。空白・_ は - に直します")}" maxlength="60" autocomplete="off" spellcheck="false" placeholder="${tr("例: github-token、azure-storage-key")}" value="${esc(name)}"></label>
-      <label>${tr("値{0}", { 0: rename ? tr("（空のままなら今の値のまま）") : "" })}<div class="sec-val"><textarea name="svalue" rows="3" ${rename ? "" : "required"} autocomplete="off" spellcheck="false" class="sec-hidden" placeholder="${tr("トークン・パスワード・接続文字列など")}">${esc(value)}</textarea><button type="button" class="btn sm" data-sec-peek>${tr("表示")}</button></div></label>
-      <label>${tr("メモ（何の・どこの値か。AI からは見えません）")}<input name="snote" maxlength="200" autocomplete="off" placeholder="${tr("例: 運用の Storage Account（dev）。期限 2027/03")}" value="${esc(note)}"></label>
+      <label>${tr("名前")}<input name="sname" required autocomplete="off" spellcheck="false" placeholder="${tr("例: 審査用パスワード")}" value="${esc(name)}"></label>
+      <label>${tr("保存する内容{0}", { 0: rename ? tr("（空欄なら変更しません）") : "" })}<div class="sec-val"><textarea name="svalue" rows="3" ${rename ? "" : "required"} autocomplete="off" spellcheck="false" class="sec-hidden" placeholder="${tr("パスワードなど")}">${esc(value)}</textarea><button type="button" class="btn sm" data-sec-peek>${tr("表示")}</button></div></label>
+      <label>${tr("補足（任意）")}<input name="snote" maxlength="200" autocomplete="off" placeholder="${tr("例: 使いみちや有効期限")}" value="${esc(note)}"></label>
       <p class="sec-err" role="alert" hidden></p>
-      <p class="ask-hint">${tr("値は")} <code>data/secrets.private.yaml</code> ${tr("に保存します（Git のバックアップに入れない・Claude からは読めない）。チャットや /memo で AI に渡るのは 🔒名前 だけです。")}</p>
+      <p class="ask-hint">${tr("この端末の保管庫に保存します。メモに残るのは名前だけです。")}</p>
       ${askActions(tr("保存"))}</form>`;
     document.body.appendChild(dlg);
     const f = $("form", dlg).elements;
@@ -129,7 +133,7 @@ function secEdit({ name = "", value = "", note = "", rename = null, title = tr("
       if (e.submitter?.value !== "ok") return; e.preventDefault();
       const err = $(".sec-err", dlg); err.hidden = true;
       const n = f.sname.value.trim().replace(/^🔒/, "").replace(/[\s_]+/g, "-"); f.sname.value = n;
-      if (!new RegExp(`^(?:${SEC_NAME})$`).test(n)) { err.textContent = tr("名前は英数字と - . だけにしてください（例: github-token、azure-storage-key）。日本語の説明は「メモ」の欄へ"); err.hidden = false; f.sname.focus(); return; }
+      if ([...n].length > 60 || !new RegExp(`^(?:${SEC_NAME})$`, "u").test(n)) { err.textContent = tr("名前には日本語・英数字を使えます。区切りにはハイフンかピリオドを使い、60文字以内で入力してください。"); err.hidden = false; f.sname.focus(); return; }
       if (n !== rename && secFind(n) && !await askOk(tr("「{0}」はもうあります。値を上書きしますか？", { 0: n }))) return;
       try {
         const body = { action: "set", name: n, note: f.snote.value.trim() }; if (f.svalue.value) body.value = f.svalue.value; if (rename) body.rename = rename;
@@ -187,7 +191,7 @@ function memoInsertText(text) {
   ta.focus(); if (MEMO.sel) ta.setSelectionRange(...MEMO.sel);
   if (!document.execCommand("insertText", false, text)) { ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); }
 }
-const secInsertRef = (name) => memoInsertText(`🔒${name}`);
+const secInsertRef = (name) => memoInsertText(secReference(name));
 async function secInsert() {
   await loadSecrets();
   const n = await secEdit(); if (n) { secInsertRef(n); toast(tr("🔒{0} を保管庫に保存して、本文に入れました", { 0: n })); }
@@ -201,7 +205,7 @@ async function secOnPaste(text) {
   const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
   dlg.innerHTML = `<form method="dialog"><h3>${tr("🔒 貼り付けに秘密らしいものがあります")}</h3>
     <p class="sub">${tr("AI に値を渡さないよう、保管庫へ移して 🔒名前 で貼ります。名前は変えられます。")}</p>
-    ${hits.map((h, i) => `<label class="sec-hit"><span><b>${esc(h.kind)}</b> <code>${esc(h.value.slice(0, 4))}${secMask(h.value.length - 4)}</code></span><input name="n${i}" required pattern="${SEC_NAME}" maxlength="60" spellcheck="false" value="${esc(h.name)}"></label>`).join("")}
+    ${hits.map((h, i) => `<label class="sec-hit"><span><b>${esc(h.kind)}</b> <code>${esc(h.value.slice(0, 4))}${secMask(h.value.length - 4)}</code></span><input name="n${i}" required pattern="(?=.{1,60}$)${SEC_NAME}" spellcheck="false" value="${esc(h.name)}"></label>`).join("")}
     <p class="ask-hint">${tr("秘密でなければ「貼らない」にして、値を伏せた形で書き直してください（保存のときにも同じ見分け方で自動で保管庫へ移します）。")}</p>
     ${askActions(tr("保管庫へ移して貼る"), { cancel: tr("貼らない") })}</form>`;
   document.body.appendChild(dlg);
@@ -213,7 +217,7 @@ async function secOnPaste(text) {
     for (const h of hits) {
       const same = (SEC.list || []).find((s) => s.name === h.name);
       if (!same || await askOk(tr("「{0}」はもうあります。値を上書きしますか？（キャンセルで、今の値を使う）", { 0: h.name }))) { const r = await secApi({ action: "set", name: h.name, value: h.value, note: tr("メモに貼り付け（{0}）", { 0: iso(new Date()) }) }); SEC.list = r.secrets; }
-      out += text.slice(pos, h.start) + `🔒${h.name}`; pos = h.end;
+      out += text.slice(pos, h.start) + secReference(h.name); pos = h.end;
     }
     memoInsertText(out + text.slice(pos)); toast(tr("秘密 {0}件を保管庫へ移して貼りました", { 0: hits.length }));
   } catch (e) { secErr(e, "保管庫に入れられませんでした: {error}"); }
@@ -244,11 +248,11 @@ function secPop(name, x, y) {
 }
 // 押した位置の文字に 🔒名前 があれば、その名前
 function secRefAt(e) {
-  if (e.target.id === "memoText") { const ta = e.target, i = ta.selectionStart; for (const m of ta.value.matchAll(SEC_REF())) if (m.index <= i && i <= m.index + m[0].length) return m[1]; return null; }
+  if (e.target.id === "memoText") { const ta = e.target, i = ta.selectionStart; for (const m of ta.value.matchAll(SEC_REF())) if (m.index <= i && i <= m.index + m[0].length) return secRefName(m); return null; }
   const chip = e.target.closest?.("[data-sec-ref]"); if (chip) return chip.dataset.secRef;
   const cr = document.caretRangeFromPoint?.(e.clientX, e.clientY); const n = cr?.startContainer;
   if (!n || n.nodeType !== 3) return null;
-  for (const m of n.data.matchAll(SEC_REF())) if (m.index <= cr.startOffset && cr.startOffset <= m.index + m[0].length) return m[1];
+  for (const m of n.data.matchAll(SEC_REF())) if (m.index <= cr.startOffset && cr.startOffset <= m.index + m[0].length) return secRefName(m);
   return null;
 }
 document.addEventListener("click", (e) => {
@@ -270,9 +274,10 @@ function secDecorate(root) {
   for (const n of nodes) {
     const frag = document.createDocumentFragment(); let pos = 0;
     for (const m of n.data.matchAll(SEC_REF())) {
+      const name = secRefName(m);
       frag.append(n.data.slice(pos, m.index));
-      const s = document.createElement("button"); s.type = "button"; s.className = "sec-chip sec-ref"; s.dataset.secRef = m[1]; s.title = tr("押すとコピー・表示");
-      s.textContent = `🔒${m[1]} ${secMask(secFind(m[1])?.length)}`; frag.append(s); pos = m.index + m[0].length;
+      const s = document.createElement("button"); s.type = "button"; s.className = "sec-chip sec-ref"; s.dataset.secRef = name; s.title = tr("押すとコピー・表示");
+      s.textContent = `🔒${name} ${secMask(secFind(name)?.length)}`; frag.append(s); pos = m.index + m[0].length;
     }
     if (pos) { frag.append(n.data.slice(pos)); n.replaceWith(frag); }
   }

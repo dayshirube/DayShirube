@@ -137,14 +137,14 @@ def summary(day: dt.date) -> str:
 
     idx = task_index(projects)
     # 分類
-    overdue, soon, doing, waiting, stale, others, bg = [], [], [], [], [], [], []
+    overdue, past_target, soon, doing, waiting, stale, others, bg = [], [], [], [], [], [], [], []
     for p, t in iter_tasks(projects):
         due = to_date(t.get("due"))
         touched = max([d for d in [to_date(t.get("last_touched"))] + [to_date(k.get("last_touched")) for k in children_of(t["id"], idx)] if d],
                       default=None)
         bd = business_days_between(day, due, hol) if due else None
         if due and due < day:
-            overdue.append((p, t))
+            (past_target if t.get("due_type") == "target" else overdue).append((p, t))
         elif due and bd <= 5:
             soon.append((p, t))
         elif is_background(t, day, hol):
@@ -177,7 +177,9 @@ def summary(day: dt.date) -> str:
     if dr:
         out.append(f"\n## ⚠ 計画とタスクの食い違い（時間割が古い・重複タスク。/morning か本人に確認して直す）（{len(dr)}件）")
         out += [f"- {w}" for w in dr]
-    section("🔴 期限超過", overdue)
+    section("🔴 期限超過（約束の期限）", overdue)
+    if past_target:
+        section("🟡 目安を過ぎた（自分で決めた目安。今日の画面の「振り分ける」で日付を決め直す）", past_target)
     section("🟠 5営業日以内に期限", soon)
     section("🔵 進行中", doing)
     section("⏸ 待ち（他者の返答待ちなど）", waiting)

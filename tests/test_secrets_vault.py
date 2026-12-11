@@ -67,6 +67,24 @@ class VaultTest(unittest.TestCase):
         self.assertIn("enc:", self.f.read_text())
         self.assertEqual(sorted(v.load(self.d)), ["a", "b"])
 
+    def test_japanese_names_and_legacy_references(self):
+        memos = self.d / "memos"
+        memos.mkdir()
+        memo = memos / "note.md"
+        for name, value in [("review", "dummy-value"), ("review-dev", "other-value")]:
+            v.action(self.d, {"action": "set", "name": name, "value": value})
+        memo.write_text("🔒reviewを使う。次は🔒review-dev。", encoding="utf-8")
+        japanese = "審査用パスワード"
+        renamed = v.action(self.d, {"action": "set", "name": japanese, "rename": "review"}, memos)
+        self.assertEqual(renamed["renamed_in"], ["note"])
+        self.assertEqual(memo.read_text(encoding="utf-8"), "🔒『審査用パスワード』を使う。次は🔒review-dev。")
+        self.assertEqual(v.refs(memo.read_text(encoding="utf-8")), [japanese, "review-dev"])
+        self.assertEqual(v.action(self.d, {"action": "get", "name": japanese})["value"], "dummy-value")
+        self.assertEqual({row["name"]: row["memos"] for row in v.listing(self.d, memos)}[japanese], ["note"])
+        self.assertEqual(v.mask_text(self.d, "password: dummy-value")[0], "password: 🔒『審査用パスワード』")
+        v.action(self.d, {"action": "set", "name": "review", "rename": japanese}, memos)
+        self.assertEqual(memo.read_text(encoding="utf-8"), "🔒reviewを使う。次は🔒review-dev。")
+
     def test_password_lock(self):
         v.action(self.d, {"action": "set", "name": "a", "value": "value-1"})
         v.action(self.d, {"action": "lock-set", "password": "abcd", "minutes": 5})

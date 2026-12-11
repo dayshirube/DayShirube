@@ -107,7 +107,7 @@ def _log_pop_board(lines, start, end, ind) -> bool:
     return False
 
 
-_UNDO: dict[str, tuple[Path, str | None, str]] = {}
+_UNDO: dict[str, tuple[Path, str | None, str] | list[tuple[Path, str | None, str]]] = {}
 
 
 def _replace_task_file(path: Path, content: str) -> None:
@@ -129,9 +129,38 @@ def _replace_task_file(path: Path, content: str) -> None:
             temp.unlink(missing_ok=True)
 
 
+def _write_file_updates(updates: list[tuple[Path, str | None, str | None]]) -> None:
+    """Write related files, restoring earlier writes if an operation fails."""
+    written = []
+    try:
+        for path, before, after in updates:
+            if after is None:
+                path.unlink()
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                _replace_task_file(path, after)
+            written.append((path, before))
+    except OSError:
+        for path, before in reversed(written):
+            if before is None:
+                path.unlink()
+            else:
+                _replace_task_file(path, before)
+        raise
+
+
 def undo(token: str, fallback: dict | None = None) -> dict:
     """直前の set_status を取り消す。その後にファイルが変わっていなければ、書き換え前の内容に完全に戻す。"""
     hit = _UNDO.pop(token, None)
+    if isinstance(hit, list):
+        if all(path.exists() and path.read_text(encoding="utf-8") == after for path, _, after in hit):
+            try:
+                _write_file_updates([(path, after, before) for path, before, after in hit])
+            except OSError:
+                _UNDO[token] = hit
+                raise
+            return {"id": token.split(":")[0], "restored": "exact"}
+        raise RuntimeError("元に戻せませんでした（その後にファイルが変更されています）")
     if hit and hit[0].exists() and hit[0].read_text(encoding="utf-8") == hit[2]:
         if hit[1] is None:
             hit[0].unlink()
@@ -224,11 +253,8 @@ def _cell(v) -> str:
     return v or "-"
 
 
-def save_daily(date: str, blocks: list[dict], change: str = "", via: str = "画面で") -> dict:
-    """daily の「## 時間割」の表だけを blocks で置き換え、「## 変更履歴」に1行足す。ほかの節は触らない。"""
-    d = to_date(date)
-    path = DATA / "daily" / f"{d.isoformat()}.md"
-    before = path.read_text(encoding="utf-8") if path.exists() else None
+def _daily_edit_text(d: dt.date, before: str | None, blocks: list[dict], change: str, via: str = "画面で") -> str:
+    """Render an edited timetable and preserve the rest of the daily entry."""
     if before is None:
         before_text = DAILY_TEMPLATE.format(title=f"{d.isoformat()}({WEEKDAYS_JA[d.weekday()]})")
     else:
@@ -256,10 +282,13 @@ def save_daily(date: str, blocks: list[dict], change: str = "", via: str = "画�
         lines[at:at] = ["## 時間割", "| 時間 | 内容 | タスク | 一手 |", "|---|---|---|---|", ""]
         st, en = section("時間割")
     tbl = [i for i in range(st + 1, en) if lines[i].lstrip().startswith("|")]
-    if len(tbl) >= 2:
+    header = ["| 時間 | 内容 | タスク | 一手 |", "|---|---|---|---|"]
+    if len(tbl) >= 2 and re.fullmatch(r"\s*\|[ |:\-]+", lines[tbl[1]]):
         lines[tbl[0] + 2: tbl[-1] + 1] = rows
+    elif tbl:
+        lines[tbl[0]: tbl[-1] + 1] = [*header, *rows]
     else:
-        lines[st + 1: st + 1] = ["| 時間 | 内容 | タスク | 一手 |", "|---|---|---|---|", *rows]
+        lines[st + 1: st + 1] = [*header, *rows]
     if change:
         now = dt.datetime.now().strftime("%H:%M")
         cs, ce = section("変更履歴")
@@ -276,18 +305,22 @@ def save_daily(date: str, blocks: list[dict], change: str = "", via: str = "画�
         items = [i for i in range(cs + 1, ce) if lines[i].startswith("- ")]
         lines.insert((items[-1] + 1) if items else cs + 1, f"- {now} {via}{change}")
     after = "\n".join(lines)
-    parsed_check = path.with_suffix(".tmpcheck")
-    parsed_check.write_text(after, encoding="utf-8")
-    try:
-        got = parse_daily(parsed_check)
-    finally:
-        parsed_check.unlink()
-    if len(got["blocks"]) != len(rows):
+    if len(parse_daily_text(after)["blocks"]) != len(rows):
         raise RuntimeError("書き換えの検証に失敗（時間割の行数が一致しない）")
-    path.write_text(after, encoding="utf-8")
+    return after
+
+
+def save_daily(date: str, blocks: list[dict], change: str = "", via: str = "画面で") -> dict:
+    """Save the revised timetable and return its undo token."""
+    d = to_date(date)
+    path = DATA / "daily" / f"{d.isoformat()}.md"
+    before = _daily_text(d)
+    after = _daily_edit_text(d, before, blocks, change, via)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _replace_task_file(path, after)
     token = f"daily-{d}:{dt.datetime.now().timestamp()}"
     _UNDO[token] = (path, before, after)
-    return {"date": d.isoformat(), "undo": token, "blocks": len(rows)}
+    return {"date": d.isoformat(), "undo": token, "blocks": len(blocks)}
 
 
 _SKIP_BLOCK_RE = re.compile(r"🗓|📝|不参加|昼休み|空き")

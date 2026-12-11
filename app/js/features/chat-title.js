@@ -1,4 +1,4 @@
-/* 会話の表示名を Bridge に保存する。 */
+/* Save a chat's display name in Bridge. */
 "use strict";
 
 const chatRenaming = new Set();
@@ -34,4 +34,8 @@ async function chatRename(sid) {
 document.addEventListener("click", (e) => {
   const button = e.target.closest?.("[data-chat-rename]");
   if (button) chatRename(button.dataset.chatRename);
+});
+document.addEventListener("dblclick", (e) => {
+  const title = e.target.closest?.("[data-chat-rename-dbl]");
+  if (title) chatRename(title.dataset.chatRenameDbl);
 });

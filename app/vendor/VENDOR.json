@@ -181,5 +181,18 @@
    "xterm-addon-fit.js": "ba3ea256ce0620a0992a197d6c9baea64823fc93d8da07a9e366ca9943c18527",
    "xterm-addon-fit.LICENSE.txt": "e256f01188af527e4d06d21d06fbf785ae9c50d4b328bf03cbe0ba7f0aa4228f"
   }
+ },
+ "qrcode-generator": {
+  "version": "2.0.4",
+  "files": {
+   "qrcode-generator.js": "package/dist/qrcode.js"
+  },
+  "urls": {
+   "qrcode-generator.LICENSE.txt": "https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/js{v}/LICENSE"
+  },
+  "sha256": {
+   "qrcode-generator.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
+   "qrcode-generator.LICENSE.txt": "3a850fa5f08101db6f40676c2786e10bd2cd5fff7b12ffdf1e0c434d4e49d90c"
+  }
  }
 }
