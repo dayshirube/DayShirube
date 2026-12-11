@@ -23,7 +23,7 @@ from pathlib import Path
 INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
 
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-CLAUDE_MODELS = (("sonnet", "Sonnet"), ("opus", "Opus"), ("haiku", "Haiku（速い）"), ("fable", "Fable"))
+CLAUDE_MODELS = (("auto", "おまかせ（依頼ごとに選ぶ）"), ("sonnet", "Sonnet"), ("opus", "Opus"), ("haiku", "Haiku（速い）"), ("fable", "Fable"))
 
 CLAUDE_CHAT_MODES = (
     ("safe", "許可: 編集と tasks.py だけ"),
