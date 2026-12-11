@@ -334,6 +334,11 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 .day-col.is-weekend .mtg { background: var(--surface); }
 .mtg b { font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: none; }
 .mtg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ics-dialog .ics-feeds { display: grid; gap: 6px; }
+.ics-dialog .ics-feeds[hidden] { display: none; }
+.ics-feed-row { flex-wrap: wrap; align-items: center; }
+.ics-feed-row > div { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.ics-feed-row > div span { display: block; white-space: normal; }
 .gcal-event { width: 100%; align-items: baseline; margin-block: 3px; border: 0; text-align: start; cursor: pointer; }
 .gcal-event:hover { color: var(--accent); }
 .gcal-links { display: grid; gap: 8px; padding: 0; margin: 10px 0; list-style: none; }
@@ -640,6 +645,7 @@ dialog.ask { border: 0; padding: 0; border-radius: 22px; width: min(440px, calc(
 dialog.ask.wide { width: min(600px, calc(100vw - 32px)); }   /* 欄の多いダイアログ（ランチャーの項目・フォルダを足す） */
 /* フォルダを足す（docs.js）: 種類・パスの欄と「選ぶ…」・よく使う場所（クラウドの同期フォルダが先） */
 .docs-kind { align-self: flex-start; justify-self: start; width: max-content; }
+[data-estimate-suggestion][hidden] { display: none; }
 dialog.ask [data-for][hidden] { display: none; }   /* 種類で出し分ける欄（label の display: grid に勝たせる） */
 dialog.ask label.docs-check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .docs-pick-row { display: flex; gap: 8px; }
@@ -1446,13 +1452,20 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-request-group > summary { cursor: pointer; padding: 5px 8px; }
 .chat-ctl { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .chat-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-/* 入力欄の下の AI・モデル・深さ・速度・許可は、幅が足りないときアイコンだけにして1行に収める（名前は読み上げと、マウスを近づけたときの説明に残る） */
+/* 入力欄の下の行は、幅が足りないとき1行に収めるため、2段階で省く（実測: 名前つきで 830px・名前なしで 540px・さらに詰めて 470px ほど要る）。
+   ①キャッシュ・会話の残りは文字を隠してアイコンだけ ②AI・モデル・深さ・速度・許可もアイコンだけ ③キャッシュ・会話の残りを出さず、間を詰める。名前や残りは読み上げと、マウスを近づけたときの説明に残る */
 .chat-ctl { container: chat-ctl / inline-size; }
-@container chat-ctl (max-width: 760px) {
+@container chat-ctl (max-width: 1000px) {
+  .chat-ctl .chat-cache { gap: 6px; }
+  .chat-ctl .chat-cache-i { font-size: 0; }   /* 色の警告（キャッシュ切れなど）はアイコンの色で残る */
+}
+@container chat-ctl (max-width: 840px) {
   .chat-ctl > .chat-pick .chat-pick-btn :is(small, b) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .chat-ctl > .chat-pick .chat-pick-btn:not(.bare) { padding: 0 8px; gap: 3px; }
-  .chat-ctl .chat-cache { gap: 6px; }
-  .chat-ctl .chat-cache-i { font-size: 0; }   /* キャッシュ・会話の残りは、文字を隠してアイコンだけ（色の警告と、マウスを近づけたときの説明は残る） */
+}
+@container chat-ctl (max-width: 560px) {
+  .chat-ctl { gap: 4px; }
+  .chat-ctl .chat-cache { display: none; }   /* ここまで狭いと、キャッシュ・会話の残りは出さない（2行に折り返すより優先） */
 }
 .chat-ctl select { font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink); background: var(--surface-2); border: 0; border-radius: 8px; padding: 5px 8px; }
 .chat-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); max-width: 520px; }
@@ -1494,6 +1507,8 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 @media (max-width: 860px) { .chat-main { height: 70vh; } }
 .chat-grp { margin-bottom: 10px; }
 .chat-grp-h { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
+.chat-grp-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.chat-grp-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-grp-h .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .chat-grp-h b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-grp-h[data-chat-fold] { cursor: pointer; user-select: none; border-radius: 8px; } .chat-grp-h[data-chat-fold]:hover { background: var(--surface-2); }
@@ -1519,6 +1534,16 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-reg-offer small { color: var(--ink-2); }
 .chat-where .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .chat-where .chat-rename { flex: none; }
+/* The rename pencil appears only on hover/focus where hover exists; touch screens keep it visible. */
+@media (hover: hover) {
+  .chat-where .chat-rename { opacity: 0; transition: opacity .12s; }
+  .chat-where-title:hover .chat-rename, .chat-where .chat-rename:focus-visible { opacity: 1; }
+}
+.chat-where-title b[data-chat-rename-dbl] { cursor: text; }
+.chat-where .chat-work-id { all: unset; flex: none; cursor: pointer; padding: 1px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-family: ui-monospace, monospace; font-size: calc(11.5px * var(--fs, 1)); }
+.chat-where .chat-work-id:hover { text-decoration: underline; }
+.chat-where .chat-work-id:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chat-work-btns { display: inline-flex; gap: 6px; }
 .chat-where-info > small { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; color: var(--ink-3); }
 .chat-where-info > small svg { flex: none; width: 12px; height: 12px; }
 .chat-where-info > .badge { min-width: 0; max-width: 100%; white-space: normal; }
@@ -1596,6 +1621,18 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-action-icon svg { width: 17px; height: 17px; }
 .chat-actions .chat-add { position: static; }
 .chat-add .chat-pick-menu { left: auto; right: 0; max-width: 100%; transform-origin: bottom right; }
+/* Keep input actions on one row in split chat panes when space permits. */
+.chat-main > .chat-box { container: chat-composer / inline-size; }
+@container chat-composer (max-width: 560px) {
+  .chat-ctl, .chat-ctl .chat-actions { gap: 3px; }
+  .chat-ctl > :is(.memo-spacer, .chat-cache) { display: none; }
+  .chat-ctl > .chat-agent { height: 32px; padding: 0 6px; white-space: nowrap; }
+  .chat-ctl > .chat-pick { position: static; }
+  .chat-main .chat-ctl > .chat-pick .chat-pick-btn { width: 28px; height: 32px; padding: 0; justify-content: center; }
+  .chat-ctl > .chat-pick .chat-pick-chev { display: none; }
+  .chat-ctl > .chat-pick .chat-pick-menu { max-width: 100%; }
+  .chat-ctl > .chat-ctl-icon, .chat-ctl .chat-actions .chat-action-icon { width: 32px; height: 32px; border-radius: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   /* 候補を開いた瞬間に focus() できるよう、子が継承する visibility も即時に切り替える。 */
   .chat-pick-menu, .chat-pick-menu *, .chat-pick-chev { transition: none !important; }
@@ -1610,7 +1647,10 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-mic.rec[style*="--lvl"] { animation: none; box-shadow: 0 0 0 calc(2px + var(--lvl) * 7px) color-mix(in srgb, var(--critical) 30%, transparent); transition: box-shadow .08s; }   /* 高精度の音声入力: 声の大きさで輪が広がる（voice-whisper.js） */
 .nav-run { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; animation: micPulse 1.6s ease-in-out infinite; }
 .memo-src.chat-run { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; background: var(--accent-soft); color: var(--accent); }
-.memo-src.chat-run .chat-spin { width: 9px; height: 9px; border-width: 1.6px; }
+button.memo-src.chat-run { min-height: 22px; border: 0; cursor: pointer; }
+button.memo-src.chat-run:hover, button.memo-src.chat-run[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+button.memo-src.chat-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.memo-src.chat-run .chat-spin { flex: none; width: 9px; height: 9px; border-width: 1.6px; }
 .memo-item .chat-run-line { color: var(--accent); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .memo-item.approval-wait .chat-run-line, .chat-approval-mark, .memo-src.chat-approval-count { color: color-mix(in srgb, var(--warning) 28%, var(--ink)); }
 .memo-item.approval-wait .chat-run-line { font-weight: 650; }
@@ -1784,13 +1824,8 @@ dialog.keys-dlg { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh 
 .lim-refresh:hover { background: var(--accent-soft); }
 .lim-refresh[disabled] { color: var(--ink-3); cursor: default; }
 
-/* 作業開始: チャットの窓のタスクの帯と、作業メモのカード */
+/* Starting work: the work-note card */
 .d-acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.chat-work { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px 18px; background: var(--accent-soft); color: var(--accent); font-size: calc(12.5px * var(--fs, 1)); border-bottom: 1px solid var(--line); min-width: 0; }
-.chat-work b { flex: 1; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.chat-work > svg, .chat-work > .chat-spin { width: 15px; height: 15px; flex: none; }
-.chat-work > .icon-btn { flex: none; }
-.chat-work .task-id { all: unset; cursor: pointer; font-family: ui-monospace, monospace; font-size: calc(12px * var(--fs, 1)); text-decoration: underline; flex: none; }
 .wl-card { margin-top: 10px; border-radius: 14px; padding: 12px 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); font-size: calc(13px * var(--fs, 1)); }
 .wl-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .wl-h svg { width: 15px; height: 15px; color: var(--accent); }
@@ -2479,6 +2514,15 @@ details.rec-say summary { cursor: pointer; font-size: calc(12.5px * var(--fs, 1)
 .drawer.dock .pdf-view { height: calc(100vh - var(--dock-top, 76px) - 120px); }
 .chat-web-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 8px; }
 .chat-web-unavailable { padding: 16px 0 24px; }
+/* Mac アプリ: 本物のページがこの上に重なる（chat-web-native.js）。重なるまで・読み込み中の下地 */
+.chat-web-native { padding: 24px 0; text-align: center; }
+.chat-web-doc.web-loading .chp-webbar::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 35%; background: var(--accent); animation: chat-web-load 1.1s ease-in-out infinite; }
+@keyframes chat-web-load { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .chat-web-doc.web-loading .chp-webbar::after { animation: none; width: 100%; opacity: .5; } }
+.chp-find { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.chp-find[hidden] { display: none; }
+.chp-find input { flex: 1 1 auto; min-width: 0; }
+.chat-web-doc.web-finding .chp-addr { display: none; }
 .chat-web-unavailable h2 { margin: 0; font-size: calc(18px * var(--fs, 1)); overflow-wrap: anywhere; }
 .chat-web-frame { display: block; min-height: 240px; margin: 0; }
 .chp-results .chp-result { margin: 0 0 16px; }
@@ -2765,6 +2809,11 @@ dialog.tl-link-dlg { width: min(560px, calc(100vw - 32px)); }
 .cloud-link a { color: var(--accent); text-decoration: underline; }
 .cloud-phone { padding: 0 0 8px; }
 .remote-code { display: grid; gap: 6px; justify-items: start; margin: 4px 0; }
+.remote-pair { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 4px 0; }
+.remote-pair .remote-code { flex: 1 1 220px; }
+/* QR codes need a light background and quiet zone to scan, also in dark mode */
+.remote-qr { width: 168px; height: 168px; padding: 8px; border-radius: var(--r); background: #fff; box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+.remote-qr svg { display: block; width: 100%; height: 100%; }
 .set-days label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 32px; padding: 0 10px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); cursor: pointer; transition: background .15s, box-shadow .15s, color .15s; }
 .set-days label:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 .set-days label:has(input:checked) { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px transparent; }
@@ -3077,3 +3126,7 @@ dialog.ask-ok .ask-hint { max-height: 55vh; overflow: auto; }
 .pack-ai-fab:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (max-width: 860px) { .pack-ai-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
 @media print { .pack-ai-fab { display: none; } }
+
+/* Today timeline: "add from screenshot" button (features/schedule-shot.js) */
+.tl-panel > .panel-head .tl-shot { order: 3; flex: none; }
+.tl-panel > .panel-head:has(.tl-shot) > .sub { margin-left: auto; }
