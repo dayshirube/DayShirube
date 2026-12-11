@@ -73,7 +73,7 @@ async function checkThreePanes(origin) {
       return {
         width: row.width,
         height: row.height,
-        aligned: buttons.every(button => {
+        aligned: buttons.filter(button => button.getClientRects().length).every(button => {
           const rect = button.getBoundingClientRect();
           return Math.abs(rect.top + rect.height / 2 - (row.top + row.height / 2)) <= 1;
         }),
