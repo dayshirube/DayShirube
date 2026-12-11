@@ -54,6 +54,7 @@ Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License
 | [Leaflet](https://github.com/Leaflet/Leaflet) | 1.9.4 | BSD-2-Clause | `app/vendor/leaflet.LICENSE.txt` |
 | [three.js](https://github.com/mrdoob/three.js/tree/r187) | 0.187.0 | MIT | `app/vendor/three.LICENSE.txt` |
 | [xterm.js](https://github.com/xtermjs/xterm.js)（`@xterm/xterm`・`@xterm/addon-fit`） | 6.0.0・0.11.0 | MIT | `app/vendor/xterm.LICENSE.txt`・`app/vendor/xterm-addon-fit.LICENSE.txt` |
+| [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator)（`qrcode-generator`） | 2.0.4 | MIT | `app/vendor/qrcode-generator.LICENSE.txt` |
 
 ### まとめて取り込まれている部品の注記
 
