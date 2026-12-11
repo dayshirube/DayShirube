@@ -43,6 +43,8 @@ def _startup_identity() -> dict:
 
 
 def serve(port: int = 8765) -> None:
+    import ics_subscriptions
+    ics_feeds = ics_subscriptions.Subscriptions(GEN)
     """Webアプリをブラウザから編集できるようにするローカルサーバー（127.0.0.1 のみ）。"""
     import json
     from functools import partial
@@ -84,8 +86,9 @@ def serve(port: int = 8765) -> None:
         def _chat_stream(self, jid: str, since: int) -> None:
             """会話の返事を SSE で送る（形は chat_poll と同じ {events, next, done, session}）。終わったら閉じる。"""
             import time
+            local_controls = self._term_ok()
             try:
-                r = chat_poll(jid, since)
+                r = chat_poll(jid, since, local_controls=local_controls)
             except ValueError as ex:   # 無いジョブ（serve の再起動後など）
                 return self._json(404, {"error": str(ex)})
             self.send_response(200)
@@ -106,7 +109,7 @@ def serve(port: int = 8765) -> None:
                         self.wfile.flush()
                         quiet = time.monotonic()
                     time.sleep(0.2)
-                    r = chat_poll(jid, r["next"])
+                    r = chat_poll(jid, r["next"], local_controls=local_controls)
             except (OSError, ValueError):   # 画面が閉じた・ジョブが消えた
                 return
 
@@ -212,7 +215,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -355,6 +358,10 @@ def serve(port: int = 8765) -> None:
                     if toolbox:
                         overview = {k: overview[k] for k in ("skills", "scopes")}
                     self._json(200, overview)
+                elif u.path == "/api/review-quick":   # one-minute review: today's planned tasks (parts/35_quick_review.py)
+                    self._json(200, quick_review_list())
+                elif u.path == "/api/overdue":   # overdue triage suggestions (parts/32_overdue.py)
+                    self._json(200, overdue_list())
                 elif u.path == "/api/deps":
                     self._json(200, deps_status(force=(q.get("refresh") or [""])[0] == "1"))
                 elif u.path == "/api/apps":
@@ -363,6 +370,17 @@ def serve(port: int = 8765) -> None:
                 elif u.path == "/api/pc":   # PC の状態を読む（数秒）
                     import pc_health
                     self._json(200, pc_health.status())
+                elif u.path == "/api/ics":
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        try:
+                            args = ((q.get(key) or [""])[0] for key in ("start", "end", "tz"))
+                            state = ics_feeds.view(*args)
+                        except (ValueError, OSError):
+                            self._json(400, {"error": "購読カレンダーを読み込めませんでした"})
+                        else:
+                            self._json(200, state)
                 elif u.path == "/api/google-calendar":
                     import google_calendar
                     try:
@@ -409,7 +427,8 @@ def serve(port: int = 8765) -> None:
                         self._chat_stream((q.get("job") or [""])[0], int((q.get("since") or ["0"])[0]))
                 elif u.path == "/api/chat":
                     if q.get("job"):
-                        self._json(200, chat_poll(q["job"][0], int((q.get("since") or ["0"])[0])))
+                        self._json(200, chat_poll(q["job"][0], int((q.get("since") or ["0"])[0]),
+                                                  local_controls=self._term_ok()))
                     elif q.get("bot_requests"):
                         self._json(200, chat_bot_request_status(q["bot_requests"]))
                     elif q.get("handoff"):
@@ -853,6 +872,24 @@ def serve(port: int = 8765) -> None:
             # 他サイトからの書き込みを防ぐ: 独自ヘッダ必須（ブラウザはプリフライトになり、ここでは応答しない）
             if self.headers.get("X-Focus") != "1":
                 return self._json(403, {"error": "forbidden"})
+            if self.path == "/api/ics":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < size <= 32768:
+                        return self._json(400, {"error": "操作が不明です"})
+                    req = json.loads(self.rfile.read(size))
+                    if not isinstance(req, dict):
+                        return self._json(400, {"error": "操作が不明です"})
+                except (ValueError, UnicodeError):
+                    return self._json(400, {"error": "操作が不明です"})
+                try:
+                    return self._json(200, ics_feeds.change(req))
+                except ValueError as exc:
+                    return self._json(400, {"error": str(exc)})
+                except OSError:
+                    return self._json(400, {"error": "購読設定を保存できませんでした"})
             if self.path == "/api/google-calendar/links":
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -1079,6 +1116,10 @@ def serve(port: int = 8765) -> None:
                     if req.get("action") == "stop":
                         chat_stop(str(req.get("job") or ""))
                         return self._json(200, {"ok": True})
+                    if req.get("action") == "codex-resume-command":
+                        if sys.platform != "darwin" or not self._term_ok():
+                            return self._json(403, {"error": "再開コマンドはこの Mac の画面からコピーしてください"})
+                        return self._json(200, {"command": chat_codex_resume_command(req.get("session"))})
                     if req.get("action") == "approval-command":
                         if not self._term_ok():
                             return self._json(403, {"error": "コマンド全文はこの PC の画面で確認してください"})
@@ -1550,6 +1591,12 @@ def serve(port: int = 8765) -> None:
                     return self._json(400, {"error": str(ex)})
                 except Exception:
                     return self._json(500, {"error": "通知履歴を更新できませんでした"})
+            if self.path == "/api/notify/presence":   # this PC's screen is in front or not (tools/notify_presence.py)
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                import notify_presence
+                req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                return self._json(200, notify_presence.report(bool(req.get("active"))))
             if self.path == "/api/notify/test":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -1729,16 +1776,31 @@ def serve(port: int = 8765) -> None:
             try:
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 if req.get("undo"):
-                    res, msg = undo(req["undo"], req.get("fallback")), "画面: 直前の変更を元に戻す"
+                    with worklog_lock():
+                        res = undo(req["undo"], req.get("fallback"))
+                    msg = "画面: 直前の変更を元に戻す"
+                elif self.path == "/api/daily" and req.get("action") == "week_schedule":
+                    res = week_schedule_apply(req)
+                    msg = "画面: 週の時間割を更新"
+                elif self.path == "/api/daily" and req.get("action") == "morning_ok":   # parts/31_plan_draft.py
+                    res = plan_morning_ok(req["date"])
+                    msg = f"画面: {res['date']} の朝の確認（変更なし）"
+                elif self.path == "/api/daily" and req.get("action") == "quick_review":   # parts/35_quick_review.py
+                    res = quick_review_apply(req.get("date"), req.get("items"), req.get("note") or "")
+                    msg = f"画面: {res['date']} の1分の棚卸（できた {len(res['done'])}件・持ち越し {len(res['carry'])}件）"
+                elif self.path == "/api/daily" and req.get("action") == "confirm_draft":   # parts/31_plan_draft.py
+                    res = plan_draft_confirm(req["date"])
+                    msg = f"画面: {res['date']} の自動の下書きを確定"
                 elif self.path == "/api/daily":
-                    res = save_daily(req["date"], req["blocks"], req.get("change") or "")
+                    with worklog_lock():
+                        res = save_daily(req["date"], req["blocks"], req.get("change") or "")
                     msg = f"画面: {res['date']} の時間割 {req.get('change') or ''}".strip()
                 elif self.path == "/api/task":
                     with worklog_lock():
                         res = task_action(req)
                         if req.get("action") == "add" and self.headers.get("X-Bridge-Remote") == "limited":
                             _UNDO.pop(res.pop("undo"), None)   # 通常権限の端末には追加だけを許可する
-                    msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録"}.get(req.get("action"), "を編集")
+                    msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録", "triage": "の期限超過を振り分け"}.get(req.get("action"), "を編集")
                 else:
                     res = set_status(req["id"], req["status"], note=req.get("note") or "",
                                      waiting_for=req.get("waiting_for"))
@@ -1781,6 +1843,11 @@ def serve(port: int = 8765) -> None:
         except Exception as ex:
             sys.stderr.write(f"recur 失敗: {ex}\n")
 
+    def plan_draft_saved(r):  # after an automatic draft: refresh the screen data and back up
+        refresh_outputs()
+        with _BACKUP_LOCK:
+            backup(f"計画の自動下書き: {r['day']}")
+
     def icons_bg():  # まだアイコンの無いランチャー項目だけ、裏で取る
         try:
             refresh_icons()
@@ -1821,6 +1888,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=icons_bg, daemon=True).start()
         threading.Thread(target=lambda: deps_status(), daemon=True).start()
         threading.Thread(target=gcal_push_loop, daemon=True).start()   # 時間割を Google カレンダーへ（preferences.gcal_push のときだけ）
+        threading.Thread(target=plan_draft_loop, args=(plan_draft_saved,), daemon=True).start()   # 計画の自動下書き（棚卸の無い夜・計画の無い朝。parts/31_plan_draft.py）
         threading.Thread(target=plan_notify_loop, daemon=True).start()   # 計画の通知（OS の通知。preferences.notify_os のときだけ鳴る）
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
