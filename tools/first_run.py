@@ -13,7 +13,7 @@
 
 1. PyYAML が無ければ ~/.config/bridge/python に入れる（pip --target。OS の Python を汚さない）
 2. ワークスペースを決める: BRIDGE_HOME → ~/.config/bridge/home → 無ければ ~/DayShirube を作る（tools/setup.py）
-3. 編集モード（tasks.py serve）を起動し、応答したらブラウザで「はじめに」（#/start）を開く
+3. 編集モード（tasks.py serve）を起動し、初回はようこそ画面（#/start?step=intro）を開く
    同じワークスペースの serve が既に動いていれば、開くだけ。この窓を閉じると serve も止まる。
 """
 from __future__ import annotations
@@ -81,11 +81,13 @@ def hidden_console() -> dict:
     return {"creationflags": subprocess.CREATE_NEW_CONSOLE, "startupinfo": startup}
 
 
-def create_workspace(ws: Path, env: dict, *, desktop: bool, window: bool) -> None:
+def create_workspace(ws: Path, env: dict, *, desktop: bool, window: bool, keep_default: bool) -> None:
     if ws.exists() and any(ws.iterdir()) and not is_workspace(ws):
         raise SystemExit(f"{ws} は DayShirube 以外のファイルがあるので使えません。--workspace <空のフォルダ> で場所を指定してください。")
     say(f"データのフォルダ（ワークスペース）を作ります: {ws}")
     args = [sys.executable, "-X", "utf8", str(APP / "tools" / "setup.py"), str(ws)]
+    if keep_default:
+        args.append("--keep-default")
     if sys.platform == "darwin" and not window:
         args.append("--mac-launcher")
     r = subprocess.run(args, env=env, **(hidden_console() if desktop else {}))
@@ -265,7 +267,8 @@ def _main(argv: list[str]) -> int:
     else:
         env["PATH"] = os.pathsep.join([str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin", env.get("PATH", "")])
     ensure_yaml(env, creationflags)
-    ws = find_workspace(opt("--workspace"))
+    workspace_arg = opt("--workspace")
+    ws = find_workspace(workspace_arg)
     if desktop and ws is None:
         ws = desktop_workspace_default()
     if desktop and os.environ.get("BRIDGE_WINDOWS_WORKSPACE_DEFAULT"):
@@ -275,14 +278,18 @@ def _main(argv: list[str]) -> int:
     fresh = ws is None or not is_workspace(ws)
     if fresh:
         ws = (ws or DEFAULT_WS).expanduser().resolve()
-        create_workspace(ws, env, desktop=desktop, window=window)
-    env["BRIDGE_HOME"] = str(ws)
     port_file = ws / ".bridge" / "desktop-port" if desktop and port_arg is None else None
     if port_file is not None:
         port, root = desktop_server(ws, port_file)
     else:
         root = serving_root(port, ws)
-    url = f"http://localhost:{port}/" + ("#/start" if fresh else "")   # 初回は「はじめに」、2回目からは今日の画面
+    if root is not None and root != str(ws):
+        raise SystemExit(f"ポート {port} は別のアプリ（か別のワークスペースの DayShirube）が使っています。止めてから開き直してください。")
+    if fresh:
+        keep_default = sys.platform == "darwin" and bool(workspace_arg or os.environ.get("BRIDGE_HOME"))
+        create_workspace(ws, env, desktop=desktop, window=window, keep_default=keep_default)
+    env["BRIDGE_HOME"] = str(ws)
+    url = f"http://localhost:{port}/" + ("#/start?step=intro" if fresh else "")
     if root == str(ws):
         say("DayShirube は動いています。" + ("ブラウザで開きます。" if browser else ""))
         if desktop or window:
@@ -290,8 +297,6 @@ def _main(argv: list[str]) -> int:
         if browser:
             open_browser(url)
         return 0
-    if root is not None:
-        raise SystemExit(f"ポート {port} は別のアプリ（か別のワークスペースの DayShirube）が使っています。止めてから開き直してください。")
     (ws / ".bridge").mkdir(exist_ok=True)
     say(f"DayShirube を起動します（データ: {ws}）")
     detach = desktop or "--detach" in argv
