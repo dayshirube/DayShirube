@@ -1,7 +1,23 @@
-// 高精度の音声入力（voice-whisper.js）: マイクを押して録り、もう一度押すと WAV を送り、返った文を入力欄の続きに入れる。
+// Local dictation transcribes pauses while recording and flushes audio on stop.
 // Run with tests/code-viewer-server.py.
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
+
+async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
+  await page.evaluate(([voiceSeconds, silenceSeconds]) => {
+    const { rate, proc } = WHISPER;
+    const n = proc.bufferSize;
+    proc.disconnect();
+    const frames = (amp, sec) => {
+      for (let k = 0; k < Math.ceil(sec * rate / n); k++) {
+        const d = Float32Array.from({ length: n }, (_, i) => amp * Math.sin(i / 8));
+        proc.onaudioprocess({ inputBuffer: { getChannelData: () => d } });
+      }
+    };
+    frames(0.3, voiceSeconds);
+    frames(0, silenceSeconds);
+  }, [voiceSeconds, silenceSeconds]);
+}
 
 (async () => {
   const browser = await launchChromium(['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']);
@@ -10,12 +26,24 @@ const launchChromium = require('./browser-launch.cjs');
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.route('**/api/chat', (route) => route.fulfill({ json: { sessions: [], cli: true } }));
-    let ready = false, sent = null, calls = 0;
-    await page.route('**/api/voice', (route) => route.fulfill({ json: { ready, can_prepare: true, prep: { running: false } } }));
+    const edits = [];
+    await page.route('**/api/chat', (route) => {
+      const request = route.request().postDataJSON();
+      if (request?.action === 'edit-dictation') {
+        edits.push(request.text);
+        return route.fulfill({ json: { text: 'メモ\n今日はPROJ-123を進めます。' } });
+      }
+      return route.fulfill({ json: { sessions: [], cli: true } });
+    });
+    let ready = false, sent = null, calls = 0, warmups = 0, hold = false, heldRoute;
+    await page.route('**/api/voice', (route) => {
+      if (route.request().postDataJSON().action === 'warmup') warmups++;
+      return route.fulfill({ json: { ready, can_prepare: true, prep: { running: false } } });
+    });
     await page.route('**/api/voice/transcribe**', (route) => {
       sent = sent || { url: route.request().url(), body: route.request().postDataBuffer() };
       calls++;
+      if (hold) { heldRoute = route; return; }
       return route.fulfill({ json: { text: calls === 1 ? '今日はPROJ-123を進めます。' : '続き。', sec: 0.4 } });
     });
     const base = process.argv[4] || 'http://127.0.0.1:8976';
@@ -35,11 +63,22 @@ const launchChromium = require('./browser-launch.cjs');
     const ta = page.locator('.chat-input').first();
     await ta.fill('メモ:');
     await page.locator('[data-chat-mic]').first().click();
-    await page.waitForFunction(() => WHISPER.on && WHISPER.bufs.length > 5);
-    assert.match(await ta.getAttribute('placeholder'), /聞いています/);
+    await page.waitForFunction(() => WHISPER.on);
+    await feedVoice(page, 0.8);
+    await page.waitForFunction(() => WHISPER.bufs.length > 5);
+    assert.equal(warmups, 1, 'model warming starts before any audio is sent');
+    const meter = page.locator('[data-dictation-meter]').first();
+    assert.equal(await meter.getAttribute('data-dictation-meter'), 'recording');
+    assert.equal(await meter.getByRole('status').textContent(), '録音中');
+    assert.match(await meter.locator('.chat-dictation-clock').textContent(), /^0:\d{2}$/);
+    assert.equal(await ta.evaluate(input => getComputedStyle(input, '::placeholder').opacity), '0');
+    const quietWave = await page.evaluate(() => dictationWave(Array(DICTATION_LEVELS).fill(0)));
+    assert.notEqual(await meter.locator('path').getAttribute('d'), quietWave, 'the wave responds to voice frames');
     await page.waitForFunction(() => document.querySelector('.chat-mic.rec')?.style.getPropertyValue('--lvl') !== '');
     await page.locator('[data-chat-mic]').first().click();
     await page.waitForFunction(() => !WHISPER.busy && !WHISPER.on);
+    assert.equal(await meter.isVisible(), false);
+    assert.equal(await ta.evaluate(input => getComputedStyle(input, '::placeholder').opacity), '1');
     assert.match(await ta.inputValue(), /^メモ:今日はPROJ-123を進めます。(続き。)*$/);
     assert.ok(sent, 'WAV was not sent');
     assert.match(sent.url, /lang=ja/);
@@ -50,30 +89,73 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(b.length > 44 + 8000, 'too short');
     assert.equal(await page.locator('.chat-mic.rec').count(), 0);
 
+    const original = await ta.inputValue();
+    await page.getByRole('button', { name: '文章を整える' }).click();
+    const review = page.getByRole('dialog', { name: '文章を整える' });
+    assert.equal(await review.getByLabel('書き起こしの原文').inputValue(), original);
+    assert.deepEqual(edits, [], 'opening the review must not send the draft');
+    await review.getByRole('button', { name: 'AI で修正案を作る' }).click();
+    const apply = review.getByRole('button', { name: '修正案を入力欄に入れる' });
+    await apply.waitFor();
+    assert.deepEqual(edits, [original]);
+    assert.equal(await ta.inputValue(), original);
+    assert.match(await review.getByLabel('修正案').inputValue(), /\n今日はPROJ-123/);
+    await review.getByLabel('修正案').fill('明日、共有します。');
+    await apply.click();
+    assert.equal(await ta.inputValue(), '明日、共有します。');
+
     // 話の区切り（無音）で、止める前に送られる
     sent = null; calls = 1;
-    await page.evaluate(() => { CH.panes[CH.ap].draft = ''; document.querySelector('.chat-input').value = ''; });
+    await page.evaluate(() => {
+      Object.assign(CH.panes[CH.ap], { draft: '', proj: 'misc' });
+      document.querySelector('.chat-input').value = '';
+    });
     await page.locator('[data-chat-mic]').first().click();
     await page.waitForFunction(() => WHISPER.on);
-    await page.evaluate(() => {
-      const rate = WHISPER.rate, n = 4096, frames = (amp, sec) => { for (let k = 0; k < Math.ceil(sec * rate / n); k++) {
-        const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = amp * Math.sin(i / 8);
-        WHISPER.proc.onaudioprocess({ inputBuffer: { getChannelData: () => d } }); } };
-      WHISPER.stream.getTracks().forEach((t) => t.enabled = false);   // 偽のマイクの代わりに、声（1秒）と無音（0.8秒）を流す
-      frames(0.3, 1.0); frames(0, 0.8);
-    });
+    await feedVoice(page, 1, 0.45);
     await page.waitForFunction(() => document.querySelector('.chat-input').value.includes('続き。'));
     assert.ok(await page.evaluate(() => WHISPER.on), 'still recording after a segment');
     assert.match(sent.url, /prev=/);
+    assert.equal(new URL(sent.url).searchParams.get('project'), 'misc');
+    hold = true;
+    await feedVoice(page, 0.8);
+    const started = page.waitForRequest('**/api/voice/transcribe**');
     await page.locator('[data-chat-mic]').first().click();
+    await started;
+    assert.equal(await meter.getAttribute('data-dictation-meter'), 'processing');
+    assert.equal(await meter.getByRole('status').textContent(), '文字にしています…');
+    await page.evaluate(() => {
+      window.pendingDictation = WHISPER.chain;
+      return chatNewConversation();
+    });
+    await heldRoute.fulfill({ json: { text: '遅れて届いた文。' } });
+    await page.evaluate(() => window.pendingDictation);
     await page.waitForFunction(() => !WHISPER.busy && !WHISPER.on);
+    assert.equal(await ta.inputValue(), '続き。');
 
-    // 送ったら録音は捨てる
-    await page.locator('[data-chat-mic]').first().click();
+    // The local engine works with M even without Web Speech.
+    await page.evaluate(() => { VOICE.ok = false; document.activeElement.blur(); });
+    await page.keyboard.press('m');
     await page.waitForFunction(() => WHISPER.on);
     sent = null;
     await page.evaluate(() => whisperStop(true));
     assert.equal(sent, null);
+
+    // The visible reveal can be interrupted without losing the end of the transcript.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await ta.fill('先頭。');
+    const animated = await page.evaluate(() => {
+      const P = CH.panes[CH.ap], prefix = P.draft, text = '会議の資料を確認しました。';
+      P.draft += text;
+      dictationShow(P, prefix, text);
+      const input = chatTa();
+      const partial = input.value;
+      input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true }));
+      return { partial, final: input.value, draft: P.draft };
+    });
+    assert.equal(animated.partial, '先頭。会');
+    assert.equal(animated.final, '先頭。会議の資料を確認しました。');
+    assert.equal(animated.final, animated.draft);
     assert.deepEqual(errors, []);
     console.log('voice-whisper ok');
   } finally {

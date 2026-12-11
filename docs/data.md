@@ -1,6 +1,7 @@
 # データ構成
 
 > 最終更新: 2026-12-11
+> 変更履歴: 2026-12-11 高精度の音声入力で優先する語句（preferences.voice_words）を追記
 > 変更履歴: 2026-12-11 保管庫の日本語名とメモ本文での参照形式を追記
 > 変更履歴: 2026-12-10 計画の自動下書き（preferences.plan_draft・plan_windows）を追記
 > 変更履歴: 2026-12-09 新規 Codex チャットへの依頼に承認の有無を保存
@@ -106,6 +107,8 @@
 チャットの完了通知は `data/profile.yaml` の `preferences.notify_chat` で切り替えます。既定はオフです。通知音は `preferences.notify_sound` で切り替えます。既定はオンです。
 macOS で選んだ通知音の名前は `preferences.notify_sound_name` に保存します。未設定の場合や、保存した音がその Mac にない場合は Glass を使います。
 Windows で選んだ通知音の名前は `preferences.notify_sound_windows` に保存します。既定は Windows 標準の通知音（Default）です。
+
+PC チャットの高精度音声入力で優先したい製品名・人名・専門用語は、`data/profile.yaml` の `preferences.voice_words` に正しい表記を文字列のリストで登録できます。未設定時は空のリストとして扱います。
 
 ### Claude が書くもの
 

@@ -1,0 +1,29 @@
+.chat-dictation-edit[hidden], .chat-dictation-review [hidden] { display: none; }
+.chat-dictation-body { display: grid; gap: 12px; padding: 14px 16px; overflow: auto; }
+.chat-dictation-texts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.chat-dictation-texts label { display: grid; gap: 6px; color: var(--ink-2); }
+.chat-dictation-texts textarea {
+  box-sizing: border-box; width: 100%; min-height: 100px; resize: vertical;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit; line-height: 1.6;
+}
+.chat-dictation-texts textarea[readonly] { background: var(--surface-2); }
+.chat-dictation-body p { margin: 0; color: var(--ink-2); }
+.chat-dictation-body p:empty { display: none; }
+.chat-dictation-actions { display: flex; justify-content: flex-end; }
+
+.chat-dictation-meter {
+  display: flex; align-items: center; gap: 10px; min-height: 28px;
+  margin-block-end: 5px; padding-inline: 4px;
+  color: var(--ink-2); font-size: calc(12px * var(--fs, 1));
+}
+.chat-dictation-meter[hidden] { display: none; }
+.chat-dictation-label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.chat-dictation-meter[data-dictation-meter="recording"] .chat-dictation-label::before {
+  content: ""; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--serious);
+}
+.chat-dictation-meter svg { width: min(128px, 45%); height: 24px; min-width: 0; color: var(--accent); }
+.chat-dictation-meter path { stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+.chat-dictation-clock { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.chat-dictation-meter:not([data-dictation-meter="recording"]) :is(svg, .chat-dictation-clock) { display: none; }
+.chat-dictation-meter:not([hidden]) + .chat-draft .chat-input::placeholder { opacity: 0; }

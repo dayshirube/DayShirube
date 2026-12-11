@@ -92,7 +92,8 @@ try { CH.drafts = JSON.parse(localStorage.getItem("focus-chat-drafts") || "{}") 
 const CHAT_IMGS = {}, CHAT_FILES = {};
 function chatStash(P) {
   if (VOICE.on && VOICE.p === P) voiceHalt();
-  if (WHISPER.on && WHISPER.p === P) whisperStop();   // 切り替え先には書かない（voice-whisper.js が確かめる）
+  if (whisperOn(P)) whisperStop(true);
+  if (!P.draft) P.dictationKey = null;
   const k = P.cur || P.draftSlot || "__new"; if ((P.draft || "").trim()) CH.drafts[k] = P.draft; else delete CH.drafts[k];
   if ((P.imgs || []).length) CHAT_IMGS[k] = P.imgs; else delete CHAT_IMGS[k];
   if ((P.files || []).length) CHAT_FILES[k] = P.files; else delete CHAT_FILES[k];
@@ -337,6 +338,7 @@ function chatScroll(i) { (i == null ? CH.panes.map((_, k) => k) : [i]).forEach((
 // fromQueue: 送信待ちを送るとき（今の入力欄・画像には触らない。返事が終わった直後なので、処理中の判定も飛ばす）
 async function chatSend(override, title, oimgs, fromQueue = false, welcome = null) {
   const ta = chatTa(); const P = CH.panes[CH.ap];
+  if (override == null) dictationFinish();
   if (override == null && attachBusy(P.files)) { toast(tr("ファイルを送っています。終わってから送信してください")); return; }
   const typed = override ?? ta?.value ?? "";
   const files = override == null ? P.files : [];
@@ -378,7 +380,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   const mode = chatMode(ag, welcome ? chatDefaultMode() : P.mode);
   if (override == null) { P.imgs = []; P.files = []; }
   if (VOICE.on && VOICE.p === P) { VOICE.rec.onresult = null; VOICE.base = ""; voiceStop(); }  // 送った文が止めた後に戻らないように
-  if (WHISPER.on && WHISPER.p === P) whisperStop(true);
+  if (whisperOn(P)) whisperStop(true);
   const mark = handoff && { role: "handoff", agent, text: "", pending: true };   // サーバーが引き継ぎを登録したら、メモを入れる
   if (mark) msgs.push(mark);
   const outbound = { role: "user", text, imgs: imgs.map((x) => x.url) };
@@ -1280,6 +1282,7 @@ function chatPaneHtml(i, compact = false) {
           ${chatHandoffBarHtml()}
           <div class="chat-queue" data-pane="${i}">${chatQueueHtml(i)}</div>
           <div class="chat-imgs" data-pane="${i}">${chatImgsHtml(i)}</div>
+          ${dictationMeterHtml(CH.panes[i])}
           <div class="chat-draft" ${CH.panes[i].draftRaw ? "data-draft-raw" : ""}>
             <div class="chat-draft-mirror" aria-hidden="true"></div>
           <textarea class="chat-input" data-pane="${i}" aria-label="${tr("メッセージ")}" rows="2" placeholder="${esc(chatBusy() ? tr("返事の途中でも送れます（返事が終わったらすぐ送ります）") : chatLocked() ? tr("処理中も書けます") : (typeof chatSuggestPh === "function" && chatSuggestPh(i)) || tr("話しかける（Enter で送信、Shift+Enter で改行）"))}">\n${esc(CH.draft)}</textarea></div>
@@ -1293,6 +1296,7 @@ function chatPaneHtml(i, compact = false) {
                 + chatPickHtml("mode", chatMode(ag, CH.mode), chatModeOptions(ag), { notes: chatModeNotes(ag) }); })()}
             <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.edit}</button>` : ""}
             <div class="chat-actions">
+              ${dictationButton(CH.panes[i])}
               ${folderPickHtml(`.chat-input[data-pane="${i}"]`, { compact: true, images: true, files: true })}
               ${chatMicHtml(i)}
               ${chatBusy() ? `<button class="btn chat-action-icon chat-stop" data-chat-stop aria-label="${tr("停止")}" data-tip="${tr("停止|返事の途中で止めます。送信待ちがあれば、止めたあとすぐ送ります")}">${I.pause}</button><button class="btn primary chat-action-icon" data-chat-send aria-label="${tr("送信待ちに入れる")}" data-tip="${tr("送信待ちに入れる|返事が終わったらすぐ送ります（Enter でも）")}">${I.send}</button>` : `<button class="btn primary chat-action-icon" data-chat-send aria-label="${tr("送信")}" data-tip="${tr("送信|Enter で送信、Shift+Enter で改行")}">${I.send}</button>`}
@@ -1444,7 +1448,7 @@ document.addEventListener("keydown", (e) => {
 function chatMicHtml(i) {
   const on = (VOICE.on && VOICE.p === CH.panes[i]) || whisperOn(CH.panes[i]);
   const label = esc(tr("音声入力"));
-  if (!VOICE.ok && !WHISPER.ready) return `<button class="btn chat-mic chat-action-icon" disabled aria-label="${label}" data-tip="${label}|${esc(tr("このブラウザは音声入力に対応していません（Chrome か Edge で開いてください）"))}">${I.mic}</button>`;
+  if (!VOICE.ok && !WHISPER.ready) return `<button class="btn chat-mic chat-action-icon" data-chat-mic disabled aria-label="${label}" data-tip="${label}|${esc(tr("このブラウザは音声入力に対応していません（Chrome か Edge で開いてください）"))}">${I.mic}</button>`;
   const hint = esc(WHISPER.busy && WHISPER.p === CH.panes[i] ? tr("文字にしています…") : on ? tr("音声入力を止める") : WHISPER.ready ? tr("押して話す（PC の中で高精度に聞き取る）") : tr("押して話す"));
   return `<button class="btn chat-mic chat-action-icon ${on ? "rec" : ""}" data-chat-mic aria-label="${label}" aria-pressed="${on}" data-tip="${label}|${hint}（Ctrl+M）">${I.mic}</button>`;
 }
@@ -1452,12 +1456,15 @@ function withPane(i, fn) { const prev = CH.ap; CH.ap = i; try { return fn(); } f
 // 音声入力（ブラウザの Web Speech API。Chrome では音声が Google の認識サーバーに送られる）。準備ができていれば Whisper（voice-whisper.js）を使う
 const VOICE = { ok: !!(window.SpeechRecognition || window.webkitSpeechRecognition), on: false, rec: null, base: "", p: null };
 const voiceIdx = () => CH.panes.indexOf(VOICE.p);
-function voiceBtn() { $$("[data-chat-mic]").forEach((b) => { const i = +b.closest(".chat-main[data-pane]")?.dataset.pane; if (!isNaN(i)) b.outerHTML = chatMicHtml(i); }); }
+function voiceBtn() {
+  $$("[data-chat-mic]").forEach((b) => { const i = +b.closest(".chat-main[data-pane]")?.dataset.pane; if (!isNaN(i)) b.outerHTML = chatMicHtml(i); });
+  CH.panes.forEach(dictationPaint);
+}
 function voiceStop() { VOICE.want = false; if (VOICE.rec) { try { VOICE.rec.stop(); } catch {} } }
 // 会話を切り替えるとき: 書き起こしを今の下書きで止め、切り替え先には書かない
 function voiceHalt() { const r = VOICE.rec; VOICE.want = false; VOICE.on = false; VOICE.rec = null; if (r) { r.onresult = null; r.onend = null; try { r.stop(); } catch {} } voiceBtn(); }
 function voiceToggle() {
-  if (WHISPER.ready || WHISPER.on) { if (VOICE.on) voiceStop(); return whisperToggle(); }   // 高精度の音声入力（voice-whisper.js）
+  if (WHISPER.ready || WHISPER.on) { if (VOICE.on) voiceHalt(); return whisperToggle(); }
   if (WHISPER.stale && !VOICE.on) { WHISPER.stale = false; return whisperStatus().then(() => voiceToggle()); }   // 画面を開いたときにサーバーが古かったら、押したときに確かめ直す
   if (!VOICE.on) whisperOffer();
   if (VOICE.on) { const same = VOICE.p === CH.panes[CH.ap]; voiceStop(); if (same) return; }
@@ -1480,6 +1487,6 @@ document.addEventListener("keydown", (e) => {
   chatActivate(+e.target.dataset.pane);
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); chatSend(); }
 });
-document.addEventListener("input", (e) => { if (e.target.classList?.contains("chat-input")) { chatGrow(e.target); const P = CH.panes[+e.target.dataset.pane]; if (!P) return; P.draft = e.target.value; if (VOICE.on && VOICE.p === P) VOICE.base = e.target.value; } });
+document.addEventListener("input", (e) => { if (e.target.classList?.contains("chat-input")) { chatGrow(e.target); const P = CH.panes[+e.target.dataset.pane]; if (!P) return; P.draft = e.target.value; if (!P.draft) P.dictationKey = null; dictationPaint(P); if (VOICE.on && VOICE.p === P) VOICE.base = e.target.value; } });
 document.addEventListener("change", (e) => {
 });

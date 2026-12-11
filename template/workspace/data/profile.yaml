@@ -31,6 +31,7 @@ preferences:
   remote: false              # true で、外のスマホから開く入口を serve と一緒に動かす（tools/remote.py。設定の画面で切り替え）
   remote_cloud: false        # true で、その入口を DayShirube Cloud の入口につなぐ（設定の「つなぐ」でコードで結びつけると自動でオン）
   focus_time: "午前"          # 集中作業を入れたい時間帯
+  voice_words: []             # Preferred spellings for local chat dictation
   min_block_minutes: 30       # これ未満の空き時間は「細切れ作業（メール・チャット返信等）」に回す
   buffer_minutes: 10          # 会議の前後に確保するバッファ
   fill_ratio: 0.75            # 空き時間のうち計画で埋める割合（残りは割り込み用）

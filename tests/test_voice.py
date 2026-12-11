@@ -1,8 +1,12 @@
+import io
 import sys
 import unittest
+import wave
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import tasks  # noqa: E402
 import voice  # noqa: E402
 
 
@@ -14,10 +18,56 @@ class VoiceTest(unittest.TestCase):
         self.assertEqual(voice.clean("Hello there.\nSecond line.\n"), "Hello there. Second line.")
 
     def test_prompt_is_bounded_and_unique(self):
-        p = voice.build_prompt("ja", ["田中さん", "田中さん", "PROJ-123"] + [f"項目{i}" for i in range(500)])
-        self.assertLessEqual(len(p), voice.PROMPT_MAX + 1)
+        p = voice.build_prompt("ja", ["田中さん", "田中さん", "PROJ-123"] + [f"項目{i}" for i in range(500)], "前の文。")
+        self.assertLessEqual(len(p), voice.PROMPT_MAX)
         self.assertEqual(p.count("田中さん"), 1)
-        self.assertTrue(p.endswith("。"))
+        self.assertTrue(p.endswith("PROJ-123、田中さん。 前の文。"))
+
+    def test_workspace_vocabulary_prioritizes_full_project_name_and_short_name(self):
+        projects = [
+            {"id": "other", "name": "Other Project", "tasks": []},
+            {"id": "selected", "name": "星舟計画", "short": "星舟", "status": "done", "tasks": []},
+        ]
+        with patch.object(tasks, "load_projects", return_value=projects), \
+                patch.object(tasks, "load_profile", return_value={"preferences": {"voice_words": ["青葉システム"]}}), \
+                patch.object(tasks, "load_people", return_value=[{"name": "田中さん", "aliases": ["田中"]}]):
+            words = tasks.voice_words("selected")
+        self.assertEqual(words[:3], ["星舟計画", "星舟", "selected"])
+        self.assertLess(words.index("青葉システム"), words.index("Other Project"))
+        self.assertIn("DayShirube", words)
+        self.assertIn("田中", words)
+
+    def test_warmup_failure_allows_cli_fallback(self):
+        with patch.object(voice, "model_path", return_value=Path(__file__)), \
+                patch.object(voice, "_server_port", side_effect=OSError("unavailable")):
+            self.assertIsNone(voice.warmup())
+
+    def test_repeated_output_retries_without_prompt_and_with_full_window(self):
+        calls = []
+        def decode(prompt, context):
+            calls.append((prompt, context))
+            return "柿茎子、柿茎子、柿茎子。" if prompt else "かきくけこ"
+
+        self.assertEqual(voice._recognize(decode, "Names.", 1000, ""), "かきくけこ")
+        self.assertEqual(calls, [("Names.", 1000), ("", 0)])
+
+    def test_normal_result_uses_only_one_decode(self):
+        with patch.object(voice, "clean", wraps=voice.clean) as clean:
+            self.assertEqual(voice._recognize(lambda *_: "星舟計画を開く。", "Names.", 1000, ""), "星舟計画を開く。")
+            clean.assert_called_once()
+
+    def test_repeated_previous_text_does_not_bias_the_prompt(self):
+        self.assertNotIn("あいうえお", voice.build_prompt("ja", ["DayShirube"], "あいうえお。あいうえお。あいうえお。"))
+
+    def test_audio_context_only_shortens_the_window_for_short_audio(self):
+        for frames, expected in [(1, 0), (48000, 0), (48001, 1000), (160000, 1000), (160001, 0)]:
+            with self.subTest(frames=frames):
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as wav:
+                    wav.setparams((1, 2, 16000, frames, "NONE", "not compressed"))
+                    wav.writeframes(bytes(frames * 2))
+                self.assertEqual(voice._audio_context(buf.getvalue()), expected)
+        self.assertEqual(voice._audio_context(b"RIFF"), 0)
 
     def test_rejects_non_wav(self):
         with self.assertRaises(ValueError):
