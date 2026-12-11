@@ -1,0 +1,1 @@
+- With several chat panes, the framed row in the conversation list now matches the framed (selected) pane instead of the other one
