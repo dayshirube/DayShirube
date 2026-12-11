@@ -131,10 +131,11 @@ def next_task(ws: Path, projects: list[dict], summary_text: str, *, request_id: 
 PRI = {"high": 0, "mid": 1, "low": 2}
 
 
-def rule_pick(projects: list[dict], today: dt.date, is_bg, near_days: int = 5) -> dict:
-    """共通ルールの「時間割の組み方」の優先順で1つ選ぶ: 期限超過 → 期限が近く優先度が高い → 進行中の続き → その他 → 長期（週1回30分）。
-    待ちのタスクは手を付けられないので外す。is_bg(t) は長期・バックグラウンドか（tasks.py の is_background）。"""
-    t0 = dt.datetime.now()
+def rank_tasks(projects: list[dict], today: dt.date, is_bg, near_days: int = 5) -> list[tuple]:
+    """Rank workable tasks by the shared timetable rules (rules/BRIDGE.md):
+    overdue -> due soon and high priority -> in progress -> others -> long-term (weekly 30 min).
+    Waiting and finished tasks are skipped. Returns [(sort_key, why, task, project)] sorted best first.
+    is_bg(t) tells whether a task is long-term background work (tasks.py is_background)."""
     rows = []
     for p in projects:
         for t in p.get("tasks") or []:
@@ -146,10 +147,13 @@ def rule_pick(projects: list[dict], today: dt.date, is_bg, near_days: int = 5) -
             except ValueError:
                 due = None
             pri = PRI.get(str(t.get("priority") or "mid"), 1)
-            if due and due < today:
+            target = str(t.get("due_type") or "") == "target"   # a self-set aim, not a promise (tools/overdue.py)
+            if due and due < today and not target:
                 rank, why = 0, "期限超過"
             elif due and (due - today).days <= near_days and pri == 0:
                 rank, why = 1, "期限が近く優先度が高い"
+            elif due and due < today:
+                rank, why = 3, "目安を過ぎた"
             elif is_bg(t):
                 rank, why = 4, "長期のタスク（週1回30分）"
             elif st == "doing":
@@ -157,9 +161,16 @@ def rule_pick(projects: list[dict], today: dt.date, is_bg, near_days: int = 5) -
             else:
                 rank, why = 3, "期限と優先度の順"
             rows.append(((rank, due or dt.date.max, pri), why, t, p))
+    rows.sort(key=lambda x: x[0])
+    return rows
+
+
+def rule_pick(projects: list[dict], today: dt.date, is_bg, near_days: int = 5) -> dict:
+    """共通ルールの「時間割の組み方」の優先順で1つ選ぶ（rank_tasks の先頭）。外部には何も送らない。"""
+    t0 = dt.datetime.now()
+    rows = rank_tasks(projects, today, is_bg, near_days)
     if not rows:
         return {"choice": None, "how": "rule", "message": "手を付けられるタスクがありません（待ちのものを除く）"}
-    rows.sort(key=lambda x: x[0])
     _, why, t, p = rows[0]
     proj = lambda p: str(p.get("short") or p.get("name") or "")
     return {"choice": str(t["id"]), "rest": False, "title": t.get("title"), "next_action": t.get("next_action"), "project": proj(p),
