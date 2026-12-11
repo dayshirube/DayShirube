@@ -1,0 +1,1 @@
+- Preserve the default workspace when opening a different workspace on Mac, and check for a port conflict before setting up a new workspace.

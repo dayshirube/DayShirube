@@ -1,0 +1,1 @@
+- Improve local chat dictation with project names and preferred spellings, model warm-up at microphone start, and faster transcription of short passages.

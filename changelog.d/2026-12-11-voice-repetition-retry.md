@@ -1,0 +1,1 @@
+- Retry repeated local dictation results with the full audio window and an empty prompt.
