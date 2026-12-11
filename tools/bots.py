@@ -650,6 +650,8 @@ class Bots:
         for d in add_dirs:
             argv += ["--add-dir", d]
         model = options.get("model") or b["model"]
+        if model == "auto":   # the chat's per-request model choice; bots use the CLI default
+            model = None
         if model:
             argv += ["--model", model]
         if options.get("effort"):
