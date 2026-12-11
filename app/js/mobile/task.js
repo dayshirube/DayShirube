@@ -10,9 +10,10 @@ const taskById = (id) => tasks().find((t) => t.id === id);
 function dueBadge(t) {
   if (!t.due) return "";
   const today = iso(new Date()), soon = iso(new Date(Date.now() + 3 * 864e5)), d = String(t.due).slice(0, 10), [, m, dd] = d.split("-").map(Number);
-  const cls = d < today ? "over" : d === today ? "today" : d <= soon ? "soon" : "";
+  const target = t.due_type === "target";   // a self-set aim: passing it is not "overdue"
+  const cls = d < today ? (target ? "soon" : "over") : d === today ? "today" : d <= soon ? "soon" : "";
   const weekday = uiWeekday(new Date(d + "T00:00"), uiLanguage === "ja" ? "narrow" : "short");
-  const label = d < today ? tr("期限切れ") + " " : d === today ? tr("今日まで") + " " : "";
+  const label = target ? tr("目安") + " " : d < today ? tr("期限切れ") + " " : d === today ? tr("今日まで") + " " : "";
   return `<span class="badge ${cls}">${label}${m}/${dd}${uiLanguage === "ja" ? `（${weekday}）` : ` (${weekday})`}</span>`;
 }
 // 一覧の1行。丸で完了、ほかの所を押すと詳細
@@ -35,8 +36,59 @@ function viewTasks() {
   const all = tasks().filter((t) => STATUS[t.status]);
   const xs = all.filter(FILTER_FN[M.filter]).sort(byDue);
   const seg = `<div class="m-seg" role="group" aria-label="${tr("絞り込み")}">${Object.entries(FILTERS).map(([k, n]) => `<button data-filter="${k}" class="${M.filter === k ? "on" : ""}" aria-pressed="${M.filter === k}">${tr(n)}<small>${all.filter(FILTER_FN[k]).length}</small></button>`).join("")}</div>`;
-  return seg + `<section class="m-panel">${xs.length ? xs.map((t) => taskRow(t)).join("") : `<div class="m-empty"><b>${M.filter === "open" ? tr("終わっていないタスクはありません") : tr("{0}のタスクはありません", { 0: tr(FILTERS[M.filter]) })}</b></div>`}</section>`;
+  const add = mobileTaskProjects().length
+    ? `<div class="m-panel-head"><button type="button" class="m-btn ghost" data-mobile-task-add>${tr("タスクを追加")}</button></div>` : "";
+  return add + seg + `<section class="m-panel">${xs.length ? xs.map((t) => taskRow(t)).join("") : `<div class="m-empty"><b>${M.filter === "open" ? tr("終わっていないタスクはありません") : tr("{0}のタスクはありません", { 0: tr(FILTERS[M.filter]) })}</b></div>`}</section>`;
 }
+
+function mobileTaskProjects() {
+  return (D?.projects || []).filter((project) => !["done", "paused", "dropped"].includes(project.status));
+}
+
+function openMobileTaskAdd() {
+  const projects = mobileTaskProjects();
+  if (!projects.length) return;
+  const label = tr("タスクを追加");
+  const last = localStorage.getItem("focus-add-proj");
+  const selected = projects.find((project) => project.id === last)
+    || projects.find((project) => project.id === "misc") || projects[0];
+  const sheet = openSheet(`<div class="m-sheet-head"><b>${label}</b><button type="button" class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+    <div class="m-sheet-body">
+      <form class="m-edit" data-mobile-task-form>
+        <label>${tr("タイトル")}<input class="m-input" name="title" type="text" maxlength="200" required></label>
+        <label>${tr("大枠")}<select class="m-input" name="project">${projects.map((project) =>
+          `<option value="${esc(project.id)}"${project.id === selected.id ? " selected" : ""}>${esc(project.name || project.id)}</option>`
+        ).join("")}</select></label>
+        <div class="m-edit-foot"><button class="m-btn" type="submit">${tr("追加")}</button></div>
+      </form>
+    </div>`, label, "m-task-sheet");
+  M.sheet = true;
+  sheet.querySelector("input").focus();
+}
+
+document.addEventListener("submit", async (event) => {
+  const form = event.target.closest?.("[data-mobile-task-form]");
+  if (!form) return;
+  event.preventDefault();
+  if (form.elements.title.disabled) return;
+  const title = form.elements.title.value.trim();
+  if (!title) { form.elements.title.focus(); return; }
+  const project = form.elements.project.value;
+  for (const field of form.elements) field.disabled = true;
+  try {
+    const { data, result } = await api("/api/task", { action: "add", project, title });
+    localStorage.setItem("focus-add-proj", project);
+    D = data;
+    mcache.set("data", D);
+    M.filter = "open";
+    if (form.closest(".m-sheet-bg:not(.out)")?.isConnected) closeSheet();
+    render();
+    toast(tr("{0} を追加しました{1}", { 0: result.id, 1: result.inbox ? tr("（未整理）") : "" }));
+  } catch (error) {
+    for (const field of form.elements) field.disabled = false;
+    toast(tr("追加できませんでした: {0}", { 0: error.message }), { err: true });
+  }
+});
 
 // ================= 状態を変える（元に戻せる） =================
 async function setStatus(id, status, extra = {}) {
@@ -106,6 +158,7 @@ function paintTaskSheet() {
 }
 document.addEventListener("click", (e) => {
   if (!e.target.closest) return;
+  if (e.target.closest("[data-mobile-task-add]")) { openMobileTaskAdd(); return; }
   const o = e.target.closest("[data-task-open]"); if (o) { openTask(o.dataset.taskOpen); return; }
   const S = M.taskSheet; if (!S) return;
   const st = e.target.closest("[data-task-st]");

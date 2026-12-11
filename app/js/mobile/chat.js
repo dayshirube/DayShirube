@@ -70,6 +70,7 @@ function msgHtml(m) {
   if (m.role === "err") return `<div class="m-msg err">${esc(m.text)}</div>`;
   if (m.role === "image") return mchatToolImages(m.paths || []);   // ツールが返した画像（chat-media.js）
   if (m.role === "meta") return `<div class="m-msg meta">${esc(m.text)}</div>`;
+  if (m.role === "compaction") return `<div class="m-msg meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "skill_pick") return `<div class="m-msg meta"><b>${esc(m.name)}</b> <span>${esc(m.text)}</span></div>`;
   const full = (m.text || "").replace(WL_RE, "").trimEnd(), flowing = typing(m), body = flowing ? full.slice(0, m.shown) : full;
   if (!body) return `<div class="m-msg ai"><span class="m-dots" aria-label="${tr("考えています")}"><i></i><i></i><i></i></span></div>`;
@@ -230,10 +231,11 @@ async function loadHistory(sid, run) {
   const h = await api("/api/chat?" + query);
   if (M.chat.sid !== sid) return;
   // ツールの行は出さない（作った・直したファイルだけ、返事の後ろのカードに使う）
-  M.msgs = (h.history || []).filter((m) => m.role === "user" || m.role === "assistant" || (m.role === "image" && m.paths?.length) || mobileQuotaSource(m.reason) || (m.role === "tool" && m.path)).map((m) =>
+  M.msgs = (h.history || []).filter((m) => ["user", "assistant", "compaction"].includes(m.role) || (m.role === "image" && m.paths?.length) || mobileQuotaSource(m.reason) || (m.role === "tool" && m.path)).map((m) =>
     m.role === "tool" ? { role: "tool", name: m.name, path: m.path, hide: true }
       : m.role === "image" ? { role: "image", paths: m.paths }
       : m.role === "handoff" ? { role: "meta", text: mobileQuotaHandoff(m) }
+      : m.role === "compaction" ? { role: "compaction" }
       : { role: m.role === "user" ? "user" : "ai", text: m.text || "", nimg: m.nimg || 0, ...(m.img_paths?.length ? { imgs: m.img_paths.map(mchatImg) } : {}) });
   M.histSid = sid; mcacheChat(sid, M.msgs);
 }
@@ -334,11 +336,11 @@ async function poll() {
       }
       else if (e.k === "delta") { r.phase = "write"; const m = liveMsg(); if (m.bid && m.bid !== e.id) { m.live = false; const n = liveMsg(); n.bid = e.id; n.text += e.text; } else { m.bid = e.id; m.text += e.text; } }
       else if (e.k === "text") { r.phase = "write"; const m = M.msgs.slice().reverse().find((x) => x.bid === e.id); if (m) m.text = e.text; else { const n = liveMsg(); n.bid = e.id; n.text = e.text; } }
-      else if (e.k === "skill_pick") {
+      else if (e.k === "skill_pick" || e.k === "compaction") {
         const last = M.msgs.at(-1);
         if (last?.live && !last.text) M.msgs.pop();
         else if (last?.live) last.live = false;
-        M.msgs.push({ role: "skill_pick", name: e.name, text: e.text });
+        M.msgs.push({ role: e.k, name: e.name, text: e.text });
       }
       else if (e.k === "tool") {
         if (e.sub) continue;   // サブエージェントの中のツール
