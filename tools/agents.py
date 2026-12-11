@@ -239,6 +239,11 @@ class Antigravity(Agent):
     EDIT_TOOLS = {"edit_file", "write_to_file", "write_file", "replace_file_content", "multi_replace_file_content", "sed_file", "notebook_edit"}
 
     def bin(self):
+        import sys
+        if sys.platform == "win32":
+            from windows_cli import find_executable, user_app_data
+
+            return find_executable(("agy.exe",), user_app_data("LOCALAPPDATA", "Local") / "agy/bin")
         return super().bin() or next((str(c) for c in [Path.home() / ".local" / "bin" / "agy"] if c.is_file() and os.access(c, os.X_OK)), None)
 
     def default_model(self):

@@ -1,17 +1,44 @@
 .start-wizard {
   width: min(100%, 820px);
-  margin: clamp(12px, 4vw, 48px) auto;
-  padding: clamp(16px, 4vw, 36px);
+  margin: clamp(12px, 3vw, 36px) auto;
+  padding: clamp(16px, 3vw, 32px);
   min-width: 0;
+  border-radius: 20px;
 }
 .start-wizard > header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: clamp(12px, 3vw, 28px);
 }
-.start-wizard > header h1 { margin: 4px 0 0; }
+.start-wizard > header .btn { flex: none; }
+.start-wizard > h1 { margin: 24px 0 0; outline: none; }
+.start-progress { flex: 1; min-width: 0; }
+.start-progress-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 10px;
+  margin-bottom: 7px;
+  color: var(--ink-2);
+  font-size: calc(12px * var(--fs, 1));
+  font-variant-numeric: tabular-nums;
+}
+.start-progress-caption b { color: var(--ink); }
+.start-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.start-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 47%, #48d2bd));
+  view-transition-name: start-progress-fill;
+}
+::view-transition-group(start-progress-fill) { animation-duration: .44s; }
 .start-wizard-body { margin-block: 20px; }
 .start-wizard .start-form { display: grid; gap: 14px; padding: clamp(12px, 3vw, 18px); }
 .start-wizard .start-form .ds-field { max-width: 34rem; }
@@ -33,11 +60,113 @@
 .start-wizard [data-start-error] { color: var(--critical); }
 .start-wizard .start-rows { margin-bottom: 20px; }
 
-/* ようこそ画面の見た目 */
-.start-look { display: grid; gap: 12px; margin-top: 14px; padding: clamp(12px, 3vw, 18px); border: 1px solid var(--line); border-radius: 14px; }
-.start-look-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.start-look-row > b { min-width: 7em; font-size: calc(13px * var(--fs, 1)); }
+/* First launch */
+body:has(#view > .start-intro) .shell { grid-template-columns: minmax(0, 1fr); }
+body:has(#view > .start-intro) :is(.sidebar-dock, .topbar-dock, .screen-columns-bar, .screen-column-head, .screen-column:not(.screen-column-main), .screen-column-divider, .pack-ai-fab) {
+  display: none;
+}
+:root:has(#view > .start-intro) :is(.screen-columns-grid, .screen-column-main) { display: contents; }
+#view:has(> .start-intro) { max-width: none; padding: 0; }
+.start-intro {
+  --start-stroke-time: .46s;
+  --start-stroke-gap: .16s;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 64px 20px;
+  background:
+    radial-gradient(ellipse at 50% 42%, #214851 0%, transparent 52%),
+    radial-gradient(ellipse at 10% 95%, #1c3358 0%, transparent 54%),
+    #101b2c;
+  color: #d8f1ec;
+  text-align: center;
+}
+.start-intro-center { width: min(100%, 560px); }
+.start-intro h1 { margin: 0; outline: none; }
+.start-intro h1 span {
+  font-size: calc(clamp(15px, 2vw, 20px) * var(--fs, 1));
+  font-weight: 600;
+  letter-spacing: .17em;
+}
+.start-intro-actions {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+.start-intro-actions .btn.primary {
+  min-height: 44px;
+  padding-inline: 24px;
+  background: #bcfae9;
+  color: #142d36;
+  box-shadow: 0 6px 24px #09152480;
+}
+.start-intro-actions .btn.primary:hover { background: #e3fff8; }
+.start-intro-actions small { color: #afcacd; font-size: calc(12px * var(--fs, 1)); }
+.start-intro-skip { position: absolute; inset: clamp(12px, 3vw, 28px) clamp(12px, 3vw, 28px) auto auto; }
+.start-intro-skip .btn { background: #ffffff0c; color: #e1efef; box-shadow: inset 0 0 0 1px #ffffff32; }
+.start-intro-skip .btn:hover { background: #ffffff1a; }
+.start-intro .btn:focus-visible { outline: 2px solid #bcfae9; outline-offset: 4px; }
+@media (pointer: coarse) {
+  .start-intro-actions small { visibility: hidden; }
+}
+.start-signature {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  fill: none;
+  stroke: #bcfae9;
+  stroke-width: 3.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.start-signature path:last-child { stroke: #79c1bb; stroke-width: 1.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .start-signature path {
+    opacity: 0;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: start-write var(--start-stroke-time) ease-out calc(var(--stroke) * var(--start-stroke-gap)) forwards;
+  }
+  .start-intro-actions {
+    opacity: 0;
+    visibility: hidden;
+    animation: start-intro-reveal .4s var(--ease) calc(var(--start-stroke-gap) * var(--start-last-stroke) + var(--start-stroke-time)) both;
+  }
+  @keyframes start-write {
+    from { opacity: 1; stroke-dashoffset: 1; }
+    to { opacity: 1; stroke-dashoffset: 0; }
+  }
+  @keyframes start-intro-reveal {
+    from { opacity: 0; visibility: visible; transform: translateY(8px); }
+    to { opacity: 1; visibility: visible; transform: translateY(0); }
+  }
+}
+
+/* Live appearance preview */
+.start-preferences { display: grid; gap: 12px; }
+.start-preferences > .panel, .start-look {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.start-preferences > .panel { padding: 12px 14px; box-shadow: none; }
+.start-preferences .set-block, .start-preferences .set-agent { padding: 0; }
+.start-look { display: grid; gap: 12px; padding: 14px; }
+.start-look-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.start-look-row > b { font-size: calc(13px * var(--fs, 1)); }
+.start-look .seg { flex-wrap: wrap; }
+.start-look .seg button { min-height: 30px; padding-inline: 10px; }
+.start-look .seg button.on { color: var(--accent); }
 .start-look .look-accents { display: flex; flex-wrap: wrap; gap: 6px; }
+[data-start-page="welcome"] .start-wizard-actions .primary { min-width: 8.5em; justify-content: center; }
 
 /* 完了画面の1日の流れ */
 .start-flow { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }

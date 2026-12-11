@@ -1,0 +1,1 @@
+- Streamlined AI setup with an in-drawer Continue button and an explicit Windows sign-in launcher that checks for completion.

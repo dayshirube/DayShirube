@@ -60,6 +60,22 @@ def is_managed(exe: str | Path | None) -> bool:
 
 def find_bin() -> str | None:
     """チャットで使う codex。Bridge が入れたもの → PATH（Windows 側 /mnt/ は除く）→ nvm の順。"""
+    if sys.platform == "win32":
+        from windows_cli import find_executable, user_app_data
+
+        # Use the npm package's native executable, since chat arguments are not shell commands.
+        paths = [Path("codex.exe")]
+        arch = {"amd64": ("x64", "x86_64"), "x86_64": ("x64", "x86_64"),
+                "arm64": ("arm64", "aarch64"), "aarch64": ("arm64", "aarch64")}.get(platform.machine().lower())
+        if arch:
+            npm_arch, triple_arch = arch
+            packages = Path("node_modules") / "@openai"
+            vendor = Path("vendor") / f"{triple_arch}-pc-windows-msvc"
+            for package in (packages / f"codex-win32-{npm_arch}", packages / "codex"):
+                paths.extend(package / vendor / directory / "codex.exe" for directory in ("bin", "codex"))
+        installed = user_app_data("LOCALAPPDATA", "Local") / "Programs/OpenAI/Codex/bin"
+        npm = user_app_data("APPDATA", "Roaming") / "npm"
+        return find_executable(tuple(paths), installed, npm)
     link = bin_link()
     if link.exists() and os.access(link, os.X_OK):
         return str(link)
@@ -171,9 +187,10 @@ def default_model(config_home: Path | None = None) -> str | None:
 
 def status() -> dict:
     exe = find_bin()
+    path_match = shutil.which("codex") if sys.platform != "win32" else None
     out = {"path": exe, "managed": is_managed(exe), "pinned": PINNED, "version": None, "login": None,
            "state_dir": str(state_dir()) if is_managed(exe) else None, "default_model": default_model(),
-           "windows_shim": bool(shutil.which("codex") and str(shutil.which("codex")).startswith("/mnt/"))}
+           "windows_shim": bool(path_match and path_match.startswith("/mnt/"))}
     if exe:
         import re
         code, txt = _run([exe, "--version"])
@@ -181,7 +198,8 @@ def status() -> dict:
         out["version"] = m.group(1) if code == 0 and m else None
         code, txt = _run([exe, "login", "status"])
         lines = [l for l in txt.splitlines() if l.strip() and not l.startswith("WARNING")]
-        out["login"] = lines[0] if lines else ("ログイン済み" if code == 0 else "未ログイン")
+        out["auth_state"] = "signed_in" if code == 0 else "signed_out" if "not logged in" in txt.casefold() else "unknown"
+        out["login"] = lines[0] if lines else ("ログイン済み" if code == 0 else "不明")
         out["logged_in"] = code == 0
     return out
 

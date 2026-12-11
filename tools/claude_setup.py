@@ -70,6 +70,14 @@ def find() -> tuple[str | None, str | None]:
     env = os.environ.get("BRIDGE_CLAUDE_BIN")
     if env and _ok(Path(env)):
         return env, "env"
+    if sys.platform == "win32":
+        from windows_cli import find_executable, user_app_data
+
+        npm = user_app_data("APPDATA", "Roaming") / "npm"
+        b = find_executable(("claude.exe", "node_modules/@anthropic-ai/claude-code/bin/claude.exe"),
+                            home() / ".local/bin", npm)
+        if b:
+            return b, "windows"
     b = shutil.which("claude")
     if b:
         return b, "path"
@@ -95,7 +103,7 @@ def auth_status(exe: str, env: dict | None = None) -> bool | None:
 
 
 SOURCE_LABEL = {"env": "BRIDGE_CLAUDE_BIN", "path": "PATH", "local": "公式のインストーラ", "brew": "Homebrew など",
-                "nvm": "npm（nvm）", "desktop": "Claude デスクトップアプリに同梱"}
+                "nvm": "npm（nvm）", "desktop": "Claude デスクトップアプリに同梱", "windows": "Windows"}
 
 
 def status() -> dict:

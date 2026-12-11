@@ -527,6 +527,16 @@ def codex_test_folder(project: str) -> dict:
     return {"cwd": str(cwd)}
 
 
+def _cli_setup_details(command: str, exe: str | None, install_url: str, *login_args: str) -> dict:
+    details = {"verify_cmd": f"{command} --version"}
+    if sys.platform != "win32":
+        return details
+    # A full path also works when this Windows terminal has not refreshed its PATH.
+    shell_command = "& '" + exe.replace("'", "''") + "'" if exe else command
+    return {**details, "terminal": "powershell",
+            "install_url": install_url, "login_cmd": " ".join([shell_command, *login_args])}
+
+
 def agent_setup(agent: str) -> dict:
     """AI の接続の確認（設定 → AI の引き出し。app/js/features/agent-setup.js）: CLI の場所・版・ログイン・既定のモデル・入れ方。"""
     if agent == "codex-api":
@@ -537,12 +547,20 @@ def agent_setup(agent: str) -> dict:
         import agy_stats
         s = agy_stats.status()
         return {"agent": "antigravity", **s, "managed": False, "doc": "docs/agents.md",
-                "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash", "login_cmd": "agy（起動して Google アカウントでログイン → /exit）"}
+                "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash", "login_cmd": "agy",
+                **_cli_setup_details("agy", s["path"], "https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli")}
     if agent == "codex":
         import codex_setup
+        import shlex
+
         s = codex_setup.status()
-        return {"agent": "codex", **s, "install": "python3 tools/setup.py <ワークスペース> --link --install-codex",
-                "login_cmd": "codex login", "doc": "docs/agents.md"}
+        guide = "https://learn.chatgpt.com/docs/codex/cli"
+        details = _cli_setup_details("codex", s["path"], guide, "login")
+        if sys.platform == "linux":
+            details["install"] = shlex.join(["python3", str(APP / "tools/setup.py"), str(ROOT), "--link", "--install-codex"])
+        else:
+            details["install_url"] = guide
+        return {"agent": "codex", **s, "login_cmd": "codex login", "doc": "docs/agents.md", **details}
     if agent.startswith("codex-"):
         account = chat_agent_adapter(agent)
         if account is None:
@@ -570,6 +588,7 @@ def agent_setup(agent: str) -> dict:
                 "install": "Claude Code を入れてください（https://claude.com/claude-code）", "doc": "docs/agents.md"}
     cs = claude_setup.status()
     exe, ver, login = cs["path"], cs["version"], None
+    ok = None
     if exe:
         ok = claude_setup.auth_status(exe)
         login = "ログイン済み" if ok else "未ログイン（期限切れ）" if ok is False else "不明"
@@ -581,9 +600,18 @@ def agent_setup(agent: str) -> dict:
         pass
     cli = shlex.quote(exe) if exe and cs["source"] != "path" else "claude"
     return {"agent": "claude", "path": exe, "version": ver, "login": login, "default_model": model, "managed": False,
+            "auth_state": {True: "signed_in", False: "signed_out"}.get(ok, "unknown"),
             "source": cs["source_label"],
             "install": "Claude Code を入れてください（https://claude.com/claude-code）。Mac は Claude デスクトップアプリに同梱の版も使えます",
-            "login_cmd": f"{cli} auth login", "doc": "docs/agents.md"}
+            "login_cmd": f"{cli} auth login", "doc": "docs/agents.md",
+            **_cli_setup_details("claude", exe, "https://code.claude.com/docs/en/setup#install-claude-code", "auth", "login")}
+
+
+def agent_setup_status(agent: str, local: bool) -> dict:
+    from agent_login import can_launch
+
+    status = agent_setup(agent)
+    return {**status, "login_launch": local and can_launch(agent, status.get("path"))}
 
 
 def start_ai_status(agent: str) -> dict:

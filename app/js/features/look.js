@@ -34,11 +34,20 @@ function lookApply() {
   if (D.ui) {   // 画面のデータが無いうちは、頭で当てた写しのまま
     const theme = ["light", "dark"].includes(ui.theme) ? ui.theme : "";
     if (!editing) { if (theme) root.dataset.theme = theme; else root.removeAttribute("data-theme"); }
-    const text = LOOK_TEXT_SIZES.some(([k]) => k === ui.text_size) && ui.text_size !== "standard" ? ui.text_size : "";
-    if (text) root.dataset.text = text; else root.removeAttribute("data-text");
+    const text = LOOK_TEXT_SIZES.some(([k]) => k === ui.text_size) ? ui.text_size : "standard";
+    if (text !== "standard") root.dataset.text = text; else root.removeAttribute("data-text");
+    // Update the existing controls with the applied values, including on save rollback.
+    for (const [kind, value] of [["theme", theme], ["text", text], ["accent", accent]]) {
+      const attr = "data-look-" + kind;
+      for (const button of document.querySelectorAll(`[data-start-look] [${attr}]`)) {
+        const selected = button.getAttribute(attr) === value;
+        button.classList.toggle("on", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      }
+    }
     try {
       if (!editing && (localStorage.getItem("focus-theme") || "") !== theme) { if (theme) localStorage.setItem("focus-theme", theme); else localStorage.removeItem("focus-theme"); }
-      localStorage.setItem("bridge.text", text);
+      localStorage.setItem("bridge.text", text === "standard" ? "" : text);
     } catch (_) { /* 覚えられなくても動く */ }
   }
   const link = $("#skinCss");
@@ -54,7 +63,9 @@ $("#skinCss")?.addEventListener("load", () => { if (typeof packFramePushStyle ==
 // 明るさを変える（上のボタン・設定の「見た目」）。切り替えはなめらかに
 function lookSetTheme(theme) {
   const go = () => { lookSave({ theme }); };   // 保存の返事は待たない（待つと、その間の画面が固まる）
-  document.startViewTransition ? document.startViewTransition(go) : go();
+  if (document.startViewTransition && route() !== "start" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.startViewTransition(go);
+  } else go();
 }
 
 let LOOK_SEQ = 0;   // 続けて選んだとき、前の保存の返事で後の選択を戻さない

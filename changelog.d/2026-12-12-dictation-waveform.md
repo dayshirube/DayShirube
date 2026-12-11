@@ -1,0 +1,1 @@
+- Show a live waveform and elapsed time above the chat draft while recording, and keep the draft clear of recording instructions.

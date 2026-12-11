@@ -73,10 +73,8 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
               "desc": t("持っている契約に合うものを1つ。ログインはターミナルで行います。", "Pick the one that matches your plan. You sign in from Terminal."),
               "items": [
                   {"agent": "claude", "name": "Claude Code", "plan": t("Claude（Pro・Max など）", "Claude (Pro, Max, etc.)")},
-                  {"agent": "codex", "name": "Codex", "plan": t("ChatGPT（Plus・Pro など）", "ChatGPT (Plus, Pro, etc.)"),
-                   "install": f"python3 {core}/tools/setup.py {ws} --link --install-codex && codex login"},
-                  {"agent": "antigravity", "name": "Antigravity", "plan": t("Google アカウント（無料から）", "Google account (free tier available)"),
-                   "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash && ~/.local/bin/agy"}]},
+                  {"agent": "codex", "name": "Codex", "plan": t("ChatGPT（Plus・Pro など）", "ChatGPT (Plus, Pro, etc.)")},
+                  {"agent": "antigravity", "name": "Antigravity", "plan": t("Google アカウント（無料から）", "Google account (free tier available)")}]},
              {"id": "dayshirube", "title": t("DayShirube AI を使う", "Use DayShirube AI"), "tag": t("有料・招待の試用あり", "Paid · invited trial"),
               "desc": t("AI の契約は要りません。アカウントを作って、この PC をつなぎます。", "No AI subscription needed. Create an account and link this PC."),
               "agent": "bridge-ai", "label": t("アカウントを作る・つなぐ", "Create account or link"), "route": "settings?tab=account"}],

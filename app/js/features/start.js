@@ -4,6 +4,7 @@
 const START = { data: null, loading: false, language: null, at: 0, error: "", connections: {}, check: 0,
   saving: false, draft: null, pending: "", saveError: "", meetingOpen: false, focusHeading: false };
 const START_PAGES = ["ai", "hours", "projects"];
+const START_SETUP_PAGES = ["welcome", ...START_PAGES];
 const startKey = () => "focus-start-opened:" + D.root;
 const startOpened = () => localStorage.getItem(startKey()) === "1";
 const startParam = () => new URLSearchParams(location.hash.split("?")[1]).get("step");
@@ -33,7 +34,8 @@ async function loadStart(force = false, withAI = true) {
   paintStart();
 }
 function paintStart() {
-  if ((route() === "start" && !START.draft) || route() === "today") render(false);
+  if (route() === "start" && !START.draft) render(false, { ifChanged: true });
+  if (route() === "today") render(false);
   // チャットは入力中を消さないよう、案内の部分だけ差し替える
   document.querySelectorAll("[data-start-hint]").forEach((el) => { el.outerHTML = startHint(); });
 }
@@ -45,47 +47,111 @@ async function checkStartAI() {
     let state;
     try { ({ state } = await apiGet("/api/start?agent=" + encodeURIComponent(id))); }
     catch { state = "error"; }
-    if (check !== START.check) return;
+    if (check !== START.check || START.connections[id] !== "checking") return;
     START.connections[id] = state;
     paintStart();
   }));
 }
 
+function startRecordConnection(id, label, state) {
+  if (route() !== "start" || !START.data) return;
+  if (state === "ready" && !START.data.ai_candidates.some((row) => row.id === id)) {
+    START.data.ai_candidates.push({ id, label });
+  }
+  START.connections[id] = state;
+  paintStart();
+}
+
 function startPage() {
   const next = startNext(), current = startParam();
-  if (current === "later") return current;
-  if (current === "welcome") return current;
+  if (["welcome", "later"].includes(current)) return current;
   if (START_PAGES.includes(current) && (startIsDone(current) || current === next)) return current;
   if (next === "ai" && startChecking() && !current && (startOpened() || (startIsDone("hours") && startIsDone("projects")))) return "checking";
-  return current || startOpened() || next === "complete" ? next : "welcome";
+  if (current || startOpened() || next === "complete") return next;
+  return localStorage.getItem(startKey()) === "appearance" ? "welcome" : "intro";
 }
 function startButton(target, label, primary = false, disabled = false) {
   return `<button type="button" class="btn ${primary ? "primary" : ""}" data-start-go="${target}" ${disabled ? "disabled" : ""}>${esc(tr(label))}</button>`;
 }
+
+function startProgress(page) {
+  const total = START_SETUP_PAGES.length;
+  const current = START_SETUP_PAGES.indexOf(page);
+  const remaining = START_PAGES.filter((id) => !startIsDone(id)).length + (page === "welcome" && !startOpened() ? 1 : 0);
+  const progress = page === "complete" ? total : page === "later" ? total - remaining : Math.max(0, current);
+  const label = current >= 0 ? tr("ステップ {current} / {total}", { current: current + 1, total })
+    : progress === total ? tr("{total} ステップ完了", { total })
+      : tr("全 {total} ステップ", { total });
+  return `<div class="start-progress">
+    <div class="start-progress-caption" id="start-progress-caption"><b>${esc(label)}</b>
+      ${current >= 0 && remaining ? `<span>${esc(tr("残り {count} ステップ", { count: remaining }))}</span>` : ""}</div>
+    <div class="start-progress-track" role="progressbar" aria-labelledby="start-progress-caption"
+      aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${progress}">
+      <span class="start-progress-fill" style="width:${progress / total * 100}%"></span>
+    </div>
+  </div>`;
+}
+
+function startIntro() {
+  // Handwritten letter strokes in drawing order. Each stroke is measured on a 0–1 scale.
+  const strokes = [
+    "M21 82 Q38 46 50 20",
+    "M15 40 C33 11 82 7 86 30 C91 54 59 89 29 90 Q12 92 9 84",
+    "M112 56 C100 43 83 69 86 78 C90 88 106 71 113 54 C106 70 104 81 111 81 Q117 81 124 72",
+    "M132 53 C123 67 118 80 126 81 Q136 82 150 56 C142 77 135 111 121 114 C108 116 116 98 136 91 Q149 86 158 76",
+    "M208 27 C231 2 176 11 171 35 C167 50 206 48 196 71 C187 93 145 96 154 77 Q158 70 172 68",
+    "M198 83 C213 62 231 29 230 19 C223 30 215 60 208 79 C228 49 239 50 231 69 Q222 92 241 75",
+    "M253 55 C243 72 241 82 249 81 Q256 81 264 70 M260 41 l2 -3",
+    "M261 79 Q272 60 273 53 Q270 63 277 64 Q281 64 286 57",
+    "M296 54 C287 67 281 81 289 81 Q300 83 315 54 C306 73 304 83 313 81 Q319 80 326 72",
+    "M325 79 C338 45 352 16 350 24 C349 34 337 58 327 68 C340 52 351 54 345 68 Q340 81 329 82 Q320 82 324 77 Q342 88 355 73",
+    "M357 69 C371 67 380 53 371 53 C362 53 351 69 355 77 Q360 89 383 72",
+    "M161 103 C227 93 296 99 389 88",
+  ];
+  return `<section class="start-intro" data-start-page="intro">
+    <div class="start-intro-center">
+      <h1 tabindex="-1" aria-label="${esc(tr("DayShirube へようこそ"))}">
+        <span>${esc(tr("ようこそ、"))}</span>
+        <svg class="start-signature" viewBox="0 0 402 124" aria-hidden="true" focusable="false">
+          ${strokes.map((d, i) => `<path d="${d}" pathLength="1" style="--stroke:${i}"/>`).join("")}
+        </svg>
+      </h1>
+      <div class="start-intro-actions" style="--start-last-stroke:${strokes.length - 1}">
+        ${startButton("welcome", "セットアップを始める", true)}
+        <small>${esc(tr("Enter キーでも進めます"))}</small>
+      </div>
+    </div>
+    <div class="start-intro-skip">${startButton("today", "スキップ")}</div>
+  </section>`;
+}
+
 function viewStart() {
   START.focusHeading = false;
   if (!SERVED) return `<h1>${tr("はじめに")}</h1><p class="readonly-note">${tr("経由（http://localhost:8765）で使えます。")}</p>`;
-  loadStart();
-  if (!START.data || START.language !== uiLanguage) return `<section class="panel start-wizard"><h1>${tr("はじめに")}</h1>
+  const launchIntro = startParam() === "intro";
+  loadStart(false, !launchIntro);
+  if (!launchIntro && (!START.data || START.language !== uiLanguage)) return `<section class="panel start-wizard"><h1>${tr("はじめに")}</h1>
     <p role="status">${esc(START.error || tr("確認しています…"))}</p>${START.error ? `<button class="btn" data-start-refresh>${tr("再試行")}</button>` : ""}
     ${startButton("today", "スキップ")}</section>`;
-  const page = startPage(), s = startStep(page);
+  const page = launchIntro ? "intro" : startPage(), s = startStep(page);
   const previousScreen = document.querySelector("#view [data-start-page]");
-  START.focusHeading = previousScreen?.dataset.startPage !== page ||
+  const changingPage = previousScreen?.dataset.startPage !== page;
+  START.focusHeading = changingPage ? "new-page" :
     previousScreen.querySelector("h1") === document.activeElement;
-  const titles = { welcome: "DayShirube へようこそ", checking: "AI の接続を確認しています", complete: "設定できました", later: "あとから設定" };
+  if (page === "intro") return startIntro();
+  const titles = { welcome: "表示を設定する", checking: "AI の接続を確認しています", complete: "設定できました", later: "あとから設定" };
   const n = START_PAGES.indexOf(page);
   const previous = n > 0 ? startButton(START_PAGES[n - 1], "戻る") : n === 0 ? startButton("welcome", "戻る") : "";
   const next = startButton("next", "続ける", true, !startIsDone(page));
   let body = "", actions = "";
   if (page === "welcome") {
-    body = `<p>${tr("AI 秘書をつなぎ、勤務時間と仕事の大枠を設定します。3分ほどで終わります。")}</p>${languageSettings()}${startLook()}`;
-    actions = startButton("next", "始める", true);
+    body = `<div class="start-preferences">${languageSettings()}${startLook()}</div>`;
+    actions = startButton("next", "続ける", true);
   } else if (page === "ai") {
     const ready = startConnected();
     body = `<p>${esc(s.why)}</p><p role="status" class="sub">${ready.length
       ? `${tr("利用可能")}${esc(" · " + ready.map((a) => a.label).join(" / "))}`
-      : tr(startChecking() ? "AI の接続を確認しています" : "使う AI を選び、接続後に状態を確認してください。")}</p>
+      : tr(startChecking() ? "AI の接続を確認しています" : "使いたい AI の［つなぐ］を押してください。CLI とログイン状態を確認します。")}</p>
       ${startAiPaths({ ...s, connected: ready.map((a) => a.id) })}`;
     actions = `${previous}<button type="button" class="btn" data-start-refresh>${tr("接続を確認する")}</button>${next}`;
   } else if (page === "hours" || page === "projects") {
@@ -104,8 +170,9 @@ function viewStart() {
     body = `<p role="status">${tr("確認しています…")}</p>`;
   }
   return `<section class="panel start-wizard" data-start-page="${page}">
-    <header><div>${n >= 0 ? `<small class="sub">${n + 1} / ${START_PAGES.length}</small>` : ""}<h1 tabindex="-1">${esc(s?.title || tr(titles[page]))}</h1></div>
+    <header>${startProgress(page)}
       ${startButton("today", ["complete", "later"].includes(page) ? "閉じる" : "スキップ")}</header>
+    <h1 tabindex="-1">${esc(s?.title || tr(titles[page]))}</h1>
     <div class="start-wizard-body">${body}</div>
     <p data-start-error role="alert" ${START.saveError ? "" : "hidden"}>${esc(START.saveError)}</p>
     <div class="start-wizard-actions">${actions}</div>
@@ -120,8 +187,9 @@ function viewStart() {
 
 function startAfterPaint(name) {
   if (name !== "start" || !START.focusHeading) return;
+  if (START.focusHeading === "new-page") window.scrollTo(0, 0);
   START.focusHeading = false;
-  document.querySelector("#view [data-start-page] h1")?.focus();
+  document.querySelector("#view [data-start-page] h1")?.focus({ preventScroll: true });
 }
 
 function startOptional() {
@@ -154,21 +222,20 @@ function startHint() {
   return `<span data-start-hint>${html}</span>`;
 }
 
-// 見た目（ようこそ画面）。保存と反映は設定の「見た目」と同じ（look.js の data-look-*）
+// The appearance step uses the same settings as the Appearance tab.
 function startLook() {
   if (typeof LOOK_THEMES === "undefined") return "";
   const ui = D.ui || {};
   const theme = ["light", "dark"].includes(ui.theme) ? ui.theme : "";
   const text = LOOK_TEXT_SIZES.some(([k]) => k === ui.text_size) ? ui.text_size : "standard";
-  const seg = (attr, items, cur) => `<div class="seg" role="group">${items.map(([v, label]) =>
+  const seg = (attr, items, cur, name) => `<div class="seg" role="group" aria-label="${esc(tr(name))}">${items.map(([v, label]) =>
     `<button type="button" ${attr}="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${esc(tr(label))}</button>`).join("")}</div>`;
   const ac = ui.accent || "";
   const accents = LOOK_ACCENTS.map(([k, label, c]) => `<button type="button" class="look-ac${ac === k ? " on" : ""}" style="--c:${c}" data-look-accent="${k}" data-tip="${esc(tr(label))}" aria-label="${esc(tr(label))}" aria-pressed="${ac === k}">${I.check || ""}</button>`).join("");
   return `<div class="start-look" data-start-look>
-    <div class="start-look-row"><b>${tr("明るさ")}</b>${seg("data-look-theme", LOOK_THEMES, theme)}</div>
-    <div class="start-look-row"><b>${tr("文字の大きさ")}</b>${seg("data-look-text", LOOK_TEXT_SIZES, text)}</div>
-    <div class="start-look-row"><b>${tr("差し色")}</b><div class="look-accents"><button type="button" class="look-ac auto${ac ? "" : " on"}" data-look-accent="" aria-pressed="${!ac}">${tr("標準")}</button>${accents}</div></div>
-    <small class="sub">${tr("着せ替えはあとで「設定 → 見た目」から選べます。")}</small>
+    <div class="start-look-row"><b>${tr("明るさ")}</b>${seg("data-look-theme", LOOK_THEMES, theme, "明るさ")}</div>
+    <div class="start-look-row"><b>${tr("文字の大きさ")}</b>${seg("data-look-text", LOOK_TEXT_SIZES, text, "文字の大きさ")}</div>
+    <div class="start-look-row"><b>${tr("差し色")}</b><div class="look-accents" role="group" aria-label="${esc(tr("差し色"))}"><button type="button" class="look-ac auto${ac ? "" : " on"}" data-look-accent="" aria-pressed="${!ac}">${tr("標準")}</button>${accents}</div></div>
   </div>`;
 }
 
@@ -203,14 +270,12 @@ function startAiPaths(s) {
     if (state === "error") return `<small class="sub">${tr("接続を確認できませんでした")}</small>`;
     return "";
   };
-  const copyMsg = /Mac/.test(navigator.platform) ? tr("コマンドをコピーしました。ターミナルに貼り付けて実行してください") : tr("コマンドをコピーしました。WSL のターミナルに貼り付けて実行してください");
   const card = (p) => {
     const head = `<div class="start-path-h">${p.items ? "" : aiConnIcon(p.agent)}<b>${esc(p.title)}</b><span class="badge">${esc(p.tag)}</span></div><p class="start-path-d">${esc(p.desc)}</p>`;
     if (!p.items) return `<section class="start-path" data-start-path="${esc(p.id)}">${head}
       ${startAiPlans()}<div class="start-path-go">${status(p.agent)} <a class="btn sm" href="#/${esc(p.route)}&start=1">${esc(p.label)}${I.arrow || ""}</a></div></section>`;
     return `<section class="start-path" data-start-path="${esc(p.id)}">${head}<ul class="start-agents">${p.items.map((x) => `<li class="start-agent">${aiConnIcon(x.agent)}
         <div class="start-agent-n"><b>${esc(x.name)}</b><small>${esc(x.plan)}</small></div>
-        ${x.install && !on.has(x.agent) ? copyBtn(x.install, copyMsg, tr("入れるコマンド")) : ""}
         ${status(x.agent)}<button type="button" class="btn sm" data-start-setup="${esc(x.agent)}">${tr(on.has(x.agent) ? "接続設定" : "つなぐ")}</button></li>`).join("")}</ul></section>`;
   };
   return `<div class="start-paths">${s.paths.map(card).join(`<span class="start-or">${tr("または")}</span>`)}</div>`;
@@ -305,7 +370,8 @@ function startGo(target, discard = false) {
     if (agent) startOpenChat(agent.id);
     return;
   }
-  if (target === "next" || dest !== "welcome") localStorage.setItem(startKey(), "1");
+  if (dest !== "welcome") localStorage.setItem(startKey(), "1");
+  else if (!startOpened()) localStorage.setItem(startKey(), "appearance");
   const hash = "#/start?step=" + dest;
   if (location.hash === hash) render(false);
   else location.hash = hash;
@@ -397,6 +463,14 @@ document.addEventListener("submit", (e) => {
   const form = e.target.closest?.("[data-start-form]");
   if (form) { e.preventDefault(); startSubmit(form, START.pending); }
 });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (route() !== "start" || !document.querySelector("#view > .start-intro")) return;
+  // Leave native activation of the focused Start and Skip buttons to the browser.
+  if (e.target.closest?.("button, a, input, textarea, select, [contenteditable]")) return;
+  e.preventDefault();
+  startGo("welcome");
+});
 document.addEventListener("click", (e) => {
   const el = e.target;
   if (!(el instanceof Element)) return;
@@ -413,11 +487,12 @@ document.addEventListener("click", (e) => {
   if (act) { startAct(act.dataset.startAct); return; }
   const setup = el.closest("[data-start-setup]");
   if (setup) {
-    openAgentSetup(setup.dataset.startSetup);
+    const setupHash = location.hash;
+    openAgentSetup(setup.dataset.startSetup, { onboarding: true });
     const observer = new MutationObserver(() => {
       if (drawer.classList.contains("open")) return;
       observer.disconnect();
-      if (route() === "start") loadStart(true);
+      if (location.hash === setupHash) loadStart(true);
     });
     observer.observe(drawer, { attributes: true, attributeFilter: ["class"] });
     return;
@@ -426,10 +501,6 @@ document.addEventListener("click", (e) => {
   const firstChat = el.closest("[data-first-chat]");
   if (firstChat) { chatOpenDraft(firstChat.dataset.firstChat); return; }
   if (el.closest("[data-first-hide]")) { localStorage.setItem("focus-first-steps-hide", "1"); paintStart(); return; }
-  if (el.closest("[data-start-look] [data-look-theme], [data-start-look] [data-look-text], [data-start-look] [data-look-accent]")) {
-    setTimeout(() => { const box = document.querySelector("[data-start-look]"); if (box) box.outerHTML = startLook(); });   // look.js が保存したあと、選んだ印を描き直す
-    return;
-  }
   if (el.closest("[data-start-hide]")) { localStorage.setItem("focus-start-hide", "1"); render(false); return; }
   const form = el.closest("[data-start-form]");
   if (!form || START.saving) return;

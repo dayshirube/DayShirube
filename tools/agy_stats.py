@@ -74,6 +74,7 @@ def status(*, env=None, check_login=True) -> dict:
                     out["models"].append([model, label.strip() or model])
         ok = bool(out["models"])
         out["logged_in"] = ok
+        out["auth_state"] = "signed_in" if ok else "unknown"
         out["login"] = "ログイン済み" if ok else "未ログイン（または確認できない）"
     return out
 

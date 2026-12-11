@@ -1,0 +1,1 @@
+- Refreshed the setup welcome with a handwritten DayShirube title and a progress bar, and fixed appearance selection so one click updates the theme and selected state together.
