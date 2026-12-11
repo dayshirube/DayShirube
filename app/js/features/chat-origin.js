@@ -19,6 +19,14 @@ function chatSessMenu(ss) {
       attrs: `data-copy="${esc(resume)}" data-copy-msg="${esc(tr("再開コマンドをコピーしました"))}"`,
     });
   }
+  if (ss && chatAppOk() && /^Mac/i.test(navigator.platform)
+      && (ss.agent === "codex" || CH.agents?.some(a => a.id === ss.agent && a.account_provider === "codex"))) {
+    items.push({
+      name: tr("Mac のターミナルで続けるコマンドをコピー"),
+      attrs: `data-codex-resume="${esc(ss.id)}" ${chatLocked() ? "disabled" : ""}`,
+    });
+  }
+  if (ss) items.push({ name: tr("会話名を変更"), attrs: `data-chat-rename="${esc(ss.id)}"` });
   if (ss) items.push({ name: tr("別の相手に頼む"), attrs: "data-chat-ask-bot" });
   if (SERVED && ss && !(CH.task && BY_ID[CH.task])) {
     items.push({ name: tr("タスクに記録"), attrs: chatBusy() ? "data-chat-record disabled" : "data-chat-record" });
@@ -36,12 +44,20 @@ function chatDraftModeLabel(raw) {
 }
 
 // コピーなどが既存のクリック処理に渡る前に閉じ、フォーカスを上部に戻す。
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const option = e.target.closest?.(".chat-sess-menu .chat-pick-opt");
   if (!option || option.disabled) return;
   chatPickClose();
   if (!option.hasAttribute("data-chat-draft-mode")) {
     option.closest(".chat-sess-menu").querySelector("[data-chat-pick]").focus({ preventScroll: true });
+    if (option.dataset.codexResume) {
+      try {
+        const { command } = await api("/api/chat", { action: "codex-resume-command", session: option.dataset.codexResume });
+        await copyText(command, tr("コマンドをコピーしました。ターミナルに貼り付けて実行してください"));
+      } catch (error) {
+        toast(error.message, "warn");
+      }
+    }
     return;
   }
   const input = option.closest(".chat-main").querySelector("textarea.chat-input");
