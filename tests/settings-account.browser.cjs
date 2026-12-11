@@ -107,6 +107,7 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       await page.keyboard.press('Escape');
       assert.equal(await history.getAttribute('aria-expanded'), 'false');
       await history.press('Enter');
+      await support.locator('[role="option"][aria-selected="true"]:focus').waitFor();
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
       await support.getByRole('log').getByText('以前の問い合わせ本文').waitFor();

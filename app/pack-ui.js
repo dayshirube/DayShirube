@@ -64,7 +64,15 @@
   function toggle(root) {
     const was = openPick === root; closePick(); if (was) return;
     root.classList.add("open"); root.querySelector(".ds-pick-btn").setAttribute("aria-expanded", "true"); openPick = root;
-    (root.querySelector(".ds-pick-opt.on, .ds-month-grid .on") || root.querySelector(".ds-pick-opt, .ds-month-grid button"))?.focus();
+    const item = root.querySelector(".ds-pick-opt.on, .ds-month-grid .on") || root.querySelector(".ds-pick-opt, .ds-month-grid button");
+    if (!item) return;
+    item.focus();
+    const active = document.activeElement;
+    if (active === item) return;
+    // A quickly reopened menu can still be hidden until the next frame.
+    requestAnimationFrame(() => {
+      if (openPick === root && document.activeElement === active) item.focus();
+    });
   }
   // 横並びのボタンを矢印キーで移る（切り替え・札・タブ）
   function arrows(el, sel) {
