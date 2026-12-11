@@ -150,6 +150,13 @@ async function run() {
       await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name]);
 
     await shot("start-intro", "#/start?step=intro", "[data-start-page=intro]");
+    // Screen tour (tour.js): the board's first explanation with the spotlight
+    await shot("tour", "#/board", "#view .board", async () => {
+      await page.evaluate(() => tourOpen(["board"]));
+      await page.keyboard.press("ArrowRight");
+      await page.waitForTimeout(400);
+    });
+    await page.keyboard.press("Escape");
     // はじめに: 完了画面と、設定のあとの「はじめの一歩」（今日の画面の上）
     const startAgentApi = (u) => u.pathname === "/api/start" && u.searchParams.has("agent");
     await page.route(startAgentApi, (r) => r.fulfill({ json: { state: "ready" } }));   // 撮る PC の AI の接続によらず、つないだあとの画面にする

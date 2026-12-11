@@ -1,0 +1,130 @@
+/* Screen tours (js/features/tour.js): a spotlight with a speech bubble */
+.tour { position: fixed; inset: 0; z-index: 110; }
+/* The sidebar or top bar being explained stays open (they normally appear on hover). */
+.edge-bar.tour-edge > * { opacity: 1 !important; }
+.tour-hole {
+  position: fixed;
+  pointer-events: none;
+  box-shadow: 0 0 0 200vmax rgb(6 10 20 / 58%), 0 0 0 2px color-mix(in srgb, var(--accent) 70%, #fff);
+  opacity: 0;
+  transition: opacity .3s;
+}
+.tour.on .tour-hole { opacity: 1; }
+.tour-hole.empty { box-shadow: 0 0 0 200vmax rgb(6 10 20 / 58%); }
+.tour-card {
+  position: fixed;
+  width: min(360px, calc(100vw - 24px));
+  padding: 18px 18px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 28%), inset 0 0 0 1px var(--ring);
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(8px) scale(.97);
+  transition: opacity .25s, transform .35s var(--spring, var(--ease));
+}
+.tour.on .tour-card { opacity: 1; transform: none; }
+.tour.off .tour-card, .tour.off .tour-hole { opacity: 0; transition-duration: .2s; }
+.tour-card.intro { width: min(400px, calc(100vw - 24px)); padding: 26px 24px 16px; text-align: center; }
+.tour-card h2 { margin: 4px 0 6px; font-size: calc(17px * var(--fs, 1)); }
+.tour-card.intro h2 { font-size: calc(22px * var(--fs, 1)); }
+.tour-card p { margin: 0; color: var(--ink-2); font-size: calc(13.5px * var(--fs, 1)); line-height: 1.65; }
+.tour-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 28px;
+  color: var(--accent);
+  font-size: calc(11.5px * var(--fs, 1));
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.tour-card.intro .tour-kicker { justify-content: center; padding: 0; }
+.tour-kicker small { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.tour-kbd {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 22%);
+  color: inherit;
+  font-size: calc(10.5px * var(--fs, 1));
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .02em;
+}
+@media (pointer: coarse) { .tour-kbd { display: none; } }
+.tour-x { position: absolute; top: 10px; right: 10px; }
+.tour-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: calc(12px * var(--fs, 1));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tour-dots { display: flex; gap: 5px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--line); transition: width .3s var(--ease), background .3s; }
+.tour-dots i.on { width: 18px; background: var(--accent); }
+.tour-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tour-icon svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The bubble's arrow points at the spotlight */
+.tour-card::before {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  box-shadow: inset 1px 1px 0 var(--ring);
+  transform: rotate(45deg);
+  display: none;
+}
+.tour-card[data-side="below"]::before { display: block; top: -7px; left: clamp(18px, calc(var(--arrow) - 7px), calc(100% - 32px)); }
+.tour-card[data-side="above"]::before { display: block; bottom: -7px; left: clamp(18px, calc(var(--arrow) - 7px), calc(100% - 32px)); transform: rotate(225deg); }
+.tour-card[data-side="right"]::before { display: block; left: -7px; top: clamp(18px, calc(var(--arrow) - 7px), calc(100% - 32px)); transform: rotate(-45deg); }
+.tour-card[data-side="left"]::before { display: block; right: -7px; top: clamp(18px, calc(var(--arrow) - 7px), calc(100% - 32px)); transform: rotate(135deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The spotlight glides to the next part; the bubble follows. */
+  .tour.moving .tour-hole { transition: opacity .3s, left .5s var(--ease), top .5s var(--ease), width .5s var(--ease), height .5s var(--ease), border-radius .5s; }
+  .tour.moving .tour-card { transition: opacity .25s, transform .35s var(--spring, var(--ease)), left .5s var(--ease), top .5s var(--ease); }
+  .tour-hole:not(.empty)::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    animation: tour-ring 2s ease-out .5s infinite;
+  }
+  @keyframes tour-ring {
+    from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+    to { box-shadow: 0 0 0 14px transparent; }
+  }
+  .tour-card.swap > :not(.tour-x) { animation: tour-swap .4s var(--ease) both; }
+  .tour-card.swap > h2 { animation-delay: .04s; }
+  .tour-card.swap > p { animation-delay: .08s; }
+  .tour-card.swap > .tour-foot { animation-delay: .12s; }
+  @keyframes tour-swap { from { opacity: 0; transform: translateY(6px); } }
+  /* The intro icon draws itself, like the welcome screen. */
+  .tour-card.intro .tour-icon { animation: tour-icon-pop .6s var(--spring, var(--ease)) both; }
+  .tour-card.intro .tour-icon svg :is(path, rect, circle) {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: tour-draw 1.1s ease-out .2s forwards;
+  }
+  @keyframes tour-icon-pop { from { transform: scale(.5) rotate(-8deg); opacity: 0; } }
+  @keyframes tour-draw { to { stroke-dashoffset: 0; } }
+}
