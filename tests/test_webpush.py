@@ -173,6 +173,13 @@ class RemotePushTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["on"])
 
+    def test_mobile_app_registers_its_token_and_key(self):
+        key = base64.b64encode(bytes(32)).decode()
+        self.assertEqual(self.req("/api/push/subscribe", {"apns": "zz", "key": key})[0], 400)
+        self.assertEqual(self.req("/api/push/subscribe", {"apns": "ab" * 32, "env": "sandbox", "key": key})[0], 200)
+        status, body = self.req("/api/push/key")
+        self.assertEqual((status, json.loads(body)["on"], json.loads(body)["cloud"]), (200, True, False))
+
     def test_schedule_and_pending(self):
         at = (time.time() + 30) * 1000
         self.assertEqual(self.req("/api/push/schedule", {"tag": "focus-timer:end", "at": at, "title": "終わり", "extra": 1})[0], 400)

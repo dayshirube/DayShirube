@@ -4,6 +4,7 @@
   - 送るのは**中身の無いプッシュ**だけ。Apple・Google などの配信サーバーには、文面もタスク名も渡さない。
     受け取ったスマホの service worker（app/sw.js）が、入口の /api/push/pending から文面を取りに来て表示する。
   - 送り主の証明（VAPID）は P-256 の ES256 署名。暗号のライブラリに頼らず、標準の Python だけで計算する。
+  - DayShirube のスマホアプリ（iOS）には Web Push が届かないので、tools/apppush.py が文面を暗号化して DayShirube Cloud 経由で APNs に送る（登録は同じ push_subs.json。kind: apns）。
   - パックは窓口 notify.at（スマホは js/mobile/pack.js・PC は js/features/pack-notify.js）で「この時刻に知らせて」を予約し、同じ tag で予約し直す・取り消す。
 
 置き場（PC ごと。同期しない）: <ワークスペース>/.bridge/remote/push_*.json
@@ -168,6 +169,20 @@ def unsubscribe(ws: Path, device: str) -> int:
     return len(subs) - len(keep)
 
 
+def subscribe_app(ws: Path, device: str, body: dict) -> bool:
+    """The DayShirube mobile app (tools/apppush.py): APNs token and the app's own encryption key."""
+    import apppush
+    sub = apppush.parse_subscription(body)
+    if not sub or not device:
+        return False
+    with _LOCK:
+        f = _dir(ws) / "push_subs.json"
+        subs = [s for s in _load(f, []) if s.get("device") != device and s.get("token") != sub["token"]]
+        subs.append({"id": secrets.token_hex(6), "device": device, **sub, "created": int(time.time())})
+        _save(f, subs[-MAX_SUBS:])
+    return True
+
+
 def subscribed(ws: Path, device: str) -> bool:
     return any(s.get("device") == device for s in _load(_dir(ws) / "push_subs.json", []))
 
@@ -226,12 +241,17 @@ def _http_send(endpoint: str, headers: dict) -> int:
         return ex.code
 
 
-def _deliver(ws: Path, msg: dict, send=_http_send, devices: set[str] | None = None) -> int:
-    """登録したスマホ（devices を渡せばその端末だけ）に、中身の無いプッシュを送る。届けた数を返す。"""
+def _deliver(ws: Path, msg: dict, send=_http_send, devices: set[str] | None = None, app_send=None) -> int:
+    """登録したスマホ（devices を渡せばその端末だけ）に送る。届けた数を返す。
+    ブラウザ（Web Push）には中身の無いプッシュ、スマホアプリには暗号化した文面（tools/apppush.py）。"""
+    import apppush
     d = _key(ws)
     subs = [s for s in _load(_dir(ws) / "push_subs.json", []) if devices is None or s.get("device") in devices]
-    sent, gone = 0, set()
+    apps = [s for s in subs if s.get("kind") == "apns"]
+    sent, gone = apppush.send(ws, apps, msg, app_send) if apps else (0, set())
     for s in subs:
+        if s.get("kind") == "apns":
+            continue
         if not endpoint_ok(s.get("endpoint")):
             gone.add(s["id"])
             continue
@@ -295,7 +315,8 @@ def main() -> int:
         print(public_key(ws))
     elif cmd == "subs":
         for s in _load(_dir(ws) / "push_subs.json", []):
-            print(s["id"], s["device"], urlparse(s["endpoint"]).hostname, time.strftime("%Y-%m-%d %H:%M", time.localtime(s["created"])))
+            where = f"app ({s.get('env')})" if s.get("kind") == "apns" else urlparse(s["endpoint"]).hostname
+            print(s["id"], s["device"], where, time.strftime("%Y-%m-%d %H:%M", time.localtime(s["created"])))
     elif cmd == "queue":
         for x in queue(ws):
             print(time.strftime("%H:%M:%S", time.localtime(x["at"])), x["tag"], x["title"])
