@@ -1,0 +1,19 @@
+id: qa
+name: 秘書評価（架空）
+tasks:
+  - {id: QA-1, title: 帳票パックを準備する, status: doing}
+  - id: QA-2
+    title: CSV出力を確認する
+    parent: QA-1
+    status: doing
+    priority: mid
+    due: 2040-05-01
+    next_action: 2.1を配布用に追加でビルドする
+    log:
+      - {date: 2040-04-25, note: "[作業] 2.1は配布対象から外し、2.2を作成済み。次の一手は「検証用端末でCSVの件数を照合する」。"}
+  - {id: QA-3, title: 配布手順を整える, parent: QA-1, status: todo, priority: high}
+  - {id: QA-4, title: 利用者の回答を待つ, parent: QA-1, status: waiting, priority: low}
+  - {id: QA-5, title: 草案を作る, parent: QA-1, status: done}
+  - {id: QA-6, title: 旧案を試す, parent: QA-1, status: dropped}
+  - {id: QA-7, title: 例を1件書く, parent: QA-3, status: todo}
+  - {id: QA-8, title: 別の企画を検討する, status: todo, priority: high}
