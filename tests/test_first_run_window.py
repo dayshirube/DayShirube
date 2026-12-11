@@ -21,7 +21,7 @@ def run_main(argv):
 
 class WindowTest(unittest.TestCase):
     def setUp(self):
-        self.ws = Path("/tmp/dayshirube-test-workspace")
+        self.ws = Path("/tmp/dayshirube-test-workspace").resolve()
         patches = [
             mock.patch.object(first_run, "ensure_yaml"),
             mock.patch.object(first_run, "find_workspace", return_value=self.ws),
@@ -46,6 +46,17 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("DAYSHIRUBE_READY", out)
         self.open_browser.assert_called_once_with("http://localhost:8791/")
+
+    def test_fresh_mac_workspace_only_gets_terminal_launcher_in_browser_mode(self):
+        for args, expects_launcher in [(["--window"], False), ([], True)]:
+            with self.subTest(args=args), \
+                    mock.patch.object(first_run.sys, "platform", "darwin"), \
+                    mock.patch.object(first_run, "is_workspace", side_effect=[False, True]), \
+                    mock.patch.object(first_run, "serving_root", return_value=str(self.ws)), \
+                    mock.patch.object(first_run.subprocess, "run", return_value=mock.Mock(returncode=0)) as setup:
+                code, _ = run_main(args)
+                self.assertEqual(code, 0)
+                self.assertEqual("--mac-launcher" in setup.call_args.args[0], expects_launcher)
 
     def test_port_used_by_another_app_is_an_error(self):
         with mock.patch.object(first_run, "serving_root", return_value="/somewhere/else"):
