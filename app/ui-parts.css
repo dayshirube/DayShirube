@@ -65,10 +65,14 @@
 .ds-pick.open .ds-chev { transform: rotate(180deg); }
 .ds-pick-menu { position: absolute; left: 0; top: calc(100% + 8px); z-index: 30; min-width: 220px; max-width: calc(100vw - 32px); max-height: min(380px, 60vh); overflow-y: auto;
   padding: 6px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--ring);
-  opacity: 0; transform: translateY(-4px) scale(.98); transform-origin: top left; visibility: hidden; pointer-events: none; transition: opacity .14s, transform .14s, visibility 0s .14s; }
+  display: none; transform-origin: top left; }
 .ds-pick.up .ds-pick-menu { top: auto; bottom: calc(100% + 8px); transform-origin: bottom left; }
 .ds-pick.right .ds-pick-menu { left: auto; right: 0; transform-origin: top right; }
-.ds-pick.open .ds-pick-menu { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: opacity .14s, transform .14s; }
+.ds-pick.open .ds-pick-menu { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .ds-pick.open .ds-pick-menu { animation: ds-pick-open .14s ease; }
+  @keyframes ds-pick-open { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+}
 .ds-pick-h { font-size: calc(11px * var(--fs, 1)); font-weight: 700; color: var(--ink-3); padding: 6px 10px 4px; letter-spacing: .04em; }
 .ds-pick-opt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; }
 .ds-pick-opt > span { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
