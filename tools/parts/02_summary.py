@@ -45,6 +45,27 @@ def children_of(tid: str, idx: dict) -> list[dict]:
     return [t for t in idx.values() if t.get("parent") == tid and t.get("status") != "dropped"]
 
 
+def task_children_report(parent_id: str, index: dict) -> dict:
+    children = children_of(parent_id, index)
+    counts = {status: sum((task.get("status") or "todo") == status for task in children)
+              for status in ("todo", "doing", "waiting", "done")}
+    remaining = sorted(
+        (task for task in children if task.get("status") != "done"),
+        key=lambda task: (to_date(task.get("due")) or dt.date.max,
+                          PRIORITIES.get(task.get("priority"), PRIORITIES["mid"]), task["id"]),
+    )
+    return {
+        "parent": parent_id, "total": len(children), "remaining_count": len(remaining), "counts": counts,
+        "remaining": [
+            {"id": task["id"], "title": task.get("title") or "", "status": task.get("status") or "todo",
+             "priority": task.get("priority") or "mid", "due": task.get("due"),
+             "next_action": task.get("next_action") or "", "waiting_for": task.get("waiting_for") or "",
+             "latest_log": (task.get("log") or [None])[-1]}
+            for task in remaining
+        ],
+    }
+
+
 def family_label(t, idx: dict) -> str:
     """親があれば「（親: TEST-8 UI機能テスト）」、子があれば「（子 2/5 完了）」を返す。"""
     out = ""

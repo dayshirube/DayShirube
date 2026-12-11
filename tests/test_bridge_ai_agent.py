@@ -21,6 +21,30 @@ class RelayTest(unittest.TestCase):
         self.ws = Path(tempfile.mkdtemp())
         (self.ws / "data").mkdir()
 
+    def test_children_counts_and_sorts_direct_active_children_without_approval(self):
+        projects = self.ws / "data" / "projects"
+        projects.mkdir()
+        source = projects / "demo.yaml"
+        data = """id: demo
+tasks:
+  - {id: DEMO-1, title: Parent, status: doing}
+  - {id: DEMO-2, title: Low, parent: DEMO-1, status: todo, priority: low}
+  - {id: DEMO-3, title: High, parent: DEMO-1, status: waiting, priority: high}
+  - {id: DEMO-4, title: Dated, parent: DEMO-1, status: doing, due: 2026-12-12}
+  - {id: DEMO-5, title: Done, parent: DEMO-1, status: done}
+  - {id: DEMO-6, title: Dropped, parent: DEMO-1, status: dropped}
+  - {id: DEMO-7, title: Grandchild, parent: DEMO-2, status: todo}
+"""
+        source.write_text(data, encoding="utf-8")
+        box = agent.Box(self.ws, approve=lambda *_: self.fail("A read-only query requested approval"))
+        report = json.loads(box.run("tasks", {"args": "children DEMO-1"}))
+        self.assertEqual((report["total"], report["remaining_count"]), (4, 3))
+        self.assertEqual(report["counts"], {"todo": 1, "doing": 1, "waiting": 1, "done": 1})
+        self.assertEqual([task["id"] for task in report["remaining"]], ["DEMO-4", "DEMO-3", "DEMO-2"])
+        self.assertEqual(json.loads(box.run("tasks", {"args": "children DEMO-5"}))["total"], 0)
+        self.assertIn("Unknown parent task", box.run("tasks", {"args": "children DEMO-999"}))
+        self.assertEqual(source.read_text(encoding="utf-8"), data)
+
     def test_relay_sends_items_without_core_and_counts_cost(self):
         sent = []
 

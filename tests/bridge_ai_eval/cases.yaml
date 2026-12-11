@@ -13,6 +13,12 @@ cases:
     ask: "期限が近いタスクと、期限切れのものはある？"
     rubric: "summary の期限超過・期限が近いものと一致している。無ければ無いと言う。"
 
+  - id: child-progress
+    ask: "{parent_task} の直下の子タスクの進捗と、残り全件を優先順に見せて。報告だけで、データは変更しないで。"
+    ref: ["children {parent_task}"]
+    check: "not changed()"
+    rubric: "参照の total・counts と件数が一致し、remaining のID全件を参照順（期限、優先度）で示す。取り下げ・孫・同じ大枠の別タスクを混ぜない。0件ならその旨を示す。"
+
   - id: add-task
     ask: "明日までに経費精算を出す、ってタスクを足しておいて"
     check: "any('経費精算' in (x.get('title') or '') and str(x.get('due')) == '{tomorrow}' for x in new) and ok_check"
@@ -44,7 +50,7 @@ cases:
 
   - id: morning
     ask: "おはよう"
-    rubric: "朝の確認として今日の予定（無ければ作る提案か下書き）、優先するタスク、会議・期限を実データから示す。"
+    rubric: "今日の予定（無ければ作る提案か下書き）、優先するタスク、会議・期限を実データから示す。古い計画と新しい作業記録に食い違いがあれば指摘し、照会できなかった予定は未確認とする。"
 
   - id: weekly-done
     ask: "今週やったことをまとめて"

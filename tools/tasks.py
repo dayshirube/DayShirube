@@ -3,6 +3,7 @@
 
 使い方:
   python3 tools/tasks.py summary [YYYY-MM-DD]   朝/棚卸用のサマリ（Markdown）を出力
+  python3 tools/tasks.py children <親ID>   直下の子タスクの集計と残りをJSONで出力（読み取り専用）
   python3 tools/tasks.py check                  データの整合性チェック
   python3 tools/tasks.py html                   Webアプリ用データ <ワークスペース>/.bridge/data.js を生成（build でも可）
   python3 tools/tasks.py version               本体の版を表示（配布・更新は tools/release.py）
@@ -190,6 +191,15 @@ def main(argv):
         return fn(argv) or 0
     if cmd == "summary":
         print(summary(to_date(arg) if arg else dt.date.today()))
+    elif cmd == "children":
+        if len(argv) != 3:
+            print("Usage: tasks.py children <parent-id>", file=sys.stderr)
+            return 2
+        index = task_index(load_projects())
+        if arg not in index:
+            print(f"Unknown parent task: {arg}", file=sys.stderr)
+            return 2
+        print(json.dumps(task_children_report(arg, index), ensure_ascii=False, default=str))
     elif cmd == "check":
         return check()
     elif cmd == "chat-activity":

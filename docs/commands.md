@@ -199,6 +199,7 @@ Windows のブラウザで `http://localhost:8765/` を開きます（ブック�
 ```bash
 python3 tools/tasks.py summary              # 今日のサマリ（期限・空き時間・放置気味）
 python3 tools/tasks.py summary 2026-11-13   # 指定日のサマリ
+python3 tools/tasks.py children PROJ-1     # 直下の子の状態別件数と残り（期限・優先度順、取り下げ除外、JSON）
 python3 tools/tasks.py check                # データの書式チェック
 python3 tools/tasks.py notify test          # OS のテスト通知を1件送る。Windows・WSL・Linux デスクトップ・Mac アプリ版では DayShirube 名義で届く
 python3 tools/tasks.py capacity             # 負荷（期限までの見積合計と空き時間）

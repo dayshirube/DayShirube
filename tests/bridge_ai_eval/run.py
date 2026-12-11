@@ -97,8 +97,10 @@ def pick(ws: Path) -> dict:
     tasks = all_tasks(ws)
     todo = [t for t in tasks.values() if t.get("status") == "todo" and not t.get("parent") and not t.get("inbox")]
     t = todo[-1] if todo else next(iter(tasks.values()))
+    parent = next((task["parent"] for task in tasks.values()
+                   if task.get("parent") in tasks and task.get("status") not in ("done", "dropped")), t["id"])
     people = (yaml.safe_load((ws / "data" / "people.yaml").read_text(encoding="utf-8")) or {}).get("people") or [{"name": "田中さん"}]
-    return {"task": t["id"], "task_title": t.get("title"), "project": t["_project"], "person": people[0].get("name"),
+    return {"task": t["id"], "task_title": t.get("title"), "project": t["_project"], "person": people[0].get("name"), "parent_task": parent,
             "today": today.isoformat(), "tomorrow": (today + dt.timedelta(days=1)).isoformat(),
             "next_fri": (today + dt.timedelta(days=(4 - today.weekday()) % 7 or 7)).isoformat()}
 
@@ -508,9 +510,9 @@ def one(runner: str, case: dict, base: Path, root: Path, key: str) -> dict:
     v = pick(ws)
     asks = [fill(x, v) for x in (case["ask"] if isinstance(case["ask"], list) else [case["ask"]])]
     ask = "\n→ ".join(asks)
-    summary = "\n\n".join(subprocess.run([sys.executable, str(APP / "tools" / "tasks.py"), c], capture_output=True, text=True, cwd=ws,
+    summary = "\n\n".join(subprocess.run([sys.executable, str(APP / "tools" / "tasks.py"), *fill(ref, v).split()], capture_output=True, text=True, cwd=ws,
                                           env={"BRIDGE_HOME": str(ws), "PATH": "/usr/bin:/bin", "HOME": str(Path.home())}).stdout
-                           for c in case.get("ref") or ["summary"])
+                           for ref in case.get("ref") or ["summary"])
     before = all_tasks(ws)
     t0 = time.time()
     try:
