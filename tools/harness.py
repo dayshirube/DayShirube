@@ -334,13 +334,16 @@ class ChatGuard:
                         pass
         return out
 
-    def brief(self) -> str:
+    def brief(self, *, chat_job: str | None = None) -> str:
         """会話の始めに渡す今日の状況（Claude の SessionStart フックと同じ中身）。"""
         if "brief" not in self.h["on_start"]:
             return ""
+        env = {**os.environ, "BRIDGE_HOME": str(self.ws)}
+        if chat_job:
+            env["DAYSHIRUBE_CHAT_JOB"] = chat_job
         try:
             r = subprocess.run([sys.executable, str(APP / "tools" / "hooks" / "session_brief.py")], capture_output=True, text=True,
-                               cwd=self.ws, env={**os.environ, "BRIDGE_HOME": str(self.ws)}, timeout=60)
+                               cwd=self.ws, env=env, timeout=60)
             return (json.loads(r.stdout).get("hookSpecificOutput") or {}).get("additionalContext") or ""
         except Exception:
             return ""
