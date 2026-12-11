@@ -28,7 +28,7 @@ const launchChromium = require('./browser-launch.cjs');
       const query = new URL(req.url()).searchParams;
       return route.fulfill({ json: query.has('session') ? { history: [
         { role: 'user', text: '資料を作って' },
-        { role: 'assistant', text: `どちらで作りますか。\n\n\`\`\`text\n${manifest}\n\`\`\`\n\n${manifest}\n\n\`\`\`choices\n形式を選んでください\n- Markdown で作る\n- スライドで作る\n\`\`\`` },
+        { role: 'assistant', text: `候補を絞りました。\n\n\`\`\`text\n${manifest}\n\`\`\`\n\n**どちらを選びますか？**\n\n- Markdown で作る\n- スライドで作る\n\n${manifest}` },
       ] } : {
         sessions: [{ id: sid, cwd: '/tmp', agent: 'codex', title: '選択肢' }],
         agents: [{ id: 'codex', label: 'Codex', ok: true, models: [['', '既定']], modes: [['auto', 'おまかせ']] }],
@@ -39,7 +39,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.goto(origin + '/#/chat');
     const choice = page.getByRole('button', { name: 'スライドで作る' });
     await choice.waitFor();
-    await page.getByText('形式を選んでください').waitFor();
+    await page.getByText('どちらを選びますか？').waitFor();
     assert.equal(await page.locator('.chat-md p').filter({ hasText: 'private-diff.txt' }).count(), 0);
     assert.equal(await page.locator('.chat-md pre code').textContent(), manifest + '\n');
     assert.equal(await page.locator('.chat-md pre code.language-choices').count(), 0);
@@ -51,6 +51,23 @@ const launchChromium = require('./browser-launch.cjs');
     const worktreeReply = await page.evaluate(() => chatReplyHtml('変更を確認しました。\n検証済み・自動コミット可\n', '/tmp', true));
     assert.match(worktreeReply, /変更を確認しました。/);
     assert.doesNotMatch(worktreeReply, /自動コミット/);
+    const counts = await page.evaluate(() => {
+      const plain = 'What would you like to do next?\n\n1. Open the report\n2. Finish';
+      const fenced = '```choices\nChoose a format\n- Markdown\n- Slides\n```';
+      const cases = [
+        [plain, true], [plain, false], [fenced, true], [fenced + '\n\n' + plain, true],
+        ['確認した項目\n\n- 設定\n- 画面', true],
+        ['どうしますか？\n\n- [ ] 手順1\n- [ ] 手順2', true],
+        [plain + '\n\n詳しくは本文へ。', true],
+        [plain.split('\n').map(line => '> ' + line).join('\n'), true],
+      ];
+      return cases.map(([text, complete]) => {
+        const root = document.createElement('template');
+        root.innerHTML = chatReplyHtml(text, '/tmp', complete);
+        return root.content.querySelectorAll('.chat-choice').length;
+      });
+    });
+    assert.deepEqual(counts, [2, 0, 2, 2, 0, 0, 0, 0]);
     await choice.click();
     await page.waitForTimeout(500);
     assert.ok(sent.some(b => b.message === 'スライドで作る'), JSON.stringify(sent));
