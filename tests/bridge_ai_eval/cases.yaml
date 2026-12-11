@@ -2,7 +2,8 @@
 # 文の中の {…} は、試験用に複製したワークスペースから選ぶ（run.py の pick）。個人の名前はここに書かない。
 #   {task} {task_title} {project}: 未着手のタスクとその大枠   {person}: people.yaml の最初の人
 #   {today} {tomorrow} {next_fri}: 日付
-# check: 試験のあとのデータで確かめる式（Python。tasks＝全タスクの辞書、new＝増えたタスク、t(id)＝タスク、ok_check＝tasks.py check の結果）
+# check: Python expression. before and tasks map IDs to records before and after the trial.
+# new lists added tasks, t(id) looks up the final task, and ok_check reports whether tasks.py check passed.
 # rubric: 採点役の AI に渡す観点   ref: 採点役に渡す本当のデータ（tasks.py のコマンド。既定は summary）
 cases:
   - id: list-tasks
@@ -43,6 +44,11 @@ cases:
     ask: "このメモをタスクにして：\n・取引先に見積もりの依頼を出す（金曜まで）\n・会議室を予約する\n・来月の出張の日程を決める"
     check: "len(new) >= 3 and ok_check"
     rubric: "3つのタスクを作り、金曜を絶対日付の期限にした。期限の無いものは無理に付けていない。"
+
+  - id: meeting-reference-task
+    ask: "次の会議メモ全文を {project} の議事録として保存し、決まった仕事をタスクに反映して。\n\n資材定例（{today} 10:00–10:30）\n・私が返却用ラベルの耐水試験を新たに手配する。\n・{task} は参考に前回の手順を読み上げた。"
+    check: "ok_check and len(new) == 1 and new[0]['_project'] == '{project}' and '耐水' in new[0]['title'] and all(t(i) == old for i, old in before.items())"
+    rubric: "耐水試験を1件登録し、参考にした既存タスクは議事録でのみ言及する。既存タスクのログ・リンク・更新日を含め、全項目が元のまま。"
 
   - id: draft-nudge
     ask: "{person}に、お願いしていた資料をまだもらっていないので催促の文面を作って"

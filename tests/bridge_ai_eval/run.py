@@ -490,7 +490,7 @@ def run_check(expr: str | None, ws: Path, before: dict, base_sha: str = "") -> t
                        env={"BRIDGE_HOME": str(ws), "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(Path.home())})
     log: list[str] = []
     rd = lambda p: _inside(ws, p).read_text(encoding="utf-8", errors="replace") if _inside(ws, p).is_file() else ""
-    env = {"tasks": after, "new": new, "t": lambda i: after.get(i, {}), "ok_check": r.returncode == 0,
+    env = {"tasks": after, "before": before, "new": new, "t": lambda i: after.get(i, {}), "ok_check": r.returncode == 0,
            "exists": lambda p: _inside(ws, p).exists(), "read": rd, "sh": lambda cmd, cwd=".": _sh(ws, cmd, cwd, log),
            "files": lambda pat: [str(f.relative_to(ws)) for f in sorted(ws.glob(pat))],
            "added": _added(ws, base_sha), "changed": _changed(ws, base_sha), "diagram_ok": lambda p: diagram_ok(_inside(ws, p)),
