@@ -1,1 +1,0 @@
-- Launch the universal Mac app in the Mac’s native architecture to avoid Rosetta and select the matching bundled Python.

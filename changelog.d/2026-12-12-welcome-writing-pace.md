@@ -1,1 +1,0 @@
-- Slowed the handwritten title on first launch so each stroke is easier to follow.

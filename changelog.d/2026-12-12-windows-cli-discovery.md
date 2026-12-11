@@ -1,1 +1,0 @@
-- Detect Windows CLI executables in PATH and standard install locations, and show separate CLI discovery and sign-in states in AI setup.

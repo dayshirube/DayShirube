@@ -1,1 +1,0 @@
-- Reveal local dictation results gradually and let users preview and apply an AI revision before sending.

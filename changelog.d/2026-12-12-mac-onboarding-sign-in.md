@@ -1,1 +1,0 @@
-- Added macOS sign-in launch and simplified the AI setup drawer around checking, signing in, and continuing.

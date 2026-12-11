@@ -5,6 +5,28 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.9.0（2026-12-09）
+- Detect Windows CLI executables in PATH and standard install locations, and show separate CLI discovery and sign-in states in AI setup.
+- Slowed the handwritten title on first launch so each stroke is easier to follow.
+- Refreshed the setup welcome with a handwritten DayShirube title and a progress bar, and fixed appearance selection so one click updates the theme and selected state together.
+- AI 秘書の引き継ぎで、記録にある次の一手と AI の追加提案を分けるようにした。
+- Streamlined AI setup with an in-drawer Continue button and an explicit Windows sign-in launcher that checks for completion.
+- AI 秘書の会議メモ処理を架空データで検証し、下書きを正式な保存先に置くと同じ会議の議事録が2ファイル残る条件を確認した。
+- Added macOS sign-in launch and simplified the AI setup drawer around checking, signing in, and continuing.
+- Added a standalone animated first-launch welcome, with a Start setup button and Enter shortcut that lead to the display preferences step.
+- Show a live waveform and elapsed time above the chat draft while recording, and keep the draft clear of recording instructions.
+- Improve local chat dictation with project names and preferred spellings, model warm-up at microphone start, and faster transcription of short passages.
+- Retry repeated local dictation results with the full audio window and an empty prompt.
+- dev Gateway の秘書応答を架空のタスク・日誌で定期評価し、集計と最新ログの照合結果を日時付きで保存するコマンドを追加した。
+- AI 秘書の予定確認・会議準備・方針相談で最新の記録を照合し、子タスクの内訳と残りを読み取り専用の `tasks.py children` で確認できるようにした。
+- ふりかえりの集中作業と大枠ごとの時間に、時間割の枠の外で AI と作業した時間（深夜・土日・時間割なしの日）を足すようにした
+- Preserve the default workspace when opening a different workspace on Mac, and check for a port conflict before setting up a new workspace.
+- Launch the universal Mac app in the Mac’s native architecture to avoid Rosetta and select the matching bundled Python.
+- 詳細（カテゴリの詳細・資料など中央に出る画面）を開く動きが止まったままになっても、少し待つと画面の中央に出るようにしました（Mac アプリを長く開いていると、右下に半分はみ出して止まることがありました）。
+- Reveal local dictation results gradually and let users preview and apply an AI revision before sending.
+- 画面のデータ（data.js）を書き終えてから差し替えるようにし、書き換え中に開いた画面が壊れたデータを読まないようにした
+- Codex のチャットにもモデルの「おまかせ」を追加した（すぐ済む用件は Terra、それ以外は Sol。profile.yaml の agents.codex.auto で変えられる）。
+- With several chat panes, the framed row in the conversation list now matches the framed (selected) pane instead of the other one
+- おまかせのモデルで、軽い用件も Sonnet・medium で動くようにした（low では質が下がったため）。
 - Show timetables in the weekly calendar and let users add and move work blocks across dates.
 - メモ帳の保管庫で日本語の名前を使えるようにし、保存画面の説明を短くした。
 - Today: scrolling over the sticky timeline panel now passes on to the page once the panel reaches its top or bottom, so the page can be scrolled back up.

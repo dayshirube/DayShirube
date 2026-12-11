@@ -1,1 +1,0 @@
-- Added a standalone animated first-launch welcome, with a Start setup button and Enter shortcut that lead to the display preferences step.
