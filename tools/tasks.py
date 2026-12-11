@@ -335,16 +335,25 @@ def main(argv):
             print(ex); return 1
         print(f"取り込み: data/memos/{r['id']}.md（{r['meta'].get('context', {}).get('title')} {r['meta'].get('context', {}).get('date')} {r['meta'].get('context', {}).get('time', '')}）")
         backup(f"メモ: {r['id']} を取り込み")
-    elif cmd == "minutes":  # minutes <メモid> [整理した Markdown のファイル]。ファイルなしなら置き場所だけ表示
+    elif cmd == "minutes":
+        source = argv[3:]
         if not arg:
-            print("使い方: minutes <メモid> [整理済みの .md]"); return 1
-        if len(argv) > 3:
-            d = publish_minutes(arg, Path(argv[3]).read_text(encoding="utf-8"))
-            print(f"議事録: {d}")
-            refresh_outputs()
-            backup(f"議事録: {d.name}")
-        else:
+            print("使い方: minutes <メモid> [整理済みの .md | --text <Markdown本文>]")
+            return 1
+        if not source:
             print(minutes_dest(arg))
+            return 0
+        if source[0] == "--text":
+            if len(source) != 2 or not source[1].strip():
+                print("--text の後に議事録の本文を1つの引数で渡してください。")
+                return 1
+            organized = source[1]
+        else:
+            organized = Path(source[0]).read_text(encoding="utf-8")
+        dest = publish_minutes(arg, organized)
+        print(f"議事録: {dest}")
+        refresh_outputs()
+        backup(f"議事録: {dest.name}")
     elif cmd == "doc":  # doc shot <資料> [--out] [--width] [--scale]: 資料を PNG に（tools/doc_shot.py）| doc slides <資料.md> [--out]: スライドの素材（tools/doc_slides.py）| doc cites <資料>: 出典を開いて確かめる（tools/doc_cites.py）
         if argv[2:3] == ["cites"]:
             import doc_cites

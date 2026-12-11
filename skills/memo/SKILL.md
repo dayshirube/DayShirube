@@ -45,7 +45,8 @@ context:               # 書いた時間帯（画面が時間割・固定会議�
    - 関係しそうな大枠・タスクを `python3 tools/tasks.py summary` と `data/projects/` から特定する。
 3. **議事録を作業フォルダの `minutes/` に書き出す**（メモ帳は受け口。整理した議事録は大枠の作業フォルダに置く）。
    - 置き場所は `python3 tools/tasks.py minutes <メモid>` で確認できる: `<大枠の作業フォルダ>/minutes/YYYY-MM-DD_会議名.md`。大枠は profile の会議の `project` → 時間割の枠のタスクから決まる。作業フォルダが無ければ `personal/minutes/`。違う大枠の会議なら、profile の会議に `project:` を足してから実行する。
-   - 整理した本文をスクラッチに書き、`python3 tools/tasks.py minutes <メモid> <ファイル>` で書き出す。末尾に「## 原文」（メモの本文）と、元のメモ・要約リンクの行が自動で付き、メモは `status: organized`・`minutes: <パス>` になる（メモの本文はそのまま）。
+   - 議事録は `python3 tools/tasks.py minutes <メモid> --text '<整理したMarkdown本文>'` で保存する。本文は見出しと改行を含む1つの引数で渡す。このコマンドが正式版を作るので、先に保存先へ Write しない。既に下書きファイルがある場合は、`minutes/` の外にある下書き（例 `drafts/meeting-<メモid>.md`）を `python3 tools/tasks.py minutes <メモid> <下書きファイル>` に渡す。
+   - 成功時に表示されたパスが正本。メモが `status: organized` になり、`minutes` がその正本を指すことを確かめる。コマンドが元メモへの参照と「## 原文」を付けるので、渡す本文は整理した部分だけにする。
    - メモから読み取れないことは書かない（推測で埋めない。分からない点は「確認したいこと」に）。空の節は省く。
 
    ```markdown

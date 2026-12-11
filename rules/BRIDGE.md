@@ -20,6 +20,8 @@ Claude Code の認証が必要なときは、「設定 → AI」の Claude Code 
 
 PC のチャットで使う AI 別の許可は、設定の［AI → チャットの既定値と同時実行数 → 許可］で選べる。会話内の盾で選び直すと、その会話で優先する。
 
+高精度音声入力で聞き取りやすくしたい単語の登録を頼まれたら、本人の指定した表記をワークスペースの `data/profile.yaml` の `preferences.voice_words` リストに足す。
+
 PC の Codex チャットでは、承認後に OpenAI 公式フォームを開いて発行先を確認できる。発行へ進む場合やフォームが開けない場合は OpenAI Platform の公式 API キー画面を案内する。署名・公証などで実行環境を変える必要がある場合は、作業フォルダ・タスク・確認済みの範囲・残った操作を短い引き継ぎ文にまとめる。
 
 「設定 → AI」の［新しい会話の許可］で、選択肢の説明が長いときはマウスを重ねるか矢印キーで選択肢に移ると末尾まで読める。タッチ画面や動きを減らす設定では説明が折り返される。
@@ -70,6 +72,8 @@ DayShirube AI の招待試用で同意が必要な場合は、「設定 → プ�
 「割り勘」のグループは機能ID `travel-split` に保存する。あとから「旅のしおり」を追加しても、旅の一覧の「割り勘グループ」で同じグループを開く。旅行の予算にある支出への転記は不要。
 
 Mac で Terminal を出さずに通常起動するには、Finder の「アプリケーション」から `DayShirube.app` を開く。ソース版の `DayShirube.command` と旧 `Bridge.command` は Terminal で開く。
+
+Mac で一時的に別のワークスペースを開くには、起動時に `--workspace` または `BRIDGE_HOME` で指定する。次回から使うワークスペースを変えるときは、使いたい本体から `tools/setup.py <既存のワークスペース> --link` を実行する。
 
 Windows 11 x64 では `DayShirube-Setup.exe` でインストールするか、単体用 ZIP をすべて展開して `DayShirube.exe` で開く。ブラウザで使う場合は `DayShirube.cmd`。ワークスペースはインストール先の外に置き、更新やアンインストール時に保持する。WSL で使う場合のショートカット起動と、画像変換・PDF 読み取りに使う部品の準備は本体の `docs/commands.md`。保管庫は Mac のキーチェーンか Windows ユーザーの DPAPI で暗号化する。別 PC の保管庫には、その PC で使う秘密を登録する。
 
@@ -325,7 +329,7 @@ PC・スマホから表示データを読み直す `GET /api/data` には `X-Foc
 - **秘密（🔒名前）**: メモ・議事録の `🔒name` や `🔒『日本語の名前』` は、トークン・パスワードなどの参照。値は `data/secrets.private.yaml`（本人専用）にあり、**Claude は読まない・探さない・`/api/secrets` を呼ばない**（フックで止まる）。値を聞かない・推測しない。議事録・タスクに写すときは参照をそのまま書く。会話に生の秘密が貼られたら、ファイル・タスク・議事録に書かず、「画面のメモ帳の『🔒 秘密を入れる』で保管庫へ」と案内する。`data/` を `grep -r` で探すときは `--exclude='*.private.yaml'` を付ける。
 
 
-- メモ帳: 画面で書いたメモ（`data/memos/`）は本人の記録。会議中のメモ（`context.kind: meeting`）は、/review の棚卸で（または頼まれたら）`/memo` の手順で決定事項・ToDo に整理した議事録にし、**大枠の作業フォルダの `minutes/YYYY-MM-DD_会議名.md`**（`tasks.py minutes <メモid> <整理.md>`。作業フォルダが無ければワークスペースの `minutes/`）に書き出して、タスクに反映する。メモ帳は受け口で、原文は消さない。会議と大枠の結びつきは profile の会議の `project`。`tasks.py memos` で未整理の一覧。ふつうのメモ（会議・Copilot 以外）は、メモ帳を「タスクの入口」として扱う: 画面の「AI でタスクにする」か /review の棚卸で、`/memo` の「ふつうのメモ → タスク」の手順で振り分けた表を見せて確かめてから反映し、`tasks.py memo-tasks <メモid> [タスクID ...]` でメモを整理済みにして作ったタスクを残す。 会議の AI の要約（Teams の Copilot・Google Meet の Gemini など。出どころは自動で見分けて `source: copilot / gemini / ai`）は、画面の「議事録」タブの「議事録を取り込む」か、会話に貼られたら `tasks.py recap` でメモにして、同じく `/memo` で整理する（要約に出る人名の書き方は `people.yaml` の `aliases`）。
+- メモ帳: 画面で書いたメモ（`data/memos/`）は本人の記録。会議中のメモ（`context.kind: meeting`）は、/review の棚卸で（または頼まれたら）`/memo` の手順で決定事項・ToDo に整理した議事録にし、**大枠の作業フォルダの `minutes/YYYY-MM-DD_会議名.md`**（`tasks.py minutes <メモid> --text '<整理した本文>'` が正式版を作る。作業フォルダが無ければワークスペースの `minutes/`）に書き出して、タスクに反映する。メモ帳は受け口で、原文は消さない。会議と大枠の結びつきは profile の会議の `project`。`tasks.py memos` で未整理の一覧。ふつうのメモ（会議・Copilot 以外）は、メモ帳を「タスクの入口」として扱う: 画面の「AI でタスクにする」か /review の棚卸で、`/memo` の「ふつうのメモ → タスク」の手順で振り分けた表を見せて確かめてから反映し、`tasks.py memo-tasks <メモid> [タスクID ...]` でメモを整理済みにして作ったタスクを残す。 会議の AI の要約（Teams の Copilot・Google Meet の Gemini など。出どころは自動で見分けて `source: copilot / gemini / ai`）は、画面の「議事録」タブの「議事録を取り込む」か、会話に貼られたら `tasks.py recap` でメモにして、同じく `/memo` で整理する（要約に出る人名の書き方は `people.yaml` の `aliases`）。
 
 # 3. ③ 窓（Web アプリ）
 

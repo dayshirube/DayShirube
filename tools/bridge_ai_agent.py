@@ -103,7 +103,7 @@ TASKS_DENY = {"serve", "setup", "pcsync", "offsite", "release", "pack", "ext", "
 READ_DENY_DIRS = {".git", ".bridge", "node_modules", "__pycache__"}
 # データを変えない tasks.py のサブコマンド（確認モードでも聞かずに動かす）
 TASKS_READ = {"summary", "children", "check", "chat-activity", "drift", "retro", "capacity", "report", "habits", "search", "where", "scan",
-              "sync", "html", "versions", "recap", "memos", "next-id", "version", "minutes", "help", "-h", "--help"}
+              "sync", "html", "versions", "recap", "memos", "next-id", "version", "help", "-h", "--help"}
 
 
 def emit(*events: dict) -> None:
@@ -281,7 +281,12 @@ class Box:
             raise ValueError("args にサブコマンドを書いてください（例: summary）")
         if argv[0] in TASKS_DENY or (argv[0] == "gcal" and argv[1:2] not in ([], ["preview"])):
             raise PermissionError(f"tasks.py {argv[0]} はここでは使えません（本人が画面かターミナルで行う）")
-        if argv[0] not in TASKS_READ and argv[:2] not in (["doc", "cites"], ["doc", "difference"]) and not (argv[0] == "gcal" or "--help" in argv or "-h" in argv):
+        if argv[0] == "minutes":
+            confirm = len(argv) > 2
+        else:
+            confirm = (argv[0] not in TASKS_READ and argv[:2] not in (["doc", "cites"], ["doc", "difference"])
+                       and not (argv[0] == "gcal" or "--help" in argv or "-h" in argv))
+        if confirm:
             self._confirm("DayShirube のコマンド", "tasks.py " + " ".join(argv[:2]))
         env = {**os.environ, "BRIDGE_HOME": str(self.ws)}
         r = subprocess.run([sys.executable, str(HERE / "tasks.py"), *argv], capture_output=True, text=True, cwd=self.ws, env=env, timeout=180)
