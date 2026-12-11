@@ -207,10 +207,14 @@ def build_app() -> Path:
         "folders": [{"path": f["path"], "project": f.get("project"), "role": f.get("role") or "作業", "name": f.get("name") or Path(f["path"]).name} for f in load_folders()],
     }
     import json
+    import threading
     GEN.mkdir(parents=True, exist_ok=True)
     out = GEN / "data.js"
-    out.write_text("// 自動生成ファイル（python3 tools/tasks.py html）。手で編集しない\nwindow.TASK_DATA = "
+    # Write to a temporary file and swap it in, so the server never serves a half-written data.js
+    tmp = out.with_name(f".data.js.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text("// 自動生成ファイル（python3 tools/tasks.py html）。手で編集しない\nwindow.TASK_DATA = "
                    + json.dumps(payload, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    os.replace(tmp, out)
     _write_offline_index()
     return out
 
