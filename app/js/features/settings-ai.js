@@ -34,17 +34,21 @@ function aiBridgeCard(a, row) {
   const ok = (b, t) => `<span class="badge ${b ? "st-done" : "st-waiting"}">${b ? I.check : I.alert}${esc(t)}</span>`;
   const sw = `<label class="set-switch"><input type="checkbox" data-set-bridge-ai ${a.bridge_ai ? "checked" : ""} ${SETTINGS.saving ? "disabled" : ""} aria-label="${tr("DayShirube AI を使う")}"><span class="set-switch-ui" aria-hidden="true"></span></label>`;
   const ready = a.bridge_ai && a.key_saved && a.codex_api_login;
-  const rows = a.bridge_ai ? [
-    [tr("OpenAI の API キー"), a.key_saved ? `${ok(true, tr("保管済み"))} <small class="sub">${esc(a.key_name || "")}</small>` : `${ok(false, tr("未登録"))} <small class="sub">${tr("メモ帳に貼ると保管されます")}</small>`],
+  const keyStatus = a.key_saved
+    ? `${ok(true, tr("保管済み"))} <small class="sub">${esc(a.key_name || "")}</small>`
+    : `${ok(false, tr("未登録"))} <small class="sub">${tr("メモ帳に貼ると保管されます")}</small>`;
+  const keyPage = '<a class="btn sm" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI Platform</a>';
+  const localRows = a.bridge_ai ? [
     [tr("作業用のログイン"), a.codex_api_login ? ok(true, tr("ログイン済み")) : `${ok(false, tr("未ログイン"))} <small class="sub">${tr("キーを保管したあと")} <code>python3 tools/codex_api.py login</code></small>`],
     [tr("今月の代金（目安）"), `<b>$${(a.month_cost ?? 0).toFixed(a.month_cost >= 10 ? 0 : 3)}</b> <a class="btn sm" href="#/claude" data-set-open-usage>${tr("使用量")}</a>`],
     [tr("このPCの予算目安"), settingsQuota(a)],
   ] : [];
+  const rows = [[tr("OpenAI の API キー"), `${keyStatus} ${keyPage}`], ...localRows];
   return settingsIntCard({ id: "bridge-ai", icon: aiConnIcon("bridge-ai"), name: "DayShirube AI", desc: tr(row?.how || "振り分けて安く済ませる（従量課金）"),
     on: ready, warn: a.bridge_ai && !ready, status: !a.bridge_ai ? tr("使わない") : ready ? tr("使える") : tr("未設定"),
     actions: `${a.bridge_ai ? aiDetailBtn("codex-api") : ""}${sw}`,
     body: `<p class="sub ai-note">${tr("依頼やタスク・予定を OpenAI に送ります（最大30日保存されることがあります）。")} <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">${tr("詳しく")}</a></p>
-      ${rows.length ? `<dl class="setup-dl ai-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>` : ""}` });
+      <dl class="setup-dl ai-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>` });
 }
 
 // 既定のアカウントと、追加した接続（契約ごと）を行で並べる
