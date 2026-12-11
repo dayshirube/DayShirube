@@ -1,1 +1,0 @@
-- Keep keyboard focus on the selected option when reopening a menu immediately after dismissing it.

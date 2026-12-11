@@ -5,6 +5,8 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.9.2（2026-12-11）
+- dev Gateway の秘書応答を架空のタスク・日誌で定期評価し、集計と最新ログの照合結果を日時付きで保存するコマンドを追加した。
+- Keep keyboard focus on the selected option when reopening a menu immediately after dismissing it.
 - Improve local chat dictation with project names and preferred spellings, model warm-up at microphone start, and faster transcription of short passages.
 - Retry repeated local dictation results with the full audio window and an empty prompt.
 - AI 秘書の予定確認・会議準備・方針相談で最新の記録を照合し、子タスクの内訳と残りを読み取り専用の `tasks.py children` で確認できるようにした。
