@@ -25,9 +25,14 @@
   python3 tools/tasks.py report [YYYY-MM-DD]    次の会議で報告すること（報告先ごとの文面）を表示
   python3 tools/tasks.py worklog <ID> --log "やったこと" [--next "次の一手"] [--resume "再開メモ"]
                                                作業の記録（log に [作業] …・次の一手・再開メモ・最終更新）。どのフォルダからでも
-  python3 tools/tasks.py folder-tasks [パス]    そのフォルダ（既定: 今のフォルダ）の大枠の、終わっていないタスクを表示
+  python3 tools/tasks.py folder-tasks [パス] [--brief]    そのフォルダ（既定: 今のフォルダ）の大枠の、終わっていないタスクを表示
   python3 tools/tasks.py where                  ワークスペース（データ）と本体の場所を表示
   python3 tools/tasks.py retro [YYYY-MM-DD]     その週のふりかえり（時間の使い方・見積と実績・週報の下書き）
+  python3 tools/tasks.py health [日数]              計画の健康状態（計画がある日・前夜に作った・期限超過の割合・計画どおり率。既定は直近14営業日）
+  python3 tools/tasks.py quick-review [日付]        1分の棚卸: 時間割のタスクと案（apply ID=done|carry … [--note "ひとこと"] で記録し、翌営業日の下書きを作る）
+  python3 tools/tasks.py event import <JSON|-> [--dry]  予定のスクショから読んだ単発の予定（[{date,time:"HH:MM-HH:MM",title,project?}]）を schedule_exceptions に追加（重複・固定会議は除く。event list [日付] でその日の会議）
+  python3 tools/tasks.py overdue                    期限を過ぎたタスクと新しい日付の案（apply ID=today|tomorrow|friday|monday|nudge|none|done|dropped|keep|YYYY-MM-DD[:target|:promise] … か apply --all で反映）
+  python3 tools/tasks.py plan draft [日付] [--dry]  ルールで時間割を下書きする（既定は翌営業日。確定・仮・画面で直した計画は上書きしない）
   python3 tools/tasks.py recur                  定常タスク（data/recurring.yaml）のうち、時期が来たものをタスクにする
   python3 tools/tasks.py versions               ランチャーのアプリのバージョンを取り直して表示（画面は1日以上たつと自動で取り直す）
   python3 tools/tasks.py new-folder <パス> <大枠id> "<名前>"   新しい作業フォルダに入口5点（README/CHANGELOG/CLAUDE/AGENTS/STATUS）を作り、folders.yaml に登録
@@ -266,6 +271,16 @@ def main(argv):
         print(f"自動の書き出し（preferences.gcal_push）: {'オン（serve が今日・明日の時間割を書き出す）' if on else 'オフ'}")
         for a in google_calendar.write_status(GEN):
             print(f"アカウント {a['index']}: " + (a["error"] or ("書き込めます" if a["writable"] else "読み取りだけ（" + google_calendar.NEED_WRITE + "）")))
+    elif cmd == "health":  # health [日数]: plan health (parts/33_plan_health.py)
+        return plan_health_cli(argv[2:])
+    elif cmd == "overdue":  # overdue [apply ID=choice[:target|:promise] ... | apply --all]: overdue triage (parts/32_overdue.py)
+        return overdue_cli(argv[2:])
+    elif cmd == "quick-review":  # quick-review [日付] / apply ID=done|carry ... [--note] [--date]: one-minute review (parts/35_quick_review.py)
+        return quick_review_cli(argv[2:])
+    elif cmd == "event":  # event import <json|-> [--dry] / event list [日付]: one-off events from a screenshot (parts/34_events.py)
+        return event_cli(argv[2:])
+    elif cmd == "plan":  # plan draft [日付] [--dry]: 計画の自動下書き（tools/plan_draft.py・parts/31_plan_draft.py）
+        return plan_draft_cli(argv[2:])
     elif cmd == "offsite":  # offsite [run|maybe]: 外へのバックアップ（tools/offsite.py）
         import offsite
         sub = arg or "status"
@@ -291,32 +306,9 @@ def main(argv):
         return worklog_cli(argv[2:])
     elif cmd == "place-log":  # place-log <フォルダ> --log …: 登録していない場所の作業を場所ごとのメモに（parts/29_places.py）
         return place_log_cli(argv[2:])
-    elif cmd == "folder-tasks":  # folder-tasks [パス]: 作業フォルダから、その大枠のタスクを引く
-        here = Path(arg or ".").resolve()
-        hits = [f for f in work_folders() if here == Path(f["path"]).resolve() or Path(f["path"]).resolve() in here.parents]
-        hits.sort(key=lambda f: -len(str(Path(f["path"]).resolve())))  # いちばん近い（深い）登録フォルダ
-        if not hits:
-            print(f"{here} は登録された作業フォルダではありません（data/folders.yaml）"); return 1
-        pid = hits[0].get("project")
-        projects = load_projects()
-        p = next((x for x in projects if x.get("id") == pid), None)
-        if not p:
-            print(f"大枠 {pid} が見つかりません"); return 1
-        print(f"# {p.get('name')}（{pid}）の終わっていないタスク")
-        if guidance := worklog_guidance():
-            print(guidance)
-        for t in p.get("tasks") or []:
-            if t.get("status") in ("done", "dropped"):
-                continue
-            due = f" 期限 {t['due']}" if t.get("due") else ""
-            print(f"- {t['id']} [{STATUS_JA.get(t.get('status'), t.get('status'))}] {t.get('title')}{due}")
-            if t.get("next_action"):
-                print(f"    次の一手: {t['next_action']}")
-            if t.get("status") == "waiting" and t.get("waiting_for"):
-                print(f"    待ち: {t['waiting_for']}")
-            if t.get("resume_note") and t.get("status") in ("doing", "waiting"):
-                note = [x for x in str(t["resume_note"]).strip().splitlines() if x.strip()][:4]
-                print("    再開メモ: " + "\n      ".join(note))
+    elif cmd == "folder-tasks":
+        args = [value for value in argv[2:] if value != "--brief"]
+        return folder_tasks(args[0] if args else ".", brief="--brief" in argv[2:])
     elif cmd == "scan":
         print(scan(int(arg) if arg else 7))
     elif cmd == "sync":

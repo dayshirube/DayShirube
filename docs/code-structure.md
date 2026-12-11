@@ -103,6 +103,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `web_fetch.py` | 右パネルの Web: ページを1つ取り、埋め込めるか（X-Frame-Options・CSP）と本文を返す（`/api/web`）。PC の内側のアドレスへは取りに行かず、内側への転送も断る。この PC の画面からだけ |
 | `remote.py` | スマホから外で開くための入口（端末の登録と鍵・スマホの画面と API だけを serve に通す）。serve とは別のプロセス |
 | `webpush.py` | スマホへの通知（Web Push）。予約（パックの窓口 `notify.at`）を時刻に送る。中身の無いプッシュと VAPID（P-256 の ES256 を標準の Python で計算）。受け取りは `app/sw.js`、登録・試しは入口の `/api/push/*` |
+| `apppush.py` | スマホアプリ（iOS）への通知。アプリが作った鍵で文面を暗号化し（`chacha20poly1305.py`。RFC 8439 を標準の Python で）、DayShirube Cloud の `/push/send` に PC 用の鍵で送る（Cloud が APNs に渡す。Cloud にも Apple にも文面は読めない）。登録は `webpush.py` と同じ `push_subs.json`（`kind: apns`）。Cloud につないでいない PC からは送らない |
 | `cloud_link.py` | PC から DayShirube Cloud の入口に WebSocket でつなぎっぱなしにする（コードでの結びつけ・PC 用の鍵の保管・つなぎ直し）。受け渡しは `relay_link.py` の部品を使う |
 | `relay_link.py` | PC から外向きにつなぐ最小限の WebSocket と、届いた依頼を `remote.py` に渡す受け渡し・つなぎ直し（`cloud_link.py`・`slack_link.py` が使う。Azure Relay でつなぐ方法は外した） |
 | `bots.py` `slack_link.py` | AI bot（定義・いつ動くか・読むだけの実行・受信箱・案の承認）と、その Slack の出入り口（Socket Mode。`docs/bots.md`） |
