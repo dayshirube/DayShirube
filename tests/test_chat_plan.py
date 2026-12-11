@@ -37,7 +37,7 @@ class ChatPlanTest(unittest.TestCase):
         self.assertEqual(cp.merge(LEAN, None, resumed=True), LEAN)
 
     def test_auto_model_follows_depth(self):
-        self.assertEqual(cp.model_for({"depth": "light"}), ("sonnet", "low"))
+        self.assertEqual(cp.model_for({"depth": "light"}), ("sonnet", "medium"))
         self.assertEqual(cp.model_for({"depth": "deep"}), ("opus", "high"))
         self.assertEqual(cp.model_for(None), ("sonnet", "medium"))
 

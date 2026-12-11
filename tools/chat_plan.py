@@ -8,7 +8,8 @@ also answers two more questions:
 - tools: "standard" (files, commands, search, web) or "parallel" (adds Agent and Workflow)
 - connectors: "off" (no MCP connectors) or "on" (mail, calendar, Slack, Drive, ...)
 - depth: "light" / "standard" / "deep". Used only when the chat model is "auto" (おまかせ):
-  light = Sonnet at low effort, standard = Sonnet, deep = Opus at high effort.
+  light and standard = Sonnet at medium effort (low effort scored clearly lower in testing),
+  deep = Opus at high effort.
 
 A conversation never loses tools or connectors, or goes to a lighter model, once it had them: the tool list is the start of the
 prompt cache, so trimming mid-conversation would rewrite the whole cache. Turning them on later is
@@ -51,7 +52,7 @@ DEPTH_Q = {"type": "choice", "name": "depth", "choices": [
 QUESTIONS = [TOOLS_Q, CONNECTORS_Q, DEPTH_Q]
 RANK = {"tools": ("standard", "parallel"), "connectors": ("off", "on"), "depth": ("light", "standard", "deep")}
 FULL = {"tools": "parallel", "connectors": "on", "depth": "standard"}
-DEPTH_MODEL = {"light": ("sonnet", "low"), "standard": ("sonnet", "medium"), "deep": ("opus", "high")}
+DEPTH_MODEL = {"light": ("sonnet", "medium"), "standard": ("sonnet", "medium"), "deep": ("opus", "high")}
 
 
 def model_for(plan: dict | None) -> tuple[str, str]:
