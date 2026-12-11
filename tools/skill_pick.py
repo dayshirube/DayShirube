@@ -67,32 +67,50 @@ def enabled(prof: dict) -> bool:
     return prof.get("bridge_ai") is not False and bool((prof.get("preferences") or {}).get("skill_pick"))
 
 
-def _cloud_answer(conf: dict, inp: str, choices: list[dict]) -> tuple[dict, float]:
-    """Cloud の skill_pick の応答を Decisions API の1問分の形にそろえる。"""
+def _cloud_answer(conf: dict, inp: str, choices: list[dict], plan: bool = False) -> tuple[dict, float]:
+    """Cloud の skill_pick の応答を Decisions API の形にそろえる。plan: chat_plan also answers the setup questions
+    (tools/chat_plan.py); an entrance without it falls back to skill_pick, and the setup answers stay empty."""
+    import chat_plan
     import cloud_link
     import time
     t0 = time.monotonic()
     for c in choices:
         c["description"] = c["description"][:512]
-    r = cloud_link.ask_ai(conf, "skill_pick", inp[:32000], choices=choices, timeout=TIMEOUT + 2)
+    r = None
+    if plan:
+        try:
+            r = cloud_link.ask_ai(conf, "chat_plan", inp[:32000], choices=choices, timeout=TIMEOUT + 2)
+        except cloud_link.Unsupported:
+            r = None
+    if r is None:
+        r = cloud_link.ask_ai(conf, "skill_pick", inp[:32000], choices=choices, timeout=TIMEOUT + 2)
+    extra = [{"type": "choice", "choice": r.get(k)} for k in chat_plan.RANK] if plan else []
     return {"answers": [{"type": "choice", "choice": r.get("choice"), "confidence": r.get("confidence"),
-                         "probabilities": r.get("probabilities") or []}]}, round(time.monotonic() - t0, 2)
+                         "probabilities": r.get("probabilities") or []}, *extra]}, round(time.monotonic() - t0, 2)
 
 
-def pick(ws: Path, message: str, skills: list[dict], context: str = "", cloud: dict | None = None) -> dict:
-    """{"skills": [{name, probability}], "cost", "sec"}。合うものが無ければ空。"""
+def pick(ws: Path, message: str, skills: list[dict], context: str = "", cloud: dict | None = None,
+         extra: list[dict] | None = None) -> dict:
+    """{"skills": [{name, probability}], "cost", "sec", "extra"}。合うものが無ければ空。
+    extra: the same call also answers these Decisions API questions (personal key only); "extra" holds their answers."""
     import decide
+    inp = (f"直前のやり取り:\n{context}\n\n" if context else "") + f"今回の依頼:\n{message[:2000]}"
     if not skills:
-        return {"skills": [], "cost": 0, "sec": 0}
+        if not extra:
+            return {"skills": [], "cost": 0, "sec": 0}
+        if cloud:   # chat_plan needs a skill question; ask with only the "none" choice
+            skills = [{"name": NONE + "_", "description": "-"}]
+        d, sec = decide.call(inp, extra, decide._key(ws), timeout=TIMEOUT)
+        return {"skills": [], "cost": decide._record(ws, "chat_plan", d, sec), "sec": sec, "extra": d.get("answers") or []}
     choices = [{"value": s["name"], "description": s["description"]} for s in skills][:250]
     choices.append({"value": NONE, "description": "どのスキルも合わない（雑談・短い質問・スキルの無い作業）"})
-    inp = (f"直前のやり取り:\n{context}\n\n" if context else "") + f"今回の依頼:\n{message[:2000]}"
     if cloud:
-        d, sec = _cloud_answer(cloud, inp, choices)
+        d, sec = _cloud_answer(cloud, inp, choices, plan=bool(extra))
         cost = 0   # 代金は入口の試用枠・利用枠に数えられる
     else:
         d, sec = decide.call(inp, [{"type": "choice", "name": "skill", "choices": choices,
-                                    "instructions": "この依頼を進めるときに、最初に読むべき手順書（スキル）を1つ選ぶ。説明に書かれた使う場面に合うものだけ。合うものが無ければ「なし」"}],
+                                    "instructions": "この依頼を進めるときに、最初に読むべき手順書（スキル）を1つ選ぶ。説明に書かれた使う場面に合うものだけ。合うものが無ければ「なし」"},
+                                   *(extra or [])],
                              decide._key(ws), timeout=TIMEOUT)
         cost = decide._record(ws, "skill_pick", d, sec)
     a = (d.get("answers") or [{}])[0]
@@ -109,7 +127,8 @@ def pick(ws: Path, message: str, skills: list[dict], context: str = "", cloud: d
         if (not out and p < MIN_FIRST) or (out and p < MIN_PROB) or len(out) >= MAX_PICK:
             break
         out.append({"name": name, "probability": round(p, 2)})
-    return {"skills": out, "cost": cost, "sec": sec}
+    out = [x for x in out if x["name"] != NONE + "_"]
+    return {"skills": out, "cost": cost, "sec": sec, "extra": (d.get("answers") or [])[1:]}
 
 
 def hint(picked: list[dict]) -> str:
@@ -133,29 +152,42 @@ def record(ws: Path, cwd: Path, message: str, res: dict, agent: str) -> None:
 
 def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja") -> tuple[str, dict | None]:
     """(システムの指示に足す文, チャットに出すイベント)。使わないとき・失敗したときは ("", None か知らせ)。"""
+    text, ev, _ = for_claude(ws, prof, cwd, message, agent, language=language, plan=False)
+    return text, ev
+
+
+def for_claude(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja",
+               plan: bool = True) -> tuple[str, dict | None, dict | None]:
+    """for_chat plus the lean Claude Code setup (tools/chat_plan.py) from the same call: (text, event, plan or None).
+    The setup needs the personal OpenAI key (the Cloud skill_pick answers only the skill question)."""
+    import chat_plan
     import cloud_link
     import skill_seed
 
     if not enabled(prof) or skill_seed.trivial(message):
-        return "", None
+        return "", None, None
     cloud = cloud_link.load(ws)
+    extra = [chat_plan.TOOLS_Q, chat_plan.CONNECTORS_Q] if plan else None
     # 候補: DayShirube AI は自分が読めるスキル、Claude・Codex はその場所（cwd）で使えるスキル。Cloud でも同じ
     skills = cloud_skills(ws) if agent == "bridge-ai" and cloud else available(ws, cwd)
-    if not skills:
-        return "", None
+    if not skills and not extra:
+        return "", None, None
     en = language == "en"
+    picked = None
     try:
-        res = pick(ws, message, skills, cloud=cloud)
+        res = pick(ws, message, skills, cloud=cloud, extra=extra)
     except Exception:   # キーが無い・つながらない・遅い: チャットは止めない
         got = []
         text = "Automatic selection was unavailable. The chat will continue." if en else "自動選択ができなかったため、チャットを続けます"
     else:
-        record(ws, cwd, message, res, agent)
+        picked = chat_plan.read_answers(res.get("extra") or []) if extra else None
+        if skills:
+            record(ws, cwd, message, res, agent)
         got = res["skills"]
         if not got:
-            return "", None
+            return "", None, picked
         fmt, sep = ("/{name} ({probability:.2f})", ", ") if en else ("/{name}（{probability:.2f}）", "、")
         text = sep.join(fmt.format(**skill) for skill in got)
     source = "DayShirube Cloud" if cloud else ("Personal OpenAI API key" if en else "個人の OpenAI API キー")
     name = f"Skill selection ({source})" if en else f"スキルの選択（{source}）"
-    return hint(got), {"k": "skill_pick", "name": name, "text": text}
+    return hint(got), {"k": "skill_pick", "name": name, "text": text}, picked

@@ -1020,11 +1020,14 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             effort = effort or defaults["effort"] or None
         speed = service_tier if service_tier in ("default", "fast") else defaults.get("speed")
         language = load_ui()["language"]
-        skill_hint, skill_ev = "", None
+        skill_hint, skill_ev, picked = "", None, None
         if handoff_from is None and mode != "reply":   # bot の結果を受けたターンは返事だけを作る
             try:
                 import skill_pick
-                skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language)
+                if claude_like:
+                    skill_hint, skill_ev, picked = skill_pick.for_claude(ROOT, prof, cwd, message, agent, language=language)
+                else:
+                    skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language)
             except Exception:
                 pass
         system = "\n\n".join(filter(None, (skill_hint, skill_grow.guidance(prof)))) if mode != "reply" else ""
@@ -1038,6 +1041,10 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if chat_provider(agent) in ("claude", "codex"):   # 追加した接続も、元の AI の「上限に達したとき」の設定に従う
             options["auto_handoff"] = mode != "reply" and chat_quota.handoff_choice(prof, chat_provider(agent)) != "off"
         if claude_like:
+            import chat_plan
+            # Lean setup (tools/chat_plan.py): never trims a running conversation, so the prompt cache survives
+            options["plan"] = chat_plan.merge(chat_plan.saved(ROOT, resume), picked, bool(resume)) if mode != "reply" else None
+            options["plan_how"] = "decisions" if picked else "kept"
             options["skill_notes"] = mode != "reply" and skill_grow.enabled(prof)
             options["ask"] = ask and mode != "reply"
             if mode != "reply":
@@ -1076,8 +1083,10 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                        cwd: Path, title: str | None, images, *, thread: str | None, handoff_from: str | None,
                       seg: dict | None = None, through: int | None = None, language: str = "ja", effort: str | None = None,
                        extra_system: str = "", auto_handoff: bool = False, skill_notes: bool = False, ask: bool = False,
-                       replacement: str | None = None, agent: str = "claude", speed: str | None = None) -> str:
-    """画像は文章とまとめ、stream-json で標準入力から渡す。agent: 追加した Claude Code 接続なら、その設定フォルダで動かす。"""
+                       replacement: str | None = None, agent: str = "claude", speed: str | None = None,
+                       plan: dict | None = None, plan_how: str = "") -> str:
+    """画像は文章とまとめ、stream-json で標準入力から渡す。agent: 追加した Claude Code 接続なら、その設定フォルダで動かす。
+    plan: the lean setup from tools/chat_plan.py (None keeps every tool and connector)."""
     import json, subprocess, threading, time, uuid
     exe = _claude_bin()
     if not exe:
@@ -1097,12 +1106,15 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     # ask: 許可が要る操作は、画面の承認カード（chat_approve.py）で本人に聞く
     user_denies = ask and mode not in ("reply", "auto-deny") and _claude_user_denies_prompts()
     stream_in = ask or bool(imgs)
+    import chat_plan
+    plan_deny, plan_args = chat_plan.claude_args(plan) if plan else ([], [])
+    plan_hint = chat_plan.hint(plan, language) if plan else ""
     argv = [exe, "-p", *(["--input-format", "stream-json"] if stream_in else [message]), "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--append-system-prompt", "\n\n".join(filter(None, (_chat_system(language), CHAT_CHOICES, ws_hint, _chat_activity_hint(mode),
                                                                _claude_approval_hint(mode, ask, user_denies),
                                                                worklog_guidance() if mode != "reply" else "",
-                                                               place_guidance(cwd) if mode != "reply" else "", extra_system))),
-            "--disallowedTools", "AskUserQuestion", *mode_args, *ws_args]
+                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint))),
+            "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *plan_args, *mode_args, *ws_args]
     launch_settings = {}
     if mode == "auto-deny":
         launch_settings["permissions"] = {"denyInsteadOfPrompting": True}
@@ -1182,6 +1194,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             pid = subs.owner(j)
             if t == "system" and j.get("subtype") == "init":
                 _chat_bind_session(job, j.get("session_id"), model)
+                if plan:
+                    chat_plan.remember(ROOT, job["native"], plan)
+                    chat_plan.record(ROOT, job["native"], cwd, plan, plan_how)
                 job["activity_model"] = j.get("model") or model
                 _billing_save(j.get("apiKeySource"), agent)
                 emit({"k": "init", "session": job["session"], "agent": agent, "native": job["native"], "model": j.get("model")})

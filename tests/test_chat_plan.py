@@ -1,0 +1,82 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+
+import chat_plan as cp  # noqa: E402
+import skill_pick as sp  # noqa: E402
+
+LEAN = {"tools": "standard", "connectors": "off"}
+
+
+class ChatPlanTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_lean_plan_drops_heavy_tools_and_connectors(self):
+        self.assertEqual(cp.claude_args(LEAN), (["Agent", "Workflow"], ["--strict-mcp-config"]))
+        self.assertEqual(cp.claude_args(cp.FULL), ([], []))
+        self.assertIn("Agent", cp.hint(LEAN))
+        self.assertEqual(cp.hint(cp.FULL), "")
+
+    def test_running_conversation_is_never_trimmed(self):
+        self.assertEqual(cp.merge(None, LEAN, resumed=False), LEAN)          # new conversation: use the pick
+        self.assertEqual(cp.merge(None, None, resumed=False), cp.FULL)       # no pick: keep everything
+        self.assertEqual(cp.merge(None, LEAN, resumed=True), cp.FULL)        # older conversation without a plan
+        self.assertEqual(cp.merge(cp.FULL, LEAN, resumed=True), cp.FULL)     # never trim mid-conversation
+        self.assertEqual(cp.merge(LEAN, {"tools": "standard", "connectors": "on"}, resumed=True),
+                         {"tools": "standard", "connectors": "on"})          # turning on later is allowed
+        self.assertEqual(cp.merge(LEAN, None, resumed=True), LEAN)
+
+    def test_remember_and_saved(self):
+        cp.remember(self.ws, "s1", LEAN)
+        self.assertEqual(cp.saved(self.ws, "s1"), LEAN)
+        self.assertIsNone(cp.saved(self.ws, "other"))
+        self.assertIsNone(cp.saved(self.ws, None))
+
+    def test_read_answers_rejects_unknown_values(self):
+        ok = [{"type": "choice", "choice": "standard"}, {"type": "choice", "choice": "off"}]
+        self.assertEqual(cp.read_answers(ok), LEAN)
+        self.assertIsNone(cp.read_answers([{"type": "choice", "choice": "standard"}, {"type": "choice", "choice": None}]))
+        self.assertIsNone(cp.read_answers([]))
+
+    def test_cloud_chat_plan_and_fallback(self):
+        import cloud_link
+        skills = [{"name": "morning", "description": "朝の計画"}]
+        on = {"preferences": {"skill_pick": True}}
+
+        def ask(conf, op, inp, **kw):
+            if op == "chat_plan":
+                return {"choice": "morning", "probabilities": [{"value": "morning", "probability": 0.9}],
+                        "tools": "standard", "connectors": "off"}
+            return {"choice": "morning", "probabilities": [{"value": "morning", "probability": 0.9}]}
+
+        with mock.patch.object(cloud_link, "load", return_value={"url": "x", "token": "t"}), \
+                mock.patch.object(sp, "available", return_value=skills), \
+                mock.patch.object(cloud_link, "ask_ai", side_effect=ask):
+            _, ev, plan = sp.for_claude(self.ws, on, self.ws, "朝の計画を立てて", "claude")
+        self.assertEqual(plan, LEAN)
+        self.assertIn("morning", ev["text"])
+
+        def old_entrance(conf, op, inp, **kw):
+            if op == "chat_plan":
+                raise cloud_link.Unsupported("no")
+            return ask(conf, op, inp, **kw)
+
+        with mock.patch.object(cloud_link, "load", return_value={"url": "x", "token": "t"}), \
+                mock.patch.object(sp, "available", return_value=skills), \
+                mock.patch.object(cloud_link, "ask_ai", side_effect=old_entrance):
+            _, ev, plan = sp.for_claude(self.ws, on, self.ws, "朝の計画を立てて", "claude")
+        self.assertIsNone(plan)   # keeps the full setup
+        self.assertIn("morning", ev["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()
