@@ -1,13 +1,16 @@
-/* Bridge — switch shell code blocks in chat between bash and PowerShell.
- * Plain JS (no build). Loaded after chat-preview.js, which calls cshMount for bash-like blocks.
+/* Bridge — switch shell code blocks in chat between bash, PowerShell and cmd.
+ * Plain JS (no build). Loaded after chat-preview.js, which calls cshMount for bash- and PowerShell-like blocks.
+ * The PowerShell → bash rules are in chat-shell-bash.js, bash ⇄ cmd in chat-shell-cmd.js.
  * Simple commands are rewritten locally by rules (cd, env vars, &&, rm/cp/mv/mkdir, quoted paths).
  * Anything the rules cannot cover safely (pipes, loops, $(...), heredocs) is not guessed:
  * the block offers to ask the AI instead. The chosen shell is remembered for later blocks. */
 "use strict";
 
 const CSH_LANGS = new Set(["bash", "sh", "zsh", "shell"]);
+const CSH_PS_LANGS = new Set(["powershell", "pwsh", "ps1", "ps"]);
 const CSH_PREF = "chat-shell";
-const cshPref = () => { try { return localStorage.getItem(CSH_PREF) === "ps" ? "ps" : "sh"; } catch { return "sh"; } };
+// The shell to show. Unset: each block stays in the shell it was written in.
+const cshPref = () => { try { return localStorage.getItem(CSH_PREF) || ""; } catch { return ""; } };
 
 // Split a line into tokens and operators, keeping each token's raw quoting. Returns null on syntax we do not handle.
 function cshLex(line) {
@@ -127,20 +130,39 @@ function cshToPowerShell(src) {
   return { ok: true, text: out.join("\n").replace(/^\n+|\n+$/g, "") };
 }
 
-// Called from cpvEnhance for bash-like blocks: builds the bar (bash | PowerShell, copy) above pre
-function cshMount(wrap, pre, lang, src) {
-  const conv = cshToPowerShell(src);
-  wrap.classList.add("csh"); wrap.dataset.cshSrc = src; wrap.dataset.cshLang = lang;
-  if (conv.ok) wrap.dataset.cshPs = conv.text;
-  pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar solo csh-bar"><div class="seg cpv-seg csh-seg" role="group" aria-label="${tr("シェル")}"><button type="button" data-csh="sh">${esc(lang)}</button><button type="button" data-csh="ps">PowerShell</button></div><span class="csh-note" hidden></span><span class="memo-spacer"></span><button type="button" class="cpv-btn" data-csh-ai hidden title="${tr("入力欄に頼む文を入れます")}">${tr("AI に書き直してもらう")}</button><button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コピー", { 0: I.copy })}</button></div>`);
-  cshShow(wrap, cshPref() === "ps" && conv.ok ? "ps" : "sh", cshPref() === "ps" && !conv.ok);
+// Called from cpvEnhance for shell blocks: builds the bar (bash | PowerShell | cmd, copy) above pre.
+// fam = the shell the block was written in. The other shells are converted through bash
+// (PowerShell ⇄ cmd = PowerShell → bash → cmd), so each rule set only has to know bash.
+const CSH_CMD_LANGS = new Set(["cmd", "bat", "batch"]);
+const CSH_NAMES = { sh: "bash", ps: "PowerShell", cmd: "cmd" };
+const cshFam = (lang) => CSH_LANGS.has(lang) ? "sh" : CSH_PS_LANGS.has(lang) ? "ps" : CSH_CMD_LANGS.has(lang) ? "cmd" : "";
+const cshIs = (lang) => !!cshFam(lang);
+function cshConvert(fam, src) {
+  const has = (f) => typeof f === "function";
+  const toSh = fam === "sh" ? { ok: true, text: src } : fam === "ps" ? (has(window.cshToBash) ? cshToBash(src) : { ok: false }) : (has(window.cmdToBash) ? cmdToBash(src) : { ok: false });
+  const from = (f) => toSh.ok && has(f) ? f(toSh.text) : { ok: false };
+  const alts = { sh: toSh, ps: fam === "ps" ? { ok: true, text: src } : from(window.cshToPowerShell), cmd: fam === "cmd" ? { ok: true, text: src } : from(window.cshToCmd) };
+  return Object.fromEntries(Object.entries(alts).filter(([k, v]) => k !== fam && v.ok).map(([k, v]) => [k, v.text]));
 }
-function cshShow(wrap, to, failed = false) {
+function cshMount(wrap, pre, lang, src) {
+  const fam = cshFam(lang);
+  wrap.classList.add("csh"); Object.assign(wrap.dataset, { cshSrc: src, cshLang: lang, cshFam: fam, cshAlt: JSON.stringify(cshConvert(fam, src)) });
+  const seg = Object.entries(CSH_NAMES).map(([k, n]) => `<button type="button" data-csh="${k}">${esc(k === fam && k !== "ps" ? lang : n)}</button>`).join("");
+  pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar solo csh-bar"><div class="seg cpv-seg csh-seg" role="group" aria-label="${tr("シェル")}">${seg}</div><span class="csh-note" hidden></span><span class="memo-spacer"></span><button type="button" class="cpv-btn" data-csh-ai hidden title="${tr("入力欄に頼む文を入れます")}">${tr("AI に書き直してもらう")}</button><button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コピー", { 0: I.copy })}</button></div>`);
+  cshApply(wrap, cshPref());
+}
+// Show the block in the wanted shell: the original, the converted text, or the original with "can't convert"
+function cshApply(wrap, want) {
+  const { cshFam: fam, cshSrc: src } = wrap.dataset;
+  const alt = JSON.parse(wrap.dataset.cshAlt || "{}")[want || fam];
+  want = want || fam;
+  const converted = want !== fam && alt != null, failed = want !== fam && alt == null;
+  const shown = converted ? want : fam, text = converted ? alt : src;
   const code = wrap.querySelector("pre code"), copy = wrap.querySelector(".csh-bar [data-copy]"), note = wrap.querySelector(".csh-note"), ai = wrap.querySelector("[data-csh-ai]");
-  const text = to === "ps" ? wrap.dataset.cshPs : wrap.dataset.cshSrc;
   code.textContent = text; copy.dataset.copy = text;
-  wrap.querySelectorAll("[data-csh]").forEach((b) => b.classList.toggle("on", b.dataset.csh === to));
-  note.hidden = !(to === "ps" || failed);
+  wrap.dataset.cshWant = want;
+  wrap.querySelectorAll("[data-csh]").forEach((b) => b.classList.toggle("on", b.dataset.csh === shown));
+  note.hidden = !(converted || failed);
   note.textContent = failed ? tr("自動では変換できません") : tr("自動変換（実行前に確認）");
   note.classList.toggle("warn", failed);
   ai.hidden = !failed;
@@ -149,7 +171,8 @@ async function cshAskAi(wrap) {
   const pane = wrap.closest(".chat-main[data-pane]"); if (!pane) return;
   const i = +pane.dataset.pane; chatActivate(i);
   const ta = chatTa(i); if (!ta) return;
-  const text = tr("次のコマンドを PowerShell で書き直して") + "\n\n```" + wrap.dataset.cshLang + "\n" + wrap.dataset.cshSrc + "\n```";
+  const want = wrap.dataset.cshWant, ask = tr("次のコマンドを {0} で書き直して", { 0: want === "cmd" ? tr("コマンドプロンプト（cmd）") : CSH_NAMES[want] });
+  const text = ask + "\n\n```" + wrap.dataset.cshLang + "\n" + wrap.dataset.cshSrc + "\n```";
   if (ta.value.trim() && !(await askOk(tr("入力欄の文を置き換えますか？")))) return;
   ta.value = text; ta.dispatchEvent(new Event("input", { bubbles: true })); ta.focus();
   toast(tr("入力欄に入れました。確かめて送ってください"));
@@ -158,10 +181,9 @@ document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element)) return;
   const b = e.target.closest(".csh [data-csh]");
   if (b) {
-    const to = b.dataset.csh;
-    try { localStorage.setItem(CSH_PREF, to); } catch {}
+    try { localStorage.setItem(CSH_PREF, b.dataset.csh); } catch {}
     // apply to every shell block on screen so the choice feels global
-    document.querySelectorAll(".chat-md .csh").forEach((w) => cshShow(w, to === "ps" && w.dataset.cshPs != null ? "ps" : "sh", to === "ps" && w.dataset.cshPs == null));
+    document.querySelectorAll(".chat-md .csh").forEach((w) => cshApply(w, b.dataset.csh));
     return;
   }
   const ai = e.target.closest(".csh [data-csh-ai]"); if (ai) cshAskAi(ai.closest(".csh"));
@@ -173,5 +195,6 @@ if (typeof UI_MESSAGES_EN === "object") Object.assign(UI_MESSAGES_EN, {
   "自動変換（実行前に確認）": "Auto-converted (check before running)",
   "AI に書き直してもらう": "Ask AI to rewrite",
   "入力欄に頼む文を入れます": "Puts a request in the message box",
-  "次のコマンドを PowerShell で書き直して": "Rewrite this command for PowerShell",
+  "次のコマンドを {0} で書き直して": "Rewrite this command for {0}",
+  "コマンドプロンプト（cmd）": "Command Prompt (cmd)",
 });
