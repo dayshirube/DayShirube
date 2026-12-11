@@ -89,6 +89,13 @@ def _preview(name: str, inp: dict) -> str:
 
 
 _PATH_ARGS = r"(?:[ \t]+(?:[\w./][\w./-]*))+"  # シェルの展開、リダイレクト、オプションを含まない引数
+_ENV_VALUE = r"""(?:[\w./,:@%+=-]*|'[^'\r\n]*'|"[^"`$\\!\r\n]*")"""
+_ENV_PREFIX = re.compile(
+    r"(?:/usr/bin/)?env[ \t]+(?:[A-Za-z_][A-Za-z0-9_]*="
+    + _ENV_VALUE
+    + r"[ \t]+)*(?=(?:pwd|ls|cat|git)(?:[ \t]|$))",
+    re.ASCII,
+)
 _BASH_SUMMARIES = (
     (r"pwd", "今作業しているフォルダを確認しようとしています。"),
     (r"ls(?:[ \t]+-[alh]{1,3})?(?:" + _PATH_ARGS + r")?", "フォルダの中にあるファイルやフォルダを一覧で確認しようとしています。"),
@@ -101,12 +108,14 @@ _BASH_SUMMARIES = (
 
 
 def _shell_summary(name: str, inp: dict) -> str | None:
-    # コマンド全文と照合し、先頭のプログラム名だけから全体の影響を判断しない。
+    # Match the full command. Skip only literal env assignments before an external command.
     if name != "Bash" or not isinstance(command := inp.get("command"), str):
         return None
     command = command.strip()
+    env_prefix = _ENV_PREFIX.match(command)
+    operation = command[env_prefix.end():] if env_prefix else command
     for pattern, summary in _BASH_SUMMARIES:
-        if re.fullmatch(pattern, command, re.ASCII):
+        if re.fullmatch(pattern, operation, re.ASCII):
             return summary
     if re.match(r"umask[ \t]+[0-7]{3,4}[ \t]*&&[ \t]*\S", command):
         return "新しいファイルを作るときのアクセス権を設定してから、別の操作を続けます。続く操作の影響は確認できません。"
