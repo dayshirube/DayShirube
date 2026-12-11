@@ -223,7 +223,7 @@ function startAiPlans() {
   if (!plans.length) return "<div data-start-plans></div>";
   const row = (p) => {
     const price = p.price == null ? `<small>${tr("料金未掲載")}</small>` : `${acctYen(p.price)}${p.price > 0 ? `<small>${tr(" / 月")}</small>` : ""}`;
-    const quota = Number.isSafeInteger(p.included_microusd) && p.included_microusd >= 0 ? tr("毎月のAI利用枠 {0} 分", { 0: allowanceUsd(p.included_microusd) }) : "";
+    const quota = Number.isSafeInteger(p.included_microusd) && p.included_microusd > 0 ? tr("毎月のAI利用枠") : "";
     const note = [quota, p.id === "set" ? tr("スマホからも使える") : ""].filter(Boolean).join(uiLanguage === "ja" ? " ＋ " : " + ") || tr((p.features || [])[0] || "");
     return `<li data-start-plan="${esc(p.id)}"><span class="start-plan-n">${esc(tr(p.name))}<small>${esc(note)}</small></span><b class="start-plan-p">${price}</b></li>`;
   };
