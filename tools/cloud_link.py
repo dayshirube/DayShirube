@@ -103,7 +103,7 @@ def ask_ai(conf: dict, operation: str, prompt: str, *, request_id: str | None = 
                 detail = {}
             reason = detail.get("error") if isinstance(detail, dict) else None
             if exc.code == 403 and reason == "trial_consent_required":
-                raise RuntimeError("無料試用にはデータ送信への同意が必要です。設定の「プランと利用状況」からご確認ください。") from None
+                raise RuntimeError("無料試用にはデータ送信への同意が必要です。設定の「プランと利用状況」（スマホは「設定 → マイページ → AI のデータ送信」）からご確認ください。") from None
             if exc.code == 429 and reason == "trial_expired":
                 raise RuntimeError("DayShirube AIの試用期間が終了しました。") from None
             if exc.code == 429 and reason == "quota_exceeded":

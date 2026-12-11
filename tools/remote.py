@@ -45,6 +45,8 @@ from urllib.parse import parse_qs, quote, urlparse
 COOKIE = "bridge_device"
 PAIR_TTL = 600          # コードの有効時間（秒）
 PAIR_TRIES = 5          # コードを間違えてよい回数（超えたらコードを捨てる）
+REVIEW_FILE = "review_pair.json"   # reusable code for app review (review_code)
+REVIEW_TRIES = 30       # wrong codes in total before the review code is dropped
 MAX_BODY = 1_000_000
 MAX_CHAT_BODY = 36_000_000   # 登録した端末のチャットだけ（画像は1回に5枚・1枚5MB まで。base64 で約4/3倍）
 MAX_FILE_BODY = 30 * 1024 * 1024   # 登録した端末のファイルの添付（/api/chat-file。tools/chat_files.py の MAX_BYTES と同じ）
@@ -64,16 +66,18 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/js/mobile/mobile.js", "/js/mobile/chat.js", "/js/mobile/chat-attach.js", "/js/mobile/chat-approve.js",
                        "/js/mobile/day.js", "/js/mobile/task.js", "/js/mobile/memo.js", "/js/mobile/doc.js", "/js/mobile/cache.js", "/js/mobile/nav.js", "/js/mobile/pack.js", "/js/mobile/settings.js",
-                       "/js/mobile/chat-media.js", "/js/mobile/update.js", "/vendor/marked.umd.js", "/vendor/purify.min.js",
+                       "/js/mobile/chat-media.js", "/js/mobile/update.js", "/js/mobile/share-inbox.js", "/vendor/marked.umd.js", "/vendor/purify.min.js",
                        "/md-table.css", "/js/features/md-table.js", "/md-blocks.css", "/js/features/md-blocks.js", "/memo-refs.css", "/memo-history.css", "/js/features/memo-host.js", "/js/features/memo-refs.js", "/js/features/memo-history.js", "/vendor/toastui-editor-all.min.js", "/vendor/toastui-editor.min.css",   # メモの見たままのエディタと表
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
                        "/vendor/mermaid.min.js", "/data.js", "/api/data", "/api/memos", "/api/memo", "/api/chat", "/api/docs", "/api/docs/search", "/api/health",
-                       "/api/ai-sessions/count"}   # AI管制塔の判断待ちの件数だけ（本文は返さない）
+                       "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
+                       "/js/mobile/overdue.js", "/api/overdue",   # 期限超過の振り分け（案を読むだけ。反映は _post_ok の /api/task triage）
+                       "/js/mobile/quick-review.js", "/quick-review.css", "/api/review-quick"}   # one-minute review: read the planned tasks (written by _post_ok /api/daily quick_review)
 STATIC = {p for p in ALLOW_GET if not p.startswith("/api/") and p != "/data.js"}   # ETag で覚えさせる画面の部品
 # PC の画面も許可した端末でも通さないもの（外から触ると危ない・外では意味がない）
 # 鍵なしで返す画面の部品（ホーム画面に置いたときの manifest と、通知を受け取る service worker。中身は誰に見えてもよいもの）
 PUBLIC_GET = {"/sw.js", "/manifest.webmanifest", "/brand/bridge-192.png", "/brand/bridge-180.png"}
-FULL_DENY = {"/api/notify-history", "/api/remote", "/api/account", "/api/secrets", "/api/launch", "/api/codex/test", "/api/terminal", "/api/web"}   # ターミナル（PC を丸ごと操作できる）と Web の取り寄せ（PC の内側のネットワークに触れうる）は外から使わせない
+FULL_DENY = {"/api/notify-history", "/api/remote", "/api/account", "/api/secrets", "/api/launch", "/api/codex/test", "/api/terminal", "/api/web", "/api/ics"}   # ターミナル（PC を丸ごと操作できる）と Web の取り寄せ（PC の内側のネットワークに触れうる）は外から使わせない
 FULL_DENY_POST = {"/api/launcher", "/api/pc", "/api/open-file", "/api/deps", "/api/apps", "/api/harness"}
 _LOCK = threading.Lock()
 
@@ -126,25 +130,49 @@ def norm_code(code: str) -> str:
 
 def pair(ws: Path, code: str, name: str) -> str:
     """コードが合えば端末を登録して鍵を返す。違えば ValueError。"""
-    f = _dir(ws) / "pair.json"
+    f, rf = _dir(ws) / "pair.json", _dir(ws) / REVIEW_FILE
     with _LOCK:
+        h = _h(norm_code(code))
         p = _load(f, None)
-        if not p or time.time() > p.get("expires", 0):
-            raise ValueError("コードが無いか、期限が切れています。PC で出し直してください")
-        if not hmac.compare_digest(p["hash"], _h(norm_code(code))):
+        live = bool(p) and time.time() <= p.get("expires", 0)
+        r = _load(rf, None)
+        if r and hmac.compare_digest(r.get("hash", ""), h):
+            pass   # the review code stays valid for the next reviewer's phone
+        elif live and hmac.compare_digest(p["hash"], h):
+            f.unlink(missing_ok=True)
+        else:
+            if r:   # wrong guesses also wear out the review code
+                r["tries"] = r.get("tries", 0) + 1
+                rf.unlink(missing_ok=True) if r["tries"] >= REVIEW_TRIES else _save(rf, r)
+            if not live:
+                if r:
+                    raise ValueError("コードが違います")
+                raise ValueError("コードが無いか、期限が切れています。PC で出し直してください")
             p["tries"] = p.get("tries", 0) + 1
             if p["tries"] >= PAIR_TRIES:
                 f.unlink(missing_ok=True)
                 raise ValueError("コードを何度も間違えたので、無効にしました。PC で出し直してください")
             _save(f, p)
             raise ValueError("コードが違います")
-        f.unlink(missing_ok=True)
         token = secrets.token_urlsafe(32)
         devs = _load(_dir(ws) / "devices.json", [])
         devs.append({"id": secrets.token_hex(4), "name": (name or "スマホ").strip()[:40], "hash": _h(token),
                      "created": dt.datetime.now().isoformat(timespec="seconds"), "last_seen": None})
         _save(_dir(ws) / "devices.json", devs)
     return token
+
+
+def review_code(ws: Path, on: bool = True) -> str | None:
+    """A reusable code for app review: any number of phones can register with it until it is turned off.
+    Only for a demo workspace with sample data (docs/commands.md). Wrong guesses still wear it out."""
+    rf = _dir(ws) / REVIEW_FILE
+    with _LOCK:
+        if not on:
+            rf.unlink(missing_ok=True)
+            return None
+        code = "".join(secrets.choice("0123456789") for _ in range(8))
+        _save(rf, {"hash": _h(code), "tries": 0, "created": dt.datetime.now().isoformat(timespec="seconds")})
+    return code
 
 
 def device_of(ws: Path, token: str | None) -> dict | None:
@@ -249,6 +277,17 @@ def _post_ok(path: str, body: dict) -> dict | None:
         return None
     if path == "/api/reload-now":   # 画面の上の「今すぐ切り替える」（新しい本体のコードで serve を起動し直すだけ。js/mobile/update.js）
         return {}
+    if path == "/api/daily":   # one-minute review only (done / carry per planned task; tools/quick_review.py checks the items)
+        import quick_review
+        if body.get("action") != "quick_review" or set(body) - {"action", "date", "items", "note"}:
+            return None
+        if body.get("date") is not None and not (isinstance(body["date"], str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", body["date"])):
+            return None
+        try:
+            items, note = quick_review.validate(body.get("items"), body.get("note") or "")
+        except (ValueError, TypeError):
+            return None
+        return {"action": "quick_review", "date": body.get("date"), "items": items, "note": note}
     if path == "/api/task":   # 大枠とタイトルだけの追加、次の一手・待っているものの書き換え
         if body.get("action") == "add":
             project, title = body.get("project"), body.get("title")
@@ -256,6 +295,17 @@ def _post_ok(path: str, body: dict) -> dict | None:
                     and isinstance(title, str) and 0 < len(title.strip()) <= 200:
                 return {"action": "add", "project": project, "title": title.strip()}
             return None
+        if body.get("action") == "triage":   # overdue triage: new dates / no date / done / dropped / nudge only (tools/overdue.py)
+            import overdue
+            if set(body) != {"action", "items"}:
+                return None
+            try:
+                items = overdue.validate(body.get("items"))
+            except (ValueError, TypeError):
+                return None
+            if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}", x["id"]) for x in items):
+                return None
+            return {"action": "triage", "items": items}
         f = body.get("fields")
         if body.get("action") == "update" and isinstance(body.get("id"), str) and isinstance(f, dict) and f \
                 and set(f) <= {"next_action", "waiting_for"} and all(isinstance(v, str) for v in f.values()):
@@ -327,30 +377,47 @@ main{max-width:360px;margin:0 auto}h1{font-size:20px}p{color:#777;font-size:14px
 input{width:100%;box-sizing:border-box;font-size:20px;padding:10px 12px;border:1px solid #ccc;border-radius:10px;margin:6px 0 14px}
 #code{letter-spacing:.3em;font-variant-numeric:tabular-nums}button{width:100%;font-size:16px;font-weight:600;padding:12px;border:0;border-radius:10px;background:#2a78d6;color:#fff}
 .err{color:#d03b3b}</style></head><body><main><h1>{title}</h1>
-<p>{instructions}</p><p>{cloud}</p>{message}
+<p>{instructions}</p>{message}
 <form method="post" action="pair"><label>{code_label}<input id="code" name="code" value="{code}" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="16" required autofocus></label>
 <label>{device_name}<input name="name" maxlength="40" placeholder="{example}"></label><button>{register}</button></form></main></body></html>"""
 
 PAIR_TEXT = {
     "ja": {
-        "title": "DayShirube に端末を登録",
-        "instructions": "PC の DayShirube で「設定 → スマホ」の「端末を追加」を押し、出た8桁の数字を入れてください（区切りは入れなくてよい）。",
-        "cloud": "ここはスマホを足すための画面です。PC をアカウントにつなぐときは、PC の「設定 → アカウント」のボタンからブラウザが開くので、番号を打ち込む必要はありません。",
-        "code_label": "コード",
+        "title": "スマホを登録",
+        "instructions": "PC の DayShirube で［設定 → スマホ → 端末を追加］を開き、表示されたコードを入力してください。",
+        "code_label": "コード（8桁）",
         "device_name": "この端末の名前",
         "example": "例: iPhone",
         "register": "登録",
     },
     "en": {
-        "title": "Register a device with DayShirube",
-        "instructions": "In DayShirube on your computer, open Settings > Mobile, press Add device, and enter the 8-digit code.",
-        "cloud": "This page is for adding a phone. To connect a computer to your account, use the button in Settings > Account on that computer; it opens the browser for you, so you don't need to type a number.",
-        "code_label": "Code",
+        "title": "Register your phone",
+        "instructions": "On your computer, go to Settings → Mobile → Add device in DayShirube and enter the code shown.",
+        "code_label": "8-digit code",
         "device_name": "Device name",
         "example": "Example: iPhone",
         "register": "Register",
     },
 }
+# Shown once right after a phone is registered, then moves on to the phone screen (m.html) by itself.
+# No script: a meta refresh moves on, so it also works where scripts are restricted.
+PAIRED_HTML = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="2;url=m.html"><title>{title}</title><style>
+body{font:16px/1.6 system-ui,-apple-system,"Hiragino Sans",sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f1;color:#0b0b0b;text-align:center}
+@media(prefers-color-scheme:dark){body{background:#0d0d0d;color:#f0efec}}
+main{padding:24px;animation:rise .5s ease-out both}h1{font-size:22px;margin:18px 0 4px}p{color:#777;font-size:14px;margin:0 0 20px}
+svg{width:96px;height:96px}.ring{fill:#2a9d5c;transform-origin:50% 50%;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
+.tick{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:draw .35s .35s ease-out forwards}
+a{display:inline-block;padding:10px 22px;border-radius:10px;background:#2a78d6;color:#fff;font-weight:600;text-decoration:none}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){main,.ring,.tick{animation:none}.tick{stroke-dashoffset:0}}
+</style></head><body><main><svg viewBox="0 0 96 96" aria-hidden="true"><circle class="ring" cx="48" cy="48" r="44"/><path class="tick" d="M28 50l13 13 27-28"/></svg>
+<h1>{title}</h1><p>{detail}</p><a href="m.html">{open}</a></main></body></html>"""
+PAIRED_TEXT = {
+    "ja": {"title": "登録できました", "detail": "このスマホから DayShirube を開けます", "open": "開く"},
+    "en": {"title": "You're all set", "detail": "This phone can now open DayShirube", "open": "Open"},
+}
+
 PAIR_ERRORS_EN = {
     "コードが無いか、期限が切れています。PC で出し直してください": "The code is missing or expired. Generate a new one on your computer.",
     "コードを何度も間違えたので、無効にしました。PC で出し直してください": "Too many incorrect attempts. Generate a new code on your computer.",
@@ -358,16 +425,29 @@ PAIR_ERRORS_EN = {
 }
 
 
-def pair_page(ws: Path, message: str = "", prefill: str = "") -> str:
-    from html import escape
-    import re
+def _pair_language(ws: Path) -> str:
     import yaml
 
     try:
         data = yaml.safe_load((ws / "data" / "ui.yaml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         data = {}
-    language = "en" if isinstance(data, dict) and data.get("language") == "en" else "ja"
+    return "en" if isinstance(data, dict) and data.get("language") == "en" else "ja"
+
+
+def paired_page(ws: Path) -> str:
+    import re
+
+    language = _pair_language(ws)
+    substitutions = {**PAIRED_TEXT[language], "lang": language}
+    return re.sub(r"\{([a-z_]+)\}", lambda match: substitutions[match[1]], PAIRED_HTML)
+
+
+def pair_page(ws: Path, message: str = "", prefill: str = "") -> str:
+    from html import escape
+    import re
+
+    language = _pair_language(ws)
     if language == "en":
         message = PAIR_ERRORS_EN.get(message, message)
     substitutions = {
@@ -527,7 +607,9 @@ def make_handler(ws: Path, serve_port: int):
             if u.path in ("/api/push/key", "/api/push/pending"):   # スマホへの通知（tools/webpush.py）
                 import webpush
                 if u.path == "/api/push/key":
-                    return self._json(200, {"key": webpush.public_key(ws), "on": webpush.subscribed(ws, dev["id"])})
+                    import apppush
+                    return self._json(200, {"key": webpush.public_key(ws), "on": webpush.subscribed(ws, dev["id"]),
+                                            "cloud": apppush._cloud(ws) is not None})   # the mobile app's notifications go through Cloud
                 return self._json(200, {"items": webpush.pending(ws, dev["id"])})
             if u.path == "/api/mobile-connection":
                 if u.query:
@@ -559,7 +641,7 @@ def make_handler(ws: Path, serve_port: int):
                 return self._json(403, {"error": "使えない問い合わせです"})
             if (u.path == "/api/docs" and set(parse_qs(u.query)) - {"rev", "fresh", "limit"}) or (u.path == "/api/docs/search" and set(parse_qs(u.query)) - {"meta"} != {"q"}):   # 資料の一覧・検索だけ
                 return self._json(403, {"error": "使えない問い合わせです"})
-            if u.path == "/api/ai-sessions/count" and u.query:   # 件数だけ。問い合わせは付けない
+            if u.path in ("/api/ai-sessions/count", "/api/overdue", "/api/review-quick") and u.query:   # 件数だけ。問い合わせは付けない
                 return self._json(403, {"error": "使えない問い合わせです"})
             if u.path == "/api/chat":   # 一覧・会話の続き・返事の途中経過だけ
                 q = parse_qs(u.query)
@@ -629,8 +711,8 @@ def make_handler(ws: Path, serve_port: int):
                     time.sleep(1)   # 総当たりを遅くする
                     return self._pair_page(str(ex), 400)
                 secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
-                return self._send(303, b"", "text/plain", {"Location": "m.html",
-                                  "Set-Cookie": device_cookie(token, secure)})
+                return self._send(200, paired_page(ws).encode(), "text/html; charset=utf-8",   # moves on to m.html by itself
+                                  {"Set-Cookie": device_cookie(token, secure), "Cache-Control": "no-store"})
             # 他サイトからの書き込みを防ぐ: 独自ヘッダ必須（クッキーは Lax なので、ほかのアプリのリンクから開いても送られる）
             if self.headers.get("X-Focus") != "1":
                 return self._json(403, {"error": "forbidden"})
@@ -664,6 +746,10 @@ def make_handler(ws: Path, serve_port: int):
                 body = None
             if not isinstance(body, dict):
                 return self._json(400, {"error": "JSON ではありません"})
+            if path == "/api/push/subscribe" and "apns" in body:   # the DayShirube mobile app (tools/apppush.py)
+                if not webpush.subscribe_app(ws, dev["id"], body):
+                    return self._json(400, {"error": "この通知の送り先には送れません"})
+                return self._json(200, {"ok": True})
             if path == "/api/push/subscribe":
                 if not webpush.subscribe(ws, dev["id"], body.get("endpoint")):
                     return self._json(400, {"error": "この通知の送り先には送れません"})
@@ -870,6 +956,8 @@ def main() -> int:
     s.add_argument("--serve-port", type=int, default=8765)
     s.add_argument("--host", default="127.0.0.1")
     sub.add_parser("pair")
+    rc = sub.add_parser("review-code", help="reusable code for app review (demo workspace only)")
+    rc.add_argument("--off", action="store_true")
     sub.add_parser("devices")
     r = sub.add_parser("revoke")
     r.add_argument("id")
@@ -880,6 +968,9 @@ def main() -> int:
     elif a.cmd == "pair":
         c = new_code(ws)
         print(f"コード: {c[:4]} {c[4:]}（8桁の数字。10分・{PAIR_TRIES}回まで）\nスマホで入口（m.html）を開いて入れてください")
+    elif a.cmd == "review-code":
+        c = review_code(ws, not a.off)
+        print(f"Review code: {c} (reusable until `review-code --off`)" if c else "Review code turned off")
     elif a.cmd == "devices":
         devs = _load(_dir(ws) / "devices.json", [])
         for d in devs:

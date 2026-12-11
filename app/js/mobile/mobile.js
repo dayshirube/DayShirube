@@ -86,7 +86,7 @@ function tasks() {
   return (D?.projects || []).flatMap((p, i) => (p.tasks || []).map((t) => ({ ...t, proj: p, pc: `var(--c${p.color || (i % 8) + 1})` })));
 }
 async function reload(quiet = false) {
-  try { D = (await api("/api/data")).data || D; mcache.set("data", D); if (!quiet) toast(tr("読み直しました")); }
+  try { D = (await api("/api/data")).data || D; mcache.set("data", D); M.freshD = true; if (!quiet) toast(tr("読み直しました")); }
   catch (e) { if (!quiet) toast(tr("読み直せませんでした: {0}", { 0: e.message }), { err: true }); }
   loadingD = false;
   render();
@@ -122,7 +122,8 @@ function viewToday() {
   if (!/朝の確認[:：]\s*済/.test(day?.meta || "") && cur < 13 * 60 && (work || day)) acts.push(`<button class="m-hero-btn" data-day-skill="morning">${IC.play}${tr("朝の確認")}</button>`);
   const wh = prof().work_hours || { start: "09:00", end: "17:30" }, dayEnd = Math.max(hm(wh.end), ...blocks.filter((b) => b.kind !== "rest").map((b) => b.e));
   const rAt = String(prof().preferences?.review_notify_at || ""), reviewAt = /^(1[2-9]|2[0-3]):[0-5]\d$/.test(rAt) ? hm(rAt) : hm(wh.end) - (+prof().preferences?.review_notify_minutes || 10);   // 終業前の棚卸の通知と同じ時刻から
-  if (work && !day?.review && cur >= Math.min(dayEnd - 30, reviewAt)) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
+  if (hasQuickReview(day)) acts.push(`<button type="button" class="m-hero-btn" data-quick-review="phone">${IC.check}${tr("1分の棚卸")}</button>`);
+  else if (work && !day?.review && cur >= Math.min(dayEnd - 30, reviewAt)) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
   let card;
   if (nowB) {
     const pct = Math.round(((cur - nowB.s) / Math.max(1, nowB.e - nowB.s)) * 100);
@@ -141,6 +142,9 @@ function viewToday() {
   const near = (t) => t.due && String(t.due).slice(0, 10) <= iso(new Date(now.getTime() + 7 * 864e5));
   const focus = open.filter((t) => t.status !== "waiting" && ((t.due && String(t.due).slice(0, 10) <= today) || planned.has(t.id) || (t.status === "doing" && (t.kind !== "long-term" || near(t))))).sort(byDue);
   const waiting = open.filter((t) => t.status === "waiting").sort(byDue);
+  // Only promised dates count as overdue (due_type: target is a self-set aim; tools/overdue.py)
+  const overdue = open.filter((t) => t.due && String(t.due).slice(0, 10) < today && t.due_type !== "target").length;
+  const triage = overdue ? `<button class="badge over m-overdue" data-overdue-open>${tr("期限超過 {count}件", { count: overdue })} · ${tr("振り分ける")}</button>` : "";
   const fold = (xs, k) => (M.todayMore === k ? xs : xs.slice(0, FOLD)).map((t) => taskRow(t, { compact: true })).join("")
     + (xs.length > FOLD && M.todayMore !== k ? `<button class="m-more" data-today-more="${k}">${tr("残り {count}件を表示", { count: xs.length - FOLD })}</button>` : "");
   const row = (b) => {
@@ -157,7 +161,7 @@ function viewToday() {
       ${acts.length ? `<div class="m-hero-acts">${acts.join("")}</div>` : ""}
       ${goals.length ? `<ul class="m-goals" aria-label="${tr("今日のゴール")}">${goals.map((g) => `<li>${IC.check}<span>${esc(g)}</span></li>`).join("")}</ul>` : ""}
     </section>
-    <section class="m-panel"><div class="m-panel-head">${tr("今日のフォーカス")}<small>${focus.length}${tr("件")}</small></div>${focus.length ? fold(focus, "focus") : `<div class="m-empty">${tr("今日やるべきタスクはありません")}</div>`}</section>
+    <section class="m-panel"><div class="m-panel-head">${tr("今日のフォーカス")}<small>${focus.length}${tr("件")}</small>${triage}</div>${focus.length ? fold(focus, "focus") : `<div class="m-empty">${tr("今日やるべきタスクはありません")}</div>`}</section>
     ${waiting.length ? `<section class="m-panel"><div class="m-panel-head">${tr("待ち")}<small>${waiting.length}${tr("件")}</small></div>${fold(waiting, "waiting")}</section>` : ""}
     ${blocks.length ? `<section class="m-panel"><div class="m-panel-head">${tr("時間割")}<small>${blocks.length}${tr("枠")}</small></div><div class="m-tl">${blocks.map(row).join("")}</div></section>` : ""}`;
 }
@@ -177,8 +181,19 @@ mScreenAi.addEventListener("click", () => {
   const skillNote = pack?.skills?.length ? tr("パックのスキル（{0}）とルールを見てから答えてください。", { 0: pack.skills.join("・") }) + "\n" : "";
   chatDraft(about + "\n" + skillNote);
 });
+// Morning (today's plan exists, morning check not done, before 13:00): open on Today once a day.
+function mMorningTab() {
+  if (M.morningSeen || !D || !M.freshD) return;   // decide on fresh data, not yesterday's cached copy
+  M.morningSeen = true;
+  const now = new Date(), day = D.daily?.[iso(now)];
+  if (!day?.blocks?.length || /朝の確認[:：]\s*済/.test(day.meta || "") || now.getHours() >= 13) return;
+  if (localStorage.getItem("m-morning-today") === iso(now)) return;
+  localStorage.setItem("m-morning-today", iso(now));
+  M.tab = "today";
+}
 function render() {
   setUiLanguage(D?.ui?.language);
+  mMorningTab();
   mLookApply();   // 着せ替えと差し色（look.js）
   const choices = mTabChoices();
   mSyncTabs(choices);

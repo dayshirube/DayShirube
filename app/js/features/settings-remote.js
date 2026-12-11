@@ -5,6 +5,24 @@
 
 const REMOTE = { data: null, loading: false, error: "", code: null, saving: false };
 
+// QR code for adding a phone: the phone's camera opens <Cloud URL>/pair?code=… with the code filled in.
+// The QR library (app/vendor/qrcode-generator.js) is loaded only when a code is shown.
+let REMOTE_QR_LIB = null;
+function remoteQrLoad() {
+  if (window.qrcode) return Promise.resolve();
+  REMOTE_QR_LIB ||= new Promise((res, rej) => {
+    const sc = document.createElement("script"); sc.src = "vendor/qrcode-generator.js";
+    sc.onload = res; sc.onerror = () => { REMOTE_QR_LIB = null; rej(new Error("qrcode-generator failed to load")); };
+    document.head.appendChild(sc);
+  });
+  return REMOTE_QR_LIB;
+}
+function remotePairQr(url) {
+  if (!window.qrcode) { remoteQrLoad().then(() => render(false), () => {}); return ""; }
+  const q = window.qrcode(0, "M"); q.addData(url); q.make();
+  return `<div class="remote-qr" role="img" aria-label="${tr("登録用の QR コード")}">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>`;
+}
+
 async function loadRemote(force = false) {
   if (REMOTE.loading || ((REMOTE.data || REMOTE.error) && !force)) return;
   REMOTE.loading = true;
@@ -34,8 +52,10 @@ function settingsRemote() {
         <button class="btn sm" data-copy-text="${esc(r.cloud_url)}">${tr("コピー")}</button></div>` : ""}`
     : `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("先にこの PC を DayShirube のアカウントにつなぎます")}</small></div><span class="memo-spacer"></span>
         <a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}${I.arrow}</a></div>`;
-  const code = REMOTE.code && r.pair_expires ? `<div class="remote-code">${pairCode(REMOTE.code)}
-      <small class="sub">${tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? `<b>${esc(r.cloud_url)}</b> を` : "入口を" })}</small></div>` : "";
+  const qrUrl = REMOTE.code && r.cloud_connected && r.cloud_url ? `${String(r.cloud_url).replace(/\/+$/, "")}/pair?code=${encodeURIComponent(REMOTE.code)}` : "";
+  const code = REMOTE.code && r.pair_expires ? `<div class="remote-pair">${qrUrl ? remotePairQr(qrUrl) : ""}<div class="remote-code">${pairCode(REMOTE.code)}
+      <small class="sub">${qrUrl ? tr("スマホのカメラで QR コードを読み取ってください。読めないときは {0} を開いて、この数字を入れます（10分・5回まで）", { 0: `<b>${esc(r.cloud_url)}</b>` })
+        : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? `<b>${esc(r.cloud_url)}</b> を` : "入口を" })}</small></div></div>` : "";
   const dev = (d) => `<div class="set-agent"><div><b>${esc(d.name)}</b><small class="sub">${tr("登録 {0}・最後 {1}", { 0: esc(when(d.created)), 1: esc(when(d.last_seen)) })}</small></div><span class="memo-spacer"></span>
       <label class="set-switch" title="${tr("PC の画面も許可")}"><small class="sub">${tr("PC の画面も許可")}</small><input type="checkbox" data-remote-full="${esc(d.id)}" data-name="${esc(d.name)}" ${d.full ? "checked" : ""} ${dis}><span class="set-switch-ui" aria-hidden="true"></span></label>
       <button class="btn sm" data-remote-revoke="${esc(d.id)}" data-name="${esc(d.name)}" ${dis}>${tr("無効にする")}</button></div>`;
