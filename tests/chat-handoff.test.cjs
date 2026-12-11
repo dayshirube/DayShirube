@@ -20,12 +20,14 @@ function fixture(overrides = {}) {
     CH, CHAT_IMGS: {}, CHAT_FILES: {}, VOICE: { on: false }, SERVED: true,
     location: { hostname: 'localhost' }, window: {}, setTimeout, clearTimeout,
     document: { addEventListener() {} }, route: () => 'chat', chatVisible: () => true, chatTa: () => null,
+    $: () => ({ dataset: {} }), chatSideDeferPaint: () => false,
     chatNavBadge() {}, render() {}, chatScroll() {}, chatSavePanes() {}, lastSet() {},
     paneOfMsgs: msgs => CH.panes.findIndex(p => p.msgs === msgs),
     chatSess: id => CH.list.find(x => x.id === id),
     ...overrides,
   });
   vm.runInContext(source('chat-handoff'), context);
+  vm.runInContext(source('chat-dictation'), context);
   return { CH, pane, context, run: code => vm.runInContext(code, context) };
 }
 
@@ -65,6 +67,7 @@ test('a rejected send returns the text, image and file to the original draft', a
   let sent;
   const { CH, pane, context, run } = fixture({
     chatTa: () => ({ value: '続き' }), chatLocked: () => false, curRun: () => null,
+    chatHistoryLoading: () => false, whisperOn: () => false,
     attachBusy: () => false, attachNote: () => '\n添付ファイルへの参照', chatTypeOn: () => false,
     chatAgentId: () => 'codex', chatAgent: () => ({ models: [] }), clIsClaude: () => false, chatStash() {}, loadChat() {},
     CHAT_EFFORT_LABEL: {},
