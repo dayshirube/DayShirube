@@ -23,11 +23,28 @@ function openDrawer(html, keep = false, opts = {}) {
   docSizeApply();
   if (keep) return;
   drawer.classList.add("open"); if (!drawer.classList.contains("dock")) backdrop.classList.add("open"); drawer.setAttribute("aria-hidden", "false");
+  drawerSettle();
   if (opts.focus === false) return;
   setTimeout(() => {
     if (!drawer.classList.contains("open")) return;
     (drawer.querySelector("[data-doc-close]") || $("#drawerClose")).focus({ preventScroll: true });
   }, 50);
+}
+// A long-running Mac app window (WKWebView) can stop advancing CSS transitions, leaving the
+// drawer frozen at its closed position (e.g. bottom-right, half off screen). If the opening
+// transform transition has not finished in time, drop the transition so the final style applies.
+let drawerSettleT = 0, drawerSettleEnd = null;
+function drawerSettle() {
+  clearTimeout(drawerSettleT);
+  if (drawerSettleEnd) drawer.removeEventListener("transitionend", drawerSettleEnd);
+  let done = false;
+  const onEnd = drawerSettleEnd = (e) => { if (e.target === drawer && e.propertyName === "transform") done = true; };
+  drawer.addEventListener("transitionend", onEnd);
+  drawerSettleT = setTimeout(() => {
+    drawer.removeEventListener("transitionend", onEnd); drawerSettleEnd = null;
+    if (done || !drawer.classList.contains("open")) return;
+    drawer.style.transition = "none"; void drawer.offsetWidth; drawer.style.transition = "";
+  }, 900);
 }
 // 資料ビューアの大きさ: 端（上下左右・角）をドラッグで変える。端のダブルクリック・ボタンで画面いっぱい。大きさはブラウザに保存
 const DOCSIZE = (() => { try { return JSON.parse(localStorage.getItem("focus-doc-size") || "{}") || {}; } catch { return {}; } })();
