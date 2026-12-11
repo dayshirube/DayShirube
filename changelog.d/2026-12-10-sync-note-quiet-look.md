@@ -1,1 +1,0 @@
-- Today: the PC sync notice is now a small muted line instead of a colored box

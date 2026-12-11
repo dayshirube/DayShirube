@@ -1,1 +1,0 @@
-- PC sync: short network failures (proxy, offline) no longer show a banner on Today; after an hour, or on a login problem, it shows one short line without raw git output

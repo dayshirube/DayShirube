@@ -1,1 +1,0 @@
-- Direct the end-of-day reminder to Today for both review options.

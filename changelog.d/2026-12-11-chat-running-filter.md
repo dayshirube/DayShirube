@@ -1,1 +1,0 @@
-- Filter PC chat folders to active replies from the spinner badge and show up to 10 recent sessions when expanding older conversations.

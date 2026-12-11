@@ -1,1 +1,0 @@
-- After registering a phone, show a short "You're all set" check animation before opening the phone screen (registration only, not on later sign-ins).

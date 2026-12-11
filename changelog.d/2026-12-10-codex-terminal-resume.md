@@ -1,1 +1,0 @@
-- Copy a command from a Mac chat to resume the same Codex session in Terminal.

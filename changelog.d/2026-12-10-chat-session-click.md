@@ -1,1 +1,0 @@
-- Keep the pressed chat row in place until the click finishes so a background refresh cannot swallow it.

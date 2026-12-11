@@ -1,1 +1,0 @@
-- Mac notifications: older copies of the notification helper are now removed, so clicking a notification reliably opens its page in DayShirube

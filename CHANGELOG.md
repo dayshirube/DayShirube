@@ -5,6 +5,77 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.9.0（2026-12-09）
+- Show timetables in the weekly calendar and let users add and move work blocks across dates.
+- メモ帳の保管庫で日本語の名前を使えるようにし、保存画面の説明を短くした。
+- Today: scrolling over the sticky timeline panel now passes on to the page once the panel reaches its top or bottom, so the page can be scrolled back up.
+- チャットの AI に、長い資料やログは必要な節・行を検索してから読むよう案内。
+- 画面チャットでスキル化や気づきの記録の案内が起動フックと重複する問題を修正。
+- 起動時のタスク一覧を短くし、作業フォルダでは今日の予定と進行中を優先。全件と再開メモは必要なときに確認できる。
+- 「今日」の［スクショから予定］とスキル /schedule-import で、カレンダーのスクショから会議を単発の予定に取り込めるように（`tasks.py event import`）
+- 共通ルール（`rules/BRIDGE.md`）から画面の場所・操作・表示の説明を `rules/screens-reference.md` に移し、毎回読み込む量を約3割（132KB→101KB）減らした。AI は画面の使い方を聞かれたときだけ必要な節を読む。
+- Direct the end-of-day reminder to Today for both review options.
+- 審査用のデモの PC を作る手順と、使い回せる審査用の登録コード（remote.py review-code）を追加
+- 公開前の検証で、ボットの見送り期限のテストを実行日から切り離し、ICS 購読のテストに予約済みの例示用ドメインを使うようにした。
+- Add one-minute review on desktop and phone to close finished tasks, record carryovers, and draft the next workday.
+- Add tasks from the phone by choosing a project and entering a title.
+- Mac アプリの初回セットアップで、Terminal を開く旧ショートカットを作らないようにしました。
+- Subscribe to HTTPS ICS feeds and view their events in Today and the weekly and monthly calendar.
+- Open ICS subscriptions from chat and reserve Today for subscribed events.
+- Google カレンダーの読み取りに失敗したとき、利用上限と認証の問題を切り分けられる情報をサーバーログに記録。
+- Suggest task estimates from completed work in the same project.
+- Claude Code が上限に達した枠とリセット時刻をチャットに表示し、リセット後に新しい使用量が届くまでは更新待ちと表示。
+- Filter PC chat folders to active replies from the spinner badge and show up to 10 recent sessions when expanding older conversations.
+- Claude Code のチャットで、スキルを選ぶ Decisions API の同じ1回の呼び出しで道具と外部の接続も選び、使わない Agent・Workflow と MCP の接続を外すようにした（毎回読む量 約4.5万→約3万トークン。同じ会話の途中では外さない。Cloud の `chat_plan` に対応した入口で有効）。
+- チャットの窓で、タスクにひも付いた会話の帯を会話名の段にまとめて1段にした（ID は会話名の前・作業を終える／ひも付けを外すは右上）。会話名の鉛筆はマウスを置いたときだけ出し、ダブルクリックと「…」の「会話名を変更」でも変えられるようにした
+- 地図や生成UIの詳しい仕様を参照資料に移し、チャットでその部品を使うときにだけ読むようにした。
+- PC のチャットを横に並べたとき、入力欄下の設定をコンパクトにし、添付・音声入力・停止・送信を右側に揃えました。
+- Claude Code または Codex が会話を圧縮したときに、PC とスマホのチャットに「会話を圧縮しました」と表示。
+- Use the same choice-card guidance for all chat AIs and display explicit end-of-reply choice lists as buttons on desktop and mobile.
+- Claude Code のモデルに「おまかせ（依頼ごとに選ぶ）」を追加。スキル選択と同じ Decisions API の呼び出しで深さを選び、軽い用件は Sonnet・low、ふつうは Sonnet、難しい依頼は Opus・high で動かす（同じ会話では軽いほうへ戻さない）。
+- 画像と図の拡大画面で、トラックパッドの2本指のピンチ（とタッチのピンチ）で拡大・縮小できるようにした
+- Today: the PC sync notice is now a small muted line instead of a colored box
+- モバイル接続テストの架空 URL が公開前の個人情報チェックに誤検出される問題を修正。
+- ふりかえりの一番上に「計画の健康状態」（計画がある日・前夜に作った・期限超過・計画どおり。目標の線と日ごとの点）を足した。`tasks.py health` でも見られる。週報の KPT の材料にもする。
+- 棚卸をしなかった夜や計画の無い朝に、AI を使わずルールで時間割を下書きするようにした（`tasks.py plan draft`・`preferences.plan_draft`・`plan_windows`）
+- 「今日」に、ルールで作った下書きの帯（［このままでよい］［AI と直す］）を出し、朝の通知でも下書きだと分かるようにした
+- PC sync: short network failures (proxy, offline) no longer show a banner on Today; after an hour, or on a login problem, it shows one short line without raw git output
+- 期限を「約束」と「目安」（`due_type: target`）に分けた。期限超過に数える・通知する・時間割の先頭に置くのは約束だけ。今日の画面に「期限超過 N件［振り分ける］」の帯を足し、タスクごとの新しい日付の案（AI なし）をまとめて反映・まとめて元に戻せるようにした。自動の下書きに入れる期限超過は2件まで。
+- スマホでもチャットを使わずに期限超過を振り分けられるようにした（今日の「期限超過 N件 · 振り分ける」から PC と同じ一覧。外からつないだ端末にも振り分けだけを通す）。
+- 期限超過の振り分けの段階2: 朝の確認（/morning）で `tasks.py overdue` の案を出して反映し、朝の通知に「期限超過 N件」を足し、スマホの目安の期限の印を足した。画面の振り分けの一覧は部品（DSUI.pick・札）とアイコンで短くした。
+- Show a one-time chat approval for opening the official OpenAI API key setup.
+- Add a direct link to the official OpenAI API key page in AI settings.
+- OpenAI API キーの発行先フォームを、この PC のチャット画面から開いたときだけ配信するようにした。
+- PC の Codex チャットで、承認後に OpenAI 公式フォームを開き、API キーの発行先を確認できるようにした。
+- Mac notifications: older copies of the notification helper are now removed, so clicking a notification reliably opens its page in DayShirube
+- Mac で通知を押したとき、デスクトップアプリを開いていればブラウザではなくアプリの窓で開くように変更。
+- 朝（今日の計画があり朝の確認がまだ・13時前）は、DayShirube を開くと「今日」が最初に出るようにし、「前夜に作った今日の計画です［このままでよい］［AI と直す］」の帯を足した。スマホも朝の最初の1回は「今日」を開く。下書きを画面で確定しても作った時を残す。
+- iOS アプリの共有メニュー（「DayShirube」）で送ったページや文を、次にアプリを開いたときメモに保存するようにした
+- After registering a phone, show a short "You're all set" check animation before opening the phone screen (registration only, not on later sign-ins).
+- Show a QR code next to the phone registration code when the PC is connected through DayShirube Cloud; scanning it opens the registration page with the code filled in.
+- Shorten phone registration instructions and show the required code length next to the input.
+- iOS アプリで通知を受けられるようにした（文面を PC で暗号化し、DayShirube Cloud 経由で APNs に送る）
+- Fix macOS in-app updates failing to pass Developer ID signature requirements to codesign.
+- スマホの「マイページ」に AI のデータ送信の同意を追加し、iOS アプリではプランの項目を出さないようにした
+- Copy a command from a Mac chat to resume the same Codex session in Terminal.
+- Guide users to the official OpenAI API key page or provide a concise handoff when Codex cannot continue in the current environment.
+- Show the selected desktop chat and its draft immediately, then fill in the history without rebuilding the chat screen.
+- PC チャットで会話を選ぶときや応答が完了したときに、左の会話一覧のスクロール位置を保持するよう修正。
+- Keep the pressed chat row in place until the click finishes so a background refresh cannot swallow it.
+- PC のチャットで依頼の詳細を末尾の［閉じる］でたためるようにし、短い依頼が完了してから初めて検出された場合も子チャットを一覧に表示する。
+- PC チャットの応答完了時に、ツール履歴を開いて読んでいる会話本文のスクロール位置を保持するよう修正。
+- Chat: while the DayShirube screen is in front on this PC, a finished reply shows only the in-app notice, not an OS notification too
+- Show the remaining monthly AI allowance as a percentage in desktop settings.
+- Ten minutes before the end of your work hours, DayShirube now sends an OS notification asking whether to wrap up the day (review and plan the next working day), unless you already did. The Today screen's "Start review" button appears from the same time. Turn it off or change how many minutes before in Settings → Notifications.
+- The wrap-up reminder can now fire at a set time (for example 22:00) instead of before the end of work hours. Choose "At a set time" under Settings → Notifications; the Today screen's "Start review" button follows the same time.
+- When a reply arrives in a background chat, the screen no longer flashes or jumps: only the conversation list marks update, and the data refresh after a reply redraws only if what you are looking at changed (and waits while you scroll or type).
+- スマホアプリ（試作）の中で開いたとき、スマホの設定に「接続先を変える」を出し、アプリ情報を「iOS アプリ」「Android アプリ」と表示するようにした。端末登録の画面の説明を、コマンドではなく PC の「設定 → スマホ」の「端末を追加」で案内するように直した
+- In the Mac app, the right-panel Web no longer leaves a blank band above the bar, bar tooltips show above the buttons, and giving a page to the AI keeps the text already typed.
+- In the Mac app, the right-panel Web gets find in page (Cmd+F), Cmd+L for the address bar, a loading line on the bar, and a retry page for pages that fail to load.
+- In the Mac app, the right-panel Web gets clip-to-memo, print / save as PDF (Cmd+P, Shift+Cmd+P) and site icons on the tabs.
+- チャットのコマンド（bash）を「PowerShell」に切り替えて見られるようにした。簡単なものはその場で変換し、難しいものは AI に書き直しを頼める
+- チャットのコマンドの切り替えに cmd（コマンドプロンプト）を足し、bash・PowerShell・cmd のどの向きでも見られるようにした
+- チャットのコマンドの切り替えを逆向きにも対応し、PowerShell のコマンドを bash で見られるようにした
+- ターミナル操作の承認カードで、`env` を付けた既知の Bash 操作にも説明を表示。
 - チャットと資料（Markdown）の部品（compare・timeline・stats・map）がバッククォート1つで書かれても部品として出るようにし、AI への指示も「部品は行頭の ``` で開いて閉じる」とはっきりさせた。
 - チャットの右パネルの Web: 検索の結果を右のタブに一覧で出す（Bing の結果をこの PC で読む）。ログインの画面は真っ白の埋め込みにせず、ブラウザの別ウィンドウで開く。
 - チャットの右パネルの Web: Google などの検索サイトを開くと、本文だけの表示ではなく右のタブで使える検索欄・結果の一覧を出す。

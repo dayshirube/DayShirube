@@ -1,1 +1,0 @@
-- Show a QR code next to the phone registration code when the PC is connected through DayShirube Cloud; scanning it opens the registration page with the code filled in.

@@ -1,1 +1,0 @@
-- Add a direct link to the official OpenAI API key page in AI settings.

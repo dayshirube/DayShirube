@@ -1,1 +1,0 @@
-- Claude Code のモデルに「おまかせ（依頼ごとに選ぶ）」を追加。スキル選択と同じ Decisions API の呼び出しで深さを選び、軽い用件は Sonnet・low、ふつうは Sonnet、難しい依頼は Opus・high で動かす（同じ会話では軽いほうへ戻さない）。

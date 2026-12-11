@@ -1,1 +1,0 @@
-- Subscribe to HTTPS ICS feeds and view their events in Today and the weekly and monthly calendar.

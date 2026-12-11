@@ -1,1 +1,0 @@
-- Show a one-time chat approval for opening the official OpenAI API key setup.

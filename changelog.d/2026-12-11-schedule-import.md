@@ -1,1 +1,0 @@
-- 「今日」の［スクショから予定］とスキル /schedule-import で、カレンダーのスクショから会議を単発の予定に取り込めるように（`tasks.py event import`）

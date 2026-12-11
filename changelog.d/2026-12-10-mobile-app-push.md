@@ -1,1 +1,0 @@
-- iOS アプリで通知を受けられるようにした（文面を PC で暗号化し、DayShirube Cloud 経由で APNs に送る）
