@@ -81,12 +81,12 @@ def hidden_console() -> dict:
     return {"creationflags": subprocess.CREATE_NEW_CONSOLE, "startupinfo": startup}
 
 
-def create_workspace(ws: Path, env: dict, *, desktop: bool) -> None:
+def create_workspace(ws: Path, env: dict, *, desktop: bool, window: bool) -> None:
     if ws.exists() and any(ws.iterdir()) and not is_workspace(ws):
         raise SystemExit(f"{ws} は DayShirube 以外のファイルがあるので使えません。--workspace <空のフォルダ> で場所を指定してください。")
     say(f"データのフォルダ（ワークスペース）を作ります: {ws}")
     args = [sys.executable, "-X", "utf8", str(APP / "tools" / "setup.py"), str(ws)]
-    if sys.platform == "darwin":
+    if sys.platform == "darwin" and not window:
         args.append("--mac-launcher")
     r = subprocess.run(args, env=env, **(hidden_console() if desktop else {}))
     if r.returncode != 0 or not is_workspace(ws):
@@ -275,7 +275,7 @@ def _main(argv: list[str]) -> int:
     fresh = ws is None or not is_workspace(ws)
     if fresh:
         ws = (ws or DEFAULT_WS).expanduser().resolve()
-        create_workspace(ws, env, desktop=desktop)
+        create_workspace(ws, env, desktop=desktop, window=window)
     env["BRIDGE_HOME"] = str(ws)
     port_file = ws / ".bridge" / "desktop-port" if desktop and port_arg is None else None
     if port_file is not None:
