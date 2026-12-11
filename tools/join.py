@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SKIP = "skip: [gcal_memo, gcal_push, recurring]   # 1台目と二重に動かさない自動の処理（docs/commands.md の「PC 間の同期」）\n"
+SKIP = "skip: [gcal_memo, gcal_push, recurring, plan_draft]   # 1台目と二重に動かさない自動の処理（docs/commands.md の「PC 間の同期」）\n"
 UNIT = Path.home() / ".config" / "systemd" / "user" / "bridge-serve.service"
 
 
