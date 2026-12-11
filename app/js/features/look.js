@@ -63,9 +63,10 @@ $("#skinCss")?.addEventListener("load", () => { if (typeof packFramePushStyle ==
 // 明るさを変える（上のボタン・設定の「見た目」）。切り替えはなめらかに
 function lookSetTheme(theme) {
   const go = () => { lookSave({ theme }); };   // 保存の返事は待たない（待つと、その間の画面が固まる）
-  if (document.startViewTransition && route() !== "start" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.startViewTransition(go);
-  } else go();
+  const motion = document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (motion && route() === "start" && typeof startThemeReveal === "function") startThemeReveal(go);   // start.js
+  else if (motion && route() !== "start") document.startViewTransition(go);
+  else go();
 }
 
 let LOOK_SEQ = 0;   // 続けて選んだとき、前の保存の返事で後の選択を戻さない
