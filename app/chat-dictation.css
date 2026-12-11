@@ -1,0 +1,13 @@
+.chat-dictation-edit[hidden], .chat-dictation-review [hidden] { display: none; }
+.chat-dictation-body { display: grid; gap: 12px; padding: 14px 16px; overflow: auto; }
+.chat-dictation-texts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.chat-dictation-texts label { display: grid; gap: 6px; color: var(--ink-2); }
+.chat-dictation-texts textarea {
+  box-sizing: border-box; width: 100%; min-height: 100px; resize: vertical;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit; line-height: 1.6;
+}
+.chat-dictation-texts textarea[readonly] { background: var(--surface-2); }
+.chat-dictation-body p { margin: 0; color: var(--ink-2); }
+.chat-dictation-body p:empty { display: none; }
+.chat-dictation-actions { display: flex; justify-content: flex-end; }

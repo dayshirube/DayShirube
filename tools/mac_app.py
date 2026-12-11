@@ -267,6 +267,7 @@ def build_app(out: Path, bundle_id: str, archs: list[str] = ()) -> Path:
             "CFBundleShortVersionString": v, "CFBundleVersion": v, "LSMinimumSystemVersion": MIN_MACOS,
             "NSHumanReadableCopyright": "DayShirube",
             "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True,
+            "LSRequiresNativeExecution": "arm64" in archs,
             "NSMicrophoneUsageDescription": "チャットの音声入力と録音のために、マイクを使います。",
             "NSSpeechRecognitionUsageDescription": "チャットの音声入力のために、音声認識を使います。",
             "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},   # 画面は http://localhost（この Mac の中）で開く

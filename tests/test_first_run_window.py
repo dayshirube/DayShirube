@@ -58,6 +58,26 @@ class WindowTest(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertEqual("--mac-launcher" in setup.call_args.args[0], expects_launcher)
 
+    def test_explicit_mac_workspace_does_not_change_the_default_during_setup(self):
+        cases = [(["--workspace", str(self.ws)], {}), ([], {"BRIDGE_HOME": str(self.ws)}), ([], {})]
+        for args, env in cases:
+            with self.subTest(args=args, env=env), \
+                    mock.patch.dict(first_run.os.environ, env, clear=True), \
+                    mock.patch.object(first_run.sys, "platform", "darwin"), \
+                    mock.patch.object(first_run, "is_workspace", side_effect=[False, True]), \
+                    mock.patch.object(first_run, "serving_root", return_value=str(self.ws)), \
+                    mock.patch.object(first_run.subprocess, "run", return_value=mock.Mock(returncode=0)) as setup:
+                run_main(["--window", *args])
+                self.assertEqual("--keep-default" in setup.call_args.args[0], bool(args or env))
+
+    def test_workspace_setup_is_skipped_if_another_workspace_is_using_the_port(self):
+        with mock.patch.object(first_run, "is_workspace", return_value=False), \
+                mock.patch.object(first_run, "serving_root", return_value="/somewhere/else"), \
+                mock.patch.object(first_run, "create_workspace") as create_workspace:
+            with self.assertRaisesRegex(SystemExit, "8791"):
+                run_main(["--window", "--port", "8791"])
+        self.assertFalse(create_workspace.called)
+
     def test_port_used_by_another_app_is_an_error(self):
         with mock.patch.object(first_run, "serving_root", return_value="/somewhere/else"):
             with self.assertRaises(SystemExit):

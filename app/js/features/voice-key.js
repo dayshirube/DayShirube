@@ -9,7 +9,7 @@
 const SVOICE = { on: false, want: false, rec: null, base: "", inp: null };
 const voiceInput = () => (route() === "bots" && $("#botInput")) || $("#search");
 function voiceKey() {
-  if (route() === "chat") { if (typeof voiceToggle === "function" && VOICE.ok) voiceToggle(); return; }
+  if (route() === "chat") { if (VOICE.ok || WHISPER.ready) voiceToggle(); return; }
   searchVoiceToggle();
 }
 function searchVoicePaint() {

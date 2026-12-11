@@ -3,7 +3,8 @@
 "use strict";
 
 // ================= ビュー: ふりかえり（tools/tasks.py の retro が集計した結果を表示） =================
-const SERIES = [["focus", "集中作業", "var(--c1)"], ["comm", "連絡", "var(--c2)"], ["meeting", "会議", "var(--c3)"]];
+// "ai" = AI work outside the 🎯・💬・🗓 blocks of the timetable (counted as focus work)
+const SERIES = [["focus", "集中作業", "var(--c1)"], ["ai", "AI と作業（枠の外）", "var(--c4)"], ["comm", "連絡", "var(--c2)"], ["meeting", "会議", "var(--c3)"]];
 const h1 = (min) => Math.round(min / 6) / 10;
 const factorNote = (f) => !f ? "" : f >= 0.9 && f <= 1.1 ? tr("ほぼ見積どおり") : f > 1 ? tr("見積より約{0}%多くかかる", { 0: Math.round((f - 1) * 100) }) : tr("見積より約{0}%早い", { 0: Math.round((1 - f) * 100) });
 // 計画と実績: 時間割の枠（計画）と、AI と作業していた時間帯（実績）の突き合わせ（tools/plan_actual.py）
@@ -36,33 +37,35 @@ function viewRetro() {
       const date = addDays(mon, offset);
       const key = iso(date);
       if (!days.some((d) => d.date === key)) {
-        days.push({ date: key, planned: key > iso(TODAY), focus: 0, comm: 0, meeting: 0 });
+        days.push({ date: key, planned: key > iso(TODAY), focus: 0, ai: 0, comm: 0, meeting: 0 });
       }
     }
     days.sort((a, b) => a.date.localeCompare(b.date));
   }
   const range = `${md_(mon)} – ${md_(pd(days.at(-1).date))}`;
-  const maxMin = Math.max(60, ...days.map((d) => d.focus + d.comm + d.meeting));
+  const total = (d) => d.focus + (d.ai || 0) + d.comm + d.meeting;
+  const maxMin = Math.max(60, ...days.map(total));
   const H = 180;
-  const bars = days.map((d) => { const dt_ = pd(d.date); const tot = d.focus + d.comm + d.meeting;
-    const tip = `${mdw(dt_)}${d.planned ? tr("（予定）") : ""}|${SERIES.map(([k, l]) => `${tr(l)} ${h1(d[k])}h`).join(" · ")}`;
+  const bars = days.map((d) => { const dt_ = pd(d.date); const tot = total(d);
+    const tip = `${mdw(dt_)}${d.planned ? tr("（予定）") : ""}|${SERIES.map(([k, l]) => `${tr(l)} ${h1(d[k] || 0)}h`).join(" · ")}`;
     return `<div class="rt-col ${d.planned ? "planned" : ""} ${same(dt_, TODAY) ? "is-today" : ""}" data-tip="${esc(tip)}" data-vday-open="${iso(dt_)}">
       <div class="rt-total">${tot ? h1(tot) + "h" : ""}</div>
       <div class="rt-stack" style="height:${H}px">${[...SERIES].reverse().map(([k, , c]) => d[k] ? `<i style="height:${(d[k] / maxMin) * H}px;background:${c}"></i>` : "").join("")}</div>
       <div class="rt-x"><b>${md_(dt_)}</b>(${uiWeekday(dt_)})${d.planned ? `<small>${tr("予定")}</small>` : ""}</div></div>`; }).join("");
   const pmax = Math.max(0.1, ...w.by_project.map((x) => x.h));
   const projs = w.by_project.map((x) => { const p = PROJECTS.find((q) => q.id === x.id);
-    return `<div class="rt-prow" data-tip="${esc(p?.name || tr("タスクなしの作業"))}|${x.h}h"><span class="rt-pname">${esc(p?.short || p?.name || tr("タスクなし"))}</span><span class="rt-ptrack"><i style="width:${(x.h / pmax) * 100}%;background:${p?.color || "var(--ink-3)"}"></i></span><span class="rt-pval">${x.h}h</span></div>`; }).join("");
+    const none = x.id === "~" ? tr("登録外のフォルダ") : tr("タスクなし");
+    return `<div class="rt-prow" data-tip="${esc(p?.name || (x.id === "~" ? none : tr("タスクなしの作業")))}|${x.h}h"><span class="rt-pname">${esc(p?.short || p?.name || none)}</span><span class="rt-ptrack"><i style="width:${(x.h / pmax) * 100}%;background:${p?.color || "var(--ink-3)"}"></i></span><span class="rt-pval">${x.h}h</span></div>`; }).join("");
   const diff = (t) => { if (!t.est || !t.actual) return "—"; const d = Math.round((t.actual - t.est) * 100) / 100; return d === 0 ? "±0" : `${d > 0 ? "＋" : "−"}${Math.abs(d)}h`; };
   const stats = [
-    { label: tr("集中作業"), v: `${w.focus_h}<small>h</small>`, icon: I.target, sub: tr("連絡 {0}h", { 0: w.comm_h }) },
+    { label: tr("集中作業"), v: `${w.focus_h}<small>h</small>`, icon: I.target, sub: w.ai_h ? tr("連絡 {0}h ・ うち AI と作業 {1}h", { 0: w.comm_h, 1: w.ai_h }) : tr("連絡 {0}h", { 0: w.comm_h }) },
     { label: tr("会議"), v: `${w.meeting_h}<small>h</small>`, icon: I.users, sub: tr("不参加を除く") },
     { label: tr("完了"), v: `${w.done_n}<small>${tr("件")}</small>`, icon: I.check, sub: "" },
     { label: tr("見積の精度"), v: w.factor ? `×${w.factor}` : "—", icon: I.clock, sub: w.factor ? tr("{0}（{1}件）", { 0: factorNote(w.factor), 1: w.factor_n }) : tr("比べられる完了タスクなし") },
   ];
   return `
   <div class="page-head reveal dated">
-    <div><div class="eyebrow">REVIEW</div><h1>${cur ? `${tr("今週")} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${range}</span>` : range}</h1><div class="sub">${tr("時間割（daily）から集計。過去の日は実績、先の日は予定として薄く表示")}</div></div>
+    <div><div class="eyebrow">REVIEW</div><h1>${cur ? `${tr("今週")} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${range}</span>` : range}</h1><div class="sub">${tr("時間割（daily）と、枠の外で AI と作業した時間から集計。先の日は予定として薄く表示")}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <button type="button" class="btn sm" data-retro-weekends aria-pressed="${retroShowWeekends}">${tr("土日を表示")}</button>
       <button class="icon-btn" data-retro="-1" aria-label="${tr("前の週")}" ${i === 0 ? "disabled" : ""}>${I.left}</button>
@@ -76,10 +79,10 @@ function viewRetro() {
     <section class="panel reveal" style="--i:5">
       <div class="panel-head"><h2>${tr("{0}日ごとの時間", { 0: I.cal })}</h2><span class="rt-legend">${SERIES.map(([, l, c]) => `<span><i style="background:${c}"></i>${tr(l)}</span>`).join("")}</span></div>
       <div class="rt-chart">${bars}</div>
-      <table class="rt-table"><thead><tr><th>${tr("日付")}</th>${SERIES.map(([, l]) => `<th>${tr(l)}</th>`).join("")}</tr></thead><tbody>${days.map((d) => `<tr class="${d.planned ? "planned" : ""}"><td>${mdw(pd(d.date))}${d.planned ? tr("（予定）") : ""}</td>${SERIES.map(([k]) => `<td>${h1(d[k])}h</td>`).join("")}</tr>`).join("")}</tbody></table>
+      <table class="rt-table"><thead><tr><th>${tr("日付")}</th>${SERIES.map(([, l]) => `<th>${tr(l)}</th>`).join("")}</tr></thead><tbody>${days.map((d) => `<tr class="${d.planned ? "planned" : ""}"><td>${mdw(pd(d.date))}${d.planned ? tr("（予定）") : ""}</td>${SERIES.map(([k]) => `<td>${h1(d[k] || 0)}h</td>`).join("")}</tr>`).join("")}</tbody></table>
     </section>
     <div class="stack" style="gap:20px">
-      <section class="panel reveal" style="--i:6"><div class="panel-head"><h2>${tr("{0}大枠ごとの作業時間", { 0: I.folder })}</h2><span class="sub">${tr("集中作業＋連絡（過ぎた分）")}</span></div>${projs ? `<div class="rt-projs">${projs}</div>` : `<div class="empty">${tr("記録なし")}</div>`}</section>
+      <section class="panel reveal" style="--i:6"><div class="panel-head"><h2>${tr("{0}大枠ごとの作業時間", { 0: I.folder })}</h2><span class="sub">${tr("集中作業＋連絡＋枠の外の AI との作業（過ぎた分）")}</span></div>${projs ? `<div class="rt-projs">${projs}</div>` : `<div class="empty">${tr("記録なし")}</div>`}</section>
       <section class="panel reveal" style="--i:7"><div class="panel-head"><h2>${tr("{0}見積の精度（全期間）", { 0: I.clock })}</h2></div>
         <div class="rt-factor"><b>${R.factor ? "×" + R.factor : "—"}</b><span>${R.factor ? tr("実績 ÷ 見積。{0}傾向（完了 {1}件）。見積を出すとき・時間割を組むときの係数の目安", { 0: factorNote(R.factor), 1: R.factor_n }) : tr("見積と、時間割に入れた実績の両方がある完了タスクがまだありません")}</span></div></section>
     </div>

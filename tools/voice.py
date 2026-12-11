@@ -1,17 +1,13 @@
-"""音声入力の文字起こし（Whisper を PC の中で動かす。音声は外に出さない）。
+"""Transcribe chat dictation locally with whisper.cpp.
 
-  画面のマイク → 話し終えたら 16kHz・モノラルの WAV を POST /api/voice/transcribe → whisper.cpp（whisper-cli）で文字に。
-  準備（POST /api/voice {action: "prepare"}）: whisper-cli が無ければ Homebrew で入れ（Mac）、モデルを1回だけ取り寄せる。
-
-- エンジン: whisper.cpp（MIT）。Mac は `brew install whisper-cpp`（Apple の GPU で動く）。Windows・Linux は whisper-cli を PATH に置けば使える。
-- モデル: large-v3-turbo の量子化版（約 570MB。MIT）。Hugging Face の whisper.cpp の公式リポジトリから HTTPS で取り、
-  応答の X-Linked-Etag（ファイルの sha256）と照らし合わせる。置き場は ~/.cache/dayshirube/whisper/（ワークスペースの外。全員で共有）。
-- 専門用語・人名に強くするため、タスク・大枠・人の名前を「前置き（prompt）」として渡す。句読点つきの文も添えて、句読点を付けさせる。
-- 無音のときに Whisper が作りがちな決まり文句（「ご視聴ありがとうございました」など）は捨てる。
+Warm the model when recording starts, then decode each 16 kHz mono WAV
+segment with a prompt that includes workspace vocabulary. Reuse a local
+whisper-server when available and fall back to whisper-cli.
 """
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import platform
@@ -26,13 +22,15 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import wave
+from collections.abc import Callable
 from pathlib import Path
 
 MODEL_NAME = "ggml-large-v3-turbo-q5_0.bin"
 MODEL_URL = f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{MODEL_NAME}"
 MODEL_DIR = Path.home() / ".cache" / "dayshirube" / "whisper"
 WAV_MAX = 25 * 1024 * 1024        # 16kHz・16bit・モノラルで約13分
-PROMPT_MAX = 600                  # 前置きの文字数（Whisper は前置きを約220トークンまでしか見ない）
+PROMPT_MAX = 360
 LANGS = {"ja": "ja", "en": "en"}
 # 無音・雑音だけのときに出やすい決まり文句（これだけの結果は捨てる）
 NOISE = re.compile(r"^[\s。、.!！?？]*(ご視聴ありがとうございました|ご清聴ありがとうございました|チャンネル登録(をお願いします|よろしくお願いします)?|おやすみなさい|"
@@ -151,20 +149,35 @@ def prepare() -> dict:
     return status()
 
 
-def build_prompt(lang: str, words: list[str]) -> str:
-    """前置き: 句読点つきの文 ＋ 出てきそうな言葉（タスク・大枠・人の名前）"""
-    head = "はい、今日の予定を確認します。よろしくお願いします。" if lang == "ja" else "Okay, let's check today's plan."
-    seen, out, n = set(), [], len(head)
+def _compact_text(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text.casefold())
+
+
+def _has_repetition(text: str) -> bool:
+    return bool(re.search(r"(.{3,60}?)\1{2,}", _compact_text(text)))
+
+
+def build_prompt(lang: str, words: list[str], prev: str = "") -> str:
+    """Keep the highest-priority words nearest the end of Whisper's bounded context."""
+    prev = re.sub(r"\s+", " ", (prev or "").replace("\x00", "")).strip()[-80:]
+    if _has_repetition(prev):
+        prev = ""
+    head = "今日の予定を確認します。" if lang == "ja" else "Let's check today's plan."
+    separator, period = ("、", "。") if lang == "ja" else (", ", ".")
+    seen, out, n = set(), [], len(head) + len(prev) + 2
     for w in words:
-        w = re.sub(r"\s+", " ", str(w or "")).strip()[:40]
-        if not w or w in seen:
+        w = re.sub(r"\s+", " ", str(w or "").replace("\x00", "")).strip()[:40]
+        key = w.casefold()
+        if not w or key in seen:
             continue
-        if n + len(w) + 1 > PROMPT_MAX:
-            break
-        seen.add(w)
+        cost = len(w) + len(separator)
+        if n + cost > PROMPT_MAX:
+            continue
+        seen.add(key)
         out.append(w)
-        n += len(w) + 1
-    return head + ("、".join(out) + "。" if out and lang == "ja" else ", ".join(out) + "." if out else "")
+        n += cost
+    terms = separator.join(reversed(out)) + period if out else ""
+    return " ".join(part for part in (head, terms, prev) if part)
 
 
 def clean(text: str) -> str:
@@ -173,6 +186,15 @@ def clean(text: str) -> str:
     lines = [FILLER.sub("", ln) for ln in lines]
     s = "".join(lines) if any(re.search(r"[぀-ヿ一-鿿]", ln) for ln in lines) else " ".join(lines)
     return s.strip()
+
+
+def _recognize(decode: Callable[[str, int], str], prompt: str, audio_ctx: int, prev: str) -> str:
+    text = clean(decode(prompt, audio_ctx))
+    compact = _compact_text(text)
+    echoes_previous = len(compact) >= 8 and _compact_text(prev).endswith(compact)
+    if (prompt or audio_ctx) and (_has_repetition(text) or echoes_previous):
+        return clean(decode("", 0))
+    return text
 
 
 # ---------- 常駐の whisper-server（モデルを読み込んだまま待つ。話の区切りごとに速く返せる） ----------
@@ -216,6 +238,8 @@ def _server_port() -> int | None:
                 return int(st["port"])
         except (OSError, ValueError, KeyError, TypeError):
             pass
+        if time.monotonic() < _SRV.get("retry_at", 0):
+            return None
         exe = _server_bin()
         if not exe:
             return None
@@ -229,6 +253,7 @@ def _server_port() -> int | None:
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         for _ in range(120):
             if proc.poll() is not None:
+                _SRV["retry_at"] = time.monotonic() + 30
                 return None
             if _ping(port):
                 SERVER_STATE.write_text(json.dumps({"pid": proc.pid, "port": port}))
@@ -236,6 +261,7 @@ def _server_port() -> int | None:
                 return port
             time.sleep(0.25)
         proc.kill()
+        _SRV["retry_at"] = time.monotonic() + 30
         return None
 
 
@@ -262,10 +288,22 @@ def stop_server() -> None:
     SERVER_STATE.unlink(missing_ok=True)
 
 
-def _via_server(port: int, wav: bytes, lang: str, prompt: str) -> str:
+def _audio_context(wav: bytes) -> int:
+    """Keep the full encoder window for very short or long utterances."""
+    try:
+        with wave.open(io.BytesIO(wav), "rb") as audio:
+            if audio.getframerate() == 16000 and 48000 < audio.getnframes() <= 160000:
+                return 1000
+    except (EOFError, wave.Error):
+        pass
+    return 0  # Use Whisper's full window for longer audio and other formats.
+
+
+def _via_server(port: int, wav: bytes, lang: str, prompt: str, audio_ctx: int = 0) -> str:
     b = "----ds" + uuid.uuid4().hex
     parts = []
-    for k, v in (("response_format", "json"), ("temperature", "0"), ("language", lang), ("prompt", prompt)):
+    for k, v in (("response_format", "json"), ("temperature", "0"), ("language", lang), ("prompt", prompt),
+                 ("audio_ctx", str(audio_ctx))):
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
     parts.append(f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="in.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode() + wav + b"\r\n")
     parts.append(f"--{b}--\r\n".encode())
@@ -276,6 +314,17 @@ def _via_server(port: int, wav: bytes, lang: str, prompt: str) -> str:
     if "error" in j:
         raise ValueError(str(j["error"]))
     return str(j.get("text") or "")
+
+
+def warmup() -> int | None:
+    """Start or reuse the local server before any audio arrives."""
+    if not model_path().is_file():
+        return None
+    _SRV["last"] = time.time()
+    try:
+        return _server_port()
+    except OSError:
+        return None
 
 
 def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, prev: str = "") -> dict:
@@ -290,20 +339,28 @@ def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, pre
     lang = LANGS.get((lang or "ja")[:2], "auto")
     threads = str(max(2, min(8, (os.cpu_count() or 4) - 1)))
     t0 = time.time()
-    prompt = build_prompt(lang, words or []) + re.sub(r"\s+", " ", prev or "")[-120:]
-    _SRV["last"] = t0
-    port = _server_port()
+    prompt = build_prompt(lang, words or [], prev)
+    audio_ctx = _audio_context(wav)
+    port = warmup()
     if port:
         try:
-            return {"text": clean(_via_server(port, wav, lang, prompt)), "sec": round(time.time() - t0, 2)}
+            def decode_server(hint: str, context: int) -> str:
+                return _via_server(port, wav, lang, hint, context)
+
+            return {"text": _recognize(decode_server, prompt, audio_ctx, prev), "sec": round(time.time() - t0, 2)}
         except (OSError, ValueError):   # 常駐が落ちていたら、1回だけの起動で続ける
             SERVER_STATE.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="ds-voice-") as d:
         f = Path(d) / "in.wav"
         f.write_bytes(wav)
-        cmd = [exe, "-m", str(model_path()), "-f", str(f), "-l", lang, "-t", threads, "-nt", "-np",
-               "--prompt", prompt]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    if p.returncode != 0:
-        raise ValueError("文字にできませんでした: " + (p.stderr or "").strip()[-300:])
-    return {"text": clean(p.stdout), "sec": round(time.time() - t0, 2)}
+
+        def decode_cli(hint: str, context: int) -> str:
+            cmd = [exe, "-m", str(model_path()), "-f", str(f), "-l", lang, "-t", threads, "-nt", "-np",
+                   "-ac", str(context), "--prompt", hint]
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+            if p.returncode != 0:
+                raise ValueError("文字にできませんでした: " + (p.stderr or "").strip()[-300:])
+            return p.stdout
+
+        text = _recognize(decode_cli, prompt, audio_ctx, prev)
+    return {"text": text, "sec": round(time.time() - t0, 2)}

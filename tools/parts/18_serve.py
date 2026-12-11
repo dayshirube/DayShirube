@@ -1136,14 +1136,21 @@ def serve(port: int = 8765) -> None:
                             return self._json(403, {"error": "承認の記憶はこの PC の画面から操作してください"})
                         chat_approve.forget_approvals()
                         return self._json(200, {"ok": True})
-                    if req.get("action") == "suggest":  # 次に送りそうな一言（tools/chat_suggest.py）
+                    if req.get("action") in ("suggest", "edit-dictation"):
+                        editing = req["action"] == "edit-dictation"
+                        if editing and not self._term_ok():
+                            return self._json(403, {"error": "Open the PC chat to edit a dictation draft"})
                         import chat_suggest, codex_accounts
                         import codex_setup
-                        adapter = chat_agent_adapter(req.get("agent"))
-                        account = adapter if isinstance(adapter, codex_accounts.ManagedCodex) else claude_account(req.get("agent"))
-                        return self._json(200, chat_suggest.suggest(ROOT, str(req.get("user") or ""), str(req.get("reply") or ""),
-                                                                    agent=str(req.get("agent") or "claude"), bridge_ai=bridge_ai_enabled(),
-                                                                    claude=_claude_bin(), codex=codex_setup.find_bin(), account=account))
+                        agent = str(req.get("agent") or "claude")
+                        adapter = chat_agent_adapter(agent)
+                        account = adapter if isinstance(adapter, codex_accounts.ManagedCodex) else claude_account(agent)
+                        options = dict(agent=agent, bridge_ai=bridge_ai_enabled(),
+                                       claude=_claude_bin(), codex=codex_setup.find_bin(), account=account)
+                        if editing:
+                            return self._json(200, chat_suggest.edit_dictation(ROOT, str(req.get("text") or ""), **options))
+                        return self._json(200, chat_suggest.suggest(ROOT, str(req.get("user") or ""),
+                                                                   str(req.get("reply") or ""), **options))
                     if req.get("action") == "suggest-title":
                         return self._json(200, {"title": chat_suggest_title(req.get("session"))})
                     if req.get("action") == "rename":
@@ -1212,10 +1219,13 @@ def serve(port: int = 8765) -> None:
                         if not 0 < n <= voice.WAV_MAX:
                             raise ValueError("音声が空か、長すぎます")
                         q = parse_qs(u.query)
-                        return self._json(200, voice.transcribe(self.rfile.read(n), (q.get("lang") or ["ja"])[0], voice_words(), (q.get("prev") or [""])[0][:200]))
+                        project_id = (q.get("project") or [""])[0][:100]
+                        return self._json(200, voice.transcribe(self.rfile.read(n), (q.get("lang") or ["ja"])[0], voice_words(project_id), (q.get("prev") or [""])[0][:200]))
                     if u.path != "/api/voice":
                         return self._json(404, {"error": "not found"})
                     req = json.loads(self.rfile.read(n) or b"{}")
+                    if req.get("action") == "warmup":
+                        return self._json(200, {"warmed": voice.warmup() is not None})
                     return self._json(200, voice.prepare() if req.get("action") == "prepare" else voice.status())
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})

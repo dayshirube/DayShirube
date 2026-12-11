@@ -17,6 +17,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.route('**/api/chat', route => route.fulfill({
       json: { sessions: [], cli: true },
     }));
+    await page.route('**/api/voice', route => route.fulfill({ json: { ready: false } }));
     const notifications = [
       { id: 'overdue', kind: 'overdue', title: '見積を提出する', link: 'MISC-1' },
       { id: 'followup', kind: 'followup', title: '見積への返答を確認する', link: 'MISC-2' },
