@@ -30,10 +30,12 @@ TOOLS_Q = {"type": "choice", "name": "tools", "choices": [
 ], "instructions": "Choose the tool set the assistant needs for this request. Prefer standard unless parallel work is clearly needed."}
 
 CONNECTORS_Q = {"type": "choice", "name": "connectors", "choices": [
-    {"value": "off", "description": "No external account is needed: local files, tasks, notes, code, web search."},
-    {"value": "on", "description": "Needs the user's connected accounts: mail (Gmail, Outlook), calendar events, Slack, "
-                                   "Google Drive/Docs/Sheets, Microsoft 365, Notion, Jira or similar services."},
-], "instructions": "Choose whether the assistant must use the user's connected external accounts for this request."}
+    {"value": "off", "description": "Everything inside DayShirube or this computer: tasks and task IDs such as PROJ-123, "
+                                    "projects, the daily plan and schedule, notes, minutes, local files, code, web search. Most requests."},
+    {"value": "on", "description": "Must read or write the user's external accounts: mail (Gmail, Outlook), Google or Outlook "
+                                   "calendar events, Slack, Google Drive/Docs/Sheets, Microsoft 365, Notion, or a ticket in Jira or Linear."},
+], "instructions": ("Choose on only when the request names an external service or clearly needs one. "
+                     "Task IDs, plans, schedules and notes are kept inside DayShirube, so they mean off.")}
 
 RANK = {"tools": ("standard", "parallel"), "connectors": ("off", "on")}
 FULL = {"tools": "parallel", "connectors": "on"}
