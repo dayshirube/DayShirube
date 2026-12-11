@@ -80,6 +80,7 @@ async function run() {
     browser = await launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: "ja-JP", timezoneId: "Asia/Tokyo", reducedMotion: "reduce", colorScheme: "light" });
     page.setDefaultTimeout(10000);
+    page.on("pageerror", (e) => console.error("pageerror:", e.message, (e.stack || "").split("\n").slice(0, 3).join(" | ")));
     await page.route("**/api/pc", (r) => r.request().method() === "GET" ? r.fulfill({ json: pcSample() }) : r.abort());
     await page.route("**/api/claude*", (r) => r.fulfill({ json: agentSample(work) }));
     // ランチャーに自動で並ぶアプリは、撮る PC に入っているものではなく見本にする
@@ -114,7 +115,16 @@ async function run() {
     await page.locator('[data-today-view="work"]').click();
 
     const acts = {
-      retro: () => page.getByRole("button", { name: "土日を表示" }).click(),
+      retro: async () => {
+        // The server runs with an empty home, so add sample AI work outside the timetable blocks
+        await page.evaluate(() => {
+          const w = D.retro.weeks.at(-1); let sum = 0;
+          w.days.forEach((d, i) => { if (!d.planned) { d.ai = [50, 95, 35, 120, 70][i % 5]; sum += d.ai; } });
+          w.ai_h = Math.round(sum / 6) / 10; w.focus_h = Math.round((w.focus_h + w.ai_h) * 10) / 10;
+          render(false);
+        });
+        await page.getByRole("button", { name: "土日を表示" }).click();
+      },
       memo: () => page.getByText("朝会のメモ").first().click(),   // 見本のメモを開いた状態で
       settings: async () => {
         await page.locator('[data-look-add="skin-sumi"]').click();
@@ -139,6 +149,7 @@ async function run() {
       ["docs", "docs"], ["launcher", "launcher"], ["chat", "chat"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["pc", "pc"], ["agent", "claude"]])
       await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name]);
 
+    await shot("start-intro", "#/start?step=intro", "[data-start-page=intro]");
     // はじめに: 完了画面と、設定のあとの「はじめの一歩」（今日の画面の上）
     const startAgentApi = (u) => u.pathname === "/api/start" && u.searchParams.has("agent");
     await page.route(startAgentApi, (r) => r.fulfill({ json: { state: "ready" } }));   // 撮る PC の AI の接続によらず、つないだあとの画面にする
