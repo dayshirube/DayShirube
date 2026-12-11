@@ -9,7 +9,7 @@ const TOUR_SCREENS = {
   app: { title: "DayShirube の歩き方", lead: "どの画面でも使う場所を、ひととおり案内します。", steps: [
     ["#nav", "画面の切り替え", "仕事の画面はここに並びます。数字キー 1〜0 でも切り替えられます。",
       "画面の左端にマウスを寄せると、このメニューが出ます。数字キー 1〜0 でも切り替えられます。"],
-    ["#search", "まとめて探す", "タスク・会話・メモ・資料を言葉で探せます。/ キーでここへ移れます。",
+    [".topbar .search", "まとめて探す", "タスク・会話・メモ・資料を言葉で探せます。/ キーでここへ移れます。",
       "画面の上端にマウスを寄せると、このバーが出ます。タスク・会話・メモ・資料を言葉で探せます（/ キーでも）。"],
     ["#notifyBtn", "お知らせ", "会議・期限・AI の許可待ちがここに届きます。"],
     ["#packAiBtn", "AI に相談", "どの画面からも、その画面を話題にして AI と話せます。"],
@@ -111,6 +111,25 @@ function tourTarget(selector) {
   if (!el || !el.getClientRects().length) return null;
   const r = el.getBoundingClientRect();
   return r.width > 4 && r.height > 4 ? el : null;
+}
+// The part of the target that can be seen: containers that scroll or clip their content cut it off.
+function tourRect(el) {
+  const r = el.getBoundingClientRect();
+  let { left, top, right, bottom } = r;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const st = getComputedStyle(p);
+    if (st.overflowX === "visible" && st.overflowY === "visible") continue;
+    const c = p.getBoundingClientRect();
+    left = Math.max(left, c.left); top = Math.max(top, c.top);
+    right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
+  }
+  return { left, top, right, bottom };
+}
+// Round and pill-shaped targets get a frame of the same shape; others a softly rounded one.
+function tourRadius(target, box, pad) {
+  const raw = getComputedStyle(target).borderTopLeftRadius, r = target.getBoundingClientRect();
+  const value = raw.endsWith("%") ? (parseFloat(raw) / 100) * Math.min(r.width, r.height) : parseFloat(raw) || 8;
+  return value >= Math.min(r.width, r.height) / 2 - 1 ? Math.min(box.width, box.height) / 2 : Math.min(18, value + pad);
 }
 // The sidebar icon of the screen, drawn line by line on the intro card.
 function tourIcon(id) {
@@ -216,7 +235,7 @@ function tourLoop() {
   const vw = innerWidth, vh = innerHeight, pad = 6;
   let box = null;
   if (target) {
-    const r = target.getBoundingClientRect();
+    const r = tourRect(target);
     const left = Math.max(8, r.left - pad), top = Math.max(8, r.top - pad);
     box = { left, top, width: Math.min(vw - 8, r.right + pad) - left, height: Math.min(vh - 8, r.bottom + pad) - top };
     if (box.width < 8 || box.height < 8) box = null;
@@ -226,7 +245,7 @@ function tourLoop() {
   if (key !== TOUR.last) {
     TOUR.last = key;
     TOUR.el.classList.toggle("moving", Date.now() < TOUR.movingUntil);
-    const radius = target ? Math.min(18, (parseFloat(getComputedStyle(target).borderTopLeftRadius) || 8) + pad) : 0;
+    const radius = target && box ? tourRadius(target, box, pad) : 0;
     const h = box || { left: vw / 2, top: vh / 2, width: 0, height: 0 };
     Object.assign(hole.style, { left: `${h.left}px`, top: `${h.top}px`, width: `${h.width}px`, height: `${h.height}px`, borderRadius: `${radius}px` });
     hole.classList.toggle("empty", !box);

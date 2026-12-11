@@ -62,6 +62,13 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.tour-card [data-tour-prev]').focus();
     await page.keyboard.press('Enter');
     assert.equal(await step(), before + 2, 'Enter on Back goes back');
+    // The frame surrounds the whole visible search box (icon and key hint included), not only its input.
+    assert.equal(await title(), 'まとめて探す');
+    await page.waitForTimeout(800);
+    assert.equal(await page.evaluate(() => {
+      const hole = document.querySelector('.tour-hole').getBoundingClientRect(), box = document.querySelector('.topbar .search').getBoundingClientRect();
+      return hole.left <= box.left && hole.top <= box.top && hole.right >= box.right && hole.bottom >= box.bottom;
+    }), true);
 
     // Walk to the end of the shared tour; the last step leads into this screen.
     while (!(await page.locator('[data-tour-next]').innerText()).includes('ボード')) await page.keyboard.press('ArrowRight');
