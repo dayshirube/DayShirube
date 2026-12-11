@@ -1149,7 +1149,7 @@ const UI_MESSAGES_EN = {
   "Markdown プレビュー": "Markdown preview",
   "メッセージを入力してください": "Enter a message",
   "考えています…": "Thinking…",
-  "終わっていないタスクと今日の予定から、今手を付けるものを1つ選びます（DayShirube AI）": "DayShirube AI picks one task based on your open tasks and today's schedule.",
+  "終わっていないタスクと今日の予定から、今手を付けるものを1つ選びます": "Picks one task to start now from your open tasks and today's schedule.",
   "期限・優先度・進行中のルールで、今手を付けるものを1つ選びます（AI は使わず、外部に送りません）": "Pick one task based on deadlines, priorities, and status. Runs locally without AI.",
   "今は休みましょう": "Take a break",
   "選べませんでした": "Could not pick a task",

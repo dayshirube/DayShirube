@@ -10,7 +10,7 @@ function nextStepCard() {
   const ai = P.bridge_ai !== false;   // profile.yaml の bridge_ai: false なら、外部に送らずルールだけで選ぶ
   const body = NEXT_STEP.busy ? `<span class="sub">${tr("考えています…")}</span>`
     : NEXT_STEP.error ? `<span class="sub">${I.alert}${esc(NEXT_STEP.error)}</span>`
-    : !r ? `<span class="sub">${ai ? tr("終わっていないタスクと今日の予定から、今手を付けるものを1つ選びます（DayShirube AI）") : tr("期限・優先度・進行中のルールで、今手を付けるものを1つ選びます（AI は使わず、外部に送りません）")}</span>`
+    : !r ? `<span class="sub">${ai ? tr("終わっていないタスクと今日の予定から、今手を付けるものを1つ選びます") : tr("期限・優先度・進行中のルールで、今手を付けるものを1つ選びます（AI は使わず、外部に送りません）")}</span>`
     : r.rest ? `<span><b>${tr("今は休みましょう")}</b>${r.probability == null ? "" : ` <small class="sub">（${pct(r.probability)}）</small>`}</span>`
     : !r.choice ? `<span class="sub">${esc(r.message || tr("選べませんでした"))}</span>`
     : `<span class="next-step-pick"><button class="badge" data-open-task="${esc(r.choice)}">${esc(r.choice)}</button> <b>${esc(r.title || "")}</b> <small class="sub">${esc(r.project || "")}${r.how === "rule" || r.probability != null ? "・" : ""}${r.how === "rule" ? tr("ルール: {0}", { 0: esc(r.why || "") }) : pct(r.probability)}</small>

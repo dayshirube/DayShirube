@@ -1,0 +1,1 @@
+- Removed the "(DayShirube AI)" suffix from the Today "What now?" hint
