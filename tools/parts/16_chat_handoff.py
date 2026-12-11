@@ -127,6 +127,46 @@ def _chat_active_native(root: str) -> str:
     return _chat_segments(root)[-1]["native"]
 
 
+def chat_codex_resume_command(sid: str | None) -> str:
+    """Build a command for the current Codex session without launching it."""
+    import shlex
+
+    import codex_accounts
+    import codex_connection
+    import codex_stats
+
+    sid = _chat_session_id(sid)
+    with _CHAT_LOCK:
+        rows = _chat_session_rows()
+        row = next((x for x in rows if x["id"] == sid), None)
+        if row is None:
+            raise ValueError("会話が見つかりません")
+        root = row.get("thread") or sid
+        segment = _chat_segments(root, rows)[-1]
+        native = _chat_session_id(segment["native"])
+        if any(not job["done"] and (job["session"] == root or job["native"] == native) for job in CHAT_JOBS.values()):
+            raise ValueError("DayShirube の返事が終わってから引き継いでください")
+        agent_id = segment.get("agent") or "claude"
+        if chat_provider(agent_id) != "codex":
+            raise ValueError("この会話では Codex を再開できません")
+        cwd = _chat_cwd(None, native)
+        agent = chat_agent_adapter(agent_id)
+        executable = agent.workspace_bin(ROOT) if agent else None
+        if not executable:
+            raise ValueError("Codex コマンドが見つかりません")
+        command = ["env"]
+        state = None
+        options = []
+        if isinstance(agent, codex_accounts.ManagedCodex):
+            command += ["-u", "CODEX_API_KEY", "-u", "OPENAI_API_KEY", f"CODEX_HOME={agent.home}"]
+            state = agent.state_dir()
+            options = codex_accounts.AUTH_FILE
+        else:
+            command.append(f"CODEX_HOME={codex_stats.codex_home()}")
+        command += [f"BRIDGE_HOME={ROOT}", executable, *codex_connection.sqlite_args(executable, state), *options, "resume", native]
+        return f"cd {shlex.quote(str(cwd))} && {shlex.join(command)}"
+
+
 def _chat_add_segment(root: str, seg: dict) -> None:
     with _CHAT_LOCK:
         rows = _chat_session_rows()
@@ -193,17 +233,26 @@ def _chat_join_sessions(catalog: dict[str, dict], rows: list[dict]) -> list[dict
     return list(catalog.values())
 
 
-def _chat_history_parts(root: str, rows: list[dict] | None = None) -> list[tuple[dict, str, list[dict]]]:
+def _chat_history_parts(root: str, rows: list[dict] | None = None, *, compactions: bool = False) -> list[tuple[dict, str, list[dict]]]:
     """区間ごとの (区間, 引き継ぎメモ, 表示する発言)。引き継ぎメモを付けて送った発言は、本人の発言だけに戻す。"""
     segs = _chat_segments(root, rows)
     cache: dict[str, list[dict]] = {}
+    offsets: dict[str, list[int]] = {}
     parts = []
     for index, seg in enumerate(segs):
         native = seg["native"]
         if native not in cache:
-            cache[native] = _chat_native_history(native, seg.get("agent") or "claude")
+            cache[native] = _chat_native_history(native, seg.get("agent") or "claude", compactions=compactions)
+            if compactions:
+                # Stored handoff offsets count original history entries only.
+                offsets[native] = [0, *(i + 1 for i, m in enumerate(cache[native]) if m["role"] != "compaction")]
         end = next((x.get("start", 0) for x in segs[index + 1:] if x["native"] == native), None)
-        part = [dict(m) for m in cache[native][seg.get("start", 0):end]]
+        start = seg.get("start", 0)
+        if compactions:
+            positions = offsets[native]
+            start = positions[min(start, len(positions) - 1)]
+            end = positions[min(end, len(positions) - 1)] if end is not None else None
+        part = [dict(m) for m in cache[native][start:end]]
         note = seg.get("note")
         if index or seg.get("reason"):
             first = next((k for k, m in enumerate(part) if m["role"] == "user"), None)
@@ -223,7 +272,7 @@ def chat_history(sid: str, through: str | int | None = None) -> list[dict]:
     _chat_session_id(sid)
     rows = _chat_session_rows()
     root = next((x["thread"] for x in rows if x["id"] == sid and x.get("thread")), sid)
-    parts = _chat_history_parts(root, rows)
+    parts = _chat_history_parts(root, rows, compactions=True)
     if through is not None:
         if str(through).isdigit():
             parts = parts[:int(through)]
