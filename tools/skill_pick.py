@@ -167,7 +167,7 @@ def for_claude(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, lan
     if not enabled(prof) or skill_seed.trivial(message):
         return "", None, None
     cloud = cloud_link.load(ws)
-    extra = [chat_plan.TOOLS_Q, chat_plan.CONNECTORS_Q] if plan else None
+    extra = list(chat_plan.QUESTIONS) if plan else None
     # 候補: DayShirube AI は自分が読めるスキル、Claude・Codex はその場所（cwd）で使えるスキル。Cloud でも同じ
     skills = cloud_skills(ws) if agent == "bridge-ai" and cloud else available(ws, cwd)
     if not skills and not extra:
