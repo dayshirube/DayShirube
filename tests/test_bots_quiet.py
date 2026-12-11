@@ -64,11 +64,12 @@ class Quiet(unittest.TestCase):
 
     def test_expire_counts_ignored(self):
         q = self.b.quiet
+        now = dt.datetime(2026, 12, 4, 9, 0)
         for i in range(bot_quiet.IGNORE_LIMIT):
             self.b._save_inbox([run_with(f"r{i}", "2026-12-01T08:30:00", "PROJ-9 を整理する")])
-            self.assertEqual(self.b.expire(dt.datetime(2026, 12, 4, 9, 0)), 1)
+            self.assertEqual(self.b.expire(now), 1)
             self.assertEqual(self.b.inbox()[0]["proposals"][0]["state"], "expired")
-            self.assertEqual(bool(q.active("watcher")), i == bot_quiet.IGNORE_LIMIT - 1)
+            self.assertEqual(bool(q.active("watcher", now.date())), i == bot_quiet.IGNORE_LIMIT - 1)
 
     def test_not_expired_within_workdays(self):
         self.b._save_inbox([run_with("r1", "2026-12-04T08:30:00", "PROJ-9 を整理する")])   # 金曜 → 月曜は1営業日
