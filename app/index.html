@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="brand/bridge-16.png">
   <link rel="apple-touch-icon" href="brand/bridge-180.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="quick-review.css">
   <link rel="stylesheet" href="md-table.css"><!-- Markdown の表（md-table.js） -->
   <link rel="stylesheet" href="md-blocks.css"><!-- 「/」のメニュー・パネル・展開・目次（md-blocks.js） -->
   <link rel="stylesheet" href="memo-pages.css"><!-- メモ帳のページの階層と [[リンク]]（memo-pages.js） -->
@@ -147,6 +148,7 @@
   <script defer src="js/locales/en-start.js"></script>
   <script defer src="js/locales/en-bots.js"></script>
   <script defer src="js/locales/en-packs.js"></script><!-- パックのストアの英訳 -->
+  <script defer src="js/locales/en-skills.js"></script><!-- 新しいスキルの案の英訳 -->
   <script defer src="js/core/i18n.js"></script>
   <script defer src="js/core/ask-actions.js"></script>
   <script defer src="js/core/ai-request-id.js"></script>
@@ -154,14 +156,19 @@
   <script defer src="js/core/icons.js"></script>
   <script defer src="js/core/parts.js"></script>
   <script defer src="js/features/google-calendar.js"></script>
+  <script defer src="js/features/calendar-subscriptions.js"></script>
   <script defer src="js/features/calendar-links.js"></script>
   <script defer src="js/views/today.js"></script>
+  <script defer src="js/features/plan-draft.js"></script><!-- rule draft band on Today (tools/plan_draft.py) -->
+  <script defer src="js/mobile/quick-review.js"></script>
+  <script defer src="js/features/overdue-triage.js"></script><!-- overdue triage band and dialog (tools/overdue.py) -->
   <script defer src="js/views/today-worklog.js"></script>
   <script defer src="js/views/today-actual.js"></script>
   <script defer src="js/views/personal-time.js"></script>
   <script defer src="js/views/calendar.js"></script>
   <script defer src="js/views/timeline-edit.js"></script>
   <script defer src="js/views/board.js"></script>
+  <script defer src="js/features/estimate-suggestion.js"></script>
   <script defer src="js/core/actions.js"></script>
   <script defer src="js/views/projects.js"></script>
   <script defer src="js/features/docs.js"></script>
@@ -185,6 +192,8 @@
   <script defer src="js/views/people-contact.js"></script>
   <script defer src="js/core/drawer.js"></script>
   <script defer src="js/views/retro.js"></script>
+  <script defer src="js/features/schedule-shot.js"></script><!-- Today: add events from a calendar screenshot via chat (tools/schedule_import.py) -->
+  <script defer src="js/features/plan-health.js"></script><!-- plan health on the retro screen (tools/plan_health.py) -->
   <script defer src="js/core/notify.js"></script>
   <script defer src="js/features/notification-history.js"></script>
   <script defer src="js/features/memo.js"></script>
@@ -226,7 +235,9 @@
   <script defer src="js/features/chat-status.js"></script>
   <script defer src="js/features/chat-cache.js"></script>
   <script defer src="js/features/chat-preview.js"></script>
-  <script defer src="js/features/chat-shell.js"></script><!-- bash ⇄ PowerShell in chat code blocks -->
+  <script defer src="js/features/chat-shell.js"></script><!-- bash ⇄ PowerShell ⇄ cmd in chat code blocks -->
+  <script defer src="js/features/chat-shell-bash.js"></script><!-- PowerShell → bash rules -->
+  <script defer src="js/features/chat-shell-cmd.js"></script><!-- bash ⇄ cmd rules -->
   <script defer src="js/features/chat-map.js"></script>
   <script defer src="js/features/chat-widgets.js"></script>
   <script defer src="js/features/chat-inline.js"></script>
@@ -237,6 +248,7 @@
   <script defer src="js/features/chat-panel.js"></script>
   <script defer src="js/features/chat-terminal.js"></script>
   <script defer src="js/features/chat-web.js"></script>
+  <script defer src="js/features/chat-web-native.js"></script>
   <script defer src="js/features/chat-order.js"></script>
   <script defer src="js/features/chat-suggest.js"></script>
   <script defer src="js/features/chat-origin.js"></script>
@@ -292,6 +304,7 @@
   <script defer src="js/features/screen-columns.js"></script>
   <script defer src="js/core/tooltip.js"></script>
   <script defer src="js/features/narrow-search.js"></script>
+  <script defer src="js/features/notify-presence.js"></script>
   <script defer src="js/core/boot.js"></script>
 </body>
 </html>
