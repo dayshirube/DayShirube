@@ -44,21 +44,53 @@ def day_stats(profile: dict, d: dt.date, hol: set, today: dt.date, now_min: int 
     return out
 
 
+AI_OTHER = "~"   # AI work in a folder that is not registered to any project
+
+
+def _week_bands(days: list[dt.date], today: dt.date, now_min: int | None) -> dict:
+    """AI work bands (tools/activity.py) for the days of a week that have passed."""
+    import activity
+    import codex_stats
+    past = [d for d in days if d < today or (d == today and now_min is not None)]
+    if not past:
+        return {}
+    activity.use_disk_cache(GEN / "activity_cache.json")
+    try:
+        return activity.days_activity(past, CLAUDE_HOME, codex_stats.codex_home(), None, work_folders(), activity_accounts())
+    except Exception:
+        return {}
+
+
+def ai_extra(blocks: list[dict], bands: list[dict], until_min: int = 1440) -> dict:
+    """Minutes of AI work that fall outside the 🎯・💬・🗓 blocks of the timetable, so the retro
+    counts work done without a planned block (late nights, weekends, no timetable) without double counting.
+    Returns {"min": total, "by_project": {project id or AI_OTHER: minutes}}."""
+    covered: set[int] = set()
+    for b in blocks or []:
+        if _block_kind(b.get("title") or "") in ("focus", "comm", "meeting"):
+            covered.update(range(hm(b["start"]), hm(b["end"])))
+    seen: set[int] = set()
+    by: dict[str, int] = {}
+    for x in bands or []:
+        mins = set(range(x["s"], min(x["e"], until_min))) - covered - seen
+        if mins:
+            seen |= mins
+            k = x.get("project") or AI_OTHER
+            by[k] = by.get(k, 0) + len(mins)
+    return {"min": len(seen), "by_project": by}
+
+
 def _est_orig(t: dict):
     return _num(t.get("estimate_orig_h")) or _num(t.get("estimate_h"))
 
 
-def _plan_vs_actual(days: list[dt.date], today: dt.date, now_min: int | None, projects: list[dict]) -> dict:
+def _plan_vs_actual(days: list[dt.date], today: dt.date, now_min: int | None, projects: list[dict],
+                    bands: dict | None = None) -> dict:
     """その週の計画（時間割）と実績（AI と作業していた時間帯）の突き合わせ（tools/plan_actual.py）。過ぎた分だけ数える。"""
-    import activity
-    import codex_stats
     import plan_actual
     past = [d for d in days if d < today or (d == today and now_min is not None)]
-    activity.use_disk_cache(GEN / "activity_cache.json")
-    try:
-        bands = activity.days_activity(past, CLAUDE_HOME, codex_stats.codex_home(), None, work_folders(), activity_accounts())
-    except Exception:
-        bands = {}
+    if bands is None:
+        bands = _week_bands(days, today, now_min)
     proj_of = {t["id"]: p["id"] for p in projects for t in p["tasks"] if t.get("id")}
     plan = on = off = 0
     by: dict[str, list[float]] = {}
@@ -112,17 +144,22 @@ def retro(today: dt.date, now: bool = False, weeks_back: int = 5) -> dict:
         days = [mon + dt.timedelta(days=i) for i in range(7)]
         if not any(d in stats for d in days) and w != 0:
             continue
+        bands = _week_bands(days, today, now_min)
+        extra = {d: ai_extra(_daily_blocks(d), bands.get(d, []), 1440 if d < today else (now_min or 0)) for d in bands}
         rows = []
         for d in days:
-            if d.weekday() >= 5 and d not in stats:
+            ai = extra.get(d, {"min": 0})["min"]
+            if d.weekday() >= 5 and d not in stats and not ai:
                 continue
             st = stats.get(d) or day_stats(profile, d, hol, today, now_min)
-            rows.append({k: st[k] for k in ("date", "planned", "has_daily", "focus", "comm", "meeting")})
+            rows.append({**{k: st[k] for k in ("date", "planned", "has_daily", "focus", "comm", "meeting")}, "ai": ai})
         bp: dict[str, float] = {}
         for d in days:
             for i, m in (stats.get(d) or {"tasks": {}})["tasks"].items():
                 pid = proj_of[i]["id"] if i in proj_of else ""
                 bp[pid] = bp.get(pid, 0) + m
+            for k, m in extra.get(d, {"by_project": {}})["by_project"].items():
+                bp[k] = bp.get(k, 0) + m
         done = [t for t in leaf_done if (to_date(t.get("last_touched")) or dt.date.min) in days]
         wp = pairs(done)
         refl = []
@@ -161,7 +198,8 @@ def retro(today: dt.date, now: bool = False, weeks_back: int = 5) -> dict:
                 text += [f"■ {k}", *items]
         weeks.append({
             "monday": mon, "days": rows,
-            "focus_h": round(sum(r["focus"] for r in rows if not r["planned"]) / 60, 1),
+            "focus_h": round(sum(r["focus"] + r["ai"] for r in rows if not r["planned"]) / 60, 1),
+            "ai_h": round(sum(r["ai"] for r in rows if not r["planned"]) / 60, 1),
             "comm_h": round(sum(r["comm"] for r in rows if not r["planned"]) / 60, 1),
             "meeting_h": round(sum(r["meeting"] for r in rows if not r["planned"]) / 60, 1),
             "by_project": [{"id": k, "h": round(v / 60, 1)} for k, v in sorted(bp.items(), key=lambda x: -x[1]) if v >= 3],
@@ -169,7 +207,7 @@ def retro(today: dt.date, now: bool = False, weeks_back: int = 5) -> dict:
             "done_n": len([t for t in idx.values() if t.get("status") == "done" and (to_date(t.get("last_touched")) or dt.date.min) in days]),
             "factor": round(sum(a for _, a in wp) / sum(e for e, _ in wp), 2) if wp else None, "factor_n": len(wp),
             "reflections": refl, "report": "\n".join(text),
-            "plan": _plan_vs_actual(days, today, now_min, projects)})
+            "plan": _plan_vs_actual(days, today, now_min, projects, bands)})
     return {"as_of": today, "actual_h": actual, "weeks": weeks,
             "factor": round(sum(a for _, a in allp) / sum(e for e, _ in allp), 2) if allp else None, "factor_n": len(allp)}
 
@@ -216,14 +254,22 @@ def _weekly_auto(thu: dt.date) -> str:
     proj_of = {t["id"]: p for p in projects for t in p["tasks"] if t.get("id")}
     f = c = m = 0
     bp: dict[str, float] = {}
+    bands = _week_bands(days, today, now_min)
+    pname = {p["id"]: p.get("short") or p.get("name") for p in projects}
     for d in days:
-        if d > today or (d.weekday() >= 5 and not (DATA / "daily" / f"{d.isoformat()}.md").exists()):
+        if d > today:
+            continue
+        ex = ai_extra(_daily_blocks(d), bands.get(d, []), 1440 if d < today else now_min)
+        if d.weekday() >= 5 and not (DATA / "daily" / f"{d.isoformat()}.md").exists() and not ex["min"]:
             continue
         st = day_stats(profile, d, hol, today, now_min)
-        f, c, m = f + st["focus"], c + st["comm"], m + st["meeting"]
+        f, c, m = f + st["focus"] + ex["min"], c + st["comm"], m + st["meeting"]
         for i, mins in st["tasks"].items():
             pr = proj_of.get(i)
             k = (pr.get("short") or pr.get("name")) if pr else "タスクなし"
+            bp[k] = bp.get(k, 0) + mins
+        for pid, mins in ex["by_project"].items():
+            k = pname.get(pid) or "登録外のフォルダ"
             bp[k] = bp.get(k, 0) + mins
     nxt_end = thu + dt.timedelta(days=7)
     due_key = f"次の1週間の期限（{week_span_ja(thu)}）"
@@ -320,12 +366,12 @@ def retro_text(day: dt.date) -> str:
     if not w:
         return f"{mon} の週の記録（daily）がありません（直近{len(r['weeks'])}週ぶんだけ集計します）"
     out = [f"# ふりかえり {mon:%m/%d} の週", "",
-           f"- 集中作業 {w['focus_h']}h ／ 連絡 {w['comm_h']}h ／ 会議 {w['meeting_h']}h ／ 完了 {w['done_n']}件",
+           f"- 集中作業 {w['focus_h']}h（うち時間割の枠の外で AI と作業 {w['ai_h']}h）／ 連絡 {w['comm_h']}h ／ 会議 {w['meeting_h']}h ／ 完了 {w['done_n']}件",
            f"- 見積の精度（この週）: {factor_text(w['factor'], w['factor_n'])}",
-           f"- 見積の精度（全期間）: {factor_text(r['factor'], r['factor_n'])}", "", "| 日 | 集中 | 連絡 | 会議 |", "|---|---|---|---|"]
+           f"- 見積の精度（全期間）: {factor_text(r['factor'], r['factor_n'])}", "", "| 日 | 集中 | うち AI | 連絡 | 会議 |", "|---|---|---|---|---|"]
     for d in w["days"]:
         out.append(f"| {d['date']:%m/%d}({WEEKDAYS_JA[d['date'].weekday()]}){'（予定）' if d['planned'] else ''} | "
-                   f"{round(d['focus'] / 60, 1)}h | {round(d['comm'] / 60, 1)}h | {round(d['meeting'] / 60, 1)}h |")
+                   f"{round((d['focus'] + d['ai']) / 60, 1)}h | {round(d['ai'] / 60, 1)}h | {round(d['comm'] / 60, 1)}h | {round(d['meeting'] / 60, 1)}h |")
     pv = w.get("plan") or {}
     if pv.get("plan_h") or pv.get("off_h"):
         rate = f"{round(pv['rate'] * 100)}%" if pv.get("rate") is not None else "—"
