@@ -6,7 +6,7 @@ const chatRunOfMsgs = (msgs) => chatRuns().find((r) => r.msgs === msgs);
 function chatPhase(run, e) {
   if (e.k === "agent") return chatAgentNote(run, e);
   if (e.k === "tool" && e.sub) return;   // サブエージェントの中のツール（メインは Agent を実行中のまま）
-  if (e.k === "phase") { run.phase = e.s; run.pname = e.name || ""; run.ptext = ""; }
+  if (e.k === "phase") { run.phase = e.s; run.pname = e.name || ""; run.ptext = e.text || ""; run.pcount = e.n || 0; }
   else if (e.k === "init") { if (run.phase === "start") run.phase = "think"; }
   else if (e.k === "delta" || e.k === "text") run.phase = "write";
   else if (e.k === "tool") { run.phase = "tool"; run.pname = e.name; run.ptext = e.text || ""; }
@@ -16,6 +16,8 @@ const CHAT_PHASE = {
   think: () => tr("考え中…"),
   after: () => tr("結果を読んで考え中…"),
   write: () => tr("返事を書いています…"),
+  // The reply is done, but Claude Code keeps the turn open until background commands end
+  bg: (r) => tr("返事は終わりました。裏の作業 {count}件の終了待ち", { count: r.pcount || 1 }),
   prep: (r) => tr("{tool} を準備中…", { tool: r.pname || tr("ツール") }),
   tool: (r) => { const n = chatAgentsBusy(r); return n ? tr("サブエージェント {count}件が作業中", { count: n }) : tr("{tool} を実行中", { tool: r.pname || tr("ツール") }); },
 };
@@ -42,7 +44,7 @@ const chatElapsed = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); retu
 function chatStatusHtml(i) {
   const r = chatRunOfMsgs(CH.panes[i]?.msgs); if (!r) return "";
   const label = (CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r);
-  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${r.phase === "tool" && r.ptext ? `<span class="chat-status-t">${esc(r.ptext)}</span>` : ""}<span class="memo-spacer"></span><small>${chatElapsed(Date.now() - (r.started || Date.now()))}</small>${typeof chatTools !== "undefined" && route() === "chat" ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>` : ""}${chatAgentsHtml(r)}`;
+  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${["tool", "bg"].includes(r.phase) && r.ptext ? `<span class="chat-status-t">${esc(r.ptext)}</span>` : ""}<span class="memo-spacer"></span><small>${chatElapsed(Date.now() - (r.started || Date.now()))}</small>${typeof chatTools !== "undefined" && route() === "chat" ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>` : ""}${chatAgentsHtml(r)}`;
 }
 // 左の一覧の、応答中の会話の2行目: 今やっていること・経過時間（例「Edit を実行中 · 1分20秒」）
 function chatRunLine(r) {

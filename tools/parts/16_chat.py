@@ -1221,6 +1221,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     _chat_handoff_begin(job)
     cur = {"id": None}
     subs = chat_subagents.SubAgents()   # サブエージェント（Agent ツール）の動き。中の出力はメインの返事に混ぜない
+    shells = chat_subagents.BackgroundShells()   # background Bash that keeps the turn open after the reply
 
     def emit(e):
         if e:
@@ -1262,9 +1263,11 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                 if not pid and not j.get("isSidechain"):
                     emit({"k": "compaction"})
             elif t == "system":
+                shells.finished(j)
                 emit(subs.system(j))
             elif t == "stream_event":
                 ev = j.get("event") or {}
+                emit(shells.waiting(ev, pid))
                 if pid:   # サブエージェントの中: 考え始めた・ツールを組み立て始めただけ知らせる
                     b = (ev.get("content_block") or {}) if ev.get("type") == "content_block_start" else {}
                     if b.get("type") in ("thinking", "redacted_thinking"):
@@ -1299,6 +1302,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                             tool["pending"] = True
                         emit(tool)
                         emit(subs.started(c, pid))
+                        shells.started(c, pid)
                         if pid:
                             emit(subs.state(pid, "tool", name=c.get("name"), text=_tool_brief(c.get("name"), c.get("input") or {})))
             elif t == "user":
@@ -1309,6 +1313,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                     emit({"k": "phase", "s": "after"})   # ツールが終わり、結果を読んで次を考えている
                 for c in results:
                     emit(subs.result(c))
+                    shells.result(c)
                     edit = pending_edits.pop(c.get("tool_use_id"), None)
                     if edit and not c.get("is_error"):
                         emit(edit)

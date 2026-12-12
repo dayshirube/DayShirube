@@ -1400,6 +1400,7 @@ const UI_MESSAGES_EN = {
   "起動中…": "Starting…",
   "考え中…": "Thinking…",
   "結果を読んで考え中…": "Reviewing results…",
+  "返事は終わりました。裏の作業 {count}件の終了待ち": "Reply done. Waiting for {count} background task(s) to finish",
   "返事を書いています…": "Writing a reply…",
   "利用できません": "Unavailable",
   "今すぐ実行には Claude Code が必要です": "Run now requires Claude Code",

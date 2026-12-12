@@ -69,3 +69,34 @@ class SubAgents:
         if j.get("subtype") == "task_progress" and j.get("last_tool_name"):
             return self.state(pid, "tool", name=j["last_tool_name"], text=str(j.get("description") or "")[:160])
         return None
+
+
+class BackgroundShells:
+    """Main-agent Bash commands started with run_in_background.
+
+    In print mode, Claude Code keeps the turn open (no `result`) until every background task ends,
+    so a finished reply can look stuck. This tells the screen why the run is still going."""
+
+    def __init__(self):
+        self.running: dict[str, str] = {}   # tool_use id -> description
+
+    def started(self, c: dict, parent: str | None) -> None:
+        inp = c.get("input") or {}
+        if not parent and c.get("name") == "Bash" and inp.get("run_in_background") and c.get("id"):
+            self.running[c["id"]] = str(inp.get("description") or inp.get("command") or "")[:80]
+
+    def result(self, c: dict) -> None:
+        if c.get("is_error"):
+            self.running.pop(c.get("tool_use_id"), None)
+
+    def finished(self, j: dict) -> None:
+        if j.get("subtype") == "task_notification":
+            self.running.pop(j.get("tool_use_id"), None)
+
+    def waiting(self, ev: dict, parent: str | None) -> dict | None:
+        """Phase event when the reply ended but background commands still hold the turn open."""
+        if parent or ev.get("type") != "message_delta" or not self.running:
+            return None
+        if (ev.get("delta") or {}).get("stop_reason") != "end_turn":
+            return None
+        return {"k": "phase", "s": "bg", "n": len(self.running), "text": " · ".join(self.running.values())[:160]}
