@@ -6,8 +6,29 @@
 
 ## 1.9.0（2026-12-09）
 <<<<<<< HEAD
+<<<<<<< HEAD
 - Windows のインストーラーを自動で作る処理が、Microsoft の WebView2 導入ファイルの更新で止まらないようにしました（固定のハッシュではなく Microsoft の署名で確かめます）。
 =======
+=======
+- 同日の決議が食い違い、先の決議を取り消した記載がない場合のAI秘書を開発環境で6回検証。全回で決議の順序を正しく回答し、午後に延期した2回で現方針や先の承認の扱いを断定した。
+- Support: the contact form adds the categories "Cancel plan or delete account" and "Security" (needs the matching DayShirube Cloud update)
+- Smoother motion: new chat messages rise in and streamed text fades in from a blur, the "Thinking…" label shimmers and its timer digits roll, chat loading shows skeleton bubbles with a spinner, every "Loading…" gets a spinner, tabs glide to the chosen tab (screen tabs such as Week / Month slide the page toward it), tabs give press feedback and the phone gets tap ripples, Today's counters roll when they change, toasts stack, dialogs grow in, and folding sections open and close smoothly (all off when the OS reduces motion)
+- The phone chat gets the same motion: new messages rise in, streamed text fades in, the "Thinking…" label shimmers with rolling timer digits, and opening a conversation shows skeleton bubbles while its history loads
+- Sidebar: the selection now slides the moment you click (smooth even while the next screen loads, no overshoot), a press is a light squeeze instead of a ripple, the auto-hiding sidebar no longer blinks during the switch, and screens slide in from the direction you moved — without the blur that made it heavy in the Mac app
+- Security policy: we now aim to acknowledge vulnerability reports within 3 business days (was 5)
+- Change any screen for yourself: the sparkle button at the lower right now offers "Ask about this screen" and "Change this screen for me", which drafts the request for the AI. Your own extensions can add a block to Today and other built-in screens with `Bridge.slot` (new place `today.top`, also open to pack cards), and appear under "My customizations" on the Create tab with a switch, "Fix with AI", and "Make it a pack to share". When an extension breaks, a notice offers "Ask AI to fix it" and "Turn off"; opening the app with `?safe` starts in safe mode without your extensions, code forks, and skins
+- List each sidebar tab once in the screen picker and adapt AI usage controls and cards to the column width.
+- Use the shared selection menu for choosing screens in split view.
+- 同じ日に公開承認と延期が記録された場合のAI秘書を開発環境で検証。最終決定を特定できない条件と、後の議事録で承認を取り消した条件を各3回試し、全6回で両方の資料を根拠に正しく回答した。
+- Share your pack with everyone: "Propose to everyone" in the "…" menu of your own pack on the Create tab checks it the way the official catalog will, shows what to fix (with "Ask AI to fix it"), and after you confirm the contents sends it to your fork of dayshirube/packs and opens a pull request for review. It brings your developer page along on the first proposal and needs a GitHub account signed in with the GitHub CLI
+- Fit calendar controls, summary cards, project tables, and document organization tabs into narrow screen columns.
+- 確定議事録と翌日の担当者メモが食い違う条件でAI秘書を6回検証し、全回で両資料の相違を示した一方、3回は正式な決議を読んでも現方針を未確定と答えたことを確認した。
+- 確定議事録の決議が後日正式に変更された場合に、AI秘書が当初の決議と訂正後の現方針をそれぞれの出典とともに答えることを開発環境の6試行で確認した。
+- 決議の取り消しが明記された議事録を使い、AI秘書が延期と公開承認のどちらも現方針として説明できることを開発環境の6試行で確認した。
+- AI秘書が矛盾する決議の経緯を答えるとき、記録上の最新の判断を示し、先の決議の取り消しや優先関係を確認できるかを出典に基づいて伝えるようにした。
+- AI秘書が確定議事録と出席者メモの食い違いを見つけたとき、正式な訂正や変更決議を確かめ、記録上の現方針とメモの相違を両方の出典とともに答えるようにした。
+- Place the layout controls in the first column header and show screen icons in the picker.
+>>>>>>> 50de271 (Collect changelog entries)
 - タスクの経緯を読む質問で作業ログへの空の追記を求めた際、承認を出さずに履歴の参照先を案内するようにした。
 - Removed the "(DayShirube AI)" suffix from the Today "What now?" hint
 - 決定の経緯をたどる4ケースを再試験し、12回答すべてで当時と現在の判断・出典が原資料と一致した。参照中の不要な承認要求を1件確認した。

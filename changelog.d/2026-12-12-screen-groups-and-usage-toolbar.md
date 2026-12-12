@@ -1,1 +1,0 @@
-- List each sidebar tab once in the screen picker and adapt AI usage controls and cards to the column width.
