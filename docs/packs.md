@@ -203,7 +203,7 @@ icon: "M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm4 
 
 | 段階 | すること |
 |---|---|
-| 確かめる（`propose-check`） | 配布候補を作り（`pack publish --preview` と同じ）、置き場の CI（`dayshirube/packs` の `tools/catalog.py validate`）が断るものを先に出す: `author_id` が設定の開発者 ID と同じか（人から受け取ったパックは申請できない）・`listed: false`・`screens`・CHANGELOG.md の今の版・置けない種類と 512KB を超えるファイル・Python。ログイン中なら、同じ id が別の作者で出ていないか・同じ版が公開済みでないかも見る。何も送らない |
+| 確かめる（`propose-check`） | 配布候補を作り（`pack publish --preview` と同じ）、置き場の CI（`dayshirube/packs` の `tools/catalog.py validate`）が断るものを先に出す: `author_id` が設定の開発者 ID と同じか（人から受け取ったパックは申請できない）・`listed: false`・`screens`・`author_icon` が 64px の正方形の PNG か・CHANGELOG.md の今の版・置けない種類と 512KB を超えるファイル・Python。ログイン中なら、同じ id が別の作者で出ていないか・同じ版が公開済みでないかも見る。何も送らない |
 | 申請（`propose`） | 本人が中身を確かめて［申請する］を押すと、公式の置き場への承認を記録し（`--approve` と同じ）、照合した候補を自分の fork の `dayshirube/publish/<候補ID>` に送り、`dayshirube/packs` へ PR を作る。開発者ページ（`developers/<ID>.json`）が置き場に無ければ、設定の開発者プロフィールから一緒に入れる。同じ候補をもう一度申請すると、送ったコミットと開いている PR を使い直す |
 | 審査・掲載 | 管理者が PR を審査してマージ（観点は置き場の CONTRIBUTING.md）。CI が `catalog.json` を作り直し、管理者が手元で署名を置く（下の「置き場（catalog）と更新」） |
 

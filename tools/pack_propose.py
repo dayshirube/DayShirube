@@ -62,6 +62,9 @@ def problems(candidate: Path, manifest: dict) -> list[str]:
             out.append(f"pack.yaml の {key} は置き場では使えません（画面は screens、スキルは skills/ のフォルダ）")
     if not manifest.get("screens") and kind not in DATA_KINDS:
         out.append("画面（screens）が1つもありません")
+    # The app hides any other size, and the catalog check does not look at it.
+    if manifest.get("author_icon") and not developer_profile.avatar(manifest.get("author_icon")):
+        out.append("pack.yaml の author_icon は 64px の正方形の PNG にしてください（開発者プロフィールの画像を選び直して保存すると作れます）")
     history = pack_lineage.history(candidate)
     version = str(manifest.get("version") or "")
     if version not in {h["version"] for h in history}:

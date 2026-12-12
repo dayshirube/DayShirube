@@ -43,6 +43,12 @@ class PackPropose(unittest.TestCase):
         for part in ("listed: false", "scripts", "画面（screens）", "今の版（9）", "Python"):
             self.assertIn(part, found)
 
+    def test_author_icon_must_be_the_64px_one(self):
+        candidate = pack_publish.preview(self.ws, "reading-pack")
+        for icon, refused in ((ICON, False), ("", False), ("data:image/png;base64,AAAA", True)):
+            found = "\n".join(propose.problems(candidate["path"], {"author_icon": icon}))
+            self.assertEqual("author_icon" in found, refused, icon[:30])
+
     def test_only_the_author_in_the_developer_profile_can_propose(self):
         with patch.object(propose.developer_profile, "read", return_value={}):
             self.assertIn("開発者 ID", propose.identity_problems(self.ws, {"author_id": "example-dev"})[0])
