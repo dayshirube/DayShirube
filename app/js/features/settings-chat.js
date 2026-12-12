@@ -14,10 +14,12 @@ function settingsChatModels(agent) {
     catalog = settingsAntigravity;
   }
   const models = new Map(agent.models.filter(([id]) => id));
-  for (const [id, name] of catalog?.models || []) models.set(id, name);
+  for (const [id, name] of catalog?.models || []) {
+    if ((name && name !== id) || !models.has(id)) models.set(id, name);
+  }
   const cli = catalog?.model || agent.default_model;
   if (cli && agent.id !== "claude" && !models.has(cli)) models.set(cli, cli);
-  return [["", tr("自動で選ぶ")], ...models];
+  return [["", tr("自動で選ぶ")], ...Array.from(models, ([id, name]) => [id, chatModelLabel(id, name)])];
 }
 
 function settingsChatDefaults(chat) {

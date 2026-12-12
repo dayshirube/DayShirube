@@ -1,6 +1,21 @@
 /* 選択肢は PC とスマホのチャットで揃える。 */
 "use strict";
 
+function chatModelLabel(id, label = id) {
+  if (label && label !== id) return label;
+  const gpt = /^gpt-(\d+(?:\.\d+)*)(?:-([a-z]+))?$/.exec(id);
+  if (gpt) {
+    const [, version, name] = gpt;
+    return `GPT-${version}${name ? " " + name[0].toUpperCase() + name.slice(1) : ""}`;
+  }
+  const claude = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-(\d{8}))?$/.exec(id);
+  if (claude) {
+    const [, name, major, minor, date] = claude;
+    return `Claude ${name[0].toUpperCase() + name.slice(1)} ${major}${minor ? "." + minor : ""}${date ? " (" + date + ")" : ""}`;
+  }
+  return id;
+}
+
 function chatDefaultOptions(options, defaultId, fallback = "既定") {
   const label = options.find(([id]) => id === defaultId)?.[1] || defaultId;
   const name = defaultId ? tr("{0}（既定）", { 0: tr(label) }) : tr(fallback);

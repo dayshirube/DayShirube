@@ -18,12 +18,18 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
 
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CLAUDE_MODELS = (("auto", "おまかせ（依頼ごとに選ぶ）"), ("sonnet", "Sonnet"), ("opus", "Opus"), ("haiku", "Haiku（速い）"), ("fable", "Fable"))
+
+
+def claude_model_id(value: str | None) -> bool:
+    return bool(value and (value in dict(CLAUDE_MODELS) or re.fullmatch(r"claude-[a-z0-9][a-z0-9.-]{0,52}", value)))
+
 
 CLAUDE_CHAT_MODES = (
     ("safe", "許可: 編集と tasks.py だけ"),

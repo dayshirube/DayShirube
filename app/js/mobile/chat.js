@@ -27,8 +27,10 @@ const EFFORT_LABEL = { "": "既定", low: "浅め", medium: "ふつう", high: "
 // モデル: 選んだ AI の一覧にあるものだけ（無ければ既定）。名前は PC の画面と同じ（「モデル: 」は外す）
 function mobileModelOptions(agent) {
   if (!agent) return [];
-  const models = (agent.models || []).map(([id, label]) => [id, label.replace(/^(作業の)?モデル:\s*/, "")]);
-  return chatDefaultOptions(models, agent.chat_defaults?.model || agent.default_model,
+  const chosen = agent.chat_defaults?.model || agent.default_model;
+  const models = (agent.models || []).map(([id, label]) => [id, chatModelLabel(id, label).replace(/^(作業の)?モデル:\s*/, "")]);
+  if (chosen && !models.some(([id]) => id === chosen)) models.push([chosen, chatModelLabel(chosen)]);
+  return chatDefaultOptions(models, chosen,
     agent.id === "bridge-ai" ? "自動で選ぶ" : "既定");
 }
 const curModel = () => mobileModelOptions(curAgent()).some(([v]) => v === M.chat.model) ? M.chat.model : "";

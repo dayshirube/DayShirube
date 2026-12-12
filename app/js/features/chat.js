@@ -1125,26 +1125,38 @@ document.addEventListener("click", (e) => {
 const codexChatSettings = new Map();
 
 function chatCodexFolder(key) {
-  if (!codexChatSettings.has(key)) {
-    codexChatSettings.set(key, null);
+  let entry = codexChatSettings.get(key);
+  if (!entry) {
+    entry = { settings: null, retryAt: 0 };
+    codexChatSettings.set(key, entry);
+  }
+  if (Date.now() >= entry.retryAt) {
+    entry.retryAt = Infinity;
     apiGet("/api/codex/folder?" + key)
-      .then((settings) => codexChatSettings.set(key, settings))
-      .then(() => {
+      .then((settings) => {
+        if (!settings) return;
+        if (settings.models?.length) entry.retryAt = Date.now() + 5 * 60_000;
+        if (settings.models?.length || settings.folder_error || settings.auth === "signed_out" ||
+            settings.auth === "unavailable" || !entry.settings?.models?.length) entry.settings = settings;
         if (chatVisible() || (route() === "settings" && setTab() === "ai")) render(false);
         if (route() === "bots") botPaintChatControls(botsCur());
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (entry.retryAt === Infinity) entry.retryAt = Date.now() + 60_000; });
   }
-  return codexChatSettings.get(key);
+  return entry.settings;
 }
 
 function chatModelOptions(agent, key = new URLSearchParams(CH.cur ? { session: CH.cur } : { project: CH.proj || "" }).toString(), extraModel) {
   const settings = agent.id === "codex" && agent.ok ? chatCodexFolder(key) : null;
   const models = new Map(agent.models);
-  for (const [id, label] of settings?.models || []) models.set(id, label);
+  for (const [id, label] of settings?.models || []) {
+    if ((label && label !== id) || !models.has(id)) models.set(id, label);
+  }
   if (extraModel && !models.has(extraModel)) models.set(extraModel, extraModel);
   const chosen = agent.chat_defaults?.model || settings?.model || agent.default_model;
-  const options = [...models].map(([id, label]) => [id, chatPickShort(label)]);
+  if (chosen && !models.has(chosen)) models.set(chosen, chosen);
+  const options = [...models].map(([id, label]) => [id, chatPickShort(chatModelLabel(id, label))]);
   return chatDefaultOptions(options, chosen, agent.id === "bridge-ai" ? "自動で選ぶ" : "既定");
 }
 

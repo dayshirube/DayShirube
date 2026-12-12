@@ -201,6 +201,19 @@ class ChatHandoff(unittest.TestCase):
         self.assertEqual(self.codex_request("thread/start")["model"], "gpt-override")
         self.assertEqual(self.codex_request("turn/start")["effort"], "low")
 
+    def test_configured_claude_model_is_listed_and_used_as_default(self):
+        model = "claude-opus-5-5"
+        self.profile["agents"] = {"claude": {"models": ["opus", model]}}
+        self.profile["chat_defaults"] = {"claude": {"model": model, "hidden_models": [model]}}
+        self.profile["preferences"][chat_quota.PREFERENCE] = "off"
+        claude, = tasks.chat_agents(["claude"])
+        self.assertEqual(dict(claude["models"])["opus"], "Opus")
+        self.assertEqual(dict(claude["models"])[model], model)
+        self.assertEqual(claude["chat_defaults"]["hidden_models"], [model])
+        self.send(title="Pinned Claude model")
+        argv = self.calls[-1][0]
+        self.assertEqual(argv[argv.index("--model") + 1], model)
+
     def test_lowering_chat_limit_keeps_running_jobs_and_reports_configured_limit(self):
         self.profile["chat_defaults"] = {"claude": {"max_running": 1}, "codex": {"max_running": 6}}
         tasks.CHAT_JOBS.update(cl1={"agent": "claude", "done": False}, cl2={"agent": "claude", "done": False})

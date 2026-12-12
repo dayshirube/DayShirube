@@ -183,7 +183,7 @@ def _chat_defaults_map(profile: dict) -> dict:
 
 
 def _chat_default_valid(agent: str, field: str, value) -> bool:
-    from agents import AGENTS, CLAUDE_CHAT_MODES, CLAUDE_EFFORTS, CLAUDE_MODELS
+    from agents import AGENTS, CLAUDE_CHAT_MODES, CLAUDE_EFFORTS, claude_model_id
 
     if field == "max_running":
         return type(value) is int and value in CHAT_RUNNING_CHOICES
@@ -200,7 +200,7 @@ def _chat_default_valid(agent: str, field: str, value) -> bool:
                 and all(model and _chat_default_valid(agent, "model", model) for model in value))
     if field == "model":
         if agent == "claude":
-            return isinstance(value, str) and (not value or value in dict(CLAUDE_MODELS))
+            return isinstance(value, str) and (not value or claude_model_id(value))
         return isinstance(value, str) and (not value or re.fullmatch(r"[^\W-][\w.:-]{0,59}", value) is not None)
     return False
 

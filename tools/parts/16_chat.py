@@ -10,7 +10,7 @@ import chat_media
 import chat_quota
 import chat_subagents
 import codex_chat
-from agents import CLAUDE_EFFORTS, CLAUDE_MODELS, INTERRUPTED_EXIT_CODES
+from agents import CLAUDE_EFFORTS, CLAUDE_MODELS, INTERRUPTED_EXIT_CODES, claude_model_id
 
 # ---------- チャット（画面から Claude Code の CLI を動かす。サブスクのログインで動くので API の従量課金は使わない） ----------
 CHAT_SESSIONS = DATA / "chat_sessions.json"   # 生成物（.gitignore）。画面のチャットの一覧
@@ -456,7 +456,7 @@ def chat_ask_mode() -> str:
 
 
 def chat_agents(agent_ids=None) -> list[dict]:
-    """チャットで選べる AI。Claude は常に先頭。他の AI のモデルは profile.yaml の agents.<id>.models で足せる。"""
+    """List chat agents and merge model candidates from the workspace profile."""
     import agents, settings
     prof = load_profile() if (DATA / "profile.yaml").exists() else {}
     conf = prof.get("agents") or {}
@@ -480,12 +480,16 @@ def chat_agents(agent_ids=None) -> list[dict]:
         if a.hidden or (agent_ids is not None and a.id not in agent_ids) or (a.id in BRIDGE_AI_AGENTS and not bridge_ai_enabled(prof)):
             continue
         i = a.info(ROOT)
-        extra = [[m, m] for m in ((conf.get(i.get("account_provider") or a.id) or {}).get("models") or []) if isinstance(m, str)]
-        i["models"] = [list(x) for x in i["models"]] + extra
         i["modes"] = [list(x) for x in i["modes"]]
         out.append(i)
     for row in out:
-        defaults = row["chat_defaults"] = settings.chat_defaults(prof, row.get("account_provider") or row["id"])
+        provider = row.get("account_provider") or row["id"]
+        models = dict(row["models"])
+        for model in (conf.get(provider) or {}).get("models") or []:
+            if isinstance(model, str) and (provider != "claude" or claude_model_id(model)):
+                models.setdefault(model, model)
+        row["models"] = [list(item) for item in models.items()]
+        defaults = row["chat_defaults"] = settings.chat_defaults(prof, provider)
         if "speed" in defaults and (row["id"] != "bridge-ai" or (row["ok"] and not agents.CodexAPI().bin())):
             row["speeds"] = [list(option) for option in settings.CHAT_SPEEDS]
         model = defaults["model"]
@@ -1166,7 +1170,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         launch_settings["fastMode"] = speed == "fast" and model == "opus"
     if launch_settings:
         argv += ["--settings", json.dumps(launch_settings)]
-    if model in dict(CLAUDE_MODELS):
+    if claude_model_id(model):
         argv += ["--model", model]
     if effort in CLAUDE_EFFORTS:
         argv += ["--effort", effort]
