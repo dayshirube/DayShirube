@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)][string]$Setup,
     [string]$PreviousSetup,
     [switch]$SkipDesktop,
