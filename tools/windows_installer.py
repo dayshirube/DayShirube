@@ -37,12 +37,15 @@ def _signature(path: Path) -> tuple[str, str]:
     if os.name != "nt":
         target = subprocess.check_output(["wslpath", "-aw", target], text=True).strip()
     literal = target.replace("'", "''")
+    # No double quotes in the script: they do not survive the Windows command line intact.
     script = (f"$s = Get-AuthenticodeSignature -LiteralPath '{literal}'; "
-              "[Console]::Out.Write([string]$s.Status + \"`n\" + [string]$s.SignerCertificate.Subject)")
-    out = subprocess.run([*_powershell(), "-NoProfile", "-NonInteractive", "-Command", script],
-                         capture_output=True, text=True, check=True).stdout
-    status, _, subject = out.replace("\r", "").partition("\n")
-    return status.strip(), subject.strip()
+              "Write-Output ([string]$s.Status); Write-Output ([string]$s.SignerCertificate.Subject)")
+    result = subprocess.run([*_powershell(), "-NoProfile", "-NonInteractive", "-Command", script],
+                            capture_output=True, text=True)
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    if result.returncode or not lines or not lines[0]:
+        raise ValueError(f"Could not read the signature of {path.name}: {(result.stderr or result.stdout).strip()[:500]}")
+    return lines[0], (lines[1] if len(lines) > 1 else "")
 
 
 def _check_microsoft_signed(path: Path) -> None:
