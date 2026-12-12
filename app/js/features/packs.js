@@ -413,7 +413,7 @@ function packManageCard(p, creator = false, shot = false) {
   const base = p.based_on;
   const baseVersion = base?.mode === "code" ? base.version : base?.current;
   const parents = packParents(p);
-  const included = p.kind === "feature" && !p.direct && parents.length;
+  const included = (p.kind === "feature" || !p.official) && !p.direct && parents.length;
   const status = base
     ? `<button type="button" class="pk-title" data-pk-base="${esc(base.id)}">${esc(tr("「{0}」をもとに", { 0: lookEdParentName(base) }))}${baseVersion ? ` (v${esc(baseVersion)})` : ""}</button>${base.mode === "code" && base.updated ? ` · ${esc(tr("元の更新あり"))}` : ""}`
     : included ? esc(tr("「{0}」に含まれる", { 0: parents.join("・") })) : "";
@@ -421,7 +421,7 @@ function packManageCard(p, creator = false, shot = false) {
   // スイッチで持ったまま止める・再開する（外すのは「…」）。公式のパック・機能（パックに含まれる機能も）は止める印（paused）、
   // 派生と切り替える間・着せ替え・手元のパックは入れる・外すのスイッチ
   const switching = !p.official || p.kind === "skin" || !!p.replaced_by;
-  const toggle = switching && !included ? packToggle(p, false) : packPauseToggle(p);
+  const toggle = switching && !(included && p.official) ? packToggle(p, false) : packPauseToggle(p);
   if (creator) return packRow({ item: p, meta: status, controls: switching && !included ? toggle : "", menu: packManageMenu(p, true), shot });
   return packRow({ item: p, meta: status, controls: open + toggle, menu: packManageMenu(p), shot });
 }

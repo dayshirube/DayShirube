@@ -86,8 +86,10 @@ async function packCatalogUpdate(id) {
     if (ch.same) { toast(tr("新しい版はありません")); return; }
     const lines = [tr("{0} を更新しますか？（{1} → {2}）", { 0: id, 1: ch.from || "?", 2: ch.to || "?" }), ""];
     for (const [k, label] of [["added", "足されるファイル"], ["removed", "消えるファイル"], ["changed", "変わるファイル"]]) if (ch[k]?.length) lines.push(tr(label) + ": " + ch[k].join("・"));
-    if (ch.dependencies?.length) lines.push(tr("一緒に追加する元のパック") + ": " + ch.dependencies.join("・"));
-    if (ch.more_features?.length) lines.push(tr("増える機能") + ": " + ch.more_features.join("・"));
+    const nameOf = (x) => PACK_CAT.data?.packs?.find((p) => p.id === x)?.name || x;
+    const bases = (ch.dependencies || []).filter((x) => !ch.more_features?.includes(x));
+    if (bases.length) lines.push(tr("一緒に追加する元のパック") + ": " + bases.map(nameOf).join("・"));
+    if (ch.more_features?.length) lines.push(tr("増える機能") + ": " + ch.more_features.map(nameOf).join("・"));
     if (ch.more_permissions?.length) lines.push(tr("増える権限") + ": " + ch.more_permissions.map((p) => tr(PACK_PERM[p] || p)).join("・"));
     if (ch.more_network?.length) lines.push(tr("増える通信の宛先") + ": " + ch.more_network.join("・"));
     if (ch.ai_text_changed) lines.push(tr("AI への指示（スキル・ルール）が変わります"));
@@ -116,8 +118,11 @@ document.addEventListener("click", async (e) => {
     if (t.dataset.pkcatRetry !== undefined) { t.disabled = true; await packCatalogLoad(); }
     else if (t.dataset.pkcatAdd) {
       t.disabled = true;
-      await packCatalogPost({ action: "add", id: t.dataset.pkcatAdd, catalog: t.closest("[data-pk-catalog]")?.dataset.pkCatalog },
-        tr("写しました。「マイパック」で確かめてから入れてください"));
+      const id = t.dataset.pkcatAdd;
+      const res = await packCatalogPost({ action: "add", id, catalog: t.closest("[data-pk-catalog]")?.dataset.pkCatalog });
+      const parts = (res.packs?.find((p) => p.id === id)?.linked_features || []).map((p) => p.name);
+      toast(tr("写しました。「マイパック」で確かめてから入れてください")
+        + (parts.length ? " " + tr("（一緒に追加: {0}）", { 0: parts.join("・") }) : ""));
     }
     else if (t.dataset.pkcatUpdate) await packCatalogUpdate(t.dataset.pkcatUpdate);
     else if (t.dataset.pkcatPublish) {
