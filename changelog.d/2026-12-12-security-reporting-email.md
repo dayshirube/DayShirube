@@ -1,1 +1,0 @@
-- Added a dedicated email address for private vulnerability reports.

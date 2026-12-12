@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.9.0（2026-12-09）
+- Added a dedicated email address for private vulnerability reports.
 - Windows のインストーラーを自動で作る処理が、Microsoft の WebView2 導入ファイルの更新で止まらないようにしました（固定のハッシュではなく Microsoft の署名で確かめます）。
 - 同日の決議が食い違い、先の決議を取り消した記載がない場合のAI秘書を開発環境で6回検証。全回で決議の順序を正しく回答し、午後に延期した2回で現方針や先の承認の扱いを断定した。
 - Support: the contact form adds the categories "Cancel plan or delete account" and "Security" (needs the matching DayShirube Cloud update)
