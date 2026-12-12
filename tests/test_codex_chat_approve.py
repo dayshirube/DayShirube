@@ -177,7 +177,8 @@ class CodexChatApprove(unittest.TestCase):
             turn = json.loads((self.root / "turn.json").read_text())
             prompt = turn["input"][0]["text"]
             self.assertIn("https://platform.openai.com/api-keys", prompt)
-            self.assertIn("対象の作業フォルダ・タスク・確認済みの範囲・残った操作", prompt)
+            self.assertIn("sandbox_permissions を require_escalated", prompt)
+            self.assertIn("本人にターミナルでの実行は頼まないでください", prompt)
             self.assertNotIn("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません", prompt)
             self.assertEqual(turn["effort"], "low")
             self.assertEqual(turn["threadId"], SESSION)
@@ -268,8 +269,19 @@ class CodexChatApprove(unittest.TestCase):
         self.assertEqual((self.root / "policy.txt").read_text(), "never")
         turn = json.loads((self.root / "turn.json").read_text())
         self.assertIn("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません", turn["input"][0]["text"])
+        self.assertIn("盾を［範囲外の操作は確認］にして「続けて」", turn["input"][0]["text"])
         self.assertFalse(any(e["k"] == "approve" for e in events))
         self.assertFalse((self.root / "terms.md").exists())
+
+    def test_same_project_folders_are_writable_like_claude(self):
+        with TemporaryDirectory() as other:
+            folders = [{"project": "p", "path": str(self.root)}, {"project": "p", "path": other}]
+            with patch.object(tasks, "load_folders", return_value=folders):
+                job = tasks.chat_start_request({"message": "編集して", "agent": "codex", "mode": "no-confirm"}, local_controls=True)
+                self.wait(job, lambda r: r["done"])
+            args = json.loads((self.root / "codex-runtime.json").read_text())["args"]
+            roots = next(json.loads(a.split("=", 1)[1]) for a in args if a.startswith("sandbox_workspace_write.writable_roots="))
+            self.assertEqual(roots, [str(self.root.resolve()), str(Path(other).resolve())])
 
     def test_remembered_approvals_match_the_full_request_and_can_be_cleared(self):
         self.addCleanup(chat_approve.forget_approvals)

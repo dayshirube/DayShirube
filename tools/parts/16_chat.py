@@ -36,8 +36,10 @@ CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
                "表示用のファイルが読めることを確かめ、そのパスを使って ![画像の説明](/絶対パス/画像.png) で表示する。空白を含むパスは < > で囲む。"
                "Claude Code・Codex の許可を変えたいと頼まれても、~/.claude/settings.json などのユーザー設定は書き換えず、画面の許可メニュー（盾）で選べると案内する。"
                "チャット内で再生する動画を渡すときは、保存した MP4・WebM のパスか動画ファイルの直接 URL を [動画の説明](パスまたはURL) で貼る。"
-               "\n\nMac の Codex 会話を本人の通常のターミナルへ引き継ぐ必要がある場合は、"
-               "会話上部の［…］→［Mac のターミナルで続けるコマンドをコピー］から同じ Codex セッションを再開できると案内する。")
+               "\n\n作業は DayShirube の中で完結させる。範囲外の書き込み・ネット接続・署名などで止まっても、本人にターミナルを開かせない。"
+               "承認カードで頼めるなら頼み、頼めないターンなら止まった操作を一言伝えて、盾を［範囲外の操作は確認］にして「続けて」と送れば続けられると案内する。"
+               "Mac のターミナルへの引き継ぎ（会話上部の［…］→［Mac のターミナルで続けるコマンドをコピー］）は、"
+               "パスワードの入力など画面では答えられない対話が要るときだけ案内する。")
 CHAT_CHOICES = ("【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
                 "作業報告の後に、本人が取りそうな次の一手が2つ以上あるときも同じ形式にする。"
                 "質問と選択肢は返事と同じ言語で書き、各選択肢は押したときにそのまま送れる短い発言にする。"
@@ -540,16 +542,20 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
                      "画面の承認カードで本人が答えると、そのまま処理が続きます。") if ask_codex else ""
     if (agent_id == "codex" or account is not None) and mode != "reply":
-        if not ask_codex:
+        if ask_codex:
+            approval_hint += ("作業フォルダの外への書き込み・ネット接続・キーチェーン（署名・公証・クラウドの CLI の認証）が要る操作は、"
+                              "sandbox_permissions を require_escalated にして承認を求めてください。本人にターミナルでの実行は頼まないでください。")
+        else:
             approval_hint = ("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません。"
-                             "カードで扱えるコマンド・編集が止まったら、手入力の依頼で盾の［範囲外の操作は確認］を選ぶと試せることを案内してください。")
+                             "範囲外の操作で止まったら、ほかの方法を探す前に作業を区切り、止まった操作を一言伝え、"
+                             "盾を［範囲外の操作は確認］にして「続けて」と送れば承認カードで続けられると案内してください。"
+                             "ターミナルでの実行は頼まないでください。")
         approval_hint += (
             "\nOpenAI のキー発行画面を連携ツールで開けないときは、同じ操作の再試行を求める前に"
             "[OpenAI Platform の API キー画面](https://platform.openai.com/api-keys)を示し、本人が画面上で発行するよう案内してください。"
             "キーの値はチャットに貼らないよう伝えてください。"
-            "\n署名・公証などで実行環境を変える必要があると判断したら、失敗した操作と理由を観測結果に沿って説明し、"
-            "対象の作業フォルダ・タスク・確認済みの範囲・残った操作を短い引用ブロックにまとめてください。"
-            "DayShirube 内の別チャットも同じ実行制限を使うことがあるため、環境が変わると確認できた経路を案内してください。"
+            "\n承認を受けても失敗し、パスワードの入力など画面では答えられない対話が要るときだけ、失敗した操作と理由を観測結果に沿って説明し、"
+            "Mac のターミナルへの引き継ぎを案内してください。"
         )
     instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode), approval_hint)))
     try:   # ハーネス: この AI が設定では守れない約束を、チャットが代わりに守る（tools/harness.py）
@@ -567,7 +573,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
             text = HARNESS_PENDING.pop(session) + "\n\n---\n\n" + text
     extra = {"effort": effort} if effort and effort in dict(ag.efforts or []) else {}
     if app_server:
-        argv = codex_chat.argv(exe, ROOT.resolve(), mode, state=account.state_dir(), options=codex_accounts.AUTH_FILE) if account else codex_chat.argv(exe, ROOT.resolve(), mode)
+        roots = _chat_mentioned_dirs(message, cwd)   # same folders Claude gets with --add-dir
+        argv = (codex_chat.argv(exe, ROOT.resolve(), mode, state=account.state_dir(), options=codex_accounts.AUTH_FILE, roots=roots)
+                if account else codex_chat.argv(exe, ROOT.resolve(), mode, roots=roots))
         text = text if session else f"{system}\n\n---\n\n{text}"
     else:
         argv = ag.argv(exe, text, session, model or None, mode, cwd, ROOT.resolve(), paths, system, **extra)
