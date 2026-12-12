@@ -1,0 +1,1 @@
+- Security policy: we now aim to acknowledge vulnerability reports within 3 business days (was 5)

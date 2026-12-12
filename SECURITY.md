@@ -12,7 +12,7 @@ Please include:
 - steps to reproduce, and what an attacker could do
 - whether the issue is already public
 
-We aim to acknowledge a report within 5 business days and will keep you updated until it is fixed. Japanese or English is fine.
+We aim to acknowledge a report within 3 business days and will keep you updated until it is fixed. Japanese or English is fine.
 
 ## Scope
 
