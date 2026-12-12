@@ -25,6 +25,7 @@ function screenAiOpen(kind = "ask") {
   const r = $("#view").dataset.route;
   if (!r || r === "chat") return;
   const p = packAiOf(r), screen = screenAiTitle(r);
+  if (kind === "community") return packCommunity.start(p, "side");
   // "change": the AI picks the safe way (own extension, value or code fork, skin) by the rules in rules/BRIDGE.md
   if (kind === "change") chatOpenDraft((p ? tr("「{0}」パック（画面: {1}）を自分用に変えたい。", { 0: p.name, 1: screen })
     : tr("「{0}」の画面を自分用に変えたい。", { 0: screen })) + "\n");
@@ -47,7 +48,8 @@ function screenAiMenu() {
   m.id = "packAiMenu"; m.className = "pack-ai-menu"; m.setAttribute("role", "menu");
   m.setAttribute("aria-label", b.getAttribute("aria-label") || "");
   m.innerHTML = `<button type="button" role="menuitem" data-screen-ai="ask">${I.chat}<span>${tr("この画面について聞く")}</span></button>
-    <button type="button" role="menuitem" data-screen-ai="change">${I.edit}<span>${tr("この画面を自分用に変える")}</span></button>`;
+    <button type="button" role="menuitem" data-screen-ai="change">${I.edit}<span>${tr("この画面を自分用に変える")}</span></button>
+    ${packCommunity.eligible(packAiOf($("#view").dataset.route)) ? `<button type="button" role="menuitem" data-screen-ai="community">${I.users}<span>${tr("この画面の相談")}</span></button>` : ""}`;
   document.body.append(m);
   const r = b.getBoundingClientRect();
   m.style.right = `${Math.max(8, innerWidth - r.right)}px`;

@@ -1376,6 +1376,31 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, {"packs": packs.list_packs(ROOT, with_welcome=True)})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/pack-community":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import pack_community
+                    length = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < length <= 65536:
+                        raise ValueError("入力内容を確認してください")
+                    req = json.loads(self.rfile.read(length))
+                    if req["action"] == "pick":
+                        import folder_pick
+                        return self._json(200, {"path": folder_pick.pick("", "参加者と共有するフォルダを選んでください")})
+                    with _BACKUP_LOCK:
+                        res = pack_community.handle(ROOT, req)
+                        if req["action"] in ("apply", "undo"):
+                            import packs
+                            build_app()
+                            res["packs"] = packs.list_packs(ROOT, with_welcome=True)
+                        if req["action"] in ("apply", "undo") or (res.get("created") and res.get("room") == "local"):
+                            backup("画面: パックの相談と工夫")
+                    return self._json(200, res)
+                except (KeyError, TypeError, AttributeError, StopIteration, RecursionError):
+                    return self._json(400, {"error": "相談を開き直してください"})
+                except (OSError, ValueError, yaml.YAMLError) as ex:
+                    return self._json(400, {"error": str(ex) or "操作を確認してください"})
             if self.path == "/api/pack-customize":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})

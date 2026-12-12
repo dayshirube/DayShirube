@@ -1,6 +1,6 @@
 # データ構成
 
-> 最終更新: 2026-12-12
+> 最終更新: 2026-12-13
 > 変更履歴: 2026-12-12 会議メモから既存タスクに記録する条件を明記
 > 変更履歴: 2026-12-11 高精度の音声入力で優先する語句（preferences.voice_words）を追記
 > 変更履歴: 2026-12-11 保管庫の日本語名とメモ本文での参照形式を追記
@@ -88,6 +88,8 @@ PC の［会話の道具］は、ブラウザの localStorage にワークスペ
 | `data/reading-log-covers.json` | 読書記録パックの表紙の画像（本の ID → data URL）。本探しで取り込んだ表紙か、本人が撮った写真を縮めたもの。 |
 | `data/jira.yaml` | 外部チケットとタスクの対応（下の「チケット管理」）。チケット管理パックを入れたときに雛形が入る（`packs/engineer/data/`） |
 | `data/ui.yaml` | ワークスペースごとの画面の設定。`language` は `ja`（既定）または `en`。表示、チャットの返答、音声認識の既定に使います。`nav_hidden` はサイドバーで隠す画面、`week_show_weekends` は週表示に土日を含める設定です（既定は `false`）。`nav_style` はサイドバーの表示で、`labels`（既定）か `icons`（アイコンのみ）です。`skin` は着せ替えのパックの id（空なら標準）、`accent` は差し色（`blue`・`indigo`・`violet`・`pink`・`red`・`orange`・`green`・`teal`・`graphite`。空なら着せ替えの色）です。`theme` は明るさ（`light`・`dark`。空なら OS に合わせる。PC の画面だけ）、`text_size` は文字の大きさ（`small`・`standard`（既定）・`large`・`xlarge`。PC・スマホ・パックの枠の中）です |
+| `data/pack-community/<キー>/` | 手元の相談。投稿、返信、反応、対応版、確認結果、取り下げを1操作につき1ファイルに保存。ワークスペースのバックアップ対象です。 |
+| `.bridge/pack-community/<キー>.json` | この PC の参加者 ID、表示名、共有先、既読・通知設定、直前の設定に戻すための情報。グループの投稿はワークスペース外の共有フォルダに保存します。[詳細](packs.md#相談と工夫) |
 | `data/packs.yaml` | 直接追加した標準パック・機能（`installed_official`）と手元のパック（`enabled`）、持ったまま止めている標準パック（`paused`）。アンインストールした自作のパックは `packs/_uninstalled/` に移る。旧形式の `disabled` も読める。`welcome` は導入ごとの識別子と、本人が「準備済み」にした記録。案内の会話は同じワークスペースの `data/chat_sessions.json` から照合する。[パックの使い方](packs.md) |
 | `packs/<id>/pack.yaml`・`theme.yaml` | 派生した着せ替えは `pack.yaml` の `based_on` に元の情報を、`theme.yaml` に形式の版と変更した値を保存します。適用するときは元の最新の値に重ねます。カタログから受け取ったパックは取得元の URL を `source_catalog` に記録します。派生がカタログのパックを元にしている場合は `based_on.catalog` と元の ID で照合します。切り離すと現在の色と形を `theme.yaml` に保存し、`based_on` を外します。 |
 | `packs/<id>/CHANGELOG.md`・`pack.yaml` の `sharing` | 版の履歴は `## 版 — YYYY-MM-DD` と箇条書きで新しい順に書きます（パックの説明の「版の履歴」）。`sharing` は派生の公開範囲で、`open`（改造して公開してよい）か `personal`（自分用の改造まで）。書いていなければ公式は `open`、それ以外は `personal`。置き場の `catalog.json` の各パックにも `history`・`sharing`・`based_on`・`kind` を載せられます。 |

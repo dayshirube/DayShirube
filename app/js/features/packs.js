@@ -702,6 +702,8 @@ function openPackDoc(card, parentButton = null, from = null) {
           <div class="pk-doc-byline">${packDeveloper(p, kind)}${lineage ? lineage.badge : ""}</div>
           ${foot ? `<div class="pk-card-foot pk-doc-actions" data-pk-catalog="${esc(card.dataset.pkCatalog || "")}">${foot.innerHTML}</div>` : ""}
           ${kind === "catalog" && p.id_in_use ? packDocConflictHtml(p) : ""}
+          ${kind === "pack" && packCommunity.eligible(p) ? `<div class="pc-links">
+            ${packCommunity.entry(p, packCreateOpen() ? "author" : "board")}${packCommunity.entry(p, "tips")}</div>` : ""}
         </div></div>
       ${plain ? plain.tiles : packDocGalleryHtml(shots)}
     </header>
@@ -919,6 +921,7 @@ function viewPacks() {
         <a href="${PACK_MANAGE_URL}"${manage ? ' aria-current="page"' : ""}>${tr("マイパック")}</a>
         <a href="${PACK_CREATE_URL}"${create ? ' aria-current="page"' : ""}>${tr("作る")}</a>
       </nav>
+      ${packCommunity.entry(null,create?"author":"board")}
       ${manage || create ? "" : `<div class="pk-search" role="search">
         <label for="packSearch">${I.search}<span class="pk-sr-only">${tr("パックを検索")}</span></label>
         <input type="search" id="packSearch" value="${esc(packSearchQuery)}" placeholder="${tr("パックを検索")}" autocomplete="off">
