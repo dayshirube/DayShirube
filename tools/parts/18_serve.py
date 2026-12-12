@@ -1821,6 +1821,10 @@ def serve(port: int = 8765) -> None:
                     msg = f"画面: {res['date']} の自動の下書きを確定"
                 elif self.path == "/api/daily":
                     with worklog_lock():
+                        if "expected_blocks" in req:
+                            current = parse_daily_text(_daily_text(to_date(req["date"])) or "")["blocks"]
+                            if current != req["expected_blocks"]:
+                                raise ValueError("予定が変わりました。新しい案を確認してください")
                         res = save_daily(req["date"], req["blocks"], req.get("change") or "")
                     msg = f"画面: {res['date']} の時間割 {req.get('change') or ''}".strip()
                 elif self.path == "/api/task":

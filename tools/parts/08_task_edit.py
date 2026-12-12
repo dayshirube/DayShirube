@@ -339,8 +339,17 @@ def task_action(req: dict) -> dict:
     if act == "work_log":
         return work_log(req["id"], req)
     if act == "update":
+        if "expected_due" in req:
+            _, task = _task_and_project(req["id"])
+            if str(task.get("due") or "") != str(req["expected_due"] or ""):
+                raise ValueError("期限が変わりました。タスクを確認してください")
         return update_task(req["id"], req.get("fields") or {})
     if act == "add":
+        if req.get("check_duplicate"):
+            project = next((p for p in load_projects() if p.get("id") == req.get("project")), {})
+            title = _one_line(req.get("title"))
+            if any(_one_line(t.get("title")) == title for t in project.get("tasks") or []):
+                raise ValueError("同じ名前のタスクがあります。ボードで確認してください")
         return add_task(req)
     if act == "nudge":
         return nudge_task(req["id"])

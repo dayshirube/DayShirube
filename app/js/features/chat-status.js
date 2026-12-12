@@ -42,7 +42,7 @@ const chatElapsed = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); retu
 function chatStatusHtml(i) {
   const r = chatRunOfMsgs(CH.panes[i]?.msgs); if (!r) return "";
   const label = (CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r);
-  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${r.phase === "tool" && r.ptext ? `<span class="chat-status-t">${esc(r.ptext)}</span>` : ""}<span class="memo-spacer"></span><small>${chatElapsed(Date.now() - (r.started || Date.now()))}</small>${chatAgentsHtml(r)}`;
+  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${r.phase === "tool" && r.ptext ? `<span class="chat-status-t">${esc(r.ptext)}</span>` : ""}<span class="memo-spacer"></span><small>${chatElapsed(Date.now() - (r.started || Date.now()))}</small>${typeof chatTools !== "undefined" && route() === "chat" ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>` : ""}${chatAgentsHtml(r)}`;
 }
 // 左の一覧の、応答中の会話の2行目: 今やっていること・経過時間（例「Edit を実行中 · 1分20秒」）
 function chatRunLine(r) {

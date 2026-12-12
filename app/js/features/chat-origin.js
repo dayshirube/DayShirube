@@ -7,6 +7,7 @@ function chatOrigin(x) {
 // 会話の操作を共通メニューにまとめる。
 function chatSessMenu(ss) {
   const items = [];
+  if (typeof chatTools !== "undefined" && route() === "chat") items.push({ name: tr("会話の道具"), attrs: "data-ct-open=\"home\"" });
   if (SERVED && ss && (!ss.agent || ss.agent === "claude")) {
     const sid = ss.active_session || ss.id;
     if (ss.edited) items.push({

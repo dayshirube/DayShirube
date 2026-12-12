@@ -112,6 +112,7 @@ function chatReplyHtml(body, cwd, complete) {
   chatMediaLinks(template.content, (src) => chatLocalFile(src, cwd), complete);
   if (typeof chatChoicesDom === "function") chatChoicesDom(template.content, complete);   // 選択肢のボタン（chat-choices.js）
   if (typeof chatDelegateDom === "function") chatDelegateDom(template.content, complete);   // AI からの依頼カード（chat-delegate-card.js）
+  if (complete && typeof chatReview !== "undefined" && route() === "chat") chatReview.decorate(template.content);
   if (complete && typeof packForkProposalDom === "function") packForkProposalDom(template.content);
   if (typeof chatInlineDom === "function") chatInlineDom(template.content, cwd);   // タスクの番号・注記・パス（chat-inline.js）
   if (complete) {

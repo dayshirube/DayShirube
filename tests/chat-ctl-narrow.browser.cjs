@@ -69,7 +69,7 @@ async function checkThreePanes(origin) {
 
     const rows = await page.locator('.chat-ctl').evaluateAll(controls => controls.map(control => {
       const row = control.getBoundingClientRect();
-      const buttons = [...control.querySelectorAll('button.chat-pick-btn, button.chat-action-icon, button.chat-ctl-icon')];
+      const buttons = [...control.querySelectorAll('button.chat-pick-btn, button.chat-action-icon:not([hidden]), button.chat-ctl-icon')];
       return {
         width: row.width,
         height: row.height,

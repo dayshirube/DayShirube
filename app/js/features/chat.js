@@ -201,7 +201,10 @@ async function chatLoadList() {
         const isCurrent = () => P.cur === sid && P.msgs === msgs && !chatHistoryLoading(P);
         try {
           const { history } = await apiGet("/api/chat?session=" + encodeURIComponent(sid));
-          if (isCurrent()) P.msgs = runOfSid(sid)?.msgs || history;
+          if (isCurrent()) {
+            P.msgs = runOfSid(sid)?.msgs || history;
+            if (typeof chatCatchup !== "undefined") chatCatchup.read(P);
+          }
         } catch { if (isCurrent() && !runOfSid(sid)) P.cur = null; }
       }));
       chatSavePanes(); }
@@ -243,6 +246,7 @@ async function chatReadHistory(pane, sid, opening = false) {
     const { history } = await apiGet("/api/chat?session=" + encodeURIComponent(sid));
     if (!isCurrent()) return;
     pane.msgs = runOfSid(sid)?.msgs || history;
+    if (typeof chatCatchup !== "undefined") chatCatchup.read(pane);
   } catch (e) {
     if (!isCurrent()) return;
     toast(tr("履歴を読めませんでした: {error}", { error: e.message }), "err");
@@ -489,7 +493,7 @@ function chatApply(run, r) {
       if (!run.sid) {
         run.sid = e.session;
         const pi = paneOfMsgs(msgs);
-        if (pi >= 0) { chatPanelStarted(msgs, e.session); CH.panes[pi].cur = e.session; chatSavePanes(); }
+        if (pi >= 0) { chatPanelStarted(msgs, e.session); if (typeof chatTools !== "undefined") chatTools.started(CH.panes[pi], e.session); CH.panes[pi].cur = e.session; chatSavePanes(); }
         if (run.welcome) packWelcomeOpened(run.welcome, e.session);
         chatListSoon();
       }
@@ -860,12 +864,12 @@ function chatOpenAIKeyFormHtml(m) {
   return m._formHtml;
 }
 
-function chatMsgHtml(m, cwd, agent) {
+function chatMsgHtml(m, cwd, agent, index) {
   if (m.role === "compaction") return `<div class="chat-meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
-  if (m.role === "user") return `<div class="chat-msg user"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map(chatImageButton).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
+  if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map(chatImageButton).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
   if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`;
   if (m.role === "approve") return chatApproveHtml(m);
@@ -896,7 +900,7 @@ function chatMsgHtml(m, cwd, agent) {
     }
     html = complete ? m._md : chatCaret(m._md);
   }
-  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing"><i></i><i></i><i></i></span>`)}</article>${wl ? worklogCard(wl[1]) : ""}</div>`;
+  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing"><i></i><i></i><i></i></span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
 }
 // ---- 返事を1文字ずつ流して出す（届いた文は m.text に溜め、m.shown 文字目までを出す）。溜まった量が多いほど速く流し、遅れすぎない ----
 const chatTypeOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -945,7 +949,7 @@ function chatItems(msgs, cwd, agent, sid) {
   for (let k = 0; k < msgs.length; k++) {
     if (msgs[k].role === "user" || msgs[k].role === "handoff") { flush(); turn = k + 1; }
     if (msgs[k].role !== "tool") {
-      const html = chatMsgHtml(msgs[k], cwd, agent);
+      const html = chatMsgHtml(msgs[k], cwd, agent, k);
       if (html) out.push(html);   // 空の所要時間など、DOM に出ない項目は数えない
       continue;
     }
@@ -1292,6 +1296,7 @@ function chatPaneHtml(i, compact = false) {
           </div>
         </div>
         ${chatDevelopmentAvailable(CH.panes[i], chatAgentId()) ? `<label class="chat-development-choice"><input type="checkbox" data-chat-development ${CH.panes[i].development ? "checked" : ""} ${busy ? "disabled" : ""}> ${tr("専用ブランチで自動コミット")}</label>` : ""}
+        ${!compact && typeof chatTools !== "undefined" ? chatTools.banner(CH.panes[i]) : ""}
         <div class="chat-log" data-pane="${i}" data-chat-video-log="${esc(CH.cur || "")}">${chatLogHtml(CH.panes[i])}</div>
         ${(() => { const h = chatStatusHtml(i); return `<div class="chat-status${h ? " on" : ""}" data-pane="${i}">${h}</div>`; })()}
         <div class="chat-box">
