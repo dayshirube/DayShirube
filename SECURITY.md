@@ -6,6 +6,8 @@ Please **do not open a public issue** for security problems.
 
 Report privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** (private vulnerability reporting). Only the maintainers can see the report.
 
+You can also email [security@dayshirube.com](mailto:security@dayshirube.com).
+
 Please include:
 
 - what is affected (the local app, a pack, or DayShirube Cloud) and the version (`VERSION` or the version shown in the app)
