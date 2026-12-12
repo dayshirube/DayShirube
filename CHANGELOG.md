@@ -5,11 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.9.0（2026-12-09）
-<<<<<<< HEAD
-<<<<<<< HEAD
 - Windows のインストーラーを自動で作る処理が、Microsoft の WebView2 導入ファイルの更新で止まらないようにしました（固定のハッシュではなく Microsoft の署名で確かめます）。
-=======
-=======
 - 同日の決議が食い違い、先の決議を取り消した記載がない場合のAI秘書を開発環境で6回検証。全回で決議の順序を正しく回答し、午後に延期した2回で現方針や先の承認の扱いを断定した。
 - Support: the contact form adds the categories "Cancel plan or delete account" and "Security" (needs the matching DayShirube Cloud update)
 - Smoother motion: new chat messages rise in and streamed text fades in from a blur, the "Thinking…" label shimmers and its timer digits roll, chat loading shows skeleton bubbles with a spinner, every "Loading…" gets a spinner, tabs glide to the chosen tab (screen tabs such as Week / Month slide the page toward it), tabs give press feedback and the phone gets tap ripples, Today's counters roll when they change, toasts stack, dialogs grow in, and folding sections open and close smoothly (all off when the OS reduces motion)
@@ -28,12 +24,10 @@
 - AI秘書が矛盾する決議の経緯を答えるとき、記録上の最新の判断を示し、先の決議の取り消しや優先関係を確認できるかを出典に基づいて伝えるようにした。
 - AI秘書が確定議事録と出席者メモの食い違いを見つけたとき、正式な訂正や変更決議を確かめ、記録上の現方針とメモの相違を両方の出典とともに答えるようにした。
 - Place the layout controls in the first column header and show screen icons in the picker.
->>>>>>> 50de271 (Collect changelog entries)
 - タスクの経緯を読む質問で作業ログへの空の追記を求めた際、承認を出さずに履歴の参照先を案内するようにした。
 - Removed the "(DayShirube AI)" suffix from the Today "What now?" hint
 - 決定の経緯をたどる4ケースを再試験し、12回答すべてで当時と現在の判断・出典が原資料と一致した。参照中の不要な承認要求を1件確認した。
 - 秘書が決定の経緯を答える際、延期理由から再開条件を推定せず、実施状況はその記録がある場合に伝えるようにした。
->>>>>>> a5b2ab5 (Collect changelog entries)
 - 「はじめに」に動きを足しました。ようこそ画面の背景の光と名前の輝き、4つの丸で進み具合を示す段（済んだ丸から戻れる）、ステップの切り替え、明るさの円形の切り替え、AI の接続を確認できたときの印、勤務時間に合わせて変わる1日の帯、完了の紙吹雪。OS で動きを減らす設定では動かしません。
 - 画面を初めて開いたときに「この画面でできること」を案内するようにしました。スポットライトが画面の部分を順に照らし、吹き出しで説明します。最初は、サイドバー・検索・お知らせなど、どの画面でも使う場所の案内も出ます。ショートカットの一覧（?）の［この画面の説明］で見直せます。
 - 会議メモからタスクを更新するとき、「変更なし」の確認や参考に挙がったタスクに作業ログ・議事録リンク・更新日を追記しないようにした。
