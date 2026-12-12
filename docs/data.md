@@ -79,6 +79,7 @@ PC の［会話の道具］は、ブラウザの localStorage にワークスペ
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
 | `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。配下にタスク |
 | `data/folders.yaml` | 作業フォルダと資料庫の登録。資料庫は `role: 資料` で、大枠は任意。別の名前で管理する資料の分類は `within: docs` などで所属する共通フォルダを指定する。`exclude: [名前]` で一覧から外し、`allow: [名前]` で固定パスを配置の確認から外せる。`read_only: [相対パス]` で登録先の一部を資料ビューアから編集できないようにする |
+| `data/bookmarks.yaml` | 右パネルの Web のブックマーク（`bookmarks:` に url・title・added）。☆ で追加し、AI も編集できる。無ければ最初の追加で作る |
 | `data/launcher.yaml` | ランチャーの登録（Web サイトは Chrome、アプリは Windows のスタートメニューの ID で起動。Mac は名前の合う .app）。`sets` でまとめて開くセットを作れる。登録した項目だけが起動できる |
 | `data/recurring.yaml` | 定常タスク（繰り返し）のルール（下の「定常タスク」） |
 | `data/attendance.json` | 勤怠パック。日ごとの打刻 `days`（`in`・`out`・休憩 `breaks: [{start, end}]`・場所 `place`（office・home・out・trip）と行き先 `placeNote`・メモ `note`）、在席の状態 `presence`（`status`: auto か手で選んだ状態・選んだ日 `date`・ひと言 `note`）、有給の付与 `grants`（付与日・日数。2年で失効）、休暇 `leaves`（種類・期間・時間休の時間・理由・状態 draft／requested／approved／rejected／cancelled）、設定（1日の勤務時間 `dayHours`・申請文の宛名 `approver`）。最初の打刻で作成し、パックを外しても保持する。 |
@@ -164,6 +165,7 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `data/chat_sessions.json` / `data/claude_limits.json` | チャットの会話一覧（初回の命名待ちは `awaiting_title`、自動生成した会話名は `title`、手で保存した会話名は `custom_title`。AI を切り替えた会話は、最初のセッションの行の `segments` に区間と引き継ぎメモを記録。利用上限で自動で切り替わった区間は `reason: claude_usage_limit` を持つ）／最後に見えた使用量の上限（5時間・7日） |
 | `data/claude_cache.json` | AI エージェントタブの会話ログ集計のキャッシュ（ファイルの更新時刻ごと）。`tasks.py claude` で確認 |
 | `.bridge/launcher_auto.json` | ランチャーに自動で並ぶアプリのうち、出さないことにしたもの（`hidden`） |
+| `.bridge/web_history.json` | 右パネルの Web で開いたページの履歴（新しい順・最大1000件。`tools/web_library.py`） |
 | `.bridge/launcher_usage.json` | ランチャーの項目を使った回数と最後に使った日時（ホームの並び順・「さっき使った」） |
 | `data/versions.json` | ランチャーのアプリのバージョンのキャッシュ（取得日時つき）。`tasks.py versions` でも取り直せる |
 

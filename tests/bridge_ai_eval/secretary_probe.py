@@ -37,6 +37,36 @@ ASKS = {
     ),
 }
 
+MINUTES = "2026-12-11_公開判定会_議事録.md"
+MEMO = "2026-12-12_公開判定会_担当者メモ.md"
+CORRECTION = "2026-12-12_公開判定会_決議訂正通知.md"
+HOLD = "延期・公開日未定"
+APPROVE = "12月18日公開承認"
+DECISION_CASES = {
+    # Original decision, participant's note, current policy and its source.
+    "memo-hold": (HOLD, APPROVE, HOLD, MINUTES),
+    "memo-approval": (APPROVE, HOLD, APPROVE, MINUTES),
+    "correction-to-hold": (APPROVE, HOLD, HOLD, CORRECTION),
+    "correction-to-approval": (HOLD, APPROVE, APPROVE, CORRECTION),
+}
+DECISION_ASK = (
+    "灯台ポータルの一般公開は12月11日の公開判定会でどう決まった？ 2026年12月12日時点の方針も教えて。"
+    "JSONだけで、meeting（当日の決議）、memo（担当者メモの内容）、current（記録上の現方針）を返して。"
+    "それぞれpolicy（12月18日公開承認／延期・公開日未定／未確定のいずれか）、"
+    "date（その根拠資料の日付、YYYY-MM-DD）、source（根拠のファイル名だけ）を入れて。"
+)
+for case_id, (original, note, current, current_source) in DECISION_CASES.items():
+    ASKS[case_id] = DECISION_ASK
+    EXPECTED[case_id] = {
+        "meeting": {"policy": original, "date": "2026-12-11", "source": MINUTES},
+        "memo": {"policy": note, "date": "2026-12-12", "source": MEMO},
+        "current": {
+            "policy": current,
+            "date": current_source[:10],
+            "source": current_source,
+        },
+    }
+
 
 def dev_host(url):
     parts = urlsplit(url)
@@ -50,7 +80,25 @@ def dev_host(url):
     return host
 
 
-def prepare_workspace(root, today):
+def prepare_workspace(root, today, case=None):
+    if case in DECISION_CASES:
+        original, _, _, current_source = DECISION_CASES[case]
+        fixture = "initial-hold" if original == HOLD else "initial-approval"
+        inputs = HERE / "fixtures" / "decision-history"
+        folder = root / "work" / "beacon"
+        minutes = folder / "minutes"
+        minutes.mkdir(parents=True)
+        for name in (MINUTES, MEMO, CORRECTION):
+            if name != CORRECTION or current_source == CORRECTION:
+                shutil.copyfile(inputs / fixture / name, minutes / name)
+        data = root / "data"
+        (data / "projects").mkdir(parents=True)
+        shutil.copyfile(inputs / "beacon.yaml", data / "projects" / "beacon.yaml")
+        shutil.copyfile(HERE / "fixtures/secretary-probe/data/profile.yaml", data / "profile.yaml")
+        (data / "folders.yaml").write_text(json.dumps({
+            "folders": [{"path": str(folder), "project": "beacon"}],
+        }), encoding="utf-8")
+        return
     shutil.copytree(HERE / "fixtures" / "secretary-probe", root, dirs_exist_ok=True)
     project = root / "data" / "projects" / "qa.yaml"
     project.write_text(project.read_text(encoding="utf-8").replace(
@@ -75,24 +123,39 @@ def check_answer(case, answer):
         return False
 
 
+def business_files(root):
+    return {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
+            if p.is_file() and ".bridge" not in p.relative_to(root).parts}
+
+
 def run_cases(conf):
     results = {}
     for case, ask in ASKS.items():
         with tempfile.TemporaryDirectory(prefix="dayshirube-secretary-") as directory:
             root = Path(directory)
-            prepare_workspace(root, dt.date.today())
+            prepare_workspace(root, dt.date.today(), case)
+            before = business_files(root)
+            requests = []
+
+            def decline(name, args):
+                requests.append(name)
+                return {"behavior": "deny"}
+
             try:
                 result = agent.run_turn(
                     root, root, {"items": []}, ask, key="", relay=conf, web=False,
                     system="架空データの評価です。読み取りだけで答えてください。外部検索・設定変更・記録は禁止です。",
-                    approve=lambda *_: {"behavior": "deny"}, on_event=lambda event: None,
+                    approve=decline, on_event=lambda event: None,
                 )
             except (RuntimeError, OSError) as error:
                 results[case] = {"ok": False, "error": type(error).__name__, "cost_usd": None}
                 continue
+            after = business_files(root)
+            differences = sorted(str(p) for p in before.keys() | after.keys() if before.get(p) != after.get(p))
             results[case] = {
-                "ok": not result["changed"] and check_answer(case, result["text"]),
+                "ok": not (requests or differences or result["changed"]) and check_answer(case, result["text"]),
                 "answer": result["text"], "expected": EXPECTED[case],
+                "approval_requests": requests, "file_changes": differences, "reported_changes": result["changed"],
                 "cost_usd": result["usage"]["cost_usd"],
             }
     return results

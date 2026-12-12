@@ -1,6 +1,7 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
 > 最終更新: 2026-12-12
+> 変更履歴: 2026-12-12 開発環境の秘書回帰テストに、出席者メモと正式な訂正を見分ける4件を追加
 > 変更履歴: 2026-12-12 確定議事録と出席者メモの内容が異なる場合の現方針の答え方を追記
 > 変更履歴: 2026-12-12 矛盾する決議の日時と、取り消しや優先関係の確認方法を追記
 > 変更履歴: 2026-12-12 決定の経緯を答えるときの解除条件と実施状況の扱いを明記
@@ -281,7 +282,7 @@ OpenAI の Decisions API（`POST /v1/decisions`、モデルは `gpt-6-luna` だ�
 
 ### dev Gateway の秘書品質を定期確認する
 
-`tests/bridge_ai_eval/secretary_probe.py` は、架空の直下タスクの集計と、古い日誌を最新ログで補正できるかを、配備済みの dev Gateway で1件ずつ確認します。接続済みのワークスペースは dev の認証にだけ使います。結果・期待値・分かる範囲の料金を指定先に日時付き JSON で残し、不一致があれば終了コード1、接続を取得できなければ2で終了します。Gateway の試験アカウントの利用枠を使います。
+`tests/bridge_ai_eval/secretary_probe.py` は、配備済みの dev Gateway で、架空のタスク集計・日誌の補正と、決議の根拠を読み分ける4件の計6件を毎回確認します。決議の4件では、確定議事録と出席者メモが食い違う場合、さらに正式な訂正通知がある場合を、公開承認・延期の両方向で試します。当日の決議、担当者メモの内容、現方針を、それぞれの根拠の日付・ファイル名と組にしてJSONで採点します。書き込み承認要求や業務ファイルの変更も不合格になります。接続済みのワークスペースは dev の認証にだけ使います。結果・期待値・分かる範囲の料金を指定先に日時付き JSON で残し、不一致があれば終了コード1、接続を取得できなければ2で終了します。Gateway の試験アカウントの利用枠を使います。
 
 ```sh
 python3 tests/bridge_ai_eval/secretary_probe.py --workspace <dev接続済みワークスペース> --out <評価結果のフォルダ>
@@ -289,7 +290,7 @@ python3 tests/bridge_ai_eval/secretary_probe.py --workspace <dev接続済みワ�
 
 配備後に手動で1回実行し、結果を確認してから定期実行を登録します。Mac では同じコマンドに `--plist <出力先>/com.dayshirube.secretary-eval.plist` を付けると、毎週月曜10:00（Mac の現地時刻）の LaunchAgent を生成できます。ファイルを `~/Library/LaunchAgents/` に置き、`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.dayshirube.secretary-eval.plist` を通常のターミナルで実行します。ログインしている Mac と dev 接続が必要です。停止は `launchctl bootout gui/$(id -u)/com.dayshirube.secretary-eval` です。
 
-失敗が続く場合は JSON の回答と期待値を比べ、事実の抽出は道具、作業手順はスキル、共通の判断は CORE で見直します。変更後は手動で同じ2件を実行し、追加の依頼でも確かめます。
+失敗が続く場合は JSON の回答と期待値を比べ、事実の抽出は道具、作業手順はスキル、共通の判断は CORE で見直します。変更後は手動で同じ6件を実行し、追加の依頼でも確かめます。
 
 ## Antigravity を使い始める手順
 

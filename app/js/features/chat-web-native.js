@@ -21,6 +21,7 @@ if (WEB_NATIVE) {
       if (e.url) { W.url = e.url; sent[e.id] = e.url; }
       if (e.icon) W.icon = e.icon;
       W.title = e.title || W.title || ""; W.nav = { canBack: !!e.canBack, canForward: !!e.canForward };
+      if (!e.loading && typeof webLibVisit === "function") webLibVisit(W.url, W.title);   // history (web-library.js)
       const v = drawer.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(e.id)}"]`);
       if (!v) return;
       if (e.url) v.dataset.url = e.url;
@@ -30,6 +31,7 @@ if (WEB_NATIVE) {
       v.querySelector("[data-web-back]")?.toggleAttribute("disabled", !W.nav.canBack);
       v.querySelector("[data-web-fwd]")?.toggleAttribute("disabled", !W.nav.canForward);
       v.classList.toggle("web-loading", !!e.loading);
+      if (typeof webLibStarSync === "function") webLibStarSync();
       if (typeof chatPanelSync === "function") chatPanelSync();   // タブの名前を新しい題に
     },
   };

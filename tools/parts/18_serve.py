@@ -222,7 +222,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -268,6 +268,13 @@ def serve(port: int = 8765) -> None:
                         self._json(200, web_fetch.search(q["q"][0]) if q.get("q") else web_fetch.fetch((q.get("url") or [""])[0]))   # q= は Web 検索
                     except (ValueError, OSError) as ex:
                         self._json(400, {"error": str(ex)})
+                    return True
+                if u.path == "/api/web-library":   # Bookmarks and history of the right-panel Web (tools/web_library.py; this PC only)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                        return True
+                    import web_library
+                    self._json(200, web_library.view(DATA, GEN))
                     return True
                 if u.path == "/api/terminal":   # ターミナルの続きの出力（tools/terminal.py。この PC の画面からだけ）
                     if sys.platform == "win32":
@@ -880,6 +887,23 @@ def serve(port: int = 8765) -> None:
             # 他サイトからの書き込みを防ぐ: 独自ヘッダ必須（ブラウザはプリフライトになり、ここでは応答しない）
             if self.headers.get("X-Focus") != "1":
                 return self._json(403, {"error": "forbidden"})
+            if self.path == "/api/web-library":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    req = json.loads(self.rfile.read(size)) if 0 < size <= 16384 else None
+                except (ValueError, UnicodeError):
+                    req = None
+                if not isinstance(req, dict):
+                    return self._json(400, {"error": "bad request"})
+                import web_library
+                try:
+                    return self._json(200, web_library.change(DATA, GEN, req))
+                except ValueError as exc:
+                    return self._json(400, {"error": str(exc)})
+                except OSError:
+                    return self._json(500, {"error": "could not save"})
             if self.path == "/api/ics":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})

@@ -68,12 +68,13 @@ function chpLabel(t) {
   if (t.kind === "folder") return tr("フォルダ");
   if (t.kind === "changes") return tr("変更");
   if (t.kind === "follow") return tr("この応答の変更");
+  if (t.kind === "weblib") return tr("ブックマークと履歴");
   if (t.kind === "term") return t.title || tr("ターミナル");
   if (t.kind === "screen") return chpScreen(t.id)?.title || t.title || t.id;
   if (t.kind === "web") { if (t.title) return t.title; try { return new URL(t.url).host; } catch { return "Web"; } }
   return chpBase(t.path);
 }
-const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split" };
+const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star" };
 // サイドバーの項目（今日・カレンダーなど）を1つずつ。週／月のような中の切り替えは、開いた画面の上で選ぶ。
 // id はサイドバーの項目。開くのはその中で最後に見た画面（サイドバーと同じ）。会話の画面そのものは入れない
 function chpScreens() {
@@ -155,7 +156,7 @@ function chpHomeHtml() {
       ${card(`data-chp-open="recent"`, "clock", tr("新しい順"), tr("最近変わった資料"), !cwd)}
       ${card(`data-chp-open="changes"`, "swap", tr("変更"), sid ? tr("この会話で AI が直したファイル") : tr("会話を始めると見られます"), !sid)}
       ${D.bridge?.native_windows ? "" : card(`data-chp-open="term"`, "term", tr("ターミナル"), cwd ? tr("{0} で開く", { 0: chpBase(cwd) }) : tr("会話のフォルダがありません"), !cwd)}
-    </div>${chpScreenCards()}</div>`);
+    </div>${typeof webLibHomeHtml === "function" ? webLibHomeHtml() : ""}${chpScreenCards()}</div>`);
 }
 // 2つ目のアプリ: サイドバーの画面を右のタブで開く（「画面を並べる」と同じ仕組みの iframe）
 function chpScreenCards() {
@@ -181,7 +182,7 @@ function chpHits() {
   const rows = hits.map((d) => { const sub = d.path.slice(base.length), i = sub.lastIndexOf("/"); return `<button type="button" class="chat-pick-opt chat-doc-row" data-chat-docpick="${esc(d.path)}">${I.file}<span><b>${esc(sub.slice(i + 1))}</b>${i > 0 ? `<small>${esc(sub.slice(0, i))}</small>` : ""}</span><em>${esc(d.mtime ? d.mtime.slice(5) : "")}</em></button>`; }).join("");
   const find = url ? "" : `<button type="button" class="chat-pick-opt chat-doc-row" data-chp-search="${esc(q)}">${I.globe}<span><b>${tr("「{0}」を Web で検索", { 0: esc(q) })}</b><small>${tr("右のタブに結果を出します")}</small></span></button>`
     + `<button type="button" class="chat-pick-opt chat-doc-row" data-chp-ask="${esc(q)}">${I.spark}<span><b>${tr("AI に調べてもらう")}</b><small>${tr("チャットの入力欄に頼み方を入れます（送るのは自分で）")}</small></span></button>`;
-  return web + rows + find;
+  return web + rows + (typeof webLibHits === "function" ? webLibHits(q) : "") + find;
 }
 function chpFolderHtml(view) {
   CHD.view = view === "recent" ? "recent" : "tree";
@@ -202,6 +203,7 @@ async function chpOpen(t, from, restoring = false) {
   if (t.kind === "changes") { const sid = t.sid || chpSid(); if (sid) openAiSession(sid, null, from); return; }
   if (t.kind === "follow") { if (!chatFollowShow(t.changes || chatFollowChanges.get(CH.msgs), true)) chpOpen({ kind: "changes" }, from); return; }
   if (t.kind === "web") { const W = t.id && WEBS.get(t.id); if (W?.info) { webRender(t.id, W.mode || "page", from); return; } const u = chatWebUrl(t.url); if (u) chatOpenWeb(u, "", from, t.id); return; }
+  if (t.kind === "weblib") { webLibShow(from); return; }
   if (t.kind === "term") { if (t.id) termShow(t.id, from); else termNew(chatDocCwd(), from); return; }
   if (t.kind === "screen") {
     const s = chpScreen(t.id); if (!s) return;

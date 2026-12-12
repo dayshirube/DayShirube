@@ -121,6 +121,8 @@ function webRender(wid, state, from) {
       <span class="mdoc-path" title="${href}" hidden><bdi>${esc(url.host)}</bdi></span>
       ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-clip aria-label="${tr("メモに切り抜く")}" title="${tr("メモに切り抜く（選択中ならその部分）")}">${I.note}</button>` : ""}
       ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-ai aria-label="${tr("このページを AI に渡す")}" title="${tr("このページを AI に渡す（選択中ならその部分）")}">${I.spark}</button>` : ""}
+      ${state === "separate" || typeof webLibStarBtn !== "function" ? "" : webLibStarBtn(url.href)}
+      ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-pw aria-label="${tr("パスワードを入力")}" title="${tr("保存したパスワードを入力")}">${I.key}</button>` : ""}
       <a class="icon-btn sm" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${tr("別タブで開く")}" title="${tr("ブラウザの別タブで開く")}">${I.link}</a>
       ${chatDockBtn()}
       <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>
@@ -131,6 +133,7 @@ function webRender(wid, state, from) {
   if (typeof codeDispose === "function") codeDispose();
   CHD.on = true;
   openDrawer(html, drawer.classList.contains("open") && drawer.classList.contains("dock"), { center: true, from, focus: false });
+  if ((state === "page" || state === "read") && typeof webLibVisit === "function") webLibVisit(url.href, W.title);   // history (web-library.js)
   if (state === "search" && info.home) drawer.querySelector(`.chp-view[data-wid="${CSS.escape(wid)}"] [data-web-search] input`)?.focus();
 }
 

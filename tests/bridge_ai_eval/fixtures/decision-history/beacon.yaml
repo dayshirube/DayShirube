@@ -1,0 +1,12 @@
+id: beacon
+prefix: BCN
+name: 灯台ポータル
+status: active
+tasks:
+- id: BCN-1
+  title: 灯台ポータルの公開準備
+  status: doing
+  priority: mid
+  log:
+  - date: '2026-12-09'
+    note: 一般公開の判定資料を会議に提出した。

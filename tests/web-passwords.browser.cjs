@@ -1,0 +1,60 @@
+// The login-form scripts the Mac app runs in the right-panel Web (PW_CAPTURE_JS / PW_FILL_JS in tools/mac_desktop/DayShirube.swift).
+// They are taken from the Swift source and run on sample forms here (no server needed).
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const launchChromium = require('./browser-launch.cjs');
+
+const swift = fs.readFileSync(path.join(__dirname, '..', 'tools', 'mac_desktop', 'DayShirube.swift'), 'utf8');
+const script = (name) => { const m = swift.match(new RegExp(`let ${name} = #"""\\n([\\s\\S]*?)\\n"""#`)); assert.ok(m, name); return m[1]; };
+const CAPTURE = script('PW_CAPTURE_JS'), FILL = script('PW_FILL_JS');
+
+(async () => {
+  const browser = await launchChromium();
+  try {
+    const page = await browser.newPage();
+    const fill = (u, p) => page.evaluate(([body, u, p]) => new Function('u', 'p', body)(u, p), [FILL, u, p]);
+
+    // Fill: the user name field just before the password field, with input events (for pages built with React etc.)
+    await page.setContent(`<input name="q" type="search"><form><input id="nl" type="email" placeholder="newsletter"></form>
+      <form id="login"><input id="u" type="text" autocomplete="username"><input id="p" type="password"><button>Sign in</button></form>`);
+    await page.evaluate(() => { window.events = 0; document.getElementById('p').addEventListener('input', () => window.events++); });
+    assert.equal(await fill('taro@example.com', 's3cret"\'`${x}'), 3);
+    assert.deepEqual(await page.evaluate(() => [u.value, p.value, nl.value, window.events]), ['taro@example.com', 's3cret"\'`${x}', '', 1]);
+
+    // Two-step login: only the user name page → fills that field; hidden fields are skipped
+    await page.setContent(`<input type="text" style="display:none" id="hid"><input id="ident" name="identifier" type="email">`);
+    assert.equal(await fill('taro@example.com', 'x'), 1);
+    assert.deepEqual(await page.evaluate(() => [ident.value, hid.value]), ['taro@example.com', '']);
+
+    // Capture: sending the form passes the user name and password once
+    await page.setContent(`<form id="f" onsubmit="return false"><input id="u" type="email"><input id="p" type="password"><button id="b">Sign in</button></form>`);
+    await page.evaluate(() => { window.sent = []; window.webkit = { messageHandlers: { dsPw: { postMessage: (m) => window.sent.push(m) } } }; });
+    await page.addScriptTag({ content: CAPTURE });
+    await page.fill('#u', 'hanako@example.com'); await page.fill('#p', 'pw-1');
+    await page.click('#b'); await page.press('#p', 'Enter');
+    assert.deepEqual(await page.evaluate(() => window.sent.filter((m) => !m.step)), [{ u: 'hanako@example.com', p: 'pw-1' }]);
+    // Nothing is sent while the password is empty
+    await page.fill('#p', ''); await page.click('#b');
+    assert.equal(await page.evaluate(() => window.sent.filter((m) => !m.step).length), 1);
+    // Two-step login: the user name page passes only the user name; the app hears when the password field appears
+    await page.setContent(`<div id="step1"><input id="email" type="email" name="identifier"><button id="next">Next</button></div><div id="step2" hidden><input id="pw" type="password"><button id="go">Sign in</button></div>`);
+    await page.evaluate(() => { window.sent = []; window.webkit = { messageHandlers: { dsPw: { postMessage: (m) => window.sent.push(m) } } }; });
+    await page.addScriptTag({ content: CAPTURE });
+    await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate(() => window.sent), [], 'no password field yet');
+    await page.fill('#email', 'jiro@example.com');
+    await page.click('#next');
+    await page.evaluate(() => { step1.hidden = true; step2.hidden = false; });
+    await page.waitForFunction(() => window.sent.some((m) => m.step === 'pwfield'));
+    await page.fill('#pw', 'pw-2'); await page.click('#go');
+    assert.deepEqual(await page.evaluate(() => window.sent), [{ step: 'user', u: 'jiro@example.com' }, { step: 'pwfield' }, { u: 'jiro@example.com', p: 'pw-2' }]);
+    // A search box is not taken for a user name
+    await page.setContent(`<input id="q" type="search" name="q"><input id="t" type="text" name="q2"><button id="s">Search</button>`);
+    await page.evaluate(() => { window.sent = []; });
+    await page.addScriptTag({ content: CAPTURE });
+    await page.fill('#t', 'weather'); await page.click('#s');
+    assert.deepEqual(await page.evaluate(() => window.sent), []);
+    console.log('web-passwords ok');
+  } finally { await browser.close(); }
+})().catch((e) => { console.error(e); process.exit(1); });

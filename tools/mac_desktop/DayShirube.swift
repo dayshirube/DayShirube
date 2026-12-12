@@ -8,8 +8,11 @@
 //   --snapshot <png>   開いて落ち着いたら窓の画像を保存して終わる
 //   --features         開いたページで、音声・マイク・クリップボードなどの機能が使えるかを標準出力に出して終わる
 //   --demo-web <URL>   開いたら右パネルの Web でこのページを出し、重ねた窓の画像（--snapshot の保存先）を残して終わる
+//                      （DAYSHIRUBE_DEMO_PANEL_JS: 12 秒後に右パネルのページで動かす JS。試験用のログインフォームに入れて送るなど）
 //   --workspace/--port そのまま first_run.py へ渡す
 import AppKit
+import LocalAuthentication
+import Security
 import WebKit
 
 let HOME = NSHomeDirectory()
@@ -109,8 +112,99 @@ final class Core {
 }
 
 
+// ---- Saved passwords for the right-panel Web (Mac keychain only) ----
+// Passwords stay between this app and the keychain: never sent to the server, the workspace, Cloud or the AI.
+// Items are internet passwords marked with our creator code, so only DayShirube's own entries are listed.
+let NEVER_SAVE_KEY = "dayshirube.passwordNeverSave"
+enum Vault {
+  static let creator = NSNumber(value: 0x44536872 as UInt32)   // 'DShr'
+  static func query(_ host: String? = nil, _ account: String? = nil) -> [String: Any] {
+    var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrCreator as String: creator, kSecAttrProtocol as String: kSecAttrProtocolHTTPS]
+    if let host { q[kSecAttrServer as String] = host }
+    if let account { q[kSecAttrAccount as String] = account }
+    return q
+  }
+  static func list(_ host: String? = nil) -> [(host: String, account: String)] {
+    var q = query(host); q[kSecMatchLimit as String] = kSecMatchLimitAll; q[kSecReturnAttributes as String] = true
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let items = out as? [[String: Any]] else { return [] }
+    return items.map { (host: $0[kSecAttrServer as String] as? String ?? "", account: $0[kSecAttrAccount as String] as? String ?? "") }
+      .sorted { ($0.host, $0.account) < ($1.host, $1.account) }
+  }
+  static func password(_ host: String, _ account: String) -> String? {
+    var q = query(host, account); q[kSecMatchLimit as String] = kSecMatchLimitOne; q[kSecReturnData as String] = true
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+    return String(data: d, encoding: .utf8)
+  }
+  @discardableResult static func save(_ host: String, _ account: String, _ pw: String) -> Bool {
+    SecItemDelete(query(host, account) as CFDictionary)
+    var q = query(host, account)
+    q[kSecValueData as String] = Data(pw.utf8)
+    q[kSecAttrLabel as String] = "DayShirube: \(host)"
+    return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+  }
+  static func remove(_ host: String, _ account: String) { SecItemDelete(query(host, account) as CFDictionary) }
+}
+
+// Runs in an isolated script world (page scripts cannot see it or its message handler), in the main frame only.
+// When a login form is sent, it passes the user name and password to the app, which asks whether to save them.
+// Two-step logins (user name page, then password page): the first step passes only the user name (step "user"),
+// and the script tells the app when a password field shows up (step "pwfield"), so a confirmed fill can finish the second step.
+let PW_CAPTURE_JS = #"""
+(() => {
+  let last = '', lastUser = '', shown = false, timer = 0;
+  const users = 'input[type=email], input[type=text], input[type=tel], input:not([type]), input[autocomplete~=username]';
+  const visible = (e) => e.getClientRects().length > 0;
+  const userLike = (e) => e.type === 'email' || /username|email/.test(e.autocomplete || '') || /user|mail|login|account|identifier/i.test(e.name + ' ' + e.id);
+  const post = (m) => window.webkit.messageHandlers.dsPw.postMessage(m);
+  const grab = () => {
+    const pw = [...document.querySelectorAll('input[type=password]')].find((e) => e.value);
+    if (!pw) {
+      const f = [...document.querySelectorAll(users)].find((e) => e.value && visible(e) && userLike(e));
+      if (f && f.value !== lastUser) { lastUser = f.value; post({ step: 'user', u: f.value.slice(0, 200) }); }
+      return;
+    }
+    const before = [...(pw.form || document).querySelectorAll(users)].filter((e) => e.value && (e.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const u = (before.pop() || {}).value || '';
+    const key = u + '\n' + pw.value; if (key === last) return; last = key;
+    window.webkit.messageHandlers.dsPw.postMessage({ u: u.slice(0, 200), p: pw.value.slice(0, 1000) });
+  };
+  addEventListener('submit', grab, true);
+  addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button, input[type=submit], [role=button]')) grab(); }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && (e.target.type === 'password' || userLike(e.target))) grab(); }, true);
+  const watch = () => {
+    timer = 0;
+    const has = [...document.querySelectorAll('input[type=password]')].some(visible);
+    if (has && !shown) post({ step: 'pwfield' });
+    shown = has;
+  };
+  new MutationObserver(() => { if (!timer) timer = setTimeout(watch, 250); })
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'type'] });
+  watch();
+})();
+"""#
+// Fills the visible login form (the user name field before the password field). The values come in as arguments, not script text.
+let PW_FILL_JS = #"""
+const vis = (e) => e && !e.disabled && !e.readOnly && e.getClientRects().length > 0;
+const set = (e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+const pw = [...document.querySelectorAll('input[type=password]')].find(vis);
+const all = [...document.querySelectorAll('input[type=email], input[type=text], input[type=tel], input:not([type]), input[autocomplete~=username]')].filter(vis);
+const user = pw ? all.filter((e) => e.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING).pop()
+  : all.find((e) => /user|mail|login|account|identifier/i.test(e.name + ' ' + e.id + ' ' + e.autocomplete)) || all[0];
+if (user && u) set(user, u);
+if (pw) { set(pw, p); pw.focus(); } else if (user) user.focus();
+return (user ? 1 : 0) + (pw ? 2 : 0);
+"""#
+// The script message handler keeps its target weakly (WKUserContentController holds handlers strongly)
+final class WeakHandler: NSObject, WKScriptMessageHandler {
+  weak var target: WKScriptMessageHandler?
+  init(_ t: WKScriptMessageHandler) { target = t }
+  func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { target?.userContentController(u, didReceive: m) }
+}
+
 // ---- 右パネルの Web: タブごとに1枚の WKWebView（DayShirube の画面の上に重ねる） ----
-final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   let id: String
   let view: WKWebView
   var observers: [NSKeyValueObservation] = []
@@ -122,8 +216,10 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     let c = WKWebViewConfiguration()
     if #available(macOS 14.0, *) { c.websiteDataStore = WKWebsiteDataStore(forIdentifier: PANEL_STORE) }   // 古い macOS では、画面と同じ置き場
     c.applicationNameForUserAgent = SAFARI_NAME
+    c.userContentController.addUserScript(WKUserScript(source: PW_CAPTURE_JS, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
     view = WKWebView(frame: .zero, configuration: c)
     super.init()
+    c.userContentController.add(WeakHandler(self), contentWorld: .defaultClient, name: "dsPw")
     view.navigationDelegate = self
     view.uiDelegate = self
     view.allowsBackForwardNavigationGestures = true
@@ -134,6 +230,57 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     observers.append(view.observe(\.isLoading) { [weak self] _, _ in self.map { $0.onState?($0) } })
     observers.append(view.observe(\.canGoBack) { [weak self] _, _ in self.map { $0.onState?($0) } })
     observers.append(view.observe(\.canGoForward) { [weak self] _, _ in self.map { $0.onState?($0) } })
+  }
+
+  // ---- saving a password after a login form was sent ----
+  var onCredential: ((String, String, String) -> Void)?   // host, user, password
+  var pending: (host: String, user: String, pw: String)?
+  var lastUser: (host: String, user: String, at: Date)?   // the first step of a two-step login (kept 10 minutes)
+  var armed: (host: String, user: String, pw: String, until: Date)?   // a confirmed fill waiting for the password page (2 minutes)
+  func userFor(_ host: String) -> String? {
+    guard let l = lastUser, l.host == host, Date().timeIntervalSince(l.at) < 600 else { return nil }
+    return l.user
+  }
+  func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+    let o = m.frameInfo.securityOrigin
+    guard m.name == "dsPw", m.frameInfo.isMainFrame, o.protocol == "https", !o.host.isEmpty, let b = m.body as? [String: Any] else { return }
+    switch b["step"] as? String {
+    case "user":
+      if let user = b["u"] as? String, !user.isEmpty { lastUser = (o.host, user, Date()) }
+      return
+    case "pwfield":
+      guard let a = armed else { return }
+      armed = nil
+      if a.host == o.host, Date() < a.until { fill(host: a.host, user: a.user, pw: a.pw) }
+      return
+    default: break
+    }
+    guard let pw = b["p"] as? String, !pw.isEmpty else { return }
+    let user = (b["u"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? userFor(o.host) ?? ""
+    pending = (o.host, user, pw)
+    // Offer once the form is gone (signed in) or the next page has loaded; not while the password field is still filled in
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+      self?.view.evaluateJavaScript("[...document.querySelectorAll('input[type=password]')].some((e) => e.value && e.getClientRects().length)", in: nil, in: .defaultClient) { r in
+        if case .success(let v) = r, (v as? Bool) == true { return }
+        self?.offerPending()
+      }
+    }
+  }
+  func offerPending() {
+    guard let p = pending else { return }
+    pending = nil
+    onCredential?(p.host, p.user, p.pw)
+  }
+  // Fill the login form with a saved password (after the owner confirmed with Touch ID or the Mac password)
+  // Only the user name page was there: keep the password for 2 minutes and fill it when the password page shows up.
+  func fill(host: String, user: String, pw: String) {
+    guard view.url?.host == host, view.url?.scheme == "https" else { return }   // the page moved to another site meanwhile
+    view.callAsyncJavaScript(PW_FILL_JS, arguments: ["u": user, "p": pw], in: nil, in: .defaultClient) { [weak self] r in
+      guard case .success(let v) = r else { return }
+      let got = (v as? NSNumber)?.intValue ?? 0
+      if got == 0 { log("右パネル: 入力欄が見つかりません") }
+      self?.armed = got == 1 ? (host, user, pw, Date().addingTimeInterval(120)) : nil
+    }
   }
 
   // Read the page: the selection if there is one, else the visible text (capped). Calls back with a JSON object.
@@ -164,6 +311,7 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     return nil
   }
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+    if pending != nil { offerPending() }
     let js = "(() => { const l = document.querySelector('link[rel~=\"icon\"], link[rel=\"apple-touch-icon\"]'); return l && l.href ? l.href : (location.protocol.startsWith('http') ? location.origin + '/favicon.ico' : ''); })()"
     w.evaluateJavaScript(js) { [weak self] r, _ in
       guard let self, let u = r as? String, u != self.icon else { return }
@@ -227,6 +375,13 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     decisionHandler(.prompt)
   }
 }
+
+// The panel's data store (its own on macOS 14+; older macOS shares the screen's, so DayShirube's own address is skipped)
+func panelStore() -> WKWebsiteDataStore {
+  if #available(macOS 14.0, *) { return WKWebsiteDataStore(forIdentifier: PANEL_STORE) }
+  return WKWebsiteDataStore.default()
+}
+func panelOwn(_ host: String) -> Bool { ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host.lowercased()) }
 
 func uniqueDownload(_ name: String) -> URL {
   let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: HOME + "/Downloads")
@@ -474,6 +629,50 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     case "back": panels[id]?.view.goBack()
     case "forward": panels[id]?.view.goForward()
     case "reload": panels[id]?.view.reload()
+    case "sites":   // the sites that keep data (cookies, storage) in the panel's store
+      panelStore().fetchDataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes()) { [weak self] recs in
+        let list = recs.filter { !panelOwn($0.displayName) }.map { r -> [String: Any] in
+          ["host": r.displayName, "cookies": r.dataTypes.contains(WKWebsiteDataTypeCookies),
+           "storage": !r.dataTypes.isDisjoint(with: [WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases, WKWebsiteDataTypeSessionStorage, WKWebsiteDataTypeWebSQLDatabases]),
+           "cache": !r.dataTypes.isDisjoint(with: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeFetchCache, WKWebsiteDataTypeOfflineWebApplicationCache])]
+        }
+        if let d = try? JSONSerialization.data(withJSONObject: list), let js = String(data: d, encoding: .utf8) {
+          self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webSites && DayShirubeHost.webSites(\(js))")
+        }
+      }
+    case "forgetSites":   // delete the data of the given sites (or all of them); DayShirube's own screen is never touched
+      let hosts = Set((b["hosts"] as? [String]) ?? []), all = b["all"] as? Bool ?? false
+      let store = panelStore(), types = WKWebsiteDataStore.allWebsiteDataTypes()
+      store.fetchDataRecords(ofTypes: types) { [weak self] recs in
+        let gone = recs.filter { !panelOwn($0.displayName) && (all || hosts.contains($0.displayName)) }
+        log("右パネルのサイトのデータを削除: \(gone.count) 件")
+        store.removeData(ofTypes: types, for: gone) {
+          self?.panels.values.forEach { $0.view.reload() }
+          self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webSitesGone && DayShirubeHost.webSitesGone(\(gone.count))")
+        }
+      }
+    case "fillPassword":   // the key button: fill the saved password for this page's site
+      guard let p = panels[id], let u = p.view.url, u.scheme == "https", let host = u.host else { callHost("webPwNone", ""); return }
+      if let a = p.armed, a.host == host, Date() < a.until { p.armed = nil; p.fill(host: host, user: a.user, pw: a.pw); return }   // second step, already confirmed
+      let accounts = Vault.list(host).map(\.account)
+      if accounts.isEmpty { callHost("webPwNone", host); return }
+      // On the password page of a two-step login, use the account typed on the first page
+      let typed = p.userFor(host).flatMap { u in accounts.first { $0.caseInsensitiveCompare(u) == .orderedSame } }
+      guard let account = typed ?? chooseAccount(host, accounts) else { return }
+      LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "\(host) のパスワードを入力する") { ok, _ in
+        DispatchQueue.main.async {
+          guard ok, let pw = Vault.password(host, account) else { return }
+          p.fill(host: host, user: account, pw: pw)
+        }
+      }
+    case "passwords": sendPasswords()
+    case "forgetPassword":
+      if let host = b["host"] as? String, let account = b["account"] as? String { Vault.remove(host, account); log("右パネル: 保存したパスワードを削除") }
+      sendPasswords()
+    case "allowSave":   // undo "never save for this site"
+      if let host = b["host"] as? String { UserDefaults.standard.set(neverSave().filter { $0 != host }, forKey: NEVER_SAVE_KEY) }
+      sendPasswords()
+    case "openPasswords": openPasswordsApp()
     case "sync":   // 開いているタブの一覧。閉じたタブのページは捨てる
       let keep = Set((b["ids"] as? [String]) ?? [])
       for (k, p) in panels where !keep.contains(k) {
@@ -484,8 +683,51 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     }
   }
 
+  // Call window.DayShirubeHost.<name>(<value as JSON>) on DayShirube's screen
+  func callHost(_ name: String, _ value: Any) {
+    guard let d = try? JSONSerialization.data(withJSONObject: [value], options: [.fragmentsAllowed]), let s = String(data: d, encoding: .utf8) else { return }
+    web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.\(name) && DayShirubeHost.\(name)(\(s)[0])")
+  }
+  func neverSave() -> [String] { UserDefaults.standard.stringArray(forKey: NEVER_SAVE_KEY) ?? [] }
+  // The list for the screen: sites and user names only, never the passwords
+  func sendPasswords() {
+    callHost("webPasswords", ["items": Vault.list().map { ["host": $0.host, "account": $0.account] }, "never": neverSave()] as [String: Any])
+  }
+  func chooseAccount(_ host: String, _ accounts: [String]) -> String? {
+    if accounts.count == 1 { return accounts[0] }
+    let a = NSAlert(); a.messageText = "\(host) で使うアカウント"
+    let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26)); pop.addItems(withTitles: accounts.map { $0.isEmpty ? "（ユーザー名なし）" : $0 })
+    a.accessoryView = pop; a.addButton(withTitle: "入力"); a.addButton(withTitle: "キャンセル")
+    return a.runModal() == .alertFirstButtonReturn ? accounts[pop.indexOfSelectedItem] : nil
+  }
+  // A login form was sent: ask whether to keep the password in the keychain
+  func offerSave(_ host: String, _ user: String, _ pw: String) {
+    if neverSave().contains(host) { return }
+    let had = Vault.list(host).contains { $0.account == user }
+    if had && Vault.password(host, user) == pw { return }
+    log("右パネル: パスワードの保存を確認 \(host)\(user.isEmpty ? "（ユーザー名なし）" : "")")
+    let a = NSAlert()
+    a.messageText = had ? "\(host) の保存したパスワードを更新しますか？" : "\(host) のパスワードを保存しますか？"
+    a.informativeText = (user.isEmpty ? "" : "ユーザー名: \(user)\n") + "Mac のキーチェーンに保存します。入力するときは Touch ID か Mac のパスワードで確かめます。AI やバックアップには渡しません。"
+    a.addButton(withTitle: had ? "更新" : "保存"); a.addButton(withTitle: "今はしない"); a.addButton(withTitle: "このサイトでは保存しない")
+    switch a.runModal() {
+    case .alertFirstButtonReturn:
+      if Vault.save(host, user, pw) { callHost("webPwSaved", host) } else { log("右パネル: パスワードを保存できませんでした") }
+    case .alertThirdButtonReturn: UserDefaults.standard.set(neverSave() + [host], forKey: NEVER_SAVE_KEY)
+    default: break
+    }
+  }
+  // Plan A: the Mac's Passwords app (macOS 15+), or the Passwords pane of System Settings on older macOS
+  func openPasswordsApp() {
+    if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Passwords") {
+      NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration()); return
+    }
+    if let u = URL(string: "x-apple.systempreferences:com.apple.Passwords-Settings.extension") { NSWorkspace.shared.open(u) }
+  }
+
   func makePanel(_ id: String) -> Panel {
     let p = Panel(id: id, zoom: web.pageZoom)
+    p.onCredential = { [weak self] host, user, pw in self?.offerSave(host, user, pw) }
     p.onState = { [weak self] p in
       let e: [String: Any] = ["id": p.id, "url": p.view.url?.absoluteString ?? "", "title": p.view.title ?? "",
                               "canBack": p.view.canGoBack, "canForward": p.view.canGoForward, "loading": p.view.isLoading, "icon": p.icon]
@@ -509,6 +751,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       if ProcessInfo.processInfo.environment["DAYSHIRUBE_DEMO_PDF"] != nil { savePDF(nil) }
       if let js = ProcessInfo.processInfo.environment["DAYSHIRUBE_DEMO_JS"] { web.evaluateJavaScript(js) { r, e in log("[demo-web] js: \(r ?? e ?? "")") } }
       shown?.extract { log("[demo-web] page text: \($0.prefix(160))") }
+      if let js = ProcessInfo.processInfo.environment["DAYSHIRUBE_DEMO_PANEL_JS"] { shown?.view.evaluateJavaScript(js) { r, e in log("[demo-web] panel js: \(r ?? e ?? "")") } }   // e.g. fill a test login form
       log("[demo-web] 重ねた位置: \(shown.map { NSStringFromRect($0.view.frame) } ?? "（出ていない）") 窓: \(NSStringFromRect(web.frame))")
       if let hold = ProcessInfo.processInfo.environment["DAYSHIRUBE_DEMO_HOLD"].flatMap(Double.init) { DispatchQueue.main.asyncAfter(deadline: .now() + hold) { NSApp.terminate(nil) }; return }   // keep the window for a screenshot
       snap(web) { main in self.snap(self.shown?.view) { panel in

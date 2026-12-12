@@ -85,3 +85,26 @@
 .drawer.dock:has(.chp-view[data-chp="screen"]) #drawerBody { height: 100%; }
 .chp-view[data-chp="screen"] { display: flex; flex-direction: column; height: 100%; }
 .chp-screen-frame { flex: 1; min-height: 0; width: calc(100% + 36px); margin: 0 -18px; border: 0; background: transparent; }
+
+/* Bookmarks, history and site data of the right-panel Web (js/features/web-library.js) */
+.web-star.on svg { fill: var(--warning, #e0a100); stroke: var(--warning, #e0a100); }
+.wl-home-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wl-all { padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.wl-all:hover { background: var(--accent-soft); }
+.wl-empty { margin: 0 2px; font-size: calc(12.5px * var(--fs, 1)); }
+.wl { padding: 14px 4px 12px; }
+.wl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.wl-q { flex: 1 1 180px; }
+.wl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 2px 8px; font-size: calc(12.5px * var(--fs, 1)); }
+.wl-row { display: flex; align-items: center; gap: 6px; border-radius: 10px; }
+.wl-row:hover { background: var(--surface-2); }
+.wl-open { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+span.wl-open { cursor: default; }
+.wl-open > svg { flex: none; width: 16px; height: 16px; stroke: var(--ink-3); stroke-width: 1.8; fill: none; }
+.wl-open > span { display: grid; min-width: 0; }
+.wl-open b, .wl-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-open b { font-weight: 500; font-size: calc(13.5px * var(--fs, 1)); }
+.wl-open small { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
+.wl-row > .icon-btn, .wl-row > .btn { flex: none; margin-right: 6px; }
+.wl-row:not(:hover) > .icon-btn { opacity: .35; }
+.wl-q { height: 36px; padding: 0 12px; }
