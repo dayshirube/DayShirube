@@ -16,8 +16,56 @@ import windows_app
 
 BOOTSTRAPPER = "MicrosoftEdgeWebview2Setup.exe"
 BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
-BOOTSTRAPPER_SHA256 = "10fd2720374297d03886c70bb3ef26dcdf985d55b30ef885da05233037fa0375"
+# Microsoft republishes the evergreen bootstrapper behind this fixed link, so a pinned SHA-256
+# breaks the build whenever it changes. Accept it by its Authenticode signature instead.
+MICROSOFT_SIGNER = "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
 SETUP = "DayShirube-Setup.exe"
+
+
+def _powershell() -> list[str]:
+    if os.name == "nt":
+        return ["powershell.exe"]
+    found = shutil.which("powershell.exe")
+    if not found:
+        raise RuntimeError("Checking the WebView2 bootstrapper signature needs Windows PowerShell (run on Windows or WSL)")
+    return [found]
+
+
+def _signature(path: Path) -> tuple[str, str]:
+    """Return the Authenticode status and signer subject of a file, as Windows PowerShell reports them."""
+    target = str(path.resolve())
+    if os.name != "nt":
+        target = subprocess.check_output(["wslpath", "-aw", target], text=True).strip()
+    literal = target.replace("'", "''")
+    script = (f"$s = Get-AuthenticodeSignature -LiteralPath '{literal}'; "
+              "[Console]::Out.Write([string]$s.Status + \"`n\" + [string]$s.SignerCertificate.Subject)")
+    out = subprocess.run([*_powershell(), "-NoProfile", "-NonInteractive", "-Command", script],
+                         capture_output=True, text=True, check=True).stdout
+    status, _, subject = out.replace("\r", "").partition("\n")
+    return status.strip(), subject.strip()
+
+
+def _check_microsoft_signed(path: Path) -> None:
+    status, subject = _signature(path)
+    if status != "Valid" or subject != MICROSOFT_SIGNER:
+        raise ValueError(f"{path.name} is not validly signed by Microsoft (status: {status or 'none'}, signer: {subject or 'none'})")
+
+
+def fetch_bootstrapper() -> Path:
+    windows_app.CACHE.mkdir(parents=True, exist_ok=True)
+    path = windows_app.CACHE / BOOTSTRAPPER
+    if path.is_file():
+        try:
+            _check_microsoft_signed(path)
+            return path
+        except ValueError:
+            path.unlink()
+    with tempfile.TemporaryDirectory(dir=windows_app.CACHE) as directory:
+        staged = Path(directory) / BOOTSTRAPPER
+        subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(staged), BOOTSTRAPPER_URL], check=True)
+        _check_microsoft_signed(staged)
+        staged.replace(path)
+    return path
 
 
 def checksum(installer: Path) -> Path:
@@ -29,7 +77,7 @@ def checksum(installer: Path) -> Path:
 def build(*, preview: bool, compiler: str, bundle: Path | None = None) -> Path:
     version = release.version()
     release.vtuple(version)
-    bootstrapper = windows_app._fetch(BOOTSTRAPPER, BOOTSTRAPPER_URL, BOOTSTRAPPER_SHA256)
+    bootstrapper = fetch_bootstrapper()
     bundle = bundle or windows_app.build(preview=preview)
     output = release.DIST / ("windows-preview" if preview else "windows")
     output.mkdir(parents=True, exist_ok=True)
