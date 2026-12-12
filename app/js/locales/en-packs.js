@@ -130,6 +130,8 @@ Object.assign(UI_MESSAGES_EN, {
   "自動で点検できなかったファイル: {0}": "Not checked automatically: {0}",
   "送るファイル": "Files to send",
   "要確認": "Check",
+  "一緒に使う機能": "Features included",
+  "増える機能": "New features",
   "画像の中身（{0}枚）": "Images ({0})",
   "画像の中身（{0}枚）#one": "Image ({0})",
   "押すと大きく表示": "Press to enlarge",

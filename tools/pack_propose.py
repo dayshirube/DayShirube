@@ -117,15 +117,17 @@ def _upstream_file(path: str) -> bytes | None:
 
 
 def conflicts(pack_id: str, manifest: dict, login: str) -> list[str]:
-    """Same id already published by someone else, or the same version again."""
+    """Same id already published by someone else, the same version again, or a feature the catalog does not have."""
+    missing = [f"features の {f} は公式の置き場にありません。先に公開してください"
+               for f in packs._names(manifest.get("features")) if _upstream_file(f"packs/{f}/pack.yaml") is None]
     raw = _upstream_file(f"packs/{pack_id}/pack.yaml")
     if raw is None:
-        return []
+        return missing
     try:
         there = yaml.safe_load(raw) or {}
     except yaml.YAMLError:
-        return []
-    out = []
+        return missing
+    out = missing
     mine = (manifest.get("author_id") or manifest.get("author"), there.get("author_id") or there.get("author"))
     if mine[0] != mine[1]:
         out.append(f"同じ id（{pack_id}）のパックが別の作者で公開されています。pack.yaml の id を変えてください")

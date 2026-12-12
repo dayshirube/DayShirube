@@ -348,7 +348,7 @@ const packOpenHref = p => p.routes?.length ? `#/${typeof navTarget === "function
 const packCategoryName = c => tr((PACK_CATEGORIES.find(([id]) => id === c) || [, "そのほか"])[1]);
 // 機能が入っているパック（セット）の名前
 const packParents = p => (p.included_by || []).map(id => {
-  const parent = (D.packs || []).find(x => x.id === id && (x.official || x.code_fork));
+  const parent = (D.packs || []).find(x => x.id === id);
   return parent ? packDisplayName(parent) : id;
 });
 
@@ -397,7 +397,7 @@ function packManageMenu(p, creator = false) {
     ? `<button type="button" class="pk-action" data-pkcat-publish="${esc(p.id)}">${tr("配布候補を作る")}</button>` : "";
   const codeFork = SERVED && creator ? packCodeForkActions(p) : "";
   const values = SERVED && !p.error && creator ? packCustomizeActions(p) : "";
-  const keep = SERVED && !creator && p.kind === "feature" && !p.direct && p.included_by?.length
+  const keep = SERVED && !creator && (p.kind === "feature" || !p.official) && !p.direct && p.included_by?.length
     ? `<button type="button" class="pk-action" data-pack-install="${esc(p.id)}">${I.plus}${tr("パックを外しても使う")}</button>` : "";
   const start = creator ? "" : (guide || "").replace(" primary", "");
   const exp = typeof packBundleAction === "function" ? packBundleAction(p) : "";   // ファイルに書き出す（pack-bundle.js）
@@ -951,8 +951,12 @@ function packAiDocs(text) {
 
 // 本体の外のパックを入れる前の確認。権限・動くものを並べ、AI への指示は資料として読める形で出す
 function packConfirm(p) {
+  // Features that come along are approved together: their permissions, programs and AI instructions are listed too.
+  const parts = p.linked_features || [];
+  const all = (key) => [...new Set([p, ...parts].flatMap((x) => x[key] || []))];
+  const aiText = [p, ...parts].map((x) => x.ai_text || "").filter(Boolean).join("\n");
   const li = (xs) => xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="pk-cf-none">${tr("なし")}</p>`;
-  const docs = packAiDocs(p.ai_text).map((d, i) => `<details class="pk-cf-doc"${i ? "" : " open"}>
+  const docs = packAiDocs(aiText).map((d, i) => `<details class="pk-cf-doc"${i ? "" : " open"}>
     <summary><b>${esc(d.path.startsWith("skills/") ? tr("スキル") + " · " + d.name : tr("ルール"))}</b>${d.description ? `<span>${esc(d.description)}</span>` : ""}</summary>
     <div class="md-body">${DOMPurify.sanitize(marked.parse(d.body, { gfm: true }))}</div></details>`).join("");
   return new Promise((resolve) => {
@@ -961,9 +965,10 @@ function packConfirm(p) {
       <div class="pk-cf-head">${packIcon(p.id, p.icon)}<div><h3>${esc(tr("{0} を入れますか？", { 0: p.name }))}</h3>
         <p class="pk-cf-lead">${tr(p.code_fork ? "この PC で作ったコード派生です。本体と同じ権限で動きます。元のパックと切り替えて使います。" : "本体の外のパックです。画面は枠の中で動き、本体の画面・秘密・ファイルには触れません。")}</p></div></div>
       ${p.source ? `<p class="pk-cf-src">${tr("出どころ")} · <code>${esc(p.source)}</code></p>` : ""}
+      ${parts.length ? `<p class="pk-cf-src">${tr("一緒に使う機能")} · ${parts.map((x) => esc(x.name)).join("・")}</p>` : ""}
       <div class="pk-cf-grid">
-        <section><h4>${tr("申告している権限")}</h4>${li((p.permissions || []).map((x) => tr(PACK_PERM[x] || x)))}</section>
-        <section><h4>${tr("動くもの")}</h4>${li(p.runs || [])}</section>
+        <section><h4>${tr("申告している権限")}</h4>${li(all("permissions").map((x) => tr(PACK_PERM[x] || x)))}</section>
+        <section><h4>${tr("動くもの")}</h4>${li(all("runs"))}</section>
       </div>
       ${docs ? `<section><h4>${tr("AI への指示")}</h4><p class="pk-cf-note">${tr("入れると AI が読みます。外に送らせるなど、おかしな頼みが無いか確かめてください。")}</p>${docs}</section>` : ""}
       ${askActions(tr("入れる"))}
@@ -988,8 +993,11 @@ document.addEventListener("change", async (e) => {
 document.addEventListener("click", (event) => {
   const button = event.target.closest?.("[data-pack-install]");
   if (!button) return;
-  const p = D.packs.find((item) => item.official && item.id === button.dataset.packInstall);
-  if (p && !(p.kind === "feature" ? p.direct : p.enabled)) savePackToggle(p, true, false, button);
+  const p = D.packs.find((item) => item.id === button.dataset.packInstall);
+  if (!p) return;
+  if (!p.official) {   // a workspace feature used through a parent: choosing it directly is confirmed like any other
+    if (!p.direct) packConfirm(p).then((ok) => { if (ok) savePackToggle(p, true, true, button); });
+  } else if (!(p.kind === "feature" ? p.direct : p.enabled)) savePackToggle(p, true, false, button);
 });
 
 async function savePackToggle(p, on, confirm, control) {

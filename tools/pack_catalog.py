@@ -195,7 +195,7 @@ def _present(path: Path) -> bool:
 
 
 def _stage(ws: Path, root: Path, data: dict, item: dict, folders: list[Path], *,
-           parents: tuple = (), update: bool = False) -> None:
+           parents: tuple = (), update: bool = False, feature: bool = False) -> None:
     pid, catalog = item["id"], item["catalog_url"]
     if pid in parents or len(parents) > pack_fork.MAX_DEPTH:
         raise ValueError("着せ替えの元が輪になっているか、派生の段数が上限を超えています")
@@ -215,7 +215,10 @@ def _stage(ws: Path, root: Path, data: dict, item: dict, folders: list[Path], *,
         if fx.id != pid:
             raise ValueError(f"出どころのパックの id が違います（{fx.id}）")
         based = pack_fork.based_on(fx.manifest)
-        if (parents or based) and fx.manifest.get("kind") not in ("skin", "customization"):
+        kind = fx.manifest.get("kind")
+        if feature and (kind not in (None, "pack", "feature") or based or fx.manifest.get("features")):
+            raise ValueError(f"{pid} は一緒に使う機能にできません（features を持たない通常のパックを指定してください）")
+        if not feature and (parents or based) and kind not in ("skin", "customization"):
             raise ValueError(f"{pid} は着せ替えか値の派生を指定してください")
         if (parents or based) and (fx.base.is_symlink() or any(p.is_symlink() for p in fx.base.rglob("*"))):
             raise ValueError(f"{pid} にシンボリックリンクが含まれています")
@@ -229,7 +232,22 @@ def _stage(ws: Path, root: Path, data: dict, item: dict, folders: list[Path], *,
     if parents or based:
         if problem := packs.list_packs_in(staged, ws).get("error"):
             raise ValueError(f"{pid}: {problem}")
+    if not based and not feature and kind in (None, "pack"):
+        _stage_features(ws, root, data, pid, catalog, packs._names(fx.manifest.get("features")), folders, parents)
     folders.append(staged)
+
+
+def _stage_features(ws: Path, root: Path, data: dict, pid: str, catalog: str, features: list[str],
+                    folders: list[Path], parents: tuple) -> None:
+    """Fetch the features a pack names from its own catalog. One already here is shared, not copied again."""
+    for fid in dict.fromkeys(features):
+        if not packs.ID_RE.match(fid) or any(f.name == fid for f in folders):
+            continue
+        if _present(packs.local_root(ws) / fid):
+            if packs._local_manifest(ws, fid).get("source_catalog") != catalog:
+                raise FileExistsError(f"{pid} が使う機能 {fid} と同じ ID の別の出どころのパックがあります")
+            continue
+        _stage(ws, root, data, _entry(data, fid, catalog), folders, parents=(*parents, pid), feature=True)
 
 
 def _install_staged(ws: Path, folders: list[Path], *, replacing: bool = False) -> None:
@@ -288,17 +306,19 @@ def _changes(cur: dict, new: dict, folders: list[Path], item: dict) -> dict:
         a.pop("pack.yaml", None)
         b.pop("pack.yaml", None)
     w0, w1 = _wanted(cur), _wanted(new)
+    more_features = sorted(set(new.get("features") or []) - set(cur.get("features") or []))
     ch = {
         "id": cur["id"], "from": cur["version"], "to": new["version"],
         **packs.file_changes(a, b),
         "more_permissions": sorted(w1["permissions"] - w0["permissions"]),
         "more_network": sorted(w1["network"] - w0["network"]),
         "ai_text_changed": w0["ai_text"] != w1["ai_text"],
+        "more_features": more_features,
         "error": new.get("error"), "ref": item["ref"], "sha256": item["sha256"], "token": token,
         "dependencies": [path.name for path in folders[:-1]],
     }
     ch["same"] = not (ch["added"] or ch["removed"] or ch["changed"] or ch["from"] != ch["to"] or w0 != w1 or ch["dependencies"])
-    ch["needs_confirm"] = bool(ch["more_permissions"] or ch["more_network"] or ch["ai_text_changed"])
+    ch["needs_confirm"] = bool(ch["more_permissions"] or ch["more_network"] or ch["ai_text_changed"] or more_features)
     return ch
 
 
@@ -373,7 +393,9 @@ def apply_update(ws: Path, pack_id: str, *, expected: str = "") -> dict:
         state = packs._state(ws)
         disabled = cur["enabled"] and change["needs_confirm"]
         if disabled:
-            packs._save_state(ws, {**state, "enabled": sorted(set(state.get("enabled") or []) - {pack_id})})
+            linked = {k: [f for f in v if f != pack_id] for k, v in (state.get("linked") or {}).items() if k != pack_id}
+            packs._save_state(ws, {**state, "enabled": sorted(set(state.get("enabled") or []) - {pack_id}),
+                                   "linked": {k: v for k, v in linked.items() if v}})
         try:
             _install_staged(ws, folders, replacing=True)
         except OSError:
@@ -396,6 +418,8 @@ def text_change(ch: dict) -> str:
             lines.append(f"  {label}: " + "・".join(ch[k][:12]) + (" ほか" if len(ch[k]) > 12 else ""))
     if ch["more_permissions"]:
         lines.append("  増える権限: " + "・".join(packs.PERMISSIONS.get(x, x) for x in ch["more_permissions"]))
+    if ch["more_features"]:
+        lines.append("  増える機能: " + "・".join(ch["more_features"]))
     if ch["more_network"]:
         lines.append("  増える通信の宛先: " + "・".join(ch["more_network"]))
     if ch["ai_text_changed"]:

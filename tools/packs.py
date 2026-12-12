@@ -115,6 +115,35 @@ def _manifest(path: Path, official: bool) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+def _local_manifest(ws: Path, pid: str) -> dict:
+    try:
+        m = _manifest(local_root(ws) / pid / "pack.yaml", False)
+    except (OSError, ValueError, yaml.YAMLError):
+        return {}
+    return m if isinstance(m, dict) else {}
+
+
+def _catalog_of(m: dict) -> str | None:
+    """Where a workspace pack came from: its catalog, "" when made here, None when added outside a catalog."""
+    return str(m.get("source_catalog")) if m.get("source_catalog") else None if m.get("source") else ""
+
+
+def linkable_features(ws: Path, pack_id: str) -> list[str]:
+    """Features a workspace pack can bring along: plain packs named in its features that come from the same catalog,
+    so another author's pack with the same id is never picked up."""
+    parent = _local_manifest(ws, pack_id)
+    origin = _catalog_of(parent)
+    if origin is None or parent.get("kind") not in (None, "pack") or parent.get("based_on"):
+        return []
+    out = []
+    for fid in dict.fromkeys(_names(parent.get("features"))):
+        m = _local_manifest(ws, fid) if ID_RE.match(fid) and fid != pack_id and not (APP / "packs" / fid).is_dir() else {}
+        if m and m.get("kind") in (None, "pack", "feature") and not m.get("features") and not m.get("based_on") \
+                and _catalog_of(m) == origin:
+            out.append(fid)
+    return out
+
+
 def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[str]]:
     """直接追加した標準パック・機能、機能を含む利用中のパック、外れている ID を返す。"""
     manifests = {}
@@ -145,7 +174,15 @@ def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[
     on_local = {str(x) for x in (d.get("enabled") or []) if ID_RE.match(str(x))}
     local = local_root(ws)
     if local.is_dir():
-        off |= {p.name for p in local.iterdir() if p.is_dir() and p.name not in on_local and p.name not in manifests}
+        # A workspace feature runs when chosen itself, or through an enabled parent whose features the user approved.
+        approved = d.get("linked") if isinstance(d.get("linked"), dict) else {}
+        for parent in sorted(on_local - manifests.keys()):
+            allowed = set(_names(approved.get(parent)))
+            for feature in linkable_features(ws, parent) if allowed else []:
+                if feature in allowed:
+                    included_by.setdefault(feature, []).append(parent)
+        off |= {p.name for p in local.iterdir() if p.is_dir() and p.name not in on_local and p.name not in manifests
+                and p.name not in included_by}
     return direct, included_by, off
 
 
@@ -196,6 +233,10 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
         elif m.get("kind") == "customization":
             rec["kind"] = "customization"
         elif code_parent:
+            rec["features"] = list(dict.fromkeys(_names(m.get("features"))))
+        elif m.get("kind") == "feature":
+            rec["kind"] = "feature"
+        else:
             rec["features"] = list(dict.fromkeys(_names(m.get("features"))))
         if m.get("id") and m["id"] != d.name:
             raise ValueError(f"pack.yaml の id（{m['id']}）とフォルダ名（{d.name}）が違います")
@@ -276,10 +317,16 @@ def list_packs(ws: Path, *, with_welcome: bool = False, check_updates: bool = Tr
     for d, official in dirs:
         item = _record(d, official, d.name not in off, official_ids,
                        ws=ws, state=state, check_updates=check_updates)
-        item["direct"] = d.name in direct if official else item["enabled"]
+        item["direct"] = d.name in direct if official else item["enabled"] and d.name in (state.get("enabled") or [])
         item["owned"] = d.name in direct if official else True   # マイパックに出す（持っている）
-        item["included_by"] = included_by.get(d.name, []) if official else []
+        item["included_by"] = included_by.get(d.name, [])
         out.append(item)
+    by_id = {item["id"]: item for item in out if not item["official"]}
+    for item in by_id.values():   # what enabling this pack also turns on, for the confirmation dialog
+        linked = [by_id[f] for f in linkable_features(ws, item["id"]) if f in by_id] if item["features"] else []
+        if linked:
+            item["linked_features"] = [{k: f.get(k) for k in ("id", "name", "permissions", "network", "runs", "ai_text")}
+                                       for f in linked]
     replacements = _code_replacements(out)
     for item in out:
         if item["official"] and item["id"] in replacements:
@@ -743,7 +790,9 @@ def set_enabled(ws: Path, pack_id: str, on: bool, confirm: bool = False) -> dict
             if p["error"]:
                 raise ValueError(f"パック {pack_id} は壊れているので入れられません: {p['error']}")
             if not confirm:
-                raise PermissionError("本体の外のパックです。権限と動くものを確かめてから入れてください（画面の確認か tasks.py pack on <id> --yes）")
+                extra = "・".join(f["name"] for f in p.get("linked_features") or [])
+                raise PermissionError("本体の外のパックです。権限と動くものを確かめてから入れてください（画面の確認か tasks.py pack on <id> --yes）"
+                                      + (f"。一緒に使う機能: {extra}" if extra else ""))
         d = _state(ws)
         enabled = set(d.get("enabled") or [])
         if p["official"]:
@@ -780,6 +829,13 @@ def set_enabled(ws: Path, pack_id: str, on: bool, confirm: bool = False) -> dict
                                                    or (fork.get("code_fork") and fork["based_on"]["id"] == parent)))
             else:
                 enabled.discard(pack_id)
+            linked = {k: [f for f in _names(v) if on or f != pack_id]   # turning a feature off also ends its links
+                      for k, v in (d.get("linked") or {}).items() if k != pack_id}
+            if on and p.get("linked_features"):
+                linked[pack_id] = [f["id"] for f in p["linked_features"]]
+            d["linked"] = {k: v for k, v in linked.items() if v}
+            if not d["linked"]:
+                d.pop("linked")
         if not p["official"] or enabled != set(d.get("enabled") or []):
             d["enabled"] = sorted(enabled)
         if on and not p["enabled"] and not p.get("customization") and pack_id not in d.get("welcome", {}):

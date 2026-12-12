@@ -87,6 +87,7 @@ async function packCatalogUpdate(id) {
     const lines = [tr("{0} を更新しますか？（{1} → {2}）", { 0: id, 1: ch.from || "?", 2: ch.to || "?" }), ""];
     for (const [k, label] of [["added", "足されるファイル"], ["removed", "消えるファイル"], ["changed", "変わるファイル"]]) if (ch[k]?.length) lines.push(tr(label) + ": " + ch[k].join("・"));
     if (ch.dependencies?.length) lines.push(tr("一緒に追加する元のパック") + ": " + ch.dependencies.join("・"));
+    if (ch.more_features?.length) lines.push(tr("増える機能") + ": " + ch.more_features.join("・"));
     if (ch.more_permissions?.length) lines.push(tr("増える権限") + ": " + ch.more_permissions.map((p) => tr(PACK_PERM[p] || p)).join("・"));
     if (ch.more_network?.length) lines.push(tr("増える通信の宛先") + ": " + ch.more_network.join("・"));
     if (ch.ai_text_changed) lines.push(tr("AI への指示（スキル・ルール）が変わります"));
