@@ -52,25 +52,25 @@ const launchChromium = require('./browser-launch.cjs');
     await codexMode.click();
     const codexOptions = page.locator('[data-set-chat-default="mode"][data-agent="codex"]');
     assert.deepEqual(await codexOptions.evaluateAll(items => items.map(item => item.dataset.v)),
-      ['', 'safe', 'auto', 'no-confirm']);
+      ['', 'safe', 'auto']);
     const remote = await page.request.post(origin + '/api/settings', {
       headers: { 'X-Focus': '1', 'X-Bridge-Remote': '1' },
       data: { chat_default: {agent: 'codex', field: 'mode', value: 'safe'} },
     });
     assert.equal(remote.status(), 403);
-    await codexOptions.filter({ hasText: '確認なし（作業範囲内）' }).click();
-    await codexMode.getByText('確認なし（作業範囲内）', { exact: true }).waitFor();
+    await codexOptions.filter({ hasText: 'ネットも可（範囲外は確認）' }).click();
+    await codexMode.getByText('ネットも可（範囲外は確認）', { exact: true }).waitFor();
     await page.reload();
     await codexMode.waitFor();
-    assert.match(await codexMode.textContent(), /確認なし（作業範囲内）/);
+    assert.match(await codexMode.textContent(), /ネットも可（範囲外は確認）/);
 
     await page.goto(origin + '/#/chat');
-    await page.waitForFunction(() => CH.agents?.find(agent => agent.id === 'codex')?.chat_defaults.mode === 'no-confirm');
+    await page.waitForFunction(() => CH.agents?.find(agent => agent.id === 'codex')?.chat_defaults.mode === 'auto');
     await page.locator('.chat-pick:has([data-chat-agent-opt]) [data-chat-pick]').first().click();
     await page.locator('[data-chat-agent-opt="codex"]').first().click();
-    assert.match(await modeLabel(), /確認なし（作業範囲内）/);
+    assert.match(await modeLabel(), /ネットも可（範囲外は確認）/);
     await send('Codex の既定');
-    assert.equal(sent.at(-1).mode, 'no-confirm');
+    assert.equal(sent.at(-1).mode, 'auto');
     const modePick = page.locator('.chat-pick:has([data-chat-pick-opt="mode"]) [data-chat-pick]').first();
     await modePick.click();
     await page.locator('[data-chat-pick-opt="mode"][data-v="safe"]').first().click();

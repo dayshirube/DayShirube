@@ -32,7 +32,7 @@ def argv(exe: str, workspace: Path, mode: str, *, state: Path | None = None, opt
     return [
         exe, "app-server", *sqlite_args(exe, state), *options,
         "-c", f"sandbox_workspace_write.writable_roots={json.dumps(writable)}",
-        "-c", f"sandbox_workspace_write.network_access={json.dumps(mode in ('auto', 'no-confirm'))}",
+        "-c", f"sandbox_workspace_write.network_access={json.dumps(mode == 'auto')}",
     ]
 
 

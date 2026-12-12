@@ -232,17 +232,19 @@ class ChatHandoff(unittest.TestCase):
         settings.save_chat_default(tasks.DATA, load(), {"agent": "claude", "field": "model", "value": ""})
         settings.save_chat_default(tasks.DATA, load(), {"agent": "claude", "field": "hidden_models", "value": ["sonnet", "fable"]})
         settings.save_chat_default(tasks.DATA, load(), {"agent": "claude", "field": "speed", "value": "fast"})
-        settings.save_chat_default(tasks.DATA, load(), {"agent": "codex", "field": "mode", "value": "no-confirm"})
+        settings.save_chat_default(tasks.DATA, load(), {"agent": "codex", "field": "mode", "value": "auto"})
         self.assertEqual(load()["week_end"], "thu")
         self.assertEqual(settings.chat_defaults(load(), "claude"), {"model": "", "effort": "", "max_running": 1,
             "speed": "fast", "hidden_models": ["sonnet", "fable"], "mode": ""})
         self.assertEqual(settings.chat_defaults(load(), "codex"), {"model": "", "effort": "high", "max_running": 4,
-            "speed": "default", "hidden_models": [], "mode": "no-confirm"})
-        for agent, invalid in (("claude", "no-confirm"), ("codex", "auto-deny"), ("antigravity", True)):
+            "speed": "default", "hidden_models": [], "mode": "auto"})
+        for agent, invalid in (("claude", "no-confirm"), ("codex", "auto-deny"), ("codex", "no-confirm"), ("antigravity", True)):
             with self.assertRaises(ValueError):
                 settings.save_chat_default(tasks.DATA, load(), {"agent": agent, "field": "mode", "value": invalid})
         settings.save_chat_default(tasks.DATA, load(), {"agent": "codex", "field": "mode", "value": ""})
         self.assertEqual(settings.chat_defaults(load(), "codex")["mode"], "")
+        legacy = {"chat_defaults": {"codex": {"mode": "no-confirm"}}}   # the merged mode reads as "auto"
+        self.assertEqual(settings.chat_defaults(legacy, "codex")["mode"], "auto")
         for invalid in (0, 9, True, "4"):
             with self.assertRaises(ValueError):
                 settings.save_chat_default(tasks.DATA, load(), {"agent": "codex", "field": "max_running", "value": invalid})

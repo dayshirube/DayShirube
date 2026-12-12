@@ -377,7 +377,7 @@ def _chat_continue_on_quota(jid: str, message: str, mode: str, cwd: Path, images
         reason = chat_quota.REASON if chat_provider(source) == "claude" else chat_quota.CODEX_REASON
         seg = {"agent": target, "start": plan["start"], "note": note, "message": None if saved else message,
                "reason": reason}
-        args = (prompt, plan["resume"], defaults["model"] or None, "safe" if mode in ("no-confirm", "auto-deny") else mode,
+        args = (prompt, plan["resume"], defaults["model"] or None, "safe" if mode == "auto-deny" else mode,
                 cwd, job["title"], images)
         options = dict(thread=root, handoff_from=native, seg=seg, through=plan["count"], language=language,
                        effort=defaults["effort"] or None, extra_system=extra_system, replacement=jid, ask=ask)

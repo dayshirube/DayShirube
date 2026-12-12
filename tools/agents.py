@@ -111,8 +111,7 @@ class Codex(Agent):
     install = "python3 tools/setup.py <ワークスペース> --link --install-codex で入れ（公式の単体版）、codex login でログインしてください"
     # Names change often, so only the default and "auto" (tools/chat_plan.py). More come from profile.yaml agents.codex.models
     models = [("", "モデル: 既定"), ("auto", "おまかせ（依頼ごとに選ぶ）")]
-    modes = [("safe", "許可: 範囲外の操作は確認"), ("auto", "許可: ネットも可（範囲外は確認）"),
-             ("no-confirm", "許可: 確認なし（作業範囲内）")]
+    modes = [("safe", "許可: 範囲外の操作は確認"), ("auto", "許可: ネットも可（範囲外は確認）")]
     # 考える深さ（model_reasoning_effort）。ultra（自動で分担）は使用量が読めないので出さない。既定は config.toml の値
     efforts = [("", "既定"), ("low", "low"), ("medium", "medium"), ("high", "high"), ("xhigh", "xhigh"), ("max", "max")]
     rules_file = "AGENTS.md"

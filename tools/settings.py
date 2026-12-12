@@ -208,6 +208,8 @@ def _chat_default_valid(agent: str, field: str, value) -> bool:
 def chat_defaults(profile: dict, agent: str) -> dict:
     entry = _chat_defaults_map(profile).get(agent)
     entry = entry if isinstance(entry, dict) else {}
+    if entry.get("mode") == "no-confirm":   # merged into "auto" (out-of-scope operations ask with a card)
+        entry = {**entry, "mode": "auto"}
     defaults = {"model": "", "effort": "", "mode": "", "max_running": CHAT_RUNNING_DEFAULT, "hidden_models": []}
     if agent in ("claude", "codex", "bridge-ai"):
         defaults["speed"] = "default"

@@ -75,7 +75,7 @@ const launchChromium = require('./browser-launch.cjs');
         agents: [
           { id: 'claude', label: 'Claude', ok: true, models: [['', '既定']], modes: [['safe', '許可']] },
           { id: 'codex', label: 'Codex', ok: true, models: [['', '既定']],
-            modes: [['safe', '許可: 範囲外の操作は確認'], ['no-confirm', '許可: 確認なし（作業範囲内）']] },
+            modes: [['safe', '許可: 範囲外の操作は確認'], ['auto', '許可: ネットも可（範囲外は確認）']] },
         ],
         cli: true,
       } });
@@ -173,10 +173,10 @@ const launchChromium = require('./browser-launch.cjs');
     await notices.getByRole('button', { name: /AI の作業失敗.*週報を作る/ }).click();
     await page.locator('.chat-log').getByText('今週の週報を作って', { exact: true }).waitFor();
     assert.deepEqual([...readNotices], ['waiting', 'no-session', 'failed']);
-    const mode = page.locator('.chat-pick').filter({ has: page.locator('[data-chat-pick-opt="mode"][data-v="no-confirm"]') });
+    const mode = page.locator('.chat-pick').filter({ has: page.locator('[data-chat-pick-opt="mode"][data-v="auto"]') });
     await mode.locator('[data-chat-pick]').click();
-    await mode.getByRole('option', { name: /確認なし（作業範囲内）/ }).click();
-    assert.match(await mode.locator('[data-chat-pick]').getAttribute('aria-label'), /確認なし/);
+    await mode.getByRole('option', { name: /ネットも可（範囲外は確認）/ }).click();
+    assert.match(await mode.locator('[data-chat-pick]').getAttribute('aria-label'), /ネットも可/);
     await page.route(url => url.pathname === '/api/settings', route => route.fulfill({
       json: { ai: { bridge_ai: false, agents: [] } },
     }));

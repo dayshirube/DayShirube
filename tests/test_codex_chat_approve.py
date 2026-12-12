@@ -260,24 +260,21 @@ class CodexChatApprove(unittest.TestCase):
         self.assertFalse(any(e["k"] == "approve" for e in events))
         self.assertTrue(events[-1]["ok"])
 
-    def test_no_confirmation_denies_requests_outside_the_sandbox(self):
-        req = {"message": "編集して", "agent": "codex", "mode": "no-confirm"}
-        with self.assertRaisesRegex(ValueError, "この PC"):
-            tasks.chat_start_request(req)
-        job = tasks.chat_start_request(req, local_controls=True)
-        events = self.wait(job, lambda r: r["done"])
-        self.assertEqual((self.root / "policy.txt").read_text(), "never")
-        turn = json.loads((self.root / "turn.json").read_text())
-        self.assertIn("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません", turn["input"][0]["text"])
-        self.assertIn("盾を［範囲外の操作は確認］にして「続けて」", turn["input"][0]["text"])
-        self.assertFalse(any(e["k"] == "approve" for e in events))
-        self.assertFalse((self.root / "terms.md").exists())
+    def test_former_no_confirmation_mode_asks_with_a_card(self):
+        job = tasks.chat_start_request({"message": "編集して", "agent": "codex", "mode": "no-confirm"})
+        card = self.approve(job)
+        self.assertEqual((self.root / "policy.txt").read_text(), "on-request")
+        args = json.loads((self.root / "codex-runtime.json").read_text())["args"]
+        self.assertIn("sandbox_workspace_write.network_access=true", args)
+        tasks.chat_approve_answer(job, card["id"], False)
+        self.wait(job, lambda r: r["done"])
 
     def test_same_project_folders_are_writable_like_claude(self):
         with TemporaryDirectory() as other:
             folders = [{"project": "p", "path": str(self.root)}, {"project": "p", "path": other}]
             with patch.object(tasks, "load_folders", return_value=folders):
-                job = tasks.chat_start_request({"message": "編集して", "agent": "codex", "mode": "no-confirm"}, local_controls=True)
+                job = tasks.chat_start_request({"message": "編集して", "agent": "codex", "mode": "auto"})
+                tasks.chat_approve_answer(job, self.approve(job)["id"], False)
                 self.wait(job, lambda r: r["done"])
             args = json.loads((self.root / "codex-runtime.json").read_text())["args"]
             roots = next(json.loads(a.split("=", 1)[1]) for a in args if a.startswith("sandbox_workspace_write.writable_roots="))

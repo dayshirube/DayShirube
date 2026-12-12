@@ -37,7 +37,7 @@ CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
                "Claude Code・Codex の許可を変えたいと頼まれても、~/.claude/settings.json などのユーザー設定は書き換えず、画面の許可メニュー（盾）で選べると案内する。"
                "チャット内で再生する動画を渡すときは、保存した MP4・WebM のパスか動画ファイルの直接 URL を [動画の説明](パスまたはURL) で貼る。"
                "\n\n作業は DayShirube の中で完結させる。範囲外の書き込み・ネット接続・署名などで止まっても、本人にターミナルを開かせない。"
-               "承認カードで頼めるなら頼み、頼めないターンなら止まった操作を一言伝えて、盾を［範囲外の操作は確認］にして「続けて」と送れば続けられると案内する。"
+               "承認カードで頼めるなら頼み、頼めないターンなら止まった操作を一言伝えて、チャットで「続けて」と送れば承認カードで続けられると案内する。"
                "Mac のターミナルへの引き継ぎ（会話上部の［…］→［Mac のターミナルで続けるコマンドをコピー］）は、"
                "パスワードの入力など画面では答えられない対話が要るときだけ案内する。")
 CHAT_CHOICES = ("【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
@@ -536,7 +536,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         paths.append(f)
     text = message if message.strip() else "（画像を見てください）"
     app_server = (agent_id == "codex" or account is not None) and ask and mode != "reply"
-    ask_codex = app_server and mode != "no-confirm"
+    ask_codex = app_server
     ask_bridge = agent_id == "bridge-ai" and ask and mode == "safe"   # DayShirube AI（Cloud 経由）がデータを変える前に聞く
     guidance = "\n\n".join(filter(None, (worklog_guidance(), place_guidance(cwd)))) if mode != "reply" else ""
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
@@ -548,7 +548,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         else:
             approval_hint = ("このターンでは DayShirube の承認カードで追加の実行許可を受け取れません。"
                              "範囲外の操作で止まったら、ほかの方法を探す前に作業を区切り、止まった操作を一言伝え、"
-                             "盾を［範囲外の操作は確認］にして「続けて」と送れば承認カードで続けられると案内してください。"
+                             "チャットで「続けて」と送れば承認カードで続けられると案内してください。"
                              "ターミナルでの実行は頼まないでください。")
         approval_hint += (
             "\nOpenAI のキー発行画面を連携ツールで開けないときは、同じ操作の再試行を求める前に"
@@ -931,7 +931,7 @@ def chat_start_request(req: dict, *, local_controls: bool = False) -> str:
     development = req.get("development") is True
     if development and (not local_controls or req.get("session") or "welcome" in req):
         raise ValueError("専用ブランチは、この PC の新しい開発チャットで選べます")
-    if req.get("mode") in ("no-confirm", "auto-deny") and (not local_controls or "welcome" in req):
+    if req.get("mode") == "auto-deny" and (not local_controls or "welcome" in req):
         raise ValueError("確認なしは、この PC のチャットから送るときに使えます")
     if "welcome" in req:
         import packs
@@ -973,6 +973,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
     handoff_from（今の AI のセッション）があれば agent に引き継ぐ: 引き継ぎメモ（handoff_note で手直しできる）を発言の頭に付けて送る。
     前に使った AI なら、そのセッションを再開して、離れていた間のやり取りだけを渡す。"""
     import autoreload, chat_development, codex_accounts, settings
+    if mode == "no-confirm":   # merged into "auto": out-of-scope operations now ask with an approval card
+        mode = "auto"
     user_request = message
     with _CHAT_LOCK:
         if autoreload.RESTARTING.is_set():
@@ -1010,8 +1012,6 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         adapter = chat_agent_adapter(agent)
         account = isinstance(adapter, codex_accounts.ManagedCodex)
         claude_like = is_claude_agent(agent)   # 既定の Claude Code か、追加した Claude Code 接続
-        if mode == "no-confirm" and (not (agent == "codex" or account) or not ask or not local_controls):
-            raise ValueError("確認なしは、この PC の Codex チャットで使えます")
         if mode == "auto-deny" and (not claude_like or not local_controls):
             raise ValueError("確認が必要な操作の自動拒否は、この PC の Claude チャットで使えます")
         if not claude_like and adapter is None:

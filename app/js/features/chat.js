@@ -1337,13 +1337,12 @@ const CHAT_PICK = {
 const CODEX_MODE_NOTES = {
   safe: "作業フォルダとワークスペースに書き込めます。範囲外の操作は承認カードで確認します。",
   auto: "ネット接続も使えます。範囲外の操作は承認カードで確認します。",
-  "no-confirm": "作業フォルダとワークスペースに書き込めます。ネット接続も使えます。範囲外の操作は拒否します。",
 };
 const BRIDGE_AI_MODE_NOTES = {   // DayShirube AI（Cloud 経由）。読むのは自由、書くとき・タスクを更新するときに聞く
   safe: "読むのは確認なし。ファイルの書き換えとタスクの更新は、承認カードで確認します。",
   auto: "ファイルの書き換えとタスクの更新も、確認なしで行います。",
 };
-const chatModeOptions = (agent) => agent.modes.filter(([id]) => !["no-confirm", "auto-deny"].includes(id) || chatAppOk());
+const chatModeOptions = (agent) => agent.modes.filter(([id]) => id !== "auto-deny" || chatAppOk());
 const chatModeNotes = (agent) => clIsCodex(agent.id) ? CODEX_MODE_NOTES
   : agent.id === "bridge-ai" ? BRIDGE_AI_MODE_NOTES : CHAT_PICK.mode.note;
 function chatMode(agent, selected) {
@@ -1416,7 +1415,7 @@ function chatPickHtml(name, val, opts, { attr = "data-chat-pick-opt", disabled =
   const k = CHAT_PICK[name], cur = opts.find(([v]) => v === val) || opts[0] || ["", ""];
   const label = tr(chatPickShort(cur[1]));
   const descriptions = notes || k.note;
-  return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "no-confirm", "auto-deny"].includes(cur[0])),
+  return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny"].includes(cur[0])),
     bare: name === "mode" || name === "speed", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
     groups: [{ h: tr(k.cap), items: opts.map(([v, l]) => ({ attrs: `${attr}="${name}" data-v="${esc(v)}"`, name: tr(chatPickShort(l)), note: descriptions[v] ? tr(descriptions[v]) : "", on: v === val })) }] });
 }
