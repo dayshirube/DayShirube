@@ -35,6 +35,8 @@ async function availablePort() {
     execFileSync("python3", [path.join(app, "tools/tasks.py"), "pack", "new", "my-board", "Board for test"], {cwd: ws, env});
     fs.mkdirSync(path.join(ws, "data/developer_profiles"), {recursive: true});
     fs.writeFileSync(path.join(ws, "data/developer_profiles/local.json"), JSON.stringify({author: "Example", id: "example-dev"}));
+    fs.mkdirSync(path.join(ws, "packs/my-board/docs"), {recursive: true});
+    fs.copyFileSync(path.join(app, "app/brand/bridge-180.png"), path.join(ws, "packs/my-board/docs/shot.png"));
     const manifest = path.join(ws, "packs/my-board/pack.yaml");
     fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replace(/\nauthor_id:.*/, '\nauthor_id: ""').replace(/\nicon:.*/, '\nicon: "M3 3h18v18H3Z"'));
 
@@ -94,6 +96,14 @@ async function availablePort() {
     await skill.locator(".pk-pf-tag.ai").waitFor();
     assert.match(await skill.locator(".pk-pf-size").innerText(), /\d+ (B|KB)/);
     assert.ok(await dialog.locator(".pk-pf-dir", {hasText: "skills/my-board/"}).count() === 1);
+    // Images are shown in the dialog and a press enlarges one
+    const image = dialog.locator("[data-pk-propose-image]").first();
+    const before = (await image.boundingBox()).width;
+    await image.click();
+    assert.equal(await image.getAttribute("aria-expanded"), "true");
+    assert.ok((await image.boundingBox()).width > before * 2);
+    await image.click();
+    assert.equal(await image.getAttribute("aria-expanded"), "false");
     const send = dialog.locator("[data-pk-propose-send]");
     assert.equal(await send.isDisabled(), true, "the author confirms the contents first");
     await dialog.locator("[data-pk-propose-ok]").check();

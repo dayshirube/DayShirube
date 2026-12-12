@@ -49,6 +49,15 @@ class PackPropose(unittest.TestCase):
             found = "\n".join(propose.problems(candidate["path"], {"author_icon": icon}))
             self.assertEqual("author_icon" in found, refused, icon[:30])
 
+    def test_previews_carry_the_images_that_will_be_sent(self):
+        folder = self.root / "candidate"
+        folder.mkdir()
+        (folder / "a.png").write_bytes(b"png")
+        (folder / "big.png").write_bytes(b"0" * (propose.MAX_FILE + 1))
+        (folder / "note.md").write_text("x")
+        found = propose.previews(folder, ["a.png", "big.png", "note.md", "missing.png"])
+        self.assertEqual(found, {"a.png": "data:image/png;base64,cG5n"})
+
     def test_only_the_author_in_the_developer_profile_can_propose(self):
         with patch.object(propose.developer_profile, "read", return_value={}):
             self.assertIn("開発者 ID", propose.identity_problems(self.ws, {"author_id": "example-dev"})[0])

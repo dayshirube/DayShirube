@@ -49,6 +49,16 @@ function packProposeFiles(c) {
     <ul class="pk-pf-list">${rows || `<li class="pk-pf-file">${esc(tr("なし"))}</li>`}</ul>${excluded}</section>`;
 }
 
+// Images that will be sent, shown in the dialog. A press enlarges one in place (the dialog is in the top layer,
+// so an overlay outside it would be hidden behind).
+function packProposeImages(c) {
+  const images = Object.entries(c.previews || {});
+  if (!images.length) return "";
+  return `<section class="pk-pi"><header><b>${tr("画像の中身（{0}枚）", { 0: images.length })}</b><span>${tr("押すと大きく表示")}</span></header>
+    <div class="pk-pi-grid">${images.map(([f, url]) => `<button type="button" class="pk-pi-item" data-pk-propose-image aria-expanded="false" title="${esc(f)}">
+      <img src="${esc(url)}" alt="${esc(f)}"><span>${esc(f.slice(f.lastIndexOf("/") + 1))}</span></button>`).join("")}</div></section>`;
+}
+
 function packProposeHtml(c) {
   const row = (label, value) => `<tr><th>${esc(tr(label))}</th><td>${value}</td></tr>`;
   const list = (xs) => xs.length ? xs.map((x) => `<code>${esc(x)}</code>`).join(" ") : esc(tr("なし"));
@@ -56,7 +66,7 @@ function packProposeHtml(c) {
     <a class="btn sm" href="${esc(c.last.url)}" target="_blank" rel="noopener">${tr("GitHub で見る")}</a></p>` : "";
   const blocks = c.problems.length ? `<div class="pk-propose-block"><b>${tr("このままでは申請できません")}</b>
     <ul>${c.problems.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><button type="button" class="btn sm" data-pk-propose-fix>${I.spark}${tr("AI に直してもらう")}</button></div>` : "";
-  const notes = [...c.findings.map((f) => `${f.path}${f.line ? ":" + f.line : ""} ${f.why}`), ...c.unchecked.map((x) => tr("自動で点検できなかったファイル: {0}", { 0: x }))];
+  const notes = [...c.findings.map((f) => `${f.path}${f.line ? ":" + f.line : ""} ${f.why}`), ...c.unchecked.filter((x) => !c.previews?.[x]).map((x) => tr("自動で点検できなかったファイル: {0}", { 0: x }))];
   const findings = notes.length ? `<details class="pk-propose-notes" open><summary>${tr("確かめてほしいところ（{0}件）", { 0: notes.length })}</summary>
     <ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
   const ready = c.github.login && !c.problems.length;
@@ -68,6 +78,7 @@ function packProposeHtml(c) {
       ${row("版", esc(c.version))}${row("権限", list(c.permissions.map((x) => tr(PACK_PERM[x] || x))))}${row("通信先", list(c.network))}
     </table>
     ${c.id ? packProposeFiles(c) : ""}
+    ${packProposeImages(c)}
     ${findings}
     <label class="pk-propose-ok"><input type="checkbox" data-pk-propose-ok ${ready ? "" : "disabled"}>${tr("中身を確かめました（人名・秘密の値・他人の著作物が入っていない）")}</label>
     ${askActions(tr("申請する"), { icon: I.send, attrs: `type="button" data-pk-propose-send disabled`, cancel: tr("閉じる") })}
@@ -113,6 +124,12 @@ document.addEventListener("click", (e) => {
   if (open) { e.preventDefault(); packProposeOpen(open.dataset.pkPropose, open); return; }
   const dialog = el?.closest(".pk-propose-dialog");
   if (!dialog) return;
+  const image = el.closest("[data-pk-propose-image]");
+  if (image) {
+    image.setAttribute("aria-expanded", String(image.classList.toggle("open")));
+    image.scrollIntoView({ block: "nearest" });
+    return;
+  }
   if (el.closest("[data-pk-propose-send]")) { packProposeSend(dialog); return; }
   if (el.closest("[data-pk-propose-fix]")) {
     const items = [...dialog.querySelectorAll(".pk-propose-block li")].map((li) => "- " + li.textContent);

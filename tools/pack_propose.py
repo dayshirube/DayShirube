@@ -32,6 +32,9 @@ PROPOSAL = "proposal.json"
 # Same limits as the catalog's validation (dayshirube/packs tools/catalog.py)
 ALLOWED_EXT = {".html", ".js", ".css", ".json", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".woff2", ".md", ".yaml"}
 MAX_FILE = 512 * 1024
+MAX_PREVIEW = 6 * 1024 * 1024   # total image bytes returned to the dialog
+PREVIEW_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+                 ".webp": "image/webp", ".svg": "image/svg+xml"}
 DATA_KINDS = {"skin", "customization"}
 
 
@@ -222,6 +225,22 @@ def last_proposal(ws: Path, pack_id: str) -> dict | None:
     return max(found, key=lambda x: str(x.get("at") or ""), default=None)
 
 
+def previews(candidate: Path, files: list[str]) -> dict[str, str]:
+    """Images of the candidate as data URLs, so the author sees exactly what will be sent."""
+    out, total = {}, 0
+    for rel in files:
+        kind = PREVIEW_TYPES.get(Path(rel).suffix.lower())
+        path = candidate / rel
+        if not kind or not path.is_file():
+            continue
+        size = path.stat().st_size
+        if size > MAX_FILE or total + size > MAX_PREVIEW:
+            continue
+        total += size
+        out[rel] = f"data:{kind};base64," + base64.b64encode(path.read_bytes()).decode()
+    return out
+
+
 def check(ws: Path, pack_id: str) -> dict:
     """Build a candidate and say what would block the proposal. Nothing is sent."""
     gh = status()
@@ -230,7 +249,7 @@ def check(ws: Path, pack_id: str) -> dict:
     except ValueError as ex:   # the pack itself needs a fix first (icon, version, …): show it as something to fix
         source = packs.local_root(ws) / pack_id / "pack.yaml"
         manifest = (yaml.safe_load(source.read_text(encoding="utf-8")) or {}) if source.is_file() else {}
-        return {"id": "", "sha256": "", "files": [], "sizes": {}, "excluded": [], "name": str(manifest.get("name") or pack_id),
+        return {"id": "", "sha256": "", "files": [], "sizes": {}, "excluded": [], "previews": {}, "name": str(manifest.get("name") or pack_id),
                 "version": str(manifest.get("version") or ""), "kind": manifest.get("kind") or "pack",
                 "permissions": [], "network": [], "author": "", "ai_files": [], "findings": [], "unchecked": [],
                 "problems": identity_problems(ws, manifest) + [str(ex)], "github": gh,
@@ -243,7 +262,7 @@ def check(ws: Path, pack_id: str) -> dict:
     review = candidate["review"]
     sizes = {f: (candidate["path"] / f).stat().st_size for f in candidate["files"] if (candidate["path"] / f).is_file()}
     return {"id": candidate["id"], "sha256": candidate["sha256"], "files": candidate["files"], "sizes": sizes,
-            "excluded": candidate["excluded"],
+            "excluded": candidate["excluded"], "previews": previews(candidate["path"], candidate["files"]),
             "name": record["name"], "version": record["version"], "kind": record.get("kind") or "pack",
             "permissions": record.get("permissions") or [], "network": record.get("network") or [],
             "author": record.get("author") or "", "ai_files": review.get("ai_files") or [],
