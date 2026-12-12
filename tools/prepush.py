@@ -24,6 +24,7 @@ import release  # noqa: E402
 # 例・置き場の名前として本体に書いてよいユーザー名
 PLACEHOLDER_USERS = {"user", "username", "you", "name", "me", "shared", "guest", "someone", "example", "<user>", "your-name"}
 SAFE_EMAIL = re.compile(r"^noreply@|@(example\.(com|org|net)|users\.noreply\.github\.com)$", re.I)
+PUBLIC_EMAIL_PATHS = {"security@dayshirube.com": {"SECURITY.md", "tools/prepush.py"}}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 HOME_PATH = re.compile(r"(?:/Users|/home)/([A-Za-z0-9._-]+)")
 
@@ -147,8 +148,9 @@ def personal_info(base: str) -> list[str]:
                 why.append(f"個人のパス（{m.group(0)}）")
         why += [f"この PC の人の値（{v}）" for v in sorted(names | emails) if v.lower() in low]
         for m in EMAIL.finditer(text):
-            if not SAFE_EMAIL.search(m.group(0)) and m.group(0) not in emails:
-                why.append(f"メールアドレス（{m.group(0)}）")
+            address = m.group(0)
+            if not SAFE_EMAIL.search(address) and address not in emails and f not in PUBLIC_EMAIL_PATHS.get(address.lower(), ()):
+                why.append(f"メールアドレス（{address}）")
         if why:
             hits.append(f"{f}:{n} {'・'.join(dict.fromkeys(why))}")
     return hits
