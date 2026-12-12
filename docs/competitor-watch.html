@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>競合ウォッチ ｜ 画面モック</title>
+<style>
+:root {
+  --page:#f4f4f1; --paper:#fff; --ink:#18202b; --sub:#636970; --line:#e1e2df;
+  --blue:#2463bb; --soft:#edf4ff; --green:#087659; --mint:#e4f6ef;
+  --rust:#af4527; --peach:#ffede5; --quiet:#f7f8f9;
+  font:14px/1.6 system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;
+  color:var(--ink); background:var(--page); font-variant-numeric:tabular-nums;
+}
+* {box-sizing:border-box}
+body,h1,h2,h3,p {margin:0}
+button {font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left}
+button:focus-visible {outline:3px solid #4487e9; outline-offset:-3px}
+svg {width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.wrap {width:min(1216px,94%); margin:auto}
+.flex,.btn,.tag,.company,.mark,.item {display:flex; align-items:center; gap:9px}
+.between {justify-content:space-between}
+header {background:var(--paper); border-bottom:1px solid var(--line)}
+header .wrap {min-height:70px}
+.brand {font-size:18px; font-weight:740; letter-spacing:.03em}
+.brand svg {width:34px; height:34px; padding:5px; background:#215ed1; color:white; border-radius:10px}
+.tag {width:fit-content; border-radius:6px; font-size:12px; font-weight:650; padding:3px 8px; gap:4px; white-space:nowrap}
+.mock {font-weight:500; color:var(--sub); border:1px solid var(--line); margin-left:5px}
+.btn {border:1px solid var(--line); border-radius:10px; padding:9px 14px; background:var(--paper); font-weight:600; font-size:13px; box-shadow:0 1px 2px #12182608}
+.btn:hover, .item:hover, .action:hover, .detail:hover {background:var(--quiet)}
+.btn b {font-size:12px; background:var(--soft); color:var(--blue); padding:0 6px; border-radius:6px}
+.muted,small {font-size:13px; color:var(--sub); font-weight:450}
+.stamp {margin-right:12px}
+.title {margin:28px 0 20px}
+h1 {font-size:clamp(21px,2.3vw,28px); line-height:1.4; letter-spacing:.015em}
+h2 {font-size:18px; font-weight:700}
+.dashboard {display:grid; grid-template-columns:minmax(0,2.25fr) minmax(315px,1fr); column-gap:20px}
+.note {grid-row:2}
+.card {background:var(--paper); border:1px solid var(--line); border-radius:16px; box-shadow:0 2px 3px #1b253006; overflow:hidden}
+table {width:100%; height:100%; border-spacing:0; table-layout:fixed; font-size:14px}
+th, td {text-align:left; font-weight:550; padding:13px 12px}
+th:first-child {width:22%; padding-left:21px}
+thead th {height:76px; font-size:16px}
+thead th:first-child {font-size:13px; color:var(--sub)}
+tr>*:nth-child(2) {background:#f1f6ff}
+tr>*:nth-child(2) .company {color:#164fa9}
+tbody th,td {border-top:1px solid var(--line); height:58px}
+tbody th {color:#4c5663; font-size:13px}
+tbody th svg {color:#747f8d; width:17px}
+.company {gap:7px; font-weight:700}
+.company svg {width:28px; height:28px; stroke:none}
+.own {font-size:11px; padding:1px 5px; background:#dceaff; color:#2058af; border-radius:4px}
+.detail {display:flex; align-items:center; gap:8px; border-radius:6px; width:100%; min-height:32px}
+.fee {font-size:20px; font-weight:700; line-height:1.45}
+.bar {display:block; height:5px; background:#e7ebf0; border-radius:6px; margin:7px 0 4px; width:88%}
+.bar i {display:block; height:100%; border-radius:6px}
+.change {font-size:11px; display:inline-flex; align-items:center; vertical-align:middle; margin-left:6px; padding:2px 5px; color:var(--blue); background:var(--soft); border-radius:5px; font-weight:650}
+.change:hover {text-decoration:underline}
+.note {margin:11px 2px 0; font-size:12px; color:var(--sub)}
+aside {display:flex; flex-direction:column; padding:0 22px}
+aside h2 {min-height:68px}
+aside h2 svg {color:#386ad8; width:22px; height:22px; fill:#e1eaff}
+.item {width:100%; flex:1; flex-direction:column; align-items:flex-start; justify-content:center; gap:7px; padding:15px 0; border-top:1px solid var(--line)}
+.item strong {font-size:15px; line-height:1.5}
+.copy {font-size:13px; line-height:1.7; color:#505968}
+.item .flex {width:100%}
+.tag svg {width:15px; height:15px; stroke-width:2}
+.go {color:#89929c; width:16px}
+.up {background:var(--mint); color:var(--green)}
+.down,.high {background:var(--peach); color:var(--rust)}
+.mid {background:var(--soft); color:var(--blue)}
+.actions {margin:25px 0 0}
+.cards {display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:13px 0 34px}
+.action {padding:20px; gap:15px; align-items:flex-start}
+.action .go {align-self:center; margin-left:auto}
+.mark {border-radius:12px; width:44px; height:44px; flex:none; justify-content:center}
+.mark svg {width:23px; height:23px}
+.action strong {display:block; margin:6px 0 3px; font-size:16px}
+.action .tag {font-size:11px; padding:2px 7px}
+dialog {width:min(520px,94%); padding:0; border:0; color:var(--ink); background:white; border-radius:18px; box-shadow:0 14px 70px #111a3544}
+dialog::backdrop {background:#12203860}
+dialog > .flex.between {position:sticky; top:0; background:white; padding:18px 22px; border-bottom:1px solid var(--line)}
+dialog .btn {padding:7px 10px}
+#body {padding:22px}
+#body h3 {font-size:17px; margin:8px 0}
+#body p {line-height:1.8; margin:6px 0}
+#body section {padding:14px 0; border-bottom:1px solid var(--line)}
+#body .company {font-size:15px}
+#body .muted {margin-top:14px}
+#body .btn {margin-top:18px; width:100%; justify-content:center; background:#2562bd; color:white}
+#body ol {padding-left:22px; line-height:2}
+@media(max-width:1150px) {
+  .dashboard {column-gap:14px; grid-template-columns:minmax(0,2.35fr) minmax(280px,1fr)}
+  th,td {padding:12px 7px; font-size:13px}
+  thead th {font-size:14px}
+  th:first-child {padding-left:13px}
+  .company {gap:4px}
+  .company svg {width:23px; height:23px}
+  aside {padding:0 16px}
+  .action {padding:16px}
+}
+@media(max-width:990px) {
+  .dashboard {display:block}
+  aside {margin-top:20px; display:grid; grid-template-columns:repeat(3,1fr); gap:0 18px}
+  aside h2 {grid-column:1/-1; min-height:55px}
+  .item {justify-content:flex-start}
+  .stamp {display:none}
+  .cards {grid-template-columns:1fr; gap:10px}
+}
+@media(max-width:690px) {
+  .wrap {width:calc(100% - 28px)}
+  header .wrap {min-height:60px}
+  .brand {font-size:16px; gap:6px}
+  .brand svg {width:29px; height:29px}
+  .mock {margin:0; font-size:10px; padding:2px 4px}
+  .btn {padding:8px; gap:5px; font-size:12px}
+  .title {margin:20px 0 14px}
+  .title .btn svg {display:none}
+  h1 {font-size:clamp(16px,4.9vw,22px)}
+  thead th:first-child,.own {display:none}
+  table,thead,tbody {display:block}
+  tr {display:grid; grid-template-columns:repeat(3,minmax(0,1fr))}
+  thead th {height:auto; padding:13px 2px}
+  .company {font-size:13px; justify-content:center; flex-wrap:wrap}
+  thead .company {flex-direction:column}
+  thead th:nth-child(2) .company:after {content:'自社'; font-size:10px; position:absolute; transform:translate(34px,-13px)}
+  tbody th:first-child {width:100%; grid-column:1/-1; height:auto; padding:0 12px; background:var(--quiet); font-size:12px}
+  .detail {min-height:35px}
+  td {height:auto; border-top:none; padding:11px 1px; text-align:center; font-size:clamp(11px,3.15vw,14px)}
+  .fee {font-size:17px}
+  .bar {margin:6px auto 3px; width:74%}
+  td {display:flex; flex-direction:column; align-items:center}
+  .change {order:1; margin:3px auto 0; font-size:10px}
+  aside {display:flex; margin-top:16px}
+  .item {min-height:auto}
+  .actions {margin-top:18px}
+  .mark {width:32px; height:32px; border-radius:9px}
+  .mark svg {width:18px; height:18px}
+  .action {gap:10px; padding:15px 12px}
+  .action strong {font-size:14px}
+  .action .go {width:12px}
+  .note {font-size:11px}
+}
+@media(max-width:370px) {
+  .brand {font-size:14px}
+  .brand svg, header .btn svg {display:none}
+  thead .company {font-size:12px}
+}
+</style>
+<header>
+  <div class="wrap flex between">
+    <div class="brand flex">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 10a10 10 0 1 1-7.7-7.8M18 12a6 6 0 1 1-6-6M12 12l8-8"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="4" r="2" fill="white"/></svg>
+      競合ウォッチ<span class="tag mock">架空データ</span>
+    </div>
+    <div class="flex">
+      <span class="muted stamp">最終確認　12月13日 09:00</span>
+      <button class="btn" data-open="changes"><span data-icon="history"></span>変更履歴 <b>2</b></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="title flex between">
+    <h1>業務管理ツールの比較</h1>
+    <button class="btn" data-open="sources"><span data-icon="book"></span>出典を確認</button>
+  </div>
+  <div class="dashboard">
+    <div class="card">
+      <table aria-label="自社と競合2社の比較">
+        <thead><tr id="head"></tr></thead>
+        <tbody id="matrix"></tbody>
+      </table>
+    </div>
+    <p class="note">料金は1人あたりの税込月額。青い差分は12月6日との比較です。</p>
+    <aside class="card" id="analysis"><h2 class="flex"><span data-icon="spark"></span>AIの見立て</h2></aside>
+  </div>
+  <h2 class="actions">次の打ち手</h2>
+  <div class="cards" id="actions"></div>
+</main>
+<dialog aria-labelledby="heading">
+  <div class="flex between"><h2 id="heading"></h2><button class="btn" id="close">閉じる</button></div>
+  <div id="body"></div>
+</dialog>
+<script>
+const icons = {
+  history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  spark:'M10 3Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-10ZM19 2v6m-3-3h6',
+  users:'M2 20v-2q0-4 6-4t6 4v2M8 4a3.5 3.5 0 1 0 .1 0M16 5q5 3 0 6m1 4q5 0 5 5',
+  yen:'M5 4l7 9 7-9M6 12h12m-12 4h12m-6-4v9',
+  clock:'M12 2a10 10 0 1 0 .1 0M12 6v6l4 2',
+  calendar:'M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 15l3 3 5-5',
+  share:'M6 9a3 3 0 1 0 .1 0M18 2a3 3 0 1 0 .1 0M18 16a3 3 0 1 0 .1 0M9 11l6-5m-6 7 6 5',
+  link:'M9 15l6-6m-4-1 4-4a4 4 0 0 1 6 6l-4 4m-4 2-4 4a4 4 0 0 1-6-6l4-4',
+  up:'M3 17l7-7 4 4 7-8m-6 0h6v6',
+  down:'M3 6l7 7 4-4 7 8m-6 0h6v-6',
+  right:'M9 5l7 7-7 7',
+  play:'M3 4h18v16H3ZM10 9l5 3-5 3Z',
+  flask:'M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3m-7 12h10'
+};
+const icon = (name, cls='') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+document.querySelectorAll('[data-icon]').forEach(el => el.outerHTML = icon(el.dataset.icon));
+const companies = [
+  ['ハコノート','#3976df','<path d="M2 8L15 1l13 7-13 7Z"/><path d="M2 12l13 7 13-7v5l-13 7-13-7Z" opacity=".75"/><path d="M2 20l13 7 13-7v3l-13 7-13-7Z" opacity=".45"/>'],
+  ['トリカ','#ef8143','<path d="M1 2l28 7-13 5Z"/><path d="M5 9l11 7-3 13Z"/><path d="M18 16l11-5-15 18Z" opacity=".6"/>'],
+  ['ユイチーム','#8964d5','<g stroke="#8964d5" stroke-width="5" fill="none"><circle cx="11" cy="11" r="8"/><circle cx="19" cy="19" r="8"/></g>']
+];
+function brand(i) {
+  const [name, color, shape] = companies[i];
+  return `<span class="company"><svg viewBox="0 0 30 30" style="fill:${color}" aria-hidden="true">${shape}</svg>${name}${i===0?'<span class="own">自社</span>':''}</span>`;
+}
+const rows = [
+  ['users','主な利用者',['個人・少人数','個人','中規模チーム'],'製品紹介'],
+  ['yen','月額料金',[1280,1180,1980],'料金表'],
+  ['clock','無料体験',['14日間','30日間','14日間'],'料金表'],
+  ['calendar','予定の再調整',['AIが自動配置','AIが候補を提示','手動で変更'],'機能一覧'],
+  ['share','共有できる人数',['5人まで','3人まで','上限なし'],'プラン比較表'],
+  ['link','外部連携',['12サービス','8サービス','24サービス'],'連携サービス一覧']
+];
+const changes = [
+  {row:1, company:1, date:'12月12日', before:'¥1,480', diff:'−¥300'},
+  {row:2, company:1, date:'12月10日', before:'14日間', diff:'＋16日'}
+];
+const insights = [
+  ['up','優位','予定の組み直しを自動化','急な会議が入ったとき、残りの予定を自動で組み直せるのは自社だけです。',[3]],
+  ['down','劣位','トリカが月額で100円安い','値下げに加え、無料体験が自社より16日長く、試しやすさで差がつきました。',[1,2]],
+  ['down','劣位','6人以上での共有に制約','ユイチームは共有人数に上限がなく、外部連携も自社の2倍です。',[4,5]]
+];
+const actions = [
+  ['play','mid','高','予定が自動で変わる様子を30秒で見せる','製品ページで、急な予定変更に対応する強みを伝える。',0,
+    ['会議が1時間延びた場面を用意する。','AIが残りの予定を組み直す前後を録画する。','初めて見る3人に、何が自動になったかを聞く。'],'3人とも自動で再調整できると説明できたら、製品ページに掲載する。'],
+  ['flask','up','中','無料体験を14日から30日に延ばして試す','価格を据え置き、体験期間が契約率に与える影響を調べる。',1,
+    ['新規利用者を14日間と30日間の2群に分ける。','月額料金と案内内容は両群でそろえる。','登録から45日以内の有料契約率と利用コストを比べる。'],'追加の利用コストを契約増による粗利でまかなえるか確認する。']
+];
+const byId = id => document.getElementById(id);
+const value = (r,i) => r===1 ? '¥'+rows[r][2][i].toLocaleString('ja-JP') : rows[r][2][i];
+byId('head').innerHTML = '<th scope="col">比較項目</th>'+companies.map((_,i)=>`<th scope="col">${brand(i)}</th>`).join('');
+byId('matrix').innerHTML = rows.map(([sym,label,values],r)=>{
+  const cells = values.map((v,i)=>{
+    const change = changes.find(c=>c.row===r && c.company===i);
+    const badge = change ? `<button class="change" data-open="changes" aria-label="${label}の変更履歴 ${change.diff}">${change.diff}</button>` : '';
+    const bar = r===1 ? `<span class="bar"><i style="width:${100*v/Math.max(...values)}%;background:${companies[i][1]}"></i></span>` : '';
+    return `<td><span class="${r===1?'fee':''}">${value(r,i)}</span>${badge}${bar}</td>`;
+  }).join('');
+  return `<tr><th scope="row"><button class="detail" data-open="row${r}" aria-label="${label}の根拠">${icon(sym)}${label}</button></th>${cells}</tr>`;
+}).join('');
+const sign = (type,text) => `<span class="tag ${type}">${icon(type)}${text}</span>`;
+byId('analysis').insertAdjacentHTML('beforeend',insights.map(([type,label,title,copy],i)=>`
+  <button class="item" data-open="insight${i}">
+    <span class="flex between">${sign(type,label)}${icon('right','go')}</span>
+    <strong>${title}</strong><span class="copy">${copy}</span>
+  </button>`).join(''));
+byId('actions').innerHTML = actions.map(([sym,tone,priority,title,copy],i)=>`
+  <button class="card action flex" data-open="action${i}">
+    <span class="mark ${tone}">${icon(sym)}</span>
+    <span><span class="tag ${i?'mid':'high'}">優先度　${priority}</span>
+      <strong>${title}</strong><span class="copy">${copy}</span></span>${icon('right','go')}
+  </button>`).join('');
+
+const dialog = document.querySelector('dialog');
+byId('close').onclick = () => dialog.close();
+const sample = '<p class="muted">画面確認用の架空の資料です。実際の調査は行っていません。</p>';
+function evidence(ids) {
+  const sources = [...new Set(ids.map(r=>rows[r][3]))].join('・');
+  return companies.map((_,i)=>`<section>${brand(i)}${ids.map(r=>
+    `<p>${rows[r][1]}　<b>${value(r,i)}</b></p>`
+  ).join('')}<small>出典　${companies[i][0]}の${sources} ・ 12月13日確認</small></section>`).join('');
+}
+function show(title,content) {
+  byId('heading').textContent = title;
+  byId('body').innerHTML = content;
+  if (!dialog.open) dialog.showModal();
+  byId('close').focus();
+  dialog.scrollTop = 0;
+}
+document.addEventListener('click',event=>{
+  const key = event.target.closest('[data-open]')?.dataset.open;
+  if (!key) return;
+  if (key==='changes') {
+    show('変更履歴', '<p>12月6日から13日までに変わった項目</p>'+changes.map(c=>
+      `<section>${brand(c.company)}<h3>${rows[c.row][1]}　${c.before} → ${value(c.row,c.company)}</h3><small>${c.date}確認 ・ ${companies[c.company][0]}の${rows[c.row][3]}</small></section>`
+    ).join('')+sample);
+  } else if (key==='sources') {
+    show('出典を確認','<p>比較項目を選ぶと、各社の資料と確認内容が開きます。</p>'+rows.map(([,label,,source],r)=>
+      `<button class="item" data-open="row${r}"><span class="flex between"><strong>${label}</strong><small>${source}</small>${icon('right','go')}</span></button>`
+    ).join('')+sample);
+  } else if (key.startsWith('row')) {
+    const r = Number(key.slice(3));
+    show(rows[r][1]+'の根拠',evidence([r])+sample+'<button class="btn" data-open="sources">出典一覧へ</button>');
+  } else if (key.startsWith('insight')) {
+    const [type,label,title,copy,ids] = insights[Number(key.slice(7))];
+    show('AIの見立てと根拠',sign(type,label)+`<h3>${title}</h3><p>${copy}</p>`+evidence(ids)+sample);
+  } else if (key.startsWith('action')) {
+    const [,,priority,title,copy,index,steps,goal] = actions[Number(key.slice(6))];
+    show('打ち手の詳細',`<small>提案 ・ 優先度 ${priority}</small><h3>${title}</h3><p>${copy}</p>
+      <section><b>進め方</b><ol>${steps.map(step=>'<li>'+step+'</li>').join('')}</ol></section>
+      <h3>判断の目安</h3><p>${goal}</p><button class="btn" data-open="insight${index}">提案の根拠を見る</button>`);
+  }
+});
+</script>
+</html>
