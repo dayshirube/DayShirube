@@ -21,12 +21,54 @@ function packAiDraft(p, screen) {
     p.skills?.length ? tr("パックのスキル（{0}）とルールを見てから答えてください。", { 0: p.skills.join("・") }) : ""].filter(Boolean).join("\n") + "\n";
 }
 
-function screenAiOpen() {
+function screenAiOpen(kind = "ask") {
   const r = $("#view").dataset.route;
   if (!r || r === "chat") return;
   const p = packAiOf(r), screen = screenAiTitle(r);
-  chatOpenDraft(p ? packAiDraft(p, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n");
+  // "change": the AI picks the safe way (own extension, value or code fork, skin) by the rules in rules/BRIDGE.md
+  if (kind === "change") chatOpenDraft((p ? tr("「{0}」パック（画面: {1}）を自分用に変えたい。", { 0: p.name, 1: screen })
+    : tr("「{0}」の画面を自分用に変えたい。", { 0: screen })) + "\n");
+  else chatOpenDraft(p ? packAiDraft(p, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n");
 }
+
+// ✦ opens a small menu: ask about this screen, or change it for yourself
+function screenAiMenuClose(focus = false) {
+  const m = $("#packAiMenu"); if (!m) return;
+  m.remove();
+  const b = $("#packAiBtn");
+  b?.setAttribute("aria-expanded", "false");
+  if (focus) b?.focus();
+}
+
+function screenAiMenu() {
+  const b = $("#packAiBtn");
+  if ($("#packAiMenu")) { screenAiMenuClose(); return; }
+  const m = document.createElement("div");
+  m.id = "packAiMenu"; m.className = "pack-ai-menu"; m.setAttribute("role", "menu");
+  m.setAttribute("aria-label", b.getAttribute("aria-label") || "");
+  m.innerHTML = `<button type="button" role="menuitem" data-screen-ai="ask">${I.chat}<span>${tr("この画面について聞く")}</span></button>
+    <button type="button" role="menuitem" data-screen-ai="change">${I.edit}<span>${tr("この画面を自分用に変える")}</span></button>`;
+  document.body.append(m);
+  const r = b.getBoundingClientRect();
+  m.style.right = `${Math.max(8, innerWidth - r.right)}px`;
+  m.style.bottom = `${Math.max(8, innerHeight - r.top + 8)}px`;
+  b.setAttribute("aria-expanded", "true");
+  m.querySelector("button").focus();
+}
+
+document.addEventListener("click", (e) => {
+  const item = e.target instanceof Element && e.target.closest("[data-screen-ai]");
+  if (item) { screenAiMenuClose(); screenAiOpen(item.dataset.screenAi); return; }
+  if ($("#packAiMenu") && !(e.target instanceof Element && e.target.closest("#packAiMenu, #packAiBtn"))) screenAiMenuClose();
+});
+document.addEventListener("keydown", (e) => {
+  const m = $("#packAiMenu"); if (!m) return;
+  if (e.key === "Escape") { e.preventDefault(); screenAiMenuClose(true); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const items = [...m.querySelectorAll("[role=menuitem]")], i = items.indexOf(document.activeElement);
+  e.preventDefault();
+  items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+});
 
 // ワークスペースの新しい会話に下書きを置く。元の会話の本文・添付はその会話に残す。
 async function chatOpenDraft(draft, { images = [], open = true, valid = () => true, proj = "", task = null, title } = {}) {
@@ -64,9 +106,11 @@ async function chatShowDraft(pane) {
   if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); chatGrow(ta); }
 }
 
+let screenAiRoute = "";
 function screenAiPaint() {
   const b = $("#packAiBtn"); if (!b) return;
   const r = $("#view").dataset.route;
+  if (r !== screenAiRoute) { screenAiRoute = r; screenAiMenuClose(); }   // quiet repaints keep the menu open
   b.hidden = !SERVED || !r || r === "chat";
   if (!b.hidden) {
     const label = tr("「{0}」について AI と話す", { 0: packAiOf(r)?.name || screenAiTitle(r) });
@@ -78,8 +122,9 @@ function screenAiPaint() {
 (() => {
   const b = document.createElement("button");
   b.type = "button"; b.id = "packAiBtn"; b.className = "pack-ai-fab"; b.hidden = true;
+  b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
   b.innerHTML = I.spark;
-  b.addEventListener("click", screenAiOpen);
+  b.addEventListener("click", screenAiMenu);
   $("#view").after(b);
   Bridge.on("render", screenAiPaint);
 })();

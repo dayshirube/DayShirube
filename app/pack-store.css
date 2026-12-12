@@ -541,3 +541,40 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .pk-create-start h2 { margin: 0; font-size: calc(19px * var(--fs, 1)); letter-spacing: -.02em; }
 .pk-create-start p { margin: 4px 0 0; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
 .pk-create-start .pk-get svg { width: 14px; height: 14px; }
+
+/* Propose to everyone (features/pack-propose.js) */
+.pk-propose-dialog.ask { width: min(620px, calc(100vw - 32px)); }
+.pk-propose { display: grid; gap: 12px; }
+.pk-propose-gh, .pk-propose-last, .pk-propose-block { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: calc(13px * var(--fs, 1)); }
+.pk-propose-gh > span, .pk-propose-last > span { flex: 1; min-width: 12em; }
+.pk-propose-gh code { padding: 3px 8px; border-radius: 8px; background: var(--surface); }
+.pk-propose :is(.pk-propose-gh, .pk-propose-last, .pk-propose-block) > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--serious); stroke-width: 1.8; }
+.pk-propose :is(.pk-propose-gh.ok, .pk-propose-last) > svg { stroke: var(--good); }
+.pk-propose-block { display: block; background: var(--serious-soft); }
+.pk-propose-block ul { margin: 6px 0 8px; padding-left: 1.2em; }
+.pk-propose-table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--fs, 1)); }
+.pk-propose-table :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.pk-propose-table th { width: 8em; color: var(--ink-2, var(--ink)); font-weight: 600; }
+.pk-propose-table code { display: inline-block; margin: 0 4px 4px 0; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); font-size: calc(12px * var(--fs, 1)); }
+.pk-pf { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: calc(13px * var(--fs, 1)); }
+.pk-pf > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface-2); }
+.pk-pf > header span { color: var(--ink-3, var(--muted)); font-size: calc(12px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.pk-pf-list { max-height: 220px; overflow: auto; margin: 0; padding: 4px 0; list-style: none; }
+.pk-pf-list li { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; }
+.pk-pf-list li.nested { padding-left: 34px; }
+.pk-pf-list li:hover { background: var(--surface-2); }
+.pk-pf-list svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--ink-3, var(--muted)); stroke-width: 1.8; }
+.pk-pf-dir { color: var(--ink-3, var(--muted)); }
+.pk-pf-dir svg { stroke: var(--accent); }
+.pk-pf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); font-size: calc(12.5px * var(--fs, 1)); }
+.pk-pf-size { flex: none; min-width: 4.5em; text-align: right; color: var(--ink-3, var(--muted)); font-size: calc(12px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.pk-pf-tag { flex: none; padding: 1px 8px; border-radius: 999px; font-size: calc(11px * var(--fs, 1)); font-weight: 600; }
+.pk-pf-tag.ai { background: var(--accent-soft, var(--surface-2)); color: var(--accent); }
+.pk-pf-tag.warn { background: var(--serious-soft); color: var(--serious); }
+.pk-pf-excluded { padding: 6px 12px 8px; border-top: 1px solid var(--line); color: var(--ink-3, var(--muted)); font-size: calc(12px * var(--fs, 1)); }
+.pk-pf-excluded p { margin: 6px 0 0; }
+.pk-pf-excluded code { display: inline-block; margin: 0 4px 4px 0; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); }
+.pk-propose-notes { font-size: calc(13px * var(--fs, 1)); }
+.pk-propose-notes ul { margin: 6px 0 0; padding-left: 1.2em; }
+.pk-propose-dialog .pk-propose-ok { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; font-size: calc(13px * var(--fs, 1)); }
+.pk-propose-dialog .pk-propose-ok input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; padding: 0; }

@@ -1,0 +1,1 @@
+- Place the layout controls in the first column header and show screen icons in the picker.

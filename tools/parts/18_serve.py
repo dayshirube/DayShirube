@@ -119,6 +119,13 @@ def serve(port: int = 8765) -> None:
                 return False
             return re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?", hosts[0], re.I | re.ASCII) is not None
 
+        def _safe_page(self) -> bool:
+            """True when the asset is requested by a page opened in safe mode (http://localhost:8765/?safe).
+            Same-origin requests carry the page URL in Referer, so stylesheets in <head> follow it too."""
+            from urllib.parse import parse_qs, urlparse
+            ref = urlparse(self.headers.get("Referer") or "")
+            return self._local_ok() and ref.hostname in ("localhost", "127.0.0.1") and "safe" in parse_qs(ref.query, keep_blank_values=True)
+
         def _term_ok(self) -> bool:
             """ターミナル: この PC の画面からだけ（スマホ・Cloud の入口 remote.py を通ったものは X-Bridge-Remote が付く）"""
             return (self._local_ok() and self.headers.get("X-Focus") == "1" and not self.headers.get("X-Bridge-Remote")
@@ -677,11 +684,12 @@ def serve(port: int = 8765) -> None:
                 elif path in ("/packs.js", "/packs.css"):   # 入っているパックの画面の JS・CSS（tools/packs.py の bundle）
                     import packs
                     js = path.endswith(".js")
-                    body = packs.bundle(ROOT, "scripts" if js else "styles").encode("utf-8")
+                    body = packs.bundle(ROOT, "scripts" if js else "styles", safe=self._safe_page()).encode("utf-8")
                     self._bytes(200, body, "text/javascript; charset=utf-8" if js else "text/css; charset=utf-8")
                 elif path.startswith("/skin/") and path.endswith(".css"):   # 設定の「見た目」で選んだ着せ替え（tools/packs.py の skin_css）
                     import packs
-                    self._bytes(200, packs.skin_css(ROOT, path[len("/skin/"):-len(".css")]).encode("utf-8"), "text/css; charset=utf-8")
+                    css = "" if self._safe_page() else packs.skin_css(ROOT, path[len("/skin/"):-len(".css")])   # safe mode keeps the standard look
+                    self._bytes(200, css.encode("utf-8"), "text/css; charset=utf-8")
                 elif path.startswith("/pack-doc/"):   # パックの説明に載せる画像・図・HTML（tools/packs.py の doc_file。HTML は CSP の sandbox の中）
                     import packs
                     if not self._local_ok():
@@ -1413,6 +1421,12 @@ def serve(port: int = 8765) -> None:
                             candidate = pack_publish.preview(ROOT, pid)
                         return self._json(200, {k: candidate[k] for k in ("id", "sha256", "files", "excluded")}
                                           | {"version": candidate["pack"]["version"], "path": str(candidate["path"])})
+                    if act in ("propose-check", "propose"):   # みんなに公開を申請（tools/pack_propose.py。公式の置き場への PR）
+                        import pack_propose
+                        if act == "propose-check":
+                            with packs.state_lock(ROOT):
+                                return self._json(200, pack_propose.check(ROOT, pid))
+                        return self._json(200, {"proposal": pack_propose.propose(ROOT, pid, str(req.get("candidate") or ""))})
                     with _BACKUP_LOCK:
                         if act == "add":
                             res = {"pack": pack_catalog.add_from_catalog(ROOT, pid, str(req.get("catalog") or ""))}

@@ -69,6 +69,7 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/js/mobile/chat-media.js", "/js/mobile/update.js", "/js/mobile/share-inbox.js", "/vendor/marked.umd.js", "/vendor/purify.min.js",
                        "/md-table.css", "/js/features/md-table.js", "/md-blocks.css", "/js/features/md-blocks.js", "/memo-refs.css", "/memo-history.css", "/js/features/memo-host.js", "/js/features/memo-refs.js", "/js/features/memo-history.js", "/vendor/toastui-editor-all.min.js", "/vendor/toastui-editor.min.css",   # メモの見たままのエディタと表
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
+                       "/motion.css", "/js/core/motion.js",   # shared motion (accordion, chat entrance)
                        "/vendor/mermaid.min.js", "/data.js", "/api/data", "/api/memos", "/api/memo", "/api/chat", "/api/docs", "/api/docs/search", "/api/health",
                        "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
                        "/js/mobile/overdue.js", "/api/overdue",   # 期限超過の振り分け（案を読むだけ。反映は _post_ok の /api/task triage）

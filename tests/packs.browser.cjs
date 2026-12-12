@@ -51,7 +51,7 @@ const launchChromium = require('./browser-launch.cjs');
     // 見た目（/packs.css）と、今日の画面の欄（packSlotAdd）もパックから来る
     assert.ok((await page.evaluate(async () => (await fetch('/packs.css')).text())).includes('.nb-'), 'notebook styles come from the pack');
     // ほかのパック（勤怠など）も同じ欄に足すので、数ではなく学習パックの欄があるかを見る
-    assert.ok(await page.evaluate(() => (PACK_SLOTS['today.side'] || []).some((x) => String(x.fn || x).includes('nb-due'))), 'the learning pack adds a panel to today');
+    assert.ok(await page.evaluate(() => (PACK_SLOTS['today.side'] || []).some((x) => /nb-due|nbDueCard/.test(String(x.fn || x)))), 'the learning pack adds a panel to today');
     await page.goto(origin + '/#/today');
     await page.locator('#view[data-route="today"]').waitFor({ state: 'attached' });
     await page.goto(origin + '/#/packs?tab=installed');

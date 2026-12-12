@@ -42,7 +42,7 @@ const chatElapsed = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); retu
 function chatStatusHtml(i) {
   const r = chatRunOfMsgs(CH.panes[i]?.msgs); if (!r) return "";
   const label = (CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r);
-  return `<span class="chat-spin"></span><b>${esc(label)}</b>${r.phase === "tool" && r.ptext ? `<span class="chat-status-t">${esc(r.ptext)}</span>` : ""}<span class="memo-spacer"></span><small>${chatElapsed(Date.now() - (r.started || Date.now()))}</small>${chatAgentsHtml(r)}`;
+  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${r.phase === "tool" && r.ptext ? `<span class="chat-status-t">${esc(r.ptext)}</span>` : ""}<span class="memo-spacer"></span><small>${chatElapsed(Date.now() - (r.started || Date.now()))}</small>${chatAgentsHtml(r)}`;
 }
 // 左の一覧の、応答中の会話の2行目: 今やっていること・経過時間（例「Edit を実行中 · 1分20秒」）
 function chatRunLine(r) {
@@ -63,6 +63,8 @@ function chatStatusPaint() {
     if ((el._h ?? "") !== html) { el._h = html; el.innerHTML = html; }
   }
   document.querySelectorAll(".chat-run-line[data-run-sid]").forEach((el) => { const r = runOfSid(el.dataset.runSid); if (r) { const t = chatRunLine(r); if (el.textContent !== t) el.textContent = t; } });
-  CH.panes.forEach((_, i) => { const b = $(`.chat-status[data-pane="${i}"]`); if (!b) return; const h = chatStatusHtml(i); if (b._h !== h) { b.innerHTML = h; b._h = h; b.classList.toggle("on", !!h); } });
+  CH.panes.forEach((_, i) => { const b = $(`.chat-status[data-pane="${i}"]`); if (!b) return; const h = chatStatusHtml(i); if (b._h !== h) { const was = b._elapsed; b.innerHTML = h; b._h = h; b.classList.toggle("on", !!h); chatShimmerSync(b); const t = b.querySelector(":scope > small"); b._elapsed = t?.textContent; if (t && was && typeof motionRoll === "function") motionRoll(t.firstChild, was); } });   // elapsed digits roll (motion.js)
 }
+// The status bar is repainted every second; a clock-based negative delay keeps the shimmer and spinner continuous across repaints.
+function chatShimmerSync(root) { const t = performance.now(); root.querySelectorAll(".chat-shimmer, .chat-spin").forEach((el) => { el.style.animationDelay = `-${Math.round(t % (el.classList.contains("chat-spin") ? 800 : 2000))}ms`; }); }
 setInterval(() => { if (chatRuns().length) chatStatusPaint(); }, 1000);

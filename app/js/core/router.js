@@ -125,7 +125,13 @@ function render(animate = true, opts = {}) {
     viewAfter(r, false);
     bridgeEmit("render", r);
   };
-  if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(paint);
+  if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // Moving down the sidebar slides the new screen up from below, moving up slides it down (motion.css).
+    const items = $$("#nav a:not([hidden])"), from = items.findIndex((a) => a.classList.contains("active")), to = items.findIndex((a) => a.dataset.route === (NAV_ALIAS[r] || r));
+    const root = document.documentElement;
+    if (!root.dataset.vtDir && from >= 0 && to >= 0 && from !== to) root.dataset.vtDir = to > from ? "down" : "up";
+    document.startViewTransition(paint).finished.finally(() => { if (root.dataset.vtDir === "down" || root.dataset.vtDir === "up") delete root.dataset.vtDir; });
+  }
   else paint();
 }
 
@@ -134,12 +140,15 @@ function viewAfter(r, quiet) {
   try { fn({ quiet, el: $("#view") }); } catch (ex) { console.error(`[拡張] ${r} の after で失敗`, ex); }
 }
 
+const COUNT_SEEN = new Map();   // last number shown per counter, so a quiet repaint can roll from it
+const countKey = (el, k) => `${route()}|${el.closest("[data-jump]")?.dataset.jump || k}`;
 function afterPaint(quiet = false) {
   $$(".chat-input").forEach(chatGrow);
   chatDraftObserve();
-  if (quiet) { $$("[data-count]").forEach((el) => { const small = el.querySelector("small")?.outerHTML || ""; el.innerHTML = el.dataset.count + small; }); $$(".reveal", $("#view")).forEach((el) => el.classList.remove("reveal")); $$(".ring .fg").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset)); tickClock(); return; }
-  // 数字のカウントアップ
-  $$("[data-count]").forEach((el) => {
+  if (quiet) { $$("[data-count]").forEach((el, k) => { const small = el.querySelector("small")?.outerHTML || "", key = countKey(el, k), was = COUNT_SEEN.get(key); el.innerHTML = el.dataset.count + small; COUNT_SEEN.set(key, el.dataset.count); if (was != null && was !== el.dataset.count && typeof motionRoll === "function") motionRoll(el.firstChild, was); }); $$(".reveal", $("#view")).forEach((el) => el.classList.remove("reveal")); $$(".ring .fg").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset)); tickClock(); return; }
+  // Count up from zero on a fresh paint; quiet repaints roll only the digits that changed (above).
+  $$("[data-count]").forEach((el, k) => {
+    COUNT_SEEN.set(countKey(el, k), el.dataset.count);
     const to = +el.dataset.count; const small = el.querySelector("small")?.outerHTML || ""; const t0 = performance.now();
     const step = (now) => { const p = Math.min(1, (now - t0) / 700); const e = 1 - Math.pow(1 - p, 3); el.innerHTML = Math.round(to * e) + small; if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
@@ -149,12 +158,16 @@ function afterPaint(quiet = false) {
   tickClock();
 }
 
-function moveIndicator() {
-  const a = $("#nav a.active"), ind = $("#navIndicator"); if (!a) return;
+// target: the item to point at (default: the active one). motion.js slides the indicator on the compositor;
+// calls from resize events or animation frames (an Event or a timestamp) place it without motion.
+function moveIndicator(target) {
+  const a = target instanceof Element ? target : $("#nav a.active"), ind = $("#navIndicator"); if (!a || !ind) return;
+  const instant = target != null && !(target instanceof Element);
   const horizontal = matchMedia("(max-width: 860px)").matches;
   ind.style.height = `${a.offsetHeight}px`;
   ind.style.width = horizontal ? `${a.offsetWidth}px` : "";
-  ind.style.transform = horizontal ? `translateX(${a.offsetLeft}px)` : `translateY(${a.offsetTop}px)`;
+  const to = horizontal ? `translateX(${a.offsetLeft}px)` : `translateY(${a.offsetTop}px)`;
+  if (typeof motionSlideTo === "function" && !instant) motionSlideTo(ind, to); else { ind.getAnimations?.().forEach((x) => x.cancel()); ind.style.transform = to; ind.dataset.motionTo = to; }
 }
 
 function tickClock() {

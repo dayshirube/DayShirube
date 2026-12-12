@@ -272,6 +272,8 @@
 .pk-ideas button::before { content: "+ "; opacity: .7; }
 .pk-ideas button:hover { background: #ffffff2a; border-color: #ffffff70; transform: translateY(-2px); }
 .pk-ideas button:focus-visible { outline: 2px solid #c7ddff; outline-offset: 2px; }
+.pk-create-start .pk-create-copy > .pk-create-hint { display: flex; align-items: center; gap: 7px; margin: 4px 0 0; color: #c7d5ff; font-size: calc(12.5px * var(--fs, 1)); }
+.pk-create-hint svg { width: 14px; height: 14px; flex: none; fill: currentColor; stroke: none; }
 /* 右: 公式パックの写真を扇に（色の面は透明にして枠の背景を見せる） */
 .pk-shot.pk-create-art { aspect-ratio: auto; background: none; margin: 0; }
 .pk-shot.pk-create-art::before { display: none; }

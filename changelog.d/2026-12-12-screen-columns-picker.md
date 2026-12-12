@@ -1,0 +1,1 @@
+- Use the shared selection menu for choosing screens in split view.

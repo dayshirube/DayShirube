@@ -64,7 +64,19 @@ async function waitForServer(origin, server) {
     const btn = page.locator("#packAiBtn");
     await page.getByRole("button", {name: "「今日」について AI と話す"}).waitFor();
     if (process.env.SCREEN_SHOT) await page.screenshot({path: process.env.SCREEN_SHOT});
+    // ✦ opens a menu: ask about the screen, or change it for yourself. Esc closes it and returns focus
     await btn.click();
+    const menu = page.getByRole("menu");
+    await menu.getByRole("menuitem", {name: "この画面を自分用に変える"}).waitFor();
+    assert.equal(await btn.getAttribute("aria-expanded"), "true");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.screenAi), "ask", "focus moves to the first item");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.screenAi), "change");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({state: "detached"});
+    assert.equal(await page.evaluate(() => document.activeElement.id), "packAiBtn");
+    await btn.click();
+    await page.getByRole("menuitem", {name: "この画面について聞く"}).click();
     await page.waitForFunction(() => chatTa()?.value === "「今日」の画面について。\n");
     await btn.waitFor({state: "hidden"});
     await page.goto(origin + "/#/settings");
@@ -77,6 +89,8 @@ async function waitForServer(origin, server) {
     assert.equal(await btn.locator("svg").count(), 1);
     if (process.env.SHOT) await page.screenshot({path: process.env.SHOT});
     await btn.click();
+    if (process.env.MENU_SHOT) await page.screenshot({path: process.env.MENU_SHOT});
+    await page.getByRole("menuitem", {name: "この画面について聞く"}).click();
     await page.waitForFunction(() => location.hash === "#/chat");
     const ta = page.locator(".chat-input").first();
     await ta.waitFor();
@@ -87,6 +101,15 @@ async function waitForServer(origin, server) {
     assert.equal(sent, 0, "押しただけでは送らない");
     await btn.waitFor({state: "hidden"});
 
+    // "Change this screen" leaves a draft naming the pack and screen; the AI picks the safe way (rules/BRIDGE.md)
+    await page.goto(origin + "/#/attendance");
+    await page.locator("[data-at-root]").waitFor();
+    await btn.click();
+    await page.getByRole("menuitem", {name: "この画面を自分用に変える"}).click();
+    await page.waitForFunction(() => location.hash === "#/chat");
+    await page.waitForFunction(() => /^「勤怠」パック（画面: .+）を自分用に変えたい。\n$/.test(CH.panes[CH.ap].draft));
+    assert.equal(sent, 0, "選んだだけでは送らない");
+
     await page.goto(origin + "/#/today");
     await btn.waitFor();
     await page.evaluate(() => setScreenColumns(2));
@@ -95,7 +118,9 @@ async function waitForServer(origin, server) {
     const icon = await btn.boundingBox();
     assert.ok(icon.x + icon.width <= primary.x + primary.width + 1, "分割中も左の列に表示する");
     const second = page.frameLocator('iframe[data-column-index="1"]');
-    await page.locator('#screen-column-2 [data-screen-route]').selectOption("chat");
+    const secondScreen = page.locator('#screen-column-2 [data-screen-route]');
+    await secondScreen.locator('.ds-pick-btn').click();
+    await secondScreen.getByRole('option', { name: 'チャット', exact: true }).click();
     await second.locator('#view[data-route="chat"]').waitFor();
     await second.locator("#packAiBtn").waitFor({state: "hidden"});
 

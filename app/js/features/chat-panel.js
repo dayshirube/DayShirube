@@ -77,9 +77,8 @@ const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swa
 // サイドバーの項目（今日・カレンダーなど）を1つずつ。週／月のような中の切り替えは、開いた画面の上で選ぶ。
 // id はサイドバーの項目。開くのはその中で最後に見た画面（サイドバーと同じ）。会話の画面そのものは入れない
 function chpScreens() {
-  const seen = new Set();
-  return (typeof columnScreens === "function" ? columnScreens() : []).filter((x) => x.group !== "chat" && !seen.has(x.group) && seen.add(x.group))
-    .map((x) => ({ id: x.group, title: x.name, icon: x.icon, route: () => { const r = navTarget(x.group); return Object.hasOwn(VIEWS, r) ? r : x.route; } }));
+  return columnScreens().filter((screen) => screen.group !== "chat")
+    .map((screen) => ({ id: screen.group, title: screen.title, icon: screen.icon, route: () => columnScreenTarget(screen) }));
 }
 const chpScreen = (id) => chpScreens().find((x) => x.id === id);
 

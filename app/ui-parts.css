@@ -69,6 +69,9 @@
 .ds-pick.up .ds-pick-menu { top: auto; bottom: calc(100% + 8px); transform-origin: bottom left; }
 .ds-pick.right .ds-pick-menu { left: auto; right: 0; transform-origin: top right; }
 .ds-pick.open .ds-pick-menu { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: opacity .14s, transform .14s; }
+@media (prefers-reduced-motion: reduce) {
+  .ds-pick-menu, .ds-pick-menu *, .ds-pick-btn .ds-chev { transition: none !important; }
+}
 .ds-pick-h { font-size: calc(11px * var(--fs, 1)); font-weight: 700; color: var(--ink-3); padding: 6px 10px 4px; letter-spacing: .04em; }
 .ds-pick-opt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; }
 .ds-pick-opt > span { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
@@ -78,6 +81,9 @@
 .ds-pick-opt.on { background: var(--accent-soft); }
 .ds-pick-opt.on b { color: var(--accent); }
 .ds-pick-opt svg { width: 16px; height: 16px; color: var(--accent); stroke-width: 2.2; }
+.ds-pick-btn > .ds-pick-icon, .ds-pick-opt > .ds-pick-icon { display: inline-flex; flex: none; }
+.ds-pick-icon svg { width: 16px; height: 16px; color: currentColor; }
+.ds-pick-opt.on > .ds-pick-icon { color: var(--accent); }
 
 /* 月を選ぶ */
 .ds-month { display: inline-flex; align-items: center; gap: 4px; }

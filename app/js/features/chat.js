@@ -970,7 +970,7 @@ function chatLogHtml(pane) {
   return pane.renderedItems.length ? pane.renderedItems.join("") : chatLogPlaceholder(pane);
 }
 const chatLogPlaceholder = (pane) => chatHistoryLoading(pane)
-  ? `<div class="chat-empty" role="status">${tr("読み込み中…")}</div>`
+  ? `<div class="chat-empty chat-loading" role="status"><div class="chat-skel" aria-hidden="true">${["u", "a3", "u", "a2"].map((k, i) => `<div class="chat-skel-row ${k[0] === "u" ? "u" : "a"}" style="--i:${i}">${"<i></i>".repeat(+k[1] || 1)}</div>`).join("")}</div><span class="chat-loading-label"><span class="motion-spinner"></span>${tr("読み込み中…")}</span></div>`
   : chatEmpty();
 // 変わった単位だけ差し替える（全体を書き換えると、ちらつき・スクロールの飛び・開いた「ツール」が閉じるため）
 function chatPaintLog(i) {
@@ -978,6 +978,9 @@ function chatPaintLog(i) {
   if (!m.length) { b.innerHTML = chatLogPlaceholder(pane); b._items = null; return; }
   const items = chatPaneItems(pane), prev = b._items || pane.renderedItems || [];   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
   const openFiles = new Set($$(".chat-files[open]", b).map(detailKey));
+  const live = !!chatRunOfMsgs(m);   // rise in only what a running reply appends, not history loads or session switches
+  let entering = 0;
+  const chatEnter = (el) => { el.classList.add("chat-enter"); el.style.setProperty("--i", entering++); el.addEventListener("animationend", () => el.classList.remove("chat-enter"), { once: true }); };
   if (b.children.length !== prev.length) {
     // ログ全体を描き直すときは、開いていた履歴を先に戻してからスクロール位置を戻す。
     const top = b.scrollTop;
@@ -988,6 +991,7 @@ function chatPaintLog(i) {
       if (openFiles.has(key) || (open[k] != null && open[k] === key)) d.open = true;
     });
     b.scrollTop = top;
+    if (live && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
     b._items = items;
     return;
   }
@@ -999,7 +1003,8 @@ function chatPaintLog(i) {
     if (node.classList.contains("chat-files")) node.open = openFiles.has(detailKey(node));
     else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.classList.contains("chat-files"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
-    if (old) old.replaceWith(node); else b.appendChild(node);
+    if (old) old.replaceWith(node); else { b.appendChild(node); if (live) chatEnter(node); }
+    if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
   b._items = items;
 }

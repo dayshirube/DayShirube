@@ -274,6 +274,7 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 
 /* ---------- 統計タイル ---------- */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+.today-top-slot { display: grid; gap: 14px; margin-bottom: 22px; }   /* blocks added with packSlot / Bridge.slot("today.top") */
 .stat { position: relative; overflow: hidden; padding: 16px 18px; border-radius: var(--r-lg); background: var(--surface);
   box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring); cursor: pointer; transition: transform .3s var(--spring), box-shadow .3s; }
 .stat:hover { transform: translateY(-3px); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
@@ -1948,8 +1949,12 @@ button.chat-attach { cursor: pointer; } button.chat-attach:hover { box-shadow: i
 .launch.missing { opacity: .7; }
 .launch-miss { color: var(--serious); }
 
-/* Claude タブ: Codex の注記・接続設定 */
-.cl-usage-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 14px; }
+/* Keep related controls together when they fit, then wrap within each group. */
+.cl-controls, .cl-refresh-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%;
+}
+.cl-head-tools .seg { flex-wrap: wrap; max-width: 100%; }
+.cl-period > button { padding-inline: 7px; }
 .setup-dl { display: grid; grid-template-columns: 7em 1fr; gap: 10px 12px; margin: 0; }
 .setup-dl dt { color: var(--ink-3); font-size: calc(12.5px * var(--fs, 1)); padding-top: 2px; }
 .setup-dl dd { margin: 0; overflow-wrap: anywhere; }
@@ -2217,7 +2222,8 @@ dialog.mm-edit { width: min(1280px, calc(100vw - 40px)); max-width: none; }
 .head-tools > .memo-actions { margin: 0; }
 /* 週・月・長期の切り替えは、右隣の操作が変わっても同じ位置に置く。 */
 .page-head.calendar-head { display: grid; grid-template-columns: minmax(0, 1fr) auto 11rem; gap: 8px; }
-.calendar-head > .sub-seg { align-self: start; }
+.calendar-tools { display: contents; }
+.calendar-head .sub-seg { align-self: start; }
 .calendar-head .seg { white-space: nowrap; }
 .calendar-controls { justify-content: flex-end; align-self: start; min-height: 38px; }
 @container (max-width: 580px) {
@@ -3128,6 +3134,20 @@ dialog.ask-ok .ask-hint { max-height: 55vh; overflow: auto; }
 .pack-ai-fab:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (max-width: 860px) { .pack-ai-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
 @media print { .pack-ai-fab { display: none; } }
+/* ✦ menu: ask about this screen / change it for yourself (features/pack-ai.js) */
+.pack-ai-menu { position: fixed; z-index: 31; display: grid; gap: 2px; min-width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); box-shadow: var(--shadow-lg); }
+.pack-ai-menu button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink);
+  font: inherit; font-size: calc(13.5px * var(--fs, 1)); text-align: left; cursor: pointer; }
+.pack-ai-menu button:is(:hover, :focus-visible) { background: var(--surface-2); outline: none; }
+.pack-ai-menu svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Safe mode and broken-extension notice (core/extensions.js) */
+.ext-bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  width: max-content; max-width: min(760px, calc(100% - 96px)); padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); box-shadow: var(--shadow-lg); color: var(--ink); font-size: calc(13px * var(--fs, 1)); }
+.ext-bar > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--serious, var(--accent)); stroke-width: 1.8; }
+.ext-bar > span { flex: 1; min-width: 0; }
+@media (max-width: 860px) { .ext-bar { bottom: calc(76px + env(safe-area-inset-bottom)); max-width: calc(100% - 24px); } }
 
 /* Today timeline: "add from screenshot" button (features/schedule-shot.js) */
 .tl-panel > .panel-head .tl-shot { order: 3; flex: none; }

@@ -390,7 +390,7 @@ def _screens(d: Path, v) -> list[dict]:
     return out
 
 
-CARD_SLOTS = {"today.side", "today.personal", "today.personal.side"}   # 枠のパックが欄を出せる場所（docs/packs.md）
+CARD_SLOTS = {"today.top", "today.side", "today.personal", "today.personal.side"}   # 枠のパックが欄を出せる場所（docs/packs.md）
 
 
 TALK_SHOT_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
@@ -589,9 +589,15 @@ def enabled_packs(ws: Path) -> list[dict]:
     return [p for p in list_packs(ws, check_updates=False) if p["enabled"] and not p["error"]]
 
 
-def bundle(ws: Path, kind: str) -> str:
+def bundle(ws: Path, kind: str, *, safe: bool = False) -> str:
     """入っているパックの画面の JS（kind=scripts）か CSS（styles）をつないだもの。/packs.js・/packs.css で配る。
-    本体の画面と同じ名前空間で動く（公式のパックは本体と一緒に版を上げるので、本体の関数を使ってよい）。"""
+    本体の画面と同じ名前空間で動く（公式のパックは本体と一緒に版を上げるので、本体の関数を使ってよい）。
+    safe=True (the app was opened with ?safe) runs the official code in place of the user's code forks,
+    so a broken fork cannot keep the app from opening."""
+    if safe:
+        items = [p for p in list_packs(ws, check_updates=False)
+                 if not p["error"] and not p.get("code_fork") and (p["enabled"] or p.get("replaced_by"))]
+        return _bundle_items(items, kind)
     items = enabled_packs(ws)
     if any(p.get("code_fork") for p in items):
         with state_lock(ws):

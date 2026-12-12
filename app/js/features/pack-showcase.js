@@ -102,6 +102,7 @@ function packCreateStartHtml(official) {
       </div>
       <div class="pk-ideas" role="group" aria-label="${esc(tr("作るものの例"))}">${PACK_IDEAS.map(x =>
         `<button type="button" data-pk-create-chat="${esc(tr(x))}">${esc(tr(x))}</button>`).join("")}</div>
+      <p class="pk-create-hint">${I.spark}<span>${tr("今ある画面を変えたいときは、その画面の右下から「この画面を自分用に変える」。")}</span></p>
     </div>
     ${art}
   </section>`;

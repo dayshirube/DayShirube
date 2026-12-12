@@ -11,12 +11,27 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('focus-today-view', 'personal'));
+    await page.addInitScript(() => localStorage.setItem('focus-cl-agent', 'codex-api'));
+    await page.route('**/api/claude?**', route => route.fulfill({ json: {
+      sessions: [], by_task: {},
+      tabs: [
+        { id: 'codex-api', label: 'DayShirube AI', ok: true },
+        { id: 'claude', label: 'Claude Code', ok: true },
+        { id: 'codex', label: 'Codex', ok: true },
+        { id: 'antigravity', label: 'Antigravity', ok: true },
+      ],
+    } }));
     await page.goto(origin + '/?today=2026-12-04#/today');
     await page.locator('#view[data-route="today"]').waitFor();
     await page.locator('.topbar [data-screen-columns-open]').press('Enter');
     await page.getByRole('button', { name: '3列', exact: true }).click();
 
     const grid = page.locator('.screen-columns-grid');
+    const choose = async (column, name) => {
+      const pick = page.locator(`#screen-column-${column} [data-screen-route]`);
+      await pick.locator('.ds-pick-btn').click();
+      await pick.locator(`[role="option"][data-v="${name}"]`).click();
+    };
     const waitForGridBottom = () => page.waitForFunction(() => Math.abs(
       document.querySelector('.screen-columns-grid').getBoundingClientRect().bottom - document.documentElement.clientHeight,
     ) <= 1);
@@ -32,8 +47,12 @@ const launchChromium = require('./browser-launch.cjs');
     await page.evaluate(() => document.documentElement.dataset.nav = 'icons');
     await page.setViewportSize({ width: 1024, height: 640 });
     assert.ok(await grid.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'all three columns fit with the icon sidebar');
-    await page.getByRole('combobox', { name: '列 2 の画面' }).selectOption('week');
-    await page.getByRole('combobox', { name: '列 3 の画面' }).selectOption('chat');
+    const left = page.locator('#screen-column-1');
+    const columnTop = (await left.boundingBox()).y;
+    const countTop = (await left.getByRole('button', { name: '3列', exact: true }).boundingBox()).y;
+    assert.ok(columnTop <= 16 && countTop - columnTop < 12, 'column controls share the header with the screen picker');
+    await choose(2, 'calendar');
+    await choose(3, 'chat');
     const right = page.frameLocator('.screen-column iframe').nth(1);
     const embeddedInput = right.locator('.chat-input');
     await embeddedInput.waitFor();
@@ -47,7 +66,7 @@ const launchChromium = require('./browser-launch.cjs');
       return chip.scrollWidth <= chip.clientWidth + 1 && box.left >= inner.left && box.right <= inner.right;
     })), 'chat suggestion labels wrap without clipping');
 
-    await page.getByRole('combobox', { name: '左の画面' }).selectOption('chat');
+    await choose(1, 'chat');
     await page.setViewportSize({ width: 820, height: 700 });
     await page.locator('#view[data-route="chat"] .chat-input').waitFor();
     await waitForGridBottom();
@@ -59,12 +78,50 @@ const launchChromium = require('./browser-launch.cjs');
     const weekRange = week.locator('.calendar-head h1 > .muted');
     assert.ok(await weekRange.evaluate(el => el.getClientRects().length === 1), 'the week’s date range stays together');
     assert.ok(await week.locator('#view').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'weekly panel headings fit the narrow column');
+    const weekTabs = await week.locator('.calendar-tools .sub-seg').boundingBox();
+    const weekControls = await week.locator('.calendar-tools .calendar-controls').boundingBox();
+    assert.ok(Math.abs(weekTabs.y - weekControls.y) <= 4, 'calendar tabs and date navigation fit on the same row');
     await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
     const last = await page.locator('#screen-column-3').boundingBox();
     const host = await grid.boundingBox();
     assert.ok(last.x + last.width <= host.x + host.width + 1, 'the last column remains reachable by scrolling');
+    await page.setViewportSize({ width: 1440, height: 760 });
+    await choose(1, 'claude');
+    const usage = page.locator('#view[data-route="claude"]');
+    const period = usage.locator('.cl-period');
+    const refresh = usage.locator('.cl-refresh-tools [data-cl-refresh]');
+    const details = usage.locator('[data-cl-usage-details]');
+    await details.waitFor();
+    const row = async (control) => {
+      const { y, height } = await control.boundingBox();
+      return y + height / 2;
+    };
+    assert.ok(Math.abs(await row(refresh) - await row(period)) <= 2, 'range is beside refresh when it fits');
+    assert.ok(Math.abs(await row(period) - await row(details)) <= 2, 'range and its details share the same row');
+    const statTops = await usage.locator('.stats > .stat').evaluateAll(items => items.map(el => el.offsetTop));
+    assert.ok(statTops[0] === statTops[1] && statTops[2] > statTops[1], 'summary cards use two columns instead of squeezing all four together');
+    await period.getByRole('button', { name: '7日', exact: true }).click();
+    assert.equal(await period.getByRole('button', { name: '7日', exact: true }).getAttribute('aria-pressed'), 'true');
     if (process.argv[5]) await page.screenshot({ path: process.argv[5] });
+    await page.setViewportSize({ width: 1024, height: 640 });
+    assert.ok(await row(details) > await row(refresh), 'details wrap below refresh in a narrow column');
+    assert.ok(await usage.locator('.cl-head-tools').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'the wrapped toolbar fits its column');
+    assert.ok(await usage.locator('.stats .stat-value').evaluateAll(values => values.every(el => el.scrollWidth <= el.clientWidth + 1)), 'values fit in narrow summary cards');
+    await details.click();
+    await page.locator('#drawer.open').getByText('プラン・集計範囲', { exact: true }).waitFor();
+    await page.locator('#drawerClose').click();
+    await page.locator('#drawer.open').waitFor({ state: 'detached' });
 
+    await page.setViewportSize({ width: 1440, height: 760 });
+    await choose(1, 'today');
+    await page.locator('[data-today-view="work"]').click();
+    await choose(3, 'retro');
+    for (const view of [page.locator('#view[data-route="today"]'), right.locator('#view[data-route="retro"]')]) {
+      const cards = view.locator('.stats .stat');
+      await cards.first().waitFor();
+      const tops = await cards.evaluateAll(items => items.map(el => el.offsetTop));
+      assert.ok(tops[0] === tops[1] && tops[2] > tops[1], 'today and review summaries use the column width');
+    }
     await page.getByRole('button', { name: '1列', exact: true }).click();
     assert.equal(await page.locator('body > .shell .sidebar').isVisible(), true);
     assert.deepEqual(errors, []);

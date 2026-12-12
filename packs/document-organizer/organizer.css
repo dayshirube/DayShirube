@@ -130,3 +130,11 @@ ul.org-tree-nodes { margin: 0 0 0 8px; padding: 0 0 0 12px; border-inline-start:
   .org-head .org-controls { margin-inline-start: 0; }
   .org-layout input[type=search] { min-width: 0; flex: 1 1 160px; }
 }
+
+@container primary-column (max-width: 620px) {
+  .org-head .org-seg { flex-wrap: wrap; max-width: 100%; }
+  .org-head .org-controls { min-width: 0; max-width: 100%; margin-inline-start: 0; }
+  .org-pick-folder .chat-pick-menu { max-width: calc(100cqw - 24px); }
+  .org-candidate, .org-review, .org-tree-pair, .org-editorial-diff { grid-template-columns: minmax(0, 1fr); }
+  .org-choices { border-right: 0; border-bottom: 1px solid var(--line); max-height: 150px; }
+}

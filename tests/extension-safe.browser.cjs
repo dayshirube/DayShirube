@@ -1,0 +1,116 @@
+// node tests/extension-safe.browser.cjs <playwright-core> <test Chromium or ->
+// Own extensions: a block added to a core screen with Bridge.slot, the notice when one breaks (turn it off),
+// and safe mode (/?safe) that opens without extensions and skins and returns to normal.
+const assert = require("node:assert/strict");
+const {execFileSync, spawn} = require("node:child_process");
+const {once} = require("node:events");
+const fs = require("node:fs");
+const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
+const {setTimeout: delay} = require("node:timers/promises");
+const launchChromium = require("./browser-launch.cjs");
+
+async function availablePort() {
+  const probe = net.createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  return port;
+}
+
+async function waitForServer(origin, server) {
+  for (let i = 0; i < 120 && server.exitCode === null; i++) {
+    try { if ((await fetch(origin + "/packs.js")).ok) return; } catch {}
+    await delay(150);
+  }
+  throw Error("test server did not start");
+}
+
+function writeExtension(ws, id, files) {
+  const dir = path.join(ws, "extensions", id);
+  fs.mkdirSync(dir, {recursive: true});
+  for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), body);
+}
+
+(async () => {
+  const app = path.resolve(__dirname, "..");
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "extension-safe-test-"));
+  const ws = path.join(temp, "workspace"), testHome = path.join(temp, "home");
+  let browser, server, serverLog = "";
+  const errors = [];
+  try {
+    fs.cpSync(path.join(app, "template/workspace"), ws, {recursive: true});
+    fs.mkdirSync(testHome);
+    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({installed_official: ["skin-sumi"], enabled: [], catalogs: []}));
+    writeExtension(ws, "today-note", {
+      "extension.yaml": "id: today-note\nname: 今日のひとこと\nscripts: [main.js]\nstyles: [style.css]\n",
+      "main.js": 'Bridge.slot("today.top", (day) => `<section class="panel" id="ext-today-note">${Bridge.util.esc(Bridge.util.iso(day))}</section>`);\n',
+      "style.css": "#ext-today-note { border-style: dashed; }\n",
+    });
+    writeExtension(ws, "broken", {
+      "extension.yaml": "id: broken\nname: 壊れた改造\nscripts: [main.js]\n",
+      "main.js": 'throw new Error("試験のエラー");\n',
+    });
+    const port = await availablePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const pythonLibs = execFileSync("python3", ["-c", "import site; print(site.getuserbase())"], {encoding: "utf8"}).trim();
+    server = spawn("python3", [path.join(app, "tools/tasks.py"), "serve", String(port)], {
+      cwd: ws, env: {PATH: process.env.PATH, HOME: testHome, USERPROFILE: testHome, BRIDGE_HOME: ws,
+        BRIDGE_AUTORELOAD: "0", PYTHONUTF8: "1", PYTHONUSERBASE: pythonLibs}, stdio: ["ignore", "ignore", "pipe"],
+    });
+    server.stderr.on("data", chunk => { serverLog = (serverLog + chunk).slice(-3000); });
+    await waitForServer(origin, server);
+    browser = await launchChromium();
+    const page = await browser.newPage({viewport: {width: 1280, height: 900}, reducedMotion: "reduce", locale: "ja-JP"});
+    page.setDefaultTimeout(10000);
+    page.on("pageerror", e => { if (!/試験のエラー/.test(e.message)) errors.push(e.stack || e.message); });
+    await page.addInitScript(() => { try { localStorage.setItem("bridge.skin", "skin-sumi"); } catch {} });
+
+    // The slot block shows on Today, with the extension's CSS
+    await page.goto(origin + "/#/today");
+    const note = page.locator("#ext-today-note");
+    await note.waitFor();
+    assert.equal(await note.evaluate(el => getComputedStyle(el).borderTopStyle), "dashed");
+    const sumi = await page.evaluate(() => fetch("/skin/skin-sumi.css").then(r => r.text()));
+    assert.ok(sumi.length > 0, "the skin is served normally");
+
+    // The broken one is named, with fix and turn-off actions
+    const bar = page.locator("#extBar");
+    await bar.getByText("自分の拡張「壊れた改造」でエラーが出ました。").waitFor();
+    await bar.getByRole("button", {name: "AI に直してもらう"}).waitFor();
+    if (process.env.SHOT) await page.screenshot({path: process.env.SHOT});
+    await page.goto(origin + "/#/packs?tab=create");
+    await page.getByRole("heading", {name: "自分の改造"}).waitFor();
+    await page.locator('[data-pk-doc="today-note"] [data-ext-ask]:not([data-ext-share])').waitFor();
+    if (process.env.CREATE_SHOT) await page.screenshot({path: process.env.CREATE_SHOT, fullPage: true});
+    await bar.getByRole("button", {name: "止める"}).click();
+    await page.waitForFunction(() => typeof EXT_LOADED !== "undefined" && EXT_LOADED.some(x => x.id === "broken" && !x.enabled));   // after the reload
+    await bar.waitFor({state: "detached"});
+    assert.match(fs.readFileSync(path.join(ws, "extensions/broken/extension.yaml"), "utf8"), /enabled: false/);
+
+    // Safe mode: no extensions, no skin, a bar to go back
+    await page.goto(origin + "/?safe#/today");
+    await page.locator("#view[data-route='today'] .hero").waitFor();
+    await bar.getByText("セーフモード").waitFor();
+    assert.equal(await note.count(), 0, "extensions are not loaded in safe mode");
+    assert.equal(await page.evaluate(() => EXT_LOADED.find(x => x.id === "today-note").safe), true);
+    assert.equal(await page.evaluate(() => fetch("/skin/skin-sumi.css").then(r => r.text())), "", "safe mode keeps the standard look");
+    if (process.env.SAFE_SHOT) await page.screenshot({path: process.env.SAFE_SHOT});
+    await bar.getByRole("button", {name: "通常に戻す"}).click();
+    await page.waitForURL(origin + "/#/today");
+    await note.waitFor();
+    assert.equal(await bar.count(), 0);
+    assert.deepEqual(errors, []);
+    console.log("extension-safe: slot, broken notice and turn off, safe mode and back passed");
+  } catch (error) {
+    console.error(serverLog, errors);
+    throw error;
+  } finally {
+    await browser?.close();
+    if (server && server.exitCode === null && server.signalCode === null) {
+      const stopped = once(server, "exit"); server.kill(); await stopped;
+    }
+    fs.rmSync(temp, {recursive: true, force: true});
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

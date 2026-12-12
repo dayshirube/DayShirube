@@ -151,7 +151,7 @@ document.addEventListener("change", (e) => { if (e.target.id === "showDone") { s
 
 // リップル（押した場所から波紋）
 document.addEventListener("pointerdown", (e) => {
-  const host = e.target.closest(".btn, .icon-btn, .chip, .stat, .task, .link, .cal-cell, .nav a, .seg button");
+  const host = e.target.closest(".btn, .icon-btn, .chip, .stat, .task, .link, .cal-cell, .seg button, .seg a, .pk-tabs a, .chp-tab, .set-nav a, .guide-nav a");
   if (!host) return;
   const r = host.getBoundingClientRect(); const size = Math.max(r.width, r.height) * 2;
   if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -269,7 +269,9 @@ function toastHide() {
 }
 // tap: トースト全体を押したときの動き（例: 返事が届いた会話を開く）。渡すと少し長めに出す
 function toast(msg, kind = "ok", action = null, tap = null) {
-  const t = $("#toast"); t.className = `toast ${kind}${tap ? " tap" : ""}`;
+  const t = $("#toast");
+  if (typeof motionToastStack === "function") motionToastStack(t);   // the toast on screen steps back behind the new one
+  t.className = `toast ${kind}${tap ? " tap" : ""}`;
   const actionBtn = action?.icon
     ? `<button type="button" class="toast-act" aria-label="${esc(action.label)}" title="${esc(action.label)}">${action.icon}</button>`
     : action ? `<button type="button" class="toast-act">${I.undo}${esc(action.label)}</button>` : "";

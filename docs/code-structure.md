@@ -1,7 +1,8 @@
 # 本体のコードの分け方
 
 > 対象: 本体 1.1.0 以降
-> 最終更新: 2026-12-09
+> 最終更新: 2026-12-12
+> 変更履歴: 2026-12-12 共通の動き（`motion.js`・`motion.css`）を追加
 > 変更履歴: 2026-12-09 スマホのメモ参照・パックの下タブのテストも一時ワークスペースで動くようにした
 > 変更履歴: 2026-12-06 Windows・WSL・Linux デスクトップの通知部品を追記
 > 変更履歴: 2026-12-06 Windows インストーラー・更新確認・サーバー終了管理を追加
@@ -47,6 +48,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | | `pack-frame.js` | PC・スマホ共通のパックの窓口。送信元の枠、有効なパックと権限を確認し、記録の保存と配色を共通化する |
 | | `extensions.js` | 個人の拡張の読み込みと `window.Bridge` |
 | | `tooltip.js` | PC の共通ツールチップ。アイコンの説明は `data-tip="操作名\|説明"` を優先し、無ければ `title` や `aria-label` を使う |
+| | `motion.js` | PC・スマホ共通の動き。人が開け閉めした折りたたみ（`details`）の高さ、タブ（`.seg`・`.set-nav` など）の選択の玉の移動と中身の横からの出方、スマホの押した波紋、数字の回転（`motionRoll`）、トーストの重なり（`motionToastStack`）、流している返事の新しい文字のふわっと表示（`motionTextTail`）、「読み込み中…」だけの要素への回る印。スマホのチャット（`js/mobile/chat.js`）も同じ動きを使う。左のメニューの選択の印は `motionSlideTo`（transform だけの動きで、次の画面を作っている間も止まらない）。画面の切り替え（View Transitions）はぼかしを使わない（WebKit で重いため）。見た目は `app/motion.css`。新しい動きはここに足し、OS の動きを減らす設定では止める |
 | | `boot.js` | キー操作・イベント・起動（最後に読む） |
 | `js/mobile/` | `mobile.js`・`chat.js`・`day.js`・`task.js`・`memo.js`・`doc.js`・`update.js`・`cache.js` | スマホの画面（`m.html`・`mobile.css`）。PC の画面の部品は使わず、これだけで完結。`mobile.js` は土台（API・知らせ・下から出るシート・描画）と今日タブ、`chat.js` はチャット、`day.js` は今日の予定の計算（固定会議・作業できる時間・今の時間帯）、`task.js` はタスクの行と詳細、`memo.js` はメモ、`doc.js` は資料タブ（一覧・検索）と資料を読むシート（チャット・タスクのリンクから）、`update.js` は本体の新しいコードへの切り替え待ちの知らせ、`cache.js` は端末に覚えておく控え（開いたらすぐ出し、裏で取り直す。いちばん先に読む）。`mobile.js` のあとに `update.js` を読む。例外として、生成 UI・注記・タスクの札は PC と共通の `js/features/chat-widgets.js`・`chat-inline.js`・`chat-widgets.css` を読み、スマホで違うところだけ `inline.js` が `CIN_HOST` で差し替える（スマホの入口で通すファイルは `tools/remote.py` の `ALLOW_GET`） |
 | | `nav.js`・`pack.js` | 下タブの選択・並べ替えと「その他」、利用中のパックの隔離枠とスマホ側の窓口 |

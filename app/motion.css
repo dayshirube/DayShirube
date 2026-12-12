@@ -1,0 +1,127 @@
+/* Shared motion (motion.js): chat entrance and streaming text, "thinking" shimmer, loading skeleton, dialogs,
+   accordion, tab glide and press, rolling digits, stacked toasts.
+   Everything here is decoration; prefers-reduced-motion turns it off. */
+
+/* Chat: only the newly appended messages rise in (chatPaintLog adds .chat-enter). */
+.chat-msg.chat-enter, .chat-log > .chat-enter, .m-chat > .chat-enter { animation: chat-enter .42s var(--spring) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.chat-msg.user.chat-enter, .m-msg.user.chat-enter { transform-origin: 100% 100%; animation-name: chat-enter-user; }
+@keyframes chat-enter { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } }
+@keyframes chat-enter-user { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+
+/* "Thinking…" label: a light sweep across the text. */
+.chat-shimmer {
+  color: transparent;
+  background: linear-gradient(100deg, var(--ink-3) 0 38%, var(--ink) 50%, var(--ink-3) 62% 100%) 0 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: chat-shimmer 2s linear infinite;
+}
+@keyframes chat-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* Modal dialogs without their own entrance (dialog.ask has ask-in): grow in from slightly below; the backdrop fades. */
+dialog:modal:not(.ask) { animation: motion-dialog-in .34s var(--spring); }
+dialog:modal:not(.ask)::backdrop { animation: motion-fade .25s var(--ease); }
+@keyframes motion-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+@keyframes motion-fade { from { opacity: 0; } }
+
+/* Accordion: motion.js animates the height; the content fades in. */
+details.motion-opening > :not(summary) { animation: motion-reveal .3s var(--ease) both; }
+@keyframes motion-reveal { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Tabs: a pill glides from the old tab to the new one (motion.js). The new tab hides its own background meanwhile. */
+.motion-gliding > :is(button, a) { position: relative; z-index: 1; }
+.motion-gliding > .motion-pill-host { background: transparent !important; box-shadow: none !important; }
+.motion-pill { position: absolute; z-index: 0; pointer-events: none; }
+/* Sidebar: the selection slides on the compositor (motionSlideTo) instead of a CSS spring; a press is a light squeeze,
+   not a ripple plus a second highlight. During a screen change the sidebar stays live, so the slide is seen. */
+.nav-indicator { transition: height .2s var(--ease), width .2s var(--ease); will-change: transform; }
+.nav a { transition: color .2s var(--ease), transform .18s var(--ease); }
+.nav a:active { background: transparent; transform: scale(.97); }
+.sidebar.motion-live { view-transition-name: app-sidebar; }   /* only while clicked: a hidden (edge) sidebar must not show up */
+/* A screen change drops :hover for a moment, which faded the auto-hiding sidebar out and back in. Hold it while clicked. */
+.edge-bar > .sidebar.motion-live { opacity: 1; pointer-events: auto; transition: none; }
+::view-transition-old(app-sidebar) { display: none; }
+::view-transition-new(app-sidebar), ::view-transition-group(app-sidebar) { animation: none; }
+
+/* Screen change: light (no blur — costly in WebKit). The old screen fades fast; the new one slides in from the
+   side the sidebar moved toward (data-vt-dir set by render()). */
+::view-transition-group(main-view) { animation: none; }   /* no size morph between screens of different heights (it stretched the pictures) */
+::view-transition-old(main-view) { animation: vt-fade-out .12s var(--ease) both; }
+::view-transition-new(main-view) { animation: vt-rise-in .34s cubic-bezier(.22, .9, .3, 1) both; }
+:root[data-vt-dir="up"] { --vt-dy: -1; }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(calc(var(--vt-dy, 1) * 14px)); } 55% { opacity: 1; } }   /* opaque early: no washed-out middle */
+
+/* Cards rising in (.reveal, styles.css): same rise without the blur, which was costly with many cards in WebKit
+   and doubled up with the screen change. A later @keyframes of the same name replaces the earlier one. */
+@keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* Screen tabs (week / month …): the tab bar stays crisp while the pill glides; the page slides toward the chosen tab */
+:root:is([data-vt-dir="next"], [data-vt-dir="prev"]) .seg.sub-seg { view-transition-name: sub-seg; }   /* only for its own switch: otherwise it would float above the sidebar */
+::view-transition-old(sub-seg) { display: none; }
+::view-transition-new(sub-seg) { animation: none; }
+::view-transition-group(sub-seg) { animation: none; }
+:root:is([data-vt-dir="next"], [data-vt-dir="prev"])::view-transition-old(main-view) { animation: vt-side-out .2s var(--ease) both; }
+:root:is([data-vt-dir="next"], [data-vt-dir="prev"])::view-transition-new(main-view) { animation: vt-side-in .4s var(--ease) both; }
+:root[data-vt-dir="prev"] { --vt-dir: -1; }
+@keyframes vt-side-out { to { opacity: 0; transform: translateX(calc(var(--vt-dir, 1) * -20px)); } }
+@keyframes vt-side-in { from { opacity: 0; transform: translateX(calc(var(--vt-dir, 1) * 28px)); } }
+
+/* Press feedback on tabs */
+:is(.seg, .pk-tabs, .set-nav, .guide-nav, .m-seg) > :is(button, a), .chp-tab { transition-property: background, color, box-shadow, transform; }
+:is(.seg, .pk-tabs, .set-nav, .guide-nav, .m-seg) > :is(button, a):active, .chp-tab:active { transform: scale(.95); transition: transform .12s var(--ease); }
+
+/* Spinner (loading) */
+.motion-spinner { display: inline-block; flex: none; width: 16px; height: 16px; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 25%, var(--accent)); animation: motion-spin .8s linear infinite;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+@keyframes motion-spin { to { transform: rotate(360deg); } }
+
+/* "Loading…" text anywhere gets a spinner in front (motion.js marks it) */
+.motion-loading::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.15em; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 25%, var(--accent)); animation: motion-spin .8s linear infinite;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+
+/* Chat loading: skeleton bubbles with a light sweep, and a spinner */
+.chat-empty.chat-loading { margin: 0; max-width: none; width: 100%; flex: 1; gap: 18px; justify-content: space-between; animation: motion-fade .3s var(--ease) .15s both; }
+.chat-skel { display: flex; flex-direction: column; gap: 14px; }
+.chat-skel-row { display: flex; flex-direction: column; gap: 7px; animation: chat-enter .5s var(--ease) both; animation-delay: calc(.15s + var(--i) * 80ms); }
+.chat-skel-row.u { align-items: flex-end; }
+.chat-skel-row i { display: block; height: 12px; border-radius: 6px; width: min(var(--w, 60%), 520px);
+  background: linear-gradient(90deg, var(--surface-2) 0 30%, color-mix(in srgb, var(--ink) 7%, var(--surface-2)) 50%, var(--surface-2) 70% 100%) 0 0 / 300% 100%;
+  animation: motion-sweep 1.4s linear infinite; }
+.chat-skel-row.u i { --w: 34%; height: 36px; border-radius: 16px 16px 4px 16px; }
+.chat-skel-row.a i:nth-child(2) { --w: 78%; } .chat-skel-row.a i:nth-child(3) { --w: 46%; }
+@keyframes motion-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.m-chat-loading { display: flex; flex-direction: column; gap: 22px; padding: 8px 2px; animation: motion-fade .3s var(--ease) .15s both; }
+.chat-loading .chat-loading-label { display: inline-flex; align-items: center; gap: 8px; align-self: center; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-3); }
+
+/* Streaming reply: characters that just appeared (motionTextTail) */
+.motion-ch { animation: motion-ch .42s var(--ease) both; }
+@keyframes motion-ch { from { opacity: 0; filter: blur(4px); } }
+
+/* Rolling digits (motionRoll). Child selectors outrank host rules such as `.m-chat-status span`. */
+.motion-roll { position: relative; display: inline-block; overflow: hidden; vertical-align: bottom; }
+.motion-roll > .motion-roll-to { color: transparent; }
+.motion-roll > .motion-roll-col { position: absolute; inset: 0 0 auto 0; overflow: visible; white-space: pre; text-align: center; animation: motion-roll-up .5s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.motion-roll.down > .motion-roll-col { animation-name: motion-roll-down; }
+@keyframes motion-roll-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes motion-roll-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+
+/* Toast stack: the previous toast steps back behind the new one (motionToastStack) */
+.toast-ghost { position: fixed; z-index: 89; left: 50%; bottom: 28px; pointer-events: none; display: flex; gap: 8px; align-items: center;
+  padding: 10px 18px; border-radius: 14px; background: var(--ink); color: var(--page); font-weight: 600; font-size: calc(13px * var(--fs, 1)); box-shadow: var(--shadow-lg);
+  transform: translate(-50%, calc(var(--d) * -9px)) scale(calc(1 - var(--d) * .06)); opacity: calc(1 - var(--d) * .35);
+  transition: transform .45s var(--spring), opacity .3s; animation: toast-step-back .45s var(--spring); }
+.toast-ghost > * { opacity: .55; }
+.toast-ghost svg { width: 16px; height: 16px; color: var(--good); stroke-width: 2.6; }
+.toast-ghost.out { opacity: 0; transform: translate(-50%, calc(var(--d) * -9px - 6px)) scale(calc(1 - var(--d) * .06 - .03)); }
+@keyframes toast-step-back { from { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-enter, .chat-shimmer, details.motion-opening > :not(summary) { animation: none !important; }
+  .chat-shimmer { color: inherit; background: none; }
+  dialog:modal:not(.ask), dialog:modal:not(.ask)::backdrop { animation: none; }
+  .chat-skel-row, .chat-skel-row i, .chat-empty.chat-loading, .m-chat-loading, .motion-ch, .motion-roll > .motion-roll-col { animation: none !important; }
+  .motion-spinner, .motion-loading::before { animation-duration: 2.4s; }
+  .toast-ghost { display: none; }
+}

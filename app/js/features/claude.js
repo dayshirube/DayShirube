@@ -46,20 +46,33 @@ function clSetAgent(a) {
   CL.data = CL.cache[a] || null; render(false);
 }
 function viewClaude() {
+  if (SERVED) loadClaude();
   const A = clA();
   const allTabs = clTabs();
   // 開いていた AI が使えなくなったら（設定で Bridge AI を止めたなど）、使える最初の AI に切り替える
   if (allTabs.length && !allTabs.some((x) => x.id === CL.agent && x.ok)) { const f = allTabs.find((x) => x.ok); if (f) setTimeout(() => clSetAgent(f.id)); }
   const ags = allTabs.filter((x) => x.ok)
     .sort((a, b) => Number(b.id === "codex-api") - Number(a.id === "codex-api"));
-  const agSeg = ags.length > 1 ? `<div class="seg" data-seg-keys="cycle" role="group" aria-label="AI" title="${tr("x キーで切り替え")}">${ags.map((x) => `<button class="${CL.agent === x.id ? "on" : ""}" data-cl-agent="${esc(x.id)}">${esc(x.label)}</button>`).join("")}</div>` : "";
+  const agSeg = ags.length > 1 ? `<div class="seg cl-agents" data-seg-keys="cycle" role="group" aria-label="AI" title="${tr("x キーで切り替え")}">${ags.map((x) => `<button class="${CL.agent === x.id ? "on" : ""}" data-cl-agent="${esc(x.id)}">${esc(x.label)}</button>`).join("")}</div>` : "";
   const head = `<div class="page-head reveal"><div><div class="eyebrow">${tr("AI エージェント · {0}", { 0: A.eyebrow })}</div><h1>${A.name}</h1></div>
-    <div class="memo-actions">${subSeg("claude")}${agSeg}${CL.agent === "codex-api" && SERVED ? `<a class="btn" href="#/settings?tab=usage">${tr("利用枠を見る")}</a>` : ""}<button class="btn" data-cl-refresh ${CL.loading ? "disabled" : ""} title="${tr("読み直す")}">${I.refresh}${CL.loading ? tr("集計中…") : ""}</button></div></div>`;
+    <div class="memo-actions cl-head-tools">${subSeg("claude")}${agSeg}
+      <div class="cl-controls">
+        <div class="cl-refresh-tools">
+          ${CL.agent === "codex-api" && SERVED ? `<a class="btn sm" href="#/settings?tab=usage">${tr("利用枠を見る")}</a>` : ""}
+          <button type="button" class="btn sm" data-cl-refresh ${CL.loading ? "disabled" : ""} title="${tr("読み直す")}" aria-label="${tr("読み直す")}">${I.refresh}${CL.loading ? tr("集計中…") : ""}</button>
+        </div>
+        ${CL.data ? clUsageTools() : ""}
+      </div>
+    </div></div>`;
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
-  loadClaude();
   const error = CL.errors[CL.agent] ? `<div class="readonly-note reveal" role="status">${I.alert}<span>${tr("{0} の記録を取得できませんでした。DayShirube が起動していることを確認して、再試行してください。", { 0: A.name })}<small class="sub">${esc(CL.errors[CL.agent])}</small></span><button class="btn sm" data-cl-refresh>${tr("再試行")}</button></div>` : "";
   if (!CL.data) return head + (error || `<div class="sub" style="padding:20px">${tr("集計中…")}</div>`);
   return head + error + clUsage();
+}
+function clUsageTools() {
+  return `<div class="seg cl-period" role="group" aria-label="${tr("集計範囲")}">
+    ${[7, 30, 90].map((n) => `<button type="button" class="${CL.range === n ? "on" : ""}" data-cl-range="${n}" aria-pressed="${CL.range === n}">${tr("{0}日", { 0: n })}</button>`).join("")}</div>
+    <button type="button" class="btn sm" data-cl-usage-details>${tr("プラン・集計範囲")}</button>`;
 }
 function clBilling() {
   return clIsClaude(CL.agent) ? CL.data?.limits?.billing : CL.data?.billing;
@@ -99,9 +112,7 @@ function clUsage() {
   const modelLabel = (k, html) => { const n = k === "?" ? tr("不明") : k.replace(/^claude-/, "").replace(/-(\d)-(\d)/, " $1.$2"); return html ? esc(n) : n; };
   const meter = codex ? (L?.primary || L?.secondary ? codexLimitMeter(L) : "") : (L?.unifiedWindows ? limitMeter(L) : "");
   const limPanel = meter ? `<section class="panel reveal cl-lim" style="--i:0"><div class="panel-head"><h2>${tr("{0}プランの使用量", { 0: I.clock })}</h2></div>${meter}</section>` : "";
-  return `<div class="cl-usage-tools reveal"><div class="seg">${[7, 30, 90].map((n) => `<button class="${CL.range === n ? "on" : ""}" data-cl-range="${n}">${tr("{0}日", { 0: n })}</button>`).join("")}</div>
-  <button type="button" class="btn sm" data-cl-usage-details>${tr("プラン・集計範囲")}</button></div>
-  ${limPanel}
+  return `${limPanel}
   <section class="stats">${stats.map((x, k) => `<div class="stat reveal" style="--i:${k}"><div class="stat-label">${x.ic}${x.l}</div><div class="stat-value">${x.v}</div><div class="rt-sub">${esc(x.sub)}</div></div>`).join("")}</section>
   <section class="panel reveal" style="--i:5"><div class="panel-head"><h2>${tr("{0}日ごとのトークン", { 0: I.chart || I.clock })}</h2><span class="sub">${!clIsClaude(CL.agent) ? tr("入力＋出力（キャッシュから読んだ入力は除く）") : tr("入力＋出力＋キャッシュ書き込み（キャッシュ読み込みは除く）")}</span></div><div class="cl-bars">${bars}</div></section>
   <div class="cl-two">

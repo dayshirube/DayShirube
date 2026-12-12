@@ -168,6 +168,7 @@ function viewWorkToday() {
   ${planMorningBand(plan, day)}
   ${isT ? overdueBand(ts) : ""}
   ${isT ? nowPanel() : ""}
+  ${(top => top ? `<div class="today-top-slot">${top}</div>` : "")(packSlot("today.top", day))}
 
   <section class="stats">
     ${stats.map((s, i) => `<div class="stat reveal ${s.cls}" style="--i:${i + 1}" data-jump="${s.k}">

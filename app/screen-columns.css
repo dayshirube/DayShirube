@@ -1,11 +1,10 @@
 /* 既存の画面を並べる。1列のときは通常のレイアウトのままにする。 */
 :root:not([data-screen-columns]) .screen-columns-grid,
 :root:not([data-screen-columns]) .screen-column-main { display: contents; }
-.screen-column[hidden], .screen-columns-bar[hidden], .screen-column-head[hidden], .screen-column-divider[hidden] { display: none; }
+.screen-column[hidden], .screen-column-head[hidden], .screen-column-divider[hidden] { display: none; }
 
 :root[data-screen-columns] .shell > .main { height: 100dvh; container: screen-host / inline-size; }
 :root[data-screen-columns] .topbar { flex: none; }
-:root[data-screen-columns] .screen-columns-bar { display: flex; flex: none; justify-content: flex-end; padding: 10px 16px 6px; }
 :root[data-screen-columns] .screen-columns-grid {
   --column-min-width: 320px;
   --column-divider-width: 12px;
@@ -16,7 +15,7 @@
   grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
-  padding: 0 12px 12px;
+  padding: 12px;
   overflow: auto hidden;
 }
 :root[data-screen-columns="3"] .screen-columns-grid {
@@ -27,7 +26,7 @@
   display: grid;
   grid-template-rows: 38px minmax(0, 1fr);
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -35,16 +34,18 @@
 :root[data-screen-columns] .screen-column-main { position: relative; container: primary-column / size; }
 :root[data-screen-columns] .screen-column-main > .pack-ai-fab { position: absolute; right: 12px; bottom: 12px; }
 :root[data-column-frame] .pack-ai-fab { right: 12px; bottom: 12px; }
-.screen-column-head { display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--line); }
-.screen-column-head select {
-  font: inherit;
-  font-size: calc(13px * var(--fs, 1));
-  font-weight: 600;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
+.screen-column-head {
+  display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  border-bottom: 1px solid var(--line); position: relative; z-index: 2; min-width: 0;
+  container-type: inline-size;
 }
+.screen-columns-bar { flex: none; white-space: nowrap; }
+.screen-columns-bar button { padding: 4px 8px; }
+.screen-column-head .ds-pick { flex: 1; }
+.screen-column-head .ds-pick-btn { width: 100%; height: 30px; }
+.screen-column-head .ds-chev { margin-inline-start: auto; }
+.screen-column-head .ds-pick-menu { width: min(320px, 100cqw); min-width: 0; }
+.screen-column:has(.screen-column-head .ds-pick.open) { z-index: 5; }
 .screen-column iframe { display: block; width: 100%; height: 100%; border: 0; }
 .screen-column-divider {
   display: grid;
@@ -104,6 +105,19 @@
   .personal-date-nav { width: 100%; min-width: 0; }
   .day-strip { flex-wrap: wrap; gap: 4px; }
   .day-strip .ds-day { flex: 1 0 auto; min-width: max-content; }
+  .view .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats .stat-value { overflow-wrap: anywhere; }
+  .page-head.calendar-head { display: flex; gap: 8px; }
+  .calendar-head > div { min-width: 0; max-width: 100%; }
+  .calendar-head h1 > .muted { display: inline-block; white-space: nowrap; }
+  .calendar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .calendar-tools .sub-seg a, .calendar-tools .seg button { padding-inline: 8px; }
+  .calendar-tools .calendar-controls { justify-content: flex-start; gap: 4px; min-height: 0; }
+  .calendar-tools .icon-btn { width: 32px; height: 32px; }
+  .calendar-tools .btn { padding: 6px 9px; }
+}
+@container primary-column (max-width: 320px) {
+  .view .stats { grid-template-columns: minmax(0, 1fr); }
 }
 @container primary-column (max-width: 480px) {
   .view[data-route="board"] .board, .view[data-route="week"] .week { grid-template-columns: minmax(0, 1fr); }
@@ -111,10 +125,6 @@
 @container primary-column (max-width: 400px) {
   .panel-head { flex-wrap: wrap; }
   .panel-head > h2 { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-  .page-head.calendar-head { display: flex; flex-wrap: wrap; }
-  .calendar-head > :first-child { flex-basis: 100%; }
-  .calendar-head h1 > .muted { display: inline-block; white-space: nowrap; }
-  .calendar-controls { margin-inline-start: auto; }
   .chat-layout.side-off { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .chat-layout.side-off .chat-side.rail { height: auto; flex-direction: row; }
   .chat-layout.side-off .chat-main { height: calc(var(--chat-h) - 54px); }

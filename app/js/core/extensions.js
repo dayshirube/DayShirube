@@ -12,6 +12,12 @@ const EXT_LOADED = [];             // 読み込んだ拡張（一覧・エラー
 const EXT_NAV_GROUP = "拡張";
 const CORE_VIEWS = { ...VIEWS };   // 本体の画面（拡張が replace: true なしで上書きしないように）
 let extCurrent = null;             // 今読み込んでいる拡張の id
+// Safe mode (http://localhost:8765/?safe) opens the app without the user's extensions, code forks and skin,
+// so a broken customization can always be switched off from inside the app. The server reads the same flag from Referer.
+const SAFE_MODE = new URLSearchParams(location.search).has("safe");
+// Places on the core screens where an extension may add its own block (Bridge.slot). Same names as packSlotAdd.
+const EXT_SLOTS = ["today.top", "today.side", "today.tasks", "today.personal", "today.personal.side",
+  "task.badges", "task.detail", "settings.integrations", "chat.sidebar"];
 
 function bridgeEmit(name, arg) {
   for (const fn of BRIDGE_EVENTS[name] || []) {
@@ -67,6 +73,16 @@ window.Bridge = Object.freeze({
     if (v.after) VIEW_AFTER[v.route] = v.after; else delete VIEW_AFTER[v.route];
     if (!core) extNavAdd({ route: v.route, title: v.title || v.route, icon: v.icon, group: v.group });
   },
+  /** 本体の画面の決まった場所に欄を足す（画面ごと差し替えずに済む）。fn(...args) は HTML の文字列を返す（空なら出さない）。
+   *  場所は EXT_SLOTS（docs/extensions.md の表）。例外はその拡張のエラーとして知らせ、本体の画面は描き続ける */
+  slot(place, fn) {
+    if (!EXT_SLOTS.includes(place)) throw new Error(`slot の場所は ${EXT_SLOTS.join("・")} のどれかです（${place}）`);
+    if (typeof fn !== "function") throw new Error("slot には HTML を返す関数を渡してください");
+    const owner = extCurrent || "?";
+    packSlotAdd(place, (...args) => {
+      try { return fn(...args) || ""; } catch (ex) { extFailed(owner, ex); return ""; }
+    });
+  },
   /** 本体の出来事を受け取る: "data"（データを読み直した）・"render"（画面を描いた。引数は route） */
   on(name, fn) { (BRIDGE_EVENTS[name] ||= []).push(fn); },
 });
@@ -78,6 +94,7 @@ async function loadExtensions() {
   try { list = (await api("/api/extensions")).extensions || []; } catch (ex) { console.warn(tr("拡張の一覧を取れませんでした"), ex); return []; }
   for (const x of list) {
     const rec = { ...x, loaded: false, error: x.error || null }; EXT_LOADED.push(rec);
+    if (SAFE_MODE && x.enabled) { rec.safe = true; continue; }
     if (!x.enabled || rec.error) continue;
     if (x.api_version && x.api_version > BRIDGE_API_VERSION) { rec.error = tr("この拡張は拡張 API {0} 用です（本体は {1}）。本体を更新してください", { 0: x.api_version, 1: BRIDGE_API_VERSION }); continue; }
     const base = `/ext/${encodeURIComponent(x.id)}/`;
@@ -93,6 +110,7 @@ async function loadExtensions() {
     }
     extCurrent = null;
   }
+  extBarPaint();
   return EXT_LOADED;
 }
 
@@ -100,9 +118,59 @@ async function loadExtensions() {
 window.addEventListener("error", (e) => {
   const m = String(e.filename || "").match(/\/ext\/([^/]+)\//);
   const id = m ? decodeURIComponent(m[1]) : extCurrent;   // 読み込み中の例外は、今読み込んでいる拡張のもの
-  if (!id) return;
+  if (id) extFailed(id, e.error || e.message);
+});
+
+// ---- When a customization breaks: say which one, and offer to stop it or ask the AI to fix it ----
+const EXT_BAR = { closed: new Set() };
+function extFailed(id, ex) {
   const rec = EXT_LOADED.find((x) => x.id === id);
-  if (rec) { rec.error = e.message; rec.loaded = false; }
+  if (!rec) return;
+  rec.error = String(ex?.message || ex || ""); rec.loaded = false;
+  console.error(`[拡張] ${id}`, ex);
+  if (document.readyState !== "loading") queueMicrotask(extBarPaint);
+}
+
+function extBarPaint() {
+  let bar = $("#extBar");
+  const broken = EXT_LOADED.filter((x) => x.error && x.enabled && !x.safe && !EXT_BAR.closed.has(x.id));
+  const html = SAFE_MODE && !EXT_BAR.closed.has("safe")
+    ? `${I.alert}<span><b>${tr("セーフモード")}</b> · ${tr("自分の拡張・自作のコード・着せ替えを止めて開いています。")}</span>
+      <a class="btn sm" href="?safe#/packs?tab=create">${tr("自分の改造を見る")}</a>
+      <button type="button" class="btn sm primary" data-ext-normal>${tr("通常に戻す")}</button>
+      <button type="button" class="icon-btn sm" data-ext-bar-close="safe" aria-label="${tr("閉じる")}">${I.x}</button>`
+    : broken.length ? `${I.alert}<span>${tr("自分の拡張「{0}」でエラーが出ました。", { 0: esc(broken[0].name || broken[0].id) })}</span>
+      <button type="button" class="btn sm" data-ext-fix="${esc(broken[0].id)}">${I.spark}${tr("AI に直してもらう")}</button>
+      <button type="button" class="btn sm" data-ext-stop="${esc(broken[0].id)}">${tr("止める")}</button>
+      <button type="button" class="icon-btn sm" data-ext-bar-close="${esc(broken[0].id)}" aria-label="${tr("閉じる")}">${I.x}</button>`
+    : "";
+  if (!html) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "extBar"; bar.className = "ext-bar"; bar.setAttribute("role", "status");
+    document.body.append(bar);
+  }
+  bar.innerHTML = html;
+}
+
+document.addEventListener("click", async (e) => {
+  const el = e.target instanceof Element ? e.target : null;
+  const close = el?.closest("[data-ext-bar-close]");
+  if (close) { EXT_BAR.closed.add(close.dataset.extBarClose); extBarPaint(); return; }
+  if (el?.closest("[data-ext-normal]")) { location.href = "/" + location.hash; return; }
+  const stop = el?.closest("[data-ext-stop]");
+  if (stop) {
+    stop.disabled = true;
+    try { await api("/api/packs", { id: stop.dataset.extStop, enabled: false, kind: "extension" }); location.reload(); }
+    catch (ex) { stop.disabled = false; toast(tr("止められませんでした: {0}", { 0: ex.message }), "err"); }
+    return;
+  }
+  const fix = el?.closest("[data-ext-fix]");
+  if (fix) {
+    const rec = EXT_LOADED.find((x) => x.id === fix.dataset.extFix); if (!rec) return;
+    EXT_BAR.closed.add(rec.id); extBarPaint();
+    chatOpenDraft(tr("自分の拡張「{0}」（extensions/{1}）でエラーが出ます。直してください。\nエラー: {2}", { 0: rec.name || rec.id, 1: rec.id, 2: rec.error }) + "\n");
+  }
 });
 
 // 画面共有で見えても困らないよう、ホームのフォルダは ~ にする
@@ -112,7 +180,8 @@ function shortPath(p) { return String(p || "").replace(/^\/(Users|home)\/[^/]+/,
 function developerSections() {
   const b = D.bridge || {};
   const row = (x) => {
-    const [status, tone] = x.error || (x.enabled && !x.loaded) ? [tr("読み込み失敗"), "bad"]
+    const [status, tone] = x.safe ? [tr("セーフモードで停止中"), ""]
+      : x.error || (x.enabled && !x.loaded) ? [tr("読み込み失敗"), "bad"]
       : x.loaded ? [tr("読み込み済み"), "ok"] : [tr("無効（extension.yaml の enabled）"), ""];
     return `<li class="dev-row">
       <div class="dev-row-head"><div><strong>${esc(x.name)}</strong>

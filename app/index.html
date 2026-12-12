@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="launcher-home.css"><!-- ランチャーのホーム（launcher-home.js） -->
   <link rel="stylesheet" href="ui-parts.css"><!-- 部品（DSUI）の見た目。パックと同じもの -->
   <link rel="stylesheet" href="chat-widgets.css">
+  <link rel="stylesheet" href="motion.css"><!-- shared motion (motion.js) -->
   <link rel="stylesheet" href="/packs.css">
   <link rel="stylesheet" id="skinCss"><!-- 設定の「見た目」で選んだ着せ替え（look.js） -->
   <script>
@@ -117,16 +118,16 @@
           </button>
         </header>
       </div>
-      <div class="screen-columns-bar" hidden>
-        <div class="seg" role="group" data-l10n-attrs="aria-label" aria-label="画面の列数">
-          <button type="button" data-screen-count="1" data-l10n>1列</button>
-          <button type="button" data-screen-count="2" data-l10n>2列</button>
-          <button type="button" data-screen-count="3" data-l10n>3列</button>
-        </div>
-      </div>
       <div class="screen-columns-grid">
         <section class="screen-column screen-column-main" id="screen-column-1">
-          <header class="screen-column-head" hidden><select data-screen-route data-l10n-attrs="aria-label" aria-label="左の画面"></select></header>
+          <header class="screen-column-head" hidden>
+            <div data-screen-route></div>
+            <div class="screen-columns-bar seg" role="group" data-l10n-attrs="aria-label" aria-label="画面の列数">
+              <button type="button" data-screen-count="1" data-l10n>1列</button>
+              <button type="button" data-screen-count="2" data-l10n>2列</button>
+              <button type="button" data-screen-count="3" data-l10n>3列</button>
+            </div>
+          </header>
           <main id="view" class="view"></main>
         </section>
       </div>
@@ -290,6 +291,7 @@
   <script defer src="js/features/pack-customize.js"></script>
   <script defer src="js/features/pack-welcome.js"></script>
   <script defer src="js/features/pack-catalog.js"></script>
+  <script defer src="js/features/pack-propose.js"></script><!-- propose your pack to the official catalog -->
   <script defer src="js/features/pack-bundle.js"></script><!-- パックをファイル1つで書き出す・取り込む -->
   <script defer src="js/features/pack-lineage.js"></script>
   <script defer src="js/features/pack-branches.js"></script>
@@ -308,6 +310,7 @@
   <script defer src="js/features/pack-ai.js"></script>
   <script defer src="js/features/screen-columns.js"></script>
   <script defer src="js/core/tooltip.js"></script>
+  <script defer src="js/core/motion.js"></script>
   <script defer src="js/features/narrow-search.js"></script>
   <script defer src="js/features/notify-presence.js"></script>
   <script defer src="js/core/boot.js"></script>

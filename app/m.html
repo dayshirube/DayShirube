@@ -23,6 +23,7 @@
   <link rel="stylesheet" id="skinCss"><!-- 着せ替え（js/mobile/look.js） -->
   <script>try { const a = localStorage.getItem("bridge.accent"), s = localStorage.getItem("bridge.skin"); if (a) document.documentElement.dataset.accent = a; if (s) document.getElementById("skinCss").href = `skin/${s}.css`; const z = localStorage.getItem("bridge.text"); if (z) document.documentElement.dataset.text = z; } catch {}</script>
   <link rel="stylesheet" href="chat-widgets.css">
+  <link rel="stylesheet" href="motion.css"><!-- shared motion (motion.js) -->
 </head>
 <body>
   <!-- 標準の画面とパックを下のタブで切り替える。並べ方は mobile-nav.js -->
@@ -47,6 +48,7 @@
   <script src="js/core/chat-markdown.js"></script>
   <script src="js/core/chat-options.js"></script>
   <script src="js/core/chat-image-editor.js"></script>
+  <script src="js/core/motion.js"></script>
   <script src="js/mobile/cache.js"></script>
   <script src="js/mobile/look.js"></script>
   <script src="js/features/chat-widgets.js"></script>

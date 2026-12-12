@@ -106,19 +106,24 @@ def _check_files(git: Git, commit: str, prefix: bytes, expected: dict[bytes, byt
         raise ValueError("コミットの配布ファイルが照合済みの候補と一致しません")
 
 
-def _check_commit(git: Git, commit: str, parent: str, prefix: bytes, expected: dict[bytes, bytes]) -> None:
+def _check_commit(git: Git, commit: str, parent: str, prefix: bytes, expected: dict[bytes, bytes],
+                  extra: dict[bytes, bytes] | None = None) -> None:
     _check_files(git, commit, prefix, expected)
     changed = git.run("diff-tree", "-r", "--no-renames", "--name-only", "-z", parent, commit).split(b"\0")
-    if any(name != prefix.rstrip(b"/") and not name.startswith(prefix) for name in changed if name):
+    if any(name != prefix.rstrip(b"/") and not name.startswith(prefix) and name not in (extra or {}) for name in changed if name):
         raise ValueError("コミットに対象パックの外の変更が含まれています")
+    for name, oid in (extra or {}).items():   # files outside the pack that the proposal adds on purpose (developers/<id>.json)
+        if git.run("rev-parse", f"{commit}:{os.fsdecode(name)}").strip() != oid:
+            raise ValueError("コミットのファイルが照合済みの内容と一致しません")
 
 
-def _commit(git: Git, parent: str, prefix: bytes, blobs: dict[bytes, bytes], title: str) -> str:
+def _commit(git: Git, parent: str, prefix: bytes, blobs: dict[bytes, bytes], title: str,
+            extra: dict[bytes, bytes] | None = None) -> str:
     git.run("read-tree", parent)
     directory = os.fsdecode(prefix.rstrip(b"/"))
     previous = git.run("ls-files", "-z", "--", directory).split(b"\0")
     entries = [b"0 " + b"0" * 40 + b"\t" + name + b"\0" for name in previous if name]
-    entries.extend(b"100644 " + oid + b"\t" + name + b"\0" for name, oid in blobs.items())
+    entries.extend(b"100644 " + oid + b"\t" + name + b"\0" for name, oid in {**blobs, **(extra or {})}.items())
     git.run("update-index", "-z", "--index-info", data=b"".join(entries))
     tree = git.run("write-tree").strip().decode("ascii")
     login, email = _identity()
@@ -126,45 +131,58 @@ def _commit(git: Git, parent: str, prefix: bytes, blobs: dict[bytes, bytes], tit
                    "commit-tree", tree, "-p", parent, "-m", title).strip().decode("ascii")
 
 
+def send(git: Git, snapshot: Path, pack_id: str, candidate_id: str, sha256: str, *, base_url: str, base_branch: str,
+         push_url: str, extra_files: dict[str, bytes] | None = None, before_push=None) -> dict:
+    """Commit the verified pack on top of base_branch of base_url and push it to dayshirube/publish/<candidate> on push_url.
+    The same candidate reuses an already pushed commit. git must be an empty bare repository.
+    before_push() runs right before anything is sent, to re-check the destination."""
+    branch = f"dayshirube/publish/{candidate_id}"
+    ref, base = f"refs/heads/{branch}", f"refs/heads/{base_branch}"
+    if ref == base:
+        raise ValueError("送信先の作業ブランチが既定ブランチと重なっています")
+    prefix = f"packs/{pack_id}/".encode("ascii")
+    title = f"Publish DayShirube pack {candidate_id}\n\nSHA-256: {sha256}"
+    git.run("init", "--bare", "--template=")
+    git.run("check-ref-format", base, message="GitHub から返された既定ブランチ名が使えません")
+    existing = git.remote_head(push_url, ref)
+    git.run("fetch", "--no-tags", "--depth=2", "--", *((push_url, ref) if existing else (base_url, base)),
+            message="GitHub から送信先の履歴を取得できません")
+    fetched = git.run("rev-parse", "FETCH_HEAD").strip().decode("ascii")
+    blobs = _blobs(git, snapshot, prefix)
+    extra = {os.fsencode(name): git.run("hash-object", "-w", "--stdin", "--no-filters", data=body).strip()
+             for name, body in (extra_files or {}).items()}
+    if existing:
+        if (fetched.encode("ascii") != existing
+                or git.run("log", "-1", "--format=%B", fetched).strip() != title.encode("ascii")):
+            raise ValueError("同じ名前の作業ブランチが既にあり、今回の候補のコミットと一致しません")
+        parent = git.run("rev-parse", f"{fetched}^").strip().decode("ascii")
+        commit = fetched
+    else:
+        parent = fetched
+        commit = _commit(git, parent, prefix, blobs, title, extra)
+    _check_commit(git, commit, parent, prefix, blobs, extra)
+    if before_push:
+        before_push()
+    if not existing:
+        git.run("push", f"--force-with-lease={ref}:", "--", push_url, f"{commit}:{ref}",
+                message="GitHub への送信結果を確認できません。同じ候補で再実行すると作業ブランチを照合します")
+    if git.remote_head(push_url, ref) != commit.encode("ascii"):
+        raise ValueError("GitHub の作業ブランチを送信したコミットと照合できません")
+    return {"branch": branch, "commit": commit, "reused": bool(existing)}
+
+
 def submit(ws: Path, pack_id: str, candidate_id: str, repository: str, visibility: str) -> dict:
     with verified_files(ws, pack_id, candidate_id, repository, visibility) as (snapshot, approval):
         repository = approval["destination"]["repository"]
         remote = _repository(repository, visibility)
-        branch = f"dayshirube/publish/{candidate_id}"
-        ref, base = f"refs/heads/{branch}", f"refs/heads/{remote.default_branch}"
-        if ref == base:
-            raise ValueError("送信先の作業ブランチが既定ブランチと重なっています")
         url = _remote_url(remote)
-        prefix = f"packs/{pack_id}/".encode("ascii")
-        title = f"Publish DayShirube pack {candidate_id}\n\nSHA-256: {approval['sha256']}"
-
         with tempfile.TemporaryDirectory(prefix="dayshirube-pack-git-") as temp:
-            git = Git(Path(temp))
-            git.run("init", "--bare", "--template=")
-            git.run("check-ref-format", base, message="GitHub から返された既定ブランチ名が使えません")
-            existing = git.remote_head(url, ref)
-            target = ref if existing else base
-            git.run("fetch", "--no-tags", "--depth=2", "--", url, target, message="GitHub から送信先の履歴を取得できません")
-            fetched = git.run("rev-parse", "FETCH_HEAD").strip().decode("ascii")
-            blobs = _blobs(git, snapshot, prefix)
-            if existing:
-                if (fetched.encode("ascii") != existing
-                        or git.run("log", "-1", "--format=%B", fetched).strip() != title.encode("ascii")):
-                    raise ValueError("同じ名前の作業ブランチが既にあり、今回の候補のコミットと一致しません")
-                parent = git.run("rev-parse", f"{fetched}^").strip().decode("ascii")
-                commit = fetched
-            else:
-                parent = fetched
-                commit = _commit(git, parent, prefix, blobs, title)
-            _check_commit(git, commit, parent, prefix, blobs)
-            if _repository(repository, visibility) != remote:
-                raise ValueError("手続き中に GitHub の送り先または既定ブランチが変わりました")
-            if not existing:
-                git.run("push", f"--force-with-lease={ref}:", "--", url, f"{commit}:{ref}",
-                        message="GitHub への送信結果を確認できません。同じ候補で再実行すると作業ブランチを照合します")
-            if git.remote_head(url, ref) != commit.encode("ascii"):
-                raise ValueError("GitHub の作業ブランチを送信したコミットと照合できません")
-    return {"branch": branch, "commit": commit, "repository": remote.name, "sha256": approval["sha256"], "reused": bool(existing)}
+            def unchanged():
+                if _repository(repository, visibility) != remote:
+                    raise ValueError("手続き中に GitHub の送り先または既定ブランチが変わりました")
+            sent = send(Git(Path(temp)), snapshot, pack_id, candidate_id, approval["sha256"],
+                        base_url=url, base_branch=remote.default_branch, push_url=url, before_push=unchanged)
+    return {**sent, "repository": remote.name, "sha256": approval["sha256"]}
 
 
 def cli(ws: Path, pack_id: str, candidate_id: str, repository: str, visibility: str) -> int:

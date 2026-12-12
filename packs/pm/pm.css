@@ -9,6 +9,11 @@
 .pm-kpi.bad b { color: var(--critical); } .pm-kpi.good b { color: var(--good); }
 .pm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 1000px) { .pm-grid, .pm-kpis { grid-template-columns: minmax(0, 1fr); } }
+@container primary-column (max-width: 620px) {
+  .pm-grid { grid-template-columns: minmax(0, 1fr); }
+  .pm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-card .pm-table :is(th, td) { padding-inline: 4px; white-space: normal; overflow-wrap: anywhere; }
+}
 .pm-card { padding: 14px 16px; }
 .pm-card h3 { margin: 0 0 10px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); display: flex; gap: 8px; align-items: baseline; }
 .pm-card h3 small { font-weight: 500; color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }

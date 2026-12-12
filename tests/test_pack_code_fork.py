@@ -84,6 +84,14 @@ class CodeFork(unittest.TestCase):
         self.assertEqual(restored["books"][0]["page"], 13)
         self.assertFalse(packs.packs_by_id(self.ws)["my-reading"]["enabled"])
 
+    def test_safe_mode_runs_the_official_code_instead_of_the_fork(self):
+        packs.set_enabled(self.ws, "my-reading", True, confirm=True)
+        for kind in ("scripts", "styles"):
+            safe = packs.bundle(self.ws, kind, safe=True)
+            self.assertNotIn("/* pack my-reading:", safe)
+            self.assertIn("/* pack reading-log:", safe)
+            self.assertIn("/* pack my-reading:", packs.bundle(self.ws, kind))
+
     def test_preview_merge_conflict_and_undo(self):
         own = self.fork / self.change_file
         source = self.official / self.change_file

@@ -81,7 +81,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await diff.count(), 9);
     await summary.focus();
     await summary.press('Space');
-    assert.equal(await editedFile.isVisible(), false);
+    await editedFile.waitFor({ state: 'hidden' });   // closes after the accordion animation (motion.js)
 
     // Open the saved reply, then open its notification again with the same conversation already selected.
     const notice = origin + '/#/chat?session=' + sid;

@@ -75,17 +75,19 @@
     };
   }
 
-  // 説明つきで選ぶメニュー。o = { cap, value, items: [{ value, name, note }] か groups: [{ h, items }], up, right, onChange }
+  // Options may include a note and an icon, using the same icon format as tabs.
   function pick(el, o) {
     const groups = o.groups || [{ h: "", items: o.items || [] }];
     const all = groups.flatMap((g) => g.items);
     let value = o.value ?? all[0]?.value;
+    const pickIcon = (icon) => icon ? `<span class="ds-pick-icon" aria-hidden="true">${svg(icon)}</span>` : "";
     const draw = () => {
       const cur = all.find((x) => x.value === value) || all[0] || { name: "" };
       el.className = `ds-pick${o.up ? " up" : ""}${o.right ? " right" : ""}`;
-      el.innerHTML = `<button type="button" class="ds-pick-btn" aria-haspopup="listbox" aria-expanded="false">${o.cap ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(cur.name)}</b><span class="ds-chev">${ICON.down}</span></button>
-        <div class="ds-pick-menu" role="listbox" aria-label="${esc(o.cap || "")}">${groups.filter((g) => g.items.length).map((g) => `${g.h ? `<div class="ds-pick-h">${esc(g.h)}</div>` : ""}${g.items.map((x) =>
-          `<button type="button" role="option" class="ds-pick-opt${x.value === value ? " on" : ""}" aria-selected="${x.value === value}" data-v="${esc(x.value)}"><span><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</span>${x.value === value ? ICON.check : ""}</button>`).join("")}`).join("")}</div>`;
+      const label = o.label ? ` aria-label="${esc(`${o.label}: ${cur.name}`)}"` : "";
+      el.innerHTML = `<button type="button" class="ds-pick-btn" aria-haspopup="listbox" aria-expanded="false"${label}>${o.cap ? `<small>${esc(o.cap)}</small>` : ""}${pickIcon(cur.icon)}<b>${esc(cur.name)}</b><span class="ds-chev">${ICON.down}</span></button>
+        <div class="ds-pick-menu" role="listbox" aria-label="${esc(o.label || o.cap || "")}">${groups.filter((g) => g.items.length).map((g) => `${g.h ? `<div class="ds-pick-h">${esc(g.h)}</div>` : ""}${g.items.map((x) =>
+          `<button type="button" role="option" class="ds-pick-opt${x.value === value ? " on" : ""}" aria-selected="${x.value === value}" data-v="${esc(x.value)}">${pickIcon(x.icon)}<span><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</span>${x.value === value ? ICON.check : ""}</button>`).join("")}`).join("")}</div>`;
     };
     draw();
     el.onclick = (e) => {
@@ -110,7 +112,18 @@
       const opts = [...el.querySelectorAll(".ds-pick-opt")], i = opts.indexOf(document.activeElement);
       opts[(i + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length]?.focus();
     };
-    return { get value() { return value; }, set(v, items) { if (items) { groups.splice(0, groups.length, ...(Array.isArray(items[0]?.items) ? items : [{ h: "", items }])); all.splice(0, all.length, ...groups.flatMap((g) => g.items)); } value = v ?? all[0]?.value; draw(); } };
+    return {
+      get value() { return value; },
+      set(v, items) {
+        if (openPick === el) closePick();
+        if (items) {
+          groups.splice(0, groups.length, ...(Array.isArray(items[0]?.items) ? items : [{ h: "", items }]));
+          all.splice(0, all.length, ...groups.flatMap((g) => g.items));
+        }
+        value = v ?? all[0]?.value;
+        draw();
+      },
+    };
   }
 
   // 月を選ぶ: ‹ [2026年11月 ▾] ›。押すと年と12か月の表。o = { value: "YYYY-MM", onChange }

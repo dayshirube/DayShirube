@@ -1,0 +1,1 @@
+- Fit calendar controls, summary cards, project tables, and document organization tabs into narrow screen columns.

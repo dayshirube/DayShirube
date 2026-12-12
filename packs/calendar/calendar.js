@@ -6,8 +6,10 @@
 function calendarHeader(current, title, controls) {
   return `<div class="page-head calendar-head dated">
     <div>${title}</div>
-    ${subSeg(current)}
-    <div class="head-tools calendar-controls">${controls}</div>
+    <div class="calendar-tools">
+      ${subSeg(current)}
+      <div class="head-tools calendar-controls">${controls}</div>
+    </div>
   </div>`;
 }
 

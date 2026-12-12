@@ -1,6 +1,8 @@
 # パック（職種や仕事ごとの機能のまとまり）
 
-> 最終更新: 2026-12-09
+> 最終更新: 2026-12-12
+> 変更履歴: 2026-12-12 自分のパックを画面から公式の置き場に申請する「みんなに公開を申請」（fork と PR。`tools/pack_propose.py`）を追加
+> 変更履歴: 2026-12-12 今日の画面の上に欄を足す場所 `today.top` を追加（標準パックの `packSlotAdd`・枠のパックの `cards`・自分の拡張の `Bridge.slot`）
 > 変更履歴: 2026-12-09 パックをファイル1つ（ZIP）で書き出す・取り込む（`pack export`・`pack add <ファイル.zip>`・画面の「ファイルに書き出す」「ファイルから追加」）を足した
 > 変更履歴: 2026-12-07 マイパックの公式パック・機能（パックに含まれる機能も）にスイッチを戻し、持ったまま止める・再開できるようにした（paused。`pack pause|resume`）。外すのは「…」
 > 変更履歴: 2026-12-07 派生・版の履歴・公開範囲・配布候補・着せ替えの作り変えを「作る」タブ（#/packs?tab=create）に移し、見つける・マイパックからは外した
@@ -86,6 +88,7 @@ packs/learning/
 
 | 場所 | どこか | 引数 |
 |---|---|---|
+| `today.top` | 今日の画面の上（日付の帯と件数の間。横長の欄） | 表示している日 |
 | `today.side` | 今日の画面の右の列（フォーカスの上） | 表示している日 |
 | `chat.sidebar` | チャット左側の会話一覧への操作 | 折りたたみ中かどうか（真偽値） |
 | `today.tasks` | 同じ列の「未整理」の下 | 表示している日 |
@@ -193,6 +196,19 @@ icon: "M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm4 
 - 置き場から写したものは、いつもパック（`packs/`）に入る。`extensions/` には入らない。
 
 小さなパックを試すときは、`template/workspace/` を複製し、`BRIDGE_HOME` で試験用ワークスペースを指定します。画面編集と AI の両方でデータが更新されるパックは、編集中に AI が先に保存する場合も試します。手順は `skills/make-pack/SKILL.md` を参照してください。
+
+## みんなに公開を申請する（公式の置き場への PR）
+
+「作る」の自分のパックの「…」→ **みんなに公開を申請**（`features/pack-propose.js`・`tools/pack_propose.py`・`POST /api/pack-catalog {action: propose-check|propose}`）。GitHub のアカウントと、ログイン済みの GitHub CLI（`gh auth login --web`）が要る。
+
+| 段階 | すること |
+|---|---|
+| 確かめる（`propose-check`） | 配布候補を作り（`pack publish --preview` と同じ）、置き場の CI（`dayshirube/packs` の `tools/catalog.py validate`）が断るものを先に出す: `author_id` が設定の開発者 ID と同じか（人から受け取ったパックは申請できない）・`listed: false`・`screens`・CHANGELOG.md の今の版・置けない種類と 512KB を超えるファイル・Python。ログイン中なら、同じ id が別の作者で出ていないか・同じ版が公開済みでないかも見る。何も送らない |
+| 申請（`propose`） | 本人が中身を確かめて［申請する］を押すと、公式の置き場への承認を記録し（`--approve` と同じ）、照合した候補を自分の fork の `dayshirube/publish/<候補ID>` に送り、`dayshirube/packs` へ PR を作る。開発者ページ（`developers/<ID>.json`）が置き場に無ければ、設定の開発者プロフィールから一緒に入れる。同じ候補をもう一度申請すると、送ったコミットと開いている PR を使い直す |
+| 審査・掲載 | 管理者が PR を審査してマージ（観点は置き場の CONTRIBUTING.md）。CI が `catalog.json` を作り直し、管理者が手元で署名を置く（下の「置き場（catalog）と更新」） |
+
+- 結果は候補フォルダの隣の `proposal.json`（PR の URL・番号・fork・コミット）。ダイアログは最後の申請を「申請済み」として出す。
+- 直すものがあると［AI に直してもらう］で、直す項目を入れた下書きを新しい会話に入れる。
 
 ## 配布するファイルを手元で確認する
 
@@ -324,7 +340,7 @@ python3 tools/tasks.py pack update <id> --yes  # 置き換える
 screens:
   - {route: hello, title: あいさつ, file: index.html, group: record, key: k}   # サイドバーの「記録」の最後に出し、k で開く
 cards:                        # 今日の画面に出す小さな欄（枠の中の HTML。窓口は screens と同じ）
-  - {slot: today.personal.side, title: あいさつ, file: card.html, height: 150}   # slot: today.side・today.personal・today.personal.side。height: 60〜480
+  - {slot: today.personal.side, title: あいさつ, file: card.html, height: 150}   # slot: today.top・today.side・today.personal・today.personal.side。height: 60〜480
 talk:                         # 説明の「話すとこうなる」（3つまで）。say: チャットでの一言 / then: AI がすること / shot: 結果の画面（パックのフォルダの png・jpg・webp・gif。任意）
   - {say: "今週の動画を探して", then: "字幕のある動画を3本選び、「動画」に並べます", shot: docs/videos.webp}
 permissions: [tasks]          # tasks: タスクと大枠を読む / network: 通信（network: に宛先）
@@ -411,7 +427,7 @@ flowchart LR
 ```js
 await DSUI.theme();                                            // 本体の色（ライト・ダーク・着せ替え）・角丸・文字の大きさを当てる（本体の画面では何もしない）
 const m = DSUI.month(el, { onChange: (ym) => … });              // ‹ 2026年11月 ▾ ›。押すと12か月の表
-const p = DSUI.pick(el, { cap: "カテゴリ", items: [{ value, name, note }], onChange });   // 説明つきで選ぶ（チャットのモデルを選ぶメニューと同じ形）
+const p = DSUI.pick(el, { cap: "カテゴリ", items: [{ value, name, note, icon }], onChange });   // note・icon は省略可。見える見出しを省くときは label で読み上げ用の名前を付けられる
 const s = DSUI.seg(el, { items: [{ value, label, icon }], onChange });  // 2〜4個の表示の切り替え（icon は省ける）
 const tb = DSUI.tabs(el, { items: [{ value, label, count, icon }], onChange });   // 画面の中の大きな区切り（矢印キーで移る。icon は DSUI.icon の名前か <svg>）
 const c = DSUI.chips(el, { items: [{ value, label, count }], multi: true, onChange });   // 絞り込みの札（1つ選ぶときは、もう一度押すと外れて null）

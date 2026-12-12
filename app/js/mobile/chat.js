@@ -100,15 +100,25 @@ function items() {
   flush();
   return out;
 }
+// Rise in only what a running reply appends to the same conversation (motion.css); not history loads or session switches.
+const ENTER = { sid: undefined, items: [] };
+function enterFrom(xs) {
+  const prev = ENTER.sid === M.chat.sid ? ENTER.items : null;
+  ENTER.sid = M.chat.sid; ENTER.items = xs;
+  return M.run && prev && xs.length > prev.length && prev.slice(0, -1).every((h, k) => h === xs[k]) ? prev.length : -1;
+}
+const enterMark = (el, i) => { el.classList.add("chat-enter"); el.style.setProperty("--i", i); el.addEventListener("animationend", () => el.classList.remove("chat-enter"), { once: true }); };
 // 変わった行だけ差し替える（全体を書き換えると、ちらつき・スクロールの飛び・開いた「ツール」が閉じる・入力欄が途切れるため）
 function paintLog() {
   const b = $("#m-chat-log"); if (!b) return;
   if (!M.msgs.length) { b.innerHTML = emptyHtml(); b._items = null; return; }
   const xs = items(), prev = b._items || [];
   const openFiles = new Set([...b.querySelectorAll(".m-files[open]")].map((d) => d.dataset.fileTurn));
+  const from = enterFrom(xs);
   if (!b._items || b.children.length !== prev.length) {
     chatPaintWithVideo(b, xs.join(""));
     b.querySelectorAll(".m-files").forEach((d) => { d.open = openFiles.has(d.dataset.fileTurn); });
+    if (from >= 0) [...b.children].slice(from).forEach(enterMark);
     b._items = xs; return;
   }
   xs.forEach((h, k) => {
@@ -119,13 +129,22 @@ function paintLog() {
     else if (node.tagName === "DETAILS" && old?.matches(".m-tools"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
     if (old) old.replaceWith(node); else b.appendChild(node);
+    if (from >= 0 && k >= from) enterMark(node, k - from);
+    if (node.querySelector(".m-caret")) motionTextTail(b._tail ||= {}, k, node);   // newly typed characters fade in (motion.js)
   });
   b._items = xs;
 }
 const statusHtml = () => { const r = M.run; if (!r) return "";
-  return `<i class="m-spin" aria-hidden="true"></i><b>${esc((PHASE[r.phase] || PHASE.think)(r))}</b>${r.phase === "tool" && r.ptext ? `<span>${esc(r.ptext)}</span>` : ""}<small>${elapsed(Date.now() - r.started)}</small>
+  return `<i class="m-spin" aria-hidden="true"></i><b class="chat-shimmer">${esc((PHASE[r.phase] || PHASE.think)(r))}</b>${r.phase === "tool" && r.ptext ? `<span>${esc(r.ptext)}</span>` : ""}<small>${elapsed(Date.now() - r.started)}</small>
     <button class="m-stop" data-chat-stop aria-label="${tr("返事を止める")}">${IC_STOP}${tr("止める")}</button>`; };
-function paintStatus() { const b = $("#m-chat-status"); if (!b) return; const h = statusHtml(); if (b._h !== h) { b.innerHTML = h; b._h = h; b.hidden = !h; } }
+function paintStatus() {
+  const b = $("#m-chat-status"); if (!b) return; const h = statusHtml(); if (b._h === h) return;
+  const was = b._elapsed; b.innerHTML = h; b._h = h; b.hidden = !h;
+  // Repainted every second: a clock-based negative delay keeps the shimmer and spinner continuous, and the elapsed digits roll.
+  const t = performance.now(); b.querySelectorAll(".chat-shimmer, .m-spin").forEach((el) => { el.style.animationDelay = `-${Math.round(t % (el.classList.contains("m-spin") ? 800 : 2000))}ms`; });
+  const e = b.querySelector(":scope > small"); b._elapsed = e?.textContent;
+  if (e && was && typeof motionRoll === "function") motionRoll(e.firstChild, was);
+}
 const queueHtml = () => (M.run?.queue || []).map((x, k) => `<div class="m-queued"><small>${tr("送信待ち")}</small><span>${esc(attachSplit(x.text).body || (x.files?.length ? x.files.map((f) => f.name).join("、") : tr("（画像）")))}${x.imgs.length ? tr("（画像{0}枚）", { 0: x.imgs.length }) : ""}</span>
   <button data-unqueue="${k}" aria-label="${tr("取り消して入力欄に戻す")}">${IC.x}</button></div>`).join("");
 const imgsHtml = () => M.imgs.map((x, k) => `<span class="m-thumb"><button type="button" data-zoom aria-label="${tr("添付画像 {0} を拡大", { 0: k + 1 })}"><img src="${esc(x.url)}" alt=""></button>${chatImageEditButton(k)}<button type="button" data-img-del="${k}" aria-label="${tr("画像 {0} を外す", { 0: k + 1 })}">${IC.x}</button></span>`).join("");
@@ -137,7 +156,8 @@ function paintBar() {
   if (fl) fl.innerHTML = filesHtml();
   if (pad) pad.style.height = `${76 + (metaHtml() ? 18 : 0) + (M.imgs.length ? 66 : 0) + (M.files.length ? 52 : 0) + (M.run?.queue?.length || 0) * 40}px`;
 }
-const emptyHtml = () => `<div class="m-chat-empty"><b>${tr("予定やタスクの相談をどうぞ")}</b>${tr("PC の DayShirube と同じデータを見て答えます")}
+const loadingHtml = () => `<div class="m-chat-loading chat-loading" role="status"><div class="chat-skel" aria-hidden="true">${["u", "a3", "u", "a2"].map((k, i) => `<div class="chat-skel-row ${k[0] === "u" ? "u" : "a"}" style="--i:${i}">${"<i></i>".repeat(+k[1] || 1)}</div>`).join("")}</div><span class="chat-loading-label"><span class="motion-spinner"></span>${tr("読み込み中…")}</span></div>`;
+const emptyHtml = () => M.loadingSid && M.loadingSid === M.chat.sid ? loadingHtml() : `<div class="m-chat-empty"><b>${tr("予定やタスクの相談をどうぞ")}</b>${tr("PC の DayShirube と同じデータを見て答えます")}
   <div class="m-hints">${HINTS.map((prompt) => { const h = tr(prompt); return `<button data-hint="${esc(h)}">${esc(h)}</button>`; }).join("")}</div></div>`;
 
 // PC の AI管制塔の判断待ちの件数（確かめるのは PC）。パックが入っていなければ出さない。
@@ -184,7 +204,8 @@ function viewChat() {
     + (speeds.length ? pick("m-speed", IC_SPEED, tr("速度"), curSpeed(), speeds.map(([v, label]) => [v, v === "fast"
       ? tr(cur.fast_models ? "高速（追加クレジットを消費）" : cur.id === "bridge-ai" ? "高速（モデル単価は標準の2倍）" : "高速（利用枠の消費が増えます）") : tr(label)])) : "");
   if (M.chat.sid && Date.now() - (META[M.chat.sid]?.t || 0) > 60000) loadMeta(M.chat.sid);
-  const log = M.msgs.length ? items().join("") : emptyHtml();
+  const xs = M.msgs.length ? items() : null, from = xs ? enterFrom(xs) : -1;
+  const log = xs ? xs.map((h, k) => from >= 0 && k >= from ? h.replace('class="', `style="--i:${k - from}" class="chat-enter `) : h).join("") : emptyHtml();
   setTimeout(() => { const b = $("#m-chat-log"); if (b) b._items = M.msgs.length ? items() : null; paintBar(); });
   return `<div class="m-chat-head"><button class="m-icon" data-sheet aria-label="${tr("会話の一覧")}">${IC_LIST}</button>${sel}${eff}<span class="m-sp"></span>
       <button class="m-review" id="m-review" data-review-open aria-label="${tr("判断待ち {0}件（PC の AI管制塔で確認）", { 0: REVIEW.count })}" ${REVIEW.count ? "" : "hidden"}>${reviewInner()}</button>
@@ -271,7 +292,9 @@ async function openSession(sid) {
   if (!sid) return;
   if (ss?.running) toast(tr("この会話はほかのアプリで動いています（読むだけ。続きはそちらで）"));
   const run = (M.running || []).find((x) => x.session === sid);
+  M.loadingSid = M.msgs.length ? null : sid; if (M.loadingSid && M.tab === "chat") render();   // skeleton until the history arrives
   try { await loadHistory(sid, run); } catch (e) { M.msgs.push({ role: "err", text: tr("履歴を読めませんでした: {0}", { 0: e.message }) }); }
+  if (M.loadingSid === sid) M.loadingSid = null;
   if (run && M.chat.sid === sid) resume(run);
   if (M.tab === "chat") { render(); scrollEnd(); }
   markReviewRead(sid);

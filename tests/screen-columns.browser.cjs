@@ -65,6 +65,12 @@ const launchChromium = require('./browser-launch.cjs');
       await page.mouse.up();
     };
     const near = (actual, expected) => assert.ok(Math.abs(actual - expected) <= 2, `${actual} ≈ ${expected}`);
+    const picker = (p, column) => p.locator(`#screen-column-${column} [data-screen-route]`);
+    const choose = async (pick, name) => {
+      await pick.locator('.ds-pick-btn').click();
+      await pick.locator(`[role="option"][data-v="${name}"]`).click();
+    };
+    const selected = pick => pick.locator('[aria-selected="true"]').getAttribute('data-v');
     const waitWidth = (index, expected) => page.waitForFunction(([i, value]) => {
       const width = document.querySelectorAll('.screen-column:not([hidden])')[i]?.getBoundingClientRect().width;
       return Math.abs(width - value) <= 2;
@@ -107,22 +113,45 @@ const launchChromium = require('./browser-launch.cjs');
     await waitWidth(1, initialThree[1]);
     (await widths()).forEach((width, index) => near(width, initialThree[index]));
     await dragDivider(1, 70);
-    const middleSelect = page.getByRole('combobox', { name: '列 2 の画面' });
-    const rightSelect = page.getByRole('combobox', { name: '列 3 の画面' });
-    const available = await page.evaluate(() => $$("#nav a[data-route]:not([hidden])").map(link => link.hash.slice(2)));
-    const options = await middleSelect.locator('option').evaluateAll(items => items.map(option => option.value));
-    assert.ok(available.every(name => options.includes(name)), 'all visible sidebar destinations are selectable');
+    const middleSelect = picker(page, 2);
+    const rightSelect = picker(page, 3);
+    const available = await page.evaluate(() => $$("#nav a[data-route]:not([hidden])").map(link => link.dataset.route));
+    const options = await middleSelect.locator('[role="option"]').evaluateAll(items => items.map(option => option.dataset.v));
+    assert.deepEqual(options, available, 'each visible sidebar tab is represented exactly once');
 
-    await rightSelect.selectOption('board');
+    const leftTrigger = picker(page, 1).getByRole('button', { name: /^左の画面:/ });
+    await leftTrigger.press('Enter');
+    const chatIcon = await page.locator('#nav a[data-route="chat"] svg').evaluate(el => el.outerHTML);
+    for (const icon of [leftTrigger, picker(page, 1).getByRole('option', { name: 'チャット', exact: true })]) {
+      assert.equal(await icon.locator('.ds-pick-icon svg').evaluate(el => el.outerHTML), chatIcon);
+    }
+    const chatOption = picker(page, 1).getByRole('option', { name: 'チャット', exact: true });
+    await page.waitForFunction(() => document.activeElement.matches('#screen-column-1 [role="option"][aria-selected="true"]'));
+    const nextOption = await chatOption.evaluate(el => {
+      const options = [...el.parentElement.querySelectorAll('[role="option"]')];
+      return options[(options.indexOf(el) + 1) % options.length].dataset.v;
+    });
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.v), nextOption);
+    await page.keyboard.press('Escape');
+    assert.equal(await leftTrigger.getAttribute('aria-expanded'), 'false');
+    assert.ok(await leftTrigger.evaluate(el => el === document.activeElement));
+
+    await choose(rightSelect, 'board');
     await right.locator('#view[data-route="board"] .board .b-col').first().waitFor();
-    await middleSelect.selectOption('week');
+    await choose(middleSelect, 'calendar');
     await middle.getByText('打ち合わせ 2026-11-30', { exact: true }).waitFor();
     await middle.getByRole('button', { name: '次の週' }).click();
     await middle.getByText('打ち合わせ 2026-12-07', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => state.weekOffset), 0);
     await middle.getByRole('tab', { name: '月', exact: true }).click();
     await middle.locator('#view[data-route="calendar"] .cal').waitFor();
-    assert.equal(await middleSelect.inputValue(), 'calendar');
+    assert.equal(await selected(middleSelect), 'calendar');
+    assert.equal(await middleSelect.locator('.ds-pick-btn b').textContent(), 'カレンダー');
+    await choose(middleSelect, 'today');
+    await middle.locator('#view[data-route="today"]').waitFor();
+    await choose(middleSelect, 'calendar');
+    await middle.locator('#view[data-route="calendar"] .cal').waitFor();
     await middle.getByRole('tab', { name: '週', exact: true }).click();
     await middle.getByText('打ち合わせ 2026-12-07', { exact: true }).waitFor();
 
@@ -153,14 +182,14 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(await input.isVisible());
     await page.locator('.topbar [data-screen-columns-open]').press('Enter');
     await middle.locator('#view[data-route="week"] .week').waitFor();
-    const leftSelect = page.getByRole('combobox', { name: '左の画面' });
-    await leftSelect.selectOption('people');
+    const leftSelect = picker(page, 1);
+    await choose(leftSelect, 'people');
     await page.locator('#view[data-route="people"]').waitFor();
-    await leftSelect.selectOption('chat');
+    await choose(leftSelect, 'chat');
     await page.getByText('次の週の予定を一緒に確認しましょう。', { exact: true }).waitFor();
 
     // Save a non-default layout, including navigation within a secondary screen.
-    await leftSelect.selectOption('people');
+    await choose(leftSelect, 'people');
     await page.locator('#view[data-route="people"]').waitFor();
     await middle.getByRole('tab', { name: '月', exact: true }).click();
     await middle.locator('#view[data-route="calendar"] .cal').waitFor();
@@ -169,7 +198,7 @@ const launchChromium = require('./browser-launch.cjs');
     await right.locator('#view[data-route="board"] .board').waitFor();
     await middle.locator('#view[data-route="calendar"] .cal').waitFor();
     assert.equal(await frames.count(), 2);
-    assert.equal(await leftSelect.inputValue(), 'people');
+    assert.equal(await selected(leftSelect), 'people');
     near((await widths())[1], draggedThree[1]);
     await page.getByRole('button', { name: '2列', exact: true }).click();
     near((await widths())[0], resizedTwo[0]);
@@ -184,7 +213,7 @@ const launchChromium = require('./browser-launch.cjs');
     await reopened.locator('#view[data-route="people"]').waitFor();
     const reopenedMiddle = reopened.frameLocator('.screen-column iframe').nth(0);
     await reopenedMiddle.locator('#view[data-route="calendar"] .cal').waitFor();
-    assert.equal(await reopened.getByRole('combobox', { name: '列 3 の画面' }).inputValue(), 'board');
+    assert.equal(await selected(picker(reopened, 3)), 'board');
     near((await reopened.locator('#screen-column-2').boundingBox()).width, draggedThree[1]);
 
     // A direct link still opens its own left view. A deliberate switch to one column persists.

@@ -7,6 +7,7 @@ const COLUMN_BAR = $(".screen-columns-bar");
 const COLUMN_LAYOUT_KEY = "bridge.screenColumns:" + D.root;
 const COLUMN_LAYOUT = loadColumnLayout();
 const COLUMN_WIDTHS = COLUMN_LAYOUT.widths;
+const COLUMN_PICKERS = new WeakMap();
 let receivingColumnData = false;
 let columnDrag = null;
 let columnResizeObserver;
@@ -146,29 +147,54 @@ function columnScreens() {
     const group = link.dataset.route;
     const title = $("span", link)?.textContent?.trim() || group;
     const icon = $("svg", link)?.outerHTML || "";
-    const children = NAV_SUBS[group]?.filter(([name]) => Object.hasOwn(VIEWS, name) && !off.has(name) && subShown(name));
-    if (children?.length) return children.map(([name, label]) => ({
-      route: name, title: children.length === 1 ? title : `${title} · ${tr(label)}`, icon, group, name: title,
-    }));
-    return Object.hasOwn(VIEWS, group) ? [{ route: group, title, icon, group, name: title }] : [];
+    const routes = (NAV_SUBS[group]?.map(([name]) => name) || [group])
+      .filter((name) => Object.hasOwn(VIEWS, name) && !off.has(name) && subShown(name));
+    return routes.length ? [{ group, title, icon, routes }] : [];
   });
 }
 
+const columnScreenFor = (screens, name) => screens.find((screen) => screen.routes.includes(name));
+
+function columnScreenTarget(screen) {
+  const name = navTarget(screen.group);
+  return screen.routes.includes(name) ? name : screen.routes[0];
+}
+
 function syncColumnSelectors() {
-  if (COLUMN_BAR.hidden) return;
+  if (columnCount() < 2) return;
   const screens = columnScreens();
   $$(".screen-column:not([hidden])", COLUMN_GRID).forEach((column) => {
-    const select = $("[data-screen-route]", column);
+    const picker = $("[data-screen-route]", column);
     const frame = $("iframe", column);
     const current = frame?.dataset.route || route();
-    const selected = screens.find((screen) => screen.route === current);
-    const options = selected ? screens : [{ route: current, title: current }, ...screens];
-    const key = JSON.stringify(options);
-    if (select.dataset.options !== key) {
-      select.replaceChildren(...options.map((screen) => new Option(screen.title, screen.route)));
-      select.dataset.options = key;
+    const selected = columnScreenFor(screens, current);
+    const value = selected?.group || current;
+    const items = screens.map(({ group, title, icon }) => ({ value: group, name: title, icon }));
+    if (!selected) items.unshift({ value, name: current });
+    const key = JSON.stringify(items);
+    let state = COLUMN_PICKERS.get(picker);
+    if (!state) {
+      const label = frame ? tr("列 {0} の画面", { 0: Number(frame.dataset.columnIndex) + 1 }) : tr("左の画面");
+      const control = DSUI.pick(picker, {
+        label, value, items, right: !!frame,
+        onChange: (group) => {
+          const screen = columnScreens().find((item) => item.group === group);
+          if (!screen) return;
+          const name = columnScreenTarget(screen);
+          if (frame) {
+            rememberColumnRoute(Number(frame.dataset.columnIndex), name);
+            columnNavigate(frame, name);
+          } else location.hash = "#/" + name;
+        },
+      });
+      state = { control, key };
+      COLUMN_PICKERS.set(picker, state);
+    } else if (state.key !== key || state.control.value !== value) {
+      const focused = picker.contains(document.activeElement);
+      state.control.set(value, items);
+      state.key = key;
+      if (focused) $(".ds-pick-btn", picker).focus({ preventScroll: true });
     }
-    select.value = current;
     if (frame) frame.title = selected?.title || current;
   });
 }
@@ -193,12 +219,13 @@ function columnFrameNavigate(name) {
 }
 
 function columnAdd(index) {
-  const preferred = index === 1 ? ["today", "week", "board"] : ["week", "board", "memo"];
-  const used = new Set([route(), ...$$(".screen-column iframe", COLUMN_GRID).map((frame) => frame.dataset.route)]);
+  const preferred = index === 1 ? ["today", "calendar", "board"] : ["calendar", "board", "memo"];
+  const used = [route(), ...$$(".screen-column iframe", COLUMN_GRID).map((frame) => frame.dataset.route)];
   const screens = columnScreens();
   const saved = COLUMN_LAYOUT.routes[index];
-  const available = screens.map((screen) => screen.route).filter((name) => !used.has(name));
-  const target = screens.some((screen) => screen.route === saved) ? saved : preferred.find((name) => available.includes(name)) || available[0] || route();
+  const available = screens.filter((screen) => !used.some((name) => screen.routes.includes(name)));
+  const next = preferred.map((group) => available.find((screen) => screen.group === group)).find(Boolean) || available[0];
+  const target = columnScreenFor(screens, saved) ? saved : next ? columnScreenTarget(next) : route();
   COLUMN_LAYOUT.routes[index] = target;
   const label = tr("列 {0} の画面", { 0: index + 1 });
   const divider = tr("列 {0} と列 {1} の境目", { 0: index, 1: index + 1 });
@@ -206,7 +233,7 @@ function columnAdd(index) {
     tabindex="0" aria-label="${esc(divider)}" aria-orientation="vertical" aria-controls="screen-column-${index}"
     title="${esc(tr("ドラッグで幅を変える（ダブルクリックで元の幅）"))}"></div>
     <section class="screen-column" id="screen-column-${index + 1}"><header class="screen-column-head">
-    <select data-screen-route aria-label="${esc(label)}"></select></header><iframe data-column-index="${index}" title="${esc(label)}"></iframe></section>`);
+    <div data-screen-route></div></header><iframe data-column-index="${index}" title="${esc(label)}"></iframe></section>`);
   const column = COLUMN_GRID.lastElementChild;
   columnResizeObserver.observe(column);
   columnNavigate($("iframe", column), target);
@@ -224,7 +251,6 @@ async function setScreenColumns(count, { restore = false } = {}) {
   if (open) COLUMN_LAYOUT.routes[0] = route();
   if (open) document.documentElement.dataset.screenColumns = String(count);
   else delete document.documentElement.dataset.screenColumns;
-  COLUMN_BAR.hidden = !open;
   $(".screen-column-main .screen-column-head", COLUMN_GRID).hidden = !open;
   for (let index = $$(".screen-column", COLUMN_GRID).length; index < count; index++) columnAdd(index);
   $$(".screen-column", COLUMN_GRID).slice(1).forEach((column, index) => { column.hidden = index + 1 >= count; });
@@ -247,7 +273,7 @@ async function setScreenColumns(count, { restore = false } = {}) {
 function restoreScreenColumns() {
   if (COLUMN_LAYOUT.count === 1 || columnCount() > 1 || !matchMedia("(min-width: 861px)").matches) return;
   const primary = COLUMN_LAYOUT.routes[0];
-  if ((!location.hash || location.hash === "#/") && columnScreens().some((screen) => screen.route === primary)) {
+  if ((!location.hash || location.hash === "#/") && columnScreenFor(columnScreens(), primary)) {
     history.replaceState(history.state, "", "#/" + primary);
   }
   setScreenColumns(COLUMN_LAYOUT.count, { restore: true });
@@ -309,17 +335,6 @@ if (COLUMN_FRAME) {
   });
   Bridge.on("data", () => {
     if (!receivingColumnData) shareScreenColumnData(window, D);
-  });
-  COLUMN_GRID.addEventListener("focusin", syncColumnSelectors);
-  COLUMN_GRID.addEventListener("change", (event) => {
-    const select = event.target.closest("[data-screen-route]");
-    if (!select || !Object.hasOwn(VIEWS, select.value)) return;
-    const frame = $("iframe", select.closest(".screen-column"));
-    if (frame) {
-      rememberColumnRoute(Number(frame.dataset.columnIndex), select.value);
-      columnNavigate(frame, select.value);
-    } else location.hash = "#/" + select.value;
-    syncColumnSelectors();
   });
   document.addEventListener("click", (event) => {
     const open = event.target.closest?.("[data-screen-columns-open]");

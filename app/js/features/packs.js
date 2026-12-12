@@ -401,9 +401,10 @@ function packManageMenu(p, creator = false) {
     ? `<button type="button" class="pk-action" data-pack-install="${esc(p.id)}">${I.plus}${tr("パックを外しても使う")}</button>` : "";
   const start = creator ? "" : (guide || "").replace(" primary", "");
   const exp = typeof packBundleAction === "function" ? packBundleAction(p) : "";   // ファイルに書き出す（pack-bundle.js）
-  return keep || start || update || fork || detach || share || codeFork || values || exp || uninstall ? `<details class="pk-manage-menu">
+  const propose = creator && typeof packProposeAction === "function" ? packProposeAction(p) : "";   // みんなに公開を申請（pack-propose.js）
+  return keep || start || update || fork || detach || share || codeFork || values || propose || exp || uninstall ? `<details class="pk-manage-menu">
     <summary aria-label="${esc(tr("「{0}」のその他の操作", {0: packDisplayName(p)}))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
-    <div class="pk-manage-options">${keep}${start}${update}${fork}${values}${detach}${share}${codeFork}${exp}${uninstall}</div>
+    <div class="pk-manage-options">${keep}${start}${update}${fork}${values}${detach}${share}${codeFork}${propose}${exp}${uninstall}</div>
   </details>` : "";
 }
 
@@ -457,10 +458,27 @@ function packCreate(official, local) {
   const section = (title, list, lead) => list.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${esc(tr(title))}</h2></div></header>
     <p class="pk-section-lead">${esc(tr(lead))}</p>${rows(list)}</section>` : "";
   const bases = official.filter(p => p.owned && !p.error && (p.kind === "skin" || p.customize || p.forkable));
+  // Own extensions: changes to the core screens made for yourself (workspace extensions/). Switch off here when one misbehaves
+  const exts = (D.pack_extensions || []).map((item) => {
+    const failed = typeof EXT_LOADED !== "undefined" && EXT_LOADED.find((x) => x.id === item.id && x.enabled && x.error)?.error;   // errors seen in this page
+    const menu = `<details class="pk-manage-menu">
+      <summary aria-label="${esc(tr("「{0}」のその他の操作", { 0: item.name || item.id }))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
+      <div class="pk-manage-options"><button type="button" class="pk-action" data-ext-ask="${esc(item.id)}" data-ext-share="1">${I.file}${tr("パックにして人に渡す")}</button></div></details>`;
+    return packCard({ item: failed ? { ...item, error: failed } : item, icon: "extensions", kind: "ext",
+      controls: `<button type="button" class="pk-action" data-ext-ask="${esc(item.id)}">${I.spark}${tr("AI と直す")}</button>${packToggle(item, true)}${menu}` });
+  });
   return make
     + section("自分のパックと派生", mine, "「…」から更新の取り込み・配布候補づくり・元から切り離すができます。名前を押すと版の履歴と派生が見られます。")
+    + (exts.length ? packSection("自分の改造", exts, { lead: "本体の画面に足した、自分だけの改造です。うまく動かないときはスイッチで止めます。" }) : "")
     + section("作り変えられる公式パック", bases, "「…」から、表示や初期値だけ変える「値の派生」か、コードごと作り変える「コード派生」を作れます。");
 }
+
+document.addEventListener("click", (e) => {
+  const ask = e.target.closest?.("[data-ext-ask]"); if (!ask) return;
+  const item = (D.pack_extensions || []).find((x) => x.id === ask.dataset.extAsk); if (!item) return;
+  const text = ask.dataset.extShare ? "自分の改造「{0}」（extensions/{1}）を、人に渡せるパックにしたい。" : "自分の改造「{0}」（extensions/{1}）を直したい。";
+  chatOpenDraft(tr(text, { 0: item.name || item.id, 1: item.id }) + "\n");
+});
 
 document.addEventListener("click", async (e) => {
   const start = e.target.closest?.("[data-pk-create-chat]"); if (!start) return;
