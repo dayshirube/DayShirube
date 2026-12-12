@@ -114,7 +114,7 @@ def bump(new: str) -> str:
 
 def _tracked() -> list[str]:
     # 登録済み＋まだ登録していない新しいファイル（.gitignore で外したものは入れない）
-    r = subprocess.run(["git", "-C", str(APP), "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(APP), "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, encoding="utf-8")
     if r.returncode:
         raise RuntimeError("Git の作業コピーで実行してください（配るファイルを git ls-files で決めます）")
     return sorted({f for f in r.stdout.split("\0") if f and (APP / f).is_file()})
@@ -131,8 +131,8 @@ def build(*, windows_bundle: Path | None = None, preview: bool = False) -> Path:
     if windows_bundle is not None:
         files.update({p.relative_to(windows_bundle).as_posix(): p
                       for p in sorted(windows_bundle.rglob("*")) if p.is_file()})
-    commit = subprocess.run(["git", "-C", str(APP), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    dirty = bool(subprocess.run(["git", "-C", str(APP), "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
+    commit = subprocess.run(["git", "-C", str(APP), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    dirty = bool(subprocess.run(["git", "-C", str(APP), "status", "--porcelain"], capture_output=True, text=True, encoding="utf-8").stdout.strip())
     meta = {"version": v, "built_at": dt.datetime.now().isoformat(timespec="seconds"), "commit": commit + ("+変更あり" if dirty else ""),
             "api_version": _api_version()}
     DIST.mkdir(exist_ok=True)
