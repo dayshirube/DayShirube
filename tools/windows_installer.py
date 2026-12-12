@@ -40,8 +40,10 @@ def _signature(path: Path) -> tuple[str, str]:
     # No double quotes in the script: they do not survive the Windows command line intact.
     script = (f"$s = Get-AuthenticodeSignature -LiteralPath '{literal}'; "
               "Write-Output ([string]$s.Status); Write-Output ([string]$s.SignerCertificate.Subject)")
+    # A PSModulePath inherited from PowerShell 7 stops Windows PowerShell from loading its own Security module.
+    environment = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     result = subprocess.run([*_powershell(), "-NoProfile", "-NonInteractive", "-Command", script],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, env=environment)
     lines = [line.strip() for line in result.stdout.splitlines()]
     if result.returncode or not lines or not lines[0]:
         raise ValueError(f"Could not read the signature of {path.name}: {(result.stderr or result.stdout).strip()[:500]}")
