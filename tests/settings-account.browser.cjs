@@ -85,12 +85,12 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       await support.getByLabel('問い合わせ内容').fill('画面について <test>');
       await support.getByText('補足情報（任意）').click();
       await support.getByRole('button', { name: /種類.*選択してください/ }).click();
-      await support.getByRole('option', { name: '不具合', exact: true }).click();
+      await support.getByRole('option', { name: 'セキュリティ', exact: true }).click();
       await support.getByLabel('件名').fill('画面の確認');
       await support.getByLabel('連絡先メールアドレス').fill('guest@example.org');
       await support.getByRole('button', { name: '送信', exact: true }).click();
       await support.getByRole('log').getByText('画面について <test>', { exact: true }).waitFor();
-      assert.deepEqual(details, [['guest@example.org', 'issue']]);
+      assert.deepEqual(details, [['guest@example.org', 'security']]);
       await support.getByRole('textbox', { name: '返信', exact: true }).fill('追加情報');
       messages.push({ body: '運営からの回答', at, staff: true });
       await page.evaluate(() => supportRefresh());

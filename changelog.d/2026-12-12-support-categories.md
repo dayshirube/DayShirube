@@ -1,0 +1,1 @@
+- Support: the contact form adds the categories "Cancel plan or delete account" and "Security" (needs the matching DayShirube Cloud update)

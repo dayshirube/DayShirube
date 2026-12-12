@@ -111,6 +111,8 @@ const UI_MESSAGES_EN = {
   "使い方": "How to use the app",
   "不具合": "Something isn’t working",
   "契約・支払い": "Plans and billing",
+  "解約・退会": "Cancel plan or delete account",
+  "セキュリティ": "Security",
   "件名": "Subject",
   "連絡先メールアドレス": "Contact email",
   "連絡先は運営だけが確認できます。": "Only the support team can see this address.",

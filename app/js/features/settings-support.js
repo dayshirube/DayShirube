@@ -105,7 +105,7 @@ function settingsSupportAfter(el) {
   const category = el.querySelector('[data-support-picker="category"]');
   if (category) DSUI.pick(category, {
     cap: tr("種類"), value: supportDraft().category,
-    items: [["", "選択してください"], ["usage", "使い方"], ["issue", "不具合"], ["billing", "契約・支払い"], ["other", "その他"]]
+    items: [["", "選択してください"], ["usage", "使い方"], ["issue", "不具合"], ["billing", "契約・支払い"], ["cancel", "解約・退会"], ["security", "セキュリティ"], ["other", "その他"]]
       .map(([value, name]) => ({ value, name: tr(name) })),
     onChange: value => { supportDraft().category = value; },
   });
