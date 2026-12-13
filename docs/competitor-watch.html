@@ -2,8 +2,9 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
 <title>競合ウォッチ ｜ 画面モック</title>
+<link rel="stylesheet" href="../app/ui-parts.css">
 <style>
 :root {
   --page:#f4f4f1; --paper:#fff; --ink:#18202b; --sub:#636970; --line:#e1e2df;
@@ -146,6 +147,105 @@ dialog .btn {padding:7px 10px}
   .brand svg, header .btn svg {display:none}
   thead .company {font-size:12px}
 }
+:root {
+  --accent:var(--blue); --accent-soft:var(--soft); --surface:var(--paper); --surface-2:#fff;
+  --ink-3:var(--sub); --ring:#1e30521c; --shadow-lg:0 12px 32px #14254e26;
+}
+nav {display:flex; gap:3px; background:var(--page); padding:4px; border-radius:12px}
+nav a {display:flex; gap:7px; align-items:center; font-weight:600; color:var(--sub); padding:7px 15px; border-radius:9px; text-decoration:none}
+nav a[aria-current] {color:var(--blue); background:white; box-shadow:0 1px 4px #1722381c}
+nav a:hover {color:var(--blue)}
+#timeline {margin-bottom:28px}
+#timeline h1 + p {margin-top:5px}
+#timeline .title {align-items:end}
+#timeline .btn, #timeline .ds-pick-btn {height:38px; border-radius:10px}
+.stream {display:grid; grid-template-columns: minmax(0,1.65fr) minmax(365px,1fr); gap:26px; align-items:start}
+.feed {padding:0; margin:0; list-style:none}
+.feed li {display:grid; grid-template-columns:68px 28px 1fr; position:relative; padding-bottom:13px}
+.feed time {margin-top:18px; font-size:17px; font-weight:680; text-align:right; padding-right:6px}
+.feed time span {display:block; font-weight:500; font-size:12px; color:var(--sub)}
+.rail {position:relative}
+.rail:before {content:''; position:absolute; top:0; bottom:-13px; width:2px; left:9px; background:#d9dcd9}
+li:first-child .rail:before {top:30px}
+li:last-child .rail:before {bottom:calc(100% - 30px)}
+.rail:after {content:''; position:absolute; top:25px; left:5px; width:10px; height:10px; border-radius:50%; background:var(--dot); box-shadow:0 0 0 4px var(--page)}
+.event {padding:16px 20px; display:grid; grid-template-columns:1fr auto; gap:6px 12px; align-items:center}
+.event:hover {border-color:#94b6e9; box-shadow:0 3px 9px #273c5810}
+.event .go {grid-area:1/2/4; align-self:center}
+.event .company {font-size:13px}
+.event .company svg {width:20px; height:20px}
+.kind {color:#525d6b; background:#eff1f5; font-size:11px; padding:2px 7px; font-weight:550}
+.event strong {font-size:17px}
+.delta {gap:10px; font-size:15px; flex-wrap:wrap}
+.delta svg {color:#8c939b; width:17px}
+.delta .was {color:var(--sub)}
+.delta .tag {font-size:12px; padding:2px 7px}
+.trends {display:grid; gap:16px}
+.trends section {padding:20px 22px}
+.trends h2 {margin-bottom:10px; font-size:17px}
+.trends h2 svg {color:var(--blue); width:21px; height:21px}
+.plot {display:block; width:100%; height:auto; margin:13px 0 9px; stroke:none; font-size:11px; fill:var(--sub)}
+.key {display:flex; justify-content:center; gap:14px; font-weight:600; font-size:12px}
+.key span {display:flex; align-items:center; gap:5px}
+.key i {width:10px; height:10px; border-radius:50%}
+.summary {padding:13px 0; border-top:1px solid var(--line)}
+.summary:last-child {padding-bottom:0}
+.summary p {margin-top:6px; font-size:13px; color:#485463; line-height:1.75}
+.summary .company {font-size:14px}
+.summary .company svg {width:21px; height:21px}
+.jump {color:var(--blue); font-weight:600; font-size:13px; padding:8px 0 0}
+.jump:hover {text-decoration:underline}
+#body .delta {margin:14px 0}
+#body .delta b {font-size:18px}
+#body .source {background:var(--quiet); border-radius:10px; padding:12px; font-size:13px}
+@media(min-width:901px) and (min-height:720px) {
+  .trends {position:sticky; top:16px}
+}
+@media(max-width:900px) {
+  .stream {display:flex; flex-direction:column; align-items:stretch; gap:16px}
+  .trends {order:-1; grid-template-columns:1fr 1fr}
+  .trends section {padding:15px}
+  .plot {max-width:400px; margin:auto}
+  .summary {padding:8px 0}
+}
+@media(max-width:690px) {
+  nav a {font-size:12px; padding:7px 10px}
+  nav svg {display:none}
+  #timeline .title {flex-direction:column; align-items:stretch; gap:12px}
+  #timeline .title>.flex {justify-content:space-between}
+  #timeline .title .btn svg {display:block}
+  .trends {display:contents}
+  .chart {order:-1}
+  .feed li {grid-template-columns:42px 20px 1fr; padding-bottom:10px}
+  .feed time {font-size:13px; padding:0; text-align:center; margin-top:16px}
+  .feed time span {font-size:11px}
+  .rail:before {left:7px; bottom:-10px}
+  .rail:after {left:4px; width:8px; height:8px}
+  .event {padding:13px 11px; gap:7px 2px}
+  .event strong {font-size:14px}
+  .event .go {width:13px}
+  .event .company {flex-wrap:nowrap}
+  .delta {gap:6px; font-size:13px}
+  .delta .tag {font-size:11px; padding:1px 4px}
+  .trends h2 {font-size:15px}
+  .summary .company {justify-content:flex-start}
+  .key {gap:10px; font-size:11px}
+  .event .delta {grid-column:1/-1}
+  .event .go {grid-row:1/3}
+}
+@media(max-width:370px) {
+  nav a {padding:7px 6px}
+  .feed li {grid-template-columns:38px 17px 1fr}
+  .event {padding:12px 8px}
+  .delta {gap:4px; font-size:12px}
+}
+
+@media(max-width:690px) {
+  #companyFilter .ds-pick-menu {left:0; right:auto}
+}
+@media(min-width:691px) {
+  #companyFilter .ds-pick-menu {left:auto; right:0}
+}
 </style>
 <header>
   <div class="wrap flex between">
@@ -155,11 +255,14 @@ dialog .btn {padding:7px 10px}
     </div>
     <div class="flex">
       <span class="muted stamp">最終確認　12月13日 09:00</span>
-      <button class="btn" data-open="changes"><span data-icon="history"></span>変更履歴 <b>2</b></button>
+      <nav aria-label="競合ウォッチの画面">
+        <a href="#comparison"><span data-icon="table"></span>比較表</a>
+        <a href="#timeline"><span data-icon="history"></span>時系列</a>
+      </nav>
     </div>
   </div>
 </header>
-<main class="wrap">
+<main class="wrap" id="comparison">
   <div class="title flex between">
     <h1>業務管理ツールの比較</h1>
     <button class="btn" data-open="sources"><span data-icon="book"></span>出典を確認</button>
@@ -171,18 +274,49 @@ dialog .btn {padding:7px 10px}
         <tbody id="matrix"></tbody>
       </table>
     </div>
-    <p class="note">料金は1人あたりの税込月額。青い差分は12月6日との比較です。</p>
+    <p class="note">料金は1人あたりの税込月額。青い差分は12月6日との比較です。 <button data-open="changes" class="jump">今週の変更履歴</button></p>
     <aside class="card" id="analysis"><h2 class="flex"><span data-icon="spark"></span>AIの見立て</h2></aside>
   </div>
   <h2 class="actions">次の打ち手</h2>
   <div class="cards" id="actions"></div>
 </main>
+<main class="wrap" id="timeline" hidden>
+  <div class="title flex between">
+    <div>
+      <h1>競合の動き</h1>
+      <p class="muted">11月14日〜12月13日 ・  <span id="total" aria-live="polite"></span></p>
+    </div>
+    <div class="flex">
+      <div id="companyFilter"></div>
+      <button class="btn" id="sort" aria-label="確認日の並び順を切り替える"><span data-icon="sort"></span>新しい順</button>
+    </div>
+  </div>
+  <div class="stream">
+    <ol id="feed" class="feed" aria-label="確認日ごとの変更"></ol>
+    <div class="trends">
+      <section class="chart card">
+        <h2 class="flex"><span data-icon="trend"></span>月額料金の推移</h2>
+        <p class="muted">1人あたりの税込料金（円）</p>
+        <div id="prices"></div>
+      </section>
+      <section class="card">
+        <h2 class="flex"><span data-icon="spark"></span>この30日間の見立て</h2>
+        <div id="signals"></div>
+      </section>
+    </div>
+  </div>
+</main>
 <dialog aria-labelledby="heading">
   <div class="flex between"><h2 id="heading"></h2><button class="btn" id="close">閉じる</button></div>
   <div id="body"></div>
 </dialog>
+<script src="../app/pack-ui.js"></script>
 <script>
 const icons = {
+  table:'M3 4h18v16H3ZM3 9h18M9 4v16M3 15h18',
+  arrow:'M3 12h18m-6-6 6 6-6 6',
+  trend:'M3 3v18h18M7 15l4-5 4 3 6-8',
+  sort:'M7 20V4L3 8m14-4v16l4-4',
   history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   spark:'M10 3Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-10ZM19 2v6m-3-3h6',
@@ -217,10 +351,35 @@ const rows = [
   ['share','共有できる人数',['5人まで','3人まで','上限なし'],'プラン比較表'],
   ['link','外部連携',['12サービス','8サービス','24サービス'],'連携サービス一覧']
 ];
-const changes = [
-  {row:1, company:1, date:'12月12日', before:'¥1,480', diff:'−¥300'},
-  {row:2, company:1, date:'12月10日', before:'14日間', diff:'＋16日'}
+// Dates refer to observations, including for changes that happened between checks.
+const historyItems = [
+  {date:'2026-12-12', company:1, row:1, before:1480, after:1180,
+    title:'月額料金を300円値下げ', impact:'自社より200円高かったトリカが、100円安くなりました。料金を比較する人に、自動で予定を組み直せる利点を伝える場面です。'},
+  {date:'2026-12-10', company:1, row:2, before:14, after:30,
+    title:'無料体験を30日間に延長', impact:'自社と同じ14日間から、ひと月の仕事の流れを試せる長さになりました。自社でも体験期間を延ばす価値があるか検証できます。'},
+  {date:'2026-12-04', company:2, row:5, before:18, after:24,
+    title:'外部連携を6件追加', impact:'連携先の数は自社の2倍になりました。数の違いが導入を左右するか、顧客が使うサービスと照合しましょう。'},
+  {date:'2026-11-30', company:1, row:5, before:5, after:8,
+    title:'外部連携を3件追加', impact:'自社の12件との差が7件から4件に縮まりました。連携先が重なるか確認したいところです。'},
+  {date:'2026-11-26', company:2, row:1, before:1780, after:1980,
+    title:'月額料金を200円値上げ', impact:'自社との価格差が1人あたり月500円から700円に広がりました。5人なら月3,500円の差です。'},
+  {date:'2026-11-20', company:1, row:1, before:1680, after:1480,
+    title:'月額料金を200円値下げ', impact:'この時点では自社のほうが月200円安く、価格差が半分になりました。'},
+  {date:'2026-11-16', company:2, row:4, before:20, after:null,
+    title:'チームの共有人数を無制限に', impact:'20人を超えるチームでも同じプランで共有できます。自社は5人までなので、少人数の使い勝手を比較する必要があります。'}
 ];
+const fmt = (r,n) => {
+  if (r===1) return '¥'+n.toLocaleString('ja-JP');
+  if (r===2) return n+'日間';
+  if (r===4) return n===null?'上限なし':n+'人まで';
+  return n+'サービス';
+};
+function difference(c) {
+  if (c.after===null) return '';
+  const diff = c.after-c.before;
+  return (diff<0?'−':'＋')+(c.row===1?'¥':'')+Math.abs(diff)+({1:'',2:'日',5:'件'}[c.row]);
+}
+const changes = historyItems.filter(c=>c.date>'2026-12-06');
 const insights = [
   ['up','優位','予定の組み直しを自動化','急な会議が入ったとき、残りの予定を自動で組み直せるのは自社だけです。',[3]],
   ['down','劣位','トリカが月額で100円安い','値下げに加え、無料体験が自社より16日長く、試しやすさで差がつきました。',[1,2]],
@@ -238,7 +397,7 @@ byId('head').innerHTML = '<th scope="col">比較項目</th>'+companies.map((_,i)
 byId('matrix').innerHTML = rows.map(([sym,label,values],r)=>{
   const cells = values.map((v,i)=>{
     const change = changes.find(c=>c.row===r && c.company===i);
-    const badge = change ? `<button class="change" data-open="changes" aria-label="${label}の変更履歴 ${change.diff}">${change.diff}</button>` : '';
+    const badge = change ? `<button class="change" data-open="changes" aria-label="${label}の変更履歴 ${difference(change)}">${difference(change)}</button>` : '';
     const bar = r===1 ? `<span class="bar"><i style="width:${100*v/Math.max(...values)}%;background:${companies[i][1]}"></i></span>` : '';
     return `<td><span class="${r===1?'fee':''}">${value(r,i)}</span>${badge}${bar}</td>`;
   }).join('');
@@ -276,9 +435,15 @@ function show(title,content) {
 document.addEventListener('click',event=>{
   const key = event.target.closest('[data-open]')?.dataset.open;
   if (!key) return;
-  if (key==='changes') {
+  if (key.startsWith('event')) {
+    const c = historyItems[Number(key.slice(5))];
+    show('変更の詳細', `${brand(c.company)}<h3>${c.title}</h3>${delta(c)}
+      <p class="source">出典　${companies[c.company][0]}の${rows[c.row][3]} ・ ${dateLabel(c.date)}確認</p>
+      <h3>自社への影響</h3><p>${c.impact}</p>${sample}
+      <button class="btn" data-open="row${c.row}">現在の3社を比較する</button>`);
+  } else if (key==='changes') {
     show('変更履歴', '<p>12月6日から13日までに変わった項目</p>'+changes.map(c=>
-      `<section>${brand(c.company)}<h3>${rows[c.row][1]}　${c.before} → ${value(c.row,c.company)}</h3><small>${c.date}確認 ・ ${companies[c.company][0]}の${rows[c.row][3]}</small></section>`
+      `<section>${brand(c.company)}<h3>${rows[c.row][1]}　${fmt(c.row,c.before)} → ${fmt(c.row,c.after)}</h3><small>${dateLabel(c.date)}確認 ・ ${companies[c.company][0]}の${rows[c.row][3]}</small></section>`
     ).join('')+sample);
   } else if (key==='sources') {
     show('出典を確認','<p>比較項目を選ぶと、各社の資料と確認内容が開きます。</p>'+rows.map(([,label,,source],r)=>
@@ -297,5 +462,94 @@ document.addEventListener('click',event=>{
       <h3>判断の目安</h3><p>${goal}</p><button class="btn" data-open="insight${index}">提案の根拠を見る</button>`);
   }
 });
+const shortDate = iso => iso.slice(5).replace('-','/');
+function dateLabel(iso) {
+  const d = new Date(iso+'T00:00:00');
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+const chartStart = '2026-11-14', chartEnd = '2026-12-13';
+let selectedCompany = 0, newestFirst = true;
+function delta(c) {
+  const badge = difference(c);
+  return `<span class="flex delta"><span class="was">${fmt(c.row,c.before)}</span>${icon('arrow')}
+    <b>${fmt(c.row,c.after)}</b>${badge?`<span class="tag mid">${badge}</span>`:''}</span>`;
+}
+function drawPrices(ids) {
+  const x = date => 46 + 294*(Date.parse(date)-Date.parse(chartStart))/(Date.parse(chartEnd)-Date.parse(chartStart));
+  const y = price => 16 + (2000-price)*0.15;
+  const grid = [2000,1800,1600,1400,1200].map(p=>
+    `<path stroke="#e6e8eb" d="M46 ${y(p)}H340"/><text x="37" y="${y(p)+4}" text-anchor="end">${p.toLocaleString('ja-JP')}</text>`).join('');
+  const ticks = [chartStart,'2026-11-21','2026-11-28','2026-12-05',chartEnd].map(date=>
+    `<text x="${x(date)}" y="166" text-anchor="middle">${shortDate(date)}</text>`).join('');
+  const descriptions = [];
+  const lines = ids.map(id=>{
+    const [name,color] = companies[id];
+    const log = historyItems.filter(c=>c.company===id && c.row===1).reverse();
+    const initial = log[0]?.before ?? rows[1][2][id];
+    descriptions.push(name+' '+fmt(1,initial)+log.map(c=>'、'+dateLabel(c.date)+'に'+fmt(1,c.after)).join(''));
+    const steps = log.map(c=>'H'+x(c.date)+'V'+y(c.after)).join('');
+    const dots = log.map(c=>`<circle cx="${x(c.date)}" cy="${y(c.after)}" r="4"/>`).join('');
+    return `<path d="M46 ${y(initial)}${steps}H340" stroke="${color}" stroke-width="2.6" fill="none"/>
+      <g fill="${color}" stroke="white" stroke-width="1.2">${dots}</g>`;
+  }).join('');
+  byId('prices').innerHTML = `<svg viewBox="0 0 360 178" class="plot" role="img" aria-label="${descriptions.join('。')}">${grid}${ticks}${lines}</svg>
+    <div class="key">${ids.map(id=>`<span><i style="background:${companies[id][1]}"></i>${companies[id][0]}</span>`).join('')}</div>`;
+}
+const summaries = [
+  null,
+  '2回の値下げで月額は計500円下がり、12月12日に自社より100円安くなりました。無料体験も16日長くなっています。',
+  '共有の上限を撤廃し、外部連携を6件追加しました。月額が上がっても、大人数での使いやすさを重視する層には魅力がありそうです。'
+];
+function drawFeed() {
+  const ids = selectedCompany ? [selectedCompany] : [1,2];
+  const entries = historyItems.filter(c=>ids.includes(c.company));
+  if (!newestFirst) entries.reverse();
+  byId('total').textContent = entries.length+'件';
+  byId('feed').innerHTML = entries.map(c=>{
+    const day = '日月火水木金土'[new Date(c.date+'T00:00:00').getDay()];
+    const category = {1:'料金',2:'無料体験',4:'共有',5:'外部連携'}[c.row];
+    return `<li><time datetime="${c.date}">${shortDate(c.date)}<span>${day}曜</span></time>
+      <span class="rail" style="--dot:${companies[c.company][1]}"></span>
+      <button class="card event" data-open="event${historyItems.indexOf(c)}">
+        <span class="flex">${brand(c.company)}<span class="tag kind">${category}</span></span>
+        <strong>${c.title}</strong>${delta(c)}${icon('right','go')}
+      </button></li>`;
+  }).join('');
+  drawPrices([0,...ids]);
+  byId('signals').innerHTML = ids.map(id=>`<div class="summary">${brand(id)}<p>${summaries[id]}</p>
+    <button class="jump flex" data-open="insight${id}">比較の根拠を見る ${icon('right')}</button></div>`).join('');
+}
+const options = [{name:'すべての競合',value:0}, ...companies.slice(1).map(([name],i)=>({name,value:i+1}))];
+function chooseCompany(value) {
+  selectedCompany = value;
+  drawFeed();
+}
+const picker = byId('companyFilter');
+if (window.DSUI && Array.from(document.styleSheets).some(s=>s.href?.endsWith('ui-parts.css'))) {
+  DSUI.pick(picker,{items:options, label:'表示する競合',onChange:chooseCompany});
+} else {
+  // A detached HTML preview may lack access to the app's shared components.
+  picker.innerHTML = `<select class="btn" aria-label="表示する競合">${options.map(o=>`<option value="${o.value}">${o.name}</option>`).join('')}</select>`;
+  picker.onchange = e=>chooseCompany(Number(e.target.value));
+}
+byId('sort').onclick = ()=>{
+  newestFirst = !newestFirst;
+  byId('sort').innerHTML = icon('sort')+(newestFirst?'新しい順':'古い順');
+  drawFeed();
+};
+function switchPage() {
+  const timeline = location.hash==='#timeline';
+  byId('comparison').hidden = timeline;
+  byId('timeline').hidden = !timeline;
+  document.querySelectorAll('nav a').forEach(a=>{
+    if (a.hash===(timeline?'#timeline':'#comparison')) a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+  });
+  if (dialog.open) dialog.close();
+  if (timeline) drawFeed();
+  window.scrollTo(0,0);
+}
+addEventListener('hashchange',switchPage);
+switchPage();
 </script>
 </html>
