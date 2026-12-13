@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.10.0（2026-12-13）
+- 本番のゲートウェイでも、直近5分間にHTTP 5xxが5件以上発生すると運営にメールで知らせる監視を追加した。
 - 個人用のクラウド費用評価で、24時間の隔離試験が終わると最後の計測値を残し、撤去状況だけを確認するようにした。
 - 初回設定の最後に任意のスマホ連携を追加。QR コードか8桁の番号で登録すると、PC で登録を確認でき、スマホで「今日」が開きます。
 - Getting started now only records whether to use DayShirube AI and Cloud (phone); a final Subscribe step links the PC, opens checkout once for the matching plan (AI, Cloud or AI + Cloud) and returns to phone registration. The Cloud billing page highlights the plan passed as ?plan=.
