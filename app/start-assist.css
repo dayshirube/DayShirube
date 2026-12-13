@@ -1,0 +1,42 @@
+/* Project review, calendar & reminders, and the first-day proposal. */
+.start-files [data-start-suggest] { margin: 0 0 8px; }
+dialog.ask.start-insight { width: min(530px, 94vw); max-height: 90dvh; overflow: auto; }
+dialog.ask.start-insight form { padding: 20px; gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.start-insight .ask-head { overflow-wrap: anywhere; }
+.start-insight textarea { width: 100%; max-height: 23vh; resize: vertical; }
+.start-insight small, .start-routine small, .start-offer small { color: var(--ink-2); line-height: 1.55; }
+.start-insight [data-insight-fields] { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr)); }
+.start-insight [data-insight-fields] label {
+  display: flex; align-items: center; gap: 10px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+}
+.start-insight [data-insight-fields] label:has(:checked) { background: var(--accent-soft); border-color: var(--accent); }
+.start-insight [data-insight-fields] input { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+.start-insight [data-insight-fields] span { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.start-insight [data-insight-status] { font-weight: 600; font-size: .92em; }
+.start-wizard .start-form .start-routine { grid-column: 1 / -1; }
+.start-routine > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; }
+.start-routine section, .start-offer {
+  display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  font-size: calc(13px * var(--fs, 1)); align-content: start; min-width: 0; overflow-wrap: anywhere;
+}
+.start-routine section .btn { justify-self: start; }
+.start-routine label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.start-routine [data-reminder-options]:not([hidden]) { display: grid; gap: 8px; }
+.start-wizard .start-form .start-routine input[type=number] { width: 5em; padding: 5px; }
+.start-offer { margin: 12px 0; }
+.start-offer header, .start-offer header b { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.start-offer header svg { width: 17px; height: 17px; color: var(--accent); }
+.start-offer ol { list-style: none; padding: 0; margin: 0; }
+.start-offer li { display: flex; gap: 12px; align-items: baseline; padding: 7px 10px; color: var(--ink-2); }
+.start-offer li.work { background: var(--accent-soft); color: var(--ink); border-radius: 9px; font-weight: 600; }
+.start-offer li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.start-offer li.work::before { background: var(--accent); }
+.start-offer time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.start-offer .start-acts { justify-content: flex-end; }
+.start-offer details[open] summary span:first-child, .start-offer details:not([open]) summary span:last-child { display: none; }
+.start-offer li span { min-width: 0; }
+.start-wizard .start-form .start-routine input[type=number] {
+  color: var(--ink); background: var(--surface-2); border: 1px solid var(--ring); border-radius: 8px;
+}

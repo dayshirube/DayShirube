@@ -17,6 +17,9 @@ function remoteQrLoad() {
   });
   return REMOTE_QR_LIB;
 }
+function remotePairUrl(r, code) {
+  return code && r.cloud_connected && r.cloud_url ? `${String(r.cloud_url).replace(/\/+$/, "")}/pair?code=${encodeURIComponent(code)}` : "";
+}
 function remotePairQr(url) {
   if (!window.qrcode) { remoteQrLoad().then(() => render(false), () => {}); return ""; }
   const q = window.qrcode(0, "M"); q.addData(url); q.make();
@@ -52,7 +55,7 @@ function settingsRemote() {
         <button class="btn sm" data-copy-text="${esc(r.cloud_url)}">${tr("コピー")}</button></div>` : ""}`
     : `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("先にこの PC を DayShirube のアカウントにつなぎます")}</small></div><span class="memo-spacer"></span>
         <a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}${I.arrow}</a></div>`;
-  const qrUrl = REMOTE.code && r.cloud_connected && r.cloud_url ? `${String(r.cloud_url).replace(/\/+$/, "")}/pair?code=${encodeURIComponent(REMOTE.code)}` : "";
+  const qrUrl = remotePairUrl(r, REMOTE.code);
   const code = REMOTE.code && r.pair_expires ? `<div class="remote-pair">${qrUrl ? remotePairQr(qrUrl) : ""}<div class="remote-code">${pairCode(REMOTE.code)}
       <small class="sub">${qrUrl ? tr("スマホのカメラで QR コードを読み取ってください。読めないときは {0} を開いて、この数字を入れます（10分・5回まで）", { 0: `<b>${esc(r.cloud_url)}</b>` })
         : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? `<b>${esc(r.cloud_url)}</b> を` : "入口を" })}</small></div></div>` : "";

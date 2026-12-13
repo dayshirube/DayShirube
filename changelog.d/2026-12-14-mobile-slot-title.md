@@ -1,0 +1,1 @@
+- Mobile Today shows just the task ID below a matching time slot title, keeping the full task name when the titles differ.

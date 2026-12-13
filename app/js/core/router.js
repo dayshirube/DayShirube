@@ -90,9 +90,11 @@ function render(animate = true, opts = {}) {
     $("#settingsBtn").setAttribute("aria-current", r === "settings" ? "page" : "false");
     const timeline = r === "today" ? $(".tl-scroll", view) : null;
     const timelineScroll = timeline && { day: timeline.dataset.day, top: timeline.scrollTop };
+    const fromSetup = view.dataset.route === "start" && r === "today";
     view.dataset.route = r;
     const h = html ?? viewHtml(r); LAST_VIEW = { r, html: h };
     chatPaintWithVideo(view, h);
+    if (fromSetup) window.scrollTo({ top: 0, behavior: "instant" });
     if (r === "today") tlScrollInit($(".tl-scroll", view), timelineScroll);
     if (chatVisible()) {
       chatDelegateSync();

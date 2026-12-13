@@ -3,8 +3,8 @@
 
 const START = { data: null, loading: false, language: null, at: 0, error: "",
   saving: false, draft: null, pending: "", saveError: "", meetingOpen: false, focusHeading: false,
-  enter: { page: "", at: 0, dir: 1 }, point: null, celebrate: false };
-const START_PAGES = ["ai", "hours", "projects"];
+  enter: { page: "", at: 0, dir: 1 }, point: null };
+const START_PAGES = ["ai", "hours", "projects", "phone", "buy"];
 const START_SETUP_PAGES = ["welcome", ...START_PAGES];
 const START_ORDER = ["intro", ...START_SETUP_PAGES, "complete", "later"];
 const startMotion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -16,7 +16,8 @@ const startOpened = () => localStorage.getItem(startKey()) === "1";
 const startParams = () => new URLSearchParams(location.hash.split("?")[1]);
 const startParam = () => startParams().get("step");
 const startStep = (id) => START.data?.steps.find((s) => s.id === id);
-const startIsDone = (id) => id === "ai" ? startAiDone() : startStep(id)?.done;
+const startIsDone = (id) => id === "ai" ? startAiDone() : id === "phone" ? !!startPhoneChoice()
+  : id === "buy" ? startBuyDone() : startStep(id)?.done;
 const startNext = () => START_PAGES.find((id) => !startIsDone(id)) || "complete";
 
 async function loadStart(force = false) {
@@ -50,15 +51,21 @@ function startButton(target, label, primary = false, disabled = false) {
   return `<button type="button" class="btn ${primary ? "primary" : ""}" data-start-go="${target}" ${disabled ? "disabled" : ""}>${esc(tr(label))}</button>`;
 }
 
-const START_LABELS = { welcome: "見た目", ai: "AI", hours: "働く時間", projects: "プロジェクト" };
+const START_LABELS = { welcome: "見た目", ai: "AI", hours: "働く時間", projects: "プロジェクト", phone: "スマホ", buy: "申し込み" };
 function startDeferred(id) {
+  if (id === "phone") return startPhoneChoice() === "later";
+  if (id === "buy") return startBuyChoice() === "later";
   const state = startHandoff();
   return id === "hours" ? state.hours_deferred : id === "projects" && state.deferred;
 }
 
+// The subscribe step only appears when DayShirube AI or Cloud was picked.
+const startSetupPages = () => START_SETUP_PAGES.filter((id) => id !== "buy" || startBuyPlan());
+
 function startProgress(page) {
-  const total = START_SETUP_PAGES.length;
-  const current = START_SETUP_PAGES.indexOf(page);
+  const pages = startSetupPages();
+  const total = pages.length;
+  const current = pages.indexOf(page);
   const remaining = START_PAGES.filter((id) => !startIsDone(id)).length + (page === "welcome" && !startOpened() ? 1 : 0);
   const progress = page === "complete" ? total : page === "later" ? total - remaining : Math.max(0, current);
   const label = current >= 0 ? tr("ステップ {current} / {total}", { current: current + 1, total })
@@ -67,7 +74,7 @@ function startProgress(page) {
   // The line runs between the step dots: it reaches the current dot, or the last one when finished.
   const reach = current >= 0 ? current : page === "complete" ? total - 1 : Math.max(0, progress - 1);
   const entering = START.enter.page === page && START.enter.dir > 0;
-  const steps = START_SETUP_PAGES.map((id, i) => {
+  const steps = pages.map((id, i) => {
     const done = page === "complete" || (id === "welcome" ? current !== 0 : startIsDone(id));
     const state = i === current ? "current" : !done ? "todo" : startDeferred(id) ? "deferred" : "done";
     const just = entering && state === "done" && (i === current - 1 || (page === "complete" && i === total - 1));
@@ -78,7 +85,7 @@ function startProgress(page) {
       ? `<button type="button" data-start-jump="${id}" aria-label="${esc(hint)}" title="${esc(hint)}">${inner}</button>`
       : `<span ${state === "current" ? 'aria-current="step"' : ""}>${inner}</span>`}</li>`;
   }).join("");
-  return `<div class="start-progress">
+  return `<div class="start-progress" style="--steps:${total}">
     <div class="start-progress-caption" id="start-progress-caption"><b>${esc(label)}</b>
       ${current >= 0 && remaining ? `<span>${esc(tr("残り {count} ステップ", { count: remaining }))}</span>` : ""}</div>
     <div class="start-progress-track" role="progressbar" aria-labelledby="start-progress-caption"
@@ -144,13 +151,13 @@ function viewStart() {
   if (changingPage && (START.enter.page !== page || Date.now() - START.enter.at > 300)) {
     const from = previousScreen?.dataset.startPage;
     START.enter = { page, at: Date.now(), dir: START_ORDER.indexOf(from) > START_ORDER.indexOf(page) ? -1 : 1 };
-    START.celebrate = page === "complete" && START_PAGES.includes(from);
+    START.enter.celebrate = page === "complete" && START_PAGES.includes(from) && startMotion();
   }
   if (page === "intro") return startIntro();
-  const titles = { welcome: "表示を設定する", complete: "あなたの仕事環境が整いました。", later: "あとから設定" };
+  const titles = { buy: "内容を確認して申し込む", phone: "どこにいても、あなたの秘書と。", welcome: "表示を設定する", complete: "あなたの仕事環境が整いました。", later: "あとから設定" };
   const n = START_PAGES.indexOf(page);
   const previous = n > 0 ? startButton(START_PAGES[n - 1], "戻る") : n === 0 ? startButton("welcome", "戻る") : "";
-  const next = startButton("next", "続ける", true, page === "ai" && !startAgents().length);
+  const next = startButton("next", "続ける", true, page === "ai" && !startAgents().length && !startWish().ai);
   let body = "", actions = "";
   if (page === "welcome") {
     body = `<div class="start-preferences">
@@ -170,8 +177,17 @@ function viewStart() {
     body = `<p>${esc(help)}</p>${startForm(page)}`;
     actions = `${previous}${startButton("defer-" + page, "あとで決める")}<button type="submit" form="start-main-form" class="btn primary">${tr("保存して続ける")}</button>
       ${page === "projects" && s.done ? next : ""}`;
+  } else if (page === "phone") {
+    body = startPhoneBody();
+    actions = previous + startPhoneActions();
+  } else if (page === "buy") {
+    body = startBuyBody();
+    actions = startBuyActions();
   } else if (page === "complete") {
-    body = startSummary() + startDayFlow();
+    body = startSummary() + startFirstDay() + startDayFlow();
+    if (SERVED && !EDIT && !isPlanDraft(D.daily?.[startHandoff().first_day])) {
+      body += `<small class="sub">${tr("タスクや時間割を編集するときは、「今日」の上部にあるペンで編集モードをオンにできます。")}</small>`;
+    }
     actions = `${startButton("later", "あとから設定")}${startButton("today", "今日を開く", true)}${startAiSelection().manual ? "" : startButton("chat", "チャットを開く", false, startSelection().missing)}`;
   } else if (page === "later") {
     body = startOptional();
@@ -179,10 +195,10 @@ function viewStart() {
   } else {
     body = `<p role="status">${tr("確認しています…")}</p>`;
   }
-  const entering = START.enter.page === page ? startSince(START.enter.at, 1600) : -1;
+  const animate = START.enter.page === page && (page !== "complete" || START.enter.celebrate);
+  const entering = animate ? startSince(START.enter.at, 1600) : -1;
   const enter = entering < 0 ? "" : ` start-enter${START.enter.dir < 0 ? " back" : ""}" style="--start-elapsed:${entering}ms`;
-  const hero = page === "complete" ? `<div class="start-done-mark" aria-hidden="true"><svg viewBox="0 0 64 64">
-    <circle cx="32" cy="32" r="27" pathLength="1"/><path d="M20.5 33.5l7.5 7.5 15.5-17" pathLength="1"/></svg></div>` : "";
+  const hero = page === "complete" ? startDoneMark() : "";
   return `<section class="panel start-wizard${enter}" data-start-page="${page}">
     <header>${startProgress(page)}
       ${startButton("today", ["complete", "later"].includes(page) ? "閉じる" : "中断して今日へ")}</header>
@@ -200,12 +216,13 @@ function viewStart() {
 }
 
 function startAfterPaint(name) {
+  startPhoneMount(name);
   if (name !== "start" || !document.querySelector("[data-start-look]")) START.look = null;
   if (name !== "start") return;
   startPreviewPaint();
-  if (START.celebrate && document.querySelector('#view [data-start-page="complete"]')) {
-    START.celebrate = false;
-    setTimeout(startConfetti, 420);
+  if (START.offerRequest && document.querySelector("#view [data-start-offer]")) {
+    if (START.offerRequest === startHandoff().request) startRequestPlan();
+    START.offerRequest = "";
   }
   if (!START.focusHeading) return;
   if (START.focusHeading === "new-page") window.scrollTo(0, 0);
@@ -261,52 +278,27 @@ function startDayFlow() {
     <small>${tr(when)}</small><b>${tr(what)}</b><span class="sub">${tr(why)}</span></li>`).join("")}</ol>`;
 }
 
-// A short burst of confetti from the check mark when setup is finished.
-function startConfetti() {
-  const mark = document.querySelector("#view .start-done-mark");
-  if (!mark || !startMotion()) return;
-  const canvas = document.createElement("canvas");
-  canvas.className = "start-confetti";
-  canvas.setAttribute("aria-hidden", "true");
-  document.body.append(canvas);
-  const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  const box = mark.getBoundingClientRect(), ox = box.left + box.width / 2, oy = box.top + box.height / 2;
-  const colors = [getComputedStyle(mark).color, "#48d2bd", "#ffc857", "#ff7a90", "#8c7bff", "#5fb7ff"];
-  const bits = Array.from({ length: 120 }, (_, i) => {
-    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5, speed = 5 + Math.random() * 10;
-    return { x: ox, y: oy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 2, spin: Math.random() * 6,
-      turn: (Math.random() - 0.5) * 0.3, size: 5 + Math.random() * 5, color: colors[i % colors.length], round: i % 4 === 0 };
-  });
-  const start = performance.now(), life = 2400;
-  let last = start;
-  const frame = (now) => {
-    const k = (now - start) / life, step = Math.min(3, (now - last) / 16.7);
-    last = now;
-    ctx.clearRect(0, 0, w, h);
-    ctx.globalAlpha = Math.max(0, Math.min(1, (1 - k) / 0.35));
-    for (const b of bits) {
-      b.vy += 0.3 * step;
-      b.vx *= 0.985 ** step;
-      b.vy *= 0.985 ** step;
-      b.x += b.vx * step;
-      b.y += b.vy * step;
-      b.spin += b.turn * step;
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(b.spin);
-      ctx.fillStyle = b.color;
-      if (b.round) { ctx.beginPath(); ctx.arc(0, 0, b.size / 2.4, 0, Math.PI * 2); ctx.fill(); }
-      else ctx.fillRect(-b.size / 2, -b.size * 0.3 * Math.abs(Math.cos(b.spin * 1.7)), b.size, b.size * 0.6 * Math.abs(Math.cos(b.spin * 1.7)) + 0.6);
-      ctx.restore();
-    }
-    if (k < 1 && canvas.isConnected) requestAnimationFrame(frame);
-    else canvas.remove();
-  };
-  requestAnimationFrame(frame);
+// Light travels along two fans of curves to the seal. Keep the geometry stable
+// between renders and let the browser resume every animation at --start-elapsed.
+function startDoneMark() {
+  const ribbons = [-1, 1].map((side) => {
+    const strands = Array.from({ length: 9 }, (_, i) => {
+      const y = (i - 4) * side;
+      const d = `M0 ${50 + y * 5} C100 ${50 - side * 69 + y * 6} 153 ${50 + side * 69 - y * 11} 288 50`;
+      return `<path d="${d}" opacity="${i === 4 ? .8 : .22}"/>${i === 4 ? `<path d="${d}" class="start-comet" pathLength="1"/>` : ""}`;
+    }).join("");
+    return `<svg class="start-ribbon" viewBox="0 0 288 100" preserveAspectRatio="none">${strands}</svg>`;
+  }).join("");
+  const sparks = [[12, 43], [19, 75], [24, 23], [30, 58], [36, 34], [39, 78],
+    [60, 22], [64, 68], [71, 43], [77, 76], [82, 32], [88, 58]];
+  return `<div class="start-done-mark" aria-hidden="true">
+    ${ribbons}
+    ${sparks.map(([x, y], i) => `<i style="left:${x}%;top:${y}%;--d:${620 + Math.abs(x - 50) * 11}ms;--size:${[4, 2, 11, 3, 7][i % 5]}px"></i>`).join("")}
+    <span class="start-seal"><svg viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="30" pathLength="1"/>
+      <path d="M18 33l9 9 19-21" pathLength="1"/>
+    </svg></span>
+  </div>`;
 }
 
 // Theme switch in setup: the new look spreads in a circle from the pressed button.
@@ -385,7 +377,8 @@ function startForm(page) {
         ${(v.meetings?.length ? v.meetings : [{}]).map(startMeetingRow).join("")}
         <button class="btn sm" type="button" data-start-row>${tr("会議を足す")}</button>
         <small class="sub">${tr("会議がなければ空のままにできます。")}</small>
-      </details>`;
+      </details>
+      ${startRoutineFields(v)}`;
   } else if (kind === "projects") {
     fields = startProjectFields(v);
   } else {
@@ -403,6 +396,7 @@ function startReadForm(form) {
     if (fd.has(name)) req[name] = fd.get(name);
   }
   if (req.kind === "basics") {
+    startReadRoutine(form, req);
     req.no_lunch = fd.has("no_lunch");
     if (req.no_lunch) req.lunch_start = req.lunch_end = "";
     form.querySelector("[data-lunch]").hidden = req.no_lunch;
@@ -490,7 +484,12 @@ function startGo(target, discard = false) {
   START.saveError = "";
   START.meetingOpen = false;
   if (dest.startsWith("#")) { location.hash = dest; return; }
-  if (dest === "today") { location.hash = "#/today"; return; }
+  if (dest === "today") {
+    state.day = null;
+    state.tlExtra = 0;
+    location.hash = "#/today";
+    return;
+  }
   if (dest === "chat") {
     startOpenChat();
     return;
@@ -564,6 +563,7 @@ async function startSubmit(form, requested = "", override = null) {
   try {
     const j = await api("/api/start", req);
     START.data = j.start;
+    if (req.kind === "projects") START.offerRequest = req.request;
     START.draft = null;
     START.pending = "";
     START.saving = false;

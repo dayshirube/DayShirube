@@ -47,7 +47,7 @@ def _carry_ids(day: dt.date, done: set[str]) -> list[str]:
     return []
 
 
-def plan_draft_build(day: dt.date, now: dt.datetime | None = None) -> dict:
+def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(), preferred=()) -> dict:
     """Compute the draft for a day without writing it."""
     import decide
     import personal_schedule
@@ -64,7 +64,10 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None) -> dict:
     personal_ids = {str(t["id"]) for p in projects if p.get("area") == "personal" for t in p["tasks"] if t.get("id")}
 
     buffer = int(pref.get("buffer_minutes", 0) or 0)
-    meetings, busy = [], []
+    meetings, busy = [], list(reserved)
+    if preferred:
+        priority = {tid: i for i, tid in enumerate(preferred)}
+        ranked.sort(key=lambda row: priority.get(row[2]["id"], len(priority)))
     for m in meetings_for(profile, day):
         s_, e_ = (hm(x) for x in m["time"].split("-"))
         meetings.append((s_, e_, str(m.get("title") or "会議")))
@@ -91,7 +94,7 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None) -> dict:
     overdue = sum(1 for t in every if t.get("status") in ("todo", "doing") and t.get("due_type") != "target"
                   and to_date(t.get("due")) and to_date(t.get("due")) < day)
     from_min = now.hour * 60 + now.minute if day == now.date() else None
-    plan = plan_draft.build(day, ranked=ranked, carry_ids=_carry_ids(day, done), work_spans=work, window_spans=windows,
+    plan = plan_draft.build(day, ranked=ranked, carry_ids=[] if preferred else _carry_ids(day, done), work_spans=work, window_spans=windows,
                             meetings=meetings, lunch=lunch_span if in_work and workday else None,
                             pref=pref, personal_ids=personal_ids, open_parent_ids=open_parents,
                             week_start=day - dt.timedelta(days=day.weekday()), from_min=from_min,

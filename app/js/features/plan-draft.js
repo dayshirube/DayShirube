@@ -13,8 +13,9 @@ function planDraftBand(plan, day) {
   if (!isPlanDraft(plan) || day < TODAY) return "";
   const isToday = same(day, TODAY);
   const fix = SERVED ? `<button class="btn sm" data-day-skill="${isToday ? "morning" : "review"}" title="${isToday ? tr("ワークスペースでチャットを開き、/morning でこの下書きを整える") : tr("ワークスペースでチャットを開き、/review で棚卸をしてこの下書きを整える")}">${planDraftIcon(I.play)}${tr("AI と直す")}</button>` : "";
-  const ok = EDIT ? `<button class="btn sm primary" data-plan-draft-ok="${iso(day)}" title="${tr("この下書きを計画として確定する（あとで時間割を直すこともできます）")}">${planDraftIcon(I.check)}${tr("このままでよい")}</button>` : "";
-  return `<div class="readonly-note reveal plan-draft-band" role="status" style="background:var(--accent-soft);align-items:center">${I.alert}<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><span><b>${tr("ルールで作った下書きです")}</b> ${tr("AI を使わず、期限と優先度から時間割を並べました。")}</span><span style="display:flex;gap:8px;margin-left:auto">${ok}${fix}</span></div></div>`;
+  const enable = SERVED && !EDIT ? `<button type="button" class="btn sm primary" data-mode-toggle>${planDraftIcon(I.edit)}${tr("編集をオンにする")}</button>` : "";
+  const ok = EDIT ? `<button class="btn sm primary" data-plan-draft-ok="${iso(day)}" title="${tr("この下書きを計画として確定する（あとで時間割を直すこともできます）")}">${planDraftIcon(I.check)}${tr("このままでよい")}</button>` : enable;
+  return `<div class="readonly-note reveal plan-draft-band" role="status" style="background:var(--accent-soft);align-items:center">${I.alert}<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><span><b>${tr("ルールで作った下書きです")}</b> ${tr("AI を使わず、期限と優先度から時間割を並べました。")}</span><span style="display:flex;flex-wrap:wrap;gap:8px;margin-left:auto">${ok}${fix}</span></div></div>`;
 }
 
 // Morning: today's plan exists but the morning check is not done yet (and it is before 13:00).

@@ -116,10 +116,13 @@ def _save(f: Path, v) -> None:
 
 
 # ================= 端末とコード =================
-def new_code(ws: Path) -> str:
+def new_code(ws: Path, *, device_id: str = "") -> str:
     code = "".join(secrets.choice("0123456789") for _ in range(8))   # スマホの数字キーで打てるよう数字だけ（10分・5回までなので総当たりは無理）
     with _LOCK:
-        _save(_dir(ws) / "pair.json", {"hash": _h(code), "expires": time.time() + PAIR_TTL, "tries": 0})
+        pending = {"hash": _h(code), "expires": time.time() + PAIR_TTL, "tries": 0}
+        if device_id:
+            pending["device_id"] = device_id
+        _save(_dir(ws) / "pair.json", pending)
     return code
 
 
@@ -137,9 +140,11 @@ def pair(ws: Path, code: str, name: str) -> str:
         p = _load(f, None)
         live = bool(p) and time.time() <= p.get("expires", 0)
         r = _load(rf, None)
+        device_id = None
         if r and hmac.compare_digest(r.get("hash", ""), h):
             pass   # the review code stays valid for the next reviewer's phone
         elif live and hmac.compare_digest(p["hash"], h):
+            device_id = p.get("device_id")
             f.unlink(missing_ok=True)
         else:
             if r:   # wrong guesses also wear out the review code
@@ -157,7 +162,7 @@ def pair(ws: Path, code: str, name: str) -> str:
             raise ValueError("コードが違います")
         token = secrets.token_urlsafe(32)
         devs = _load(_dir(ws) / "devices.json", [])
-        devs.append({"id": secrets.token_hex(4), "name": (name or "スマホ").strip()[:40], "hash": _h(token),
+        devs.append({"id": device_id or secrets.token_hex(4), "name": (name or "スマホ").strip()[:40], "hash": _h(token),
                      "created": dt.datetime.now().isoformat(timespec="seconds"), "last_seen": None})
         _save(_dir(ws) / "devices.json", devs)
     return token
@@ -413,7 +418,7 @@ PAIR_TEXT = {
 # Shown once right after a phone is registered, then moves on to the phone screen (m.html) by itself.
 # No script: a meta refresh moves on, so it also works where scripts are restricted.
 PAIRED_HTML = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="2;url=m.html"><title>{title}</title><style>
+<meta http-equiv="refresh" content="2;url=m.html#paired"><title>{title}</title><style>
 body{font:16px/1.6 system-ui,-apple-system,"Hiragino Sans",sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f1;color:#0b0b0b;text-align:center}
 @media(prefers-color-scheme:dark){body{background:#0d0d0d;color:#f0efec}}
 main{padding:24px;animation:rise .5s ease-out both}h1{font-size:22px;margin:18px 0 4px}p{color:#777;font-size:14px;margin:0 0 20px}
@@ -423,7 +428,7 @@ a{display:inline-block;padding:10px 22px;border-radius:10px;background:#2a78d6;c
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @media(prefers-reduced-motion:reduce){main,.ring,.tick{animation:none}.tick{stroke-dashoffset:0}}
 </style></head><body><main><svg viewBox="0 0 96 96" aria-hidden="true"><circle class="ring" cx="48" cy="48" r="44"/><path class="tick" d="M28 50l13 13 27-28"/></svg>
-<h1>{title}</h1><p>{detail}</p><a href="m.html">{open}</a></main></body></html>"""
+<h1>{title}</h1><p>{detail}</p><a href="m.html#paired">{open}</a></main></body></html>"""
 PAIRED_TEXT = {
     "ja": {"title": "登録できました", "detail": "このスマホから DayShirube を開けます", "open": "開く"},
     "en": {"title": "You're all set", "detail": "This phone can now open DayShirube", "open": "Open"},
@@ -465,6 +470,9 @@ def pair_page(ws: Path, message: str = "", prefill: str = "") -> str:
         **PAIR_TEXT[language], "lang": language, "code": norm_code(prefill),
         "message": f'<p class="err">{escape(message)}</p>' if message else "",
     }
+    if substitutions["code"]:
+        substitutions["instructions"] = ("Check the code on your PC, then tap Register." if language == "en"
+                                         else "PC に表示された番号と同じことを確認し、［登録］を押してください。")
     return re.sub(r"\{([a-z_]+)\}", lambda match: substitutions[match[1]], PAIR_HTML)
 
 
@@ -863,11 +871,14 @@ def run_in_serve(ws: Path, serve_port: int, every: float = 5) -> None:
 
 def status(ws: Path) -> dict:
     """設定の画面（/api/remote）に出す状態。鍵の値は返さない。"""
-    pend = _load(_dir(ws) / "pair.json", None)
+    # Take one snapshot so a successful registration never looks like an expired code.
+    with _LOCK:
+        pend = _load(_dir(ws) / "pair.json", None)
+        devices = _load(_dir(ws) / "devices.json", [])
     return {**_prefs(ws), "running": bool(_BG["httpd"]), "port": _BG["port"], "error": _BG["error"],
             **_cloud_status(ws),
             "pair_expires": pend.get("expires") if pend and time.time() < pend.get("expires", 0) else None,
-            "devices": [{k: d.get(k) for k in ("id", "name", "created", "last_seen", "full")} for d in _load(_dir(ws) / "devices.json", [])]}
+            "devices": [{k: d.get(k) for k in ("id", "name", "created", "last_seen", "full")} for d in devices]}
 
 
 def get_pairing(ws: Path) -> dict | None:
@@ -945,8 +956,20 @@ def action(ws: Path, req: dict) -> dict:
         ensure(ws, int(req.get("serve_port") or 8765))
         return {"remote": status(ws)}
     if req.get("action") == "pair":
+        if req.get("setup"):
+            # Only this registration should trigger the wizard's success state.
+            device_id = secrets.token_hex(8)
+            code = new_code(ws, device_id=device_id)
+            return {"remote": status(ws), "code": code, "device_id": device_id}
         code = new_code(ws)
         return {"remote": status(ws), "code": code}
+    if req.get("action") == "cancel_setup_pair":
+        with _LOCK:
+            path = _dir(ws) / "pair.json"
+            pending = _load(path, None)
+            if pending and pending.get("device_id") and pending["device_id"] == req.get("device_id"):
+                path.unlink(missing_ok=True)
+        return {"remote": status(ws)}
     if req.get("action") == "full":   # 端末に PC の画面も許可する・やめる
         if not set_full(ws, str(req.get("id") or ""), bool(req.get("value"))):
             raise ValueError("その端末はありません")

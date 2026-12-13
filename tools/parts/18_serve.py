@@ -1050,6 +1050,25 @@ def serve(port: int = 8765) -> None:
                     import onboarding_edit
                     kind = req.get("kind") if isinstance(req, dict) else None
                     import settings
+                    if kind in ("project-preview", "project-suggest", "first-day"):
+                        if not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
+                        if kind == "first-day":
+                            proposal = start_first_day(req, ics_feeds)
+                            if proposal.get("saved"):
+                                refresh_outputs()
+                                with _BACKUP_LOCK:
+                                    backup("画面: 初日の時間割を保存")
+                                proposal["data"] = app_payload()
+                            return self._json(200, proposal)
+                        import start_insight
+                        if kind == "project-preview":
+                            return self._json(200, start_insight.preview(work_folder_path(str(req.get("path") or ""))))
+                        return self._json(200, start_insight.suggest(ROOT, req.get("agent"), req.get("excerpt"), load_ui()["language"]))
+                    if kind == "folder-files":
+                        if not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
+                        return self._json(200, {"files": start_folder_files(str(req.get("path") or ""))})
                     if kind == "pull":
                         if not self._term_ok() or not pcsync_on():
                             return self._json(403, {"error": "forbidden"})
@@ -1066,6 +1085,7 @@ def serve(port: int = 8765) -> None:
                                 return self._json(403, {"error": "forbidden"})
                             if kind == "projects":
                                 start_projects(req)
+                                docs_invalidate()
                             elif kind == "defer-hours":
                                 start_save_state(hours_deferred=True)
                             else:

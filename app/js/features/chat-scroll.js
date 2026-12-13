@@ -40,7 +40,7 @@ document.addEventListener("keydown", (e) => { if (!e.target.closest?.("input, te
 document.addEventListener("scroll", (e) => {
   const b = e.target;
   if (!(b instanceof Element) || !b.classList.contains("chat-log")) return;
-  if (!chatPointer && Date.now() - chatUserAt > 600) return;
+  if (!chatPointer && Date.now() - chatUserAt > 600) { chatJitterDiag(b, b.dataset.pane, b.scrollHeight, CHAT_ANCHOR[b.dataset.pane], "S"); return; }   // TEMP diagnostic
   const pane = b.dataset.pane, near = b.scrollHeight - b.scrollTop - b.clientHeight < CHAT_NEAR;
   CHAT_PIN[pane] = near;
   if (near) delete CHAT_ANCHOR[pane]; else chatAnchorSave(b);
@@ -53,6 +53,7 @@ function chatScrollKeep() {
     const a = CHAT_ANCHOR[pane];
     const moved = chatLogH.get(b) !== h || (a && b.children[a.idx] !== a.node);
     chatLogH.set(b, h);
+    if (moved) chatJitterDiag(b, pane, h, a, "K");   // TEMP diagnostic for the image jitter
     if (!moved || chatPointer) continue;
     if (chatPinned(pane)) { b.scrollTop = h; continue; }
     const node = a && b.children[a.idx];
@@ -63,3 +64,25 @@ function chatScrollKeep() {
   requestAnimationFrame(chatScrollKeep);
 }
 requestAnimationFrame(chatScrollKeep);
+
+// TEMP diagnostic: when the log height keeps changing without user input, report which children changed.
+const chatDiag = { at: [], sizes: new WeakMap(), sent: 0, rows: [] };
+function chatJitterDiag(b, pane, h, a, kind) {
+  const now = Date.now();
+  const kids = [...b.children], changed = [];
+  kids.forEach((c, k) => {
+    const r = c.getBoundingClientRect(), v = Math.round(r.height * 100) / 100, p = chatDiag.sizes.get(c);
+    if (p == null) changed.push(`new#${k}:${(c.className || c.tagName).slice(0, 24)}=${v}`);
+    else if (p !== v) changed.push(`#${k}:${(c.className || c.tagName).slice(0, 24)} ${p}->${v}`);
+    chatDiag.sizes.set(c, v);
+  });
+  const imgs = [...b.querySelectorAll("img")].filter((im) => { const v = Math.round(im.getBoundingClientRect().height); const p = im._dh; im._dh = v; return p != null && p !== v; })
+    .map((im) => `img ${im._dh} c=${im.complete}`);
+  chatDiag.at = chatDiag.at.filter((t) => now - t < 3000).concat(now);
+  chatDiag.rows.push(`${kind}${now % 100000} h=${h} ch=${b.clientHeight} cw=${b.clientWidth} top=${Math.round(b.scrollTop * 10) / 10} pin=${chatPinned(pane)} anc=${a ? a.idx + "/" + Math.round(a.off) : "-"} usr=${now - chatUserAt < 600 || chatPointer} ${changed.slice(0, 4).join(",")} ${imgs.slice(0, 3).join(",")}`);
+  chatDiag.rows = chatDiag.rows.slice(-14);
+  if (chatDiag.at.length >= 8 && now - chatDiag.sent > 10000) {
+    chatDiag.sent = now;
+    fetch("/api/zz-chat-scroll-diag?d=" + encodeURIComponent(`dpr=${devicePixelRatio} ua=${/Version\/[\d.]+ Safari|Chrome\/\d+/.exec(navigator.userAgent)?.[0] || "?"} n=${chatDiag.at.length} | ` + chatDiag.rows.join(" || ")), { headers: { "X-Focus": "1" } }).catch(() => {});
+  }
+}

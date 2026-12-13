@@ -90,6 +90,25 @@ class MobilePostTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return server.server_port
 
+    def test_setup_code_only_matches_one_registration(self):
+        ws = Path(self.enterContext(TemporaryDirectory()))
+        first = remote.action(ws, {"action": "pair", "setup": True})
+        second = remote.action(ws, {"action": "pair", "setup": True})
+        remote.action(ws, {"action": "cancel_setup_pair", "device_id": first["device_id"]})
+        remote.pair(ws, second["code"], "New phone")
+        state = remote.status(ws)
+        self.assertIsNone(state["pair_expires"])
+        self.assertEqual([d["id"] for d in state["devices"]], [second["device_id"]])
+        self.assertFalse(state["devices"][0]["full"])
+        pending = remote.action(ws, {"action": "pair", "setup": True})
+        remote.action(ws, {"action": "cancel_setup_pair", "device_id": pending["device_id"]})
+        with self.assertRaises(ValueError):
+            remote.pair(ws, pending["code"], "Canceled")
+        plain = remote.action(ws, {"action": "pair"})
+        remote.action(ws, {"action": "cancel_setup_pair", "device_id": pending["device_id"]})
+        remote.pair(ws, plain["code"], "Settings")
+        self.assertEqual(len(remote.status(ws)["devices"]), 2)
+
     def test_pair_chat_and_attachment(self):
         class PCHandler(BaseHTTPRequestHandler):
             def do_POST(self):
@@ -116,7 +135,7 @@ class MobilePostTest(unittest.TestCase):
         status, response_headers, page = post("/pair", urlencode({"code": remote.new_code(ws), "name": "Test phone"}),
                                              {"Content-Type": "application/x-www-form-urlencoded"})
         self.assertEqual(status, 200)   # the "registered" page, which moves on to the phone screen by itself
-        self.assertIn(b'content="2;url=m.html"', page)
+        self.assertIn(b'content="2;url=m.html#paired"', page)
         headers = {"Cookie": response_headers["Set-Cookie"].split(";", 1)[0], "X-Focus": "1"}
         chat_headers = {**headers, "Content-Type": "application/json"}
         status, _, response = post("/api/chat", json.dumps({"message": "test message"}), chat_headers)

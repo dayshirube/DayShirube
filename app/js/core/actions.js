@@ -72,6 +72,7 @@ function toggleEdit() {
   if (!SERVED) { toast(tr("ファイルを直接開いているので編集できません（python3 tools/tasks.py serve で開く）"), "warn"); return; }
   localStorage.setItem("focus-edit", EDIT ? "off" : "on");
   sessionStorage.setItem("edit-toggled", "1");
+  if (route() === "today") sessionStorage.setItem("edit-view-day", iso(VDAY()));
   location.reload();
 }
 // Edit mode is off: say so and offer to turn it on in place

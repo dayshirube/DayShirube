@@ -21,12 +21,12 @@ const startAgents = () => startAiSelection().agents;
 
 function startAiDone() {
   const selection = startAiSelection();
-  return selection.continued && (selection.manual || selection.agents.length > 0);
+  return selection.continued && (selection.manual || selection.agents.length > 0 || startWish().ai);
 }
 
 function finishStartAi(manual = false) {
   const selection = startAiSelection();
-  if (!manual && !selection.agents.length) return false;
+  if (!manual && !selection.agents.length && !startWish().ai) return false;
   localStorage.setItem(startAgentKey(), JSON.stringify({ ...selection, manual, continued: true }));
   return true;
 }
@@ -87,25 +87,23 @@ function startCliRow(item) {
     ${help ? `<div class="start-agent-help">${help}</div>` : ""}</li>`;
 }
 
+// DayShirube AI is only picked here; linking and the subscription happen in the last step (start-buy.js).
 function startCloudActions(path) {
   const agent = path.agent;
   const { phase, info } = START_AI.connections.get(agent) || {};
+  const row = (body) => `<div class="start-path-go" data-start-ai-row="${esc(agent)}" tabindex="-1">${body}</div>`;
+  if (startAgents().includes(agent)) return row(startAiStatus(agent));
+  if (phase === "checking") return row(`<small class="sub" role="status">${startSpinner()} ${tr("確認中…")}</small>`);
   const notes = {
-    link: "アカウントでこの PC をつなぎ、もう一度確認してください。",
-    plan: "AI の利用枠を確認できていません。申し込み直後は少し待ってから再確認してください。",
     empty: "AI の利用枠を使い切りました。設定の「利用枠」で残りと更新日を確認できます。",
     consent: "無料試用にはデータ送信への同意が必要です。",
   };
-  const notice = phase === "setup" ? notes[info?.reason] || notes.link
-    : phase === "error" ? "接続を確認できませんでした。時間をおいて再試行してください。" : "";
-  const returning = startParams().get("from") === "account";
-  const canCheck = returning || startAgents().includes(agent) || phase;
-  return `<div class="start-path-go" data-start-ai-row="${esc(agent)}" tabindex="-1">
-    ${notice ? `<small class="sub" role="status">${tr(notice)}</small>` : ""}
-    ${phase !== "checking" && phase !== "error" ? startAiStatus(agent) : ""}
-    ${info?.reason === "consent" && info.consent_url ? `<a class="btn sm" href="${esc(info.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>` : ""}
-    ${canCheck ? startAiCheckButton(agent, phase === "checking" ? "確認中…" : "接続を確認する", phase === "checking") : ""}
-    <a class="btn sm" href="#/${esc(path.route)}&start=1">${canCheck ? tr("契約と利用枠を確認") : esc(path.label)}${I.arrow || ""}</a></div>`;
+  const notice = phase === "setup" && notes[info?.reason] ? `<small class="sub" role="status">${tr(notes[info.reason])}</small>
+    ${info.reason === "consent" && info.consent_url ? `<a class="btn sm" href="${esc(info.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>`
+      : `<a class="btn sm" href="#/settings?tab=usage">${tr("利用枠を見る")}${I.arrow || ""}</a>`}
+    ${startAiCheckButton(agent, "接続を確認する")}` : "";
+  return row(notice + startWishToggle("ai", "DayShirube AI を使う",
+    "アカウントの接続と申し込みは、最後にまとめて行います。契約済み・招待の方も選んでください。"));
 }
 
 function startAiPaths(step) {
@@ -133,7 +131,7 @@ function paintStartAi(agent) {
     (updated.querySelector("button:not([disabled])") || updated).focus({ preventScroll: true });
   }
   page.querySelector("[data-start-preference]").outerHTML = startPreference();
-  page.querySelector('[data-start-go="next"]').disabled = !startAgents().length;
+  page.querySelector('[data-start-go="next"]').disabled = !startAgents().length && !startWish().ai;
 }
 
 async function checkStartAgent(agent) {
@@ -225,9 +223,9 @@ function startAiPlans() {
   };
   const message = START_AI.pricing.billing === false ? tr("現在、新規のお申し込みは受け付けていません。")
     : START_AI.pricing.test ? tr("テスト中・請求は発生しません")
-    : tr("有料プランは PC 接続後に選べます。Stripe で申し込むと毎月自動更新されます。");
+    : tr("申し込みは最後にまとめて行います。Stripe で手続きし、毎月自動更新されます。");
   return `<div data-start-plans><ul class="start-plans">${plans.map(row).join("")}</ul>
-    <p class="start-plans-wait sub">${message}</p></div>`;
+    ${message ? `<p class="start-plans-wait sub">${message}</p>` : ""}</div>`;
 }
 
 const startAgentName = (id) => ({ claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", "bridge-ai": "DayShirube AI" })[id] || id;

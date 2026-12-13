@@ -24,17 +24,16 @@ function startProjectFields(v) {
       </div>
       ${g.folders.map((path) => `<div class="start-folder"><label><input type="radio" name="place" value="${esc(path)}" ${path === (v.place || paths[0]) ? "checked" : ""}>
         <span><b>${esc(chatBaseName(path))}</b> ${startRegistered(path) ? tr("登録済み") : ""}<small>${esc(path)}</small></span></label>
-        <button type="button" class="btn sm" data-remove-folder>${tr("外す")}</button></div>`).join("")}
+        <button type="button" class="btn sm" data-remove-folder>${tr("外す")}</button></div>${startFiles(path, g)}`).join("")}
       ${project ? `<b>${tr("登録済み")} · ${esc(project.name)}</b>` : input("name", "プロジェクト名", 40, "text", "例：サイトのリニューアル")}
       <div class="start-task-pair">
         ${input("task", "最初にやること（任意）", 120, "text", "例：トップページの原稿を確認する")}
         ${input("deadline", "タスクの期限（任意）", 10, "date")}
       </div>
-      ${project ? "" : `<details ${g.open || g.goal || g.due || g.member ? "open" : ""}><summary>${tr("目的・目標日・関係者（任意）")}</summary>
-        ${input("goal", "目的（任意）", 200)}${input("due", "プロジェクトの目標日", 10, "date")}${input("member", "関係者の名前", 40)}</details>`}
+      ${project ? "" : `<details ${g.open || g.goal || g.summary || g.due || g.member ? "open" : ""}><summary>${tr("目的・状況・目標日・関係者（任意）")}</summary>
+        ${input("goal", "目的（任意）", 200)}${input("summary", "現在の状況（任意）", 200)}${input("due", "プロジェクトの目標日", 10, "date")}${input("member", "関係者の名前", 40)}</details>`}
     </fieldset>`;
   });
-  const fresh = paths.filter((path) => !startRegistered(path));
   return `${available.length || unlinked.length ? `<label class="ds-field">${tr("登録済みの作業先を使う")}<select data-reuse-folder><option value="">${tr("選んでください")}</option>
     ${unlinked.map((p) => `<option value="${esc(p.id)}" data-existing-project>${esc(p.name)}</option>`).join("")}
     ${available.map((f) => `<option value="${esc(f.path)}">${esc(f.p.name)} · ${esc(f.path)}</option>`).join("")}</select></label>` : ""}
@@ -42,17 +41,12 @@ function startProjectFields(v) {
     ${groups.some((g) => g.folders.length > 1) ? `<small class="sub">${tr("同じプロジェクトの別のフォルダも、AI の作業範囲に含まれることがあります。")}</small>` : ""}
     ${entries.join("")}
     <button type="button" class="btn sm" data-new-group>${I.plus || ""}${tr("別のプロジェクトを作る")}</button>
-    ${fresh.length ? `<fieldset class="start-write"><legend>${tr("新しいフォルダへの書き込み（任意）")}</legend>
-      <label><input type="checkbox" name="sync" ${v.sync ? "checked" : ""}> ${tr("TASKS.md を今後も同期する")}</label>
-      <label><input type="checkbox" name="scaffold" ${v.scaffold ? "checked" : ""}> ${tr("不足するファイルを作る")} · README.md / CHANGELOG.md / CLAUDE.md / AGENTS.md / STATUS.yaml</label>
-    </fieldset>` : ""}
     <div class="start-result" data-project-summary aria-live="polite">${startProjectSummary({ ...v, groups })}</div>`;
 }
 
 function startProjectSummary(v) {
   const tasks = v.groups.filter((g) => g.task?.trim());
   const count = v.groups.flatMap((g) => g.folders).filter((path) => !startRegistered(path)).length;
-  const writes = [v.sync && "TASKS.md", v.scaffold && tr("不足するファイルを作る")].filter(Boolean);
   if (!count && !tasks.length && !v.groups.some((g) => g.project || g.name?.trim())) {
     return `<span>${tr("プロジェクト名だけで保存できます。最初のタスクを入れると「今日」に表示されます。")}</span>`;
   }
@@ -61,10 +55,14 @@ function startProjectSummary(v) {
     ${tasks.map((g) => `<div class="start-preview-task"><span>${esc(title(g))}</span><b>${esc(g.task)}</b><time>${esc(g.deadline || "")}</time></div>`).join("")}
     ${v.place ? `<small>${tr("最初の作業先")} · ${esc(v.place)}</small>` : ""}
     <span>${tr("新規登録　プロジェクト {p} 件・フォルダ {f} 件・タスク {t} 件", { p: v.groups.filter((g) => !g.project && g.name?.trim()).length, f: count, t: tasks.length })}</span>
-    <small>${count && writes.length ? tr("新規フォルダ {n} 件に反映", { n: count }) + " · " + writes.join(" / ") : tr("DayShirube 内にだけ保存。新規フォルダには書き込みません。")}</small>`;
+    <small>${startFileSummary(v.groups)}</small>`;
 }
 
 function startReadProjects(form) {
+  for (const b of form.querySelectorAll("[data-select-files]")) {
+    const unchecked = b.closest("[data-start-files]").querySelector('[data-state="missing"] input:not(:checked)');
+    b.textContent = tr(unchecked ? "不足分を選択" : "資料の選択を解除");
+  }
   const fd = new FormData(form);
   for (const row of form.querySelectorAll("[data-start-group]")) {
     const task = row.querySelector("[name=task]");
@@ -72,27 +70,34 @@ function startReadProjects(form) {
     task.setCustomValidity(task.required && !task.value.trim() ? tr("期限を設定するタスクを入力してください") : "");
   }
   const groups = [...form.querySelectorAll("[data-start-group]")].map((row) => ({
-    ...Object.fromEntries([...row.querySelectorAll("input:not([type=radio])")].map((el) => [el.name, el.value])),
+    ...startFilesRead(row),
+    ...Object.fromEntries([...row.querySelectorAll("input[name]:not([type=radio])")].map((el) => [el.name, el.value])),
     folders: [...row.querySelectorAll("[name=place]")].map((el) => el.value),
     project: row.dataset.startProject, open: !!row.querySelector("details[open]"),
   }));
-  return { kind: "projects", groups, place: fd.get("place") || "", sync: fd.has("sync"), scaffold: fd.has("scaffold"),
+  return { kind: "projects", groups, place: fd.get("place") || "",
     request: form.dataset.request ||= aiRequestId() };
 }
 
 function startChangeGroups(form, change) {
   const v = startReadProjects(form);
-  const before = v.groups.flatMap((g) => g.folders);
   change(v.groups);
   const paths = v.groups.flatMap((g) => g.folders);
   if (!paths.includes(v.place)) v.place = paths[0] || "";
-  if (paths.some((path) => !before.includes(path))) v.sync = v.scaffold = false;
   START.draft = v;
   START.saveError = "";
   render(false);
 }
 
-function startIncludeFolder(form, index, path) {
+async function startIncludeFolder(form, index, path) {
+  let files;
+  try {
+    ({ files } = await api("/api/start", { kind: "folder-files", path }));
+  } catch (err) {
+    toast(tr("資料を確認できませんでした: {error}", { error: err.message }), "err");
+    return;
+  }
+  if (!form.isConnected || START.saving) return;
   startChangeGroups(form, (groups) => {
     if (groups.some((g) => g.folders.includes(path))) return;
     const match = startRegistered(path);
@@ -100,13 +105,15 @@ function startIncludeFolder(form, index, path) {
     if (match) {
       const found = groups.find((g) => g.project === match.pid);
       if (found) group = found;
-      else if (group.project || group.folders.length || group.name || group.task || group.goal || group.member || group.due || group.deadline) {
+      else if (group.project || group.folders.length || group.name || group.task || group.goal || group.summary || group.member || group.due || group.deadline) {
         group = startEmptyGroup();
         groups.push(group);
       }
       group.project = match.pid;
     }
     group.folders.push(path);
+    (group.inventory ||= {})[path] = files;
+    (group.entries ||= {})[path] = [];
     if (!group.project && !group.name) group.name = chatBaseName(path).slice(0, 40);
   });
 }
@@ -115,10 +122,11 @@ document.addEventListener("change", (e) => {
   if (!e.target.matches("[data-reuse-folder]") || !e.target.value) return;
   if (!e.target.selectedOptions[0].hasAttribute("data-existing-project")) {
     startIncludeFolder(e.target.form, 0, e.target.value);
+    e.target.value = "";
     return;
   }
   startChangeGroups(e.target.form, (groups) => {
-    const empty = groups.find((g) => !g.project && !g.folders.length && !g.name && !g.task && !g.goal && !g.member && !g.due && !g.deadline);
+    const empty = groups.find((g) => !g.project && !g.folders.length && !g.name && !g.task && !g.goal && !g.summary && !g.member && !g.due && !g.deadline);
     if (empty) empty.project = e.target.value;
     else groups.push({ project: e.target.value, folders: [] });
   });
@@ -148,7 +156,7 @@ document.addEventListener("click", async (e) => {
       if (existing) {
         existing.focus();
         toast(tr("このフォルダは選択済みです。"));
-      } else startIncludeFolder(form, index, res.path);
+      } else await startIncludeFolder(form, index, res.path);
     }
   } catch (err) { toast(tr("選ぶ画面を開けませんでした: {error}", { error: err.message }), "err"); }
   finally { b.disabled = false; }
@@ -183,11 +191,13 @@ function startSummary() {
   const selection = startAiSelection();
   const values = {
     welcome: [skin ? (skin.official ? tr(skin.name) : skin.name) : tr("標準"), brightness && tr(brightness[1]), color && tr(color[1])].filter(Boolean).join(" · "),
-    ai: selection.manual ? tr("AI なし") : startAgentName(selection.agents[0]),
+    ai: selection.manual ? tr("AI なし") : selection.agents[0] ? startAgentName(selection.agents[0]) : startWish().ai ? "DayShirube AI" : "",
     hours: day && [v.work_start + " – " + v.work_end, startDayParts(day).sum, focus && tr(focus)].filter(Boolean).join(" · "),
     projects: project?.name || startStep("projects").detail,
+    phone: tr(startPhoneChoice() === "wish" ? "申し込み後に登録" : "登録済み"),
+    buy: !startBuyPlan() ? tr("なし") : startBuyChoice() === "invite" ? tr("招待") : tr("申し込み済み"),
   };
-  const review = START_SETUP_PAGES.map((id) => {
+  const review = startSetupPages().map((id) => {
     const later = startDeferred(id);
     return `<button type="button" data-start-go="${id}" class="start-review-item">
       <small>${tr(START_LABELS[id])}</small>
@@ -203,6 +213,7 @@ function startSummary() {
       const detail = [label, folders].filter(Boolean).join(" · ");
       return detail || task ? `<span>${esc(detail || tr("最初にやること"))}${task ? `<b>${esc(x.task)}　${esc(task.title)}</b>` : ""}</span>` : "";
     }).join("")}
+    ${items.map(startDocLinks).join("")}
     ${missing ? `<strong>${tr("作業先が見つかりません。プロジェクトから選び直してください。")}</strong>`
       : place || !selection.manual ? `<small>${tr("最初の作業先")} · ${esc(place || tr("ワークスペース"))}</small>` : ""}
     ${selection.manual ? "" : `<small>${tr("下書きは自分で送信するまで AI に届きません。")}</small>`}

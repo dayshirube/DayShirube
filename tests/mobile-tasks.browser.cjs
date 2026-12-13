@@ -16,10 +16,16 @@ const launchChromium = require('./browser-launch.cjs');
     page.on('pageerror', error => errors.push(error.message));
     const dated = { id: 'TEST-1', title: '期限付きタスク', status: 'todo', due: '2026-11-30' };
     const undated = { id: 'TEST-2', title: '期限なしタスク', status: 'todo' };
+    const daily = { '2026-11-30': { blocks: [
+      { start: '11:00', end: '11:30', title: 'Other work', task: dated.id },
+      { start: '12:00', end: '13:00', title: '🎯 ' + dated.title, task: dated.id },
+      { start: '13:00', end: '14:00', title: undated.title, task: undated.id },
+      { start: '14:00', end: '15:00', title: 'Review', action: 'Read notes' },
+    ] } };
     let language = 'ja';
     await page.route('**/api/data', route => route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ data: { ui: { language }, projects: [{ name: '動作確認', tasks: [dated, undated] }] } }),
+      body: JSON.stringify({ data: { ui: { language }, daily, projects: [{ name: '動作確認', tasks: [dated, undated] }] } }),
     }));
 
     await page.goto(`${origin}/m.html`);
@@ -28,6 +34,9 @@ const launchChromium = require('./browser-launch.cjs');
     const due = datedRow.locator('.badge.today');
     assert.doesNotMatch(await page.locator('#m-view').innerText(), /この画面を描けませんでした/);
     assert.equal(await due.textContent(), '今日まで 11/30（月）');
+    assert.equal(await page.locator('.m-now-sub').textContent(), dated.id);
+    assert.deepEqual(await page.locator('.m-tl .m-block-sub').allTextContents(),
+      [dated.id + ' ' + dated.title, dated.id, undated.id, 'Read notes']);
     await page.getByRole('tab', { name: 'タスク' }).click();
     assert.equal(await datedRow.count(), 1);
     assert.equal(await undatedRow.count(), 1);

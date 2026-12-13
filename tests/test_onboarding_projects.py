@@ -81,6 +81,81 @@ class StartProjects(unittest.TestCase):
             self.assertTrue((path / "AGENTS.md").exists())
             self.assertFalse((path / "TASKS.md").exists())
 
+    def test_per_folder_entries_and_preview(self):
+        (self.a / "README.md").write_text("# Keep this")
+        (self.b / "TASKS.md").write_text("# Personal")
+        states = tasks.start_folder_files(str(self.a))
+        self.assertEqual(set(states), tasks.ENTRY_FILES)
+        self.assertEqual(states["README.md"], "existing")
+        self.assertEqual(states["TASKS.md"], "sync")
+        self.assertEqual(tasks.start_folder_files(str(self.b))["TASKS.md"], "protected")
+        self.assertEqual(len(list(self.a.iterdir())), 1)
+        self.assertFalse(tasks.work_folders())
+        self.group["entries"] = {str(self.a): ["STATUS.yaml", "TASKS.md"], str(self.b): ["README.md"]}
+        self.group["task"] = "Review: #2"
+        tasks.start_projects(self.req)
+        tasks.sync(dt.date.today())
+        self.assertEqual((self.a / "README.md").read_text(), "# Keep this")
+        self.assertIn("Review: #2", (self.a / "TASKS.md").read_text())
+        status = tasks.yaml.safe_load((self.a / "STATUS.yaml").read_text())
+        self.assertEqual((status["summary"], status["next"]), ("Publish", "Review: #2"))
+        self.assertEqual(set(status), set(tasks.STATUS_KEYS))
+        self.assertIn("Publish", (self.b / "README.md").read_text())
+        self.assertEqual((self.b / "TASKS.md").read_text(), "# Personal")
+        self.assertEqual({f.name for f in self.b.iterdir()}, {"README.md", "TASKS.md"})
+        self.assertEqual(tasks.start_folder_files(str(self.a))["TASKS.md"], "syncing")
+
+    def test_late_files_are_not_overwritten(self):
+        self.assertEqual(tasks.start_folder_files(str(self.a))["README.md"], "missing")
+        (self.a / "README.md").write_text("# Written later")
+        (self.a / "TASKS.md").write_text("Handwritten")
+        self.group["entries"] = {str(self.a): ["README.md", "TASKS.md"]}
+        with self.assertRaisesRegex(ValueError, "TASKS.md"):
+            tasks.start_projects(self.req)
+        self.assertFalse(tasks.work_folders())
+        self.group["entries"][str(self.a)].remove("TASKS.md")
+        tasks.start_projects(self.req)
+        tasks.sync(dt.date.today())
+        self.assertEqual((self.a / "README.md").read_text(), "# Written later")
+        self.assertEqual((self.a / "TASKS.md").read_text(), "Handwritten")
+
+    def test_broken_link_is_not_a_creation_target(self):
+        target = self.root / "outside"
+        try:
+            (self.a / "CLAUDE.md").symlink_to(target)
+        except OSError:
+            self.skipTest("Symlinks are unavailable")
+        self.assertEqual(tasks.start_folder_files(str(self.a))["CLAUDE.md"], "blocked")
+        self.group["entries"] = {str(self.a): ["CLAUDE.md"]}
+        tasks.start_projects(self.req)
+        self.assertFalse(target.exists())
+        self.assertTrue((self.a / "CLAUDE.md").is_symlink())
+
+    def test_invalid_entries_rejected_before_saving(self):
+        for entries in [{str(self.a): ["../oops"]}, {str(self.root): ["README.md"]}, {str(self.b): "README.md"}]:
+            self.group["entries"] = entries
+            with self.assertRaises(ValueError):
+                tasks.start_projects(self.req)
+            self.assertFalse(tasks.work_folders())
+
+    def test_registered_folder_opt_in_rolls_back_and_preserves_comments(self):
+        tasks.start_projects(self.req)
+        path = self.data / "folders.yaml"
+        before = path.read_text() + "# Keep this comment\n"
+        path.write_text(before)
+        group = dict(project="p1", folders=[str(self.a)], entries={str(self.a): ["AGENTS.md", "TASKS.md"]})
+        req = dict(request="request-2", groups=[group], place=str(self.a))
+        with patch.object(tasks, "start_save_state", side_effect=OSError("full")):
+            with self.assertRaisesRegex(ValueError, "full"):
+                tasks.start_projects(req)
+        self.assertEqual(path.read_text(), before)
+        self.assertFalse(list(self.a.iterdir()))
+        tasks.start_projects(req)
+        tasks.sync(dt.date.today())
+        self.assertEqual(path.read_text(), before.replace("sync_tasks: false", "sync_tasks: true", 1))
+        self.assertTrue((self.a / "TASKS.md").is_file())
+        self.assertFalse(list(self.b.iterdir()))
+
     def test_failure_rolls_back_and_can_retry(self):
         self.req["scaffold"] = True
         with patch.object(tasks, "start_save_state", side_effect=OSError("full")):

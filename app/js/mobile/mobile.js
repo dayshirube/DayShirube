@@ -38,6 +38,11 @@ const IC = {
 };
 const mins = uiMinutes;
 const STATUS = { todo: "未着手", doing: "進行中", waiting: "待ち" };   // 終わっていない状態（task.js の ST_ALL は完了も含む）
+// Return to Today once after registration, even if this browser last opened Chat.
+if (location.hash === "#paired") {
+  localStorage.setItem("m-tab", "today");
+  history.replaceState(null, "", location.pathname + location.search);
+}
 const M = {
   tab: localStorage.getItem("m-tab") || "today",
   filter: "open", memos: mcache.get("memos"), memosAt: 0, memoText: localStorage.getItem("m-memo-draft") || "", memoTitle: localStorage.getItem("m-memo-title-draft") || "", memoList: false, memoCtx: null, saving: false,
@@ -115,7 +120,7 @@ const DAY_SKILL = {
   review: { text: "お疲れさま。棚卸をお願いします（/review）。今日の予定と実績を突き合わせて、翌営業日の計画を作ってください。", title: "棚卸" },
 };
 const FOLD = 5;
-const plain = (t) => String(t || "").replace(/^(🎯|🗓|💬|📝)\s*/u, "");   // 青いカードでは頭の絵文字を外す
+const plain = (t) => String(t || "").trim().replace(/^(🎯|🗓|💬|📝)\uFE0F?\s*/u, "");
 function viewToday() {
   const now = new Date(), today = iso(now), day = D?.daily?.[today], cur = now.getHours() * 60 + now.getMinutes();
   const hour = now.getHours(), greet = hour < 5 ? tr("遅くまでお疲れさまです") : hour < 11 ? tr("おはようございます") : hour < 17 ? tr("こんにちは") : tr("お疲れさまです");
@@ -124,7 +129,12 @@ function viewToday() {
     .sort((a, b) => a.s - b.s);
   const goals = (day?.goals || []).filter(Boolean);
   const nowB = blocks.find((b) => b.s <= cur && cur < b.e), next = blocks.find((b) => b.s > cur);
-  const sub = (b) => b.t ? `${esc(b.t.id)} ${esc(b.t.title)}` : b.action ? esc(b.action) : "";
+  const sub = (b) => {
+    if (!b.t) return b.action ? esc(b.action) : "";
+    const title = String(b.t.title || "").trim();
+    if (!title || b.title === title || plain(b.title) === title) return esc(b.t.id);
+    return `${esc(b.t.id)} ${esc(title)}`;
+  };
   // 青いカードの札: 在宅/出社・会議の数・作業できる時間（休日は「休日」だけ）
   const mts = meetingsFor(now), work = isWorkDay(now), free = freeMinutes(now, mts);
   const office = (prof().office_days || []).includes(WK[now.getDay()]);

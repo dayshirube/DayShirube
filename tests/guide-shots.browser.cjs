@@ -170,6 +170,12 @@ async function run() {
     await page.route((u) => u.pathname === "/api/start" && !u.search, async (r) => { const res = await r.fetch(); const j = await res.json();
       await r.fulfill({ response: res, json: { ...j,
         first_steps: j.first_steps.map((x, i) => ({ ...x, done: i < 2 })) } }); });   // 見本は全部済んでいるので、途中の状態にする
+    // Show the opt-in screen with a linked PC and no live registration code.
+    await page.route("**/api/remote", r => r.fulfill({ json: { cloud_ready: true, devices: [] } }));
+    await shot("start-phone", "#/start?step=phone", '[data-phone-stage="wish"]', null, ".start-wizard");
+    await page.click("[data-start-phone=later]");
+    await page.waitForSelector('[data-start-page="complete"]');
+    await page.unroute("**/api/remote");
     await page.goto(origin + "/#/start?step=complete");
     await page.reload();   // ハッシュだけの移動では、前に読んだ「はじめに」の状態が残る
     await shot("start-complete", "#/start?step=complete", '[data-start-page="complete"]', () => page.evaluate(() => document.activeElement?.blur()), ".start-wizard");

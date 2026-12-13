@@ -1,0 +1,40 @@
+/* Getting started: wish toggles (AI and phone steps) and the last step (start-buy.js) */
+.start-wish {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; box-sizing: border-box; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--ink); text-align: start; cursor: pointer; transition: border-color .2s, background .2s;
+}
+.start-wish:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.start-wish.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.start-wish-box {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 7px;
+  border: 1.5px solid color-mix(in srgb, var(--ink-3) 70%, transparent); color: transparent; transition: background .2s, border-color .2s, color .2s;
+}
+.start-wish-box svg { width: 14px; height: 14px; stroke-width: 3; }
+.start-wish.on .start-wish-box { border-color: var(--accent); background: var(--accent); color: #fff; }
+.start-wish-text { display: grid; gap: 2px; min-width: 0; }
+.start-wish-text small { font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); line-height: 1.5; word-break: auto-phrase; }
+.start-path-go > .start-wish { flex-basis: 100%; }
+.start-phone .start-wish { max-width: 440px; }
+
+.start-buy { display: grid; gap: 16px; }
+.start-buy-sum {
+  display: grid; gap: 10px; padding: 16px 18px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.start-buy-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.start-buy-items li { display: flex; align-items: center; gap: 12px; }
+.start-buy-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.start-buy-ic svg { width: 18px; height: 18px; }
+.start-buy-total { display: flex; align-items: baseline; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.start-buy-total > span { color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.start-buy-total > b:first-of-type { flex: 1; }
+.start-buy-sum .badge { justify-self: start; }
+.start-buy-step { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.start-buy-step > p { margin: 0; text-wrap: balance; word-break: auto-phrase; }
+.start-buy-lead { color: var(--ink-2); }
+.start-buy-lead .motion-spinner { vertical-align: -2px; margin-inline-end: 4px; }
+.start-buy-done { display: grid; justify-items: center; gap: 8px; }
+.start-buy-done p { margin: 0; color: var(--ink-2); }

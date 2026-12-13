@@ -1,6 +1,7 @@
 # データ構成
 
 > 最終更新: 2026-12-14
+> 変更履歴: 2026-12-14 初回のスマホ登録時の端末 ID と保留の保存先を追記
 > 変更履歴: 2026-12-14 差し色を背景とカードに使う設定を追記
 > 変更履歴: 2026-12-13 サイドバーのタブグループ設定（nav_folders）を追記
 > 変更履歴: 2026-12-12 会議メモから既存タスクに記録する条件を明記
@@ -79,8 +80,9 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/pack-store/travel-planner/group-album-<旅行UUID>/<写真UUID>.json` | 旅ごとのアルバム。縮小JPEG・サムネイル・撮影日と時刻・結びつけた旅程の予定（`item`）・場所・ひとことを1枚ずつ版付きで保存。旅行一覧では必要なカードの枚数とサムネイルを取得する |
 | `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。改善案はこの PC の `.bridge/skill_proposals/` に置く |
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
-| `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。配下にタスク |
-| `.bridge/start.json` | この PC で保留した項目、直近の登録リクエスト ID、プロジェクト・タスク ID、フォルダと最初の作業先、登録日。ワークスペースの同期対象外。 |
+| `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。初回設定で入力した現在の状況は新規プロジェクトの `notes` に保存。配下にタスク |
+| `.bridge/remote/pair.json` | 一時的なスマホ登録番号のハッシュ、有効期限、試行回数。初回設定から発行したときは照合用の `device_id` も持ち、登録時に `devices.json` の端末 ID に使う。PC ブラウザはワークスペースごとの `focus-start-phone:` に登録・保留・申し込み待ちの選択だけを記憶する。はじめにで選んだ DayShirube AI・Cloud は `focus-start-wish:`、申し込みの結果（済み・招待・あとで）は `focus-start-buy:` に記憶する。 |
+| `.bridge/start.json` | この PC で保留した項目、直近の登録リクエスト ID、プロジェクト・タスク ID、フォルダと最初の作業先、登録日、初日の時間割を保存した日付（`first_day`）。資料の抜粋は保存しない。ワークスペースの同期対象外。 |
 | `data/folders.yaml` | 作業フォルダと資料庫の登録。`sync_tasks: false` は自動・手動とも TASKS.md の書き出し対象外。省略時は従来どおり同期。資料庫は `role: 資料` で、大枠は任意。別の名前で管理する資料の分類は `within: docs` などで所属する共通フォルダを指定する。`exclude: [名前]` で一覧から外し、`allow: [名前]` で固定パスを配置の確認から外せる。`read_only: [相対パス]` で登録先の一部を資料ビューアから編集できないようにする |
 | `data/bookmarks.yaml` | 右パネルの Web のブックマーク（`bookmarks:` に url・title・added）。☆ で追加し、AI も編集できる。無ければ最初の追加で作る |
 | `data/launcher.yaml` | ランチャーの登録（Web サイトは Chrome、アプリは Windows のスタートメニューの ID で起動。Mac は名前の合う .app）。`sets` でまとめて開くセットを作れる。登録した項目だけが起動できる |

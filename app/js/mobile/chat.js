@@ -157,7 +157,7 @@ function paintLog() {
   b._items = xs;
 }
 const statusHtml = () => { const r = M.run; if (!r) return "";
-  return `<i class="m-spin" aria-hidden="true"></i><b class="chat-shimmer">${esc((PHASE[r.phase] || PHASE.think)(r))}</b>${r.phase === "tool" && r.ptext ? `<span>${esc(r.ptext)}</span>` : ""}<small>${elapsed(Date.now() - r.started)}</small>
+  return `<i class="m-spin" aria-hidden="true"></i><b class="chat-shimmer">${esc((PHASE[r.phase] || PHASE.think)(r))}</b><small>${elapsed(Date.now() - r.started)}</small>
     <button class="m-stop" data-chat-stop aria-label="${tr("返事を止める")}">${IC_STOP}${tr("止める")}</button>`; };
 function paintStatus() {
   const b = $("#m-chat-status"); if (!b) return; const h = statusHtml(); if (b._h === h) return;
@@ -368,7 +368,7 @@ async function poll() {
     if (M.run !== r) return;   // 別の会話に移った
     for (const e of j.events || []) {
       changed = true;
-      if (e.k === "phase") { r.phase = e.s; r.pname = e.name || ""; r.ptext = ""; }
+      if (e.k === "phase") { r.phase = e.s; r.pname = e.name || ""; }
       else if (e.k === "init") { if (e.session && !M.chat.sid) { M.chat.sid = e.session; saveChat(); } if (r.phase === "start") r.phase = "think"; }
       else if (e.k === "handoff" && mobileQuotaSource(e.reason)) {
         const last = M.msgs.at(-1);
@@ -389,7 +389,7 @@ async function poll() {
       }
       else if (e.k === "tool") {
         if (e.sub) continue;   // サブエージェントの中のツール
-        r.phase = "tool"; r.pname = e.name; r.ptext = String(e.text || "").slice(0, 80);
+        r.phase = "tool"; r.pname = e.name;
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop(); else if (m) m.live = false;
         M.msgs.push({ role: "tool", name: e.name, text: String(e.text || "").slice(0, 120), ...(e.path ? { path: e.path } : {}) });
       }

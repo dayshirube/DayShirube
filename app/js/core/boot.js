@@ -324,6 +324,12 @@ window.addEventListener("resize", moveIndicator);
 if (EDIT) $("#addBtn").hidden = false;
 const eb = $("#editBtn");
 if (eb) { eb.hidden = !SERVED; eb.classList.toggle("on", EDIT); eb.setAttribute("aria-pressed", EDIT); eb.title = eb.ariaLabel = EDIT ? tr("編集モード: オン（押すとオフ）") : tr("編集モード: オフ（押すとオン）"); eb.removeAttribute("data-l10n-attrs"); }
+// A first-day draft can be on a later workday. Keep that day across the edit-mode reload.
+const editViewDay = sessionStorage.getItem("edit-view-day");
+sessionStorage.removeItem("edit-view-day");
+if (editViewDay && route() === "today" && /^\d{4}-\d{2}-\d{2}$/.test(editViewDay)) {
+  state.day = editViewDay === iso(TODAY) ? null : editViewDay;
+}
 // Right after switching, say what the mode allows (the switch reloads the page)
 { const was = sessionStorage.getItem("edit-toggled"); sessionStorage.removeItem("edit-toggled"); if (was && SERVED) setTimeout(() => toast(EDIT ? tr("編集モードをオンにしました。完了のチェック・ドラッグ・時間割・タスクの追加と編集ができます") : tr("編集モードをオフにしました。画面は見るだけになります")), 400); }
 const settingsBtn = $("#settingsBtn");

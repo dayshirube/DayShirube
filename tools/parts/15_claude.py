@@ -677,7 +677,12 @@ def start_overview() -> dict:
                project_selected=any(p["id"] in selected for p in ctx["projects"]))
     st = onboarding.steps(ctx, language=language)
     available = [f["path"] for f in ctx["work_folders"] if Path(f["path"]).is_dir() and under_home(f["path"])]
-    return {"steps": st, "handoff": state, "available": available, "palettes": onboarding.palettes(APP, ROOT, ui["skin"]),
+    registered = {(f.get("project"), f["path"]) for f in ctx["work_folders"]}
+    for item in state.get("items", []):
+        item["docs"] = {d: {n: str(Path(d) / n) for n in ENTRY_FILES
+                            if not (Path(d) / n).is_symlink() and (Path(d) / n).is_file()}
+                        for d in item.get("folders", []) if (item["project"], d) in registered}
+    return {"steps": st, "routine": start_routine(prof), "handoff": state, "available": available, "palettes": onboarding.palettes(APP, ROOT, ui["skin"]),
             "sync_ready": pcsync_on(), "existing": bool(ctx.get("me_name") or ctx["n_tasks"] or st[2]["projects"]),
             "first_steps": onboarding.first_steps(ctx, language=language), **onboarding.summary(st)}
 

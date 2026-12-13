@@ -54,6 +54,15 @@ def save_basics(data: Path, req: dict) -> None:
     if (ls_ or le_) and (not (settings.HM.match(ls_) and settings.HM.match(le_)) or ls_ >= le_):
         raise ValueError("昼休みは HH:MM〜HH:MM で入れてください")
     adds = [_meeting(m) for m in req.get("meetings") or [] if isinstance(m, dict) and any(str(m.get(k) or "").strip() for k in ("start", "end", "title"))]   # 頻度だけの空の行は無視
+    reminders = req.get("reminders") or {}
+    if not isinstance(reminders, dict):
+        raise ValueError("通知の設定を確認してください")
+    for key, value in reminders.items():
+        if key == "notify_minutes":
+            if type(value) is not int or not 1 <= value <= 120:
+                raise ValueError("会議の通知は1〜120分前に設定してください")
+        elif key not in ("notify_os", "notify_meetings", "notify_review", "notify_sound") or type(value) is not bool:
+            raise ValueError("通知の設定を確認してください")
     prof = data / "profile.yaml"
     settings.set_value(prof, ["work_hours", "start"], settings.q(ws_))
     settings.set_value(prof, ["work_hours", "end"], settings.q(we_))
@@ -67,6 +76,10 @@ def save_basics(data: Path, req: dict) -> None:
     if "office_days" in req:
         days = [day for day in settings.WEEKDAYS if day in (req["office_days"] or [])]
         settings.set_value(prof, ["office_days"], _flow(days))
+    for key, value in reminders.items():
+        settings.save_pref(data, key, value)
+    if reminders.get("notify_os") is False and (yaml.safe_load(prof.read_text(encoding="utf-8")).get("preferences") or {}).get("notify_windows"):
+        settings.set_value(prof, ["preferences", "notify_windows"], "false")
     if not adds:
         return
     p = yaml.safe_load(prof.read_text(encoding="utf-8")) or {}

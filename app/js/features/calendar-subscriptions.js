@@ -77,7 +77,7 @@ function isIcsChatCommand(text) {
 
 let icsOpening = false;
 
-async function openIcsManager() {
+async function openIcsManager(onChange) {
   if (icsOpening || document.querySelector(".ics-dialog")) return;
   icsOpening = true;
   let state;
@@ -121,6 +121,7 @@ async function openIcsManager() {
       }
       updateList();
       ICS_RANGES.clear();
+      onChange?.(state.feeds.length);
       if (["today", "week", "calendar"].includes(route())) render(false);
     } catch (error) {
       err.textContent = tr(error.message);

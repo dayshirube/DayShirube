@@ -1,0 +1,1 @@
+- Getting started now only records whether to use DayShirube AI and Cloud (phone); a final Subscribe step links the PC, opens checkout once for the matching plan (AI, Cloud or AI + Cloud) and returns to phone registration. The Cloud billing page highlights the plan passed as ?plan=.

@@ -11,8 +11,11 @@ async function loadAccount(force = false) {
   ACCT.loading = true;
   try { ACCT.data = await api("/api/account"); ACCT.error = ""; ACCT.seen = Date.now(); }
   catch (e) { ACCT.error = e.message; }
-  ACCT.loading = false; if (route() === "settings" && ["account", "usage"].includes(setTab())) render(false);
+  ACCT.loading = false; if (acctShown()) render(false);
 }
+
+// Getting started shows the same linking inline (start-account.js).
+const acctShown = () => route() === "settings" ? ["account", "usage"].includes(setTab()) : route() === "start" && !!document.querySelector("#view [data-start-account]");
 
 async function accountPost(body, done) {
   if (ACCT.busy || ACCT.loading) return null;
@@ -47,15 +50,18 @@ function settingsAccount() {
   if (!SERVED) return "";
   loadAccount();
   const a = ACCT.data;
-  const returnToStart = new URLSearchParams(location.hash.split("?")[1]).get("start") === "1";
-  const back = returnToStart ? `<a class="btn" href="#/start?step=ai&from=account">${tr("はじめにに戻る")}</a>` : "";
+  const origin = new URLSearchParams(location.hash.split("?")[1]).get("start");
+  const phone = origin === "phone";
+  const returnToStart = phone || origin === "1";
+  const back = returnToStart ? `<a class="btn" href="#/start?step=${phone ? "phone" : "ai"}&from=account">${tr("はじめにに戻る")}</a>` : "";
   if (!a) return back + `<section class="panel" role="status">${ACCT.error
     ? `<p>${esc(ACCT.error)}</p><button class="btn sm" data-settings-reload>${tr("再試行")}</button>`
     : tr("読み込み中…")}</section>`;
   if (a.pairing) accountPoll();
   const support = a.support_url ? `<p><a class="btn sm" href="#/settings?tab=support" data-set-tab="support">${tr("お問い合わせ・返信を確認")}</a></p>` : "";
   if (returnToStart) {
-    const hint = !a.linked ? tr("PC の接続は無料です。接続後、必要に応じて下のプランから申し込めます。")
+    const hint = phone ? (a.linked ? tr("プランを確認したら、はじめに戻ってスマホをつないでください。") : tr("この PC をつないでから、はじめに戻ってください。"))
+      : !a.linked ? tr("PC の接続は無料です。接続後、必要に応じて下のプランから申し込めます。")
       : a.plan?.ai ? tr("利用中のプランを確認し、はじめに戻って［接続を確認する］を押してください。")
       : tr("PC は接続済みです。招待で試す方は、はじめに戻って［接続を確認する］を押してください。");
     const guide = a.pairing || a.key_invalid || a.warning || (a.linked && !a.plan) ? "" : `<p class="sub" role="status">${hint}</p>`;
@@ -323,15 +329,17 @@ function accountPoll() {
         REMOTE.data = null; REMOTE.error = "";
         ACCT.seen = Date.now(); ACCT.justLinked = true;
         toast(tr("アカウントにつなぎました"), "ok");
+        window.dispatchEvent(new CustomEvent("bridge:account-linked"));
       } else if (j.result && j.result !== "pending") {
         ACCT.expired = true;   // カードに［新しい番号を出す］を出す
       }
-      if (route() === "settings" && setTab() === "account") render(false);
+      if (j.result === "pending" && route() === "start") startAccountTick();
+      else if (acctShown()) render(false);
     } catch {
       // 通信が切れたままでも、期限を過ぎたコードを表示し続けない。
       if (ACCT.data?.pairing && ACCT.data.pairing.expires <= Date.now() / 1000) {
         ACCT.data.pairing = null; ACCT.expired = true;
-        if (route() === "settings" && setTab() === "account") render(false);
+        if (acctShown()) render(false);
       }
     } finally {
       ACCT.pollTimer = null;
