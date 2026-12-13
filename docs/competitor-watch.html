@@ -415,6 +415,102 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
   #market .ds-pick-btn {font-size:11px}
   #market .title {gap:7px}
 }
+/* Business strategy */
+@media(max-width:1160px) {header .stamp {display:none}}
+@media(min-width:691px) and (max-width:930px) {
+  header nav a {padding:8px 10px; font-size:13px}
+  header nav svg {display:none}
+}
+@media(max-width:690px) {
+  header nav {display:grid; grid-template-columns:3fr 3fr 4fr 5fr 4fr; gap:2px}
+  header nav a {white-space:nowrap; font-size:clamp(11px,3.1vw,13px)}
+}
+#swot {margin-bottom:32px}
+#swot .title p {margin-top:4px}
+.swot-layout {display:grid; grid-template-columns:minmax(0,1.62fr) minmax(370px,1fr); gap:20px}
+.swot-group {display:flex; flex-direction:column; gap:12px; min-width:0}
+.swot-group h2 {font-size:17px}
+.swot-group h2 small {font-size:12px}
+#factors {display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:14px; flex:1}
+.strength {--tone:#09775b; --tint:#e0f5ed}
+.weakness {--tone:#a4550b; --tint:#fff0d8}
+.opening {--tone:#215dba; --tint:#e6efff}
+.threat {--tone:#b33c46; --tint:#ffe9ed}
+.factor {padding:18px 18px 8px}
+.factor h3 {font-size:17px; margin-bottom:9px}
+.factor h3 small {font-size:12px; margin-left:auto}
+.initial {display:inline-grid; place-items:center; background:var(--tint); color:var(--tone); width:34px; height:34px; border-radius:10px; font-size:19px; font-weight:750}
+.factor button {width:100%; min-height:62px; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:9px; padding:9px 3px; line-height:1.55; font-size:14px; font-weight:550}
+.factor button+button {border-top:1px solid #e8eae8}
+.factor button:hover {color:var(--blue)}
+.factor button[aria-current] {color:var(--tone); font-weight:700}
+.factor button[aria-current] .code {background:var(--tone); color:white}
+.factor:has([aria-current]) {border-color:var(--tone)}
+.code {display:inline-block; min-width:29px; padding:2px 6px; border-radius:6px; font-size:12px; line-height:1.6; background:var(--tint); color:var(--tone); font-weight:700; text-align:center}
+#proposals {display:grid; grid-template-rows:repeat(4,1fr); gap:10px; flex:1}
+.proposal {display:grid; gap:7px; padding:13px 17px; align-content:center; width:100%; border-radius:13px}
+.proposal:hover {border-color:#93b4e7}
+.proposal[aria-pressed=true] {background:#f1f6ff; border-color:#3976df; box-shadow:inset 0 0 0 1px #3976df}
+.proposal strong {font-size:15px; line-height:1.5}
+.proposal .flex {gap:6px}
+.proposal small {font-size:12px; font-weight:600; margin-right:5px}
+.proposal .checkmark {margin-left:auto}
+.proposal .pair {color:var(--sub); font-size:12px}
+.proposal .first {color:#2058af}
+#recommendation {margin-top:18px; padding:20px 24px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:22px}
+#recommendation h2 {font-size:17px; margin:6px 0 4px}
+#recommendation p {color:#47576a; font-size:14px; line-height:1.75}
+#recommendation .btn {background:var(--blue); color:white; border:none; padding:13px 16px}
+#recommendation .btn:hover {background:#194f99}
+#recommendation .btn:focus-visible {outline-color:white}
+#body .plan-period {display:grid; grid-template-columns:82px 1fr; gap:12px; padding:10px 0; font-size:14px; border-top:1px solid var(--line)}
+.plan-period b {color:var(--blue); font-size:13px}
+#body .plan-limit {margin-top:10px; background:var(--quiet); padding:13px; border-radius:10px}
+#body .plan-limit p {font-size:13px}
+#body .proof-heading {display:flex; align-items:center; gap:8px}
+#body .proof-more {display:inline-flex; color:var(--blue); text-decoration:none; font-weight:600; margin-top:12px}
+@media(max-width:1080px) {
+  .swot-layout {gap:14px; grid-template-columns:minmax(0,1.55fr) minmax(325px,1fr)}
+  #factors {gap:10px}
+  .factor {padding:13px 12px 6px}
+  .factor button {font-size:13px; gap:6px}
+  .proposal {padding:12px}
+  .proposal strong {font-size:14px}
+}
+@media(max-width:930px) {
+  .swot-layout {grid-template-columns:1fr; gap:19px}
+  #proposals {grid-template-columns:1fr 1fr; grid-template-rows:auto}
+  .factor button {min-height:48px}
+  #recommendation {grid-template-columns:1fr; padding:16px; gap:12px}
+  #recommendation .btn {justify-content:space-between}
+}
+@media(max-width:690px) {
+  #swot .title {flex-wrap:wrap; gap:8px}
+  #swot .title p {font-size:11px}
+  .swot-group h2 {font-size:15px}
+  .swot-group h2 small {font-size:11px}
+  .swot-group, #proposals, #factors {gap:8px}
+  .initial {width:26px; height:26px; border-radius:7px; font-size:15px}
+  .factor h3 {font-size:15px; margin-bottom:5px; gap:6px}
+  .factor h3 small {font-size:10px}
+  .factor {padding:10px 9px 4px; border-radius:12px}
+  .factor button {grid-template-columns:auto 1fr; align-items:start; padding:9px 0; gap:5px; font-size:12px}
+  .factor .go {display:none}
+  #swot .code {min-width:22px; font-size:10px; padding:1px 4px}
+  #proposals {grid-template-columns:1fr}
+  .proposal {gap:4px}
+  #recommendation {margin-top:12px}
+  #recommendation h2 {font-size:16px}
+  #recommendation p {font-size:13px}
+  #body .plan-period {grid-template-columns:1fr; gap:4px}
+}
+@media(max-width:365px) {
+  .factor h3 small {display:none}
+  .proposal .flex {gap:4px}
+  .proposal small,.proposal .pair {font-size:11px; white-space:nowrap}
+  #recommendation h2 {font-size:15px}
+  header nav a {font-size:10.5px}
+}
 </style>
 <header>
   <div class="wrap flex between">
@@ -429,6 +525,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
         <a href="#timeline"><span data-icon="history"></span>時系列</a>
         <a href="#strategy"><span data-icon="target"></span>戦略分析</a>
         <a href="#market"><span data-icon="market"></span>市場マップ</a>
+        <a href="#swot"><span data-icon="swot"></span>経営戦略</a>
       </nav>
     </div>
   </div>
@@ -520,6 +617,26 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
     </div>
   </div>
 </main>
+<main class="wrap" id="swot" hidden>
+  <div class="title flex between">
+    <div>
+      <h1>SWOT分析と経営戦略</h1>
+      <p class="muted">ハコノート（自社）・ 12月13日時点</p>
+    </div>
+    <button class="btn" data-open="priorities"><span data-icon="book"></span>優先順位の理由</button>
+  </div>
+  <div class="swot-layout">
+    <section class="swot-group">
+      <h2 class="flex between">自社を取り巻く状況<small>項目を押すと根拠を表示</small></h2>
+      <div id="factors"></div>
+    </section>
+    <section class="swot-group">
+      <h2 class="flex between">経営戦略の提案<small>優先度の高い順</small></h2>
+      <div id="proposals"></div>
+    </section>
+  </div>
+  <section class="card" id="recommendation" aria-live="polite"></section>
+</main>
 <dialog aria-labelledby="heading">
   <div class="flex between"><h2 id="heading"></h2><button class="btn" id="close">閉じる</button></div>
   <div id="body"></div>
@@ -527,6 +644,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 <script src="../app/pack-ui.js"></script>
 <script>
 const icons = {
+  swot:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   market:'M3 3v18h18M8 14a1.5 1.5 0 1 0 .1 0M14 9a1.5 1.5 0 1 0 .1 0M20 3a1.5 1.5 0 1 0 .1 0M19 15a1.5 1.5 0 1 0 .1 0',
   check:'M5 12l5 5L20 7',
   target:'M21.5 10A10 10 0 1 1 14 2.2M17.9 12A6 6 0 1 1 12 6m0 6 6-6m0 0V3l3-2v3h3l-3 2z',
@@ -653,6 +771,8 @@ function show(title,content) {
 document.addEventListener('click',event=>{
   const key = event.target.closest('[data-open]')?.dataset.open;
   if (!key) return;
+  if (key==='priorities') return showPriorities();
+  if (key==='roadmap') return showRoadmap();
   if (key==='method') return explainMarket();
   if (key==='plan') return showPlan();
   if (key.startsWith('event')) {
@@ -1005,18 +1125,164 @@ function changeAxis(value) {
   axis = value;
   drawMarket();
 }
+let marketPicker;
 if (hasPicker) {
-  DSUI.pick(axisPicker,{items:axisOptions,label:'横軸',cap:'横軸',right:true,onChange:changeAxis});
+  marketPicker = DSUI.pick(axisPicker,{items:axisOptions,label:'横軸',cap:'横軸',right:true,onChange:changeAxis});
 } else {
   axisPicker.innerHTML = `<select class="btn" aria-label="横軸">${axisOptions.map(o=>`<option value="${o.value}">${o.name}</option>`).join('')}</select>`;
   axisPicker.onchange = e=>changeAxis(e.target.value);
 }
 drawMarket();
 
+// Each strategic option pairs an internal factor with a market observation.
+const quadrants = {
+  S:['強み','内部','strength'], W:['弱み','内部','weakness'],
+  O:['機会','外部','opening'], T:['脅威','外部','threat']
+};
+const factors = {
+  S1:{title:'予定の組み直しをAIが自動化', row:3,
+    meaning:'急な会議の後、候補を選ぶ手間も減らせます。この3製品で自動配置に対応するのは自社だけです。'},
+  S2:{title:'外部連携はトリカより4件多い', row:5,
+    meaning:'自社は12件、トリカは8件です。すでにある連携のうち、少人数チームが実際に使うものを調べる余地があります。'},
+  W1:{title:'無料体験は14日間で月末を逃す場合がある', row:2,
+    meaning:'月初に試し始めると、月末の締め作業を体験期間内に試せません。これが契約を妨げるかは未確認です。'},
+  W2:{title:'6人以上のチームで共有できない', row:4,
+    meaning:'自社は5人までです。1人増えるだけで利用を続けられなくなるチームがどの程度あるか、確認が必要です。'},
+  O1:{title:'低価格で連携が多い領域に余地', market:true,
+    meaning:'9製品の中では月額1,500円未満かつ連携20件以上の製品がありません。この条件に需要があるかは未確認です。'},
+  O2:{title:'ユイチームの値上げで乗り換えの可能性', date:'2026-11-26',
+    meaning:'同じ人数なら自社が1人あたり月700円安くなります。5人以下の利用者が乗り換えを考えているかを確かめます。'},
+  T1:{title:'トリカが自社より月100円安くなった', date:'2026-12-12',
+    meaning:'値下げで月額の高低が逆転しました。価格から比較を始める利用者には、自動調整の価値が伝わらない可能性があります。'},
+  T2:{title:'ユイチームが共有人数の上限を撤廃', date:'2026-11-16',
+    meaning:'以前は20人まででした。チームが拡大しても同じ製品を使いたい人にとって有力な選択肢になります。'}
+};
+const proposals = [
+  {
+    pair:['S1','T1'], label:'強みで脅威に対抗',
+    title:'月額を維持し、予定の自動調整で選ばれる',
+    premise:'個人と少人数チームの新規契約を優先',
+    rationale:'トリカとの月100円の差を、自動調整で省ける手間が上回るかを試します。まず30秒のデモに投資し、全プランの値下げは保留します。',
+    cost:'既存機能の説明を変えれば試せるため、開発の負担が最も小さい案です。',
+    owner:'製品企画・マーケティング',
+    steps:['急な会議が入った後に予定を組み直す様子を30秒で見せ、初見の3人が機能を説明できるか確認する。','製品ページの訪問者を無作為に二分し、デモの有無だけを変える。料金と無料体験の条件はそろえる。','両群で閲覧から30日以内に有料契約した人の割合を比べる。契約しなかった理由も聞く。'],
+    metric:'30日以内の有料契約率。分母は各ページを初めて見た人数。',
+    go:'デモありの契約率が1ポイント以上高く、増えた契約の粗利で制作費を回収できる見込みなら掲載を広げる。',
+    stop:'差がなければ価格が障壁だったかを聞く。デモの再生数だけでは値下げを決めない。'
+  },
+  {
+    pair:['S2','O1'], label:'強みで機会を生かす',
+    title:'小規模チーム向けに連携先を絞って増やす',
+    premise:'連携先を理由にした失注を減らす',
+    rationale:'連携が多く月額1,500円未満の製品は今回の9製品にありません。まず既存の12件で補えない作業を調べ、要望の重なる1件だけ試作します。',
+    cost:'需要が重なる連携先を特定できれば、小さく試作できます。保守の負担が残るため2番目です。',
+    owner:'製品企画・開発',
+    steps:['導入を見送った少人数チーム5組に、どの連携があれば契約したかを聞く。','3組以上が同じ連携を挙げた場合に限り、対象の作業を1つに絞って試作する。','対象チームに4週間試してもらい、各週の利用と月額1,280円での契約意向を確認する。'],
+    metric:'試作した連携を4週連続で使い、有料での利用を希望したチーム数。',
+    go:'2組以上が条件を満たし、保守費をまかなえる見込みなら正式対応を検討する。',
+    stop:'要望が分散した場合は試作を見送る。既存の連携で代替できる作業の案内を整える。'
+  },
+  {
+    pair:['W1','O2'], label:'弱みを補い機会を生かす',
+    title:'乗り換え検討者に30日間の体験を試す',
+    premise:'月末の業務まで試せる移行期間を用意',
+    rationale:'ユイチームの値上げで費用を見直す5人以下のチームに絞ります。月額は変えず、体験を16日延ばす効果と追加費用を比べます。',
+    cost:'乗り換え需要が前提です。対象者に限っても無料利用分の費用が増えるため、先に意向を確認します。',
+    owner:'顧客支援・事業企画',
+    steps:['5人以下の乗り換え検討者に、14日では試せない月次業務があるかを聞く。','希望者を登録日から14日と30日の体験に無作為に割り振る。開始45日目までに募集を終える。','登録から45日以内の有料契約率と、無料期間中の追加費用を両群で比較する。'],
+    metric:'登録者あたりの契約後90日間の予想粗利から無料体験の費用を引いた額。',
+    go:'30日群の有料契約率と費用控除後の予想粗利が両方高ければ、対象を限定して継続する。',
+    stop:'追加費用を回収できなければ14日に戻し、月末に合わせて開始日を選べる案を試す。'
+  },
+  {
+    pair:['W2','T2'], label:'弱みと脅威に備える',
+    title:'6人目の追加で離れるチームを減らす',
+    premise:'共有人数の上限を変える条件を決める',
+    rationale:'競合が上限を撤廃しても、すぐに全社向けの機能開発には進みません。6〜10人での利用を望む既存顧客に絞り、解約への影響を確認します。',
+    cost:'権限管理や問い合わせ対応への影響が大きい案です。上限による解約を確認したら優先度を上げます。',
+    owner:'顧客支援・開発',
+    steps:['過去90日間の解約理由と問い合わせから、人数上限が原因の事例を重複なく数える。','6〜10人での利用を希望するチームが3組以上あれば、必要な閲覧・編集権限と運用費を確認する。','希望者に上限10人の試用を提案し、6人目以降の利用実績と契約継続の意向を聞く。'],
+    metric:'6人目以降が実際に利用し、契約継続を希望したチーム数。',
+    go:'2組以上で利用と継続意向が確認でき、追加の運用費をまかなえれば、10人までのプランを検討する。',
+    stop:'上限が離脱の主因でなければ開発を見送る。5人以下の利用者が困っている作業を優先する。'
+  }
+];
+const factorCode = id=>`<span class="code ${quadrants[id[0]][2]}">${id}</span>`;
+function factorProof(id) {
+  const f = factors[id];
+  let facts;
+  if (f.market) {
+    const count = marketProducts.filter(p=>p.price<1500 && p.links>=20).length;
+    facts = `<p class="source">市場マップ ・ 月額1,500円未満かつ外部連携20件以上は${marketProducts.length}製品中${count}製品。自社は${yen(marketProducts[0].price)}で${marketProducts[0].links}件です。</p>
+      <a class="proof-more flex" href="#market" id="marketProof">外部連携の市場マップを開く ${icon('right')}</a>`;
+  } else if (f.date) {
+    const change = historyItems.find(c=>c.date===f.date);
+    facts = `<section>${brand(change.company)}<h3>${change.title}</h3>${delta(change)}
+      <small>${dateLabel(change.date)}確認 ・ ${rows[change.row][3]}</small></section>
+      <button class="btn" data-open="row${change.row}">現在の3社を比較する</button>`;
+  } else {
+    facts = evidence([f.row]);
+  }
+  show(quadrants[id[0]][0]+'の根拠',`<h3 class="proof-heading">${factorCode(id)}${f.title}</h3>
+    <p>${f.meaning}</p>${facts}${sample}`);
+  if (f.market) byId('marketProof').onclick = ()=>{
+    if (hasPicker) marketPicker.set('links');
+    else axisPicker.querySelector('select').value='links';
+    changeAxis('links');
+  };
+}
+function showPriorities() {
+  show('優先順位の理由',`<p>少人数のチームと個人の契約を増やすため、顧客への影響と検証の負担から順番を提案しています。</p>
+    ${proposals.map((p,i)=>`<section><b>${i+1}．${p.title}</b><p>${p.cost}</p></section>`).join('')}
+    <p class="muted">架空の事業を想定した仮の順位です。実際の失注理由や費用に応じて見直します。</p>`);
+}
+let proposalIndex = 0;
+function showRoadmap() {
+  const p = proposals[proposalIndex];
+  show('90日計画と判断基準',`<h3>${p.title}</h3><p class="copy">担当案　${p.owner}</p>
+    ${p.steps.map((step,i)=>`<div class="plan-period"><b>${30*i+1}〜${30*(i+1)}日目</b><span>${step}</span></div>`).join('')}
+    <div class="plan-limit"><b>評価指標</b><p>${p.metric}</p>
+      <b class="positive">継続する条件</b><p>${p.go}</p>
+      <b class="negative">見直す条件</b><p>${p.stop}</p></div>
+    <p class="muted">期間と数値は検討用の目安です。検証に必要な件数が集まらない場合は判断を保留します。</p>`);
+}
+function selectProposal(index) {
+  proposalIndex=index;
+  const p=proposals[index];
+  byId('proposals').querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)));
+  byId('factors').querySelectorAll('button').forEach(el=>{
+    if (p.pair.includes(el.dataset.factor)) el.setAttribute('aria-current','true');
+    else el.removeAttribute('aria-current');
+  });
+  byId('recommendation').innerHTML = `<div><div class="flex">${factorCode(p.pair[0])} × ${factorCode(p.pair[1])}
+    <small>提案 ${index+1} の狙い</small></div><h2>${p.premise}</h2><p>${p.rationale}</p></div>
+    <button class="btn" data-open="roadmap">90日計画と判断基準 ${icon('right')}</button>`;
+}
+byId('factors').innerHTML = Object.entries(quadrants).map(([letter,[label,scope,tone]])=>
+  `<section class="card factor ${tone}"><h3 class="flex"><span class="initial">${letter}</span>${label}<small>${scope}要因</small></h3>
+    ${Object.entries(factors).filter(([id])=>id[0]===letter).map(([id,f])=>
+      `<button data-factor="${id}">${factorCode(id)}<span>${f.title}</span>${icon('right','go')}</button>`).join('')}
+  </section>`).join('');
+byId('factors').onclick = e=>{
+  const item=e.target.closest('[data-factor]');
+  if (item) factorProof(item.dataset.factor);
+};
+byId('proposals').innerHTML = proposals.map((p,i)=>`
+  <button class="card proposal" data-index="${i}" aria-controls="recommendation factors">
+    <span class="flex"><small class="${i?'':'first'}">優先 ${i+1}</small>
+      ${factorCode(p.pair[0])} × ${factorCode(p.pair[1])}<span class="pair">${p.label}</span>
+      <span class="checkmark">${icon('check')}</span></span><strong>${p.title}</strong>
+  </button>`).join('');
+byId('proposals').onclick = e=>{
+  const item=e.target.closest('[data-index]');
+  if (item) selectProposal(Number(item.dataset.index));
+};
+selectProposal(0);
+
 function switchPage() {
   const hash = location.hash;
-  const page = hash==='#market' ? 'market' : hash==='#timeline' ? 'timeline' :
-    Object.values(strategyLinks).includes(hash) ? 'strategy' : 'comparison';
+  const routes = {'#market':'market','#timeline':'timeline','#swot':'swot'};
+  const page = Object.values(strategyLinks).includes(hash) ? 'strategy' : routes[hash] || 'comparison';
   for (const main of document.querySelectorAll('main')) main.hidden = main.id!==page;
   document.querySelectorAll('nav a').forEach(a=>{
     if (a.hash==='#'+page) a.setAttribute('aria-current','page');
