@@ -30,6 +30,8 @@
 
 ## 画面とサーバーの一覧
 
+- PC の「今日」上部にある「実績を表示」スイッチで、勤務の時間割と自分時間の実績欄をまとめて切り替えられる。
+
 | パス・画面 | 内容 |
 |---|---|
 | `app/` | Webアプリ。資料の画面のコードは Monaco のエディタで開き、編集・最後のコミットからの差分・コミットの履歴を見られる（`app/js/features/code-view.js`・`tools/codeview.py`。Git は読むだけで、コミットはしない）。タブ「構造」でクラス・関数の一覧と、AI が書く説明（ファイルの役割・フォルダの責務。`tools/codenotes.py`・`app/js/features/code-notes.js`。結果はワークスペースの `.bridge/code-notes/`）。AI（Claude Code）の会話ごとの変更（Edit・Write で直したファイルと差分）も見られる（`app/js/features/ai-edits.js`・`tools/ai_edits.py`。`~/.claude` の記録と編集前の控えを読むだけ）。`index.html` を直接開くと表示専用、`python3 tools/tasks.py serve` 経由（http://localhost:8765）だと状態（完了・待ち等）を画面から変更できる。画面のコードは `app/js/`（core・views・features）。データ `/data.js` はワークスペースの `.bridge/data.js`（生成物）を serve が返す。serve を使わずに見るときは `.bridge/index.html` |

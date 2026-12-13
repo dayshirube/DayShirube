@@ -16,7 +16,10 @@ function todayViewSwitch() {
       <button type="button" class="${personalToday() ? "" : "on"}" aria-pressed="${!personalToday()}" data-today-view="work">${I.building}${tr("勤務の時間割")}</button>
       <button type="button" class="${personalToday() ? "on" : ""}" aria-pressed="${personalToday()}" data-today-view="personal">${I.moon}${tr("自分時間")}</button>
     </nav>
-    ${SERVED ? `<label class="today-actual-toggle"><input type="checkbox" data-today-actual ${actualVisible() ? "checked" : ""}>${tr("実績を表示")}</label>` : ""}
+    ${SERVED ? `<label class="ds-switch">
+      <input type="checkbox" data-today-actual ${actualVisible() ? "checked" : ""}>
+      <span class="ds-switch-track" aria-hidden="true"></span>${tr("実績を表示")}
+    </label>` : ""}
   </div>`;
 }
 

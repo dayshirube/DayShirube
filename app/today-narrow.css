@@ -7,8 +7,7 @@
 
   .today-controls { justify-content: space-between; gap: 4px 8px; margin-bottom: 10px; }
   .today-view-switch button { min-height: 36px; padding-inline: 8px; }
-  .today-actual-toggle { min-height: 40px; }
-  .today-actual-toggle input { margin: 0; }
+  .today-controls .ds-switch { min-height: 40px; }
 
   .view[data-route="today"] .start-banner { padding: 8px 10px; margin-bottom: 10px; }
   .view[data-route="today"] .start-banner:has([data-start-hide]) {

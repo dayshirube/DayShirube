@@ -1,6 +1,4 @@
 .today-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 18px; }
-.today-actual-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: calc(13px * var(--fs, 1)); cursor: pointer; }
-.today-actual-toggle input { accent-color: var(--accent); }
 .personal-date-nav { margin-bottom: 16px; }
 .personal-date-nav .day-strip { margin: 0; }
 

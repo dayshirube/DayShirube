@@ -495,6 +495,7 @@ if (!await DSUI.openTask("PROJ-1")) …                          // タスクを
 | `ds-card`・`ds-h` | カードと、その小見出し |
 | `ds-btn`（`primary`・`danger`・`ghost`・`sm`・`icon`） | ボタン（本体の `.btn` と同じ） |
 | `ds-input`（`big`・`sm`）・`ds-check` | 入力欄（`sm` は道具の帯などの小さい版。数の欄はブラウザの小さな矢印を出さない）・チェック |
+| `ds-switch` | すぐに反映するオン・オフ設定。ラベルにチェックボックス、`<span class="ds-switch-track" aria-hidden="true"></span>`、ラベルの文言を順に入れる |
 | `ds-bar`・`ds-spacer`・`ds-grid` | 横並び・右寄せ・本文と右の列 |
 | `ds-kpis`・`ds-kpi` | 数字のまとめ |
 | `ds-row`・`ds-track` | 名前・棒・値の行 |
