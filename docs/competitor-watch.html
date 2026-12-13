@@ -707,10 +707,10 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 #caseMetric {gap:3px; background:var(--quiet); padding:3px; border-radius:9px}
 #caseMetric button {padding:6px 16px; font-size:13px; border-radius:7px; color:var(--sub); font-weight:600}
 #caseMetric [aria-pressed=true] {background:white; color:var(--blue); box-shadow:0 1px 4px #22365224}
-.case-row {display:grid; grid-template-columns:24% repeat(3,minmax(0,1fr)); border-top:1px solid var(--line)}
+.case-row {display:grid; grid-template-columns:22% repeat(3,minmax(0,1fr)) 22%; border-top:1px solid var(--line)}
 .case-row > * {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:13px 8px; text-align:center; overflow-wrap:anywhere}
 .case-row > :first-child {flex-direction:row; justify-content:flex-start; padding-left:20px; text-align:left; gap:11px; font-weight:650}
-.case-row > :nth-child(3) {background:#f2f6fd}
+.case-row > :last-child {background:#f2f6fd}
 .case-row > * + * {border-left:1px solid #e9edf1}
 .case-row button:hover {box-shadow:inset 0 0 0 2px #bcd3ef}
 .case-row .mark {width:32px; height:32px; border-radius:9px}
@@ -722,7 +722,31 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 .case-row small {font-size:12px}
 .case-header {background:var(--quiet); font-weight:650}
 .case-header > * {padding:10px}
-.case-header > :nth-child(3) {background:#e7f0fe; color:#215aa5}
+.case-header > :last-child {background:#e7f0fe; color:#215aa5}
+.case-header em {font-size:12px; font-weight:500; font-style:normal; margin-left:6px; color:var(--sub)}
+.case-row .expected {gap:6px}
+.expected > span:first-child {display:none}
+.expected small {display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:center}
+.expected strong {font-size:14px}
+.expected svg {height:14px; width:14px; color:var(--blue)}
+#probabilities {margin-bottom:14px; padding:15px 20px; display:grid; grid-template-columns:1fr minmax(0,2fr) 1fr; align-items:center; gap:18px}
+#probabilities .jump {padding:0}
+#probabilities h2 {margin-bottom:3px}
+#probabilityStatus {font-size:13px; font-weight:620; margin-bottom:4px}
+.weight-check {text-align:right}
+.weight-check button {margin-left:auto}
+.weight-fields {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px 16px}
+.weight-fields label {display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:13px; font-weight:600}
+.weight-fields label > span {display:flex; align-items:center; gap:3px; font-weight:500; color:var(--sub); min-width:0; padding:6px 9px; border-radius:8px; border:1px solid #cfd7e2}
+.weight-fields input {font:inherit; font-weight:650; font-size:16px; border:0; padding:0; width:64px; min-width:0; text-align:right; color:var(--ink); outline:none}
+.weight-fields label > span:focus-within {outline:2px solid var(--blue)}
+.weight-fields label > span:has(:invalid) {border-color:var(--rust)}
+.weight-bar {grid-column:1/-1; display:flex; height:6px; background:var(--quiet); overflow:hidden; border-radius:5px}
+.weight-bar i {background:#ca7656}
+.weight-bar i:nth-child(2) {background:#5889d2}
+.weight-bar i:last-child {background:#159174}
+.weight-line {display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid var(--line)}
+.weight-line strong {margin-left:auto}
 .case-result > span:first-child {display:none}
 #caseSettings {margin-bottom:14px; padding:0 19px; font-size:13px}
 #caseSettings summary {padding:13px 0; color:var(--blue); font-weight:600; cursor:pointer}
@@ -735,9 +759,25 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 @media(max-width:1010px) {
   .impact-modes a {padding:8px 6px; gap:4px; white-space:nowrap}
   .case-row > :first-child {padding-left:12px; gap:6px; font-size:13px}
+  #probabilities {grid-template-columns:1fr 2.6fr 1fr; gap:10px; padding:13px}
+  .weight-fields {column-gap:8px}
+  .case-row .expected small {font-size:11px}
+  .expected strong {font-size:12px}
 }
 @media(max-width:800px) {
+  #probabilities {grid-template-columns:1fr auto}
+  #probabilities h2 {font-size:14px}
+  #probabilities small {font-size:11px}
+  .weight-fields {grid-area:2/1/3/-1}
+  .weight-fields label {display:grid; grid-template-columns:minmax(0,1fr); text-align:center; justify-items:stretch}
+  .weight-fields label > span {padding:7px 5px}
+  .weight-fields input {flex:1}
+  #probabilityStatus {font-size:12px}
   .case-row {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .case-row .expected {grid-column:1/-1; flex-direction:row; flex-wrap:wrap; justify-content:space-between; border-left:none; padding:10px 12px; border-top:1px solid #e1eaf7; gap:5px}
+  .expected > span:first-child {display:block; font-size:12px; color:#215aa5; font-weight:650}
+  .expected small {gap:3px}
+  .expected strong {font-size:inherit}
   .case-row > :first-child {grid-column:1/-1; justify-content:space-between; padding:11px 14px; border-bottom:1px solid var(--line)}
   .case-row > :first-child > span:last-child {display:flex; flex:1; justify-content:space-between; align-items:center}
   .case-row .mark {width:25px; height:25px}
@@ -913,6 +953,19 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
       <div class="grid-tools"><small>楽観では新規人数を増やし、解約率と費用を下げます。悲観では逆に動かします。</small>
         <button class="jump flex" id="resetSwings"><span data-icon="history"></span>振れ幅をリセット</button></div>
     </details>
+    <section class="card" id="probabilities" aria-labelledby="probabilityTitle">
+      <div><h2 id="probabilityTitle">発生確率</h2><small>4案共通・0.1%刻み</small></div>
+      <div class="weight-fields">
+        <label>悲観<span><input type="number" min="0" max="100" step="0.1" inputmode="decimal" required value="20" aria-label="悲観の発生確率（%）">%</span></label>
+        <label>標準<span><input type="number" min="0" max="100" step="0.1" inputmode="decimal" required value="60" aria-label="標準の発生確率（%）">%</span></label>
+        <label>楽観<span><input type="number" min="0" max="100" step="0.1" inputmode="decimal" required value="20" aria-label="楽観の発生確率（%）">%</span></label>
+        <div class="weight-bar" aria-hidden="true"></div>
+      </div>
+      <div class="weight-check">
+        <div id="probabilityStatus" role="status"></div>
+        <button class="jump flex" id="resetWeights"><span data-icon="history"></span>確率をリセット</button>
+      </div>
+    </section>
     <section class="card">
       <div class="flex between case-tools">
         <div><h2 id="caseTitle"></h2><small>棒の中央は0円。金額を押すと内訳が開きます。</small></div>
@@ -924,7 +977,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
       <div id="caseGrid"></div>
     </section>
     <section class="card takeaway" id="caseOutcome" aria-live="polite"></section>
-    <p class="note">標準は各案の個別試算と同じ条件です。現状維持の条件と各案の月額は固定し、4案はそれぞれ単独で試算します。振れ幅は仮定です。</p>
+    <p class="note">期待利益は各シナリオで施策を実施した場合の累計利益に発生確率を掛けて合計した額です。標準は個別試算と同じ条件です。現状維持の条件と各案の月額は固定し、4案はそれぞれ単独で試算します。振れ幅と確率は仮定です。</p>
   </div>
   <div id="allImpacts" hidden>
     <div class="card" id="compactResults"></div>
@@ -1771,6 +1824,36 @@ function drawComparison() {
   byId('commonNote').textContent=`共通の前提　開始時${commonValues.users.toLocaleString('ja-JP')}人 ・ 月間原価${money(commonValues.unit)}／人 ・ 現状の月額${money(commonValues.price)}／人 ・ 月${commonValues.joins.toLocaleString('ja-JP')}人の新規契約 ・ 月間解約率${commonValues.churn}%`;
 }
 const caseNames=['悲観','標準','楽観'];
+const weightInputs=[...byId('probabilities').querySelectorAll('input')];
+function readWeights() {
+  // Integer tenths of a percentage point keep the total exact.
+  const weights=weightInputs.map(input=>Math.round(input.valueAsNumber*10));
+  const total=weights.reduce((sum,n)=>sum+n,0);
+  const invalid=weightInputs.findIndex(input=>!input.validity.valid);
+  const valid=invalid===-1 && total===1000;
+  const status=byId('probabilityStatus');
+  status.className=valid?'gain':'loss';
+  status.textContent=invalid!==-1?`${caseNames[invalid]}は0〜100%で小数第1位まで`:
+    valid?'合計 100%':`合計 ${total/10}%（${total<1000?'あと'+(1000-total)/10+'%':(total-1000)/10+'%超過'}）`;
+  byId('probabilities').querySelector('.weight-bar').innerHTML=valid?
+    weights.map(w=>`<i style="width:${w/10}%"></i>`).join(''):'';
+  return valid?weights:null;
+}
+function expectedProfit(cases,weights) {
+  const weighted=cases.map((p,j)=>p.b.profit*weights[j]);
+  const profit=Math.round(weighted.reduce((sum,n)=>sum+n,0)/1000);
+  return {weighted,profit,delta:profit-cases[0].a.profit};
+}
+function showExpectation(index,cases,weights,result) {
+  show(modelValues[index].label+' ・ 期待利益',`
+    <h3>${months}か月の期待利益　${yen(result.profit)}</h3>
+    <p>各シナリオの実施後の利益に発生確率を掛け、合計を円単位に丸めます。</p>
+    ${cases.map((p,j)=>`<div class="weight-line"><span>${caseNames[j]}　${yen(p.b.profit)} × ${weights[j]/10}%</span>
+      <strong>${yen(result.weighted[j]/1000)}</strong></div>`).join('')}
+    <div class="weight-line"><span>現状維持の利益</span><strong>${yen(cases[0].a.profit)}</strong></div>
+    <div class="weight-line"><span>現状維持との利益差</span><strong>${signed(result.delta)}</strong></div>
+    <p class="muted">3つのシナリオのいずれかが試算期間を通して続くと仮定しています。共通の固定費や税金は含みません。</p>`);
+}
 function scenarioModel(model,direction,joins,churn,cost) {
   const adjustedCost=n=>Math.round(n*(100-direction*cost)/100);
   return {...model,
@@ -1789,15 +1872,20 @@ function drawScenarios() {
   byId('caseSummary').textContent=`新規 ±${joins}%　解約率 ±${churn}ポイント　施策費用 ±${cost}%`;
   const results=modelValues.map(model=>[-1,0,1].map(direction=>
     simulate(scenarioModel(model,direction,...swings),base)));
+  const weights=readWeights();
+  const expected=weights?results.map(cases=>expectedProfit(cases,weights)):[];
   const metric=byId('caseMetric').querySelector('[aria-pressed=true]');
   const key=metric.dataset.metric;
   const change=p=>p.b[key]-p.a[key];
   const scale=Math.max(1,...results.flat().map(p=>Math.abs(change(p))));
-  byId('caseTitle').textContent=`${months}か月の${metric.textContent}と費用回収`;
-  byId('caseGrid').innerHTML=`<div class="case-row case-header"><span>戦略</span>${caseNames.map(name=>`<span>${name}</span>`).join('')}</div>`+
+  byId('caseTitle').textContent=`${months}か月の${metric.textContent}・費用回収・期待利益`;
+  byId('caseGrid').innerHTML=`<div class="case-row case-header"><span>戦略</span>
+    ${caseNames.map((name,j)=>`<span><span>${name}${weights?`<em>${weights[j]/10}%</em>`:''}</span></span>`).join('')}
+    <span>期待利益</span></div>`+
     results.map((cases,i)=>{
       const [symbol,tone]=strategyMarks[i];
       const label=modelValues[i].label;
+      const result=expected[i];
       return `<div class="case-row">
         <button data-edit="${i}" aria-label="${label}の標準の前提を編集"><span class="mark ${tone}">${icon(symbol)}</span>
           <span>${label}<span class="jump flex">標準の前提を編集 ${icon('right')}</span></span></button>
@@ -1805,20 +1893,35 @@ function drawScenarios() {
           const diff=change(p);
           return `<button class="case-result" data-case="${j}" data-plan="${i}"
             aria-label="${label}・${caseNames[j]}の内訳　${metric.textContent}${signed(diff)}　回収 ${p.recovery}">
-            <span>${caseNames[j]}</span><b class="${inkFor(diff)}">${signed(diff)}</b>
+            <span>${caseNames[j]}${weights?' '+weights[j]/10+'%':''}</span><b class="${inkFor(diff)}">${signed(diff)}</b>
             <span aria-hidden="true" class="delta-track"><i class="${diff<0?'decline':''}" style="width:${50*Math.abs(diff)/scale}%"></i></span>
             <small>${p.recovery==='期間内なし'?'期間内未回収':p.recovery==='差なし'?'差なし':p.recovery+'に回収'}</small>
           </button>`;
         }).join('')}
+        ${result?`<button class="expected" data-expected="${i}" aria-label="${label}の期待利益 ${yen(result.profit)}、現状比 ${signed(result.delta)} の内訳">
+          <span>期待利益</span><b>${yen(result.profit)}</b>
+          <small>現状比 <strong class="${inkFor(result.delta)}">${signed(result.delta)}</strong>${icon('right')}</small>
+        </button>`:'<div class="expected"><span>期待利益</span><small>確率を確認してください</small></div>'}
       </div>`;
     }).join('');
-  const positive=cases=>cases.every(p=>p.change>0);
-  const steady=modelValues.filter((_,i)=>positive(results[i])).map(m=>m.label);
   const counts=caseNames.map((name,j)=>name+'で'+results.filter(cases=>cases[j].change>0).length+'案');
-  const title=steady.length?'全シナリオで増益となるのは'+steady.join('・'):'全シナリオで増益となる案はありません';
+  const steady=modelValues.filter((_,i)=>results[i].every(p=>p.change>0)).map(m=>m.label);
+  const outlook=steady.length?'全シナリオで増益となるのは'+steady.join('・')+'です。':'全シナリオで増益となる案はありません。';
+  let title='発生確率の合計が100%になると期待利益を表示します';
+  if (weights) {
+    const best=Math.max(...expected.map(e=>e.delta));
+    const leaders=modelValues.filter((_,i)=>expected[i].delta===best).map(m=>m.label).join('・');
+    title=best>0?`期待利益が最も高いのは${leaders}（現状比 ${signed(best)}）`:
+      best===0?`${leaders}の期待利益は現状維持と同額です`:'4案とも期待利益は現状維持を下回ります';
+  }
   byId('caseOutcome').innerHTML=`<span class="mark mid">${icon('trend')}</span><div><h2>${title}</h2>
-    <p>${months}か月の利益が現状維持を上回るのは、${counts.join('、')}です。</p></div>`;
+    <p>${months}か月の利益が現状維持を上回るのは、${counts.join('、')}です。${outlook}</p></div>`;
   byId('caseGrid').onclick=event=>{
+    const entry=event.target.closest('[data-expected]');
+    if (entry) {
+      const index=Number(entry.dataset.expected);
+      return showExpectation(index,results[index],weights,expected[index]);
+    }
     const cell=event.target.closest('[data-case]');
     if (!cell) return;
     const {plan,case:j}=cell.dataset;
@@ -1834,6 +1937,11 @@ function drawScenarios() {
       <p class="muted">開始時は${params.users.toLocaleString('ja-JP')}人です。人数は期待値のまま、解約率は0〜100%の範囲で計算し、初期費用と毎月の費用は円単位に丸めます。</p>`);
   };
 }
+byId('probabilities').oninput=drawScenarios;
+byId('resetWeights').onclick=()=>{
+  for (const input of weightInputs) input.value=input.defaultValue;
+  drawScenarios();
+};
 byId('caseSettings').oninput=drawScenarios;
 byId('resetSwings').onclick=()=>{
   byId('caseSettings').querySelectorAll('input').forEach(input=>input.value=input.defaultValue);
@@ -1936,6 +2044,7 @@ function showFormula() {
     <p>価格を変えると既存の利用者にも適用されます。無料体験の延長にかかる費用は毎月の費用に、契約までの遅れは新規有料人数の想定に含めてください。</p>
     <h3>回収の目安</h3><p>累積利益差がゼロ以上になり、期間の最後までマイナスに戻らない最初の月を示します。必要人数は施策実施側の新規人数だけを変えて求めます。</p>
     <h3>3シナリオの比較</h3><p>個別試算を標準とし、楽観では新規人数を増やし、解約率と施策費用を下げます。悲観では逆に動かします。解約率は標準が3%で振れ幅が0.3ポイントなら、楽観で2.7%、悲観で3.3%です。各案の月額と現状維持の条件は変えません。</p>
+    <h3>期待利益</h3><p>悲観・標準・楽観の各シナリオで、期間中の実施後の累計利益に発生確率を掛けて合計します。円単位に丸めてから現状維持の累計利益を引いた額が現状比です。発生確率は4案に共通で、費用回収は各シナリオの利益差から求めます。</p>
     <p class="muted">比較表の税込月額を初期値にした簡易試算です。税金の精算、共通の人件費や固定費は扱いません。各案の人数・費用・解約率は架空の例です。</p>`);
 }
 byId('models').innerHTML=impactPresets.map((p,i)=>`<button data-model="${i}" title="${proposals[i].title}"><small>0${i+1}</small>${p.label}</button>`).join('');
