@@ -652,7 +652,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 #modelGrid .edit-label svg {width:14px; height:14px}
 #modelGrid .symbol {display:grid; place-items:center; width:31px; height:31px; border-radius:9px; margin-bottom:2px}
 #modelGrid .summary-value {flex-direction:column; font-size:clamp(17px,1.75vw,23px); gap:8px; font-weight:720; padding:15px 6px 20px}
-#modelGrid .delta-track {position:relative; background:#e8ecf0; height:6px; border-radius:8px; width:86%}
+.delta-track {position:relative; background:#e8ecf0; height:6px; border-radius:8px; width:86%}
 .delta-track:after {position:absolute; content:''; top:-4px; bottom:-4px; left:50%; width:1px; background:#939daa}
 .delta-track i {position:absolute; height:100%; background:var(--green); left:50%; border-radius:0 5px 5px 0}
 .delta-track .decline {background:#cf6943; left:auto; right:50%; border-radius:5px 0 0 5px}
@@ -666,10 +666,10 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 .grid-tools .jump {padding:4px 0}
 .grid-tools [aria-expanded=true] svg {transform:rotate(-90deg)}
 .grid-tools [aria-expanded=false] svg {transform:rotate(90deg)}
-#outcome {margin:15px 0 0; padding:17px 21px; display:flex; align-items:flex-start; gap:14px}
-#outcome .mark {width:36px; height:36px}
-#outcome .mark svg {width:20px; height:20px}
-#outcome p {color:#495469; margin-top:4px; line-height:1.75}
+.takeaway {margin:15px 0 0; padding:17px 21px; display:flex; align-items:flex-start; gap:14px}
+.takeaway .mark {width:36px; height:36px}
+.takeaway .mark svg {width:20px; height:20px}
+.takeaway p {color:#495469; margin-top:4px; line-height:1.75}
 #compactResults {display:none}
 @media(max-width:940px) {
   #modelGrid [role=table] {min-width:740px}
@@ -693,13 +693,68 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
   #modelGrid [role=table] {min-width:680px}
   #modelGrid [role=row] {grid-template-columns:100px repeat(4,minmax(0,1fr))}
   .grid-tools {padding:10px 14px}
-  #outcome {padding:15px; gap:10px}
-  #outcome .mark {display:none}
-  #outcome p {font-size:13px}
+  .takeaway {padding:15px; gap:10px}
+  .takeaway .mark {display:none}
+  .takeaway p {font-size:13px}
 }
 @media(max-width:365px) {
   #compactResults {padding:7px}
   #compactResults > :is(div,button) {font-size:11px}
+}
+/* Sensitivity of each strategy to the same changes in assumptions. */
+.case-tools {padding:15px 20px; flex-wrap:wrap}
+.case-tools small {display:block; margin-top:3px}
+#caseMetric {gap:3px; background:var(--quiet); padding:3px; border-radius:9px}
+#caseMetric button {padding:6px 16px; font-size:13px; border-radius:7px; color:var(--sub); font-weight:600}
+#caseMetric [aria-pressed=true] {background:white; color:var(--blue); box-shadow:0 1px 4px #22365224}
+.case-row {display:grid; grid-template-columns:24% repeat(3,minmax(0,1fr)); border-top:1px solid var(--line)}
+.case-row > * {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:13px 8px; text-align:center; overflow-wrap:anywhere}
+.case-row > :first-child {flex-direction:row; justify-content:flex-start; padding-left:20px; text-align:left; gap:11px; font-weight:650}
+.case-row > :nth-child(3) {background:#f2f6fd}
+.case-row > * + * {border-left:1px solid #e9edf1}
+.case-row button:hover {box-shadow:inset 0 0 0 2px #bcd3ef}
+.case-row .mark {width:32px; height:32px; border-radius:9px}
+.case-row .opening {color:var(--tone); background:var(--tint)}
+.case-row .jump {padding:2px 0 0; font-size:12px; font-weight:500}
+.case-row .jump svg {width:14px; height:14px}
+.case-row b {font-size:clamp(16px,1.6vw,21px); line-height:1.35}
+.case-row .delta-track {height:5px; width:79%; margin:4px 0}
+.case-row small {font-size:12px}
+.case-header {background:var(--quiet); font-weight:650}
+.case-header > * {padding:10px}
+.case-header > :nth-child(3) {background:#e7f0fe; color:#215aa5}
+.case-result > span:first-child {display:none}
+#caseSettings {margin-bottom:14px; padding:0 19px; font-size:13px}
+#caseSettings summary {padding:13px 0; color:var(--blue); font-weight:600; cursor:pointer}
+#caseSettings summary span {margin-left:12px; color:var(--sub); font-weight:450}
+#caseSummary {word-break:keep-all}
+.case-inputs {display:grid; grid-template-columns:repeat(3,1fr); gap:24px; margin:6px 0 10px}
+.case-inputs input {display:block; width:100%; margin:10px 0; accent-color:var(--blue)}
+.case-inputs output {color:var(--blue); font-weight:650}
+#caseSettings .grid-tools {padding:10px 0}
+@media(max-width:1010px) {
+  .impact-modes a {padding:8px 6px; gap:4px; white-space:nowrap}
+  .case-row > :first-child {padding-left:12px; gap:6px; font-size:13px}
+}
+@media(max-width:800px) {
+  .case-row {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .case-row > :first-child {grid-column:1/-1; justify-content:space-between; padding:11px 14px; border-bottom:1px solid var(--line)}
+  .case-row > :first-child > span:last-child {display:flex; flex:1; justify-content:space-between; align-items:center}
+  .case-row .mark {width:25px; height:25px}
+  .case-result > span:first-child {display:block; font-size:12px; color:var(--sub)}
+  .case-header {display:none}
+  .case-row > * {padding:10px 2px}
+  .case-row b {font-size:clamp(12px,3.5vw,17px)}
+  .case-row small {font-size:11px}
+  .case-tools {padding:12px 14px}
+  .case-tools small {font-size:12px}
+  #caseSettings {padding:0 13px}
+  #caseSettings summary span {display:block; margin:5px 0 0; font-size:12px}
+  .case-inputs {grid-template-columns:1fr; gap:8px}
+}
+@media(max-width:510px) {
+  .impact-modes a {font-size:12px; padding:9px 0}
+  .impact-modes a span {display:none}
 }
 </style>
 <header>
@@ -843,8 +898,33 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
     <div role="group" aria-label="試算の表示">
       <a href="#impact"><span data-icon="impact"></span>個別試算</a>
       <a href="#impact-compare" id="compareLink"><span data-icon="table"></span>4案を比較</a>
+      <a href="#impact-scenarios" id="scenarioLink"><span data-icon="trend"></span>3シナリオ</a>
     </div>
     <span id="reference" hidden></span>
+  </div>
+  <div id="scenarios" hidden>
+    <details class="card" id="caseSettings">
+      <summary>シナリオの振れ幅を調整<span id="caseSummary"></span></summary>
+      <div class="case-inputs">
+        <div><div class="flex between"><label for="joinSwing">毎月の新規人数</label><output for="joinSwing"></output></div><input id="joinSwing" type="range" min="0" max="50" value="10"></div>
+        <div><div class="flex between"><label for="churnSwing">月間解約率</label><output for="churnSwing"></output></div><input id="churnSwing" type="range" min="0" max="5" step="0.1" value="0.3"></div>
+        <div><div class="flex between"><label for="costSwing">初期・毎月の施策費用</label><output for="costSwing"></output></div><input id="costSwing" type="range" min="0" max="50" value="10"></div>
+      </div>
+      <div class="grid-tools"><small>楽観では新規人数を増やし、解約率と費用を下げます。悲観では逆に動かします。</small>
+        <button class="jump flex" id="resetSwings"><span data-icon="history"></span>振れ幅をリセット</button></div>
+    </details>
+    <section class="card">
+      <div class="flex between case-tools">
+        <div><h2 id="caseTitle"></h2><small>棒の中央は0円。金額を押すと内訳が開きます。</small></div>
+        <div class="flex" id="caseMetric" role="group" aria-label="比較する金額">
+          <button data-metric="profit" aria-pressed="true">利益差</button>
+          <button data-metric="revenue" aria-pressed="false">売上差</button>
+        </div>
+      </div>
+      <div id="caseGrid"></div>
+    </section>
+    <section class="card takeaway" id="caseOutcome" aria-live="polite"></section>
+    <p class="note">標準は各案の個別試算と同じ条件です。現状維持の条件と各案の月額は固定し、4案はそれぞれ単独で試算します。振れ幅は仮定です。</p>
   </div>
   <div id="allImpacts" hidden>
     <div class="card" id="compactResults"></div>
@@ -855,7 +935,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
         <small>必要人数は、現状維持の利益に届くために毎月必要な新規有料ユーザー数です。</small>
       </div>
     </section>
-    <section class="card" id="outcome" aria-live="polite"></section>
+    <section class="card takeaway" id="outcome" aria-live="polite"></section>
     <p class="note" id="commonNote"></p>
     <p class="note">利益は売上から利用原価と施策費用を引いた額です。4案はそれぞれ単独で実施する想定です。</p>
   </div>
@@ -1626,6 +1706,11 @@ function baseline() {
 }
 
 const isComparing = ()=>location.hash==='#impact-compare';
+const isScenarioView = ()=>location.hash==='#impact-scenarios';
+function showReference(current) {
+  const baselineLabel=`現状維持の${months}か月累計`;
+  byId('reference').innerHTML=`<span>${baselineLabel}　</span>売上 <b>${yen(current.revenue)}</b>　利益 <b>${yen(current.profit)}</b>`;
+}
 const strategyMarks = [['play','mid'],['link','up'],['flask','opening'],['users','high']];
 function drawComparison() {
   const base=baseline();
@@ -1637,8 +1722,7 @@ function drawComparison() {
   const label=p=>modelValues[plans.indexOf(p)].label;
   const mark=p=>p.change===top && top>0?'top-plan':'';
   const neededText=p=>p.plan.price<=p.plan.unit?'対象外':p.needed.toLocaleString('ja-JP')+'人';
-  const baselineLabel=`現状維持の${months}か月累計`;
-  byId('reference').innerHTML=`<span>${baselineLabel}　</span>売上 <b>${yen(current.revenue)}</b>　利益 <b>${yen(current.profit)}</b>`;
+  showReference(current);
   const row=(label,format,cls='')=>`<div role="row" class="${cls}"><div role="rowheader">${label}</div>
     ${plans.map(p=>`<div role="cell" class="${mark(p)}">${format(p)}</div>`).join('')}</div>`;
   const detailRows=[
@@ -1686,7 +1770,82 @@ function drawComparison() {
   byId('outcome').innerHTML=`<span class="mark mid">${icon('impact')}</span><div><h2>${heading}</h2><p>${message}</p></div>`;
   byId('commonNote').textContent=`共通の前提　開始時${commonValues.users.toLocaleString('ja-JP')}人 ・ 月間原価${money(commonValues.unit)}／人 ・ 現状の月額${money(commonValues.price)}／人 ・ 月${commonValues.joins.toLocaleString('ja-JP')}人の新規契約 ・ 月間解約率${commonValues.churn}%`;
 }
-byId('allImpacts').onclick=event=>{
+const caseNames=['悲観','標準','楽観'];
+function scenarioModel(model,direction,joins,churn,cost) {
+  const adjustedCost=n=>Math.round(n*(100-direction*cost)/100);
+  return {...model,
+    joinsAfter:model.joinsAfter*(100+direction*joins)/100,
+    churnAfter:Math.min(100,Math.max(0,Math.round((model.churnAfter-direction*churn)*10)/10)),
+    initial:adjustedCost(model.initial),monthly:adjustedCost(model.monthly)};
+}
+function drawScenarios() {
+  const base=baseline();
+  showReference(base.at(-1));
+  const swings=[...byId('caseSettings').querySelectorAll('input')].map((input,i)=>{
+    byId('caseSettings').querySelector(`output[for="${input.id}"]`).textContent='±'+input.value+(i===1?'ポイント':'%');
+    return input.valueAsNumber;
+  });
+  const [joins,churn,cost]=swings;
+  byId('caseSummary').textContent=`新規 ±${joins}%　解約率 ±${churn}ポイント　施策費用 ±${cost}%`;
+  const results=modelValues.map(model=>[-1,0,1].map(direction=>
+    simulate(scenarioModel(model,direction,...swings),base)));
+  const metric=byId('caseMetric').querySelector('[aria-pressed=true]');
+  const key=metric.dataset.metric;
+  const change=p=>p.b[key]-p.a[key];
+  const scale=Math.max(1,...results.flat().map(p=>Math.abs(change(p))));
+  byId('caseTitle').textContent=`${months}か月の${metric.textContent}と費用回収`;
+  byId('caseGrid').innerHTML=`<div class="case-row case-header"><span>戦略</span>${caseNames.map(name=>`<span>${name}</span>`).join('')}</div>`+
+    results.map((cases,i)=>{
+      const [symbol,tone]=strategyMarks[i];
+      const label=modelValues[i].label;
+      return `<div class="case-row">
+        <button data-edit="${i}" aria-label="${label}の標準の前提を編集"><span class="mark ${tone}">${icon(symbol)}</span>
+          <span>${label}<span class="jump flex">標準の前提を編集 ${icon('right')}</span></span></button>
+        ${cases.map((p,j)=>{
+          const diff=change(p);
+          return `<button class="case-result" data-case="${j}" data-plan="${i}"
+            aria-label="${label}・${caseNames[j]}の内訳　${metric.textContent}${signed(diff)}　回収 ${p.recovery}">
+            <span>${caseNames[j]}</span><b class="${inkFor(diff)}">${signed(diff)}</b>
+            <span aria-hidden="true" class="delta-track"><i class="${diff<0?'decline':''}" style="width:${50*Math.abs(diff)/scale}%"></i></span>
+            <small>${p.recovery==='期間内なし'?'期間内未回収':p.recovery==='差なし'?'差なし':p.recovery+'に回収'}</small>
+          </button>`;
+        }).join('')}
+      </div>`;
+    }).join('');
+  const positive=cases=>cases.every(p=>p.change>0);
+  const steady=modelValues.filter((_,i)=>positive(results[i])).map(m=>m.label);
+  const counts=caseNames.map((name,j)=>name+'で'+results.filter(cases=>cases[j].change>0).length+'案');
+  const title=steady.length?'全シナリオで増益となるのは'+steady.join('・'):'全シナリオで増益となる案はありません';
+  byId('caseOutcome').innerHTML=`<span class="mark mid">${icon('trend')}</span><div><h2>${title}</h2>
+    <p>${months}か月の利益が現状維持を上回るのは、${counts.join('、')}です。</p></div>`;
+  byId('caseGrid').onclick=event=>{
+    const cell=event.target.closest('[data-case]');
+    if (!cell) return;
+    const {plan,case:j}=cell.dataset;
+    const {a,b,plan:params,recovery}=results[plan][j];
+    show(modelValues[plan].label+' ・ '+caseNames[j],`
+      <h3>${months}か月の収支</h3>
+      ${financialBreakdown(a,b)}
+      <p>費用回収　${recovery}</p>
+      <h3>このシナリオの前提</h3>
+      <p>新規有料ユーザー 月${params.joins.toLocaleString('ja-JP')}人 ・ 月間解約率 ${params.churn}%<br>
+        1人あたり月額 ${yen(params.price)} ・ 月間原価 ${yen(params.unit)}<br>
+        初期費用 ${yen(params.initial)} ・ 毎月の費用 ${yen(params.monthly)}</p>
+      <p class="muted">開始時は${params.users.toLocaleString('ja-JP')}人です。人数は期待値のまま、解約率は0〜100%の範囲で計算し、初期費用と毎月の費用は円単位に丸めます。</p>`);
+  };
+}
+byId('caseSettings').oninput=drawScenarios;
+byId('resetSwings').onclick=()=>{
+  byId('caseSettings').querySelectorAll('input').forEach(input=>input.value=input.defaultValue);
+  drawScenarios();
+};
+byId('caseMetric').onclick=event=>{
+  const metric=event.target.closest('[data-metric]');
+  if (!metric) return;
+  byId('caseMetric').querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===metric)));
+  drawScenarios();
+};
+byId('allImpacts').onclick=byId('scenarios').onclick=event=>{
   const edit=event.target.closest('[data-edit]');
   if (!edit) return;
   selectProposal(Number(edit.dataset.edit));
@@ -1700,23 +1859,28 @@ byId('showAssumptions').onclick=event=>{
   button.querySelector('span').textContent=expanded?'各案の前提を閉じる':'各案の前提を比較';
 };
 function openImpact() {
-  const comparing=isComparing();
-  byId('singleImpact').hidden=comparing;
-  byId('allImpacts').hidden=!comparing;
-  byId('reference').hidden=!comparing;
+  const single=!isComparing() && !isScenarioView();
+  byId('singleImpact').hidden=!single;
+  byId('allImpacts').hidden=!isComparing();
+  byId('scenarios').hidden=!isScenarioView();
+  byId('reference').hidden=single;
   document.querySelectorAll('.impact-modes a').forEach(link=>{
     if (link.hash===location.hash) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   });
-  if (comparing) {
-    byId('compareLink').removeAttribute('aria-disabled');
-    drawComparison();
+  if (single) renderModel();
+  else {
+    setCompareDisabled(false);
+    if (isScenarioView()) drawScenarios();
+    else drawComparison();
   }
-  else renderModel();
 }
-byId('compareLink').onclick=event=>{
+function setCompareDisabled(disabled) {
+  for (const id of ['compareLink','scenarioLink']) byId(id).setAttribute('aria-disabled',String(disabled));
+}
+byId('compareLink').onclick=byId('scenarioLink').onclick=event=>{
   const bad=byId('fields').querySelector(':invalid');
-  if (!isComparing() && bad) {
+  if (!byId('singleImpact').hidden && bad) {
     event.preventDefault();
     bad.focus();
   }
@@ -1726,7 +1890,7 @@ function updateImpact() {
   const inputs=[...byId('fields').querySelectorAll('input')];
   const invalid=inputs.find(el=>!el.validity.valid);
   byId('impactOutput').hidden=!!invalid;
-  byId('compareLink').setAttribute('aria-disabled',String(!!invalid));
+  setCompareDisabled(!!invalid);
   byId('validation').textContent=invalid?`${invalid.getAttribute('aria-label')}は0〜${Number(invalid.max).toLocaleString('ja-JP')}の範囲で${invalid.step==='1'?'整数':'小数第1位まで'}を入力してください。`:'';
   if (invalid) {impactRows=[];return;}
   for (const input of inputs) {
@@ -1748,8 +1912,11 @@ function updateImpact() {
     `${months}か月の利益を現状以上にするには、毎月の新規有料ユーザーが <b>${needed.toLocaleString('ja-JP')}人以上</b> 必要です。${delta>0?'想定より月'+delta.toLocaleString('ja-JP')+'人不足しています。':'月'+plan.joins.toLocaleString('ja-JP')+'人の想定で条件を満たします。'}`;
   byId('threshold').innerHTML='<strong>回収の目安</strong>'+condition;
   byId('periodLabel').textContent=months+'か月の累計';
+  byId('breakdown').innerHTML=financialBreakdown(a,b);
+}
+function financialBreakdown(a,b) {
   const items=[['売上','revenue'],['利用原価','usage'],['施策費用','spending'],['利益','profit']];
-  byId('breakdown').innerHTML=`<div class="figures"><span>項目</span><span>現状維持</span><span>施策実施</span><span>差額</span>
+  return `<div class="figures"><span>項目</span><span>現状維持</span><span>施策実施</span><span>差額</span>
     ${items.map(([label,key])=>{
       const diff=b[key]-a[key], cls=key==='profit'?'emph':'';
       return `<span class="${cls}">${label}</span><span class="${cls}">${yen(a[key])}</span><span class="${cls}">${yen(b[key])}</span>
@@ -1768,6 +1935,7 @@ function showFormula() {
     <h3>売上と利益</h3><p>売上は各月の有料人数に月額を掛けた合計です。利用原価も同じ人数に応じて計算し、両方を累計で円単位に丸めます。初期費用は初月に1回、毎月の費用は初月から毎月引きます。</p>
     <p>価格を変えると既存の利用者にも適用されます。無料体験の延長にかかる費用は毎月の費用に、契約までの遅れは新規有料人数の想定に含めてください。</p>
     <h3>回収の目安</h3><p>累積利益差がゼロ以上になり、期間の最後までマイナスに戻らない最初の月を示します。必要人数は施策実施側の新規人数だけを変えて求めます。</p>
+    <h3>3シナリオの比較</h3><p>個別試算を標準とし、楽観では新規人数を増やし、解約率と施策費用を下げます。悲観では逆に動かします。解約率は標準が3%で振れ幅が0.3ポイントなら、楽観で2.7%、悲観で3.3%です。各案の月額と現状維持の条件は変えません。</p>
     <p class="muted">比較表の税込月額を初期値にした簡易試算です。税金の精算、共通の人件費や固定費は扱いません。各案の人数・費用・解約率は架空の例です。</p>`);
 }
 byId('models').innerHTML=impactPresets.map((p,i)=>`<button data-model="${i}" title="${proposals[i].title}"><small>0${i+1}</small>${p.label}</button>`).join('');
@@ -1786,7 +1954,8 @@ byId('restore').onclick=()=>{
 const periods=[3,6,12].map(n=>({name:n+'か月',value:n}));
 function changePeriod(value) {
   months=value;
-  if (isComparing()) drawComparison();
+  if (isScenarioView()) drawScenarios();
+  else if (isComparing()) drawComparison();
   else updateImpact();
 }
 if (hasPicker) DSUI.pick(byId('duration'),{label:'試算期間',cap:'期間',value:months,items:periods,onChange:changePeriod,right:true});
@@ -1797,7 +1966,7 @@ else {
 
 function switchPage() {
   const hash = location.hash;
-  const routes = {'#market':'market','#timeline':'timeline','#swot':'swot','#impact':'impact','#impact-compare':'impact'};
+  const routes = {'#market':'market','#timeline':'timeline','#swot':'swot','#impact':'impact','#impact-compare':'impact','#impact-scenarios':'impact'};
   const page = Object.values(strategyLinks).includes(hash) ? 'strategy' : routes[hash] || 'comparison';
   for (const main of document.querySelectorAll('main')) main.hidden = main.id!==page;
   document.querySelectorAll('nav a').forEach(a=>{
