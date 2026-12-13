@@ -1,0 +1,208 @@
+/* DayShirube — AI connections during Getting started. */
+"use strict";
+
+const START_AI = { connections: new Map(), pricing: null };
+const startAgentKey = () => "focus-start-agent:" + D.root;
+const startSpinner = () => `<span class="motion-spinner" aria-hidden="true"></span>`;
+
+function startAiSelection() {
+  const saved = localStorage.getItem(startAgentKey());
+  const empty = { agents: [], continued: false };
+  if (!saved) return empty;
+  // Earlier versions stored a single provider ID under this key.
+  if (!saved.startsWith("{")) return { agents: [saved], continued: true };
+  try {
+    const { agents, continued } = JSON.parse(saved);
+    return { agents: agents.filter((id) => typeof id === "string"), continued: continued === true };
+  } catch { return empty; }
+}
+
+const startAgents = () => startAiSelection().agents;
+
+function startAiDone() {
+  const selection = startAiSelection();
+  return selection.continued && selection.agents.length > 0;
+}
+
+function finishStartAi() {
+  const selection = startAiSelection();
+  if (!selection.agents.length) return false;
+  localStorage.setItem(startAgentKey(), JSON.stringify({ ...selection, continued: true }));
+  return true;
+}
+
+function startConnectResult(agent, phase) {
+  const selection = startAiSelection();
+  const hasAgent = selection.agents.includes(agent);
+  if (phase === "ready" && !hasAgent) selection.agents.push(agent);
+  else if (phase === "setup" && hasAgent) selection.agents = selection.agents.filter((id) => id !== agent);
+  else return;
+  localStorage.setItem(startAgentKey(), JSON.stringify(selection));
+}
+
+function startAiCheckButton(agent, label, busy = false) {
+  return `<button type="button" class="btn sm" data-start-check-agent="${esc(agent)}" ${busy ? 'disabled aria-busy="true"' : ""}>
+    ${busy ? startSpinner() : ""}${tr(label)}</button>`;
+}
+
+function startAiStatus(agent) {
+  return startAgents().includes(agent)
+    ? `<span class="start-ok" role="status">${I.check}${tr("接続済み")}</span>` : "";
+}
+
+function startCliHelp(agent, state) {
+  if (state.phase === "error") return `<small class="sub" role="status">${tr("接続を確認できませんでした")}</small>`;
+  const s = state.info;
+  if (!s || state.phase !== "setup") return "";
+  if (!s.path) return `<b>${tr("CLI が未検出")}</b>${agentInstall(s, startAiCheckButton(agent, "CLI を探し直す"))}`;
+  const login = state.login;
+  const label = agentAuth(s) === "unknown" ? "ログインの確認が必要" : "ログインが必要";
+  const manual = agentManualLogin(s);
+  return `<b>${tr(label)}</b>
+    ${login ? `<p class="sub" role="status">${login === "opening" ? startSpinner() + " " : ""}${tr({
+      opening: "ログインを開いています…",
+      waiting: "開いたウィンドウでログインしてください。完了すると、自動で確認します。",
+      failed: "ログイン画面を開けませんでした。下のコマンドをターミナルで実行してください。",
+      expired: "ログインが終わったら［ログインを確かめる］を押してください。",
+    }[login])}</p>` : ""}
+    <div class="conn-acts">
+      ${s.login_launch ? `<button type="button" class="btn sm" data-start-login="${esc(agent)}"
+        ${login === "opening" || login === "waiting" ? "disabled" : ""}>${tr("ログインを開く")}</button>` : ""}
+      ${startAiCheckButton(agent, "ログインを確かめる")}
+    </div>
+    ${s.login_launch ? `<details class="conn-more" ${login === "failed" ? "open" : ""}>
+      <summary>${tr("ターミナルでログインする")}</summary>${manual}</details>` : manual}`;
+}
+
+function startCliRow(item) {
+  const agent = item.agent;
+  const state = START_AI.connections.get(agent) || {};
+  const busy = state.phase === "checking";
+  const connected = startAgents().includes(agent);
+  const help = startCliHelp(agent, state);
+  return `<li class="start-agent${connected ? " on" : ""}" data-start-ai-row="${esc(agent)}" tabindex="-1">
+    ${aiConnIcon(agent)}<div class="start-agent-n"><b>${esc(item.name)}</b><small>${esc(item.plan)}</small></div>
+    ${!busy ? startAiStatus(agent) : ""}
+    ${state.phase === "setup" ? "" : startAiCheckButton(agent, busy ? "確認中…" : state.phase === "error" ? "再試行" : connected ? "再確認" : "つなぐ", busy)}
+    ${help ? `<div class="start-agent-help">${help}</div>` : ""}</li>`;
+}
+
+function startCloudActions(path) {
+  const agent = path.agent;
+  const phase = START_AI.connections.get(agent)?.phase;
+  const notice = { setup: "アカウントで PC の接続と利用枠を確かめてください。", error: "接続を確認できませんでした" }[phase];
+  const canCheck = startParams().get("from") === "account" || startAgents().includes(agent) || phase;
+  return `<div class="start-path-go" data-start-ai-row="${esc(agent)}" tabindex="-1">
+    ${notice ? `<small class="sub" role="status">${tr(notice)}</small>` : ""}
+    ${phase !== "checking" ? startAiStatus(agent) : ""}<a class="btn sm" href="#/${esc(path.route)}&start=1">${esc(path.label)}${I.arrow || ""}</a>
+    ${canCheck ? startAiCheckButton(agent, phase === "checking" ? "確認中…" : "接続を確認する", phase === "checking") : ""}</div>`;
+}
+
+function startAiPaths(step) {
+  const cards = step.paths.map((path) => {
+    const head = `<div class="start-path-h">${path.items ? "" : aiConnIcon(path.agent)}<b>${esc(path.title)}</b><span class="badge">${esc(path.tag)}</span></div>
+      <p class="start-path-d">${esc(path.desc)}</p>`;
+    const content = path.items ? `<ul class="start-agents">${path.items.map(startCliRow).join("")}</ul>`
+      : startAiPlans() + startCloudActions(path);
+    return `<section class="start-path" data-start-path="${esc(path.id)}">${head}${content}</section>`;
+  });
+  return `<div class="start-paths">${cards.join(`<span class="start-or">${tr("または")}</span>`)}</div>`;
+}
+
+function paintStartAi(agent) {
+  const page = document.querySelector('#view [data-start-page="ai"]');
+  if (!page) return;
+  const selector = `[data-start-ai-row="${CSS.escape(agent)}"]`;
+  const row = page.querySelector(selector);
+  const path = startStep("ai").paths.find((p) => p.agent === agent || p.items?.some((item) => item.agent === agent));
+  if (!row || !path) return;
+  const wasFocused = row.contains(document.activeElement);
+  row.outerHTML = path.items ? startCliRow(path.items.find((item) => item.agent === agent)) : startCloudActions(path);
+  if (wasFocused) {
+    const updated = page.querySelector(selector);
+    (updated.querySelector("button:not([disabled])") || updated).focus({ preventScroll: true });
+  }
+  page.querySelector('[data-start-go="next"]').disabled = !startAgents().length;
+}
+
+async function checkStartAgent(agent) {
+  if (START_AI.connections.get(agent)?.phase === "checking") return;
+  const state = { phase: "checking" };
+  START_AI.connections.set(agent, state);
+  paintStartAi(agent);
+  try {
+    if (agent === "bridge-ai") {
+      const result = await apiGet("/api/start?agent=bridge-ai");
+      state.phase = result.state;
+    } else {
+      state.info = await apiGet("/api/agent-setup?agent=" + encodeURIComponent(agent));
+      state.phase = state.info.path && agentAuth(state.info) === "signed_in" ? "ready" : "setup";
+    }
+  } catch { state.phase = "error"; }
+  startConnectResult(agent, state.phase);
+  paintStartAi(agent);
+}
+
+async function openStartAgentLogin(agent) {
+  const state = START_AI.connections.get(agent);
+  if (!state || state.phase !== "setup" || ["opening", "waiting"].includes(state.login)) return;
+  state.login = "opening";
+  paintStartAi(agent);
+  const current = () => START_AI.connections.get(agent) === state;
+  try {
+    await api("/api/agent-setup", { action: "open-login", agent });
+  } catch {
+    if (current()) { state.login = "failed"; paintStartAi(agent); }
+    return;
+  }
+  if (!current()) return;
+  state.login = "waiting";
+  paintStartAi(agent);
+  const deadline = Date.now() + 120000;
+  const check = async () => {
+    if (!current()) return;
+    if (!document.hidden) {
+      try {
+        const result = await apiGet("/api/start?agent=" + encodeURIComponent(agent));
+        if (!current()) return;
+        if (result.state === "ready") {
+          state.phase = "ready";
+          startConnectResult(agent, "ready");
+          paintStartAi(agent);
+          return;
+        }
+      } catch { /* Let the user finish signing in or check again manually. */ }
+    }
+    if (Date.now() < deadline) { setTimeout(check, 5000); return; }
+    state.login = "expired";
+    paintStartAi(agent);
+  };
+  setTimeout(check, 3500);
+}
+
+document.addEventListener("click", (e) => {
+  const check = e.target.closest?.("[data-start-check-agent]");
+  if (check) { checkStartAgent(check.dataset.startCheckAgent); return; }
+  const login = e.target.closest?.("[data-start-login]");
+  if (login) openStartAgentLogin(login.dataset.startLogin);
+});
+
+// Read public prices without looking up the linked account.
+function startAiPlans() {
+  if (!START_AI.pricing) {
+    START_AI.pricing = { loading: true };
+    apiGet("/api/account?plans=1").then((pricing) => { START_AI.pricing = pricing; })
+      .catch(() => { START_AI.pricing = {}; })
+      .finally(() => { const box = document.querySelector("[data-start-plans]"); if (box) box.outerHTML = startAiPlans(); });
+  }
+  if (START_AI.pricing.loading) return `<div data-start-plans><p class="start-plans-wait sub">${tr("料金を確かめています…")}</p></div>`;
+  const plans = (START_AI.pricing.plans || []).filter((p) => ["ai", "set"].includes(p.id));
+  if (!plans.length) return "<div data-start-plans></div>";
+  const row = (p) => {
+    const price = p.price == null ? `<small>${tr("料金未掲載")}</small>` : `${acctYen(p.price)}${p.price > 0 ? `<small>${tr(" / 月")}</small>` : ""}`;
+    const quota = Number.isSafeInteger(p.included_microusd) && p.included_microusd > 0 ? tr("毎月のAI利用枠") : "";
+    const note = [quota, p.id === "set" ? tr("スマホからも使える") : ""].filter(Boolean).join(uiLanguage === "ja" ? " ＋ " : " + ") || tr((p.features || [])[0] || "");
+    return `<li data-start-plan="${esc(p.id)}"><span class="start-plan-n">${esc(tr(p.name))}<small>${esc(note)}</small></span><b class="start-plan-p">${price}</b></li>`;
+  };
+  return `<div data-start-plans><ul class="start-plans">${plans.map(row).join("")}</ul>${START_AI.pricing.test ? `<p class="start-plans-wait sub">${tr("テスト中・請求は発生しません")}</p>` : ""}</div>`;
+}

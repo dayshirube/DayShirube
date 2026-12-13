@@ -1,38 +1,32 @@
 /* DayShirube — 一画面ずつ進める「はじめに」。設定は /api/start で保存する。 */
 "use strict";
 
-const START = { data: null, loading: false, language: null, at: 0, error: "", connections: {}, check: 0,
+const START = { data: null, loading: false, language: null, at: 0, error: "",
   saving: false, draft: null, pending: "", saveError: "", meetingOpen: false, focusHeading: false,
-  enter: { page: "", at: 0, dir: 1 }, readyAt: {}, point: null, celebrate: false };
+  enter: { page: "", at: 0, dir: 1 }, point: null, celebrate: false };
 const START_PAGES = ["ai", "hours", "projects"];
 const START_SETUP_PAGES = ["welcome", ...START_PAGES];
-const START_ORDER = ["intro", "welcome", "checking", ...START_PAGES, "complete", "later"];
+const START_ORDER = ["intro", ...START_SETUP_PAGES, "complete", "later"];
 const startMotion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Milliseconds since `at` while an entrance animation is still running, otherwise -1.
 // Repaints pass it as a negative delay so status updates do not restart the animation.
 const startSince = (at, span) => { const t = Date.now() - (at || 0); return at && t < span ? t : -1; };
 const startKey = () => "focus-start-opened:" + D.root;
 const startOpened = () => localStorage.getItem(startKey()) === "1";
-const startParam = () => new URLSearchParams(location.hash.split("?")[1]).get("step");
+const startParams = () => new URLSearchParams(location.hash.split("?")[1]);
+const startParam = () => startParams().get("step");
 const startStep = (id) => START.data?.steps.find((s) => s.id === id);
-const startConnected = () => (START.data?.ai_candidates || []).filter((a) => START.connections[a.id] === "ready");
-const startIsDone = (id) => id === "ai" ? startConnected().length > 0 : startStep(id)?.done;
+const startIsDone = (id) => id === "ai" ? startAiDone() : startStep(id)?.done;
 const startNext = () => START_PAGES.find((id) => !startIsDone(id)) || "complete";
-const startChecking = () => Object.values(START.connections).includes("checking");
 
-// withAI=false はチャットの案内用。AI の接続確認（時間のかかる問い合わせ）をしない
-async function loadStart(force = false, withAI = true) {
+async function loadStart(force = false) {
   if (!SERVED || START.loading) return;
-  if (!force && START.language === uiLanguage && Date.now() - START.at < 30000) {
-    if (withAI && START.data && !START.check) checkStartAI();
-    return;
-  }
+  if (!force && START.language === uiLanguage && Date.now() - START.at < 30000) return;
   START.loading = true;
   const language = uiLanguage;
   try {
     START.data = await apiGet("/api/start");
     START.error = "";
-    if (withAI && (force || !START.check)) checkStartAI();
   } catch (e) { START.error = e.message; }
   START.language = language;
   START.at = Date.now();
@@ -45,41 +39,15 @@ function paintStart() {
   // チャットは入力中を消さないよう、案内の部分だけ差し替える
   document.querySelectorAll("[data-start-hint]").forEach((el) => { el.outerHTML = startHint(); });
 }
-async function checkStartAI() {
-  const check = ++START.check;
-  const rows = START.data?.ai_candidates || [];
-  START.connections = Object.fromEntries(rows.map(({ id }) => [id, "checking"]));
-  await Promise.all(rows.map(async ({ id }) => {
-    let state;
-    try { ({ state } = await apiGet("/api/start?agent=" + encodeURIComponent(id))); }
-    catch { state = "error"; }
-    if (check !== START.check || START.connections[id] !== "checking") return;
-    START.connections[id] = state;
-    if (state === "ready") START.readyAt[id] = Date.now();
-    paintStart();
-  }));
-}
-
-function startRecordConnection(id, label, state) {
-  if (route() !== "start" || !START.data) return;
-  if (state === "ready" && !START.data.ai_candidates.some((row) => row.id === id)) {
-    START.data.ai_candidates.push({ id, label });
-  }
-  if (state === "ready" && START.connections[id] !== "ready") START.readyAt[id] = Date.now();
-  START.connections[id] = state;
-  paintStart();
-}
-
 function startPage() {
   const next = startNext(), current = startParam();
-  if (["welcome", "later"].includes(current)) return current;
+  if (["welcome", "ai", "later"].includes(current)) return current;
   if (START_PAGES.includes(current) && (startIsDone(current) || current === next)) return current;
-  if (next === "ai" && startChecking() && !current && (startOpened() || (startIsDone("hours") && startIsDone("projects")))) return "checking";
   if (current || startOpened() || next === "complete") return next;
   return localStorage.getItem(startKey()) === "appearance" ? "welcome" : "intro";
 }
-function startButton(target, label, primary = false, disabled = false, extra = "") {
-  return `<button type="button" class="btn ${primary ? "primary" : ""} ${extra}" data-start-go="${target}" ${disabled ? "disabled" : ""}>${esc(tr(label))}</button>`;
+function startButton(target, label, primary = false, disabled = false) {
+  return `<button type="button" class="btn ${primary ? "primary" : ""}" data-start-go="${target}" ${disabled ? "disabled" : ""}>${esc(tr(label))}</button>`;
 }
 
 function startProgress(page) {
@@ -91,14 +59,13 @@ function startProgress(page) {
     : progress === total ? tr("{total} ステップ完了", { total })
       : tr("全 {total} ステップ", { total });
   // The line runs between the step dots: it reaches the current dot, or the last one when finished.
-  const at = page === "checking" ? 1 : current;
-  const reach = at >= 0 ? at : page === "complete" ? total - 1 : Math.max(0, progress - 1);
+  const reach = current >= 0 ? current : page === "complete" ? total - 1 : Math.max(0, progress - 1);
   const names = { welcome: "見た目", ai: "AI", hours: "働く時間", projects: "大枠" };
   const entering = START.enter.page === page && START.enter.dir > 0;
   const steps = START_SETUP_PAGES.map((id, i) => {
-    const done = page === "complete" || (id === "welcome" ? at !== 0 : startIsDone(id));
-    const state = i === at ? "current" : done ? "done" : "todo";
-    const just = entering && state === "done" && (i === at - 1 || (page === "complete" && i === total - 1));
+    const done = page === "complete" || (id === "welcome" ? current !== 0 : startIsDone(id));
+    const state = i === current ? "current" : done ? "done" : "todo";
+    const just = entering && state === "done" && (i === current - 1 || (page === "complete" && i === total - 1));
     const inner = `<span class="start-node-dot">${state === "done" ? I.check : i + 1}</span><span class="start-node-name">${esc(tr(names[id]))}</span>`;
     return `<li class="start-node ${state}${just ? " just" : ""}">${state === "done"
       ? `<button type="button" data-start-jump="${id}">${inner}</button>`
@@ -158,7 +125,7 @@ function viewStart() {
   START.focusHeading = false;
   if (!SERVED) return `<h1>${tr("はじめに")}</h1><p class="readonly-note">${tr("経由（http://localhost:8765）で使えます。")}</p>`;
   const launchIntro = startParam() === "intro";
-  loadStart(false, !launchIntro);
+  loadStart();
   if (!launchIntro && (!START.data || START.language !== uiLanguage)) return `<section class="panel start-wizard"><h1>${tr("はじめに")}</h1>
     <p role="status">${esc(START.error || tr("確認しています…"))}</p>${START.error ? `<button class="btn" data-start-refresh>${tr("再試行")}</button>` : ""}
     ${startButton("today", "スキップ")}</section>`;
@@ -173,22 +140,17 @@ function viewStart() {
     START.celebrate = page === "complete" && START_PAGES.includes(from);
   }
   if (page === "intro") return startIntro();
-  const titles = { welcome: "表示を設定する", checking: "AI の接続を確認しています", complete: "設定できました", later: "あとから設定" };
+  const titles = { welcome: "表示を設定する", complete: "設定できました", later: "あとから設定" };
   const n = START_PAGES.indexOf(page);
   const previous = n > 0 ? startButton(START_PAGES[n - 1], "戻る") : n === 0 ? startButton("welcome", "戻る") : "";
-  const nudge = page === "ai" && startConnected().some((a) => startSince(START.readyAt[a.id], 1600) >= 0);
-  const next = startButton("next", "続ける", true, !startIsDone(page), nudge ? "start-nudge" : "");
+  const next = startButton("next", "続ける", true, page === "ai" && !startAgents().length);
   let body = "", actions = "";
   if (page === "welcome") {
     body = `<div class="start-preferences">${languageSettings()}${startLook()}</div>`;
-    actions = startButton("next", "続ける", true);
+    actions = startButton("ai", "続ける", true);
   } else if (page === "ai") {
-    const ready = startConnected();
-    body = `<p>${esc(s.why)}</p><p role="status" class="sub">${ready.length
-      ? `${tr("利用可能")}${esc(" · " + ready.map((a) => a.label).join(" / "))}`
-      : tr(startChecking() ? "AI の接続を確認しています" : "使いたい AI の［つなぐ］を押してください。CLI とログイン状態を確認します。")}</p>
-      ${startAiPaths({ ...s, connected: ready.map((a) => a.id) })}`;
-    actions = `${previous}<button type="button" class="btn" data-start-refresh>${tr("接続を確認する")}</button>${next}`;
+    body = `<p>${esc(s.why)}</p>${startAiPaths(s)}`;
+    actions = previous + next;
   } else if (page === "hours" || page === "projects") {
     body = `<p>${esc(s.why)}</p>${startForm(page)}`;
     actions = `${previous}<button type="submit" form="start-main-form" class="btn primary">${tr("保存して続ける")}</button>
@@ -248,9 +210,9 @@ function startOptional() {
 function startBanner() {
   if (!SERVED) return "";
   loadStart();
-  if (START.data && startNext() === "complete") return startFirstSteps();
+  if (startIsDone("hours") && startIsDone("projects")) return startFirstSteps();
   if (localStorage.getItem("focus-start-hide") === "1") return "";
-  if (!START.data || (startNext() === "ai" && startChecking())) return "";
+  if (!START.data) return "";
   return `<div class="readonly-note start-banner" style="background:var(--accent-soft)">${I.target}<span><b>${tr("初めての設定")}</b> ·
     ${tr("次は「{title}」。", { title: esc(startStep(startNext()).title) })}</span><span class="memo-spacer"></span>
     <a class="btn sm primary" href="#/start">${tr("はじめにを開く / Getting started")}</a><button type="button" class="icon-btn sm" data-start-hide aria-label="${tr("閉じる")}">${I.x}</button></div>`;
@@ -258,7 +220,7 @@ function startBanner() {
 // 初回の設定を途中で閉じた人向け。ホーム（チャット）の空の画面から「はじめに」へ戻れるようにする
 function startHint() {
   if (!SERVED) return "";
-  loadStart(false, false);
+  loadStart();
   const ready = START.data && START.language === uiLanguage;
   const setup = ready && !(startIsDone("hours") && startIsDone("projects"));
   const html = !ready ? "" : !setup ? startFirstSteps()
@@ -355,7 +317,7 @@ function startThemeReveal(apply) {
   root.style.setProperty("--start-vt-y", `${y}px`);
   root.style.setProperty("--start-vt-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
   root.classList.add("start-theme-vt");
-  document.startViewTransition(apply).finished.finally(() => root.classList.remove("start-theme-vt"));
+  startScreenTransition(apply).finished.finally(() => root.classList.remove("start-theme-vt"));
 }
 
 // 設定のあとの「はじめの一歩」。チャットの空の画面と「今日」に出す。全部済むか閉じると出さない
@@ -372,42 +334,6 @@ function startFirstSteps() {
       ${x.done ? "" : x.action.kind === "route" ? `<a class="btn sm" href="#/${esc(x.action.route)}">${esc(x.action.label)}</a>`
         : `<button type="button" class="btn sm" data-first-chat="${esc(x.action.text)}">${esc(x.action.label)}</button>`}</li>`).join("")}</ul>
   </section>`;
-}
-function startAiPaths(s) {
-  const on = new Set(s.connected || []);
-  const status = (id) => {
-    const state = START.connections[id];
-    if (on.has(id)) {
-      const t = startSince(START.readyAt[id], 900);
-      return `<span class="start-ok${t >= 0 ? `" data-pop style="--start-pop:${t}ms` : ""}">${I.check}${tr("利用可能")}</span>`;
-    }
-    if (state === "checking") return `<small class="sub">${tr("確認中…")}</small>`;
-    if (state === "error") return `<small class="sub">${tr("接続を確認できませんでした")}</small>`;
-    return "";
-  };
-  const card = (p) => {
-    const head = `<div class="start-path-h">${p.items ? "" : aiConnIcon(p.agent)}<b>${esc(p.title)}</b><span class="badge">${esc(p.tag)}</span></div><p class="start-path-d">${esc(p.desc)}</p>`;
-    if (!p.items) return `<section class="start-path" data-start-path="${esc(p.id)}">${head}
-      ${startAiPlans()}<div class="start-path-go">${status(p.agent)} <a class="btn sm" href="#/${esc(p.route)}&start=1">${esc(p.label)}${I.arrow || ""}</a></div></section>`;
-    return `<section class="start-path" data-start-path="${esc(p.id)}">${head}<ul class="start-agents">${p.items.map((x) => `<li class="start-agent${on.has(x.agent) ? " on" : ""}">${aiConnIcon(x.agent)}
-        <div class="start-agent-n"><b>${esc(x.name)}</b><small>${esc(x.plan)}</small></div>
-        ${status(x.agent)}<button type="button" class="btn sm" data-start-setup="${esc(x.agent)}">${tr(on.has(x.agent) ? "接続設定" : "つなぐ")}</button></li>`).join("")}</ul></section>`;
-  };
-  return `<div class="start-paths">${s.paths.map(card).join(`<span class="start-or">${tr("または")}</span>`)}</div>`;
-}
-// DayShirube AI のカードに出すプラン（AI を含むもの）。値段は設定のアカウントと同じ /api/account（tools/account.py）から
-function startAiPlans() {
-  if (!ACCT.data && !ACCT.error) { if (!ACCT.loading) loadAccount().then(() => { const box = document.querySelector("[data-start-plans]"); if (box) box.outerHTML = startAiPlans(); });   // 料金の部分だけ差し替える（入力中の欄を消さない）
-    return `<div data-start-plans><p class="start-plans-wait sub">${tr("料金を確かめています…")}</p></div>`; }
-  const plans = (ACCT.data?.plans || []).filter((p) => ["ai", "set"].includes(p.id));
-  if (!plans.length) return "<div data-start-plans></div>";
-  const row = (p) => {
-    const price = p.price == null ? `<small>${tr("料金未掲載")}</small>` : `${acctYen(p.price)}${p.price > 0 ? `<small>${tr(" / 月")}</small>` : ""}`;
-    const quota = Number.isSafeInteger(p.included_microusd) && p.included_microusd > 0 ? tr("毎月のAI利用枠") : "";
-    const note = [quota, p.id === "set" ? tr("スマホからも使える") : ""].filter(Boolean).join(uiLanguage === "ja" ? " ＋ " : " + ") || tr((p.features || [])[0] || "");
-    return `<li data-start-plan="${esc(p.id)}"><span class="start-plan-n">${esc(tr(p.name))}<small>${esc(note)}</small></span><b class="start-plan-p">${price}</b></li>`;
-  };
-  return `<div data-start-plans><ul class="start-plans">${plans.map(row).join("")}</ul>${ACCT.data?.test ? `<p class="start-plans-wait sub">${tr("テスト中・請求は発生しません")}</p>` : ""}</div>`;
 }
 function startMeetingFrequency(value = "daily") {
   const options = [["daily", tr("毎日（平日）")], ...SET_WD.map(([k], i) => [k, tr("毎週{day}", { day: setWdName(i) })])];
@@ -516,6 +442,7 @@ function startDayPaint(box, v) {
 
 function startGo(target, discard = false) {
   if (START.saving) return;
+  if (target === "next" && document.querySelector('#view [data-start-page="ai"]') && !finishStartAi()) return;
   const dest = target === "next" ? startNext() : target;
   if (START.draft && !discard) {
     START.pending = dest;
@@ -530,8 +457,7 @@ function startGo(target, discard = false) {
   if (dest.startsWith("#")) { location.hash = dest; return; }
   if (dest === "today") { location.hash = "#/today"; return; }
   if (dest === "chat") {
-    const agent = startConnected()[0];
-    if (agent) startOpenChat(agent.id);
+    startOpenChat();
     return;
   }
   if (document.querySelector("#view > .start-intro") && startMotion()) {
@@ -546,9 +472,14 @@ function startGo(target, discard = false) {
   else location.hash = hash;
 }
 
-async function startOpenChat(agent) {
-  if (!(await chatWhenReady()) || !CH.agents?.some((a) => a.id === agent && a.ok)) {
-    loadStart(true);
+async function startOpenChat() {
+  const ready = await chatWhenReady();
+  const agent = ready && startAgents().find((id) => CH.agents?.some((a) => a.id === id && a.ok));
+  if (!agent) {
+    if (route() === "start") {
+      startGo("ai");
+      toast(tr("選んだ AI の接続を確認してください。"), "err");
+    }
     return;
   }
   if (route() !== "start" || !(await chatPanelCanSwitch())) return;
@@ -654,18 +585,6 @@ document.addEventListener("click", (e) => {
   }
   const act = el.closest("[data-start-act]");
   if (act) { startAct(act.dataset.startAct); return; }
-  const setup = el.closest("[data-start-setup]");
-  if (setup) {
-    const setupHash = location.hash;
-    openAgentSetup(setup.dataset.startSetup, { onboarding: true });
-    const observer = new MutationObserver(() => {
-      if (drawer.classList.contains("open")) return;
-      observer.disconnect();
-      if (location.hash === setupHash) loadStart(true);
-    });
-    observer.observe(drawer, { attributes: true, attributeFilter: ["class"] });
-    return;
-  }
   if (el.closest("[data-start-refresh]")) { loadStart(true); return; }
   const firstChat = el.closest("[data-first-chat]");
   if (firstChat) { chatOpenDraft(firstChat.dataset.firstChat); return; }
@@ -702,7 +621,6 @@ window.addEventListener("hashchange", (e) => {
     render(false);
     return;
   }
-  if (route() === "start" && startParam() === "ai" && /#\/settings\?/.test(e.oldURL)) loadStart(true);
 });
 window.addEventListener("beforeunload", (e) => {
   if (START.draft && route() === "start") e.preventDefault();

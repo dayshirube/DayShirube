@@ -1,4 +1,4 @@
-/* Bridge — AI の接続の確認（引き出し）。設定 → AI のカード・はじめに・チャットのログイン案内から開く。
+/* Bridge — AI の接続の確認（引き出し）。設定 → AI のカード・チャットのログイン案内から開く。
  * 上から「つながるまでの3段（CLI・ログイン・試す）」・詳細（モデル・場所）・フォルダごとの確認（Codex）・この接続の操作（追加した接続）。
  * サーバーは /api/agent-setup（tools/parts/15_claude.py の agent_setup）。素の JS（ビルド不要）。 */
 "use strict";
@@ -16,80 +16,71 @@ function agentStep(n, state, title, note, extra = "") {
     <div class="conn-step-body"><b>${esc(title)}</b>${note ? `<small class="sub">${note}</small>` : ""}${extra}</div></li>`;
 }
 const agentCmd = (cmd) => `<div class="conn-cmd"><code>${esc(cmd)}</code>${copyBtn(cmd, tr("コマンドをコピーしました"))}</div>`;
+const agentAuth = (s) => s.auth_state || (!s.login || /不明/.test(s.login) ? "unknown"
+  : /未ログイン|not logged/i.test(s.login) ? "signed_out" : "signed_in");
 
-async function openAgentSetup(a = CL.agent, { onboarding = false } = {}) {
+function agentInstall(s, retry) {
+  const verifyHint = s.terminal === "wsl"
+    ? "DayShirube は WSL で動いています。WSL に CLI を入れ、同じ WSL のターミナルで版を確認してください。"
+    : s.terminal === "powershell"
+      ? "すでに入れている場合は、Windows PowerShell で版を確認してください。必要なら DayShirube を開き直してください。"
+      : "すでに入れている場合は、DayShirube と同じ環境のターミナルで版を確認してください。";
+  return `${s.verify_cmd ? `<small class="sub">${tr(verifyHint)}</small>${agentCmd(s.verify_cmd)}` : ""}
+    ${s.install ? agentCmd(s.install) : ""}
+    <div class="conn-acts">${retry}
+      ${s.install_url ? `<a class="btn sm" href="${esc(s.install_url)}" target="_blank" rel="noopener noreferrer">${tr("公式のインストール手順")}</a>` : ""}</div>`;
+}
+
+function agentManualLogin(s) {
+  const hint = s.terminal === "wsl" ? "DayShirube と同じ WSL のターミナルでこのコマンドを実行します。"
+    : s.terminal === "powershell" ? "Windows PowerShell でこのコマンドを実行してログインします。"
+      : "ターミナルで次のコマンドを実行します。";
+  return s.login_cmd ? `<small class="sub">${tr(hint)}</small>${agentCmd(s.login_cmd)}` : "";
+}
+
+async function openAgentSetup(a = CL.agent) {
   const A = clA(a);
   const top = `<div class="task-top"><span class="task-id">${tr("AI の接続")}</span></div>`;
+  const retry = (label) => `<button class="btn sm" type="button" data-agent-setup-refresh="${esc(a)}">${I.refresh}${tr(label)}</button>`;
   openDrawer(`${top}<h2 class="d-title">${esc(A.name)}</h2>
-    <p class="sub conn-login-status is-checking" role="status" data-agent-setup-loading>${tr("接続を確認しています…")}</p>`);
+    <p class="sub" role="status" data-agent-setup-loading><span class="motion-spinner" aria-hidden="true"></span> ${tr("接続を確認しています…")}</p>`);
   const loading = drawer.querySelector("[data-agent-setup-loading]");
   let s;
   try { s = await apiGet("/api/agent-setup?agent=" + encodeURIComponent(a)); }
   catch (e) {
     if (loading.isConnected && drawer.classList.contains("open")) {
-      loading.classList.remove("is-checking");
       loading.textContent = e.message;
+      loading.insertAdjacentHTML("afterend", retry("再試行"));
     }
     return;
   }
   if (!loading.isConnected || !drawer.classList.contains("open")) return;
   const managed = Boolean(s.account);   // 追加した接続
   const name = s.name || (a === "claude" ? "Claude Code" : A.name);
-  const auth = s.auth_state || (!s.login || /不明/.test(s.login) ? "unknown"
-    : /未ログイン|not logged/i.test(s.login) ? "signed_out" : "signed_in");
+  const auth = agentAuth(s);
   const loginOk = auth === "signed_in";
   const loginUnknown = auth === "unknown";
   const ready = Boolean(s.path) && loginOk;
-  if (onboarding) startRecordConnection(a, name, ready ? "ready" : s.path && loginUnknown ? "error" : "setup");
-  if (onboarding && ready) {
-    openDrawer(`${top}<h2 class="d-title">${esc(name)}</h2><div class="conn-setup-next">
-      <span class="badge st-done" role="status">${I.check}${tr("接続済み")}</span>
-      ${startButton("next", "セットアップを続ける", true)}
-    </div>`);
-    return;
-  }
-
   const canTest = ready || (Boolean(s.path) && !managed && loginUnknown);
   let cliNote = tr("DayShirube から実行できる CLI が見つかりませんでした。");
   if (s.path) {
     const parts = [tr("CLI を検出しました")];
-    if (!onboarding) {
-      parts.push(s.source, s.version && tr("版 {0}", { 0: s.version }),
-        a === "codex" && tr(s.managed ? "DayShirube が入れた単体版" : "DayShirube 管理外"));
-    }
+    parts.push(s.source, s.version && tr("版 {0}", { 0: s.version }),
+      a === "codex" && tr(s.managed ? "DayShirube が入れた単体版" : "DayShirube 管理外"));
     cliNote = parts.filter(Boolean).map(esc).join(" · ");
   }
-  const context = onboarding ? "data-agent-onboarding" : "";
-  const retry = (label) => `<button class="btn sm" type="button" data-agent-setup-refresh="${esc(a)}" ${context}>${I.refresh}${tr(label)}</button>`;
-  const missing = s.path ? "" : `${s.verify_cmd
-    ? `<small class="sub">${tr(s.terminal === "powershell"
-      ? "すでに入れている場合は、Windows PowerShell で版を確認してください。必要なら DayShirube を開き直してください。"
-      : "すでに入れている場合は、DayShirube と同じ環境のターミナルで版を確認してください。")}</small>${agentCmd(s.verify_cmd)}`
-    : ""}
-    ${!s.install_url && s.install ? agentCmd(s.install) : ""}
-    <div class="conn-acts">${retry("CLI を探し直す")}
-      ${s.install_url ? `<a class="btn sm" href="${esc(s.install_url)}" target="_blank" rel="noopener noreferrer">${tr("公式のインストール手順")}</a>` : ""}</div>`;
-  const launchLogin = onboarding && s.login_launch;
-  const loginCommand = s.login_cmd ? agentCmd(s.login_cmd) : "";
+  const missing = s.path ? "" : agentInstall(s, retry("CLI を探し直す"));
   const loginExtra = s.path && !loginOk ? `
-    <div class="conn-acts">
-      ${launchLogin ? `<button class="btn primary" type="button" data-agent-login="${esc(a)}">${tr("ログインを開く")}</button>` : ""}
-      ${retry("ログインを確かめる")}
-    </div>
-    ${launchLogin ? `<p class="sub conn-login-status" role="status" data-agent-login-status hidden></p>
-      <details class="conn-more"><summary>${tr("ターミナルでログインする")}</summary>${loginCommand}</details>` : loginCommand}` : "";
+    <div class="conn-acts">${retry("ログインを確かめる")}</div>${agentManualLogin(s)}` : "";
   const testDis = canTest ? "" : "disabled";
   const loginNote = !s.path ? tr("CLI を検出したあとに確認します。")
     : loginOk ? esc(tr(s.auth_state ? "ログイン済み" : s.login))
-      : loginUnknown ? tr("ログイン状態を確認できませんでした。ログイン済みなら、もう一度確認できます。")
-        : tr(launchLogin ? "ログイン画面を開き、そこでアカウントを選んでください。"
-          : s.terminal === "powershell" ? "Windows PowerShell でこのコマンドを実行してログインします。"
-          : "ターミナルで次のコマンドを実行します。");
+      : loginUnknown ? tr("ログイン状態を確認できませんでした。ログイン済みなら、もう一度確認できます。") : "";
   const steps = `<ol class="conn-steps">
     ${agentStep(1, s.path ? "ok" : "todo", tr("CLI"), cliNote, missing)}
     ${agentStep(2, !s.path ? "wait" : loginOk ? "ok" : "todo", tr("ログイン"), loginNote, loginExtra)}
-    ${!onboarding ? agentStep(3, canTest ? "todo" : "wait", tr("試す"), tr("チャットで新しい会話を始めて確かめます（使用量はわずか）。"),
-      `<div class="conn-acts"><button class="btn sm" data-agent-test="text" data-agent="${esc(a)}" ${testDis}>${tr("返事のテスト")}</button><button class="btn sm" data-agent-test="tool" data-agent="${esc(a)}" ${testDis}>${tr("ツールのテスト")}</button></div>`) : ""}
+    ${agentStep(3, canTest ? "todo" : "wait", tr("試す"), tr("チャットで新しい会話を始めて確かめます（使用量はわずか）。"),
+      `<div class="conn-acts"><button class="btn sm" data-agent-test="text" data-agent="${esc(a)}" ${testDis}>${tr("返事のテスト")}</button><button class="btn sm" data-agent-test="tool" data-agent="${esc(a)}" ${testDis}>${tr("ツールのテスト")}</button></div>`)}
   </ol>`;
 
   const details = [
@@ -115,62 +106,15 @@ async function openAgentSetup(a = CL.agent, { onboarding = false } = {}) {
     <p class="sub">${tr("入れ方・つなぎ方は本体の")} <code>${esc(s.doc)}</code></p></div>${folder}${own}`;
   openDrawer(`${top}<h2 class="d-title">${esc(name)}</h2>
     <div class="conn-state">${ready ? `<span class="badge st-done">${I.check}${tr("使えます")}</span>` : `<span class="badge st-waiting">${I.alert}${tr(waiting)}</span>`}
-      ${!onboarding && route() !== "settings" ? `<a class="btn sm" href="#/settings?tab=ai">${tr("設定 → AI")}</a>` : ""}</div>
-    ${steps}${onboarding ? "" : info}`);
-  if (!onboarding) bindCodexFolder($("[data-codex-folder-setup]", drawer));
+      ${route() !== "settings" ? `<a class="btn sm" href="#/settings?tab=ai">${tr("設定 → AI")}</a>` : ""}</div>
+    ${steps}${info}`);
+  bindCodexFolder($("[data-codex-folder-setup]", drawer));
   if (managed) CH.stale = true;
-}
-
-async function agentOpenLogin(button) {
-  const agent = button.dataset.agentLogin;
-  const status = drawer.querySelector("[data-agent-login-status]");
-  const visible = () => button.isConnected && drawer.classList.contains("open");
-  button.disabled = true;
-  status.hidden = false;
-  status.classList.add("is-checking");
-  status.textContent = tr("ログインを開いています…");
-  try {
-    await api("/api/agent-setup", { action: "open-login", agent });
-    if (!visible()) return;
-    status.textContent = tr("開いたウィンドウでログインしてください。完了すると、自動で確認します。");
-    const deadline = Date.now() + 120000;
-    const check = async () => {
-      if (!visible()) return;
-      let ready = false;
-      try {
-        if (!document.hidden) {
-          const result = await apiGet("/api/start?agent=" + encodeURIComponent(agent));
-          ready = result.state === "ready";
-        }
-      } catch { /* Retry while this setup drawer is open. */ }
-      if (!visible()) return;
-      if (ready) { openAgentSetup(agent, { onboarding: true }); return; }
-      if (Date.now() < deadline) { setTimeout(check, 5000); return; }
-      button.disabled = false;
-      status.classList.remove("is-checking");
-      status.textContent = tr("ログインが終わったら［ログインを確かめる］を押してください。");
-    };
-    setTimeout(check, 3500);
-  } catch (e) {
-    if (!visible()) return;
-    status.classList.remove("is-checking");
-    const manual = button.closest(".conn-step-body")?.querySelector("details");
-    if (manual) {
-      manual.open = true;
-      status.textContent = tr("ログイン画面を開けませんでした。下のコマンドをターミナルで実行してください。");
-    } else status.textContent = e.message;
-    button.disabled = false;
-  }
 }
 
 document.addEventListener("click", (e) => {
   const refresh = e.target.closest?.("[data-agent-setup-refresh]");
-  if (refresh) {
-    openAgentSetup(refresh.dataset.agentSetupRefresh, { onboarding: refresh.hasAttribute("data-agent-onboarding") });
-    return;
-  }
-  const login = e.target.closest?.("[data-agent-login]");
-  if (login) agentOpenLogin(login);
+  if (refresh) openAgentSetup(refresh.dataset.agentSetupRefresh);
 });
 
 async function refreshCodexFolder(section) {
