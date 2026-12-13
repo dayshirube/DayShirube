@@ -45,6 +45,15 @@ const launchChromium = require('./browser-launch.cjs');
   assert.equal(await p.locator('.look-ac.on').getAttribute('data-look-accent'), 'green');
   assert.equal(await accent(), '#2b8a4b');
 
+  await Promise.all([saved('"accent_scope":"screen"'), p.locator('[data-look-scope="screen"]').click()]);
+  assert.notEqual(await page(), '#f3efe6');
+  await p.reload();
+  await p.locator('[data-look-scope="screen"].on').waitFor();
+  assert.equal(await accent(), '#2b8a4b');
+  assert.ok(await p.locator('html[data-tint]').count());
+  await Promise.all([saved('"accent_scope":""'), p.locator('[data-look-scope=""]').click()]);
+  assert.equal(await page(), '#f3efe6');
+
   // 戻す
   await p.locator('[data-look-accent=""]').click();
   await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#c0392b');

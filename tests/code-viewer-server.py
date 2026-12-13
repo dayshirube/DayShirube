@@ -59,6 +59,10 @@ daily.mkdir(exist_ok=True)
     encoding='utf-8',
 )
 os.environ['BRIDGE_HOME']=str(workspace)
+if '--start-folders' in sys.argv:
+    os.environ['HOME'] = str(root)
+    for name in ('work-two', 'work-three'):
+        (root / name).mkdir()
 os.environ['BRIDGE_AUTORELOAD'] = '0'
 sys.path.insert(0,str(core/'tools'))
 import activity

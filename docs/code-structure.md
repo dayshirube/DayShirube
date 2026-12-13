@@ -128,6 +128,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `12_docs.py` `13_launcher.py` `14_memo_minutes.py` | 資料・ランチャー・メモ帳・議事録 |
 | `15_claude.py` `16_chat.py` `17_icons.py` | AI エージェントタブ（Codex・はじめに も）・チャット・アイコン |
 | `18_serve.py` | 編集モードのサーバー（HTTP の入口） |
+| `37_start_projects.py` | 初回設定のプロジェクト・作業先・最初のタスクの一括登録と再開情報（画面は `start.js`・`start-look.js`・`start-projects.js`・`start-ai.js`） |
 | `26_pcsync.py` | PC 間の同期を、自動コミット（送り出し）・serve（起動時と数分おきの取り込み）・`tasks.py pcsync` につなぐ。パスの読み替え `local_path` |
 | `27_bots.py` | AI bot を serve の裏の実行（30秒ごと）・`/api/bots`・`tasks.py bots`・Slack の DM への返事につなぐ（中身は `tools/bots.py`・`tools/slack_link.py`） |
 | `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |

@@ -501,11 +501,17 @@ def codex_plan(agent: str) -> dict:
     return {"billing": billing, "plan_type": (limits or {}).get("plan_type")}
 
 
-def codex_folder_settings(project: str, session: str | None = None) -> dict:
+def registered_chat_folder(project: str, folder: str) -> Path:
+    if not any(f.get("project") == project and f.get("path") == folder for f in work_folders()):
+        raise ValueError("作業先が見つかりません。選び直してください。")
+    return chat_place_dir(folder)
+
+
+def codex_folder_settings(project: str, session: str | None = None, folder: str = "") -> dict:
     import codex_connection
     import codex_setup
     try:
-        cwd = _chat_cwd(project, session)
+        cwd = registered_chat_folder(project, folder) if folder and not session else _chat_cwd(project, session)
     except ValueError as ex:
         return {"folder_error": str(ex), "models": []}
     executable = codex_setup.find_bin()
@@ -516,10 +522,10 @@ def codex_folder_settings(project: str, session: str | None = None) -> dict:
     return {"cwd": str(cwd), "auth": auth, "model": model, "models": choices}
 
 
-def codex_test_folder(project: str) -> dict:
+def codex_test_folder(project: str, folder: str = "") -> dict:
     import codex_connection
     import codex_setup
-    cwd = _chat_cwd(project, None)
+    cwd = registered_chat_folder(project, folder) if folder else _chat_cwd(project, None)
     executable = codex_setup.find_bin()
     if not executable:
         raise ValueError("先に Codex CLI をセットアップしてください。")
@@ -616,7 +622,7 @@ def start_ai_status(agent: str) -> dict:
     import onboarding
     import subprocess
     if agent == "bridge-ai":
-        return {"state": onboarding.cloud_ai_state(ROOT)}
+        return onboarding.cloud_ai_check(ROOT)
     item = next((a for a in chat_agents([agent]) if a["ok"]), None)
     if not item:
         return {"state": "setup"}
@@ -663,9 +669,17 @@ def start_overview() -> dict:
     ctx |= {"n_daily": len(days), "n_tasks": sum(len(p["tasks"]) for p in ctx["projects"]),
             "n_memos": sum(1 for _ in (DATA / "memos").glob("*.md")) if (DATA / "memos").is_dir() else 0,
             "reviewed": any("\n## 棚卸" in f.read_text(encoding="utf-8", errors="replace") for f in days[-14:])}
-    language = load_ui()["language"]
+    ui = load_ui()
+    language = ui["language"]
+    state = start_state()
+    selected = {x["project"] for x in state.get("items", [])}
+    ctx.update(deferred=state.get("deferred"), hours_deferred=state.get("hours_deferred"),
+               project_selected=any(p["id"] in selected for p in ctx["projects"]))
     st = onboarding.steps(ctx, language=language)
-    return {"steps": st, "first_steps": onboarding.first_steps(ctx, language=language), **onboarding.summary(st)}
+    available = [f["path"] for f in ctx["work_folders"] if Path(f["path"]).is_dir() and under_home(f["path"])]
+    return {"steps": st, "handoff": state, "available": available, "palettes": onboarding.palettes(APP, ROOT, ui["skin"]),
+            "sync_ready": pcsync_on(), "existing": bool(ctx.get("me_name") or ctx["n_tasks"] or st[2]["projects"]),
+            "first_steps": onboarding.first_steps(ctx, language=language), **onboarding.summary(st)}
 
 
 def claude_overview(agent: str = "claude") -> dict:

@@ -46,9 +46,14 @@ const page_ = (before = '') => `<!doctype html><html><head><style>${css}</style>
     await page.evaluate(() => { window.log = []; window.tb = DSUI.tabs(document.getElementById('a'), { items: [{ value: 'all', label: 'すべて', count: 4, icon: 'inbox' }, { value: 'done', label: '完了', icon: 'check' }], onChange: (v) => log.push(['tab', v]) }); });
     await page.click('#a [data-v="done"]');
     assert.equal(await page.getAttribute('#a [data-v="done"]', 'aria-selected'), 'true');
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'all', '矢印キーで隣のタブへ');
-    assert.equal(await page.evaluate(() => tb.value), 'done');
+    for (const [key, expected] of [['ArrowRight', 'all'], ['ArrowRight', 'done'], ['ArrowLeft', 'all']]) {
+      await page.keyboard.press(key);
+      assert.deepEqual(await page.evaluate(() => [document.activeElement.dataset.v, tb.value,
+        document.querySelector('#a [aria-selected=true]').dataset.v, document.querySelector('#a [tabindex="0"]').dataset.v]),
+        [expected, expected, expected, expected], '左右キーでフォーカスと選択が一緒に移る');
+    }
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => log.splice(0)), [['tab', 'done'], ['tab', 'all'], ['tab', 'done'], ['tab', 'all']]);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#a [role=tab]')].map((b) => [b.querySelector('svg') ? b.querySelector('svg').getBoundingClientRect().width : 0, b.textContent])),
       [[15, 'すべて4'], [15, '完了']], 'タブにアイコン（15px）を付けられる');
 
@@ -60,7 +65,7 @@ const page_ = (before = '') => `<!doctype html><html><head><style>${css}</style>
     await page.click('#b [data-v="a"]');
     await page.click('#b [data-v="a"]');
     await page.click('#c [data-v="a"]');
-    assert.deepEqual(await page.evaluate(() => log), [['tab', 'done'], ['one', 'a'], ['one', null], ['many', ['a', 'b']]]);
+    assert.deepEqual(await page.evaluate(() => log), [['one', 'a'], ['one', null], ['many', ['a', 'b']]]);
     assert.equal(await page.getAttribute('#c [data-v="a"]', 'aria-pressed'), 'true');
 
     // 入力つきの枠: 必須の確認 → Enter で決定 → 値（数は数に）

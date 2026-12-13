@@ -13,7 +13,7 @@ const LOOK_ED_COLORS = [["page", "背景"], ["surface", "カード"], ["ink", "�
 const LOOK_ED_CHOICES = [
   ["radius", "角の丸み", [["small", "控えめ"], ["standard", "標準"], ["large", "大きめ"]]],
   ["shadow", "影", [["none", "なし"], ["soft", "やわらか"], ["standard", "標準"]]],
-  ["texture", "模様", [["none", "なし"], ["paper", "和紙"], ["dots", "点"], ["grain", "ざらつき"]]],
+  ["texture", "模様", [["none", "なし"], ["paper", "和紙"], ["dots", "点"], ["grain", "ざらつき"], ["aurora", "オーロラ"]]],
   ["font", "書体", [["standard", "標準"], ["rounded", "丸ゴシック"], ["serif", "明朝"]]],
   ["glass", "サイドバー", [["true", "半透明"], ["false", "不透明"]]]];
 let LOOK_ED = null;

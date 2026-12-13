@@ -42,7 +42,7 @@ class AccountTest(unittest.TestCase):
     def test_public_plans_only_reads_prices_even_with_a_linked_account(self):
         with (patch.object(cloud_link, "load", return_value={"url": "https://linked.example", "token": "private"}),
               patch.object(cloud_link, "me") as me, patch.object(cloud_link, "ai_usage") as usage):
-            self.assertEqual(account.public_plans(self.ws), {"plans": PLANS["plans"], "test": True})
+            self.assertEqual(account.public_plans(self.ws), {"plans": PLANS["plans"], "test": True, "billing": True})
             cloud_link.plans.assert_called_once_with("https://linked.example")
             me.assert_not_called()
             usage.assert_not_called()
@@ -180,6 +180,14 @@ class AccountTest(unittest.TestCase):
         self.assertEqual(call.call_count, 1)
         self.assertEqual((st["email"], st["plan"]["plan"], st["key_id"]), ("alice@example.com", "ai", "a" * 8))
         self.assertNotIn("t" * 40, json.dumps(st))
+
+    def test_check_after_checkout_bypasses_cached_free_plan(self):
+        self.link()
+        with patch.object(cloud_link, "me", side_effect=[{"plan": "free"}, {"plan": "ai", "ai": True}]) as me:
+            self.assertEqual(account.status(self.ws)["plan"]["plan"], "free")
+            self.assertEqual(account.status(self.ws, refresh_plan=True)["plan"]["plan"], "ai")
+            self.assertEqual(account.status(self.ws)["plan"]["plan"], "ai")
+            self.assertEqual(me.call_count, 2)
 
     def test_invalid_or_expired_key_and_unreachable_gateway(self):
         self.link(expires=int(time.time()) - 1)

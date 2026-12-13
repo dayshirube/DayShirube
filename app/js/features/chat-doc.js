@@ -188,6 +188,7 @@ document.addEventListener("click", (e) => {
 function chatDocCwd() {
   const ss = CH.cur && chatSess(CH.cur); if (ss) return ss.cwd;
   if (CH.cur) return "";
+  if (CH.place) return CH.place;
   return CH.proj ? (chatFolders().find((f) => f.pid === CH.proj)?.path || "") : (D.root || "");
 }
 // メニューの中身。上に「場所（パンくず）」と「フォルダ／新しい順」の切り替えを固定し、下にフォルダ・ファイルを1行ずつ。

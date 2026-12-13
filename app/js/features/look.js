@@ -11,7 +11,8 @@ const LOOK_ACCENTS = [["blue", "青", "#2a78d6"], ["indigo", "藍", "#4f5bd5"], 
 const LOOK_STD_SWATCH = ["#f4f4f1", "#0b0b0b", "#2a78d6"];
 const LOOK_THEMES = [["", "自動"], ["light", "明るい"], ["dark", "暗い"]];
 const LOOK_TEXT_SIZES = [["small", "小さめ"], ["standard", "標準"], ["large", "大きめ"], ["xlarge", "特大"]];
-const LOOK_KEYS = ["skin", "accent", "theme", "text_size"];
+const LOOK_SCOPES = [["", "差し色だけ"], ["screen", "背景とカードにも"]];
+const LOOK_KEYS = ["skin", "accent", "accent_scope", "theme", "text_size"];
 
 // 入っている着せ替え（kind: skin。ほかの人のパックは theme.yaml のものだけ）
 const lookSkins = () => (D.packs || []).filter((p) => p.enabled && p.kind === "skin" && (p.official || p.theme) && !p.error);
@@ -28,8 +29,10 @@ function lookApply() {
     D.ui = { ...(D.ui || {}), ...lookPick(LOOK_LOCAL) };
   const root = document.documentElement, ui = D.ui || {};
   const skin = lookSkins().some((p) => p.id === ui.skin) ? ui.skin : "";
+  root.toggleAttribute("data-aurora", ["skin-aurora", "skin-fuji", "skin-grove", "skin-amber"].includes(skin));
   const accent = LOOK_ACCENTS.some(([k]) => k === ui.accent) ? ui.accent : "";
   const editing = typeof LOOK_ED !== "undefined" && LOOK_ED;   // 作っている間（look-editor.js）は着せ替えの差し色・直している側の明暗で見る
+  root.toggleAttribute("data-tint", !!accent && !editing && ui.accent_scope === "screen");
   if (accent && !editing) root.dataset.accent = accent; else root.removeAttribute("data-accent");
   if (D.ui) {   // 画面のデータが無いうちは、頭で当てた写しのまま
     const theme = ["light", "dark"].includes(ui.theme) ? ui.theme : "";
@@ -37,7 +40,7 @@ function lookApply() {
     const text = LOOK_TEXT_SIZES.some(([k]) => k === ui.text_size) ? ui.text_size : "standard";
     if (text !== "standard") root.dataset.text = text; else root.removeAttribute("data-text");
     // Update the existing controls with the applied values, including on save rollback.
-    for (const [kind, value] of [["theme", theme], ["text", text], ["accent", accent]]) {
+    for (const [kind, value] of [["theme", theme], ["text", text], ["accent", accent], ["skin", skin]]) {
       const attr = "data-look-" + kind;
       for (const button of document.querySelectorAll(`[data-start-look] [${attr}]`)) {
         const selected = button.getAttribute(attr) === value;
@@ -55,7 +58,7 @@ function lookApply() {
     const href = skin ? `/skin/${skin}.css` + (LOOK_REV ? `?r=${LOOK_REV}` : "") : "";
     if ((link.getAttribute("href") || "") !== href) { if (href) link.setAttribute("href", href); else link.removeAttribute("href"); }
   }
-  try { localStorage.setItem("bridge.skin", skin); localStorage.setItem("bridge.accent", accent); } catch (_) { /* 覚えられなくても動く */ }
+  try { localStorage.setItem("bridge.skin", skin); localStorage.setItem("bridge.accent", accent); localStorage.setItem("bridge.tint", ui.accent_scope || ""); } catch (_) { /* 覚えられなくても動く */ }
   if (typeof packFramePushStyle === "function") packFramePushStyle();   // 開いているパックの枠へも（core/pack-frame.js）
 }
 $("#skinCss")?.addEventListener("load", () => { if (typeof packFramePushStyle === "function") packFramePushStyle(); });   // 着せ替えの CSS が届いてから送り直す
@@ -105,6 +108,7 @@ function settingsLook() {
     return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.image || ""}${tr("着せ替えを作る")}</h2></div>${lookEdHtml()}</section>`;
   const ui = D.ui || {}, skins = lookSkins();
   const curSkin = skins.some((p) => p.id === ui.skin) ? ui.skin : "";
+  const skinName = (p) => p.official && ["skin-aurora", "skin-fuji", "skin-grove", "skin-amber"].includes(p.id) ? tr(p.name) : p.name;
   const card = (id, name, sw, based) => `<button type="button" class="look-skin${curSkin === id ? " on" : ""}" data-look-skin="${esc(id)}" aria-pressed="${curSkin === id}"${based ? ` data-tip="${esc(tr("「{0}」をもとに", { 0: based.name }))}"` : ""}>
     ${lookPreview(sw.length === 3 ? sw : LOOK_STD_SWATCH)}<b>${esc(name)}</b></button>`;
   const curAc = ui.accent || "";
@@ -117,25 +121,27 @@ function settingsLook() {
     <div class="set-block"><div class="set-agent"><div><b>${tr("明るさ")}</b></div><span class="memo-spacer"></span>${seg("data-look-theme", LOOK_THEMES, theme)}</div>
       <div class="set-agent"><div><b>${tr("文字の大きさ")}</b></div><span class="memo-spacer"></span>${seg("data-look-text", LOOK_TEXT_SIZES, text)}</div></div>
     <div class="set-block"><h3>${tr("着せ替え")}</h3>
-      <div class="look-skins">${card("", tr("標準"), LOOK_STD_SWATCH)}${skins.map((p) => card(p.id, p.name, p.swatch || [], p.based_on)).join("")}${lookSkinsToAdd().map((p) =>
-        `<button type="button" class="look-skin add" data-look-add="${esc(p.id)}" data-tip="${esc(tr("入れて使う") + "|" + (p.description || ""))}">${lookPreview(p.swatch)}<b>${esc(p.name)}</b><i>${I.plus || ""}${tr("入れる")}</i></button>`).join("")}</div>
+      <div class="look-skins">${card("", tr("標準"), LOOK_STD_SWATCH)}${skins.map((p) => card(p.id, skinName(p), p.swatch || [], p.based_on)).join("")}${lookSkinsToAdd().map((p) =>
+        `<button type="button" class="look-skin add" data-look-add="${esc(p.id)}" data-tip="${esc(tr("入れて使う") + "|" + (p.description || ""))}">${lookPreview(p.swatch)}<b>${esc(skinName(p))}</b><i>${I.plus || ""}${tr("入れる")}</i></button>`).join("")}</div>
       <div class="look-make">${lookMakeButtons(skins.find((p) => p.id === curSkin))}</div>
       <div class="look-more">${tr("ほかの人が作った着せ替えは「パック」で探して入れると、ここに並びます。")} <a href="#/packs">${tr("パックを見る")}</a></div></div>
     <div class="set-block"><h3>${tr("差し色")}</h3>
-      <div class="look-accents"><button type="button" class="look-ac auto${curAc ? "" : " on"}" data-look-accent="" aria-pressed="${!curAc}">${tr("着せ替えの色")}</button>${ac}</div></div>
+      <div class="look-accents"><button type="button" class="look-ac auto${curAc ? "" : " on"}" data-look-accent="" aria-pressed="${!curAc}">${tr("着せ替えの色")}</button>${ac}</div>
+      ${curAc ? `<div class="set-agent"><b>${tr("色を使う場所")}</b><span class="memo-spacer"></span>${seg("data-look-scope", LOOK_SCOPES, ui.accent_scope || "")}</div>` : ""}</div>
     <div class="set-block"><div class="set-agent"><div><b>${tr("サイドバー")}</b></div><span class="memo-spacer"></span>${typeof navStyleSeg === "function" ? navStyleSeg(false) : ""}</div></div>
   </section>`;
 }
 
-// 公式の着せ替えを入れて、そのまま選ぶ（公式パックは確かめる画面なしで入れられる。packs.js の savePackToggle と同じ窓口）
-async function lookAddSkin(btn) {
+// Install an official skin and select it from either setup or Settings.
+async function lookAddSkin(btn, id = btn.dataset.lookAdd) {
   if (!SERVED) { toast(tr("この設定は serve 経由（http://localhost:8765）で保存できます"), "warn"); return; }
   btn.disabled = true;
   try {
-    const res = await api("/api/packs", { id: btn.dataset.lookAdd, enabled: true, confirm: false });
+    const res = await api("/api/packs", { id, enabled: true, confirm: false });
     D.packs = res.packs;
-    await lookSave({ skin: btn.dataset.lookAdd });
-  } catch (ex) { btn.disabled = false; toast(tr("入れられませんでした: {error}", { error: ex.message }), "err"); }
+    await lookSave({ skin: id });
+  } catch (ex) { toast(tr("入れられませんでした: {error}", { error: ex.message }), "err"); }
+  finally { btn.disabled = false; }
 }
 
 // 「AI に頼む」: 雰囲気を言葉で伝えて着せ替えを作ってもらう（スキル make-pack）。下書きの最後に雰囲気を書いて送る
@@ -148,7 +154,15 @@ function lookAiDraft() {
 document.addEventListener("click", (e) => {
   if (e.target.closest?.("[data-look-ai]")) { chatOpenDraft(lookAiDraft()); return; }
   const add = e.target.closest?.("[data-look-add]"); if (add) { lookAddSkin(add); return; }
-  const s = e.target.closest?.("[data-look-skin]"); if (s) { if (s.dataset.lookSkin !== (D.ui?.skin || "")) lookSave({ skin: s.dataset.lookSkin }); return; }
+  const s = e.target.closest?.("[data-look-skin]");
+  if (s) {
+    const skin = s.dataset.lookSkin;
+    if (skin && lookSkinsToAdd().some((p) => p.id === skin)) lookAddSkin(s, skin);
+    else if (skin !== (D.ui?.skin || "")) lookSave({ skin });
+    return;
+  }
+  const scope = e.target.closest?.("[data-look-scope]");
+  if (scope) { lookSave({ accent_scope: scope.dataset.lookScope }); return; }
   const a = e.target.closest?.("[data-look-accent]"); if (a) { if (a.dataset.lookAccent !== (D.ui?.accent || "")) lookSave({ accent: a.dataset.lookAccent }); return; }
   const t = e.target.closest?.("[data-look-theme]"); if (t) { if (t.dataset.lookTheme !== (D.ui?.theme || "")) lookSetTheme(t.dataset.lookTheme); return; }
   const z = e.target.closest?.("[data-look-text]"); if (z && z.dataset.lookText !== (D.ui?.text_size || "standard")) lookSave({ text_size: z.dataset.lookText });

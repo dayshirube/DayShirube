@@ -92,7 +92,7 @@ async function openAgentSetup(a = CL.agent) {
   const folder = a === "codex" && s.path ? `<div class="d-sec" data-codex-folder-setup><h4>${tr("フォルダごとの確認")}</h4>
       <div class="conn-folder"><select class="conn-select" data-codex-project aria-label="${tr("確認するフォルダ")}">
         <option value="">${tr("ワークスペース")}</option>
-        ${chatFolders().map((f) => `<option value="${esc(f.pid)}">${esc(f.p.name)}</option>`).join("")}
+        ${chatFolders().map((f) => `<option value="${esc(f.path)}" data-pid="${esc(f.pid)}">${esc(f.p.name)} · ${esc(cwdShort(f.path))}</option>`).join("")}
       </select><button class="btn sm" type="button" data-codex-folder-test disabled>${tr("会話を保存せず試す")}</button></div>
       <p class="sub conn-folder-status" role="status" data-codex-folder-status></p>
       <button type="button" class="btn sm" data-codex-restart data-srv-restart hidden>${tr("サーバーを再起動")}</button></div>` : "";
@@ -126,7 +126,7 @@ async function refreshCodexFolder(section) {
   button.disabled = true;
   status.textContent = tr("確認中…");
   try {
-    const result = await apiGet("/api/codex/folder?" + new URLSearchParams({ project: selected }));
+    const result = await apiGet("/api/codex/folder?" + new URLSearchParams({ project: project.selectedOptions[0]?.dataset.pid || "", folder: selected }));
     if (!section.isConnected || project.value !== selected) return;
     status.textContent = result.folder_error || [
       result.cwd, result.auth === "signed_out" ? tr("未ログイン") : "",
@@ -150,7 +150,7 @@ function bindCodexFolder(section) {
     restart.hidden = true;
     status.textContent = tr("Codex の応答を待っています…");
     try {
-      const result = await api("/api/codex/test", { project: project.value });
+      const result = await api("/api/codex/test", { project: project.selectedOptions[0]?.dataset.pid || "", folder: project.value });
       status.textContent = tr("接続できました ／ {0}", { 0: result.cwd });
     } catch (e) {
       const syncFailed = codexManagedPreferencesError(e.message);

@@ -9,7 +9,7 @@
 const SVOICE = { on: false, want: false, rec: null, base: "", inp: null };
 const voiceInput = () => (route() === "bots" && $("#botInput")) || $("#search");
 function voiceKey() {
-  if (route() === "chat") { if (VOICE.ok || WHISPER.ready) voiceToggle(); return; }
+  if (chatVisible()) { if (VOICE.ok || WHISPER.ready) voiceToggle(); return; }
   searchVoiceToggle();
 }
 function searchVoicePaint() {
@@ -40,9 +40,9 @@ function searchVoiceToggle() {
   r.onend = () => { if (SVOICE.rec !== r) return; if (SVOICE.want) { try { r.start(); return; } catch {} } SVOICE.on = false; SVOICE.rec = null; searchVoicePaint(); };
   try { r.start(); SVOICE.on = true; inp.focus(); searchVoicePaint(); } catch (e) { toast(tr("音声入力を始められませんでした: {error}", { error: e.message }), "err"); }
 }
-// Ctrl+M: 入力中でも（チャットの画面は chat.js が受け持つ）。検索欄で M を書きたいときは普通に打てる
+// Chat handles Ctrl+M whenever its composer is visible.
 document.addEventListener("keydown", (e) => {
-  if (route() === "chat" || !e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase() !== "m") return;
+  if (chatVisible() || !e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase() !== "m") return;
   e.preventDefault(); searchVoiceToggle();
 });
 // 検索欄から出る（Esc・ほかを押す）と止める

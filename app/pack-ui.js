@@ -67,11 +67,11 @@
     (root.querySelector(".ds-pick-opt.on, .ds-month-grid .on") || root.querySelector(".ds-pick-opt, .ds-month-grid button"))?.focus();
   }
   // 横並びのボタンを矢印キーで移る（切り替え・札・タブ）
-  function arrows(el, sel) {
+  function arrows(el, sel, move = (button) => button.focus()) {
     el.onkeydown = (e) => {
-      if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
       const bs = [...el.querySelectorAll(sel)], i = bs.indexOf(document.activeElement); if (i < 0) return;
-      e.preventDefault(); bs[(i + (e.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length].focus();
+      e.preventDefault(); move(bs[(i + (e.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length]);
     };
   }
 
@@ -173,9 +173,16 @@
     let value = o.value ?? o.items[0]?.value;
     const draw = () => { el.className = "ds-tabs"; el.setAttribute("role", "tablist");
       el.innerHTML = o.items.map((x) => `<button type="button" role="tab" data-v="${esc(x.value)}" aria-selected="${x.value === value}" tabindex="${x.value === value ? 0 : -1}">${svg(x.icon)}${esc(x.label)}${x.count != null ? `<small>${esc(x.count)}</small>` : ""}</button>`).join(""); };
-    draw(); arrows(el, "[role=tab]");
-    el.onclick = (e) => { const b = e.target.closest("[role=tab]"); if (!b) return; const v = o.items.find((x) => String(x.value) === b.dataset.v)?.value;
-      if (v === value) return; value = v; draw(); el.querySelector(`[data-v="${CSS.escape(b.dataset.v)}"]`)?.focus(); o.onChange?.(v); };
+    function select(b) {
+      if (!b) return;
+      const v = o.items.find((x) => String(x.value) === b.dataset.v)?.value;
+      if (v === value) return;
+      value = v; draw();
+      el.querySelector(`[data-v="${CSS.escape(b.dataset.v)}"]`)?.focus();
+      o.onChange?.(v);
+    }
+    draw(); arrows(el, "[role=tab]", select);
+    el.onclick = (e) => select(e.target.closest("[role=tab]"));
     return { get value() { return value; }, set(v, items) { if (items) o.items = items; value = v ?? value; draw(); } };
   }
 

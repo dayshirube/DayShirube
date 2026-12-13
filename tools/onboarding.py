@@ -63,43 +63,44 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
     ask = lambda text, title: {"kind": "chat", "label": t("AI に頼む", "Ask AI"), "text": text, "title": title}
     out = [
         {"id": "ai", "title": t("AI 秘書をつなぐ", "Connect your AI assistant"), "optional": False,
-         "why": t("チャットで計画・棚卸・議事録を任せるには、使いたい AI をつないでください。", "Connect the AIs you want to use for planning, reviews, and meeting notes in Chat."),
+         "why": t("使いたい AI をつなぐか、AI なしで始められます。あとから設定で変更できます。", "Connect an AI or start without one. You can change this later in Settings."),
          "done": bool(ags), "detail": t("、", ", ").join(t("{name}（{model}）", "{name} ({model})").format(
              name=a["label"], model=a.get("default_model") or t("既定のモデル", "default model")) for a in ags) or t("まだつないでいません", "Not connected yet"),
          "connected": [a.get("id") for a in ags],
          # 画面は2択のカードで出す（start.js の startAiPaths）。own = 自分の契約の AI、dayshirube = アカウントの有料プラン
          "paths": [
-             {"id": "own", "title": t("契約している AI を使う", "Use your AI plan"), "tag": t("無料", "Free"),
+             {"id": "own", "title": t("契約している AI を使う", "Use your AI plan"), "tag": t("接続無料", "Free to connect"),
               "desc": t("使いたい AI の［つなぐ］を押すと、その AI のログイン状態を確認します。", "Select Connect next to the AI you want to use to check its sign-in status."),
               "items": [
                   {"agent": "claude", "name": "Claude Code", "plan": t("Claude（Pro・Max など）", "Claude (Pro, Max, etc.)")},
                   {"agent": "codex", "name": "Codex", "plan": t("ChatGPT（Plus・Pro など）", "ChatGPT (Plus, Pro, etc.)")},
                   {"agent": "antigravity", "name": "Antigravity", "plan": t("Google アカウント（無料から）", "Google account (free tier available)")}]},
              {"id": "dayshirube", "title": t("DayShirube AI を使う", "Use DayShirube AI"), "tag": t("有料・招待の試用あり", "Paid · invited trial"),
-              "desc": t("AI の契約は要りません。アカウントを作って、この PC をつなぎます。", "No AI subscription needed. Create an account and link this PC."),
+              "desc": t("他社の AI 契約は不要です。アカウント作成と PC の接続だけでは課金されません。", "No other AI subscription is needed. Creating an account and linking this PC are free."),
               "agent": "bridge-ai", "label": t("アカウントを作る・つなぐ", "Create account or link"), "route": "settings?tab=account"}],
          "actions": []},
         {"id": "hours", "title": t("働く時間を設定", "Set your work hours"), "optional": False,
          "why": t("時間割（今日・今週）と、会議の準備・報告の相手に使います。", "These times appear in your daily and weekly schedule and help DayShirube prepare for meetings and reports."),
-         "done": bool(valid_hours and ctx.get("me_name")),   # テンプレートに勤務時間の既定値があるので、名前が入ったら済み（会議は無い人もいる）
+         "done": bool(valid_hours and ctx.get("me_name") or ctx.get("hours_deferred")),   # テンプレートに勤務時間の既定値があるので、名前が入ったら済み（会議は無い人もいる）
          "detail": t("勤務 {start}〜{end}・固定の会議 {count}件", "Hours {start}–{end} · Recurring meetings: {count}").format(
              start=wh.get("start", "?"), end=wh.get("end", "?"), count=meetings),
          "actions": [{"kind": "form", "form": "basics", "label": t("ここで入力する", "Fill in here"),
                       "values": {"name": ctx.get("me_name") or "", "work_start": start if HM.fullmatch(start) else "09:00", "work_end": end if HM.fullmatch(end) else "17:30",
+                                 "no_lunch": "lunch" in prof and not prof["lunch"],
                                  "lunch_start": str((prof.get("lunch") or {}).get("start") or "12:00"), "lunch_end": str((prof.get("lunch") or {}).get("end") or "13:00")}},
                      ask(t("DayShirube のセットアップの続きです。勤務時間を聞いて data/profile.yaml に書いてください。昼休み・出社日・毎日・毎週・隔週の固定の会議もあれば聞いて書き、無ければ空のままにしてください。", "Continue DayShirube setup. Ask me for my work hours and save them in data/profile.yaml. Ask about lunch breaks, office days, and daily, weekly, or biweekly recurring meetings. Leave entries blank when they do not apply."), t("DayShirube のセットアップ: 勤務時間と会議", "DayShirube setup: hours and meetings")),
                      {"kind": "route", "label": t("今週を見る", "View this week"), "route": "week"}]},
-        {"id": "projects", "title": t("仕事の大枠をつくる", "Create a project"), "optional": False,
-         "why": t("今取り組んでいる仕事をひとつ登録します。タスクは大枠ごとにまとめます。", "Add one project you are working on. Projects group related tasks."),
-         "done": n_own > 0, "detail": t("大枠 {count}件・メンバー {people}人", "Projects: {count} · People: {people}").format(count=n_own, people=len(ctx.get("people") or [])),
+        {"id": "projects", "title": t("最初に何を進めますか？", "What will you work on first?"), "optional": False,
+         "why": t("いつものフォルダを選ぶと、タスクと AI への相談をプロジェクトにまとめられます。", "Choose a work folder to keep tasks and AI conversations together in a project."),
+         "done": n_own > 0 or bool(ctx.get("deferred") or ctx.get("project_selected")), "detail": t("プロジェクト {count}件・メンバー {people}人", "Projects: {count} · People: {people}").format(count=n_own, people=len(ctx.get("people") or [])),
          # 画面はその場で足す欄と、足した名前の一覧を出す（start.js の startProjectsBody）
          "projects": [str(p.get("name") or p.get("id")) for p in ctx.get("projects") or [] if p.get("id") != "misc"], "people": list(ctx.get("people") or []),
-         "actions": [{"kind": "form", "form": "project", "label": t("大枠を足す", "Add a project")},
+         "actions": [{"kind": "form", "form": "project", "label": t("プロジェクトを足す", "Add a project")},
                      {"kind": "form", "form": "person", "label": t("メンバーを足す", "Add a person")},
                      ask(t("DayShirube のセットアップの続きです。今抱えている仕事の大枠（プロジェクト）と、一緒に仕事をするメンバー・報告の相手を聞いて登録してください。最後に tasks.py check。", "Continue DayShirube setup. Ask about my current projects, collaborators, and reporting contacts and register them. Then run tasks.py check."), t("DayShirube のセットアップ: 大枠とメンバー", "DayShirube setup: projects and people")),
                      {"kind": "route", "label": t("カテゴリを見る", "View categories"), "route": "projects"}]},
         {"id": "folders", "title": t("作業フォルダ", "Work folders"), "optional": True,
-         "why": t("大枠とフォルダを結ぶと、チャットの作業先・議事録の置き場になります。", "Link a folder to a project to use it as Chat's workspace and minutes folder."),
+         "why": t("プロジェクトとフォルダを結ぶと、チャットの作業先・議事録の置き場になります。", "Link a folder to a project to use it as Chat's workspace and minutes folder."),
          "done": n_folders > 0, "detail": t("{count}件", "Folders: {count}").format(count=n_folders),
          "actions": [{"kind": "add-folder", "folder": "work", "label": t("作業フォルダを足す", "Add a work folder")},
                      ask(t("DayShirube のセットアップの続きです。対象の大枠と作業フォルダのパスを確認し、docs/folder-standard.md に沿って整えてください。tasks.py new-folder で不足している入口を作り、既存のファイルは残してください。README.md と STATUS.yaml には確認できた内容を書き、最後に tasks.py sync と tasks.py check をしてください。", "Continue DayShirube setup. Confirm the project and work folder path and follow docs/folder-standard.md. Use tasks.py new-folder to fill in missing entry-point files while preserving existing files. Write verified information in README.md and STATUS.yaml, then run tasks.py sync and tasks.py check."), t("DayShirube のセットアップ: 作業フォルダ", "DayShirube setup: work folders"))]},
@@ -166,31 +167,58 @@ def mark_desktop_shortcut(lnk: Path | None) -> None:
         pass
 
 
-def cloud_ai_state(ws: Path) -> str:
-    """利用枠を読むだけ。AI への依頼や試用の開始は行わない。"""
+def cloud_ai_check(ws: Path) -> dict:
+    """Check the current plan and balance without starting a trial or sending an AI request."""
     import account
     import cloud_link
     import vault_crypt
 
     try:
         if not cloud_link.load(ws):
-            return "setup"
-        info = account.status(ws)
+            return {"state": "setup", "reason": "link"}
+        info = account.status(ws, refresh_plan=True)
         if not info.get("linked") or info.get("key_invalid"):
-            return "setup"
+            return {"state": "setup", "reason": "link"}
         plan = info.get("plan")
         if plan is None:
-            return "error"
+            return {"state": "error"}
         if info.get("ai_usage_source") == "plan":
             if plan.get("active") is not True or plan.get("ai") is not True:
-                return "setup"
+                return {"state": "setup", "reason": "plan"}
             balance = info.get("allowance")
             if balance is None:
-                return "error"
-            return "ready" if balance["included_remaining_microusd"] + balance["purchased_remaining_microusd"] > 0 else "setup"
+                return {"state": "error"}
+            if balance["included_remaining_microusd"] + balance["purchased_remaining_microusd"] > 0:
+                return {"state": "ready"}
+            return {"state": "setup", "reason": "empty"}
         trial = account.trial_usage(ws)
         if trial["state"] == "unavailable":
-            return "error"
-        return "ready" if trial["state"] == "ready" and trial.get("remaining_pct", 0) > 0 else "setup"
+            return {"state": "error"}
+        if trial["state"] == "consent_required":
+            return {"state": "setup", "reason": "consent", "consent_url": trial["consent_url"]}
+        if trial["state"] == "ready" and trial.get("remaining_pct", 0) > 0:
+            return {"state": "ready"}
+        return {"state": "setup", "reason": "link" if trial["state"] in ("unlinked", "key_invalid") else "plan"}
     except (OSError, ValueError, KeyError, vault_crypt.Unavailable):
-        return "error"
+        return {"state": "error"}
+
+
+def palettes(core: Path, ws: Path | None = None, current: str = "") -> dict:
+    """Preview bundled themes and the current validated skin. Do not install or enable any pack here."""
+    import theme
+    out = {}
+    for key in ("skin-aurora", "skin-fuji", "skin-grove", "skin-amber"):
+        path = core / "packs" / key / "theme.yaml"
+        if path.is_file():
+            palette, errors, _ = theme.load(path)
+            if not errors:
+                out[key] = palette["modes"]
+    if ws and current and current not in out:
+        import packs
+        for pack in packs.enabled_packs(ws):
+            if pack["id"] == current and pack["kind"] == "skin" and pack.get("theme"):
+                palette, errors, _ = theme.load_dir(Path(pack["dir"]), ws=ws)
+                if not errors:
+                    out[current] = palette["modes"]
+                break
+    return out

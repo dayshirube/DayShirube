@@ -54,7 +54,14 @@ function settingsAccount() {
     : tr("読み込み中…")}</section>`;
   if (a.pairing) accountPoll();
   const support = a.support_url ? `<p><a class="btn sm" href="#/settings?tab=support" data-set-tab="support">${tr("お問い合わせ・返信を確認")}</a></p>` : "";
-  return back + accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
+  if (returnToStart) {
+    const hint = !a.linked ? tr("PC の接続は無料です。接続後、必要に応じて下のプランから申し込めます。")
+      : a.plan?.ai ? tr("利用中のプランを確認し、はじめに戻って［接続を確認する］を押してください。")
+      : tr("PC は接続済みです。招待で試す方は、はじめに戻って［接続を確認する］を押してください。");
+    const guide = a.pairing || a.key_invalid || a.warning || (a.linked && !a.plan) ? "" : `<p class="sub" role="status">${hint}</p>`;
+    return back + guide + accountCard(a, true) + accountPlans(a) + support;
+  }
+  return accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
 }
 
 // 選ぶ欄のアイコンは押すと画像を選ぶ（拡大のボタンにしない）
@@ -206,7 +213,7 @@ function acctStartNotice(a) {
 }
 
 // 上のカード: つないでいない／つないでいる途中／つないだ、の3つの形
-function accountCard(a) {
+function accountCard(a, fromStart = false) {
   const dis = ACCT.busy || ACCT.retryAt > Date.now() ? "disabled" : "";
   const pend = a.pairing;
   if (pend) {
@@ -263,7 +270,7 @@ function accountCard(a) {
     <div class="acct-main">
       <div class="acct-title"><h2 class="acct-email">${esc(who)}</h2>${badge}</div>
       ${renew}${keyLine}${warn}
-      ${ACCT.justLinked && !a.key_invalid ? notice("ok", tr("つながりました"), `<a class="btn sm primary" href="#/chat" data-acct-try>${tr("チャットで試す")}${I.arrow}</a>`) : ""}
+      ${!fromStart && ACCT.justLinked && !a.key_invalid ? notice("ok", tr("つながりました"), `<a class="btn sm primary" href="#/chat" data-acct-try>${tr("チャットで試す")}${I.arrow}</a>`) : ""}
       <div class="acct-actions">
         ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")}</button>` : ""}
         ${p.ai && !a.key_invalid ? `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("利用枠を見る")}</a>` : ""}
@@ -295,6 +302,8 @@ function accountPlans(a) {
     <div class="panel-head"><h2>${tr("プランを比較")}</h2>${a.test ? `<span class="badge st-waiting">${tr("テスト中・請求は発生しません")}</span>` : ""}<span class="memo-spacer"></span>
       <button class="btn sm" data-acct-refresh aria-label="${tr("読み直す")}" title="${tr("読み直す")}" ${ACCT.busy ? "disabled" : ""}>${I.refresh}</button></div>
     ${plans.length ? `<div class="acct-plans">${plans.map(card).join("")}</div>` : `<p class="sub">${tr("料金一覧を取得できませんでした。少し待ってから読み直してください。")}</p>`}
+    ${plans.some((p) => p.price > 0) && !a.billing ? `<p class="sub">${tr("現在、新規のお申し込みは受け付けていません。")}</p>` : ""}
+    ${canBuy ? `<p class="sub">${tr("申し込み後はこの画面に戻り、プランが変わらなければ少し待って［読み直す］を押してください。")}</p>` : ""}
     ${plans.length && a.billing ? `<div class="acct-catalog-foot"><p class="acct-fine">${I.shield}<span>${tr("支払いは Stripe で手続きします。")}</span></p>
       ${canBuy ? `<button class="btn primary" data-acct-open="billing">${tr("申し込み画面でプランを選ぶ")}${I.arrow}</button>` : ""}</div>` : ""}
   </section>`;
@@ -360,7 +369,7 @@ document.addEventListener("submit", (e) => {
 });
 
 document.addEventListener("click", async (e) => {
-  if (e.target.closest("[data-acct-topup]")) ACCT.refreshOnFocus = true;
+  if (e.target.closest('[data-acct-topup], [data-acct-open="billing"]')) ACCT.refreshOnFocus = true;
   const connect = e.target.closest("[data-acct-connect]");
   if (connect) { accountConnect(undefined, undefined, connect.dataset.new === "1"); return; }
   if (e.target.closest("[data-acct-retry-cancel]")) { clearInterval(ACCT.retryTimer); ACCT.retryTimer = null; ACCT.retryAt = 0; render(false); return; }

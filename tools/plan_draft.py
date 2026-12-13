@@ -104,6 +104,18 @@ def build(day: dt.date, *, ranked: list[tuple], carry_ids: list[str], work_spans
         return [(max(s, from_min), e) for s, e in spans if e > from_min]
 
     spans = sorted([(s, e, "work") for s, e in clip(work_spans)] + [(s, e, "window") for s, e in clip(window_spans)])
+    # Prefer the focus period for ranked work. Keep personal windows and the time budget intact.
+    focus = str(pref.get("focus_time") or "").lower()
+    if focus in ("午後", "afternoon", "午前", "morning"):
+        noon = 12 * 60
+        afternoon = focus in ("午後", "afternoon")
+        ordered = []
+        for start, end, kind in spans:
+            if kind == "work" and start + min_block <= noon <= end - min_block:
+                ordered.extend([(start, noon, kind), (noon, end, kind)])
+            else:
+                ordered.append((start, end, kind))
+        spans = sorted(ordered, key=lambda row: 0 if row[2] == "work" and (row[0] >= noon) == afternoon else 1)
     budget = int(sum(e - s for s, e, _ in spans) * fill)
 
     # Queue: carried-over tasks first, then the ranked order.

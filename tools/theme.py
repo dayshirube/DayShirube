@@ -22,7 +22,7 @@ TOP = {"version", "light", "dark", "shape", "texture", "font", "glass"}
 # 選ぶだけの項目 → 本体の値
 RADIUS = {"small": (6, 10, 14), "standard": (10, 16, 22), "large": (14, 20, 28)}
 SHADOW = ("none", "soft", "standard")
-TEXTURES = ("none", "paper", "dots", "grain")
+TEXTURES = ("none", "paper", "dots", "grain", "aurora")
 FONTS = {
     "standard": '"Inter", system-ui, -apple-system, "Segoe UI", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif',
     "rounded": 'ui-rounded, "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "M PLUS Rounded 1c", "Yu Gothic UI", "Hiragino Sans", sans-serif',
@@ -167,6 +167,8 @@ def load_dir(pack_dir: Path, *, ws: Path | None = None) -> tuple[dict, list[str]
 # ================= CSS の生成 =================
 def _texture(kind: str, ink: str, dark: bool) -> str:
     a = .6 if dark else 1   # 暗いテーマでは控えめに
+    if kind == "aurora":
+        return "var(--aurora-night)" if dark else "var(--aurora-day)"
     if kind == "paper":
         return f"radial-gradient({rgba(ink, .03 * a)} .8px, transparent 1px) 0 0 / 6px 6px"
     if kind == "dots":
@@ -199,6 +201,9 @@ def _vars(t: dict, mode: str) -> dict:
          "orb-1": orbs[0], "orb-2": orbs[1], "orb-3": orbs[2],
          "hero-1": hero[0], "hero-2": hero[1], "hero-base": f"linear-gradient(135deg, {hero[2]}, {mix(hero[2], hero[0], .25)})",
          "skin-texture": _texture(t["texture"], c["ink"], dark)}
+    if t["texture"] == "aurora" and c["page"] not in ("#101b2c", "#ecf4f7"):
+        v["skin-texture"] = ("radial-gradient(ellipse at 50% 42%, " + rgba(orbs[0], .5) + ", transparent 52%), "
+                             "radial-gradient(ellipse at 10% 95%, " + rgba(orbs[1], .45) + ", transparent 54%)")
     v.update(_shadows(t["shadow"], c["ink"], dark))
     if not dark:   # 形と書体は明暗で同じ
         r = RADIUS[t["radius"]]

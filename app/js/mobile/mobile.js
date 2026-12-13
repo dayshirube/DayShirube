@@ -153,6 +153,7 @@ function viewToday() {
   // 今日のフォーカス（PC の画面の「今日のフォーカス」と同じ考え方。長期のものは期限が近いときだけ）と待ち
   const open = all.filter((t) => ["todo", "doing", "waiting"].includes(t.status));
   const planned = new Set(blocks.map((b) => b.task).filter(Boolean));
+  if (D.initial_work?.day === today) Object.keys(D.initial_work.tasks).forEach((id) => planned.add(id));
   const near = (t) => t.due && String(t.due).slice(0, 10) <= iso(new Date(now.getTime() + 7 * 864e5));
   const focus = open.filter((t) => t.status !== "waiting" && ((t.due && String(t.due).slice(0, 10) <= today) || planned.has(t.id) || (t.status === "doing" && (t.kind !== "long-term" || near(t))))).sort(byDue);
   const waiting = open.filter((t) => t.status === "waiting").sort(byDue);

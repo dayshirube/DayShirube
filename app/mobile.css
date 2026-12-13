@@ -31,6 +31,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--page); color: var(--ink); }
+:root[data-aurora] body { min-height: 100dvh; }
 body { font: calc(15px * var(--fs, 1))/1.6 var(--font); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }

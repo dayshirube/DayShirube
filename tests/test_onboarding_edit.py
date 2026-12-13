@@ -90,6 +90,15 @@ class OnboardingEditTest(unittest.TestCase):
         ctx.update(agents=[{"id": "codex", "label": "Codex", "ok": True}])
         self.assertEqual(onboarding.summary(onboarding.steps(ctx))["need_left"], 0)
 
+    def test_custom_preview_only_includes_the_current_enabled_skin(self):
+        from unittest import mock
+        ws = Path(self.tmp.name)
+        skin = {"id": "custom", "kind": "skin", "theme": True, "dir": str(CORE / "packs" / "skin-fuji")}
+        with mock.patch("packs.enabled_packs", return_value=[skin]):
+            self.assertNotIn("custom", onboarding.palettes(CORE, ws, "other"))
+            colors = onboarding.palettes(CORE, ws, "custom")
+            self.assertEqual(colors["custom"], colors["skin-fuji"])
+
     def test_cloud_connection_needs_a_usable_allowance(self):
         from unittest import mock
         paid = {"linked": True, "plan": {"active": True, "ai": True}, "ai_usage_source": "plan",
@@ -97,16 +106,18 @@ class OnboardingEditTest(unittest.TestCase):
         with mock.patch("cloud_link.load", return_value={"token": "test"}), \
                 mock.patch("account.status", return_value=paid), \
                 mock.patch("account.trial_usage", return_value={"state": "closed"}) as trial:
-            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "setup")
+            self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name)), {"state": "setup", "reason": "empty"})
             trial.assert_not_called()
             paid["allowance"]["included_remaining_microusd"] = 100
-            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "ready")
+            self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["state"], "ready")
             paid["ai_usage_source"] = "trial"
-            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "setup")
+            self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name)), {"state": "setup", "reason": "plan"})
             trial.return_value = {"state": "ready", "remaining_pct": 50}
-            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "ready")
+            self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["state"], "ready")
+            trial.return_value = {"state": "consent_required", "consent_url": "https://cloud.example/consent"}
+            self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["reason"], "consent")
             trial.return_value = {"state": "unavailable"}
-            self.assertEqual(onboarding.cloud_ai_state(Path(self.tmp.name)), "error")
+            self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["state"], "error")
 
     def test_optional_steps_open_dialogs_and_windows_has_no_autostart(self):
         from unittest import mock

@@ -12,8 +12,8 @@ function startAiSelection() {
   // Earlier versions stored a single provider ID under this key.
   if (!saved.startsWith("{")) return { agents: [saved], continued: true };
   try {
-    const { agents, continued } = JSON.parse(saved);
-    return { agents: agents.filter((id) => typeof id === "string"), continued: continued === true };
+    const { agents, continued, manual } = JSON.parse(saved);
+    return { agents: agents.filter((id) => typeof id === "string"), continued: continued === true, manual: manual === true };
   } catch { return empty; }
 }
 
@@ -21,13 +21,13 @@ const startAgents = () => startAiSelection().agents;
 
 function startAiDone() {
   const selection = startAiSelection();
-  return selection.continued && selection.agents.length > 0;
+  return selection.continued && (selection.manual || selection.agents.length > 0);
 }
 
-function finishStartAi() {
+function finishStartAi(manual = false) {
   const selection = startAiSelection();
-  if (!selection.agents.length) return false;
-  localStorage.setItem(startAgentKey(), JSON.stringify({ ...selection, continued: true }));
+  if (!manual && !selection.agents.length) return false;
+  localStorage.setItem(startAgentKey(), JSON.stringify({ ...selection, manual, continued: true }));
   return true;
 }
 
@@ -89,13 +89,23 @@ function startCliRow(item) {
 
 function startCloudActions(path) {
   const agent = path.agent;
-  const phase = START_AI.connections.get(agent)?.phase;
-  const notice = { setup: "アカウントで PC の接続と利用枠を確かめてください。", error: "接続を確認できませんでした" }[phase];
-  const canCheck = startParams().get("from") === "account" || startAgents().includes(agent) || phase;
+  const { phase, info } = START_AI.connections.get(agent) || {};
+  const notes = {
+    link: "アカウントでこの PC をつなぎ、もう一度確認してください。",
+    plan: "AI の利用枠を確認できていません。申し込み直後は少し待ってから再確認してください。",
+    empty: "AI の利用枠を使い切りました。設定の「利用枠」で残りと更新日を確認できます。",
+    consent: "無料試用にはデータ送信への同意が必要です。",
+  };
+  const notice = phase === "setup" ? notes[info?.reason] || notes.link
+    : phase === "error" ? "接続を確認できませんでした。時間をおいて再試行してください。" : "";
+  const returning = startParams().get("from") === "account";
+  const canCheck = returning || startAgents().includes(agent) || phase;
   return `<div class="start-path-go" data-start-ai-row="${esc(agent)}" tabindex="-1">
     ${notice ? `<small class="sub" role="status">${tr(notice)}</small>` : ""}
-    ${phase !== "checking" ? startAiStatus(agent) : ""}<a class="btn sm" href="#/${esc(path.route)}&start=1">${esc(path.label)}${I.arrow || ""}</a>
-    ${canCheck ? startAiCheckButton(agent, phase === "checking" ? "確認中…" : "接続を確認する", phase === "checking") : ""}</div>`;
+    ${phase !== "checking" && phase !== "error" ? startAiStatus(agent) : ""}
+    ${info?.reason === "consent" && info.consent_url ? `<a class="btn sm" href="${esc(info.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>` : ""}
+    ${canCheck ? startAiCheckButton(agent, phase === "checking" ? "確認中…" : "接続を確認する", phase === "checking") : ""}
+    <a class="btn sm" href="#/${esc(path.route)}&start=1">${canCheck ? tr("契約と利用枠を確認") : esc(path.label)}${I.arrow || ""}</a></div>`;
 }
 
 function startAiPaths(step) {
@@ -106,7 +116,7 @@ function startAiPaths(step) {
       : startAiPlans() + startCloudActions(path);
     return `<section class="start-path" data-start-path="${esc(path.id)}">${head}${content}</section>`;
   });
-  return `<div class="start-paths">${cards.join(`<span class="start-or">${tr("または")}</span>`)}</div>`;
+  return startPreference() + `<div class="start-paths">${cards.join(`<span class="start-or">${tr("または")}</span>`)}</div>`;
 }
 
 function paintStartAi(agent) {
@@ -122,6 +132,7 @@ function paintStartAi(agent) {
     const updated = page.querySelector(selector);
     (updated.querySelector("button:not([disabled])") || updated).focus({ preventScroll: true });
   }
+  page.querySelector("[data-start-preference]").outerHTML = startPreference();
   page.querySelector('[data-start-go="next"]').disabled = !startAgents().length;
 }
 
@@ -133,6 +144,7 @@ async function checkStartAgent(agent) {
   try {
     if (agent === "bridge-ai") {
       const result = await apiGet("/api/start?agent=bridge-ai");
+      state.info = result;
       state.phase = result.state;
     } else {
       state.info = await apiGet("/api/agent-setup?agent=" + encodeURIComponent(agent));
@@ -181,6 +193,12 @@ async function openStartAgentLogin(agent) {
 }
 
 document.addEventListener("click", (e) => {
+  const retry = e.target.closest?.("[data-start-retry-plans]");
+  if (retry) {
+    START_AI.pricing = null;
+    retry.closest("[data-start-plans]").outerHTML = startAiPlans();
+    return;
+  }
   const check = e.target.closest?.("[data-start-check-agent]");
   if (check) { checkStartAgent(check.dataset.startCheckAgent); return; }
   const login = e.target.closest?.("[data-start-login]");
@@ -197,12 +215,32 @@ function startAiPlans() {
   }
   if (START_AI.pricing.loading) return `<div data-start-plans><p class="start-plans-wait sub">${tr("料金を確かめています…")}</p></div>`;
   const plans = (START_AI.pricing.plans || []).filter((p) => ["ai", "set"].includes(p.id));
-  if (!plans.length) return "<div data-start-plans></div>";
+  if (!plans.some((p) => p.price > 0)) return `<div data-start-plans class="start-plans-wait" role="status">
+    ${tr("料金を取得できませんでした。")} <button class="btn sm" type="button" data-start-retry-plans>${tr("再試行")}</button></div>`;
   const row = (p) => {
     const price = p.price == null ? `<small>${tr("料金未掲載")}</small>` : `${acctYen(p.price)}${p.price > 0 ? `<small>${tr(" / 月")}</small>` : ""}`;
     const quota = Number.isSafeInteger(p.included_microusd) && p.included_microusd > 0 ? tr("毎月のAI利用枠") : "";
     const note = [quota, p.id === "set" ? tr("スマホからも使える") : ""].filter(Boolean).join(uiLanguage === "ja" ? " ＋ " : " + ") || tr((p.features || [])[0] || "");
     return `<li data-start-plan="${esc(p.id)}"><span class="start-plan-n">${esc(tr(p.name))}<small>${esc(note)}</small></span><b class="start-plan-p">${price}</b></li>`;
   };
-  return `<div data-start-plans><ul class="start-plans">${plans.map(row).join("")}</ul>${START_AI.pricing.test ? `<p class="start-plans-wait sub">${tr("テスト中・請求は発生しません")}</p>` : ""}</div>`;
+  const message = START_AI.pricing.billing === false ? tr("現在、新規のお申し込みは受け付けていません。")
+    : START_AI.pricing.test ? tr("テスト中・請求は発生しません")
+    : tr("有料プランは PC 接続後に選べます。Stripe で申し込むと毎月自動更新されます。");
+  return `<div data-start-plans><ul class="start-plans">${plans.map(row).join("")}</ul>
+    <p class="start-plans-wait sub">${message}</p></div>`;
 }
+
+const startAgentName = (id) => ({ claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", "bridge-ai": "DayShirube AI" })[id] || id;
+
+function startPreference() {
+  const agents = startAgents();
+  return `<div data-start-preference>${agents.length ? `<b>${tr("最初に相談する AI")}</b>
+    ${agents.map((id, i) => `<label><input type="radio" name="start-agent" value="${esc(id)}" ${i ? "" : "checked"}> ${esc(startAgentName(id))}</label>`).join("")}` : ""}</div>`;
+}
+
+document.addEventListener("change", (e) => {
+  if (!e.target.matches("[data-start-preference] input")) return;
+  const saved = startAiSelection();
+  saved.agents = [e.target.value, ...saved.agents.filter((id) => id !== e.target.value)];
+  localStorage.setItem(startAgentKey(), JSON.stringify(saved));
+});

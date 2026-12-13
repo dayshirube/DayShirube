@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 CORE = Path(__file__).resolve().parents[1]
 _tmp = tempfile.TemporaryDirectory()
@@ -15,11 +16,22 @@ sys.path.insert(0, str(CORE / "tools"))
 import tasks  # noqa: E402
 
 
+class IsolatedMemoTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        memo_dir = Path(temp.name) / "memos"
+        for key, value in {"MEMO_DIR": memo_dir, "MEMO_TPL_DIR": memo_dir / "templates", "MEMO_IMG_DIR": memo_dir / "img"}.items():
+            patcher = patch.object(tasks, key, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
 def save(**kw):
     return tasks.memo_action({"action": "save", **kw})
 
 
-class MemoPages(unittest.TestCase):
+class MemoPages(IsolatedMemoTest):
     def test_parent_links_relink_delete(self):
         a = save(title="設計", text="# 設計\n\n子は [[詳細]] と [[詳細|こちら]]。`[[コード]]` は数えない")
         b = save(title="詳細", text="中身", parent=a["id"])
@@ -58,7 +70,7 @@ class MemoPages(unittest.TestCase):
         self.assertEqual(tasks.read_memo(tasks._memo_path(c["id"]))["meta"]["parent"], a["id"])
 
 
-class MemoTemplates(unittest.TestCase):
+class MemoTemplates(IsolatedMemoTest):
     def test_save_list_delete(self):
         r = tasks.memo_action({"action": "template", "name": "定例/議事録?", "text": "## 議題\n- \n"})
         self.assertEqual(r["templates"], [{"name": "定例議事録", "text": "## 議題\n- \n"}])   # ファイル名に使えない文字は除く

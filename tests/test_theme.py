@@ -56,6 +56,13 @@ class Theme(unittest.TestCase):
         self.assertEqual({line.split(" ")[0] for line in css.splitlines() if line and not line.startswith("/*")},
                          {":root", "@media", ":root[data-theme=\"dark\"]", "body", ".sidebar", ".topbar"})
 
+    def test_aurora_uses_the_shared_sky_in_both_modes(self):
+        t, errors, warnings = theme.load(CORE / "packs" / "skin-aurora" / "theme.yaml")
+        self.assertEqual((errors, warnings), ([], []))
+        css = theme.css(t, "skin-aurora")
+        self.assertIn("--skin-texture: var(--aurora-day)", css)
+        self.assertIn("--skin-texture: var(--aurora-night)", css)
+
     def test_readability(self):
         low = sample()
         low["light"] = {**low["light"], "ink": "#bbbbbb"}

@@ -221,11 +221,14 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       assert.match(await page.locator('.acct-plan.on').innerText(), /ローカル/);
       const [billing] = await Promise.all([page.waitForEvent('popup'), page.click('[data-acct-open="billing"]')]);
       await billing.waitForURL(base.billing_url);
+      state = linked;
+      const refreshed = page.waitForResponse(r => r.url().endsWith('/api/account') && r.request().postDataJSON()?.action === 'refresh');
       await billing.close();
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await refreshed;
 
       // 3. 有料のプラン: 今のプランに印・［支払いと解約］、ほかに申し込みのボタンは出さない
-      state = linked;
-      await page.evaluate(() => loadAccount(true));
+      await page.waitForSelector('.acct-plan.on[data-plan=ai]');
       await page.waitForSelector('.acct-plan.on .acct-plan-tag');
       assert.match(await page.locator('.acct-plan.on').innerText(), /DayShirube AI/);
       assert.equal(await page.locator('[data-acct-open="billing"]').count(), 1);

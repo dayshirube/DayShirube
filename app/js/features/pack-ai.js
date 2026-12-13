@@ -1,4 +1,4 @@
-/* DayShirube — 今の画面について、チャットに下書きを作る。 */
+/* Screen actions and workspace drafts. */
 "use strict";
 
 // 今の画面を持つパック（入れて使っているもの）
@@ -32,17 +32,17 @@ function screenAiOpen(kind = "ask") {
   else chatOpenDraft(p ? packAiDraft(p, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n");
 }
 
-// ✦ opens a small menu: ask about this screen, or change it for yourself
+// Additional actions live in the compact chat header.
 function screenAiMenuClose(focus = false) {
   const m = $("#packAiMenu"); if (!m) return;
   m.remove();
-  const b = $("#packAiBtn");
+  const b = $("[data-screen-options]") || $("#packAiBtn");
   b?.setAttribute("aria-expanded", "false");
   if (focus) b?.focus();
 }
 
 function screenAiMenu() {
-  const b = $("#packAiBtn");
+  const b = $("[data-screen-options]") || $("#packAiBtn");
   if ($("#packAiMenu")) { screenAiMenuClose(); return; }
   const m = document.createElement("div");
   m.id = "packAiMenu"; m.className = "pack-ai-menu"; m.setAttribute("role", "menu");
@@ -52,7 +52,7 @@ function screenAiMenu() {
     ${packCommunity.eligible(packAiOf($("#view").dataset.route)) ? `<button type="button" role="menuitem" data-screen-ai="community">${I.users}<span>${tr("この画面の相談")}</span></button>` : ""}`;
   document.body.append(m);
   const r = b.getBoundingClientRect();
-  m.style.right = `${Math.max(8, innerWidth - r.right)}px`;
+  m.style.right = `${Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, innerWidth - r.right))}px`;
   m.style.bottom = `${Math.max(8, innerHeight - r.top + 8)}px`;
   b.setAttribute("aria-expanded", "true");
   m.querySelector("button").focus();
@@ -60,8 +60,8 @@ function screenAiMenu() {
 
 document.addEventListener("click", (e) => {
   const item = e.target instanceof Element && e.target.closest("[data-screen-ai]");
-  if (item) { screenAiMenuClose(); screenAiOpen(item.dataset.screenAi); return; }
-  if ($("#packAiMenu") && !(e.target instanceof Element && e.target.closest("#packAiMenu, #packAiBtn"))) screenAiMenuClose();
+  if (item) { screenAiMenuClose(); screenChat.fold(false); screenAiOpen(item.dataset.screenAi); return; }
+  if ($("#packAiMenu") && !(e.target instanceof Element && e.target.closest("#packAiMenu, #packAiBtn, [data-screen-options]"))) screenAiMenuClose();
 });
 document.addEventListener("keydown", (e) => {
   const m = $("#packAiMenu"); if (!m) return;
@@ -73,7 +73,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ワークスペースの新しい会話に下書きを置く。元の会話の本文・添付はその会話に残す。
-async function chatOpenDraft(draft, { images = [], open = true, valid = () => true, proj = "", task = null, title } = {}) {
+async function chatOpenDraft(draft, { images = [], open = true, valid = () => true, proj = "", place, task = null, title } = {}) {
   if (!SERVED) { toast(tr("チャットは serve 経由（http://localhost:8765）で使えます"), "err"); return false; }
   if (!await chatPanelCanSwitch() || !valid()) return false;
   if (images.length && !chatAgent(chatNewAgentId()).images) throw Error(tr("チャットで画像を送れるAIを選んでください"));
@@ -88,7 +88,7 @@ async function chatOpenDraft(draft, { images = [], open = true, valid = () => tr
     return false;
   }
   if (CH.panes[i]) chatStash(CH.panes[i]);
-  const pane = chatPane({ proj: proj || "", task: task || null, title, agent: CH.agent, draft, imgs: images, draftSlot: "screen:" + aiRequestId() });
+  const pane = chatPane({ ...(place === undefined ? {} : { place }), proj: proj || "", task: task || null, title, agent: CH.agent, draft, imgs: images, draftSlot: "screen:" + aiRequestId() });
   CH.panes[i] = pane;
   CH.ap = i;
   chatStash(pane);
@@ -110,6 +110,7 @@ async function chatShowDraft(pane) {
 
 let screenAiRoute = "";
 function screenAiPaint() {
+  screenChat.paint();
   const b = $("#packAiBtn"); if (!b) return;
   const r = $("#view").dataset.route;
   if (r !== screenAiRoute) { screenAiRoute = r; screenAiMenuClose(); }   // quiet repaints keep the menu open
@@ -124,9 +125,9 @@ function screenAiPaint() {
 (() => {
   const b = document.createElement("button");
   b.type = "button"; b.id = "packAiBtn"; b.className = "pack-ai-fab"; b.hidden = true;
-  b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+  b.setAttribute("aria-controls", "screenChat"); b.setAttribute("aria-expanded", "false");
   b.innerHTML = I.spark;
-  b.addEventListener("click", screenAiMenu);
+  b.addEventListener("click", () => screenChat.open());
   $("#view").after(b);
   Bridge.on("render", screenAiPaint);
 })();

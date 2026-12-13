@@ -67,7 +67,8 @@ def public_plans(ws: Path) -> dict:
         plans = _plans(cloud_url(ws))
     except (OSError, ValueError):
         plans = {}
-    return {"plans": plans.get("plans") or OFFLINE_PLANS, "test": bool(plans.get("test"))}
+    return {"plans": plans.get("plans") or OFFLINE_PLANS, "test": bool(plans.get("test")),
+            "billing": plans.get("billing") is True}
 
 
 def trial_usage(ws: Path) -> dict:
@@ -148,7 +149,7 @@ def _ai_balance(me: dict, url: str) -> dict:
             "topup_url": url + "/billing#ai-topup" if offer else None}
 
 
-def status(ws: Path) -> dict:
+def status(ws: Path, *, refresh_plan: bool = False) -> dict:
     """画面に出す状態。鍵の値は返さない。入口に届かなくても、分かる範囲で返す（warning に理由）。"""
     import cloud_link
     import remote
@@ -169,6 +170,8 @@ def status(ws: Path) -> dict:
         else:
             try:
                 ident = hashlib.sha256((url + "\0" + conf["token"]).encode()).hexdigest()
+                if refresh_plan:
+                    _CACHE.pop("me", None)
                 me = _cached("me", ident, ME_TTL, lambda: cloud_link.me(conf))
                 out.update(_ai_balance(me, url))
                 out.update(email=me.get("email") or None, billing=bool(me.get("billing")), test=bool(me.get("test")),

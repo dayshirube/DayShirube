@@ -565,7 +565,7 @@ light:                      # 明るいテーマ（必須）
   hero: ["#c0392b", "#d9a066", "#2b211b"]   # 省略可: スマホの「今日」のカード（色2つと地の色）
 dark: { … }                 # 暗いテーマ（必須。鍵は light と同じ）
 shape: { radius: small, shadow: soft }      # radius: small・standard・large / shadow: none・soft・standard
-texture: paper              # none・paper・dots・grain（本体が持つ模様）
+texture: paper              # none・paper・dots・grain・aurora（本体が持つ模様）
 font: standard              # standard・rounded（丸ゴシック）・serif（明朝）。OS の書体を使う
 glass: true                 # サイドバー・上バーを半透明にするか
 ```
@@ -673,6 +673,7 @@ CLI からは `tasks.py pack fork <元のid> <新しいid> [名前]` で作り�
 | `bots` | AI bot（機能） | 役割ごとの AI が定時に動き、結果と案を朝の確認と「今日」に届ける。「PC と連携」にも入っている | - |
 | `skin-sumi` | 和紙と墨 | 画面は無し。本体を生成りの和紙・墨・朱に着せ替えるデザインパックの見本 | - |
 | `skin-sepia` | 目にやさしいセピア | 画面は無し。生成りの紙・こげ茶の文字・琥珀の差し色。青白い光を抑える | - |
+| `skin-aurora` | オーロラ | セットアップと共通の光の模様。暗いときは紺と青緑、明るいときは淡い水色 | - |
 | `skin-contrast` | くっきり | 画面は無し。白黒をはっきり分け、線と文字を濃くし、影・にじみ・半透明を無くす | - |
 | `skin-study` | 夜の書斎 | 画面は無し。紺のインク・真鍮の差し色・明朝・ざらつき | - |
 | `skin-forest` | 森と苔 | 画面は無し。淡い若葉色・深い緑の差し色・大きめの角丸 | - |

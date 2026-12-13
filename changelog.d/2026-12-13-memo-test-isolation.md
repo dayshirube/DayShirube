@@ -1,0 +1,1 @@
+- Prevent memo tests from writing into a real workspace when the tasks module is already loaded.

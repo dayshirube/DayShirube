@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="pack-shots.css">
   <link rel="stylesheet" href="pack-lineage.css">
   <link rel="stylesheet" href="pack-community.css">
+  <link rel="stylesheet" href="screen-chat.css">
   <link rel="stylesheet" href="guide.css"><!-- 使い方（guide.js） -->
   <link rel="stylesheet" href="start.css">
   <link rel="stylesheet" href="tour.css">
@@ -47,7 +48,7 @@
     try { const t = localStorage.getItem("focus-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
     try { const z = localStorage.getItem("bridge.text"); if (z) document.documentElement.dataset.text = z; } catch {}
     try { if (localStorage.getItem("bridge.navStyle") === "icons") document.documentElement.dataset.nav = "icons"; } catch {}
-    try { const a = localStorage.getItem("bridge.accent"), s = localStorage.getItem("bridge.skin"); if (a) document.documentElement.dataset.accent = a; if (s && location.protocol.startsWith("http")) document.getElementById("skinCss").href = `/skin/${s}.css`; } catch {}
+    try { const a = localStorage.getItem("bridge.accent"), s = localStorage.getItem("bridge.skin"); if (a) { document.documentElement.dataset.accent = a; document.documentElement.toggleAttribute("data-tint", localStorage.getItem("bridge.tint") === "screen"); } if (s && location.protocol.startsWith("http")) document.getElementById("skinCss").href = `/skin/${s}.css`; } catch {}
     try {
       if (window.parent !== window && window.parent.location.origin === location.origin &&
           new URLSearchParams(location.search).get("column") === "1") document.documentElement.dataset.columnFrame = "";
@@ -270,6 +271,8 @@
   <script defer src="js/features/voice-key.js"></script>
   <script defer src="js/features/language-settings.js"></script>
   <script defer src="js/features/start-ai.js"></script>
+  <script defer src="js/features/start-look.js"></script>
+  <script defer src="js/features/start-projects.js"></script>
   <script defer src="js/features/start.js"></script>
   <script defer src="js/features/guide.js"></script>
   <script defer src="js/features/next-step.js"></script>
@@ -323,6 +326,7 @@
   <script defer src="/packs.js"></script><!-- 入っているパックの画面（tools/packs.py の bundle。serve が配る） -->
   <script defer src="js/core/extensions.js"></script>
   <script defer src="js/features/pack-ai.js"></script>
+  <script defer src="js/features/screen-chat.js"></script>
   <script defer src="js/features/screen-columns.js"></script>
   <script defer src="js/core/tooltip.js"></script>
   <script defer src="js/core/motion.js"></script>

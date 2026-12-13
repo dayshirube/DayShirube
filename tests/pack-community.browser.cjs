@@ -59,7 +59,7 @@ function serverReady(origin) {
     assert.equal(remote.status(),403);
     const errors=[], chats=[];
     page.on("pageerror",e=>{errors.push(e.message);console.error(e);});
-    page.on("request",r=>{if (r.url().endsWith("/api/chat")) chats.push(r.url());});
+    page.on("request",r=>{if (r.method() !== "GET" && r.url().endsWith("/api/chat")) chats.push(r.url());});
     page.on("response",async r=>{if (r.status()>=400 && r.url().includes("pack-community")) console.error(await r.text());});
     const room=page.locator(".pc-room[open]");
     const shot=async (name,full=false)=>{
@@ -199,6 +199,7 @@ function serverReady(origin) {
     await page.locator(".rl-week").waitFor();
     assert.equal(await page.locator(".rl-queue").count(),0);
     await page.locator("#packAiBtn").click();
+    await page.locator("[data-screen-options]").click();
     await page.locator('[data-screen-ai="community"]').click();
     await choose("undo");
     await page.locator(".rl-queue").waitFor();

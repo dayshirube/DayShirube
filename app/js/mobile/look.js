@@ -6,11 +6,13 @@
 function mLookApply() {
   const ui = D?.ui || {}, root = document.documentElement;
   const skin = (D?.packs || []).some((p) => p.enabled && p.kind === "skin" && (p.official || p.theme) && !p.error && p.id === ui.skin) ? ui.skin : "";
+  root.toggleAttribute("data-aurora", ["skin-aurora", "skin-fuji", "skin-grove", "skin-amber"].includes(skin));
   const accent = /^[a-z]{1,20}$/.test(ui.accent || "") ? ui.accent : "";
+  root.toggleAttribute("data-tint", !!accent && ui.accent_scope === "screen");
   if (accent) root.dataset.accent = accent; else root.removeAttribute("data-accent");
   const link = document.getElementById("skinCss"), href = skin ? `skin/${skin}.css` : "";
   if (link && (link.getAttribute("href") || "") !== href) { if (href) link.setAttribute("href", href); else link.removeAttribute("href"); }
   const text = ["small", "large", "xlarge"].includes(ui.text_size) ? ui.text_size : "";
   if (D?.ui) { if (text) root.dataset.text = text; else root.removeAttribute("data-text"); }
-  try { localStorage.setItem("bridge.skin", skin); localStorage.setItem("bridge.accent", accent); if (D?.ui) localStorage.setItem("bridge.text", text); } catch (_) { /* 覚えられなくても動く */ }
+  try { localStorage.setItem("bridge.skin", skin); localStorage.setItem("bridge.accent", accent); localStorage.setItem("bridge.tint", ui.accent_scope || ""); if (D?.ui) localStorage.setItem("bridge.text", text); } catch (_) { /* 覚えられなくても動く */ }
 }

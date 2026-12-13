@@ -1026,7 +1026,14 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if agent in BRIDGE_AI_AGENTS and not bridge_ai_enabled(prof):
             raise ValueError("このワークスペースでは DayShirube AI を使わない設定です（profile.yaml の bridge_ai: false）。ほかの AI を選んでください")
         # place: 登録していない場所で新しく始める（画面の「会話を始めるフォルダ」で選んだパス。chat_place_dir で確かめる）
-        cwd = folder if folder and not native else chat_place_dir(place) if place and not native else _chat_cwd(project, native)
+        if native:
+            cwd = _chat_cwd(project, native)
+        elif folder:
+            cwd = folder
+        elif place and project:
+            cwd = registered_chat_folder(project, place)
+        else:
+            cwd = chat_place_dir(place) if place else _chat_cwd(project, None)
         new_development = development
         if development:
             if (not local_controls or session or mode == "reply" or cwd != APP.resolve() or not chat_development.available(APP)

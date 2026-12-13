@@ -1,0 +1,1 @@
+- Keep reply actions in the text selection bar instead of showing them under each reply.

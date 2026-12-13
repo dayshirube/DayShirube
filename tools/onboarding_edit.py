@@ -59,8 +59,14 @@ def save_basics(data: Path, req: dict) -> None:
     settings.set_value(prof, ["work_hours", "end"], settings.q(we_))
     settings.set_value(data / "people.yaml", ["me", "name"], settings.q(name))
     if ls_ or le_:   # 昼休み（任意）。時間割の空きを正しく出すため
-        settings.set_value(prof, ["lunch", "start"], settings.q(ls_))
-        settings.set_value(prof, ["lunch", "end"], settings.q(le_))
+        settings.set_value(prof, ["lunch"], _flow({"start": ls_, "end": le_}))
+    elif req.get("no_lunch") is True:
+        settings.set_value(prof, ["lunch"], "null")
+    if "focus_time" in req:
+        settings.set_value(prof, ["preferences", "focus_time"], settings.q(str(req["focus_time"]).strip()[:30]))
+    if "office_days" in req:
+        days = [day for day in settings.WEEKDAYS if day in (req["office_days"] or [])]
+        settings.set_value(prof, ["office_days"], _flow(days))
     if not adds:
         return
     p = yaml.safe_load(prof.read_text(encoding="utf-8")) or {}

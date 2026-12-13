@@ -35,10 +35,7 @@ const chatTools = (() => {
     return `<div class="ct-catch" hidden></div>` + (!from ? "" : `<div class="ct-branch">${I.corner}<b>${tr("ここだけ聞く")}</b>
       <span>${esc(chatSess(from)?.title || tr("元の会話"))}</span>${buttons(["back"])}</div>`);
   }
-  // Reply actions sit under each finished reply. Comparing only makes sense with another chat open beside it.
-  const actions = () => route() !== "chat" ? "" : `<div class="ct-acts" role="group" aria-label="${tr("この返事の操作")}">${
-    ["side", "edit", "note", ...(CH.panes.length > 1 ? ["compare"] : [])].map(k =>
-      `<button type="button" class="ds-btn icon ghost ct-act" data-ct-open="${k}" aria-label="${tr(names[k])}" data-tip="${tr(names[k])}">${I[icons[k]]}</button>`).join("")}</div>`;
+  const actions = () => "";
   // The outline only helps once a chat has a few turns.
   const outline = p => route() === "chat" && p?.cur && p.msgs.filter(m => m.role === "user").length >= 2
     ? `<button type="button" class="icon-btn sm" data-ct-open="index" aria-label="${tr("会話の目次")}" data-tip="${tr("会話の目次")}|${tr("質問・見出し・付箋を探して移動します")}">${I.list}</button>` : "";
@@ -237,7 +234,7 @@ const chatTools = (() => {
     if (!msg || !text || !p?.cur) return;
     const bar = document.createElement("div"), r = range.getBoundingClientRect();
     bar.className = "ct-selection";
-    bar.innerHTML = buttons(["side", "edit", "note", ...(origin(p) ? ["back"] : [])]);
+    bar.innerHTML = buttons(["side", "edit", "note", ...(CH.panes.length > 1 ? ["compare"] : []), ...(origin(p) ? ["back"] : [])]);
     bar.onmousedown = e => e.preventDefault();
     document.body.append(bar);
     bar.style.left = Math.max(6, Math.min(r.left, innerWidth - bar.offsetWidth - 8)) + "px";

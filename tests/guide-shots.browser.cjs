@@ -126,6 +126,11 @@ async function run() {
         await page.getByRole("button", { name: "土日を表示" }).click();
       },
       memo: () => page.getByText("朝会のメモ").first().click(),   // 見本のメモを開いた状態で
+      start: async () => {
+        await page.locator('[data-preview="skin"][value="skin-aurora"]').click();
+        await page.locator('[data-preview="theme"][value="dark"]').click();
+        await page.evaluate(() => document.activeElement?.blur());
+      },
       settings: async () => {
         await page.locator('[data-look-add="skin-sumi"]').click();
         await page.locator('[data-look-fork="skin-sumi"]').waitFor();
@@ -146,8 +151,11 @@ async function run() {
 
     // [写真の名前, 画面の URL]
     for (const [name, hash] of [["today", "today"], ["week", "week"], ["board", "board"], ["people", "people"], ["memo", "memo"], ["retro", "retro"],
-      ["docs", "docs"], ["launcher", "launcher"], ["chat", "chat"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["pc", "pc"], ["agent", "claude"]])
-      await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name]);
+      ["docs", "docs"], ["launcher", "launcher"], ["chat", "chat"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["pc", "pc"], ["agent", "claude"]]) {
+      await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name], name === "start" ? ".start-wizard" : undefined);
+      // Restore the default skin before opening the initial setup.
+      if (name === "settings") await page.evaluate(() => lookSave({ skin: "" }));
+    }
 
     await shot("start-intro", "#/start?step=intro", "[data-start-page=intro]");
     // Screen tour (tour.js): the board's first explanation with the spotlight
@@ -242,7 +250,6 @@ async function run() {
     await page.unroute("**/api/notify-history");
 
     await page.evaluate(async () => {
-      await lookSave({ skin: "" });   // 設定の写真で選んだ着せ替え（和紙と墨）を標準に戻してから、パックの画面を写す
       for (const id of ["basics", "ai-sessions"]) {
         const res = await api("/api/packs", { id, enabled: true, confirm: false });
         D.packs = res.packs;

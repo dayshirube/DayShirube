@@ -49,7 +49,10 @@ function homeRoute() {
 const route = () => { const r = (location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute()); return VIEWS[r] ? r : homeRoute(); };
 
 function viewHtml(r) {
-  try { return VIEWS[r](); }
+  try {
+    const content = VIEWS[r]();
+    return content && typeof screenChat !== "undefined" ? content + screenChat.html(r, content) : content;
+  }
   catch (ex) { console.error(`画面 ${r} の描画で失敗`, ex); return `<div class="empty">${tr("この画面（{0}）を描けませんでした。", { 0: esc(r) })}<br><code>${esc(ex.message || ex)}</code>${EXT_OWNER[r] ? `<br>${tr("拡張「{0}」の画面です。ワークスペースの extensions/ を確認してください。", { 0: esc(EXT_OWNER[r]) })}` : ""}</div>`; }
 }
 

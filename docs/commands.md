@@ -1,6 +1,6 @@
 # コマンドとバックアップ
 
-> 最終更新: 2026-12-12
+> 最終更新: 2026-12-13
 > 変更履歴: 2026-12-12 作業ログの参照先と、AI が追記の承認を求める条件を明記
 > 変更履歴: 2026-12-12 議事録の本文を1回で保存する方法を追記
 > 変更履歴: 2026-12-11 Mac で今回だけ開くワークスペースと既定の切り替えを明記
@@ -309,7 +309,7 @@ python3 tools/tasks.py learn-note azure "NSG と Azure Firewall の違いは？"
 
 ```bash
 python3 tools/tasks.py scan 7               # 登録フォルダの直近7日の更新を表示（吸い上げ候補）
-python3 tools/tasks.py sync                 # 各フォルダに TASKS.md を書き出す
+python3 tools/tasks.py sync                 # 作業フォルダに TASKS.md を書き出す（sync_tasks: false を除く）
 python3 tools/tasks.py html                 # Webアプリ用データを作り直す
 python3 tools/tasks.py icons                # ランチャーのアイコンを取得（--force で取り直し）
 python3 tools/tasks.py new-project dev DEV "開発" --folder ~/projects/dev   # 大枠と作業フォルダを一度に作る（Git にもするなら --git）

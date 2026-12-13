@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="memo-history.css"><!-- コメント・版の差分（memo-history.js） -->
   <link rel="stylesheet" href="look.css"><!-- 差し色（PC の設定の「見た目」） -->
   <link rel="stylesheet" id="skinCss"><!-- 着せ替え（js/mobile/look.js） -->
-  <script>try { const a = localStorage.getItem("bridge.accent"), s = localStorage.getItem("bridge.skin"); if (a) document.documentElement.dataset.accent = a; if (s) document.getElementById("skinCss").href = `skin/${s}.css`; const z = localStorage.getItem("bridge.text"); if (z) document.documentElement.dataset.text = z; } catch {}</script>
+  <script>try { const a = localStorage.getItem("bridge.accent"), s = localStorage.getItem("bridge.skin"); if (a) { document.documentElement.dataset.accent = a; document.documentElement.toggleAttribute("data-tint", localStorage.getItem("bridge.tint") === "screen"); } if (s) document.getElementById("skinCss").href = `skin/${s}.css`; const z = localStorage.getItem("bridge.text"); if (z) document.documentElement.dataset.text = z; } catch {}</script>
   <link rel="stylesheet" href="chat-widgets.css">
   <link rel="stylesheet" href="motion.css"><!-- shared motion (motion.js) -->
 </head>

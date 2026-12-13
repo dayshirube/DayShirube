@@ -1,0 +1,38 @@
+version: 1
+light:
+  page: '#fff6eb'
+  surface: '#fffbf7'
+  surface-2: '#fceadb'
+  ink: '#422418'
+  ink-2: '#694539'
+  ink-3: '#876250'
+  line: '#efd4c2'
+  accent: '#9d4719'
+  orbs:
+  - '#ffd388'
+  - '#f6aaba'
+  - '#f8b581'
+  hero: &id001
+  - '#a15d22'
+  - '#96394e'
+  - '#291c23'
+dark:
+  page: '#291c23'
+  surface: '#412931'
+  surface-2: '#56353b'
+  ink: '#fff2df'
+  ink-2: '#f1d6c6'
+  ink-3: '#d8afa1'
+  line: '#70494a'
+  accent: '#c36832'
+  orbs:
+  - '#a15d22'
+  - '#96394e'
+  - '#b46c3c'
+  hero: *id001
+shape:
+  radius: large
+  shadow: soft
+texture: aurora
+font: standard
+glass: true

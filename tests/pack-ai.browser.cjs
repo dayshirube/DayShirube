@@ -52,20 +52,58 @@ async function waitForServer(origin, server) {
     page.on("pageerror", e => errors.push(e.stack || e.message));
     page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
 
-    let sent = 0;
+    const sent = [];
     // チャットを開くと Claude の使用量を取り直す。試験用の HOME の claude はログインしていないので、空の結果を返す
     await page.route("**/api/chat", (route) => {
       const body = route.request().postDataJSON?.();
       if (body?.action === "limits") return route.fulfill({json: {limits: null}});
-      if (body?.message) sent++;
+      if (body?.message) {
+        sent.push(body);
+        return route.fulfill({json:{job: "demo-" + sent.length}});
+      }
       return route.continue();
+    });
+    await page.route("**/api/chat/stream?job=demo-*", route => {
+      const result = {done:true, next:3, events:[{k:"init", session:"11111111-1111-4111-8111-111111111111"},
+        {k:"text", id:"1", text:"Test reply " + sent.length}, {k:"done", ok:true}]};
+      return route.fulfill({contentType:"text/event-stream", body:"data: " + JSON.stringify(result) + "\n\n"});
     });
     await page.goto(origin + "/#/today");
     const btn = page.locator("#packAiBtn");
     await page.getByRole("button", {name: "「今日」について AI と話す"}).waitFor();
     if (process.env.SCREEN_SHOT) await page.screenshot({path: process.env.SCREEN_SHOT});
-    // ✦ opens a menu: ask about the screen, or change it for yourself. Esc closes it and returns focus
+    const quick = page.locator("#screenChat");
+    const options = quick.locator("[data-screen-options]");
+    const input = quick.locator(".chat-input");
     await btn.click();
+    await input.waitFor();
+    assert.equal(await input.evaluate(t => t === document.activeElement), true);
+    await input.fill("First question");
+    await page.keyboard.press("Escape");
+    await btn.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "packAiBtn");
+    await btn.click();
+    await input.waitFor();
+    assert.equal(await input.inputValue(), "First question");
+    assert.equal(sent.length, 0);
+    await input.press("Enter");
+    await quick.getByText("Test reply 1").waitFor();
+    assert.equal(sent[0].message, "「今日」の画面について。\nFirst question");
+    assert.equal(new URL(page.url()).hash, "#/today");
+    await quick.locator("[data-screen-fold]").click();
+    await btn.click();
+    await quick.getByText("Test reply 1").waitFor();
+    await input.fill("Follow-up");
+    await quick.locator("[data-chat-send]").click();
+    await quick.getByText("Test reply 2").waitFor();
+    assert.equal(sent[1].session, "11111111-1111-4111-8111-111111111111");
+    assert.equal(sent[1].message, "Follow-up");
+    await input.fill("Draft");
+    await quick.locator("[data-screen-full]").click();
+    await page.waitForFunction(() => location.hash === "#/chat" && chatTa()?.value === "Draft");
+    await page.goto(origin + "/#/today");
+    await btn.click();
+    await options.click();
     const menu = page.getByRole("menu");
     await menu.getByRole("menuitem", {name: "この画面を自分用に変える"}).waitFor();
     assert.equal(await btn.getAttribute("aria-expanded"), "true");
@@ -74,8 +112,8 @@ async function waitForServer(origin, server) {
     assert.equal(await page.evaluate(() => document.activeElement.dataset.screenAi), "change");
     await page.keyboard.press("Escape");
     await menu.waitFor({state: "detached"});
-    assert.equal(await page.evaluate(() => document.activeElement.id), "packAiBtn");
-    await btn.click();
+    assert.equal(await options.evaluate(b => b === document.activeElement), true);
+    await options.click();
     await page.getByRole("menuitem", {name: "この画面について聞く"}).click();
     await page.waitForFunction(() => chatTa()?.value === "「今日」の画面について。\n");
     await btn.waitFor({state: "hidden"});
@@ -89,6 +127,7 @@ async function waitForServer(origin, server) {
     assert.equal(await btn.locator("svg").count(), 1);
     if (process.env.SHOT) await page.screenshot({path: process.env.SHOT});
     await btn.click();
+    await options.click();
     if (process.env.MENU_SHOT) await page.screenshot({path: process.env.MENU_SHOT});
     await page.getByRole("menuitem", {name: "この画面について聞く"}).click();
     await page.waitForFunction(() => location.hash === "#/chat");
@@ -98,18 +137,21 @@ async function waitForServer(origin, server) {
     const text = await page.evaluate(() => CH.panes[CH.ap].draft);
     assert.match(text, /^「勤怠」パックについて（画面: .+）。/, "下書きにパックと画面の名前");
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains("chat-input")), true, "入力欄にフォーカス");
-    assert.equal(sent, 0, "押しただけでは送らない");
+    assert.equal(sent.length, 2, "押しただけでは送らない");
     await btn.waitFor({state: "hidden"});
 
     // "Change this screen" leaves a draft naming the pack and screen; the AI picks the safe way (rules/BRIDGE.md)
     await page.goto(origin + "/#/attendance");
     await page.locator("[data-at-root]").waitFor();
     await btn.click();
+    await options.click();
     await page.getByRole("menuitem", {name: "この画面を自分用に変える"}).click();
     await page.waitForFunction(() => location.hash === "#/chat");
     await page.waitForFunction(() => /^「勤怠」パック（画面: .+）を自分用に変えたい。\n$/.test(CH.panes[CH.ap].draft));
-    assert.equal(sent, 0, "選んだだけでは送らない");
+    assert.equal(sent.length, 2, "選んだだけでは送らない");
 
+    // Release the unsent customization draft before testing the split layout.
+    await page.locator(".chat-main.on .chat-input").fill("");
     await page.goto(origin + "/#/today");
     await btn.waitFor();
     await page.evaluate(() => setScreenColumns(2));
@@ -117,6 +159,11 @@ async function waitForServer(origin, server) {
     const primary = await page.locator("#screen-column-1").boundingBox();
     const icon = await btn.boundingBox();
     assert.ok(icon.x + icon.width <= primary.x + primary.width + 1, "分割中も左の列に表示する");
+    await btn.click();
+    await input.waitFor();
+    const panel = await quick.boundingBox();
+    assert.ok(panel.x >= primary.x && panel.x + panel.width <= primary.x + primary.width + 1);
+    await quick.locator("[data-screen-fold]").click();
     const second = page.frameLocator('iframe[data-column-index="1"]');
     const secondScreen = page.locator('#screen-column-2 [data-screen-route]');
     await secondScreen.locator('.ds-pick-btn').click();

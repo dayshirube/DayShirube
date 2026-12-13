@@ -291,7 +291,7 @@ def sync_folders(today: dt.date, *, project: str | None = None) -> list[FolderSy
     projects = {p["id"]: p for p in load_projects()}
     results = []
     for f in work_folders():
-        if project is not None and f.get("project") != project:
+        if f.get("sync_tasks") is False or (project is not None and f.get("project") != project):
             continue
         root, p = Path(f["path"]), projects.get(f.get("project"))
         target = root / "TASKS.md"
@@ -299,7 +299,7 @@ def sync_folders(today: dt.date, *, project: str | None = None) -> list[FolderSy
             if not p or not root.is_dir():
                 results.append(FolderSyncResult("skipped", target, "対応する大枠か作業フォルダがありません"))
                 continue
-            if target.exists() and GEN_MARK not in target.read_text(encoding="utf-8"):
+            if target.is_symlink() or target.exists() and GEN_MARK not in target.read_text(encoding="utf-8"):
                 results.append(FolderSyncResult("skipped", target, "手書きの TASKS.md があるため上書きしない"))
                 continue
             target.write_text(render_tasks_md(p, today), encoding="utf-8")
@@ -319,7 +319,7 @@ def sync(today: dt.date, *, project: str | None = None) -> list[str]:
             for r in sync_folders(today, project=project)]
 
 
-def new_folder(path: str, pid: str, name: str, git: bool = False) -> list[str]:
+def new_folder(path: str, pid: str, name: str, git: bool = False, *, created=None) -> list[str]:
     """新しい作業フォルダに、入口の資料（README / CHANGELOG / CLAUDE / AGENTS / STATUS）を作り、folders.yaml に登録する。
     Git は任意。git=True（--git）のときだけ、Git のリポジトリでないときに git init して最初のコミットをする（手元だけ。リモートには上げない）"""
     today = dt.date.today().isoformat()
@@ -335,9 +335,12 @@ def new_folder(path: str, pid: str, name: str, git: bool = False) -> list[str]:
 
     def put(fn: str, text: str):
         f = d / fn
-        if f.exists():
+        if f.exists() or f.is_symlink():
             return
-        f.write_text(text, encoding="utf-8")
+        with f.open("x", encoding="utf-8") as out:
+            if created is not None:
+                created.append(f)
+            out.write(text)
         made.append(str(f))
 
     put("README.md", f"""# {name}
@@ -446,9 +449,7 @@ def path_example(sub: str) -> str:
     return f"/home/you/{sub}、{windows_example}"
 
 
-def work_folder_add(raw: str, pid: str, name: str = "", scaffold: bool = True) -> dict:
-    """画面から作業フォルダを登録する。今あるフォルダだけ（打ち間違いで新しく作らない）。
-    scaffold=True なら、無い入口のファイル（README・CHANGELOG・CLAUDE・AGENTS・STATUS）を作る（new_folder と同じ。あるものは触らない）"""
+def work_folder_path(raw: str) -> Path:
     d = to_linux_path(raw)
     if not d.is_absolute():
         raise ValueError(f"フルパスで入れてください（例: {path_example('projects/demo')}）")
@@ -459,6 +460,13 @@ def work_folder_add(raw: str, pid: str, name: str = "", scaffold: bool = True) -
         raise ValueError("広すぎる場所は登録できません（その仕事のフォルダを選んでください）")
     if d == ROOT.resolve():
         raise ValueError("ワークスペースそのものは登録できません")
+    return d
+
+
+def work_folder_add(raw: str, pid: str, name: str = "", scaffold: bool = True) -> dict:
+    """画面から作業フォルダを登録する。今あるフォルダだけ（打ち間違いで新しく作らない）。
+    scaffold=True なら、無い入口のファイル（README・CHANGELOG・CLAUDE・AGENTS・STATUS）を作る（new_folder と同じ。あるものは触らない）"""
+    d = work_folder_path(raw)
     projects = {p["id"]: p for p in load_projects()}
     if pid not in projects:
         raise ValueError("大枠を選んでください")

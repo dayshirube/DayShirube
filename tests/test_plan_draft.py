@@ -72,6 +72,14 @@ class Layout(unittest.TestCase):
         self.assertEqual(plan_draft.subtract([(540, 1050)], [(600, 660), (720, 780)]), [(540, 600), (660, 720), (780, 1050)])
         self.assertEqual(plan_draft.parse_windows(["20:00-23:00", "x", "23:00-24:00", "22:00-21:00"]), [(1200, 1380), (1380, 1440)])
 
+    def test_focus_period_uses_free_work_time(self):
+        for focus, expected in [("午前", "09:00"), ("午後", "13:00"), ("", "09:00")]:
+            plan = plan_draft.build(WED, ranked=[((1,), "top", task("T-1"), {})], carry_ids=[],
+                                    work_spans=[(540, 720), (780, 1020)], window_spans=[], meetings=[],
+                                    lunch=(720, 780), pref={"focus_time": focus}, personal_ids=set(),
+                                    open_parent_ids=set(), week_start=MON)
+            self.assertEqual(next(b["start"] for b in plan["blocks"] if b["task"]), expected)
+
     def test_need_minutes(self):
         self.assertEqual(plan_draft.need_minutes({"estimate_h": 1.5}, False), (90, False))
         self.assertEqual(plan_draft.need_minutes({"estimate_h": 8}, False), (120, False))

@@ -1306,7 +1306,7 @@ def _new_skin(d: Path, pack_id: str, title: str, byline: str) -> Path:
         "version: 1\nlight:\n  page: \"#f4f4f1\"      # 背景\n  surface: \"#fcfcfb\"   # カード\n  ink: \"#0b0b0b\"       # 文字\n  accent: \"#2a78d6\"    # 差し色\n"
         "dark:\n  page: \"#0d0d0d\"\n  surface: \"#1a1a19\"\n  ink: \"#f0efec\"\n  accent: \"#3987e5\"\n"
         "shape:\n  radius: standard   # small・standard・large\n  shadow: standard   # none・soft・standard\n"
-        "texture: none       # none・paper・dots・grain\nfont: standard       # standard・rounded・serif\nglass: true          # サイドバー・上バーを半透明に\n", encoding="utf-8")
+        "texture: none       # none, paper, dots, grain, aurora\nfont: standard       # standard・rounded・serif\nglass: true          # サイドバー・上バーを半透明に\n", encoding="utf-8")
     (d / "README.md").write_text(
         f"# {title}\n\n（どんな見た目になるかを1〜2文で）\n\n## 作るときの注意\n\n"
         "- 色は `theme.yaml` に書く。CSS は書けない（本体が作る）。\n"

@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 CORE = Path(__file__).resolve().parents[1]
 _tmp = tempfile.TemporaryDirectory()
@@ -16,11 +17,22 @@ import tasks  # noqa: E402
 import memo_versions as mv  # noqa: E402
 
 
+class IsolatedMemoTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        memo_dir = Path(temp.name) / "memos"
+        for key, value in {"MEMO_DIR": memo_dir, "MEMO_TPL_DIR": memo_dir / "templates", "MEMO_IMG_DIR": memo_dir / "img"}.items():
+            patcher = patch.object(tasks, key, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
 def save(**kw):
     return tasks.memo_action({"action": "save", **kw})
 
 
-class MemoVersions(unittest.TestCase):
+class MemoVersions(IsolatedMemoTest):
     def test_versions(self):
         a = save(title="計画", text="一版目", quiet=True)
         save(id=a["id"], title="計画", text="一版目の続き", quiet=True)   # 自動保存は同じ版に
@@ -67,7 +79,7 @@ class MemoVersions(unittest.TestCase):
         self.assertFalse(any(m["id"] == a["id"] for m in tasks.list_memos()))
 
 
-class MemoCommentCli(unittest.TestCase):
+class MemoCommentCli(IsolatedMemoTest):
     def test_ai_comment(self):
         import io, contextlib
         a = save(title="案", text="## 方針\n\n- **来月**から移す\n")

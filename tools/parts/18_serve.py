@@ -416,7 +416,7 @@ def serve(port: int = 8765) -> None:
                                      "app_update": updater.status() if updater and self._term_ok() else None,
                                      "chats": sum(1 for job in CHAT_JOBS.copy().values() if not job["done"])})
                 elif u.path == "/api/codex/folder":
-                    self._json(200, codex_folder_settings((q.get("project") or [""])[0], (q.get("session") or [None])[0]))
+                    self._json(200, codex_folder_settings((q.get("project") or [""])[0], (q.get("session") or [None])[0], (q.get("folder") or [""])[0]))
                 elif u.path == "/api/agent-setup":
                     ag = (q.get("agent") or ["claude"])[0]
                     self._json(200, agent_setup_status(ag, self._term_ok()))
@@ -1050,9 +1050,26 @@ def serve(port: int = 8765) -> None:
                     import onboarding_edit
                     kind = req.get("kind") if isinstance(req, dict) else None
                     import settings
+                    if kind == "pull":
+                        if not self._term_ok() or not pcsync_on():
+                            return self._json(403, {"error": "forbidden"})
+                        result = pcsync_pull()
+                        if not result.get("ok"):
+                            raise ValueError("同期できませんでした。今日の画面で同期状況を確認してください。")
+                        return self._json(200, {"start": start_overview(), "data": app_payload()})
                     with settings.WRITE_LOCK:
                         if kind == "basics":
                             onboarding_edit.save_basics(DATA, req)
+                            start_save_state(hours_deferred=False)
+                        elif kind in ("projects", "defer-projects", "defer-hours"):
+                            if not self._term_ok():
+                                return self._json(403, {"error": "forbidden"})
+                            if kind == "projects":
+                                start_projects(req)
+                            elif kind == "defer-hours":
+                                start_save_state(hours_deferred=True)
+                            else:
+                                start_save_state(deferred=True)
                         elif kind == "project":
                             onboarding_edit.add_project(req, load_projects=load_projects, new_project=new_project)
                         elif kind == "person":
@@ -1089,7 +1106,7 @@ def serve(port: int = 8765) -> None:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     if not isinstance(req, dict):
                         raise ValueError("設定が不正です。")
-                    return self._json(200, codex_test_folder(str(req.get("project") or "")))
+                    return self._json(200, codex_test_folder(str(req.get("project") or ""), str(req.get("folder") or "")))
                 except (OSError, ValueError) as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/versions":  # 版の取り直し（読み取りのみ。データは書き換えない）

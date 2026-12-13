@@ -92,6 +92,7 @@ def load_ui() -> dict:
         "nav_style": "icons" if d.get("nav_style") == "icons" else "labels",
         "skin": str(d.get("skin") or "") if re.fullmatch(r"[a-z0-9-]{1,40}", str(d.get("skin") or "")) else "",
         "accent": d.get("accent") if d.get("accent") in UI_ACCENTS else "",
+        "accent_scope": "screen" if d.get("accent_scope") == "screen" else "",
         "theme": d.get("theme") if d.get("theme") in UI_THEMES else "",
         "text_size": d.get("text_size") if d.get("text_size") in UI_TEXT_SIZES else "standard",
         "language": language if language in UI_LANGUAGES else "ja",
@@ -129,7 +130,7 @@ def save_ui(req: dict) -> dict:
     """指定された表示設定だけを更新する。"""
     import tempfile
 
-    if not isinstance(req, dict) or not {"nav_hidden", "nav_folders", "nav_style", "skin", "accent", "theme", "text_size", "week_show_weekends", "language"}.intersection(req):
+    if not isinstance(req, dict) or not {"nav_hidden", "nav_folders", "nav_style", "skin", "accent", "accent_scope", "theme", "text_size", "week_show_weekends", "language"}.intersection(req):
         raise ValueError("表示設定の項目を指定してください")
     d = load_ui()
     if "nav_hidden" in req:
@@ -156,6 +157,10 @@ def save_ui(req: dict) -> dict:
         if req["accent"] not in ("",) + UI_ACCENTS:
             raise ValueError("accent は " + "・".join(UI_ACCENTS) + " か空")
         d["accent"] = req["accent"]
+    if "accent_scope" in req:
+        if req["accent_scope"] not in ("", "screen"):
+            raise ValueError("accent_scope must be screen or empty")
+        d["accent_scope"] = req["accent_scope"]
     if "theme" in req:
         if req["theme"] not in ("",) + UI_THEMES:
             raise ValueError("theme は light・dark か空（OS に合わせる）")
@@ -201,7 +206,11 @@ def build_app() -> Path:
             daily[f.stem] = parse_daily(f)
         except Exception as ex:  # 壊れた日報があってもビルドは止めない
             daily[f.stem] = {"error": str(ex)}
+    setup = start_state()
+    initial_tasks = {x["task"]: (setup.get("place") if setup.get("place") in x["folders"] else next(iter(x["folders"]), ""))
+                     for x in setup.get("items", []) if x.get("task")}
     payload = {
+        "initial_work": {"day": setup.get("day"), "tasks": initial_tasks},
         "generated_at": dt.datetime.now().isoformat(timespec="minutes"),
         "profile": _jsonable(profile),
         "projects": _jsonable(projects),

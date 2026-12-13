@@ -129,7 +129,9 @@ function viewWorkToday() {
   const overdue = ts.filter(isOverdue);
   const dueToday = ts.filter((t) => same(t.dueD, TODAY));
   const planned = new Set((todayPlan?.blocks || []).flatMap((b) => String(b.task || "").match(/[A-Z][A-Z0-9]*-\d+/g) || []));
-  const focus = ts.filter((t) => overdue.includes(t) || isPastTarget(t) || dueToday.includes(t) || planned.has(t.id)
+  const firstDay = isT && D.initial_work?.day === iso(day);
+  const focus = ts.filter((t) => (firstDay && t.status === "todo" && Object.hasOwn(D.initial_work.tasks, t.id))
+    || overdue.includes(t) || isPastTarget(t) || dueToday.includes(t) || planned.has(t.id)
     || (t.status === "doing" && !isBg(t))
     || (t.kind === "long-term" && t.status !== "waiting" && isNear(t)));
   const waiting = ts.filter((t) => t.status === "waiting");
