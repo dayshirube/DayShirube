@@ -1,1 +1,0 @@
-- Show "Reply done. Waiting for background tasks" in the chat status instead of "Writing a reply…" when Claude's turn stays open only for background commands, and tell the AI to detach long-running processes such as VMs.

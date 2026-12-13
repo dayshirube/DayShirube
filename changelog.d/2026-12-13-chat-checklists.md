@@ -1,1 +1,0 @@
-- Group checklist items in AI replies on desktop and mobile, with distinct checked and unchecked states.

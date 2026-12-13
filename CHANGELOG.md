@@ -5,6 +5,53 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.10.0（2026-12-13）
+- Remove duplicate bullets from Markdown checklist items in WebKit while preserving plain bullets and ordered numbering.
+- Phone overdue triage and new memo saves (including the share inbox) are now resend-safe too: a resend after a lost response finishes only what is missing and never saves a memo twice.
+- 「今日」の「実績を表示」を、オン・オフが見分けやすい共通のスイッチに変更した。
+- Phone task adds and next-action edits are now resend-safe: a request ID stored in the task log returns the saved result instead of writing twice, and a reused ID with different content gets HTTP 409.
+- 「経営分析」パックで、Mac向けの個人用拡張からStripeの決済額・返金額・差引売上を毎時取り込み、確認して月別実績に転記できます。
+- 「経営分析」パックで、Mac向けの個人用拡張がStripeの決済手数料を毎時取得し、手数料を引いた金額も表示します。明細がそろうまでは未集計と表示します。
+- スライドパックで、構成案は見出しだけで確認でき、書き出すときに項目が消える場合は該当のページを知らせるようにしました。担当するAIが変わっても、資料ごとの工夫や確認結果を引き継げます。
+- Added sidebar tab groups. Drop one tab onto another, open the group to choose a screen, and edit its name or members from the sidebar.
+- 通知・AI・連携・スマホの設定と AI bot の定時実行のオン・オフ表示を「今日」と同じスイッチに揃えた。
+- PC のパックに「相談と工夫」と「改善の受信箱」を追加。共有フォルダで相談や返信をやりとりし、読書記録の表示設定を一部だけ試したり、対応した版の結果を端末別に確かめたりできます。
+- パックの「相談と工夫」の選択欄（パック・場所・状態・種類・端末・工夫の値）を、本体の共通メニューにそろえました。
+- パックの相談の共有フォルダに、ショートカット（シンボリックリンク）の場所も指定できるようにしました。
+- Pack discussions: reply inline at the bottom of a conversation (⌘/Ctrl+Enter), keeping drafts per discussion
+- Pack discussions: merge the two header rows, move the post button beside the search and admin actions into a "…" menu, tighten message spacing, and keep one window width across views
+- 「経営分析」パックで6か月または12か月の売上・費用・利益をグラフで比較し、自動計算と手入力を切り替えて各月の金額を確認できます。
+- 「経営分析」パックで、Stripeの売上から決済手数料・Cloud利用料・固定費・その他の費用を引き、月別の利益と利益率を自動計算できるようにしました。
+- スマホのチャットにも、最後の返事の下の薄いアイコン（直す・付箋）と、新しい会話の空き時間・予定延長の質問を足した
+- 経営分析パックで、自分の事業の実績やメモを月別に記録し、簡易損益・損益分岐点・経営安全率・現金の前月差を確認できます。架空の事例は別画面で試せます。
+- 経営分析パック体験版に月次の損益・貸借・キャッシュフローと資金繰り予測を追加し、4つの戦略それぞれで現状維持との差や月末の資金不足を試算できるようにしました。
+- 経営分析パックで、PCの連携拡張を有効にすると「Cloud の構成と費用」の月別利用料と集計日を自動表示し、手入力の実績を変えずに利用料を引いた場合の損益を確認できます。
+- 経営分析パック体験版の財務分析で、月別の損益分岐点と経営安全率を比較し、有料人数や費用の変化に応じた営業利益と赤字にならない最少人数を試算できます。
+- 競合ウォッチの試作を経営分析パックに再編し、売上や利益の月次推移から4つの戦略を比較して、開始時の90日計画と実績の差を確認できるようにしました。
+- 編集モードの切り替えを整理: サイドバーの下の表示を「編集オフ」に（「表示専用」はファイルを直接開いたときだけ）、ペンの説明を翻訳、切り替え直後にできることを表示、オフで操作したときのお知らせに［オンにする］を付けた
+- 競合ウォッチの画面モックを `docs/competitor-watch.html` に追加。架空の3社で料金や機能の違いを比べ、変更履歴や打ち手の根拠を確認できます。
+- 競合ウォッチの画面モックで「時系列」を選ぶと、会社ごとに料金や機能の変化を絞り込み、月額の推移と自社への影響を確認できます。
+- 競合ウォッチの画面モックに「経営戦略」を追加。4つの提案を選ぶと、根拠となるSWOTの項目、90日間の検証計画と継続・見直しの条件を確認できます。
+- 競合ウォッチの画面モックに「戦略分析」を追加。競合の狙いについて2つの仮説を切り替え、過去の動きや次に確かめること、自社の打ち手を見比べられます。
+- 競合ウォッチの収支試算モックで、期待利益の現状比と減益・赤字の確率を散布図で比較し、点が重なる場合も番号から各戦略の内訳を確認できます。
+- 競合ウォッチの収支試算モックで、4案の期待利益と利益の振れ幅をグラフで比較し、減益確率と赤字確率を切り替えて最大額とシナリオ別の内訳を確認できます。
+- 競合ウォッチの収支試算モックで、4案を1万回ずつ試算し、シナリオを毎月抽選する場合と全期間固定する場合の利益差の分布や減益・赤字の割合を比較できます。
+- 競合ウォッチの画面モックに「市場マップ」を追加。架空の9製品を料金と外部連携数・無料体験日数で比較し、自社に近い製品と競合が少ない領域を確認できます。
+- 競合ウォッチの画面モックに「収支試算」を追加。経営戦略の4案で料金や人数、費用を変え、現状維持との売上・利益の差と費用の回収時期を確認できます。
+- 競合ウォッチの収支試算モックで、4つの戦略の売上差・利益差・費用回収を悲観・標準・楽観の3シナリオで比較し、新規人数・解約率・施策費用の振れ幅を調整できます。
+- 競合ウォッチの収支試算モックで「4案を比較」を選ぶと、同じ期間で売上差・利益差・費用回収を横並びにし、各案の前提を変えて再比較できます。
+- 競合ウォッチの収支試算モックで、悲観・標準・楽観の発生確率を設定し、4案の期待利益と現状維持との差を比較して計算の内訳を確認できます。
+- 競合ウォッチの収支試算モックで、4案の利益の累積確率を重ねて表示し、グラフや金額入力で指定した目標利益の達成率を比較できます。
+- DayShirube Cloud: when the gateway is replaced, the PC now moves to the new gateway at once (answering in-flight requests on the old link) instead of waiting out its reconnect backoff.
+- チャットの「会話の道具」のまとめたパネルをやめ、道具を使う場面に出すようにした（返事の下の操作行・会話上部の目次・新しい会話の時間の候補・2つの窓での回答の比較）
+- 会話の道具のパネルを共通部品（DSUI）にそろえ、説明の文を減らした。時間割の条件は「条件」にたたみ、パネル内のメニューは切れずに開く。スマホの返事の下の操作も共通部品にした
+- Group checklist items in AI replies on desktop and mobile, with distinct checked and unchecked states.
+- Show "Reply done. Waiting for background tasks" in the chat status instead of "Writing a reply…" when Claude's turn stays open only for background commands, and tell the AI to detach long-running processes such as VMs.
+- PC・スマホのチャットで、送信前の添付画像をサムネイル全体から開き、拡大画面の上部で編集や取り外しができるようにしました。
+- 返事の下の操作アイコンを共通部品（ds-btn icon ghost）にそろえた
+- チャットで最後以外の返事の下の操作アイコンは場所を取らず、カーソルを乗せたときに返事のすぐ下へ重ねて出すようにした（返事の間の空白をなくし、開いても下の文章が動かない）
+- 「Cloud の構成と費用」パックで、Mac向けの個人用拡張を有効にすると前日までのAzure利用料を自動で取り込み、費用画面で取得状況を確認できます。
+- Explain common pack commands on terminal approval cards and show the command preview when no plain-language description is available.
+- 「Cloud の構成と費用」パックで、Mac向けの個人用拡張を有効にすると本番・開発のAI API利用料を毎時取り込み、費用画面で最終確認時刻を確認できます。
 - パックの利用者と作者が相談し、表示設定の工夫を共有して更新後の結果を確かめる設計案を、画面例3枚と10製品の比較とともに docs/pack-community.md にまとめました。
 - Mac のアプリの右パネルの Web で、ログインしたパスワードを Mac のキーチェーンに保存し、鍵のボタンで Touch ID を確かめて入力できるようにした。一覧・削除と、パスワードアプリを開くボタンも追加（パスワードは AI・バックアップに渡さない）
 - 右パネルのパスワードの保存・入力が、Google などユーザー名とパスワードの画面が分かれるログインにも対応した（Touch ID は1回）

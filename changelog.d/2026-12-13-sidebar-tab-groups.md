@@ -1,1 +1,0 @@
-- Added sidebar tab groups. Drop one tab onto another, open the group to choose a screen, and edit its name or members from the sidebar.

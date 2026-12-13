@@ -1,1 +1,0 @@
-- Pack discussions: merge the two header rows, move the post button beside the search and admin actions into a "…" menu, tighten message spacing, and keep one window width across views

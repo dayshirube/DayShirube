@@ -1,1 +1,0 @@
-- Remove duplicate bullets from Markdown checklist items in WebKit while preserving plain bullets and ordered numbering.
