@@ -511,6 +511,123 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
   #recommendation h2 {font-size:15px}
   header nav a {font-size:10.5px}
 }
+/* Scenario comparison */
+@media(max-width:1250px) {header .stamp {display:none}}
+@media(min-width:691px) and (max-width:1020px) {
+  header nav a {padding:8px; font-size:12px}
+  header nav svg {display:none}
+}
+@media(max-width:690px) {
+  header nav {grid-template-columns:repeat(3,1fr); gap:3px}
+  header nav a {font-size:13px; padding:7px 1px}
+}
+#recommendation .next-links {display:grid; gap:8px}
+#recommendation .next-links .btn {justify-content:space-between; text-decoration:none}
+#recommendation .next-links a.btn {background:white; color:var(--blue); border:1px solid #aac4ec}
+#recommendation .next-links a.btn:hover {background:var(--soft)}
+#impact {margin-bottom:30px}
+#impact .title .muted {margin-top:5px}
+#impact h2 {font-size:16px}
+#duration .ds-pick-btn {height:40px; border-radius:10px}
+#models {display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:17px}
+#models button {background:white; padding:13px 15px; border-radius:12px; border:1px solid var(--line); font-weight:640; display:flex; gap:10px; align-items:center}
+#models button:hover {border-color:#91b5eb}
+#models button[aria-pressed=true] {color:#1e55a4; background:var(--soft); border-color:#3976df; box-shadow:inset 0 0 0 1px #3976df}
+#models small {font-weight:700; font-size:12px; color:inherit; opacity:.8}
+.impact-layout {display:grid; grid-template-columns:minmax(330px,1fr) minmax(0,2fr); align-items:start; gap:18px}
+.impact-layout .card {padding:18px 21px}
+#restore {font-size:12px; color:var(--blue); gap:5px}
+#restore svg {width:15px}
+#fields fieldset {padding:13px 0 0; margin:15px 0 0; border:none; min-width:0; border-top:1px solid var(--line)}
+#fields legend {float:left; font-size:13px; font-weight:650; margin-bottom:9px; padding:0; color:#424e61}
+#fields .inputs {clear:both; display:grid; grid-template-columns:1fr 1fr; gap:10px 14px}
+#fields label {font-size:12px; color:#535e70; display:block; min-width:0}
+#fields .input-shell {display:flex; align-items:center; gap:4px; margin-top:4px; padding:0 10px; border:1px solid #d7dce4; border-radius:8px; background:white; white-space:nowrap}
+#fields input {width:100%; min-width:0; font:inherit; font-variant-numeric:tabular-nums; font-size:16px; padding:7px 0; color:var(--ink); background:none; border:none; font-weight:600; outline:none}
+#fields .input-shell:focus-within {outline:2px solid var(--blue)}
+#fields .input-shell:has(:invalid) {border-color:var(--rust)}
+#fields .wide {grid-column:1/-1}
+#fields .input-head {clear:both; display:grid; grid-template-columns:1fr 1fr; gap:14px; text-align:center; font-size:12px; margin-bottom:5px}
+#fields .paired {display:grid; grid-template-columns:1fr 1fr; gap:5px 14px; margin-bottom:10px}
+#fields .paired:last-child {margin-bottom:0}
+#fields .paired strong {font-size:12px; font-weight:500; color:#535e70}
+#fields .paired .input-shell {margin-top:0}
+#fields .paired label:last-child .input-shell {background:#f4f8ff}
+#fields .after-label {color:var(--blue); font-weight:650}
+#validation {color:var(--rust); font-size:13px; margin-top:9px}
+#impactOutput {display:grid; gap:14px; min-width:0}
+#impactOutput[hidden] {display:none}
+#totals {display:grid; grid-template-columns:1fr 1fr .83fr; gap:12px; min-width:0}
+#totals .card {padding:15px 17px; min-width:0}
+#totals .label {color:#505968; font-size:13px; font-weight:550}
+#totals strong {display:block; font-size:clamp(20px,2.15vw,27px); line-height:1.5; margin:4px 0; overflow-wrap:anywhere; letter-spacing:-.02em}
+#totals small {display:block; font-size:12px; overflow-wrap:anywhere}
+#impact .gain {color:var(--green)}
+#impact .loss {color:var(--rust)}
+#columns .month span em {font-style:normal}
+.forecast .jump,.accounting .jump {padding:0; text-decoration:none; gap:4px}
+#columns {margin:24px 8px 38px 69px; position:relative; height:144px; display:flex; justify-content:space-around}
+#columns .level {position:absolute; width:100%; left:0; border-top:1px dashed #dbe1e6; pointer-events:none}
+#columns .level.zero {border-top:1px solid #919bac}
+#columns .level span {position:absolute; right:calc(100% + 8px); transform:translateY(-50%); white-space:nowrap; font-size:11px; color:#5d687a}
+#columns .month {position:relative; flex:1; display:flex; justify-content:center; align-items:center; border-radius:5px}
+#columns .month:hover,#columns .month:focus-visible {background:#477fc60c}
+#columns i {position:absolute; width:64%; max-width:44px; border-radius:4px 4px 0 0; background:#3681dd; pointer-events:none}
+#columns i.below-zero {background:#dc835e; border-radius:0 0 4px 4px}
+#columns .month span {position:absolute; top:calc(100% + 6px); font-size:11px; color:var(--sub); white-space:nowrap}
+#threshold {background:#f1f6ff; color:#304d77}
+#threshold strong {color:#1a55ae}
+.accounting h2 {margin-bottom:10px}
+.figures {display:grid; grid-template-columns:1fr repeat(3,1.1fr); font-size:13px; align-items:stretch; line-height:1.45; overflow-x:auto}
+.figures > * {padding:8px 4px; text-align:right; white-space:nowrap; border-top:1px solid var(--line)}
+.figures > :nth-child(4n+1) {text-align:left}
+.figures > :nth-child(-n+4) {font-size:12px; color:var(--sub); border:none}
+.figures .emph {font-weight:700; background:var(--quiet)}
+#body .figures {grid-template-columns:.8fr 1fr 1fr 1.15fr}
+#body .selected-month {background:var(--soft); color:var(--blue); font-weight:700}
+@media(max-width:1080px) {
+  .impact-layout {gap:12px; grid-template-columns:320px minmax(0,1fr)}
+  .impact-layout .card {padding:15px}
+  #totals {gap:7px}
+  #totals .card {padding:12px}
+  #models button {padding:11px 9px; gap:6px; font-size:13px}
+}
+@media(max-width:940px) {
+  .impact-layout {grid-template-columns:1fr}
+  #impactOutput:not([hidden]) {display:contents}
+  #totals {grid-row:1}
+  #fields {display:grid; grid-template-columns:1fr 1fr; gap:0 20px}
+  #fields fieldset:nth-child(2) {grid-column:2; grid-row:1/3}
+  #models {grid-template-columns:1fr 1fr}
+}
+@media(max-width:690px) {
+  #impact .title {flex-wrap:wrap; gap:10px}
+  #impact .title>.flex {width:100%; justify-content:space-between}
+  #duration .ds-pick-btn {height:36px}
+  #models {gap:7px; margin-bottom:10px}
+  #models button {padding:10px 7px; font-size:12px}
+  #models small {font-size:11px}
+  #impact h2 {font-size:15px}
+  #fields {display:block}
+  #fields fieldset {margin-top:11px; padding-top:10px}
+  #fields input {padding:6px 0}
+  #totals {grid-template-columns:1fr 1fr}
+  #totals .card:last-child {grid-column:1/-1; display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+  #totals strong {font-size:18px}
+  #totals .card:last-child strong {font-size:16px; margin:0}
+  #columns {height:128px; margin-left:48px; margin-right:0}
+  #columns .level span {font-size:10px; right:calc(100% + 4px)}
+  #columns .month span {font-size:10px}
+  #columns .month span em {display:none}
+  .figures,.figures > :nth-child(-n+4) {font-size:11px}
+  .figures > * {padding:8px 2px}
+  #impactOutput {gap:10px}
+  #impact .jump {font-size:12px}
+}
+@media(max-width:365px) {
+  #impact .figures,#impact .figures > :nth-child(-n+4) {font-size:10px}
+  .figures > * {padding:8px 1px}
+}
 </style>
 <header>
   <div class="wrap flex between">
@@ -526,6 +643,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
         <a href="#strategy"><span data-icon="target"></span>戦略分析</a>
         <a href="#market"><span data-icon="market"></span>市場マップ</a>
         <a href="#swot"><span data-icon="swot"></span>経営戦略</a>
+        <a href="#impact"><span data-icon="impact"></span>収支試算</a>
       </nav>
     </div>
   </div>
@@ -637,6 +755,39 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
   </div>
   <section class="card" id="recommendation" aria-live="polite"></section>
 </main>
+<main class="wrap" id="impact" hidden>
+  <div class="title flex between">
+    <div>
+      <h1>売上・利益の試算</h1>
+      <p class="muted">現状維持と施策実施を比較 ・ 数値は仮定です</p>
+    </div>
+    <div class="flex">
+      <button class="btn" data-open="formula"><span data-icon="book"></span>計算方法</button>
+      <div id="duration"></div>
+    </div>
+  </div>
+  <div id="models" role="group" aria-label="試算する戦略"></div>
+  <div class="impact-layout">
+    <section class="card assumptions">
+      <h2 class="flex between">試算の前提<button id="restore" class="flex"><span data-icon="history"></span>共通とこの案をリセット</button></h2>
+      <div id="fields"></div>
+      <p id="validation" role="alert"></p>
+      <p class="note">共通の前提は4案に反映します。変更はこの画面を再読み込みするまで保持します。</p>
+    </section>
+    <div id="impactOutput">
+      <section id="totals" aria-live="polite"></section>
+      <section class="card forecast">
+        <h2 class="flex between">月ごとの累積利益差<button class="jump flex" data-open="months">月別の内訳 <span data-icon="right"></span></button></h2>
+        <div id="columns"></div>
+        <div class="limit" id="threshold"></div>
+      </section>
+      <section class="card accounting">
+        <h2 class="flex between"><span id="periodLabel"></span><a class="jump flex" href="#swot">経営戦略へ <span data-icon="right"></span></a></h2>
+        <div id="breakdown"></div>
+      </section>
+    </div>
+  </div>
+</main>
 <dialog aria-labelledby="heading">
   <div class="flex between"><h2 id="heading"></h2><button class="btn" id="close">閉じる</button></div>
   <div id="body"></div>
@@ -644,6 +795,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 <script src="../app/pack-ui.js"></script>
 <script>
 const icons = {
+  impact:'M3 3v18h18M7 16v-4m6 4V8m6 8V4',
   swot:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   market:'M3 3v18h18M8 14a1.5 1.5 0 1 0 .1 0M14 9a1.5 1.5 0 1 0 .1 0M20 3a1.5 1.5 0 1 0 .1 0M19 15a1.5 1.5 0 1 0 .1 0',
   check:'M5 12l5 5L20 7',
@@ -771,6 +923,9 @@ function show(title,content) {
 document.addEventListener('click',event=>{
   const key = event.target.closest('[data-open]')?.dataset.open;
   if (!key) return;
+  if (key==='formula') return showFormula();
+  if (key==='months') return showMonths();
+  if (key.startsWith('month')) return showMonths(Number(key.slice(5)));
   if (key==='priorities') return showPriorities();
   if (key==='roadmap') return showRoadmap();
   if (key==='method') return explainMarket();
@@ -1256,7 +1411,8 @@ function selectProposal(index) {
   });
   byId('recommendation').innerHTML = `<div><div class="flex">${factorCode(p.pair[0])} × ${factorCode(p.pair[1])}
     <small>提案 ${index+1} の狙い</small></div><h2>${p.premise}</h2><p>${p.rationale}</p></div>
-    <button class="btn" data-open="roadmap">90日計画と判断基準 ${icon('right')}</button>`;
+    <div class="next-links"><button class="btn" data-open="roadmap">90日計画と判断基準 ${icon('right')}</button>
+      <a class="btn" href="#impact">売上・利益を試算 ${icon('impact')}</a></div>`;
 }
 byId('factors').innerHTML = Object.entries(quadrants).map(([letter,[label,scope,tone]])=>
   `<section class="card factor ${tone}"><h3 class="flex"><span class="initial">${letter}</span>${label}<small>${scope}要因</small></h3>
@@ -1279,9 +1435,168 @@ byId('proposals').onclick = e=>{
 };
 selectProposal(0);
 
+// One paying user is one billed seat. Keep expected headcounts fractional between months.
+const impactDefaults = {users:500,unit:280,price:rows[1][2][0],joins:30,churn:3};
+const impactPresets = [
+  {label:'自動調整のデモ',joinsAfter:40,churnAfter:3,initial:160000,monthly:5000},
+  {label:'連携先の追加',joinsAfter:38,churnAfter:2.8,initial:420000,monthly:25000},
+  {label:'30日間の体験',joinsAfter:36,churnAfter:3,initial:50000,monthly:20000},
+  {label:'共有人数の拡大',joinsAfter:30,churnAfter:1.8,initial:320000,monthly:18000}
+].map(p=>({...p,priceAfter:impactDefaults.price}));
+const commonValues = {...impactDefaults};
+const modelValues = impactPresets.map(p=>({...p}));
+let months = 12;
+let impactRows = [];
+const money = n=>n.toLocaleString('ja-JP')+'円';
+const signed = n=>(n>0?'+':n<0?'−':'')+yen(Math.abs(n));
+const inkFor = n=>n>0?'gain':n<0?'loss':'';
+function project(params,period) {
+  let seats=params.users, billed=0;
+  return Array.from({length:period},(_,month)=>{
+    seats=seats*(1-params.churn/100)+params.joins;
+    billed+=seats;
+    const revenue=Math.round(billed*params.price);
+    const usage=Math.round(billed*params.unit);
+    const spending=params.initial+(month+1)*params.monthly;
+    return {seats,revenue,usage,spending,profit:revenue-usage-spending};
+  });
+}
+function neededJoins(params,target,period) {
+  const result = joins=>project({...params,joins},period).at(-1).profit;
+  if (result(0)>=target) return 0;
+  if (params.price<=params.unit) return null;
+  let low=0,high=1;
+  while (result(high)<target) high*=2;
+  while (high-low>1) {
+    const mid=Math.floor((low+high)/2);
+    if (result(mid)>=target) high=mid;
+    else low=mid;
+  }
+  return high;
+}
+function impactField(key,label,unit,limit,paired=false) {
+  const base = Object.hasOwn(impactDefaults,key);
+  const value = base?commonValues[key]:modelValues[proposalIndex][key];
+  const step = unit==='%'?'0.1':'1';
+  return `<label>${paired?'':label}<span class="input-shell"><input type="number" name="${key}" inputmode="${unit==='%'?'decimal':'numeric'}"
+    min="0" max="${limit}" step="${step}" required value="${value}" aria-label="${label}（${unit}）">${unit}</span></label>`;
+}
+function renderModel() {
+  byId('models').querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===proposalIndex)));
+  const pairs = [['price','1人あたりの月額','円',100000],['joins','毎月の新規有料ユーザー','人',100000],['churn','月間解約率','%',100]];
+  byId('fields').innerHTML = `
+    <fieldset><legend>共通の条件</legend><div class="inputs">
+      ${impactField('users','開始時の有料人数','人',1000000)}
+      ${impactField('unit','1人あたり月間原価','円',100000)}
+    </div></fieldset>
+    <fieldset><legend>契約の想定</legend>
+      <div class="input-head wide"><span>現状維持</span><span class="after-label">施策実施</span></div>
+      ${pairs.map(([key,label,unit,limit])=>`<div class="paired"><strong class="wide">${label}</strong>
+        ${impactField(key,'現状維持の'+label,unit,limit,true)}
+        ${impactField(key+'After','施策実施の'+label,unit,limit,true)}</div>`).join('')}
+    </fieldset>
+    <fieldset><legend>施策の追加費用</legend><div class="inputs">
+      ${impactField('initial','初期費用','円',100000000)}
+      ${impactField('monthly','毎月の費用','円',100000000)}
+    </div></fieldset>`;
+  updateImpact();
+}
+function drawProfitChart(values) {
+  const min=Math.min(0,...values);
+  const max=Math.max(0,...values) || (min===0?1:0);
+  const top=v=>100*(max-v)/(max-min);
+  const label = n=>Math.abs(n)>=10000 ? n.toLocaleString('ja-JP',{maximumSignificantDigits:3,notation:'compact'})+'円' : money(n);
+  const ticks = [0,...[min,max].filter(v=>v && Math.abs(top(v)-top(0))>14)];
+  byId('columns').innerHTML = ticks.map(v=>`<span class="level ${v===0?'zero':''}" style="top:${top(v)}%"><span>${label(v)}</span></span>`).join('')+
+    values.map((v,i)=>{
+      const description=(i+1)+'か月目の累積利益差 '+signed(v);
+      return `<button class="month" data-open="month${i}" title="${description}" aria-label="${description}">
+        <i class="${v<0?'below-zero':''}" style="top:${Math.min(top(v),top(0))}%;height:${Math.abs(top(0)-top(v))}%"></i>
+        <span>${i+1}${i===values.length-1?'<em>か月</em>':''}</span></button>`;
+    }).join('');
+}
+function updateImpact() {
+  const inputs=[...byId('fields').querySelectorAll('input')];
+  const invalid=inputs.find(el=>!el.validity.valid);
+  byId('impactOutput').hidden=!!invalid;
+  byId('validation').textContent=invalid?`${invalid.getAttribute('aria-label')}は0〜${Number(invalid.max).toLocaleString('ja-JP')}の範囲で${invalid.step==='1'?'整数':'小数第1位まで'}を入力してください。`:'';
+  if (invalid) {impactRows=[];return;}
+  for (const input of inputs) {
+    const values=Object.hasOwn(impactDefaults,input.name)?commonValues:modelValues[proposalIndex];
+    values[input.name]=input.valueAsNumber;
+  }
+  const model=modelValues[proposalIndex];
+  const plan={...commonValues,price:model.priceAfter,joins:model.joinsAfter,churn:model.churnAfter,initial:model.initial,monthly:model.monthly};
+  const base=project({...commonValues,initial:0,monthly:0},months);
+  const forecast=project(plan,months);
+  impactRows=base.map((row,i)=>[row,forecast[i]]);
+  const [a,b]=impactRows.at(-1);
+  const differences=impactRows.map(([before,after])=>after.profit-before.profit);
+  const lastLoss=differences.findLastIndex(v=>v<0);
+  const neutral=differences.every(n=>n===0);
+  const recovery=neutral?'差なし':lastLoss===months-1?'期間内なし':(lastLoss+2)+'か月目';
+  const total=(label,diff,value)=>`<div class="card"><div class="label">${label}</div>
+    <strong class="${inkFor(diff)}">${signed(diff)}</strong><small>実施後 ${yen(value)}</small></div>`;
+  byId('totals').innerHTML=total(months+'か月の売上差',b.revenue-a.revenue,b.revenue)
+    +total(months+'か月の利益差',b.profit-a.profit,b.profit)
+    +`<div class="card"><div class="label">費用回収</div><strong>${recovery}</strong><small>現状維持との比較</small></div>`;
+  drawProfitChart(differences);
+  const needed=neededJoins(plan,a.profit,months);
+  const delta=needed-plan.joins;
+  const condition=needed===null?'月額が原価以下のため、新規人数を増やしても差を埋められません。':
+    plan.price<=plan.unit?'新規人数を増やしても利益は増えません。月額と原価を見直してください。':
+    `${months}か月の利益を現状以上にするには、毎月の新規有料ユーザーが <b>${needed.toLocaleString('ja-JP')}人以上</b> 必要です。${delta>0?'想定より月'+delta.toLocaleString('ja-JP')+'人不足しています。':'月'+plan.joins.toLocaleString('ja-JP')+'人の想定で条件を満たします。'}`;
+  byId('threshold').innerHTML='<strong>回収の目安</strong>'+condition;
+  byId('periodLabel').textContent=months+'か月の累計';
+  const items=[['売上','revenue'],['利用原価','usage'],['施策費用','spending'],['利益','profit']];
+  byId('breakdown').innerHTML=`<div class="figures"><span>項目</span><span>現状維持</span><span>施策実施</span><span>差額</span>
+    ${items.map(([label,key])=>{
+      const diff=b[key]-a[key], cls=key==='profit'?'emph':'';
+      return `<span class="${cls}">${label}</span><span class="${cls}">${yen(a[key])}</span><span class="${cls}">${yen(b[key])}</span>
+        <span class="${cls} ${key==='profit'?inkFor(diff):''}">${signed(diff)}</span>`;
+    }).join('')}</div><p class="note">利益は売上から利用原価と施策費用を引いた額です。共通の固定費や税金は含みません。</p>`;
+}
+function showMonths(selected) {
+  show('月別の内訳',`<p class="copy">各月末までの累計です。利益差は施策実施から現状維持を引いています。</p>
+    <div class="figures"><span>経過</span><span>現状の利益</span><span>実施後の利益</span><span>累積利益差</span>
+      ${impactRows.map(([a,b],i)=>[i+1+'か月',yen(a.profit),yen(b.profit),signed(b.profit-a.profit)]
+        .map(v=>`<span class="${selected===i?'selected-month':''}">${v}</span>`).join('')).join('')}</div>`);
+}
+function showFormula() {
+  show('試算の計算方法',`<h3>施策を始めた月から計算</h3>
+    <p>前月の有料人数から解約分を引き、新規有料ユーザーを加えます。当月の新規分は満額で課金し、翌月から解約の対象にします。人数は期待値のまま計算します。</p>
+    <h3>売上と利益</h3><p>売上は各月の有料人数に月額を掛けた合計です。利用原価も同じ人数に応じて計算し、両方を累計で円単位に丸めます。初期費用は初月に1回、毎月の費用は初月から毎月引きます。</p>
+    <p>価格を変えると既存の利用者にも適用されます。無料体験の延長にかかる費用は毎月の費用に、契約までの遅れは新規有料人数の想定に含めてください。</p>
+    <h3>回収の目安</h3><p>累積利益差がゼロ以上になり、期間の最後までマイナスに戻らない最初の月を示します。必要人数は施策実施側の新規人数だけを変えて求めます。</p>
+    <p class="muted">比較表の税込月額を初期値にした簡易試算です。税金の精算、共通の人件費や固定費は扱いません。各案の人数・費用・解約率は架空の例です。</p>`);
+}
+byId('models').innerHTML=impactPresets.map((p,i)=>`<button data-model="${i}" title="${proposals[i].title}"><small>0${i+1}</small>${p.label}</button>`).join('');
+byId('models').onclick=e=>{
+  const btn=e.target.closest('[data-model]');
+  if (!btn) return;
+  selectProposal(Number(btn.dataset.model));
+  renderModel();
+};
+byId('fields').oninput=updateImpact;
+byId('restore').onclick=()=>{
+  Object.assign(commonValues,impactDefaults);
+  Object.assign(modelValues[proposalIndex],impactPresets[proposalIndex]);
+  renderModel();
+};
+const periods=[3,6,12].map(n=>({name:n+'か月',value:n}));
+function changePeriod(value) {
+  months=value;
+  updateImpact();
+}
+if (hasPicker) DSUI.pick(byId('duration'),{label:'試算期間',cap:'期間',value:months,items:periods,onChange:changePeriod,right:true});
+else {
+  byId('duration').innerHTML='<select class="btn" aria-label="試算期間">'+periods.map(o=>`<option value="${o.value}" ${o.value===months?'selected':''}>${o.name}</option>`).join('')+'</select>';
+  byId('duration').onchange=e=>changePeriod(Number(e.target.value));
+}
+
 function switchPage() {
   const hash = location.hash;
-  const routes = {'#market':'market','#timeline':'timeline','#swot':'swot'};
+  const routes = {'#market':'market','#timeline':'timeline','#swot':'swot','#impact':'impact'};
   const page = Object.values(strategyLinks).includes(hash) ? 'strategy' : routes[hash] || 'comparison';
   for (const main of document.querySelectorAll('main')) main.hidden = main.id!==page;
   document.querySelectorAll('nav a').forEach(a=>{
@@ -1289,6 +1604,7 @@ function switchPage() {
     else a.removeAttribute('aria-current');
   });
   if (dialog.open) dialog.close();
+  if (page==='impact') renderModel();
   if (page==='timeline') drawFeed();
   if (page==='strategy') {
     focusCompany = hash===strategyLinks[2]?2:1;
