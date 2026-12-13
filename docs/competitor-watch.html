@@ -324,6 +324,97 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
   .reason .flex {gap:4px 8px}
   .reason .tag {order:-1}
 }
+#market {margin-bottom:32px}
+#market .title p {margin-top:4px}
+#market .ds-pick-btn {height:39px; border-radius:10px}
+#market .ds-pick-menu {right:0; left:auto}
+.market-layout {display:grid; grid-template-columns:minmax(0,1.92fr) minmax(345px,1fr); gap:18px}
+.market-plot {padding:20px 24px}
+.market-plot h2,#marketSide h2 {font-size:17px}
+.market-plot .jump {padding:5px 0}
+#market .eyebrow {font-size:12px; color:var(--sub); font-weight:550}
+.market-plot .eyebrow {margin-top:20px}
+#plane {position:relative; height:428px; margin:19px 18px 0 49px; isolation:isolate}
+#plane .area {position:absolute; inset:50% 0 0 50%; background:#eaf8f3}
+.area span {position:absolute; bottom:12%; left:0; width:100%; text-align:center; font-size:13px; font-weight:600; color:#23745f}
+.gridline {position:absolute; font-size:12px; color:#697384; font-weight:480}
+.gridline span {position:absolute}
+.horizontal {width:100%; border-top:1px solid #e1e6eb}
+.horizontal span {right:calc(100% + 10px); top:0; transform:translateY(-50%)}
+.vertical {height:100%; border-left:1px solid #e1e6eb}
+.vertical span {top:calc(100% + 9px); left:0; transform:translateX(-50%)}
+.gridline.half {border-color:#a7b4bf; border-style:dashed; border-width:1px 0 0}
+.vertical.half {border-width:0 0 0 1px}
+#plane .base {border-color:#a7b4bf}
+#axisCaption {font-size:13px; font-weight:600; color:var(--sub); text-align:center; margin:37px 0 15px 30px}
+#pointValue {display:none}
+.pin {position:absolute; width:36px; height:36px; transform:translate(-50%,-50%); display:grid; place-items:center; border-radius:50%; color:var(--tone)}
+.pin .spot {width:16px; height:16px; border-radius:50%; background:currentColor; border:2px solid white; box-shadow:0 0 0 1px #18304918}
+.pin .caption {position:absolute; white-space:nowrap; font-weight:600; font-size:13px; color:#405068; bottom:calc(50% + 11px); padding:0 3px; text-shadow:0 0 3px white, 0 0 5px white}
+.pin.below .caption {bottom:auto; top:calc(50% + 13px)}
+.pin[aria-pressed=true] .spot,.pin:hover .spot {box-shadow:0 0 0 2px currentColor,0 0 0 6px color-mix(in srgb,currentColor 18%,transparent)}
+.pin[aria-pressed=true] .caption {color:#172846; font-weight:750}
+.pin.home .spot {width:22px; height:22px; box-shadow:0 0 0 6px #3976df28}
+.pin.home .caption {bottom:calc(50% + 18px); background:#2463bb; color:white; padding:2px 8px; border-radius:6px; text-shadow:none; font-size:12px}
+.market-key {justify-content:center; gap:20px; padding-top:15px; border-top:1px solid var(--line); flex-wrap:wrap; font-size:12px; color:#505968}
+.market-key span {display:flex; align-items:center; gap:6px}
+.market-key i,.product-dot {width:10px; height:10px; border-radius:50%; background:var(--tone); display:inline-block}
+.market-key .ring {border:2px solid #505968; background:transparent}
+#marketSide {display:grid; gap:16px; grid-template-rows:auto 1fr}
+#marketSide section {padding:20px 22px}
+#marketSide h2 svg {color:var(--blue)}
+#peerName {padding:10px 0; font-size:18px}
+#marketSide .company {justify-content:start; gap:8px; font-size:18px}
+#marketSide .company svg {width:24px; height:24px}
+#marketSide .product-dot {width:17px; height:17px}
+.peer-grid {display:grid; grid-template-columns:1fr auto auto; gap:0 13px; align-items:center; font-size:13px; margin:0}
+.peer-grid > * {padding:9px 0; margin:0; text-align:right}
+.peer-grid dt {text-align:left; color:var(--sub)}
+.peer-grid dd {font-weight:620}
+.peer-grid dd:nth-child(3n+2) {color:var(--blue)}
+.peer-grid .labels {font-size:12px; color:var(--sub)}
+.peer-grid .labels ~ *:not(.labels) {border-top:1px solid var(--line)}
+#marketSide p {line-height:1.75; font-size:14px; color:#47576a; margin-top:10px}
+#marketSide .jump {text-decoration:none; padding-top:12px; display:inline-flex}
+#marketSide .gap-title {color:var(--green); margin-top:12px; font-size:16px}
+#marketSide .opportunity h2 svg {color:var(--green)}
+#marketSide .limit {margin-top:12px}
+@media(max-width:1000px) {
+  .market-layout {grid-template-columns:1fr}
+  #marketSide {grid-template-columns:1fr 1fr; grid-template-rows:auto}
+  #pointValue {display:flex; align-items:center; justify-content:space-between; gap:6px; padding:9px 10px; border-radius:9px; margin-bottom:12px; background:var(--soft); color:#204d90; font-size:12px}
+  #pointValue svg {width:15px; transform:rotate(90deg)}
+}
+@media(max-width:790px) {
+  header nav a {padding:7px 9px; gap:5px}
+}
+@media(max-width:690px) {
+  header nav a {font-size:12px; padding:8px 0}
+  header nav svg {display:none}
+  #market .title {flex-wrap:wrap; gap:10px}
+  #market .title p {font-size:12px}
+  #market .ds-pick-btn {font-size:12px; padding:0 8px; gap:4px}
+  #market .ds-pick-btn small {display:none}
+  #marketSide {grid-template-columns:1fr}
+  .market-plot,#marketSide section {padding:15px}
+  #plane {margin:18px 10px 0 38px; height:400px}
+  .gridline {font-size:10px}
+  .horizontal span {right:calc(100% + 6px)}
+  .pin .caption,.pin.home .caption {font-size:11px}
+  .area span {font-size:11px}
+  .market-plot h2,#marketSide h2 {font-size:15px}
+  .market-key {gap:12px; font-size:11px}
+  .market-layout {gap:12px}
+  #marketSide .company {font-size:16px}
+}
+@media(max-width:370px) {
+  .market-plot {padding:12px 10px}
+  .market-key {gap:9px}
+  #marketSide .gap-title {font-size:14px}
+  #pointValue {font-size:11px}
+  #market .ds-pick-btn {font-size:11px}
+  #market .title {gap:7px}
+}
 </style>
 <header>
   <div class="wrap flex between">
@@ -337,6 +428,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
         <a href="#comparison"><span data-icon="table"></span>比較表</a>
         <a href="#timeline"><span data-icon="history"></span>時系列</a>
         <a href="#strategy"><span data-icon="target"></span>戦略分析</a>
+        <a href="#market"><span data-icon="market"></span>市場マップ</a>
       </nav>
     </div>
   </div>
@@ -397,6 +489,37 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
   <div id="hypotheses" role="group" aria-label="仮説を選んで分析を切り替える"></div>
   <div id="reading" aria-live="polite"></div>
 </main>
+<main class="wrap" id="market" hidden>
+  <div class="title flex between">
+    <div>
+      <h1>市場マップ</h1>
+      <p class="muted">業務管理ツール ・ 9製品</p>
+    </div>
+    <div id="axisPicker"></div>
+  </div>
+  <div class="market-layout">
+    <section class="card market-plot">
+      <div class="flex between">
+        <h2>自社と競合の位置</h2>
+        <button class="jump flex" data-open="method"><span data-icon="book"></span>マップの読み方</button>
+      </div>
+      <p class="eyebrow">月額料金（円／人・税込）</p>
+      <div id="plane" role="group" aria-label="製品を選ぶと自社との差を表示"></div>
+      <div id="axisCaption"></div>
+      <button id="pointValue" aria-controls="peer"></button>
+      <div class="market-key flex">
+        <span><i style="--tone:#3976df"></i>自社</span>
+        <span><i style="--tone:#ef8143"></i><i style="--tone:#8964d5"></i>注目の競合</span>
+        <span><i style="--tone:#8192a8"></i>その他</span>
+        <span><i class="ring"></i>選択中</span>
+      </div>
+    </section>
+    <div id="marketSide">
+      <section class="card" id="peer" aria-live="polite" tabindex="-1"></section>
+      <section class="card opportunity" id="opportunity"></section>
+    </div>
+  </div>
+</main>
 <dialog aria-labelledby="heading">
   <div class="flex between"><h2 id="heading"></h2><button class="btn" id="close">閉じる</button></div>
   <div id="body"></div>
@@ -404,6 +527,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 <script src="../app/pack-ui.js"></script>
 <script>
 const icons = {
+  market:'M3 3v18h18M8 14a1.5 1.5 0 1 0 .1 0M14 9a1.5 1.5 0 1 0 .1 0M20 3a1.5 1.5 0 1 0 .1 0M19 15a1.5 1.5 0 1 0 .1 0',
   check:'M5 12l5 5L20 7',
   target:'M21.5 10A10 10 0 1 1 14 2.2M17.9 12A6 6 0 1 1 12 6m0 6 6-6m0 0V3l3-2v3h3l-3 2z',
   flag:'M5 22V3m0 1c5-5 9 4 16 0v11c-7 4-11-5-16 0',
@@ -529,6 +653,7 @@ function show(title,content) {
 document.addEventListener('click',event=>{
   const key = event.target.closest('[data-open]')?.dataset.open;
   if (!key) return;
+  if (key==='method') return explainMarket();
   if (key==='plan') return showPlan();
   if (key.startsWith('event')) {
     const c = historyItems[Number(key.slice(5))];
@@ -621,7 +746,8 @@ function chooseCompany(value) {
   drawFeed();
 }
 const picker = byId('companyFilter');
-if (window.DSUI && Array.from(document.styleSheets).some(s=>s.href?.endsWith('ui-parts.css'))) {
+const hasPicker = window.DSUI && Array.from(document.styleSheets).some(s=>s.href?.endsWith('ui-parts.css'));
+if (hasPicker) {
   DSUI.pick(picker,{items:options, label:'表示する競合',onChange:chooseCompany});
 } else {
   // A detached HTML preview may lack access to the app's shared components.
@@ -774,9 +900,122 @@ function showPlan() {
     <h3>判断の目安</h3><p>${idea.decision}</p><p class="muted">検討用の例です。タスクの登録や外部への連絡は行いません。</p>`);
 }
 
+// The first three products reuse the comparison table. The other six only appear on this map.
+const marketProducts = [
+  ...companies.map(([name,color],i)=>({
+    name,color,price:rows[1][2][i],links:parseInt(rows[5][2][i],10),trial:parseInt(rows[2][2][i],10)
+  })),
+  {name:'ピコメモ',price:480,links:4,trial:7},
+  {name:'カレンノ',price:780,links:16,trial:14},
+  {name:'キロクス',price:2250,links:6,trial:7},
+  {name:'マトマル',price:1680,links:18,trial:30},
+  {name:'ワークナ',price:2450,links:29,trial:22},
+  {name:'ソラデスク',price:2780,links:36,trial:35}
+];
+const dimensions = {
+  links:{label:'外部連携',unit:'件',axis:'連携できるサービス数（件）'},
+  trial:{label:'無料体験',unit:'日',axis:'無料体験の期間（日）'}
+};
+let axis = 'links';
+const maxPrice = 3000, maxX = 40;
+const yen = price=>'¥'+price.toLocaleString('ja-JP');
+function nearestPeer() {
+  const own = marketProducts[0];
+  const distance = p=>Math.hypot((p.price-own.price)/maxPrice,(p[axis]-own[axis])/maxX);
+  let closest = 1;
+  for (let i=2;i<marketProducts.length;i++) {
+    if (distance(marketProducts[i])<distance(marketProducts[closest])) closest=i;
+  }
+  return closest;
+}
+function showPeer(id) {
+  const nearest = nearestPeer();
+  const peerId = id || nearest;
+  const p = marketProducts[peerId], own = marketProducts[0];
+  const amount = p.price-own.price;
+  const gap = p[axis]-own[axis];
+  const d = dimensions[axis];
+  const compare = gap===0 ? '同じ' :
+    Math.abs(gap)+d.unit+(axis==='links'?(gap>0?'多い':'少ない'):(gap>0?'長い':'短い'));
+  const heading = peerId===nearest?'自社に最も近い製品':'選択した製品';
+  const link = strategyLinks[peerId];
+  byId('pointValue').innerHTML = `<b>${p.name}</b><span>${yen(p.price)} ・ ${d.label}${p[axis]}${d.unit}</span>${icon('right')}`;
+  byId('plane').querySelectorAll('.pin').forEach((pin,i)=>pin.setAttribute('aria-pressed',String(i===peerId)));
+  byId('peer').innerHTML = `
+    <h2 class="flex">${icon('target')}${heading}</h2>
+    <div id="peerName">${link?brand(peerId):`<span class="company"><i class="product-dot" style="--tone:#8192a8"></i>${p.name}</span>`}</div>
+    <dl class="peer-grid">
+      <dt class="labels">比較項目</dt><dd class="labels">自社</dd><dd class="labels">${p.name}</dd>
+      <dt>月額料金</dt><dd>${yen(own.price)}</dd><dd>${yen(p.price)}</dd>
+      <dt>外部連携</dt><dd>${own.links}件</dd><dd>${p.links}件</dd>
+      <dt>無料体験</dt><dd>${own.trial}日</dd><dd>${p.trial}日</dd>
+    </dl>
+    <p>${p.name}は月額が自社より${Math.abs(amount).toLocaleString('ja-JP')}円${amount>0?'高く':'安く'}、${d.label}は${compare}です。</p>
+    ${link?`<a href="${link}" class="jump flex">${p.name}の戦略分析へ ${icon('right')}</a>`:''}
+    ${peerId!==nearest?`<button class="jump flex" data-nearest>最も近い製品に戻す ${icon('right')}</button>`:''}`;
+}
+function drawMarket() {
+  const d = dimensions[axis];
+  const zone = marketProducts.filter(p=>p[axis]>=maxX/2 && p.price<maxPrice/2);
+  const zoneTitle = `${d.label}${maxX/2}${d.unit}以上・月額1,500円未満`;
+  byId('opportunity').innerHTML = `
+    <h2 class="flex">${icon('spark')}薄緑の領域に注目</h2>
+    <h3 class="gap-title">${zoneTitle}</h3>
+    <p>${zone.length ? 'この条件に入るのは'+zone.map(p=>p.name).join('、')+'だけです。' : '今回の9製品に、この条件を満たす製品はありません。'}
+    ${axis==='links'?'自社は月額を維持したまま、連携をあと8件増やすとこの領域に入ります。':'自社の無料体験をあと6日延ばせば、この領域に入ります。'}</p>
+    <div class="limit"><strong>検証したいこと</strong>${axis==='links'?'導入を見送った人が必要とした連携先はどこか。件数を増やす前に、要望の重なりを調べます。':'14日以内に試せなかった作業は何か。月末の業務が理由なら30日間の体験を試します。'}</div>`;
+  const grid = Array.from({length:7},(_,i)=>
+    `<div class="gridline horizontal ${i===3?'half':i===0?'base':''}" style="bottom:${i/6*100}%"><span>${(i*maxPrice/6).toLocaleString('ja-JP')}</span></div>`
+  ).join('') + Array.from({length:5},(_,i)=>
+    `<div class="gridline vertical ${i===2?'half':i===0?'base':''}" style="left:${i*25}%"><span>${i*maxX/4}</span></div>`
+  ).join('');
+  const pins = marketProducts.map((p,i)=>{
+    const pos = `left:${100*p[axis]/maxX}%;top:${100*(1-p.price/maxPrice)}%;--tone:${p.color||'#8192a8'}`;
+    return `<button class="pin ${i===0?'home':i===1||i===3?'below':''}" style="${pos}" data-id="${i}"
+      aria-label="${p.name}、月額${p.price}円、${d.label}${p[axis]}${d.unit}、${i?'自社と比較':'最も近い製品に戻す'}">
+      <span class="spot"></span><span class="caption">${p.name}${i?'':'（自社）'}</span></button>`;
+  }).join('');
+  byId('plane').innerHTML = `<div class="area"><span>該当 ${zone.length} 製品</span></div>`+grid+pins;
+  byId('axisCaption').textContent = d.axis;
+  showPeer(0);
+}
+byId('pointValue').onclick = ()=>{
+  byId('peer').focus({preventScroll:true});
+  byId('peer').scrollIntoView({block:'center'});
+};
+byId('plane').onclick = e=>{
+  const pin = e.target.closest('[data-id]');
+  if (pin) showPeer(Number(pin.dataset.id));
+};
+byId('peer').onclick = e=>{
+  if (e.target.closest('[data-nearest]')) {
+    showPeer(0);
+    byId('plane').querySelector('[aria-pressed=true]').focus();
+  }
+};
+function explainMarket() {
+  show('マップの読み方',`<h3>対象は架空の9製品</h3>
+    <p>比較表の3製品に6製品を加えました。点の大きさは市場シェアを示しません。製品名や点を押すと自社と比較できます。</p>
+    <h3>自社に最も近い製品</h3><p>月額の差を3,000円、横軸の差を40${dimensions[axis].unit}で割り、2つの値の二乗和が最小の製品を選んでいます。自社の点を押すとこの製品に戻ります。</p>
+    <h3>薄緑の領域</h3><p>点線は各軸の中央です。右下の製品数が少なくても、需要があるかどうかは利用者への確認が必要です。</p>`);
+}
+const axisOptions = Object.entries(dimensions).map(([value,d])=>({value,name:d.label}));
+const axisPicker = byId('axisPicker');
+function changeAxis(value) {
+  axis = value;
+  drawMarket();
+}
+if (hasPicker) {
+  DSUI.pick(axisPicker,{items:axisOptions,label:'横軸',cap:'横軸',right:true,onChange:changeAxis});
+} else {
+  axisPicker.innerHTML = `<select class="btn" aria-label="横軸">${axisOptions.map(o=>`<option value="${o.value}">${o.name}</option>`).join('')}</select>`;
+  axisPicker.onchange = e=>changeAxis(e.target.value);
+}
+drawMarket();
+
 function switchPage() {
   const hash = location.hash;
-  const page = hash==='#timeline' ? 'timeline' :
+  const page = hash==='#market' ? 'market' : hash==='#timeline' ? 'timeline' :
     Object.values(strategyLinks).includes(hash) ? 'strategy' : 'comparison';
   for (const main of document.querySelectorAll('main')) main.hidden = main.id!==page;
   document.querySelectorAll('nav a').forEach(a=>{
