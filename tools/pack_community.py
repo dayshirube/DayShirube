@@ -93,8 +93,9 @@ def _room(ws, key, cfg):
 
 def _connect(ws, key, cfg, req):
     base = Path(_text(req.get("path"), 2048)).expanduser()
-    if not base.is_absolute() or not base.is_dir() or base.is_symlink():
+    if not base.is_absolute() or not base.is_dir():
         raise ValueError("共有フォルダを選んでください")
+    # Sync clients may expose their folder through a link; the checks below use the real path.
     base = base.resolve()
     root = base / ("DayShirube-" + key)
     if root.is_relative_to(ws.resolve()) or root.is_relative_to(packs.APP.resolve()):

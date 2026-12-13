@@ -122,6 +122,18 @@ class PackCommunity(unittest.TestCase):
             self.call("one", "post", room, **self.post)
         self.assertEqual(self.call("one", "leave", room)["room"], "local")
 
+    def test_linked_folder(self):
+        link = self.root / "link"
+        link.symlink_to(self.folder, target_is_directory=True)
+        room = self.call("one", "create", name="Host", path=str(link))["room"]
+        board = self.call("two", "join", name="Reader", path=str(link))
+        self.assertEqual((board["room"], board["path"]), (room, str(self.folder)))
+        inside = self.root / "inside"
+        inside.symlink_to(self.root / "one", target_is_directory=True)
+        self.call("one", "leave", None)
+        with self.assertRaises(ValueError):
+            self.call("one", "create", name="No", path=str(inside))
+
     def test_group_keys_and_concurrent_edit(self):
         manifest = {"id": "library", "official": False, "author_id": "team"}
         self.assertEqual(community._key(manifest), community._key(dict(manifest, source_catalog="catalog")))
