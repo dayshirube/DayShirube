@@ -69,6 +69,14 @@ function serverReady(origin) {
       await page.waitForTimeout(350);
       await (full?page:room).screenshot({path:dest,animations:"disabled"});
     };
+    // Choose through the shared menu that stands in for a hidden select.
+    const pick=async (select,value)=>{
+      assert.equal(await select.isVisible(),false);
+      const menu=select.locator("xpath=following-sibling::*[1]");
+      await menu.locator(".ds-pick-btn").click();
+      await menu.locator('.ds-pick-opt[data-v="'+value+'"]').click();
+      assert.equal(await select.inputValue(),value);
+    };
     const choose=async name=>room.locator('[data-pc="'+name+'"]').first().click();
     const field=name=>room.locator('[name="'+name+'"]');
     const submit=async text=>{
@@ -94,10 +102,10 @@ function serverReady(origin) {
     await choose("close");
     await page.keyboard.press("Escape");
     await page.locator('.pk-toolbar [data-pc-open="author"]').first().click();
-    await room.locator(".pc-controls").waitFor();
-    if (await room.locator("[data-pc-pack]").inputValue()!=="reading-log") await room.locator("[data-pc-pack]").selectOption("reading-log");
+    await room.locator(".pc-topline .pc-nav").waitFor();
+    if (await room.locator("[data-pc-pack]").count() && await room.locator("[data-pc-pack]").inputValue()!=="reading-log") await pick(room.locator("[data-pc-pack]"),"reading-log");
     await room.locator('[data-pc-idea="night"]').waitFor();
-    assert.ok(await room.locator(".pc-controls").evaluate(e=>e.scrollHeight<=e.clientHeight+1));
+    assert.ok(await room.locator(".pc-topline").evaluate(e=>e.scrollHeight<=e.clientHeight+1 && e.getBoundingClientRect().height<80));
     await shot("welcome");
     await choose("group");
     const shared=path.join(root,"shared");
@@ -105,7 +113,7 @@ function serverReady(origin) {
     await field("folder").fill(shared);
     await field("alias").fill("本の会");
     await choose("create");
-    await room.locator(".pc-controls").waitFor();
+    await room.locator(".pc-topline .pc-nav").waitFor();
     const guest=path.join(root,"guest");
     fs.cpSync(path.join(repo,"template/workspace"),guest,{recursive:true});
     fs.writeFileSync(path.join(guest,"data/packs.yaml"),"installed_official: [reading-log]\ncatalogs: []\n");
@@ -124,10 +132,10 @@ function serverReady(origin) {
     await room.locator('[data-pc-flag="support"]').click();
     await room.locator('[data-pc-flag="support"][aria-pressed="true"]').waitFor();
     await choose("status");
-    await field("state").selectOption("working");
+    await pick(field("state"),"working");
     await submit("短い時間も選べるように、試してみます。");
     await choose("post");
-    await field("target").selectOption("queue");
+    await pick(field("target"),"queue");
     await field("title").fill("夜は積読の本を隠したい");
     await field("body").fill("眠る前は、読みかけの一冊だけに集中したいです。");
     await room.locator('[type="submit"]').click();
@@ -139,20 +147,44 @@ function serverReady(origin) {
     await choose("refresh");
     await room.locator(".pc-msg .pc-idea").waitFor();
     await shot("inbox");
+    // Menus open inside the dialog, and Escape closes only the menu.
+    for (const [name,menu] of [["pack",room.locator(".pc-name .ds-pick")],["state",room.locator(".pc-filters .ds-pick").last()]]) {
+      await menu.locator(".ds-pick-btn").click();
+      const [list,box]=await Promise.all([menu.locator(".ds-pick-menu").boundingBox(),room.boundingBox()]);
+      assert.ok(list.x>=box.x && list.x+list.width<=box.x+box.width+1,name+" menu is clipped");
+      await shot("menu-"+name);
+      await page.keyboard.press("Escape");
+      assert.equal(await menu.locator(".ds-pick-menu").isVisible(),false);
+      assert.equal(await room.isVisible(),true);
+    }
+    await room.locator(".pc-more > summary").click();
     await choose("task");
     assert.match(await page.locator('.tl-dlg input[name="title"]').inputValue(),/夜は積読/);
     await page.keyboard.press("Escape");
     await page.locator(".tl-dlg").waitFor({state:"detached"});
+    assert.ok(await room.locator('[data-pc="quick"]').isDisabled());
+    await field("reply").fill("朝は振り返りも見たいです。");
+    const here=await room.locator('.pc-thread[aria-current="true"]').getAttribute("data-pc-topic");
+    await room.locator('.pc-thread[aria-current="false"]').first().click();
+    await room.locator('.pc-thread[data-pc-topic="'+here+'"]').click();
+    assert.equal(await field("reply").inputValue(),"朝は振り返りも見たいです。");
+    await field("reply").press("ControlOrMeta+Enter");
+    await room.locator(".pc-msg p",{hasText:"朝は振り返りも見たいです。"}).waitFor();
+    assert.equal(await field("reply").inputValue(),"");
     await room.locator(".pc-msg .pc-idea").click();
     await choose("back");
     await choose("attach");
+    assert.equal(await room.evaluate(d=>d.offsetWidth),1000);
     await field("body").fill("私もこの設定で試しています。");
-    await room.locator('[data-pc-value="2"]').selectOption("1");
+    await pick(room.locator('[data-pc-value="2"]'),"1");
     await shot("attach");
     await submit();
     const added=member("load").topics.find(t=>t.id===queue.id).entries.at(-1);
     assert.deepEqual(added.changes,[{key:"desk-main",part:"hide:queue",value:true}]);
+    const roomWidth=await room.evaluate(d=>d.offsetWidth);
     await choose("tips");
+    assert.equal(await room.evaluate(d=>d.offsetWidth),roomWidth);
+    await shot("tips");
     await room.locator('[data-pc-idea="night"]').click();
     assert.equal(await room.locator("[data-pc-option]:checked").count(),1);
     await shot("compare");
@@ -176,12 +208,12 @@ function serverReady(origin) {
     await page.locator(".pc-pin").waitFor();
     await shot("side",true);
     await choose("status");
-    await field("state").selectOption("released");
+    await pick(field("state"),"released");
     await submit("手元の版と同じか確認して、タイマーを試してください。");
     const released=member("load").topics.find(row=>row.id===topic);
     member("result",{topic,ref:released.releaseId,outcome:"ok",device:"pc",body:"PCで使えました。"});
     await choose("still");
-    await field("device").selectOption("phone");
+    await pick(field("device"),"phone");
     await submit("スマホではまだ困ります。");
     await room.locator(".pc-bug").first().waitFor();
     await room.locator(".pc-results .pc-done").waitFor();

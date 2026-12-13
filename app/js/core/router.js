@@ -127,7 +127,9 @@ function render(animate = true, opts = {}) {
   };
   if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     // Moving down the sidebar slides the new screen up from below, moving up slides it down (motion.css).
-    const items = $$("#nav a:not([hidden])"), from = items.findIndex((a) => a.classList.contains("active")), to = items.findIndex((a) => a.dataset.route === (NAV_ALIAS[r] || r));
+    const items = $$("#nav > :is(a:not([hidden], [data-nav-folder-member]), [data-nav-folder])");
+    const from = items.indexOf(navFolderRow($("#nav a.active")));
+    const to = items.indexOf(navFolderRow($(`#nav a[data-route="${CSS.escape(NAV_ALIAS[r] || r)}"]`)));
     const root = document.documentElement;
     if (!root.dataset.vtDir && from >= 0 && to >= 0 && from !== to) root.dataset.vtDir = to > from ? "down" : "up";
     document.startViewTransition(paint).finished.finally(() => { if (root.dataset.vtDir === "down" || root.dataset.vtDir === "up") delete root.dataset.vtDir; });
@@ -162,7 +164,11 @@ function afterPaint(quiet = false) {
 // target: the item to point at (default: the active one). motion.js slides the indicator on the compositor;
 // calls from resize events or animation frames (an Event or a timestamp) place it without motion.
 function moveIndicator(target) {
-  const a = target instanceof Element ? target : $("#nav a.active"), ind = $("#navIndicator"); if (!a || !ind) return;
+  const active = $("#nav a.active");
+  const selected = navFolderRow(active);
+  $$("#nav > [data-nav-folder]").forEach((folder) => folder.classList.toggle("active", folder === selected));
+  const a = target instanceof Element ? navFolderRow(target) : selected;
+  const ind = $("#navIndicator"); if (!a || !ind) return;
   const instant = target != null && !(target instanceof Element);
   const horizontal = matchMedia("(max-width: 860px)").matches;
   ind.style.height = `${a.offsetHeight}px`;
@@ -195,8 +201,8 @@ setInterval(() => {
 }, 60000);
 
 // ================= サイドバー・フィルタ =================
-// サイドバーの下のモードを押すと、右上のペンと同じく編集をオン・オフ（serve で開いているときだけ）
-document.addEventListener("click", (e) => { if (!(e.target instanceof Element) || !e.target.closest("[data-mode-toggle]")) return; const eb = $("#editBtn"); if (SERVED && eb && !eb.hidden) eb.click(); else toast(tr("ファイルを直接開いているので編集できません（python3 tools/tasks.py serve で開く）"), "warn"); });
+// The mode chip under the sidebar is the same switch as the pen in the top bar
+document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("[data-mode-toggle]")) toggleEdit(); });
 // サイドバーの下のアイコン（設定 → アカウントの開発者プロフィール）。押すとアカウントを開く
 function footAvatar() {
   const p = D.developer_profile || {}, icon = typeof p.author_icon === "string" && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.author_icon) ? p.author_icon : "";
@@ -214,7 +220,7 @@ function renderChrome() {
   if ($("#legend")) $("#legend").innerHTML = PROJECTS.map((p) => `<div title="${esc(p.name)}"><span class="dot" style="--pc:${p.color}"></span>${esc(p.short || p.name)}</div>`).join("");
   // サイドバーの下: 1行目＝モード（押すと編集のオン・オフ）と、データを作った時刻（今日なら時刻だけ）。2行目＝版（押すと詳しく）
   const gen = (D.generated_at || "").replace("T", " "), genShort = gen.startsWith(iso(TODAY)) ? gen.slice(11, 16) : gen.slice(5, 16).replace("-", "/");
-  $("#updated").innerHTML = `<div class="foot-row"><button type="button" class="mode ${EDIT ? "on" : ""}" data-mode-toggle title="${EDIT ? tr("編集モード: チェック・ドラッグで状態を変更できます（押すとオフ）") : SERVED ? tr("表示のみ。変更は Claude に伝えてください（押すと編集をオン）") : tr("ファイルを直接開いています。編集するには python3 tools/tasks.py serve")}"><i></i>${EDIT ? tr("編集中") : tr("表示専用")}</button><span class="foot-time" title="${tr("データ更新: {0}", { 0: esc(gen) })}">${esc(genShort)} ${tr("更新")}</span></div><div class="foot-row">${footAvatar()}<button class="about-btn" type="button" data-about title="${tr("版・はじめに・ライセンス")}">DayShirube ${esc(D.bridge?.version || "")}${D.bridge?.git ? devBadge() : ""}</button></div>`;
+  $("#updated").innerHTML = `<div class="foot-row"><button type="button" class="mode ${EDIT ? "on" : ""}" data-mode-toggle title="${EDIT ? tr("編集モード: オン（押すとオフ）") : SERVED ? tr("編集モード: オフ。オンにすると、完了のチェック・ドラッグ・時間割・タスクの追加と編集ができます") : tr("ファイルを直接開いています。編集するには python3 tools/tasks.py serve")}"><i></i>${EDIT ? tr("編集中") : SERVED ? tr("編集オフ") : tr("表示専用")}</button><span class="foot-time" title="${tr("データ更新: {0}", { 0: esc(gen) })}">${esc(genShort)} ${tr("更新")}</span></div><div class="foot-row">${footAvatar()}<button class="about-btn" type="button" data-about title="${tr("版・はじめに・ライセンス")}">DayShirube ${esc(D.bridge?.version || "")}${D.bridge?.git ? devBadge() : ""}</button></div>`;
   $("#filters").innerHTML = `<button class="chip ${state.proj.size ? "" : "on"}" data-proj="">${tr("すべて")}</button>` +
     PROJECTS.map((p) => `<button class="chip ${state.proj.has(p.id) ? "on" : ""}" style="--pc:${p.color}" data-proj="${esc(p.id)}"><span class="dot"></span>${esc(p.short || p.name)}</button>`).join("");
 }

@@ -1,0 +1,98 @@
+@media (max-width:1130px) {
+  header nav a {padding:9px 8px; font-size:calc(13px * var(--fs))}
+  header nav svg {display:none}
+}
+@media (max-width:850px) {
+  header .wrap {flex-direction:column; align-items:stretch; padding:12px 0 9px}
+  header .brand {justify-content:start}
+  header .mock {margin-left:auto}
+}
+@media (max-width:540px) {
+  header nav {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px}
+  header nav a {padding:7px 2px}
+}
+#finance {--fs-small:calc(13px * var(--fs)); --fs-tiny:calc(12px * var(--fs))}
+#finance .card {padding:18px 21px; min-width:0}
+#finance h2 {font-size:calc(17px * var(--fs))}
+#finance h2 small {margin-left:5px}
+.fin-switch,.fin-controls {margin-bottom:16px}
+.fin-switch>div:first-child {display:flex; background:var(--surface-2); padding:4px; border-radius:12px}
+.fin-switch a {font-weight:650; font-size:var(--fs-small); padding:7px 18px; text-decoration:none; color:var(--sub); border-radius:9px}
+.fin-switch a[aria-current] {color:var(--blue); background:var(--paper); box-shadow:var(--shadow-sm)}
+.fin-tiles,.fin-layout {display:grid; gap:16px; margin-bottom:16px}
+.fin-tiles {grid-template-columns:repeat(4,minmax(0,1fr))}
+.fin-tiles span,.fin-tiles small {color:var(--sub); font-size:var(--fs-small)}
+.fin-tiles span {display:block; font-weight:600}
+.fin-tiles strong {display:block; font-size:clamp(19px,2vw,26px); letter-spacing:-.025em; margin:4px 0; overflow-wrap:anywhere}
+.fin-tiles small {font-size:var(--fs-tiny); overflow-wrap:anywhere}
+.fin-layout {grid-template-columns:minmax(0,1.45fr) minmax(350px,1fr)}
+.fin-even {grid-template-columns:repeat(2,minmax(0,1fr))}
+.fin-line,.fin-flow {display:flex; align-items:center; justify-content:space-between; gap:6px; padding:7px 0; font-size:var(--fs-small)}
+.fin-line b,.fin-flow b {overflow-wrap:anywhere; text-align:right}
+.fin-line span,.fin-flow span {color:var(--sub)}
+.fin-total {font-size:calc(14px * var(--fs)); border-top:1px solid var(--line); margin-top:5px; padding:10px 0 4px}
+.fin-total span {font-weight:650; color:var(--ink)}
+.fin-even h2 {margin-bottom:8px}
+.fin-flow {padding:10px 0; gap:16px}
+.fin-bridge h2 {margin-bottom:10px}
+.fin-flow div {flex:1; position:relative; height:12px; background:var(--surface-2); border-radius:4px}
+.fin-flow div:before {content:""; position:absolute; width:1px; inset:-4px auto -4px 50%; background:var(--sub)}
+.fin-flow i {position:absolute; height:100%; background:currentColor; border-radius:3px}
+.fin-flow b {width:31%; min-width:95px}
+.fin-bridge details {margin-top:12px}
+.fin-bridge summary {cursor:pointer; color:var(--blue); font-weight:600; font-size:var(--fs-small)}
+.fin-explain {padding:14px 18px; display:flex; gap:12px; background:var(--soft); border-radius:13px; margin-bottom:16px}
+.fin-explain svg {margin-top:2px; color:var(--blue)}
+.fin-explain p,.fin-options p {color:var(--sub); font-size:var(--fs-small); margin-top:5px; line-height:1.7}
+.fin-options p.shortfall {color:var(--rust)}
+.fin-options {margin-bottom:16px}
+.fin-plot {position:relative; height:134px; margin:28px 15px 42px 56px}
+.fin-plot svg {position:absolute; inset:0; width:100%; height:100%; color:var(--blue); overflow:visible}
+.fin-plot svg * {vector-effect:non-scaling-stroke}
+.fin-gridline {position:absolute; width:100%; border-top:1px dashed var(--line)}
+.fin-gridline span {position:absolute; right:calc(100% + 8px); transform:translateY(-50%); font-size:var(--fs-tiny); color:var(--sub); white-space:nowrap}
+.fin-plot button {position:absolute; height:100%; top:0; transform:translateX(-50%); color:var(--sub); font-size:var(--fs-tiny)}
+.fin-plot button:before {content:""; position:absolute; top:var(--pos); left:50%; transform:translate(-50%,-50%); width:7px; height:7px; background:var(--paper); border:2px solid var(--blue); border-radius:50%}
+.fin-plot button span {position:absolute; left:50%; transform:translateX(-50%); top:100%; padding-top:9px; white-space:nowrap}
+.fin-plot button:is(:hover,[aria-pressed=true]) {font-weight:bold; color:var(--blue)}
+.fin-plot button:is(:hover,[aria-pressed=true]):before {background:var(--blue); box-shadow:0 0 0 5px var(--soft)}
+.fin-caption {border-top:1px solid var(--line); padding-top:10px; font-size:var(--fs-small); overflow-wrap:anywhere}
+.fin-key {display:flex; align-items:center; gap:6px; font-size:var(--fs-tiny); color:var(--sub)}
+.fin-key i {width:18px; border-top:3px solid var(--blue)}
+.fin-key i+i {border-top:2px dashed var(--sub); margin-left:5px}
+.fin-key i:last-of-type {border-color:var(--rust)}
+.fin-record {display:grid; grid-template-columns:48px repeat(5,1fr); gap:6px; text-align:right; padding:10px; min-width:660px; font-size:var(--fs-small); border-bottom:1px solid var(--line)}
+.fin-record:first-child {font-size:var(--fs-tiny); color:var(--sub)}
+.fin-record>*:first-child {text-align:left; position:sticky; left:0; background:var(--paper)}
+.fin-record.chosen>*:first-child {background:var(--soft)}
+.fin-swipe {display:none}
+@media (max-width:750px) {
+  .fin-swipe {display:inline}
+  .fin-record {grid-template-columns:36px 1fr 1.2fr 1fr 1fr 1fr; min-width:628px; font-size:var(--fs-tiny)}
+}
+.fin-record span {overflow-wrap:anywhere}
+.fin-record.chosen {background:var(--soft)}
+.fin-scroll {overflow:auto; margin-top:12px}
+@media (max-width:980px) {
+  #finance .card {padding:14px}
+  .fin-tiles,.fin-layout {gap:10px}
+  .fin-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:850px) {
+  .fin-layout {grid-template-columns:1fr}
+}
+@media (max-width:560px) {
+  #finance .card {padding:13px}
+  #finance .title .btn {padding:8px; font-size:var(--fs-tiny)}
+  .fin-switch a {padding:8px 10px}
+  .fin-tiles span {font-size:var(--fs-tiny)}
+  .fin-tiles strong {font-size:clamp(15px,4.75vw,20px)}
+  .fin-plot {margin-left:46px}
+  .fin-plot:has(button:nth-of-type(12)) button:nth-of-type(even):not(:last-child) span {display:none}
+  .fin-plot:has(button:nth-of-type(12)) button:nth-of-type(11) span {display:none}
+  .fin-plot button span {font-size:calc(11px * var(--fs))}
+  .fin-plot button:before {width:5px; height:5px}
+  .fin-flow {gap:9px}
+  .fin-gridline span {font-size:calc(11px * var(--fs))}
+  .fin-explain {gap:7px; padding:12px}
+}

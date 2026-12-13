@@ -87,8 +87,8 @@ def _log_range(lines, start, end, ind):
     return None
 
 
-def _log_append(lines, start, end, ind, date, note):
-    item = f"- {{date: {date}, note: {_yaml_str(note)}}}"
+def _log_append(lines, start, end, ind, date, note, req=None):
+    item = f"- {{date: {date}, note: {_yaml_str(note)}" + (f', req: "{req}"' if req else "") + "}"   # req: tools/request_ids.py
     r = _log_range(lines, start, end, ind)
     if r is None:
         lines[end:end] = [f"{' ' * ind}log:", f"{' ' * (ind + 2)}{item}"]
@@ -174,7 +174,7 @@ def undo(token: str, fallback: dict | None = None) -> dict:
 
 
 def set_status(task_id: str, status: str, note: str = "", waiting_for: str | None = None,
-               revert: dict | None = None) -> dict:
+               revert: dict | None = None, req_marker: str | None = None) -> dict:
     """タスクの status を書き換える。コメントや書式は保ったまま、該当行だけ直す。
     revert={last_touched, waiting_for} のときは「元に戻す」: 直前のボード操作ログを消して値を戻す。"""
     if status not in STATUSES:
@@ -204,7 +204,7 @@ def set_status(task_id: str, status: str, note: str = "", waiting_for: str | Non
         msg = f"{BOARD_TAG} {STATUS_JA.get(old.get('status'), old.get('status'))} → {STATUS_JA[status]}"
         if note:
             msg += f"（{note}）"
-        _log_append(lines, s, e, ind, today, msg)
+        _log_append(lines, s, e, ind, today, msg, req_marker)
     after = "\n".join(lines)
     # 書いた結果が正しく読めるか・意図どおりかを確かめてから保存する
     doc = yaml.safe_load(after)

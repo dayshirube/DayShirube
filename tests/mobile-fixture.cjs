@@ -7,7 +7,7 @@ const path = require("node:path");
 const { once } = require("node:events");
 const { spawn } = require("node:child_process");
 
-async function startFixture({ people = [], packs = {} } = {}) {
+async function startFixture({ people = [], packs = {}, officialPacks = [] } = {}) {
   const core = path.resolve(__dirname, "..");
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "mobile-fixture-"));
   let server;
@@ -31,7 +31,7 @@ async function startFixture({ people = [], packs = {} } = {}) {
       // パックの中身だけを写す（data/ は個人の記録なので写さない）
       fs.cpSync(path.resolve(dir), path.join(ws, "packs", id), { recursive: true, filter: (src) => path.basename(src) !== "data" || path.dirname(src) !== path.resolve(dir) });
     }
-    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({ enabled: Object.keys(packs), catalogs: [], installed_official: [] }));
+    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({ enabled: Object.keys(packs), catalogs: [], installed_official: officialPacks }));
 
     const probe = net.createServer().listen(0, "127.0.0.1");
     await once(probe, "listening");

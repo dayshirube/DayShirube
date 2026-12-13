@@ -81,10 +81,9 @@ const packIdeas = (() => {
     const root = panel.el;
     const values = () => [...root.querySelectorAll("[data-pc-option]:checked")].map(el => item.changes[+el.dataset.pcOption]);
     let before = false, trial = false;
-    root.innerHTML = panel.header("みんなの工夫",true) + `<div class="pc-scroll pc-preview">
-      <div class="pc-heading"><div class="pc-medal">${item.example ? I.moon : I.spark}</div>
-      <div><h2>${esc(item.title)}</h2><small>${esc(item.by)} · ${esc(packDisplayName(panel.p))} ${esc(item.version || "")}</small></div></div>
-      <p>${esc(item.body)}</p><div class="pc-compare">
+    const sub = `${esc(item.by)} · ${esc(packDisplayName(panel.p))} ${esc(item.version || "")}`;
+    root.innerHTML = panel.header(item.title,true,{sub,raw:true}) + `<div class="pc-scroll pc-preview">
+      <p class="pc-lead"><span class="pc-medal">${item.example ? I.moon : I.spark}</span>${esc(item.body)}</p><div class="pc-compare">
       <section><h3>${tr("取り入れる変更")}</h3>${rows(sheet, item.changes,true)}
       <p class="pc-safe">${I.shield}${tr("変更するのは表示設定だけです")}</p></section>
       <section class="pc-proof"><div class="ds-seg"><button data-pc-before="1">${tr("今の表示")}</button><button data-pc-before="0">${tr("取り入れた後")}</button></div>

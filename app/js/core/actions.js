@@ -67,10 +67,22 @@ function askOk(msg, { ok = (ASK_OK_VERB.find(([re]) => re.test(String(msg).split
     dlg.showModal(); $(`button[value=${danger ? "cancel" : "ok"}]`, dlg).focus();
   });
 }
+// Turn edit mode on or off (stored per browser; reloads so every screen and pack picks it up)
+function toggleEdit() {
+  if (!SERVED) { toast(tr("ファイルを直接開いているので編集できません（python3 tools/tasks.py serve で開く）"), "warn"); return; }
+  localStorage.setItem("focus-edit", EDIT ? "off" : "on");
+  sessionStorage.setItem("edit-toggled", "1");
+  location.reload();
+}
+// Edit mode is off: say so and offer to turn it on in place
+function editOffToast() {
+  if (!SERVED) { toast(tr("表示専用です。serve で開くと編集できます"), "warn"); return; }
+  toast(tr("編集モードがオフです"), "warn", { label: tr("オンにする"), lead: I.edit, run: toggleEdit });
+}
 // 状態を変える。成功したら true。待ち・中止は理由を聞く
 async function changeStatus(id, to, { silent = false } = {}) {
   const t = BY_ID[id]; if (!t || t.status === to) return false;
-  if (!EDIT) { toast(SERVED ? tr("編集はオフです（右上のペンでオン）。変更は Claude に伝えてください") : tr("表示専用です。serve で開くと編集できます"), "warn"); return false; }
+  if (!EDIT) { editOffToast(); return false; }
   const body = { id, status: to };
   if (to === "waiting") {
     const v = await ask({ title: tr("{0} を「待ち」に", { 0: id }), label: tr("誰の・何を待っていますか"), value: t.waiting_for || "", placeholder: tr("例: 田中さんの資料レビューの返事"), ok: tr("待ちにする"), required: true });
@@ -127,7 +139,7 @@ function taskDlg(t) {
   });
 }
 async function addTask() {
-  if (!EDIT) { toast(SERVED ? tr("編集はオフです（右上のペンでオン）。追加は Claude に伝えてください") : tr("表示専用です。serve で開くと追加できます"), "warn"); return; }
+  if (!EDIT) { editOffToast(); return; }
   const v = await taskDlg(null); if (!v) return;
   localStorage.setItem("focus-add-proj", v.project);
   try {
@@ -167,7 +179,7 @@ function apply(data, animate = true, opts = {}) {
 async function tickTask(btn) {
   const id = btn.dataset.tick, t = BY_ID[id]; if (!t) return;
   const to = t.status === "done" ? "todo" : "done";
-  if (!EDIT) { toast(SERVED ? tr("編集はオフです（右上のペンでオン）。変更は Claude に伝えてください") : tr("表示専用です。serve で開くと編集できます"), "warn"); return; }
+  if (!EDIT) { editOffToast(); return; }
   const card = btn.closest(".task");
   if (to === "done") {
     btn.classList.add("on", "pop"); burst(btn, t.project.color); card?.classList.add("completing");

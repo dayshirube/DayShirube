@@ -1,0 +1,1 @@
+- Phone overdue triage and new memo saves (including the share inbox) are now resend-safe too: a resend after a lost response finishes only what is missing and never saves a memo twice.

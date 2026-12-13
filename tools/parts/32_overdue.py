@@ -20,10 +20,14 @@ def overdue_list(today: dt.date | None = None) -> dict:
     return overdue.items(rows, today=today, hol=holidays(load_profile()))
 
 
-def overdue_apply(ops: list) -> dict:
-    """Apply [{id, action, due, target}] (POST /api/task action=triage). One undo token for all of it."""
+def overdue_apply(ops: list, req_marker: str | None = None, skip: set | None = None) -> dict:
+    """Apply [{id, action, due, target}] (POST /api/task action=triage). One undo token for all of it.
+    req_marker goes on each task's last write; tasks in skip were already done by an earlier send."""
     import overdue
     ops = overdue.validate(ops)
+    skip = skip or set()
+    if all(op["id"] in skip for op in ops):
+        return {"id": f"{len(ops)}件", "done": [op["id"] for op in ops], "undo": None, "replayed": True}
     files = {}
     for op in ops:
         p, _ = _task_and_project(op["id"])
@@ -33,15 +37,19 @@ def overdue_apply(ops: list) -> dict:
     try:
         for op in ops:
             act, tid = op["action"], op["id"]
+            if tid in skip:
+                done.append(tid)
+                continue
             if act in ("done", "dropped"):
-                res = set_status(tid, act, note=TRIAGE_TAG)
+                res = set_status(tid, act, note=TRIAGE_TAG, req_marker=req_marker)
             else:
-                if act == "nudge":
-                    tokens.append(nudge_task(tid)["undo"])
                 fields = {"due": op["due"] if act in ("date", "nudge") else None}
                 if op["target"] is not None:
                     fields["due_type"] = "target" if op["target"] else None
-                res = update_task(tid, fields)
+                res = update_task(tid, fields, None if act == "nudge" else req_marker)
+                if act == "nudge":   # the nudge always writes, so it carries the marker as the task's last write
+                    tokens.append(res.get("undo"))
+                    res = nudge_task(tid, req_marker)
             if res.get("undo"):
                 tokens.append(res["undo"])
             done.append(tid)

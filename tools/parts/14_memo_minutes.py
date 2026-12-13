@@ -42,9 +42,8 @@ def _memo_title(body: str, meta: dict | None = None) -> str:
 def memo_visible_meta(meta: dict) -> dict:
     """議事録のファイルがあるときだけ、画面にリンクを出す。復元に備えて保存済みの参照は残す。"""
     path = meta.get("minutes")
-    if path and not Path(path).is_file():
-        return {k: v for k, v in meta.items() if k != "minutes"}
-    return meta
+    hide = {"request"} | ({"minutes"} if path and not Path(path).is_file() else set())   # request: tools/request_ids.py
+    return {k: v for k, v in meta.items() if k not in hide}
 
 
 MEMO_LINK = re.compile(r"\[\[([^\[\]\n|]{1,120})(?:\|[^\[\]\n]{0,120})?\]\]")   # [[タイトル]]・[[タイトル|見せる文字]]（ほかのメモへのリンク）
@@ -235,6 +234,18 @@ def memo_action(req: dict) -> dict:
         return {"id": f"テンプレート {name}", "templates": memo_templates()}
     if act != "save":
         raise ValueError("action は save / delete / move / template / comment")
+    if req.get("request_id") is not None:   # resend-safe new memo from the phone (tools/request_ids.py)
+        import request_ids
+        from file_lock import exclusive
+        if not request_ids.valid(req["request_id"]) or req.get("id"):
+            raise ValueError("request_id は新しいメモの保存だけに使えます")
+        with exclusive(GEN / "memo-request.lock"):
+            f = request_ids.find_memo(MEMO_DIR, req)
+            if f:
+                m = read_memo(f)
+                return {"id": m["id"], "meta": _jsonable(m["meta"]), "title": _memo_title(m["body"], m["meta"]), "replayed": True}
+            rest = {k: v for k, v in req.items() if k != "request_id"}
+            return memo_action({**rest, "_request": request_ids.marker(req)})
     body = str(req.get("text") or "").replace("\r\n", "\n")
     if len(body) > 500_000:
         raise ValueError("メモが大きすぎます")
@@ -262,6 +273,8 @@ def memo_action(req: dict) -> dict:
         while (MEMO_DIR / f"{mid}.md").exists():
             mid, n = f"{base}-{n}", n + 1
         f, meta = MEMO_DIR / f"{mid}.md", {"created": now}
+        if req.get("_request"):
+            meta["request"] = req["_request"]
     if "parent" in req:
         if par:
             meta["parent"] = par
@@ -285,7 +298,10 @@ def memo_action(req: dict) -> dict:
         else:
             meta.pop("context", None)
     head = yaml.safe_dump(_jsonable(meta), allow_unicode=True, sort_keys=False, default_flow_style=False).strip()
-    f.write_text(f"---\n{head}\n---\n{body.rstrip()}\n", encoding="utf-8")
+    if req.get("_request"):   # one replace commits the memo and its request ID together
+        _replace_task_file(f, f"---\n{head}\n---\n{body.rstrip()}\n")
+    else:
+        f.write_text(f"---\n{head}\n---\n{body.rstrip()}\n", encoding="utf-8")
     m = read_memo(f)
     res = {"id": m["id"], "meta": _jsonable(m["meta"]), "title": _memo_title(m["body"], m["meta"])}
     if not (req.get("_extra") or {}).get("source"):   # 版の履歴（取り込んだ要約は除く）。自動保存は 10 分以内なら同じ版に

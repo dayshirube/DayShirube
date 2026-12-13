@@ -23,7 +23,9 @@ async function mShareInboxFlush() {
     for (const item of items) {
       const memo = mShareMemo(item);
       if (!memo.text) { done.push(item.id); continue; }
-      try { await api("/api/memo", { action: "save", ...memo }); done.push(item.id); saved++; }
+      // The inbox item's own ID keeps a resend safe even after the app restarts (tools/request_ids.py).
+      const rid = ("share-" + String(item.id || "")).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+      try { await apiOnce("/api/memo", { action: "save", ...memo }, rid.length > 8 ? rid : undefined); done.push(item.id); saved++; }
       catch { failed++; }
     }
     if (done.length) await inbox.remove({ ids: done });

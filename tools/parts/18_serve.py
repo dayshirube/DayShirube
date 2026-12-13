@@ -1218,6 +1218,7 @@ def serve(port: int = 8765) -> None:
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     req.pop("_extra", None)
+                    req.pop("_request", None)
                     if req.get("action") == "image":   # 画像の貼り付け。メモを保存したときに一緒にバックアップされる
                         return self._json(200, memo_image_save(str(req.get("data") or "")))
                     res = import_recap(str(req.get("text") or ""), req.get("context")) if req.get("action") == "import" else memo_action(req)
@@ -1228,7 +1229,8 @@ def serve(port: int = 8765) -> None:
                         res["meta"] = memo_visible_meta(res["meta"])
                     return self._json(200, {"memo": res, "memos": list_memos()})
                 except Exception as ex:
-                    return self._json(400, {"error": str(ex)})
+                    import request_ids
+                    return self._json(409 if isinstance(ex, request_ids.RequestConflict) else 400, {"error": str(ex)})
             if self.path == "/api/minutes/trash":
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -1891,7 +1893,8 @@ def serve(port: int = 8765) -> None:
                     backup(msg)
                 return self._json(200, {"result": res, "data": app_payload()})
             except Exception as ex:
-                return self._json(400, {"error": str(ex)})
+                import request_ids
+                return self._json(409 if isinstance(ex, request_ids.RequestConflict) else 400, {"error": str(ex)})
 
     import threading
     import skill_grow

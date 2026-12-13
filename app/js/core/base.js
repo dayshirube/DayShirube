@@ -5,7 +5,7 @@
 let D = window.TASK_DATA;
 // http(s) で開いたとき＝ tools/tasks.py serve 経由 → 編集できる。file:// は表示専用
 const SERVED = location.protocol.startsWith("http");
-// 編集機能は設定（右上のペン）でオン・オフ。既定はオフ（可視化のみ。変更は Claude との会話で行う）
+// Edit mode (pen in the top bar / mode chip under the sidebar). Off by default: the screen is for viewing, changes go through Claude
 const EDIT = SERVED && localStorage.getItem("focus-edit") === "on";
 if (!D) { document.getElementById("view").innerHTML = `<div class="empty">${tr("data.js が見つかりません。")}<br><code>python3 tools/tasks.py html</code> ${tr("を実行してください。")}</div>`; throw new Error("data.js が見つかりません"); }
 

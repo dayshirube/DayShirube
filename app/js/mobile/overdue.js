@@ -86,8 +86,9 @@ document.addEventListener("click", async (e) => {
   if (!ops.length) { closeSheet(); toast(tr("変更はありません")); return; }
   go.disabled = true;
   try {
-    const j = await api("/api/task", { action: "triage", items: ops });
+    const j = await apiOnce("/api/task", { action: "triage", items: ops });
     D = j.data; M.overdue = null; closeSheet(); render();
+    if (!j.result.undo) { toast(tr("{count}件を振り分けました", { count: j.result.done.length })); return; }   // a resent request that was already saved
     toast(tr("{count}件を振り分けました", { count: j.result.done.length }), { label: tr("元に戻す"), run: async () => {
       try { D = (await api("/api/status", { undo: j.result.undo })).data; render(); toast(tr("元に戻しました")); }
       catch (err) { toast(tr("元に戻せませんでした: {0}", { 0: err.message }), { err: true }); }

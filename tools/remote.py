@@ -290,15 +290,20 @@ def _post_ok(path: str, body: dict) -> dict | None:
             return None
         return {"action": "quick_review", "date": body.get("date"), "items": items, "note": note}
     if path == "/api/task":   # 大枠とタイトルだけの追加、次の一手・待っているものの書き換え
+        import request_ids
+        rid = body.get("request_id")   # optional resend-safe ID (tools/request_ids.py)
+        if rid is not None and not request_ids.valid(rid):
+            return None
+        rid_out = {"request_id": rid} if rid is not None else {}
         if body.get("action") == "add":
             project, title = body.get("project"), body.get("title")
-            if set(body) == {"action", "project", "title"} and isinstance(project, str) and project.strip() \
+            if set(body) - {"request_id"} == {"action", "project", "title"} and isinstance(project, str) and project.strip() \
                     and isinstance(title, str) and 0 < len(title.strip()) <= 200:
-                return {"action": "add", "project": project, "title": title.strip()}
+                return {"action": "add", "project": project, "title": title.strip(), **rid_out}
             return None
         if body.get("action") == "triage":   # overdue triage: new dates / no date / done / dropped / nudge only (tools/overdue.py)
             import overdue
-            if set(body) != {"action", "items"}:
+            if set(body) - {"request_id"} != {"action", "items"}:
                 return None
             try:
                 items = overdue.validate(body.get("items"))
@@ -306,11 +311,11 @@ def _post_ok(path: str, body: dict) -> dict | None:
                 return None
             if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}", x["id"]) for x in items):
                 return None
-            return {"action": "triage", "items": items}
+            return {"action": "triage", "items": items, **rid_out}
         f = body.get("fields")
         if body.get("action") == "update" and isinstance(body.get("id"), str) and isinstance(f, dict) and f \
                 and set(f) <= {"next_action", "waiting_for"} and all(isinstance(v, str) for v in f.values()):
-            return {"action": "update", "id": body["id"], "fields": {k: v[:300] for k, v in f.items()}}
+            return {"action": "update", "id": body["id"], "fields": {k: v[:300] for k, v in f.items()}, **rid_out}
         return None
     if path == "/api/memo":   # 新しいメモの保存と、コメントの追加・返信・解決だけ（既存のメモの上書き・削除・取り込み・コメントの削除はしない）。書いた時間帯は serve が確かめる
         if body.get("action") == "comment" and isinstance(body.get("id"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?", body["id"]):
@@ -324,7 +329,12 @@ def _post_ok(path: str, body: dict) -> dict | None:
                 return {**out, "cid": body["cid"][:20], "resolved": body.get("resolved", True)}
             return None
         if body.get("action") == "save" and not body.get("id") and isinstance(body.get("text"), str):
+            import request_ids
             out = {"action": "save", "title": str(body.get("title") or "")[:200], "text": body["text"]}
+            if body.get("request_id") is not None:   # resend-safe new memo (tools/request_ids.py)
+                if not request_ids.valid(body["request_id"]):
+                    return None
+                out["request_id"] = body["request_id"]
             if isinstance(body.get("context"), dict):
                 out["context"] = body["context"]
             return out

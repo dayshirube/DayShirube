@@ -1,4 +1,4 @@
-// Run with tests/code-viewer-server.py. Optionally pass editor and composer screenshot paths after the origin.
+// Run with tests/code-viewer-server.py. Optionally pass desktop editor, desktop preview and mobile preview screenshot paths after the origin.
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 
@@ -107,19 +107,26 @@ async function checkPixels(page, sentImage) {
       await input.fill("編集した画像を確認してください");
       const original = await sampleImage(page);
       const base64 = original.split(",")[1];
-      if (mobile) {
-        await page.locator("#m-file-in").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64") });
-      } else {
-        await input.evaluate((el, data) => {
-          const file = new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], "sample.png", { type: "image/png" });
+      const attach = async (data, name) => {
+        if (mobile) {
+          await page.locator("#m-file-in").setInputFiles({ name, mimeType: "image/png", buffer: Buffer.from(data, "base64") });
+          return;
+        }
+        await input.evaluate((el, { data, name }) => {
+          const file = new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], name, { type: "image/png" });
           const clipboardData = new DataTransfer();
           clipboardData.items.add(file);
           el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-        }, base64);
-      }
+        }, { data, name });
+      };
+      await attach(base64, "sample.png");
       const thumb = page.getByRole("button", { name: "添付画像 1 を拡大" });
-      const edit = page.getByRole("button", { name: "添付画像 1 を編集" });
+      const preview = page.getByRole("dialog", { name: "添付画像", exact: true });
+      const edit = preview.getByRole("button", { name: "編集", exact: true });
+      const remove = preview.getByRole("button", { name: "添付から外す" });
+      const close = preview.getByRole("button", { name: "閉じる" });
       const activate = control => mobile ? control.tap() : control.click();
+      const waitForThumbFocus = () => page.waitForFunction(() => document.activeElement.matches('[data-chat-image-preview="0"]'));
       const dialog = page.getByRole("dialog", { name: "添付画像を編集" });
       const canvas = dialog.locator("canvas");
       const touch = mobile ? await page.context().newCDPSession(page) : null;
@@ -138,20 +145,40 @@ async function checkPixels(page, sentImage) {
         await page.mouse.move(to.x, to.y, { steps: 5 });
         await page.mouse.up();
       };
-      await activate(thumb);
-      const preview = page.locator(mobile ? ".m-zoom" : "#zoomOv");
+      const thumbBox = await thumb.boundingBox();
+      assert.equal(await thumb.locator("xpath=..").getByRole("button").count(), 1);
+      // The former edit and remove corners are both part of the preview button.
+      const hit = (x, y) => mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+      await hit(thumbBox.x + 8, thumbBox.y + thumbBox.height - 8);
       await preview.locator("img").waitFor();
       assert.equal(await dialog.count(), 0);
-      await activate(preview.getByRole("button", { name: "閉じる" }));
-      await preview.waitFor({ state: "detached" });
-      if (!mobile && process.argv[6]) {
-        const box = await page.locator(".chat-box").first().boundingBox();
-        await page.mouse.move(1, 1);
-        await page.screenshot({ path: process.argv[6], clip: { ...box, width: Math.min(420, box.width) } });
+      assert.ok(await close.evaluate(button => document.activeElement === button));
+      for (const control of [edit, remove, close]) {
+        const box = await control.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width);
+        if (mobile) assert.ok(box.height >= 44);
       }
+      if (mobile && process.argv[7]) await preview.screenshot({ path: process.argv[7], animations: "disabled" });
+      if (!mobile && process.argv[6]) {
+        const box = await preview.locator("img").boundingBox();
+        await page.mouse.move(1, 1);
+        await page.screenshot({ path: process.argv[6], animations: "disabled", clip: { x: box.x - 28, y: 0, width: box.width + 56, height: box.y + box.height + 28 } });
+      }
+      if (mobile) await activate(close);
+      else {
+        await activate(preview.locator("img"));
+        assert.ok(await close.evaluate(button => document.activeElement === button));
+        await page.keyboard.press("Tab");
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.z), "-1");
+        await page.keyboard.press("Escape");
+      }
+      await preview.waitFor({ state: "detached" });
+      await waitForThumbFocus();
+      await hit(thumbBox.x + thumbBox.width - 8, thumbBox.y + 8);
       assert.equal(await edit.locator("svg").count(), 1);
       await activate(edit);
       await canvas.waitFor();
+      assert.equal(await preview.count(), 0);
       for (const name of ["元に戻す", "キャンセル", "添付に反映"]) {
         const control = dialog.getByRole("button", { name, exact: true });
         assert.equal(await control.locator("svg").count(), 1);
@@ -166,7 +193,9 @@ async function checkPixels(page, sentImage) {
       else await page.mouse.click(3, 3);
       await dialog.waitFor({ state: "detached" });
       assert.equal(await thumb.locator("img").getAttribute("src"), original);
+      await waitForThumbFocus();
 
+      await activate(thumb);
       await activate(edit);
       await canvas.waitFor();
       await draw(332, 248, 543, 291);
@@ -192,6 +221,16 @@ async function checkPixels(page, sentImage) {
       await dialog.waitFor({ state: "detached" });
       const edited = await thumb.locator("img").getAttribute("src");
       assert.notEqual(edited, original);
+      await waitForThumbFocus();
+      await attach(base64, "spare.png");
+      const spare = page.getByRole("button", { name: "添付画像 2 を拡大" });
+      await activate(spare);
+      assert.equal(await preview.locator("img").getAttribute("src"), original);
+      await activate(remove);
+      await preview.waitFor({ state: "detached" });
+      assert.equal(await spare.count(), 0);
+      assert.equal(await thumb.locator("img").getAttribute("src"), edited);
+      await waitForThumbFocus();
       assert.equal(await input.inputValue(), "編集した画像を確認してください");
       await Promise.all([
         page.waitForResponse(response => new URL(response.url()).pathname === "/api/chat" && response.request().method() === "POST"),
@@ -202,6 +241,10 @@ async function checkPixels(page, sentImage) {
       assert.equal(sent[0].images.length, 1);
       const [image] = sent[0].images;
       assert.equal(`data:${image.media_type};base64,${image.data}`, edited);
+      await activate(page.locator(mobile ? ".m-msg.user img" : ".chat-msg.user img"));
+      const history = page.locator(mobile ? ".m-zoom" : "#zoomOv");
+      await history.locator("img").waitFor();
+      assert.equal(await history.getByRole("button", { name: /編集|添付から外す/ }).count(), 0);
       await checkPixels(page, image);
       assert.deepEqual(uploads, []);
       assert.deepEqual(errors, []);

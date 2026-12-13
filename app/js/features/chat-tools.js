@@ -1,14 +1,17 @@
-/* Conversation-local tools. Only the visible chat's owner can change its draft. */
+/* Conversation-local tools, shown where they apply: under replies, on selections, in the header,
+   on empty chats and on reply cards. Only the visible chat's owner can change its draft. */
 "use strict";
 
 const chatTools = (() => {
   const panels = new WeakMap();
   const names = {
-    home: "会話の道具", index: "会話の目次", schedule: "もしも時間割", time: "今できること",
+    index: "会話の目次", schedule: "もしも時間割", time: "今できること",
     compare: "回答を比較", decisions: "決定の経緯", review: "選んで反映", progress: "進捗",
     changes: "前回からの変化", note: "付箋", side: "ここだけ聞く", edit: "ここを直す", back: "元の下書きに追記",
   };
-  const buttons = (keys) => keys.map(k => `<button type="button" class="btn sm" data-ct-open="${k}">${tr(names[k])}</button>`).join("");
+  const icons = { index: "list", schedule: "cal", time: "clock", compare: "swap", decisions: "log", review: "checks",
+    progress: "chart", changes: "refresh", note: "note", side: "corner", edit: "edit", back: "corner" };
+  const buttons = (keys) => keys.map(k => `<button type="button" class="ds-btn sm ghost" data-ct-open="${k}">${I[icons[k]]}${tr(names[k])}</button>`).join("");
   const reply = m => m?.role === "assistant" && !m.live && m.text;
   const textOf = m => chatWithoutCommitMetadata(m?.text || "").trim();
   const prefix = () => "chat-tools:" + D.root + ":";
@@ -32,12 +35,22 @@ const chatTools = (() => {
     return `<div class="ct-catch" hidden></div>` + (!from ? "" : `<div class="ct-branch">${I.corner}<b>${tr("ここだけ聞く")}</b>
       <span>${esc(chatSess(from)?.title || tr("元の会話"))}</span>${buttons(["back"])}</div>`);
   }
-  const actions = () => route() === "chat" ? `<button type="button" class="icon-btn sm ct-more" data-ct-open="home" aria-label="${tr("この返事の操作")}" title="${tr("この返事の操作")}">${I.ellipsis}</button>` : "";
+  // Reply actions sit under each finished reply. Comparing only makes sense with another chat open beside it.
+  const actions = () => route() !== "chat" ? "" : `<div class="ct-acts" role="group" aria-label="${tr("この返事の操作")}">${
+    ["side", "edit", "note", ...(CH.panes.length > 1 ? ["compare"] : [])].map(k =>
+      `<button type="button" class="ds-btn icon ghost ct-act" data-ct-open="${k}" aria-label="${tr(names[k])}" data-tip="${tr(names[k])}">${I[icons[k]]}</button>`).join("")}</div>`;
+  // The outline only helps once a chat has a few turns.
+  const outline = p => route() === "chat" && p?.cur && p.msgs.filter(m => m.role === "user").length >= 2
+    ? `<button type="button" class="icon-btn sm" data-ct-open="index" aria-label="${tr("会話の目次")}" data-tip="${tr("会話の目次")}|${tr("質問・見出し・付箋を探して移動します")}">${I.list}</button>` : "";
+  // Time tools start from an empty chat, next to the usual suggestions.
+  const starters = () => route() !== "chat" ? "" : `<div class="chat-sugg ct-starters">${[["time", "今の空き時間でできること"], ["schedule", "予定が延びたらどうなる？"]]
+    .map(([k, label]) => `<button type="button" class="chip" data-ct-open="${k}">${I[icons[k]]}${tr(label)}</button>`).join("")}</div>`;
   function close(p, focus = true) {
     const panel = panels.get(p);
     if (!panel) return;
     panels.delete(p);
     panel.dispose?.();
+    panel.unwatch?.();
     panel.box.remove();
     if (focus && CH.panes.includes(p)) (panel.trigger?.isConnected && panel.trigger.offsetWidth ? panel.trigger : chatTa(CH.panes.indexOf(p)))?.focus({ preventScroll: true });
   }
@@ -112,10 +125,9 @@ const chatTools = (() => {
     const label = back ? names.back : note ? "メモ帳に保存" : "下書きに追加";
     if (back && !origin(p)) return;
     body.innerHTML = `${back ? "" : `<blockquote>${esc(text)}</blockquote>`}
-      ${key === "edit" ? `<div class="ct-row">${["短くして", "具体例を加えて", "やさしく説明して"].map(x => `<button class="btn sm" type="button" data-edit>${tr(x)}</button>`).join("")}</div>` : ""}
-      <textarea rows="3" aria-label="${tr(names[key])}" placeholder="${tr(note ? "あとで検討" : "修正の指示")}">${back ? "\n" + esc(text) : ""}</textarea>
-      <div class="ct-row">
-      <button type="button" class="btn sm primary" data-use>${tr(label)}</button></div>`;
+      ${key === "edit" ? `<div class="ds-chips">${["短くして", "具体例を加えて", "やさしく説明して"].map(x => DSUI.chip({ label: tr(x), data: { edit: "" } })).join("")}</div>` : ""}
+      <textarea class="ds-input" rows="3" aria-label="${tr(names[key])}" placeholder="${tr(note ? "あとで検討" : "修正の指示")}">${back ? "\n" + esc(text) : ""}</textarea>
+      <div class="ct-foot"><button type="button" class="ds-btn sm primary" data-use>${tr(label)}</button></div>`;
     const ta = $("textarea", body), use = $("[data-use]", body);
     ta.focus();
     for (const b of $$("[data-edit]", body)) b.onclick = () => { ta.value = b.textContent; ta.focus(); };
@@ -151,11 +163,11 @@ const chatTools = (() => {
       $$(`[data-ct-msg="${i}"] .chat-md :is(h1,h2,h3,h4,h5,h6)`, log)
         .forEach((h, index) => entries.push([i, h.textContent, "heading", index]));
     });
-    body.innerHTML = `<input type="search" placeholder="${tr("質問・見出し・付箋を検索")}" aria-label="${tr("会話の目次")}"><div class="ct-list"></div>`;
+    body.innerHTML = `<input type="search" class="ds-input" placeholder="${tr("質問・見出し・付箋を検索")}" aria-label="${tr("会話の目次")}"><div class="ct-list"></div>`;
     const search = $("input", body), list = $(".ct-list", body);
     search.oninput = () => {
       list.innerHTML = entries.filter(([, t]) => t.toLowerCase().includes(search.value.toLowerCase())).map(([i, t, type, heading = -1]) =>
-        `<button class="ct-item ${type}" data-go="${i}" data-heading="${heading}">${type === "note" ? I.note : type ? I.corner : I.chat}<span>${esc(t.slice(0, 120))}</span></button>`).join("") || tr("該当なし");
+        `<button class="ct-item ${type}" data-go="${i}" data-heading="${heading}">${type === "note" ? I.note : type ? I.corner : I.chat}<span>${esc(t.slice(0, 120))}</span></button>`).join("") || DSUI.empty({ icon: I.search, title: tr("該当なし") });
     };
     list.onclick = e => {
       const b = e.target.closest("[data-go]");
@@ -183,12 +195,6 @@ const chatTools = (() => {
     panel.dispose = () => clearTimeout(panel.timer);
     update();
   }
-  function home({ p, body, text }) {
-    const keys = ["index", "schedule", "time", "decisions", "compare", "review", "changes", "progress"];
-    const icons = ["list", "cal", "clock", "log", "swap", "checks", "refresh", "chart"];
-    body.innerHTML = (text && p.cur ? `<div class="ct-row">${buttons(["side", "edit", "note", ...(origin(p) ? ["back"] : [])])}</div>` : "") +
-      `<div class="ct-grid">${keys.map((k, i) => `<button type="button" class="ct-item" data-ct-open="${k}">${I[icons[i]]}${tr(names[k])}</button>`).join("")}</div>`;
-  }
   function open(p, key, trigger, context = {}) {
     if (!Object.hasOwn(names, key) || !p || route() !== "chat") return;
     const message = context.message || p.msgs.findLast(reply);
@@ -199,15 +205,20 @@ const chatTools = (() => {
     const box = document.createElement("section");
     box.className = "ct-panel";
     box.setAttribute("aria-label", tr(names[key]));
-    box.innerHTML = `<header>${key === "home" ? I.spark : `<button type="button" class="icon-btn sm" data-ct-open="home" aria-label="${tr("会話の道具")}">${I.left}</button>`}
-      <b>${tr(names[key])}</b><button type="button" class="icon-btn sm" data-ct-close aria-label="${tr("閉じる")}">${I.x}</button></header><div class="ct-body"></div>`;
+    box.innerHTML = `<header>${I[icons[key]]}
+      <b>${tr(names[key])}</b><button type="button" class="ds-btn icon ghost" data-ct-close aria-label="${tr("閉じる")}">${I.x}</button></header><div class="ct-body"></div>`;
     const panel = { p, box, body: $(".ct-body", box), key, message, text, trigger: from, data: context.data, source: context.source };
+    if (key === "compare") panel.other = CH.panes.find(x => x !== p && x.cur)?.cur;
     panel.owner = p.cur || p.msgs;
+    // Width classes replace container queries: containment would trap the fixed menus below.
+    const watch = new ResizeObserver(([e]) => { const w = e.contentRect.width; box.classList.toggle("narrow", w < 430); box.classList.toggle("compact", w < 510); });
+    watch.observe(box);
+    panel.unwatch = () => watch.disconnect();
     panels.set(p, panel);
     mount();
     $("[data-ct-close]", box).onclick = () => close(p);
     $("[data-ct-close]", box).focus({ preventScroll: true });
-    const views = { home, index: contents, progress, note: excerptPanel, edit: excerptPanel, back: excerptPanel,
+    const views = { index: contents, progress, note: excerptPanel, edit: excerptPanel, back: excerptPanel,
       schedule: chatSchedule.plan, time: chatSchedule.time, decisions: chatReview.decisions, review: chatReview.review,
       compare: chatReview.compare, changes: chatCatchup.changes };
     views[key](panel);
@@ -237,12 +248,23 @@ const chatTools = (() => {
   window.addEventListener("scroll", e => { if (e.target.closest?.(".chat-log")) hide(); }, true);
   document.addEventListener("pointerdown", e => { if (selection && !selection.bar.contains(e.target)) hide(); }, true);
   document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (e.key !== "Escape" || document.querySelector("dialog[open], .ct-panel .ds-pick.open")) return;
     const p = CH.panes[CH.ap];
     if (selection) hide();
     else if (panels.has(p)) close(p);
     else return;
     e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  // Menus in the scrolling panel float above it, opening toward the side with more room.
+  function float(pick) {
+    const menu = pick.querySelector(".ds-pick-menu"), r = pick.querySelector(".ds-pick-btn").getBoundingClientRect();
+    const below = innerHeight - r.bottom, h = Math.min(menu.scrollHeight, 380);
+    Object.assign(menu.style, { position: "fixed", left: Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px",
+      top: below >= h + 12 || below > r.top ? r.bottom + 6 + "px" : "auto", bottom: below >= h + 12 || below > r.top ? "auto" : innerHeight - r.top + 6 + "px" });
+  }
+  document.addEventListener("click", e => { const pick = e.target.closest?.(".ct-panel .ds-pick.open"); if (pick) float(pick); });
+  document.addEventListener("scroll", e => {
+    if (e.target.closest?.(".ct-body") && e.target.querySelector(".ds-pick.open")) e.target.querySelector(".ds-pick.open .ds-pick-btn").click();
   }, true);
   document.addEventListener("click", async e => {
     const b = e.target.closest?.("[data-ct-open]");
@@ -259,7 +281,7 @@ const chatTools = (() => {
     }
     const row = b.closest("[data-ct-msg]");
     const ctx = pick || (row ? { message: p.msgs[+row.dataset.ctMsg], data: b.dataset.ctData, source: b } : b.closest(".ct-panel") ? panels.get(p) : {});
-    open(p, b.dataset.ctOpen, pick?.msg.querySelector(".ct-more") || b, ctx);
+    open(p, b.dataset.ctOpen, pick?.msg.querySelector(".ct-act") || b, ctx);
   });
-  return { open, mount, close, go, stored, actions, banner, started, append, reply, textOf };
+  return { open, mount, close, go, stored, actions, outline, starters, banner, started, append, reply, textOf };
 })();

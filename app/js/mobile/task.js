@@ -66,6 +66,8 @@ function openMobileTaskAdd() {
   sheet.querySelector("input").focus();
 }
 
+const taskWrite = (body) => apiOnce("/api/task", body);   // resend-safe (mobile.js)
+
 document.addEventListener("submit", async (event) => {
   const form = event.target.closest?.("[data-mobile-task-form]");
   if (!form) return;
@@ -76,7 +78,7 @@ document.addEventListener("submit", async (event) => {
   const project = form.elements.project.value;
   for (const field of form.elements) field.disabled = true;
   try {
-    const { data, result } = await api("/api/task", { action: "add", project, title });
+    const { data, result } = await taskWrite({ action: "add", project, title });
     localStorage.setItem("focus-add-proj", project);
     D = data;
     mcache.set("data", D);
@@ -110,9 +112,10 @@ async function doneTask(id, btn) {
 }
 async function updateTask(id, fields, label) {
   try {
-    const j = await api("/api/task", { action: "update", id, fields });
+    const j = await taskWrite({ action: "update", id, fields });
     if (!j.result.changed?.length) { toast(tr("変更はありません")); return true; }
     D = j.data; render(); paintTaskSheet();
+    if (!j.result.undo) { toast(tr("{0}を変えました", { 0: label })); return true; }   // a resent request that was already saved
     toast(tr("{0}を変えました", { 0: label }), { label: tr("元に戻す"), run: async () => {
       try { D = (await api("/api/status", { undo: j.result.undo })).data; render(); paintTaskSheet(); toast(tr("元に戻しました")); }
       catch (e) { toast(tr("元に戻せませんでした: {0}", { 0: e.message }), { err: true }); }

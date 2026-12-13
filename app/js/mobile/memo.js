@@ -163,7 +163,7 @@ async function saveMemo() {
   const ctx = memoCtx();
   M.saving = true; render();
   try {
-    const j = await api("/api/memo", { action: "save", title, text, ...(ctx ? { context: ctx } : {}) });
+    const j = await apiOnce("/api/memo", { action: "save", title, text, ...(ctx ? { context: ctx } : {}) });
     M.memos = j.memos || M.memos; mcache.set("memos", (M.memos || []).slice(0, 20)); M.memoText = ""; M.memoTitle = ""; if (MED.ed) { MED.mute = true; MED.mt.load(""); MED.mute = false; } M.memoCtx = null; localStorage.removeItem("m-memo-draft"); localStorage.removeItem("m-memo-title-draft");
     const id = j.id || j.memo?.id || M.memos?.[0]?.id;
     toast(tr("メモを保存しました"), id ? { label: tr("開く"), run: () => openMemo(id) } : {});

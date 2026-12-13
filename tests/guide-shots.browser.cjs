@@ -213,13 +213,12 @@ async function run() {
     await page.setViewportSize({ width: 1280, height: 800 });
     await shot("chat-top-menu", "#/chat?session=" + replySession, ".chat-files summary", async () => {
       await page.locator(".chat-sess-menu [data-chat-pick]").click();
-      await page.locator(".chat-sess-menu [data-ct-open=home]").waitFor();
+      await page.locator(".chat-sess-menu [data-chat-rename]").waitFor();
     }, ".chat-main");
     await page.keyboard.press("Escape");
     await shot("chat-tools", "#/chat?session=" + replySession, ".chat-files summary", async () => {
-      await page.locator(".chat-sess-menu [data-chat-pick]").click();
-      await page.locator(".chat-sess-menu [data-ct-open=home]").click();
-      await page.locator(".ct-panel [data-ct-open=schedule]").click();
+      await page.locator("[data-chat-new]").first().click();
+      await page.locator(".ct-starters [data-ct-open=schedule]").click();
       await page.locator(".ct-panel [data-example]").click();
     }, ".chat-main");
     await page.locator("[data-ct-close]").click();

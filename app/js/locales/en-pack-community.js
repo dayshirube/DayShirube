@@ -154,5 +154,7 @@ Object.assign(UI_MESSAGES_EN, {
   "設定 {count}件#one": "{count} setting",
   "最初に開くタブ": "Opening tab",
   "読書の机の本の欄": "Books on the desk",
-  "読書の机の振り返り欄": "Reflection on the desk"
+  "読書の机の振り返り欄": "Reflection on the desk",
+  "返信を書く（個人情報は書かない）": "Write a reply (no personal details)",
+  "⌘/Ctrl + Enter で送信": "Send with ⌘/Ctrl + Enter"
 });

@@ -583,22 +583,27 @@ function chatApply(run, r) {
 // ================= チャットの画像添付（貼り付け・ドラッグ＆ドロップ・ボタン） =================
 // 長い辺が 1568px を超える画像は縮小（Claude が読む上限の目安）。PNG はできるだけ PNG のまま（文字がにじまないように）
 const CHAT_IMG_MAX = 5;
-const chatImageButton = (url, index) => `<button type="button" class="chat-img-zoom" data-img-zoom aria-label="${tr("添付画像 {0} を拡大", { 0: index + 1 })}" title="${tr("画像を拡大")}"><img src="${esc(url)}" alt=""></button>`;
-const chatImgsHtml = (i) => (CH.panes[i]?.imgs || []).map((x, k) => `<span class="chat-thumb">${chatImageButton(x.url, k)}${chatImageEditButton(k)}<button type="button" class="icon-btn sm" data-chat-img-del="${k}" title="${tr("外す")}">${I.x}</button></span>`).join("")
+const chatImageButton = (url, index, draft = false) => `<button type="button" class="chat-img-zoom" ${draft ? `data-chat-image-preview="${index}" aria-haspopup="dialog"` : "data-img-zoom"} aria-label="${tr("添付画像 {0} を拡大", { 0: index + 1 })}" title="${tr("画像を拡大")}"><img src="${esc(url)}" alt=""></button>`;
+const chatImgsHtml = (i) => (CH.panes[i]?.imgs || []).map((x, k) => `<span class="chat-thumb">${chatImageButton(x.url, k, true)}</span>`).join("")
   + attachChipsHtml(CH.panes[i]?.files, "data-chat-file-del");
 function chatPaintImgs(i) { const b = $(`.chat-imgs[data-pane="${i}"]`); if (b) b.innerHTML = chatImgsHtml(i); }
 document.addEventListener("click", (event) => {
-  const button = event.target.closest?.(".chat-imgs [data-chat-image-edit]");
+  const button = event.target.closest?.(".chat-imgs [data-chat-image-preview]");
   if (!button) return;
   const pane = CH.panes[+button.closest(".chat-imgs").dataset.pane];
-  const original = pane?.imgs[+button.dataset.chatImageEdit];
-  chatEditImage(button, original, (edited) => {
+  const original = pane?.imgs[+button.dataset.chatImagePreview];
+  if (!original) return;
+  const focusAt = (pi, i) => $(`.chat-imgs[data-pane="${pi}"] [data-chat-image-preview="${i}"]`) || chatTa(pi);
+  const getFocus = () => focusAt(CH.panes.indexOf(pane), pane.imgs.indexOf(original));
+  const change = (edited) => {
     const pi = CH.panes.indexOf(pane), i = pane.imgs.indexOf(original);
     if (pi < 0 || i < 0) return false;
-    pane.imgs[i] = edited;
+    if (edited) pane.imgs[i] = edited;
+    else pane.imgs.splice(i, 1);
     chatPaintImgs(pi);
-    return $(`.chat-imgs[data-pane="${pi}"] [data-chat-image-edit="${i}"]`);
-  });
+    return focusAt(pi, Math.min(i, pane.imgs.length - 1));
+  };
+  zoomImage(button.querySelector("img"), { attachment: original, getFocus, change });
 });
 function readAsDataURL(f) { return new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ng; r.readAsDataURL(f); }); }
 async function chatImgPrep(file) {
@@ -869,7 +874,7 @@ function chatMsgHtml(m, cwd, agent, index) {
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
-  if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map(chatImageButton).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
+  if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map((url, k) => chatImageButton(url, k)).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
   if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`;
   if (m.role === "approve") return chatApproveHtml(m);
@@ -1029,6 +1034,7 @@ function chatEmpty() {
     <b>${tr("何から始めますか？")}</b>
     <span>${tr("予定やタスクについて相談できます。候補を押すと、入力欄に入ります。")}</span>
     <div class="chat-sugg">${CHAT_SUGGESTIONS.map((prompt) => tr(prompt)).map((prompt) => `<button type="button" class="chip" data-chat-sugg="${esc(prompt)}">${esc(prompt)}</button>`).join("")}</div>
+    ${typeof chatTools !== "undefined" ? chatTools.starters() : ""}
     ${note ? `<span>${esc(tr(note))}</span>` : ""}
     ${typeof startHint === "function" ? startHint() : ""}
   </div>`;
@@ -1291,6 +1297,7 @@ function chatPaneHtml(i, compact = false) {
           <div class="chat-where-tools">
             ${workTask ? `<span class="chat-work-btns"><button type="button" class="icon-btn sm" data-chat-endwork ${busy ? "disabled" : ""} aria-label="${tr("作業を終える")}" data-tip="${tr("作業を終える")}|${tr("今日やったことをまとめて、タスクに記録する作業メモを出してもらう")}">${I.check}</button><button type="button" class="icon-btn sm" data-chat-unwork aria-label="${tr("この会話とタスクのひも付けを外す")}" data-tip="${tr("この会話とタスクのひも付けを外す")}">${I.unlink}</button></span>` : ""}
             ${typeof chatDocPickHtml === "function" ? chatDocPickHtml() : ""}
+            ${!compact && typeof chatTools !== "undefined" ? chatTools.outline(CH.panes[i]) : ""}
             ${chatSessMenu(CH.cur && chatSess(CH.cur))}
             <span class="chat-pane-btns" ${compact ? "hidden" : ""}>${n > 1 ? `<button class="icon-btn sm" data-chat-close aria-label="${tr("この窓を閉じる")}" data-tip="${tr("この窓を閉じる|返事の途中でも裏で続きます")}">${I.x}</button>` : ""}</span>${typeof chatPanelBtn === "function" && !compact && i === n - 1 ? chatPanelBtn() : ""}
           </div>

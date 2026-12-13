@@ -9,7 +9,7 @@ const chatCatchup = (() => {
     const snapshot = cache.get(p);
     const n = snapshot?.sid === p.cur ? snapshot.rows.length : 0;
     slot.hidden = !n;
-    if (n) slot.innerHTML = `<button class="btn sm" data-ct-open="changes">${I.refresh}${tr("前回から変わった{count}件", {count:n})}${I.right}</button>`;
+    if (n) slot.innerHTML = `<button class="ds-btn sm ghost" data-ct-open="changes">${I.refresh}${tr("前回から変わった{count}件", {count:n})}${I.right}</button>`;
   }
   async function read(p) {
     const sid = p.cur, msgs = p.msgs;
@@ -64,7 +64,7 @@ const chatCatchup = (() => {
     const rows = snap?.sid === p.cur ? snap.rows : [];
     body.innerHTML = rows.length ? rows.map(r => `<button type="button" class="ct-item" ${r.id ? "data-task" : "data-doc"}="${esc(r.id || r.path)}">
       ${r.id ? I.checks : I.file}<span>${esc(r.title)}${r.changes.map(x => `<small>${esc(x)}</small>`).join("")}</span></button>`).join("") :
-      `<p>${tr("前回開いたときと比べて、確認できた変更はありません。初回は比較の基準を保存します。")}</p>`;
+      DSUI.empty({ icon: I.refresh, title: tr("変更はありません") });
   }
   return {read,show,changes};
 })();

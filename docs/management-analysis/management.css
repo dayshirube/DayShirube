@@ -1,0 +1,155 @@
+:root {
+  --surface:#fff; --surface-2:#eef1f5; --ink-2:#526177; --ink-3:#697889;
+  --accent:#215ec2; --accent-soft:#e8f1ff; --critical:#b53821; --ring:#c9d1db;
+  --shadow-sm:0 1px 3px #17223820; --shadow-lg:0 12px 60px #17223828;
+  --r:16px; --r-sm:10px; --fs:1; --ease:ease;
+  --page:#f4f6f9; --line:#dfe4eb; --ink:#182539; --paper:var(--surface);
+  --sub:var(--ink-2); --blue:var(--accent); --soft:var(--accent-soft);
+}
+:root.night {
+  --page:#151a23; --surface:#202734; --surface-2:#2b3545; --ink:#f2f5fb; --ink-2:#bcc9da;
+  --line:#384458; --green:#67d9b1; --rust:#ffab89; --accent:#94bdff;
+  --accent-soft:#263d5c; --critical:#ff997e;
+}
+body {padding:0 0 40px; background:var(--page)}
+body, header nav a {font-size:calc(14px * var(--fs))}
+header .brand svg {display:block; background:#215ec2}
+header nav {display:flex; background:none; padding:0; gap:6px}
+header nav a {padding:10px 16px; white-space:nowrap; border-radius:10px; justify-content:center}
+header nav a[aria-current] {box-shadow:none; background:var(--soft)}
+#external:not([hidden]) {display:flex; gap:24px; border-bottom:1px solid var(--line); margin-top:14px}
+#external a {text-decoration:none; color:var(--sub); padding:10px 4px; font-weight:600}
+#external a[aria-current] {color:var(--blue); box-shadow:inset 0 -3px var(--blue)}
+.mg-row,.mg-kpis button>span,.mg-link,.mg-primary,.mg-key,.mg-decision h2,.mg-event,.mg-readout {
+  display:flex; align-items:center; gap:8px;
+}
+.mg-row,.mg-kpis button>span {justify-content:space-between; flex-wrap:wrap}
+.mg-row.title {margin:24px 0 18px}
+.mg-row.title h1 {margin-top:3px; font-size:calc(25px * var(--fs))}
+.mg-link,.mg-primary {color:var(--blue); font-size:calc(13px * var(--fs)); text-decoration:none; font-weight:650; gap:4px}
+.mg-link svg {width:15px}
+.mg-primary {padding:10px 14px; background:#205ec0; color:white; border-radius:10px; gap:12px}
+.mg-primary:hover {background:#114a9f}
+.mg-link:hover {text-decoration:underline}
+.mg-kpis {display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px}
+.mg-kpis button {padding:16px 21px; color:var(--sub); font-weight:600}
+.mg-kpis button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue); border-color:var(--blue); background:linear-gradient(100deg,var(--soft),var(--paper))}
+.mg-kpis button[aria-pressed=true]>span,.mg-kpis button:hover>span {color:var(--blue)}
+.mg-kpis strong,.mg-estimate strong,.mg-big {display:block; font-size:calc(26px * var(--fs)); letter-spacing:-.02em; margin:4px 0; line-height:1.4; overflow-wrap:anywhere}
+.mg-kpis strong {color:var(--ink)}
+.mg-kpis b {margin-left:4px}
+.shortfall {color:var(--rust)}
+.mg-grid {display:grid; grid-template-columns:minmax(0,1.5fr) minmax(360px,1fr); gap:16px}
+.mg-grid .card {padding:20px 24px; min-width:0}
+.mg-grid h2 {font-size:calc(17px * var(--fs))}
+.mg-grid h3 {margin-top:16px; font-size:calc(15px * var(--fs))}
+.mg-grid p {color:var(--sub); margin-top:6px; line-height:1.75; overflow-wrap:anywhere}
+.mg-note {color:var(--sub); font-size:calc(12px * var(--fs)); margin-top:14px}
+.mg-key {color:var(--sub); font-size:calc(12px * var(--fs))}
+.mg-key i {width:22px; border-top:3px solid var(--blue)}
+.mg-key i+i {border-top:2px dashed var(--sub); margin-left:10px}
+.mg-plot {height:158px; margin:28px 17px 44px 47px; position:relative}
+.mg-plot div {position:absolute; width:100%; border-top:1px dashed var(--line)}
+.mg-plot div span {position:absolute; white-space:nowrap; right:calc(100% + 9px); top:0; transform:translateY(-50%); color:var(--sub); font-size:calc(12px * var(--fs))}
+.mg-plot svg {position:absolute; inset:0; width:100%; height:100%; color:var(--blue); overflow:visible}
+.mg-plot button {position:absolute; height:calc(100% + 35px); width:min(19%,54px); transform:translateX(-50%); color:var(--sub); font-size:calc(12px * var(--fs))}
+.mg-plot button:before {content:""; position:absolute; top:calc(var(--y) * 158 / 193); left:50%; transform:translate(-50%,-50%); width:7px; height:7px; border-radius:50%; background:var(--paper); border:2px solid var(--blue)}
+.mg-plot button span {position:absolute; bottom:2px; left:50%; transform:translateX(-50%); white-space:nowrap}
+.mg-plot button:is(:hover,[aria-pressed=true]) {color:var(--blue); font-weight:bold}
+.mg-plot button:is(:hover,[aria-pressed=true]):before {background:var(--blue); box-shadow:0 0 0 5px var(--soft)}
+.mg-readout {font-size:calc(13px * var(--fs)); gap:6px 14px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap}
+.mg-readout strong {margin-left:auto}
+.mg-decision {display:flex; flex-direction:column}
+.mg-decision h2 svg {color:var(--blue); width:21px; height:21px}
+.mg-decision h3 {font-size:calc(19px * var(--fs)); line-height:1.55}
+.mg-estimate {border-radius:12px; padding:14px 16px; background:var(--surface-2); margin:16px 0}
+.mg-decision .mg-row:last-child {margin-top:auto}
+.mg-event {width:100%; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); gap:16px}
+.mg-event .company {min-width:130px}
+.mg-event .company svg {width:22px; height:22px}
+.mg-event>svg {margin-left:auto; color:var(--sub)}
+.mg-event:hover {color:var(--blue)}
+.mg-status {margin-top:14px; background:var(--surface-2); padding:8px 12px; border-radius:9px; font-size:calc(13px * var(--fs))}
+#mgPlans {margin:0 0 18px}
+#mgPlans button {padding:9px 16px}
+#execution .card+.card {margin-top:16px}
+#execution .mg-primary {margin:16px 0}
+.mg-step {padding:18px 0; margin-top:14px; border-top:1px solid var(--line)}
+.mg-step+.mg-step {margin-top:0}
+.mg-step .mg-memo {white-space:pre-wrap; border-left:3px solid var(--blue); padding-left:10px; margin-top:12px}
+.mg-big {margin-top:12px}
+@media(max-width:1030px) {
+  header nav a {padding:9px 10px; font-size:calc(13px * var(--fs))}
+  .mg-grid .card {padding:16px}
+  .mg-grid {grid-template-columns:minmax(0,1.3fr) minmax(330px,1fr)}
+  .mg-kpis button {padding:14px}
+}
+@media(max-width:860px) {
+  .mg-grid {grid-template-columns:1fr}
+  header nav svg {display:none}
+  header nav a {padding:8px 6px}
+  .mg-kpis {gap:10px}
+  .mg-kpis strong {font-size:calc(22px * var(--fs))}
+}
+@media(max-width:760px) {
+  header .wrap {align-items:stretch; flex-direction:column; padding:12px 0 9px}
+  header nav {width:100%; gap:1px; justify-content:space-between}
+  header nav a {flex:1; padding:9px 0; font-size:clamp(10px,3.2vw,13px)}
+  header .brand {justify-content:start}
+  .mock {margin-left:auto}
+  #external:not([hidden]) {gap:6px; justify-content:space-between; font-size:calc(12px * var(--fs))}
+  .mg-kpis {grid-template-columns:repeat(2,1fr)}
+  .mg-kpis button {padding:12px}
+  .mg-kpis small {font-size:calc(12px * var(--fs))}
+  .mg-row.title h1 {font-size:calc(21px * var(--fs))}
+  .mg-row.title {margin:17px 0 14px}
+  .mg-row.title .btn {padding:8px; font-size:calc(12px * var(--fs))}
+  .mg-event {display:grid; grid-template-columns:auto 1fr auto; gap:4px 10px}
+  .mg-event>span:last-of-type {grid-column:1/3; grid-row:2}
+  .mg-event>svg {grid-area:1/3/3/4}
+  #mgPlans {display:grid; grid-template-columns:1fr 1fr}
+  #mgPlans button {justify-content:center; padding:8px 3px}
+  .mg-readout {display:grid; grid-template-columns:auto auto; justify-content:space-between; font-size:calc(12px * var(--fs))}
+  .mg-readout strong {margin-left:0}
+  .mg-plot {margin-left:40px}
+  .mg-grid .card {padding:14px}
+  .mg-grid h2 {font-size:calc(16px * var(--fs))}
+  .mg-primary {padding:10px}
+}
+/* Keep the original research charts and their inline SVG palettes in a single color space. */
+.night :is(main:not(#overview,#execution,#finance),dialog) {
+  --ink:#18202b; --sub:#54606e; --line:#d9dfe7; --page:#edf1f6; --paper:#fff;
+  --blue:#2463bb; --soft:#edf4ff; --green:#087659; --rust:#af4527;
+  --surface:#fff; --surface-2:#edf2f8; --ink-2:#526177; --accent:#215ec2;
+  color:var(--ink); filter:invert(.9) hue-rotate(180deg);
+}
+.night dialog::backdrop {background:#05091494}
+
+#ownBusiness[hidden], header[hidden] {display:none}
+#business .biz-actions {margin-bottom:16px}
+#business .card {padding:18px 20px; overflow-wrap:anywhere}
+#business h2 {font-size:calc(16px * var(--fs)); margin-bottom:6px}
+#business .biz-summary {background:linear-gradient(110deg,var(--soft),var(--paper)); margin-bottom:16px}
+#business .biz-note {white-space:pre-wrap; border-top:1px solid var(--line); padding-top:10px; margin-top:10px}
+#business .mg-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}
+#business .mg-kpis strong {display:block; font-size:calc(22px * var(--fs)); margin:4px 0}
+#business :is(small,span,.biz-history p) {color:var(--sub); font-size:calc(13px * var(--fs))}
+#business .biz-history button {width:100%; display:grid; align-items:center; gap:12px; grid-template-columns:repeat(5,minmax(0,1fr)) auto; border-top:1px solid var(--line); padding:12px 6px}
+#business .biz-history button:hover {background:var(--soft)}
+#business .biz-history span b {display:block; color:var(--ink)}
+#business .biz-history [aria-pressed=true]>b {color:var(--blue)}
+@media(max-width:850px) {
+  #business .mg-kpis {gap:10px; grid-template-columns:repeat(2,minmax(0,1fr))}
+  #business .card {padding:14px}
+  #business .biz-history button {grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px}
+  #business .biz-history button svg {grid-area:1 / 2; justify-self:end}
+}
+#bizCloud {margin-bottom:16px}
+#bizCloud h2 {margin:0}
+#bizCloud .biz-costs {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:12px}
+#bizCloud .biz-costs>div {border-left:2px solid var(--line); padding-left:12px}
+#bizCloud .biz-costs>div:first-child {border-color:var(--blue); color:var(--blue)}
+#bizCloud strong {display:block; font-size:calc(19px * var(--fs))}
+#bizCloud details {margin-top:10px}
+#bizCloud summary {color:var(--blue); cursor:pointer}
+@media(max-width:850px) {#bizCloud .biz-costs {grid-template-columns:repeat(2,minmax(0,1fr))}}

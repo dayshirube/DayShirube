@@ -1,0 +1,13 @@
+id: management-analysis
+name: 経営分析
+description: 自分の事業の売上や費用を月別に記録し、損益・経営安全率・現金の増減を確認します。連携拡張があればCloudの利用料も月別に表示します。
+version: "0.5.0"
+icon: "M3 3v18h18M7 17v-3m5 3v-6m5 6V9M6 10l5-5 4 1 5-4"
+screens:
+  - {route: management-analysis, title: 経営分析, file: index.html, group: work}
+permissions: []
+sharing: personal
+talk:
+  - {say: "経営分析で今月の損益とCloud費用を確認して", then: "月別実績の収支を確認し、連携中はCloudの利用料と各集計日をチャットで別にお知らせします。"}
+  - {say: "経営分析でデモ施策の1か月目の累計利益を36万円で記録して", then: "計画との差額を確認し、承認後に実行・検証の1か月目に反映します。"}
+  - {say: "経営分析で体験期間の延長を続ける条件を整理して", then: "実行・検証の記録と継続条件を照らし合わせ、不足する情報をチャットにまとめます。"}

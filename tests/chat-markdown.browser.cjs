@@ -45,6 +45,12 @@ async function checkFormat(root) {
         await page.route('**/api/data', route => route.fulfill({ json: { data } }));
       }
       const original = markdown.replace(/^/gm, '> ');
+      const checklist = [
+        '作業の進み具合です。', '',
+        '- [x] 書き出しの仕組みを確認', '- [ ] PC とスマホで資料の見本を確認する', '- [ ] 最後にページの並びを確認', '',
+        '補足', '', '- 普通の項目', '- [ ] チェック項目', '',
+        '3. [x] 順番のある項目', '', '4. [ ] 次の項目',
+      ].join('\n');
       const payload = '    indented code\n\n' + markdown + '\n\n```choices\n続ける？\n- はい\n- いいえ\n```\n';
       const completed = { done: true, events: [], next: 0, session: 'markdown-fixture' };
       await page.route(url => url.pathname === '/api/chat/stream', route => route.fulfill({
@@ -63,6 +69,7 @@ async function checkFormat(root) {
         if (url.searchParams.has('session')) return route.fulfill({ json: { history: [
           { role: 'user', text: '依頼文を見せて' },
           { role: 'assistant', text: original },
+          { role: 'assistant', text: checklist },
           ...sent.map(text => ({ role: 'user', text })),
         ] } });
         return route.fulfill({ json: {
@@ -73,6 +80,20 @@ async function checkFormat(root) {
       await page.goto(origin + (mobile ? '/m.html' : '/#/chat'));
       const input = page.locator(mobile ? '#m-chat-in' : 'textarea.chat-input').first();
       await input.waitFor();
+      const list = page.locator('ul.chat-checklist');
+      await list.waitFor();
+      const boxes = list.locator('input');
+      assert.equal(await boxes.count(), 3);
+      assert.equal(await boxes.first().isChecked(), true);
+      assert.equal(await boxes.last().isChecked(), false);
+      assert.equal(await boxes.last().isDisabled(), true);
+      const markerType = el => getComputedStyle(el.closest('li')).listStyleType;
+      assert.deepEqual(await list.getByRole('listitem').evaluateAll(items => items.map(el => getComputedStyle(el).listStyleType)), ['none', 'none', 'none']);
+      assert.equal(await page.getByText('普通の項目', { exact: true }).evaluate(markerType), 'disc');
+      assert.equal(await page.getByText('チェック項目', { exact: true }).evaluate(markerType), 'none');
+      const ordered = page.locator('ol[start="3"]');
+      assert.equal(await ordered.locator('.chat-check-box').count(), 2);
+      assert.equal(await ordered.locator('li').first().evaluate(markerType), 'decimal');
       if (!mobile) {
         const quote = page.locator('.chat-quote');
         await quote.hover();

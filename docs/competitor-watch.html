@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
-<title>競合ウォッチ ｜ 画面モック</title>
+<title>経営分析パック ｜ 画面モック</title>
 <link rel="stylesheet" href="../app/ui-parts.css">
 <style>
 :root {
@@ -704,9 +704,9 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 /* Sensitivity of each strategy to the same changes in assumptions. */
 .case-tools {padding:15px 20px; flex-wrap:wrap}
 .case-tools small {display:block; margin-top:3px}
-#caseMetric {gap:3px; background:var(--quiet); padding:3px; border-radius:9px}
-#caseMetric button {padding:6px 16px; font-size:13px; border-radius:7px; color:var(--sub); font-weight:600}
-#caseMetric [aria-pressed=true] {background:white; color:var(--blue); box-shadow:0 1px 4px #22365224}
+.metric-switch {gap:3px; background:var(--quiet); padding:3px; border-radius:9px}
+.metric-switch :is(button,a) {padding:6px 16px; font-size:13px; border-radius:7px; color:var(--sub); font-weight:600; text-decoration:none}
+.metric-switch :is([aria-pressed=true],[aria-current]) {background:white; color:var(--blue); box-shadow:0 1px 4px #22365224}
 .case-row {display:grid; grid-template-columns:22% repeat(3,minmax(0,1fr)) 22%; border-top:1px solid var(--line)}
 .case-row > * {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:13px 8px; text-align:center; overflow-wrap:anywhere}
 .case-row > :first-child {flex-direction:row; justify-content:flex-start; padding-left:20px; text-align:left; gap:11px; font-weight:650}
@@ -736,7 +736,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 .weight-check {text-align:right}
 .weight-check button {margin-left:auto}
 .weight-fields {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px 16px}
-.weight-fields label {display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:13px; font-weight:600}
+.weight-fields label {display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:13px; font-weight:600; white-space:nowrap}
 .weight-fields label > span {display:flex; align-items:center; gap:3px; font-weight:500; color:var(--sub); min-width:0; padding:6px 9px; border-radius:8px; border:1px solid #cfd7e2}
 .weight-fields input {font:inherit; font-weight:650; font-size:16px; border:0; padding:0; width:64px; min-width:0; text-align:right; color:var(--ink); outline:none}
 .weight-fields label > span:focus-within {outline:2px solid var(--blue)}
@@ -794,29 +794,261 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 }
 @media(max-width:510px) {
   .impact-modes a {font-size:12px; padding:9px 0}
-  .impact-modes a span {display:none}
+}
+/* All ranges share a zero at the current operating profit. */
+.risk-line {display:grid; grid-template-columns:23% minmax(0,1fr) 27%; width:100%; align-items:center; gap:4%; padding:18px 24px; border-top:1px solid var(--line)}
+.risk-line > * {min-width:0; overflow-wrap:anywhere}
+.risk-head {background:var(--quiet); color:#505c6a; font-size:13px; font-weight:600; padding-block:11px}
+.risk-axis {display:flex; justify-content:space-between; color:var(--sub); font-size:12px; font-weight:450; margin-top:4px}
+.risk-axis > :last-child {text-align:right}
+.risk-axis > * {flex:1}
+.risk-axis > :nth-child(2) {text-align:center}
+button.risk-line:hover {background:#f7faff}
+.risk-label {display:flex; gap:11px; align-items:center; font-weight:600}
+.risk-label .mark {width:34px; height:34px; border-radius:10px}
+.risk-label .mark svg {width:19px; height:19px}
+.risk-label .opening {color:var(--tone); background:var(--tint)}
+.risk-label b {display:block; font-size:clamp(16px,1.5vw,20px); margin-top:2px}
+.range-legend {display:inline-flex; gap:7px; align-items:center}
+.range-legend:before,.risk-diamond {content:""; background:#2357b8; border:2px solid white; width:13px; height:13px; transform:rotate(45deg); border-radius:3px; box-shadow:0 0 0 1px #2357b822}
+.range-legend:before {width:9px; height:9px; border:none; margin:1px 3px}
+.risk-range {display:block; position:relative; padding-top:28px; padding-bottom:7px}
+.risk-range b {position:absolute; top:0; left:clamp(90px,var(--mean),100% - 90px); transform:translateX(-50%); font-size:14px; color:#215aa5; width:max-content; max-width:100%; text-align:center}
+.risk-track,.risk-chance {display:block; position:relative; border-radius:6px; height:10px; background:#e9edf1}
+.risk-track:before {content:""; position:absolute; top:-5px; bottom:-5px; left:50%; border-left:1px solid #788699; z-index:1}
+.risk-track i {position:absolute; top:0; bottom:0}
+.risk-track .below {right:50%; background:#e59a79; border-radius:6px}
+.risk-track .above {left:50%; background:#54b398; border-radius:6px}
+.risk-diamond {position:absolute; left:var(--mean); top:50%; transform:translate(-50%,-50%) rotate(45deg); z-index:2}
+.risk-chance {height:8px}
+.risk-chance i {display:block; height:100%; border-radius:inherit; background:#ce6237}
+.risk-info {display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:6px}
+.risk-info b {font-size:17px}
+.risk-info small {font-size:12px}
+.risk-mobile {display:none}
+#riskExplanation {padding:13px 21px; background:var(--quiet); font-size:12px; color:var(--sub); border-top:1px solid var(--line)}
+#riskChart > p {padding:28px 20px; color:var(--rust); text-align:center}
+.risk-proof {padding:12px 0; border-bottom:1px solid var(--line)}
+.risk-proof .flex {flex-wrap:wrap}
+.risk-proof small {display:block; margin-top:4px}
+#riskTools {flex-wrap:wrap; gap:14px}
+#riskPanel small[hidden] {display:none}
+#riskTools a {display:flex; gap:5px; align-items:center}
+#riskTools svg {width:16px; height:16px}
+.scatter-layout {display:grid; grid-template-columns:minmax(0,1fr) minmax(325px,32%); border-top:1px solid var(--line)}
+.scatter-figure {min-width:0; padding:17px 32px 16px 22px; font-size:12px; font-weight:550; color:#475569}
+.scatter-plot {position:relative; height:310px; margin:19px 0 33px 59px; background:linear-gradient(to bottom,#f1faf6 var(--zero),#fff8f4 var(--zero))}
+.scatter-x,.scatter-y {position:absolute; font-size:11px; font-weight:500; color:var(--sub); line-height:1}
+.scatter-x {top:0; height:100%; border-left:1px dashed #d8e1e3}
+.scatter-y {left:0; width:100%; border-top:1px solid #dbe4e5}
+.scatter-y.zero {border-color:#7c8a9b; color:var(--ink); font-weight:700}
+.scatter-x span,.scatter-y span {position:absolute; white-space:nowrap}
+.scatter-x span {top:calc(100% + 10px); transform:translateX(-50%)}
+.scatter-y span {right:calc(100% + 12px); transform:translateY(-50%)}
+.scatter-x-title {margin-left:59px; text-align:center}
+.scatter-item {--dot:#275fc2}
+.scatter-item[data-risk-plan="1"] {--dot:#804bb4}
+.scatter-item[data-risk-plan="2"] {--dot:#007964}
+.scatter-item[data-risk-plan="3"] {--dot:#b8531b}
+.scatter-plot .scatter-item {position:absolute; inset:0; pointer-events:none}
+.scatter-item .leader {position:absolute; inset:0; width:100%; height:100%; stroke:var(--dot); stroke-width:1.4; opacity:.8; overflow:visible}
+.scatter-dot,.scatter-tag {position:absolute; pointer-events:auto; transform:translateY(-50%); z-index:1}
+.scatter-dot {height:16px; width:16px; border-radius:50%; border:2px solid white; background:var(--dot); box-shadow:0 0 0 2px color-mix(in srgb,var(--dot) 20%,transparent); transform:translate(-50%,-50%)}
+.scatter-tag {display:flex; align-items:center; gap:6px; background:white; box-shadow:0 1px 5px #1b253014; border:1px solid #dbe3e9; border-radius:8px; padding:4px 8px 4px 5px; color:var(--ink); font-weight:620; font-size:12px; white-space:nowrap; z-index:2}
+.scatter-num {display:grid; place-items:center; background:var(--dot); color:white; width:21px; height:21px; font-size:12px; font-weight:700; border-radius:6px; flex:none}
+.scatter-key {padding:12px 15px; display:grid; grid-template-rows:repeat(4,1fr); gap:7px; border-left:1px solid var(--line); background:var(--quiet)}
+.scatter-key button {display:grid; grid-template-columns:auto 1fr auto; gap:3px 9px; align-items:center; align-content:center; padding:10px 13px; background:white; border-radius:10px; border:1px solid var(--line); font-size:13px; font-weight:650}
+.scatter-key small {grid-column:2/-1; font-size:12px; overflow-wrap:anywhere}
+.scatter-key strong {font-size:15px; overflow-wrap:anywhere}
+.scatter-item.active .scatter-dot {z-index:3; box-shadow:0 0 0 5px color-mix(in srgb,var(--dot) 22%,transparent)}
+.scatter-item.active .scatter-tag,.scatter-key .active {border-color:var(--dot)}
+.scatter-tag:focus-visible {outline:2px solid var(--blue); outline-offset:2px}
+@media(max-width:910px) {
+  .scatter-layout {grid-template-columns:minmax(0,1fr)}
+  .scatter-key {grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; border-top:1px solid var(--line); border-left:0}
+}
+@media(max-width:625px) {
+  #riskTools {gap:6px; justify-content:space-between; width:100%}
+  #riskTools :is(button,a) {font-size:12px; padding:7px 8px}
+  #riskTools svg {display:none}
+  .scatter-key {grid-template-columns:1fr; padding:10px}
+  .scatter-figure {padding:14px 24px 12px 12px}
+  .scatter-plot {height:260px; margin-left:48px}
+  .scatter-x-title {margin-left:48px}
+  .scatter-y span {right:calc(100% + 9px)}
+  .scatter-x,.scatter-y {font-size:10px}
+  .scatter-tag {padding:3px}
+  .scatter-tag .scatter-num {width:24px; height:24px}
+  .scatter-tag .scatter-name {display:none}
+}
+@media(max-width:370px) {
+  #riskTools :is(button,a) {padding-inline:5px; font-size:11px}
+}
+@media(min-width:801px) and (max-width:1120px) {
+  .impact-modes a {padding:8px 10px}
+  #reference > span {display:block}
+  .risk-line {grid-template-columns:24% minmax(0,1fr) 27%; gap:3%; padding-inline:16px}
+  .risk-label {font-size:13px; gap:6px}
+  .risk-label .mark {width:27px; height:27px}
+}
+@media(max-width:800px) {
+  .risk-line {grid-template-columns:minmax(0,1fr); gap:12px; padding:15px 18px}
+  .risk-head {display:none}
+  .risk-label {font-size:13px; gap:7px}
+  .risk-label > :last-child {display:flex; flex:1; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px}
+  .risk-label .mark {width:26px; height:26px}
+  .risk-label b {margin:0; font-size:15px}
+  .risk-mobile {display:inline}
+  .risk-range b,.risk-info b {font-size:13px}
+  .risk-info small {font-size:11px}
+  .risk-range .risk-axis {display:flex; margin-top:6px; font-size:11px}
+  .risk-range {padding-bottom:0}
+  #riskExplanation {padding:12px 15px}
+}
+@media(max-width:625px) {
+  .impact-modes a svg {display:none}
+}
+@media(max-width:365px) {
+  .impact-modes a {font-size:11px}
+  .risk-line {padding-inline:12px}
+  .risk-label .mark {display:none}
+}
+/* Monte Carlo comparison */
+#riskMetric[hidden],#trialControls[hidden] {display:none}
+#trialControls {display:flex; padding:12px 20px; gap:12px; flex-wrap:wrap; align-items:center; border-top:1px solid var(--line); background:#fafbfc}
+#trialControls .metric-switch {background:#edf0f4}
+#trialControls .btn {margin-left:auto; padding:7px 12px}
+#trialControls small {font-size:12px}
+.trial-layout {display:grid; grid-template-columns:minmax(0,1fr) minmax(370px,36%); border-top:1px solid var(--line)}
+.trial-figure {padding:20px 24px; min-width:0}
+.trial-figure .flex {flex-wrap:wrap}
+.trial-figure h3 {font-size:15px; margin:0}
+.trial-figure small {font-size:12px}
+.trial-colors {display:flex; gap:12px}
+.trial-colors span:before {content:""; display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; background:var(--bar)}
+.trial-positive {--bar:#19886f}
+.trial-negative {--bar:#d37148}
+.trial-plot {position:relative; height:154px; margin:27px 0 34px 48px; border-bottom:1px solid #b8c3ce}
+.trial-grid {height:1px; position:absolute; width:100%; background:#e5e9ee; pointer-events:none}
+.trial-grid span {position:absolute; right:calc(100% + 8px); transform:translateY(-50%); font-size:11px; color:var(--sub)}
+.trial-bars {display:flex; justify-content:center; position:absolute; inset:0}
+.trial-bars button {display:flex; justify-content:center; align-items:end; flex:1; max-width:100%; height:100%}
+.trial-bars button:disabled {cursor:default}
+.trial-bars button:not(:disabled):is(:hover,:focus-visible) {background:#276dc015}
+.trial-bars i {width:87%; max-width:45px; background:var(--bar); border-radius:3px 3px 0 0; min-height:1px}
+.trial-bars button:is(:hover,:focus-visible) i {filter:brightness(.83)}
+.trial-labels {position:absolute; top:calc(100% + 5px); width:100%; display:flex; justify-content:space-between; font-size:11px; color:var(--sub); gap:4px; overflow-wrap:anywhere}
+.trial-labels .zero {position:absolute; transform:translateX(-50%); color:var(--ink)}
+.trial-labels :only-child {margin:auto}
+.trial-labels span:last-child {text-align:right}
+#trialReadout {font-size:12px; background:var(--quiet); border-radius:7px; padding:7px; text-align:center; color:#48566b}
+.trial-quantiles {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:16px; text-align:center}
+.trial-quantiles span+span {border-left:1px solid var(--line)}
+.trial-quantiles b {display:block; font-size:16px; overflow-wrap:anywhere}
+#trialPlans {padding:14px 16px; border-left:1px solid var(--line); background:var(--quiet); display:grid; gap:8px}
+#trialPlans button {padding:10px 14px; border:1px solid var(--line); background:white; border-radius:10px}
+#trialPlans button:hover {border-color:#95b2da}
+#trialPlans [aria-pressed=true] {background:#f1f6ff; border-color:#5488d2; box-shadow:inset 0 0 0 1px #5488d2}
+#trialPlans .flex {flex-wrap:wrap; font-size:13px; font-weight:650}
+#trialPlans strong {font-size:16px; overflow-wrap:anywhere}
+#trialPlans small {display:block; font-size:12px; margin-top:4px}
+@media(max-width:950px) {
+  .trial-layout {grid-template-columns:minmax(0,1fr)}
+  #trialPlans {grid-template-columns:repeat(2,minmax(0,1fr)); border-left:0; border-top:1px solid var(--line)}
+}
+@media(max-width:680px) {
+  #trialPlans {grid-template-columns:1fr; padding:10px}
+  #trialControls {padding:10px 12px; gap:8px}
+  #trialControls .metric-switch button,#trialControls .btn {font-size:12px; padding:7px 8px}
+  #trialControls small {order:3; width:100%}
+  .trial-figure {padding:15px 12px}
+  .trial-quantiles b {font-size:13px}
+  .trial-plot {margin-left:40px}
+  .trial-grid span,.trial-labels {font-size:10px}
+  .trial-figure small {font-size:11px}
+}
+/* Empirical cumulative profit distribution. */
+.cdf-layout {display:grid; grid-template-columns:minmax(0,1fr) minmax(350px,35%); border-top:1px solid var(--line)}
+.cdf-main {min-width:0; padding:18px 24px}
+.cdf-tools {flex-wrap:wrap; gap:8px 12px; font-size:13px}
+.cdf-tools label {font-weight:650}
+#cdfTarget {font:inherit; font-weight:650; font-size:16px; max-width:100%; width:144px; padding:6px 9px; color:var(--ink); border:1px solid #cfd7e2; border-radius:8px; text-align:right}
+#cdfTarget:invalid {border-color:var(--rust)}
+.cdf-tools .jump {padding:5px 0}
+#cdfStatus {display:block; font-size:12px; margin-top:6px}
+.cdf-plot {position:relative; height:240px; margin:25px 17px 33px 44px; background:#fbfcfd; cursor:crosshair; touch-action:pan-y}
+.cdf-plot svg {position:absolute; width:100%; height:100%; inset:0; overflow:visible; pointer-events:none; stroke-width:2.4; stroke:var(--curve)}
+.cdf-plot path {vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round}
+.cdf-series[data-series="0"] {--curve:#275fc2}
+.cdf-series[data-series="1"] {--curve:#804bb4}
+.cdf-series[data-series="2"] {--curve:#007964}
+.cdf-series[data-series="3"] {--curve:#b8531b}
+.cdf-series.dimmed {opacity:.2}
+.cdf-grid {position:absolute; font-size:11px; color:var(--sub)}
+.cdf-grid span {position:absolute; white-space:nowrap}
+.cdf-grid.y {width:100%; left:0; border-top:1px solid #dde3e8}
+.cdf-grid.y span {right:calc(100% + 9px); transform:translateY(-50%)}
+.cdf-grid.x {height:100%; top:0; border-left:1px dashed #dee4ea}
+.cdf-grid.x span {top:calc(100% + 8px); transform:translateX(-50%)}
+.cdf-cursor {position:absolute; height:100%; border-left:1.5px dashed #394860; pointer-events:none}
+.cdf-marker {position:absolute; width:12px; height:12px; border:2px solid white; box-shadow:0 0 0 1px var(--curve); background:var(--curve); border-radius:50%; transform:translate(-50%,50%); pointer-events:none}
+.cdf-caption {font-size:12px; color:var(--sub); text-align:center}
+.cdf-key {background:var(--quiet); padding:13px 15px; border-left:1px solid var(--line); display:grid; grid-template-rows:auto repeat(4,1fr); gap:7px}
+.cdf-entry {display:grid; grid-template-columns:minmax(0,1fr) 22% 22%; align-items:center; text-align:right; gap:4px; padding:4px 12px; font-size:12px; color:var(--sub)}
+.cdf-entry > :first-child {display:flex; align-items:center; text-align:left; gap:7px}
+button.cdf-entry {width:100%; border:1px solid var(--line); background:white; color:var(--ink); border-radius:10px; font-size:13px; font-weight:600; padding-block:10px; align-content:center}
+button.cdf-entry:hover,button.cdf-entry[aria-pressed=true] {border-color:var(--curve)}
+.cdf-entry i {display:inline-block; height:10px; width:10px; flex:none; background:var(--curve); border-radius:50%}
+.cdf-entry b {color:var(--curve); font-size:15px}
+.cdf-entry small {grid-column:1/-1; text-align:left; padding-left:17px; font-size:11px; overflow-wrap:anywhere}
+@media(max-width:930px) {
+  .cdf-layout {grid-template-columns:minmax(0,1fr)}
+  .cdf-key {border-left:none; border-top:1px solid var(--line)}
+}
+@media(max-width:680px) {
+  .cdf-main {padding:14px}
+  .cdf-plot {margin:21px 14px 30px 34px; height:202px}
+  .cdf-grid {font-size:10px}
+  .cdf-grid.x.minor span {display:none}
+  .cdf-key {padding:10px}
+  .cdf-entry,button.cdf-entry {font-size:12px; padding-inline:7px}
+  .cdf-entry b {font-size:13px}
+  .cdf-tools {gap:6px 10px}
+  #cdfTarget {width:120px}
+  #trialControls .metric-switch {flex:1 1 auto; justify-content:space-evenly}
+  #trialControls .metric-switch a {font-size:12px; padding:7px 8px}
 }
 </style>
-<header>
+<link rel="stylesheet" href="management-analysis/management.css">
+<link rel="stylesheet" href="management-analysis/finance.css">
+<link rel="stylesheet" href="management-analysis/breakeven.css">
+<header hidden>
   <div class="wrap flex between">
     <div class="brand flex">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 10a10 10 0 1 1-7.7-7.8M18 12a6 6 0 1 1-6-6M12 12l8-8"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="4" r="2" fill="white"/></svg>
-      競合ウォッチ<span class="tag mock">架空データ</span>
+      <span data-icon="trend"></span>経営分析<span class="tag mock">架空データ</span>
+      <a class="mg-link" href="#business" id="ownBusiness" hidden>自分の実績へ</a>
     </div>
-    <div class="flex">
-      <span class="muted stamp">最終確認　12月13日 09:00</span>
-      <nav aria-label="競合ウォッチの画面">
-        <a href="#comparison"><span data-icon="table"></span>比較表</a>
-        <a href="#timeline"><span data-icon="history"></span>時系列</a>
-        <a href="#strategy"><span data-icon="target"></span>戦略分析</a>
-        <a href="#market"><span data-icon="market"></span>市場マップ</a>
-        <a href="#swot"><span data-icon="swot"></span>経営戦略</a>
-        <a href="#impact"><span data-icon="impact"></span>収支試算</a>
-      </nav>
-    </div>
+    <nav aria-label="経営分析の画面">
+      <a href="#overview"><span data-icon="table"></span>経営概況</a>
+      <a href="#finance"><span data-icon="yen"></span>財務分析</a>
+      <a href="#comparison"><span data-icon="market"></span>市場・競合</a>
+      <a href="#swot"><span data-icon="target"></span>経営戦略</a>
+      <a href="#impact"><span data-icon="impact"></span>収支試算</a>
+      <a href="#execution"><span data-icon="check"></span>実行・検証</a>
+    </nav>
   </div>
 </header>
-<main class="wrap" id="comparison">
+<main class="wrap" id="business" hidden></main>
+<main class="wrap" id="overview" hidden></main>
+<main class="wrap" id="finance" hidden></main>
+<main class="wrap" id="execution" hidden></main>
+<div class="wrap" id="external" hidden>
+  <a href="#comparison">競合比較</a>
+  <a href="#timeline">時系列</a>
+  <a href="#strategy">競合戦略</a>
+  <a href="#market">市場マップ</a>
+</div>
+<main class="wrap" id="comparison" hidden>
   <div class="title flex between">
     <h1>業務管理ツールの比較</h1>
     <button class="btn" data-open="sources"><span data-icon="book"></span>出典を確認</button>
@@ -939,6 +1171,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
       <a href="#impact"><span data-icon="impact"></span>個別試算</a>
       <a href="#impact-compare" id="compareLink"><span data-icon="table"></span>4案を比較</a>
       <a href="#impact-scenarios" id="scenarioLink"><span data-icon="trend"></span>3シナリオ</a>
+      <a href="#impact-risk" id="riskLink"><span data-icon="market"></span>リスク比較</a>
     </div>
     <span id="reference" hidden></span>
   </div>
@@ -966,10 +1199,43 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
         <button class="jump flex" id="resetWeights"><span data-icon="history"></span>確率をリセット</button>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="riskPanel" hidden>
+      <div class="flex between case-tools">
+        <div><h2 id="riskTitle"></h2>
+          <small id="rangeHint"><span class="range-legend">期待利益の現状比</span>　横棒は利益の振れ幅です。行を押すと内訳が開きます。</small>
+          <small id="trialHint" hidden>4案に同じ抽選結果を適用します。戦略を選び、棒を押すと金額別の回数がわかります。</small>
+          <small id="scatterHint" hidden>左上ほどリスクが低く、期待利益が高い案です。点や番号を押すと内訳が開きます。</small></div>
+        <div id="riskTools" class="flex">
+          <div class="flex metric-switch" id="riskStyle" role="group" aria-label="グラフの種類">
+            <a href="#impact-risk"><span data-icon="impact"></span>横棒</a>
+            <a href="#impact-scatter"><span data-icon="market"></span>散布図</a>
+            <a href="#impact-monte-carlo"><span data-icon="trend"></span>モンテカルロ</a>
+          </div>
+          <div class="flex metric-switch" id="riskMetric" role="group" aria-label="損失リスクの基準">
+            <button data-risk="decline" aria-pressed="true">減益確率</button>
+            <button data-risk="deficit" aria-pressed="false">赤字確率</button>
+          </div>
+        </div>
+      </div>
+      <div id="trialControls" hidden>
+        <div class="flex metric-switch" id="trialStyle" role="group" aria-label="利益分布の表示">
+          <a href="#impact-monte-carlo">ヒストグラム</a>
+          <a href="#impact-cdf">累積確率</a>
+        </div>
+        <div class="flex metric-switch" id="trialMode" role="group" aria-label="抽選の頻度">
+          <button data-sampling="monthly" aria-pressed="true">毎月抽選</button>
+          <button data-sampling="fixed" aria-pressed="false">全期間固定</button>
+        </div>
+        <small id="trialMethod"></small>
+        <button class="btn" id="resample"><span data-icon="history"></span>再抽選</button>
+      </div>
+      <div id="riskChart"></div>
+      <p id="riskExplanation"></p>
+    </section>
+    <section class="card" id="scenarioPanel">
       <div class="flex between case-tools">
         <div><h2 id="caseTitle"></h2><small>棒の中央は0円。金額を押すと内訳が開きます。</small></div>
-        <div class="flex" id="caseMetric" role="group" aria-label="比較する金額">
+        <div class="flex metric-switch" id="caseMetric" role="group" aria-label="比較する金額">
           <button data-metric="profit" aria-pressed="true">利益差</button>
           <button data-metric="revenue" aria-pressed="false">売上差</button>
         </div>
@@ -977,7 +1243,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
       <div id="caseGrid"></div>
     </section>
     <section class="card takeaway" id="caseOutcome" aria-live="polite"></section>
-    <p class="note">期待利益は各シナリオで施策を実施した場合の累計利益に発生確率を掛けて合計した額です。標準は個別試算と同じ条件です。現状維持の条件と各案の月額は固定し、4案はそれぞれ単独で試算します。振れ幅と確率は仮定です。</p>
+    <p class="note" id="scenarioNote">期待利益は各シナリオの累計利益に発生確率を掛けて合計した額です。標準は個別試算と同じ条件です。現状維持の条件と各案の月額は固定し、4案は単独で試算します。振れ幅と確率は仮定です。</p>
   </div>
   <div id="allImpacts" hidden>
     <div class="card" id="compactResults"></div>
@@ -1011,6 +1277,10 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
       <section class="card accounting">
         <h2 class="flex between"><span id="periodLabel"></span><a class="jump flex" href="#swot">経営戦略へ <span data-icon="right"></span></a></h2>
         <div id="breakdown"></div>
+        <div class="mg-row" style="margin-top:14px">
+          <a class="mg-link" href="#cashflow">資金繰りを予測 <span data-icon="right"></span></a>
+          <a class="mg-link" href="#execution">この案の90日計画を見る <span data-icon="right"></span></a>
+        </div>
       </section>
     </div>
   </div>
@@ -1021,6 +1291,13 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
   <div id="body"></div>
 </dialog>
 <script src="../app/pack-ui.js"></script>
+<script src="competitor-simulation.js"></script>
+<script src="competitor-cdf.js"></script>
+<script src="management-analysis/cashflow.js"></script>
+<script src="management-analysis/breakeven.js"></script>
+<script src="management-analysis/finance.js"></script>
+<script src="management-analysis/business.js"></script>
+<script src="management-analysis/management.js"></script>
 <script>
 const icons = {
   impact:'M3 3v18h18M7 16v-4m6 4V8m6 8V4',
@@ -1249,7 +1526,7 @@ function chooseCompany(value) {
   drawFeed();
 }
 const picker = byId('companyFilter');
-const hasPicker = window.DSUI && Array.from(document.styleSheets).some(s=>s.href?.endsWith('ui-parts.css'));
+const hasPicker = window.DSUI && Array.from(document.styleSheets).some(s=>s.href?.match(/(?:ui-parts|pack-ui)\.css$/));
 if (hasPicker) {
   DSUI.pick(picker,{items:options, label:'表示する競合',onChange:chooseCompany});
 } else {
@@ -1640,7 +1917,8 @@ function selectProposal(index) {
   byId('recommendation').innerHTML = `<div><div class="flex">${factorCode(p.pair[0])} × ${factorCode(p.pair[1])}
     <small>提案 ${index+1} の狙い</small></div><h2>${p.premise}</h2><p>${p.rationale}</p></div>
     <div class="next-links"><button class="btn" data-open="roadmap">90日計画と判断基準 ${icon('right')}</button>
-      <a class="btn" href="#impact">売上・利益を試算 ${icon('impact')}</a></div>`;
+      <a class="btn" href="#impact">売上・利益を試算 ${icon('impact')}</a>
+      <a class="btn" href="#execution">実行計画を確認 ${icon('check')}</a></div>`;
 }
 byId('factors').innerHTML = Object.entries(quadrants).map(([letter,[label,scope,tone]])=>
   `<section class="card factor ${tone}"><h3 class="flex"><span class="initial">${letter}</span>${label}<small>${scope}要因</small></h3>
@@ -1678,17 +1956,7 @@ let impactRows = [];
 const money = n=>n.toLocaleString('ja-JP')+'円';
 const signed = n=>(n>0?'+':n<0?'−':'')+yen(Math.abs(n));
 const inkFor = n=>n>0?'gain':n<0?'loss':'';
-function project(params,period) {
-  let seats=params.users, billed=0;
-  return Array.from({length:period},(_,month)=>{
-    seats=seats*(1-params.churn/100)+params.joins;
-    billed+=seats;
-    const revenue=Math.round(billed*params.price);
-    const usage=Math.round(billed*params.unit);
-    const spending=params.initial+(month+1)*params.monthly;
-    return {seats,revenue,usage,spending,profit:revenue-usage-spending};
-  });
-}
+const {project}=WatchSimulation;
 function neededJoins(params,target,period) {
   const result = joins=>project({...params,joins},period).at(-1).profit;
   if (result(0)>=target) return 0;
@@ -1759,7 +2027,12 @@ function baseline() {
 }
 
 const isComparing = ()=>location.hash==='#impact-compare';
-const isScenarioView = ()=>location.hash==='#impact-scenarios';
+const isScatter = ()=>location.hash==='#impact-scatter';
+const isCumulative = ()=>location.hash==='#impact-cdf';
+const isMonteCarlo = ()=>location.hash==='#impact-monte-carlo' || isCumulative();
+const riskRoutes=['#impact-risk','#impact-scatter','#impact-monte-carlo','#impact-cdf'];
+const isRiskView = ()=>riskRoutes.includes(location.hash);
+const isScenarioView = ()=>location.hash==='#impact-scenarios' || isRiskView();
 function showReference(current) {
   const baselineLabel=`現状維持の${months}か月累計`;
   byId('reference').innerHTML=`<span>${baselineLabel}　</span>売上 <b>${yen(current.revenue)}</b>　利益 <b>${yen(current.profit)}</b>`;
@@ -1861,6 +2134,246 @@ function scenarioModel(model,direction,joins,churn,cost) {
     churnAfter:Math.min(100,Math.max(0,Math.round((model.churnAfter-direction*churn)*10)/10)),
     initial:adjustedCost(model.initial),monthly:adjustedCost(model.monthly)};
 }
+function measureRisk(cases,weights,deficit) {
+  const losses=cases.map(p=>Math.max(0,deficit?-p.b.profit:-p.change));
+  const active=cases.filter((_,j)=>weights[j]>0);
+  const probability=weights.reduce((sum,w,j)=>sum+(losses[j]>0?w:0),0)/10;
+  const worst=Math.max(...losses.map((loss,j)=>weights[j]?loss:0));
+  const changes=active.map(p=>p.change);
+  return {low:Math.min(...changes),high:Math.max(...changes),probability,worst,losses};
+}
+function scatterScale(deltas) {
+  const low=Math.min(0,...deltas),high=Math.max(0,...deltas);
+  const target=Math.max(1,(high-low)/5);
+  const unit=10**Math.floor(Math.log10(target));
+  const step=[1,2,2.5,5,10].map(n=>n*unit).find(n=>n>=target && Number.isInteger(n));
+  const min=Math.min(-1,Math.floor(low/step)),max=Math.max(1,Math.ceil(high/step));
+  const y=value=>100*(max-value/step)/(max-min);
+  const ticks=Array.from({length:max-min+1},(_,i)=>(min+i)*step);
+  return {ticks,y};
+}
+function scatterPlot(risks,expected,metric) {
+  const {ticks,y}=scatterScale(expected.map(e=>e.delta));
+  const unit=ticks.some(n=>Math.abs(n)>=1e8)?1e8:ticks.some(n=>Math.abs(n)>=10000)?10000:1;
+  const suffix=unit===1e8?'億円':unit===10000?'万円':'円';
+  const points=expected.map(({delta,profit},i)=>({
+    i,delta,profit,x:risks[i].probability,y:y(delta),label:modelValues[i].label
+  }));
+  // Spread only the labels. Dots remain at their exact probabilities and returns.
+  const sorted=[...points].sort((a,b)=>a.y-b.y);
+  const gap=14;
+  sorted.forEach((point,i)=>{
+    const floor=i?sorted[i-1].tag+gap:7;
+    const ceiling=93-(sorted.length-i-1)*gap;
+    point.tag=Math.min(ceiling,Math.max(floor,point.y));
+  });
+  const number=i=>`<span class="scatter-num">${i+1}</span>`;
+  return `<div class="scatter-layout">
+    <div class="scatter-figure" role="group" aria-label="リスクとリターンの散布図">
+      ↑ 期待利益の現状比（${suffix}）
+      <div class="scatter-plot" style="--zero:${y(0)}%">
+        ${[0,25,50,75,100].map(x=>`<span class="scatter-x" style="left:${x}%"><span>${x}%</span></span>`).join('')}
+        ${ticks.map(value=>`<span class="scatter-y ${value===0?'zero':''}" style="top:${y(value)}%">
+          <span>${value>0?'+':value<0?'−':''}${Math.abs(value)/unit}</span></span>`).join('')}
+        ${points.map(({i,x,y,tag,label,delta})=>{
+          const left=x>50;
+          const anchor=x+(left?-5:5);
+          return `<div class="scatter-item" data-risk-plan="${i}">
+            <svg class="leader" aria-hidden="true"><line x1="${x}%" y1="${y}%" x2="${anchor}%" y2="${tag}%"/></svg>
+            <span class="scatter-dot" style="left:${x}%;top:${y}%" aria-hidden="true"></span>
+            <button class="scatter-tag" style="${left?'right':'left'}:${left?100-anchor:anchor}%;top:${tag}%"
+              aria-haspopup="dialog" aria-label="${i+1} ${label}、${metric}確率 ${x}%、期待利益の現状比 ${signed(delta)}。内訳を開く">
+              ${number(i)}<span class="scatter-name">${label}</span>
+            </button>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="scatter-x-title">${metric}確率 →</div>
+    </div>
+    <div class="scatter-key">${points.map(({i,label,delta,profit,x})=>`
+      <button class="scatter-item" data-risk-plan="${i}" aria-haspopup="dialog">
+        ${number(i)}<span>${label}</span><strong class="${inkFor(delta)}">${signed(delta)}</strong>
+        <small>${metric}確率 ${x}%　期待利益 ${yen(profit)}</small>
+      </button>`).join('')}</div>
+  </div>`;
+}
+function highlightPoint(event) {
+  const item=event.target.closest('.scatter-item');
+  if (!item) return;
+  const active=event.type==='mouseover' || event.type==='focusin';
+  byId('riskChart').querySelectorAll('.scatter-item').forEach(el=>
+    el.classList.toggle('active',active && item.dataset.riskPlan===el.dataset.riskPlan));
+}
+for (const type of ['mouseover','mouseout','focusin','focusout']) byId('riskChart').addEventListener(type,highlightPoint);
+function drawRisk(results,weights,expected) {
+  const deficit=byId('riskMetric').querySelector('[aria-pressed=true]').dataset.risk==='deficit';
+  const metric=deficit?'赤字':'減益';
+  const threshold=deficit?'0円':'現状維持の利益';
+  const chart=byId('riskChart');
+  byId('riskTitle').textContent=`${months}か月の期待利益と損失リスク`;
+  const scatter=isScatter();
+  byId('rangeHint').hidden=scatter;
+  byId('scatterHint').hidden=!scatter;
+  byId('riskExplanation').textContent=`${metric}確率は、実施後の累計利益が${threshold}を下回る確率です。`+
+    (scatter?'縦軸の0は現状維持と同じ利益です。点が重なる場合も、番号から各案を選べます。':
+      `最大${metric}額と振れ幅は、発生確率が0%を超えるシナリオだけで計算します。`);
+  if (!weights) {
+    chart.innerHTML='<p>3つの発生確率を合計100%にするとグラフを表示します。</p>';
+    chart.onclick=null;
+    return '確率を修正すると、4案の期待利益と損失リスクを再計算します。';
+  }
+  const risks=results.map(cases=>measureRisk(cases,weights,deficit));
+  chart.innerHTML=scatter?scatterPlot(risks,expected,metric):riskBars(risks,expected,metric);
+  chart.onclick=event=>{
+    const row=event.target.closest('[data-risk-plan]');
+    if (row) showRiskDetail(Number(row.dataset.riskPlan),risks,results,weights,expected,metric,threshold);
+  };
+  const lowRisk=Math.min(...risks.map(r=>r.probability));
+  const names=modelValues.filter((_,i)=>risks[i].probability===lowRisk).map(m=>m.label);
+  return names.length===risks.length?`設定したシナリオでは、4案とも${metric}確率は${lowRisk}%です。`:
+    `設定したシナリオで${metric}確率が最も低いのは${names.join('・')}（${lowRisk}%）です。`;
+}
+function riskBars(risks,expected,metric) {
+  const max=Math.max(1,...risks.flatMap(r=>[Math.abs(r.low),Math.abs(r.high)]));
+  const step=10**Math.floor(Math.log10(max));
+  const limit=Math.ceil(max/step)*step;
+  const pct=n=>50*n/limit;
+  const end=limit>=10000?(limit/10000).toLocaleString('ja-JP')+'万円':money(limit);
+  const axis=`<span>−${end}</span><span>現状維持</span><span>+${end}</span>`;
+  return `<div class="risk-line risk-head">
+    <span>戦略 ／ 期待利益</span>
+    <span>利益の振れ幅（現状比）<span class="risk-axis">${axis}</span></span>
+    <span>${metric}確率と最大${metric}額<span class="risk-axis"><span>0%</span><span>50%</span><span>100%</span></span></span>
+  </div>`+risks.map(({low,high,probability,worst},i)=>{
+    const {profit,delta}=expected[i];
+    const [symbol,tone]=strategyMarks[i];
+    const label=modelValues[i].label;
+    return `<button class="risk-line" data-risk-plan="${i}" aria-haspopup="dialog"
+      aria-label="${label}、期待利益 ${yen(profit)}、現状比 ${signed(delta)}、範囲 ${signed(low)}から${signed(high)}、${metric}確率 ${probability}%、最大${metric}額 ${yen(worst)}。内訳を開く">
+      <span class="risk-label"><span class="mark ${tone}">${icon(symbol)}</span><span>${label}<b>${yen(profit)}</b></span></span>
+      <span class="risk-range" style="--mean:${50+pct(delta)}%" title="現状比 ${signed(low)} 〜 ${signed(high)}">
+        <b>${signed(delta)}</b>
+        <span class="risk-track">
+          <i class="below" style="right:${50-pct(Math.min(0,high))}%;width:${pct(Math.min(0,high)-Math.min(0,low))}%"></i>
+          <i class="above" style="left:${50+pct(Math.max(0,low))}%;width:${pct(Math.max(0,high)-Math.max(0,low))}%"></i>
+          <span class="risk-diamond"></span>
+        </span>
+        <span class="risk-mobile risk-axis">${axis}</span>
+      </span>
+      <span><span class="risk-info"><b class="${probability?'loss':''}"><span class="risk-mobile">${metric}確率 </span>${probability}%</b>
+        <small>最大${metric}額 ${yen(worst)}</small></span>
+        <span class="risk-chance"><i style="width:${probability}%"></i></span>
+      </span>
+    </button>`;
+  }).join('');
+}
+function showRiskDetail(i,risks,results,weights,expected,metric,threshold) {
+    const {probability,worst,losses}=risks[i];
+    const counted=caseNames.filter((_,j)=>weights[j] && losses[j]>0);
+    show(modelValues[i].label+' ・ '+metric+'リスク',`
+      <h3>${months}か月の${metric}確率　${probability}%</h3>
+      <p>${counted.length?counted.join('・')+'で累計利益が'+threshold+'を下回ります。':'発生確率があるシナリオで'+threshold+'を下回るものはありません。'}最大${metric}額は${money(worst)}です。</p>
+      ${results[i].map((p,j)=>`<div class="risk-proof">
+        <div class="flex between"><strong>${caseNames[j]}　${weights[j]/10}%</strong>
+        <span class="tag ${!weights[j]?'mid':losses[j]?'high':'up'}">${!weights[j]?'計算対象外':losses[j]?metric+' '+yen(losses[j]):metric+'なし'}</span></div>
+        <small>利益 ${yen(p.b.profit)}　現状比 ${signed(p.change)}</small>
+      </div>`).join('')}
+      <p>期待利益 <b>${yen(expected[i].profit)}</b>　現状比 ${signed(expected[i].delta)}</p>
+      <p class="muted">現状維持の利益は${money(results[i][0].a.profit)}です。利益は共通の固定費と税金を除く簡易試算です。</p>`);
+}
+const trialCount=10000;
+let trialSeed=1;
+let trialSelection=0;
+const trialPercent=n=>(n*100/trialCount).toLocaleString('ja-JP',{maximumFractionDigits:2})+'%';
+function showDistribution(stats) {
+  const {values,p05,median,p95,profit}=stats;
+  const bins=WatchSimulation.histogram(values);
+  const peak=Math.max(...bins.map(b=>b.count));
+  const ceiling=Math.min(trialCount,Math.ceil(peak/200)*200);
+  const zero=100*bins.filter(bin=>bin.high<0).length/bins.length;
+  const description=({low,high,count})=>{
+    const range=low===high?signed(low):signed(low)+' 〜 '+signed(high);
+    return `${range}　${count.toLocaleString('ja-JP')}回（${trialPercent(count)}）`;
+  };
+  const figure=byId('trialFigure');
+  figure.innerHTML=`<div class="flex between"><h3>${modelValues[trialSelection].label} ・ 利益差の分布</h3>
+      <small class="trial-colors"><span class="trial-negative">減益</span><span class="trial-positive">現状以上</span></small></div>
+    <div class="trial-plot">
+      ${[0,.5,1].map(f=>`<div class="trial-grid" style="bottom:${f*100}%"><span>${trialPercent(f*ceiling)}</span></div>`).join('')}
+      <div class="trial-bars" role="group" aria-label="現状維持との利益差ごとの出現率">
+        ${bins.map((bin,i)=>`<button class="${bin.low<0?'trial-negative':'trial-positive'}" data-bin="${i}"
+          aria-label="${description(bin)}" ${bin.count?'':'disabled'}>
+          ${bin.count?`<i style="height:${100*bin.count/ceiling}%"></i>`:''}</button>`).join('')}
+      </div>
+      <div class="trial-labels"><span>${signed(bins[0].low)}</span>
+        ${zero>=33 && zero<=67?`<span class="zero" style="left:${zero}%">0円</span>`:''}
+        ${bins.length>1?`<span>${signed(bins.at(-1).high)}</span>`:''}</div>
+    </div>
+    <div id="trialReadout" role="status"></div>
+    <div class="trial-quantiles">${[['下位5%点',p05],['中央値',median],['上位5%点',p95]].map(([label,n])=>
+      `<span><small>${label}</small><b class="${inkFor(n)}">${signed(n)}</b></span>`).join('')}</div>
+    <p class="note">平均利益 ${yen(profit)}　グラフと上の3つの値は現状維持との差です。</p>`;
+  const readout=byId('trialReadout');
+  readout.textContent='最頻区間　'+description(bins.find(bin=>bin.count===peak));
+  figure.onmouseover=figure.onfocusin=figure.onclick=event=>{
+    const button=event.target.closest('[data-bin]');
+    if (button) readout.textContent=description(bins[Number(button.dataset.bin)]);
+  };
+}
+function drawTrials(results,weights,base) {
+  const monthly=byId('trialMode').querySelector('[aria-pressed=true]').dataset.sampling==='monthly';
+  const chart=byId('riskChart');
+  chart.onclick=null;
+  byId('riskTitle').textContent=`${months}か月のモンテカルロ試算 ・ ${trialCount.toLocaleString('ja-JP')}回`;
+  byId('trialHint').textContent=isCumulative()?'縦軸は、累計利益が横軸の金額以下になった割合です。グラフを押すと目標額を変更できます。':
+    '4案に同じ抽選結果を適用します。戦略を選び、棒を押すと金額別の回数がわかります。';
+  byId('trialMethod').textContent=(monthly?'毎月、独立にシナリオを抽選':'初月に抽選したシナリオを最後まで適用')+'　抽選番号 '+trialSeed;
+  byId('resample').disabled=!weights;
+  byId('riskExplanation').textContent='減益は現状維持の利益を下回った割合、赤字は累計利益が0円を下回った割合です。共通の固定費や税金は含みません。0%は今回の試行で該当がなかったことを示します。';
+  if (isCumulative()) byId('riskExplanation').textContent='「以下」と「以上」はどちらも目標と同額の試行を含みます。戦略を押すとその線を強調し、もう一度押すと全案を表示します。利益は共通の固定費と税金を除いた試算です。';
+  const outcome=byId('caseOutcome');
+  outcome.style.display=weights?'':'none';
+  if (!weights) {
+    chart.innerHTML='<p>発生確率の合計を100%にすると試算を再開します。</p>';
+    outcome.replaceChildren();
+    return;
+  }
+  const stats=WatchSimulation.run({plans:results.map(cases=>cases.map(p=>p.plan)),weights,period:months,
+    baseline:base.profit,seed:trialSeed,monthly,count:trialCount});
+  if (isCumulative()) {
+    ProfitCDF.render(chart,outcome,stats,modelValues.map(m=>m.label),base.profit);
+    return;
+  }
+  chart.innerHTML=`<div class="trial-layout">
+    <section id="trialFigure" class="trial-figure" aria-label="利益差の分布"></section>
+    <div id="trialPlans" role="group" aria-label="戦略別の平均利益差とリスク">
+      ${stats.map((s,i)=>`<button data-trial="${i}" aria-controls="trialFigure">
+        <span class="flex between">${modelValues[i].label}<strong class="${inkFor(s.mean)}">${signed(s.mean)}</strong></span>
+        <small>減益 ${trialPercent(s.declines)}　赤字 ${trialPercent(s.deficits)}</small>
+      </button>`).join('')}
+    </div>
+  </div>`;
+  const select=index=>{
+    trialSelection=index;
+    byId('trialPlans').querySelectorAll('button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+    showDistribution(stats[index]);
+  };
+  byId('trialPlans').onclick=event=>{
+    const button=event.target.closest('[data-trial]');
+    if (button) select(Number(button.dataset.trial));
+  };
+  select(trialSelection);
+  const best=Math.max(...stats.map(s=>s.mean));
+  const names=modelValues.filter((_,i)=>stats[i].mean===best).map(m=>m.label).join('・');
+  const title=best>0?`平均利益が最も高いのは${names}（現状比 ${signed(best)}）`:
+    best===0?'現状維持の利益を上回る案はありません':'4案とも平均利益は現状維持を下回ります';
+  outcome.innerHTML=`<span class="mark mid">${icon('trend')}</span><div><h2>${title}</h2>
+    <p>各案の金額は試行ごとの利益差の平均です。${monthly?'毎月抽選では、好調な月と不調な月が相殺し合い、全期間固定より利益の振れ幅が小さくなることがあります。':'全期間固定では、同じ状況が最後まで続きます。「3シナリオ」の期待利益とは抽選による差が生じます。'}</p></div>`;
+}
+byId('resample').onclick=()=>{
+  trialSeed++;
+  drawScenarios();
+};
 function drawScenarios() {
   const base=baseline();
   showReference(base.at(-1));
@@ -1873,7 +2386,21 @@ function drawScenarios() {
   const results=modelValues.map(model=>[-1,0,1].map(direction=>
     simulate(scenarioModel(model,direction,...swings),base)));
   const weights=readWeights();
+  if (isMonteCarlo()) return drawTrials(results,weights,base.at(-1));
+  byId('caseOutcome').style.display='';
   const expected=weights?results.map(cases=>expectedProfit(cases,weights)):[];
+  const summary=isRiskView()?drawRisk(results,weights,expected):drawScenarioTable(results,weights,expected);
+  let title='発生確率の合計が100%になると期待利益を表示します';
+  if (weights) {
+    const best=Math.max(...expected.map(e=>e.delta));
+    const leaders=modelValues.filter((_,i)=>expected[i].delta===best).map(m=>m.label).join('・');
+    title=best>0?`期待利益が最も高いのは${leaders}（現状比 ${signed(best)}）`:
+      best===0?`${leaders}の期待利益は現状維持と同額です`:'4案とも期待利益は現状維持を下回ります';
+  }
+  byId('caseOutcome').innerHTML=`<span class="mark mid">${icon('trend')}</span><div><h2>${title}</h2>
+    <p>${summary}</p></div>`;
+}
+function drawScenarioTable(results,weights,expected) {
   const metric=byId('caseMetric').querySelector('[aria-pressed=true]');
   const key=metric.dataset.metric;
   const change=p=>p.b[key]-p.a[key];
@@ -1907,15 +2434,6 @@ function drawScenarios() {
   const counts=caseNames.map((name,j)=>name+'で'+results.filter(cases=>cases[j].change>0).length+'案');
   const steady=modelValues.filter((_,i)=>results[i].every(p=>p.change>0)).map(m=>m.label);
   const outlook=steady.length?'全シナリオで増益となるのは'+steady.join('・')+'です。':'全シナリオで増益となる案はありません。';
-  let title='発生確率の合計が100%になると期待利益を表示します';
-  if (weights) {
-    const best=Math.max(...expected.map(e=>e.delta));
-    const leaders=modelValues.filter((_,i)=>expected[i].delta===best).map(m=>m.label).join('・');
-    title=best>0?`期待利益が最も高いのは${leaders}（現状比 ${signed(best)}）`:
-      best===0?`${leaders}の期待利益は現状維持と同額です`:'4案とも期待利益は現状維持を下回ります';
-  }
-  byId('caseOutcome').innerHTML=`<span class="mark mid">${icon('trend')}</span><div><h2>${title}</h2>
-    <p>${months}か月の利益が現状維持を上回るのは、${counts.join('、')}です。${outlook}</p></div>`;
   byId('caseGrid').onclick=event=>{
     const entry=event.target.closest('[data-expected]');
     if (entry) {
@@ -1936,6 +2454,7 @@ function drawScenarios() {
         初期費用 ${yen(params.initial)} ・ 毎月の費用 ${yen(params.monthly)}</p>
       <p class="muted">開始時は${params.users.toLocaleString('ja-JP')}人です。人数は期待値のまま、解約率は0〜100%の範囲で計算し、初期費用と毎月の費用は円単位に丸めます。</p>`);
   };
+  return `${months}か月の利益が現状維持を上回るのは、${counts.join('、')}です。${outlook}`;
 }
 byId('probabilities').oninput=drawScenarios;
 byId('resetWeights').onclick=()=>{
@@ -1947,10 +2466,10 @@ byId('resetSwings').onclick=()=>{
   byId('caseSettings').querySelectorAll('input').forEach(input=>input.value=input.defaultValue);
   drawScenarios();
 };
-byId('caseMetric').onclick=event=>{
-  const metric=event.target.closest('[data-metric]');
+byId('caseMetric').onclick=byId('riskMetric').onclick=byId('trialMode').onclick=event=>{
+  const metric=event.target.closest('button');
   if (!metric) return;
-  byId('caseMetric').querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===metric)));
+  event.currentTarget.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===metric)));
   drawScenarios();
 };
 byId('allImpacts').onclick=byId('scenarios').onclick=event=>{
@@ -1971,9 +2490,15 @@ function openImpact() {
   byId('singleImpact').hidden=!single;
   byId('allImpacts').hidden=!isComparing();
   byId('scenarios').hidden=!isScenarioView();
+  byId('riskPanel').hidden=!isRiskView();
+  byId('trialControls').hidden=byId('trialHint').hidden=!isMonteCarlo();
+  byId('scenarioNote').hidden=byId('riskMetric').hidden=isMonteCarlo();
+  if (isMonteCarlo()) byId('rangeHint').hidden=byId('scatterHint').hidden=true;
+  byId('scenarioPanel').hidden=isRiskView();
   byId('reference').hidden=single;
-  document.querySelectorAll('.impact-modes a').forEach(link=>{
-    if (link.hash===location.hash) link.setAttribute('aria-current','page');
+  document.querySelectorAll('.impact-modes a,#riskStyle a,#trialStyle a').forEach(link=>{
+    if (link.hash===location.hash || (link.id==='riskLink' && isRiskView()) ||
+        (link.hash==='#impact-monte-carlo' && link.closest('#riskStyle') && isMonteCarlo())) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   });
   if (single) renderModel();
@@ -1984,9 +2509,9 @@ function openImpact() {
   }
 }
 function setCompareDisabled(disabled) {
-  for (const id of ['compareLink','scenarioLink']) byId(id).setAttribute('aria-disabled',String(disabled));
+  for (const id of ['compareLink','scenarioLink','riskLink']) byId(id).setAttribute('aria-disabled',String(disabled));
 }
-byId('compareLink').onclick=byId('scenarioLink').onclick=event=>{
+byId('compareLink').onclick=byId('scenarioLink').onclick=byId('riskLink').onclick=event=>{
   const bad=byId('fields').querySelector(':invalid');
   if (!byId('singleImpact').hidden && bad) {
     event.preventDefault();
@@ -2045,6 +2570,10 @@ function showFormula() {
     <h3>回収の目安</h3><p>累積利益差がゼロ以上になり、期間の最後までマイナスに戻らない最初の月を示します。必要人数は施策実施側の新規人数だけを変えて求めます。</p>
     <h3>3シナリオの比較</h3><p>個別試算を標準とし、楽観では新規人数を増やし、解約率と施策費用を下げます。悲観では逆に動かします。解約率は標準が3%で振れ幅が0.3ポイントなら、楽観で2.7%、悲観で3.3%です。各案の月額と現状維持の条件は変えません。</p>
     <h3>期待利益</h3><p>悲観・標準・楽観の各シナリオで、期間中の実施後の累計利益に発生確率を掛けて合計します。円単位に丸めてから現状維持の累計利益を引いた額が現状比です。発生確率は4案に共通で、費用回収は各シナリオの利益差から求めます。</p>
+    <h3>モンテカルロ試算</h3><p>設定した確率で悲観・標準・楽観を抽選し、4案を同じ条件で1万回比較します。「毎月抽選」は各月を独立に抽選し、有料人数を翌月へ引き継ぎます。「全期間固定」は1回の試行につき最初の抽選結果を全月に適用します。初期費用はどちらも初月の条件で1回だけ引きます。</p>
+    <p>現状維持は固定です。利益差を小さい順に並べ、500番目、5,000番目、9,500番目を下位5%点、中央値、上位5%点として表示します。同じ抽選番号と条件なら結果は再現します。再抽選で乱数の系列が変わります。</p>
+    <h3>累積確率</h3><p>横軸は期間中の累計利益です。各金額以下の試行数を全試行数で割り、同じ利益が出た試行をまとめて線を上げます。目標達成率は指定額以上の割合です。ヒストグラムと同じ試行結果を使います。</p>
+    <h3>損失リスク</h3><p>減益は現状維持の利益を下回る場合、赤字は累計利益が0円を下回る場合です。該当するシナリオの発生確率を合計します。グラフの最大額は設定したシナリオの範囲内の金額です。</p>
     <p class="muted">比較表の税込月額を初期値にした簡易試算です。税金の精算、共通の人件費や固定費は扱いません。各案の人数・費用・解約率は架空の例です。</p>`);
 }
 byId('models').innerHTML=impactPresets.map((p,i)=>`<button data-model="${i}" title="${proposals[i].title}"><small>0${i+1}</small>${p.label}</button>`).join('');
@@ -2073,25 +2602,35 @@ else {
   byId('duration').onchange=e=>changePeriod(Number(e.target.value));
 }
 
-function switchPage() {
+function switchPage(event) {
   const hash = location.hash;
-  const routes = {'#market':'market','#timeline':'timeline','#swot':'swot','#impact':'impact','#impact-compare':'impact','#impact-scenarios':'impact'};
-  const page = Object.values(strategyLinks).includes(hash) ? 'strategy' : routes[hash] || 'comparison';
+  const routes = {'#finance':'finance','#breakeven':'finance','#cashflow':'finance','#execution':'execution','#comparison':'comparison','#market':'market','#timeline':'timeline','#swot':'swot','#impact':'impact','#impact-compare':'impact','#impact-scenarios':'impact',...Object.fromEntries(riskRoutes.map(hash=>[hash,'impact']))};
+  const personal = hash==='#business' || (!hash && !!window.DayShirube);
+  document.querySelector('header').hidden=personal;
+  byId('ownBusiness').hidden=!window.DayShirube;
+  const page = personal ? 'business' : Object.values(strategyLinks).includes(hash) ? 'strategy' : routes[hash] || 'overview';
   for (const main of document.querySelectorAll('main')) main.hidden = main.id!==page;
-  document.querySelectorAll('nav a').forEach(a=>{
-    if (a.hash==='#'+page) a.setAttribute('aria-current','page');
+  const external=['comparison','timeline','strategy','market'].includes(page);
+  byId('external').hidden=!external;
+  document.querySelectorAll('header nav a,#external a').forEach(a=>{
+    const active=external && a.closest('header')?'comparison':page;
+    if (a.hash==='#'+active) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   });
   if (dialog.open) dialog.close();
+  if (['business','overview','finance','execution'].includes(page)) Management.render(page);
   if (page==='impact') openImpact();
   if (page==='timeline') drawFeed();
   if (page==='strategy') {
     focusCompany = hash===strategyLinks[2]?2:1;
     renderStrategy();
   }
+  if (isRiskView() && event?.oldURL && riskRoutes.includes(new URL(event.oldURL).hash)) return;
   window.scrollTo(0,0);
 }
-addEventListener('hashchange',switchPage);
-switchPage();
+Management.init().then(()=>{
+  addEventListener('hashchange',switchPage);
+  switchPage();
+});
 </script>
 </html>

@@ -138,5 +138,61 @@ class CloudLinkTest(unittest.TestCase):
                 self.assertEqual(link.key_rejected, rejected)
 
 
+    def test_drain_reconnects_at_once_and_answers_on_the_old_link(self):
+        import queue
+        import threading
+
+        class FakeWS:
+            def __init__(self, messages):
+                self.inbox, self.sent, self.closed = queue.Queue(), [], threading.Event()
+                self.msg_lock = threading.Lock()
+                for m in messages:
+                    self.inbox.put(m)
+
+            def recv(self):
+                m = self.inbox.get(timeout=5)
+                if m is None:
+                    raise ConnectionError("closed by gateway")
+                return m
+
+            def send(self, data, op=None):
+                self.sent.append(data)
+
+            def close(self):
+                self.closed.set()
+
+        old = FakeWS([(1, json.dumps({"drain": {"reason": "restart"}}).encode())])
+        link = cloud_link.CloudLink(self.conf, 8000, log=lambda *_: None)
+        with patch.object(relay_link, "WS", return_value=old), \
+                patch.object(link, "_forward", return_value=(200, {"Content-Type": "text/plain"}, b"late answer")):
+            link.run_once()
+            self.assertTrue(link.reconnect_now)
+            self.assertFalse(old.closed.is_set())   # still open for answers owed on it
+            old.inbox.put((1, json.dumps({"request": {"id": "r1", "method": "GET", "requestTarget": "/x"}}).encode()))
+            for _ in range(50):
+                if len(old.sent) >= 2:
+                    break
+                threading.Event().wait(0.05)
+            self.assertEqual(json.loads(old.sent[0])["response"]["requestId"], "r1")
+            self.assertEqual(old.sent[1], b"late answer")
+            old.inbox.put(None)
+            self.assertTrue(old.closed.wait(5))
+
+    def test_reconnect_now_skips_the_backoff(self):
+        link = cloud_link.CloudLink(self.conf, 8000, log=lambda *_: None)
+        calls = []
+
+        def once():
+            calls.append(1)
+            if len(calls) == 1:
+                link.reconnect_now = True
+                return
+            link.stop.set()
+
+        with patch.object(link, "run_once", side_effect=once), patch.object(link.stop, "wait", wraps=link.stop.wait) as waits:
+            link.run()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(waits.call_count, 1)   # only after the second (ordinary) attempt
+
 if __name__ == "__main__":
     unittest.main()

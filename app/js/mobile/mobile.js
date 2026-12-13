@@ -56,6 +56,20 @@ async function api(path, body) {
   return j;
 }
 
+// Resend-safe writes (tools/request_ids.py): the same body keeps its request ID until it succeeds,
+// so retrying after a lost response returns the saved result instead of writing twice.
+const pendingRequestIds = new Map();
+async function apiOnce(path, body, requestId) {
+  const key = path + "\n" + JSON.stringify(body);
+  if (!pendingRequestIds.has(key)) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    pendingRequestIds.set(key, requestId || Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""));
+  }
+  const j = await api(path, { ...body, request_id: pendingRequestIds.get(key) });
+  pendingRequestIds.delete(key);
+  return j;
+}
+
 let toastTimer;
 function toast(text, { err = false, label, run } = {}) {
   const t = $("#m-toast");

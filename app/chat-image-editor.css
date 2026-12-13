@@ -1,26 +1,12 @@
-.chat-image-edit {
-  position: absolute;
-  left: 2px;
-  bottom: 2px;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 50%;
-  background: rgb(0 0 0 / .76);
-  color: white;
-  cursor: pointer;
-}
-.chat-image-edit:hover { background: #000; }
-.chat-image-edit svg { display: block; width: 14px; height: 14px; }
-.m-thumb [data-zoom] {
+.chat-image-preview-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.chat-image-preview-action svg { display: block; width: 14px; height: 14px; }
+.m-thumb [data-chat-image-preview] {
   display: block;
   width: 100%;
   height: 100%;
 }
-.m-thumb [data-zoom] img { display: block; }
-.chat-image-edit:focus-visible, .m-thumb [data-zoom]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.m-thumb [data-chat-image-preview] img { display: block; }
+.m-thumb [data-chat-image-preview]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chat-image-editor {
   inset: 0;
   width: min(960px, calc(100vw - 24px));

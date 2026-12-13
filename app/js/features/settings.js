@@ -240,7 +240,7 @@ function settingsProfile(p) {
 function setPrefSwitch(x, k, note = "", dis = false) {
   const label = esc(tr(x.labels[k]));
   return `<div class="set-agent"><div><b>${label}</b>${note ? `<small class="sub">${note}</small>` : ""}</div><span class="memo-spacer"></span>
-    <label class="set-switch"><input type="checkbox" data-set-pref="${k}" aria-label="${label}" ${x.values[k] ? "checked" : ""} ${dis || SETTINGS.saving ? "disabled" : ""}><span class="set-switch-ui" aria-hidden="true"></span></label></div>`;
+    <label class="ds-switch"><input type="checkbox" data-set-pref="${k}" aria-label="${label}" ${x.values[k] ? "checked" : ""} ${dis || SETTINGS.saving ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span></label></div>`;
 }
 
 function settingsNotifySound(x, canPreview) {

@@ -36,7 +36,7 @@ function chatApproveHtml(m) {
     ? `<button type="button" class="btn sm" data-chat-approve="remember" ${data} title="${esc(rememberLabel)}" aria-description="${esc(rememberLabel)}">${tr("次回も許可")}</button>` : "";
   const command = m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : "";
   const shell = m.name === "Bash" || m.name === "PowerShell";
-  const summary = shell ? `<div class="chat-approve-summary">${esc(tr(m.summary || "このターミナル操作の影響は確認できません。"))}</div>` : "";
+  const summary = shell && m.summary ? `<div class="chat-approve-summary">${esc(tr(m.summary))}</div>` : "";
   return `<div class="chat-approve open" data-approve-id="${esc(m.id)}">
     <div class="chat-approve-head">${I.shield}<b>${tr("許可しますか？")}</b>${shell ? `<span class="chat-approve-tool">${tr("ターミナル操作")}</span>` : tool}</div>
     ${summary}

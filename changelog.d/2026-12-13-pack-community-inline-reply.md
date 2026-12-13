@@ -1,0 +1,1 @@
+- Pack discussions: reply inline at the bottom of a conversation (⌘/Ctrl+Enter), keeping drafts per discussion

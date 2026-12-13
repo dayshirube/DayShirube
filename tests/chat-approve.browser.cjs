@@ -22,9 +22,9 @@ const launchChromium = require('./browser-launch.cjs');
     let answered = null;
     let expired = false;
     let finished = false;
-    const summary = '新しいファイルを作るときのアクセス権を設定してから、別の操作を続けます。続く操作の影響は確認できません。';
-    const ask = { k: 'approve', id: 'r1', name: 'Bash', text: 'umask … （/workspace/example）', summary, can_remember: true, has_command: true };
-    const command = 'umask 077 &&\npython3 tools/tasks.py check\n# ' + 'long-path-'.repeat(18) + '<end>';
+    const summary = 'パックの設定とアイコンを点検します。';
+    const ask = { k: 'approve', id: 'r1', name: 'Bash', text: 'tasks.py pack … （/workspace/example）', summary, can_remember: true, has_command: true };
+    const command = 'python3 tools/tasks.py pack check "' + 'long-path-'.repeat(18) + '<end>"';
     const readNotices = new Set();
     await page.route('**/api/notify-history', route => {
       const body = route.request().postDataJSON();
@@ -54,7 +54,7 @@ const launchChromium = require('./browser-launch.cjs');
       if (query.has('job')) {
         const since = +query.get('since');
         const edits = Array.from({ length: 9 }, (_, i) => ({ k: 'tool', name: 'Edit', path: `/workspace/note-${i + 1}.md` }));
-        const events = [{ k: 'init', session: sid, agent: 'codex' }, ...edits, ask, { ...ask, id: 'r2', summary: undefined, can_remember: false }];
+        const events = [{ k: 'init', session: sid, agent: 'codex' }, ...edits, ask, { ...ask, id: 'r2', text: 'other-tool …', summary: undefined, can_remember: false }];
         if (answered !== null) events.push({ k: 'approved', id: 'r1', allow: answered.allow, remembered: answered.remember });
         if (expired) events.push(
           { k: 'approved', id: 'r2', allow: false, expired: true },
@@ -109,7 +109,9 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await card.locator('.chat-approve-tool').textContent(), 'ターミナル操作');
     assert.equal(await card.locator('.chat-approve-text').textContent(), ask.text);
     await card.getByText(summary, { exact: true }).waitFor();
-    await page.locator('[data-approve-id="r2"]').getByText('このターミナル操作の影響は確認できません。').waitFor();
+    const otherCard = page.locator('[data-approve-id="r2"]');
+    await otherCard.getByText('other-tool …', { exact: true }).waitFor();
+    assert.equal(await otherCard.locator('.chat-approve-summary').count(), 0);
     if (process.argv[5]) await card.screenshot({ path: process.argv[5] });
     assert.doesNotMatch(await row.textContent(), /Bash|python3/);
     await page.getByRole('button', { name: '別の会話', exact: false }).click();
@@ -153,7 +155,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.chat-approve-state', { hasText: '時間切れのため拒否しました' }).waitFor();
     await count.waitFor({ state: 'detached' });
     assert.ok(await log.evaluate(el => el.scrollTop) > 1000, '最後の許可待ちが解消したときも表示位置を保つ');
-    await folder.getByRole('img', { name: '応答中の会話 1件' }).waitFor();
+    await folder.getByRole('button', { name: '応答中の会話 1件' }).waitFor();
     await folder.click();
     await row.getByText(/Bash を実行中/).waitFor();
     await row.locator('.chat-spin').waitFor();

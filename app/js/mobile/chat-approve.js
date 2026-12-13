@@ -20,7 +20,7 @@ function mchatApproveHtml(m) {
     : m.answer === false ? tr("拒否しました") : tr("答えずに終わりました");
   const shell = open && (m.name === "Bash" || m.name === "PowerShell");
   return `<div class="m-approve${open ? " open" : ""}"><b>${tr("許可しますか？")}</b> <small>${shell ? tr("ターミナル操作") : esc(m.name || "")}</small>
-    ${shell ? `<p>${esc(tr(m.summary || "このターミナル操作の影響は確認できません。"))}</p>` : ""}
+    ${shell && m.summary ? `<p>${esc(tr(m.summary))}</p>` : ""}
     ${m.text ? `<p>${esc(m.text)}</p>` : ""}
     ${open ? `<div class="m-approve-btns"><button data-m-approve="1" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("許可")}</button><button data-m-approve="0" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("拒否")}</button></div>`
       : `<small class="m-approve-state">${state}</small>`}</div>`;

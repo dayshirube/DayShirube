@@ -1,0 +1,7 @@
+id: cloud-cost-link
+name: Cloud 費用と経営分析の連携
+version: "1.0.0"
+api_version: 1
+enabled: false
+description: 「Cloud の構成と費用」から対象月の利用料と現在の固定費の集計だけを「経営分析」に渡します。保存内容は変更しません。
+scripts: [main.js]

@@ -64,7 +64,7 @@ const chatSchedule = (() => {
   const range = b => fmtHM(b.s) + "–" + fmtHM(b.e);
   const sample = () => [["13:00","13:30","打ち合わせ"], ["13:30","14:30","提案書"], ["14:30","15:00","メール返信"], ["15:00","16:00","定例"]]
     .map(([start, end, title]) => ({ start, end, title: tr(title) }));
-  const segments = (values, selected) => `<div class="ct-segments">${values.map(n => `<button type="button" data-min="${n}" aria-pressed="${n === selected}">${tr("{count}分", {count: n})}</button>`).join("")}</div>`;
+  const minutes = (values, value, onChange, el) => DSUI.seg(el, { items: values.map(n => ({ value: n, label: tr("{count}分", { count: n }) })), value, onChange });
   function plan({ p, body, box, data }) {
     let spec;
     try { spec = JSON.parse(data); } catch {}
@@ -81,37 +81,37 @@ const chatSchedule = (() => {
       locks = new Set(blocks.flatMap((b, i) => fixed(b) || hm(b.end) > end ? [i] : []));
       paint();
     }
-    function paint() {
-      const focus = document.activeElement?.dataset;
+    function paint(refocus) {
       const result = target < 0 ? null : simulate(blocks, target, extra, locks, external, end, split);
       const changes = result?.changed?.map(b => `${label(b)}　${blocks[b.i].start}–${blocks[b.i].end} → ${range(b)}`) || [];
       const canSave = !demo && EDIT && SERVED && day >= iso(TODAY);
-      const reason = demo ? tr("見本の予定です。保存されません。") : !canSave ? tr("今日以降の時間割を編集モードで反映できます") : tr("日誌の時間割のみ変更します");
+      const opened = $("details", body)?.open;
       body.innerHTML = `<div class="ct-row">
-        <input type="date" data-date value="${day}" aria-label="${tr("日付")}" ${demo ? "disabled" : ""}>
-        <button type="button" class="btn sm" data-example>${tr(demo ? "自分の予定に戻る" : "見本で試す")}</button>
-        <small>${reason}</small></div>
-        ${!result ? `<p>${tr("この日の日誌に時間割がありません。日付を変えるか、見本で試せます。")}</p>` :
-        `<div class="ct-row"><label>${tr("延長する予定")} <select data-target>${blocks.map((b,i) => skipped(b) ? "" : `<option value="${i}" ${i === target ? "selected" : ""}>${esc(b.start + " " + label(b))}</option>`).join("")}</select></label>
-          ${segments([15,30,60], extra)}</div>
+        <input type="date" class="ds-input" data-date value="${day}" aria-label="${tr("日付")}" ${demo ? "disabled" : ""}>
+        ${demo ? `<span class="ct-tag">${tr("見本")}</span>` : ""}<span class="ds-spacer"></span>
+        <button type="button" class="ds-btn sm ghost" data-example>${tr(demo ? "自分の予定に戻る" : "見本で試す")}</button></div>
+        ${!result ? DSUI.empty({ icon: I.cal, title: tr("この日の時間割はありません") }) :
+        `<div class="ct-row"><div data-target></div><div data-extra></div></div>
           ${result.error ? `<p class="ct-warn" role="alert">${esc(result.error)}</p>` : tracks(result, locks, target)}
-          <div class="ct-row"><label><input type="checkbox" data-split ${split ? "checked" : ""}> ${tr("15分以上の枠に分けてもよい")}</label>
-          <label>${tr("終了時刻")} <input type="time" value="${fmtHM(end)}" data-end></label></div>
-          <details ${$("details", body)?.open ? "open" : ""}><summary>${tr("動かさない予定")}</summary>
-          ${blocks.map((b,i) => i === target || skipped(b) || b.start < blocks[target].start ? "" : `<label class="ct-line"><input type="checkbox" data-lock="${i}" ${locks.has(i) ? "checked" : ""}>${esc(b.start + " " + label(b))}</label>`).join("")}
-          ${external.map(b => `<small class="ct-line">${esc(range(b) + " " + b.title)}</small>`).join("")}</details>
-          ${changes.length ? `<div class="ct-delta" role="status">${changes.map(c => `<div>${esc(c)}</div>`).join("")}</div>
-          <div class="ct-row">${demo ? "" : `<button type="button" data-draft class="btn sm">${tr("下書きに追加")}</button>`}
-          ${canSave ? `<button type="button" data-save class="btn sm primary">${tr("時間割に反映")}</button>` : ""}</div>` : ""}`}`;
+          ${changes.length ? `<div class="ct-delta" role="status">${changes.map(c => `<div>${esc(c)}</div>`).join("")}</div>` : ""}
+          <details ${opened ? "open" : ""}><summary>${tr("条件")}</summary><div class="ct-opts">
+            <label class="ds-check"><input type="checkbox" data-split ${split ? "checked" : ""}>${tr("15分以上の枠に分けてもよい")}</label>
+            <label class="ct-field">${tr("終了時刻")}<input type="time" class="ds-input" value="${fmtHM(end)}" data-end></label>
+            <div class="ct-field">${tr("動かさない予定")}
+              ${blocks.map((b,i) => i === target || skipped(b) || b.start < blocks[target].start ? "" : `<label class="ds-check"><input type="checkbox" data-lock="${i}" ${locks.has(i) ? "checked" : ""}>${esc(b.start + " " + label(b))}</label>`).join("")}
+              ${external.map(b => `<small class="ds-muted">${esc(range(b) + " " + b.title)}</small>`).join("")}</div></div></details>
+          ${changes.length && !demo ? `<div class="ct-foot"><button type="button" data-draft class="ds-btn sm">${tr("下書きに追加")}</button>
+            ${canSave ? `<button type="button" data-save class="ds-btn sm primary">${tr("時間割に反映")}</button>` : ""}</div>` : ""}`}`;
       $("[data-date]", body).onchange = e => { if (e.target.value) { day = e.target.value; load(); } };
       $("[data-example]", body).onclick = () => { demo = !demo; load(); };
       if (!result) return;
-      $("[data-target]", body).onchange = e => { target = +e.target.value; paint(); };
-      for (const el of $$("[data-min]", body)) el.onclick = () => { extra = +el.dataset.min; paint(); };
+      DSUI.pick($("[data-target]", body), { cap: tr("延長する予定"), label: tr("延長する予定"), value: target,
+        items: blocks.flatMap((b, i) => skipped(b) ? [] : [{ value: i, name: b.start + " " + label(b) }]), onChange: v => { target = v; paint(); } });
+      minutes([15,30,60], extra, v => { extra = v; paint("[data-extra]"); }, $("[data-extra]", body));
       for (const el of $$("[data-lock]", body)) el.onchange = () => { if (el.checked) locks.add(+el.dataset.lock); else locks.delete(+el.dataset.lock); paint(); };
       $("[data-split]", body).onchange = e => { split = e.target.checked; paint(); };
       $("[data-end]", body).onchange = e => { if (e.target.value) end = hm(e.target.value); paint(); };
-      if (focus?.min) $(`[data-min="${extra}"]`, body)?.focus({preventScroll: true});
+      if (refocus) $(`${refocus} [aria-pressed=true]`, body)?.focus({ preventScroll: true });
       const draft = $("[data-draft]", body), save = $("[data-save]", body);
       if (draft) draft.onclick = () => chatTools.append(p, tr("{0}の時間割を次のように変更してください。他の予定は維持してください。", {0:day}) + "\n" + changes.join("\n"));
       if (save) save.onclick = async () => {
@@ -138,16 +138,19 @@ const chatSchedule = (() => {
     load();
   }
   function time({ p, body }) {
-    function paint(n) {
+    function paint(n, refocus) {
       const now = nowMin(), blocks = D.daily?.[iso(TODAY)]?.blocks || [];
       const next = anchors(iso(TODAY), blocks).concat(blocks.filter(b => !skipped(b) && fixed(b)).map(bounds)).filter(b => b.e > now).sort((a,b) => a.s - b.s)[0];
       const available = next ? Math.min(n, Math.max(0, next.s - now - 5)) : n;
       const picks = TASKS.filter(t => isActive(t) && t.status !== "waiting" && t.estimate_h > 0 && Math.ceil(60 * t.estimate_h) <= available).sort(sortTasks).slice(0,5);
-      body.innerHTML = `<div class="ct-row">${segments([5,15,30], n)}<b>${tr("使える時間 {count}分", { count: available })}</b></div>
-        ${next ? `<small>${esc(fmtHM(next.s) + " " + next.title)} · ${tr("予定の前に5分空けます")}</small>` : ""}
-        ${picks.map(t => `<button type="button" class="ct-item" data-task="${esc(t.id)}"><small>${uiMinutes(Math.ceil(t.estimate_h * 60))}</small>${esc(t.next_action || t.title)}</button>`).join("")}
-        ${available ? `${picks.length ? "" : `<p>${tr("見積が収まるタスクはありません。小さな一手に分けて相談できます。")}</p>`}<button type="button" class="btn sm primary" data-ask>${tr("AIに一手を相談する下書き")}</button>` : tr("今は予定の時間です")}`;
-      for (const btn of $$("[data-min]", body)) btn.onclick = () => paint(+btn.dataset.min);
+      body.innerHTML = `<div class="ct-row"><div data-span></div><b class="ct-big">${tr("使える時間 {count}分", { count: available })}</b>
+        ${next ? `<small class="ds-muted">${esc(fmtHM(next.s) + " " + next.title)}</small>` : ""}</div>
+        ${!available ? DSUI.empty({ icon: I.clock, title: tr("今は予定の時間です") })
+          : picks.length ? `<div class="ct-list">${picks.map(t => `<button type="button" class="ct-item" data-task="${esc(t.id)}"><small class="ct-min">${uiMinutes(Math.ceil(t.estimate_h * 60))}</small><span>${esc(t.next_action || t.title)}</span></button>`).join("")}</div>`
+          : DSUI.empty({ icon: I.clock, title: tr("見積が収まるタスクはありません") })}
+        ${available ? `<div class="ct-foot"><button type="button" class="ds-btn sm${picks.length ? "" : " primary"}" data-ask>${I.spark}${tr("AIに相談する")}</button></div>` : ""}`;
+      minutes([5,15,30], n, v => paint(v, true), $("[data-span]", body));
+      if (refocus) $("[data-span] [aria-pressed=true]", body)?.focus({ preventScroll: true });
       const ask = $("[data-ask]", body);
       if (ask) ask.onclick = () => chatTools.append(p, tr("今から{count}分以内で終わる一手を、進行中のタスクから選んで。所要時間の目安と止めどころを教えて。予定は変更しないで。", {count: available}));
     }

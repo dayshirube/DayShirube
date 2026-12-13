@@ -1,5 +1,6 @@
 # ワークスペースの表示設定
 nav_hidden: []
+nav_folders: []
 week_show_weekends: false
 nav_style: labels
 skin: ""

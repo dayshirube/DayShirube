@@ -56,6 +56,27 @@ UI_THEMES = ("light", "dark")   # 明るさ。空は OS に合わせる
 UI_TEXT_SIZES = ("small", "standard", "large", "xlarge")   # 文字の大きさ（app/look.css の --fs）
 
 
+def normalize_nav_folders(value) -> list:
+    """Read valid folders without assigning a route to more than one folder."""
+    folders, used = [], {"chat"}
+    if not isinstance(value, list):
+        return folders
+    for folder in value:
+        if not isinstance(folder, dict):
+            continue
+        name, routes = folder.get("name"), folder.get("routes")
+        if not isinstance(name, str) or len(name.strip()) > 48 or not isinstance(routes, list):
+            continue
+        valid = dict.fromkeys(
+            route for route in routes
+            if isinstance(route, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]*", route) and route not in used
+        )
+        if len(valid) >= 2:
+            folders.append({"name": name.strip(), "routes": list(valid)})
+            used.update(valid)
+    return folders
+
+
 def load_ui() -> dict:
     try:
         d = yaml.safe_load(UI_FILE.read_text(encoding="utf-8")) or {}
@@ -66,6 +87,7 @@ def load_ui() -> dict:
     language = d.get("language")
     return {
         "nav_hidden": [str(x) for x in d.get("nav_hidden") or [] if str(x) != "chat"],
+        "nav_folders": normalize_nav_folders(d.get("nav_folders")),
         "week_show_weekends": d.get("week_show_weekends") is True,
         "nav_style": "icons" if d.get("nav_style") == "icons" else "labels",
         "skin": str(d.get("skin") or "") if re.fullmatch(r"[a-z0-9-]{1,40}", str(d.get("skin") or "")) else "",
@@ -107,7 +129,7 @@ def save_ui(req: dict) -> dict:
     """指定された表示設定だけを更新する。"""
     import tempfile
 
-    if not isinstance(req, dict) or not {"nav_hidden", "nav_style", "skin", "accent", "theme", "text_size", "week_show_weekends", "language"}.intersection(req):
+    if not isinstance(req, dict) or not {"nav_hidden", "nav_folders", "nav_style", "skin", "accent", "theme", "text_size", "week_show_weekends", "language"}.intersection(req):
         raise ValueError("表示設定の項目を指定してください")
     d = load_ui()
     if "nav_hidden" in req:
@@ -115,6 +137,13 @@ def save_ui(req: dict) -> dict:
         if not isinstance(hid, list) or not all(isinstance(x, str) and re.fullmatch(r"[a-z0-9_-]{1,40}", x) for x in hid):
             raise ValueError("nav_hidden は画面の名前（英小文字）の一覧")
         d["nav_hidden"] = sorted({x for x in hid if x != "chat"})
+    if "nav_folders" in req:
+        folders = normalize_nav_folders(req["nav_folders"])
+        if req["nav_folders"] != folders:
+            raise ValueError("Invalid sidebar tab groups")
+        if req.get("nav_folders_previous", d["nav_folders"]) != d["nav_folders"]:
+            raise ValueError("Sidebar tab groups changed. Reload the page and try again.")
+        d["nav_folders"] = folders
     if "nav_style" in req:
         if req["nav_style"] not in ("labels", "icons"):
             raise ValueError("nav_style は labels または icons を指定してください")

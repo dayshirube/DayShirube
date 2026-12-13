@@ -36,13 +36,14 @@ async function open(origin, items, failTitle) {
 (async () => {
   const origin = process.argv[4] || 'http://127.0.0.1:8765';
   const ok = await open(origin, [
-    { id: 'a', title: 'Example page', url: 'https://example.com/a', text: 'Selected sentence', note: 'Read later' },
-    { id: 'b', title: '', url: '', text: '', note: '' },
+    { id: 'item-a', title: 'Example page', url: 'https://example.com/a', text: 'Selected sentence', note: 'Read later' },
+    { id: 'item-b', title: '', url: '', text: '', note: '' },
   ]);
   try {
     await ok.page.getByText('共有した 1 件をメモに保存しました').waitFor();
-    assert.deepEqual(ok.saved, [{ action: 'save', title: 'Example page', text: 'https://example.com/a\n\nSelected sentence\n\nRead later' }]);
-    assert.deepEqual(await ok.page.evaluate(() => window.__removed), ['a', 'b']);
+    // The inbox item's ID becomes the request ID, so a resend after an app restart is not saved twice.
+    assert.deepEqual(ok.saved, [{ action: 'save', title: 'Example page', text: 'https://example.com/a\n\nSelected sentence\n\nRead later', request_id: 'share-item-a' }]);
+    assert.deepEqual(await ok.page.evaluate(() => window.__removed), ['item-a', 'item-b']);
     assert.deepEqual(ok.errors, []);
   } finally { await ok.browser.close(); }
 

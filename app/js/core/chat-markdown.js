@@ -3,6 +3,26 @@
 
 const chatUserBodies = new WeakMap();
 
+function chatChecklists(root) {
+  for (const list of root.querySelectorAll("ul, ol")) {
+    const unordered = list.tagName === "UL";
+    const items = Array.from(list.children);
+    let checks = 0;
+    for (const item of items) {
+      const checkbox = item.querySelector(":scope > input[type=checkbox][disabled]:first-child, :scope > p:first-child > input[type=checkbox][disabled]:first-child");
+      if (!checkbox) continue;
+      item.classList.add("chat-check-item");
+      checkbox.classList.add("chat-check-box");
+      if (unordered) item.setAttribute("role", "listitem");
+      checks++;
+    }
+    if (unordered && checks) {
+      list.setAttribute("role", "list");
+      if (checks === items.length) list.classList.add("chat-checklist");
+    }
+  }
+}
+
 function chatUserMarkdown(text) {
   if (!text?.trim()) return "";
   if (!window.marked || !window.DOMPurify) return esc(text).replace(/\n/g, "<br>");

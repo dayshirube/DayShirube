@@ -41,7 +41,37 @@ const launchChromium = require('./browser-launch.cjs');
     await page.reload();
     assert.equal(await due.textContent(), 'Due today 11/30 (Mon)');
     assert.deepEqual(errors, []);
-    console.log('Mobile task list, date filter, details and Today render correctly.');
+
+    // Resend-safe add (tools/request_ids.py): a retry after a lost response reuses the request ID.
+    const addPage = page;
+    await addPage.unroute('**/api/data');
+    await addPage.route('**/api/data', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ data: { ui: { language: 'ja' }, projects: [{ id: 'test', name: '動作確認', tasks: [undated] }] } }),
+    }));
+    const sent = [];
+    await addPage.route('**/api/task', route => {
+      const body = route.request().postDataJSON();
+      sent.push(body);
+      if (sent.length === 1) return route.abort('connectionreset');
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+        result: { id: 'TEST-3', project: 'test', inbox: true, undo: null, replayed: true },
+        data: { ui: { language: 'ja' }, projects: [{ id: 'test', name: '動作確認', tasks: [undated, { id: 'TEST-3', title: body.title, status: 'todo' }] }] },
+      }) });
+    });
+    await addPage.reload();
+    await addPage.getByRole('tab', { name: 'タスク' }).click();
+    await addPage.locator('[data-mobile-task-add]').click();
+    await addPage.locator('[data-mobile-task-form] input[name="title"]').fill('再送のタスク');
+    const submit = addPage.locator('[data-mobile-task-form] button[type="submit"]');
+    await submit.click();
+    await addPage.locator('#m-toast.err').waitFor();
+    await submit.click();
+    await addPage.locator('#m-toast:not(.err)', { hasText: 'TEST-3' }).waitFor();
+    assert.equal(sent.length, 2);
+    assert.match(sent[0].request_id, /^[0-9a-f]{32}$/);
+    assert.equal(sent[1].request_id, sent[0].request_id);
+    console.log('Mobile task list, date filter, details and Today render correctly; a resent add keeps its request ID.');
   } finally {
     await browser.close();
   }

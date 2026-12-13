@@ -89,13 +89,35 @@ def _preview(name: str, inp: dict) -> str:
 
 
 _PATH_ARGS = r"(?:[ \t]+(?:[\w./][\w./-]*))+"  # シェルの展開、リダイレクト、オプションを含まない引数
-_ENV_VALUE = r"""(?:[\w./,:@%+=-]*|'[^'\r\n]*'|"[^"`$\\!\r\n]*")"""
+_LITERAL_WORD = r"""(?:[\w./,:@%+=-]+|'[^'\r\n]*'|"[^"\x60$\\!\r\n]*")"""
+_LITERAL_ASSIGNMENTS = r"(?:[A-Za-z_][A-Za-z0-9_]*=" + _LITERAL_WORD + r"?[ \t]+)*"
 _ENV_PREFIX = re.compile(
-    r"(?:/usr/bin/)?env[ \t]+(?:[A-Za-z_][A-Za-z0-9_]*="
-    + _ENV_VALUE
-    + r"[ \t]+)*(?=(?:pwd|ls|cat|git)(?:[ \t]|$))",
+    r"(?:/usr/bin/)?env[ \t]+" + _LITERAL_ASSIGNMENTS + r"(?=(?:pwd|ls|cat|git)(?:[ \t]|$))",
     re.ASCII,
 )
+_SHELL_WRAPPER = re.compile(
+    r"""/bin/(?:bash|zsh|sh)[ \t]+-l?c[ \t]+(?:'([^']*)'|"([^"\x60$\\!]*)")"""
+)
+_PACK_OPERATION = re.compile(
+    r"(?:(?:/usr/bin/)?env[ \t]+)?" + _LITERAL_ASSIGNMENTS
+    + r"(?:[\w./-]*/)?python3?[ \t]+"
+    + r"""(?:(?:[\w./-]*/)?tasks\.py|'(?:[^'\r\n]*/)?tasks\.py'|"(?:[^"\x60$\\!\r\n]*/)?tasks\.py")"""
+    + r"[ \t]+pack(?:[ \t]+(?P<action>[a-z-]+)(?P<arguments>(?:[ \t]+" + _LITERAL_WORD + r")*))?",
+    re.ASCII,
+)
+_PACK_SUMMARIES = {
+    "show": "パックの情報を確認します。",
+    "check": "パックの設定とアイコンを点検します。",
+    "add": "パックをワークスペースに取り込みます。",
+    "new": "新しいパックのひな形を作ります。",
+    "on": "指定したパックや拡張を有効にします。",
+    "off": "指定したパックや拡張を無効にします。",
+    "pause": "パックを一時停止します。",
+    "resume": "パックを再開します。",
+    "export": "パックを ZIP ファイルに書き出します。",
+    "uninstall": "パックをマイパックから外します。",
+    "remove": "取り込んだパックを削除します。",
+}
 _BASH_SUMMARIES = (
     (r"pwd", "今作業しているフォルダを確認しようとしています。"),
     (r"ls(?:[ \t]+-[alh]{1,3})?(?:" + _PATH_ARGS + r")?", "フォルダの中にあるファイルやフォルダを一覧で確認しようとしています。"),
@@ -112,13 +134,20 @@ def _shell_summary(name: str, inp: dict) -> str | None:
     if name != "Bash" or not isinstance(command := inp.get("command"), str):
         return None
     command = command.strip()
+    if wrapper := _SHELL_WRAPPER.fullmatch(command):
+        command = (wrapper[1] or wrapper[2] or "").strip()
+    if pack := _PACK_OPERATION.fullmatch(command):
+        if not pack["action"]:
+            return "パックの一覧を表示します。"
+        if pack["arguments"]:
+            return _PACK_SUMMARIES.get(pack["action"])
     env_prefix = _ENV_PREFIX.match(command)
     operation = command[env_prefix.end():] if env_prefix else command
     for pattern, summary in _BASH_SUMMARIES:
         if re.fullmatch(pattern, operation, re.ASCII):
             return summary
     if re.match(r"umask[ \t]+[0-7]{3,4}[ \t]*&&[ \t]*\S", command):
-        return "新しいファイルを作るときのアクセス権を設定してから、別の操作を続けます。続く操作の影響は確認できません。"
+        return "新しいファイルを作るときのアクセス権を設定してから、次のコマンドを実行します。"
     return None
 
 

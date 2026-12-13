@@ -1,0 +1,1 @@
+- DayShirube Cloud: when the gateway is replaced, the PC now moves to the new gateway at once (answering in-flight requests on the old link) instead of waiting out its reconnect backoff.

@@ -28,6 +28,7 @@ const packCommunity = (() => {
   const locationLabel = (p,t) => Object.hasOwn(targets(p),t.target) ? text(targets(p)[t.target]) : esc(t.target);
   const spots = {timer:'[data-rl-action="timer"]',reading:".rl-reading-also",queue:".rl-queue",week:".rl-week",recall:".rl-recall",shelf:'[data-rl-tab="shelf"]'};
   let counts = {}, opened, checked = 0;
+  const drafts = {};   // unsent inline replies, per topic, while the window is open
   const number = n => n ? `<span class="pc-number">${n}</span>` : "";
   function entry(p, mode="board") {
     if (!SERVED || p && !eligible(p) || !p && !choices().length) return "";
@@ -54,11 +55,11 @@ const packCommunity = (() => {
     try { counts = (await call({action:"summary"})).counts; badges(); } catch {}
   }
   const titleOf = (m,d) => m.name || tr(m.user === d.user ? "自分" : "参加者");
-  function attribution(m,d) {
+  function attribution(m,d,extra="",tail="") {
     const label = titleOf(m,d);
     return `<div class="pc-by"><span class="pc-avatar tone-${parseInt(m.user[0],16)%4}">${esc(Array.from(label)[0])}</span><b>${esc(label)}</b>
-      ${m.user === d.owner && d.path ? `<small class="pc-boss">${tr("管理者")}</small>` : ""}
-      <small>${when(m.at)} · ${esc(m.version)}</small></div>`;
+      ${m.user === d.owner && d.path ? `<small class="pc-boss">${tr("管理者")}</small>` : ""}${extra}
+      <span class="pc-when"><small>${when(m.at)} · ${esc(m.version)}</small>${tail}</span></div>`;
   }
   function flag(t,key,me,ref="") {
     const users = t.flags[key + ref] || [];
@@ -89,21 +90,19 @@ const packCommunity = (() => {
     const small = () => dock() || innerWidth <= 778;
     const nav = () => `<div class="ds-seg pc-nav">${[["board",author ? "改善の受信箱" : "相談"],["tips","みんなの工夫"]].map(([k,v]) =>
       `<button type="button" data-pc="${k}" aria-pressed="${view === k}">${text(v)}</button>`).join("")}</div>`;
-    function header(title,prev=false) {
+    // One header row: title (with the pack switcher as its subtitle), view tabs and window actions.
+    function header(title,prev=false,{sub,raw=false,tabs=false}={}) {
+      const packs = !prev && !side ? choices() : [];
+      const subtitle = sub ?? (packs.length > 1 ? `<select data-pc-pack class="pc-pack" aria-label="${tr("パック")}">${packs.map(x =>
+        `<option value="${esc(x.id)}" ${p.id === x.id ? "selected" : ""}>${esc(packDisplayName(x))}${counts[x.id]?.unread ? " ("+counts[x.id].unread+")" : ""}</option>`).join("")}</select> · ${esc(data.version)}`
+        : `${esc(packDisplayName(p))} · ${esc(data.version)}`);
       return `<header class="pc-topline">${prev ? icon("back","戻る","left") : packIcon(p.id,p.icon)}
-        <div class="pc-name"><h2>${text(title)}</h2><small>${esc(packDisplayName(p))} · ${esc(data.version)}</small></div>
-        <div class="ds-spacer"></div>${prev ? "" : `<button type="button" class="ds-btn sm ghost pc-scope" data-pc="group">
+        <div class="pc-name"><h2>${raw ? esc(title) : text(title)}</h2><small>${subtitle}</small></div>
+        ${tabs ? nav() : ""}<div class="ds-spacer"></div>${prev ? "" : `<button type="button" class="ds-btn sm ghost pc-scope" data-pc="group">
           ${data.path ? I.users : I.home}${tr(data.path ? "グループ" : "手元のみ")}</button>
           ${icon("refresh","更新","refresh")}`}${icon("close","閉じる","x")}</header>`;
     }
-    function top() {
-      const packs = choices();
-      const switcher = side ? "" : `<select data-pc-pack class="ds-input" aria-label="${tr("パック")}">${packs.map(x =>
-        `<option value="${esc(x.id)}" ${p.id === x.id ? "selected" : ""}>${esc(packDisplayName(x))}${counts[x.id]?.unread ? " ("+counts[x.id].unread+")" : ""}</option>`).join("")}</select>`;
-      return header(side ? "この画面の相談" : author ? "改善の受信箱" : "相談と工夫") +
-        `<div class="pc-controls">${nav()}<div class="ds-spacer"></div>${switcher}${view !== "tips" ? button("post","相談する","plus","primary") :
-          button("tip","工夫を共有","plus","primary")}</div>`;
-    }
+    const top = () => header(side ? "この画面の相談" : author ? "改善の受信箱" : "相談と工夫",false,{tabs:true});
     function clearPin() {
       pin?.classList.remove("pc-pin");
       pin=null;
@@ -178,10 +177,12 @@ const packCommunity = (() => {
         ${optional ? `<option value="">${tr("すべての場所")}</option>`:""}${opts(targets(p),active)}</select>`;
     }
     function list() {
-      return `<aside class="pc-left pc-scroll"><div class="pc-search">${I.search}<input type="search" class="ds-input" placeholder="${tr("相談を検索")}" aria-label="${tr("相談を検索")}" value="${esc(search)}"></div>
-        ${Object.keys(targets(p)).length > 1 ? targetChooser(target,true) : ""}
-        <div class="pc-filters"><select class="ds-input" data-pc-filter aria-label="${tr("状態")}"><option value="">${tr("すべての状態")}</option>${opts(states,filter)}</select>
-          <label><input type="checkbox" data-pc-mine ${onlyMine?"checked":""}>${tr("参加中")}</label></div>
+      const state = onlyMine ? "mine" : filter;
+      return `<aside class="pc-left pc-scroll"><div class="pc-list-head"><div class="pc-search">${I.search}<input type="search" class="ds-input" placeholder="${tr("相談を検索")}" aria-label="${tr("相談を検索")}" value="${esc(search)}"></div>
+        ${button("post","相談する","plus","primary sm")}</div>
+        <div class="pc-filters">${Object.keys(targets(p)).length > 1 ? targetChooser(target,true) : ""}
+          <select class="ds-input" data-pc-filter aria-label="${tr("状態")}"><option value="">${tr("すべての状態")}</option>
+          <option value="mine" ${state==="mine"?"selected":""}>${tr("参加中")}</option>${opts(states,state)}</select></div>
         <div data-pc-threads>${threads()}</div></aside>`;
     }
     function tile(m,t) {
@@ -196,22 +197,24 @@ const packCommunity = (() => {
       return `<section class="pc-welcome pc-scroll">
         <div class="pc-intro">${packIcon(p.id,p.icon)}<h2>${tr("どこを、どう変えたいですか？")}</h2>
         <p>${tr(data.path ? "質問やアイデアをグループで話し合えます。" : "手元で相談を整理できます。仲間とやりとりするには共有先を選びます。")}</p>
-        ${Object.keys(targets(p)).length > 1 ? targetChooser(target,true) : ""}
-        <div class="pc-inline">${button("post","最初の相談を書く","chat","primary")}${!data.path && shareable() ? button("group","共有を始める","users") : ""}</div></div>
+        <div class="pc-inline">${button("post","最初の相談を書く","chat","primary")}${dock() && p.id==="reading-log" ? button("locate","画面から選ぶ","target") : ""}
+        ${!data.path && shareable() ? button("group","共有を始める","users") : ""}</div></div>
         ${example ? `<div class="pc-example"><h3>${tr("工夫を試す")}</h3>${tile(example)}</div>` : ""}</section>`;
     }
 
     function message(t,m) {
       const isChange = m.action === "status", isResult = m.action === "result";
-      const badge = isChange ? tag(m.state) + (m.release ? `<b>${esc(m.release)} ${tr("公開")}</b>`:"") :
+      const badge = isChange ? tag(m.state) + (m.release ? `<small>${esc(m.release)} ${tr("公開")}</small>`:"") :
         isResult ? `<span class="pc-tag ${m.outcome==="ok"?"pc-done":"pc-bug"}">${text(m.outcome==="ok"?"使えた":"まだ困る")} · ${text(m.device==="pc"?"PC":"スマホ")}</span>`:"";
-      return `<article class="pc-msg">${attribution(m,data)}${m.removed ? `<small>${tr("取り下げ済み")}</small>` :
-        `<div class="pc-inline">${badge}</div><p>${esc(m.body)}</p>
+      const remove = !m.removed && (m.user === data.user || mine()) ?
+        `<button class="ds-btn sm ghost pc-remove" aria-label="${tr("取り下げる")}" title="${tr("取り下げる")}" data-pc-remove="${m.id}">${I.trash}</button>` : "";
+      const reactions = (m === t ? flag(t,"support",data.user) + flag(t,"trial",data.user) : "") +
+        (m.changes.length ? flag(t,"thanks",data.user,m.id)+flag(t,"adopt",data.user,m.id) : "");
+      return `<article class="pc-msg">${attribution(m,data,badge,remove)}${m.removed ? `<small>${tr("取り下げ済み")}</small>` :
+        `${m.body ? `<p>${esc(m.body)}</p>` : ""}
         ${m.incompatible ? `<small>${tr("この版には対応しない設定があります")}</small>`:""}
         ${m.changes.length && data.sheet ? tile(m,t) : ""}
-        <div class="pc-inline">${m === t ? flag(t,"support",data.user) + flag(t,"trial",data.user) : ""}
-        ${m.changes.length ? flag(t,"thanks",data.user,m.id)+flag(t,"adopt",data.user,m.id):""}
-        ${m.user === data.user || mine() ? `<button class="ds-btn sm ghost pc-remove" aria-label="${tr("取り下げる")}" title="${tr("取り下げる")}" data-pc-remove="${m.id}">${I.trash}</button>`:""}</div>`}</article>`;
+        ${reactions ? `<div class="pc-inline pc-reactions">${reactions}</div>` : ""}`}</article>`;
     }
     function outcomes(t) {
       if (!t.releaseId) return "";
@@ -224,26 +227,33 @@ const packCommunity = (() => {
     function detail(t) {
       const verify = t.releaseId && t.state !== "done";
       return `<div class="pc-detail"><div class="pc-scroll pc-convo">
-        <div class="pc-inline"><small>${locationLabel(p,t)}</small>${chip(t)}<div class="ds-spacer"></div>
-          ${button("mute",t.muted?"通知を再開":"通知を停止",null,"sm ghost")}</div>
+        <div class="pc-inline pc-meta"><small>${locationLabel(p,t)}</small>${chip(t)}<div class="ds-spacer"></div>
+          <details class="pk-manage-menu pc-more"><summary aria-label="${tr("その他の操作")}" title="${tr("その他の操作")}">${I.ellipsis}</summary>
+          <div class="pk-manage-options">${button("mute",t.muted?"通知を再開":"通知を停止",t.muted?"mail":"zz","sm ghost")}
+          ${author && mine() ? button("ai","AIと再現手順を作る","spark","sm ghost")+button("task","タスクにする","plus","sm ghost")+
+            button("feature",t.featured?"おすすめから外す":"おすすめに載せる","star","sm ghost") : ""}</div></details></div>
         <h2>${esc(t.title)}</h2>
         ${t.featured ? `<small class="pc-by">${I.star}${tr("おすすめの使い方")}</small>` : ""}
         ${outcomes(t)}${current(t).map(m=>message(t,m)).join("")}
         ${verify ? `<div class="pc-verify"><b>${esc(t.release)} · ${tr("試した結果")}</b>
           ${t.release === data.version ? `<div class="pc-inline">${button("ok","使えた","check","sm")}${button("still","まだ困る","alert","sm")}</div>`:
           `<p>${tr("手元の版と異なります。更新内容を確認してください。")}</p>${p.source ? button("update","更新を確認","refresh","sm"):""}`}</div>` : ""}
-        ${author && mine()? `<div class="pc-inline pc-manage">${button("ai","AIと再現手順を作る","spark","sm")}
-           ${button("task","タスクにする","plus","sm")}${button("feature",t.featured?"おすすめから外す":"おすすめに載せる","star","sm")}</div>`:""}
-        </div><footer class="pc-footer">${button("reply","返信する","chat",author && mine()?"":"primary")}
-          ${data.sheet ? button("attach","工夫を添える","spark","sm ghost"):""}<span></span>
-          ${mine()? button("status","対応を記録","checks",author?"primary":""):""}</footer></div>`;
+        </div><footer class="pc-footer pc-reply">
+          <textarea class="ds-input" name="reply" rows="1" maxlength="1400" aria-label="${tr("返信")}"
+            placeholder="${tr("返信を書く（個人情報は書かない）")}">${esc(drafts[t.id] || "")}</textarea>
+          <div class="pc-inline">${data.sheet ? button("attach","工夫を添える","spark","sm ghost"):""}
+            <small class="pc-scope-note">${I.shield}${tr(data.path ? "グループ全員に表示されます。" : "手元にのみ保存されます。")}</small><span></span>
+            ${mine()? button("status","対応を記録","checks","sm"):""}
+            <button type="button" class="ds-btn sm primary" data-pc="quick" ${drafts[t.id]?.trim() ? "" : "disabled"}
+              title="${tr("⌘/Ctrl + Enter で送信")}">${I.send}${tr(data.path ? "送信" : "保存")}</button></div></footer></div>`;
     }
     function board() {
       if (view === "tips") {
         const list = items(data,p);
-        return top()+`<div class="pc-scroll pc-tips"><h2>${tr(data.sheet?"好きなところだけ、取り入れる":"みんなの工夫")}</h2>
-        <p>${tr(data.sheet?"今の表示と見比べて、使いたい設定だけを選べます。":"便利な使い方や、役に立った場面を共有しましょう。")}</p>
-        ${list.map(m=>tile(m)+(m.topic && m.changes.length ? `<button data-pc-topic="${m.topic}" class="ds-btn ghost sm">${I.chat}${tr("元の相談を開く")}${I.right}</button>` : "")).join("") || `<p>${tr("まだ工夫がありません")}</p>`}
+        return top()+`<div class="pc-scroll pc-tips"><div class="pc-tips-head"><div><h2>${tr(data.sheet?"好きなところだけ、取り入れる":"みんなの工夫")}</h2>
+        <p>${tr(data.sheet?"今の表示と見比べて、使いたい設定だけを選べます。":"便利な使い方や、役に立った場面を共有しましょう。")}</p></div>
+        ${button("tip","工夫を共有","plus","primary sm")}</div>
+        ${list.map(m=>tile(m)+(m.topic && m.changes.length ? `<button data-pc-topic="${m.topic}" class="ds-btn ghost sm pc-source">${I.chat}${tr("元の相談を開く")}${I.right}</button>` : "")).join("") || `<p>${tr("まだ工夫がありません")}</p>`}
         </div>`;
       }
       if (!data.topics.length) return top()+welcome();
@@ -302,6 +312,7 @@ const packCommunity = (() => {
         form.querySelectorAll("[data-pc-value]").forEach(s=>s.onchange=()=>{form.querySelector(`[data-pc-check="${s.dataset.pcValue}"]`).checked=true;});
         if (post) form.elements.kind.onchange=()=>{if(form.elements.kind.value==="tip") form.querySelector("details").open=true;};
       }
+      if (extras.body) form.elements.body.value=extras.body;
       form.querySelector(post?'input[name="title"]':"textarea").focus();
     }
     function reviewForm() {
@@ -337,9 +348,26 @@ const packCommunity = (() => {
       node.classList.add("is-error");
       node.textContent=msg;
     }
+    // Show every choice with the shared menu (DSUI.pick). The hidden select keeps holding the value,
+    // so forms and change handlers work as before.
+    function menus() {
+      el.querySelectorAll("select").forEach(select => {
+        const slot=document.createElement("span");
+        select.after(slot);
+        select.hidden=true;
+        DSUI.pick(slot,{
+          label:select.getAttribute("aria-label") || select.labels?.[0]?.firstChild?.textContent.trim(),
+          items:[...select.options].map(o=>({value:o.value,name:o.textContent})),
+          value:select.value,
+          right:select.matches("[data-pc-filter],[data-pc-value]"),
+          onChange:v=>{ select.value=v; select.dispatchEvent(new Event("change",{bubbles:true})); }
+        });
+      });
+    }
     function frame(html) {
       el.classList.toggle("pc-side",dock());
       el.innerHTML=html;
+      menus();
       const undo = data?.undo && ["board","tips"].includes(view);
       const note = notice || (data?.skipped ? tr("一部の投稿を読み込めませんでした") : undo ? tr("工夫を自分用に保存しました") : "");
       el.querySelector("header")?.insertAdjacentHTML("afterend",`<div class="pc-notice" role="status" ${note?"":"hidden"}>${esc(note)}${undo ? button("undo","元に戻す","undo","ghost sm"):""}</div>`);
@@ -406,9 +434,11 @@ const packCommunity = (() => {
         }
         if (!small() && !topic) topic=visible()[0];
         if (side && action==="load" && !topic) topic=visible().find(t=>t.unread && t.release===data.version && t.state!=="done");
-        paint(["reply","status","result"].includes(action));
+        const added=["reply","status","result"].includes(action);
+        if (action==="reply") delete drafts[selected];
+        paint(added);
         const convo=el.querySelector(".pc-convo");
-        if (convo && selected===topic?.id && position) convo.scrollTop=position;
+        if (convo && !added && selected===topic?.id && position) convo.scrollTop=position;
       } catch(err) {
         if (!data) frame(`<header class="pc-topline"><h2>${tr("相談と工夫")}</h2><span class="ds-spacer"></span>${icon("close","閉じる","x")}</header>
           <div class="pc-fields-area">${button("refresh","再試行","refresh")}${button("leave","手元の相談に戻る","home")}</div>`);
@@ -431,13 +461,23 @@ const packCommunity = (() => {
     }
     el.oninput=e=>{
       if (e.target.matches('input[type="search"]')) { search=e.target.value; updateList(); }
+      if (e.target.matches("[name=reply]") && topic) {
+        drafts[topic.id]=e.target.value;
+        el.querySelector('[data-pc="quick"]').disabled=!e.target.value.trim();
+      }
     };
+    el.addEventListener("keydown",e=>{
+      if (e.key==="Enter" && (e.metaKey || e.ctrlKey) && e.target.matches("[name=reply]")) { e.preventDefault(); quickReply(); }
+    });
+    function quickReply() {
+      const body=(drafts[topic?.id] || "").trim();
+      if (body) send("reply",{body});
+    }
     el.onchange=e=>{
       const input=e.target;
       if (input.matches("[data-pc-pack]")) return start(lookup(input.value),author?"author":view);
       if (input.matches("[name=target]")) markTarget(input.value);
-      if (input.matches("[data-pc-filter]")) filter=input.value;
-      else if (input.matches("[data-pc-mine]")) onlyMine=input.checked;
+      if (input.matches("[data-pc-filter]")) { onlyMine=input.value==="mine"; filter=onlyMine ? "" : input.value; }
       else if (input.matches("[data-pc-target]")) target=input.value;
       else return;
       if (el.querySelector("[data-pc-threads]")) updateList();
@@ -459,6 +499,7 @@ const packCommunity = (() => {
       const b=e.target.closest("button");
       if (!b || fetching && b.dataset.pc!=="close") return;
       const {pc:k,pcTopic,pcFlag,pcIdea,pcRemove,ref}=b.dataset;
+      b.closest("details.pc-more")?.removeAttribute("open");
       if (pcTopic) {
         if (editor && !await askOk(tr("書きかけの内容を破棄して相談を開きますか？"))) return;
         editor=null;
@@ -496,7 +537,8 @@ const packCommunity = (() => {
         case "leave": send(k);break;
         case "post": case "reply": case "status": compose(k);break;
         case "tip": compose("post",{kind:"tip",attach:true});break;
-        case "attach": compose("reply",{attach:true});break;
+        case "attach": compose("reply",{attach:true,body:drafts[topic.id] || ""});break;
+        case "quick": quickReply();break;
         case "still": case "ok": compose("result",{outcome:k});break;
         case "send": send(editor.action,editor.req);break;
         case "feature": send(k,{on:!topic.featured});break;
@@ -516,6 +558,8 @@ const packCommunity = (() => {
     const resize=()=>{if (small()!==compact) { compact=small();if (["board","tips"].includes(view)) paint(); }};
     window.addEventListener("resize",resize);
     el.addEventListener("cancel",event=>{
+      const box=document.activeElement;
+      if (box?.matches?.("[name=reply]") && box.value.trim()) { event.preventDefault(); box.blur(); return; }
       if (editor || view==="preview" || view==="group" || small() && topic && view==="board") {event.preventDefault();back();}
     });
     el.addEventListener("close",()=>{

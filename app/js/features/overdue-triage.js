@@ -117,7 +117,7 @@ function overdueDialog(list) {
 }
 
 async function openOverdueTriage() {
-  if (!EDIT) { toast(tr("編集はオフです（右上のペンでオン）"), "warn"); return; }
+  if (!EDIT) { editOffToast(); return; }
   let list;
   try { list = await apiGet("/api/overdue"); }
   catch (err) { toast(tr("期限超過を読めませんでした: {0}", { 0: err.message }), "err"); return; }

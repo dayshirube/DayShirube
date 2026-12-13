@@ -206,6 +206,9 @@ def poll_pairing(ws: Path, url: str, poll: str) -> str:
     return str(d.get("status") or "unknown")
 
 
+DRAIN_MAX = 90   # seconds a draining link may stay open after the new one is up
+
+
 class CloudLink(relay_link.Link):
     """relay_link.Link の受け渡しを使い、DayShirube Cloud の入口につなぐ（大きな返事も同じ線で返す）。"""
 
@@ -215,9 +218,9 @@ class CloudLink(relay_link.Link):
         self.url = conf["url"] + "/m.html"
         self.key_rejected = False
 
-    def _handle(self, req: dict, body: bytes) -> None:
-        try:
-            self._respond(self.ctrl, req["id"], *self._forward(req, body))
+    def _handle(self, req: dict, body: bytes, ws=None) -> None:
+        try:   # answer on the link the request came in on (it may be draining while a new link is open)
+            self._respond(ws or self.ctrl, req["id"], *self._forward(req, body))
         except Exception as ex:   # 1件の失敗で全体を止めない
             self.log(f"[cloud] 依頼の処理に失敗: {ex}")
 
@@ -242,18 +245,44 @@ class CloudLink(relay_link.Link):
         self.connected, self.error = True, ""
         self.log(f"[cloud] つなぎました: {self.conf['url']}")
         threading.Thread(target=self._keepalive, args=(ws,), daemon=True).start()
+        draining = False
         try:
-            while not self.stop.is_set():
-                op, data = ws.recv()
-                if op != 1:
-                    continue
-                msg = json.loads(data)
-                if "request" in msg:
-                    req, body = self._read_request(ws, msg)
-                    threading.Thread(target=self._handle, args=(req, body), daemon=True).start()
+            draining = self._serve(ws, until_drain=True)
         finally:
             self.ctrl = None
             self.connected = False
+            if draining:   # the gateway is stopping: reconnect now, keep this link only for answers still owed
+                self.log("[cloud] 入口が入れ替わります。すぐにつなぎ直します")
+                self.reconnect_now = True
+                threading.Thread(target=self._finish_drain, args=(ws,), daemon=True).start()
+            else:
+                ws.close()
+
+    def _serve(self, ws, until_drain: bool = False) -> bool:
+        """Read requests from one link. Returns True when the gateway asked us to drain."""
+        while not self.stop.is_set():
+            op, data = ws.recv()
+            if op != 1:
+                continue
+            msg = json.loads(data)
+            if "request" in msg:
+                req, body = self._read_request(ws, msg)
+                threading.Thread(target=self._handle, args=(req, body, ws), daemon=True).start()
+            elif "drain" in msg and until_drain:
+                return True
+        return False
+
+    def _finish_drain(self, ws) -> None:
+        """Keep a draining link open until the gateway closes it (it waits for our answers), at most DRAIN_MAX."""
+        timer = threading.Timer(DRAIN_MAX, ws.close)
+        timer.daemon = True
+        timer.start()
+        try:
+            self._serve(ws)
+        except (ConnectionError, OSError, ValueError):
+            pass
+        finally:
+            timer.cancel()
             ws.close()
 
 

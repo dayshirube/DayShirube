@@ -36,9 +36,11 @@ function navEditOpen() {
   dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("サイドバーを整える")}</h3>
       <button type="submit" class="icon-btn" value="ok" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
     ${typeof navStyleSeg === "function" ? navStyleSeg() : ""}
+    <div data-nav-folder-settings></div>
     <p class="ask-hint">${tr("使わない画面はオフにして隠せます。")}</p>
     <div class="ne-list">${rows.join("")}</div></form>`;
   document.body.appendChild(dlg);
+  navFolderSettings($("[data-nav-folder-settings]", dlg));
   dlg.addEventListener("change", async (e) => {
     const sw = e.target.closest("[data-ne-route]"); if (!sw) return;
     const link = $(`#nav a[data-route="${CSS.escape(sw.dataset.neRoute)}"]`);

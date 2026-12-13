@@ -1,0 +1,1 @@
+- Explain common pack commands on terminal approval cards and show the command preview when no plain-language description is available.

@@ -131,6 +131,7 @@ class Link:
         self.connected = False   # 設定の画面に出す状態
         self.error = ""
         self.url = ""
+        self.reconnect_now = False   # the far end asked us to move to a new link at once (gateway drain)
 
     def _forward(self, req: dict, body: bytes) -> tuple[int, dict, bytes]:
         """remote.py に渡す。"""
@@ -178,6 +179,10 @@ class Link:
                     break
                 self.error = str(ex)[:200]
                 self.log(f"[link] 切れました（{ex}）。{wait} 秒後につなぎ直します")
+            if self.reconnect_now:   # a planned handover, not a failure: no backoff
+                self.reconnect_now = False
+                wait = 2
+                continue
             if time.time() - t0 > 60:
                 wait = 2
             self.stop.wait(wait)

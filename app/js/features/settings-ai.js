@@ -32,7 +32,7 @@ function aiConnCards(a) {
 // DayShirube AI: 使う／使わない・API キー・作業用のログイン・代金と予算
 function aiBridgeCard(a, row) {
   const ok = (b, t) => `<span class="badge ${b ? "st-done" : "st-waiting"}">${b ? I.check : I.alert}${esc(t)}</span>`;
-  const sw = `<label class="set-switch"><input type="checkbox" data-set-bridge-ai ${a.bridge_ai ? "checked" : ""} ${SETTINGS.saving ? "disabled" : ""} aria-label="${tr("DayShirube AI を使う")}"><span class="set-switch-ui" aria-hidden="true"></span></label>`;
+  const sw = `<label class="ds-switch"><input type="checkbox" data-set-bridge-ai ${a.bridge_ai ? "checked" : ""} ${SETTINGS.saving ? "disabled" : ""} aria-label="${tr("DayShirube AI を使う")}"><span class="ds-switch-track" aria-hidden="true"></span></label>`;
   const ready = a.bridge_ai && a.key_saved && a.codex_api_login;
   const keyStatus = a.key_saved
     ? `${ok(true, tr("保管済み"))} <small class="sub">${esc(a.key_name || "")}</small>`

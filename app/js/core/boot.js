@@ -10,7 +10,7 @@ document.addEventListener("click", async (e) => {
   if (copy) { e.preventDefault(); e.stopPropagation(); copyText(copy.dataset.copy, copy.dataset.copyMsg); return; }
   if (el.closest("#addBtn")) { addTask(); return; }
   if (el.closest("#notifyBtn")) { showNotifications(); return; }
-  if (el.closest("#editBtn")) { localStorage.setItem("focus-edit", EDIT ? "off" : "on"); location.reload(); return; }
+  if (el.closest("#editBtn")) { toggleEdit(); return; }
   const rt = el.closest("[data-retro]"); if (rt) { const v = +rt.dataset.retro, n = (D.retro?.weeks || []).length; state.retroIdx = v === 0 ? null : Math.min(n - 1, Math.max(0, (state.retroIdx ?? n - 1) + v)); render(false); return; }
   const sw = el.closest("[data-start-work]"); if (sw) { e.stopPropagation(); startWork(sw.dataset.startWork); return; }
   const dsk = el.closest("[data-day-skill]"); if (dsk) { e.stopPropagation(); startDaySkill(dsk.dataset.daySkill); return; }
@@ -65,7 +65,6 @@ document.addEventListener("click", async (e) => {
     chatPickImages(isNaN(pi) ? CH.ap : pi); return;
   }
   const dfl = el.closest("[data-chat-file-del]"); if (dfl) { const pi = +dfl.closest("[data-pane]")?.dataset.pane; const P = CH.panes[pi]; if (P) { (P.files || []).splice(+dfl.dataset.chatFileDel, 1); chatPaintImgs(pi); } return; }
-  const di = el.closest("[data-chat-img-del]"); if (di) { const pi = +di.closest("[data-pane]")?.dataset.pane; const P = CH.panes[pi]; if (P) { P.imgs.splice(+di.dataset.chatImgDel, 1); chatPaintImgs(pi); } return; }
   const ew = el.closest("[data-chat-endwork]"); if (ew) { const pi = +ew.closest("[data-pane]")?.dataset.pane; if (!isNaN(pi)) chatActivate(pi); chatEndWork(); return; }
   if (el.closest("[data-chat-skill]")) { chatLearnSkill(); return; }
   const rec = el.closest("[data-chat-record]"); if (rec) { const pi = +rec.closest("[data-pane]")?.dataset.pane; if (!isNaN(pi)) chatActivate(pi); chatRecord(); return; }
@@ -180,7 +179,6 @@ function applyNav() {
   });
   links.forEach((a) => { if (packHide(a.dataset.route)) hidden.add(a.dataset.route); });
   links.forEach((a) => { a.hidden = a.dataset.route !== "chat" && hidden.has(a.dataset.route); const k = a.querySelector(".nav-key"); if (k) k.outerHTML = ""; });
-  $$("#nav .nav-group").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("nav-group")) { if (n.matches("a[data-route]") && !n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
   const vis = links.filter((a) => !a.hidden).map((a) => a.dataset.route);
   const letterOf = Object.fromEntries(Object.entries(NAV_LETTERS).map(([k, r]) => [r, k]));
   // パックの画面の文字キー（pack.yaml の screens の key）。本体の画面とほかの操作のキーに重なるものは振らない
@@ -199,6 +197,7 @@ function applyNav() {
   NAV_KEYS = Object.fromEntries(NAV_KEY_LIST);
   NAV_KEY_LIST.forEach(([k, r]) => { const a = $(`#nav a[data-route="${r}"]`); if (a && !a.querySelector(".nav-key")) a.insertAdjacentHTML("beforeend", `<kbd class="nav-key">${k}</kbd>`); });
   if (typeof navTarget === "function") Object.keys(NAV_SUBS).forEach((g) => $(`#nav a[data-route="${g}"]`)?.setAttribute("href", "#/" + navTarget(g)));   // サイドバーの項目は、その中で最後に見た画面を開く
+  navFoldersApply(links);
   $(".brand")?.setAttribute("href", "#/" + homeRoute());
   packWelcomeBadge();
   if (typeof navStyleApply === "function") navStyleApply();   // パック・拡張の項目にも名前の吹き出し
@@ -274,7 +273,7 @@ function toast(msg, kind = "ok", action = null, tap = null) {
   t.className = `toast ${kind}${tap ? " tap" : ""}`;
   const actionBtn = action?.icon
     ? `<button type="button" class="toast-act" aria-label="${esc(action.label)}" title="${esc(action.label)}">${action.icon}</button>`
-    : action ? `<button type="button" class="toast-act">${I.undo}${esc(action.label)}</button>` : "";
+    : action ? `<button type="button" class="toast-act">${action.lead ?? I.undo}${esc(action.label)}</button>` : "";
   t.innerHTML = `${kind === "ok" ? I.check : I.alert}<span>${esc(msg)}</span>${actionBtn}`;
   if (action) $(".toast-act", t).onclick = (e) => { e.stopPropagation(); toastHide(); action.run?.(); };
   t.onclick = tap ? () => { toastHide(); tap(); } : null;
@@ -324,13 +323,19 @@ window.addEventListener("resize", moveIndicator);
 
 if (EDIT) $("#addBtn").hidden = false;
 const eb = $("#editBtn");
-if (eb) { eb.hidden = !SERVED; eb.classList.toggle("on", EDIT); eb.setAttribute("aria-pressed", EDIT); eb.title = EDIT ? "画面での編集: オン（押すとオフ）" : "画面での編集: オフ（押すとオン）"; }
+if (eb) { eb.hidden = !SERVED; eb.classList.toggle("on", EDIT); eb.setAttribute("aria-pressed", EDIT); eb.title = eb.ariaLabel = EDIT ? tr("編集モード: オン（押すとオフ）") : tr("編集モード: オフ（押すとオン）"); eb.removeAttribute("data-l10n-attrs"); }
+// Right after switching, say what the mode allows (the switch reloads the page)
+{ const was = sessionStorage.getItem("edit-toggled"); sessionStorage.removeItem("edit-toggled"); if (was && SERVED) setTimeout(() => toast(EDIT ? tr("編集モードをオンにしました。完了のチェック・ドラッグ・時間割・タスクの追加と編集ができます") : tr("編集モードをオフにしました。画面は見るだけになります")), 400); }
 const settingsBtn = $("#settingsBtn");
 if (settingsBtn) settingsBtn.innerHTML = I.settings;
 if (!COLUMN_FRAME) { renderNotifyBtn(); loadNotifyWin().then(notifyCheck); syncNotificationHistory(); }
 redirectCodexBookmark();
 const noticeSession = chatNoticeSession();
 Bridge.on("render", startAfterPaint);
+Bridge.on("data", () => {
+  navFoldersApply(navFolderLinks());
+  moveIndicator();
+});
 renderChrome(); render(false);
 if (noticeSession) chatOpenNotice(noticeSession);
 if (params.get("task")) openTask(params.get("task"));

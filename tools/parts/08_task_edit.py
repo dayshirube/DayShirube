@@ -41,7 +41,7 @@ def _save_checked(path: Path, before: str, after: str, token_id: str) -> str:
     return token
 
 
-def update_task(task_id: str, fields: dict) -> dict:
+def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> dict:
     """タイトル・期限・優先度・見積・次の一手・待ちの内容を書き換える。変えた点は log に `[画面] …` で残す。"""
     p, old = _task_and_project(task_id)
     path = PROJECTS / p["_file"]
@@ -99,7 +99,7 @@ def update_task(task_id: str, fields: dict) -> dict:
     if old.get("inbox") and expect.get("next_action"):
         e += _del_field(lines, s, e, ind, "inbox")
         changes.append("未整理を解除")
-    _log_append(lines, s, e, ind, dt.date.today().isoformat(), f"{SCREEN_TAG} " + "、".join(changes))
+    _log_append(lines, s, e, ind, dt.date.today().isoformat(), f"{SCREEN_TAG} " + "、".join(changes), req_marker)
     after = "\n".join(lines)
     got = next(t for t in yaml.safe_load(after)["tasks"] if t.get("id") == task_id)
     for key, v in expect.items():
@@ -110,7 +110,7 @@ def update_task(task_id: str, fields: dict) -> dict:
     return {"id": task_id, "changed": changes, "undo": _save_checked(path, before, after, task_id)}
 
 
-def add_task(req: dict) -> dict:
+def add_task(req: dict, req_marker: str | None = None) -> dict:
     """大枠の tasks の末尾にタスクを足す。次の一手が空なら「未整理（inbox）」として入れ、棚卸で整理する。"""
     pid = req.get("project")
     p = next((x for x in load_projects() if x.get("id") == pid), None)
@@ -160,7 +160,7 @@ def add_task(req: dict) -> dict:
     if inbox:
         block.append(f"{b}inbox: true")
     note = req.get("note") or f"{SCREEN_TAG} タスクを追加" + ("（未整理。棚卸で期限・次の一手を決める）" if inbox else "")
-    block += [f"{b}log:", f"{b}  - {{date: {today}, note: {_yaml_str(note)}}}"]
+    block += [f"{b}log:", f"{b}  - {{date: {today}, note: {_yaml_str(note)}" + (f', req: "{req_marker}"' if req_marker else "") + "}"]
     lines[j:j] = ([""] if j > ti + 1 and lines[j - 1].strip() else []) + block
     after = "\n".join(lines)
     if not after.endswith("\n"):
@@ -186,7 +186,7 @@ def waiting_info(t: dict, day: dt.date, hol: set, profile: dict | None = None) -
             "nudged": nud, "nudge": quiet is not None and quiet >= limit}
 
 
-def nudge_task(task_id: str) -> dict:
+def nudge_task(task_id: str, req_marker: str | None = None) -> dict:
     """催促したことを記録する（last_nudged と log）。"""
     p, old = _task_and_project(task_id)
     if old.get("status") != "waiting":
@@ -198,7 +198,7 @@ def nudge_task(task_id: str) -> dict:
     today = dt.date.today().isoformat()
     e += _set_field(lines, s, e, ind, "last_nudged", today)
     who = "、".join(old.get("people") or [])
-    _log_append(lines, s, e, ind, today, f"{SCREEN_TAG} 催促した" + (f"（{who}）" if who else ""))
+    _log_append(lines, s, e, ind, today, f"{SCREEN_TAG} 催促した" + (f"（{who}）" if who else ""), req_marker)
     return {"id": task_id, "undo": _save_checked(path, before, "\n".join(lines), task_id)}
 
 
@@ -334,6 +334,18 @@ def worklog_cli(args: list[str]) -> int:
 
 def task_action(req: dict) -> dict:
     act = req.get("action")
+    req_marker = None
+    if act in ("add", "update", "triage") and req.get("request_id") is not None:   # resend-safe (tools/request_ids.py); caller holds worklog_lock
+        import request_ids
+        if not request_ids.valid(req["request_id"]):
+            raise ValueError("request_id が不正です")
+        if act == "triage":   # finish only the tasks a lost or crashed earlier send did not reach
+            skip = request_ids.marked(load_projects(), req)
+            return overdue_apply(req.get("items"), request_ids.marker(req), skip)
+        done = request_ids.replay(req, load_projects())
+        if done:
+            return done
+        req_marker = request_ids.marker(req)
     if act == "work_start":
         return work_start(req["id"])
     if act == "work_log":
@@ -343,14 +355,14 @@ def task_action(req: dict) -> dict:
             _, task = _task_and_project(req["id"])
             if str(task.get("due") or "") != str(req["expected_due"] or ""):
                 raise ValueError("期限が変わりました。タスクを確認してください")
-        return update_task(req["id"], req.get("fields") or {})
+        return update_task(req["id"], req.get("fields") or {}, req_marker)
     if act == "add":
         if req.get("check_duplicate"):
             project = next((p for p in load_projects() if p.get("id") == req.get("project")), {})
             title = _one_line(req.get("title"))
             if any(_one_line(t.get("title")) == title for t in project.get("tasks") or []):
                 raise ValueError("同じ名前のタスクがあります。ボードで確認してください")
-        return add_task(req)
+        return add_task(req, req_marker)
     if act == "nudge":
         return nudge_task(req["id"])
     if act == "triage":   # parts/32_overdue.py

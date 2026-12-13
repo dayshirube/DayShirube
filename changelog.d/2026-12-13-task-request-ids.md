@@ -1,0 +1,1 @@
+- Phone task adds and next-action edits are now resend-safe: a request ID stored in the task log returns the saved result instead of writing twice, and a reused ID with different content gets HTTP 409.

@@ -11,13 +11,48 @@ const chatReadImage = (url) => new Promise((resolve, reject) => {
   image.src = url;
 });
 
-function chatImageEditButton(index) {
-  const label = esc(tr("添付画像 {0} を編集", { 0: index + 1 }));
+function chatImagePreviewButtons() {
   const icons = typeof I === "undefined" ? IC : I;
-  return `<button type="button" class="chat-image-edit" data-chat-image-edit="${index}" aria-haspopup="dialog" aria-label="${label}" title="${label}"><span aria-hidden="true">${icons.edit}</span></button>`;
+  return `<button type="button" class="btn sm chat-image-preview-action" data-preview-edit aria-haspopup="dialog"><span aria-hidden="true">${icons.edit}</span>${esc(tr("編集"))}</button>
+    <button type="button" class="btn sm chat-image-preview-action" data-preview-remove>${esc(tr("添付から外す"))}</button>`;
 }
 
-async function chatEditImage(button, attachment, replace) {
+function chatBindImagePreview(overlay, closeButton, { attachment, getFocus, change }) {
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", tr("添付画像"));
+  const focus = (target) => target?.focus({ preventScroll: true });
+  const close = () => { overlay.remove(); focus(getFocus()); };
+  overlay.querySelector("[data-preview-edit]").onclick = () => {
+    close();
+    chatEditImage(getFocus, attachment, change);
+  };
+  overlay.querySelector("[data-preview-remove]").onclick = () => {
+    overlay.remove();
+    focus(change(null) || getFocus());
+  };
+  overlay.addEventListener("click", () => {
+    if (overlay.isConnected && !overlay.contains(document.activeElement)) focus(closeButton);
+  });
+  const first = overlay.querySelector("button");
+  overlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === "Tab") {
+      const from = event.shiftKey ? first : closeButton;
+      if (event.target === from) {
+        event.preventDefault();
+        focus(event.shiftKey ? closeButton : first);
+      }
+    }
+  });
+  focus(closeButton);
+  return close;
+}
+
+async function chatEditImage(getFocus, attachment, replace) {
   if (!attachment || document.querySelector(".chat-image-editor[open]")) return;
   const label = (text) => esc(tr(text));
   const icons = typeof I === "undefined" ? IC : I;
@@ -49,10 +84,10 @@ async function chatEditImage(button, attachment, replace) {
     </footer>`;
   const find = (selector) => dialog.querySelector(selector);
   const undo = find("[data-undo]"), apply = find("[data-apply]"), status = find("[data-status]");
-  let restoreFocus = button;
+  let focusTarget;
   dialog.addEventListener("close", () => {
     dialog.remove();
-    restoreFocus?.focus({ preventScroll: true });
+    (focusTarget?.isConnected ? focusTarget : getFocus())?.focus({ preventScroll: true });
   }, { once: true });
   dialog.addEventListener("keydown", (event) => {
     event.stopPropagation();
@@ -220,7 +255,7 @@ async function chatEditImage(button, attachment, replace) {
       if (!url.startsWith("data:image/") || chatImageBytes(url) > CHAT_IMAGE_MAX_BYTES) throw new Error();
       const target = replace(chatImageAttachment(url));
       if (target === false) throw new Error();
-      restoreFocus = target;
+      focusTarget = target;
       dialog.close();
     } catch {
       status.textContent = tr("編集した画像を反映できませんでした");

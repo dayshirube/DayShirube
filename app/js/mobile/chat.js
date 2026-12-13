@@ -4,7 +4,9 @@
  *   返事の途中に送った文は送信待ちにして、終わったらまとめて送る・ほかのタブにいる間に返事が届いたら知らせる・画像の添付と拡大 */
 "use strict";
 
-const HINTS = ["今日の残りの予定は？", "いま一番やるべきタスクは？", "明日の計画を立てて"];
+// Time questions sit with the usual starters, as on the PC's empty chat (chat-tools.js).
+const HINTS = ["今日の残りの予定は？", "次の予定までの空き時間でできることは？", "今の予定が30分延びたら、今日はどうなる？", "明日の計画を立てて"];
+const EDIT_HINTS = ["短くして", "具体例を加えて", "やさしく説明して"];
 const WL_RE = /```bridge-worklog\s*\n[\s\S]*?```/g;   // PC の画面で「作業ログ」のカードになる部分（スマホでは出さない）
 const typeOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const elapsed = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? tr("{count}秒", { count: s }) : tr("{minutes}分{seconds}秒", { minutes: Math.floor(s / 60), seconds: String(s % 60).padStart(2, "0") }); };
@@ -100,7 +102,25 @@ function items() {
       ${g.map((m) => `<div class="m-tool"><b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
   }
   flush();
+  const acts = replyActsHtml();
+  if (acts) out.push(acts);
   return out;
+}
+// Quiet reply tools, only under the latest finished reply (touch screens have no hover to reveal them elsewhere).
+const lastReply = () => { const m = M.msgs.at(-1); return !M.run && ["ai", "assistant"].includes(m?.role) && !m.live && !typing(m) && (m.text || "").replace(WL_RE, "").trim() ? m : null; };
+function replyActsHtml() {
+  if (!lastReply()) return "";
+  // Shared parts (DSUI): ghost icon buttons and chips.
+  const icon = (act, svg, label) => `<button type="button" class="ds-btn icon ghost" data-reply-act="${act}" aria-label="${label}">${svg}</button>`;
+  if (M.replyEdit === M.msgs.length) return `<div class="m-acts open">${icon("close", IC.x, tr("閉じる"))}${EDIT_HINTS.map((x) => DSUI.chip({ label: tr(x), data: { replyEdit: tr(x) } })).join("")}</div>`;
+  return `<div class="m-acts">${icon("edit", IC.edit, tr("この返事を直す"))}${icon("note", IC.note, tr("付箋に残す"))}</div>`;
+}
+async function saveReplyNote(m) {
+  const sid = M.chat.sid, title = (M.sessions || []).find((s) => s.id === sid)?.title || tr("会話");
+  const text = tr("あとで検討") + "\n\n" + (m.text || "").replace(WL_RE, "").trim().split("\n").map((x) => "> " + x).join("\n")
+    + (sid ? "\n\n[" + tr("元の会話") + "](#/chat?session=" + encodeURIComponent(sid) + ")" : "");
+  try { await api("/api/memo", { action: "save", title: (tr("付箋") + " · " + title).slice(0, 80), text }); toast(tr("メモ帳に保存しました")); }
+  catch (err) { toast(err.message, { err: true }); }
 }
 // Rise in only what a running reply appends to the same conversation (motion.css); not history loads or session switches.
 const ENTER = { sid: undefined, items: [] };
@@ -149,7 +169,7 @@ function paintStatus() {
 }
 const queueHtml = () => (M.run?.queue || []).map((x, k) => `<div class="m-queued"><small>${tr("送信待ち")}</small><span>${esc(attachSplit(x.text).body || (x.files?.length ? x.files.map((f) => f.name).join("、") : tr("（画像）")))}${x.imgs.length ? tr("（画像{0}枚）", { 0: x.imgs.length }) : ""}</span>
   <button data-unqueue="${k}" aria-label="${tr("取り消して入力欄に戻す")}">${IC.x}</button></div>`).join("");
-const imgsHtml = () => M.imgs.map((x, k) => `<span class="m-thumb"><button type="button" data-zoom aria-label="${tr("添付画像 {0} を拡大", { 0: k + 1 })}"><img src="${esc(x.url)}" alt=""></button>${chatImageEditButton(k)}<button type="button" data-img-del="${k}" aria-label="${tr("画像 {0} を外す", { 0: k + 1 })}">${IC.x}</button></span>`).join("");
+const imgsHtml = () => M.imgs.map((x, k) => `<span class="m-thumb"><button type="button" data-chat-image-preview="${k}" aria-haspopup="dialog" aria-label="${tr("添付画像 {0} を拡大", { 0: k + 1 })}"><img src="${esc(x.url)}" alt=""></button></span>`).join("");
 // 入力欄の上（送信待ち・添付する画像）だけを描き直す
 function paintBar() {
   const q = $("#m-chat-queue"), im = $("#m-chat-imgs"), fl = $("#m-chat-files"), pad = $(".m-chat-pad");
@@ -287,7 +307,7 @@ async function openSession(sid) {
   detach();
   mSwapChatDraft(sid);
   if (!sid || sid !== M.chat.sid) { M.chat.model = ""; M.chat.effort = ""; M.chat.speed = ""; }
-  M.chat.sid = sid; M.msgs = (sid && mcache.get("chat:" + sid)) || []; M.sheet = false;   // 控えをすぐ出し、下で取り直す
+  M.chat.sid = sid; M.msgs = (sid && mcache.get("chat:" + sid)) || []; M.sheet = false; M.replyEdit = null;   // 控えをすぐ出し、下で取り直す
   const ss = (M.sessions || []).find((x) => x.id === sid);
   if (ss?.agent && (mobileManagedCodex(ss.agent) || (M.agents || []).some((a) => a.ok && a.id === ss.agent))) M.chat.agent = ss.agent;
   saveChat(); render();
@@ -453,17 +473,40 @@ async function addImages(files) {
   }
   const end = nearEnd(); paintBar(); if (end) scrollEnd();
 }
-function zoom(url, alt = "") {
+function zoom(url, alt = "", attachmentActions) {
   const d = document.createElement("div"); d.className = "m-zoom"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", tr("画像"));
-  d.innerHTML = `<img src="${esc(url)}" alt="${esc(alt)}" referrerpolicy="no-referrer"><button aria-label="${tr("閉じる")}">${IC.x}</button>`;
-  d.querySelector("img").onerror = () => { if (d.isConnected) { d.remove(); toast(tr("画像を読み込めませんでした"), { err: true }); } };
-  d.onclick = () => d.remove(); document.body.appendChild(d);
+  const closeHtml = `<button type="button" data-preview-close aria-label="${tr("閉じる")}">${IC.x}</button>`;
+  const image = `<img src="${esc(url)}" alt="${esc(alt)}" referrerpolicy="no-referrer">`;
+  if (attachmentActions) {
+    d.classList.add("m-zoom-attachment");
+    d.innerHTML = `<div class="m-zoom-toolbar">${chatImagePreviewButtons()}${closeHtml}</div>${image}`;
+  } else {
+    d.innerHTML = image + closeHtml;
+  }
+  document.body.appendChild(d);
+  const closeButton = d.querySelector("[data-preview-close]");
+  const close = attachmentActions ? chatBindImagePreview(d, closeButton, attachmentActions) : () => d.remove();
+  d.querySelector("img").onerror = () => { if (d.isConnected) { close(); toast(tr("画像を読み込めませんでした"), { err: true }); } };
+  d.onclick = (e) => { if (!attachmentActions || e.target === d || closeButton.contains(e.target)) close(); };
 }
 
 // ================= 操作 =================
 document.addEventListener("click", (e) => {
   if (!e.target.closest) return;
   const h = e.target.closest("[data-hint]"); if (h) { sendChat(h.dataset.hint); return; }
+  const act = e.target.closest("[data-reply-act]");
+  if (act) {
+    const m = lastReply(); if (!m) return;
+    if (act.dataset.replyAct === "note") { saveReplyNote(m); return; }
+    M.replyEdit = act.dataset.replyAct === "edit" ? M.msgs.length : null; paintLog(); return;
+  }
+  const re = e.target.closest("[data-reply-edit]");
+  if (re) {   // Drafts only; the person sends it.
+    const box = $("#m-chat-in"); M.replyEdit = null; paintLog();
+    M.chatText = [(M.chatText || "").trim(), re.dataset.replyEdit].filter(Boolean).join("\n");
+    if (box) { box.value = M.chatText; box.dispatchEvent(new Event("input", { bubbles: true })); box.focus(); }
+    return;
+  }
   if (e.target.closest("[data-chat-send]")) { sendChat(); $("#m-chat-in")?.blur(); return; }   // 送ったらキーボードを閉じて、返事を広く見せる
   if (e.target.closest("[data-chat-stop]")) {
     const r = M.run; if (!r?.job) { toast(tr("返事を始めるところです。少し待ってからもう一度押してください")); return; }
@@ -475,17 +518,21 @@ document.addEventListener("click", (e) => {
     M.files = [...M.files, ...(x.files || [])];
     M.imgs = [...M.imgs, ...x.imgs].slice(0, IMG_MAX); paintBar(); return;
   }
-  const del = e.target.closest("[data-img-del]"); if (del) { M.imgs.splice(+del.dataset.imgDel, 1); paintBar(); return; }
-  const edit = e.target.closest(".m-thumb [data-chat-image-edit]");
-  if (edit) {
-    const original = M.imgs[+edit.dataset.chatImageEdit];
-    chatEditImage(edit, original, (edited) => {
+  const preview = e.target.closest(".m-thumb [data-chat-image-preview]");
+  if (preview) {
+    const original = M.imgs[+preview.dataset.chatImagePreview];
+    if (!original) return;
+    const focusAt = (i) => $(`#m-chat-imgs [data-chat-image-preview="${i}"]`) || $("#m-chat-in");
+    const getFocus = () => focusAt(M.imgs.indexOf(original));
+    const change = (edited) => {
       const i = M.imgs.indexOf(original);
       if (i < 0) return false;
-      M.imgs[i] = edited;
+      if (edited) M.imgs[i] = edited;
+      else M.imgs.splice(i, 1);
       paintBar();
-      return $(`#m-chat-imgs [data-chat-image-edit="${i}"]`);
-    });
+      return focusAt(Math.min(i, M.imgs.length - 1));
+    };
+    zoom(original.url, "", { attachment: original, getFocus, change });
     return;
   }
   const z = e.target.closest("[data-zoom]"); if (z) { zoom(z.dataset.zoom || z.querySelector("img")?.src); return; }

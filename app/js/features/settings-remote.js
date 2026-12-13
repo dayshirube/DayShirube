@@ -38,7 +38,7 @@ function settingsRemote() {
   const head = `<div class="panel-head"><h2>${tr("{0}スマホから開く", { 0: I.globe })}</h2><span class="memo-spacer"></span><button class="btn sm" data-remote-reload title="${tr("読み直す")}">${I.refresh}</button></div>`;
   if (!r) return `<section class="panel reveal" style="--i:0">${head}<div class="sub" style="padding:12px 0">${REMOTE.error ? esc(REMOTE.error) : tr("読み込み中…")}</div></section>`;
   const dis = REMOTE.saving ? "disabled" : "";
-  const sw = (k, on, d = false) => `<label class="set-switch"><input type="checkbox" data-remote-pref="${k}" ${on ? "checked" : ""} ${d || REMOTE.saving ? "disabled" : ""}><span class="set-switch-ui" aria-hidden="true"></span></label>`;
+  const sw = (k, label, on, d = false) => `<label class="ds-switch"><input type="checkbox" data-remote-pref="${k}" aria-label="${esc(tr(label))}" ${on ? "checked" : ""} ${d || REMOTE.saving ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span></label>`;
   const ok = (b, t) => `<span class="badge ${b ? "st-done" : "st-waiting"}">${b ? I.check : I.alert}${esc(t)}</span>`;
   const when = (s) => s ? String(s).slice(5, 16).replace("T", " ") : "—";
   const keyExpired = r.cloud_key_expires && r.cloud_key_expires <= Date.now() / 1000;
@@ -47,7 +47,7 @@ function settingsRemote() {
   // この PC をアカウントに結びつけるのは設定の「アカウント」（settings-account.js）。ここでは、つないだ PC をスマホから開くかどうかだけ
   const cloud = r.cloud_ready
     ? `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("アカウントに結びつけた PC を、スマホから開けるようにします")}</small>
-        ${keyInvalid ? `<small class="sub">${tr("設定の「アカウント」で、つなぎ直してください。")}</small>` : ""}</div><span class="memo-spacer"></span>${cloudState} ${sw("remote_cloud", r.remote_cloud, !r.remote || keyInvalid)}</div>
+        ${keyInvalid ? `<small class="sub">${tr("設定の「アカウント」で、つなぎ直してください。")}</small>` : ""}</div><span class="memo-spacer"></span>${cloudState} ${sw("remote_cloud", "DayShirube Cloud でつなぐ", r.remote_cloud, !r.remote || keyInvalid)}</div>
       ${r.remote_cloud ? `<div class="cloud-link cloud-phone"><small class="sub">${tr("スマホで開く URL")}</small><a href="${esc(r.cloud_url)}" target="_blank" rel="noopener">${esc(r.cloud_url)}</a>
         <button class="btn sm" data-copy-text="${esc(r.cloud_url)}">${tr("コピー")}</button></div>` : ""}`
     : `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("先にこの PC を DayShirube のアカウントにつなぎます")}</small></div><span class="memo-spacer"></span>
@@ -57,11 +57,11 @@ function settingsRemote() {
       <small class="sub">${qrUrl ? tr("スマホのカメラで QR コードを読み取ってください。読めないときは {0} を開いて、この数字を入れます（10分・5回まで）", { 0: `<b>${esc(r.cloud_url)}</b>` })
         : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? `<b>${esc(r.cloud_url)}</b> を` : "入口を" })}</small></div></div>` : "";
   const dev = (d) => `<div class="set-agent"><div><b>${esc(d.name)}</b><small class="sub">${tr("登録 {0}・最後 {1}", { 0: esc(when(d.created)), 1: esc(when(d.last_seen)) })}</small></div><span class="memo-spacer"></span>
-      <label class="set-switch" title="${tr("PC の画面も許可")}"><small class="sub">${tr("PC の画面も許可")}</small><input type="checkbox" data-remote-full="${esc(d.id)}" data-name="${esc(d.name)}" ${d.full ? "checked" : ""} ${dis}><span class="set-switch-ui" aria-hidden="true"></span></label>
+      <label class="ds-switch" title="${tr("PC の画面も許可")}"><small class="sub">${tr("PC の画面も許可")}</small><input type="checkbox" data-remote-full="${esc(d.id)}" data-name="${esc(d.name)}" ${d.full ? "checked" : ""} ${dis}><span class="ds-switch-track" aria-hidden="true"></span></label>
       <button class="btn sm" data-remote-revoke="${esc(d.id)}" data-name="${esc(d.name)}" ${dis}>${tr("無効にする")}</button></div>`;
   return `<section class="panel reveal" style="--i:0">${head}
     <div class="set-block">
-      <div class="set-agent"><div><b>${tr("外の入口を動かす")}</b><small class="sub">${tr("スマホの画面と、その操作だけを通します。PC の画面は、下で許可した端末にだけ通します（秘密は通しません）")}</small></div><span class="memo-spacer"></span>${sw("remote", r.remote)}</div>
+      <div class="set-agent"><div><b>${tr("外の入口を動かす")}</b><small class="sub">${tr("スマホの画面と、その操作だけを通します。PC の画面は、下で許可した端末にだけ通します（秘密は通しません）")}</small></div><span class="memo-spacer"></span>${sw("remote", "外の入口を動かす", r.remote)}</div>
       ${r.error ? `<div class="sub" style="color:var(--critical)">${esc(r.error)}</div>` : ""}
       ${cloud}
     </div>

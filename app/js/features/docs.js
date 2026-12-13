@@ -1034,22 +1034,25 @@ document.addEventListener("click", async (e) => {
 }, true);
 
 // ---- Image zoom (same controls as diagrams: -/+/fit/actual size, pinch to zoom, wheel to scroll, Esc or outside click to close). Can copy from the overlay ----
-function zoomImage(im) {
+function zoomImage(im, attachmentActions) {
   let w0 = im.naturalWidth || im.width || 600, h0 = im.naturalHeight || w0, z = 1;
   const ov = document.createElement("div"); ov.className = "zoom-ov"; ov.id = "zoomOv";
   ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1">−</button><span class="zoom-pct"></span><button class="btn sm" data-z="1">＋</button><button class="btn sm" data-z="0">${tr("全体")}</button><button class="btn sm" data-z="100">${tr("原寸")}</button><button class="btn sm" data-z="copy">${tr("{0}コピー", { 0: I.copy })}</button>
-    <button class="icon-btn sm" data-z="x" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></div><div class="zoom-body"></div>`;
+    ${attachmentActions ? chatImagePreviewButtons() : ""}<button class="icon-btn sm" data-z="x" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></div><div class="zoom-body"></div>`;
   const body = ov.querySelector(".zoom-body"), pct = ov.querySelector(".zoom-pct");
   const c = new Image(); c.alt = im.alt; c.className = "zoom-img"; c.referrerPolicy = im.referrerPolicy;
   body.appendChild(c);
+  document.body.appendChild(ov);
+  const closeButton = ov.querySelector('[data-z="x"]');
+  const close = attachmentActions ? chatBindImagePreview(ov, closeButton, attachmentActions) : () => ov.remove();
   const apply = () => { c.style.width = `${Math.round(w0 * z)}px`; pct.textContent = `${Math.round(z * 100)}%`; };
   const fitZ = () => Math.min(4, Math.max(0.05, Math.min((body.clientWidth - 40) / w0, (body.clientHeight - 20) / h0)));
   const fit = () => { z = fitZ(); apply(); };
   ov.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-z]");
-    if (!b) { if (e.target === ov || e.target === body) ov.remove(); return; }
+    if (!b) { if (e.target === ov || e.target === body) close(); return; }
     const v = b.dataset.z;
-    if (v === "x") ov.remove();
+    if (v === "x") close();
     else if (v === "0") fit();
     else if (v === "100") { z = 1; apply(); }
     else if (v === "copy") { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": await imgPng(im) })]); toast(tr("画像をコピーしました")); } catch (ex) { toast(tr("コピーできませんでした: {error}", { error: ex.message }), "err"); } }
@@ -1059,9 +1062,8 @@ function zoomImage(im) {
   const vector = /\.svg(?:$|[?#&])|^data:image\/svg/i.test(safeDecode(src));
   const initialFit = () => { z = vector || im.closest(".developer-avatar") ? fitZ() : Math.min(1, fitZ()); apply(); };
   c.onload = () => { w0 = c.naturalWidth; h0 = c.naturalHeight; initialFit(); };
-  c.onerror = () => { if (ov.isConnected) { ov.remove(); toast(tr("画像を読み込めませんでした"), "err"); } };
+  c.onerror = () => { if (ov.isConnected) { close(); toast(tr("画像を読み込めませんでした"), "err"); } };
   zoomPinch(body, c, () => z, (v) => { z = v; apply(); }, 0.05, 8);
-  document.body.appendChild(ov);
   initialFit();
   c.src = src;
 }

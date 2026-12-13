@@ -2774,13 +2774,6 @@ dialog.tl-link-dlg { width: min(560px, calc(100vw - 32px)); }
 .set-row p { margin: 4px 0; }
 .set-block p a[href] { color: var(--accent); }   /* 設定の説明文の中のリンク（「詳しく」など）は、リンクと分かる色に */
 .set-block p a[href]:hover { text-decoration: underline; }
-.set-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; padding-top: 4px; }
-.set-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.set-switch-ui { width: 40px; height: 22px; border-radius: 11px; background: var(--line); position: relative; transition: background .15s; }
-.set-switch-ui::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
-.set-switch input:checked + .set-switch-ui { background: var(--accent); }
-.set-switch input:checked + .set-switch-ui::after { left: 21px; }
-.set-switch input:focus-visible + .set-switch-ui { outline: 2px solid var(--accent); outline-offset: 2px; }
 .set-agent { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .set-agent + .set-agent { border-top: 1px dashed var(--line); }
 .set-agent > div { display: flex; flex-direction: column; }
@@ -2830,7 +2823,7 @@ dialog.tl-link-dlg { width: min(560px, calc(100vw - 32px)); }
 /* 設定の選択（チャットと同じ部品） */
 .set-pick { display: inline-block; vertical-align: middle; }
 .set-agent > div { flex: 1 1 auto; min-width: 0; }   /* 名前と説明が折り返し、右の操作は縮めない（狭い幅でボタンの字が割れないように） */
-.set-agent > :is(.btn, .badge, .set-switch, .set-pick, .set-agent-act) { flex: none; white-space: nowrap; }
+.set-agent > :is(.btn, .badge, .ds-switch, .set-pick, .set-agent-act) { flex: none; white-space: nowrap; }
 .set-agent-act { display: inline-flex; align-items: center; gap: 8px; }
 .set-agent-act .badge { min-width: 64px; justify-content: center; }   /* 「使える」「未設定」の幅をそろえて、ボタンの位置を縦に並べる */
 .set-pick-end .chat-pick-menu { left: auto; right: 0; width: 220px; transform-origin: top right; }
