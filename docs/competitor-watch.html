@@ -246,6 +246,84 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 @media(min-width:691px) {
   #companyFilter .ds-pick-menu {left:auto; right:0}
 }
+#strategy {margin-bottom:32px}
+#strategy .title p {margin-top:5px}
+#analysts {display:flex; background:white; border:1px solid var(--line); padding:4px; border-radius:13px; gap:5px}
+#analysts a {border-radius:9px; padding:9px 17px; text-decoration:none; color:var(--sub)}
+#analysts a:hover {background:var(--quiet)}
+#analysts a[aria-current] {background:var(--soft); color:#1c589f}
+#analysts .company svg {width:21px; height:21px}
+#hypotheses {display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:12px 0 20px}
+#strategy h2 {font-size:17px}
+#strategy h2 svg {color:var(--blue); width:20px; height:20px}
+.hypothesis {display:block; padding:17px 21px 19px; border:2px solid #e3e4e2}
+.hypothesis:hover {border-color:#91b5eb}
+.hypothesis[aria-pressed=true] {background:#f1f6ff; border-color:#3976df}
+.hypothesis .letter {font-size:12px; font-weight:650; color:var(--sub)}
+.hypothesis[aria-pressed=true] .letter {color:#2058af}
+.hypothesis strong {display:block; margin:6px 0 4px; font-size:19px; line-height:1.5}
+.hypothesis .copy {display:block; font-size:14px}
+.checkmark {width:20px; height:20px; display:grid; place-items:center; border-radius:50%; border:1px solid #c4c8cc; color:transparent}
+[aria-pressed=true] .checkmark {background:var(--blue); border-color:var(--blue); color:white}
+.checkmark svg {width:14px; height:14px; stroke-width:2.5}
+#reading {display:grid; grid-template-columns:minmax(0,1.68fr) minmax(355px,1fr); gap:18px; align-items:start}
+#reading section {padding:20px 23px}
+#reading h2 {margin-bottom:13px}
+#reading h2 small {font-size:12px; margin-left:auto}
+.reason {display:grid; grid-template-columns:auto 1fr 16px; gap:14px; align-items:center; width:100%; padding:14px 0; border-top:1px solid var(--line)}
+.reason:hover strong {color:var(--blue)}
+.reason time {color:var(--sub); font-size:13px; align-self:start; padding-top:2px}
+.reason .flex {flex-wrap:wrap; gap:8px}
+.reason .copy {display:block; margin-top:4px}
+.reason .tag {padding:2px 6px; font-size:11px}
+.reason strong {font-size:15px}
+.limit {padding:12px 15px; background:var(--quiet); border-radius:10px; font-size:13px; color:#495469; line-height:1.75}
+.limit strong {margin-right:8px; color:var(--ink)}
+.outlook {display:grid; gap:16px}
+.test-path {padding:13px 0; border-top:1px solid var(--line)}
+.test-path:last-child {padding-bottom:0}
+.test-path strong {font-size:13px}
+.test-path p, .response p {margin-top:6px; line-height:1.75; color:#485463; font-size:14px}
+.positive {color:var(--green)}
+.negative {color:var(--rust)}
+.response h3 {font-size:17px; line-height:1.55}
+.response .btn {margin-top:14px; width:100%; justify-content:space-between; background:var(--blue); color:white; border:0; padding:11px 15px}
+.response .btn:hover {background:#1b519d}
+#signals .jump {display:inline-flex; text-decoration:none; margin-right:8px}
+@media(max-width:1000px) {
+  #reading {grid-template-columns:minmax(0,1.35fr) minmax(295px,1fr); gap:13px}
+  #reading section,.hypothesis {padding:16px}
+  .reason {gap:8px}
+  .hypothesis strong {font-size:17px}
+}
+@media(max-width:800px) {
+  #reading {display:block}
+  .outlook {margin-top:14px; grid-template-columns:1fr 1fr}
+}
+@media(max-width:690px) {
+  header .wrap {flex-direction:column; align-items:stretch; padding:12px 0 10px}
+  header nav {width:100%}
+  header nav a {justify-content:center; flex:1; font-size:13px; padding:8px 2px}
+  header nav svg {display:block; width:16px; height:16px}
+  .brand {justify-content:space-between; font-size:17px}
+  .brand svg {display:block}
+  .mock {margin-left:auto; font-size:11px}
+  #strategy .title {flex-direction:column; align-items:stretch; gap:12px}
+  #analysts a {flex:1; padding:7px 0}
+  #hypotheses,.outlook {grid-template-columns:1fr; gap:10px}
+  #hypotheses {margin-bottom:14px}
+  .hypothesis {padding:12px 14px}
+  .hypothesis strong {font-size:16px; margin-top:3px}
+  .hypothesis .copy,.response p,.test-path p {font-size:13px}
+  #reading section {padding:15px}
+  #reading h2 {font-size:15px}
+  .reason {grid-template-columns:1fr auto; gap:4px 8px; padding:12px 0}
+  .reason time {font-size:12px}
+  .reason .go {grid-column:2; grid-row:1/3}
+  .reason strong {font-size:14px}
+  .reason .flex {gap:4px 8px}
+  .reason .tag {order:-1}
+}
 </style>
 <header>
   <div class="wrap flex between">
@@ -258,6 +336,7 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
       <nav aria-label="競合ウォッチの画面">
         <a href="#comparison"><span data-icon="table"></span>比較表</a>
         <a href="#timeline"><span data-icon="history"></span>時系列</a>
+        <a href="#strategy"><span data-icon="target"></span>戦略分析</a>
       </nav>
     </div>
   </div>
@@ -306,6 +385,18 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
     </div>
   </div>
 </main>
+<main class="wrap" id="strategy" hidden>
+  <div class="title flex between">
+    <div>
+      <h1>戦略分析</h1>
+      <p class="muted">11月14日〜12月13日 ・ 30日間</p>
+    </div>
+    <div id="analysts" role="group" aria-label="分析する競合"></div>
+  </div>
+  <h2 class="flex"><span data-icon="spark"></span>AIが考えた2つの仮説</h2>
+  <div id="hypotheses" role="group" aria-label="仮説を選んで分析を切り替える"></div>
+  <div id="reading" aria-live="polite"></div>
+</main>
 <dialog aria-labelledby="heading">
   <div class="flex between"><h2 id="heading"></h2><button class="btn" id="close">閉じる</button></div>
   <div id="body"></div>
@@ -313,6 +404,9 @@ li:last-child .rail:before {bottom:calc(100% - 30px)}
 <script src="../app/pack-ui.js"></script>
 <script>
 const icons = {
+  check:'M5 12l5 5L20 7',
+  target:'M21.5 10A10 10 0 1 1 14 2.2M17.9 12A6 6 0 1 1 12 6m0 6 6-6m0 0V3l3-2v3h3l-3 2z',
+  flag:'M5 22V3m0 1c5-5 9 4 16 0v11c-7 4-11-5-16 0',
   table:'M3 4h18v16H3ZM3 9h18M9 4v16M3 15h18',
   arrow:'M3 12h18m-6-6 6 6-6 6',
   trend:'M3 3v18h18M7 15l4-5 4 3 6-8',
@@ -435,6 +529,7 @@ function show(title,content) {
 document.addEventListener('click',event=>{
   const key = event.target.closest('[data-open]')?.dataset.open;
   if (!key) return;
+  if (key==='plan') return showPlan();
   if (key.startsWith('event')) {
     const c = historyItems[Number(key.slice(5))];
     show('変更の詳細', `${brand(c.company)}<h3>${c.title}</h3>${delta(c)}
@@ -517,7 +612,8 @@ function drawFeed() {
   }).join('');
   drawPrices([0,...ids]);
   byId('signals').innerHTML = ids.map(id=>`<div class="summary">${brand(id)}<p>${summaries[id]}</p>
-    <button class="jump flex" data-open="insight${id}">比較の根拠を見る ${icon('right')}</button></div>`).join('');
+    <button class="jump flex" data-open="insight${id}">比較の根拠を見る ${icon('right')}</button>
+    <a class="jump flex" href="${strategyLinks[id]}">戦略分析へ ${icon('right')}</a></div>`).join('');
 }
 const options = [{name:'すべての競合',value:0}, ...companies.slice(1).map(([name],i)=>({name,value:i+1}))];
 function chooseCompany(value) {
@@ -537,16 +633,162 @@ byId('sort').onclick = ()=>{
   byId('sort').innerHTML = icon('sort')+(newestFirst?'新しい順':'古い順');
   drawFeed();
 };
+// Interpretations are illustrative. The event log is shared with the timeline.
+const strategies = {
+  1: [
+    {
+      title:'個人ユーザーの乗り換えを促す',
+      thesis:'試す期間を延ばし、移行の手間と契約後の負担を同時に減らす狙い。',
+      reasons:{
+        '2026-12-12':[1,'月額が自社より100円安くなり、移行後も支出を抑えられます。'],
+        '2026-12-10':[1,'30日あれば、今のツールを使いながら月末までの仕事を試せます。'],
+        '2026-11-30':[0,'連携先が増えても、過去のデータを移せるかは分かりません。'],
+        '2026-11-20':[1,'最初の値下げで、自社との価格差は月400円から200円に縮まりました。']
+      },
+      limit:'実際に他社から移った人の割合や、契約の継続率は分かりません。',
+      confirm:'移行ガイドや他社データの取り込み機能が加わり、割引後の料金も続く。',
+      challenge:'新規登録の期限が明記され、期間終了後に通常料金へ戻る。',
+      action:'乗り換えを迷う人に、自動調整の価値を伝える',
+      why:'月100円の差を上回る便利さが伝わるか、予定変更の場面で確かめます。',
+      steps:['他のツールを使う個人3人に、予定変更の悩みを聞く。','急な会議で1日の予定が組み直される30秒のデモを見せる。','両社の月額を示し、選ぶ理由と移行をためらう理由を聞く。'],
+      decision:'3人中2人以上が自動調整を選ぶ理由に挙げたら、製品ページで説明を試す。移行の手間が最大の壁なら、先に移行手順を改善する。'
+    },
+    {
+      title:'年末の販促で新規登録を増やす',
+      thesis:'年末に料金と無料体験の条件をまとめて変え、短期の集客を狙う可能性。',
+      reasons:{
+        '2026-12-12':[1,'体験期間を変えた2日後の値下げで、登録時の魅力が増しました。'],
+        '2026-12-10':[1,'12月中旬の登録でも、年末年始をまたいで試せます。'],
+        '2026-11-30':[0,'連携先の追加だけでは、年末の販促との関係は判断できません。'],
+        '2026-11-20':[-1,'11月にも値下げしており、継続的な価格変更の可能性が残ります。']
+      },
+      limit:'料金表の変更は確認できても、キャンペーンの終了日や適用条件は不明です。',
+      confirm:'料金表に申込期限や、翌月からの通常料金が明示される。',
+      challenge:'年明けも新料金が全員に適用され、通常プランとして案内される。',
+      action:'値下げの判断は年明けの料金確認まで待つ',
+      why:'期間限定の販促に合わせて月額を下げると、長期の収入にも影響します。',
+      steps:['現行の月額と無料体験の対象条件を控える。','年明けに料金表と申込画面を再確認する。','自社の検討者が価格を理由に見送った件数を前月と比べる。'],
+      decision:'新料金が続き、価格を理由にした見送りも増えた場合に、体験期間を延ばす試験を検討する。'
+    }
+  ],
+  2: [
+    {
+      title:'大人数のチームに利用を広げる',
+      thesis:'共有人数の上限を外し、複数の業務ツールを使う部署への導入を狙う。',
+      reasons:{
+        '2026-12-04':[1,'連携先が24件に増え、部署ごとに異なるツールと組み合わせやすくなります。'],
+        '2026-11-26':[-1,'1人あたりの値上げで、20人で使う場合の月額負担は4,000円増えます。'],
+        '2026-11-16':[1,'20人を超えても共有できるため、部署全体での利用が可能になります。']
+      },
+      limit:'管理権限や一括契約の条件、実際の導入社数は分かりません。',
+      confirm:'部署ごとの権限設定や、一括請求、管理者向けの導入事例が増える。',
+      challenge:'追加機能が個人向けに偏り、チーム向けプランの共有上限が復活する。',
+      action:'6人目を招待できずに困った事例を調べる',
+      why:'自社の上限は5人です。上限のために導入を見送ったチームがいるか確かめます。',
+      steps:['直近の問い合わせから共有人数に関する相談を拾う。','必要な人数と、閲覧だけか共同編集も必要かを分ける。','上限を10人にした場合に解決する事例を数える。'],
+      decision:'6〜10人の利用を望む別々のチームが3組以上あれば、対象を絞って上限緩和を試す。'
+    },
+    {
+      title:'既存の顧客からの売上を伸ばす',
+      thesis:'共有と外部連携の価値を高め、利用中のチームに値上げを受け入れてもらう。',
+      reasons:{
+        '2026-12-04':[1,'既存の作業をつなげられる連携が増えれば、継続する理由になり得ます。'],
+        '2026-11-26':[1,'既存契約にも適用されれば、同じ人数で月額が1人200円増えます。'],
+        '2026-11-16':[0,'共有上限の撤廃は新規の大人数チームにも有効で、対象を絞れません。']
+      },
+      limit:'値上げが既存契約にも適用されるか、共有相手に課金されるかは未確認です。',
+      confirm:'契約更新時の新料金や、既存利用者向けのプラン移行案内が出る。',
+      challenge:'旧料金が既存利用者に据え置かれ、新規契約だけが値上げの対象になる。',
+      action:'小規模チームの年間費用を明示する',
+      why:'1人月額の差は700円。5人が月払いで12か月使うと、差は42,000円になります。',
+      steps:['両社で有料になる人数と、必要な連携機能を確認する。','月払いで5人が1年間使う費用を同条件で試算する。','料金の安さと必要な機能の両方を満たす場合だけ比較例を示す。'],
+      decision:'課金人数や割引条件をそろえられない場合は、比較額の掲載を見送る。'
+    }
+  ]
+};
+const strategyLinks = {1:'#strategy',2:'#strategy-yui'};
+const activeHypothesis = {1:0,2:0};
+let focusCompany = 1;
+const hypothesis = () => strategies[focusCompany][activeHypothesis[focusCompany]];
+byId('analysts').innerHTML = Object.entries(strategyLinks).map(([id,hash])=>
+  `<a href="${hash}">${brand(Number(id))}</a>`).join('');
+
+function renderStrategy() {
+  byId('analysts').querySelectorAll('a').forEach(link=>{
+    if (link.hash===strategyLinks[focusCompany]) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
+  byId('hypotheses').innerHTML = strategies[focusCompany].map((idea,i)=>`
+    <button class="card hypothesis" aria-controls="reading" aria-pressed="${activeHypothesis[focusCompany]===i}">
+      <span class="flex between letter">仮説 ${i?'B':'A'}<span class="checkmark">${icon('check')}</span></span>
+      <strong>${idea.title}</strong><span class="copy">${idea.thesis}</span>
+    </button>`).join('');
+  drawReading();
+}
+byId('hypotheses').addEventListener('click',e=>{
+  const card = e.target.closest('.hypothesis');
+  if (!card) return;
+  const cards = [...byId('hypotheses').children];
+  activeHypothesis[focusCompany] = cards.indexOf(card);
+  cards.forEach(el=>el.setAttribute('aria-pressed',String(el===card)));
+  drawReading();
+});
+
+function drawReading() {
+  const idea = hypothesis();
+  const entries = historyItems.filter(c=>c.company===focusCompany);
+  const letter = activeHypothesis[focusCompany]?'B':'A';
+  const interpretation = entries.map(c=>{
+    const [weight,reason] = idea.reasons[c.date];
+    const badge = weight>0 ? '<span class="tag up">支持</span>' :
+      weight<0 ? '<span class="tag down">懸念</span>' : '<span class="tag kind">判断保留</span>';
+    return `<button class="reason" data-open="event${historyItems.indexOf(c)}">
+      <time datetime="${c.date}">${shortDate(c.date)}</time>
+      <span><span class="flex"><strong>${c.title}</strong>${badge}</span>
+        <span class="copy">${reason}</span></span>${icon('right','go')}
+    </button>`;
+  }).join('');
+  byId('reading').innerHTML = `
+    <section class="card">
+      <h2 class="flex">${icon('book')}仮説${letter}と照らした動き<small>確認日順・${entries.length}件</small></h2>
+      ${interpretation}
+      <p class="limit"><strong>未確認</strong>${idea.limit}</p>
+    </section>
+    <div class="outlook">
+      <section class="card">
+        <h2 class="flex">${icon('target')}次に確かめること</h2>
+        <div class="test-path"><strong class="flex positive">${icon('up')}仮説を強める動き</strong><p>${idea.confirm}</p></div>
+        <div class="test-path"><strong class="flex negative">${icon('down')}仮説を見直す動き</strong><p>${idea.challenge}</p></div>
+      </section>
+      <section class="card response">
+        <h2 class="flex">${icon('flag')}自社の打ち手</h2>
+        <h3>${idea.action}</h3><p>${idea.why}</p>
+        <button class="btn" data-open="plan">進め方と判断の目安 ${icon('right')}</button>
+      </section>
+    </div>`;
+}
+function showPlan() {
+  const idea = hypothesis();
+  show('打ち手の詳細',`<small>${companies[focusCompany][0]} ・ ${idea.title}場合の提案</small>
+    <h3>${idea.action}</h3><section><b>進め方</b><ol>${idea.steps.map(s=>'<li>'+s+'</li>').join('')}</ol></section>
+    <h3>判断の目安</h3><p>${idea.decision}</p><p class="muted">検討用の例です。タスクの登録や外部への連絡は行いません。</p>`);
+}
+
 function switchPage() {
-  const timeline = location.hash==='#timeline';
-  byId('comparison').hidden = timeline;
-  byId('timeline').hidden = !timeline;
+  const hash = location.hash;
+  const page = hash==='#timeline' ? 'timeline' :
+    Object.values(strategyLinks).includes(hash) ? 'strategy' : 'comparison';
+  for (const main of document.querySelectorAll('main')) main.hidden = main.id!==page;
   document.querySelectorAll('nav a').forEach(a=>{
-    if (a.hash===(timeline?'#timeline':'#comparison')) a.setAttribute('aria-current','page');
+    if (a.hash==='#'+page) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   });
   if (dialog.open) dialog.close();
-  if (timeline) drawFeed();
+  if (page==='timeline') drawFeed();
+  if (page==='strategy') {
+    focusCompany = hash===strategyLinks[2]?2:1;
+    renderStrategy();
+  }
   window.scrollTo(0,0);
 }
 addEventListener('hashchange',switchPage);
