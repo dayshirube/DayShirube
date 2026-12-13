@@ -6,32 +6,39 @@ const launchChromium = require('./browser-launch.cjs');
   const base = process.argv[4] || 'http://127.0.0.1:8799';
   const browser = await launchChromium();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let finishClaude;
+  const claudePending = new Promise((resolve) => { finishClaude = resolve; });
   try {
     page.setDefaultTimeout(30000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     let login = false;
-    let authChecks = 0;
-    let drawerAuth = 'missing';
+    const authChecks = [];
+    const setupChecks = [];
+    const accountReads = [];
+    let codexAuth = 'missing';
+    let failSetup = true;
     let failSignIn = true;
     const signInRequests = [];
     let failBasics = true;
     let chatSends = 0;
     await page.route((url) => url.pathname === '/api/start', async (route) => {
       const req = route.request();
-      if (new URL(req.url()).searchParams.has('agent')) {
-        authChecks++;
-        return route.fulfill({ json: { state: login ? 'ready' : 'setup' } });
+      const agent = new URL(req.url()).searchParams.get('agent');
+      if (agent) {
+        authChecks.push(agent);
+        return route.fulfill({ json: { state: agent !== 'codex' || login ? 'ready' : 'setup' } });
       }
       if (req.method() === 'POST' && req.postDataJSON().kind === 'basics' && failBasics) {
         failBasics = false;
         return route.fulfill({ status: 400, json: { error: '試験用の保存エラー' } });
       }
-      const response = await route.fetch();
-      const json = await response.json();
-      if (req.method() === 'GET') json.ai_candidates = [{ id: 'codex', label: 'Codex' }];
-      else if (json.start) json.start.ai_candidates = [{ id: 'codex', label: 'Codex' }];
-      await route.fulfill({ response, json });
+      return route.continue();
+    });
+    await page.route((url) => url.pathname === '/api/account', (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      accountReads.push(query.has('plans') ? 'plans' : 'account');
+      return route.fulfill({ json: { plans: [{ id: 'ai', name: 'DayShirube AI', price: 980 }] } });
     });
     await page.route((url) => url.pathname === '/api/agent-setup', (route) => {
       if (route.request().method() === 'POST') {
@@ -42,21 +49,31 @@ const launchChromium = require('./browser-launch.cjs');
         }
         return route.fulfill({ json: { ok: true } });
       }
+      const agent = new URL(route.request().url()).searchParams.get('agent');
+      setupChecks.push(agent);
+      if (agent === 'claude') return claudePending.then(() => route.fulfill({ json: {
+        agent, path: '/test/claude', auth_state: 'signed_in',
+      } }));
+      if (failSetup) {
+        failSetup = false;
+        return route.fulfill({ status: 503, json: { error: '試験用の接続エラー' } });
+      }
       return route.fulfill({ json: {
-        agent: 'codex', path: drawerAuth === 'missing' ? null : 'C:\\CLI Tools\\codex.exe',
-        version: '1.0', auth_state: drawerAuth, terminal: 'powershell', login_launch: drawerAuth !== 'missing',
-        verify_cmd: 'codex --version', login_cmd: "& 'C:\\CLI Tools\\codex.exe' login",
+        agent: 'codex', path: codexAuth === 'missing' ? null : '/test/CLI Tools/codex',
+        version: '1.0', auth_state: codexAuth, terminal: 'wsl', login_launch: codexAuth !== 'missing',
+        verify_cmd: 'codex --version', login_cmd: "'/test/CLI Tools/codex' login",
         install_url: 'https://learn.chatgpt.com/docs/codex/cli', doc: 'docs/agents.md',
       } });
     });
     await page.route((url) => url.pathname === '/api/chat' && !url.search, async (route) => {
       if (route.request().method() === 'POST') {
+        if (route.request().postDataJSON().action === 'limits') return route.fulfill({ json: { limits: null } });
         chatSends++;
         return route.fulfill({ status: 400, json: { error: 'Unexpected send' } });
       }
       const response = await route.fetch();
       const json = await response.json();
-      json.agents = json.agents.map((agent) => agent.id === 'codex' ? { ...agent, ok: true } : agent);
+      json.agents = json.agents.map((agent) => ['claude', 'codex'].includes(agent.id) ? { ...agent, ok: true } : agent);
       await route.fulfill({ response, json });
     });
     const step = (id) => page.locator(`[data-start-page="${id}"]`);
@@ -106,50 +123,77 @@ const launchChromium = require('./browser-launch.cjs');
     await page.keyboard.press('Space');
     assert.equal(await size.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('html').getAttribute('data-text'), 'xlarge');
-    await go('next').click();
+    await go('ai').click();
     await step('ai').waitFor();
+    await page.locator('[data-start-plan=ai]').waitFor();
     assert.equal(await progressValue(), '1');
     assert.ok((await page.getByRole('progressbar').boundingBox()).y >= 0, 'the next step starts with progress in view');
     assert.equal(await go('next').isDisabled(), true);
     assert.equal(await page.locator('[data-start-form=basics]').count(), 0);
+    assert.deepEqual(authChecks, []);
+    assert.deepEqual(setupChecks, []);
+    assert.deepEqual(accountReads, ['plans']);
 
-    await page.locator('[data-start-path=dayshirube] a').click();
-    const back = page.locator('a[href="#/start?step=ai"]');
-    await back.waitFor();
-    const checksBeforeReturn = authChecks;
-    await back.click();
-    await step('ai').waitFor();
-    await headingFocused('ai');
-    await page.waitForFunction(() => START.connections.codex === 'setup');
-    assert.ok(authChecks > checksBeforeReturn, 'the connection is rechecked after returning from Account');
+    const claude = step('ai').locator('[data-start-ai-row=claude]');
+    const codex = step('ai').locator('[data-start-ai-row=codex]');
+    const cloud = step('ai').locator('[data-start-ai-row=bridge-ai]');
+    const connected = (row) => row.getByRole('status').filter({ hasText: '接続済み' });
+    await claude.getByRole('button', { name: 'つなぐ' }).click();
+    await claude.locator('[aria-busy=true] .motion-spinner').waitFor();
+    await codex.getByRole('button', { name: 'つなぐ' }).click();
+    await codex.getByRole('button', { name: '再試行' }).waitFor();
+    assert.deepEqual(setupChecks, ['claude', 'codex']);
+    assert.equal(await claude.getByRole('button', { name: '確認中…' }).isDisabled(), true);
+    finishClaude();
+    await connected(claude).waitFor();
+    assert.equal(await go('next').isEnabled(), true);
+    assert.equal(await page.locator('#drawer.open').count(), 0);
 
-    await step('ai').locator('[data-start-setup=codex]').click();
-    const drawer = page.locator('#drawer');
-    await drawer.getByText('CLI が未検出', { exact: true }).waitFor();
-    await drawer.locator('.conn-cmd code', { hasText: 'codex --version' }).waitFor();
-    assert.equal(await drawer.getByRole('link', { name: '公式のインストール手順' }).count(), 1);
-    assert.equal(await drawer.getByRole('button', { name: 'ログインを開く' }).count(), 0);
-    drawerAuth = 'unknown';
-    await drawer.getByRole('button', { name: 'CLI を探し直す' }).click();
-    await drawer.getByText('ログインの確認が必要', { exact: true }).waitFor();
-    assert.match(await drawer.locator('.conn-step').first().innerText(), /CLI を検出しました/);
-    assert.equal(await drawer.getByRole('link', { name: '公式のインストール手順' }).count(), 0);
-    drawerAuth = 'signed_out';
-    await drawer.getByRole('button', { name: 'ログインを確かめる' }).click();
-    await drawer.getByText('ログインが必要', { exact: true }).waitFor();
-    assert.equal(signInRequests.length, 0, 'opening the drawer never launches sign-in');
-    await drawer.getByRole('button', { name: 'ログインを開く' }).click();
-    await drawer.getByRole('status').filter({ hasText: 'ログイン画面を開けませんでした' }).waitFor();
-    await drawer.locator('.conn-cmd code').waitFor();
-    assert.match(await drawer.locator('.conn-cmd code').innerText(), /CLI Tools/);
-    await drawer.getByRole('button', { name: 'ログインを開く' }).click();
-    await drawer.getByRole('status').filter({ hasText: '開いたウィンドウでログインしてください' }).waitFor();
+    await codex.getByRole('button', { name: '再試行' }).click();
+    await codex.getByText('CLI が未検出', { exact: true }).waitFor();
+    await codex.getByText('DayShirube は WSL で動いています。', { exact: false }).waitFor();
+    await codex.locator('.conn-cmd code', { hasText: 'codex --version' }).waitFor();
+    assert.equal(await codex.getByRole('link', { name: '公式のインストール手順' }).count(), 1);
+    assert.equal(await codex.getByRole('button', { name: 'ログインを開く' }).count(), 0);
+    codexAuth = 'unknown';
+    await codex.getByRole('button', { name: 'CLI を探し直す' }).click();
+    await codex.getByText('ログインの確認が必要', { exact: true }).waitFor();
+    assert.equal(await codex.getByRole('link', { name: '公式のインストール手順' }).count(), 0);
+    codexAuth = 'signed_out';
+    await codex.getByRole('button', { name: 'ログインを確かめる' }).click();
+    await codex.getByText('ログインが必要', { exact: true }).waitFor();
+    assert.equal(signInRequests.length, 0, 'checking the CLI never launches sign-in');
+    await codex.getByRole('button', { name: 'ログインを開く' }).click();
+    await codex.getByRole('status').filter({ hasText: 'ログイン画面を開けませんでした' }).waitFor();
+    await codex.getByText('DayShirube と同じ WSL のターミナルでこのコマンドを実行します。', { exact: true }).waitFor();
+    await codex.locator('.conn-cmd code').waitFor();
+    assert.match(await codex.locator('.conn-cmd code').innerText(), /CLI Tools/);
+    await codex.getByRole('button', { name: 'ログインを開く' }).click();
+    await codex.getByRole('status').filter({ hasText: '開いたウィンドウでログインしてください' }).waitFor();
     assert.deepEqual(signInRequests, Array(2).fill({ action: 'open-login', agent: 'codex' }));
     login = true;
-    drawerAuth = 'signed_in';
-    await drawer.getByRole('status').filter({ hasText: '接続済み' }).waitFor();
-    assert.equal(await drawer.locator('[data-agent-test=text], [data-codex-folder-setup]').count(), 0);
-    await drawer.getByRole('button', { name: 'セットアップを続ける' }).click();
+    codexAuth = 'signed_in';
+    await connected(codex).waitFor();
+    assert.deepEqual(authChecks, ['codex']);
+
+    await cloud.getByRole('link').click();
+    await page.getByRole('link', { name: 'はじめにに戻る' }).click();
+    await step('ai').waitFor();
+    await headingFocused('ai');
+    assert.deepEqual(authChecks, ['codex'], 'returning from Account leaves the Cloud check to the user');
+    await cloud.getByRole('button', { name: '接続を確認する' }).click();
+    await connected(cloud).waitFor();
+    assert.deepEqual(authChecks, ['codex', 'bridge-ai']);
+    assert.equal(await step('ai').locator('[data-start-ai-row] .start-ok').count(), 3);
+    const checkedBeforeReload = setupChecks.length;
+    await page.reload();
+    await connected(cloud).waitFor();
+    assert.equal(await step('ai').locator('[data-start-ai-row] .start-ok').count(), 3);
+    assert.equal(setupChecks.length, checkedBeforeReload);
+    await page.goto(`${base}/#/start`);
+    await connected(codex).waitFor();
+    assert.equal(await go('next').isEnabled(), true);
+    await go('next').click();
     await step('hours').waitFor();
     assert.equal(await progressValue(), '2');
     await headingFocused('hours');
@@ -215,10 +259,20 @@ const launchChromium = require('./browser-launch.cjs');
     await draft.waitFor();
     assert.match(await draft.inputValue(), /今日やることを整理|organize today's work/);
     assert.equal(chatSends, 0);
+    assert.equal(await page.evaluate(() => CH.panes[CH.ap].agent), 'claude');
     await page.goto(`${base}/#/start`, { waitUntil: 'domcontentloaded' });
     await step('complete').waitFor();
+    await page.goto(`${base}/#/start?step=welcome`);
+    await step('welcome').waitFor();
+    const checked = authChecks.length;
+    await go('ai').click();
+    await step('ai').waitFor();
+    await connected(codex).waitFor();
+    assert.equal(await step('ai').locator('.start-ok').count(), 3);
+    assert.equal(authChecks.length, checked, 'appearance always leads to AI without checking any provider');
     assert.deepEqual(errors, []);
   } finally {
+    finishClaude();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await browser.close();
   }

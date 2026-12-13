@@ -528,12 +528,16 @@ def codex_test_folder(project: str) -> dict:
 
 
 def _cli_setup_details(command: str, exe: str | None, install_url: str, *login_args: str) -> dict:
-    details = {"verify_cmd": f"{command} --version"}
-    if sys.platform != "win32":
-        return details
-    # A full path also works when this Windows terminal has not refreshed its PATH.
-    shell_command = "& '" + exe.replace("'", "''") + "'" if exe else command
-    return {**details, "terminal": "powershell",
+    import shlex
+
+    from agent_login import terminal_kind
+
+    terminal = terminal_kind()
+    # Use the same executable as DayShirube, even if the terminal has a different PATH.
+    shell_command = shlex.quote(exe or command)
+    if terminal == "powershell" and exe:
+        shell_command = "& '" + exe.replace("'", "''") + "'"
+    return {"verify_cmd": f"{shell_command} --version", "terminal": terminal,
             "install_url": install_url, "login_cmd": " ".join([shell_command, *login_args])}
 
 
@@ -547,20 +551,16 @@ def agent_setup(agent: str) -> dict:
         import agy_stats
         s = agy_stats.status()
         return {"agent": "antigravity", **s, "managed": False, "doc": "docs/agents.md",
-                "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash", "login_cmd": "agy",
-                **_cli_setup_details("agy", s["path"], "https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli")}
+                **_cli_setup_details("agy", s["path"], "https://antigravity.google/docs/cli/tutorial")}
     if agent == "codex":
         import codex_setup
         import shlex
 
         s = codex_setup.status()
-        guide = "https://learn.chatgpt.com/docs/codex/cli"
-        details = _cli_setup_details("codex", s["path"], guide, "login")
+        details = _cli_setup_details("codex", s["path"], "https://learn.chatgpt.com/docs/codex/cli", "login")
         if sys.platform == "linux":
             details["install"] = shlex.join(["python3", str(APP / "tools/setup.py"), str(ROOT), "--link", "--install-codex"])
-        else:
-            details["install_url"] = guide
-        return {"agent": "codex", **s, "login_cmd": "codex login", "doc": "docs/agents.md", **details}
+        return {"agent": "codex", **s, "doc": "docs/agents.md", **details}
     if agent.startswith("codex-"):
         account = chat_agent_adapter(agent)
         if account is None:
@@ -574,7 +574,6 @@ def agent_setup(agent: str) -> dict:
     adapter = chat_agent_adapter(agent)
     if adapter:
         return adapter.setup()
-    import shlex
     import claude_setup
     account = claude_account(agent)
     if agent != "claude" and account is None:
@@ -598,12 +597,10 @@ def agent_setup(agent: str) -> dict:
         model = json.loads((CLAUDE_HOME / "settings.json").read_text(encoding="utf-8")).get("model")
     except Exception:
         pass
-    cli = shlex.quote(exe) if exe and cs["source"] != "path" else "claude"
     return {"agent": "claude", "path": exe, "version": ver, "login": login, "default_model": model, "managed": False,
             "auth_state": {True: "signed_in", False: "signed_out"}.get(ok, "unknown"),
             "source": cs["source_label"],
-            "install": "Claude Code を入れてください（https://claude.com/claude-code）。Mac は Claude デスクトップアプリに同梱の版も使えます",
-            "login_cmd": f"{cli} auth login", "doc": "docs/agents.md",
+            "doc": "docs/agents.md",
             **_cli_setup_details("claude", exe, "https://code.claude.com/docs/en/setup#install-claude-code", "auth", "login")}
 
 
@@ -620,7 +617,7 @@ def start_ai_status(agent: str) -> dict:
     import subprocess
     if agent == "bridge-ai":
         return {"state": onboarding.cloud_ai_state(ROOT)}
-    item = next((a for a in chat_agents() if a["id"] == agent and a["ok"]), None)
+    item = next((a for a in chat_agents([agent]) if a["ok"]), None)
     if not item:
         return {"state": "setup"}
     try:
@@ -668,8 +665,7 @@ def start_overview() -> dict:
             "reviewed": any("\n## 棚卸" in f.read_text(encoding="utf-8", errors="replace") for f in days[-14:])}
     language = load_ui()["language"]
     st = onboarding.steps(ctx, language=language)
-    return {"steps": st, "first_steps": onboarding.first_steps(ctx, language=language),
-            "ai_candidates": [{"id": a["id"], "label": a["label"]} for a in chat_agents() if a["ok"]], **onboarding.summary(st)}
+    return {"steps": st, "first_steps": onboarding.first_steps(ctx, language=language), **onboarding.summary(st)}
 
 
 def claude_overview(agent: str = "claude") -> dict:

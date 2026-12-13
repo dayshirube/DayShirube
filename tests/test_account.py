@@ -39,6 +39,14 @@ class AccountTest(unittest.TestCase):
                 "key_expires": expires or int(time.time()) + 3600}
         secrets_vault.action(self.ws / "data", {"action": "set", "name": cloud_link.SECRET, "value": json.dumps(conf)})
 
+    def test_public_plans_only_reads_prices_even_with_a_linked_account(self):
+        with (patch.object(cloud_link, "load", return_value={"url": "https://linked.example", "token": "private"}),
+              patch.object(cloud_link, "me") as me, patch.object(cloud_link, "ai_usage") as usage):
+            self.assertEqual(account.public_plans(self.ws), {"plans": PLANS["plans"], "test": True})
+            cloud_link.plans.assert_called_once_with("https://linked.example")
+            me.assert_not_called()
+            usage.assert_not_called()
+
     def test_support_guest_history_survives_pairing_and_limits_forwarded_fields(self):
         with patch.object(cloud_link, "_post", side_effect=lambda *args, **kw: {"tickets": [], "identity": "owner"}) as post:
             req = {"action": "support", "op": "list", "token": "untrusted"}

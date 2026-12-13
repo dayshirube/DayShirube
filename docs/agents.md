@@ -1,6 +1,9 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
-> 最終更新: 2026-12-12
+> 最終更新: 2026-12-13
+> 変更履歴: 2026-12-13 初回設定の一覧で複数の AI の接続を確認できるようにした
+> 変更履歴: 2026-12-13 初回設定でログイン確認の後に本人が使用する AI を選ぶようにした
+> 変更履歴: 2026-12-13 WSL の初回設定から AI CLI のログインを開けるようにした
 > 変更履歴: 2026-12-12 開発環境の秘書回帰テストに、出席者メモと正式な訂正を見分ける4件を追加
 > 変更履歴: 2026-12-12 確定議事録と出席者メモの内容が異なる場合の現方針の答え方を追記
 > 変更履歴: 2026-12-12 矛盾する決議の日時と、取り消しや優先関係の確認方法を追記
@@ -116,13 +119,13 @@ flowchart TD
 | 画像 | あり | あり（`-i` で渡す） | なし（非対話で渡す方法が無い） |
 | 許可 | 「編集と tasks.py だけ」/「おまかせ」 | 作業フォルダとワークスペースに書き込める。ネット接続は許可メニューで選ぶ。範囲外の要求は承認カードで聞く。承認カードでは1回の許可か、同じ操作を起動中に覚える許可を選べる | 「このフォルダとデータの編集・tasks.py・読むだけのコマンド」/「おまかせ（コマンドも可）」。許可の無い操作は止まらずに飛ばされ、チャットに「許可が無いので実行しませんでした」と出る |
 
-## Windows 単体版で CLI をつなぐ
+## Windows 単体版・WSL で CLI をつなぐ
 
 「はじめに」または「設定 → AI」で接続画面を開くと、CLI の検出、ログイン状態、試す操作を順に確認できます。インストール済みでも CLI が未検出なら、Windows PowerShell で案内された `--version` コマンドを実行し、必要に応じて DayShirube を開き直して［CLI を探し直す］を押します。
 
 Windows 単体版は PATH と各 CLI の標準インストール先を探します。Codex の npm 版はパッケージ内の Windows 用実行ファイルを使います。WSL で動く DayShirube は WSL 側の CLI を使います。 [出典：Codex の Windows インストーラー](https://github.com/openai/codex/blob/main/scripts/install/install.ps1) [出典：Codex の npm 起動処理](https://github.com/openai/codex/blob/main/codex-cli/bin/codex.js) [出典：Claude Code セットアップ](https://code.claude.com/docs/en/setup) [出典：Antigravity CLI のセットアップ](https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli)
 
-Mac と Windows 単体版の初回セットアップでは、検出した既定接続の実行ファイルを［ログインを開く］から別ウィンドウで起動できます。認証は本人がその画面で行います。DayShirube はログイン状態を確認し、次の設定へ進むボタンを表示します。ターミナルを開けないときは、手動のコマンドを表示します。
+Mac・Windows 単体版・WSL の初回セットアップでは、該当行の［ログインを開く］で検出した CLI を別ウィンドウで起動できます。WSL の場合、Windows 側から同じディストリビューションとユーザーのターミナルを開きます。認証は本人がその画面で行います。ログインを確認すると一覧に［接続済み］と表示されます。ウィンドウを開けない場合は、画面のコマンドを同じ環境のターミナルで実行します。 [出典：Microsoft の WSL コマンド](https://learn.microsoft.com/en-us/windows/wsl/basic-commands)
 
 ## Claude を使い始める手順
 

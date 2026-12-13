@@ -431,7 +431,9 @@ def serve(port: int = 8765) -> None:
                         self._json(403, {"error": "forbidden"})
                     else:
                         import account
-                        self._json(200, account.trial_usage(ROOT) if q.get("usage") == ["1"] else account.status(ROOT))
+                        read = account.public_plans if q.get("plans") == ["1"] else (
+                            account.trial_usage if q.get("usage") == ["1"] else account.status)
+                        self._json(200, read(ROOT))
                 elif u.path == "/api/settings":   # 設定画面（今は AI とデータ。tools/settings.py）
                     self._json(200, settings_overview())
                 elif u.path == "/api/chat/stream":   # 返事待ち（SSE）。届いた分をすぐ送る。画面は失敗したら /api/chat?job= の問い合わせに戻る

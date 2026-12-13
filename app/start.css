@@ -360,18 +360,12 @@ body:has(#view > .start-intro) :is(.sidebar-dock, .topbar-dock, .screen-columns-
   to { clip-path: circle(var(--start-vt-r) at var(--start-vt-x) var(--start-vt-y)); }
 }
 
-/* AI connection: a check that pops in when a connection is confirmed */
-.start-agent { transition: background .3s; }
+/* Connection status and help stay in the provider row. */
+.start-agent { flex-wrap: wrap; transition: background .3s; }
 .start-agent.on { margin-inline: -8px; padding-inline: 8px; border-radius: 10px; background: color-mix(in srgb, var(--good) 8%, transparent); }
-@media (prefers-reduced-motion: no-preference) {
-  .start-ok[data-pop] svg { animation: start-pop .55s var(--spring, var(--ease)) calc(0ms - var(--start-pop, 0ms)) both; }
-  .start-ok[data-pop] { animation: start-fade .3s ease calc(0ms - var(--start-pop, 0ms)) both; }
-  .start-nudge:not(:disabled) { animation: start-nudge 1.4s ease-out .2s 1 both; }
-  @keyframes start-nudge {
-    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); }
-    100% { box-shadow: 0 0 0 14px transparent; }
-  }
-}
+.start-agent-help { flex: 1 0 100%; min-width: 0; font-size: calc(13px * var(--fs, 1)); }
+.start-agent-help > small { display: block; }
+.start-path-go > [role="status"]:not(.start-ok) { flex-basis: 100%; }
 
 /* Hours: a live picture of the working day */
 .start-day { display: grid; gap: 4px; max-width: 34rem; }

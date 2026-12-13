@@ -55,6 +55,21 @@ def clear() -> None:
     _CACHE.clear()
 
 
+def _plans(url: str) -> dict:
+    import cloud_link
+
+    return _cached("plans", url, PLANS_TTL, lambda: cloud_link.plans(url))
+
+
+def public_plans(ws: Path) -> dict:
+    """Read public prices without sending a PC key or looking up a subscription."""
+    try:
+        plans = _plans(cloud_url(ws))
+    except (OSError, ValueError):
+        plans = {}
+    return {"plans": plans.get("plans") or OFFLINE_PLANS, "test": bool(plans.get("test"))}
+
+
 def trial_usage(ws: Path) -> dict:
     """試用枠は開いた時点の全PC合計を入口から読む。画面には割合・回数・期限を返す。"""
     import cloud_link
@@ -163,7 +178,7 @@ def status(ws: Path) -> dict:
             except (OSError, ValueError, urllib.error.URLError) as exc:
                 out["warning"] = f"入口に届きません（{str(exc)[:80]}）"
     try:
-        p = _cached("plans", url, PLANS_TTL, lambda: cloud_link.plans(url))
+        p = _plans(url)
         if p.get("support_inbox") is True:
             out["support_url"] = url + "/support"
         out["plans"] = p.get("plans") or OFFLINE_PLANS

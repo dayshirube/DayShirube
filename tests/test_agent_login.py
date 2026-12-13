@@ -1,4 +1,7 @@
+import base64
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 import shlex
@@ -32,6 +35,7 @@ class AgentLoginTest(unittest.TestCase):
                 exe = str(Path.home() / "CLI Tools" / f"{agent}.exe")
                 with mock.patch(finder, return_value=exe), mock.patch.object(agent_login.subprocess, "Popen") as launch:
                     launch.return_value.poll.return_value = None
+                    launch.return_value.wait.side_effect = subprocess.TimeoutExpired(exe, 0.6)
                     self.assertEqual(agent_login.open_login(agent), {"ok": True})
                     self.assertEqual(agent_login.open_login(agent), {"ok": True})
                     launch.assert_called_once_with([exe, *args], cwd=Path.home(), creationflags=16)
@@ -47,6 +51,42 @@ class AgentLoginTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent_login.open_login("codex")
             launch.assert_not_called()
+
+    def test_reports_a_windows_cli_that_exits_before_sign_in(self):
+        exe = str(Path.home() / "CLI Tools" / "codex.exe")
+        with mock.patch("agents.Codex.bin", return_value=exe), mock.patch.object(agent_login.subprocess, "Popen") as launch:
+            launch.return_value.wait.return_value = 1
+            with self.assertRaises(OSError):
+                agent_login.open_login("codex")
+
+    @unittest.skipIf(sys.platform == "win32", "WSL launch is initiated from Linux")
+    def test_wsl_launches_the_resolved_cli_in_the_servers_distribution(self):
+        exe = str(Path.home() / "CLI Tools" / "Dev's codex")
+        with tempfile.TemporaryDirectory() as temp:
+            powershell = Path(temp) / "powershell.exe"
+            powershell.touch()
+            with (mock.patch.object(sys, "platform", "linux"),
+                  mock.patch.dict(os.environ, {"WSL_DISTRO_NAME": "Test Ubuntu", "PATH": "/usr/bin",
+                                               "CODEX_HOME": "/test/Codex Config"}, clear=True),
+                  mock.patch("windows_host.POWERSHELL", str(powershell)),
+                  mock.patch("agents.Codex.bin", return_value=exe),
+                  mock.patch.object(agent_login.subprocess, "run") as launch):
+                launch.return_value.returncode = 0
+                self.assertTrue(agent_login.can_launch("codex", exe))
+                self.assertEqual(agent_login.open_login("codex"), {"ok": True})
+                args = launch.call_args.args[0]
+                self.assertEqual(args[:-1], [str(powershell), "-NoProfile", "-NonInteractive", "-EncodedCommand"])
+                script = base64.b64decode(args[-1]).decode("utf-16-le")
+                self.assertIn('Start-Process -FilePath "$env:SystemRoot\\System32\\wsl.exe"', script)
+                self.assertIn('--distribution "Test Ubuntu" --user ', script)
+                self.assertIn('--exec /usr/bin/env PATH=/usr/bin "CODEX_HOME=/test/Codex Config"', script)
+                quoted_exe = exe.replace("'", "''")
+                self.assertIn(f'"{quoted_exe}" login', script)
+                launch.return_value.returncode = 1
+                with self.assertRaises(OSError):
+                    agent_login.open_login("codex")
+                powershell.unlink()
+                self.assertFalse(agent_login.can_launch("codex", exe))
 
     def test_mac_opens_a_private_terminal_script_for_the_resolved_cli(self):
         exe = str(Path.home() / "CLI Tools" / "App's CLI" / "codex")

@@ -63,14 +63,14 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
     ask = lambda text, title: {"kind": "chat", "label": t("AI に頼む", "Ask AI"), "text": text, "title": title}
     out = [
         {"id": "ai", "title": t("AI 秘書をつなぐ", "Connect your AI assistant"), "optional": False,
-         "why": t("チャットで計画・棚卸・議事録を任せるには AI の接続が必要です。下のどちらかを選んでつないでください。", "Connect an AI to delegate planning, reviews, and meeting notes in chat. Choose one of the options below."),
+         "why": t("チャットで計画・棚卸・議事録を任せるには、使いたい AI をつないでください。", "Connect the AIs you want to use for planning, reviews, and meeting notes in Chat."),
          "done": bool(ags), "detail": t("、", ", ").join(t("{name}（{model}）", "{name} ({model})").format(
              name=a["label"], model=a.get("default_model") or t("既定のモデル", "default model")) for a in ags) or t("まだつないでいません", "Not connected yet"),
          "connected": [a.get("id") for a in ags],
          # 画面は2択のカードで出す（start.js の startAiPaths）。own = 自分の契約の AI、dayshirube = アカウントの有料プラン
          "paths": [
              {"id": "own", "title": t("契約している AI を使う", "Use your AI plan"), "tag": t("無料", "Free"),
-              "desc": t("持っている契約に合うものを1つ。ログインはターミナルで行います。", "Pick the one that matches your plan. You sign in from Terminal."),
+              "desc": t("使いたい AI の［つなぐ］を押すと、その AI のログイン状態を確認します。", "Select Connect next to the AI you want to use to check its sign-in status."),
               "items": [
                   {"agent": "claude", "name": "Claude Code", "plan": t("Claude（Pro・Max など）", "Claude (Pro, Max, etc.)")},
                   {"agent": "codex", "name": "Codex", "plan": t("ChatGPT（Plus・Pro など）", "ChatGPT (Plus, Pro, etc.)")},

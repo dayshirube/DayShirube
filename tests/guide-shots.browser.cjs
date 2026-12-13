@@ -158,10 +158,9 @@ async function run() {
     });
     await page.keyboard.press("Escape");
     // はじめに: 完了画面と、設定のあとの「はじめの一歩」（今日の画面の上）
-    const startAgentApi = (u) => u.pathname === "/api/start" && u.searchParams.has("agent");
-    await page.route(startAgentApi, (r) => r.fulfill({ json: { state: "ready" } }));   // 撮る PC の AI の接続によらず、つないだあとの画面にする
+    await page.evaluate(() => localStorage.setItem(startAgentKey(), "claude"));
     await page.route((u) => u.pathname === "/api/start" && !u.search, async (r) => { const res = await r.fetch(); const j = await res.json();
-      await r.fulfill({ response: res, json: { ...j, ai_candidates: [{ id: "claude", label: "Claude" }],
+      await r.fulfill({ response: res, json: { ...j,
         first_steps: j.first_steps.map((x, i) => ({ ...x, done: i < 2 })) } }); });   // 見本は全部済んでいるので、途中の状態にする
     await page.goto(origin + "/#/start?step=complete");
     await page.reload();   // ハッシュだけの移動では、前に読んだ「はじめに」の状態が残る
@@ -171,7 +170,6 @@ async function run() {
     await page.reload();
     await shot("start-first-steps", "#/today", ".start-first", null, ".start-first");
     await page.evaluate(() => { localStorage.setItem("focus-first-steps-hide", "1"); sessionStorage.removeItem("shot-first-steps"); });
-    await page.unroute(startAgentApi);
 
     const isChatApi = url => url.pathname === "/api/chat";
     await page.route(isChatApi, async r => {

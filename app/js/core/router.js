@@ -132,9 +132,17 @@ function render(animate = true, opts = {}) {
     const to = items.indexOf(navFolderRow($(`#nav a[data-route="${CSS.escape(NAV_ALIAS[r] || r)}"]`)));
     const root = document.documentElement;
     if (!root.dataset.vtDir && from >= 0 && to >= 0 && from !== to) root.dataset.vtDir = to > from ? "down" : "up";
-    document.startViewTransition(paint).finished.finally(() => { if (root.dataset.vtDir === "down" || root.dataset.vtDir === "up") delete root.dataset.vtDir; });
+    const transition = startScreenTransition(paint);
+    transition.finished.finally(() => { if (root.dataset.vtDir === "down" || root.dataset.vtDir === "up") delete root.dataset.vtDir; });
   }
   else paint();
+}
+
+function startScreenTransition(paint) {
+  const transition = document.startViewTransition(paint);
+  // A quick second action may supersede the animation before it starts.
+  transition.ready.catch((error) => { if (error.name !== "AbortError") throw error; });
+  return transition;
 }
 
 function viewAfter(r, quiet) {

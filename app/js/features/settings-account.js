@@ -48,7 +48,7 @@ function settingsAccount() {
   loadAccount();
   const a = ACCT.data;
   const returnToStart = new URLSearchParams(location.hash.split("?")[1]).get("start") === "1";
-  const back = returnToStart ? `<a class="btn" href="#/start?step=ai">${tr("はじめにに戻る")}</a>` : "";
+  const back = returnToStart ? `<a class="btn" href="#/start?step=ai&from=account">${tr("はじめにに戻る")}</a>` : "";
   if (!a) return back + `<section class="panel" role="status">${ACCT.error
     ? `<p>${esc(ACCT.error)}</p><button class="btn sm" data-settings-reload>${tr("再試行")}</button>`
     : tr("読み込み中…")}</section>`;
