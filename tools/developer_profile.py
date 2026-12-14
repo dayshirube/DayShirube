@@ -20,6 +20,9 @@ MAX_BIO = 160
 MAX_LINKS = 3
 # 大きさごとの data URL の上限（文字数）
 LIMITS = {64: 32768, 128: 65536, 256: 262144}
+# The official name. Only catalog maintainers publish under it (the catalog's CI and pack_propose check this).
+OFFICIAL_ID = "dayshirube"
+OFFICIAL_NAME = "DayShirube"
 
 
 def profile_path(ws: Path) -> Path:
@@ -63,6 +66,18 @@ def bio(value) -> str:
     return "".join(c for c in value.strip() if c == "\n" or ord(c) >= 32)[:MAX_BIO]
 
 
+def is_official(manifest: dict) -> bool:
+    """Whether a pack (pack.yaml or a catalog entry) claims the official name.
+    Older catalogs wrote only author: DayShirube, without author_id."""
+    m = manifest or {}
+    aid = m.get("author_id")
+    return aid == OFFICIAL_ID or (not aid and m.get("author") == OFFICIAL_NAME)
+
+
+def reserved_name(name: str) -> bool:
+    return "".join(str(name or "").split()).lower() == OFFICIAL_ID
+
+
 def dev_id(value) -> str:
     return value if isinstance(value, str) and ID_RE.match(value) else ""
 
@@ -95,9 +110,13 @@ def save(ws: Path, req: dict) -> None:
     name = req.get("author", "")
     if not isinstance(name, str) or len(name.strip()) > 60 or any(ord(c) < 32 for c in name):
         raise ValueError("開発者名は60文字以内で入力してください")
+    if reserved_name(name):
+        raise ValueError(f"「{OFFICIAL_NAME}」は公式の名義です。自分の開発者名にはできません")
     ident = req.get("id") or ""
     if ident and not dev_id(ident):
         raise ValueError("開発者 ID は英小文字・数字・ハイフンの2〜32文字にしてください（例: tanaka-dev）")
+    if ident == OFFICIAL_ID:
+        raise ValueError(f"開発者 ID「{OFFICIAL_ID}」は公式の名義です。自分の ID にはできません")
     text = req.get("bio") or ""
     if not isinstance(text, str) or len(text.strip()) > MAX_BIO:
         raise ValueError(f"ひとことは{MAX_BIO}文字以内で入力してください")

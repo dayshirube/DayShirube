@@ -217,6 +217,9 @@ function developerAvatar(name, icon) {
   return `<span class="developer-avatar" aria-hidden="true">${esc(Array.from(name || "◇")[0])}</span>`;
 }
 
+// The official name: author_id "dayshirube" (older catalogs wrote only author "DayShirube"). The catalog's CI lets only maintainers use it
+const isOfficialAuthor = item => item.author_id === "dayshirube" || (!item.author_id && item.author === "DayShirube");
+
 // どこから来たパックか: 公式（本体の標準・公式の置き場の DayShirube 作）／公式カタログ（ほかの人が公式の置き場に出した）／置き場の名前／手元
 function packOrigin(item, kind) {
   if (kind === "ext") return { label: "自分の拡張", cls: "" };
@@ -224,7 +227,7 @@ function packOrigin(item, kind) {
   const fromOfficial = kind === "catalog"
     ? PACK_CAT.data?.catalogs?.some((c) => c.verified && c.url === item.catalog_url)
     : /^dayshirube\/packs\//.test(item.source || "");
-  if (fromOfficial) return item.author === "DayShirube" ? { label: "公式", cls: "official" } : { label: "公式カタログ", cls: "" };
+  if (fromOfficial) return isOfficialAuthor(item) ? { label: "公式", cls: "official" } : { label: "公式カタログ", cls: "" };
   if (kind === "catalog") return { label: item.catalog || "カタログ", cls: "", raw: true };
   return { label: "手元", cls: "" };
 }
@@ -234,7 +237,7 @@ function packDeveloper(item, kind = "pack") {
   const origin = packOrigin(item, kind);
   const badge = `<span class="pk-origin ${origin.cls}">${esc(origin.raw ? origin.label : tr(origin.label))}</span>`;
   if (kind === "ext") return `<div class="pk-developer">${badge}</div>`;
-  const officialAuthor = item.author === "DayShirube" && origin.cls === "official";
+  const officialAuthor = isOfficialAuthor(item) && origin.cls === "official";
   const icon = officialAuthor ? DAYSHIRUBE_AUTHOR_ICON :
     (typeof developerSelf === "function" && developerSelf(item.author_id, item.author)?.author_icon) || item.author_icon;
   const who = item.author

@@ -151,7 +151,7 @@ def listing(ws: Path, refresh: bool = True) -> dict:
                                  # 系譜（tools/pack_lineage.py）: 種類・元・派生の公開範囲・版の履歴
                                  "kind": str(x.get("kind")) if x.get("kind") in ("skin", "customization", "feature") else "pack",
                                  "based_on": pack_lineage.clean_based_on(x.get("based_on"), packs.ID_RE),
-                                 "sharing": pack_lineage.sharing(x, url == OFFICIAL and x.get("author") == "DayShirube"),
+                                 "sharing": pack_lineage.sharing(x, url == OFFICIAL and developer_profile.is_official(x)),
                                  "history": pack_lineage.clean_history(x.get("history"))})
     have = packs.packs_by_id(ws)
     for x in out["packs"]:

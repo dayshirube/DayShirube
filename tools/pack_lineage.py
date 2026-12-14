@@ -14,6 +14,8 @@ from pathlib import Path
 
 import yaml
 
+import developer_profile
+
 SHARING = ("open", "personal")
 MAX_VERSIONS = 40
 MAX_NOTES = 12
@@ -32,7 +34,7 @@ def official_catalog(manifest: dict) -> bool:
     """公式の置き場から受け取った DayShirube 作のパック（公式と同じく改造して公開してよい）。"""
     m = manifest or {}
     src = str(m.get("source") or "").removeprefix("https://github.com/").lower()
-    return m.get("author") == "DayShirube" and src.startswith("dayshirube/packs/")
+    return developer_profile.is_official(m) and src.startswith("dayshirube/packs/")
 
 
 def first_changelog(version: str = "0.1.0") -> str:

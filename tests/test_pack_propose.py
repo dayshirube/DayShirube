@@ -66,6 +66,28 @@ class PackPropose(unittest.TestCase):
             self.assertIn("author_id: example-dev", propose.identity_problems(self.ws, {})[0])
             self.assertIn("受け取った", propose.identity_problems(self.ws, {"author_id": "other-dev"})[0])
 
+    def test_official_name_needs_both_fields_and_a_maintainer(self):
+        official = {"author": "DayShirube", "author_id": "dayshirube"}
+        with patch.object(propose.developer_profile, "read", return_value={"id": "example-dev"}):
+            self.assertEqual(propose.identity_problems(self.ws, official), [])
+            self.assertIn("author_id: dayshirube", propose.identity_problems(self.ws, {"author": "DayShirube"})[0])
+            self.assertIn("公式の名義", propose.identity_problems(self.ws, {"author": "Day Shirube", "author_id": "example-dev"})[0])
+        with patch.object(propose, "_gh", return_value=b""):
+            self.assertEqual(propose.official_problems(official, "example"), [])
+        with patch.object(propose, "_gh", side_effect=ValueError("404")):
+            self.assertIn("管理者", propose.official_problems(official, "example")[0])
+            self.assertEqual(propose.official_problems({"author_id": "example-dev"}, "example"), [])
+
+    def test_official_pack_matches_an_older_entry_without_author_id(self):
+        with patch.object(propose, "_upstream_file", return_value=b"id: hello\nversion: '1'\nauthor: DayShirube\n"):
+            found = propose.conflicts("hello", {"version": "2", "author": "DayShirube", "author_id": "dayshirube"}, "example")
+        self.assertEqual(found, [])
+
+    def test_personal_profile_cannot_take_the_official_name(self):
+        for req in ({"author": "DayShirube"}, {"author": "x", "id": "dayshirube"}):
+            with self.assertRaises(ValueError):
+                propose.developer_profile.save(self.ws, req)
+
     def test_same_id_by_someone_else_or_same_version_is_refused(self):
         there = b"id: reading-pack\nversion: '1'\nauthor_id: other-dev\n"
         with patch.object(propose, "_upstream_file", return_value=there):

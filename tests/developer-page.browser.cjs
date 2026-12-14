@@ -8,7 +8,8 @@ const launchChromium = require('./browser-launch.cjs');
 const pack = (id, name, extra) => ({ id, name, description: name + 'の説明', version: '1', author: '', author_icon: '', author_id: '', icon: '',
   permissions: [], source: 'o/r/' + id, catalog: '試しの置き場', catalog_url: 'https://example.com/catalog.json', installed: false, official: false, ...extra });
 const catalog = {
-  catalogs: [{ url: 'https://example.com/catalog.json', name: '試しの置き場', error: null }],
+  catalogs: [{ url: 'https://example.com/catalog.json', name: '試しの置き場', error: null },
+    { url: 'https://example.com/official.json', name: '公式の置き場', error: null, verified: true }],
   urls: ['https://example.com/catalog.json'],
   developers: [{ id: 'tanaka-dev', name: '田中さん', icon: '', bio: '毎日の記録を楽にするパックを作っています。', links: ['https://example.com/tanaka'],
     catalog: '試しの置き場', catalog_url: 'https://example.com/catalog.json' }],
@@ -17,6 +18,9 @@ const catalog = {
     pack('meal-note', '食事メモ', { author: '田中さん', author_id: 'tanaka-dev' }),
     pack('old-pack', '古い置き場のパック', { author: '佐藤さん' }),
     pack('other', '別の人のパック', { author: '田中さん', author_id: 'another-dev' }),
+    // The official badge follows author_id in the verified catalog, not the author's name
+    pack('official-new', '公式の新しいパック', { author: 'DayShirube', author_id: 'dayshirube', catalog_url: 'https://example.com/official.json' }),
+    pack('name-only', '名前だけ公式', { author: 'DayShirube', author_id: 'someone', catalog_url: 'https://example.com/official.json' }),
   ],
   cached: false,
 };
@@ -36,6 +40,9 @@ const catalog = {
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
       const name = page.locator('.pk-card[data-pk-doc="focus-log"] [data-pk-dev]');
       await name.waitFor();
+      const badge = (id) => page.locator(`.pk-card[data-pk-doc="${id}"] .pk-origin`).first().innerText();
+      assert.equal(await badge('official-new'), '公式');
+      assert.equal(await badge('name-only'), '公式カタログ');
       await name.click();
       await page.waitForSelector('#drawer .dev-head');
       const body = await page.locator('#drawer .dev-page').innerText();

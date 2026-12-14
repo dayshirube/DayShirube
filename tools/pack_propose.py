@@ -90,6 +90,13 @@ def identity_problems(ws: Path, manifest: dict) -> list[str]:
     (A pack received as a file looks like a local one, so this is what tells them apart.)"""
     mine = developer_profile.read(ws).get("id") or ""
     theirs = str(manifest.get("author_id") or "")
+    if developer_profile.is_official(manifest):   # the official name: who may use it is checked on GitHub (official_problems)
+        if theirs != developer_profile.OFFICIAL_ID or manifest.get("author") != developer_profile.OFFICIAL_NAME:
+            return [f"公式の名義で出すときは pack.yaml に author: {developer_profile.OFFICIAL_NAME} と "
+                    f"author_id: {developer_profile.OFFICIAL_ID} の両方を書いてください"]
+        return []
+    if developer_profile.reserved_name(manifest.get("author")):
+        return [f"「{developer_profile.OFFICIAL_NAME}」は公式の名義です。author を自分の開発者名にしてください"]
     if not mine:
         return ["設定 → アカウント → 開発者プロフィールで、開発者 ID を決めてください（開発者ページにも使います）"]
     if not theirs:
@@ -97,6 +104,19 @@ def identity_problems(ws: Path, manifest: dict) -> list[str]:
     if theirs != mine:
         return [f"このパックの作者（{theirs}）が、あなたの開発者 ID（{mine}）と違います。人から受け取ったパックは申請できません"]
     return []
+
+
+def official_problems(manifest: dict, login: str) -> list[str]:
+    """The official name is for maintainers of the catalog's organization (the catalog's CI checks it again)."""
+    if not developer_profile.is_official(manifest):
+        return []
+    org = OFFICIAL.split("/")[0]
+    try:   # 204 when login is a member (also a private member, since the caller is that login)
+        _gh(["api", f"orgs/{org}/members/{login}", "--silent"], "membership check failed")
+        return []
+    except ValueError:
+        return [f"公式の名義（{developer_profile.OFFICIAL_NAME}）で出せるのは、置き場の管理者（{org} のメンバー）だけです。"
+                f"pack.yaml の author・author_id を自分の開発者プロフィールにしてください"]
 
 
 def _upstream_file(path: str) -> bytes | None:
@@ -128,7 +148,9 @@ def conflicts(pack_id: str, manifest: dict, login: str) -> list[str]:
     except yaml.YAMLError:
         return missing
     out = missing
-    mine = (manifest.get("author_id") or manifest.get("author"), there.get("author_id") or there.get("author"))
+    def who(m):   # older catalog entries name the official author without author_id
+        return developer_profile.OFFICIAL_ID if developer_profile.is_official(m) else m.get("author_id") or m.get("author")
+    mine = (who(manifest), who(there))
     if mine[0] != mine[1]:
         out.append(f"同じ id（{pack_id}）のパックが別の作者で公開されています。pack.yaml の id を変えてください")
     elif str(there.get("version") or "") == str(manifest.get("version") or ""):
@@ -139,7 +161,7 @@ def conflicts(pack_id: str, manifest: dict, login: str) -> list[str]:
 def _developer_file(ws: Path, manifest: dict) -> dict[str, bytes]:
     """developers/<author_id>.json from the developer profile, when the catalog does not have it yet."""
     author_id = str(manifest.get("author_id") or "")
-    if not author_id or _upstream_file(f"developers/{author_id}.json") is not None:
+    if not author_id or author_id == developer_profile.OFFICIAL_ID or _upstream_file(f"developers/{author_id}.json") is not None:
         return {}
     profile = developer_profile.read(ws)
     if profile.get("id") != author_id:
@@ -260,7 +282,7 @@ def check(ws: Path, pack_id: str) -> dict:
     manifest = yaml.safe_load((candidate["path"] / "pack.yaml").read_text(encoding="utf-8")) or {}
     blocks = identity_problems(ws, manifest) + problems(candidate["path"], manifest)
     if gh["login"]:
-        blocks += conflicts(pack_id, manifest, gh["login"])
+        blocks += official_problems(manifest, gh["login"]) + conflicts(pack_id, manifest, gh["login"])
     review = candidate["review"]
     sizes = {f: (candidate["path"] / f).stat().st_size for f in candidate["files"] if (candidate["path"] / f).is_file()}
     return {"id": candidate["id"], "sha256": candidate["sha256"], "files": candidate["files"], "sizes": sizes,
@@ -280,7 +302,7 @@ def propose(ws: Path, pack_id: str, candidate_id: str) -> dict:
     if blocks := identity_problems(ws, manifest) + problems(candidate, manifest):
         raise ValueError(blocks[0])
     login, _ = github._identity()
-    if blocks := conflicts(pack_id, manifest, login):
+    if blocks := official_problems(manifest, login) + conflicts(pack_id, manifest, login):
         raise ValueError(blocks[0])
     pack_publish_approval.approve(ws, pack_id, candidate_id, OFFICIAL, "public")
     report = json.loads((candidate.parent / pack_publish.REPORT).read_text(encoding="utf-8"))
