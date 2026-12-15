@@ -183,6 +183,7 @@ def scaffold(workspace: Path, ext_id: str, name: str = "") -> Path:
         f"# Bridge の個人拡張（本体を更新しても消えない）。説明は本体の docs/extensions.md\n"
         f"id: {ext_id}\nname: {title}\nversion: 0.1.0\napi_version: {API_VERSION}\nenabled: true\n"
         "# extends: my-pack   # an add-on of that pack: runs only while it is on\n"
+        "# description: one sentence (up to 60 characters); details and version notes go to README.md\n"
         f"description: \"\"\nscripts: [main.js]\nstyles: [style.css]\n", encoding="utf-8")
     (d / "main.js").write_text(f"""// {title}: 画面を1つ足す例。使えるのは window.Bridge だけ（docs/extensions.md）
 (() => {{

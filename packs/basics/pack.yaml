@@ -3,7 +3,7 @@
 id: basics
 name: 業務の基本
 category: work
-description: ボード・メンバー・メモ帳・ふりかえりのセット。会議の準備・週報・文面のスキルもまとめて使えます
+description: ボード・メンバー・メモ帳・ふりかえりがそろう、仕事の基本セットです。
 version: 3
 icon: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z"
 features: [board, people, memo, retro]

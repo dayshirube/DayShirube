@@ -222,7 +222,7 @@ const isOfficialAuthor = item => item.author_id === "dayshirube" || (!item.autho
 
 // どこから来たパックか: 公式（本体の標準・公式の置き場の DayShirube 作）／公式カタログ（ほかの人が公式の置き場に出した）／置き場の名前／手元
 function packOrigin(item, kind) {
-  if (kind === "ext") return { label: "自分の拡張", cls: "" };
+  if (kind === "ext") return { label: "自分の改造", cls: "" };
   if (kind !== "catalog" && item.official) return { label: "公式", cls: "official" };
   const fromOfficial = kind === "catalog"
     ? PACK_CAT.data?.catalogs?.some((c) => c.verified && c.url === item.catalog_url)
@@ -328,7 +328,7 @@ function packToggle(item, extension) {
   return `<label class="pk-toggle">
     <input type="checkbox" class="ne-sw" ${extension ? "data-pack-ext" : "data-pack"}="${esc(item.id)}"
       ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${accessName}">
-    <span>${tr(checked ? "利用中" : item.owned ? "停止中" : "オフ")}</span>
+    <span>${tr(checked ? "利用中" : extension || item.owned ? "停止中" : "オフ")}</span>
   </label>`;
 }
 
@@ -467,17 +467,41 @@ function packExtToggle(item) {
   return packToggle(item.parent_off?.length ? { ...item, enabled: item.own_enabled } : item, true);
 }
 
+// An own extension wears the icon of the pack it adds to
+const packExtIcon = (item) => (D.packs || []).find((p) => p.id === item.extends?.[0]?.id) || { id: "extensions" };
+
+// One line per own extension: icon, name, a one-line description (all of it opens on click)
+function packExtRow(item, { ask = "", menu = "" } = {}) {
+  const icon = packExtIcon(item), meta = packExtMeta(item), description = item.description || "";
+  return `<article class="pk-card pk-row pk-ext" data-pk-doc="${esc(item.id)}" data-pk-kind="ext">
+    ${packIcon(icon.id, icon.icon)}
+    <div class="pk-row-text">
+      <h3><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(item))}</button></h3>
+      ${meta ? `<p class="pk-meta">${meta}</p>` : ""}
+      ${description ? `<p class="pk-description">${esc(description)}</p>` : ""}
+      ${item.error ? `<p class="pk-err">${esc(item.error)}</p>` : ""}
+    </div>
+    <div class="pk-card-foot">${ask}${packExtToggle(item)}${menu}</div>
+  </article>`;
+}
+
+function packExtSection(title, rows, lead) {
+  return rows.length ? `<section class="pk-section">
+    <header class="pk-section-head"><div class="pk-section-title"><h2>${esc(tr(title))}</h2></div></header>
+    <p class="pk-section-lead">${esc(tr(lead))}</p>
+    <div class="pk-ext-list">${rows.join("")}</div>
+  </section>` : "";
+}
+
 // Own add-ons of a pack, shown on the pack's card
 function packAddons(p) {
   const xs = (D.pack_extensions || []).filter((x) => x.extends?.some((n) => n.id === p.id));
   return xs.length ? esc(tr("自分の追加: {0}", { 0: xs.map((x) => x.name || x.id).join("・") })) : "";
 }
 
-// マイパック: 持っているもの（パック → 機能 → 着せ替え → 自分の拡張）。外すと止まり、アンインストールで「見つける」側に戻る
+// マイパック: 持っているもの（パック → 機能 → 着せ替え → 自分の改造）。外すと止まり、アンインストールで「見つける」側に戻る
 function packManage(official, local) {
-  const exts = (D.pack_extensions || []).map((item) => packCard({
-    item, icon: "extensions", kind: "ext", controls: packExtToggle(item), meta: packExtMeta(item),
-  }));
+  const exts = (D.pack_extensions || []).map((item) => packExtRow(item));
   const byState = (a, b) => b.enabled - a.enabled;
   const sets = official.filter(p => packIsSet(p) && p.owned).sort(byState);
   const apps = [...official.filter(p => p.kind !== "skin" && !packIsSet(p) && (p.owned || p.direct || p.included_by?.length)),
@@ -493,9 +517,7 @@ function packManage(official, local) {
     + section("パック", sets, "機能のセットです。外すと、単独で追加していない中の機能も外れます。")
     + section("機能", apps)
     + section("着せ替え", skins, "選ぶのは設定の「見た目」です。")
-    + (exts.length ? packSection("自分の拡張", exts, {
-    lead: "自分で置いた拡張です。本体と同じ権限で動きます。",
-  }) : "");
+    + packExtSection("自分の改造", exts, "自分で足した改造です。本体と同じ権限で動きます。");
 }
 
 // 作る: 自分のパック・派生の管理、公式パックの作り変え、版の履歴と派生、配布候補（使う人の画面には出さない）
@@ -512,12 +534,12 @@ function packCreate(official, local) {
     const menu = `<details class="pk-manage-menu">
       <summary aria-label="${esc(tr("「{0}」のその他の操作", { 0: item.name || item.id }))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
       <div class="pk-manage-options"><button type="button" class="pk-action" data-ext-ask="${esc(item.id)}" data-ext-share="1">${I.file}${tr("パックにして人に渡す")}</button></div></details>`;
-    return packCard({ item: failed ? { ...item, error: failed } : item, icon: "extensions", kind: "ext", meta: packExtMeta(item),
-      controls: `<button type="button" class="pk-action" data-ext-ask="${esc(item.id)}">${I.spark}${tr("AI と直す")}</button>${packExtToggle(item)}${menu}` });
+    const ask = `<button type="button" class="pk-action pk-ext-ask" data-ext-ask="${esc(item.id)}" aria-label="${esc(tr("AI と直す"))}">${I.spark}<span>${tr("AI と直す")}</span></button>`;
+    return packExtRow(failed ? { ...item, error: failed } : item, { ask, menu });
   });
   return make
     + section("自分のパックと派生", mine, "「…」から更新の取り込み・配布候補づくり・元から切り離すができます。名前を押すと版の履歴と派生が見られます。")
-    + (exts.length ? packSection("自分の改造", exts, { lead: "本体の画面に足した、自分だけの改造です。うまく動かないときはスイッチで止めます。" }) : "")
+    + packExtSection("自分の改造", exts, "本体の画面に足した、自分だけの改造です。うまく動かないときはスイッチで止めます。")
     + section("作り変えられる公式パック", bases, "「…」から、表示や初期値だけ変える「値の派生」か、コードごと作り変える「コード派生」を作れます。");
 }
 
@@ -684,7 +706,7 @@ function packDocConflictHtml(p) {
 }
 
 // 写真の無いパック: 色の面の右に大きいアイコンの絵、下に「入っているもの」をガラスの札で並べる
-function packDocPlainHtml(p, kind, iconId) {
+function packDocPlainHtml(p, kind, icon) {
   const screens = p.screens?.length ? p.screens.map((x) => x.title || x.route) : (p.routes || []);
   const feats = packIsSet(p) ? (p.features || []).map((id) => packDisplayName(D.packs.find((x) => x.id === id) || { name: id })) : [];
   const tile = (icon, label, value) => `<li>${icon}<div><span>${esc(label)}</span><b>${esc(value)}</b></div></li>`;
@@ -696,7 +718,7 @@ function packDocPlainHtml(p, kind, iconId) {
       ? tile(I.spark, tr("入れたあと"), tr("初めて開くと AI が使い始めを案内")) : "",
   ].filter(Boolean);
   return {
-    art: `<div class="pk-doc-art" aria-hidden="true"><i></i><i></i>${packIcon(iconId, p.icon)}</div>`,
+    art: `<div class="pk-doc-art" aria-hidden="true"><i></i><i></i>${packIcon(icon.id, icon.icon)}</div>`,
     tiles: tiles.length ? `<ul class="pk-doc-tiles">${tiles.join("")}</ul>` : "",
   };
 }
@@ -730,7 +752,7 @@ function openPackDoc(card, parentButton = null, from = null) {
   const spec = md(packDocSpecMarkdown(p, kind));
   const foot = parentButton ? null : card.querySelector(".pk-card-foot, .pk-tree-act");
   const facts = [
-    [tr("種類"), tr(kind === "ext" ? "自分の拡張" : p.kind === "skin" ? "着せ替え" : p.kind === "customization" ? "派生" : kind === "catalog" ? (p.kind === "feature" ? "機能" : "パック") : packIsSet(p) ? "パック" : "機能")],
+    [tr("種類"), tr(kind === "ext" ? "自分の改造" : p.kind === "skin" ? "着せ替え" : p.kind === "customization" ? "派生" : kind === "catalog" ? (p.kind === "feature" ? "機能" : "パック") : packIsSet(p) ? "パック" : "機能")],
     kind === "catalog" && p.catalog ? [tr("配布元"), p.catalog] : null,
     p.category ? [tr("分類"), packCategoryName(p.category)] : null,
     p.version ? [tr("版"), "v" + p.version] : null,
@@ -741,10 +763,11 @@ function openPackDoc(card, parentButton = null, from = null) {
     ? (D.packs || []).filter(x => x.official && x.features?.includes(p.id)) : [];
   const parentCards = parents.map(item => packRow({ item, controls: officialPackAction(item) }));
   const label = [p.category ? packCategoryName(p.category) : "", featureCards.length ? tr("{0}つの機能のセット", { 0: featureCards.length }) : ""].filter(Boolean).join(" · ");
-  const plain = shots.length ? null : packDocPlainHtml(p, kind, kind === "ext" ? "extensions" : p.id);
+  const icon = kind === "ext" ? packExtIcon(p) : p;
+  const plain = shots.length ? null : packDocPlainHtml(p, kind, icon);
   openDrawer(`<header class="pk-doc-band${shots.length ? " has-gallery" : " is-plain"}">
       ${plain ? plain.art : ""}
-      <div class="pk-doc-hero">${packIcon(kind === "ext" ? "extensions" : p.id, p.icon)}
+      <div class="pk-doc-hero">${packIcon(icon.id, icon.icon)}
         <div class="pk-doc-hero-text">${label ? `<p class="pk-doc-label">${esc(label)}</p>` : ""}<h2 class="d-title">${esc(packDisplayName(p))}</h2>
           ${packDisplayDescription(p) ? `<p class="pk-doc-lead">${esc(packDisplayDescription(p))}</p>` : ""}
           <div class="pk-doc-byline">${packDeveloper(p, kind)}${lineage ? lineage.badge : ""}</div>

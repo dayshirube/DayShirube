@@ -337,3 +337,10 @@
 .pk-row.has-shot:has(> .pk-card-foot > :nth-child(2)) > .pk-row-text { margin-inline-end: 14px; }
 .pk-rows.is-grid > .pk-row.has-shot { align-self: stretch; grid-template-rows: auto 1fr auto; }
 .pk-row.has-shot > .pk-card-foot:has(> :nth-child(2)) { align-self: end; }
+
+/* One action (Get, Open): it sits beside the name, and the description takes the full width below */
+.pk-row.has-shot:has(> .pk-card-foot > :only-child:not(.pk-toggle)) > .pk-row-text { display: contents; }
+.pk-row.has-shot:has(> .pk-card-foot > :only-child:not(.pk-toggle)) > :is(.pk-icon, .pk-card-foot) { grid-row: 2; }
+.pk-row.has-shot:has(> .pk-card-foot > :only-child:not(.pk-toggle)) h3 { grid-row: 2; grid-column: 2; align-self: center; }
+.pk-row.has-shot:has(> .pk-card-foot > :only-child:not(.pk-toggle)) > .pk-row-text > :not(h3) { grid-column: 1 / -1; margin-inline: 14px; align-self: start; }
+.pk-rows.is-grid > .pk-row.has-shot:has(> .pk-card-foot > :only-child:not(.pk-toggle)) { grid-template-rows: auto auto auto 1fr; }

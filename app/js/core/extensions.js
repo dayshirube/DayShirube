@@ -135,11 +135,11 @@ function extBarPaint() {
   let bar = $("#extBar");
   const broken = EXT_LOADED.filter((x) => x.error && x.enabled && !x.safe && !EXT_BAR.closed.has(x.id));
   const html = SAFE_MODE && !EXT_BAR.closed.has("safe")
-    ? `${I.alert}<span><b>${tr("セーフモード")}</b> · ${tr("自分の拡張・自作のコード・着せ替えを止めて開いています。")}</span>
+    ? `${I.alert}<span><b>${tr("セーフモード")}</b> · ${tr("自分の改造・自作のコード・着せ替えを止めて開いています。")}</span>
       <a class="btn sm" href="?safe#/packs?tab=create">${tr("自分の改造を見る")}</a>
       <button type="button" class="btn sm primary" data-ext-normal>${tr("通常に戻す")}</button>
       <button type="button" class="icon-btn sm" data-ext-bar-close="safe" aria-label="${tr("閉じる")}">${I.x}</button>`
-    : broken.length ? `${I.alert}<span>${tr("自分の拡張「{0}」でエラーが出ました。", { 0: esc(broken[0].name || broken[0].id) })}</span>
+    : broken.length ? `${I.alert}<span>${tr("自分の改造「{0}」でエラーが出ました。", { 0: esc(broken[0].name || broken[0].id) })}</span>
       <button type="button" class="btn sm" data-ext-fix="${esc(broken[0].id)}">${I.spark}${tr("AI に直してもらう")}</button>
       <button type="button" class="btn sm" data-ext-stop="${esc(broken[0].id)}">${tr("止める")}</button>
       <button type="button" class="icon-btn sm" data-ext-bar-close="${esc(broken[0].id)}" aria-label="${tr("閉じる")}">${I.x}</button>`
@@ -169,7 +169,7 @@ document.addEventListener("click", async (e) => {
   if (fix) {
     const rec = EXT_LOADED.find((x) => x.id === fix.dataset.extFix); if (!rec) return;
     EXT_BAR.closed.add(rec.id); extBarPaint();
-    chatOpenDraft(tr("自分の拡張「{0}」（extensions/{1}）でエラーが出ます。直してください。\nエラー: {2}", { 0: rec.name || rec.id, 1: rec.id, 2: rec.error }) + "\n");
+    chatOpenDraft(tr("自分の改造「{0}」（extensions/{1}）でエラーが出ます。直してください。\nエラー: {2}", { 0: rec.name || rec.id, 1: rec.id, 2: rec.error }) + "\n");
   }
 });
 

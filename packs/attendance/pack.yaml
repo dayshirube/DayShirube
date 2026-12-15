@@ -2,7 +2,7 @@
 id: attendance
 category: work
 name: 勤怠
-description: 出勤・退勤・休憩をワンタップで記録し、在席の状態（勤務中・会議中・休憩中など）と今いる場所を表示。月の実働・残業、有給の残りと失効、休暇の申請文までまとめます。
+description: 出勤・退勤・休憩をワンタップで記録し、月の実働と有給の残りをまとめます。
 version: "1.0.0"
 icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2.5 1.5M9.5 2.5h5M19 5l1.5 1.5"
 routes: [attendance]

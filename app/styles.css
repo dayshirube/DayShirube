@@ -3272,6 +3272,13 @@ dialog.ask-ok .ask-hint { max-height: 55vh; overflow: auto; }
 .ext-bar > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--serious, var(--accent)); stroke-width: 1.8; }
 .ext-bar > span { flex: 1; min-width: 0; }
 @media (max-width: 860px) { .ext-bar { bottom: calc(76px + env(safe-area-inset-bottom)); max-width: calc(100% - 24px); } }
+/* Narrow: the message and the close button on the first line, the actions below */
+@media (max-width: 620px) {
+  .ext-bar { width: calc(100% - 24px); padding: 10px 12px; }
+  .ext-bar > span { flex: 1 1 calc(100% - 80px); }
+  .ext-bar > .icon-btn { order: 1; }
+  .ext-bar > .btn { order: 2; flex: 1 1 auto; justify-content: center; }
+}
 
 /* Today timeline: "add from screenshot" button (features/schedule-shot.js) */
 .tl-panel > .panel-head .tl-shot { order: 3; flex: none; }

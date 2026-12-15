@@ -44,7 +44,7 @@ function writeExtension(ws, id, files) {
     fs.mkdirSync(testHome);
     fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({installed_official: ["skin-sumi"], enabled: [], catalogs: []}));
     writeExtension(ws, "today-note", {
-      "extension.yaml": "id: today-note\nname: 今日のひとこと\nscripts: [main.js]\nstyles: [style.css]\n",
+      "extension.yaml": "id: today-note\nname: 今日のひとこと\ndescription: " + "長い説明が続きます。".repeat(60) + "\nscripts: [main.js]\nstyles: [style.css]\n",
       "main.js": 'Bridge.slot("today.top", (day) => `<section class="panel" id="ext-today-note">${Bridge.util.esc(Bridge.util.iso(day))}</section>`);\n',
       "style.css": "#ext-today-note { border-style: dashed; }\n",
     });
@@ -77,15 +77,28 @@ function writeExtension(ws, id, files) {
 
     // The broken one is named, with fix and turn-off actions
     const bar = page.locator("#extBar");
-    await bar.getByText("自分の拡張「壊れた改造」でエラーが出ました。").waitFor();
+    await bar.getByText("自分の改造「壊れた改造」でエラーが出ました。").waitFor();
+    // On a phone-width screen the message keeps its own line, above the actions
+    await page.setViewportSize({width: 390, height: 844});
+    await page.waitForFunction(() => {   // the width change takes a frame or more to reach the media query
+      const [text, fix, shut] = ["span", "[data-ext-fix]", "[data-ext-bar-close]"].map(q => document.querySelector("#extBar " + q).getBoundingClientRect());
+      return text.width > 220 && fix.top >= text.bottom && shut.top < fix.top;
+    });
+    if (process.env.NARROW_SHOT) await page.screenshot({path: process.env.NARROW_SHOT});
+    await page.setViewportSize({width: 1280, height: 900});
     await bar.getByRole("button", {name: "AI に直してもらう"}).waitFor();
     if (process.env.SHOT) await page.screenshot({path: process.env.SHOT});
     await page.goto(origin + "/#/packs?tab=create");
     await page.getByRole("heading", {name: "自分の改造"}).waitFor();
     await page.locator('[data-pk-doc="today-note"] [data-ext-ask]:not([data-ext-share])').waitFor();
+    // One line each however long the description is, and the error of the broken one on its own line
+    const long = page.locator('.pk-ext[data-pk-doc="today-note"]');
+    assert.ok((await long.boundingBox()).height < 90, "a long description does not stretch the row");
+    await page.locator('.pk-ext[data-pk-doc="broken"] .pk-err').getByText("試験のエラー").waitFor();
     if (process.env.CREATE_SHOT) await page.screenshot({path: process.env.CREATE_SHOT, fullPage: true});
     await bar.getByRole("button", {name: "止める"}).click();
     await page.waitForFunction(() => typeof EXT_LOADED !== "undefined" && EXT_LOADED.some(x => x.id === "broken" && !x.enabled));   // after the reload
+    await page.locator('.pk-ext[data-pk-doc="broken"] .pk-toggle').getByText("停止中").waitFor();
     await bar.waitFor({state: "detached"});
     assert.match(fs.readFileSync(path.join(ws, "extensions/broken/extension.yaml"), "utf8"), /enabled: false/);
 

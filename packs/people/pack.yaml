@@ -3,7 +3,7 @@ id: people
 kind: feature
 category: work
 name: メンバー
-description: 一緒に働く人のカード。会う前に関係するタスクや返事待ちを確認し、相手に合わせた文面を下書きします。
+description: 一緒に働く人ごとに、関係するタスクや返事待ちを確認できます。
 version: 1
 icon: "M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"
 routes: [people]

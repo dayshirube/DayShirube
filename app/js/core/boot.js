@@ -352,6 +352,7 @@ loadExtensions().then((xs) => {
   if (xs.length) {
     const r = (location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute());
     if (EXT_OWNER[r] || $("#view").dataset.route !== route()) render(false);
+    else if (r !== "chat") render(false, { ifChanged: true });   // blocks added with Bridge.slot, and errors on the Packs screen
     refreshDeveloperViews();
     renderChrome(); moveIndicator();
   }
