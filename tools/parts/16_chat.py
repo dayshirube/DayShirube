@@ -862,6 +862,8 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
     import chat_development
     import subprocess
 
+    overlap: set = set()
+    options: dict = {}
     try:
         if job.get("development_blocked"):
             return
@@ -869,13 +871,14 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
         events = job["events"][job.get("replay_since", 0):]
         options = {"stopped": job.get("stopped", False), "exit_code": exit_code}
         if job.get("development_baseline"):
-            overlap = set()
             with _CHAT_LOCK:
                 for other in CHAT_JOBS.values():
                     if (other is job or other.get("cwd") != str(cwd)
                             or (other.get("activity_ended") or float("inf")) <= job.get("activity_started", 0)):
                         continue
                     for event in other["events"]:
+                        if event.get("guess"):
+                            continue   # a change the watcher only saw in the shared folder: it may be this chat's own
                         if (event.get("k") == "edit" or (event.get("k") == "tool" and not event.get("pending"))) and event.get("path"):
                             path = cwd / event["path"]
                             if path.is_relative_to(cwd):
@@ -884,10 +887,27 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
         else:
             commit = chat_development.finish(APP, cwd, events, **options)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        job["events"].append({"k": "development", "error": str(exc)})
+        error = str(exc)
+        if job.get("development_baseline"):
+            try:   # keep what was reported for the next turn of this chat
+                held = chat_development.hold(cwd, job["development_baseline"], events, error, overlap=overlap, **options)
+                before = chat_development.load_held(ROOT, job.get("session"))
+                if before.get("branch") == held["branch"]:
+                    held["files"] = {**{n: r for n, r in before["files"].items() if n not in overlap}, **held["files"]}
+                chat_development.save_held(ROOT, job.get("session"), held)
+                if held["files"]:
+                    error += " 担当分は覚えておき、この会話の次の返事でコミットし直します。"
+            except (OSError, ValueError, subprocess.SubprocessError) as ex:
+                sys.stderr.write(f"could not keep the files of a held commit: {ex}\n")
+        job["events"].append({"k": "development", "error": error})
     else:
         if commit:
             job["events"].append({"k": "development", "commit": commit})
+            if job.get("development_baseline"):
+                try:
+                    chat_development.clear_held(ROOT, job.get("session"), cwd)
+                except (OSError, ValueError, subprocess.SubprocessError) as ex:
+                    sys.stderr.write(f"could not clear the files of a held commit: {ex}\n")
 
 
 def _chat_development_project() -> str | None:
@@ -1062,7 +1082,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                 and chat_development.available(APP) and (claude_like or agent == "codex" or account)):
             import subprocess
             try:
-                baseline = chat_development.direct_start(cwd)
+                held = chat_development.load_held(ROOT, session)
+                baseline = chat_development.direct_start(cwd, held)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 sys.stderr.write(f"自動コミットの開始状態を確認できませんでした: {exc}\n")
             development = bool(baseline)
@@ -1089,7 +1110,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                 pass
         system = "\n\n".join(filter(None, (skill_hint, skill_grow.guidance(prof)))) if mode != "reply" else ""
         if development:
-            guidance = chat_development.DIRECT_GUIDANCE if baseline else chat_development.GUIDANCE
+            guidance = chat_development.direct_guidance(held, baseline[4]) if baseline else chat_development.GUIDANCE
             system = "\n\n".join(filter(None, (system, guidance)))
         if phone_delivery is not None:
             system = "\n\n".join(filter(None, (system, phone_delivery.guidance())))

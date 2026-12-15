@@ -197,6 +197,86 @@ class ChatDevelopmentTest(unittest.TestCase):
         self.assertEqual(git(self.source, "rev-parse", "HEAD"), head)
         self.assertEqual(path.read_text().splitlines()[0], "rewritten by this turn")
 
+    def _events(self, *names):
+        files = {n: git(self.source, "hash-object", n) if (self.source / n).exists() else None for n in names}
+        return [{"k": "text", "text": chat_development.DIRECT_PREFIX + json.dumps(files)}, {"k": "done", "ok": True}]
+
+    def _job(self, baseline, *names, **extra):
+        job = {"cwd": str(self.source), "session": SESSION, "events": self._events(*names), "development_baseline": baseline,
+               "activity_started": 1, **extra}
+        tasks._chat_commit_development(job, 0)
+        return job["events"][-1]
+
+    def _held_turn(self):
+        """A turn that edits one tracked file and adds one, refused because another chat edited shared.txt."""
+        for name in ("own.txt", "shared.txt"):
+            (self.source / name).write_text("base\n")
+            git(self.source, "add", name)
+            git(self.source, "commit", "--only", "-qm", "fixture", "--", name)
+        baseline = chat_development.direct_start(self.source)
+        for name in ("own.txt", "shared.txt", "added.txt"):
+            (self.source / name).write_text("this chat\n")
+        tasks.CHAT_JOBS["other"] = {"cwd": str(self.source), "activity_started": 1, "events": [
+            {"k": "tool", "name": "Edit", "path": str(self.source / "shared.txt")}]}
+        event = self._job(baseline, "own.txt", "shared.txt", "added.txt")
+        tasks.CHAT_JOBS.clear()
+        return event
+
+    def test_next_turn_commits_what_was_held(self):
+        head = git(self.source, "rev-parse", "HEAD")
+        self.assertIn("shared.txt", self._held_turn()["error"])
+        self.assertNotEqual(git(self.source, "rev-parse", "HEAD"), head)   # only the fixture commits
+        self.assertEqual(git(self.source, "show", "HEAD:own.txt"), "base")
+
+        held = chat_development.load_held(self.workspace, SESSION)
+        baseline = chat_development.direct_start(self.source, held)
+        self.assertEqual(sorted(baseline[4]), ["added.txt", "own.txt"])
+        guidance = chat_development.direct_guidance(held, baseline[4])
+        self.assertIn('["added.txt", "own.txt"]', guidance)
+        (self.source / "own.txt").write_text("this chat\nsecond turn\n")
+        self.assertIn("commit", self._job(baseline, "own.txt", "added.txt"))
+        self.assertEqual(git(self.source, "show", "HEAD:own.txt"), "this chat\nsecond turn")
+        self.assertEqual(git(self.source, "show", "HEAD:added.txt"), "this chat")
+        self.assertEqual(git(self.source, "show", "HEAD:shared.txt"), "base")
+        self.assertEqual(git(self.source, "show", ":tracked.txt"), "another conversation")
+        self.assertEqual(chat_development.load_held(self.workspace, SESSION), {})
+
+    def test_held_files_changed_by_someone_else_are_not_taken_back(self):
+        self._held_turn()
+        (self.source / "own.txt").write_text("this chat\nsomeone else\n")
+        (self.source / "added.txt").unlink()
+        baseline = chat_development.direct_start(self.source, chat_development.load_held(self.workspace, SESSION))
+        self.assertEqual(baseline[4], {})
+        self.assertEqual(chat_development.direct_guidance({}, baseline[4]), chat_development.DIRECT_GUIDANCE)
+
+    def test_held_again_keeps_the_first_base(self):
+        self._held_turn()
+        held = chat_development.load_held(self.workspace, SESSION)
+        baseline = chat_development.direct_start(self.source, held)
+        (self.source / "own.txt").write_text("this chat\nsecond turn\n")
+        tasks.CHAT_JOBS["other"] = {"cwd": str(self.source), "activity_started": 1, "events": [
+            {"k": "edit", "path": str(self.source / "added.txt")}]}
+        self.assertIn("error", self._job(baseline, "own.txt", "added.txt"))
+        tasks.CHAT_JOBS.clear()
+        again = chat_development.load_held(self.workspace, SESSION)
+        self.assertEqual(list(again["files"]), ["own.txt"])
+        self.assertEqual(again["files"]["own.txt"]["base"], held["files"]["own.txt"]["base"])
+        self.assertIn("commit", self._job(chat_development.direct_start(self.source, again), "own.txt"))
+        self.assertEqual(git(self.source, "show", "HEAD:own.txt"), "this chat\nsecond turn")
+
+    def test_change_only_seen_by_another_chats_watcher_does_not_hold(self):
+        import codex_edits
+        watch = codex_edits.Watch(self.source)
+        baseline = chat_development.direct_start(self.source)
+        (self.source / "mine.txt").write_text("written by this chat")
+        (self.source / "named.txt").write_text("written by the other chat")
+        seen = {Path(e["path"]).name: e for e in watch.check([str(self.source / "named.txt")])}
+        self.assertTrue(seen["mine.txt"].get("guess"))
+        self.assertNotIn("guess", seen["named.txt"])
+        tasks.CHAT_JOBS["other"] = {"cwd": str(self.source), "activity_started": 1, "events": list(seen.values())}
+        self.assertIn("named.txt", self._job(baseline, "mine.txt", "named.txt")["error"])
+        self.assertIn("commit", self._job(baseline, "mine.txt"))
+
 
 if __name__ == "__main__":
     unittest.main()

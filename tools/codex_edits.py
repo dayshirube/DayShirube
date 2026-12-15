@@ -132,6 +132,8 @@ class Watch:
                 continue
             made = not known and old_t == ""
             ev = {"k": "tool", "name": "Write" if made else "Edit", "text": p, "path": p, "_old": old_t, "_new": new_t}
+            if p not in named:
+                ev["guess"] = True   # seen in the folder, not named by the agent: another chat may have written it
             if old_t is not None and new_t is not None and old_t != new_t:
                 ev.update(hunks(old_t, new_t))
             elif old_t is not None and new_t is not None:
@@ -142,7 +144,7 @@ class Watch:
                 self.stat.pop(p, None)
                 self.body.pop(p, None)
                 if emit:
-                    events.append({"k": "tool", "name": "Delete", "text": p, "path": p})
+                    events.append({"k": "tool", "name": "Delete", "text": p, "path": p, **({} if p in named else {"guess": True})})
         return events
 
 

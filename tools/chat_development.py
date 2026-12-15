@@ -93,8 +93,97 @@ def _status(cwd: Path) -> dict[str, str]:
 SNAPSHOT_LIMIT = 5 * 1024 * 1024
 
 
-def direct_start(cwd: Path) -> tuple[str, str, set[str], dict[str, str]]:
-    """開始時のブランチ・コミット・変更中のファイルと、変更中のファイルの中身の控えを返す。"""
+def _held_file(workspace: Path, session: str | None) -> Path | None:
+    if not re.fullmatch(r"[\w-][\w.-]{0,99}", session or ""):
+        return None
+    return workspace / ".bridge" / "chat-held" / f"{session}.json"
+
+
+def load_held(workspace: Path, session: str | None) -> dict:
+    """What this chat reported but could not commit: {branch, reason, files: {name: {digest, base}}}."""
+    path = _held_file(workspace, session)
+    try:
+        held = json.loads(path.read_text(encoding="utf-8")) if path else {}
+    except (OSError, ValueError):
+        return {}
+    return held if isinstance(held, dict) and isinstance(held.get("files"), dict) else {}
+
+
+def save_held(workspace: Path, session: str | None, held: dict) -> None:
+    path = _held_file(workspace, session)
+    if path is None:
+        return
+    if not held.get("files"):
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(held, ensure_ascii=False), encoding="utf-8")
+    temp.replace(path)
+
+
+def clear_held(workspace: Path, session: str | None, cwd: Path) -> None:
+    """After a commit: forget the held files that are no longer pending."""
+    held = load_held(workspace, session)
+    if held:
+        status = _status(cwd)
+        held["files"] = {name: row for name, row in held["files"].items()
+                         if name in status and _digest(cwd, name) == row.get("digest")}
+        save_held(workspace, session, held)
+
+
+def direct_guidance(held: dict, carried: dict) -> str:
+    """The standing instructions, plus what the previous turn left uncommitted."""
+    if not carried:
+        return DIRECT_GUIDANCE
+    return (DIRECT_GUIDANCE + f"\n\n前回の自動コミットは保留になりました（{held.get('reason', '')}）。"
+            "次のファイルは前回この会話で報告した内容のままなので、今回まとめてコミットできます。"
+            "git diff で自分の変更だけであることを確かめ、問題が無ければ、今回編集していなくても JSON に含めてください: "
+            + json.dumps(sorted(carried), ensure_ascii=False))
+
+
+def _blobs(cwd: Path, commit: str, names) -> dict[str, tuple[str, str]]:
+    """{name: (mode, blob)} of the files in a commit."""
+    out = {}
+    if names:
+        for row in _git(cwd, "ls-tree", "-z", commit, "--", *names).stdout.split("\0"):
+            if row:
+                info, name = row.split("\t", 1)
+                mode, _kind, digest = info.split()
+                out[name] = (mode, digest)
+    return out
+
+
+def _digest(cwd: Path, name: str) -> str | None:
+    path = cwd / name
+    if path.is_symlink() or not path.is_file():
+        return None
+    return _git(cwd, "hash-object", "-w", "--", name).stdout.strip()
+
+
+def _carry(cwd: Path, held: dict, branch: str, head: str, status: dict, dirty: set, snapshots: dict) -> dict:
+    """Give held files back to this chat when nobody touched them since: {name: content before this chat's change}."""
+    carried = {}
+    if held.get("branch") != branch:
+        return carried
+    tracked = _blobs(cwd, head, list(held["files"]))
+    for name, row in held["files"].items():
+        code, base = status.get(name), row.get("base")
+        if code is None or _digest(cwd, name) != row.get("digest") or (row.get("digest") is None and (cwd / name).exists()):
+            continue   # committed meanwhile, or changed by someone else
+        if code == "??" and base is None or code == " D" and tracked.get(name, ("", None))[1] == base:
+            dirty.discard(name)
+        elif code == " M" and base and _git(cwd, "cat-file", "-e", base, allowed=(0, 1, 128)).returncode == 0:
+            snapshots[name] = base
+        else:
+            continue
+        carried[name] = base
+    return carried
+
+
+def direct_start(cwd: Path, held: dict | None = None) -> tuple[str, str, set[str], dict[str, str], dict[str, str | None]]:
+    """開始時のブランチ・コミット・変更中のファイルと、変更中のファイルの中身の控えを返す。
+    held (load_held) is what this chat could not commit last time; what is still intact counts as its own again."""
     status = _status(cwd)
     snapshots = {}
     for name, code in status.items():
@@ -102,8 +191,9 @@ def direct_start(cwd: Path) -> tuple[str, str, set[str], dict[str, str]]:
         # 未ステージの変更だけのファイルは、終了時に「控え → 今」の差分だけを取り出せる。
         if code == " M" and path.is_file() and not path.is_symlink() and path.stat().st_size <= SNAPSHOT_LIMIT:
             snapshots[name] = _git(cwd, "hash-object", "-w", "--", name).stdout.strip()
-    return (_git(cwd, "symbolic-ref", "HEAD").stdout.strip(),
-            _git(cwd, "rev-parse", "HEAD").stdout.strip(), set(status), snapshots)
+    branch, head, dirty = _git(cwd, "symbolic-ref", "HEAD").stdout.strip(), _git(cwd, "rev-parse", "HEAD").stdout.strip(), set(status)
+    carried = _carry(cwd, held, branch, head, status, dirty, snapshots) if held else {}
+    return branch, head, dirty, snapshots, carried
 
 
 def _check_git_operation(git_dir: Path) -> None:
@@ -113,6 +203,8 @@ def _check_git_operation(git_dir: Path) -> None:
 
 def _merge_own_changes(cwd: Path, ours: str, base: str, theirs: str) -> str | None:
     """HEAD の版（ours）に、開始時の控え（base）から今（theirs）までの差分だけを当てた blob を返す。"""
+    if ours == base:
+        return theirs
     with tempfile.TemporaryDirectory(prefix="dayshirube-merge-") as temp:
         paths = []
         for label, digest in (("ours", ours), ("base", base), ("theirs", theirs)):
@@ -125,10 +217,11 @@ def _merge_own_changes(cwd: Path, ours: str, base: str, theirs: str) -> str | No
     return _git(cwd, "hash-object", "-w", "--no-filters", "--stdin", data=merged.stdout).stdout.decode().strip()
 
 
-def finish_direct(cwd: Path, baseline, events: list[dict], *, stopped: bool, exit_code: int, overlap=()) -> str:
+def _reported(cwd: Path, events: list[dict], stopped: bool, exit_code: int) -> dict[str, str | None]:
+    """The files the reply reported for this commit ({} when it reported none)."""
     line = _reply_line(events, stopped, exit_code)
     if not line.startswith(DIRECT_PREFIX):
-        return ""
+        return {}
     files = json.loads(line[len(DIRECT_PREFIX):])
     if not isinstance(files, dict) or not files or len(files) > 200:
         raise ValueError("コミット対象のファイル一覧を確認できません")
@@ -138,6 +231,37 @@ def finish_direct(cwd: Path, baseline, events: list[dict], *, stopped: bool, exi
                 or not path.parts or "\0" in name or (cwd / path).resolve() != cwd / path
                 or (digest is not None and (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", digest)))):
             raise ValueError("コミット対象のパスまたはハッシュを確認できません")
+    return files
+
+
+def hold(cwd: Path, baseline, events: list[dict], reason: str, *, stopped: bool, exit_code: int, overlap=()) -> dict:
+    """After a refused commit: remember the reported files, so the next turn of this chat can commit them.
+    Files another chat edited, and files whose earlier changes are unknown, are left out."""
+    files = _reported(cwd, events, stopped, exit_code)
+    branch, head, dirty, snapshots, carried = baseline
+    tracked = _blobs(cwd, head, list(files))
+    kept = {}
+    for name, digest in files.items():
+        if name in overlap or _digest(cwd, name) != digest:
+            continue
+        if name in carried:
+            base = carried[name]
+        elif name in dirty:
+            if name not in snapshots:
+                continue
+            base = snapshots[name]
+            if name not in tracked or digest is None or _merge_own_changes(cwd, tracked[name][1], base, digest) is None:
+                continue   # would be refused again for the same reason
+        else:
+            base = tracked.get(name, ("", None))[1]
+        kept[name] = {"digest": digest, "base": base}
+    return {"branch": branch, "reason": reason, "files": kept}
+
+
+def finish_direct(cwd: Path, baseline, events: list[dict], *, stopped: bool, exit_code: int, overlap=()) -> str:
+    files = _reported(cwd, events, stopped, exit_code)
+    if not files:
+        return ""
     branch, head, dirty, *rest = baseline   # 旧形式（控え無し）の開始状態も受け付ける
     snapshots = rest[0] if rest else {}
     if _git(cwd, "symbolic-ref", "HEAD").stdout.strip() != branch:
@@ -158,12 +282,7 @@ def finish_direct(cwd: Path, baseline, events: list[dict], *, stopped: bool, exi
     _check_git_operation(Path(_git(cwd, "rev-parse", "--absolute-git-dir").stdout.strip()))
 
     current = _git(cwd, "rev-parse", "HEAD").stdout.strip()
-    tracked = {}
-    for row in _git(cwd, "ls-tree", "-z", current, "--", *files).stdout.split("\0"):
-        if row:
-            info, name = row.split("\t", 1)
-            mode, _kind, digest = info.split()
-            tracked[name] = (mode, digest)
+    tracked = _blobs(cwd, current, files)
     entries, mixed = [], []
     for name, digest in files.items():
         path = cwd / name
