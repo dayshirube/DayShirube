@@ -1,1 +1,0 @@
-- Phones: register the DayShirube app without a code. While Add device (or the Getting started phone step) is open, a phone that reaches this PC through Cloud can ask to be registered; the PC shows its two-digit check number and registers it on Allow.

@@ -1,1 +1,0 @@
-- Getting started: people who began with DayShirube AI on the phone can link the same account from the AI step and keep using it without the subscribe step; account status now carries where the account started (signup).

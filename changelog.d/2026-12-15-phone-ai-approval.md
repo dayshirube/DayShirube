@@ -1,1 +1,0 @@
-- Let the requesting phone allow or deny one pending PC AI operation at a time.

@@ -1,1 +1,0 @@
-- Accept selected tasks and notes from a paired phone with duplicate protection on retry.

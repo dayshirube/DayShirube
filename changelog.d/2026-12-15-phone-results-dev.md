@@ -1,1 +1,0 @@
-- Deployed the mobile AI request center, follow-ups, result actions and file previews to the development gateway.

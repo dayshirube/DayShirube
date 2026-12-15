@@ -1,1 +1,0 @@
-- Open the exact pending PC action from a phone notification and require an explicit one-time decision.
