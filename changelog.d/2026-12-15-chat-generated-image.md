@@ -1,0 +1,1 @@
+- Fix chat replies displaying generated images stored in workspace subdirectories.

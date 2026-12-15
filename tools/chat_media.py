@@ -98,6 +98,10 @@ def keep_reply_images(text: str, directory: Path, key: str) -> str:
     if "![" not in text:
         return text
     roots = (Path(tempfile.gettempdir()).resolve(), SHARED_TEMP_DIR.resolve())
+    # The standard image directory identifies the workspace. Generated images
+    # below .bridge need the same durable snapshot as temporary images.
+    if directory.name == "images" and directory.parent.name == "chat_logs" and directory.parent.parent.name == "data":
+        roots = ((directory.parent.parent.parent / ".bridge").resolve(),) + roots
 
     def replace(match: re.Match) -> str:
         target = match["target"]

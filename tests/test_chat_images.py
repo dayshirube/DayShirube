@@ -15,6 +15,21 @@ class ChatImages(unittest.TestCase):
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     )
 
+    def test_reply_snapshot_from_generated_subdirectory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / 'workspace'
+            images = workspace / 'data' / 'chat_logs' / 'images'
+            capture = workspace / '.bridge' / 'capture' / 'screen.png'
+            capture.parent.mkdir(parents=True)
+            capture.write_bytes(self.PNG)
+            reply = f'![screen]({capture})'
+            saved = chat_media.keep_reply_images(reply, images, 'message')
+            self.assertNotEqual(saved, reply)
+            self.assertEqual(next(images.iterdir()).read_bytes(), self.PNG)
+            private = capture.parent / 'screen.private.png'
+            private.write_bytes(self.PNG)
+            self.assertEqual(chat_media.keep_reply_images(f'![x]({private})', images, 'private'), f'![x]({private})')
+
     def test_reply_snapshot_survives_source_deletion_and_is_scoped_to_message(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
