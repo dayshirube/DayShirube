@@ -29,6 +29,16 @@ self.addEventListener("notificationclick", (event) => {
   const url = event.notification.data?.url || self.registration.scope;
   event.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const target = new URL(url);
+    const mobile = new URL("m.html", self.registration.scope);
+    if (target.origin === mobile.origin && target.pathname === mobile.pathname
+        && /^#pc-(?:approval|result)=[a-f0-9]{32}$/.test(target.hash)) {
+      const phone = list.find(c => c.url.split(/[?#]/)[0] === mobile.href);
+      if (!phone) return self.clients.openWindow(url);
+      // Preserve drafts in the already open mobile screen.
+      phone.postMessage({ type: target.hash.slice(1, target.hash.indexOf("=")), hash: target.hash });
+      return phone.focus();
+    }
     const open = list.find((c) => c.url.startsWith(self.registration.scope));
     if (open) return open.focus();
     return self.clients.openWindow(url);

@@ -14,10 +14,17 @@ function botApproveHtml(m) {
   }
   const data = `data-id="${esc(m.id)}" ${BOTS.busy ? "disabled" : ""}`;
   const command = m.has_command ? approvalCommandButton(m.id) : "";
+  const words = isShellTool(m.name) ? approvalWordsHtml(m) : "";
   return `<div class="chat-approve open">
-    <div class="chat-approve-head">${I.shield}<b>${tr("許可しますか？")}</b>${tool}</div>
+    <div class="chat-approve-head">${aiOrb(true)}<b>${tr("許可しますか？")}</b>${tool}</div>
+    ${words}
     ${preview}
-    <div class="chat-approve-btns">${command}<button type="button" class="btn sm primary" data-bot-approve="1" ${data}>${tr("許可")}</button><button type="button" class="btn sm" data-bot-approve="0" ${data}>${tr("拒否")}</button></div>
+    <div class="chat-approve-btns">${command}
+      <div class="chat-approve-actions">
+        <button type="button" class="btn sm chat-approve-deny" data-bot-approve="0" ${data}>${tr("拒否")}</button>
+        <button type="button" class="btn sm primary" data-bot-approve="1" ${data}>${I.check}${tr("許可")}</button>
+      </div>
+    </div>
   </div>`;
 }
 

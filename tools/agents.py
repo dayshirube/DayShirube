@@ -21,6 +21,8 @@ import os
 import re
 from pathlib import Path
 
+import chat_approve
+
 INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
 
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -111,7 +113,7 @@ class Codex(Agent):
     install = "python3 tools/setup.py <ワークスペース> --link --install-codex で入れ（公式の単体版）、codex login でログインしてください"
     # Names change often, so only the default and "auto" (tools/chat_plan.py). More come from profile.yaml agents.codex.models
     models = [("", "モデル: 既定"), ("auto", "おまかせ（依頼ごとに選ぶ）")]
-    modes = [("safe", "許可: 範囲外の操作は確認"), ("auto", "許可: ネットも可（範囲外は確認）")]
+    modes = [("safe", "許可: 範囲外の操作は確認"), ("auto", "許可: ネットも可（範囲外は確認）"), ("unrestricted", "許可: 確認なし（制限なし）")]
     # 考える深さ（model_reasoning_effort）。ultra（自動で分担）は使用量が読めないので出さない。既定は config.toml の値
     efforts = [("", "既定"), ("low", "low"), ("medium", "medium"), ("high", "high"), ("xhigh", "xhigh"), ("max", "max")]
     rules_file = "AGENTS.md"
@@ -178,7 +180,8 @@ class Codex(Agent):
         if t == "item.delta":
             return [{"k": "delta", "id": it.get("id"), "text": it.get("text") or ""}]
         if t == "item.started" and k == "command_execution":
-            return [{"k": "tool", "name": "Bash", "text": str(it.get("command") or "")[:160]}]
+            command = str(it.get("command") or "")
+            return [{"k": "tool", "name": "Bash", "text": command[:160], **chat_approve.tool_say("Bash", {"command": command})}]
         if t == "item.completed":
             if k in ("agent_message", "assistant_message"):
                 return [{"k": "text", "id": it.get("id"), "text": it.get("text") or ""}]

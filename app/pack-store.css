@@ -226,6 +226,18 @@ dialog.ask.pk-confirm { width: min(620px, calc(100vw - 32px)); }
 .pk-cf-doc > summary span { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
 .pk-cf-doc .md-body pre { max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pk-cf-doc .md-body { max-height: 260px; overflow-wrap: anywhere; overflow: auto; padding: 4px 16px 12px; border-top: 1px solid var(--line); font-size: calc(13px * var(--fs, 1)); }
+/* Lines of the AI instructions worth a look (packAiFindings; docs/pack-safety.md) */
+.pk-cf-flags { margin: 4px 0 10px; padding: 10px 14px; border-radius: 14px; background: var(--serious-soft); font-size: calc(13px * var(--fs, 1)); }
+.pk-cf-flags.danger { background: var(--critical-soft); }
+.pk-cf-flags > p { margin: 0 0 6px; }
+.pk-cf-flags ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 200px; overflow: auto; }
+.pk-cf-flag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.pk-cf-flag b { font-size: calc(11px * var(--fs, 1)); padding: 1px 6px; border-radius: 6px; background: var(--surface); }
+.pk-cf-flag.err b { color: var(--critical); }
+.pk-cf-flag code { color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
+.pk-cf-flag q { flex-basis: 100%; color: var(--ink-2); overflow-wrap: anywhere; quotes: none; }
+dialog.ask label.pk-cf-ack { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--ink); font-size: calc(13px * var(--fs, 1)); cursor: pointer; }
+dialog.ask .pk-cf-ack input { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; box-shadow: none; accent-color: var(--critical); }
 .pk-doc img.pk-doc-img { max-width: 100%; height: auto; border-radius: 12px; box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring); }
 .pk-doc .mermaid { display: flex; justify-content: center; margin: 12px 0; }
 .pk-feature[data-pk-doc] { cursor: pointer; }
@@ -587,3 +599,18 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .pk-propose-notes ul { margin: 6px 0 0; padding-left: 1.2em; }
 .pk-propose-dialog .pk-propose-ok { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; font-size: calc(13px * var(--fs, 1)); }
 .pk-propose-dialog .pk-propose-ok input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; padding: 0; }
+
+/* A pack its catalog withdrew (packRevokedNote; tools/pack_revoke.py) */
+.pk-revoked { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--serious-soft); font-size: calc(12.5px * var(--fs, 1)); display: grid; gap: 6px; justify-items: start; }
+.pk-revoked.stop { background: var(--critical-soft); }
+.pk-revoked p { margin: 0; display: grid; gap: 2px; }
+.pk-revoked span, .pk-revoked-do { color: var(--ink-2); }
+
+/* report a pack (pack-flag.js) */
+dialog.pk-flag .pk-flag-lead { margin: 4px 0 12px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+dialog.pk-flag fieldset.pk-flag-kinds { border: 0; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+dialog.pk-flag .pk-flag-kinds legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: calc(13px * var(--fs, 1)); }
+dialog.pk-flag .pk-flag-kinds label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: calc(13px * var(--fs, 1)); }
+dialog.pk-flag .pk-flag-kinds input { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; box-shadow: none; }
+dialog.pk-flag label.pk-flag-details { display: grid; gap: 6px; font-weight: 600; font-size: calc(13px * var(--fs, 1)); }
+dialog.pk-flag .pk-flag-details textarea { font-weight: 400; resize: vertical; }

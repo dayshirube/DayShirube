@@ -4,6 +4,8 @@
 .start-account .notice { margin: 0; text-align: start; }
 .start-account-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .start-path-go > .start-account { flex-basis: 100%; }
+/* "Already using it on the phone": a quiet link under the DayShirube AI choice (start-ai.js) */
+.start-path-go > .start-ai-phone { flex-basis: 100%; display: flex; justify-content: center; }
 
 /* While the browser confirms the number */
 .start-account-code {

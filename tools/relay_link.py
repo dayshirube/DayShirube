@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import secrets
 import socket
 import ssl
 import struct
@@ -21,6 +22,10 @@ import time
 import urllib.parse
 
 PING_EVERY = 30
+# Marks requests that came through the relay (remote_approve accepts only those). Known only inside
+# this process, so a request reaching the local gateway another way (Tailscale, a forged header) lacks it.
+RELAY_HEADER = "X-Bridge-Relay"
+RELAY_MARK = secrets.token_urlsafe(24)
 HOP = {"connection", "content-length", "host", "te", "trailer", "transfer-encoding", "upgrade", "close", "keep-alive"}
 
 
@@ -138,8 +143,10 @@ class Link:
         target = req.get("requestTarget") or "/"
         if not target.startswith("/"):
             target = "/" + target
-        headers = {k: v for k, v in (req.get("requestHeaders") or {}).items() if k.lower() not in HOP}
+        headers = {k: v for k, v in (req.get("requestHeaders") or {}).items()
+                   if k.lower() not in HOP and k.lower() != RELAY_HEADER.lower()}
         headers["X-Forwarded-Proto"] = "https"
+        headers[RELAY_HEADER] = RELAY_MARK
         import http.client   # urllib はリダイレクト（登録のあとの 303 と Set-Cookie）を勝手にたどるので使わない
         cn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=55)
         try:

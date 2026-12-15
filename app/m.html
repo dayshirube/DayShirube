@@ -23,6 +23,7 @@
   <link rel="stylesheet" id="skinCss"><!-- 着せ替え（js/mobile/look.js） -->
   <script>try { const a = localStorage.getItem("bridge.accent"), s = localStorage.getItem("bridge.skin"); if (a) { document.documentElement.dataset.accent = a; document.documentElement.toggleAttribute("data-tint", localStorage.getItem("bridge.tint") === "screen"); } if (s) document.getElementById("skinCss").href = `skin/${s}.css`; const z = localStorage.getItem("bridge.text"); if (z) document.documentElement.dataset.text = z; } catch {}</script>
   <link rel="stylesheet" href="chat-widgets.css">
+  <link rel="stylesheet" href="ai-orb.css"><!-- AI orb on approval cards (js/core/ai-orb.js) -->
   <link rel="stylesheet" href="motion.css"><!-- shared motion (motion.js) -->
 </head>
 <body>
@@ -46,9 +47,11 @@
   <script src="js/core/ask-actions.js"></script>
   <script src="js/core/ai-request-id.js"></script>
   <script src="js/core/chat-markdown.js"></script>
+  <script src="js/core/command-words.js"></script>
   <script src="js/core/chat-options.js"></script>
   <script src="js/core/chat-image-editor.js"></script>
   <script src="js/core/motion.js"></script>
+  <script src="js/core/ai-orb.js"></script>
   <script src="js/mobile/cache.js"></script>
   <script src="js/mobile/look.js"></script>
   <script src="js/features/chat-widgets.js"></script>
@@ -76,6 +79,7 @@
   <script src="js/mobile/nav.js"></script>
   <script src="js/mobile/settings.js"></script>
   <script src="js/mobile/mobile.js"></script>
+  <script src="js/mobile/approval-notice.js"></script>
   <script src="js/mobile/share-inbox.js"></script>
   <script src="pack-ui.js"></script><!-- 部品（DSUI）。確かめる枠（DSUI.confirm）など -->
   <script src="js/mobile/update.js"></script>

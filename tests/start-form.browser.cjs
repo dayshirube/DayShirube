@@ -169,7 +169,9 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('[data-start-retry-plans]').click();
     await page.locator('[data-start-plan=ai]').waitFor();
     assert.match(await page.locator('[data-start-plans]').innerText(), /Stripe.*自動更新/);
-    assert.match(await page.locator('[data-start-path=dayshirube]').innerText(), /接続だけでは課金されません/);
+    // Your own AI and DayShirube AI can be used together.
+    assert.match(await page.locator('[data-start-path=dayshirube]').innerText(), /併用/);
+    assert.equal(await page.locator('.start-paths .start-or').innerText(), '併用も可');
     assert.equal(await progressValue(), '1');
     assert.equal(await sky(), introSky);
     assert.equal(await page.locator('.sidebar').isVisible(), false);

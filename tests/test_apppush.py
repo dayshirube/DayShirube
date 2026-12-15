@@ -54,6 +54,25 @@ class AppPushTest(unittest.TestCase):
         for bad in [{**REG, "apns": "xyz"}, {**REG, "env": "test"}, {**REG, "key": "c2hvcnQ"}, {**REG, "key": 5}]:
             self.assertFalse(webpush.subscribe_app(self.ws, "d2", bad), bad)
 
+    def test_phone_ai_alert_is_encrypted_for_requesting_device_only(self):
+        webpush.subscribe_app(self.ws, "d1", REG)
+        webpush.subscribe_app(self.ws, "d2", dict(REG, apns="cd" * 32))
+        conf = dict(CONF, url="https://dev.dayshirube.com")
+        notice = "c" * 32
+        with patch.object(apppush, "_cloud", return_value=conf), patch("cloud_link._post", self.post):
+            for state in ("approval", "done"):
+                self.assertEqual(webpush.phone_ai(self.ws, "d1", "pc-ai-one", state, notice=notice), 1)
+        self.assertEqual(len(self.posts), 2)
+        for (_, body, _), expected in zip(self.posts, ["承認", "完了"]):
+            message, = body["messages"]
+            self.assertEqual(message["token"], TOKEN)
+            self.assertNotIn(expected, json.dumps(body, ensure_ascii=False))
+            self.assertNotIn(notice, json.dumps(body))
+            plain = json.loads(chacha20poly1305.open_sealed(KEY, base64.urlsafe_b64decode(message["data"])))
+            self.assertIn(expected, plain["title"])
+            route = "approval" if expected == "承認" else "result"
+            self.assertEqual(plain["url"], conf["url"] + "/m.html#pc-" + route + "=" + notice)
+
     def test_sends_only_ciphertext_through_cloud(self):
         webpush.subscribe_app(self.ws, "d1", REG)
         msg = {"tag": "focus:end", "title": "集中おわり", "body": "休憩しましょう", "url": "m.html"}

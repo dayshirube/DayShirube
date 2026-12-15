@@ -98,8 +98,8 @@ function items() {
     const g = all.filter((m) => !m.hide); if (!g.length) continue;   // 履歴から読んだツールの行は出さない
     const live = !!M.run && k === xs.length - 1 || (!!M.run && k === xs.length - 2 && xs[xs.length - 1].live && !xs[xs.length - 1].text);
     const cnt = {}; g.forEach((m) => (cnt[m.name] = (cnt[m.name] || 0) + 1));
-    out.push(`<details class="m-tools${live ? " live" : ""}"${live ? " open" : ""}><summary>${IC.tool}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: g.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${n}×${c}` : n).join("、"))}</small></summary>
-      ${g.map((m) => `<div class="m-tool"><b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
+    out.push(`<details class="m-tools${live ? " live" : ""}"${live ? " open" : ""}><summary>${IC.tool}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: g.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("、"))}</small></summary>
+      ${g.map((m) => m.say ? toolSayHtml(m, "m-tool") : `<div class="m-tool"><b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
   }
   flush();
   const acts = replyActsHtml();
@@ -391,7 +391,7 @@ async function poll() {
         if (e.sub) continue;   // サブエージェントの中のツール
         r.phase = "tool"; r.pname = e.name;
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop(); else if (m) m.live = false;
-        M.msgs.push({ role: "tool", name: e.name, text: String(e.text || "").slice(0, 120), ...(e.path ? { path: e.path } : {}) });
+        M.msgs.push({ role: "tool", name: e.name, text: String(e.text || "").slice(0, 120), ...(e.say ? { say: e.say } : {}), ...(e.path ? { path: e.path } : {}) });
       }
       else if (e.k === "image" && e.paths?.length) {
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop(); else if (m) m.live = false;

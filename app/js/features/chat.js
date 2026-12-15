@@ -263,6 +263,8 @@ async function chatReadHistory(pane, sid, opening = false) {
 async function chatOpen(sid, inNew = false, refreshHistory = false) {
   const allowed = sid === CH.cur || chatPanelCanSwitch();
   if (allowed !== true && !await allowed) return;
+  // Keep a new or running conversation in the status filter while it is open; it drops out once another one is opened
+  CH.stay = CH.unread.has(sid) || runOfSid(sid) ? sid : null;
   CH.unread.delete(sid); chatSaveUnread(); chatReadNotify(sid);
   const already = CH.panes.findIndex((x) => x.cur === sid);
   if (already >= 0) {
@@ -525,7 +527,7 @@ function chatApply(run, r) {
       else if (last?.live) last.live = false;
       msgs.push({ role: e.k, name: e.name, text: e.text });
     }
-    else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
+    else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.say ? { say: e.say } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
     else if (e.k === "openai_key_form") msgs.push({ ...e, role: "openai_key_form" });
     else if (e.k === "image") {
       if (e.bid && msgs.some((m) => m.role === "image" && m.bid === e.bid)) continue;
@@ -885,7 +887,9 @@ function chatMsgHtml(m, cwd, agent, index) {
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
   if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map((url, k) => chatImageButton(url, k)).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
-  if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`;
+  if (m.role === "tool" && m.say) return chatSayHtml(m);
+  if (m.role === "tool" && m.say) return toolSayHtml(m, "chat-tool", I.target);
+  if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`;
   if (m.role === "approve") return chatApproveHtml(m);
   if (m.role === "openai_key_form") return chatOpenAIKeyFormHtml(m);
   if (m.role === "toolerr") return `<div class="chat-tool err">${I.alert}<span>${esc(m.text)}</span></div>`;
@@ -914,7 +918,7 @@ function chatMsgHtml(m, cwd, agent, index) {
     }
     html = complete ? m._md : chatCaret(m._md);
   }
-  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing"><i></i><i></i><i></i></span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
+  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing" role="status" aria-label="${esc(tr("返信を作成中…"))}">${aiOrb(true)}</span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
 }
 // ---- 返事を1文字ずつ流して出す（届いた文は m.text に溜め、m.shown 文字目までを出す）。溜まった量が多いほど速く流し、遅れすぎない ----
 const chatTypeOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -974,9 +978,11 @@ function chatItems(msgs, cwd, agent, sid) {
     const cnt = {}; grp.forEach((m) => (cnt[m.name] = (cnt[m.name] || 0) + 1));
     // ファイルを直したツールは「+増えた行 −減った行」を出し、押すとその場で小さな差分（chat-doc.js の chatMiniDiff）
     const sumA = grp.reduce((x, m) => x + (m.add || 0), 0), sumD = grp.reduce((x, m) => x + (m.del || 0), 0);
-    out.push(`<details class="chat-tools${cur ? " live" : ""}"${cur ? " open" : ""}><summary>${I.target}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: grp.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${n}×${c}` : n).join("・"))}</small>${chatLnHtml(sumA, sumD)}</summary>${grp.map((m) => m.hunks?.length
+    out.push(`<details class="chat-tools${cur ? " live" : ""}"${cur ? " open" : ""}><summary>${I.target}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: grp.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("・"))}</small>${chatLnHtml(sumA, sumD)}</summary>${grp.map((m) => m.say
+      ? toolSayHtml(m, `chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}`, m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : "")
+      : m.hunks?.length
       ? `<details class="chat-tool chat-edit"><summary>${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span>${chatLnHtml(m.add, m.del)}</summary>${chatMiniDiff(m.hunks)}</details>`
-      : `<div class="chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}">${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
+      : `<div class="chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}">${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
   }
   flush();
   return out;
@@ -990,10 +996,31 @@ function chatLogHtml(pane) {
 const chatLogPlaceholder = (pane) => chatHistoryLoading(pane)
   ? `<div class="chat-empty chat-loading" role="status"><div class="chat-skel" aria-hidden="true">${["u", "a3", "u", "a2"].map((k, i) => `<div class="chat-skel-row ${k[0] === "u" ? "u" : "a"}" style="--i:${i}">${"<i></i>".repeat(+k[1] || 1)}</div>`).join("")}</div><span class="chat-loading-label"><span class="motion-spinner"></span>${tr("読み込み中…")}</span></div>`
   : chatEmpty();
+// Flash the waiting orb once as the first words of a reply replace it (as the phone app does).
+// The reply text waits beside it (.orb-handoff) and slides back once it has gone.
+function chatOrbFlash(orb, log) {
+  const r = orb.getBoundingClientRect();
+  if (!r.width || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ghost = orb.cloneNode(true);
+  ghost.classList.remove("live"); ghost.classList.add("ai-orb-flash");
+  Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px" }); ghost.style.setProperty("--size", r.width + "px");
+  document.body.appendChild(ghost);
+  log.classList.add("orb-handoff");
+  ghost.animate([
+    { transform: "scale(1)", opacity: 1 },
+    { transform: "scale(1.3)", filter: "drop-shadow(0 0 10px #7d9fffcc)", opacity: 1, offset: .3 },
+    { transform: "scale(.6)", opacity: 0 },
+  ], { duration: 850, easing: "ease-in-out" }).finished.finally(() => { ghost.remove(); log.classList.remove("orb-handoff"); });
+}
 // 変わった単位だけ差し替える（全体を書き換えると、ちらつき・スクロールの飛び・開いた「ツール」が閉じるため）
 function chatPaintLog(i) {
   const b = $(`.chat-log[data-pane="${i}"]`); if (!b) return; const pane = CH.panes[i], m = pane?.msgs || [];
-  if (!m.length) { b.innerHTML = chatLogPlaceholder(pane); b._items = null; return; }
+  if (!m.length) {   // repaint only on change so the orb's animation does not restart
+    const h = chatLogPlaceholder(pane);
+    if (b._placeholder !== h) { b.innerHTML = h; b._placeholder = h; }
+    b._items = null; return;
+  }
+  b._placeholder = null;
   const items = chatPaneItems(pane), prev = b._items || pane.renderedItems || [];   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
   const openFiles = new Set($$(".chat-files[open]", b).map(detailKey));
   const live = !!chatRunOfMsgs(m);   // rise in only what a running reply appends, not history loads or session switches
@@ -1021,6 +1048,8 @@ function chatPaintLog(i) {
     if (node.classList.contains("chat-files")) node.open = openFiles.has(detailKey(node));
     else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.classList.contains("chat-files"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
+    const orb = old?.querySelector(".chat-typing .ai-orb");
+    if (orb && !node.querySelector(".chat-typing")) chatOrbFlash(orb, b);   // the reply has arrived
     if (old) old.replaceWith(node); else { b.appendChild(node); if (live) chatEnter(node); }
     if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
@@ -1040,6 +1069,7 @@ const CHAT_SUGGESTIONS = [
 function chatEmpty() {
   const note = CHAT_EMPTY_NOTE[chatAgent().id];
   return `<div class="chat-empty">
+    ${aiOrb(true)}
     <b>${tr("何から始めますか？")}</b>
     <span>${tr("予定やタスクについて相談できます。候補を押すと、入力欄に入ります。")}</span>
     <div class="chat-sugg">${CHAT_SUGGESTIONS.map((prompt) => tr(prompt)).map((prompt) => `<button type="button" class="chip" data-chat-sugg="${esc(prompt)}">${esc(prompt)}</button>`).join("")}</div>
@@ -1237,7 +1267,7 @@ function viewChat() {
   const item = (x) => {
     const run = runOfSid(x.id);
     const waiting = !!chatWaitingApproval(run);
-    const mark = waiting ? `<span class="chat-approval-mark" aria-hidden="true">${I.shield}</span>`
+    const mark = waiting ? `<span class="chat-approval-mark" aria-hidden="true">${aiOrb(true)}</span>`
       : run ? `<span class="chat-spin" role="img" aria-label="${tr("応答中")}" title="${tr("応答中")}"></span>`
       : CH.unread.has(x.id) ? `<span class="memo-src chat-new" title="${tr("見ていない間に返事が届きました")}">${tr("新着")}</span>`
       : x.running ? `<span class="memo-src" title="${tr("デスクトップアプリや CLI で開いている会話。ここからは読むだけ（続きはそちらで）")}">${tr("デスクトップで開いている")}</span>` : "";
@@ -1251,19 +1281,26 @@ function viewChat() {
     const folded = !q && !runningOnly && CH.fold.has(g.key);
     const open = !!CH.open[g.key];
     const runs = g.items.map((x) => runOfSid(x.id)).filter(Boolean);
-    const replying = new Set(runs.filter((run) => !chatWaitingApproval(run)).map((run) => run.sid));
-    const nWaiting = runs.length - replying.size;
-    const nRun = replying.size;
-    const items = folded ? [] : chatNestChildren(runningOnly ? g.items.filter((x) => replying.has(x.id)) : g.items);
+    const runningIds = new Set(runs.map((run) => run.sid));
+    const nWaiting = runs.filter(chatWaitingApproval).length;
+    const nRun = runs.length - nWaiting;
+    const nNew = g.items.filter((x) => CH.unread.has(x.id)).length;
+    const items = folded ? [] : chatNestChildren(runningOnly ? g.items.filter((x) => {
+      const hit = runningIds.has(x.id) || CH.unread.has(x.id);
+      if (hit && x.id === CH.cur) CH.stay = x.id;   // e.g. a reply that finishes while it is being read
+      return hit || (x.id === CH.cur && CH.stay === x.id);
+    }) : g.items);
     const compact = q || folded || runningOnly ? null : chatRecentSessions(g.items, 4, keep);
     const expanded = compact && chatRecentSessions(g.items, 10, keep);
     const visible = open ? expanded : compact;
     const shown = visible ? items.filter((x) => visible.has(x.id)) : items;
     const more = expanded && [...expanded].some((id) => !compact.has(id));
-    const runLabel = tr("応答中の会話 {0}件", { 0: nRun });
-    const runButton = !q && (nRun || runningOnly) ? `<button type="button" class="memo-src chat-run" data-chat-running-only="${esc(g.key)}" aria-pressed="${runningOnly}" aria-label="${runLabel}" title="${runLabel}">${nRun ? `<span class="chat-spin" aria-hidden="true"></span>` : ""}${nRun}</button>` : "";
-    const nNew = g.items.filter((x) => CH.unread.has(x.id)).length;
-    return `<div class="chat-grp${folded ? " folded" : ""}" data-grp="${esc(g.key)}"><div class="chat-grp-h" data-chat-fold="${esc(g.key)}" draggable="true" title="${tr("{0}（ドラッグで並べ替え）", { 0: folded ? tr("開く") : tr("たたむ") })}"><button type="button" class="chat-grp-toggle" aria-expanded="${!folded}"><span class="chat-grp-chev">${I.right}</span><span class="dot" style="background:${g.color}"></span><b title="${esc(g.label)}">${esc(g.label)}</b></button>${folded ? `<span class="count">${g.items.length}</span>${nWaiting ? `<span class="memo-src chat-approval-count">${esc(tr("許可待ち {0}件", { 0: nWaiting }))}</span>` : ""}${nNew ? `<span class="memo-src chat-new">${tr("新着")} ${nNew}</span>` : ""}` : ""}${runButton}<span class="memo-spacer"></span>${g.pid != null ? `<button class="icon-btn sm" data-chat-new-proj="${esc(g.pid)}" title="${tr("{0} で新しい会話", { 0: esc(g.label) })}">${I.plus}</button>` : ""}</div>
+    const filterLabel = tr("応答中・許可待ち・新着で絞り込む（応答中 {0}件、許可待ち {1}件、新着 {2}件）", { 0: nRun, 1: nWaiting, 2: nNew });
+    const runCount = nRun ? `<span class="chat-spin" aria-hidden="true"></span>${nRun}` : "";
+    const waitingCount = nWaiting ? `<span class="chat-approval-mark" aria-hidden="true">${aiOrb(true)}</span><span>${nWaiting}</span>` : "";
+    const newCount = nNew ? `<span>${tr("新着")} ${nNew}</span>` : "";
+    const filterButton = !q && (runs.length || nNew || runningOnly) ? `<button type="button" class="memo-src chat-run${!runs.length && nNew ? " chat-new" : ""}" data-chat-running-only="${esc(g.key)}" aria-pressed="${runningOnly}" aria-label="${filterLabel}" title="${filterLabel}">${runCount + waitingCount + newCount || "0"}</button>` : "";
+    return `<div class="chat-grp${folded ? " folded" : ""}" data-grp="${esc(g.key)}"><div class="chat-grp-h" data-chat-fold="${esc(g.key)}" draggable="true" title="${tr("{0}（ドラッグで並べ替え）", { 0: folded ? tr("開く") : tr("たたむ") })}"><button type="button" class="chat-grp-toggle" aria-expanded="${!folded}"><span class="chat-grp-chev">${I.right}</span><span class="dot" style="background:${g.color}"></span><b title="${esc(g.label)}">${esc(g.label)}</b></button>${folded ? `<span class="count">${g.items.length}</span>` : ""}${filterButton}<span class="memo-spacer"></span>${g.pid != null ? `<button class="icon-btn sm" data-chat-new-proj="${esc(g.pid)}" title="${tr("{0} で新しい会話", { 0: esc(g.label) })}">${I.plus}</button>` : ""}</div>
       ${shown.map((x) => item(x) + (runningOnly ? "" : chatPendingChildren(x.id))).join("")}
       ${more ? `<button type="button" class="chat-more" data-chat-grp="${esc(g.key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}">
         <span aria-hidden="true">${I.right}</span>${open ? tr("たたむ") : tr("以前の会話")}
@@ -1356,6 +1393,7 @@ const CHAT_PICK = {
   } },
 };
 const CODEX_MODE_NOTES = {
+  unrestricted: "PC のファイル操作やネット接続を確認なしで実行します。削除や外部送信も可能です。",
   safe: "作業フォルダとワークスペースに書き込めます。範囲外の操作は承認カードで確認します。",
   auto: "ネット接続も使えます。範囲外の操作は承認カードで確認します。",
 };
@@ -1436,7 +1474,7 @@ function chatPickHtml(name, val, opts, { attr = "data-chat-pick-opt", disabled =
   const k = CHAT_PICK[name], cur = opts.find(([v]) => v === val) || opts[0] || ["", ""];
   const label = tr(chatPickShort(cur[1]));
   const descriptions = notes || k.note;
-  return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny"].includes(cur[0])),
+  return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny", "unrestricted"].includes(cur[0])),
     bare: name === "mode" || name === "speed", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
     groups: [{ h: tr(k.cap), items: opts.map(([v, l]) => ({ attrs: `${attr}="${name}" data-v="${esc(v)}"`, name: tr(chatPickShort(l)), note: descriptions[v] ? tr(descriptions[v]) : "", on: v === val })) }] });
 }

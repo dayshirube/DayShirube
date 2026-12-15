@@ -299,8 +299,29 @@ function packSection(title, cards, { titleControls = "", panel = "", lead = "", 
   </section>`;
 }
 
+// A pack its catalog withdrew (tools/pack_revoke.py): stop = turned off for good, warn = a note to read once
+const PACK_REVOKE_REASON = { "data-exfiltration": "データを外へ送っていた", "malicious-instruction": "AI に危ない指示をしていた",
+  "inappropriate": "不適切な内容があった", "license": "権利に問題があった", "author-request": "作者が取り下げた" };
+function packRevokedNote(item) {
+  const r = item.revoked;
+  if (!r || (r.action === "warn" && r.kept)) return "";
+  const why = esc(r.note || (PACK_REVOKE_REASON[r.reason] ? tr(PACK_REVOKE_REASON[r.reason]) : ""));   // the catalog's own words first
+  return `<div class="pk-revoked ${r.action === "stop" ? "stop" : "warn"}" role="note">
+    <p><b>${tr(r.action === "stop" ? "置き場が取り下げたので止めました" : "置き場から問題が知らされています")}</b>${why ? `<span>${why}</span>` : ""}</p>
+    ${r.action === "stop" ? `<p class="pk-revoked-do">${tr("使い続けることはできません。「…」から外してください。")}</p>`
+      : `<button type="button" class="pk-action" data-pk-revoke-keep="${esc(item.id)}">${tr("確かめたうえで使い続ける")}</button>`}
+  </div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-pk-revoke-keep]"); if (!b) return;
+  b.disabled = true;
+  try { await api("/api/packs", { action: "revoke-keep", id: b.dataset.pkRevokeKeep }); location.reload(); }
+  catch (err) { b.disabled = false; toast(err.message); }
+});
+
 function packToggle(item, extension) {
-  const disabled = !SERVED || (item.error && !item.enabled);
+  const disabled = !SERVED || (item.error && !item.enabled) || (item.revoked?.action === "stop" && !item.enabled);
   const feature = item.kind === "feature";
   const checked = feature ? item.direct : item.enabled;
   const accessName = esc(tr("{0} を使う", { 0: packDisplayName(item) }));
@@ -365,6 +386,7 @@ function packRow({ item, controls = "", meta = "", kind = "pack", menu = "", sho
       ${description ? `<p class="pk-description">${esc(description)}</p>` : ""}
       ${meta ? `<p class="pk-meta">${meta}</p>` : ""}
       ${item.error ? `<p class="pk-err">${esc(item.error)}</p>` : ""}
+      ${packRevokedNote(item)}
     </div>
     ${controls || menu ? `<div class="pk-card-foot">${controls}${menu}</div>` : ""}
   </article>`;
@@ -405,9 +427,10 @@ function packManageMenu(p, creator = false) {
   const start = creator ? "" : (guide || "").replace(" primary", "");
   const exp = typeof packBundleAction === "function" ? packBundleAction(p) : "";   // ファイルに書き出す（pack-bundle.js）
   const propose = creator && typeof packProposeAction === "function" ? packProposeAction(p) : "";   // みんなに公開を申請（pack-propose.js）
-  return keep || start || update || fork || detach || share || codeFork || values || propose || exp || uninstall ? `<details class="pk-manage-menu">
+  const flag = !creator && typeof packFlagAction === "function" ? packFlagAction(p) : "";   // report to the official catalog (pack-flag.js)
+  return keep || start || update || fork || detach || share || codeFork || values || propose || exp || flag || uninstall ? `<details class="pk-manage-menu">
     <summary aria-label="${esc(tr("「{0}」のその他の操作", {0: packDisplayName(p)}))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
-    <div class="pk-manage-options">${keep}${start}${update}${fork}${values}${detach}${share}${codeFork}${propose}${exp}${uninstall}</div>
+    <div class="pk-manage-options">${keep}${start}${update}${fork}${values}${detach}${share}${codeFork}${propose}${exp}${flag}${uninstall}</div>
   </details>` : "";
 }
 
@@ -426,13 +449,34 @@ function packManageCard(p, creator = false, shot = false) {
   const switching = !p.official || p.kind === "skin" || !!p.replaced_by;
   const toggle = switching && !(included && p.official) ? packToggle(p, false) : packPauseToggle(p);
   if (creator) return packRow({ item: p, meta: status, controls: switching && !included ? toggle : "", menu: packManageMenu(p, true), shot });
-  return packRow({ item: p, meta: status, controls: open + toggle, menu: packManageMenu(p), shot });
+  const meta = [status, packAddons(p)].filter(Boolean).join(" · ");   // own add-ons (extension.yaml extends)
+  return packRow({ item: p, meta, controls: open + toggle, menu: packManageMenu(p), shot });
+}
+
+// An extension that adds to packs (extension.yaml extends): which ones, and whether it waits for one turned off
+function packExtMeta(item) {
+  if (!item.extends?.length) return "";
+  const names = (list) => list.map((n) => `「${n.name}」`).join("");
+  return item.parent_off?.length && item.own_enabled
+    ? esc(tr("{0}を止めているので動きません", { 0: names(item.parent_off) }))
+    : esc(tr("{0}への追加", { 0: names(item.extends) }));
+}
+
+// The switch shows the extension's own setting; while its pack is off it stays on and waits
+function packExtToggle(item) {
+  return packToggle(item.parent_off?.length ? { ...item, enabled: item.own_enabled } : item, true);
+}
+
+// Own add-ons of a pack, shown on the pack's card
+function packAddons(p) {
+  const xs = (D.pack_extensions || []).filter((x) => x.extends?.some((n) => n.id === p.id));
+  return xs.length ? esc(tr("自分の追加: {0}", { 0: xs.map((x) => x.name || x.id).join("・") })) : "";
 }
 
 // マイパック: 持っているもの（パック → 機能 → 着せ替え → 自分の拡張）。外すと止まり、アンインストールで「見つける」側に戻る
 function packManage(official, local) {
   const exts = (D.pack_extensions || []).map((item) => packCard({
-    item, icon: "extensions", kind: "ext", controls: packToggle(item, true),
+    item, icon: "extensions", kind: "ext", controls: packExtToggle(item), meta: packExtMeta(item),
   }));
   const byState = (a, b) => b.enabled - a.enabled;
   const sets = official.filter(p => packIsSet(p) && p.owned).sort(byState);
@@ -445,6 +489,7 @@ function packManage(official, local) {
   const empty = !sets.length && !apps.length && !skins.length
     ? `<p class="sub">${tr("まだパックを入れていません。")} <a href="#/packs">${tr("見つける")}</a></p>` : "";
   return empty + (empty ? "" : packManageStartHtml(sets, apps, skins))   // 使っているものの数（pack-showcase.js）
+    + planShelfHtml()   // what the DayShirube plan brings (pack-plan.js)
     + section("パック", sets, "機能のセットです。外すと、単独で追加していない中の機能も外れます。")
     + section("機能", apps)
     + section("着せ替え", skins, "選ぶのは設定の「見た目」です。")
@@ -467,8 +512,8 @@ function packCreate(official, local) {
     const menu = `<details class="pk-manage-menu">
       <summary aria-label="${esc(tr("「{0}」のその他の操作", { 0: item.name || item.id }))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
       <div class="pk-manage-options"><button type="button" class="pk-action" data-ext-ask="${esc(item.id)}" data-ext-share="1">${I.file}${tr("パックにして人に渡す")}</button></div></details>`;
-    return packCard({ item: failed ? { ...item, error: failed } : item, icon: "extensions", kind: "ext",
-      controls: `<button type="button" class="pk-action" data-ext-ask="${esc(item.id)}">${I.spark}${tr("AI と直す")}</button>${packToggle(item, true)}${menu}` });
+    return packCard({ item: failed ? { ...item, error: failed } : item, icon: "extensions", kind: "ext", meta: packExtMeta(item),
+      controls: `<button type="button" class="pk-action" data-ext-ask="${esc(item.id)}">${I.spark}${tr("AI と直す")}</button>${packExtToggle(item)}${menu}` });
   });
   return make
     + section("自分のパックと派生", mine, "「…」から更新の取り込み・配布候補づくり・元から切り離すができます。名前を押すと版の履歴と派生が見られます。")
@@ -956,11 +1001,33 @@ function packAiDocs(text) {
 }
 
 // 本体の外のパックを入れる前の確認。権限・動くものを並べ、AI への指示は資料として読める形で出す
-function packConfirm(p) {
+// The full AI instructions and the lines pack_lint marks (docs/pack-safety.md ①). Falls back to the short text in D.packs.
+async function packAiReview(packs) {
+  const got = await Promise.all(packs.map((x) => api("/api/packs", { action: "ai-review", id: x.id }).catch(() => null)));
+  return {
+    text: packs.map((x, i) => got[i]?.text ?? x.ai_text ?? "").filter(Boolean).join("\n"),
+    findings: got.flatMap((r, i) => (r?.findings || []).map((f) => ({ ...f, pack: packs[i].name }))),
+  };
+}
+
+function packAiFindings(findings) {
+  if (!findings.length) return "";
+  const danger = findings.some((f) => f.level === "error");
+  const rows = findings.map((f) => `<li class="pk-cf-flag ${f.level === "error" ? "err" : "warn"}">
+    <b>${tr(f.level === "error" ? "危ない" : "注意")}</b><span>${esc(tr(f.what))}</span><code>${esc(f.file)}:${f.line}</code>
+    ${f.text ? `<q>${esc(f.text)}</q>` : ""}</li>`).join("");
+  return `<div class="pk-cf-flags${danger ? " danger" : ""}" role="${danger ? "alert" : "note"}">
+    <p>${tr(danger ? "秘密を読ませる・外へ送らせる・承認を外させるような指示が見つかりました。下の行を読んでから決めてください。"
+      : "念のため確かめてほしい行があります。")}</p><ul>${rows}</ul>
+    ${danger ? `<label class="pk-cf-ack"><input type="checkbox" data-pk-ack> ${tr("危ない所を読み、それでも入れる")}</label>` : ""}</div>`;
+}
+
+async function packConfirm(p) {
   // Features that come along are approved together: their permissions, programs and AI instructions are listed too.
   const parts = p.linked_features || [];
   const all = (key) => [...new Set([p, ...parts].flatMap((x) => x[key] || []))];
-  const aiText = [p, ...parts].map((x) => x.ai_text || "").filter(Boolean).join("\n");
+  const review = p.official ? { text: "", findings: [] } : await packAiReview([p, ...parts]);
+  const aiText = review.text;
   const li = (xs) => xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="pk-cf-none">${tr("なし")}</p>`;
   const docs = packAiDocs(aiText).map((d, i) => `<details class="pk-cf-doc"${i ? "" : " open"}>
     <summary><b>${esc(d.path.startsWith("skills/") ? tr("スキル") + " · " + d.name : tr("ルール"))}</b>${d.description ? `<span>${esc(d.description)}</span>` : ""}</summary>
@@ -976,11 +1043,13 @@ function packConfirm(p) {
         <section><h4>${tr("申告している権限")}</h4>${li(all("permissions").map((x) => tr(PACK_PERM[x] || x)))}</section>
         <section><h4>${tr("動くもの")}</h4>${li(all("runs"))}</section>
       </div>
-      ${docs ? `<section><h4>${tr("AI への指示")}</h4><p class="pk-cf-note">${tr("入れると AI が読みます。外に送らせるなど、おかしな頼みが無いか確かめてください。")}</p>${docs}</section>` : ""}
+      ${docs || review.findings.length ? `<section><h4>${tr("AI への指示")}</h4><p class="pk-cf-note">${tr("入れると AI が読みます。外に送らせるなど、おかしな頼みが無いか確かめてください。")}</p>${packAiFindings(review.findings)}${docs}</section>` : ""}
       ${askActions(tr("入れる"))}
     </form>`;
     document.body.appendChild(dlg);
     dlg.addEventListener("close", () => { const v = dlg.returnValue === "ok"; dlg.remove(); resolve(v); });
+    const ack = dlg.querySelector("[data-pk-ack]"), ok = dlg.querySelector("button[value=ok]");
+    if (ack && ok) { ok.disabled = true; ack.addEventListener("change", () => { ok.disabled = !ack.checked; }); }
     dlg.showModal(); dlg.querySelector("button[value=cancel]").focus();
   });
 }

@@ -1,0 +1,1 @@
+- Notify only the subscribed phone that requested a PC AI job when approval is needed or work ends.

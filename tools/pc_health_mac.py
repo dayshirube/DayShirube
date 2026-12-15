@@ -23,8 +23,23 @@ def _read(*args: str) -> str:
     return result.stdout
 
 
-def _cpu(cores: int) -> dict:
-    output = _read("/usr/bin/top", "-l", "2", "-s", "1", "-F", "-n", "99999",
+def _summarize(cores: int, cpu_total: float, procs: list[tuple[int, float, float | None, str]]) -> dict:
+    """procs: [(pid, cpu% of one core, memory MB or None, name)] -> totals per process name."""
+    usage, memory, counts, rows = Counter(), Counter(), Counter(), []
+    for pid, cpu, mb, name in procs:
+        usage[name] += cpu / cores
+        if mb is not None:
+            memory[name] += mb
+            counts[name] += 1
+        rows.append({"pid": pid, "cpu": cpu / cores, "mem": mb or 0.0})
+    return {"cpu": round(cpu_total, 1),
+            "top_cpu": [{"n": n, "v": round(v, 1)} for n, v in usage.most_common(10) if v >= 0.05],
+            "top_mem": [{"n": n, "v": round(v), "c": counts[n]} for n, v in memory.most_common(10) if v >= 0.5],
+            "_rows": rows}
+
+
+def _cpu_top(cores: int, limit: int = 99999) -> dict:
+    output = _read("/usr/bin/top", "-l", "2", "-s", "1", "-F", "-n", str(limit), "-o", "cpu",
                    "-stats", "pid,cpu,mem,command")
     samples = output.split("CPU usage:")
     if len(samples) < 3:
@@ -32,24 +47,44 @@ def _cpu(cores: int) -> dict:
     idle = re.search(r"([\d.]+)% idle", samples[-1].splitlines()[0])
     if idle is None:
         raise ValueError("CPU の使用率を読み取れませんでした")
-    usage, memory, counts, rows = Counter(), Counter(), Counter(), []
     units = {u: 1024 ** i / 1024 ** 2 for i, u in enumerate("BKMGT")}
+    procs = []
     for line in samples[-1].splitlines():
         row = re.fullmatch(r"\s*(\d+)\s+([\d.]+)\s+(\S+)\s+(.+?)\s*", line)
         if row is None or row[4] == "top":
             continue
         pid, cpu, mem, name = row.groups()
-        usage[name] += float(cpu) / cores
         size = re.fullmatch(r"([\d.]+)([BKMGT])[-+]?", mem)
-        mb = float(size[1]) * units[size[2]] if size else 0.0
-        if size:
-            memory[name] += mb
-            counts[name] += 1
-        rows.append({"pid": int(pid), "cpu": float(cpu) / cores, "mem": mb})
-    return {"cpu": round(100 - float(idle[1]), 1),
-            "top_cpu": [{"n": n, "v": round(v, 1)} for n, v in usage.most_common(10) if v >= 0.05],
-            "top_mem": [{"n": n, "v": round(v), "c": counts[n]} for n, v in memory.most_common(10) if v >= 0.5],
-            "_rows": rows}
+        procs.append((int(pid), float(cpu), float(size[1]) * units[size[2]] if size else None, name))
+    return _summarize(cores, 100 - float(idle[1]), procs)
+
+
+def _cpu_ps(cores: int) -> dict:
+    """Lighter fallback when top is too slow (e.g. a heavily loaded Mac).
+    macOS ps reports a recent decaying CPU average, and RSS instead of top's footprint."""
+    output = _read("/bin/ps", "-axo", "pid=,pcpu=,rss=,comm=")
+    me, procs = os.getpid(), []
+    for line in output.splitlines():
+        row = re.fullmatch(r"\s*(\d+)\s+([\d.]+)\s+(\d+)\s+(.+?)\s*", line)
+        if row is None:
+            continue
+        pid, cpu, rss, comm = row.groups()
+        name = os.path.basename(comm) or comm
+        if name == "ps" or int(pid) == me:
+            continue
+        procs.append((int(pid), float(cpu), int(rss) / 1024, name))
+    if not procs:
+        raise ValueError("プロセスの一覧を読み取れませんでした")
+    return _summarize(cores, min(100.0, sum(p[1] for p in procs) / cores), procs)
+
+
+def _cpu(cores: int) -> dict:
+    try:
+        return _cpu_top(cores)
+    except subprocess.TimeoutExpired:
+        out = _cpu_ps(cores)
+        out["_note"] = "CPU・プロセス: Mac が混んでいて通常の測定が時間内に終わらなかったため、簡易の測り方で表示しています（値は目安）"
+        return out
 
 
 def _memory() -> dict:
@@ -76,9 +111,12 @@ def _memory() -> dict:
         out["pressure"] = PRESSURE.get(int(_read("/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level")), "normal")
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
-    swap = re.search(r"total = ([\d.]+)M\s+used = ([\d.]+)M", _read("/usr/sbin/sysctl", "-n", "vm.swapusage"))
-    if swap:
-        out["swap_total"], out["swap_used"] = float(swap[1]) / 1024, float(swap[2]) / 1024
+    try:
+        swap = re.search(r"total = ([\d.]+)M\s+used = ([\d.]+)M", _read("/usr/sbin/sysctl", "-n", "vm.swapusage"))
+        if swap:
+            out["swap_total"], out["swap_used"] = float(swap[1]) / 1024, float(swap[2]) / 1024
+    except (OSError, subprocess.SubprocessError):
+        pass
     return out
 
 
@@ -179,8 +217,12 @@ def status() -> dict:
                               ("熱", _thermal, ()), ("ディスク・起動時間", _disk_uptime, ())):
         try:
             mac.update(read(*args))
+        except subprocess.TimeoutExpired:
+            errors.append(f"{label}: Mac が混んでいて時間内に測れませんでした。少し待ってから［更新］で測り直せます")
         except (OSError, ValueError, subprocess.SubprocessError) as ex:
             errors.append(f"{label}: {ex}")
+    if note := mac.pop("_note", None):
+        errors.append(note)
     rows = mac.pop("_rows", None)
     if rows:
         try:   # アプリ別（ヘルパーも足す）と、終了できるか

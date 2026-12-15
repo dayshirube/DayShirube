@@ -4,6 +4,7 @@
 
 // ================= ルーティング・描画 =================
 const VIEWS = { today: viewToday, board: viewBoard, projects: viewProjects, people: viewPeople, retro: viewRetro, docs: viewDocs, launcher: viewLauncher, memo: viewMemo, minutes: viewMinutes, claude: viewClaude, toolbox: viewToolbox, "toolbox-rules": viewToolbox, bots: viewBots, chat: viewChat, start: viewStart, settings: viewSettings, apps: viewApps, pc: viewPc, packs: viewPacks, guide: viewGuide };
+Object.assign(VIEWS, { "pc-processes": viewPc, "pc-settings": viewPc });
 // 画面を描いた後に呼ぶ処理（拡張の画面の after）。route → 関数
 const VIEW_AFTER = { settings: ({ el }) => settingsSupportAfter(el), packs: packsAfter, guide: guideAfter };
 // サイドバーの1項目の中に、切り替えで並ぶ画面（画面の上の「週 ／ 月 ／ 長期」など）。項目の route → [画面の route, 名前]
@@ -13,7 +14,7 @@ const NAV_SUBS = {
   calendar: [["week", "週"], ["calendar", "月"], ["long", "長期"]],
   board: [["board", "状態別"], ["projects", "カテゴリ別"], ["jira", "チケット"]],
   memo: [["memo", "メモ"], ["minutes", "議事録"]],
-  pc: [["pc", "状態"], ["apps", "アプリ"]],
+  pc: [["pc", "概要"], ["pc-processes", "稼働中"], ["apps", "アプリ"], ["pc-settings", "設定"]],
   guide: [["guide", "使い方"], ["hello", "パックを作る"]],   // パックを作る＝公式の hello パック（入れたときだけ出る）
 };
 const NAV_ALIAS = Object.fromEntries(Object.entries(NAV_SUBS).flatMap(([g, xs]) => xs.map(([r]) => [r, g])));   // 画面 → サイドバーのどの項目の中か
@@ -46,7 +47,11 @@ function homeRoute() {
   if (typeof morningPending === "function" && morningPending()) return "today";   // morning: show today's plan first (features/plan-draft.js)
   return "chat";   // チャットはサイドバーから隠せない（nav-edit.js）
 }
-const route = () => { const r = (location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute()); return VIEWS[r] ? r : homeRoute(); };
+const route = () => {
+  const hash = location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute();
+  const r = hash === "pc-startup" ? "pc-settings" : hash;
+  return VIEWS[r] ? r : homeRoute();
+};
 
 function viewHtml(r) {
   try {

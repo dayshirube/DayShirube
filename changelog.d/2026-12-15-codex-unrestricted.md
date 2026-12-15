@@ -1,0 +1,1 @@
+- Add an explicitly selected unrestricted mode for local Codex chats.

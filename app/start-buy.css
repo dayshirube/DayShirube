@@ -38,3 +38,7 @@
 .start-buy-lead .motion-spinner { vertical-align: -2px; margin-inline-end: 4px; }
 .start-buy-done { display: grid; justify-items: center; gap: 8px; }
 .start-buy-done p { margin: 0; color: var(--ink-2); }
+
+/* AI step: the card suggested for where the install came from (start-ai.js) */
+.start-path.is-recommended { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+.start-path-rec { color: #fff; background: var(--accent); border-color: transparent; }

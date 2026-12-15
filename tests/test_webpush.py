@@ -66,6 +66,27 @@ class WebPushTest(unittest.TestCase):
         self.assertTrue(webpush.subscribe(self.ws, "d1", EP))
         self.assertTrue(webpush.subscribed(self.ws, "d1"))
 
+    def test_notice_has_only_an_opaque_fragment_on_the_mobile_screen(self):
+        webpush.subscribe(self.ws, "d1", EP)
+        with patch.object(webpush, "_http_send", self.send()):
+            webpush.phone_ai(self.ws, "d1", "pc-ai-one", "approval", notice="f"*32)
+        self.assertEqual(webpush.pending(self.ws, "d1")[0]["url"], "m.html#pc-approval=" + "f"*32)
+        self.assertNotIn("f"*32, str(self.sent))
+
+    def test_phone_ai_targets_one_device_and_replaces_stale_approval(self):
+        webpush.subscribe(self.ws, "d1", EP)
+        webpush.subscribe(self.ws, "d2", EP2)
+        with patch.object(webpush, "_http_send", self.send()):
+            for state in ("approval", "done"):
+                self.assertEqual(webpush.phone_ai(self.ws, "d1", "pc-ai-one", state), 1)
+            self.assertEqual(webpush.pending(self.ws, "d2"), [])
+            items = webpush.pending(self.ws, "d1")
+            self.assertEqual(len(items), 1)
+            self.assertIn("完了しました", items[0]["title"])
+            webpush.unsubscribe(self.ws, "d1")
+            self.assertEqual(webpush.phone_ai(self.ws, "d1", "pc-ai-two", "done"), 0)
+        self.assertEqual([endpoint for endpoint, _ in self.sent], [EP, EP])
+
     def test_schedule_replace_cancel_and_send_when_due(self):
         webpush.subscribe(self.ws, "d1", EP)
         now = time.time()

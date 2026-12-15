@@ -1,12 +1,37 @@
-/* PC・スマホ共通。枠の送信元を特定し、有効なパックにだけ許可された窓口を渡す。 */
+/* Shared by PC and mobile. Identifies the sending frame and gives only enabled packs the broker calls they are allowed. */
 "use strict";
 
+// A sandboxed frame can always navigate itself, and CSP cannot stop it. The page that loads next keeps the same
+// contentWindow, so without this check it could use the broker with the pack's permissions. The server puts a
+// beforeunload notice at the top of every pack page (tools/packs.py FRAME_GUARD); it reaches us before any message
+// from the next page. A second load event is the fallback. Pack pages are single documents, so either one stops the frame.
+const packFramesLeft = new WeakSet();
+function packFrameStop(frame) {
+  if (packFramesLeft.has(frame)) return;
+  packFramesLeft.add(frame);
+  const note = document.createElement("div");
+  note.className = "pk-frame-stopped";
+  note.setAttribute("role", "alert");
+  note.textContent = typeof tr === "function"
+    ? tr("このパックが画面の外のページへ移ろうとしたので止めました。開き直すと元に戻ります。")
+    : "このパックが画面の外のページへ移ろうとしたので止めました。開き直すと元に戻ります。";
+  frame.replaceWith(note);
+}
+
 function listenPackBroker(selector, getPack, broker) {
+  addEventListener("load", (event) => {
+    const frame = event.target;
+    if (!(frame instanceof HTMLIFrameElement) || !frame.matches(selector)) return;
+    frame.dataset.packLoads = String((+frame.dataset.packLoads || 0) + 1);
+    if (+frame.dataset.packLoads > 1) packFrameStop(frame);
+  }, true);
   addEventListener("message", async (event) => {
     const message = event.data;
-    if (!message || message.dayshirube !== 1 || typeof message.method !== "string") return;
+    if (!message || message.dayshirube !== 1) return;
     const frame = [...document.querySelectorAll(selector)].find(item => item.contentWindow === event.source);
-    if (!frame) return;
+    if (!frame || packFramesLeft.has(frame)) return;
+    if (message.left === 1) return packFrameStop(frame);
+    if (typeof message.method !== "string") return;
     const reply = result => event.source.postMessage({ re: message.id, ...result }, "*");
     const pack = getPack(frame.dataset.packFrame);
     if (!pack?.enabled) return reply({ ok: false, error: "入っていないパックです" });
@@ -45,6 +70,7 @@ function packStoreBroker(path = "/api/pack-store") {
     }],
     "store.get": [null, async (args, id) => (await api(path, { id, action: "get", group: args?.group, key: args?.key })).value],
     "store.set": [null, async (args, id) => (await api(path, {
+      ...(id === "bookkeeping" && args?.group === "journal" ? {reviewed: navigator.userActivation?.isActive === true} : {}),
       id, action: "set", group: args?.group, key: args?.key, value: args?.value ?? null, expected: args?.expected,
     })).value],
   };

@@ -8,7 +8,10 @@ let mCheckingConnection = false;
 // The DayShirube mobile app (Capacitor shell) appends this to its user agent.
 const mAppPlatform = (/DayShirubeApp\/(ios|android)/.exec(navigator.userAgent) || [])[1] || "";
 // Local origin of the app's bundled launcher; "?pick" shows the entry picker.
-const mAppLauncher = { ios: "capacitor://localhost/?pick", android: "https://localhost/?pick" }[mAppPlatform] || "";
+// Through DayShirube Cloud the user is signed in, so "signed=1" lets the launcher
+// skip the sign-in page of the next official entry.
+const mAppLauncher = ({ ios: "capacitor://localhost/?pick", android: "https://localhost/?pick" }[mAppPlatform] || "")
+  .replace(/.+/, (url) => url + (/(^|\.)dayshirube\.com$/.test(location.hostname) ? "&signed=1" : ""));
 
 function viewMobileSettings() {
   const row = (label, value) => `<div class="m-nav-row"><dt>${esc(tr(label))}</dt><dd>${esc(value)}</dd></div>`;
@@ -45,7 +48,7 @@ function viewMobileSettings() {
           <button type="button" class="m-icon" data-check-connection aria-label="${esc(tr("接続を確認"))}" ${checking ? "disabled" : ""}>${IC.refresh}</button>
         </div>
         <dl class="m-settings-details">${row("この端末", mConnection ? device : "—")}</dl>
-        ${mAppLauncher ? `<a class="m-nav-row m-settings-link" href="${mAppLauncher}" data-change-entry>
+        ${mAppLauncher ? `<a class="m-nav-row m-settings-link" href="${esc(mAppLauncher)}" data-change-entry>
           <span>${esc(tr("接続先を変える"))}</span>${IC_BACK}
         </a>` : ""}
       </div>
@@ -175,8 +178,8 @@ async function mPushOff() {
 function mPushSection() {
   if (!mPush.state) mPushCheck().then(() => M.tab === "settings" && render());
   const note = {
-    on: "集中タイマーなど、パックが決めた時刻に、画面を閉じていても届きます。",
-    off: "画面を閉じていても、集中タイマーの終わりなどを知らせます。",
+    on: "このスマホから PC の AI に依頼した作業の承認待ちや完了、集中タイマーの終了などを知らせます。",
+    off: "PC の AI への依頼の承認待ちや完了、集中タイマーの終了などを、画面を閉じていても知らせます。",
     denied: "このスマホの設定で、DayShirube の通知が止められています。スマホの設定から許可してください。",
     pwa: "iPhone では、Safari の共有ボタン →「ホーム画面に追加」で置いた DayShirube から開くと、通知を受け取れます（そこで端末の登録をもう一度します）。",
     none: "このブラウザでは通知を受け取れません。",

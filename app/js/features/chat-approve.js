@@ -11,7 +11,7 @@ function chatApproveEvent(msgs, run, e) {
     if (msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = msgs[msgs.length - 1];
     if (last?.role === "assistant" && last.live) { if (last.text) last.live = false; else msgs.pop(); }
-    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, canRemember: e.can_remember, hasCommand: e.has_command });
+    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, hasCommand: e.has_command });
     if (!chatVisible(paneOfMsgs(msgs)) && !run.replay)
       toast(tr("許可待ち"), "", { label: tr("開く"), run: () => { if (run.sid) chatNotice(run.sid); else location.hash = "#/chat"; } });
   } else if (e.k === "approved") {
@@ -35,19 +35,29 @@ function chatApproveHtml(m) {
   const remember = m.canRemember && chatAppOk()
     ? `<button type="button" class="btn sm" data-chat-approve="remember" ${data} title="${esc(rememberLabel)}" aria-description="${esc(rememberLabel)}">${tr("次回も許可")}</button>` : "";
   const command = m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : "";
-  const shell = m.name === "Bash" || m.name === "PowerShell";
-  const summary = shell && m.summary ? `<div class="chat-approve-summary">${esc(tr(m.summary))}</div>` : "";
+  const shell = isShellTool(m.name);
+  const terminal = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></svg>';
+  const words = shell ? approvalWordsHtml(m) : "";
   return `<div class="chat-approve open" data-approve-id="${esc(m.id)}">
-    <div class="chat-approve-head">${I.shield}<b>${tr("許可しますか？")}</b>${shell ? `<span class="chat-approve-tool">${tr("ターミナル操作")}</span>` : tool}</div>
-    ${summary}
+    <div class="chat-approve-head">
+      ${aiOrb(true)}<b>${tr("許可しますか？")}</b>
+      ${shell ? `<span class="chat-approve-tool">${terminal}${tr("ターミナル操作")}</span>` : tool}
+    </div>
+    ${words}
     ${preview}
-    <div class="chat-approve-btns">${command}<button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${tr("許可")}</button>${remember}<button type="button" class="btn sm" data-chat-approve="0" ${data}>${tr("拒否")}</button></div>
+    <div class="chat-approve-btns">${command}
+      <div class="chat-approve-actions">
+        <button type="button" class="btn sm chat-approve-deny" data-chat-approve="0" ${data}>${tr("拒否")}</button>
+        ${remember}
+        <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr("許可")}</button>
+      </div>
+    </div>
   </div>`;
 }
-// チャットとボットで、カードの位置を保ったままコマンド全文を読む。
+// Keep the card in place while inspecting the full command in chat or bots.
 function approvalCommandButton(id, job) {
   const source = job === undefined ? "" : `data-job="${esc(job)}"`;
-  return `<button type="button" class="btn sm chat-approve-command" data-approval-command="${esc(id)}" ${source} aria-haspopup="dialog">${tr("コマンド全文")}</button>`;
+  return `<button type="button" class="btn sm chat-approve-command" data-approval-command="${esc(id)}" ${source} aria-haspopup="dialog">${I.expand}${tr("コマンド全文")}</button>`;
 }
 document.addEventListener("click", async (e) => {
   const button = e.target.closest?.("[data-approval-command]");

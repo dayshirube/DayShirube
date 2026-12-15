@@ -78,20 +78,39 @@ class BackgroundShells:
     so a finished reply can look stuck. This tells the screen why the run is still going."""
 
     def __init__(self):
-        self.running: dict[str, str] = {}   # tool_use id -> description
+        self.pending: dict[str, str] = {}
+        self.running: dict[str, str] = {}
+        self.tasks: dict[str, str] = {}
 
     def started(self, c: dict, parent: str | None) -> None:
         inp = c.get("input") or {}
         if not parent and c.get("name") == "Bash" and inp.get("run_in_background") and c.get("id"):
-            self.running[c["id"]] = str(inp.get("description") or inp.get("command") or "")[:80]
+            # Never use the raw command as a visible task name.
+            self.pending[c["id"]] = str(inp.get("description") or "").strip()[:160] or "Bash"
 
-    def result(self, c: dict) -> None:
-        if c.get("is_error"):
-            self.running.pop(c.get("tool_use_id"), None)
+    def _launch(self, key: str) -> dict | None:
+        # Start the clock on confirmation, excluding time waiting for approval.
+        if key in self.pending:
+            self.running[key] = self.pending.pop(key)
+            return {"k": "shell", "id": key, "s": "run", "desc": self.running[key], "at": _now()}
 
-    def finished(self, j: dict) -> None:
+    def _finish(self, key: str) -> dict | None:
+        self.pending.pop(key, None)
+        if self.running.pop(key, None) is not None:
+            return {"k": "shell", "id": key, "s": "done"}
+
+    def result(self, c: dict) -> dict | None:
+        key = c.get("tool_use_id")
+        return self._finish(key) if c.get("is_error") else self._launch(key)
+
+    def system(self, j: dict) -> dict | None:
+        key, task = j.get("tool_use_id"), j.get("task_id")
+        if j.get("subtype") == "task_started":
+            if task and (key in self.pending or key in self.running):
+                self.tasks[task] = key
+            return self._launch(key)
         if j.get("subtype") == "task_notification":
-            self.running.pop(j.get("tool_use_id"), None)
+            return self._finish(self.tasks.pop(task, key))
 
     def waiting(self, ev: dict, parent: str | None) -> dict | None:
         """Phase event when the reply ended but background commands still hold the turn open."""

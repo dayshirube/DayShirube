@@ -26,8 +26,8 @@ const launch = require('./browser-launch.cjs');
       const { action } = req.postDataJSON();
       actions.push(action);
       if (action === 'connect') {
-        account.pairing = { code: '12345678', verify_url: gateway + '/link', expires: Date.now() / 1000 + 360 };
-        return route.fulfill({ json: { account, open: account.pairing.verify_url } });
+        account.pairing = { code: '12345678', verify_url: gateway + '/link?code=12345678', expires: Date.now() / 1000 + 360 };
+        return route.fulfill({ json: { account, open: account.pairing.verify_url + (req.postDataJSON().new ? '&new=1' : '') } });
       }
       if (action === 'poll') {
         Object.assign(account, { pairing: null, linked: true, plan: { plan: 'free' } });
@@ -60,24 +60,40 @@ const launch = require('./browser-launch.cjs');
       await win.waitForURL(gateway + url);
       return win;
     };
-    await (await popup('[data-start-account] [data-acct-connect][data-new="1"]', '/link')).close();
-    // Checkout opens on the Cloud page with the picked plan; closing it keeps the account free.
-    await (await popup('[data-start-buy="checkout"]', '/billing?plan=ai#chosen')).close();
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    // One browser visit: linking continues to checkout for the picked plan; closing it keeps the account free.
+    const link = await popup('[data-start-buy="link-new"]', '/link?code=12345678&new=1&plan=ai');
     await page.getByRole('button', { name: '申し込みを確認する' }).waitFor();
+    await link.close();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.waitForFunction(() => !document.querySelector('[data-start-buy="check"][disabled]'));
     assert.equal(await page.locator('.start-buy-done').count(), 0);
-    const checkout = await popup('[data-start-buy="checkout"]', '/billing?plan=ai#chosen');
+    const checkout = await popup('[data-start-buy="checkout"]', '/billing?plan=ai');
     paid = true;
     await checkout.close();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.locator('.start-buy-done').waitFor();
     assert.match(page.url(), /#\/start/);
+    // What was bought drops into My packs once.
+    await page.locator('.plan-got.is-playing .plan-got-tile').waitFor();
+    assert.match(await page.innerText('.plan-got'), /マイパックに追加しました/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('focus-plan-packs:' + D.root)), '["ai"]');
     await page.waitForFunction(() => startAgents().includes('bridge-ai'));
+    // A plan that also brings Cloud shows it and offers the phone, while just continuing stays first.
+    await page.evaluate(() => { ACCT.data.plan.cloud = true; ACCT.data.plans = ['free', 'cloud', 'set'].map((id) => ({ id, name: id })); render(false); });
+    assert.match(await page.innerText('.start-buy-items'), /Cloud 機能[\s\S]*このプランに含まれます/);
+    assert.match(await page.innerText('.start-buy-done'), /スマホはあとで/);
+    assert.equal(await page.locator('.start-wizard-actions [data-start-go="phone"]:not(.primary)', { hasText: 'スマホも登録する' }).count(), 1);
+    assert.equal(await page.locator('.start-wizard-actions .primary').innerText(), '続ける');
+    await page.evaluate(() => { ACCT.data.plan.cloud = false; ACCT.data.plans = null; render(false); });
     await go('complete');
     await page.locator('[data-start-page=complete]').waitFor();
     assert.match(await page.innerText('.start-review'), /DayShirube AI[\s\S]*申し込み済み/);
     assert.ok(actions.includes('refresh'));
+    // A catalog that sells "plus" instead of "ai" picks the cheapest plan that still covers the wish.
+    assert.deepEqual(await page.evaluate(() => {
+      ACCT.data.plans = ['free', 'cloud', 'set', 'plus'].map((id) => ({ id }));
+      return [startBuyPlan({ ai: true }), startBuyPlan({ cloud: true }), startBuyPlan({ ai: true, cloud: true })];
+    }), ['set', 'cloud', 'set']);
     assert.deepEqual(errors, []);
     console.log('start-billing: ok');
   } finally { await browser.close(); }

@@ -147,7 +147,7 @@
 .start-wizard .start-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .start-wizard .start-form legend { padding: 0; margin-bottom: 6px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
 .start-wizard .start-form > :is(button, h2) { justify-self: start; margin: 0; }
-.start-wizard [data-start-meetings] > summary { cursor: pointer; margin-block: 6px 10px; }
+.start-wizard [data-start-meetings][open] > summary { margin-block: 6px 10px; }
 .start-wizard .start-meet { margin-block: 10px; }
 .start-wizard .start-meet input { max-width: 100%; }
 .start-wizard .start-wizard-actions, .start-wizard-confirm {
@@ -378,6 +378,21 @@ body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top:
 .start-agent-help { flex: 1 0 100%; min-width: 0; font-size: calc(13px * var(--fs, 1)); }
 .start-agent-help > small { display: block; }
 .start-path-go > [role="status"]:not(.start-ok) { flex-basis: 100%; }
+.start-path-h + :not(.start-path-d) { margin-top: 8px; }
+/* The moment an AI connects: the mark pops in and the row lights up once. */
+@media (prefers-reduced-motion: no-preference) {
+  .start-ok.just { animation: start-ok-in .4s var(--ease) both; animation-delay: calc(0ms - var(--start-elapsed, 0ms)); }
+  .start-ok.just svg { animation: start-pop .55s var(--spring, var(--ease)) both; animation-delay: calc(80ms - var(--start-elapsed, 0ms)); }
+  .start-agent.on:has(.start-ok.just) { animation: start-agent-lit .9s ease-out both; animation-delay: calc(0ms - var(--start-elapsed, 0ms)); }
+  .start-wizard .start-wizard-body > [data-start-preference].just {
+    overflow: hidden;
+    animation: start-unfold .45s var(--ease) backwards;
+    animation-delay: calc(0ms - var(--start-elapsed, 0ms));
+  }
+  @keyframes start-unfold { from { max-height: 0; padding-block: 0; margin-bottom: 0; opacity: 0; } to { max-height: 80px; } }
+  @keyframes start-ok-in { from { opacity: 0; transform: translateX(-6px); } }
+  @keyframes start-agent-lit { from { background: color-mix(in srgb, var(--good) 30%, transparent); } }
+}
 
 
 /* Hours: a live picture of the working day */
@@ -572,6 +587,13 @@ body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top:
 .start-preview-task span { font-weight: 600; color: var(--ink-2); }
 .start-preview-task time { margin-left: auto; font-variant-numeric: tabular-nums; }
 .start-task-pair, .start-hours-pair { display: grid; gap: 12px; min-width: 0; }
+/* Focus time: label and hint on the left, choices on the right. */
+.start-focus > span { display: grid; gap: 2px; min-width: 0; }
+.start-focus b { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
+.start-focus small { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3, var(--ink-2)); }
+.start-focus .seg { flex-wrap: wrap; }
+.start-focus .seg button { min-height: 30px; }
+.start-focus .seg button.on { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
 .start-no-lunch { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-weight: 400; }
 .start-wizard .start-form :is(input[type=text], input[type=date], select) { width: 100%; min-height: 38px; }
 .start-wizard .start-form [data-start-group] > details[open] { display: grid; gap: 10px; }

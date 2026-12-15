@@ -56,7 +56,8 @@ function settingsRemote() {
     : `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("先にこの PC を DayShirube のアカウントにつなぎます")}</small></div><span class="memo-spacer"></span>
         <a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}${I.arrow}</a></div>`;
   const qrUrl = remotePairUrl(r, REMOTE.code);
-  const code = REMOTE.code && r.pair_expires ? `<div class="remote-pair">${qrUrl ? remotePairQr(qrUrl) : ""}<div class="remote-code">${pairCode(REMOTE.code)}
+  if (REMOTE.code && r.approve) remoteApproveWatch();
+  const code = REMOTE.code && r.pair_expires ? `${remoteApproveHtml(r)}<div class="remote-pair">${qrUrl ? remotePairQr(qrUrl) : ""}<div class="remote-code">${pairCode(REMOTE.code)}
       <small class="sub">${qrUrl ? tr("スマホのカメラで QR コードを読み取ってください。読めないときは {0} を開いて、この数字を入れます（10分・5回まで）", { 0: `<b>${esc(r.cloud_url)}</b>` })
         : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? `<b>${esc(r.cloud_url)}</b> を` : "入口を" })}</small></div></div>` : "";
   const dev = (d) => `<div class="set-agent"><div><b>${esc(d.name)}</b><small class="sub">${tr("登録 {0}・最後 {1}", { 0: esc(when(d.created)), 1: esc(when(d.last_seen)) })}</small></div><span class="memo-spacer"></span>

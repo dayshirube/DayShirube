@@ -28,7 +28,7 @@ def rpc(method, params):
         return json.load(reply)["result"]
 rpc("initialize", {"protocolVersion": "2025-03-26"})
 name = rpc("tools/list", {})["tools"][0]["name"]
-inp = {"command": "env PREVIEW_VALUE=fictional-value cat fictional-credential", "description": "fictional-credential"}
+inp = {"command": "env PREVIEW_VALUE=fictional-value cat fictional-credential", "description": "メモを読みます"}
 call = rpc("tools/call", {"name": name, "arguments": {"tool_name": "Bash", "input": inp}})
 r = json.loads(call["content"][0]["text"])
 if r["behavior"] == "allow":
@@ -74,6 +74,7 @@ class ChatApprove(unittest.TestCase):
         self.assertEqual((ask["name"], ask["text"]), ("Bash", "env …"))
         self.assertEqual(ask["summary"], "ファイルの中身を読み取ろうとしています。")
         self.assertTrue(ask["has_command"])
+        self.assertEqual(ask["note"], "メモを読みます")   # the AI's explanation is shown; arguments are not
         self.assertNotIn("fictional-credential", json.dumps(ask))
         self.assertNotIn("fictional-value", json.dumps(ask))
         self.assertEqual(tasks.chat_approve_command(job, ask["id"]),
@@ -82,6 +83,7 @@ class ChatApprove(unittest.TestCase):
         self.assertEqual((notice["kind"], notice["link"]), ("chat-approval", tasks.chat_poll(job, 0)["session"]))
         self.assertNotIn("fictional-credential", json.dumps(notice))
         self.assertNotIn("fictional-value", json.dumps(notice))
+        self.assertNotIn("メモを読みます", json.dumps(notice, ensure_ascii=False))
         tasks.chat_approve_answer(job, ask["id"], allow)
         with self.assertRaises(ValueError):
             tasks.chat_approve_command(job, ask["id"])

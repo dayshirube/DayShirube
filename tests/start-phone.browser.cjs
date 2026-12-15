@@ -28,7 +28,8 @@ const launch = require("./browser-launch.cjs");
     await pc.route("**/api/account*", r => {
       const action = r.request().postDataJSON()?.action;
       if (action === "connect") return r.fulfill({ json: { account: { ...account(), pairing: {
-        code: "12345678", verify_url: "https://cloud.example/link", expires: Date.now() / 1000 + 360 } }, open: "https://cloud.example/link" } });
+        code: "12345678", verify_url: "https://cloud.example/link?code=12345678", expires: Date.now() / 1000 + 360 } },
+        open: "https://cloud.example/link?code=12345678&new=1" } });
       if (action === "poll") { linked = true; return r.fulfill({ json: { account: account(), result: "ok" } }); }
       return r.fulfill({ json: action ? { account: account() } : account() });
     });
@@ -63,15 +64,15 @@ const launch = require("./browser-launch.cjs");
     // The last step links the PC and subscribes once.
     await pc.waitForSelector("[data-start-buy-page]");
     assert.match(await pc.innerText(".start-buy-total"), /Cloud[\s\S]*980/);
-    const [link] = await Promise.all([context.waitForEvent("page"), pc.click('[data-start-account] [data-acct-connect][data-new="1"]')]);
-    await link.close();
-    await pc.waitForSelector("[data-start-account] .start-account-code");
-    await pc.waitForSelector('[data-start-buy="checkout"]');
     await shot("start-buy");
-    const [checkout] = await Promise.all([context.waitForEvent("page"), pc.click('[data-start-buy="checkout"]')]);
-    await checkout.waitForURL("https://cloud.example/billing?plan=cloud#chosen");
+    // One browser visit: the link page carries the plan and continues to checkout after linking.
+    const [link] = await Promise.all([context.waitForEvent("page"), pc.click('[data-start-buy="link-new"]')]);
+    await link.waitForURL("https://cloud.example/link?code=12345678&new=1&plan=cloud");
+    await pc.waitForSelector("[data-start-account] .start-account-code");
+    assert.equal(await pc.getAttribute("[data-start-account] a[target=_blank]", "href"), "https://cloud.example/link?code=12345678&plan=cloud");
+    await pc.waitForSelector('[data-start-buy="check"]');
     plan = true;
-    await checkout.close();
+    await link.close();
     await pc.evaluate(() => window.dispatchEvent(new Event("focus")));
     await pc.waitForSelector(".start-buy-done");
     assert.deepEqual(writes, []);
@@ -81,6 +82,8 @@ const launch = require("./browser-launch.cjs");
     await phone("connect");
     await pc.waitForSelector(".remote-qr svg");
     assert.deepEqual(writes, ["remote", "remote_cloud", "pair"]);
+    // The app can ask without a code while registration is open (tools/remote_approve.py).
+    await pc.locator(".remote-approve-hint").waitFor();
     expire = true;
     await stage("expired");
     assert.equal(await pc.locator(".pair-code").count(), 0);

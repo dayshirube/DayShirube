@@ -594,6 +594,7 @@ class Bots:
         if e.get("k") == "approve":
             ask["cards"].append({"role": "approve", "id": e["id"], "name": e.get("name", ""), "text": e.get("text", ""),
                                  "has_command": bool(e.get("has_command")), "open": True,
+                                 **{k: e[k] for k in ("summary", "effects", "note") if k in e},
                                  "at": dt.datetime.now().isoformat(timespec="seconds")})
         elif e.get("k") == "approved":
             for card in ask["cards"]:
@@ -695,7 +696,7 @@ class Bots:
             try:
                 c = self.chat_log(bid)
                 if ask:   # 答えた承認カードは、ツールの行と同じ1行の記録として残す
-                    c["msgs"].extend({k: v for k, v in card.items() if k not in ("open", "has_command")} for card in ask["cards"])
+                    c["msgs"].extend({k: v for k, v in card.items() if k not in ("open", "has_command", "note")} for card in ask["cards"])
                 if not msg.get("error"):
                     if not sess and c.get("agent", "claude") == agent:
                         sess = c.get("session")

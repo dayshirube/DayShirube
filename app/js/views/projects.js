@@ -16,7 +16,7 @@ function viewProjects() {
       const done = all.filter((t) => t.status === "done").length;
       const pct = all.length ? Math.round((done / all.length) * 100) : 0;
       const C = 2 * Math.PI * 24;
-      const list = TASKS.filter((t) => t.project.id === p.id && matches(t) && (state.showDone ? t.status !== "dropped" : isActive(t))).sort(sortTasks);
+      const list = TASKS.filter((t) => t.project.id === p.id && matches(t) && (state.showDone ? t.status !== "dropped" : isActive(t))).sort(sortByRank);
       const cnt = (s) => p.tasks.filter((t) => t.status === s).length;
       return `<article class="pcard reveal" style="--pc:${p.color};--i:${i}">
         <div class="pcard-head">
@@ -27,7 +27,7 @@ function viewProjects() {
         <div class="pcard-stats">${cnt("doing") ? `<span class="badge st-doing">${tr("{0}進行中 {1}", { 0: I.play, 1: cnt("doing") })}</span>` : ""}${cnt("waiting") ? `<span class="badge st-waiting">${tr("{0}待ち {1}", { 0: I.pause, 1: cnt("waiting") })}</span>` : ""}${cnt("todo") ? `<span class="badge">${tr("未着手 {0}", { 0: cnt("todo") })}</span>` : ""}${(p.members || []).length ? `<span class="badge">${tr("{0}{1}人", { 0: I.users, 1: p.members.length })}</span>` : ""}</div>
         ${repoBlock(p, "compact")}
         ${(p.links || []).length ? `<div class="links">${p.links.map(linkChip).join("")}</div>` : ""}
-        <div class="tasks">${list.length ? list.slice(0, PCARD_MAX).map((t, j) => taskCard(t, j, { compact: true })).join("") : `<div class="empty">${tr("タスクなし — Claude に「〇〇のタスク追加」と伝えてください")}</div>`}</div>
+        <div class="tasks">${list.length ? list.slice(0, PCARD_MAX).map((t, j) => taskCard(t, j, { compact: true, rank: true })).join("") : `<div class="empty">${tr("タスクなし — Claude に「〇〇のタスク追加」と伝えてください")}</div>`}</div>
         <button class="pcard-more" data-open-proj="${esc(p.id)}">${list.length > PCARD_MAX ? tr("他 {0} 件を含む詳細を開く", { 0: list.length - PCARD_MAX }) : tr("詳細を開く")}${I.arrow}</button>
       </article>`;
     }).join("")}
@@ -67,6 +67,21 @@ function repoBlock(p, full = false) {
 
 // ================= カテゴリの詳細（画面中央にふわっと出るモーダル。drawer を中央表示にして流用） =================
 const PCARD_MAX = 4;
+// Inside one category, open tasks are ranked by priority, then status, then due date
+const PRI_HEAD = { high: () => tr("優先度 高"), mid: () => tr("優先度 中"), low: () => tr("優先度 低") };
+const RANK_STATUS = { doing: 0, todo: 1, waiting: 2 };
+const priOf = (t) => (PRI_HEAD[t.priority] ? t.priority : "mid");
+const sortByRank = (a, b) => isActive(b) - isActive(a)
+  || Object.keys(PRI_HEAD).indexOf(priOf(a)) - Object.keys(PRI_HEAD).indexOf(priOf(b))
+  || (RANK_STATUS[a.status] ?? 1) - (RANK_STATUS[b.status] ?? 1) || sortTasks(a, b);
+function priGroups(ts) {
+  let n = 0;
+  return Object.keys(PRI_HEAD).map((pri) => {
+    const rows = ts.filter((t) => priOf(t) === pri);
+    return rows.length ? `<h5 class="pri-head pri-${pri}"><i></i>${PRI_HEAD[pri]()}<span>${rows.length}</span></h5>
+      <div class="pmodal-tasks">${rows.map((t) => taskCard(t, n++, { compact: true, rank: true })).join("")}</div>` : "";
+  }).join("");
+}
 function openProject(id, from) {
   const p = PROJECTS.find((x) => x.id === id); if (!p) return;
   const all = p.tasks.filter((t) => t.status !== "dropped");
@@ -74,7 +89,7 @@ function openProject(id, from) {
   const pct = all.length ? Math.round((done / all.length) * 100) : 0;
   const C = 2 * Math.PI * 24;
   const mine = TASKS.filter((t) => t.project.id === p.id && t.status !== "dropped").sort(sortTasks);
-  const act = mine.filter((t) => isActive(t)), fin = mine.filter((t) => t.status === "done");
+  const act = mine.filter((t) => isActive(t)).sort(sortByRank), fin = mine.filter((t) => t.status === "done");
   const cnt = (st) => p.tasks.filter((t) => t.status === st).length;
   openDrawer(`
     <div class="pmodal" style="--pc:${p.color}">
@@ -87,7 +102,7 @@ function openProject(id, from) {
       ${repoBlock(p, true)}
       ${(p.links || []).length ? `<div class="links" style="margin:10px 0">${p.links.map(linkChip).join("")}</div>` : ""}
       ${p.notes ? `<div class="d-sec"><h4>${tr("{0}メモ", { 0: I.note })}</h4><div class="d-resume">${md(String(p.notes))}</div></div>` : ""}
-      <div class="d-sec"><h4>${tr("{0}タスク（{1}件）", { 0: I.list, 1: act.length })}</h4><div class="pmodal-tasks">${act.map((t, j) => taskCard(t, j, { compact: true })).join("") || `<div class="empty">${tr("進行中・未着手のタスクなし")}</div>`}</div></div>
+      <div class="d-sec"><h4>${tr("{0}タスク（{1}件）", { 0: I.list, 1: act.length })}</h4>${priGroups(act) || `<div class="empty">${tr("進行中・未着手のタスクなし")}</div>`}</div>
       ${fin.length ? `<details class="d-sec"><summary class="sub" style="cursor:pointer">${tr("完了 {0}件", { 0: fin.length })}</summary><div class="pmodal-tasks" style="margin-top:10px">${fin.map((t, j) => taskCard(t, j, { compact: true })).join("")}</div></details>` : ""}
     </div>`, false, { center: true, from });
 }

@@ -15,7 +15,9 @@ async function loadAccount(force = false) {
 }
 
 // Getting started shows the same linking inline (start-account.js).
-const acctShown = () => route() === "settings" ? ["account", "usage"].includes(setTab()) : route() === "start" && !!document.querySelector("#view [data-start-account]");
+const acctShown = () => route() === "settings" ? ["account", "usage"].includes(setTab())
+  : route() === "start" ? !!document.querySelector("#view [data-start-account]")
+  : !!document.querySelector("#view [data-plan-shelf]");   // the plan shelf on My packs (pack-plan.js)
 
 async function accountPost(body, done) {
   if (ACCT.busy || ACCT.loading) return null;

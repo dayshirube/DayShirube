@@ -53,7 +53,7 @@ def _tool_request(method: str, params: dict, item: dict) -> tuple[str, dict]:
     actions = params.get("commandActions") or item.get("commandActions") or []
     command = params.get("command") or item.get("command") or ""
     return "Bash", {"command": command, "commands": [action["command"] for action in actions if action.get("command")],
-                    "cwd": params.get("cwd") or item.get("cwd")}
+                    "cwd": params.get("cwd") or item.get("cwd"), "description": params.get("reason")}
 
 
 def _openai_key_setup_item(item: dict) -> bool:

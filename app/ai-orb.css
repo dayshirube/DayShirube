@@ -1,0 +1,92 @@
+/* AI orb — the same glass sphere as the DayShirube Cloud phone app (AI_ORB in parts.js).
+ * Static by default; add .live to make it breathe and swirl. */
+.ai-orb {
+  --cycle: 13s; --pulse: 6s;
+  display: block; position: relative; isolation: isolate; flex: none;
+  width: var(--size, 26px); aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+}
+.ai-orb-glass, .ai-orb-flow, .ai-orb-glass::after, .ai-orb-flow::before, .ai-orb-flow::after, .ai-orb::before {
+  display: block; position: absolute; inset: 0; border-radius: 50%;
+}
+.ai-orb::before {
+  content: ""; inset: -45%; z-index: -1;
+  background: radial-gradient(ellipse at 32% 42%, #36caff50, transparent 49%),
+    radial-gradient(ellipse at 68% 65%, #a75aff45, transparent 46%);
+  filter: blur(6px);
+}
+.ai-orb-glass {
+  overflow: hidden; isolation: isolate;
+  background: radial-gradient(circle at 34% 28%, #e4fbff, #5086fb 40%, #6854dc 70%, #dec3ff);
+}
+.ai-orb-flow {
+  inset: -14%;
+  background: radial-gradient(ellipse 44% 46% at 78% 72%, #ffd9fc 4%, #e67eff 31%, transparent 79%),
+    radial-gradient(ellipse 48% 44% at 27% 72%, #71fffd 5%, #2bb9ff 40%, transparent 83%),
+    radial-gradient(ellipse 46% 48% at 34% 25%, #c8fcff, #4a9bff 52%, transparent 88%),
+    linear-gradient(145deg, #29b2ff, #393ddd 51%, #9439e8 72%, #ffbdf2);
+}
+.ai-orb-flow::before, .ai-orb-flow::after { content: ""; mix-blend-mode: screen; }
+.ai-orb-flow::before {
+  inset: 9% -8% 32% -10%;
+  border-radius: 42% 58% 68% 32% / 57% 54% 46% 43%;
+  background: radial-gradient(ellipse at 60% 101%, #ffffffce, transparent 42%),
+    linear-gradient(155deg, #86e3ff8c, transparent 52%, #aefbffc2);
+  box-shadow: inset 0 -2px 3px #ffffff78, 0 4px 10px #65ecff70;
+  transform: rotate(-32deg);
+}
+.ai-orb-flow::after {
+  inset: 30% 10% -7% 2%;
+  border-radius: 58% 42% 55% 45% / 35% 65% 35% 65%;
+  background: radial-gradient(ellipse at 74% 7%, #fff7fdce, transparent 39%),
+    linear-gradient(120deg, #89bcff99, transparent 45%, #ffbcea9e);
+  box-shadow: inset 0 1px 2px #fff9, 0 -3px 9px #d2aeff5c;
+  transform: rotate(30deg);
+}
+.ai-orb-glass::after {
+  content: "";
+  background: radial-gradient(ellipse 40% 22% at 36% 12%, #fffffff0, transparent 88%),
+    radial-gradient(circle at 50% 48%, transparent 54%, #e8fbff54 68%, white 76%),
+    radial-gradient(ellipse 22% 9% at 64% 91%, #ffefffa8, transparent);
+  box-shadow: inset 0 0 0 1px #ffffff68, inset 0 -3px 5px #4950da29;
+}
+
+/* Where it appears in the chat */
+.ai-orb-flash { position: fixed; z-index: 50; }   /* chatOrbFlash: one glow when a reply arrives */
+.chat-log .chat-msg.ai.live > .chat-md { transition: padding-left .3s var(--ease, ease-out); }
+.chat-log.orb-handoff .chat-msg.ai.live > .chat-md { padding-left: 36px; transition: none; }   /* keep the first words clear of the glowing orb */
+.chat-empty .ai-orb { --size: 64px; margin: 0 auto 14px; }
+.chat-typing .ai-orb { --size: 24px; --cycle: 4.5s; --pulse: 2.3s; }   /* waiting for a reply: faster */
+
+/* Waiting for permission: chat list rows, folder counts and approval cards */
+.chat-approval-mark .ai-orb { --size: 14px; }
+.chat-run .chat-approval-mark .ai-orb { --size: 12px; }
+.chat-approval-mark .ai-orb::before { inset: -30%; filter: blur(3px); }
+.chat-approve-head > .ai-orb { --size: 26px; margin: 2px; }
+.m-approve-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }   /* phone (m.html) */
+.m-approve-head .ai-orb { --size: 22px; }
+.m-notice header .ai-orb { --size: 26px; margin-right: 10px; }
+.m-notice header b { margin-right: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-orb.live { animation: ai-orb-arrive .6s var(--ease, ease-out); }
+  .ai-orb.live .ai-orb-glass { animation: ai-orb-breathe var(--pulse) ease-in-out infinite; }
+  .ai-orb.live .ai-orb-flow { animation: ai-orb-orbit var(--cycle) linear infinite; }
+  .ai-orb.live .ai-orb-flow::before { animation: ai-orb-wave var(--pulse) ease-in-out infinite; }
+  .ai-orb.live .ai-orb-flow::after { animation: ai-orb-tide calc(var(--pulse) * 1.32) ease-in-out infinite; }
+  .ai-orb.live::before { animation: ai-orb-glow var(--pulse) ease-in-out infinite; }
+}
+@keyframes ai-orb-arrive { from { opacity: 0; transform: scale(.82) translateY(5px); } }
+@keyframes ai-orb-orbit { to { transform: rotate(1turn); } }
+@keyframes ai-orb-breathe { 50% { transform: scale(1.055); } }
+@keyframes ai-orb-wave {
+  0%, 100% { transform: rotate(-32deg); }
+  50% { transform: translate(6%, 13%) rotate(24deg) scale(.87, 1.15); }
+}
+@keyframes ai-orb-tide {
+  0%, 100% { transform: rotate(30deg); }
+  50% { transform: translate(-4%, -15%) rotate(-48deg) scale(1.16, .84); }
+}
+@keyframes ai-orb-glow {
+  0%, 100% { opacity: .62; transform: scale(.96); }
+  50% { opacity: 1; transform: scale(1.15) rotate(36deg); }
+}

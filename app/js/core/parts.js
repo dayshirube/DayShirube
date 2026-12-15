@@ -59,8 +59,11 @@ function taskCard(t, i = 0, opts = {}) {
   const draggable = weekDrag ? ' draggable="true"' : "";
   const stale = isStale(t) ? `<span title="${tr("{0}営業日以上 触っていない", { 0: staleDays() })}">${I.zz}${tr("放置気味")}</span>` : "";
   if (opts.compact) {
-    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
-      <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${dueBadge(t)}</div>
+    // rank: mark priority and status (used where all cards share one category color)
+    const rank = opts.rank && isActive(t);
+    const marks = rank ? `${t.priority === "high" ? `<span class="badge pri-high">${tr("優先度 高")}</span>` : ""}${t.status !== "todo" ? statusBadge(t) : ""}` : "";
+    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}${rank ? ` ranked pri-${PRI[t.priority] ? t.priority : "mid"}` : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
+      <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${marks}${dueBadge(t)}</div>
       <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div></article>`;
   }
   return `<article class="task reveal ${t.status === "done" ? "done" : ""} ${opts.board ? "b-card" : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">

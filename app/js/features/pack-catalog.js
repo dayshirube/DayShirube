@@ -8,7 +8,10 @@ const PACK_CAT = { loaded: false, pending: null, data: null, error: "", sourcesO
 function packCatalogLoad(refresh = true) {
   if (!SERVED || PACK_CAT.pending) return PACK_CAT.pending;
   PACK_CAT.pending = api("/api/pack-catalog" + (refresh ? "" : "?cached=1"))
-    .then((data) => { PACK_CAT.data = data; PACK_CAT.error = ""; })
+    .then((data) => {
+      PACK_CAT.data = data; PACK_CAT.error = "";
+      if (data?.revoke?.changed) location.reload();   // a withdrawn pack was stopped: load the new state (tools/pack_revoke.py)
+    })
     .catch((error) => { PACK_CAT.error = error.message; })
     .finally(() => {
       PACK_CAT.pending = null;
@@ -36,6 +39,7 @@ function packCatalogSection() {
     let actions = `<button type="button" class="pk-action primary" data-pkcat-add="${esc(item.id)}">${tr("追加")}</button>`;
     if (item.update) actions = `<button type="button" class="pk-action primary" data-pkcat-update="${esc(item.id)}">${tr("更新（{0} → {1}）", { 0: esc(item.installed_version || "?"), 1: esc(item.version) })}</button>`;
     else if (item.installed) actions = `<a class="pk-action" href="${PACK_MANAGE_URL}">${tr("追加済み")}${I.right}</a>`;
+    else if (item.revoked) actions = `<span class="pk-status is-conflict" title="${esc(item.revoked.note || "")}">${tr("置き場が取り下げ")}</span>`;
     else if (item.id_in_use) actions = `<span class="pk-status is-conflict" title="${esc(tr("手元に同じ ID のパックがあるため、追加できません"))}">${tr("手元に同じ ID あり")}</span>`;
     return packCard({
       item, icon: item.id, controls: actions,

@@ -366,10 +366,7 @@ function startForm(page) {
       <fieldset><legend>${tr("昼休み")} <label class="start-no-lunch"><input type="checkbox" name="no_lunch" ${v.no_lunch ? "checked" : ""}> ${tr("休憩の時間は未定")}</label></legend>
         <div class="set-work-hours" data-lunch ${v.no_lunch ? "hidden" : ""}>${settingsProfileTime("lunch_start", v.lunch_start || "12:00")}<span aria-hidden="true">〜</span>${settingsProfileTime("lunch_end", v.lunch_end || "13:00")}</div></fieldset></div>
       ${startDay(v)}
-      <label class="ds-field">${tr("集中したい時間帯")}
-        <select name="focus_time">${[...new Set(["", "午前", "午後", v.focus_time ?? D.profile?.preferences?.focus_time ?? ""])].map((k) =>
-          `<option value="${esc(k)}" ${k === (v.focus_time ?? D.profile?.preferences?.focus_time) ? "selected" : ""}>${esc(tr(k || "決めていない"))}</option>`).join("")}</select>
-        <small>${tr("時間割の下書きで、優先度の高い仕事をこの時間に寄せます。")}</small></label>
+      ${startFocus(v)}
       <details ${v.officeOpen ? "open" : ""}><summary>${tr("出社日")}</summary>
         <div class="set-days">${SET_WD.map(([k, n], i) => `<label><input type="checkbox" name="office_days" value="${k}" ${(v.office_days || D.profile?.office_days || []).includes(k) ? "checked" : ""}>${uiLanguage === "ja" ? n : uiWeekday(new Date(2024, 0, i + 1))}</label>`).join("")}</div></details>
       <details data-start-meetings ${START.meetingOpen || v.meetings?.length ? "open" : ""}>
@@ -387,6 +384,15 @@ function startForm(page) {
       <button class="btn" type="submit">${tr("メンバーを足す")}</button>`;
   }
   return `<form id="start-main-form" class="start-form set-form" data-start-form="${kind}">${fields}</form>`;
+}
+// Focus time as a segmented control; a value typed in Settings stays as its own option.
+function startFocus(v) {
+  const cur = v.focus_time ?? D.profile?.preferences?.focus_time ?? "";
+  const label = tr("集中したい時間帯");
+  return `<div class="start-look-row start-focus"><span><b>${label}</b><small>${tr("優先度の高い仕事をこの時間に寄せます。")}</small></span>
+    <input type="hidden" name="focus_time" value="${esc(cur)}">
+    <div class="seg" role="group" aria-label="${esc(label)}">${[...new Set(["", "午前", "午後", cur])].map((k) =>
+      `<button type="button" data-start-focus="${esc(k)}" class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}">${esc(tr(k || "決めていない"))}</button>`).join("")}</div></div>`;
 }
 function startReadForm(form) {
   if (form.dataset.startForm === "projects") return startReadProjects(form);
@@ -648,6 +654,16 @@ document.addEventListener("click", (e) => {
   if (el.closest("[data-start-hide]")) { localStorage.setItem("focus-start-hide", "1"); render(false); return; }
   const form = el.closest("[data-start-form]");
   if (!form || START.saving) return;
+  const focus = el.closest("[data-start-focus]");
+  if (focus) {
+    const box = focus.closest(".start-focus");
+    box.querySelector("[name=focus_time]").value = focus.dataset.startFocus;
+    box.querySelectorAll("[data-start-focus]").forEach((b) => {
+      b.classList.toggle("on", b === focus);
+      b.setAttribute("aria-pressed", b === focus);
+    });
+    startRemember(form);
+  }
   const option = el.closest("[data-start-freq]");
   if (option) {
     const row = option.closest(".start-meet");

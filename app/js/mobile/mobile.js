@@ -44,7 +44,7 @@ if (location.hash === "#paired") {
   history.replaceState(null, "", location.pathname + location.search);
 }
 const M = {
-  tab: localStorage.getItem("m-tab") || "today",
+  tab: location.hash === "#m-settings-push" ? "settings" : localStorage.getItem("m-tab") || "today",
   filter: "open", memos: mcache.get("memos"), memosAt: 0, memoText: localStorage.getItem("m-memo-draft") || "", memoTitle: localStorage.getItem("m-memo-title-draft") || "", memoList: false, memoCtx: null, saving: false,
   taskSheet: null, memoSheet: null, sheet: false, todayMore: false,
   chat: (() => { try { return JSON.parse(localStorage.getItem("m-chat")) || {}; } catch { return {}; } })(),

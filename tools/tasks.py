@@ -458,6 +458,18 @@ def main(argv):
                 return 1
             packs.set_enabled(ROOT, argv[3], sub == "on", confirm="--yes" in argv)
             build_app()   # 画面のデータ（data.js）に反映
+        elif sub == "revoked":   # withdrawn packs: fetch the catalogs and stop what they withdrew (tools/pack_revoke.py)
+            import pack_revoke
+            res = pack_revoke.check(ROOT)
+            for pid in res["stopped"]:
+                print(f"止めました: {pid}（置き場が取り下げたパック）")
+            for pid in res["warned"]:
+                print(f"知らせ: {pid}（置き場が問題を知らせています。pack show {pid} で確かめてください）")
+            for pid, rec in (packs._state(ROOT).get("revoked") or {}).items():
+                print(f"  {pid}: {rec.get('action')} · {rec.get('reason')} · {rec.get('note')} · {rec.get('date')}")
+            if not (packs._state(ROOT).get("revoked") or {}):
+                print("取り下げられたパックはありません")
+            build_app()
         elif sub in ("catalog", "updates", "update"):   # 置き場の一覧・更新（tools/pack_catalog.py）
             import pack_catalog
             rc = pack_catalog.cli(argv[2:], ROOT)
@@ -528,6 +540,11 @@ def main(argv):
             import pack_lint   # 止めない助言（px の文字の大きさなど。tools/pack_lint.py）
             for x in pack_lint.px_font_warnings(Path(p["dir"])) + pack_lint.history_warnings(p):
                 print(f"  助言: {x}")
+            if not p.get("official"):   # the app stops such a frame, and the catalog refuses it
+                for x in pack_lint.frame_escape_problems(Path(p["dir"])):
+                    print(f"  エラー: {x}")
+                for x in pack_lint.ai_findings(Path(p["dir"]), p.get("network") or []):
+                    print(f"  {'エラー' if x['level'] == 'error' else '警告'}: AI への指示 {x['file']}:{x['line']}（{x['what']}）{x['text']}")
             if p.get("kind") == "skin" and (Path(p["dir"]) / "theme.yaml").is_file():   # 着せ替え: 形と見やすさの点検の一覧（tools/theme.py）
                 import theme
                 _, errors, warnings = theme.load_dir(Path(p["dir"]))

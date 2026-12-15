@@ -24,12 +24,16 @@ const launchChromium = require('./browser-launch.cjs');
       localStorage.setItem('focus-chat-unread', JSON.stringify(['session-32']));
     });
     const agents = [{ id: 'claude', label: 'Claude Code', ok: true, models: [['', '既定']], modes: [['safe', '編集だけ']] }];
+    let runningJobs = [
+      { job: 'running-child', session: 'session-35', agent: 'claude' },
+      { job: 'waiting-job', session: 'session-29', agent: 'claude' },
+    ];
     await page.route(url => url.pathname === '/api/chat', route => {
       const q = new URL(route.request().url()).searchParams;
       if (q.has('job')) return route.fulfill({ json: { events: [], next: 0, done: false } });
       if (q.has('session')) return route.fulfill({ json: { history: [{ role: 'assistant', text: `履歴 ${q.get('session')}` }] } });
       if (q.has('bot_requests')) return route.fulfill({ json: { sessions: {} } });
-      return route.fulfill({ json: { sessions, running: [{ job: 'running-child', session: 'session-35', agent: 'claude' }], agents, cli: true } });
+      return route.fulfill({ json: { sessions, running: runningJobs, agents, cli: true } });
     });
     await page.route(url => url.pathname === '/api/chat/stream', route => route.fulfill({
       contentType: 'text/event-stream', body: 'data: {"events":[],"next":0,"done":false}\n\n',
@@ -38,8 +42,10 @@ const launchChromium = require('./browser-launch.cjs');
     const group = page.locator(`[data-grp="${cwd}"]`);
     const other = page.locator('[data-grp="/example/Other"]');
     const ids = locator => locator.locator('[data-chat-open]').evaluateAll(rows => rows.map(row => row.dataset.chatOpen));
-    const priority = ['session-31', 'session-32', 'session-33', 'session-34', 'session-35'];
+    const priority = ['session-29', 'session-31', 'session-32', 'session-33', 'session-34', 'session-35'];
     const top = n => Array.from({ length: n }, (_, i) => `session-${i + 1}`);
+    const waiting = group.locator('[data-chat-open="session-29"]');
+    await waiting.locator('.chat-spin').waitFor();
     await group.locator('[data-chat-open="session-35"].running').waitFor();
     assert.deepEqual(await ids(group), [...top(4), ...priority]);
     assert.equal((await ids(other)).length, 4);
@@ -53,16 +59,23 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await close.getAttribute('aria-expanded'), 'true');
     assert.deepEqual(await ids(group), [...top(10), ...priority]);
     assert.equal((await ids(other)).length, 4, '展開するのは選んだフォルダだけ');
-    assert.equal(await close.evaluate(el => el === document.activeElement), true);
+    await close.and(page.locator(':focus')).waitFor();
     await close.press('Enter');
     assert.deepEqual(await ids(group), [...top(4), ...priority]);
+
+    await page.evaluate(() => {
+      chatApply(CH.runs['waiting-job'], {
+        events: [{ k: 'approve', id: 'request', name: 'Bash', text: 'Run a local check' }],
+      });
+    });
+    await waiting.getByText('許可待ち', { exact: false }).waitFor();
 
     const heading = group.locator('.chat-grp-toggle');
     const running = group.locator('[data-chat-running-only]');
     await heading.click();
     assert.deepEqual(await ids(group), []);
     await running.click();
-    assert.deepEqual(await ids(group), ['session-35']);
+    assert.deepEqual(await ids(group), ['session-29', 'session-32', 'session-35']);
     assert.equal(await running.getAttribute('aria-pressed'), 'true');
     assert.equal(await more.count(), 0);
     assert.equal((await ids(other)).length, 4);
@@ -83,14 +96,44 @@ const launchChromium = require('./browser-launch.cjs');
     await more.waitFor();
     assert.ok(await older.isVisible(), '検索を終えても、開いている古い会話を左の一覧に残す');
     await running.click();
+    runningJobs = runningJobs.filter(job => job.job !== 'running-child');
     await page.evaluate(() => {
       const run = CH.runs['running-child'];
       chatApply(run, { done: true, events: [{ k: 'done', ok: true }] });
     });
-    await running.and(group.getByRole('button', { name: '応答中の会話 0件' })).waitFor();
-    assert.deepEqual(await ids(group), []);
+    const completed = group.locator('[data-chat-open="session-35"]');
+    await completed.getByText('新着', { exact: true }).waitFor();
+    assert.equal(await running.getByText('新着 2', { exact: true }).count(), 1);
+    assert.deepEqual(await ids(group), ['session-29', 'session-32', 'session-35']);
     await running.click();
-    assert.ok(await older.isVisible());
+    assert.equal(await running.getAttribute('aria-pressed'), 'false');
+    await running.click();
+    assert.deepEqual(await ids(group), ['session-29', 'session-32', 'session-35']);
+    await completed.click();
+    await page.locator('.chat-log').getByText('履歴 session-35').waitFor();
+    assert.deepEqual(await ids(group), ['session-29', 'session-32', 'session-35'], 'the opened conversation stays until another one is opened');
+    assert.equal(await completed.getByText('新着', { exact: true }).count(), 0);
+    await group.locator('[data-chat-open="session-32"]').click();
+    await page.locator('.chat-log').getByText('履歴 session-32').waitFor();
+    assert.deepEqual(await ids(group), ['session-29', 'session-32']);
+    assert.equal(await running.innerText(), '1');
+    assert.equal(await running.locator('.chat-spin').count(), 0);
+    assert.equal(await running.locator('.chat-approval-mark').count(), 1);
+    assert.match(await running.getAttribute('aria-label'), /許可待ち 1件/);
+    await running.click();
+    await running.click();
+    assert.deepEqual(await ids(group), ['session-29', 'session-32']);
+    await page.evaluate(() => {
+      chatApply(CH.runs['waiting-job'], {
+        events: [{ k: 'approved', id: 'request', allow: true }],
+      });
+    });
+    await waiting.locator('.chat-spin').waitFor();
+    assert.equal(await running.locator('.chat-approval-mark').count(), 0);
+    assert.equal(await running.locator('.chat-spin').count(), 1);
+    assert.deepEqual(await ids(group), ['session-29', 'session-32']);
+    await running.click();
+    assert.ok(await group.locator('[data-chat-open="session-32"]').isVisible());
     assert.deepEqual(errors, []);
     console.log('ok chat-list');
   } finally {

@@ -1,0 +1,1 @@
+- Chat list: a new or running conversation opened from the status filter now stays in the filtered list until another conversation is opened.

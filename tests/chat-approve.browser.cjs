@@ -23,7 +23,7 @@ const launchChromium = require('./browser-launch.cjs');
     let expired = false;
     let finished = false;
     const summary = 'パックの設定とアイコンを点検します。';
-    const ask = { k: 'approve', id: 'r1', name: 'Bash', text: 'tasks.py pack … （/workspace/example）', summary, can_remember: true, has_command: true };
+    const ask = { k: 'approve', id: 'r1', name: 'Bash', text: 'tasks.py pack … （/workspace/example）', summary, can_remember: true, has_command: true, note: 'パックを公開する前に、壊れていないか確かめます' };
     const command = 'python3 tools/tasks.py pack check "' + 'long-path-'.repeat(18) + '<end>"';
     const readNotices = new Set();
     await page.route('**/api/notify-history', route => {
@@ -54,7 +54,7 @@ const launchChromium = require('./browser-launch.cjs');
       if (query.has('job')) {
         const since = +query.get('since');
         const edits = Array.from({ length: 9 }, (_, i) => ({ k: 'tool', name: 'Edit', path: `/workspace/note-${i + 1}.md` }));
-        const events = [{ k: 'init', session: sid, agent: 'codex' }, ...edits, ask, { ...ask, id: 'r2', text: 'other-tool …', summary: undefined, can_remember: false }];
+        const events = [{ k: 'init', session: sid, agent: 'codex' }, ...edits, ask, { ...ask, id: 'r2', text: 'other-tool …', summary: undefined, note: undefined, can_remember: false }, { k: 'tool', name: 'Bash', text: 'python3 -m unittest', say: 'テストを実行します' }];
         if (answered !== null) events.push({ k: 'approved', id: 'r1', allow: answered.allow, remembered: answered.remember });
         if (expired) events.push(
           { k: 'approved', id: 'r2', allow: false, expired: true },
@@ -94,7 +94,7 @@ const launchChromium = require('./browser-launch.cjs');
     const card = page.locator('.chat-approve.open[data-approve-id="r1"]');
     const row = page.locator(`[data-chat-open="${sid}"]`);
     const folder = page.locator('[data-chat-fold="/tmp"]');
-    const count = folder.getByText('許可待ち 1件', { exact: true });
+    const count = folder.getByRole('button', { name: /許可待ち 1件/ });
     await card.waitFor();
     const log = page.locator('.chat-log');
     assert.equal(await log.locator('.chat-files').evaluate(el => el.open), false);
@@ -111,7 +111,25 @@ const launchChromium = require('./browser-launch.cjs');
     await card.getByText(summary, { exact: true }).waitFor();
     const otherCard = page.locator('[data-approve-id="r2"]');
     await otherCard.getByText('other-tool …', { exact: true }).waitFor();
-    assert.equal(await otherCard.locator('.chat-approve-summary').count(), 0);
+    await otherCard.getByText('この操作の内容は、コマンドからは自動で判定できません。', { exact: true }).waitFor();
+    await card.getByText('AI の説明：' + ask.note, { exact: true }).waitFor();
+    // A shell row reads as a sentence; the command opens from it.
+    const groups = log.locator('.chat-tools');
+    const sayRow = log.locator('.cmd-say');
+    await sayRow.waitFor({ state: 'attached' });
+    assert.equal(await sayRow.locator('summary').textContent(), 'ターミナル テストを実行します');
+    assert.equal(await sayRow.locator('code').isVisible(), false);
+    assert.ok(await groups.count() >= 1);
+    assert.deepEqual(await card.getByRole('button').allTextContents(), ['コマンド全文', '拒否', '次回も許可', '許可']);
+    // Exercise a narrow split pane without shifting the live chat's scroll position.
+    assert.ok(await card.evaluate(el => {
+      const copy = el.cloneNode(true);
+      copy.style.cssText = 'position:fixed;visibility:hidden;width:280px;--fs:1.22';
+      document.body.append(copy);
+      const fits = [copy, ...copy.querySelectorAll('button, code')].every(node => node.scrollWidth <= node.clientWidth);
+      copy.remove();
+      return fits;
+    }), 'Approval details and actions should fit in a narrow pane with large text');
     if (process.argv[5]) await card.screenshot({ path: process.argv[5] });
     assert.doesNotMatch(await row.textContent(), /Bash|python3/);
     await page.getByRole('button', { name: '別の会話', exact: false }).click();
@@ -155,9 +173,9 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.chat-approve-state', { hasText: '時間切れのため拒否しました' }).waitFor();
     await count.waitFor({ state: 'detached' });
     assert.ok(await log.evaluate(el => el.scrollTop) > 1000, '最後の許可待ちが解消したときも表示位置を保つ');
-    await folder.getByRole('button', { name: '応答中の会話 1件' }).waitFor();
+    await folder.getByRole('button', { name: /応答中 1件、許可待ち 0件/ }).waitFor();
     await folder.click();
-    await row.getByText(/Bash を実行中/).waitFor();
+    await row.getByText(/ターミナルで作業中/).waitFor();
     await row.locator('.chat-spin').waitFor();
     finished = true;
     await row.locator('.chat-spin').waitFor({ state: 'detached' });

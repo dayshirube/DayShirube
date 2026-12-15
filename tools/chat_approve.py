@@ -10,6 +10,7 @@ import secrets
 import threading
 import time
 
+import command_words
 from secrets_vault import find_raw
 
 SERVER_NAME = "dayshirube_approval"
@@ -151,6 +152,27 @@ def _shell_summary(name: str, inp: dict) -> str | None:
     return None
 
 
+def shell_words(name: str, inp: dict) -> dict:
+    """Plain-language fields for a shell operation: summary / effects / note (the AI's explanation)."""
+    if name not in ("Bash", "PowerShell"):
+        return {}
+    summary = _shell_summary(name, inp)
+    commands = inp.get("commands")
+    effects = command_words.effects(str(inp.get("command") or "") or "\n".join(commands or []))
+    if summary:
+        effects = [e for e in effects if e != command_words.RUN]
+    words = {"summary": summary, "effects": effects, "note": command_words.note(inp)}
+    return {key: value for key, value in words.items() if value}
+
+
+def tool_say(name: str, inp: dict) -> dict:
+    """{"say": sentence} for an activity row, when there is one better than the raw command."""
+    if name not in ("Bash", "PowerShell"):
+        return {}
+    say = command_words.note(inp) or _shell_summary(name, inp)
+    return {"say": say} if say else {}
+
+
 @dataclass
 class Pending:
     deadline: float
@@ -213,8 +235,7 @@ class Approvals:
                         return {"behavior": "allow", "updatedInput": inp}
             self.pending[rid] = request
             event = {"k": "approve", "id": rid, "name": _mask(name), "text": _preview(name, inp)}
-            if summary := _shell_summary(name, inp):
-                event["summary"] = summary
+            event.update(shell_words(name, inp))
             if request.command:
                 event["has_command"] = True
             if request.fingerprint is not None:

@@ -79,10 +79,17 @@ def _source(url: str, src: str) -> str:
     return src
 
 
+def serial(value) -> int:
+    """The official catalog's number (tools/catalog.py with_serial in the catalog repo); 0 when missing."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
 def listing(ws: Path, refresh: bool = True) -> dict:
     """置き場の一覧。入れたパックとの照らし合わせ（installed・update）付き。"""
     cache = ws / ".bridge" / "pack-catalog.json"
     out = {"catalogs": [], "packs": [], "developers": [], "cached": False}
+    import pack_revoke
+    revoked, read = [], []   # withdrawn packs of the catalogs read this time (docs/pack-safety.md ③)
     try:
         old = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
     except Exception:
@@ -120,18 +127,30 @@ def listing(ws: Path, refresh: bool = True) -> dict:
                         if sig:
                             d = cached
                             rec["notice"] = "公式の新しい一覧は署名の確認待ちです。前回確かめた一覧を出しています"
+                seen = serial(old.get("official_serial"))
+                if sig and serial(d.get("serial")) < seen:
+                    # A signed catalog older than one seen before (rollback to before a revocation): keep the newer one
+                    sig = None
+                    if cached is not None and serial(cached.get("serial")) >= seen:
+                        sig = next((s for s in known if catalog_signature.verify(cached, s)), None)
+                        if sig:
+                            d = cached
+                            rec["notice"] = "公式の一覧が前に確かめたものより古いので、前回の一覧を出しています"
                 if not sig:
-                    rec["notice"] = "公式の一覧は署名の確認待ちです。確かめられるまで追加・更新を止めています"
+                    rec["notice"] = rec.get("notice") or "公式の一覧は署名の確認待ちです。確かめられるまで追加・更新を止めています"
                     out["catalogs"].append(rec)
                     continue
                 rec["verified"] = True
                 out["official_signature"] = sig
+                out["official_serial"] = max(seen, serial(d.get("serial")))
         except Exception as ex:
             rec["error"] = str(ex)[:200]
             out["catalogs"].append(rec)
             continue
         rec["name"] = str(d.get("name") or url)
         out["catalogs"].append(rec)
+        revoked += pack_revoke.clean(d.get("revoked"), url, url == OFFICIAL)
+        read.append(url)
         out.setdefault("raw", {})[url] = d
         for raw in d.get("developers") or [] if isinstance(d.get("developers"), list) else []:
             dev = developer_profile.entry(raw)
@@ -153,8 +172,12 @@ def listing(ws: Path, refresh: bool = True) -> dict:
                                  "based_on": pack_lineage.clean_based_on(x.get("based_on"), packs.ID_RE),
                                  "sharing": pack_lineage.sharing(x, url == OFFICIAL and developer_profile.is_official(x)),
                                  "history": pack_lineage.clean_history(x.get("history"))})
+    pack_revoke.remember(ws, revoked, read)
     have = packs.packs_by_id(ws)
     for x in out["packs"]:
+        stop = pack_revoke.blocked_item(ws, x)
+        if stop:
+            x["revoked"] = {k: stop[k] for k in ("reason", "note", "date")}
         h = have.get(x["id"])
         x["installed"] = bool(h and (h["official"] or _matches_origin(h, x)))
         x["id_in_use"] = bool(h and not x["installed"])
@@ -163,8 +186,10 @@ def listing(ws: Path, refresh: bool = True) -> dict:
         x["update"] = bool(x["installed"] and not x["official"] and x["version"] and x["version"] != h["version"])
     if out.get("raw"):
         cache.parent.mkdir(parents=True, exist_ok=True)
-        pack_fork._write(cache, json.dumps({"raw": out["raw"], "official_signature": out.get("official_signature", "")}, ensure_ascii=False))
+        pack_fork._write(cache, json.dumps({"raw": out["raw"], "official_signature": out.get("official_signature", ""),
+                                            "official_serial": out.get("official_serial") or serial(old.get("official_serial"))}, ensure_ascii=False))
     out.pop("official_signature", None)
+    out.pop("official_serial", None)
     out.pop("raw", None)
     return out
 
@@ -279,6 +304,8 @@ def add_from_catalog(ws: Path, pack_id: str, catalog: str = "") -> dict:
     with packs.state_lock(ws):
         data = listing(ws)
         item = _entry(data, pack_id, catalog)
+        if item.get("revoked"):
+            raise PermissionError(f"{pack_id} は置き場が取り下げたパックです（{item['revoked']['note'] or item['revoked']['reason']}）")
         dest = packs.local_root(ws)
         dest.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".catalog-", dir=dest) as tmp:

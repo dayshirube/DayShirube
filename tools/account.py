@@ -176,6 +176,8 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
                 out.update(_ai_balance(me, url))
                 out.update(email=me.get("email") or None, billing=bool(me.get("billing")), test=bool(me.get("test")),
                            plan={k: me.get(k) for k in ("plan", "plan_name", "active", "status", "period_end", "cancel_at", "ai", "cloud")})
+                # Where the account was first used: "phone" (the phone-only AI or the app), "pc" or "web".
+                out["signup"] = me.get("signup") if me.get("signup") in ("phone", "pc", "web") else ""
             except PermissionError:
                 out["key_invalid"] = True
             except (OSError, ValueError, urllib.error.URLError) as exc:

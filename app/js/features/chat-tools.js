@@ -184,7 +184,8 @@ const chatTools = (() => {
       const tools = events.filter(m => ["tool", "toolerr", "approve"].includes(m.role));
       const phase = run ? (chatWaitingApproval(run) ? tr("許可待ち") : (CHAT_PHASE[run.phase] || CHAT_PHASE.think)(run)) : tr("応答終了");
       const html = `<div class="ct-row"><b>${esc(phase)}</b><small>${tr("操作履歴 {count}件", {count: tools.length})}</small></div>
-        ${run && ["tool", "bg"].includes(run.phase) && run.ptext ? `<div class="ct-line"><span class="chat-spin"></span><span>${esc(run.ptext.slice(0, 250))}</span></div>` : ""}
+        ${chatShellsHtml(run)}
+        ${run && (run.phase === "tool" || (run.phase === "bg" && !run.shells?.size)) && run.ptext ? `<div class="ct-line"><span class="chat-spin"></span><span>${esc(run.ptext.slice(0, 250))}</span></div>` : ""}
         ${steps.map(([, x, t]) => `<div class="ct-line">${x.trim() ? I.check : I.circle}${esc(t)}</div>`).join("")}
         ${tools.slice(-30).reverse().map(m => `<div class="ct-line"><b>${esc(m.name || m.role)}</b><span>${esc((m.text || "").slice(0, 250))}</span></div>`).join("")}`;
       if (panel.last !== html) body.innerHTML = panel.last = html;

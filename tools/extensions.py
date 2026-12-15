@@ -60,6 +60,10 @@ def list_extensions(workspace: Path) -> list[dict]:
                 "scripts": _files(m.get("scripts")), "styles": _files(m.get("styles")),
                 "api": (d / "api.py").exists(), "api_version": int(m.get("api_version") or API_VERSION),
             })
+            parents = m.get("extends")   # extends: <pack id> or a list — an add-on of that pack; runs only while it is on
+            parents = [parents] if isinstance(parents, str) else parents if isinstance(parents, list) else []
+            rec["extends"] = [str(x) for x in parents if ID_RE.match(str(x))]
+            rec["own_enabled"] = rec["enabled"]
             only = m.get("os")   # os: mac / [mac, wsl] … その種類の PC でだけ読み込む（2台で同期していて、片方でしか動かない拡張）
             if only:
                 import pcsync
@@ -77,7 +81,26 @@ def list_extensions(workspace: Path) -> list[dict]:
         except Exception as ex:
             rec["error"] = str(ex)
         out.append(rec)
+    _parents(workspace, out)
     return out
+
+
+def _parents(workspace: Path, items: list[dict]) -> None:
+    """Turn off add-ons whose pack is off or missing (extension.yaml keeps its own enabled, so they come back with it)."""
+    if not any(x.get("extends") for x in items):
+        return
+    try:
+        import packs
+        have = packs.packs_by_id(workspace)
+    except Exception:
+        return
+    for x in items:
+        names = [{"id": pid, "name": (have.get(pid) or {}).get("name") or pid} for pid in x.get("extends") or []]
+        x["extends"] = names
+        off = [n for n in names if not (have.get(n["id"]) or {}).get("enabled")]
+        if off:
+            x["parent_off"] = off
+            x["enabled"] = False
 
 
 def set_enabled(workspace: Path, ext_id: str, on: bool) -> None:
@@ -159,6 +182,7 @@ def scaffold(workspace: Path, ext_id: str, name: str = "") -> Path:
     (d / "extension.yaml").write_text(
         f"# Bridge の個人拡張（本体を更新しても消えない）。説明は本体の docs/extensions.md\n"
         f"id: {ext_id}\nname: {title}\nversion: 0.1.0\napi_version: {API_VERSION}\nenabled: true\n"
+        "# extends: my-pack   # an add-on of that pack: runs only while it is on\n"
         f"description: \"\"\nscripts: [main.js]\nstyles: [style.css]\n", encoding="utf-8")
     (d / "main.js").write_text(f"""// {title}: 画面を1つ足す例。使えるのは window.Bridge だけ（docs/extensions.md）
 (() => {{

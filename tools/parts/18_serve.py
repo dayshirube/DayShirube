@@ -50,6 +50,28 @@ def serve(port: int = 8765) -> None:
     from functools import partial
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     import mac_update
+    import pc_monitor
+
+    def notify_pc_load(event):
+        profile = load_profile()
+        _, notifier = _notifier(profile.get("preferences") or {})
+        if notifier:
+            english = profile.get("language") == "en"
+            reason = event["reason"]
+            body = {
+                "cpu": (f"CPU reached {event['peak_cpu']:.0f}%." if english else f"CPU が最大 {event['peak_cpu']:.0f}% になりました。"),
+                "memory": ("Memory pressure stayed elevated." if english else "メモリプレッシャーの上昇が続きました。"),
+                "both": ("CPU load and memory pressure stayed elevated." if english else "CPU の高負荷とメモリプレッシャーの上昇が続きました。"),
+            }[reason]
+            event_at = event["at"]
+            notifier.show("High load on your Mac" if english else "Mac の負荷が高くなっています", body,
+                          url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
+
+    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform == "darwin" else None
+
+    import phone_ai
+    phone_requests = phone_ai.PhoneAI(chat_agents, chat_start_request, chat_poll, chat_stop, _CHAT_LOCK,
+                                      chat_approve_answer, workspace=ROOT)
 
     class H(SimpleHTTPRequestHandler):
         def parse_request(self) -> bool:
@@ -473,8 +495,14 @@ def serve(port: int = 8765) -> None:
                 elif u.path == "/api/activity":   # その日の実績: AI と作業していた時間帯（今日タブの右の列。tools/activity.py）
                     self._json(200, {"blocks": day_activity_blocks(to_date((q.get("date") or [""])[0] or dt.date.today().isoformat()))})
                 elif u.path == "/api/pack-catalog":   # パックの置き場の一覧（tools/pack_catalog.py。?cached=1 で控えだけ）
-                    import pack_catalog
-                    self._json(200, pack_catalog.listing(ROOT, refresh=(q.get("cached") or [""])[0] != "1") | {"urls": pack_catalog.catalogs(ROOT)})
+                    import pack_catalog, pack_revoke
+                    listed = pack_catalog.listing(ROOT, refresh=(q.get("cached") or [""])[0] != "1")
+                    revoke = pack_revoke.apply(ROOT)   # withdrawn packs stop here too (docs/pack-safety.md ③)
+                    if revoke["changed"]:
+                        with _BACKUP_LOCK:
+                            build_app()
+                            backup("画面: 取り下げられたパックを反映")
+                    self._json(200, listed | {"urls": pack_catalog.catalogs(ROOT), "revoke": revoke})
                 elif pack_hook("get", u.path):   # 入っているパックの API（/api/learning など。packs/<id>/server.py）
                     self._json(200, pack_hook("get", u.path)(q))
                 elif u.path == "/api/notify-history":
@@ -876,10 +904,44 @@ def serve(port: int = 8765) -> None:
                 self._json(404, {"error": "not found"})
             return True
 
+        def _pc_monitor_api(self) -> bool:
+            from urllib.parse import parse_qs, urlparse
+            import sqlite3
+            u = urlparse(self.path)
+            if u.path != "/api/pc/monitor":
+                return False
+            if not self._term_ok():
+                self._json(403, {"error": "forbidden"})
+            elif monitor is None:
+                self._json(404, {"error": "Mac load monitoring is unavailable"})
+            else:
+                try:
+                    query = parse_qs(u.query)
+                    hours = int((query.get("hours") or ["1"])[0])
+                    if hours not in pc_monitor.HOURS:
+                        raise ValueError("Unsupported history range")
+                    event_at = float(query["event"][0]) if "event" in query else None
+                    if event_at is not None and not 0 < event_at < float("inf"):
+                        raise ValueError("Invalid event time")
+                    if self.command == "POST":
+                        size = int(self.headers.get("Content-Length") or 0)
+                        if not 0 < size <= 1024:
+                            raise ValueError("Invalid monitor settings")
+                        req = json.loads(self.rfile.read(size))
+                        if not isinstance(req, dict) or type(req.get("enabled")) is not bool:
+                            raise ValueError("Expected an enabled flag")
+                        monitor.set_enabled(req["enabled"])
+                    self._json(200, monitor.view(hours, event_at))
+                except ValueError as ex:
+                    self._json(400, {"error": str(ex)})
+                except (OSError, sqlite3.Error):
+                    self._json(500, {"error": "Could not access Mac load history"})
+            return True
+
         def do_GET(self):
             if self._chat_video() or self._rec_file():
                 return
-            if self._gen_or_ext() or self._ext_api("GET"):
+            if self._pc_monitor_api() or self._gen_or_ext() or self._ext_api("GET"):
                 return
             if self._doc_api():
                 return
@@ -889,6 +951,18 @@ def serve(port: int = 8765) -> None:
             # 他サイトからの書き込みを防ぐ: 独自ヘッダ必須（ブラウザはプリフライトになり、ここでは応答しない）
             if self.headers.get("X-Focus") != "1":
                 return self._json(403, {"error": "forbidden"})
+            if self.path == "/api/phone-ai":
+                if self.headers.get("X-Bridge-Remote") not in ("1", "limited"):
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < size <= 256000:
+                        raise ValueError("invalid size")
+                    device, data = json.loads(self.rfile.read(size))
+                    result = phone_requests.handle(device, data)
+                except (ValueError, TypeError, RecursionError):
+                    return self._json(400, {"error": "invalid_request"})
+                return self._json(200, result)
             if self.path == "/api/web-library":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -943,7 +1017,7 @@ def serve(port: int = 8765) -> None:
                 except (ValueError, TypeError, AttributeError):
                     return self._json(400, {"error": "日付が不正です"})
                 return self._json(200, {**r, "text": gcal_push_text(r)})
-            if self._ext_api("POST"):
+            if self._pc_monitor_api() or self._ext_api("POST"):
                 return
             if self.path == "/api/personal-schedule":
                 if not self._local_ok():
@@ -1005,7 +1079,8 @@ def serve(port: int = 8765) -> None:
                 except (OSError, ValueError, RuntimeError) as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/remote":  # スマホから開く: 入れる・切る・端末の登録のコード・無効化（tools/remote.py）
-                if not self._local_ok():
+                # Never from a phone: approving a registration must happen on this PC (tools/remote_approve.py).
+                if not self._local_ok() or self.headers.get("X-Bridge-Remote"):
                     return self._json(403, {"error": "forbidden"})
                 try:
                     import remote
@@ -1565,6 +1640,8 @@ def serve(port: int = 8765) -> None:
                     with _BACKUP_LOCK:
                         if write and "expected" in req and packs.store(ROOT, pid, **slot) != req["expected"]:
                             return self._json(409, {"error": "別の画面で更新されています。開き直してから保存してください"})
+                        if write and pid == "bookkeeping" and slot["group"] == "journal":
+                            slot.update(screen_expected=req.get("expected", ...), reviewed=req.get("reviewed") is True)
                         value = packs.store(ROOT, pid, req.get("value"), write=write, **slot)
                         if write:
                             backup(f"パック {req.get('id')} の保存")
@@ -1583,6 +1660,19 @@ def serve(port: int = 8765) -> None:
                             build_app()
                             backup("画面: パックの準備完了")
                         return self._json(200, {"packs": packs.list_packs(ROOT, with_welcome=True)})
+                    if req.get("action") == "flag":   # report a pack: the filled GitHub issue form (tools/pack_flag.py)
+                        import pack_flag
+                        item = pack_flag.info(ROOT, str(req.get("id") or ""))
+                        return self._json(200, {"item": item, "kinds": list(pack_flag.KINDS), "max": pack_flag.MAX_DETAILS})
+                    if req.get("action") == "revoke-keep":   # keep a pack whose catalog only warns (tools/pack_revoke.py)
+                        import pack_revoke
+                        with _BACKUP_LOCK:
+                            pack_revoke.keep(ROOT, str(req.get("id") or ""))
+                            build_app()
+                            backup("画面: 取り下げの知らせを確かめてパックを使い続ける")
+                        return self._json(200, {"packs": packs.list_packs(ROOT)})
+                    if req.get("action") == "ai-review":   # full AI instructions and the lines worth a look, before enabling (docs/pack-safety.md)
+                        return self._json(200, packs.ai_review(ROOT, str(req.get("id") or "")))
                     if req.get("action") in ("uninstall", "restore"):   # マイパックから除く／アンインストールした自作のパックを戻す
                         pid = str(req.get("id") or "")
                         with _BACKUP_LOCK:
@@ -2013,10 +2103,15 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=gcal_push_loop, daemon=True).start()   # 時間割を Google カレンダーへ（preferences.gcal_push のときだけ）
         threading.Thread(target=plan_draft_loop, args=(plan_draft_saved,), daemon=True).start()   # 計画の自動下書き（棚卸の無い夜・計画の無い朝。parts/31_plan_draft.py）
         threading.Thread(target=plan_notify_loop, daemon=True).start()   # 計画の通知（OS の通知。preferences.notify_os のときだけ鳴る）
+        if monitor is not None:
+            threading.Thread(target=monitor.run, name="pc-monitor", daemon=True).start()
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()
         threading.Thread(target=security_watch.loop, args=(ROOT, _BACKUP_LOCK, backup), daemon=True).start()
+        import pack_revoke   # withdrawn packs: once after start, then daily, only with packs from outside the app
+        threading.Thread(target=pack_revoke.loop, args=(ROOT, _BACKUP_LOCK,
+                         lambda res: (build_app(), backup("パックの取り下げを反映"))), daemon=True).start()
         threading.Thread(target=slack_listen, daemon=True).start()   # Slack の bot（つないだときだけ。tools/slack_link.py）
         refresh_outputs()
         backup("自動バックアップ: serve 起動時")

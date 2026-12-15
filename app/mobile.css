@@ -298,11 +298,30 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-approve.open { background: var(--accent-soft); border-color: var(--accent); }
 .m-approve small { color: var(--ink-3); }
 .m-approve p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.m-approve .chat-approve-summary { margin-top: 4px; }
+.m-approve .chat-approve-note, .m-notice .chat-approve-note { color: var(--ink-3); font-size: .92em; overflow-wrap: anywhere; }
+.m-approve .chat-approve-text { display: block; margin-top: 4px; font: calc(11.5px * var(--fs, 1)) var(--mono, ui-monospace, monospace); color: var(--ink-3); overflow-wrap: anywhere; }
+.cmd-say > summary { cursor: pointer; list-style: none; }
+.cmd-say > summary::-webkit-details-marker { display: none; }
+.cmd-say > code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1)) var(--mono, ui-monospace, monospace); }
 .m-approve-btns { display: flex; gap: 8px; margin-top: 8px; }
 .m-approve-btns button { flex: 1; padding: 10px; border-radius: 12px; font-size: calc(15px * var(--fs, 1)); font-weight: 600; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .m-approve-btns button:first-child { background: var(--accent); color: #fff; border-color: var(--accent); }
 .m-approve-btns button:disabled { opacity: .5; }
 .m-approve-state { display: block; margin-top: 6px; }
+.m-notice { width: min(92vw, 400px); max-height: 85dvh; padding: 16px 20px 22px; border: 0; border-radius: 24px;
+  color: var(--ink); background: var(--surface); box-shadow: var(--shadow-lg); overflow-wrap: anywhere; }
+.m-notice::backdrop { background: rgba(10, 12, 18, .38); backdrop-filter: blur(5px); }
+.m-notice header { display: flex; justify-content: space-between; align-items: center; font-size: 17px; }
+.m-notice header button { font-size: 14px; color: var(--accent); min-height: 44px; min-width: 44px; }
+.m-notice p { margin: 10px 0; line-height: 1.6; }
+.m-notice pre { white-space: pre-wrap; overflow: auto; max-height: 24dvh; padding: 12px; border-radius: 12px;
+  background: var(--surface-2); font-size: 14px; }
+.m-notice-result { overflow: auto; max-height: 52dvh; overscroll-behavior: contain; white-space: pre-wrap;
+  overflow-wrap: anywhere; unicode-bidi: plaintext; line-height: 1.7; border-top: 1px solid var(--line); padding-top: 12px; }
+.m-notice small { color: var(--ink-2); }
+.m-notice .m-approve-btns { margin-top: 18px; flex-direction: row-reverse; }
+.m-notice .m-approve-btns button { min-height: 46px; }
 .m-msg.err { align-self: flex-start; font-size: calc(13px * var(--fs, 1)); color: var(--critical); background: var(--critical-soft); }
 .m-chat-empty { padding: 40px 12px 8px; text-align: center; color: var(--ink-3); }
 .m-chat-empty b { display: block; color: var(--ink); font-size: calc(17px * var(--fs, 1)); margin-bottom: 4px; }

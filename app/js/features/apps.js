@@ -3,7 +3,7 @@
  * 一覧はサーバーの tools/installed_apps.py が OS に合わせて作る（/api/apps）。 */
 "use strict";
 
-const APPS = { data: null, loading: false, busy: false, mode: localStorage.getItem("focus-apps-mode") || "updated" };
+const APPS = { data: null, loading: false, busy: false, mode: localStorage.getItem("focus-apps-mode") || "all" };
 async function loadApps() {
   if (!SERVED || APPS.loading || APPS.data) return;
   APPS.loading = true;
@@ -25,8 +25,7 @@ function viewApps() {
   if (SERVED) loadApps();
   const d = APPS.data;
   const mac = d?.platform === "macos";
-  const head = `<div class="page-head reveal"><div><div class="eyebrow">PC › APPS</div><h1>${tr("アプリ")}</h1><div class="sub">${tr("この PC に入っているアプリと版。取り直すたびに前回と比べ、更新・新しく入ったもの・消えたものを出します。一覧はこの PC の中に保存します。")}</div></div>
-    <div class="head-tools">${subSeg("apps")}<div class="memo-actions"><button class="btn primary" data-apps-refresh ${APPS.loading || APPS.busy ? "disabled" : ""} title="${tr("アプリの一覧を読み直す（数秒）")}">${I.refresh}${APPS.loading || APPS.busy ? tr("取得中…") : tr("取り直す")}</button></div></div></div>`;
+  const head = pcPageHead("apps", `<button class="btn" data-apps-refresh ${!SERVED || APPS.loading || APPS.busy ? "disabled" : ""} title="${tr("アプリの一覧を読み直す（数秒）")}">${I.refresh}${APPS.loading || APPS.busy ? tr("取得中…") : tr("取り直す")}</button>`);
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (!d) return head + `<div class="sub" style="padding:20px">${tr("読み込み中…")}</div>`;
   if (d.error) return head + `<div class="readonly-note reveal">${I.alert}<span>${esc(d.error)}</span></div>`;

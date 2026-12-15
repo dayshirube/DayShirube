@@ -65,11 +65,13 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/chat-markdown.css", "/js/core/chat-markdown.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/js/mobile/mobile.js", "/js/mobile/chat.js", "/js/mobile/chat-attach.js", "/js/mobile/chat-approve.js",
+                       "/js/mobile/approval-notice.js",
                        "/js/mobile/day.js", "/js/mobile/task.js", "/js/mobile/memo.js", "/js/mobile/doc.js", "/js/mobile/cache.js", "/js/mobile/nav.js", "/js/mobile/pack.js", "/js/mobile/settings.js",
                        "/js/mobile/chat-media.js", "/js/mobile/update.js", "/js/mobile/share-inbox.js", "/vendor/marked.umd.js", "/vendor/purify.min.js",
                        "/md-table.css", "/js/features/md-table.js", "/md-blocks.css", "/js/features/md-blocks.js", "/memo-refs.css", "/memo-history.css", "/js/features/memo-host.js", "/js/features/memo-refs.js", "/js/features/memo-history.js", "/vendor/toastui-editor-all.min.js", "/vendor/toastui-editor.min.css",   # メモの見たままのエディタと表
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
                        "/motion.css", "/js/core/motion.js",   # shared motion (accordion, chat entrance)
+                       "/ai-orb.css", "/js/core/ai-orb.js",   # AI orb on approval cards
                        "/vendor/mermaid.min.js", "/data.js", "/api/data", "/api/memos", "/api/memo", "/api/chat", "/api/docs", "/api/docs/search", "/api/health",
                        "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
                        "/js/mobile/overdue.js", "/api/overdue",   # 期限超過の振り分け（案を読むだけ。反映は _post_ok の /api/task triage）
@@ -160,11 +162,19 @@ def pair(ws: Path, code: str, name: str) -> str:
                 raise ValueError("コードを何度も間違えたので、無効にしました。PC で出し直してください")
             _save(f, p)
             raise ValueError("コードが違います")
-        token = secrets.token_urlsafe(32)
-        devs = _load(_dir(ws) / "devices.json", [])
-        devs.append({"id": device_id or secrets.token_hex(4), "name": (name or "スマホ").strip()[:40], "hash": _h(token),
-                     "created": dt.datetime.now().isoformat(timespec="seconds"), "last_seen": None})
-        _save(_dir(ws) / "devices.json", devs)
+        token = _add_device_locked(ws, name, device_id)
+        import remote_approve   # registered by code: the approval window opened with it is no longer needed
+        remote_approve.close_locked(ws, device_id or "")
+    return token
+
+
+def _add_device_locked(ws: Path, name: str, device_id: str | None = None, how: str = "code") -> str:
+    """Register a device and return its key (the caller holds _LOCK). how: "code" or "approval"."""
+    token = secrets.token_urlsafe(32)
+    devs = _load(_dir(ws) / "devices.json", [])
+    devs.append({"id": device_id or secrets.token_hex(4), "name": (name or "スマホ").strip()[:40], "hash": _h(token),
+                 "created": dt.datetime.now().isoformat(timespec="seconds"), "last_seen": None, "how": how})
+    _save(_dir(ws) / "devices.json", devs)
     return token
 
 
@@ -385,14 +395,8 @@ def device_cookie(token: str, secure: bool | str) -> str:
     return f"{COOKIE}={token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax{sec}"
 
 
-PAIR_HTML = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title><style>
-body{font:16px/1.6 system-ui,-apple-system,"Hiragino Sans",sans-serif;margin:0;padding:32px 20px;background:#f4f4f1;color:#0b0b0b}
-@media(prefers-color-scheme:dark){body{background:#0d0d0d;color:#f0efec}input{background:#1a1a19;color:inherit}}
-main{max-width:360px;margin:0 auto}h1{font-size:20px}p{color:#777;font-size:14px}
-input{width:100%;box-sizing:border-box;font-size:20px;padding:10px 12px;border:1px solid #ccc;border-radius:10px;margin:6px 0 14px}
-#code{letter-spacing:.3em;font-variant-numeric:tabular-nums}button{width:100%;font-size:16px;font-weight:600;padding:12px;border:0;border-radius:10px;background:#2a78d6;color:#fff}
-.err{color:#d03b3b}</style></head><body><main><h1>{title}</h1>
+# Setup pages share the phone app's look (setup_look.py). {head} is filled in by pair_page / paired_page.
+PAIR_HTML = """{head}<h1>{title}</h1>
 <p>{instructions}</p>{message}
 <form method="post" action="pair"><label>{code_label}<input id="code" name="code" value="{code}" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="16" required autofocus></label>
 <label>{device_name}<input name="name" maxlength="40" placeholder="{example}"></label><button>{register}</button></form></main></body></html>"""
@@ -417,18 +421,7 @@ PAIR_TEXT = {
 }
 # Shown once right after a phone is registered, then moves on to the phone screen (m.html) by itself.
 # No script: a meta refresh moves on, so it also works where scripts are restricted.
-PAIRED_HTML = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="2;url=m.html#paired"><title>{title}</title><style>
-body{font:16px/1.6 system-ui,-apple-system,"Hiragino Sans",sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f1;color:#0b0b0b;text-align:center}
-@media(prefers-color-scheme:dark){body{background:#0d0d0d;color:#f0efec}}
-main{padding:24px;animation:rise .5s ease-out both}h1{font-size:22px;margin:18px 0 4px}p{color:#777;font-size:14px;margin:0 0 20px}
-svg{width:96px;height:96px}.ring{fill:#2a9d5c;transform-origin:50% 50%;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
-.tick{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:draw .35s .35s ease-out forwards}
-a{display:inline-block;padding:10px 22px;border-radius:10px;background:#2a78d6;color:#fff;font-weight:600;text-decoration:none}
-@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes rise{from{opacity:0;transform:translateY(8px)}}
-@media(prefers-reduced-motion:reduce){main,.ring,.tick{animation:none}.tick{stroke-dashoffset:0}}
-</style></head><body><main><svg viewBox="0 0 96 96" aria-hidden="true"><circle class="ring" cx="48" cy="48" r="44"/><path class="tick" d="M28 50l13 13 27-28"/></svg>
-<h1>{title}</h1><p>{detail}</p><a href="m.html#paired">{open}</a></main></body></html>"""
+PAIRED_HTML = """{head}{done}<h1>{title}</h1><p>{detail}</p><a class="btn" href="m.html#paired">{open}</a></main></body></html>"""
 PAIRED_TEXT = {
     "ja": {"title": "登録できました", "detail": "このスマホから DayShirube を開けます", "open": "開く"},
     "en": {"title": "You're all set", "detail": "This phone can now open DayShirube", "open": "Open"},
@@ -455,24 +448,33 @@ def paired_page(ws: Path) -> str:
     import re
 
     language = _pair_language(ws)
-    substitutions = {**PAIRED_TEXT[language], "lang": language}
+    import setup_look
+
+    text = PAIRED_TEXT[language]
+    substitutions = {**text, "lang": language, "done": setup_look.DONE,
+                     "head": setup_look.head(language, text["title"], '<meta http-equiv="refresh" content="2;url=m.html#paired">')}
     return re.sub(r"\{([a-z_]+)\}", lambda match: substitutions[match[1]], PAIRED_HTML)
 
 
-def pair_page(ws: Path, message: str = "", prefill: str = "") -> str:
+def pair_page(ws: Path, message: str = "", prefill: str = "", hint: str = "") -> str:
     from html import escape
     import re
+
+    import setup_look
 
     language = _pair_language(ws)
     if language == "en":
         message = PAIR_ERRORS_EN.get(message, message)
     substitutions = {
         **PAIR_TEXT[language], "lang": language, "code": norm_code(prefill),
+        "head": setup_look.head(language, PAIR_TEXT[language]["title"]) + setup_look.HERO,
         "message": f'<p class="err">{escape(message)}</p>' if message else "",
     }
     if substitutions["code"]:
         substitutions["instructions"] = ("Check the code on your PC, then tap Register." if language == "en"
                                          else "PC に表示された番号と同じことを確認し、［登録］を押してください。")
+    if hint:
+        substitutions["instructions"] = escape(hint) + "<br>" + substitutions["instructions"]
     return re.sub(r"\{([a-z_]+)\}", lambda match: substitutions[match[1]], PAIR_HTML)
 
 
@@ -536,7 +538,68 @@ def make_handler(ws: Path, serve_port: int):
             self._send(code, json.dumps(v, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
         def _pair_page(self, msg: str = "", code: int = 200, prefill: str = "") -> None:
-            self._send(code, pair_page(ws, msg, prefill).encode(), "text/html; charset=utf-8")
+            hint = ""
+            if self._relayed() and not prefill:   # through Cloud but nothing to approve: say how to skip the code
+                import remote_approve
+                hint = remote_approve.TEXT[_pair_language(ws)]["closed_hint"]
+            self._send(code, pair_page(ws, msg, prefill, hint).encode(), "text/html; charset=utf-8")
+
+        # ---- Registration by approval on the PC (tools/remote_approve.py) ----
+        def _relayed(self) -> bool:
+            import relay_link
+            return hmac.compare_digest(self.headers.get(relay_link.RELAY_HEADER) or "", relay_link.RELAY_MARK)
+
+        def _approvable(self) -> bool:
+            import remote_approve
+            return self._relayed() and remote_approve.is_open(ws)
+
+        def _approve_page(self, message: str = "", code: int = 200) -> None:
+            import remote_approve
+            lang = _pair_language(ws)
+            name = remote_approve.device_name(self.headers.get("User-Agent") or "")
+            self._send(code, remote_approve.request_page(lang, name, message).encode(), "text/html; charset=utf-8")
+
+        def _req_cookie(self, value: str, max_age: int) -> str:
+            import remote_approve
+            secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+            return f"{remote_approve.REQ_COOKIE}={value}; Path=/pair; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}"
+
+        def _approve_request(self, raw: bytes) -> None:
+            import remote_approve
+            lang = _pair_language(ws)
+            if not self._approvable():
+                return self._pair_page()
+            f = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
+            try:
+                secret, _ = remote_approve.request(ws, f.get("name", ""))
+            except ValueError as ex:
+                if str(ex) == "busy":
+                    return self._approve_page(remote_approve.TEXT[lang]["busy"], 429)
+                return self._pair_page()
+            self._send(303, b"", "text/plain", {"Location": "wait", "Set-Cookie": self._req_cookie(secret, remote_approve.WINDOW_TTL)})
+
+        def _approve_wait(self) -> None:
+            import remote_approve
+            from http.cookies import SimpleCookie
+            lang = _pair_language(ws)
+            jar = SimpleCookie()
+            try:
+                jar.load(self.headers.get("Cookie") or "")
+            except Exception:
+                pass
+            secret = jar[remote_approve.REQ_COOKIE].value if remote_approve.REQ_COOKIE in jar else ""
+            # Only through the relay: the same check as asking (a key is never handed out another way).
+            state, number, token = remote_approve.collect(ws, secret) if self._relayed() else ("gone", None, None)
+            if state == "pending":
+                return self._send(200, remote_approve.wait_page(lang, number).encode(), "text/html; charset=utf-8")
+            clear = self._req_cookie("", 0)
+            if state == "approved":
+                # One Set-Cookie only: the relay passes headers as a map, so a second one would replace the key.
+                # The request cookie is useless now (the request is gone) and expires by itself.
+                secure = self.headers.get("X-Forwarded-Proto") == "https"
+                return self._send(303, b"", "text/plain", {"Location": "../pair?done=1", "Set-Cookie": device_cookie(token, secure)})
+            self._send(200, remote_approve.end_page(lang, state if state == "denied" else "gone").encode(),
+                       "text/html; charset=utf-8", {"Set-Cookie": clear})
 
         def _device(self) -> dict | None:
             from http.cookies import SimpleCookie
@@ -553,7 +616,7 @@ def make_handler(ws: Path, serve_port: int):
             return d
 
         def _forward(self, method: str, path: str, body: bytes | None = None, extra: dict | None = None,
-                     focus: bool = True, ctype: str | None = None) -> None:
+                     focus: bool = True, ctype: str | None = None, phone_import=False) -> None:
             # 入口を通ったことと、PC の画面も許可された端末かを serve に伝える
             h = {"Host": f"localhost:{serve_port}", "X-Bridge-Remote": "1" if getattr(self, "_full", False) else "limited"}
             if focus:
@@ -584,6 +647,12 @@ def make_handler(ws: Path, serve_port: int):
                             self.close_connection = True
                         return
                     body, ctype, more = r.read(), r.headers.get("Content-Type") or "application/octet-stream", {**keep(r.headers), **(extra or {})}
+                    if phone_import:
+                        from phone_import import receipt
+                        try:
+                            return self._json(200, receipt(path, body))
+                        except (ValueError, KeyError, TypeError, AttributeError):
+                            return self._json(502, {"error": "invalid_receipt"})
                     if method == "GET" and r.status == 200 and path.split("?")[0] in STATIC and "Set-Cookie" not in more:
                         # 画面の部品（JS・CSS）: 中身の指紋（ETag）で、変わっていなければ中身を送らない（中継を通る量を減らす）
                         tag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
@@ -593,6 +662,8 @@ def make_handler(ws: Path, serve_port: int):
                     self._send(r.status, body, ctype, more)
             except urllib.error.HTTPError as e:
                 with e:
+                    if phone_import:
+                        return self._json(e.code, {"error": "import_failed"})
                     self._send(e.code, e.read(), e.headers.get("Content-Type") or "application/json", keep(e.headers))
             except OSError:
                 self._json(502, {"error": "PC の DayShirube（tasks.py serve）につながりません"})
@@ -613,9 +684,17 @@ def make_handler(ws: Path, serve_port: int):
             if u.path.startswith("/mobile-pack/"):
                 return self._pack_asset(u.path)
             if u.path == "/pair":
+                q = parse_qs(u.query)
                 if self._device():   # 登録済みなら、そのまま画面へ（鍵が一時的に通らなかったときに戻れるように）
+                    if q.get("done") == ["1"]:   # just registered by approval (remote_approve)
+                        return self._send(200, paired_page(ws).encode(), "text/html; charset=utf-8")
                     return self._send(303, b"", "text/plain", {"Location": "m.html"})
-                return self._pair_page(prefill=(parse_qs(u.query).get("code") or [""])[0])   # pair?code=… のリンクなら入れておく
+                code = (q.get("code") or [""])[0]
+                if not code and q.get("manual") != ["1"] and self._approvable():   # no code: ask the PC instead (remote_approve)
+                    return self._approve_page()
+                return self._pair_page(prefill=code)   # pair?code=… のリンクなら入れておく
+            if u.path == "/pair/wait":
+                return self._approve_wait()
             if u.path in PUBLIC_GET and not u.query:
                 return self._forward("GET", u.path, focus=False)
             dev = self._device()
@@ -722,6 +801,8 @@ def make_handler(ws: Path, serve_port: int):
             raw = self._read_post_body(max_bytes, UPLOAD_READ_TIMEOUT if big else BODY_READ_TIMEOUT)
             if raw is None:
                 return
+            if u.path == "/pair/request":
+                return self._approve_request(raw)
             if u.path == "/pair":
                 f = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
                 try:
@@ -738,6 +819,20 @@ def make_handler(ws: Path, serve_port: int):
             dev = self._device()
             if not dev:
                 return self._json(401, {"error": "端末が登録されていません"})
+            if u.path == "/api/phone-ai":
+                try:
+                    req = json.loads(raw)
+                except (ValueError, RecursionError):
+                    return self._json(400, {"error": "invalid_request"})
+                # Bind the request to the authenticated device, never a browser-supplied ID.
+                return self._forward("POST", u.path, json.dumps([dev["id"], req]).encode())
+            if u.path == "/api/phone-transfer":
+                from phone_import import prepare
+                try:
+                    method, target, payload = prepare(raw)
+                except (ValueError, TypeError, RecursionError):
+                    return self._json(400, {"error": "invalid_import"})
+                return self._forward(method, target, payload, phone_import=True)
             if u.path.startswith("/api/push/"):   # スマホへの通知の登録・試し・予約（PC の画面も許可した端末でも同じ）
                 return self._push_post(u.path, raw, dev)
             if dev.get("full"):   # PC の画面も許可した端末
@@ -871,6 +966,7 @@ def run_in_serve(ws: Path, serve_port: int, every: float = 5) -> None:
 
 def status(ws: Path) -> dict:
     """設定の画面（/api/remote）に出す状態。鍵の値は返さない。"""
+    import remote_approve
     # Take one snapshot so a successful registration never looks like an expired code.
     with _LOCK:
         pend = _load(_dir(ws) / "pair.json", None)
@@ -878,6 +974,7 @@ def status(ws: Path) -> dict:
     return {**_prefs(ws), "running": bool(_BG["httpd"]), "port": _BG["port"], "error": _BG["error"],
             **_cloud_status(ws),
             "pair_expires": pend.get("expires") if pend and time.time() < pend.get("expires", 0) else None,
+            "approve": remote_approve.status(ws),   # registration by approval: requests waiting for Allow
             "devices": [{k: d.get(k) for k in ("id", "name", "created", "last_seen", "full")} for d in devices]}
 
 
@@ -955,13 +1052,17 @@ def action(ws: Path, req: dict) -> dict:
         settings.set_value(ws / "data" / "profile.yaml", ["preferences", req["pref"]], "true" if req.get("value") else "false")
         ensure(ws, int(req.get("serve_port") or 8765))
         return {"remote": status(ws)}
+    import remote_approve
     if req.get("action") == "pair":
+        # A code (QR) and, for the app, registration by approval (remote_approve) open together.
         if req.get("setup"):
             # Only this registration should trigger the wizard's success state.
             device_id = secrets.token_hex(8)
             code = new_code(ws, device_id=device_id)
+            remote_approve.open_window(ws, device_id)
             return {"remote": status(ws), "code": code, "device_id": device_id}
         code = new_code(ws)
+        remote_approve.open_window(ws)
         return {"remote": status(ws), "code": code}
     if req.get("action") == "cancel_setup_pair":
         with _LOCK:
@@ -969,6 +1070,12 @@ def action(ws: Path, req: dict) -> dict:
             pending = _load(path, None)
             if pending and pending.get("device_id") and pending["device_id"] == req.get("device_id"):
                 path.unlink(missing_ok=True)
+            if req.get("device_id"):
+                remote_approve.close_locked(ws, str(req["device_id"]))
+        return {"remote": status(ws)}
+    if req.get("action") in ("approve", "deny"):   # from the PC screen only (/api/remote is not reachable from outside)
+        if not remote_approve.decide(ws, str(req.get("id") or ""), req["action"] == "approve"):
+            raise ValueError("その申請はありません")
         return {"remote": status(ws)}
     if req.get("action") == "full":   # 端末に PC の画面も許可する・やめる
         if not set_full(ws, str(req.get("id") or ""), bool(req.get("value"))):

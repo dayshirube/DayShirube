@@ -241,7 +241,8 @@ def _http_send(endpoint: str, headers: dict) -> int:
         return ex.code
 
 
-def _deliver(ws: Path, msg: dict, send=_http_send, devices: set[str] | None = None, app_send=None) -> int:
+def _deliver(ws: Path, msg: dict, send=_http_send, devices: set[str] | None = None, app_send=None,
+             *, replace_pending=False) -> int:
     """登録したスマホ（devices を渡せばその端末だけ）に送る。届けた数を返す。
     ブラウザ（Web Push）には中身の無いプッシュ、スマホアプリには暗号化した文面（tools/apppush.py）。"""
     import apppush
@@ -259,7 +260,8 @@ def _deliver(ws: Path, msg: dict, send=_http_send, devices: set[str] | None = No
         with _LOCK:
             f = _dir(ws) / "push_inbox.json"
             box = _load(f, {})
-            items = [x for x in box.get(s["device"], []) if time.time() - x.get("sent", 0) < 3600][-9:]
+            items = [x for x in box.get(s["device"], []) if time.time() - x.get("sent", 0) < 3600
+                     and not (replace_pending and x.get("tag") == msg["tag"])][-9:]
             items.append({**{k: msg[k] for k in ("title", "body", "url", "tag")}, "sent": time.time()})
             box[s["device"]] = items
             _save(f, box)
@@ -292,6 +294,23 @@ def tick(ws: Path, now: float | None = None, send=_http_send) -> int:
     if not _load(_dir(ws) / "push_subs.json", []):
         return 0
     return sum(_deliver(ws, x, send) for x in due if now - x["at"] <= LATE_DROP)
+
+
+def phone_ai(ws: Path, device: str, tag: str, state: str, *, notice: str | None = None) -> int:
+    """Keep the lock screen generic and recheck the target subscription at delivery."""
+    title = {
+        "approval": "PC の AI が承認を待っています",
+        "done": "PC の AI の作業が完了しました",
+        "failed": "PC の AI が作業を完了できませんでした",
+        "stopped": "PC の AI の作業が停止しました",
+    }[state]
+    url = "m.html"
+    body = "［PC の AI に依頼］で確認してください。"
+    if notice:
+        url += ("#pc-approval=" if state == "approval" else "#pc-result=") + notice
+        body = "タップして操作を確認してください。" if state == "approval" else "タップして作業結果を確認してください。"
+    return _deliver(ws, {"tag": tag, "title": title, "url": url, "body": body},
+                    send=_http_send, devices={device}, replace_pending=True)
 
 
 def test(ws: Path, device: str, send=_http_send) -> int:

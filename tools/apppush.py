@@ -57,6 +57,12 @@ def send(ws: Path, subs: list[dict], msg: dict, post=None) -> tuple[int, set[str
     import cloud_link
     post = post or cloud_link._post
     url = cloud_link.norm_url(conf["url"]) + "/push/send"
+    # Only the two official gateways can open an AI notice from a cold app.
+    # Keep the route inside the encrypted payload, never in the collapse ID.
+    if msg.get("url", "").startswith(("m.html#pc-approval=", "m.html#pc-result=")):
+        origin = cloud_link.norm_url(conf["url"])
+        if origin in ("https://app.dayshirube.com", "https://dev.dayshirube.com"):
+            msg = dict(msg, url=origin + "/" + msg["url"])
     sent, gone = 0, set()
     for i in range(0, len(subs), BATCH):
         part = subs[i:i + BATCH]

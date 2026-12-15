@@ -63,24 +63,25 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
     ask = lambda text, title: {"kind": "chat", "label": t("AI に頼む", "Ask AI"), "text": text, "title": title}
     out = [
         {"id": "ai", "title": t("AI 秘書をつなぐ", "Connect your AI assistant"), "optional": False,
-         "why": t("使いたい AI をつなぐか、AI なしで始められます。あとから設定で変更できます。", "Connect an AI or start without one. You can change this later in Settings."),
+         "why": t("あとから設定で変えられます。", "You can change this later in Settings."),
          "done": bool(ags), "detail": t("、", ", ").join(t("{name}（{model}）", "{name} ({model})").format(
              name=a["label"], model=a.get("default_model") or t("既定のモデル", "default model")) for a in ags) or t("まだつないでいません", "Not connected yet"),
          "connected": [a.get("id") for a in ags],
          # 画面は2択のカードで出す（start.js の startAiPaths）。own = 自分の契約の AI、dayshirube = アカウントの有料プラン
          "paths": [
              {"id": "own", "title": t("契約している AI を使う", "Use your AI plan"), "tag": t("接続無料", "Free to connect"),
-              "desc": t("使いたい AI の［つなぐ］を押すと、その AI のログイン状態を確認します。", "Select Connect next to the AI you want to use to check its sign-in status."),
+              "desc": "",
               "items": [
                   {"agent": "claude", "name": "Claude Code", "plan": t("Claude（Pro・Max など）", "Claude (Pro, Max, etc.)")},
                   {"agent": "codex", "name": "Codex", "plan": t("ChatGPT（Plus・Pro など）", "ChatGPT (Plus, Pro, etc.)")},
                   {"agent": "antigravity", "name": "Antigravity", "plan": t("Google アカウント（無料から）", "Google account (free tier available)")}]},
              {"id": "dayshirube", "title": t("DayShirube AI を使う", "Use DayShirube AI"), "tag": t("有料・招待の試用あり", "Paid · invited trial"),
-              "desc": t("他社の AI 契約は不要です。アカウント作成と PC の接続だけでは課金されません。", "No other AI subscription is needed. Creating an account and linking this PC are free."),
+              "desc": t("他社の AI 契約は不要。Claude Code などと併用し、会話ごとに使い分けることもできます。",
+                        "No other AI subscription needed. You can also use it alongside Claude Code and pick per conversation."),
               "agent": "bridge-ai", "label": t("アカウントを作る・つなぐ", "Create account or link"), "route": "settings?tab=account"}],
          "actions": []},
         {"id": "hours", "title": t("働く時間を設定", "Set your work hours"), "optional": False,
-         "why": t("時間割（今日・今週）と、会議の準備・報告の相手に使います。", "These times appear in your daily and weekly schedule and help DayShirube prepare for meetings and reports."),
+         "why": t("時間割を作る土台になります。", "Your daily schedule is built on these."),
          "done": bool(valid_hours and ctx.get("me_name") or ctx.get("hours_deferred")),   # テンプレートに勤務時間の既定値があるので、名前が入ったら済み（会議は無い人もいる）
          "detail": t("勤務 {start}〜{end}・固定の会議 {count}件", "Hours {start}–{end} · Recurring meetings: {count}").format(
              start=wh.get("start", "?"), end=wh.get("end", "?"), count=meetings),
@@ -91,7 +92,7 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
                      ask(t("DayShirube のセットアップの続きです。勤務時間を聞いて data/profile.yaml に書いてください。昼休み・出社日・毎日・毎週・隔週の固定の会議もあれば聞いて書き、無ければ空のままにしてください。", "Continue DayShirube setup. Ask me for my work hours and save them in data/profile.yaml. Ask about lunch breaks, office days, and daily, weekly, or biweekly recurring meetings. Leave entries blank when they do not apply."), t("DayShirube のセットアップ: 勤務時間と会議", "DayShirube setup: hours and meetings")),
                      {"kind": "route", "label": t("今週を見る", "View this week"), "route": "week"}]},
         {"id": "projects", "title": t("最初に何を進めますか？", "What will you work on first?"), "optional": False,
-         "why": t("いつものフォルダを選ぶと、タスクと AI への相談をプロジェクトにまとめられます。", "Choose a work folder to keep tasks and AI conversations together in a project."),
+         "why": t("フォルダを選ぶと、タスクと AI への相談がまとまります。", "Pick a folder to keep tasks and AI chats together."),
          "done": n_own > 0 or bool(ctx.get("deferred") or ctx.get("project_selected")), "detail": t("プロジェクト {count}件・メンバー {people}人", "Projects: {count} · People: {people}").format(count=n_own, people=len(ctx.get("people") or [])),
          # 画面はその場で足す欄と、足した名前の一覧を出す（start.js の startProjectsBody）
          "projects": [str(p.get("name") or p.get("id")) for p in ctx.get("projects") or [] if p.get("id") != "misc"], "people": list(ctx.get("people") or []),
@@ -121,7 +122,18 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
          "actions": [*([] if service or outside else [{"kind": "autostart", "label": t("ログイン時に自動で起動する", "Start at login")}]),
                      *([] if mac or desktop else [{"kind": "copy", "label": t("デスクトップに置くコマンド", "Copy desktop shortcut command"), "text": f"python3 {core}/tools/setup.py {ws} --desktop-shortcut"}])]}]),
     ]
+    _order_ai_paths(out[0], ctx.get("channel"), t)
     return out
+
+
+def _order_ai_paths(step: dict, channel: str | None, t) -> None:
+    """Put the suggestion that fits where the person came from first (tools/install_channel.py).
+    The source (GitHub) usually comes with Claude Code or Codex; the desktop app often does not."""
+    first = {"app": "dayshirube", "github": "own"}.get(channel or "")
+    if not first:
+        return
+    step["paths"].sort(key=lambda p: p["id"] != first)
+    step["paths"][0]["recommended"] = t("おすすめ", "Suggested")
 
 
 def first_steps(ctx: dict, *, language: str = "ja") -> list[dict]:

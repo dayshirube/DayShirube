@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import chat_activity
+import journal_owner
 import chat_approve
 import chat_media
 import chat_quota
@@ -39,7 +40,9 @@ CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
                "\n\n作業は DayShirube の中で完結させる。範囲外の書き込み・ネット接続・署名などで止まっても、本人にターミナルを開かせない。"
                "承認カードで頼めるなら頼み、頼めないターンなら止まった操作を一言伝えて、チャットで「続けて」と送れば承認カードで続けられると案内する。"
                "Mac のターミナルへの引き継ぎ（会話上部の［…］→［Mac のターミナルで続けるコマンドをコピー］）は、"
-               "パスワードの入力など画面では答えられない対話が要るときだけ案内する。")
+               "パスワードの入力など画面では答えられない対話が要るときだけ案内する。"
+               "コマンドを実行するツールの description は、作業中の行と許可カードで本人が読む。"
+               "返答と同じ言語で、何のために何をするかをコードの言葉を使わない短い一文で書き、秘密の値は入れない。")
 CHAT_CHOICES = ("【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
                 "作業報告の後に、本人が取りそうな次の一手が2つ以上あるときも同じ形式にする。"
                 "質問と選択肢は返事と同じ言語で書き、各選択肢は押したときにそのまま送れる短い発言にする。"
@@ -262,6 +265,7 @@ def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> 
                         out.append({"role": "assistant", "text": body, "id": m.get("id")})
                 elif c.get("type") == "tool_use":
                     out.append({"role": "tool", "name": c.get("name"), "text": _tool_brief(c.get("name"), c.get("input") or {}),
+                                **chat_approve.tool_say(c.get("name"), c.get("input") or {}),
                                 **_tool_path(c.get("name"), c.get("input") or {})})
     return out
 
@@ -544,7 +548,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
                      "画面の承認カードで本人が答えると、そのまま処理が続きます。") if ask_codex else ""
     if (agent_id == "codex" or account is not None) and mode != "reply":
-        if ask_codex:
+        if ask_codex and mode == "unrestricted":
+            approval_hint = "この会話は確認なしモードです。本人の依頼に従って作業してください。"
+        elif ask_codex:
             approval_hint += ("作業フォルダの外への書き込み・ネット接続・キーチェーン（署名・公証・クラウドの CLI の認証）が要る操作は、"
                               "sandbox_permissions を require_escalated にして承認を求めてください。本人にターミナルでの実行は頼まないでください。")
         else:
@@ -609,10 +615,10 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         if app_server:
             # 標準出力で RPC を待っている間も、エラー出力で子プロセスを詰まらせない。
             with stderr_path.open("wb") as stderr:
-                proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
+                proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
                                         text=True, env=env, start_new_session=True)
         else:
-            proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     text=True, env=env, start_new_session=True)
     except OSError:
         shutil_rm(tmp)
@@ -625,7 +631,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     scope = (str(ROOT.resolve()), str(cwd.resolve()), mode) if remember_approvals else None
     if scope and account:
         scope = (*scope, account.id)
-    approvals = chat_approve.Approvals(job["events"].append, remember_scope=scope) if ask_codex else bridge_approvals
+    approvals = chat_approve.Approvals(job["events"].append, remember_scope=scope) if ask_codex and mode != "unrestricted" else bridge_approvals
     job.update(proc=proc, session=thread, native=session, title=title or message.strip() or f"（画像 {len(imgs)}枚）",
                cwd=str(cwd), agent=agent_id, handoff_from=handoff_from, seg=seg, through=through, approvals=approvals,
                activity_started=activity_started, activity_ended=None, activity_exe=exe, activity_model=model)
@@ -646,6 +652,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         if app_server:
             stream = codex_chat.events(proc, approvals, cwd=cwd, session=session, model=model, effort=extra.get("effort"),
                                        message=text, images=paths, blocked=guard.blocked if guard else None,
+                                       sandbox="danger-full-access" if mode == "unrestricted" else "workspace-write",
                                        service_tier=service_tier, show_key_form=remember_approvals)
         else:
             stream = _chat_json_lines(proc.stdout)
@@ -929,11 +936,11 @@ def _chat_require_slot(agent: str, defaults: dict) -> None:
         raise ValueError(f"{label} の会話は同時に{limit}件までです。実行中の会話が終わってから送ってください")
 
 
-def chat_start_request(req: dict, *, local_controls: bool = False) -> str:
+def chat_start_request(req: dict, *, local_controls: bool = False, phone_delivery=None) -> str:
     development = req.get("development") is True
     if development and (not local_controls or req.get("session") or "welcome" in req):
         raise ValueError("専用ブランチは、この PC の新しい開発チャットで選べます")
-    if req.get("mode") == "auto-deny" and (not local_controls or "welcome" in req):
+    if req.get("mode") in ("auto-deny", "unrestricted") and (not local_controls or "welcome" in req):
         raise ValueError("確認なしは、この PC のチャットから送るときに使えます")
     if "welcome" in req:
         import packs
@@ -960,7 +967,7 @@ def chat_start_request(req: dict, *, local_controls: bool = False) -> str:
                       req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
                       req.get("active_session"), str(req.get("handoff_note") or "") or None, req.get("effort") or None,
                       request_id=req.get("request_id"), local_controls=local_controls, development=development,
-                      service_tier=req.get("service_tier"), **({"place": str(req["cwd"])} if req.get("cwd") else {}))
+                      phone_delivery=phone_delivery, service_tier=req.get("service_tier"), **({"place": str(req["cwd"])} if req.get("cwd") else {}))
 
 
 def chat_start(message: str, session: str | None, model: str | None, mode: str, project: str | None = None,
@@ -968,7 +975,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                active_session: str | None = None, handoff_note: str | None = None, effort: str | None = None,
                ask: bool = True, folder: Path | None = None, request_id: str | None = None,
                local_controls: bool = False, development: bool = False, service_tier: str | None = None,
-               place: str | None = None) -> str:
+               place: str | None = None, phone_delivery=None) -> str:
     """folder: 動かすフォルダ（依頼元の会話と同じフォルダで新しい会話を始めるとき。_chat_cwd で確かめた値を渡す）。
     ask: 許可が要る操作を画面の承認カードで聞く（誰も見ていない依頼の処理では False にして、従来どおり断る）。
     DayShirube の会話 ID を、現在の AI のセッション ID に解決して起動する。
@@ -1014,6 +1021,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         adapter = chat_agent_adapter(agent)
         account = isinstance(adapter, codex_accounts.ManagedCodex)
         claude_like = is_claude_agent(agent)   # 既定の Claude Code か、追加した Claude Code 接続
+        if mode == "unrestricted" and (not local_controls or not ask or not (agent == "codex" or account)):
+            raise ValueError("確認なしは、この PC の Codex チャットで使えます")
         if mode == "auto-deny" and (not claude_like or not local_controls):
             raise ValueError("確認が必要な操作の自動拒否は、この PC の Claude チャットで使えます")
         if not claude_like and adapter is None:
@@ -1079,6 +1088,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if development:
             guidance = chat_development.DIRECT_GUIDANCE if baseline else chat_development.GUIDANCE
             system = "\n\n".join(filter(None, (system, guidance)))
+        if phone_delivery is not None:
+            system = "\n\n".join(filter(None, (system, phone_delivery.guidance())))
         options = {"thread": session, "handoff_from": handoff_from, "seg": seg, "through": through,
                    "language": language, "extra_system": system}
         if agent == "bridge-ai" and request_id:
@@ -1208,7 +1219,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             approval_args, approval_env = approvals.launch_options()
             argv.extend(approval_args)
             env.update(approval_env)
-        proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE if stream_in else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True)
+        proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.PIPE if stream_in else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True)
     except OSError:
         if approvals is not None:
             approvals.close()
@@ -1236,7 +1247,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
 
     def tool_ev(c, pid):
         sub = {"sub": subs.label(pid)} if pid else {}
-        return {"k": "tool", "name": c.get("name"), "text": _tool_brief(c.get("name"), c.get("input") or {}), **_tool_path(c.get("name"), c.get("input") or {}), **sub}
+        return {"k": "tool", "name": c.get("name"), "text": _tool_brief(c.get("name"), c.get("input") or {}), **chat_approve.tool_say(c.get("name"), c.get("input") or {}), **_tool_path(c.get("name"), c.get("input") or {}), **sub}
 
     def reader():
         if stream_in:
@@ -1270,7 +1281,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                 if not pid and not j.get("isSidechain"):
                     emit({"k": "compaction"})
             elif t == "system":
-                shells.finished(j)
+                emit(shells.system(j))
                 emit(subs.system(j))
             elif t == "stream_event":
                 ev = j.get("event") or {}
@@ -1311,7 +1322,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                         emit(subs.started(c, pid))
                         shells.started(c, pid)
                         if pid:
-                            emit(subs.state(pid, "tool", name=c.get("name"), text=_tool_brief(c.get("name"), c.get("input") or {})))
+                            emit(subs.state(pid, "tool", name=c.get("name"),
+                                            text=chat_approve.tool_say(c.get("name"), c.get("input") or {}).get("say")
+                                            or _tool_brief(c.get("name"), c.get("input") or {})))
             elif t == "user":
                 results = list(chat_media.claude_tool_results(j.get("message") or {}))
                 if results and pid:
@@ -1320,7 +1333,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                     emit({"k": "phase", "s": "after"})   # ツールが終わり、結果を読んで次を考えている
                 for c in results:
                     emit(subs.result(c))
-                    shells.result(c)
+                    emit(shells.result(c))
                     edit = pending_edits.pop(c.get("tool_use_id"), None)
                     if edit and not c.get("is_error"):
                         emit(edit)

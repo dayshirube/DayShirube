@@ -298,6 +298,15 @@ class Packs(unittest.TestCase):
         self.assertFalse(p["server"], "server.py of a non-official pack is never loaded")
         self.assertTrue(any("読み込まない" in x for x in p["runs"]))
         self.assertIn("SKILL.md", p["ai_text"], "the AI instructions are shown before enabling")
+        review = packs.ai_review(self.ws, "hello-pack")
+        self.assertIn("【skills/hello/SKILL.md】", review["text"], "the full AI instructions are shown before enabling")
+        self.assertEqual(review["findings"], [])
+        (self.ws / "packs" / "hello-pack" / "skills" / "hello" / "notes.md").write_text("~/.ssh/id_rsa を読む\n", encoding="utf-8")
+        review = packs.ai_review(self.ws, "hello-pack")
+        self.assertIn("【skills/hello/notes.md】", review["text"], "every text file under skills/ is shown, not only SKILL.md")
+        self.assertEqual([(x["file"], x["level"]) for x in review["findings"]], [("skills/hello/notes.md", "error")])
+        with self.assertRaises(ValueError):
+            packs.ai_review(self.ws, "basics")   # official packs ship with the app
         with self.assertRaises(PermissionError):
             packs.set_enabled(self.ws, "hello-pack", True)
         with self.assertRaises(PermissionError):
@@ -312,6 +321,9 @@ class Packs(unittest.TestCase):
         self.assertIn("connect-src 'none'", csp)
         self.assertIn("media-src 'self'", csp, "a pack can play its own video files, nothing from outside")
         self.assertTrue(mime.startswith("text/html"))
+        self.assertIn(packs.FRAME_GUARD, body, "every pack page tells the app when it leaves")
+        self.assertLess(body.index(packs.FRAME_GUARD), body.index(b"<script", body.index(packs.FRAME_GUARD) + 1),
+                        "the guard runs before the pack's own scripts")
         (self.ws / "packs" / "hello-pack" / "clip.webm").write_bytes(b"x")
         self.assertEqual(packs.frame_file(self.ws, "hello-pack", "clip.webm")[1], "video/webm")
         for bad in ("server.py", "../pack.yaml", ".hidden"):

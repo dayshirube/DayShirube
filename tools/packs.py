@@ -320,6 +320,9 @@ def list_packs(ws: Path, *, with_welcome: bool = False, check_updates: bool = Tr
         item["direct"] = d.name in direct if official else item["enabled"] and d.name in (state.get("enabled") or [])
         item["owned"] = d.name in direct if official else True   # マイパックに出す（持っている）
         item["included_by"] = included_by.get(d.name, [])
+        revoked = (state.get("revoked") or {}).get(d.name) if not official else None
+        if isinstance(revoked, dict):   # withdrawn from its catalog (tools/pack_revoke.py)
+            item["revoked"] = revoked
         out.append(item)
     by_id = {item["id"]: item for item in out if not item["official"]}
     for item in by_id.values():   # what enabling this pack also turns on, for the confirmation dialog
@@ -514,6 +517,31 @@ def _ai_text(d: Path, limit: int = 2400) -> str:
     return t if len(t) <= limit else t[:limit] + "\n…（続きはパックのフォルダで）"
 
 
+AI_REVIEW_LIMIT = 400_000
+
+
+def ai_review(ws: Path, pack_id: str) -> dict:
+    """Everything a non-official pack gives the AI (rules, harness, all text under skills/), in full, with the lines
+    pack_lint marks (docs/pack-safety.md ①). Shown before the pack is enabled."""
+    import pack_lint
+    p = next((x for x in list_packs(ws) if x["id"] == pack_id and not x["official"]), None)
+    if not p or not p.get("dir"):
+        raise ValueError("本体の外のパックではありません")
+    d = Path(p["dir"])
+    parts, size = [], 0
+    for f in pack_lint.ai_files(d):
+        try:
+            body = f.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        size += len(body)
+        if size > AI_REVIEW_LIMIT:
+            parts.append(f"【{f.relative_to(d).as_posix()}】\n…（長すぎるので、続きはパックのフォルダで読んでください）")
+            break
+        parts.append(f"【{f.relative_to(d).as_posix()}】\n{body}")
+    return {"id": pack_id, "text": "\n\n".join(parts), "findings": pack_lint.ai_findings(d, p.get("network") or [])}
+
+
 DOC_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
            ".svg": "image/svg+xml", ".drawio": "application/xml; charset=utf-8", ".html": "text/html; charset=utf-8"}
 
@@ -556,7 +584,22 @@ def frame_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
         # Cloud・Relay では画面と共通部品が接続先ごとのパスの下にある。
         prefix = b"../" * (len(Path(rel).parts) + 1)
         body = FRAME_SHARED_REF.sub(lambda m: m[1] + m[2] + prefix + m[3][1:] + m[2], body)
+        body = frame_guard(body)
     return body, mime, csp
+
+
+# Runs before any pack script. When the page starts to leave (the pack navigated the frame), it tells the app,
+# which stops the frame before the next page can use the broker (app/js/core/pack-frame.js packFrameStop).
+FRAME_GUARD = (b'<script>(()=>{const p=parent;addEventListener("beforeunload",()=>p.postMessage({dayshirube:1,left:1},"*"))})()'
+               b'</script>')
+_DOCTYPE_HEAD = re.compile(rb"^(\xef\xbb\xbf)?\s*<!doctype[^>]*>", re.I)
+
+
+def frame_guard(body: bytes) -> bytes:
+    """Put FRAME_GUARD first in a pack page (after the doctype only when nothing comes before it)."""
+    m = _DOCTYPE_HEAD.match(body)
+    at = m.end() if m else (3 if body.startswith(b"\xef\xbb\xbf") else 0)
+    return body[:at] + FRAME_GUARD + body[at:]
 
 
 def mobile_screen_pack(ws: Path, pack_id: str) -> bool:
@@ -586,6 +629,14 @@ def _record_dir(root: Path, pack_id: str, group: str) -> Path:
 
 
 def store_records(ws: Path, pack_id: str, group: str) -> dict:
+    if pack_id == "bookkeeping":
+        import journal_store
+        with journal_store.access(ws):
+            return _store_records(ws, pack_id, group)
+    return _store_records(ws, pack_id, group)
+
+
+def _store_records(ws: Path, pack_id: str, group: str) -> dict:
     """指定グループの名前付き記録。名前なしの従来データは含まない。"""
     import json
     folder = _record_dir(_store_root(ws, pack_id, named=True), pack_id, group)
@@ -597,7 +648,21 @@ def store_records(ws: Path, pack_id: str, group: str) -> dict:
     return records
 
 
-def store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=None, key=None):
+def store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=None, key=None,
+          screen_expected=..., reviewed=False):
+    if pack_id == "bookkeeping":
+        import journal_store
+        with journal_store.access(ws):
+            if write and group == "journal":
+                current = _store(ws, pack_id, group=group, key=key)
+                if screen_expected is ... or current != screen_expected:
+                    raise PermissionError("Journal changed or missing screen snapshot")
+                journal_store.validate(key, current, value, reviewed)
+            return _store(ws, pack_id, value, write, group=group, key=key)
+    return _store(ws, pack_id, value, write, group=group, key=key)
+
+
+def _store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=None, key=None):
     """既定の JSON または、グループ内の1件を原子的に読み書きする。"""
     import json
     named = key is not None or group is not None
@@ -789,6 +854,10 @@ def set_enabled(ws: Path, pack_id: str, on: bool, confirm: bool = False) -> dict
         if on and not p["official"]:
             if p["error"]:
                 raise ValueError(f"パック {pack_id} は壊れているので入れられません: {p['error']}")
+            import pack_revoke   # withdrawn by the official catalog (docs/pack-safety.md ③)
+            stop = pack_revoke.blocked(ws, p)
+            if stop:
+                raise PermissionError(f"{p['name']} は置き場が取り下げたパックなので入れられません（{stop['note'] or stop['reason']}）。外してください")
             if not confirm:
                 extra = "・".join(f["name"] for f in p.get("linked_features") or [])
                 raise PermissionError("本体の外のパックです。権限と動くものを確かめてから入れてください（画面の確認か tasks.py pack on <id> --yes）"
@@ -1220,7 +1289,8 @@ def extension_items(ws: Path) -> list[dict]:
         except (OSError, UnicodeError):
             readme = ""
         out.append({"id": x["id"], "name": x["name"], "description": x.get("description") or "", "version": x.get("version") or "", "readme": readme,
-                    "enabled": x["enabled"], "error": x.get("error"), "kind": "extension", "runs": runs, "path": x.get("path", "")})
+                    "enabled": x["enabled"], "error": x.get("error"), "kind": "extension", "runs": runs, "path": x.get("path", ""),
+                    "own_enabled": x.get("own_enabled", x["enabled"]), "extends": x.get("extends") or [], "parent_off": x.get("parent_off") or []})
     return out
 
 
@@ -1325,6 +1395,15 @@ def describe(p: dict) -> str:
     lines += [f"  動くもの: {x}" for x in p["runs"]] or ["  動くもの: なし"]
     if p.get("ai_text"):
         lines += ["  AI への指示（入れると AI が読む）:", *("    " + x for x in p["ai_text"].split("\n"))]
+    if p.get("revoked"):
+        r = p["revoked"]
+        lines.append(f"  置き場が取り下げ: {'止めた' if r.get('action') == 'stop' else '知らせ'} · {r.get('reason')} · {r.get('note')} · {r.get('date')}")
+    if not p.get("official") and p.get("dir"):
+        import pack_lint
+        marks = pack_lint.ai_findings(Path(p["dir"]), p.get("network") or [])
+        if marks:
+            lines.append("  AI への指示で確かめてほしい所:")
+            lines += [f"    {'危ない' if x['level'] == 'error' else '注意'}  {x['file']}:{x['line']}（{x['what']}）{x['text']}" for x in marks]
     return "\n".join(lines)
 
 
@@ -1336,5 +1415,7 @@ def text(ws: Path) -> str:
                      + (f"\n      エラー: {p['error']}" if p["error"] else ""))
     for x in extension_items(ws):
         mark = "×" if x["error"] else ("入" if x["enabled"] else "外")
-        lines.append(f"[{mark}] {x['id']:<10} {x['name']}（自分の拡張）  {'・'.join(x['runs']) or '-'}" + (f"\n      エラー: {x['error']}" if x["error"] else ""))
+        add = f"「{'・'.join(n['name'] for n in x['extends'])}」への追加" if x["extends"] else "自分の拡張"
+        off = f"\n      「{'・'.join(n['name'] for n in x['parent_off'])}」を止めているので動きません" if x["parent_off"] and x["own_enabled"] else ""
+        lines.append(f"[{mark}] {x['id']:<10} {x['name']}（{add}）  {'・'.join(x['runs']) or '-'}" + off + (f"\n      エラー: {x['error']}" if x["error"] else ""))
     return "\n".join(lines) or "パックはありません（本体の packs/・ワークスペースの packs/）"

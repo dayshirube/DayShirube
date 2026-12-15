@@ -659,6 +659,8 @@ def start_overview() -> dict:
     ctx = {"profile": prof, "projects": load_projects(), "work_folders": work_folders(), "doc_folders": [f for f in load_folders() if is_doc_folder(f)],
            "launcher_private_items": n_priv,
            "ws": str(ROOT), "core": str(APP)}
+    import install_channel
+    ctx["channel"] = install_channel.get(ROOT)["channel"]   # where this install came from (app / github)
     try:
         pdoc = load_people_doc()
         ctx["me_name"] = str((pdoc.get("me") or {}).get("name") or "")
@@ -684,7 +686,7 @@ def start_overview() -> dict:
                         for d in item.get("folders", []) if (item["project"], d) in registered}
     return {"steps": st, "routine": start_routine(prof), "handoff": state, "available": available, "palettes": onboarding.palettes(APP, ROOT, ui["skin"]),
             "sync_ready": pcsync_on(), "existing": bool(ctx.get("me_name") or ctx["n_tasks"] or st[2]["projects"]),
-            "first_steps": onboarding.first_steps(ctx, language=language), **onboarding.summary(st)}
+            "first_steps": onboarding.first_steps(ctx, language=language), "channel": ctx["channel"], **onboarding.summary(st)}
 
 
 def claude_overview(agent: str = "claude") -> dict:

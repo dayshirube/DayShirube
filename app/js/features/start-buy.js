@@ -3,7 +3,8 @@
  * browser; coming back reads the plan again. */
 "use strict";
 
-const START_BUY = { opened: false };
+// opened: checkout is open in the browser. linking: "buy" continues to checkout after linking, "invite" does not.
+const START_BUY = { opened: false, linking: "" };
 const startWishKey = () => "focus-start-wish:" + D.root;
 const startBuyKey = () => "focus-start-buy:" + D.root;
 
@@ -16,7 +17,13 @@ function startWish() {
 const setStartWish = (patch) => localStorage.setItem(startWishKey(), JSON.stringify({ ...startWish(), ...patch }));
 // "paid" | "invite" | "later"
 const startBuyChoice = () => localStorage.getItem(startBuyKey());
-const startBuyPlan = (w = startWish()) => w.ai && w.cloud ? "set" : w.ai ? "ai" : w.cloud ? "cloud" : "";
+// The cheapest plan on sale that covers the wish (the catalog may sell "plus" instead of "ai").
+const START_BUY_FITS = { ai: ["ai", "set", "plus"], cloud: ["cloud", "set", "plus"], set: ["set", "plus"] };
+function startBuyPlan(w = startWish()) {
+  const want = w.ai && w.cloud ? "set" : w.ai ? "ai" : w.cloud ? "cloud" : "";
+  const sold = (ACCT.data?.plans || START_AI.pricing?.plans || []).map((p) => p.id);
+  return !want || !sold.length ? want : START_BUY_FITS[want].find((id) => sold.includes(id)) || want;
+}
 const startBuyDone = () => !startBuyPlan() || !!startBuyChoice();
 const startBuyCovered = (a = ACCT.data) => {
   const w = startWish(), p = a?.plan || {};
@@ -31,6 +38,12 @@ function startWishToggle(id, title, note) {
     <span class="start-wish-text"><b>${tr(title)}</b><small>${tr(note)}</small></span></button>`;
 }
 
+// What the plan includes; it can be more than the wish (AI only may be sold as AI + Cloud).
+const startBuyIncludes = (id = startBuyPlan()) => ({ ai: ["ai", "set", "plus"].includes(id), cloud: ["cloud", "set", "plus"].includes(id) });
+// Cloud came with the plan and the phone is not registered yet: offer to register it.
+const startBuyPhoneNext = () => (startWish().cloud || startBuyIncludes().cloud || ACCT.data?.plan?.cloud === true)
+  && startPhoneChoice() !== "registered";
+
 function startBuyPlanInfo() {
   const id = startBuyPlan();
   const plans = ACCT.data?.plans || START_AI.pricing?.plans || [];
@@ -41,13 +54,15 @@ function startBuyBody() {
   const w = startWish(), a = ACCT.data;
   if (!a && !ACCT.error) loadAccount();
   const { id, plan } = startBuyPlanInfo();
+  const inc = startBuyIncludes(id);
+  const extra = (on) => on ? "" : tr("（このプランに含まれます）");
   const item = (icon, name, note) => `<li><span class="start-buy-ic" aria-hidden="true">${icon}</span>
-    <span class="start-plan-n">${tr(name)}<small>${tr(note)}</small></span></li>`;
+    <span class="start-plan-n">${tr(name)}<small>${note}</small></span></li>`;
   const price = plan?.price == null ? `<small>${tr("料金未掲載")}</small>` : `${acctYen(plan.price)}<small>${tr(" / 月")}</small>`;
   const summary = `<div class="start-buy-sum">
     <ul class="start-buy-items">
-      ${w.ai ? item(I.spark, "DayShirube AI", "AI 秘書とのチャット・毎月の AI 利用枠") : ""}
-      ${w.cloud ? item(I.globe, "Cloud 機能", "スマホから今日・タスク・メモを開く") : ""}
+      ${w.ai || inc.ai ? item(I.spark, "DayShirube AI", tr("AI 秘書とのチャット・毎月の AI 利用枠") + extra(w.ai)) : ""}
+      ${w.cloud || inc.cloud ? item(I.globe, "Cloud 機能", tr("スマホから今日・タスク・メモを開く") + extra(w.cloud)) : ""}
     </ul>
     <div class="start-buy-total"><span>${tr("申し込むプラン")}</span><b>${esc(tr(plan?.name || id))}</b><b class="start-plan-p">${price}</b></div>
     ${a?.test ? `<span class="badge st-waiting">${tr("テスト中・請求は発生しません")}</span>` : ""}
@@ -59,12 +74,18 @@ function startBuyBody() {
     const consent = ai.phase === "setup" && ai.info?.reason === "consent" && ai.info.consent_url
       ? `<a class="btn sm" href="${esc(ai.info.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>` : "";
     step = `<div class="start-buy-done" role="status"><span class="start-phone-check" aria-hidden="true">${I.check}</span>
-      <strong>${tr(choice === "invite" ? "招待で進みます" : "ご利用の準備ができました")}</strong>
-      ${w.cloud && startPhoneChoice() !== "registered" ? `<p>${tr("続けて、スマホを登録します。")}</p>` : ""}${consent}</div>`;
+      <strong>${tr(choice === "invite" ? "招待で進みます" : "ご利用の準備ができました")}</strong>${planGotHtml()}
+      ${choice !== "invite" && startBuyPhoneNext() ? `<p>${tr(w.cloud ? "続けて、スマホを登録します。" : "Cloud 機能も使えます。スマホはあとで「設定 → スマホ」からも登録できます。")}</p>` : ""}${consent}</div>`;
   } else if (!a) {
     step = `<p class="sub" role="status" data-start-account>${startSpinner()} ${tr("確認しています…")}</p>`;
+  } else if (a.pairing || a.key_invalid) {
+    step = startAccountLink("", START_BUY.linking === "invite" ? "" : "&plan=" + encodeURIComponent(startBuyPlan()));
   } else if (startAccountNeeded()) {
-    step = `<p class="start-buy-lead">${tr("まず、この PC をアカウントにつなぎます（無料）")}</p>${startAccountLink()}`;
+    // One browser visit: sign in (or create the account), link this PC, then the billing page opens.
+    step = `${ACCT.expired ? notice("warn", tr("番号の期限が切れました。もう一度［申し込む］を押してください。")) : acctStartNotice(a)}<p class="sub">${tr("［申し込む］を押すと、ブラウザでログイン（はじめての方はアカウント作成）、この PC の接続、お支払いまで続けて進みます。年齢と規約の確認、お支払い（Stripe）はブラウザで行います。毎月自動更新です。")}</p>
+      <div class="start-account-acts">
+        <button type="button" class="btn sm acct-quiet" data-start-buy="link-existing" ${ACCT.busy ? "disabled" : ""}>${tr("アカウントをお持ちの方")}</button>
+        <button type="button" class="btn sm acct-quiet" data-start-buy="link-invite" ${ACCT.busy ? "disabled" : ""}>${tr("招待を受けた方")}</button></div>`;
   } else if (!a.billing) {
     step = `<p class="sub">${tr("現在、新規のお申し込みは受け付けていません。招待を受けた方は［招待で進む］を押してください。")}</p>`;
   } else if (START_BUY.opened) {
@@ -83,10 +104,16 @@ function startBuyActions() {
   const back = startButton("phone", "戻る");
   const w = startWish(), choice = startBuyChoice();
   if (choice === "paid" || choice === "invite" || startBuyCovered()) {
-    return back + (w.cloud && startPhoneChoice() !== "registered"
-      ? startButton("phone", "スマホを登録する", true) : startButton("complete", "続ける", true));
+    const phone = choice !== "invite" && startBuyPhoneNext();
+    // Asked for Cloud: the phone comes next. Cloud only came with the plan: offer it, but just continuing stays first.
+    if (phone && w.cloud) return back + startButton("phone", "スマホを登録する", true);
+    return back + (phone ? startButton("phone", "スマホも登録する") : "") + startButton("complete", "続ける", true);
   }
   const a = ACCT.data, linked = !!a && !startAccountNeeded();
+  if (a && !linked) {
+    const start = a.pairing || a.key_invalid ? "" : `<button type="button" class="btn primary" data-start-buy="link-new" ${ACCT.busy || ACCT.retryAt > Date.now() ? "disabled" : ""}>${tr("申し込む")}${I.arrow || ""}</button>`;
+    return back + `<button type="button" class="btn" data-start-buy="later">${tr("あとで申し込む")}</button>` + start;
+  }
   const button = (act, label, primary = false) =>
     `<button type="button" class="btn${primary ? " primary" : ""}" data-start-buy="${act}" ${ACCT.busy ? "disabled" : ""}>${tr(label)}${act === "checkout" ? I.arrow || "" : ""}</button>`;
   return back + button("later", "あとで申し込む") + (linked ? button("invite", "招待で進む") : "")
@@ -118,16 +145,27 @@ document.addEventListener("click", (e) => {
   }
   const act = e.target.closest("[data-start-buy]")?.dataset.startBuy;
   if (!act) return;
+  if (act.startsWith("link-")) { startBuyLink(act); return; }
   if (act === "checkout") {
     const win = window.open("", "_blank");
     START_BUY.opened = true;
     const url = ACCT.data?.billing_url;
-    accountOpen(url && `${url}?plan=${encodeURIComponent(startBuyPlan())}#chosen`, win);
+    accountOpen(url && `${url}?plan=${encodeURIComponent(startBuyPlan())}`, win);
     render(false);
   } else if (act === "check") startBuyRecheck();
   else if (act === "invite") startBuyFinish("invite");
   else if (act === "later") { localStorage.setItem(startBuyKey(), "later"); startGo("complete"); }
 });
+
+// Start linking; the Cloud link page continues to checkout for the plan (except for invited people).
+async function startBuyLink(act) {
+  const win = window.open("", "_blank");
+  START_BUY.linking = act === "link-invite" ? "invite" : "buy";
+  ACCT.lastNew = act === "link-new"; ACCT.expired = false; ACCT.justLinked = false;
+  const j = await accountPost({ action: "connect", new: ACCT.lastNew });
+  if (!j?.open || j.retry_after) { win?.close(); if (j?.retry_after) accountRetry(j.retry_after); return; }
+  accountOpen(START_BUY.linking === "buy" ? `${j.open}&plan=${encodeURIComponent(startBuyPlan())}` : j.open, win);
+}
 
 // Back from checkout: read the plan again.
 window.addEventListener("focus", () => {
@@ -136,5 +174,11 @@ window.addEventListener("focus", () => {
 
 // Linked inside the last step: an existing plan may already cover the wish.
 window.addEventListener("bridge:account-linked", () => {
-  if (document.querySelector("#view [data-start-buy-page]") && startBuyCovered()) startBuyFinish("paid");
+  if (!document.querySelector("#view [data-start-buy-page]")) return;
+  const linking = START_BUY.linking;
+  START_BUY.linking = "";
+  if (startBuyCovered()) startBuyFinish("paid");
+  else if (linking === "invite") startBuyFinish("invite");
+  // The browser moved on to checkout; wait for the person to come back.
+  else if (linking === "buy") START_BUY.opened = true;
 });

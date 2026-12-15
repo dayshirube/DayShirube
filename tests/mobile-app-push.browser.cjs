@@ -13,7 +13,7 @@ async function open(origin, keyReply, userAgent) {
   const errors = [], posted = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
-    localStorage.setItem('m-tab', 'settings');
+    localStorage.setItem('m-tab', 'today');
     window.Capacitor = { Plugins: { AppPush: {
       status: async () => ({ permission: 'prompt' }),
       register: async () => ({ token: 'ab'.repeat(32), env: 'production', key: 'a2V5' }),
@@ -26,7 +26,7 @@ async function open(origin, keyReply, userAgent) {
   await page.route('**/api/health', route => route.fulfill(json({ ok: true })));
   await page.route('**/api/push/key', route => route.fulfill(json(keyReply)));
   await page.route('**/api/push/subscribe', route => { posted.push(route.request().postDataJSON()); return route.fulfill(json({ ok: true })); });
-  await page.goto(`${origin}/m.html`);
+  await page.goto(`${origin}/m.html#m-settings-push`);
   await page.locator('#m-settings-push').waitFor();
   return { browser, page, errors, posted };
 }
@@ -39,6 +39,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   try {
     await a.page.locator('a[href="https://cloud.example/ai/trial/consent"]').waitFor();
     assert.equal(await a.page.locator('a[href="https://cloud.example/billing"]').count(), 0);
+    await a.page.getByText(/承認待ちや完了/).waitFor();
     await a.page.locator('[data-push-on]').click();
     await a.page.getByText('このスマホに通知を届けます').waitFor();
     assert.deepEqual(a.posted, [{ apns: 'ab'.repeat(32), env: 'production', key: 'a2V5' }]);

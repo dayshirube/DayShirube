@@ -82,6 +82,9 @@ def problems(candidate: Path, manifest: dict) -> list[str]:
             out.append(f"置けない種類のファイルです: {rel}")
         if f.stat().st_size > MAX_FILE:
             out.append(f"512KB を超えるファイルです: {rel}")
+    import pack_lint
+    out += pack_lint.frame_escape_problems(candidate)
+    out += pack_lint.ai_problems(candidate, manifest.get("network") or [])
     return out
 
 

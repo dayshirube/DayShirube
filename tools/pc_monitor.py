@@ -1,0 +1,150 @@
+"""Optional Mac load sampling while the local DayShirube server is running."""
+from __future__ import annotations
+
+from contextlib import closing
+import json
+import logging
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import threading
+import time
+
+INTERVAL = 30
+MAX_GAP = 45
+CPU_HIGH = 85
+CPU_RECOVERED = 75
+HOURS = (1, 6, 24)
+ELEVATED = {"warn", "critical"}
+LOG = logging.getLogger(__name__)
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), enabled_at REAL);
+CREATE TABLE IF NOT EXISTS samples (
+    at REAL PRIMARY KEY, cpu REAL NOT NULL, pressure TEXT, swap REAL,
+    active INTEGER NOT NULL, event TEXT
+);
+"""
+
+
+def sample() -> dict:
+    import pc_health_mac
+
+    memory = pc_health_mac._memory()
+    pressure = memory.get("pressure")
+    cpu = pc_health_mac._cpu(os.cpu_count() or 1, 99999 if pressure in ELEVATED else 20)
+    return {
+        "at": time.time(), "cpu": cpu["cpu"], "pressure": pressure,
+        "swap": memory.get("swap_used"), "top_cpu": cpu["top_cpu"][:5],
+        "top_mem": cpu["top_mem"][:5] if pressure in ELEVATED else [],
+    }
+
+
+class Monitor:
+    def __init__(self, folder: Path, notify):
+        self.path = folder / "pc-monitor.sqlite3"
+        self.notify = notify
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.error = False
+
+    def connect(self):
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        return closing(db)
+
+    def set_enabled(self, enabled: bool) -> None:
+        with self.lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.connect() as db, db:
+                db.executescript(SCHEMA)
+                if enabled != (self.enabled_at(db) is not None):
+                    db.execute("INSERT OR REPLACE INTO settings VALUES (1, ?)", (time.time() if enabled else None,))
+            self.error = False
+        self.wake.set()
+
+    @staticmethod
+    def enabled_at(db) -> float | None:
+        row = db.execute("SELECT enabled_at FROM settings WHERE id = 1").fetchone()
+        return row["enabled_at"] if row else None
+
+    def view(self, hours: int, event_at: float | None = None) -> dict:
+        if hours not in HOURS:
+            raise ValueError("Unsupported history range")
+        end = time.time()
+        span = hours * 3600
+        oldest = end - max(HOURS) * 3600
+        start = end - span
+        out = {"enabled": False, "sample_error": self.error, "start": start, "end": end, "samples": [], "events": []}
+        if not self.path.is_file():
+            return out
+        with self.lock, self.connect() as db:
+            out["enabled"] = self.enabled_at(db) is not None
+            if event_at is not None and oldest <= event_at <= end and db.execute(
+                "SELECT 1 FROM samples WHERE at = ? AND event IS NOT NULL", (event_at,)
+            ).fetchone():
+                out["start"] = start = max(oldest, min(start, event_at - span / 2))
+                out["end"] = end = start + span
+            for row in db.execute("SELECT at, cpu, pressure, swap, event FROM samples WHERE at BETWEEN ? AND ? ORDER BY at", (start, end)):
+                out["samples"].append([row["at"], row["cpu"], row["pressure"], row["swap"]])
+                if row["event"]:
+                    out["events"].append({"at": row["at"], **json.loads(row["event"])})
+        return out
+
+    def record(self, db, current, enabled_at):
+        at = current["at"]
+        recent = db.execute(
+            "SELECT * FROM samples WHERE at >= ? AND at < ? ORDER BY at DESC LIMIT 2",
+            (max(enabled_at, at - 2 * MAX_GAP), at),
+        ).fetchall()
+        active = bool(recent and at - recent[0]["at"] <= MAX_GAP and recent[0]["active"])
+        event = None
+        if len(recent) == 2 and at - recent[0]["at"] <= MAX_GAP and recent[0]["at"] - recent[1]["at"] <= MAX_GAP:
+            window = [current, *recent]
+            high_cpu = all(row["cpu"] >= CPU_HIGH for row in window)
+            high_memory = all(row["pressure"] in ELEVATED for row in window)
+            if active:
+                active = not all(row["cpu"] < CPU_RECOVERED and row["pressure"] not in ELEVATED for row in window)
+            elif high_cpu or high_memory:
+                active = True
+                event = {
+                    "reason": "both" if high_cpu and high_memory else "cpu" if high_cpu else "memory",
+                    "cpu": current["cpu"], "peak_cpu": max(row["cpu"] for row in window),
+                    "pressure": current["pressure"], "swap": current["swap"],
+                    "top_cpu": current["top_cpu"], "top_mem": current["top_mem"],
+                }
+        with db:
+            db.execute("INSERT INTO samples VALUES (?, ?, ?, ?, ?, ?)",
+                       (at, current["cpu"], current["pressure"], current["swap"], active, json.dumps(event) if event else None))
+            db.execute("DELETE FROM samples WHERE at < ?", (at - max(HOURS) * 3600,))
+        return {"at": at, **event} if event else None
+
+    def tick(self):
+        if not self.path.is_file():
+            return
+        with self.lock, self.connect() as db:
+            enabled_at = self.enabled_at(db)
+            if enabled_at is None:
+                with db:
+                    db.execute("DELETE FROM samples WHERE at < ?", (time.time() - max(HOURS) * 3600,))
+                return
+        current = sample()
+        with self.lock, self.connect() as db:
+            if self.enabled_at(db) != enabled_at:
+                return
+            event = self.record(db, current, enabled_at)
+            self.error = False
+        if event:
+            self.notify(event)
+
+    def run(self):
+        while True:
+            self.wake.clear()
+            started = time.monotonic()
+            try:
+                self.tick()
+            except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as exc:
+                if not self.error:
+                    LOG.warning("Mac load monitoring failed: %s", exc)
+                self.error = True
+            self.wake.wait(max(0, INTERVAL - (time.monotonic() - started)))

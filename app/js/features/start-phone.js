@@ -16,7 +16,8 @@ function startPhoneBody() {
       <small>${tr("ホーム画面に追加するには、iPhone は Safari の共有、Android はブラウザのメニューから選びます。再登録が必要な場合があります。")}</small>`;
   } else if (stage === "scan") {
     const url = remotePairUrl(r, p.code);
-    content = `<strong>${tr("カメラで読み取り、スマホで［登録］を押してください。")}</strong>
+    content = `<strong>${tr("スマホのアプリで［PC の DayShirube につなぐ］を開くか、カメラで読み取ってください。")}</strong>
+      ${remoteApproveHtml(r)}
       ${remotePairQr(url)}
       <small>${tr("読み取れない場合は {url} を開き、下の番号を入力します。", { url: esc(r.cloud_url) })}</small>
       ${pairCode(p.code)}
@@ -98,6 +99,7 @@ async function startPhoneRead(p, connect = false) {
   try {
     let r = await api("/api/remote");
     if (p !== startPhone) return;
+    const asked = remoteApproveKey(p.remote) !== remoteApproveKey(r);
     p.remote = r;
     if (p.deviceId) {
       const device = r.devices.find(d => d.id === p.deviceId);
@@ -113,6 +115,7 @@ async function startPhoneRead(p, connect = false) {
         return startPhoneSet(p, "expired");
       }
       if (!r.cloud_connected || !r.remote || !r.remote_cloud) throw new Error("Disconnected");
+      if (asked) render(false);   // a phone asked to be registered (remote-approve.js)
     } else {
       // Without Cloud on the account, the phone is only picked here and subscribed in the last step.
       if (startPhoneNeedsLink(r)) return startPhoneSet(p, "wish");

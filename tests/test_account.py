@@ -181,6 +181,13 @@ class AccountTest(unittest.TestCase):
         self.assertEqual((st["email"], st["plan"]["plan"], st["key_id"]), ("alice@example.com", "ai", "a" * 8))
         self.assertNotIn("t" * 40, json.dumps(st))
 
+    def test_where_the_account_started_is_passed_on_and_unknown_values_are_dropped(self):
+        self.link()
+        for given, shown in (("phone", "phone"), ("pc", "pc"), ("<b>", ""), (None, "")):
+            account.clear()
+            with self.subTest(given=given), patch.object(cloud_link, "me", return_value={"plan": "free", "signup": given}):
+                self.assertEqual(account.status(self.ws)["signup"], shown)
+
     def test_check_after_checkout_bypasses_cached_free_plan(self):
         self.link()
         with patch.object(cloud_link, "me", side_effect=[{"plan": "free"}, {"plan": "ai", "ai": True}]) as me:

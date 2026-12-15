@@ -25,7 +25,9 @@
   <link rel="stylesheet" href="start.css">
   <link rel="stylesheet" href="start-assist.css">
   <link rel="stylesheet" href="start-account.css">
+  <link rel="stylesheet" href="remote-approve.css"><!-- phone registration by approval (remote-approve.js) -->
   <link rel="stylesheet" href="start-buy.css">
+  <link rel="stylesheet" href="pack-plan.css">
   <link rel="stylesheet" href="tour.css">
   <link rel="stylesheet" href="chat-map.css">
   <link rel="stylesheet" href="chat-panel.css">
@@ -43,6 +45,7 @@
   <link rel="stylesheet" href="ui-parts.css"><!-- 部品（DSUI）の見た目。パックと同じもの -->
   <link rel="stylesheet" href="chat-widgets.css">
   <link rel="stylesheet" href="chat-tools.css">
+  <link rel="stylesheet" href="ai-orb.css"><!-- AI orb shared with the phone app (aiOrb in parts.js) -->
   <link rel="stylesheet" href="motion.css"><!-- shared motion (motion.js) -->
   <link rel="stylesheet" href="/packs.css">
   <link rel="stylesheet" id="skinCss"><!-- 設定の「見た目」で選んだ着せ替え（look.js） -->
@@ -166,6 +169,7 @@
   <script defer src="js/core/ai-request-id.js"></script>
   <script defer src="js/core/base.js"></script>
   <script defer src="js/core/icons.js"></script>
+  <script defer src="js/core/ai-orb.js"></script><!-- aiOrb (ai-orb.css) -->
   <script defer src="js/core/parts.js"></script>
   <script defer src="js/features/google-calendar.js"></script>
   <script defer src="js/features/calendar-subscriptions.js"></script>
@@ -229,6 +233,7 @@
   <script defer src="js/core/chat-media.js"></script>
   <script defer src="js/core/chat-image-editor.js"></script>
   <script defer src="js/core/chat-markdown.js"></script>
+  <script defer src="js/core/command-words.js"></script>
   <script defer src="js/core/chat-options.js"></script>
   <script defer src="js/core/chat-title-suggestion.js"></script>
   <script defer src="js/features/chat-content.js"></script>
@@ -275,6 +280,7 @@
   <script defer src="js/features/language-settings.js"></script>
   <script defer src="js/features/start-account.js"></script>
   <script defer src="js/features/start-buy.js"></script>
+  <script defer src="js/features/pack-plan.js"></script><!-- plan packs: shelf on My packs and the stored moment -->
   <script defer src="js/features/start-ai.js"></script>
   <script defer src="js/features/start-look.js"></script>
   <script defer src="js/features/start-assist.js"></script>
@@ -289,12 +295,14 @@
   <script defer src="js/features/settings-ai.js"></script>
   <script defer src="js/features/settings-integrations.js"></script>
   <script defer src="js/features/settings-remote.js"></script>
+  <script defer src="js/features/remote-approve.js"></script>
   <script defer src="js/features/settings-usage.js"></script>
   <script defer src="js/features/settings-account.js"></script>
   <script defer src="js/features/settings-support.js"></script>
   <script defer src="js/features/settings-about.js"></script>
   <script defer src="js/features/settings-developer.js"></script>
   <script defer src="js/features/apps.js"></script>
+  <script defer src="js/features/pc-monitor.js"></script>
   <script defer src="js/features/pc.js"></script>
   <script defer src="js/features/keys.js"></script>
   <script defer src="js/features/tour.js"></script>
@@ -316,6 +324,7 @@
   <script defer src="js/features/pack-community.js"></script>
   <script defer src="js/features/pack-welcome.js"></script>
   <script defer src="js/features/pack-catalog.js"></script>
+  <script defer src="js/features/pack-flag.js"></script><!-- report a pack to the official catalog (GitHub issue form) -->
   <script defer src="js/features/pack-propose.js"></script><!-- propose your pack to the official catalog -->
   <script defer src="js/features/pack-bundle.js"></script><!-- パックをファイル1つで書き出す・取り込む -->
   <script defer src="js/features/pack-lineage.js"></script>

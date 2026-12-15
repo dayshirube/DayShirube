@@ -1,0 +1,1 @@
+- Phone registration pages (code, approval request, waiting, registered) now share the phone app's launcher look: drifting light, glass fields, a gradient button and gentle motion (tools/setup_look.py).

@@ -1,7 +1,9 @@
 /* DayShirube — AI connections during Getting started. */
 "use strict";
 
-const START_AI = { connections: new Map(), pricing: null };
+// just: the agent that connected a moment ago, so its status mark pops in once.
+// phoneLink: linking was started from the AI step ("スマホで使っているアカウントをつなぐ").
+const START_AI = { connections: new Map(), pricing: null, just: null, phoneLink: false };
 const startAgentKey = () => "focus-start-agent:" + D.root;
 const startSpinner = () => `<span class="motion-spinner" aria-hidden="true"></span>`;
 
@@ -34,7 +36,7 @@ function finishStartAi(manual = false) {
 function startConnectResult(agent, phase) {
   const selection = startAiSelection();
   const hasAgent = selection.agents.includes(agent);
-  if (phase === "ready" && !hasAgent) selection.agents.push(agent);
+  if (phase === "ready" && !hasAgent) { selection.agents.push(agent); START_AI.just = { agent, at: Date.now() }; }
   else if (phase === "setup" && hasAgent) selection.agents = selection.agents.filter((id) => id !== agent);
   else return;
   localStorage.setItem(startAgentKey(), JSON.stringify(selection));
@@ -46,8 +48,9 @@ function startAiCheckButton(agent, label, busy = false) {
 }
 
 function startAiStatus(agent) {
-  return startAgents().includes(agent)
-    ? `<span class="start-ok" role="status">${I.check}${tr("接続済み")}</span>` : "";
+  if (!startAgents().includes(agent)) return "";
+  const since = START_AI.just?.agent === agent ? startSince(START_AI.just.at, 900) : -1;
+  return `<span class="start-ok${since < 0 ? "" : ` just" style="--start-elapsed:${since}ms`}" role="status">${I.check}${tr("接続済み")}</span>`;
 }
 
 function startCliHelp(agent, state) {
@@ -103,18 +106,54 @@ function startCloudActions(path) {
       : `<a class="btn sm" href="#/settings?tab=usage">${tr("利用枠を見る")}${I.arrow || ""}</a>`}
     ${startAiCheckButton(agent, "接続を確認する")}` : "";
   return row(notice + startWishToggle("ai", "DayShirube AI を使う",
-    "アカウントの接続と申し込みは、最後にまとめて行います。契約済み・招待の方も選んでください。"));
+    "契約済み・招待の方も選んでください。") + startAiPhoneLink());
 }
+
+// Already using DayShirube AI on the phone: link this PC to that account here and connect,
+// without going through the subscribe step (a free trial carries over as it is).
+function startAiPhoneLink() {
+  // The account is not read just to draw this step; the click reads it first.
+  const a = ACCT.data;
+  if (a?.linked && !a.key_invalid) return "";
+  if (START_AI.phoneLink && (a?.pairing || a?.key_invalid)) return startAccountLink();
+  return `<div class="start-ai-phone"><button type="button" class="btn sm acct-quiet" data-start-ai-phone
+    ${ACCT.busy || ACCT.retryAt > Date.now() ? "disabled" : ""}>${tr("スマホで使っているアカウントをつなぐ")}</button></div>`;
+}
+
+async function startAiPhoneConnect() {
+  const win = window.open("", "_blank");   // opened on the click, so the sign-in page is not blocked
+  if (!ACCT.data) await loadAccount();
+  START_AI.phoneLink = true;
+  START_BUY.linking = "";
+  if (ACCT.data?.linked && !ACCT.data.key_invalid) {   // linked already: just connect DayShirube AI
+    win?.close();
+    window.dispatchEvent(new CustomEvent("bridge:account-linked"));
+    return;
+  }
+  await accountConnect(win, undefined, false);
+}
+
+// Linked from the AI step: connect DayShirube AI. When the account cannot use it yet, pick it so the
+// last step offers the plan.
+window.addEventListener("bridge:account-linked", async () => {
+  if (!START_AI.phoneLink) return;
+  START_AI.phoneLink = false;
+  await checkStartAgent("bridge-ai");
+  if (!startAgents().includes("bridge-ai")) setStartWish({ ai: true });
+  render(false);
+});
 
 function startAiPaths(step) {
   const cards = step.paths.map((path) => {
-    const head = `<div class="start-path-h">${path.items ? "" : aiConnIcon(path.agent)}<b>${esc(path.title)}</b><span class="badge">${esc(path.tag)}</span></div>
-      <p class="start-path-d">${esc(path.desc)}</p>`;
+    // recommended: the first card for where the install came from (tools/install_channel.py)
+    const rec = path.recommended ? `<span class="badge start-path-rec">${esc(path.recommended)}</span>` : "";
+    const head = `<div class="start-path-h">${path.items ? "" : aiConnIcon(path.agent)}<b>${esc(path.title)}</b>${rec}<span class="badge">${esc(path.tag)}</span></div>
+      ${path.desc ? `<p class="start-path-d">${esc(path.desc)}</p>` : ""}`;
     const content = path.items ? `<ul class="start-agents">${path.items.map(startCliRow).join("")}</ul>`
       : startAiPlans() + startCloudActions(path);
-    return `<section class="start-path" data-start-path="${esc(path.id)}">${head}${content}</section>`;
+    return `<section class="start-path${path.recommended ? " is-recommended" : ""}" data-start-path="${esc(path.id)}">${head}${content}</section>`;
   });
-  return startPreference() + `<div class="start-paths">${cards.join(`<span class="start-or">${tr("または")}</span>`)}</div>`;
+  return startPreference() + `<div class="start-paths">${cards.join(`<span class="start-or">${tr("併用も可")}</span>`)}</div>`;
 }
 
 function paintStartAi(agent) {
@@ -130,6 +169,8 @@ function paintStartAi(agent) {
     const updated = page.querySelector(selector);
     (updated.querySelector("button:not([disabled])") || updated).focus({ preventScroll: true });
   }
+  // Once the page entrance is over, drop its class so the replaced box does not slide in again.
+  if (startSince(START.enter.at, 1600) < 0) page.classList.remove("start-enter", "back");
   page.querySelector("[data-start-preference]").outerHTML = startPreference();
   page.querySelector('[data-start-go="next"]').disabled = !startAgents().length && !startWish().ai;
 }
@@ -197,6 +238,7 @@ document.addEventListener("click", (e) => {
     retry.closest("[data-start-plans]").outerHTML = startAiPlans();
     return;
   }
+  if (e.target.closest?.("[data-start-ai-phone]")) { startAiPhoneConnect(); return; }
   const check = e.target.closest?.("[data-start-check-agent]");
   if (check) { checkStartAgent(check.dataset.startCheckAgent); return; }
   const login = e.target.closest?.("[data-start-login]");
@@ -232,7 +274,9 @@ const startAgentName = (id) => ({ claude: "Claude Code", codex: "Codex", antigra
 
 function startPreference() {
   const agents = startAgents();
-  return `<div data-start-preference>${agents.length ? `<b>${tr("最初に相談する AI")}</b>
+  // The box unfolds once, when the first AI connects, instead of pushing the cards down at a stroke.
+  const since = agents.length === 1 && START_AI.just ? startSince(START_AI.just.at, 600) : -1;
+  return `<div data-start-preference${since < 0 ? "" : ` class="just" style="--start-elapsed:${since}ms"`}>${agents.length ? `<b>${tr("最初に相談する AI")}</b>
     ${agents.map((id, i) => `<label><input type="radio" name="start-agent" value="${esc(id)}" ${i ? "" : "checked"}> ${esc(startAgentName(id))}</label>`).join("")}` : ""}</div>`;
 }
 

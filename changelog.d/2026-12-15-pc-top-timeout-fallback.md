@@ -1,0 +1,1 @@
+- PC: when `top` times out on a busy Mac, CPU and top processes fall back to `ps` (marked as approximate) instead of showing the raw timeout command.

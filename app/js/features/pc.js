@@ -4,8 +4,9 @@
  * 自動では読み直さない（開いたときと「取り直す」・切り替えた後だけ）。重くなる瞬間は「見張る」（pc_watch.py）でつかむ。 */
 "use strict";
 
-const PC = { data: null, loading: false, busy: "", stale: false, watch: null, watching: null, startup: null, startupLoading: false };
+const PC = { data: null, loading: false, busy: "", stale: false, watch: null, watching: null, startup: null, startupLoading: false, startupRequested: false, startupError: "" };
 const PC_WATCH_SEC = 30;
+const pcViewActive = () => route() !== "apps" && NAV_ALIAS[route()] === "pc";
 // 開いたら、まず前回の値（ブラウザに覚えたもの）を出し、裏で取り直して差し替える（last-value.js）
 async function loadPc(force = false) {
   if (!SERVED || PC.loading || (PC.data && !PC.stale && !force)) return;
@@ -13,20 +14,23 @@ async function loadPc(force = false) {
   PC.loading = true; if (force) render(false);
   try { const r = await apiGet("/api/pc"); PC.data = r; PC.stale = false; if (Object.keys(r.mac || r.win || {}).length) lastSet("pc", r); }
   catch (e) { if (PC.stale) toast("PC の状態を取り直せませんでした（前回の値を出しています）: " + e.message, "err"); else PC.data = { error: e.message }; PC.stale = false; }
-  PC.loading = false; if (route() === "pc") render(false);
+  PC.loading = false; if (pcViewActive()) render(false);
 }
 async function pcAction(body, done) {
   if (PC.busy) return; PC.busy = body.action; render(false);
   try { const r = await api("/api/pc", body); if (r.win || r.mac) { PC.data = r; PC.stale = false; lastSet("pc", r); } if (done) toast(typeof done === "function" ? done(r) : done); }
   catch (e) { toast(tr("変えられませんでした: {error}", { error: e.message }), "err"); }
-  PC.busy = ""; if (route() === "pc") render(false);
+  PC.busy = ""; if (pcViewActive()) render(false);
 }
 // 見張る: 30 秒のあいだサーバーが数秒おきに CPU を測り、終わったらまとめて返す。待つあいだはボタンの残り秒だけ書き換える（画面を作り直すと入力中の欄が消えるため）
 async function pcWatch() {
   if (PC.watching || PC.busy) return;
   PC.watching = { until: Date.now() + PC_WATCH_SEC * 1000 }; render(false);
   const left = () => Math.max(0, Math.ceil((PC.watching.until - Date.now()) / 1000));
-  const tick = setInterval(() => { const b = document.querySelector("[data-pc-watch] span"); if (b && PC.watching) b.textContent = left() ? tr("見張り中… あと {0} 秒", { 0: left() }) : tr("まとめ中…"); }, 500);
+  const tick = setInterval(() => {
+    const label = left() ? tr("見張り中… あと {0} 秒", { 0: left() }) : tr("まとめ中…");
+    for (const span of document.querySelectorAll("[data-pc-watch] span")) span.textContent = label;
+  }, 500);
   try { PC.watch = (await api("/api/pc", { action: "watch", seconds: PC_WATCH_SEC })).watch; toast(tr("見張り終わりました（平均 {0}%・最大 {1}%）", { 0: Math.round(PC.watch.avg), 1: Math.round(PC.watch.peak) })); }
   catch (e) { toast(tr("見張れませんでした: {error}", { error: e.message }), "err"); }
   clearInterval(tick); PC.watching = null; if (route() === "pc") render(false);
@@ -46,21 +50,24 @@ function pcWatchPanel() {
 // ログイン時に起動するもの: 開くたびには読まない（Windows は PowerShell を起こす・Mac のログイン項目は許可が要る）。ボタンで読む
 async function pcStartup(loginItems = false) {
   if (PC.startupLoading) return;
-  PC.startupLoading = true; render(false);
+  PC.startupRequested = true;
+  PC.startupLoading = true; PC.startupError = ""; render(false);
   try { PC.startup = (await api("/api/pc", { action: "startup", login_items: loginItems || !!PC.startup?.login_items })).startup; }
-  catch (e) { toast(tr("読めませんでした: {error}", { error: e.message }), "err"); }
-  PC.startupLoading = false; if (route() === "pc") render(false);
+  catch (e) { PC.startupError = e.message; }
+  PC.startupLoading = false; if (route() === "pc-settings") render(false);
 }
-function pcStartupPanel(mac) {
+function pcStartupPanel() {
   const st = PC.startup, ld = PC.startupLoading;
+  const mac = st?.platform === "macos";
   const btns = `<div class="pc-st-btns">${!st ? `<button class="btn sm primary" data-pc-startup ${ld ? "disabled" : ""}>${ld ? tr("読み込み中…") : tr("一覧を読む")}</button>` : `<button class="btn sm" data-pc-startup ${ld ? "disabled" : ""}>${ld ? tr("読み込み中…") : tr("読み直す")}</button>`}
     ${mac && st && !st.login_items ? `<button class="btn sm" data-pc-login-items ${ld ? "disabled" : ""} title="${tr("システム設定の「ログイン時に開く」のアプリ。System Events に聞くので、初回だけ macOS が許可を求めます")}">${tr("ログイン項目も読む")}</button>` : ""}
-    <button class="btn sm" data-pc-startup-settings title="${tr("{0}を開く。止めるのはそこで", { 0: mac ? tr("システム設定の「ログイン項目と拡張機能」") : tr("Windows の設定の「スタートアップ」") })}">${tr("設定を開く")}</button></div>`;
+    <button class="btn sm" data-pc-startup-settings>${tr("設定を開く")}</button></div>`;
   const rows = (st?.items || []).map((x) => `<div class="pc-st-row ${x.disabled ? "off" : ""}"><span class="pc-st-n"><b title="${esc(x.label || x.n)}">${esc(x.n)}</b><small title="${esc(x.detail || "")}">${esc(x.detail || "")}</small></span>
-      <span class="pc-st-kind">${esc(x.kind)}</span><span class="pc-st-when">${esc(x.when || "")}${x.disabled ? tr("・無効") : ""}</span>${x.running != null ? `<span class="pc-st-run ${x.running ? "on" : ""}">${x.running ? tr("動いている") : tr("止まっている")}</span>` : "<span></span>"}</div>`).join("");
-  const errs = (st?.errors || []).map((e) => `<div class="readonly-note">${I.alert}<span>${esc(e)}</span></div>`).join("");
-  return `<section class="panel reveal pc-startup" style="--i:10"><h3>${tr("ログイン時に起動するもの {0}", { 0: st ? `<small class="sub">${tr("{0}に取得・{1} 件", { 0: esc(agoText(st.at)), 1: st.items.length })}</small>` : "" })}</h3>
-    <p class="pc-note">${tr("{0}止めるのは「設定を開く」から（ここでは変えません）。", { 0: mac ? tr("ログインのたびに動き出すアプリと常駐プログラム（LaunchAgents）。使っていないものを止めると、起動が速くなり、メモリ・CPU も減ります。") : tr("ログインのたびに動き出すアプリ（レジストリの Run とスタートアップのフォルダ）。使っていないものを止めると、起動が速くなり、メモリ・CPU も減ります。") })}</p>
+      <span class="pc-st-kind">${esc([x.kind, x.when].filter(Boolean).join(" · "))}</span>
+      <span class="pc-st-run ${x.running ? "on" : ""}">${x.disabled ? tr("無効") : x.running == null ? "—" : x.running ? tr("動いている") : tr("止まっている")}</span></div>`).join("");
+  const errs = [PC.startupError, ...(st?.errors || [])].filter(Boolean).map((e) => `<div class="readonly-note">${I.alert}<span>${esc(e)}</span></div>`).join("");
+  const summary = st ? tr("{0}に取得・{1} 件", { 0: agoText(st.at), 1: st.items.length }) : "";
+  return `<section class="panel pc-startup-panel"><div class="pc-section-head"><h2>${tr("ログイン時に起動するもの")}</h2><span class="sub">${esc(summary)}</span></div>
     ${btns}${errs}${st ? rows ? `<div class="pc-st-list">${rows}</div>` : `<div class="empty">${tr("見つかりませんでした")}</div>` : ""}</section>`;
 }
 const pcGb = (v) => (v == null ? "—" : `${(+v).toFixed(1)}`);
@@ -78,10 +85,9 @@ function macPcPower(w) {
 // Mac のメモリ: 「未使用」は少なくて当たり前なので、使用済み（アクティビティモニタと同じ）とメモリプレッシャーで見る
 function macPcMemory(w) {
   const pr = { normal: tr("正常"), warn: tr("注意"), critical: tr("危険") }[w.pressure];
-  if (w.mem_used == null) return { l: tr("物理メモリ（macOS）"), v: "—", sub: tr("未使用 {0} GB", { 0: pcGb(w.mem_free) }), bar: "" };
-  return { l: tr("メモリ（macOS）"), v: `${pcGb(w.mem_used)}<small>/ ${pcGb(w.mem_total)} GB</small>`,
-    sub: [pr && tr("プレッシャー {0}", { 0: pr }), tr("圧縮 {0} GB", { 0: pcGb(w.mem_compressed) }), w.swap_used != null && tr("スワップ {0} GB", { 0: pcGb(w.swap_used) })].filter(Boolean).join("・"),
-    bar: pcBar(w.mem_used / w.mem_total * 100, w.pressure && w.pressure !== "normal" ? 0 : 101) };
+  const used = w.mem_used;
+  return { l: tr("メモリ"), v: pr || "—", status: w.pressure, sub: used == null ? "" : `${pcGb(used)} / ${pcGb(w.mem_total)} GB`,
+    bar: used == null ? "" : pcBar(used / w.mem_total * 100, w.pressure === "warn" || w.pressure === "critical" ? 0 : 101) };
 }
 function macPcThermal(w) {
   const t = w.thermal; if (!t) return null;
@@ -93,50 +99,76 @@ function pcDisk(w, mac) {
   const used = (1 - w.disk_free / w.disk_total) * 100;
   return { l: mac ? tr("ディスク") : tr("C ドライブ"), v: `${Math.round(w.disk_free)}<small>${tr("GB 空き")}</small>`, sub: tr("全体 {0} GB・使用 {1}%", { 0: Math.round(w.disk_total), 1: Math.round(used) }), bar: pcBar(used, 90) };
 }
-function viewPc() {
-  if (SERVED) loadPc();   // 前回の値があれば、ここで入る
-  const d = PC.data;
-  const mac = d?.platform === "macos";
-  const head = `<div class="page-head reveal"><div><div class="eyebrow">PC › STATUS</div><h1>${tr("PCの状態")}</h1><div class="sub">${tr("CPU・メモリ・熱・ディスク・電源の状態と、負荷が高いときの原因の見立て。")}</div></div>
-    <div class="head-tools">${subSeg("pc")}<div class="memo-actions"><button class="btn" data-pc-watch ${PC.loading || PC.busy || PC.watching ? "disabled" : ""} title="${tr("{0} 秒のあいだ CPU を数秒おきに測り、推移と重かったものを出す（ファンが回る・重くなる瞬間をつかむ）", { 0: PC_WATCH_SEC })}">${I.clock || ""}<span>${PC.watching ? tr("見張り中…") : tr("{0} 秒見張る", { 0: PC_WATCH_SEC })}</span></button><button class="btn primary" data-pc-refresh ${PC.loading || PC.busy ? "disabled" : ""} title="${tr("PC の状態を読み直す（数秒）")}">${I.refresh}${PC.loading ? tr("取得中…") : tr("取り直す")}</button></div></div></div>`;
-  if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
-  if (!d) return head + `<div class="sub" style="padding:20px">${tr("読み込み中…")}</div>`;
-  if (d.error) return head + `<div class="readonly-note reveal">${I.alert}<span>${esc(d.error)}</span></div>`;
-  const w = d.mac || d.win || {}, thr = d.throttle, wsl = d.wsl, b = w.battery, ai = d.ai;
-  const mb = (v) => (v >= 1024 ? `${(v / 1024).toFixed(1)} GB` : `${Math.round(v)} MB`);
+function pcPageHead(tab, actions = "") {
+  return `<div class="pc-tab-row">${subSeg(tab)}${actions ? `<div class="memo-actions">${actions}</div>` : ""}</div>`;
+}
+
+function pcUsageTable(cpu, memory, compact = false) {
+  const byCpu = new Map(cpu.map((item) => [item.n, item.v]));
+  const byMemory = new Map(memory.map((item) => [item.n, item.v]));
+  const names = [...new Set(compact ? [...cpu.slice(0, 3), ...memory.slice(0, 3)].map((item) => item.n) : [...byCpu.keys(), ...byMemory.keys()])];
+  if (!names.length) return `<div class="empty">${tr("プロセスの測定値がありません")}</div>`;
+  const maxCpu = Math.max(1, ...byCpu.values()), maxMem = Math.max(1, ...byMemory.values());
+  const cell = (value, max, format, kind) => value == null ? '<td class="pc-usage-missing">—</td>' :
+    `<td class="pc-usage-value ${kind}"><span class="pc-usage-track" aria-hidden="true"><i style="width:${value / max * 100}%"></i></span><strong>${format(value)}</strong></td>`;
+  return `<table class="pc-usage-table"><thead><tr><th scope="col">${tr("プロセス")}</th><th scope="col">CPU</th><th scope="col">${tr("メモリ")}</th></tr></thead>
+    <tbody>${names.map((name) => `<tr><th scope="row" title="${esc(name)}">${esc(name)}</th>
+      ${cell(byCpu.get(name), maxCpu, (v) => `${v}%`, "cpu")}${cell(byMemory.get(name), maxMem, (v) => v >= 1024 ? `${pcGb(v / 1024)} GB` : `${Math.round(v)} MB`, "memory")}</tr>`).join("")}</tbody></table>`;
+}
+
+const pcMb = (v) => v >= 1024 ? `${pcGb(v / 1024)} GB` : `${Math.round(v)} MB`;
+
+function pcMeasuredAt(d) {
+  return d.fetched_at ? tr("測定 {0}", { 0: new Date(d.fetched_at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }) }) : "";
+}
+
+function pcMetrics(rows) {
+  return `<div class="pc-metrics">${rows.filter(Boolean).map((x) => `<div class="pc-metric"><div class="stat-label">${x.l}</div><div class="stat-value" data-status="${esc(x.status || "")}">${x.v}</div>${x.bar || ""}<div class="rt-sub">${esc(x.sub)}</div></div>`).join("")}</div>`;
+}
+
+function pcQuitButton(x) {
+  return `<button class="btn sm" data-pc-quit="${esc(x.path)}" data-name="${esc(x.n)}" ${PC.busy ? "disabled" : ""} title="${tr("{0} を終了する（Dock の「終了」と同じ）", { 0: esc(x.n) })}">${tr("{0}（{1}）を終了", { 0: esc(x.n), 1: pcMb(x.v) })}</button>`;
+}
+
+function pcProcessPanel(d, w) {
+  const ai = d.ai;
+  const aiGroups = (ai?.groups || []).map((group) => ({ ...group, n: `${group.n} ×${group.c}` }));
+  const apps = w.apps || [];
+  return `<div class="pc-process-grid">
+    <section class="panel pc-process-ranking"><div class="pc-section-head"><h2>${tr("いまの上位プロセス")}</h2><span class="sub">${esc(pcMeasuredAt(d))}</span></div>
+      ${pcUsageTable(w.top_cpu || [], w.top_mem || [])}</section>
+    ${apps.length || aiGroups.length ? `<div class="pc-process-extras">
+      ${apps.length ? `<section class="panel pc-apps"><h3>${tr("実行中のアプリ")} <small class="sub">${tr("ヘルパーなどを足したメモリ")}</small></h3>${apps.map((x) => `<div class="pc-top-row pc-app-row"><span class="pc-n" title="${esc(x.path)}">${esc(x.n)} <small>×${x.c}</small></span>${pcBar(x.v / Math.max(1, apps[0].v) * 100, 101)}<b>${pcMb(x.v)}</b>${x.quit ? `<button class="btn sm" data-pc-quit="${esc(x.path)}" data-name="${esc(x.n)}" ${PC.busy ? "disabled" : ""} title="${tr("{0} を終了する（Dock の「終了」と同じ）", { 0: esc(x.n) })}">${tr("終了")}</button>` : `<small class="pc-app-why" title="${esc(x.why || "")}">—</small>`}</div>`).join("")}</section>` : ""}
+      ${aiGroups.length ? `<section class="panel"><h3>${tr("AI・DayShirube が使っている分")}</h3>${pcUsageTable(aiGroups.filter((group) => group.cpu != null).map((group) => ({ n: group.n, v: group.cpu })), aiGroups)}</section>` : ""}
+    </div>` : ""}
+    </div>`;
+}
+
+function pcPowerPanel(d, w, mac) {
+  const thr = d.throttle, wsl = d.wsl, b = w.battery;
   const turboCap = thr && Math.max(thr.ac, thr.dc) < 100;
-  const memUsed = w.mem_total && w.mem_free != null ? w.mem_total - w.mem_free : null;
   const vmmem = (w.top_mem || []).find((x) => x.n === "vmmemWSL");
   const charging = b && [2, 6, 7, 8, 9].includes(b.status);
-  const stats = [
-    { l: tr("CPU の負荷"), v: w.cpu != null ? `${Math.round(w.cpu)}<small>%</small>` : "—", sub: tr("{0} コア", { 0: w.cores || "?" }), bar: pcBar(w.cpu, 50) },
-    !mac && { l: tr("CPU の速度"), v: w.perf != null ? `${Math.round(w.perf)}<small>%</small>` : "—", sub: w.perf > (turboCap ? 110 : 100) ? tr("ターボで動いている（熱が出やすい）") : w.perf > 100 ? tr("ほぼ定格（ターボはオフ）") : tr("定格以下（ターボなし）"), bar: pcBar(w.perf / 1.5, 67) },
-    mac ? macPcMemory(w) : { l: tr("メモリ（Windows）"), v: memUsed != null ? `${pcGb(memUsed)}<small>/ ${pcGb(w.mem_total)} GB</small>` : "—", sub: tr("空き {0} GB", { 0: pcGb(w.mem_free) }), bar: pcBar(memUsed / w.mem_total * 100, 85) },
+  const secondaryStats = [
     mac && macPcThermal(w),
-    !mac && { l: "WSL", v: vmmem ? `${pcGb(vmmem.v / 1024)}<small>GB</small>` : "—", sub: wsl ? tr("中で使用 {0} GB・キャッシュ {1} GB", { 0: pcGb(wsl.mem_used), 1: pcGb(wsl.cache) }) : "vmmemWSL", bar: "" },
-    pcDisk(w, mac),
-    mac ? macPcPower(w) : { l: tr("電源"), v: b ? `${b.charge}<small>%</small>` : "AC", sub: b ? (charging ? tr("電源につないでいる") : tr("バッテリー駆動")) : tr("バッテリーなし"), bar: "" },
-  ];
-  const lv = { warn: I.alert, info: I.note || I.alert, ok: I.check || "" };
-  const quitBtn = (x) => `<button class="btn sm" data-pc-quit="${esc(x.path)}" data-name="${esc(x.n)}" ${PC.busy ? "disabled" : ""} title="${tr("{0} を終了する（Dock の「終了」と同じ）", { 0: esc(x.n) })}">${tr("{0}（{1}）を終了", { 0: esc(x.n), 1: mb(x.v) })}</button>`;
-  const advice = (d.advice || []).map((a) => `<li class="pc-adv ${a.level}">${lv[a.level] || ""}<span>${esc(a.text)}${a.quit?.length ? `<span class="pc-adv-quit">${a.quit.map(quitBtn).join("")}</span>` : ""}</span></li>`).join("");
-  const errs = (d.errors || []).length ? `<div class="readonly-note reveal">${I.alert}<span>${d.errors.map(esc).join("<br>")}</span></div>` : "";
-  const topRow = (x, max, unit) => `<div class="pc-top-row"><span class="pc-n" title="${esc(x.n)}">${esc(x.n)}${x.c > 1 ? ` <small>×${x.c}</small>` : ""}</span>${pcBar(x.v / max * 100, 101)}<b>${unit(x.v)}</b></div>`;
-  const cpuMax = Math.max(10, ...(w.top_cpu || []).map((x) => x.v)), memMax = Math.max(1, ...(w.top_mem || []).map((x) => x.v));
-
+    mac && w.swap_used != null && { l: tr("スワップ使用量"), v: `${pcGb(w.swap_used)}<small>GB</small>`, sub: w.mem_compressed == null ? "" : tr("圧縮 {0} GB", { 0: pcGb(w.mem_compressed) }) },
+    w.uptime_days != null && { l: tr("起動から"), v: esc(tr("{0} 日", { 0: w.uptime_days })), sub: "" },
+    !mac && { l: tr("CPU の速度"), v: w.perf != null ? `${Math.round(w.perf)}<small>%</small>` : "—", sub: w.perf > (turboCap ? 110 : 100) ? tr("ターボで動いている（熱が出やすい）") : w.perf > 100 ? tr("ほぼ定格（ターボはオフ）") : tr("定格以下（ターボなし）"), bar: pcBar(w.perf / 1.5, 67) },
+    !mac && { l: "WSL", v: vmmem ? `${pcGb(vmmem.v / 1024)}<small>GB</small>` : "—", sub: wsl ? tr("中で使用 {0} GB・キャッシュ {1} GB", { 0: pcGb(wsl.mem_used), 1: pcGb(wsl.cache) }) : "vmmemWSL" },
+  ].filter(Boolean);
   // ターボ
   const turboOn = thr ? Math.max(thr.ac, thr.dc) >= 100 : null;
-  const turbo = `<div class="pc-ctl"><div><b>${tr("ターボ")}</b><small>${tr("「プロセッサの最大の状態」を 99% にすると、ターボが止まって熱とファンが減ります。普段の作業ではまず遅さを感じません")}</small></div>
+  const turbo = `<div class="pc-ctl"><div><b>${tr("ターボ")}</b></div>
     ${thr ? `<div class="seg" data-seg-keys="off" role="group"><button class="${turboOn ? "" : "on"}" data-pc-turbo="0" ${PC.busy ? "disabled" : ""}>${tr("オフ（静か）")}</button><button class="${turboOn ? "on" : ""}" data-pc-turbo="1" ${PC.busy ? "disabled" : ""}>${tr("オン（速い）")}</button></div>
       <small class="pc-cur">${tr("今: 電源接続時 {0}%・バッテリー {1}%", { 0: thr.ac, 1: thr.dc })}</small>` : `<small class="sub">${tr("読めませんでした")}</small>`}</div>`;
   // 電源モード
   const modes = d.modes || {};
-  const mode = `<div class="pc-ctl"><div><b>${tr("電源モード")}</b><small>${tr("Windows の設定の「電源モード」と同じもの。「最適な電力効率」がいちばん静か。今の電源（{0}）の分を変えます", { 0: charging || !b ? tr("電源接続時") : tr("バッテリー") })}</small></div>
+  const mode = `<div class="pc-ctl"><div><b>${tr("電源モード")}</b><small>${charging || !b ? tr("電源接続時") : tr("バッテリー駆動")}</small></div>
     <div class="seg" data-seg-keys="off" role="group">${Object.entries(modes).map(([k, v]) => `<button class="${w.mode === k ? "on" : ""}" data-pc-mode="${k}" ${PC.busy ? "disabled" : ""}>${esc(v)}</button>`).join("")}</div>
     <button class="btn sm" data-pc-settings title="${tr("Windows の設定の「電源とバッテリー」を開く")}">${tr("設定を開く")}</button></div>`;
   // 電源プラン
   const sch = d.schemes || [];
-  const plan = `<div class="pc-ctl"><div><b>${tr("電源プラン")}</b><small>${sch.length > 1 ? tr("ターボの設定はプランごと。切り替えたら上のターボも確かめてください") : tr("この PC のプランは1つだけです（会社の PC ではよくあります）。静かにするのは上のターボと電源モードで")}</small></div>
+  const plan = `<div class="pc-ctl"><div><b>${tr("電源プラン")}</b></div>
     <div class="seg" data-seg-keys="off" role="group">${sch.map((s) => `<button class="${s.active ? "on" : ""}" data-pc-scheme="${esc(s.guid)}" ${PC.busy || sch.length < 2 ? "disabled" : ""}>${esc(s.name)}</button>`).join("")}</div></div>`;
   // WSL
   const c = wsl?.config || {};
@@ -152,28 +184,64 @@ function viewPc() {
 
   // 低電力モード（Mac。電源ごと。切り替えるときに macOS のパスワードを聞かれる）
   const lp = w.low_power_by || {};
-  const lowPower = mac && Object.keys(lp).length ? `<div class="pc-ctl"><div><b>${tr("低電力モード")}</b><small>${tr("CPU を控えめに動かして、熱とファンの音・電池の減りを抑えます。普段の作業ではまず遅さを感じません。切り替えるときに macOS のパスワードを聞かれます")}</small></div>
+  const lowPower = mac && Object.keys(lp).length ? `<div class="pc-ctl"><div><b>${tr("低電力モード")}</b><small>${tr("変更時に macOS の認証が必要です")}</small></div>
     <div class="pc-lp">${["ac", "battery"].filter((k) => k in lp).map((k) => `<span>${k === "ac" ? tr("電源アダプタ") : tr("バッテリー")}</span><div class="seg" data-seg-keys="off" role="group"><button class="${lp[k] ? "" : "on"}" data-pc-lowpower="${k}" data-on="0" ${PC.busy ? "disabled" : ""}>${tr("オフ")}</button><button class="${lp[k] ? "on" : ""}" data-pc-lowpower="${k}" data-on="1" ${PC.busy ? "disabled" : ""}>${tr("オン（静か）")}</button></div>`).join("")}</div></div>` : "";
-  const macControls = lowPower + `<div class="pc-ctl"><div><b>${tr("電源設定")}</b><small>${lowPower ? tr("スリープなど、そのほかの電源の設定はシステム設定で") : tr("システム設定で、対応機種の低電力モードを選べます")}</small></div><button class="btn sm" data-pc-settings>${tr("電源設定を開く")}</button></div>
-    <div class="pc-ctl"><div><b>${tr("アクティビティモニタ")}</b><small>${tr("プロセスごとの負荷やメモリプレッシャーを詳しく見られます")}</small></div><button class="btn sm" data-pc-activity>${tr("アクティビティモニタを開く")}</button></div>`;
+  const macControls = lowPower + `<div class="pc-system-links"><button class="btn sm" data-pc-settings>${tr("電源設定を開く")}</button>
+    <button class="btn sm" data-pc-activity>${tr("アクティビティモニタを開く")}</button></div>`;
   const taskManager = d.task_manager ? `<div class="pc-ctl"><div><b>${tr("タスク マネージャー")}</b></div><button class="btn sm" data-pc-task-manager>${tr("タスク マネージャーを開く")}</button></div>` : "";
-  return head + errs + `<section class="stats pc-stats">${stats.filter(Boolean).map((x, k) => `<div class="stat reveal" style="--i:${k}"><div class="stat-label">${x.l}</div><div class="stat-value">${x.v}</div>${x.bar}<div class="rt-sub">${esc(x.sub)}</div></div>`).join("")}</section>
-    ${advice ? `<section class="panel reveal pc-advice" style="--i:5"><h3>${tr("見立て")} <small class="sub">${tr("{0}に取得{1}", { 0: esc(agoText(d.fetched_at)), 1: w.uptime_days != null ? tr("・起動してから {0}", { 0: w.uptime_days < 1 ? tr("1日以内") : Math.floor(w.uptime_days) + "日" }) : "" })}</small></h3><ul>${advice}</ul></section>` : ""}
-    <section class="panel reveal pc-ctls" style="--i:6"><h3>${mac && !lowPower ? tr("設定と詳しい状態") : tr("静かにする")}</h3>${mac ? macControls : turbo + mode + plan + wslCtl + taskManager}</section>
-    ${pcWatchPanel()}
-    <div class="pc-tops">
-      ${(w.apps || []).length ? `<section class="panel reveal pc-apps" style="--i:7"><h3>${tr("アプリ別")} <small class="sub">${tr("ヘルパーなどを足したメモリ")}</small></h3>${w.apps.map((x) => `<div class="pc-top-row pc-app-row"><span class="pc-n" title="${esc(x.path)}">${esc(x.n)} <small>×${x.c}</small></span>${pcBar(x.v / Math.max(1, w.apps[0].v) * 100, 101)}<b>${mb(x.v)}</b>${x.quit ? `<button class="btn sm" data-pc-quit="${esc(x.path)}" data-name="${esc(x.n)}" ${PC.busy ? "disabled" : ""} title="${tr("{0} を終了する（Dock の「終了」と同じ）", { 0: esc(x.n) })}">${tr("終了")}</button>` : `<small class="pc-app-why" title="${esc(x.why || "")}">—</small>`}</div>`).join("")}</section>` : ""}
-      <section class="panel reveal" style="--i:7"><h3>${tr("CPU を使っているもの")}</h3>${(w.top_cpu || []).map((x) => topRow(x, cpuMax, (v) => `${v}%`)).join("") || `<div class="empty">—</div>`}</section>
-      <section class="panel reveal" style="--i:8"><h3>${tr("メモリを使っているもの")}</h3>${(w.top_mem || []).map((x) => topRow(x, memMax, mb)).join("") || `<div class="empty">—</div>`}</section>
-      ${ai?.groups?.length ? `<section class="panel reveal" style="--i:9"><h3>${tr("AI・DayShirube が使っている分")}</h3>${ai.groups.map((x) => `<div class="pc-top-row"><span class="pc-n" title="${esc(x.n)}">${esc(x.n)} <small>×${x.c}</small></span>${pcBar(x.v / Math.max(1, ai.mem) * 100, 101)}<b>${mb(x.v)}</b></div>`).join("")}
-        <p class="pc-note">${tr("合計 {0}・{1} プロセス。Claude Code・Codex（CLI）と DayShirube、それぞれが動かしているプロセス（シェル・テストなど）の実メモリの合計。{2}{3}", { 0: mb(ai.mem), 1: ai.c, 2: mac ? "" : tr("WSL の中だけを数えます。"), 3: ai.groups.some((x) => x.cpu >= 1) ? `CPU: ${ai.groups.filter((x) => x.cpu >= 1).map((x) => `${esc(x.n)} ${x.cpu}%`).join("・")}` : "" })}</p></section>` : ""}
-    </div>
-    ${pcStartupPanel(mac)}
-    <p class="ask-hint">${tr("CPU の値は 1 秒間の平均で、全コアを 100% としたもの（同じ名前のプロセスは合計）。{0}", { 0: mac ? tr("プロセスのメモリは物理フットプリント。メモリが足りているかはプレッシャー（正常・注意・危険）で見ます（Mac は空いているメモリをキャッシュに使うので、未使用が少ないのは普通）。ディスクの空きは、Finder の「使用可能」（削除できる分も含む）より少なめに出ます。負荷が気になるときは「取り直す」で再測定できます。") : tr("メモリはワーキングセット。PowerShell を起こすこと自体が少し CPU を使うので、自動では読み直しません。ファンがうるさいその瞬間に「取り直す」と原因をつかみやすいです。会社の管理ツール（SKYSEA・Defender など）は止められません。") })}</p>`;
+  return `<section class="panel pc-power-panel"><div class="pc-section-head"><h2>${tr("電源・システム設定")}</h2></div>
+    ${pcMetrics([mac ? macPcPower(w) : null, ...secondaryStats])}${mac ? macControls : turbo + mode + plan + wslCtl + taskManager}</section>`;
 }
+
+function viewPc() {
+  const r = route();
+  if (SERVED) loadPc();
+  const d = PC.data;
+  const mac = d?.platform === "macos";
+  const disabled = !SERVED || PC.loading || PC.busy;
+  const watch = r === "pc" && (PC_MONITOR.error !== "waiting" || PC.watch)
+    ? `<button class="btn" data-pc-watch ${disabled || PC.watching ? "disabled" : ""} title="${tr("CPU の変化と上位プロセスを記録")}">${I.clock || ""}<span>${PC.watching ? tr("見張り中…") : tr("{0} 秒見張る", { 0: PC_WATCH_SEC })}</span></button>` : "";
+  const head = pcPageHead(r, watch + `<button class="btn" data-pc-refresh ${disabled ? "disabled" : ""}>${I.refresh}${PC.loading ? tr("取得中…") : tr("更新")}</button>`);
+  if (!SERVED) return head + `<div class="readonly-note">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
+  if (!d) return head + `<div class="empty">${tr("読み込み中…")}</div>`;
+  if (d.error) return head + `<div class="readonly-note">${I.alert}<span>${esc(d.error)}</span></div>`;
+  const w = d.mac || d.win || {};
+  const errs = (d.errors || []).length ? `<div class="readonly-note">${I.alert}<span>${d.errors.map(esc).join("<br>")}</span></div>` : "";
+  if (r === "pc-processes") return head + `<div class="pc-dashboard">${pcProcessPanel(d, w)}${errs}</div>`;
+  if (r === "pc-settings") {
+    if (!PC.startupRequested) queueMicrotask(() => { if (route() === r && !PC.startupRequested) pcStartup(); });
+    return head + `<div class="pc-dashboard"><div class="pc-settings-grid">${pcPowerPanel(d, w, mac)}${pcStartupPanel()}</div>${errs}</div>`;
+  }
+
+  const b = w.battery;
+  const memUsed = w.mem_total && w.mem_free != null ? w.mem_total - w.mem_free : null;
+  const charging = b && [2, 6, 7, 8, 9].includes(b.status);
+  const stats = [
+    { l: tr("CPU の負荷"), v: w.cpu != null ? `${Math.round(w.cpu)}<small>%</small>` : "—", sub: w.cores ? tr("{0} コア", { 0: w.cores }) : "", bar: w.cpu == null ? "" : pcBar(w.cpu, 85) },
+    mac ? macPcMemory(w) : { l: tr("メモリ（Windows）"), v: memUsed != null ? `${pcGb(memUsed)}<small>/ ${pcGb(w.mem_total)} GB</small>` : "—", sub: tr("空き {0} GB", { 0: pcGb(w.mem_free) }), bar: memUsed == null ? "" : pcBar(memUsed / w.mem_total * 100, 85) },
+    pcDisk(w, mac),
+    mac ? macPcPower(w) : { l: tr("電源"), v: b ? `${b.charge}<small>%</small>` : "AC", sub: b ? (charging ? tr("電源につないでいる") : tr("バッテリー駆動")) : tr("バッテリーなし"), bar: "" },
+  ];
+
+  const advice = (d.advice || []).filter((item) => item.level === "warn").map((item) =>
+    `<li class="pc-adv warn">${I.alert}<span>${esc(item.text)}${item.quit?.length ? `<span class="pc-adv-quit">${item.quit.map(pcQuitButton).join("")}</span>` : ""}</span></li>`).join("");
+  const processes = `<section class="pc-current-processes"><div class="pc-section-head"><h3>${tr("いま負荷が大きいプロセス")}</h3></div>${pcUsageTable(w.top_cpu || [], w.top_mem || [], true)}</section>`;
+  return head + `<div class="pc-dashboard">
+    <section class="panel pc-overview"><div class="pc-section-head"><h2>${tr("いまの状態")}</h2><span class="sub">${esc(pcMeasuredAt(d))}</span></div>${pcMetrics(stats)}</section>
+    ${advice ? `<section class="pc-assessment" aria-label="${tr("確認ポイント")}"><ul class="pc-advice-list">${advice}</ul></section>` : ""}
+    ${pcWatchPanel()}
+    ${mac ? pcMonitorPanel(processes) : `<section class="panel">${processes}</section>`}
+    ${errs}
+  </div>`;
+}
+
 document.addEventListener("click", (e) => {
-  const el = e.target; if (!(el instanceof Element) || route() !== "pc") return;
-  if (el.closest("[data-pc-refresh]")) { loadPc(true); return; }
+  const el = e.target; if (!(el instanceof Element) || !pcViewActive()) return;
+  if (el.closest("[data-pc-refresh]")) {
+    loadPc(true);
+    if (route() === "pc" && PC.data?.platform === "macos") pcLoadMonitor({ refresh: true });
+    return;
+  }
   if (el.closest("[data-pc-watch]")) { pcWatch(); return; }
   if (el.closest("[data-pc-startup]")) { pcStartup(); return; }
   if (el.closest("[data-pc-login-items]")) { pcStartup(true); return; }

@@ -5,7 +5,8 @@
 const startAccountLeft = (pend) => tr("あと {0} 分", { 0: Math.max(1, Math.ceil((pend.expires - Date.now() / 1000) / 60)) });
 
 // hint: a short line shown above the buttons before linking starts.
-function startAccountLink(hint = "") {
+// query: appended to the browser link (the subscribe step passes "&plan=…" to continue to checkout).
+function startAccountLink(hint = "", query = "") {
   if (!ACCT.data && !ACCT.error) loadAccount();
   const a = ACCT.data;
   const pend = a?.pairing;
@@ -21,7 +22,7 @@ function startAccountLink(hint = "") {
       <p class="start-account-wait"><span>${tr("ブラウザに同じ番号が出たら［この PC をつなぐ］を押してください")
         .replace(/^(.+?出たら)(.+)$/, '<span class="start-account-phrase">$1</span><span class="start-account-phrase">$2</span>')}</span></p>
       <div class="start-account-acts">
-        <a class="btn sm" href="${esc(pend.verify_url)}" target="_blank" rel="noopener">${tr("ブラウザで開き直す")}${I.arrow || ""}</a>
+        <a class="btn sm" href="${esc(pend.verify_url + query)}" target="_blank" rel="noopener">${tr("ブラウザで開き直す")}${I.arrow || ""}</a>
         <button type="button" class="btn sm acct-quiet" data-acct-cancel ${ACCT.busy ? "disabled" : ""}>${tr("やめる")}</button>
         <span class="start-account-left">${startSpinner()}<span data-start-account-left>${startAccountLeft(pend)}</span></span>
       </div></div>`;
