@@ -368,7 +368,11 @@ const PACK_CATEGORIES = [["work", "仕事"], ["life", "暮らし"], ["learn", "�
 let packCategory = "all";
 const packIsSet = p => p.kind === "pack" && !!p.features?.length && !p.routes?.length;   // 画面を持たず、機能を集めたもの
 const packFeatureItems = p => (p.features || []).map(id => (D.packs || []).find(x => x.id === id && x.official)).filter(Boolean);
-const packOpenHref = p => p.routes?.length ? `#/${typeof navTarget === "function" && NAV_SUBS?.[p.routes[0]] ? navTarget(p.routes[0]) : encodeURIComponent(p.routes[0])}` : "";
+// Built-in packs list their screens in routes, workspace packs in screens
+const packOpenHref = p => {
+  const route = p.routes?.[0] || p.screens?.[0]?.route;
+  return route ? `#/${typeof navTarget === "function" && NAV_SUBS?.[route] ? navTarget(route) : encodeURIComponent(route)}` : "";
+};
 const packCategoryName = c => tr((PACK_CATEGORIES.find(([id]) => id === c) || [, "そのほか"])[1]);
 // 機能が入っているパック（セット）の名前
 const packParents = p => (p.included_by || []).map(id => {

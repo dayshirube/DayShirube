@@ -470,7 +470,7 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .pk-doc-tiles b { font-size: calc(13.5px * var(--fs, 1)); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
 
 .pk-status.is-conflict { color: var(--ink-2); background: color-mix(in srgb, var(--critical, #c2410c) 10%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--critical, #c2410c) 28%, transparent); }
-.pk-doc-band .pk-doc-actions .pk-status.is-conflict { display: none; }   /* 説明の中では下の案内で伝える */
+.pk-doc-band .pk-doc-actions .pk-status:is(.is-conflict, .is-here) { display: none; }   /* 説明の中では下の案内で伝える */
 .pk-doc-conflict {
   display: flex; align-items: flex-start; gap: 10px; max-width: 46em; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px;
   font-size: calc(13px * var(--fs, 1)); line-height: 1.6; color: #fff; background: #0000002e; box-shadow: inset 0 0 0 1px #ffffff40;

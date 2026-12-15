@@ -79,6 +79,7 @@ Object.assign(UI_MESSAGES_EN, {
   "「…」から更新の取り込み・配布候補づくり・元から切り離すができます。名前を押すと版の履歴と派生が見られます。": "Use … to bring in updates, prepare a release, or detach from the original. Select a name to see its version history and derivatives.",
   "「…」から、表示や初期値だけ変える「値の派生」か、コードごと作り変える「コード派生」を作れます。": "Use … to create a value derivative (labels and defaults only) or a code derivative (rework the code).",
   "手元に同じ ID あり": "Same ID installed",
+  "手元にあります": "Already here",
   "手元に同じ ID のパックがあるため、追加できません": "A pack with the same ID is already here, so this one can't be added",
   "手元の「{0}」と同じ ID（{1}）のため、このままでは追加できません。こちらを使うときは、マイパックの「…」→「外す」で手元のものを外してから追加してください。": "It uses the same ID ({1}) as your “{0}”, so it can't be added as is. To use this one, remove yours in My packs (… → Remove) first, then add it.",
   "マイパックを開く": "Open My packs",
