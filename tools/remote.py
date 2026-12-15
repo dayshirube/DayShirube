@@ -62,7 +62,7 @@ DOC_GET = {"/api/md", "/api/raw", "/api/pdf", "/api/chat-video"}
 ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "/js/mobile/look.js", "/pack-ui.js", "/js/locales/en.js", "/js/core/i18n.js", "/js/core/chat-media.js", "/js/core/chat-title-suggestion.js",
                        "/mobile-nav.css", "/pack-sdk.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js", "/js/core/pack-frame.js",
                        "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/ask-actions.js",
-                       "/chat-markdown.css", "/js/core/chat-markdown.js",
+                       "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/command-words.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/js/mobile/mobile.js", "/js/mobile/chat.js", "/js/mobile/chat-attach.js", "/js/mobile/chat-approve.js",
                        "/js/mobile/approval-notice.js",

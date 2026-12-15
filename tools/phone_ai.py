@@ -27,7 +27,9 @@ def _progress(result, *, summary=False):
             continue
         key = event.get("id")
         if kind == "approve":
-            approvals[key] = {field: event.get(field, "") for field in ("id", "name", "summary", "effects", "note", "text")}
+            card = {field: event.get(field, "") for field in ("id", "name", "summary", "text")}
+            card.update({field: event[field] for field in ("effects", "note") if event.get(field)})
+            approvals[key] = card
         elif kind == "approved":
             approvals.pop(key, None)
             answer = event.get("allow")
@@ -153,7 +155,7 @@ class PhoneAI:
                 if not card or card["id"] != expected:
                     return {"state": "closed"}
                 if not answer:
-                    return {"state": "approval", "approval": {k: card[k] for k in ("name", "summary", "effects", "note", "text")}}
+                    return {"state": "approval", "approval": {k: v for k, v in card.items() if k != "id"}}
                 self.approve(job, expected, data["allow"], remember=False)
             except ValueError:
                 return {"state": "closed"}

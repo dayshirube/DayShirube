@@ -962,12 +962,15 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
                              request_id=req.get("request_id"), service_tier=req.get("service_tier"))
             CHAT_JOBS[jid]["pack_welcome"] = marker
             return jid
+    context = {"place": str(req["cwd"])} if req.get("cwd") else {}
+    if phone_delivery is not None:
+        context["phone_delivery"] = phone_delivery
     return chat_start(str(req.get("message") or ""), req.get("session") or None, req.get("model") or None,
                       req.get("mode") or "safe", req.get("project") or None, str(req.get("title") or "")[:60] or None,
                       req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
                       req.get("active_session"), str(req.get("handoff_note") or "") or None, req.get("effort") or None,
                       request_id=req.get("request_id"), local_controls=local_controls, development=development,
-                      phone_delivery=phone_delivery, service_tier=req.get("service_tier"), **({"place": str(req["cwd"])} if req.get("cwd") else {}))
+                      service_tier=req.get("service_tier"), **context)
 
 
 def chat_start(message: str, session: str | None, model: str | None, mode: str, project: str | None = None,

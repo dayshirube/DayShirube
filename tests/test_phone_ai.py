@@ -164,6 +164,10 @@ class PhoneAITest(unittest.TestCase):
                 self.pc.handle("phone", invalid)
         self.assertEqual(self.pc.handle("phone", lookup), {"state": "approval", "approval": {
             "name": "Bash", "summary": "check", "text": "preview"}})
+        events[-1].update(effects=["writes a file"], note="Check the generated report")
+        self.assertEqual(self.pc.handle("phone", lookup), {"state": "approval", "approval": {
+            "name": "Bash", "summary": "check", "text": "preview",
+            "effects": ["writes a file"], "note": "Check the generated report"}})
         events.extend([dict(k="approved", id="one", expired=True), dict(k="approve", id="two")])
         self.assertEqual(self.pc.handle("phone", lookup), {"state": "closed"})
         self.assertEqual(self.pc.handle("phone", answer), {"state": "closed"})
