@@ -11,6 +11,7 @@ import tempfile
 
 import yaml
 
+from contained_paths import child, linked, check_tree
 import packs
 import pack_publish_review
 
@@ -22,7 +23,7 @@ REPORT = "preview.json"
 
 
 def publish_root(ws: Path) -> Path:
-    out = ws.resolve() / ".bridge" / "pack-publish"
+    out = child(ws.resolve(), ".bridge/pack-publish")
     if out.resolve() != out:
         raise ValueError("配布候補の保存先にシンボリックリンクは使えません")
     return out
@@ -37,7 +38,7 @@ def _candidate_pattern(pack_id: str) -> re.Pattern:
 def candidate_path(out: Path, pack_id: str, candidate_id: str) -> Path:
     if not _candidate_pattern(pack_id).fullmatch(candidate_id):
         raise ValueError("同じパックの配布候補 ID を指定してください")
-    candidate = out / candidate_id / pack_id
+    candidate = packs.pack_path(child(out, candidate_id), pack_id)
     if not candidate.is_dir() or candidate.resolve() != candidate:
         raise ValueError(f"配布候補を読めません（{candidate_id}）")
     return candidate
@@ -53,12 +54,12 @@ def _copy_candidate(source: Path, candidate: Path) -> tuple[list[str], list[str]
             if (name.startswith(".") or name.endswith("~") or entry.suffix.lower() in LOCAL_SUFFIXES
                     or name in LOCAL_DIRS or (folder == source and name in TOP_LEVEL_LOCAL)):
                 excluded.append(relative.as_posix())
-            elif entry.is_symlink():
+            elif linked(entry):
                 raise ValueError(f"配布候補にシンボリックリンクを含められません: {relative}")
             elif entry.is_dir():
                 copy_folder(entry)
             elif entry.is_file():
-                dest = candidate / relative
+                dest = child(candidate, relative)
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(entry, dest)
                 included.append(relative.as_posix())
@@ -73,15 +74,15 @@ def _comparison(out: Path, pack_id: str, requested: str | None, files: dict, pac
     if requested is None:
         names = _candidate_pattern(pack_id)
         available = [folder for folder in out.iterdir() if names.fullmatch(folder.name)
-                     and not folder.is_symlink() and (folder / REPORT).is_file()]
+                     and not linked(folder) and not linked(folder / REPORT) and (folder / REPORT).is_file()]
         latest = max(available, key=lambda folder: ((folder / REPORT).stat().st_mtime_ns, folder.name), default=None)
         if latest is None:
             return None
         requested = latest.name
     baseline = candidate_path(out, pack_id, requested)
     marker = baseline.parent / REPORT
-    if (marker.is_symlink() or not (baseline / "pack.yaml").is_file()
-            or any(path.is_symlink() for path in baseline.rglob("*"))):
+    check_tree(baseline)
+    if linked(marker) or not (baseline / "pack.yaml").is_file():
         raise ValueError(f"比較元の配布候補を読めません（{requested}）")
     before = packs.file_hashes(baseline)
     if marker.is_file():
@@ -100,7 +101,7 @@ def preview(ws: Path, pack_id: str, compare: str | None = None) -> dict:
     if not packs.ID_RE.fullmatch(pack_id):
         raise ValueError("パック ID は英小文字・数字・ハイフンで指定してください")
     ws = ws.resolve()
-    source = packs.local_root(ws) / pack_id
+    source = packs.pack_path(packs.local_root(ws), pack_id)
     if not source.is_dir() or source.resolve() != source:
         raise ValueError(f"ワークスペースの packs/{pack_id} に実フォルダがありません")
     import pack_fork
@@ -110,10 +111,12 @@ def preview(ws: Path, pack_id: str, compare: str | None = None) -> dict:
 
     out = publish_root(ws)
     out.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix=f".pending-{pack_id}-", dir=out))
-    finished = out / staging.name.removeprefix(".pending-")
-    candidate = staging / pack_id
+    staging = Path(tempfile.mkdtemp(prefix=".pending-", dir=out))
     try:
+        finished = child(out, pack_id + "-" + staging.name.removeprefix(".pending-"))
+        if finished.exists():
+            raise FileExistsError(finished)
+        candidate = packs.pack_path(staging, pack_id)
         included, excluded = _copy_candidate(source, candidate)
         if "pack.yaml" not in included:
             raise ValueError("pack.yaml がありません")

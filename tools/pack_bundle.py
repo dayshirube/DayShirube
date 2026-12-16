@@ -16,6 +16,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from contained_paths import check_tree, child
 import packs
 import yaml
 
@@ -46,15 +47,19 @@ def _clean_manifest(d: Path) -> None:
 
 def export(ws: Path, pack_id: str) -> tuple[str, bytes]:
     """ワークスペースのパックを ZIP にする。(ファイル名, 中身) を返す"""
-    src = packs.local_root(ws) / pack_id
-    if not packs.ID_RE.match(pack_id) or not (src / "pack.yaml").is_file():
+    if not packs.ID_RE.fullmatch(pack_id):
+        raise ValueError("パックの id が不正です")
+    src = packs.pack_path(packs.local_root(ws), pack_id)
+    check_tree(src, skip=SKIP)
+    if not (src / "pack.yaml").is_file():
         raise ValueError(f"書き出せるのはワークスペースのパックだけです（{pack_id} はありません）")
     manifest = yaml.safe_load((src / "pack.yaml").read_text(encoding="utf-8")) or {}
     if isinstance(manifest.get("based_on"), dict) and manifest["based_on"].get("mode") == "code":
         raise ValueError("自分用のコード派生は書き出せません（受け取る側で取り込めないため）")
     with tempfile.TemporaryDirectory(prefix="dayshirube-pack-") as tmp:
-        d = Path(tmp) / pack_id
-        shutil.copytree(src, d, ignore=lambda _, names: [n for n in names if _skip(Path(n))], symlinks=False)
+        d = packs.pack_path(Path(tmp), pack_id)
+        shutil.copytree(src, d, ignore=lambda _, names: [n for n in names if _skip(Path(n))], symlinks=True)
+        check_tree(d)
         _clean_manifest(d)
         info = {"format": FORMAT, "id": pack_id, "name": str(manifest.get("name") or pack_id),
                 "version": str(manifest.get("version") or ""), "sha256": packs.tree_hash(d)}
@@ -82,28 +87,30 @@ def _extract(data: bytes, dst: Path) -> dict:
         except (KeyError, ValueError):
             raise ValueError("DayShirube のパックのファイルではありません（dayshirube-pack.json がありません）") from None
         pid = str(info.get("id") or "") if isinstance(info, dict) else ""
-        if not packs.ID_RE.match(pid):
+        if not packs.ID_RE.fullmatch(pid):
             raise ValueError("パックのファイルの id が不正です")
         if int(info.get("format") or 0) > FORMAT:
             raise ValueError("新しい版の DayShirube で書き出されたファイルです。本体を更新してから取り込んでください")
         items = [x for x in z.infolist() if x.filename != MANIFEST]
         if len(items) > MAX_FILES or sum(x.file_size for x in items) > MAX_UNZIPPED:
             raise ValueError("中身が多すぎます")
-        root = (dst / pid).resolve()
+        root = packs.pack_path(dst, pid)
         for x in items:
             parts = Path(x.filename).parts
             if x.filename.startswith(("/", "\\")) or "\\" in x.filename or ".." in parts or not parts or parts[0] != pid:
                 raise ValueError(f"パックの外を指すファイルがあります（{x.filename}）")
             if stat.S_ISLNK(x.external_attr >> 16):
                 raise ValueError(f"リンクのファイルは取り込めません（{x.filename}）")
-            out = (dst / x.filename).resolve()
+            out = child(dst, x.filename)
             if not out.is_relative_to(root):
                 raise ValueError(f"パックの外を指すファイルがあります（{x.filename}）")
             if x.is_dir():
                 out.mkdir(parents=True, exist_ok=True)
                 continue
             out.parent.mkdir(parents=True, exist_ok=True)
-            with z.open(x) as r, out.open("wb") as w:
+            if out.exists():
+                raise ValueError("パックのファイル名が重複しています")
+            with z.open(x) as r, out.open("xb") as w:
                 shutil.copyfileobj(r, w)
     return info
 
@@ -112,12 +119,12 @@ def import_bytes(ws: Path, data: bytes) -> dict:
     """ZIP をワークスペースの packs/<id> に写す（まだ入れない）。一覧の1件を返す"""
     with tempfile.TemporaryDirectory(prefix="dayshirube-pack-") as tmp:
         info = _extract(data, Path(tmp))
-        base = Path(tmp) / info["id"]
+        base = packs.pack_path(Path(tmp), info["id"])
         # Fetched は手元のフォルダとして、pack.yaml・id・本体との重なり・コード派生・ハッシュを確かめる
         with packs.Fetched(str(base), sha256=str(info.get("sha256") or "")) as fx:
             if fx.id != info["id"]:
                 raise ValueError("ファイルの id と pack.yaml の id が違います")
-            dst = packs.local_root(ws) / fx.id
+            dst = packs.pack_path(packs.local_root(ws), fx.id)
             if dst.exists():
                 raise FileExistsError(f"同じ ID（{fx.id}）のパックが手元にあります。新しい版にするときは、マイパックの「…」→「外す」で外してから取り込んでください")
             dst.parent.mkdir(parents=True, exist_ok=True)

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import json
 import developer_profile
+from contained_paths import check_tree, child, linked
 import pack_lineage
 import yaml
 
@@ -77,7 +78,7 @@ def state_lock(ws: Path):
 PERMISSIONS = {   # pack.yaml の permissions に書く権限（画面の確認に出す。枠の中の画面は、窓口がこれを見て通す・断る）
     "tasks": "タスクと大枠を読む",
     "records": "記録をグループ・件名ごとに保存する",
-    "github-watch": "このPCで承認したリポジトリのDependabotアラートを定期取得する",
+    "github-watch": "このPCで承認したリポジトリのDependabotと、追加したCodeQLのアラートを定期取得する",
     "osv-watch": "セキュリティ確認に登録した公開部品を、画面を閉じていてもOSVに定期照会する",
     "network": "インターネットに接続する（pack.yaml の network に書いた宛先だけ）",
 }
@@ -118,7 +119,9 @@ def _manifest(path: Path, official: bool) -> dict:
 
 def _local_manifest(ws: Path, pid: str) -> dict:
     try:
-        m = _manifest(local_root(ws) / pid / "pack.yaml", False)
+        if not ID_RE.fullmatch(pid):
+            return {}
+        m = _manifest(child(local_root(ws), f"{pid}/pack.yaml"), False)
     except (OSError, ValueError, yaml.YAMLError):
         return {}
     return m if isinstance(m, dict) else {}
@@ -193,7 +196,26 @@ def disabled(ws: Path) -> set[str]:
 
 def local_root(ws: Path) -> Path:
     """自分や他の人のパックの置き場（ワークスペースの packs/。本体を更新しても消えない）"""
-    return ws / "packs"
+    return child(ws, "packs")
+
+
+def pack_path(root: Path, pack_id: str) -> Path:
+    """Only one valid, non-redirected directory below the selected pack root."""
+    if not isinstance(pack_id, str) or not ID_RE.fullmatch(pack_id):
+        raise ValueError("パックの id が不正です")
+    return child(root, os.path.basename(pack_id))
+
+
+def _public_file(base: Path, rel: str) -> Path:
+    try:
+        if linked(base) or not rel or any(x.startswith(".") for x in Path(rel).parts):
+            raise ValueError
+        file = child(base, rel)
+        if file == base or not file.is_file():
+            raise ValueError
+        return file
+    except ValueError as exc:
+        raise PermissionError("パックのフォルダの外・隠しファイルは読めません") from exc
 
 
 def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
@@ -202,11 +224,16 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
     rec = {"id": d.name, "name": d.name, "description": "", "version": "", "routes": [], "skills": [], "kind": "pack", "features": [],
            "enabled": enabled, "official": official, "permissions": [], "error": None}
     try:
-        if not ID_RE.match(d.name):
+        if not ID_RE.fullmatch(d.name):
             raise ValueError("フォルダ名は英小文字・数字・ハイフンにしてください")
         if not official and d.name in official_ids:
             raise ValueError(f"本体のパックと同じ id です（{d.name}）。フォルダ名と pack.yaml の id を変えてください")
-        m = _manifest(d / "pack.yaml", official)
+        if linked(d):
+            raise ValueError("パックのフォルダにシンボリックリンクは使えません")
+        if not official:
+            for name in ("pack.yaml", "rules.md", "harness.yaml", "skills", "theme.yaml", "overrides.yaml", "data", "server.py", ".prev/pack.yaml"):
+                child(d, name)
+        m = _manifest(child(d, "pack.yaml"), official)
         if not isinstance(m, dict):
             raise ValueError("pack.yaml の中身が空です")
         import pack_fork
@@ -245,7 +272,9 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
         bad = CORE_ROUTES.intersection(routes)
         if bad:
             raise ValueError(f"本体の画面はパックにできません: {', '.join(sorted(bad))}")
-        own = sorted(s.parent.name for s in (d / "skills").glob("*/SKILL.md"))   # パックが持つスキル（packs/<id>/skills/）
+        if not official and (d / "skills").is_dir():
+            check_tree(d / "skills")
+        own = sorted(s.parent.name for s in (d / "skills").glob("*/SKILL.md"))
         permissions = list(dict.fromkeys(_names(m.get("permissions")) + _names(m.get("optional_permissions"))))
         rec.update({"name": str(m.get("name") or d.name), "description": str(m.get("description") or ""),
                     "author": str(m.get("author") or ("DayShirube" if official else "")),
@@ -413,7 +442,7 @@ def _files(d: Path, v) -> list[str]:
     for x in v or []:
         if not isinstance(x, str) or not x or Path(x).is_absolute() or ".." in Path(x).parts:
             raise ValueError(f"ファイルの指定が不正です: {x}")
-        if not (d / x).resolve().is_relative_to(d.resolve()) or not (d / x).is_file():
+        if not child(d, x).is_file():
             raise ValueError(f"{x} がありません")
         out.append(x)
     return out
@@ -431,7 +460,7 @@ def _screens(d: Path, v) -> list[dict]:
         route, file = str(x.get("route") or ""), str(x.get("file") or "")
         if not NAME_RE.match(route) or route in CORE_ROUTES:
             raise ValueError(f"screens の route が不正です（{route}）")
-        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not (d / file).is_file():
+        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not child(d, file).is_file():
             raise ValueError(f"screens の file が不正か、ありません（{file}）")
         group, key = str(x.get("group") or ""), str(x.get("key") or "")
         out.append({"route": route, "title": str(x.get("title") or route), "file": file,
@@ -458,10 +487,13 @@ def _talk(d: Path, v) -> list[dict]:
             continue
         shot = str(x.get("shot") or "").strip()
         if shot:
-            f = (d / shot).resolve()
-            ok = (shot.lower().endswith(TALK_SHOT_EXT) and d.resolve() in f.parents and f.is_file()
-                  and not any(p.startswith(".") for p in f.relative_to(d.resolve()).parts))
-            shot = shot if ok else ""
+            try:
+                if not shot.lower().endswith(TALK_SHOT_EXT):
+                    shot = ""
+                else:
+                    _public_file(d, shot)
+            except PermissionError:
+                shot = ""
         out.append({"say": say, "then": then, "shot": shot})
         if len(out) >= 3:
             break
@@ -477,7 +509,7 @@ def _cards(d: Path, v) -> list[dict]:
         slot, file = str(x.get("slot") or ""), str(x.get("file") or "")
         if slot not in CARD_SLOTS:
             raise ValueError(f"cards の slot は {'・'.join(sorted(CARD_SLOTS))} のどれかにしてください（{slot}）")
-        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not (d / file).is_file():
+        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not child(d, file).is_file():
             raise ValueError(f"cards の file が不正か、ありません（{file}）")
         try:
             height = min(480, max(60, int(x.get("height") or 160)))
@@ -490,7 +522,7 @@ def _cards(d: Path, v) -> list[dict]:
 def _readme(d: Path, limit: int = 8000) -> str:
     """パックの説明（README.md）。画面の「パック」でカードを押すと資料として開く"""
     f = d / "README.md"
-    if not f.is_file() or not f.resolve().is_relative_to(d.resolve()):
+    if linked(d) or linked(f) or not f.is_file():
         return ""
     t = f.read_text(encoding="utf-8").strip()
     return t if len(t) <= limit else t[:limit] + "\n\n…（続きはパックのフォルダの README.md）"
@@ -553,12 +585,9 @@ def doc_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
     p = next((x for x in list_packs(ws) if x["id"] == pack_id), None)
     if not p or not p.get("dir"):
         raise PermissionError("パックがありません")
-    base = Path(p["dir"]).resolve()
-    f = (base / rel).resolve()
-    if base not in f.parents or any(x.startswith(".") for x in f.relative_to(base).parts):
-        raise PermissionError("パックのフォルダの外・隠しファイルは読めません")
+    f = _public_file(Path(p["dir"]), rel)
     mime = DOC_EXT.get(f.suffix.lower())
-    if not mime or not f.is_file():
+    if not mime:
         raise PermissionError(f"説明に載せられないファイルです（{f.name}）")
     csp = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
            "connect-src 'none'; form-action 'none'; base-uri 'none'; sandbox allow-scripts")
@@ -570,9 +599,8 @@ def frame_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
     p = next((x for x in enabled_packs(ws) if x["id"] == pack_id and not x["official"]), None)
     if not p:
         raise PermissionError("入っていない（または本体の）パックです")
-    base = Path(p["dir"]).resolve()
-    f = (base / rel).resolve()
-    if base not in f.parents or any(x.startswith(".") for x in f.relative_to(base).parts) or f.name == "server.py":
+    f = _public_file(Path(p["dir"]), rel)
+    if f.name == "server.py":
         raise PermissionError("パックのフォルダの外・隠しファイルは読めません")
     mime = FRAME_EXT.get(f.suffix.lower())
     if not mime:
@@ -616,17 +644,20 @@ def _store_root(ws: Path, pack_id: str, named: bool = False) -> Path:
         raise PermissionError("入っていないパックです")
     if named and "records" not in pack["permissions"]:
         raise PermissionError("名前付き記録には records 権限が必要です")
-    return ws / "data" / "pack-store"
+    try:
+        return child(ws, "data/pack-store")
+    except ValueError as exc:
+        raise PermissionError("保存先を確認してください") from exc
 
 
 def _record_dir(root: Path, pack_id: str, group: str) -> Path:
     from urllib.parse import quote
     if not isinstance(group, str) or not group or len(group.encode("utf-8")) > 70:
         raise ValueError("保存するグループを確認してください")
-    folder = root / pack_id / ("group-" + quote(group, safe=""))
-    if folder.resolve() != root.resolve() / pack_id / folder.name:
-        raise PermissionError("保存先を確認してください")
-    return folder
+    try:
+        return child(pack_path(root, pack_id), "group-" + quote(group, safe=""))
+    except ValueError as exc:
+        raise PermissionError("保存先を確認してください") from exc
 
 
 def store_records(ws: Path, pack_id: str, group: str) -> dict:
@@ -643,7 +674,7 @@ def _store_records(ws: Path, pack_id: str, group: str) -> dict:
     folder = _record_dir(_store_root(ws, pack_id, named=True), pack_id, group)
     records = {}
     for f in sorted(folder.glob("*.json")):
-        if not f.is_symlink() and NAME_RE.fullmatch(f.stem):
+        if not linked(f) and NAME_RE.fullmatch(f.stem):
             value = json.loads(f.read_text(encoding="utf-8"))
             records[f.stem] = value.get("index") if isinstance(value, dict) else None
     return records
@@ -668,13 +699,15 @@ def _store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=Non
     import json
     named = key is not None or group is not None
     root = _store_root(ws, pack_id, named)
-    f = root / f"{pack_id}.json"
-    if named:
-        if not isinstance(key, str) or not NAME_RE.fullmatch(key):
-            raise ValueError("記録の名前を確認してください")
-        f = _record_dir(root, pack_id, group) / (key + ".json")
-        if f.is_symlink():
-            raise PermissionError("保存先を確認してください")
+    if named and (not isinstance(key, str) or not NAME_RE.fullmatch(key)):
+        raise ValueError("記録の名前を確認してください")
+    folder = _record_dir(root, pack_id, group) if named else root
+    try:
+        f = child(folder, os.path.basename(key if named else pack_id) + ".json")
+    except ValueError as exc:
+        raise PermissionError("保存先を確認してください") from exc
+    if f.exists() and not f.is_file():
+        raise PermissionError("保存先を確認してください")
     if not write:
         return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
     body = json.dumps(value, ensure_ascii=False, indent=1)
@@ -682,12 +715,13 @@ def _store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=Non
     if size > STORE_MAX:
         raise ValueError("大きすぎます（256KB まで）")
     if named:
-        other_bytes = sum(path.stat().st_size for path in (root / pack_id).glob("group-*/*.json")
-                          if path != f and not path.is_symlink())
+        other_bytes = sum(path.stat().st_size for group_dir in pack_path(root, pack_id).glob("group-*")
+                          if not linked(group_dir) and group_dir.is_dir()
+                          for path in group_dir.glob("*.json") if path != f and not linked(path) and path.is_file())
         if other_bytes + size + 1 > 64 * 1024 * 1024:
             raise ValueError("名前付きの記録の合計が64MBを超えます")
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=f.parent, delete=False, suffix=".tmp")
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder, delete=False, suffix=".tmp")
     staged = Path(tmp.name)
     try:
         with tmp:
@@ -798,11 +832,14 @@ def install_data(ws: Path) -> list[str]:
     import shutil
     made = []
     for p in enabled_packs(ws):
-        src = Path(p["dir"]) / "data"
-        for f in sorted(src.rglob("*")) if src.is_dir() else []:
+        src = child(Path(p["dir"]), "data")
+        if not src.is_dir():
+            continue
+        check_tree(src)
+        for f in sorted(src.rglob("*")):
             if not f.is_file():
                 continue
-            dst = ws / "data" / f.relative_to(src)
+            dst = child(ws, Path("data") / f.relative_to(src))
             if dst.exists():
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -964,7 +1001,7 @@ def _forget_welcome(d: dict, packs: dict, p: dict) -> None:
 
 def shelf_root(ws: Path) -> Path:
     """アンインストールした自作のパックの置き場（list_packs は _ で始まるフォルダを読まない）"""
-    return local_root(ws) / "_uninstalled"
+    return child(local_root(ws), "_uninstalled")
 
 
 def uninstall(ws: Path, pack_id: str) -> dict:
@@ -992,7 +1029,7 @@ def uninstall(ws: Path, pack_id: str) -> dict:
                 import pack_fork
                 if dependents := pack_fork.value_dependents(ws, pack_id):
                     raise ValueError("次の派生がこのパックを使っています: " + "・".join(item["name"] for item in dependents))
-            dst = shelf_root(ws) / pack_id
+            dst = pack_path(shelf_root(ws), pack_id)
             if dst.exists():
                 shutil.rmtree(dst)   # 前にアンインストールした古い版
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -1021,14 +1058,15 @@ def shelved(ws: Path) -> list[dict]:
 
 def restore(ws: Path, pack_id: str, confirm: bool = False) -> dict:
     """アンインストールした自作のパックを packs/ に戻して入れる"""
-    src = shelf_root(ws) / pack_id
-    if not ID_RE.match(pack_id) or not src.is_dir():
+    src = pack_path(shelf_root(ws), pack_id)
+    if not src.is_dir():
         raise ValueError(f"アンインストールしたパック {pack_id} はありません")
     if not confirm:
         raise PermissionError("本体の外のパックです。権限と動くものを確かめてから入れてください")
-    if (local_root(ws) / pack_id).exists():
+    dest = pack_path(local_root(ws), pack_id)
+    if dest.exists():
         raise FileExistsError(f"packs/{pack_id} が既にあります")
-    src.rename(local_root(ws) / pack_id)
+    src.rename(dest)
     return set_enabled(ws, pack_id, True, confirm=True)
 
 
@@ -1152,6 +1190,7 @@ class Fetched:
                 if ".." in Path(sub).parts or not self.base.resolve().is_relative_to((self.tmp / "repo").resolve()):
                     raise ValueError("パスが不正です")
                 self.src = f"https://github.com/{owner}/{repo}" + (f"/tree/HEAD/{sub}" if sub else "")
+        check_tree(self.base, skip=(".git", "__pycache__", ".DS_Store"))
         mf = self.base / "pack.yaml"
         if not mf.is_file():
             raise ValueError(f"{self.src} に pack.yaml がありません")
@@ -1164,7 +1203,7 @@ class Fetched:
         if based and based["mode"] == "code":
             raise ValueError("自分用のコード派生は取り込めません")
         self.id = str(self.manifest.get("id") or self.base.name)
-        if not ID_RE.match(self.id):
+        if not ID_RE.fullmatch(self.id):
             raise ValueError(f"pack.yaml の id が不正です（{self.id}）")
         if (APP / "packs" / self.id).exists():
             raise ValueError(f"本体のパックと同じ id です（{self.id}）")
@@ -1177,7 +1216,8 @@ class Fetched:
 
     def copy_to(self, dst: Path, *, catalog: str = "") -> None:
         import shutil
-        shutil.copytree(self.base, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
+        shutil.copytree(self.base, dst, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
+        check_tree(dst)
         manifest = dst / "pack.yaml"
         if catalog or "source_catalog" in self.manifest:
             # 配布元の記録は受け取る側で付ける。作者のファイルに書かれた値は引き継がない。
@@ -1199,8 +1239,9 @@ class Fetched:
 def tree_hash(d: Path) -> str:
     """パックのフォルダの中身のハッシュ（相対パスの順に「パス・中身」をつないだ SHA-256）。公式の置き場の tools/catalog.py と同じ"""
     import hashlib
+    check_tree(d, skip=(".git", ".DS_Store"))
     h = hashlib.sha256()
-    for f in sorted(p for p in d.rglob("*") if p.is_file() and ".git" not in p.relative_to(d).parts and p.name != ".DS_Store"):
+    for f in sorted(p for p in d.rglob("*") if ".git" not in p.relative_to(d).parts and p.name != ".DS_Store" and p.is_file()):
         h.update(f.relative_to(d).as_posix().encode("utf-8") + b"\0" + f.read_bytes() + b"\0")
     return h.hexdigest()
 
@@ -1208,10 +1249,11 @@ def tree_hash(d: Path) -> str:
 def file_hashes(d: Path) -> dict[str, str]:
     """比較用に、パックのファイルを一つずつハッシュにする。"""
     import hashlib
+    check_tree(d, skip=(".git", "__pycache__", ".DS_Store"))
     out = {}
     for f in sorted(d.rglob("*")):
         rel = f.relative_to(d)
-        if f.is_file() and not any(x in (".git", "__pycache__") for x in rel.parts) and f.name != ".DS_Store":
+        if not any(x in (".git", "__pycache__") for x in rel.parts) and f.name != ".DS_Store" and f.is_file():
             digest = hashlib.sha256()
             with f.open("rb") as stream:
                 for chunk in iter(lambda: stream.read(262144), b""):
@@ -1232,7 +1274,7 @@ def add(ws: Path, src: str, ref: str = "", sha256: str = "") -> dict:
     """パックを置き場から写す（入れはしない。入れるのは確認のあと）。src: 手元のフォルダ・GitHub の URL・owner/repo[/path]
     ref・sha256 は置き場の一覧に書かれたコミットと中身のハッシュ（あれば、その版を取って中身を確かめる）"""
     with Fetched(src, ref, sha256) as fx:
-        dst = local_root(ws) / fx.id
+        dst = pack_path(local_root(ws), fx.id)
         if dst.exists():
             raise FileExistsError(f"{dst} は既にあります（新しい版にするときは tasks.py pack update {fx.id}）")
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -1244,8 +1286,8 @@ def add(ws: Path, src: str, ref: str = "", sha256: str = "") -> dict:
 def remove(ws: Path, pack_id: str) -> None:
     """ワークスペースのパックを外して消す（本体のパックは消せない。外すだけ）"""
     import shutil
-    d = local_root(ws) / pack_id
-    if not ID_RE.match(pack_id) or not d.is_dir():
+    d = pack_path(local_root(ws), pack_id)
+    if not d.is_dir():
         raise ValueError(f"ワークスペースのパック {pack_id} はありません")
     with state_lock(ws):
         import pack_fork
@@ -1258,7 +1300,7 @@ def remove(ws: Path, pack_id: str) -> None:
                 raise ValueError("次の派生がこのパックを使っています: " + "・".join(p["name"] for p in dependents))
         st = _state(ws)
         st["enabled"] = sorted(set(st.get("enabled") or []) - {pack_id})
-        if not (APP / "packs" / pack_id / "pack.yaml").is_file():
+        if not child(pack_path(APP / "packs", pack_id), "pack.yaml").is_file():
             st.get("welcome", {}).pop(pack_id, None)
         if isinstance(st.get("forks"), dict) and st["forks"].pop(pack_id, None):
             import pack_code_fork

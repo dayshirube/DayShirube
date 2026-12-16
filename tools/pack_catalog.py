@@ -12,6 +12,7 @@ source は tools/packs.py の Fetched が読める出どころ（GitHub の URL�
 """
 from __future__ import annotations
 
+from contained_paths import linked, registered_source
 import developer_profile
 
 import json
@@ -39,10 +40,36 @@ def catalogs(ws: Path) -> list[str]:
     return [str(x) for x in (st.get("catalogs") or []) if isinstance(x, str) and x.strip()]
 
 
+def _catalog_file(value: str) -> Path:
+    path = Path(value).expanduser()
+    if path.suffix.lower() != ".json" or linked(path) or not path.is_file():
+        raise ValueError("手元の置き場には JSON の実ファイルを指定してください")
+    return path.resolve(strict=True)
+
+
+def set_screen_catalogs(ws: Path, folders, urls: list[str]) -> list[str]:
+    """Keep existing local catalog identities, restrict new local sources to registered roots."""
+    known = {url: url for url in catalogs(ws)}
+    selected = []
+    for url in urls:
+        if url.startswith("https://"):
+            selected.append(url)
+        elif url in known:
+            selected.append(known[url])
+        else:
+            selected.append(str(_catalog_file(str(registered_source(ws, folders, url)))))
+    return _save_catalogs(ws, selected)
+
+
 def set_catalogs(ws: Path, urls: list[str]) -> list[str]:
-    for u in urls:
-        if not (u.startswith("https://") or Path(u).expanduser().is_file()):
-            raise ValueError(f"置き場は https の URL か、手元の catalog.json にしてください（{u}）")
+    # Keep the original spelling: source_catalog is also the distribution identity.
+    for url in urls:
+        if not url.startswith("https://"):
+            _catalog_file(url)
+    return _save_catalogs(ws, urls)
+
+
+def _save_catalogs(ws: Path, urls: list[str]) -> list[str]:
     with packs.state_lock(ws):
         st = packs._state(ws)
         st["catalogs"] = list(dict.fromkeys(urls))
@@ -56,7 +83,7 @@ def _read_bytes(url: str, limit=MAX_BYTES) -> bytes:
         with urllib.request.urlopen(req, timeout=15) as r:
             body = r.read(limit + 1)
     else:
-        with Path(url).expanduser().open("rb") as f:
+        with _catalog_file(url).open("rb") as f:
             body = f.read(limit + 1)
     if len(body) > limit:
         raise ValueError("置き場の一覧が大きすぎます")

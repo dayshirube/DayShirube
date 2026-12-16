@@ -114,7 +114,12 @@ function chatDraftSync(input, repaint = true) {
   const mirror = box.querySelector(".chat-draft-mirror");
   const composing = chatDraftComposition.has(input);
   if (!composing && repaint && mirror.source !== input.value) {
-    mirror.innerHTML = chatDraftMarkup(input.value);
+    const formatted = chatDraftMarkup(input.value);
+    if (formatted && window.DOMPurify) {
+      mirror.replaceChildren(DOMPurify.sanitize(formatted, {
+        ALLOWED_TAGS: ["span"], ALLOWED_ATTR: ["class"], ALLOW_DATA_ATTR: false, RETURN_DOM_FRAGMENT: true
+      }));
+    } else mirror.replaceChildren();
     mirror.source = input.value;
   }
   const selecting = input === document.activeElement && input.selectionStart !== input.selectionEnd;

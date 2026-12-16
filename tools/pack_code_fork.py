@@ -12,6 +12,7 @@ import uuid
 
 import yaml
 
+from contained_paths import child, linked
 import pack_code_merge
 import pack_fork
 import packs
@@ -24,7 +25,7 @@ _SERVERS = {}
 
 
 def _receipt(ws: Path, pack_id: str) -> Path:
-    return ws / ".bridge" / "code-forks" / pack_id
+    return packs.pack_path(child(ws, ".bridge/code-forks"), pack_id)
 
 
 def trusted(ws: Path, path: Path, parent_id: str, state: dict) -> bool:
@@ -54,7 +55,7 @@ def _files(root: Path) -> dict[str, bytes]:
         for path in directory.iterdir():
             if path.name in IGNORED:
                 continue
-            if path.is_symlink():
+            if linked(path):
                 raise ValueError(f"コード派生ではシンボリックリンクを使えません: {path.relative_to(root)}")
             if path.is_dir():
                 visit(path)
@@ -63,7 +64,7 @@ def _files(root: Path) -> dict[str, bytes]:
             else:
                 raise ValueError(f"通常のファイルが必要です: {path.relative_to(root)}")
 
-    if not root.is_dir() or root.is_symlink():
+    if linked(root) or not root.is_dir():
         raise ValueError(f"必要なフォルダがありません: {root.name}")
     visit(root)
     return files
@@ -93,7 +94,7 @@ def server_hooks(pack: dict, core: dict) -> dict:
                 if (pack["id"] not in (state.get("enabled") or [])
                         or not trusted(core["ROOT"], path.parent, pack["based_on"]["id"], state)):
                     return {}
-                if path.is_symlink():
+                if linked(path):
                     raise ValueError("server.py は実ファイルで指定してください")
                 body = path.read_bytes()
             digest = sha256(body).digest()
@@ -118,9 +119,10 @@ def server_hooks(pack: dict, core: dict) -> dict:
 def _populate(root: Path, files: dict[str, bytes]) -> None:
     root.mkdir()
     for name, body in files.items():
-        path = root / name
+        path = child(root, name)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(body)
+        with path.open("xb") as stream:
+            stream.write(body)
 
 
 def _settings(files: dict[str, bytes]) -> dict:
@@ -166,13 +168,14 @@ def create(ws: Path, parent_id: str, new_id: str, name: str = "") -> Path:
         if not parent.get("forkable") or parent.get("error"):
             raise ValueError("コード派生を作れるのは、コードを持つ公式パックです")
         root = packs.local_root(ws)
-        dest = root / new_id
+        dest = packs.pack_path(root, new_id)
         state = packs._state(ws)
         forks = state.get("forks") or {}
         if not isinstance(forks, dict):
             raise ValueError("data/packs.yaml の forks を確認してください")
         if (new_id in records or new_id in forks or dest.exists() or dest.is_symlink()
-                or (packs.shelf_root(ws) / new_id).exists() or (ws / "extensions" / new_id).exists()):
+                or packs.pack_path(packs.shelf_root(ws), new_id).exists()
+                or packs.pack_path(child(ws, "extensions"), new_id).exists()):
             raise ValueError(f"id {new_id} は既に使われています")
         upstream = _files(Path(parent["dir"]))
         manifest = _settings(upstream)
@@ -186,7 +189,7 @@ def create(ws: Path, parent_id: str, new_id: str, name: str = "") -> Path:
             raise ValueError(f"id {new_id} の作成記録が残っています")
         token = uuid.uuid4().hex
         with tempfile.TemporaryDirectory(prefix=".fork-", dir=root) as temp:
-            stage = Path(temp) / new_id
+            stage = packs.pack_path(Path(temp), new_id)
             _populate(stage, current)
             _populate(stage / ".base", upstream)
             if problem := _check(stage, parent_id):
@@ -208,10 +211,8 @@ def create(ws: Path, parent_id: str, new_id: str, name: str = "") -> Path:
 
 
 def _location(ws: Path, pack_id: str, state: dict) -> tuple[Path, dict]:
-    if not packs.ID_RE.fullmatch(pack_id):
-        raise ValueError("パックの id を指定してください")
-    path = packs.local_root(ws) / pack_id
-    meta = pack_fork.based_on(pack_fork._manifest(path)) if not path.is_symlink() else None
+    path = packs.pack_path(packs.local_root(ws), pack_id)
+    meta = pack_fork.based_on(pack_fork._manifest(path))
     if not meta or meta["mode"] != "code" or not trusted(ws, path, meta["id"], state):
         raise ValueError("この PC で作ったコード派生を指定してください")
     return path, meta
@@ -279,7 +280,9 @@ def _preview(base: dict, own: dict, upstream: dict, meta: dict, choices, expecte
 
 def _swap(path: Path, stage: Path, ws: Path, state: dict | None = None) -> None:
     """検査済みのフォルダに入れ替える。書き込みに失敗すれば直前のフォルダを戻す。"""
-    previous = stage.parent / "previous"
+    if path != packs.pack_path(packs.local_root(ws), path.name) or linked(stage):
+        raise ValueError("派生の保存先を確認してください")
+    previous = child(stage.parent, "previous")
     previous_state = None
     if state is not None:
         previous_state = packs._state(ws)

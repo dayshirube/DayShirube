@@ -7,6 +7,7 @@ import tempfile
 
 import yaml
 
+from contained_paths import child, linked
 import developer_profile
 import pack_fork
 import packs
@@ -49,8 +50,8 @@ def schema(manifest: dict) -> dict:
 
 
 def _read(folder: Path, manifest: dict) -> dict:
-    if (folder.is_symlink() or set(manifest) - MANIFEST_KEYS or any(f.name not in {"pack.yaml", "overrides.yaml", "README.md"}
-                                            or f.is_symlink() or not f.is_file() for f in folder.iterdir())):
+    if (linked(folder) or set(manifest) - MANIFEST_KEYS or any(f.name not in {"pack.yaml", "overrides.yaml", "README.md"}
+                                            or linked(f) or not f.is_file() for f in folder.iterdir())):
         raise ValueError("値の派生には pack.yaml・overrides.yaml・README.md だけを入れられます")
     with (folder / "overrides.yaml").open("rb") as stream:
         body = stream.read(MAX_BYTES + 1)
@@ -173,7 +174,7 @@ def create(ws: Path, parent: str, pid: str, name: str, overrides: dict | None = 
     p = _target(ws, parent)
     if not packs.ID_RE.fullmatch(pid) or not name.strip() or len(name.strip()) > 80 or any(ord(c) < 32 for c in name):
         raise ValueError("パックの ID と名前を確認してください")
-    folder = packs.local_root(ws) / pid
+    folder = packs.pack_path(packs.local_root(ws), pid)
     for path in (folder, packs.shelf_root(ws) / pid, packs.APP / "packs" / pid, ws / "extensions" / pid):
         if path.exists() or path.is_symlink():
             raise ValueError(f"同じ ID の {pid} が既にあります")
@@ -187,7 +188,7 @@ def create(ws: Path, parent: str, pid: str, name: str, overrides: dict | None = 
                 "author_icon": developer.get("pack_icon", ""), "based_on": based}
     folder.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".values-", dir=folder.parent) as tmp:
-        staged = Path(tmp) / pid
+        staged = packs.pack_path(Path(tmp), pid)
         staged.mkdir()
         (staged / "pack.yaml").write_text(yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False), encoding="utf-8")
         spec = p.get("customize") or p["customization"]["fields"]
@@ -212,7 +213,7 @@ def save(ws: Path, request: dict) -> str:
         if creating:
             create(ws, parent, pid, str(request.get("name") or ""), values)
         elif sheet.get("id") == pid:
-            _write_values(packs.local_root(ws) / pid / "overrides.yaml", values)
+            _write_values(child(packs.pack_path(packs.local_root(ws), pid), "overrides.yaml"), values)
         else:
             raise ValueError("受け取った値の派生は、もとにして新しく作ってください")
     return pid

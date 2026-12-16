@@ -14,6 +14,8 @@ from pathlib import Path
 
 import yaml
 
+from contained_paths import child, linked
+
 import developer_profile
 
 SHARING = ("open", "personal")
@@ -62,7 +64,7 @@ def parse_history(text: str) -> list[dict]:
 
 def history(d: Path) -> list[dict]:
     f = Path(d) / "CHANGELOG.md"
-    if not f.is_file() or f.is_symlink():
+    if linked(Path(d)) or linked(f) or not f.is_file():
         return []
     try:
         return parse_history(f.read_text(encoding="utf-8")[:60000])
@@ -118,9 +120,9 @@ def set_sharing(ws: Path, pack_id: str, value: str) -> str:
         raise ValueError("公開範囲は open か personal にしてください")
     if not packs.ID_RE.fullmatch(pack_id):
         raise ValueError("パック ID が正しくありません")
-    d = packs.local_root(ws) / pack_id
-    f = d / "pack.yaml"
-    if not f.is_file() or d.is_symlink() or f.is_symlink():
+    d = packs.pack_path(packs.local_root(ws), pack_id)
+    f = child(d, "pack.yaml")
+    if not f.is_file():
         raise ValueError(f"ワークスペースの packs/{pack_id} に自分のパックがありません")
     m = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
     if m.get("source_catalog") or m.get("source"):
