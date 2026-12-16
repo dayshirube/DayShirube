@@ -27,6 +27,12 @@ class CloudLinkTest(unittest.TestCase):
         secrets_vault.action(self.workspace / "data", {"action": "set", "name": cloud_link.SECRET,
                                                        "value": json.dumps(self.conf)})
 
+    def test_ai_payment_required_explains_how_to_restore_access(self):
+        error = urllib.error.HTTPError(self.url, 402, "Payment Required", {}, io.BytesIO(b'{"error":"ai_payment_required"}'))
+        with patch.object(cloud_link, "_post", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "一時停止.*アカウント"):
+                cloud_link.ask_ai(self.conf, "first_chat", "hello")
+
     def test_ai_uses_operation_id_on_the_wire_and_keeps_separate_sends_distinct(self):
         request_id = str(uuid.uuid4())
         with patch("urllib.request.urlopen") as send:

@@ -237,6 +237,18 @@ class AccountTest(unittest.TestCase):
                     self.assertIsNone(refreshed["allowance"])
                     self.assertEqual(refreshed["ai_usage_source"], "plan")
 
+    def test_payment_pause_takes_precedence_over_allowance_and_trial(self):
+        self.link()
+        for status in ("incomplete", "past_due", "unpaid"):
+            me = {"status": status, "ai": status == "past_due", "plan": "plus",
+                  "allowance": {"included_microusd": 100, "included_remaining_microusd": 80,
+                                "purchased_remaining_microusd": 20}}
+            with self.subTest(status=status), patch.object(cloud_link, "me", return_value=me):
+                st = account.action(self.ws, {"action": "refresh"})["account"]
+                self.assertEqual(st["ai_usage_source"], "payment_required")
+                for field in ("allowance", "topup", "topup_url"):
+                    self.assertIsNone(st[field])
+
     def test_invited_ai_subscriber_uses_trial_on_gateway_without_plan_allowances(self):
         self.link()
         for me in ({"ai": True, "plan": "ai"}, {"ai": False, "plan": "free", "allowance": None}):

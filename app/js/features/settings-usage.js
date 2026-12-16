@@ -90,7 +90,8 @@ function accountUsageCard(personalChat) {
   } else {
     const allowance = account.allowance;
     let details = tr("プランのAI利用枠を取得できません。");
-    if (allowance) details = accountBalance(allowance, account, personalChat);
+    if (account.ai_usage_source === "payment_required") details = tr("お支払いの確認が取れるまで DayShirube AI を一時停止しています。");
+    else if (allowance) details = accountBalance(allowance, account, personalChat);
     else if (plan.ai === false) details = tr("このプランにはAI利用枠が含まれていません。");
     else if (account.ai_usage_source === "trial") details = tr("このアカウントでは招待試用枠を使用します。");
     content = `<div class="set-block"><small class="sub">${tr("今のプラン")}</small><b>${esc(tr(plan.plan_name))}</b></div>${details}`;

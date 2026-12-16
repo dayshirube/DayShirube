@@ -201,6 +201,7 @@ const UI_MESSAGES_EN = {
   "AI利用枠を使い切りました。次回の付与で再開できます。自動で追加料金はかかりません。": "You’ve used your AI allowance. Access resumes when your allowance renews. There are no automatic overage charges.",
   "アカウントをつなぐと、プランのAI利用枠を確認できます。": "Connect your account to see your plan’s AI allowance.",
   "プランのAI利用枠を取得できません。": "Your plan’s AI allowance is unavailable.",
+  "お支払いの確認が取れるまで DayShirube AI を一時停止しています。": "DayShirube AI is paused until your payment is confirmed.",
   "このプランにはAI利用枠が含まれていません。": "This plan has no included AI allowance.",
   "追加購入分も利用できます。": "You also have purchased AI allowance available.",
   "付与分の期限": "Included balance expires",

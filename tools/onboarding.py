@@ -194,6 +194,8 @@ def cloud_ai_check(ws: Path) -> dict:
         plan = info.get("plan")
         if plan is None:
             return {"state": "error"}
+        if info.get("ai_usage_source") == "payment_required":
+            return {"state": "setup", "reason": "payment"}
         if info.get("ai_usage_source") == "plan":
             if plan.get("active") is not True or plan.get("ai") is not True:
                 return {"state": "setup", "reason": "plan"}

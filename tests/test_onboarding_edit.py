@@ -110,6 +110,9 @@ class OnboardingEditTest(unittest.TestCase):
             trial.assert_not_called()
             paid["allowance"]["included_remaining_microusd"] = 100
             self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["state"], "ready")
+            paid["ai_usage_source"] = "payment_required"
+            self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name)), {"state": "setup", "reason": "payment"})
+            trial.assert_not_called()
             paid["ai_usage_source"] = "trial"
             self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name)), {"state": "setup", "reason": "plan"})
             trial.return_value = {"state": "ready", "remaining_pct": 50}

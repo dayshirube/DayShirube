@@ -98,6 +98,7 @@ function startCloudActions(path) {
   if (startAgents().includes(agent)) return row(startAiStatus(agent));
   if (phase === "checking") return row(`<small class="sub" role="status">${startSpinner()} ${tr("確認中…")}</small>`);
   const notes = {
+    payment: "お支払いの確認が取れるまで DayShirube AI を一時停止しています。",
     empty: "AI の利用枠を使い切りました。設定の「利用枠」で残りと更新日を確認できます。",
     consent: "無料試用にはデータ送信への同意が必要です。",
   };

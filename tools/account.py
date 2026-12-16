@@ -126,6 +126,8 @@ def _amounts(data, fields: tuple[str, ...], minimum: int = 0) -> dict | None:
 
 
 def _ai_balance(me: dict, url: str) -> dict:
+    if me.get("status") in ("past_due", "incomplete", "unpaid"):
+        return {"ai_usage_source": "payment_required", "allowance": None, "topup": None, "topup_url": None}
     source = me.get("allowance")
     balance = _amounts(source, ("included_microusd", "included_remaining_microusd", "purchased_remaining_microusd"))
     if balance is not None:

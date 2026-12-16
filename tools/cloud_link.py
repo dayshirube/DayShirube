@@ -127,6 +127,7 @@ def ask_ai(conf: dict, operation: str, prompt: str, *, request_id: str | None = 
         else:
             exc.close()
         messages = {401: "設定のアカウントから、このPCをつなぎ直してください。",
+                    402: "お支払いの確認が取れるまで DayShirube AI を一時停止しています。設定の「アカウント」でお支払いをご確認ください。",
                     403: "このアカウントはDayShirube AIの招待対象外です。",
                     409: "この依頼はすでに受け付けました。利用状況を確認してください。",
                     429: "DayShirube AIの利用上限に達しました。"}
