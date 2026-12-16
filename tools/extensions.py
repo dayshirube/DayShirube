@@ -19,6 +19,8 @@ from pathlib import Path
 
 import yaml
 
+from contained_paths import child, linked
+
 API_VERSION = 1          # window.Bridge と api.py の約束の版（app/js/core/extensions.js の BRIDGE_API_VERSION と同じ）
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 STATIC_MIME = {
@@ -40,15 +42,17 @@ def list_extensions(workspace: Path) -> list[dict]:
     """extensions/*/extension.yaml を読む。壊れていても一覧には出す（error に理由）。"""
     out = []
     root = ext_root(workspace)
-    if not root.is_dir():
+    if linked(root) or not root.is_dir():
         return out
     for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "_"))):
         rec = {"id": d.name, "name": d.name, "version": "", "enabled": True, "scripts": [], "styles": [], "api": False,
                "api_version": API_VERSION, "description": "", "error": None, "path": str(d)}
         mf = d / "extension.yaml"
         try:
-            if not ID_RE.match(d.name):
+            if not ID_RE.fullmatch(d.name):
                 raise ValueError("フォルダ名は英小文字・数字・ハイフンにしてください")
+            child(root, d.name + "/extension.yaml")
+            child(d, "api.py")
             m = yaml.safe_load(mf.read_text(encoding="utf-8")) if mf.exists() else None
             if not isinstance(m, dict):
                 raise ValueError("extension.yaml がありません（または中身が空です）")
@@ -74,7 +78,7 @@ def list_extensions(workspace: Path) -> list[dict]:
             if not rec["scripts"] and (d / "main.js").exists():
                 rec["scripts"] = ["main.js"]
             for f in rec["scripts"] + rec["styles"]:
-                if not (d / f).is_file():
+                if not child(d, f).is_file():
                     raise ValueError(f"{f} がありません")
             if rec["api_version"] > API_VERSION:
                 raise ValueError(f"拡張 API {rec['api_version']} 用です（本体は {API_VERSION}）。本体を更新してください")
@@ -106,9 +110,9 @@ def _parents(workspace: Path, items: list[dict]) -> None:
 def set_enabled(workspace: Path, ext_id: str, on: bool) -> None:
     """extension.yaml の enabled を書き換える（パックの画面・tasks.py pack on|off から。ほかの行はそのまま）"""
     import re as _re
-    if not ID_RE.match(ext_id):
+    if not ID_RE.fullmatch(ext_id):
         raise ValueError("拡張の id が不正です")
-    f = ext_root(workspace) / ext_id / "extension.yaml"
+    f = child(workspace, f"extensions/{ext_id}/extension.yaml")
     if not f.is_file():
         raise ValueError(f"拡張 {ext_id} はありません")
     s = f.read_text(encoding="utf-8")
@@ -123,10 +127,13 @@ def _enabled(workspace: Path, ext_id: str) -> bool:
 
 def static_file(workspace: Path, ext_id: str, rel: str) -> tuple[bytes, str]:
     """/ext/<id>/<rel> の中身と Content-Type。拡張のフォルダの外・api.py・隠しファイルは返さない。"""
-    if not ID_RE.match(ext_id):
+    if not ID_RE.fullmatch(ext_id):
         raise PermissionError("拡張の id が不正です")
-    base = (ext_root(workspace) / ext_id).resolve()
-    f = (base / rel).resolve()
+    try:
+        base = child(workspace, f"extensions/{ext_id}")
+        f = child(base, rel)
+    except ValueError as exc:
+        raise PermissionError("拡張のフォルダの外は読めません") from exc
     if base not in f.parents or any(p.startswith(".") for p in f.relative_to(base).parts):
         raise PermissionError("拡張のフォルダの外は読めません")
     mime = STATIC_MIME.get(f.suffix.lower())
@@ -140,8 +147,10 @@ _MODS: dict[str, tuple[float, object]] = {}
 
 def _load_api(workspace: Path, ext_id: str):
     """api.py を読み込む（書き換えたら読み直す）。"""
-    f = ext_root(workspace) / ext_id / "api.py"
-    if not ID_RE.match(ext_id) or not f.is_file():
+    if not ID_RE.fullmatch(ext_id):
+        raise FileNotFoundError("拡張の id が不正です")
+    f = child(workspace, f"extensions/{ext_id}/api.py")
+    if not f.is_file():
         raise FileNotFoundError(f"拡張 {ext_id} に api.py がありません")
     mt = f.stat().st_mtime
     hit = _MODS.get(ext_id)
@@ -172,9 +181,9 @@ def call_api(workspace: Path, ext_id: str, method: str, sub: str, query: dict, b
 
 def scaffold(workspace: Path, ext_id: str, name: str = "") -> Path:
     """雛形を作る（tasks.py ext new <id>）。既にあれば何もしない。"""
-    if not ID_RE.match(ext_id):
+    if not ID_RE.fullmatch(ext_id):
         raise ValueError("id は英小文字・数字・ハイフンで（例: my-board）")
-    d = ext_root(workspace) / ext_id
+    d = child(workspace, f"extensions/{ext_id}")
     if d.exists():
         raise FileExistsError(f"{d} は既にあります")
     d.mkdir(parents=True)

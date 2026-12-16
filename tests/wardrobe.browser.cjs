@@ -322,7 +322,8 @@ const launch = require("./browser-launch.cjs");
     await page.setViewportSize({width:1390,height:900});
     await page.goto(origin+"/#/packs?tab=installed");
     await page.locator('[data-pk-doc="wardrobe"] .pk-title').click();
-    const guide = page.locator(".pk-doc img[src^='/pack-doc/wardrobe/']");
+    // The guide distributes its images across the gallery, examples and text.
+    const guide = page.locator("#drawerBody img[src^='/pack-doc/wardrobe/']");
     await guide.nth(1).waitFor();
     await guide.evaluateAll(images => Promise.all(images.map(im => im.decode())));
     assert.deepEqual(errors,[]);

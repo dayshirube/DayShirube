@@ -12,6 +12,7 @@ import uuid
 
 import yaml
 
+from contained_paths import child
 import pack_code_merge
 import pack_fork
 import packs
@@ -24,7 +25,9 @@ _SERVERS = {}
 
 
 def _receipt(ws: Path, pack_id: str) -> Path:
-    return ws / ".bridge" / "code-forks" / pack_id
+    if not packs.ID_RE.fullmatch(pack_id):
+        raise ValueError("パックの id が不正です")
+    return child(ws, ".bridge/code-forks") / pack_id
 
 
 def trusted(ws: Path, path: Path, parent_id: str, state: dict) -> bool:
@@ -118,7 +121,7 @@ def server_hooks(pack: dict, core: dict) -> dict:
 def _populate(root: Path, files: dict[str, bytes]) -> None:
     root.mkdir()
     for name, body in files.items():
-        path = root / name
+        path = child(root, name)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
 

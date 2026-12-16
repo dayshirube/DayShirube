@@ -10,6 +10,7 @@ from pathlib import Path
 import tempfile
 from urllib.parse import urlsplit
 
+from contained_paths import child, linked
 import packs
 import yaml
 
@@ -57,7 +58,9 @@ def based_on(manifest: dict) -> dict | None:
 
 
 def _manifest(d: Path) -> dict:
-    m = yaml.safe_load((d / "pack.yaml").read_text(encoding="utf-8"))
+    if linked(d):
+        raise ValueError("元のパックにシンボリックリンクは使えません")
+    m = yaml.safe_load(child(d, "pack.yaml").read_text(encoding="utf-8"))
     return m if isinstance(m, dict) else {}
 
 
@@ -131,7 +134,7 @@ def chain(pack_dir: Path, *, ws: Path | None = None, staged: Path | None = None)
 
 
 def _theme(d: Path) -> dict:
-    f = d / "theme.yaml"
+    f = child(d, "theme.yaml")
     if not f.is_file():
         raise ValueError(f"{d.name} に theme.yaml がありません（値の段で派生できるのは theme.yaml の着せ替えだけ）")
     raw = yaml.safe_load(f.read_text(encoding="utf-8"))

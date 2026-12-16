@@ -19,6 +19,7 @@ from pathlib import Path
 
 import json
 import developer_profile
+from contained_paths import check_tree, child, linked
 import pack_lineage
 import yaml
 
@@ -117,7 +118,9 @@ def _manifest(path: Path, official: bool) -> dict:
 
 def _local_manifest(ws: Path, pid: str) -> dict:
     try:
-        m = _manifest(local_root(ws) / pid / "pack.yaml", False)
+        if not ID_RE.fullmatch(pid):
+            return {}
+        m = _manifest(child(local_root(ws), f"{pid}/pack.yaml"), False)
     except (OSError, ValueError, yaml.YAMLError):
         return {}
     return m if isinstance(m, dict) else {}
@@ -192,7 +195,7 @@ def disabled(ws: Path) -> set[str]:
 
 def local_root(ws: Path) -> Path:
     """自分や他の人のパックの置き場（ワークスペースの packs/。本体を更新しても消えない）"""
-    return ws / "packs"
+    return child(ws, "packs")
 
 
 def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
@@ -201,10 +204,15 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
     rec = {"id": d.name, "name": d.name, "description": "", "version": "", "routes": [], "skills": [], "kind": "pack", "features": [],
            "enabled": enabled, "official": official, "permissions": [], "error": None}
     try:
-        if not ID_RE.match(d.name):
+        if not ID_RE.fullmatch(d.name):
             raise ValueError("フォルダ名は英小文字・数字・ハイフンにしてください")
         if not official and d.name in official_ids:
             raise ValueError(f"本体のパックと同じ id です（{d.name}）。フォルダ名と pack.yaml の id を変えてください")
+        if not official:
+            if linked(d):
+                raise ValueError("パックのフォルダにシンボリックリンクは使えません")
+            for name in ("pack.yaml", "rules.md", "harness.yaml", "skills", "theme.yaml", "overrides.yaml", "data"):
+                child(d, name)
         m = _manifest(d / "pack.yaml", official)
         if not isinstance(m, dict):
             raise ValueError("pack.yaml の中身が空です")
@@ -244,7 +252,9 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
         bad = CORE_ROUTES.intersection(routes)
         if bad:
             raise ValueError(f"本体の画面はパックにできません: {', '.join(sorted(bad))}")
-        own = sorted(s.parent.name for s in (d / "skills").glob("*/SKILL.md"))   # パックが持つスキル（packs/<id>/skills/）
+        if not official and (d / "skills").is_dir():
+            check_tree(d / "skills")
+        own = sorted(s.parent.name for s in (d / "skills").glob("*/SKILL.md"))
         permissions = list(dict.fromkeys(_names(m.get("permissions")) + _names(m.get("optional_permissions"))))
         rec.update({"name": str(m.get("name") or d.name), "description": str(m.get("description") or ""),
                     "author": str(m.get("author") or ("DayShirube" if official else "")),
@@ -430,7 +440,7 @@ def _screens(d: Path, v) -> list[dict]:
         route, file = str(x.get("route") or ""), str(x.get("file") or "")
         if not NAME_RE.match(route) or route in CORE_ROUTES:
             raise ValueError(f"screens の route が不正です（{route}）")
-        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not (d / file).is_file():
+        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not child(d, file).is_file():
             raise ValueError(f"screens の file が不正か、ありません（{file}）")
         group, key = str(x.get("group") or ""), str(x.get("key") or "")
         out.append({"route": route, "title": str(x.get("title") or route), "file": file,
@@ -476,7 +486,7 @@ def _cards(d: Path, v) -> list[dict]:
         slot, file = str(x.get("slot") or ""), str(x.get("file") or "")
         if slot not in CARD_SLOTS:
             raise ValueError(f"cards の slot は {'・'.join(sorted(CARD_SLOTS))} のどれかにしてください（{slot}）")
-        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not (d / file).is_file():
+        if not file.endswith(".html") or file.startswith("/") or ".." in Path(file).parts or not child(d, file).is_file():
             raise ValueError(f"cards の file が不正か、ありません（{file}）")
         try:
             height = min(480, max(60, int(x.get("height") or 160)))
@@ -615,7 +625,10 @@ def _store_root(ws: Path, pack_id: str, named: bool = False) -> Path:
         raise PermissionError("入っていないパックです")
     if named and "records" not in pack["permissions"]:
         raise PermissionError("名前付き記録には records 権限が必要です")
-    return ws / "data" / "pack-store"
+    try:
+        return child(ws, "data/pack-store")
+    except ValueError as exc:
+        raise PermissionError("保存先を確認してください") from exc
 
 
 def _record_dir(root: Path, pack_id: str, group: str) -> Path:
@@ -623,7 +636,7 @@ def _record_dir(root: Path, pack_id: str, group: str) -> Path:
     if not isinstance(group, str) or not group or len(group.encode("utf-8")) > 70:
         raise ValueError("保存するグループを確認してください")
     folder = root / pack_id / ("group-" + quote(group, safe=""))
-    if folder.resolve() != root.resolve() / pack_id / folder.name:
+    if linked(root / pack_id) or linked(folder) or folder.resolve() != root.resolve() / pack_id / folder.name:
         raise PermissionError("保存先を確認してください")
     return folder
 
@@ -642,7 +655,7 @@ def _store_records(ws: Path, pack_id: str, group: str) -> dict:
     folder = _record_dir(_store_root(ws, pack_id, named=True), pack_id, group)
     records = {}
     for f in sorted(folder.glob("*.json")):
-        if not f.is_symlink() and NAME_RE.fullmatch(f.stem):
+        if not linked(f) and NAME_RE.fullmatch(f.stem):
             value = json.loads(f.read_text(encoding="utf-8"))
             records[f.stem] = value.get("index") if isinstance(value, dict) else None
     return records
@@ -672,8 +685,8 @@ def _store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=Non
         if not isinstance(key, str) or not NAME_RE.fullmatch(key):
             raise ValueError("記録の名前を確認してください")
         f = _record_dir(root, pack_id, group) / (key + ".json")
-        if f.is_symlink():
-            raise PermissionError("保存先を確認してください")
+    if linked(f):
+        raise PermissionError("保存先を確認してください")
     if not write:
         return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
     body = json.dumps(value, ensure_ascii=False, indent=1)
@@ -797,11 +810,14 @@ def install_data(ws: Path) -> list[str]:
     import shutil
     made = []
     for p in enabled_packs(ws):
-        src = Path(p["dir"]) / "data"
-        for f in sorted(src.rglob("*")) if src.is_dir() else []:
+        src = child(Path(p["dir"]), "data")
+        if not src.is_dir():
+            continue
+        check_tree(src)
+        for f in sorted(src.rglob("*")):
             if not f.is_file():
                 continue
-            dst = ws / "data" / f.relative_to(src)
+            dst = child(ws, Path("data") / f.relative_to(src))
             if dst.exists():
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -963,7 +979,7 @@ def _forget_welcome(d: dict, packs: dict, p: dict) -> None:
 
 def shelf_root(ws: Path) -> Path:
     """アンインストールした自作のパックの置き場（list_packs は _ で始まるフォルダを読まない）"""
-    return local_root(ws) / "_uninstalled"
+    return child(local_root(ws), "_uninstalled")
 
 
 def uninstall(ws: Path, pack_id: str) -> dict:
@@ -1151,6 +1167,7 @@ class Fetched:
                 if ".." in Path(sub).parts or not self.base.resolve().is_relative_to((self.tmp / "repo").resolve()):
                     raise ValueError("パスが不正です")
                 self.src = f"https://github.com/{owner}/{repo}" + (f"/tree/HEAD/{sub}" if sub else "")
+        check_tree(self.base, skip=(".git", "__pycache__", ".DS_Store"))
         mf = self.base / "pack.yaml"
         if not mf.is_file():
             raise ValueError(f"{self.src} に pack.yaml がありません")
@@ -1163,7 +1180,7 @@ class Fetched:
         if based and based["mode"] == "code":
             raise ValueError("自分用のコード派生は取り込めません")
         self.id = str(self.manifest.get("id") or self.base.name)
-        if not ID_RE.match(self.id):
+        if not ID_RE.fullmatch(self.id):
             raise ValueError(f"pack.yaml の id が不正です（{self.id}）")
         if (APP / "packs" / self.id).exists():
             raise ValueError(f"本体のパックと同じ id です（{self.id}）")
@@ -1176,7 +1193,8 @@ class Fetched:
 
     def copy_to(self, dst: Path, *, catalog: str = "") -> None:
         import shutil
-        shutil.copytree(self.base, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
+        shutil.copytree(self.base, dst, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
+        check_tree(dst)
         manifest = dst / "pack.yaml"
         if catalog or "source_catalog" in self.manifest:
             # 配布元の記録は受け取る側で付ける。作者のファイルに書かれた値は引き継がない。
@@ -1244,7 +1262,7 @@ def remove(ws: Path, pack_id: str) -> None:
     """ワークスペースのパックを外して消す（本体のパックは消せない。外すだけ）"""
     import shutil
     d = local_root(ws) / pack_id
-    if not ID_RE.match(pack_id) or not d.is_dir():
+    if not ID_RE.fullmatch(pack_id) or linked(d) or not d.is_dir():
         raise ValueError(f"ワークスペースのパック {pack_id} はありません")
     with state_lock(ws):
         import pack_fork

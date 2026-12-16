@@ -16,6 +16,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from contained_paths import check_tree
 import packs
 import yaml
 
@@ -46,15 +47,19 @@ def _clean_manifest(d: Path) -> None:
 
 def export(ws: Path, pack_id: str) -> tuple[str, bytes]:
     """ワークスペースのパックを ZIP にする。(ファイル名, 中身) を返す"""
+    if not packs.ID_RE.fullmatch(pack_id):
+        raise ValueError("パックの id が不正です")
     src = packs.local_root(ws) / pack_id
-    if not packs.ID_RE.match(pack_id) or not (src / "pack.yaml").is_file():
+    check_tree(src, skip=SKIP)
+    if not (src / "pack.yaml").is_file():
         raise ValueError(f"書き出せるのはワークスペースのパックだけです（{pack_id} はありません）")
     manifest = yaml.safe_load((src / "pack.yaml").read_text(encoding="utf-8")) or {}
     if isinstance(manifest.get("based_on"), dict) and manifest["based_on"].get("mode") == "code":
         raise ValueError("自分用のコード派生は書き出せません（受け取る側で取り込めないため）")
     with tempfile.TemporaryDirectory(prefix="dayshirube-pack-") as tmp:
         d = Path(tmp) / pack_id
-        shutil.copytree(src, d, ignore=lambda _, names: [n for n in names if _skip(Path(n))], symlinks=False)
+        shutil.copytree(src, d, ignore=lambda _, names: [n for n in names if _skip(Path(n))], symlinks=True)
+        check_tree(d)
         _clean_manifest(d)
         info = {"format": FORMAT, "id": pack_id, "name": str(manifest.get("name") or pack_id),
                 "version": str(manifest.get("version") or ""), "sha256": packs.tree_hash(d)}
@@ -82,7 +87,7 @@ def _extract(data: bytes, dst: Path) -> dict:
         except (KeyError, ValueError):
             raise ValueError("DayShirube のパックのファイルではありません（dayshirube-pack.json がありません）") from None
         pid = str(info.get("id") or "") if isinstance(info, dict) else ""
-        if not packs.ID_RE.match(pid):
+        if not packs.ID_RE.fullmatch(pid):
             raise ValueError("パックのファイルの id が不正です")
         if int(info.get("format") or 0) > FORMAT:
             raise ValueError("新しい版の DayShirube で書き出されたファイルです。本体を更新してから取り込んでください")
