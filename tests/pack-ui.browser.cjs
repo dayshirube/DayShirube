@@ -84,6 +84,47 @@ const page_ = (before = '') => `<!doctype html><html><head><style>${css}</style>
     assert.deepEqual(await res, { title: '星の本', pages: 120, own: true, kind: 'ebook' });
     assert.equal(await page.$('.ds-modal'), null, '閉じたら消える');
 
+    // A two-column correction form must use the shared picker, including in a scrolling dialog.
+    res = page.evaluate(() => {
+      const options = Array.from({ length: 40 }, (_, i) => ({ value: i, label: 'Account ' + i }));
+      return DSUI.dialog({ title: 'Edit entry', fields: [
+        { row: [{ name: 'dr', label: 'Debit', type: 'select', options, value: 2 },
+          { name: 'cr', label: 'Credit', type: 'select', options, value: 35 }] },
+        { name: 'tax', label: 'Tax', type: 'select', required: true, options: [{ value: '', label: 'Choose' }, { value: 'a', label: 'A' }] },
+        { name: 'memo', label: 'Memo', type: 'textarea', rows: 20 }],
+        onChange(input, el) {
+          if (input.name === 'dr') { el.querySelector('[name=cr]').value = '4'; el.querySelector('[name=cr]').disabled = true; }
+        } });
+    });
+    const modal = page.locator('.ds-modal');
+    await modal.waitFor();
+    const buttons = modal.locator('.ds-pick-btn');
+    assert.deepEqual(await buttons.locator('b').allTextContents(), ['Account 2', 'Account 35', 'Choose']);
+    assert.equal(await modal.locator('select:visible').count(), 0);
+    assert.ok(await buttons.first().evaluate(b => b === document.activeElement));
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await modal.locator('.open .ds-pick-opt:focus').textContent(), 'Account 2');
+    await page.keyboard.press('Tab');
+    assert.ok(await buttons.nth(1).evaluate(b => b === document.activeElement));
+    await buttons.nth(1).click();
+    assert.ok(await modal.locator('.open .ds-pick-menu').evaluate(menu => {
+      const panel = menu.closest('[role=dialog]').getBoundingClientRect(), box = menu.getBoundingClientRect();
+      return box.right <= panel.right && box.bottom <= panel.bottom && box.left >= panel.left && box.top >= panel.top;
+    }));
+    await page.keyboard.press('Escape');
+    assert.ok(await buttons.nth(1).evaluate(b => b === document.activeElement));
+    await buttons.first().click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.equal(await buttons.nth(1).isDisabled(), true);
+    assert.equal(await buttons.nth(1).locator('b').textContent(), 'Account 4');
+    await modal.locator('[data-r="1"]').click();
+    assert.ok(await buttons.last().evaluate(b => b === document.activeElement));
+    await buttons.last().click();
+    await modal.getByRole('option', { name: 'A', exact: true }).click();
+    await modal.locator('[data-r="1"]').click();
+    assert.deepEqual(await res, { dr: '3', cr: '4', tax: 'a', memo: '' });
+
     // 1つだけ書いてもらう（ask）: 文字を選んだ状態で開き、打ち直して Enter。広い枠・等幅・行数
     res = page.evaluate(() => DSUI.ask({ singleLine: true, title: '番号', label: '番号', value: 'OLD-1' }));
     await page.waitForSelector('.ds-modal');

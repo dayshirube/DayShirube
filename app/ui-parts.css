@@ -229,13 +229,19 @@ textarea.ds-input { resize: vertical; min-height: 72px; line-height: 1.6; }
 .ds-form { display: grid; gap: 12px; }
 .ds-modal > div.wide, .ds-modal.wide > div { width: min(600px, calc(100vw - 32px)); }
 .ds-input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(13px * var(--fs, 1)); }
-.ds-field > span i { color: var(--critical); font-style: normal; }
+.ds-field > span i, .ds-field > label > span i { color: var(--critical); font-style: normal; }
 .ds-field small { font-weight: 500; color: var(--ink-3); }
 .ds-field .ds-input { width: 100%; }
 .ds-input:disabled { opacity: .6; cursor: not-allowed; }
 .ds-modal .ds-fields { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .ds-fields input[type=date].ds-input { padding-inline: 8px; }
 select.ds-input { appearance: auto; }
+.ds-modal .ds-field { min-width: 0; }
+.ds-modal .ds-field .ds-pick-btn { width: 100%; height: auto; color: var(--ink); padding: 9px 12px; border-radius: 12px; font-size: calc(14px * var(--fs, 1)); }
+.ds-modal .ds-field .ds-pick-btn:disabled { opacity: .6; cursor: not-allowed; }
+.ds-modal .ds-field .ds-chev { margin-left: auto; }
+.ds-modal .ds-field .ds-pick-menu { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.ds-modal .ds-field .ds-pick:not(.open) .ds-pick-menu { display: none; }
 .ds-error, .ds-modal .ds-error { margin: 0; color: var(--critical); font-size: calc(12.5px * var(--fs, 1)); }
 
 /* 入力つきの枠: 開閉できるまとまり（DSUI.fields の group）・保存中 */

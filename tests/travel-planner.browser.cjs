@@ -69,6 +69,11 @@ const launchChromium = require('./browser-launch.cjs');
     // 入力の枠は部品（DSUI.dialog の .ds-modal）、写真・アルバム・場所の詳細は旅行パックの <dialog>
     const dialog = page.locator('.tr-dialog[open], .ds-modal');
     const field = name => dialog.locator('[name="' + name + '"]');
+    async function choose(name, value) {
+      const picker = dialog.locator('.ds-field').filter({ has: page.locator('[name="' + name + '"]') });
+      await picker.locator('.ds-pick-btn').click();
+      await picker.locator('.ds-pick-opt[data-v="' + value + '"]').click();
+    }
     async function submit() {
       await dialog.locator('button[type="submit"], [data-r="1"]').click();
       await dialog.waitFor({state: 'detached'});
@@ -145,7 +150,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal((await load()).trip.title, title);
     await shot('plan');
     await require('./travel-places.cjs')({page, button, dialog, field, submit, load, photos});
-    await require('./travel-prep.cjs').prep({page, app, button, dialog, field, submit, load, shot});
+    await require('./travel-prep.cjs').prep({page, app, button, dialog, field, choose, submit, load, shot});
     await require('./travel-prep.cjs').flow({page, app, button, dialog, field, submit, load, shot});
     await button('photo').click();
     const pixels = await page.evaluate(() => {
@@ -170,7 +175,7 @@ const launchChromium = require('./browser-launch.cjs');
     await button('day', '2').click();
     await button('candidate').click();
     await field('name').fill('川を渡る試験用の船');
-    await field('kind').selectOption('move');
+    await choose('kind', 'move');
     await field('mode').fill('水上タクシー');
     await field('amount').fill('42');
     await field('time').fill('13:30');
@@ -191,8 +196,8 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(persistedStop.amount, 44);
     await button('add').first().click();
     await field('name').fill('宿代の円払い');
-    await field('kind').selectOption('stay');
-    await field('priceCurrency').selectOption('JPY');
+    await choose('kind', 'stay');
+    await choose('priceCurrency', 'JPY');
     await field('amount').fill('40000');
     await submit();
     await tab('map');
@@ -219,7 +224,7 @@ const launchChromium = require('./browser-launch.cjs');
     await tab('guide');
     assert.equal(await app.locator('.tr-guide-card').count(), 3);
     await button('guide-add').click();
-    await field('kind').selectOption('manners');
+    await choose('kind', 'manners');
     await field('title').fill('見学時の合流場所');
     await field('note').fill('混雑時は入口の外で待ち合わせる。');
     await field('checked').fill('2026-12-02');
@@ -242,7 +247,7 @@ const launchChromium = require('./browser-launch.cjs');
     const formatted = new Intl.NumberFormat('ja-JP').format(Math.round(total));
     assert.ok((await app.locator('.tr-finance-main strong').innerText()).includes(formatted), '円払いを一度だけ足す');
     await shot('budget');
-    await require('./travel-prep.cjs').costs({page, app, button, dialog, field, submit, load, shot});
+    await require('./travel-prep.cjs').costs({page, app, button, dialog, field, choose, submit, load, shot});
 
     await tab('book');
     const paper = page.frameLocator('.tr-paper-frame');
@@ -298,7 +303,7 @@ const launchChromium = require('./browser-launch.cjs');
         .map(t => TravelLibrary.isPast(t,today));
     }), [true,false,false,true,false]);
     await app.getByRole('button', {name:'基本情報',exact:true}).click();
-    await field('collection').selectOption('past');
+    await choose('collection', 'past');
     await submit();
     await button('home').click();
     await button('past-trip',blank.id).click();
@@ -316,7 +321,7 @@ const launchChromium = require('./browser-launch.cjs');
     await button('past-trip',blank.id).click();
     await app.locator('.tr-album').waitFor();
     await button('consult').first().click();
-    await field('topic').selectOption('compare');
+    await choose('topic', 'compare');
     await field('wishes').fill('3日間、鉄道で巡りたい。');
     const sent = page.waitForRequest(req => req.url().endsWith('/api/chat') && req.method() === 'POST'
       && req.postDataJSON()?.message?.startsWith('/travel-plan'));

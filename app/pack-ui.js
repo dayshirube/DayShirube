@@ -63,6 +63,13 @@
   addEventListener("keydown", (e) => { if (e.key === "Escape") closePick(); });
   function toggle(root) {
     const was = openPick === root; closePick(); if (was) return;
+    const panel = root.closest(".ds-modal > [role=dialog]");
+    if (panel) {
+      const bounds = panel.getBoundingClientRect(), box = root.getBoundingClientRect();
+      const above = box.top - bounds.top, below = bounds.bottom - box.bottom;
+      root.classList.toggle("up", above > below);
+      root.querySelector(".ds-pick-menu").style.maxHeight = Math.min(380, Math.max(above, below) - 16) + "px";
+    }
     root.classList.add("open"); root.querySelector(".ds-pick-btn").setAttribute("aria-expanded", "true"); openPick = root;
     (root.querySelector(".ds-pick-opt.on, .ds-month-grid .on") || root.querySelector(".ds-pick-opt, .ds-month-grid button"))?.focus();
   }
@@ -76,7 +83,7 @@
   }
 
   // Options may include a note and an icon, using the same icon format as tabs.
-  function pick(el, o) {
+  function pick(el, o, select) {
     const groups = o.groups || [{ h: "", items: o.items || [] }];
     const all = groups.flatMap((g) => g.items);
     let value = o.value ?? all[0]?.value;
@@ -88,6 +95,11 @@
       el.innerHTML = `<button type="button" class="ds-pick-btn" aria-haspopup="listbox" aria-expanded="false"${label}>${o.cap ? `<small>${esc(o.cap)}</small>` : ""}${pickIcon(cur.icon)}<b>${esc(cur.name)}</b><span class="ds-chev">${ICON.down}</span></button>
         <div class="ds-pick-menu" role="listbox" aria-label="${esc(o.label || o.cap || "")}">${groups.filter((g) => g.items.length).map((g) => `${g.h ? `<div class="ds-pick-h">${esc(g.h)}</div>` : ""}${g.items.map((x) =>
           `<button type="button" role="option" class="ds-pick-opt${x.value === value ? " on" : ""}" aria-selected="${x.value === value}" data-v="${esc(x.value)}">${pickIcon(x.icon)}<span><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</span>${x.value === value ? ICON.check : ""}</button>`).join("")}`).join("")}</div>`;
+      if (select) {
+        const button = el.querySelector(".ds-pick-btn");
+        button.id = select.id + "-button";
+        button.disabled = select.disabled;
+      }
     };
     draw();
     el.onclick = (e) => {
@@ -101,7 +113,10 @@
       if (changed) o.onChange?.(v);
     };
     el.onkeydown = (e) => {
-      if (!el.classList.contains("open")) return;
+      if (!el.classList.contains("open")) {
+        if (select && ["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); toggle(el); }
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault(); e.stopPropagation();
         closePick(); el.querySelector(".ds-pick-btn").focus({ preventScroll: true });
@@ -235,16 +250,26 @@
     let resolve; const promise = new Promise((r) => { resolve = r; });
     const key = (e) => {
       if (!el.contains(e.target) && e.target.closest?.("dialog[open], .ds-modal")) return;   // 上に重ねた確かめる枠のキーは見ない
+      if (openPick && el.contains(openPick) && (e.key === "Escape" || e.key === "Tab")) {
+        const trigger = openPick.querySelector(".ds-pick-btn");
+        closePick();
+        trigger.focus({ preventScroll: true });
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return; }
+      }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return done(null); }
       if (e.key === "Tab") {   // 枠の外へフォーカスが出ないように
-        const fs = [...el.querySelectorAll("button, input, select, textarea")].filter((x) => !x.disabled);
+        const fs = [...el.querySelectorAll("button, input, select, textarea")].filter((x) => !x.disabled && x.getClientRects().length);
         const i = fs.indexOf(document.activeElement);
         if (fs.length && (e.shiftKey ? i <= 0 : i === fs.length - 1)) { e.preventDefault(); fs[e.shiftKey ? fs.length - 1 : 0].focus(); }
         return;
       }
       onKey?.(e);
     };
-    const done = (v) => { if (!el.isConnected || (v === null && busy?.())) return; el.remove(); removeEventListener("keydown", key, true); back?.focus?.(); resolve(v); };
+    const done = (v) => {
+      if (!el.isConnected || (v === null && busy?.())) return;
+      if (openPick && el.contains(openPick)) closePick();
+      el.remove(); removeEventListener("keydown", key, true); back?.focus?.(); resolve(v);
+    };
     el.addEventListener("pointerdown", (e) => { if (e.target === el) done(null); });
     addEventListener("keydown", key, true);
     document.body.append(el);
@@ -293,6 +318,43 @@
     return out;
   }
 
+  // Keep named selects as the source of truth for values, validation and pack callbacks.
+  function dialogPicks(el) {
+    const picks = new Map();
+    const focusTarget = input => picks.get(input)?.slot.querySelector(".ds-pick-btn") || input;
+    for (const select of el.querySelectorAll("select.ds-input")) {
+      const label = select.closest("label"), field = document.createElement("div"), slot = document.createElement("div");
+      field.className = "ds-field";
+      label.replaceWith(field);
+      label.className = "";
+      label.htmlFor = select.id + "-button";
+      const caption = label.querySelector("span");
+      const hint = label.querySelector("small");
+      select.hidden = true;
+      field.append(label, select, slot);
+      if (hint) field.append(hint);
+      const picker = pick(slot, {
+        label: caption.textContent.replace(/\s*\*$/, "") || select.name,
+        items: Array.from(select.options, option => ({ value: option.value, name: option.label })),
+        value: select.value,
+        onChange(value) {
+          select.value = value;
+          select.dispatchEvent(new Event("input", { bubbles: true }));
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+      }, select);
+      picks.set(select, { picker, slot });
+    }
+    return {
+      focusTarget,
+      sync() {
+        for (const [select, { picker }] of picks) {
+          if (picker.value !== select.value || focusTarget(select).disabled !== select.disabled) picker.set(select.value);
+        }
+      },
+    };
+  }
+
   // 入力つきの枠（prompt()・自前の <dialog> の代わり）。o = { title, body, fields, values, ok, danger, wide, select, focus, error, more, validate(値) → 文字列ならエラーとして出す }
   // wide: 幅を広く（長い文を書く欄）。select: 最初の欄の文字を選んだ状態で開く（そのまま打ち直せる）。focus: 最初に入る欄の name（既定は触れる最初の欄）
   // error: 開いたときから出しておくエラー（保存に失敗して開き直すとき）。more: { label, danger, confirm } 左に置く別の操作（「消す」など）。
@@ -307,7 +369,7 @@
     let saving = false;
     const show = (msg, input) => {
       const err = m.el.querySelector(".ds-error"); err.textContent = msg; err.hidden = false;
-      if (input) { const g = input.closest("details"); if (g) g.open = true; input.focus(); }
+      if (input) { const g = input.closest("details"); if (g) g.open = true; picks.focusTarget(input).focus(); }
     };
     const submit = async (onSave = o.onSave) => {
       if (saving) return;
@@ -353,10 +415,14 @@
       if (action === "more") more();
       if (action === "0") m.done(null);
     });
-    if (o.onChange) m.el.addEventListener("change", (e) => { if (e.target.name) o.onChange(e.target, m.el); });
+    const picks = dialogPicks(m.el);
+    m.el.addEventListener("change", (e) => {
+      if (e.target.name) o.onChange?.(e.target, m.el);
+      picks.sync();
+    });
     if (o.wide) m.el.classList.add("wide");
     const first = (o.focus && m.el.querySelector(`[name="${CSS.escape(o.focus)}"]`)) || m.el.querySelector("[name]:not(:disabled)") || m.el.querySelector('[data-r="1"]');
-    first.focus(); if (o.select) first.select?.();
+    picks.focusTarget(first).focus(); if (o.select) first.select?.();
     return m.promise;
   }
 

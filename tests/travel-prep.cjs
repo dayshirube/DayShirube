@@ -1,13 +1,13 @@
 // 呼び出し元の隔離ワークスペースで、予約・やること・持ち物を整え、タスクに送り、しおりの控えまでたどる。
 const assert = require('node:assert/strict');
 
-module.exports.prep = async function checkTravelPrep({page, app, button, dialog, field, submit, load, shot}) {
+module.exports.prep = async function checkTravelPrep({page, app, button, dialog, field, choose, submit, load, shot}) {
   await button('tab', 'prep').click();
   await app.getByRole('heading', {name: '出発の準備'}).waitFor();
   const hotel = app.locator('.tr-booking').filter({hasText: 'ホテル・リスボア・プラザ'});
   assert.equal(await hotel.locator('.tr-chip').innerText(), '予約を確認', '宿は予約の確認を促す');
   await hotel.locator('[data-tr="item"]').click();
-  await field('booking').selectOption('booked');
+  await choose('booking', 'booked');
   await field('bookingRef').fill('LX-2041');
   await field('cancelBy').fill('2027-03-30');
   await submit();
@@ -107,20 +107,20 @@ module.exports.flow = async function checkTravelFlow({page, app, button, dialog,
 };
 
 // 費用：支出を記録して見積と比べ、未入力の予定から編集を開く。
-module.exports.costs = async function checkTravelCosts({page, app, button, dialog, field, submit, load, shot}) {
+module.exports.costs = async function checkTravelCosts({page, app, button, dialog, field, choose, submit, load, shot}) {
   await button('spend-add').first().click();
   await field('amount').fill('12.5');
   await field('title').fill('ベレンの昼食');
-  await field('kind').selectOption('food');
-  await field('day').selectOption('2');
-  await field('item').selectOption('l-pastry');
+  await choose('kind', 'food');
+  await choose('day', '2');
+  await choose('item', 'l-pastry');
   await submit();
   await button('spend-add').first().click();
   await field('amount').fill('3000');
-  await field('priceCurrency').selectOption('JPY');
+  await choose('priceCurrency', 'JPY');
   await field('title').fill('空港で買った交通カード');
-  await field('kind').selectOption('move');
-  await field('day').selectOption('0');
+  await choose('kind', 'move');
+  await choose('day', '0');
   await submit();
   const spend = (await load()).trip.spend;
   assert.equal(spend.length, 2);
@@ -144,10 +144,10 @@ module.exports.costs = async function checkTravelCosts({page, app, button, dialo
   await submit();
   const spendRow = title => app.locator('.tr-spend li').filter({hasText: title}).locator('[data-tr="spend-edit"]');
   await spendRow('ベレンの昼食').click();
-  await field('paidBy').selectOption('田中');
+  await choose('paidBy', '田中');
   await submit();
   await spendRow('空港で買った交通カード').click();
-  await field('paidBy').selectOption('佐藤');
+  await choose('paidBy', '佐藤');
   await dialog.locator('[name="split"][value="鈴木"]').uncheck();
   await submit();
   const split = app.locator('.tr-split');
