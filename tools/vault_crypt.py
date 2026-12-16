@@ -31,16 +31,30 @@ class Unavailable(Exception):
     """保管庫の暗号化か復号ができない"""
 
 
-# ---------- キーチェーン（テストでは差し替える） ----------
+# ---------- Keychain (mocked in tests) ----------
 def _security() -> str | None:
-    return shutil.which("security") if sys.platform == "darwin" else None
+    if sys.platform != "darwin":
+        return None
+    if os.environ.get("BRIDGE_VAULT_USE_LOGIN_HOME") == "1":
+        return "/usr/bin/security"
+    return shutil.which("security")
+
+
+def _security_env() -> dict[str, str] | None:
+    # Only the Keychain subprocess needs the login user's default search list.
+    # Leave the demo server, AI clients and their child processes isolated.
+    if sys.platform != "darwin" or os.environ.get("BRIDGE_VAULT_USE_LOGIN_HOME") != "1":
+        return None
+    import pwd
+    return {**os.environ, "HOME": pwd.getpwuid(os.getuid()).pw_dir}
 
 
 def keychain_get(key_id: str) -> bytes | None:
     exe = _security()
     if not exe:
         return None
-    p = subprocess.run([exe, "find-generic-password", "-s", SERVICE, "-a", key_id, "-w"], capture_output=True, text=True, timeout=20)
+    p = subprocess.run([exe, "find-generic-password", "-s", SERVICE, "-a", key_id, "-w"],
+                       env=_security_env(), capture_output=True, text=True, timeout=20)
     if p.returncode != 0:
         return None
     try:
@@ -54,9 +68,9 @@ def keychain_set(key_id: str, key: bytes) -> None:
     exe = _security()
     if not exe:
         raise Unavailable("キーチェーンがありません")
-    # 鍵をコマンドの引数に載せない（ps で見えないよう、security -i の標準入力で渡す）
+    # Pass the key via stdin so it never appears in the process list.
     p = subprocess.run([exe, "-i"], input=f'add-generic-password -s "{SERVICE}" -a {key_id} -w {key.hex()} -U\n',
-                       capture_output=True, text=True, timeout=20)
+                       env=_security_env(), capture_output=True, text=True, timeout=20)
     if p.returncode != 0 or keychain_get(key_id) != key:
         raise Unavailable(f"キーチェーンに鍵を保存できませんでした: {(p.stderr or p.stdout).strip()[:200]}")
 
