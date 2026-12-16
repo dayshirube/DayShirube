@@ -305,30 +305,59 @@ async function test() {
       const code = {number:42, state:"open", tool:{name:"CodeQL"},
         rule:{id:"demo/check",description:"入力の確認が必要です（架空例）",security_severity_level:"critical"},
         most_recent_instance:{location:{path:"src/orders.js",start_line:21},message:{text:"private-sentinel"}}};
-      fs.writeFileSync(fixture + ".code", JSON.stringify([code]));
+      const high = (number, id, description, file) => ({...code,number,
+        rule:{id,description,security_severity_level:"high"},
+        most_recent_instance:{location:{path:file,start_line:10}}});
+      const alerts = [code, high(43,"py/path-injection","保存先の範囲を確認","src/orders.py"),
+        high(44,"js/tainted-format-string","書式の扱いを確認","src/display.js"),
+        high(45,"demo/check","テストデータを確認","tests/orders.js")];
+      fs.writeFileSync(fixture + ".code", JSON.stringify(alerts));
       await click("github-enable-codeql");
       await consent.waitFor();
       assert.match(await consent.innerText(), /CodeQL.*[\s\S]*example\/orders/);
       await consent.locator("button[value=ok]").click();
-      await notice("CodeQL 未解決 1件");
+      await notice("CodeQL 未解決 4件");
       const fromCode = () => stored().findings.filter(f => f.kind === "GitHub CodeQL");
-      assert.equal(fromCode().length,1);
+      assert.equal(fromCode().length,alerts.length);
       assert.equal(fromCode()[0].location,"src/orders.js:21");
       assert.equal(fromCode()[0].url,"https://github.com/example/orders/security/code-scanning/42");
       assert.ok(!JSON.stringify(stored()).includes("private-sentinel"));
+      await page.setViewportSize({width:1400,height:1450});
       await tab("home"); await shot("github");
-      await tab("queue");
-      await pick("source-filter","GitHub CodeQL");
+      const unchanged = stored();
+      const ranks = await fr.locator("main").evaluate(el => {
+        const row = {kind:"GitHub CodeQL", severity:"high", ref:"demo/check", location:"docs/demo.html:1"};
+        return [row, {...row, impact:"影響あり"}, {...row,severity:"medium"}, {...row,kind:"GitHub Dependabot"}]
+          .map(f => SecurityReview.priority(f)?.code || null);
+      });
+      assert.deepEqual(ranks, ["P3","P1",null,null]);
+      assert.equal(await fr.locator('[data-act="priority"]').count(),4);
+      await click("report");
+      assert.match(await fr.locator("#report-text").inputValue(),/P0 最優先 1件.*P3 利用状況を確認 1件/);
+      await click("close");
+      await page.setViewportSize({width:390,height:1950});
+      await page.evaluate(() => document.documentElement.dataset.theme = "dark");
+      await fr.locator("main").evaluate(() => DSUI.theme());
+      await shot("priority-dark");
+      assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+      await fr.locator('[data-act="priority"][data-id="P1"]').click();
+      await fr.locator(".record").filter({hasText:"CodeQL #43"}).waitFor();
       assert.equal(await fr.locator(".record").count(),1);
-      await page.setViewportSize({width:390,height:850});
+      await pick("priority-filter","P3");
+      assert.match(await fr.locator(".record").innerText(),/CodeQL #45/);
+      await pick("priority-filter","すべて");
+      await pick("source-filter","GitHub CodeQL");
+      assert.deepEqual(await fr.locator(".record .priority-badge").allTextContents(),["P0","P1","P2","P3"]);
+      assert.deepEqual(stored(), unchanged);
       assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
       await page.setViewportSize({width:1400,height:980});
       await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
+      await fr.locator(".priority-note").filter({hasText:"P0 · 最優先"}).waitFor();
       await fill("action","Review notes"); await click("save-review"); await notice("対応を保存");
       await tab("home");
       await click("github"); await click("github-refresh");
       await fr.locator('[data-act="github-refresh"]:enabled').waitFor();
-      assert.equal(stored().findings.filter(f=>f.githubRepo).length,2);
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,alerts.length + 1);
       fs.writeFileSync(fixture,JSON.stringify({message:"Dependabot alerts are disabled for this repository."}));
       await click("github-refresh"); await notice("Dependabot alerts が無効");
       assert.ok(!stored().findings.find(f=>f.githubRepo).githubAbsent);
@@ -337,14 +366,21 @@ async function test() {
       fs.writeFileSync(fixture,"[]");
       await click("github-refresh"); await notice("未解決 0件");
       assert.ok(stored().findings.find(f=>f.githubRepo).githubAbsent);
-      assert.equal(fromCode().length,1);
+      assert.equal(fromCode().length,alerts.length);
       assert.equal(fromCode()[0].action,"Review notes");
       assert.ok(!fromCode()[0].githubAbsent);
+      await tab("queue");
+      await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
+      await fr.locator("#impact").selectOption("影響なし");
+      await fill("decision","Example review"); await click("save-review"); await notice("対応を保存");
+      await tab("home");
+      assert.ok(await fr.locator('[data-act="priority"][data-id="P0"]').isDisabled());
+      await click("github");
       await click("github-disable-codeql"); await consent.locator("button[value=ok]").click();
       await fr.locator('[data-act="github-enable-codeql"]').waitFor();
       await click("github-disconnect"); await consent.locator("button[value=ok]").click();
       await notice("解除しました");
-      assert.equal(stored().findings.filter(f=>f.githubRepo).length,2);
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,alerts.length + 1);
     }
     if (process.env.SECURITY_WATCH_LIVE === "1") {
       await page.unrouteAll(); await tab("intake");
