@@ -20,7 +20,7 @@ async function test() {
     if (process.platform !== "win32") {
       const bin = path.join(ws,"fixture-bin");
       fs.mkdirSync(bin);
-      fs.writeFileSync(path.join(bin,"gh"), '#!/bin/sh\ncat "$GH_TEST_RESPONSE"\nif grep -q "alerts are disabled" "$GH_TEST_RESPONSE"; then exit 1; fi\n', {mode:0o700});
+      fs.writeFileSync(path.join(bin,"gh"), '#!/bin/sh\ncase "$*" in *code-scanning/alerts*) cat "$GH_TEST_RESPONSE.code"; exit 0;; esac\ncat "$GH_TEST_RESPONSE"\nif grep -q "alerts are disabled" "$GH_TEST_RESPONSE"; then exit 1; fi\n', {mode:0o700});
       env.GH_TEST_RESPONSE = fixture;
       env.PATH = bin + path.delimiter + env.PATH;
     }
@@ -302,10 +302,33 @@ async function test() {
       await notice("未解決 1件").catch(async err=>{console.error(await fr.locator("#notice").textContent(),errors);throw err;});
       assert.ok(!JSON.stringify(stored()).includes("private-sentinel"));
       assert.equal(stored().findings.filter(f=>f.githubRepo).length,1);
+      const code = {number:42, state:"open", tool:{name:"CodeQL"},
+        rule:{id:"demo/check",description:"入力の確認が必要です（架空例）",security_severity_level:"critical"},
+        most_recent_instance:{location:{path:"src/orders.js",start_line:21},message:{text:"private-sentinel"}}};
+      fs.writeFileSync(fixture + ".code", JSON.stringify([code]));
+      await click("github-enable-codeql");
+      await consent.waitFor();
+      assert.match(await consent.innerText(), /CodeQL.*[\s\S]*example\/orders/);
+      await consent.locator("button[value=ok]").click();
+      await notice("CodeQL 未解決 1件");
+      const fromCode = () => stored().findings.filter(f => f.kind === "GitHub CodeQL");
+      assert.equal(fromCode().length,1);
+      assert.equal(fromCode()[0].location,"src/orders.js:21");
+      assert.equal(fromCode()[0].url,"https://github.com/example/orders/security/code-scanning/42");
+      assert.ok(!JSON.stringify(stored()).includes("private-sentinel"));
       await tab("home"); await shot("github");
+      await tab("queue");
+      await pick("source-filter","GitHub CodeQL");
+      assert.equal(await fr.locator(".record").count(),1);
+      await page.setViewportSize({width:390,height:850});
+      assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+      await page.setViewportSize({width:1400,height:980});
+      await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
+      await fill("action","Review notes"); await click("save-review"); await notice("対応を保存");
+      await tab("home");
       await click("github"); await click("github-refresh");
       await fr.locator('[data-act="github-refresh"]:enabled').waitFor();
-      assert.equal(stored().findings.filter(f=>f.githubRepo).length,1);
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,2);
       fs.writeFileSync(fixture,JSON.stringify({message:"Dependabot alerts are disabled for this repository."}));
       await click("github-refresh"); await notice("Dependabot alerts が無効");
       assert.ok(!stored().findings.find(f=>f.githubRepo).githubAbsent);
@@ -314,9 +337,14 @@ async function test() {
       fs.writeFileSync(fixture,"[]");
       await click("github-refresh"); await notice("未解決 0件");
       assert.ok(stored().findings.find(f=>f.githubRepo).githubAbsent);
+      assert.equal(fromCode().length,1);
+      assert.equal(fromCode()[0].action,"Review notes");
+      assert.ok(!fromCode()[0].githubAbsent);
+      await click("github-disable-codeql"); await consent.locator("button[value=ok]").click();
+      await fr.locator('[data-act="github-enable-codeql"]').waitFor();
       await click("github-disconnect"); await consent.locator("button[value=ok]").click();
       await notice("解除しました");
-      assert.equal(stored().findings.filter(f=>f.githubRepo).length,1);
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,2);
     }
     if (process.env.SECURITY_WATCH_LIVE === "1") {
       await page.unrouteAll(); await tab("intake");

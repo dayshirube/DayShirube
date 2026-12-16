@@ -108,3 +108,54 @@ class GitHubWatchTest(unittest.TestCase):
                                 (b"Dependabot alerts are disabled for this repository.", "disabled")]:
             run.return_value = subprocess.CompletedProcess([],1,b"",message)
             self.assertEqual(gh.fetch("demo/repo"), ([],status))
+
+    @patch("github_watch.fetch_codeql")
+    def test_opt_in_independent_retry_and_stop(self, code):
+        self.connect()
+        old = self.link()
+        enable = dict(self.job, action="enable-codeql", revision=old["revision"])
+        with self.assertRaises(ValueError):
+            gh.handle(self.ws, dict(enable, repo="other/repo"), now=self.start, lookup=self.query)
+        code.assert_not_called()
+        code.return_value = ([{"number": 1}], "ok")
+        gh.handle(self.ws, enable, now=self.start, lookup=self.query)
+        self.assertEqual(self.link()["next"], old["next"])
+        self.assertNotEqual(self.link()["revision"], old["revision"])
+        code.return_value = ([], "offline")
+        self.query.return_value = ([], "ok")
+        self.tick(24)
+        self.assertEqual(self.link()["codeql"]["rows"], [{"number": 1}])
+        self.assertEqual(self.link()["codeql"]["status"], "offline")
+        self.assertEqual(self.link()["rows"], [])
+        code.return_value = ([], "ok")
+        self.tick(25)
+        self.assertEqual(self.query.call_count, 2)
+        self.assertEqual(self.link()["codeql"]["rows"], [])
+        gh.handle(self.ws, dict(enable, action="disable-codeql", revision=self.link()["revision"]))
+        self.tick(50)
+        self.assertNotIn("codeql", self.link())
+        self.assertEqual(code.call_count, 3)
+        self.assertEqual(self.query.call_count, 3)
+
+    @patch("github_watch._page")
+    def test_codeql_pages_and_redaction(self, page):
+        alert = {"number": 1, "state": "open", "tool": {"name": "CodeQL"},
+                 "rule": {"id": "example/check", "security_severity_level": "high", "help": "sentinel"},
+                 "most_recent_instance": {"location": {"path": "example.js", "start_line": 2},
+                                          "message": {"text": "sentinel"}}}
+        first = [dict(alert, number=i) for i in range(1, 101)]
+        page.side_effect = [(first, "ok"), ([dict(alert, number=i) for i in range(101, 194)], "ok")]
+        rows, status = gh.fetch_codeql("example/demo")
+        self.assertEqual((len(rows), status), (193, "ok"))
+        self.assertNotIn("sentinel", str(rows))
+        self.assertEqual(rows[0]["line"], 2)
+        self.assertIn("code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100&page=2", page.call_args.args[0])
+        page.side_effect = [(first, "ok"), ([], "auth")]
+        self.assertEqual(gh.fetch_codeql("example/demo"), ([], "auth"))
+        page.side_effect = [(first, "ok"), ([alert], "ok")]
+        self.assertEqual(gh.fetch_codeql("example/demo")[1], "partial")
+        page.side_effect = [([dict(alert, tool={"name":"other"})], "ok")]
+        self.assertEqual(gh.fetch_codeql("example/demo"), ([], "invalid"))
+        page.side_effect = [([], "ok"), ([], "ok"), ([], "ok"), ([{"error": ""}], "ok")]
+        self.assertEqual(gh.fetch_codeql("example/demo"), ([], "unverified"))
+        self.assertEqual(gh.fetch_codeql("example/demo"), ([], "ok"))

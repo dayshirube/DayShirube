@@ -1,4 +1,4 @@
-"""Read existing Dependabot alerts for repositories explicitly linked on this PC."""
+"""Read existing Dependabot and CodeQL alerts for repositories explicitly linked on this PC."""
 from __future__ import annotations
 
 import datetime as dt
@@ -76,11 +76,7 @@ def _compact(row):
             "fix": str(patched.get("identifier") or "")[:80]}
 
 
-def fetch(repo):
-    if not _valid(repo):
-        raise ValueError("invalid_repo")
-    # Request one bounded page. An incomplete result must never clear existing findings.
-    path = f"repos/{repo}/dependabot/alerts?state=open&per_page=100&sort=updated&direction=desc"
+def _page(path):
     try:
         response = subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "GET", path],
                                   env=dict(os.environ, GH_HOST="github.com", GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1"),
@@ -91,7 +87,7 @@ def fetch(repo):
         return [], "offline"
     if response.returncode:
         error = (response.stdout + response.stderr).lower()
-        if b"dependabot alerts are disabled" in error:
+        if b"dependabot alerts are disabled" in error or b"code scanning is not enabled" in error:
             return [], "disabled"
         if b"rate limit" in error:
             return [], "limited"
@@ -104,13 +100,77 @@ def fetch(repo):
         rows = json.loads(response.stdout)
         if not isinstance(rows, list):
             return [], "invalid"
+        return rows, "ok"
+    except (TypeError, ValueError):
+        return [], "invalid"
+
+
+def fetch(repo):
+    if not _valid(repo):
+        raise ValueError("invalid_repo")
+    # Request one bounded page. An incomplete result must never clear existing findings.
+    path = f"repos/{repo}/dependabot/alerts?state=open&per_page=100&sort=updated&direction=desc"
+    rows, status = _page(path)
+    if status != "ok":
+        return [], status
+    try:
         alerts = [_compact(row) for row in rows[:LIMIT]]
         return alerts, "partial" if len(rows) > LIMIT else "ok"
     except (TypeError, KeyError, ValueError, AttributeError):
         return [], "invalid"
 
 
-def _run(ws, asset, revision, now, lookup):
+def _codeql_row(row):
+    number, rule = row["number"], row["rule"]
+    if (type(number) is not int or number <= 0 or row["state"] != "open" or row["tool"]["name"] != "CodeQL"
+            or not isinstance(rule["id"], str) or not rule["id"]):
+        raise ValueError("invalid_alert")
+    location = (row.get("most_recent_instance") or {}).get("location") or {}
+    line = location.get("start_line")
+    return {"number": number, "rule": rule["id"][:120], "title": str(rule.get("description") or "")[:160],
+            "severity": str(rule.get("security_severity_level") or "")[:16],
+            "path": str(location.get("path") or "")[:200], "line": line if type(line) is int and line > 0 else None}
+
+
+def fetch_codeql(repo):
+    if not _valid(repo):
+        raise ValueError("invalid_repo")
+    alerts = {}
+    duplicate = False
+    for page in range(1, 6):
+        path = f"repos/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100&page={page}"
+        rows, status = _page(path)
+        if status != "ok":
+            return [], status
+        try:
+            for row in rows:
+                alert = _codeql_row(row)
+                duplicate |= alert["number"] in alerts
+                alerts[alert["number"]] = alert
+        except (TypeError, KeyError, ValueError, AttributeError):
+            return [], "invalid"
+        if len(rows) < 100:
+            if not alerts:
+                # An empty list alone cannot distinguish an unscanned repository.
+                runs, status = _page(f"repos/{repo}/code-scanning/analyses?tool_name=CodeQL&per_page=1")
+                if status != "ok":
+                    return [], status
+                if not runs or not isinstance(runs[0], dict) or runs[0].get("error") != "":
+                    return [], "unverified"
+            return list(alerts.values()), "partial" if duplicate else "ok"
+    return list(alerts.values()), "partial"
+
+
+def _snapshot(source, result, now, hours):
+    rows, status = result
+    at = _stamp(now)
+    delay = 1 if status in ("offline", "limited", "invalid") else hours
+    source.update(at=at, status=status, next=_stamp(now + dt.timedelta(hours=delay)))
+    if status in ("ok", "partial"):
+        source.update(rows=rows, observed=at, snapshotStatus=status)
+
+
+def _run(ws, asset, revision, now, lookup, *, due_only=False):
     key = (ws, asset, revision)
     with _lock:
         link = _read(ws).get(asset)
@@ -120,17 +180,19 @@ def _run(ws, asset, revision, now, lookup):
             return
         _active.add(key)
     try:
-        rows, status = lookup(link["repo"])
+        def due(source):
+            return not due_only or source.get("next", "") <= _stamp(now)
+        updated = dict(link)
+        if due(link):
+            _snapshot(updated, lookup(link["repo"]), now, link["hours"])
+        if "codeql" in link and due(link["codeql"]):
+            updated["codeql"] = dict(link["codeql"])
+            _snapshot(updated["codeql"], fetch_codeql(link["repo"]), now, link["hours"])
         with _lock:
             links = _read(ws)
             if links.get(asset) != link or asset not in _assets(ws):
                 return
-            at = _stamp(now)
-            delay = 1 if status in ("offline", "limited", "invalid") else link["hours"]
-            link.update(at=at, status=status, next=_stamp(now + dt.timedelta(hours=delay)))
-            if status in ("ok", "partial"):
-                link.update(rows=rows, observed=at, snapshotStatus=status)
-            links[asset] = link
+            links[asset] = updated
             _write(ws, links)
     finally:
         with _lock:
@@ -158,6 +220,18 @@ def handle(ws, req, *, lookup=fetch, now=None):
                 raise ValueError("invalid_link")
             links[asset] = dict(repo=repo, hours=hours, revision=uuid.uuid4().hex, status="pending")
             _write(ws, links)
+        elif action in ("enable-codeql", "disable-codeql") and old:
+            if req.get("repo") != old["repo"] or req.get("hours") != old["hours"]:
+                raise ValueError("changed")
+            old["revision"] = uuid.uuid4().hex
+            if action == "disable-codeql":
+                old.pop("codeql", None)
+                _write(ws, links)
+                return {"ok": True}
+            if "codeql" in old:
+                raise ValueError("already_enabled")
+            old["codeql"] = {"status": "pending"}
+            _write(ws, links)
         elif action == "disconnect" and old:
             del links[asset]
             _write(ws, links)
@@ -165,7 +239,7 @@ def handle(ws, req, *, lookup=fetch, now=None):
         elif action != "refresh" or not old:
             raise ValueError("invalid_action")
         revision = links[asset]["revision"]
-    _run(ws, asset, revision, now, lookup)
+    _run(ws, asset, revision, now, lookup, due_only=action == "enable-codeql")
     return {"ok": True}
 
 
@@ -176,8 +250,8 @@ def tick(ws, *, lookup=fetch, now=None):
     with _lock:
         links = _read(ws)
     for asset, link in links.items():
-        if link.get("next", "") <= _stamp(now):
-            _run(ws, asset, link["revision"], now, lookup)
+        if link.get("next", "") <= _stamp(now) or ("codeql" in link and link["codeql"].get("next", "") <= _stamp(now)):
+            _run(ws, asset, link["revision"], now, lookup, due_only=True)
 
 
 def loop(ws):
