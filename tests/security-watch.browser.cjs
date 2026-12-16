@@ -325,6 +325,27 @@ async function test() {
       await page.setViewportSize({width:1400,height:1450});
       await tab("home"); await shot("github");
       const unchanged = stored();
+      const grouped = await fr.locator("main").evaluate(() => {
+        const sample = {kind:"GitHub CodeQL", ref:"demo/type", title:"Example", severity:"high", githubRepo:"demo/orders"};
+        const rows = Array.from({length:11}, (_,i) => ({f:{...sample, id:String(i), location:i < 8 ? "a.js:1" : "b.js:2"}}));
+        const groups = SecurityGroups.collect([...rows, {f:{...sample, githubRepo:"demo/other"}},
+          {f:{...sample,kind:"GitHub Dependabot"}}]);
+        const panel = document.createElement("section");
+        panel.innerHTML = SecurityGroups.list(groups, () => "<button></button>", new Set(), x=>x);
+        return [groups.length, groups[0].items.length, groups[0].files.size,
+          panel.querySelectorAll(".group-file").length, panel.querySelectorAll(".group-file button").length];
+      });
+      assert.deepEqual(grouped, [3,11,2,2,11]);
+      const group = fr.locator(".finding-group");
+      await click("show-group");
+      await fr.locator(".finding-group[open]").waitFor();
+      assert.match(await fr.locator("#group-count").innerText(), /4種類 · 5件/);
+      assert.match(await group.locator("summary").innerText(), /P0 1件.*P3 1件/);
+      assert.equal(await group.locator(".record:visible").count(),2);
+      await shot("groups");
+      await group.locator("summary").click();
+      assert.equal(await group.locator(".record:visible").count(),0);
+      await tab("home");
       const ranks = await fr.locator("main").evaluate(el => {
         const row = {kind:"GitHub CodeQL", severity:"high", ref:"demo/check", location:"docs/demo.html:1"};
         return [row, {...row, impact:"影響あり"}, {...row,severity:"medium"}, {...row,kind:"GitHub Dependabot"}]
@@ -347,13 +368,23 @@ async function test() {
       assert.match(await fr.locator(".record").innerText(),/CodeQL #45/);
       await pick("priority-filter","すべて");
       await pick("source-filter","GitHub CodeQL");
+      assert.match(await fr.locator("#group-count").innerText(), /3種類 · 4件/);
+      await group.locator("summary").click();
+      await shot("groups-dark");
+      assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+      await fr.locator('#queue-mode [data-v="list"]').click();
+      assert.equal(await group.count(),0);
       assert.deepEqual(await fr.locator(".record .priority-badge").allTextContents(),["P0","P1","P2","P3"]);
+      await fr.locator('#queue-mode [data-v="group"]').click();
+      await fr.locator(".finding-group[open]").waitFor();
       assert.deepEqual(stored(), unchanged);
       assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
       await page.setViewportSize({width:1400,height:980});
       await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
       await fr.locator(".priority-note").filter({hasText:"P0 · 最優先"}).waitFor();
       await fill("action","Review notes"); await click("save-review"); await notice("対応を保存");
+      await fr.locator(".finding-group[open]").waitFor();
+      assert.equal(fromCode().find(f=>f.component==="CodeQL #45").action,"");
       await tab("home");
       await click("github"); await click("github-refresh");
       await fr.locator('[data-act="github-refresh"]:enabled').waitFor();
