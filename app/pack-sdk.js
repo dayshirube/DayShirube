@@ -6,20 +6,32 @@
 (() => {
   let seq = 0;
   const waiting = new Map();
+  // Owner authentication can take 90 seconds before the store finishes writing.
+  // The frame path may include a relay prefix. It only selects a timeout, never permissions.
+  const bookkeeping = location.pathname.includes("/pack-frame/bookkeeping/");
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
     const m = e.data || {};
     const w = waiting.get(m.re); if (!w) return;
     waiting.delete(m.re);
+    clearTimeout(w.timer);
     m.ok ? w.resolve(m.value) : w.reject(new Error(m.error || "失敗しました"));
   });
   window.DayShirube = Object.freeze({
     call(method, args) {
       const id = ++seq;
       return new Promise((resolve, reject) => {
-        waiting.set(id, { resolve, reject });
+        const request = { resolve, reject };
         parent.postMessage({ dayshirube: 1, id, method, args }, "*");
-        if (method !== "chat.draft" && method !== "githubWatch.change") setTimeout(() => { if (waiting.delete(id)) reject(new Error("応答がありません")); }, 15000);
+        waiting.set(id, request);
+        if (method === "chat.draft" || method === "githubWatch.change") return;
+        const ownerSave = bookkeeping && method === "store.set" &&
+          [undefined, null, "journal", "seal"].includes(args?.group);
+        request.timer = setTimeout(() => {
+          if (waiting.delete(id)) reject(new Error(ownerSave
+            ? "保存結果を確認できませんでした。再度保存する前に、会計帳簿を開き直して内容を確認してください。"
+            : "応答がありません"));
+        }, ownerSave ? 120000 : 15000);
       });
     },
   });
