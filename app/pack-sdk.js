@@ -19,7 +19,7 @@
       return new Promise((resolve, reject) => {
         waiting.set(id, { resolve, reject });
         parent.postMessage({ dayshirube: 1, id, method, args }, "*");
-        if (method !== "chat.draft") setTimeout(() => { if (waiting.delete(id)) reject(new Error("応答がありません")); }, 15000);
+        if (method !== "chat.draft" && method !== "githubWatch.change") setTimeout(() => { if (waiting.delete(id)) reject(new Error("応答がありません")); }, 15000);
       });
     },
   });

@@ -16,6 +16,14 @@ async function test() {
     fs.cpSync(path.join(root, "template/workspace"), ws, { recursive: true });
     fs.cpSync(path.resolve(process.argv[4]), path.join(ws, "packs/security-watch"), { recursive: true });
     execFileSync("python3", [cli, "pack", "on", "security-watch", "--yes"], { cwd: ws, env, stdio: "pipe" });
+    const fixture = path.join(ws, "alerts.json");
+    if (process.platform !== "win32") {
+      const bin = path.join(ws,"fixture-bin");
+      fs.mkdirSync(bin);
+      fs.writeFileSync(path.join(bin,"gh"), '#!/bin/sh\ncat "$GH_TEST_RESPONSE"\nif grep -q "alerts are disabled" "$GH_TEST_RESPONSE"; then exit 1; fi\n', {mode:0o700});
+      env.GH_TEST_RESPONSE = fixture;
+      env.PATH = bin + path.delimiter + env.PATH;
+    }
     const probe = net.createServer(); probe.listen(0, "127.0.0.1"); await once(probe, "listening");
     const port = probe.address().port; await new Promise(resolve => probe.close(resolve));
     const origin = "http://127.0.0.1:" + port;
@@ -25,6 +33,8 @@ async function test() {
       try { if ((await fetch(origin + "/data.js")).ok) break; } catch {}
       await new Promise(r => setTimeout(r, 100));
     }
+    const remote = await fetch(origin + "/api/security-github",{method:"POST",headers:{"X-Focus":"1","X-Bridge-Remote":"1"},body:'{"action":"list"}'});
+    assert.equal(remote.status,403);
     browser = await launch();
     const context = await browser.newContext({ viewport: { width: 1400, height: 980 }, locale: "ja-JP", reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -270,6 +280,44 @@ async function test() {
     }
     await page.setViewportSize({ width: 470, height: 840 }); await fr.locator("main").waitFor();
     assert.ok(await fr.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth + 1), "狭い画面で横にはみ出さない");
+    if (process.platform !== "win32") {
+      await page.setViewportSize({width:1400,height:980});
+      await page.locator('iframe[data-pack-frame="security-watch"]').evaluate(el => el.style.removeProperty("height"));
+      await page.evaluate(() => document.documentElement.dataset.theme = "light");
+      await fr.locator("main").evaluate(() => DSUI.theme());
+      await click("asset-new"); await fill("asset-name","注文アプリ（架空例）"); await click("save-asset");
+      await fr.locator("#asset-pick .ds-pick-btn").filter({hasText:"注文アプリ"}).waitFor();
+      await fill("github-repo","https://github.com/example/orders.git");
+      await fr.locator('#github-frequency [data-v="168"]').click();
+      const alert = {number:42, state:"open",dependency:{package:{name:"example-package",ecosystem:"npm"}},
+        security_advisory:{severity:"high",summary:"依存部品の更新が必要です（架空例）",ghsa_id:"GHSA-xxxx-yyyy-zzzz",description:"private-sentinel"},
+        security_vulnerability:{first_patched_version:{identifier:"2.0.1"}}};
+      fs.writeFileSync(fixture,JSON.stringify([alert]));
+      await click("github-connect");
+      await consent.waitFor().catch(async err=>{console.error(await fr.locator("#notice").textContent(),errors);throw err;});
+      assert.match(await consent.innerText(), /example\/orders/);
+      await consent.locator("button[value=cancel]").click();
+      assert.ok(!fs.existsSync(path.join(ws,".bridge","security-github.json")));
+      await click("github-connect"); await consent.locator("button[value=ok]").click();
+      await notice("未解決 1件").catch(async err=>{console.error(await fr.locator("#notice").textContent(),errors);throw err;});
+      assert.ok(!JSON.stringify(stored()).includes("private-sentinel"));
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,1);
+      await tab("home"); await shot("github");
+      await click("github"); await click("github-refresh");
+      await fr.locator('[data-act="github-refresh"]:enabled').waitFor();
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,1);
+      fs.writeFileSync(fixture,JSON.stringify({message:"Dependabot alerts are disabled for this repository."}));
+      await click("github-refresh"); await notice("Dependabot alerts が無効");
+      assert.ok(!stored().findings.find(f=>f.githubRepo).githubAbsent);
+      await tab("home"); await fr.getByText(/Dependabot alerts が無効/).first().waitFor();
+      await click("github");
+      fs.writeFileSync(fixture,"[]");
+      await click("github-refresh"); await notice("未解決 0件");
+      assert.ok(stored().findings.find(f=>f.githubRepo).githubAbsent);
+      await click("github-disconnect"); await consent.locator("button[value=ok]").click();
+      await notice("解除しました");
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,1);
+    }
     if (process.env.SECURITY_WATCH_LIVE === "1") {
       await page.unrouteAll(); await tab("intake");
       await fr.locator("#eco").selectOption("PyPI"); await fill("pkg-name", "packaging"); await fill("pkg-version", "24.2");
@@ -279,7 +327,7 @@ async function test() {
       console.log("OSV / CISA KEV / FIRST EPSS 実接続をパック画面で確認");
     }
     assert.deepEqual(errors, []);
-    console.log("security-watch: installation, severity and diagram, remediation, six local rules, folder and file scan, weekly watch while closed, pause/resume, OSV/KEV/EPSS, reports, recheck and mobile OK");
+    console.log("security-watch: GitHub (POSIX only), installation, severity and diagram, remediation, six local rules, folder and file scan, weekly watch while closed, pause/resume, OSV/KEV/EPSS, reports, recheck and mobile OK");
   } finally {
     try { await browser?.close(); } finally { if (server) { const stopped = once(server, "exit"); server.kill(); await stopped; } fs.rmSync(ws, { recursive: true, force: true }); }
   }

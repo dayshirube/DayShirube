@@ -77,6 +77,7 @@ def state_lock(ws: Path):
 PERMISSIONS = {   # pack.yaml の permissions に書く権限（画面の確認に出す。枠の中の画面は、窓口がこれを見て通す・断る）
     "tasks": "タスクと大枠を読む",
     "records": "記録をグループ・件名ごとに保存する",
+    "github-watch": "このPCで承認したリポジトリのDependabotアラートを定期取得する",
     "osv-watch": "セキュリティ確認に登録した公開部品を、画面を閉じていてもOSVに定期照会する",
     "network": "インターネットに接続する（pack.yaml の network に書いた宛先だけ）",
 }

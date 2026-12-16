@@ -1629,6 +1629,16 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, res | {"packs": packs.list_packs(ROOT, with_welcome=True)})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/security-github":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import github_watch
+                    size = int(self.headers.get("Content-Length") or 0)
+                    req = json.loads(self.rfile.read(size)) if 0 < size <= 2048 else None
+                    return self._json(200, github_watch.handle(ROOT, req))
+                except (ValueError, OSError, TypeError, KeyError, RecursionError):
+                    return self._json(400, {"error": "github_watch_unavailable"})
             if self.path == "/api/push/schedule":  # PC の画面のパックから、スマホへの知らせを予約する（窓口 notify.at。js/features/pack-notify.js・tools/webpush.py）
                 if not self._local_ok() or self.headers.get("X-Bridge-Remote"):   # 外からは入口（tools/remote.py）が受ける
                     return self._json(403, {"error": "forbidden"})
@@ -2128,6 +2138,8 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()
+        import github_watch
+        threading.Thread(target=github_watch.loop, args=(ROOT,), daemon=True).start()
         threading.Thread(target=security_watch.loop, args=(ROOT, _BACKUP_LOCK, backup), daemon=True).start()
         import pack_revoke   # withdrawn packs: once after start, then daily, only with packs from outside the app
         threading.Thread(target=pack_revoke.loop, args=(ROOT, _BACKUP_LOCK,

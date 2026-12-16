@@ -2,6 +2,17 @@
 "use strict";
 
 Object.assign(UI_MESSAGES_EN, {
+  "GitHub 連携のボタンから操作してください": "Use the GitHub connection button.",
+  "所有者名とリポジトリ名を確認してください": "Check the repository owner and name.",
+  "GitHub の定期チェックを開始しますか？": "Start scheduled GitHub checks?",
+  "GitHub の定期チェックを解除しますか？": "Disconnect this GitHub repository?",
+  "この PC の GitHub CLI で未解決の Dependabot アラートを読み取り、リポジトリ名・部品名・指摘をセキュリティ確認に保存します。": "Use GitHub CLI on this PC to read open Dependabot alerts and save the repository name, package names and findings in Security Review.",
+  "取得を停止します。取り込み済みの指摘と対応記録は残ります。": "Stop checking. Imported findings and review history will remain.",
+  "このPCで承認したリポジトリのDependabotアラートを定期取得する": "Periodically read Dependabot alerts for repositories approved on this PC",
+  "毎日": "Daily",
+  "毎週": "Weekly",
+  "連携する": "Connect",
+  "解除する": "Disconnect",
   "仕事": "Work",
   "暮らし": "Life",
   "学び": "Learning",
