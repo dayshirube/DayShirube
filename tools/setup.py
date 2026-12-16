@@ -209,14 +209,33 @@ def link_skills(ws: Path) -> list[str]:
     return made
 
 
+def _workspace_git() -> str | None:
+    """Avoid launching the macOS Git stub when developer tools are absent."""
+    git = shutil.which("git")
+    if not git or sys.platform != "darwin":
+        return git
+    try:
+        if Path(git).resolve() != Path("/usr/bin/git"):
+            return git
+        selected = subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True,
+                                  text=True, timeout=5)
+        directory = Path(selected.stdout.strip())
+        if selected.returncode or not directory.is_absolute():
+            return None
+        tool = directory / "usr/bin/git"
+        return git if tool.is_file() and os.access(tool, os.X_OK) else None
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
 def _register_workspace(ws: Path, *, make_default: bool) -> list[str]:
     """Optionally remember the workspace and initialize its local Git backup."""
     if make_default:
         cfg = Path.home() / ".config" / "bridge"
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "home").write_text(str(ws) + "\n", encoding="utf-8")
-    if not (ws / ".git").exists() and shutil.which("git"):
-        if subprocess.run(["git", "init", "-q", str(ws)], check=False).returncode == 0:
+    if not (ws / ".git").exists() and (git := _workspace_git()):
+        if subprocess.run([git, "init", "-q", str(ws)], check=False).returncode == 0:
             return [".git（自動バックアップ用・リモートなし）"]
     return []
 
