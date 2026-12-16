@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -31,7 +32,7 @@ def enabled(ws):
 def check_tree(ws):
     base = root(ws)
     for p in (base.parent.parent, base.parent, base, base/"group-journal",
-              base/"group-preopening", marker(ws).parent, marker(ws), base/".journal-undo"):
+              base/"group-preopening", base/"group-seal", marker(ws).parent, marker(ws), base/".journal-undo"):
         journal_store.require(not p.is_symlink())
 
 
@@ -220,23 +221,105 @@ def serve(ws, listener, proc, folder):
                     pass
 
 
-def command(ws, argv):
+def parents(ws):
+    """Folders that must stay in place, or the books could be moved away and edited."""
+    base = root(ws)
+    return [base,base.parent,base.parent.parent,ws.resolve(),marker(ws).parent]
+
+
+def profile(ws, extra=()):
+    """Return (protected paths, sandbox-exec arguments) that make the books read-only for a process."""
     check_tree(ws)
     journal_store.require(sys.platform=="darwin")
     base = root(ws)
-    protected = [base/"group-journal",base/".journal-undo",marker(ws)]
+    protected = [base/"group-journal",base/"group-seal",base/".journal-undo",marker(ws),*extra]
     rules = ["(version 1)", "(allow default)"]
     params = []
-    for i,p in enumerate(protected + [base,base.parent,base.parent.parent,ws.resolve(),marker(ws).parent]):
+    for i,p in enumerate(protected + parents(ws) + [p.parent for p in extra]):
         params.extend(["-D",f"P{i}={p}"])
         if i<len(protected):
             rules.append(f'(deny file-write* (subpath (param "P{i}")))')
         else:
             rules.append(f'(deny file-write-unlink (literal (param "P{i}")))')
-    return ["/usr/bin/sandbox-exec",*params,"-p","\n".join(rules),*argv]
+    return protected, ["/usr/bin/sandbox-exec",*params,"-p","\n".join(rules)]
 
 
-def launch(ws, argv, **kwargs):
+def command(ws, argv):
+    return [*profile(ws)[1],*argv]
+
+
+def claude_sandboxed(cwd, env):
+    """True when Claude Code starts its own sandbox for shell commands.
+
+    macOS cannot nest sandboxes, so Claude Code's would fail inside ours. Any doubt
+    returns False, which keeps the whole process inside ours.
+    """
+    if env.get("CLAUDE_CODE_SHELL_PREFIX"):
+        return False
+    home = Path(env.get("HOME") or Path.home())
+    config = Path(env.get("CLAUDE_CONFIG_DIR") or home/".claude")
+    on = False
+    # Lowest precedence first.
+    for path in (config/"settings.json", Path(cwd)/".claude/settings.json", Path(cwd)/".claude/settings.local.json",
+                 Path("/Library/Application Support/ClaudeCode/managed-settings.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            if "CLAUDE_CODE_SHELL_PREFIX" in (data.get("env") or {}):
+                return False
+            on = (data.get("sandbox") or {}).get("enabled", on)
+        except (OSError, ValueError, AttributeError, TypeError):
+            return False
+    return on is True
+
+
+# Claude Code passes every shell command it starts to this wrapper as $1. A command in its
+# sandbox gets the write protection from there; any other command gets ours here.
+WRAPPER = """#!/bin/bash -p
+run=/bin/bash
+case "$1" in *"/shell-snapshots/snapshot-zsh-"*) run=/bin/zsh;; esac
+if /usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null; then
+  exec {sandbox} "$run" -c "$1"
+fi
+for path in {protected}; do
+  if [ -w "$path" ]; then
+    echo "DayShirube: the bookkeeping files are not protected, so this command did not run." >&2
+    exit 126
+  fi
+done
+exec "$run" -c "$1"
+"""
+
+
+def claude_command(ws, argv, env, folder):
+    """Let Claude Code's own sandbox protect the books, instead of wrapping the whole process."""
+    folder = folder.resolve()
+    wrapper = folder/"shell"
+    protected, sandbox = profile(ws, [wrapper])
+    wrapper.write_text(WRAPPER.format(sandbox=shlex.join(sandbox), protected=shlex.join(map(str,protected))),
+                       encoding="utf-8")
+    wrapper.chmod(0o500)
+    argv = list(argv)
+    settings = {}
+    if "--settings" in argv:
+        i = argv.index("--settings")
+        settings = json.loads(argv[i+1])
+        del argv[i:i+2]
+    journal_store.require("--settings" not in argv)
+    # Permission rules are glob patterns, so a path they could misread keeps the outer sandbox.
+    journal_store.require(not any(re.search(r"[*?\[\]{}()!\\\n]", str(p)) for p in protected))
+    deny = settings.setdefault("permissions",{}).setdefault("deny",[])
+    for p in protected:
+        deny.extend([f"Edit(/{p})", f"Edit(/{p}/**)"])
+    box = settings.setdefault("sandbox",{})
+    box["enabled"] = True
+    box.setdefault("filesystem",{}).setdefault("denyWrite",[]).extend(map(str,protected))
+    # Imports send pending entries to the app through this socket.
+    box.setdefault("network",{}).setdefault("allowUnixSockets",[]).append(env[CHANNEL])
+    return [*argv,"--settings",json.dumps(settings,ensure_ascii=False)], dict(env,CLAUDE_CODE_SHELL_PREFIX=str(wrapper))
+
+
+def launch(ws, argv, *, claude=False, **kwargs):
+    """Consume the Claude switch here. It is not a subprocess option."""
     if not enabled(ws):
         return subprocess.Popen(argv,**kwargs)
     folder = tempfile.TemporaryDirectory(prefix="ds-book-",dir="/private/tmp")
@@ -245,8 +328,15 @@ def launch(ws, argv, **kwargs):
         address = folder.name+"/pending"
         listener.bind(address)
         listener.listen(4)
-        kwargs["env"] = dict(kwargs["env"], **{CHANNEL:address})
-        proc = subprocess.Popen(command(ws,argv),**kwargs)
+        env = dict(kwargs["env"], **{CHANNEL:address})
+        guarded = None
+        if claude and claude_sandboxed(kwargs.get("cwd") or os.getcwd(), env):
+            try:
+                guarded = claude_command(ws,argv,env,Path(folder.name))
+            except (OSError, ValueError, AttributeError, TypeError):
+                guarded = None
+        kwargs["env"] = guarded[1] if guarded else env
+        proc = subprocess.Popen(guarded[0] if guarded else command(ws,argv),**kwargs)
     except BaseException:
         listener.close()
         folder.cleanup()

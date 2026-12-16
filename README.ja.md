@@ -51,13 +51,13 @@
 | 使い方 | 料金 | AI | アカウント |
 |---|---|---|---|
 | ローカルだけで使う | 無料 | なしか、自分の契約（Claude Code・Codex・Antigravity） | 不要 |
-| DayShirube AI・Cloud を使う | 有料プラン（無料枠は近日公開） | AI を契約しなくてよい・スマホから使える | 画面の「設定 → アカウント」で作る（[DayShirube Cloud でつなぐ](docs/commands.md#dayshirube-cloud-でつなぐおすすめ)） |
+| DayShirube AI・Cloud を使う | 有料プラン。初期リリースでは DayShirube AI の無料試用はありません。 | AI 付きプランなら PC やスマホで DayShirube AI を使える | 画面の「設定 → アカウント」で作る（[DayShirube Cloud でつなぐ](docs/commands.md#dayshirube-cloud-でつなぐおすすめ)） |
 
 1. [公式ダウンロードページ](https://dayshirube.com/ja/download.html)または [GitHub Releases](https://github.com/dayshirube/DayShirube/releases) からアプリを入手します。
 2. OS に合ったアプリをインストールして開きます。
    - **Mac（Apple シリコン・Intel）** — 署名・公証済みの DMG を開き、DayShirube を「アプリケーション」にドラッグして、そこから開きます。Python は同梱されています。
    - **Windows 11 x64（試験版）** — `DayShirube-Setup.exe` を開き、言語を選んで案内に沿って進めます。「DayShirube を開く」にチェックを入れたまま完了します。未署名の試験版のため、SmartScreen の警告が出たり、Windows のセキュリティ設定で実行が止まったりすることがあります。
-3. 画面の **「はじめに」** に沿って勤務時間や仕事の大枠を設定します。AI 接続は後回しにでき、ローカル利用ならアカウント登録も不要です。次回は Mac の「アプリケーション」か Windows のスタートメニューから開けます。
+3. 画面の **「はじめに」** に沿って勤務時間や仕事の大枠を設定します。PC では、契約済みの AI をつなぐか、**「設定 → アカウント」** から DayShirube AI 付きの有料プランを選べます。AI 接続は後回しにでき、ローカル利用ならアカウント登録も不要です。次回は Mac の「アプリケーション」か Windows のスタートメニューから開けます。
 
 ![初回起動時の「DayShirube へようこそ」画面と開始ボタン](app/guide/ja/images/start-intro.png)
 
