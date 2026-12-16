@@ -40,6 +40,13 @@ sys.stdin.read()
 
 
 class ChatApprove(unittest.TestCase):
+    def test_preview_only_formats_the_program(self):
+        self.assertEqual(chat_approve._program("git\tstatus"), "git …")
+        self.assertEqual(chat_approve._program("pwd"), "pwd")
+        self.assertEqual(chat_approve._program("a" * 16000 + "!"), "…")
+        self.assertEqual(chat_approve._program("  "), "")
+
+
     def setUp(self):
         stack = self.enterContext(ExitStack())
         self.root = Path(stack.enter_context(TemporaryDirectory()))

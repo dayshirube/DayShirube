@@ -57,7 +57,8 @@ const launchChromium = require('./browser-launch.cjs');
     await view.locator('[data-web-addr] input').fill('example.com/a');
     await view.locator('[data-web-addr] input').press('Enter');
     await page.waitForFunction(() => window.__ds.filter(m => m.op === 'show').pop()?.url === 'https://example.com/a');
-    assert.equal((await page.evaluate(() => window.__ds.filter(m => m.op === 'show').pop())).nav, true);
+    // A subsequent layout-only update can already have nav:false.
+    assert.equal(await page.evaluate(() => window.__ds.find(m => m.op === 'show' && m.url === 'https://example.com/a').nav), true);
     await view.locator('[data-web-addr] input').fill('日本語 検索');
     await view.locator('[data-web-addr] input').press('Enter');
     await page.waitForFunction(() => /^https:\/\/www\.google\.com\/search\?hl=ja&q=/.test(window.__ds.filter(m => m.op === 'show').pop()?.url || ''));
@@ -67,7 +68,8 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await page.evaluate(() => window.__ds.filter(m => m.op === 'extract').pop()?.id), await view.getAttribute('data-wid'));
     await page.evaluate(() => DayShirubeHost.webExtract({ title: 'T', url: 'https://example.org/x', selection: '', text: 'Body text' }));
     const draft = await page.evaluate(() => (document.querySelector('.chat-main.on .chat-input') || document.querySelector('.chat-input')).value);
-    assert.ok(draft.includes('https://example.org/x') && draft.includes('Body text'));
+    assert.equal(draft.split('\n').find(line => line.startsWith('https:')), 'https://example.org/x');
+    assert.ok(draft.includes('Body text'));
     // A link that opens a new window becomes a new tab
     const before = await page.locator('#drawer .chp-tab').count();
     await page.evaluate(() => DayShirubeHost.webOpen('https://example.org/new'));
@@ -110,7 +112,9 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForFunction(() => document.querySelector('#toast.show'));
     assert.equal(saved.length, 1);
     assert.equal(saved[0].action, 'save');
-    assert.ok(saved[0].text.includes('https://example.org/c') && saved[0].text.includes('> line one\n> line two'));
+    const source = saved[0].text.split('\n')[2].split(': ').slice(1).join(': ');
+    assert.equal(source, '[https://example.org/c](https://example.org/c)');
+    assert.ok(saved[0].text.includes('> line one\n> line two'));
     // Tab favicon replaces the globe once the app reports the icon address
     const wid3 = await view.getAttribute('data-wid');
     await page.evaluate(id => DayShirubeHost.webEvent({ id, url: 'https://example.org/new', title: 'N', canBack: false, canForward: false, loading: false, icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC' }), wid3);

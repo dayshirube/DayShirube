@@ -79,7 +79,11 @@ function mdtTsv(text) {
   const n = rows[0].length; if (n < 2 || rows.length < 2 || rows.some((r) => r.length !== n)) return null;
   return rows;
 }
-const mdtCellMd = (c) => (c.trim().replace(/\|/g, "\\|").replace(/\n/g, "<br>") || " ");
+// Escape existing backslashes as well as separators, once, before joining cells.
+function mdtEscapeCell(value, lineBreak) {
+  return String(value).replace(/\r\n?|\n|[\\|]/g, ch => ch === "\\" || ch === "|" ? "\\" + ch : lineBreak);
+}
+const mdtCellMd = (c) => mdtEscapeCell(c.trim(), "<br>") || " ";
 function mdtTsvMd(rows) {
   const line = (r) => "| " + r.map(mdtCellMd).join(" | ") + " |";
   return [line(rows[0]), "| " + rows[0].map(() => "---").join(" | ") + " |", ...rows.slice(1).map(line)].join("\n");

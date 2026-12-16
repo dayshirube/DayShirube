@@ -37,16 +37,31 @@ window.WardrobeCatalog = (() => {
     shoes:['M27 51q8 3 14-4l7-8q8 0 14 12l15 18q14 9 38 12 12 2 15 11l-1 13H39q-23 0-24-8l1-19q3-13 11-27z','M18 87q17 8 38 9h73m-77-42 12-5m-7 12 12-5m-6 12 12-5m-51 8q5 7 16 8l12 2 9 9m19-18q-3 7-14 16'],
     accessory:['M34 48h77l7 68q-40 11-91 0z','M51 54V38q0-21 21-21t21 21v16M57 50V38q0-15 15-15t15 15v12m-50 61 5-60m65 60-5-60M32 110q42 7 83 0']
   };
-  function illustration(item) {
-    const drawing = garments[item.category] || garments.top;
-    return `<svg class="wdc-drawing" viewBox="0 0 144 144" role="img" aria-label="${html(categories[item.category] || "服")}のイメージ">
-      <ellipse cx="72" cy="127" rx="41" ry="3" fill="#655e4d" opacity=".09"/>
-      <path d="${drawing[0]}" fill="${safeColor(item.color)}" stroke="#242421" stroke-opacity=".28" stroke-width="1.4" stroke-linejoin="round"/>
-      <path d="${drawing[1]}" fill="none" stroke="#242421" stroke-opacity=".36" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.55"/></svg>`;
+  function drawingNode(item) {
+    const drawing = Object.hasOwn(garments, item.category) ? garments[item.category] : garments.top;
+    function svg(tag, attributes) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+      return node;
+    }
+    const label = Object.hasOwn(categories, item.category) ? categories[item.category] : "服";
+    const root = svg("svg", {class:"wdc-drawing", viewBox:"0 0 144 144", role:"img", "aria-label":label + "のイメージ"});
+    root.append(
+      svg("ellipse", {cx:72, cy:127, rx:41, ry:3, fill:"#655e4d", opacity:".09"}),
+      svg("path", {d:drawing[0], fill:safeColor(item.color), stroke:"#242421", "stroke-opacity":".28", "stroke-width":1.4, "stroke-linejoin":"round"}),
+      svg("path", {d:drawing[1], fill:"none", stroke:"#242421", "stroke-opacity":".36", "stroke-linecap":"round", "stroke-linejoin":"round", "stroke-width":1.55})
+    );
+    return root;
   }
-  function picture(item) {
-    return `<span class="wdc-picture${item.sampleImage ? " wdc-sample-picture" : ""}" data-wdc-photo="${html(item.id || "")}">${illustration(item)}</span>`;
+  function pictureNode(item) {
+    const node = document.createElement("span");
+    node.className = item.sampleImage ? "wdc-picture wdc-sample-picture" : "wdc-picture";
+    node.dataset.wdcPhoto = item.id || "";
+    node.append(drawingNode(item));
+    return node;
   }
+  const picture = item => pictureNode(item).outerHTML;
+  const illustration = item => drawingNode(item).outerHTML;
   async function hydrate(node, item, ctx) {
     try {
       const source = await ctx.image(item);
@@ -150,5 +165,5 @@ window.WardrobeCatalog = (() => {
   }
   function detail(ctx, item) { if (item) window.WardrobeCatalogEditor.open(ctx, "detail", item); }
 
-  return {mount, add, detail, reset, html, icon, safeColor, categories, categoryOrder, styles, picture, hydrate, illustration};
+  return {mount, add, detail, reset, html, icon, safeColor, categories, categoryOrder, styles, picture, pictureNode, hydrate, illustration};
 })();

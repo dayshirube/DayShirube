@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from contained_paths import child
 import organizer_files
 import packs
 import secrets_vault
@@ -51,7 +52,7 @@ def inspect(candidate: Path, paths: list[str], pack: dict) -> dict:
         findings.append(("pack.yaml", None, "通信先の記載に対して network 権限がありません"))
 
     for path in paths:
-        file = candidate / path
+        file = child(candidate, path)
         with file.open("rb") as stream:
             block = stream.read(MAX_TEXT + 1)
         if len(block) > MAX_TEXT or b"\0" in block:

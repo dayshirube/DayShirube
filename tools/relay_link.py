@@ -11,6 +11,7 @@ Azure Relay でつなぐ方法は 2026-12 に外した（Cloud の自前の中�
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import os
 import secrets
@@ -41,9 +42,27 @@ class WS:
     def __init__(self, url: str, timeout: float = 30, headers: dict | None = None):
         u = urllib.parse.urlparse(url)
         extra = "".join(f"{k}: {v}\r\n" for k, v in (headers or {}).items())   # 入口の自前の中継では PC 用の鍵（cloud_link.py）
-        raw = socket.create_connection((u.hostname, u.port or (80 if u.scheme == "ws" else 443)), timeout=timeout)
-        # ws:// は手元の試し（localhost の入口）だけ。ふだんは wss://
-        self.sock = raw if u.scheme == "ws" else ssl.create_default_context().wrap_socket(raw, server_hostname=u.hostname)
+        if u.scheme not in ("ws", "wss") or not u.hostname:
+            raise ValueError("WebSocket の接続先が不正です")
+        local = u.scheme == "ws"
+        if local and u.hostname not in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError("外部の接続先には wss:// が必要です")
+        if local:
+            self.sock = socket.create_connection((u.hostname, u.port or 80), timeout=timeout)
+        else:
+            # Use the standard HTTPS transport for TLS and SNI before the HTTP upgrade.
+            context = ssl.create_default_context()
+            if context.minimum_version < ssl.TLSVersion.TLSv1_2:
+                context.minimum_version = ssl.TLSVersion.TLSv1_2
+            if not context.check_hostname or context.verify_mode != ssl.CERT_REQUIRED:
+                raise ssl.SSLError("Relay TLS requires certificate and hostname verification")
+            transport = http.client.HTTPSConnection(u.hostname, u.port or 443, timeout=timeout, context=context)
+            try:
+                transport.connect()
+                self.sock = transport.sock
+            except Exception:
+                transport.close()
+                raise
         key = base64.b64encode(os.urandom(16)).decode()
         target = u.path + ("?" + u.query if u.query else "")
         self.sock.sendall((f"GET {target} HTTP/1.1\r\nHost: {u.hostname}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"

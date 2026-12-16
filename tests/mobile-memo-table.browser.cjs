@@ -58,7 +58,8 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('#m-memo-title').fill('表');
     await page.locator('[data-memo-save]').tap();
     await page.waitForFunction(() => !localStorage.getItem('m-memo-draft'));
-    assert.match(saved.text, new RegExp(sep.replace(/[|]/g, '\\|').replace(/\s+/g, '\\s+')));
+    const columns = line => line.split('|').map(cell => cell.trim());
+    assert.deepEqual(columns(saved.text.split('\n')[1]), columns(sep));
 
     // 開いたメモ（読むだけ）にも幅
     await page.locator('.m-pad-top [data-memo-list]').tap();

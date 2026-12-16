@@ -2401,11 +2401,12 @@ function drawScenarios() {
     <p>${summary}</p></div>`;
 }
 function drawScenarioTable(results,weights,expected) {
-  const metric=byId('caseMetric').querySelector('[aria-pressed=true]');
-  const key=metric.dataset.metric;
+  const revenue=byId('caseMetric').querySelector('[aria-pressed=true]').dataset.metric==='revenue';
+  const key=revenue?'revenue':'profit';
+  const metricName=revenue?'売上差':'利益差';
   const change=p=>p.b[key]-p.a[key];
   const scale=Math.max(1,...results.flat().map(p=>Math.abs(change(p))));
-  byId('caseTitle').textContent=`${months}か月の${metric.textContent}・費用回収・期待利益`;
+  byId('caseTitle').textContent=`${months}か月の${metricName}・費用回収・期待利益`;
   byId('caseGrid').innerHTML=`<div class="case-row case-header"><span>戦略</span>
     ${caseNames.map((name,j)=>`<span><span>${name}${weights?`<em>${weights[j]/10}%</em>`:''}</span></span>`).join('')}
     <span>期待利益</span></div>`+
@@ -2419,7 +2420,7 @@ function drawScenarioTable(results,weights,expected) {
         ${cases.map((p,j)=>{
           const diff=change(p);
           return `<button class="case-result" data-case="${j}" data-plan="${i}"
-            aria-label="${label}・${caseNames[j]}の内訳　${metric.textContent}${signed(diff)}　回収 ${p.recovery}">
+            aria-label="${label}・${caseNames[j]}の内訳　${metricName}${signed(diff)}　回収 ${p.recovery}">
             <span>${caseNames[j]}${weights?' '+weights[j]/10+'%':''}</span><b class="${inkFor(diff)}">${signed(diff)}</b>
             <span aria-hidden="true" class="delta-track"><i class="${diff<0?'decline':''}" style="width:${50*Math.abs(diff)/scale}%"></i></span>
             <small>${p.recovery==='期間内なし'?'期間内未回収':p.recovery==='差なし'?'差なし':p.recovery+'に回収'}</small>

@@ -255,7 +255,21 @@ def _fetch_files(name: str, x: dict, version: str) -> dict[str, bytes]:
         bad = any(p in ("", ".", "..") or p.startswith(".") for p in local.split("/"))
         if bad or ("/" in local and not local.startswith(tops)) or local in ("VENDOR.json",):
             raise RuntimeError(f"置き場所が不正: {local}")
+    if name == "three":
+        got["three.core.js"] = _three_uuid(got["three.core.js"])
     return got
+
+
+def _three_uuid(source: bytes) -> bytes:
+    """Apply the local Web Crypto change after npm integrity verification, before hashing."""
+    start = source.find(b"function generateUUID() {")
+    end = source.find(b"\n}", start) + 1
+    original = b"".join(f"\tconst d{i} = Math.random() * 0xffffffff | 0;\n".encode() for i in range(4))
+    if start < 0 or end <= start or source[start:end].count(original) != 1:
+        raise RuntimeError("Three.js UUID implementation changed. Review the local Web Crypto patch before updating.")
+    secure = (b"\t// DayShirube: use Web Crypto for UUID entropy.\n"
+              b"\tconst [ d0, d1, d2, d3 ] = globalThis.crypto.getRandomValues( new Uint32Array( 4 ) );\n")
+    return source[:start] + source[start:end].replace(original, secure) + source[end:]
 
 
 def _tree_sha256(files: dict[str, bytes], prefix: str) -> str:

@@ -15,8 +15,8 @@ import subprocess
 APP_RE = re.compile(r"^(.*?\.app)(/|$)")   # いちばん外側の .app
 
 
-def _run(*args: str, timeout: int = 10) -> str:
-    return subprocess.run(args, check=True, capture_output=True, timeout=timeout,
+def _run(*args: str, timeout: int = 10, stdin: str | None = None) -> str:
+    return subprocess.run(args, input=stdin, check=True, capture_output=True, timeout=timeout,
                           encoding="utf-8", errors="replace", env={**os.environ, "LC_ALL": "C"}).stdout
 
 
@@ -95,9 +95,11 @@ def by_app(rows: list[dict]) -> list[dict]:
 
 
 QUIT_JS = """
-function run(argv) {
+function run() {
   ObjC.import("AppKit");
-  const apps = $.NSWorkspace.sharedWorkspace.runningApplications.js.filter((a) => a.bundleURL.js && ObjC.unwrap(a.bundleURL.path) === argv[0]);
+  const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+  const path = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding));
+  const apps = $.NSWorkspace.sharedWorkspace.runningApplications.js.filter((a) => a.bundleURL.js && ObjC.unwrap(a.bundleURL.path) === path);
   if (!apps.length) return "none";
   return apps.every((a) => a.terminate) ? "ok" : "refused";
 }
@@ -112,7 +114,7 @@ def quit_app(path: str) -> str:
     why = _can_quit(path, _protected(_procs()))
     if why:
         raise ValueError(f"{apps[path]} は画面から終了できません（{why}）")
-    r = _run("/usr/bin/osascript", "-l", "JavaScript", "-e", QUIT_JS, path).strip()
+    r = _run("/usr/bin/osascript", "-l", "JavaScript", "-e", QUIT_JS, stdin=path).strip()
     if r == "none":
         raise ValueError(f"{apps[path]} が見つかりませんでした（もう終了したかもしれません）")
     if r != "ok":

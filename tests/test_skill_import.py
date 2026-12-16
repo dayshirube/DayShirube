@@ -107,6 +107,16 @@ class SkillImport(unittest.TestCase):
         with self.assertRaises(ValueError):
             si.parse_source('not a source')
 
+    def test_github_source_components(self):
+        for source in ("acme/kit.git/", "https://github.com/acme/kit.git", "acme/kit/SKILL.md"):
+            self.assertEqual(si.parse_source(source), {"url":"https://github.com/acme/kit", "kind":"git", "ref":"", "path":""})
+        row = si.parse_source("https://github.com/acme/kit/blob/main/a/b/SKILL.md")
+        self.assertEqual((row["ref"], row["path"]), ("main", "a/b"))
+        for source in ("acme/kit/../x", "https://github.com.invalid/acme/kit",
+                       "https://github.com/acme/kit/tree/", "acme/" + "a" * 16000 + "?"):
+            with self.subTest(source=source[:40]), self.assertRaises(ValueError):
+                si.parse_source(source)
+
     def test_api(self):
         (self.ws / 'data/profile.yaml').write_text('{}\n')
         (self.ws / 'data/projects').mkdir()
