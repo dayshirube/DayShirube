@@ -1449,6 +1449,7 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 }
 .chat-md .chat-source { font-size: .92em; text-underline-offset: .18em; overflow-wrap: anywhere; }
 .chat-md button.chat-source { padding: 0; border: 0; background: none; color: var(--accent); font-family: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.chat-md button.chat-link { font-size: inherit; }
 .chat-source-web { display: inline-block; max-width: 100%; }
 .chat-source-open { margin-inline: .35em .65em; padding: .12em .5em; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: .8em; white-space: nowrap; cursor: pointer; }
 .chat-source-open:hover { color: var(--accent); border-color: var(--accent); }

@@ -97,7 +97,27 @@ def serve(port: int = 8765) -> None:
             self.send_header("Cache-Control", "no-store")
             super().end_headers()
 
+        def _lost_page(self, code, reason="") -> bool:
+            """Answer a failed page load with a way back to the app (tools/lost_page.py). False when it is not a page load."""
+            import lost_page
+            if code < 400 or not lost_page.wanted(self.command, self.headers):
+                return False
+            body = lost_page.render(code, reason, load_ui()["language"])
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return True
+
+        def send_error(self, code, message=None, explain=None):
+            # A malformed request fails before its headers are read.
+            if not hasattr(self, "headers") or not self._local_ok() or not self._lost_page(int(code)):
+                super().send_error(code, message, explain)
+
         def _json(self, code, obj):
+            if code >= 400 and self._lost_page(code, obj.get("error") if isinstance(obj, dict) else ""):
+                return
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")

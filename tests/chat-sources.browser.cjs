@@ -41,7 +41,7 @@ const launchChromium = require('./browser-launch.cjs');
       const query = new URL(route.request().url()).searchParams;
       return route.fulfill({ json: query.has('session') ? { history: [{
         role: 'assistant',
-        text: `[出典：README](${readme}:2) [出典：ガイド](./guides/reference/start.md#fixture-guide) [出典：Web](https://example.test/) [出典：制限付き](https://example.test/blocked) [出典：Justia](https://trademark.justia.com/fixture) [出典：e-Tax](${etaxUrl}) [出典：外部PDF](${pdfUrl})`,
+        text: `[はじめの資料](<${readme}>) [相対の資料](./guides/reference/start.md) [フォルダ](${cwd}/guides/) [画面内](/#/chat)\n\n[出典：README](${readme}:2) [出典：ガイド](./guides/reference/start.md#fixture-guide) [出典：Web](https://example.test/) [出典：制限付き](https://example.test/blocked) [出典：Justia](https://trademark.justia.com/fixture) [出典：e-Tax](${etaxUrl}) [出典：外部PDF](${pdfUrl})`,
       }] } : {
         sessions: [{ id: sid, cwd, agent: 'codex', title: '資料の出典' }],
         agents: [{ id: 'codex', label: 'Codex', ok: true, models: [['', '既定']], modes: [['auto', 'おまかせ']] }],
@@ -117,6 +117,17 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(page.url(), origin + '/#/chat');
     assert.equal(await input.inputValue(), 'Web を読みながら質問する');
 
+    // Links without the citation label must also stay inside the app instead of replacing it with an error page.
+    await page.getByRole('button', { name: 'はじめの資料' }).click();
+    await dock.getByRole('heading', { name: 'Code fixture' }).waitFor();
+    await page.getByRole('button', { name: '相対の資料' }).click();
+    await dock.locator('#fixture-guide').waitFor();
+    await dock.locator('[data-doc-close]').click();
+    await dock.waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('button', { name: 'フォルダ', exact: true }).getAttribute('data-copy'), cwd + '/guides/');
+    assert.equal(await page.getByRole('link', { name: '画面内' }).getAttribute('href'), '/#/chat');
+    assert.equal(page.url(), origin + '/#/chat');
+
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await webSource.isVisible(), false);
     await source.click();
@@ -126,8 +137,18 @@ const launchChromium = require('./browser-launch.cjs');
     await modal.waitFor({ state: 'hidden' });
     assert.equal(page.url(), origin + '/#/chat');
     assert.equal(await input.inputValue(), 'Web を読みながら質問する');
+
+    // An address that does not exist offers a way back to the same conversation.
+    const missing = await page.evaluate(() => new Promise(resolve => {
+      addEventListener('pagehide', () => resolve(true), { once: true });
+      location.href = '/missing/' + encodeURIComponent('資料.md');
+    })).catch(() => true);
+    assert.ok(missing);
+    await page.getByRole('link', { name: 'DayShirube に戻る' }).click();
+    await source.waitFor();
+    assert.equal(page.url(), origin + '/#/chat');
     assert.deepEqual(errors, []);
-    console.log('PASS: local and Web citations dock alongside chat, restricted pages can open in a separate window, and drafts are preserved');
+    console.log('PASS: local links and Web citations dock alongside chat, a failed address leads back, restricted pages can open in a separate window, and drafts are preserved');
   } finally {
     await browser.close();
   }

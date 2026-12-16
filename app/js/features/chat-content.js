@@ -20,11 +20,13 @@ function chatImageSrc(src, cwd) {
   return file ? chatRawImage(file.path) : null;
 }
 
+// Every link to a file on this PC is handled here. Left as a plain link, it would replace the whole app with an error page.
 function chatSourceLink(link, cwd) {
-  if (!/^出典\s*[:：]/.test(link.textContent.trim())) return;
   const href = link.getAttribute("href");
-  link.classList.add("chat-source");
+  const cited = /^出典\s*[:：]/.test(link.textContent.trim());
+  if (cited) link.classList.add("chat-source");
   if (/^(https?:\/\/|\/\/)/i.test(href)) {
+    if (!cited) return;
     link.target = "_blank";
     link.rel = "noopener";
     if (chatWebUrl(href)) {
@@ -40,18 +42,24 @@ function chatSourceLink(link, cwd) {
     }
     return;
   }
-  if (!SERVED || !href || href.startsWith("#")) return;
+  // Pictures and videos already point to the app's own address (chatMediaLinks); "/#/…" is a screen of the app.
+  if (!SERVED || !href || href.startsWith("#") || link.dataset.chatImage || link.target) return;
   const file = chatLocalFile(href, cwd);
-  if (!file) return;
+  if (!file || file.path === "/") return;
   const path = file.path.replace(/:\d+$/, "");
-  if (!CHAT_DOC_RE.test(path)) return;
 
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "chat-source";
-  button.dataset.doc = path;
-  if (file.hash) button.dataset.hash = safeDecode(file.hash.slice(1));
-  button.title = tr("資料を開く");
+  button.className = cited ? "chat-source" : "chat-source chat-link";
+  if (CHAT_DOC_RE.test(path)) {
+    button.dataset.doc = path;
+    if (file.hash) button.dataset.hash = safeDecode(file.hash.slice(1));
+    button.title = tr("資料を開く") + "\n" + path;
+  } else {   // folders and formats the viewer cannot show
+    button.dataset.copy = path;
+    button.dataset.copyMsg = tr("パスをコピーしました");
+    button.title = path + tr("（ここでは開けない形式。押すとパスをコピー）");
+  }
   button.append(...link.childNodes);
   link.replaceWith(button);
 }
