@@ -58,10 +58,11 @@ final class Core {
     let res = Bundle.main.resourcePath ?? ""
     let bundled = "\(res)/python-\(machine())/bin/python3"
     if FileManager.default.isExecutableFile(atPath: bundled) { return bundled }
-    // 同梱が無い（この Mac の種類の分が無い）ときは、Mac の Python 3.10 以上
-    for dir in ["\(HOME)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
+    // Probing Apple's python3 stub would request Command Line Tools.
+    for dir in ["\(HOME)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"] {
       let p = dir + "/python3"
-      guard FileManager.default.isExecutableFile(atPath: p) else { continue }
+      guard FileManager.default.isExecutableFile(atPath: p),
+            URL(fileURLWithPath: p).resolvingSymlinksInPath().path != "/usr/bin/python3" else { continue }
       let probe = Process(); probe.executableURL = URL(fileURLWithPath: p)
       probe.arguments = ["-c", "import sys; sys.exit(sys.version_info < (3, 10))"]
       probe.standardOutput = FileHandle.nullDevice; probe.standardError = FileHandle.nullDevice

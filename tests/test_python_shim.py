@@ -23,6 +23,40 @@ class PythonShimTest(unittest.TestCase):
         self.patch.stop()
         self.tmp.cleanup()
 
+    def test_mac_first_launch_skips_developer_tools_stub_and_alias(self):
+        stub = Path("/usr/bin/python3")
+        alias = self.home / "bin" / "python3"
+        alias.parent.mkdir()
+        alias.symlink_to(stub)
+        os.environ["PATH"] = os.pathsep.join(map(str, (stub.parent, alias.parent)))
+        bundled = str(self.home / "app" / "python3")
+        real_is_file = Path.is_file
+
+        def is_file(path):
+            if path.name == "python3" and path != python_shim.shim_path():
+                return path in (stub, alias)
+            return real_is_file(path)
+
+        with mock.patch.object(sys, "platform", "darwin"), \
+                mock.patch.object(Path, "is_file", is_file), \
+                mock.patch("os.access", return_value=True), \
+                mock.patch("subprocess.run") as probe:
+            python_shim.ensure(bundled)
+            probe.assert_not_called()
+            self.assertTrue(python_shim.is_ours())
+            python_shim.ensure(bundled)
+            probe.assert_not_called()
+
+    def test_mac_still_finds_user_python_after_stub(self):
+        custom = self.home / "python3"
+        custom.touch(mode=0o755)
+        os.environ["PATH"] = os.pathsep.join(("/usr/bin", str(self.home)))
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch("subprocess.run") as probe:
+            probe.return_value.returncode = 0
+            self.assertEqual(python_shim.usable_python(), str(custom))
+            probe.assert_called_once()
+            self.assertEqual(probe.call_args.args[0][0], str(custom))
+
     def test_installs_only_without_python(self):
         msg = python_shim.ensure(sys.executable, has_python=lambda: "/opt/homebrew/bin/python3")
         self.assertIn("置きません", msg)

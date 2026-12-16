@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 MARK = "# DayShirube python3 shim"
@@ -34,7 +35,8 @@ if [ -x "$PY" ]; then
     export PYTHONPYCACHEPREFIX="${{PYTHONPYCACHEPREFIX:-$HOME/Library/Caches/DayShirube/pycache}}"   # アプリの中に .pyc を書かない
     exec "$PY" "$@"
 fi
-for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+for p in /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+    [ "$p" -ef /usr/bin/python3 ] && continue
     [ -x "$p" ] && exec "$p" "$@"
 done
 echo "DayShirube の Python が見つかりません。DayShirube.app を一度開いてください。" >&2
@@ -51,7 +53,7 @@ def is_ours(f: Path | None = None) -> bool:
 
 
 def usable_python(skip: tuple[Path, ...] = ()) -> str | None:
-    """PATH とよく入る場所から、3.10 以上の python3 を探す（中継ファイルの場所は除く）。"""
+    """Find Python 3.10+ outside the shim and the bundled interpreter."""
     dirs = [Path(d) for d in os.environ.get("PATH", "").split(os.pathsep) if d]
     dirs += [Path("/opt/homebrew/bin"), Path("/usr/local/bin"), Path("/Library/Frameworks/Python.framework/Versions/Current/bin")]
     skip = (shim_path().parent, *skip)
@@ -60,6 +62,9 @@ def usable_python(skip: tuple[Path, ...] = ()) -> str | None:
         if d in skip or not p.is_file() or not os.access(p, os.X_OK):
             continue
         try:
+            # Even a version probe of the macOS stub can prompt for developer tools.
+            if sys.platform == "darwin" and p.resolve() == Path("/usr/bin/python3").resolve():
+                continue
             r = subprocess.run([str(p), "-c", "import sys; sys.exit(sys.version_info < (3, 10))"], capture_output=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired):
             continue
