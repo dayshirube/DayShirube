@@ -522,6 +522,8 @@ python3 ~/Developer/bridge/tools/setup.py ~/Developer/bridge-workspace --join <U
 
 Macの本人確認モードは端末ごとに任意で有効にする。対象ワークスペースを環境変数 BRIDGE_HOME に指定して、DayShirube 内で `python3 tools/journal_owner.py status` を使う。本人が有効化を依頼した場合だけ、ほかのチャットの終了を確認し、同じコマンドの status を enable に替える。Macの本人認証が必要。Swift の実行環境と sandbox-exec が必要で、有効化後に起動した PC チャットが対象。すでに動いている端末上のプロセスや外部のアプリまでは制限しない。
 
+macOS のサンドボックスは入れ子にできない。Claude Code 自身のサンドボックスが有効なチャットでは、プロセス全体を包まずに、帳簿の書き込み禁止をその設定（`--settings` の denyWrite と Edit の拒否）に渡す。サンドボックスの外で実行するコマンドは、会話ごとの起動用スクリプト（`CLAUDE_CODE_SHELL_PREFIX`）が `sandbox-exec` で個別に包み、どちらの保護もかからなければ実行しない。設定を判断できないときと、ほかの AI では、従来どおりプロセス全体を包む。本物の Claude Code を使う通し試験は、チャットの外で `DAYSHIRUBE_CLAUDE_E2E=1 python3 -m unittest tests.test_journal_owner_claude`（API はローカルの代役）。
+
 本人確認モードの仕訳取込は、会話ごとのローカルソケットで本体に候補を渡す。本体は保存直前に元データの一致と承認待ちの変更だけであることを検査する。画面からの確定や取消は、対象月と変更行数を示して Mac で本人確認する。認証や通信に失敗したら保存内容を読み直す。
 
 会計帳簿パックの `skills/bookkeeping/ledger.py add <JSONファイル>` は承認待ちだけを作成する。複合伝票の形式はパックの README を参照。中断後は同じワークスペースで `ledger.py check YYYY` を実行すると、点検前に書込み途中の取込を巻き戻す。別の更新を検出した場合は上書きせず停止する。

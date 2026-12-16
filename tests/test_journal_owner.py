@@ -122,6 +122,10 @@ with socket.socket(socket.AF_UNIX) as s:
     s.shutdown(socket.SHUT_WR)
     assert s.recv(16)==b'OK'
 """
+        # macOS cannot nest sandboxes, so this needs a run outside any of them.
+        if subprocess.run(["/usr/bin/sandbox-exec","-p","(version 1)(allow default)","/usr/bin/true"],
+                          capture_output=True).returncode:
+            self.skipTest("already inside a macOS sandbox")
         proc=owner.launch(self.ws,[sys.executable,"-B","-c",script,str(self.path),
                         str(owner.marker(self.ws)),json.dumps(dict(entries=[self.entry]))],
                         env=dict(os.environ),stderr=subprocess.PIPE,text=True)

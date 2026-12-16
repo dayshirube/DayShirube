@@ -1243,7 +1243,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             approval_args, approval_env = approvals.launch_options()
             argv.extend(approval_args)
             env.update(approval_env)
-        proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.PIPE if stream_in else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True)
+        proc = journal_owner.launch(ROOT, argv, claude=True, cwd=cwd, stdin=subprocess.PIPE if stream_in else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True)
     except OSError:
         if approvals is not None:
             approvals.close()
