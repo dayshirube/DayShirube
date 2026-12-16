@@ -2,6 +2,11 @@
    accordion, tab glide and press, rolling digits, stacked toasts.
    Everything here is decoration; prefers-reduced-motion turns it off. */
 
+/* The phone does not load styles.css. Keep tap feedback out of layout and hit testing. */
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: scale(0); opacity: .35;
+  background: currentColor; animation: ripple .6s var(--ease) forwards; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
 /* Chat: only the newly appended messages rise in (chatPaintLog adds .chat-enter). */
 .chat-msg.chat-enter, .chat-log > .chat-enter, .m-chat > .chat-enter { animation: chat-enter .42s var(--spring) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .chat-msg.user.chat-enter, .m-msg.user.chat-enter { transform-origin: 100% 100%; animation-name: chat-enter-user; }
