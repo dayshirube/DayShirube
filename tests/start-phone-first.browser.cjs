@@ -51,6 +51,8 @@ const launch = require('./browser-launch.cjs');
       await page.reload();
       const phone = page.locator('[data-start-path="dayshirube"] [data-start-ai-phone]');
       await phone.waitFor();
+      await page.locator('[data-start-path="own"]').getByText('契約している AI を使う', { exact:true }).waitFor();
+      await page.locator('[data-start-path="dayshirube"]').getByText('有料プラン', { exact:true }).waitFor();
       assert.equal(await phone.innerText(), 'スマホで使っているアカウントをつなぐ');
       if (usable) await page.locator('[data-start-path="dayshirube"]').screenshot({ path: (process.argv[5] || '/tmp') + '/start-phone-first-link.png' });
       // The sign-in page opens without a plan: linking alone, no checkout.
@@ -65,6 +67,7 @@ const launch = require('./browser-launch.cjs');
         assert.equal(await page.evaluate(() => startWish().ai), false, 'nothing to buy: no subscribe step');
       } else {
         await page.waitForFunction(() => startWish().ai === true);
+        await page.locator('[data-start-path="dayshirube"]').getByText(/契約済みの別の AI もこの画面でつなげます/).waitFor();
         assert.equal(await page.evaluate(() => startAgents().includes('bridge-ai')), false);
         assert.equal(await page.locator('[data-start-wish="ai"]').getAttribute('aria-pressed'), 'true');
       }

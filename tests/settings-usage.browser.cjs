@@ -30,7 +30,7 @@ const launchChromium = require("./browser-launch.cjs");
       return r.fulfill({ json: { account } });
     });
     await page.context().route("https://cloud.example/**", r => r.fulfill({ body: "試験用の購入画面" }));
-    const ai = { bridge_ai: true, chat_uses_personal_api: true, quota: { month: "2026-12", remaining_pct: 68 },
+    const ai = { bridge_ai: true, agents: [], chat_uses_personal_api: true, quota: { month: "2026-12", remaining_pct: 68 },
       usage: { groups: [{ purpose: "morning", count: 2, cost: 1 }, { purpose: "agent", count: 1, cost: 3 }] } };
     await page.route("**/api/settings", r => settingsOffline
       ? r.fulfill({ status: 503, json: { error: "offline" } }) : r.fulfill({ json: { ai } }));
@@ -136,7 +136,14 @@ const launchChromium = require("./browser-launch.cjs");
     await trialCard.getByText("試用期間が終了しました。").waitFor();
     trial = { state: "closed" };
     await page.reload();
-    await trialCard.getByText("DayShirube AI の無料枠は準備中です。始まると、ここに残りが表示されます。").waitFor();
+    await trialCard.getByRole("heading", { name: "AI を使うには" }).waitFor();
+    await trialCard.getByRole("link", { name: "有料プランを見る" }).click();
+    await page.locator('[data-set-main="account"]').waitFor();
+    const usageUrl = process.argv[4] + "/#/settings?tab=usage";
+    await page.goto(usageUrl);
+    await trialCard.getByRole("link", { name: "契約済みの AI をつなぐ" }).click();
+    await page.locator('[data-set-main="ai"]').waitFor();
+    await page.goto(usageUrl);
     trial = { state: "unavailable" };
     await page.reload();
     await trialCard.getByText("試用枠を取得できません。").waitFor();

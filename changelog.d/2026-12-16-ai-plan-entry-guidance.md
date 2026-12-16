@@ -1,0 +1,1 @@
+- Explain how to use DayShirube AI with a paid plan or connect an existing AI subscription when the free trial is closed.

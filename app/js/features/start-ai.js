@@ -102,12 +102,14 @@ function startCloudActions(path) {
     empty: "AI の利用枠を使い切りました。設定の「利用枠」で残りと更新日を確認できます。",
     consent: "無料試用にはデータ送信への同意が必要です。",
   };
-  const notice = phase === "setup" && notes[info?.reason] ? `<small class="sub" role="status">${tr(notes[info.reason])}</small>
+  const notice = phase === "setup" && info?.reason === "plan"
+    ? `<small class="sub" role="status">${tr("DayShirube AI を使うには、AI 付きの有料プランを選んでください。契約済みの別の AI もこの画面でつなげます。")}</small>`
+    : phase === "setup" && notes[info?.reason] ? `<small class="sub" role="status">${tr(notes[info.reason])}</small>
     ${info.reason === "consent" && info.consent_url ? `<a class="btn sm" href="${esc(info.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>`
       : `<a class="btn sm" href="#/settings?tab=usage">${tr("利用枠を見る")}${I.arrow || ""}</a>`}
     ${startAiCheckButton(agent, "接続を確認する")}` : "";
   return row(notice + startWishToggle("ai", "DayShirube AI を使う",
-    "契約済み・招待の方も選んでください。") + startAiPhoneLink());
+    "契約済みの方は、最後に契約したアカウントをつないでください。") + startAiPhoneLink());
 }
 
 // Already using DayShirube AI on the phone: link this PC to that account here and connect,
