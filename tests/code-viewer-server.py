@@ -72,6 +72,8 @@ activity.days_activity = lambda days, *_args, **_kwargs: {day: [] for day in day
 tasks.deps_status=lambda **kwargs: {'items':[], 'counts':{}, 'checked_at':'2026-11-21T00:00:00'}
 tasks.refresh_icons=lambda **kwargs: {}
 tasks.plan_notify_loop=lambda: None
+# Keep the real history loader but never enumerate the user's Claude transcripts.
+tasks.CLAUDE_HOME = root / '.claude'
 tasks._claude_bin=lambda: None
 if '--chat-agents' in sys.argv:
     import agents

@@ -1,5 +1,7 @@
 """Local viewer changes must survive verified package refreshes."""
+import hashlib
 import io
+import json
 import sys
 import tarfile
 import unittest
@@ -37,6 +39,24 @@ class ViewerUpdateTest(unittest.TestCase):
                 for unknown in (before[:-1], before + before):
                     with self.assertRaises(RuntimeError):
                         self.fetch(name, spec, {member: unknown, "package/notice.txt": before})
+
+    def test_editor_refresh_preserves_empty_tasks_and_checksum(self):
+        vendor = Path(__file__).resolve().parents[1] / "app/vendor"
+        name = "@toast-ui/editor"
+        key = "toastui-editor-all.min.js"
+        spec = json.loads((vendor / "VENDOR.json").read_text())[name]
+        installed = (vendor / key).read_bytes()
+        self.assertEqual(hashlib.sha256(installed).hexdigest(), spec["sha256"][key])
+        source = installed
+        for old, new in reversed(deps._TOAST_CHANGES):
+            self.assertEqual(source.count(new), 1)
+            source = source.replace(new, old)
+        with patch.object(deps, "_get", return_value=source):
+            files = deps._fetch_files(name, {"urls": {key: spec["urls"][key]}}, spec["version"])
+        self.assertEqual(files[key], installed)
+        with patch.object(deps, "_get", return_value=installed):
+            with self.assertRaises(RuntimeError):
+                deps._fetch_files(name, {"urls": {key: spec["urls"][key]}}, spec["version"])
 
     def test_worker_must_be_unique(self):
         for count in (0, 2):

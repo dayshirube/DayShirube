@@ -4,6 +4,8 @@
 # 新しい機能は、合うファイルに足すか、番号を付けた新しいファイルを足す（docs/code-structure.md）。
 from __future__ import annotations
 
+import threading
+
 # ---------- Claude Code の管理（使用量・セッション・スキル・ハーネス）。~/.claude の記録をローカルで読むだけ ----------
 CLAUDE_HOME = Path.home() / ".claude"
 CLAUDE_CACHE = DATA / "claude_cache.json"  # 生成物（.gitignore）。会話ログの集計をファイルの更新時刻ごとにキャッシュ
@@ -90,12 +92,20 @@ def _cl_parse(f: Path, tid_re) -> dict:
     return s
 
 
+# A page reload can start a second scan while the first is still building the cache.
+_CL_CACHE_LOCKS = {}
+
+
 def claude_sessions(home: Path | None = None, cache_file: Path | None = None) -> list[dict]:
-    """全プロジェクトの会話ログ（サブエージェントは親のセッションに合算）。集計はキャッシュする。
-    home: 追加した Claude Code 接続の設定フォルダ（既定は ~/.claude）。cache_file はその接続の集計の控え"""
-    import json
-    home = home or CLAUDE_HOME
+    """Serialize cache refreshes for the same account, including the initial read."""
     cache_path = cache_file or CLAUDE_CACHE
+    with _CL_CACHE_LOCKS.setdefault(cache_path, threading.Lock()):
+        return _cl_read_sessions(home or CLAUDE_HOME, cache_path)
+
+
+def _cl_read_sessions(home: Path, cache_path: Path) -> list[dict]:
+    """Aggregate conversations across projects, including each session's subagents."""
+    import json
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except Exception:

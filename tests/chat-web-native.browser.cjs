@@ -15,10 +15,15 @@ const launchChromium = require('./browser-launch.cjs');
       window.__ds = [];
       window.webkit = { messageHandlers: { dsWeb: { postMessage: m => window.__ds.push(m) } } };
     });
+    // The panel requires an available agent. Wait for chat initialization so
+    // the test cannot pass by clicking a transient panel during startup.
+    await page.route(url => url.pathname === '/api/chat', route =>
+      route.fulfill({ json: { sessions: [], cli: true } }));
     const api = [];
     await page.route(url => url.pathname === '/api/web', route => { api.push(route.request().url()); route.fulfill({ status: 500, json: { error: 'unused' } }); });
     await page.goto(origin + '/#/chat');
     await page.waitForFunction(() => typeof chatOpenWeb === 'function' && WEB_NATIVE === true);
+    await page.waitForFunction(() => CH.restored && CH.cli);
     await page.locator('[data-chat-panel]').click();
 
     // 外のサイト（ログインの画面・検索も）は、サーバーを通さずアプリが重ねる。右パネルには場所だけ置く

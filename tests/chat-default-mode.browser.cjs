@@ -52,7 +52,7 @@ const launchChromium = require('./browser-launch.cjs');
     await codexMode.click();
     const codexOptions = page.locator('[data-set-chat-default="mode"][data-agent="codex"]');
     assert.deepEqual(await codexOptions.evaluateAll(items => items.map(item => item.dataset.v)),
-      ['', 'safe', 'auto']);
+      ['', 'safe', 'auto', 'unrestricted']);
     const remote = await page.request.post(origin + '/api/settings', {
       headers: { 'X-Focus': '1', 'X-Bridge-Remote': '1' },
       data: { chat_default: {agent: 'codex', field: 'mode', value: 'safe'} },

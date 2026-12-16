@@ -257,6 +257,9 @@ def _fetch_files(name: str, x: dict, version: str) -> dict[str, bytes]:
             raise RuntimeError(f"置き場所が不正: {local}")
     if name == "three":
         got["three.core.js"] = _three_uuid(got["three.core.js"])
+    elif name == "@toast-ui/editor":
+        key = "toastui-editor-all.min.js"
+        got[key] = _patch_vendor(got[key], _TOAST_CHANGES, name)
     elif name == "@aiden0z/pptx-renderer":
         key = "pptx-renderer.browser.es.js"
         got[key] = _patch_vendor(got[key], _PPTX_CHANGES, name)
@@ -277,6 +280,14 @@ def _patch_vendor(source: bytes, changes: tuple, name: str) -> bytes:
             raise RuntimeError(f"{name} changed. Review the local security patch before updating.")
         source = source.replace(old, new)
     return source
+
+
+# Match an empty task before a newline without consuming its closing bracket twice.
+_TOAST_CHANGES = (
+    (b" * @license MIT\n */", b" * @license MIT\n * DayShirube patch: parse empty task items even without trailing whitespace.\n */"),
+    (rb"Xd=/^\[([ \txX])\][ \t]+/", rb"Xd=/^\[([ \txX])\]([ \t]+|(?=\n|$))/"),
+    (b"n.stringContent.substring(o-1)", b"n.stringContent.substring(o-(r[2]?1:0))"),
+)
 
 
 # Copy own data only, never merge into inherited objects, and limit layout writes

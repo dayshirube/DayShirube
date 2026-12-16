@@ -44,7 +44,7 @@
   },
   "sha256": {
    "toastui-ja-jp.min.js": "704c30ca2b07cdff57239d0254085ac34e2081d42d86c8f6085a534db8c16881",
-   "toastui-editor-all.min.js": "f50e1b7c0fc4e5d9a1ccd0d8be78cb3a950ccb3bf676fbf1627810c76aeaedd8",
+   "toastui-editor-all.min.js": "d69260f82ab9e2c747b3a0ca4a5ddf3a4fb313a6752ac71b2748f3b13b250205",
    "toastui-editor.min.css": "c70e24c68fefc205e8e504edc07fd6a5efd3044a623b4be7e3ac16cc8a736ed9",
    "toastui-editor.LICENSE.txt": "1c7c070da956f0c3122883c1b4eb706b1b819971082ccde001fe2d241d90e3c0"
   }

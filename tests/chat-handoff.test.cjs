@@ -23,6 +23,10 @@ function fixture(overrides = {}) {
     chatNavBadge() {}, render() {}, chatScroll() {}, chatSavePanes() {}, lastSet() {},
     paneOfMsgs: msgs => CH.panes.findIndex(p => p.msgs === msgs),
     chatSess: id => CH.list.find(x => x.id === id),
+    // No mounted chat view, pending history fetch or active dictation.
+    $: () => ({ dataset: {} }), chatSideDeferPaint: () => false,
+    chatHistoryLoading: () => false, dictationFinish() {}, whisperOn: () => false,
+    chatRedactKeys: text => text,
     ...overrides,
   });
   vm.runInContext(source('chat-handoff'), context);
