@@ -13,6 +13,11 @@ __pycache__/
 # 配布用の ZIP（tools/release.py build）
 /dist/
 
+# Local command output and URLs accidentally used as screenshot directories
+/out.txt
+/http:/
+/https:/
+
 # ローカルの ZIP 更新実験
 /.bridge-update/
 

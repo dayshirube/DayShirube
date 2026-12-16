@@ -10,9 +10,10 @@ const {join} = require('node:path');
 const launchChromium = require('./browser-launch.cjs');
 
 (async () => {
+  const photos = process.argv[4];
+  if (/^https?:/i.test(photos || '')) throw new Error('Expected a screenshot directory, not a URL. The test starts its own server.');
   const core = join(__dirname, '..');
   const workspace = await mkdtemp(join(tmpdir(), 'bridge-travel-test-'));
-  const photos = process.argv[4];
   let browser, server;
   try {
     if (photos) await mkdir(photos, {recursive: true});
@@ -56,7 +57,8 @@ const launchChromium = require('./browser-launch.cjs');
         if (!body.message) return route.fulfill({json: {}});
         return route.fulfill({status: 400, json: {error: '試験用の受付で停止しました'}});
       }
-      return route.fulfill({json: {sessions: [], running: [], cli: true,
+      // The consultation check below expects a POST to the mock, not a draft.
+      return route.fulfill({json: {sessions: [], running: [], cli: true, ask_mode: 'send',
         agents: [{id: 'claude', label: '試験用 AI', ok: true, models: [], modes: [], efforts: []}]}});
     });
     const app = page.locator('.tr-app');
