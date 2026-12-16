@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.11.0（2026-12-17）
+- 初期設定で、DayShirube AI と契約済みの別の AI を PC で併用できることを日英で案内します。
 - Explain how to use DayShirube AI with a paid plan or connect an existing AI subscription when the free trial is closed.
 - 日英の README に、有料プランの対象、Cloud と AI 付きプランの違い、次回更新日に切り替える手順を追記しました。
 - アカウント設定から、次回更新日の有料プラン変更を予約し、更新前に取り消せるようになりました。
