@@ -3290,7 +3290,7 @@ const UI_MESSAGES_EN = {
   "この PC {0} · 鍵の期限 {1}": "This PC {0} · key expires {1}",
   "この PC の鍵が期限切れか、取り消されています。いったん外して、つなぎ直してください。": "This PC's key has expired or was revoked. Disconnect and connect again.",
   "つなぎ直す": "Reconnect",
-  "支払いと解約": "Billing & cancellation",
+  "プラン変更・支払い・解約": "Change plan, billing & cancellation",
   "PC の鍵": "PC keys",
   "この PC を外す": "Disconnect this PC",
   "申し込む": "Subscribe",

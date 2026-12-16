@@ -227,7 +227,8 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
       await refreshed;
 
-      // 3. 有料のプラン: 今のプランに印・［支払いと解約］、ほかに申し込みのボタンは出さない
+      // Paid plans have a single entry point for changes, payment and cancellation.
+      await page.getByRole('button', { name: /プラン変更・支払い・解約/ }).waitFor();
       await page.waitForSelector('.acct-plan.on[data-plan=ai]');
       await page.waitForSelector('.acct-plan.on .acct-plan-tag');
       assert.match(await page.locator('.acct-plan.on').innerText(), /DayShirube AI/);

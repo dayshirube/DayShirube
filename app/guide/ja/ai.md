@@ -185,6 +185,12 @@ Claude Code などを契約していても、DayShirube AI を一緒に使えま
 
 DayShirube AI の残りは [設定 → プランと利用状況](#/settings?tab=usage) で確認できます。
 
+## 有料プランを変更する
+
+[設定 → アカウント](#/settings?tab=account) の［プラン変更・支払い・解約］から、ブラウザで［プラン変更・予約確認］を開きます。希望するプランの月額と次回更新日時を確認し、［次回更新日に変更を予約］を押します。予約時の請求はありません。
+
+次回更新までは現在のプランが続きます。Cloud のみに変更すると DayShirube AI は使えなくなり、追加購入分の期限も延長されません。更新前なら同じ画面で［変更予約を取り消す］を押せます。
+
 ## アカウントの使い分け
 
 ![DayShirube AI・Claude Code・Codex・Antigravity の公式アイコンを表示した接続カード](images/ai-connection-icons.png)

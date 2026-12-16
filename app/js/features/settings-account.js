@@ -282,7 +282,7 @@ function accountCard(a, fromStart = false) {
       <div class="acct-actions">
         ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")}</button>` : ""}
         ${p.ai && !a.key_invalid ? `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("利用枠を見る")}</a>` : ""}
-        ${p.active ? `<button class="btn sm" data-acct-open="billing">${tr("支払いと解約")}${I.arrow}</button>` : ""}
+        ${p.active ? `<button class="btn sm" data-acct-open="billing">${tr("プラン変更・支払い・解約")}${I.arrow}</button>` : ""}
         <button class="btn sm acct-quiet" data-acct-open="keys">${I.shield}${tr("PC の鍵")}</button>
         <span class="memo-spacer"></span>
         <button class="btn sm acct-quiet" data-acct-disconnect ${dis}>${tr("この PC を外す")}</button>

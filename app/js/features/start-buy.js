@@ -94,7 +94,7 @@ function startBuyBody() {
         <button type="button" class="btn sm" data-start-buy="checkout">${tr("開き直す")}${I.arrow || ""}</button>
         <button type="button" class="btn sm" data-start-buy="check" ${ACCT.busy ? "disabled" : ""}>${tr("申し込みを確認する")}</button></div>`;
   } else {
-    const change = a.plan?.active ? `<p class="sub">${tr("今のプランからの変更は、申し込み画面の［支払いと解約］から行います。")}</p>` : "";
+    const change = a.plan?.active ? `<p class="sub">${tr("［プラン変更・予約確認］で次回更新日からの変更を予約できます。")}</p>` : "";
     step = `<p class="sub">${tr("［申し込む］を押すと、申し込み画面がブラウザで開きます。年齢と規約の確認、お支払い（Stripe）はそちらで行います。毎月自動更新です。")}</p>${change}`;
   }
   return `<div class="start-buy" data-start-buy-page>${summary}<div class="start-buy-step">${step}</div></div>`;

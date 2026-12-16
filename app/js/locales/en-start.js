@@ -23,7 +23,7 @@ Object.assign(UI_MESSAGES_EN, {
   "スマホで使っているアカウントをつなぐ": "Link the account you use on your phone",
   "（このプランに含まれます）": " (included in this plan)",
   "現在、新規のお申し込みは受け付けていません。招待を受けた方は［招待で進む］を押してください。": "New subscriptions are not open yet. If you were invited, click [Continue with invitation].",
-  "今のプランからの変更は、申し込み画面の［支払いと解約］から行います。": "To change your current plan, use [Billing and cancellation] on the checkout page.",
+  "［プラン変更・予約確認］で次回更新日からの変更を予約できます。": "Select プラン変更・予約確認 to schedule a plan change for your next renewal.",
   "［申し込む］を押すと、申し込み画面がブラウザで開きます。年齢と規約の確認、お支払い（Stripe）はそちらで行います。毎月自動更新です。": "[Subscribe] opens checkout in your browser. Confirm your age and the terms and pay there (Stripe). Renews monthly.",
   "スマホを登録する": "Register your phone",
   "あとで申し込む": "Subscribe later",
