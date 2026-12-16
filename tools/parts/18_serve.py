@@ -521,7 +521,7 @@ def serve(port: int = 8765) -> None:
                     fs = [str(f["path"]) for f in work_folders()]
                     src = (q.get("src") or [""])[0]
                     try:
-                        res = skill_import.scan(src, ROOT, fs) if src else {"installed": skill_import.installed(ROOT, fs), "recommended": skill_import.RECOMMENDED}
+                        res = skill_import.screen_scan(ROOT, fs, src) if src else {"installed": skill_import.installed(ROOT, fs), "recommended": skill_import.RECOMMENDED}
                     except Exception as ex:
                         res = {"error": str(ex)}
                     self._json(200, res)
@@ -1601,7 +1601,8 @@ def serve(port: int = 8765) -> None:
                                 raise ValueError("取り込む更新を先に確認してください")
                             res = {"change": pack_catalog.apply_update(ROOT, pid, expected=token)}
                         elif act == "catalogs":
-                            res = {"urls": pack_catalog.set_catalogs(ROOT, [str(x) for x in req.get("urls") or []])}
+                            urls = [str(x) for x in req.get("urls") or []]
+                            res = {"urls": pack_catalog.set_screen_catalogs(ROOT, [f["path"] for f in work_folders()], urls)}
                         else:
                             raise ValueError("action が不明です")
                         build_app()
@@ -1764,8 +1765,8 @@ def serve(port: int = 8765) -> None:
                     fs, act, name = [str(f["path"]) for f in work_folders()], req.get("action"), str(req.get("name") or "")
                     with change_lock(ROOT):
                         if act == "add":
-                            to = skill_import.screen_destination(ROOT, fs, str(req.get("to") or "user"))
-                            done = skill_import.add(ROOT, str(req.get("src") or ""), to, paths=[str(x) for x in req.get("paths") or []], folders=fs)
+                            done = skill_import.screen_add(ROOT, fs, str(req.get("src") or ""),
+                                                           str(req.get("to") or "user"), [str(x) for x in req.get("paths") or []])
                         elif act == "update":
                             done = skill_import.update(ROOT, name, fs)
                         elif act == "move":

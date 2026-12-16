@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from urllib.parse import urlencode
+from unittest.mock import patch
 
 CORE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CORE / 'tools'))
@@ -117,10 +118,34 @@ class SkillImport(unittest.TestCase):
             with self.subTest(source=source[:40]), self.assertRaises(ValueError):
                 si.parse_source(source)
 
+    def test_screen_local_sources_must_be_registered(self):
+        folders = [str(self.repo)]
+        for source in (self.repo.parent, self.work, self.repo / ".." / "work"):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                si.screen_scan(self.ws, folders, str(source))
+            with self.assertRaises(ValueError):
+                si.screen_add(self.ws, folders, str(source), "workspace", [""])
+        (self.ws / "alias").symlink_to(self.repo, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            si.screen_scan(self.ws, folders, "./alias/skills")
+        skill(self.ws / "local", "local", "workspace skill")
+        self.assertEqual(si.screen_scan(self.ws, [], "./local")["skills"][0]["name"], "local")
+
+    def test_screen_git_selection_is_scoped_to_scan(self):
+        src = "https://github.com/acme/tools/tree/main/skills/planning"
+        with patch.object(si, "_fetch_git", return_value=(self.repo, "abc")):
+            found = si.screen_scan(self.ws, [], src)["skills"]
+            self.assertEqual([item["path"] for item in found], ["skills/planning"])
+            with self.assertRaises(ValueError):
+                si.screen_add(self.ws, [], src, "workspace", ["skills/debugging"])
+            self.assertFalse((self.ws / "skills").exists())
+            si.screen_add(self.ws, [], src, "workspace", ["skills/planning"])
+            self.assertTrue((self.ws / "skills/planning/SKILL.md").is_file())
+
     def test_api(self):
         (self.ws / 'data/profile.yaml').write_text('{}\n')
         (self.ws / 'data/projects').mkdir()
-        (self.ws / 'data/folders.yaml').write_text(f'folders:\n  - role: 作業\n    path: {self.work}\n')
+        (self.ws / 'data/folders.yaml').write_text(f'folders:\n  - role: 作業\n    path: {self.work}\n  - role: 作業\n    path: {self.repo}\n')
         old = os.environ.get('BRIDGE_HOME')
         os.environ['BRIDGE_HOME'] = str(self.ws)
         try:
@@ -139,6 +164,9 @@ class SkillImport(unittest.TestCase):
             req._json = lambda code, value: replies.append((code, value))
 
             req.headers = _headers({'Host': '127.0.0.1', 'X-Focus': '1'})
+            req.path = '/api/skills?' + urlencode({'src': str(self.repo.parent)})
+            self.assertTrue(req._doc_api())
+            self.assertIn('error', replies[-1][1])
             req.path = '/api/skills?' + urlencode({'src': str(self.repo)})
             self.assertTrue(req._doc_api())
             self.assertEqual(len(replies[-1][1]['skills']), 3)

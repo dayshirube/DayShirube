@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from contained_paths import check_tree, child, linked
+from contained_paths import check_tree, child, existing_child, linked, registered_source
 
 SOURCE = ".source.json"
 UPSTREAM = ".upstream.md"
@@ -51,6 +51,34 @@ def parse_source(src: str) -> dict:
     s = src.strip()
     if not s or "\x00" in s:
         raise ValueError("スキルの出どころを指定してください")
+    if "://" not in s:
+        p = Path(s).expanduser()
+        try:
+            directory = p.is_dir()
+        except OSError:
+            directory = False
+        if s.startswith(("/", "~", ".")) or directory:
+            if not directory or linked(p):
+                raise ValueError("スキルの出どころに実フォルダを指定してください")
+            return {"kind": "local", "url": str(p.resolve()), "ref": "", "path": ""}
+    return _github_source(s)
+
+
+def _screen_source(ws: Path, folders, src: str) -> tuple[dict, Path, str]:
+    """GitHub shorthand must not probe a relative path on the server."""
+    s = src.strip()
+    if not s or "\x00" in s:
+        raise ValueError("スキルの出どころを指定してください")
+    if Path(s).is_absolute() or s.startswith(("~/", "~\\", "./", ".\\")):
+        root = registered_source(ws, folders, s)
+        if not root.is_dir():
+            raise ValueError("スキルの出どころに実フォルダを指定してください")
+        return {"kind": "local", "url": str(root), "ref": "", "path": ""}, root, ""
+    info = _github_source(s)
+    return info, *_fetch_git(info)
+
+
+def _github_source(s: str) -> dict:
     if "://" in s:
         url = urlsplit(s)
         if (url.scheme not in ("https", "http") or url.netloc.lower() != "github.com"
@@ -64,15 +92,6 @@ def parse_source(src: str) -> dict:
             raise ValueError("GitHub のブランチ名を確認してください")
         subdir = parts[4] if len(parts) == 5 else ""
     else:
-        p = Path(s).expanduser()
-        try:
-            directory = p.is_dir()
-        except OSError:
-            directory = False
-        if s.startswith(("/", "~", ".")) or directory:
-            if not directory or linked(p):
-                raise ValueError("スキルの出どころに実フォルダを指定してください")
-            return {"kind": "local", "url": str(p.resolve()), "ref": "", "path": ""}
         parts = s.rstrip("/").split("/", 2)
         ref = ""
         subdir = parts[2] if len(parts) == 3 else ""
@@ -96,6 +115,10 @@ def _fetch(info: dict) -> tuple[Path, str]:
         if not root.is_absolute() or linked(root) or not root.is_dir() or root.resolve() != root:
             raise ValueError("スキルの出どころに実フォルダを指定してください")
         return root, ""
+    return _fetch_git(info)
+
+
+def _fetch_git(info: dict) -> tuple[Path, str]:
     key, now = (info["url"], info["ref"]), time.time()
     for k, (t, d, _) in list(_CACHE.items()):
         if now - t > CACHE_SEC or not d.exists():
@@ -278,11 +301,23 @@ def _checked_skill(root: Path, skill: Path) -> Path:
 def scan(src: str, ws: Path | None = None, folders: list[str] = ()) -> dict:
     """出どころの中のスキルの一覧（画面の「探す」）。スクリプトは先頭を添える。"""
     info = parse_source(src)
-    root, commit = _fetch(info)
-    base = child(root, info["path"])
+    return _scan((info, *_fetch(info)), ws, folders)
+
+
+def screen_scan(ws: Path, folders, src: str) -> dict:
+    return _scan(_screen_source(ws, folders, src), ws, folders)
+
+
+def _candidates(root: Path, path: str) -> tuple[Path, list[Path]]:
+    base = existing_child(root, path)
     if not base.is_dir():
-        raise ValueError(f"{info['path']} がリポジトリにありません")
-    found = [base] if child(base, "SKILL.md").is_file() else find_skills(base)
+        raise ValueError(f"{path} がリポジトリにありません")
+    return base, [base] if child(base, "SKILL.md").is_file() else find_skills(base)
+
+
+def _scan(source: tuple[dict, Path, str], ws: Path | None, folders) -> dict:
+    info, root, commit = source
+    base, found = _candidates(root, info["path"])
     have = {x["name"]: x["scope"] for x in installed(ws, folders)} if ws else {}
     core = {p.parent.name for p in (CORE / "skills").glob("*/SKILL.md")}
     skills = []
@@ -352,17 +387,27 @@ def add(ws: Path, src: str, to: str = "user", name: str = "", all_: bool = False
         paths: list[str] | None = None, folders: list[str] = ()) -> list[str]:
     """取り込む。paths（リポジトリの中のスキルのパス。画面で選んだもの）を渡すと、その分だけ。"""
     info = parse_source(src)
+    return _add(ws, (info, *_fetch(info)), src, to, name=name, all_=all_, force=force, paths=paths, folders=folders)
+
+
+def screen_add(ws: Path, folders, src: str, to: str, paths: list[str]) -> list[str]:
+    destination = screen_destination(ws, folders, to)
+    return _add(ws, _screen_source(ws, folders, src), src, destination, paths=paths, folders=folders)
+
+
+def _add(ws: Path, source: tuple[dict, Path, str], src: str, to: str, *, name="", all_=False,
+         force=False, paths=None, folders=()) -> list[str]:
     scope, sdir = _scope_dir(ws, to)
     core = {p.parent.name for p in (CORE / "skills").glob("*/SKILL.md")}
     have = {x["name"]: x for x in installed(ws, folders)}
-    root, commit = _fetch(info)
-    base = child(root, info["path"])
-    if not base.is_dir():
-        raise ValueError(f"{info['path']} がリポジトリにありません")
+    info, root, commit = source
+    base, found = _candidates(root, info["path"])
     if paths is not None:
-        found = [child(root, p) for p in paths]
-    else:
-        found = [base] if child(base, "SKILL.md").is_file() else find_skills(base)
+        # Only accept the same entries a fresh scan of this subtree could offer.
+        choices = {"" if d == root else str(d.relative_to(root)): d for d in found}
+        if any(p not in choices for p in paths):
+            raise ValueError("選んだスキルが見つかりません")
+        found = [choices[p] for p in dict.fromkeys(paths)]
     for selected in found:
         _checked_skill(root, selected)
     if not found:

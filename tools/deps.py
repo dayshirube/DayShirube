@@ -257,7 +257,59 @@ def _fetch_files(name: str, x: dict, version: str) -> dict[str, bytes]:
             raise RuntimeError(f"置き場所が不正: {local}")
     if name == "three":
         got["three.core.js"] = _three_uuid(got["three.core.js"])
+    elif name == "@aiden0z/pptx-renderer":
+        key = "pptx-renderer.browser.es.js"
+        got[key] = _patch_vendor(got[key], _PPTX_CHANGES, name)
+    elif name == "monaco-editor":
+        workers = [k for k in got if fnmatch.fnmatchcase(k, "monaco/vs/assets/ts.worker-*.js")]
+        if len(workers) != 1:
+            raise RuntimeError("Review the Monaco TypeScript worker layout before updating.")
+        key = workers[0]
+        got[key] = _patch_vendor(got[key], _MONACO_CHANGES, name)
     return got
+
+
+# Apply these changes only after verifying the upstream archive. Keep the installed
+# checksums in VENDOR.json in sync with the patched output.
+def _patch_vendor(source: bytes, changes: tuple, name: str) -> bytes:
+    for old, new in changes:
+        if source.count(old) != 1:
+            raise RuntimeError(f"{name} changed. Review the local security patch before updating.")
+        source = source.replace(old, new)
+    return source
+
+
+# Copy own data only, never merge into inherited objects, and limit layout writes
+# to the six chart fields in the bundled renderer.
+_PPTX_CHANGES = (
+    (b't.hasOwnProperty(o) && o !== C0 && (e[o] = at(t[o]));',
+     b'Object.hasOwn(t, o) && o !== "__proto__" && o !== "constructor" && o !== "prototype" && (e[o] = at(t[o]));'),
+    (b'if (e.hasOwnProperty(r) && r !== C0) {\n'
+     b'      var i = t[r], a = e[r];',
+     b'if (Object.hasOwn(e, r) && r !== "__proto__" && r !== "constructor" && r !== "prototype") {\n'
+     b'      var i = Object.hasOwn(t, r) ? t[r] : void 0, a = e[r];'),
+    (b's(sc[0], t, i), s(sc[1], t, a);',
+     b't.width = i.width, t.left = i.left, t.right = i.right;\n'
+     b'  t.height = a.height, t.top = a.top, t.bottom = a.bottom;'),
+    (b'  function s(u, d, c) {\n'
+     b'    rf(u, function(h) {\n'
+     b'      d[h] = c[h];\n'
+     b'    });\n'
+     b'  }\n',
+     b''),
+)
+
+
+# DayShirube uses the bundled TypeScript service only. Do not load worker scripts
+# from message data, even when the requested URL is same-origin.
+_MONACO_CHANGES = (
+    (b'function YGe(v,f){let T=FR;if(f.customWorkerPath)if(typeof importScripts>"u")'
+     b'console.warn("Monaco is not using webworkers for background tasks, and that is needed to support the customWorkerPath flag");'
+     b'else{self.importScripts(f.customWorkerPath);const M=self.customTSWorkerFactory;'
+     b'if(!M)throw new Error(`The script at ${f.customWorkerPath} does not add customTSWorkerFactory to self`);'
+     b'T=M(FR,$Ge,qi)}return new T(v,f)}',
+     b'function YGe(v,f){if(f.customWorkerPath)throw new Error("Custom TypeScript workers are disabled");return new FR(v,f)}'),
+)
 
 
 def _three_uuid(source: bytes) -> bytes:

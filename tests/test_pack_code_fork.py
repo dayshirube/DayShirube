@@ -47,6 +47,12 @@ class CodeFork(unittest.TestCase):
         file.write_text(yaml.safe_dump({**manifest, **changes}, allow_unicode=True, sort_keys=False))
         return manifest
 
+    def test_reject_redirected_extension_folder(self):
+        (self.ws / "extensions").symlink_to(self.official, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            pack_code_fork.create(self.ws, "reading-log", "another-reader")
+        self.assertFalse((self.ws / "packs/another-reader").exists())
+
     def test_only_the_creating_pc_can_activate_and_cannot_publish(self):
         self.assertFalse(packs.packs_by_id(self.ws)["my-reading"]["enabled"])
         with self.assertRaisesRegex(PermissionError, "確かめて"):

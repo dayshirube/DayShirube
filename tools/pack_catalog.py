@@ -12,7 +12,7 @@ source は tools/packs.py の Fetched が読める出どころ（GitHub の URL�
 """
 from __future__ import annotations
 
-from contained_paths import linked
+from contained_paths import linked, registered_source
 import developer_profile
 
 import json
@@ -47,11 +47,29 @@ def _catalog_file(value: str) -> Path:
     return path.resolve(strict=True)
 
 
+def set_screen_catalogs(ws: Path, folders, urls: list[str]) -> list[str]:
+    """Keep existing local catalog identities, restrict new local sources to registered roots."""
+    known = {url: url for url in catalogs(ws)}
+    selected = []
+    for url in urls:
+        if url.startswith("https://"):
+            selected.append(url)
+        elif url in known:
+            selected.append(known[url])
+        else:
+            selected.append(str(_catalog_file(str(registered_source(ws, folders, url)))))
+    return _save_catalogs(ws, selected)
+
+
 def set_catalogs(ws: Path, urls: list[str]) -> list[str]:
     # Keep the original spelling: source_catalog is also the distribution identity.
     for url in urls:
         if not url.startswith("https://"):
             _catalog_file(url)
+    return _save_catalogs(ws, urls)
+
+
+def _save_catalogs(ws: Path, urls: list[str]) -> list[str]:
     with packs.state_lock(ws):
         st = packs._state(ws)
         st["catalogs"] = list(dict.fromkeys(urls))

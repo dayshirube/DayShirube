@@ -25,7 +25,7 @@ async function docExportBody(src, { forPrint = false } = {}) {
     try {
       const m = await loadMermaid(); m.initialize({ ...(DOCS.mmCfg || { startOnLoad: false, securityLevel: "strict" }), theme: "default" });
       for (let i = 0; i < nodes.length; i++) {
-        try { const id = "mmp" + Math.random().toString(36).slice(2, 8); const { svg } = await m.render(id, srcs[i].dataset.src); document.getElementById(id)?.remove(); document.getElementById("d" + id)?.remove(); nodes[i].innerHTML = svg; } catch {}
+        try { const id = "mmp" + Math.random().toString(36).slice(2, 8); const { svg } = await m.render(id, mmSource(srcs[i])); document.getElementById(id)?.remove(); document.getElementById("d" + id)?.remove(); nodes[i].replaceChildren(mmSafeSvg(svg)); } catch {}
       }
     } finally { if (window.mermaid && DOCS.mmCfg) window.mermaid.initialize(DOCS.mmCfg); }
   }

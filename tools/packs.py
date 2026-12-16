@@ -203,7 +203,7 @@ def pack_path(root: Path, pack_id: str) -> Path:
     """Only one valid, non-redirected directory below the selected pack root."""
     if not isinstance(pack_id, str) or not ID_RE.fullmatch(pack_id):
         raise ValueError("パックの id が不正です")
-    return child(root, pack_id)
+    return child(root, os.path.basename(pack_id))
 
 
 def _public_file(base: Path, rel: str) -> Path:
@@ -699,12 +699,14 @@ def _store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=Non
     import json
     named = key is not None or group is not None
     root = _store_root(ws, pack_id, named)
-    f = root / f"{pack_id}.json"
-    if named:
-        if not isinstance(key, str) or not NAME_RE.fullmatch(key):
-            raise ValueError("記録の名前を確認してください")
-        f = _record_dir(root, pack_id, group) / (key + ".json")
-    if linked(f):
+    if named and (not isinstance(key, str) or not NAME_RE.fullmatch(key)):
+        raise ValueError("記録の名前を確認してください")
+    folder = _record_dir(root, pack_id, group) if named else root
+    try:
+        f = child(folder, os.path.basename(key if named else pack_id) + ".json")
+    except ValueError as exc:
+        raise PermissionError("保存先を確認してください") from exc
+    if f.exists() and not f.is_file():
         raise PermissionError("保存先を確認してください")
     if not write:
         return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
@@ -713,13 +715,13 @@ def _store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=Non
     if size > STORE_MAX:
         raise ValueError("大きすぎます（256KB まで）")
     if named:
-        other_bytes = sum(path.stat().st_size for folder in f.parent.parent.glob("group-*")
-                          if not linked(folder) and folder.is_dir()
-                          for path in folder.glob("*.json") if path != f and not linked(path))
+        other_bytes = sum(path.stat().st_size for group_dir in pack_path(root, pack_id).glob("group-*")
+                          if not linked(group_dir) and group_dir.is_dir()
+                          for path in group_dir.glob("*.json") if path != f and not linked(path) and path.is_file())
         if other_bytes + size + 1 > 64 * 1024 * 1024:
             raise ValueError("名前付きの記録の合計が64MBを超えます")
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=f.parent, delete=False, suffix=".tmp")
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder, delete=False, suffix=".tmp")
     staged = Path(tmp.name)
     try:
         with tmp:
@@ -1298,7 +1300,7 @@ def remove(ws: Path, pack_id: str) -> None:
                 raise ValueError("次の派生がこのパックを使っています: " + "・".join(p["name"] for p in dependents))
         st = _state(ws)
         st["enabled"] = sorted(set(st.get("enabled") or []) - {pack_id})
-        if not (APP / "packs" / pack_id / "pack.yaml").is_file():
+        if not child(pack_path(APP / "packs", pack_id), "pack.yaml").is_file():
             st.get("welcome", {}).pop(pack_id, None)
         if isinstance(st.get("forks"), dict) and st["forks"].pop(pack_id, None):
             import pack_code_fork

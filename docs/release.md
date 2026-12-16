@@ -1,7 +1,8 @@
 # 版の管理・配布・更新
 
 > 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
-> 最終更新 2026-12-16
+> 最終更新 2026-12-17
+> 変更履歴: 2026-12-17 PowerPoint と Monaco の再取得時の確認手順を追記
 > 変更履歴: 2026-12-16 Three.js を再取得するときの UUID の変更を追記
 > 変更履歴: 2026-12-12 Mac 版の公開前に仮想 Mac を複製して初回導入を試す手順を追加／2026-12-11 Mac アプリのネイティブ起動と開発用ショートカットの起動手順を明記
 
@@ -179,6 +180,8 @@ DMG を作り直した場合も、原本から新しいコピーを作って確�
 ## 使っている部品の版と脆弱性（`tools/deps.py`）
 
 Three.js は npm のアーカイブを照合したあと、`tools/deps.py` の `_three_uuid` で UUID 用の乱数を Web Crypto に置き換える。`VENDOR.json` には置き換え後のファイルのハッシュを記録する。更新時に元の処理が変わっていたら、上書き前に停止する。新しい版の乱数生成を確認して置き換えの要否を見直す。
+
+PowerPoint の図表設定は継承した値に書き込まず、配置の書き戻しを幅・高さと上下左右に限定する。Monaco は同梱の TypeScript だけを使い、外部ワーカーの指定を拒否する。どちらもアーカイブの照合後に `tools/deps.py` で変更し、変更後のハッシュを記録する。元の処理が変わったときやワーカーが一つに定まらないときは更新が止まる。新版の処理を確認し、変更の要否を見直してから `tests/test_deps_viewers.py` と `node --test tests/vendor-security.test.cjs` で再取得と動作を確かめる。
 
 画面のライブラリ（`app/vendor/` の marked・DOMPurify・Mermaid・Toast UI Editor・Monaco・draw.io の表示用）と、PyYAML・Codex CLI の版を調べ、既知の脆弱性があれば知らせる。
 

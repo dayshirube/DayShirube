@@ -217,6 +217,34 @@ class FileTests(unittest.TestCase):
                 packs.install_data(self.ws)
             self.assertFalse((self.root / "item.txt").exists())
 
+    def test_screen_catalogs_are_scoped(self):
+        local = self.source / "catalog.json"
+        local.write_text("{}")
+        with self.assertRaises(ValueError):
+            pack_catalog.set_screen_catalogs(self.ws, [], [str(local)])
+        with self.assertRaises(ValueError):
+            pack_catalog.set_screen_catalogs(self.ws, [self.source], [str(self.source / "SKILL.md")])
+        urls = [str(local), "https://example.org/catalog.json"]
+        self.assertEqual(pack_catalog.set_screen_catalogs(self.ws, [self.source], urls), urls)
+        self.assertEqual(pack_catalog.set_screen_catalogs(self.ws, [], urls[:1]), urls[:1])
+
+    def test_named_record_never_follows_a_redirect(self):
+        with patch.object(packs, "enabled_packs", return_value=[{"id":"sample","permissions":["records"]}]):
+            slot = dict(group="diary/日誌", key="entry")
+            packs.store(self.ws, "sample", {"ok": True}, True, **slot)
+            self.assertEqual(packs.store(self.ws, "sample", **slot), {"ok": True})
+            record, = (self.ws / "data/pack-store/sample").glob("group-*/entry.json")
+            record.unlink()
+            record.symlink_to(self.other)
+            with self.assertRaises(PermissionError):
+                packs.store(self.ws, "sample", **slot)
+            with self.assertRaises(PermissionError):
+                packs.store(self.ws, "sample", {}, True, **slot)
+            self.assertEqual(self.other.read_text(), "fixture")
+            for key in ("../entry", "nested/entry", "entry.", ""):
+                with self.assertRaises(ValueError):
+                    packs.store(self.ws, "sample", {}, True, group="daily", key=key)
+
     def test_store_boundaries(self):
         folder = self.ws / "data/pack-store"
         folder.mkdir(parents=True)

@@ -140,7 +140,13 @@ async function nblMount(root) {
     const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
     DOCS.mmCfg = { startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default", fontFamily: getComputedStyle(document.body).fontFamily, htmlLabels: true, flowchart: { htmlLabels: true, padding: 12 } };
     m.initialize(DOCS.mmCfg);
-    const nodes = mm.filter((c) => c.isConnected).map((c) => { const el = document.createElement("div"); el.className = "mermaid"; el.dataset.src = c.textContent; el.textContent = c.textContent; c.parentElement.replaceWith(el); return el; });
+    const nodes = mm.filter(c => c.isConnected).map(code => {
+      const el = document.createElement("div");
+      el.className = "mermaid";
+      mmSources.set(el, code.textContent);
+      code.parentElement.replaceWith(el);
+      return el;
+    });
     await mermaidDraw(m, nodes);
   } catch { mm.forEach((c) => c.parentElement?.classList.add("mermaid-err")); }
 }

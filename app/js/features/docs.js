@@ -670,6 +670,20 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
 // 文字のラベル（htmlLabels: false）では HTML の文字参照（&nbsp; など）がそのまま出るので、文字に直す
 const mmEntities = { "&nbsp;": "\u00a0", "&amp;": "&", "&quot;": "'" };
 const mmPlainSrc = (src) => src.replace(/&(?:nbsp|amp|quot);/g, entity => mmEntities[entity]);
+// Keep lesson text out of markup and serialized copies of the rendered diagram.
+const mmSources = new WeakMap();
+const mmSource = node => mmSources.get(node) ?? node?.dataset.src;
+
+function mmSafeSvg(svg) {
+  const fragment = DOMPurify.sanitize(svg, {
+    RETURN_DOM_FRAGMENT: true, ADD_TAGS: ["foreignObject"],
+    HTML_INTEGRATION_POINTS: {foreignobject:true, desc:true, title:true},
+    FORBID_TAGS: ["iframe", "object", "embed", "form"]
+  });
+  if (fragment.firstElementChild?.localName !== "svg") throw new Error("Expected SVG");
+  return fragment;
+}
+
 async function mermaidDraw(m, nodes, step = 0) {
   // step 0: 通常（HTML の文字） → 1: 少し待って描き直す → 2: SVG の文字で描く（拡大しても箱とずれにくい。Windows の文字の幅の丸めで HTML の文字がはみ出すとき用）
   const stage = document.createElement("div"); stage.className = "md-body mm-stage"; document.body.appendChild(stage);
@@ -678,18 +692,12 @@ async function mermaidDraw(m, nodes, step = 0) {
     for (const d of nodes) {
       const id = "mm" + Math.random().toString(36).slice(2, 9);
       try {
-        const { svg, bindFunctions } = await m.render(id, step === 2 ? mmPlainSrc(d.dataset.src) : d.dataset.src, stage);
-        const fragment = DOMPurify.sanitize(svg, {
-          RETURN_DOM_FRAGMENT: true, ADD_TAGS: ["foreignObject"],
-          HTML_INTEGRATION_POINTS: {foreignobject:true, desc:true, title:true},
-          FORBID_TAGS: ["iframe", "object", "embed", "form"]
-        });
-        if (fragment.firstElementChild?.localName !== "svg") throw new Error("Expected SVG");
-        d.replaceChildren(fragment);
+        const { svg, bindFunctions } = await m.render(id, step === 2 ? mmPlainSrc(mmSource(d)) : mmSource(d), stage);
+        d.replaceChildren(mmSafeSvg(svg));
         d.dataset.processed = "true";
         bindFunctions?.(d);
       }
-      catch (e) { d.textContent = d.dataset.src; d.classList.add("mermaid-err"); }
+      catch (e) { d.textContent = mmSource(d); d.classList.add("mermaid-err"); }
     }
   } finally { stage.remove(); if (step === 2) m.initialize(DOCS.mmCfg); }
   // 念のため: 文字が箱からはみ出した図は、少し待って描き直し、それでも直らなければ SVG の文字で描く
@@ -720,7 +728,7 @@ async function svgToPng(svgStr, scale = 2) {
   return { blob, dataUrl: cv.toDataURL("image/png"), w, h };
 }
 async function mermaidAction(btn) {
-  const node = btn.closest(".mermaid"); const src = node?.dataset.src; if (!src) return;
+  const node = btn.closest(".mermaid"); const src = mmSource(node); if (!src) return;
   if (btn.dataset.mm === "edit") { mermaidEdit(node); return; }
   try {
     const png = await svgToPng(await mermaidExportSvg(src));
@@ -758,9 +766,9 @@ async function copyDoc(kind) {
     const nodes = [...body.querySelectorAll(".mermaid")];
     const pngs = [];
     for (let i = 0; i < nodes.length; i++) { // 図は PNG 画像にして埋め込む（貼り付け先が埋め込み画像を捨てる場合に備えて「図n」の目印も付ける）
-      try { const png = await svgToPng(await mermaidExportSvg(srcs[i].dataset.src)); pngs.push(png); const im = document.createElement("img"); im.src = png.dataUrl; im.width = Math.min(png.w, 900); im.alt = "図" + pngs.length;
+      try { const png = await svgToPng(await mermaidExportSvg(mmSource(srcs[i]))); pngs.push(png); const im = document.createElement("img"); im.src = png.dataUrl; im.width = Math.min(png.w, 900); im.alt = "図" + pngs.length;
         const cap = document.createElement("p"); cap.innerHTML = `<em>${tr("（図{0}）", { 0: pngs.length })}</em>`; nodes[i].replaceWith(im, cap); }
-      catch { const pre = document.createElement("pre"); pre.textContent = srcs[i].dataset.src; nodes[i].replaceWith(pre); }
+      catch { const pre = document.createElement("pre"); pre.textContent = mmSource(srcs[i]); nodes[i].replaceWith(pre); }
     }
     body.querySelectorAll("table").forEach((t) => { t.setAttribute("border", "1"); t.setAttribute("cellpadding", "6"); t.style.borderCollapse = "collapse"; });
     for (const im of body.querySelectorAll("img")) { // 資料内の画像は、貼り付け先から見えるよう埋め込む（localhost の URL は貼り先で開けない）
@@ -906,7 +914,7 @@ function docTreeToggle() {
 // ---- 図（Mermaid）をその場で編集: 左にコード、右に仕上がり。保存すると資料の該当の図だけを書き換える ----
 function mermaidEdit(node) {
   const path = DOCS.cur?.path; if (!path) return;
-  const index = [...drawer.querySelectorAll(".md-body .mermaid")].indexOf(node), old = node.dataset.src;
+  const index = [...drawer.querySelectorAll(".md-body .mermaid")].indexOf(node), old = mmSource(node);
   const dlg = document.createElement("dialog"); dlg.className = "ask mm-edit";
   dlg.innerHTML = `<form method="dialog"><h3>${tr("図を編集")} <small class="sub">${tr("{0} の {1} つ目の図", { 0: esc(path.split("/").pop()), 1: index + 1 })}</small></h3>
     <div class="mm-edit-grid"><textarea name="src" spellcheck="false" wrap="off"></textarea><div class="mm-edit-prev md-body"><div class="sub">${tr("描いています…")}</div></div></div>
@@ -925,7 +933,7 @@ function mermaidEdit(node) {
       const id = "mme" + Math.random().toString(36).slice(2, 8); const { svg } = await m.render(id, src);
       document.getElementById(id)?.remove(); document.getElementById("d" + id)?.remove();
       if (my !== seq) return;
-      prev.innerHTML = svg; err.hidden = true; ok = true;
+      prev.replaceChildren(mmSafeSvg(svg)); err.hidden = true; ok = true;
     } catch (e) {
       if (my !== seq) return;
       document.querySelectorAll('body > [id^="dmme"], body > [id^="mme"]').forEach((x) => x.remove());

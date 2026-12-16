@@ -174,7 +174,8 @@ def create(ws: Path, parent_id: str, new_id: str, name: str = "") -> Path:
         if not isinstance(forks, dict):
             raise ValueError("data/packs.yaml の forks を確認してください")
         if (new_id in records or new_id in forks or dest.exists() or dest.is_symlink()
-                or (packs.shelf_root(ws) / new_id).exists() or (ws / "extensions" / new_id).exists()):
+                or packs.pack_path(packs.shelf_root(ws), new_id).exists()
+                or packs.pack_path(child(ws, "extensions"), new_id).exists()):
             raise ValueError(f"id {new_id} は既に使われています")
         upstream = _files(Path(parent["dir"]))
         manifest = _settings(upstream)
