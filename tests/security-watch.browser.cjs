@@ -342,6 +342,31 @@ async function test() {
       assert.match(await fr.locator("#group-count").innerText(), /4種類 · 5件/);
       assert.match(await group.locator("summary").innerText(), /P0 1件.*P3 1件/);
       assert.equal(await group.locator(".record:visible").count(),2);
+      const planPath = path.join(ws,"data/pack-store/security-watch/group-plans/by-rule.json");
+      const plans = () => JSON.parse(fs.readFileSync(planPath,"utf8"));
+      const editPlan = group.locator('[data-act="group-plan"]');
+      const dialog = fr.locator(".ds-modal").first();
+      const planText = dialog.locator('[name="text"]');
+      const submitPlan = dialog.locator('[data-r="1"]');
+      const policy = "共通部品を先に修正する。\n注文画面とサンプルで動作を確認する。";
+      await editPlan.click();
+      await submitPlan.click();
+      await dialog.locator(".ds-error:visible").waitFor();
+      await planText.fill("<b>メモ</b>");
+      await dialog.locator('[name="owner"]').fill("開発チーム");
+      await dialog.locator('[name="reviewOn"]').fill("2026-12-21");
+      await submitPlan.click();
+      await notice("方針を保存");
+      assert.equal(await group.locator(".plan-text").innerText(),"<b>メモ</b>");
+      assert.equal(await group.locator(".plan-text b").count(),0);
+      await editPlan.click();
+      assert.equal(await planText.inputValue(),"<b>メモ</b>");
+      await planText.fill(policy);
+      await submitPlan.click();
+      await dialog.waitFor({state:"hidden"});
+      assert.equal(Object.values(plans())[0].text,policy);
+      assert.match(await group.locator(".plan-preview").innerText(),/開発チーム.*2026-12-21/);
+      assert.equal(await fr.locator(".has-plan").count(),1);
       await shot("groups");
       await group.locator("summary").click();
       assert.equal(await group.locator(".record:visible").count(),0);
@@ -355,6 +380,7 @@ async function test() {
       assert.equal(await fr.locator('[data-act="priority"]').count(),4);
       await click("report");
       assert.match(await fr.locator("#report-text").inputValue(),/P0 最優先 1件.*P3 利用状況を確認 1件/);
+      assert.equal((await fr.locator("#report-text").inputValue()).split(policy).length,2);
       await click("close");
       await page.setViewportSize({width:390,height:1950});
       await page.evaluate(() => document.documentElement.dataset.theme = "dark");
@@ -366,6 +392,12 @@ async function test() {
       assert.equal(await fr.locator(".record").count(),1);
       await pick("priority-filter","P3");
       assert.match(await fr.locator(".record").innerText(),/CodeQL #45/);
+      assert.equal(await fr.locator(".single-group .plan-text").innerText(),policy);
+      await click("group-plan");
+      await dialog.getByText(/全2件/).waitFor();
+      await planText.fill("取り消す変更");
+      await dialog.locator('[data-r="0"]').click();
+      assert.equal(Object.values(plans())[0].text,policy);
       await pick("priority-filter","すべて");
       await pick("source-filter","GitHub CodeQL");
       assert.match(await fr.locator("#group-count").innerText(), /3種類 · 4件/);
@@ -382,6 +414,7 @@ async function test() {
       await page.setViewportSize({width:1400,height:980});
       await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
       await fr.locator(".priority-note").filter({hasText:"P0 · 最優先"}).waitFor();
+      assert.equal(await fr.locator("#editor .plan-text").innerText(),policy);
       await fill("action","Review notes"); await click("save-review"); await notice("対応を保存");
       await fr.locator(".finding-group[open]").waitFor();
       assert.equal(fromCode().find(f=>f.component==="CodeQL #45").action,"");
@@ -411,6 +444,38 @@ async function test() {
       await fr.locator('[data-act="github-enable-codeql"]').waitFor();
       await click("github-disconnect"); await consent.locator("button[value=ok]").click();
       await notice("解除しました");
+      // A second plan added from chat must survive edits and deletion of the first one.
+      const other = fromCode().find(f=>f.component==="CodeQL #43");
+      const otherKey = JSON.stringify([other.assetId,other.kind,other.githubRepo.toLowerCase(),"",other.ref,null]);
+      const fromChat = {[otherKey]:{text:"別のルールの対応方針",owner:"",reviewOn:"",updatedAt:new Date().toISOString()}};
+      fs.writeFileSync(planPath,JSON.stringify({...plans(),...fromChat}));
+      await page.reload();
+      await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
+      await pick("asset-pick",fromCode()[0].assetId);
+      await tab("queue");
+      const single = fr.locator(".single-group").filter({hasText:"CodeQL #45"});
+      await single.locator(".plan-text").waitFor();
+      assert.equal(await single.locator(".plan-text").innerText(),policy);
+      assert.equal(await fr.locator(".single-group").filter({hasText:"CodeQL #43"}).locator(".plan-text").innerText(),fromChat[otherKey].text);
+      const afterRefresh = stored();
+      const editSingle = single.locator('[data-act="group-plan"]');
+      await editSingle.click();
+      await planText.fill("保存中の下書き");
+      const changed = plans();
+      Object.values(changed)[0].text = "別画面の変更";
+      fs.writeFileSync(planPath,JSON.stringify(changed));
+      await submitPlan.click();
+      await dialog.locator(".ds-error").filter({hasText:"別の画面"}).waitFor();
+      assert.equal(await planText.inputValue(),"保存中の下書き");
+      assert.deepEqual(plans(),changed);
+      await dialog.locator('[data-r="0"]').click();
+      await editSingle.click();
+      assert.equal(await planText.inputValue(),"別画面の変更");
+      await dialog.locator('[data-r="more"]').click();
+      await fr.locator('.ds-modal').last().locator('[data-r="1"]').click();
+      await notice("方針を削除");
+      assert.deepEqual(plans(),fromChat);
+      assert.deepEqual(stored(),afterRefresh);
       assert.equal(stored().findings.filter(f=>f.githubRepo).length,alerts.length + 1);
     }
     if (process.env.SECURITY_WATCH_LIVE === "1") {
@@ -422,7 +487,7 @@ async function test() {
       console.log("OSV / CISA KEV / FIRST EPSS 実接続をパック画面で確認");
     }
     assert.deepEqual(errors, []);
-    console.log("security-watch: GitHub (POSIX only), installation, severity and diagram, remediation, six local rules, folder and file scan, weekly watch while closed, pause/resume, OSV/KEV/EPSS, reports, recheck and mobile OK");
+    console.log("security-watch: GitHub and group plans (POSIX only), installation, severity and diagram, remediation, six local rules, folder and file scan, weekly watch while closed, pause/resume, OSV/KEV/EPSS, reports, recheck and mobile OK");
   } finally {
     try { await browser?.close(); } finally { if (server) { const stopped = once(server, "exit"); server.kill(); await stopped; } fs.rmSync(ws, { recursive: true, force: true }); }
   }
