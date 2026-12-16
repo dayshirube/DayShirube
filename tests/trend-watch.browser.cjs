@@ -225,12 +225,30 @@ async function run() {
     assert.ok(inbox.includes("とは？") && inbox.includes("毎日のトレンド"));
     assert.equal(readStore().study.length, 0); assert.equal(readStore().studied.length, q1.study.length);
     // 画面が古い内容のまま保存しても、移した学ぶリストは戻らない（先に書き換えられていたら重ね直す）
-    await fr.locator(".tw-foot [data-like]").click();
+    await fr.locator('.tw-voice [data-voice="tell"]').click();
     await fr.locator(".tw-terms .tw-learn.done").first().waitFor();
     const q2 = readStore();
     assert.equal(q2.study.length, 0, "学ぶリストは戻らない"); assert.equal(q2.studied.length, q1.study.length); assert.equal(Object.keys(q2.liked).length, 1);
     assert.match(execFileSync("python3", [path.join(ws, "packs/trend-watch/skills/trend/study.py")], { env: { ...process.env, BRIDGE_HOME: ws }, encoding: "utf8" }), /学ぶリスト 0件/);
     await fr.locator("[data-study-card]").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, "trend-study.png") });
+
+    // Reactions: the press above survived the conflict; then a reason, a line of one's own, the list of earlier stories and taking an answer back.
+    const nowKey = await story.getAttribute("data-key"), voiceSaved = () => page.waitForResponse((r) => r.url().endsWith("/api/pack-store") && (r.request().postData() || "").includes('"voice"'));
+    assert.equal(q2.voice[nowKey].r, "tell");
+    let wait = voiceSaved(); await fr.locator('.tw-voice [data-voice="no"]').click(); await wait;
+    wait = voiceSaved(); await fr.locator('.tw-voice [data-why="E"]').click(); await wait;
+    wait = voiceSaved(); await fr.locator(".tw-voice [data-voice-note]").fill("前に聞いた話だった"); await fr.locator(".tw-voice [data-voice-note]").press("Enter"); await wait;
+    const v1 = readStore(); assert.deepEqual({ ...v1.voice[nowKey], at: 0 }, { r: "no", why: "E", note: "前に聞いた話だった", at: 0 }); assert.equal(Object.keys(v1.liked).length, 0);
+    await fr.locator(".tw-voice").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, "trend-voice.png") });
+    const earlier = fr.locator("[data-voice-card] li"), first = await earlier.first().locator("[data-voice]").first().getAttribute("data-key");
+    assert.notEqual(first, nowKey);
+    wait = voiceSaved(); await earlier.first().locator('[data-voice="tell"]').click(); await wait;
+    assert.equal(readStore().voice[first].r, "tell"); assert.equal(await fr.locator(`[data-voice-card] [data-key="${first}"]`).count(), 0);
+    await fr.locator("[data-voice-card]").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, "trend-voice-card.png") });
+    const told = execFileSync("node", [path.join(ws, "packs/trend-watch/skills/trend/voice.cjs")], { encoding: "utf8" });
+    assert.match(told, /反応 2件/); assert.match(told, /話したい 1・ふつう 0・いまひとつ 1/); assert.match(told, /もう知っていた 1/); assert.match(told, /「前に聞いた話だった」/);
+    wait = voiceSaved(); await fr.locator('.tw-voice [data-voice="no"]').click(); await wait;
+    assert.ok(!readStore().voice[nowKey], "pressing the same answer again takes it back");
 
     // 気になる → 保存先に残り、開き直しても残る。クイズの答えと既読も
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/pack-store") && (r.request().postData() || "").includes('"curious"'));
