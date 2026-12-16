@@ -1,6 +1,6 @@
 # データ構成
 
-> 最終更新: 2026-12-15
+> 最終更新: 2026-12-16
 > 変更履歴: 2026-12-15 Mac の負荷履歴の保存先を追記
 > 変更履歴: 2026-12-14 最初の入口の記録（.bridge/install.json）を追記
 > 変更履歴: 2026-12-14 プランのパックの入手演出の記憶（focus-plan-packs:）を追記
@@ -131,6 +131,8 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/pack-store/career.json` | キャリアパックの経歴・会社・強み・役割・ロードマップ。経験の `score` は当時の意欲（1〜5の0.5刻みの数値、未入力は `null` または省略）、`reason` は本人の理由。自分のキャリアの四象限は任意の `personalSwot`、役割別の四象限は各 `targets` の `s/w/o/t` に保存する。 |
 | ↳ `companies[]` | 会社名と魅力・疑問に加え、採用区分 `track`、募集職種 `position`、求人票 `url`、条件 `conditions`、選考状況 `stage`、次の予定 `nextAction` と期日 `due` を任意で保存する。以前の会社メモは採用区分「未定」・選考状況「企業研究」で表示する。 |
 | `data/pack-store/security-watch/group-osv-watch/<登録ID>.json` | 編集サーバーが受信したOSVの公開情報と、前回の成否・最終成功・次回取得。画面が開くまで未反映の指摘を保持する |
+| `.bridge/security-github.json` | PC で承認したプロジェクト別の GitHub 連携先・頻度・次回予定・Dependabot と追加した CodeQL の取得結果。codeql は独立した最終試行・次回予定・最終成功・指摘番号・ルール・深刻度・相対パス・行を持つ。台帳の codeqlApplied はプロジェクト別の反映日時。認証情報は保存しない。解除時に削除。画面で反映した指摘と最終反映日時は下記の台帳に残る |
+| `data/pack-store/security-watch/group-plans/by-rule.json` | 種類別の対応方針。キーはプロジェクトID・取得元・リポジトリ・検査ツール・ルール・ルールなしの場合の指摘IDの配列を文字列化したもの。値は本文・担当・見直し日・更新日時。個別の台帳とは独立して保存する |
 | `.bridge/journal-owner-mode` | Mac の本人確認モードを有効にした端末の印。会計バックアップには含めず、別端末では改めて本人が有効にする |
 | `data/pack-store/bookkeeping.json` | 年度ごとの税務設定を tax_by_year、変更前後を tax_history に保存。periods の各項目は適用開始日、課税・免税、計算方式、事業区分、登録番号と登録日を持つ |
 | `data/pack-store/bookkeeping.json` | 銀行明細のルールごとに ratio_history で適用開始日・事業割合・根拠を保持。明細では取引日に有効な値を allocation に記録する |

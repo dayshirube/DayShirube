@@ -668,7 +668,8 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
 }
 // 図は画面外の「舞台」（変形なし・本文と同じ文字の設定）で描いてから差し込む。開くアニメ中や拡大縮小中に測ると、文字の幅を小さく測って箱からはみ出すため
 // 文字のラベル（htmlLabels: false）では HTML の文字参照（&nbsp; など）がそのまま出るので、文字に直す
-const mmPlainSrc = (src) => src.replace(/&nbsp;/g, "\u00a0").replace(/&amp;/g, "&").replace(/&quot;/g, "'");
+const mmEntities = { "&nbsp;": "\u00a0", "&amp;": "&", "&quot;": "'" };
+const mmPlainSrc = (src) => src.replace(/&(?:nbsp|amp|quot);/g, entity => mmEntities[entity]);
 async function mermaidDraw(m, nodes, step = 0) {
   // step 0: 通常（HTML の文字） → 1: 少し待って描き直す → 2: SVG の文字で描く（拡大しても箱とずれにくい。Windows の文字の幅の丸めで HTML の文字がはみ出すとき用）
   const stage = document.createElement("div"); stage.className = "md-body mm-stage"; document.body.appendChild(stage);
@@ -676,7 +677,18 @@ async function mermaidDraw(m, nodes, step = 0) {
   try {
     for (const d of nodes) {
       const id = "mm" + Math.random().toString(36).slice(2, 9);
-      try { const { svg, bindFunctions } = await m.render(id, step === 2 ? mmPlainSrc(d.dataset.src) : d.dataset.src, stage); d.innerHTML = svg; d.dataset.processed = "true"; bindFunctions?.(d); }
+      try {
+        const { svg, bindFunctions } = await m.render(id, step === 2 ? mmPlainSrc(d.dataset.src) : d.dataset.src, stage);
+        const fragment = DOMPurify.sanitize(svg, {
+          RETURN_DOM_FRAGMENT: true, ADD_TAGS: ["foreignObject"],
+          HTML_INTEGRATION_POINTS: {foreignobject:true, desc:true, title:true},
+          FORBID_TAGS: ["iframe", "object", "embed", "form"]
+        });
+        if (fragment.firstElementChild?.localName !== "svg") throw new Error("Expected SVG");
+        d.replaceChildren(fragment);
+        d.dataset.processed = "true";
+        bindFunctions?.(d);
+      }
       catch (e) { d.textContent = d.dataset.src; d.classList.add("mermaid-err"); }
     }
   } finally { stage.remove(); if (step === 2) m.initialize(DOCS.mmCfg); }

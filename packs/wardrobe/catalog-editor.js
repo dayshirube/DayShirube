@@ -118,8 +118,8 @@ window.WardrobeCatalogEditor = (() => {
       if (!el) return;
       const field = name => dialog.querySelector(`[name="${name}"]`)?.value;
       const preview = {...item, category:field("category"), color:field("color")};
-      el.innerHTML = ui().picture(preview);
-      const node = el.firstElementChild;
+      const node = ui().pictureNode(preview);
+      el.replaceChildren(node);
       const original = photoData === undefined && (item.photo || importing);
       if (photoData) {
         const img = new Image();

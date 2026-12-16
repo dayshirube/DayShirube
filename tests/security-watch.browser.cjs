@@ -16,6 +16,14 @@ async function test() {
     fs.cpSync(path.join(root, "template/workspace"), ws, { recursive: true });
     fs.cpSync(path.resolve(process.argv[4]), path.join(ws, "packs/security-watch"), { recursive: true });
     execFileSync("python3", [cli, "pack", "on", "security-watch", "--yes"], { cwd: ws, env, stdio: "pipe" });
+    const fixture = path.join(ws, "alerts.json");
+    if (process.platform !== "win32") {
+      const bin = path.join(ws,"fixture-bin");
+      fs.mkdirSync(bin);
+      fs.writeFileSync(path.join(bin,"gh"), '#!/bin/sh\ncase "$*" in *code-scanning/alerts*) cat "$GH_TEST_RESPONSE.code"; exit 0;; esac\ncat "$GH_TEST_RESPONSE"\nif grep -q "alerts are disabled" "$GH_TEST_RESPONSE"; then exit 1; fi\n', {mode:0o700});
+      env.GH_TEST_RESPONSE = fixture;
+      env.PATH = bin + path.delimiter + env.PATH;
+    }
     const probe = net.createServer(); probe.listen(0, "127.0.0.1"); await once(probe, "listening");
     const port = probe.address().port; await new Promise(resolve => probe.close(resolve));
     const origin = "http://127.0.0.1:" + port;
@@ -25,8 +33,10 @@ async function test() {
       try { if ((await fetch(origin + "/data.js")).ok) break; } catch {}
       await new Promise(r => setTimeout(r, 100));
     }
+    const remote = await fetch(origin + "/api/security-github",{method:"POST",headers:{"X-Focus":"1","X-Bridge-Remote":"1"},body:'{"action":"list"}'});
+    assert.equal(remote.status,403);
     browser = await launch();
-    const context = await browser.newContext({ viewport: { width: 1400, height: 980 }, locale: "ja-JP" });
+    const context = await browser.newContext({ viewport: { width: 1400, height: 980 }, locale: "ja-JP", reducedMotion: "reduce" });
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     const errors = [], queries = [], external = [];
@@ -45,7 +55,22 @@ async function test() {
     });
     await page.route("https://raw.githubusercontent.com/cisagov/**", r => r.fulfill({ headers: cors, json: { dateReleased: "2026-12-01", count: 1, vulnerabilities: [{ cveID: cve }] } }));
     await page.route("https://api.first.org/**", r => r.fulfill({ headers: cors, json: { status: "OK", data: [{ cve, epss: "0.12", date: "2026-12-01" }] } }));
-    await page.goto(origin + "/#/security-watch");
+    await page.goto(origin + "/#/packs?tab=installed");
+    const card = page.locator('.pk-row[data-pk-doc="security-watch"]');
+    await card.locator("[data-pk-doc-open]").click();
+    const talk = page.locator("#drawerBody .pk-talk-item");
+    await talk.first().waitFor();
+    assert.equal(await talk.count(), 2);
+    for (const theme of ["dark","light"]) {
+      await page.evaluate(t => document.documentElement.dataset.theme = t,theme);
+      await page.setViewportSize({width:theme === "dark" ? 390 : 1400,height:980});
+      await talk.last().scrollIntoViewIfNeeded();
+      assert.equal(await talk.locator("img").count(),2);
+      await talk.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      if (process.argv[5]) await page.screenshot({path:path.join(path.dirname(process.argv[5]),"pack-" + theme + ".png")});
+    }
+    await page.keyboard.press("Escape");
+    await card.getByRole("link",{name:"開く"}).click();
     const fr = page.frameLocator('iframe[data-pack-frame="security-watch"]');
     const click = act => fr.locator('[data-act="' + act + '"]').first().click();
     const fill = (id, text) => fr.locator("#" + id).fill(text);
@@ -57,9 +82,34 @@ async function test() {
       await fr.locator("#" + id + " .ds-pick-btn").click();
       await fr.locator("#" + id + ' [role="option"][data-v="' + value + '"]').click();
     };
+    const shot = async name => {
+      if (process.argv[5]) {
+        fs.mkdirSync(path.dirname(process.argv[5]), {recursive:true});
+        await fr.locator("main").screenshot({path:path.join(path.dirname(process.argv[5]), name + ".png")});
+      }
+    };
+    await fr.locator('[data-act="asset-new"]').waitFor();
+    await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
+    await shot("welcome");
+    const scenarios = await fr.locator("main").evaluate(() => {
+      const record = { revision:"r", status:"ok", count:0, at:"2026-12-12T14:00Z", next:"2099-12-19T14:00Z" };
+      const watches = Array.from({length:7}, () => ({assetId:"demo",enabled:true,revision:"r",result:{...record}}));
+      const render = () => SecurityDashboard.overview(SecurityDashboard.coverage({watches,runs:[]},"demo",true),[],12,true);
+      const ok = render();
+      watches[2].result.status = "partial"; const partial = render();
+      watches[2].revision = "changed"; const pending = render();
+      watches[2].result = {...record, revision:"changed", next:"2000-01-01T00:00Z"};
+      return [ok,partial,pending,render()];
+    });
+    assert.match(scenarios[0],/7 .* 7 部品で照会成功/);
+    assert.match(scenarios[0],/該当する告知 0件/);
+    assert.match(scenarios[1],/一部取得・失敗/);
+    assert.match(scenarios[2],/取得待ち/);
+    assert.match(scenarios[3],/予定時刻を超過/);
     await click("asset-new"); await fill("asset-name", "受注ポータル（架空例）"); await fill("owner", "開発チーム");
     await fr.locator("#exposure").selectOption("外部公開"); await fr.locator("#importance").selectOption("高"); await click("save-asset");
-    await tab("intake"); await fill("pkg-name", "example-ledger"); await fill("pkg-version", "1.0.0"); await click("lookup"); await notice("新規 1件");
+    await tab("home"); await fr.getByText("最初のチェックを始めましょう").waitFor();
+    await click("intake"); await fill("pkg-name", "example-ledger"); await fill("pkg-version", "1.0.0"); await click("lookup"); await notice("新規 1件");
     assert.deepEqual(queries[0], { package: { name: "example-ledger", ecosystem: "npm" }, version: "1.0.0" });
     assert.equal(queries[1].page_token, "next");
     await fr.locator(".received-row").filter({ hasText: "High" }).waitFor(); await click("review");
@@ -105,9 +155,13 @@ async function test() {
     if (process.argv[5]) {
       fs.mkdirSync(path.dirname(process.argv[5]), { recursive: true }); await fr.locator("main").screenshot({ path: process.argv[5] });
     }
+    await tab("home"); await shot("overview");
+    await fr.locator('[data-act="severity"][data-id="High"]').click();
+    assert.equal(await fr.locator(".record").count(), 1);
+    await pick("level-filter", "すべて");
     await click("report"); assert.match(await fr.locator("#report-text").inputValue(), /未点検 11/); await click("close");
     await click("review"); await fr.locator("#phase").selectOption("完了"); await fill("verification", "配備版2.0.0、照会記録を照合"); await click("save-review"); await notice("対応を保存");
-    await page.reload(); await fr.locator(".record").first().waitFor(); assert.equal(await fr.locator(".record").count(), 2);
+    await page.reload(); await tab("queue"); await fr.locator(".record").first().waitFor(); assert.equal(await fr.locator(".record").count(), 2);
     await tab("intake"); await upload({ ...deps, checked_at: new Date().toISOString() }); await notice("新規 0件");
     const reopened = stored().findings[0]; assert.equal(reopened.phase, "再確認待ち");
     assert.ok(reopened.history.some(h => h.phase === "完了" && h.verification.includes("配備版2.0.0")));
@@ -170,17 +224,260 @@ async function test() {
     execFileSync("python3", ["-c", worker, ws], { cwd: root, env: { ...env, PYTHONPATH: path.join(root, "tools") } });
     assert.ok(!stored().findings.some(f => f.ref === "DEMO-SCHEDULED"));
     await page.goto(origin + "/#/security-watch");
-    await fr.locator("#asset-pick").waitFor(); await pick("asset-pick", monitor.assetId);
+    await fr.locator("#asset-pick").waitFor(); await pick("asset-pick", monitor.assetId); await tab("queue");
     await fr.locator(".record").filter({ hasText: "定期取得した架空の告知" }).waitFor();
-    await tab("intake"); await fr.getByText(/毎週.*取得 1件.*次回/).waitFor();
+    await tab("home"); await fr.getByText(/1 .* 1 部品で照会成功/).first().waitFor();
+    await click("history"); await fr.getByText(/毎週.*取得 1件.*次回/).waitFor();
     await click("watch-sync"); await notice("新しい受信結果はありません");
     assert.equal(stored().findings.filter(f => f.ref === "DEMO-SCHEDULED").length, 1);
     await click("watch-toggle"); await fr.getByRole("button", { name: "再開", exact: true }).waitFor();
     assert.equal(stored().watches[0].enabled, false);
     await click("watch-toggle"); await fr.getByRole("button", { name: "停止", exact: true }).waitFor();
     await click("watch-toggle"); await notice("定期取得の設定を更新");
+    await fr.getByRole("button", { name: "再開", exact: true }).waitFor();
+    const beforeImport = external.length;
+    const inventory = async (name, data) => fr.locator("#inventory-file").setInputFiles(code(name,data));
+    await inventory("requirements.txt", "demo==1.2.3\ndemo==1.2.3\nother>=2\n# excluded");
+    await fr.locator("#candidates button").first().waitFor().catch(async error => {
+      console.error(await fr.locator("#notice").textContent(), errors); throw error;
+    });
+    assert.equal(await fr.locator("#candidates button").count(),1);
+    assert.ok(await fr.locator('[data-act="register"]').isDisabled());
+    await click("close");
+    await inventory("package-lock.json", JSON.stringify({lockfileVersion:3,packages:{
+      "":{name:"private-sentinel"}, "node_modules/example":{version:"2.0.0"},
+      "node_modules/internal":{version:"1.0.0",resolved:"https://example.org/internal"},
+      "node_modules/other":{version:"1.0.0"}
+    }}));
+    await fr.locator("#candidates button").first().waitFor().catch(async error => {
+      console.error(await fr.locator("#notice").textContent(), errors); throw error;
+    });
+    assert.equal(await fr.locator("#candidates button").count(),2);
+    assert.equal(external.length, beforeImport);
+    await fr.locator("#candidates button").first().click();
+    await click("register"); await notice("1部品を登録");
+    assert.equal(stored().watches.length,2);
+    assert.equal(stored().watches[1].name,"example");
+    await tab("projects"); await fr.locator('[data-act="project"]').first().click();
+    await fr.locator(".lead").waitFor();
+    await click("review");
+    await click("ai-task"); await consent.waitFor();
+    assert.match(await consent.innerText(), /タスクの案/);
+    assert.ok(!(await consent.innerText()).includes("受注ポータル"));
+    await consent.locator("button[value=ok]").click(); await click("close");
+    await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
+    await page.evaluate(() => document.documentElement.dataset.theme = "dark");
+    await fr.locator("main").evaluate(() => DSUI.theme());
+    await shot("dark");
+    await page.setViewportSize({ width: 390, height: 840 });
+    await page.locator('iframe[data-pack-frame="security-watch"]').evaluate(el => el.style.height = "1650px");
+    await shot("mobile");
+    for (const view of ["home","projects","queue","controls","intake"]) {
+      await tab(view);
+      const overflow = await fr.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth + 1 ? [] :
+        [...el.querySelectorAll("*")].filter(x => x.getBoundingClientRect().right > el.clientWidth + 1).map(x => x.id || x.className || x.tagName).slice(0,8));
+      assert.deepEqual(overflow,[],view + " overflow " + overflow.join(","));
+    }
     await page.setViewportSize({ width: 470, height: 840 }); await fr.locator("main").waitFor();
     assert.ok(await fr.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth + 1), "狭い画面で横にはみ出さない");
+    if (process.platform !== "win32") {
+      await page.setViewportSize({width:1400,height:980});
+      await page.locator('iframe[data-pack-frame="security-watch"]').evaluate(el => el.style.removeProperty("height"));
+      await page.evaluate(() => document.documentElement.dataset.theme = "light");
+      await fr.locator("main").evaluate(() => DSUI.theme());
+      await click("asset-new"); await fill("asset-name","注文アプリ（架空例）"); await click("save-asset");
+      await fr.locator("#asset-pick .ds-pick-btn").filter({hasText:"注文アプリ"}).waitFor();
+      await fill("github-repo","https://github.com/example/orders.git");
+      await fr.locator('#github-frequency [data-v="168"]').click();
+      const alert = {number:42, state:"open",dependency:{package:{name:"example-package",ecosystem:"npm"}},
+        security_advisory:{severity:"high",summary:"依存部品の更新が必要です（架空例）",ghsa_id:"GHSA-xxxx-yyyy-zzzz",description:"private-sentinel"},
+        security_vulnerability:{first_patched_version:{identifier:"2.0.1"}}};
+      fs.writeFileSync(fixture,JSON.stringify([alert]));
+      await click("github-connect");
+      await consent.waitFor().catch(async err=>{console.error(await fr.locator("#notice").textContent(),errors);throw err;});
+      assert.match(await consent.innerText(), /example\/orders/);
+      await consent.locator("button[value=cancel]").click();
+      assert.ok(!fs.existsSync(path.join(ws,".bridge","security-github.json")));
+      await click("github-connect"); await consent.locator("button[value=ok]").click();
+      await notice("未解決 1件").catch(async err=>{console.error(await fr.locator("#notice").textContent(),errors);throw err;});
+      assert.ok(!JSON.stringify(stored()).includes("private-sentinel"));
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,1);
+      const code = {number:42, state:"open", tool:{name:"CodeQL"},
+        rule:{id:"demo/check",description:"入力の確認が必要です（架空例）",security_severity_level:"critical"},
+        most_recent_instance:{location:{path:"src/orders.js",start_line:21},message:{text:"private-sentinel"}}};
+      const high = (number, id, description, file) => ({...code,number,
+        rule:{id,description,security_severity_level:"high"},
+        most_recent_instance:{location:{path:file,start_line:10}}});
+      const alerts = [code, high(43,"py/path-injection","保存先の範囲を確認","src/orders.py"),
+        high(44,"js/tainted-format-string","書式の扱いを確認","src/display.js"),
+        high(45,"demo/check","テストデータを確認","tests/orders.js")];
+      fs.writeFileSync(fixture + ".code", JSON.stringify(alerts));
+      await click("github-enable-codeql");
+      await consent.waitFor();
+      assert.match(await consent.innerText(), /CodeQL.*[\s\S]*example\/orders/);
+      await consent.locator("button[value=ok]").click();
+      await notice("CodeQL 未解決 4件");
+      const fromCode = () => stored().findings.filter(f => f.kind === "GitHub CodeQL");
+      assert.equal(fromCode().length,alerts.length);
+      assert.equal(fromCode()[0].location,"src/orders.js:21");
+      assert.equal(fromCode()[0].url,"https://github.com/example/orders/security/code-scanning/42");
+      assert.ok(!JSON.stringify(stored()).includes("private-sentinel"));
+      await page.setViewportSize({width:1400,height:1450});
+      await tab("home"); await shot("github");
+      const unchanged = stored();
+      const grouped = await fr.locator("main").evaluate(() => {
+        const sample = {kind:"GitHub CodeQL", ref:"demo/type", title:"Example", severity:"high", githubRepo:"demo/orders"};
+        const rows = Array.from({length:11}, (_,i) => ({f:{...sample, id:String(i), location:i < 8 ? "a.js:1" : "b.js:2"}}));
+        const groups = SecurityGroups.collect([...rows, {f:{...sample, githubRepo:"demo/other"}},
+          {f:{...sample,kind:"GitHub Dependabot"}}]);
+        const panel = document.createElement("section");
+        panel.innerHTML = SecurityGroups.list(groups, () => "<button></button>", new Set(), x=>x);
+        return [groups.length, groups[0].items.length, groups[0].files.size,
+          panel.querySelectorAll(".group-file").length, panel.querySelectorAll(".group-file button").length];
+      });
+      assert.deepEqual(grouped, [3,11,2,2,11]);
+      const group = fr.locator(".finding-group");
+      await click("show-group");
+      await fr.locator(".finding-group[open]").waitFor();
+      assert.match(await fr.locator("#group-count").innerText(), /4種類 · 5件/);
+      assert.match(await group.locator("summary").innerText(), /P0 1件.*P3 1件/);
+      assert.equal(await group.locator(".record:visible").count(),2);
+      const planPath = path.join(ws,"data/pack-store/security-watch/group-plans/by-rule.json");
+      const plans = () => JSON.parse(fs.readFileSync(planPath,"utf8"));
+      const editPlan = group.locator('[data-act="group-plan"]');
+      const dialog = fr.locator(".ds-modal").first();
+      const planText = dialog.locator('[name="text"]');
+      const submitPlan = dialog.locator('[data-r="1"]');
+      const policy = "共通部品を先に修正する。\n注文画面とサンプルで動作を確認する。";
+      await editPlan.click();
+      await submitPlan.click();
+      await dialog.locator(".ds-error:visible").waitFor();
+      await planText.fill("<b>メモ</b>");
+      await dialog.locator('[name="owner"]').fill("開発チーム");
+      await dialog.locator('[name="reviewOn"]').fill("2026-12-21");
+      await submitPlan.click();
+      await notice("方針を保存");
+      assert.equal(await group.locator(".plan-text").innerText(),"<b>メモ</b>");
+      assert.equal(await group.locator(".plan-text b").count(),0);
+      await editPlan.click();
+      assert.equal(await planText.inputValue(),"<b>メモ</b>");
+      await planText.fill(policy);
+      await submitPlan.click();
+      await dialog.waitFor({state:"hidden"});
+      assert.equal(Object.values(plans())[0].text,policy);
+      assert.match(await group.locator(".plan-preview").innerText(),/開発チーム.*2026-12-21/);
+      assert.equal(await fr.locator(".has-plan").count(),1);
+      await shot("groups");
+      await group.locator("summary").click();
+      assert.equal(await group.locator(".record:visible").count(),0);
+      await tab("home");
+      const ranks = await fr.locator("main").evaluate(el => {
+        const row = {kind:"GitHub CodeQL", severity:"high", ref:"demo/check", location:"docs/demo.html:1"};
+        return [row, {...row, impact:"影響あり"}, {...row,severity:"medium"}, {...row,kind:"GitHub Dependabot"}]
+          .map(f => SecurityReview.priority(f)?.code || null);
+      });
+      assert.deepEqual(ranks, ["P3","P1",null,null]);
+      assert.equal(await fr.locator('[data-act="priority"]').count(),4);
+      await click("report");
+      assert.match(await fr.locator("#report-text").inputValue(),/P0 最優先 1件.*P3 利用状況を確認 1件/);
+      assert.equal((await fr.locator("#report-text").inputValue()).split(policy).length,2);
+      await click("close");
+      await page.setViewportSize({width:390,height:1950});
+      await page.evaluate(() => document.documentElement.dataset.theme = "dark");
+      await fr.locator("main").evaluate(() => DSUI.theme());
+      await shot("priority-dark");
+      assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+      await fr.locator('[data-act="priority"][data-id="P1"]').click();
+      await fr.locator(".record").filter({hasText:"CodeQL #43"}).waitFor();
+      assert.equal(await fr.locator(".record").count(),1);
+      await pick("priority-filter","P3");
+      assert.match(await fr.locator(".record").innerText(),/CodeQL #45/);
+      assert.equal(await fr.locator(".single-group .plan-text").innerText(),policy);
+      await click("group-plan");
+      await dialog.getByText(/全2件/).waitFor();
+      await planText.fill("取り消す変更");
+      await dialog.locator('[data-r="0"]').click();
+      assert.equal(Object.values(plans())[0].text,policy);
+      await pick("priority-filter","すべて");
+      await pick("source-filter","GitHub CodeQL");
+      assert.match(await fr.locator("#group-count").innerText(), /3種類 · 4件/);
+      await group.locator("summary").click();
+      await shot("groups-dark");
+      assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+      await fr.locator('#queue-mode [data-v="list"]').click();
+      assert.equal(await group.count(),0);
+      assert.deepEqual(await fr.locator(".record .priority-badge").allTextContents(),["P0","P1","P2","P3"]);
+      await fr.locator('#queue-mode [data-v="group"]').click();
+      await fr.locator(".finding-group[open]").waitFor();
+      assert.deepEqual(stored(), unchanged);
+      assert.ok(await fr.locator("main").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+      await page.setViewportSize({width:1400,height:980});
+      await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
+      await fr.locator(".priority-note").filter({hasText:"P0 · 最優先"}).waitFor();
+      assert.equal(await fr.locator("#editor .plan-text").innerText(),policy);
+      await fill("action","Review notes"); await click("save-review"); await notice("対応を保存");
+      await fr.locator(".finding-group[open]").waitFor();
+      assert.equal(fromCode().find(f=>f.component==="CodeQL #45").action,"");
+      await tab("home");
+      await click("github"); await click("github-refresh");
+      await fr.locator('[data-act="github-refresh"]:enabled').waitFor();
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,alerts.length + 1);
+      fs.writeFileSync(fixture,JSON.stringify({message:"Dependabot alerts are disabled for this repository."}));
+      await click("github-refresh"); await notice("Dependabot alerts が無効");
+      assert.ok(!stored().findings.find(f=>f.githubRepo).githubAbsent);
+      await tab("home"); await fr.getByText(/Dependabot alerts が無効/).first().waitFor();
+      await click("github");
+      fs.writeFileSync(fixture,"[]");
+      await click("github-refresh"); await notice("未解決 0件");
+      assert.ok(stored().findings.find(f=>f.githubRepo).githubAbsent);
+      assert.equal(fromCode().length,alerts.length);
+      assert.equal(fromCode()[0].action,"Review notes");
+      assert.ok(!fromCode()[0].githubAbsent);
+      await tab("queue");
+      await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
+      await fr.locator("#impact").selectOption("影響なし");
+      await fill("decision","Example review"); await click("save-review"); await notice("対応を保存");
+      await tab("home");
+      assert.ok(await fr.locator('[data-act="priority"][data-id="P0"]').isDisabled());
+      await click("github");
+      await click("github-disable-codeql"); await consent.locator("button[value=ok]").click();
+      await fr.locator('[data-act="github-enable-codeql"]').waitFor();
+      await click("github-disconnect"); await consent.locator("button[value=ok]").click();
+      await notice("解除しました");
+      // A second plan added from chat must survive edits and deletion of the first one.
+      const other = fromCode().find(f=>f.component==="CodeQL #43");
+      const otherKey = JSON.stringify([other.assetId,other.kind,other.githubRepo.toLowerCase(),"",other.ref,null]);
+      const fromChat = {[otherKey]:{text:"別のルールの対応方針",owner:"",reviewOn:"",updatedAt:new Date().toISOString()}};
+      fs.writeFileSync(planPath,JSON.stringify({...plans(),...fromChat}));
+      await page.reload();
+      await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
+      await pick("asset-pick",fromCode()[0].assetId);
+      await tab("queue");
+      const single = fr.locator(".single-group").filter({hasText:"CodeQL #45"});
+      await single.locator(".plan-text").waitFor();
+      assert.equal(await single.locator(".plan-text").innerText(),policy);
+      assert.equal(await fr.locator(".single-group").filter({hasText:"CodeQL #43"}).locator(".plan-text").innerText(),fromChat[otherKey].text);
+      const afterRefresh = stored();
+      const editSingle = single.locator('[data-act="group-plan"]');
+      await editSingle.click();
+      await planText.fill("保存中の下書き");
+      const changed = plans();
+      Object.values(changed)[0].text = "別画面の変更";
+      fs.writeFileSync(planPath,JSON.stringify(changed));
+      await submitPlan.click();
+      await dialog.locator(".ds-error").filter({hasText:"別の画面"}).waitFor();
+      assert.equal(await planText.inputValue(),"保存中の下書き");
+      assert.deepEqual(plans(),changed);
+      await dialog.locator('[data-r="0"]').click();
+      await editSingle.click();
+      assert.equal(await planText.inputValue(),"別画面の変更");
+      await dialog.locator('[data-r="more"]').click();
+      await fr.locator('.ds-modal').last().locator('[data-r="1"]').click();
+      await notice("方針を削除");
+      assert.deepEqual(plans(),fromChat);
+      assert.deepEqual(stored(),afterRefresh);
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,alerts.length + 1);
+    }
     if (process.env.SECURITY_WATCH_LIVE === "1") {
       await page.unrouteAll(); await tab("intake");
       await fr.locator("#eco").selectOption("PyPI"); await fill("pkg-name", "packaging"); await fill("pkg-version", "24.2");
@@ -190,7 +487,7 @@ async function test() {
       console.log("OSV / CISA KEV / FIRST EPSS 実接続をパック画面で確認");
     }
     assert.deepEqual(errors, []);
-    console.log("security-watch: installation, severity and diagram, remediation, six local rules, folder and file scan, weekly watch while closed, pause/resume, OSV/KEV/EPSS, reports, recheck and mobile OK");
+    console.log("security-watch: GitHub and group plans (POSIX only), installation, severity and diagram, remediation, six local rules, folder and file scan, weekly watch while closed, pause/resume, OSV/KEV/EPSS, reports, recheck and mobile OK");
   } finally {
     try { await browser?.close(); } finally { if (server) { const stopped = once(server, "exit"); server.kill(); await stopped; } fs.rmSync(ws, { recursive: true, force: true }); }
   }

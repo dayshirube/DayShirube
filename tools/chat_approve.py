@@ -72,9 +72,9 @@ def _program(command: str) -> str:
     command = command.strip()
     if tasks := _tasks_command(command):
         return tasks
-    program = re.match(r"[\w./:\\-]+(?=\s|$)", command)
-    if program:
-        return program[0] + (" …" if program.end() < len(command) else "")
+    parts = command.split(maxsplit=1)
+    if parts and re.fullmatch(r"[\w./:\\-]+", parts[0]):
+        return parts[0] + (" …" if len(parts) > 1 else "")
     return "…" if command else ""
 
 

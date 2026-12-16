@@ -45,8 +45,8 @@ def resolve_sound(name: object) -> str:
 @lru_cache(maxsize=len(SOUND_NAMES))
 def preview_sound(name: str) -> bytes:
     """ブラウザで試聴できる WAV に、指定した標準音を変換する。"""
-    sound = SOUND_DIR / f"{name}.aiff"
-    if not available() or name not in SOUND_NAMES or not sound.is_file():
+    sound = next((SOUND_DIR / f"{tone}.aiff" for tone in SOUND_NAMES if tone == name), None)
+    if not available() or sound is None or not sound.is_file():
         raise FileNotFoundError
     with TemporaryDirectory(prefix="dayshirube-sound-") as folder:
         preview = Path(folder) / "preview.wav"

@@ -145,7 +145,7 @@ const PACK_BROKER = {
   }],
   "chat.draft": [null, packChatDraft],
   "osvWatch.available": ["osv-watch", (_args, id) => id === "security-watch" && SERVED && packPerm(id, "network") && packPerm(id, "records") &&
-    (D.packs || []).some(p => p.id === id && p.network?.includes("https://api.osv.dev"))],
+    (D.packs || []).some(p => p.id === id && Array.isArray(p.network) && p.network.some(origin => origin === "https://api.osv.dev"))],
   "ui.openReference": [null, packOpenReference],
   "ui.showReport": [null, packShowReport],
   "ui.toast": [null, (a) => { toast(String(a?.text || "").slice(0, 200)); return true; }],
@@ -629,7 +629,7 @@ function packDocItem(kind, id, catalogUrl) {
 
 // 作る人向けの中身の表（説明の一番下の「詳しい情報」に入れる）
 function packDocSpecMarkdown(p, kind) {
-  const cell = (v) => String(v).replace(/\|/g, "\\|").replace(/\n/g, " ");
+  const cell = (v) => mdtEscapeCell(v, " ");
   const screens = p.screens?.length ? p.screens.map((x) => x.title || x.route) : (p.routes || []);
   const rows = [
     [tr("画面"), screens.join("・")],

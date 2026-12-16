@@ -15,3 +15,7 @@ __pycache__/
 
 # ローカルの ZIP 更新実験
 /.bridge-update/
+
+# Local SwiftPM output for the macOS CodeQL build
+/tools/mac_desktop/.build/
+/tools/mac_desktop/.swiftpm/

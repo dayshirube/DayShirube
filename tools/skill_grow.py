@@ -22,6 +22,7 @@ from shlex import quote
 import yaml
 
 import skill_import
+from contained_paths import child, linked, check_tree
 
 CORE = Path(__file__).resolve().parent.parent
 COMMANDS = {"note", "proposals", "grow", "adopt", "dismiss", "revert", "new"}
@@ -66,8 +67,11 @@ def _skill(ws: Path, folders, name: str, scope: str) -> Path | None:
     root = _roots(ws, folders).get(scope)
     if root is None or root.resolve() != root:
         return None
-    path = root / _name(name) / "SKILL.md"
-    return path if path.is_file() and path.resolve() == path else None
+    try:
+        path = child(root, Path(_name(name)) / "SKILL.md")
+    except ValueError:
+        return None
+    return path if path.is_file() else None
 
 
 def scope_for(ws: Path, folders, name: str, *, path: str = "", cwd: Path | None = None) -> str:
@@ -91,7 +95,7 @@ def _now() -> str:
 
 
 def _notes_file(ws: Path) -> Path:
-    return ws / "data" / "skill_notes.jsonl"
+    return child(ws, "data/skill_notes.jsonl")
 
 
 def _rows(ws: Path) -> list[dict]:
@@ -114,6 +118,8 @@ def _json_text(value) -> str:
 
 
 def _write(path: Path, text: str) -> None:
+    if linked(path.parent) or linked(path):
+        raise ValueError("保存先にシンボリックリンクは使えません")
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False) as fp:
         temp = Path(fp.name)
@@ -185,7 +191,7 @@ def guidance(profile: dict) -> str:
 
 def _proposal_file(ws: Path, name: str, scope: str) -> Path:
     key = hashlib.sha256(_json_text([scope, name]).encode()).hexdigest()
-    return ws / ".bridge" / "skill_proposals" / (key + ".json")
+    return child(ws, f".bridge/skill_proposals/{key}.json")
 
 
 def _open(ws: Path, name: str, scope: str) -> list[dict]:
@@ -244,6 +250,8 @@ def _validate(old: str, new: str) -> None:
 
 
 def _read_proposal(file: Path) -> dict | None:
+    if linked(file.parent) or linked(file):
+        raise ValueError("スキルの案にシンボリックリンクは使えません")
     return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None
 
 
@@ -313,19 +321,22 @@ def _override(ws: Path, path: Path, name: str, scope: str, p: dict) -> Path:
     else:
         root = ws / "skills-user"
         links = skill_import.USER_LINKS
-    target = root / name
-    skill = target / "SKILL.md"
-    marker = target / ".override.json"
+    name = _name(name)
+    if root.resolve() != root:
+        raise ValueError("保存先にシンボリックリンクは使えません")
+    target = child(root, name)
+    skill = child(target, "SKILL.md")
+    marker = child(target, ".override.json")
     if skill.is_file() and skill.resolve() == skill and marker.is_file():
         saved = _read_proposal(marker)
         if saved.get("proposal") == p["id"] and skill.read_text(encoding="utf-8") == p["new"]:
             if all((link / name).resolve() == target for link in links):
                 return skill
-    if root.resolve() != root or target.exists() or target.is_symlink():
+    if target.exists():
         raise ValueError("同じ名前の自分用スキルがあります。自分用のスキルから改善案を作ってください")
     previous = {}
     for link_root in links:
-        if link_root.is_symlink():
+        if linked(link_root) or linked(link_root.parent):
             raise ValueError("スキルのリンクを setup.py --link で更新してから採用してください")
         link = link_root / name
         if link.is_symlink() and link.resolve() == path.parent:
@@ -337,8 +348,10 @@ def _override(ws: Path, path: Path, name: str, scope: str, p: dict) -> Path:
         link_root.mkdir(parents=True, exist_ok=True)
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
-        stage = Path(tmp) / name
+        stage = child(Path(tmp), name)
+        check_tree(path.parent)
         shutil.copytree(path.parent, stage, symlinks=True)
+        check_tree(stage)
         _write(stage / "SKILL.md", p["new"])
         _write(stage / marker.name, _json_text({"from": str(path.parent.relative_to(CORE)), "at": _now(), "proposal": p["id"]}) + "\n")
         stage.rename(target)
@@ -445,7 +458,7 @@ def revert(ws: Path, folders, adopted_id: str) -> str:
 
 
 def overview(ws: Path, folders) -> list[dict]:
-    proposals = ws / ".bridge" / "skill_proposals"
+    proposals = child(ws, ".bridge/skill_proposals")
     with change_lock(ws):
         groups = {}
         for row in _rows(ws):
@@ -467,7 +480,11 @@ def action(ws: Path, folders, req: dict) -> dict:
     if act == "note":
         path = str(req.get("path") or "")
         name = _name(Path(path).parent.name)
-        scope = scope_for(ws, folders, name, path=path)
+        # The UI supplies the path from the managed list. Never resolve an arbitrary request path.
+        scope = next((key for key in _roots(ws, folders)
+                      if (managed := _skill(ws, folders, name, key)) and str(managed) == path), None)
+        if scope is None:
+            raise ValueError("DayShirube が管理するスキルを選んでください")
         row = add_note(ws, folders, name, scope, str(req.get("text") or ""))
         return {"name": name, "scope": scope, "duplicate": row.get("duplicate", False)}
     if act in ("seed_adopt", "seed_dismiss"):

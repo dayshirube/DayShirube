@@ -1,7 +1,8 @@
 # 版の管理・配布・更新
 
 > 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
-> 最終更新 2026-12-12
+> 最終更新 2026-12-16
+> 変更履歴: 2026-12-16 Three.js を再取得するときの UUID の変更を追記
 > 変更履歴: 2026-12-12 Mac 版の公開前に仮想 Mac を複製して初回導入を試す手順を追加／2026-12-11 Mac アプリのネイティブ起動と開発用ショートカットの起動手順を明記
 
 ## 結論
@@ -176,6 +177,8 @@ DMG を作り直した場合も、原本から新しいコピーを作って確�
 | ホーム | `~/.config/bridge/home`（ワークスペースの場所）、`~/.claude/settings.json` のフック、`~/.codex/AGENTS.md` の案内 | 残る（`setup.py --link` が張り直す） |
 
 ## 使っている部品の版と脆弱性（`tools/deps.py`）
+
+Three.js は npm のアーカイブを照合したあと、`tools/deps.py` の `_three_uuid` で UUID 用の乱数を Web Crypto に置き換える。`VENDOR.json` には置き換え後のファイルのハッシュを記録する。更新時に元の処理が変わっていたら、上書き前に停止する。新しい版の乱数生成を確認して置き換えの要否を見直す。
 
 画面のライブラリ（`app/vendor/` の marked・DOMPurify・Mermaid・Toast UI Editor・Monaco・draw.io の表示用）と、PyYAML・Codex CLI の版を調べ、既知の脆弱性があれば知らせる。
 

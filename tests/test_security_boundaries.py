@@ -9,6 +9,11 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import extensions
+from contained_paths import child
+import pack_catalog
+import pack_publish
+import skill_grow
+import skill_seed
 import pack_bundle
 import pack_code_fork
 import pack_fork
@@ -48,7 +53,8 @@ class DesktopTests(unittest.TestCase):
             connect.assert_not_called()
 
     def test_relay_minimum_tls_and_hostname(self):
-        context = Mock(minimum_version=ssl.TLSVersion.MINIMUM_SUPPORTED)
+        context = Mock(minimum_version=ssl.TLSVersion.MINIMUM_SUPPORTED, check_hostname=True,
+                       verify_mode=ssl.CERT_REQUIRED)
         context.wrap_socket.return_value.recv.return_value = b"HTTP/1.1 101 Switching Protocols\r\n\r\n"
         with patch.object(relay_link.socket, "create_connection") as connect, \
                 patch.object(relay_link.ssl, "create_default_context", return_value=context):
@@ -58,6 +64,11 @@ class DesktopTests(unittest.TestCase):
             context.minimum_version = ssl.TLSVersion.TLSv1_3
             relay_link.WS("wss://example.invalid/relay")
             self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_3)
+            connect.reset_mock()
+            context.check_hostname = False
+            with self.assertRaises(ssl.SSLError):
+                relay_link.WS("wss://example.invalid/relay")
+            connect.assert_not_called()
 
 
 class FileTests(unittest.TestCase):
@@ -75,6 +86,55 @@ class FileTests(unittest.TestCase):
         links = patch.object(skill_import, "_relink")
         links.start()
         self.addCleanup(links.stop)
+
+    def test_portable_relative_names(self):
+        for name in ("..", "../x", "/x", r"a\..\b", r"C:\x", "file:stream", "a\x00b"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                child(self.ws, name)
+        self.assertEqual(child(self.ws, "a/b"), self.ws / "a/b")
+
+    def test_pack_asset_must_be_regular_and_unlinked(self):
+        folder = self.source
+        (folder / "view.html").write_text("sample")
+        (folder / "alias.html").symlink_to(folder / "view.html")
+        (folder / "sub").symlink_to(folder, target_is_directory=True)
+        pack = {"id":"sample", "official":False, "dir":str(folder), "permissions":[]}
+        with patch.object(packs, "enabled_packs", return_value=[pack]), patch.object(packs, "list_packs", return_value=[pack]):
+            for serve in (packs.doc_file, packs.frame_file):
+                self.assertTrue(serve(self.ws, "sample", "view.html")[0].endswith(b"sample"))
+                for name in ("alias.html", "sub/view.html", ".hidden", str(folder / "view.html")):
+                    with self.subTest(name=name), self.assertRaises(PermissionError):
+                        serve(self.ws, "sample", name)
+
+    def test_pack_copy_and_restore_reject_redirected_folders(self):
+        for root in (packs.local_root(self.ws), packs.shelf_root(self.ws)):
+            root.mkdir(parents=True, exist_ok=True)
+            (root / "sample").symlink_to(self.source, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            pack_publish.preview(self.ws, "sample")
+        with self.assertRaises(ValueError):
+            packs.restore(self.ws, "sample", confirm=True)
+        self.assertTrue((self.source / "SKILL.md").is_file())
+
+    def test_catalog_and_proposal_files(self):
+        catalog = self.ws / "catalog.json"
+        catalog.symlink_to(self.other)
+        with self.assertRaises(ValueError):
+            pack_catalog.set_catalogs(self.ws, [str(catalog)])
+        with self.assertRaises(ValueError):
+            skill_grow._read_proposal(catalog)
+        (self.ws / ".bridge").symlink_to(self.source, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            skill_seed._load(self.ws, "a" * 32)
+        with self.assertRaises(ValueError):
+            skill_grow._proposal_file(self.ws, "sample", "workspace")
+
+    def test_screen_skill_destination_is_registered(self):
+        allowed = [str(self.source)]
+        for key in ("user", "workspace", *allowed):
+            self.assertEqual(skill_import.screen_destination(self.ws, allowed, key), key)
+        with self.assertRaises(ValueError):
+            skill_import.screen_destination(self.ws, allowed, str(self.root))
 
     def test_skill_scope_and_metadata(self):
         skill_import.add(self.ws, str(self.source))

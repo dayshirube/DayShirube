@@ -26,6 +26,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from contained_paths import check_tree, child, linked
 
@@ -48,24 +49,53 @@ CACHE_SEC = 600
 # ---------- 出どころ ----------
 def parse_source(src: str) -> dict:
     s = src.strip()
-    p = Path(s).expanduser()
-    if s.startswith(("/", "~", ".")) or p.is_dir():
-        return {"kind": "local", "url": str(p.resolve()), "ref": "", "path": ""}
-    m = re.match(r"https?://github\.com/([^/]+)/([^/#?]+?)(?:\.git)?(?:/(?:tree|blob)/([^/]+)(?:/(.*))?)?/?$", s)
-    if m:
-        path = (m.group(4) or "").strip("/").removesuffix("/SKILL.md").removesuffix("SKILL.md").strip("/")
-        return {"kind": "git", "url": f"https://github.com/{m.group(1)}/{m.group(2)}", "ref": m.group(3) or "", "path": path}
-    m = re.match(r"([\w.-]+)/([\w.-]+)(?:/(.+))?$", s)
-    if m:
-        return {"kind": "git", "url": f"https://github.com/{m.group(1)}/{m.group(2)}", "ref": "",
-                "path": (m.group(3) or "").strip("/").removesuffix("/SKILL.md")}
-    raise ValueError(f"出どころが読めません: {src}（owner/repo・GitHub の URL・手元のフォルダのどれか）")
+    if not s or "\x00" in s:
+        raise ValueError("スキルの出どころを指定してください")
+    if "://" in s:
+        url = urlsplit(s)
+        if (url.scheme not in ("https", "http") or url.netloc.lower() != "github.com"
+                or url.query or url.fragment or any(c in s for c in "\r\n\t")):
+            raise ValueError("GitHub のリポジトリの URL を指定してください")
+        parts = url.path.removeprefix("/").rstrip("/").split("/", 4)
+        if len(parts) not in (2, 4, 5) or (len(parts) >= 4 and parts[2] not in ("tree", "blob")):
+            raise ValueError("GitHub のリポジトリの URL を指定してください")
+        ref = parts[3] if len(parts) >= 4 else ""
+        if len(parts) >= 4 and (not ref or ref.startswith("-") or ref in (".", "..")):
+            raise ValueError("GitHub のブランチ名を確認してください")
+        subdir = parts[4] if len(parts) == 5 else ""
+    else:
+        p = Path(s).expanduser()
+        try:
+            directory = p.is_dir()
+        except OSError:
+            directory = False
+        if s.startswith(("/", "~", ".")) or directory:
+            if not directory or linked(p):
+                raise ValueError("スキルの出どころに実フォルダを指定してください")
+            return {"kind": "local", "url": str(p.resolve()), "ref": "", "path": ""}
+        parts = s.rstrip("/").split("/", 2)
+        ref = ""
+        subdir = parts[2] if len(parts) == 3 else ""
+    if len(parts) < 2:
+        raise ValueError("出どころに owner/repo を指定してください")
+    owner, repo = parts[0], parts[1].removesuffix(".git")
+    if not all(re.fullmatch(r"[A-Za-z0-9_.-]+", value) and value not in (".", "..") for value in (owner, repo)):
+        raise ValueError("GitHub の所有者名とリポジトリ名を確認してください")
+    path = subdir.split("/") if subdir else []
+    if path and path[-1] == "SKILL.md":
+        path.pop()
+    if any(part in ("", ".", "..") or "\\" in part or ":" in part for part in path):
+        raise ValueError("リポジトリ内のフォルダを確認してください")
+    return {"kind": "git", "url": f"https://github.com/{owner}/{repo}", "ref": ref, "path": "/".join(path)}
 
 
 def _fetch(info: dict) -> tuple[Path, str]:
     """(根のフォルダ, コミット)。git は一時フォルダに浅く取り、しばらく使い回す。"""
     if info["kind"] == "local":
-        return Path(info["url"]), ""
+        root = Path(info["url"])
+        if not root.is_absolute() or linked(root) or not root.is_dir() or root.resolve() != root:
+            raise ValueError("スキルの出どころに実フォルダを指定してください")
+        return root, ""
     key, now = (info["url"], info["ref"]), time.time()
     for k, (t, d, _) in list(_CACHE.items()):
         if now - t > CACHE_SEC or not d.exists():
@@ -89,11 +119,14 @@ def find_skills(root: Path) -> list[Path]:
         rel = f.relative_to(root).parts
         if any(x.startswith(".") or x in ("node_modules", "template", "templates", "tests") for x in rel[:-1]):
             continue
+        child(root, f.relative_to(root))
         out.append(f.parent)
     return out
 
 
 def _front(md: Path) -> dict:
+    if linked(md) or not md.is_file():
+        raise ValueError("SKILL.md に実ファイルを指定してください")
     t = md.read_text(encoding="utf-8", errors="replace")
     m = re.match(r"---\s*\n(.*?)\n---", t, re.S)
     fm = {}
@@ -116,8 +149,9 @@ LICENSES = ("LICENSE", "LICENSE.txt", "LICENSE.md")
 def _license(root: Path, skill: Path) -> str:
     for d in (skill, root):
         for n in LICENSES:
-            if child(d, n).is_file():
-                return (d / n).read_text(encoding="utf-8", errors="replace").strip().splitlines()[0][:80]
+            file = child(d, n)
+            if file.is_file():
+                return file.read_text(encoding="utf-8", errors="replace").strip().partition("\n")[0][:80]
     return ""
 
 
@@ -130,6 +164,18 @@ def _skill_name(d: Path, name: str = "") -> str:
 
 
 # ---------- 置き場所 ----------
+def screen_destination(ws: Path, folders, requested: str) -> str:
+    """Select a registered destination without probing a path supplied by a page."""
+    if requested in ("user", "workspace"):
+        return requested
+    if requested == str(ws):
+        return "workspace"
+    for folder in folders:
+        if requested == str(folder):
+            return str(folder)
+    raise ValueError("登録した作業フォルダを指定してください")
+
+
 def _scope_dir(ws: Path, to: str) -> tuple[str, Path]:
     """(置き場所の名前, スキルを置くフォルダ)。"""
     if to in ("", "user"):
@@ -222,9 +268,9 @@ def _find(ws: Path, name: str, folders: list[str]) -> dict:
 
 # ---------- 操作 ----------
 def _checked_skill(root: Path, skill: Path) -> Path:
-    child(root, skill.relative_to(root))
+    skill = child(root, skill.relative_to(root))
     check_tree(skill, skip=COPY_SKIP)
-    if not (skill / "SKILL.md").is_file():
+    if not child(skill, "SKILL.md").is_file():
         raise ValueError("選んだスキルが見つかりません")
     return skill
 
@@ -236,7 +282,7 @@ def scan(src: str, ws: Path | None = None, folders: list[str] = ()) -> dict:
     base = child(root, info["path"])
     if not base.is_dir():
         raise ValueError(f"{info['path']} がリポジトリにありません")
-    found = [base] if (base / "SKILL.md").is_file() else find_skills(base)
+    found = [base] if child(base, "SKILL.md").is_file() else find_skills(base)
     have = {x["name"]: x["scope"] for x in installed(ws, folders)} if ws else {}
     core = {p.parent.name for p in (CORE / "skills").glob("*/SKILL.md")}
     skills = []
@@ -246,7 +292,7 @@ def scan(src: str, ws: Path | None = None, folders: list[str] = ()) -> dict:
         n = _skill_name(d)
         scripts = []
         for s in _scripts(d)[:8]:
-            t = (d / s).read_text(encoding="utf-8", errors="replace")
+            t = child(d, s).read_text(encoding="utf-8", errors="replace")
             scripts.append({"file": s, "lines": t.count("\n") + 1, "head": t[:3000]})
         skills.append({"path": "" if d == root else str(d.relative_to(root)), "name": n, "description": fm.get("description", ""),
                        "files": sum(1 for f in d.rglob("*") if f.is_file()), "scripts": scripts,
@@ -283,6 +329,7 @@ def _replace_skill(stage: Path, dst: Path) -> None:
 
 
 def _stage_copy(root: Path, skill: Path, dst: Path, info: dict, commit: str, added: str) -> dict:
+    skill = _checked_skill(root, skill)
     lic = _license(root, skill)
     shutil.copytree(skill, dst, symlinks=True, ignore=shutil.ignore_patterns(*COPY_SKIP))
     check_tree(dst)
@@ -315,7 +362,7 @@ def add(ws: Path, src: str, to: str = "user", name: str = "", all_: bool = False
     if paths is not None:
         found = [child(root, p) for p in paths]
     else:
-        found = [base] if (base / "SKILL.md").is_file() else find_skills(base)
+        found = [base] if child(base, "SKILL.md").is_file() else find_skills(base)
     for selected in found:
         _checked_skill(root, selected)
     if not found:
@@ -410,6 +457,7 @@ def move(ws: Path, name: str, to: str, folders: list[str] = ()) -> list[str]:
     scope, sdir = _scope_dir(ws, to)
     if scope == x["scope"]:
         return [f"{name} はもう {_label(scope)} にあります"]
+    check_tree(Path(x["dir"]))
     dst = child(sdir, name)
     if dst.exists():
         raise ValueError(f"{dst} が既にあります")

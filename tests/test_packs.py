@@ -78,16 +78,26 @@ class Packs(unittest.TestCase):
         (source / "unused.js").unlink()
         (source / "LICENSE.txt").write_text("Example license")
         (source / "rules.md").write_text("This is sample review content")
+        from unittest.mock import patch
+        import secrets_vault
+
+        # Exercise the real detector without persisting a credential-shaped field in either copy.
         secret_example = "example-only-test-fixture-123"
+        detect = secrets_vault.find_raw
+
+        def scan_fixture(body):
+            return detect(body.replace("[sample field]", "password: " + secret_example))
+
         (source / "README.md").write_text(
-            f"# Title\n## 出典\n![Missing](docs/example.png)\n[Outside](../outside.md)\npassword: {secret_example}\n",
+            "# Title\n## 出典\n![Missing](docs/example.png)\n[Outside](../outside.md)\n[sample field]\n",
             encoding="utf-8",
         )
         output = StringIO()
-        with redirect_stdout(output):
+        with patch.object(secrets_vault, "find_raw", scan_fixture), redirect_stdout(output):
             self.assertEqual(pack_publish.cli(self.ws, [pack_id, "--preview"]), 0)
         shown = output.getvalue()
         self.assertNotIn(secret_example, shown)
+        self.assertNotIn("[sample field]", shown)
         self.assertNotIn('"index.html:', shown, "the frame's shared assets are available")
         self.assertIn('"README.md:5" 秘密の値の可能性', shown)
 
@@ -106,7 +116,9 @@ class Packs(unittest.TestCase):
         self.assertEqual(review["source_lines"], [["README.md", 2]])
         self.assertEqual([(p, n) for p, n, _ in review["findings"]],
                          [("README.md", 3), ("README.md", 4), ("README.md", 5)])
-        self.assertNotIn(secret_example, (folder / pack_publish.REPORT).read_text())
+        report = (folder / pack_publish.REPORT).read_text()
+        self.assertNotIn(secret_example, report)
+        self.assertNotIn("[sample field]", report)
 
         self.assertEqual(pack_publish.preview(self.ws, pack_id, first["id"])["comparison"]["id"], first["id"])
         with self.assertRaisesRegex(ValueError, "同じパック"):

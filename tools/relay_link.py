@@ -11,6 +11,7 @@ Azure Relay でつなぐ方法は 2026-12 に外した（Cloud の自前の中�
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import os
 import secrets
@@ -46,17 +47,21 @@ class WS:
         local = u.scheme == "ws"
         if local and u.hostname not in ("localhost", "127.0.0.1", "::1"):
             raise ValueError("外部の接続先には wss:// が必要です")
-        raw = socket.create_connection((u.hostname, u.port or (80 if local else 443)), timeout=timeout)
         if local:
-            self.sock = raw
+            self.sock = socket.create_connection((u.hostname, u.port or 80), timeout=timeout)
         else:
+            # Use the standard HTTPS transport for TLS and SNI before the HTTP upgrade.
+            context = ssl.create_default_context()
+            if context.minimum_version < ssl.TLSVersion.TLSv1_2:
+                context.minimum_version = ssl.TLSVersion.TLSv1_2
+            if not context.check_hostname or context.verify_mode != ssl.CERT_REQUIRED:
+                raise ssl.SSLError("Relay TLS requires certificate and hostname verification")
+            transport = http.client.HTTPSConnection(u.hostname, u.port or 443, timeout=timeout, context=context)
             try:
-                context = ssl.create_default_context()
-                if context.minimum_version < ssl.TLSVersion.TLSv1_2:
-                    context.minimum_version = ssl.TLSVersion.TLSv1_2
-                self.sock = context.wrap_socket(raw, server_hostname=u.hostname)
+                transport.connect()
+                self.sock = transport.sock
             except Exception:
-                raw.close()
+                transport.close()
                 raise
         key = base64.b64encode(os.urandom(16)).decode()
         target = u.path + ("?" + u.query if u.query else "")

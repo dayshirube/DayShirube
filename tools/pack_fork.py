@@ -72,10 +72,10 @@ def parent_dir(pack_dir: Path, b: dict, *, ws: Path | None = None, staged: Path 
         root = packs.APP / "packs"
     elif b["source"] == "catalog" or feature_values:
         root = packs.local_root(ws) if ws is not None else root
-        if staged is not None and staged.name != "_uninstalled" and (staged / b["id"]).is_dir():
+        if staged is not None and staged.name != "_uninstalled" and packs.pack_path(staged, b["id"]).is_dir():
             root = staged
-    d = root / b["id"]
-    if not (d / "pack.yaml").is_file():
+    d = packs.pack_path(root, b["id"])
+    if not child(d, "pack.yaml").is_file():
         raise ValueError(f"元のパック {b['id']} が見つかりません")
     parent = _manifest(d)
     if b["source"] == "catalog" and (d.is_symlink() or parent.get("source_catalog") != b["catalog"]):
@@ -153,7 +153,7 @@ def theme_raw(pack_dir: Path, *, ws: Path | None = None, staged: Path | None = N
 
 def value_dependents(ws: Path, pack_id: str) -> list[dict]:
     """入っている派生で、この元をたどるもの。"""
-    base = packs.local_root(ws) / pack_id
+    base = packs.pack_path(packs.local_root(ws), pack_id)
     out = []
     for item in packs.list_packs(ws, check_updates=False):
         if item["kind"] == "skin" and item.get("based_on", {}).get("mode") == "values" and not item["error"]:
@@ -185,6 +185,8 @@ def parent_info(pack_dir: Path, *, ws: Path | None = None, check_updates: bool =
 
 # ================= 作る・切り離す =================
 def _write(f: Path, body: str) -> None:
+    if linked(f.parent) or linked(f):
+        raise ValueError("保存先にシンボリックリンクは使えません")
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=f.parent, delete=False) as t:
         t.write(body)
     Path(t.name).replace(f)

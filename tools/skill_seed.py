@@ -16,6 +16,7 @@ from pathlib import Path
 
 import skill_grow as grow
 import skill_import
+from contained_paths import child, linked
 
 MIN_REQUESTS = 3     # 同じ種類の作業がこの回数以上なら案にする（AI が判断する。ここは送る前の足切り）
 DAYS = 30            # 見る範囲
@@ -50,11 +51,11 @@ def enabled(profile: dict) -> bool:
 
 
 def _dir(ws: Path) -> Path:
-    return ws / ".bridge" / "skill_seeds"
+    return child(ws, ".bridge/skill_seeds")
 
 
 def _state_file(ws: Path) -> Path:
-    return ws / ".bridge" / "skill_seed_state.json"
+    return child(ws, ".bridge/skill_seed_state.json")
 
 
 def _state(ws: Path) -> dict:
@@ -173,7 +174,8 @@ def overview(ws: Path) -> list[dict]:
     out = []
     for f in sorted(_dir(ws).glob("*.json")) if _dir(ws).is_dir() else []:
         try:
-            out.append(json.loads(f.read_text(encoding="utf-8")))
+            if not linked(f) and f.is_file():
+                out.append(json.loads(f.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             continue
     return sorted(out, key=lambda s: s.get("at", ""), reverse=True)
@@ -182,16 +184,16 @@ def overview(ws: Path) -> list[dict]:
 def _load(ws: Path, seed_id: str) -> tuple[Path, dict]:
     if not re.fullmatch(r"[0-9a-f]{32}", seed_id or ""):
         raise ValueError("スキルの案の ID が不正です")
-    f = _dir(ws) / f"{seed_id}.json"
+    f = child(_dir(ws), f"{seed_id}.json")
     s = grow._read_proposal(f)
-    if not s:
+    if not isinstance(s, dict) or s.get("id") != seed_id:
         raise ValueError("表示したスキルの案が見つかりません。開き直してください")
     return f, s
 
 
 def _place(ws: Path, name: str, scope: str, text: str) -> Path:
     scope, root = skill_import._scope_dir(ws, scope)
-    target_dir = root / grow._name(name)
+    target_dir = child(root, grow._name(name))
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f"同じ名前のスキル {name} がすでにあります")
     grow._write(target_dir / "SKILL.md", text)
