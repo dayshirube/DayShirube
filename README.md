@@ -31,6 +31,8 @@ The **Today** screen shows what you planned, what to work on now, and which dead
 
 DayShirube keeps the app (this repository) separate from your data (a *workspace* folder), so updating the app never touches your data.
 
+[Paid plans](https://dayshirube.com/ja/pricing) are available to residents of Japan aged 18 or older. Cloud connects your phone to your PC. To use DayShirube AI, choose AI + Cloud or AI Plus + Cloud. To switch plans, open the plan page from **Settings → Account** and schedule the change for your next renewal.
+
 | Way to use it | Cost | AI | Account |
 |---|---|---|---|
 | Local only | Free | None, or your own Claude Code / Codex / Antigravity subscription | Not needed |
