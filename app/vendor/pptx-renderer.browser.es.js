@@ -49019,7 +49019,7 @@ function at(t) {
   } else if (!g$[n] && !pu(t) && !Eu(t)) {
     e = {};
     for (var o in t)
-      t.hasOwnProperty(o) && o !== C0 && (e[o] = at(t[o]));
+      Object.hasOwn(t, o) && o !== "__proto__" && o !== "constructor" && o !== "prototype" && (e[o] = at(t[o]));
   }
   return e;
 }
@@ -49027,8 +49027,8 @@ function yt(t, e, n) {
   if (!Be(e) || !Be(t))
     return n ? at(e) : t;
   for (var r in e)
-    if (e.hasOwnProperty(r) && r !== C0) {
-      var i = t[r], a = e[r];
+    if (Object.hasOwn(e, r) && r !== "__proto__" && r !== "constructor" && r !== "prototype") {
+      var i = Object.hasOwn(t, r) ? t[r] : void 0, a = e[r];
       Be(a) && Be(i) && !be(a) && !be(i) && !Eu(a) && !Eu(i) && !tk(a) && !tk(i) && !pu(a) && !pu(i) ? yt(i, a, n) : (n || !(r in t)) && (t[r] = at(e[r]));
     }
   return t;
@@ -57058,7 +57058,8 @@ function ua(t, e, n) {
   var r = n && n.ignoreSize;
   !be(r) && (r = [r, r]);
   var i = o(sc[0], 0), a = o(sc[1], 1);
-  s(sc[0], t, i), s(sc[1], t, a);
+  t.width = i.width, t.left = i.left, t.right = i.right;
+  t.height = a.height, t.top = a.top, t.bottom = a.bottom;
   function o(u, d) {
     var c = {}, h = 0, f = {}, m = 0, p = 2;
     if (rf(u, function(y) {
@@ -57082,11 +57083,6 @@ function ua(t, e, n) {
   }
   function l(u, d) {
     return u[d] != null && u[d] !== "auto";
-  }
-  function s(u, d, c) {
-    rf(u, function(h) {
-      d[h] = c[h];
-    });
   }
 }
 function cd(t) {

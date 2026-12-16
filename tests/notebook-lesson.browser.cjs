@@ -211,7 +211,7 @@ async function run() {
     // 「視差効果を減らす」でも図の大きさを正しく測る（全体の transition-duration: .01ms で、測る途中の値を拾って極端に大きくなっていた）
     await page.emulateMedia({ reducedMotion: "reduce" });
     const reducedWidth = await page.evaluate(async () => {
-      const d = document.createElement("div"); d.className = "mermaid"; d.dataset.src = document.querySelector(".nbl-md .mermaid").dataset.src; document.body.appendChild(d);
+      const d = document.createElement("div"); d.className = "mermaid"; mmSources.set(d, mmSource(document.querySelector(".nbl-md .mermaid"))); document.body.appendChild(d);
       try { await mermaidDraw(window.mermaid, [d]); return +d.querySelector("svg").getAttribute("viewBox").split(" ")[2]; } finally { d.remove(); }
     });
     assert.ok(reducedWidth > 0 && reducedWidth < 600, `動きを減らす設定でも図が等倍で描ける（幅 ${reducedWidth}）`);

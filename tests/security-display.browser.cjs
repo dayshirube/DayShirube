@@ -52,6 +52,14 @@ const path = require("node:path");
     const diagram = page.locator('.nbl[data-nbl="sample.md"] .mermaid svg').first();
     assert.match(await diagram.textContent(), /Example/);
     assert.match(await diagram.textContent(), /Finish/);
+    const rendered = await diagram.evaluate(async svg => {
+      const node = svg.closest(".mermaid");
+      const copy = await docExportBody(node.parentElement);
+      const fragment = mmSafeSvg('<svg xmlns="http://www.w3.org/2000/svg"><text>Label</text><script></script></svg>');
+      return [node.hasAttribute("data-src"), mmSource(node), copy.querySelector("svg")?.textContent.includes("Finish"),
+        fragment.querySelector("text").textContent, fragment.querySelectorAll("script").length];
+    });
+    assert.deepEqual(rendered, [false, 'graph TD\n A["Example"] --> B["Finish"]', true, "Label", 0]);
     const checks = await page.evaluate(async () => {
       const prior = D.packs;
       const allowed = network => {

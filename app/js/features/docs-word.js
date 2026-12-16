@@ -102,8 +102,8 @@ async function wordBlocks(D, parent, ctx = {}) {
     if (tag === "BLOCKQUOTE") { out.push(...(await wordBlocks(D, el, { ...ctx, quote: true }))); continue; }
     if (tag === "HR") { out.push(new D.Paragraph({ border: { bottom: { style: D.BorderStyle.SINGLE, size: 6, color: "CCCCCC", space: 1 } }, children: [] })); continue; }
     if (el.classList.contains("mermaid")) {
-      try { const p = await svgToPng(await mermaidExportSvg(el.dataset.src)); out.push(...(await wordImage(D, p.blob, p.w, p.h))); }
-      catch { out.push(new D.Paragraph({ children: [new D.TextRun({ text: el.dataset.src || "", font: WORD_MONO, size: 18 })] })); }
+      try { const p = await svgToPng(await mermaidExportSvg(mmSource(el))); out.push(...(await wordImage(D, p.blob, p.w, p.h))); }
+      catch { out.push(new D.Paragraph({ children: [new D.TextRun({ text: mmSource(el) || "", font: WORD_MONO, size: 18 })] })); }
       continue;
     }
     if (el.classList.contains("cmap-box")) {   // 地図は画面に出ている形を画像に（chat-map.js）

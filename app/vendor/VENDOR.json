@@ -67,7 +67,7 @@
   ],
   "sha256": {
    "monaco/LICENSE": "33e4ff1a06ef62ba21788ea162564ee8165269a24a9ce6ef301837447eab0ac6",
-   "monaco/vs/": "4e3fb8570966a0419025f774cb1c07a5072528fb0b5652976c11694e5a05c214"
+   "monaco/vs/": "de92a6d7fc62e30090b57b0f902ccc02f903081d9aa7af2e8db0e72363a57ae3"
   }
  },
  "drawio": {
@@ -92,7 +92,7 @@
    "pptx-renderer.ECMA-text-copyright-notice.LICENSE.txt": "package/licenses/ECMA-text-copyright-notice.txt"
   },
   "sha256": {
-   "pptx-renderer.browser.es.js": "eed96db79a8300ef66a57e8a5f4f2c06a5cb78ac30b7eecd5df921c05ac5069b",
+   "pptx-renderer.browser.es.js": "27c613f3d2265ac6b774523cc9c708572a766e2eb3027c8b103e7b298d965e7e",
    "pptx-renderer.LICENSE.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
    "pptx-renderer.NOTICES.md": "4e49f2e111bff02e594594abbca7924076649d9cc8826d80e42fd7ed2f4fa11c",
    "pptx-renderer.mtx-decompressor-MPL-2.0.LICENSE.txt": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
