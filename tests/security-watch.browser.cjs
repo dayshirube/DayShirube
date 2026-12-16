@@ -26,7 +26,7 @@ async function test() {
       await new Promise(r => setTimeout(r, 100));
     }
     browser = await launch();
-    const context = await browser.newContext({ viewport: { width: 1400, height: 980 }, locale: "ja-JP" });
+    const context = await browser.newContext({ viewport: { width: 1400, height: 980 }, locale: "ja-JP", reducedMotion: "reduce" });
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     const errors = [], queries = [], external = [];
@@ -45,7 +45,22 @@ async function test() {
     });
     await page.route("https://raw.githubusercontent.com/cisagov/**", r => r.fulfill({ headers: cors, json: { dateReleased: "2026-12-01", count: 1, vulnerabilities: [{ cveID: cve }] } }));
     await page.route("https://api.first.org/**", r => r.fulfill({ headers: cors, json: { status: "OK", data: [{ cve, epss: "0.12", date: "2026-12-01" }] } }));
-    await page.goto(origin + "/#/security-watch");
+    await page.goto(origin + "/#/packs?tab=installed");
+    const card = page.locator('.pk-row[data-pk-doc="security-watch"]');
+    await card.locator("[data-pk-doc-open]").click();
+    const talk = page.locator("#drawerBody .pk-talk-item");
+    await talk.first().waitFor();
+    assert.equal(await talk.count(), 2);
+    for (const theme of ["dark","light"]) {
+      await page.evaluate(t => document.documentElement.dataset.theme = t,theme);
+      await page.setViewportSize({width:theme === "dark" ? 390 : 1400,height:980});
+      await talk.last().scrollIntoViewIfNeeded();
+      assert.equal(await talk.locator("img").count(),2);
+      await talk.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      if (process.argv[5]) await page.screenshot({path:path.join(path.dirname(process.argv[5]),"pack-" + theme + ".png")});
+    }
+    await page.keyboard.press("Escape");
+    await card.getByRole("link",{name:"開く"}).click();
     const fr = page.frameLocator('iframe[data-pack-frame="security-watch"]');
     const click = act => fr.locator('[data-act="' + act + '"]').first().click();
     const fill = (id, text) => fr.locator("#" + id).fill(text);
@@ -57,9 +72,34 @@ async function test() {
       await fr.locator("#" + id + " .ds-pick-btn").click();
       await fr.locator("#" + id + ' [role="option"][data-v="' + value + '"]').click();
     };
+    const shot = async name => {
+      if (process.argv[5]) {
+        fs.mkdirSync(path.dirname(process.argv[5]), {recursive:true});
+        await fr.locator("main").screenshot({path:path.join(path.dirname(process.argv[5]), name + ".png")});
+      }
+    };
+    await fr.locator('[data-act="asset-new"]').waitFor();
+    await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
+    await shot("welcome");
+    const scenarios = await fr.locator("main").evaluate(() => {
+      const record = { revision:"r", status:"ok", count:0, at:"2026-12-12T14:00Z", next:"2099-12-19T14:00Z" };
+      const watches = Array.from({length:7}, () => ({assetId:"demo",enabled:true,revision:"r",result:{...record}}));
+      const render = () => SecurityDashboard.overview(SecurityDashboard.coverage({watches,runs:[]},"demo",true),[],12,true);
+      const ok = render();
+      watches[2].result.status = "partial"; const partial = render();
+      watches[2].revision = "changed"; const pending = render();
+      watches[2].result = {...record, revision:"changed", next:"2000-01-01T00:00Z"};
+      return [ok,partial,pending,render()];
+    });
+    assert.match(scenarios[0],/7 .* 7 部品で照会成功/);
+    assert.match(scenarios[0],/該当する告知 0件/);
+    assert.match(scenarios[1],/一部取得・失敗/);
+    assert.match(scenarios[2],/取得待ち/);
+    assert.match(scenarios[3],/予定時刻を超過/);
     await click("asset-new"); await fill("asset-name", "受注ポータル（架空例）"); await fill("owner", "開発チーム");
     await fr.locator("#exposure").selectOption("外部公開"); await fr.locator("#importance").selectOption("高"); await click("save-asset");
-    await tab("intake"); await fill("pkg-name", "example-ledger"); await fill("pkg-version", "1.0.0"); await click("lookup"); await notice("新規 1件");
+    await tab("home"); await fr.getByText("最初のチェックを始めましょう").waitFor();
+    await click("intake"); await fill("pkg-name", "example-ledger"); await fill("pkg-version", "1.0.0"); await click("lookup"); await notice("新規 1件");
     assert.deepEqual(queries[0], { package: { name: "example-ledger", ecosystem: "npm" }, version: "1.0.0" });
     assert.equal(queries[1].page_token, "next");
     await fr.locator(".received-row").filter({ hasText: "High" }).waitFor(); await click("review");
@@ -105,9 +145,13 @@ async function test() {
     if (process.argv[5]) {
       fs.mkdirSync(path.dirname(process.argv[5]), { recursive: true }); await fr.locator("main").screenshot({ path: process.argv[5] });
     }
+    await tab("home"); await shot("overview");
+    await fr.locator('[data-act="severity"][data-id="High"]').click();
+    assert.equal(await fr.locator(".record").count(), 1);
+    await pick("level-filter", "すべて");
     await click("report"); assert.match(await fr.locator("#report-text").inputValue(), /未点検 11/); await click("close");
     await click("review"); await fr.locator("#phase").selectOption("完了"); await fill("verification", "配備版2.0.0、照会記録を照合"); await click("save-review"); await notice("対応を保存");
-    await page.reload(); await fr.locator(".record").first().waitFor(); assert.equal(await fr.locator(".record").count(), 2);
+    await page.reload(); await tab("queue"); await fr.locator(".record").first().waitFor(); assert.equal(await fr.locator(".record").count(), 2);
     await tab("intake"); await upload({ ...deps, checked_at: new Date().toISOString() }); await notice("新規 0件");
     const reopened = stored().findings[0]; assert.equal(reopened.phase, "再確認待ち");
     assert.ok(reopened.history.some(h => h.phase === "完了" && h.verification.includes("配備版2.0.0")));
@@ -170,15 +214,60 @@ async function test() {
     execFileSync("python3", ["-c", worker, ws], { cwd: root, env: { ...env, PYTHONPATH: path.join(root, "tools") } });
     assert.ok(!stored().findings.some(f => f.ref === "DEMO-SCHEDULED"));
     await page.goto(origin + "/#/security-watch");
-    await fr.locator("#asset-pick").waitFor(); await pick("asset-pick", monitor.assetId);
+    await fr.locator("#asset-pick").waitFor(); await pick("asset-pick", monitor.assetId); await tab("queue");
     await fr.locator(".record").filter({ hasText: "定期取得した架空の告知" }).waitFor();
-    await tab("intake"); await fr.getByText(/毎週.*取得 1件.*次回/).waitFor();
+    await tab("home"); await fr.getByText(/1 .* 1 部品で照会成功/).first().waitFor();
+    await click("history"); await fr.getByText(/毎週.*取得 1件.*次回/).waitFor();
     await click("watch-sync"); await notice("新しい受信結果はありません");
     assert.equal(stored().findings.filter(f => f.ref === "DEMO-SCHEDULED").length, 1);
     await click("watch-toggle"); await fr.getByRole("button", { name: "再開", exact: true }).waitFor();
     assert.equal(stored().watches[0].enabled, false);
     await click("watch-toggle"); await fr.getByRole("button", { name: "停止", exact: true }).waitFor();
     await click("watch-toggle"); await notice("定期取得の設定を更新");
+    await fr.getByRole("button", { name: "再開", exact: true }).waitFor();
+    const beforeImport = external.length;
+    const inventory = async (name, data) => fr.locator("#inventory-file").setInputFiles(code(name,data));
+    await inventory("requirements.txt", "demo==1.2.3\ndemo==1.2.3\nother>=2\n# excluded");
+    await fr.locator("#candidates button").first().waitFor().catch(async error => {
+      console.error(await fr.locator("#notice").textContent(), errors); throw error;
+    });
+    assert.equal(await fr.locator("#candidates button").count(),1);
+    assert.ok(await fr.locator('[data-act="register"]').isDisabled());
+    await click("close");
+    await inventory("package-lock.json", JSON.stringify({lockfileVersion:3,packages:{
+      "":{name:"private-sentinel"}, "node_modules/example":{version:"2.0.0"},
+      "node_modules/internal":{version:"1.0.0",resolved:"https://example.org/internal"},
+      "node_modules/other":{version:"1.0.0"}
+    }}));
+    await fr.locator("#candidates button").first().waitFor().catch(async error => {
+      console.error(await fr.locator("#notice").textContent(), errors); throw error;
+    });
+    assert.equal(await fr.locator("#candidates button").count(),2);
+    assert.equal(external.length, beforeImport);
+    await fr.locator("#candidates button").first().click();
+    await click("register"); await notice("1部品を登録");
+    assert.equal(stored().watches.length,2);
+    assert.equal(stored().watches[1].name,"example");
+    await tab("projects"); await fr.locator('[data-act="project"]').first().click();
+    await fr.locator(".lead").waitFor();
+    await click("review");
+    await click("ai-task"); await consent.waitFor();
+    assert.match(await consent.innerText(), /タスクの案/);
+    assert.ok(!(await consent.innerText()).includes("受注ポータル"));
+    await consent.locator("button[value=ok]").click(); await click("close");
+    await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
+    await page.evaluate(() => document.documentElement.dataset.theme = "dark");
+    await fr.locator("main").evaluate(() => DSUI.theme());
+    await shot("dark");
+    await page.setViewportSize({ width: 390, height: 840 });
+    await page.locator('iframe[data-pack-frame="security-watch"]').evaluate(el => el.style.height = "1650px");
+    await shot("mobile");
+    for (const view of ["home","projects","queue","controls","intake"]) {
+      await tab(view);
+      const overflow = await fr.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth + 1 ? [] :
+        [...el.querySelectorAll("*")].filter(x => x.getBoundingClientRect().right > el.clientWidth + 1).map(x => x.id || x.className || x.tagName).slice(0,8));
+      assert.deepEqual(overflow,[],view + " overflow " + overflow.join(","));
+    }
     await page.setViewportSize({ width: 470, height: 840 }); await fr.locator("main").waitFor();
     assert.ok(await fr.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth + 1), "狭い画面で横にはみ出さない");
     if (process.env.SECURITY_WATCH_LIVE === "1") {
