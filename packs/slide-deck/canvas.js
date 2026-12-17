@@ -237,56 +237,90 @@ window.slideCanvas = (() => {
 
   // options: { save(slide), remove(), kinds: { kind: label }, seconds(text), focus: "notes" | "prev" | "next", note,
   //   page: { label, prev, next }, go(step, { focus, note }), closed() }
-  function open(deck, original, brand, url, { save, remove, kinds, seconds, focus, note, page, go, closed }) {
-    const dlg = document.createElement("dialog");
-    dlg.className = "sc-dialog";
+  // What the editor owns of a page. Comments and the rest of the record stay with the screen.
+  const FIELDS = ["kind", "title", "message", "takeaway", "source", "body", "canvas", "notes"];
+  const ICONS = {
+    text: "M5 7V5h14v2M12 5v14M9 19h6", rect: "M4 6h16v12H4z", ellipse: "M21 12a9 7 0 1 1-18 0 9 7 0 1 1 18 0",
+    rightArrow: "M4 12h15m-6-6 6 6-6 6", paste: "M9 4h6v3H9zM15 5h3v15H6V5h3",
+    multi: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z", guides: "M3 4v16M21 4v16M8 9h8v6H8z",
+    undo: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", redo: "m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
+    ask: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z",
+    bold: "M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z", write: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+    crop: "M6 2v16h16M2 6h16v16", align: "M4 3v18M8 7h12M8 12h7M8 17h10",
+    group: "M3 3h4v4H3zM17 3h4v4h-4zM3 17h4v4H3zM17 17h4v4h-4zM7 5h10M7 19h10M5 7v10M19 7v10", ungroup: "M3 3h9v9H3zM15 12h6v9h-9v-6",
+    copy: "M9 9h11v11H9zM5 15H4V4h11v1", duplicate: "M9 9h11v11H9zM5 15H4V4h11v1M14.5 12v5M12 14.5h5",
+    reset: "M4 4v6h6M4.6 10A8 8 0 1 1 4 14", back: "M4 4h10v10H4zM18 10h2v10H10v-2", front: "M10 10h10v10H10zM14 6V4H4v10h2",
+    remove: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  };
+  const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+
+  // The editor is a part of the screen, not a dialog: the page list and the chat stay usable beside it.
+  // noticed() is called when the selection changes. save(fields, base) stores the fields and returns the stored page. go(target, state) opens another page.
+  function open(host, deck, original, brand, url, { save, remove, kinds, seconds, focus, note, page, go, closed, ask, noticed: told = () => {} }) {
+    const dlg = document.createElement("section");
+    dlg.className = "sc-editor";
     const btn = (act, label, style = "") => `<button type="button" class="ds-btn sm ${style}" data-sc="${act}">${esc(tr(label))}</button>`;
-    const turn = (act, label, icon) => `<button type="button" class="ds-btn sm ghost icon" data-sc="${act}" aria-label="${tr(label)}" title="${tr(label)} (${act === "prev" ? "PageUp" : "PageDown"}) · ${tr("変更は保存して移ります")}" ${page[act] ? "" : "disabled"}>${DSUI.icon[icon]}</button>`;
-    const title = tr("スライドを編集");
-    dlg.setAttribute("aria-label", title);
-    dlg.innerHTML = `<div class="sc-tools"><strong>${title}</strong>
-      <span class="sc-turn">${turn("prev", "前のスライド", "left")}<span>${esc(page.label)}</span>${turn("next", "次のスライド", "right")}</span><span class="ds-spacer"></span>
-      ${btn("undo","元に戻す")}${btn("redo","やり直す")}<span class="sc-sep"></span>${btn("close","キャンセル")}${btn("save","保存","primary")}</div>
-      <div class="sc-tools sc-format">
-        ${btn("text","＋ 文字")}${btn("rect","四角形")}${btn("ellipse","楕円")}${btn("rightArrow","矢印")}${btn("paste","貼り付け")}
-        <span class="sc-sep"></span>${btn("multi","複数選択")}${btn("guides","ガイド線")}
+    const tool = (act, label, icon = act) => `<button type="button" class="ds-btn sm ghost sc-tool" data-sc="${act}" aria-label="${esc(tr(label))}" title="${esc(tr(label))}">${svg(icon)}<span>${esc(tr(label))}</span></button>`;
+    const turn = (act, label, icon) => `<button type="button" class="ds-btn sm ghost icon" data-sc="${act}" aria-label="${tr(label)}" title="${tr(label)} (${act === "prev" ? "PageUp" : "PageDown"}) · ${tr("変更は保存して移ります")}">${DSUI.icon[icon]}</button>`;
+    dlg.setAttribute("aria-label", tr("スライドを編集"));
+    dlg.innerHTML = `<div class="sc-tools sc-top">
+        <span class="sc-turn">${turn("prev", "前のスライド", "left")}<span data-sc-page></span>${turn("next", "次のスライド", "right")}</span>
         <span class="sc-sep"></span>
-        <input type="color" aria-label="${tr("色")}">
-        <label><input class="ds-input" type="number" min="6" max="144" aria-label="${tr("文字サイズ")}"> pt</label>
-        ${btn("bold","太字")}${btn("write","文字を編集")}${btn("crop","トリミング")}${btn("align","整列 ▾")}
-        ${btn("group","グループ化")}${btn("ungroup","グループ解除")}${btn("copy","コピー")}${btn("duplicate","複製")}
-        ${btn("reset","配置を戻す")}${btn("layer","背面へ")}${btn("remove","削除")}
+        <span class="sc-set">${tool("text", "文字")}${tool("rect", "四角形")}${tool("ellipse", "楕円")}${tool("rightArrow", "矢印")}${tool("paste", "貼り付け")}</span>
+        <span class="sc-sep"></span>
+        <span class="sc-set">${tool("multi", "複数選択")}${tool("guides", "ガイド線")}</span>
+        <span class="ds-spacer"></span>
+        <span class="sc-set sc-end">${tool("undo", "元に戻す")}${tool("redo", "やり直す")}${btn("close", "キャンセル")}${btn("save", "完了", "primary")}</span></div>
+      <div class="sc-main">
+        <div class="sc-view">
+          <div class="sc-space"><div class="sc-board" tabindex="0"></div></div>
+          <div class="sc-tools sc-format" role="group" aria-label="${tr("選んだ要素")}">
+            ${tool("ask", "AI に頼む")}
+            <input type="color" aria-label="${tr("色")}" title="${tr("色")}">
+            <label title="${tr("文字サイズ")}"><input class="ds-input" type="number" min="6" max="144" aria-label="${tr("文字サイズ")}"> pt</label>
+            ${tool("bold", "太字")}${tool("write", "文字を編集")}${tool("crop", "トリミング")}${tool("align", "整列")}
+            ${tool("group", "グループ化")}${tool("ungroup", "グループ解除")}${tool("copy", "コピー")}${tool("duplicate", "複製")}
+            ${tool("reset", "配置を戻す")}${tool("layer", "背面へ", "back")}${tool("remove", "削除")}
+          </div>
+          <div class="sc-hint" role="status"></div>
+        </div>
+        <aside class="sc-panel" data-chat-dock aria-label="${tr("スライドの中身")}"></aside>
       </div>
       <div class="sc-align" hidden role="group" aria-label="${tr("整列")}">
         <div class="sc-scope">${btn("objects","選択した要素")}${btn("slide","スライド全体")}</div>
         <div class="sc-grid">${arrangements.slice(0, 6).map(arrangeButton).join("")}</div>
         <div class="sc-gaps">${arrangements.slice(6).map(arrangeButton).join("")}</div>
-      </div>
-      <div class="sc-main">
-        <div class="sc-space"><div class="sc-board" tabindex="0"></div></div>
-        <aside class="sc-panel" aria-label="${tr("スライドの中身")}"></aside>
-      </div>
-      <div class="sc-hint" role="status"></div>`;
+      </div>`;
     const $ = selector => dlg.querySelector(selector);
     const control = name => $(`[data-sc="${name}"]`);
     const board = $(".sc-board"), color = $("input[type=color]"), size = $("input[type=number]"), hint = $(".sc-hint");
-    const menu = $(".sc-align");
+    const menu = $(".sc-align"), view = $(".sc-view"), strip = $(".sc-format");
+    const rename = (name, label, icon) => {
+      const b = control(name);
+      b.title = b.ariaLabel = tr(label);
+      b.lastChild.textContent = tr(label);
+      if (icon) b.firstChild.outerHTML = svg(icon);
+    };
     const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
     for (const [cmd, key] of Object.entries({ group: "G", ungroup: "Shift+G", copy: "C", paste: "V", duplicate: "D" })) {
-      control(cmd).title = control(cmd).textContent + " (" + modifier + key + ")";
+      control(cmd).title = control(cmd).ariaLabel + " (" + modifier + key + ")";
     }
     control("guides").setAttribute("aria-pressed", String(guides));
     control("copy").title += " · " + tr("文字はテキスト、図形や画像を含む選択はPNGでコピーします。");
     control("paste").title += " · " + tr("外部アプリの文字や画像も貼り付けられます。");
+    control("undo").title = tr("元に戻す") + " (" + modifier + "Z)";
+    control("redo").title = tr("やり直す") + " (" + modifier + "Shift+Z)";
     control("guides").title = tr("端や中央に近づくと位置を合わせます。ドラッグ中にAltを押すと一時停止します。");
     let selected = [], multi = false, slide = false;
     const keys = () => selected.map(n => n.key);
     const drafts = new Map(), clip = window.slideClipboard;
-    const initial = structuredClone(original);
-    let s = structuredClone(initial), current, selection, typing, drag, panel, busy = false, moved = false, field = "";
+    const part = (x, fields = FIELDS) => JSON.stringify(fields.map(k => x[k]));
+    // initial: the page as it is stored. later: an update that arrived while the hands were busy.
+    let initial = structuredClone(original), later = null, alive = true;
+    let s = structuredClone(initial), current, selection, typing, drag, panel, busy = false, field = "";
     const past = [], future = [];
     const snapshot = () => ({ slide: structuredClone(s), keys: keys() });
-    const changed = () => JSON.stringify(s) !== JSON.stringify(initial);
+    const changed = () => part(s) !== part(initial);
     const remember = () => {
       delete dlg.dataset.discard;
       control("close").textContent = tr("キャンセル");
@@ -319,16 +353,28 @@ window.slideCanvas = (() => {
       menu.hidden = !show;
       control("align").setAttribute("aria-expanded", String(show));
       if (!show) return;
-      const anchor = control("align");
-      menu.style.left = clamp(anchor.offsetLeft - anchor.parentElement.scrollLeft, 5, dlg.clientWidth - menu.offsetWidth - 5) + "px";
-      menu.style.top = anchor.offsetTop + anchor.offsetHeight + 5 + "px";
+      const a = control("align").getBoundingClientRect(), box = dlg.getBoundingClientRect();
+      const below = a.bottom - box.top + 5, above = a.top - box.top - menu.offsetHeight - 5;
+      menu.style.left = clamp(a.left - box.left, 5, dlg.clientWidth - menu.offsetWidth - 5) + "px";
+      menu.style.top = (box.top + below + menu.offsetHeight > innerHeight && above > 0 ? above : below) + "px";
       menu.querySelector("[data-arrange]").focus();
     }
     function dismissMenu(e) {
       if (!menu.hidden && !e.target.closest(".sc-align,[data-sc=align]")) showMenu(false);
     }
-    dlg.addEventListener("pointerdown", dismissMenu, true);
-    dlg.addEventListener("focusin", dismissMenu);
+    // The tools of the selection sit just outside the slide, on the side nearer to it, so they never cover its contents.
+    function place() {
+      strip.classList.toggle("off", !selected.length || !!drag?.active || !!typing);
+      const v = view.getBoundingClientRect(), b = board.getBoundingClientRect(), h = strip.offsetHeight;
+      const r = selected.map(n => n.el.getBoundingClientRect());
+      if (!r.length || !v.width) return;
+      const top = Math.min(...r.map(x => x.top)), bottom = Math.max(...r.map(x => x.bottom));
+      const mid = (Math.min(...r.map(x => x.left)) + Math.max(...r.map(x => x.right))) / 2;
+      const room = hint.getBoundingClientRect().top - b.bottom;
+      const under = (top + bottom) / 2 > (b.top + b.bottom) / 2 && room >= h + 12;
+      strip.style.left = clamp(mid - v.left - strip.offsetWidth / 2, 8, Math.max(8, v.width - strip.offsetWidth - 8)) + "px";
+      strip.style.top = (under ? b.bottom - v.top + 8 : Math.max(4, b.top - v.top - h - 8)) + "px";
+    }
     function select(items) {
       const parts = units(Array.isArray(items) ? items : items ? [items] : []);
       const nodes = parts.flatMap(u => u.members);
@@ -355,12 +401,12 @@ window.slideCanvas = (() => {
       size.value = text ? Math.round(font.fontSize || node.o.fontSize || 16) : "";
       control("bold").setAttribute("aria-pressed", String(!!text && nodes.every(n => n.runs?.[0]?.options?.bold ?? n.o.bold)));
       control("layer").disabled = control("remove").disabled = !node || !nodes.every(n => n.extra);
-      control("layer").textContent = tr(node && nodes.every(n => n.extra?.behind) ? "前面へ" : "背面へ");
+      const behind = !!node && nodes.every(n => n.extra?.behind);
+      rename("layer", behind ? "前面へ" : "背面へ", behind ? "front" : "back");
       control("reset").disabled = nodes.some(n => n.extra) ||
         !nodes.some(n => Object.keys(s.canvas?.edits?.[n.key] || {}).some(k => k !== "group"));
       control("undo").disabled = !past.length;
       control("redo").disabled = !future.length;
-      control("save").disabled = !changed();
       control("multi").setAttribute("aria-pressed", String(multi));
       control("align").disabled = !node;
       scope(changedSet || parts.length < 2 ? parts.length === 1 : slide);
@@ -369,6 +415,8 @@ window.slideCanvas = (() => {
         node?.type === "picture" ? tr("ドラッグで写真を移動。ダブルクリックでトリミング。") :
         nodes.length > 1 ? nodes.length + tr("件選択中。ドラッグか矢印キーでまとめて移動。3件以上で等間隔に配置できます。") :
         multi ? tr("要素をクリックして選択に追加・解除。余白をドラッグして囲むこともできます。") : help;
+      place();
+      told();
     }
     function paint(ids = keys()) {
       current = surface(deck, s, brand, file => drafts.get(file) || url(file));
@@ -454,17 +502,19 @@ window.slideCanvas = (() => {
       box.style.fontWeight = o.bold ? "bold" : "normal";
       box.maxLength = 3000;
       typing = box;
+      place();
       const end = commit => {
         if (!typing) return;
         typing = null;
         box.remove();
+        place();
         if (commit && box.value.trim() && box.value !== obj[key]) change(() => {
           obj[key] = box.value;
           if (selection.extra) delete obj.runs;
           canvas();
         });
+        settle();
       };
-      box.oninput = () => { control("save").disabled = !changed() && (!box.value.trim() || box.value === obj[key]); };
       box.onblur = () => end(true);
       box.onkeydown = e => {
         if (e.isComposing) return;
@@ -512,20 +562,20 @@ window.slideCanvas = (() => {
             return;
           }
         }
-        if (dlg.open) await clip.insert(data, drafts, paste, current.C.ink);
+        if (alive) await clip.insert(data, drafts, paste, current.C.ink);
       } catch (error) {
         hint.textContent = error.name === "Error" ? error.message : tr("貼り付けられる文字や画像がありません。");
       } finally { busy = false; }
     }
     function onPaste(e) {
-      if (!dlg.open || !e.clipboardData || typing || !dlg.contains(document.activeElement) ||
+      if (!alive || !e.clipboardData || typing || !dlg.contains(document.activeElement) ||
           document.activeElement.closest("input,textarea,[contenteditable=true]")) return;
       e.preventDefault();
       e.stopPropagation();
       receive(clip.fromEvent(e.clipboardData));
     }
     function paste(items, step) {
-      if (!dlg.open) return;
+      if (!alive) return;
       const groupIds = new Map();
       const copies = structuredClone(items);
       const wrappers = copies.map(o => ({ o }));
@@ -597,6 +647,7 @@ window.slideCanvas = (() => {
         if (Math.hypot(dx, dy) < 3) return;
         drag.active = true;
         board.setPointerCapture(e.pointerId);
+        place();
       }
       if (!drag.node) {
         const x = (drag.x - r.left) * W / r.width, y = (drag.y - r.top) * H / r.height;
@@ -635,6 +686,8 @@ window.slideCanvas = (() => {
       else if (frame) frame.remove();
       else if (toggleOff) select(selected.filter(n => n.unit !== node.unit));
       else if (!extend || !node) select(node);
+      place();
+      settle();
     };
     board.onpointercancel = board.onlostpointercapture = e => {
       if (drag?.id === e.pointerId && (e.type === "pointercancel" || e.target === board)) cancelDrag();
@@ -646,7 +699,7 @@ window.slideCanvas = (() => {
       const node = selection, img = node.el.querySelector("img");
       try { await img.decode(); }
       catch { hint.textContent = tr("写真を読み込めませんでした。"); return; }
-      if (dlg.open && !busy && selection === node && !document.querySelector(".sc-crop-dialog")) {
+      if (alive && !busy && selection === node && !document.querySelector(".sc-crop-dialog")) {
         slideCrop.open(img, node.o, attrs => change(() => Object.assign(patch(node), attrs)), board);
       }
     }
@@ -668,7 +721,7 @@ window.slideCanvas = (() => {
     }
     function close() {
       if (busy) return;
-      if (!changed() || dlg.dataset.discard) return dlg.close();
+      if (!changed() || dlg.dataset.discard) return end();
       dlg.dataset.discard = "1";
       control("close").textContent = tr("変更を破棄");
       hint.textContent = tr("変更を破棄するにはもう一度押してください。");
@@ -676,30 +729,89 @@ window.slideCanvas = (() => {
     function escape() {
       if (drag) cancelDrag();
       else if (!menu.hidden) { showMenu(false); control("align").focus(); }
-      else if (multi || selected.length > 1) { multi = false; select([]); board.focus(); }
+      else if (multi || selected.length) { multi = false; select([]); board.focus(); }
       else close();
     }
-    // Save, then close. Moving to another page saves only when something changed.
-    async function finish(step = 0, keyboard = false) {
-      if (busy) return;
-      const result = tidied(), edited = JSON.stringify(result) !== JSON.stringify(initial);
-      if ((edited || !step) && ![s.message, s.title].some(x => String(x || "").trim())) { hint.textContent = tr("見出しか小見出しを書いてください"); return; }
+    // Store the changes and go on editing. Returns whether there was something to store.
+    async function commit() {
+      while (busy && alive) await new Promise(next => setTimeout(next, 40));
+      if (!alive) return false;
+      const result = tidied();
+      if (part(result) === part(initial)) return false;
+      if (![s.message, s.title].some(x => String(x || "").trim())) throw new Error(tr("見出しか小見出しを書いてください"));
+      const before = part(s), base = initial;
       busy = true;
-      dlg.inert = true;
       try {
-        if (edited || !step) await save(await clip.savePictures(result, drafts));
-        moved = !!step && dlg.open;
-        dlg.close();
-      } catch (error) { hint.textContent = error.message; }
-      finally { busy = false; dlg.inert = false; }
-      // Keep writing in the same field, so a script can be filled in page after page.
-      if (moved) go(step, { focus: keyboard ? (step < 0 ? "prev" : "next") : field, note: edited ? tr("前に開いていたページの変更を保存しました。") : "" });
+        const stored = await save(await clip.savePictures(result, drafts), base);
+        if (!alive) return true;
+        initial = structuredClone(stored);
+        delete dlg.dataset.discard;
+        control("close").textContent = tr("キャンセル");
+        // Typing may have gone on while the page was being stored: then only what the AI changed is taken over.
+        if (part(s) === before) adopt(initial);
+        else for (const k of FIELDS) if (part(initial, [k]) !== part(result, [k]) && part(s, [k]) === part(result, [k])) take(s, initial, k);
+        if (!drag && !typing) paint();
+      } finally {
+        busy = false;
+        settle();
+      }
+      return true;
     }
+    const take = (to, from, k) => { if (Object.hasOwn(from, k)) to[k] = structuredClone(from[k]); else delete to[k]; };
+    const adopt = from => { for (const k of FIELDS) take(s, from, k); };
+    // The stored page changed elsewhere, usually because the AI was asked to. Undo brings back what was here.
+    function sync(latest) {
+      if (!alive || part(latest) === part(initial)) return;
+      if (busy || drag || typing) { later = latest; return; }
+      const base = initial, next = structuredClone(s), whole = latest.kind !== base.kind;
+      for (const k of FIELDS) if (part(latest, [k]) !== part(base, [k]) || (whole && ["body", "canvas"].includes(k))) take(next, latest, k);
+      const clash = FIELDS.some(k => part(latest, [k]) !== part(base, [k]) && part(s, [k]) !== part(base, [k]) && part(s, [k]) !== part(latest, [k]));
+      const old = s, seen = part(next) !== part(s);
+      if (seen) remember();
+      s = next;
+      initial = structuredClone(latest);
+      try { paint(); }
+      catch (error) { s = old; throw error; }
+      if (seen) hint.textContent = clash ? tr("同じ所が外でも直されたため、新しいほうを表示しています。「元に戻す」で自分の変更に戻せます。")
+        : tr("AI の直しを反映しました。「元に戻す」で前の内容に戻せます。");
+    }
+    function settle() {
+      if (!later || busy || drag || typing) return;
+      const latest = later;
+      later = null;
+      sync(latest);
+    }
+    // Store, then close or open another page ("prev", "next" or the id of a page).
+    async function finish(target = null, keyboard = false) {
+      if (busy) return;
+      let edited = false;
+      dlg.inert = true;
+      try { edited = await commit(); }
+      catch (error) { hint.textContent = error.message; return; }
+      finally { dlg.inert = false; }
+      if (!alive) return;
+      if (!target) return end();
+      release();
+      // Keep writing in the same field, so a script can be filled in page after page.
+      go(target, { focus: keyboard === "list" ? "list" : keyboard ? target : field, note: edited ? tr("前に開いていたページの変更を保存しました。") : "" });
+    }
+    function release() {
+      if (!alive) return;
+      alive = false;
+      document.querySelector(".sc-crop-dialog")?.close();
+      document.removeEventListener("paste", onPaste, true);
+      document.removeEventListener("pointerdown", dismissMenu, true);
+      document.removeEventListener("focusin", dismissMenu);
+      window.removeEventListener("beforeunload", unload);
+      sizes.disconnect();
+      dlg.remove();
+    }
+    function end() { if (alive) { release(); closed(); } }
+    const unload = e => { if (changed()) e.preventDefault(); };
     dlg.addEventListener("focusin", e => {
       if (e.target.closest(".sc-panel")) field = (e.target.dataset.path || "").replace(/^body\..*/, "");   // contents differ from page to page
       else if (e.target === board) field = "";
     });
-    dlg.oncancel = e => { e.preventDefault(); escape(); };
     dlg.onclick = async e => {
       const action = e.target.closest("[data-sc]")?.dataset.sc;
       if (busy || drag) return;
@@ -739,8 +851,9 @@ window.slideCanvas = (() => {
       if (action === "duplicate") return paste(selectedNodes().map(window.slideObjects.copy), 1);
       if (action === "multi") { multi = !multi; select(selected); board.focus(); return; }
       if (action === "close") return close();
+      if (action === "ask") return ask();
       if (action === "save") return finish();
-      if (action === "prev" || action === "next") return finish(action === "prev" ? -1 : 1, e.detail === 0);
+      if (action === "prev" || action === "next") return finish(action, e.detail === 0);
       if (action === "undo") return history(past, future);
       if (action === "redo") return history(future, past);
       if (action === "bold") return format({ bold: control("bold").getAttribute("aria-pressed") !== "true" });
@@ -760,6 +873,8 @@ window.slideCanvas = (() => {
       add(action);
     };
     dlg.onkeydown = e => {
+      // The app has one-key shortcuts, and the page list moves with the arrows. Neither is meant here.
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) e.stopPropagation();
       if (busy || e.isComposing) return;
       if (e.key === "Escape" && e.target.closest(".sc-panel")) { e.preventDefault(); board.focus(); return; }
       if (e.target.closest("input,textarea,select")) return;
@@ -767,8 +882,8 @@ window.slideCanvas = (() => {
       if (drag) { e.preventDefault(); return; }
       if (e.key === "PageUp" || e.key === "PageDown") {
         e.preventDefault();
-        const step = e.key === "PageUp" ? -1 : 1;
-        if (!e.repeat && page[step < 0 ? "prev" : "next"]) finish(step);
+        const step = e.key === "PageUp" ? "prev" : "next";
+        if (!e.repeat && page[step]) finish(step);
         return;
       }
       if ((e.metaKey || e.ctrlKey) && !e.altKey) {
@@ -784,7 +899,7 @@ window.slideCanvas = (() => {
         e.preventDefault(); showMenu(false); select([...current.nodes.values()]); board.focus(); return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault(); control(e.shiftKey ? "redo" : "undo").click();
+        e.preventDefault(); e.stopPropagation(); control(e.shiftKey ? "redo" : "undo").click();
       }
       if (e.target !== board) return;
       if (e.key === "Tab" && current.nodes.size) {
@@ -803,32 +918,44 @@ window.slideCanvas = (() => {
         apply(translate(selected, ...delta));
       }
     };
-    paint();
     async function erase() {
       if (busy) return;
       busy = true;
       dlg.inert = true;
-      try { await remove(); dlg.close(); }
+      try { await remove(); end(); }
       catch (error) { hint.textContent = error.message; }
       finally { busy = false; dlg.inert = false; }
     }
+    function setPage(next) {
+      page = next;
+      $("[data-sc-page]").textContent = page.label;
+      for (const act of ["prev", "next"]) control(act).disabled = !page[act];
+    }
+    // What is selected, in words the AI can look up in the record.
+    const about = () => selected.map(n => {
+      const hit = n.type === "text" && textField(s, n, 0);
+      const text = (n.runs || []).map(x => x.text).join("").replace(/\s+/g, " ").trim();
+      return { text: text.length > 40 ? text.slice(0, 39) + "…" : text,
+        path: n.extra ? "canvas.added." + s.canvas.added.indexOf(n.extra) : [hit && panel.path(...hit), "canvas.edits." + n.key].filter(Boolean).join(" / ") };
+    });
+    setPage(page);
+    paint();
     panel = slidePanel.mount($(".sc-panel"), { draft: () => s, edit, resize, select: selectField, seconds, remove: erase,
       kinds: () => kindsFor(deck, s, brand, kinds) });
-    document.body.append(dlg);
-    const leave = () => { document.querySelector(".sc-crop-dialog")?.close(); dlg.close(); };
-    window.addEventListener("hashchange", leave);
+    host.append(dlg);
     document.addEventListener("paste", onPaste, true);
-    dlg.onclose = () => {
-      document.removeEventListener("paste", onPaste, true);
-      window.removeEventListener("hashchange", leave);
-      dlg.remove();
-      if (!moved) closed();
-    };
-    dlg.showModal();
+    document.addEventListener("pointerdown", dismissMenu, true);
+    document.addEventListener("focusin", dismissMenu);
+    window.addEventListener("beforeunload", unload);
+    const sizes = new ResizeObserver(place);
+    sizes.observe(view);
+    sizes.observe(board);
+    place();
     const button = ["prev", "next"].includes(focus) && control(focus);
     if (button && !button.disabled) button.focus();
-    else if (!focus || !panel.focus(focus)) board.focus();
+    else if (focus !== "list" && (!focus || !panel.focus(focus))) board.focus({ preventScroll: true });
     if (note) hint.textContent = note;
+    return { id: original.id, deck: deck.id, commit, sync, setPage, about, turn: id => finish(id, "list"), release };
   }
 
   return { open, preview: (...args) => surface(...args).stage.outerHTML };

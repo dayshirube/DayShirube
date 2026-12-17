@@ -30,6 +30,7 @@
   // One element for the whole session: the core repaints #view at any time, and this keeps typed text and the open slide.
   const app = document.createElement("div");
   app.className = "sld-app";
+  app.dataset.liveView = "";   // the core repaints around it (router.js, screen-chat.js)
   const $in = (selector) => app.querySelector(selector);
 
   const deck = () => S.rec?.deck;
@@ -253,6 +254,13 @@
   }
 
   function render() {
+    if (S.editor) {
+      const page = !S.error && S.key === S.editor.deck && S.lang === document.documentElement.lang && slides().find(x => x.id === S.editor.id);
+      if (page && keepEditing(page)) return;
+      S.editor.release();
+      S.editor = null;
+    }
+    app.classList.remove("editing");
     S.lang = document.documentElement.lang;
     if (S.error) {
       app.innerHTML = DSUI.empty({ title: tr("スライドを読み込めませんでした"), body: S.error, icon: false, button: { label: tr("もう一度読む"), data: { act: "reload" } } });
@@ -309,20 +317,47 @@
     }
     const qa = deck().qa || [];
     el.innerHTML = `<div class="sld-work">
-        <nav class="sld-rail" aria-label="${tr("ページ")}"><div class="sld-pages">${ss.map(pageItem).join("")}</div></nav>
+        <nav class="sld-rail" aria-label="${tr("ページ")}"><div class="sld-pages"></div></nav>
         <div class="sld-mid"><div class="sld-stage"></div>
           ${qa.length ? `<details class="ds-card sld-qas" ${S.qa ? "open" : ""}><summary>${tr("想定問答")} <small>${qa.length}</small></summary>${qa.map((x) => `<div class="sld-qa"><b>Q. ${esc(x.q)}</b><p>A. ${esc(x.a)}</p></div>`).join("")}</details>` : ""}</div>
         <div class="sld-side"></div>
       </div>`;
     const list = $in(".sld-pages");
+    S.drawn = "";
+    renderList();
     if (scroll) list.scrollTo(scroll.left, scroll.top);
     slideReorder(list, {
       items: ".sld-page",
       // Backup pages stay behind the main ones.
-      range: i => { const same = ss.flatMap((s, k) => samePart(s, ss[i]) ? [k] : []); return [same[0], same.at(-1)]; },
-      drop: (from, to) => place(ss[from].id, ss[to].id, to > from),
+      range: i => { const ss = slides(), same = ss.flatMap((s, k) => samePart(s, ss[i]) ? [k] : []); return [same[0], same.at(-1)]; },
+      drop: (from, to) => { const ss = slides(); return place(ss[from].id, ss[to].id, to > from); },
     });
     renderPage();
+  }
+  function renderList() {
+    const list = $in(".sld-pages"), html = slides().map(pageItem).join("");
+    if (html === S.drawn) return;
+    S.drawn = html;
+    list.innerHTML = html;
+    list.classList.remove("sorting");
+  }
+  function markPage(id) {
+    for (const el of app.querySelectorAll(".sld-page")) {
+      const on = el.dataset.page === id;
+      el.classList.toggle("on", on);
+      el.firstElementChild.toggleAttribute("aria-current", on);
+      if (on) reveal(el);
+    }
+  }
+  // The editor keeps its draft while the list and the stored page change around it. False: it cannot show the page.
+  function keepEditing(page) {
+    try { S.editor.sync(page); }
+    catch { DSUI.toast(tr("更新されたページをここでは編集できないため、編集を閉じました。"), { kind: "warn" }); return false; }
+    renderList();
+    S.open = page.id;
+    markPage(page.id);
+    S.editor.setPage(pageInfo(page.id));
+    return true;
   }
 
   const pencil = glyph("M4 20h4L19 9l-4-4L4 16zM13 7l4 4");
@@ -349,12 +384,8 @@
     const s = ss[i];
     S.open = s.id;
     S.at = i;
-    for (const el of app.querySelectorAll(".sld-page")) {
-      const on = el.dataset.page === s.id;
-      el.classList.toggle("on", on);
-      el.firstElementChild.toggleAttribute("aria-current", on);
-      if (on) reveal(el);
-    }
+    markPage(s.id);
+    if (typeof screenChat !== "undefined") screenChat.look();
     const partner = ss.findIndex(x => s.appendixFor ? x.id === s.appendixFor : x.appendixFor === s.id);
     const jump = partner < 0 ? "" : `<button type="button" class="ds-btn sm ghost" data-act="open" data-id="${esc(ss[partner].id)}">${tr(s.appendixFor ? "本編" : "補足")} ${folio(ss, partner)}</button>`;
     $in(".sld-stage").innerHTML = `<div class="ds-bar sld-nav">
@@ -384,6 +415,7 @@
     if (a.left < b.left || a.right > b.right) box.scrollLeft += a.left < b.left ? a.left - b.left - 8 : a.right - b.right + 8;
   }
   function openPage(id, focus = true) {
+    if (S.editor) return id === S.editor.id ? undefined : S.editor.turn(id);
     S.open = id;
     renderPage();
     if (focus) $in(".sld-page.on .sld-tile").focus({ preventScroll: true });
@@ -459,37 +491,80 @@
 
   // One editor for a slide: the canvas with its contents beside it. A slide that has no drawable contents yet
   // (an outline from the AI) opens as a plain form instead.
+  const DRAWN = ["kind", "title", "message", "takeaway", "source", "body", "canvas"], FIELDS = [...DRAWN, "notes"];
+  const part = (x, keys) => JSON.stringify(keys.map(k => x[k]));
+  const pageInfo = id => {
+    const ss = slides(), i = ss.findIndex(x => x.id === id);
+    return { label: `${folio(ss, i)} / ${ss.filter(x => samePart(x, ss[i])).length}`, prev: i > 0, next: i < ss.length - 1 };
+  };
   function editSlide(id, focus, note) {
-    const d = deck(), at = d.slides.findIndex(x => x.id === id), slide = d.slides[at];
+    const d = deck(), slide = d.slides.find(x => x.id === id);
     if (!slide) return;
-    if (S.open !== id) { S.open = id; renderPage(); }   // the screen behind follows, so closing shows this page
-    const drawn = ["kind", "title", "message", "takeaway", "source", "body", "canvas"], fields = [...drawn, "notes"];
-    const part = (x, keys) => JSON.stringify(keys.map(k => x[k]));
-    const save = async result => {
+    // Store the fields that were changed here, next to those the AI changed meanwhile.
+    const save = async (result, base) => {
+      let stored;
       const ok = await mutate(latest => {
         const x = latest.slides.find(y => y.id === id);
-        if (latest.id !== d.id || !x || part(x, fields) !== part(slide, fields)) throw new Error(tr("このページは更新されました。開き直して確認してください。"));
-        for (const field of fields) if (Object.hasOwn(result, field)) x[field] = result[field];
-        if (part(x, drawn) !== part(slide, drawn)) markPreview(latest, id);
-      });
+        if (latest.id !== d.id || !x) throw new Error(tr("このページは更新されました。開き直して確認してください。"));
+        const before = part(x, DRAWN);
+        for (const k of FIELDS) {
+          if (part(result, [k]) === part(base, [k])) continue;
+          if (part(x, [k]) !== part(base, [k]) && part(x, [k]) !== part(result, [k])) throw new Error(tr("同じ所が外でも直されたため、まだ保存していません。新しいほうを表示しています。「元に戻す」で自分の変更に戻せます。"));
+          if (Object.hasOwn(result, k)) x[k] = result[k]; else delete x[k];
+        }
+        if (part(x, DRAWN) !== before) markPreview(latest, id);
+        stored = x;
+      }).catch(error => { render(); throw error; });   // show what was stored meanwhile
       if (!ok) throw new Error(tr("保存できませんでした"));
+      return stored;
     };
     const remove = async () => { if (!await removeSlide(id)) throw new Error(tr("保存できませんでした")); };
+    if (!app.classList.contains("editing")) S.scroll = window.scrollY;
+    S.editor = null;
+    app.classList.add("editing");
     try {
-      slideCanvas.open(d, slide, S.brands[d.brand], fileUrl, { save, remove, focus, note,
-        page: { label: `${folio(d.slides, at)} / ${d.slides.filter(x => samePart(x, slide)).length}`, prev: at > 0, next: at < d.slides.length - 1 },
-        go: (step, state) => {
-          const ss = slides(), next = ss[ss.findIndex(x => x.id === id) + step];
-          if (next) editSlide(next.id, state.focus, state.note);
+      S.editor = slideCanvas.open($in(".sld-work"), d, slide, S.brands[d.brand], fileUrl, { save, remove, focus, note, page: pageInfo(id),
+        go: (target, state) => {
+          const ss = slides(), at = ss.findIndex(x => x.id === id);
+          const next = target === "prev" ? ss[at - 1] : target === "next" ? ss[at + 1] : ss.find(x => x.id === target);
+          editSlide((next || ss[at] || ss[0]).id, state.focus, state.note);
         },
-        closed: () => $in(".sld-page.on .sld-tile")?.focus({ preventScroll: true }),
+        closed: () => {
+          S.editor = null;
+          render();
+          window.scrollTo(0, S.scroll);
+          $in(".sld-page.on .sld-tile")?.focus({ preventScroll: true });
+        },
+        ask: () => { if (typeof screenChat !== "undefined") screenChat.open({ focus: true }); },
+        noticed: () => { if (typeof screenChat !== "undefined") screenChat.look(); },
         kinds: Object.fromEntries(Object.entries(KIND).map(([k, label]) => [k, tr(label)])),
         seconds: text => text ? mmss(secondsOf(text)) : "" });
     } catch (err) {
       console.warn("Could not lay out slide", err);
+      S.open = id;
+      render();
       return editForm(id);
     }
+    S.open = id;
+    markPage(id);
+    if (focus === "list") $in(".sld-page.on .sld-tile").focus({ preventScroll: true });
+    fit();
+    if (typeof screenChat !== "undefined") screenChat.look();
   }
+  // The editor fills the window below the place where the screen starts.
+  function fit() {
+    if (!S.editor || !app.isConnected) return;
+    window.scrollTo(0, 0);
+    const box = document.querySelector("#view");
+    if (box) box.scrollTop = 0;
+    app.style.setProperty("--sld-top", Math.round($in(".sld-work").getBoundingClientRect().top) + "px");
+  }
+  window.addEventListener("resize", fit);
+  // Going to another screen keeps the editor as it is. What was written is stored, in case the app is closed there.
+  window.addEventListener("hashchange", () => {
+    document.querySelector(".sc-crop-dialog")?.close();
+    if (S.editor && route() !== ID) S.editor.commit().catch(error => DSUI.toast(error.message, { kind: "warn" }));
+  });
   const removeSlide = id => mutate((d) => { d.slides = (d.slides || []).filter((x) => x.id !== id); });
 
   async function editForm(id) {
@@ -536,7 +611,7 @@
 
   // Put a page before or after another one. Pages are named by id: the AI may have changed the order meanwhile.
   async function place(id, target, after) {
-    S.open = id;
+    if (!S.editor) S.open = id;
     const ok = await mutate((d) => {
       const page = d.slides.find((x) => x.id === id);
       if (!page || !samePart(page, d.slides.find((x) => x.id === target))) return;
@@ -544,7 +619,7 @@
       rest.splice(rest.findIndex((x) => x.id === target) + (after ? 1 : 0), 0, page);
       d.slides = rest;
     });
-    if (!ok) render();   // back to the saved order
+    if (!ok) { S.drawn = ""; render(); }   // back to the saved order
     $in(".sld-page.on .sld-tile")?.focus({ preventScroll: true });
   }
 
@@ -635,6 +710,13 @@
     const input = $in("[data-sld=comment]");
     if (input && typed) input.value = typed;
   }
+  // While an AI works, show what it has stored so far, also when its chat is folded away.
+  let working = false;
+  setInterval(() => {
+    const now = typeof CH !== "undefined" && Object.keys(CH.runs).length > 0;
+    if ((now || working) && S.ready && app.isConnected && !document.hidden) refresh();
+    working = now;
+  }, 3000);
   let focused = null;
   // The core asks for HTML on every repaint. Hand out a placeholder, then put the live element back.
   function view() {
@@ -643,17 +725,33 @@
   }
   function mount() {
     const place = document.querySelector("[data-sld-root]");
-    if (!place) return;
-    place.replaceWith(app);
+    if (!place && !app.isConnected) return;
+    if (place) place.replaceWith(app);
     if (S.ready && S.lang !== document.documentElement.lang) render();   // the language changed in the settings
-    focused?.focus({ preventScroll: true });
+    if (place) { focused?.focus({ preventScroll: true }); fit(); }
     if (!SERVED) { app.innerHTML = DSUI.empty({ title: tr("スライド"), body: tr("DayShirube を起動して開くと使えます"), icon: false }); return; }
     refresh();
+  }
+  // What the chat tells the AI about the page in front of the person.
+  function here() {
+    const s = S.key && !S.error && slides().find(x => x.id === S.open);
+    if (!s) return null;
+    const no = folio(slides(), slides().indexOf(s)), head = s.message || s.title || "";
+    const chosen = S.editor?.about() || [], names = chosen.slice(0, 3).map(x => x.text ? tr("「{0}」", { 0: x.text }) : x.path);
+    const picked = names.join(" ") + (chosen.length > 3 ? tr(" ほか{0}件", { 0: chosen.length - 3 }) : "");
+    return {
+      label: [tr("{0}ページ目", { 0: no }), chosen.length ? tr("選択中 {0}", { 0: picked }) : head].join(" · "),
+      text: tr("［見ている場所: スライド「{0}」（ID {1}）の{2}ページ目（{3}）「{4}」{5}］", { 0: deck().title, 1: S.key, 2: no, 3: s.id, 4: head,
+        5: chosen.length ? tr("、選択中 {0}", { 0: chosen.slice(0, 5).map(x => x.path + (x.text ? tr("「{0}」", { 0: x.text }) : "")).join(" ") }) : "" }),
+      how: tr("［「このページ」「ここ」はこの場所。1ページの直しは `python3 tools/tasks.py slides page {0} <ページ>` で読み、`--set` で保存すると画面に出る］", { 0: S.key }),
+    };
   }
   packView({
     route: ID, title: "スライド", group: "work", render: view,
     chat: {
-      placeholder: "例：部長会向けに10分の提案資料を作って",
+      placeholder: () => S.editor ? "例：このページの見出しを短くして" : "例：部長会向けに10分の提案資料を作って",
+      before: () => S.editor?.commit(),   // the AI reads the stored page, so store what was just written
+      context: here,
       action: { label: "条件を指定してスライドを作る", run: newDeck },
     },
   });

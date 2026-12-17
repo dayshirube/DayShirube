@@ -93,7 +93,7 @@ packs/learning/
 
 | 関数 | 使い方 |
 |---|---|
-| `packView({route, title, render, after, icon, chat})` | 画面とサイドバーの項目を足す。画面固有の `icon`（SVG の中身）を省くと `pack.yaml` のパックアイコンを使う。標準パックでは任意の `chat.placeholder` で右下のチャットの入力例を、`chat.action`（`{label, run}`）で「…」の操作を1つ指定できる。入力例とラベルは表示時に翻訳する |
+| `packView({route, title, render, after, icon, chat})` | 画面とサイドバーの項目を足す。画面固有の `icon`（SVG の中身）を省くと `pack.yaml` のパックアイコンを使う。標準パックでは任意の `chat.placeholder` で右下のチャットの入力例を、`chat.action`（`{label, run}`）で「…」の操作を1つ指定できる。入力例とラベルは表示時に翻訳する（入力例は文字を返す関数でもよい）。`chat.context()` が `{label, text, how}` を返すと、`label` を小窓に出し、`text` を発言に添える（前の発言から変わったときだけ。`how` は会話の最初だけ）。場所が変わったら `screenChat.look()` を呼ぶ。`chat.before()` は送る直前に呼ばれ、書きかけの保存に使う（失敗すると送らない）。画面の一番外の要素に `data-live-view` を付けると、本体の描き直しでその要素に触れず、フォーカスや入力が残る。`data-chat-dock` を付けた要素があると、小窓はその幅で下側に重なる |
 | `packSlotAdd(場所, 関数)` | 本体の画面の決まった場所に欄を足す。関数は HTML を返す（空なら出さない） |
 | `packSub({route, render, shown, badge})` | 切り替えの中の画面を足す（ボードの中の「チケット」）。場所は本体の `NAV_SUBS` に書いておく。`shown` が偽なら切り替えに出さない、`badge` は切り替えに出す数 |
 

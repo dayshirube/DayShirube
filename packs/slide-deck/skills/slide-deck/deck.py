@@ -5,6 +5,9 @@ Run it as `python3 tools/tasks.py slides ...` (packs/slide-deck/server.py passes
 Usage:
   tasks.py slides list
   tasks.py slides path <id>              # where the record JSON lives
+  tasks.py slides page <id> <page>       # print one page (the id of a page, or its number)
+  tasks.py slides page <id> <page> --set '{"message": "...", "body.items.1.text": "..."}'
+                                         # change only these fields of the page; null removes one, "-" reads the JSON from stdin
   tasks.py slides check <id>             # validate and refresh the index (run after every edit)
   tasks.py slides review <id>            # read-only preflight, story and handoff
   tasks.py slides build <id> [--out P]   # write the .pptx (needs Node.js; the first run downloads from registry.npmjs.org)
@@ -444,6 +447,94 @@ def cmd_check(args) -> int:
     return 0
 
 
+DRAWN = ("kind", "title", "message", "takeaway", "source", "note", "body", "canvas", "credit")   # what the picture shows
+PAGE_FIELDS = {*DRAWN, "notes", "question", "comments"}
+
+
+def find_page(slides: list, name: str) -> int:
+    """A page by its id, or by its number in the deck (backup pages count on)."""
+    for i, s in enumerate(slides):
+        if s.get("id") == name:
+            return i
+    if name.isdecimal() and 1 <= int(name) <= len(slides):
+        return int(name) - 1
+    sys.exit(f"no page: {name} (pages: {', '.join(str(s.get('id')) for s in slides)})")
+
+
+def set_field(page: dict, path: str, value) -> None:
+    """Change the value at a path such as "message" or "body.items.1.text". None removes a key."""
+    keys = path.split(".")
+    if keys[0] not in PAGE_FIELDS:
+        sys.exit(f"cannot set {path} (fields: {', '.join(sorted(PAGE_FIELDS))})")
+    node = page
+    for key, following in zip(keys, [*keys[1:], None]):
+        if isinstance(node, list):
+            if not key.isdecimal() or int(key) >= len(node):
+                sys.exit(f"{path}: no entry {key}; write the whole list to add or remove entries")
+            key = int(key)
+        elif not isinstance(node, dict):
+            sys.exit(f"{path}: {key} is below a plain value")
+        if following is None:
+            if value is None and isinstance(node, list):
+                sys.exit(f"{path}: write the whole list to add or remove entries")
+            if value is None:
+                node.pop(key, None)
+            else:
+                node[key] = value
+        else:
+            node = node.setdefault(key, {}) if isinstance(node, dict) else node[key]
+
+
+def cmd_page(args) -> int:
+    """Read or change one page. The record is read again right before saving, so the person can go on editing."""
+    if len(args) not in (2, 4) or (len(args) == 4 and args[2] != "--set"):
+        print(__doc__)
+        return 2
+    rec = load(args[0])
+    slides = rec["deck"].get("slides") or []
+    at = find_page(slides, args[1])
+    if len(args) == 2:
+        print(json.dumps(slides[at], ensure_ascii=False, indent=1))
+        return 0
+    try:
+        changes = json.loads(sys.stdin.read() if args[3] == "-" else args[3])
+    except ValueError as e:
+        sys.exit(f"--set is not JSON: {e}")
+    if not isinstance(changes, dict) or not changes:
+        sys.exit("--set needs an object of fields")
+    page_id = slides[at].get("id")
+    rec = load(args[0])   # stdin may have taken a while
+    deck = rec["deck"]
+    at = find_page(deck["slides"], page_id or args[1])
+    known = set(problems(rec, draft=True))
+    page, before = deck["slides"][at], json.dumps(deck["slides"][at], sort_keys=True)
+    drawn = json.dumps([page.get(k) for k in DRAWN], sort_keys=True)
+    for path, value in changes.items():
+        if path.startswith("canvas.") and (page.get("canvas") or {}).get("kind") != page.get("kind"):
+            page["canvas"] = {"kind": page.get("kind"), "edits": {}, "added": []}   # edits made for another kind do not count
+        set_field(page, path, value)
+    if errs := [e for e in problems(rec, draft=True) if e not in known]:
+        for e in errs:
+            print("✗", e)
+        return 1
+    if json.dumps(page, sort_keys=True) == before:
+        print("nothing changed")
+        return 0
+    if deck.get("thumbs") and json.dumps([page.get(k) for k in DRAWN], sort_keys=True) != drawn:
+        # The stored picture is out of date: the screen draws this page itself until the next export.
+        edits = deck.get("previewEdits") or {}
+        ids = edits.get("ids", []) if edits.get("revision") == deck["thumbs"] else []
+        deck["previewEdits"] = {"revision": deck["thumbs"], "ids": ids if page_id in ids else [*ids, page_id]}
+    deck["updated"] = now()
+    refresh_index(rec)
+    save(args[0], rec)
+    for w in warnings(rec):
+        if re.match(rf"slide {at + 1}\b", w):
+            print("△", w)
+    print(f"✓ {args[0]} {page_id} (slide {at + 1}): {', '.join(changes)}. The screen shows it; the .pptx changes with the next build.")
+    return 0
+
+
 NO_NODE = """Node.js 20.9.0 or newer with npm is needed for export and media preparation.
 Outlines, comments, scripts and thumbnails from an existing .pptx work without it.
 Tell the user, in their language:
@@ -828,7 +919,7 @@ def cmd_photo(args) -> int:
 
 
 def main() -> int:
-    cmds = {"list", "path", "check", "review", "build", "thumbs", "icons", "photos", "photo", "brand"}
+    cmds = {"list", "path", "page", "check", "review", "build", "thumbs", "icons", "photos", "photo", "brand"}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         return 2
@@ -849,7 +940,7 @@ def main() -> int:
     if cmd == "path":
         print(rec_path(args[0]))
         return 0
-    return {"check": cmd_check, "review": cmd_review, "build": cmd_build, "thumbs": cmd_thumbs, "photo": cmd_photo}[cmd](args)
+    return {"page": cmd_page, "check": cmd_check, "review": cmd_review, "build": cmd_build, "thumbs": cmd_thumbs, "photo": cmd_photo}[cmd](args)
 
 
 if __name__ == "__main__":

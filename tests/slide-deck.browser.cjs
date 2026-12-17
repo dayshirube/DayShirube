@@ -161,7 +161,7 @@ async function availablePort() {
     const field = (name) => page.locator(`.sc-panel [data-path="${name}"]`);
     await field("message").fill("Requests doubled");
     await page.locator(".sc-board").getByText("Requests doubled", { exact: true }).waitFor();   // the slide follows the typing
-    await page.getByRole("dialog").getByRole("button", { name: "保存", exact: true }).click();
+    await page.locator(".sc-editor [data-sc=save]").click();
     await root.locator(".sld-tile[data-id=s2] .sld-cap-text").getByText("Requests doubled").waitFor();
     await root.locator(".sld-stage .sc-page").getByText("Requests doubled", { exact: true }).waitFor();
     assert.equal(read().deck.slides[2].message, "Requests doubled");
@@ -175,11 +175,11 @@ async function availablePort() {
     await field("body.values.0").fill("");
     await field("notes").fill("Say this");
     assert.equal(await field("body.values.0").inputValue(), "1");
-    await page.locator(".sc-dialog [data-sc=undo]").click();
+    await page.locator(".sc-editor [data-sc=undo]").click();
     assert.equal(await field("notes").inputValue(), "");
-    await page.locator(".sc-dialog [data-sc=redo]").click();
-    await page.getByRole("dialog").getByRole("button", { name: "保存", exact: true }).click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.locator(".sc-editor [data-sc=redo]").click();
+    await page.locator(".sc-editor [data-sc=save]").click();
+    await page.locator(".sc-editor").waitFor({ state: "detached" });
     assert.equal(read().deck.slides[2].notes, "Say this");
     assert.deepEqual(read().deck.slides[2].body.values, [1, 2.5]);
     await root.locator(".sld-nav [data-act=play]").click();
@@ -235,7 +235,7 @@ async function availablePort() {
     }
     // Turning pages inside the editor saves the change and stays in the same field.
     const unturned = read().deck.slides;
-    const turn = (act) => page.locator(`.sc-dialog [data-sc=${act}]`);
+    const turn = (act) => page.locator(`.sc-editor [data-sc=${act}]`);
     await root.locator(".sld-nav [data-act=edit]").click();
     await page.locator(".sc-turn").getByText("3 / 4").waitFor();
     await turn("next").click();
@@ -260,20 +260,115 @@ async function availablePort() {
     await turn("next").click();
     await page.locator(".sc-hint").getByText("見出しか小見出しを書いてください").waitFor();
     await page.locator(".sc-turn").getByText("3 / 4").waitFor();
-    await page.locator(".sc-dialog [data-sc=close]").click();
-    await page.locator(".sc-dialog [data-sc=close]").click();
-    await page.locator(".sc-dialog").waitFor({ state: "detached" });
+    await page.locator(".sc-editor [data-sc=close]").click();
+    await page.locator(".sc-editor [data-sc=close]").click();
+    await page.locator(".sc-editor").waitFor({ state: "detached" });
     await root.locator(".sld-nav [data-act=edit]").click();
     await field("notes").fill("Say this");
     await page.locator(".sc-board").click({ position: { x: 4, y: 4 } });
     await page.keyboard.press("PageUp");
     await page.locator(".sc-turn").getByText("2 / 4").waitFor();
     assert.equal(read().deck.slides[2].notes, "Say this");
-    await page.locator(".sc-dialog [data-sc=close]").click();
-    await page.locator(".sc-dialog").waitFor({ state: "detached" });
+    await page.locator(".sc-editor [data-sc=close]").click();
+    await page.locator(".sc-editor").waitFor({ state: "detached" });
     assert.equal(await root.locator(".sld-page.on").getAttribute("data-page"), "s3", "closing shows the page that was open");
     await page.waitForFunction(() => document.activeElement?.closest(".sld-page.on"));
     await openPage("s2");
+    // The chat stays usable while editing: it is told the place, unsaved words are stored first, and the AI's change arrives as one undo step.
+    {
+      const kept = read(), sent = [], quick = page.locator("#screenChat"), input = quick.locator(".chat-input"), chatEdit = page.locator(".sc-editor");
+      const headline = field("message"), settled = (text) => page.waitForFunction((t) => document.querySelector('.sc-panel [data-path="message"]')?.value === t, text);
+      const ai = (id, changes) => execFileSync("python3", [path.join(app, "tools/tasks.py"), "slides", "page", "d1", id, "--set", JSON.stringify(changes)],
+        { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws, HOME: home, PYTHONUSERBASE: pythonLibs }, encoding: "utf8" });
+      await page.route("**/api/chat", (route) => {
+        const body = route.request().postDataJSON?.();
+        if (body?.action === "limits") return route.fulfill({ json: { limits: null } });
+        if (!body?.message) return route.continue();
+        sent.push({ message: body.message, stored: read().deck.slides });
+        return route.fulfill({ json: { job: "demo-" + sent.length } });
+      });
+      await page.route("**/api/chat/stream?job=demo-*", (route) => {
+        if (sent.length === 1) ai("s2", { message: "Shorter" });
+        const result = { done: true, next: 3, events: [{ k: "init", session: "11111111-1111-4111-8111-111111111111" }, { k: "text", id: "1", text: "Reply " + sent.length }, { k: "done", ok: true }] };
+        return route.fulfill({ contentType: "text/event-stream", body: "data: " + JSON.stringify(result) + "\n\n" });
+      });
+      await root.locator(".sld-nav [data-act=edit]").click();
+      await field("notes").fill("Not stored yet");
+      await chatEdit.locator(".sc-board").getByText("Requests doubled", { exact: true }).click();
+      await chatEdit.locator("[data-sc=ask]").click();
+      await input.waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches("#screenChat .chat-input"));
+      assert.match(await input.getAttribute("placeholder"), /見出しを短く/);
+      assert.equal(await quick.locator(".screen-chat-about").innerText(), "3ページ目 · 選択中 「Requests doubled」");
+      const over = (x, y) => x.x < y.x + y.width && y.x < x.x + x.width && x.y < y.y + y.height && y.y < x.y + x.height;
+      assert(!over(await quick.boundingBox(), await chatEdit.locator(".sc-board").boundingBox()), "the chat leaves the slide in sight");
+      await shot("edit-chat");
+      await input.fill("Make it shorter");
+      await input.press("Enter");
+      await quick.getByText("Reply 1").waitFor();
+      assert.match(sent[0].message, /Make it shorter\n\n［見ている場所: スライド「.+」（ID d1）の3ページ目（s2）「Requests doubled」、選択中 message \/ canvas\.edits\.text-1「Requests doubled」］\n［.*slides page d1/);
+      assert.equal(sent[0].stored[2].notes, "Not stored yet");
+      await settled("Shorter");
+      await chatEdit.locator(".sc-board").getByText("Shorter", { exact: true }).waitFor();
+      await chatEdit.locator(".sc-hint").getByText("AI の直しを反映しました", { exact: false }).waitFor();
+      await shot("edit-chat-reply");
+      await chatEdit.locator("[data-sc=undo]").click();
+      assert.deepEqual([await headline.inputValue(), await field("notes").inputValue()], ["Requests doubled", "Not stored yet"]);
+      // Another page from the list: its change is stored, and the next message names the new place without the explanation.
+      await root.locator(".sld-tile[data-id=s4]").click();
+      await page.locator(".sc-turn").getByText("4 / 4").waitFor();
+      assert.equal(read().deck.slides[2].message, "Requests doubled");
+      await input.fill("And this one");
+      await input.press("Enter");
+      await quick.getByText("Reply 2").waitFor();
+      assert.match(sent[1].message, /^And this one\n\n［見ている場所: .*（s4）.*］$/);
+      await input.fill("Once more");
+      await input.press("Enter");
+      await quick.getByText("Reply 3").waitFor();
+      assert.equal(sent[2].message, "Once more");
+      // A repaint by the core keeps the field, the caret and what is being written.
+      await field("notes").fill("Half a sen");
+      await page.evaluate(() => { document.activeElement.__same = true; document.activeElement.setSelectionRange(4, 4); render(false); render(false); });
+      assert.deepEqual(await page.evaluate(() => [document.activeElement.__same, document.activeElement.selectionStart, document.activeElement.value]), [true, 4, "Half a sen"]);
+      // The AI changes another field of the page: both stay. The same field: the new one is shown, and undo has the other.
+      const letters = () => chatEdit.locator('[data-object="text-1"] .sc-run').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      const small = await letters();
+      ai("s4", { message: "From the AI", "canvas.edits.text-1.fontSize": 40 });
+      await page.evaluate(() => render(false));
+      await settled("From the AI");
+      assert(await letters() > small * 1.3, "the AI can also change the size of the selected text");
+      assert.equal(await field("notes").inputValue(), "Half a sen");
+      await headline.fill("Mine");
+      ai("s4", { message: "Theirs" });
+      await chatEdit.locator("[data-sc=save]").click();
+      await chatEdit.locator(".sc-hint").getByText("まだ保存していません", { exact: false }).waitFor();
+      await settled("Theirs");
+      await chatEdit.locator("[data-sc=undo]").click();
+      await settled("Mine");
+      // Going to another screen stores the page and keeps the editor.
+      await page.goto(origin + "/#/today");
+      for (let i = 0; read().deck.slides[3].message !== "Mine"; i++) { assert(i < 50); await delay(50); }
+      assert.equal(read().deck.slides[3].notes, "Half a sen");
+      await page.goto(origin + "/#/slide-deck");
+      await page.locator(".sc-turn").getByText("4 / 4").waitFor();
+      assert.equal(await headline.inputValue(), "Mine");
+      await page.locator("#packAiBtn").click();
+      await quick.getByText("Reply 3").waitFor();
+      await page.keyboard.press("Escape");
+      await quick.waitFor({ state: "detached" });
+      // One-key shortcuts of the app do not act on the slide.
+      await chatEdit.locator(".sc-board").focus();
+      await page.keyboard.press("2");
+      assert.equal(new URL(page.url()).hash, "#/slide-deck");
+      await chatEdit.locator("[data-sc=close]").click();
+      await chatEdit.waitFor({ state: "detached" });
+      await page.unroute("**/api/chat");
+      await page.unroute("**/api/chat/stream?job=demo-*");
+      write(kept);
+      await page.evaluate(() => render(false));
+      await root.locator(".sld-tile[data-id=s4]").getByText("Please approve").first().waitFor();
+      await openPage("s2");
+    }
     // Entries can be added and removed. Highlights and moved elements stay with their own entry.
     {
       const kept = read(), grown = read();
@@ -283,7 +378,7 @@ async function availablePort() {
       await page.evaluate(() => render(false));
       await root.locator(".sld-tile[data-id=s4]").getByText("Second").waitFor();
       await root.locator(".sld-nav [data-act=edit]").click();
-      const board = page.locator(".sc-dialog .sc-board"), addTo = (list) => page.locator(`.sp-add[data-add="${list}"]`);
+      const board = page.locator(".sc-editor .sc-board"), addTo = (list) => page.locator(`.sp-add[data-add="${list}"]`);
       const drop = (path) => page.locator(`.sp-grid .sp-drop, .sp-line .sp-drop`).nth(path);
       const label = () => board.locator(".sc-object", { hasText: /^C$/ });
       await label().click();
@@ -293,7 +388,7 @@ async function availablePort() {
       assert(raised > 20, "the label was moved: " + raised);
       await drop(0).click();   // remove A, where the bracket starts
       await board.locator(".sc-object", { hasText: /^A$/ }).waitFor({ state: "detached" });
-      await page.locator(".sc-dialog [data-sc=undo]").click();
+      await page.locator(".sc-editor [data-sc=undo]").click();
       assert(Math.abs(await gapOf() - raised) < 1, "the moved label keeps its place");
       await drop(1).click();   // remove B
       await field("body.categories.1").waitFor();
@@ -321,8 +416,8 @@ async function availablePort() {
       await page.keyboard.press("Backspace");
       assert.equal(await page.evaluate(() => document.activeElement.dataset.path), "body.items.1");
       await board.getByText("Between", { exact: true }).waitFor();
-      await page.locator(".sc-dialog [data-sc=save]").click();
-      await page.locator(".sc-dialog").waitFor({ state: "detached" });
+      await page.locator(".sc-editor [data-sc=save]").click();
+      await page.locator(".sc-editor").waitFor({ state: "detached" });
       assert.deepEqual(read().deck.slides[3].body.items, ["First", "Between", "Second"]);
       // Limits, totals and the row in colour
       assert.deepEqual(await page.evaluate(() => {
@@ -370,8 +465,8 @@ async function availablePort() {
       await shot("columns");
       await page.locator(".sp-drop.col").nth(1).click();
       await board.getByText("Plan A", { exact: true }).waitFor({ state: "detached" });
-      await page.locator(".sc-dialog [data-sc=save]").click();
-      await page.locator(".sc-dialog").waitFor({ state: "detached" });
+      await page.locator(".sc-editor [data-sc=save]").click();
+      await page.locator(".sc-editor").waitFor({ state: "detached" });
       assert.deepEqual(read().deck.slides[3].body, { head: ["", "Plan C", "Plan B"], rows: [["Cost", "15", "20"], ["Start", "", "June"]], highlight: { col: 2 } });
       write(kept);
       await page.evaluate(() => render(false));
@@ -380,9 +475,9 @@ async function availablePort() {
       await root.locator(".sld-notes").getByText("Say this").waitFor();
     }
     // Direct editing starts with a draft. A drag and a resize are each one undo step.
-    const edit = page.locator(".sc-dialog");
+    const edit = page.locator(".sc-editor");
     const tool = name => edit.locator(`[data-sc="${name}"]`);
-    const openEditor = async (id) => { await openPage(id); await root.locator(`.sld-edit[data-id=${id}]`).click(); };
+    const openEditor = async (id) => { await openPage(id); await root.locator(`.sld-edit[data-id=${id}]`).click(); await edit.waitFor(); await delay(60); };
     const openCanvas = () => openEditor("s2");
     const drag = async (locator, dx, dy) => {
       const r = await locator.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2;
@@ -652,7 +747,7 @@ async function availablePort() {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
     });
     await page.bringToFront();
-    await drag(selected, 0, 136);
+    await drag(selected, 0, 2.1 * inch);
     await tool("paste").click();
     const photo = edit.locator(".sc-picture-content");
     await photo.waitFor();
@@ -669,7 +764,7 @@ async function availablePort() {
     await page.locator("[data-crop=apply]").click();
     await photo.evaluate(img => img.decode());
     assert.equal(await photo.evaluate(img => img.style.width), "110%");
-    await drag(selected, 0, -152);
+    await drag(selected, 0, -2.35 * inch);
     await extras.nth(3).click({ modifiers: ["Shift"] });
     await tool("group").click();
     await tool("copy").click();
@@ -913,9 +1008,9 @@ async function availablePort() {
     await enChat.locator("[data-screen-fold]").click();
     await en.locator('.sld-app .sld-edit').first().click();
     await en.keyboard.press("Control+a");
-    await en.locator(".sc-dialog [data-sc=align]").click();
-    assert.doesNotMatch(await en.locator(".sc-dialog").innerText(), /[ぁ-んァ-ヶ一-龥]/);
-    await en.locator('.sc-dialog [data-sc=close]').click();
+    await en.locator(".sc-editor [data-sc=align]").click();
+    assert.doesNotMatch(await en.locator(".sc-editor").innerText(), /[ぁ-んァ-ヶ一-龥]/);
+    await en.locator('.sc-editor [data-sc=close]').click();
     for (const tile of await en.locator(".sld-pages .sld-tile").all()) {
       await tile.click();
       const left = (await en.locator(".sld-app").innerText()).match(/.*[ぁ-んァ-ヶ一-龥].*/);

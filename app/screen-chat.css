@@ -25,4 +25,12 @@ body:has(#screenChat) #packAiBtn { visibility:hidden }
 #screenChat .chat-pick { position:static; }
 #screenChat .chat-pick-menu { max-width:100%; }
 :root[data-screen-columns] #screenChat { position:absolute; bottom:12px; right:12px; width:min(550px, 100% - 24px); }
+.screen-chat-about { margin:0; padding:0 16px 7px; font-size:12px; line-height:1.4; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.screen-chat-about:empty { display:none; }
+/* Docked over the place a screen names for it (screen-chat.js): the width of that place, and never all of its height. */
+#screenChat.docked { border-radius:14px; }
+#screenChat.docked .chat-main { max-height:calc(var(--dock-h) * .72 - 76px); border-radius:0 0 14px 14px; }
+#screenChat.docked .chat-log { max-height:none; }
+#screenChat.docked .chat-box { border-radius:0 0 14px 14px; }
+#screenChat.docked [data-screen-full] { width:30px; overflow:hidden; font-size:0; gap:0; }
 @media print { #screenChat { display:none; } }

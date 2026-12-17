@@ -159,12 +159,20 @@ window.slidePanel = (() => {
       (k, v) => typeof v === "string" ? "" : typeof v === "number" ? 0 : v);
     function build() {
       const s = draft(), active = root.contains(document.activeElement) && document.activeElement.dataset.path;
-      const boxes = [root, root.closest("dialog")].filter(Boolean).map(el => [el, el.scrollTop]);
+      const boxes = [root, root.closest(".sc-editor")].filter(Boolean).map(el => [el, el.scrollTop]);
       drawn = structure();
       fields.length = 0;
       last = {};
       root.replaceChildren();
       const head = section("");
+      const kind = add(head, "sp-field sp-kind", "", "label");
+      add(kind, "", tr("形"), "span");
+      shape = add(kind, "ds-input", "", "select");
+      const choices = kinds();
+      shape.innerHTML = choices.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join("");
+      shape.disabled = choices.length < 2;
+      shape.title = shape.disabled ? tr("ほかの形にするときは、チャットで AI に頼んでください") : "";
+      shape.onchange = () => { if (!edit(["kind"], shape.value, true)) sync(); };
       row(head, ["message"], tr("見出し（言いたいこと）"));
       row(head, ["title"], tr("小見出し"));
       const list = blocks(s.body || {}, ["body"], "");
@@ -224,14 +232,6 @@ window.slidePanel = (() => {
 
       const foot = section("");
       foot.classList.add("sp-foot");
-      const kind = add(foot, "sp-field", "", "label");
-      add(kind, "", tr("形"), "span");
-      shape = add(kind, "ds-input", "", "select");
-      const choices = kinds();
-      shape.innerHTML = choices.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join("");
-      shape.disabled = choices.length < 2;
-      shape.title = shape.disabled ? tr("ほかの形にするときは、チャットで AI に頼んでください") : "";
-      shape.onchange = () => { if (!edit(["kind"], shape.value, true)) sync(); };
       const erase = add(foot, "ds-btn sm danger", tr("このページを消す"), "button");
       erase.type = "button";
       erase.onclick = () => {
@@ -273,6 +273,8 @@ window.slidePanel = (() => {
         for (const f of fields) f.el.classList.toggle("sp-on", f === hit);
         if (hit && !root.contains(document.activeElement)) hit.el.scrollIntoView({ block: "nearest" });
       },
+      // Where a text of the slide is kept in the record, e.g. "body.items.1.text".
+      path: (obj, key) => find(obj, key)?.path.join("."),
       focus: path => focus(fields.find(f => f.path.join(".") === path)),
       // A label made from a number ("1,240", "62%"), or a text used more than once: go to its source.
       source(text) {

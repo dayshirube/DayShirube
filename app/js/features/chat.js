@@ -432,7 +432,8 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   render(false); chatScroll(CH.ap);
   try {
     const intro = !sid && !override && typeof screenChat !== "undefined" ? screenChat.intro(msgs) : "";
-    const body = { message: chatRedactKeys(intro + text), request_id: agent === "bridge-ai" ? aiRequestId() : undefined,
+    const here = typeof screenChat !== "undefined" ? await screenChat.ready(msgs) : "";
+    const body = { message: chatRedactKeys(intro + text + here), request_id: agent === "bridge-ai" ? aiRequestId() : undefined,
       session: sid || undefined, project: sid ? undefined : P.proj, cwd: !sid && P.place ? P.place : undefined,
       development: !welcome && P.development && chatDevelopmentAvailable(P, agent) ? true : undefined,
       model: model || undefined, effort: effort || undefined, service_tier: speed || undefined, mode, agent: !sid || handoff ? agent : undefined,
@@ -447,6 +448,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   catch (e) {
     delete CH.runs[pending.job];
     chatNavBadge();
+    if (typeof screenChat !== "undefined") screenChat.unsent(msgs);
     msgs.splice(msgs.indexOf(outbound), 2);
     if (mark) msgs.splice(msgs.indexOf(mark), 1);
     msgs.push({ role: "error", text: e.message });

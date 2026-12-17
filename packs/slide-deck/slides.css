@@ -96,6 +96,15 @@
 .sld-qa:first-of-type { border-top: 0; }
 .sld-qa p { margin: 2px 0 0; color: var(--ink-2); }
 
+/* Editing: the page list stays, the editor fills the rest of the window, and the facts of the deck step aside. */
+.sld-app.editing > .sld-top, .editing .sld-mid, .editing .sld-side { display: none; }
+.sld-app.editing { --sld-room: max(480px, calc(100dvh - var(--sld-top, 84px) - 16px)); }
+.editing .sld-work { grid-template: none / 178px minmax(0, 1fr); gap: 12px; }
+.editing .sld-rail { grid-row: auto; }
+.editing .sld-pages { max-height: var(--sld-room); }
+.editing .sc-editor { height: var(--sld-room); }
+.view:has(> .sld-app.editing) { padding-bottom: 12px; }
+
 /* drawn preview before the deck is exported (sizes scale with the frame) */
 .sld-mock { width: 100%; height: 100%; box-sizing: border-box; padding: 5.5cqw 5.5cqw 4cqw; background: var(--m-bg); color: var(--m-ink); display: flex; flex-direction: column; gap: 1.6cqw; overflow: hidden; font-size: 2.6cqw; line-height: 1.45; }
 .sld-mock i { font-style: normal; font-weight: 700; color: var(--m-accent); font-size: 2.2cqw; border-left: .7cqw solid var(--m-accent); padding-left: 1cqw; }
@@ -175,6 +184,8 @@
   .sld-page .sld-tile { grid-template-columns: minmax(0, 1fr); padding: 6px; }
   .sld-page .sld-cap-text { grid-column: 1; }
   .sld-page .sld-no { justify-self: start; height: 18px; }
+  .editing .sld-work { grid-template: none / minmax(0, 1fr); }
+  .editing .sc-editor { height: auto; overflow: visible; }
   .sld-move { left: auto; right: 4px; top: 3px; flex-direction: row; }
   .sld-page.on .sld-no { height: 26px; }
 }

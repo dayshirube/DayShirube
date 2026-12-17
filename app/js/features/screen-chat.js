@@ -7,6 +7,8 @@ const screenChat = (() => {
   // The last text a pack put into a conversation. Untouched, it may be replaced by the next one.
   const placed = new WeakMap();
   let current = null, opening = false;
+  // What each conversation was last told about the place in front of the person.
+  const told = new WeakMap();
   const active = (r) => current && current.route === r && CH.panes[CH.ap] === current.pane
     && current.pane.msgs === current.msgs;
 
@@ -18,6 +20,7 @@ const screenChat = (() => {
         <button type="button" class="icon-btn sm" data-screen-options aria-label="${tr("その他")}" aria-haspopup="menu" aria-expanded="false">${I.ellipsis}</button>
         <button type="button" class="btn sm" data-screen-full>${I.expand}${tr("チャットで開く")}</button>
         <button type="button" class="icon-btn sm" data-screen-fold aria-label="${tr("たたむ")}">${I.x}</button></header>
+      <p class="screen-chat-about"></p>
       ${chatPaneHtml(CH.ap, true)}
     </aside>`;
   }
@@ -25,15 +28,58 @@ const screenChat = (() => {
   function paint() {
     const box = $("#screenChat");
     $("#packAiBtn")?.setAttribute("aria-expanded", String(!!box));
-    if (!box) { current = null; return; }
+    if (!box) { current = null; sizes.disconnect(); return; }
     const ta = $(".chat-input", box);
     ta.rows = 1;
     if (!chatLocked()) {
-      const hint = PACK_CHAT.get(current.route)?.placeholder;
+      const own = PACK_CHAT.get(current.route)?.placeholder, hint = typeof own === "function" ? own() : own;
       ta.placeholder = current.msgs.length ? tr("続けて聞く…") : tr(hint || "この画面について聞く…");
     }
     chatGrow(ta);
+    look();
+    sizes.disconnect();
+    sizes.observe(box);
   }
+
+  /** A pack may name the place in front of the person: { label, text, how }. The label is shown, the rest goes to the AI. */
+  function about() {
+    try { return PACK_CHAT.get(current?.route)?.context?.() || null; }
+    catch (error) { console.warn("The pack could not describe its screen", error); return null; }
+  }
+  /** Call this when that place changes. */
+  function look() {
+    const line = $("#screenChat .screen-chat-about");
+    if (!line) return;
+    line.textContent = line.title = about()?.label || "";
+    dock();
+  }
+  /** A screen that needs its whole width names a place for the chat (data-chat-dock), so the work stays in sight. */
+  function dock() {
+    const box = $("#screenChat");
+    if (!box) return;
+    const place = $("#view [data-chat-dock]"), r = place?.getBoundingClientRect();
+    const on = !!r && r.width >= 280 && r.height >= 320 && r.top >= 0 && r.bottom <= innerHeight + 1
+      && !document.documentElement.hasAttribute("data-screen-columns");
+    box.classList.toggle("docked", on);
+    Object.assign(box.style, on ? { left: r.left + "px", right: "auto", width: r.width + "px", bottom: innerHeight - r.bottom + "px" }
+      : { left: "", right: "", width: "", bottom: "" });
+    box.style.setProperty("--dock-h", on ? r.height + "px" : "");
+    place?.style.setProperty("--chat-room", on ? box.offsetHeight + "px" : "");
+  }
+  const sizes = new ResizeObserver(dock);
+  window.addEventListener("resize", dock);
+
+  /** Runs before a message leaves: the screen stores its unsaved work, then says where the person is if that is news. */
+  async function ready(msgs) {
+    if (!holds(msgs)) return "";
+    await PACK_CHAT.get(current.route)?.before?.();
+    const here = about();
+    if (!here?.text || told.get(msgs) === here.text) return "";
+    const first = !told.has(msgs);
+    told.set(msgs, here.text);
+    return ["\n", here.text, first && here.how].filter(Boolean).join("\n");
+  }
+  const unsent = (msgs) => told.delete(msgs);
 
   /** Put a question into the composer without sending it. Text the person wrote stays above it. */
   function place(text) {
@@ -50,23 +96,33 @@ const screenChat = (() => {
     return true;
   }
 
-  /** True while a pack's own question is open beside the frame that asked it. */
-  const held = (r) => !!(active(r) && current.frame?.isConnected && $("#screenChat"));
+  /** A screen that keeps its own state marks its root. Repaints leave it in place, with the focus and the pointer. */
+  const live = () => $("#view > [data-live-view]");
+  /** True while the screen must stay: it is a live one, or a pack's own question is open beside the frame that asked it. */
+  const held = (r) => !!(live() || (active(r) && current.frame?.isConnected && $("#screenChat")));
 
   /** Redraws only the conversation. Returns false when the rest of the screen changed too. */
   function repaint(view) {
     const next = document.createElement("template");
     next.innerHTML = view;
-    const box = next.content.querySelector("#screenChat"), frame = next.content.querySelector("iframe.pk-frame");
-    if (!box || frame?.getAttribute("src") !== current.frame.getAttribute("src")) return false;
-    chatPaintWithVideo($("#screenChat"), box.innerHTML);
-    $("#screenChat").className = box.className;
+    const box = next.content.querySelector("#screenChat"), now = $("#screenChat");
+    if (!live()) {
+      const frame = next.content.querySelector("iframe.pk-frame");
+      if (!box || frame?.getAttribute("src") !== current.frame.getAttribute("src")) return false;
+    }
+    if (!box) now?.remove();
+    else if (!now) $("#view").append(box);
+    else {
+      chatPaintWithVideo(now, box.innerHTML);
+      now.className = box.className;
+    }
     return true;
   }
 
   /** Opens beside the screen. Returns true once the given draft, if any, is in the composer. */
-  async function open({ draft = "" } = {}) {
+  async function open({ draft = "", focus = false } = {}) {
     if (current && active(route()) && draft) return place(draft);
+    if (focus && $("#screenChat")) { chatTa()?.focus({ preventScroll: true }); return true; }
     if (opening || current) return false;
     // An embedded pack conversation already owns the compact pane.
     if ($("[data-compact-chat] .chat-main")) { if (!draft) screenAiMenu(); return false; }
@@ -125,6 +181,7 @@ const screenChat = (() => {
       chatSavePanes();
     }
     $("#screenChat")?.remove();
+    $("#view [data-chat-dock]")?.style.removeProperty("--chat-room");
     paint();
     if (kept && LAST_VIEW.r === r) LAST_VIEW = { r, html: viewHtml(r) };   // closing the chat is not a change of the screen
     chatDraftObserve();
@@ -156,5 +213,5 @@ const screenChat = (() => {
   }
   /** True while this conversation is the one open beside the screen. */
   const holds = (msgs) => !!(active(route()) && current.msgs === msgs && $("#screenChat"));
-  return { open, html, paint, fold, intro, held, holds, repaint };
+  return { open, html, paint, look, fold, intro, ready, unsent, held, holds, repaint };
 })();
