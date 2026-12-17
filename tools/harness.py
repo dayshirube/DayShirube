@@ -316,22 +316,54 @@ def status(ws: Path) -> dict:
 
 # ---------- チャットで守る（Codex・Antigravity など。tools/parts/16_chat.py が使う） ----------
 
+INCOMPLETE = "[ハーネス] 検査未完了。編集後のチェックを完了できませんでした。設定と実行環境を確認し、再検査してください。"
+
+
+def check_edits(ws, rules, changed, *, timeout, incomplete=False):
+    """Return the aggregate status and actionable notes. No matching edits means no result."""
+    state = "incomplete" if incomplete else None
+    notes = [INCOMPLETE] if incomplete else []
+    for rule in rules:
+        if not any(fnmatch.fnmatch(path, rule["when"]) for path in changed):
+            continue
+        try:
+            r = subprocess.run(rule["run"], shell=True, capture_output=True, text=True, cwd=ws,
+                               env={**os.environ, "BRIDGE_HOME": str(ws)}, timeout=timeout)
+        except Exception:
+            if state != "incomplete":
+                notes.append(INCOMPLETE)
+            state = "incomplete"
+            continue
+        if r.returncode != 0:
+            if state != "incomplete":
+                state = "failed"
+            notes.append(f"[ハーネス] {rule['when']} の書き換えのあと `{rule['run']}` が失敗しました。直してください:\n{(r.stdout + r.stderr)[-1500:]}")
+        elif state is None:
+            state = "success"
+    return state, notes
+
+
 class ChatGuard:
     def __init__(self, ws: Path):
         self.ws = ws
         self.h = load(ws)
         self.names = protect_names(self.h)
+        self.check_state = None
         self.before = self._snap(self.h["after_edit"])
 
     def _snap(self, rules: list[dict]) -> dict[str, int]:
         out = {}
         for a in rules:
-            for f in self.ws.glob(a["when"]):
+            # Before Python 3.13 a trailing ** matches directories only.
+            pattern = a["when"]
+            if pattern.endswith("/**") or pattern == "**":
+                pattern += "/*"
+            for f in self.ws.glob(pattern):
                 if f.is_file() and ".private." not in f.name:
                     try:
                         out[str(f)] = f.stat().st_mtime_ns
-                    except OSError:
-                        pass
+                    except FileNotFoundError:
+                        continue
         return out
 
     def brief(self, *, chat_job: str | None = None) -> str:
@@ -359,25 +391,17 @@ class ChatGuard:
         return f"[ハーネス] 守っているファイル（{'、'.join(self.names)}）に触れようとしたので、返事を止めました。値は画面のメモ帳で本人が扱います。"
 
     def after(self) -> list[str]:
-        """返事のあと、書き換えたパスに合う after_edit を走らせる。失敗したものだけ返す。"""
-        rules = load(self.ws)["after_edit"]
+        """Check edits against the latest rules, preserving the old snapshot on error."""
+        current = load(self.ws)
+        rules = current["after_edit"]
         now = self._snap(rules)
-        changed = [f for f, m in now.items() if self.before.get(f) != m] + [f for f in self.before if f not in now]
-        out = []
-        for a in rules:
-            hit = [f for f in changed if fnmatch.fnmatch(str(Path(f).relative_to(self.ws)), a["when"])]
-            if not hit:
-                continue
-            try:
-                r = subprocess.run(a["run"], shell=True, capture_output=True, text=True, cwd=self.ws,
-                                   env={**os.environ, "BRIDGE_HOME": str(self.ws)}, timeout=120)
-            except Exception as ex:
-                out.append(f"[ハーネス] `{a['run']}` を実行できませんでした（{ex}）")
-                continue
-            if r.returncode != 0:
-                out.append(f"[ハーネス] {a['when']} の書き換えのあと `{a['run']}` が失敗しました。直してください:\n{(r.stdout + r.stderr)[-1500:]}")
-        self.before = now
-        return out
+        changed = [str(Path(f).relative_to(self.ws)) for f in self.before.keys() | now.keys()
+                   if self.before.get(f) != now.get(f)]
+        self.check_state, notes = check_edits(self.ws, rules, changed, timeout=120,
+                                              incomplete=bool(current.get("error") or self.h.get("error")))
+        if self.check_state != "incomplete":
+            self.before = now
+        return notes
 
 
 def main(argv: list[str], ws: Path) -> int:
