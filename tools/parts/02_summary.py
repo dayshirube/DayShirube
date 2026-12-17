@@ -184,9 +184,11 @@ def summary(day: dt.date) -> str:
         p, t = pt[0], pt[1]
         return (to_date(t.get("due")) or dt.date.max, PRIORITIES.get(t.get("priority"), 1))
 
-    def section(title, items):
-        out.append(f"\n## {title}（{len(items)}件）")
-        if not items:
+    def section(title, items, above=()):
+        out.append(f"\n## {title}（{len(items) + len(above)}件）")
+        if above:
+            out.append("- 詳しくは上の期限の欄: " + "・".join(f"`{i}`" for i in above))
+        elif not items:
             out.append("- なし")
         for p, t in sorted(items, key=key):
             out.append(task_line(p, t, day, hol, idx))
@@ -203,7 +205,9 @@ def summary(day: dt.date) -> str:
         section("🟡 目安を過ぎた（自分で決めた目安。今日の画面の「振り分ける」で日付を決め直す）", past_target)
     section("🟠 5営業日以内に期限", soon)
     section("🔵 進行中", doing)
-    section("⏸ 待ち（他者の返答待ちなど）", waiting)
+    # Each task is listed once, so waiting tasks with a near deadline are above. Count them here too, or "0" reads as "none"
+    section("⏸ 待ち（他者の返答待ちなど）", waiting,
+            [t["id"] for _, t in overdue + past_target + soon if t.get("status") == "waiting"])
     section(f"🌙 長期・バックグラウンド（今日のフォーカス外。週1回30分は時間割に入れる。期限{BG_DUE_DAYS}営業日以内か"
             f"マイルストーン{BG_MS_DAYS}営業日以内でフォーカスへ）", bg)
     section("⚪ その他の未着手", others)

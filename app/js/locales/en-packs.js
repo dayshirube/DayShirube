@@ -111,6 +111,8 @@ Object.assign(UI_MESSAGES_EN, {
   "チャットで開く": "Open in chat",
   "続けて聞く…": "Ask a follow-up…",
   "この画面について聞く…": "Ask about this screen…",
+  "「今日」の画面でこの場所を示す": "Show this place on the Today screen",
+  "この場所は、いまの画面には出ていません": "This place isn't on the screen right now",
   "{0}について": "About {0}",
   "この画面について聞く": "Ask about this screen",
   "この画面を自分用に変える": "Change this screen for me",

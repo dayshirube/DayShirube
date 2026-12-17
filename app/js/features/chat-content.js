@@ -119,6 +119,7 @@ function chatReplyHtml(body, cwd, complete) {
   chatReplyImages(template.content, cwd);
   chatMediaLinks(template.content, (src) => chatLocalFile(src, cwd), complete);
   if (typeof chatChoicesDom === "function") chatChoicesDom(template.content, complete);   // 選択肢のボタン（chat-choices.js）
+  if (typeof screenPoint !== "undefined") screenPoint.decorate(template.content, complete);   // places on the Today screen (screen-point.js)
   chatChecklists(template.content);
   if (typeof chatDelegateDom === "function") chatDelegateDom(template.content, complete);   // AI からの依頼カード（chat-delegate-card.js）
   if (complete && typeof chatReview !== "undefined" && route() === "chat") chatReview.decorate(template.content);

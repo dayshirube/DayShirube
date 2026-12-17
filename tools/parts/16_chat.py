@@ -49,6 +49,20 @@ CHAT_CHOICES = ("【選択肢カード】本人に2〜5個の候補から選ん�
                 "自由回答・雑談・次の判断や作業が残らないときや、同じ候補を比較カードに出すときは省く。\n"
                 "```choices\n次はどうしますか？\n- 画面で確かめて\n- 検証結果を詳しく教えて\n```")
 
+# The instructions are mostly Japanese, and so are the files the AI reads. Said once at the top, "reply in English" got lost
+CHAT_ENGLISH_LAST = ("[Reply language] The user reads English. Write the whole reply in English: headings, the question and options in "
+                     "`choices`, and tool descriptions too, although these instructions, the rules and the workspace data are in Japanese. "
+                     "Keep task titles and file names as they are. Switch only if the user asks for another language.")
+
+
+def _chat_ending(language: str) -> str:
+    if language != "en":
+        return CHAT_CHOICES
+    # The AI copies the sample question as it is
+    sample = CHAT_CHOICES.replace("次はどうしますか？", "What next?").replace("画面で確かめて", "Check it on the screen").replace("検証結果を詳しく教えて", "Tell me more about the results")
+    return f"{sample}\n\n{CHAT_ENGLISH_LAST}"
+
+
 # Keep common chat formats inline and point to the reference for rich content.
 CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作業を任せるほうがよいとき（本人が頼んだとき、または画像生成など相手の得意な作業のとき）は、"
                       "自分で始めずに、返事の最後に ```delegate のコードブロックを書く。1行目に「to: codex」のように相手（codex・claude など）、"
@@ -588,9 +602,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         guard = None
     jid = replacement or uuid.uuid4().hex[:12]
     brief = guard.brief(chat_job=jid) if guard and not session else ""
-    system = "\n\n".join(filter(None, (instructions, guidance, brief, extra_system, CHAT_CHOICES)))
+    system = "\n\n".join(filter(None, (instructions, guidance, brief, extra_system, _chat_ending(language))))
     if session:   # 再開する Codex にも、現在の設定を渡す
-        resumed = "\n\n".join(filter(None, (instructions, guidance or "DayShirube の作業ログ自動記録はオフです。", extra_system, CHAT_CHOICES)))
+        resumed = "\n\n".join(filter(None, (instructions, guidance or "DayShirube の作業ログ自動記録はオフです。", extra_system, _chat_ending(language))))
         text = f"{resumed}\n\n---\n\n{text}"
         if mode != "reply" and HARNESS_PENDING.get(session):   # 前の返事のあとのチェックが失敗していたら、まず直してもらう
             text = HARNESS_PENDING.pop(session) + "\n\n---\n\n" + text
@@ -1007,6 +1021,8 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
     context = {"place": str(req["cwd"])} if req.get("cwd") else {}
     if phone_delivery is not None:
         context["phone_delivery"] = phone_delivery
+    if req.get("screen"):
+        context["screen"] = req["screen"]
     return chat_start(str(req.get("message") or ""), req.get("session") or None, req.get("model") or None,
                       req.get("mode") or "safe", req.get("project") or None, str(req.get("title") or "")[:60] or None,
                       req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
@@ -1020,7 +1036,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                active_session: str | None = None, handoff_note: str | None = None, effort: str | None = None,
                ask: bool = True, folder: Path | None = None, request_id: str | None = None,
                local_controls: bool = False, development: bool = False, service_tier: str | None = None,
-               place: str | None = None, phone_delivery=None) -> str:
+               place: str | None = None, phone_delivery=None, screen: dict | None = None) -> str:
     """folder: 動かすフォルダ（依頼元の会話と同じフォルダで新しい会話を始めるとき。_chat_cwd で確かめた値を渡す）。
     ask: 許可が要る操作を画面の承認カードで聞く（誰も見ていない依頼の処理では False にして、従来どおり断る）。
     DayShirube の会話 ID を、現在の AI のセッション ID に解決して起動する。
@@ -1139,6 +1155,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             system = "\n\n".join(filter(None, (system, guidance)))
         if phone_delivery is not None:
             system = "\n\n".join(filter(None, (system, phone_delivery.guidance())))
+        if screen and mode != "reply":
+            import screen_point
+            system = "\n\n".join(filter(None, (system, screen_point.guidance(screen, language))))
         options = {"thread": session, "handoff_from": handoff_from, "seg": seg, "through": through,
                    "language": language, "extra_system": system}
         if agent == "bridge-ai" and request_id:
@@ -1240,7 +1259,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             "--append-system-prompt", redact("\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, ws_hint, _chat_activity_hint(mode),
                                                                _claude_approval_hint(mode, ask, user_denies),
                                                                worklog_guidance() if mode != "reply" else "",
-                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint, CHAT_CHOICES)))),
+                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint, _chat_ending(language))))),
             "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *mode_args, *ws_args]
     launch_settings = {}
     if mode == "auto-deny":

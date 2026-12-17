@@ -422,6 +422,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
       model: model || undefined, effort: effort || undefined, service_tier: speed || undefined, mode, agent: !sid || handoff ? agent : undefined,
       active_session: activeSession, handoff_from: handoff ? activeSession : undefined, handoff_note: chatRedactKeys(handoff?.note) || undefined,
       title: sid ? undefined : chatRedactKeys(title || P.title), welcome: welcome || undefined,
+      screen: typeof screenPoint !== "undefined" ? screenPoint.context(msgs) : undefined,
       images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined };
     const r = await (P.submitChat ? P.submitChat(body) : api("/api/chat", body));
     chatTrackRun(r.job, pending);
@@ -601,6 +602,7 @@ function chatApply(run, r) {
   const donePane = r.done ? paneOfMsgs(msgs) : -1;
   if ((r.done && donePane >= 0 && chatVisible(donePane)) || (approvalChanged && route() === "chat")) render(false);
   else if (r.done) chatPaintSoft();
+  if (r.done && !run.stopped && typeof screenPoint !== "undefined") screenPoint.arrived(msgs);
 }
 // ================= チャットの画像添付（貼り付け・ドラッグ＆ドロップ・ボタン） =================
 // 長い辺が 1568px を超える画像は縮小（Claude が読む上限の目安）。PNG はできるだけ PNG のまま（文字がにじまないように）

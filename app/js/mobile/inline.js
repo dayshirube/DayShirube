@@ -46,6 +46,8 @@ function minlineHtml(html, cwd, done, act = false) {
     else box.innerHTML = `<span class="m-cw-wait">${esc(tr("返事が終わったら表示します"))}</span>`;
     code.parentElement.replaceWith(box);
   }
+  // Places on the PC's Today screen (features/screen-point.js) are plain words here
+  for (const a of t.content.querySelectorAll('a[href^="#point:"]')) a.replaceWith(...a.childNodes);
   cinAlerts(t.content);
   cinPaths(t.content, cwd, (src) => mdocLocal(src, cwd)?.path);
   cinTasks(t.content);

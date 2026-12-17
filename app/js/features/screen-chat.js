@@ -151,5 +151,7 @@ const screenChat = (() => {
   function intro(msgs) {
     return current?.msgs === msgs ? current.prefix : "";
   }
-  return { open, html, paint, fold, intro, held, repaint };
+  /** True while this conversation is the one open beside the screen. */
+  const holds = (msgs) => !!(active(route()) && current.msgs === msgs && $("#screenChat"));
+  return { open, html, paint, fold, intro, held, holds, repaint };
 })();

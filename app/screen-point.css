@@ -1,0 +1,26 @@
+/* Places a reply points at (js/features/screen-point.js): numbered buttons in the reply, rings on the screen */
+.chat-point { display:inline; padding:0 1px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-align:inherit;
+  text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; cursor:pointer; }
+.chat-point::before, .screen-point i::before { content:attr(data-n); display:inline-grid; place-items:center; border-radius:99px;
+  background:var(--accent); color:var(--on-accent, #fff); font-weight:700; font-style:normal; line-height:1; text-decoration:none; }
+.chat-point::before { width:1.45em; height:1.45em; margin-right:.35em; font-size:.74em; vertical-align:.12em; }
+.chat-point:hover { text-decoration-thickness:2px; }
+.chat-point:disabled { cursor:default; opacity:.75; }
+/* Never over the chat window: screen-point.js cuts it out of this layer */
+.screen-point { position:fixed; inset:0; z-index:29; pointer-events:none; opacity:0; transition:opacity .25s; }
+.screen-point.on { opacity:1; }
+.screen-point i { position:absolute; left:0; top:0; border:2.5px solid var(--accent);
+  box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 30px color-mix(in srgb, var(--accent) 30%, transparent); }
+.screen-point i.off { visibility:hidden; }
+.screen-point i:not([data-n])::before { content:none; }
+.screen-point i::before { position:absolute; left:-11px; top:-11px; width:24px; height:24px; font-size:13px; box-shadow:0 0 0 2px var(--surface); }
+@media (prefers-reduced-motion: no-preference) {
+  .screen-point i { animation:screen-point-pulse 1.1s ease-out 3; }
+  .screen-point i::before { animation:screen-point-pop .38s cubic-bezier(.3,1.5,.5,1) both; }
+}
+@keyframes screen-point-pulse {
+  from { box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent), 0 8px 30px color-mix(in srgb, var(--accent) 30%, transparent); }
+  to { box-shadow:0 0 0 16px transparent, 0 8px 30px color-mix(in srgb, var(--accent) 30%, transparent); }
+}
+@keyframes screen-point-pop { from { scale:0; } }
+@media print { .screen-point { display:none; } }
