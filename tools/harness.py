@@ -321,11 +321,11 @@ class ChatGuard:
         self.ws = ws
         self.h = load(ws)
         self.names = protect_names(self.h)
-        self.before = self._snap()
+        self.before = self._snap(self.h["after_edit"])
 
-    def _snap(self) -> dict[str, int]:
+    def _snap(self, rules: list[dict]) -> dict[str, int]:
         out = {}
-        for a in self.h["after_edit"]:
+        for a in rules:
             for f in self.ws.glob(a["when"]):
                 if f.is_file() and ".private." not in f.name:
                     try:
@@ -360,10 +360,11 @@ class ChatGuard:
 
     def after(self) -> list[str]:
         """返事のあと、書き換えたパスに合う after_edit を走らせる。失敗したものだけ返す。"""
-        now = self._snap()
+        rules = load(self.ws)["after_edit"]
+        now = self._snap(rules)
         changed = [f for f, m in now.items() if self.before.get(f) != m] + [f for f in self.before if f not in now]
         out = []
-        for a in self.h["after_edit"]:
+        for a in rules:
             hit = [f for f in changed if fnmatch.fnmatch(str(Path(f).relative_to(self.ws)), a["when"])]
             if not hit:
                 continue
