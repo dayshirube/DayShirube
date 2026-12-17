@@ -1545,7 +1545,6 @@ const UI_MESSAGES_EN = {
   "ランチャー": "Launcher",
   "AI エージェント": "AI Agents",
   "設定": "Settings",
-  "ショートカットキーの一覧（?）": "Keyboard shortcuts (?)",
   "ショートカットキーの一覧": "Keyboard shortcuts",
   "サイドバーを整える（使わない画面を隠す）": "Choose which screens appear in the sidebar",
   "サイドバーを整える": "Customize sidebar",
