@@ -3,7 +3,7 @@
 
 // 「…」に出す書き出し。ワークスペースのパック（自作・人からもらったもの）だけ。自分用のコード派生は渡せないので出さない
 function packBundleAction(p) {
-  if (!SERVED || p.official || p.kind === "feature" || p.error || p.based_on?.mode === "code") return "";
+  if (!SERVED || p.official || p.kind === "feature" || p.error || p.based_on?.mode === "code" || packRemixPrivate(p)) return "";
   return `<button type="button" class="pk-action" data-pack-export="${esc(p.id)}">${I.down}${tr("ファイルに書き出す")}</button>`;
 }
 

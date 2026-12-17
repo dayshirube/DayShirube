@@ -24,7 +24,7 @@ function brFit(text, font, max) {
 // 版を古い順に（履歴が無ければ今の版だけ）
 const brVersions = (item) => item.history?.length ? item.history.slice().reverse()
   : [{ version: item.version || "", date: "", notes: [] }];
-const brKind = (item) => item.based_on?.mode === "code" ? "コード派生" : PACK_KIND_LABEL[item.kind] || "派生";
+const brKind = (item) => item.based_on?.mode === "code" ? "コード派生" : item.based_on?.mode === "remix" ? "改造版" : PACK_KIND_LABEL[item.kind] || "派生";
 const brMine = (n) => n.kind === "pack" && !n.item.official && !n.item.source_catalog;
 
 function packBranchLayout(p, nodes) {

@@ -46,7 +46,8 @@ function packCatalogSection() {
     }
     return packCard({
       item, icon: item.id, controls: actions,
-      meta: [item.version && "v" + item.version, item.catalog].filter(Boolean).map(esc).join(" · "),
+      meta: [item.version && "v" + item.version, item.catalog, item.based_on?.mode === "remix" && packBasedOnText(item.based_on)]
+        .filter(Boolean).map(esc).join(" · "),
       kind: "catalog",
     });
   });
@@ -91,6 +92,11 @@ async function packCatalogUpdate(id) {
     const ch = (await api("/api/pack-catalog", { action: "check", id })).change;
     if (ch.error) throw new Error(ch.error);
     if (ch.same) { toast(tr("新しい版はありません")); return; }
+    if (ch.edited) {   // edited here: carry the edits over instead of replacing them
+      const p = D.packs.find((x) => x.id === id);
+      if (await packCodeForkUpdate(p, { ...ch.merge, kept: true })) location.reload();
+      return;
+    }
     const lines = [tr("{0} を更新しますか？（{1} → {2}）", { 0: id, 1: ch.from || "?", 2: ch.to || "?" }), ""];
     for (const [k, label] of [["added", "足されるファイル"], ["removed", "消えるファイル"], ["changed", "変わるファイル"]]) if (ch[k]?.length) lines.push(tr(label) + ": " + ch[k].join("・"));
     const nameOf = (x) => PACK_CAT.data?.packs?.find((p) => p.id === x)?.name || x;
@@ -100,6 +106,7 @@ async function packCatalogUpdate(id) {
     if (ch.more_permissions?.length) lines.push(tr("増える権限") + ": " + ch.more_permissions.map((p) => tr(PACK_PERM[p] || p)).join("・"));
     if (ch.more_network?.length) lines.push(tr("増える通信の宛先") + ": " + ch.more_network.join("・"));
     if (ch.ai_text_changed) lines.push(tr("AI への指示（スキル・ルール）が変わります"));
+    if (ch.edited === null) lines.push("", tr("手元で変えたかどうかは確かめられません。今の版は控えに残し、「前の版に切り替える」で戻せます。"));
     if (ch.needs_confirm) lines.push("", tr("更新すると外れます。中身を確かめてから入れ直してください。"));
     if (!(await askOk(lines.join("\n"), { ok: tr("更新する") }))) return;
     const r = (await packCatalogPost({ action: "update", id, token: ch.token })).change;

@@ -251,7 +251,8 @@ def _diffs(own: dict, merged: dict, names: list[str]) -> dict[str, str]:
     return patches
 
 
-def _preview(base: dict, own: dict, upstream: dict, meta: dict, choices, expected_source: str) -> tuple[dict, dict]:
+def preview_merge(base: dict, own: dict, upstream: dict, choices, expected_source: str, mark) -> tuple[dict, dict]:
+    """Three-way merge without touching the folder. mark(fields) records the new upstream in the merged pack.yaml."""
     source = sha256(f"{_hash(base)}:{_hash(own)}:{_hash(upstream)}".encode()).hexdigest()
     if expected_source and expected_source != source:
         raise ValueError("確認後に内容が変わりました。もう一度差分を確認してください")
@@ -259,7 +260,7 @@ def _preview(base: dict, own: dict, upstream: dict, meta: dict, choices, expecte
     fields, field_conflicts = pack_code_merge.merge_manifest(_settings(base), manifest, _settings(upstream))
     merged, file_conflicts = pack_code_merge.merge_files(base, own, upstream)
     pending, selected = pack_code_merge.resolve(fields, merged, file_conflicts + field_conflicts, choices)
-    _set_version(fields, meta["id"], upstream)
+    mark(fields)
     _set_manifest(merged, fields)
     changes = packs.file_changes(own, merged)
     pending_files = {item.key for item in pending if item.kind == "file"}
@@ -272,8 +273,8 @@ def _preview(base: dict, own: dict, upstream: dict, meta: dict, choices, expecte
     error = ("ファイルとフォルダが同じパスになります: " + "・".join(sorted(overlaps))) if overlaps else ""
     return merged, {**changes, "conflicts": [item.label for item in pending], "diffs": patches,
                     "items": pack_code_merge.describe_conflicts(file_conflicts + field_conflicts),
-                    "from": meta["version"], "to": fields["based_on"]["version"],
-                    "available": meta["sha256"] != fields["based_on"]["sha256"],
+                    "from": str(_settings(base).get("version") or ""), "to": str(_settings(upstream).get("version") or ""),
+                    "available": _hash(base) != _hash(upstream),
                     "source_token": source, "token": token, "error": error,
                     "disable": bool(any(more.values()) or ai_changed), "access": more, "ai_changed": ai_changed}
 
@@ -311,27 +312,40 @@ def rebase(ws: Path, pack_id: str, *, apply: bool = False, expected: str = "",
         if _hash(base) != meta["sha256"]:
             raise ValueError("元の控え（.base）が作成時の内容と一致しません")
         upstream = _files(pack_fork.parent_dir(path, meta))
-        merged, change = _preview(base, own, upstream, meta, choices, source)
-        if expected and change["token"] != expected:
-            raise ValueError("確認後に内容が変わりました。もう一度差分を確認してください")
-        change["applied"] = False
-        if not change["available"] or change["conflicts"] or change["error"]:
-            return change
-        with tempfile.TemporaryDirectory(prefix=".rebase-", dir=path.parent) as tmp:
-            stage = Path(tmp) / path.name
-            _populate(stage, merged)
-            change["error"] = _check(stage, meta["id"]) or ""
-            if change["error"] or not apply:
-                return change
-            _populate(stage / ".base", upstream)
-            _populate(stage / ".prev", own)
-            _populate(stage / ".prev" / ".base", base)
-            if change["disable"]:
-                state["enabled"] = sorted(set(state.get("enabled") or []) - {pack_id})
-            _swap(path, stage, ws, state if change["disable"] else None)
-            change["applied"] = True
-        packs._redeploy(ws)
+        return advance(ws, state, path, (base, own, upstream), lambda fields: _set_version(fields, meta["id"], upstream),
+                       lambda stage: _check(stage, meta["id"]), apply=apply, expected=expected, source=source, choices=choices)
+
+
+def advance(ws: Path, state: dict, path: Path, trees: tuple[dict, dict, dict], mark, check, *,
+            apply: bool, expected: str, source: str, choices: dict | None) -> dict:
+    """Merge (base, own, upstream) and, when applying, swap the folder in and keep the previous version in .prev."""
+    base, own, upstream = trees
+    merged, change = preview_merge(base, own, upstream, choices, source, mark)
+    if expected and change["token"] != expected:
+        raise ValueError("確認後に内容が変わりました。もう一度差分を確認してください")
+    change["applied"] = False
+    if not change["available"] or change["conflicts"] or change["error"]:
         return change
+    with tempfile.TemporaryDirectory(prefix=".rebase-", dir=path.parent) as tmp:
+        stage = Path(tmp) / path.name
+        _populate(stage, merged)
+        change["error"] = check(stage) or ""
+        if change["error"] or not apply:
+            return change
+        _populate(stage / ".base", upstream)
+        keep_previous(stage, own, base)
+        if change["disable"]:
+            state["enabled"] = sorted(set(state.get("enabled") or []) - {path.name})
+        _swap(path, stage, ws, state if change["disable"] else None)
+        change["applied"] = True
+    packs._redeploy(ws)
+    return change
+
+
+def keep_previous(stage: Path, own: dict, base: dict | None) -> None:
+    _populate(stage / ".prev", own)
+    if base is not None:
+        _populate(stage / ".prev" / ".base", base)
 
 
 def undo(ws: Path, pack_id: str) -> None:
@@ -345,22 +359,26 @@ def undo(ws: Path, pack_id: str) -> None:
         marker = pack_fork.based_on(_settings(prior))
         if not marker or marker["mode"] != "code" or marker["id"] != meta["id"] or marker["sha256"] != _hash(base):
             raise ValueError("取り込む前の版の控えが一致しません")
-        with tempfile.TemporaryDirectory(prefix=".undo-", dir=path.parent) as tmp:
-            stage = Path(tmp) / path.name
-            _populate(stage, prior)
+        restore_previous(ws, state, path, prior, base, lambda stage: _check(stage, meta["id"]))
+
+
+def restore_previous(ws: Path, state: dict, path: Path, prior: dict, base: dict | None, check) -> None:
+    """Swap .prev back in. The version being left is kept too, so the switch can be reversed."""
+    with tempfile.TemporaryDirectory(prefix=".undo-", dir=path.parent) as tmp:
+        stage = Path(tmp) / path.name
+        _populate(stage, prior)
+        if base is not None:
             _populate(stage / ".base", base)
-            if problem := _check(stage, meta["id"]):
-                raise ValueError(problem)
-            # 巻き戻し前の編集も、再度戻せるように残す。
-            own = _files(path)
-            _populate(stage / ".prev", own)
-            _populate(stage / ".prev" / ".base", _files(path / ".base"))
-            more, ai_changed = _approval_changes(own, prior)
-            disable = any(more.values()) or ai_changed
-            if disable:
-                state["enabled"] = sorted(set(state.get("enabled") or []) - {pack_id})
-            _swap(path, stage, ws, state if disable else None)
-        packs._redeploy(ws)
+        if problem := check(stage):
+            raise ValueError(problem)
+        own = _files(path)
+        keep_previous(stage, own, _files(path / ".base") if (path / ".base").is_dir() else None)
+        more, ai_changed = _approval_changes(own, prior)
+        disable = any(more.values()) or ai_changed
+        if disable:
+            state["enabled"] = sorted(set(state.get("enabled") or []) - {path.name})
+        _swap(path, stage, ws, state if disable else None)
+    packs._redeploy(ws)
 
 
 def describe(change: dict) -> list[str]:

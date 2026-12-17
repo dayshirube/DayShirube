@@ -5,7 +5,7 @@
 
 // Own packs that can go to the catalog: made in this workspace, not received from a catalog, not a code fork
 function packProposeAction(p) {
-  if (!SERVED || p.official || p.error || p.source_catalog || p.source || p.based_on?.mode === "code") return "";
+  if (!SERVED || p.official || p.error || p.source_catalog || p.source || p.based_on?.mode === "code" || packRemixPrivate(p)) return "";
   return `<button type="button" class="pk-action" data-pk-propose="${esc(p.id)}">${I.globe}${tr("みんなに公開を申請")}</button>`;
 }
 
@@ -59,6 +59,17 @@ function packProposeImages(c) {
       <img src="${esc(url)}" alt="${esc(f)}"><span>${esc(f.slice(f.lastIndexOf("/") + 1))}</span></button>`).join("")}</div></section>`;
 }
 
+// Whether others may publish remixes: the author decides before the first proposal (pack.yaml sharing)
+function packProposeSharing(c) {
+  if (!c.id || (c.kind || "pack") !== "pack") return "";
+  const option = (value, icon, label, note) => `<label class="pk-propose-share"><input type="radio" name="sharing" value="${value}" data-pk-propose-sharing ${c.sharing === value ? "checked" : ""}>
+    ${icon}<span><b>${esc(tr(label))}</b><small>${esc(tr(note))}</small></span></label>`;
+  return `<fieldset class="pk-propose-sharing"><legend>${tr("ほかの人の改造")}</legend>
+    ${option("open", I.globe, "改造して公開してよい（おすすめ）", "あなたの名前を残したまま、改善した版を公開できます")}
+    ${option("personal", I.shield, "自分用の改造まで", "改造した版の公開やファイル渡しはできません")}
+    ${c.sharing ? "" : `<p class="sub">${tr("どちらかを選ぶと申請できます")}</p>`}</fieldset>`;
+}
+
 function packProposeHtml(c) {
   const row = (label, value) => `<tr><th>${esc(tr(label))}</th><td>${value}</td></tr>`;
   const list = (xs) => xs.length ? xs.map((x) => `<code>${esc(x)}</code>`).join(" ") : esc(tr("なし"));
@@ -69,13 +80,14 @@ function packProposeHtml(c) {
   const notes = [...c.findings.map((f) => `${f.path}${f.line ? ":" + f.line : ""} ${f.why}`), ...c.unchecked.filter((x) => !c.previews?.[x]).map((x) => tr("自動で点検できなかったファイル: {0}", { 0: x }))];
   const findings = notes.length ? `<details class="pk-propose-notes" open><summary>${tr("確かめてほしいところ（{0}件）", { 0: notes.length })}</summary>
     <ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
-  const ready = c.github.login && !c.problems.length;
+  const ready = c.github.login && !c.problems.length && (c.sharing || (c.kind || "pack") !== "pack");
   return `<form method="dialog" class="pk-propose">
     <header class="ask-head"><h3>${tr("「{0}」をみんなに公開", { 0: esc(c.name) })}</h3></header>
     <p class="ask-hint">${tr("DayShirube の公式の置き場に申請（プルリクエスト）を出します。審査のあと「みんなのパック」に載ります。申請の中身は GitHub で誰でも見られます。")}</p>
     ${packProposeGithub(c.github)}${last}${blocks}
+    ${packProposeSharing(c)}
     <table class="pk-propose-table">
-      ${row("版", esc(c.version))}${row("権限", list(c.permissions.map((x) => tr(PACK_PERM[x] || x))))}${row("通信先", list(c.network))}
+      ${c.based_on?.mode === "remix" ? row("元のパック", esc(packBasedOnText(c.based_on))) : ""}${row("版", esc(c.version))}${row("権限", list(c.permissions.map((x) => tr(PACK_PERM[x] || x))))}${row("通信先", list(c.network))}
     </table>
     ${c.id ? packProposeFiles(c) : ""}
     ${packProposeImages(c)}
@@ -135,6 +147,22 @@ document.addEventListener("click", (e) => {
     const items = [...dialog.querySelectorAll(".pk-propose-block li")].map((li) => "- " + li.textContent);
     dialog.close();
     chatOpenDraft(tr("パック「{0}」（packs/{0}）をみんなに公開したいので、次を直してください。", { 0: dialog.dataset.pack }) + "\n" + items.join("\n") + "\n");
+  }
+});
+// The choice is written to pack.yaml, so the files to send are prepared again
+document.addEventListener("change", async (e) => {
+  const choice = e.target.closest?.("[data-pk-propose-sharing]"); if (!choice) return;
+  const dialog = choice.closest(".pk-propose-dialog"), id = dialog.dataset.pack;
+  dialog.querySelectorAll("input, [data-pk-propose-send]").forEach((x) => { x.disabled = true; });
+  try {
+    D.packs = (await api("/api/pack-sharing", { id, sharing: choice.value })).packs;
+    const c = await api("/api/pack-catalog", { action: "propose-check", id });
+    dialog.dataset.candidate = c.id;
+    dialog.innerHTML = packProposeHtml(c);
+    dialog.querySelector(`[data-pk-propose-sharing][value="${choice.value}"]`)?.focus();
+  } catch (ex) {
+    dialog.close();
+    toast(tr("保存できませんでした: {error}", { error: ex.message }), "err");
   }
 });
 document.addEventListener("change", (e) => {

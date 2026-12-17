@@ -312,7 +312,11 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
         elif official and "customize" in m:
             import pack_customize
             rec["customize"] = pack_customize.schema(m)
+        if not official and not code_parent:
+            rec["can_undo"] = (d / ".prev" / "pack.yaml").is_file()
         if based:
+            if based["mode"] == "remix" and rec["kind"] != "pack":
+                raise ValueError("based_on の remix は、画面を持つ通常のパックで使えます")
             if based["mode"] == "values" and (official or rec["kind"] not in ("skin", "customization")):
                 raise ValueError("based_on の values は着せ替えと値の派生で使えます")
             rec["based_on"] = pack_fork.parent_info(d, ws=ws, check_updates=check_updates, feature_values=value_profile)
@@ -326,6 +330,11 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
         # Code forks do not inherit sandboxed screens or the source pack's private editions.
         rec["forkable"] = (official and rec["kind"] == "pack" and not rec["screens"]
                            and bool(rec["scripts"] or rec["styles"] or rec["server"]))
+        # A remix stays in the frame, so only packs that live there entirely can be one (tools/pack_remix.py).
+        import pack_remix
+        rec["remixable"] = (rec["kind"] in ("pack", "feature") and bool(rec["screens"]) and not code_parent and not rec["features"]
+                            and not (rec["routes"] or rec["scripts"] or rec["styles"] or rec["server"])
+                            and d.name not in pack_remix.BLOCKED)
         if rec["kind"] == "skin":
             _skin_record(d, rec, ws=ws)
         if not rec["readme"] and not official and rec["source"] == f"dayshirube/packs/packs/{d.name}":
@@ -1265,7 +1274,7 @@ class Fetched:
 
     def copy_to(self, dst: Path, *, catalog: str = "") -> None:
         import shutil
-        shutil.copytree(self.base, dst, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
+        shutil.copytree(self.base, dst, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store", ".base", ".prev"))
         check_tree(dst)
         manifest = dst / "pack.yaml"
         if catalog or "source_catalog" in self.manifest:
@@ -1302,7 +1311,7 @@ def file_hashes(d: Path) -> dict[str, str]:
     out = {}
     for f in sorted(d.rglob("*")):
         rel = f.relative_to(d)
-        if not any(x in (".git", "__pycache__") for x in rel.parts) and f.name != ".DS_Store" and f.is_file():
+        if not any(x in (".git", "__pycache__", ".base", ".prev") for x in rel.parts) and f.name != ".DS_Store" and f.is_file():
             digest = hashlib.sha256()
             with f.open("rb") as stream:
                 for chunk in iter(lambda: stream.read(262144), b""):
@@ -1424,7 +1433,7 @@ def new_pack(ws: Path, pack_id: str, name: str = "", skin: bool = False, *,
         'icon: ""   # 完成前に用途が伝わる線画を作り、24×24 の SVG の path の d を入れる\n'
         f"screens:\n  - {{route: {pack_id}, title: {title}, file: index.html}}   # group: plan|work|record|info（サイドバーの置き場）、key: 開く文字キー\n"
         f"permissions: []   # tasks（タスクと大枠を読む）・network（network: の宛先に通信）\n"
-        "sharing: personal   # このパックをもとにした派生を配ってよいなら open（自分用の改造までなら personal）\n", encoding="utf-8")
+        "# sharing: open   # 改造して公開してよいか（open・personal）。公開を申請するときに選ぶ\n", encoding="utf-8")
     (d / "CHANGELOG.md").write_text(pack_lineage.first_changelog(), encoding="utf-8")
     (d / "index.html").write_text(
         "<!doctype html>\n<meta charset=\"utf-8\">\n"

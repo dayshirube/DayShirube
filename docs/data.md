@@ -127,7 +127,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `packs/<id>/pack.yaml`・`theme.yaml` | 派生した着せ替えは `pack.yaml` の `based_on` に元の情報を、`theme.yaml` に形式の版と変更した値を保存します。適用するときは元の最新の値に重ねます。カタログから受け取ったパックは取得元の URL を `source_catalog` に記録します。派生がカタログのパックを元にしている場合は `based_on.catalog` と元の ID で照合します。切り離すと現在の色と形を `theme.yaml` に保存し、`based_on` を外します。 |
 | `packs/<id>/CHANGELOG.md`・`pack.yaml` の `sharing` | 版の履歴は `## 版 — YYYY-MM-DD` と箇条書きで新しい順に書きます（パックの説明の「版の履歴」）。`sharing` は派生の公開範囲で、`open`（改造して公開してよい）か `personal`（自分用の改造まで）。書いていなければ公式は `open`、それ以外は `personal`。置き場の `catalog.json` の各パックにも `history`・`sharing`・`based_on`・`kind` を載せられます。 |
 | `packs/<id>/pack.yaml`・`overrides.yaml` | 公式パックの値の派生は `kind: customization` と `based_on` で元を指定し、変更した文言・選択肢・表示と順番だけを保存します。使う派生の ID は `data/packs.yaml` の `enabled` に保存します。 |
-| `packs/<id>/.base/`・`.prev/` | コード派生の3者マージの土台と、更新前の派生一式。利用データは元のパックと共有します。 |
+| `packs/<id>/.base/`・`.prev/` | 更新を合流させるための控え。`.base/` は受け取ったとき（派生なら元）の中身、`.prev/` は更新前の一式。カタログのパック・改造版・コード派生が持ちます。配布物には入りません。 |
 | `data/packs.yaml` の `forks` と `.bridge/code-forks/` | コード派生を作成した記録と、同期されない PC ごとの控え。両方が一致した派生をその PC で有効にできます。 |
 | `data/pack-reports/<id>.json` | この端末でパック画面に関連付けた HTML 資料。ルート名ごとに資料の相対パスと切り替えの表示名を指定する（[パックの窓口](packs.md)）。 |
 | `data/document-organizer/<提案ID>.json` | 資料整理の対象、原本のハッシュ、変更箇所、理由、出典と本人の決定。本文診断（`editorial`）は観点・見出し・該当行またはページ・原文と改善案・矛盾の照合箇所を保持します。同じ版の別々の一節を個別に適用・復元でき、中断した操作も再開できます。 |

@@ -161,7 +161,7 @@ document.addEventListener("click", async event => {
   b.disabled = true;
   try {
     const suggestion = JSON.parse(b.dataset.forkProposal);
-    const p = (D.packs || []).find(item => item.id === suggestion.id && item.code_fork);
+    const p = (D.packs || []).find(item => item.id === suggestion.id && !item.official);
     if (!p) throw new Error(tr("このPCで作ったコード派生が見つかりません。"));
     const change = await api("/api/pack-code-fork", { action: "preview", id: p.id, source: suggestion.token });
     if (!change.available || !change.items.some(item => item.key === suggestion.key && item.editable)) {

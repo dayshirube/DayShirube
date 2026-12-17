@@ -94,7 +94,7 @@ def clean_based_on(raw, id_re) -> dict | None:
     src = str(raw.get("source") or "official")
     if src not in ("official", "catalog"):
         return None
-    out = {"id": str(raw["id"]), "source": src, "mode": "code" if raw.get("mode") == "code" else "values"}
+    out = {"id": str(raw["id"]), "source": src, "mode": raw["mode"] if raw.get("mode") in ("code", "remix") else "values"}
     if src == "catalog":
         import pack_fork
         cat = raw.get("catalog")
@@ -103,6 +103,8 @@ def clean_based_on(raw, id_re) -> dict | None:
         out["catalog"] = cat
     if _VER.fullmatch(str(raw.get("version") or "")):
         out["version"] = str(raw["version"])
+    if out["mode"] == "remix":   # credit, shown even when the original is in none of the registered catalogs
+        out.update({k: " ".join(raw[k].split())[:80] for k in ("name", "author") if isinstance(raw.get(k), str)})
     return out
 
 

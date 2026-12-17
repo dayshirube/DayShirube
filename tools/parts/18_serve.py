@@ -1560,6 +1560,7 @@ def serve(port: int = 8765) -> None:
                 try:
                     import pack_code_fork
                     import pack_code_merge
+                    import pack_remix
                     import packs
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     act, pid = req.get("action"), str(req.get("id") or "")
@@ -1567,27 +1568,32 @@ def serve(port: int = 8765) -> None:
                     source = str(req.get("source") or "")
                     if act == "preview":
                         try:
-                            review = pack_code_fork.rebase(ROOT, pid, source=source, choices=choices)
+                            review = pack_remix.merge_any(ROOT, pid, source=source, choices=choices)
                         except pack_code_merge.ChoiceError as ex:
                             return self._json(200, {"choice_error": str(ex)})
                         return self._json(200, review)
+                    made = {}
                     with _BACKUP_LOCK:
-                        if act == "create":
+                        if act == "remix":
+                            made = {"remix": pack_remix.create(ROOT, str(req.get("parent") or ""), str(req.get("name") or ""),
+                                                               records=req.get("records") is not False)}
+                            pid = made["remix"]["id"]
+                        elif act == "create":
                             pack_code_fork.create(ROOT, str(req.get("parent") or ""), pid, str(req.get("name") or ""))
                         elif act == "apply":
                             token = req.get("token")
                             if not isinstance(token, str) or not token:
                                 raise ValueError("元の更新内容を先に確認してください")
-                            result = pack_code_fork.rebase(ROOT, pid, apply=True, expected=token, source=source, choices=choices)
+                            result = pack_remix.merge_any(ROOT, pid, apply=True, expected=token, source=source, choices=choices)
                             if not result["applied"]:
                                 return self._json(409, {"error": result["error"] or "取り込める更新がありません"})
                         elif act == "undo":
-                            pack_code_fork.undo(ROOT, pid)
+                            pack_remix.undo_any(ROOT, pid)
                         else:
                             raise ValueError("action が不明です")
                         build_app()
-                        backup(f"画面: コード派生 {pid} ({act})")
-                    return self._json(200, {"packs": packs.list_packs(ROOT, with_welcome=True)})
+                        backup(f"画面: パックの派生 {pid} ({act})")
+                    return self._json(200, {**made, "packs": packs.list_packs(ROOT, with_welcome=True)})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/pack-catalog":  # 置き場: 写す（add）・更新の中身を見る（check）・更新する（update）・置き場の一覧を変える（catalogs）

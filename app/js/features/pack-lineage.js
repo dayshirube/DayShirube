@@ -82,7 +82,7 @@ function packLineageNode(n) {
   const p = n.item;
   const catalog = n.kind === "catalog" ? ` data-pk-catalog="${esc(p.catalog_url || "")}"` : "";
   const mine = n.kind === "pack" && !p.official && !p.source_catalog;
-  const kindLabel = p.based_on?.mode === "code" ? "コード派生" : PACK_KIND_LABEL[p.kind] || "派生";
+  const kindLabel = p.based_on?.mode === "code" ? "コード派生" : p.based_on?.mode === "remix" ? "改造版" : PACK_KIND_LABEL[p.kind] || "派生";
   const from = p.based_on?.version ? tr("元の v{0} から", { 0: esc(p.based_on.version) }) : "";
   const action = packLineageAction(n);
   const tags = [`<span class="pk-tree-kind">${esc(tr(kindLabel))}</span>`,
@@ -109,16 +109,17 @@ function packLineageCreate(p, kind) {
   if (kind !== "pack" || !SERVED || p.error) return "";
   const buttons = (p.kind === "skin" && p.theme ? `<button type="button" class="pk-action" data-look-fork="${esc(p.id)}">${I.plus}${tr("これをもとに作る")}</button>` : "")
     + (typeof packCustomizeActions === "function" && p.customize ? packCustomizeActions(p) : "")
+    + packRemixAction(p)
     + (typeof packCodeForkActions === "function" && p.forkable ? packCodeForkActions(p) : "");
   return buttons ? `<div class="pk-lineage-create"><p class="sub">${esc(tr(p.sharing === "open"
-    ? "このパックをもとに自分用に作れます。値の派生・着せ替えは配布候補にもできます。"
+    ? "このパックをもとに自分用に作れます。改造版・値の派生・着せ替えは、ほかの人にも配れます。"
     : "このパックをもとに自分用に作れます。作者の希望で、派生は配れません。"))}</p>
     <div class="pk-card-foot">${buttons}</div></div>` : "";
 }
 
 // 自分で作ったパックの公開範囲（ワークスペースの packs/<id>/pack.yaml の sharing）
 function packSharingControl(p, kind) {
-  if (kind !== "pack" || p.official || p.source_catalog || p.source || p.based_on?.mode === "code" || !SERVED) return "";
+  if (kind !== "pack" || p.official || p.source_catalog || p.source || p.based_on?.mode === "code" || packRemixPrivate(p) || !SERVED) return "";
   return `<label class="pk-sharing-edit">${tr("このパックをもとにした派生の公開")}
     <select class="ds-input" data-pk-sharing="${esc(p.id)}">
       <option value="open" ${p.sharing === "open" ? "selected" : ""}>${tr("改造して公開してよい")}</option>

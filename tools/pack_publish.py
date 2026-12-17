@@ -124,7 +124,12 @@ def preview(ws: Path, pack_id: str, compare: str | None = None) -> dict:
         based = pack_fork.based_on(fields)
         if based and based["mode"] == "code":
             raise ValueError("自分用のコード派生は配布候補にできません")
-        if based and based["source"] == "local":
+        if based and based["mode"] == "remix":
+            import pack_remix
+            fields = pack_remix.publish_fields(ws, source, fields)
+            (candidate / "pack.yaml").write_text(yaml.safe_dump(fields, allow_unicode=True, sort_keys=False), encoding="utf-8")
+            based = pack_fork.based_on(fields)
+        elif based and based["source"] == "local":
             parent = pack_fork._manifest(pack_fork.parent_dir(source, based, feature_values=fields.get("kind") == "customization"))
             catalog = parent.get("source_catalog")
             if not catalog:
@@ -136,7 +141,7 @@ def preview(ws: Path, pack_id: str, compare: str | None = None) -> dict:
             raise ValueError("配布する派生の元には HTTPS のカタログを指定してください")
         if fields.get("source_catalog"):
             raise ValueError("受け取ったパックは、もとにして新しく作ってください")
-        if based:   # 元の作者が派生の公開を許しているか（pack.yaml の sharing。tools/pack_lineage.py）
+        if based and based["mode"] != "remix":   # 元の作者が派生の公開を許しているか（pack.yaml の sharing。tools/pack_lineage.py）
             import pack_lineage
             parent_dir = pack_fork.parent_dir(source, based, ws=ws, feature_values=fields.get("kind") == "customization")
             parent = pack_fork._manifest(parent_dir)

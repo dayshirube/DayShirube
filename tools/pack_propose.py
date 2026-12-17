@@ -268,6 +268,12 @@ def previews(candidate: Path, files: list[str]) -> dict[str, str]:
     return out
 
 
+def _sharing(manifest: dict) -> str:
+    """What the author chose about remixes, or empty while it is undecided (the dialog asks before sending)."""
+    value = manifest.get("sharing")
+    return value if value in pack_lineage.SHARING else ""
+
+
 def check(ws: Path, pack_id: str) -> dict:
     """Build a candidate and say what would block the proposal. Nothing is sent."""
     gh = status()
@@ -280,7 +286,7 @@ def check(ws: Path, pack_id: str) -> dict:
                 "version": str(manifest.get("version") or ""), "kind": manifest.get("kind") or "pack",
                 "permissions": [], "network": [], "author": "", "ai_files": [], "findings": [], "unchecked": [],
                 "problems": identity_problems(ws, manifest) + [str(ex)], "github": gh,
-                "last": last_proposal(ws, pack_id), "repository": OFFICIAL}
+                "sharing": _sharing(manifest), "last": last_proposal(ws, pack_id), "repository": OFFICIAL}
     record = candidate["pack"]
     manifest = yaml.safe_load((candidate["path"] / "pack.yaml").read_text(encoding="utf-8")) or {}
     blocks = identity_problems(ws, manifest) + problems(candidate["path"], manifest)
@@ -294,7 +300,8 @@ def check(ws: Path, pack_id: str) -> dict:
             "permissions": record.get("permissions") or [], "network": record.get("network") or [],
             "author": record.get("author") or "", "ai_files": review.get("ai_files") or [],
             "findings": [{"path": p, "line": n, "why": w} for p, n, w in review.get("findings") or []],
-            "unchecked": review.get("unchecked") or [], "problems": blocks, "github": gh,
+            "unchecked": review.get("unchecked") or [], "problems": blocks, "github": gh, "sharing": _sharing(manifest),
+            "based_on": manifest.get("based_on") if isinstance(manifest.get("based_on"), dict) else None,
             "last": last_proposal(ws, pack_id), "repository": OFFICIAL}
 
 
@@ -304,6 +311,8 @@ def propose(ws: Path, pack_id: str, candidate_id: str) -> dict:
     manifest = yaml.safe_load((candidate / "pack.yaml").read_text(encoding="utf-8")) or {}
     if blocks := identity_problems(ws, manifest) + problems(candidate, manifest):
         raise ValueError(blocks[0])
+    if not _sharing(manifest) and manifest.get("kind") not in DATA_KINDS:
+        raise ValueError("ほかの人が改造して公開してよいかを選んでください")
     login, _ = github._identity()
     if blocks := official_problems(manifest, login) + conflicts(pack_id, manifest, login):
         raise ValueError(blocks[0])

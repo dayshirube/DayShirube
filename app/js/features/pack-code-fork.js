@@ -56,6 +56,7 @@ function packCodeForkReview(change) {
   dlg.innerHTML = `<form method="dialog">
     <h3>${esc(tr(blocked ? "取り込みを止めました" : "元の更新を取り込む"))}</h3>
     <p>${esc(tr("元の版 {0} → {1}", { 0: change.from, 1: change.to }))}</p>
+    ${!blocked && change.kept ? `<p>${esc(tr("手元で直したところを引き継ぎます。"))}</p>` : ""}
     <div class="pk-fork-diffs">${sections.join("")}</div>
     ${change.error ? `<p class="pk-err">${esc(change.error)}</p>` : ""}
     ${change.disable ? `<p>${esc(tr("権限・通信先・AIへの指示に変更があります。取り込み後は停止します。"))}</p>` : ""}
@@ -72,8 +73,9 @@ function packCodeForkReview(change) {
   });
 }
 
-async function packCodeForkUpdate(p) {
-  const change = await api("/api/pack-code-fork", { action: "preview", id: p.id });
+// Also used for remixes and for received packs edited here (change: the review that came with the update check)
+async function packCodeForkUpdate(p, change = null) {
+  change ||= await api("/api/pack-code-fork", { action: "preview", id: p.id });
   if (!change.available) {
     toast(tr("元の更新はありません"));
     return false;

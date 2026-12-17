@@ -15,7 +15,7 @@ import packs
 import yaml
 
 SOURCES = ("official", "local", "catalog")
-MODES = ("values", "code")
+MODES = ("values", "code", "remix")   # remix: an independent copy of a framed pack (tools/pack_remix.py)
 MAX_DEPTH = 4                     # 元までにたどれる派生の数
 GROUPS = ("light", "dark", "shape")   # 中の鍵ごとに重ねる欄。ほかの欄は丸ごと置き換える
 
@@ -49,7 +49,9 @@ def based_on(manifest: dict) -> dict | None:
             raise ValueError("based_on.source が catalog のときは based_on.catalog に配布元を指定してください")
         out["catalog"] = b["catalog"]
     if out["mode"] not in MODES:
-        raise ValueError("based_on.mode は values（値）か code（自分用のコード）にしてください")
+        raise ValueError("based_on.mode は values（値）・code（自分用のコード）・remix（改造版）のどれかにしてください")
+    if out["mode"] == "remix":   # credit that stays readable when the original is not here
+        out.update({key: " ".join(str(b.get(key) or "").split())[:80] for key in ("name", "author", "author_id", "sharing", "sha256")})
     if out["mode"] == "code":
         if out["source"] != "official" or b.get("data", "shared") != "shared":
             raise ValueError("コード派生の元は公式パックです。データは元と共有します")
@@ -170,6 +172,9 @@ def parent_info(pack_dir: Path, *, ws: Path | None = None, check_updates: bool =
     b = based_on(_manifest(Path(pack_dir)))
     if not b:
         return None
+    if b["mode"] == "remix":
+        import pack_remix
+        return pack_remix.parent_info(pack_dir, b, ws, check_updates)
     parent = parent_dir(pack_dir, b, ws=ws, staged=pack_dir.parent, feature_values=feature_values)
     m = _manifest(parent)
     now = str(m.get("version") or "")
@@ -309,7 +314,7 @@ def cli(args: list[str], ws: Path) -> int:
     create.add_argument("parent")
     create.add_argument("id")
     create.add_argument("name", nargs="*")
-    create.add_argument("--mode", choices=MODES, default="values")
+    create.add_argument("--mode", choices=MODES)
     subs.add_parser("detach").add_argument("id")
     rebase = subs.add_parser("rebase")
     rebase.add_argument("id")
@@ -320,6 +325,12 @@ def cli(args: list[str], ws: Path) -> int:
     try:
         if opts.action == "fork":
             name = " ".join(opts.name)
+            record = packs.packs_by_id(ws).get(opts.parent, {})
+            if opts.mode == "remix" or (opts.mode is None and record.get("remixable")):
+                import pack_remix
+                result = pack_remix.create(ws, opts.parent, name, opts.id)
+                print(pack_remix.describe_created(result))
+                return 0
             if opts.mode == "code":
                 d = pack_code_fork.create(ws, opts.parent, opts.id, name)
             else:
@@ -337,11 +348,12 @@ def cli(args: list[str], ws: Path) -> int:
             detach(ws, opts.id)
             print(f"{opts.id} を元から切り離しました（今の見た目を theme.yaml に全部書きました）")
             return 0
+        import pack_remix
         if opts.undo:
-            pack_code_fork.undo(ws, opts.id)
+            pack_remix.undo_any(ws, opts.id)
             print(f"{opts.id} を取り込む前に戻しました")
             return 0
-        change = pack_code_fork.rebase(ws, opts.id, apply=opts.yes)
+        change = pack_remix.merge_any(ws, opts.id, apply=opts.yes)
         print("\n".join(pack_code_fork.describe(change)))
         if opts.yes and (change["conflicts"] or change["error"]):
             return 1

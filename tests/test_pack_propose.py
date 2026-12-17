@@ -32,7 +32,7 @@ class PackPropose(unittest.TestCase):
         manifest = self.source / "pack.yaml"
         manifest.write_text(manifest.read_text().replace('\nicon: ""', '\nicon: "M3 3h18v18H3Z"')
                             .replace('author: ""', 'author: "Example author"')
-                            .replace('author_id: ""', 'author_id: "example-dev"')
+                            .replace('author_id: ""', 'author_id: "example-dev"\nsharing: open')
                             .replace('author_icon: ""', f'author_icon: "{ICON}"'))
 
     def test_problems_are_found_before_sending(self):

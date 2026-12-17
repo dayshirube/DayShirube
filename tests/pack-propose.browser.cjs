@@ -104,7 +104,14 @@ async function availablePort() {
     assert.ok((await image.boundingBox()).width > before * 2);
     await image.click();
     assert.equal(await image.getAttribute("aria-expanded"), "false");
-    const send = dialog.locator("[data-pk-propose-send]");
+    // The author decides about remixes first; the files are prepared again with that choice
+    const send = dialog.locator("[data-pk-propose-send]"), ok = dialog.locator("[data-pk-propose-ok]");
+    assert.equal(await ok.isDisabled(), true, "undecided sharing holds the proposal");
+    const before0 = await dialog.getAttribute("data-candidate");
+    await dialog.locator('[data-pk-propose-sharing][value="open"]').check();
+    await page.waitForFunction((id) => document.querySelector(".pk-propose-dialog").dataset.candidate !== id, before0);
+    assert.match(fs.readFileSync(manifest, "utf8"), /\nsharing: open/);
+    assert.equal(await dialog.locator('[data-pk-propose-sharing][value="open"]').isChecked(), true);
     assert.equal(await send.isDisabled(), true, "the author confirms the contents first");
     await dialog.locator("[data-pk-propose-ok]").check();
     if (process.env.SHOT) await dialog.screenshot({path: process.env.SHOT});

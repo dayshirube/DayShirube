@@ -85,7 +85,7 @@ function entry(folder, version, name) {
     await card("base-palette").locator("input[data-pack]").waitFor();
     assert.equal(await card("base-palette").locator("input[data-pack]").isChecked(), false);
     await card("author-palette").locator("input[data-pack]").check();
-    const enabled = page.waitForResponse(r => r.url().endsWith("/api/packs") && r.request().method() === "POST");
+    const enabled = page.waitForResponse(r => r.url().endsWith("/api/packs") && r.request().postDataJSON()?.enabled === true);
     await dialog.getByRole("button", { name: "入れる", exact: true }).click();
     assert.ok((await enabled).ok());
     assert.match(await css(), /--page: #f3efe6;/);

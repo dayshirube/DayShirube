@@ -13,8 +13,8 @@
   python3 tools/tasks.py pack add <出どころ>      手元のフォルダ・GitHub からパックを写す（入れるのは pack on <id> --yes）。pack show・pack remove・pack uninstall・pack pause|resume も
   python3 tools/tasks.py pack new <id> [名前]     配れるパック（枠の中の画面）の雛形を作る。自分だけの改造は ext new
   python3 tools/tasks.py pack check <id>          パックの定義とアイコンの設定を点検する
-  python3 tools/tasks.py pack fork <元> <新しいid> [名前] [--mode code]  着せ替えか自分用のコード派生を作る
-  python3 tools/tasks.py pack rebase <id> [--yes|--undo]  コード派生の更新を確認・適用・復帰する
+  python3 tools/tasks.py pack fork <元> <新しいid> [名前] [--mode code]  もとにして作る（画面のあるパックは改造版・着せ替え・自分用のコード派生）
+  python3 tools/tasks.py pack rebase <id> [--yes|--undo]  元の更新を確認・適用・復帰する（改造版・コード派生・手元で直したパック）
   python3 tools/tasks.py next-id <project-id>   次のタスクIDを表示
   python3 tools/tasks.py scan [日数]            登録フォルダの更新を吸い上げ候補として表示（既定7日）
   python3 tools/tasks.py sync                   各フォルダに TASKS.md（タスクの自動生成ビュー）を書き出す

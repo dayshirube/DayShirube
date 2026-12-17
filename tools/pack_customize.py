@@ -50,8 +50,9 @@ def schema(manifest: dict) -> dict:
 
 
 def _read(folder: Path, manifest: dict) -> dict:
+    files = [f for f in folder.iterdir() if f.name not in (".base", ".prev")]   # kept by updates (pack_catalog.py)
     if (linked(folder) or set(manifest) - MANIFEST_KEYS or any(f.name not in {"pack.yaml", "overrides.yaml", "README.md"}
-                                            or linked(f) or not f.is_file() for f in folder.iterdir())):
+                                                               or linked(f) or not f.is_file() for f in files)):
         raise ValueError("値の派生には pack.yaml・overrides.yaml・README.md だけを入れられます")
     with (folder / "overrides.yaml").open("rb") as stream:
         body = stream.read(MAX_BYTES + 1)

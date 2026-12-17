@@ -432,6 +432,7 @@ function packManageMenu(p, creator = false) {
   const share = SERVED && creator && !p.error && !p.source_catalog && p.based_on?.mode === "values"
     && (p.based_on.source === "official" || p.based_on.catalog?.startsWith("https://"))
     ? `<button type="button" class="pk-action" data-pkcat-publish="${esc(p.id)}">${tr("配布候補を作る")}</button>` : "";
+  const remix = packRemixAction(p) + packRemixUpdateActions(p);   // copy into your own pack (pack-remix.js)
   const codeFork = SERVED && creator ? packCodeForkActions(p) : "";
   const values = SERVED && !p.error && creator ? packCustomizeActions(p) : "";
   const keep = SERVED && !creator && (p.kind === "feature" || !p.official) && !p.direct && p.included_by?.length
@@ -440,20 +441,25 @@ function packManageMenu(p, creator = false) {
   const exp = typeof packBundleAction === "function" ? packBundleAction(p) : "";   // ファイルに書き出す（pack-bundle.js）
   const propose = creator && typeof packProposeAction === "function" ? packProposeAction(p) : "";   // みんなに公開を申請（pack-propose.js）
   const flag = !creator && typeof packFlagAction === "function" ? packFlagAction(p) : "";   // report to the official catalog (pack-flag.js)
-  return keep || start || update || fork || detach || share || codeFork || values || propose || exp || flag || uninstall ? `<details class="pk-manage-menu">
+  return keep || start || remix || update || fork || detach || share || codeFork || values || propose || exp || flag || uninstall ? `<details class="pk-manage-menu">
     <summary aria-label="${esc(tr("「{0}」のその他の操作", {0: packDisplayName(p)}))}" data-tip="${esc(tr("その他の操作"))}">${I.ellipsis}</summary>
-    <div class="pk-manage-options">${keep}${start}${update}${fork}${values}${detach}${share}${codeFork}${propose}${exp}${flag}${uninstall}</div>
+    <div class="pk-manage-options">${keep}${start}${remix}${update}${fork}${values}${detach}${share}${codeFork}${propose}${exp}${flag}${uninstall}</div>
   </details>` : "";
 }
 
 // 使っているものの1行。状態は1行の小さな文字に、操作は右にまとめる
+function packBasedOnText(base) {
+  const name = lookEdParentName(base);
+  return base.mode === "remix" && base.author ? tr("「{0}」（{1}）をもとに", { 0: name, 1: base.author }) : tr("「{0}」をもとに", { 0: name });
+}
+
 function packManageCard(p, creator = false, shot = false, line = false) {
   const base = p.based_on;
-  const baseVersion = base?.mode === "code" ? base.version : base?.current;
+  const baseVersion = ["code", "remix"].includes(base?.mode) ? base.version : base?.current;
   const parents = packParents(p);
   const included = (p.kind === "feature" || !p.official) && !p.direct && parents.length;
   const status = base
-    ? `<button type="button" class="pk-title" data-pk-base="${esc(base.id)}">${esc(tr("「{0}」をもとに", { 0: lookEdParentName(base) }))}${baseVersion ? ` (v${esc(baseVersion)})` : ""}</button>${base.mode === "code" && base.updated ? ` · ${esc(tr("元の更新あり"))}` : ""}`
+    ? `<button type="button" class="pk-title" data-pk-base="${esc(base.id)}">${esc(packBasedOnText(base))}${baseVersion ? ` (v${esc(baseVersion)})` : ""}</button>${["code", "remix"].includes(base.mode) && base.updated ? ` · ${esc(tr("元の更新あり"))}` : ""}`
     : included ? esc(tr("「{0}」に含まれる", { 0: parents.join("・") })) : "";
   const open = p.enabled && !p.error && packOpenHref(p) ? `<a class="pk-action pk-get" href="${packOpenHref(p)}">${tr("開く")}</a>` : "";
   // スイッチで持ったまま止める・再開する（外すのは「…」）。公式のパック・機能（パックに含まれる機能も）は止める印（paused）、
@@ -541,7 +547,7 @@ function packCreate(official, local) {
   const rows = list => `<div class="pk-rows is-grid">${list.map(p => packManageCard(p, true, true)).join("")}</div>`;
   const section = (title, list, lead) => list.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${esc(tr(title))}</h2></div></header>
     <p class="pk-section-lead">${esc(tr(lead))}</p>${rows(list)}</section>` : "";
-  const bases = official.filter(p => p.owned && !p.error && (p.kind === "skin" || p.customize || p.forkable));
+  const bases = official.filter(p => p.owned && !p.error && (p.kind === "skin" || p.customize || p.forkable || p.remixable));
   // Own extensions: changes to the core screens made for yourself (workspace extensions/). Switch off here when one misbehaves
   const exts = (D.pack_extensions || []).map((item) => {
     const failed = typeof EXT_LOADED !== "undefined" && EXT_LOADED.find((x) => x.id === item.id && x.enabled && x.error)?.error;   // errors seen in this page

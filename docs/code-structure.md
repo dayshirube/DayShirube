@@ -70,6 +70,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `parts/NN_*.py` | `tasks.py` の中身を機能ごとに分けたもの（下の表）。どのファイルの関数・定数も、ほかのファイルからそのまま使える |
 | `pack_lint.py` | `pack check` の止めない助言（CSS・`<style>` で文字の大きさを px のまま書いた所。`fs-fixed` の行は除く） |
 | `pack_community.py` | パックの相談、共有フォルダ、対応版の確認、設定の取り込みと復元。画面は `app/js/features/pack-community.js`、設定の選択と見本は `pack-ideas.js`。 |
+| `pack_remix.py` | 改造版（枠の中のパックの独立した写し）の作成、元の更新の取り込み、公開してよいかの確認。更新の確認・復帰は、コード派生と受け取ったパックも `merge_any`・`undo_any` から振り分ける。画面は `app/js/features/pack-remix.js`。 |
 | `pack_code_fork.py` | 自分用コード派生の作成、取り込む版の照合・点検・入れ替え、前の版への切り替え。マイパックの操作は `app/js/features/pack-code-fork.js`。 |
 | `pack_code_merge.py` | 3者マージ、競合した3つの版の表示、選んだ解消案の検証。版の選択とAIからの提案の確認は `app/js/features/pack-code-resolve.js`。 |
 | `pack_catalog.py` | カタログから着せ替えの元と派生を取得・照合し、点検した一式を配置する。`app/js/features/pack-catalog.js` が追加・更新・配布候補の確認を扱う。 |

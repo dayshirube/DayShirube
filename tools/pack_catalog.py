@@ -7,6 +7,7 @@ source は tools/packs.py の Fetched が読める出どころ（GitHub の URL�
 一覧は取得のたびに .bridge/pack-catalog.json に控え、つながらないときは控えを出す。
 
 更新は、出どころから取り直して今の中身と比べ、変わったところ（ファイル・権限・通信の宛先・AI への指示）を見せてから置き換える。
+手元で直したパックは、受け取ったときの控え（.base）と比べて変更を引き継ぐ（同じ箇所が変わっていれば、どちらを使うか本人が選ぶ）。
 権限や宛先が増えた・AI への指示が変わったときは、入れていても外れた状態にして、もう一度確認してから入れてもらう。
 詳しくは docs/packs.md。
 """
@@ -20,16 +21,20 @@ from contextlib import contextmanager
 from hashlib import sha256
 from http.client import IncompleteRead
 import re
+import shutil
+import subprocess
 import tempfile
 import urllib.request
 from pathlib import Path
 
+import pack_code_fork
 import pack_fork
 import pack_lineage
 import packs
 import catalog_signature
 
 MAX_BYTES = 512 * 1024
+SOURCE_FIELDS = {"source", "source_ref", "source_sha256", "source_catalog"}   # written by the receiving side, not by the author
 OFFICIAL = "https://raw.githubusercontent.com/dayshirube/packs/main/catalog.json"   # 公式の置き場（github.com/dayshirube/packs）
 
 
@@ -284,6 +289,8 @@ def _stage(ws: Path, root: Path, data: dict, item: dict, folders: list[Path], *,
             raise ValueError(f"出どころのパックの id が違います（{fx.id}）")
         based = pack_fork.based_on(fx.manifest)
         kind = fx.manifest.get("kind")
+        if based and based["mode"] == "remix":   # stands on its own: the original is only named for credit
+            based = None
         if feature and (kind not in (None, "pack", "feature") or based or fx.manifest.get("features")):
             raise ValueError(f"{pid} は一緒に使うパックにできません（features を持たない通常のパックを指定してください）")
         if not feature and (parents or based) and kind not in ("skin", "customization"):
@@ -294,6 +301,7 @@ def _stage(ws: Path, root: Path, data: dict, item: dict, folders: list[Path], *,
             raise ValueError(f"{pid} の元がワークスペース内に指定されています。公開された配布元を指定してください")
         # 配布元の記録を受け取る側で付け、元を照合してから有効なフォルダへ移す。
         fx.copy_to(staged, catalog=catalog)
+    _keep_original(staged)
     if based and based["source"] == "catalog" and not _present(packs.local_root(ws) / based["id"]):
         parent = _entry(data, based["id"], based["catalog"])
         _stage(ws, root, data, parent, folders, parents=(*parents, pid))
@@ -303,6 +311,33 @@ def _stage(ws: Path, root: Path, data: dict, item: dict, folders: list[Path], *,
     if not based and not feature and kind in (None, "pack"):
         _stage_features(ws, root, data, pid, catalog, packs._names(fx.manifest.get("features")), folders, parents)
     folders.append(staged)
+
+
+def _keep_original(folder: Path) -> None:
+    """Keep the files as received, so a later update can tell the user's edits from the author's."""
+    pack_code_fork._populate(folder / ".base", pack_code_fork._files(folder))
+
+
+def pristine(folder: Path) -> dict[str, bytes] | None:
+    """The files as received: the copy kept here, or the pinned version fetched again. None when it cannot be told."""
+    if (folder / ".base" / "pack.yaml").is_file():
+        return pack_code_fork._files(folder / ".base")
+    m = pack_fork._manifest(folder)
+    if not (m.get("source") and m.get("source_ref") and m.get("source_sha256")):
+        return None
+    try:
+        with packs.Fetched(str(m["source"]), str(m["source_ref"]), str(m["source_sha256"])) as fx, tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / fx.id
+            fx.copy_to(copy, catalog=str(m.get("source_catalog") or ""))
+            return pack_code_fork._files(copy)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _content(files: dict[str, bytes]) -> tuple[dict, dict]:
+    """Files and pack.yaml values without the record of where they came from."""
+    fields = {k: v for k, v in pack_code_fork._settings(files).items() if k not in SOURCE_FIELDS}
+    return {k: v for k, v in files.items() if k != "pack.yaml"}, fields
 
 
 def _stage_features(ws: Path, root: Path, data: dict, pid: str, catalog: str, features: list[str],
@@ -370,7 +405,7 @@ def _changes(cur: dict, new: dict, folders: list[Path], item: dict) -> dict:
     snapshots = [(path.name, packs.tree_hash(path)) for path in folders]
     token = sha256(json.dumps([a, snapshots], sort_keys=True).encode()).hexdigest()
     # 取得した版の記録だけが異なる場合は利用者に差分として出さない。
-    metadata = {"source", "source_ref", "source_sha256"}
+    metadata = SOURCE_FIELDS - {"source_catalog"}
     before, after = map(pack_fork._manifest, (Path(cur["dir"]), folders[-1]))
     if {k: v for k, v in before.items() if k not in metadata} == {k: v for k, v in after.items() if k not in metadata}:
         a.pop("pack.yaml", None)
@@ -442,36 +477,103 @@ def _staged_update(ws: Path, pack_id: str):
                 _, errors, _ = theme.check(raw)
                 if errors:
                     raise ValueError(f"着せ替え {dependent['id']} が更新後に使えなくなります: {errors[0]}")
-        yield cur, _changes(cur, new, folders, item), folders
+        change = _changes(cur, new, folders, item)
+        change["base"] = pristine(Path(cur["dir"]))   # dropped before the change leaves this module
+        change["edited"] = (None if change["base"] is None
+                            else _content(pack_code_fork._files(Path(cur["dir"]))) != _content(change["base"]))
+        yield cur, change, folders
+
+
+def _merge(ws: Path, cur: dict, folders: list[Path], base: dict, source: str = "", choices: dict | None = None) -> tuple[dict, dict]:
+    """The user's edits carried onto the new version. Nothing is written outside the staging folder."""
+    own, upstream = pack_code_fork._files(Path(cur["dir"])), pack_code_fork._files(folders[-1])
+    before, new = pack_code_fork._settings(base), pack_code_fork._settings(upstream)
+
+    def mark(fields):
+        for key in ("id", "version", "based_on", *SOURCE_FIELDS):
+            fields.pop(key, None)
+            if key in new:
+                fields[key] = new[key]
+        if fields.get("name") == before.get("name"):
+            fields["name"] = new.get("name", fields.get("name"))
+    merged, review = pack_code_fork.preview_merge(base, own, upstream, choices, source, mark)
+    review.update(available=_content(base) != _content(upstream), applied=False)
+    if review["available"] and not review["conflicts"] and not review["error"]:
+        with tempfile.TemporaryDirectory(dir=folders[-1].parent) as tmp:
+            stage = Path(tmp) / cur["id"]
+            pack_code_fork._populate(stage, merged)
+            review["error"] = packs.list_packs_in(stage, ws).get("error") or ""
+    return merged, review
 
 
 def check_update(ws: Path, pack_id: str) -> dict:
     """取り直した候補と比べる。ファイルは置き換えない。"""
-    with packs.state_lock(ws), _staged_update(ws, pack_id) as (_, change, _):
+    with packs.state_lock(ws), _staged_update(ws, pack_id) as (cur, change, folders):
+        if change["edited"]:
+            change["merge"] = _merge(ws, cur, folders, change["base"])[1]
+            change["same"] = not change["merge"]["available"]
+        change.pop("base")
         return change
+
+
+def merge_update(ws: Path, pack_id: str, *, apply: bool = False, expected: str = "", source: str = "",
+                 choices: dict | None = None) -> dict:
+    """Update a pack the user has edited: review first, then replace it with the merged files."""
+    with packs.state_lock(ws), _staged_update(ws, pack_id) as (cur, change, folders):
+        base = change["base"]
+        if base is None:
+            raise ValueError("受け取ったときの内容を確かめられないため、変更を引き継げません")
+        merged, review = _merge(ws, cur, folders, base, source, choices)
+        if expected and review["token"] != expected:
+            raise ValueError("確認後に内容が変わりました。もう一度差分を確認してください")
+        if not apply or not review["available"] or review["conflicts"] or review["error"]:
+            return review
+        original = pack_code_fork._files(folders[-1])
+        own = pack_code_fork._files(Path(cur["dir"]))
+        shutil.rmtree(folders[-1])
+        pack_code_fork._populate(folders[-1], merged)
+        pack_code_fork._populate(folders[-1] / ".base", original)
+        pack_code_fork.keep_previous(folders[-1], own, base)
+        review["disable"] = review["disable"] or change["needs_confirm"]
+        _replace(ws, cur, folders, review["disable"])
+        review["applied"] = True
+    packs._redeploy(ws)
+    return review
+
+
+def _replace(ws: Path, cur: dict, folders: list[Path], disable: bool) -> bool:
+    """Swap the staged folders in. A pack whose permissions or AI instructions change is turned off first."""
+    pack_id = cur["id"]
+    state = packs._state(ws)
+    disabled = bool(cur["enabled"] and disable)
+    if disabled:
+        linked = {k: [f for f in v if f != pack_id] for k, v in (state.get("linked") or {}).items() if k != pack_id}
+        packs._save_state(ws, {**state, "enabled": sorted(set(state.get("enabled") or []) - {pack_id}),
+                               "linked": {k: v for k, v in linked.items() if v}})
+    try:
+        _install_staged(ws, folders, replacing=True)
+    except OSError:
+        if disabled:
+            packs._save_state(ws, state)
+        raise
+    return disabled
 
 
 def apply_update(ws: Path, pack_id: str, *, expected: str = "") -> dict:
     """点検した版を取り込む。権限などが変わる場合は先に停止する。"""
     with packs.state_lock(ws), _staged_update(ws, pack_id) as (cur, change, folders):
+        base = change.pop("base")
+        if change["edited"]:
+            raise ValueError("このパックは手元で直してあります。変更を引き継ぐ更新を確認してください")
         if change["error"]:
             raise ValueError(f"新しい版が壊れています: {change['error']}")
         if expected and change["token"] != expected:
             raise ValueError("確認した後に内容が変わりました。差分を開き直してください")
         if change["same"]:
             return {**change, "updated": False, "disabled": False}
-        state = packs._state(ws)
-        disabled = cur["enabled"] and change["needs_confirm"]
-        if disabled:
-            linked = {k: [f for f in v if f != pack_id] for k, v in (state.get("linked") or {}).items() if k != pack_id}
-            packs._save_state(ws, {**state, "enabled": sorted(set(state.get("enabled") or []) - {pack_id}),
-                                   "linked": {k: v for k, v in linked.items() if v}})
-        try:
-            _install_staged(ws, folders, replacing=True)
-        except OSError:
-            if disabled:
-                packs._save_state(ws, state)
-            raise
+        if base is None:   # cannot tell whether it was edited, so keep the version being replaced
+            pack_code_fork.keep_previous(folders[-1], pack_code_fork._files(Path(cur["dir"])), None)
+        disabled = _replace(ws, cur, folders, change["needs_confirm"])
     packs._redeploy(ws)
     return {**change, "updated": not change["same"], "disabled": disabled}
 
@@ -526,8 +628,20 @@ def cli(args: list[str], ws: Path) -> int:
         return 0
     if sub == "update" and len(args) > 1:
         pid = args[1]
+        ch = check_update(ws, pid)
+        if ch["edited"] and not ch["same"]:
+            if "--yes" in args:
+                ch["merge"] = merge_update(ws, pid, apply=True, expected=ch["merge"]["token"])
+            print("手元で直した内容を引き継いで更新します")
+            print("\n".join(pack_code_fork.describe(ch["merge"])))
+            if ch["merge"]["conflicts"]:
+                print(f"どちらを使うかは、画面の「パック」→「マイパック」の「更新を確認」で選べます。"
+                      f"自分の版を別のパックに残すなら tasks.py pack fork {pid} <新しいid>")
+                return 1
+            if "--yes" not in args and not ch["merge"]["error"]:
+                print(f"\n取り込むときは tasks.py pack update {pid} --yes")
+            return 1 if ch["merge"]["error"] else 0
         if "--yes" not in args:
-            ch = check_update(ws, pid)
             print(text_change(ch))
             if not ch["same"]:
                 print(f"\n置き換えるときは tasks.py pack update {pid} --yes")

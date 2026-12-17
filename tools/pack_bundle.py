@@ -25,7 +25,7 @@ FORMAT = 1
 MAX_ZIP = 20 * 1024 * 1024        # 受け取るファイルの大きさ
 MAX_UNZIPPED = 60 * 1024 * 1024   # 展開したあとの合計
 MAX_FILES = 2000
-SKIP = (".git", "__pycache__", ".DS_Store")
+SKIP = (".git", "__pycache__", ".DS_Store", ".base", ".prev")   # .base / .prev: this PC's copies for merging updates
 # 渡した先で意味のない・手元の場所が分かる出どころは消す（GitHub の出どころは更新の確認に使うので残す）
 SOURCE_KEYS = ("source", "source_ref", "source_sha256", "source_catalog")
 
@@ -56,6 +56,8 @@ def export(ws: Path, pack_id: str) -> tuple[str, bytes]:
     manifest = yaml.safe_load((src / "pack.yaml").read_text(encoding="utf-8")) or {}
     if isinstance(manifest.get("based_on"), dict) and manifest["based_on"].get("mode") == "code":
         raise ValueError("自分用のコード派生は書き出せません（受け取る側で取り込めないため）")
+    import pack_remix
+    pack_remix.check_share(ws, src, manifest)
     with tempfile.TemporaryDirectory(prefix="dayshirube-pack-") as tmp:
         d = packs.pack_path(Path(tmp), pack_id)
         shutil.copytree(src, d, ignore=lambda _, names: [n for n in names if _skip(Path(n))], symlinks=True)

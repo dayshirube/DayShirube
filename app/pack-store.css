@@ -636,3 +636,15 @@ dialog.pk-flag .pk-flag-kinds label { display: flex; align-items: center; gap: 8
 dialog.pk-flag .pk-flag-kinds input { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; box-shadow: none; }
 dialog.pk-flag label.pk-flag-details { display: grid; gap: 6px; font-weight: 600; font-size: calc(13px * var(--fs, 1)); }
 dialog.pk-flag .pk-flag-details textarea { font-weight: 400; resize: vertical; }
+/* Remix dialog, and the author's choice about remixes when proposing a pack */
+.pk-remix-dialog.ask { width: min(520px, calc(100vw - 32px)); }
+.pk-remix-dialog textarea { resize: vertical; }
+.pk-remix-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: calc(13px * var(--fs, 1)); }
+:is(.pk-remix-note, .pk-propose-share) > svg { width: 16px; height: 16px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pk-propose-sharing { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; font-size: calc(13px * var(--fs, 1)); }
+.pk-propose-sharing legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.pk-propose-dialog .pk-propose-share { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.pk-propose-share:has(input:checked) { background: var(--accent-soft, var(--surface-2)); }
+.pk-propose-dialog .pk-propose-share input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; padding: 0; }
+.pk-propose-share span { display: grid; gap: 2px; }
+.pk-propose-share small { color: var(--ink-2, var(--ink)); font-size: calc(12px * var(--fs, 1)); }
