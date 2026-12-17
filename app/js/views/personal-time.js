@@ -17,7 +17,7 @@ function todayViewSwitch() {
       <button type="button" class="${personalToday() ? "on" : ""}" aria-pressed="${personalToday()}" data-today-view="personal">${I.moon}${tr("自分時間")}</button>
     </nav>
     <div class="view-key-hint sub" aria-live="polite">
-      <span>${personalToday() ? tr("← → で日付を移動 ・ x で勤務の時間割へ") : tr("← → で日付を移動 ・ x で自分時間へ")}</span>
+      <span>${personalToday() ? tr("{0}{1} で日付を移動 ・ {2} で勤務の時間割へ", hintKeys("←", "→", "x")) : tr("{0}{1} で日付を移動 ・ {2} で自分時間へ", hintKeys("←", "→", "x"))}</span>
     </div>
     ${SERVED ? `<label class="ds-switch">
       <input type="checkbox" data-today-actual ${actualVisible() ? "checked" : ""}>

@@ -153,12 +153,12 @@ function memoListHtml() {
 }
 function memoKeyHint() {
   if (!SERVED) return "";
-  const hint = MEMO.mode === "view" ? tr("プレビュー中 ・ x で見たまま編集へ")
-    : MEMO.mode === "split" ? tr("Ctrl+B で太字 ・ Ctrl+K でリンク ・ Tab で字下げ")
-    : tr("行頭に / で挿入 ・ [[ でメモをリンク ・ @ でメンバー");
+  const hint = MEMO.mode === "view" ? tr("プレビュー中 ・ {0} で見たまま編集へ", hintKeys("x"))
+    : MEMO.mode === "split" ? tr("{0}+{1} で太字 ・ {0}+{2} でリンク ・ {3} で字下げ", hintKeys("Ctrl", "B", "K", "Tab"))
+    : tr("行頭に {0} で挿入 ・ {1} でメモをリンク ・ {2} でメンバー", hintKeys("/", "[[", "@"));
   return `<div class="view-key-hint sub" aria-live="polite">
     <span>${hint}</span>
-    ${MEMO.mode === "edit" ? `<span class="hint-alt">${tr("↑↓ で選択 ・ Enter で挿入 ・ Esc で閉じる")}</span>` : ""}
+    ${MEMO.mode === "edit" ? `<span class="hint-alt">${tr("{0}{1} で選択 ・ {2} で挿入 ・ {3} で閉じる", hintKeys("↑", "↓", "Enter", "Esc"))}</span>` : ""}
   </div>`;
 }
 

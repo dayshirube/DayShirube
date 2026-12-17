@@ -16,49 +16,53 @@ const launch = require("./browser-launch.cjs");
       await route.fulfill({ response: res, body });
     });
     const hint = page.locator("#view .view-key-hint");
-    async function check(text) {
+    async function check(text, keys) {
       await hint.waitFor();
       assert.match(await hint.innerText(), text);
+      assert.deepEqual(await hint.locator("kbd:visible").allTextContents(), keys);
       assert.ok(await hint.evaluate(el => el.scrollWidth <= el.clientWidth));
     }
     await page.goto(origin + "/#/board");
-    await check(/検索/);
+    await check(/検索/, ["/"]);
     await page.evaluate(() => localStorage.setItem("focus-edit", "on"));
     await page.reload();
-    await check(/ドラッグ/);
+    await check(/ドラッグ/, []);
+    const boardTop = () => page.locator(".board").evaluate(el => el.getBoundingClientRect().top);
+    const beforeDrag = await boardTop();
     const card = page.locator(".board .b-card").first();
     const { x, y, width } = await card.boundingBox();
     await page.mouse.move(x + width / 2, y + 12);
     await page.mouse.down();
     await page.mouse.move(x + width / 2 + 40, y + 12);
-    await check(/Esc/);
+    await check(/Esc/, ["Esc"]);
+    assert.equal(await boardTop(), beforeDrag, "Keycaps should not shift the board during a drag");
     await page.keyboard.press("Escape");
     await page.mouse.up();
-    await check(/ドラッグ/);
+    await check(/ドラッグ/, []);
 
     await page.goto(origin + "/#/today");
     await page.locator('[data-today-view="work"]').click();
-    await check(/自分時間へ/);
+    await check(/自分時間へ/, ["←", "→", "x"]);
     await page.keyboard.press("x");
-    await check(/勤務の時間割へ/);
+    await check(/勤務の時間割へ/, ["←", "→", "x"]);
     await page.keyboard.press("ArrowRight");
     await page.locator('.ds-day.on').first().waitFor();
-    await check(/勤務の時間割へ/);
+    await check(/勤務の時間割へ/, ["←", "→", "x"]);
 
     await page.goto(origin + "/#/memo");
     const editor = page.locator(".memo-ed .toastui-editor-ww-container .ProseMirror");
     await editor.click();
-    await check(/メモをリンク/);
+    await check(/メモをリンク/, ["/", "[[", "@"]);
     await page.keyboard.type("/");
     await page.locator(".mdb-menu:visible").waitFor();
-    await check(/Esc/);
+    await check(/Esc/, ["↑", "↓", "Enter", "Esc"]);
     await page.keyboard.press("Escape");
-    await check(/メモをリンク/);
+    await check(/メモをリンク/, ["/", "[[", "@"]);
     await page.keyboard.press("Backspace");
     for (const [mode, pattern] of [["split", /Ctrl\+B/], ["view", /プレビュー/]]) {
       await page.locator(".memo-mode-pick [data-chat-pick]").click();
       await page.locator('[data-memo-mode="' + mode + '"]').click();
-      await check(pattern);
+      await check(pattern, mode === "split" ? ["Ctrl", "B", "Ctrl", "K", "Tab"] : ["x"]);
     }
     await page.setViewportSize({ width: 820, height: 760 });
     for (const name of ["memo", "board", "today"]) {

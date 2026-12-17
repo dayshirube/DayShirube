@@ -2,6 +2,9 @@
  * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
 "use strict";
 
+// Pass the keys as numbered translation values so only shortcuts get keycaps.
+const hintKeys = (...keys) => keys.map(key => `<kbd>${esc(key)}</kbd>`);
+
 // ================= ショートカットキー: 日本語キーボードの絵に、割り当てたキーを色で出す。乗せる・押すと説明 =================
 // キーの並び（JIS）。各キーは [表示, 幅, id]。
 const kbLetters = (row) => [...row].map((k) => [k.toUpperCase(), 1, k]);

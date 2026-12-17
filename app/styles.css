@@ -939,6 +939,12 @@ dialog.ask-ok .btn.danger { background: var(--critical-soft); font-weight: 600; 
 /* Keep hints on one line in the space left by the controls. */
 .docs-key-hint, .view-key-hint { flex: 1; min-width: 0; font-size: calc(12px * var(--fs, 1)); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .view-key-hint { container: view-hint / inline-size; }
+.view-key-hint kbd {
+  display: inline-block; min-width: 1.75em; padding: 0 .4em; margin: 0 .1em;
+  vertical-align: middle; line-height: 1.6; font-weight: 600; border-radius: .4em;
+  color: var(--ink); background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 -2px 0 var(--line);
+}
 .view-key-hint .hint-alt,
 body.dragging [data-route="board"] .view-key-hint > :first-child,
 body:has(> .mdb-menu:not([hidden])) .memo-head .view-key-hint:has(.hint-alt) > :first-child { display: none; }
