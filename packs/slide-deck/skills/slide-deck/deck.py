@@ -22,6 +22,7 @@ Photos from Commons are limited to public domain, CC0, CC BY and CC BY-SA; the c
 file and printed in the slide footer automatically.
 Network: commons.wikimedia.org, upload.wikimedia.org, thumb.wikimedia.org.
 """
+import copy
 import datetime as dt
 import hashlib
 import html
@@ -39,6 +40,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+
+import page_history
 
 HERE = Path(__file__).resolve().parent
 WS = Path(os.environ.get("BRIDGE_HOME") or Path.cwd())
@@ -508,6 +511,7 @@ def cmd_page(args) -> int:
     at = find_page(deck["slides"], page_id or args[1])
     known = set(problems(rec, draft=True))
     page, before = deck["slides"][at], json.dumps(deck["slides"][at], sort_keys=True)
+    replaced = copy.deepcopy(page)
     drawn = json.dumps([page.get(k) for k in DRAWN], sort_keys=True)
     for path, value in changes.items():
         if path.startswith("canvas.") and (page.get("canvas") or {}).get("kind") != page.get("kind"):
@@ -520,10 +524,15 @@ def cmd_page(args) -> int:
     if json.dumps(page, sort_keys=True) == before:
         print("nothing changed")
         return 0
+    edits = deck.get("previewEdits") or {}
+    ids = edits.get("ids", []) if edits.get("revision") == deck.get("thumbs") else []
+    if page_id:   # the person can go back to it on the screen
+        pictured = page_id in (deck.get("thumb_ids") or []) and page_id not in ids
+        page_history.keep(STORE.with_name("group-history"), args[0], replaced, by="ai",
+                          at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                          picture=(deck.get("thumbs") or "") if pictured else "")
     if deck.get("thumbs") and json.dumps([page.get(k) for k in DRAWN], sort_keys=True) != drawn:
         # The stored picture is out of date: the screen draws this page itself until the next export.
-        edits = deck.get("previewEdits") or {}
-        ids = edits.get("ids", []) if edits.get("revision") == deck["thumbs"] else []
         deck["previewEdits"] = {"revision": deck["thumbs"], "ids": ids if page_id in ids else [*ids, page_id]}
     deck["updated"] = now()
     refresh_index(rec)

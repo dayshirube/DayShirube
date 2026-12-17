@@ -417,6 +417,56 @@ async function availablePort() {
       await page.evaluate(() => render(false));
       await root.locator(".sld-notes").getByText("Say this").waitFor();
     }
+    // What a page was before an edit can be brought back after closing, also when the AI made the change.
+    {
+      const kept = read(), past = path.join(ws, "data/pack-store/slide-deck/group-history/d1.json");
+      const begun = structuredClone(kept);
+      delete begun.deck.previewEdits;
+      fs.rmSync(past, { force: true });
+      write(begun);
+      await page.evaluate(() => render(false));
+      await openPage("s2");
+      const back = root.locator(".sld-nav [data-act=back]"), cards = page.locator(".sld-history .sld-version"), s2 = (rec) => rec.deck.slides.find((x) => x.id === "s2"), message = s2(begun).message;
+      await root.locator(".sld-frame.big .sld-img, .sld-frame.big .sld-mock").first().waitFor();
+      await back.waitFor({ state: "detached" });
+      const editTo = async (...texts) => {
+        await root.locator(".sld-nav [data-act=edit]").click();
+        for (const text of texts) { await field("message").fill(text); await delay(1100); }
+        await page.locator(".sc-editor [data-sc=close]").click();
+        await page.locator(".sc-editor").waitFor({ state: "detached" });
+      };
+      await editTo("First try", "Second try");
+      assert.deepEqual(JSON.parse(fs.readFileSync(past)).pages.s2.map((v) => [v.by, v.page.message, v.picture]), [["edit", message, "thumbs/d1/r1"]], "one version for one visit");
+      assert.deepEqual(read().deck.previewEdits.ids, ["s2"]);
+      execFileSync("python3", [path.join(app, "tools/tasks.py"), "slides", "page", "d1", "s2", "--set", JSON.stringify({ message: "By the AI", notes: "Said by the AI" })],
+        { cwd: ws, env: { PATH: process.env.PATH, HOME: home, BRIDGE_HOME: ws, PYTHONUTF8: "1", PYTHONUSERBASE: pythonLibs } });
+      await page.evaluate(() => render(false));
+      await root.locator(".sld-notes").getByText("Said by the AI").waitFor();
+      await back.click();
+      assert.equal(await cards.count(), 2);
+      assert.match(await cards.nth(0).innerText(), /AI が直す前[\s\S]*見出し、話す内容/);
+      assert.match(await cards.nth(1).innerText(), /編集する前/);
+      await shot("history");
+      await cards.nth(1).getByRole("button").click();
+      await page.getByText("編集前の内容に戻しました").waitFor();
+      assert.deepEqual(s2(read()), s2(begun), "comments and contents are as before");
+      assert.deepEqual(read().deck.previewEdits.ids, [], "the stored picture is right again");
+      // Going back can be taken back. The version that is on the screen is not offered.
+      await back.click();
+      assert.deepEqual(await cards.locator("b").evaluateAll((all) => all.map((b) => b.textContent.split(" · ")[1])), ["戻す前", "AI が直す前"]);
+      await page.keyboard.press("Escape");
+      await cards.first().waitFor({ state: "detached" });
+      // A change that was undone leaves nothing to go back to.
+      fs.rmSync(past);
+      await page.evaluate(() => render(false));
+      await back.waitFor({ state: "detached" });
+      await editTo("Tried", message);
+      assert.equal(await back.count(), 0);
+      fs.rmSync(past);
+      write(kept);
+      await page.evaluate(() => render(false));
+      await root.locator(".sld-notes").getByText("Say this").waitFor();
+    }
     // Entries can be added and removed. Highlights and moved elements stay with their own entry.
     {
       const kept = read(), grown = read();

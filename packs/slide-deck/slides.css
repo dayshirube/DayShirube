@@ -222,4 +222,10 @@
   .sld-top .ds-pick { position: static; }
   .sld-top .ds-pick-menu { top: 54px; min-width: 0; width: 100%; max-width: 100%; }
 }
-.sld-edit svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sld-edit svg, .sld-back svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Earlier versions of a page */
+.sld-history[open] { height: fit-content; grid-template-rows: auto auto minmax(0, 1fr); }
+.sld-history .sld-shelf { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 18px 14px; }
+.sld-version { display: grid; align-content: start; justify-items: start; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.sld-version .sld-frame { width: 100%; }
+.sld-version b { font-size: 13px; }

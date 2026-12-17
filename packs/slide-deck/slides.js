@@ -26,7 +26,7 @@
     night: { name: "ナイト", note: "紺地に水色", bg: "#0f172a", ink: "#f1f5f9", sub: "#94a3b8", accent: "#38bdf8", soft: "#1e293b", mute: "#475569", dark: "#020617", neg: "#f87171" },
     warm: { name: "ウォーム", note: "生成り地に橙", bg: "#faf7f2", ink: "#3b2f2a", sub: "#7c6f66", accent: "#c2410c", soft: "#f5e9dc", mute: "#d6cbbf", dark: "#3b2f2a", neg: "#b91c1c" },
   };
-  const S = { list: {}, brands: {}, key: null, rec: null, open: null };
+  const S = { list: {}, brands: {}, key: null, rec: null, past: null, open: null };
   // One element for the whole session: the core repaints #view at any time, and this keeps typed text and the open slide.
   const app = document.createElement("div");
   app.className = "sld-app";
@@ -76,9 +76,11 @@
   async function loadDeck(key) {
     const rec = key ? await call("get", { group: GROUP, key }) : null;
     if (key && !rec?.deck) throw new Error(tr("スライドを読み込めませんでした"));
+    const past = rec && await slideHistory.load(key);
     request++;
     S.key = key;
     S.rec = rec;
+    S.past = past;
     S.open = null;
     S.at = 0;
   }
@@ -113,6 +115,40 @@
     }
     render();
     return false;
+  }
+
+  // Keep what a page was before it was changed here (the AI's own command does the same for its changes).
+  // seen: the picture that showed that version, if any. Never holds up the change itself.
+  async function remember(key, page, by, seen) {
+    try {
+      const past = await slideHistory.keep(key, page, by, seen);
+      request++;
+      if (S.key === key) S.past = past;
+    } catch (err) {
+      console.warn("Could not keep the earlier version", err);
+      DSUI.toast(tr("編集前の内容を残せませんでした"), { kind: "warn" });
+    }
+  }
+  // The revision of the stored pictures, when the page still looks like its picture.
+  const seenOf = (s, d) => thumbOf(s, d) ? d.thumbs : "";
+  const versionsOf = s => slideHistory.versions(S.past, s);
+  async function bringBack(id, version) {
+    const key = S.key;
+    let replaced, seen;
+    const ok = await mutate((d) => {
+      const x = d.slides.find(y => y.id === id);
+      if (!x) throw new Error(tr("このページは更新されました。開き直して確認してください。"));
+      replaced = structuredClone(x);
+      seen = seenOf(x, d);
+      if (!slideHistory.apply(x, version.page)) return;   // only the script differs: the picture stays right
+      markPreview(d, id);
+      if (d.thumbs && version.picture === d.thumbs) d.previewEdits.ids = d.previewEdits.ids.filter(y => y !== id);
+    });
+    if (!ok) return;
+    await remember(key, replaced, "restore", seen);
+    render();
+    DSUI.toast(tr("編集前の内容に戻しました"));
+    $in(".sld-page.on .sld-tile")?.focus({ preventScroll: true });
   }
 
   // ---- slide preview (drawn in HTML until thumbnails exist) ------------------
@@ -393,7 +429,7 @@
     const jump = partner < 0 ? "" : `<button type="button" class="ds-btn sm ghost" data-act="open" data-id="${esc(ss[partner].id)}">${tr(s.appendixFor ? "本編" : "補足")} ${folio(ss, partner)}</button>`;
     $in(".sld-stage").innerHTML = `<div class="ds-bar sld-nav">
         ${editButton(s)}
-        ${playButton(s.id)}${jump}<span class="ds-tag sld-rough">${tr("簡易プレビュー")}</span><span class="ds-spacer"></span>
+        ${playButton(s.id)}${versionsOf(s).length ? `<button type="button" class="ds-btn sm ghost sld-back" data-act="back" title="${tr("前の内容を見て選べます")}">${glyph("M4 4v6h6M4.6 10A8 8 0 1 1 4 14M12 8v4l3 2")} ${tr("編集前に戻す")}</button>` : ""}${jump}<span class="ds-tag sld-rough">${tr("簡易プレビュー")}</span><span class="ds-spacer"></span>
         <span class="ds-muted">${folio(ss, i)} / ${ss.filter(x => samePart(x, s)).length}</span></div>
       <div class="sld-frame big" title="${tr("ダブルクリックで編集")}">${face(s)}</div>`;
     const cs = s.comments || [], time = secondsOf(s.notes);
@@ -504,13 +540,16 @@
     const d = deck(), slide = d.slides.find(x => x.id === id);
     if (!slide) return;
     // Store the fields that were changed here, next to those the AI changed meanwhile.
-    const pictured = !!thumbOf(slide, d);
+    const pictured = !!thumbOf(slide, d), key = S.key;
+    let mine = "";   // what this visit stored last. Anything else that gets overwritten is kept first.
     const save = async (result, base) => {
-      let stored;
+      let stored, replaced, seen;
       const ok = await mutate(latest => {
         const x = latest.slides.find(y => y.id === id);
         if (latest.id !== d.id || !x) throw new Error(tr("このページは更新されました。開き直して確認してください。"));
         const before = part(x, DRAWN);
+        replaced = part(x, FIELDS) === mine ? null : structuredClone(x);
+        seen = seenOf(x, latest);
         for (const k of FIELDS) {
           if (part(result, [k]) === part(base, [k])) continue;
           if (part(x, [k]) !== part(base, [k]) && part(x, [k]) !== part(result, [k])) throw new Error(tr("同じ所が外でも直されたため、新しいほうを表示しています。「元に戻す」で自分の変更に戻せます。"));
@@ -524,6 +563,8 @@
         stored = x;
       }).catch(error => { render(); throw error; });   // show what was stored meanwhile
       if (!ok) throw new Error(tr("保存できませんでした"));
+      mine = part(stored, FIELDS);
+      if (replaced) await remember(key, replaced, "edit", seen);
       return stored;
     };
     const remove = async () => { if (!await removeSlide(id)) throw new Error(tr("保存できませんでした")); };
@@ -593,6 +634,7 @@
       onSave: async (v) => {
         if (!String(v.title || "").trim() && !String(v.message || "").trim()) throw new Error(tr("言いたいことか小見出しを書いてください"));
         const visual = x => JSON.stringify([x.title, x.message, x.kind, x.body]);
+        const key = S.key, replaced = structuredClone(s), seen = seenOf(s, deck());
         const ok = await mutate((d) => {
           const x = d.slides.find(y => y.id === id);
           if (!x || visual(x) !== visual(s) || x.notes !== s.notes) throw new Error(tr("このページは更新されました。開き直して確認してください。"));
@@ -601,6 +643,8 @@
           if (visual(x) !== visual(s)) markPreview(d, id);
         });
         if (!ok) throw new Error(tr("保存できませんでした"));
+        await remember(key, replaced, "edit", seen);
+        render();
       },
     });
     return v;
@@ -666,6 +710,12 @@
     }
     if (act === "apply") return askAI(tr("{0} のコメント（未完了 {1}件）を反映して、書き出し直して。", { 0: deckLabel(), 1: allOpen() }));
     if (act === "edit") return editSlide(id, b.dataset.focus);
+    if (act === "back") {
+      const s = slides().find(x => x.id === S.open), d = deck();
+      // A version that still has its picture shows it, whatever was changed since.
+      return slideHistory.open(versionsOf(s), s, v => face({ ...v.page, id: s.id }, v.picture && v.picture === d.thumbs ? { ...d, previewEdits: null } : { ...d, thumbs: "" }),
+        v => mock({ ...v.page, id: s.id }, d), v => bringBack(s.id, v));
+    }
     if (act === "up" || act === "down") return move(id, act === "up" ? -1 : 1);
     if (act === "open") return openPage(id);
     if (act === "addc") return addComment();
@@ -700,20 +750,21 @@
   let request = 0;
   // Read the records again and repaint only when the AI (or another tab) changed them.
   async function refresh() {
-    const seq = ++request, before = S.ready ? JSON.stringify([S.list, S.brands, S.rec, S.error]) : "", key = S.key;
-    const next = { list: {}, brands: {}, rec: null, error: "", key };
+    const seq = ++request, before = S.ready ? JSON.stringify([S.list, S.brands, S.rec, S.past, S.error]) : "", key = S.key;
+    const next = { list: {}, brands: {}, rec: null, past: null, error: "", key };
     try {
       next.list = (await call("list", { group: GROUP })) || {};
       next.brands = (await call("list", { group: "brands" }).catch(() => null)) || {};
       if (!next.list[key]) next.key = latestOf(next.list);
       next.rec = next.key ? await call("get", { group: GROUP, key: next.key }) : null;
+      next.past = next.rec && await slideHistory.load(next.key);
     } catch (e) { next.error = e.message || tr("読み込めませんでした"); }
     if (seq !== request || S.key !== key || route() !== ID) return;   // the person moved on meanwhile
     if (next.error && S.ready && !S.error) return DSUI.toast(next.error, { kind: "err" });   // keep what is on the screen
     const typed = $in("[data-sld=comment]")?.value || "";
     Object.assign(S, next, { ready: true });
     if (S.key !== key) S.open = null;
-    if (JSON.stringify([S.list, S.brands, S.rec, S.error]) === before) return;
+    if (JSON.stringify([S.list, S.brands, S.rec, S.past, S.error]) === before) return;
     render();
     const input = $in("[data-sld=comment]");
     if (input && typed) input.value = typed;

@@ -1,6 +1,7 @@
 # データ構成
 
 > 最終更新: 2026-12-18
+> 変更履歴: 2026-12-18 スライドのページの編集前の内容（group-history）を追記
 > 変更履歴: 2026-12-18 スキル評価の更新番号、外部変更の検出区間と直接編集の保存先を追記
 > 変更履歴: 2026-12-18 手直しの理由を任意評価に追加
 > 変更履歴: 2026-12-17 スキルの効果測定の保存範囲を追記
@@ -111,6 +112,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/pack-store/travel-planner/group-ideas/<UUID>.json` | 旅先の候補。AI が調べた行き先の理由・季節・日数・1人の旅費の目安・見どころ・出典と、写真（縮小JPEG・撮影者・利用条件）を1件ずつ版付きで保存。一覧は写真を含まない |
 | `data/pack-store/travel-planner/group-album-<旅行UUID>/<写真UUID>.json` | 旅ごとのアルバム。縮小JPEG・サムネイル・撮影日と時刻・結びつけた旅程の予定（`item`）・場所・ひとことを1枚ずつ版付きで保存。旅行一覧では必要なカードの枚数とサムネイルを取得する |
 | `data/pack-store/slide-deck/group-decks/<ID>.json` | 「スライド」の資料1つ。題・相手・目的・各枚の中身・コメント・原稿・想定問答。画面と AI が同じファイルを読み書きする。各ページの `canvas` は形（kind）、種類別の出現順に対応する配置・書式（edits）、追加要素（added）を持つ。写真の編集は元画像を残し、必要に応じて `crop` に拡大率（zoom は1〜5）と枠からはみ出す長さに対する表示位置（x・y は0〜1）を保存する。edits と added で同じ group を持つ要素はページ内で1つの組。複製時は組と要素の ID を新しくし、図形や文字の書式（style）と、必要な場合は文字列ごとの装飾（runs）を added に保存する。座標と寸法はインチ、文字サイズはポイント。画面で内容を直したページは `deck.previewEdits` に縮小画像の版（revision）とページ ID の一覧（ids）を記録し、同じ版の間だけ簡易表示する。会社の見た目は `group-brands/<名前>.json` |
+| `data/pack-store/slide-deck/group-history/<ID>.json` | 「スライド」の各ページの編集前の内容。`pages` にページの id ごとの一覧（古い順）。1件は `at`・`by`（`edit` 画面での編集・`ai` は `slides page --set`・`restore` は「編集前に戻す」）・`page`（コメントを除くページの中身）・`picture`（その内容を写している縮小画像の版）。1ページ 20 件、1資料 200KB までで、超えたら古いものから消える |
 | `data/slide-deck/media/<ID>/`・`data/slide-deck/brands/<名前>/` | 「スライド」に取り込んだ写真（出典は隣の JSON）と会社のロゴ。編集画面で貼った画像は保存時に `media/clipboard/<SHA-256>.png` に重複なく保存し、ページの `canvas.added` から `type: picture` と `image` の相対パスで参照する。記録には `media/…`・`brands/…` の短いパスで書く。縮小画像は作り直せるので `.bridge/slide-deck/thumbs/<ID>/<版>/` に置き、バックアップしない |
 | `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。`scope` は `user`・`workspace`・`core`・`core-global`・`pack:<パックの id>`・作業フォルダのパス。改善案はこの PC の `.bridge/skill_proposals/` に置く |
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |

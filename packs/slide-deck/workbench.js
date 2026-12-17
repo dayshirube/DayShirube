@@ -290,5 +290,5 @@ window.slideWorkbench = (() => {
     } };
   }
 
-  return { library, show, editor };
+  return { overlay, library, show, editor };
 })();
