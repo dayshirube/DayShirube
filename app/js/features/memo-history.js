@@ -99,9 +99,11 @@ function memoCmtsHtml(c) {
 function memoReviewPaint(c) {
   const host = $(".memo-review");
   if (!host) return;
-  const button = host.firstElementChild;
+  const button = host.querySelector("[data-mc-review]");
   if (Boolean(button) !== Boolean(c.text.trim()) || (button && button.disabled !== MEMO_REVIEW.has(c.id))) {
-    host.innerHTML = memoReviewButton(c);
+    const focused = host.contains(document.activeElement);
+    host.innerHTML = memoReviewMenu(c);
+    if (focused) host.querySelector("[data-chat-pick]")?.focus({ preventScroll: true });
   }
 }
 function memoCmtsPaint() {
@@ -244,11 +246,18 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) mcHid
 // AI にレビューしてもらう: AI が本文を読み、tasks.py memo-comment でコメントを残す（本文は直さない）
 // PC は裏で動かし、終わったらコメントを読み直す。スマホはチャットで新しい会話として始める
 const MEMO_REVIEW = new Set();
-function memoReviewButton(c) {
+function memoReviewMenu(c) {
   if (!c.text.trim()) return "";
   const running = MEMO_REVIEW.has(c.id);
-  const hint = esc(tr("本文を読み、抜けや矛盾をコメントに残します"));
-  return `<button type="button" class="btn sm" data-mc-review title="${hint}" ${running ? "disabled" : ""}>${mcIc("spark")}${tr(running ? "AI がレビュー中…" : "AI で本文をレビュー")}</button>`;
+  const label = tr("メモのその他の操作");
+  return pickHtml({
+    label, icon: "ellipsis", iconOnly: true, down: true, actions: true, cls: "memo-review-pick",
+    groups: [{ items: [{
+      attrs: `data-mc-review ${running ? "disabled" : ""}`,
+      name: tr(running ? "AI がレビュー中…" : "本文に改善コメントを付ける"),
+      note: tr("AI が本文を読み、抜けや矛盾をコメントに残します"),
+    }] }],
+  });
 }
 const memoReviewText = (id, name) => `メモ帳のメモ「${name}」（メモ ${id}、data/memos/${id}.md）をレビューして、コメントを残してください。本文は直さないでください。`
   + `見る点: 目的・結論が伝わるか、抜けている情報（期限・担当・数字・根拠）、あいまいな表現、矛盾や事実の誤り、決まっていないこと、読みやすさ（見出し・順序）。`
@@ -282,4 +291,13 @@ async function memoReview() {
   if (!(await chatRunBg(memoReviewText(id, name) + "裏で動かしていて途中では答えられません。", tr("メモのレビュー: {0}", { 0: name }).slice(0, 60), done))) { MEMO_REVIEW.delete(id); memoCmtsPaint(); return; }
   toast(tr("AI がレビューしています。終わったらコメントに出ます"));
 }
-document.addEventListener("click", (e) => { if (e.target.closest?.("[data-mc-review]")) memoReview(); });
+document.addEventListener("click", (e) => {
+  const action = e.target.closest?.("[data-mc-review]");
+  if (!action) return;
+  const menu = action.closest(".memo-review-pick");
+  if (menu) {
+    chatPickClose();
+    menu.querySelector("[data-chat-pick]")?.focus({ preventScroll: true });
+  }
+  memoReview();
+});

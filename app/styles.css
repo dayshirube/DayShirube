@@ -1213,7 +1213,8 @@ button:disabled:is(.icon-btn, [data-tip]) > * { pointer-events: none; }
 .memo-st.organized { color: color-mix(in srgb, var(--good, #2e9e5b) 80%, var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good, #2e9e5b) 50%, transparent); }
 .memo-editor { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: calc(100vh - 220px); }
 .memo-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.memo-review:empty { display: none; }
+.memo-note-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.memo-review:empty, .memo-note-tools .memo-stamp:empty { display: none; }
 .memo-bar .icon-btn[data-memo-del] { color: var(--critical); }
 .memo-bar .icon-btn[data-memo-del]:hover { background: var(--critical-soft); }
 .memo-spacer { flex: 1; }

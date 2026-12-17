@@ -151,7 +151,7 @@ function memoListHtml() {
     : memoTreeHtml(list);   // 探していないときは、子ページを親の下に（memo-pages.js）
 }
 function viewMemo() {
-  const head = (extra = "") => `<div class="page-head memo-head reveal"><div><div class="eyebrow">MEMO › NOTES</div><h1>${tr("メモ帳")}</h1><div class="sub">${tr("Markdown でさっと書く（書く手が止まると自動で保存。Ctrl+S でバックアップまで）。書いた時間帯の会議・作業を一緒に残します。会議メモは「AI で議事録にする」で議事録（上の「議事録」）に、ふつうのメモは「AI でタスクにする」でタスクに整えられます（棚卸でも拾います）。会議の AI の要約（Copilot・Gemini など）は「議事録」から取り込みます")}</div></div><div class="head-tools">${subSeg("memo")}${extra}</div></div>`;
+  const head = (extra = "") => `<div class="page-head memo-head reveal"><div><div class="eyebrow">MEMO › NOTES</div><h1>${tr("メモ帳")}</h1><div class="sub">${tr("Markdown でさっと書く（書く手が止まると自動で保存。Ctrl+S でバックアップまで）。書いた時間帯の会議・作業を一緒に残します。会議メモは「AI で議事録にする」で議事録（上の「議事録」）に、ふつうのメモは「タスク候補を出す」でタスクに整えられます（棚卸でも拾います）。会議の AI の要約（Copilot・Gemini など）は「議事録」から取り込みます")}</div></div><div class="head-tools">${subSeg("memo")}${extra}</div></div>`;
   if (!SERVED) return head() + `<div class="readonly-note reveal">${I.alert}<span>${tr("メモ帳は")} <code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   loadMemos(); loadSecrets();
   if (!MEMO.cur) {
@@ -177,7 +177,7 @@ function viewMemo() {
   const kindNote = c.context?.kind === "meeting" ? `<span class="badge st-waiting" title="${tr("「AI で議事録にする」で、決定事項・ToDo に整理してタスクに反映します")}">${tr("{0}会議メモ", { 0: I.users })}</span>${c.id && c.meta?.status !== "organized" ? `<button class="btn sm primary" data-memo-organize title="${tr("保存してから、AI に議事録へ整理してもらう（この画面のまま裏で動き、終わったら知らせる）")}">${tr("{0}AI で議事録にする", { 0: I.target })}</button>` : ""}` : "";
   // ふつうのメモ（会議メモ・AI の要約 以外）: AI にタスクへ振り分けてもらう。済んだら作ったタスクへのリンク
   const isPlain = c.context?.kind !== "meeting" && !c.meta?.source;
-  const toTask = isPlain && c.meta?.status !== "organized" && c.text.trim() ? `<button class="btn sm primary" data-memo-totask title="${tr("保存してから、チャットで AI にメモを読んでもらい、タスクにするもの・既存タスクに足すもの・タスクにしないものに分けてもらう（確かめてから追加）")}">${tr("{0}AI でタスクにする", { 0: I.target })}</button>` : "";
+  const toTask = isPlain && c.meta?.status !== "organized" && c.text.trim() ? `<button class="btn sm primary" data-memo-totask title="${tr("保存してから、チャットで AI にメモを読んでもらい、タスクにするもの・既存タスクに足すもの・タスクにしないものに分けてもらう（確かめてから追加）")}">${tr("{0}タスク候補を出す", { 0: I.target })}</button>` : "";
   const madeTasks = (c.meta?.tasks || []).map((id) => BY_ID[id] ? `<button class="badge" data-open-task="${esc(id)}" title="${esc(BY_ID[id].title || "")}">${I.target}${esc(id)}</button>` : `<span class="badge">${esc(id)}</span>`).join("");
   const taskLink = c.context?.task && BY_ID[c.context.task] ? `<button class="badge" data-open-task="${esc(c.context.task)}">${I.target}${esc(c.context.task)}</button>` : "";
   const mlinks = (c.meta?.links || []).filter((l) => /^https?:/.test(l.url || "")).map((l) => `<a class="badge" href="${esc(l.url)}" target="_blank" rel="noopener">${I.link}${esc(l.title || tr("リンク"))}</a>`).join("") + (c.meta?.source ? `<span class="badge">${esc(recapLabel(c.meta.source))}</span>` : "");
@@ -191,7 +191,7 @@ function viewMemo() {
   <div class="memo-layout">
     <aside class="panel memo-list reveal" style="--i:1">${listHtml}</aside>
     <section class="panel memo-editor reveal" style="--i:2">
-      <div class="memo-bar">${ctxSel}${recBarHtml(c)}${secBarHtml()}${kindNote}${toTask}${minBtn}<span class="memo-review">${memoReviewButton(c)}</span>${taskLink}${madeTasks}${mlinks}${status}<span class="memo-spacer"></span>${stamp}${c.id ? `<button type="button" class="icon-btn sm" data-memo-tpl-save title="${tr("このページをテンプレートに保存")}" aria-label="${tr("このページをテンプレートに保存")}">${I.copy}</button><button class="icon-btn sm" data-memo-history title="${tr("版の履歴")}" aria-label="${tr("版の履歴")}">${I.clock}</button>` : ""}<button class="icon-btn sm" data-memo-del aria-label="${esc(tr(c.id ? "削除" : "破棄"))}">${I.trash}</button></div>
+      <div class="memo-bar">${ctxSel}${recBarHtml(c)}${secBarHtml()}${kindNote}${toTask}${minBtn}${taskLink}${madeTasks}${mlinks}${status}<div class="memo-note-tools">${stamp}${c.id ? `<button type="button" class="icon-btn sm" data-memo-tpl-save title="${tr("このページをテンプレートに保存")}" aria-label="${tr("このページをテンプレートに保存")}">${I.copy}</button><button class="icon-btn sm" data-memo-history title="${tr("版の履歴")}" aria-label="${tr("版の履歴")}">${I.clock}</button>` : ""}<button class="icon-btn sm" data-memo-del aria-label="${esc(tr(c.id ? "削除" : "破棄"))}">${I.trash}</button><span class="memo-review">${memoReviewMenu(c)}</span></div></div>
       ${recListHtml(c)}
       ${memoCrumbHtml(c)}
       <div class="memo-title-row">
