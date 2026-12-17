@@ -12,7 +12,7 @@ import vault_crypt as vc
 @unittest.skipUnless(os.name == "posix", "POSIX user database")
 class DemoKeychainTest(unittest.TestCase):
     def test_only_security_uses_login_home_for_both_read_and_write(self):
-        env = {"HOME": "/demo/home", "CODEX_HOME": "/demo/home/.codex",
+        env = {"HOME": "/demo/user", "CODEX_HOME": "/demo/user/.codex",
                "BRIDGE_VAULT_USE_LOGIN_HOME": "1"}
         with patch.dict(os.environ, env, clear=True), patch.object(sys, "platform", "darwin"), \
                 patch("pwd.getpwuid") as user, patch.object(vc.subprocess, "run") as run:
@@ -27,7 +27,7 @@ class DemoKeychainTest(unittest.TestCase):
             self.assertEqual(dict(os.environ), env)
 
     def test_default_keeps_inherited_home(self):
-        with patch.dict(os.environ, {"HOME": "/demo/home"}, clear=True), \
+        with patch.dict(os.environ, {"HOME": "/demo/user"}, clear=True), \
                 patch.object(vc, "_security", return_value="/usr/bin/security"), \
                 patch.object(vc.subprocess, "run") as run:
             run.return_value.returncode = 44
