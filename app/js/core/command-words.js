@@ -17,7 +17,10 @@ function approvalWordsHtml(card) {
   return lines.map((s) => `<div class="chat-approve-summary">${esc(s)}</div>`).join("")
     + (note ? `<div class="chat-approve-note" dir="auto">${esc(note)}</div>` : "");
 }
-// An activity row that reads as a sentence; the command stays one click away.
+// An activity row that reads as a sentence. The real tool name and command show on hover (PC) and on click.
+// The group heading already says "Terminal", so the row does not repeat it.
 function toolSayHtml(m, cls, head = "") {
-  return `<details class="${cls} cmd-say"><summary>${head}<b>${esc(toolLabel(m.name))}</b> <span>${esc(tr(m.say))}</span></summary><code>${esc(m.text || "")}</code></details>`;
+  const command = m.cmd || m.text || "";
+  const tip = command.length > 240 ? command.slice(0, 240) + "…" : command;
+  return `<details class="${cls} cmd-say"><summary data-tip="${esc(`${m.name}|${tip}`)}" data-tip-code>${head}<span>${esc(tr(m.say))}</span></summary><code data-tool="${esc(m.name)}">${esc(command)}</code></details>`;
 }

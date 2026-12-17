@@ -191,8 +191,9 @@ def limits_refresh(agent: str = "claude") -> dict:
     account = claude_account(agent)
     if agent != "claude" and account is None:
         raise ValueError("Claude Code 接続が見つかりません")
+    from secrets_vault import agent_env
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, cwd=str(Path.home()),
-                       env=account.process_env() if account else None)
+                       env=agent_env(account.process_env() if account else None))
     for line in r.stdout.splitlines():
         try:
             j = json.loads(line)
@@ -226,11 +227,18 @@ def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> 
     if not re.match(r"^[0-9a-f-]{36}$", sid or ""):
         raise ValueError("session id が不正")
     if not is_claude_agent(agent):
-        return _chat_log_read(sid, compactions=compactions)
+        from agents import Codex, codex_command_words
+        history = _chat_log_read(sid, compactions=compactions)
+        if isinstance(chat_agent_adapter(agent), Codex):
+            for entry in history:
+                if isinstance(entry, dict) and entry.get("role") == "tool" and entry.get("name") == "Bash" and not entry.get("say"):
+                    entry.update(codex_command_words({"command": entry.get("text")}))
+        return history
     f = next((claude_home_of(agent) / "projects").glob(f"*/{sid}.jsonl"), None)
     out = []
     if not f:
         return out
+    from secrets_vault import redact_record
     for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             j = json.loads(line)
@@ -267,7 +275,7 @@ def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> 
                     out.append({"role": "tool", "name": c.get("name"), "text": _tool_brief(c.get("name"), c.get("input") or {}),
                                 **chat_approve.tool_say(c.get("name"), c.get("input") or {}),
                                 **_tool_path(c.get("name"), c.get("input") or {})})
-    return out
+    return redact_record(out)
 
 
 CHAT_FILE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")   # ファイルを作る・直すツール（画面に「資料」のカードを出す）
@@ -418,6 +426,8 @@ def _chat_agent_of(sid: str | None) -> str:
 
 def _chat_log_add(sid: str, rec: dict) -> None:
     import json
+    from secrets_vault import redact_record
+    rec = redact_record(rec)
     CHAT_LOGS.mkdir(parents=True, exist_ok=True)
     with (CHAT_LOGS / f"{sid}.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -425,11 +435,12 @@ def _chat_log_add(sid: str, rec: dict) -> None:
 
 def _chat_log_read(sid: str, *, compactions: bool = False) -> list[dict]:
     import json
+    from secrets_vault import redact_record
     f = CHAT_LOGS / f"{sid}.jsonl"
     out = []
     for i, line in enumerate(f.read_text(encoding="utf-8").splitlines() if f.exists() else []):
         try:
-            rec = json.loads(line)
+            rec = redact_record(json.loads(line))
         except ValueError:
             continue
         if not compactions and isinstance(rec, dict) and rec.get("role") == "compaction":
@@ -513,6 +524,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                       ask: bool = False, remember_approvals: bool = False, auto_handoff: bool = False,
                       service_tier: str | None = None, plan: dict | None = None, plan_how: str = "") -> str:
     import base64, json, subprocess, tempfile, threading, time, uuid
+    from secrets_vault import agent_env, redact
+    message, title, extra_system = redact(message), redact(title), redact(extra_system)
     import codex_accounts
     ag = chat_agent_adapter(agent_id)
     if ag is None:
@@ -541,8 +554,10 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         f.write_bytes(base64.b64decode(im["source"]["data"]))
         paths.append(f)
     text = message if message.strip() else "（画像を見てください）"
-    app_server = (agent_id == "codex" or account is not None) and ask and mode != "reply"
-    ask_codex = app_server
+    ask_codex = (agent_id == "codex" or account is not None) and ask and mode != "reply"
+    # Owner mode needs the app server even when nobody can answer: only there can the books be protected per command.
+    app_server = ask_codex or ((agent_id == "codex" or account is not None) and mode in ("safe", "auto")
+                               and journal_owner.enabled(ROOT))
     ask_bridge = agent_id == "bridge-ai" and ask and mode == "safe"   # DayShirube AI（Cloud 経由）がデータを変える前に聞く
     guidance = "\n\n".join(filter(None, (worklog_guidance(), place_guidance(cwd)))) if mode != "reply" else ""
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
@@ -579,6 +594,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         text = f"{resumed}\n\n---\n\n{text}"
         if mode != "reply" and HARNESS_PENDING.get(session):   # 前の返事のあとのチェックが失敗していたら、まず直してもらう
             text = HARNESS_PENDING.pop(session) + "\n\n---\n\n" + text
+    text, system = redact(text), redact(system)
     extra = {"effort": effort} if effort and effort in dict(ag.efforts or []) else {}
     if app_server:
         roots = _chat_mentioned_dirs(message, cwd)   # same folders Claude gets with --add-dir
@@ -597,7 +613,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     if agent_id == "bridge-ai":
         env["DAYSHIRUBE_AI_REQUEST_ID"] = request_id
         env["DAYSHIRUBE_AI_SPEED"] = service_tier or "default"
-    env = ag.process_env(env)
+    env = agent_env(ag.process_env(env))
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     bridge_approvals = chat_approve.Approvals(job["events"].append) if ask_bridge else None
     if bridge_approvals is not None:
@@ -616,7 +632,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
             # 標準出力で RPC を待っている間も、エラー出力で子プロセスを詰まらせない。
             with stderr_path.open("wb") as stderr:
                 proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
-                                        text=True, env=env, start_new_session=True)
+                                        text=True, env=env, start_new_session=True,
+                                        codex=None if mode == "unrestricted" else {
+                                            "roots": [ROOT.resolve(), *roots], "network": mode == "auto"})
         else:
             proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     text=True, env=env, start_new_session=True)
@@ -653,7 +671,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
             stream = codex_chat.events(proc, approvals, cwd=cwd, session=session, model=model, effort=extra.get("effort"),
                                        message=text, images=paths, blocked=guard.blocked if guard else None,
                                        sandbox="danger-full-access" if mode == "unrestricted" else "workspace-write",
-                                       service_tier=service_tier, show_key_form=remember_approvals)
+                                       service_tier=service_tier, show_key_form=remember_approvals,
+                                       guard=proc.guard)
         else:
             stream = _chat_json_lines(proc.stdout)
         for j in stream:
@@ -685,6 +704,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                     if e.get("interrupted") and job.get("stopped"):
                         continue   # 停止したことは返事の末尾で一度だけ知らせる
                 why = guard.blocked(e) if guard and not job.get("blocked") else None
+                if "cmd" in e:
+                    e["text"] = e["cmd"][:160]
                 if why:   # 守るファイルに触れた: 返事を止めて知らせる
                     job["blocked"] = why
                     job["events"] += [e, {"k": "toolerr", "text": why}]
@@ -703,7 +724,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                     if job["native"]:
                         _chat_log_add(job["native"], {"role": "assistant", "text": e["text"]})
                 elif job["native"] and e["k"] == "tool":
-                    _chat_log_add(job["native"], {"role": "tool", "name": e.get("name"), "text": e.get("text"), **({k: e[k] for k in ("path", "add", "del", "hunks") if k in e} if e.get("path") else {})})
+                    fields = ("name", "text", "say", "cmd", "path", "add", "del", "hunks")
+                    _chat_log_add(job["native"], {"role": "tool", **{k: e[k] for k in fields if k in e}})
                 elif e["k"] == "image":
                     image_rec = _chat_tool_image(f"{jid}:{e['id']}", e["blocks"])
                     if image_rec:
@@ -1005,6 +1027,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
     handoff_from（今の AI のセッション）があれば agent に引き継ぐ: 引き継ぎメモ（handoff_note で手直しできる）を発言の頭に付けて送る。
     前に使った AI なら、そのセッションを再開して、離れていた間のやり取りだけを渡す。"""
     import autoreload, chat_development, codex_accounts, settings
+    from secrets_vault import redact
+    # Do this before skill selection, titles, handoff and job persistence.
+    message, title, handoff_note = redact(message), redact(title), redact(handoff_note)
     if mode == "no-confirm":   # merged into "auto": out-of-scope operations now ask with an approval card
         mode = "auto"
     user_request = message
@@ -1031,7 +1056,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             resume, through = plan["resume"], plan["count"]
             if agent == "claude" and resume and any(o["id"] == resume and o.get("running") for o in claude_sessions()):
                 raise ValueError("戻る先の Claude の会話がデスクトップアプリなどで開いたまま動いています。閉じてから送ってください")
-            note = (handoff_note or "").strip()[:20000] or plan["note"]
+            note = (handoff_note or "").strip()[:20000] or redact(plan["note"])
             seg = {"agent": agent, "start": plan["start"], "note": note, "message": message}
             message = _chat_handoff_message(note, message)
         elif native:
@@ -1185,6 +1210,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     """画像は文章とまとめ、stream-json で標準入力から渡す。agent: 追加した Claude Code 接続なら、その設定フォルダで動かす。
     plan: the lean setup from tools/chat_plan.py (None keeps every tool and connector)."""
     import json, subprocess, threading, time, uuid
+    from secrets_vault import agent_env, redact
+    message, title, extra_system = redact(message), redact(title), redact(extra_system)
     exe = _claude_bin()
     if not exe:
         raise RuntimeError("claude コマンドが見つかりません")
@@ -1207,14 +1234,14 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     if model == "auto":   # おまかせ: Sonnet or Opus and the effort from the depth pick (standard without a pick)
         model, auto_effort = chat_plan.model_for(plan)
         effort = effort or auto_effort
-    plan_deny, plan_args = chat_plan.claude_args(plan) if plan else ([], [])
+    plan_deny, plan_env = chat_plan.claude_setup(plan) if plan else ([], {})
     plan_hint = chat_plan.hint(plan, language) if plan else ""
     argv = [exe, "-p", *(["--input-format", "stream-json"] if stream_in else [message]), "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--append-system-prompt", "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, ws_hint, _chat_activity_hint(mode),
+            "--append-system-prompt", redact("\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, ws_hint, _chat_activity_hint(mode),
                                                                _claude_approval_hint(mode, ask, user_denies),
                                                                worklog_guidance() if mode != "reply" else "",
-                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint, CHAT_CHOICES))),
-            "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *plan_args, *mode_args, *ws_args]
+                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint, CHAT_CHOICES)))),
+            "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *mode_args, *ws_args]
     launch_settings = {}
     if mode == "auto-deny":
         launch_settings["permissions"] = {"denyInsteadOfPrompting": True}
@@ -1231,7 +1258,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     for d in _chat_mentioned_dirs(message, cwd) if mode != "reply" else []:
         argv += ["--add-dir", d]
     jid = replacement or uuid.uuid4().hex[:12]
-    env = dict(account.process_env() if account else os.environ, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid)
+    env = dict(agent_env(account.process_env() if account else None), BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **plan_env)
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     events = job["events"]

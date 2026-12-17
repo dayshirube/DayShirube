@@ -261,9 +261,13 @@ async function run() {
         D.packs = res.packs;
       }
     });
+    // One paused pack, so the photo also shows the list of paused ones
+    const pausePack = paused => page.evaluate(async on => { D.packs = (await api("/api/packs", { action: "pause", id: "ai-sessions", paused: on })).packs; }, paused);
+    await pausePack(true);
     await shot("packs-manage", "#/packs?tab=installed", '.pk-card[data-pk-doc="calendar"]', async () => {
       await page.locator('.pk-card[data-pk-doc="calendar"] .pk-manage-menu summary').click();
     }, ".pk-wrap");
+    await pausePack(false);
 
     // 作るタブ: 着せ替えの派生を1つ作り、その「…」を開いて写す
     await page.goto(origin + "/#/settings?tab=look");

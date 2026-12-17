@@ -96,7 +96,7 @@ async function packCatalogUpdate(id) {
     const nameOf = (x) => PACK_CAT.data?.packs?.find((p) => p.id === x)?.name || x;
     const bases = (ch.dependencies || []).filter((x) => !ch.more_features?.includes(x));
     if (bases.length) lines.push(tr("一緒に追加する元のパック") + ": " + bases.map(nameOf).join("・"));
-    if (ch.more_features?.length) lines.push(tr("増える機能") + ": " + ch.more_features.map(nameOf).join("・"));
+    if (ch.more_features?.length) lines.push(tr("一緒に増えるパック") + ": " + ch.more_features.map(nameOf).join("・"));
     if (ch.more_permissions?.length) lines.push(tr("増える権限") + ": " + ch.more_permissions.map((p) => tr(PACK_PERM[p] || p)).join("・"));
     if (ch.more_network?.length) lines.push(tr("増える通信の宛先") + ": " + ch.more_network.join("・"));
     if (ch.ai_text_changed) lines.push(tr("AI への指示（スキル・ルール）が変わります"));

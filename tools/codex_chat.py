@@ -160,9 +160,13 @@ def _close(proc) -> None:
 
 def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None, effort: str | None,
            message: str, images: list[Path], blocked=None, sandbox: str = "workspace-write",
-           service_tier: str | None = None, show_key_form: bool = False):
+           service_tier: str | None = None, show_key_form: bool = False, guard=None):
+    """guard: journal_codex.Guard when Codex itself must keep the books read-only (owner mode)."""
     thread = {"cwd": str(cwd), "sandbox": sandbox, "approvalPolicy": "on-request" if approvals else "never",
               "approvalsReviewer": "user"}
+    if guard:   # A saved conversation would otherwise bring back its old permissions.
+        del thread["sandbox"]
+        thread["permissions"] = guard.profile
     if model:
         thread["model"] = model
     if session:
@@ -174,7 +178,8 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
     approved_key_item, key_form, pending, finished = None, None, None, None
     resource_timeout = None
     try:
-        _send(proc, id=1, method="initialize", params={"clientInfo": {"name": "DayShirube", "version": "1"}})
+        _send(proc, id=1, method="initialize", params={
+            "clientInfo": {"name": "DayShirube", "version": "1"}, **({"capabilities": {"experimentalApi": True}} if guard else {})})
         for line in proc.stdout:
             packet = json.loads(line)
             method, rid = packet.get("method"), packet.get("id")
@@ -210,6 +215,9 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                     _send(proc, method="initialized")
                     _send(proc, id=2, method="thread/resume" if session else "thread/start", params=thread)
                 elif rid == 2:
+                    if guard and (result.get("activePermissionProfile") or {}).get("id") != guard.profile:
+                        yield {"type": "turn.failed", "error": {"message": "会計帳簿を守る設定を Codex に適用できなかったため、開始しませんでした"}}
+                        return
                     thread_id = result["thread"]["id"]
                     yield {"type": "thread.started", "thread_id": thread_id}
                     params = {"threadId": thread_id, "input": inputs}
@@ -235,6 +243,8 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                         name, tool_input = _tool_request(method, params, item)
                         detail = tool_input.get("command") or tool_input.get("path")
                         why = blocked({"k": "tool", "name": name, "text": detail}) if blocked else None
+                        if not why and guard and guard.refuses(method, params, item, cwd):
+                            why = "会計帳簿の本人確認モードがオンのため、帳簿を守れない操作を断りました"
                         if why:
                             yield {"type": "error", "message": why}
                         else:

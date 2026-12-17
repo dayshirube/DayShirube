@@ -38,12 +38,17 @@ REF_RE = re.compile(rf"🔒(?:『({NAME})』|({ASCII_NAME})(?![A-Za-z0-9]|[.-][A
 
 # 生の秘密の見分け方: [種類（名前の候補）, 正規表現, 大文字小文字を区別しない]。値は名前付きグループ v（無ければ全体）。
 # JS でも使う（画面が (?P< を (?< に直す）ので、両方で通る書き方だけにする
+# Keep this expression compatible with the memo editor's JavaScript detector.
+# No word boundary: a Japanese label can immediately precede the key.
+_STRIPE = r"(?P<v>(?:[rs]k_(?:live|test)_|whsec_)[a-zA-Z0-9_-]{12,})"
+_STRIPE_VALUE = re.compile(_STRIPE)
 PATTERNS: list[tuple[str, str, bool]] = [
+    ("stripe-key", _STRIPE, False),
     ("private-key", r"(?P<v>-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?-----END [A-Z ]*PRIVATE KEY-----)", False),
     ("github-token", r"(?P<v>\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}))", False),
     ("aws-access-key", r"(?P<v>\b(?:AKIA|ASIA)[A-Z0-9]{16}\b)", False),
     ("slack-token", r"(?P<v>\bxox[abposr]-[A-Za-z0-9-]{10,})", False),
-    ("api-key", r"(?P<v>\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,})", False),
+    ("api-key", r"(?<![A-Za-z0-9_])(?P<v>sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,})", False),
     ("google-api-key", r"(?P<v>\bAIza[0-9A-Za-z_-]{35})", False),
     ("atlassian-token", r"(?P<v>\bATATT[A-Za-z0-9_=-]{40,})", False),
     ("jwt", r"(?P<v>\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})", False),
@@ -327,6 +332,36 @@ def find_raw(text: str) -> list[dict]:
             taken.append((a, b))
             hits.append({"kind": kind, "start": a, "end": b})
     return sorted(hits, key=lambda h: h["start"])
+
+
+def redact(text: str) -> str:
+    """Redact transient text without opening the vault or retaining a copy."""
+    if not text:
+        return text
+    parts, pos = [], 0
+    for hit in find_raw(text):
+        parts.extend((text[pos:hit["start"]], "[REDACTED]"))
+        pos = hit["end"]
+    return "".join(parts) + text[pos:] if parts else text
+
+
+def redact_record(value):
+    """Keep structured logs valid, including nested tool records."""
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, dict):
+        return {k: redact_record(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_record(v) for v in value]
+    return value
+
+
+def agent_env(env=None) -> dict[str, str]:
+    """Keep payment credentials out of agent subprocesses, including aliases."""
+    source = os.environ if env is None else env
+    return {k: v for k, v in source.items()
+            if not ("STRIPE" in k.upper() and any(word in k.upper() for word in ("KEY", "SECRET", "TOKEN", "PASSWORD")))
+            and not _STRIPE_VALUE.search(v)}
 
 
 def mask_text(data: Path, text: str, hint: str = "") -> tuple[str, list[str]]:

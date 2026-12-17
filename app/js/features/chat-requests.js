@@ -40,10 +40,31 @@ function waitingForChild(r) {
     && (!r.child_session || chatSess(r.child_session)?.parent !== r.session);
 }
 
+// Why a queued request has not started yet. The server reports it in `wait` (tools/parts/28_chat_requests.py).
+function chatRequestWait(r) {
+  if (r.wait === "slot") return tr("{0} の空き待ち", { 0: chatDelegateLabel(r.agent) });
+  if (r.wait === "target") return tr("相手の会話が終わるのを待っています");
+  if (r.wait === "restart") return tr("DayShirube の切り替え待ち");
+  return tr("順番待ち");
+}
+
 function chatPendingChildren(session, rows = CHAT_BOT_REQUESTS.bySession.get(session) || []) {
-  return rows.filter(waitingForChild).map((r) => `<div class="memo-item chat-child chat-child-pending">
+  return rows.filter(waitingForChild).map((r) => `<button type="button" class="memo-item chat-child chat-child-pending" data-chat-open-pending="${esc(r.id)}" data-session="${esc(session)}">
     <span class="memo-item-t"><b title="${esc(r.message)}">${esc(r.title)}</b></span>
-    <small>${tr(r.state === "queued" ? "順番待ち" : "起動中…")}</small></div>`).join("");
+    <small>${esc([r.state === "queued" ? chatRequestWait(r) : tr("起動中…"), agoText(r.at)].filter(Boolean).join(" · "))}</small></button>`).join("");
+}
+
+// The child chat does not exist until the request starts, so its row opens the request card in the parent chat.
+async function openPendingRequest(session, id) {
+  await chatOpen(session);
+  const row = CHAT_BOT_REQUESTS.bySession.get(session)?.find((r) => r.id === id);
+  if (row?.child_session) return openChatSession(row.child_session);
+  const pane = CH.panes.findIndex((p) => p.cur === session);
+  const card = $(`.chat-main[data-pane="${pane}"] [data-bot-request-id="${CSS.escape(id)}"]`);
+  if (!card) return;
+  for (let el = card; el; el = el.parentElement.closest("details")) el.open = true;
+  card.scrollIntoView({ block: "nearest" });
+  card.firstElementChild.focus();
 }
 
 function requestProgressText(sid) {
@@ -126,7 +147,7 @@ function chatBotRequestCards(rows, session) {
       return `<details class="chat-bot-request" data-bot-request-id="${esc(r.id)}">
       <summary><b>${incoming ? tr("受け取った依頼") : esc(r.target_name || r.bot_name)}</b><span class="chat-request-title">${esc(r.title)}</span>
         ${chatRequestBadge(r.state)}${continuation ? `<small>${tr(continuation)}</small>` : ""}${requestProgress(r)}</summary>
-      <div class="chat-bot-request-body"><div class="bot-draft">${esc(r.message)}</div>
+      <div class="chat-bot-request-body">${r.state === "queued" ? `<div class="sub">${esc([tr("まだ始まっていません"), r.wait && chatRequestWait(r), tr("自動で始まります")].filter(Boolean).join(" · "))}</div>` : ""}<div class="bot-draft">${esc(r.message)}</div>
         ${r.state === "running" && r.ask_approval && r.child_session
           ? `<div data-request-approval="${esc(r.child_session)}"></div>` : ""}
         ${r.result ? `<div class="md-body">${r.state === "done" ? chatReplyHtml(r.result, D.root, true) : esc(r.result)}</div>` : ""}
@@ -134,6 +155,7 @@ function chatBotRequestCards(rows, session) {
         <div class="chat-bot-request-actions">
           ${link}
           ${retry && !incoming ? `<button type="button" class="btn sm" data-chat-retry-bot="${esc(r.id)}">${tr("再試行")}</button>` : ""}
+          ${r.state === "queued" && !incoming ? `<button type="button" class="btn sm" data-chat-cancel-request="${esc(r.id)}">${tr("依頼を取り消す")}</button>` : ""}
           ${canDraft && !incoming ? `<button type="button" class="btn sm" data-chat-draft-bot="${esc(r.id)}">${tr("結果を入力欄に入れる")}</button>` : ""}
           <button type="button" class="btn sm" data-chat-collapse-request>${tr("閉じる")}</button>
         </div></div></details>`;
@@ -251,9 +273,22 @@ async function postChatBotRequest(session, body) {
   watchChatBotRequests();
 }
 
+async function cancelChatRequest(session, button) {
+  const ok = tr("依頼を取り消す");
+  if (!await askOk(`${tr("この依頼を取り消しますか？")}\n${tr("まだ始まっていないので、作業は行われません。")}`, { ok, danger: true })) return;
+  button.disabled = true;
+  await postChatBotRequest(session, { action: "cancel-bot-request", request: button.dataset.chatCancelRequest });
+  toast(tr("依頼を取り消しました"));
+}
+
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !chatVisible()) return;
-  const button = event.target.closest("[data-chat-ask-bot],[data-chat-retry-bot],[data-chat-draft-bot],[data-chat-open-request-link],[data-chat-collapse-request]");
+  const pending = event.target.closest("[data-chat-open-pending]");
+  if (pending) {
+    openPendingRequest(pending.dataset.session, pending.dataset.chatOpenPending).catch((err) => toast(tr(err.message), "err"));
+    return;
+  }
+  const button = event.target.closest("[data-chat-ask-bot],[data-chat-retry-bot],[data-chat-cancel-request],[data-chat-draft-bot],[data-chat-open-request-link],[data-chat-collapse-request]");
   if (!button || !CH.cur) return;
   const pane = CH.panes[CH.ap];
   if (button.hasAttribute("data-chat-collapse-request")) {
@@ -264,6 +299,8 @@ document.addEventListener("click", (event) => {
     openBotRequestChat(button.dataset.chatOpenRequestLink).catch((err) => toast(tr(err.message), "err"));
   } else if (button.hasAttribute("data-chat-ask-bot")) {
     openDelegateDialog({ session: pane.cur }).catch((err) => toast(tr(err.message), "err"));
+  } else if (button.dataset.chatCancelRequest) {
+    cancelChatRequest(pane.cur, button).catch((err) => { button.disabled = false; toast(tr(err.message), "err"); });
   } else if (button.dataset.chatRetryBot) {
     button.disabled = true;
     postChatBotRequest(pane.cur, { action: "retry-bot-request", request: button.dataset.chatRetryBot })

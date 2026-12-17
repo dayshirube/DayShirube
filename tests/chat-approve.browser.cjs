@@ -117,7 +117,7 @@ const launchChromium = require('./browser-launch.cjs');
     const groups = log.locator('.chat-tools');
     const sayRow = log.locator('.cmd-say');
     await sayRow.waitFor({ state: 'attached' });
-    assert.equal(await sayRow.locator('summary').textContent(), 'ターミナル テストを実行します');
+    assert.equal(await sayRow.locator('summary').textContent(), 'テストを実行します');
     assert.equal(await sayRow.locator('code').isVisible(), false);
     assert.ok(await groups.count() >= 1);
     assert.deepEqual(await card.getByRole('button').allTextContents(), ['コマンド全文', '拒否', '次回も許可', '許可']);

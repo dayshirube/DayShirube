@@ -68,6 +68,9 @@ def folder_tasks(path: str, *, brief: bool = False) -> int:
     print(f"# {project.get('name')}（{pid}）の終わっていないタスク" + (f"（{len(tasks)}件）" if brief else ""))
     if guidance := worklog_guidance():
         print(guidance)
+    import decision_ledger
+    if decisions := decision_ledger.brief(DATA, str(pid), decision_command()):
+        print(decisions)
     if brief:
         _folder_task_brief(tasks, here)
         return 0

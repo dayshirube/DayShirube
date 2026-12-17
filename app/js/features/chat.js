@@ -95,11 +95,28 @@ function chatStash(P) {
   if (VOICE.on && VOICE.p === P) voiceHalt();
   if (whisperOn(P)) whisperStop(true);
   if (!P.draft) P.dictationKey = null;
-  const k = P.cur || P.draftSlot || "__new"; if ((P.draft || "").trim()) CH.drafts[k] = P.draft; else delete CH.drafts[k];
+  const k = P.cur || P.draftSlot || "__new"; if ((P.draft || "").trim()) CH.drafts[k] = chatRedactKeys(P.draft); else delete CH.drafts[k];
   if ((P.imgs || []).length) CHAT_IMGS[k] = P.imgs; else delete CHAT_IMGS[k];
   if ((P.files || []).length) CHAT_FILES[k] = P.files; else delete CHAT_FILES[k];
-  try { localStorage.setItem("focus-chat-drafts", JSON.stringify(CH.drafts)); } catch {}
+  try { localStorage.setItem("focus-chat-drafts", JSON.stringify(CH.drafts, (_, value) => chatRedactKeys(value))); } catch {}
 }
+// Save what is being written without leaving the conversation, so a reload or a failed page does not lose it.
+// Only the changed drafts are written: another window may have saved its own in the meantime.
+function chatKeepDrafts() {
+  const now = {};
+  for (const P of CH.panes) { const k = P.cur || P.draftSlot || "__new"; now[k] ||= (P.draft || "").trim() ? chatRedactKeys(P.draft) : ""; }
+  const changed = Object.entries(now).filter(([k, v]) => v !== (CH.drafts[k] || ""));
+  if (!changed.length) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem("focus-chat-drafts") || "{}") || {};
+    for (const [k, v] of changed) for (const all of [CH.drafts, saved]) { if (v) all[k] = v; else delete all[k]; }
+    localStorage.setItem("focus-chat-drafts", JSON.stringify(saved));
+  } catch {}
+}
+let chatKeepTimer;
+document.addEventListener("input", (e) => { if (e.target.classList?.contains("chat-input")) { clearTimeout(chatKeepTimer); chatKeepTimer = setTimeout(chatKeepDrafts, 400); } });
+addEventListener("pagehide", chatKeepDrafts);
+document.addEventListener("visibilitychange", () => { if (document.hidden) chatKeepDrafts(); });
 const chatUnstash = (P) => { const k = P.cur || P.draftSlot || "__new"; P.draft = CH.drafts[k] || ""; P.imgs = CHAT_IMGS[k] || []; P.files = CHAT_FILES[k] || []; };
 CH.panes.forEach(chatUnstash);  // 開き直したときも、窓の会話の下書きを戻す
 // 動いている間は書けるが、送れない（この画面で動かしている／別の場所で同じ会話が動いている）
@@ -319,7 +336,7 @@ function chatFlushQueue(run) {
   const text = q.map((x) => x.text).filter(Boolean).join("\n\n"), imgs = q.flatMap((x) => x.imgs).slice(0, CHAT_IMG_MAX);
   const pi = paneOfMsgs(run.msgs);
   if (pi < 0 || !run.sid) {  // 会話が窓に出ていない: 下書きに戻しておく（開いたら入力欄に出る）
-    if (run.sid) { CH.drafts[run.sid] = [CH.drafts[run.sid], text].filter(Boolean).join("\n\n"); CHAT_IMGS[run.sid] = [...(CHAT_IMGS[run.sid] || []), ...imgs].slice(0, CHAT_IMG_MAX); try { localStorage.setItem("focus-chat-drafts", JSON.stringify(CH.drafts)); } catch {} }
+    if (run.sid) { CH.drafts[run.sid] = [CH.drafts[run.sid], text].filter(Boolean).join("\n\n"); CHAT_IMGS[run.sid] = [...(CHAT_IMGS[run.sid] || []), ...imgs].slice(0, CHAT_IMG_MAX); try { localStorage.setItem("focus-chat-drafts", JSON.stringify(CH.drafts, (_, value) => chatRedactKeys(value))); } catch {} }
     toast(tr("送信待ちの文は、その会話の入力欄に戻しました")); return;
   }
   const prev = CH.ap; CH.ap = pi;
@@ -350,7 +367,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   const typed = override ?? ta?.value ?? "";
   const files = override == null ? P.files : [];
   const note = attachNote(files);   // 添付したファイルは、場所を発言の最後に書き足す（chat-attach.js）
-  const text = typed.trim() ? typed + note : note.trimStart();
+  const text = chatRedactKeys(typed.trim() ? typed + note : note.trimStart());
   const imgs = override == null ? (P.imgs || []) : (oimgs || []);
   if (!text && !imgs.length) return;
   if (override == null && !imgs.length && !files?.length && isIcsChatCommand(typed)) {
@@ -399,12 +416,12 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   render(false); chatScroll(CH.ap);
   try {
     const intro = !sid && !override && typeof screenChat !== "undefined" ? screenChat.intro(msgs) : "";
-    const body = { message: intro + text, request_id: agent === "bridge-ai" ? aiRequestId() : undefined,
+    const body = { message: chatRedactKeys(intro + text), request_id: agent === "bridge-ai" ? aiRequestId() : undefined,
       session: sid || undefined, project: sid ? undefined : P.proj, cwd: !sid && P.place ? P.place : undefined,
       development: !welcome && P.development && chatDevelopmentAvailable(P, agent) ? true : undefined,
       model: model || undefined, effort: effort || undefined, service_tier: speed || undefined, mode, agent: !sid || handoff ? agent : undefined,
-      active_session: activeSession, handoff_from: handoff ? activeSession : undefined, handoff_note: handoff?.note || undefined,
-      title: sid ? undefined : title || P.title, welcome: welcome || undefined,
+      active_session: activeSession, handoff_from: handoff ? activeSession : undefined, handoff_note: chatRedactKeys(handoff?.note) || undefined,
+      title: sid ? undefined : chatRedactKeys(title || P.title), welcome: welcome || undefined,
       images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined };
     const r = await (P.submitChat ? P.submitChat(body) : api("/api/chat", body));
     chatTrackRun(r.job, pending);
@@ -527,7 +544,7 @@ function chatApply(run, r) {
       else if (last?.live) last.live = false;
       msgs.push({ role: e.k, name: e.name, text: e.text });
     }
-    else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.say ? { say: e.say } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
+    else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.say ? { say: e.say } : {}), ...(e.cmd ? { cmd: e.cmd } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
     else if (e.k === "openai_key_form") msgs.push({ ...e, role: "openai_key_form" });
     else if (e.k === "image") {
       if (e.bid && msgs.some((m) => m.role === "image" && m.bid === e.bid)) continue;
@@ -887,7 +904,6 @@ function chatMsgHtml(m, cwd, agent, index) {
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
   if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map((url, k) => chatImageButton(url, k)).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
-  if (m.role === "tool" && m.say) return chatSayHtml(m);
   if (m.role === "tool" && m.say) return toolSayHtml(m, "chat-tool", I.target);
   if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`;
   if (m.role === "approve") return chatApproveHtml(m);
@@ -1048,9 +1064,13 @@ function chatPaintLog(i) {
     if (node.classList.contains("chat-files")) node.open = openFiles.has(detailKey(node));
     else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.classList.contains("chat-files"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
+    if (old?.matches(".chat-tools") && node.matches(".chat-tools")) {   // rows are only appended, so an opened one keeps its place
+      const rows = $$("details", old);
+      $$("details", node).forEach((d, i) => { if (rows[i]?.open && detailKey(rows[i]) === detailKey(d)) d.open = true; });
+    }
     const orb = old?.querySelector(".chat-typing .ai-orb");
     if (orb && !node.querySelector(".chat-typing")) chatOrbFlash(orb, b);   // the reply has arrived
-    if (old) old.replaceWith(node); else { b.appendChild(node); if (live) chatEnter(node); }
+    if (old) chatReplaceRow(old, node); else { b.appendChild(node); if (live) chatEnter(node); }
     if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
   b._items = items;

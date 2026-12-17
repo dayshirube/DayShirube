@@ -122,6 +122,59 @@ class ChatRequestTest(unittest.TestCase):
         tasks.chat_requests_tick(self.queue)
         self.assertEqual([r["state"] for r in self.queue.batch_members(BATCH)], ["running", "running", "queued"])
 
+    def test_queued_request_reports_why_it_has_not_started(self):
+        with patch.object(tasks, "chat_agents", return_value=[{"id": a, "ok": True} for a in ("claude", "codex")]):
+            tasks.delegate_requests(self.batch_request(targets=[
+                {"kind": "new-chat", "id": "codex", "message": "資料の確認"},
+                {"kind": "chat", "id": DESTINATION, "message": "続きの確認"}]))
+
+        def waits():
+            rows = tasks.chat_bot_request_status([SESSION])["sessions"][SESSION]
+            return {r["message"]: r.get("wait") for r in rows}
+
+        self.assertEqual(waits(), {"資料の確認": None, "続きの確認": None})
+        tasks.chat_requests_tick(self.queue, dispatch=False)
+        self.assertEqual(waits(), {"資料の確認": "restart", "続きの確認": "restart"})
+        for i in range(4):
+            self.jobs[f"codex-{i}"] = {"agent": "codex", "done": False}
+        self.jobs["busy"] = {"agent": "claude", "session": DESTINATION, "done": False}
+        tasks.chat_requests_tick(self.queue)
+        self.assertEqual(waits(), {"資料の確認": "slot", "続きの確認": "target"})
+        self.start.assert_not_called()
+        self.jobs.clear()
+        tasks.chat_requests_tick(self.queue)
+        self.assertEqual(waits(), {"資料の確認": None, "続きの確認": None})
+        self.assertEqual(self.start.call_count, 2)
+
+    def test_request_can_be_cancelled_until_it_starts_and_sent_again(self):
+        agents = [{"id": "codex", "ok": True}]
+        req = self.batch_request(targets=[{"kind": "new-chat", "id": "codex", "message": m} for m in ("絵", "図")])
+
+        def cancel(rid, session=SESSION):
+            return tasks.chat_bot_request({"action": "cancel-bot-request", "session": session, "request": rid})["requests"]
+
+        with patch.object(tasks, "chat_agents", return_value=agents):
+            tasks.delegate_requests(req)
+            first, second = [r["id"] for r in self.queue.batch_members(BATCH)]
+            with self.assertRaisesRegex(ValueError, "取り消せません"):
+                cancel(first, DESTINATION)
+            self.assertEqual([r["id"] for r in cancel(first)], [second])
+            self.assertEqual(cancel(second), [])
+            tasks.chat_requests_tick(self.queue)
+            self.start.assert_not_called()   # neither the request nor the automatic resume runs
+            self.assertEqual(self.queue.batches("waiting") + self.queue.batches("ready"), [])
+            tasks.delegate_requests(req)
+        first, second = [r["id"] for r in self.queue.batch_members(BATCH)]
+        self.queue.claim(first)
+        with self.assertRaisesRegex(ValueError, "取り消せません"):
+            cancel(first)
+        self.queue.bind(first, "first-child")
+        self.queue.finish(first, "failed", "中断")
+        self.queue.retry(first, SESSION)
+        cancel(first)   # withdrawing a retry keeps the earlier attempt
+        self.assertEqual(self.queue.child_refs(), {"first-child": SESSION})
+        self.assertEqual(self.queue.batch_members(BATCH)[0]["state"], "interrupted")
+
     def test_only_ask_proposals_can_be_sent(self):
         with self.assertRaisesRegex(ValueError, "チャットで頼める案"):
             tasks.bot_chat_request("run-1", 1, "claude")

@@ -25,6 +25,7 @@ description: 仕事終わりの棚卸と翌営業日の計画作成。今日の�
 3. 回答をもとに `data/projects/*.yaml` を更新する:
    - `status` / `last_touched`（今日の日付）/ `estimate_h`（残り見積）/ `next_action` を更新
    - `log` に今日の進捗を1行追記
+   - `python3 tools/tasks.py decision missed 1` に出た記録のうち、あとの作業でも守る決定だけを `tasks.py decision add <ID> "1文" --why "理由" --date <決めた日>` で台帳に残す。前の決定を置き換えるかが記録から読み取れないときだけ、2.の質問に含める
    - 今日の daily の時間割を実際に合わせて直す（やらなかった枠は消す・ずれた枠は直す・作業した枠のタスク列にID）。実績の集計（ふりかえり・見積の精度）の元になる
    - 見積を初めて入れるタスクは `estimate_orig_h` にも同じ値を書く。残りを減らすときは `estimate_h` だけ
    - 新規タスクは `python3 tools/tasks.py next-id <project-id>` で採番して追加

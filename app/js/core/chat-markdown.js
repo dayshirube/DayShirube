@@ -1,6 +1,15 @@
 /* Bridge — 自分の発言と送信前プレビューの Markdown（PC・スマホ共通） */
 "use strict";
 
+// Protect drafts and queued messages before the server-side check. Never store
+// credentials in the browser to perform a comparison.
+function chatRedactKeys(text) {
+  return typeof text === "string" ? text.replace(
+    /(?:[rs]k_(?:live|test)_|whsec_)[A-Za-z0-9_-]{12,}|(?<![A-Za-z0-9_])sk-[A-Za-z0-9_-]{20,}/g,
+    "[REDACTED]"
+  ) : text;
+}
+
 const chatUserBodies = new WeakMap();
 
 function chatChecklists(root) {

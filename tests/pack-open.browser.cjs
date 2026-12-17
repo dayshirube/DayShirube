@@ -1,5 +1,6 @@
 // node tests/pack-open.browser.cjs <playwright-core> <test Chromium or ->
 // My packs: a workspace pack in use has an Open button that leads to its screen, and a stopped one does not.
+// Discover: each pack is listed once, and only packs not owned yet are recommended, once each.
 // Community packs: a pack that is already in the workspace is labelled calmly, not as a conflict.
 const assert = require("node:assert/strict");
 const {execFileSync, spawn} = require("node:child_process");
@@ -59,11 +60,34 @@ async function waitForServer(origin, server) {
     await card("demo-on").waitFor();
     assert.equal(await card("demo-off").getByRole("link", {name: "開く"}).count(), 0, "a stopped pack has nothing to open");
     assert.equal(await card("calendar").getByRole("link", {name: "開く"}).count(), 1);
+    // Paused packs are one line each in their own section; packs in use keep the photo card
+    const pausedIds = await page.locator("[data-pk-paused] .pk-line").evaluateAll(els => els.map(el => el.dataset.pkDoc));
+    assert.ok(pausedIds.includes("demo-off") && !pausedIds.includes("demo-on") && !pausedIds.includes("calendar"));
+    assert.equal(await page.locator("[data-pk-paused] .pk-shot").count(), 0);
+    assert.equal(await card("calendar").locator(".pk-shot").count(), 1);
+    assert.ok((await card("demo-off").boundingBox()).height < 80);
     await card("demo-on").getByRole("link", {name: "開く"}).click();
     await page.locator("#view[data-route='demo-on'] iframe").waitFor();
 
     await page.goto(origin + "/#/packs");
     await page.locator(".pk-discovery").waitFor();
+    const seen = await page.evaluate(() => {
+      const ids = (q) => [...document.querySelectorAll(q)].map(el => el.dataset.pkDoc);
+      return {list: ids(".pk-discovery .pk-row"), promo: ids(".pk-slide, .pk-tile"), have: D.packs.filter(p => p.owned || p.enabled).map(p => p.id)};
+    });
+    assert.ok(seen.list.length > 10 && seen.promo.length > 2);
+    assert.equal(new Set(seen.list).size, seen.list.length, "the list by category has each pack once");
+    assert.equal(new Set(seen.promo).size, seen.promo.length, "no pack is recommended twice");
+    assert.deepEqual(seen.promo.filter(id => seen.have.includes(id)), [], "only packs not owned yet are recommended");
+    // Words: what you add is a pack, a bundle of packs is a set; "feature" is not used for either
+    const words = async () => (await page.locator("#view").innerText());
+    assert.match(await page.locator(".pk-set .pk-set-label").first().innerText(), /つのパックのセット/);
+    assert.doesNotMatch(await words(), /機能のセット|つの機能/);
+    await page.locator('.pk-row[data-pk-doc="travel-planner"] [data-pk-doc-open]').click();
+    const doc = page.locator("#drawerBody");
+    await doc.getByRole("heading", {name: "入っているパック"}).waitFor();
+    assert.doesNotMatch(await doc.locator(".pk-doc-band").innerText(), /セット/, "a pack with its own screen is not called a set");
+    await page.keyboard.press("Escape");
     const labels = await page.evaluate(() => {
       const entry = (id, name) => ({id, name, description: "", version: "1.0.0", author: "試験", id_in_use: true, catalog: "試験の置き場", catalog_url: "https://example.com/catalog.json"});
       PACK_CAT.data = {urls: [], catalogs: [], packs: [entry("demo-on", "使うパック"), entry("demo-off", "別の人のパック")]};

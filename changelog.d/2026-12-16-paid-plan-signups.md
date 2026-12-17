@@ -1,0 +1,1 @@
+- Open paid DayShirube Cloud signups with the updated monthly plans and versioned checkout consent.

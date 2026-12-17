@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from secrets_vault import agent_env, redact
+
 INSTRUCTIONS = ("ユーザーと AI アシスタントの会話の最後のやりとりを見て、ユーザーが次に送りそうな返信を1つだけ、"
                 "ユーザーの口調で、40字以内の1行で書く。ユーザー本人が AI に送る文であり、AI が言いそうな質問や説明は書かない。"
                 "前置き・引用符・説明は付けない。返信だけを出す。予測できなければ何も出さない。")
@@ -40,7 +42,7 @@ def _bridge_ai(ws: Path, text: str, instructions: str, job: str) -> str | None:
 def _claude(exe: str, text: str, instructions: str, env: dict | None = None) -> str:
     cmd = [exe, "-p", "--model", "haiku", "--output-format", "json", "--max-turns", "1",
            "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--tools", ""]
-    r = subprocess.run(cmd, input=instructions + "\n\n" + text, capture_output=True, text=True, timeout=60, cwd=str(Path.home()), env=env)
+    r = subprocess.run(cmd, input=instructions + "\n\n" + text, capture_output=True, text=True, timeout=60, cwd=str(Path.home()), env=agent_env(env))
     r.check_returncode()
     result = json.loads(r.stdout)
     return "" if result.get("is_error") else str(result.get("result") or "")
@@ -58,7 +60,7 @@ def _codex(exe: str, text: str, instructions: str, *, isolated: bool, account=No
         cmd = [exe, "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-C", d,
                *restrictions, "-c", 'model_reasoning_effort="low"', "-o", str(out), "-"]
         subprocess.run(cmd, input=instructions + "\n\n" + text, capture_output=True, text=True, timeout=90, check=True,
-                       env=account.process_env() if account else None)
+                       env=agent_env(account.process_env() if account else None))
         return out.read_text(encoding="utf-8") if out.exists() else ""
 
 
@@ -70,6 +72,7 @@ def suggest(ws: Path, user: str, reply: str, *, agent: str, bridge_ai: bool, cla
 
 
 def _generate(ws, text, instructions, job, agent, bridge_ai, claude, codex, account=None):
+    text = redact(text)
     by = None
     out = ""
     own = [("claude", claude, lambda: _claude(claude, text, instructions)),

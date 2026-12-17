@@ -1,20 +1,17 @@
-// 見つけるの見せ方: 切り替わるおすすめ枠・注目の大きいカード・テーマの棚・パックの色（packs.js の packDiscover から呼ぶ）
+// 見つけるの見せ方: 切り替わるおすすめ枠・注目の大きいカード・パックの色（packs.js の packDiscover から呼ぶ）
 // 一覧（種類ごとのカード）はそのまま残し、ここで作る部分（.pk-curated）は検索や種類の絞り込みの間は隠す。
 
-const PACK_THEMES = [
-  { title: "会議を次の仕事につなぐ", lead: "書いた一言が、タスクと次の一手になる", ids: ["memo", "people", "board", "ai-sessions"] },
-  { title: "続ける習慣をつくる", lead: "毎日少しずつ。記録が励みになる", ids: ["english", "reading-log", "learning", "body-make"] },
-  { title: "出かける・暮らす", lead: "旅の計画から割り勘、服の管理まで", ids: ["travel-planner", "travel-split", "wardrobe"] },
-];
 const PACK_SLIDE_MS = 6500;
 
-// おすすめ枠（最大4件）と注目（2件）。写真のあるものを、まだ入れていない順に
+// Packs to recommend: only ones this person does not have yet (not the ones they stopped)
+const packIsNew = p => !p.enabled && !p.owned && !p.included_by?.length && !p.error && p.kind !== "skin";
+
+// The carousel (up to 4) and the two large cards. No pack is in both; the list by category below has them all
 function packShowPicks(shown, featured) {
-  const withShot = shown.filter(p => !p.error && p !== featured && packShotsFor(p).length);
-  const order = [...withShot.filter(p => !p.enabled), ...withShot.filter(p => p.enabled)];
-  const slides = [featured, ...order].filter(Boolean).slice(0, 4);
-  const tiles = order.filter(p => !slides.includes(p)).slice(0, 2);
-  return { slides, tiles };
+  const fresh = shown.filter(p => p !== featured && packIsNew(p) && packShotsFor(p).length);
+  const slides = [featured, ...fresh].filter(Boolean).slice(0, 4);
+  const tiles = fresh.filter(p => !slides.includes(p)).slice(0, 2);
+  return { slides, tiles: tiles.length === 2 ? tiles : [] };
 }
 
 const packCurAttrs = p => `data-pk-doc="${esc(p.id)}" data-pk-kind="pack" data-pk-category="${esc(p.category || "")}"`;
@@ -27,7 +24,7 @@ function packSlideHtml(p, i, n) {
   const label = i === 0 ? tr(p.enabled ? "ピックアップ" : "おすすめ") : packCategoryName(p.category || "");
   return `<article class="pk-slide${i ? "" : " is-on"}" ${packCurAttrs(p)} aria-roledescription="${esc(tr("スライド"))}" aria-label="${i + 1} / ${n}"${i ? " inert" : ""}>
     <div class="pk-feature-copy">
-      <div class="pk-feature-label">${packIcon(p.id, p.icon)}<span>${esc(label)}${parts.length ? ` · ${esc(tr("{0}つの機能のセット", { 0: parts.length }))}` : ""}</span></div>
+      <div class="pk-feature-label">${packIcon(p.id, p.icon)}<span>${esc(label)}${packIsSet(p) ? ` · ${esc(tr("{0}つのパックのセット", { 0: parts.length }))}` : ""}</span></div>
       <h2><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(p))}</button></h2>
       <p class="pk-description">${esc(packDisplayDescription(p) || "")}</p>
       <div class="pk-feature-actions">
@@ -66,23 +63,7 @@ function packTilesHtml(tiles) {
   </section>`;
 }
 
-// テーマの棚: 横にめくる小さいカード（押すと説明。追加は説明か一覧から）
-function packShelfHtml(theme, shown) {
-  const items = theme.ids.map(id => shown.find(p => p.id === id && !p.error)).filter(Boolean);
-  if (items.length < 2) return "";
-  return `<section class="pk-section pk-curated pk-shelf-wrap">
-    <header class="pk-section-head"><div class="pk-section-title"><h2>${esc(tr(theme.title))}</h2><span class="pk-shelf-lead">${esc(tr(theme.lead))}</span></div>
-      ${packShelfNav()}</header>
-    <div class="pk-shelf">${items.map(p => `<article class="pk-mini" ${packCurAttrs(p)}>
-      ${packShotHtml(p)}
-      <div class="pk-mini-text">${packIcon(p.id, p.icon)}<div><h3><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(p))}</button></h3>
-        <p class="pk-description">${esc(packDisplayDescription(p) || "")}</p></div>
-        ${p.enabled ? `<span class="pk-mini-on">${tr("利用中")}</span>` : ""}</div>
-    </article>`).join("")}</div>
-  </section>`;
-}
-
-// 棚の前へ・次へ（テーマの棚と、絞り込んでいないときの種類ごとの棚）
+// 棚の前へ・次へ（絞り込んでいないときの種類ごとの棚）
 const packShelfNav = () => `<div class="pk-shelf-nav"><button type="button" class="icon-btn" data-pk-shelf="-1" aria-label="${esc(tr("前へ"))}">${I.left}</button><button type="button" class="icon-btn" data-pk-shelf="1" aria-label="${esc(tr("次へ"))}">${I.right}</button></div>`;
 
 // ---------- 作る: AI と作る入口（色の面・例のボタン・右に公式パックの写真を重ねる） ----------
@@ -117,7 +98,7 @@ function packManageStartHtml(sets, apps, skins) {
     <div class="pk-mine-copy">
       <p class="pk-create-label">${I.spark}<span>${tr("マイパック")}</span></p>
       <h2>${tr("いま使っているもの")}</h2>
-      <div class="pk-mine-stats">${stat(on(sets), "パック")}${stat(on(apps), "機能")}${stat(on(skins), "着せ替え")}</div>
+      <div class="pk-mine-stats">${stat(on(sets), "セット")}${stat(on(apps), "パック")}${stat(on(skins), "着せ替え")}</div>
       <div class="pk-card-foot"><a class="pk-action pk-get primary" href="#/packs">${I.plus}${tr("パックを見つける")}</a>${typeof packBundleImportButton === "function" ? packBundleImportButton() : ""}</div>
     </div>
     <div class="pk-mine-art" aria-hidden="true">${used.slice(0, 7).map((p, i) => `<span style="--i:${i}">${packIcon(p.id, p.icon)}</span>`).join("")}</div>
@@ -187,7 +168,7 @@ document.addEventListener("click", (e) => {
   if (dot) { packSlideTo(dot.closest("[data-pk-carousel]"), +dot.dataset.pkSlide); return; }
   const nav = e.target.closest?.("[data-pk-shelf]");
   if (nav) {
-    const shelf = nav.closest(".pk-section").querySelector(".pk-shelf, .pk-rows");
+    const shelf = nav.closest(".pk-section").querySelector(".pk-rows");
     shelf.scrollBy({ left: +nav.dataset.pkShelf * shelf.clientWidth * .85, behavior: packReduced() ? "auto" : "smooth" });
   }
 });

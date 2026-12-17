@@ -50,6 +50,15 @@ class CommandWordsTest(unittest.TestCase):
         self.assertIn("say", chat_approve.tool_say("Bash", {"command": "git status"}))
         self.assertEqual(chat_approve.tool_say("Bash", {"command": "make"}), {})
 
+    def test_activity_row_carries_a_long_command_without_secrets(self):
+        secret = "sk-ant-" + "api03-" + "aB3dE5fG7h" * 5
+        row = chat_approve.tool_say("Bash", {"command": "echo " + "x" * 200 + " end", "description": "試します"})
+        self.assertTrue(row["cmd"].endswith(" end"))
+        row = chat_approve.tool_say("Bash", {"command": f"curl -H 'x-api-key: {secret}' https://example.com", "description": "試します"})
+        self.assertNotIn(secret, row["cmd"])
+        self.assertIn("•••", row["cmd"])
+        self.assertLessEqual(len(words.shown("y" * 5000)), 1201)
+
 
 if __name__ == "__main__":
     unittest.main()

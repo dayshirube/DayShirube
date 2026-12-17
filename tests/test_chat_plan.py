@@ -21,9 +21,11 @@ class ChatPlanTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_lean_plan_drops_heavy_tools_and_connectors(self):
-        self.assertEqual(cp.claude_args(LEAN), (["Agent", "Workflow"], ["--strict-mcp-config"]))
-        self.assertEqual(cp.claude_args(cp.FULL), ([], []))
+        self.assertEqual(cp.claude_setup(LEAN), (["Agent", "Workflow"], {"ENABLE_CLAUDEAI_MCP_SERVERS": "false"}))
+        self.assertEqual(cp.claude_setup(cp.FULL), ([], {}))
         self.assertIn("Agent", cp.hint(LEAN))
+        self.assertIn("このコンピューターに登録した MCP は使えます", cp.hint(LEAN))
+        self.assertIn("set up on this computer still work", cp.hint(LEAN, "en"))
         self.assertEqual(cp.hint(cp.FULL), "")
 
     def test_running_conversation_is_never_trimmed(self):

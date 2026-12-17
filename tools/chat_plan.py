@@ -6,7 +6,8 @@ neither. Before a Claude chat starts, the same Decisions API call that picks ski
 also answers two more questions:
 
 - tools: "standard" (files, commands, search, web) or "parallel" (adds Agent and Workflow)
-- connectors: "off" (no MCP connectors) or "on" (mail, calendar, Slack, Drive, ...)
+- connectors: "off" (no claude.ai connectors) or "on" (mail, calendar, Slack, Drive, ...).
+  MCP servers set up on this computer stay in both cases: the user added them on purpose and they cost little.
 - depth: "light" / "standard" / "deep". Used only when the chat model is "auto" (おまかせ):
   light and standard = Sonnet at medium effort (low effort scored clearly lower in testing),
   deep = Opus at high effort.
@@ -143,11 +144,12 @@ def read_answers(answers: list[dict]) -> dict | None:
     return out
 
 
-def claude_args(plan: dict) -> tuple[list[str], list[str]]:
-    """(extra tools to disallow, extra CLI arguments) for this setup."""
+def claude_setup(plan: dict) -> tuple[list[str], dict[str, str]]:
+    """(extra tools to disallow, extra environment variables) for this setup."""
     deny = list(HEAVY_TOOLS) if plan.get("tools") == "standard" else []
-    extra = ["--strict-mcp-config"] if plan.get("connectors") == "off" else []
-    return deny, extra
+    # Not --strict-mcp-config: it would also drop the MCP servers set up on this computer.
+    env = {"ENABLE_CLAUDEAI_MCP_SERVERS": "false"} if plan.get("connectors") == "off" else {}
+    return deny, env
 
 
 def hint(plan: dict, language: str = "ja") -> str:
@@ -156,8 +158,9 @@ def hint(plan: dict, language: str = "ja") -> str:
     if plan.get("tools") == "standard":
         off.append("sub-agents and workflows (Agent, Workflow)" if language == "en" else "サブエージェントとワークフロー（Agent・Workflow）")
     if plan.get("connectors") == "off":
-        off.append("connected accounts (MCP: mail, calendar, Slack, Drive, ...)" if language == "en"
-                   else "外部の接続（MCP。メール・カレンダー・Slack・Drive など）")
+        off.append("accounts connected through claude.ai (mail, calendar, Slack, Drive, ...; MCP servers set up on this computer still work)"
+                   if language == "en"
+                   else "claude.ai につないだ外部の接続（メール・カレンダー・Slack・Drive など。このコンピューターに登録した MCP は使えます）")
     if not off:
         return ""
     if language == "en":

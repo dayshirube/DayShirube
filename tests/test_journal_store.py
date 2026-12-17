@@ -98,3 +98,59 @@ class JournalTest(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.save(data)
         self.save(self.posted())
+
+    def test_t48_valid_at_approval_not_just_import(self):
+        for count in (1, 2):
+            entries = [dict(self.row, id=str(i), amount=100+i) for i in range(count)]
+            entries[-1]["dr"] = "業務用機材"
+            self.path.write_text(json.dumps(dict(entries=entries)))
+            with self.assertRaises(PermissionError):
+                self.save(self.posted())
+            self.assertEqual(self.read()["entries"], entries)
+        account = dict(name="業務用機材", type="asset", from_year=2028)
+        config = self.ws / "data/pack-store/bookkeeping.json"
+        config.write_text(json.dumps(dict(accounts=[account])))
+        with self.assertRaises(PermissionError):
+            self.save(dict(self.posted(), account_profile=[account]))
+        account["from_year"] = 2027
+        config.write_text(json.dumps(dict(accounts=[account])))
+        self.save(dict(self.posted(), account_profile=[account]))
+        self.assertEqual(self.read()["entries"][-1]["status"], "ok")
+
+    def test_t40_close_and_reopen(self):
+        close = dict(by="screen", action="close", reason="reviewed")
+        with self.assertRaises(PermissionError):
+            self.save(dict(self.read(), period_history=[close]))
+        self.save(self.posted())
+        with self.assertRaises(PermissionError):
+            self.save(dict(self.read(), period_history=[close]), reviewed=False)
+        self.save(dict(self.read(), period_history=[close]))
+        locked = self.read()
+        self.assertTrue(locked["period_history"][0]["actor"])
+        for changed in (dict(locked, entries=locked["entries"]+[dict(self.row,id="new")]),
+                        dict(locked, period_history=[]), dict(locked, index={})):
+            with self.assertRaises(PermissionError):
+                self.save(changed)
+        for reason in ("  ", "new receipt"):
+            data = deepcopy(locked)
+            data["period_history"].append(dict(action="reopen", by="screen", reason=reason))
+            if reason.strip():
+                self.save(data)
+            else:
+                with self.assertRaises(PermissionError):
+                    self.save(data)
+        self.assertEqual(len(self.read()["period_history"]), 2)
+        self.save(dict(self.read(), entries=locked["entries"]+[dict(self.row,id="new")]))
+
+    def test_t11_startup_limit_at_approval(self):
+        other = self.path.with_name("2026-12.json")
+        capital = dict(self.row, date="2026-12-01", dr="開業費", cr="事業主借", amount=24000, status="ok")
+        other.write_text(json.dumps(dict(entries=[capital])))
+        token = packs.store(self.ws, "bookkeeping", group="seal", key="status")["token"]
+        packs.store(self.ws, "bookkeeping", {"token": token}, True, group="seal", key="review", reviewed=True)
+        amort = dict(self.row, dr="開業費償却", cr="開業費")
+        self.path.write_text(json.dumps(dict(entries=[dict(amort, amount=24001)])))
+        with self.assertRaisesRegex(PermissionError, "開業費"):
+            self.save(self.posted())
+        self.path.write_text(json.dumps(dict(entries=[dict(amort, amount=24000)])))
+        self.save(self.posted())

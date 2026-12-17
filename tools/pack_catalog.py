@@ -269,7 +269,7 @@ def _stage(ws: Path, root: Path, data: dict, item: dict, folders: list[Path], *,
         based = pack_fork.based_on(fx.manifest)
         kind = fx.manifest.get("kind")
         if feature and (kind not in (None, "pack", "feature") or based or fx.manifest.get("features")):
-            raise ValueError(f"{pid} は一緒に使う機能にできません（features を持たない通常のパックを指定してください）")
+            raise ValueError(f"{pid} は一緒に使うパックにできません（features を持たない通常のパックを指定してください）")
         if not feature and (parents or based) and kind not in ("skin", "customization"):
             raise ValueError(f"{pid} は着せ替えか値の派生を指定してください")
         if (parents or based) and (fx.base.is_symlink() or any(p.is_symlink() for p in fx.base.rglob("*"))):
@@ -297,7 +297,7 @@ def _stage_features(ws: Path, root: Path, data: dict, pid: str, catalog: str, fe
             continue
         if _present(packs.local_root(ws) / fid):
             if packs._local_manifest(ws, fid).get("source_catalog") != catalog:
-                raise FileExistsError(f"{pid} が使う機能 {fid} と同じ ID の別の出どころのパックがあります")
+                raise FileExistsError(f"{pid} が使うパック {fid} と同じ ID の別の出どころのパックがあります")
             continue
         _stage(ws, root, data, _entry(data, fid, catalog), folders, parents=(*parents, pid), feature=True)
 
@@ -473,7 +473,7 @@ def text_change(ch: dict) -> str:
     if ch["more_permissions"]:
         lines.append("  増える権限: " + "・".join(packs.PERMISSIONS.get(x, x) for x in ch["more_permissions"]))
     if ch["more_features"]:
-        lines.append("  増える機能: " + "・".join(ch["more_features"]))
+        lines.append("  一緒に増えるパック: " + "・".join(ch["more_features"]))
     if ch["more_network"]:
         lines.append("  増える通信の宛先: " + "・".join(ch["more_network"]))
     if ch["ai_text_changed"]:

@@ -1,5 +1,7 @@
 """利用上限で切り替えたチャットと、古い画面からの送信を実際のジョブ処理で確かめる。"""
 import json
+import os
+import secrets
 from contextlib import ExitStack
 from io import StringIO
 from pathlib import Path
@@ -140,6 +142,30 @@ class ChatHandoff(unittest.TestCase):
                 return reply
             time.sleep(.01)
         self.fail("ジョブが終わりませんでした")
+
+    def test_payment_credentials_stay_out_of_agent_requests(self):
+        key = "sk_test_" + secrets.token_hex(16)
+        self.claude[1:] = [event("result", is_error=False, result="OK")]
+        launched = []
+
+        def capture(argv, **options):
+            proc = self.popen(argv, **options)
+            launched.append((argv, proc, options["env"]))
+            return proc
+
+        with patch.dict(os.environ, STRIPE_SECRET_KEY=key), patch("subprocess.Popen", side_effect=capture):
+            for agent in ("claude", "codex"):
+                with self.subTest(agent=agent):
+                    self.send("po_123 " + key, agent=agent)
+                    argv, proc, env = launched[-1]
+                    self.assertNotIn("STRIPE_SECRET_KEY", env)
+                    payload = str(argv) + str(proc.stdin.write.call_args_list)
+                    self.assertTrue("po_123 [REDACTED]" in payload)
+                    self.assertFalse(key in payload)
+        # Claude maintains its own history. The local JSONL is written for Codex.
+        self.assertTrue(tasks._chat_log_read(CODEX)[0]["text"] == "po_123 [REDACTED]")
+        self.record_claude(event("user", message={"content": "po_123 " + key}))
+        self.assertTrue(tasks._chat_native_history(CLAUDE, "claude")[0]["text"] == "po_123 [REDACTED]")
 
     def test_codex_compaction_is_shown_once_and_saved_at_completion(self):
         item = {"id": "compact", "type": "contextCompaction"}

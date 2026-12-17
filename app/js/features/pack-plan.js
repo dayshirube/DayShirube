@@ -65,6 +65,18 @@ function planShelfHtml() {
     <p class="pk-section-lead">${tr("DayShirube のプランで使えるパックです。")}</p>${body}</section>`;
 }
 
+// The shelf is at the end of My packs, so bring it into view once when something was just added to it.
+let planReveal = false;
+function planShelfReveal(el) {
+  const fresh = el.querySelector(".pk-plan-card.is-new"), st = PLAN_FRESH.shelf;
+  if (fresh && st.revealed !== st.until) { st.revealed = st.until; planReveal = true; }
+  const card = planReveal && el.querySelector(".pk-plan-card");
+  if (!card) return;
+  planReveal = false;
+  requestAnimationFrame(() => card.scrollIntoView({ block: "center" }));
+}
+document.addEventListener("click", (e) => { if (e.target.closest?.(".plan-got-label")) planReveal = true; });
+
 // Getting started, right after subscribing: the bought packs drop into a small shelf.
 function planGotHtml() {
   const got = PLAN_PACKS.filter((p) => planPackOwned(p.id));

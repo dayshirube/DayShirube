@@ -1325,7 +1325,7 @@ def serve(port: int = 8765) -> None:
                         return self._json(200, {"title": chat_suggest_title(req.get("session"))})
                     if req.get("action") == "rename":
                         return self._json(200, {"sessions": chat_rename(req.get("session"), str(req.get("title") or ""))})
-                    if req.get("action") in ("bot-request", "retry-bot-request"):
+                    if req.get("action") in ("bot-request", "retry-bot-request", "cancel-bot-request"):
                         return self._json(200, chat_bot_request(req))
                     if req.get("action") == "delegate":
                         return self._json(200, delegate_requests(req, local_controls=self._term_ok()))
@@ -1671,8 +1671,10 @@ def serve(port: int = 8765) -> None:
                     with _BACKUP_LOCK:
                         if write and "expected" in req and packs.store(ROOT, pid, **slot) != req["expected"]:
                             return self._json(409, {"error": "別の画面で更新されています。開き直してから保存してください"})
-                        if write and pid == "bookkeeping" and slot["group"] == "journal":
-                            slot.update(screen_expected=req.get("expected", ...), reviewed=req.get("reviewed") is True)
+                        if write and pid == "bookkeeping":
+                            slot.update(reviewed=req.get("reviewed") is True)
+                            if slot["group"] == "journal":
+                                slot.update(screen_expected=req.get("expected", ...))
                         value = packs.store(ROOT, pid, req.get("value"), write=write, **slot)
                         if write:
                             backup(f"パック {req.get('id')} の保存")

@@ -165,12 +165,17 @@ def shell_words(name: str, inp: dict) -> dict:
     return {key: value for key, value in words.items() if value}
 
 
-def tool_say(name: str, inp: dict) -> dict:
-    """{"say": sentence} for an activity row, when there is one better than the raw command."""
+def tool_say(name: str, inp: dict, *, fallback: str | None = None) -> dict:
+    """{"say": sentence} for an activity row, when there is one better than the raw command.
+    "cmd" is added when the row's short text would cut the command or show a secret."""
     if name not in ("Bash", "PowerShell"):
         return {}
-    say = command_words.note(inp) or _shell_summary(name, inp)
-    return {"say": say} if say else {}
+    say = command_words.note(inp) or _shell_summary(name, inp) or fallback
+    if not say:
+        return {}
+    command = str(inp.get("command") or "")
+    shown = command_words.shown(command)
+    return {"say": say, **({"cmd": shown} if len(command) > 120 or shown != command.strip() else {})}
 
 
 @dataclass

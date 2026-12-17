@@ -51,21 +51,23 @@ function chatDelegateDom(root, complete) {
   if (found && complete) requestAnimationFrame(() => chatDelegateSync());
 }
 
-function chatDelegateSent(card) {
-  card.classList.add("sent");
-  for (const b of card.querySelectorAll("button")) b.disabled = true;
+function chatDelegateSent(card, sent = true) {
+  card.classList.toggle("sent", sent);
+  for (const b of card.querySelectorAll("button")) b.disabled = sent;
   const ok = card.querySelector("[data-delegate-approve]");
-  if (ok) ok.textContent = tr("依頼しました");
+  if (ok) ok.textContent = sent ? tr("依頼しました") : tr("依頼する");
 }
 
-// 依頼済みのカードを「依頼しました」にする（描き直しのあとと、依頼の一覧を読み直したときに呼ぶ）
+// Match each card to the saved requests: "sent" once requested, and sendable again after the request is cancelled.
+// Called after a repaint and whenever the requests are reloaded.
 function chatDelegateSync() {
-  for (const card of document.querySelectorAll(".chat-main[data-pane] .chat-delegate-card:not(.sent)")) {
+  for (const card of document.querySelectorAll(".chat-main[data-pane] .chat-delegate-card")) {
     const session = CH.panes[+card.closest(".chat-main[data-pane]").dataset.pane]?.cur;
     const rows = session && CHAT_BOT_REQUESTS.bySession.get(session);
     if (!rows) continue;
     const id = chatDelegateId(session, card.dataset.delegateAgent, card.dataset.delegateMessage);
-    if (rows.some((r) => r.batch_id === id)) chatDelegateSent(card);
+    const sent = rows.some((r) => r.batch_id === id);
+    if (sent !== card.classList.contains("sent")) chatDelegateSent(card, sent);
   }
 }
 

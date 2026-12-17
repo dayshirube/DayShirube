@@ -26,6 +26,8 @@
   python3 tools/tasks.py report [YYYY-MM-DD]    次の会議で報告すること（報告先ごとの文面）を表示
   python3 tools/tasks.py worklog <ID> --log "やったこと" [--next "次の一手"] [--resume "再開メモ"]
                                                作業の記録（log に [作業] …・次の一手・再開メモ・最終更新）。どのフォルダからでも
+                                               決めたことは --decision "1文" [--why "理由"] [--replaces D-012] で決定の台帳にも残す
+  python3 tools/tasks.py decision [add|replace|drop|find|list|missed]   決定の台帳（data/decisions.yaml）。find は有効・無効の印つき
   python3 tools/tasks.py folder-tasks [パス] [--brief]    そのフォルダ（既定: 今のフォルダ）の大枠の、終わっていないタスクを表示
   python3 tools/tasks.py where                  ワークスペース（データ）と本体の場所を表示
   python3 tools/tasks.py retro [YYYY-MM-DD]     その週のふりかえり（時間の使い方・見積と実績・週報の下書き）
@@ -314,6 +316,8 @@ def main(argv):
         print(f"ワークスペース: {ROOT}\n本体: {APP}")
     elif cmd == "worklog":  # worklog <ID> --log … [--next …] [--resume …]
         return worklog_cli(argv[2:])
+    elif cmd == "decision":  # decision add|replace|drop|find|list|missed (parts/39_decisions.py)
+        return decision_cli(argv[2:])
     elif cmd == "place-log":  # place-log <フォルダ> --log …: 登録していない場所の作業を場所ごとのメモに（parts/29_places.py）
         return place_log_cli(argv[2:])
     elif cmd == "folder-tasks":

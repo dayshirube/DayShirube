@@ -478,6 +478,8 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
   background: var(--surface); box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--ring); opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
 .tooltip.show { opacity: 1; transform: none; }
 .tooltip b { display: block; font-size: calc(12.5px * var(--fs, 1)); margin-bottom: 2px; }
+.tooltip.code { max-width: min(440px, calc(100vw - 16px)); white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1))/1.5 var(--mono, ui-monospace, monospace); }
+.tooltip.code b { font-size: inherit; color: var(--ink-3); }
 
 /* ---------- 画面遷移（View Transitions API） ---------- */
 ::view-transition-old(main-view) { animation: vt-out .18s var(--ease) both; }
@@ -1380,7 +1382,6 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-choice { white-space: normal; text-align: left; }
 /* 依頼で作った子の会話。一覧で親の下に枝分かれで出す（chat.js の chatNestChildren） */
 .memo-item.chat-child { position: relative; margin-left: 18px; width: calc(100% - 18px); }
-.memo-item.chat-child-pending { cursor: default; }
 .memo-item.chat-child::before { content: ""; position: absolute; left: -10px; top: -4px; width: 8px; height: 22px;
   border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); border-bottom-left-radius: 6px; pointer-events: none; }
 /* AI からの依頼カード（chat-delegate-card.js） */
@@ -1531,8 +1532,8 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-spin { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line, rgba(127,127,127,.3)); border-top-color: var(--accent, #2f6fdf); animation: chatspin .8s linear infinite; }
 @keyframes chatspin { to { transform: rotate(360deg); } }
 .chat-tools.live > summary { color: var(--ink-2); }
-.chat-tool.cur b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; border: 1.5px solid var(--ink-3); border-top-color: var(--accent, #2f6fdf); animation: chatspin .8s linear infinite; vertical-align: -1px; }
-@media (prefers-reduced-motion: reduce) { .chat-spin, .chat-tool.cur b::before { animation-duration: 2.4s; } }
+.chat-tool.cur b::before, .cmd-say.cur > summary::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; border: 1.5px solid var(--ink-3); border-top-color: var(--accent, #2f6fdf); animation: chatspin .8s linear infinite; vertical-align: -1px; }
+@media (prefers-reduced-motion: reduce) { .chat-spin, .chat-tool.cur b::before, .cmd-say.cur > summary::before { animation-duration: 2.4s; } }
 .chat-typing { display: inline-flex; padding: 4px 0; }
 .lims { display: flex; flex-direction: column; gap: 6px; min-width: 240px; }
 .lim { display: grid; grid-template-columns: 56px 1fr 34px auto; align-items: center; gap: 8px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
@@ -1907,9 +1908,12 @@ dialog.keys-dlg { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh 
 details.chat-tool.cmd-say { display: block; white-space: normal; overflow: visible; }
 .cmd-say > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; white-space: nowrap; }
 .cmd-say > summary::-webkit-details-marker { display: none; }
-.cmd-say > summary b { flex: none; }
 .cmd-say > summary span { overflow: hidden; text-overflow: ellipsis; }
-.cmd-say > code { display: block; margin: 2px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1)) var(--mono, ui-monospace, monospace); }
+.cmd-say > summary::after { content: ""; flex: none; width: 5px; height: 5px; margin: 0 4px 0 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); opacity: .45; transition: transform .15s, opacity .15s; }
+.cmd-say > summary:hover { color: var(--ink); } .cmd-say > summary:hover::after { opacity: 1; }
+.cmd-say[open] > summary::after { transform: rotate(45deg); }
+.cmd-say > code { display: block; max-height: 240px; overflow: auto; margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1))/1.5 var(--mono, ui-monospace, monospace); }
+.cmd-say > code::before { content: attr(data-tool); display: block; color: var(--ink-3); }
 
 /* チャットの画像添付 */
 .chat-imgs { display: flex; gap: 8px; flex-wrap: wrap; }

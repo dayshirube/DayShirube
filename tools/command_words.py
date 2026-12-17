@@ -149,9 +149,18 @@ def effects(command: str) -> list[str]:
     return [sentence for kind, sentence in SENTENCES.items() if kind in found]
 
 
-def note(inp: dict) -> str:
-    """The AI's own one-line explanation, with detectable secrets hidden."""
-    text = str(inp.get("description") or "")
+def hide_secrets(text: str) -> str:
     for hit in reversed(find_raw(text)):
         text = text[:hit["start"]] + "•••" + text[hit["end"]:]
-    return " ".join(text.split())[:160]
+    return text
+
+
+def note(inp: dict) -> str:
+    """The AI's own one-line explanation, with detectable secrets hidden."""
+    return " ".join(hide_secrets(str(inp.get("description") or "")).split())[:160]
+
+
+def shown(command: str, limit: int = 1200) -> str:
+    """The command as an activity row shows it: secrets hidden first, then cut to a readable length."""
+    text = hide_secrets(command).strip()
+    return text if len(text) <= limit else text[:limit] + "…"

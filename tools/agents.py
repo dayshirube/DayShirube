@@ -25,6 +25,18 @@ import chat_approve
 
 INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
 
+_CODEX_COMMAND_ACTIONS = {
+    "read": "ファイルの中身を読み取ろうとしています。",
+    "listFiles": "フォルダの中にあるファイルやフォルダを一覧で確認しようとしています。",
+    "search": "ファイルやその中の記述を検索します。",
+}
+
+
+def codex_command_words(item: dict) -> dict:
+    actions = {action.get("type") for action in item.get("commandActions") or []}
+    fallback = _CODEX_COMMAND_ACTIONS.get(next(iter(actions))) if len(actions) == 1 else None
+    return chat_approve.tool_say("Bash", item, fallback=fallback or "コマンドを実行します。")
+
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CLAUDE_MODELS = (("auto", "おまかせ（依頼ごとに選ぶ）"), ("sonnet", "Sonnet"), ("opus", "Opus"), ("haiku", "Haiku（速い）"), ("fable", "Fable"))
 
@@ -181,7 +193,7 @@ class Codex(Agent):
             return [{"k": "delta", "id": it.get("id"), "text": it.get("text") or ""}]
         if t == "item.started" and k == "command_execution":
             command = str(it.get("command") or "")
-            return [{"k": "tool", "name": "Bash", "text": command[:160], **chat_approve.tool_say("Bash", {"command": command})}]
+            return [{"k": "tool", "name": "Bash", "text": command[:160], **codex_command_words(it)}]
         if t == "item.completed":
             if k in ("agent_message", "assistant_message"):
                 return [{"k": "text", "id": it.get("id"), "text": it.get("text") or ""}]

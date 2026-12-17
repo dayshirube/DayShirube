@@ -7,6 +7,8 @@ import uuid
 from chat_requests import ChatRequests
 
 BOT_REQUEST_RESUME_AGENTS = {"claude", "codex"}
+# Queued request id -> why the last tick did not start it: "restart", "slot" (AI at its limit) or "target" (chat is busy)
+CHAT_REQUEST_WAITS: dict[str, str] = {}
 
 
 def bot_chat_request(run: str, index: int, agent: str) -> None:
@@ -30,6 +32,9 @@ def chat_bot_request(req: dict) -> dict:
     if req.get("action") == "retry-bot-request":
         requests.retry(str(req.get("request") or ""), session)
         return {"requests": requests.for_session(session)}
+    if req.get("action") == "cancel-bot-request":
+        requests.cancel(str(req.get("request") or ""), session)
+        return {"requests": requests.for_session(session)}
     if not any(row["id"] == session for row in chat_all_sessions()):
         raise ValueError("依頼元の会話が見つかりません")
     bot = bots_obj().get(str(req.get("bot") or ""))
@@ -51,7 +56,11 @@ def chat_bot_request(req: dict) -> dict:
 def chat_bot_request_status(sessions: list[str]) -> dict:
     requests = ChatRequests(GEN)
     roots = {_chat_thread_id(_chat_session_id(sid)) for sid in sessions[:3]}
-    return {"sessions": {sid: requests.for_session(sid) for sid in roots}}
+    sessions = {sid: requests.for_session(sid) for sid in roots}
+    for row in (r for rows in sessions.values() for r in rows):
+        if row["state"] == "queued" and row["id"] in CHAT_REQUEST_WAITS:
+            row["wait"] = CHAT_REQUEST_WAITS[row["id"]]
+    return {"sessions": sessions}
 
 
 def delegate_requests(req: dict, *, origin_bot: str | None = None, local_controls: bool = False) -> dict | None:
@@ -324,16 +333,20 @@ def _request_chat_agent(session: str) -> str | None:
     return agent
 
 
-def _start_queued_chat_requests(requests: ChatRequests) -> None:
+def _start_queued_chat_requests(requests: ChatRequests) -> dict[str, str]:
+    """Start what can start now. Returns why each of the others is still waiting."""
+    waits = {}
     for row in requests.waiting():
         target = row["target_chat"]
         if target:
             agent = _request_chat_agent(target)
             if not agent:
+                waits[row["id"]] = "target"
                 continue
         else:
             agent = row["agent"]
             if not _chat_has_slot(agent):
+                waits[row["id"]] = "slot"
                 continue
         if not requests.claim(row["id"]):
             continue
@@ -366,6 +379,7 @@ def _start_queued_chat_requests(requests: ChatRequests) -> None:
             CHAT_JOBS[jid]["auto_title"] = not target
             CHAT_JOBS[jid]["user_request"] = row["message"]
             CHAT_JOBS[jid]["continuation_history"] = history_before
+    return waits
 
 
 def bot_requests_in_progress() -> bool:
@@ -374,6 +388,7 @@ def bot_requests_in_progress() -> bool:
 
 
 def chat_requests_tick(requests: ChatRequests, *, dispatch: bool = True) -> None:
+    global CHAT_REQUEST_WAITS
     _collect_bot_request_results(requests)
     requests.update_batches()
     if dispatch:
@@ -383,7 +398,9 @@ def chat_requests_tick(requests: ChatRequests, *, dispatch: bool = True) -> None
             _save_chat_request_progress(requests, job, completed=job["done"])
         if dispatch:
             _start_bot_continuations(requests)
-            _start_queued_chat_requests(requests)
+            CHAT_REQUEST_WAITS = _start_queued_chat_requests(requests)
+        else:
+            CHAT_REQUEST_WAITS = {row["id"]: "restart" for row in requests.waiting()}
 
 
 def chat_requests_loop() -> None:
@@ -417,7 +434,7 @@ def chat_requests_loop() -> None:
                     _collect_bot_request_results(requests, recovering=True)
                     requests.recover()
                     recovered = True
-                chat_requests_tick(requests, dispatch=not autoreload.state()["pending"])
+                chat_requests_tick(requests, dispatch=not autoreload.holding())
             except Exception as exc:
                 sys.stderr.write(f"チャットへの依頼の処理に失敗: {exc}\n")
             time.sleep(1)

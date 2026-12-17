@@ -33,6 +33,7 @@ import bot_meeting
 import bot_quiet
 import chat_approve
 import chat_quota
+from secrets_vault import agent_env, redact, redact_record
 
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 LATE_MIN = 30          # 決めた時刻からこの分数を過ぎたら、その回は飛ばす（PC を後から起こしたときに、まとめて動かさない）
@@ -369,13 +370,15 @@ class Bots:
     def _run(self, b: dict, rid: str, request: dict | None = None) -> None:
         result: dict = {}
         try:
-            env = dict(os.environ, BRIDGE_HOME=str(self.ws), DAYSHIRUBE_BOT=b["id"])
+            env = dict(agent_env(), BRIDGE_HOME=str(self.ws), DAYSHIRUBE_BOT=b["id"])
             env["PATH"] = str(Path(self.claude).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
             items = self._meeting_items.pop(rid, None)
             argv = self._argv(b, request)
             if items is not None:   # まとめ役: 指示を会議用に差し替える（道具は同じ読むだけ）
                 argv[argv.index("--append-system-prompt") + 1] = bot_meeting.prompt(dt.datetime.now(), b["role"], items)
                 argv[2] = "今朝の bot の結果をまとめてください。"
+            for index in (2, argv.index("--append-system-prompt") + 1):
+                argv[index] = redact(argv[index])
             p = subprocess.Popen(argv, cwd=self.ws, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  text=True, env=env, start_new_session=True)
             self.running[b["id"]] = p
@@ -506,7 +509,7 @@ class Bots:
         f.parent.mkdir(parents=True, exist_ok=True)
         c["msgs"] = c["msgs"][-300:]
         tmp = f.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(c, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.write_text(json.dumps(redact_record(c), ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(f)
 
     def thread(self, bid: str) -> list[dict]:
@@ -551,7 +554,7 @@ class Bots:
             img_paths: list[str] | None = None, add_dirs: list[str] | None = None) -> None:
         """本人の発言を残し、裏で返事を作る（返事は chat_log に入る）。system・tools はチャットの「安全」モードの分を渡す。
         images: Claude に渡す画像の content ブロック（検査済み）。img_paths: 画面に出す控えのパス。add_dirs: 発言に書いたフォルダ"""
-        text = (text or "").strip()
+        text = redact((text or "").strip())
         images = images or []
         if not text and not images:
             raise ValueError("メッセージが空です")
@@ -572,7 +575,7 @@ class Bots:
             session = c.get("session") if last_agent == agent else None
             msg = self._chat_context(bid, c, switched=last_agent != agent) + (text or f"（画像 {len(images)}枚）")
             options = c.get("chat_options", {}).get(agent, {})
-            argv, stdin = self._chat_argv(b, exe, msg, session, system, tools, images, img_paths or [], add_dirs or [], options)
+            argv, stdin = self._chat_argv(b, exe, redact(msg), session, redact(system), tools, images, img_paths or [], add_dirs or [], options)
             env_extra: dict[str, str] = {}
             if agent in ("claude", "codex"):   # 許可が要る操作は、チャットと同じ承認カードで本人に聞く
                 ask = {"cards": []}
@@ -667,7 +670,7 @@ class Bots:
         msg: dict = {"role": "bot"}
         ask = self.asks.get(bid)
         try:
-            env = dict(os.environ, BRIDGE_HOME=str(self.ws), **(env_extra or {}))
+            env = agent_env(dict(os.environ, BRIDGE_HOME=str(self.ws), **(env_extra or {})))
             exe = Path(argv[0])
             dirs = [str(exe.resolve().parent), str(exe.parent), str(Path.home() / ".local" / "bin")]
             env["PATH"] = os.pathsep.join(dict.fromkeys(dirs)) + os.pathsep + env.get("PATH", "/usr/bin:/bin")

@@ -307,26 +307,26 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .pk-row > .pk-card-foot .pk-manage-menu { margin-inline-start: 0; }
 .pk-row .pk-manage-options { inset-block-end: auto; inset-block-start: calc(100% + 6px); }
 
-/* Own extensions: one panel, one line each. The full description opens on click */
-.pk-ext-list { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); }
-.pk-card.pk-row.pk-ext { padding: 10px 14px; }
-.pk-card.pk-row.pk-ext:first-child { border-radius: 15px 15px 0 0; }
-.pk-card.pk-row.pk-ext:last-child { border-bottom: 0; border-radius: 0 0 15px 15px; }
-.pk-card.pk-row.pk-ext:only-child { border-radius: 15px; }
-.pk-row.pk-ext > .pk-icon { width: 36px; height: 36px; border-radius: 10px; }
-.pk-row.pk-ext > .pk-icon svg { width: 18px; height: 18px; }
-.pk-ext .pk-row-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-.pk-ext h3 { font-size: calc(14px * var(--fs, 1)); }
-.pk-card.pk-row.pk-ext p.pk-meta { margin: 0; }
-.pk-card.pk-row.pk-ext p.pk-description { flex: 0 0 100%; -webkit-line-clamp: 1; }
-.pk-ext .pk-err { flex: 0 0 100%; }
-.pk-ext .pk-toggle span { min-width: 3em; }
-.pk-ext:has(.pk-toggle input:not(:checked)) > .pk-icon { opacity: .45; filter: grayscale(.7); }
+/* Paused packs and own extensions: one panel, one line each. The full description opens on click */
+.pk-line-list { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.pk-card.pk-row.pk-line { padding: 10px 14px; }
+.pk-card.pk-row.pk-line:first-child { border-radius: 15px 15px 0 0; }
+.pk-card.pk-row.pk-line:last-child { border-bottom: 0; border-radius: 0 0 15px 15px; }
+.pk-card.pk-row.pk-line:only-child { border-radius: 15px; }
+.pk-row.pk-line > .pk-icon { width: 36px; height: 36px; border-radius: 10px; }
+.pk-row.pk-line > .pk-icon svg { width: 18px; height: 18px; }
+.pk-line .pk-row-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.pk-line h3 { font-size: calc(14px * var(--fs, 1)); }
+.pk-card.pk-row.pk-line p.pk-meta { margin: 0; }
+.pk-card.pk-row.pk-line p.pk-description { flex: 0 0 100%; -webkit-line-clamp: 1; }
+.pk-line .pk-row-text > :is(.pk-err, .pk-revoked) { flex: 0 0 100%; }
+.pk-line .pk-toggle span { min-width: 3em; }
+.pk-line:has(.pk-toggle input:not(:checked)) > .pk-icon { opacity: .45; filter: grayscale(.7); }
 .pk-doc-band .pk-doc-actions .pk-action.pk-ext-ask span { color: inherit; }
 @media (max-width: 620px) {
-  .pk-card.pk-row.pk-ext { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px 12px; padding: 12px; }
-  .pk-card.pk-row.pk-ext p.pk-description { -webkit-line-clamp: 2; }
-  .pk-ext > .pk-card-foot { grid-column: 2; }
+  .pk-card.pk-row.pk-line { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px 12px; padding: 12px; }
+  .pk-card.pk-row.pk-line p.pk-description { -webkit-line-clamp: 2; }
+  .pk-line > .pk-card-foot { grid-column: 2; }
 }
 
 /* 追加・開く（丸い札の形） */

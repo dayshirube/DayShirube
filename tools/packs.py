@@ -685,11 +685,31 @@ def store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=None
     if pack_id == "bookkeeping":
         import journal_store
         with journal_store.access(ws):
-            if write and group == "journal":
+            # Only the audited bookkeeping workflow may change retained originals' records.
+            if write and group == "evidence":
+                raise PermissionError("Evidence records require the audited bookkeeping workflow")
+            if group == "seal":
+                import journal_seal
+                # The log itself is never written as a plain record.
+                if not write:
+                    return journal_seal.status(ws) if key == "status" else None
+                if key != "review":
+                    raise PermissionError("The seal log is append-only")
+                return journal_store.review_seal(ws, value, reviewed)
+            if write and (group == "journal" or group is None and key is None):
+                import journal_seal
                 current = _store(ws, pack_id, group=group, key=key)
-                if screen_expected is ... or current != screen_expected:
-                    raise PermissionError("Journal changed or missing screen snapshot")
-                journal_store.validate(key, current, value, reviewed)
+                root = _store_root(ws, pack_id)
+                if group == "journal":
+                    if screen_expected is ... or current != screen_expected:
+                        raise PermissionError("Journal changed or missing screen snapshot")
+                    journal_store.validate(key, current, value, reviewed)
+                    path = _record_dir(root, pack_id, group) / (key + ".json")
+                else:
+                    journal_store.validate_settings(ws, current, value, reviewed)
+                    path = root / f"{pack_id}.json"
+                return journal_seal.protect(
+                    ws, path, value, lambda: _store(ws, pack_id, value, write, group=group, key=key))
             return _store(ws, pack_id, value, write, group=group, key=key)
     return _store(ws, pack_id, value, write, group=group, key=key)
 

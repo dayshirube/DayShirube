@@ -303,7 +303,8 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-approve .chat-approve-text { display: block; margin-top: 4px; font: calc(11.5px * var(--fs, 1)) var(--mono, ui-monospace, monospace); color: var(--ink-3); overflow-wrap: anywhere; }
 .cmd-say > summary { cursor: pointer; list-style: none; }
 .cmd-say > summary::-webkit-details-marker { display: none; }
-.cmd-say > code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1)) var(--mono, ui-monospace, monospace); }
+.cmd-say > code { display: block; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1)) var(--mono, ui-monospace, monospace); }
+.cmd-say > code::before { content: attr(data-tool); display: block; color: var(--ink-3); }
 .m-approve-btns { display: flex; gap: 8px; margin-top: 8px; }
 .m-approve-btns button { flex: 1; padding: 10px; border-radius: 12px; font-size: calc(15px * var(--fs, 1)); font-weight: 600; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .m-approve-btns button:first-child { background: var(--accent); color: #fff; border-color: var(--accent); }

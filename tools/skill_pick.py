@@ -94,6 +94,8 @@ def pick(ws: Path, message: str, skills: list[dict], context: str = "", cloud: d
     """{"skills": [{name, probability}], "cost", "sec", "extra"}。合うものが無ければ空。
     extra: the same call also answers these Decisions API questions (personal key only); "extra" holds their answers."""
     import decide
+    from secrets_vault import redact
+    context, message = redact(context), redact(message)
     inp = (f"直前のやり取り:\n{context}\n\n" if context else "") + f"今回の依頼:\n{message[:2000]}"
     if not skills:
         if not extra:

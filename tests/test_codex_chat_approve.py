@@ -66,6 +66,15 @@ Path("turn.json").write_text(json.dumps(turn["params"]))
 send(id=turn["id"], result={"turn": {"id": "test-turn"}})
 context = {"threadId": %r, "turnId": "test-turn"}
 message = turn["params"]["input"][0]["text"].split("---")[-1]
+if "作業行" in message:
+    for command_id, command, action in (
+        ("search", "/bin/zsh -lc 'rg price docs/spec.md'", "search"),
+        ("unknown", "/bin/zsh -lc 'example-tool " + "x" * 180 + " end'", "unknown"),
+    ):
+        item = {"type": "commandExecution", "id": command_id, "command": command,
+                "commandActions": [{"type": action, "command": command}], "status": "inProgress"}
+        send(method="item/started", params={**context, "item": item})
+        send(method="item/completed", params={**context, "item": {**item, "status": "completed", "exitCode": 0}})
 if "コマンド" in message:
     command = "echo changed-argument" if "別の引数" in message else "echo private-argument"
     send(id=16, method="item/commandExecution/requestApproval", params={
@@ -240,6 +249,24 @@ class CodexChatApprove(unittest.TestCase):
         with self.assertRaises(ValueError):
             tasks.chat_approve_answer(job, card["id"], True)
         self.assertFalse((self.root / "terms.md").exists())
+
+    def test_command_activity_rows_keep_summaries_and_expandable_commands_in_history(self):
+        job = tasks.chat_start("作業行を確認して", None, None, "safe", title="表示", agent="codex")
+        tasks.chat_approve_answer(job, self.approve(job)["id"], False)
+        events = self.wait(job, lambda r: r["done"])
+        search, unknown = [e for e in events if e["k"] == "tool" and e["name"] == "Bash"]
+        self.assertEqual(search["say"], "ファイルやその中の記述を検索します。")
+        self.assertEqual(unknown["say"], "コマンドを実行します。")
+        self.assertTrue(unknown["cmd"].endswith(" end'"))
+        saved = [r for r in tasks._chat_native_history(SESSION, "codex") if r.get("name") == "Bash"]
+        self.assertEqual([r["say"] for r in saved], [search["say"], unknown["say"]])
+        self.assertEqual(saved[1]["cmd"], unknown["cmd"])
+
+    def test_old_codex_command_history_gets_an_expandable_row(self):
+        tasks._chat_log_add(SESSION, {"role": "tool", "name": "Bash", "text": "example-tool"})
+        entry, = tasks._chat_native_history(SESSION, "codex")
+        self.assertEqual(entry["say"], "コマンドを実行します。")
+        self.assertEqual(entry["text"], "example-tool")
 
     def test_command_exit_reports_interruption_or_failure(self):
         agent = agents.Codex()

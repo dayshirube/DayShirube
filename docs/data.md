@@ -1,6 +1,7 @@
 # データ構成
 
-> 最終更新: 2026-12-16
+> 最終更新: 2026-12-17
+> 変更履歴: 2026-12-17 決定の台帳（decisions.yaml）を追記
 > 変更履歴: 2026-12-15 Mac の負荷履歴の保存先を追記
 > 変更履歴: 2026-12-14 最初の入口の記録（.bridge/install.json）を追記
 > 変更履歴: 2026-12-14 プランのパックの入手演出の記憶（focus-plan-packs:）を追記
@@ -101,6 +102,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/pack-store/travel-planner/group-album-<旅行UUID>/<写真UUID>.json` | 旅ごとのアルバム。縮小JPEG・サムネイル・撮影日と時刻・結びつけた旅程の予定（`item`）・場所・ひとことを1枚ずつ版付きで保存。旅行一覧では必要なカードの枚数とサムネイルを取得する |
 | `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。改善案はこの PC の `.bridge/skill_proposals/` に置く |
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
+| `data/decisions.yaml` | 決定の台帳。1件に1つの決定（`id`・`date`・`project`・`task`・`text`・`why`・`source`）。`replaces` は、この決定で無効になった前の決定。`dropped` は代わりなしで取りやめた日。有効かどうかは保存せず、この2つから求める。`tasks.py decision` と `worklog --decision` が書く（`tools/decision_ledger.py`。最初の1件で作られる） |
 | `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。初回設定で入力した現在の状況は新規プロジェクトの `notes` に保存。配下にタスク |
 | `.bridge/install.json` | このワークスペースを最初に動かした入口（`app` = Mac のアプリか Windows の同梱版、`github` = ソースから起動）と記録した日。最初の値を残し、PC の外には送らない。はじめにの AI の画面で、どちらのカードを先に勧めるかに使う（`tools/install_channel.py`）。 |
 | `.bridge/remote/approve.json` | 番号なしの登録（`tools/remote_approve.py`）の受付。期限（10分）、はじめにから開いたときの `device_id`、スマホからの申請（名前・確かめ用の2桁の数字・使い捨ての値のハッシュ・許可したか）。登録できたら消す。端末の鍵はスマホが受け取るときに作るので、ここには置かない。`devices.json` の各端末の `how` は登録のしかた（`code` か `approval`）。 |
@@ -136,6 +138,13 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `.bridge/journal-owner-mode` | Mac の本人確認モードを有効にした端末の印。会計バックアップには含めず、別端末では改めて本人が有効にする |
 | `data/pack-store/bookkeeping.json` | 年度ごとの税務設定を tax_by_year、変更前後を tax_history に保存。periods の各項目は適用開始日、課税・免税、計算方式、事業区分、登録番号と登録日を持つ |
 | `data/pack-store/bookkeeping.json` | 銀行明細のルールごとに ratio_history で適用開始日・事業割合・根拠を保持。明細では取引日に有効な値を allocation に記録する |
+| `data/pack-store/bookkeeping/group-evidence/YYYY-MM.json` | 会計帳簿の証憑台帳。v3 は保存区分、受領日時・根拠、保存の起算日と期限、延長理由に対応。旧行の不明な日時を補完しない。汎用の画面保存からは読取専用。 |
+| `.bookkeeping-local/keys/` | 更新後の端末専用鍵。旧世代の鍵は次の鍵で暗号化し、`data/receipt-backups/keys/` に格納する。平文の予備鍵はワークスペース外の独立した保管先へ置く。 |
+| `data/pack-store/bookkeeping/group-seal/log.json` | 会計帳簿の点検の記録。確定した仕訳・締めの履歴・期首残高の SHA-256 を、保存のたびにハッシュでつなげて追記する（`tools/journal_seal.py`。パックにも同じ内容の写しがある）。汎用の保存では書けず、画面は group=seal の status（照合結果）を読み、review（開始・食い違いの確認）だけを送る。食い違いがある間は確定と年別出力を止める。検出のための記録で、同じ OS 権限で帳簿と記録を両方作り直す操作は防げない。 |
+| `data/pack-store/bookkeeping.json` | 期首残高は opening（年ごと）。変更は画面からだけで、1回に1年分。opening_history に変更前後・理由・時刻・操作者を追記する。その年以降に締めた月があれば拒否 |
+| `.bookkeeping-local/export-YYYY-*/` | 会計帳簿の平文出力。年別CSV7種と、指定時のみ会計帳簿.pdf・証憑原本.zip。manifest.jsonに各ファイルのSHA-256を記録。端末内の暗号化バックアップとは別に管理する。 |
+| `data/pack-store/bookkeeping/group-journal/YYYY-MM.json` | 月締め・解除は period_history に action（close / reopen）、理由、時刻、操作者を追記。履歴なしは未締め。締め中は解除以外の変更を拒否。仕訳確定時は既存の年度別科目と開業費の累積残高を再検査する |
+| `data/pack-store/bookkeeping.json` | 固定資産の処分は disposed、disposal（sale / scrap）、sale_price、core_asset。3割特例の判断材料は年度別の各期間の base_sales と three_eligible |
 | `data/pack-store/bookkeeping/group-journal/YYYY-MM.json` | 会計帳簿の月別仕訳。schema_version は未指定・1が旧形式、2が繰越科目を含む年度固定対応。migration_backup は移行前の保存世代。外貨用の v は独立して保持。複合伝票は voucher・part・parts で関連付け、確定後は元行と反対仕訳を reversed_by・reverses で対応付ける。履歴の actor は保存処理を実行したOSアカウント。親フォルダに .journal-undo がある間は画面の読書きを停止する |
 | `data/pack-store/<id>/group-<group>/<key>.json` | グループごとの個別記録。チーム運営では新規の議論1テーマに1ファイルを使い、日付付きの追記・カード・資料・図を保存する |
 | `data/pack-store/body-make/group-days/YYYY-MM-DD.json` | ボディメイクの1日分の計測。体重・体組成計の体脂肪率・部位の周囲長と厚み・身長・任意の推定式・メモをその日の値として保存する。RFMと体型モデルは表示時に計算する。 |
@@ -172,6 +181,7 @@ PC チャットの高精度音声入力で優先したい製品名・人名・�
 | パス | 内容 |
 |---|---|
 | `data/launcher.private.yaml` | ランチャーの「自分用」。画面の編集モードで作る |
+| チャットと会計帳簿の秘密情報 | Stripeの秘密鍵・制限付き鍵・Webhook署名用の秘密を検出する。メモは秘密の保管庫への参照に変え、チャットは送信と履歴保存の前に伏せ字にする。仕訳の保存時は拒否し、既存の摘要・履歴はCSV出力時に伏せる。過去の保存内容を一括変更しない。 |
 | `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`） |
 
 AI・AI ＋ Cloud の契約付与分と単発購入分は Cloud の Azure Table `Subscriptions` に利用者ID単位で保存します。契約期間、残高、利用予約、入金ごとの記録を持ちます。PC は `/me` から現在の残高を読み取ります。

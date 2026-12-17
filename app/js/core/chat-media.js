@@ -59,7 +59,37 @@ function chatLinkedImage(event) {
   return src ? { src, alt: img?.alt || target.textContent.trim() } : null;
 }
 
-// 会話の描き直しで、再生中・シーク済みのプレーヤーを同じ会話の同じ動画に戻す。
+// A recreated <img> is empty until its file arrives again (WebKit does not reuse the loaded copy), so the row
+// collapses and the whole log jumps. Repaints therefore take the existing elements over, matched by their markup in order.
+// Pictures still loading are kept too, so streamed text does not restart the download. Broken ones are retried.
+const CHAT_LOG_IMAGES = ":is(.chat-log, #m-chat-log) img[src]";
+function chatTakeImages(root, selector = "img[src]") {
+  const taken = new Map();
+  for (const img of root?.querySelectorAll(selector) || []) {
+    if (img.complete && !img.naturalWidth) continue;
+    const key = img.outerHTML;
+    if (!taken.has(key)) taken.set(key, []);
+    taken.get(key).push(img);
+  }
+  return taken;
+}
+function chatPutImages(root, taken, selector = "img[src]") {
+  if (!taken.size) return;
+  for (const img of root.querySelectorAll(selector)) {
+    const kept = taken.get(img.outerHTML)?.shift();
+    if (kept) img.replaceWith(kept);
+  }
+}
+// Replace one row of the log without reloading its pictures. The row comes from a <template>, which is another
+// document: moving a picture in there would make WebKit load it again, so the row joins this document first.
+function chatReplaceRow(old, node) {
+  const images = chatTakeImages(old);
+  old.replaceWith(node);
+  if (typeof cpvRestore === "function") cpvRestore(node);   // code previews (chat-preview.js; PC only)
+  chatPutImages(node, images);
+}
+
+// 会話の描き直しで、再生中・シーク済みのプレーヤーを同じ会話の同じ動画に戻す。画像も読み込み済みの要素を引き継ぐ。
 function chatPaintWithVideo(root, html) {
   const selector = "video.chat-video[src]";
   const key = (video) => {
@@ -73,7 +103,10 @@ function chatPaintWithVideo(root, html) {
     if (!previous.has(id)) previous.set(id, []);
     previous.get(id).push({ video, playing: !video.paused });
   }
+  const images = chatTakeImages(root, CHAT_LOG_IMAGES);
   root.innerHTML = html;
+  if (typeof cpvRestore === "function") cpvRestore(root);
+  chatPutImages(root, images, CHAT_LOG_IMAGES);
   if (!previous.size) return;
   for (const video of root.querySelectorAll(selector)) {
     const state = previous.get(key(video))?.shift();

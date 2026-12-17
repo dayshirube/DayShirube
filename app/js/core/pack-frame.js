@@ -70,7 +70,7 @@ function packStoreBroker(path = "/api/pack-store") {
     }],
     "store.get": [null, async (args, id) => (await api(path, { id, action: "get", group: args?.group, key: args?.key })).value],
     "store.set": [null, async (args, id) => (await api(path, {
-      ...(id === "bookkeeping" && args?.group === "journal" ? {reviewed: navigator.userActivation?.isActive === true} : {}),
+      ...(id === "bookkeeping" && [undefined, null, "journal", "seal"].includes(args?.group) ? {reviewed: navigator.userActivation?.isActive === true} : {}),
       id, action: "set", group: args?.group, key: args?.key, value: args?.value ?? null, expected: args?.expected,
     })).value],
   };

@@ -7,6 +7,8 @@ import getpass
 import os
 import re
 
+from secrets_vault import redact_record
+
 
 _workspace = ContextVar("journal_workspace", default=None)
 
@@ -120,6 +122,51 @@ def validate_accounts(ws, key, current, value):
             raise PermissionError(day + " 開業費の残高を超えています")
 
 
+def validate_settings(ws, current, value, reviewed):
+    """Opening balances may only change from the screen, one year at a time, with a reason."""
+    require(isinstance(value, dict))
+    old, new = current or {}, value
+    before, after = old.get("opening") or {}, new.get("opening") or {}
+    past, events = old.get("opening_history") or [], new.get("opening_history") or []
+    if before == after and past == events:
+        return
+    require(reviewed and isinstance(after, dict) and isinstance(events, list))
+    require(len(events) == len(past) + 1 and events[:-1] == past)
+    event = events[-1]
+    year = event.get("year")
+    require(isinstance(year, str) and re.fullmatch(r"[1-9][0-9]{3}", year) and event.get("by") == "screen")
+    require(isinstance(event.get("reason"), str) and event["reason"].strip())
+    amounts = after.get(year) or {}
+    require(event.get("before") == (before.get(year) or {}) and event.get("after") == amounts != event["before"])
+    require({k: v for k, v in before.items() if k != year} == {k: v for k, v in after.items() if k != year})
+    names = BUILTINS | {a.get("name") for a in new.get("accounts") or []}
+    journal = ws / "data/pack-store/bookkeeping/group-journal"
+    for path in sorted(journal.glob("????-??.json")):
+        book = json.loads(path.read_text(encoding="utf-8"))
+        names |= {a["name"] for a in book.get("account_profile") or []}
+        history = book.get("period_history") or []
+        # A closed month carries this balance, so reopen it first.
+        if path.stem[:4] >= year and history and history[-1]["action"] == "close":
+            raise PermissionError(path.stem + " は締め済みです。解除してから期首残高を直してください")
+    require(all(k in names and type(v) is int and abs(v) <= 9007199254740991 for k, v in amounts.items()))
+    if redact_record(event) != event:
+        raise PermissionError("理由に鍵やパスワードらしい文字列が含まれています。取り除いてから保存してください。")
+    event.update(actor=getpass.getuser(), at=datetime.now(timezone.utc).isoformat())
+    import journal_owner
+    journal_owner.confirm(ws, f"DayShirube {year}年の期首残高を変更")
+
+
+def review_seal(ws, value, reviewed):
+    require(reviewed and isinstance(value, dict) and value.keys() <= {"token", "reason"})
+    reason = value.get("reason") or ""
+    if redact_record({"reason": reason}) != {"reason": reason}:
+        raise PermissionError("理由に鍵やパスワードらしい文字列が含まれています。取り除いてから保存してください。")
+    import journal_owner
+    import journal_seal
+    journal_owner.confirm(ws, "DayShirube 帳簿の点検の結果を記録")
+    return journal_seal.accept(ws, value.get("token"), reason)
+
+
 def check_period(current, value, reviewed):
     old = current or {"entries": []}
     history = old.get("period_history", [])
@@ -169,6 +216,8 @@ def _check(key, current, value, reviewed):
             groups.setdefault(e["voucher"], []).append(e)
         if old == e:
             continue
+        if redact_record(e) != e:
+            raise PermissionError("仕訳に鍵やパスワードらしい文字列が含まれています。取り除いてから保存してください。")
         require(date.fromisoformat(e["date"]).isoformat()==e["date"] and e["date"][:7]==key)
         require(type(e["amount"]) is int and 0 < e["amount"] <= 9007199254740991 and
                 e["dr"] and e["cr"] and e["dr"] != e["cr"])

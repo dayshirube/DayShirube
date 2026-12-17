@@ -76,6 +76,12 @@ def mode(ws, write, value):
     return {"supported":sys.platform == "darwin", "enabled":enabled(ws)}
 
 
+def confirm(ws, reason):
+    if enabled(ws):
+        check_tree(ws)
+        authenticate(reason)
+
+
 def authorize(ws, key, before, after, reviewed):
     if not enabled(ws):
         return
@@ -318,10 +324,15 @@ def claude_command(ws, argv, env, folder):
     return [*argv,"--settings",json.dumps(settings,ensure_ascii=False)], dict(env,CLAUDE_CODE_SHELL_PREFIX=str(wrapper))
 
 
-def launch(ws, argv, *, claude=False, **kwargs):
-    """Consume the Claude switch here. It is not a subprocess option."""
+def launch(ws, argv, claude=False, codex=None, **kwargs):
+    """codex: {"roots": writable folders, "network": bool} for a Codex app server that sandboxes commands itself.
+
+    The returned process has a `guard` when Codex runs unwrapped; its approvals must then go through it.
+    """
     if not enabled(ws):
-        return subprocess.Popen(argv,**kwargs)
+        proc = subprocess.Popen(argv,**kwargs)
+        proc.guard = None
+        return proc
     folder = tempfile.TemporaryDirectory(prefix="ds-book-",dir="/private/tmp")
     listener = socket.socket(socket.AF_UNIX)
     try:
@@ -335,8 +346,18 @@ def launch(ws, argv, *, claude=False, **kwargs):
                 guarded = claude_command(ws,argv,env,Path(folder.name))
             except (OSError, ValueError, AttributeError, TypeError):
                 guarded = None
+        elif codex is not None:
+            import journal_codex
+            try:
+                guarded = journal_codex.prepare(ws,argv,env,kwargs.get("cwd") or os.getcwd(),Path(folder.name),
+                                                codex["roots"],codex["network"],profile)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+                print(f"[owner mode] Codex check failed: {type(exc).__name__}", file=sys.stderr)
+            if guarded is None:
+                print("[owner mode] Codex stays inside the outer sandbox, so its own sandbox cannot start", file=sys.stderr)
         kwargs["env"] = guarded[1] if guarded else env
         proc = subprocess.Popen(guarded[0] if guarded else command(ws,argv),**kwargs)
+        proc.guard = guarded[2] if guarded and len(guarded) > 2 else None
     except BaseException:
         listener.close()
         folder.cleanup()

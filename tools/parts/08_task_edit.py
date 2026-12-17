@@ -242,6 +242,8 @@ def worklog_guidance() -> str:
             "区切りや返信の前に、本人の確認やボタン操作を待たず、新しく進んだ内容だけを短く記録してください。"
             f"対象のタスクが明らかなら `{command} <ID> --log \"要点\"` を実行し、"
             "次の一手や再開メモが変わったときだけ `--next` や `--resume` を付けてください。"
+            "あとの作業でも守る方針・仕様を本人が決めたときは、同じコマンドに `--decision \"決めたことを1文で\" --why \"理由\"` を付けてください"
+            "（1回に1つ。AI の提案、未決定のこと、一度きりの段取りは付けない）。似た前の決定が表示されたら、無効になるものを案内のコマンドで置き換えてください。"
             "対象のタスクが判別できなければ記録を見送ってください。メモ帳への保存やログのためだけのタスク作成は不要です。"
             "同じ内容は繰り返さないでください。本人が記録しないよう指定した内容や秘密の値は含めず、"
             "記録案のプレビューを明示的に求められた場合はその操作に従ってください。")
@@ -282,7 +284,7 @@ def work_log(task_id: str, req: dict) -> dict:
 
 def worklog_cli(args: list[str]) -> int:
     if not args or args[0].startswith("-"):
-        print('使い方: tasks.py worklog <ID> --log "やったこと" [--next "次の一手"] [--resume "再開メモ"]')
+        print('使い方: tasks.py worklog <ID> --log "やったこと" [--next "次の一手"] [--resume "再開メモ"] [--decision "決めたこと" [--why "理由"] [--replaces D-012]]')
         return 1
     task_id = args[0]
     options = {k: args[args.index(f"--{k}") + 1] for k in ("log", "next", "resume")
@@ -303,6 +305,11 @@ def worklog_cli(args: list[str]) -> int:
         fields = ["log に [作業] …", *(["次の一手"] if next_action else []),
                   *(["再開メモ"] if resume else []), "最終更新"]
         print(f"ログ保存: {task_id} に記録しました（{'・'.join(fields)}）")
+        if "--decision" in args:
+            try:
+                print(decision_add(task_id, args, _option(args, "--decision")))
+            except Exception as ex:
+                print(f"決定: 台帳に残せませんでした（{ex}）。ログは保存済みなので、`{decision_command()} add {task_id} \"決めたこと\"` だけをやり直す")
         try:
             linked = link_now_block(task_id)
             if linked:

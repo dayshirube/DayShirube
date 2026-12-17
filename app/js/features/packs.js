@@ -366,10 +366,11 @@ function packFeatureControls(item, manage) {
   return manage && item.direct ? packToggle(item, false) : officialPackAction(item);
 }
 
-// ---------- ストアの並べ方（機能・パック＝機能のセット・カテゴリ） ----------
+// ---------- ストアの並べ方（パック・セット・カテゴリ） ----------
+// Words on screen: everything you add is a "pack"; a pack that only bundles others is a "set" (pack.yaml: kind feature / features)
 const PACK_CATEGORIES = [["work", "仕事"], ["life", "暮らし"], ["learn", "学び"]];
 let packCategory = "all";
-const packIsSet = p => p.kind === "pack" && !!p.features?.length && !p.routes?.length;   // 画面を持たず、機能を集めたもの
+const packIsSet = p => p.kind === "pack" && !!p.features?.length && !p.routes?.length && !p.screens?.length;   // 画面を持たず、ほかのパックを集めたもの
 const packFeatureItems = p => (p.features || []).map(id => (D.packs || []).find(x => x.id === id && x.official)).filter(Boolean);
 // Built-in packs list their screens in routes, workspace packs in screens
 const packOpenHref = p => {
@@ -377,16 +378,16 @@ const packOpenHref = p => {
   return route ? `#/${typeof navTarget === "function" && NAV_SUBS?.[route] ? navTarget(route) : encodeURIComponent(route)}` : "";
 };
 const packCategoryName = c => tr((PACK_CATEGORIES.find(([id]) => id === c) || [, "そのほか"])[1]);
-// 機能が入っているパック（セット）の名前
+// このパックが入っているセットの名前
 const packParents = p => (p.included_by || []).map(id => {
   const parent = (D.packs || []).find(x => x.id === id);
   return parent ? packDisplayName(parent) : id;
 });
 
 // 一覧の1行（アイコン・名前・ひとこと・右に操作）。押すと詳細が開く
-function packRow({ item, controls = "", meta = "", kind = "pack", menu = "", shot = false }) {
+function packRow({ item, controls = "", meta = "", kind = "pack", menu = "", shot = false, line = false }) {
   const description = packDisplayDescription(item);
-  return `<article class="pk-card pk-row${shot ? " has-shot" : ""}" data-pk-doc="${esc(item.id)}" data-pk-kind="${kind}" data-pk-category="${esc(item.category || "")}">
+  return `<article class="pk-card pk-row${shot ? " has-shot" : ""}${line ? " pk-line" : ""}" data-pk-doc="${esc(item.id)}" data-pk-kind="${kind}" data-pk-category="${esc(item.category || "")}">
     ${shot ? packShotHtml(item) : ""}${packIcon(item.id, item.icon)}
     <div class="pk-row-text">
       <h3><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(item))}</button></h3>
@@ -399,13 +400,13 @@ function packRow({ item, controls = "", meta = "", kind = "pack", menu = "", sho
   </article>`;
 }
 
-// パック（セット）のカード。中の機能をアイコンで見せる
+// セットのカード。中のパックをアイコンで見せる
 function packSetCard(item, controls) {
   const parts = packFeatureItems(item);
   return `<article class="pk-card pk-set has-shot" data-pk-doc="${esc(item.id)}" data-pk-kind="pack" data-pk-category="${esc(item.category || "")}">
     ${packShotHtml(item, { limit: 3 })}
     <div class="pk-set-head">${packIcon(item.id, item.icon)}
-      <div><p class="pk-set-label">${tr("{0}つの機能のセット", { 0: parts.length })}</p>
+      <div><p class="pk-set-label">${tr("{0}つのパックのセット", { 0: parts.length })}</p>
         <h3><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(item))}</button></h3></div>
     </div>
     ${packDisplayDescription(item) ? `<p class="pk-description">${esc(packDisplayDescription(item))}</p>` : ""}
@@ -430,7 +431,7 @@ function packManageMenu(p, creator = false) {
   const codeFork = SERVED && creator ? packCodeForkActions(p) : "";
   const values = SERVED && !p.error && creator ? packCustomizeActions(p) : "";
   const keep = SERVED && !creator && (p.kind === "feature" || !p.official) && !p.direct && p.included_by?.length
-    ? `<button type="button" class="pk-action" data-pack-install="${esc(p.id)}">${I.plus}${tr("パックを外しても使う")}</button>` : "";
+    ? `<button type="button" class="pk-action" data-pack-install="${esc(p.id)}">${I.plus}${tr("単独でも使う")}</button>` : "";
   const start = creator ? "" : (guide || "").replace(" primary", "");
   const exp = typeof packBundleAction === "function" ? packBundleAction(p) : "";   // ファイルに書き出す（pack-bundle.js）
   const propose = creator && typeof packProposeAction === "function" ? packProposeAction(p) : "";   // みんなに公開を申請（pack-propose.js）
@@ -442,7 +443,7 @@ function packManageMenu(p, creator = false) {
 }
 
 // 使っているものの1行。状態は1行の小さな文字に、操作は右にまとめる
-function packManageCard(p, creator = false, shot = false) {
+function packManageCard(p, creator = false, shot = false, line = false) {
   const base = p.based_on;
   const baseVersion = base?.mode === "code" ? base.version : base?.current;
   const parents = packParents(p);
@@ -457,7 +458,7 @@ function packManageCard(p, creator = false, shot = false) {
   const toggle = switching && !(included && p.official) ? packToggle(p, false) : packPauseToggle(p);
   if (creator) return packRow({ item: p, meta: status, controls: switching && !included ? toggle : "", menu: packManageMenu(p, true), shot });
   const meta = [status, packAddons(p)].filter(Boolean).join(" · ");   // own add-ons (extension.yaml extends)
-  return packRow({ item: p, meta, controls: open + toggle, menu: packManageMenu(p), shot });
+  return packRow({ item: p, meta, controls: open + toggle, menu: packManageMenu(p), shot, line });
 }
 
 // An extension that adds to packs (extension.yaml extends): which ones, and whether it waits for one turned off
@@ -480,7 +481,7 @@ const packExtIcon = (item) => (D.packs || []).find((p) => p.id === item.extends?
 // One line per own extension: icon, name, a one-line description (all of it opens on click)
 function packExtRow(item, { ask = "", menu = "" } = {}) {
   const icon = packExtIcon(item), meta = packExtMeta(item), description = item.description || "";
-  return `<article class="pk-card pk-row pk-ext" data-pk-doc="${esc(item.id)}" data-pk-kind="ext">
+  return `<article class="pk-card pk-row pk-line pk-ext" data-pk-doc="${esc(item.id)}" data-pk-kind="ext">
     ${packIcon(icon.id, icon.icon)}
     <div class="pk-row-text">
       <h3><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(item))}</button></h3>
@@ -496,7 +497,7 @@ function packExtSection(title, rows, lead) {
   return rows.length ? `<section class="pk-section">
     <header class="pk-section-head"><div class="pk-section-title"><h2>${esc(tr(title))}</h2></div></header>
     <p class="pk-section-lead">${esc(tr(lead))}</p>
-    <div class="pk-ext-list">${rows.join("")}</div>
+    <div class="pk-line-list">${rows.join("")}</div>
   </section>` : "";
 }
 
@@ -506,13 +507,13 @@ function packAddons(p) {
   return xs.length ? esc(tr("自分の追加: {0}", { 0: xs.map((x) => x.name || x.id).join("・") })) : "";
 }
 
-// マイパック: 持っているもの（パック → 機能 → 着せ替え → 自分の改造）。外すと止まり、アンインストールで「見つける」側に戻る
+// My packs: sets, packs in use, paused ones (one line each), skins, own extensions, then what the plan brings
 function packManage(official, local) {
   const exts = (D.pack_extensions || []).map((item) => packExtRow(item));
-  const byState = (a, b) => b.enabled - a.enabled;
-  const sets = official.filter(p => packIsSet(p) && p.owned).sort(byState);
+  const sets = official.filter(p => packIsSet(p) && p.owned);
   const apps = [...official.filter(p => p.kind !== "skin" && !packIsSet(p) && (p.owned || p.direct || p.included_by?.length)),
-    ...local.filter(p => p.kind !== "skin")].sort(byState);
+    ...local.filter(p => p.kind !== "skin")];
+  const inUse = p => p.enabled, paused = [...sets, ...apps].filter(p => !p.enabled);
   const skins = [...official, ...local].filter(p => p.kind === "skin" && p.owned);
   const rows = list => `<div class="pk-rows is-grid">${list.map(p => packManageCard(p, false, true)).join("")}</div>`;   // map の添字を creator に渡さない。写真つきのカード
   const section = (title, list, lead = "") => list.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${esc(tr(title))}</h2></div></header>
@@ -520,11 +521,13 @@ function packManage(official, local) {
   const empty = !sets.length && !apps.length && !skins.length
     ? `<p class="sub">${tr("まだパックを入れていません。")} <a href="#/packs">${tr("見つける")}</a></p>` : "";
   return empty + (empty ? "" : packManageStartHtml(sets, apps, skins))   // 使っているものの数（pack-showcase.js）
-    + planShelfHtml()   // what the DayShirube plan brings (pack-plan.js)
-    + section("パック", sets, "機能のセットです。外すと、単独で追加していない中の機能も外れます。")
-    + section("機能", apps)
+    + section("セット", sets.filter(inUse), "まとめて追加したパックです。外すと、1つずつ追加していない中のパックも外れます。")
+    + section("パック", apps.filter(inUse))
+    + (paused.length ? `<section class="pk-section" data-pk-paused><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("停止中")}</h2></div></header>
+      <div class="pk-line-list">${paused.map(p => packManageCard(p, false, false, true)).join("")}</div></section>` : "")
     + section("着せ替え", skins, "選ぶのは設定の「見た目」です。")
-    + packExtSection("自分の改造", exts, "自分で足した改造です。本体と同じ権限で動きます。");
+    + packExtSection("自分の改造", exts, "自分で足した改造です。本体と同じ権限で動きます。")
+    + planShelfHtml();   // what the DayShirube plan brings (pack-plan.js)
 }
 
 // 作る: 自分のパック・派生の管理、公式パックの作り変え、版の履歴と派生、配布候補（使う人の画面には出さない）
@@ -590,17 +593,17 @@ function officialPackAction(item) {
   return href ? `<a class="pk-action pk-get" href="${href}">${tr("開く")}</a>` : `<span class="pk-status on">${tr("利用中")}</span>`;
 }
 
-// ピックアップ: まだ入れていないセット → まだ入れていない機能 → カレンダー
+// ピックアップ: まだ持っていないセット → まだ持っていないパック → カレンダー
 function packFeatured(official) {
   const shown = official.filter(p => p.kind !== "skin" && !p.error);
-  return shown.find(p => packIsSet(p) && !p.enabled) || shown.find(p => !p.enabled && p.kind === "pack")
+  return shown.find(p => packIsSet(p) && packIsNew(p)) || shown.find(p => p.kind === "pack" && packIsNew(p))
     || shown.find(p => p.id === "calendar") || shown[0];
 }
 
 function packDiscover(official) {
   const featured = packFeatured(official);
   const shown = official.filter(p => p.kind !== "skin");
-  const picks = packShowPicks(shown, featured);   // おすすめ枠・注目・テーマの棚は pack-showcase.js
+  const picks = packShowPicks(shown, featured);   // おすすめ枠・注目は pack-showcase.js
   const hero = packCarouselHtml(picks.slides);
   const sets = shown.filter(p => packIsSet(p)).map(p => packSetCard(p, officialPackAction(p)));
   const apps = shown.filter(p => !packIsSet(p));
@@ -612,10 +615,10 @@ function packDiscover(official) {
     return packRow({ item, controls: officialPackAction(item), meta: esc(meta), shot: true });
   };
   const cats = [...PACK_CATEGORIES.map(([id]) => id), ""].filter(c => apps.some(p => (p.category || "") === c));
-  const appSections = cats.map((c, i) => `<section class="pk-section" data-pk-category-section="${esc(c)}">
+  const appSections = cats.map((c) => `<section class="pk-section" data-pk-category-section="${esc(c)}">
     <header class="pk-section-head"><div class="pk-section-title"><h2>${esc(packCategoryName(c))}</h2></div>${packShelfNav()}</header>
     <div class="pk-rows is-grid">${apps.filter(p => (p.category || "") === c).map(row).join("")}</div>
-  </section>${PACK_THEMES[i] ? packShelfHtml(PACK_THEMES[i], shown) : ""}`).join("");   // 種類の一覧の間にテーマの棚を挟む
+  </section>`).join("");
   const local = (D.pack_shelf || []).map((item) => packCard({
     item, icon: item.id, controls: `<button type="button" class="pk-action primary" data-pack-restore="${esc(item.id)}" ${!SERVED || item.error ? "disabled" : ""}>${tr("入れる")}</button>`,
   }));
@@ -624,8 +627,8 @@ function packDiscover(official) {
   </div>`;
   const look = `<a class="pk-look-link" href="#/settings?tab=look">${I.eye}<span>${tr("着せ替えは設定の「見た目」で選べます")}</span>${I.right}</a>`;
   return hero + chips + packTilesHtml(picks.tiles)
-    + (sets.length ? `<section class="pk-section" data-pk-category-section="sets"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("パック")}</h2></div></header>
-      <p class="pk-section-lead">${tr("よく一緒に使う機能のセットです。まとめて追加でき、中の機能は1つずつでも追加できます。")}</p>
+    + (sets.length ? `<section class="pk-section" data-pk-category-section="sets"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("セット")}</h2></div></header>
+      <p class="pk-section-lead">${tr("よく一緒に使うパックのセットです。まとめても、1つずつでも追加できます。")}</p>
       <div class="pk-sets">${sets.join("")}</div></section>` : "")
     + appSections
     + (local.length ? packSection("アンインストールした自作のパック", local, { lead: "入れる前に中身を確かめます。" }) : "")
@@ -718,7 +721,7 @@ function packDocPlainHtml(p, kind, icon) {
   const feats = packIsSet(p) ? (p.features || []).map((id) => packDisplayName(D.packs.find((x) => x.id === id) || { name: id })) : [];
   const tile = (icon, label, value) => `<li>${icon}<div><span>${esc(label)}</span><b>${esc(value)}</b></div></li>`;
   const tiles = [
-    feats.length ? tile(I.checks, tr("入っている機能"), feats.join("・")) : "",
+    feats.length ? tile(I.checks, tr("入っているパック"), feats.join("・")) : "",
     screens.length ? tile(I.panel, tr("増える画面"), screens.join("・")) : "",
     (p.skills || []).length ? tile(I.chat, tr("AI に頼める手順"), tr("{0}つ", { 0: p.skills.length })) : "",
     kind !== "ext" && !p.enabled && !p.id_in_use && SERVED && D.profile?.preferences?.pack_welcome !== false
@@ -759,17 +762,17 @@ function openPackDoc(card, parentButton = null, from = null) {
   const spec = md(packDocSpecMarkdown(p, kind));
   const foot = parentButton ? null : card.querySelector(".pk-card-foot, .pk-tree-act");
   const facts = [
-    [tr("種類"), tr(kind === "ext" ? "自分の改造" : p.kind === "skin" ? "着せ替え" : p.kind === "customization" ? "派生" : kind === "catalog" ? (p.kind === "feature" ? "機能" : "パック") : packIsSet(p) ? "パック" : "機能")],
+    [tr("種類"), tr(kind === "ext" ? "自分の改造" : p.kind === "skin" ? "着せ替え" : p.kind === "customization" ? "派生" : kind === "catalog" ? "パック" : packIsSet(p) ? "セット" : "パック")],
     kind === "catalog" && p.catalog ? [tr("配布元"), p.catalog] : null,
     p.category ? [tr("分類"), packCategoryName(p.category)] : null,
     p.version ? [tr("版"), "v" + p.version] : null,
-    packIsSet(p) ? [tr("機能"), String((p.features || []).length)] : (p.routes?.length || p.screens?.length) ? [tr("画面"), String((p.screens?.length || p.routes.length))] : null,
+    packIsSet(p) ? [tr("入っているパック"), String((p.features || []).length)] : (p.routes?.length || p.screens?.length) ? [tr("画面"), String((p.screens?.length || p.routes.length))] : null,
     (p.skills || []).length ? [tr("AI の手順"), String(p.skills.length)] : null,
   ].filter(Boolean);
   const parents = kind === "pack" && p.official && p.kind === "feature"
     ? (D.packs || []).filter(x => x.official && x.features?.includes(p.id)) : [];
   const parentCards = parents.map(item => packRow({ item, controls: officialPackAction(item) }));
-  const label = [p.category ? packCategoryName(p.category) : "", featureCards.length ? tr("{0}つの機能のセット", { 0: featureCards.length }) : ""].filter(Boolean).join(" · ");
+  const label = [p.category ? packCategoryName(p.category) : "", packIsSet(p) ? tr("{0}つのパックのセット", { 0: featureCards.length }) : ""].filter(Boolean).join(" · ");
   const icon = kind === "ext" ? packExtIcon(p) : p;
   const plain = shots.length ? null : packDocPlainHtml(p, kind, icon);
   openDrawer(`<header class="pk-doc-band${shots.length ? " has-gallery" : " is-plain"}">
@@ -789,8 +792,8 @@ function openPackDoc(card, parentButton = null, from = null) {
     ${lineage ? lineage.bar : ""}
     <div ${lineage ? lineage.docAttrs : ""}>
       ${packDocTalkHtml(p, talk)}
-      ${featureCards.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("入っている機能")}</h2></div></header><div class="pk-rows">${featureCards.join("")}</div></section>` : ""}
-      ${parentCards.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("この機能が入っているパック")}</h2></div></header><div class="pk-rows">${parentCards.join("")}</div></section>` : ""}
+      ${featureCards.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("入っているパック")}</h2></div></header><div class="pk-rows">${featureCards.join("")}</div></section>` : ""}
+      ${parentCards.length ? `<section class="pk-section"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("このパックが入っているもの")}</h2></div></header><div class="pk-rows">${parentCards.join("")}</div></section>` : ""}
       ${html ? `<div class="d-sec md-body pk-doc">${html}</div>` : ""}
       <details class="pk-doc-more">
         <summary><b>${tr("詳しい情報")}</b><span>${esc(facts.map(([k, v]) => `${k} ${v}`).join(" · "))}</span></summary>
@@ -970,6 +973,7 @@ function filterPackCards(root) {
 function packsAfter({ el, quiet }) {
   if (!quiet && !packManageOpen() && !packCreateOpen()) packCatalogLoad();
   filterPackCards(el);
+  if (packManageOpen()) planShelfReveal(el);
 }
 
 document.addEventListener("input", (e) => {
@@ -1068,7 +1072,7 @@ async function packConfirm(p) {
       <div class="pk-cf-head">${packIcon(p.id, p.icon)}<div><h3>${esc(tr("{0} を入れますか？", { 0: p.name }))}</h3>
         <p class="pk-cf-lead">${tr(p.code_fork ? "この PC で作ったコード派生です。本体と同じ権限で動きます。元のパックと切り替えて使います。" : "本体の外のパックです。画面は枠の中で動き、本体の画面・秘密・ファイルには触れません。")}</p></div></div>
       ${p.source ? `<p class="pk-cf-src">${tr("出どころ")} · <code>${esc(p.source)}</code></p>` : ""}
-      ${parts.length ? `<p class="pk-cf-src">${tr("一緒に使う機能")} · ${parts.map((x) => esc(x.name)).join("・")}</p>` : ""}
+      ${parts.length ? `<p class="pk-cf-src">${tr("一緒に使うパック")} · ${parts.map((x) => esc(x.name)).join("・")}</p>` : ""}
       <div class="pk-cf-grid">
         <section><h4>${tr("申告している権限")}</h4>${li(all("permissions").map((x) => tr(PACK_PERM[x] || x)))}</section>
         <section><h4>${tr("動くもの")}</h4>${li(all("runs"))}</section>

@@ -11,7 +11,8 @@
   function targetFor(node) {
     if (!(node instanceof Element) || node.closest(".chat-pick.open")) return null;
     const explicit = node.closest('[data-tip]:not([data-tip=""])');
-    if (explicit) return explicit;
+    // A command preview is redundant once its row is open.
+    if (explicit) return explicit.matches("details[open] > [data-tip-code]") ? null : explicit;
     const control = node.closest('button, a[href], [role="button"]');
     if (!control) return null;
     const icon = control.matches(".icon-btn, .foot-btn, .chat-action-icon, .code-copy")
@@ -65,6 +66,7 @@
       if (tooltip.parentElement !== layer) layer.append(tooltip);
       if (popover) tooltip.showPopover();
       tooltip.removeAttribute("aria-hidden");
+      tooltip.classList.toggle("code", element.hasAttribute("data-tip-code"));
       tooltip.classList.add("show");
     }
     if (!active || !tooltip.classList.contains("show")) return;

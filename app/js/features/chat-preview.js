@@ -6,7 +6,7 @@
 // Mermaid → 図 ／ HTML → 切り離した枠で表示 ／ SVG → 画像 ／ Markdown → 整えた表示 ／ CSV・TSV → 表。
 // 「プレビュー ／ コード」で切り替え。コピーはどのコードにも。チャットは返事の途中で何度も描き直すので、
 // 図は中身ごとに覚えておいて（キャッシュ）、描き直しでちらつかないようにする。
-const CPV = { mm: new Map(), tab: new Map(), seq: 0, busy: false, again: false };
+const CPV = { mm: new Map(), tab: new Map(), seen: new Set(), seq: 0, busy: false, again: false };
 const CPV_KINDS = { mermaid: "図", html: "HTML", svg: "SVG", markdown: "Markdown", md: "Markdown", csv: "表", tsv: "表", map: "地図", compare: "比較", timeline: "流れ", stats: "数字", widget: "画面" };
 const CPV_SHOT = new Set(["compare", "timeline", "stats", "map"]);
 const cpvKey = (lang, src) => lang + ":" + src.length + ":" + src.slice(0, 80) + src.slice(-80);
@@ -46,14 +46,18 @@ function cpvPreview(lang, src) {
   if (typeof cwHtml === "function" && CW_KINDS[lang]) return cwHtml(lang, src);   // 生成 UI（chat-widgets.js）
   return "";
 }
-async function cpvEnhance(root = document) {
+// again: only code already turned into a preview before. Repaints call this at once (cpvRestore), so the preview
+// does not fall back to plain code until the delayed pass below and move the log up and down.
+async function cpvEnhance(root = document, again = false) {
   const pres = [...root.querySelectorAll(".chat-md pre:not([data-cpv])")];
   for (const pre of pres) {
     const code = pre.querySelector("code"); if (!code) { pre.dataset.cpv = "1"; continue; }
     const lang = ((code.className.match(/language-([\w-]+)/) || [])[1] || "").toLowerCase();
     const src = code.textContent.replace(/\n$/, "");
-    pre.dataset.cpv = "1";
     const live = !!pre.closest(".chat-msg")?.querySelector(".chat-typing") || !!pre.closest(".chat-msg.live");
+    if (again && (!CPV.seen.has(cpvKey(lang, src)) || (live && lang === "html"))) continue;   // a frame would reload for every streamed chunk
+    CPV.seen.add(cpvKey(lang, src));
+    pre.dataset.cpv = "1";
     // 図は「画像コピー」と「コードコピー」を並べる（貼り付け先によって欲しいほうが違う）
     let copy = `${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-img title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.image })}</button>` : ""}<button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${lang === "mermaid" ? tr("{0}コードコピー", { 0: I.copy }) : tr("{0}コピー", { 0: I.copy })}</button>`;
     const kind = CPV_KINDS[lang];
@@ -82,6 +86,7 @@ async function cpvEnhance(root = document) {
     }
   }
 }
+const cpvRestore = (root) => { cpvEnhance(root, true).catch((e) => console.error("preview restore failed", e)); };
 // 図を PNG にしてクリップボードへ（資料の「画像としてコピー」と同じ変換。明るい配色・白い背景）
 async function cpvCopyImage(btn) {
   const src = btn.closest(".cpv")?.querySelector("pre code")?.textContent.replace(/\n$/, ""); if (!src) return;

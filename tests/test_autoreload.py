@@ -81,6 +81,30 @@ class AutoReload(unittest.TestCase):
         self.assertEqual(self.preflight.call_count, 2)
         self.stop_busy.assert_not_called()
 
+    def test_holds_new_requests_only_while_a_restart_is_imminent(self):
+        held = []
+
+        def record(busy=None):
+            held.append(autoreload.holding())
+            if busy is not None:
+                self.busy.return_value = busy
+
+        def preflight(_):
+            record()   # nothing is running any more: keep requests queued for the new process
+            return None
+
+        self.preflight.side_effect = preflight
+        self.run_loop(lambda: self.change(2), record, lambda: record(busy=False))
+        self.assertEqual(held, [True, False, True])
+
+    def test_failed_preflight_and_force_decide_whether_requests_are_held(self):
+        autoreload.STATE.update(pending=True, waiting=False, error=True)
+        self.assertFalse(autoreload.holding())
+        autoreload.STATE.update(waiting=True, error=False)
+        self.assertFalse(autoreload.holding())
+        autoreload.force()
+        self.assertTrue(autoreload.holding())
+
     def test_mac_restart_exits_for_launchd(self):
         self.addCleanup(autoreload.RESTARTING.clear)
         with patch.object(autoreload.threading, "Thread", side_effect=lambda target, **kw: Mock(start=target)), \

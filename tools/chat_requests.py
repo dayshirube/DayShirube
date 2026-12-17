@@ -286,6 +286,24 @@ class ChatRequests:
                 db.execute("UPDATE requests SET continuation = 'interrupted' WHERE continuation = 'running'")
                 db.execute("UPDATE request_batches SET state = 'interrupted' WHERE state = 'running'")
 
+    def cancel(self, request_id: str, session: str) -> None:
+        """Withdraw a request its chat sent, as long as it has not started."""
+        with self._connect(write_lock=True) as db:
+            row = db.execute("""
+                SELECT batch_id, EXISTS (SELECT 1 FROM previous_request_children WHERE request_id = requests.id) AS retried
+                FROM requests WHERE id = ? AND session = ? AND direction IN (?, ?) AND state = 'queued'
+            """, (request_id, session, CHAT_TO_BOT, CHAT_TO_CHAT)).fetchone()
+            if not row:
+                raise ValueError("この依頼はもう始まっているため、取り消せません")
+            if row["retried"]:
+                # Only the retry is withdrawn. The earlier attempt and its chat stay reachable.
+                db.execute("UPDATE requests SET state = 'interrupted' WHERE id = ?", (request_id,))
+                return
+            db.execute("DELETE FROM requests WHERE id = ?", (request_id,))
+            # With no request left, drop the batch too: nothing to resume, and the same card can be sent again.
+            db.execute("""DELETE FROM request_batches WHERE id = ?
+                          AND NOT EXISTS (SELECT 1 FROM requests WHERE batch_id = request_batches.id)""", (row["batch_id"],))
+
     def retry(self, request_id: str, session: str | None = None, bot: str | None = None) -> None:
         if not self.path.exists():
             raise ValueError("再試行できる依頼が見つかりません")

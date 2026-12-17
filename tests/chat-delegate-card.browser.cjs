@@ -39,6 +39,10 @@ const launchChromium = require('./browser-launch.cjs');
                     batch_state: 'waiting', ask_approval: 1 }];
           return route.fulfill({ json: { requests: rows } });
         }
+        if (body.action === 'cancel-bot-request') {
+          rows = [];
+          return route.fulfill({ json: { requests: rows } });
+        }
         if (body.action === 'approve') {
           events.push({ k: 'approved', id: body.id, allow: body.allow });
           return route.fulfill({ json: { ok: true } });
@@ -96,6 +100,34 @@ const launchChromium = require('./browser-launch.cjs');
 
     // 依頼直後は親の下で起動を待ち、ID が届いたら同じ位置から会話を開ける。
     const pending = page.locator('[data-chat-open="delegate-fixture"] + .chat-child');
+    await pending.getByText('順番待ち').waitFor();
+    // A queued request says what it is waiting for, and its row opens the request in the parent chat.
+    rows = rows.map(r => ({ ...r, at: new Date(Date.now() - 5 * 60000).toISOString(), wait: 'slot' }));
+    await pending.getByText('Codex の空き待ち · 5分前').waitFor();
+    await page.locator('[data-chat-open="other1"]').click();
+    await page.locator('.chat-bot-request').waitFor({ state: 'detached' });
+    await pending.click();
+    const queued = page.locator('.chat-bot-request[open]');
+    await queued.getByText('まだ始まっていません').waitFor();
+    await queued.getByText(/画面案を1枚作り/).last().waitFor();
+    assert.equal(await page.locator('[data-chat-open="delegate-fixture"]').evaluate(el => el.classList.contains('cur')), true);
+    if (process.argv[6]) await page.screenshot({ path: process.argv[6] });
+    // Cancelling removes the waiting row and makes the card sendable again.
+    const requestId = rows[0].id;
+    await queued.getByRole('button', { name: '依頼を取り消す' }).click();
+    const confirm = page.locator('dialog.ask');
+    await confirm.getByText('この依頼を取り消しますか？').waitFor();
+    if (process.argv[7]) await page.screenshot({ path: process.argv[7] });
+    await confirm.getByRole('button', { name: 'キャンセル' }).click();
+    assert.equal(sent.some(b => b.action === 'cancel-bot-request'), false);
+    await queued.getByRole('button', { name: '依頼を取り消す' }).click();
+    await confirm.getByRole('button', { name: '依頼を取り消す' }).click();
+    await pending.waitFor({ state: 'detached' });
+    await page.locator('.chat-bot-request').waitFor({ state: 'detached' });
+    assert.deepEqual(sent.find(b => b.action === 'cancel-bot-request'), { action: 'cancel-bot-request', request: requestId, session: sid });
+    assert.equal(await card.getByRole('button', { name: '直してから頼む' }).isDisabled(), false);
+    await card.getByRole('button', { name: '依頼する' }).click();
+    await card.getByRole('button', { name: '依頼しました' }).waitFor();
     await pending.getByText('順番待ち').waitFor();
     const input = page.locator('.chat-input').first();
     await input.fill('あとで送る文章');

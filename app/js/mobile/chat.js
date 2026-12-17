@@ -150,7 +150,7 @@ function paintLog() {
     if (node.classList.contains("m-files")) node.open = openFiles.has(node.dataset.fileTurn);
     else if (node.tagName === "DETAILS" && old?.matches(".m-tools"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
-    if (old) old.replaceWith(node); else b.appendChild(node);
+    if (old) chatReplaceRow(old, node); else b.appendChild(node);
     if (from >= 0 && k >= from) enterMark(node, k - from);
     if (node.querySelector(".m-caret")) motionTextTail(b._tail ||= {}, k, node);   // newly typed characters fade in (motion.js)
   });
@@ -332,7 +332,7 @@ async function sendChat(override) {
   const typed = raw.trim() ? raw : "";
   if (override == null && filesBusy()) { toast(tr("ファイルを送り終えるまで待ってください")); return; }
   const files = override == null ? M.files.filter((x) => x.path) : [];
-  const text = files.length ? (typed || tr("添付したファイルを見てください")) + attachNote(files) : typed;
+  const text = chatRedactKeys(files.length ? (typed || tr("添付したファイルを見てください")) + attachNote(files) : typed);
   if ((!text && !imgs.length) || !M.chat.agent) return;
   if (mobileManagedCodex(M.chat.agent) && !curAgent()) {
     toast(tr("接続設定からこの Codex アカウントにログインしてください"), { err: true });
@@ -350,7 +350,7 @@ async function send(text, imgs) {
   try {
     const j = await api("/api/chat", { message: text || tr("この画像を見てください"), request_id: M.chat.agent === "bridge-ai" ? aiRequestId() : undefined,
       session: M.chat.sid, agent: M.chat.agent, mode: "safe", effort: curEffort() || undefined, service_tier: curSpeed() || undefined, model: curModel() || undefined,
-      title: M.chat.sid ? undefined : M.pendingTitle || undefined, images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined });
+      title: M.chat.sid ? undefined : chatRedactKeys(M.pendingTitle) || undefined, images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined });
     M.pendingTitle = null; M.run.job = M.job = j.job; M.next = 0; poll();
     markReviewRead(M.chat.sid);
   } catch (e) {
@@ -391,7 +391,7 @@ async function poll() {
         if (e.sub) continue;   // サブエージェントの中のツール
         r.phase = "tool"; r.pname = e.name;
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop(); else if (m) m.live = false;
-        M.msgs.push({ role: "tool", name: e.name, text: String(e.text || "").slice(0, 120), ...(e.say ? { say: e.say } : {}), ...(e.path ? { path: e.path } : {}) });
+        M.msgs.push({ role: "tool", name: e.name, text: String(e.text || "").slice(0, 120), ...(e.say ? { say: e.say } : {}), ...(e.cmd ? { cmd: e.cmd } : {}), ...(e.path ? { path: e.path } : {}) });
       }
       else if (e.k === "image" && e.paths?.length) {
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop(); else if (m) m.live = false;

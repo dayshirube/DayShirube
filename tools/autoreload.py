@@ -44,6 +44,15 @@ def force() -> None:
     FORCE.set()
 
 
+def holding() -> bool:
+    """Whether queued chat requests should wait for the new process.
+
+    Only while a restart is about to happen. When it is waiting for a running chat (which can take hours) or the
+    new code does not load, requests start on the current process, just like messages the user sends directly.
+    """
+    return FORCE.is_set() or (STATE["pending"] and not STATE["waiting"] and not STATE["error"])
+
+
 def enabled() -> bool:
     return os.environ.get("BRIDGE_AUTORELOAD", "1") not in ("0", "false", "no", "off")
 
@@ -98,6 +107,7 @@ def loop(tools: Path, busy: Callable[[], bool], stop_busy: Callable[[], None]) -
         if not forced and busy():
             STATE["waiting"] = True
             continue
+        STATE["waiting"] = False   # nothing is running: hold queued requests until the new process takes over
         err = preflight(tools)
         if snapshot(tools) != cur:
             continue

@@ -7,7 +7,7 @@
 
 const PACK_LINEAGE = { open: null, tab: "doc", view: "tree", q: "", filter: "all", fit: false };
 const PACK_LINEAGE_DEPTH = 4;
-const PACK_KIND_LABEL = { skin: "着せ替え", customization: "値の派生", feature: "機能" };
+const PACK_KIND_LABEL = { skin: "着せ替え", customization: "値の派生", feature: "パック" };
 
 // 元（base）と派生の based_on が同じ元を指しているか。official は本体の標準、catalog は置き場の URL、local は手元
 function packLineageFrom(b, base, baseKind) {

@@ -69,6 +69,18 @@ class OwnerTest(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 journal_store.validate(self.key,old,new,False)
 
+    def test_period_requires_owner(self):
+        before = dict(entries=[])
+        after = dict(entries=[], period_history=[dict(action="close", by="screen", reason="checked")])
+        with self.assertRaises(PermissionError):
+            owner.accept(self.ws, {self.name:[None, json.dumps(after)]})
+        with journal_store.access(self.ws), patch.object(owner, "authenticate") as auth:
+            journal_store.validate(self.key, before, after, True)
+            auth.assert_called_once()
+        self.path.write_text(json.dumps(after))
+        with self.assertRaises(PermissionError):
+            self.send([self.entry], self.path.read_text())
+
     def test_migration_readback(self):
         row = dict(self.entry,status="ok")
         before = json.dumps(dict(entries=[row]))

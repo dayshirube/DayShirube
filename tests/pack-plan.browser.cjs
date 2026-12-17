@@ -19,6 +19,9 @@ const launch = require('./browser-launch.cjs');
     await shelf.locator('[data-plan-pack="ai"].is-owned').waitFor();
     // A newly owned pack unlocks once; a pack not owned offers the subscription.
     assert.equal(await shelf.locator('[data-plan-pack="ai"].is-new').count(), 1);
+    // The shelf comes last, and a new pack in it is brought into view.
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.pk-wrap .pk-section')].at(-1).matches('[data-plan-shelf]')), true);
+    await page.waitForFunction(() => { const r = document.querySelector('.pk-plan-card.is-owned').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
     assert.match(await shelf.locator('[data-plan-pack="ai"]').innerText(), /入手済み[\s\S]*利用枠を見る/);
     assert.equal(await shelf.locator('[data-plan-pack="cloud"].is-locked a[href="#/settings?tab=account"]').count(), 1);
     await page.waitForTimeout(1600);
