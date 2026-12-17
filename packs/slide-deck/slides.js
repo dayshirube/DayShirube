@@ -83,7 +83,10 @@
     S.at = 0;
   }
   // Apply `fn` to the deck and save. If the AI saved first, re-read and apply the same change again.
-  async function mutate(fn, { content = true } = {}) {
+  // One at a time: the editor stores by itself while pages are being moved in the list.
+  let last = Promise.resolve();
+  const mutate = (...args) => { const run = last.then(() => store(...args)); last = run.catch(() => {}); return run; };
+  async function store(fn, { content = true } = {}) {
     for (let attempt = 0; attempt < 2; attempt++) {
       request++;   // a read that started before this save is stale
       const base = S.rec;
@@ -497,10 +500,11 @@
     const ss = slides(), i = ss.findIndex(x => x.id === id);
     return { label: `${folio(ss, i)} / ${ss.filter(x => samePart(x, ss[i])).length}`, prev: i > 0, next: i < ss.length - 1 };
   };
-  function editSlide(id, focus, note) {
+  function editSlide(id, focus) {
     const d = deck(), slide = d.slides.find(x => x.id === id);
     if (!slide) return;
     // Store the fields that were changed here, next to those the AI changed meanwhile.
+    const pictured = !!thumbOf(slide, d);
     const save = async (result, base) => {
       let stored;
       const ok = await mutate(latest => {
@@ -509,10 +513,14 @@
         const before = part(x, DRAWN);
         for (const k of FIELDS) {
           if (part(result, [k]) === part(base, [k])) continue;
-          if (part(x, [k]) !== part(base, [k]) && part(x, [k]) !== part(result, [k])) throw new Error(tr("同じ所が外でも直されたため、まだ保存していません。新しいほうを表示しています。「元に戻す」で自分の変更に戻せます。"));
+          if (part(x, [k]) !== part(base, [k]) && part(x, [k]) !== part(result, [k])) throw new Error(tr("同じ所が外でも直されたため、新しいほうを表示しています。「元に戻す」で自分の変更に戻せます。"));
           if (Object.hasOwn(result, k)) x[k] = result[k]; else delete x[k];
         }
         if (part(x, DRAWN) !== before) markPreview(latest, id);
+        // Everything was undone: the stored picture is right again.
+        if (pictured && part(x, DRAWN) === part(slide, DRAWN) && latest.previewEdits?.revision === d.thumbs) {
+          latest.previewEdits.ids = latest.previewEdits.ids.filter(y => y !== id);
+        }
         stored = x;
       }).catch(error => { render(); throw error; });   // show what was stored meanwhile
       if (!ok) throw new Error(tr("保存できませんでした"));
@@ -523,11 +531,11 @@
     S.editor = null;
     app.classList.add("editing");
     try {
-      S.editor = slideCanvas.open($in(".sld-work"), d, slide, S.brands[d.brand], fileUrl, { save, remove, focus, note, page: pageInfo(id),
+      S.editor = slideCanvas.open($in(".sld-work"), d, slide, S.brands[d.brand], fileUrl, { save, remove, focus, page: pageInfo(id),
         go: (target, state) => {
           const ss = slides(), at = ss.findIndex(x => x.id === id);
           const next = target === "prev" ? ss[at - 1] : target === "next" ? ss[at + 1] : ss.find(x => x.id === target);
-          editSlide((next || ss[at] || ss[0]).id, state.focus, state.note);
+          editSlide((next || ss[at] || ss[0]).id, state.focus);
         },
         closed: () => {
           S.editor = null;

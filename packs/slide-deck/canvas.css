@@ -7,6 +7,8 @@
 .sc-editor .sc-top { padding: 8px 12px; gap: 6px; flex-wrap: nowrap; }
 .sc-set { display: inline-flex; align-items: center; gap: 2px; }
 .sc-end { gap: 6px; }
+.sc-state { margin-inline: 4px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.sc-state.failed { color: var(--critical); }
 .sc-tool svg { width: 17px; height: 17px; stroke-width: 1.8; }
 .sc-editor .sc-top .sc-tool { padding: 6px 9px; gap: 5px; color: var(--ink); font-weight: 500; }
 .sc-editor :is(.sc-end, .sc-format) .sc-tool > span { display: none; }

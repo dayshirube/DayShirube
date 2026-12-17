@@ -161,7 +161,7 @@ async function availablePort() {
     const field = (name) => page.locator(`.sc-panel [data-path="${name}"]`);
     await field("message").fill("Requests doubled");
     await page.locator(".sc-board").getByText("Requests doubled", { exact: true }).waitFor();   // the slide follows the typing
-    await page.locator(".sc-editor [data-sc=save]").click();
+    await page.locator(".sc-editor [data-sc=close]").click();
     await root.locator(".sld-tile[data-id=s2] .sld-cap-text").getByText("Requests doubled").waitFor();
     await root.locator(".sld-stage .sc-page").getByText("Requests doubled", { exact: true }).waitFor();
     assert.equal(read().deck.slides[2].message, "Requests doubled");
@@ -178,7 +178,7 @@ async function availablePort() {
     await page.locator(".sc-editor [data-sc=undo]").click();
     assert.equal(await field("notes").inputValue(), "");
     await page.locator(".sc-editor [data-sc=redo]").click();
-    await page.locator(".sc-editor [data-sc=save]").click();
+    await page.locator(".sc-editor [data-sc=close]").click();
     await page.locator(".sc-editor").waitFor({ state: "detached" });
     assert.equal(read().deck.slides[2].notes, "Say this");
     assert.deepEqual(read().deck.slides[2].body.values, [1, 2.5]);
@@ -246,7 +246,7 @@ async function availablePort() {
     await page.locator(".sc-turn").getByText("3 / 4").waitFor();
     await field("notes").fill("Say this slowly");
     await turn("next").click();
-    await page.locator(".sc-hint").getByText("前に開いていたページの変更を保存しました。").waitFor();
+    await page.locator(".sc-turn").getByText("4 / 4").waitFor();
     assert.equal(read().deck.slides[2].notes, "Say this slowly");
     assert.deepEqual(read().deck.slides[2].body, unturned[2].body);
     assert.equal(await page.evaluate(() => document.activeElement.dataset.path), "notes");
@@ -338,10 +338,10 @@ async function availablePort() {
       await settled("From the AI");
       assert(await letters() > small * 1.3, "the AI can also change the size of the selected text");
       assert.equal(await field("notes").inputValue(), "Half a sen");
+      ai("s4", { message: "Theirs" });   // the screen has not heard of it yet
       await headline.fill("Mine");
-      ai("s4", { message: "Theirs" });
-      await chatEdit.locator("[data-sc=save]").click();
-      await chatEdit.locator(".sc-hint").getByText("まだ保存していません", { exact: false }).waitFor();
+      await chatEdit.locator("[data-sc=close]").click();
+      await chatEdit.locator(".sc-hint").getByText("同じ所が外でも直された", { exact: false }).waitFor();
       await settled("Theirs");
       await chatEdit.locator("[data-sc=undo]").click();
       await settled("Mine");
@@ -368,6 +368,54 @@ async function availablePort() {
       await page.evaluate(() => render(false));
       await root.locator(".sld-tile[data-id=s4]").getByText("Please approve").first().waitFor();
       await openPage("s2");
+    }
+    // Changes are stored by themselves. An entry left empty waits for its text, and a click around the editor closes it.
+    {
+      const kept = read(), auto = page.locator(".sc-editor"), state = auto.locator(".sc-state");
+      const stored = async (test) => { for (let i = 0; !test(read().deck.slides[2]); i++) { assert(i < 60, "not stored"); await delay(50); } };
+      await root.locator(".sld-nav [data-act=edit]").click();
+      await auto.waitFor();
+      assert.equal(await state.innerText(), "自動保存");
+      assert.equal(await auto.getByRole("button", { name: /完了|キャンセル/ }).count(), 0);
+      await delay(1000);
+      assert.deepEqual(read(), kept, "opening stores nothing");
+      await field("notes").fill("Stored by itself");
+      await page.evaluate(() => { document.querySelector(".sc-page").__same = true; });
+      await stored((s) => s.notes === "Stored by itself");
+      await state.getByText("保存済み").waitFor();
+      assert(await page.evaluate(() => document.activeElement.dataset.path === "notes" && document.querySelector(".sc-page").__same), "storing does not draw the slide again");
+      await page.locator('.sp-add[data-add="body.categories"]').click();
+      await delay(1200);
+      assert.equal(await field("body.categories.2").count(), 1, "the empty row is still there");
+      assert.deepEqual(read().deck.slides[2].body, kept.deck.slides[2].body);
+      await field("body.categories.2").fill("C");
+      await stored((s) => s.body.categories.length === 3);
+      await field("message").fill("");
+      await field("title").fill("");
+      await state.getByText("見出しを書くと保存します").waitFor();
+      await field("message").fill("Again");
+      await stored((s) => s.message === "Again");
+      // A drag that ends outside, and a click beside the slide, keep the editor open.
+      const frame = await auto.boundingBox(), space = await auto.locator(".sc-space").boundingBox();
+      await page.mouse.move(space.x + 20, space.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(frame.x + frame.width + 12, frame.y + 60, { steps: 4 });
+      await page.mouse.up();
+      await auto.locator(".sc-board").getByText("Again", { exact: true }).click();
+      assert.equal(await auto.locator(".sc-selected").count(), 1);
+      await page.mouse.click(space.x + 20, space.y + 20);
+      assert.equal(await auto.locator(".sc-selected").count(), 0);
+      assert.equal(await auto.count(), 1);
+      // What was written last is stored on the way out.
+      await field("notes").fill("Just before closing");
+      await shot("autosave");
+      await page.mouse.click(frame.x + frame.width + 12, frame.y + 60);
+      await auto.waitFor({ state: "detached" });
+      assert.equal(read().deck.slides[2].notes, "Just before closing");
+      assert.equal(new URL(page.url()).hash, "#/slide-deck");
+      write(kept);
+      await page.evaluate(() => render(false));
+      await root.locator(".sld-notes").getByText("Say this").waitFor();
     }
     // Entries can be added and removed. Highlights and moved elements stay with their own entry.
     {
@@ -416,7 +464,7 @@ async function availablePort() {
       await page.keyboard.press("Backspace");
       assert.equal(await page.evaluate(() => document.activeElement.dataset.path), "body.items.1");
       await board.getByText("Between", { exact: true }).waitFor();
-      await page.locator(".sc-editor [data-sc=save]").click();
+      await page.locator(".sc-editor [data-sc=close]").click();
       await page.locator(".sc-editor").waitFor({ state: "detached" });
       assert.deepEqual(read().deck.slides[3].body.items, ["First", "Between", "Second"]);
       // Limits, totals and the row in colour
@@ -465,7 +513,7 @@ async function availablePort() {
       await shot("columns");
       await page.locator(".sp-drop.col").nth(1).click();
       await board.getByText("Plan A", { exact: true }).waitFor({ state: "detached" });
-      await page.locator(".sc-editor [data-sc=save]").click();
+      await page.locator(".sc-editor [data-sc=close]").click();
       await page.locator(".sc-editor").waitFor({ state: "detached" });
       assert.deepEqual(read().deck.slides[3].body, { head: ["", "Plan C", "Plan B"], rows: [["Cost", "15", "20"], ["Start", "", "June"]], highlight: { col: 2 } });
       write(kept);
@@ -479,6 +527,18 @@ async function availablePort() {
     const tool = name => edit.locator(`[data-sc="${name}"]`);
     const openEditor = async (id) => { await openPage(id); await root.locator(`.sld-edit[data-id=${id}]`).click(); await edit.waitFor(); await delay(60); };
     const openCanvas = () => openEditor("s2");
+    // Closing stores what was tried; the test goes on with the page as it was.
+    const putBack = async (id, slide) => {
+      await tool("close").click();
+      await edit.waitFor({ state: "detached" });
+      const rec = read(), at = rec.deck.slides.findIndex((x) => x.id === id);
+      assert.notDeepEqual(rec.deck.slides[at], slide);
+      rec.deck.slides[at] = slide;
+      if (!slide.canvas) rec.deck.previewEdits.ids = rec.deck.previewEdits.ids.filter((x) => x !== id);
+      write(rec);
+      await page.evaluate(() => render(false));
+      await delay(300);   // the screen reads the record again
+    };
     const drag = async (locator, dx, dy) => {
       const r = await locator.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2;
       await page.mouse.move(x, y);
@@ -509,8 +569,7 @@ async function availablePort() {
     await edit.locator(".sc-input").fill("Extra text");
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowRight");
-    assert.equal(read().deck.slides[2].message, "Requests doubled");
-    await tool("save").click();
+    await tool("close").click();
     await edit.waitFor({ state: "hidden" });
     const edited = read().deck.slides[2];
     assert.equal(edited.message, "New headline");
@@ -615,7 +674,7 @@ async function availablePort() {
     assert.equal(await selected.count(), 3);
     await page.keyboard.press("Control+g");
     assert.equal(await edit.locator(".sc-group").count(), 1);
-    await tool("save").click();
+    await tool("close").click();
     await edit.waitFor({ state: "hidden" });
     const aligned = read().deck.slides[2];
     assert.equal(aligned.canvas.added.length, 3);
@@ -672,9 +731,8 @@ async function availablePort() {
     await page.mouse.up();
     await edit.locator(".sc-guide").first().waitFor({ state: "hidden" });
     await tool("rect").click();
-    await tool("close").click();
-    await tool("close").click();
-    assert.deepEqual(read().deck.slides[2], aligned);
+    await putBack("s2", aligned);
+    const untouched = read().deck.slides[1];
     await openEditor("s3");
     await page.keyboard.press("ControlOrMeta+v");
     await selected.nth(2).waitFor();
@@ -684,9 +742,7 @@ async function availablePort() {
     await extras.nth(5).waitFor();
     assert.equal(await extras.count(), 6);
     assert.equal(await selected.count(), 3);
-    await tool("close").click();
-    await tool("close").click();
-    assert.equal(read().deck.slides[1].canvas, undefined);
+    await putBack("s3", untouched);
     // Copies of template elements become independent, editable objects.
     await openCanvas();
     await edit.locator('[data-object="text-1"]').click();
@@ -710,8 +766,7 @@ async function availablePort() {
     assert.equal(await extras.count(), 5);
     await page.evaluate(() => { delete navigator.clipboard.read; });
     assert.equal(await edit.locator('[data-object="text-1"]').innerText(), "New headline");
-    await tool("close").click();
-    await tool("close").click();
+    await putBack("s2", aligned);
     // A separate, plain document exchanges OS clipboard data with the slide.
     const peer = await page.context().newPage();
     await peer.route(origin + "/clipboard-check", route => route.fulfill({
@@ -786,8 +841,7 @@ async function availablePort() {
     await peer.close();
     await page.bringToFront();
     const clipboardDir = path.join(ws, "data/slide-deck/media/clipboard");
-    assert(!fs.existsSync(clipboardDir));
-    await tool("save").click();
+    await tool("close").click();
     await edit.waitFor({ state: "hidden" });
     const pictured = read().deck.slides[2].canvas.added.at(-1);
     assert.match(pictured.image, /^media\/clipboard\/[0-9a-f]{64}\.png$/);
@@ -927,7 +981,7 @@ async function availablePort() {
     await tool("undo").click();
     assert.deepEqual(await existing.boundingBox(), movedBox);
     await tool("redo").click();
-    await tool("save").click();
+    await tool("close").click();
     await edit.waitFor({ state: "hidden" });
     const stored = read().deck.slides[0].canvas.edits["picture-1"];
     assert.equal(stored.crop.zoom, 2);
