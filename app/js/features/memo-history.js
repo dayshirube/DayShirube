@@ -96,19 +96,22 @@ function memoCmtsHtml(c) {
       <textarea id="mcText" rows="2" placeholder="${to ? tr("返信を書く") : pc ? tr("コメントを書く（Ctrl+Enter で送る）") : tr("コメントを書く")}"></textarea><button type="button" class="btn sm primary" data-mc-add>${tr("送る")}</button></div>
   </section>`;
 }
-function memoReviewPaint(c) {
-  const host = $(".memo-review");
+function memoActionsPaint(c) {
+  const host = $(".memo-note-actions-host");
   if (!host) return;
   const button = host.querySelector("[data-mc-review]");
-  if (Boolean(button) !== Boolean(c.text.trim()) || (button && button.disabled !== MEMO_REVIEW.has(c.id))) {
+  const cannotReview = !c.text.trim() || MEMO_REVIEW.has(c.id);
+  const save = host.querySelector("[data-memo-save]");
+  const cannotSave = !c.text.trim() || MEMO.busy;
+  if (button?.disabled !== cannotReview || save?.disabled !== cannotSave) {
     const focused = host.contains(document.activeElement);
-    host.innerHTML = memoReviewMenu(c);
+    host.innerHTML = memoActionsMenu(c);
     if (focused) host.querySelector("[data-chat-pick]")?.focus({ preventScroll: true });
   }
 }
 function memoCmtsPaint() {
   const el = document.getElementById("memoCmts"); const c = MDX.cur(); if (!c) return;
-  if (MDX.pc()) memoReviewPaint(c);
+  if (MDX.pc()) memoActionsPaint(c);
   if (!el) { if (c.id && MDX.pc() && route() === "memo") render(false); return; }   // 自動保存で id が付いたばかりのページ
   const draft = el.querySelector("#mcText")?.value || ""; el.outerHTML = memoCmtsHtml(c);
   const ta = document.getElementById("mcText"); if (ta) ta.value = draft;
@@ -246,14 +249,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) mcHid
 // AI にレビューしてもらう: AI が本文を読み、tasks.py memo-comment でコメントを残す（本文は直さない）
 // PC は裏で動かし、終わったらコメントを読み直す。スマホはチャットで新しい会話として始める
 const MEMO_REVIEW = new Set();
-function memoReviewMenu(c) {
-  if (!c.text.trim()) return "";
+function memoActionsMenu(c) {
+  const hasText = !!c.text.trim();
   const running = MEMO_REVIEW.has(c.id);
   const label = tr("メモのその他の操作");
   return pickHtml({
-    label, icon: "ellipsis", iconOnly: true, down: true, actions: true, cls: "memo-review-pick",
+    label, icon: "ellipsis", iconOnly: true, down: true, actions: true, cls: "memo-note-actions",
     groups: [{ items: [{
-      attrs: `data-mc-review ${running ? "disabled" : ""}`,
+      attrs: `data-memo-save ${hasText && !MEMO.busy ? "" : "disabled"}`,
+      name: tr("今の版を保存"), note: "Ctrl+S",
+    }, {
+      attrs: `data-mc-review ${hasText && !running ? "" : "disabled"}`,
       name: tr(running ? "AI がレビュー中…" : "本文に改善コメントを付ける"),
       note: tr("AI が本文を読み、抜けや矛盾をコメントに残します"),
     }] }],
@@ -294,7 +300,7 @@ async function memoReview() {
 document.addEventListener("click", (e) => {
   const action = e.target.closest?.("[data-mc-review]");
   if (!action) return;
-  const menu = action.closest(".memo-review-pick");
+  const menu = action.closest(".memo-note-actions");
   if (menu) {
     chatPickClose();
     menu.querySelector("[data-chat-pick]")?.focus({ preventScroll: true });

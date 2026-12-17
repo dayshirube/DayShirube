@@ -38,7 +38,9 @@ const launchChromium = require('./browser-launch.cjs');
   await page.waitForTimeout(1100);
   await page.locator('.mh-dlg [data-mh-restore]').click();
   await page.waitForFunction(() => MEMO.cur.text === '目標\n\n一行目\n二行目' && MEMO.cur.dirty);
-  await page.evaluate(() => memoSave());
+  assert.equal(await page.locator(".memo-actions [data-memo-save]").count(), 0);
+  await page.locator(".memo-note-actions [data-chat-pick]").click();
+  await page.getByRole("menuitem", { name: /^今の版を保存/ }).click();
   await page.waitForFunction(() => !MEMO.cur.dirty);
   assert.equal((await page.evaluate(async (id) => (await apiGet(`/api/memo?id=${id}&history=1`)).versions, id)).length, 3, '戻して保存すると新しい版');
 
@@ -123,7 +125,7 @@ const launchChromium = require('./browser-launch.cjs');
     window.__review = text;
     setTimeout(async () => { await api('/api/memo', { action: 'comment', id: MEMO.cur.id, op: 'add', by: 'AI', text: '期限を書くと伝わりやすい', quote: '二行目' }); done({ sid: null }, false); }, 300);
     return true; }; });
-  await page.locator('.memo-review-pick [data-chat-pick]').click();
+  await page.locator('.memo-note-actions [data-chat-pick]').click();
   await page.getByRole('menuitem', { name: /^本文に改善コメントを付ける/ }).click();
   await page.locator('.memo-bar [data-mc-review]:disabled').waitFor({ state: 'attached' });
   assert.match(await page.evaluate(() => window.__review), new RegExp(`memo-comment ${id}[\\s\\S]*本文は直さない|本文は直さない[\\s\\S]*memo-comment ${id}`));
@@ -135,6 +137,23 @@ const launchChromium = require('./browser-launch.cjs');
   await page.evaluate(() => { window.chatOpenNew = (_scope, text) => { window.__taskSuggestion = text; }; });
   await page.getByRole('button', { name: 'タスク候補を出す' }).click();
   assert.match(await page.evaluate(() => window.__taskSuggestion), /新しいタスク・既存タスクに足すもの.*確かめてから追加/);
+
+  // Autosave and Ctrl+S share the endpoint, but Ctrl+S requests a full version save.
+  const saveRequest = (quiet) => page.waitForRequest((req) => {
+    if (new URL(req.url()).pathname !== '/api/memo' || req.method() !== 'POST') return false;
+    const body = req.postDataJSON();
+    return body.action === 'save' && Boolean(body.quiet) === quiet;
+  });
+  await Promise.all([
+    saveRequest(true),
+    page.locator('#memoTitle').fill(`保存試験${sfx}`),
+  ]);
+  await page.waitForFunction(() => !MEMO.cur.dirty);
+  await Promise.all([
+    saveRequest(false),
+    page.locator('#memoTitle').press('Control+s'),
+  ]);
+  await page.waitForFunction(() => !MEMO.busy);
 
   assert.deepEqual(errors, []);
   await browser.close();

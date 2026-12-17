@@ -2785,6 +2785,7 @@ const UI_MESSAGES_EN = {
   "新しいメモ": "New note",
   "{0}新規": "{0}New",
   "表示モード": "View mode",
+  "今の版を保存": "Save current version",
   "メモのその他の操作": "More note actions",
   "本文に改善コメントを付ける": "Add feedback on this note",
   "AI が本文を読み、抜けや矛盾をコメントに残します": "AI reads the note and leaves comments about gaps or contradictions.",
