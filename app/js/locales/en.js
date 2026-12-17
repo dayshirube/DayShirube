@@ -2082,6 +2082,8 @@ const UI_MESSAGES_EN = {
   "国際的な越境プライバシールール（Global CBPR）に沿ってデータを扱うと公表しています。": "Apple states that it handles data in line with the Global Cross-Border Privacy Rules (CBPR) System.",
   "Apple のプライバシーポリシー": "Apple Privacy Policy",
   "同意しなくても、通知以外の機能は使えます。あとから「通知を止める」でやめられます。": "Everything except notifications works without your consent. You can stop at any time with “Turn off notifications”.",
+  "暗号化した通知と端末の識別子を、米国の Apple に渡します。": "Encrypted notifications and a device identifier are passed to Apple in the United States.",
+  "内容を確かめる": "See details",
   "同意して通知をオンにする": "Agree and turn on notifications",
   "このスマホに通知を届けます": "Notifications will be sent to this phone",
   "通知をオンにできませんでした: {0}": "Could not turn on notifications: {0}",

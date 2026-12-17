@@ -135,10 +135,10 @@ async function mPushCheck() {
   return mPush.state;
 }
 
-// The app's notifications pass through Apple Inc. (US). Japanese law asks for consent with the country, its system and
-// the recipient's safeguards shown first. Keep the version in step with CONSENT_VERSION in tools/apppush.py.
+// The app's notifications pass through Apple Inc. (US), so turning them on needs consent. To keep it one tap, the
+// settings row names Apple and links to this sheet (country, its system, safeguards) next to the button. Keep the version in step with CONSENT_VERSION in tools/apppush.py.
 const M_PUSH_CONSENT = "1";
-function mPushConsent() {
+function mPushDetails() {
   const link = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${esc(tr(label))}</a>`;
   openSheet(`<div class="m-sheet-head"><b>${esc(tr("通知で Apple に渡す情報"))}</b><button class="m-icon" data-sheet-close aria-label="${esc(tr("閉じる"))}">${IC.x}</button></div>
     <div class="m-sheet-body m-push-consent">
@@ -147,7 +147,6 @@ function mPushConsent() {
       <p><b>${esc(tr("米国の個人情報の制度"))}</b><br>${esc(tr("連邦には分野ごとの法令があり、州ごとの制度もあります。"))} ${link("https://www.ppc.go.jp/files/pdf/USA_report.pdf", "個人情報保護委員会の調査")}</p>
       <p><b>${esc(tr("Apple の保護の措置"))}</b><br>${esc(tr("国際的な越境プライバシールール（Global CBPR）に沿ってデータを扱うと公表しています。"))} ${link("https://www.apple.com/legal/privacy/", "Apple のプライバシーポリシー")}</p>
       <p>${esc(tr("同意しなくても、通知以外の機能は使えます。あとから「通知を止める」でやめられます。"))}</p>
-      <button type="button" class="m-btn" data-push-agree>${esc(tr("同意して通知をオンにする"))}</button>
     </div>`, tr("通知で Apple に渡す情報"));
 }
 
@@ -207,13 +206,15 @@ function mPushSection() {
   const btn = mPush.state === "on"
     ? `<button type="button" class="m-nav-row m-settings-link" data-push-test ${dis}><span>${esc(tr("試しに送る"))}</span></button>
        <button type="button" class="m-nav-row m-settings-link" data-push-off ${dis}><span>${esc(tr("通知を止める"))}</span></button>`
-    : mPush.state === "off" ? `<button type="button" class="m-nav-row m-settings-link" data-push-on ${dis}><span>${esc(tr("このスマホに通知を届ける"))}</span></button>` : "";
+    : mPush.state === "off" ? `<button type="button" class="m-nav-row m-settings-link" data-push-on ${dis}><span>${esc(tr(mAppPush() ? "同意して通知をオンにする" : "このスマホに通知を届ける"))}</span></button>` : "";
+  const apple = mAppPush() && mPush.state === "off"
+    ? `<small class="m-push-apple">${esc(tr("暗号化した通知と端末の識別子を、米国の Apple に渡します。"))} <button type="button" data-push-details>${esc(tr("内容を確かめる"))}</button></small>` : "";
   return `<section aria-labelledby="m-settings-push">
       <h2 class="m-panel-head" id="m-settings-push">${esc(tr("通知"))}</h2>
       <div class="m-panel">
         <div class="m-nav-row m-settings-summary">
           <div class="m-settings-tonal" aria-hidden="true">${IC.clock}</div>
-          <div class="m-settings-summary-text"><b>${esc(tr(mPush.state === "on" ? "オン" : "オフ"))}</b><small>${esc(tr(note))}</small></div>
+          <div class="m-settings-summary-text"><b>${esc(tr(mPush.state === "on" ? "オン" : "オフ"))}</b><small>${esc(tr(note))}</small>${apple}</div>
         </div>
         ${btn}
       </div>
@@ -221,8 +222,8 @@ function mPushSection() {
 }
 
 document.addEventListener("click", async (event) => {
-  if (event.target.closest("[data-push-on]")) mAppPush() ? mPushConsent() : mPushOn();
-  else if (event.target.closest("[data-push-agree]")) { closeSheet(); mPushOn(); }
+  if (event.target.closest("[data-push-on]")) mPushOn();
+  else if (event.target.closest("[data-push-details]")) mPushDetails();
   else if (event.target.closest("[data-push-off]")) mPushOff();
   else if (event.target.closest("[data-push-test]")) {
     try { const { sent } = await api("api/push/test", {}); toast(sent ? tr("送りました。数秒で届きます") : tr("送れませんでした。「通知を止める」から入れ直してください"), { err: !sent }); }

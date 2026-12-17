@@ -18,7 +18,7 @@ import chacha20poly1305
 
 TOKEN_RE = re.compile(r"[0-9a-f]{64,200}")
 ENVS = ("production", "sandbox")
-# Version of the explanation shown before notifications are turned on (mPushConsent in
+# Version of the explanation shown before notifications are turned on (mPushDetails in
 # app/js/mobile/settings.js): Apple Inc. (US) receives the device token and the ciphertext.
 # Raise both when the recipient or the data changes; older registrations then stop until the user agrees again.
 CONSENT_VERSION = "1"
