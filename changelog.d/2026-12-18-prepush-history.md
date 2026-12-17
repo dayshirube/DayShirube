@@ -1,1 +1,0 @@
-- push 前の点検（`release.py prepush`）が、最後の差分だけでなく途中のコミットも調べるようにした。あとで消した個人の情報も見つかる。公開しないパスは `git config dayshirube.privatePath` でこの PC だけに登録できる

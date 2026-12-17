@@ -1,1 +1,0 @@
-- PC のベルで、Codex・Claude Code・Antigravity・DayShirube AI の利用枠の回復や増加を知らせる設定を追加。

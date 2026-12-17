@@ -1,1 +1,0 @@
-- Rename the Documents tab in Japanese and remove the redundant library heading.
