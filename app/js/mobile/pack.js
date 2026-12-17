@@ -45,9 +45,10 @@ async function mPackReference(args, _id, frame) {
   }
   if (/^https?:\/\//i.test(target)) {
     const url = new URL(target);
-    const label = tr("Web資料");
+    const label = url.host;
+    // Show the address before leaving: a pack could put what it has read into the URL.
     openSheet(`<div class="m-sheet-head"><b>${esc(label)}</b><button class="m-icon" data-sheet-close aria-label="${esc(tr("閉じる"))}">${IC.x}</button></div>
-      <div class="m-sheet-body"><a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(url.href)}</a></div>`, label);
+      <div class="m-sheet-body m-weblink"><p>${esc(url.href)}</p><a class="m-btn" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(tr("ブラウザで開く"))}</a></div>`, label);
     return true;
   }
   if (!/^(?:\/(?!\/)|[a-z]:[\\/])/i.test(target)) throw Error(tr("資料の絶対パスを指定してください"));

@@ -19,6 +19,8 @@
 .m-nav-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px; }
 #m-view.m-pack-view { max-width: none; padding: env(safe-area-inset-top) 0 var(--bottom); }
 .pk-frame-stopped { margin: 16px; padding: 14px 16px; border-radius: 12px; background: var(--critical-soft); color: var(--ink); font-size: calc(14px * var(--fs, 1)); line-height: 1.6; }   /* a pack frame that left its page (core/pack-frame.js) */
+.m-weblink p { margin: 4px 0 16px; color: var(--ink-2); overflow-wrap: anywhere; }   /* where a pack's web link goes, before it opens (mobile/pack.js) */
+.m-weblink .m-btn { text-decoration: none; }
 .m-pack-frame { display: block; width: 100%; height: calc(100vh - var(--bottom) - env(safe-area-inset-top));
   height: calc(100dvh - var(--bottom) - env(safe-area-inset-top)); border: 0; }
 body:has(#m-screen-ai:not([hidden])) .m-pack-frame {

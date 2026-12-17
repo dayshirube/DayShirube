@@ -125,10 +125,14 @@ async function packOpenReference(args, id, frame) {
   if (/^https?:\/\//i.test(target)) {
     const url = chatWebUrl(target);
     if (!url) throw Error(tr("URLを確認してください"));
-    openDrawer(`<div class="mdoc"><div class="mdoc-bar"><h2>${tr("Web資料")}</h2>
+    // Show the address before leaving: a pack could put what it has read into the URL. The button does the opening.
+    openDrawer(`<div class="mdoc pk-weblink"><div class="mdoc-bar"><h2>${esc(url.host)}</h2>
       <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}">${I.x}</button></div>
-      <p><a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(url.href)}</a></p></div>`);
-    drawer.querySelector("a").focus();
+      <p class="sub">${esc(url.href)}</p>
+      <a class="btn primary" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${I.link}${tr("ブラウザで開く")}</a></div>`, false, { focus: false });
+    const open = drawer.querySelector(".pk-weblink a");
+    open.focus({ preventScroll: true });
+    open.addEventListener("click", () => setTimeout(() => { if (open.isConnected) closeDrawer(); }));   // after the link has opened
     return true;
   }
   if (!/^(?:\/(?!\/)|[a-z]:[\\/])/i.test(target)) throw Error(tr("資料の絶対パスを指定してください"));

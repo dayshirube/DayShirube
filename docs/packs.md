@@ -410,7 +410,7 @@ network: [https://api.example.com]
 | `tasks.list` | tasks | タスク（id・題・状態・優先度・期限・次の一手・大枠）。`{projectIds: ["大枠のID"]}` を渡すと指定した大枠だけを返し、担当 `assignee`・開始日 `start`・親の ID `parent` が加わる。空の配列は0件。同時に `history: true` を指定すると、実際に完了へ変更した日付の一覧 `completedDates` と、待ちタスクの開始日 `waitingSince` を返す。 |
 | `projects.list` | tasks | 大枠（id・名前・色） |
 | `ui.showReport` | - | この端末で画面に関連付けた HTML 資料を開く。引数なし。設定は `data/pack-reports/<id>.json` に置く。資料とパックの切り替えは本体が表示する。 |
-| `ui.openReference` | - | 利用者が押した参照を本体側で開く `{target}`。登録資料の絶対パス、`chat:会話ID`、Web資料のURLに対応し、資料や会話の中身はパックに返さない。 |
+| `ui.openReference` | - | 利用者が押した参照を本体側で開く `{target}`。登録資料の絶対パス、`chat:会話ID`、Web資料のURLに対応し、資料や会話の中身はパックに返さない。URL はすぐには開かず、行き先のアドレスと［ブラウザで開く］を出す（パックが読んだ内容を URL に入れて外へ出すのを防ぐため）。 |
 | `ui.openTask` | tasks | タスクの詳細を開く `{id}` |
 | 案件の情報 | tasks | `projects.list({cases:true})` は目的・期限とWikiの利用可否を追加。`tasks.list({projectIds, caseNotes:true})` は完了条件・待ち先・直近の作業記録・再開メモ・タスクの節目・関連資料を追加。 |
 | 案件の詳細を開く | tasks | `ui.openTask({id, detail:"issue"})` はプロジェクト管理の課題詳細（単体では通常の詳細）。`ui.openProjectWiki({projectId})` はプロジェクト管理が有効なときに大枠のWikiを開きます。 |

@@ -4627,5 +4627,6 @@ const UI_MESSAGES_EN = {
   "保存したパスワードを入力": "Fill in a saved password",
   "保存しないサイト": "Never saved for",
   "保存を許可する": "Allow saving",
-  "（ユーザー名なし）": "(no user name)"
+  "（ユーザー名なし）": "(no user name)",
+  "ブラウザで開く": "Open in browser"
 };
