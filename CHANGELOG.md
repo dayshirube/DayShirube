@@ -5,6 +5,13 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.11.0（2026-12-17）
+- スライドの編集画面を閉じた後でも、「編集前に戻す」で前の内容に戻せるようにしました。AI がページを直す前の内容も選べます。
+- スライドの編集を自動保存にしました。「完了」「キャンセル」の代わりに「閉じる」があり、編集画面の外側を押しても閉じます。
+- 本体フォルダの作業で Codex も付属スキルを自動選択できるようにしました。効果測定では前後比較に必要な評価があと少しの依頼を優先し、90日間の件数を30日ごとに確認できます。
+- Keep the My Packs tab and scroll position when changes require a reload. Desktop chat keeps queued messages and attachments across reloads of the same tab, then sends them when the reply finishes.
+- On the PC Notes screen, moved each page menu to the right edge of its row and reveal it on hover or keyboard focus. It stays visible on touch screens.
+- Claude Code のチャットでは長いコマンド出力を短い抜粋にして、会話に持ち込むトークンを減らす。長い成功結果は保存先から必要な箇所を読み直せる。
+- PCのチャットで、AIが進める作業のToDoを依頼文の下に表示し、今の工程と完了した項目を確認できるようにしました。
 - スライドの編集画面を開いたまま、前後のページへ移れるようにしました。変更は移るときに保存します。
 - スライドの「スライドショー」を .pptx から直接描くようにし、全画面や大きな画面でも文字と図形がぼやけないようにしました。
 - スライドの編集画面で、箇条書き・カード・表の行・グラフの項目を足したり消したりできるようにしました。

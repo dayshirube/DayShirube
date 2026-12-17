@@ -1,1 +1,0 @@
-- On the PC Notes screen, moved each page menu to the right edge of its row and reveal it on hover or keyboard focus. It stays visible on touch screens.
