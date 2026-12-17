@@ -11,7 +11,7 @@
 
 - 自分だけの画面・API・見た目は、**ワークスペースの `extensions/<id>/`** に置く。本体を更新しても消えない。
 - 本体とのつなぎ目は **`window.Bridge`（画面）と `api.py` の `handle(req, ctx)`（サーバー）だけ**。本体の内部の関数は版が上がると変わるので使わない。
-- 雛形は `python3 tools/tasks.py ext new <id> "名前"`、一覧と状態は `python3 tools/tasks.py ext`。画面ではサイドバー下の「Bridge x.y.z」を押すと、読み込めたか・エラーが出る。
+- 雛形は `python3 tools/tasks.py ext new <id> "名前"`、一覧と状態は `python3 tools/tasks.py ext`。画面では「設定 → 開発者」に、読み込めたか・エラーが出る。
 
 ```mermaid
 flowchart LR

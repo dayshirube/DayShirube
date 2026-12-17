@@ -176,7 +176,7 @@ document.addEventListener("click", async (e) => {
 // 画面共有で見えても困らないよう、ホームのフォルダは ~ にする
 function shortPath(p) { return String(p || "").replace(/^\/(Users|home)\/[^/]+/, "~").replace(/^[A-Za-z]:\\Users\\[^\\]+/, "~"); }
 
-// 開発者向け（場所・拡張・部品の版と脆弱性・更新）。版の画面では本体が Git の作業コピーのときだけ、設定の「開発者」ではいつも出す
+// 開発者向け（場所・拡張・部品の版と脆弱性・更新）。設定の「開発者」に出す
 function developerSections() {
   const b = D.bridge || {};
   const row = (x) => {
@@ -229,21 +229,10 @@ document.addEventListener("click", (e) => {
   if (button) openDeveloperHelp(button.dataset.devHelp);
 });
 
-// サイドバーの「DayShirube x.y.z」: 版・はじめに・ライセンス（作業コピーなら開発者向けも）
-function openAbout() {
-  const b = D.bridge || {};
-  openDrawer(`<div class="task-top"><span class="task-id">DAYSHIRUBE</span></div>
-    <h2 class="d-title">DayShirube ${esc(b.version || "")}</h2>
-    <div class="d-sec"><a class="btn sm" href="#/start" onclick="closeDrawer()">${I.target}${tr("はじめに（初回の設定）")}</a>
-      ${SERVED ? `<button class="btn sm" type="button" onclick="openLicenses()">${I.note}${tr("ライセンス")}</button>${appUpdateButton()}` : ""}</div>
-    ${b.git ? developerSections() : ""}`);
-}
-// 部品の結果が変わったら、開いている版の画面・設定の「開発者」を描き直す
+// Repaint the settings tabs that show the version, parts and update state
 function refreshDeveloperViews() {
-  if (drawer.classList.contains("open") && drawer.querySelector(".deps-sec")) openAbout();
-  if (route() === "settings" && typeof setTab === "function" && setTab() === "developer") render(false);
+  if (route() === "settings" && typeof setTab === "function" && ["developer", "about"].includes(setTab())) render(false);
 }
-document.addEventListener("click", (e) => { if (e.target.closest("[data-about]")) openAbout(); });
 
 // ---- 部品（画面のライブラリ・PyYAML・Codex）の版と既知の脆弱性。サーバーが1日1回調べる（tools/deps.py） ----
 let DEPS = null, DEPS_BUSY = false;
@@ -300,7 +289,7 @@ async function depsAction(kind) {
 }
 document.addEventListener("click", (e) => { const el = e.target instanceof Element && e.target.closest("[data-deps-check],[data-deps-update]"); if (el) depsAction(el.matches("[data-deps-check]") ? "check" : "update"); });
 
-// 「DayShirube 版」→ ライセンス: 本体の LICENSE と THIRD_PARTY_NOTICES.md。表の `app/vendor/…` は、そのライセンス文を開くリンクにする
+// 設定の「アプリ情報」→ ライセンス: 本体の LICENSE と THIRD_PARTY_NOTICES.md。表の `app/vendor/…` は、そのライセンス文を開くリンクにする
 async function openLicenses() {
   let j;
   try { j = await apiGet("/api/licenses"); } catch (e) { toast(tr("読み込めませんでした: {msg}", { msg: e.message }), "err"); return; }

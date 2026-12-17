@@ -158,7 +158,7 @@ DMG を作り直した場合も、原本から新しいコピーを作って確�
 3. `dayshirube/DayShirube` の公開 GitHub Releases に、版と同じ `v<版>` タグで安定版を公開し、試験済みの DMG を添付します。更新は最新の安定版リリースを参照します。
 4. 更新機能入りの旧版をインストールした試験用 Mac で、通知、チャット終了待ち、更新・再起動、同じワークスペースが開くことを通しで確認します。
 
-画面左下のバージョンを開くか「設定 → 開発者」に移ると「アプリの更新を確認」が出ます。Mac 配布版は起動中に6時間ごとにも確認します。更新を押すと、DMG とアプリが同じ開発チームの Developer ID で署名されていることを確認し、アプリを macOS の Gatekeeper に照会します。実行中のチャットなどが終わってから、本体とアプリを入れ替えて再起動します。
+「設定 → アプリ情報」か「設定 → 開発者」に「アプリの更新を確認」が出ます。Mac 配布版は起動中に6時間ごとにも確認します。更新を押すと、DMG とアプリが同じ開発チームの Developer ID で署名されていることを確認し、アプリを macOS の Gatekeeper に照会します。実行中のチャットなどが終わってから、本体とアプリを入れ替えて再起動します。
 
 公開前や仮署名版では、実際の配布アップデートを通しで確認できません。アプリの置き場所に書き込み権限がない場合は、配布 DMG から通常の方法でアプリを入れ直します。
 
@@ -167,7 +167,7 @@ DMG を作り直した場合も、原本から新しいコピーを作って確�
 - 同梱している他者の部品と、そのライセンスは [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にまとめています。配布 ZIP にもアプリにも入ります。
 - 画面のライブラリのライセンス文は `app/vendor/<名前>.LICENSE.txt` です。`VENDOR.json` に書いておくと、`tools/deps.py fetch` が本体と一緒に取り寄せます。部品を足す・上げるときは、ライセンス文と THIRD_PARTY_NOTICES.md の表も直します。
 - Mermaid・draw.io が実際に取り込んだ依存のライセンス文を `app/vendor/<名前>.DEPENDENCIES.LICENSE.txt` にまとめます。Mermaid は公式 npm 配布物のソースマップを使います。draw.io は公開タグのビルド設定と同梱ファイルを照合して `tools/deps.py` の収録版を更新します。版を上げたら `python3 tools/deps.py bundle-licenses mermaid drawio` で作り直します。
-- 画面では、左下の「DayShirube 版」→「ライセンス」で THIRD_PARTY_NOTICES.md を開けます。
+- 画面では、「設定 → アプリ情報 → ライセンス」で THIRD_PARTY_NOTICES.md を開けます。
 - Mac のアプリは、同梱の Python に組み込まれた部品のライセンス文（python-build-standalone の完全版の `python/licenses/`）と PyYAML のライセンス文を、`Contents/Resources/licenses/` に入れます（`mac_app.py` の `add_licenses`）。
 
 ## 本体とワークスペースの分け方（何が更新で入れ替わるか）
@@ -196,7 +196,7 @@ python3 tools/deps.py update --major     # 大きな版も上げる（画面が�
 python3 tools/deps.py update --now <名前> # 待ち期間をすべて飛ばす（手で確かめたうえで急ぐとき）
 ```
 
-- 画面: 左下の「DayShirube 版」に、脆弱性があれば「⚠ 脆弱性 n」、上げられる部品があれば「↑n」が付く。押すと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
+- 画面: Git の作業コピーでは、設定の左の欄の「開発者」に、脆弱性があれば「⚠ 脆弱性 n」、上げられる部品があれば「↑n」が付く（脆弱性はサイドバーの下にも出る）。開くと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
 - 調べ方: 版は npm の公式レジストリ（draw.io は npm に公式の版が無いので、GitHub の jgraph/drawio のリリース）、脆弱性は OSV（api.osv.dev。draw.io は載らないのでリリースの告知で確かめる）。送るのは部品の名前と版だけ。
 - 待ち期間: 出てから7日たっていない版は上げない（乗っ取られた版の多くは数日で見つかって取り下げられる）。ただし今の版に既知の脆弱性があるときは、それを直す最小の版（OSV の修正された版以上で一番小さい版）だけは待たずに上げる（`fix_version`）。それより新しい版は待つ。
 - PyYAML は版を固定し、自動では上げない。`tools/requirements-pyyaml.txt`（版と PyPI の全ファイルの SHA-256）を、初回起動（`first_run.py` が `pip --require-hashes` で入れる）と Mac アプリの作成（`mac_app.py`）が使う。上げるときは脆弱性の知らせを見てから、このファイルの版とハッシュを差し替える。Windows の同梱分（`windows_app.py` の `YAML_WHEEL`・`YAML_SHA256`）も同じ版にそろえる（`tests/test_pyyaml_pin.py` で確かめる）。

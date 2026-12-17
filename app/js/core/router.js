@@ -223,24 +223,24 @@ setInterval(() => {
 // ================= サイドバー・フィルタ =================
 // The mode chip under the sidebar is the same switch as the pen in the top bar
 document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("[data-mode-toggle]")) toggleEdit(); });
-// サイドバーの下のアイコン（設定 → アカウントの開発者プロフィール）。押すとアカウントを開く
-function footAvatar() {
+// The person using the app, under the sidebar: their icon and name (Settings > General > Profile). Opens the account settings.
+function footMe() {
   const p = D.developer_profile || {}, icon = typeof p.author_icon === "string" && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.author_icon) ? p.author_icon : "";
-  if (!icon && !p.author) return "";
-  const label = p.author || tr("アカウント");
-  return `<a class="foot-avatar" href="#/settings?tab=account" title="${esc(label)}" aria-label="${esc(label)}">${icon ? `<img alt="" src="${esc(icon)}">` : esc(Array.from(p.author)[0])}</a>`;
+  const own = ME.name || p.author, name = own || tr("アカウント");
+  return `<a class="foot-me" href="#/settings?tab=account" title="${esc(own ? `${own} · ${tr("アカウント")}` : name)}">
+    <span class="foot-avatar" aria-hidden="true">${icon ? `<img alt="" src="${esc(icon)}">` : own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
 }
-// 作業コピーのときだけ、版の横に拡張の数と部品の印（配った版の利用者には出さない）
-function devBadge() {
-  return `${EXT_LOADED.length ? tr(" · 拡張 {0}{1}", { 0: EXT_LOADED.filter((x) => x.loaded).length, 1: EXT_LOADED.some((x) => x.error) ? " ⚠" : "" }) : ""}${depsBadge()}`;
+// A known vulnerability stays visible here in a Git working copy; the rest of the version details live in Settings.
+function footAlert() {
+  return D.bridge?.git && DEPS?.counts?.vuln ? `<a class="foot-alert" href="#/settings?tab=developer">${depsBadge()}</a>` : "";
 }
 function renderChrome() {
   setUiLanguage(D.ui?.language);
   packWelcomeBadge();
   if ($("#legend")) $("#legend").innerHTML = PROJECTS.map((p) => `<div title="${esc(p.name)}"><span class="dot" style="--pc:${p.color}"></span>${esc(p.short || p.name)}</div>`).join("");
-  // サイドバーの下: 1行目＝モード（押すと編集のオン・オフ）と、データを作った時刻（今日なら時刻だけ）。2行目＝版（押すと詳しく）
+  // サイドバーの下: 1行目＝モード（押すと編集のオン・オフ）と、データを作った時刻（今日なら時刻だけ）。2行目＝使っている人（押すとアカウント）
   const gen = (D.generated_at || "").replace("T", " "), genShort = gen.startsWith(iso(TODAY)) ? gen.slice(11, 16) : gen.slice(5, 16).replace("-", "/");
-  $("#updated").innerHTML = `<div class="foot-row"><button type="button" class="mode ${EDIT ? "on" : ""}" data-mode-toggle title="${EDIT ? tr("編集モード: オン（押すとオフ）") : SERVED ? tr("編集モード: オフ。オンにすると、完了のチェック・ドラッグ・時間割・タスクの追加と編集ができます") : tr("ファイルを直接開いています。編集するには python3 tools/tasks.py serve")}"><i></i>${EDIT ? tr("編集中") : SERVED ? tr("編集オフ") : tr("表示専用")}</button><span class="foot-time" title="${tr("データ更新: {0}", { 0: esc(gen) })}">${esc(genShort)} ${tr("更新")}</span></div><div class="foot-row">${footAvatar()}<button class="about-btn" type="button" data-about title="${tr("版・はじめに・ライセンス")}">DayShirube ${esc(D.bridge?.version || "")}${D.bridge?.git ? devBadge() : ""}</button></div>`;
+  $("#updated").innerHTML = `<div class="foot-row"><button type="button" class="mode ${EDIT ? "on" : ""}" data-mode-toggle title="${EDIT ? tr("編集モード: オン（押すとオフ）") : SERVED ? tr("編集モード: オフ。オンにすると、完了のチェック・ドラッグ・時間割・タスクの追加と編集ができます") : tr("ファイルを直接開いています。編集するには python3 tools/tasks.py serve")}"><i></i>${EDIT ? tr("編集中") : SERVED ? tr("編集オフ") : tr("表示専用")}</button><span class="foot-time" title="${tr("データ更新: {0}", { 0: esc(gen) })}">${esc(genShort)} ${tr("更新")}</span></div><div class="foot-row">${footMe()}${footAlert()}</div>`;
   $("#filters").innerHTML = `<button class="chip ${state.proj.size ? "" : "on"}" data-proj="">${tr("すべて")}</button>` +
     PROJECTS.map((p) => `<button class="chip ${state.proj.has(p.id) ? "on" : ""}" style="--pc:${p.color}" data-proj="${esc(p.id)}"><span class="dot"></span>${esc(p.short || p.name)}</button>`).join("");
 }

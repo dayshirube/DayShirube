@@ -28,7 +28,7 @@ async function chatOpenWeb(url, label, from, wid) { return webGo(url, { label, f
 
 async function webGo(url, { label = "", from = null, wid = "", push = true, mode = null } = {}) {
   const current = chatPanelOpening();
-  if (!await docEditLeaveOk() || !current() || !chatVisible()) return;
+  if (!await docEditLeaveOk() || !current()) return;   // outside the chat screen it opens in the center (settings-about.js)
   wid = wid || "w" + ++webSeq;
   const W = WEBS.get(wid) || { hist: [], i: -1 };
   WEBS.set(wid, W);

@@ -22,7 +22,7 @@ function viewSettings() {   // 画面の題は上の帯に出るので、見出�
   if (!SERVED && tab !== "about") return `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (tab === "usage") loadAccount(!ACCT.error && Date.now() - ACCT.seen > 60000);
   if (!["account", "remote", "developer", "support", "look", "about"].includes(tab)) loadSettings(tab === "usage" && Date.now() - SETTINGS.checkedAt > 60000);
-  const nav = `<nav class="set-nav" role="tablist" aria-label="${tr("設定")}">${SET_TABS.map(([k, name, icon]) => `<a href="#/settings?tab=${k}" data-set-tab="${k}" role="tab"${k === tab ? ' class="on" aria-selected="true"' : ""}>${I[icon] || ""}<span>${esc(tr(name))}</span></a>`).join("")}</nav>`;
+  const nav = `<nav class="set-nav" role="tablist" aria-label="${tr("設定")}">${SET_TABS.map(([k, name, icon]) => `<a href="#/settings?tab=${k}" data-set-tab="${k}" role="tab"${k === tab ? ' class="on" aria-selected="true"' : ""}>${I[icon] || ""}<span>${esc(tr(name))}</span>${k === "developer" && D.bridge?.git ? depsBadge() : ""}</a>`).join("")}</nav>`;
   return `<div class="set-layout">${nav}<div class="set-main" data-set-main="${tab}">${settingsBody(tab)}</div></div>`;
 }
 

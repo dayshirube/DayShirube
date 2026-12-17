@@ -1,4 +1,4 @@
-// 「DayShirube 版」→ ライセンス（app/js/core/extensions.js の openLicenses・/api/licenses）。
+// 設定の「アプリ情報」→ ライセンス（app/js/core/extensions.js の openLicenses・/api/licenses）。
 //   node tests/licenses.browser.cjs <playwright-core> [chromium|-] [URL] [スクリーンショットの保存先]
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
@@ -9,9 +9,7 @@ const launchChromium = require('./browser-launch.cjs');
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${base}/#/today`);
-  await page.waitForFunction(() => typeof openAbout === 'function' && typeof D !== 'undefined' && D);
-  await page.evaluate(() => openAbout());
+  await page.goto(`${base}/#/settings?tab=about`);
   await page.getByRole('button', { name: /ライセンス|Licenses/ }).click();
   await page.waitForSelector('.licenses-body table');
   const links = await page.$$eval('.licenses-body a[href^="/vendor/"]', (xs) => xs.map((a) => a.getAttribute('href')));
