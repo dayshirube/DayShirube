@@ -184,7 +184,9 @@ def subscribe_app(ws: Path, device: str, body: dict) -> bool:
 
 
 def subscribed(ws: Path, device: str) -> bool:
-    return any(s.get("device") == device for s in _load(_dir(ws) / "push_subs.json", []))
+    import apppush
+    return any(s.get("device") == device and (s.get("kind") != "apns" or apppush.agreed(s))
+               for s in _load(_dir(ws) / "push_subs.json", []))
 
 
 def drop_devices(ws: Path, keep_devices: set[str]) -> None:
@@ -248,7 +250,7 @@ def _deliver(ws: Path, msg: dict, send=_http_send, devices: set[str] | None = No
     import apppush
     d = _key(ws)
     subs = [s for s in _load(_dir(ws) / "push_subs.json", []) if devices is None or s.get("device") in devices]
-    apps = [s for s in subs if s.get("kind") == "apns"]
+    apps = [s for s in subs if s.get("kind") == "apns" and apppush.agreed(s)]
     sent, gone = apppush.send(ws, apps, msg, app_send) if apps else (0, set())
     for s in subs:
         if s.get("kind") == "apns":

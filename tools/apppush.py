@@ -18,11 +18,18 @@ import chacha20poly1305
 
 TOKEN_RE = re.compile(r"[0-9a-f]{64,200}")
 ENVS = ("production", "sandbox")
+# Version of the explanation shown before notifications are turned on (mPushConsent in
+# app/js/mobile/settings.js): Apple Inc. (US) receives the device token and the ciphertext.
+# Raise both when the recipient or the data changes; older registrations then stop until the user agrees again.
+CONSENT_VERSION = "1"
 BATCH = 10   # the Cloud relay takes up to 10 messages per request
 
 
 def parse_subscription(body: dict) -> dict | None:
-    """The app's registration: {"apns": token, "env": "production"|"sandbox", "key": base64 of 32 bytes}."""
+    """The app's registration: {"apns": token, "env": "production"|"sandbox", "key": base64 of 32 bytes,
+    "consent": CONSENT_VERSION}. Without the current consent nothing is registered."""
+    if body.get("consent") != CONSENT_VERSION:
+        return None
     token, env, key = body.get("apns"), body.get("env", "production"), body.get("key")
     if not (isinstance(token, str) and TOKEN_RE.fullmatch(token.lower())) or env not in ENVS or not isinstance(key, str):
         return None
@@ -33,7 +40,13 @@ def parse_subscription(body: dict) -> dict | None:
         return None
     if len(raw) != 32:
         return None
-    return {"kind": "apns", "token": token.lower(), "env": env, "key": base64.b64encode(raw).decode()}
+    return {"kind": "apns", "token": token.lower(), "env": env, "key": base64.b64encode(raw).decode(),
+            "consent": CONSENT_VERSION}
+
+
+def agreed(sub: dict) -> bool:
+    """Whether this app registration carries the current consent to send through Apple."""
+    return sub.get("consent") == CONSENT_VERSION
 
 
 def ciphertext(sub: dict, msg: dict) -> str:

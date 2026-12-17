@@ -135,6 +135,22 @@ async function mPushCheck() {
   return mPush.state;
 }
 
+// The app's notifications pass through Apple Inc. (US). Japanese law asks for consent with the country, its system and
+// the recipient's safeguards shown first. Keep the version in step with CONSENT_VERSION in tools/apppush.py.
+const M_PUSH_CONSENT = "1";
+function mPushConsent() {
+  const link = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${esc(tr(label))}</a>`;
+  openSheet(`<div class="m-sheet-head"><b>${esc(tr("通知で Apple に渡す情報"))}</b><button class="m-icon" data-sheet-close aria-label="${esc(tr("閉じる"))}">${IC.x}</button></div>
+    <div class="m-sheet-body m-push-consent">
+      <p>${esc(tr("通知を届けるため、次の情報を DayShirube Cloud を経由して、米国の Apple Inc. に渡します。"))}</p>
+      <ul><li>${esc(tr("この端末に通知を届けるための識別子"))}</li><li>${esc(tr("暗号化した通知の文面と、同じ通知をまとめるための印"))}</li></ul>
+      <p><b>${esc(tr("米国の個人情報の制度"))}</b><br>${esc(tr("連邦には分野ごとの法令があり、州ごとの制度もあります。"))} ${link("https://www.ppc.go.jp/files/pdf/USA_report.pdf", "個人情報保護委員会の調査")}</p>
+      <p><b>${esc(tr("Apple の保護の措置"))}</b><br>${esc(tr("国際的な越境プライバシールール（Global CBPR）に沿ってデータを扱うと公表しています。"))} ${link("https://www.apple.com/legal/privacy/", "Apple のプライバシーポリシー")}</p>
+      <p>${esc(tr("同意しなくても、通知以外の機能は使えます。あとから「通知を止める」でやめられます。"))}</p>
+      <button type="button" class="m-btn" data-push-agree>${esc(tr("同意して通知をオンにする"))}</button>
+    </div>`, tr("通知で Apple に渡す情報"));
+}
+
 async function mPushOn() {
   mPush.busy = true; render();
   try {
@@ -143,7 +159,7 @@ async function mPushOn() {
       let r;
       try { r = await app.register(); }
       catch (e) { if (e?.code === "denied" || e?.message === "denied") { mPush.state = "denied"; return; } throw e; }
-      await api("api/push/subscribe", { apns: r.token, env: r.env, key: r.key });
+      await api("api/push/subscribe", { apns: r.token, env: r.env, key: r.key, consent: M_PUSH_CONSENT });
       mPush.state = "on";
       toast(tr("このスマホに通知を届けます"));
       return;
@@ -205,7 +221,8 @@ function mPushSection() {
 }
 
 document.addEventListener("click", async (event) => {
-  if (event.target.closest("[data-push-on]")) mPushOn();
+  if (event.target.closest("[data-push-on]")) mAppPush() ? mPushConsent() : mPushOn();
+  else if (event.target.closest("[data-push-agree]")) { closeSheet(); mPushOn(); }
   else if (event.target.closest("[data-push-off]")) mPushOff();
   else if (event.target.closest("[data-push-test]")) {
     try { const { sent } = await api("api/push/test", {}); toast(sent ? tr("送りました。数秒で届きます") : tr("送れませんでした。「通知を止める」から入れ直してください"), { err: !sent }); }

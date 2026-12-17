@@ -17,7 +17,7 @@ import webpush
 
 TOKEN = "ab" * 32
 KEY = secrets.token_bytes(32)
-REG = {"apns": TOKEN, "env": "sandbox", "key": base64.urlsafe_b64encode(KEY).decode().rstrip("=")}
+REG = {"apns": TOKEN, "env": "sandbox", "key": base64.urlsafe_b64encode(KEY).decode().rstrip("="), "consent": "1"}
 CONF = {"url": "https://cloud.example", "token": "pc-key"}
 
 
@@ -51,7 +51,8 @@ class AppPushTest(unittest.TestCase):
     def test_registration_is_validated(self):
         self.assertTrue(webpush.subscribe_app(self.ws, "d1", REG))
         self.assertTrue(webpush.subscribed(self.ws, "d1"))
-        for bad in [{**REG, "apns": "xyz"}, {**REG, "env": "test"}, {**REG, "key": "c2hvcnQ"}, {**REG, "key": 5}]:
+        for bad in [{**REG, "apns": "xyz"}, {**REG, "env": "test"}, {**REG, "key": "c2hvcnQ"}, {**REG, "key": 5},
+                    {**REG, "consent": "0"}, {k: v for k, v in REG.items() if k != "consent"}]:
             self.assertFalse(webpush.subscribe_app(self.ws, "d2", bad), bad)
 
     def test_phone_ai_alert_is_encrypted_for_requesting_device_only(self):
@@ -72,6 +73,17 @@ class AppPushTest(unittest.TestCase):
             self.assertIn(expected, plain["title"])
             route = "approval" if expected == "承認" else "result"
             self.assertEqual(plain["url"], conf["url"] + "/m.html#pc-" + route + "=" + notice)
+
+    def test_registration_made_before_the_consent_stays_silent(self):
+        webpush.subscribe_app(self.ws, "d1", REG)
+        f = webpush._dir(self.ws) / "push_subs.json"
+        subs = json.loads(f.read_text())
+        del subs[0]["consent"]
+        f.write_text(json.dumps(subs))
+        self.assertFalse(webpush.subscribed(self.ws, "d1"))
+        with patch.object(apppush, "_cloud", return_value=CONF):
+            self.assertEqual(webpush._deliver(self.ws, {"tag": "t", "title": "a", "body": "b", "url": "m.html"}, app_send=self.post), 0)
+        self.assertEqual(self.posts, [])
 
     def test_sends_only_ciphertext_through_cloud(self):
         webpush.subscribe_app(self.ws, "d1", REG)

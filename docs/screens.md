@@ -1414,7 +1414,7 @@ AI エージェントを管理します。右上に表示されている AI は�
 - タスクの期限は月日と曜日で表示します。曜日は表示言語に合わせます。
 - PC では `localhost:8765/m.html`。外のスマホからは、入口（`tools/remote.py`）を通して開きます（`docs/commands.md` の「スマホから開く」）。設定で「PC の画面も許可」した端末なら、外の PC から PC の画面も開けます。
 
-- **アプリの通知**（iOS アプリだけ）: アプリの中では Web Push が使えないため、「設定 → 通知」はアプリの部品 `AppPush` で APNs に登録し、端末のトークンとアプリが作った鍵を `/api/push/subscribe`（`apns`・`env`・`key`）で PC に渡します。PC は文面をその鍵で暗号化し、DayShirube Cloud 経由で送ります（`tools/apppush.py`）。PC が Cloud につないでいないと「オン」にできず、その案内を出します（`/api/push/key` の `cloud`）。
+- **アプリの通知**（iOS アプリだけ）: アプリの中では Web Push が使えないため、「設定 → 通知」はアプリの部品 `AppPush` で APNs に登録し、端末のトークンとアプリが作った鍵を `/api/push/subscribe`（`apns`・`env`・`key`・`consent`）で PC に渡します。登録の前に、米国の Apple に渡す情報の説明を出して同意をもらいます（`mPushConsent`）。説明の版（`tools/apppush.py` の `CONSENT_VERSION`）が合わない登録は「オフ」と表示し、通知を送りません。PC は文面をその鍵で暗号化し、DayShirube Cloud 経由で送ります（`tools/apppush.py`）。PC が Cloud につないでいないと「オン」にできず、その案内を出します（`/api/push/key` の `cloud`）。
 - **アプリの共有メニュー**（iOS アプリだけ）: Safari などの共有メニューで「DayShirube」を選ぶと、ページの URL・選んだ文・ひとことが、アプリの中の受け箱に入ります。次にアプリでこの画面を開いたとき（画面に戻ったときも）、1件ずつ新しいメモとして `/api/memo` で保存し、保存できたものだけ受け箱から消します（`app/js/mobile/share-inbox.js`。受け箱はアプリの部品 `ShareInbox`。共有の拡張は入口のログインを使えないため）。
 
 ### スマホ単体版から PC の AI に依頼

@@ -197,7 +197,8 @@ class RemotePushTest(unittest.TestCase):
     def test_mobile_app_registers_its_token_and_key(self):
         key = base64.b64encode(bytes(32)).decode()
         self.assertEqual(self.req("/api/push/subscribe", {"apns": "zz", "key": key})[0], 400)
-        self.assertEqual(self.req("/api/push/subscribe", {"apns": "ab" * 32, "env": "sandbox", "key": key})[0], 200)
+        self.assertEqual(self.req("/api/push/subscribe", {"apns": "ab" * 32, "env": "sandbox", "key": key})[0], 400)   # no consent
+        self.assertEqual(self.req("/api/push/subscribe", {"apns": "ab" * 32, "env": "sandbox", "key": key, "consent": "1"})[0], 200)
         status, body = self.req("/api/push/key")
         self.assertEqual((status, json.loads(body)["on"], json.loads(body)["cloud"]), (200, True, False))
 

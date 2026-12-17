@@ -467,6 +467,11 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-ts-log time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .m-ts-log span { overflow-wrap: anywhere; }
 .m-ts-chat { width: 100%; margin-top: 18px; }
+.m-push-consent { font-size: calc(14px * var(--fs, 1)); line-height: 1.65; color: var(--ink-2); }
+.m-push-consent b { color: var(--ink); }
+.m-push-consent a { color: var(--accent); }
+.m-push-consent ul { margin: 0; padding-left: 1.3em; }
+.m-push-consent .m-btn { width: 100%; margin-top: 4px; }
 .m-sheet-note { margin: 10px 0 0; text-align: center; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 .m-md { margin-top: 12px; font-size: calc(15px * var(--fs, 1)); line-height: 1.7; overflow-wrap: anywhere; }
 .m-md > :first-child { margin-top: 0; }

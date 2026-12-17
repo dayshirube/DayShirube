@@ -42,8 +42,12 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     assert.equal(await a.page.locator('a[href="https://cloud.example/billing"]').count(), 0);
     await a.page.getByText(/承認待ちや完了/).waitFor();
     await a.page.locator('[data-push-on]').click();
+    await a.page.getByText(/米国の Apple Inc\. に渡します/).waitFor();
+    assert.deepEqual(a.posted, [], 'nothing is registered before the user agrees');
+    if (process.env.SHOT) { await a.page.waitForTimeout(500); await a.page.screenshot({ path: process.env.SHOT }); }
+    await a.page.locator('[data-push-agree]').click();
     await a.page.getByText('このスマホに通知を届けます').waitFor();
-    assert.deepEqual(a.posted, [{ apns: 'ab'.repeat(32), env: 'production', key: 'a2V5' }]);
+    assert.deepEqual(a.posted, [{ apns: 'ab'.repeat(32), env: 'production', key: 'a2V5', consent: '1' }]);
     await a.page.locator('[data-push-test]').waitFor();
     assert.deepEqual(a.errors, []);
   } finally { await a.browser.close(); }
