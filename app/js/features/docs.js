@@ -521,7 +521,15 @@ function zoomPinch(body, target, getZ, setZ, min, max) {
   }, { passive: false });
   body.addEventListener("touchend", (e) => { if (e.touches.length < 2) t0 = null; });
 }
-// 図をクリックで拡大（ズーム +/−、スクロール、Esc で閉じる）
+// A click outside the zoomed picture closes it, including the empty ends of the toolbar.
+// Gaps between the toolbar buttons do not count, so a near miss keeps the picture open.
+function zoomClickedOutside(e, ov) {
+  const bar = ov.querySelector(".zoom-bar");
+  if (e.target !== bar) return e.target === ov || e.target === ov.querySelector(".zoom-body");
+  const boxes = [...bar.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+  return e.clientX < Math.min(...boxes.map((r) => r.left)) - 8 || e.clientX > Math.max(...boxes.map((r) => r.right)) + 8;
+}
+// Click a diagram to zoom (+/−, scroll, Esc or outside click to close)
 function zoomDiagram(svg) {
   const vb = (svg.getAttribute("viewBox") || "").split(/\s+/).map(Number); const w0 = vb[2] || svg.getBoundingClientRect().width || 600;
   let z = Math.min(2.5, Math.max(0.5, (innerWidth * 0.9) / w0));
@@ -531,7 +539,7 @@ function zoomDiagram(svg) {
   const body = ov.querySelector(".zoom-body"), pct = ov.querySelector(".zoom-pct");
   const c = svg.cloneNode(true); c.removeAttribute("height"); c.style.maxWidth = "none"; body.appendChild(c);
   const apply = () => { c.style.width = `${Math.round(w0 * z)}px`; pct.textContent = `${Math.round(z * 100)}%`; }; apply();
-  ov.addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (b) { const v = b.dataset.z; if (v === "x") ov.remove(); else if (v === "0") { z = Math.min(2.5, Math.max(0.2, (body.clientWidth - 40) / w0)); apply(); } else { z = Math.min(6, Math.max(0.2, z * (v === "1" ? 1.25 : 0.8))); apply(); } } else if (e.target === ov || e.target === body) ov.remove(); });
+  ov.addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (b) { const v = b.dataset.z; if (v === "x") ov.remove(); else if (v === "0") { z = Math.min(2.5, Math.max(0.2, (body.clientWidth - 40) / w0)); apply(); } else { z = Math.min(6, Math.max(0.2, z * (v === "1" ? 1.25 : 0.8))); apply(); } } else if (zoomClickedOutside(e, ov)) ov.remove(); });
   zoomPinch(body, c, () => z, (v) => { z = v; apply(); }, 0.2, 6);
   document.body.appendChild(ov);
 }
@@ -1070,7 +1078,7 @@ function zoomImage(im, attachmentActions) {
   const fit = () => { z = fitZ(); apply(); };
   ov.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-z]");
-    if (!b) { if (e.target === ov || e.target === body) close(); return; }
+    if (!b) { if (zoomClickedOutside(e, ov)) close(); return; }
     const v = b.dataset.z;
     if (v === "x") close();
     else if (v === "0") fit();

@@ -70,6 +70,24 @@ async function check(origin, mobile) {
       await zoom.getByRole('button', { name: '閉じる' }).click();
       await zoom.waitFor({ state: 'detached' });
     }
+    if (!mobile) {
+      const open = async () => { await log.getByAltText('貼った画像').click(); await zoom.locator('img').waitFor(); };
+      // Anywhere outside the picture closes it, including the empty end of the toolbar.
+      for (const part of ['.zoom-bar', '.zoom-body']) {
+        await open();
+        const box = await zoom.locator(part).boundingBox();
+        await page.mouse.click(box.x + 12, box.y + box.height / 2);
+        await zoom.waitFor({ state: 'detached' });
+      }
+      // The picture itself and the gaps between buttons keep it open.
+      await open();
+      await zoom.locator('img').click();
+      const minus = await zoom.locator('[data-z="-1"]').boundingBox();
+      await page.mouse.click(minus.x + minus.width + 4, minus.y + minus.height / 2);
+      assert.equal(await zoom.count(), 1);
+      await page.keyboard.press('Escape');
+      await zoom.waitFor({ state: 'detached' });
+    }
     await log.getByRole('link', { name: '画像ファイル' }).press('Enter');
     await zoom.locator('img').waitFor();
     await zoom.getByRole('button', { name: '閉じる' }).click();
