@@ -1570,12 +1570,6 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-reg-offer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .chat-reg-offer small { color: var(--ink-2); }
 .chat-where .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.chat-where .chat-rename { flex: none; }
-/* The rename pencil appears only on hover/focus where hover exists; touch screens keep it visible. */
-@media (hover: hover) {
-  .chat-where .chat-rename { opacity: 0; transition: opacity .12s; }
-  .chat-where-title:hover .chat-rename, .chat-where .chat-rename:focus-visible { opacity: 1; }
-}
 .chat-where-title b[data-chat-rename-dbl] { cursor: text; }
 .chat-where .chat-work-id { all: unset; flex: none; cursor: pointer; padding: 1px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-family: ui-monospace, monospace; font-size: calc(11.5px * var(--fs, 1)); }
 .chat-where .chat-work-id:hover { text-decoration: underline; }

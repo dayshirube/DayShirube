@@ -22,6 +22,10 @@ const launchChromium = require("./browser-launch.cjs");
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON();
         sent.push(body);
+        if (body.action === "rename") {
+          sessions.find(session => session.id === body.session).title = body.title;
+          return route.fulfill({ json: { sessions } });
+        }
         return route.fulfill({ json: { job: body.session } });
       }
       if (query.has("session")) return route.fulfill({ json: { history: [] } });
@@ -51,15 +55,19 @@ const launchChromium = require("./browser-launch.cjs");
     const unwork = await work.locator("[data-chat-unwork]").boundingBox();
     assert.ok(button.width === unwork.width && button.height === unwork.height,
       `finish and unlink buttons share a size: ${button.width}x${button.height}px`);
-    const pencil = work.locator(".chat-rename");
-    assert.equal(await pencil.evaluate(el => getComputedStyle(el).opacity), "0");
-    await work.locator(".chat-where-title b").hover();
-    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll(".chat-main")[1].querySelector(".chat-rename")).opacity === "1");
-    await work.locator(".chat-where-title b").dblclick();
-    await page.locator(".modal, dialog, [role=dialog]").getByText("会話名を変更").first().waitFor();
-    await page.keyboard.press("Escape");
+    const title = work.locator(".chat-where-title b");
+    await title.click();
+    const rename = page.locator(".modal, dialog, [role=dialog]").filter({ hasText: "会話名を変更" });
+    assert.equal(await rename.isVisible(), false);
+    assert.equal(await work.locator(".chat-where-title [data-chat-rename]").count(), 0);
+    await title.dblclick();
+    await rename.getByRole("textbox").fill("更新した会話名");
+    await rename.getByRole("button", { name: "保存", exact: true }).click();
+    await work.locator(".chat-where-title").getByText("更新した会話名", { exact: true }).waitFor();
+    assert.deepEqual(sent.at(-1), { action: "rename", session: "task-idle", title: "更新した会話名" });
     await work.locator(".chat-sess-menu .chat-pick-btn, .chat-sess-menu button").first().click();
-    await work.locator(".chat-sess-menu [data-chat-rename]").waitFor();
+    await work.locator(".chat-sess-menu [data-chat-rename]").click();
+    await rename.getByRole("textbox").waitFor();
     await page.keyboard.press("Escape");
     assert.equal(await idleFinish.textContent(), "");
     assert.equal(await idleFinish.getAttribute("aria-label"), "作業を終える");

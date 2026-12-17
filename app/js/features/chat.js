@@ -1367,7 +1367,7 @@ function chatPaneHtml(i, compact = false) {
             // A task-linked chat shows the task ID once, so drop the auto-generated "作業: ID " prefix from the title.
             const prefix = workTask ? `作業: ${CH.task} ` : "", raw = String(ss.title || "");
             const shown = prefix && raw.startsWith(prefix) && raw.length > prefix.length ? raw.slice(prefix.length) : raw;
-            return `<div class="chat-where-title">${titleSpinner || `<span class="dot" style="background:${g.color}"></span>`}${workTask ? `<button class="task-id chat-work-id" data-task="${esc(CH.task)}" data-tip="${tr("タスクを開く")}">${esc(CH.task)}</button>` : ""}<b title="${esc(ss.title)}" data-chat-rename-dbl="${esc(ss.id)}">${esc(shown)}</b><button type="button" class="icon-btn sm chat-rename" data-chat-rename="${esc(ss.id)}" data-tip="${tr("会話名を変更")}" aria-label="${tr("会話名を変更")}">${I.edit}</button></div>
+            return `<div class="chat-where-title">${titleSpinner || `<span class="dot" style="background:${g.color}"></span>`}${workTask ? `<button class="task-id chat-work-id" data-task="${esc(CH.task)}" data-tip="${tr("タスクを開く")}">${esc(CH.task)}</button>` : ""}<b title="${esc(ss.title)}" data-chat-rename-dbl="${esc(ss.id)}">${esc(shown)}</b></div>
               <small class="chat-where-cwd" data-tip="${tr("この会話が動くフォルダ|{0}", { 0: esc(ss.cwd) })}">${I.folder}<span>${esc(String(ss.cwd || "").split(/[\\/]/).filter(Boolean).pop() || g.sub)}</span></small>
               ${chatRequestOrigin(ss.bot_request)}${chatRegOffer(ss)}${ss.running ? `<span class="badge st-waiting">${I.alert}${tr("デスクトップで開いている（ここでは読むだけ）")}</span>` : ""}`;
           }

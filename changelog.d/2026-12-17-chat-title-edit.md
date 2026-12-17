@@ -1,0 +1,1 @@
+- Removed the pencil beside the PC chat title. Double-click the title or use Rename conversation in the menu.
