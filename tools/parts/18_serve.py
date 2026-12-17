@@ -513,8 +513,17 @@ def serve(port: int = 8765) -> None:
                             self._json(200, snapshot)
                         return True
                     elif q.get("job"):
-                        self._json(200, chat_poll(q["job"][0], int((q.get("since") or ["0"])[0]),
-                                                  local_controls=self._term_ok()))
+                        try:
+                            since = int((q.get("since") or ["0"])[0])
+                        except ValueError:
+                            self._json(400, {"error": "since must be an integer"})
+                            return True
+                        try:
+                            status = chat_poll(q["job"][0], since, local_controls=self._term_ok())
+                        except ValueError as ex:
+                            self._json(404, {"error": str(ex)})
+                        else:
+                            self._json(200, status)
                     elif q.get("bot_requests"):
                         self._json(200, chat_bot_request_status(q["bot_requests"]))
                     elif q.get("handoff"):

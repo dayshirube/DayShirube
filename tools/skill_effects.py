@@ -12,6 +12,7 @@ import uuid
 import ai_history
 import skill_grow
 import skill_observations
+import skill_trends
 
 WEEK = 7 * 86400
 RATINGS = ("helpful", "rework", "used", "unused")
@@ -250,7 +251,9 @@ def _compare_window(items, change, changes, now, since, gaps, span):
     valid = [r for r in window if left <= r["at"] < right
              and not r["mixed"] and not r.get("changed") and r["version"]
              and r["version"] == change["before" if r["at"] < at else "after"]]
-    before, after = [counts([r for r in valid if (r["at"] < at) == side]) for side in (True, False)]
+    sides = [[r for r in valid if (r["at"] < at) == side] for side in (True, False)]
+    before, after = map(counts, sides)
+    needs = [max(0, 10 - c["rated"], (c["eligible"] + 1) // 2 - c["rated"]) for c in (before, after)]
     result = dict(id=change["id"], at=at, days=span // 86400, before=before, after=after,
                   excluded=len(window)-len(valid))
     if begin < max(now - ai_history.RETENTION, since) or any(a < end and b > begin for a,b in gaps):
@@ -263,8 +266,14 @@ def _compare_window(items, change, changes, now, since, gaps, span):
         state = "version"
     elif now < end:
         state = "pending"
-    elif any(c["rated"] < 10 or 2*c["rated"] < c["eligible"] for c in (before, after)):
+    elif any(needs):
         state = "few"
+        # Only actionable, unanswered entries can close the gap. Never promote holds.
+        pending = [[(r["rid"], r["key"]) for r in side
+                    if not r.get("rating") and r.get("outcome") == "complete"] for side in sides]
+        if all(len(entries) >= n for entries, n in zip(pending, needs)):
+            result["needed"] = sum(needs)
+            result["_priority"] = [pair for entries, n in zip(pending, needs) if n for pair in entries]
     else:
         state = "ok"
         result["delta"] = round(100 * (after["rework"]/after["rated"] - before["rework"]/before["rated"]), 1)
@@ -289,14 +298,17 @@ def _detected_counts(items, change, history):
 def report(root, agent="", area="", folders=()):
     import skill_versions
     now = time.time()
+    areas, agents = {}, set()
     with ai_history._db(root) as db:
+        db.execute("BEGIN")
         enabled = _db_enabled(db)
         since = db.execute("SELECT at FROM effect_settings WHERE key='since'").fetchone()
         gaps = db.execute("SELECT start,ending FROM effect_gaps").fetchall()
         if not enabled:
             gaps.append((db.execute("SELECT at FROM effect_settings WHERE key='disabled'").fetchone()[0], now))
         records = db.execute("SELECT id, at, body FROM effect_requests WHERE at>? ORDER BY at DESC",
-                             (now - ai_history.RETENTION,)).fetchall()
+                             (now - (skill_trends.DAYS + 1) * 86400,)).fetchall()
+        trends = skill_trends.report(db, records, now, agent, area, agents, areas)
     versions = defaultdict(list)
     for v in skill_versions.measurements(root, folders):
         v["origin"] = _hash(_hash(v["scope"]) + "/" + v["skill"])
@@ -306,8 +318,10 @@ def report(root, agent="", area="", folders=()):
         versions[v["key"]].append(v)
     totals = Counter()
     groups = defaultdict(list)
-    areas, agents = {}, set()
+    priority = {}
     for rid, at, body in records:
+        if at <= now - ai_history.RETENTION:
+            continue
         data = json.loads(body)
         a, place = data["agent"], data["area"]
         agents.add(a)
@@ -319,7 +333,7 @@ def report(root, agent="", area="", folders=()):
         if data["state"] == "selected" and not delivered:
             totals["failedDelivery"] += 1
         for key, item in data["items"].items():
-            groups[key].append(dict(item, at=at, rid=rid, agent=a, area=place, delivered=delivered,
+            groups[key].append(dict(item, key=key, at=at, rid=rid, agent=a, area=place, delivered=delivered,
                                     outcome=data.get("outcome"),
                                     mixed=len({s[1] for s in data["segments"]}) > 1))
     # A copy can have only pre-change data. Keep those counts on the origin until first use.
@@ -356,6 +370,8 @@ def report(root, agent="", area="", folders=()):
                     result = dict(id=c["id"], at=c["at"], state="unlinked")
                 else:
                     result = compare(part, c, history, now, since[0] if since else 0, gaps)
+                for pair in result.pop("_priority", ()):
+                    priority[pair] = min(priority.get(pair, result["needed"]), result["needed"])
                 if result["state"] == "unlinked" or result["before"]["total"] or result["after"]["total"] or result["excluded"]:
                     comparisons.append(dict(result, agent=a, area=p, source=s, copied=copied, direct=c.get("direct")))
         total = counts(items)
@@ -364,6 +380,12 @@ def report(root, agent="", area="", folders=()):
                          sources=dict(Counter(i["source"] for i in items)),
                          recent=[{k:i.get(k) for k in ("rid","agent","area","at","source","rating","reason","ref",
                                                        "outcome","revision","version","changed")} for i in items]))
+    for row in rows:
+        for r in row["recent"]:
+            needed = priority.get((r["rid"], row["key"]))
+            if needed:
+                r["needed"] = needed
     rows.sort(key=lambda r: (-r["total"]["total"], -r["selected"]))
     labels = {_hash(str(Path(f).resolve())): Path(f).name for f in folders}
-    return dict(enabled=enabled, labels={k:labels[k] for k in areas if k in labels}, agents=sorted(agents), areas=areas, totals=dict(totals), rows=rows)
+    return dict(enabled=enabled, labels={k:labels[k] for k in areas if k in labels}, agents=sorted(agents), areas=areas, totals=dict(totals), rows=rows,
+                trends=trends, since=since[0] if since else None)

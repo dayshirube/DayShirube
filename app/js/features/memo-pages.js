@@ -17,7 +17,7 @@ function memoPageMenu(m) {
   const id = esc(m.id);
   const menuId = "memo-page-menu-" + id;
   const label = esc(tr("{0}のページ操作", { 0: m.title }));
-  return `<button type="button" class="icon-btn memo-page-more" popovertarget="${menuId}" aria-label="${label}" title="${label}">${I.ellipsis}</button>
+  return `<button type="button" class="memo-page-more" popovertarget="${menuId}" aria-label="${label}" title="${label}">${I.ellipsis}</button>
     <div class="memo-page-menu" id="${menuId}" popover aria-label="${label}">
       <button type="button" class="chat-pick-opt" data-memo-child="${id}" autofocus>${I.plus}<b>${tr("子ページを作る")}</b></button>
     </div>`;
@@ -29,7 +29,7 @@ function memoTreeHtml(list) {
   const open = new Set(MEMO.cur?.id ? [...memoAncestors(MEMO.cur.id).map((m) => m.id)] : []);   // 開いているページの親は開く
   const node = (m, d) => {
     const kids = memoKids(m.id).filter((k) => ids.has(k.id)); const shut = fold.has(m.id) && !open.has(m.id);
-    return `<div class="memo-node" style="--d:${d}" draggable="true" data-memo-drag="${esc(m.id)}">${kids.length ? `<button type="button" class="memo-fold ${shut ? "" : "open"}" data-memo-fold="${esc(m.id)}" aria-expanded="${!shut}" aria-label="${shut ? tr("子ページを出す") : tr("子ページをたたむ")}">${I.right}</button>` : `<span class="memo-fold"></span>`}${memoPageMenu(m)}${memoItem(m)}</div>`
+    return `<div class="memo-node" style="--d:${d}" draggable="true" data-memo-drag="${esc(m.id)}">${kids.length ? `<button type="button" class="memo-fold ${shut ? "" : "open"}" data-memo-fold="${esc(m.id)}" aria-expanded="${!shut}" aria-label="${shut ? tr("子ページを出す") : tr("子ページをたたむ")}">${I.right}</button>` : `<span class="memo-fold"></span>`}${memoItem(m)}${memoPageMenu(m)}</div>`
       + (shut ? "" : kids.map((k) => node(k, d + 1)).join(""));
   };
   const roots = list.filter((m) => !m.parent || !ids.has(m.parent));
@@ -106,7 +106,7 @@ document.addEventListener("click", async (e) => {
   if (button) {
     const menu = document.getElementById(button.getAttribute("popovertarget"));
     const rect = button.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - 208))}px`;
+    menu.style.right = `${Math.max(8, document.documentElement.clientWidth - rect.right)}px`;
     const below = rect.bottom + 60 < window.innerHeight;
     menu.style.top = below ? `${rect.bottom + 4}px` : "auto";
     menu.style.bottom = below ? "auto" : `${window.innerHeight - rect.top + 4}px`;

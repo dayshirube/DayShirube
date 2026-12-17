@@ -11,6 +11,7 @@ import chat_media
 import chat_quota
 import chat_subagents
 import codex_chat
+import chat_steps
 from agents import CLAUDE_EFFORTS, CLAUDE_MODELS, INTERRUPTED_EXIT_CODES, claude_model_id
 
 # ---------- チャット（画面から Claude Code の CLI を動かす。サブスクのログインで動くので API の従量課金は使わない） ----------
@@ -71,7 +72,11 @@ CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作
                       "画面では依頼カードになり、本人が［依頼する］を押したときだけ新しいチャットが同じフォルダで動き、終わると結果がこの会話に届いて続きが再開する。"
                       "1つの返事に1つまで。"
                       "\n\nPCのチャットでは、時間割の延長試算は dayplan、決定の経緯は decisions、会議メモから選んで登録する未実行のタスク追加・期限変更案は taskreview のコードブロックを使える。"
-                      "試算や選んで反映する依頼では先に書き込まない。長い調査の進捗は必要に応じて Markdown のチェックリストで示す。"
+                      "試算や選んで反映する依頼では先に書き込まない。"
+                      "\n\n複数工程の作業を頼まれたら、着手時に update_plan または TodoWrite で本人向けの短いToDoを原則3〜6項目作り、"
+                      "そのまま順に進め、工程ごとに同じリストの完了と実行中（1件）を更新する。最後の確認が済んだら全件を完了にし、未確認や中断した項目は残す。"
+                      "どちらの機能もなければ途中報告の独立した発言で、1行目を【ToDo】、以降は1行1項目で - [x] 完了、- [>] 実行中、- [ ] 未着手 の形式で毎回全項目を示す。"
+                      "単純な操作・質問・相談では不要。作業用ToDoをタスク管理には登録しない。"
                       "\n\nこれらの型、地図（map）や生成UI（compare・timeline・stats・widget）を使うと分かりやすいときは、"
                       f"先に `{APP / 'docs' / 'chat-content.md'}` の共通ルールと使う型の節を読む。仕様を確認できないときは文章や表で答える。"
                       "\n\n注意・前提・決定事項など目立たせたい1〜3行は、GitHub と同じ注記（> [!NOTE]・> [!TIP]・> [!IMPORTANT]・> [!WARNING]・> [!CAUTION]）で書くと色付きの枠になる。"
@@ -288,6 +293,9 @@ def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> 
                     else:
                         out.append({"role": "assistant", "text": body, "id": m.get("id")})
                 elif c.get("type") == "tool_use":
+                    if step_event := chat_steps.claude(c):
+                        out.append({"role": "steps", "steps": step_event["steps"]})
+                        continue
                     out.append({"role": "tool", "name": c.get("name"), "text": _tool_brief(c.get("name"), c.get("input") or {}),
                                 **chat_approve.tool_say(c.get("name"), c.get("input") or {}),
                                 **_tool_path(c.get("name"), c.get("input") or {})})
@@ -750,6 +758,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                     e["text"] = chat_media.keep_reply_images(e["text"], CHAT_LOGS / "images", f"{jid}:{len(job['events'])}")
                     if job["native"]:
                         _chat_log_add(job["native"], {"role": "assistant", "text": e["text"]})
+                elif job["native"] and e["k"] == "steps":
+                    _chat_log_add(job["native"], {"role": "steps", "steps": e["steps"]})
                 elif job["native"] and e["k"] == "tool":
                     fields = ("name", "text", "say", "cmd", "path", "add", "del", "hunks")
                     _chat_log_add(job["native"], {"role": "tool", **{k: e[k] for k in fields if k in e}})
@@ -1447,6 +1457,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                                                            f"claude:{job['native']}:{m.get('id')}:{i}")
                         emit({"k": "text", "id": f"{m.get('id')}:{i}", "text": body})
                     elif c.get("type") == "tool_use":
+                        if not pid and (step_event := chat_steps.claude(c)):
+                            emit(step_event)
+                            continue
                         tool = tool_ev(c, pid)
                         if measurement and not pid:
                             measurement.tool(tool)

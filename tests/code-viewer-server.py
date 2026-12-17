@@ -115,7 +115,7 @@ if '--skill-effects' in sys.argv:
     import time
     from unittest.mock import patch
     now = time.time()
-    with patch("time.time", return_value=now - 29*86400):
+    with patch("time.time", return_value=now - 89*86400):
         effects.configure(workspace, True)
     folder = workspace / ".claude" / "skills"
     folder.mkdir(exist_ok=True, parents=True)
@@ -133,6 +133,13 @@ if '--skill-effects' in sys.argv:
             stamp = dt.datetime.fromisoformat(rows[0]["at"]).timestamp()
             event["at"] = stamp
             db.execute("UPDATE events SET at=?, body=? WHERE id=?", (stamp, json.dumps(event), event_id))
+        for i in range(6 if sparse else 12):
+            with patch("time.time", return_value=now - (40 if i % 2 else 70)*86400), patch("skill_observations.record"):
+                r = effects.Request(workspace, workspace, "claude", "/" + key)
+                r.bind({}, ai_history.Turn(workspace, {}, {}, r.id, "claude", "test", None, None))
+                item = r.finish()[0]
+                if i > 0:
+                    effects.rate(workspace, r.id, item["key"], "helpful" if i % 4 else "rework")
         for i in range(30):
             if sparse and i%15 >= 13:
                 continue
@@ -150,6 +157,7 @@ if '--skill-effects' in sys.argv:
                     rework = i%15 < (before if i<15 else after)
                     effects.rate(workspace, r.id, item["key"], "rework" if rework else "helpful",
                                  ("missing" if i%3 else "format") if rework else "")
+    ai_history.purge(workspace)
 if '--chat-agents' in sys.argv:
     import agents
     agents.Codex.bin = lambda self: '/usr/bin/false'

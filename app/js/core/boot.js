@@ -342,7 +342,11 @@ Bridge.on("data", () => {
   navFoldersApply(navFolderLinks());
   moveIndicator();
 });
+packRestoreScroll();
 renderChrome(); render(false);
+if (SERVED) chatOutbox.read().then(queued => {
+  if (queued.length) chatRecoverOutbox();
+}).catch(() => {});
 if (noticeSession) chatOpenNotice(noticeSession);
 if (params.get("task")) openTask(params.get("task"));
 if (params.get("day")) openDay(params.get("day"));

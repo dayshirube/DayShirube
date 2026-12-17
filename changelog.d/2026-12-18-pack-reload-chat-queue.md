@@ -1,0 +1,1 @@
+- Keep the My Packs tab and scroll position when changes require a reload. Desktop chat keeps queued messages and attachments across reloads of the same tab, then sends them when the reply finishes.

@@ -201,7 +201,10 @@ async function chatLoadList() {
   if (!CH.list) { const c = lastGet("chat"); if (c?.v?.sessions) { CH.list = c.v.sessions; CH.limits = c.v.limits; CH.cli = c.v.cli; CH.agents = c.v.agents || null; CH.stale = true; setTimeout(() => { if (chatVisible()) render(false); }); } }
   const fetching = CH.fetching = apiGet("/api/chat");
   const activeUpdates = CH.activeUpdates = new Map();
-  try { const r = await fetching; CH.fetching = null; CH.activeUpdates = null; CH.stale = false; CH.list = r.sessions; CH.limits = r.limits; CH.cli = r.cli; CH.agents = r.agents || null; CH.defaultMode = r.default_mode; CH.askMode = r.ask_mode;
+  try { const r = await fetching;
+    const savedQueues = CH.restored ? [] : await chatOutbox.read().catch(() => []);
+    const queuesByJob = new Map(savedQueues.filter(x => !x.dispatching).map(x => [x.job, x]));
+    CH.fetching = null; CH.activeUpdates = null; CH.stale = false; CH.list = r.sessions; CH.limits = r.limits; CH.cli = r.cli; CH.agents = r.agents || null; CH.defaultMode = r.default_mode; CH.askMode = r.ask_mode;
     CH.developmentProject = r.development_project;
     for (const [sid, state] of activeUpdates) { const row = chatSess(sid); if (row) Object.assign(row, state); }
     clearTimeout(chatTitleRefresh);
@@ -218,6 +221,8 @@ async function chatLoadList() {
       } catch {} }
       if (CH.runs[run.job]) continue;
       const rr = CH.runs[run.job] = { job: run.job, since: run.replay_since ?? 0, replay: true, sid: run.session, agent: run.agent, msgs, started: Date.parse(run.started || "") || Date.now(), phase: "think", title: chatSess(run.session)?.title || "" };
+      const queued = queuesByJob.get(run.job);
+      if (queued) Object.assign(rr, { outboxId: queued.id, queue: queued.queue, draftSlot: queued.draftSlot });
       const pi = CH.panes.findIndex((x) => x.cur && x.cur === run.session && (!x.msgs.length || run.handoff_from || run.replay_since != null || run.continuation_history != null));
       if (pi >= 0) CH.panes[pi].msgs = msgs;
       else if (!CH.restored && !CH.cur && !CH.msgs.length && !CH.panes[CH.ap].draftSlot && run.session) {
@@ -240,6 +245,10 @@ async function chatLoadList() {
         } catch { if (isCurrent() && !runOfSid(sid)) P.cur = null; }
       }));
       chatSavePanes(); }
+    const recovered = new Set(chatRuns().map(run => run.outboxId));
+    for (const record of savedQueues) if (!recovered.has(record.id)) {
+      chatRestoreQueue(record).catch(() => toast(tr("送信待ちを保存できませんでした。"), "err"));
+    }
   } catch (e) { if (CH.fetching === fetching) { CH.fetching = null; CH.activeUpdates = null; } CH.list ||= []; CH.stale = false; }
   chatPaintSoft();
 }
@@ -347,17 +356,24 @@ async function chatOpenNotice(sid) {
 const chatQueueHtml = (i) => { const q = chatRuns().find((r) => r.msgs === CH.panes[i]?.msgs)?.queue || [];
   return q.map((x, k) => `<div class="chat-queued"><span class="chat-queued-tag">${tr("送信待ち")}</span><span class="chat-queued-t" title="${esc(x.text || tr("（画像）"))}">${esc(x.text || tr("（画像）"))}${x.imgs.length ? ` <small>${tr("画像")}${x.imgs.length}${tr("枚")}</small>` : ""}</span><button type="button" class="btn sm chat-queued-now" data-chat-sendnow data-pane="${i}" data-tip="${tr("今すぐ送る|今の返事を止めて、送信待ちをすぐ送ります")}">${tr("今すぐ送る")}</button><button type="button" class="icon-btn sm" data-chat-unqueue="${k}" data-pane="${i}" aria-label="${tr("取り消して入力欄に戻す")}" title="${tr("取り消して入力欄に戻す")}">${I.x}</button></div>`).join(""); };
 function chatPaintQueue(i) { const b = $(`.chat-queue[data-pane="${i}"]`); if (b) b.innerHTML = chatQueueHtml(i); }
-function chatFlushQueue(run) {
+async function chatFlushQueue(run) {
   const q = run.queue; run.queue = [];
   const text = q.map((x) => x.text).filter(Boolean).join("\n\n"), imgs = q.flatMap((x) => x.imgs).slice(0, CHAT_IMG_MAX);
-  const pi = paneOfMsgs(run.msgs);
-  if (pi < 0 || !run.sid) {  // 会話が窓に出ていない: 下書きに戻しておく（開いたら入力欄に出る）
-    if (run.sid) { CH.drafts[run.sid] = [CH.drafts[run.sid], text].filter(Boolean).join("\n\n"); CHAT_IMGS[run.sid] = [...(CHAT_IMGS[run.sid] || []), ...imgs].slice(0, CHAT_IMG_MAX); try { localStorage.setItem("focus-chat-drafts", JSON.stringify(CH.drafts, (_, value) => chatRedactKeys(value))); } catch {} }
-    toast(tr("送信待ちの文は、その会話の入力欄に戻しました")); return;
+  // If the page closes during the POST, recover the text as a draft instead of sending it twice.
+  try { if (!await chatOutbox.save(run, q, true)) return; }
+  catch {
+    chatQueueDraft(run, q);
+    return;
   }
-  const prev = CH.ap; CH.ap = pi;
-  chatSend(text, undefined, imgs, true);
-  if (prev !== pi && CH.panes[prev]) { CH.ap = prev; chatSavePanes(); if (chatVisible()) render(false); }
+  const pi = CH.panes.findIndex(p => run.sid && p.cur === run.sid);
+  if (pi < 0 || runOfSid(run.sid)) chatQueueDraft(run, q);
+  else {
+    const prev = CH.ap; CH.ap = pi;
+    const submitted = chatSend(text, undefined, imgs, true);
+    if (prev !== pi && CH.panes[prev]) { CH.ap = prev; chatSavePanes(); if (chatVisible()) render(false); }
+    if (!await submitted) chatQueueDraft(run, q);
+  }
+  await chatQueueSave(run);
 }
 document.addEventListener("click", (e) => {
   const n = e.target.closest?.("[data-chat-sendnow]"); if (!n) return;
@@ -366,12 +382,15 @@ document.addEventListener("click", (e) => {
   n.disabled = true; n.textContent = tr("止めています…");
   api("/api/chat", { action: "stop", job: run.job }).catch((err) => { n.disabled = false; n.textContent = tr("今すぐ送る"); toast(tr("止められませんでした: {error}", { error: err.message }), "err"); });
 });   // 止まると返事が終わった扱いになり、送信待ちが送られる（chatFlushQueue）
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-chat-unqueue]"); if (!b) return;
   const pi = +b.dataset.pane, P = CH.panes[pi], run = chatRuns().find((r) => r.msgs === P?.msgs); if (!run?.queue) return;
   const [x] = run.queue.splice(+b.dataset.chatUnqueue, 1); if (!x) return;
+  const saved = chatQueueSave(run);
   const ta = chatTa(pi); if (ta) { ta.value = [ta.value, x.text].filter((part) => part.trim()).join("\n\n"); P.draft = ta.value; chatGrow(ta); ta.focus(); }
-  P.imgs = [...(P.imgs || []), ...x.imgs].slice(0, CHAT_IMG_MAX); chatPaintImgs(pi); chatPaintQueue(pi);
+  P.imgs = [...(P.imgs || []), ...x.imgs].slice(0, CHAT_IMG_MAX); chatStash(P);
+  await saved;
+  chatPaintImgs(pi); chatPaintQueue(pi);
 });
 // 一番下へ（送信・会話を開いたとき）。下に付けて、以後は伸びても下に付いたまま（chat-scroll.js）
 function chatScroll(i) { (i == null ? CH.panes.map((_, k) => k) : [i]).forEach((k) => { chatPinBottom(String(k)); const b = $(`.chat-log[data-pane="${k}"]`); if (b) b.scrollTop = b.scrollHeight; }); }
@@ -395,8 +414,15 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   // この画面で返事を書いている途中なら、送信待ちに入れて、返事が終わったらすぐ送る（割り込み。返事を待たずに書いておける）
   const busyRun = curRun();
   if (busyRun && override == null) {
-    (busyRun.queue ||= []).push({ text, imgs }); P.imgs = []; P.files = []; P.draft = ""; chatStash(P);
+    const entry = { text, imgs };
+    (busyRun.queue ||= []).push(entry); P.imgs = []; P.files = []; P.draft = ""; chatStash(P);
     if (ta) { ta.value = ""; chatGrow(ta); }
+    try { await chatOutbox.save(busyRun); }
+    catch {
+      const index = busyRun.queue.indexOf(entry);
+      if (index >= 0) { busyRun.queue.splice(index, 1); chatQueueDraft(busyRun, [entry]); }
+      toast(tr("送信待ちを保存できませんでした。"), "err");
+    }
     chatPaintImgs(CH.ap); chatPaintQueue(CH.ap); return;
   }
   if (chatHistoryLoading(P)) { toast(tr("読み込み中…")); return; }
@@ -427,7 +453,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   msgs.push(outbound);
   msgs.push({ role: "assistant", text: "", live: true, shown: chatTypeOn() ? 0 : null });
   if (override == null) { P.draft = ""; chatStash(P); }
-  const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome };
+  const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, draftSlot: P.draftSlot, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome };
   CH.runs[pending.job] = pending; chatNavBadge();
   render(false); chatScroll(CH.ap);
   try {
@@ -459,6 +485,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
       files: [...(files || []), ...(pane?.files || CHAT_FILES[k] || [])] };
     if (pane) Object.assign(pane, restored);
     chatStash(restored);
+    if (queued.length) { pending.queue = []; chatQueueSave(pending); }
     if (sid) loadChat(true);
     if (chatVisible()) render(false);
     return {error: e.message};
@@ -472,12 +499,17 @@ function chatTrackRun(job, run) {
   const existing = CH.runs[job];
   if (existing) {
     if (run.onDone) existing.onDone = run.onDone;
-    if (run.queue?.length) (existing.queue ||= []).push(...run.queue);
+    if (run.queue?.length) {
+      (existing.queue ||= []).push(...run.queue);
+      existing.outboxId ||= run.outboxId;
+      chatQueueSave(existing);
+    }
     for (const p of CH.panes) if (p.msgs === run.msgs) p.msgs = existing.msgs;
     return existing;
   }
   run.job = job;
   CH.runs[job] = run;
+  if (run.queue?.length) chatQueueSave(run);
   chatNavBadge();
   chatPoll(run);
   return run;
@@ -510,13 +542,27 @@ async function chatStream(run) {
   } catch {}
   if (run.job === job && CH.runs[job]) { run.noStream = true; chatPoll(run); }   // 途中で切れた（serve の再起動など）
 }
+async function chatJobStatus(job, since = 0) {
+  const response = await fetch(`/api/chat?job=${encodeURIComponent(job)}&since=${since}`, { cache: "no-store", headers: { "X-Focus": "1" } });
+  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+  return response.json();
+}
+const chatJobUnavailable = error => error.status === 404 || error.status === 400;
 async function chatPoll(run) {
   if (!CH.runs[run.job]) return;
   if (CHAT_STREAM_OK && !run.noStream && chatStreams < 4) {
     chatStreams++;
     try { return await chatStream(run); } finally { chatStreams--; }
   }
-  let r; try { r = await apiGet(`/api/chat?job=${run.job}&since=${run.since}`); } catch (e) { delete CH.runs[run.job]; chatNavBadge(); if (chatVisible()) render(false); return; }
+  let r;
+  try { r = await chatJobStatus(run.job, run.since); }
+  catch (error) {
+    if (run.queue?.length && !chatJobUnavailable(error)) { setTimeout(() => chatPoll(run), 1500); return; }
+    delete CH.runs[run.job]; chatNavBadge();
+    if (run.queue?.length) { chatQueueDraft(run, run.queue); run.queue = []; chatQueueSave(run); }
+    if (chatVisible()) render(false);
+    return;
+  }
   chatApply(run, r);
   if (!r.done) setTimeout(() => chatPoll(run), 500);
 }
@@ -533,6 +579,7 @@ function chatApply(run, r) {
     if (e.k === "init") {
       if (!run.sid) {
         run.sid = e.session;
+        if (run.queue?.length) chatQueueSave(run);
         const pi = paneOfMsgs(msgs);
         if (pi >= 0) { chatPanelStarted(msgs, e.session); if (typeof chatTools !== "undefined") chatTools.started(CH.panes[pi], e.session); CH.panes[pi].cur = e.session; chatSavePanes(); }
         if (run.welcome) packWelcomeOpened(run.welcome, e.session);
@@ -556,7 +603,19 @@ function chatApply(run, r) {
       if (chatVisible(paneOfMsgs(msgs))) render(false);
     }
     else if (e.k === "delta") { const m = live(); if (m.bid && m.bid !== e.id) { m.live = false; const n = live(); n.bid = e.id; n.text += e.text; } else { m.bid = e.id; m.text += e.text; } }
-    else if (e.k === "text") { const m = msgs.slice().reverse().find((x) => x.bid === e.id); if (m) m.text = e.text; else { const n = live(); n.bid = e.id; n.text = e.text; } }
+    else if (e.k === "text") {
+      const m = msgs.findLast(x => x.bid === e.id) || live();
+      m.bid = e.id;
+      m.text = e.text;
+      // An isolated checklist is complete only when the full message arrives.
+      if (chatSteps.read(m)) m.live = false;
+    }
+    else if (e.k === "steps") {
+      const last = msgs.at(-1);
+      if (last?.live && !last.text) msgs.pop();
+      else if (last?.live) last.live = false;
+      msgs.push({ role: "steps", steps: e.steps });
+    }
     else if (e.k === "skill_pick" || e.k === "compaction") {
       const last = msgs.at(-1);
       if (last?.live && !last.text) msgs.pop();
@@ -1000,10 +1059,27 @@ function chatFilesHtml(files, key) {
 }
 function chatItems(msgs, cwd, agent, sid) {
   const out = []; let files = new Map(), turn = 0;
+  let owner = -1, slot = -1, plan;
+  const finishPlan = running => {
+    if (plan?.length && owner >= 0) out.splice(slot, 0, chatSteps.card(plan, running, msgs[owner], owner));
+    plan = null;
+  };
   const tail = chatRunOfMsgs(msgs) ? msgs.length - (msgs[msgs.length - 1]?.live && !msgs[msgs.length - 1].text ? 1 : 0) : -1;  // 応答中なら、末尾のツールのまとまりは開いて、最後の1件を「実行中」に
   const flush = () => { if (files.size) out.push(chatFilesHtml(files, `files:${sid || ""}:${turn}`)); files = new Map(); };
   for (let k = 0; k < msgs.length; k++) {
     if (msgs[k].role === "user" || msgs[k].role === "handoff") { flush(); turn = k + 1; }
+    if (msgs[k].role === "user") {
+      finishPlan(false);
+      owner = k;
+      slot = out.length + 1;
+    }
+    if (chatSteps.draft(msgs[k])) continue;
+    const snapshot = chatSteps.read(msgs[k]);
+    if (snapshot && owner >= 0) {
+      plan = snapshot;
+      continue;
+    }
+    if (msgs[k].role === "steps") continue;
     if (msgs[k].role !== "tool") {
       const html = chatMsgHtml(msgs[k], cwd, agent, k);
       if (html) out.push(html);   // 空の所要時間など、DOM に出ない項目は数えない
@@ -1023,6 +1099,7 @@ function chatItems(msgs, cwd, agent, sid) {
       : `<div class="chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}">${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
   }
   flush();
+  finishPlan(tail >= 0);
   return out;
 }
 const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pane.cur)?.agent || pane.agent, pane.cur);

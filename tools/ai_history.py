@@ -45,6 +45,9 @@ def _db(root):
             db.execute("CREATE TABLE IF NOT EXISTS turns (segment TEXT PRIMARY KEY, at REAL, context TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, at REAL, body TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS effect_requests (id TEXT PRIMARY KEY, at REAL, body TEXT)")
+            db.execute("""CREATE TABLE IF NOT EXISTS effect_daily (
+                day INTEGER, skill_key TEXT, name TEXT, agent TEXT, area TEXT, workspace INTEGER,
+                total INTEGER, rated INTEGER, rework INTEGER, PRIMARY KEY(day,skill_key,agent,area))""")
             db.execute("CREATE TABLE IF NOT EXISTS effect_settings (key TEXT PRIMARY KEY, at REAL)")
             db.execute("CREATE TABLE IF NOT EXISTS effect_gaps (start REAL, ending REAL)")
             db.execute("CREATE TABLE IF NOT EXISTS skill_seen (key TEXT PRIMARY KEY, at REAL, version TEXT)")
@@ -57,12 +60,15 @@ def _db(root):
 def purge(root):
     try:
         if (root / ".bridge" / "ai_history.sqlite3").exists():
-            cutoff = time.time() - RETENTION
+            import skill_trends
+            now = time.time()
+            cutoff = now - RETENTION
             with _db(root) as db:
                 db.execute("DELETE FROM skill_seen WHERE at <= ?", (cutoff,))
                 db.execute("DELETE FROM skill_detected WHERE at <= ?", (cutoff,))
                 db.execute("DELETE FROM events WHERE at <= ?", (cutoff,))
                 db.execute("DELETE FROM effect_gaps WHERE ending <= ?", (cutoff,))
+                skill_trends.archive(db, cutoff, now)
                 db.execute("DELETE FROM effect_requests WHERE at <= ?", (cutoff,))
                 db.execute("DELETE FROM turns WHERE at <= ?", (cutoff,))
     except _ERRORS:

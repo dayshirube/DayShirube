@@ -47,16 +47,21 @@ def _front(md: Path) -> dict:
     return fm
 
 
+CORE = Path(__file__).resolve().parents[1]
+
+
 def _roots(cwd: Path, agent: str):
     """Highest priority first. Isolated accounts must not borrow another account's skills."""
     import claude_accounts
     import codex_accounts
     home = Path.home()
+    # Only the core checkout shares its bundled skills across local agents.
+    bundled = [CORE] if cwd.resolve() == CORE else []
     if claude_accounts.is_claude(agent):
         config = (claude_accounts.ManagedClaude({"id": agent, "name": ""}).home
                   if agent != "claude" else Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude"))
-        return [cwd / ".claude", config]
-    shared = [cwd / ".agents", home / ".agents"]
+        return [cwd / ".claude", *bundled, config]
+    shared = [cwd / ".agents", *bundled, home / ".agents"]
     if agent == "antigravity":
         return shared
     if agent == "codex":
@@ -81,7 +86,7 @@ def _catalog(ws: Path, cwd: Path, agent: str) -> dict:
             name = fm.get("name") or md.parent.name
             if re.fullmatch(r"[\w.-]{1,100}", name) and name not in (".", ".."):
                 out[name] = {"name": name, "description": fm.get("description", "")[:500],
-                             "scope": local_scope if root.parent == cwd else "user", "path": md}
+                             "scope": local_scope if root.parent == cwd or root == CORE else "user", "path": md}
     return out
 
 

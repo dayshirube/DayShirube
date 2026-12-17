@@ -148,7 +148,7 @@ function memoListHtml() {
   const list = (MEMO.list || []).filter((m) => !m.source).filter((m) => !q || (m.title + " " + m.preview + " " + (m.context?.title || "")).toLowerCase().includes(q));
   const byDay = {}; list.forEach((m) => (byDay[m.id.slice(0, 10)] ||= []).push(m));
   return MEMO.list == null ? `<div class="sub" style="padding:10px">${tr("読み込み中…")}</div>` : !list.length ? `<div class="empty">${q ? tr("見つかりません") : tr("まだメモはありません")}</div>`
-    : q ? Object.entries(byDay).map(([d, ms]) => `<div class="memo-day">${esc(mdw(pd(d)))}</div>${ms.map((m) => `<div class="memo-node">${memoPageMenu(m)}${memoItem(m)}</div>`).join("")}`).join("")
+    : q ? Object.entries(byDay).map(([d, ms]) => `<div class="memo-day">${esc(mdw(pd(d)))}</div>${ms.map((m) => `<div class="memo-node">${memoItem(m)}${memoPageMenu(m)}</div>`).join("")}`).join("")
     : memoTreeHtml(list);   // 探していないときは、子ページを親の下に（memo-pages.js）
 }
 

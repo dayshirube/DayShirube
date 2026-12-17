@@ -1,6 +1,6 @@
 /* メモ帳のページの階層と [[リンク]]（memo-pages.js） */
-.memo-node { display: flex; align-items: flex-start; gap: 0; padding-left: calc(var(--d, 0) * 14px); }
-.memo-node .memo-item { flex: 1; min-width: 0; }
+.memo-node { position: relative; display: flex; align-items: flex-start; gap: 0; padding-left: calc(var(--d, 0) * 14px); }
+.memo-node .memo-item { flex: 1; min-width: 0; padding-inline-end: 46px; }
 .memo-fold { flex: none; display: grid; place-items: center; width: 18px; height: 34px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
 span.memo-fold { cursor: default; }
 .memo-fold svg { width: 12px; height: 12px; transition: transform .15s; }
@@ -23,10 +23,30 @@ span.memo-fold { cursor: default; }
 .memo-title-row .memo-parent-pick { flex: none; }
 .memo-parent-pick.down .chat-pick-menu { left: auto; right: 0; width: 240px; transform-origin: top right; }
 .memo-parent-pick .chat-pick-btn { width: 28px; height: 28px; padding: 0; justify-content: center; }
-/* Keep row actions above the scrolling list. */
-.memo-node .memo-page-more { width: 26px; height: 32px; flex: none; color: var(--ink-3); }
-.memo-node .memo-page-more svg { width: 15px; height: 15px; }
-.memo-node .memo-page-more:hover { color: var(--ink); }
+.memo-page-more {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 4px;
+  margin-block: auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--ink-3);
+}
+.memo-page-more svg { width: 16px; height: 16px; }
+.memo-page-more:is(:hover, :focus-visible, :has(+ .memo-page-menu:popover-open)) { color: var(--ink); background: var(--surface-2); }
+.memo-page-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .memo-page-more { opacity: 0; pointer-events: none; }
+  .memo-node:is(:hover, :has(:focus-visible, > .memo-page-menu:popover-open)) > .memo-page-more {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* Keep the popover above the scrolling list. */
 .memo-page-menu {
   position: fixed;
   inset: auto;

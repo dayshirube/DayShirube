@@ -211,6 +211,51 @@ const packTab = () => new URLSearchParams(location.hash.split("?")[1]).get("tab"
 const packManageOpen = () => packTab() === "installed";
 const packCreateOpen = () => packTab() === "create";   // 作る人向け（派生・版の履歴・配布）
 
+function packAssetsChanged(packs) {
+  const active = items => new Set(items.filter(p => p.enabled &&
+    (p.code_fork || p.scripts?.length || p.styles?.length || p.screens?.length))
+    .map(p => JSON.stringify([p.id, p.official])));
+  const before = active(D.packs || []), after = active(packs);
+  return before.size !== after.size || [...before].some(id => !after.has(id));
+}
+
+function packReloadKey() {
+  return "pack-reload:" + (window.frameElement?.dataset.columnIndex || (window === window.top ? "main" : "panel"));
+}
+
+function packReload() {
+  if (route() === "packs") {
+    const hash = location.hash || "#/packs";
+    if (!location.hash) history.replaceState(history.state, "", hash);
+    try {
+      sessionStorage.setItem(packReloadKey(), JSON.stringify({
+        hash, pageY: window.scrollY, viewY: $("#view").scrollTop,
+      }));
+    } catch {}
+  }
+  location.reload();
+}
+
+function packRestoreScroll() {
+  try {
+    const key = packReloadKey(), saved = JSON.parse(sessionStorage.getItem(key));
+    sessionStorage.removeItem(key);
+    if (!saved) return;
+    if ((!location.hash || location.hash === "#/packs") &&
+      performance.getEntriesByType("navigation")[0]?.type === "reload") {
+      history.replaceState(history.state, "", saved.hash);
+    }
+    if (route() !== "packs" || saved.hash !== location.hash) return;
+    const restore = () => requestAnimationFrame(() => {
+      if (location.hash !== saved.hash) return;
+      window.scrollTo(0, saved.pageY);
+      $("#view").scrollTop = saved.viewY;
+    });
+    if (document.readyState === "complete") restore();
+    else addEventListener("load", restore, { once: true });
+  } catch {}
+}
+
 function packIcon(id, path) {
   const icons = {
     "focus-timer": I.clock, hello: I.chat, extensions: I.spark,
@@ -360,7 +405,7 @@ document.addEventListener("change", async (e) => {
   sw.disabled = true;
   try {
     const res = await api("/api/packs", { action: "pause", id: p.id, paused: !on });
-    if (p.scripts?.length || p.styles?.length || p.screens?.length || p.features?.length) { location.reload(); return; }
+    if (packAssetsChanged(res.packs)) { packReload(); return; }
     D.packs = res.packs; applyNav(); render(false);
     toast(tr(on ? "「{0}」を再開しました" : "「{0}」を止めました", { 0: packDisplayName(p) }));
   } catch (ex) {
@@ -949,7 +994,7 @@ document.addEventListener("click", async (e) => {
   b.disabled = true;
   try {
     const res = await api("/api/packs", { action: "uninstall", id: p.id });
-    if (p.enabled && (p.code_fork || p.scripts?.length || p.styles?.length || p.screens?.length)) { location.reload(); return; }
+    if (packAssetsChanged(res.packs)) { packReload(); return; }
     D.packs = res.packs; D.pack_shelf = res.pack_shelf;
     applyNav(); render(false);
     toast(tr("「{0}」を外しました", { 0: packDisplayName(p) }));
@@ -1131,11 +1176,8 @@ async function savePackToggle(p, on, confirm, control) {
     const res = await api("/api/packs", { id: p.id, enabled: on, confirm });
     if (keepStore) history.replaceState(history.state, "", "#/packs");
     // /packs.js と /packs.css は、有効なパックだけを含む。変更後に読み直してタブも揃える。
-    const changed = res.packs.filter(item =>
-      item.enabled !== D.packs.find(prev => prev.id === item.id && prev.official === item.official)?.enabled);
-    const reload = changed.some(item => item.code_fork || item.scripts?.length || item.styles?.length || item.screens?.length);
-    if (reload) {
-      location.reload();
+    if (packAssetsChanged(res.packs)) {
+      packReload();
       return;
     }
     D.packs = res.packs;

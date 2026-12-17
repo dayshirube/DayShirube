@@ -74,6 +74,18 @@ const launchChromium = require('./browser-launch.cjs');
     await page.goto(origin + '/#/packs?tab=installed'); await page.locator('.pk-card').first().waitFor();
     await setPack('engineer', true);
     assert.equal(await page.evaluate(() => typeof VIEWS.jira), 'function', 'the ticket view comes back');
+
+    // Uninstall from My Packs, keeping the current part of the list across the asset reload.
+    const ticketMenu = page.locator('.pk-card[data-pk-doc="engineer"] .pk-manage-menu');
+    await ticketMenu.locator('summary').press('Enter');
+    await ticketMenu.locator('[data-pack-uninstall="engineer"]').press('Enter');
+    await page.evaluate(() => window.scrollTo({ top: 800, behavior: 'instant' }));
+    await page.waitForFunction(() => window.scrollY === 800);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('dialog.ask button[value="ok"]').press('Enter')]);
+    assert.equal(new URL(page.url()).hash, '#/packs?tab=installed');
+    await page.waitForFunction(() => window.scrollY === 800);
+    assert.equal(await page.locator('.pk-card[data-pk-doc="engineer"]').count(), 0);
+    await setPack('engineer', true);
     assert.deepEqual(errors, []);
     console.log('packs.browser: ok');
   } finally {

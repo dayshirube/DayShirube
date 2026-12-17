@@ -22,6 +22,7 @@ import re
 from pathlib import Path
 
 import chat_approve
+import chat_steps
 
 INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
 
@@ -191,6 +192,12 @@ class Codex(Agent):
             return [{"k": "init", "session": j.get("thread_id"), "model": None}]
         if t == "item.delta":
             return [{"k": "delta", "id": it.get("id"), "text": it.get("text") or ""}]
+        if t == "turn.plan.updated":
+            event = chat_steps.snapshot(j.get("plan"))
+            return [event] if event else []
+        if t in ("item.started", "item.updated", "item.completed") and k == "todo_list":
+            event = chat_steps.snapshot(it.get("items"), legacy=True)
+            return [event] if event else []
         if t == "item.started" and k == "command_execution":
             command = str(it.get("command") or "")
             return [{"k": "tool", "name": "Bash", "text": command[:160], **codex_command_words(it)}]

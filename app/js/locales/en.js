@@ -1202,6 +1202,7 @@ const UI_MESSAGES_EN = {
   "画像": "Image",
   "枚": " images",
   "送信待ち": "Queued",
+  "送信待ちを保存できませんでした。": "Couldn't save the queued message.",
   "今すぐ送る|今の返事を止めて、送信待ちをすぐ送ります": "Send now|Stop the current reply and send the queued message",
   "取り消して入力欄に戻す": "Move back to draft",
   "送信待ちの文は、その会話の入力欄に戻しました": "Moved the queued message back to the draft",

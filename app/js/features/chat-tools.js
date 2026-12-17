@@ -180,10 +180,12 @@ const chatTools = (() => {
       const run = chatRunOfMsgs(p.msgs);
       const last = p.msgs.findLastIndex(m => m.role === "user");
       const events = p.msgs.slice(last + 1);
-      const steps = events.filter(m => m.role === "assistant").flatMap(m => Array.from((m.text || "").matchAll(/^\s*[-*] \[([ xX])\] (.+)$/gm)));
+      const plan = chatSteps.latest(events);
+      const steps = events.filter(m => m.role === "assistant" && !chatSteps.draft(m) && !chatSteps.read(m)).flatMap(m => Array.from((m.text || "").matchAll(/^\s*[-*] \[([ xX])\] (.+)$/gm)));
       const tools = events.filter(m => ["tool", "toolerr", "approve"].includes(m.role));
       const phase = run ? (chatWaitingApproval(run) ? tr("許可待ち") : (CHAT_PHASE[run.phase] || CHAT_PHASE.think)(run)) : tr("応答終了");
       const html = `<div class="ct-row"><b>${esc(phase)}</b><small>${tr("操作履歴 {count}件", {count: tools.length})}</small></div>
+        ${chatSteps.card(plan, !!run)}
         ${chatShellsHtml(run)}
         ${run && (run.phase === "tool" || (run.phase === "bg" && !run.shells?.size)) && run.ptext ? `<div class="ct-line"><span class="chat-spin"></span><span>${esc(run.ptext.slice(0, 250))}</span></div>` : ""}
         ${steps.map(([, x, t]) => `<div class="ct-line">${x.trim() ? I.check : I.circle}${esc(t)}</div>`).join("")}

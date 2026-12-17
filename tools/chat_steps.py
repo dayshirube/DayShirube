@@ -1,0 +1,32 @@
+"""Translate a provider's per-turn checklist without exposing tool inputs or reasoning."""
+
+
+def snapshot(rows, *, legacy=False):
+    if not isinstance(rows, list) or len(rows) > 100:
+        return None
+    steps = []
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        label = row.get("step") or row.get("content") or row.get("text")
+        if not isinstance(label, str) or not label.strip():
+            return None
+        if legacy:
+            state = "completed" if row.get("completed") is True else "pending"
+        else:
+            state = row.get("status")
+            if state == "inProgress":
+                state = "in_progress"
+            if state not in ("completed", "in_progress", "pending"):
+                return None
+        steps.append({"label": " ".join(label.split())[:300], "state": state})
+    if legacy:
+        current = next((s for s in steps if s["state"] == "pending"), None)
+        if current:
+            current["state"] = "in_progress"
+    return {"k": "steps", "steps": steps}
+
+
+def claude(block):
+    if block.get("name") == "TodoWrite" and isinstance(block.get("input"), dict):
+        return snapshot(block["input"].get("todos"))

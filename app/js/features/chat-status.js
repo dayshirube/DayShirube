@@ -64,9 +64,12 @@ function chatStatusHtml(i) {
   const r = chatRunOfMsgs(CH.panes[i]?.msgs); if (!r) return "";
   const label = (CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r);
   const progress = typeof chatTools !== "undefined" && route() === "chat";
+  const plan = progress ? chatSteps.latest(r.msgs) : [];
+  const current = plan.find(s => s.state === "in_progress");
+  const step = current ? `<span class="chat-status-t cs-running">${esc(current.label)}</span>` : "";
   const time = chatElapsed(Date.now() - (r.started || Date.now()));
   const elapsed = r.shells?.size ? tr("依頼から {time}", { time }) : time;
-  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b><span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
+  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}<span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
 }
 // 左の一覧の、応答中の会話の2行目: 今やっていること・経過時間（例「Edit を実行中 · 1分20秒」）
 function chatRunLine(r) {

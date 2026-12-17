@@ -2,6 +2,8 @@
 "use strict";
 
 Object.assign(UI_MESSAGES_EN, {
+  "未完了": "Incomplete",
+  "{done}/{total} 完了": "{done}/{total} done",
   "裏の作業 {count}件の終了待ち": "Waiting for {count} background tasks",
   "裏の作業 {count}件の終了待ち#one": "Waiting for 1 background task",
   "ほか {count}件は［進捗］で確認": "See {count} more in Progress",

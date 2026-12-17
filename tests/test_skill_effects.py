@@ -192,6 +192,85 @@ class EffectsTest(unittest.TestCase):
         self.assertEqual(compare(rows)["state"],"edited")
 
 
+    def test_trend_retention_and_final_rating(self):
+        now = time.time()
+        day = 86400
+        with patch("time.time", return_value=now - 40*day):
+            r = self.make()
+            key = r.finish()[0]["key"]
+            fx.rate(self.ws, r.id, key, "rework", "intent")
+            fx.rate(self.ws, r.id, key, "helpful")
+            undone = self.make()
+            undone.finish()
+            fx.rate(self.ws, undone.id, key, "rework")
+            fx.rate(self.ws, undone.id, key, "")
+            self.make(launch=False)
+        with patch("time.time", return_value=now - 80*day):
+            previous = self.make()
+            previous.finish()
+            fx.rate(self.ws, previous.id, key, "rework", "format")
+        fx.configure(self.ws, False)
+        initial = fx.report(self.ws)
+        self.assertEqual(initial["rows"], [])
+        self.assertEqual(initial["trends"][0]["buckets"], [
+            dict(total=0, rated=0, rework=0), dict(total=2, rated=1, rework=0),
+            dict(total=1, rated=1, rework=1)])
+        for _ in range(2):
+            ai_history.purge(self.ws)
+            self.assertEqual(fx.report(self.ws)["trends"], initial["trends"])
+        self.assertFalse(fx.report(self.ws, agent="codex")["trends"])
+        self.assertFalse(fx.report(self.ws, area="other")["trends"])
+        with ai_history._db(self.ws) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM effect_requests").fetchone()[0], 0)
+            rows = db.execute("SELECT * FROM effect_daily").fetchall()
+            self.assertEqual(len(rows), 2)
+            for private in (r.id, undone.id, previous.id, str(self.ws), "format", "intent", "Secret text",
+                            "private prompt", next(iter(r.data["items"].values()))["version"]):
+                self.assertNotIn(private, str(rows))
+        with patch("time.time", return_value=now + 50*day):
+            self.assertFalse(fx.report(self.ws)["trends"])
+            ai_history.purge(self.ws)
+            with ai_history._db(self.ws) as db:
+                self.assertFalse(db.execute("SELECT * FROM effect_daily").fetchall())
+
+    def test_archive_preserves_a_split_day(self):
+        from datetime import datetime, timedelta
+        now = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+        for hour in (11, 13):
+            at = (now - timedelta(days=30)).replace(hour=hour)
+            with patch("time.time", return_value=at.timestamp()):
+                self.make().finish()
+        for offset, remaining in ((0, 1), (2, 0)):
+            with patch("time.time", return_value=(now + timedelta(hours=offset)).timestamp()):
+                ai_history.purge(self.ws)
+                report = fx.report(self.ws)
+                self.assertEqual(len(report["rows"]), remaining)
+                self.assertEqual(report["trends"][0]["buckets"][1]["total"], 2)
+
+    def test_priority_only_if_both_sides_are_reachable(self):
+        now = time.time()
+        at = now - fx.WEEK
+        change = dict(before="old", after="new", at=at, id="v", reverted=None)
+        def compare(rows):
+            return fx.compare(rows, change, [change], now, at-fx.WEEK)
+        before = dict(at=at-1, mixed=False, ref=False, version="old", rating="helpful",
+                      outcome="complete", key="skill", rid="a")
+        after = dict(before, at=at, version="new", rid="b")
+        waiting = dict(before, rating=None)
+        rows = [before]*9 + [after]*10 + [dict(after, rating=None)]
+        for entry in (dict(waiting, rating="used"), dict(waiting, mixed=True),
+                      dict(waiting, outcome="failed"), dict(waiting, changed=True)):
+            self.assertNotIn("needed", compare(rows+[entry]))
+        result = compare(rows+[waiting])
+        self.assertEqual(result["needed"], 1)
+        self.assertEqual(result["_priority"], [("a","skill")])
+        self.assertNotIn("delta", result)
+        both = compare(rows[1:-2] + [waiting, dict(waiting, rid="z"), dict(after, rating=None)])
+        self.assertEqual(both["needed"], 3)
+        # 23 eligible with 10 rated requires 2 more ratings to reach half.
+        self.assertEqual(compare(rows+[before]+[waiting]*13)["needed"], 2)
+        self.assertNotIn("needed", compare(rows+[waiting, dict(waiting, version="other")]))
+
     def test_extend_only_complete_comparable_periods(self):
         now = time.time()
         at = now - 2 * fx.WEEK

@@ -57,6 +57,11 @@
 .ds-card.effect-table { padding: 0; }
 .effect-top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .effect-top b { font-size: 16px; }
+.effect-trends { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.effect-trends th, .effect-trends td { padding: clamp(4px, 1vw, 12px); text-align: center; overflow-wrap: anywhere; }
+.effect-trends th:first-child { text-align: left; }
+.effect-trends thead { background: var(--surface-2); color: var(--ink-2); }
+.effect-trends tbody tr + tr { border-top: 1px solid var(--line); }
 .effect-grid { display: grid; grid-template-columns: minmax(120px,2fr) .65fr repeat(3,1fr); align-items: center; gap: 8px; padding: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .effect-grid strong { color: var(--ink); }
 .effect-grid strong::before { content: "▸ "; color: var(--accent); }

@@ -69,10 +69,6 @@ const launch = require("./browser-launch.cjs");
     await page.setViewportSize({width:360,height:830});
     assert(await queue.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await page.setViewportSize({width:1280,height:860});
-    if (process.env.QUEUE_SHOT) {
-      await page.waitForTimeout(650);
-      await page.screenshot({path:process.env.QUEUE_SHOT});
-    }
     await top.locator("[data-original] summary").click();
     await top.getByText("元の依頼を確認できません").waitFor();
     assert.equal((await page.request.get(base+"/api/chat?ai_history=1&effect_source="+rating.request+"&key="+item.key,{headers:remote})).status(),403);
@@ -186,6 +182,50 @@ const launch = require("./browser-launch.cjs");
     await page.setViewportSize({width:690,height:830});
     assert(await page.locator("[data-effects]").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await page.setViewportSize({width:1280,height:860});
+    const period = page.locator("[data-period]");
+    await period.locator(".ds-pick-btn").click();
+    await period.getByRole("option",{name:"90日の推移"}).click();
+    const trend = page.locator(".effect-trends");
+    await trend.waitFor();
+    assert.deepEqual(await trend.locator("tbody tr").first().locator("td").allTextContents(),
+      ["6 / 5 / 2", "6 / 6 / 0", "30 / 24 / 9"]);
+    assert.equal(await page.locator("[data-queue]").count(),0);
+    if (process.env.TREND_SHOT) {
+      await page.waitForTimeout(650);
+      const box = await trend.boundingBox();
+      await page.screenshot({path:process.env.TREND_SHOT,clip:{x:0,y:0,width:1280,height:Math.ceil(box.y+box.height+24)}});
+    }
+    await page.setViewportSize({width:360,height:830});
+    assert(await page.locator("[data-effects]").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    // Only earlier requests can fill the missing pre-change rating.
+    const comparison=item.comparisons[0];
+    for (const r of item.recent.filter(r=>r.rating && r.at<comparison.at).slice(0,3)) {
+      const res=await page.request.post(base+"/api/chat",{headers,data:{...rating,request:r.rid,rating:"",revision:r.revision}});
+      assert((await res.json()).ok);
+    }
+    await period.locator(".ds-pick-btn").click();
+    await period.getByRole("option",{name:"直近30日"}).click();
+    await queue.locator(":scope > summary").click();
+    await top.getByText("比較まであと1件").waitFor();
+    if (process.env.QUEUE_SHOT) {
+      await page.setViewportSize({width:1280,height:860});
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.waitForTimeout(650);
+      await page.screenshot({path:process.env.QUEUE_SHOT,clip:{x:0,y:0,width:1280,height:700}});
+    }
+    const fresh=(await get()).rows[0];
+    assert.equal(fresh.comparisons[0].state,"few");
+    assert.equal(fresh.comparisons[0].delta,undefined);
+    const first=fresh.recent.find(r=>r.needed);
+    assert(first.at<comparison.at);
+    assert.equal(await top.getAttribute("data-entry"),first.rid+":"+item.key);
+    await row.locator(":scope > summary").click();
+    const partial=row.locator("[data-change]").first();
+    assert.match(await partial.innerText(),/評価済み 9/);
+    assert.doesNotMatch(await partial.innerText(),/手直し率の差/);
+    await top.locator('[data-vote="helpful"]').click();
+    await row.getByText(/手直し率の差/).first().waitFor();
+    assert.equal((await get()).rows[0].comparisons[0].state,"ok");
     assert.deepEqual(errors,[]);
     console.log("Skill effects browser checks passed");
   } finally { await browser.close(); }

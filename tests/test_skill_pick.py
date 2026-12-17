@@ -46,6 +46,31 @@ class SkillPick(unittest.TestCase):
             x.stop()
         self.tmp.cleanup()
 
+    def test_core_catalog_and_delivery(self):
+        import skill_effects
+        bundled = list((CORE / "skills").glob("*/SKILL.md"))
+        self.assertTrue(bundled)
+        for agent in ("claude", "codex", "codex-api"):
+            here = {s["name"]: s for s in sp.available(self.ws, CORE, agent)}
+            for path in bundled:
+                name = path.parent.name
+                self.assertEqual(here[name]["scope"], "folder")
+                self.assertEqual(sp.document(self.ws, CORE, agent, name).resolve(), path)
+                self.assertEqual(skill_effects._identify(self.ws, CORE, name, agent),
+                                 skill_effects._identify(self.ws, CORE, name, "claude"))
+
+    def test_core_boundaries(self):
+        skill(self.work / "skills", "shared", "bundled")
+        skill(self.work / "skills", "only", "bundled")
+        with mock.patch.object(sp, "CORE", self.work):
+            def catalog(cwd):
+                return {s["name"]: s["description"] for s in sp.available(self.ws, cwd, "codex")}
+            self.assertEqual(catalog(self.work)["shared"], "bundled")
+            self.assertNotIn("debugging", catalog(self.work))
+            self.assertNotIn("only", catalog(self.ws))
+            skill(self.work / ".agents/skills", "shared", "override")
+            self.assertEqual(catalog(self.work)["shared"], "override")
+
     def test_available(self):
         here = {s['name']: s for s in sp.available(self.ws, self.work, 'claude')}
         self.assertEqual(set(here), {'debugging'})   # ワークスペースのスキルは作業フォルダでは読まない・説明の無いものは除く

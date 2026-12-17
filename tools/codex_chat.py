@@ -297,6 +297,8 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                             yield {"type": "openai.key_form"}
                 if item["type"] in ITEM_TYPES and item.get("status") != "declined":
                     yield {"type": method.replace("/", "."), "item": _legacy_item(item)}
+            elif current and method == "turn/plan/updated":
+                yield {"type": "turn.plan.updated", "plan": params.get("plan")}
             elif current and method == "item/agentMessage/delta":
                 yield {"type": "item.delta", "item": {"id": params["itemId"], "text": params["delta"]}}
             elif current and method == "thread/tokenUsage/updated":

@@ -17,17 +17,40 @@ const launchChromium = require('./browser-launch.cjs');
   const P = `設計${sfx}`, C = `詳細${sfx}`, C2 = `詳細設計${sfx}`;
   const parentId = await page.evaluate(async (P) => { const r = await api('/api/memo', { action: 'save', title: P, text: `# ${P}\n\n本文` }); MEMO.list = r.memos; return r.memo.id; }, P);
   await page.evaluate(() => memoListRefresh());
-  const more = page.locator(`[data-memo-drag="${parentId}"] .memo-page-more`);
+  const parentRow = page.locator(`[data-memo-drag="${parentId}"]`);
+  const more = parentRow.locator('.memo-page-more');
+  const parentItem = parentRow.locator('.memo-item');
+  const menuItem = page.locator('.memo-page-menu:popover-open [data-memo-child]');
+  const opacity = () => more.evaluate((el) => getComputedStyle(el).opacity);
+  assert.equal(await opacity(), '0');
+  await parentItem.hover();
+  assert.equal(await opacity(), '1');
+  assert.ok(await more.evaluate((el) => {
+    const row = el.parentElement.getBoundingClientRect();
+    const button = el.getBoundingClientRect();
+    return button.left > row.left + row.width / 2 && button.right <= row.right;
+  }));
   await more.click();
-  await page.locator(".memo-page-menu:popover-open [data-memo-child]").waitFor();
+  await menuItem.waitFor();
+  await page.mouse.move(0, 0);
+  assert.equal(await opacity(), '1');
   await page.keyboard.press("Escape");
   assert.ok(await more.evaluate((el) => el === document.activeElement));
+  await parentItem.focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await more.evaluate((el) => el === document.activeElement));
+  assert.equal(await opacity(), '1');
+  await page.keyboard.press('Enter');
+  await menuItem.waitFor();
+  await page.keyboard.press('Escape');
+
   await page.locator('#search').fill(P);
   const searchMore = page.locator(`.memo-node:not([draggable]) [popovertarget="memo-page-menu-${parentId}"]`);
+  await page.locator(`.memo-node:not([draggable]) [data-memo-open="${parentId}"]`).hover();
   await searchMore.click();
 
   // 子ページを作る → パンくずに親 → 保存すると一覧で親の下
-  await page.locator('.memo-page-menu:popover-open [data-memo-child]').click();
+  await menuItem.click();
   await page.waitForFunction(() => MEMO.cur && !MEMO.cur.id && MEMO.cur.parent);
   assert.equal(await page.locator('.memo-crumb button[data-memo-open]').innerText(), P);
   await page.locator('#search').fill('');

@@ -76,9 +76,12 @@ function effectComparison(c, place, expanded=false) {
     if (missing) labels.push(tr("理由未選択")+" "+missing);
     return labels.join(" / ");
   };
-  const lines = (label,v) => `<div>${tr(label)} · ${tr("評価済み")} ${v.rated} / ${tr("手直しが必要")} ${v.rework}</div>`;
-  const pair = () => detected ? lines("前の版",c.before)+lines("後の版",c.after)
-    : stat(c.direct ? "変更前{0}日" : "採用前{0}日",c.before)+stat(c.direct ? "変更後{0}日" : "採用後{0}日",c.after);
+  const lines = (label,v) => `<div>${tr(label,{0:c.days})} · ${tr("評価済み")} ${v.rated} / ${tr("手直しが必要")} ${v.rework}</div>`;
+  const pair = () => {
+    if (detected) return lines("前の版",c.before)+lines("後の版",c.after);
+    const show = c.state==="few" ? lines : stat;
+    return show(c.direct ? "変更前{0}日" : "採用前{0}日",c.before)+show(c.direct ? "変更後{0}日" : "採用後{0}日",c.after);
+  };
   const stat = (label,v) => `<div class="ds-row effect-stat"><span>${tr(label,{0:c.days || 7})}</span>
     <span class="ds-track" aria-hidden="true">${v.rated ? `<i style="width:${100*v.rework/v.rated}%"></i>` : ""}</span>
     <b>${effectRate(v.rework,v.rated)}</b><small>${tr("回答率")} ${effectRate(v.rated,v.eligible)}</small></div>`;
@@ -88,7 +91,7 @@ function effectComparison(c, place, expanded=false) {
     ${c.before ? pair() : ""}
     ${c.before && (reasons(c.before)||reasons(c.after)) ? `<details ${expanded?"open":""}><summary>${tr("手直しの理由")}</summary>
       <div>${tr("前の版")} · ${reasons(c.before)||"—"}</div><div>${tr("後の版")} · ${reasons(c.after)||"—"}</div></details>` : ""}
-    <b>${c.state==="ok" ? tr("手直し率の差 {0} ポイント",{0:(c.delta>0?"+":"")+c.delta}) : tr(states[c.state])}</b>
+    <b>${c.state==="ok" ? tr("手直し率の差 {0} ポイント",{0:(c.delta>0?"+":"")+c.delta}) : c.needed ? tr("比較まであと{0}件",{0:c.needed}) : tr(states[c.state])}</b>
     ${c.excluded ? ` · ${tr("除外")} ${c.excluded}` : ""}
     <div><a href="#/ai-history?view=skills&version=${encodeURIComponent(c.id)}">${tr("記憶と操作履歴でこの変更を見る")} →</a></div></section>`;
 }
@@ -121,7 +124,7 @@ function drawEffectEntries(rows,place) {
   return rows.map(({row,r,id})=>`<article data-entry="${esc(id)}">
       <div class="ah-actions"><b>${esc(row.name)}</b>
         <small>${esc(effectStamp(r.at))} · ${esc(r.agent)} · ${esc(place(r.area))} · ${r.version ? tr("版 {0}",{0:esc(r.version.slice(0,7))}) : tr("版不明")}</small>
-        ${r.rating ? `<small>${tr("回答済み")}</small>` : ""}
+        ${r.rating ? `<small>${tr("回答済み")}</small>` : r.needed ? `<small>${tr("比較まであと{0}件",{0:r.needed})}</small>` : ""}
       </div>
       <details data-original><summary>${tr("元の依頼")}</summary><div dir="auto"></div></details>
       ${effectForm(r.rid,row.key,"",r.rating,r.reason,r.revision)}</article>`).join("");
@@ -135,6 +138,7 @@ function effectQueue(data, place, previous) {
   const byDate = (a,b)=>b.r.at-a.r.at;
   const pending = all.filter(x=>!x.r.rating), held = all.filter(x=>x.r.rating==="used");
   const picks = new Map();
+  pending.sort((a,b)=>(a.r.needed || Infinity)-(b.r.needed || Infinity));
   for (const x of pending) if (!picks.has(x.row.key)) picks.set(x.row.key,x);
   const modes = [["pending",pending,[...picks.values()].slice(0,3),"未評価"],["held",held,held.slice().sort(byDate).slice(0,3),"保留"]];
   return modes.map(([mode,list,top,label])=>{
@@ -178,6 +182,22 @@ function bindEffectQueue(root, data, place) {
   }
 }
 
+function effectTrends(data) {
+  if (!data.trends?.length) return DSUI.empty(tr("測定したスキルはまだありません"));
+  const names = new Map();
+  for (const row of data.trends) names.set(row.name,(names.get(row.name)||0)+1);
+  const since = data.since && new Date(data.since*1000).toLocaleDateString(document.documentElement.lang);
+  return `<div class="ds-card effect-table">
+    <div class="effect-top"><b>${tr("引き渡し / 評価済み / 手直し")}</b>
+      ${since ? `<span>${tr("測定開始 {0}",{0:esc(since)})}</span>` : ""}
+      <span>${tr("— は記録なし")}</span></div>
+    <table class="effect-trends"><thead><tr><th scope="col">${tr("スキル")}</th>
+      ${["過去60〜89日","過去30〜59日","直近30日"].map(label=>`<th scope="col">${tr(label)}</th>`).join("")}</tr></thead>
+      <tbody>${data.trends.map(row=>`<tr><th scope="row">${esc(row.name)}${names.get(row.name)>1 ? " · "+esc(row.key.slice(0,5)) : ""}</th>
+        ${row.buckets.slice().reverse().map(b=>`<td>${b.total ? `${b.total} / ${b.rated} / ${b.rated ? b.rework : "—"}` : "—"}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    </div>`;
+}
+
 let focusSkillTab = false;
 
 function skillEffectsAfter({el}) {
@@ -197,7 +217,7 @@ function skillEffectsAfter({el}) {
   }
   if (!root || root.dataset.ready) return;
   root.dataset.ready = "1";
-  let agent="", area="", seq=0;
+  let agent="", area="", period="recent", seq=0;
   const version = new URLSearchParams(location.hash.split("?")[1]).get("version");
   root.addEventListener("toggle", async e=>{
     const d = e.target;
@@ -227,7 +247,7 @@ function skillEffectsAfter({el}) {
       root.classList.toggle("effect-paused",!data.enabled);
       const selectedChanges = version && data.rows.flatMap(row=>row.comparisons.filter(c=>c.id===version)
         .map(c=>`<div class="ds-card effect-body"><h3>${esc(row.name)}</h3><div>${effectComparison(c,place,true)}</div></div>`));
-      root.innerHTML=`<div class="ds-bar ah-filters"><span>${tr("直近30日")}</span>
+      root.innerHTML=`<div class="ds-bar ah-filters">${version ? `<span>${tr("直近30日")}</span>` : '<div data-period></div>'}
         <div data-ah-filter="agent"></div><div data-ah-filter="area"></div>
         <button class="btn sm" data-refresh>${I.refresh}${tr("更新")}</button>
         <button class="btn sm" data-measure>${data.enabled?tr("測定を停止"):tr("測定を再開")}</button>
@@ -236,10 +256,10 @@ function skillEffectsAfter({el}) {
           <p>${tr("利用確認は、自動で選んだスキルのうち、使ったと回答した割合です。未回答は不明として扱います。")}</p>
           <p>${tr("手直し率と回答率には、本人や AI が選んだスキルも含みます。手直し率は評価済みの回答から計算します。")}</p>
           <p>${tr("採用前後の各7日で評価が足りないときは、記録がそろえば各14日で比べます。どちらも評価10件以上、回答率50%以上で差を表示します。依頼内容によっても結果は変わります。")}</p>
-          <p>${tr("このPCだけに30日間保存。測定を止めても自動選択と復元は使えます。")}</p>
+          <p>${tr("このPCだけに明細は30日、日別件数は90日保存。測定を止めても自動選択と復元は使えます。")}</p>
         </div>
         ${version ? `<p><a href="#/toolbox?effects=1">← ${tr("効果測定")}</a> · ${tr("選択した変更の前後")}</p>
-          ${selectedChanges.join("") || DSUI.empty(tr("この変更の測定記録はありません"))}` : `
+          ${selectedChanges.join("") || DSUI.empty(tr("この変更の測定記録はありません"))}` : period==="trends" ? effectTrends(data) : `
         <div data-queues>${effectQueue(data,place,root)}</div>
         <div class="ds-card effect-table"><div class="effect-top"><b>${tr("自動選択率")}　${effectRate(selected,selected+(t.none||0))}</b>
           ${[["none","候補なし"],["off","オフ"],["skip","対象外"],["failed","判定失敗"],["failedDelivery","引き渡し失敗"]]
@@ -247,6 +267,15 @@ function skillEffectsAfter({el}) {
         <div class="effect-grid effect-head"><span>${tr("スキル")}</span><span>${tr("選択数")}</span><span>${tr("利用確認")}</span>
         <span>${tr("手直し率")}</span><span>${tr("回答率")}</span></div>
         ${data.rows.map(row=>effectRow(row,place,data.rows.some(other=>other!==row && other.name===row.name))).join("") || DSUI.empty(tr("測定したスキルはまだありません"))}</div>`}`;
+      if (!version) DSUI.pick(root.querySelector("[data-period]"), {
+        label:tr("集計期間"), value:period, items:[
+          {value:"recent",name:tr("直近30日")},{value:"trends",name:tr("90日の推移")}
+        ], async onChange(value) {
+          period=value;
+          await reload();
+          if (document.activeElement===document.body) root.querySelector("[data-period] .ds-pick-btn")?.focus({preventScroll:true});
+        }
+      });
       ahFilter(root,"agent","AI",data.agents,agent,String,v=>{ root.querySelector("[data-queues]")?.replaceChildren(); agent=v; return reload(); });
       ahFilter(root,"area","作業範囲",Object.keys(data.areas),area,place,v=>{ root.querySelector("[data-queues]")?.replaceChildren(); area=v; return reload(); });
       ahBindHelp(root,helpOpen);
