@@ -73,7 +73,19 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await page.evaluate(() => window.copiedText), shell.join('\n'));
 
     const textQuote = page.locator('.chat-quote').filter({ hasText: '引用文の1行目' });
+    const quoteCopy = textQuote.locator('.chat-quote-copy');
+    await page.mouse.move(0, 0);
+    await page.waitForFunction(el => getComputedStyle(el).opacity === '0', await quoteCopy.elementHandle());
     await textQuote.hover();
+    await page.waitForFunction(el => getComputedStyle(el).opacity === '1', await quoteCopy.elementHandle());
+    assert.equal((await quoteCopy.textContent()).trim(), '');
+    // The icon sits on the corner: the text keeps the full width and is never covered.
+    const layout = await textQuote.evaluate(el => {
+      const box = el.getBoundingClientRect(), body = el.querySelector('blockquote').getBoundingClientRect();
+      const text = el.querySelector('p').getBoundingClientRect(), icon = el.querySelector('.chat-quote-copy').getBoundingClientRect();
+      return { unused: box.right - body.right, gap: icon.left - text.right };
+    });
+    assert.ok(layout.unused < 1 && layout.gap >= 0, JSON.stringify(layout));
     await textQuote.getByRole('button', { name: '引用をコピー' }).click();
     assert.equal(await page.evaluate(() => window.copiedText), '引用文の1行目  \n引用文の2行目');
 

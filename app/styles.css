@@ -1438,16 +1438,15 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-approve.done .chat-approve-text { font-size: calc(11px * var(--fs, 1)); background: none; padding: 0; max-width: 360px; }
 .chat-approve-state svg { width: 14px; height: 14px; }
 .chat-msg.ai:has(~ .chat-msg.user) .chat-choice { opacity: .5; pointer-events: none; }
-.chat-quote {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
-  margin-bottom: 12px; border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--surface-2);
-}
+.chat-quote { position: relative; margin-bottom: 12px; border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--surface-2); }
 .chat-quote > blockquote { margin: 0; border: 0; background: transparent; }
-.chat-quote-copy { margin: 6px 8px 6px 0; }
-@media (hover: hover) {
-  .chat-quote-copy { opacity: 0; pointer-events: none; transition: opacity .15s; }
-  .chat-quote:hover > .chat-quote-copy, .chat-quote-copy:focus-visible { opacity: 1; pointer-events: auto; }
-}
+/* Sits on the corner: it only overlaps the quote's own padding, so the text keeps the full width. */
+.chat-quote-copy { position: absolute; top: -12px; right: -12px; z-index: 1; justify-content: center; width: 26px; height: 26px; padding: 0; }
+.chat-quote-copy::after { content: ""; position: absolute; inset: -6px; }   /* Larger hit area than the icon */
+.chat-quote-copy { opacity: 0; pointer-events: none; transition: opacity .15s; }
+.chat-quote:hover > .chat-quote-copy, .chat-quote-copy:focus-visible { opacity: 1; pointer-events: auto; }
+/* Touch only. Some desktops report hover: none even with a mouse, so check the pointer too. */
+@media (hover: none) and (pointer: coarse) { .chat-quote-copy { opacity: 1; pointer-events: auto; } }
 .chat-md .chat-source { font-size: .92em; text-underline-offset: .18em; overflow-wrap: anywhere; }
 .chat-md button.chat-source { padding: 0; border: 0; background: none; color: var(--accent); font-family: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
 .chat-md button.chat-link { font-size: inherit; }

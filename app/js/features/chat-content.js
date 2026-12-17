@@ -141,7 +141,7 @@ function chatReplyHtml(body, cwd, complete) {
       wrap.className = "chat-quote";
       quote.replaceWith(wrap);
       wrap.append(quote);
-      wrap.insertAdjacentHTML("beforeend", `<button type="button" class="cpv-btn chat-quote-copy" data-copy="${esc(source)}" data-copy-msg="${tr("引用をコピーしました")}" aria-label="${tr("引用をコピー")}">${I.copy}${tr("コピー")}</button>`);
+      wrap.insertAdjacentHTML("beforeend", `<button type="button" class="cpv-btn chat-quote-copy" data-copy="${esc(source)}" data-copy-msg="${tr("引用をコピーしました")}" aria-label="${tr("引用をコピー")}">${I.copy}</button>`);
     }
   }
   if (typeof chatAppLinks === "function") chatAppLinks(template.content, cwd);   // 書類の「アプリで開く」（chat-open-app.js）
