@@ -23,5 +23,8 @@ Object.assign(UI_MESSAGES_EN, {
   "改造して公開してよい（おすすめ）": "Others may remix and publish (recommended)",
   "あなたの名前を残したまま、改善した版を公開できます": "They can publish improved versions that credit you",
   "改造した版の公開やファイル渡しはできません": "Remixes can't be published or shared as files",
+  "改造の元": "Original",
+  "版": "Version",
+  "通信先": "Connects to",
   "どちらかを選ぶと申請できます": "Choose one to continue",
 });

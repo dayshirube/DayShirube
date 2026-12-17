@@ -108,12 +108,14 @@ async function availablePort() {
     const send = dialog.locator("[data-pk-propose-send]"), ok = dialog.locator("[data-pk-propose-ok]");
     assert.equal(await ok.isDisabled(), true, "undecided sharing holds the proposal");
     const before0 = await dialog.getAttribute("data-candidate");
+    const toggles = []; page.on("request", r => { if (r.url().endsWith("/api/packs")) toggles.push(r.postData()); });
     await dialog.locator('[data-pk-propose-sharing][value="open"]').check();
     await page.waitForFunction((id) => document.querySelector(".pk-propose-dialog").dataset.candidate !== id, before0);
     assert.match(fs.readFileSync(manifest, "utf8"), /\nsharing: open/);
     assert.equal(await dialog.locator('[data-pk-propose-sharing][value="open"]').isChecked(), true);
     assert.equal(await send.isDisabled(), true, "the author confirms the contents first");
     await dialog.locator("[data-pk-propose-ok]").check();
+    assert.deepEqual(toggles, [], "choices in the dialog are not the pack's on/off switch");
     if (process.env.SHOT) await dialog.screenshot({path: process.env.SHOT});
     await send.click();
     await dialog.getByRole("heading", {name: "申請しました"}).waitFor();

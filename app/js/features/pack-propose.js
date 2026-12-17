@@ -87,7 +87,7 @@ function packProposeHtml(c) {
     ${packProposeGithub(c.github)}${last}${blocks}
     ${packProposeSharing(c)}
     <table class="pk-propose-table">
-      ${c.based_on?.mode === "remix" ? row("元のパック", esc(packBasedOnText(c.based_on))) : ""}${row("版", esc(c.version))}${row("権限", list(c.permissions.map((x) => tr(PACK_PERM[x] || x))))}${row("通信先", list(c.network))}
+      ${c.based_on?.mode === "remix" ? row("改造の元", esc(packBasedOnText(c.based_on))) : ""}${row("版", esc(c.version))}${row("権限", list(c.permissions.map((x) => tr(PACK_PERM[x] || x))))}${row("通信先", list(c.network))}
     </table>
     ${c.id ? packProposeFiles(c) : ""}
     ${packProposeImages(c)}
@@ -105,7 +105,8 @@ async function packProposeOpen(id, button) {
   finally { if (button) button.disabled = false; }
   const dialog = document.createElement("dialog");
   dialog.className = "ask pk-propose-dialog";
-  dialog.dataset.pack = id; dialog.dataset.candidate = c.id;
+  dialog.dataset.proposePack = id;   // not data-pack: that marks the on/off switches (packs.js)
+  dialog.dataset.candidate = c.id;
   dialog.innerHTML = packProposeHtml(c);
   document.body.append(dialog);
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
@@ -117,7 +118,7 @@ async function packProposeSend(dialog) {
   send.disabled = true; send.classList.add("busy");
   send.lastChild.textContent = tr("申請しています…");
   try {
-    const { proposal } = await api("/api/pack-catalog", { action: "propose", id: dialog.dataset.pack, candidate: dialog.dataset.candidate });
+    const { proposal } = await api("/api/pack-catalog", { action: "propose", id: dialog.dataset.proposePack, candidate: dialog.dataset.candidate });
     dialog.querySelector("form").innerHTML = `<header class="ask-head"><h3>${tr(proposal.reused ? "申請は届いています" : "申請しました")}</h3></header>
       <p class="ask-hint">${tr("審査が終わると「みんなのパック」に載ります。やりとりは GitHub の申請のページに届きます。")}</p>
       <p class="pk-propose-last">${I.check}<span>${tr("v{0}・#{1}", { 0: esc(proposal.version), 1: proposal.number })}</span>
@@ -146,13 +147,13 @@ document.addEventListener("click", (e) => {
   if (el.closest("[data-pk-propose-fix]")) {
     const items = [...dialog.querySelectorAll(".pk-propose-block li")].map((li) => "- " + li.textContent);
     dialog.close();
-    chatOpenDraft(tr("パック「{0}」（packs/{0}）をみんなに公開したいので、次を直してください。", { 0: dialog.dataset.pack }) + "\n" + items.join("\n") + "\n");
+    chatOpenDraft(tr("パック「{0}」（packs/{0}）をみんなに公開したいので、次を直してください。", { 0: dialog.dataset.proposePack }) + "\n" + items.join("\n") + "\n");
   }
 });
 // The choice is written to pack.yaml, so the files to send are prepared again
 document.addEventListener("change", async (e) => {
   const choice = e.target.closest?.("[data-pk-propose-sharing]"); if (!choice) return;
-  const dialog = choice.closest(".pk-propose-dialog"), id = dialog.dataset.pack;
+  const dialog = choice.closest(".pk-propose-dialog"), id = dialog.dataset.proposePack;
   dialog.querySelectorAll("input, [data-pk-propose-send]").forEach((x) => { x.disabled = true; });
   try {
     D.packs = (await api("/api/pack-sharing", { id, sharing: choice.value })).packs;

@@ -135,6 +135,7 @@ class Remix(unittest.TestCase):
         self.assertEqual((record["author"], record["source"], record["screens"][0]["route"], record["own_skills"]),
                          ("Tanaka", "", made["id"], [made["id"]]))
         self.assertEqual((record["based_on"]["name"], record["based_on"]["author"], record["based_on"]["version"]), ("Notes", "Sato", "1.0.0"))
+        self.assertEqual(record["screens"][0]["title"], "My notes")   # it was the original's name
         folder = Path(record["dir"])
         self.assertIn("My title", (folder / "index.html").read_text())
         skill = (folder / "skills" / made["id"] / "SKILL.md").read_text()

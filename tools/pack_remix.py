@@ -233,6 +233,9 @@ def create(ws: Path, parent_id: str, name: str = "", new_id: str = "", *, record
         fields = {"id": new_id, "name": name or f"{parent['name']}（改造版）", **{k: v for k, v in fields.items() if k not in ("id", "name")},
                   "version": "0.1.0", "author": profile.get("author", ""), "author_id": profile.get("id", ""),
                   "author_icon": profile.get("pack_icon", ""), "based_on": based}
+        screens = fields.get("screens") or []
+        if len(screens) == 1 and screens[0].get("title") == parent["name"]:   # the sidebar shows the new name too
+            fields["screens"] = [{**screens[0], "title": fields["name"]}]
         pack_code_fork._set_manifest(own, fields)
         by = f"（{parent['author']}）" if parent["author"] else ""
         own["CHANGELOG.md"] = (f"# 変更履歴\n\n## 0.1.0 — {date.today().isoformat()}\n"
