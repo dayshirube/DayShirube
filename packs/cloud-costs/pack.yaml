@@ -1,0 +1,13 @@
+id: cloud-costs
+category: work
+name: クラウド運用室
+description: Azure の費用・構成・稼働状況を環境ごとに見て、異常の原因候補を探せます。
+version: "1.0.0"
+icon: "M7 19h10a4.5 4.5 0 0 0 .6-8.96A6.5 6.5 0 0 0 5.2 9.3 4.9 4.9 0 0 0 7 19zM5 13h3l2-5 3 8 2-4h4"
+scripts: [host.js]
+screens:
+  - {route: cloud-costs, title: クラウド運用室, file: index.html, group: info}
+talk:
+  - {say: "クラウドの環境を登録して", then: "この PC でログイン中の Azure から候補を調べ、登録する環境を表で確かめてから保存します。", shot: docs/overview.webp}
+  - {say: "本番のエラーの原因を調べて", then: "直近24時間のエラー・負荷・配備を照らし合わせ、事実と推定、次に確かめることを分けて答えます。", shot: docs/monitor.webp}
+  - {say: "クラウドの費用を下げる案を出して", then: "月額の差・効果・リスクを付けた案を並べます。設定は変えません。", shot: docs/costs.webp}

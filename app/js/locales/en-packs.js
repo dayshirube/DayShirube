@@ -230,4 +230,9 @@ Object.assign(UI_MESSAGES_EN, {
   "{0}を止めているので動きません": "Waits while {0} is off",
   "{0}への追加": "Add-on to {0}",
   "自分の追加: {0}": "Your add-ons: {0}",
+  "クラウド運用室": "Cloud Operations",
+  "ログ分析": "Log analysis",
+  "生成AIに送信して分析しますか？": "Send this to AI for analysis?",
+  "新しいチャットで実行し、回答をクラウド運用室に保存します。": "Runs in a new chat and saves the answer in Cloud Operations.",
+  "送信して分析": "Send and analyze",
 });
