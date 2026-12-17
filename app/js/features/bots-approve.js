@@ -14,7 +14,7 @@ function botApproveHtml(m) {
   }
   const data = `data-id="${esc(m.id)}" ${BOTS.busy ? "disabled" : ""}`;
   const command = m.has_command ? approvalCommandButton(m.id) : "";
-  const words = isShellTool(m.name) ? approvalWordsHtml(m) : "";
+  const words = approvalHasWords(m) ? approvalWordsHtml(m) : "";
   return `<div class="chat-approve open">
     <div class="chat-approve-head">${aiOrb(true)}<b>${tr("許可しますか？")}</b>${tool}</div>
     ${words}

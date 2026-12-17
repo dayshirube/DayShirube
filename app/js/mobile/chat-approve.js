@@ -19,8 +19,8 @@ function mchatApproveHtml(m) {
   const state = m.answer === true ? tr("許可しました") : m.expired ? tr("時間切れのため拒否しました")
     : m.answer === false ? tr("拒否しました") : tr("答えずに終わりました");
   const shell = open && isShellTool(m.name);
-  return `<div class="m-approve${open ? " open" : ""}"><div class="m-approve-head">${open ? aiOrb(true) : ""}<b>${tr("許可しますか？")}</b> <small>${shell ? tr("ターミナル操作") : esc(m.name || "")}</small></div>
-    ${shell ? approvalWordsHtml(m) : ""}
+  return `<div class="m-approve${open ? " open" : ""}"><div class="m-approve-head">${open ? aiOrb(true) : ""}<b>${tr("許可しますか？")}</b> <small>${shell ? tr("ターミナル操作") : esc(approvalToolName(m.name))}</small></div>
+    ${open && approvalHasWords(m) ? approvalWordsHtml(m) : ""}
     ${m.text ? (shell ? `<code class="chat-approve-text">${esc(m.text)}</code>` : `<p>${esc(m.text)}</p>`) : ""}
     ${open ? `<div class="m-approve-btns"><button data-m-approve="1" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("許可")}</button><button data-m-approve="0" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("拒否")}</button></div>`
       : `<small class="m-approve-state">${state}</small>`}</div>`;

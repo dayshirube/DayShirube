@@ -1266,6 +1266,11 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         launch_settings["permissions"] = {"denyInsteadOfPrompting": True}
     if speed is not None:
         launch_settings["fastMode"] = speed == "fast" and model == "opus"
+    account_env = agent_env(account.process_env() if account else None)
+    if mode != "reply":
+        import claude_sandbox
+        if box := claude_sandbox.defaults(cwd, account_env):
+            launch_settings["sandbox"] = box
     if launch_settings:
         argv += ["--settings", json.dumps(launch_settings)]
     if claude_model_id(model):
@@ -1277,7 +1282,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     for d in _chat_mentioned_dirs(message, cwd) if mode != "reply" else []:
         argv += ["--add-dir", d]
     jid = replacement or uuid.uuid4().hex[:12]
-    env = dict(agent_env(account.process_env() if account else None), BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **plan_env)
+    env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **plan_env)
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     events = job["events"]

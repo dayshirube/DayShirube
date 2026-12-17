@@ -10,6 +10,9 @@ import shlex
 from secrets_vault import find_raw
 
 RUN = "プログラムを実行します。中で何をするかは、コマンドからは分かりません。"
+# Claude Code's own sandbox: a command asks to leave it, or to reach a host that is not allowed yet.
+UNSANDBOXED = "書き込み先や通信先の制限を外して実行します。"
+NEW_HOST = "コマンドが、まだ許可していない接続先と通信しようとしています。"
 # Listed in the order shown on the card: what is hardest to undo comes first.
 SENTENCES = {
     "delete": "ファイルやフォルダを削除する操作が含まれています。",

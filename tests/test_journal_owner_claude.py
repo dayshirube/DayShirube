@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import claude_sandbox
 import journal_owner as owner
 
 NESTED = sys.platform == "darwin" and subprocess.run(
@@ -130,6 +131,19 @@ class ClaudeTest(unittest.TestCase):
             self.assertIn(f"Edit(/{path}/**)", settings["permissions"]["deny"])
         self.assertEqual(settings["sandbox"]["network"]["allowUnixSockets"], [env[owner.CHANNEL]])
 
+    def test_the_launch_default_never_nests(self):
+        def run():
+            with patch.object(owner.subprocess, "Popen") as popen, patch.object(owner, "serve"):
+                owner.launch(self.ws, ["claude", "--settings", '{"fastMode":true,"sandbox":{"enabled":true}}', "-p"],
+                             claude=True, cwd=self.ws, env=self.env)
+            argv = popen.call_args.args[0]
+            return argv, json.loads(argv[argv.index("--settings") + 1])
+        argv, settings = run()
+        self.assertEqual((argv[0], settings["sandbox"]["enabled"]), ("claude", True))
+        self.config("{")   # unclear settings: the outer sandbox stays, so Claude Code must not start its own
+        argv, settings = run()
+        self.assertEqual((argv[0], settings), ("/usr/bin/sandbox-exec", {"fastMode": True}))
+
     def test_unclear_paths_keep_the_outer_sandbox(self):
         self.config({"sandbox": {"enabled": True}})
         self.ws = self.ws.rename(self.home / "ws [1]")
@@ -156,7 +170,16 @@ class ClaudeTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CLAUDE_E2E") and shutil.which("claude"), "set DAYSHIRUBE_CLAUDE_E2E")
     @unittest.skipIf(NESTED, "already inside a macOS sandbox")
     def test_installed_claude(self):
-        self.config({"sandbox": {"enabled": True}})
+        for launch in ([], ["--settings", json.dumps({"sandbox": claude_sandbox.defaults(self.ws, self.env)})]):
+            with self.subTest(launch=launch):
+                if not launch:
+                    self.config({"sandbox": {"enabled": True}})
+                else:
+                    self.config({})
+                    self.book.with_name("2027-03.json").unlink()
+                self.drive(launch)
+
+    def drive(self, launch):
         entry = dict(id="j1", date="2027-02-01", dr="通信費", cr="普通預金", status="pending", amount=100, tax="out",
                      history=[dict(at="1", by="ai")])
         send = self.ws / "send.py"
@@ -179,7 +202,7 @@ class ClaudeTest(unittest.TestCase):
         env = dict(self.env, TMPDIR=str(self.home), ANTHROPIC_API_KEY="sk-fake", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
                    ANTHROPIC_BASE_URL=f"http://127.0.0.1:{server.server_port}")
         proc = owner.launch(self.ws, [shutil.which("claude"), "-p", "go", "--model", "claude-haiku-4-5",
-                                      "--permission-mode", "bypassPermissions"], claude=True, cwd=self.ws, env=env,
+                                      "--permission-mode", "bypassPermissions", *launch], claude=True, cwd=self.ws, env=env,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         out, _ = proc.communicate(timeout=120)
         self.assertEqual(len(results), len(calls), out)

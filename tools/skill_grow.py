@@ -620,10 +620,17 @@ def auto(ws: Path, folders, profile: dict, *, today: dt.date | None = None, ask=
 
 def loop(ws: Path, folders, profile) -> None:
     import time
-    checked = None
+    checked = pruned = None
     while True:
+        today = dt.date.today()
+        if pruned != today:   # regardless of the settings: turning the feature off must not keep old requests
+            pruned = today
+            try:
+                import skill_pick
+                skill_pick.prune(ws, today)
+            except Exception as ex:
+                print(f"Could not prune the skill selection log: {ex}", file=sys.stderr)
         try:
-            today = dt.date.today()
             prof = profile()
             import skill_seed
             if checked != today and (enabled(prof) or skill_seed.enabled(prof)):

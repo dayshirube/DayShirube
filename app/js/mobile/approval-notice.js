@@ -83,7 +83,7 @@
         if (!showing) {
           const card = result.approval;
           reset(tr("許可しますか？"));
-          if (isShellTool(card.name)) {
+          if (approvalHasWords(card)) {
             const words = document.createElement("div");
             words.innerHTML = approvalWordsHtml(card);
             panel.append(words);

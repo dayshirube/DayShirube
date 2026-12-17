@@ -76,5 +76,8 @@ Object.assign(UI_MESSAGES_EN, {
   "質問・見出し・付箋を検索": "Search questions, headings and notes",
   "返事が届いてから比較できます": "Wait for a reply to compare",
   "選んだ変更を反映": "Apply selected changes",
-  "選んで反映": "Review changes"
+  "選んで反映": "Review changes",
+  "インターネット接続": "Internet access",
+  "コマンドが、まだ許可していない接続先と通信しようとしています。": "A command is trying to reach a host you have not allowed yet.",
+  "書き込み先や通信先の制限を外して実行します。": "Runs without the usual limits on where it can write and connect."
 });

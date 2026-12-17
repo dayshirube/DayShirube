@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 
+import claude_sandbox
 import journal_store
 
 CHANNEL = "DAYSHIRUBE_JOURNAL_CHANNEL"
@@ -254,28 +255,30 @@ def command(ws, argv):
     return [*profile(ws)[1],*argv]
 
 
-def claude_sandboxed(cwd, env):
+def launch_settings(argv):
+    return json.loads(argv[argv.index("--settings")+1]) if "--settings" in argv else {}
+
+
+def claude_sandboxed(cwd, env, argv=()):
     """True when Claude Code starts its own sandbox for shell commands.
 
     macOS cannot nest sandboxes, so Claude Code's would fail inside ours. Any doubt
     returns False, which keeps the whole process inside ours.
     """
-    if env.get("CLAUDE_CODE_SHELL_PREFIX"):
+    chosen = claude_sandbox.read(cwd, env)
+    if chosen is None:
         return False
-    home = Path(env.get("HOME") or Path.home())
-    config = Path(env.get("CLAUDE_CONFIG_DIR") or home/".claude")
-    on = False
-    # Lowest precedence first.
-    for path in (config/"settings.json", Path(cwd)/".claude/settings.json", Path(cwd)/".claude/settings.local.json",
-                 Path("/Library/Application Support/ClaudeCode/managed-settings.json")):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-            if "CLAUDE_CODE_SHELL_PREFIX" in (data.get("env") or {}):
-                return False
-            on = (data.get("sandbox") or {}).get("enabled", on)
-        except (OSError, ValueError, AttributeError, TypeError):
-            return False
-    return on is True
+    return {**chosen, **(launch_settings(argv).get("sandbox") or {})}.get("enabled") is True
+
+
+def without_sandbox_default(argv):
+    """Drop the sandbox DayShirube turned on at launch; it cannot start inside the outer one."""
+    settings = launch_settings(argv)
+    if "sandbox" not in settings:
+        return argv
+    del settings["sandbox"]
+    i = argv.index("--settings")
+    return [*argv[:i], *(["--settings", json.dumps(settings, ensure_ascii=False)] if settings else []), *argv[i+2:]]
 
 
 # Claude Code passes every shell command it starts to this wrapper as $1. A command in its
@@ -341,7 +344,7 @@ def launch(ws, argv, claude=False, codex=None, **kwargs):
         listener.listen(4)
         env = dict(kwargs["env"], **{CHANNEL:address})
         guarded = None
-        if claude and claude_sandboxed(kwargs.get("cwd") or os.getcwd(), env):
+        if claude and claude_sandboxed(kwargs.get("cwd") or os.getcwd(), env, argv):
             try:
                 guarded = claude_command(ws,argv,env,Path(folder.name))
             except (OSError, ValueError, AttributeError, TypeError):
@@ -355,6 +358,8 @@ def launch(ws, argv, claude=False, codex=None, **kwargs):
                 print(f"[owner mode] Codex check failed: {type(exc).__name__}", file=sys.stderr)
             if guarded is None:
                 print("[owner mode] Codex stays inside the outer sandbox, so its own sandbox cannot start", file=sys.stderr)
+        if claude and guarded is None:
+            argv = without_sandbox_default(argv)
         kwargs["env"] = guarded[1] if guarded else env
         proc = subprocess.Popen(guarded[0] if guarded else command(ws,argv),**kwargs)
         proc.guard = guarded[2] if guarded and len(guarded) > 2 else None

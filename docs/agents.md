@@ -1,6 +1,7 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
-> 最終更新: 2026-12-16
+> 最終更新: 2026-12-17
+> 変更履歴: 2026-12-17 Claude のチャットで、コマンドの制限（サンドボックス）を既定でオンにした。スキルの選択の記録を30日で消すようにした
 > 変更履歴: 2026-12-15 保留になった自動コミットを、次の返事で引き継ぐようにした
 > 変更履歴: 2026-12-13 初回設定の一覧で複数の AI の接続を確認できるようにした
 > 変更履歴: 2026-12-13 初回設定でログイン確認の後に本人が使用する AI を選ぶようにした
@@ -137,6 +138,8 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
 
 - PC のチャットで「おまかせ（確認が必要な操作は自動で拒否）」を選ぶと、Claude Code を自動判定モードで起動し、その回の起動引数で `permissions.denyInsteadOfPrompting` を有効にします。Claude Code v2.1.319 以降が対応します。 [出典：Claude Code の設定リファレンス](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting)
 - ユーザー設定（`~/.claude/settings.json`）の `permissions.denyInsteadOfPrompting: true` は起動引数で打ち消せず、すべての Claude チャットで承認カードが出なくなります。この設定があると、チャットは画面と AI にその旨を出します（`16_chat.py` の `_claude_user_denies_prompts`）。自動で拒否したいときはユーザー設定ではなく許可メニューで選びます。
+- Claude Code のサンドボックス（AI が実行するコマンドの書き込み先を作業フォルダ・ワークスペースなどに絞り、許可していない通信先は確認する）は、Claude Code の既定ではオフです。画面のチャットは、ユーザー・フォルダ・管理者のどの設定にも `sandbox.enabled` が無いときだけ、起動引数の `--settings` でオンにします（`tools/claude_sandbox.py`）。設定ファイルは書き換えず、`true`・`false` のどちらでも本人の指定を優先します。コマンドの自動許可（`autoAllowBashIfSandboxed`）は増やしません。Windows 単体と、`bubblewrap`・`socat` が無い Linux・WSL2 では使えず、これまでどおり制限なしで動きます。ファイルの編集ツール・フック・MCP は対象外で、悪意のある操作を完全に防ぐものではありません。[出典：Bash sandboxing overview](https://code.claude.com/docs/en/sandboxing)
+- 会計の帳簿を守るモード（`tools/journal_owner.py`）は macOS の制限を重ねられないため、既定のサンドボックスがオンならそれに帳簿の保護を足し、判断できないときは既定のほうを外して全体を包みます。
 - 探す順: 環境変数 `BRIDGE_CLAUDE_BIN` → PATH → よく入る場所（`~/.local/bin/claude`・`~/.claude/local/claude`・`/opt/homebrew/bin`・`/usr/local/bin`・nvm）→ **Mac の Claude デスクトップアプリに同梱の claude**（`~/Library/Application Support/Claude/claude-code/<版>/<ID>/claude.app/Contents/MacOS/claude`）。
 - 同梱版はアプリの更新で場所が変わるので、リンクは作らず毎回いちばん新しい版を探します。デスクトップアプリで一度 Code タブを開くと置かれます。
 - 確認: `python3 tools/claude_setup.py status`（場所・版・どこで見つけたか）。画面では設定 → AI の Claude Code の「詳細」。
@@ -279,7 +282,7 @@ OpenAI の Decisions API（`POST /v1/decisions`、モデルは `gpt-6-luna` だ�
 
 - **今なにする？**（今日の画面）: 終わっていないタスク（最大250）と「休む」から1つ選ぶ。`/api/decide`。
 - **チャットの振り分け**（DayShirube AI）: 依頼を「朝の計画・棚卸・メモ・タスクの変更・軽い質問・本格的な作業」に振り分ける（`decide.route`）。
-- **スキルの選択**（どの AI のチャットでも。設定の `skill_pick` がオンのとき）: 依頼の文と、その場所で使えるスキルの名前・説明（本文は送らない）から、合うものを 0〜2 個選び、システムの指示に「まずこれを読んで」と足す。合うものが無ければ渡さない。失敗・4秒を超えたら渡さずに進む（`tools/skill_pick.py`。選んだ記録は `.bridge/skill_picks.jsonl`）。Cloud に接続済みなら、どの AI のチャットでも Cloud の `skill_pick` で選び、試用枠・利用枠に計上する。未接続なら個人の OpenAI API キーを使う。Cloud の自動選択に失敗した場合も、チャットは続く。Cloud 経由で DayShirube AI にスキルを選ぶときの候補は、本体の `skills`・`skills-global` とワークスペースの `skills`。Claude・Codex の候補はその場所で使えるスキル。「続けて」「はい、お願いします」など相づちだけの返事は選ばず、記録もしない。チャットの「スキルの選択」は、選んだときと失敗したときだけ出す。
+- **スキルの選択**（どの AI のチャットでも。設定の `skill_pick` がオンのとき）: 依頼の文と、その場所で使えるスキルの名前・説明（本文は送らない）から、合うものを 0〜2 個選び、システムの指示に「まずこれを読んで」と足す。合うものが無ければ渡さない。失敗・4秒を超えたら渡さずに進む（`tools/skill_pick.py`。選んだ記録は `.bridge/skill_picks.jsonl`。依頼の先頭120字を含むので、30日を過ぎた行は設定のオン・オフに関係なく1日1回消す）。Cloud に接続済みなら、どの AI のチャットでも Cloud の `skill_pick` で選び、試用枠・利用枠に計上する。未接続なら個人の OpenAI API キーを使う。Cloud の自動選択に失敗した場合も、チャットは続く。Cloud 経由で DayShirube AI にスキルを選ぶときの候補は、本体の `skills`・`skills-global` とワークスペースの `skills`。Claude・Codex の候補はその場所で使えるスキル。「続けて」「はい、お願いします」など相づちだけの返事は選ばず、記録もしない。チャットの「スキルの選択」は、選んだときと失敗したときだけ出す。
 - **会話の道具の絞り込み**（Claude Code のチャット。`skill_pick` がオンのとき）: スキルを選ぶのと同じ1回の呼び出しで、Cloud の `chat_plan` に「道具」（standard／parallel）と「外部の接続」（off／on）も選ばせる。standard なら `--disallowedTools` に Agent・Workflow（毎回約1.3万トークン）を足し、off なら環境変数 `ENABLE_CLAUDEAI_MCP_SERVERS=false` で claude.ai につないだ接続（メール・カレンダー・Slack など）だけを外す。このコンピューターの Claude Code に登録した MCP・プラグインの MCP・承認カードの MCP は残る。ワークスペースで毎回読む量が約4.5万→約3万トークンになる。外したものはシステムの指示で AI に伝え、要るなら一言言わせる。同じ会話の途中では外さない（道具の一覧はキャッシュの先頭なので、外すとキャッシュを全部書き直すことになる。足すのはよい）。選んだ構成は `.bridge/chat_plans.json`（会話ごと）と `.bridge/chat_plan_log.jsonl` に残す。入口が `chat_plan` に対応していない・失敗したときは、スキルだけ選んで全部の道具で動かす（`tools/chat_plan.py`）。同じ呼び出しで「深さ」（light／standard／deep）も選び、チャットのモデルが **おまかせ**（`auto`）のときだけ使う: light・standard＝Sonnet・medium、deep＝Opus・high（会話で深さを選んでいればそれを優先）。Codex の **おまかせ** も同じ選択の深さだけを使い、light＝Terra・medium、standard・deep＝Sol・medium（名前は `profile.yaml` の `agents.codex.auto` で深さごとに変えられる。例 `{light: gpt-6.1-terra, deep: {model: gpt-6.2-sol, effort: high}}`）。どちらも会話の途中で軽いほうへは戻さない。同じ会話では軽いほうへ戻さない（モデルを替えるとキャッシュが作り直しになる）。選べなかったときは standard。チャットに「モデルの選択（おまかせ）」と出す。
 - **新しいスキルの案**（設定の `skill_seed` がオンのとき。`skill_pick` も必要）: 週に1回、`.bridge/skill_picks.jsonl` の合うスキルが無かった依頼（30日分・相づちを除く・前回送った分より後）を作業フォルダごとにまとめ、3件以上あれば依頼の文（先頭120字・日付。多いときは日ごとに均等に最大200件）と、その場所で使えるスキルの名前・説明を Claude Code（sonnet・ツールなし）に送る。同じ種類の作業を別々の機会（同じ日のひと続きのやり取りは1回）に3回以上頼まれていれば、SKILL.md の下書きを最大2件作り `.bridge/skill_seeds/` に置く（`tools/skill_seed.py`）。「スキルを育てる」に「新しいスキルの案」として出し、「スキルにする」で置き場所に追加する（ワークスペースで出た依頼は `skills/`、登録した作業フォルダは `.claude/skills/`、それ以外（本体のフォルダを含む）はユーザー共通の `skills-user/`。リンクも張り直す）。「見送る」とその名前は次から案にしない（`.bridge/skill_seed_state.json`）。
 - **会話の中での提案**（`skill_grow` か `skill_seed` がオンのとき）: スキルを使わずに段取りのある作業を終えたら、AI が「この進め方をスキルにしますか」と一言添える。頼まれたら AI が下書きを書き、`tasks.py skill new <名前> --from <下書き> [--scope user|workspace|<フォルダ>]` で登録する（既定の置き場所は今のフォルダに合わせる。上と同じ）。

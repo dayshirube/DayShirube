@@ -9,13 +9,16 @@ AI は自分でもスキルを選ぶが、数が増えると選び間違い・�
 - 止める: 設定の skill_pick がオフ・profile.yaml の bridge_ai: false・OpenAI のキーも Cloud のつなぎも無い・API が遅い／失敗したとき（チャットはそのまま進む）
 - 選ばない: 「続けて」「はい」など相づちだけの返事（記録もしない）
 - 表示: 選んだときと失敗したときだけチャットに出す。合うものが無いときは出さない
-- 記録: .bridge/skill_picks.jsonl（いつ・どこで・何を選んだか。合うものが無かった依頼は新しいスキルの案の材料。tools/skill_seed.py）
+- 記録: .bridge/skill_picks.jsonl（いつ・どこで・何を選んだか。合うものが無かった依頼は新しいスキルの案の材料。tools/skill_seed.py）。30日を過ぎた行は1日1回消す
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
+import tempfile
+import threading
 from pathlib import Path
 
 NONE = "なし"
@@ -23,6 +26,8 @@ MAX_PICK = 2
 MIN_PROB = 0.25        # 2つ目以降はこの確率以上だけ
 MIN_FIRST = 0.35       # 1つ目もこれ未満なら渡さない
 TIMEOUT = 4
+KEEP_DAYS = 30         # nothing reads older rows (skill_seed.DAYS, skill_grow._selection_counts)
+_LOG_LOCK = threading.Lock()
 
 
 def _front(md: Path) -> dict:
@@ -145,11 +150,41 @@ def record(ws: Path, cwd: Path, message: str, res: dict, agent: str) -> None:
     f = ws / ".bridge" / "skill_picks.jsonl"
     try:
         f.parent.mkdir(parents=True, exist_ok=True)
-        with f.open("a", encoding="utf-8") as fp:
+        with _LOG_LOCK, open(f, "a", encoding="utf-8", opener=lambda p, flags: os.open(p, flags, 0o600)) as fp:
             fp.write(json.dumps({"at": dt.datetime.now().isoformat(timespec="seconds"), "agent": agent, "cwd": str(cwd),
                                  "q": message[:120], "skills": res.get("skills") or [], "sec": res.get("sec")}, ensure_ascii=False) + "\n")
     except OSError:
         pass
+
+
+def prune(ws: Path, today: dt.date | None = None) -> int:
+    """Delete rows older than KEEP_DAYS (and unreadable ones), whatever the settings are. Returns how many."""
+    f = ws / ".bridge" / "skill_picks.jsonl"
+    oldest = ((today or dt.date.today()) - dt.timedelta(days=KEEP_DAYS)).isoformat()
+
+    def fresh(line: str) -> bool:
+        try:
+            return str(json.loads(line)["at"])[:10] >= oldest
+        except (ValueError, TypeError, KeyError):
+            return False
+
+    with _LOG_LOCK:
+        if not f.is_file() or f.is_symlink():
+            return 0
+        rows = f.read_text(encoding="utf-8", errors="replace").removesuffix("\n").split("\n")   # a request may hold U+2028
+        keep = [r for r in rows if fresh(r)]
+        if len(keep) == len(rows):
+            if os.name != "nt":
+                f.chmod(0o600)
+            return 0
+        fd, temp = tempfile.mkstemp(dir=f.parent)   # created readable by the owner only
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fp:
+                fp.write("".join(r + "\n" for r in keep))
+            os.replace(temp, f)
+        finally:
+            Path(temp).unlink(missing_ok=True)
+        return len(rows) - len(keep)
 
 
 def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja") -> tuple[str, dict | None]:

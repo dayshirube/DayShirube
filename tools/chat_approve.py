@@ -78,6 +78,9 @@ def _program(command: str) -> str:
     return "…" if command else ""
 
 
+NETWORK_TOOL = "SandboxNetworkAccess"   # Claude Code's question when a sandboxed command wants a new host
+
+
 def _preview(name: str, inp: dict) -> str:
     # シェルの引数や任意の説明文には、書式で検出できない秘密も入り得る。
     if name in ("Bash", "PowerShell"):
@@ -86,6 +89,9 @@ def _preview(name: str, inp: dict) -> str:
         if cwd := inp.get("cwd"):
             preview = f"{preview} （{cwd}）"
         return _mask(preview)
+    if name == NETWORK_TOOL:
+        host = str(inp.get("host") or "")
+        return host if re.fullmatch(r"[\w.:*\[\]-]{1,255}", host) else ""
     return _mask(str(inp.get("file_path") or inp.get("notebook_path") or inp.get("path") or ""))
 
 
@@ -154,6 +160,8 @@ def _shell_summary(name: str, inp: dict) -> str | None:
 
 def shell_words(name: str, inp: dict) -> dict:
     """Plain-language fields for a shell operation: summary / effects / note (the AI's explanation)."""
+    if name == NETWORK_TOOL:
+        return {"summary": command_words.NEW_HOST}
     if name not in ("Bash", "PowerShell"):
         return {}
     summary = _shell_summary(name, inp)
@@ -161,6 +169,8 @@ def shell_words(name: str, inp: dict) -> dict:
     effects = command_words.effects(str(inp.get("command") or "") or "\n".join(commands or []))
     if summary:
         effects = [e for e in effects if e != command_words.RUN]
+    if inp.get("dangerouslyDisableSandbox") is True:
+        effects = [command_words.UNSANDBOXED, *(effects or ([] if summary else [command_words.RUN]))]
     words = {"summary": summary, "effects": effects, "note": command_words.note(inp)}
     return {key: value for key, value in words.items() if value}
 

@@ -65,6 +65,7 @@ class ChatApprove(unittest.TestCase):
         }.items():
             stack.enter_context(patch.object(tasks, name, val))
         stack.enter_context(patch("harness.ChatGuard", return_value=None))
+        self.sandbox = stack.enter_context(patch("claude_sandbox.defaults", return_value={"enabled": True}))
 
     def wait(self, job, pred):
         end = time.monotonic() + 10
@@ -177,6 +178,18 @@ print(json.dumps({"type": "result", "is_error": False}))
                 self.assertEqual(chat_approve._shell_summary("Bash", {"command": command}), expected)
         self.assertIsNone(chat_approve._shell_summary("Bash", {"commands": ["git status"]}))
 
+    def test_sandbox_questions_say_what_is_asked(self):
+        def card(name, inp):
+            return {"text": chat_approve._preview(name, inp), **chat_approve.shell_words(name, inp)}
+        S = chat_approve.command_words
+        self.assertEqual(card("SandboxNetworkAccess", {"host": "registry.example.com"}),
+                         {"text": "registry.example.com", "summary": S.NEW_HOST})
+        self.assertEqual(card("SandboxNetworkAccess", {"host": "x <b>\n"})["text"], "")
+        out = {"dangerouslyDisableSandbox": True}
+        self.assertEqual(card("Bash", {"command": "rm note.txt", **out})["effects"], [S.UNSANDBOXED, S.SENTENCES["delete"]])
+        self.assertEqual(card("Bash", {"command": "other-tool", **out})["effects"], [S.UNSANDBOXED, S.RUN])
+        self.assertNotIn("effects", card("Bash", {"command": "other-tool"}))
+
     def test_deny_tells_the_reason(self):
         done = self.run_with(False)
         self.assertFalse(done["ok"])   # 偽の claude は、拒否を失敗として返す（理由の文を確かめるため）
@@ -193,6 +206,18 @@ print(json.dumps({"type": "result", "is_error": False}))
         self.assertNotIn("--mcp-config", argv)
         self.assertIn("やって", argv)
 
+    def test_sandbox_default_reaches_every_chat_that_can_run_commands(self):
+        self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\nopen(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
+                             "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}))\n")
+        for mode, default, expected in (("safe", {"enabled": True}, {"enabled": True}), ("auto", {"enabled": True}, {"enabled": True}),
+                                        ("auto", {}, None), ("reply", {"enabled": True}, None)):
+            with self.subTest(mode=mode, default=default):
+                self.sandbox.return_value = default
+                self.wait(tasks.chat_start("やって", None, None, mode, ask=False), lambda r: r["done"])
+                argv = json.loads(Path(str(self.fake) + ".argv").read_text())
+                settings = json.loads(argv[argv.index("--settings") + 1]) if "--settings" in argv else {}
+                self.assertEqual(settings.get("sandbox"), expected)
+
     def test_auto_deny_keeps_auto_mode_without_opening_approval_cards(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
                              "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
@@ -208,7 +233,7 @@ print(json.dumps({"type": "result", "is_error": False}))
         argv = json.loads(Path(str(self.fake) + ".argv").read_text())
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "auto")
         self.assertEqual(json.loads(argv[argv.index("--settings") + 1]),
-                         {"permissions": {"denyInsteadOfPrompting": True}, "fastMode": True})
+                         {"permissions": {"denyInsteadOfPrompting": True}, "fastMode": True, "sandbox": {"enabled": True}})
         self.assertNotIn("--permission-prompt-tool", argv)
         self.assertNotIn("--mcp-config", argv)
         self.assertIn("おまかせ（自動判定）", argv[argv.index("--append-system-prompt") + 1])

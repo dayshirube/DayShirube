@@ -1,4 +1,5 @@
 """チャットの依頼に合うスキルの選択（tools/skill_pick.py）: 使えるスキルの集め方・確率からの選び方・オフや失敗のとき。API にはつながない。"""
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -129,6 +130,35 @@ class SkillPick(unittest.TestCase):
         self.assertIn('DayShirube Cloud', ev['name'])
         self.assertIn('自動選択ができなかった', ev['text'])
         direct.assert_not_called()
+
+    def test_old_requests_are_pruned(self):
+        import datetime as dt
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+            self.assertEqual(sp.prune(ws), 0)
+            log = ws / ".bridge" / "skill_picks.jsonl"
+            sp.record(ws, ws, "new\u2028request", {}, "claude")
+            if os.name != "nt":
+                self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+            new = log.read_text(encoding="utf-8")
+            today = dt.date.today()
+            row = lambda days: json.dumps({"at": f"{today - dt.timedelta(days=days)}T10:00:00", "q": f"day {days}"}) + "\n"
+            log.write_text(row(31) + "broken private text\n" + row(30) + new, encoding="utf-8")
+            log.chmod(0o644)
+            self.assertEqual(sp.prune(ws, today), 2)
+            self.assertEqual(log.read_text(encoding="utf-8"), row(30) + new)
+            self.assertEqual(sp.prune(ws, today), 0)
+            if os.name != "nt":
+                self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+            self.assertEqual([x.name for x in log.parent.iterdir()], [log.name])
+
+    def test_pruning_runs_with_the_features_off(self):
+        import skill_grow
+        with mock.patch.object(sp, "prune") as prune, mock.patch("time.sleep", side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            skill_grow.loop(Path("/nowhere"), lambda: [], lambda: {})
+        prune.assert_called_once()
 
 
 if __name__ == '__main__':

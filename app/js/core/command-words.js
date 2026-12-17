@@ -3,7 +3,10 @@
 "use strict";
 
 const isShellTool = (name) => name === "Bash" || name === "PowerShell";
-const toolLabel = (name) => (isShellTool(name) ? tr("ターミナル") : name);
+// Claude Code asks with this name when a sandboxed command wants to reach a new host.
+const approvalToolName = (name) => (name === "SandboxNetworkAccess" ? tr("インターネット接続") : name || "");
+const toolLabel = (name) => (isShellTool(name) ? tr("ターミナル") : approvalToolName(name));
+const approvalHasWords = (card) => isShellTool(card.name) || !!card.summary;
 
 function approvalLines(card) {
   const lines = [card.summary, ...(card.effects || [])].filter(Boolean).map((s) => tr(s));

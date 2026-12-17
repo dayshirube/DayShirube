@@ -113,6 +113,20 @@ const launchChromium = require('./browser-launch.cjs');
     await otherCard.getByText('other-tool …', { exact: true }).waitFor();
     await otherCard.getByText('この操作の内容は、コマンドからは自動で判定できません。', { exact: true }).waitFor();
     await card.getByText('AI の説明：' + ask.note, { exact: true }).waitFor();
+    // A sandboxed command asking for a new host. Rendered apart so the live chat does not scroll.
+    await page.evaluate(job => {
+      const box = document.createElement('div');
+      box.id = 'net-card';
+      box.style.cssText = 'position:fixed;top:0;left:0;width:560px;z-index:9999';
+      box.innerHTML = chatApproveHtml({ job, id: 'net', name: 'SandboxNetworkAccess', text: 'registry.example.com', summary: 'コマンドが、まだ許可していない接続先と通信しようとしています。' });
+      document.body.append(box);
+    }, job);
+    const netCard = page.locator('#net-card .chat-approve.open');
+    assert.equal(await netCard.locator('.chat-approve-tool').textContent(), 'インターネット接続');
+    assert.equal(await netCard.locator('.chat-approve-text').textContent(), 'registry.example.com');
+    await netCard.getByText('コマンドが、まだ許可していない接続先と通信しようとしています。', { exact: true }).waitFor();
+    if (process.argv[6]) await netCard.screenshot({ path: process.argv[6] });
+    await page.evaluate(() => document.getElementById('net-card').remove());
     // A shell row reads as a sentence; the command opens from it.
     const groups = log.locator('.chat-tools');
     const sayRow = log.locator('.cmd-say');

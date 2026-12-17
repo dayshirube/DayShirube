@@ -21,7 +21,7 @@ function chatApproveEvent(msgs, run, e) {
 }
 function chatApproveHtml(m) {
   const open = m.answer === undefined && CH.runs[m.job];
-  const tool = `<span class="chat-approve-tool">${esc(m.name || "")}</span>`;
+  const tool = `<span class="chat-approve-tool">${esc(approvalToolName(m.name))}</span>`;
   const preview = m.text ? `<code class="chat-approve-text">${esc(m.text)}</code>` : "";
   if (!open) {   // 答えたあとは、ツールの行と同じ小さな1行にする
     const [cls, icon, label] = m.answer === true ? ["ok", I.check, tr(m.remembered ? "許可を記憶しました" : "許可しました")]
@@ -37,7 +37,7 @@ function chatApproveHtml(m) {
   const command = m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : "";
   const shell = isShellTool(m.name);
   const terminal = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></svg>';
-  const words = shell ? approvalWordsHtml(m) : "";
+  const words = approvalHasWords(m) ? approvalWordsHtml(m) : "";
   return `<div class="chat-approve open" data-approve-id="${esc(m.id)}">
     <div class="chat-approve-head">
       ${aiOrb(true)}<b>${tr("許可しますか？")}</b>
