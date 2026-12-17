@@ -36,6 +36,19 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForFunction(() => !document.querySelector('[data-sg-seed]'));
     assert.deepEqual(sent, [{ action: 'seed_adopt', id: 'a'.repeat(32) }]);
     assert.match(await page.locator('[data-sg-panel] .empty').innerText(), /気づきを記録/);
+
+    // A pack's skill names its pack; a draft older than the skill offers a rebuild, not adoption.
+    const row = { name: 'trend', scope: 'pack:trend-watch', available: true, copied: false, notes: [{ text: '出典の日付も確かめる' }],
+      proposal: { id: 'b'.repeat(32), summary: '確認を追加', diff: '--- \n+++ \n+確認', at: '2026-12-10T10:00:00', stale: true } };
+    const paint = data => page.evaluate(value => { SKILL_GROW.rows = [value]; paintSkillGrow(); }, data);
+    await paint(row);
+    const grown = page.locator('[data-sg-name="trend"]');
+    assert.match(await grown.innerText(), /パック: trend-watch[\s\S]*作り直してください/);
+    assert.equal(await grown.locator('[data-sg-action="adopt"]').count(), 0);
+    if (shots) await page.screenshot({ path: shots + '/skill-grow-stale.png' });
+    await paint({ ...row, copied: true, proposal: { ...row.proposal, stale: false } });
+    assert.match(await grown.innerText(), /自分用のコピー/);
+    assert.equal(await grown.locator('[data-sg-action="adopt"]').count(), 1);
     assert.deepEqual(errors, []);
     console.log('skill-grow-seed: ok');
   } finally {

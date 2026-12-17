@@ -184,6 +184,78 @@ class SkillGrow(unittest.TestCase):
         self.assertIsNotNone(grow.overview(self.ws, [])[0]["proposal"])
         self.assertEqual(grow.auto_history(self.ws), [])
 
+    def pack(self, base: Path, pack_id: str, manifest: str = "") -> Path:
+        skill = base / "packs" / pack_id / "skills" / "packed" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        (base / "packs" / pack_id / "pack.yaml").write_text(f"id: {pack_id}\n{manifest}", encoding="utf-8")
+        skill.write_text(BEFORE.replace("name: sample", "name: packed"), encoding="utf-8")
+        return skill
+
+    def test_own_pack_skill_is_edited_in_place(self):
+        skill = self.pack(self.ws, "mine")
+        self.assertEqual(grow.scope_for(self.ws, [], "packed", path=str(skill)), "pack:mine")
+        scope = grow.scope_for(self.ws, [], "packed")
+        self.assertFalse(grow.shipped(self.ws, scope))
+        grow.add_note(self.ws, [], "packed", scope, "前回の Try を先に確認")
+        auto_on = {"preferences": {"skill_grow": True, "skill_grow_auto_adopt": True}}
+        ask = lambda p: answer(p).replace("name: sample", "name: packed")
+        grow.auto(self.ws, [], auto_on, today=dt.date(2026, 11, 30), ask=ask)
+        self.assertIn("前回の Try", skill.read_text(encoding="utf-8"))
+
+    def test_added_and_built_in_packs_wait_for_review_and_get_a_copy(self):
+        fake_core = self.root / "core"
+        built_in = self.pack(fake_core, "official")
+        added = self.pack(self.ws, "added", "source: someone/pack\n")
+        ask = lambda p: answer(p).replace("name: sample", "name: packed")
+        with patch.object(grow, "CORE", fake_core):
+            self.assertTrue(grow.shipped(self.ws, "pack:official"))
+            for agent in (".claude", ".agents"):
+                link = self.ws / agent / "skills" / "packed"
+                link.parent.mkdir(parents=True)
+                link.symlink_to(added.parent, target_is_directory=True)
+            grow.add_note(self.ws, [], "packed", "pack:added", "前回の Try を先に確認")
+            auto_on = {"preferences": {"skill_grow": True, "skill_grow_auto_adopt": True}}
+            grow.auto(self.ws, [], auto_on, today=dt.date(2026, 11, 30), ask=ask)
+            row = grow.overview(self.ws, [])[0]
+            self.assertTrue(row["copied"])
+            grow.decide(self.ws, [], "packed", "pack:added", row["proposal"]["id"], adopt=True)
+        self.assertNotIn("前回の Try", added.read_text(encoding="utf-8"))
+        self.assertNotIn("前回の Try", built_in.read_text(encoding="utf-8"))
+        self.assertIn("前回の Try", (self.ws / "skills" / "packed" / "SKILL.md").read_text(encoding="utf-8"))
+
+    def test_outdated_draft_is_rebuilt(self):
+        opt_in = {"preferences": {"skill_grow": True}}
+        today = dt.date(2026, 11, 30)
+        self.note()
+        self.note("締めの曜日も確認")
+        grow.auto(self.ws, [], opt_in, today=today, ask=answer)
+        first = grow.overview(self.ws, [])[0]["proposal"]
+        self.assertFalse(first["outdated"])
+        grow.auto(self.ws, [], opt_in, today=today + dt.timedelta(days=7), ask=answer)
+        self.assertEqual(grow.overview(self.ws, [])[0]["proposal"]["id"], first["id"])
+        self.skill.write_text(BEFORE + "\n手元で追記。\n", encoding="utf-8")
+        self.assertTrue(grow.overview(self.ws, [])[0]["proposal"]["stale"])
+        grow.auto(self.ws, [], opt_in, today=today + dt.timedelta(days=14), ask=answer)
+        second = grow.overview(self.ws, [])[0]["proposal"]
+        self.assertNotEqual(second["id"], first["id"])
+        self.note("対象週の日付も確かめる")
+        self.assertTrue(grow.overview(self.ws, [])[0]["proposal"]["outdated"])
+        grow.auto(self.ws, [], opt_in, today=today + dt.timedelta(days=21), ask=answer)
+        self.assertNotEqual(grow.overview(self.ws, [])[0]["proposal"]["id"], second["id"])
+
+    def test_done_closes_notes_and_drops_draft(self):
+        first = self.note()
+        self.note("締めの曜日も確認")
+        self.make()
+        with self.assertRaisesRegex(ValueError, "該当する気づき"):
+            grow.done(self.ws, [], "sample", "workspace", ["zzz"])
+        self.assertEqual(grow.done(self.ws, [], "sample", "workspace", [first["id"][:8]]), 1)
+        row = grow.overview(self.ws, [])[0]
+        self.assertIsNone(row["proposal"])
+        self.assertEqual(len(row["notes"]), 1)
+        self.assertEqual(grow.done(self.ws, [], "sample", "workspace"), 1)
+        self.assertEqual(grow.overview(self.ws, []), [])
+
     def test_fenced_answer(self):
         self.note()
         draft = self.make(ask=lambda p: "```json\n" + answer(p) + "\n```")

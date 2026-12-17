@@ -25,7 +25,7 @@ import skill_import
 from contained_paths import child, linked, check_tree
 
 CORE = Path(__file__).resolve().parent.parent
-COMMANDS = {"note", "proposals", "grow", "adopt", "dismiss", "revert", "new"}
+COMMANDS = {"note", "proposals", "grow", "adopt", "dismiss", "done", "revert", "new"}
 AUTO_DAYS = 7
 AUTO_MIN_NOTES = 2
 SMALL_ADDED = 15     # 自動で採用する「小さな直し」: 足す行の上限
@@ -51,10 +51,21 @@ def _name(raw: str) -> str:
     return name
 
 
+def _pack_roots(ws: Path) -> dict[str, Path]:
+    """Skills owned by packs ("pack:<id>"). The workspace copy wins over a built-in pack with the same id."""
+    roots: dict[str, Path] = {}
+    for base in (ws / "packs", CORE / "packs"):
+        for manifest in sorted(base.glob("*/pack.yaml")):
+            if (manifest.parent / "skills").is_dir():
+                roots.setdefault(f"pack:{manifest.parent.name}", manifest.parent / "skills")
+    return roots
+
+
 def _roots(ws: Path, folders) -> dict[str, Path]:
     if ws == CORE or CORE in ws.parents:
         return {}
     return {
+        **_pack_roots(ws),
         **{str(p): p / ".claude" / "skills" for p in (Path(f).resolve() for f in folders) if p not in (ws, CORE)},
         "workspace": ws / "skills",
         "user": ws / "skills-user",
@@ -74,6 +85,23 @@ def _skill(ws: Path, folders, name: str, scope: str) -> Path | None:
     return path if path.is_file() else None
 
 
+def shipped(ws: Path, scope: str) -> bool:
+    """Whether an update replaces this skill (the core, built-in packs, packs added from elsewhere).
+    Adopted changes go to a personal copy, and never without review."""
+    if scope in ("core", "core-global"):
+        return True
+    root = _pack_roots(ws).get(scope)
+    if root is None:
+        return False
+    if CORE in root.parents:
+        return True
+    try:
+        manifest = yaml.safe_load((root.parent / "pack.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return True
+    return not isinstance(manifest, dict) or bool(manifest.get("source") or manifest.get("source_catalog"))
+
+
 def scope_for(ws: Path, folders, name: str, *, path: str = "", cwd: Path | None = None) -> str:
     if path:
         target = Path(path).resolve()
@@ -81,7 +109,7 @@ def scope_for(ws: Path, folders, name: str, *, path: str = "", cwd: Path | None 
             if _skill(ws, folders, name, scope) == target:
                 return scope
         raise ValueError("DayShirube が管理するスキルを選んでください")
-    order = dict.fromkeys((str(cwd.resolve()) if cwd else "", "workspace", "user", "core", "core-global"))
+    order = dict.fromkeys((str(cwd.resolve()) if cwd else "", "workspace", "user", "core", "core-global", *_pack_roots(ws)))
     for scope in order:
         if scope == "workspace" and cwd and str(cwd.resolve()) in _roots(ws, folders):
             continue
@@ -166,6 +194,23 @@ def add_note(ws: Path, folders, name: str, scope: str, text: str) -> dict:
         row = {"id": uuid.uuid4().hex, "at": _now(), "skill": name, "scope": scope, "text": text, "status": "open"}
         _save_notes(ws, [*rows, row])
         return row
+
+
+def done(ws: Path, folders, name: str, scope: str, ids=()) -> int:
+    """Close notes already written into SKILL.md by hand, and drop the draft that was waiting on them."""
+    if not _skill(ws, folders, name, scope):
+        raise ValueError(f"スキル {name} が見つかりません")
+    with change_lock(ws):
+        rows = _rows(ws)
+        hits = [row for row in rows if (row["skill"], row["scope"], row["status"]) == (name, scope, "open")
+                and (not ids or any(row["id"].startswith(i) for i in ids))]
+        if not hits or any(not i or not any(row["id"].startswith(i) for row in hits) for i in ids):
+            raise ValueError(f"{name} に該当する気づきがありません")
+        for row in hits:
+            row.update(status="adopted", closed=_now())
+        _save_notes(ws, rows)
+        _proposal_file(ws, name, scope).unlink(missing_ok=True)
+    return len(hits)
 
 
 def _save_notes(ws: Path, rows: list[dict]) -> None:
@@ -259,6 +304,11 @@ def _version(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _outdated(p: dict, text: str, open_ids: set[str]) -> bool:
+    """The skill changed after the draft, or newer notes are not in it: waiting longer cannot help."""
+    return _version(text) != p["base"] or bool(open_ids - set(p["notes"]))
+
+
 def make(ws: Path, folders, name: str, scope: str, *, ask=None, automatic: bool = False) -> dict:
     path = _skill(ws, folders, name, scope)
     if not path:
@@ -268,13 +318,10 @@ def make(ws: Path, folders, name: str, scope: str, *, ask=None, automatic: bool 
         notes = _open(ws, name, scope)
         if not notes:
             raise ValueError(f"{name} には気づきがありません")
-        if file.exists():
-            if automatic:
-                raise ValueError("このスキルに確認待ちの改善案があります")
-            existing = _read_proposal(file)
-        else:
-            existing = None
+        existing = _read_proposal(file)
         old = path.read_text(encoding="utf-8")
+        if automatic and existing and not _outdated(existing, old, {row["id"] for row in notes}):
+            raise ValueError("このスキルに確認待ちの改善案があります")
         _front(old)
     payload = {"skill": old, "notes": [row["text"] for row in notes]}
     if len(_json_text(payload)) > MAX_INPUT:
@@ -315,7 +362,7 @@ def make(ws: Path, folders, name: str, scope: str, *, ask=None, automatic: bool 
 
 
 def _override(ws: Path, path: Path, name: str, scope: str, p: dict) -> Path:
-    if scope == "core":
+    if scope != "core-global":   # the core and packs are linked from the workspace
         root = ws / "skills"
         links = (ws / ".claude" / "skills", ws / ".agents" / "skills")
     else:
@@ -353,7 +400,7 @@ def _override(ws: Path, path: Path, name: str, scope: str, p: dict) -> Path:
         shutil.copytree(path.parent, stage, symlinks=True)
         check_tree(stage)
         _write(stage / "SKILL.md", p["new"])
-        _write(stage / marker.name, _json_text({"from": str(path.parent.relative_to(CORE)), "at": _now(), "proposal": p["id"]}) + "\n")
+        _write(stage / marker.name, _json_text({"from": str(path.parent.relative_to(CORE if CORE in path.parents else ws)), "at": _now(), "proposal": p["id"]}) + "\n")
         stage.rename(target)
     changed = []
     try:
@@ -386,11 +433,11 @@ def decide(ws: Path, folders, name: str, scope: str, proposal_id: str, *, adopt:
             if not p["new"] or path is None:
                 raise ValueError("採用できる改善案か手順書がありません")
             old = path.read_text(encoding="utf-8")
-            core = scope in ("core", "core-global")
-            if _version(old) != p["base"] and (core or old != p["new"]):
+            copied = shipped(ws, scope)
+            if _version(old) != p["base"] and (copied or old != p["new"]):
                 raise ValueError("改善案を作ったあとに手順書が変わりました。作り直してください")
             _validate(old, p["new"])
-            if core:
+            if copied:
                 path = _override(ws, path, name, scope, p)
             elif old != p["new"]:
                 if (path.parent / skill_import.SOURCE).is_file():
@@ -408,7 +455,7 @@ def decide(ws: Path, folders, name: str, scope: str, proposal_id: str, *, adopt:
 
 
 def small(diff: str, old: str, new: str) -> bool:
-    """確認せずに採用してよい小さな直しか。本体のスキル・説明や設定の変更・見出しの削除は確認に回す。"""
+    """確認せずに採用してよい小さな直しか。本体や追加したパックのスキル・説明や設定の変更・見出しの削除は確認に回す。"""
     if not diff or _front(old) != _front(new):
         return False
     body = [line for line in diff.splitlines()[2:] if not line.startswith("@@")]
@@ -429,7 +476,7 @@ def auto_history(ws: Path) -> list[dict]:
 
 def _try_auto_adopt(ws: Path, folders, p: dict) -> bool:
     path = _skill(ws, folders, p["skill"], p["scope"])
-    if p["scope"] in ("core", "core-global") or not path or not small(p["diff"], path.read_text(encoding="utf-8"), p["new"]):
+    if shipped(ws, p["scope"]) or not path or not small(p["diff"], path.read_text(encoding="utf-8"), p["new"]):
         return False
     old = path.read_text(encoding="utf-8")
     decide(ws, folders, p["skill"], p["scope"], p["id"], adopt=True)
@@ -467,8 +514,13 @@ def overview(ws: Path, folders) -> list[dict]:
         for file in proposals.glob("*.json"):
             p = _read_proposal(file)
             group = groups.setdefault((p["skill"], p["scope"]), {"notes": [], "proposal": None})
-            group["proposal"] = {k: p[k] for k in ("id", "summary", "diff", "at")}
-        rows = [{"name": name, "scope": scope, "available": bool(_skill(ws, folders, name, scope)), **group}
+            path = _skill(ws, folders, p["skill"], p["scope"])
+            text = path.read_text(encoding="utf-8") if path else ""
+            group["proposal"] = {**{k: p[k] for k in ("id", "summary", "diff", "at")},
+                                 "stale": _version(text) != p["base"],
+                                 "outdated": _outdated(p, text, {row["id"] for row in group["notes"]})}
+        rows = [{"name": name, "scope": scope, "available": bool(_skill(ws, folders, name, scope)),
+                 "copied": shipped(ws, scope), **group}
                 for (name, scope), group in sorted(groups.items())]
     import skill_seed   # 新しいスキルの案（種）も同じ一覧に出す
     return rows + [{"name": s["name"], "scope": s["scope"], "available": True, "notes": [], "proposal": None,
@@ -513,6 +565,7 @@ def _selection_counts(ws: Path, folders, today: dt.date) -> Counter:
     """最近の自動選択の回数。依頼本文は改善案の入力に使わない。"""
     file = ws / ".bridge" / "skill_picks.jsonl"
     counts = Counter()
+    scopes: dict[tuple[str, Path], str | None] = {}   # the log repeats the same few skills thousands of times
     if not file.is_file():
         return counts
     cutoff = today - dt.timedelta(days=30)
@@ -524,10 +577,13 @@ def _selection_counts(ws: Path, folders, today: dt.date) -> Counter:
             cwd = Path(row["cwd"])
             for picked in row["skills"]:
                 name = picked["name"]
-                try:
-                    counts[name, scope_for(ws, folders, name, cwd=cwd)] += 1
-                except ValueError:
-                    continue
+                if (name, cwd) not in scopes:
+                    try:
+                        scopes[name, cwd] = scope_for(ws, folders, name, cwd=cwd)
+                    except ValueError:
+                        scopes[name, cwd] = None
+                if scopes[name, cwd]:
+                    counts[name, scopes[name, cwd]] += 1
         except (ValueError, TypeError, KeyError):
             continue
     return counts
@@ -540,7 +596,8 @@ def auto(ws: Path, folders, profile: dict, *, today: dt.date | None = None, ask=
     state = ws / ".bridge" / "skill_grow_state.json"
     adopt = auto_adopt(profile)
     least = 1 if adopt else AUTO_MIN_NOTES   # 小さな直しを自動で採用するときは、気づき1件から作る
-    ready = [g for g in overview(ws, folders) if g["available"] and not g["proposal"] and len(g["notes"]) >= least]
+    ready = [g for g in overview(ws, folders) if g["available"] and len(g["notes"]) >= least
+             and (not g["proposal"] or g["proposal"]["outdated"])]
     if not ready:
         return
     counts = _selection_counts(ws, folders, today)
@@ -589,10 +646,12 @@ def main(ws: Path, folders, argv: list[str]) -> int:
         parser.add_argument("adopted_id", help="proposals の「自動で採用した直し」に出る ID")
     elif command != "proposals":
         parser.add_argument("name")
-        parser.add_argument("--scope", help="user / workspace / core / core-global / 登録した作業フォルダのパス")
+        parser.add_argument("--scope", help="user / workspace / core / core-global / pack:<パックの id> / 登録した作業フォルダのパス")
     if command == "note":
         parser.add_argument("text", nargs="+")
         parser.add_argument("--path", help="読んだ SKILL.md の絶対パス")
+    if command == "done":
+        parser.add_argument("--id", action="append", default=[], help="閉じる気づきの ID（proposals の先頭8字。省くと全部）")
     if command in ("adopt", "dismiss"):
         parser.add_argument("proposal_id", help="proposals または grow に出る改善案 ID")
     opts = parser.parse_args(args)
@@ -607,9 +666,10 @@ def main(ws: Path, folders, argv: list[str]) -> int:
                     continue
                 print(f"{row['name']} [{row['scope']}]")
                 for note in row["notes"]:
-                    print(f"  {note['text']}")
+                    print(f"  {note['id'][:8]} {note['text']}")
                 if p := row["proposal"]:
-                    print(f"  改善案 {p['id']}\n{p['summary']}\n{p['diff']}")
+                    old = "（手順書が変わったため、作り直しが必要）" if p["stale"] else ""
+                    print(f"  改善案 {p['id']}{old}\n{p['summary']}\n{p['diff']}")
             for a in auto_history(ws):
                 state = "（戻し済み）" if a["reverted"] else ""
                 print(f"自動で採用 {a['id']} {a['skill']} [{a['scope']}] {a['at']}{state}\n  {a['summary']}")
@@ -626,6 +686,8 @@ def main(ws: Path, folders, argv: list[str]) -> int:
         if command == "note":
             row = add_note(ws, folders, name, scope, " ".join(opts.text))
             print("同じ気づきがすでにあります" if row.get("duplicate") else f"気づきを記録しました（{name}）")
+        elif command == "done":
+            print(f"反映済みにしました（{name}・気づき {done(ws, folders, name, scope, opts.id)} 件）")
         elif command == "grow":
             p = make(ws, folders, name, scope)
             print(f"改善案 {p['id']} [{scope}]\n{p['summary']}\n{p['diff']}")

@@ -5,6 +5,7 @@ const SKILL_GROW = { rows: [], auto: [], busy: "", error: "", request: 0 };
 
 function skillGrowScope(scope) {
   const labels = { user: "ユーザー共通", workspace: "ワークスペース", core: "本体", "core-global": "本体（ユーザー共通）" };
+  if (scope.startsWith("pack:")) return `${tr("パック")}: ${scope.slice(5)}`;
   return Object.hasOwn(labels, scope) ? tr(labels[scope]) : cwdShort(scope);
 }
 
@@ -48,7 +49,7 @@ function skillGrowHtml() {
   const controls = (row, p) => `<div class="memo-actions">
     <button type="button" class="btn sm" data-sg-action="grow" ${busy || !row.available || !row.notes.length ? "disabled" : ""}>${tr(p ? "改善案を作り直す" : "改善案を作る")}</button>
     ${p ? `<button type="button" class="btn sm" data-sg-action="dismiss" ${busy ? "disabled" : ""}>${tr("見送る")}</button>` : ""}
-    ${p?.diff ? `<button type="button" class="btn sm primary" data-sg-action="adopt" ${busy || !row.available ? "disabled" : ""}>${tr("採用する")}</button>` : ""}
+    ${p?.diff && !p.stale ? `<button type="button" class="btn sm primary" data-sg-action="adopt" ${busy || !row.available ? "disabled" : ""}>${tr("採用する")}</button>` : ""}
   </div>`;
   const cards = rows.map(row => {
     const p = row.proposal;
@@ -59,7 +60,7 @@ function skillGrowHtml() {
       <ul>${row.notes.map(note => `<li>${esc(note.text)}</li>`).join("")}</ul>
       ${p ? `<p class="sg-summary">${esc(p.summary)}</p>` : ""}
       ${diff ? `<details open><summary>${tr("SKILL.md の差分")}</summary><pre class="sg-diff">${diff}</pre></details>` : ""}
-      ${p?.diff && ["core", "core-global"].includes(row.scope) ? `<p class="sub">${tr("採用すると自分用のコピーに反映します。")}</p>` : ""}
+      ${p?.stale ? `<p class="sub">${tr("手順書が変わったため、改善案を作り直してください。")}</p>` : p?.diff && row.copied ? `<p class="sub">${tr("採用すると自分用のコピーに反映します。")}</p>` : ""}
       ${controls(row, p)}
     </section>`;
   }).join("");

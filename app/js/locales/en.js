@@ -4045,6 +4045,7 @@ const UI_MESSAGES_EN = {
   "改善案を見送りました": "Improvement dismissed",
   "SKILL.md の差分": "Changes to SKILL.md",
   "手順書を開けません。置き場所を確認してください": "The skill file is unavailable. Check its location.",
+  "手順書が変わったため、改善案を作り直してください。": "The skill has changed. Draft the improvement again.",
   "採用すると自分用のコピーに反映します。": "Applying this change creates a personal copy.",
   "採用する": "Apply",
   "見送る": "Dismiss",

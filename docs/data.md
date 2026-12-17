@@ -100,7 +100,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/pack-store/travel-planner/group-trips/<UUID>.json` | 旅のしおり1冊。旅程（終了時刻・前の予定からの移動）・スポットの住所と現地時間・予約の状態と番号・出発前の準備と持ち物・旅行中の実費・割り勘のメンバーと精算・表紙・旅費と採用レート・出典付きガイド・分類・振り返りを版付きで保存。為替の履歴キャッシュは `.bridge/travel-rates/<通貨>.json` |
 | `data/pack-store/travel-planner/group-ideas/<UUID>.json` | 旅先の候補。AI が調べた行き先の理由・季節・日数・1人の旅費の目安・見どころ・出典と、写真（縮小JPEG・撮影者・利用条件）を1件ずつ版付きで保存。一覧は写真を含まない |
 | `data/pack-store/travel-planner/group-album-<旅行UUID>/<写真UUID>.json` | 旅ごとのアルバム。縮小JPEG・サムネイル・撮影日と時刻・結びつけた旅程の予定（`item`）・場所・ひとことを1枚ずつ版付きで保存。旅行一覧では必要なカードの枚数とサムネイルを取得する |
-| `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。改善案はこの PC の `.bridge/skill_proposals/` に置く |
+| `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。`scope` は `user`・`workspace`・`core`・`core-global`・`pack:<パックの id>`・作業フォルダのパス。改善案はこの PC の `.bridge/skill_proposals/` に置く |
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
 | `data/decisions.yaml` | 決定の台帳。1件に1つの決定（`id`・`date`・`project`・`task`・`text`・`why`・`source`）。`replaces` は、この決定で無効になった前の決定。`dropped` は代わりなしで取りやめた日。有効かどうかは保存せず、この2つから求める。`tasks.py decision` と `worklog --decision` が書く（`tools/decision_ledger.py`。最初の1件で作られる） |
 | `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。初回設定で入力した現在の状況は新規プロジェクトの `notes` に保存。配下にタスク |

@@ -241,6 +241,7 @@ python3 tools/tasks.py skill proposals              # 気づきと改善案の I
 python3 tools/tasks.py skill grow <名前>            # Claude Code で改善案を作る
 python3 tools/tasks.py skill adopt <名前> <案ID>    # 表示した改善案を採用
 python3 tools/tasks.py skill dismiss <名前> <案ID>  # 表示した改善案を見送る
+python3 tools/tasks.py skill done <名前> [--id <気づきの ID>]  # 手順書に手で反映した気づきを閉じる（省くと全部。待っていた改善案も消える）
 python3 tools/tasks.py skill revert <ID>            # 自動で採用した小さな直しを元に戻す（ID は proposals に出る）
 python3 tools/tasks.py skill new <名前> --from <下書き> [--scope user|workspace|<作業フォルダ>]  # SKILL.md の下書きを新しいスキルとして登録しリンク（既定の置き場所は今のフォルダに合わせる）。proposals には新しいスキルの案も出る
 python3 tools/tasks.py bots                 # AI bot の一覧と、今日動いた回数・次に動く時刻（docs/bots.md）
