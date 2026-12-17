@@ -1,0 +1,173 @@
+/* Slide deck screen. Colors come from the host (--ink, --accent ...); text sizes follow --fs. */
+.sld-app { display: grid; gap: 12px; }
+.sld-top { flex-wrap: wrap; gap: 8px; }
+.sld-top .ds-pick-btn b { max-width: min(46vw, 420px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sld-meta { display: grid; gap: 8px; }
+.sld-goal { margin: 0; font-size: calc(14px * var(--fs, 1)); color: var(--ink); line-height: 1.6; }
+.sld-tags, .sld-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sld-ask { font-size: calc(12.5px * var(--fs, 1)); }
+.sld-hint { margin: 0; font-size: calc(12.5px * var(--fs, 1)); }
+.sld-no { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; }
+
+/* outline */
+.sld-outline, .sld-script { padding: 6px; display: grid; gap: 2px; }
+.sld-line { display: flex; align-items: center; gap: 4px; border-radius: 12px; }
+.sld-line:hover { background: var(--surface-2); }
+.sld-line.sec { margin-top: 8px; }
+.sld-line.sec .sld-no { background: var(--accent); color: #fff; }
+.sld-line-main, .sld-sline { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; text-align: left; border-radius: 12px; }
+.sld-sline:hover { background: var(--surface-2); }
+.sld-line-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sld-line-text small { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
+.sld-line-text b { font-size: calc(14px * var(--fs, 1)); font-weight: 600; line-height: 1.5; color: var(--ink); }
+.sld-move { display: flex; flex: none; gap: 2px; padding-right: 4px; }
+
+/* grid of slides */
+.sld-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.sld-tile { display: grid; gap: 8px; text-align: left; padding: 8px; border-radius: 14px; transition: background .12s, transform .15s; }
+.sld-tile:hover { background: var(--surface-2); transform: translateY(-1px); }
+.sld-frame { display: block; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); container-type: inline-size; }
+.sld-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sld-cap { display: flex; align-items: flex-start; gap: 8px; }
+.sld-cap-text { flex: 1; min-width: 0; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.45; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* detail */
+.sld-nav { gap: 6px; }
+.sld-detail { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .sld-detail { grid-template-columns: minmax(0, 1fr); } }
+.sld-comments { display: grid; gap: 10px; }
+.sld-clist { display: grid; gap: 4px; }
+.sld-c { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px 6px 8px; border-radius: 10px; font-size: calc(13px * var(--fs, 1)); line-height: 1.5; }
+.sld-c:hover { background: var(--surface-2); }
+.sld-c span { flex: 1; min-width: 0; }
+.sld-c.done span { color: var(--ink-3); text-decoration: line-through; }
+.sld-c input { margin-top: 3px; }
+.sld-add { display: flex; gap: 6px; }
+.sld-add .ds-input { flex: 1; min-width: 0; }
+.sld-notes-h { margin-top: 6px; }
+.sld-notes { margin: 0; font-size: calc(13px * var(--fs, 1)); line-height: 1.7; color: var(--ink-2); white-space: pre-wrap; }
+
+/* script */
+.sld-kpis { margin: 0; }
+.sld-sline .sld-notes { display: block; margin-top: 4px; }
+.sld-sec { flex: none; font-size: calc(12px * var(--fs, 1)); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.sld-qa { padding: 8px 0; border-top: 1px solid var(--line); font-size: calc(13px * var(--fs, 1)); line-height: 1.6; }
+.sld-qa:first-of-type { border-top: 0; }
+.sld-qa p { margin: 2px 0 0; color: var(--ink-2); }
+
+/* drawn preview before the deck is exported (sizes scale with the frame) */
+.sld-mock { width: 100%; height: 100%; box-sizing: border-box; padding: 5.5cqw 5.5cqw 4cqw; background: var(--m-bg); color: var(--m-ink); display: flex; flex-direction: column; gap: 1.6cqw; overflow: hidden; font-size: 2.6cqw; line-height: 1.45; }
+.sld-mock i { font-style: normal; font-weight: 700; color: var(--m-accent); font-size: 2.2cqw; border-left: .7cqw solid var(--m-accent); padding-left: 1cqw; }
+.sld-mock .m-head { font-size: 3.6cqw; font-weight: 700; padding-bottom: 1.6cqw; border-bottom: 1px solid color-mix(in srgb, var(--m-sub) 30%, transparent); }
+.sld-mock:is(.k-tree, .k-causal, .k-options, .k-sensitivity, .k-gates) { padding: 3cqw 4.5cqw; gap: 1.4cqw; }
+.sld-mock:is(.k-tree, .k-causal, .k-options, .k-sensitivity, .k-gates) .m-head { font-size: 2.8cqw; padding-bottom: 0; border: 0; }
+.sld-mock ul { margin: 0; padding-left: 3.4cqw; display: grid; gap: .6cqw; }
+.sld-mock .m-row { display: flex; gap: 2cqw; flex: 1; min-height: 0; }
+.sld-mock .m-box { flex: 1; min-width: 0; background: var(--m-soft); border-radius: 1cqw; padding: 2cqw; display: grid; align-content: start; gap: 1cqw; }
+.sld-mock .m-box b { font-size: 5cqw; color: var(--m-accent); text-align: center; }
+.sld-mock .m-box small { font-size: 2.2cqw; text-align: center; }
+.sld-mock .m-box i { border: 0; padding: 0; }
+.sld-mock .m-step { flex: 1; align-self: start; background: var(--m-accent); color: #fff; border-radius: 1cqw; padding: 1.6cqw; text-align: center; font-weight: 700; }
+.sld-mock table { border-collapse: collapse; width: 100%; font-size: 2.1cqw; }
+.sld-mock th { background: var(--m-accent); color: #fff; text-align: left; }
+.sld-mock th, .sld-mock td { border: 1px solid color-mix(in srgb, var(--m-sub) 30%, transparent); padding: .6cqw 1cqw; }
+.sld-mock { position: relative; }
+.sld-mock .m-pic { flex: 1; min-height: 0; width: 100%; object-fit: cover; border-radius: 1cqw; }
+.sld-mock .m-card { background: none; border: 1px solid var(--m-mute); }
+.sld-mock .m-card.on { background: var(--m-soft); border-color: var(--m-soft); }
+.sld-mock .m-card .m-pic { flex: none; height: 9cqw; }
+.sld-mock .m-card i { color: var(--m-accent); font-weight: 700; }
+.sld-mock .m-card small { text-align: left; }
+.sld-mock .m-side { position: absolute; top: 0; right: 0; width: 45%; height: 100%; object-fit: cover; }
+.sld-mock.k-title:has(.m-side) .m-cover { margin-right: 45%; }
+.sld-mock .m-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .3; }
+.sld-mock .m-back + .m-cover { position: relative; }
+.sld-mock .m-img { flex: 1; display: grid; place-items: center; background: var(--m-soft); border-radius: 1cqw; color: var(--m-sub); }
+.sld-mock .m-cover { margin: auto 0; display: grid; gap: 1.6cqw; padding-left: 3cqw; border-left: 1.2cqw solid var(--m-accent); }
+.sld-mock.k-section .m-cover, .sld-mock.k-title .m-cover { border-left: 0; padding-left: 0; }
+.sld-mock .m-bars { flex: 1; display: flex; align-items: flex-end; gap: 1.6cqw; border-bottom: 1px solid var(--m-sub); }
+.sld-mock .m-bars span { flex: 1; background: var(--m-mute); }
+.sld-mock .m-hbars { flex: 1; display: grid; align-content: start; gap: 1.2cqw; border-left: 1px solid var(--m-sub); }
+.sld-mock .m-hbars span { height: 3cqw; background: var(--m-mute); }
+.sld-mock .m-bars span.on, .sld-mock .m-hbars span.on { background: var(--m-accent); }
+.sld-mock .m-line { flex: 1; width: 100%; min-height: 0; border-bottom: 1px solid var(--m-sub); }
+.sld-mock .m-line polyline { fill: none; stroke: var(--m-accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sld-mock .m-matrix { flex: 1; align-self: center; aspect-ratio: 1; display: grid; grid-template-columns: 1fr 1fr; border-left: 1px solid var(--m-sub); border-bottom: 1px solid var(--m-sub); }
+.sld-mock .m-matrix span { display: grid; place-items: center; font-size: 2cqw; color: var(--m-sub); outline: 1px solid color-mix(in srgb, var(--m-sub) 25%, transparent); }
+.sld-mock .m-matrix span.on { background: var(--m-soft); color: var(--m-accent); font-weight: 700; }
+.sld-mock .m-gantt { display: grid; gap: 1.2cqw; }
+.sld-mock .m-gantt div { display: grid; grid-template-columns: 22% 1fr; align-items: center; }
+.sld-mock .m-gantt i { border: 0; padding: 0; color: var(--m-ink); font-size: 2cqw; }
+.sld-mock .m-gantt span { display: block; height: 2.6cqw; border-radius: .6cqw; background: var(--m-mute); }
+.sld-mock .m-gantt span.on { background: var(--m-accent); }
+.sld-mock .m-rows { display: grid; gap: 1cqw; }
+.sld-mock .m-rows div { display: grid; grid-template-columns: 28% 1fr; gap: 1.6cqw; padding-bottom: 1cqw; border-bottom: 1px solid color-mix(in srgb, var(--m-sub) 25%, transparent); }
+.sld-mock .m-rows b { color: var(--m-accent); }
+.sld-mock .m-cover b { font-size: 5cqw; line-height: 1.3; }
+.sld-mock .m-cover span { font-size: 2.6cqw; opacity: .8; }
+
+@media (max-width: 520px) {
+  .sld-grid { grid-template-columns: minmax(0, 1fr); }
+  .sld-move .ds-btn { padding-inline: 6px; }
+}
+/* reading slide: 1-4 exhibits in a grid ("main": first one large on the left) */
+.sld-mock .m-panels { flex: 1; min-height: 0; display: grid; gap: 2cqw; grid-template-columns: repeat(var(--cols, 2), 1fr); grid-auto-rows: 1fr; }
+.sld-mock .m-panels.n1 { --cols: 1; } .sld-mock .m-panels.n3 { --cols: 3; }
+.sld-mock .m-panels.main { grid-template-columns: 1.4fr 1fr; }
+.sld-mock .m-panels.main .m-panel:first-child { grid-row: span 3; }
+.sld-mock .m-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .8cqw; border-top: .35cqw solid var(--m-accent); padding-top: .8cqw; overflow: hidden; font-size: 1.8cqw; }
+.sld-mock .m-panel i { border: 0; padding: 0; color: var(--m-ink); font-size: 1.9cqw; }
+.sld-mock .m-panel small { font-size: 1.7cqw; font-weight: 700; }
+.sld-mock .m-panel ul { padding-left: 2.4cqw; gap: .3cqw; }
+/* The core sizes every svg as a 20px icon; drawn slides fill their frame. */
+.sld-mock svg { width: 100%; height: auto; min-height: 0; flex: 1; }
+
+/* Keep each preview aligned with the message it illustrates. */
+.sld-app { min-width: 0; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+.sld-create { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.sld-top .ds-pick-btn b { max-width: min(40cqw, 300px); }
+.sld-top [data-act=find] { color: var(--accent); }
+.sld-line { padding: 10px 12px; gap: 12px; }
+.sld-line + .sld-line { border-top: 1px solid var(--line); }
+.sld-line-text { overflow-wrap: anywhere; gap: 5px; }
+.sld-line-main:hover b { color: var(--accent); }
+.sld-move { flex-direction: column; }
+.sld-preview { width: clamp(200px, 32%, 360px); flex: none; padding: 0; text-align: left; cursor: zoom-in; }
+.sld-preview:hover { outline: 2px solid var(--accent); }
+.sld-nav { flex-wrap: wrap; }
+@container (max-width: 610px) {
+  .sld-line { flex-wrap: wrap; gap: 4px; padding: 10px 4px; }
+  .sld-line-main { padding: 5px; gap: 6px; }
+  .sld-move { flex-direction: row; }
+  .sld-preview { width: 100%; }
+  .sld-top .ds-pick-btn b { max-width: max(90px, 100cqw - 200px); }
+}
+
+/* The library and show are native modal dialogs, outside the repaintable app. */
+.sld-library, .sld-show { border: 0; box-sizing: border-box; padding: 0; margin: auto; }
+.sld-library::backdrop { background: #09112270; }
+.sld-library[open] { display: grid; gap: 12px; width: min(960px, 94vw); height: min(760px, 90dvh); max-height: 90dvh; padding: 20px; border-radius: 18px; background: var(--surface, white); color: var(--ink); grid-template-rows: auto auto auto minmax(0, 1fr); }
+.sld-shelf { display: grid; align-content: start; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 10px; overflow-y: auto; padding: 3px; overscroll-behavior: contain; }
+.sld-shelf .sld-tile { min-width: 0; align-content: start; color: inherit; overflow-wrap: anywhere; }
+.sld-shelf .sld-tile[hidden] { display: none; }
+.sld-shelf [aria-current] { outline: 2px solid var(--accent); }
+.sld-placeholder { display: grid; align-items: center; height: 100%; background: #153153; color: white; padding: 10%; font-size: 6cqw; }
+.sld-show[open] { display: grid; place-items: center; background: #08090b; width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; }
+.sld-show .sld-frame { width: min(100vw, 177.777dvh); border: none; border-radius: 0; outline: none; }
+.sld-show .sld-img { object-fit: contain; }
+.sld-controls { position: absolute; bottom: 10px; display: flex; align-items: center; gap: 6px; background: #13151be8; color: white; border-radius: 14px; padding: 3px 8px; font-size: 14px; }
+.sld-controls button { background: transparent; color: inherit; min-height: 36px; min-width: 36px; padding: 5px 9px; border-radius: 10px; display: grid; place-items: center; }
+.sld-controls button:hover { background: #ffffff30; }
+.sld-controls button:disabled { opacity: .35; }
+.sld-controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.sld-top .ds-pick:not(.open) .ds-pick-menu { display: none; }
+.sld-shelf .sld-purpose { font-size: 12px; line-height: 1.5; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sld-line:has(.sld-mock, .sc-page) .sld-rough { display: inline; }
+.sld-rough { display: none; }
+.sld-show.idle { cursor: none; }
+.sld-show.idle .sld-controls { opacity: 0; pointer-events: none; }
+@container (max-width: 610px) {
+  .sld-top { position: relative; }
+  .sld-top .ds-pick { position: static; }
+  .sld-top .ds-pick-menu { top: 40px; min-width: 0; width: 100%; max-width: 100%; }
+}

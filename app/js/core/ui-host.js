@@ -9,7 +9,10 @@ window.DSUI_HOST = Object.freeze({
   confirm: (title, { body = "", ok, danger = false } = {}) => askOk(body ? `${title}\n${body}` : title, { ok, danger: !!danger }),
   copy: (text, message) => copyText(text, message || tr("コピーしました")),
   chat: (text, { title, images } = {}) => chatOpenNew({ proj: "" }, text, title, images),
-  chatDraft: async (text, { images } = {}) => !!await chatOpenDraft(text, { images }),
+  chatDraft: async (text, { images, beside } = {}) => {
+    if (beside && !images?.length && await screenChat.open({ draft: text })) return true;
+    return !!await chatOpenDraft(text, { images });
+  },
   openTask: (id) => { if (typeof BY_ID === "undefined" || !BY_ID[id]) return false; openTask(id); return true; },
   openDoc: async (path) => { await openDoc(path); return true; },
 });

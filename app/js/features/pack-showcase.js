@@ -22,7 +22,7 @@ function packSlideHtml(p, i, n) {
     ? `<div class="pk-art is-set" aria-hidden="true">${parts.slice(0, 4).map(f => packIcon(f.id, f.icon)).join("")}</div>`
     : `<div class="pk-art" aria-hidden="true">${packIcon(p.id, p.icon)}</div>`);
   const label = i === 0 ? tr(p.enabled ? "ピックアップ" : "おすすめ") : packCategoryName(p.category || "");
-  return `<article class="pk-slide${i ? "" : " is-on"}" ${packCurAttrs(p)} aria-roledescription="${esc(tr("スライド"))}" aria-label="${i + 1} / ${n}"${i ? " inert" : ""}>
+  return `<article class="pk-slide${i ? "" : " is-on"}" ${packCurAttrs(p)} aria-roledescription="${esc(tr("カルーセルの1枚"))}" aria-label="${i + 1} / ${n}"${i ? " inert" : ""}>
     <div class="pk-feature-copy">
       <div class="pk-feature-label">${packIcon(p.id, p.icon)}<span>${esc(label)}${packIsSet(p) ? ` · ${esc(tr("{0}つのパックのセット", { 0: parts.length }))}` : ""}</span></div>
       <h2><button type="button" class="pk-title" data-pk-doc-open>${esc(packDisplayName(p))}</button></h2>

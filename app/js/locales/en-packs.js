@@ -35,7 +35,7 @@ Object.assign(UI_MESSAGES_EN, {
   "請求書の管理": "Invoice tracking",
   "観た映画の記録": "Movie diary",
   "おすすめを切り替える": "Choose a recommendation",
-  "スライド": "slide",
+  "カルーセルの1枚": "slide",
   "カルーセル": "carousel",
   "前へ": "Previous",
   "次へ": "Next",

@@ -1,6 +1,7 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-17
+> 変更履歴: 2026-12-17 スライドの書き出しと縮小画像の作成を追記
 > 変更履歴: 2026-12-17 決定の台帳（decision・worklog --decision）を追記
 > 変更履歴: 2026-12-14 番号なしのスマホ登録（PC で許可）を追記
 > 変更履歴: 2026-12-12 議事録の本文を1回で保存する方法を追記
@@ -367,6 +368,16 @@ python3 tools/tasks.py organize-docs selection <ID> <選択ID> # 画面で構成
 python3 tools/tasks.py organize-docs inspect <ID> <相対パス> --layout  # 構成案用の種類・版・配置例
 python3 tools/tasks.py organize-docs propose <ID> < 案.json  # 一件の提案を標準入力から登録
 ```
+
+### スライドの標準パック
+
+パックを有効にしたワークスペースで `python3 tools/tasks.py slides` に続けて指定する。
+
+- `check <ID>` は構成の検査と一覧の更新、`review <ID>` は読み取り専用の見直し。
+- `build <ID> [--out 保存先.pptx]` で書き出す。書き出しや写真・アイコンの準備には Node.js 20.9.0 以上と npm を使う。初回と部品の変更時は同梱の版とチェックサムに従い、ワークスペースの `.bridge/slide-deck/` にインストールする。
+- `thumbs <ID> [ページ番号 …]` で既存の .pptx から縮小画像を作る。Node.js は不要。PC の Chrome または Edge と同梱の PowerPoint 表示部品を使う。テストでは `BRIDGE_BROWSER` に Chromium の実行ファイルを指定できる。前回とページの並びが異なる場合は全ページを作り直し、失敗時は前回の画像を残す。
+
+Windows での動作確認には、日本語と空白を含む一時ワークスペースで標準パックを有効にし、編集グラフと非表示の補足ページを含む見本を使う。初回の `build` で部品を取得し、2回目は再取得しないこと、`thumbs` で全ページが出ること、`thumbs <ID> 2` で他のページの画像が変わらないことを確認する。
 
 ## バックアップ（Git）
 

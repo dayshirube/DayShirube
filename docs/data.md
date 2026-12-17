@@ -101,6 +101,8 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/pack-store/travel-planner/group-trips/<UUID>.json` | 旅のしおり1冊。旅程（終了時刻・前の予定からの移動）・スポットの住所と現地時間・予約の状態と番号・出発前の準備と持ち物・旅行中の実費・割り勘のメンバーと精算・表紙・旅費と採用レート・出典付きガイド・分類・振り返りを版付きで保存。為替の履歴キャッシュは `.bridge/travel-rates/<通貨>.json` |
 | `data/pack-store/travel-planner/group-ideas/<UUID>.json` | 旅先の候補。AI が調べた行き先の理由・季節・日数・1人の旅費の目安・見どころ・出典と、写真（縮小JPEG・撮影者・利用条件）を1件ずつ版付きで保存。一覧は写真を含まない |
 | `data/pack-store/travel-planner/group-album-<旅行UUID>/<写真UUID>.json` | 旅ごとのアルバム。縮小JPEG・サムネイル・撮影日と時刻・結びつけた旅程の予定（`item`）・場所・ひとことを1枚ずつ版付きで保存。旅行一覧では必要なカードの枚数とサムネイルを取得する |
+| `data/pack-store/slide-deck/group-decks/<ID>.json` | 「スライド」の資料1つ。題・相手・目的・各枚の中身・コメント・原稿・想定問答。画面と AI が同じファイルを読み書きする。各ページの `canvas` は形（kind）、種類別の出現順に対応する配置・書式（edits）、追加要素（added）を持つ。座標と寸法はインチ、文字サイズはポイント。画面で内容を直したページは `deck.previewEdits` に縮小画像の版（revision）とページ ID の一覧（ids）を記録し、同じ版の間だけ簡易表示する。会社の見た目は `group-brands/<名前>.json` |
+| `data/slide-deck/media/<ID>/`・`data/slide-deck/brands/<名前>/` | 「スライド」に取り込んだ写真（出典は隣の JSON）と会社のロゴ。記録には `media/…`・`brands/…` の短いパスで書く。縮小画像は作り直せるので `.bridge/slide-deck/thumbs/<ID>/<版>/` に置き、バックアップしない |
 | `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。`scope` は `user`・`workspace`・`core`・`core-global`・`pack:<パックの id>`・作業フォルダのパス。改善案はこの PC の `.bridge/skill_proposals/` に置く |
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
 | `data/decisions.yaml` | 決定の台帳。1件に1つの決定（`id`・`date`・`project`・`task`・`text`・`why`・`source`）。`replaces` は、この決定で無効になった前の決定。`dropped` は代わりなしで取りやめた日。有効かどうかは保存せず、この2つから求める。`tasks.py decision` と `worklog --decision` が書く（`tools/decision_ledger.py`。最初の1件で作られる） |

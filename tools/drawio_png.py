@@ -20,18 +20,24 @@ MAX_SIDE = 6000
 
 
 def browser() -> str | None:
-    """Chrome・Edge・Chromium の実行ファイル（見つからなければ None）"""
+    """Locate Chrome, Edge or Chromium, including per-user Windows installs."""
+    local = os.environ.get("LOCALAPPDATA") or ""
     cands = [
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         "/Applications/Chromium.app/Contents/MacOS/Chromium",
         "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe",
         "/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+        "/mnt/c/Program Files/Microsoft/Edge/Application/msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        os.path.join(local, r"Google\Chrome\Application\chrome.exe") if local else "",   # installed for one user
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        os.path.join(local, r"Microsoft\Edge\Application\msedge.exe") if local else "",
     ]
     for c in cands:
-        if Path(c).exists():
+        if c and Path(c).is_file():
             return c
     for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"):
         p = shutil.which(name)
