@@ -34,6 +34,7 @@ async function openSettings(origin, userAgent) {
     assert.equal(await link.getAttribute('href'), 'capacitor://localhost/?pick');
     assert.match(await link.innerText(), /接続先を変える/);
     await ios.page.getByText(/iOS アプリ · バージョン 9\.9\.9/).waitFor();
+    assert.equal(await ios.page.locator('a[href$="/mypage"]').count(), 0);
     assert.deepEqual(ios.errors, []);
 
     const android = await open(origin, `${base} DayShirubeApp/android`);

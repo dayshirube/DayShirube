@@ -24,7 +24,6 @@ function viewMobileSettings() {
   const badge = checking ? "" : connected ? " st-done" : " over";
   const site = uiLanguage === "en" ? "https://dayshirube.com/" : "https://dayshirube.com/ja/";
   const links = [
-    ["マイページ", "/mypage"],
     ["公式サイト", site],
     ["プライバシーポリシー", site + "privacy"],
     ["利用規約", site + "terms"],
@@ -87,6 +86,7 @@ function mAccountSection() {
   const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
   if (url.username || url.password || (url.protocol !== "https:" && !local)) return "";
   const links = [
+    ["マイページ", "/mypage"],
     // The iOS app may not link to purchases outside in-app purchase (App Store 3.1.1).
     ...(mAppPlatform === "ios" ? [] : [["プランと利用状況", "/billing"]]),
     // While the free trial is closed, the consent page only says that it is not available.
