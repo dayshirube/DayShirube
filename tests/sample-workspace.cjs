@@ -61,7 +61,7 @@ report_to: [田中さん]
 links: []
 notes: ""
 tasks:
-  - {id: SAL-1, title: 料金表を新しくする, status: doing, priority: medium, due: ${bday(2)}, estimate_h: 2, next_action: 新しい料金を表に入れる, last_touched: ${bday(0)}}
+  - {id: SAL-1, title: 料金表を新しくする, status: doing, priority: mid, due: ${bday(2)}, estimate_h: 2, next_action: 新しい料金を表に入れる, last_touched: ${bday(0)}}
   - {id: SAL-2, title: 事例を2件足す, status: todo, due: ${bday(10)}, next_action: 載せてよい事例を田中さんに聞く, last_touched: ${bday(-1)}}
 `);
   w("data/personal_schedule.yaml", `${day(0)}:
