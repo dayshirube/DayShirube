@@ -148,10 +148,11 @@ def linkable_features(ws: Path, pack_id: str) -> list[str]:
     return out
 
 
-def _legacy_trends(ws: Path, state: dict) -> bool:
-    """Keep an existing reader unprivileged until its owner moves the editions."""
-    return ("trend-watch" not in (state.get("installed_official") or [])
-            and (local_root(ws) / "trend-watch" / "pack.yaml").is_file())
+def _legacy_builtins(ws: Path, state: dict) -> set[str]:
+    """Keep these existing workspace packs until their owners switch versions."""
+    return {pack for pack in ("trend-watch",)
+            if pack not in (state.get("installed_official") or [])
+            and (local_root(ws) / pack / "pack.yaml").is_file()}
 
 
 def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[str]]:
@@ -163,8 +164,8 @@ def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[
         except (OSError, ValueError, yaml.YAMLError):
             manifest = {}
         manifests[path.parent.name] = manifest if isinstance(manifest, dict) else {}
-    if _legacy_trends(ws, d):
-        manifests.pop("trend-watch", None)
+    for pack in _legacy_builtins(ws, d):
+        manifests.pop(pack, None)
     features = {pid for pid, m in manifests.items() if m.get("kind") == "feature"}
     if "installed_official" in d:
         direct = set(d.get("installed_official") or [])
@@ -352,8 +353,7 @@ def list_packs(ws: Path, *, with_welcome: bool = False, check_updates: bool = Tr
     out = []
     roots = [(APP / "packs", True), (local_root(ws), False)]
     official_ids = {p.name for p in roots[0][0].iterdir() if p.is_dir()} if roots[0][0].is_dir() else set()
-    if _legacy_trends(ws, state):
-        official_ids.discard("trend-watch")
+    official_ids.difference_update(_legacy_builtins(ws, state))
     dirs = [(d, official) for root, official in roots if root.is_dir()
             for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))]
     for d, official in dirs:
@@ -415,8 +415,7 @@ def hook_selection(ws: Path) -> tuple[set[str], dict]:
         items = list_packs(ws, check_updates=False)
         off = {p["id"] for p in items if p["official"] and not p["enabled"]}
         replacements = _code_replacements(items)
-    if _legacy_trends(ws, state):
-        off.add("trend-watch")
+    off.update(_legacy_builtins(ws, state))
     return off, replacements
 
 
