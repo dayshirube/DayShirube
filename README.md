@@ -3,6 +3,8 @@
 > English | [日本語](README.ja.md)
 > Version: see [VERSION](VERSION) · Changes: [CHANGELOG.md](CHANGELOG.md) · License: [MIT](LICENSE)
 
+**Turn the Claude Code or Codex you already use into your work secretary.** It remembers your calendar, tasks and decisions, and plans tomorrow for you. The local app is free.
+
 DayShirube is a personal work cockpit that runs on your own PC. Tasks, the daily plan, notes, meeting minutes, weekly reports, documents and your AI chats all live in one local web app. An AI agent (Claude Code, Codex, Antigravity or DayShirube AI) acts as your secretary: it plans tomorrow at the end of the day, checks the plan with you in the morning, and keeps the records up to date.
 
 **Stop switching between apps.** If something is missing, ask the AI to build it; if something doesn't fit, have it reshaped. Most of your work ends up happening in DayShirube.
@@ -19,8 +21,8 @@ The **Today** screen shows what you planned, what to work on now, and which dead
 
 | | |
 |---|---|
-| Who it is for | People who juggle several projects, deadlines and recurring meetings, and want "what to do today" decided every day |
-| How it works | Everything is stored as plain files (YAML and Markdown) in a folder you own. The AI and the screen read and write the same files, so a new chat session picks up where the last one left off |
+| Who it is for | People who already use Claude Code or Codex on their PC, juggle several projects, deadlines and recurring meetings, and want "what to do today" decided every day |
+| How it works | Everything is stored as plain files (YAML and Markdown) in a folder you own. The AI and the screen read and write the same files, so a new chat session picks up where the last one left off. What a request needs is sent to the AI you choose |
 | Where it runs | Your PC (macOS, Windows, WSL/Linux). The screen is served on `http://localhost:8765/` and only accepts local connections |
 | Development name | Bridge (folder names and commands use `bridge`) |
 
