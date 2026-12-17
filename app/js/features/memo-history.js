@@ -89,17 +89,24 @@ function memoCmtsHtml(c) {
     </article>`;
   const pending = to ? `<div class="mc-pending"><span class="mc-to">${tr("{0} への返信", { 0: to.by || "" })}</span><button type="button" class="icon-btn sm" data-mc-unreply aria-label="${tr("返信をやめる")}">${mcIc("x")}</button></div>`
     : MC.quote ? `<div class="mc-pending"><span class="mc-quote">${esc(MC.quote)}</span><button type="button" class="icon-btn sm" data-mc-unquote aria-label="${tr("本文の文字を外す")}">${mcIc("x")}</button></div>` : "";
-  return `<section class="memo-cmts" id="memoCmts"><h4>${mcIc("chat")}${tr("コメント")}${open.length ? `（${open.length}）` : ""}<span class="memo-spacer"></span>${MEMO_REVIEW.has(c.id)
-      ? `<span class="mc-reviewing">${mcIc("spark")}${tr("AI がレビュー中…")}</span>`
-      : `<button type="button" class="btn sm" data-mc-review title="${tr("AI が本文を読み、抜け・あいまいな所・矛盾などをコメントで指摘します（本文は直しません）")}">${mcIc("spark")}${tr("AI にレビュー")}</button>`}</h4>
+  return `<section class="memo-cmts" id="memoCmts"><h4>${mcIc("chat")}${tr("コメント")}${open.length ? `（${open.length}）` : ""}${pc ? "" : `<span class="memo-spacer"></span><button type="button" class="btn sm" data-mc-review title="${tr("AI が本文を読み、抜け・あいまいな所・矛盾などをコメントで指摘します（本文は直しません）")}">${mcIc("spark")}${tr("AI にレビュー")}</button>`}</h4>
     ${open.map(one).join("")}
     ${done.length ? `<details class="mc-done"><summary>${tr("解決済み {0}件", { 0: done.length })}</summary>${done.map(one).join("")}</details>` : ""}
     <div class="mc-new">${pending}
       <textarea id="mcText" rows="2" placeholder="${to ? tr("返信を書く") : pc ? tr("コメントを書く（Ctrl+Enter で送る）") : tr("コメントを書く")}"></textarea><button type="button" class="btn sm primary" data-mc-add>${tr("送る")}</button></div>
   </section>`;
 }
+function memoReviewPaint(c) {
+  const host = $(".memo-review");
+  if (!host) return;
+  const button = host.firstElementChild;
+  if (Boolean(button) !== Boolean(c.text.trim()) || (button && button.disabled !== MEMO_REVIEW.has(c.id))) {
+    host.innerHTML = memoReviewButton(c);
+  }
+}
 function memoCmtsPaint() {
   const el = document.getElementById("memoCmts"); const c = MDX.cur(); if (!c) return;
+  if (MDX.pc()) memoReviewPaint(c);
   if (!el) { if (c.id && MDX.pc() && route() === "memo") render(false); return; }   // 自動保存で id が付いたばかりのページ
   const draft = el.querySelector("#mcText")?.value || ""; el.outerHTML = memoCmtsHtml(c);
   const ta = document.getElementById("mcText"); if (ta) ta.value = draft;
@@ -237,6 +244,12 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) mcHid
 // AI にレビューしてもらう: AI が本文を読み、tasks.py memo-comment でコメントを残す（本文は直さない）
 // PC は裏で動かし、終わったらコメントを読み直す。スマホはチャットで新しい会話として始める
 const MEMO_REVIEW = new Set();
+function memoReviewButton(c) {
+  if (!c.text.trim()) return "";
+  const running = MEMO_REVIEW.has(c.id);
+  const hint = esc(tr("本文を読み、抜けや矛盾をコメントに残します"));
+  return `<button type="button" class="btn sm" data-mc-review title="${hint}" ${running ? "disabled" : ""}>${mcIc("spark")}${tr(running ? "AI がレビュー中…" : "AI で本文をレビュー")}</button>`;
+}
 const memoReviewText = (id, name) => `メモ帳のメモ「${name}」（メモ ${id}、data/memos/${id}.md）をレビューして、コメントを残してください。本文は直さないでください。`
   + `見る点: 目的・結論が伝わるか、抜けている情報（期限・担当・数字・根拠）、あいまいな表現、矛盾や事実の誤り、決まっていないこと、読みやすさ（見出し・順序）。`
   + `指摘は大事なものから3〜7件、1件1〜2文で、直し方の案も添えてください。良い点を1件入れてもかまいません。`

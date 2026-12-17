@@ -1,0 +1,1 @@
+- Place the parent-page picker beside the note title and remove the empty breadcrumb row on top-level notes.

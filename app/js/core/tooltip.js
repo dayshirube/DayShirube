@@ -106,7 +106,12 @@
     if (active?.element.contains(event.target) && !active.element.contains(event.relatedTarget)) clear();
   });
   document.addEventListener("focusin", event => {
-    if (event.target.matches?.(":focus-visible")) show(targetFor(event.target));
+    const target = event.target;
+    if (!target.matches?.(":focus-visible")) return;
+    // A popover can restore focus while the browser is still closing it.
+    requestAnimationFrame(() => {
+      if (document.activeElement === target && target.matches(":focus-visible")) show(targetFor(target));
+    });
   });
   document.addEventListener("focusout", event => { if (active?.element === event.target) clear(); });
   document.addEventListener("pointerdown", hide);

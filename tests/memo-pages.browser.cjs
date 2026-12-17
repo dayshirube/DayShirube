@@ -75,7 +75,8 @@ const launchChromium = require('./browser-launch.cjs');
   await page.evaluate(() => memoSave());
   await page.waitForFunction(() => !MEMO.cur.dirty);
   assert.equal(await page.evaluate(async (id) => (await apiGet('/api/memo?id=' + id)).meta.parent || '', childId), '');
-  assert.equal(await page.locator('.memo-crumb button[data-memo-open]').count(), 0);
+  assert.equal(await page.locator('.memo-crumb').count(), 0);
+  await page.locator('.memo-title-row .memo-parent-pick').waitFor();
 
   // 一覧のドラッグ: 子を親の上に置く → 子に。上の帯に置く → いちばん上に。自分の子の上には置けない
   // （試験用の Chromium は1プロセスで動かすので、本物のドラッグは固まる。ドラッグのイベントを順に送る）

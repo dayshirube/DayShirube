@@ -28,8 +28,6 @@ dialog.ask.mh-dlg { width: min(960px, calc(100vw - 32px)); }
 .memo-cmts h4 svg { width: 14px; height: 14px; }
 .memo-cmts h4 { max-width: 760px; }
 .memo-cmts h4 .btn { font-weight: 600; color: var(--ink); font-size: calc(12px * var(--fs, 1)); }
-.mc-reviewing { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--accent); animation: mc-pulse 1.4s ease-in-out infinite; }
-@keyframes mc-pulse { 50% { opacity: .45; } }
 .mc-item.ai { background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); }
 .mc-item header b { display: inline-flex; align-items: center; gap: 4px; }
 .mc-item.ai header b { color: var(--accent); }

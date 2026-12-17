@@ -13,12 +13,34 @@ span.memo-fold { cursor: default; }
 .memo-dragging .memo-drop-top { display: block; }
 .memo-drop-top.memo-drop { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 /* パンくず（タイトルの上） */
-.memo-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin: 2px 0 -6px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); min-height: 28px; }
+.memo-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-bottom: -6px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 .memo-crumb > button:not(.btn) { padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
 .memo-crumb > button:not(.btn):hover { background: var(--surface-2); color: var(--ink); }
 .memo-crumb-sep { color: var(--ink-3); }
+.memo-title-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.memo-title-row:focus-within { border-bottom-color: var(--accent); }
+.memo-title-row .memo-title { flex: 1; min-width: 0; width: auto; margin: 0; border: 0; }
+.memo-title-row .memo-parent-pick { flex: none; }
+.memo-parent-pick.down .chat-pick-menu { left: auto; right: 0; width: 240px; transform-origin: top right; }
 .memo-parent-pick .chat-pick-btn { width: 28px; height: 28px; padding: 0; justify-content: center; }
-.memo-child-btn { margin-left: auto; }
+/* Keep row actions above the scrolling list. */
+.memo-node .memo-page-more { width: 26px; height: 32px; flex: none; color: var(--ink-3); }
+.memo-node .memo-page-more svg { width: 15px; height: 15px; }
+.memo-node .memo-page-more:hover { color: var(--ink); }
+.memo-page-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(200px, calc(100vw - 16px));
+  padding: 6px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--ring);
+}
+.memo-page-menu .chat-pick-opt { justify-content: flex-start; }
+.memo-page-menu svg { width: 15px; height: 15px; }
 /* 子ページ・このページへのリンク（本文の下） */
 .memo-rel { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .memo-rel h4 { margin: 0 0 4px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }

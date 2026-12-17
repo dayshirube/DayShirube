@@ -1,0 +1,1 @@
+- Move child-page creation to each note row, label the editor view menu, and place AI review above the note.

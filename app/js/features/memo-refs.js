@@ -214,7 +214,7 @@ document.addEventListener("click", async (e) => {
   if (t.title && !c.title) { c.title = t.title; memoChanged("title", c.title); }
   c.text = t.text; MEMO.edText = null; MEMO.edFocus = true; memoChanged("text", c.text); render(false);
 });
-// 今のページをテンプレートに（パンくずの右のボタン）
+// Save the current page as a template from the note toolbar.
 document.addEventListener("click", async (e) => {
   if (!e.target.closest?.("[data-memo-tpl-save]") || !MEMO.cur?.text.trim()) return;
   const name = await ask({ title: tr("テンプレートに保存"), label: tr("名前"), value: MEMO.cur.title || "", singleLine: true, required: true, maxLength: 40, ok: tr("保存") });

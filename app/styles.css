@@ -1196,7 +1196,8 @@ button:disabled:is(.icon-btn, [data-tip]) > * { pointer-events: none; }
 
 /* ===== メモ帳 ===== */
 .memo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.memo-mode-pick .chat-pick-btn { width: 36px; height: 36px; justify-content: center; padding: 0; border-radius: 12px; }
+.memo-head { position: relative; z-index: 2; }
+.memo-mode-pick .chat-pick-btn { min-height: 36px; border-radius: 12px; }
 .memo-mode-pick .chat-pick-menu { width: 220px; }
 .memo-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; align-items: start; }
 .memo-list { padding: 10px; max-height: calc(100vh - 220px); overflow: hidden auto; position: sticky; top: var(--sticky-inset, 90px); }
@@ -1212,6 +1213,7 @@ button:disabled:is(.icon-btn, [data-tip]) > * { pointer-events: none; }
 .memo-st.organized { color: color-mix(in srgb, var(--good, #2e9e5b) 80%, var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good, #2e9e5b) 50%, transparent); }
 .memo-editor { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: calc(100vh - 220px); }
 .memo-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.memo-review:empty { display: none; }
 .memo-bar .icon-btn[data-memo-del] { color: var(--critical); }
 .memo-bar .icon-btn[data-memo-del]:hover { background: var(--critical-soft); }
 .memo-spacer { flex: 1; }

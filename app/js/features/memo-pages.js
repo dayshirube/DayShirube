@@ -13,13 +13,23 @@ function memoKids(id) { return memoPages().filter((m) => m.parent === id).sort((
 function memoAncestors(id) { const out = [], seen = new Set(); let p = memoById(id)?.parent; while (p && !seen.has(p)) { seen.add(p); const m = memoById(p); if (!m) break; out.unshift(m); p = m.parent; } return out; }
 function memoDescIds(id) { const out = new Set(), st = [id]; while (st.length) { const x = st.pop(); for (const k of memoKids(x)) if (!out.has(k.id)) { out.add(k.id); st.push(k.id); } } return out; }
 
+function memoPageMenu(m) {
+  const id = esc(m.id);
+  const menuId = "memo-page-menu-" + id;
+  const label = esc(tr("{0}のページ操作", { 0: m.title }));
+  return `<button type="button" class="icon-btn memo-page-more" popovertarget="${menuId}" aria-label="${label}" title="${label}">${I.ellipsis}</button>
+    <div class="memo-page-menu" id="${menuId}" popover aria-label="${label}">
+      <button type="button" class="chat-pick-opt" data-memo-child="${id}" autofocus>${I.plus}<b>${tr("子ページを作る")}</b></button>
+    </div>`;
+}
+
 // 一覧: いちばん上のページは日付ごと、子ページは親の下に字下げしてたたむ
 function memoTreeHtml(list) {
   const ids = new Set(list.map((m) => m.id)); const fold = memoFolded();
   const open = new Set(MEMO.cur?.id ? [...memoAncestors(MEMO.cur.id).map((m) => m.id)] : []);   // 開いているページの親は開く
   const node = (m, d) => {
     const kids = memoKids(m.id).filter((k) => ids.has(k.id)); const shut = fold.has(m.id) && !open.has(m.id);
-    return `<div class="memo-node" style="--d:${d}" draggable="true" data-memo-drag="${esc(m.id)}">${kids.length ? `<button type="button" class="memo-fold ${shut ? "" : "open"}" data-memo-fold="${esc(m.id)}" aria-expanded="${!shut}" aria-label="${shut ? tr("子ページを出す") : tr("子ページをたたむ")}">${I.right}</button>` : `<span class="memo-fold"></span>`}${memoItem(m)}</div>`
+    return `<div class="memo-node" style="--d:${d}" draggable="true" data-memo-drag="${esc(m.id)}">${kids.length ? `<button type="button" class="memo-fold ${shut ? "" : "open"}" data-memo-fold="${esc(m.id)}" aria-expanded="${!shut}" aria-label="${shut ? tr("子ページを出す") : tr("子ページをたたむ")}">${I.right}</button>` : `<span class="memo-fold"></span>`}${memoPageMenu(m)}${memoItem(m)}</div>`
       + (shut ? "" : kids.map((k) => node(k, d + 1)).join(""));
   };
   const roots = list.filter((m) => !m.parent || !ids.has(m.parent));
@@ -71,27 +81,57 @@ document.addEventListener("click", (e) => {
   localStorage.setItem(MEMO_FOLD, JSON.stringify([...f])); memoListRefresh();
 }, true);
 
-// タイトルの上: パンくず・親ページの選択・子ページを作る
 function memoCrumbHtml(c) {
-  const anc = c.parent ? (memoById(c.parent) ? [...memoAncestors(c.parent), memoById(c.parent)] : []) : [];
+  const parent = memoById(c.parent);
+  if (!parent) return "";
+  const ancestors = [...memoAncestors(parent.id), parent];
+  return `<nav class="memo-crumb" aria-label="${tr("ページの階層")}">${ancestors.map((m) => `<button type="button" data-memo-open="${esc(m.id)}">${esc(m.title)}</button>`).join(`<span class="memo-crumb-sep">›</span>`)}</nav>`;
+}
+
+function memoParentPickHtml(c) {
   const desc = c.id ? memoDescIds(c.id) : new Set();
   const depth = (m) => memoAncestors(m.id).length;
   const order = []; const walk = (m) => { order.push(m); memoKids(m.id).forEach(walk); };
   memoPages().filter((m) => !m.parent || !memoById(m.parent)).forEach(walk);
   const items = [{ attrs: `data-memo-parent=""`, name: tr("なし（いちばん上）"), on: !c.parent },
     ...order.filter((m) => m.id !== c.id && !desc.has(m.id)).map((m) => ({ attrs: `data-memo-parent="${esc(m.id)}"`, name: "　".repeat(depth(m)) + m.title, on: c.parent === m.id }))];
-  const pick = pickHtml({ cap: tr("親ページ"), label: tr("親ページ"), icon: "folder", iconOnly: true, down: true, cls: "memo-parent-pick", tip: tr("親ページを選ぶ（ページの階層）"), groups: [{ items }] });
-  return `<nav class="memo-crumb" aria-label="${tr("ページの階層")}">${pick}${anc.map((m) => `<button type="button" data-memo-open="${esc(m.id)}">${esc(m.title)}</button>`).join(`<span class="memo-crumb-sep">›</span>`)}
-    ${c.id ? `<button type="button" class="btn sm memo-child-btn" data-memo-child title="${tr("このページの下に新しいページを作る")}">${tr("{0}子ページ", { 0: I.plus })}</button><button type="button" class="icon-btn sm" data-memo-tpl-save title="${tr("このページをテンプレートに保存")}" aria-label="${tr("このページをテンプレートに保存")}">${I.copy}</button>` : ""}</nav>`;
+  return pickHtml({ cap: tr("親ページ"), label: tr("親ページ"), icon: "folder", iconOnly: true, down: true, cls: "memo-parent-pick", tip: tr("親ページを選ぶ（ページの階層）"), groups: [{ items }] });
 }
 document.addEventListener("click", (e) => {
   const o = e.target.closest?.("[data-memo-parent]"); if (!o || !MEMO.cur) return;
   chatPickClose(); const c = MEMO.cur; c.parent = o.dataset.memoParent || ""; memoChanged("parent", c.parent); render(false);
 });
 document.addEventListener("click", async (e) => {
-  if (!e.target.closest?.("[data-memo-child]") || !MEMO.cur?.id) return;
-  const parent = MEMO.cur.id; await memoNew(); if (MEMO.cur && !MEMO.cur.id) { MEMO.cur.parent = parent; render(false); }
+  const button = e.target.closest?.(".memo-page-more");
+  if (button) {
+    const menu = document.getElementById(button.getAttribute("popovertarget"));
+    const rect = button.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - 208))}px`;
+    const below = rect.bottom + 60 < window.innerHeight;
+    menu.style.top = below ? `${rect.bottom + 4}px` : "auto";
+    menu.style.bottom = below ? "auto" : `${window.innerHeight - rect.top + 4}px`;
+    return;
+  }
+  const child = e.target.closest?.("[data-memo-child]");
+  if (!child || !memoById(child.dataset.memoChild)) return;
+  child.closest(".memo-page-menu").hidePopover();
+  await memoNew(child.dataset.memoChild);
 });
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const menu = document.querySelector(".memo-page-menu:popover-open");
+  if (!menu) return;
+  e.preventDefault();
+  e.stopPropagation();
+  menu.hidePopover();
+  menu.previousElementSibling.focus({ preventScroll: true });
+}, true);
+document.addEventListener("scroll", (e) => {
+  if (e.target === document || e.target.matches?.(".memo-list, #view")) {
+    document.querySelector(".memo-page-menu:popover-open")?.hidePopover();
+  }
+}, true);
 
 // 本文の下: 子ページ・このページへのリンク
 function memoRelHtml(c) {

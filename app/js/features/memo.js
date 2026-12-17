@@ -39,9 +39,9 @@ async function loadMemos(force = false) {
 }
 const memoDirty = (c) => c.text !== c.saved || (c.title || "") !== (c.savedTitle || "") || (c.parent || "") !== (c.savedParent || "");   // 親ページ（memo-pages.js）も
 function memoDraftSave() { try { if (MEMO.cur?.dirty) localStorage.setItem(MEMO_DRAFT, JSON.stringify({ id: MEMO.cur.id, text: MEMO.cur.text, title: MEMO.cur.title || "", context: MEMO.cur.context, parent: MEMO.cur.parent || "", savedParent: MEMO.cur.savedParent || "" })); else localStorage.removeItem(MEMO_DRAFT); } catch {} }
-async function memoNew() {
+async function memoNew(parent = "") {
   if (!(await memoLeaveOk())) return;
-  MEMO.cur = { id: null, text: "", saved: "", title: "", savedTitle: "", parent: "", savedParent: "", context: memoNowCtx(), dirty: false, meta: null }; MEMO.sel = [0, 0]; MC.quote = null; MC.reply = null;
+  MEMO.cur = { id: null, text: "", saved: "", title: "", savedTitle: "", parent, savedParent: "", context: memoNowCtx(), dirty: false, meta: null }; MEMO.sel = [0, 0]; MC.quote = null; MC.reply = null;
   MEMO.mode = "edit";
   MEMO.edFocus = true;
   render(false);
@@ -147,11 +147,11 @@ function memoListHtml() {
   const list = (MEMO.list || []).filter((m) => !m.source).filter((m) => !q || (m.title + " " + m.preview + " " + (m.context?.title || "")).toLowerCase().includes(q));
   const byDay = {}; list.forEach((m) => (byDay[m.id.slice(0, 10)] ||= []).push(m));
   return MEMO.list == null ? `<div class="sub" style="padding:10px">${tr("読み込み中…")}</div>` : !list.length ? `<div class="empty">${q ? tr("見つかりません") : tr("まだメモはありません")}</div>`
-    : q ? Object.entries(byDay).map(([d, ms]) => `<div class="memo-day">${esc(mdw(pd(d)))}</div>${ms.map(memoItem).join("")}`).join("")
+    : q ? Object.entries(byDay).map(([d, ms]) => `<div class="memo-day">${esc(mdw(pd(d)))}</div>${ms.map((m) => `<div class="memo-node">${memoPageMenu(m)}${memoItem(m)}</div>`).join("")}`).join("")
     : memoTreeHtml(list);   // 探していないときは、子ページを親の下に（memo-pages.js）
 }
 function viewMemo() {
-  const head = (extra = "") => `<div class="page-head reveal"><div><div class="eyebrow">MEMO › NOTES</div><h1>${tr("メモ帳")}</h1><div class="sub">${tr("Markdown でさっと書く（書く手が止まると自動で保存。Ctrl+S でバックアップまで）。書いた時間帯の会議・作業を一緒に残します。会議メモは「AI で議事録にする」で議事録（上の「議事録」）に、ふつうのメモは「AI でタスクにする」でタスクに整えられます（棚卸でも拾います）。会議の AI の要約（Copilot・Gemini など）は「議事録」から取り込みます")}</div></div><div class="head-tools">${subSeg("memo")}${extra}</div></div>`;
+  const head = (extra = "") => `<div class="page-head memo-head reveal"><div><div class="eyebrow">MEMO › NOTES</div><h1>${tr("メモ帳")}</h1><div class="sub">${tr("Markdown でさっと書く（書く手が止まると自動で保存。Ctrl+S でバックアップまで）。書いた時間帯の会議・作業を一緒に残します。会議メモは「AI で議事録にする」で議事録（上の「議事録」）に、ふつうのメモは「AI でタスクにする」でタスクに整えられます（棚卸でも拾います）。会議の AI の要約（Copilot・Gemini など）は「議事録」から取り込みます")}</div></div><div class="head-tools">${subSeg("memo")}${extra}</div></div>`;
   if (!SERVED) return head() + `<div class="readonly-note reveal">${I.alert}<span>${tr("メモ帳は")} <code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   loadMemos(); loadSecrets();
   if (!MEMO.cur) {
@@ -191,10 +191,13 @@ function viewMemo() {
   <div class="memo-layout">
     <aside class="panel memo-list reveal" style="--i:1">${listHtml}</aside>
     <section class="panel memo-editor reveal" style="--i:2">
-      <div class="memo-bar">${ctxSel}${recBarHtml(c)}${secBarHtml()}${kindNote}${toTask}${minBtn}${taskLink}${madeTasks}${mlinks}${status}<span class="memo-spacer"></span>${stamp}${c.id ? `<button class="icon-btn sm" data-memo-history title="${tr("版の履歴")}" aria-label="${tr("版の履歴")}">${I.clock}</button>` : ""}<button class="icon-btn sm" data-memo-del aria-label="${esc(tr(c.id ? "削除" : "破棄"))}">${I.trash}</button></div>
+      <div class="memo-bar">${ctxSel}${recBarHtml(c)}${secBarHtml()}${kindNote}${toTask}${minBtn}<span class="memo-review">${memoReviewButton(c)}</span>${taskLink}${madeTasks}${mlinks}${status}<span class="memo-spacer"></span>${stamp}${c.id ? `<button type="button" class="icon-btn sm" data-memo-tpl-save title="${tr("このページをテンプレートに保存")}" aria-label="${tr("このページをテンプレートに保存")}">${I.copy}</button><button class="icon-btn sm" data-memo-history title="${tr("版の履歴")}" aria-label="${tr("版の履歴")}">${I.clock}</button>` : ""}<button class="icon-btn sm" data-memo-del aria-label="${esc(tr(c.id ? "削除" : "破棄"))}">${I.trash}</button></div>
       ${recListHtml(c)}
       ${memoCrumbHtml(c)}
-      <input id="memoTitle" class="memo-title" type="text" maxlength="120" autocomplete="off" placeholder="${tr("タイトル")}" value="${esc(c.title || "")}" ${MEMO.mode === "view" ? "readonly" : ""}>
+      <div class="memo-title-row">
+        <input id="memoTitle" class="memo-title" type="text" maxlength="120" autocomplete="off" placeholder="${tr("タイトル")}" value="${esc(c.title || "")}" ${MEMO.mode === "view" ? "readonly" : ""}>
+        ${memoParentPickHtml(c)}
+      </div>
       ${memoTplHtml(c)}
       <div class="memo-body ${MEMO.mode}">${editor}${preview}</div>
       ${memoRelHtml(c)}
@@ -203,9 +206,9 @@ function viewMemo() {
   </div>`;
 }
 function memoModeMenu() {
-  const label = tr("メモの表示と編集");
+  const label = tr("表示モード");
   return pickHtml({
-    label, icon: "ellipsis", iconOnly: true, down: true, cls: "memo-mode-pick", hot: MEMO.mode !== "edit",
+    label, down: true, cls: "memo-mode-pick", hot: MEMO.mode !== "edit",
     tip: tr("{0}（x キーで表示を切り替え）", { 0: label }),
     groups: [{ items: MEMO_MODES.map(([mode, name, note]) => ({
       attrs: `data-memo-mode="${mode}"`, name: tr(name), note: tr(note), on: MEMO.mode === mode,
@@ -402,6 +405,7 @@ function memoChanged(field, value) {
   c.dirty = memoDirty(c); c.restored = false;
   memoDraftSave(); if (c.dirty) memoAutoQueue();
   if (was !== c.dirty) memoStamp();
+  if (field === "text") memoReviewPaint(c);
   if (field === "text" && value.trim()) $(".memo-tpls")?.remove();   // 書き始めたらテンプレートの選択は消す（memo-refs.js）
 }
 function memoAfter(restoreEditorFocus = false) {

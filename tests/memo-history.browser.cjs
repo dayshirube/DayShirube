@@ -124,11 +124,11 @@ const launchChromium = require('./browser-launch.cjs');
     setTimeout(async () => { await api('/api/memo', { action: 'comment', id: MEMO.cur.id, op: 'add', by: 'AI', text: '期限を書くと伝わりやすい', quote: '二行目' }); done({ sid: null }, false); }, 300);
     return true; }; });
   await page.locator('[data-mc-review]').click();
-  await page.locator('#memoCmts .mc-reviewing').waitFor();
+  await page.locator('.memo-bar [data-mc-review]:disabled').waitFor();
   assert.match(await page.evaluate(() => window.__review), new RegExp(`memo-comment ${id}[\\s\\S]*本文は直さない|本文は直さない[\\s\\S]*memo-comment ${id}`));
   await page.locator('#memoCmts .mc-item.ai').waitFor();
-  assert.equal(await page.locator('#memoCmts .mc-reviewing').count(), 0);
-  assert.equal(await page.locator('#memoCmts [data-mc-review]').count(), 1);
+  await page.locator('.memo-bar [data-mc-review]:enabled').waitFor();
+  assert.equal(await page.locator('#memoCmts [data-mc-review]').count(), 0);
   await page.locator('.memo-preview mark.mc-mark, .memo-ed .mc-mark').first().waitFor();
 
   assert.deepEqual(errors, []);
