@@ -1,10 +1,12 @@
 """Updates that keep the user's edits, and remixes that can be shared (tools/pack_remix.py, tools/pack_catalog.py)."""
+import io
 import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import yaml
 
@@ -184,6 +186,51 @@ class Remix(unittest.TestCase):
         received = pack_bundle.import_bytes(other, data)
         self.assertIsNone(received["error"])
         self.assertEqual((received["based_on"]["name"], received["based_on"]["mergeable"]), ("Notes", False))
+
+    def test_author_id_chosen_later_is_filled_in_when_proposing_or_exporting(self):
+        with patch.object(developer_profile, "read", return_value={}):
+            made = pack_remix.create(self.ws, "notes", "My notes")
+            self.assertEqual(made["id"], "my-notes")
+            _, unsigned = pack_bundle.export(self.ws, made["id"])
+        manifest = self.ws / "packs/my-notes/pack.yaml"
+        load = lambda: yaml.safe_load(manifest.read_text())
+        blank = manifest.read_text()
+        self.assertFalse(load()["author_id"])
+        with (patch.object(pack_propose, "status", return_value={"gh": True, "login": ""}),
+              patch.object(pack_fork, "catalog_address", return_value=True)):
+            report = pack_propose.check(self.ws, made["id"])
+        self.assertFalse([x for x in report["problems"] if "author_id" in x or "開発者 ID" in x])
+        self.assertEqual((report["author"], load()["author"], load()["author_id"]), ("Tanaka", "Tanaka", "tanaka-dev"))
+        self.assertEqual((load()["based_on"]["author"], load()["name"]), ("Sato", "My notes"))
+        manifest.write_text(blank)
+        pack_bundle.export(self.ws, made["id"])
+        self.assertEqual(load()["author_id"], "tanaka-dev")
+
+        # An ID already there stays, and so does the author the user wrote
+        manifest.write_text(yaml.safe_dump({**load(), "author_id": "other-dev"}))
+        self.assertFalse(pack_remix.sign(self.ws, made["id"]))
+        manifest.write_text(yaml.safe_dump({**load(), "author_id": "", "author": "Pen name"}))
+        self.assertTrue(pack_remix.sign(self.ws, made["id"]))
+        self.assertEqual((load()["author"], load()["author_id"]), ("Pen name", "tanaka-dev"))
+
+        # A remix received from someone who left the author out is not this user's, even if the file carries a .base
+        other = self.ws.parent / "other"
+        (other / "data").mkdir(parents=True)
+        packed = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(unsigned)) as was, zipfile.ZipFile(packed, "w") as z:
+            for name in was.namelist():
+                body = was.read(name)
+                if name == pack_bundle.MANIFEST:   # a file made by hand may come without the hash
+                    body = json.dumps({**json.loads(body), "sha256": ""})
+                z.writestr(name, body)
+            z.writestr("my-notes/.base/pack.yaml", blank)
+        pack_bundle.import_bytes(other, packed.getvalue())
+        self.assertFalse((other / "packs/my-notes/.base").exists())
+        self.assertFalse(pack_remix.sign(other, "my-notes"))
+        self.assertFalse(yaml.safe_load((other / "packs/my-notes/pack.yaml").read_text())["author_id"])
+
+        # Nor is an ordinary pack without an author, or the received original
+        self.assertFalse(pack_remix.sign(self.ws, "notes"))
 
     def test_personal_original_keeps_the_remix_private(self):
         self.release("1.0.1", PAGE, sharing="personal")

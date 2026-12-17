@@ -58,6 +58,7 @@ def export(ws: Path, pack_id: str) -> tuple[str, bytes]:
         raise ValueError("自分用のコード派生は書き出せません（受け取る側で取り込めないため）")
     import pack_remix
     pack_remix.check_share(ws, src, manifest)
+    pack_remix.sign(ws, pack_id)
     with tempfile.TemporaryDirectory(prefix="dayshirube-pack-") as tmp:
         d = packs.pack_path(Path(tmp), pack_id)
         shutil.copytree(src, d, ignore=lambda _, names: [n for n in names if _skip(Path(n))], symlinks=True)
@@ -130,7 +131,7 @@ def import_bytes(ws: Path, data: bytes) -> dict:
             if dst.exists():
                 raise FileExistsError(f"同じ ID（{fx.id}）のパックが手元にあります。新しい版にするときは、マイパックの「…」→「外す」で外してから取り込んでください")
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(base, dst)   # 出どころ（一時フォルダ）は残さない
+            shutil.copytree(base, dst, ignore=shutil.ignore_patterns(*SKIP))   # 出どころ（一時フォルダ）は残さない
     return next(x for x in packs.list_packs(ws) if x["id"] == info["id"])
 
 

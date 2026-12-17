@@ -25,6 +25,7 @@ import pack_lineage
 import pack_publish
 import pack_publish_approval
 import pack_publish_github as github
+import pack_remix
 import packs
 
 OFFICIAL = "dayshirube/packs"
@@ -278,6 +279,7 @@ def check(ws: Path, pack_id: str) -> dict:
     """Build a candidate and say what would block the proposal. Nothing is sent."""
     gh = status()
     try:
+        pack_remix.sign(ws, pack_id)
         candidate = pack_publish.preview(ws, pack_id)
     except ValueError as ex:   # the pack itself needs a fix first (icon, version, …): show it as something to fix
         source = packs.local_root(ws) / pack_id / "pack.yaml"

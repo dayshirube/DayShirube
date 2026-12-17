@@ -76,6 +76,34 @@ const launchChromium = require("./browser-launch.cjs");
     await page.locator('[data-pk-doc="my-notes"]').getByText("「みんなのメモ」（佐藤さん）をもとに").waitFor();
     await shot("create");
 
+    // The developer ID chosen after the remix was made is filled in when the proposal is opened (nothing is sent)
+    const manifest = () => fs.readFileSync(path.join(ws, "packs/my-notes/pack.yaml"), "utf8");
+    const noId = /開発者プロフィールで、開発者 ID を決めてください/;
+    const propose = async () => {
+      await page.goto(origin + "/");
+      await menu("create", "my-notes", "みんなに公開を申請");
+      const dialog = page.locator(".pk-propose-dialog");
+      await dialog.waitFor();
+      const text = await dialog.innerText();
+      await dialog.getByRole("button", {name: "閉じる"}).click();
+      return text;
+    };
+    assert.match(await propose(), noId);
+    assert.match(manifest(), /^author_id: ''$/m);
+    await page.goto(origin + "/#/settings?tab=account");
+    const form = page.locator("[data-developer-form]");
+    for (const [field, value] of [["author", "田中さん"], ["id", "tanaka-dev"]]) {
+      const saved = page.waitForResponse(r => r.url().endsWith("/api/account") && r.request().postDataJSON()?.[field] === value);
+      await form.locator(`[name=${field}]`).fill(value);
+      await form.locator(`[name=${field}]`).press("Tab");
+      assert.ok((await saved).ok());
+    }
+    const proposal = await propose();
+    assert.doesNotMatch(proposal, noId);
+    assert.doesNotMatch(proposal, /author_id/);
+    assert.match(manifest(), /^author: 田中さん$/m);
+    assert.match(manifest(), /^author_id: tanaka-dev$/m);
+
     // The remix and the edited original both take the new version without losing the edits
     for (const id of ["my-notes", "notes"]) {
       const file = path.join(ws, "packs", id, "index.html");

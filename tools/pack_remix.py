@@ -336,6 +336,28 @@ def undo_any(ws: Path, pack_id: str) -> None:
 
 # ---------- sharing ----------
 
+def sign(ws: Path, pack_id: str) -> bool:
+    """Fill in the author of a remix made here before the developer ID was chosen.
+
+    Called when the pack is about to be proposed or handed over, not when the profile is saved: the ID field saves on
+    every change, and a mistyped one must not stay in the pack. Only a remix made here has .base, so a pack received
+    without an author never gets this user's name."""
+    folder = packs.pack_path(packs.local_root(ws), pack_id)
+    file = child(folder, "pack.yaml")
+    m = (yaml.safe_load(file.read_text(encoding="utf-8")) or {}) if file.is_file() else {}
+    based = pack_fork.based_on(m)
+    if not based or based["mode"] != "remix" or m.get("source") or m.get("author_id") or not (folder / ".base" / "pack.yaml").is_file():
+        return False
+    profile = developer_profile.read(ws)
+    if not profile.get("id"):
+        return False
+    m["author_id"] = profile["id"]
+    m["author"] = m.get("author") or profile.get("author") or ""
+    m["author_icon"] = m.get("author_icon") or profile.get("pack_icon") or ""
+    pack_fork._write(file, yaml.safe_dump(m, allow_unicode=True, sort_keys=False, width=1000))
+    return True
+
+
 def check_share(ws: Path, pack_dir: Path, manifest: dict) -> None:
     """The original's author decides whether a remix may leave this workspace."""
     b = pack_fork.based_on(manifest)
