@@ -213,7 +213,8 @@ def mobile_connection(device: dict | None = None, *, ws: Path | None = None) -> 
     except ValueError:
         cloud_url = None
     return {"computer": socket.gethostname(), "registered": device is not None,
-            "device": device.get("name", "") if device else "", "version": version(), "cloud_url": cloud_url}
+            "device": device.get("name", "") if device else "", "version": version(), "cloud_url": cloud_url,
+            "trial_open": bool(ws is not None and cloud_url and account.trial_open(ws))}
 
 
 def touch(ws: Path, dev_id: str) -> None:

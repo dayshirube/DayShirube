@@ -116,6 +116,31 @@ def trial_usage(ws: Path) -> dict:
         return {"state": "unavailable"}
 
 
+def trial_open(ws: Path, wait: float = 2) -> bool:
+    """Whether the free trial can be used now. Unknown counts as closed; a slow cloud never holds the caller longer than `wait`."""
+    import threading
+
+    import cloud_link
+    conf = cloud_link.load(ws)
+    if not conf:
+        return False
+    ident = str(conf["url"])
+    hit = _CACHE.get("trial_open")
+    if hit and hit[0] == ident and hit[1] > time.time():
+        return hit[2]
+
+    def check() -> None:
+        state = trial_usage(ws)["state"]
+        ttl = 30 if state == "unavailable" else PLANS_TTL
+        _CACHE["trial_open"] = (ident, time.time() + ttl, state in ("ready", "expired", "consent_required"))
+
+    worker = threading.Thread(target=check, daemon=True)
+    worker.start()
+    worker.join(wait)
+    hit = _CACHE.get("trial_open")
+    return bool(hit and hit[0] == ident and hit[2])
+
+
 def _amounts(data, fields: tuple[str, ...], minimum: int = 0) -> dict | None:
     """入口が返した整数だけを画面に渡す。欠けた金額を残高ゼロとして扱わない。"""
     if not isinstance(data, dict):

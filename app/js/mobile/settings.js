@@ -88,7 +88,8 @@ function mAccountSection() {
   const links = [
     // The iOS app may not link to purchases outside in-app purchase (App Store 3.1.1).
     ...(mAppPlatform === "ios" ? [] : [["プランと利用状況", "/billing"]]),
-    ["AI のデータ送信（無料試用の同意）", "/ai/trial/consent"],
+    // While the free trial is closed, the consent page only says that it is not available.
+    ...(mConnection.trial_open ? [["AI のデータ送信（無料試用の同意）", "/ai/trial/consent"]] : []),
     ["ログアウト", "/auth/logout"],
     ["退会", "/account/delete"],
   ];

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -89,6 +90,31 @@ class AccountTest(unittest.TestCase):
                   "expires_at": None, "days": 7, "groups": {}}
         with patch.object(cloud_link, "_get", return_value=closed):
             self.assertEqual(account.trial_usage(self.ws), {"state": "closed"})
+
+    def test_trial_open_is_false_unless_the_cloud_accepts_trials(self):
+        self.assertFalse(account.trial_open(self.ws))   # not linked
+        self.link()
+        for state, expected in (("ready", True), ("consent_required", True), ("expired", True), ("closed", False), ("unavailable", False)):
+            account.clear()
+            with self.subTest(state=state), patch.object(account, "trial_usage", return_value={"state": state}) as usage:
+                self.assertEqual([account.trial_open(self.ws), account.trial_open(self.ws)], [expected, expected])
+                usage.assert_called_once()
+
+    def test_trial_open_does_not_wait_for_a_slow_cloud(self):
+        self.link()
+        account.clear()
+        release, done = threading.Event(), threading.Event()
+
+        def slow(_ws):
+            release.wait(5)
+            done.set()
+            return {"state": "ready"}
+        with patch.object(account, "trial_usage", side_effect=slow):
+            started = time.monotonic()
+            self.assertFalse(account.trial_open(self.ws, wait=0.05))
+            self.assertLess(time.monotonic() - started, 2)
+            release.set()
+            self.assertTrue(done.wait(5))
 
     def test_trial_old_gateway_denial_and_failure(self):
         self.link()

@@ -88,12 +88,15 @@ class RemoteStaticCacheTest(unittest.TestCase):
             self.assertEqual(json.loads(body), {
                 "computer": remote.socket.gethostname(), "registered": True, "device": "試験端末",
                 "version": version(), "cloud_url": "https://app.dayshirube.com",
+                "trial_open": False,
             })
             self.assertEqual(self.get("/api/mobile-connection?device=other")[0], 400)
-            with patch("cloud_link.load", return_value={"url": "https://cloud.example.test", "token": "private"}):
+            with patch("cloud_link.load", return_value={"url": "https://cloud.example.test", "token": "private"}), \
+                    patch("account.trial_open", return_value=True):
                 status, _, body = self.get("/api/mobile-connection")
                 self.assertEqual(status, 200)
                 self.assertEqual(json.loads(body)["cloud_url"], "https://cloud.example.test")
+                self.assertTrue(json.loads(body)["trial_open"])
                 self.assertNotIn(b"private", body)
             with patch("cloud_link.load", return_value={"url": "https://user:private@example.com", "token": "private"}):
                 status, _, body = self.get("/api/mobile-connection")

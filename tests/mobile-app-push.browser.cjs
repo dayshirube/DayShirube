@@ -2,10 +2,11 @@
 // Inside the DayShirube iOS app (native plugin "AppPush"), "notifications" registers the APNs token
 // and the app's key with the PC instead of Web Push, and explains when the PC is not on Cloud.
 // The iOS app shows no link to plans (App Store 3.1.1); the web version keeps it.
+// The trial consent link appears only while the cloud accepts free trials.
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
-async function open(origin, keyReply, userAgent) {
+async function open(origin, keyReply, userAgent, trialOpen) {
   // A fresh browser per case: the single-process Chromium used on macOS holds only one page.
   const browser = await launchChromium();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent });
@@ -22,7 +23,7 @@ async function open(origin, keyReply, userAgent) {
   const json = body => ({ contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/data.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.TASK_DATA = { ui: { language: "ja" }, projects: [] };' }));
   await page.route('**/api/data', route => route.fulfill(json({ data: { ui: { language: 'ja' }, projects: [] } })));
-  await page.route('**/api/mobile-connection', route => route.fulfill(json({ computer: 'Test PC', registered: true, version: '9.9.9', cloud_url: 'https://cloud.example' })));
+  await page.route('**/api/mobile-connection', route => route.fulfill(json({ computer: 'Test PC', registered: true, version: '9.9.9', cloud_url: 'https://cloud.example', trial_open: trialOpen })));
   await page.route('**/api/health', route => route.fulfill(json({ ok: true })));
   await page.route('**/api/push/key', route => route.fulfill(json(keyReply)));
   await page.route('**/api/push/subscribe', route => { posted.push(route.request().postDataJSON()); return route.fulfill(json({ ok: true })); });
@@ -35,7 +36,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 
 (async () => {
   const origin = process.argv[4] || 'http://127.0.0.1:8765';
-  const a = await open(origin, { key: 'x', on: false, cloud: true }, `${UA} DayShirubeApp/ios`);
+  const a = await open(origin, { key: 'x', on: false, cloud: true }, `${UA} DayShirubeApp/ios`, true);
   try {
     await a.page.locator('a[href="https://cloud.example/ai/trial/consent"]').waitFor();
     assert.equal(await a.page.locator('a[href="https://cloud.example/billing"]').count(), 0);
@@ -47,9 +48,10 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     assert.deepEqual(a.errors, []);
   } finally { await a.browser.close(); }
 
-  const b = await open(origin, { key: 'x', on: false, cloud: false }, UA);
+  const b = await open(origin, { key: 'x', on: false, cloud: false }, UA, false);
   try {
     await b.page.locator('a[href="https://cloud.example/billing"]').waitFor();
+    assert.equal(await b.page.locator('a[href="https://cloud.example/ai/trial/consent"]').count(), 0);
     await b.page.getByText(/DayShirube Cloud につないでいるときに届きます/).waitFor();
     assert.equal(await b.page.locator('[data-push-on]').count(), 0);
     assert.deepEqual(b.errors, []);
