@@ -1,1 +1,0 @@
-- Clarify that the initial release offers DayShirube AI through paid plans and that PC users can also connect their own AI subscription.
