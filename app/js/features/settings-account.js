@@ -280,6 +280,7 @@ function accountCard(a, fromStart = false) {
       ${renew}${keyLine}${warn}
       ${!fromStart && ACCT.justLinked && !a.key_invalid ? notice("ok", tr("つながりました"), `<a class="btn sm primary" href="#/chat" data-acct-try>${tr("チャットで試す")}${I.arrow}</a>`) : ""}
       <div class="acct-actions">
+        <button class="btn sm" data-acct-open="mypage">${tr("マイページ")}${I.arrow}</button>
         ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")}</button>` : ""}
         ${p.ai && !a.key_invalid ? `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("利用枠を見る")}</a>` : ""}
         ${p.active ? `<button class="btn sm" data-acct-open="billing">${tr("プラン変更・支払い・解約")}${I.arrow}</button>` : ""}
@@ -397,7 +398,9 @@ document.addEventListener("click", async (e) => {
     accountPost({ action: "disconnect" }, tr("外しました")); return;
   }
   const o = e.target.closest("[data-acct-open]");
-  if (o && ACCT.data) accountOpen(o.dataset.acctOpen === "keys" ? ACCT.data.keys_url : ACCT.data.billing_url);
+  if (o && ACCT.data) accountOpen({
+    keys: ACCT.data.keys_url, billing: ACCT.data.billing_url, mypage: ACCT.data.cloud_url + "/mypage",
+  }[o.dataset.acctOpen]);
 });
 
 // Stripe や入口から戻ってきたら、プランを読み直す（申し込みの反映をすぐ見せる。30秒に1回まで）

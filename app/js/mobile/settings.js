@@ -24,6 +24,7 @@ function viewMobileSettings() {
   const badge = checking ? "" : connected ? " st-done" : " over";
   const site = uiLanguage === "en" ? "https://dayshirube.com/" : "https://dayshirube.com/ja/";
   const links = [
+    ["マイページ", "/mypage"],
     ["公式サイト", site],
     ["プライバシーポリシー", site + "privacy"],
     ["利用規約", site + "terms"],
@@ -94,7 +95,7 @@ function mAccountSection() {
     ["退会", "/account/delete"],
   ];
   return `<section aria-labelledby="m-settings-account">
-    <h2 class="m-panel-head" id="m-settings-account">${esc(tr("マイページ"))}</h2>
+    <h2 class="m-panel-head" id="m-settings-account">${esc(tr("アカウント"))}</h2>
     <div class="m-panel">
       ${links.map(([label, path]) => `<a class="m-nav-row m-settings-link" href="${esc(url.origin + path)}">
         <span>${esc(tr(label))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>

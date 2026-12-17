@@ -219,6 +219,9 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       assert.match(await page.locator('.acct-email').innerText(), /alice@example\.com/);
       assert.equal(await page.locator('.acct-plan.on').count(), 1);
       assert.match(await page.locator('.acct-plan.on').innerText(), /ローカル/);
+      const [privatePage] = await Promise.all([page.waitForEvent('popup'), page.click('[data-acct-open="mypage"]')]);
+      await privatePage.waitForURL(base.cloud_url + '/mypage');
+      await privatePage.close();
       const [billing] = await Promise.all([page.waitForEvent('popup'), page.click('[data-acct-open="billing"]')]);
       await billing.waitForURL(base.billing_url);
       state = linked;
