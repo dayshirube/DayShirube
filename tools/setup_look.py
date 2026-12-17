@@ -52,8 +52,9 @@ button::after,.btn::after{content:"";position:absolute;inset:0 auto 0 -60%;width
 background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:sl-shine 4.5s ease-in-out 1.6s infinite}
 @keyframes sl-shine{0%{left:-60%}28%,100%{left:130%}}
 button:active,.btn:active{transform:scale(.97)}
+.skip{margin:20px 0 0}.skip a{font-weight:600;color:var(--blue);text-decoration:none}
 .alt{display:block;margin-top:18px;padding:8px;text-align:center;font-size:15px;font-weight:600;color:var(--blue);text-decoration:none}
-@media(prefers-color-scheme:dark){.alt{color:#8fb4ff}}
+@media(prefers-color-scheme:dark){.alt,.skip a{color:#8fb4ff}}
 .err{color:var(--critical);font-weight:600}
 .num{width:fit-content;margin:10px auto 14px;font:800 76px/1.1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em;font-variant-numeric:tabular-nums;
 background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;animation:sl-pop .7s var(--spring) .1s both,sl-pulse 2.4s ease-in-out 1s infinite}

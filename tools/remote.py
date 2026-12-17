@@ -399,7 +399,7 @@ def device_cookie(token: str, secure: bool | str) -> str:
 PAIR_HTML = """{head}<h1>{title}</h1>
 <p>{instructions}</p>{message}
 <form method="post" action="pair"><label>{code_label}<input id="code" name="code" value="{code}" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="16" required autofocus></label>
-<label>{device_name}<input name="name" maxlength="40" placeholder="{example}"></label><button>{register}</button></form></main></body></html>"""
+<label>{device_name}<input name="name" maxlength="40" placeholder="{example}"></label><button>{register}</button></form>{skip}</main></body></html>"""
 
 PAIR_TEXT = {
     "ja": {
@@ -456,7 +456,8 @@ def paired_page(ws: Path) -> str:
     return re.sub(r"\{([a-z_]+)\}", lambda match: substitutions[match[1]], PAIRED_HTML)
 
 
-def pair_page(ws: Path, message: str = "", prefill: str = "", hint: str = "") -> str:
+def pair_page(ws: Path, message: str = "", prefill: str = "", skip: str = "") -> str:
+    """skip: ready HTML shown under the form (how to register without a code)."""
     from html import escape
     import re
 
@@ -469,12 +470,11 @@ def pair_page(ws: Path, message: str = "", prefill: str = "", hint: str = "") ->
         **PAIR_TEXT[language], "lang": language, "code": norm_code(prefill),
         "head": setup_look.head(language, PAIR_TEXT[language]["title"]) + setup_look.HERO,
         "message": f'<p class="err">{escape(message)}</p>' if message else "",
+        "skip": skip,
     }
     if substitutions["code"]:
         substitutions["instructions"] = ("Check the code on your PC, then tap Register." if language == "en"
                                          else "PC に表示された番号と同じことを確認し、［登録］を押してください。")
-    if hint:
-        substitutions["instructions"] = escape(hint) + "<br>" + substitutions["instructions"]
     return re.sub(r"\{([a-z_]+)\}", lambda match: substitutions[match[1]], PAIR_HTML)
 
 
@@ -538,11 +538,11 @@ def make_handler(ws: Path, serve_port: int):
             self._send(code, json.dumps(v, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
         def _pair_page(self, msg: str = "", code: int = 200, prefill: str = "") -> None:
-            hint = ""
-            if self._relayed() and not prefill:   # through Cloud but nothing to approve: say how to skip the code
+            skip = ""
+            if self._relayed() and not prefill:   # through Cloud: the PC can allow this phone without a code
                 import remote_approve
-                hint = remote_approve.TEXT[_pair_language(ws)]["closed_hint"]
-            self._send(code, pair_page(ws, msg, prefill, hint).encode(), "text/html; charset=utf-8")
+                skip = remote_approve.skip_code(_pair_language(ws))
+            self._send(code, pair_page(ws, msg, prefill, skip).encode(), "text/html; charset=utf-8")
 
         # ---- Registration by approval on the PC (tools/remote_approve.py) ----
         def _relayed(self) -> bool:

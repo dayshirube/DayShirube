@@ -132,7 +132,8 @@ class ApprovalOverHttp(unittest.TestCase):
     def test_app_asks_and_receives_its_key_after_allow(self):
         status, _, page = self.call("GET", "/pair")
         self.assertIn('name="code"', page)   # window closed: the code page, with how to skip it
-        self.assertIn("番号なしで申請できます", page)
+        self.assertIn('<a href="pair">番号なしで登録</a>', page)
+        self.assertEqual(page.count("端末を追加"), 2)   # once in the instructions, once under the form
         remote.action(self.ws, {"action": "pair"})
         _, _, page = self.call("GET", "/pair")
         self.assertIn('action="pair/request"', page)

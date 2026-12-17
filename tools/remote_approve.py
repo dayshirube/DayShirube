@@ -150,7 +150,7 @@ TEXT = {
         "wait_title": "PC で許可してください", "wait": "PC の画面に同じ数字が出ていることを確かめて、［許可］を押してください。",
         "denied": "PC で断られました。", "gone": "申請の期限が切れました。PC で［端末を追加］を開き直してください。",
         "busy": "申請が多すぎます。PC で断るか、少し待ってからもう一度お試しください。", "again": "もう一度申請する",
-        "closed_hint": "PC の DayShirube で［設定 → スマホ → 端末を追加］を開くと、番号なしで申請できます。",
+        "skip": "［端末を追加］を開いた後なら、{link}できます。", "skip_link": "番号なしで登録",
     },
     "en": {
         "title": "Register your phone", "ask": "Ask this computer to register",
@@ -159,7 +159,7 @@ TEXT = {
         "wait_title": "Allow it on your computer", "wait": "Check that your computer shows the same number, then press Allow.",
         "denied": "Your computer declined the request.", "gone": "The request expired. Open Add device on your computer again.",
         "busy": "Too many requests. Decline some on your computer or try again shortly.", "again": "Ask again",
-        "closed_hint": "Open Settings → Mobile → Add device in DayShirube on your computer to register without a code.",
+        "skip": "Once Add device is open, you can {link}.", "skip_link": "register without a code",
     },
 }
 
@@ -170,6 +170,14 @@ def _page(lang: str, title: str, body: str, refresh: str = "") -> str:
     meta = f'<meta http-equiv="refresh" content="{refresh}">' if refresh else ""
     return (setup_look.head(lang, escape(title), meta) + setup_look.HERO
             + f'<h1>{escape(title)}</h1>{body}</main></body></html>')
+
+
+def skip_code(lang: str) -> str:
+    """The line under the code form. The link opens /pair again, which offers the request once the PC is waiting."""
+    from html import escape
+    t = TEXT[lang]
+    link = f'<a href="pair">{escape(t["skip_link"])}</a>'
+    return f'<p class="skip">{escape(t["skip"]).replace("{link}", link)}</p>'
 
 
 def request_page(lang: str, name: str, message: str = "") -> str:
