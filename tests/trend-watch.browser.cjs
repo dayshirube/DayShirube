@@ -1,4 +1,4 @@
-// node tests/trend-watch.browser.cjs <playwright-core> - <trend-watch パックのフォルダ> [画像の保存先のフォルダ]
+// node tests/trend-watch.browser.cjs <playwright-core> - <trusted pack with editions> [shots] [--builtin]
 // 「毎日のトレンド」（枠の中のパック）の、いちばん新しい号を試験サーバーで開いて確かめる:
 // 表紙から記事を切り替える・写真・立体（canvas）・スライド・動く図解・Mermaid・動画・さわる部品・クイズ・気になる（保存先）・学ぶリスト → 学習ノート・興味の地図・CSP に止められたものが無い
 const assert = require("node:assert/strict");
@@ -14,6 +14,7 @@ const core = path.resolve(__dirname, "..");
 const taskScript = path.join(__dirname, "pack-browser-server.py");
 const pack = path.resolve(process.argv[4]);
 const shots = process.argv[5] || os.tmpdir();
+const builtin = process.argv.includes("--builtin");
 
 const blockSelectors = {
   p: ".pb-p", h: ".pb-h3", kpis: ".pb-kpis", table: ".pb-table", timeline: ".pb-timeline",
@@ -29,8 +30,15 @@ async function run() {
   let browser, server;
   try {
     fs.cpSync(path.join(core, "template/workspace"), ws, { recursive: true });
-    fs.cpSync(pack, path.join(ws, "packs/trend-watch"), { recursive: true });
-    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({ enabled: ["trend-watch"], installed_official: ["learning"] }));
+    if (builtin) {
+      fs.cpSync(path.join(pack, "editions"), path.join(ws, "data/trend-watch/editions"), { recursive: true });
+    } else {
+      fs.cpSync(pack, path.join(ws, "packs/trend-watch"), { recursive: true });
+    }
+    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify(builtin
+      ? { enabled: [], installed_official: ["learning", "trend-watch"] }
+      : { enabled: ["trend-watch"], installed_official: ["learning"] }));
+    const helpers = path.join(builtin ? core : ws, "packs/trend-watch/skills/trend");
     fs.mkdirSync(path.join(ws, "data/learning"));   // 学習ノートの置き場（学ぶリストの移し先）
     const profile = path.join(ws, "data/profile.yaml");
     fs.writeFileSync(profile, fs.readFileSync(profile, "utf8").replace(/^  # dir: .*$/m, "  dir: " + path.join(ws, "data/learning")));
@@ -217,7 +225,7 @@ async function run() {
     assert.equal(q1.study.filter((x) => x.kind === "term").length, 1);
     assert.equal(q1.study.filter((x) => x.kind === "quiz").length, wrong, "まちがえたクイズは自動で学ぶリストに入る");
     assert.equal(await fr.locator("[data-study-card] .tw-study li").count(), q1.study.length, "学ぶリストに並ぶ");
-    const sent = execFileSync("python3", [path.join(ws, "packs/trend-watch/skills/trend/study.py"), "send"],
+    const sent = execFileSync("python3", [path.join(helpers, "study.py"), "send"],
       { env: { ...process.env, BRIDGE_HOME: ws, TREND_TASKS: taskScript }, encoding: "utf8" });
     assert.match(sent, new RegExp("未整理の学びに " + q1.study.length + "件 残しました"));
     const inbox = fs.readFileSync(path.join(ws, "data/learning/trend/inbox.md"), "utf8");
@@ -229,7 +237,7 @@ async function run() {
     await fr.locator(".tw-terms .tw-learn.done").first().waitFor();
     const q2 = readStore();
     assert.equal(q2.study.length, 0, "学ぶリストは戻らない"); assert.equal(q2.studied.length, q1.study.length); assert.equal(Object.keys(q2.liked).length, 1);
-    assert.match(execFileSync("python3", [path.join(ws, "packs/trend-watch/skills/trend/study.py")], { env: { ...process.env, BRIDGE_HOME: ws }, encoding: "utf8" }), /学ぶリスト 0件/);
+    assert.match(execFileSync("python3", [path.join(helpers, "study.py")], { env: { ...process.env, BRIDGE_HOME: ws }, encoding: "utf8" }), /学ぶリスト 0件/);
     await fr.locator("[data-study-card]").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, "trend-study.png") });
 
     // Reactions: the press above survived the conflict; then a reason, a line of one's own, the list of earlier stories and taking an answer back.
@@ -245,7 +253,7 @@ async function run() {
     wait = voiceSaved(); await earlier.first().locator('[data-voice="tell"]').click(); await wait;
     assert.equal(readStore().voice[first].r, "tell"); assert.equal(await fr.locator(`[data-voice-card] [data-key="${first}"]`).count(), 0);
     await fr.locator("[data-voice-card]").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, "trend-voice-card.png") });
-    const told = execFileSync("node", [path.join(ws, "packs/trend-watch/skills/trend/voice.cjs")], { encoding: "utf8" });
+    const told = execFileSync("node", [path.join(helpers, "voice.cjs")], { env: { ...process.env, BRIDGE_HOME: ws }, encoding: "utf8" });
     assert.match(told, /反応 2件/); assert.match(told, /話したい 1・ふつう 0・いまひとつ 1/); assert.match(told, /もう知っていた 1/); assert.match(told, /「前に聞いた話だった」/);
     wait = voiceSaved(); await fr.locator('.tw-voice [data-voice="no"]').click(); await wait;
     assert.ok(!readStore().voice[nowKey], "pressing the same answer again takes it back");

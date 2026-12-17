@@ -369,6 +369,14 @@ python3 tools/tasks.py organize-docs inspect <ID> <相対パス> --layout  # 構
 python3 tools/tasks.py organize-docs propose <ID> < 案.json  # 一件の提案を標準入力から登録
 ```
 
+### 毎日のトレンドの標準パック
+
+標準版の追加後、ワークスペースで `python3 tools/tasks.py trends` に次の操作を続ける。手元版がある間はそちらのスキルを使う。
+
+- `check --history YYYY-MM-DD` で過去の号を確認。`check YYYY-MM-DD` でその号を検査し、合格した号だけ一覧に反映する。号は実行可能な JavaScript なので、出所不明のファイルは扱わない。
+- `voice` は感想の集計、`voice --stories` は記事の本文と出典、`deep context 日付/id -` は深掘りの元記事の確認。ここまでの操作には Node.js が必要。
+- `study` は学ぶリストの確認、`study send` は学習ノートへの移動。`commons search 検索語` は素材候補の検索。素材の取得・深掘りの保存形式はパックの `skills/trend/SKILL.md` を参照。
+
 ### スライドの標準パック
 
 パックを有効にしたワークスペースで `python3 tools/tasks.py slides` に続けて指定する。

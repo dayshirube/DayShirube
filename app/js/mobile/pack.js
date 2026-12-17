@@ -2,7 +2,7 @@
 "use strict";
 
 function mScreenPacks() {
-  return (D?.packs || []).filter(pack => pack.enabled && !pack.official && !pack.error && pack.screens?.length);
+  return (D?.packs || []).filter(pack => pack.enabled && !pack.error && pack.screens?.length);
 }
 
 function mPackTabs() {

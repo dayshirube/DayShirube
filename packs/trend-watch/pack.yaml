@@ -1,0 +1,12 @@
+id: trend-watch
+category: learn
+name: 毎日のトレンド
+description: 仕事・興味・世の中・寄り道の4つの記事を図や出典つきで読み、気になる点を AI に質問できます。
+version: "1.0.0"
+icon: "M3 4v16h18M6 15l5-5 4 3 6-7m-4 0h4v4"
+screens:
+  - {route: trend-watch, title: 毎日のトレンド, file: index.html, group: info}
+permissions: [records]
+talk:
+  - {say: "今日のトレンドを作って", then: "今日の予定と関心に合わせて、出典と図のある4記事をまとめます。"}
+  - {say: "この記事の仕組みを教えて", then: "記事と資料を確認し、回答と出典を記事の深掘りに残します。"}

@@ -148,6 +148,12 @@ def linkable_features(ws: Path, pack_id: str) -> list[str]:
     return out
 
 
+def _legacy_trends(ws: Path, state: dict) -> bool:
+    """Keep an existing reader unprivileged until its owner moves the editions."""
+    return ("trend-watch" not in (state.get("installed_official") or [])
+            and (local_root(ws) / "trend-watch" / "pack.yaml").is_file())
+
+
 def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[str]]:
     """直接追加した標準パック・機能、機能を含む利用中のパック、外れている ID を返す。"""
     manifests = {}
@@ -157,6 +163,8 @@ def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[
         except (OSError, ValueError, yaml.YAMLError):
             manifest = {}
         manifests[path.parent.name] = manifest if isinstance(manifest, dict) else {}
+    if _legacy_trends(ws, d):
+        manifests.pop("trend-watch", None)
     features = {pid for pid, m in manifests.items() if m.get("kind") == "feature"}
     if "installed_official" in d:
         direct = set(d.get("installed_official") or [])
@@ -286,7 +294,7 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
                     "scripts": _files(d, m.get("scripts")), "styles": _files(d, m.get("styles")),
                     "server": privileged and (d / "server.py").is_file(), "rules": (d / "rules.md").is_file(),
                     "ignored_server": (not privileged) and (d / "server.py").is_file(),
-                    "screens": [] if privileged else _screens(d, m.get("screens")),
+                    "screens": [] if code_parent else _screens(d, m.get("screens")),
                     "cards": [] if privileged else _cards(d, m.get("cards")),
                     "network": [] if official else [str(x) for x in (m.get("network") or []) if URL_RE.match(str(x))],
                     "ai_text": "" if official else _ai_text(d),
@@ -314,7 +322,9 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
                 if server.is_symlink():
                     raise ValueError("server.py は実ファイルで指定してください")
                 compile(server.read_bytes(), str(server), "exec")
-        rec["forkable"] = official and rec["kind"] == "pack" and bool(rec["scripts"] or rec["styles"] or rec["server"])
+        # Code forks do not inherit sandboxed screens or the source pack's private editions.
+        rec["forkable"] = (official and rec["kind"] == "pack" and not rec["screens"]
+                           and bool(rec["scripts"] or rec["styles"] or rec["server"]))
         if rec["kind"] == "skin":
             _skin_record(d, rec, ws=ws)
         if not rec["readme"] and not official and rec["source"] == f"dayshirube/packs/packs/{d.name}":
@@ -342,9 +352,13 @@ def list_packs(ws: Path, *, with_welcome: bool = False, check_updates: bool = Tr
     out = []
     roots = [(APP / "packs", True), (local_root(ws), False)]
     official_ids = {p.name for p in roots[0][0].iterdir() if p.is_dir()} if roots[0][0].is_dir() else set()
+    if _legacy_trends(ws, state):
+        official_ids.discard("trend-watch")
     dirs = [(d, official) for root, official in roots if root.is_dir()
             for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))]
     for d, official in dirs:
+        if official and d.name not in official_ids:
+            continue
         item = _record(d, official, d.name not in off, official_ids,
                        ws=ws, state=state, check_updates=check_updates)
         item["direct"] = d.name in direct if official else item["enabled"] and d.name in (state.get("enabled") or [])
@@ -396,9 +410,14 @@ def hook_selection(ws: Path) -> tuple[set[str], dict]:
     state = _state(ws)
     forks = state.get("forks")
     if not isinstance(forks, dict) or not set(state.get("enabled") or []).intersection(forks):
-        return _selections(ws, state)[2], {}
-    items = list_packs(ws, check_updates=False)
-    return {p["id"] for p in items if p["official"] and not p["enabled"]}, _code_replacements(items)
+        off, replacements = _selections(ws, state)[2], {}
+    else:
+        items = list_packs(ws, check_updates=False)
+        off = {p["id"] for p in items if p["official"] and not p["enabled"]}
+        replacements = _code_replacements(items)
+    if _legacy_trends(ws, state):
+        off.add("trend-watch")
+    return off, replacements
 
 
 def packs_by_id(ws: Path) -> dict:
@@ -595,11 +614,21 @@ def doc_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
 
 
 def frame_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
-    """/pack-frame/<id>/<rel>: 入っている本体の外のパックの、枠の中の画面のファイル。中身・種類・CSP を返す。"""
-    p = next((x for x in enabled_packs(ws) if x["id"] == pack_id and not x["official"]), None)
+    """Serve enabled sandboxed screens, including built-ins with explicit screens."""
+    p = next((x for x in enabled_packs(ws) if x["id"] == pack_id and (not x["official"] or x["screens"])), None)
     if not p:
-        raise PermissionError("入っていない（または本体の）パックです")
-    f = _public_file(Path(p["dir"]), rel)
+        raise PermissionError("このパックの画面は利用できません")
+    base = Path(p["dir"])
+    empty_index = False
+    if p["official"] and pack_id == "trend-watch" and rel.startswith("editions/"):
+        if not re.fullmatch(r"editions/(?:index\.js|[0-9]{4}-[0-9]{2}-[0-9]{2}/(?:edition\.js|[\w-][\w.-]*\.(?:png|jpe?g|gif|webp|webm|mp4)))", rel, re.I):
+            raise PermissionError("号のファイルを確認してください")
+        try:
+            base = child(ws, "data/trend-watch")
+            empty_index = rel == "editions/index.js" and not child(base, rel).exists()
+        except ValueError as exc:
+            raise PermissionError("号の保存先を確認してください") from exc
+    f = base / rel if empty_index else _public_file(base, rel)
     if f.name == "server.py":
         raise PermissionError("パックのフォルダの外・隠しファイルは読めません")
     mime = FRAME_EXT.get(f.suffix.lower())
@@ -608,7 +637,7 @@ def frame_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
     connect = " ".join(p["network"]) if "network" in p["permissions"] else "'none'"
     csp = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
            f"media-src 'self'; font-src 'self'; connect-src {connect}; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts")
-    body = f.read_bytes()
+    body = b"TREND.index([]);" if empty_index else f.read_bytes()
     if f.suffix.lower() == ".html":
         # Cloud・Relay では画面と共通部品が接続先ごとのパスの下にある。
         prefix = b"../" * (len(Path(rel).parts) + 1)
@@ -632,7 +661,7 @@ def frame_guard(body: bytes) -> bytes:
 
 
 def mobile_screen_pack(ws: Path, pack_id: str) -> bool:
-    return any(p["id"] == pack_id and not p["official"] and p["screens"] for p in enabled_packs(ws))
+    return any(p["id"] == pack_id and p["screens"] for p in enabled_packs(ws))
 
 
 STORE_MAX = 256 * 1024
@@ -775,14 +804,15 @@ def bundle(ws: Path, kind: str, *, safe: bool = False) -> str:
 def _bundle_items(items: list[dict], kind: str) -> str:
     out = []
     for p in items:
-        if not (p["official"] or p.get("code_fork")):
+        if p.get("screens") or not (p["official"] or p.get("code_fork")):
             if kind == "scripts":
                 for s in p["screens"]:
                     screen = {"pack": p["id"], **s, "icon": p["icon"]}
                     out.append(f"packFrame({json.dumps(screen, ensure_ascii=False)});\n")
                 for c in p.get("cards") or []:
                     out.append(f"packSlotFrame({json.dumps({'pack': p['id'], **c}, ensure_ascii=False)});\n")
-            continue
+            if not p["official"]:
+                continue
         if kind == "styles" and p["kind"] == "skin":   # 着せ替えは選んだものだけ（skin_css）
             continue
         for rel in p[kind]:

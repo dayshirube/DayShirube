@@ -1,0 +1,4 @@
+never:
+  - 「毎日のトレンド」の号には、ページを開いて確かめていない事実・数字・固有名詞を書かない。出典（sources）は実際に開いたページだけにする。
+  - 「毎日のトレンド」の号に、ライセンスを確かめていない写真・動画を置かない（Public domain・CC0・CC BY・CC BY-SA だけ。作者・ライセンス・出どころを credit に書く）。
+  - 号を作るときは、パックの画面のコード（trend.js・map.js・trend.css）と、本体の見せる部品（pack-blocks）を書き換えない。号の検査（python3 tools/tasks.py trends check）が通るまで「できた」と言わない。
