@@ -264,6 +264,91 @@ class ChatDevelopmentTest(unittest.TestCase):
         self.assertIn("commit", self._job(chat_development.direct_start(self.source, again), "own.txt"))
         self.assertEqual(git(self.source, "show", "HEAD:own.txt"), "this chat\nsecond turn")
 
+    def _mixed_held(self):
+        path, lines, baseline = self._mixed_fixture()
+        lines[8] = "this chat"
+        path.write_text("\n".join(lines) + "\n")
+        (self.source / "added.txt").write_text("also mine")
+        self.assertIn("error", self._job(baseline, path.name, "added.txt", "tracked.txt"))
+        held = chat_development.load_held(self.workspace, SESSION)
+        self.assertEqual(set(held["files"]), {path.name, "added.txt"})
+        return path, lines, held
+
+    def test_repeated_hold_drops_new_conflict_and_keeps_independent_file(self):
+        path, lines, held = self._mixed_held()
+        baseline = chat_development.direct_start(self.source, held)
+        lines[0] = "conflicts with earlier change"
+        path.write_text("\n".join(lines) + "\n")
+        self.assertIn("同じ箇所", self._job(baseline, path.name, "added.txt")["error"])
+        again = chat_development.load_held(self.workspace, SESSION)
+        self.assertEqual(list(again["files"]), ["added.txt"])
+        next_turn = chat_development.direct_start(self.source, again)
+        self.assertIn("commit", self._job(next_turn, "added.txt"))
+        self.assertEqual(git(self.source, "show", "HEAD:mixed.txt").splitlines()[0], "line 1")
+        self.assertEqual(path.read_text().splitlines()[0], lines[0])
+        self.assertEqual(git(self.source, "show", ":tracked.txt"), "another conversation")
+
+    def test_legacy_conflicts_and_empty_changes_are_not_offered(self):
+        path, lines, held = self._mixed_held()
+        for first in ("conflicting change", "earlier change"):
+            lines[0], lines[8] = first, "line 9"
+            path.write_text("\n".join(lines) + "\n")
+            digest = git(self.source, "hash-object", "-w", path.name)
+            held["files"][path.name]["digest"] = digest
+            baseline = chat_development.direct_start(self.source, held)
+            self.assertEqual(baseline[4], {"added.txt": None})
+            self.assertEqual(baseline[3][path.name], digest)
+
+    def test_mixed_success_forgets_only_the_committed_part(self):
+        path, lines, held = self._mixed_held()
+        self.assertIn("commit", self._job(chat_development.direct_start(self.source, held), path.name))
+        self.assertIn("earlier change", git(self.source, "diff", "--", path.name))
+        saved = chat_development.load_held(self.workspace, SESSION)
+        self.assertEqual(list(saved["files"]), ["added.txt"])
+        # Old versions kept a row here, even though applying it again produces HEAD.
+        self.assertEqual(chat_development.direct_start(self.source, held)[4], {"added.txt": None})
+
+    def test_no_change_is_not_held_when_another_file_blocks_commit(self):
+        path, _, baseline = self._mixed_fixture()
+        self.assertIn("error", self._job(baseline, path.name, "tracked.txt"))
+        self.assertFalse(chat_development.load_held(self.workspace, SESSION))
+
+    def test_mixed_binary_does_not_prevent_retry_of_other_files(self):
+        path = self.source / "image.bin"
+        path.write_bytes(b"\0original")
+        git(self.source, "add", path.name)
+        git(self.source, "commit", "--only", "-qm", "binary fixture", "--", path.name)
+        path.write_bytes(b"\0other")
+        baseline = chat_development.direct_start(self.source)
+        path.write_bytes(b"\0mine")
+        (self.source / "new.txt").write_text("mine")
+        self.assertIn("error", self._job(baseline, path.name, "new.txt"))
+        self.assertEqual(list(chat_development.load_held(self.workspace, SESSION)["files"]), ["new.txt"])
+
+    def test_overlap_invalidates_unreported_hold_on_success(self):
+        self._held_turn()
+        held = chat_development.load_held(self.workspace, SESSION)
+        baseline = chat_development.direct_start(self.source, held)
+        tasks.CHAT_JOBS["other"] = {"cwd": str(self.source), "events": [{"k":"edit", "path":"own.txt"}]}
+        self.assertIn("commit", self._job(baseline, "added.txt"))
+        self.assertFalse(chat_development.load_held(self.workspace, SESSION))
+        self.assertEqual(git(self.source, "show", "HEAD:own.txt"), "base")
+
+    def test_held_deletion_requires_the_same_original(self):
+        path = self.source / "remove.txt"
+        path.write_text("original")
+        git(self.source, "add", path.name)
+        git(self.source, "commit", "--only", "-qm", "deletion fixture", "--", path.name)
+        baseline = chat_development.direct_start(self.source)
+        path.unlink()
+        self.assertIn("error", self._job(baseline, path.name, "tracked.txt"))
+        held = chat_development.load_held(self.workspace, SESSION)
+        self.assertIn(path.name, chat_development.direct_start(self.source, held)[4])
+        path.write_text("new original")
+        git(self.source, "commit", "--only", "-qm", "other change", "--", path.name)
+        path.unlink()
+        self.assertFalse(chat_development.direct_start(self.source, held)[4])
+
     def test_change_only_seen_by_another_chats_watcher_does_not_hold(self):
         import codex_edits
         watch = codex_edits.Watch(self.source)

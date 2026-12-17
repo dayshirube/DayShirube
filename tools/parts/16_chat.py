@@ -926,13 +926,12 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
         error = str(exc)
         if job.get("development_baseline"):
             try:   # keep what was reported for the next turn of this chat
-                held = chat_development.hold(cwd, job["development_baseline"], events, error, overlap=overlap, **options)
                 before = chat_development.load_held(ROOT, job.get("session"))
-                if before.get("branch") == held["branch"]:
-                    held["files"] = {**{n: r for n, r in before["files"].items() if n not in overlap}, **held["files"]}
+                held = chat_development.hold(cwd, job["development_baseline"], events, error,
+                                             overlap=overlap, previous=before, **options)
                 chat_development.save_held(ROOT, job.get("session"), held)
                 if held["files"]:
-                    error += " 担当分は覚えておき、この会話の次の返事でコミットし直します。"
+                    error += f" 差分を取り出せる{len(held['files'])}件を、次の返事で再確認します。"
             except (OSError, ValueError, subprocess.SubprocessError) as ex:
                 sys.stderr.write(f"could not keep the files of a held commit: {ex}\n")
         job["events"].append({"k": "development", "error": error})
@@ -941,7 +940,7 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
             job["events"].append({"k": "development", "commit": commit})
             if job.get("development_baseline"):
                 try:
-                    chat_development.clear_held(ROOT, job.get("session"), cwd)
+                    chat_development.clear_held(ROOT, job.get("session"), cwd, overlap=overlap)
                 except (OSError, ValueError, subprocess.SubprocessError) as ex:
                     sys.stderr.write(f"could not clear the files of a held commit: {ex}\n")
 

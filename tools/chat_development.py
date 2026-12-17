@@ -122,13 +122,13 @@ def save_held(workspace: Path, session: str | None, held: dict) -> None:
     temp.replace(path)
 
 
-def clear_held(workspace: Path, session: str | None, cwd: Path) -> None:
-    """After a commit: forget the held files that are no longer pending."""
+def clear_held(workspace: Path, session: str | None, cwd: Path, *, overlap=()) -> None:
+    """A mixed file can still be dirty after this chat's entire contribution was committed."""
     held = load_held(workspace, session)
-    if held:
-        status = _status(cwd)
-        held["files"] = {name: row for name, row in held["files"].items()
-                         if name in status and _digest(cwd, name) == row.get("digest")}
+    if held and held.get("branch") == _git(cwd, "symbolic-ref", "HEAD").stdout.strip():
+        head = _git(cwd, "rev-parse", "HEAD").stdout.strip()
+        remaining = {n: r for n, r in held["files"].items() if n not in overlap}
+        held["files"] = _retryable(cwd, head, _status(cwd), remaining)
         save_held(workspace, session, held)
 
 
@@ -137,8 +137,8 @@ def direct_guidance(held: dict, carried: dict) -> str:
     if not carried:
         return DIRECT_GUIDANCE
     return (DIRECT_GUIDANCE + f"\n\n前回の自動コミットは保留になりました（{held.get('reason', '')}）。"
-            "次のファイルは前回この会話で報告した内容のままなので、今回まとめてコミットできます。"
-            "git diff で自分の変更だけであることを確かめ、問題が無ければ、今回編集していなくても JSON に含めてください: "
+            "次のファイルは前回の報告から変わらず、この会話の差分を取り出せます。"
+            "git diff で自分の変更だけであることを確かめ、必要なファイルがそろった機能単位で、今回編集していなくても JSON に含めてください: "
             + json.dumps(sorted(carried), ensure_ascii=False))
 
 
@@ -161,22 +161,53 @@ def _digest(cwd: Path, name: str) -> str | None:
     return _git(cwd, "hash-object", "-w", "--", name).stdout.strip()
 
 
+def _retryable(cwd: Path, head: str, status: dict, files: dict, snapshots=None) -> dict:
+    """Only offer unchanged work with a nonempty, separable delta against the current HEAD."""
+    kept = {}
+    tracked = _blobs(cwd, head, list(files))
+    for name, row in files.items():
+        code = status.get(name)
+        if code not in (" M", " D", "??") or not isinstance(row, dict) or not {"base", "digest"} <= row.keys():
+            continue
+        base, digest = row["base"], row["digest"]
+        original = tracked.get(name, ("", None))[1]
+        if code == " D":
+            path = cwd / name
+            if not original or base != original or digest is not None or path.exists() or path.is_symlink():
+                continue
+        else:
+            if not digest or digest == base or digest == original:
+                continue
+            actual = snapshots[name] if snapshots is not None and name in snapshots else _digest(cwd, name)
+            if actual != digest:
+                continue
+            if code == "??":
+                if base is not None or original is not None:
+                    continue
+            elif not base or not original:
+                continue
+            elif base != original:
+                # A previous attempt may have edited a pre-existing change or already committed its own lines.
+                if not isinstance(base, str) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base):
+                    continue
+                if _git(cwd, "cat-file", "-e", base, allowed=(0, 1, 128)).returncode:
+                    continue
+                if _merge_own_changes(cwd, original, base, digest) in (None, original):
+                    continue
+        kept[name] = row
+    return kept
+
+
 def _carry(cwd: Path, held: dict, branch: str, head: str, status: dict, dirty: set, snapshots: dict) -> dict:
-    """Give held files back to this chat when nobody touched them since: {name: content before this chat's change}."""
-    carried = {}
     if held.get("branch") != branch:
-        return carried
-    tracked = _blobs(cwd, head, list(held["files"]))
-    for name, row in held["files"].items():
-        code, base = status.get(name), row.get("base")
-        if code is None or _digest(cwd, name) != row.get("digest") or (row.get("digest") is None and (cwd / name).exists()):
-            continue   # committed meanwhile, or changed by someone else
-        if code == "??" and base is None or code == " D" and tracked.get(name, ("", None))[1] == base:
-            dirty.discard(name)
-        elif code == " M" and base and _git(cwd, "cat-file", "-e", base, allowed=(0, 1, 128)).returncode == 0:
+        return {}
+    carried = {}
+    for name, row in _retryable(cwd, head, status, held["files"], snapshots).items():
+        base = row["base"]
+        if status[name] == " M":
             snapshots[name] = base
         else:
-            continue
+            dirty.discard(name)
         carried[name] = base
     return carried
 
@@ -205,11 +236,17 @@ def _merge_own_changes(cwd: Path, ours: str, base: str, theirs: str) -> str | No
     """HEAD の版（ours）に、開始時の控え（base）から今（theirs）までの差分だけを当てた blob を返す。"""
     if ours == base:
         return theirs
+    if theirs == base or ours == theirs:
+        return ours
     with tempfile.TemporaryDirectory(prefix="dayshirube-merge-") as temp:
         paths = []
         for label, digest in (("ours", ours), ("base", base), ("theirs", theirs)):
             path = Path(temp) / label
-            path.write_bytes(_git(cwd, "cat-file", "blob", digest, data=b"").stdout)
+            content = _git(cwd, "cat-file", "blob", digest, data=b"").stdout
+            if b"\0" in content:
+                # A mixed binary cannot be split safely. Don't abort processing other pending files.
+                return None
+            path.write_bytes(content)
             paths.append(str(path))
         merged = _git(cwd, "merge-file", "-p", *paths, data=b"", allowed=range(0, 128))
     if merged.returncode:
@@ -234,27 +271,28 @@ def _reported(cwd: Path, events: list[dict], stopped: bool, exit_code: int) -> d
     return files
 
 
-def hold(cwd: Path, baseline, events: list[dict], reason: str, *, stopped: bool, exit_code: int, overlap=()) -> dict:
-    """After a refused commit: remember the reported files, so the next turn of this chat can commit them.
-    Files another chat edited, and files whose earlier changes are unknown, are left out."""
+def hold(cwd: Path, baseline, events: list[dict], reason: str, *, stopped: bool, exit_code: int,
+         overlap=(), previous=None) -> dict:
+    """Keep independent pending work, never restoring rejected rows from an older attempt."""
     files = _reported(cwd, events, stopped, exit_code)
     branch, head, dirty, snapshots, carried = baseline
+    if _git(cwd, "symbolic-ref", "HEAD").stdout.strip() != branch:
+        raise ValueError("作業中にブランチが変わりました")
+    rows = {}
+    if previous and previous.get("branch") == branch:
+        rows = {n: r for n, r in previous["files"].items() if n in carried and n not in files}
     tracked = _blobs(cwd, head, list(files))
-    kept = {}
     for name, digest in files.items():
-        if name in overlap or _digest(cwd, name) != digest:
+        if name in dirty and (name not in snapshots or digest is None):
             continue
-        if name in carried:
-            base = carried[name]
-        elif name in dirty:
-            if name not in snapshots:
-                continue
-            base = snapshots[name]
-            if name not in tracked or digest is None or _merge_own_changes(cwd, tracked[name][1], base, digest) is None:
-                continue   # would be refused again for the same reason
-        else:
-            base = tracked.get(name, ("", None))[1]
-        kept[name] = {"digest": digest, "base": base}
+        base = snapshots[name] if name in dirty else tracked.get(name, ("", None))[1]
+        rows[name] = {"digest": digest, "base": base}
+    current = _git(cwd, "rev-parse", "HEAD").stdout.strip()
+    excluded = set(overlap)
+    if rows and head != current:
+        excluded.update(_git(cwd, "diff", "--name-only", "-z", head, current, "--", *rows).stdout.split("\0"))
+    candidates = {n: r for n, r in rows.items() if n not in excluded}
+    kept = _retryable(cwd, current, _status(cwd), candidates)
     return {"branch": branch, "reason": reason, "files": kept}
 
 
