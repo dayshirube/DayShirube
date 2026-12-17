@@ -151,8 +151,19 @@ function memoListHtml() {
     : q ? Object.entries(byDay).map(([d, ms]) => `<div class="memo-day">${esc(mdw(pd(d)))}</div>${ms.map((m) => `<div class="memo-node">${memoPageMenu(m)}${memoItem(m)}</div>`).join("")}`).join("")
     : memoTreeHtml(list);   // 探していないときは、子ページを親の下に（memo-pages.js）
 }
+function memoKeyHint() {
+  if (!SERVED) return "";
+  const hint = MEMO.mode === "view" ? tr("プレビュー中 ・ x で見たまま編集へ")
+    : MEMO.mode === "split" ? tr("Ctrl+B で太字 ・ Ctrl+K でリンク ・ Tab で字下げ")
+    : tr("行頭に / で挿入 ・ [[ でメモをリンク ・ @ でメンバー");
+  return `<div class="view-key-hint sub" aria-live="polite">
+    <span>${hint}</span>
+    ${MEMO.mode === "edit" ? `<span class="hint-alt">${tr("↑↓ で選択 ・ Enter で挿入 ・ Esc で閉じる")}</span>` : ""}
+  </div>`;
+}
+
 function viewMemo() {
-  const head = (extra = "") => `<div class="page-head memo-head reveal"><div><div class="eyebrow">MEMO › NOTES</div><h1>${tr("メモ帳")}</h1><div class="sub">${tr("Markdown でさっと書く（書く手が止まると自動で保存。Ctrl+S でバックアップまで）。書いた時間帯の会議・作業を一緒に残します。会議メモは「AI で議事録にする」で議事録（上の「議事録」）に、ふつうのメモは「タスク候補を出す」でタスクに整えられます（棚卸でも拾います）。会議の AI の要約（Copilot・Gemini など）は「議事録」から取り込みます")}</div></div><div class="head-tools">${subSeg("memo")}${extra}</div></div>`;
+  const head = (extra = "") => `<div class="page-head memo-head reveal"><div><div class="eyebrow">MEMO › NOTES</div><h1>${tr("メモ帳")}</h1><div class="sub">${tr("Markdown でさっと書く（書く手が止まると自動で保存。Ctrl+S でバックアップまで）。書いた時間帯の会議・作業を一緒に残します。会議メモは「AI で議事録にする」で議事録（上の「議事録」）に、ふつうのメモは「タスク候補を出す」でタスクに整えられます（棚卸でも拾います）。会議の AI の要約（Copilot・Gemini など）は「議事録」から取り込みます")}</div></div><div class="head-tools">${subSeg("memo")}${extra}</div>${memoKeyHint()}</div>`;
   if (!SERVED) return head() + `<div class="readonly-note reveal">${I.alert}<span>${tr("メモ帳は")} <code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   loadMemos(); loadSecrets();
   if (!MEMO.cur) {

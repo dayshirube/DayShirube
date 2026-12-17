@@ -76,7 +76,8 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await actualToggle.isChecked(), true, 'actuals are visible by default in personal time as well');
     await personal.getByRole('button', { name: /00:00–00:15.*会話 2/ }).tap();
     const personalActivity = page.getByRole('dialog', { name: '作業フォルダ外' });
-    assert.equal(await personalActivity.getByRole('combobox', { name: '会話' }).inputValue(), '00000000-0000-4000-8000-000000000001');
+    await personalActivity.getByRole('button', { name: '会話: Midnight work' }).waitFor();
+    assert.equal(await personalActivity.locator('select[name=session]').inputValue(), '00000000-0000-4000-8000-000000000001');
     await personalActivity.getByRole('button', { name: 'キャンセル' }).tap();
     await personalActivity.waitFor({ state: 'detached' });
     assert.equal(await personal.locator('.tl-act[title*="Midday work"]').count(), 0);
@@ -148,7 +149,8 @@ const launchChromium = require('./browser-launch.cjs');
     await page.route('**/api/chat?session=00000000-0000-4000-8000-000000000002', route => route.fulfill({ json: { history: [] } }));
     await activity.tap();
     const conversations = page.getByRole('dialog', { name: '作業フォルダ外' });
-    await conversations.getByRole('combobox', { name: '会話' }).selectOption('00000000-0000-4000-8000-000000000002');
+    await conversations.getByRole('button', { name: '会話: Midnight work' }).tap();
+    await conversations.getByRole('option', { name: 'Midnight follow-up' }).tap();
     await Promise.all([
       page.waitForRequest(request => new URL(request.url()).searchParams.get('session') === '00000000-0000-4000-8000-000000000002', { timeout: 10000 }),
       conversations.getByRole('button', { name: '会話を開く' }).tap(),

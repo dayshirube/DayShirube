@@ -936,8 +936,18 @@ dialog.ask-ok .btn.danger { background: var(--critical-soft); font-weight: 600; 
 /* 資料の一覧 */
 .docs-view-controls { display: flex; gap: 14px; }
 .docs-view-controls { flex: 1; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.docs-key-hint { flex: 1; min-width: 0; font-size: calc(12px * var(--fs, 1)); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 860px) { .docs-key-hint { display: none; } }
+/* Keep hints on one line in the space left by the controls. */
+.docs-key-hint, .view-key-hint { flex: 1; min-width: 0; font-size: calc(12px * var(--fs, 1)); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.view-key-hint { container: view-hint / inline-size; }
+.view-key-hint .hint-alt,
+body.dragging [data-route="board"] .view-key-hint > :first-child,
+body:has(> .mdb-menu:not([hidden])) .memo-head .view-key-hint:has(.hint-alt) > :first-child { display: none; }
+body.dragging [data-route="board"] .view-key-hint .hint-alt,
+body:has(> .mdb-menu:not([hidden])) .memo-head .view-key-hint .hint-alt { display: inline; }
+@container view-hint (width < 32em) { .view-key-hint > span { visibility: hidden; } }
+@media (max-width: 860px) {
+  .docs-key-hint, .view-key-hint, [data-route="board"] .page-head:not(:has(.sub-seg)) { display: none; }
+}
 [data-docs-card-heading] { width: fit-content; }
 .docs-library-panel :is(.doc-row, summary):focus-visible,
 .docs-search-results .doc-row:focus-visible, .docs-library-nav button:focus-visible {
