@@ -31,7 +31,7 @@ function pcSample() {
     advice: [{ level: "ok", text: "いまは落ち着いています。重くなったら「30 秒見張る」で原因をつかめます。", quit: [] }],
   };
 }
-function agentSample(work) {
+function agentSample(work, workspace) {
   const days = (base0, pattern) => Object.fromEntries(pattern.map((k, i) => {
     const d = new Date(base); d.setDate(d.getDate() - i); if ([0, 6].includes(d.getDay())) return null; k = k || 4;   // 土日は空ける
     return [iso(d), [Math.round(k * 0.6e5), Math.round(k * 0.2e5), Math.round(k * 4e5), Math.round(k * 0.3e5)]];
@@ -46,7 +46,7 @@ function agentSample(work) {
     sessions: [
       sess("s1", work, [5, 7, 4, 6, 8, 0, 0, 6, 5, 7, 3, 4, 0, 0, 5, 6, 4, 7, 6, 5, 0, 0, 4, 6, 5, 7, 5, 0, 0, 6], { "claude-sonnet-5-5": 220 }, { morning: 9, review: 8 }, { "WEB-1": 6 }),
       sess("s2", work, [2, 0, 3, 2, 1, 0, 0, 2, 3, 1, 2, 2, 0, 0, 1, 2, 3, 1, 2, 2, 0, 0, 3, 1, 2, 2, 1, 0, 0, 2], { "claude-sonnet-5-5": 80, "claude-opus-5-5": 30 }, { memo: 6, "doc-writing": 3 }, { "WEB-4": 3 }),
-      sess("s3", "/tmp/dayshirube-sample/workspace", [3, 2, 2, 3, 2, 0, 0, 3, 2, 2, 3, 2, 0, 0, 2, 3, 2, 2, 3, 2, 0, 0, 2, 3, 2, 3, 2, 0, 0, 3], { "claude-sonnet-5-5": 120 }, { draft: 5, meeting: 4, task: 7 }, { "SAL-1": 4 }),
+      sess("s3", workspace, [3, 2, 2, 3, 2, 0, 0, 3, 2, 2, 3, 2, 0, 0, 2, 3, 2, 2, 3, 2, 0, 0, 2, 3, 2, 3, 2, 0, 0, 3], { "claude-sonnet-5-5": 120 }, { draft: 5, meeting: 4, task: 7 }, { "SAL-1": 4 }),
     ],
     limits: { status: "allowed", at: `${day(0)}T10:30:00+09:00`, billing: "subscription",
       unifiedWindows: { five_hour: { utilization: 0.32, resetsAt: now + 2 * 3600, status: "allowed" }, seven_day: { utilization: 0.41, resetsAt: now + 3 * 86400, status: "allowed" } } },
@@ -56,7 +56,7 @@ function agentSample(work) {
 }
 
 async function run() {
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), "guide-shots-"));
+  const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "guide-shots-")));
   let server, browser;
   try {
     fs.cpSync(path.join(core, "template/workspace"), ws, { recursive: true });
@@ -82,7 +82,7 @@ async function run() {
     page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => console.error("pageerror:", e.message, (e.stack || "").split("\n").slice(0, 3).join(" | ")));
     await page.route("**/api/pc", (r) => r.request().method() === "GET" ? r.fulfill({ json: pcSample() }) : r.abort());
-    await page.route("**/api/claude*", (r) => r.fulfill({ json: agentSample(work) }));
+    await page.route("**/api/claude*", (r) => r.fulfill({ json: agentSample(work, ws) }));
     // ランチャーに自動で並ぶアプリは、撮る PC に入っているものではなく見本にする
     await page.route((u) => u.pathname === "/api/launcher", async (r) => { if (r.request().method() !== "GET") return r.continue(); const res = await r.fetch(); const j = await res.json();
       await r.fulfill({ response: res, json: { ...j, missing: [], auto: [{ id: "auto-slack", title: "Slack", kind: "app", target: "/Applications/Slack.app", icon: "chat", auto: true }, { id: "auto-zoom", title: "Zoom", kind: "app", target: "/Applications/zoom.us.app", icon: "chat", auto: true }] } }); });

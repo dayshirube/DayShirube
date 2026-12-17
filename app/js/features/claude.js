@@ -84,7 +84,9 @@ function clUsage() {
   for (const o of ss) for (const [d, v] of Object.entries(o.days)) {
     if (!(d in perDay)) continue;
     perDay[d] += tokOf(v); perDayOut[d] += v[1]; sum = sum.map((a, i) => a + v[i]);
-    const p = clProject(o.cwd); const k = p ? p.id : "_other"; byProj[k] = (byProj[k] || 0) + tokOf(v);
+    const project = clProject(o.cwd);
+    const key = project?.id ?? (chatPathIn(o.cwd, D.root) ? "_workspace" : "_other");
+    byProj[key] = (byProj[key] || 0) + tokOf(v);
   }
   for (const o of ss) if ((o.end || "").slice(0, 10) >= days[0]) for (const [m, n] of Object.entries(o.models)) byModel[m] = (byModel[m] || 0) + n;
   const t0 = iso(today), wk0 = iso(addDays(today, -((today.getDay() + 6) % 7)));
@@ -108,7 +110,12 @@ function clUsage() {
     return `<div class="cl-bar-col ${we ? "we" : ""}" style="width:${W}%" data-tip="${tr("{0}|{1} トークン（出力 {2}）", { 0: esc(mdw(dd)), 1: esc(fmtTok(v)), 2: esc(fmtTok(perDayOut[d])) })}"><div class="cl-bar" style="height:${v ? Math.max(h, 1.5) : 0}%"></div>${days.length <= 14 ? `<span class="cl-bar-x">${mdw(dd)}</span>` : (days.length - 1 - i) % 5 === 0 ? `<span class="cl-bar-x">${md_(dd)}</span>` : ""}</div>`; }).join("");
   const rank = (obj, label, fmt = fmtTok, max = 0) => { let arr = Object.entries(obj).sort((a, b) => b[1] - a[1]); const tot = arr.reduce((a, x) => a + x[1], 0) || 1; if (max) arr = arr.slice(0, max); const m = Math.max(1, ...arr.map((x) => x[1]));
     return arr.length ? arr.map(([k, v]) => `<div class="cl-rank" data-tip="${esc(label(k))}|${esc(fmt(v))}（${Math.round((v / tot) * 100)}%）"><span class="cl-rank-l">${label(k, true)}</span><span class="cl-rank-bar"><i style="width:${(v / m) * 100}%"></i></span><span class="cl-rank-v">${fmt(v)}</span></div>`).join("") : `<div class="empty">${tr("記録なし")}</div>`; };
-  const projLabel = (k, html) => { const p = PROJECTS.find((x) => x.id === k); const n = p ? p.short || p.name : tr("その他（登録外のフォルダ）"); return html ? `${p ? `<span class="dot" style="background:${p.color}"></span>` : ""}${esc(n)}` : n; };
+  const projLabel = (k, html) => {
+    if (k === "_workspace") return tr("ワークスペース");
+    const p = PROJECTS.find((x) => x.id === k);
+    const n = p ? p.short || p.name : tr("その他（登録外のフォルダ）");
+    return html ? `${p ? `<span class="dot" style="background:${p.color}"></span>` : ""}${esc(n)}` : n;
+  };
   const modelLabel = (k, html) => { const n = k === "?" ? tr("不明") : k.replace(/^claude-/, "").replace(/-(\d)-(\d)/, " $1.$2"); return html ? esc(n) : n; };
   const meter = codex ? (L?.primary || L?.secondary ? codexLimitMeter(L) : "") : (L?.unifiedWindows ? limitMeter(L) : "");
   const limPanel = meter ? `<section class="panel reveal cl-lim" style="--i:0"><div class="panel-head"><h2>${tr("{0}プランの使用量", { 0: I.clock })}</h2></div>${meter}</section>` : "";
