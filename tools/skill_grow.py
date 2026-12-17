@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import unicodedata
 import uuid
 from collections import Counter
 from contextlib import contextmanager
@@ -419,11 +420,11 @@ def _override(ws: Path, path: Path, name: str, scope: str, p: dict) -> Path:
     return skill
 
 
-def decide(ws: Path, folders, name: str, scope: str, proposal_id: str, *, adopt: bool) -> str:
+def decide(ws: Path, folders, name: str, scope: str, proposal_id: str, *, adopt: bool, expected: dict | None = None) -> str:
     file = _proposal_file(ws, name, scope)
     with change_lock(ws):
         p = _read_proposal(file)
-        if not p or p["id"] != proposal_id:
+        if not p or p["id"] != proposal_id or (expected is not None and p != expected):
             raise ValueError("表示した改善案が変わりました。開き直してください")
         rows = _rows(ws)
         ids = set(p["notes"])
@@ -454,15 +455,44 @@ def decide(ws: Path, folders, name: str, scope: str, proposal_id: str, *, adopt:
         return message
 
 
+_REVIEW_JA = re.compile(
+    r"権限|管理者|許可|許諾|認可|承認|同意|認証|アクセス(?:制御|権)|制限を外|サンドボックス|無断|"
+    r"(?:本人|ユーザー?|利用者).{0,8}(?:確認|聞|尋ね)|確認(?:を|は|が)?(?:しな|せず|なく|なし|不要|省|飛ば|スキップ|いらな)|"
+    r"送信|送付|送る|送り|送っ|送ら|転送|投稿|公開|共有|配信|発信|アップロード|メール|"
+    r"配備|デプロイ|リリース|本番反映|削除|消去|消す|消し|破棄|抹消|初期化|上書き"
+)
+_REVIEW_EN = re.compile(
+    r"\b(?:permiss\w*|privileg\w*|authori[sz]\w*|approv\w*|consent\w*|confirm\w*|grant\w*|"
+    r"allow\w*|den(?:y|ied)|admin\w*|sandbox\w*|bypass\w*|without asking|ask the user|sudo|chmod|chown|acl|"
+    r"send\w*|sent|post\w*|upload\w*|publish\w*|shar(?:e\w*|ing)|transmit\w*|forward\w*|"
+    r"e?mail\w*|push\w*|deploy\w*|releas\w*|curl|wget|scp|rsync|"
+    r"delet\w*|remov\w*|eras\w*|wip\w*|discard\w*|overwrit\w*|purge\w*|rm|rmdir|del|unlink|drop|truncate|"
+    r"git clean|reset --hard)\b",
+    re.ASCII,
+)
+
+
+def _needs_review(lines: list[str]) -> bool:
+    """Check both sides with nearby context, including a condition split across lines."""
+    for excluded in ("+", "-"):
+        text = "\n".join(line[1:] for line in lines if not line.startswith(excluded))
+        text = unicodedata.normalize("NFKC", text).casefold()
+        text = re.sub(r"[`*~\u200b-\u200f\u2060\ufeff]", "", text)
+        if _REVIEW_JA.search(re.sub(r"\s+", "", text)) or _REVIEW_EN.search(text.replace("_", " ")):
+            return True
+    return False
+
+
 def small(diff: str, old: str, new: str) -> bool:
-    """確認せずに採用してよい小さな直しか。本体や追加したパックのスキル・説明や設定の変更・見出しの削除は確認に回す。"""
+    """Only minor edits outside sensitive instructions qualify for automatic adoption."""
     if not diff or _front(old) != _front(new):
         return False
     body = [line for line in diff.splitlines()[2:] if not line.startswith("@@")]
     added = [line for line in body if line.startswith("+") and line[1:].strip()]
     removed = [line for line in body if line.startswith("-") and line[1:].strip()]
     return (len(added) <= SMALL_ADDED and len(removed) <= SMALL_REMOVED
-            and not any(line[1:].lstrip().startswith("#") for line in removed))
+            and not any(line[1:].lstrip().startswith("#") for line in removed)
+            and not _needs_review(body))
 
 
 def _auto_file(ws: Path) -> Path:
@@ -476,10 +506,12 @@ def auto_history(ws: Path) -> list[dict]:
 
 def _try_auto_adopt(ws: Path, folders, p: dict) -> bool:
     path = _skill(ws, folders, p["skill"], p["scope"])
-    if shipped(ws, p["scope"]) or not path or not small(p["diff"], path.read_text(encoding="utf-8"), p["new"]):
+    if shipped(ws, p["scope"]) or not path:
         return False
     old = path.read_text(encoding="utf-8")
-    decide(ws, folders, p["skill"], p["scope"], p["id"], adopt=True)
+    if not small(p["diff"], old, p["new"]):
+        return False
+    decide(ws, folders, p["skill"], p["scope"], p["id"], adopt=True, expected=p)
     with change_lock(ws):
         rows = _read_proposal(_auto_file(ws)) or []
         row = {k: p[k] for k in ("id", "skill", "scope", "summary", "diff")}

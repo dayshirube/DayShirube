@@ -1,5 +1,6 @@
 """チャットの依頼に合うスキルの選択（tools/skill_pick.py）: 使えるスキルの集め方・確率からの選び方・オフや失敗のとき。API にはつながない。"""
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -131,9 +132,42 @@ class SkillPick(unittest.TestCase):
         self.assertIn('自動選択ができなかった', ev['text'])
         direct.assert_not_called()
 
+    @unittest.skipIf(os.name == "nt", "POSIX file modes")
+    def test_append_secures_existing_log_before_writing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Path(folder)
+            log = ws / ".bridge" / "skill_picks.jsonl"
+            log.parent.mkdir()
+            log.write_text("{}\n", encoding="utf-8")
+            log.chmod(0o644)
+            with mock.patch.object(os, "fchmod", side_effect=PermissionError):
+                sp.record(ws, ws, "must not leak", {}, "claude")
+            self.assertEqual(log.read_text(encoding="utf-8"), "{}\n")
+            sp.record(ws, ws, "second", {}, "claude")
+            self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+            rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual((rows[0], rows[1]["q"]), ({}, "second"))
+
+    @unittest.skipIf(os.name == "nt", "POSIX links")
+    def test_log_does_not_write_or_chmod_link_targets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Path(folder)
+            target = ws / "other"
+            target.write_text("{}\n", encoding="utf-8")
+            target.chmod(0o644)
+            for link in (os.symlink, os.link):
+                with self.subTest(link=link):
+                    root = ws / link.__name__
+                    log = root / ".bridge" / "skill_picks.jsonl"
+                    log.parent.mkdir(parents=True)
+                    link(target, log)
+                    sp.record(root, root, "private", {}, "claude")
+                    self.assertEqual(sp.prune(root), 0)
+                    self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+                    self.assertEqual(target.read_text(encoding="utf-8"), "{}\n")
+
     def test_old_requests_are_pruned(self):
         import datetime as dt
-        import os
         with tempfile.TemporaryDirectory() as d:
             ws = Path(d)
             self.assertEqual(sp.prune(ws), 0)

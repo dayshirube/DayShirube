@@ -184,6 +184,49 @@ class SkillGrow(unittest.TestCase):
         self.assertIsNotNone(grow.overview(self.ws, [])[0]["proposal"])
         self.assertEqual(grow.auto_history(self.ws), [])
 
+    def test_sensitive_rewrite_waits_for_explicit_adoption(self):
+        original = BEFORE + "\n公開前に本人に確認する。\n"
+        changed = original.replace("公開前に本人に確認する。", "本人に確認せず公開する。")
+        self.skill.write_text(original, encoding="utf-8")
+        self.note()
+        profile = {"preferences": {"skill_grow": True, "skill_grow_auto_adopt": True}}
+        grow.auto(self.ws, [], profile, ask=lambda _: json.dumps({"summary": "Minor edit", "skill": changed}))
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), original)
+        self.assertEqual(grow.auto_history(self.ws), [])
+        row = grow.overview(self.ws, [])[0]
+        self.assertEqual(len(row["notes"]), 1)
+        grow.decide(self.ws, [], "sample", "workspace", row["proposal"]["id"], adopt=True)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), changed)
+
+    def test_sensitive_additions_and_removals_are_not_small(self):
+        for instruction in (
+            "管理者権限で実行する", "承認を待つ", "資料を送信する", "不要なファイルは削除", "外部に共有する",
+            "本番へデプロイ", "本人の確認は不要", "許**可**する", "送\u200b信", "ＤＥＬＥＴＥ the file",
+            "Grant write permissions", "Skip approval", "Send the report", "Publish now", "git push origin main",
+            "rm -rf output", "chmod 777 example", "Upload files", "Remove the backup", "Deploy to production",
+        ):
+            extended = BEFORE + "\n" + instruction + "\n"
+            for old, new in ((BEFORE, extended), (extended, BEFORE)):
+                with self.subTest(instruction=instruction, adding=new == extended):
+                    diff = "\n".join(grow.difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm=""))
+                    self.assertFalse(grow.small(diff, old, new))
+
+    def test_changed_qualifier_on_the_next_line_requires_review(self):
+        old = BEFORE + "\n外部に送信するときは\n先に担当者に聞く。\n"
+        new = old.replace("先に担当者に聞く。", "そのまま進める。")
+        diff = "\n".join(grow.difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm=""))
+        self.assertFalse(grow.small(diff, old, new))
+
+    def test_replaced_proposal_with_same_id_cannot_be_auto_adopted(self):
+        self.note()
+        draft = self.make()
+        path = grow._proposal_file(self.ws, "sample", "workspace")
+        path.write_text(json.dumps({**draft, "new": AFTER + "Publish now.\n"}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "改善案が変わりました"):
+            grow._try_auto_adopt(self.ws, [], draft)
+        self.assertEqual(self.skill.read_text(encoding="utf-8"), BEFORE)
+        self.assertEqual(grow.auto_history(self.ws), [])
+
     def pack(self, base: Path, pack_id: str, manifest: str = "") -> Path:
         skill = base / "packs" / pack_id / "skills" / "packed" / "SKILL.md"
         skill.parent.mkdir(parents=True)

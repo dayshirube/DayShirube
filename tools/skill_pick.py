@@ -17,9 +17,12 @@ import datetime as dt
 import json
 import os
 import re
+import stat
 import tempfile
 import threading
 from pathlib import Path
+
+from contained_paths import linked
 
 NONE = "なし"
 MAX_PICK = 2
@@ -146,11 +149,31 @@ def hint(picked: list[dict]) -> str:
             "依頼に合っていれば、作業を始める前にそのスキルを読んで手順に従ってください。合わなければ使わなくてかまいません。")
 
 
+def _open_log(path: str, flags: int) -> int:
+    """Restrict the actual file before reading or appending, including older logs."""
+    file = Path(path)
+    if linked(file.parent) or linked(file):
+        raise OSError("Refusing a linked skill selection log")
+    fd = os.open(path, flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise OSError("Expected a regular skill selection log with a single link")
+        if os.name != "nt" and stat.S_IMODE(info.st_mode) != 0o600:
+            os.fchmod(fd, 0o600)
+            if stat.S_IMODE(os.fstat(fd).st_mode) != 0o600:
+                raise OSError("Could not restrict the skill selection log")
+        return fd
+    except OSError:
+        os.close(fd)
+        raise
+
+
 def record(ws: Path, cwd: Path, message: str, res: dict, agent: str) -> None:
     f = ws / ".bridge" / "skill_picks.jsonl"
     try:
         f.parent.mkdir(parents=True, exist_ok=True)
-        with _LOG_LOCK, open(f, "a", encoding="utf-8", opener=lambda p, flags: os.open(p, flags, 0o600)) as fp:
+        with _LOG_LOCK, open(f, "a", encoding="utf-8", opener=_open_log) as fp:
             fp.write(json.dumps({"at": dt.datetime.now().isoformat(timespec="seconds"), "agent": agent, "cwd": str(cwd),
                                  "q": message[:120], "skills": res.get("skills") or [], "sec": res.get("sec")}, ensure_ascii=False) + "\n")
     except OSError:
@@ -169,13 +192,12 @@ def prune(ws: Path, today: dt.date | None = None) -> int:
             return False
 
     with _LOG_LOCK:
-        if not f.is_file() or f.is_symlink():
+        if linked(f.parent) or linked(f) or not f.is_file() or f.stat().st_nlink != 1:
             return 0
-        rows = f.read_text(encoding="utf-8", errors="replace").removesuffix("\n").split("\n")   # a request may hold U+2028
+        with open(f, encoding="utf-8", errors="replace", opener=_open_log) as fp:
+            rows = fp.read().removesuffix("\n").split("\n")
         keep = [r for r in rows if fresh(r)]
         if len(keep) == len(rows):
-            if os.name != "nt":
-                f.chmod(0o600)
             return 0
         fd, temp = tempfile.mkstemp(dir=f.parent)   # created readable by the owner only
         try:
