@@ -4,6 +4,8 @@
 const screenChat = (() => {
   // A pane may be reused for another session. Its message array identifies the conversation.
   const origins = new WeakMap();
+  // The last text a pack put into a conversation. Untouched, it may be replaced by the next one.
+  const placed = new WeakMap();
   let current = null, opening = false;
   const active = (r) => current && current.route === r && CH.panes[CH.ap] === current.pane
     && current.pane.msgs === current.msgs;
@@ -30,15 +32,46 @@ const screenChat = (() => {
     chatGrow(ta);
   }
 
-  async function open() {
-    if (opening || current) return;
+  /** Put a question into the composer without sending it. Text the person wrote stays above it. */
+  function place(text) {
+    const ta = chatTa(), { pane, msgs } = current;
+    if (!ta) return false;
+    current.frame = $("#view iframe.pk-frame");
+    const own = pane.draft.trim() && pane.draft !== placed.get(msgs) ? pane.draft.trimEnd() + "\n\n" : "";
+    ta.value = own + text;
+    placed.set(msgs, ta.value);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.scrollTop = ta.scrollHeight;
+    return true;
+  }
+
+  /** True while a pack's own question is open beside the frame that asked it. */
+  const held = (r) => !!(active(r) && current.frame?.isConnected && $("#screenChat"));
+
+  /** Redraws only the conversation. Returns false when the rest of the screen changed too. */
+  function repaint(view) {
+    const next = document.createElement("template");
+    next.innerHTML = view;
+    const box = next.content.querySelector("#screenChat"), frame = next.content.querySelector("iframe.pk-frame");
+    if (!box || frame?.getAttribute("src") !== current.frame.getAttribute("src")) return false;
+    chatPaintWithVideo($("#screenChat"), box.innerHTML);
+    $("#screenChat").className = box.className;
+    return true;
+  }
+
+  /** Opens beside the screen. Returns true once the given draft, if any, is in the composer. */
+  async function open({ draft = "" } = {}) {
+    if (current && active(route()) && draft) return place(draft);
+    if (opening || current) return false;
     // An embedded pack conversation already owns the compact pane.
-    if ($("[data-compact-chat] .chat-main")) return screenAiMenu();
+    if ($("[data-compact-chat] .chat-main")) { if (!draft) screenAiMenu(); return false; }
     const r = route(), valid = () => route() === r && $("#view").dataset.route === r && !$("[data-compact-chat] .chat-main");
     opening = true;
     try {
       await loadChat();
-      if (!valid()) return;
+      if (!valid()) return false;
       const pack = packAiOf(r), screen = screenAiTitle(r);
       const title = tr("{0}について", { 0: screen });
       const prefix = pack ? packAiDraft(pack, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n";
@@ -49,13 +82,13 @@ const screenChat = (() => {
         const before = CH.panes.slice();
         pane = await chatOpenDraft("", { open: false, valid, place: "" });
         if (!pane) {
-          if (valid() && packCommunity.eligible(pack)) screenAiMenu();
-          return;
+          if (!draft && valid() && packCommunity.eligible(pack)) screenAiMenu();
+          return false;
         }
         replaced = before[CH.ap];
         origins.set(pane.msgs, r);
       } else await chatActivate(CH.panes.indexOf(pane));
-      if (!valid() || CH.panes[CH.ap] !== pane) return;
+      if (!valid() || CH.panes[CH.ap] !== pane) return false;
       current = { route: r, pane, msgs: pane.msgs, prefix, title, previous, replaced };
       $("#view").insertAdjacentHTML("beforeend", html(r, ""));
       paint();
@@ -70,14 +103,16 @@ const screenChat = (() => {
           { clipPath: "inset(0 round 20px)" },
         ], { duration: 380, easing: "cubic-bezier(.28,.72,.2,1)" });
       }
+      if (draft) return place(draft);
       chatTa().focus({ preventScroll: true });
+      return true;
     } finally { opening = false; }
   }
 
   function fold(focus = true) {
     if (!current) return;
     screenAiMenuClose();
-    const { pane, previous, replaced } = current;
+    const { pane, previous, replaced } = current, r = route(), kept = held(r);
     chatStash(pane);
     // Dismissing an untouched composer must not displace an existing conversation.
     if (active(route()) && !pane.cur && !pane.msgs.length && !pane.draft && !pane.imgs.length && !pane.files.length) {
@@ -88,6 +123,7 @@ const screenChat = (() => {
     }
     $("#screenChat")?.remove();
     paint();
+    if (kept && LAST_VIEW.r === r) LAST_VIEW = { r, html: viewHtml(r) };   // closing the chat is not a change of the screen
     chatDraftObserve();
     if (focus) $("#packAiBtn")?.focus({ preventScroll: true });
   }
@@ -115,5 +151,5 @@ const screenChat = (() => {
   function intro(msgs) {
     return current?.msgs === msgs ? current.prefix : "";
   }
-  return { open, html, paint, fold, intro };
+  return { open, html, paint, fold, intro, held, repaint };
 })();

@@ -46,7 +46,47 @@ const launch = require("./browser-launch.cjs");
     await page.reload();
     await page.waitForFunction(() => chatTa()?.value === "相談したい内容" && CH.cur === null && CH.proj === "");
 
+    // Beside the screen: a press fills the composer, no dialog, nothing is sent, and the person's own words are kept.
     await page.goto(process.argv[4] + "/#/hello");
+    const besideView = await (await page.locator("iframe[data-pack-frame='hello-pack']").elementHandle()).contentFrame();
+    await besideView.waitForFunction(() => typeof window.DayShirube === "object");
+    await besideView.evaluate(() => {
+      for (const n of [1, 2, 3]) {
+        const b = document.createElement("button");
+        b.id = "beside" + n; b.textContent = "Ask " + n;
+        b.onclick = async () => { b.dataset.result = await DayShirube.call("chat.draft", {text: "段落" + n + "について", beside: true}); };
+        document.body.prepend(b);
+      }
+    });
+    const composer = page.locator("#screenChat .chat-input");
+    const press = async (n) => { await besideView.locator("#beside" + n).click(); await besideView.locator("#beside" + n + "[data-result=true]").waitFor(); };
+    await press(1);
+    assert.equal(await composer.inputValue(), "段落1について");
+    await press(2);
+    assert.equal(await composer.inputValue(), "段落2について");
+    await composer.fill("自分の言葉");
+    await press(3);
+    assert.equal(await composer.inputValue(), "自分の言葉\n\n段落3について");
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    // Redraws (the list arriving, a reply ending) touch only the conversation: the pack keeps its place and its answers.
+    await besideView.evaluate(() => { window.unsaved = "kept"; });
+    await page.evaluate(async () => { render(false); await loadChat(true); render(false, { ifChanged: true }); });
+    assert.equal(await composer.inputValue(), "自分の言葉\n\n段落3について");
+    assert.equal(await besideView.evaluate(() => window.unsaved), "kept");
+    await page.locator("#screenChat [data-screen-fold]").click();
+    await page.evaluate(() => render(false, { ifChanged: true }));
+    assert.equal(await besideView.evaluate(() => window.unsaved), "kept");
+    await press(1);
+    // Without a press the usual confirmation is still required.
+    await page.locator("#screenChat [data-screen-fold]").click();
+    await page.waitForTimeout(5500);   // longer than a transient activation lasts
+    const unpressed = besideView.evaluate(() => DayShirube.call("chat.draft", {text: "勝手な下書き", beside: true}));
+    await page.locator("dialog.ask-ok[open] button[value=cancel]").click();
+    assert.equal(await unpressed, false);
+    assert.equal(sends.length, 0);
+
+    await page.goto(process.argv[4] + "/#/hello");
+    await page.reload();
     const photoView = await (await page.locator("iframe[data-pack-frame='hello-pack']").elementHandle()).contentFrame();
     await photoView.waitForFunction(() => typeof window.DayShirube === "object");
     await photoView.evaluate(() => { void DayShirube.call("chat.draft", {text: "写真からの相談", choosePhotos: true}); });

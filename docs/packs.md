@@ -412,6 +412,7 @@ network: [https://api.example.com]
 | 案件の情報 | tasks | `projects.list({cases:true})` は目的・期限とWikiの利用可否を追加。`tasks.list({projectIds, caseNotes:true})` は完了条件・待ち先・直近の作業記録・再開メモ・タスクの節目・関連資料を追加。 |
 | 案件の詳細を開く | tasks | `ui.openTask({id, detail:"issue"})` はプロジェクト管理の課題詳細（単体では通常の詳細）。`ui.openProjectWiki({projectId})` はプロジェクト管理が有効なときに大枠のWikiを開きます。 |
 | `chat.draft` | 毎回本人が確認 | `{text}`（4000文字まで）。本文を確認すると、ワークスペースで始める新しい会話に下書きを作る。戻り値は追加なら true、キャンセルなら false。送信は本人がチャットで行う。 |
+| 画面の横で話す `chat.draft` | 利用者が押した操作の中だけ | `{text, beside:true}`。開いているパックの画面の横にチャットを出し、入力欄に `text` を入れる。全文が見え、送信は本人が押すため、確認の画面は出ない。本人が書きかけた文は残し、その下に足す。横に出せないとき（スマホ・ほかの画面など）は通常の `chat.draft` と同じ確認になる。この操作で開いたチャットの間は、返事が届いてもパックの画面を読み直さない（読んでいた場所と書きかけを保つため。データの変化はパックが自分で読み直す）。部品では `DSUI.chat(text, {beside: true})`。 |
 | 写真付きの `chat.draft` | 毎回本人が写真を選択 | `{text, choosePhotos:true}`。本体の確認画面で本人が選んだ写真を添えて、ワークスペースで新しいチャットの下書きを開く。パックに返すのは追加できたかどうかだけ。 |
 | `ui.toast` | - | 下に一言出す `{text}` |
 | `ui.style` | - | 本体の色（`--ink`・`--surface`・`--accent` など） |

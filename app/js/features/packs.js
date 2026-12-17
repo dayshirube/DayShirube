@@ -75,6 +75,9 @@ async function packChatDraft(args, id, frame) {
   if (typeof text !== "string" || !text.trim() || text.length > 4000) throw new Error(tr("下書きは1〜4000文字で指定してください"));
   if (document.querySelector("dialog[open]")) return false;
   if (args.choosePhotos === true) return packChatPhotoDraft(text, id, frame);
+  // Beside the pack's own screen the whole text is in view and nothing is sent, so a press is enough and no dialog is needed.
+  if (args.beside === true && document.activeElement === frame && navigator.userActivation.isActive && packAiOf(route())?.id === id
+    && $("#view").contains(frame) && !frame.classList.contains("pk-slot-frame") && await screenChat.open({ draft: text })) return true;
   const valid = () => frame.isConnected && (D.packs || []).some(p => p.id === id && p.enabled);
   const allowed = await askOk(tr("「{0}」の依頼文を新しいチャットの下書きに入れますか？", { 0: id }) + "\n" + text,
     { ok: tr("下書きに追加"), danger: false });

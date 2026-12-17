@@ -471,10 +471,11 @@
   }
   // AI に頼む。本体の画面では新しい会話を開き、本人の設定（preferences.ask_mode）で下書きに入れるか送る。枠の中では本人が確かめてチャットの下書きに入れる（送るのは本人）
   // o = { title: 会話の名前, images: 添える画像, draft: true なら下書きまで }（本体の画面だけ）。戻り値は Promise（断られたら false か { error }）
-  function chat(text, { title = "", images, draft = false } = {}) {
+  // beside: true (frames only) fills the composer beside the pressed screen without a dialog. The person sends it. Falls back to the usual draft.
+  function chat(text, { title = "", images, draft = false, beside = false } = {}) {
     if (draft && host()) return host().chatDraft?.(String(text), { images }) ?? Promise.resolve(false);
     if (host()?.chat) return host().chat(String(text), { title: String(title || text).slice(0, 60), images });
-    return sdk("chat.draft", { text: String(text) });
+    return sdk("chat.draft", { text: String(text), ...(beside && { beside: true }) });
   }
   // タスク・資料を本体の画面で開く。開けなかったら false。枠の中ではタスクに permissions: tasks が要る。資料は押した操作の中で呼ぶ
   function openTask(id) { return host()?.openTask ? Promise.resolve(host().openTask(id)) : sdk("ui.openTask", { id }); }

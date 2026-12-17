@@ -82,6 +82,8 @@ function render(animate = true, opts = {}) {
   if (same && IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
   const html = same && opts.ifChanged ? viewHtml(r) : null;
   if (html != null && LAST_VIEW.r === r && LAST_VIEW.html === html) return;
+  // A pack that put its question beside itself keeps its frame: rebuilding it would lose the reader's place and answers.
+  const aside = same && typeof screenChat !== "undefined" && screenChat.held(r);
   const keep = same ? {
     y: window.scrollY,
     sc: $$(SCROLLERS, view).map((el) => [el.className + "|" + (el.dataset.pane || ""), el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 120]),
@@ -98,7 +100,7 @@ function render(animate = true, opts = {}) {
     const fromSetup = view.dataset.route === "start" && r === "today";
     view.dataset.route = r;
     const h = html ?? viewHtml(r); LAST_VIEW = { r, html: h };
-    chatPaintWithVideo(view, h);
+    if (!aside || !screenChat.repaint(h)) chatPaintWithVideo(view, h);
     if (fromSetup) window.scrollTo({ top: 0, behavior: "instant" });
     if (r === "today") tlScrollInit($(".tl-scroll", view), timelineScroll);
     if (chatVisible()) {
