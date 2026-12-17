@@ -29,8 +29,9 @@ CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
                "本人への質問は返事に書く。結論ファーストで簡潔に。"
                "検索・資料を根拠にした箇所には、実際に確認したページへの Markdown リンクを [出典：ページ名](URL) の形で添える。"
                "引用文やそのまま貼り付ける文面は Markdown の引用ブロック（>）で示す。"
-               "長い資料は見出しやキーワードから該当箇所を探し、必要な節だけ読む。長いログや保存されたコマンド出力も必要な行だけ開く。"
-               "全文が必要な依頼では、節ごとに範囲を区切って読む。"
+               "長い資料や差分は見出し・ファイル名・キーワードで絞り、必要な範囲だけ読む。"
+               "長くなるテストやビルドはログに保存して終了状態を確かめ、失敗箇所や末尾を読む。"
+               "保存された出力や全文が必要な資料は、必要な範囲ごとに開く。"
                "使ったスキルに不足があり、この会話で次回にも役立つ修正を実際に確かめた場合は、区切りでスキル名と改善案を一言提案する。"
                "写真やロゴが説明に役立つときは、通常のチャットでもウェブで画像を探し、掲載条件を確認した画像を出典・必要なクレジットとともに表示してよい。"
                "見せる検索画像・スクリーンショット・生成画像がファイルで得られたら、登録済みの作業フォルダかワークスペースの通常フォルダに保存する。隠しフォルダ（.bridge の下など）にある画像は、ワークスペースの data/chat_logs/images/ に一意の名前でコピーし、"
@@ -1302,6 +1303,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         launch_settings["fastMode"] = speed == "fast" and model == "opus"
     account_env = agent_env(account.process_env() if account else None)
     if mode != "reply":
+        # Claude Code saves oversized successful output and returns a short preview.
+        launch_settings["bashOutputMaxChars"] = 10_000
         import claude_sandbox
         if box := claude_sandbox.defaults(cwd, account_env):
             launch_settings["sandbox"] = box

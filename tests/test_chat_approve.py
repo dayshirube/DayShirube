@@ -106,6 +106,22 @@ class ChatApprove(unittest.TestCase):
         self.assertIn({"k": "approved", "id": ask["id"], "allow": allow}, events)
         return next(e for e in events if e["k"] == "done")
 
+    def test_claude_live_steps(self):
+        self.fake.write_text(r"""#!/usr/bin/env python3
+import json
+print(json.dumps({"type": "system", "subtype": "init", "session_id": "a" * 36}))
+for state in ("in_progress", "completed"):
+    block = {"type": "tool_use", "id": state, "name": "TodoWrite",
+             "input": {"todos": [{"content": "Review", "status": state}]}}
+    print(json.dumps({"type": "assistant", "message": {"id": state, "content": [block]}}))
+print(json.dumps({"type": "result", "is_error": False}))
+""")
+        job = tasks.chat_start("Review", None, None, "safe", ask=False)
+        events = self.wait(job, lambda r: r["done"])["events"]
+        self.assertEqual([e["steps"][0]["state"] for e in events if e["k"] == "steps"],
+                         ["in_progress", "completed"])
+        self.assertFalse(any(e.get("name") == "TodoWrite" for e in events))
+
     def test_claude_command_interruption_preserves_output(self):
         self.fake.write_text(r'''#!/usr/bin/env python3
 import json
@@ -210,7 +226,7 @@ print(json.dumps({"type": "result", "is_error": False}))
         self.assertNotIn("--mcp-config", argv)
         self.assertIn("やって", argv)
 
-    def test_sandbox_default_reaches_every_chat_that_can_run_commands(self):
+    def test_shell_defaults_reach_every_chat_that_can_run_commands(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\nopen(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
                              "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}))\n")
         for mode, default, expected in (("safe", {"enabled": True}, {"enabled": True}), ("auto", {"enabled": True}, {"enabled": True}),
@@ -221,6 +237,7 @@ print(json.dumps({"type": "result", "is_error": False}))
                 argv = json.loads(Path(str(self.fake) + ".argv").read_text())
                 settings = json.loads(argv[argv.index("--settings") + 1]) if "--settings" in argv else {}
                 self.assertEqual(settings.get("sandbox"), expected)
+                self.assertEqual(settings.get("bashOutputMaxChars"), None if mode == "reply" else 10_000)
 
     def test_local_skill_feedback_is_bound_to_the_job(self):
         import skill_effects
