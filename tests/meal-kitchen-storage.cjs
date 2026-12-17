@@ -19,23 +19,14 @@ async function checkStorage({page,frame,btn,saved,propose,pack,shots}) {
   await frame.locator('[data-recipe="nikujaga"]').click();
   await frame.locator("#dialog-title").click();
   assert(await dialog.isVisible(),"料理の内側は閉じない");
-  const video=frame.locator("video.pb-video");
-  const mediaFrame=page.frames().find(f=>f.url().includes("/pack-frame/meal-kitchen/"));
   assert.match(await dialog.innerText(),/至高の無水肉じゃが[\s\S]*豚バラ/);
-  await mediaFrame.waitForFunction(()=>document.querySelector(".pb-video")?.readyState>=1);
-  assert.equal(await video.evaluate(v=>Math.round(v.duration)),818);
-  await btn("動画で見る").click();await frame.locator(".pb-player-big").click();
-  await mediaFrame.waitForFunction(()=>{const v=document.querySelector(".pb-video");return v && !v.paused && v.currentTime>0.1;});
-  await frame.locator(".pb-bar-row [data-act=rate]").click();
-  assert.equal(await video.evaluate(v=>v.playbackRate),1.5);
-  await video.evaluate(v=>{window.testPlayingVideo=v;});
+  assert.equal(await frame.getByRole("button",{name:/動画で見る/}).getAttribute("data-ref"),"https://www.youtube.com/watch?v=h67vdKlPGzg");
   async function backdropPoint() {
     const rect=await dialog.boundingBox(), iframe=await page.locator('iframe[data-pack-frame="meal-kitchen"]').boundingBox();
     const x=Math.max(iframe.x+2,rect.x-7), y=Math.max(iframe.y+2,Math.min(rect.y+14,page.viewportSize().height-4));
     return {x,y};
   }
   const point=await backdropPoint(); await page.mouse.click(point.x,point.y); await saved();
-  assert(await frame.locator("body").evaluate(()=>window.testPlayingVideo.paused),"閉じると動画も止まる");
   await frame.locator('[data-recipe="oyakodon"]').click();
   const touchPoint=await backdropPoint();
   const devtools=await page.context().newCDPSession(page);

@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const net = require("node:net");
 const {once} = require("node:events");
-const {spawn, execFileSync} = require("node:child_process");
+const {spawn} = require("node:child_process");
 const launch = require("./browser-launch.cjs");
 
 async function run() {
@@ -66,8 +66,13 @@ async function run() {
     const draft=await page.evaluate(()=>({text:CH.panes[CH.ap].draft,photos:CH.panes[CH.ap].imgs.length}));
     assert.equal(draft.photos,1);assert.match(draft.text,/調味料/);
     const request=draft.text.match(/依頼ID：(\w+)/)[1];
+    // Write candidates the way the skill tells an AI to: one JSON file, never overwritten.
     function propose(data,id=request) {
-      return execFileSync("python3",[path.join(pack,"skills/meal-kitchen/propose.py"),"--request",id],{input:JSON.stringify(data),encoding:"utf8",env:{...process.env,BRIDGE_HOME:ws,PYTHONDONTWRITEBYTECODE:"1"}});
+      const folder=path.join(ws,"data/pack-store/meal-kitchen/group-entries"), file=path.join(folder,"ai-"+id+"-1.json");
+      if(fs.existsSync(file)) return "登録済み";
+      fs.mkdirSync(folder,{recursive:true});
+      fs.writeFileSync(file,JSON.stringify({index:{state:"draft",...data}}));
+      return "確認待ちに保存";
     }
     const pantry={kind:"pantry",foods:["ご飯","卵","鶏もも肉","玉ねぎ"],seasonings:["しょうゆ","みりん","だし汁"],uncertain:["奥の瓶"]};
     propose(pantry); await go();
@@ -110,6 +115,17 @@ async function run() {
     assert.match(propose(photoMeal,"photo-sample"),/登録済み/);
     await btn("何を作る？").click();await btn("試験用の卵料理 を確認").click();await btn("候補に加える").click();
     await frame.locator(".recipe-card").filter({hasText:"試験用の卵料理"}).waitFor();
+    // Malformed candidates explain the problem and can only be dismissed.
+    propose({...photoMeal,name:"形の違う食事",nutrition:{kcal:"360"}},"broken-sample");
+    propose({...recipe,name:"危ない出典",url:"javascript:alert(1)"},"broken-url");
+    await page.reload();
+    for(const [name,reason] of [["形の違う食事",/kcalは0〜20000の数値/],["危ない出典",/出典はhttpsのURL/]]) {
+      await btn(name+" を確認").click();
+      assert.match(await frame.locator("#detail").innerText(),reason);
+      assert.equal(await btn("候補に加える").count()+await btn("食事を保存").count(),0);
+      await btn("この候補を閉じる").click();await saved();
+      assert.equal(await btn(name+" を確認").count(),0);
+    }
     await btn("食事記録").click();await btn("食事の写真を選ぶ").click();
     assert.match(await page.locator("dialog.ask-ok").innerText(),/食卓の写真/);
     await page.locator("dialog.ask-ok").getByRole("button",{name:"キャンセル"}).click();
@@ -117,7 +133,7 @@ async function run() {
     assert(await frame.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"mobile overflow");
     await require("./meal-kitchen-storage.cjs")({page,frame,btn,saved,propose,pack,shots:process.argv[5] && path.dirname(path.resolve(process.argv[5]))});
     assert.deepEqual(errors,[]);
-    console.log("食卓の写真・在庫・PFC・共有、料理の外側クリックとタップ、動画再生、間取り・棚・購入日・期限・既存データと再読込・狭幅 OK");
+    console.log("食卓の写真・在庫・PFC・共有、料理の外側クリックとタップ、動画リンク、間取り・棚・購入日・期限・既存データと再読込・狭幅 OK");
   } finally {
     if(browser) await browser.close();
     if(server && server.exitCode===null){const stopped=once(server,"exit");server.kill();await stopped;}

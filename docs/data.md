@@ -148,7 +148,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/pack-store/bookkeeping/group-journal/YYYY-MM.json` | 会計帳簿の月別仕訳。schema_version は未指定・1が旧形式、2が繰越科目を含む年度固定対応。migration_backup は移行前の保存世代。外貨用の v は独立して保持。複合伝票は voucher・part・parts で関連付け、確定後は元行と反対仕訳を reversed_by・reverses で対応付ける。履歴の actor は保存処理を実行したOSアカウント。親フォルダに .journal-undo がある間は画面の読書きを停止する |
 | `data/pack-store/<id>/group-<group>/<key>.json` | グループごとの個別記録。チーム運営では新規の議論1テーマに1ファイルを使い、日付付きの追記・カード・資料・図を保存する |
 | `data/pack-store/body-make/group-days/YYYY-MM-DD.json` | ボディメイクの1日分の計測。体重・体組成計の体脂肪率・部位の周囲長と厚み・身長・任意の推定式・メモをその日の値として保存する。RFMと体型モデルは表示時に計算する。 |
-| `data/pack-store/meal-kitchen.json` と `meal-kitchen/group-entries/`・`group-storage-photos/` | 食品ごとの購入日・表示期限・置き場所と段、間取り上の収納の位置、確認済みの候補ID。名前だけの旧在庫も読める。`entries` は食事・レシピ・写真からの候補、`storage-photos` は本人が登録した間取りや収納の参考写真。食事の合計には確定した記録と食べた人分を使う |
+| `data/pack-store/meal-kitchen.json` と `meal-kitchen/group-entries/`・`group-storage-photos/` | 食品ごとの購入日・表示期限・置き場所と段、間取り上の収納の位置、確認済みの候補ID。名前だけの旧在庫も読める。`entries` は食事・レシピ・写真からの候補（AI が1件1ファイルで書き、形は画面が確かめる）、`storage-photos` は本人が登録した間取りや収納の参考写真。食事の合計には確定した記録と食べた人分を使う |
 | `data/pack-store/<id>.json` | パックごとの記録。画面から更新前の値を添えて保存すると、先に別の画面が書いた変更を保護できる（[パックの窓口](packs.md)）。チーム運営の議論ボードはチームごとに画像・出典、静的な図、カード間の接続と自由配置の手描き線を保存する |
 | `data/wardrobe/wardrobe.private.json` と `media/*.private.jpg` | ワードローブの服・コーデ・全身写真の向きと、縮小した写真。台帳の版で同時編集を検出する。端末内で保管し、自動 Git 同期からは除外する。 |
 | `data/local.yaml` | その PC だけの設定（Git に入れない・PC 間の同期で送らない）。`paths: [{from, to}]` で、同期したデータのパスをその PC の場所に読み替える。`skip: [gcal_memo, gcal_push, recurring]` で、その PC では止める自動の処理（[commands.md](commands.md) の「PC 間の同期」） |
