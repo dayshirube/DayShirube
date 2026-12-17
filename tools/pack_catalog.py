@@ -18,6 +18,7 @@ import developer_profile
 import json
 from contextlib import contextmanager
 from hashlib import sha256
+from http.client import IncompleteRead
 import re
 import tempfile
 import urllib.request
@@ -77,11 +78,26 @@ def _save_catalogs(ws: Path, urls: list[str]) -> list[str]:
         return st["catalogs"]
 
 
+def _download(url: str, limit: int) -> bytes:
+    """A dropped connection raises ConnectionError. read(n) returns a short body without an error, so compare the length."""
+    req = urllib.request.Request(url, headers={"User-Agent": "DayShirube-pack-catalog"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        try:
+            body = r.read(limit + 1)
+        except IncompleteRead as ex:
+            raise ConnectionError("一覧の受信が途中で切れました") from ex
+        size = str(r.headers.get("Content-Length") or "")
+    if size.isdecimal() and len(body) < min(int(size), limit + 1):
+        raise ConnectionError("一覧の受信が途中で切れました")
+    return body
+
+
 def _read_bytes(url: str, limit=MAX_BYTES) -> bytes:
     if url.startswith("https://"):
-        req = urllib.request.Request(url, headers={"User-Agent": "DayShirube-pack-catalog"})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            body = r.read(limit + 1)
+        try:
+            body = _download(url, limit)
+        except ConnectionError:   # cut off midway: one more try, then the caller falls back to the saved copy
+            body = _download(url, limit)
     else:
         with _catalog_file(url).open("rb") as f:
             body = f.read(limit + 1)
