@@ -58,6 +58,26 @@ class Prepush(unittest.TestCase):
         self.commit("c.md", "作った人は tester-person です\n")
         self.assertTrue(any("tester-person" in h for h in prepush.personal_info("base")))
 
+    def test_personal_info_removed_later_is_still_found(self):
+        self.commit("d.md", "see /Users/" + "tanaka-real/x\n")
+        self.commit("d.md", "see ~/x\n")
+        hits = prepush.personal_info("base")
+        self.assertEqual(len(hits), 1)
+        self.assertIn(git(self.d, "rev-parse", "--short", "HEAD~1").strip(), hits[0])
+
+    def test_private_path_removed_later_is_still_found(self):
+        (self.d / "packs/mine").mkdir(parents=True)
+        self.commit("packs/mine/a.js", "x\n")
+        self.assertEqual(prepush.private_paths("base"), [])   # nothing is configured
+        git(self.d, "config", "--add", "dayshirube.privatePath", "packs/mine")
+        git(self.d, "rm", "-q", "-r", "packs/mine")
+        git(self.d, "commit", "-q", "-m", "drop")
+        self.commit("other.md", "y\n")
+        hits = prepush.private_paths("base")
+        self.assertEqual(len(hits), 2)   # the commit that added it and the one that removed it
+        git(self.d, "tag", "-f", "base")
+        self.assertEqual(prepush.private_paths("base"), [])
+
     def test_fold_commits_only_clean_tracked_fragments(self):
         self.commit("changelog.d/2026-12-05-a.md", "- 変更A\n")
         (self.d / "changelog.d/2026-12-06-wip.md").write_text("- 書きかけ\n", encoding="utf-8")   # 未コミット

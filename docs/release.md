@@ -1,7 +1,7 @@
 # 版の管理・配布・更新
 
 > 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
-> 最終更新 2026-12-17
+> 最終更新 2026-12-18
 > 変更履歴: 2026-12-17 Toast UI Editor の再取得と照合手順を追記
 > 変更履歴: 2026-12-17 PowerPoint と Monaco の再取得時の確認手順を追記
 > 変更履歴: 2026-12-16 Three.js を再取得するときの UUID の変更を追記
@@ -55,7 +55,7 @@ python3 tools/release.py prepush [--no-tests]
 ```
 
 1. `changelog.d/` のうち、コミット済みで変更のないファイルを `CHANGELOG.md` の今の版にまとめ、「Collect changelog entries」の1コミットにする。書きかけ（未コミット）のファイルは残す。`CHANGELOG.md` に未コミットの変更がある・書式（「- 」で始まる行）が違う・同じ行が重なるときは、まとめずに止まる。
-2. 二重チェック（push に含まれる `origin/<ブランチ>..HEAD` の追加行が対象）: 個人の情報（`/Users/<名前>/`・`/home/<名前>/`、メールアドレス、この PC の Git のユーザー名・メール・ホームのフォルダ名。例の名前 `<user>`・`user`・`example.com` は通す。値はコードに書かず実行時に取る）／Python と JS の構文（JS は node で確かめる。PATH に無ければ nvm・Homebrew・Windows の標準の場所から探し、見つからなければ JS だけ飛ばして知らせる）／単体テスト（`tests/test_*.py`）／push 先に自分にない変更がないこと。未コミットの変更が残っていれば、push に含まれないことを知らせる。
+2. 二重チェック（push に含まれる `origin/<ブランチ>..HEAD` のすべてのコミットの追加行が対象。あとのコミットで消した行も、履歴として公開されるため調べる）: 個人の情報（`/Users/<名前>/`・`/home/<名前>/`、メールアドレス、この PC の Git のユーザー名・メール・ホームのフォルダ名。例の名前 `<user>`・`user`・`example.com` は通す。値はコードに書かず実行時に取る）／公開しないパス（`git config --add dayshirube.privatePath packs/<id>` でこの PC だけに登録する。途中のコミットで触れていれば止める）／Python と JS の構文（JS は node で確かめる。PATH に無ければ nvm・Homebrew・Windows の標準の場所から探し、見つからなければ JS だけ飛ばして知らせる）／単体テスト（`tests/test_*.py`）／push 先に自分にない変更がないこと。未コミットの変更が残っていれば、push に含まれないことを知らせる。
 3. すべて通ると「→ push してよい」。✗ が1つでもあれば、理由を出して push しない。
 4. git の pre-push フックにはしていない（push の最中にコミットを作ると、押した内容と送られる内容がずれるため）。AI も人も、push の前にこのコマンドを実行する（`CLAUDE.md`）。
 

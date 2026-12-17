@@ -3,7 +3,7 @@
 
 1. changelog.d/ の変更履歴を CHANGELOG.md の今の版にまとめ、「Collect changelog entries」の1コミットにする
    （コミット済みで書式が正しいものだけ。書きかけの変更・CHANGELOG.md に未コミットの変更があるときは、まとめずに知らせる）
-2. 二重チェック: push に含まれる変更（origin/<ブランチ>..HEAD）に個人の情報が混ざっていないか／構文／単体テスト／未コミットの変更
+2. 二重チェック: push に含まれるすべてのコミット（origin/<ブランチ>..HEAD。途中で消した行も）に個人の情報や公開しないパスが混ざっていないか／構文／単体テスト／未コミットの変更
 3. 通れば「push してよい」、1つでも引っかかれば理由を出して終わる（push はしない）
 
 個人の値（ユーザー名・メール）は、コードに書かず、この PC の Git の設定とホームのフォルダ名から実行時に取る（本体に個人の情報を入れない決まり）。
@@ -118,26 +118,51 @@ def _my_identity() -> tuple[set[str], set[str]]:
     return names, emails
 
 
-def added_lines(base: str) -> list[tuple[str, int, str]]:
-    """push に含まれる追加行: [(ファイル, 行番号, 本文)]。"""
-    out = git("diff", "--unified=0", "--no-color", "--no-renames", f"{base}..HEAD")
-    rows, name, n = [], "", 0
-    for line in out.splitlines():
-        if line.startswith("+++ "):
+def added_lines(base: str) -> list[tuple[str, int, str, str]]:
+    """Added lines a push would publish: [(file, line, text, commit)].
+
+    Every commit is read, not just the final diff: a line removed by a later commit still reaches the remote.
+    The final diff is read too, because `git log -p` shows no diff for merge commits (its rows have no commit).
+    """
+    flags = ("--unified=0", "--no-color", "--no-renames", "--no-ext-diff")
+    out = git("log", "-p", "--reverse", "--format=%x00%h", *flags, f"{base}..HEAD") + "\0\n" + git("diff", *flags, f"{base}..HEAD")
+    rows, seen, commit, name, n = [], set(), "", "", 0
+    for line in out.split("\n"):
+        if line.startswith("\0"):
+            commit, name = line[1:], ""
+        elif line.startswith("diff --git "):
+            name = ""
+        elif line.startswith("+++ ") and not name:
             name = line[6:] if line.startswith("+++ b/") else ""
         elif line.startswith("@@"):
             m = re.search(r"\+(\d+)", line)
             n = int(m.group(1)) if m else 0
-        elif line.startswith("+") and not line.startswith("+++") and name:
-            rows.append((name, n, line[1:]))
+        elif line.startswith("+") and name:
+            if (name, line) not in seen:
+                seen.add((name, line))
+                rows.append((name, n, line[1:], commit))
             n += 1
     return rows
+
+
+def private_paths(base: str) -> list[str]:
+    """Commits that touch a path kept off the public repository, even if a later commit removes it.
+
+    The paths live in this clone's Git config, so their names never enter the public code:
+    `git config --add dayshirube.privatePath packs/<id>`
+    """
+    paths = [x for x in git("config", "--get-all", "dayshirube.privatePath", ok=(0, 1)).splitlines() if x.strip()]
+    if not paths:
+        return []
+    specs = [f":(top,literal){x.strip()}" for x in paths]
+    rows = git("log", "--full-history", "-m", "--format=%h %s", "--no-patch", f"{base}..HEAD", "--", *specs).splitlines()
+    return [f"コミット {x}" for x in dict.fromkeys(rows)]
 
 
 def personal_info(base: str) -> list[str]:
     names, emails = _my_identity()
     hits: list[str] = []
-    for f, n, text in added_lines(base):
+    for f, n, text, commit in added_lines(base):
         if f.startswith(("dist/", "app/vendor/")) or f.endswith((".png", ".jpg", ".ico", ".svg", ".lock")):
             continue
         low = text.lower()
@@ -152,7 +177,7 @@ def personal_info(base: str) -> list[str]:
             if not SAFE_EMAIL.search(address) and address not in emails and f not in PUBLIC_EMAIL_PATHS.get(address.lower(), ()):
                 why.append(f"メールアドレス（{address}）")
         if why:
-            hits.append(f"{f}:{n} {'・'.join(dict.fromkeys(why))}")
+            hits.append(f"{f}:{n} {'・'.join(dict.fromkeys(why))}" + (f"（コミット {commit}）" if commit else ""))
     return hits
 
 
@@ -226,7 +251,7 @@ def run(*, tests: bool = True) -> int:
     print(f"・push するコミット: {ahead} 件")
     for row in git("log", "--format=%h %s", f"{base}..HEAD").splitlines()[:20]:   # 題名の一覧（ほかの会話のコミットが混ざっていないかを見るため）
         print("    " + row)
-    for label, hits in (("個人の情報の混入", personal_info(base)), ("構文", syntax()), *((("単体テスト", unit_tests()),) if tests else ())):
+    for label, hits in (("個人の情報の混入", personal_info(base)), ("公開しないパスの混入", private_paths(base)), ("構文", syntax()), *((("単体テスト", unit_tests()),) if tests else ())):
         if hits:
             ok = False
             print(f"✗ {label}")
