@@ -255,6 +255,15 @@ def worklog_lock():
 
 
 def work_log(task_id: str, req: dict) -> dict:
+    import ai_history
+    ctx = ai_history.context_for(ROOT)
+    if ctx is None:
+        raise ValueError("記録しない指定があるため、作業ログを保存しません")
+    with ai_history.operation(ROOT, "worklog", task_id, ctx):
+        return _save_work_log(task_id, req)
+
+
+def _save_work_log(task_id: str, req: dict) -> dict:
     """作業の終わりの記録（チャットの作業メモから）: log に `[作業] …`、次の一手・再開メモ・最終更新を書き換える。"""
     p, old = _task_and_project(task_id)
     note = _one_line(req.get("log"))

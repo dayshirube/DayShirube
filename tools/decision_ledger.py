@@ -84,7 +84,19 @@ def _link(rows: list[dict], row: dict, olds: list[str]) -> None:
 
 
 def add(data: Path, text: str, *, project: str, task: str = "", why: str = "", source: str = "",
-        replaces: list[str] | None = None, date: str = "") -> tuple[dict, bool]:
+        replaces: list[str] | None = None, date: str = "", context=None) -> tuple[dict, bool]:
+    import ai_history
+    ctx = ai_history.context_for(data.parent) if context is None else context
+    if ctx is None:
+        raise ValueError("記録しない指定があるため、決定を保存しません")
+    with ai_history.operation(data.parent, "decision", task, ctx) as op:
+        history = {**ctx, "op": op["op"], "at": dt.datetime.now(dt.timezone.utc).timestamp()}
+        row, created = _add(data, text, project, task, why, source, replaces, date, history)
+        op["target"] = row["id"]
+        return row, created
+
+
+def _add(data, text, project, task, why, source, replaces, date, history):
     """Returns (entry, created). The same text in force in the same project is not added twice."""
     text = _one(text)
     if not text:
@@ -100,6 +112,7 @@ def add(data: Path, text: str, *, project: str, task: str = "", why: str = "", s
         return same, False
     n = max((int(m.group(1)) for r in rows if (m := re.fullmatch(r"D-(\d+)", str(r["id"])))), default=0) + 1
     row = {"id": f"D-{n:03d}", "date": dt.date.fromisoformat(date).isoformat() if date else dt.date.today().isoformat(), "project": project}
+    row["history"] = history
     row.update({k: v for k, v in (("task", task), ("text", text), ("why", _one(why)), ("source", _one(source))) if v})
     if replaces:
         _link(rows, row, replaces)
@@ -111,17 +124,21 @@ def replace(data: Path, new: str, olds: list[str]) -> dict:
     rows = load(data)
     row = _by_id(rows, new)
     _link(rows, row, olds)
-    save(data, rows)
+    import ai_history
+    with ai_history.operation(data.parent, "replace", new):
+        save(data, rows)
     return row
 
 
-def drop(data: Path, did: str, why: str = "") -> dict:
+def drop(data: Path, did: str, why: str = "", *, context=None) -> dict:
     rows = load(data)
     row = _by_id(rows, did)
     row["dropped"] = dt.date.today().isoformat()
     if _one(why):
         row["dropped_why"] = _one(why)
-    save(data, rows)
+    import ai_history
+    with ai_history.operation(data.parent, "drop", did, context):
+        save(data, rows)
     return row
 
 

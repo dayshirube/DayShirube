@@ -5,12 +5,14 @@
 // ================= ルーティング・描画 =================
 const VIEWS = { today: viewToday, board: viewBoard, projects: viewProjects, people: viewPeople, retro: viewRetro, docs: viewDocs, launcher: viewLauncher, memo: viewMemo, minutes: viewMinutes, claude: viewClaude, toolbox: viewToolbox, "toolbox-rules": viewToolbox, bots: viewBots, chat: viewChat, start: viewStart, settings: viewSettings, apps: viewApps, pc: viewPc, packs: viewPacks, guide: viewGuide };
 Object.assign(VIEWS, { "pc-processes": viewPc, "pc-settings": viewPc });
+VIEWS["ai-history"] = viewAiHistory;
 // 画面を描いた後に呼ぶ処理（拡張の画面の after）。route → 関数
 const VIEW_AFTER = { settings: ({ el }) => settingsSupportAfter(el), packs: packsAfter, guide: guideAfter };
+VIEW_AFTER["ai-history"] = aiHistoryAfter;
 // サイドバーの1項目の中に、切り替えで並ぶ画面（画面の上の「週 ／ 月 ／ 長期」など）。項目の route → [画面の route, 名前]
 // 古い URL（#/week・#/projects など）はそのまま開ける。サイドバーの項目を押すと、その中で最後に見た画面を開く
 const NAV_SUBS = {
-  claude: [["claude", "利用状況"], ["toolbox", "スキル"], ["toolbox-rules", "ルール・設定"]],
+  claude: [["claude", "利用状況"], ["toolbox", "スキル"], ["toolbox-rules", "ルール・設定"], ["ai-history", "記憶と操作履歴"]],
   calendar: [["week", "週"], ["calendar", "月"], ["long", "長期"]],
   board: [["board", "状態別"], ["projects", "カテゴリ別"], ["jira", "チケット"]],
   memo: [["memo", "メモ"], ["minutes", "議事録"]],

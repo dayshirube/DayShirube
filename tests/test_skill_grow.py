@@ -10,6 +10,8 @@ from unittest.mock import patch
 CORE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CORE / "tools"))
 import skill_grow as grow
+import skill_versions as versions
+import ai_history
 import skill_import as imports
 
 
@@ -100,6 +102,83 @@ class SkillGrow(unittest.TestCase):
         self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
         self.decide(draft)
         self.assertEqual(grow.overview(self.ws, []), [])
+        self.assertEqual(len(versions.versions(self.ws)), 1)
+
+    def test_manual_history_and_safe_restore(self):
+        self.note()
+        draft = self.make()
+        self.decide(draft)
+        vid = draft["id"]
+        rows = versions.versions(self.ws)
+        self.assertFalse(rows[0]["automatic"])
+        self.assertFalse({"old", "new", "diff"} & rows[0].keys())
+        self.assertEqual(grow.auto_history(self.ws), [])
+        with self.assertRaises(ValueError):
+            grow.revert(self.ws, [], vid)
+        view = versions.preview(self.ws, [], vid)
+        self.assertEqual(view["state"], "restorable")
+        self.assertIn("+前回", view["diff"])
+        with self.assertRaises(ValueError):
+            versions.restore(self.ws, [], vid, version="stale")
+        self.skill.write_text("edited", encoding="utf-8")
+        self.assertEqual(versions.preview(self.ws, [], vid)["state"], "changed")
+        with self.assertRaises(ValueError):
+            versions.restore(self.ws, [], vid, version=view["version"])
+        self.assertEqual(self.skill.read_text(), "edited")
+        self.skill.write_text(AFTER, encoding="utf-8")
+        versions.restore(self.ws, [], vid, version=view["version"])
+        self.assertEqual(self.skill.read_text(), BEFORE)
+        self.assertEqual(versions.preview(self.ws, [], vid)["state"], "restored")
+        events = ai_history.snapshot(self.ws)["events"]
+        self.assertEqual([e["kind"] for e in events], ["skill_adopt", "skill_restore"])
+        self.assertEqual(events[-1]["prior"], vid)
+        self.assertNotIn("前回", json.dumps(events, ensure_ascii=False))
+        with self.assertRaises(ValueError):
+            versions.restore(self.ws, [], vid, version=view["version"])
+
+    def test_rollback_on_storage_error(self):
+        self.note()
+        draft = self.make()
+        with patch.object(versions, "_save", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.decide(draft)
+        self.assertEqual(self.skill.read_text(), BEFORE)
+        self.decide(draft)
+        vid = draft["id"]
+        version = versions.preview(self.ws, [], vid)["version"]
+        with patch.object(versions, "_save", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            versions.restore(self.ws, [], vid, version=version)
+        self.assertEqual(self.skill.read_text(), AFTER)
+        self.assertEqual(versions.preview(self.ws, [], vid)["state"], "restorable")
+
+    def test_old_auto_versions_and_separate_limits(self):
+        self.note()
+        draft = self.make()
+        before = {**draft, "old": BEFORE}
+        grow._write(grow._auto_file(self.ws), json.dumps([before]))
+        self.skill.write_text(AFTER, encoding="utf-8")
+        self.assertTrue(versions.versions(self.ws)[0]["automatic"])
+        v = versions.preview(self.ws, [], draft["id"])
+        versions.restore(self.ws, [], draft["id"], version=v["version"])
+        self.assertEqual(self.skill.read_text(), BEFORE)
+        with patch.object(grow, "AUTO_KEEP", 1):
+            self.decide(self.make())
+            self.note("another")
+            self.decide(self.make(ask=lambda _: json.dumps({"summary":"update","skill":AFTER+"extra\n"})))
+        self.assertEqual(len(versions.versions(self.ws)), 2)
+        self.assertTrue(grow.auto_history(self.ws)[0]["reverted"])
+
+    def test_replaced_symlink_is_not_a_restore_target(self):
+        self.note()
+        draft = self.make()
+        self.decide(draft)
+        vid = draft["id"]
+        version = versions.preview(self.ws, [], vid)["version"]
+        other = self.root / "other.md"
+        self.skill.rename(other)
+        self.skill.symlink_to(other)
+        with self.assertRaises(ValueError):
+            versions.restore(self.ws, [], vid, version=version)
+        self.assertEqual(other.read_text(), AFTER)
 
     def test_core_copy_relinks_without_editing_core(self):
         fake_core = self.root / "core"
@@ -119,6 +198,12 @@ class SkillGrow(unittest.TestCase):
         self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
         for agent in (".claude", ".agents"):
             self.assertEqual((self.ws / agent / "skills" / "sample").resolve(), self.skill.parent)
+        item = versions.versions(self.ws)[0]
+        self.assertTrue(item["copied"])
+        token = versions.preview(self.ws, [], item["id"])["version"]
+        versions.restore(self.ws, [], item["id"], version=token)
+        self.assertEqual(self.skill.read_text(), BEFORE)
+        self.assertEqual(original.read_text(), BEFORE)
 
     def test_import_update_carries_change_and_preserves_on_conflict(self):
         origin = self.root / "origin" / "sample"

@@ -75,6 +75,39 @@ tasks.plan_notify_loop=lambda: None
 # Keep the real history loader but never enumerate the user's Claude transcripts.
 tasks.CLAUDE_HOME = root / '.claude'
 tasks._claude_bin=lambda: None
+if '--ai-history' in sys.argv:
+    import ai_history
+    import decision_ledger
+    import uuid
+    sid = str(uuid.uuid4())
+    env = {}
+    turn = ai_history.Turn(workspace, {}, env, "testrequest", "codex", "案内は下書きまでにして", sid, sid)
+    tasks._chat_touch(sid, "Demo", None, str(work), "codex")
+    tasks._chat_log_add(sid, {"role":"user","text":"案内は下書きまでにして"})
+    decision_ledger.add(workspace / "data", "案内メールは下書きまで", project="demo", task="PROJ-123",
+                        why="送信する前に文面を確認したい", context=turn.context)
+    turn.approval("ask1", "pending", effects=["send"], target="Bash")
+    turn.approval("ask1", "denied", via="phone")
+    decision_ledger.add(workspace / "data", "毎週金曜日に振り返りを行う", project="demo", context={"agent":"claude"})
+if '--skill-history' in sys.argv:
+    import json
+    import skill_grow
+    workspace = workspace.resolve()
+    for key, automatic in (("meeting-notes", True), ("weekly-review", False)):
+        doc = workspace / "skills" / key / "SKILL.md"
+        doc.parent.mkdir(parents=True, exist_ok=True)
+        old = f"---\nname: {key}\ndescription: 会議の振り返り\n---\n\n# 振り返り\n\n- 今週の進捗を書く。\n"
+        doc.write_text(old)
+        summary = "次回の担当者を添える" if automatic else "進捗の前に前回の宿題を確認する"
+        new = old + "- 次回の担当者を添える。\n" if automatic else old.replace("- 今週", "- 前回の宿題を確認する。\n- 今週")
+        skill_grow.add_note(workspace, [], key, "workspace", summary)
+        proposal = skill_grow.make(workspace, [], key, "workspace",
+                                   ask=lambda _: json.dumps({"summary":summary,"skill":new}))
+        if automatic:
+            if not skill_grow._try_auto_adopt(workspace, [], proposal):
+                raise RuntimeError("Test proposal was not automatically applied")
+        else:
+            skill_grow.decide(workspace, [], key, "workspace", proposal["id"], adopt=True)
 if '--chat-agents' in sys.argv:
     import agents
     agents.Codex.bin = lambda self: '/usr/bin/false'

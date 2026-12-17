@@ -92,7 +92,11 @@ class ChatApprove(unittest.TestCase):
         self.assertNotIn("fictional-credential", json.dumps(notice))
         self.assertNotIn("fictional-value", json.dumps(notice))
         self.assertNotIn("メモを読みます", json.dumps(notice, ensure_ascii=False))
-        tasks.chat_approve_answer(job, ask["id"], allow)
+        tasks.chat_approve_answer(job, ask["id"], allow, via="pc")
+        import ai_history
+        event = ai_history.snapshot(self.root)["events"][-1]
+        self.assertEqual((event["request"], event["op"], event["via"]), (job, ask["id"], "pc"))
+        self.assertEqual(event["thread"], tasks.chat_poll(job, 0)["session"])
         with self.assertRaises(ValueError):
             tasks.chat_approve_command(job, ask["id"])
         self.assertNotIn("chat-approval", [item["kind"] for item in tasks.notify_history_status()["items"]])

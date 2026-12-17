@@ -32,6 +32,7 @@ function chatSessMenu(ss) {
     items.push({ name: tr("タスクに記録"), attrs: chatBusy() ? "data-chat-record disabled" : "data-chat-record" });
   }
   if (SERVED && ss) items.push({ name: tr("スキルに残す"), attrs: chatLocked() ? "data-chat-skill disabled" : "data-chat-skill" });
+  if (SERVED && ss?.id) items.push({ name: tr("記憶と操作履歴"), attrs: `data-history-chat="${esc(ss.id)}"` });
   items.push({ name: chatDraftModeLabel(CH.panes[CH.ap].draftRaw), attrs: "data-chat-draft-mode" });
   return pickHtml({
     label: tr("その他の操作"), icon: "ellipsis", iconOnly: true, down: true, actions: true,
@@ -50,7 +51,9 @@ document.addEventListener("click", async (e) => {
   chatPickClose();
   if (!option.hasAttribute("data-chat-draft-mode")) {
     option.closest(".chat-sess-menu").querySelector("[data-chat-pick]").focus({ preventScroll: true });
-    if (option.dataset.codexResume) {
+    if (option.dataset.historyChat) {
+      location.hash = "#/ai-history?thread=" + encodeURIComponent(option.dataset.historyChat);
+    } else if (option.dataset.codexResume) {
       try {
         const { command } = await api("/api/chat", { action: "codex-resume-command", session: option.dataset.codexResume });
         await copyText(command, tr("コマンドをコピーしました。ターミナルに貼り付けて実行してください"));

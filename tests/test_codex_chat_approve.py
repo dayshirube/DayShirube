@@ -181,6 +181,10 @@ class CodexChatApprove(unittest.TestCase):
                 tasks.chat_approve_answer(job, card["id"], allow)
             events = self.wait(job, lambda r: r["done"])
             self.assertIn({"k": "approved", "id": card["id"], "allow": allow}, events)
+            import ai_history
+            action = ai_history.snapshot(self.root)["events"][-1]
+            self.assertEqual((action["agent"], action["request"], action["thread"]), ("codex", job, SESSION))
+            self.assertEqual(action["state"], "allowed" if allow else "denied")
             self.assertEqual(next(e["text"] for e in events if e["k"] == "text"), "accept" if allow else "decline")
             self.assertTrue(events[-1]["ok"])
             turn = json.loads((self.root / "turn.json").read_text())

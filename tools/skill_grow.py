@@ -146,7 +146,7 @@ def _json_text(value) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _write(path: Path, text: str) -> None:
+def _write(path: Path, text: str, *, private=False) -> None:
     if linked(path.parent) or linked(path):
         raise ValueError("保存先にシンボリックリンクは使えません")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -155,7 +155,7 @@ def _write(path: Path, text: str) -> None:
         try:
             fp.write(text)
             fp.close()
-            if path.exists():
+            if not private and path.exists():
                 temp.chmod(path.stat().st_mode & 0o777)
             temp.replace(path)
         finally:
@@ -438,14 +438,18 @@ def decide(ws: Path, folders, name: str, scope: str, proposal_id: str, *, adopt:
             if _version(old) != p["base"] and (copied or old != p["new"]):
                 raise ValueError("改善案を作ったあとに手順書が変わりました。作り直してください")
             _validate(old, p["new"])
-            if copied:
-                path = _override(ws, path, name, scope, p)
-            elif old != p["new"]:
-                if (path.parent / skill_import.SOURCE).is_file():
-                    base = path.parent / skill_import.UPSTREAM
-                    if not base.exists():
-                        _write(base, old)
-                _write(path, p["new"])
+            import skill_versions
+            if p["scope"] != scope or p["skill"] != name:
+                raise ValueError("改善案のスキルが一致しません")
+            with skill_versions.adoption(ws, p, old, expected is not None, copied):
+                if copied:
+                    path = _override(ws, path, name, scope, p)
+                elif old != p["new"]:
+                    if (path.parent / skill_import.SOURCE).is_file():
+                        base = path.parent / skill_import.UPSTREAM
+                        if not base.exists():
+                            _write(base, old)
+                    _write(path, p["new"])
             message = f"採用しました（{path}）"
         for row in rows:
             if row["id"] in ids:
@@ -512,28 +516,13 @@ def _try_auto_adopt(ws: Path, folders, p: dict) -> bool:
     if not small(p["diff"], old, p["new"]):
         return False
     decide(ws, folders, p["skill"], p["scope"], p["id"], adopt=True, expected=p)
-    with change_lock(ws):
-        rows = _read_proposal(_auto_file(ws)) or []
-        row = {k: p[k] for k in ("id", "skill", "scope", "summary", "diff")}
-        rows = [{**row, "at": _now(), "old": old, "new": p["new"]}, *rows][:AUTO_KEEP]
-        _write(_auto_file(ws), _json_text(rows) + "\n")
     return True
 
 
 def revert(ws: Path, folders, adopted_id: str) -> str:
     """自動で採用した直しを元に戻す。その後に手順書が変わっていたら戻さない。"""
-    with change_lock(ws):
-        rows = _read_proposal(_auto_file(ws)) or []
-        row = next((r for r in rows if r["id"] == adopted_id), None)
-        if not row or row.get("reverted"):
-            raise ValueError("戻せる直しが見つかりません")
-        path = _skill(ws, folders, row["skill"], row["scope"])
-        if not path or path.read_text(encoding="utf-8") != row["new"]:
-            raise ValueError("採用したあとに手順書が変わっているため、戻せません")
-        _write(path, row["old"])
-        row["reverted"] = _now()
-        _write(_auto_file(ws), _json_text(rows) + "\n")
-        return f"元に戻しました（{path}）"
+    import skill_versions
+    return skill_versions.restore(ws, folders, adopted_id)
 
 
 def overview(ws: Path, folders) -> list[dict]:

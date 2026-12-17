@@ -33,7 +33,7 @@ async function run() {
     }
     const sections = page.locator(".sub-seg").getByRole("tab");
     assert.deepEqual(await nav.locator("a[data-route]:not([hidden])").evaluateAll(items =>
-      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "memo", "claude", "packs"]);
+      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "memo", "pc", "claude", "packs"]);
     const packsEntry = nav.locator('[data-group="packs"] + [data-route="packs"]');
     assert.equal(await nav.locator('[data-group="packs"]').textContent(), "拡張");
     await page.locator("#navPacksLink").waitFor({ state: "hidden" });
@@ -57,7 +57,7 @@ async function run() {
     await entry.click();
     await page.mouse.move(650, 300);
     await sections.first().waitFor();
-    assert.deepEqual(await sections.allTextContents(), ["利用状況", "スキル", "ルール・設定"]);
+    assert.deepEqual(await sections.allTextContents(), ["利用状況", "スキル", "ルール・設定", "記憶と操作履歴"]);
     await page.getByRole("button", { name: "Claude Code", exact: true }).waitFor();
     const agentButtons = page.locator("[data-cl-agent]");
     assert.deepEqual(await agentButtons.allTextContents(), ["Claude Code", "Codex", "Antigravity"]);

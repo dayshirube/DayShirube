@@ -65,6 +65,7 @@ function skillGrowHtml() {
     </section>`;
   }).join("");
   return `<div data-sg-panel aria-busy="${!!busy}"><h2 class="d-title">${tr("スキルを育てる")}</h2>
+    <a class="btn sm" href="#/ai-history?view=skills">${tr("スキルの変更履歴と復元")}</a>
     <p class="sub">${tr("改善案を作ると、手順書と記録した気づきを Claude Code に送ります。")}</p>
     ${busy ? `<p role="status">${tr(busy)}</p>` : ""}
     ${error ? `<div class="cl-warn" role="alert">${I.alert}<span>${esc(error)}</span><button class="btn sm" data-skill-grow>${tr("再読み込み")}</button></div>` : ""}
