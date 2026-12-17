@@ -7,5 +7,10 @@
     "lucide-static": "0.577.0",
     "pptxgenjs": "3.12.0",
     "sharp": "0.35.6"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.1.0"
+    }
   }
 }
