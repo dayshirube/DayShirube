@@ -17,21 +17,47 @@ SERVER_NAME = "dayshirube_approval"
 TOOL_NAME = "ask"
 TOKEN_ENV = "DAYSHIRUBE_APPROVAL_TOKEN"
 URL_ENV = "DAYSHIRUBE_APPROVAL_URL"
+OUTSIDE_TOKEN_ENV = "DAYSHIRUBE_OUTSIDE_TOKEN"
+OUTSIDE_URL_ENV = "DAYSHIRUBE_OUTSIDE_URL"
 WAIT_SECONDS = 180
 DENY_MESSAGE = "本人が画面で拒否しました。この操作はせず、別の方法を考えるか、文章で確認してください。"
 TIMEOUT_MESSAGE = "承認の待ち時間を過ぎました。この操作はせず、別の方法を考えるか、文章で確認してください。"
 CLOSED_MESSAGE = "承認の問い合わせは終了しました。この操作は実行しないでください。"
 
 _sessions: dict[str, Approvals] = {}
+_outside: dict[str, object] = {}   # token -> chat_outside.Guard
 _server_lock = threading.Lock()
 _server: ThreadingHTTPServer | None = None
-_remembered: set[str] = set()
+_remembered: dict[str, str] = {}
 _remembered_lock = threading.Lock()
 
 
 def forget_approvals() -> None:
     with _remembered_lock:
         _remembered.clear()
+
+
+def _listen() -> int:
+    """Start the local server once. Call with _server_lock held."""
+    global _server
+    if _server is None:
+        _server = ThreadingHTTPServer(("127.0.0.1", 0), _McpHandler)
+        threading.Thread(target=_server.serve_forever, daemon=True).start()
+    return _server.server_port
+
+
+def watch_outside(guard) -> tuple[str, dict[str, str]]:
+    """Let chat_outside_hook.py reach this guard. Returns (token for unwatch_outside, environment)."""
+    token = secrets.token_urlsafe(32)
+    with _server_lock:
+        port = _listen()
+        _outside[token] = guard
+    return token, {OUTSIDE_URL_ENV: f"http://127.0.0.1:{port}/outside", OUTSIDE_TOKEN_ENV: token}
+
+
+def unwatch_outside(token: str | None) -> None:
+    with _server_lock:
+        _outside.pop(token, None)
 
 
 def user_line(content) -> str:
@@ -196,6 +222,7 @@ class Pending:
     fingerprint: str | None = None
     command: str = ""
     cwd: str = ""
+    outside: list = field(default_factory=list)   # destinations "allow in this conversation" would cover
 
 
 class Approvals:
@@ -203,7 +230,9 @@ class Approvals:
 
     def __init__(self, emit, *, remember_scope: tuple[str, ...] | None = None):
         self.emit = emit
+        self.history = None
         self.remember_scope = remember_scope
+        self.outside = None   # chat_outside.Guard of a conversation that may read outside text
         self.on_request = None   # 問い合わせが来たとき（OS の通知を出す。16_chat.py が付ける）
         self.token = secrets.token_urlsafe(32)
         self.pending: dict[str, Pending] = {}
@@ -211,13 +240,10 @@ class Approvals:
         self.closed = False
 
     def _listen(self) -> int:
-        global _server
         with _server_lock:
-            if _server is None:
-                _server = ThreadingHTTPServer(("127.0.0.1", 0), _McpHandler)
-                threading.Thread(target=_server.serve_forever, daemon=True).start()
+            port = _listen()
             _sessions[self.token] = self
-            return _server.server_port
+            return port
 
     def agent_env(self) -> dict[str, str]:
         """DayShirube AI（tools/bridge_ai_agent.py）が同じ問い合わせ口を使うための環境変数（ask_via_env で呼ぶ）。"""
@@ -241,12 +267,23 @@ class Approvals:
         if self.remember_scope is not None and identity is not None:
             payload = json.dumps([self.remember_scope, identity], sort_keys=True, separators=(",", ":"))
             request.fingerprint = hashlib.sha256(payload.encode()).hexdigest()
+        read, request.outside = self.outside.card(name, inp) if self.outside else ([], [])
+        def track(state, prior=""):
+            if self.history:
+                effects = shell_words(name, inp).get("effects", [])
+                labels = [k for k, v in command_words.SENTENCES.items() if v in effects]
+                if request.outside and "send" not in labels:
+                    labels.append("send")
+                category = name if name in ("Bash", "PowerShell", "Edit", "Write", "Read", "WebFetch") else "tool"
+                self.history(rid, state, target=category, effects=labels, prior=prior)
+
         with self.lock:
             if self.closed:
                 return {"behavior": "deny", "message": CLOSED_MESSAGE}
             if request.fingerprint is not None:
                 with _remembered_lock:
                     if request.fingerprint in _remembered:
+                        track("reused", _remembered[request.fingerprint])
                         return {"behavior": "allow", "updatedInput": inp}
             self.pending[rid] = request
             event = {"k": "approve", "id": rid, "name": _mask(name), "text": _preview(name, inp)}
@@ -255,6 +292,12 @@ class Approvals:
                 event["has_command"] = True
             if request.fingerprint is not None:
                 event["can_remember"] = True
+            if read:
+                event["outside"] = read
+                if request.outside:
+                    event["can_remember"] = "conversation"
+                    event["text"] = _mask("、".join(request.outside))
+            track("pending")
             self.emit(event)
         if self.on_request:
             try:
@@ -270,18 +313,22 @@ class Approvals:
             return {**response, "updatedInput": inp}
         return response
 
-    def _finish(self, rid: str, allow: bool | None, *, expired: bool = False, remember: bool = False) -> None:
+    def _finish(self, rid: str, allow: bool | None, *, expired: bool = False, remember: bool = False, via: str = "") -> None:
         request = self.pending.pop(rid)
         if allow:
             request.response = {"behavior": "allow"}
         else:
             message = TIMEOUT_MESSAGE if expired else DENY_MESSAGE if allow is False else CLOSED_MESSAGE
             request.response = {"behavior": "deny", "message": message}
+        if self.history:
+            state = "expired" if expired else "allowed" if allow else "denied" if allow is False else "closed"
+            scope = ("thread" if request.outside else "session") if remember else "once"
+            self.history(rid, state, via=via, scope=scope if allow else "")
         self.emit({"k": "approved", "id": rid, "allow": allow, **({"expired": True} if expired else {}),
                    **({"remembered": True} if remember else {})})
         request.ready.set()
 
-    def answer(self, rid: str, allow: bool, *, remember: bool = False) -> None:
+    def answer(self, rid: str, allow: bool, *, remember: bool = False, via: str = "") -> None:
         with self.lock:
             request = self.pending.get(rid)
             if request is None:
@@ -290,11 +337,14 @@ class Approvals:
                 self._finish(rid, False, expired=True)
                 raise ValueError("承認の待ち時間を過ぎました")
             if remember:
-                if not allow or request.fingerprint is None:
+                if not allow or not (request.outside or request.fingerprint):
                     raise ValueError("この許可は記憶できません")
-                with _remembered_lock:
-                    _remembered.add(request.fingerprint)
-            self._finish(rid, allow, remember=remember)
+                if request.outside:
+                    self.outside.allow(request.outside)
+                else:
+                    with _remembered_lock:
+                        _remembered[request.fingerprint] = rid
+            self._finish(rid, allow, remember=remember, via=via)
 
     def command_details(self, rid: str) -> dict:
         with self.lock:
@@ -330,8 +380,9 @@ class _McpHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         auth = self.headers.get("Authorization", "")
         with _server_lock:
-            approvals = _sessions.get(auth.removeprefix("Bearer ")) if auth.startswith("Bearer ") else None
-        if self.path != "/mcp" or self.headers.get("Origin") or approvals is None:
+            known = {"/mcp": _sessions, "/outside": _outside}.get(self.path, {})
+            approvals = known.get(auth.removeprefix("Bearer ")) if auth.startswith("Bearer ") else None
+        if self.headers.get("Origin") or approvals is None:
             self.send_error(403)
             return
         try:
@@ -343,6 +394,12 @@ class _McpHandler(BaseHTTPRequestHandler):
             msg = json.loads(self.rfile.read(size))
         except (OSError, ValueError):
             self.send_error(400)
+            return
+        if self.path == "/outside":
+            if not isinstance(msg, dict):
+                self.send_error(400)
+                return
+            self._reply(approvals.hook(msg))
             return
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
             self.send_error(400)
@@ -357,6 +414,9 @@ class _McpHandler(BaseHTTPRequestHandler):
             response["result"] = self._call(approvals, msg)
         except ValueError as err:
             response["error"] = {"code": -32602, "message": str(err)}
+        self._reply(response)
+
+    def _reply(self, response: dict) -> None:
         body = json.dumps(response, ensure_ascii=False).encode("utf-8")
         try:
             self.send_response(200)

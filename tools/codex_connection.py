@@ -133,6 +133,17 @@ def model_settings(executable: str, cwd: Path) -> tuple[str | None, list[list[st
         return None, []
 
 
+def subscription_allowance(executable: str, cwd: Path) -> tuple[str, dict]:
+    async def read():
+        async with app_server(executable, cwd) as exchange:
+            account = (await exchange("account/read", {"refreshToken": False})).get("account") or {}
+            if account.get("type") != "chatgpt" or not account.get("email"):
+                return "", {}
+            return account["email"], await exchange("account/rateLimits/read", {})
+
+    return asyncio.run(asyncio.wait_for(read(), timeout=15))
+
+
 async def _check_chat_start(executable: str, cwd: Path, workspace: Path) -> None:
     import codex_chat
 

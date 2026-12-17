@@ -108,6 +108,48 @@ if '--skill-history' in sys.argv:
                 raise RuntimeError("Test proposal was not automatically applied")
         else:
             skill_grow.decide(workspace, [], key, "workspace", proposal["id"], adopt=True)
+if '--skill-effects' in sys.argv:
+    import skill_effects as effects
+    import ai_history
+    import datetime as dt
+    import time
+    from unittest.mock import patch
+    now = time.time()
+    with patch("time.time", return_value=now - 29*86400):
+        effects.configure(workspace, True)
+    folder = workspace / ".claude" / "skills"
+    folder.mkdir(exist_ok=True, parents=True)
+    for key in ("meeting-notes", "weekly-review"):
+        doc = workspace / "skills" / key / "SKILL.md"
+        (folder / key).symlink_to(doc.parent, target_is_directory=True)
+        file = skill_grow._auto_file(workspace) if key == "meeting-notes" else workspace / ".bridge" / "skill_adopted.json"
+        rows = json.loads(file.read_text())
+        sparse = key == "weekly-review"
+        rows[0]["at"] = dt.datetime.fromtimestamp(now - (14.5 if sparse else 8)*86400).astimezone().isoformat()
+        file.write_text(json.dumps(rows))
+        with ai_history._db(workspace) as db:
+            event_id = rows[0]["id"] + ":end"
+            event = json.loads(db.execute("SELECT body FROM events WHERE id=?", (event_id,)).fetchone()[0])
+            stamp = dt.datetime.fromisoformat(rows[0]["at"]).timestamp()
+            event["at"] = stamp
+            db.execute("UPDATE events SET at=?, body=? WHERE id=?", (stamp, json.dumps(event), event_id))
+        for i in range(30):
+            if sparse and i%15 >= 13:
+                continue
+            doc.write_text(rows[0]["old" if i<15 else "new"])
+            age = (28.25-i*0.92) if sparse else (14.85-i*0.46)
+            # Replay already recorded adoptions, not external edits.
+            with patch("time.time",return_value=now - age*86400), patch("skill_observations.record"):
+                r = effects.Request(workspace, workspace, "claude", "test")
+                r.selection.update(state="selected",names=[key])
+                r.picked()
+                r.bind({},ai_history.Turn(workspace,{}, {},r.id,"claude","test",None,None))
+                item = r.finish()[0]
+                if i%15 < 12:
+                    before, after = (4, 2) if sparse else (6, 3)
+                    rework = i%15 < (before if i<15 else after)
+                    effects.rate(workspace, r.id, item["key"], "rework" if rework else "helpful",
+                                 ("missing" if i%3 else "format") if rework else "")
 if '--chat-agents' in sys.argv:
     import agents
     agents.Codex.bin = lambda self: '/usr/bin/false'

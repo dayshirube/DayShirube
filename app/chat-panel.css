@@ -3,13 +3,12 @@
 @media (max-width: 860px) { [data-chat-panel] { display: none; } }
 
 /* タブ: 右の列のいちばん上に固定。その下の帯（資料の名前・閉じる）もタブの下に固定する */
-.chp-tabs { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: 4px; height: 46px; margin: 0 -18px; padding: 8px 12px 0;
-  overflow-x: auto; scrollbar-width: none; background: var(--surface); border-bottom: 1px solid var(--line); }
-.chp-tabs::-webkit-scrollbar { display: none; }
+.chp-tabs { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: 2px; height: 46px; margin: 0 -18px; padding: 4px 12px;
+  overflow-x: auto; scrollbar-width: thin; background: var(--surface-2); border-radius: 14px; }
 .drawer.chp .chp-tabs ~ .mdoc-bar { top: 46px; }
-.chp-tab { display: flex; align-items: center; flex: 0 1 auto; min-width: 72px; max-width: 200px; height: 32px; border-radius: 9px 9px 0 0; color: var(--ink-3); }
+.chp-tab { display: flex; align-items: center; flex: 0 1 auto; min-width: 72px; max-width: 200px; height: 32px; border-radius: 10px; color: var(--ink-2); }
 .chp-tab:hover { background: var(--surface-2); color: var(--ink); }
-.chp-tab.on { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+.chp-tab.on { background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); font-weight: 600; }
 .chp-tab > button[data-chp-tab] { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; }
 .chp-tab > button[data-chp-tab] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chp-tab img.chp-ico { flex: none; width: 14px; height: 14px; border-radius: 3px; }

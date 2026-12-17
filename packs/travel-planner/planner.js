@@ -4,6 +4,7 @@
   const page="travel-planner", M=TravelModel, F=TravelForms;
   const sections={plan:["list","旅程"],prep:["bag","準備"],map:["map","地図"],budget:["wallet","費用・為替"],guide:["compass","現地ガイド"],book:["book","しおり"],album:["camera","アルバム"]};
   let list=[], focus=null, trip=null, revision=0, tab="plan", tabItems=[], day=1,  loaded=false, busy=false, error="", sequence=0;
+  const tabMemory = new Map();
   const storageKey="travel-planner-location";
   const repaint=()=>{if(route()===page) render(false);};
   const icon=M.icon;
@@ -313,7 +314,17 @@
     if(!quiet&&SERVED)load(!loaded).then(resumeEdit);
     TravelLibrary.bind(el,knownCovers);
     const tabsEl=el.querySelector("[data-tr-tabs]");
-    if(tabsEl)DSUI.tabs(tabsEl,{value:tab,items:tabItems,onChange:v=>{tab=v;remember();repaint();}});
+    if(tabsEl) DSUI.tabs(tabsEl, {value:tab,items:tabItems,memory:tabMemory,
+      groups:[
+        {label:"旅の計画",values:["plan","prep","budget"]},
+        {label:"現地・記録",values:["map","guide","book","album"]}
+      ],
+      onChange(v){
+        const parent = document.activeElement.hasAttribute("data-group");
+        tab=v;remember();repaint();
+        el.querySelector(parent ? "[data-tr-tabs] [aria-pressed=true]" : "[data-tr-tabs] [aria-selected=true]")?.focus({preventScroll:true});
+      }
+    });
     if(trip?.id && tab==="album") TravelAlbum.bind(el,trip,{editable:!!EDIT});
     TravelMaps.bind(el,trip,day);
     if(trip?.id&&tab==="plan")TravelAlbum.bindStrips(el,trip,{editable:!!EDIT});

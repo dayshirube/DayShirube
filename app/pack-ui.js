@@ -183,22 +183,69 @@
     return { get value() { return value; }, set(v) { value = v; draw(); } };
   }
 
-  // タブ（画面の中の大きな区切り。数が多くても横に流れる）。o = { items: [{ value, label, count, icon }], value, onChange }。icon は ICON の名前か <svg>
+  // A group maps a label to a list of existing item values. The public value
+  // always identifies a page, even when the user changes the parent group.
   function tabs(el, o) {
     let value = o.value ?? o.items[0]?.value;
-    const draw = () => { el.className = "ds-tabs"; el.setAttribute("role", "tablist");
-      el.innerHTML = o.items.map((x) => `<button type="button" role="tab" data-v="${esc(x.value)}" aria-selected="${x.value === value}" tabindex="${x.value === value ? 0 : -1}">${svg(x.icon)}${esc(x.label)}${x.count != null ? `<small>${esc(x.count)}</small>` : ""}</button>`).join(""); };
+    const last = o.memory || new Map();
+    const active = '[aria-selected="true"]', parent = '[data-group][aria-pressed="true"]';
+    const currentRow = () => el.querySelector(parent) && document.activeElement?.hasAttribute("data-group") ? parent : active;
+    const button = x => `<button type="button" role="tab" data-v="${esc(x.value)}" aria-selected="${x.value === value}" tabindex="${x.value === value ? 0 : -1}">${svg(x.icon)}${esc(x.label)}${x.count != null ? `<small>${esc(x.count)}</small>` : ""}</button>`;
+    let groups;
+    function draw() {
+      const restore = el.contains(document.activeElement) && currentRow();
+      const items = o.items;
+      groups = (o.groups || []).map(({ label, values }) => ({
+        label, items: values.map(v => items.find(x => x.value === v)).filter(Boolean)
+      })).filter(g => g.items.length);
+      // Never hide a page introduced by a newer pack or a dynamic data source.
+      if (items.length <= 5 || groups.length < 2 || items.some(x => !groups.some(g => g.items.includes(x)))) groups = [];
+      if (groups.length && !items.some(x => x.value === value)) value = items[0].value;
+      const group = groups.find(g => g.items.some(x => x.value === value));
+      if (group) {
+        last.set(group.label, value);
+        el.removeAttribute("role");
+        el.className = "ds-tab-groups";
+        el.innerHTML = `<div class="ds-seg" role="group" aria-label="${esc(o.groupLabel || t("分類"))}">${groups.map((g,i) => {
+          const n = g.items.reduce((sum,x) => sum + (Number(x.count) || 0), 0);
+          return `<button type="button" data-group="${i}" aria-pressed="${g === group}" tabindex="${g === group ? 0 : -1}">${esc(g.label)}${n && g !== group ? `<small>${n}</small>` : ""}</button>`;
+        }).join("")}</div><div class="ds-tabs" role="tablist" aria-label="${esc(group.label)}">${group.items.map(button).join("")}</div>`;
+      } else {
+        el.className = "ds-tabs";
+        el.setAttribute("role", "tablist");
+        el.innerHTML = items.map(button).join("");
+      }
+      if (restore) (el.querySelector(restore) || el.querySelector(active))?.focus({ preventScroll: true });
+    }
     function select(b) {
       if (!b) return;
-      const v = o.items.find((x) => String(x.value) === b.dataset.v)?.value;
-      if (v === value) return;
-      value = v; draw();
-      el.querySelector(`[data-v="${CSS.escape(b.dataset.v)}"]`)?.focus();
-      o.onChange?.(v);
+      const group = groups[b.dataset.group];
+      const item = group ? group.items.find(x => x.value === last.get(group.label)) || group.items[0]
+        : o.items.find(x => String(x.value) === b.dataset.v);
+      if (!item || item.value === value) return;
+      value = item.value;
+      draw();
+      el.querySelector(group ? parent : active)?.focus();
+      o.onChange?.(value);
     }
-    draw(); arrows(el, "[role=tab]", select);
-    el.onclick = (e) => select(e.target.closest("[role=tab]"));
-    return { get value() { return value; }, set(v, items) { if (items) o.items = items; value = v ?? value; draw(); } };
+    draw();
+    el.onclick = e => select(e.target.closest("button"));
+    el.onkeydown = e => {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const b = e.target.closest("button");
+      if (!b) return;
+      const row = b.parentElement, isParent = b.hasAttribute("data-group");
+      const next = { ArrowLeft: b.previousElementSibling || row.lastElementChild,
+        ArrowRight: b.nextElementSibling || row.firstElementChild,
+        Home: row.firstElementChild, End: row.lastElementChild }[e.key];
+      if (next) { e.preventDefault(); select(next); }
+      else if (groups.length && (isParent ? e.key === "ArrowDown" : e.key === "Escape")) {
+        e.preventDefault();
+        e.stopPropagation();
+        el.querySelector(isParent ? active : parent).focus();
+      }
+    };
+    return { get value() { return value; }, set(v, items) { if (items) o.items = items; value = v; draw(); } };
   }
 
   // 札（絞り込み・状態を選ぶ）。o = { items: [{ value, label, count }], value（1つ）か values（multi のとき）, multi, onChange }

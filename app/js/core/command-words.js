@@ -6,10 +6,16 @@ const isShellTool = (name) => name === "Bash" || name === "PowerShell";
 // Claude Code asks with this name when a sandboxed command wants to reach a new host.
 const approvalToolName = (name) => (name === "SandboxNetworkAccess" ? tr("インターネット接続") : name || "");
 const toolLabel = (name) => (isShellTool(name) ? tr("ターミナル") : approvalToolName(name));
-const approvalHasWords = (card) => isShellTool(card.name) || !!card.summary;
+const approvalHasWords = (card) => isShellTool(card.name) || !!card.summary || !!card.outside?.length;
 
+const outsideName = (s) => (s === "Web" ? tr("Web 検索など") : s);
+function outsideNames(sources) {
+  const shown = sources.slice(0, 2).map(outsideName).join(tr("、"));
+  return sources.length > 2 ? tr("{0} ほか{1}件", { 0: shown, 1: sources.length - 2 }) : shown;
+}
 function approvalLines(card) {
   const lines = [card.summary, ...(card.effects || [])].filter(Boolean).map((s) => tr(s));
+  if (card.outside?.length) lines.unshift(tr("外の文章の参照先：{0}", { 0: outsideNames(card.outside) }));
   return {
     lines: lines.length ? lines : [tr("この操作の内容は、コマンドからは自動で判定できません。")],
     note: card.note ? tr("AI の説明：{0}", { 0: card.note }) : "",

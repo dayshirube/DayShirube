@@ -44,6 +44,31 @@ def record(folder: Path, items) -> None:
         _insert(db, items)
 
 
+def record_allowance(folder: Path, provider: str, label: str, identity: str, readings: dict) -> None:
+    """Keep the last valid reading and publish increases in the same transaction."""
+    if not readings:
+        return
+    with closing(_connect(folder)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS ai_allowance (
+            provider TEXT NOT NULL, bucket TEXT NOT NULL, account TEXT NOT NULL,
+            observed REAL NOT NULL, remaining REAL NOT NULL, PRIMARY KEY (provider, bucket)
+        )""")
+        db.execute("BEGIN IMMEDIATE")
+        increases = []
+        for bucket, (observed, remaining) in readings.items():
+            previous = db.execute("SELECT account, observed, remaining FROM ai_allowance WHERE provider = ? AND bucket = ?",
+                                  (provider, bucket)).fetchone()
+            if previous and observed <= previous["observed"]:
+                continue
+            if previous and identity == previous["account"] and remaining > previous["remaining"]:
+                increases.append(observed)
+            db.execute("INSERT OR REPLACE INTO ai_allowance VALUES (?, ?, ?, ?, ?)",
+                       (provider, bucket, identity, observed, remaining))
+        if increases:
+            kind = "ai-allowance"
+            _insert(db, [(event_id(kind, provider, str(max(increases))), kind, label, provider)])
+
+
 def status(folder: Path, items=(), read_ids=(), read_through=None, *, approvals=()) -> dict:
     approvals = tuple(approvals)
     approval_ids = tuple(item[0] for item in approvals)

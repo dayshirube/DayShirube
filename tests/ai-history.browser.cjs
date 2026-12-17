@@ -1,4 +1,4 @@
-// Run against a fresh code-viewer-server.py --ai-history fixture only.
+// Run against a fresh code-viewer-server.py --ai-history --chat-agents fixture.
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 (async () => {
@@ -21,15 +21,35 @@ const launch = require("./browser-launch.cjs");
     assert.equal(blocked.status(),403);
     await page.goto(base+"/#/claude");
     await page.locator('a[href="#/ai-history"]').first().click();
+    const help=page.getByRole("button",{name:"履歴について"});
+    await help.waitFor();
+    assert.equal(await page.locator(".agent-head h1").count(), 0);
+    assert(await page.locator(".agent-head").evaluate(h => h.getBoundingClientRect().left === h.querySelector(".sub-seg").getBoundingClientRect().left));
+    assert(await page.locator("#ah-history-help").isHidden());
+    await help.click();
+    await page.locator("#ah-history-help").waitFor();
+    await help.click();
+    await page.setViewportSize({width:640,height:960});
+    assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+    await page.locator(".ah-filters .ds-pick-btn").last().click();
+    const menu = page.locator(".ah-filters .open .ds-pick-menu");
+    await menu.waitFor();
+    assert(await menu.evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({width:1280,height:960});
     await page.locator("[data-ah-select]").filter({hasText:row.text}).click();
     await page.locator("[data-ah-source]").click();
     await page.getByText("案内は下書きまでにして",{exact:true}).waitFor();
     const detail = page.locator(".ah-detail");
     assert.match(await detail.innerText(), /拒否 · 連携スマホ · 未実行/);
     assert.doesNotMatch(await detail.innerText(), /結果不明/);
-    if (process.argv[5]) await page.locator(".ah").screenshot({path:process.argv[5]});
-    await page.locator(".ah-filters .chat-pick-btn").nth(2).click();
-    await page.locator('[data-ah-filter="agent"][data-value="codex"]').click();
+    assert.equal(await page.locator('.agent-head [aria-selected="true"]').innerText(),"記憶と操作履歴");
+    if (process.argv[5]) {
+      await page.waitForTimeout(550);
+      await page.screenshot({path:process.argv[5]});
+    }
+    await page.locator(".ah-filters .ds-pick-btn").nth(2).click();
+    await page.locator('[data-ah-filter="agent"] [data-v="codex"]').click();
     assert.equal(await page.locator("[data-ah-select]").count(),1);
     await page.locator(".ah-detail a").click();
     await page.locator(".chat-msg.user").filter({hasText:"案内は下書きまでにして"}).first().waitFor();

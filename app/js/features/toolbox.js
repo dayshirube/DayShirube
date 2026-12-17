@@ -124,8 +124,13 @@ function toolboxHarness(cols) {
 
 const TOOLBOX = { agents: [], data: new Map(), errors: new Map(), loading: false, started: false, scope: "", harness: null };
 
+function showingSkillEffects() {
+  return SERVED && route() === "toolbox" && new URLSearchParams(location.hash.split("?")[1]).has("effects");
+}
+
 function paintToolbox() {
-  if (!["toolbox", "toolbox-rules"].includes(route())) return;
+  // A delayed list response must not discard the open menu or filters in Outcomes.
+  if (!["toolbox", "toolbox-rules"].includes(route()) || showingSkillEffects()) return;
   render(false);
   const chart = drawer.querySelector(".skill-insights[data-skill-path]");
   if (chart) chart.innerHTML = toolboxSkillUsage(chart.dataset.skillPath);
@@ -247,11 +252,19 @@ function toolboxRules(agents) {
     ${issues ? `<div class="tb-issues">${issues}</div>` : ""}<h3 class="tb-sub">${tr("AI ごとの設定")}</h3>${toolboxRuleTable(cols)}${ideas}`;
 }
 
+function skillSections() {
+  return `<div data-skill-tabs aria-label="${tr("スキル")}"></div>`;
+}
+
 function viewToolbox() {
+  if (showingSkillEffects()) {
+    return `${agentPageHead("toolbox")}${skillSections()}
+      <section class="ah" data-effects><p role="status">${tr("読み込み中…")}</p></section>`;
+  }
   if (SERVED && !TOOLBOX.started) loadToolbox();
   const rules = route() === "toolbox-rules";
-  const head = `<div class="page-head reveal"><div><h1>${tr("AI エージェント")}</h1><div class="sub">${rules ? tr("場所ごとに、各AIが参照するルールと権限を確認できます。") : tr("スキルを探して、どのAIで使えるか確認できます。")}</div></div>
-    <div class="memo-actions">${subSeg(route())}${SERVED && !rules ? `<button class="btn" data-skill-install>${I.plus}${tr("スキルを入れる")}</button><button class="btn" data-skill-grow>${tr("スキルを育てる")}</button>` : ""}${SERVED ? `<button class="btn" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""} title="${tr("読み直す")}">${I.refresh}${TOOLBOX.loading ? tr("集計中…") : tr("更新")}</button>` : ""}</div></div>`;
+  const head = agentPageHead(route(), `${SERVED && !rules ? `<button class="btn" data-skill-install>${I.plus}${tr("スキルを入れる")}</button><button class="btn" data-skill-grow>${tr("スキルを育てる")}</button>` : ""}${SERVED ? `<button class="btn" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""} title="${tr("読み直す")}">${I.refresh}${TOOLBOX.loading ? tr("集計中…") : tr("更新")}</button>` : ""}`)
+    + (SERVED && !rules ? skillSections() : "");
   if (!SERVED) return head + '<div class="readonly-note">DayShirube のサーバーを起動すると確認できます。</div>';
   const errors = [...TOOLBOX.errors.values()].map(err => `<div class="readonly-note" role="status">${I.alert}${esc(err)} <button class="btn sm" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""}>${tr("再試行")}</button></div>`).join("");
   const agents = TOOLBOX.agents.filter(a => TOOLBOX.data.has(a.id));

@@ -2,7 +2,7 @@
  * ファイルの一覧（エクスプローラー）と同じ動き: ↑↓ で見えている行を移る、→ でフォルダを開く・中へ、
  * ← でフォルダを閉じる・親へ、Enter で開く、Home / End で先頭・最後へ。入口のボタンは ← → で横に移る。
  * カード一覧の見出しは、見た目の並びどおりに ↑↓ で同じ列の上下、← → で隣の列へ移り、Enter で中身へ入る。
- * カードの中では Esc でそのカードの見出しへ戻る。今いる段で使えるキーを、上の切り替えの横に出す。
+ * カードの中では Esc でそのカードの見出しへ戻る。今いる段で使えるキーは［?］で確認できる。
  * v で「サイドバー ⇔ カード一覧」を切り替える。 */
 "use strict";
 
@@ -191,16 +191,17 @@ document.addEventListener("keydown", (e) => {
   docsFocus(heading);
 });
 
-// 今いる段で使えるキーを出す（カードを選んでいる／カードの中／入口のボタン）
-function docsKeyHint() {
-  const hint = document.querySelector("#view .docs-key-hint");
-  if (!hint) return;
-  const a = document.activeElement, inCards = a?.closest?.(".docs-library-cards");
-  let text = "";
-  if (inCards && a.matches("[data-docs-card-heading]")) text = tr("カードを選択中: ↑↓←→ でカードを移る ・ Enter で中へ");
-  else if (inCards && a.matches(".docs-entry")) text = tr("入口のボタン: ← → で移る ・ Enter で開く ・ ↓ で一覧へ ・ Esc でカードへ戻る");
-  else if (inCards && a.matches(DOCS_KEY_ROW)) text = tr("カードの中: ↑↓ で行 ・ → で開く ・ ← で閉じる・親へ ・ Enter で資料を開く ・ Esc でカードへ戻る");
-  hint.textContent = text;
+function docsKeyText() {
+  const a = document.activeElement;
+  const inCards = a?.closest(".docs-library-cards");
+  let text;
+  if (a?.matches("[data-docs-card-heading]")) text = tr("カードを選択中　{0}{1}{2}{3} で移動 ・ {4} で中へ", hintKeys("↑", "↓", "←", "→", "Enter"));
+  else if (a?.matches("[data-docs-library]")) text = tr("{0}{1} で資料庫を切り替え ・ {2} で中へ", hintKeys("↑", "↓", "→"));
+  else if (a?.matches(".docs-entry")) text = tr("{0}{1} で移動 ・ {2} で開く ・ {3} で一覧へ", hintKeys("←", "→", "Enter", "↓"));
+  else if (a?.matches(".doc-dir > summary")) text = tr("{0}{1} で移動 ・ {2} で展開 ・ {3} で閉じるか親へ", hintKeys("↑", "↓", "→", "←"));
+  else if (a?.matches(DOCS_KEY_ROW)) text = tr("{0}{1} で移動 ・ {2} で開く", hintKeys("↑", "↓", "Enter"));
+  else if (state.q.trim()) text = tr("{0} で検索結果へ ・ {1} で開く", hintKeys("↓", "Enter"));
+  else text = DOCS.layout === "cards" ? tr("{0} でカードを選択 ・ {1} でサイドバーへ", hintKeys("↓", "v")) : tr("{0} で一覧へ ・ {1} でカード一覧へ", hintKeys("↓", "v"));
+  if (inCards && !a.matches("[data-docs-card-heading]")) text += tr(" ・ {0} でカードへ戻る", hintKeys("Esc"));
+  return text;
 }
-document.addEventListener("focusin", docsKeyHint);
-document.addEventListener("focusout", () => setTimeout(docsKeyHint, 0));

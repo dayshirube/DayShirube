@@ -57,6 +57,37 @@ const page_ = (before = '') => `<!doctype html><html><head><style>${css}</style>
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#a [role=tab]')].map((b) => [b.querySelector('svg') ? b.querySelector('svg').getBoundingClientRect().width : 0, b.textContent])),
       [[15, 'すべて4'], [15, '完了']], 'タブにアイコン（15px）を付けられる');
 
+    // Group switching must survive synchronous .set() calls made during a pack redraw.
+    await page.evaluate(() => {
+      window.pages = Array.from({length: 7}, (_, value) => ({value, label: 'Page ' + value, count: value === 1 ? 4 : null}));
+      window.grouped = DSUI.tabs(document.getElementById('a'), {
+        items: pages, groups: [{label: 'Entry', values: [0, 1, 2]}, {label: 'Reports', values: [3, 4, 5, 6]}],
+        onChange: v => { log.push(v); grouped.set(v, pages); }
+      });
+    });
+    await page.focus('#a [data-group="0"]');
+    for (const [key, value, selector] of [
+      ['ArrowDown', 0, '[data-v="0"]'], ['ArrowRight', 1, '[data-v="1"]'],
+      ['Escape', 1, '[data-group="0"]'], ['ArrowRight', 3, '[data-group="1"]'],
+      ['Tab', 3, '[data-v="3"]'], ['End', 6, '[data-v="6"]'],
+      ['Shift+Tab', 6, '[data-group="1"]'], ['Home', 1, '[data-group="0"]']
+    ]) {
+      await page.keyboard.press(key);
+      assert.equal(await page.evaluate(() => grouped.value), value);
+      assert.equal(await page.evaluate(s => document.activeElement.matches(s), selector), true, key);
+    }
+    assert.deepEqual(await page.evaluate(() => log.splice(0)), [1, 3, 6, 1]);
+    await page.evaluate(() => grouped.set(6));
+    assert.equal(await page.textContent('#a [data-group="0"] small'), '4');
+    assert.equal(await page.textContent('#a [aria-selected=true]'), 'Page 6');
+    await page.setViewportSize({width: 320, height: 700});
+    assert.ok(await page.evaluate(() => document.getElementById('a').scrollWidth <= innerWidth));
+    await page.setViewportSize({width: 900, height: 700});
+    await page.evaluate(() => grouped.set(7, [...pages, {value: 7, label: 'New'}]));
+    assert.equal(await page.locator('#a [role=tab]').count(), 8, 'Do not hide unknown pages');
+    await page.evaluate(() => grouped.set(0, pages.slice(0,5)));
+    assert.equal(await page.locator('#a [data-group]').count(), 0);
+
     // 札: 1つ選ぶ（もう一度押すと外れる）と複数
     await page.evaluate(() => {
       window.one = DSUI.chips(document.getElementById('b'), { items: [{ value: 'a', label: 'A', count: 2 }, { value: 'b', label: 'B' }], onChange: (v) => log.push(['one', v]) });
@@ -244,11 +275,13 @@ const page_ = (before = '') => `<!doctype html><html><head><style>${css}</style>
 
     // 部品の見た目が当たっている（下地の :where と本体の色の変数）
     const look = await page.evaluate(() => {
-      const on = getComputedStyle(document.querySelector('#c .ds-chip.on')), tab = getComputedStyle(document.querySelector('#a [aria-selected="true"]'), '::after');
-      return { chipShadow: on.boxShadow, tabBar: tab.backgroundColor, border: getComputedStyle(document.querySelector('#a button')).borderTopWidth };
+      const on = getComputedStyle(document.querySelector('#c .ds-chip.on')), tab = getComputedStyle(document.querySelector('#a [aria-selected="true"]'));
+      return { chipShadow: on.boxShadow, tabRadius: tab.borderRadius, tabShadow: tab.boxShadow, tabFill: tab.backgroundColor, border: getComputedStyle(document.querySelector('#a button')).borderTopWidth };
     });
     assert.match(look.chipShadow, /inset/, '選んだ札は縁取り');
-    assert.equal(look.tabBar, 'rgb(42, 120, 214)', '選んだタブの下線は強調の色');
+    assert.equal(look.tabRadius, '10px');
+    assert.notEqual(look.tabShadow, 'none');
+    assert.notEqual(look.tabFill, 'rgba(0, 0, 0, 0)');
     assert.equal(look.border, '0px', 'ボタンの既定の枠を消す');
 
     // 本体の機能（枠の中）: コピーは自前で一言、AI に頼む・タスク・資料は窓口（DayShirube.call）へ

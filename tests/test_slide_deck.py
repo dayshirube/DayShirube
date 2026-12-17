@@ -33,6 +33,23 @@ class SlideDeckTest(unittest.TestCase):
         self.hooks = load_server(self.ws)
         self.image = lambda path: self.hooks["jpeg"]["/api/pack-image/slide-deck"]({"path": [path]})
 
+    def test_clipboard_images_use_deduplicated_paths_and_reject_bad_data(self):
+        import base64
+        import hashlib
+
+        save = self.hooks["post"]["/api/slide-deck/clipboard"]
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        raw = base64.b64decode(png)
+        result = save({"png": png, "path": "ignored.png"})
+        name = "media/clipboard/" + hashlib.sha256(raw).hexdigest() + ".png"
+        self.assertEqual(result, {"image": name})
+        self.assertEqual(self.image(name), raw)
+        self.assertEqual(save({"png": png}), result)
+        self.assertEqual(len(list((self.ws / "data/slide-deck/media/clipboard").iterdir())), 1)
+        for bad in (None, "!", base64.b64encode(raw[:-1]).decode(), base64.b64encode(raw + b"extra").decode()):
+            with self.assertRaises(ValueError):
+                save({"png": bad})
+
     def test_serves_thumbnails_and_photos_from_the_workspace(self):
         self.assertEqual(self.image("thumbs/d1/r1/slide-1.png"), PNG)
         self.assertEqual(self.image("media/d1/desk.jpg"), b"\xff\xd8photo")

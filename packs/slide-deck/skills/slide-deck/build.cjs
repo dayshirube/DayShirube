@@ -11,6 +11,39 @@ const path = require("path");
 const PptxGenJS = require("pptxgenjs");
 const JSZip = require("jszip");
 
+// The writer has no group API. Wrap the generated shapes at the frontmost
+// member's layer, using identical parent/child transforms to preserve coordinates.
+function nativeGroups(xml) {
+  if (!xml.includes('name="DSGroup_')) return xml;
+  let next = 1;
+  for (const match of xml.matchAll(/<p:cNvPr id="(\d+)"/g)) next = Math.max(next, Number(match[1]) + 1);
+  const groups = new Map(), replacements = new Map();
+  const elements = /<p:sp>.*?<\/p:sp>|<p:pic>.*?<\/p:pic>/gs;
+  for (const { index, 0: shape } of xml.matchAll(elements)) {
+    const id = shape.match(/<p:cNvPr [^>]*name="DSGroup_([a-z0-9]+)"/)?.[1];
+    if (!id) continue;
+    const pos = shape.match(/<a:off x="(-?\d+)" y="(-?\d+)"\/>\s*<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+    if (!pos) throw new Error("Missing transform on a grouped shape");
+    const [x, y, w, h] = pos.slice(1).map(Number);
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push({ index, shape, x, y, w, h });
+  }
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const x = Math.min(...members.map(m => m.x)), y = Math.min(...members.map(m => m.y));
+    const w = Math.max(1, ...members.map(m => m.x + m.w - x));
+    const h = Math.max(1, ...members.map(m => m.y + m.h - y));
+    for (const m of members) replacements.set(m.index, "");
+    const children = members.map(m => m.shape.replace(/name="DSGroup_[a-z0-9]+"/, 'name="Object ' + next++ + '"')).join("");
+    const offset = ' x="' + x + '" y="' + y + '"/>', size = ' cx="' + w + '" cy="' + h + '"/>';
+    replacements.set(members.at(-1).index,
+      '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="' + next + '" name="Group ' + next++ + '"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+      '<p:grpSpPr><a:xfrm><a:off' + offset + '<a:ext' + size + '<a:chOff' + offset + '<a:chExt' + size +
+      '</a:xfrm></p:grpSpPr>' + children + '</p:grpSp>');
+  }
+  return xml.replace(elements, (shape, i) => replacements.get(i) ?? shape);
+}
+
 const [recordPath, outPath, fontArg] = process.argv.slice(2);
 if (!recordPath || !outPath) {
   console.error("usage: node build.cjs <record.json> <out.pptx> [font]");
@@ -48,7 +81,7 @@ const { draw, C } = require("../../layout.js")(deck, BRAND, FONT, pptx, FIT);
   // Bullet marks in the sub colour (pptxgenjs cannot set it; Quick Look draws them black otherwise).
   for (const name of Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
     const xml = await zip.file(name).async("string");
-    zip.file(name, xml.replace(/(<a:buSzPct [^>]*\/>)?<a:buChar /g, `<a:buClr><a:srgbClr val="${C.sub}"/></a:buClr>$1<a:buChar `));
+    zip.file(name, nativeGroups(xml).replace(/(<a:buSzPct [^>]*\/>)?<a:buChar /g, `<a:buClr><a:srgbClr val="${C.sub}"/></a:buClr>$1<a:buChar `));
   }
   // Editable charts: pptxgenjs writes the embedded table range with a stray quote (ref="A1:B7'").
   // Keynote then drops the whole chart, so fix it inside each embedded workbook.

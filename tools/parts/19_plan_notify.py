@@ -317,7 +317,12 @@ def plan_notify_tick(now: dt.datetime | None = None, send=None) -> list[dict]:
 def plan_notify_loop() -> None:
     """serve の裏で動かす。止まらないように、失敗は stderr に出して続ける"""
     import time
+    import threading
+    import ai_allowance_watch
     import notification_history as history
+    watch = ai_allowance_watch.Watch(ROOT, GEN, load_profile, lambda: _json_load(CLAUDE_LIMITS, {}) or {},
+                                     limits_refresh)
+    threading.Thread(target=watch.run, name="ai-allowance", daemon=True).start()
     while True:
         try:
             plan_notify_tick()

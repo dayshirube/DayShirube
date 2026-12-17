@@ -11,6 +11,7 @@ CORE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CORE / "tools"))
 import skill_grow as grow
 import skill_versions as versions
+import skill_effects as fx
 import ai_history
 import skill_import as imports
 
@@ -180,6 +181,51 @@ class SkillGrow(unittest.TestCase):
             versions.restore(self.ws, [], vid, version=version)
         self.assertEqual(other.read_text(), AFTER)
 
+    def measure(self):
+        request = fx.Request(self.ws, self.ws, "claude", "/sample")
+        request.bind({}, ai_history.Turn(self.ws, {}, {}, request.id, "claude", "/sample", None, None))
+        return request.id, request.finish()[0]["key"]
+
+    def test_document_versions_and_external_changes(self):
+        link = self.ws / ".claude" / "skills" / "sample"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(self.skill.parent)
+        self.assertTrue(versions.save_document(self.ws, [], self.skill, BEFORE, BEFORE))
+        self.assertFalse(versions.versions(self.ws))
+        with patch.object(versions,"_save", side_effect=OSError):
+            with self.assertRaises(OSError):
+                versions.save_document(self.ws, [], self.skill, BEFORE, AFTER)
+        self.assertEqual(self.skill.read_text(), BEFORE)
+        first = self.measure()
+        self.assertTrue(versions.save_document(self.ws, [], self.skill, BEFORE, AFTER))
+        with self.assertRaises(ValueError):
+            versions.save_document(self.ws, [], self.skill, BEFORE, BEFORE)
+        self.measure()
+        fx.rate(self.ws,*first,"rework","missing")
+        change, = versions.versions(self.ws)
+        self.assertTrue(change["direct"])
+        c, = fx.report(self.ws)["rows"][0]["comparisons"]
+        self.assertEqual(c["before"]["reasons"], {"missing":1})
+        self.assertEqual(c["after"]["total"],1)
+        token = versions.preview(self.ws, [], change["id"])["version"]
+        versions.restore(self.ws, [], change["id"], version=token)
+        self.assertEqual(self.skill.read_text(), BEFORE)
+        self.assertEqual(len(versions.versions(self.ws)),1)
+        self.skill.write_text(AFTER)
+        self.measure()
+        detected, _ = versions.versions(self.ws)
+        self.assertTrue(detected["detected"])
+        self.assertNotIn("old", detected)
+        c = next(c for c in fx.report(self.ws)["rows"][0]["comparisons"] if c["id"]==detected["id"])
+        self.assertEqual(c["state"], "detected")
+        self.assertNotIn("delta", c)
+        self.assertEqual(c["after"]["total"],1)
+        fx.configure(self.ws,False)
+        self.skill.write_text(BEFORE)
+        self.assertEqual(len(versions.versions(self.ws)),2)
+        fx.configure(self.ws,True)
+        self.assertEqual(len(versions.versions(self.ws)),2)
+
     def test_core_copy_relinks_without_editing_core(self):
         fake_core = self.root / "core"
         original = fake_core / "skills" / "sample" / "SKILL.md"
@@ -193,7 +239,22 @@ class SkillGrow(unittest.TestCase):
         self.skill.parent.rmdir()
         with patch.object(grow, "CORE", fake_core):
             self.note(scope="core")
+            before = self.measure()
             self.decide(self.make(scope="core"))
+            after = self.measure()
+            self.assertNotEqual(before[1], after[1])
+            fx.rate(self.ws, *before, "rework", "intent")
+            groups = fx.report(self.ws)["rows"]
+            self.assertEqual([r["total"]["total"] for r in groups], [1,1])
+            joined, = [c for row in groups for c in row["comparisons"]]
+            self.assertEqual(joined["before"]["reasons"], {"intent":1})
+            self.assertEqual(joined["after"]["total"], 1)
+            marker = self.skill.parent / ".override.json"
+            body = marker.read_text()
+            marker.write_text("{}")
+            broken = [c for r in fx.report(self.ws)["rows"] for c in r["comparisons"]]
+            self.assertEqual(broken[0]["state"], "unlinked")
+            marker.write_text(body)
         self.assertEqual(original.read_text(encoding="utf-8"), BEFORE)
         self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
         for agent in (".claude", ".agents"):

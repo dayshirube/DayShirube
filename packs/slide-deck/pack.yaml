@@ -2,14 +2,14 @@ id: slide-deck
 category: work
 name: スライド
 description: 伝えたいことを話すと、AI が構成案から .pptx まで仕上げます。
-version: "1.0.0"
+version: "1.10.0"
 icon: "M3 4h18M4 4v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V4M12 16v4M8 21l4-4 4 4M8 12l3-3 2 2 3-4"
 routes: [slide-deck]
 customize: {name: true, description: true}
-scripts: [diagrams.js, exhibits.js, objects.js, layout.js, canvas.js, workbench.js, slides.js]
+scripts: [diagrams.js, exhibits.js, objects.js, layout.js, clipboard.js, crop.js, rows.js, panel.js, canvas.js, workbench.js, reorder.js, slides.js]
 styles: [slides.css, canvas.css]
 permissions: [records]   # records: デッキ1つを1件の記録にする
 talk:   # 話すとこうなる（say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
-  - {say: "部長会向けに、問い合わせ自動化の提案スライドを10分で作って", then: "相手と目的を確かめて1枚1文の構成案を出し、OK のあと中身を書いて .pptx に書き出します。「スライド」に縮小画像が並びます", shot: docs/slides.png}
+  - {say: "部長会向けに、問い合わせ自動化の提案スライドを10分で作って", then: "相手と目的を確かめて1枚1文の構成案を出し、OK のあと中身を書いて .pptx に書き出します。画面の左に全ページの縮小画像が並びます", shot: docs/slides.png}
   - {say: "スライドのコメントを反映して", then: "画面に書いた「直してほしいこと」を1枚ずつ直して書き出し直し、どう直したかを表で返します", shot: docs/detail.png}
-  - {say: "提案スライドの原稿と想定問答を作って", then: "持ち時間に収まる長さで各枚の話す内容と、聞かれそうな質問を作り、「原稿」に出します", shot: docs/script.png}
+  - {say: "提案スライドの原稿と想定問答を作って", then: "持ち時間に収まる長さで各枚の話す内容と、聞かれそうな質問を作り、ページごとの「話す内容」と「想定問答」に出します", shot: docs/script.png}

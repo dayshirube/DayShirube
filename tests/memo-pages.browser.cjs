@@ -16,13 +16,21 @@ const launchChromium = require('./browser-launch.cjs');
   const sfx = Date.now().toString(36);
   const P = `設計${sfx}`, C = `詳細${sfx}`, C2 = `詳細設計${sfx}`;
   const parentId = await page.evaluate(async (P) => { const r = await api('/api/memo', { action: 'save', title: P, text: `# ${P}\n\n本文` }); MEMO.list = r.memos; return r.memo.id; }, P);
-  await page.evaluate((id) => memoOpen(id), parentId);
-  await page.waitForSelector('.memo-crumb [data-memo-child]');
+  await page.evaluate(() => memoListRefresh());
+  const more = page.locator(`[data-memo-drag="${parentId}"] .memo-page-more`);
+  await more.click();
+  await page.locator(".memo-page-menu:popover-open [data-memo-child]").waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await more.evaluate((el) => el === document.activeElement));
+  await page.locator('#search').fill(P);
+  const searchMore = page.locator(`.memo-node:not([draggable]) [popovertarget="memo-page-menu-${parentId}"]`);
+  await searchMore.click();
 
   // 子ページを作る → パンくずに親 → 保存すると一覧で親の下
-  await page.locator('[data-memo-child]').click();
+  await page.locator('.memo-page-menu:popover-open [data-memo-child]').click();
   await page.waitForFunction(() => MEMO.cur && !MEMO.cur.id && MEMO.cur.parent);
   assert.equal(await page.locator('.memo-crumb button[data-memo-open]').innerText(), P);
+  await page.locator('#search').fill('');
   await page.locator('#memoTitle').fill(C);
   await page.waitForFunction(() => MEMO.mt);
   await page.evaluate(() => MEMO.mt.load('子の本文'));

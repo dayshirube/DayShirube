@@ -61,6 +61,10 @@ const kbCombos = (mac, primary = mac ? "meta" : "control") => [
 ];
 const kbCap = (id, mac) => (mac && KB_MAC_CAPS[id]) || KB_ARROWS[id] ||
   ({ control: "Ctrl", meta: "Win", alt: "Alt", shift: "Shift", enter: "Enter", escape: "Esc", fn: "fn", home: "Home", end: "End", " ": "Space" }[id] || id.toUpperCase());
+// Preserve the selected control when opening shortcuts with the mouse.
+$("#keysBtn").addEventListener("mousedown", e => {
+  if (e.button === 0) e.preventDefault();
+});
 function showKeys() {
   if ($("#keysDlg")) return;
   const mac = /^mac/i.test(navigator.userAgentData?.platform || navigator.platform);
@@ -88,6 +92,14 @@ function showKeys() {
       <button type="submit" class="icon-btn" value="ok" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
     <div class="kb-cap" aria-live="polite" tabindex="-1" autofocus><span class="kb-cap-k"></span><span class="kb-cap-t">${tr("キーにマウスを乗せるか、")}<b>${tr("実際に押してみて")}</b>${tr("ください（ここでは画面は切り替わりません）")}</span></div></div>
     ${board}${legend}<h4 class="kb-sub">${tr("画面ごとの組み合わせ")} <span class="sub">${tr("（押すと、キーボードの上で光ります）")}</span></h4>${combos}</form>`;
+  const context = viewHints.forShortcuts($("#view"));
+  if (context) {
+    const hint = document.createElement("div");
+    hint.className = "kb-context";
+    hint.setAttribute("aria-label", tr("この画面の操作"));
+    hint.append(context);
+    $(".ask-head .memo-spacer", dlg).replaceWith(hint);
+  }
   document.body.appendChild(dlg);
   const capK = $(".kb-cap-k", dlg), capT = $(".kb-cap-t", dlg), def = capT.innerHTML;
   // 押したキーの複製を、キーの上にポンと浮かせて消す

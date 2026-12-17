@@ -32,8 +32,14 @@ async function run() {
       await page.mouse.move(2, 350);
     }
     const sections = page.locator(".sub-seg").getByRole("tab");
+    async function assertAgentTabs() {
+      const header = page.locator("#view .agent-head");
+      await header.locator(".sub-seg").waitFor();
+      assert.equal(await header.locator("h1").count(), 0);
+      assert(await header.evaluate(h => h.getBoundingClientRect().left === h.querySelector(".sub-seg").getBoundingClientRect().left));
+    }
     assert.deepEqual(await nav.locator("a[data-route]:not([hidden])").evaluateAll(items =>
-      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "memo", "pc", "claude", "packs"]);
+      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "people", "memo", "retro", "pc", "claude", "packs"]);
     const packsEntry = nav.locator('[data-group="packs"] + [data-route="packs"]');
     assert.equal(await nav.locator('[data-group="packs"]').textContent(), "拡張");
     await page.locator("#navPacksLink").waitFor({ state: "hidden" });
@@ -57,6 +63,7 @@ async function run() {
     await entry.click();
     await page.mouse.move(650, 300);
     await sections.first().waitFor();
+    await assertAgentTabs();
     assert.deepEqual(await sections.allTextContents(), ["利用状況", "スキル", "ルール・設定", "記憶と操作履歴"]);
     await page.getByRole("button", { name: "Claude Code", exact: true }).waitFor();
     const agentButtons = page.locator("[data-cl-agent]");
@@ -67,11 +74,13 @@ async function run() {
     await page.getByRole("tab", { name: "スキル", exact: true }).press("Enter");
     await page.waitForURL("**/#/toolbox");
     await page.getByRole("button", { name: "見本の手順を読む" }).waitFor();
+    await assertAgentTabs();
     assert.equal(await entry.getAttribute("href"), "#/toolbox");
     assert.ok(await entry.evaluate(el => el.classList.contains("active")));
     await page.getByRole("tab", { name: "ルール・設定", exact: true }).press("Enter");
     await page.waitForURL("**/#/toolbox-rules");
     await page.getByText("ルール・設定は見つかりませんでした").waitFor();
+    await assertAgentTabs();
     await page.reload();
     assert.equal(await page.getByRole("tab", { name: "ルール・設定", exact: true }).getAttribute("aria-selected"), "true");
 

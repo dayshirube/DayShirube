@@ -71,7 +71,7 @@ def serve(port: int = 8765) -> None:
 
     import phone_ai
     phone_requests = phone_ai.PhoneAI(chat_agents, chat_start_request, chat_poll, chat_stop, _CHAT_LOCK,
-                                      chat_approve_answer, workspace=ROOT)
+                                      partial(chat_approve_answer, via="phone"), workspace=ROOT)
 
     class H(SimpleHTTPRequestHandler):
         def parse_request(self) -> bool:
@@ -206,7 +206,8 @@ def serve(port: int = 8765) -> None:
                         raise FileNotFoundError
                     body = image(parse_qs(u.query))
                     self.send_response(200)
-                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Type", "image/png" if body.startswith(b"\x89PNG") else
+                                     "image/webp" if body[:4] == b"RIFF" and body[8:12] == b"WEBP" else "image/jpeg")
                     self.send_header("Content-Length", str(len(body)))
                     self.send_header("X-Content-Type-Options", "nosniff")
                     self.send_header("Cross-Origin-Resource-Policy", "same-origin")
@@ -484,13 +485,43 @@ def serve(port: int = 8765) -> None:
                     else:
                         self._chat_stream((q.get("job") or [""])[0], int((q.get("since") or ["0"])[0]))
                 elif u.path == "/api/chat":
-                    if q.get("job"):
+                    if q.get("ai_history"):
+                        if not self._term_ok():
+                            self._json(403, {"error": "forbidden"})
+                            return True
+                        import ai_history
+                        if q.get("effect_source"):
+                            import skill_effects
+                            self._json(200, skill_effects.source(ROOT, q["effect_source"][0],
+                                                               q.get("key", [""])[0], _chat_history_parts))
+                        elif q.get("effects"):
+                            import skill_effects
+                            self._json(200, skill_effects.report(ROOT, q.get("agent", [""])[0], q.get("area", [""])[0], growth_folders()))
+                        elif q.get("decision"):
+                            self._json(200, ai_history.source(DATA, q["decision"][0], _chat_history_parts))
+                        elif q.get("skill_version"):
+                            import skill_versions
+                            self._json(200, skill_versions.preview(ROOT, growth_folders(), q["skill_version"][0]))
+                        else:
+                            import skill_versions
+                            live = {key for key, job in list(CHAT_JOBS.items()) if not job["done"]}
+                            snapshot = ai_history.snapshot(ROOT, live)
+                            try:
+                                snapshot["skills"] = skill_versions.versions(ROOT, growth_folders())
+                            except (OSError, ValueError, TypeError, KeyError):
+                                snapshot["warning"] = True
+                            self._json(200, snapshot)
+                        return True
+                    elif q.get("job"):
                         self._json(200, chat_poll(q["job"][0], int((q.get("since") or ["0"])[0]),
                                                   local_controls=self._term_ok()))
                     elif q.get("bot_requests"):
                         self._json(200, chat_bot_request_status(q["bot_requests"]))
                     elif q.get("handoff"):
                         self._json(200, chat_handoff_draft(q["handoff"][0], (q.get("agent") or [None])[0]))
+                    elif q.get("outside"):   # what outside text the conversation has read (tools/chat_outside.py)
+                        import chat_outside
+                        self._json(200, {"outside": chat_outside.status(ROOT, _chat_thread_id(q["outside"][0]))})
                     elif q.get("cache"):   # キャッシュ（Claude は残り時間、Codex は前回の効いた割合。tools/chat_cache.py）
                         import chat_cache, codex_stats
                         seg = _chat_segments(_chat_thread_id(q["cache"][0]))[-1]
@@ -1281,6 +1312,32 @@ def serve(port: int = 8765) -> None:
                     return self._json(403, {"error": "forbidden"})
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "history-restore-skill":
+                        if not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
+                        import skill_versions
+                        skill_versions.restore(ROOT, growth_folders(), str(req.get("id") or ""),
+                                               version=str(req.get("version") or ""))
+                        with _BACKUP_LOCK:
+                            backup("スキルの改善を元に戻す")
+                        return self._json(200, {"ok": True})
+                    if req.get("action") in ("skill-rating", "skill-measure"):
+                        if not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
+                        import skill_effects
+                        if req["action"] == "skill-rating":
+                            result = skill_effects.rate(ROOT, req.get("request"), req.get("key"), req.get("rating"),
+                                                        req.get("reason", ""), revision=req.get("revision", 0))
+                            return self._json(200, result)
+                        skill_effects.configure(ROOT, req.get("enabled"))
+                        return self._json(200, {"ok": True})
+                    if req.get("action") in ("history-drop", "history-replace"):
+                        if not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
+                        import ai_history
+                        with worklog_lock():
+                            ai_history.change(ROOT, req)
+                        return self._json(200, {"ok": True})
                     if req.get("action") == "limits":  # 使用量を取り直す
                         return self._json(200, {"limits": limits_refresh(str(req.get("agent") or "claude"))})
                     if req.get("action") == "stop":
@@ -1299,12 +1356,14 @@ def serve(port: int = 8765) -> None:
                         if remember and not self._term_ok():
                             return self._json(403, {"error": "承認の記憶はこの PC の画面から操作してください"})
                         chat_approve_answer(str(req.get("job") or ""), str(req.get("id") or ""), req.get("allow") is True,
-                                            remember=remember)
+                                            remember=remember, via="phone" if self.headers.get("X-Bridge-Remote") else "pc" if self._term_ok() else "")
                         return self._json(200, {"ok": True})
                     if req.get("action") == "forget-approvals":
                         if not self._term_ok():
                             return self._json(403, {"error": "承認の記憶はこの PC の画面から操作してください"})
+                        import chat_outside
                         chat_approve.forget_approvals()
+                        chat_outside.forget(ROOT)
                         return self._json(200, {"ok": True})
                     if req.get("action") in ("suggest", "edit-dictation"):
                         editing = req["action"] == "edit-dictation"
@@ -1956,6 +2015,8 @@ def serve(port: int = 8765) -> None:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     action = req.get("action")
                     path = str(req.get("path") or "")
+                    if Path(path).resolve().name.casefold() == "skill.md" and not self._term_ok():
+                        return self._json(403, {"error": "forbidden"})
                     if action == "save":
                         result = doc_save_text(path, str(req.get("old") or ""), str(req.get("new") or ""))
                     elif action == "pdf":
@@ -2139,6 +2200,8 @@ def serve(port: int = 8765) -> None:
     with server(("127.0.0.1", port), partial(H, directory=str(APP / "app"))) as httpd:
         recur_once()
         _migrate_old_outputs()
+        import ai_history
+        threading.Thread(target=ai_history.maintain, args=(ROOT,), daemon=True).start()
         threading.Thread(target=icons_bg, daemon=True).start()
         threading.Thread(target=lambda: deps_status(), daemon=True).start()
         threading.Thread(target=gcal_push_loop, daemon=True).start()   # 時間割を Google カレンダーへ（preferences.gcal_push のときだけ）

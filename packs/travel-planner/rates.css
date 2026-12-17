@@ -3,9 +3,9 @@
 .tr-fx-heading { align-items: flex-start; }
 .tr-fx-heading h3 { margin: 0 0 3px; color: var(--tr-ink); font-size: calc(18px * var(--fs, 1)); }
 .tr-fx-heading small, .tr-fx-asof, .tr-fx-foot small, .tr-fx-note, .tr-fx-saved, .tr-fx-estimate small { color: var(--tr-muted); font-size: calc(12px * var(--fs, 1)); }
-.tr-fx-tabs { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: 10px; border: 1px solid var(--tr-line); }
+.tr-fx-tabs { display: inline-flex; flex-wrap: wrap; padding: 4px; gap: 2px; border-radius: 14px; background: var(--surface-2); }
 .tr-fx-tabs button { background: transparent; color: var(--tr-muted); border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: calc(12px * var(--fs, 1)); }
-.tr-fx-tabs button[aria-pressed="true"] { background: var(--tr-green); color: var(--tr-paper); font-weight: 650; }
+.tr-fx-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); font-weight: 650; }
 .tr-fx-quote { margin-top: 20px; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .tr-fx-quote small { display: block; font-size: calc(12px * var(--fs, 1)); color: var(--tr-muted); }
 .tr-fx-quote strong { display: block; font: 600 clamp(28px, 4vw, 38px)/1.22 Georgia, "Times New Roman", serif; letter-spacing: -.035em; color: var(--tr-ink); }

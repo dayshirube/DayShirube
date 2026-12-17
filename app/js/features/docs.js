@@ -325,7 +325,7 @@ function docsList(libraries) {
     ${lib === selected ? 'aria-current="true"' : ""} title="${esc(docsProject(lib)?.name ? "大枠: " + docsProject(lib).name : lib.path)}">${I.folder}<span>${esc(docsLibraryName(lib))}</span>${docsProject(lib) ? `<span class="dot" style="background:${docsProject(lib).color}"></span>` : ""}</button>`).join("");
   const options = libraries.map((lib) => `<option value="${esc(lib.id)}"${lib === selected ? " selected" : ""}>${esc(docsLibraryName(lib))}</option>`).join("");
   return `<div class="docs-browser">
-    <nav class="docs-library-nav" aria-label="${tr("資料庫")}"><h2>${tr("資料庫")}</h2>${choice}</nav>
+    <nav class="docs-library-nav" aria-label="${tr("資料庫")}">${choice}</nav>
     <label class="docs-library-select">${tr("資料庫")}<select data-docs-library-select>${options}</select></label>
     ${docLibraryPanel(selected, 0)}
   </div>`;
@@ -429,7 +429,7 @@ function viewDocs() {
   docsKeepOpen();
   const q = state.q.normalize("NFKC").toLowerCase().trim();
   const pageHead = `<div class="page-head docs-page-head"><div><h1>${tr("資料")}</h1></div>
-    ${DOCS.catalog && !q ? `<div class="docs-view-controls">${docsLayoutControl()}<span class="docs-key-hint sub" aria-live="polite"></span>${DOCS.layout === "cards" ? docsModeControl() : ""}</div>` : ""}
+    ${DOCS.catalog && !q ? `<div class="docs-view-controls">${docsLayoutControl()}${DOCS.layout === "cards" ? docsModeControl() : ""}</div>` : ""}
     ${SERVED && EDIT ? `<div class="memo-actions"><button type="button" class="btn" data-docs-add>${tr("{0}フォルダを足す", { 0: I.plus || "＋" })}</button>
         <a class="btn" href="#/start">${tr("設定ガイド")}</a></div>` : ""}</div>`;
   if (!SERVED) return pageHead + `<div class="readonly-note">${I.alert}<span>${tr("資料を開くには DayShirube を serve で起動してください。")}</span></div>`;

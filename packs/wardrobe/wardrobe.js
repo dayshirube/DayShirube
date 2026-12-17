@@ -36,7 +36,9 @@
   }
   function go(next) {
     if (!Object.hasOwn(tabs,next)) return;
+    const inTabs = root?.querySelector("[data-wd-tabs]")?.contains(document.activeElement);
     tab = next; remember(); paint();
+    if (inTabs) root.querySelector('[data-wd-tabs] [aria-selected=true]')?.focus({preventScroll:true});
   }
   function mine(next = tab) { mode = "mine"; go(next); }
   function tryOn(item) {

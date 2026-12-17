@@ -9,6 +9,7 @@ VIEWS["ai-history"] = viewAiHistory;
 // 画面を描いた後に呼ぶ処理（拡張の画面の after）。route → 関数
 const VIEW_AFTER = { settings: ({ el }) => settingsSupportAfter(el), packs: packsAfter, guide: guideAfter };
 VIEW_AFTER["ai-history"] = aiHistoryAfter;
+VIEW_AFTER.toolbox = skillEffectsAfter;
 // サイドバーの1項目の中に、切り替えで並ぶ画面（画面の上の「週 ／ 月 ／ 長期」など）。項目の route → [画面の route, 名前]
 // 古い URL（#/week・#/projects など）はそのまま開ける。サイドバーの項目を押すと、その中で最後に見た画面を開く
 const NAV_SUBS = {
@@ -130,6 +131,7 @@ function render(animate = true, opts = {}) {
       }
       if (r === "memo") memoAfter(a?.matches(".memo-ed .toastui-editor-ww-container .ProseMirror") && MEMO.edFor === MEMO.cur);
       if (r === "docs") docsRestoreFocus(a);
+      else listKeys.restore(a);
       if (keep.modelMenu) settingsRestoreChatModelMenu(keep.modelMenu);
       viewAfter(r, true);
       bridgeEmit("render", r);
@@ -167,6 +169,7 @@ function viewAfter(r, quiet) {
 const COUNT_SEEN = new Map();   // last number shown per counter, so a quiet repaint can roll from it
 const countKey = (el, k) => `${route()}|${el.closest("[data-jump]")?.dataset.jump || k}`;
 function afterPaint(quiet = false) {
+  listKeys.prepare($("#view"));
   $$(".chat-input").forEach(chatGrow);
   chatDraftObserve();
   if (typeof chatTools !== "undefined") chatTools.mount();

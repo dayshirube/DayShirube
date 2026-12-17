@@ -11,7 +11,7 @@ function chatApproveEvent(msgs, run, e) {
     if (msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = msgs[msgs.length - 1];
     if (last?.role === "assistant" && last.live) { if (last.text) last.live = false; else msgs.pop(); }
-    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, hasCommand: e.has_command });
+    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, hasCommand: e.has_command });
     if (!chatVisible(paneOfMsgs(msgs)) && !run.replay)
       toast(tr("許可待ち"), "", { label: tr("開く"), run: () => { if (run.sid) chatNotice(run.sid); else location.hash = "#/chat"; } });
   } else if (e.k === "approved") {
@@ -31,9 +31,11 @@ function chatApproveHtml(m) {
     return `<div class="chat-approve done ${cls}" data-approve-id="${esc(m.id)}">${icon}<span class="chat-approve-state">${label}</span>${tool}${preview}</div>`;
   }
   const data = `data-job="${esc(m.job)}" data-id="${esc(m.id)}" ${m.busy ? "disabled" : ""}`;
-  const rememberLabel = m.canRemember && tr("DayShirube の起動中は、同じフォルダ・許可モードで同じ操作を自動で許可します");
+  const conversation = m.canRemember === "conversation";   // a chat that has read outside text (chat-outside.js)
+  const rememberLabel = m.canRemember && (conversation ? tr("この会話では、表示された送信先への同じ種類の操作を次回から確認しません")
+    : tr("DayShirube の起動中は、同じフォルダ・許可モードで同じ操作を自動で許可します"));
   const remember = m.canRemember && chatAppOk()
-    ? `<button type="button" class="btn sm" data-chat-approve="remember" ${data} title="${esc(rememberLabel)}" aria-description="${esc(rememberLabel)}">${tr("次回も許可")}</button>` : "";
+    ? `<button type="button" class="btn sm" data-chat-approve="remember" ${data} title="${esc(rememberLabel)}" aria-description="${esc(rememberLabel)}">${conversation ? tr("この会話では許可") : tr("次回も許可")}</button>` : "";
   const command = m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : "";
   const shell = isShellTool(m.name);
   const terminal = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></svg>';

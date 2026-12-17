@@ -10,7 +10,7 @@
   outline:2px solid var(--accent); outline-offset:3px;
 }
 .wd-icon { display:inline-block; flex:none; vertical-align:middle; }
-.wd-navigation { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:0 0 12px; border-bottom:1px solid var(--line); }
+.wd-navigation { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:0; }
 .wd-actions,.wd-mode,.wd-add,.wd-collection,.wd-cover-link { display:flex;align-items:center; }
 .wd-actions { gap:12px; }
 .wd-mode { padding:2px; border:1px solid var(--line); border-radius:7px; gap:1px; }
@@ -29,8 +29,7 @@
 .wd-app .wd-cover-link { margin-top:18px; width:max-content; padding:9px 13px; }
 .wd-content {margin-top:22px; min-width:0;}
 .wd-navigation + .wd-content { margin-top:0; }
-.wd-navigation .ds-tabs { margin:0 0 -13px; border-bottom:0; }   /* 下の線は .wd-navigation のものを使う */
-.wd-navigation .ds-tabs button[aria-selected="true"]::after { background:light-dark(var(--wd-green), var(--ink)); }
+.wd-navigation .ds-tabs { margin:0; }
 .wd-state { text-align:center; padding:50px 18px; background:var(--surface); border:1px solid var(--line); border-radius:12px; color:var(--ink-2); }
 .wd-state h2 { font-size:calc(19px * var(--fs, 1)); color:var(--ink); margin:12px 0 5px; }
 .wd-state p { margin:6px auto 18px; }

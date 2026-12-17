@@ -114,6 +114,7 @@ function hideDrawer(restoreFocus = true) {
   if (!restoreFocus) return;
   if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
   else if (route() === "docs") docsRestoreFocus(lastFocus);
+  else listKeys.restore(lastFocus);
 }
 // タスク詳細: このタスクの話をした Claude の会話（AI エージェントタブの集計から）
 function clTaskSec(t) {

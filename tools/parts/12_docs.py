@@ -140,6 +140,15 @@ def doc_editable(f: Path) -> bool:
     return suf not in CODE_VIEW_EXT or (work and suf not in CODE_NO_EDIT)
 
 
+def _save_document_body(f, raw_text, out):
+    if f.name == "SKILL.md":
+        import skill_versions
+        folders = [str(fo["path"]) for fo in work_folders() if not fo.get("read_only")]
+        if skill_versions.save_document(ROOT, folders, f, raw_text, out):
+            return
+    f.write_bytes(out.encode("utf-8"))
+
+
 def doc_save_text(raw: str, old: str, new: str) -> dict:
     """資料（Markdown）の本文を書き換える（資料ビューアの「編集」）。開いたときの中身（old）と今の中身が同じときだけ。
     資料庫は書かない。改行の形（CRLF）は元に合わせる。学習ノートの置き場なら Git にコミットする"""
@@ -162,7 +171,7 @@ def doc_save_text(raw: str, old: str, new: str) -> dict:
     body = out.encode("utf-8")
     if code and len(body) > CODE_MAX_BYTES:
         raise ValueError("大きすぎるファイルです（2MB まで）")
-    f.write_bytes(body)
+    _save_document_body(f, raw_text, out)
     try:
         for fn in ([] if code else pack_hooks("doc_saved")):   # 入っているパックの後処理（学習ノートの Git など）
             fn(f)
@@ -193,7 +202,7 @@ def doc_save_mermaid(raw: str, index: int, old: str, new: str) -> dict:
     out = text[:b.start("b")] + body + ("" if rest.startswith("\n") else "\n") + rest
     if crlf:
         out = out.replace("\n", "\r\n")
-    f.write_bytes(out.encode("utf-8"))
+    _save_document_body(f, raw_text, out)
     return {"path": str(f), "index": index}
 
 

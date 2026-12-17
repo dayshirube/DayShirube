@@ -4,6 +4,7 @@
 const chatRunOfMsgs = (msgs) => chatRuns().find((r) => r.msgs === msgs);
 // Background commands and subagents have independent lifetimes within the main turn.
 function chatPhase(run, e) {
+  if (e.k === "outside") return chatOutsideSet(run.sid, e.sources);
   if (e.k === "agent") return chatAgentNote(run, e);
   if (e.k === "shell") {
     const shells = run.shells ||= new Map();

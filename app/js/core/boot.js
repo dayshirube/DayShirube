@@ -229,7 +229,7 @@ document.addEventListener("keydown", (e) => {
   // 入力欄で Esc → 入力欄から出る（その後は 1 や c などのキーがそのまま効く）。検索欄は上で消している
   if (e.key === "Escape" && typing && !drawer.classList.contains("open") && document.activeElement.id !== "search" && !e.target.closest?.(".monaco-editor")) { document.activeElement.blur(); return; }
   if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-    if (route() === "today" && !e.shiftKey && !drawer.classList.contains("open") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); stepDay(e.key === "ArrowLeft" ? -1 : 1); render(false); return; }
+    if (!e.defaultPrevented && !e.isComposing && route() === "today" && !e.shiftKey && !drawer.classList.contains("open") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); stepDay(e.key === "ArrowLeft" ? -1 : 1); render(false); return; }
     if (e.key === "n" && EDIT) { e.preventDefault(); addTask(); return; }
     if (e.key === "?") { e.preventDefault(); showKeys(); return; }
     if (e.key === "m" || e.key === "M") { e.preventDefault(); voiceKey(); return; }   // 音声入力（チャットは入力欄へ、ほかは検索欄へ。voice-key.js）

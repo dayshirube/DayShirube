@@ -90,21 +90,133 @@ window.slideWorkbench = (() => {
     for (let i = 0; i < 3; i++) load();
   }
 
-  async function show(ss, index, face, fallback) {
+  // Local fonts with the role of an Office font that this computer lacks (the same order as thumbs.py).
+  const GOTHIC = [["Meiryo UI", "Meiryo UI Bold"], ["Hiragino Sans W3", "Hiragino Sans W6"], ["HiraginoSans-W3", "HiraginoSans-W6"],
+    ["Yu Gothic UI", "Yu Gothic UI Bold"], ["Yu Gothic", "Yu Gothic Bold"], ["Noto Sans CJK JP", "Noto Sans CJK JP Bold"],
+    ["Noto Sans JP", "Noto Sans JP Bold"], ["IPAPGothic", "IPAPGothic"], ["Arial", "Arial Bold"]];
+
+  // Draw the exported .pptx itself over the stored picture. The pictures are 1280 px wide and blur on a full screen;
+  // drawn text and shapes stay sharp at any size. Whatever cannot be drawn leaves the picture as it is.
+  function sharpSlides({ file, count }) {
+    const fonts = new Map(), pages = new Map();
+    let viewer, closed = false, failed = false;
+    const opened = (async () => {
+      const [buffer, { PptxViewer, RECOMMENDED_ZIP_LIMITS }] = await Promise.all([
+        officeBuffer(file), import("/vendor/pptx-renderer.browser.es.js")]);
+      if (closed) return;
+      const work = document.createElement("div");
+      work.style.width = "1280px";
+      viewer = await PptxViewer.open(buffer, work, { zipLimits: RECOMMENDED_ZIP_LIMITS, externalMedia: "block", pdfjs: false,
+        renderMode: "slide", onNodeError: () => { failed = true; } });
+      if (closed || viewer.slideCount !== count) { viewer.destroy(); viewer = null; }
+    })().catch(() => { viewer = null; });
+
+    async function addFonts(root) {
+      const names = new Set([...root.querySelectorAll("[style*=font-family]")].map(x => x.style.fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, "")));
+      let waited = false;
+      await Promise.all([...names].filter(name => name && !/["\\]/.test(name)).map(name => {
+        const known = fonts.get(name);
+        if (known?.ready) return;
+        waited = true;
+        if (known) return known.loading;
+        const faces = [["400", 0], ["700", 1]].map(([weight, col]) => new FontFace(name,
+          [...new Set([col ? name + " Bold" : name, ...GOTHIC.map(pair => pair[col])])].map(x => `local("${x}")`).join(", "), { weight }));
+        const font = { faces, ready: false };
+        fonts.set(name, font);
+        return font.loading = Promise.all(faces.map(face => face.load().then(() => { if (!closed) document.fonts.add(face); }, () => {})))
+          .then(() => { font.ready = true; });
+      }));
+      return waited;
+    }
+
+    async function draw(page, number) {
+      await opened;
+      if (!viewer || !page.host.isConnected) return false;
+      // The app's CSS must not reach the slide: its rules stop at the shadow root, inherited ones (line height) here.
+      const root = document.createElement("div");
+      root.style.cssText = "all: initial; display: block; visibility: inherit";
+      page.host.attachShadow({ mode: "open" }).append(root);
+      const render = () => {
+        failed = false;
+        page.handle = viewer.renderSlideToContainer(number, root);
+        return !!page.handle && !failed;
+      };
+      if (!render()) return false;
+      const refit = await addFonts(root);
+      if (!page.host.isConnected) return false;
+      if (refit) {   // text is fitted while drawing, so draw again with the right font
+        page.handle.dispose();
+        root.replaceChildren();
+        if (!render()) return false;
+      }
+      const slide = page.handle.element;
+      slide.style.transformOrigin = "top left";
+      page.fit = new ResizeObserver(() => { slide.style.transform = `scale(${page.host.clientWidth / viewer.slideWidth})`; });
+      page.fit.observe(page.host);
+      root.querySelectorAll("script, iframe, object, embed").forEach(x => x.remove());
+      await page.handle.ready;
+      await Promise.all([...root.querySelectorAll("img")].map(img => img.decode()));
+      return !closed;
+    }
+
+    const drop = number => {
+      const page = pages.get(number);
+      pages.delete(number);
+      page.fit?.disconnect();
+      page.handle?.dispose();
+      page.host.remove();
+    };
+    function add(frame, number) {
+      if (pages.has(number)) return pages.get(number);
+      const host = document.createElement("div");
+      host.className = "sld-sharp";
+      frame.append(host);
+      const page = { host };
+      pages.set(number, page);
+      page.drawn = draw(page, number).catch(() => false);
+      return page;
+    }
+    return {
+      // Show one slide of the file (null: keep the drawn preview), then get its neighbours ready.
+      async show(frame, number, near) {
+        for (const [key, page] of pages) {
+          page.host.classList.remove("on");
+          if (key !== number && !near.includes(key)) drop(key);
+        }
+        this.current = number;
+        if (number != null && await add(frame, number).drawn && this.current === number) pages.get(number)?.host.classList.add("on");
+        for (const key of near) {
+          if (closed || this.current !== number) return;
+          if (key != null) await add(frame, key).drawn;
+        }
+      },
+      close() {
+        closed = true;
+        for (const key of [...pages.keys()]) drop(key);
+        for (const face of [...fonts.values()].flatMap(font => font.faces)) document.fonts.delete(face);
+        viewer?.destroy();
+      },
+    };
+  }
+
+  // source: { file, count, at(slide) } of the exported .pptx; at() is the slide's place in it, or null.
+  async function show(ss, index, face, fallback, source) {
     const el = overlay("sld-show", tr("スライドショー"), `
-      <div class="sld-frame" tabindex="-1"></div>
+      <div class="sld-frame" tabindex="-1"><div class="sld-face"></div></div>
       <div class="sld-controls">
         <button aria-label="${tr("前のスライド")}" data-prev>${icon.left}</button>
         <span aria-live="polite"></span>
         <button aria-label="${tr("次のスライド")}" data-next>${icon.right}</button>
         <button data-close>${tr("終了")}</button>
       </div>`);
-    const frame = el.querySelector(".sld-frame");
+    const frame = el.querySelector(".sld-frame"), still = frame.firstElementChild;
+    const sharp = source && sharpSlides(source);
     const prev = el.querySelector("[data-prev]"), next = el.querySelector("[data-next]");
     const go = i => {
       index = Math.min(ss.length - 1, Math.max(0, i));
-      frame.innerHTML = face(ss[index]);
-      const img = frame.querySelector(".sld-img");
+      still.innerHTML = face(ss[index]);
+      sharp?.show(frame, source.at(ss[index]), [index + 1, index - 1].map(n => ss[n] ? source.at(ss[n]) : null));
+      const img = still.querySelector(".sld-img");
       if (img) img.onerror = () => { img.outerHTML = fallback(ss[index]); };
       el.querySelector("[aria-live]").textContent = (index + 1) + " / " + ss.length;
       prev.disabled = !index;
@@ -127,7 +239,7 @@ window.slideWorkbench = (() => {
     };
     el.onpointermove = el.onpointerdown = el.onfocusin = reveal;
     el.addEventListener("keydown", reveal);
-    el.addEventListener("close", () => clearTimeout(timer));
+    el.addEventListener("close", () => { clearTimeout(timer); sharp?.close(); });
     go(index);
     // A sandboxed pack or a window without fullscreen support still fills its viewport.
     if (document.fullscreenEnabled && !document.fullscreenElement) {

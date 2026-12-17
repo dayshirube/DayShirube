@@ -7,10 +7,14 @@
 // icon: 画面固有の SVG の中身。省略した場合は pack.yaml の icon を使う。
 // group: 置く目的（plan・work・record・info）。after も group も無ければ「拡張」の見出しの下（AI の後）。key: 画面を開く文字キー（空いていれば）
 const PACK_KEYS = {};
+// Optional composer hint and menu action for each built-in pack view.
+const PACK_CHAT = new Map();
 const packIconPath = (d) => d ? `<path d="${esc(d)}"/>` : "";
-function packView({ route, title, render, after, icon, group, key }) {
+function packView({ route, title, render, after, icon, group, key, chat }) {
   VIEWS[route] = render;
   if (key) PACK_KEYS[route] = key;
+  if (chat) PACK_CHAT.set(route, chat);
+  else PACK_CHAT.delete(route);
   if (NAV_ALIAS[route] && NAV_ALIAS[route] !== route) return;   // 本体の項目の切り替えの中に並ぶ画面（使い方の中の「パックを作る」など）は、サイドバーに出さない
   if ($(`#nav a[data-route="${route}"]`)) return;
   const a = document.createElement("a");

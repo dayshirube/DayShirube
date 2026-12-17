@@ -222,6 +222,57 @@ print(json.dumps({"type": "result", "is_error": False}))
                 settings = json.loads(argv[argv.index("--settings") + 1]) if "--settings" in argv else {}
                 self.assertEqual(settings.get("sandbox"), expected)
 
+    def test_local_skill_feedback_is_bound_to_the_job(self):
+        import skill_effects
+        self.fake.write_text(r"""#!/usr/bin/env python3
+import json, sys
+sys.stdin.readline()
+print(json.dumps({"type":"system","subtype":"init","session_id":"10000000-1000-4000-8000-000000000001"}))
+print(json.dumps({"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"example"}}]}}))
+print(json.dumps({"type":"result","result":"done"}))
+""")
+        doc = self.root / ".claude/skills/example/SKILL.md"
+        doc.parent.mkdir(parents=True, exist_ok=True)
+        doc.write_text("---\nname: example\ndescription: test\n---\n")
+        with patch.object(tasks,"load_profile",return_value={"preferences":{"skill_pick":True}}), \
+             patch("skill_pick.pick",return_value={"skills":[{"name":"example","probability":0.9}]}):
+            job = tasks.chat_start("check examples", None, None, "safe", local_controls=True, ask=False)
+            remote = self.wait(job, lambda r:r["done"])
+        self.assertNotIn("skill_feedback", [e["k"] for e in remote["events"]])
+        events = tasks.chat_poll(job,0,local_controls=True)["events"]
+        item = next(e for e in events if e["k"] == "skill_feedback")["items"][0]
+        skill_effects.rate(self.root,job,item["key"],"used")
+        row = skill_effects.report(self.root)["rows"][0]
+        self.assertEqual((row["auto"]["used"],row["auto"]["refs"]), (1,1))
+
+    def test_outside_text_marks_the_conversation(self):
+        self.fake.write_text(r"""#!/usr/bin/env python3
+import json, subprocess, sys
+def out(o): print(json.dumps(o), flush=True)
+sid = "10000000-1000-4000-8000-000000000001"
+sys.stdin.readline()
+out({"type": "system", "subtype": "init", "session_id": sid})
+settings = json.loads(sys.argv[sys.argv.index("--settings") + 1]) if "--settings" in sys.argv else {}
+said = []
+if "hooks" in settings:
+    hook = settings["hooks"]["PreToolUse"][0]["hooks"][0]
+    for name, inp in (("WebFetch", {"url": "https://example.com"}), ("Bash", {"command": "git push"})):
+        run = subprocess.run([hook["command"], *hook["args"]], input=json.dumps({"session_id": sid, "tool_name": name, "tool_input": inp}),
+                             text=True, capture_output=True)
+        said.append("ask" if '"ask"' in run.stdout else run.returncode)
+out({"type": "result", "is_error": True, "result": json.dumps(said)})
+""")
+        import chat_outside
+        job = tasks.chat_start("調べて", None, None, "auto")
+        reply = self.wait(job, lambda r: r["done"])
+        self.assertIn('[0, "ask"]', reply["events"][-1]["text"])
+        self.assertIn({"k": "outside", "sources": ["example.com"]}, reply["events"])
+        self.assertEqual(chat_outside.status(self.root, reply["session"]), ["example.com"])
+        self.assertEqual(chat_approve._outside, {})
+        with patch.object(tasks, "load_profile", lambda: {"preferences": {"outside_guard": False}}):
+            reply = self.wait(tasks.chat_start("調べて", None, None, "auto"), lambda r: r["done"])
+        self.assertIn("[]", reply["events"][-1]["text"])
+
     def test_auto_deny_keeps_auto_mode_without_opening_approval_cards(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
                              "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
@@ -236,8 +287,10 @@ print(json.dumps({"type": "result", "is_error": False}))
         self.assertIsNone(tasks.CHAT_JOBS[job]["approvals"])
         argv = json.loads(Path(str(self.fake) + ".argv").read_text())
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "auto")
-        self.assertEqual(json.loads(argv[argv.index("--settings") + 1]),
-                         {"permissions": {"denyInsteadOfPrompting": True}, "fastMode": True, "sandbox": {"enabled": True}})
+        settings = json.loads(argv[argv.index("--settings") + 1])
+        self.assertTrue(settings["permissions"]["denyInsteadOfPrompting"])
+        self.assertEqual((settings["fastMode"], settings["sandbox"]), (True, {"enabled": True}))
+        self.assertIn("PreToolUse", settings["hooks"])   # sending after outside text is denied here, not asked
         self.assertNotIn("--permission-prompt-tool", argv)
         self.assertNotIn("--mcp-config", argv)
         self.assertIn("おまかせ（自動判定）", argv[argv.index("--append-system-prompt") + 1])

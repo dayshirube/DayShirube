@@ -3,11 +3,12 @@
 
 const NOTIFICATION_HISTORY = { data: null, offline: false, pending: Promise.resolve() };
 const CHAT_NOTIFICATION_LABELS = { chat: "AI の作業完了", "chat-approval": "AI の許可待ち", "chat-failed": "AI の作業失敗" };
+const ALLOWANCE_NOTIFICATION = "ai-allowance";
 const TASK_NOTIFICATION_LABELS = { "due-soon": "期限前", due: "期限当日", overdue: "期限超過", followup: "催促候補" };
 
 function notificationCategory(kind) {
   if (Object.hasOwn(TASK_NOTIFICATION_LABELS, kind)) return "task";
-  if (Object.hasOwn(CHAT_NOTIFICATION_LABELS, kind)) return "ai";
+  if (kind === ALLOWANCE_NOTIFICATION || Object.hasOwn(CHAT_NOTIFICATION_LABELS, kind)) return "ai";
   return kind;
 }
 
@@ -49,7 +50,8 @@ function paintNotificationHistory() {
     ? "通知履歴を読み込めませんでした" : data ? (items.length ? "" : filter === "all" ? "通知はまだありません" : "この種類の通知はありません") : "読み込み中…");
   const list = history.querySelector("ul");
   const focus = document.activeElement?.closest("[data-notify-item]")?.dataset.notifyItem;
-  const labels = { meeting: "会議", ...TASK_NOTIFICATION_LABELS, ...CHAT_NOTIFICATION_LABELS };
+  const labels = { meeting: "会議", [ALLOWANCE_NOTIFICATION]: "AI の利用枠が増えました",
+    ...TASK_NOTIFICATION_LABELS, ...CHAT_NOTIFICATION_LABELS };
   const format = new Intl.DateTimeFormat(uiLocale(), { month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
   const html = items.map((item) => {
     const title = Object.hasOwn(CHAT_NOTIFICATION_LABELS, item.kind)
@@ -92,6 +94,12 @@ function bindNotificationHistory(dialog) {
     if (!item) return;
     if (!item.seen) syncNotificationHistory({ action: "read", ids: [item.id] });
     if (item.kind === "chat-failed" && !item.link) return;
+    if (item.kind === ALLOWANCE_NOTIFICATION) {
+      if (item.link !== "bridge-ai") return;
+      dialog.close();
+      location.hash = "#/settings?tab=usage";
+      return;
+    }
     dialog.close();
     if (item.kind === "meeting") {
       state.day = item.link === iso(TODAY) ? null : item.link;

@@ -24,6 +24,7 @@ office_days: []
 # スケジュールの組み方の好み
 preferences:
   auto_worklog: false        # true で、AI が作業の区切りにログを記録する
+  outside_guard: true        # false で、外の文章を読んだ会話でも、送信の前の確認を増やさない
   pack_welcome: true         # 新規のワークスペース会話でパックの初回案内を始め、準備を確認する件数を表示する
   skill_pick: false          # true で、チャットの依頼に合うスキルを Decisions API で選んで AI に渡す（OpenAI の API キーが要る）
   skill_grow: false          # true で、チャットから気づきを記録し、Claude Code で改善案を自動作成する

@@ -115,6 +115,10 @@ async function run() {
     await page.locator('[data-today-view="work"]').click();
 
     const acts = {
+      board: async () => {
+        await page.keyboard.press("ArrowDown");
+        await page.locator(".b-card:focus-visible").waitFor();
+      },
       retro: async () => {
         // The server runs with an empty home, so add sample AI work outside the timetable blocks
         await page.evaluate(() => {

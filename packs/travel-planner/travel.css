@@ -51,10 +51,6 @@
 .tr-banner-credit { position:absolute; right:8px; bottom:5px; max-width:45%; line-height:1.2; text-align:right; }
 .tr-banner-credit .tr-credit { padding:2px 6px; border-radius:4px; background:#14251fba; }
 .tr-banner-credit a,.tr-banner-credit .tr-credit { color:#fff; font-size:calc(9px * var(--fs, 1)); }
-.tr-app .ds-tabs { gap:clamp(2px,2cqw,24px); border-color:var(--tr-line); margin:4px 0 22px; }   /* 部品のタブを、しおりの緑で */
-.tr-app .ds-tabs button { font-size:calc(14px * var(--fs, 1)); color:var(--tr-muted); }
-.tr-app .ds-tabs button[aria-selected=true] { color:var(--tr-green); }
-.tr-app .ds-tabs button[aria-selected=true]::after { height:3px; background:var(--tr-green); }
 .tr-plan { display:grid; grid-template-columns:minmax(0,1.58fr) minmax(0,1fr); gap:clamp(16px,2.5cqw,35px); }
 .tr-rail { display:grid; gap:13px; align-content:start; }
 .tr-days { display:flex; flex-wrap:wrap; gap:6px; }
@@ -146,13 +142,11 @@
  .tr-plan,.tr-map-layout { grid-template-columns:minmax(0,1fr); }
  .tr-rail { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .tr-guide-grid { grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr)); }
- .tr-app .ds-tabs { gap:6px; }
 }
 @container (max-width:520px) {
  .tr-mast { align-items:center; padding-top:0; }
  .tr-mast .tr-actions { gap:5px; }.tr-mast .tr-actions .tr-btn { padding:6px 9px; font-size:calc(11px * var(--fs, 1)); }
  .tr-trip-banner { min-height:160px; padding:18px 14px 28px; }.tr-banner-content { max-width:100%; }.tr-banner-credit { max-width:96%; }
- .tr-app .ds-tabs { justify-content:space-between; gap:0; }.tr-app .ds-tabs button { font-size:calc(11px * var(--fs, 1)); flex-direction:column; gap:3px; padding:9px 5px 6px; }
  .tr-rail,.tr-cost-body { grid-template-columns:1fr; }.tr-trip-top .tr-btn { font-size:calc(11px * var(--fs, 1)); padding:7px 8px; }
  .tr-budget-cards { grid-template-columns:1fr 1fr; gap:7px; }.tr-budget-cards section { padding:12px; }.tr-finance-main { grid-column:1/-1; }
  .tr-section-head { flex-wrap:wrap; gap:5px; }.tr-section-head .tr-btn { font-size:calc(12px * var(--fs, 1)); }

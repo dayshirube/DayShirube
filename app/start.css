@@ -338,7 +338,6 @@ body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top:
 .start-look-row > b { font-size: calc(13px * var(--fs, 1)); }
 .start-look .seg { flex-wrap: wrap; }
 .start-look .seg button { min-height: 30px; padding-inline: 10px; }
-.start-look .seg button.on { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
 .start-look .look-accents { gap: 9px; padding: 4px; }
 [data-start-page="welcome"] .start-wizard-actions .primary { min-width: 8.5em; justify-content: center; }
 
@@ -593,7 +592,6 @@ body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top:
 .start-focus small { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3, var(--ink-2)); }
 .start-focus .seg { flex-wrap: wrap; }
 .start-focus .seg button { min-height: 30px; }
-.start-focus .seg button.on { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
 .start-no-lunch { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-weight: 400; }
 .start-wizard .start-form :is(input[type=text], input[type=date], select) { width: 100%; min-height: 38px; }
 .start-wizard .start-form [data-start-group] > details[open] { display: grid; gap: 10px; }

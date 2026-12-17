@@ -1,4 +1,4 @@
-.today-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 18px; }
+.today-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 18px; }
 .personal-date-nav { margin-bottom: 16px; }
 .personal-date-nav .day-strip { margin: 0; }
 

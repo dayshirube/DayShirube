@@ -14,7 +14,6 @@
   const KIND = { title: "表紙", agenda: "目次", summary: "要旨", section: "章", bullets: "箇条書き", two: "2列", stats: "数字", chart: "グラフ", flow: "流れ", tree: "ロジックツリー", causal: "因果関係図", options: "戦略案の比較", sensitivity: "工数の感度分析", gates: "段階別の投資判断", table: "表", cards: "カード", matrix: "2×2", timeline: "ロードマップ", quote: "引用", image: "画像", closing: "まとめ", panels: "図の組み合わせ" };
   // Where the deck is shown (decides the font) and how much goes on a slide.
   const APP = { powerpoint: "PowerPoint", keynote: "Keynote", google: "Google スライド" };
-  const DENSITY = { present: "発表用", read: "読む資料用" };
   const appOptions = () => Object.entries(APP).map(([value, label]) => ({ value, label: tr(label) }));
   const densityOptions = () => [
     { value: "present", label: tr("発表用（1枚に1つの図・大きな文字）") },
@@ -27,7 +26,7 @@
     night: { name: "ナイト", note: "紺地に水色", bg: "#0f172a", ink: "#f1f5f9", sub: "#94a3b8", accent: "#38bdf8", soft: "#1e293b", mute: "#475569", dark: "#020617", neg: "#f87171" },
     warm: { name: "ウォーム", note: "生成り地に橙", bg: "#faf7f2", ink: "#3b2f2a", sub: "#7c6f66", accent: "#c2410c", soft: "#f5e9dc", mute: "#d6cbbf", dark: "#3b2f2a", neg: "#b91c1c" },
   };
-  const S = { list: {}, brands: {}, key: null, rec: null, tab: "outline", open: null };
+  const S = { list: {}, brands: {}, key: null, rec: null, open: null };
   // One element for the whole session: the core repaints #view at any time, and this keeps typed text and the open slide.
   const app = document.createElement("div");
   app.className = "sld-app";
@@ -80,7 +79,7 @@
     S.key = key;
     S.rec = rec;
     S.open = null;
-    S.fromOutline = false;
+    S.at = 0;
   }
   // Apply `fn` to the deck and save. If the AI saved first, re-read and apply the same change again.
   async function mutate(fn, { content = true } = {}) {
@@ -204,22 +203,53 @@
   };
 
   // ---- views ---------------------------------------------------------------
-  const createButtons = () => `
-    <button type="button" class="ds-btn sm primary" data-act="draft">${DSUI.icon.plus} ${tr("チャットで作る")}</button>
-    <button type="button" class="ds-btn sm" data-act="new">${tr("条件を入力して作る")}</button>`;
-  const playButton = (id = "") => `<button type="button" class="ds-btn sm" data-act="play" data-id="${esc(id)}">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>
-    ${tr(id ? "ここから再生" : "スライドショー")}</button>`;
+  const glyph = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+  const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>';
+  const iconButton = (action, label, icon, style = "", hint = label) =>
+    `<button type="button" class="ds-btn icon ${style}" data-act="${action}" aria-label="${esc(label)}" title="${esc(hint)}">${icon}</button>`;
+  const playButton = id => id
+    ? `<button type="button" class="ds-btn sm" data-act="play" data-id="${esc(id)}">${playIcon} ${tr("ここから再生")}</button>`
+    : iconButton("play", tr("スライドショー"), playIcon, "primary");
+  const detail = (path, value, label = value) =>
+    `<span title="${esc(label)}">${glyph(path)}<span>${esc(value)}</span></span>`;
+  // How long the script takes, next to the time there is.
+  function talkTime(d) {
+    const main = (d.slides || []).filter(s => !s.appendixFor), total = secondsOf(main.map(s => s.notes || "").join(""));
+    if (!total && !d.minutes) return "";
+    const limit = d.minutes ? tr("{0}分", { 0: d.minutes }) : "", missing = main.filter(s => !s.notes).length;
+    const hint = [total && tr("話す時間の目安 {0}（1分 300字）", { 0: mmss(total) }), limit && tr("持ち時間 {0}", { 0: limit }), total && missing && tr("原稿のない枚 {0}", { 0: missing })].filter(Boolean).join(" · ");
+    return detail("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2", total ? [tr("原稿 {0}", { 0: mmss(total) }), limit].filter(Boolean).join(" / ") : limit, hint);
+  }
+  function deckDetails(d) {
+    const pages = d.slides || [];
+    const extra = pages.filter(s => s.appendixFor).length;
+    const count = extra ? tr("本編 {0}枚・補足 {1}枚", { 0: pages.length - extra, 1: extra }) : tr("{0}枚", { 0: pages.length });
+    return [
+      detail("M4 4h14v12H4zM8 20h14V8", count),
+      d.audience && detail("M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7.5M18 14a4 4 0 0 1 3 4v2", d.audience, tr("相手: {0}", { 0: d.audience })),
+      talkTime(d),
+      d.due && detail("M3 5h18v16H3zM7 3v4m10-4v4M3 10h18", tr("締切 {0}", { 0: DSUI.date.mdw(d.due) })),
+    ].filter(Boolean).join("");
+  }
+  function deckActions(d) {
+    const settings = tr("スライドの設定");
+    const hint = [settings, lookColors(d).name, tr(APP[d.app] || APP.powerpoint), tr(d.density === "read" ? "読む資料用" : "発表用")].join(" · ");
+    const configure = iconButton("settings", settings, glyph("M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"), "ghost", hint);
+    if (!d.slides?.length) return configure + `<button type="button" class="ds-btn sm" data-act="build">${tr("構成案を作ってもらう")}</button>`;
+    const label = tr(d.built ? "書き出し直してもらう" : ".pptx に書き出してもらう");
+    return configure + iconButton("build", label, glyph("M12 15V3m-5 5 5-5 5 5M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6")) + playButton();
+  }
   const sorted = () => Object.entries(S.list).filter(([, ix]) => ix)
     .sort((a, b) => String(b[1].updated || "").localeCompare(String(a[1].updated || "")))
     .map(([value, ix]) => ({ value, name: ix.title || value, updated: ix.updated,
       note: [STATUS[ix.status] && tr(STATUS[ix.status]), tr("{0}枚", { 0: ix.count || 0 }), ix.due && tr("締切 {0}", { 0: DSUI.date.md(ix.due) })].filter(Boolean).join("・") }));
   async function choose(key) {
+    app.inert = true;
     try {
       await loadDeck(key);
-      S.tab = "outline";
       render();
     } catch { DSUI.toast(tr("スライドを読み込めませんでした"), { kind: "err" }); }
+    finally { app.inert = false; }
   }
 
   function render() {
@@ -229,136 +259,134 @@
       return;
     }
     if (!S.key) {
-      app.innerHTML = DSUI.empty({ title: tr("まだスライドがありません"), body: tr("題・相手・目的を書くと、AI が構成案から作ります"), icon: false }) + `<div class="sld-create">${createButtons()}</div>`;
+      app.innerHTML = DSUI.empty({
+        title: tr("まだスライドがありません"), icon: false,
+        body: tr("右下のチャットで、テーマ・相手・目的を伝えてください。AI が構成案から作ります。"),
+        button: { label: tr("チャットにひな形を入れる"), data: { act: "draft" }, primary: false },
+      });
       return;
     }
     const d = deck();
     const open = allOpen(), items = sorted();
-    const design = lookColors(d);
-    const extra = slides().filter(s => s.appendixFor).length;
-    const meta = [extra && tr("本編 {0}枚・補足 {1}枚", { 0: slides().length - extra, 1: extra }), d.audience && tr("相手: {0}", { 0: d.audience }), d.minutes && tr("{0}分", { 0: d.minutes }), d.due && tr("締切 {0}", { 0: DSUI.date.mdw(d.due) })].filter(Boolean);
+    const list = $in(".sld-pages"), scroll = list && { left: list.scrollLeft, top: list.scrollTop };
     app.innerHTML = `
-      <div class="ds-bar sld-top">
-        <button type="button" class="ds-btn sm" data-act="find">${DSUI.icon.search} ${tr("資料を探す")} (${items.length})</button>
-        <div data-sld="pick"></div><span class="ds-spacer"></span>
-        <button type="button" class="ds-btn sm" data-act="settings">${tr("設定")}</button>
-        ${createButtons()}</div>
-      <div class="sld-meta">
-        ${d.goal ? `<p class="sld-goal">${esc(d.goal)}</p>` : ""}
-        <div class="sld-tags">${meta.map((m) => `<span class="ds-tag">${esc(m)}</span>`).join("")}<span class="ds-tag">${esc(design.name)}</span><span class="ds-tag">${esc(tr(APP[d.app] || APP.powerpoint))}</span>${d.density === "read" ? `<span class="ds-tag">${esc(tr(DENSITY.read))}</span>` : ""}
-          ${d.file ? `<button type="button" class="ds-btn sm ghost" data-act="file" title="${esc(d.file)}">${tr(".pptx を開く")}</button>` : ""}</div>
-        <div class="sld-ask">
-          ${!d.built ? `<span class="ds-muted">${tr("まだ書き出していません")}</span>` : stale() ? `<span class="ds-tag warn">${tr("書き出し後に変更があります")}</span>` : `<span class="ds-muted">${esc(tr("書き出し {0}", { 0: `${DSUI.date.mdw(new Date(d.built))} ${new Date(d.built).toTimeString().slice(0, 5)}` }))}</span>`}
-          <span class="ds-spacer"></span>
-          ${slides().length ? playButton() : ""}
-          ${open ? `<button type="button" class="ds-btn sm" data-act="apply">${tr("コメント {0}件を反映してもらう", { 0: open })}</button>` : ""}
-          <button type="button" class="ds-btn sm${!d.built || stale() ? " primary" : ""}" data-act="build">${slides().length ? tr(d.built ? "書き出し直してもらう" : ".pptx に書き出してもらう") : tr("構成案を作ってもらう")}</button>
+      <section class="sld-top">
+        <div class="sld-identity"><div data-sld="pick"></div></div>
+        <div class="sld-output">
+          <button type="button" class="ds-btn sld-find" data-act="find" title="${tr("資料を探す")}" aria-label="${tr("資料を探す")}">
+            ${DSUI.icon.search}<span>${tr("資料を探す")} (${items.length})</span>
+          </button>
+          ${deckActions(d)}
         </div>
-      </div>
-      <div data-sld="tabs"></div>
+        ${d.goal ? `<p class="sld-goal">${esc(d.goal)}</p>` : ""}
+        <div class="sld-summary">
+          <div class="sld-tags">${deckDetails(d)}</div>
+          ${d.built || d.file || open ? `<div class="sld-file-state">
+            ${!d.built ? `<span>${tr("まだ書き出していません")}</span>` : stale() ? `<span class="ds-tag warn">${tr("書き出し後に変更があります")}</span>` : `<span>${esc(tr("書き出し {0}", { 0: `${DSUI.date.mdw(new Date(d.built))} ${new Date(d.built).toTimeString().slice(0, 5)}` }))}</span>`}
+            ${d.file ? `<button type="button" class="ds-btn sm ghost" data-act="file" title="${esc(d.file)}">${tr(".pptx を開く")}</button>` : ""}
+            ${open ? `<button type="button" class="ds-btn sm" data-act="apply">${tr("コメント {0}件を反映してもらう", { 0: open })}</button>` : ""}
+          </div>` : ""}
+        </div>
+      </section>
       <div data-sld="body"></div>`;
-    DSUI.pick($in("[data-sld=pick]"), { label: tr("スライド"), items, value: S.key, onChange: choose });
-    DSUI.tabs($in("[data-sld=tabs]"), {
-      items: [{ value: "outline", label: tr("構成"), count: slides().length }, { value: "slides", label: tr("スライド") }, { value: "script", label: tr("原稿") }],
-      value: S.tab, onChange: (v) => { S.tab = v; S.open = null; S.fromOutline = false; renderBody(); },
+    const picker = DSUI.pick($in("[data-sld=pick]"), {
+      label: tr("スライド"), items, value: S.key,
+      onChange: key => {
+        // Keep the name and the actions on the same deck until the read succeeds.
+        picker.set(S.key);
+        return choose(key);
+      },
     });
-    renderBody();
+    renderBody(scroll);
   }
 
-  function renderBody() {
-    const el = $in("[data-sld=body]");
-    if (!slides().length) {
+  // One screen: the pages on the left, the selected one in the middle, its comments and script on the right.
+  function renderBody(scroll) {
+    const el = $in("[data-sld=body]"), ss = slides();
+    if (!ss.length) {
       el.innerHTML = DSUI.empty({ title: tr("まだ構成がありません"), body: tr("AI に頼むと、1枚ごとに言いたいことを1文で並べた構成案を作ります"), icon: false, button: { label: tr("構成案を作ってもらう"), data: { act: "build" } } });
       return;
     }
-    if (S.tab === "outline") el.innerHTML = outlineView();
-    else if (S.tab === "slides") {
-      el.innerHTML = S.open ? detailView() : gridView();
-      // Replacing the selected tile loses focus, so arrow keys would miss the app.
-      if (S.open) el.querySelector(".sld-frame.big")?.focus({ preventScroll: true });
-    }
-    else el.innerHTML = scriptView();
+    const qa = deck().qa || [];
+    el.innerHTML = `<div class="sld-work">
+        <nav class="sld-rail" aria-label="${tr("ページ")}"><div class="sld-pages">${ss.map(pageItem).join("")}</div></nav>
+        <div class="sld-mid"><div class="sld-stage"></div>
+          ${qa.length ? `<details class="ds-card sld-qas" ${S.qa ? "open" : ""}><summary>${tr("想定問答")} <small>${qa.length}</small></summary>${qa.map((x) => `<div class="sld-qa"><b>Q. ${esc(x.q)}</b><p>A. ${esc(x.a)}</p></div>`).join("")}</details>` : ""}</div>
+        <div class="sld-side"></div>
+      </div>`;
+    const list = $in(".sld-pages");
+    if (scroll) list.scrollTo(scroll.left, scroll.top);
+    slideReorder(list, {
+      items: ".sld-page",
+      // Backup pages stay behind the main ones.
+      range: i => { const same = ss.flatMap((s, k) => samePart(s, ss[i]) ? [k] : []); return [same[0], same.at(-1)]; },
+      drop: (from, to) => place(ss[from].id, ss[to].id, to > from),
+    });
+    renderPage();
   }
 
-  const directButton = s => `<button type="button" class="ds-btn sm" data-act="canvas" data-id="${esc(s.id)}">${tr("直接編集")}</button>`;
-  function outlineView() {
-    const ss = slides();
-    return `<p class="sld-hint ds-muted">${tr("見出しを押して編集、画像を押して拡大。↑↓ で順番を変えられます。")}</p>
-      <div class="ds-card sld-outline">${ss.map((s, i) => `
-      <div class="sld-line${s.kind === "section" ? " sec" : ""}">
-        <button type="button" class="sld-line-main" data-act="edit" data-id="${esc(s.id)}">
+  const pencil = glyph("M4 20h4L19 9l-4-4L4 16zM13 7l4 4");
+  const editButton = s => `<button type="button" class="ds-btn sm sld-edit" data-act="edit" data-id="${esc(s.id)}">${pencil} ${tr("編集")}</button>`;
+  function pageItem(s, i, ss) {
+    return `<div class="sld-page${s.kind === "section" ? " sec" : ""}" data-page="${esc(s.id)}">
+        <button type="button" class="sld-tile" data-act="open" data-id="${esc(s.id)}" title="${tr("ドラッグで並べ替え")}">
           <span class="sld-no">${folio(ss, i)}</span>
-          <span class="sld-line-text"><small>${esc(KIND[s.kind] ? tr(KIND[s.kind]) : s.kind)}${s.message ? `・${esc(s.title)}` : ""}${openComments(s) ? ` <span class="ds-tag accent">${tr("コメント {0}", { 0: openComments(s) })}</span>` : ""}<span class="sld-rough"> · ${tr("簡易プレビュー")}</span></small><b>${esc(s.message || s.title)}</b></span>
+          <span class="sld-frame">${face(s)}</span>
+          <span class="sld-cap-text">${openComments(s) ? `<span class="ds-tag accent">${tr("コメント {0}", { 0: openComments(s) })}</span> ` : ""}${esc(s.message || s.title)}</span>
         </button>
-        ${directButton(s)}
-        <span class="sld-move">
-          <button type="button" class="ds-btn sm ghost icon" data-act="up" data-id="${esc(s.id)}" aria-label="${tr("上へ")}" ${samePart(s, ss[i-1]) ? "" : "disabled"}>↑</button>
-          <button type="button" class="ds-btn sm ghost icon" data-act="down" data-id="${esc(s.id)}" aria-label="${tr("下へ")}" ${samePart(s, ss[i+1]) ? "" : "disabled"}>↓</button>
+        <span class="sld-move" data-no-drag>
+          <button type="button" class="ds-btn sm ghost icon" data-act="up" data-id="${esc(s.id)}" aria-label="${tr("上へ")}" title="${tr("上へ")}" ${samePart(s, ss[i-1]) ? "" : "disabled"}>↑</button>
+          <button type="button" class="ds-btn sm ghost icon" data-act="down" data-id="${esc(s.id)}" aria-label="${tr("下へ")}" title="${tr("下へ")}" ${samePart(s, ss[i+1]) ? "" : "disabled"}>↓</button>
         </span>
-        <button type="button" class="sld-frame sld-preview" data-act="expand" data-id="${esc(s.id)}"
-          aria-label="${esc(tr("{0}枚目を拡大", { 0: i + 1 }))}">${face(s)}</button>
-      </div>`).join("")}</div>`;
-  }
-
-  function gridView() {
-    const ss = slides();
-    return `<div class="sld-grid">${ss.map((s, i) => `
-      <button type="button" class="sld-tile" data-act="open" data-id="${esc(s.id)}">
-        <span class="sld-frame">${face(s)}</span>
-        <span class="sld-cap"><span class="sld-no">${folio(ss, i)}</span><span class="sld-cap-text">${esc(s.message || s.title)}</span>
-          ${openComments(s) ? `<span class="ds-tag accent">${openComments(s)}</span>` : ""}</span>
-      </button>`).join("")}</div>`;
-  }
-
-  function detailView() {
-    const ss = slides();
-    const i = ss.findIndex((s) => s.id === S.open);
-    if (i < 0) { S.open = null; return gridView(); }
-    const s = ss[i];
-    const cs = s.comments || [];
-    const partner = ss.findIndex(x => s.appendixFor ? x.id === s.appendixFor : x.appendixFor === s.id);
-    const jump = partner < 0 ? "" : `<button type="button" class="ds-btn sm ghost" data-act="open" data-id="${esc(ss[partner].id)}">${tr(s.appendixFor ? "本編" : "補足")} ${folio(ss, partner)}</button>`;
-    return `<div class="ds-bar sld-nav">
-        <button type="button" class="ds-btn sm ghost" data-act="back">${DSUI.icon.left} ${tr(S.fromOutline ? "構成" : "一覧")}</button>${jump}
-        <button type="button" class="ds-btn sm" data-act="edit" data-id="${esc(s.id)}">${tr("編集")}</button>
-        ${directButton(s)}
-        ${playButton(s.id)}<span class="ds-spacer"></span>
-        <button type="button" class="ds-btn sm ghost icon" data-act="prev" aria-label="${tr("前のスライド")}" ${i ? "" : "disabled"}>${DSUI.icon.left}</button>
-        <span class="ds-muted">${folio(ss, i)} / ${ss.filter(x => samePart(x, s)).length}</span>
-        <button type="button" class="ds-btn sm ghost icon" data-act="next" aria-label="${tr("次のスライド")}" ${i < ss.length - 1 ? "" : "disabled"}>${DSUI.icon.right}</button></div>
-      <div class="sld-detail">
-        <div class="sld-frame big" tabindex="-1">${face(s)}</div>
-        <div class="ds-card sld-comments">
-          <div class="ds-h">${tr("直してほしいこと")}<small>${tr("AI が次に直すときに読みます")}</small></div>
-          ${cs.length ? `<div class="sld-clist">${cs.map((c) => `
-            <label class="sld-c${c.done ? " done" : ""}"><input type="checkbox" class="ds-check" data-act="done" data-cid="${esc(c.id)}" ${c.done ? "checked" : ""}>
-              <span>${esc(c.text)}</span>
-              <button type="button" class="ds-btn sm ghost icon" data-act="rmc" data-cid="${esc(c.id)}" aria-label="${tr("消す")}">${DSUI.icon.x}</button></label>`).join("")}</div>` : ""}
-          <div class="sld-add"><input class="ds-input" data-sld="comment" aria-label="${tr("直してほしいこと")}" placeholder="${tr("例: 数字の出典を入れて")}" maxlength="400">
-            <button type="button" class="ds-btn primary" data-act="addc">${tr("足す")}</button></div>
-          ${s.notes ? `<div class="ds-h sld-notes-h">${tr("話す内容")}</div><p class="sld-notes">${esc(s.notes)}</p>` : ""}
-        </div>
       </div>`;
   }
 
-  function scriptView() {
+  // The selected page only. The list stays in place, so its pictures do not load again.
+  function renderPage() {
     const ss = slides();
-    const main = ss.filter(s => !s.appendixFor);
-    const total = secondsOf(main.map(s => s.notes || "").join(""));
-    const target = (deck().minutes || 0) * 60;
-    const qa = deck().qa || [];
-    return `<div class="ds-kpis sld-kpis">
-        <div class="ds-kpi"><small>${tr(ss.length === main.length ? "話す時間の目安" : "本編の目安")}</small><b>${mmss(total)}</b></div>
-        ${target ? `<div class="ds-kpi"><small>${tr("持ち時間")}</small><b>${mmss(target)}</b></div>` : ""}
-        <div class="ds-kpi"><small>${tr("原稿のない枚")}</small><b>${main.filter((s) => !s.notes).length}</b></div></div>
-      ${main.length < ss.length ? `<p class="sld-hint ds-muted">${tr("本編 {0}枚。補足 {1}枚（A番号）は質疑用で、時間に含みません。", { 0: main.length, 1: ss.length - main.length })}</p>` : ""}
-      <div class="ds-card sld-script">${ss.map((s, i) => `
-        <button type="button" class="sld-sline" data-act="edit" data-id="${esc(s.id)}">
-          <span class="sld-no">${folio(ss, i)}</span>
-          <span class="sld-line-text"><b>${esc(s.message || s.title)}</b>${s.notes ? `<span class="sld-notes">${esc(s.notes)}</span>` : `<span class="ds-muted">${tr("（原稿なし）")}</span>`}</span>
-          <span class="ds-muted sld-sec">${s.notes ? mmss(secondsOf(s.notes)) : ""}</span>
-        </button>`).join("")}</div>
-      ${qa.length ? `<div class="ds-card"><div class="ds-h">${tr("想定問答")}</div>${qa.map((x) => `<div class="sld-qa"><b>Q. ${esc(x.q)}</b><p>A. ${esc(x.a)}</p></div>`).join("")}</div>` : ""}`;
+    let i = ss.findIndex((s) => s.id === S.open);
+    if (i < 0) i = Math.max(0, Math.min(S.at || 0, ss.length - 1));   // the page was deleted: show the one that took its place
+    const s = ss[i];
+    S.open = s.id;
+    S.at = i;
+    for (const el of app.querySelectorAll(".sld-page")) {
+      const on = el.dataset.page === s.id;
+      el.classList.toggle("on", on);
+      el.firstElementChild.toggleAttribute("aria-current", on);
+      if (on) reveal(el);
+    }
+    const partner = ss.findIndex(x => s.appendixFor ? x.id === s.appendixFor : x.appendixFor === s.id);
+    const jump = partner < 0 ? "" : `<button type="button" class="ds-btn sm ghost" data-act="open" data-id="${esc(ss[partner].id)}">${tr(s.appendixFor ? "本編" : "補足")} ${folio(ss, partner)}</button>`;
+    $in(".sld-stage").innerHTML = `<div class="ds-bar sld-nav">
+        ${editButton(s)}
+        ${playButton(s.id)}${jump}<span class="ds-tag sld-rough">${tr("簡易プレビュー")}</span><span class="ds-spacer"></span>
+        <span class="ds-muted">${folio(ss, i)} / ${ss.filter(x => samePart(x, s)).length}</span></div>
+      <div class="sld-frame big" title="${tr("ダブルクリックで編集")}">${face(s)}</div>`;
+    const cs = s.comments || [], time = secondsOf(s.notes);
+    $in(".sld-side").innerHTML = `<div class="ds-card sld-comments">
+        <div class="ds-h">${tr("直してほしいこと")}<small>${tr("AI が次に直すときに読みます")}</small></div>
+        ${cs.length ? `<div class="sld-clist">${cs.map((c) => `
+          <label class="sld-c${c.done ? " done" : ""}"><input type="checkbox" class="ds-check" data-act="done" data-cid="${esc(c.id)}" ${c.done ? "checked" : ""}>
+            <span>${esc(c.text)}</span>
+            <button type="button" class="ds-btn sm ghost icon" data-act="rmc" data-cid="${esc(c.id)}" aria-label="${tr("消す")}">${DSUI.icon.x}</button></label>`).join("")}</div>` : ""}
+        <div class="sld-add"><input class="ds-input" data-sld="comment" aria-label="${tr("直してほしいこと")}" placeholder="${tr("例: 数字の出典を入れて")}" maxlength="400">
+          <button type="button" class="ds-btn primary" data-act="addc">${tr("足す")}</button></div>
+      </div>
+      <div class="ds-card sld-talk">
+        <div class="ds-h">${tr("話す内容")}<small>${time ? tr("約 {0}", { 0: mmss(time) }) : ""}</small></div>
+        <button type="button" class="sld-notes" data-act="edit" data-focus="notes" data-id="${esc(s.id)}" title="${tr("押して編集")}">${s.notes ? esc(s.notes) : `<span class="ds-muted">${tr("（原稿なし）")}</span>`}</button>
+      </div>`;
+  }
+  // Scroll the list only, never the whole screen.
+  function reveal(el) {
+    const box = el.parentElement, a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.top < b.top || a.bottom > b.bottom) box.scrollTop += a.top < b.top ? a.top - b.top - 8 : a.bottom - b.bottom + 8;
+    if (a.left < b.left || a.right > b.right) box.scrollLeft += a.left < b.left ? a.left - b.left - 8 : a.right - b.right + 8;
+  }
+  function openPage(id, focus = true) {
+    S.open = id;
+    renderPage();
+    if (focus) $in(".sld-page.on .sld-tile").focus({ preventScroll: true });
   }
 
   // ---- actions ---------------------------------------------------------------
@@ -391,7 +419,6 @@
     if (!v) return;
     await loadList();
     await loadDeck(v);
-    S.tab = "outline";
     render();
     await askAI(tr("{0} の構成案を作って。1枚ごとに言いたいことを1文で。", { 0: deckLabel() }) + (deck()?.density === "read" ? tr("読む資料用なので、1枚に図を2〜4つ並べる形で。") : ""));
   }
@@ -430,28 +457,42 @@
     if (!d.previewEdits.ids.includes(id)) d.previewEdits.ids.push(id);
   }
 
-  function directEdit(id) {
-    const d = deck(), slide = d.slides.find(x => x.id === id);
+  // One editor for a slide: the canvas with its contents beside it. A slide that has no drawable contents yet
+  // (an outline from the AI) opens as a plain form instead.
+  function editSlide(id, focus, note) {
+    const d = deck(), at = d.slides.findIndex(x => x.id === id), slide = d.slides[at];
     if (!slide) return;
-    const fields = ["title", "message", "takeaway", "body", "canvas"];
-    const visual = x => JSON.stringify([x.kind, ...fields.map(k => x[k])]);
-    try {
-      slideCanvas.open(d, slide, S.brands[d.brand], fileUrl, async result => {
-        const ok = await mutate(latest => {
-          const x = latest.slides.find(y => y.id === id);
-          if (latest.id !== d.id || !x || visual(x) !== visual(slide)) throw new Error(tr("このページは更新されました。開き直して確認してください。"));
-          for (const field of fields) if (Object.hasOwn(result, field)) x[field] = result[field];
-          markPreview(latest, id);
-        });
-        if (!ok) throw new Error(tr("保存できませんでした"));
+    if (S.open !== id) { S.open = id; renderPage(); }   // the screen behind follows, so closing shows this page
+    const drawn = ["kind", "title", "message", "takeaway", "source", "body", "canvas"], fields = [...drawn, "notes"];
+    const part = (x, keys) => JSON.stringify(keys.map(k => x[k]));
+    const save = async result => {
+      const ok = await mutate(latest => {
+        const x = latest.slides.find(y => y.id === id);
+        if (latest.id !== d.id || !x || part(x, fields) !== part(slide, fields)) throw new Error(tr("このページは更新されました。開き直して確認してください。"));
+        for (const field of fields) if (Object.hasOwn(result, field)) x[field] = result[field];
+        if (part(x, drawn) !== part(slide, drawn)) markPreview(latest, id);
       });
+      if (!ok) throw new Error(tr("保存できませんでした"));
+    };
+    const remove = async () => { if (!await removeSlide(id)) throw new Error(tr("保存できませんでした")); };
+    try {
+      slideCanvas.open(d, slide, S.brands[d.brand], fileUrl, { save, remove, focus, note,
+        page: { label: `${folio(d.slides, at)} / ${d.slides.filter(x => samePart(x, slide)).length}`, prev: at > 0, next: at < d.slides.length - 1 },
+        go: (step, state) => {
+          const ss = slides(), next = ss[ss.findIndex(x => x.id === id) + step];
+          if (next) editSlide(next.id, state.focus, state.note);
+        },
+        closed: () => $in(".sld-page.on .sld-tile")?.focus({ preventScroll: true }),
+        kinds: Object.fromEntries(Object.entries(KIND).map(([k, label]) => [k, tr(label)])),
+        seconds: text => text ? mmss(secondsOf(text)) : "" });
     } catch (err) {
       console.warn("Could not lay out slide", err);
-      DSUI.toast(tr("直接編集を開けませんでした。見出しから内容を確認してください。"), { kind: "err" });
+      return editForm(id);
     }
   }
+  const removeSlide = id => mutate((d) => { d.slides = (d.slides || []).filter((x) => x.id !== id); });
 
-  async function editSlide(id) {
+  async function editForm(id) {
     const s = slides().find((x) => x.id === id);
     if (!s) return;
     const editor = slideWorkbench.editor(s);
@@ -465,7 +506,7 @@
         { name: "notes", label: tr("話す内容"), type: "textarea", rows: 5 },
       ],
       more: { label: tr("消す"), danger: true, confirm: tr("このスライドを消しますか？") },
-      onMore: () => mutate((d) => { d.slides = (d.slides || []).filter((x) => x.id !== id); }),
+      onMore: () => removeSlide(id),
       onSave: async (v) => {
         if (!String(v.title || "").trim() && !String(v.message || "").trim()) throw new Error(tr("言いたいことか小見出しを書いてください"));
         const visual = x => JSON.stringify([x.title, x.message, x.kind, x.body]);
@@ -482,12 +523,29 @@
     return v;
   }
 
-  function move(id, dir) {
-    return mutate((d) => {
+  async function move(id, dir) {
+    const ok = await mutate((d) => {
       const i = d.slides.findIndex((x) => x.id === id), j = i + dir;
       if (!samePart(d.slides[i], d.slides[j])) return;
       [d.slides[i], d.slides[j]] = [d.slides[j], d.slides[i]];
     });
+    // Saving drew the list again: give the focus back, so the page can be moved several steps.
+    const button = ok && $in(`.sld-page.on [data-act=${dir < 0 ? "up" : "down"}]`);
+    if (button) (button.disabled ? $in(".sld-page.on .sld-tile") : button).focus({ preventScroll: true });
+  }
+
+  // Put a page before or after another one. Pages are named by id: the AI may have changed the order meanwhile.
+  async function place(id, target, after) {
+    S.open = id;
+    const ok = await mutate((d) => {
+      const page = d.slides.find((x) => x.id === id);
+      if (!page || !samePart(page, d.slides.find((x) => x.id === target))) return;
+      const rest = d.slides.filter((x) => x !== page);
+      rest.splice(rest.findIndex((x) => x.id === target) + (after ? 1 : 0), 0, page);
+      d.slides = rest;
+    });
+    if (!ok) render();   // back to the saved order
+    $in(".sld-page.on .sld-tile")?.focus({ preventScroll: true });
   }
 
   async function addComment() {
@@ -503,7 +561,6 @@
     const b = e.target.closest("[data-act]");
     if (!b || b.disabled) return;
     const act = b.dataset.act, id = b.dataset.id, cid = b.dataset.cid;
-    if (act === "new") return newDeck();
     if (act === "find") return slideWorkbench.library(sorted(), S.key, key => call("get", { group: GROUP, key }), choose, face);
     if (act === "draft") return DSUI.chat(tr("スライドのパックで新しい資料を作って。まず構成案を見せてください。\nテーマ：\n相手：\n目的：\n持ち時間："), { draft: true, beside: true });
     if (act === "play") {
@@ -511,15 +568,11 @@
       // Appendix slides are hidden in the exported deck. Start one explicitly for Q&A.
       const start = d.slides.find(s => s.id === id) || d.slides.find(s => !s.appendixFor) || d.slides[0];
       const part = d.slides.filter(s => samePart(s, start));
-      return slideWorkbench.show(part, part.indexOf(start), s => face(s, d), s => mock(s, d));
-    }
-    if (act === "expand") {
-      S.fromOutline = true;
-      S.tab = "slides";
-      S.open = id;
-      render();
-      $in(".sld-nav")?.scrollIntoView({ block: "start" });
-      return;
+      // A slide edited after the export has no picture, and the file does not show the edit either.
+      const built = d.built_ids || [];
+      const source = d.file && built.length ? { file: d.file, count: built.length,
+        at: s => thumbOf(s, d) && built.includes(s.id) ? built.indexOf(s.id) : null } : null;
+      return slideWorkbench.show(part, part.indexOf(start), s => face(s, d), s => mock(s, d), source);
     }
     if (act === "reload") return refresh();
     if (act === "settings") return settings();
@@ -529,28 +582,14 @@
       return askAI(tr("{0} を .pptx に書き出して、画面の縮小画像も作り直して。", { 0: deckLabel() }) + (slides().some((s) => Object.keys(s.body || {}).length) ? "" : tr("中身がまだの枚は、構成と材料から先に作って。")));
     }
     if (act === "apply") return askAI(tr("{0} のコメント（未完了 {1}件）を反映して、書き出し直して。", { 0: deckLabel(), 1: allOpen() }));
-    if (act === "canvas") return directEdit(id);
-    if (act === "edit") return editSlide(id);
+    if (act === "edit") return editSlide(id, b.dataset.focus);
     if (act === "up" || act === "down") return move(id, act === "up" ? -1 : 1);
-    if (act === "open") { S.open = id; return renderBody(); }
-    if (act === "back") {
-      const last = S.open;
-      S.open = null;
-      if (!S.fromOutline) return renderBody();
-      S.fromOutline = false;
-      S.tab = "outline";
-      render();
-      $in(`.sld-preview[data-id="${CSS.escape(last)}"]`)?.focus();
-      return;
-    }
-    if (act === "prev" || act === "next") {
-      const ss = slides(), i = ss.findIndex((s) => s.id === S.open) + (act === "prev" ? -1 : 1);
-      if (ss[i]) { S.open = ss[i].id; renderBody(); }
-      return;
-    }
+    if (act === "open") return openPage(id);
     if (act === "addc") return addComment();
     if (act === "rmc") return mutate((d) => { const s = d.slides.find((x) => x.id === S.open); if (s) s.comments = (s.comments || []).filter((c) => c.id !== cid); }, { content: false });
   });
+  app.addEventListener("toggle", (e) => { if (e.target.matches?.(".sld-qas")) S.qa = e.target.open; }, true);
+  app.addEventListener("dblclick", (e) => { if (S.open && e.target.closest(".sld-frame.big")) editSlide(S.open); });
   app.addEventListener("change", (e) => {
     const b = e.target.closest("[data-act=done]");
     if (!b) return;
@@ -559,9 +598,12 @@
   });
   app.addEventListener("keydown", (e) => {
     if (e.target.dataset.sld === "comment" && e.key === "Enter" && !e.isComposing) { e.preventDefault(); addComment(); }
-    if (S.tab === "slides" && S.open && !e.target.closest("input, textarea") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      app.querySelector(`[data-act=${e.key === "ArrowLeft" ? "prev" : "next"}]`)?.click();
-    }
+    if (e.target.closest("input, textarea, .sld-top") || e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ...(e.target.closest(".sld-rail") && { ArrowUp: -1, ArrowDown: 1 }) }[e.key];
+    const next = step && slides()[slides().findIndex((s) => s.id === S.open) + step];
+    if (!step) return;
+    e.preventDefault();
+    if (next) openPage(next.id);
   });
 
   // A thumbnail that is gone (another PC, a cleared cache) falls back to the drawn preview.
@@ -587,7 +629,7 @@
     if (next.error && S.ready && !S.error) return DSUI.toast(next.error, { kind: "err" });   // keep what is on the screen
     const typed = $in("[data-sld=comment]")?.value || "";
     Object.assign(S, next, { ready: true });
-    if (S.key !== key) { S.open = null; S.fromOutline = false; }
+    if (S.key !== key) S.open = null;
     if (JSON.stringify([S.list, S.brands, S.rec, S.error]) === before) return;
     render();
     const input = $in("[data-sld=comment]");
@@ -608,6 +650,12 @@
     if (!SERVED) { app.innerHTML = DSUI.empty({ title: tr("スライド"), body: tr("DayShirube を起動して開くと使えます"), icon: false }); return; }
     refresh();
   }
-  packView({ route: ID, title: "スライド", group: "work", render: view });
+  packView({
+    route: ID, title: "スライド", group: "work", render: view,
+    chat: {
+      placeholder: "例：部長会向けに10分の提案資料を作って",
+      action: { label: "条件を指定してスライドを作る", run: newDeck },
+    },
+  });
   VIEW_AFTER[ID] = mount;
 })();

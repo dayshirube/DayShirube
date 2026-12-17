@@ -79,11 +79,12 @@ function aiBehavior(a, prefs) {
     prefs?.labels.chat_mode ? settingsChatMode(prefs) : "",
     prefs?.labels.ask_mode ? settingsAskMode(prefs) : "",
     ...(prefs ? ["chat_auto_handoff", "codex_auto_handoff"].filter((key) => prefs.labels[key]).map((key) => settingsAutoHandoff(prefs, a.agents, key)) : []),
-    chatAppOk() ? `<div class="set-agent"><div><b>${tr("Codex の承認の記憶")}</b><small class="sub">${tr("「今後も許可」で覚えた操作を忘れさせます")}</small></div>
+    chatAppOk() ? `<div class="set-agent"><div><b>${tr("承認の記憶")}</b><small class="sub">${tr("「次回も許可」「この会話では許可」で覚えた操作を忘れさせます")}</small></div>
       <button type="button" class="btn sm" data-set-forget-approvals>${tr("記憶を消す")}</button></div>` : "",
   ].filter(Boolean);
   const switches = prefs ? `<div class="set-block">
       ${setPrefSwitch(prefs, "auto_worklog")}
+      ${prefs.labels.outside_guard ? setPrefSwitch(prefs, "outside_guard", tr("Claude が Web やメールなどを読んだ会話では、「おまかせ」でも、送信・公開・制限を外した実行の前に承認カードで確認します")) : ""}
       ${setPrefSwitch(prefs, "pack_welcome", tr("パックの画面を初めて開いたとき、AI と使い始める案内を出します"))}
       ${setPrefSwitch(prefs, "skill_pick", skillPickHelp, !(a.bridge_ai && (a.key_saved || a.cloud_linked)))}
       ${prefs.labels.skill_grow ? setPrefSwitch(prefs, "skill_grow", tr("チャットで確かめた改善点を記録し、同じスキルに気づきが2件以上たまると、手順書と気づきを Claude Code に送って改善案を作ります")) : ""}

@@ -45,6 +45,12 @@ function clSetAgent(a) {
   CL.agent = a; try { localStorage.setItem("focus-cl-agent", a); } catch {}
   CL.data = CL.cache[a] || null; render(false);
 }
+function agentPageHead(current, tools = "") {
+  return `<div class="page-head agent-head reveal">
+    ${subSeg(current)}<div class="memo-actions cl-head-tools">${tools}</div>
+  </div>`;
+}
+
 function viewClaude() {
   if (SERVED) loadClaude();
   const A = clA();
@@ -54,16 +60,14 @@ function viewClaude() {
   const ags = allTabs.filter((x) => x.ok)
     .sort((a, b) => Number(b.id === "codex-api") - Number(a.id === "codex-api"));
   const agSeg = ags.length > 1 ? `<div class="seg cl-agents" data-seg-keys="cycle" role="group" aria-label="AI" title="${tr("x キーで切り替え")}">${ags.map((x) => `<button class="${CL.agent === x.id ? "on" : ""}" data-cl-agent="${esc(x.id)}">${esc(x.label)}</button>`).join("")}</div>` : "";
-  const head = `<div class="page-head reveal"><div><div class="eyebrow">${tr("AI エージェント · {0}", { 0: A.eyebrow })}</div><h1>${A.name}</h1></div>
-    <div class="memo-actions cl-head-tools">${subSeg("claude")}${agSeg}
+  const head = agentPageHead("claude", `${agSeg}
       <div class="cl-controls">
         <div class="cl-refresh-tools">
           ${CL.agent === "codex-api" && SERVED ? `<a class="btn sm" href="#/settings?tab=usage">${tr("利用枠を見る")}</a>` : ""}
           <button type="button" class="btn sm" data-cl-refresh ${CL.loading ? "disabled" : ""} title="${tr("読み直す")}" aria-label="${tr("読み直す")}">${I.refresh}${CL.loading ? tr("集計中…") : ""}</button>
         </div>
         ${CL.data ? clUsageTools() : ""}
-      </div>
-    </div></div>`;
+      </div>`);
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   const error = CL.errors[CL.agent] ? `<div class="readonly-note reveal" role="status">${I.alert}<span>${tr("{0} の記録を取得できませんでした。DayShirube が起動していることを確認して、再試行してください。", { 0: A.name })}<small class="sub">${esc(CL.errors[CL.agent])}</small></span><button class="btn sm" data-cl-refresh>${tr("再試行")}</button></div>` : "";
   if (!CL.data) return head + (error || `<div class="sub" style="padding:20px">${tr("集計中…")}</div>`);

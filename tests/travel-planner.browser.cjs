@@ -62,10 +62,14 @@ const launchChromium = require('./browser-launch.cjs');
         agents: [{id: 'claude', label: '試験用 AI', ok: true, models: [], modes: [], efforts: []}]}});
     });
     const app = page.locator('.tr-app');
-    // 旅程のタブは部品（DSUI.tabs）。button('tab', 名前) はタブを押す
-    const button = (key, value) => key === 'tab' ? app.locator('[data-tr-tabs] [data-v="' + value + '"]')
+    const button = (key, value) => key === 'tab' ? { click: () => tab(value) }
       : app.locator('[data-tr="' + key + '"]' + (value ? '[data-value="' + value + '"]' : ''));
-    const tab = key => app.locator('[data-tr-tabs] [data-v="' + key + '"]').click();
+    const tab = async key => {
+      await app.locator('[data-tr-tabs] [role=tab]').first().waitFor();
+      const group = app.locator('[data-tr-tabs] [data-group]');
+      if (await group.count()) await group.nth(['plan','prep','budget'].includes(key) ? 0 : 1).click();
+      await app.locator('[data-tr-tabs] [data-v="' + key + '"]').click();
+    };
     // 入力の枠は部品（DSUI.dialog の .ds-modal）、写真・アルバム・場所の詳細は旅行パックの <dialog>
     const dialog = page.locator('.tr-dialog[open], .ds-modal');
     const field = name => dialog.locator('[name="' + name + '"]');

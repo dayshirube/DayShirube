@@ -34,7 +34,7 @@ function chatSessMenu(ss) {
   if (SERVED && ss) items.push({ name: tr("スキルに残す"), attrs: chatLocked() ? "data-chat-skill disabled" : "data-chat-skill" });
   if (SERVED && ss?.id) items.push({ name: tr("記憶と操作履歴"), attrs: `data-history-chat="${esc(ss.id)}"` });
   items.push({ name: chatDraftModeLabel(CH.panes[CH.ap].draftRaw), attrs: "data-chat-draft-mode" });
-  return pickHtml({
+  return chatOutsideHtml(ss?.id) + pickHtml({
     label: tr("その他の操作"), icon: "ellipsis", iconOnly: true, down: true, actions: true,
     cls: "chat-sess-menu", groups: [{ items }],
   });

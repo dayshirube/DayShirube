@@ -583,6 +583,7 @@ function chatApply(run, r) {
       if (e.commit) msgs.push({ role: "meta", text: tr("コミットしました（{0}）", { 0: e.commit }) });
       if (e.error) msgs.push({ role: "toolerr", text: tr("自動コミットを保留しました。{0}", { 0: e.error }) });
     }
+    else if (e.k === "skill_feedback") msgs.push({ role:"skill_feedback", job:run.job, items:e.items });
     else if (e.k === "done") {
       const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop();
       for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k].role === "handoff" && msgs[k].pending) msgs.splice(k, 1);   // 引き継ぐ前に失敗した
@@ -937,6 +938,7 @@ function chatMsgHtml(m, cwd, agent, index) {
       : "";
     return `<div class="readonly-note">${I.alert}<span>${esc(m.text)}</span>${loginHelp}</div>`;
   }
+  if (m.role === "skill_feedback") return effectFeedback(m);
   if (m.role === "meta") return m.text ? `<div class="chat-meta">${esc(m.text)}</div>` : "";
   const typing = chatTyping(m), full = m.text || "";
   const wl = !m.live && !typing && full && full.match(WL_RE);

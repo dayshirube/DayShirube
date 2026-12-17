@@ -48,10 +48,10 @@
 .nb-chapter-tree .doc-row { width: 100%; }
 .nb-chapter-tree .doc-t, .nb-chapter-tree .doc-t > span:first-of-type, .nb-chapter-tree .doc-dir .dir-n { white-space: normal; overflow-wrap: anywhere; }
 .nb-chapter-tree svg { flex-shrink: 0; }
-.nb-pg-tabs { display: inline-flex; gap: 4px; }
-.nb-pg-tab { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 7px; font: 650 calc(12px * var(--fs, 1))/1 var(--font); color: var(--ink-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.nb-pg-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 2px; background: var(--surface-2); border-radius: 12px; }
+.nb-pg-tab { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 7px; font: 650 calc(12px * var(--fs, 1))/1 var(--font); color: var(--ink-2); background: var(--surface-2); cursor: pointer; }
 .nb-pg-tab:hover { color: var(--ink); background: var(--surface); }
-.nb-pg-tab.on { color: var(--accent-ink, #fff); background: var(--accent); box-shadow: none; cursor: default; }
+.nb-pg-tab.on { color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm); cursor: default; }
 .nb-pager { display: flex; align-items: center; gap: 12px; }
 .nb-pager.top { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); }
 .nb-pager.top .nb-pg-book { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); }

@@ -266,6 +266,7 @@ function settingsNotify(x) {
     <div class="set-block">
       ${setPrefSwitch(x, "notify_os", x.notify_available ? "" : tr("この PC では使えません"), !x.notify_available)}
       ${x.labels.notify_chat ? setPrefSwitch(x, "notify_chat", "", !x.notify_available) : ""}
+      ${x.labels.notify_ai_allowance ? setPrefSwitch(x, "notify_ai_allowance") : ""}
       ${setPrefSwitch(x, "notify_sound", "", !x.notify_available)}
       ${settingsNotifySound(x, canTest && x.notify_os_name === "mac")}
       ${setPrefSwitch(x, "notify_meetings")}

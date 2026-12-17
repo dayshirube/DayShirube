@@ -169,6 +169,41 @@ class CodexChatApprove(unittest.TestCase):
             self.assertNotIn("private draft", card["text"])
         return card
 
+    def test_codex_receives_local_skill_path_on_first_and_resumed_turn(self):
+        import skill_pick
+        doc = self.root / ".agents/skills/example/SKILL.md"
+        doc.parent.mkdir(parents=True)
+        doc.write_text("---\nname: example\ndescription: sample\n---\nprivate procedure")
+        picked = {"skills":[{"name":"example", "probability":.9}], "sec":.1}
+        with patch.object(tasks, "load_profile", return_value={"preferences":{"skill_pick":True}}), \
+             patch.object(skill_pick, "pick", return_value=picked):
+            for session in (None, SESSION):
+                job = tasks.chat_start("choose a skill", session, None, "safe", title="check", agent="codex")
+                tasks.chat_approve_answer(job, self.approve(job)["id"], False)
+                events = self.wait(job, lambda r: r["done"])
+                prompt = json.loads((self.root / "turn.json").read_text())["input"][0]["text"]
+                self.assertIn(str(doc), prompt)
+                self.assertNotIn("private procedure", prompt)
+                self.assertNotIn(str(doc), str([e for e in events if e["k"] == "skill_pick"]))
+
+    def test_check_exception_blocks_commit_and_records_incomplete(self):
+        import ai_history
+        with patch("harness.ChatGuard") as constructor:
+            guard = constructor.return_value
+            guard.brief.return_value = ""
+            guard.blocked.return_value = None
+            guard.after.side_effect = RuntimeError("sensitive diagnostic")
+            job = tasks.chat_start("check edits", None, None, "safe", title="check", agent="codex")
+            tasks.chat_approve_answer(job, self.approve(job)["id"], True)
+            events = self.wait(job, lambda r: r["done"])
+        self.assertTrue(tasks.CHAT_JOBS[job]["development_blocked"])
+        self.assertIn("検査未完了", tasks.HARNESS_PENDING[SESSION])
+        self.assertTrue(any(e["k"] == "toolerr" and "検査未完了" in e["text"] for e in events))
+        self.assertNotIn("sensitive diagnostic", str(events))
+        last = ai_history.snapshot(self.root)["events"][-1]
+        self.assertEqual((last["kind"],last["state"]), ("harness","incomplete"))
+        self.assertNotIn("sensitive diagnostic", str(last))
+
     def test_allow_then_decline_in_resumed_chat(self):
         for session, allow, mode, speed in ((None, True, "safe", "fast"), (SESSION, False, "auto", "default"),
                                             (SESSION, False, "safe", None), (SESSION, False, "safe", "invalid")):

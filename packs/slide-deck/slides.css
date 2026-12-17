@@ -1,40 +1,84 @@
 /* Slide deck screen. Colors come from the host (--ink, --accent ...); text sizes follow --fs. */
 .sld-app { display: grid; gap: 12px; }
-.sld-top { flex-wrap: wrap; gap: 8px; }
-.sld-top .ds-pick-btn b { max-width: min(46vw, 420px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sld-meta { display: grid; gap: 8px; }
-.sld-goal { margin: 0; font-size: calc(14px * var(--fs, 1)); color: var(--ink); line-height: 1.6; }
-.sld-tags, .sld-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sld-ask { font-size: calc(12.5px * var(--fs, 1)); }
+.sld-identity, .sld-output, .sld-file-state, .sld-tags {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+}
+.sld-output, .sld-file-state, .sld-tags { flex-wrap: wrap; }
+.sld-top {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 16px;
+  align-items: center; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 16px; padding: 14px 20px 17px; box-shadow: 0 3px 12px #13233d08;
+}
+.sld-identity .ds-pick { min-width: 0; }
+.sld-top .ds-pick-btn { max-width: 100%; background: transparent; border: 0; box-shadow: none; padding: 3px 4px 3px 0; height: auto; min-height: 34px; border-radius: 8px; }
+.sld-top .ds-pick-btn:hover { background: var(--surface-2); }
+.sld-top .ds-pick-btn b { font-size: calc(21px * var(--fs, 1)); line-height: 1.35; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sld-goal, .sld-summary { grid-column: 1 / -1; }
+.sld-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 5px; }
+.sld-goal { margin: 0; font-size: calc(14px * var(--fs, 1)); color: var(--ink); line-height: 1.6; overflow-wrap: anywhere; }
+.sld-tags, .sld-file-state { font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); gap: 7px 19px; }
+.sld-tags > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.sld-tags svg, .sld-output svg { flex: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.sld-tags svg { width: 16px; height: 16px; }
+.sld-output { justify-content: flex-end; gap: 7px; }
+.sld-output .sld-find { height: 38px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.sld-output .ds-btn.icon { width: 38px; height: 38px; padding: 0; border-radius: 11px; }
+.sld-output .ds-btn svg { width: 19px; height: 19px; }
+.sld-output [data-act=settings] { color: var(--ink-2); }
+.sld-file-state { gap: 6px 10px; font-size: calc(12px * var(--fs, 1)); }
+.sld-file-state [data-act=file] { color: var(--accent); padding-block: 1px; min-height: 24px; }
+@container (max-width: 610px) {
+  .sld-top { padding: 14px; gap: 8px; }
+  .sld-top .ds-pick-btn b { font-size: calc(18px * var(--fs, 1)); white-space: normal; overflow-wrap: anywhere; text-align: left; }
+  .sld-tags { gap: 7px 13px; }
+  .sld-output { gap: 4px; }
+  .sld-top:has(.sld-output .sm) { grid-template-columns: minmax(0, 1fr); }
+  .sld-output:has(.sm) { justify-content: flex-start; }
+}
+@container (max-width: 720px) {
+  .sld-output .sld-find { width: 38px; padding: 0; }
+  .sld-find span { display: none; }
+}
 .sld-hint { margin: 0; font-size: calc(12.5px * var(--fs, 1)); }
 .sld-no { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; }
 
-/* outline */
-.sld-outline, .sld-script { padding: 6px; display: grid; gap: 2px; }
-.sld-line { display: flex; align-items: center; gap: 4px; border-radius: 12px; }
-.sld-line:hover { background: var(--surface-2); }
-.sld-line.sec { margin-top: 8px; }
-.sld-line.sec .sld-no { background: var(--accent); color: #fff; }
-.sld-line-main, .sld-sline { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; text-align: left; border-radius: 12px; }
-.sld-sline:hover { background: var(--surface-2); }
-.sld-line-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.sld-line-text small { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
-.sld-line-text b { font-size: calc(14px * var(--fs, 1)); font-weight: 600; line-height: 1.5; color: var(--ink); }
-.sld-move { display: flex; flex: none; gap: 2px; padding-right: 4px; }
-
-/* grid of slides */
-.sld-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+/* one screen: page list | selected page | comments and script */
+.sld-work { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(250px, 300px); gap: 16px; align-items: start; }
+.sld-rail { position: sticky; top: var(--sticky-inset, 84px); min-width: 0; }
+.sld-pages { display: grid; align-content: start; gap: 2px; max-height: max(360px, calc(100vh - 290px)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sld-page { position: relative; border-radius: 12px; }
+.sld-page .sld-tile { width: 100%; box-sizing: border-box; grid-template-columns: 24px minmax(0, 1fr); gap: 5px 6px; padding: 7px 8px 7px 4px; border-radius: 12px; color: inherit; }
+.sld-page .sld-tile:hover { transform: none; }
+.sld-page .sld-tile:focus-visible { outline-offset: -2px; }
+.sld-page .sld-cap-text { grid-column: 2; font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
+.sld-page .sld-no { padding: 0 3px; background: transparent; }
+.sld-page.sec .sld-no { background: var(--surface-2); color: var(--ink); }
+.sld-page.on, .sld-page.on .sld-tile:hover { background: var(--accent-soft); }
+.sld-page.on .sld-no { color: var(--accent); }
+.sld-page.on .sld-cap-text { color: var(--ink); font-weight: 600; }
+.sld-page.on .sld-frame { border-color: var(--accent); }
+.sld-move { display: none; position: absolute; left: 3px; top: 34px; flex-direction: column; gap: 2px; }
+.sld-page.on .sld-move { display: flex; }
+.sld-move .ds-btn { width: 26px; min-width: 26px; height: 26px; min-height: 26px; padding: 0; }
+.sld-pages { position: relative; }
+.sld-page { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sld-pages.sorting { cursor: grabbing; }
+.sld-pages.sorting .sld-page { transition: transform .18s cubic-bezier(.2, .8, .3, 1); }
+.sld-pages.sorting .sld-tile { pointer-events: none; }
+.sld-pages.sorting .sld-move { display: none; }
+.sld-pages.sorting .dragged { z-index: 2; background: var(--surface); box-shadow: 0 6px 20px #11274733; transition: none; }
+.sld-pages.sorting .dragged.settling { transition: transform .16s ease-out; }
+@media (prefers-reduced-motion: reduce) { .sld-pages.sorting .sld-page, .sld-pages.sorting .dragged.settling { transition: none; } }
 .sld-tile { display: grid; gap: 8px; text-align: left; padding: 8px; border-radius: 14px; transition: background .12s, transform .15s; }
 .sld-tile:hover { background: var(--surface-2); transform: translateY(-1px); }
 .sld-frame { display: block; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); container-type: inline-size; }
 .sld-img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.sld-cap { display: flex; align-items: flex-start; gap: 8px; }
 .sld-cap-text { flex: 1; min-width: 0; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.45; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* detail */
-.sld-nav { gap: 6px; }
-.sld-detail { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 860px) { .sld-detail { grid-template-columns: minmax(0, 1fr); } }
+.sld-mid, .sld-stage, .sld-side { display: grid; gap: 12px; min-width: 0; }
+.sld-stage { gap: 10px; }
+.sld-work :is(.ds-card, .ds-bar) { margin: 0; }
+.sld-nav { flex-wrap: wrap; gap: 6px; }
 .sld-comments { display: grid; gap: 10px; }
 .sld-clist { display: grid; gap: 4px; }
 .sld-c { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px 6px 8px; border-radius: 10px; font-size: calc(13px * var(--fs, 1)); line-height: 1.5; }
@@ -44,13 +88,10 @@
 .sld-c input { margin-top: 3px; }
 .sld-add { display: flex; gap: 6px; }
 .sld-add .ds-input { flex: 1; min-width: 0; }
-.sld-notes-h { margin-top: 6px; }
-.sld-notes { margin: 0; font-size: calc(13px * var(--fs, 1)); line-height: 1.7; color: var(--ink-2); white-space: pre-wrap; }
-
-/* script */
-.sld-kpis { margin: 0; }
-.sld-sline .sld-notes { display: block; margin-top: 4px; }
-.sld-sec { flex: none; font-size: calc(12px * var(--fs, 1)); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.sld-notes { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 6px 8px; border-radius: 10px; text-align: left; font-size: calc(13px * var(--fs, 1)); line-height: 1.7; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sld-notes:hover { background: var(--surface-2); }
+.sld-qas summary { cursor: pointer; font-weight: 600; font-size: calc(13.5px * var(--fs, 1)); }
+.sld-qas[open] summary { margin-bottom: 8px; }
 .sld-qa { padding: 8px 0; border-top: 1px solid var(--line); font-size: calc(13px * var(--fs, 1)); line-height: 1.6; }
 .sld-qa:first-of-type { border-top: 0; }
 .sld-qa p { margin: 2px 0 0; color: var(--ink-2); }
@@ -106,10 +147,6 @@
 .sld-mock .m-cover b { font-size: 5cqw; line-height: 1.3; }
 .sld-mock .m-cover span { font-size: 2.6cqw; opacity: .8; }
 
-@media (max-width: 520px) {
-  .sld-grid { grid-template-columns: minmax(0, 1fr); }
-  .sld-move .ds-btn { padding-inline: 6px; }
-}
 /* reading slide: 1-4 exhibits in a grid ("main": first one large on the left) */
 .sld-mock .m-panels { flex: 1; min-height: 0; display: grid; gap: 2cqw; grid-template-columns: repeat(var(--cols, 2), 1fr); grid-auto-rows: 1fr; }
 .sld-mock .m-panels.n1 { --cols: 1; } .sld-mock .m-panels.n3 { --cols: 3; }
@@ -122,25 +159,24 @@
 /* The core sizes every svg as a 20px icon; drawn slides fill their frame. */
 .sld-mock svg { width: 100%; height: auto; min-height: 0; flex: 1; }
 
-/* Keep each preview aligned with the message it illustrates. */
 .sld-app { min-width: 0; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
-.sld-create { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.sld-top .ds-pick-btn b { max-width: min(40cqw, 300px); }
-.sld-top [data-act=find] { color: var(--accent); }
-.sld-line { padding: 10px 12px; gap: 12px; }
-.sld-line + .sld-line { border-top: 1px solid var(--line); }
-.sld-line-text { overflow-wrap: anywhere; gap: 5px; }
-.sld-line-main:hover b { color: var(--accent); }
-.sld-move { flex-direction: column; }
-.sld-preview { width: clamp(200px, 32%, 360px); flex: none; padding: 0; text-align: left; cursor: zoom-in; }
-.sld-preview:hover { outline: 2px solid var(--accent); }
-.sld-nav { flex-wrap: wrap; }
+@container (max-width: 960px) {
+  .sld-work { grid-template-columns: 170px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .sld-rail { grid-row: 1 / span 2; }
+  .sld-side { grid-column: 2; }
+}
+/* Narrow: the pages become a strip above the slide. */
 @container (max-width: 610px) {
-  .sld-line { flex-wrap: wrap; gap: 4px; padding: 10px 4px; }
-  .sld-line-main { padding: 5px; gap: 6px; }
-  .sld-move { flex-direction: row; }
-  .sld-preview { width: 100%; }
-  .sld-top .ds-pick-btn b { max-width: max(90px, 100cqw - 200px); }
+  .sld-work { grid-template: none / minmax(0, 1fr); gap: 12px; }
+  .sld-rail { position: static; grid-row: auto; }
+  .sld-side { grid-column: auto; }
+  .sld-pages { display: flex; max-height: none; overflow: auto hidden; padding-bottom: 4px; }
+  .sld-page { flex: 0 0 148px; }
+  .sld-page .sld-tile { grid-template-columns: minmax(0, 1fr); padding: 6px; }
+  .sld-page .sld-cap-text { grid-column: 1; }
+  .sld-page .sld-no { justify-self: start; height: 18px; }
+  .sld-move { left: auto; right: 4px; top: 3px; flex-direction: row; }
+  .sld-page.on .sld-no { height: 26px; }
 }
 
 /* The library and show are native modal dialogs, outside the repaintable app. */
@@ -153,8 +189,11 @@
 .sld-shelf [aria-current] { outline: 2px solid var(--accent); }
 .sld-placeholder { display: grid; align-items: center; height: 100%; background: #153153; color: white; padding: 10%; font-size: 6cqw; }
 .sld-show[open] { display: grid; place-items: center; background: #08090b; width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; }
-.sld-show .sld-frame { width: min(100vw, 177.777dvh); border: none; border-radius: 0; outline: none; }
+.sld-show .sld-frame { position: relative; width: min(100vw, 177.777dvh); border: none; border-radius: 0; outline: none; }
 .sld-show .sld-img { object-fit: contain; }
+.sld-face { display: contents; }
+.sld-sharp { position: absolute; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.sld-sharp.on { visibility: visible; }
 .sld-controls { position: absolute; bottom: 10px; display: flex; align-items: center; gap: 6px; background: #13151be8; color: white; border-radius: 14px; padding: 3px 8px; font-size: 14px; }
 .sld-controls button { background: transparent; color: inherit; min-height: 36px; min-width: 36px; padding: 5px 9px; border-radius: 10px; display: grid; place-items: center; }
 .sld-controls button:hover { background: #ffffff30; }
@@ -162,12 +201,14 @@
 .sld-controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 .sld-top .ds-pick:not(.open) .ds-pick-menu { display: none; }
 .sld-shelf .sld-purpose { font-size: 12px; line-height: 1.5; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sld-line:has(.sld-mock, .sc-page) .sld-rough { display: inline; }
+.sld-rough { display: inline; }
 .sld-rough { display: none; }
+.sld-stage:has(.sld-mock, .sc-page) .sld-rough { display: inline-flex; }
 .sld-show.idle { cursor: none; }
 .sld-show.idle .sld-controls { opacity: 0; pointer-events: none; }
 @container (max-width: 610px) {
-  .sld-top { position: relative; }
+
   .sld-top .ds-pick { position: static; }
-  .sld-top .ds-pick-menu { top: 40px; min-width: 0; width: 100%; max-width: 100%; }
+  .sld-top .ds-pick-menu { top: 54px; min-width: 0; width: 100%; max-width: 100%; }
 }
+.sld-edit svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

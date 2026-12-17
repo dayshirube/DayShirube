@@ -146,6 +146,7 @@ def save_profile(data: Path, req: dict) -> None:
 PREFS = {
     "notify_os": (bool, "計画を OS の通知で知らせる"),
     "notify_chat": (bool, "チャットの返答が終わったら OS の通知で知らせる"),
+    "notify_ai_allowance": (bool, "AI の利用枠が増えたら画面で知らせる"),
     "notify_sound": (bool, "通知で音を鳴らす"),
     "notify_sound_name": (str, "通知音"),
     "notify_sound_windows": (str, "通知音"),
@@ -162,13 +163,14 @@ PREFS = {
     "ask_mode": (str, "画面のボタンから AI に頼むとき"),
     chat_quota.PREFERENCE: (str, "Claude の利用上限に達したとき"),
     chat_quota.CODEX_PREFERENCE: (str, "Codex の利用上限に達したとき"),
+    "outside_guard": (bool, "外の文章を読んだ会話では、送信の前に確認する"),
     "skill_pick": (bool, "依頼に合うスキルを DayShirube AI で選んで渡す"),
     "skill_grow": (bool, "スキルの気づきを記録し、改善案を自動で作る"),
     "skill_grow_auto_adopt": (bool, "スキルの小さな直しは確認せずに採用する"),
     "skill_seed": (bool, "合うスキルが無かった依頼から、新しいスキルの案を作る"),
 }
 
-PREFS_ON = {"pack_welcome", "notify_sound", "notify_review"}
+PREFS_ON = {"outside_guard", "pack_welcome", "notify_sound", "notify_review"}
 REVIEW_AT = re.compile(r"(?:1[2-9]|2[0-3]):[0-5]\d")   # 棚卸を時刻で知らせるとき（その日のうち。tools/parts/19_plan_notify.py と同じ）
 CHAT_MODES = ("safe", "auto")   # 新しい会話の許可。safe＝データの変更は確認（使い始めはこちら）・auto＝おまかせ
 ASK_MODES = ("draft", "send")   # 画面のボタンから AI に頼むとき。draft＝下書きに入れる・send＝すぐ送る

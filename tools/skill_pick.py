@@ -3,7 +3,7 @@
 AI は自分でもスキルを選ぶが、数が増えると選び間違い・使い忘れが出る。送る前に Decisions API（速く安い。tools/decide.py）で
 その会話の場所で使えるスキルから 0〜2 個を選び、「まずこれを読んで」とシステムの指示に足す。チャットには「スキルの選択」と出す。
 
-- 選ぶ元: ユーザー共通（~/.claude/skills・~/.agents/skills）・ワークスペース・作業フォルダの .claude/skills。同じ名前は近い場所を優先
+- Local candidates are scoped to the current agent, account and working directory.
 - 送るもの: 依頼の文（先頭 2000 字）と、スキルの名前と説明だけ。手順書の本文は送らない
 - Cloud に接続済みなら入口の skill_pick（代金は試用枠・利用枠）で選ぶ。未接続のときは個人の OpenAI の API キーを使う
 - 止める: 設定の skill_pick がオフ・profile.yaml の bridge_ai: false・OpenAI のキーも Cloud のつなぎも無い・API が遅い／失敗したとき（チャットはそのまま進む）
@@ -47,22 +47,58 @@ def _front(md: Path) -> dict:
     return fm
 
 
-def available(ws: Path, cwd: Path) -> list[dict]:
-    """この場所の AI が使えるスキル（name・description・scope）。近い場所が先（同じ名前は上書き）。"""
+def _roots(cwd: Path, agent: str):
+    """Highest priority first. Isolated accounts must not borrow another account's skills."""
+    import claude_accounts
+    import codex_accounts
     home = Path.home()
-    dirs = [("user", home / ".claude" / "skills"), ("user", home / ".agents" / "skills"),
-            ("workspace", ws / ".claude" / "skills"), ("folder", cwd / ".claude" / "skills")]
-    if cwd.resolve() != ws.resolve():
-        dirs = [d for d in dirs if d[0] != "workspace"]
-    out: dict[str, dict] = {}
-    for scope, d in dirs:
-        for md in sorted(d.glob("*/SKILL.md")) if d.is_dir() else []:
+    if claude_accounts.is_claude(agent):
+        config = (claude_accounts.ManagedClaude({"id": agent, "name": ""}).home
+                  if agent != "claude" else Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude"))
+        return [cwd / ".claude", config]
+    shared = [cwd / ".agents", home / ".agents"]
+    if agent == "antigravity":
+        return shared
+    if agent == "codex":
+        return shared + [Path(os.environ.get("CODEX_HOME") or home / ".codex")]
+    if agent == "codex-api":
+        from agents import CodexAPI
+        return shared + [CodexAPI().home()]
+    if codex_accounts.STORE.owns(agent):
+        return shared + [codex_accounts.ManagedCodex({"id": agent, "name": ""}).home]
+    return []
+
+
+def _catalog(ws: Path, cwd: Path, agent: str) -> dict:
+    """Local metadata only. A nearby copy shadows the user copy even without a description."""
+    out = {}
+    local_scope = "workspace" if cwd == ws else "folder"
+    for root in reversed(_roots(cwd, agent)):
+        for md in sorted((root / "skills").glob("*/SKILL.md")):
+            if not md.is_file():
+                continue
             fm = _front(md)
-            name = str(fm.get("name") or md.parent.name)
-            desc = str(fm.get("description") or "").strip()
-            if desc:
-                out[name] = {"name": name, "description": desc[:500], "scope": scope}
-    return list(out.values())
+            name = fm.get("name") or md.parent.name
+            if re.fullmatch(r"[\w.-]{1,100}", name) and name not in (".", ".."):
+                out[name] = {"name": name, "description": fm.get("description", "")[:500],
+                             "scope": local_scope if root.parent == cwd else "user", "path": md}
+    return out
+
+
+def document(ws, cwd, agent, name):
+    """Use the same search order for selection, delivery and measurement."""
+    if agent == "bridge-ai":
+        import bridge_ai_agent
+        return bridge_ai_agent.find_skill(ws, name)
+    return _catalog(ws, cwd, agent).get(name, {}).get("path")
+
+
+def available(ws: Path, cwd: Path, agent: str = "") -> list[dict]:
+    """The seed generator needs the union. Chats pass their actual agent."""
+    if agent == "bridge-ai":
+        return cloud_skills(ws)
+    out = _catalog(ws, cwd, agent) if agent else {**_catalog(ws, cwd, "claude"), **_catalog(ws, cwd, "codex")}
+    return [s for s in out.values() if s["description"]]
 
 
 def cloud_skills(ws: Path) -> list[dict]:
@@ -141,10 +177,15 @@ def pick(ws: Path, message: str, skills: list[dict], context: str = "", cloud: d
     return {"skills": out, "cost": cost, "sec": sec, "extra": (d.get("answers") or [])[1:]}
 
 
-def hint(picked: list[dict]) -> str:
+def hint(picked: list[dict], paths: dict) -> str:
     if not picked:
         return ""
-    names = "、".join(f"/{x['name']}" for x in picked)
+    labels = []
+    for item in picked:
+        name = item["name"]
+        path = paths.get(name)
+        labels.append(f"/{name} (" + json.dumps(str(path), ensure_ascii=False) + ")" if path else f"/{name}")
+    names = "、".join(labels)
     return (f"DayShirube がこの依頼に合いそうなスキルとして {names} を選びました（Decisions API の自動の選択）。"
             "依頼に合っていれば、作業を始める前にそのスキルを読んで手順に従ってください。合わなければ使わなくてかまいません。")
 
@@ -209,39 +250,53 @@ def prune(ws: Path, today: dt.date | None = None) -> int:
         return len(rows) - len(keep)
 
 
-def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja") -> tuple[str, dict | None]:
+def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja", measurement=None) -> tuple[str, dict | None]:
     """(システムの指示に足す文, チャットに出すイベント)。使わないとき・失敗したときは ("", None か知らせ)。"""
-    text, ev, _ = for_claude(ws, prof, cwd, message, agent, language=language, plan=False)
+    text, ev, _ = for_claude(ws, prof, cwd, message, agent, language=language, plan=False, measurement=measurement)
     return text, ev
 
 
 def for_claude(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja",
-               plan: bool = True) -> tuple[str, dict | None, dict | None]:
+               plan: bool = True, measurement=None) -> tuple[str, dict | None, dict | None]:
     """for_chat plus the lean Claude Code setup (tools/chat_plan.py) from the same call: (text, event, plan or None).
     The setup needs the personal OpenAI key (the Cloud skill_pick answers only the skill question)."""
     import chat_plan
     import cloud_link
     import skill_seed
 
+    if measurement is None:
+        measurement = {}
+    measurement["state"] = "skip" if enabled(prof) else "off"
     if not enabled(prof) or skill_seed.trivial(message):
         return "", None, None
     cloud = cloud_link.load(ws)
     extra = list(chat_plan.QUESTIONS) if plan else None
-    # 候補: DayShirube AI は自分が読めるスキル、Claude・Codex はその場所（cwd）で使えるスキル。Cloud でも同じ
-    skills = cloud_skills(ws) if agent == "bridge-ai" and cloud else available(ws, cwd)
+    skills = available(ws, cwd, agent)
+    paths = {s["name"]: s.get("path") for s in skills[:250]}
+    if skills:
+        measurement["state"] = "failed"
     if not skills and not extra:
         return "", None, None
     en = language == "en"
     picked = None
     try:
-        res = pick(ws, message, skills, cloud=cloud, extra=extra)
+        choices = [{k: s[k] for k in ("name", "description")} for s in skills]
+        res = pick(ws, message, choices, cloud=cloud, extra=extra)
+        if any(item["name"] not in paths for item in res["skills"]):
+            raise ValueError("Picker returned an unknown skill")
+        if any(paths[item["name"]] and not paths[item["name"]].is_file() for item in res["skills"]):
+            raise ValueError("Selected skill disappeared")
     except Exception:   # キーが無い・つながらない・遅い: チャットは止めない
         got = []
         text = "Automatic selection was unavailable. The chat will continue." if en else "自動選択ができなかったため、チャットを続けます"
     else:
         picked = chat_plan.read_answers(res.get("extra") or []) if extra else None
         if skills:
-            record(ws, cwd, message, res, agent)
+            import ai_history
+            measurement.update(state="selected" if res["skills"] else "none",
+                               names=[item["name"] for item in res["skills"]])
+            if not measurement.get("private") and not ai_history.no_record(message):
+                record(ws, cwd, message, res, agent)
         got = res["skills"]
         if not got:
             return "", None, picked
@@ -249,4 +304,4 @@ def for_claude(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, lan
         text = sep.join(fmt.format(**skill) for skill in got)
     source = "DayShirube Cloud" if cloud else ("Personal OpenAI API key" if en else "個人の OpenAI API キー")
     name = f"Skill selection ({source})" if en else f"スキルの選択（{source}）"
-    return hint(got), {"k": "skill_pick", "name": name, "text": text}, picked
+    return hint(got, paths), {"k": "skill_pick", "name": name, "text": text}, picked

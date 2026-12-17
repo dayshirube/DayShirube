@@ -79,5 +79,17 @@ Object.assign(UI_MESSAGES_EN, {
   "選んで反映": "Review changes",
   "インターネット接続": "Internet access",
   "コマンドが、まだ許可していない接続先と通信しようとしています。": "A command is trying to reach a host you have not allowed yet.",
-  "書き込み先や通信先の制限を外して実行します。": "Runs without the usual limits on where it can write and connect."
+  "書き込み先や通信先の制限を外して実行します。": "Runs without the usual limits on where it can write and connect.",
+  "、": ", ",
+  "{0} ほか{1}件": "{0} and {1} more",
+  "Web 検索など": "Web search",
+  "外の文章あり": "Outside text",
+  "外の文章の参照先：{0}": "Outside sources: {0}",
+  "この会話では許可": "Allow in this chat",
+  "この会話では、表示された送信先への同じ種類の操作を次回から確認しません": "In this chat, stop asking about the same kind of action for the destination shown",
+  "この会話で Claude は次を読みました。外の文章には AI への偽の指示が混ざることがあるため、送信・公開・制限を外した実行の前に確認します。": "Claude read the following in this chat. Outside text can hide instructions aimed at the AI, so you are asked before anything is sent, published or run without limits.",
+  "外の文章を読んだ会話では、送信の前に確認する": "Ask before sending in chats that have read outside text",
+  "Claude が Web やメールなどを読んだ会話では、「おまかせ」でも、送信・公開・制限を外した実行の前に承認カードで確認します": "When Claude has read web pages, mail or similar in a chat, you are asked before it sends, publishes or runs without limits, even in auto mode",
+  "承認の記憶": "Remembered approvals",
+  "「次回も許可」「この会話では許可」で覚えた操作を忘れさせます": "Forget actions remembered with \"Allow again next time\" or \"Allow in this chat\""
 });

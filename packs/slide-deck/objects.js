@@ -3,7 +3,67 @@
 (function () {
   "use strict";
   const hex = v => typeof v === "string" && /^[0-9a-f]{6}$/i.test(v);
-  function objects(target, s, T) {
+  // Only copy drawing properties. Never retain live bindings, links or paths.
+  function textStyle(o = {}) {
+    const style = {};
+    for (const k of ["fontSize", "paraSpaceAfter", "charSpacing"]) if (Number.isFinite(o[k])) style[k] = o[k];
+    for (const k of ["bold", "italic", "breakLine"]) if (typeof o[k] === "boolean") style[k] = o[k];
+    if (hex(o.color)) style.color = o.color;
+    if (["left", "right", "center"].includes(o.align)) style.align = o.align;
+    if (["top", "bottom", "middle"].includes(o.valign)) style.valign = o.valign;
+    if (o.bullet) style.bullet = Number.isFinite(o.bullet.indent) ? { indent: o.bullet.indent } : true;
+    return style;
+  }
+  const runs = list => list.map(r => ({ text: String(r?.text ?? ""), options: textStyle(r?.options) }));
+  function shapeStyle(o) {
+    const fill = { color: hex(o.fill?.color) ? o.fill.color : "2463CA" };
+    if (o.fill?.type === "none") fill.type = "none";
+    if (Number.isFinite(o.fill?.transparency)) fill.transparency = o.fill.transparency;
+    const line = hex(o.line?.color) ? { color: o.line.color } : { type: "none" };
+    if (o.line?.type === "none") line.type = "none";
+    if (Number.isFinite(o.line?.width)) line.width = o.line.width;
+    if (o.line?.dashType === "dash") line.dashType = "dash";
+    if (o.line?.endArrowType === "triangle") line.endArrowType = "triangle";
+    const style = { fill, line, flipV: !!o.flipV };
+    if (Array.isArray(o.points)) style.points = o.points.flatMap(p => p?.close ? [{ close: true }] :
+      Number.isFinite(p?.x) && Number.isFinite(p?.y) ? [{ x: p.x, y: p.y }] : []);
+    return style;
+  }
+  objects.copy = ({ type, o, value, group }) => {
+    const { x, y, w, h } = o;
+    const item = { type, x, y, w, h, group };
+    if (type === "picture") {
+      item.image = value;
+      item.fit = o.fit;
+      if (o.crop) item.crop = { ...o.crop };
+    }
+    else if (type === "text") {
+      item.style = textStyle(o);
+      if (Array.isArray(value)) {
+        item.runs = runs(value);
+        item.text = item.runs.map(r => r.text + (r.options.breakLine ? "\n" : "")).join("").trimEnd();
+      } else item.text = String(value ?? "");
+    } else {
+      item.style = shapeStyle(o);
+      item.style.w = w;
+      item.style.h = h;
+    }
+    return item;
+  };
+  // Normalized position in the overflow, just like CSS object-position.
+  function cropOf(crop) {
+    if (!crop || ![crop.x, crop.y, crop.zoom].every(Number.isFinite)) return null;
+    return { x: Math.min(1, Math.max(0, crop.x)), y: Math.min(1, Math.max(0, crop.y)),
+      zoom: Math.max(1, Math.min(5, crop.zoom)) };
+  }
+  objects.frame = (o, width, height) => {
+    const { zoom, x, y } = o.crop || { zoom: 1, x: .5, y: .5 };
+    const contain = !o.crop && o.fit === "contain";
+    const scale = (contain ? Math.min : Math.max)(o.w / width, o.h / height) * zoom;
+    const w = width * scale, h = height * scale;
+    return { w, h, x: (o.w - w) * x, y: (o.h - h) * y, contain };
+  };
+  function objects(target, s, T, media) {
     const canvas = s.canvas?.kind === s.kind ? s.canvas : {};
     const counters = new Map();
     function emit(type, value, base, extra) {
@@ -33,8 +93,22 @@
         if (type !== "line") o.fill = { ...o.fill, color: delta.color };
         if (o.line?.color === base.fill?.color || type === "line") o.line = { ...o.line, color: delta.color };
       }
-      if (target.capture) target.capture({ type, value, o, key, source, extra });
-      else if (type === "text") target.addText(value, o);
+      const group = typeof delta.group === "string" && /^[a-z0-9]{1,32}$/.test(delta.group) ? delta.group : undefined;
+      if (group && !target.capture) o.objectName = "DSGroup_" + group;
+      if (type === "picture") o.crop = cropOf(delta.crop);
+      if (target.capture) target.capture({ type, value, o, key, source, extra, group });
+      else if (type === "picture") {
+        const m = media.image(value);
+        if (!m) throw new Error("Missing slide picture");
+        const f = objects.frame(o, m.w, m.h);
+        const image = { path: m.file, altText: extra ? "Pasted picture" : "Photo",
+          x: o.x, y: o.y, w: f.w, h: f.h };
+        if (o.objectName) image.objectName = o.objectName;
+        if (f.contain) { image.x += f.x; image.y += f.y; }
+        else if (o.crop) image.sizing = { type: "crop", w: o.w, h: o.h, x: -f.x, y: -f.y };
+        else image.sizing = { type: "cover", w: o.w, h: o.h };
+        target.addImage(image);
+      } else if (type === "text") target.addText(value, o);
       else target.addShape(type, o);
     }
     return {
@@ -42,6 +116,13 @@
       addText: (value, o) => emit("text", value, o),
       addShape: (type, o) => emit(type, null, o),
       addImage: o => target.addImage(o),
+      photo: (path, box) => emit("picture", path, box),
+      photoFrame: o => {
+        // A template hairline must not intercept clicks or stay behind after a move.
+        const edit = canvas.edits?.["picture-" + counters.get("picture")];
+        if (!target.capture && !edit) emit("rect", null, o);
+        else counters.set("rect", (counters.get("rect") || 0) + 1);
+      },
       addChart: (...args) => target.addChart(...args),
       // A PowerPoint data chart has no independent shapes. Draw it for context
       // without consuming keys belonging to other editable elements.
@@ -51,10 +132,27 @@
       }) : null,
       added(behind) {
         for (const item of Array.isArray(canvas.added) ? canvas.added : []) {
-          if (!item || !!item.behind !== behind || !["text", "rect", "ellipse", "rightArrow"].includes(item.type)) continue;
+          if (!item || !!item.behind !== behind) continue;
           const box = { x: 1, y: 1, w: 2, h: 1 };
-          if (item.type === "text") emit("text", String(item.text ?? ""), T({ ...box, fontSize: 20 }), item);
-          else emit(item.type, null, { ...box, fill: { color: "2463CA" }, line: { type: "none" } }, item);
+          if (item.type === "picture") {
+            const file = item.image;
+            if (typeof file === "string" && ((file.startsWith("media/") &&
+                file.split("/").every(part => part && part !== "." && part !== ".." && !/[\\:]/.test(part))) ||
+                (target.capture && /^draft-[a-z0-9]+$/.test(file)))) {
+              emit("picture", file, { ...box, fit: item.fit === "contain" ? "contain" : "cover" }, item);
+            }
+          } else if (item.type === "text") {
+            const value = Array.isArray(item.runs) && item.runs.length ? runs(item.runs) : String(item.text ?? "");
+            emit("text", value, T({ ...box, fontSize: 20, ...textStyle(item.style) }), item);
+          } else if (["rect", "ellipse", "rightArrow", "line", "diamond", "chevron", "roundRect", "custGeom"].includes(item.type)) {
+            const style = shapeStyle(item.style || {});
+            if (item.type === "custGeom" && !style.points?.length) continue;
+            if (style.points && item.style.w > 0 && item.style.h > 0) {
+              box.w = item.style.w;
+              box.h = item.style.h;
+            }
+            emit(item.type, null, { ...box, ...style }, item);
+          }
         }
       },
     };

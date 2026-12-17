@@ -4,9 +4,9 @@
 .nbl-bar .btn svg { width: 15px; height: 15px; }
 .nbl-crumb { font-size: calc(13px * var(--fs, 1)); color: var(--ink-3); }
 .nbl-space { flex: 1; }
-.nbl-tabs { display: inline-flex; gap: 4px; }
+.nbl-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 2px; background: var(--surface-2); border-radius: 12px; }
 .nbl-tabs button { width: 28px; height: 28px; border-radius: 9px; font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); background: var(--surface-2); border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
-.nbl-tabs button:hover { color: var(--ink); } .nbl-tabs button.on { background: var(--accent); color: #fff; }
+.nbl-tabs button:hover { color: var(--ink); } .nbl-tabs button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
 .nbl-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
 .nbl-main { min-width: 0; padding: 28px 34px 22px; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring); }
 .nbl-kicker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }

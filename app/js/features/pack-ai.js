@@ -50,6 +50,15 @@ function screenAiMenu() {
   m.innerHTML = `<button type="button" role="menuitem" data-screen-ai="ask">${I.chat}<span>${tr("この画面について聞く")}</span></button>
     <button type="button" role="menuitem" data-screen-ai="change">${I.edit}<span>${tr("この画面を自分用に変える")}</span></button>
     ${packCommunity.eligible(packAiOf($("#view").dataset.route)) ? `<button type="button" role="menuitem" data-screen-ai="community">${I.users}<span>${tr("この画面の相談")}</span></button>` : ""}`;
+  const action = PACK_CHAT.get($("#view").dataset.route)?.action;
+  if (action) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    item.innerHTML = `${I.plus}<span>${esc(tr(action.label))}</span>`;
+    item.onclick = () => { screenAiMenuClose(true); action.run(); };
+    m.prepend(item);
+  }
   document.body.append(m);
   const r = b.getBoundingClientRect();
   m.style.right = `${Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, innerWidth - r.right))}px`;

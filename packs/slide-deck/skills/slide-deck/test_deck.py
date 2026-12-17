@@ -46,6 +46,47 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(descriptions.count("Photo"), 2)
             self.assertGreaterEqual(descriptions.count("Logo"), 2)
 
+    def test_editable_groups_keep_coordinates_and_independent_ids(self):
+        modules = deck.CACHE / "node_modules"
+        if not shutil.which("node") or not all((modules / dep).is_dir() for dep in ("pptxgenjs", "jszip", "sharp", "lucide-static")):
+            self.skipTest("Local export dependencies are not installed")
+        rec = record("title", {})
+        rec["deck"]["slides"][0]["canvas"] = {
+            "kind": "title", "edits": {"text-1": {"group": "a"}},
+            "added": [
+                dict(type="rect", group="b", id="1", x=1, y=2, w=2, h=1),
+                dict(type="ellipse", group="a", id="2", x=6, y=4, w=1, h=1),
+                dict(type="text", group="b", id="3", x=3, y=2, w=3, h=1, text="Copy"),
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp, patch.object(deck, "ensure_node_modules", return_value=modules):
+            output = Path(tmp) / "groups.pptx"
+            picture = "media/clipboard/" + "a" * 64 + ".png"
+            file = Path(tmp) / picture
+            file.parent.mkdir(parents=True)
+            shutil.copyfile(deck.HERE.parents[1] / "docs/direct.png", file)
+            rec["deck"]["slides"][0]["canvas"]["added"].append(
+                dict(type="picture", id="4", image=picture, x=2, y=2, w=1, h=1, group="b",
+                     crop=dict(x=0.5, y=0.25, zoom=2)))
+            with patch.object(deck, "FILES", Path(tmp)):
+                deck.build_pptx(rec, str(output), "Meiryo UI")
+            with zipfile.ZipFile(output) as archive:
+                xml = ET.fromstring(archive.read("ppt/slides/slide1.xml"))
+        ids = [n.get("id") for n in xml.findall(".//{*}cNvPr")]
+        self.assertEqual(len(ids), len(set(ids)))
+        groups = xml.findall(".//{*}grpSp")
+        self.assertEqual([len(g.findall("{*}sp")) for g in groups], [2, 2])
+        group = next(g for g in groups if "Copy" in g.itertext())
+        self.assertEqual(len(group.findall("{*}pic")), 1)
+        crop = group.find("{*}pic/{*}blipFill/{*}srcRect")
+        self.assertEqual((crop.get("t"), crop.get("b")), ("12500", "37500"))
+        self.assertEqual(crop.get("l"), crop.get("r"))
+        transform = group.find("{*}grpSpPr/{*}xfrm")
+        self.assertEqual(transform[0].attrib, transform[2].attrib)
+        self.assertEqual(transform[1].attrib, transform[3].attrib)
+        self.assertEqual(transform[0].attrib, {"x": "914400", "y": "1828800"})
+        self.assertEqual(transform[1].attrib, {"cx": "4572000", "cy": "914400"})
+
     def test_windows_node_and_npm_in_program_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "Program Files 日本語"

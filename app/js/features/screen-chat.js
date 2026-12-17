@@ -28,7 +28,10 @@ const screenChat = (() => {
     if (!box) { current = null; return; }
     const ta = $(".chat-input", box);
     ta.rows = 1;
-    if (!chatLocked()) ta.placeholder = current.msgs.length ? tr("続けて聞く…") : tr("この画面について聞く…");
+    if (!chatLocked()) {
+      const hint = PACK_CHAT.get(current.route)?.placeholder;
+      ta.placeholder = current.msgs.length ? tr("続けて聞く…") : tr(hint || "この画面について聞く…");
+    }
     chatGrow(ta);
   }
 

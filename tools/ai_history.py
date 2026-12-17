@@ -44,6 +44,11 @@ def _db(root):
             db.execute("PRAGMA secure_delete=ON")
             db.execute("CREATE TABLE IF NOT EXISTS turns (segment TEXT PRIMARY KEY, at REAL, context TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, at REAL, body TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS effect_requests (id TEXT PRIMARY KEY, at REAL, body TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS effect_settings (key TEXT PRIMARY KEY, at REAL)")
+            db.execute("CREATE TABLE IF NOT EXISTS effect_gaps (start REAL, ending REAL)")
+            db.execute("CREATE TABLE IF NOT EXISTS skill_seen (key TEXT PRIMARY KEY, at REAL, version TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS skill_detected (at REAL, body TEXT)")
             yield db
     finally:
         db.close()
@@ -54,7 +59,11 @@ def purge(root):
         if (root / ".bridge" / "ai_history.sqlite3").exists():
             cutoff = time.time() - RETENTION
             with _db(root) as db:
+                db.execute("DELETE FROM skill_seen WHERE at <= ?", (cutoff,))
+                db.execute("DELETE FROM skill_detected WHERE at <= ?", (cutoff,))
                 db.execute("DELETE FROM events WHERE at <= ?", (cutoff,))
+                db.execute("DELETE FROM effect_gaps WHERE ending <= ?", (cutoff,))
+                db.execute("DELETE FROM effect_requests WHERE at <= ?", (cutoff,))
                 db.execute("DELETE FROM turns WHERE at <= ?", (cutoff,))
     except _ERRORS:
         _warn(root)
@@ -70,14 +79,18 @@ def _digest(token, text):
     return hashlib.sha256((token + "\0" + text).encode()).hexdigest()
 
 
+def no_record(message):
+    return bool(re.search(
+        r"(?:記録|保存)しないで|(?:履歴|ログ)に(?:は)?残さないで|(?:do not|don't) (?:log|record|save) this", message, re.I))
+
+
 class Turn:
     """One agent's part of a request. Handoffs keep the first message reference."""
 
     def __init__(self, root, job, env, jid, agent, message, session, thread, previous=None):
         self.root = root
         self.token = uuid.uuid4().hex
-        self.disabled = previous.disabled if previous else bool(re.search(
-            r"(?:記録|保存)しないで|(?:履歴|ログ)に(?:は)?残さないで|(?:do not|don't) (?:log|record|save) this", message, re.I))
+        self.disabled = previous.disabled if previous else no_record(message)
         self.context = {"request": jid, "segment": self.token, "agent": agent}
         if previous:
             self.context.update({k: previous.context[k] for k in ("ref", "origin", "source_native") if k in previous.context})
@@ -219,9 +232,22 @@ def change(root, req):
 
 def source(data, did, parts):
     row = next((r for r in ledger.load(data) if r["id"] == did), {})
-    ctx = row.get("history") or {}
+    return source_for_context(row.get("history") or {}, parts)
+
+
+def source_for_context(ctx, parts, *, reply=False):
     if not ctx.get("thread") or not ctx.get("ref"):
         return {}
-    matches = [m["text"] for seg, _, messages in parts(ctx["thread"]) if seg["native"] == ctx.get("source_native")
-               for m in messages if m["role"] == "user" and _digest(ctx["origin"], m.get("text", "")) == ctx["ref"]]
-    return {"thread": ctx["thread"], "text": matches[0] if len(matches) == 1 else None}
+    matches = [(messages, i) for seg, _, messages in parts(ctx["thread"]) if seg["native"] == ctx.get("source_native")
+               for i, m in enumerate(messages) if m["role"] == "user" and _digest(ctx["origin"], m.get("text", "")) == ctx["ref"]]
+    if len(matches) != 1:
+        return {"thread": ctx["thread"], "text": None}
+    messages, index = matches[0]
+    result = {"thread": ctx["thread"], "text": messages[index]["text"]}
+    if reply:
+        for message in messages[index+1:]:
+            if message["role"] == "user":
+                break
+            if message["role"] in ("ai", "assistant") and message.get("text"):
+                result["reply"] = message["text"]
+    return result

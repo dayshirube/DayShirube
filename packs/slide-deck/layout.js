@@ -136,14 +136,7 @@ function photo(slide, p, x, y, w, h, fit = "cover") {
     slide.addText(p ? "（画像を読み込めません）" : "（画像: 未指定）", T({ x, y, w, h, fontSize: 12, color: C.sub, align: "center", valign: "middle" }));
     return null;
   }
-  if (fit === "contain") {
-    const r = Math.min(w / m.w, h / m.h);
-    slide.addImage({ path: m.file, altText: "Photo", x: x + (w - m.w * r) / 2, y: y + (h - m.h * r) / 2, w: m.w * r, h: m.h * r });
-  } else {
-    // pptxgenjs crops from the picture's own proportions (w, h) to the box in sizing.
-    const r = Math.max(w / m.w, h / m.h);
-    slide.addImage({ path: m.file, altText: "Photo", x, y, w: m.w * r, h: m.h * r, sizing: { type: "cover", w, h } });
-  }
+  slide.photo(p, { x, y, w, h, fit });
   return m;
 }
 
@@ -498,7 +491,7 @@ const kinds = {
     const m = photo(slide, p, a.x, a.y, a.w, a.h - cap, layout === "fill" ? "cover" : "contain");
     if (m && layout !== "fill") {   // a hairline around screenshots and diagrams so light edges do not fade into the slide
       const r = Math.min(a.w / m.w, (a.h - cap) / m.h), iw = m.w * r, ih = m.h * r;
-      slide.addShape(S.rect, { x: a.x + (a.w - iw) / 2, y: a.y + (a.h - cap - ih) / 2, w: iw, h: ih, fill: { type: "none" }, line: { color: C.line, width: 0.75 } });
+      slide.photoFrame({ x: a.x + (a.w - iw) / 2, y: a.y + (a.h - cap - ih) / 2, w: iw, h: ih, fill: { type: "none" }, line: { color: C.line, width: 0.75 } });
     }
     if (cap) slide.addText(b.caption, T({ x: a.x, y: a.y + a.h - cap + 0.08, w: a.w, h: 0.32, fontSize: 12, color: C.sub, align: "center" }));
   },
@@ -559,7 +552,7 @@ const kinds = {
 function draw(slide, s, i, media) {
   MEDIA = media;
   tracker = deck.slides.slice(0, i).reverse().find(x => x.kind === "section")?.title || "";
-  const layer = objects(slide, s, T);
+  const layer = objects(slide, s, T, media);
   layer.added(true);
   (Object.hasOwn(kinds, s.kind) ? kinds[s.kind] : kinds.bullets)(layer, s, i + 1);
   layer.added(false);

@@ -1,6 +1,12 @@
 # データ構成
 
-> 最終更新: 2026-12-17
+> 最終更新: 2026-12-18
+> 変更履歴: 2026-12-18 スキル評価の更新番号、外部変更の検出区間と直接編集の保存先を追記
+> 変更履歴: 2026-12-18 手直しの理由を任意評価に追加
+> 変更履歴: 2026-12-17 スキルの効果測定の保存範囲を追記
+> 変更履歴: 2026-12-17 スキルの復元用データと保持件数を追記
+> 変更履歴: 2026-12-17 決定の出どころと操作・承認の保存範囲を追記
+> 変更履歴: 2026-12-17 外の文章を読んだ会話の印（.bridge/chat_outside.json）を追記
 > 変更履歴: 2026-12-17 スキルの選択の記録の保存期間（30日）を追記
 > 変更履歴: 2026-12-17 決定の台帳（decisions.yaml）を追記
 > 変更履歴: 2026-12-15 Mac の負荷履歴の保存先を追記
@@ -96,16 +102,22 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 
 | パス | 内容 |
 |---|---|
-| `data/profile.yaml` | 勤務時間・昼休み（曜日別の上書き `lunch_by_weekday` あり）・朝食・夕食の目安（`breakfast`・`dinner`。各 `start`・`end` を `HH:MM` で指定し、目安が無ければ `null`）・出社日・固定会議・祝日・単発の予定や半休（`schedule_exceptions`）・通知・バックアップ・対応タスクへの作業ログの自動記録（`preferences.auto_worklog`）・パックの画面を初めて開いたとき AI と始める案内を出すか（`preferences.pack_welcome`。既定はオン）・チャットの依頼に合うスキルの自動の選択（`preferences.skill_pick`。選んだ記録は `.bridge/skill_picks.jsonl`。30日を過ぎた行は自動で消す）・スキルの気づき記録と改善案の自動作成（`preferences.skill_grow`。既定はオフ）・そのうち小さな直しの自動採用（`preferences.skill_grow_auto_adopt`。既定はオフ。採用の記録は `.bridge/skill_auto_adopted.json`）・合うスキルが無かった依頼から新しいスキルの案を作るか（`preferences.skill_seed`。既定はオフ。案は `.bridge/skill_seeds/`、見送った名前と前回の確認は `.bridge/skill_seed_state.json`）・スマホから開く入口と DayShirube Cloud へのつなぎ（`preferences.remote`・`remote_cloud`）・資料を Word にするときの書体（`preferences.office_font`。既定は Yu Gothic）・Bridge AI を使うか（`bridge_ai: false` で OpenAI の API に送る機能を止める）・個人APIキーで使うこのPCの予算目安（`bridge_ai_quota` の `monthly_usd`・`extra_usd`・`extra_month`）の設定 |
+| `data/trend-watch/editions/` | 標準版「毎日のトレンド」の一覧 `index.js` と、日付ごとの `edition.js`・写真・動画。パックの配布物には入れない。 |
+| `data/pack-store/trend-watch.json`・`data/pack-store/trend-watch/` | 既読・感想・学ぶリストなど。深掘りは日付別の個別記録、書き方の決まりは `learned.md`。手元版と共通。 |
+| `data/pack-store/cloud-costs.json` | 「クラウド運用室」の環境の設定（`envs`・`azure`）・月ごとの費用・固定費・利用量・変更案・決めたこと。ログイン情報は入れない。取得結果の控えは `.bridge/cloud-costs/`（消してよい） |
+| `data/profile.yaml` | 勤務時間・昼休み（曜日別の上書き `lunch_by_weekday` あり）・朝食・夕食の目安（`breakfast`・`dinner`。各 `start`・`end` を `HH:MM` で指定し、目安が無ければ `null`）・出社日・固定会議・祝日・単発の予定や半休（`schedule_exceptions`）・通知・バックアップ・対応タスクへの作業ログの自動記録（`preferences.auto_worklog`）・パックの画面を初めて開いたとき AI と始める案内を出すか（`preferences.pack_welcome`。既定はオン）・外の文章を読んだ会話で送信の前に確認するか（`preferences.outside_guard`。既定はオン。読んだ先と許可した相手は `.bridge/chat_outside.json`、新しい500会話分）・チャットの依頼に合うスキルの自動の選択（`preferences.skill_pick`。選んだ記録は `.bridge/skill_picks.jsonl`。30日を過ぎた行は自動で消す）・スキルの気づき記録と改善案の自動作成（`preferences.skill_grow`。既定はオフ）・そのうち小さな直しの自動採用（`preferences.skill_grow_auto_adopt`。既定はオフ。採用の記録は `.bridge/skill_auto_adopted.json`）・合うスキルが無かった依頼から新しいスキルの案を作るか（`preferences.skill_seed`。既定はオフ。案は `.bridge/skill_seeds/`、見送った名前と前回の確認は `.bridge/skill_seed_state.json`）・スマホから開く入口と DayShirube Cloud へのつなぎ（`preferences.remote`・`remote_cloud`）・資料を Word にするときの書体（`preferences.office_font`。既定は Yu Gothic）・Bridge AI を使うか（`bridge_ai: false` で OpenAI の API に送る機能を止める）・個人APIキーで使うこのPCの予算目安（`bridge_ai_quota` の `monthly_usd`・`extra_usd`・`extra_month`）の設定 |
 | `data/pack-store/travel-split/group-groups/<UUID>.json` | 「割り勘」で作ったグループごとのメンバー・支出・精算履歴。単独で追加しても「旅のしおり」の「割り勘グループ」から開いても同じファイルを読み書きする |
 | `data/pack-store/travel-planner/group-trips/<UUID>.json` | 旅のしおり1冊。旅程（終了時刻・前の予定からの移動）・スポットの住所と現地時間・予約の状態と番号・出発前の準備と持ち物・旅行中の実費・割り勘のメンバーと精算・表紙・旅費と採用レート・出典付きガイド・分類・振り返りを版付きで保存。為替の履歴キャッシュは `.bridge/travel-rates/<通貨>.json` |
 | `data/pack-store/travel-planner/group-ideas/<UUID>.json` | 旅先の候補。AI が調べた行き先の理由・季節・日数・1人の旅費の目安・見どころ・出典と、写真（縮小JPEG・撮影者・利用条件）を1件ずつ版付きで保存。一覧は写真を含まない |
 | `data/pack-store/travel-planner/group-album-<旅行UUID>/<写真UUID>.json` | 旅ごとのアルバム。縮小JPEG・サムネイル・撮影日と時刻・結びつけた旅程の予定（`item`）・場所・ひとことを1枚ずつ版付きで保存。旅行一覧では必要なカードの枚数とサムネイルを取得する |
-| `data/pack-store/slide-deck/group-decks/<ID>.json` | 「スライド」の資料1つ。題・相手・目的・各枚の中身・コメント・原稿・想定問答。画面と AI が同じファイルを読み書きする。各ページの `canvas` は形（kind）、種類別の出現順に対応する配置・書式（edits）、追加要素（added）を持つ。座標と寸法はインチ、文字サイズはポイント。画面で内容を直したページは `deck.previewEdits` に縮小画像の版（revision）とページ ID の一覧（ids）を記録し、同じ版の間だけ簡易表示する。会社の見た目は `group-brands/<名前>.json` |
-| `data/slide-deck/media/<ID>/`・`data/slide-deck/brands/<名前>/` | 「スライド」に取り込んだ写真（出典は隣の JSON）と会社のロゴ。記録には `media/…`・`brands/…` の短いパスで書く。縮小画像は作り直せるので `.bridge/slide-deck/thumbs/<ID>/<版>/` に置き、バックアップしない |
+| `data/pack-store/slide-deck/group-decks/<ID>.json` | 「スライド」の資料1つ。題・相手・目的・各枚の中身・コメント・原稿・想定問答。画面と AI が同じファイルを読み書きする。各ページの `canvas` は形（kind）、種類別の出現順に対応する配置・書式（edits）、追加要素（added）を持つ。写真の編集は元画像を残し、必要に応じて `crop` に拡大率（zoom は1〜5）と枠からはみ出す長さに対する表示位置（x・y は0〜1）を保存する。edits と added で同じ group を持つ要素はページ内で1つの組。複製時は組と要素の ID を新しくし、図形や文字の書式（style）と、必要な場合は文字列ごとの装飾（runs）を added に保存する。座標と寸法はインチ、文字サイズはポイント。画面で内容を直したページは `deck.previewEdits` に縮小画像の版（revision）とページ ID の一覧（ids）を記録し、同じ版の間だけ簡易表示する。会社の見た目は `group-brands/<名前>.json` |
+| `data/slide-deck/media/<ID>/`・`data/slide-deck/brands/<名前>/` | 「スライド」に取り込んだ写真（出典は隣の JSON）と会社のロゴ。編集画面で貼った画像は保存時に `media/clipboard/<SHA-256>.png` に重複なく保存し、ページの `canvas.added` から `type: picture` と `image` の相対パスで参照する。記録には `media/…`・`brands/…` の短いパスで書く。縮小画像は作り直せるので `.bridge/slide-deck/thumbs/<ID>/<版>/` に置き、バックアップしない |
 | `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。`scope` は `user`・`workspace`・`core`・`core-global`・`pack:<パックの id>`・作業フォルダのパス。改善案はこの PC の `.bridge/skill_proposals/` に置く |
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
-| `data/decisions.yaml` | 決定の台帳。1件に1つの決定（`id`・`date`・`project`・`task`・`text`・`why`・`source`）。`replaces` は、この決定で無効になった前の決定。`dropped` は代わりなしで取りやめた日。有効かどうかは保存せず、この2つから求める。`tasks.py decision` と `worklog --decision` が書く（`tools/decision_ledger.py`。最初の1件で作られる） |
+| `data/decisions.yaml` | 決定の台帳。1件に1つの決定（`id`・`date`・`project`・`task`・`text`・`why`・`source`）。`replaces` は、この決定で無効になった前の決定。`dropped` は代わりなしで取りやめた日。有効かどうかは保存せず、この2つから求める。`tasks.py decision` と `worklog --decision`、PC の記憶と操作履歴が書く（`tools/decision_ledger.py`。最初の1件で作られる）。新しい決定の `history` に登録日時・操作 ID、取得できた場合は記録者、会話・依頼・区間 ID と元の発言を照合する値を保存。既存行は補完しない |
+| `.bridge/ai_history.sqlite3` の効果測定 | `effect_requests` は PC の依頼ごとに選択結果、担当区間、AI、作業範囲と手順書の照合値、スキル名、選択経路、参照の有無、終了状態、最新の任意評価と更新番号を保存。手直しの理由は選択時のみ固定の識別子1個を保存し、別の評価への変更・取り消しで消す。依頼文・回答文・手順書・絶対パスは複製しない。`effect_gaps` は停止期間。`skill_seen` は所在と名前をまとめた照合値ごとの最新確認日時と版、`skill_detected` は変更 ID、名前、照合値と検出区間。停止・再開時に最新確認を消す。いずれも30日。`effect_settings` は測定開始日時と停止設定。自動選択の既存ログとは独立 |
+| `.bridge/ai_history.sqlite3` | PC 内の操作・承認記録。依頼ごとの担当区間と、作業ログ・決定・承認・スキル採用と復元の種別、対象 ID、日時、回答経路と結果。本人用の権限で作り、本文やコマンドを複製しない。30日経過後は表示せず起動時と24時間ごとに削除。通常の Git バックアップ・同期や画面用データに含めない |
+| `.bridge/skill_adopted.json`・`.bridge/skill_auto_adopted.json` | 手動採用と資料ビューアでの直接編集を合わせて20件、自動採用を20件まで保存。コピー時は配布元の相対位置も残す。改善案 ID、名前、場所、概要、採用前後の手順書、差分、採用・復元日時を端末に保存。操作記録の30日制限とは別。以前の自動採用ファイルも読める |
 | `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。初回設定で入力した現在の状況は新規プロジェクトの `notes` に保存。配下にタスク |
 | `.bridge/install.json` | このワークスペースを最初に動かした入口（`app` = Mac のアプリか Windows の同梱版、`github` = ソースから起動）と記録した日。最初の値を残し、PC の外には送らない。はじめにの AI の画面で、どちらのカードを先に勧めるかに使う（`tools/install_channel.py`）。 |
 | `.bridge/remote/approve.json` | 番号なしの登録（`tools/remote_approve.py`）の受付。期限（10分）、はじめにから開いたときの `device_id`、スマホからの申請（名前・確かめ用の2桁の数字・使い捨ての値のハッシュ・許可したか）。登録できたら消す。端末の鍵はスマホが受け取るときに作るので、ここには置かない。`devices.json` の各端末の `how` は登録のしかた（`code` か `approval`）。 |
@@ -205,7 +217,7 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `.bridge/icons/` | ランチャーのアイコン（アプリは Windows のシェル・Mac の .app から、Web サイトは favicon）。`tasks.py icons`（全部取り直しは `--force`） |
 | `.bridge/installed_apps.json`（Windows/WSL）、`.bridge/installed_apps_macos.json`（macOS） | 画面の「アプリ」の一覧、前回からの変化、確認済みの記録。`python3 tools/installed_apps.py <ワークスペース>` でも取り直せる |
 | `.bridge/code-notes/` | 資料の画面の「AI で説明を作る」の結果 |
-| `.bridge/notifications.sqlite3` | 会議、タスクの期限前・期限当日・期限超過・催促候補、AI の許可待ち・作業完了・作業失敗と既読状態を、この PC のワークスペースに30日間保存する。許可待ちの表示は現在のジョブの状態に従う。期限の通知は種類・タスク・期限日の組み合わせで記録する。催促候補はタスクと待ち始めた日または最後に催促した日の組み合わせで記録する |
+| `.bridge/notifications.sqlite3` | 会議、タスクの期限前・期限当日・期限超過・催促候補、AI の許可待ち・作業完了・作業失敗・利用枠の回復や増加と既読状態を、この PC のワークスペースに30日間保存する。利用枠の比較にはサービスと枠ごとの最新の使用可能量・確認時刻、接続の識別子のハッシュを保存する。許可待ちの表示は現在のジョブの状態に従う。期限の通知は種類・タスク・期限日の組み合わせで記録する。催促候補はタスクと待ち始めた日または最後に催促した日の組み合わせで記録する |
 | `.bridge/chat_requests.sqlite3` | チャットと AI bot の間の依頼、進捗、結果。分担した依頼の組と自動再開の状態、チャットから頼んで作った子の会話（`child_session`）も保存する。PC で新しい Codex チャットに頼むと承認を受け付ける印（`ask_approval`）が付く。承認待ちの操作自体は実行中のジョブで管理する。再試行では新しい子が進捗を返し、過去の試行も一覧で親の下に残る。依頼の記録はこの PC のワークスペース内に保存する |
 | `.bridge/session_reviews.sqlite3` | 「AI管制塔」を使っている間に完了した依頼と返事、到着時刻と確認順。同じ会話に新しい返事が届くと古い未確認の返事は確認済みにし、件数（`earlier`）を新しい返事に引き継ぐ。普段のチャット（スマホも）で読んだ・続けて送った会話の返事も確認済みにする。確認・返信後はその往復の本文を消し、処理済みの印と会話の最初の依頼の抜粋を保持する。返事の種類（質問・失敗・報告）と、会話とタスクのひも付け（`session_tasks`。空は本人が外した印）と、実行枠が空くのを待つ予約（`queued`。送る内容と、始められなかった理由）も持つ。往復ごとに変えたファイル・行数・テストの成否（`work`。会話の出来事から作り、確認後に消す）も残す。本人が「この会話は終わり」にした会話と時刻（`closed_sessions`。その後に始めた依頼の返事が届くと外す）も持つ |
 | `.bridge/claude-accounts.json`・`.bridge/codex-accounts.json`・`.bridge/antigravity-accounts.json` | この PC の AI 接続一覧。認証情報はワークスペース外に置く。Antigravity の一覧には接続 ID・名前・Google Cloud プロジェクト ID を保存し、ADC は `~/.local/share/bridge/antigravity-accounts/<ID>/` に置く |

@@ -190,11 +190,24 @@
 .ds-chip svg { width: 14px; height: 14px; }
 .ds-chip small { color: var(--ink-3); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* タブ（画面の中の大きな区切り） */
-.ds-tabs { display: flex; gap: 2px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.ds-tabs button { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px 10px; font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); white-space: nowrap; transition: color .15s; }
-.ds-tabs button:hover, .ds-tabs button[aria-selected="true"] { color: var(--ink); }
-.ds-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+/* Keep navigation compact and wrap between groups before wrapping buttons. */
+.ds-tab-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; margin-bottom: 14px; }
+.ds-tabs, .ds-tab-groups > .ds-seg {
+  display: flex; width: fit-content; max-width: 100%; flex-wrap: wrap; gap: 2px;
+  padding: 4px; border-radius: 14px; background: var(--surface-2);
+}
+.ds-tabs { margin-bottom: 14px; }
+.ds-tab-groups > .ds-tabs { margin: 0; }
+.ds-tabs button, .ds-tab-groups > .ds-seg button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%;
+  border-radius: 10px; padding: 6px 10px; font: 600 calc(13px * var(--fs, 1))/1.5 var(--font);
+  color: var(--ink-2); overflow-wrap: anywhere; transition: color .15s, background .15s;
+}
+.ds-tabs button:hover, .ds-tab-groups button:hover { color: var(--ink); }
+.ds-tabs button[aria-selected="true"], .ds-tab-groups > .ds-seg button[aria-pressed="true"] {
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm);
+}
+.ds-tabs button:focus-visible, .ds-tab-groups button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .ds-seg button svg, .ds-tabs button svg { width: 15px; height: 15px; }
 .ds-tabs small { color: var(--ink-3); font-weight: 600; font-variant-numeric: tabular-nums; }
 

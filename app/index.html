@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="brand/bridge-16.png">
   <link rel="apple-touch-icon" href="brand/bridge-180.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="ai-history.css">
   <link rel="stylesheet" href="quick-review.css">
   <link rel="stylesheet" href="md-table.css"><!-- Markdown の表（md-table.js） -->
   <link rel="stylesheet" href="md-blocks.css"><!-- 「/」のメニュー・パネル・展開・目次（md-blocks.js） -->
@@ -87,7 +88,7 @@
           <a href="#/memo" data-route="memo"><svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M8 11h8M8 15h5"/><path d="m14 4 0 4h5"/></svg><span data-l10n>メモ帳</span></a>
           <a href="#/retro" data-route="retro"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-l10n>ふりかえり</span></a>
           <span class="nav-group" data-group="info" data-l10n="見出し:情報">情報</span>
-          <a href="#/docs" data-route="docs"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span data-l10n>資料</span></a>
+          <a href="#/docs" data-route="docs"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span data-l10n>資料庫</span></a>
           <a href="#/launcher" data-route="launcher"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg><span data-l10n>ランチャー</span></a>
           <a href="#/pc" data-route="pc"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span data-l10n>PC</span></a>
           <span class="nav-group" data-group="ai" data-l10n>AI</span>
@@ -165,6 +166,7 @@
   <script defer src="js/locales/en-bots.js"></script>
   <script defer src="js/locales/en-packs.js"></script><!-- パックのストアの英訳 -->
   <script defer src="js/locales/en-pack-remix.js"></script>
+  <script defer src="js/locales/en-slides.js"></script><!-- スライドのパックの英訳 -->
   <script defer src="js/locales/en-skills.js"></script><!-- 新しいスキルの案の英訳 -->
   <script defer src="js/core/i18n.js"></script>
   <script defer src="js/core/ask-actions.js"></script>
@@ -225,7 +227,11 @@
   <script defer src="js/features/last-value.js"></script>
   <script defer src="js/features/claude.js"></script>
   <script defer src="js/features/agent-setup.js"></script>
+  <script defer src="js/features/skill-effects.js"></script>
   <script defer src="js/features/toolbox.js"></script>
+  <script defer src="js/features/ai-history.js"></script>
+  <script defer src="js/features/ai-skill-history.js"></script>
+  <script defer src="js/locales/en-ai-history.js"></script>
   <script defer src="js/features/skill-install.js"></script>
   <script defer src="js/features/skill-grow.js"></script>
   <script defer src="js/features/bots.js"></script>
@@ -254,6 +260,7 @@
   <script defer src="js/features/chat-handoff.js"></script>
   <script defer src="js/features/chat-status.js"></script>
   <script defer src="js/features/chat-cache.js"></script>
+  <script defer src="js/features/chat-outside.js"></script>
   <script defer src="js/features/chat-preview.js"></script>
   <script defer src="js/features/chat-shell.js"></script><!-- bash ⇄ PowerShell ⇄ cmd in chat code blocks -->
   <script defer src="js/features/chat-shell-bash.js"></script><!-- PowerShell → bash rules -->
@@ -307,9 +314,12 @@
   <script defer src="js/features/pc-monitor.js"></script>
   <script defer src="js/features/pc.js"></script>
   <script defer src="js/features/keys.js"></script>
+  <script defer src="js/locales/en-view-hints.js"></script>
+  <script defer src="js/features/view-hints.js"></script>
   <script defer src="js/features/tour.js"></script>
   <script defer src="js/features/search-all.js"></script>
   <script defer src="js/features/docs-keys.js"></script>
+  <script defer src="js/features/list-keys.js"></script>
   <script defer src="js/features/seg-keys.js"></script>
   <script defer src="js/features/pack-report.js"></script>
   <script defer src="js/core/pack-frame.js"></script>

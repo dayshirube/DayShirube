@@ -29,11 +29,13 @@ class SkillPick(unittest.TestCase):
         root = Path(self.tmp.name).resolve()
         self.home, self.ws, self.work = root / 'home', root / 'ws', root / 'work'
         skill(self.home / '.claude/skills', 'debugging', 'バグのとき')
+        skill(self.home / '.agents/skills', 'shared', 'shared')
         skill(self.ws / '.claude/skills', 'morning', '朝の計画')
         skill(self.work / '.claude/skills', 'debugging', 'このフォルダのデバッグ')
         (self.work / '.claude/skills/nodesc').mkdir()
         (self.work / '.claude/skills/nodesc/SKILL.md').write_text('# 説明なし\n')
-        self.p = [mock.patch.object(Path, 'home', return_value=self.home),
+        self.p = [mock.patch.dict(os.environ, CODEX_HOME='', CLAUDE_CONFIG_DIR=''),
+                  mock.patch.object(Path, 'home', return_value=self.home),
                   mock.patch.object(decide, '_key', return_value='k'),
                   mock.patch.object(decide, '_record', return_value=0.0001)]
         for x in self.p:
@@ -45,13 +47,53 @@ class SkillPick(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_available(self):
-        here = {s['name']: s for s in sp.available(self.ws, self.work)}
+        here = {s['name']: s for s in sp.available(self.ws, self.work, 'claude')}
         self.assertEqual(set(here), {'debugging'})   # ワークスペースのスキルは作業フォルダでは読まない・説明の無いものは除く
         self.assertEqual(here['debugging']['description'], 'このフォルダのデバッグ')   # 近い場所が優先
-        self.assertEqual({s['name'] for s in sp.available(self.ws, self.ws)}, {'debugging', 'morning'})
+        self.assertEqual({s['name'] for s in sp.available(self.ws, self.ws, 'claude')}, {'debugging', 'morning'})
+
+    def test_agent_scoped_selection_and_version(self):
+        import skill_effects
+        skill(self.home / '.codex/skills', 'legacy', 'user skill')
+        work = self.work / "with spaces"
+        skill(work / '.agents/skills', 'shared', 'local override')
+        path = work / '.agents/skills/shared/SKILL.md'
+        for agent in ('codex', 'codex-api', 'codex-' + 'b'*32, 'antigravity'):
+            with self.subTest(agent=agent):
+                candidates = {x['name']:x['description'] for x in sp.available(self.ws, work, agent)}
+                self.assertEqual(candidates.pop('shared'), 'local override')
+                self.assertEqual(candidates, {'legacy':'user skill'} if agent == 'codex' else {})
+                self.assertEqual(skill_effects._identify(self.ws, work, 'shared', agent)[1],
+                                 skill_effects._hash(path.read_text()))
+        on = {'preferences': {'skill_pick': True}}
+        with mock.patch.object(decide, 'call', return_value=(answer('shared', {'shared':.99}), .1)) as call:
+            text, event = sp.for_chat(self.ws, on, work, 'choose a skill', 'codex')
+        self.assertIn(str(path), text)
+        self.assertNotIn(str(work), repr(call.call_args))
+        self.assertNotIn(str(work), repr(event))
+        self.assertNotIn('SKILL.md', (self.ws / '.bridge/skill_picks.jsonl').read_text())
+        self.assertIsNone(skill_effects._identify(self.ws, self.ws, 'morning', 'codex'))
+
+    def test_disappearing_document_is_not_suggested(self):
+        def disappear(*args, **kwargs):
+            (self.ws / '.claude/skills/morning/SKILL.md').unlink()
+            return answer('morning', {'morning':.99}), .1
+        measured = {}
+        with mock.patch.object(decide, 'call', side_effect=disappear):
+            text, event = sp.for_chat(self.ws, {'preferences': {'skill_pick': True}}, self.ws,
+                                      'choose a skill', 'claude', measurement=measured)
+        self.assertEqual(text, '')
+        self.assertEqual(measured['state'], 'failed')
+        self.assertNotIn('morning', str(event))
+
+    def test_unlisted_suggestion_is_never_delivered(self):
+        with mock.patch.object(decide, 'call', return_value=(answer('morning', {'morning':.99}), .1)):
+            text, event = sp.for_chat(self.ws, {'preferences': {'skill_pick': True}}, self.ws, 'choose a skill', 'codex')
+        self.assertEqual(text, '')
+        self.assertNotIn('morning', str(event))
 
     def test_pick(self):
-        sk = sp.available(self.ws, self.ws)
+        sk = sp.available(self.ws, self.ws, 'claude')
         cases = [
             (answer('debugging', {'debugging': 0.7, 'morning': 0.3, sp.NONE: 0.0}), ['debugging', 'morning']),
             (answer('debugging', {'debugging': 0.6, sp.NONE: 0.3, 'morning': 0.1}), ['debugging']),   # 「なし」より下は渡さない
@@ -107,11 +149,14 @@ class SkillPick(unittest.TestCase):
             self.assertEqual(ask.call_args[0][1], 'skill_pick')
             self.assertEqual([c['value'] for c in ask.call_args.kwargs['choices']], ['morning', 'doc-writing', sp.NONE])
             # Claude・Codex も Cloud で選ぶ。候補はその場所で使えるスキル（AI が読めるスキルの一覧ではない）
-            for agent in ('claude', 'codex'):
-                with mock.patch.object(sp, 'available', return_value=[{'name': 'draft', 'description': '文面', 'scope': 'app'}]):
-                    _, event = sp.for_chat(self.ws, on, self.ws, '依頼', agent)
+            ask.return_value = {'choice': 'draft', 'confidence': .9}
+            for agent, folder in [('claude', '.claude'), ('codex', '.agents')]:
+                skill(self.work / folder / 'skills', 'draft', 'sample')
+                text, event = sp.for_chat(self.ws, on, self.work, '依頼', agent)
+                self.assertIn(str(self.work / folder / 'skills/draft/SKILL.md'), text)
+                self.assertNotIn(str(self.work), repr(ask.call_args))
                 self.assertIn('DayShirube Cloud', event['name'])
-                self.assertEqual([c['value'] for c in ask.call_args.kwargs['choices']], ['draft', sp.NONE])
+                self.assertIn('draft', [c['value'] for c in ask.call_args.kwargs['choices']])
             self.assertEqual(ask.call_count, 3)
             direct.assert_not_called()
         # Cloud が未接続なら個人キーで選ぶ

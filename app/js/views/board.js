@@ -17,10 +17,6 @@ function viewBoard() {
   <div class="page-head reveal">
     <div><div class="eyebrow">BOARD › STATUS</div><h1>${tr("ボード")}</h1><div class="sub">${EDIT ? tr("カードをドラッグして状態を変更。チェックで完了。変更は YAML とログに記録されます") : tr("状態ごとの一覧")}</div></div>
     ${subSeg("board", subBadges())}
-    <div class="view-key-hint sub" aria-live="polite">
-      <span>${EDIT ? tr("カードをクリックで詳細 ・ 別の列にドラッグで状態を変更") : tr("カードをクリックで詳細 ・ {0} で検索", hintKeys("/"))}</span>
-      ${EDIT ? `<span class="hint-alt">${tr("移動先の列で離す ・ {0} で取り消す", hintKeys("Esc"))}</span>` : ""}
-    </div>
   </div>
   ${EDIT || SERVED ? "" : `<div class="readonly-note reveal">${I.alert}<span>${tr("表示専用です。編集するには {command} を実行し、{address} を開いてください。", { command: "<code>python3 tools/tasks.py serve</code>", address: `<a class="inline-link" href="http://localhost:8765/#/board">http://localhost:8765</a>` })}</span></div>`}
   <div class="board ${EDIT ? "editable" : ""}">

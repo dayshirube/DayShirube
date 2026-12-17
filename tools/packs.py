@@ -150,7 +150,7 @@ def linkable_features(ws: Path, pack_id: str) -> list[str]:
 
 def _legacy_builtins(ws: Path, state: dict) -> set[str]:
     """Keep these existing workspace packs until their owners switch versions."""
-    return {pack for pack in ("trend-watch",)
+    return {pack for pack in ("trend-watch", "cloud-costs")
             if pack not in (state.get("installed_official") or [])
             and (local_root(ws) / pack / "pack.yaml").is_file()}
 

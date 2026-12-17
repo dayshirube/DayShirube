@@ -192,7 +192,7 @@ def _billing_save(api_key_source, agent: str = "claude") -> None:
         _json_save(path, {**old, "billing": billing, "apiKeySource": api_key_source})
 
 
-def limits_refresh(agent: str = "claude") -> dict:
+def limits_refresh(agent: str = "claude", *, store: bool = True) -> dict:
     """使用量を取り直す: Haiku に一言だけ聞き、返ってくる rate_limit_event を保存する（使用量はごくわずか）。
     会話は残さず（--no-session-persistence）、設定・フック・MCP も読まない。"""
     import json
@@ -213,12 +213,13 @@ def limits_refresh(agent: str = "claude") -> dict:
             j = json.loads(line)
         except Exception:
             continue
-        if j.get("type") == "system" and j.get("subtype") == "init":
+        if store and j.get("type") == "system" and j.get("subtype") == "init":
             _billing_save(j.get("apiKeySource"), agent)
         if j.get("type") == "rate_limit_event":
-            return _limits_merge(j.get("rate_limit_info") or {}, agent)
+            info = j.get("rate_limit_info") or {}
+            return _limits_merge(info, agent) if store else info
     cur = _json_load(claude_limits_file(agent), None) or {}
-    if cur.get("billing") == "api":   # API キー（従量課金）にはプランの枠が無い
+    if store and cur.get("billing") == "api":   # API キー（従量課金）にはプランの枠が無い
         return cur
     raise RuntimeError("使用量を取得できませんでした: " + (r.stderr or r.stdout)[-300:])
 
@@ -534,9 +535,9 @@ def chat_agents(agent_ids=None) -> list[dict]:
 def _chat_start_agent(agent_id: str, message: str, session: str | None, model: str | None, mode: str,
                       cwd: Path, title: str | None, images, *, thread: str | None, handoff_from: str | None,
                       seg: dict | None = None, through: int | None = None, language: str = "ja", effort: str | None = None,
-                      extra_system: str = "", replacement: str | None = None, request_id: str | None = None,
+                      extra_system: str = "", skill_hint: str = "", replacement: str | None = None, request_id: str | None = None,
                       ask: bool = False, remember_approvals: bool = False, auto_handoff: bool = False,
-                      service_tier: str | None = None, plan: dict | None = None, plan_how: str = "") -> str:
+                      service_tier: str | None = None, plan: dict | None = None, plan_how: str = "", effects=None) -> str:
     import base64, json, subprocess, tempfile, threading, time, uuid
     from secrets_vault import agent_env, redact
     message, title, extra_system = redact(message), redact(title), redact(extra_system)
@@ -560,6 +561,11 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         raise ValueError("モデル名が不正")
     if agent_id == "bridge-ai":
         request_id = str(uuid.UUID(request_id)) if request_id else str(uuid.uuid4())
+    import harness
+    try:
+        guard = harness.ChatGuard(ROOT) if mode != "reply" else None
+    except Exception:
+        raise ValueError("[ハーネス] 検査未完了。保護設定を読み込めないため、作業を開始できませんでした。") from None
     tmp = Path(tempfile.mkdtemp(prefix="bridge-img-"))
     paths = []
     for n, im in enumerate(imgs):
@@ -595,16 +601,13 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
             "Mac のターミナルへの引き継ぎを案内してください。"
         )
     instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode), approval_hint)))
-    try:   # ハーネス: この AI が設定では守れない約束を、チャットが代わりに守る（tools/harness.py）
-        import harness
-        guard = harness.ChatGuard(ROOT) if mode != "reply" else None
-    except Exception:
-        guard = None
-    jid = replacement or uuid.uuid4().hex[:12]
+    jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
     brief = guard.brief(chat_job=jid) if guard and not session else ""
-    system = "\n\n".join(filter(None, (instructions, guidance, brief, extra_system, _chat_ending(language))))
+    # Keep local manual paths out of the guidance forwarded to another agent on quota exhaustion.
+    local_system = "\n\n".join(filter(None, (redact(skill_hint), extra_system)))
+    system = "\n\n".join(filter(None, (instructions, guidance, brief, local_system, _chat_ending(language))))
     if session:   # 再開する Codex にも、現在の設定を渡す
-        resumed = "\n\n".join(filter(None, (instructions, guidance or "DayShirube の作業ログ自動記録はオフです。", extra_system, _chat_ending(language))))
+        resumed = "\n\n".join(filter(None, (instructions, guidance or "DayShirube の作業ログ自動記録はオフです。", local_system, _chat_ending(language))))
         text = f"{resumed}\n\n---\n\n{text}"
         if mode != "reply" and HARNESS_PENDING.get(session):   # 前の返事のあとのチェックが失敗していたら、まず直してもらう
             text = HARNESS_PENDING.pop(session) + "\n\n---\n\n" + text
@@ -629,6 +632,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         env["DAYSHIRUBE_AI_SPEED"] = service_tier or "default"
     env = agent_env(ag.process_env(env))
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
+    import ai_history
+    turn = ai_history.Turn(ROOT, job, env, jid, agent_id, (seg or {}).get("message") or message,
+                           session, thread, job.get("history_turn"))
     bridge_approvals = chat_approve.Approvals(job["events"].append) if ask_bridge else None
     if bridge_approvals is not None:
         env.update(bridge_approvals.agent_env())
@@ -664,12 +670,17 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     if scope and account:
         scope = (*scope, account.id)
     approvals = chat_approve.Approvals(job["events"].append, remember_scope=scope) if ask_codex and mode != "unrestricted" else bridge_approvals
+    if approvals:
+        approvals.history = turn.approval
     job.update(proc=proc, session=thread, native=session, title=title or message.strip() or f"（画像 {len(imgs)}枚）",
                cwd=str(cwd), agent=agent_id, handoff_from=handoff_from, seg=seg, through=through, approvals=approvals,
                activity_started=activity_started, activity_ended=None, activity_exe=exe, activity_model=model)
     if replacement:
         job["replay_since"] = len(job["events"])
         job["events"].append({"k": "phase", "s": "start"})
+    measurement = effects or job.get("effects")
+    if measurement:
+        measurement.bind(job, turn)
     CHAT_JOBS[jid] = job
     if approvals is not None:
         approvals.on_request = lambda: chat_approve_notify(job)
@@ -731,6 +742,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                 if e["k"] == "init":
                     if not job["native"]:
                         _chat_bind_session(job, e["session"], model)
+                        turn.bind(job["session"], job["native"])
                         _chat_log_add(job["native"], user_rec)
                     e.update(session=job["session"], agent=agent_id, native=job["native"])
                 elif e["k"] == "text" and e.get("text", "").strip():
@@ -757,6 +769,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                             pass
                     final["e"] = e   # 終わりの知らせは、ハーネスのチェックのあとに出す
                     continue
+                if measurement:
+                    measurement.tool(e)
                 job["events"].append(e)
         if app_server:
             with stderr_path.open("rb") as stderr:
@@ -765,14 +779,16 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         else:
             err = proc.stderr.read()
         proc.wait()
-        notes = []
         try:
             notes = guard.after() if guard else []
+            check_state = guard.check_state if guard else None
         except Exception:
-            pass
+            check_state, notes = "incomplete", [harness.INCOMPLETE]
+        if check_state and not turn.disabled:
+            ai_history.record(ROOT, "harness", uuid.uuid4().hex, check_state, context=turn.context)
         for n in notes:
             job["events"].append({"k": "toolerr", "text": n})
-        job["development_blocked"] = bool(notes or job.get("blocked"))
+        job["development_blocked"] = bool(notes or job.get("blocked") or job.get("development_blocked"))
         if notes and job["native"]:
             HARNESS_PENDING[job["native"]] = "前の返事のあと、DayShirube のチェックが失敗しました。先に直してください。\n" + "\n".join(notes)
         outcome = final.get("e") or {"k": "done", "ok": False,
@@ -836,10 +852,14 @@ def _chat_emit_done(job: dict, event: dict) -> None:
         event = {**event, "ok": False, "stopped": True, "text": None}
     elif not event.get("ok"):
         event = _chat_exit_notice(event)
+    if job.get("effects"):
+        complete = bool(event.get("ok")) and not any(event.get(k) for k in ("blocked", "stopped", "interrupted"))
+        if items := job["effects"].finish(completed=complete):
+            job["events"].append({"k": "skill_feedback", "items": items})
     job["events"].append(event)
 
 
-def _chat_read_job(jid: str, reader, tmp: Path | None = None) -> None:
+def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str | None = None) -> None:
     import time
     job = CHAT_JOBS[jid]
     proc = job["proc"]
@@ -850,6 +870,8 @@ def _chat_read_job(jid: str, reader, tmp: Path | None = None) -> None:
         chat_stop(jid, requested=False)
         _chat_emit_done(job, {"k": "done", "ok": False, "text": str(exc)})
     finally:
+        if outside_token:
+            chat_approve.unwatch_outside(outside_token)
         if approvals is not None:
             approvals.close()
         proc.wait()
@@ -1138,17 +1160,20 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         codex_auto = codex_like and model == "auto"
         speed = service_tier if service_tier in ("default", "fast") else defaults.get("speed")
         language = load_ui()["language"]
+        import skill_effects
+        effects = skill_effects.Request(ROOT, cwd, agent, user_request, local_controls and mode != "reply")
+        effects.selection["private"] = effects.private
         skill_hint, skill_ev, picked = "", None, None
         if handoff_from is None and mode != "reply":   # bot の結果を受けたターンは返事だけを作る
             try:
                 import skill_pick
                 if claude_like or codex_auto:
-                    skill_hint, skill_ev, picked = skill_pick.for_claude(ROOT, prof, cwd, message, agent, language=language)
+                    skill_hint, skill_ev, picked = skill_pick.for_claude(ROOT, prof, cwd, message, agent, language=language, measurement=effects.selection)
                 else:
-                    skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language)
+                    skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language, measurement=effects.selection)
             except Exception:
                 pass
-        system = "\n\n".join(filter(None, (skill_hint, skill_grow.guidance(prof)))) if mode != "reply" else ""
+        system = skill_grow.guidance(prof) if mode != "reply" else ""
         if development:
             guidance = chat_development.direct_guidance(held, baseline[4]) if baseline else chat_development.GUIDANCE
             system = "\n\n".join(filter(None, (system, guidance)))
@@ -1159,6 +1184,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             system = "\n\n".join(filter(None, (system, screen_point.guidance(screen, language))))
         options = {"thread": session, "handoff_from": handoff_from, "seg": seg, "through": through,
                    "language": language, "extra_system": system}
+        if skill_hint:
+            options["skill_hint"] = skill_hint
         if agent == "bridge-ai" and request_id:
             options["request_id"] = str(request_id)
         if chat_provider(agent) in ("claude", "codex"):   # 追加した接続も、元の AI の「上限に達したとき」の設定に従う
@@ -1200,11 +1227,15 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if claude_like and agent != "claude":
             options["agent"] = agent
         start = _chat_start_claude if claude_like else lambda *a, **k: _chat_start_agent(agent, *a, **k)
+        if effects.active:
+            effects.picked()
+            options["effects"] = effects
         if new_development:
             cwd = chat_development.create(APP, ROOT)
         try:
             jid = start(message, resume, model, mode, cwd, title, images, effort=effort, **options)
         except Exception:
+            effects.save()
             if new_development and not any(j.get("cwd") == str(cwd) for j in CHAT_JOBS.values()):
                 try:
                     chat_development.discard_unused(APP, cwd)
@@ -1222,9 +1253,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
 def _chat_start_claude(message: str, session: str | None, model: str | None, mode: str,
                        cwd: Path, title: str | None, images, *, thread: str | None, handoff_from: str | None,
                       seg: dict | None = None, through: int | None = None, language: str = "ja", effort: str | None = None,
-                       extra_system: str = "", auto_handoff: bool = False, skill_notes: bool = False, ask: bool = False,
+                       extra_system: str = "", skill_hint: str = "", auto_handoff: bool = False, skill_notes: bool = False, ask: bool = False,
                        replacement: str | None = None, agent: str = "claude", speed: str | None = None,
-                       plan: dict | None = None, plan_how: str = "") -> str:
+                       plan: dict | None = None, plan_how: str = "", effects=None) -> str:
     """画像は文章とまとめ、stream-json で標準入力から渡す。agent: 追加した Claude Code 接続なら、その設定フォルダで動かす。
     plan: the lean setup from tools/chat_plan.py (None keeps every tool and connector)."""
     import json, subprocess, threading, time, uuid
@@ -1254,11 +1285,15 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         effort = effort or auto_effort
     plan_deny, plan_env = chat_plan.claude_setup(plan) if plan else ([], {})
     plan_hint = chat_plan.hint(plan, language) if plan else ""
+    import chat_outside
+    watch_outside = (ask or mode == "auto-deny") and mode != "reply" and chat_outside.enabled(
+        load_profile() if (DATA / "profile.yaml").exists() else {})
     argv = [exe, "-p", *(["--input-format", "stream-json"] if stream_in else [message]), "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--append-system-prompt", redact("\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, ws_hint, _chat_activity_hint(mode),
                                                                _claude_approval_hint(mode, ask, user_denies),
+                                                               chat_outside.GUIDANCE if watch_outside else "",
                                                                worklog_guidance() if mode != "reply" else "",
-                                                               place_guidance(cwd) if mode != "reply" else "", extra_system, plan_hint, _chat_ending(language))))),
+                                                               place_guidance(cwd) if mode != "reply" else "", skill_hint, extra_system, plan_hint, _chat_ending(language))))),
             "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *mode_args, *ws_args]
     launch_settings = {}
     if mode == "auto-deny":
@@ -1270,6 +1305,10 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         import claude_sandbox
         if box := claude_sandbox.defaults(cwd, account_env):
             launch_settings["sandbox"] = box
+    if watch_outside:
+        extra = chat_outside.settings(ROOT)
+        launch_settings["hooks"] = extra["hooks"]
+        launch_settings.setdefault("permissions", {}).update(extra["permissions"])
     if launch_settings:
         argv += ["--settings", json.dumps(launch_settings)]
     if claude_model_id(model):
@@ -1280,21 +1319,34 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         argv += ["--resume", session]
     for d in _chat_mentioned_dirs(message, cwd) if mode != "reply" else []:
         argv += ["--add-dir", d]
-    jid = replacement or uuid.uuid4().hex[:12]
+    jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
     env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **plan_env)
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     events = job["events"]
     approvals = chat_approve.Approvals(events.append) if ask and mode != "auto-deny" else None
+    import ai_history
+    turn = ai_history.Turn(ROOT, job, env, jid, agent, (seg or {}).get("message") or message,
+                           session, thread, job.get("history_turn"))
+    if approvals:
+        approvals.history = turn.approval
     if user_denies:   # 画面にも出す（AI の返事だけだと「チャットの作り」と誤解されやすい）
         events.append({"k": "toolerr", "text": CLAUDE_DENY_NOTICE})
+    outside_token = None
+    guard = None
     try:
+        if watch_outside:
+            guard = chat_outside.Guard(ROOT, lambda: job.get("session") or thread, events.append, can_allow=mode == "auto")
+            outside_token, outside_env = chat_approve.watch_outside(guard)
+            env.update(outside_env)
         if approvals is not None:
+            approvals.outside = guard
             approval_args, approval_env = approvals.launch_options()
             argv.extend(approval_args)
             env.update(approval_env)
         proc = journal_owner.launch(ROOT, argv, claude=True, cwd=cwd, stdin=subprocess.PIPE if stream_in else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True)
     except OSError:
+        chat_approve.unwatch_outside(outside_token)
         if approvals is not None:
             approvals.close()
         raise
@@ -1307,6 +1359,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                title=title or message.strip() or f"（画像 {len(imgs)}枚）", cwd=str(cwd), agent=agent,
                handoff_from=handoff_from, seg=seg, through=through,
                activity_started=activity_started, activity_ended=None, activity_exe=exe, activity_model=model)
+    measurement = effects or job.get("effects")
+    if measurement:
+        measurement.bind(job, turn)
     CHAT_JOBS[jid] = job
     if approvals is not None:
         approvals.on_request = lambda: chat_approve_notify(job)
@@ -1345,6 +1400,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             pid = subs.owner(j)
             if t == "system" and j.get("subtype") == "init":
                 _chat_bind_session(job, j.get("session_id"), model)
+                turn.bind(job["session"], job["native"])
                 if plan:
                     chat_plan.remember(ROOT, job["native"], plan)
                     chat_plan.record(ROOT, job["native"], cwd, {**plan, "model": model, "effort": effort}, plan_how)
@@ -1389,6 +1445,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                         emit({"k": "text", "id": f"{m.get('id')}:{i}", "text": body})
                     elif c.get("type") == "tool_use":
                         tool = tool_ev(c, pid)
+                        if measurement and not pid:
+                            measurement.tool(tool)
                         if tool.get("path") and c.get("id"):
                             pending_edits[c["id"]] = {**tool, "k": "edit"}
                             tool["pending"] = True
@@ -1430,6 +1488,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                 failed = bool(j.get("is_error"))
                 final = {"k": "done", "ok": not failed, "session": job["session"], "cost": j.get("total_cost_usd"),
                          "ms": j.get("duration_ms"), "text": j.get("result") if failed else None}
+                chat_approve.unwatch_outside(outside_token)
                 if approvals is not None:
                     approvals.close()
                     try:
@@ -1458,7 +1517,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         if replacement and not job["native"]:
             final.update(ok=False, text="利用上限に達しました。Claude Code を開始できませんでした。\n" + (final.get("text") or "")[-800:])
         _chat_emit_done(job, final)
-    threading.Thread(target=_chat_read_job, args=(jid, reader), daemon=True).start()
+    threading.Thread(target=_chat_read_job, args=(jid, reader), kwargs={"outside_token": outside_token}, daemon=True).start()
     return jid
 
 
@@ -1542,7 +1601,7 @@ def chat_poll(jid: str, since: int, *, local_controls: bool = False) -> dict:
     end = len(job["events"])
     events = job["events"][since:end]
     if not local_controls:
-        events = [event for event in events if event["k"] != "openai_key_form"]
+        events = [event for event in events if event["k"] not in ("openai_key_form", "skill_feedback")]
     return {"events": events, "next": end, "done": done, "session": job["session"]}
 
 
@@ -1565,12 +1624,12 @@ def chat_approve_command(jid: str, rid: str) -> dict:
     return job["approvals"].command_details(rid)
 
 
-def chat_approve_answer(jid: str, rid: str, allow: bool, *, remember: bool = False) -> None:
+def chat_approve_answer(jid: str, rid: str, allow: bool, *, remember: bool = False, via: str = "") -> None:
     """承認カードの［許可］［拒否］"""
     job = CHAT_JOBS.get(jid)
     if not job or job["done"] or not job.get("approvals"):
         raise ValueError("この会話はもう終わっています")
-    job["approvals"].answer(rid, allow, remember=remember)
+    job["approvals"].answer(rid, allow, remember=remember, via=via)
 
 
 def chat_stop(jid: str, *, requested: bool = True) -> None:
