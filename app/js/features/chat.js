@@ -11,8 +11,7 @@ CH.openMode = localStorage.getItem("focus-chat-open") || "switch";
 try { CH.unread = new Set(JSON.parse(localStorage.getItem("focus-chat-unread") || "[]")); } catch {}  // 新着の印。読み直しても残す
 const chatSaveUnread = () => { try { localStorage.setItem("focus-chat-unread", JSON.stringify([...CH.unread])); } catch {} };
 try { CH.fold = new Set(JSON.parse(localStorage.getItem("focus-chat-fold") || "[]")); } catch { CH.fold = new Set(); }  // 一覧で たたんだ まとまり（フォルダ）。次に開いたときも たたんだまま  // 一覧から開くとき: switch＝選んでいる窓で切り替える／new＝窓を増やす
-const chatPane = (o = {}) => ({ cur: null, msgs: [], draft: "", task: null, imgs: [], files: [], proj: localStorage.getItem("focus-chat-proj") ?? "",
-  place: o.proj !== undefined ? "" : localStorage.getItem("focus-chat-place") || "",   // Never inherit a different project’s working directory.
+const chatPane = (o = {}) => ({ cur: null, msgs: [], draft: "", task: null, imgs: [], files: [], proj: "", place: "",
   model: "", effort: "", speed: "", mode: "", agent: localStorage.getItem("focus-chat-agent") || "claude", ...o });
 ["cur", "msgs", "draft", "proj", "place", "model", "effort", "speed", "mode", "task", "agent"].forEach((k) => Object.defineProperty(CH, k, { get: () => CH.panes[CH.ap][k], set: (v) => { CH.panes[CH.ap][k] = v; } }));
 try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur ? (x.mode || "") : "", task: x.task || null, title: x.title, agent: x.agent || "claude" })); } catch {}
@@ -69,6 +68,19 @@ const chatPathIn = (p, dir) => !!p && !!dir && (p === dir || p.startsWith(dir.re
 const chatUnregistered = (cwd) => !!cwd && !chatPathIn(cwd, D.root) && !(D.folders || []).some((f) => chatPathIn(cwd, f.path));
 // 最近の会話の場所のうち、登録していないもの（新しい順・重複なし）
 const chatRecentPlaces = (n = 6) => [...new Set((CH.list || []).slice().sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || ""))).map((x) => x.cwd).filter(chatUnregistered))].slice(0, n);
+// Where a new conversation starts when it follows a folder: a registered folder keeps its project, anything else goes by path.
+// Temporary working copies lead back to the folder they were made from.
+function chatFolderOf(cwd) {
+  const dir = String(cwd || "").replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, ""), folders = chatFolders();
+  const inner = D.root && chatPathIn(dir, D.root) ? dir.slice(D.root.replace(/[\\/]+$/, "").length + 1).split(/[\\/]/) : [];
+  if (inner[0] === ".bridge") return { proj: (inner[1] === "chat-worktrees" && CH.developmentProject) || "", place: "" };
+  if (!dir || dir === D.root) return { proj: "", place: "" };
+  const own = folders.find((f) => f.path === dir);
+  if (!own) return { proj: "", place: dir };
+  return { proj: own.pid, place: folders.find((f) => f.pid === own.pid) === own ? "" : dir };
+}
+// The folder of the conversation being read; a window without one keeps what was picked there.
+const chatNextFolder = (pane) => { const cwd = chatSess(pane.cur)?.cwd; return cwd ? chatFolderOf(cwd) : { proj: pane.proj || "", place: pane.place || "" }; };
 const chatBaseName = (p) => String(p || "").split(/[\\/]/).filter(Boolean).pop() || p;
 const chatDevelopmentAvailable = (pane, agent) => !pane.cur && !!CH.developmentProject &&
   pane.proj === CH.developmentProject && (clIsClaude(agent) || clIsCodex(agent));
@@ -98,8 +110,10 @@ function chatStash(P) {
   const k = P.cur || P.draftSlot || "__new"; if ((P.draft || "").trim()) CH.drafts[k] = chatRedactKeys(P.draft); else delete CH.drafts[k];
   if ((P.imgs || []).length) CHAT_IMGS[k] = P.imgs; else delete CHAT_IMGS[k];
   if ((P.files || []).length) CHAT_FILES[k] = P.files; else delete CHAT_FILES[k];
+  if (k === "__new" && chatNewDraft()) CH.draftFolder = { proj: P.proj || "", place: P.place || "" };   // the unsent text goes back to the folder it was written for
   try { localStorage.setItem("focus-chat-drafts", JSON.stringify(CH.drafts, (_, value) => chatRedactKeys(value))); } catch {}
 }
+const chatNewDraft = () => !!(CH.drafts.__new || CHAT_IMGS.__new || CHAT_FILES.__new);
 // Save what is being written without leaving the conversation, so a reload or a failed page does not lose it.
 // Only the changed drafts are written: another window may have saved its own in the meantime.
 function chatKeepDrafts() {
@@ -239,14 +253,16 @@ async function openChatSession(session, inNew = false, agent = "", alongside = "
   if (session) await chatOpen(session, inNew);
   else chatNewConversation(agent);
 }
-async function chatNewConversation(agent = "") {
+// folder: { proj, place } when the caller names one (the + of a group). Otherwise it starts where the open conversation works.
+async function chatNewConversation(agent = "", folder = null) {
   const allowed = chatPanelCanSwitch();
   if (allowed !== true && !await allowed) return;
   const pane = CH.panes[CH.ap];
   chatStash(pane);
+  if (!folder) folder = !chatNewDraft() ? chatNextFolder(pane) : CH.draftFolder || { proj: pane.proj || "", place: pane.place || "" };
   delete pane.draftSlot;
   delete pane.title;
-  Object.assign(pane, { cur: null, msgs: [], task: null, model: "", effort: "", speed: "", mode: "" });
+  Object.assign(pane, folder, { cur: null, msgs: [], task: null, model: "", effort: "", speed: "", mode: "" });
   if (agent && CH.agents?.some((a) => a.id === agent && a.ok)) pane.agent = agent;
   chatUnstash(pane);
   chatSavePanes();
@@ -1322,7 +1338,7 @@ function viewChat() {
     const waitingCount = nWaiting ? `<span class="chat-approval-mark" aria-hidden="true">${aiOrb(true)}</span><span>${nWaiting}</span>` : "";
     const newCount = nNew ? `<span>${tr("新着")} ${nNew}</span>` : "";
     const filterButton = !q && (runs.length || nNew || runningOnly) ? `<button type="button" class="memo-src chat-run${!runs.length && nNew ? " chat-new" : ""}" data-chat-running-only="${esc(g.key)}" aria-pressed="${runningOnly}" aria-label="${filterLabel}" title="${filterLabel}">${runCount + waitingCount + newCount || "0"}</button>` : "";
-    return `<div class="chat-grp${folded ? " folded" : ""}" data-grp="${esc(g.key)}"><div class="chat-grp-h" data-chat-fold="${esc(g.key)}" draggable="true" title="${tr("{0}（ドラッグで並べ替え）", { 0: folded ? tr("開く") : tr("たたむ") })}"><button type="button" class="chat-grp-toggle" aria-expanded="${!folded}"><span class="chat-grp-chev">${I.right}</span><span class="dot" style="background:${g.color}"></span><b title="${esc(g.label)}">${esc(g.label)}</b></button>${folded ? `<span class="count">${g.items.length}</span>` : ""}${filterButton}<span class="memo-spacer"></span>${g.pid != null ? `<button class="icon-btn sm" data-chat-new-proj="${esc(g.pid)}" title="${tr("{0} で新しい会話", { 0: esc(g.label) })}">${I.plus}</button>` : ""}</div>
+    return `<div class="chat-grp${folded ? " folded" : ""}" data-grp="${esc(g.key)}"><div class="chat-grp-h" data-chat-fold="${esc(g.key)}" draggable="true" title="${tr("{0}（ドラッグで並べ替え）", { 0: folded ? tr("開く") : tr("たたむ") })}"><button type="button" class="chat-grp-toggle" aria-expanded="${!folded}"><span class="chat-grp-chev">${I.right}</span><span class="dot" style="background:${g.color}"></span><b title="${esc(g.label)}">${esc(g.label)}</b></button>${folded ? `<span class="count">${g.items.length}</span>` : ""}${filterButton}<span class="memo-spacer"></span>${g.pid != null ? `<button class="icon-btn sm" data-chat-new-in="${esc(g.key)}" title="${tr("{0} で新しい会話", { 0: esc(g.label) })}">${I.plus}</button>` : ""}</div>
       ${shown.map((x) => item(x) + (runningOnly ? "" : chatPendingChildren(x.id))).join("")}
       ${more ? `<button type="button" class="chat-more" data-chat-grp="${esc(g.key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}">
         <span aria-hidden="true">${I.right}</span>${open ? tr("たたむ") : tr("以前の会話")}
@@ -1437,7 +1453,6 @@ const chatPickShort = (l) => String(l).replace(/^(モデル|許可):\s*/, "");
 function chatSetPlace(path) {
   CH.place = path; CH.proj = "";
   if (chatAgent().id === "codex") CH.model = "";
-  localStorage.setItem("focus-chat-place", path); localStorage.setItem("focus-chat-proj", "");
   chatSavePanes(); render(false);
 }
 // 「今はしない」と答えた場所（PC ごと。同じ場所では二度と聞かない）
@@ -1509,7 +1524,7 @@ document.addEventListener("click", (e) => {
   const ao = e.target.closest?.("[data-chat-agent-opt]");
   if (ao) { chatPickClose(); CH.agent = ao.dataset.chatAgentOpt; CH.model = ""; CH.effort = ""; CH.speed = ""; localStorage.setItem("focus-chat-agent", CH.agent); chatSavePanes(); render(false); return; }
   const pj = e.target.closest?.("[data-chat-proj-opt]");
-  if (pj) { chatPickClose(); CH.proj = pj.dataset.chatProjOpt; CH.place = pj.dataset.folderPath || ""; if (CH.place) localStorage.setItem("focus-chat-place", CH.place); else localStorage.removeItem("focus-chat-place"); if (chatAgent().id === "codex") CH.model = ""; localStorage.setItem("focus-chat-proj", CH.proj); chatSavePanes(); render(false); return; }
+  if (pj) { chatPickClose(); CH.proj = pj.dataset.chatProjOpt; CH.place = pj.dataset.folderPath || ""; if (chatAgent().id === "codex") CH.model = ""; chatSavePanes(); render(false); return; }
   const pl = e.target.closest?.("[data-chat-place-opt]");
   if (pl) { chatPickClose(); chatSetPlace(pl.dataset.chatPlaceOpt); return; }
   if (e.target.closest?.("[data-chat-place-pick]")) {

@@ -59,25 +59,25 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await where.locator('[data-chat-place-opt]').count(), 1, '同じ場所は1つにまとめる');
     await recent.click();
     assert.equal((await where.locator('.chat-pick-btn b').innerText()).trim(), 'Scratch');
-    assert.equal(await page.evaluate(() => localStorage.getItem('focus-chat-place')), scratch);
+    assert.equal(await page.evaluate(() => CH.place), scratch);
     await page.locator('.chat-input[data-pane="0"]').fill('試作の続き');
     await page.locator('[data-chat-send]').first().click();
     await page.waitForFunction(() => true);
     for (let i = 0; i < 50 && !sent.length; i++) await page.waitForTimeout(100);
     assert.equal(sent[0].cwd, scratch);
-    assert.equal(sent[0].project, undefined, '場所で始めるときは大枠を送らない');
+    assert.ok(!sent[0].project, '場所で始めるときは大枠を送らない');
 
     // 2. ほかのフォルダを選ぶ（OS のフォルダ選択。ここでは試験の値）
     await page.evaluate(() => { CH.cur = null; CH.msgs = []; render(false); });
     await where.locator('[data-chat-pick]').click();
     await where.locator('[data-chat-place-pick]').click();
-    await page.waitForFunction(p => localStorage.getItem('focus-chat-place') === p, picked);
+    await page.waitForFunction(p => CH.place === p, picked);
     assert.equal(folders.at(-1).action, 'pick');
     assert.equal(folders.at(-1).kind, 'chat');
     // 大枠のフォルダを選び直すと、場所の選択は外れる
     await where.locator('[data-chat-pick]').click();
     await where.locator('[data-chat-proj-opt=""]').click();
-    assert.equal(await page.evaluate(() => localStorage.getItem('focus-chat-place')), null);
+    assert.equal(await page.evaluate(() => CH.place), '');
 
     // 3. 同じ場所の2件目の会話: 大枠への登録を聞く。「今はしない」で二度と聞かない
     await page.locator('[data-chat-open="sc-1"]').click();

@@ -27,7 +27,7 @@ document.addEventListener("click", async (e) => {
     if (mg.dataset.src) { location.hash = "#/minutes"; setTimeout(() => minSelect("m:" + id), 50); } else { if (route() !== "memo") location.hash = "#/memo"; setTimeout(() => memoOpen(id), 50); } return; }
   const cho = el.closest("[data-chat-open]"); if (cho) { chatOpen(cho.dataset.chatOpen, (CH.openMode === "new") !== (e.ctrlKey || e.metaKey || e.shiftKey)); return; }
   const com = el.closest("[data-chat-openmode]"); if (com) { CH.openMode = com.dataset.chatOpenmode; localStorage.setItem("focus-chat-open", CH.openMode); render(false); return; }
-  const cnp = el.closest("[data-chat-new-proj]"); if (cnp) { e.stopPropagation(); CH.proj = cnp.dataset.chatNewProj; localStorage.setItem("focus-chat-proj", CH.proj); chatNewConversation(); return; }
+  const cni = el.closest("[data-chat-new-in]"); if (cni) { e.stopPropagation(); chatNewConversation("", chatFolderOf(cni.dataset.chatNewIn)); return; }
   const running = el.closest("[data-chat-running-only]");
   if (running) {
     const key = running.dataset.chatRunningOnly;
@@ -56,7 +56,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (el.closest("[data-chat-new]")) { chatNewConversation(); return; }
-  if (el.closest("[data-chat-split]")) { if (CH.panes.length < CHAT_MAX_PANES && await chatPanelCanSwitch()) { CH.panes.splice(CH.ap + 1, 0, chatPane({ proj: CH.proj, agent: CH.agent })); CH.ap++; chatSavePanes(); render(false); chatTa()?.focus(); } return; }
+  if (el.closest("[data-chat-split]")) { if (CH.panes.length < CHAT_MAX_PANES && await chatPanelCanSwitch()) { CH.panes.splice(CH.ap + 1, 0, chatPane({ ...chatNextFolder(CH.panes[CH.ap]), agent: CH.agent })); CH.ap++; chatSavePanes(); render(false); chatTa()?.focus(); } return; }
   if (el.closest("[data-chat-close]")) { if (CH.panes.length > 1 && await chatPanelCanSwitch()) { if (VOICE.on && VOICE.p === CH.panes[CH.ap]) voiceStop(); CH.panes.splice(CH.ap, 1); CH.ap = Math.min(CH.ap, CH.panes.length - 1); chatSavePanes(); render(false); } return; }
   if (el.closest("[data-chat-send]")) { chatSend(); return; }
   const at = el.closest("[data-chat-attach]"); if (at) {
