@@ -1,1 +1,0 @@
-- Move manual note saving into the note actions menu as “Save current version”.

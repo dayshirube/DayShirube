@@ -1,1 +1,0 @@
-- Keep task suggestions in the note toolbar and move AI feedback into the note actions menu.
