@@ -7,8 +7,8 @@
 // 「プレビュー ／ コード」で切り替え。コピーはどのコードにも。チャットは返事の途中で何度も描き直すので、
 // 図は中身ごとに覚えておいて（キャッシュ）、描き直しでちらつかないようにする。
 const CPV = { mm: new Map(), tab: new Map(), seen: new Set(), seq: 0, busy: false, again: false };
-const CPV_KINDS = { mermaid: "図", html: "HTML", svg: "SVG", markdown: "Markdown", md: "Markdown", csv: "表", tsv: "表", map: "地図", compare: "比較", timeline: "流れ", stats: "数字", widget: "画面" };
-const CPV_SHOT = new Set(["compare", "timeline", "stats", "map"]);
+const CPV_KINDS = { mermaid: "図", html: "HTML", svg: "SVG", markdown: "Markdown", md: "Markdown", csv: "表", tsv: "表", map: "地図", compare: "比較", timeline: "流れ", stats: "数字", refs: "文献", gallery: "画像", widget: "画面" };
+const CPV_SHOT = new Set(["compare", "timeline", "stats", "refs", "map"]);
 const cpvKey = (lang, src) => lang + ":" + src.length + ":" + src.slice(0, 80) + src.slice(-80);
 function cpvTable(src, sep) {
   const rows = src.trim().split(/\r?\n/).slice(0, 200).map((l) => l.split(sep).map((c) => c.replace(/^"(.*)"$/, "$1")));

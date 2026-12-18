@@ -4,6 +4,9 @@
  *     ```compare  {"title": "…", "items": [{"name": "案A", "tag": "早い", "good": ["…"], "bad": ["…"], "note": "…", "pick": true, "send": "案Aで進めて"}]}
  *     ```timeline {"title": "…", "items": [{"when": "12/5", "title": "…", "note": "…", "state": "done|now|next"}]}
  *     ```stats    {"title": "…", "items": [{"label": "…", "value": "42", "unit": "件", "delta": "+3", "tone": "good|bad", "note": "…"}]}
+ *     ```refs     {"title": "…", "items": [{"id": "1", "title": "…", "authors": "…", "year": "2024", "source": "誌名・サイト", "url": "https://…", "doi": "10.…", "note": "要点"}]}
+ *     ```gallery  {"title": "…", "items": [{"src": "https://…/a.jpg", "alt": "…", "caption": "…", "source": "ページ名", "url": "https://…", "credit": "© …", "license": "CC BY 4.0"}]}
+ *                 Each picture needs its source (url or source). One without it is not shown.
  *   自由（型に無い表現）:
  *     ```widget   HTML。DayShirube から切り離した枠（スクリプトだけ許す・外から読み込めない・フォームの送信と移動は止める）で動かす。
  *                 画面の色・書体を CSS の変数（--accent など）と基本の見た目として枠に渡し、高さは中身に合わせる。
@@ -15,14 +18,14 @@
  * 書き方は tools/parts/16_chat.py の CHAT_REPLY_FORMATS で AI に伝えている。 */
 "use strict";
 
-const CW_KINDS = { compare: "比較", timeline: "流れ", stats: "数字", widget: "画面" };
+const CW_KINDS = { compare: "比較", timeline: "流れ", stats: "数字", refs: "文献", gallery: "画像", widget: "画面" };
 const CW_VARS = ["--page", "--surface", "--surface-2", "--ink", "--ink-2", "--ink-3", "--line", "--accent", "--accent-soft",
   "--good", "--warning", "--serious", "--critical", "--critical-soft", "--r-sm", "--r", "--r-lg", "--font", "--shadow-sm", "--shadow"];
 const CW_DRAFT_MAX = 500;
 
 // AI がバッククォート1つで部品を書いたとき（`compare … ` のように開いて閉じた）も部品にする。
 // 行頭の `種類（compare・timeline・stats・map）で始まり、JSON の後に ` で閉じたものだけを ``` に直す。本物のコードの中は触らない
-const CW_LOOSE = /^`(compare|timeline|stats|map)[ \t]*\n?[ \t]*(\{[\s\S]*?\}|\[[\s\S]*?\])[ \t]*\n?[ \t]*`[ \t]*$/gm;
+const CW_LOOSE = /^`(compare|timeline|stats|refs|gallery|map)[ \t]*\n?[ \t]*(\{[\s\S]*?\}|\[[\s\S]*?\])[ \t]*\n?[ \t]*`[ \t]*$/gm;
 function cwLooseFence(text) {
   if (!text || !text.includes("`")) return text || "";
   return text.split(/(^```[^\n]*\n[\s\S]*?(?:^```[ \t]*$|(?![\s\S])))/m).map((part, i) => i % 2 ? part
@@ -89,6 +92,59 @@ function cwStats({ items }) {
       ${it.note ? `<div class="sub">${cwS(it.note)}</div>` : ""}</div>`).join("")}</div>`;
 }
 
+// Only web addresses open from a widget; anything else stays plain text.
+const cwUrl = (u) => /^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
+const cwHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const cwOut = (url, text, cls = "") => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"${cls ? ` class="${cls}"` : ""}>${text}</a>` : text;
+
+// Reference cards: numbered, so "[1]" in the reply can jump to its card (cwRefLinks).
+function cwRefs({ items }) {
+  return `<ol class="cw-refs">${items.map((it, k) => {
+    const id = String(it.id ?? k + 1).replace(/^\[|\]$/g, "").trim() || String(k + 1);
+    const url = cwUrl(it.url), doi = String(it.doi || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim();
+    const meta = [it.authors, it.year, it.source || (url ? cwHost(url) : "")].map((x) => String(x ?? "").trim()).filter(Boolean);
+    return `<li class="cw-ref" data-cw-ref="${esc(id)}"><span class="cw-ref-n">${esc(id)}</span><div class="cw-ref-body">
+      <b class="cw-ref-title">${cwOut(url, cwS(it.title || url || tr("（題名なし）")))}</b>
+      ${meta.length ? `<div class="cw-ref-meta">${meta.map(esc).join(" · ")}</div>` : ""}
+      ${it.note ? `<p class="cw-ref-note">${cwS(it.note)}</p>` : ""}
+      ${doi ? `<div class="cw-ref-ids">${cwOut("https://doi.org/" + encodeURI(doi), "DOI " + esc(doi), "cw-ref-doi")}</div>` : ""}
+    </div></li>`; }).join("")}</ol>`;
+}
+// Pictures with their source under each one. A picture without a source is not shown.
+function cwGallery({ items }) {
+  const imgSrc = (src) => typeof chatImageSrc === "function" ? chatImageSrc(String(src || ""), null) : cwUrl(src);
+  return `<div class="cw-gallery">${items.map((it) => {
+    const src = imgSrc(it.src), url = cwUrl(it.url), source = String(it.source || "").trim() || (url ? cwHost(url) : "");
+    if (!src || !source) return `<div class="cw-fig cw-fig-missing">${typeof I === "object" ? I.alert : ""}<span>${src ? tr("出典がないため表示しません") : tr("画像を読めません")}</span>${it.alt || it.caption ? `<small>${cwS(it.alt || it.caption)}</small>` : ""}</div>`;
+    const extra = [it.credit, it.license].map((x) => String(x ?? "").trim()).filter(Boolean);
+    return `<figure class="cw-fig"><button type="button" class="chat-img-zoom cw-fig-img" data-img-zoom aria-label="${esc(tr("画像を拡大"))}"><img src="${esc(src)}" alt="${cwS(it.alt || it.caption)}" loading="lazy" referrerpolicy="no-referrer" data-fig-url="${esc(url || cwUrl(it.src))}"></button>
+      <figcaption>${it.caption ? `<span>${cwS(it.caption)}</span>` : ""}<span class="cw-fig-src">${tr("出典：")}${cwOut(url, esc(source))}</span>${extra.length ? `<small>${extra.map(esc).join(" · ")}</small>` : ""}</figcaption></figure>`; }).join("")}</div>`;
+}
+// "[1]" in the same reply (outside code) becomes a button that jumps to that reference card.
+function cwRefLinks(box, msg) {
+  const md = msg?.querySelector(".chat-md"); if (!md) return;
+  const ids = new Set([...box.querySelectorAll("[data-cw-ref]")].map((x) => x.dataset.cwRef));
+  const walk = document.createTreeWalker(md, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement.closest("pre, code, a, button, .cpv") ? NodeFilter.FILTER_REJECT : /\[\d{1,3}\]/.test(n.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP });
+  const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const node of nodes) {
+    const parts = node.data.split(/(\[\d{1,3}\])/);
+    if (!parts.some((p) => ids.has(p.slice(1, -1)) && /^\[\d+\]$/.test(p))) continue;
+    const frag = document.createDocumentFragment();
+    for (const p of parts) {
+      const id = /^\[\d+\]$/.test(p) && p.slice(1, -1);
+      if (id && ids.has(id)) { const b = document.createElement("button"); b.type = "button"; b.className = "cw-ref-jump"; b.dataset.cwJump = id; b.textContent = p; b.title = tr("文献 {0} へ", { 0: id }); frag.append(b); }
+      else if (p) frag.append(p);
+    }
+    node.replaceWith(frag);
+  }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target instanceof Element && e.target.closest("[data-cw-jump]"); if (!b) return;
+  const card = b.closest(".chat-msg, .m-msg, .md-body")?.querySelector(`[data-cw-ref="${CSS.escape(b.dataset.cwJump)}"]`); if (!card) return;
+  card.scrollIntoView({ block: "center", behavior: MOTION_REDUCE?.matches ? "auto" : "smooth" });
+  card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
+});
+
 // プレビューの中身（chat-preview.js の cpvPreview から呼ぶ）。描くのは cwMount
 function cwHtml(lang, src) {
   return `<div class="cw" data-cw="${esc(lang)}"><span class="sub">${tr("返事が終わったら表示します")}</span></div>`;
@@ -99,7 +155,7 @@ function cwFill(box, lang, src, errHint, act = false) {
   if (lang === "widget") { cwFrame(box, src); return; }
   try {
     const d = cwParse(src);
-    const body = lang === "compare" ? cwCompare(d, act) : lang === "timeline" ? cwTimeline(d) : cwStats(d);
+    const body = lang === "compare" ? cwCompare(d, act) : lang === "timeline" ? cwTimeline(d) : lang === "refs" ? cwRefs(d) : lang === "gallery" ? cwGallery(d) : cwStats(d);
     box.innerHTML = (d.title ? `<div class="cw-title">${esc(d.title)}</div>` : "") + body;
   } catch (e) {
     box.innerHTML = `<div class="cpv-err">${tr("{0}表示できませんでした（{1}）", { 0: typeof I === "object" ? I.alert : "", 1: esc(e.message) })}${errHint || ""}</div>`;
@@ -109,6 +165,7 @@ function cwMount(wrap, lang, src, live) {
   const box = wrap.querySelector(".cw"); if (!box || live) return;
   cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai"));
   cwMarkChosen(box, wrap.closest(".chat-msg"));
+  if (lang === "refs") cwRefLinks(box, wrap.closest(".chat-msg"));
 }
 // この返事のあとの本人の発言（無ければ null）
 function cwNextUser(msg, sel = ".chat-msg.user") {

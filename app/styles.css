@@ -1463,6 +1463,13 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-tool-images { display: flex; flex-wrap: wrap; gap: 8px; max-width: 92%; }
 .chat-md img, .chat-tool-images img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; }
 .chat-img-zoom.chat-inline-image { display: inline-block; max-width: 100%; border: 0; background: transparent; vertical-align: middle; }
+/* A picture from the web, with its source underneath (chatImageFigure). */
+.chat-md .chat-fig { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 4px 0; vertical-align: top; }
+.chat-md .chat-fig .chat-img-zoom img { display: block; max-width: min(100%, 560px); max-height: 360px; border-radius: 10px; }
+.chat-md .chat-fig-cap { font-size: calc(12px * var(--fs, 1)); line-height: 1.5; color: var(--ink-3); }
+.chat-md .chat-fig-cap .chat-source { font-size: inherit; }
+.chat-md .chat-fig-cap a { color: inherit; }
+.chat-fig-broken { display: inline-flex; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }
 .chat-md img[data-chat-image] { cursor: zoom-in; }
 .chat-video:not([hidden]) { display: block; width: 100%; max-width: 720px; max-height: 60vh; margin: 8px 0; border-radius: 8px; background: #000; }
 .chat-video-error { display: block; color: var(--ink-3); font-size: .9em; }
