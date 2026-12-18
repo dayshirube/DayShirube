@@ -1504,9 +1504,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                 failed = bool(j.get("is_error"))
                 final = {"k": "done", "ok": not failed, "session": job["session"], "cost": j.get("total_cost_usd"),
                          "ms": j.get("duration_ms"), "text": j.get("result") if failed else None}
-                chat_approve.unwatch_outside(outside_token)
-                if approvals is not None:
-                    approvals.close()
+                # A finished background task can start another turn after this, so the approval card and the
+                # outside-text check stay open until the process ends (_chat_read_job closes them).
+                if stream_in:
                     try:
                         proc.stdin.close()
                     except OSError:

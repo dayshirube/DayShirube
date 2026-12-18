@@ -290,6 +290,54 @@ out({"type": "result", "is_error": True, "result": json.dumps(said)})
             reply = self.wait(tasks.chat_start("調べて", None, None, "auto"), lambda r: r["done"])
         self.assertIn("[]", reply["events"][-1]["text"])
 
+    def test_checks_stay_open_when_claude_continues_after_a_result(self):
+        """A finished background task starts another turn in the same process, after the first `result`."""
+        self.fake.write_text(r"""#!/usr/bin/env python3
+import json, os, subprocess, sys
+from urllib.request import Request, urlopen
+open(sys.argv[0] + ".argv", "w").write(json.dumps(sys.argv[1:]))
+def out(o): print(json.dumps(o), flush=True)
+sid = "10000000-1000-4000-8000-000000000001"
+sys.stdin.readline()
+out({"type": "system", "subtype": "init", "session_id": sid})
+out({"type": "result", "is_error": False, "result": "first"})
+sys.stdin.read()   # DayShirube sends nothing more
+hook = json.loads(sys.argv[sys.argv.index("--settings") + 1])["hooks"]["PreToolUse"][0]["hooks"][0]
+run = subprocess.run([hook["command"], *hook["args"]], text=True, capture_output=True,
+                     input=json.dumps({"session_id": sid, "tool_name": "Bash", "tool_input": {"command": "echo ok"}}))
+config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
+name = sys.argv[sys.argv.index("--permission-prompt-tool") + 1].split("__")[-1]
+body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": name, "arguments": {"tool_name": "Bash", "input": {"command": "echo ok"}}}}
+try:
+    with urlopen(Request(config["url"], json.dumps(body).encode(),
+                         {k: os.path.expandvars(v) for k, v in config["headers"].items()}), timeout=8) as reply:
+        answer = json.loads(json.load(reply)["result"]["content"][0]["text"])["behavior"]
+except OSError as ex:
+    answer = str(ex)
+out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, answer])})
+""")
+        job = tasks.chat_start("調べて", None, None, "auto")
+        reply = self.wait(job, lambda r: r["done"] or any(e["k"] == "approve" for e in r["events"]))
+        for ask in (e for e in reply["events"] if e["k"] == "approve"):
+            tasks.chat_approve_answer(job, ask["id"], True)
+        events = self.wait(job, lambda r: r["done"])["events"]
+        self.assertIn('[0, "allow"]', events[-1]["text"])
+        argv = json.loads(Path(str(self.fake) + ".argv").read_text())
+        server = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
+        self.assertGreater(server["timeout"], chat_approve.WAIT_SECONDS * 1000)   # Claude waits longer than the card
+        self.assertEqual([e["k"] for e in events].count("done"), 1)
+        self.assertEqual((chat_approve._outside, chat_approve._sessions), ({}, {}))   # closed with the process
+
+    def test_auto_deny_chat_ends_after_the_reply(self):
+        self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
+                             "sys.stdin.readline()\n"
+                             "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}), flush=True)\n"
+                             "sys.stdin.read()\n")   # like Claude Code, stay until the input closes
+        job = tasks.chat_start("やって", None, None, "auto-deny", local_controls=True)
+        self.addCleanup(tasks.chat_stop, job)
+        self.assertTrue(self.wait(job, lambda r: r["done"])["events"][-1]["ok"])
+
     def test_auto_deny_keeps_auto_mode_without_opening_approval_cards(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
                              "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"

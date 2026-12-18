@@ -1,6 +1,7 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
 > 最終更新: 2026-12-18
+> 変更履歴: 2026-12-18 Claude のチャットで、裏のコマンドが終わった後の応答と、60秒を過ぎた承認も受け付けるようにした
 > 変更履歴: 2026-12-18 本体作業時の付属スキルの検索順を追記
 > 変更履歴: 2026-12-18 自動コミットの保留分を再判定し、競合や保存済みの変更を候補から除外
 > 変更履歴: 2026-12-17 スキルの候補と手順書を AI・接続・作業場所ごとに選択
@@ -146,6 +147,7 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
 - PC のチャットで「おまかせ（確認が必要な操作は自動で拒否）」を選ぶと、Claude Code を自動判定モードで起動し、その回の起動引数で `permissions.denyInsteadOfPrompting` を有効にします。Claude Code v2.1.319 以降が対応します。 [出典：Claude Code の設定リファレンス](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting)
 - ユーザー設定（`~/.claude/settings.json`）の `permissions.denyInsteadOfPrompting: true` は起動引数で打ち消せず、すべての Claude チャットで承認カードが出なくなります。この設定があると、チャットは画面と AI にその旨を出します（`16_chat.py` の `_claude_user_denies_prompts`）。自動で拒否したいときはユーザー設定ではなく許可メニューで選びます。
 - Claude Code のサンドボックス（AI が実行するコマンドの書き込み先を作業フォルダ・ワークスペースなどに絞り、許可していない通信先は確認する）は、Claude Code の既定ではオフです。画面のチャットは、ユーザー・フォルダ・管理者のどの設定にも `sandbox.enabled` が無いときだけ、起動引数の `--settings` でオンにします（`tools/claude_sandbox.py`）。設定ファイルは書き換えず、`true`・`false` のどちらでも本人の指定を優先します。コマンドの自動許可（`autoAllowBashIfSandboxed`）は増やしません。Windows 単体と、`bubblewrap`・`socat` が無い Linux・WSL2 では使えず、これまでどおり制限なしで動きます。ファイルの編集ツール・フック・MCP は対象外で、悪意のある操作を完全に防ぐものではありません。[出典：Bash sandboxing overview](https://code.claude.com/docs/en/sandboxing)
+- **承認カードを受け付ける時間**（Claude のチャット）: カードは3分待ちます。Claude Code は MCP の応答を既定では60秒しか待たないので、起動時の `--mcp-config` に3分より長い `timeout` を渡します。裏のコマンドが終わると、Claude Code は返事の完了（`result`）の後も同じプロセスで応答を続けることがあるため、承認と「外の文章」の確認の窓口はプロセスが終わるまで閉じません。
 - **外の文章を読んだ会話の確認**（試作。画面の Claude チャットのみ。`preferences.outside_guard` は既定でオン）: Web 検索・ページの閲覧・メールやチャットの読み取り・`curl` などの実行直前に会話に印を付けます。取得に失敗しても印は残ります。印は別の AI への引き継ぎ後も残り、Claude で再開すると確認が働きます。push・PR・公開・データ送信・メールや投稿・制限を外した実行を検出すると「おまかせ」でも承認カードを出し、自動拒否のモードでは拒否します（`tools/chat_outside.py`）。
   - PC の「おまかせ」で［この会話では許可］を押すと、同じ会話で単純な `git push` の送信先名、または単純な `curl` 送信の HTTPS ホストが一致したときに追加の確認を省きます。ブランチ・パス・本文や Git の送信先名に対応する URL の変更は区別しません。連携ツールや制限を外した実行では毎回確認します。記録は `.bridge/chat_outside.json` に直近500会話、参照先は各20件まで。「設定 → AI → 承認の記憶」で全会話の許可を消せます。
   - 仕組み: Claude Code の PreToolUse フック（`tools/chat_outside_hook.py`）が PC 内の承認窓口に問い合わせます。接続できなければ終了コード2で操作を止めます。フック自体の起動失敗や時間切れも止める設定は Claude Code 2.1.295 以降で有効です。[出典：Claude Code Hooks reference](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)。印のファイルを編集禁止にし、印が付いた後に設定の書き換えを検出すると確認します。

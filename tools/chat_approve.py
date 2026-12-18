@@ -254,6 +254,7 @@ class Approvals:
         config = {"mcpServers": {SERVER_NAME: {
             "type": "http", "url": f"http://127.0.0.1:{port}/mcp",
             "headers": {"Authorization": "Bearer ${" + TOKEN_ENV + "}"},
+            "timeout": (WAIT_SECONDS + 30) * 1000,   # Claude Code gives up after 60 seconds by default, before the card expires
         }}}
         return ["--permission-prompt-tool", f"mcp__{SERVER_NAME}__{TOOL_NAME}",
                 "--mcp-config", json.dumps(config)], {TOKEN_ENV: self.token}
