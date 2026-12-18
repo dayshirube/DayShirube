@@ -1463,6 +1463,13 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-tool-images { display: flex; flex-wrap: wrap; gap: 8px; max-width: 92%; }
 .chat-md img, .chat-tool-images img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; }
 .chat-img-zoom.chat-inline-image { display: inline-block; max-width: 100%; border: 0; background: transparent; vertical-align: middle; }
+/* A picture from the web, with its source underneath (chatImageFigure). */
+.chat-md .chat-fig { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 4px 0; vertical-align: top; }
+.chat-md .chat-fig .chat-img-zoom img { display: block; max-width: min(100%, 560px); max-height: 360px; border-radius: 10px; }
+.chat-md .chat-fig-cap { font-size: calc(12px * var(--fs, 1)); line-height: 1.5; color: var(--ink-3); }
+.chat-md .chat-fig-cap .chat-source { font-size: inherit; }
+.chat-md .chat-fig-cap a { color: inherit; }
+.chat-fig-broken { display: inline-flex; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }
 .chat-md img[data-chat-image] { cursor: zoom-in; }
 .chat-video:not([hidden]) { display: block; width: 100%; max-width: 720px; max-height: 60vh; margin: 8px 0; border-radius: 8px; background: #000; }
 .chat-video-error { display: block; color: var(--ink-3); font-size: .9em; }
@@ -1643,6 +1650,10 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 /* アイコンだけのボタン（名前はマウスを近づけたときのツールチップ）。UI をすっきりさせる */
 .chat-pick-btn.bare { gap: 2px; padding: 0 7px 0 9px; }
 .chat-pick-btn.bare .chat-pick-chev svg { width: 11px; height: 11px; }
+.chat-pick-btn.bare > b { font-size: calc(12px * var(--fs, 1)); font-weight: 600; margin-left: 2px; }
+/* "Changes in this chat": a file with a ± so it is not read as a pencil (write / edit). */
+.chat-ctl-icon { position: relative; }
+.chat-ctl-diff { position: absolute; right: 3px; bottom: 2px; font-size: 10px; font-weight: 800; line-height: 1; color: var(--ink-2); }
 .chat-ctl-icon { width: 34px; height: 34px; border-radius: 10px; flex: none; }
 .chat-ctl-icon:hover, .chat-follow:hover { background: var(--surface-2); }
 .chat-ctl-icon svg { width: 16px; height: 16px; }
@@ -2322,6 +2333,26 @@ dialog.ne-dlg { width: min(460px, calc(100vw - 32px)); }
 .cpv-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 0; border-radius: 8px; font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; white-space: nowrap; }
 .cpv-btn[hidden] { display: none; }
 .cpv-btn:hover { color: var(--ink); } .cpv-btn svg { width: 13px; height: 13px; }
+/* Code blocks: one quiet surface. The bar is part of the block, not a toolbar above it; copy is an icon that shows on hover. */
+.chat-md .cpv:has(> .cpv-bar.solo) { background: var(--surface-2); }
+.chat-md .cpv-bar.solo { position: relative; min-height: 30px; padding: 6px 8px 0 14px; gap: 6px; border-bottom: 0; background: transparent; justify-content: flex-start; }
+.chat-md .cpv-bar.solo + pre { padding-top: 6px; background: transparent; }
+.chat-md .cpv-bar.solo .cpv-lang { font-weight: 600; letter-spacing: .02em; text-transform: lowercase; }
+.chat-md .cpv-copy { margin-left: auto; justify-content: center; width: 28px; height: 26px; padding: 0 !important; background: transparent; box-shadow: none; color: var(--ink-3);
+  opacity: 0; transition: opacity .15s, background .15s, color .15s; }
+.chat-md .cpv-copy:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.chat-md .cpv-copy svg { width: 14px; height: 14px; }
+.chat-md .cpv:hover .cpv-copy, .chat-md .cpv:focus-within .cpv-copy, .chat-md .cpv-copy:focus-visible { opacity: 1; }
+@media (hover: none) and (pointer: coarse) { .chat-md .cpv-copy { opacity: 1; } }
+/* Shell blocks: the bash / PowerShell / cmd switch is small text that appears on hover (hidden entirely for bash on a Mac or Linux). */
+.chat-md .csh-lang { display: none; }
+.chat-md .csh.csh-native .csh-lang { display: inline; }
+.chat-md .csh.csh-native .csh-seg { display: none; }
+.chat-md .csh-seg { padding: 0; gap: 2px; background: transparent; box-shadow: none; }
+.chat-md .csh-seg button { padding: 1px 7px; border-radius: 6px; color: var(--ink-3); background: transparent; box-shadow: none; font-weight: 600; }
+.chat-md .csh-seg button.on { color: var(--ink-2); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.chat-md .csh-seg button:not(.on) { opacity: 0; transition: opacity .15s; }
+.chat-md .csh:hover .csh-seg button, .chat-md .csh:focus-within .csh-seg button { opacity: 1; }
 .cpv-view { padding: 12px; }
 .cpv .cpv-view + pre, .cpv > pre { margin: 0; border-radius: 0; box-shadow: none; }
 .cpv-mm { display: block; min-height: 60px; overflow-x: auto; text-align: center; }
@@ -2748,7 +2779,15 @@ button.chat-doc-crumb:hover { background: var(--surface-2); color: var(--accent)
 .chat-layout.side-off { grid-template-columns: 44px minmax(0, 1fr); }
 .chat-side.rail { padding: 8px 4px; align-items: center; gap: 8px; }
 .chat-side.rail .memo-src { padding: 0 6px; }
-@media (max-width: 860px) { .chat-layout .chat-main { height: 70vh; } .chat-side { height: auto; max-height: 280px; } .chat-layout.side-off { grid-template-columns: 1fr; } .chat-side.rail { flex-direction: row; } }
+@media (max-width: 860px) {
+  .chat-layout .chat-main { height: 70vh; } .chat-side { height: auto; max-height: 280px; }
+  /* Folded list: a thin row above the chat, and the chat keeps the rest of the window. */
+  .chat-layout.side-off { grid-template-columns: 1fr; gap: 8px; }
+  .chat-side.rail { flex-direction: row; height: auto; min-height: 0; padding: 4px 8px; }
+  .chat-layout.side-off .chat-main { height: calc(var(--chat-h) - 56px); min-height: 360px; }
+  /* The screen tabs float at the bottom here: keep the input above them. */
+  html:not([data-screen-columns], [data-column-frame]) .chat-layout { --chat-h: calc(100dvh - var(--chat-top, 96px) - 84px); }
+}
 /* 画面の見出しは出さない（画面を広く使う）。残すのは、上の切り替え・ボタン（head-tools など）と、日付のように中身そのものの見出し（.dated）、
    検索の件数のように動く説明（.keep-sub）だけ。説明・見出しだけの帯は丸ごと出さない */
 .view { padding-top: 18px; }

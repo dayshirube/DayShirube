@@ -982,7 +982,7 @@ function chatMsgHtml(m, cwd, agent, index) {
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
-  if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map((url, k) => chatImageButton(url, k)).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
+  if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map((url, k) => chatImageButton(url, k)).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div>${typeof chatTools !== "undefined" && m.text ? chatTools.userActions() : ""}</div>`;
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
   if (m.role === "tool" && m.say) return toolSayHtml(m, "chat-tool", I.target);
   if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`;
@@ -1136,6 +1136,7 @@ function chatPaintLog(i) {
     b._items = null; return;
   }
   b._placeholder = null;
+  const steps = chatSteps.capture(b);   // plan cards before this paint, to animate what changed
   const items = chatPaneItems(pane), prev = b._items || pane.renderedItems || [];   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
   const openFiles = new Set($$(".chat-files[open]", b).map(detailKey));
   const live = !!chatRunOfMsgs(m);   // rise in only what a running reply appends, not history loads or session switches
@@ -1153,6 +1154,7 @@ function chatPaintLog(i) {
     b.scrollTop = top;
     if (live && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
     b._items = items;
+    chatSteps.animate(b, steps);
     return;
   }
   items.forEach((h, k) => {
@@ -1173,6 +1175,7 @@ function chatPaintLog(i) {
     if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
   b._items = items;
+  chatSteps.animate(b, steps);
 }
 const CHAT_EMPTY_NOTE = {
   "bridge-ai": "招待済みPCでは、個人のAPIキーなしでクラウドに質問できます。Codex（APIキー）にログイン済みの場合は、本人の契約で作業します。",
@@ -1488,7 +1491,7 @@ function chatPaneHtml(i, compact = false) {
               return chatAgentPicker(ag) + chatModelEffortHtml(ag, chatVisibleModels(ag, models, CH.model), CH.model, CH.effort)
                 + (speeds.length ? chatPickHtml("speed", speeds.some(([id]) => id === CH.speed) ? CH.speed : "", speeds, { notes: speedNotes }) : "")
                 + chatPickHtml("mode", chatMode(ag, CH.mode), chatModeOptions(ag), { notes: chatModeNotes(ag) }); })()}
-            <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.edit}</button>` : ""}
+            <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.file}<span class="chat-ctl-diff">±</span></button>` : ""}
             <div class="chat-actions">
               ${dictationButton(CH.panes[i])}
               ${folderPickHtml(`.chat-input[data-pane="${i}"]`, { compact: true, images: true, files: true })}
@@ -1561,8 +1564,8 @@ async function chatRegisterPlace(path, pid) {
 
 function pickHtml(o) {
   const role = o.actions ? "menu" : "listbox";
-  const chev = `<span class="chat-pick-chev">${I.down}</span>`;
-  const caption = o.iconOnly ? "" : o.bare ? chev : `${o.cap && !o.capHidden ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(o.label)}</b>${chev}`;
+  const chev = `<span class="chat-pick-chev">${I.chevronDown}</span>`;
+  const caption = o.iconOnly ? "" : o.bare ? (o.short ? `<b>${esc(o.short)}</b>` : "") + chev : `${o.cap && !o.capHidden ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(o.label)}</b>${chev}`;
   const cur = !o.tip && !o.iconOnly && !o.bare && o.label && o.cap ? `（${o.label}）` : "";   // 幅が狭くて名前を隠すとき（.chat-ctl）も、マウスを近づければ今の値が分かる
   const hint = esc((o.tip || o.title || (o.cap ? o.cap + "を選ぶ" : o.label)) + cur);
   const hintAttr = o.tip || o.iconOnly || o.bare ? "data-tip" : "title";
@@ -1588,12 +1591,15 @@ function chatModelEffortHtml(agent, models, model, effort, pickerOptions) {
     { ...pickerOptions, notes: { ...CHAT_PICK.effort.note, "": defaultNote } });
 }
 
+// A short name for the permission chip, shown beside its shield when the row has room (hidden with the other names when narrow).
+const CHAT_MODE_SHORT = { safe: "確認つき", auto: "おまかせ", "auto-deny": "自動のみ", unrestricted: "すべて許可" };
+const chatModeShort = ([id, label]) => tr(CHAT_MODE_SHORT[id] || chatPickShort(label || "").replace(/[（(].*$/, "").trim());
 function chatPickHtml(name, val, opts, { attr = "data-chat-pick-opt", disabled = false, notes } = {}) {
   const k = CHAT_PICK[name], cur = opts.find(([v]) => v === val) || opts[0] || ["", ""];
   const label = tr(chatPickShort(cur[1]));
   const descriptions = notes || k.note;
   return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny", "unrestricted"].includes(cur[0])),
-    bare: name === "mode" || name === "speed", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
+    bare: name === "mode" || name === "speed", short: name === "mode" ? chatModeShort(cur) : "", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
     groups: [{ h: tr(k.cap), items: opts.map(([v, l]) => ({ attrs: `${attr}="${name}" data-v="${esc(v)}"`, name: tr(chatPickShort(l)), note: descriptions[v] ? tr(descriptions[v]) : "", on: v === val })) }] });
 }
 function chatPickClose(except) { $$(".chat-pick.open").forEach((x) => { if (x !== except) { x.classList.remove("open"); x.querySelector("[data-chat-pick]")?.setAttribute("aria-expanded", "false"); } }); }

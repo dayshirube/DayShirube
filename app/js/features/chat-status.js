@@ -30,8 +30,18 @@ const CHAT_PHASE = {
   // The reply is done, but Claude Code keeps the turn open until background commands end
   bg: (r) => tr("裏の作業 {count}件の終了待ち", { count: r.pcount || 1 }),
   prep: (r) => isShellTool(r.pname) ? tr("ターミナル操作を準備中…") : tr("{tool} を準備中…", { tool: r.pname || tr("ツール") }),
-  tool: (r) => { const n = chatAgentsBusy(r); return n ? tr("サブエージェント {count}件が作業中", { count: n }) : isShellTool(r.pname) ? tr("ターミナルで作業中") : tr("{tool} を実行中", { tool: r.pname || tr("ツール") }); },
+  tool: (r) => { const n = chatAgentsBusy(r); return n ? tr("サブエージェント {count}件が作業中", { count: n }) : isShellTool(r.pname) ? tr("ターミナルで作業中") : chatToolDoing(r.pname); },
 };
+// What a running tool is doing, in the user's words rather than the tool's internal name.
+const CHAT_TOOL_DOING = {
+  Read: "ファイルを読んでいます…", NotebookRead: "ファイルを読んでいます…",
+  Grep: "探しています…", Glob: "ファイルを探しています…", LS: "フォルダを見ています…",
+  Edit: "ファイルを直しています…", MultiEdit: "ファイルを直しています…", NotebookEdit: "ファイルを直しています…",
+  Write: "ファイルに書いています…",
+  WebSearch: "Web で調べています…", WebFetch: "Web のページを読んでいます…",
+  TodoWrite: "ToDo を更新しています…", Skill: "手順を読み込んでいます…",
+};
+const chatToolDoing = (name) => CHAT_TOOL_DOING[name] ? tr(CHAT_TOOL_DOING[name]) : name ? tr("{tool} を実行中", { tool: toolLabel(name) }) : tr("作業中…");
 // ---- サブエージェント（Claude の Agent ツール）: どのエージェントが、今なにをしているか ----
 function chatAgentNote(run, e) {
   const a = (run.agents ||= {}), x = (a[e.id] ||= { t0: e.at || Date.now(), n: 0 });
@@ -44,7 +54,7 @@ function chatAgentNote(run, e) {
 const chatAgentsBusy = (r) => Object.values(r.agents || {}).filter((x) => x.s !== "done").length;
 const CHAT_AGENT_S = {
   run: () => tr("起動中…"), think: () => tr("考え中…"), after: () => tr("結果を読んで考え中…"), write: () => tr("まとめを書いています…"), bg: () => tr("裏で作業中"),
-  prep: (x) => tr("{tool} を準備中…", { tool: x.name || tr("ツール") }), tool: (x) => tr("{tool} を実行中", { tool: x.name || tr("ツール") }), done: (x) => x.ok === false ? tr("失敗しました") : tr("終わりました"),
+  prep: (x) => tr("{tool} を準備中…", { tool: x.name || tr("ツール") }), tool: (x) => chatToolDoing(x.name), done: (x) => x.ok === false ? tr("失敗しました") : tr("終わりました"),
 };
 function chatAgentsHtml(r) {
   const xs = Object.values(r.agents || {}); if (!xs.length) return "";
@@ -71,7 +81,7 @@ function chatStatusHtml(i) {
   const elapsed = r.shells?.size ? tr("依頼から {time}", { time }) : time;
   return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}<span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
 }
-// 左の一覧の、応答中の会話の2行目: 今やっていること・経過時間（例「Edit を実行中 · 1分20秒」）
+// Second line of a running conversation in the list: what it is doing and for how long (e.g. "Editing a file… · 1:20")
 function chatRunLine(r) {
   if (chatWaitingApproval(r)) return tr("許可待ち");
   return `${(CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r)} · ${chatElapsed(Date.now() - (r.started || Date.now()))}`;

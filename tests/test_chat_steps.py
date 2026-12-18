@@ -45,6 +45,10 @@ class ChatStepsTests(unittest.TestCase):
             self.assertEqual([s["state"] for s in result[0]["steps"]], ["completed", "in_progress", "pending"])
         self.assertEqual(chat_steps.snapshot([]), {"k": "steps", "steps": []})
 
+    def test_only_one_step_is_current(self):
+        rows = [{"content": name, "status": "in_progress"} for name in "AB"]
+        self.assertEqual([s["state"] for s in chat_steps.snapshot(rows)["steps"]], ["in_progress", "pending"])
+
     def test_claude_history(self):
         block = {"type": "tool_use", "name": "TodoWrite", "input": {"todos": [{"content": "Check", "status": "pending"}]}}
         sid = "a" * 36

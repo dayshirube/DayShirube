@@ -8,6 +8,8 @@ const launchChromium = require('./browser-launch.cjs');
   try {
     const origin = process.argv[4] || 'http://127.0.0.1:8976';
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    // The shell switch is offered where PowerShell and cmd exist (on a Mac or Linux a bash block shows only "bash").
+    await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'Win32' }); Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined }); });
     const sid = 'shell-fixture';
     await page.addInitScript(id => {
       localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: id, agent: 'codex' }]));

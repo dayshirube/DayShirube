@@ -35,7 +35,10 @@ const chatTools = (() => {
     return `<div class="ct-catch" hidden></div>` + (!from ? "" : `<div class="ct-branch">${I.corner}<b>${tr("ここだけ聞く")}</b>
       <span>${esc(chatSess(from)?.title || tr("元の会話"))}</span>${buttons(["back"])}</div>`);
   }
-  const actions = () => "";
+  // Quiet icons under a finished reply and beside a sent message.
+  const act = (attr, icon, label, tip) => `<button type="button" class="ds-btn icon ghost ct-act" ${attr} aria-label="${tr(label)}" data-tip="${tr(label)}${tip ? "|" + tr(tip) : ""}">${I[icon]}</button>`;
+  const actions = () => `<div class="ct-acts">${act("data-ct-copy", "copy", "返事をコピー", "Markdown のままコピーします")}</div>`;
+  const userActions = () => `<div class="ct-acts ct-user-acts">${act("data-ct-copy", "copy", "コピー")}${act("data-ct-reuse", "edit", "直して送る", "この文を入力欄に入れます。前のやりとりは消えずに残ります")}</div>`;
   // The outline only helps once a chat has a few turns.
   const outline = p => route() === "chat" && p?.cur && p.msgs.filter(m => m.role === "user").length >= 2
     ? `<button type="button" class="icon-btn sm" data-ct-open="index" aria-label="${tr("会話の目次")}" data-tip="${tr("会話の目次")}|${tr("質問・見出し・付箋を探して移動します")}">${I.list}</button>` : "";
@@ -284,5 +287,24 @@ const chatTools = (() => {
     const ctx = pick || (row ? { message: p.msgs[+row.dataset.ctMsg], data: b.dataset.ctData, source: b } : b.closest(".ct-panel") ? panels.get(p) : {});
     open(p, b.dataset.ctOpen, pick?.msg.querySelector(".ct-act") || b, ctx);
   });
-  return { open, mount, close, go, stored, actions, outline, starters, banner, started, append, reply, textOf };
+  return { open, mount, close, go, stored, actions, userActions, outline, starters, banner, started, append, reply, textOf };
 })();
+
+// Copy a whole message, or put a sent message back in the input to fix and send again.
+document.addEventListener("click", async (e) => {
+  const b = e.target instanceof Element && e.target.closest("[data-ct-copy], [data-ct-reuse]");
+  if (!b) return;
+  const row = b.closest("[data-ct-msg]"), pane = +b.closest(".chat-log")?.dataset.pane;
+  const m = CH.panes[pane]?.msgs?.[row?.dataset.ctMsg];
+  if (!m) return;
+  e.preventDefault();
+  const text = m.role === "user" ? (m.text || "") : (m.text || "").replace(WL_RE, "").trim();
+  if (b.hasAttribute("data-ct-copy")) { copyText(text, m.role === "user" ? tr("コピーしました") : tr("返事をコピーしました")); return; }
+  const before = chatTa(pane)?.value.trim() || "";
+  if (before && before !== text.trim() && !(await askOk(tr("入力欄の文を置き換えますか？")))) return;
+  await chatActivate(pane);
+  const ta = chatTa(pane);
+  if (!ta) return;
+  ta.value = text; ta.dispatchEvent(new Event("input", { bubbles: true }));
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+});

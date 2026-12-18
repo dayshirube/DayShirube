@@ -24,6 +24,10 @@ def snapshot(rows, *, legacy=False):
         current = next((s for s in steps if s["state"] == "pending"), None)
         if current:
             current["state"] = "in_progress"
+    # One step is current at a time: later "in_progress" rows are shown as still to do.
+    active = [s for s in steps if s["state"] == "in_progress"]
+    for extra in active[1:]:
+        extra["state"] = "pending"
     return {"k": "steps", "steps": steps}
 
 

@@ -88,11 +88,53 @@ function chatReplyImages(root, cwd) {
       img.dataset.chatImage = "";
     } else if (!img.closest("button")) {
       const zoom = chatImageZoomButton(img.alt);
+      const web = /^https?:\/\//i.test(src) && !img.closest(".cpv, .cw");
+      const cite = web ? chatImageCredit(img) : null;
       img.replaceWith(zoom);
       zoom.append(img);
+      if (web) chatImageFigure(zoom, img, src, cite);
     }
   }
 }
+
+// A picture from the web always shows where it came from: the source the reply gave (a title, or an
+// "出典：" link right after it), or at least the site that serves it. Spans, because a figure may sit inside a paragraph.
+function chatImageCredit(img) {
+  const title = (img.getAttribute("title") || "").trim();
+  img.removeAttribute("title");
+  let next = img.nextSibling;
+  while (next && (next.nodeType === Node.TEXT_NODE && !next.data.trim() || next.nodeName === "BR")) next = next.nextSibling;
+  if (next?.nodeName === "A" && /^出典\s*[:：]/.test(next.textContent.trim())) return { link: next };
+  return title ? { text: title.replace(/^出典\s*[:：]\s*/, "") } : null;
+}
+function chatImageFigure(zoom, img, src, cite) {
+  const fig = document.createElement("span");
+  fig.className = "chat-fig";
+  zoom.replaceWith(fig);
+  fig.append(zoom);
+  const cap = document.createElement("span");
+  cap.className = "chat-fig-cap";
+  const host = (() => { try { return new URL(src).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  if (cite?.link) {
+    cite.link.previousSibling?.nodeName === "BR" && cite.link.previousSibling.remove();
+    cap.append(cite.link);
+  } else {
+    cap.append(cite?.text ? tr("出典：") + cite.text : tr("画像：{0}", { 0: host }));
+    if (!cite?.text) cap.classList.add("auto");
+  }
+  img.dataset.figUrl = src;
+  fig.append(cap);
+}
+// A web picture that cannot be loaded becomes a link to it instead of a broken image.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest(".chat-fig, .cw-fig")) return;
+  const url = img.dataset.figUrl || img.src;
+  const a = document.createElement("a");
+  a.className = "chat-fig-broken"; a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  a.textContent = tr("画像を読み込めませんでした（元のページを開く）");
+  (img.closest(".chat-img-zoom") || img).replaceWith(a);
+}, true);
 
 // コミットの指示行は表示だけから除く。コード例と、サーバーが読む原文は残す。
 function chatWithoutCommitMetadata(body) {

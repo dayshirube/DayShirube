@@ -19,15 +19,12 @@
 .chat-user-markdown th { background: color-mix(in srgb, currentColor 12%, transparent); }
 .chat-bubble { min-width: 0; }
 
-/* Read-only Markdown checklists in assistant replies. */
+/* Read-only Markdown checklists in assistant replies: round marks like the plan card, no box around the list. */
 :is(.chat-md, .m-msg.ai) ul.chat-checklist {
+  --chat-done: color-mix(in srgb, #0ca882 84%, var(--ink));
   box-sizing: border-box;
-  inline-size: fit-content;
   max-inline-size: 100%;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
 }
 .chat-check-item {
   --chat-check-inset: 0em;
@@ -37,23 +34,22 @@
 }
 ul > .chat-check-item { list-style-type: none; }
 .chat-checklist > li.chat-check-item {
-  --chat-check-inset: .65em;
-  --chat-check-pad: .35em;
+  --chat-check-pad: .18em;
   padding-block: var(--chat-check-pad);
-  padding-inline: 2.3em .65em;
+  padding-inline: 1.75em 0;
 }
-.chat-checklist > li + li { border-block-start: 1px solid var(--line); }
+.chat-checklist > li.chat-check-item:has(> .chat-check-box:checked, > p:first-child > .chat-check-box:checked) { color: var(--ink-2); }
 .chat-check-item > p:first-child { margin-block-start: 0; }
 .chat-check-item > p:last-child { margin-block-end: 0; }
-.chat-check-item > ul.chat-checklist { margin-block: .3em 0; }
+.chat-check-item > ul.chat-checklist { margin-block: .2em 0; }
 .chat-check-item input.chat-check-box {
   position: absolute;
   inset-inline-start: var(--chat-check-inset);
-  inset-block-start: calc(var(--chat-check-pad) + (1lh - 1em) / 2);
+  inset-block-start: calc(var(--chat-check-pad) + (1lh - 1.1em) / 2);
   box-sizing: border-box;
   margin: 0;
-  width: 1em;
-  height: 1em;
+  width: 1.1em;
+  height: 1.1em;
   font: inherit;
   opacity: 1;
   pointer-events: none;
@@ -63,24 +59,40 @@ ul > .chat-check-item { list-style-type: none; }
     appearance: none;
     display: grid;
     place-content: center;
-    border: 1px solid var(--ink-3);
-    border-radius: .28em;
-    background: var(--surface);
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink-3) 55%, transparent);
   }
   .chat-check-item input.chat-check-box:checked {
-    border-color: var(--accent);
-    background: var(--accent);
+    background: var(--chat-done, var(--good));
+    box-shadow: none;
     color: #fff;
   }
   .chat-check-box:checked::before {
     content: "";
-    width: .47em;
-    height: .26em;
+    width: .42em;
+    height: .22em;
     border: solid currentColor;
-    border-width: 0 0 .12em .12em;
-    transform: translateY(-.05em) rotate(-45deg);
+    border-width: 0 0 .13em .13em;
+    transform: translateY(-.04em) rotate(-45deg);
   }
 }
+
+/* Tables in a reply: horizontal rules only, a quiet header, and a light hover on rows. */
+.chat-md table { width: fit-content; max-width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 12px; }
+.chat-md :is(th, td) { border: 0; border-bottom: 1px solid var(--line); padding: 8px 14px; }
+.chat-md tr:last-child > td { border-bottom: 0; }
+.chat-md th { background: var(--surface-2); color: var(--ink-2); font-size: .92em; font-weight: 650; }
+.chat-md th:first-child { border-top-left-radius: 11px; } .chat-md th:last-child { border-top-right-radius: 11px; }
+.chat-md tbody tr:hover > td { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+
+/* Headings in a reply are section labels in a conversation, not document titles. */
+.chat-md h1 { font-size: calc(18px * var(--fs, 1)); margin: 18px 0 8px; letter-spacing: -.01em; }
+.chat-md h2 { font-size: calc(16px * var(--fs, 1)); margin: 18px 0 6px; padding-bottom: 0; border-bottom: 0; letter-spacing: 0; }
+.chat-md h3 { font-size: calc(15px * var(--fs, 1)); margin: 14px 0 4px; }
+.chat-md :is(h4, h5, h6) { font-size: calc(14.5px * var(--fs, 1)); margin: 12px 0 4px; color: var(--ink-2); }
+.chat-md > :is(h1, h2, h3):first-child { margin-top: 2px; }
 
 .chat-markdown-preview {
   box-sizing: border-box; width: min(680px, calc(100% - 24px)); max-height: 82dvh;
