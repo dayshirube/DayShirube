@@ -1,6 +1,6 @@
 # データ構成
 
-> 最終更新: 2026-12-18
+> 最終更新: 2026-12-19
 > 変更履歴: 2026-12-18 スキル測定の日別件数と保存期限を追記
 > 変更履歴: 2026-12-18 スライドのページの編集前の内容（group-history）を追記
 > 変更履歴: 2026-12-18 スキル評価の更新番号、外部変更の検出区間と直接編集の保存先を追記
@@ -135,7 +135,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/reading-log.json` | 読書記録パック。週の読書日数の目標と版（`revision`・目標の版 `goalRev`）、本ごとの書誌（書名・著者・ISBN・出版社・出版年・新聞などの書評の掲載）・状態・ページ・次に読む印・最後に変わった版 `rev`・読了日の履歴 `finishes`（再読ごとに足す。日付不明は null）・読書の回・抜き書き。各回に日付・到達ページ・読んだ分数・本人のメモ・次回のしおり、メモと抜き書きに振り返りの段階 `recall`（`step`・次の日 `due`・最後に答えた日 `last`。1→7→30→90日）を保存する。`afterword` は本人の本文・戻りたい場面・更新日。旧版の `finishedOn`・`reviewedOn` は読むときに今の形へ直す。最初の入力時に作成し、パックを外しても保持する。 |
 | `data/reading-log-covers.json` | 読書記録パックの表紙の画像（本の ID → data URL）。本探しで取り込んだ表紙か、本人が撮った写真を縮めたもの。 |
 | `data/jira.yaml` | 外部チケットとタスクの対応（下の「チケット管理」）。チケット管理パックを入れたときに雛形が入る（`packs/engineer/data/`） |
-| `data/ui.yaml` | ワークスペースごとの画面の設定。`language` は `ja`（既定）または `en`。表示、チャットの返答、音声認識の既定に使います。`nav_hidden` はサイドバーで隠す画面、`nav_folders` はタブグループの一覧（`name` と、2つ以上の画面 ID を並べた `routes`。空の名前には標準の表示名を使用）。`week_show_weekends` は週表示に土日を含める設定です（既定は `false`）。`nav_style` はサイドバーの表示で、`labels`（既定）か `icons`（アイコンのみ）です。`skin` は着せ替えのパックの id（空なら標準）、`accent` は差し色（`blue`・`indigo`・`violet`・`pink`・`red`・`orange`・`green`・`teal`・`graphite`。空なら着せ替えの色）です。`accent_scope` は差し色を使う場所（未指定・空は差し色のみ、`screen` は背景とカードにも反映。差し色が空なら無効）です。`theme` は明るさ（`light`・`dark`。空なら OS に合わせる。PC の画面だけ）、`text_size` は文字の大きさ（`small`・`standard`（既定）・`large`・`xlarge`。PC・スマホ・パックの枠の中）です |
+| `data/ui.yaml` | ワークスペースごとの画面の設定。`language` は `ja`（既定）または `en`。Mac で新しく作るときは Mac の優先言語に合わせます。表示、チャットの返答、音声認識の既定に使います。`nav_hidden` はサイドバーで隠す画面、`nav_folders` はタブグループの一覧（`name` と、2つ以上の画面 ID を並べた `routes`。空の名前には標準の表示名を使用）。`week_show_weekends` は週表示に土日を含める設定です（既定は `false`）。`nav_style` はサイドバーの表示で、`labels`（既定）か `icons`（アイコンのみ）です。`skin` は着せ替えのパックの id（空なら標準）、`accent` は差し色（`blue`・`indigo`・`violet`・`pink`・`red`・`orange`・`green`・`teal`・`graphite`。空なら着せ替えの色）です。`accent_scope` は差し色を使う場所（未指定・空は差し色のみ、`screen` は背景とカードにも反映。差し色が空なら無効）です。`theme` は明るさ（`light`・`dark`。空なら OS に合わせる。PC の画面だけ）、`text_size` は文字の大きさ（`small`・`standard`（既定）・`large`・`xlarge`。PC・スマホ・パックの枠の中）です |
 | `data/pack-community/<キー>/` | 手元の相談。投稿、返信、反応、対応版、確認結果、取り下げを1操作につき1ファイルに保存。ワークスペースのバックアップ対象です。 |
 | `.bridge/pack-community/<キー>.json` | この PC の参加者 ID、表示名、共有先、既読・通知設定、直前の設定に戻すための情報。グループの投稿はワークスペース外の共有フォルダに保存します。[詳細](packs.md#相談と工夫) |
 | `data/packs.yaml` | 直接追加した標準パック・機能（`installed_official`）と手元のパック（`enabled`）、持ったまま止めている標準パック（`paused`）。アンインストールした自作のパックは `packs/_uninstalled/` に移る。旧形式の `disabled` も読める。`welcome` は導入ごとの識別子と、本人が「準備済み」にした記録。案内の会話は同じワークスペースの `data/chat_sessions.json` から照合する。[パックの使い方](packs.md) |

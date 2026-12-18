@@ -29,7 +29,7 @@
   6. ~/.config/bridge/home にワークスペースのパスを書く（tasks.py がデータを探す最後の手がかり）
   7. Git を初期化する（自動バックアップ用。リモートは付けない）
 """
-import json, os, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
@@ -228,6 +228,21 @@ def _workspace_git() -> str | None:
         return None
 
 
+def initial_language(default: str) -> str:
+    """Display language for a new workspace: on a Mac, Japanese when it is the first system language, otherwise English.
+
+    Other systems, and a Mac whose setting cannot be read, keep the template's language.
+    """
+    if sys.platform != "darwin":
+        return default
+    try:
+        r = subprocess.run(["/usr/bin/defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return default
+    first = re.search(r"[A-Za-z]{2,3}", r.stdout) if r.returncode == 0 else None
+    return default if not first else "ja" if first[0].lower() == "ja" else "en"
+
+
 def _register_workspace(ws: Path, *, make_default: bool) -> list[str]:
     """Optionally remember the workspace and initialize its local Git backup."""
     if make_default:
@@ -302,6 +317,7 @@ def main() -> int:
                 import yaml
                 ui = yaml.safe_load(src.read_text(encoding="utf-8"))
                 ui["nav_hidden"] = ["bots", "people", "retro"]
+                ui["language"] = initial_language(ui["language"])
                 dst.write_text("# ワークスペースの表示設定\n" + yaml.safe_dump(ui, allow_unicode=True, sort_keys=False), encoding="utf-8")
             else:
                 shutil.copy2(src, dst)
