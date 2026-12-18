@@ -58,18 +58,34 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await page.locator(".chat-md").count(), 0);
     await apply({k:"text", id:"fallback", text:fallback});
     await card.locator(".current").getByText("確認").waitFor();
+    // Two current steps from a provider: only the first one is shown as current.
+    await apply({k:"steps",steps:[...steps(2).slice(0, 3), { label: labels[3], state: "in_progress" }]});
+    assert.equal(await card.locator(".current").count(), 1);
+    // A step finishing animates only that row and its pip.
+    await apply({k:"steps",steps:steps(3)});
+    assert.equal(await card.locator("li.just-done").count(), 1);
+    assert.equal(await card.locator(".cs-track i.just-filled").count(), 1);
     await apply({k:"steps",steps:steps(4)});
-    await card.getByText("4/4 完了").waitFor();
+    await card.getByText("4件 完了").waitFor();
     assert.equal(await card.locator(".current").count(), 0);
+    assert.equal(await card.evaluate(el => el.classList.contains("just-complete")), true);
+    assert.equal(await card.locator("details[open]").count(), 1, "a finished plan stays open for a moment");
     history = [user, {role:"steps", steps:steps(0)}, {role:"steps", steps:steps(4)},
+      {role:"user",text:"残りも"}, {role:"steps", steps:steps(1)},
       {role:"user",text:"続きも確認して"}, {role:"assistant",text:"【ToDo】\n- [x] 調査\n- [>] 確認"},
       {role:"assistant",text:"- [ ] そのまま表示"}];
     await page.reload();
-    await card.nth(1).waitFor();
-    assert.equal(await card.count(), 2);
+    await card.nth(2).waitFor();
+    assert.equal(await card.count(), 3);
     assert.equal(await card.first().locator("details[open]").count(), 0);
-    assert.equal(await card.nth(1).locator(".current").count(), 0);
-    assert.equal(await card.nth(1).locator(".finished").count(), 1);
+    const stopped = card.nth(1);
+    assert.equal(await stopped.evaluate(el => el.classList.contains("stopped")), true);
+    assert.equal(await stopped.locator("details[open]").count(), 1);
+    assert.equal(await stopped.locator("li.halted").count(), 1);
+    await stopped.getByText("途中で終了 1/4").waitFor();
+    if (process.argv[8]) await stopped.screenshot({path:process.argv[8]});
+    assert.equal(await card.nth(2).locator(".current").count(), 0);
+    assert.equal(await card.nth(2).locator(".finished").count(), 1);
     await page.locator(".chat-md").getByText("そのまま表示").waitFor();
     assert.deepEqual(errors, []);
     console.log("Chat steps passed");

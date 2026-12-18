@@ -1136,6 +1136,7 @@ function chatPaintLog(i) {
     b._items = null; return;
   }
   b._placeholder = null;
+  const steps = chatSteps.capture(b);   // plan cards before this paint, to animate what changed
   const items = chatPaneItems(pane), prev = b._items || pane.renderedItems || [];   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
   const openFiles = new Set($$(".chat-files[open]", b).map(detailKey));
   const live = !!chatRunOfMsgs(m);   // rise in only what a running reply appends, not history loads or session switches
@@ -1153,6 +1154,7 @@ function chatPaintLog(i) {
     b.scrollTop = top;
     if (live && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
     b._items = items;
+    chatSteps.animate(b, steps);
     return;
   }
   items.forEach((h, k) => {
@@ -1173,6 +1175,7 @@ function chatPaintLog(i) {
     if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
   b._items = items;
+  chatSteps.animate(b, steps);
 }
 const CHAT_EMPTY_NOTE = {
   "bridge-ai": "招待済みPCでは、個人のAPIキーなしでクラウドに質問できます。Codex（APIキー）にログイン済みの場合は、本人の契約で作業します。",

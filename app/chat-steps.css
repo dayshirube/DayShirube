@@ -2,6 +2,7 @@
 .chat-steps {
   --cs-done: color-mix(in srgb, #0ca882 84%, var(--ink));
   --cs-focus: color-mix(in srgb, var(--accent) 74%, var(--ink));
+  --cs-halt: color-mix(in srgb, var(--warning) 78%, var(--ink));
   align-self: flex-start; flex: none; box-sizing: border-box; width: min(100%, 480px);
   border: 1px solid var(--line); border-radius: 16px; color: var(--ink);
   background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface) 50%);
@@ -18,7 +19,7 @@
 .chat-steps .cs-title { display: flex; align-items: center; gap: 9px; font-size: 1.07em; font-weight: 700; margin-right: auto; }
 .chat-steps .cs-title svg { width: 18px; height: 18px; color: var(--cs-focus); }
 .chat-steps .cs-track { display: flex; gap: 3px; width: 28%; min-width: 0; overflow: hidden; border-radius: 4px; }
-.chat-steps .cs-track i { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink-3) 23%, transparent); }
+.chat-steps .cs-track i { position: relative; overflow: hidden; flex: 1 1 0; min-width: 2px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink-3) 23%, transparent); }
 .chat-steps .cs-track .filled, .chat-steps .finished .cs-dot { background: var(--cs-done); }
 .chat-steps .cs-track .now { background: var(--accent); }
 .chat-steps .cs-count { color: var(--ink-2); font-size: .92em; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -33,6 +34,80 @@
 .chat-steps li.current { font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .chat-steps .current .cs-dot { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .chat-steps .current .cs-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.chat-steps li small { flex: none; color: var(--cs-focus); margin-left: auto; font-size: .86em; padding: 0 4px; }
+.chat-steps li small { flex: none; color: var(--cs-halt); margin-left: auto; font-size: .86em; padding: 0 4px; }
+/* Stopped: the reply ended with steps left. Amber, left open, with the step it stopped at marked. */
+.chat-steps.stopped { border-color: color-mix(in srgb, var(--warning) 45%, var(--line)); background: linear-gradient(115deg, color-mix(in srgb, var(--warning) 7%, var(--surface)), var(--surface) 55%); }
+.chat-steps.stopped :is(.cs-count, .cs-title svg) { color: var(--cs-halt); }
+.chat-steps li.halted { color: var(--ink); background: color-mix(in srgb, var(--warning) 10%, transparent); }
+.chat-steps .halted .cs-dot { box-shadow: inset 0 0 0 1.5px var(--cs-halt); }
+.chat-steps .halted .cs-dot::after { content: ""; width: 8px; height: 2px; border-radius: 1px; background: var(--cs-halt); }
+
+/* Running: the current step breathes so a long step still reads as alive. */
+.chat-steps .current .cs-dot { position: relative; }
+.chat-steps .current .cs-dot::before { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1.5px solid var(--accent); animation: cs-ring 1.8s var(--ease) infinite; }
+.chat-steps .cs-track .now { animation: cs-now 1.8s ease-in-out infinite; }
+@keyframes cs-ring { from { transform: scale(1); opacity: .55; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes cs-now { 50% { opacity: .45; } }
+
+/* A step just finished: the dot pops, the check draws in, the row glows once and the bar fills. */
+.chat-steps .just-done .cs-dot { animation: cs-pop .45s var(--spring); }
+.chat-steps .just-done .cs-dot svg { animation: cs-draw .4s var(--ease) .08s both; }
+.chat-steps li.just-done { animation: cs-glow 1.1s var(--ease); }
+.chat-steps .cs-track i.just-filled { background: color-mix(in srgb, var(--ink-3) 23%, transparent); }
+.chat-steps .cs-track i.just-filled::after { content: ""; position: absolute; inset: 0; background: var(--cs-done); transform-origin: left; animation: cs-fill .5s var(--ease) both; }
+@keyframes cs-pop { from { transform: scale(.4); } }
+@keyframes cs-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes cs-glow { from { background: color-mix(in srgb, var(--cs-done) 16%, transparent); } }
+@keyframes cs-fill { from { transform: scaleX(0); } }
+
+/* The whole plan just finished: a light sweep across the bar and the title check pops. */
+.chat-steps.just-complete .cs-track::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .75) 50%, transparent 70%) 0 0 / 300% 100%; animation: cs-shine .9s var(--ease) .35s both; }
+.chat-steps.just-complete .cs-track { position: relative; }
+.chat-steps.just-complete .cs-title svg { animation: cs-pop .5s var(--spring) .2s both; }
+@keyframes cs-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-steps :is(.cs-dot, .cs-dot svg, li, .cs-track i, .cs-title svg),
+  .chat-steps .cs-track i::after, .chat-steps .cs-track::after { animation: none !important; }
+  .chat-steps .current .cs-dot::before { display: none; }
+}
+
 .chat-status .cs-running { flex: 1 1 0; }
+/* Stopped: the reply ended with steps left. Amber, left open, with the step it stopped at marked. */
+.chat-steps.stopped { border-color: color-mix(in srgb, var(--warning) 45%, var(--line)); background: linear-gradient(115deg, color-mix(in srgb, var(--warning) 7%, var(--surface)), var(--surface) 55%); }
+.chat-steps.stopped :is(.cs-count, .cs-title svg) { color: var(--cs-halt); }
+.chat-steps li.halted { color: var(--ink); background: color-mix(in srgb, var(--warning) 10%, transparent); }
+.chat-steps .halted .cs-dot { box-shadow: inset 0 0 0 1.5px var(--cs-halt); }
+.chat-steps .halted .cs-dot::after { content: ""; width: 8px; height: 2px; border-radius: 1px; background: var(--cs-halt); }
+
+/* Running: the current step breathes so a long step still reads as alive. */
+.chat-steps .current .cs-dot { position: relative; }
+.chat-steps .current .cs-dot::before { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1.5px solid var(--accent); animation: cs-ring 1.8s var(--ease) infinite; }
+.chat-steps .cs-track .now { animation: cs-now 1.8s ease-in-out infinite; }
+@keyframes cs-ring { from { transform: scale(1); opacity: .55; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes cs-now { 50% { opacity: .45; } }
+
+/* A step just finished: the dot pops, the check draws in, the row glows once and the bar fills. */
+.chat-steps .just-done .cs-dot { animation: cs-pop .45s var(--spring); }
+.chat-steps .just-done .cs-dot svg { animation: cs-draw .4s var(--ease) .08s both; }
+.chat-steps li.just-done { animation: cs-glow 1.1s var(--ease); }
+.chat-steps .cs-track i.just-filled { background: color-mix(in srgb, var(--ink-3) 23%, transparent); }
+.chat-steps .cs-track i.just-filled::after { content: ""; position: absolute; inset: 0; background: var(--cs-done); transform-origin: left; animation: cs-fill .5s var(--ease) both; }
+@keyframes cs-pop { from { transform: scale(.4); } }
+@keyframes cs-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes cs-glow { from { background: color-mix(in srgb, var(--cs-done) 16%, transparent); } }
+@keyframes cs-fill { from { transform: scaleX(0); } }
+
+/* The whole plan just finished: a light sweep across the bar and the title check pops. */
+.chat-steps.just-complete .cs-track::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .75) 50%, transparent 70%) 0 0 / 300% 100%; animation: cs-shine .9s var(--ease) .35s both; }
+.chat-steps.just-complete .cs-track { position: relative; }
+.chat-steps.just-complete .cs-title svg { animation: cs-pop .5s var(--spring) .2s both; }
+@keyframes cs-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-steps :is(.cs-dot, .cs-dot svg, li, .cs-track i, .cs-title svg),
+  .chat-steps .cs-track i::after, .chat-steps .cs-track::after { animation: none !important; }
+  .chat-steps .current .cs-dot::before { display: none; }
+}
+
 .chat-status .cs-running + .memo-spacer { display: none; }

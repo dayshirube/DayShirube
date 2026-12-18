@@ -4,6 +4,9 @@
 Object.assign(UI_MESSAGES_EN, {
   "未完了": "Incomplete",
   "{done}/{total} 完了": "{done}/{total} done",
+  "{total}件 完了": "All {total} done",
+  "途中で終了 {done}/{total}": "Stopped at {done}/{total}",
+  "ここで停止": "Stopped here",
   "裏の作業 {count}件の終了待ち": "Waiting for {count} background tasks",
   "裏の作業 {count}件の終了待ち#one": "Waiting for 1 background task",
   "ほか {count}件は［進捗］で確認": "See {count} more in Progress",
