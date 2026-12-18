@@ -79,6 +79,14 @@ ul > .chat-check-item { list-style-type: none; }
   }
 }
 
+/* Tables in a reply: horizontal rules only, a quiet header, and a light hover on rows. */
+.chat-md table { width: fit-content; max-width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 12px; }
+.chat-md :is(th, td) { border: 0; border-bottom: 1px solid var(--line); padding: 8px 14px; }
+.chat-md tr:last-child > td { border-bottom: 0; }
+.chat-md th { background: var(--surface-2); color: var(--ink-2); font-size: .92em; font-weight: 650; }
+.chat-md th:first-child { border-top-left-radius: 11px; } .chat-md th:last-child { border-top-right-radius: 11px; }
+.chat-md tbody tr:hover > td { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+
 /* Headings in a reply are section labels in a conversation, not document titles. */
 .chat-md h1 { font-size: calc(18px * var(--fs, 1)); margin: 18px 0 8px; letter-spacing: -.01em; }
 .chat-md h2 { font-size: calc(16px * var(--fs, 1)); margin: 18px 0 6px; padding-bottom: 0; border-bottom: 0; letter-spacing: 0; }

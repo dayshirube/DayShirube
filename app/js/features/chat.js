@@ -1564,7 +1564,7 @@ async function chatRegisterPlace(path, pid) {
 
 function pickHtml(o) {
   const role = o.actions ? "menu" : "listbox";
-  const chev = `<span class="chat-pick-chev">${I.down}</span>`;
+  const chev = `<span class="chat-pick-chev">${I.chevronDown}</span>`;
   const caption = o.iconOnly ? "" : o.bare ? (o.short ? `<b>${esc(o.short)}</b>` : "") + chev : `${o.cap && !o.capHidden ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(o.label)}</b>${chev}`;
   const cur = !o.tip && !o.iconOnly && !o.bare && o.label && o.cap ? `（${o.label}）` : "";   // 幅が狭くて名前を隠すとき（.chat-ctl）も、マウスを近づければ今の値が分かる
   const hint = esc((o.tip || o.title || (o.cap ? o.cap + "を選ぶ" : o.label)) + cur);
