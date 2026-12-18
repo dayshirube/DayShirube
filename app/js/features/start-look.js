@@ -1,4 +1,5 @@
-/* A local preview. Only Continue enables a pack and saves the selected UI values. */
+/* A local preview. Only Continue enables a pack and saves the selected UI values.
+ * The language is the exception: it is saved and applied at once, because a preview alone looks like nothing happened. */
 "use strict";
 
 function startSkies() {
@@ -112,10 +113,30 @@ async function startSaveLook() {
   }
 }
 
+async function startSetLanguage(language) {
+  if (language === uiLanguage) return;
+  START.saving = true;
+  try {
+    const saved = await api("/api/ui", { language });
+    D.ui = { ...D.ui, language: saved.language };
+    if (START.look) START.look.language = saved.language;   // keep the other choices that are not saved yet
+    renderChrome();
+    await loadStart(true);   // the step texts come from the server in the display language
+  } catch (err) {
+    toast(tr("保存できませんでした: {error}", { error: err.message }), "err");
+  } finally {
+    START.saving = false;
+  }
+  if (route() !== "start") return;
+  render(false);
+  document.querySelector('[data-start-look] [data-preview="language"][aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
 document.addEventListener("click", (e) => {
   const button = e.target.closest?.("[data-start-look] [data-preview]");
   if (!button || START.saving) return;
   const key = button.dataset.preview;
+  if (key === "language") { startSetLanguage(button.value); return; }
   let revealed = false;
   if (key === "current") Object.assign(START.look, lookPick(D.ui));
   else {
