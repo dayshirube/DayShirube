@@ -982,7 +982,7 @@ function chatMsgHtml(m, cwd, agent, index) {
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
   const uimgs = m.imgs || (m.img_paths || []).map(chatRawImage);   // 貼った画像。開き直した会話は控え（data/chat_logs/images/）から
-  if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map((url, k) => chatImageButton(url, k)).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div></div>`;
+  if (m.role === "user") return `<div class="chat-msg user" data-ct-msg="${index}"><div class="chat-bubble">${uimgs.length ? `<div class="chat-bimgs">${uimgs.map((url, k) => chatImageButton(url, k)).join("")}</div>` : m.nimg ? `<div class="chat-bnimg">${I.image}${tr("画像")} ${m.nimg}${tr("枚")}</div>` : ""}${chatUserHtml(m)}</div>${typeof chatTools !== "undefined" && m.text ? chatTools.userActions() : ""}</div>`;
   if (m.role === "image") return m._imageHtml ??= chatToolImagesHtml(m.paths);
   if (m.role === "tool" && m.say) return toolSayHtml(m, "chat-tool", I.target);
   if (m.role === "tool" || m.role === "skill_pick") return `<div class="chat-tool${m.role === "skill_pick" ? " chat-skill-pick" : ""}">${I.target}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`;

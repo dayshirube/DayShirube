@@ -7,6 +7,11 @@
 /* Keyboard focus only: mouse focus left behind by a click would keep the row open after the pointer leaves. */
 .chat-main .chat-msg.ai:is(:hover, :has(:focus-visible)) .ct-acts { opacity: 1; transform: none; pointer-events: auto; }
 @media (hover:none) { .chat-main .chat-msg.ai .ct-acts { position: static; padding: 0; background: none; box-shadow: none; opacity: .6; transform: none; pointer-events: auto; } }
+/* Sent messages: the icons sit under the bubble, right-aligned, and show on hover only. */
+.chat-main .chat-msg.user { position: relative; flex-direction: column; align-items: flex-end; }
+.chat-main .chat-msg.user .ct-user-acts { position: absolute; top: 100%; right: 0; z-index: 3; margin: 2px 0 0; padding: 1px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line); opacity: 0; transform: translateY(-3px); pointer-events: none; }
+.chat-main .chat-msg.user:is(:hover, :has(:focus-visible)) .ct-user-acts { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover:none) { .chat-main .chat-msg.user .ct-user-acts { position: static; padding: 0; background: none; box-shadow: none; opacity: .6; transform: none; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .chat-main .ct-acts { transition: none; } }
 /* Shared ghost icon buttons (ds-btn icon ghost), sized down to sit quietly under text. */
 .ds-btn.icon.ct-act { width: 26px; height: 26px; border-radius: 8px; color: var(--ink-3); }
