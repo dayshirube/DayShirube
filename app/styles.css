@@ -2748,7 +2748,15 @@ button.chat-doc-crumb:hover { background: var(--surface-2); color: var(--accent)
 .chat-layout.side-off { grid-template-columns: 44px minmax(0, 1fr); }
 .chat-side.rail { padding: 8px 4px; align-items: center; gap: 8px; }
 .chat-side.rail .memo-src { padding: 0 6px; }
-@media (max-width: 860px) { .chat-layout .chat-main { height: 70vh; } .chat-side { height: auto; max-height: 280px; } .chat-layout.side-off { grid-template-columns: 1fr; } .chat-side.rail { flex-direction: row; } }
+@media (max-width: 860px) {
+  .chat-layout .chat-main { height: 70vh; } .chat-side { height: auto; max-height: 280px; }
+  /* Folded list: a thin row above the chat, and the chat keeps the rest of the window. */
+  .chat-layout.side-off { grid-template-columns: 1fr; gap: 8px; }
+  .chat-side.rail { flex-direction: row; height: auto; min-height: 0; padding: 4px 8px; }
+  .chat-layout.side-off .chat-main { height: calc(var(--chat-h) - 56px); min-height: 360px; }
+  /* The screen tabs float at the bottom here: keep the input above them. */
+  html:not([data-screen-columns], [data-column-frame]) .chat-layout { --chat-h: calc(100dvh - var(--chat-top, 96px) - 84px); }
+}
 /* 画面の見出しは出さない（画面を広く使う）。残すのは、上の切り替え・ボタン（head-tools など）と、日付のように中身そのものの見出し（.dated）、
    検索の件数のように動く説明（.keep-sub）だけ。説明・見出しだけの帯は丸ごと出さない */
 .view { padding-top: 18px; }

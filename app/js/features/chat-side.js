@@ -3,9 +3,12 @@
 "use strict";
 
 // 左の会話一覧（新しい会話・開き方の切り替え・一覧・使用量）を細い帯にたためる。たたむとチャットが横に広がる。ブラウザに覚える
-const CHSIDE = { off: localStorage.getItem("focus-chat-side") === "0", columnOff: true };
+// In a narrow window the list would stack above the chat and push it down, so it starts folded there (not remembered).
+const CHSIDE = { off: localStorage.getItem("focus-chat-side") === "0", columnOff: true, narrowOff: true };
+const CHAT_NARROW = matchMedia("(max-width: 860px)");
 const chatInColumns = () => document.documentElement.matches("[data-screen-columns], [data-column-frame]");
-const chatSideOff = () => chatInColumns() ? CHSIDE.columnOff : CHSIDE.off;
+const chatSideOff = () => chatInColumns() ? CHSIDE.columnOff : CHAT_NARROW.matches ? CHSIDE.narrowOff : CHSIDE.off;
+CHAT_NARROW.addEventListener("change", () => { CHSIDE.narrowOff = true; if (route() === "chat") render(false); });
 // たたんだときの細い帯: 開く・新しい会話・応答中／新着の数
 function chatSideRail() {
   const nRun = chatRuns().length, nNew = CH.unread.size;
@@ -15,12 +18,18 @@ document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element) || !e.target.closest("[data-chat-side]")) return;
   e.preventDefault();
   if (chatInColumns()) CHSIDE.columnOff = !CHSIDE.columnOff;
+  else if (CHAT_NARROW.matches) CHSIDE.narrowOff = !CHSIDE.narrowOff;
   else {
     CHSIDE.off = !CHSIDE.off;
     localStorage.setItem("focus-chat-side", CHSIDE.off ? "0" : "1");
   }
   render(false);
 });
+
+// Narrow window: opening a conversation from the list folds the list again, so the chat gets the room.
+document.addEventListener("click", (e) => {
+  if (CHAT_NARROW.matches && !chatInColumns() && e.target instanceof Element && e.target.closest(".chat-side-list [data-chat-open]")) CHSIDE.narrowOff = true;
+}, true);
 
 // 会話タイトルや選択肢の説明の隠れている分だけ流す。行に入り直すたびに幅を測る。
 function chatMeasureSlidingText(e) {

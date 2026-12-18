@@ -138,7 +138,7 @@ const launchChromium = require('./browser-launch.cjs');
     events.push({ k: 'tool', name: 'Read', text: 'pack-ui.css' });
     const linked = page.locator('[data-chat-open="delegate-fixture"] + [data-chat-open="child"]');
     await linked.waitFor();
-    await summary.getByText(/Read.*pack-ui\.css/).waitFor();
+    await summary.getByText(/ファイルを読んでいます.*pack-ui\.css/).waitFor();
     assert.equal(await panel.evaluate(el => el.open), true);
     assert.equal(await input.inputValue(), 'あとで送る文章');
     assert.equal(await summary.evaluate(el => getComputedStyle(el).listStyleType), 'none');
