@@ -1491,7 +1491,7 @@ function chatPaneHtml(i, compact = false) {
               return chatAgentPicker(ag) + chatModelEffortHtml(ag, chatVisibleModels(ag, models, CH.model), CH.model, CH.effort)
                 + (speeds.length ? chatPickHtml("speed", speeds.some(([id]) => id === CH.speed) ? CH.speed : "", speeds, { notes: speedNotes }) : "")
                 + chatPickHtml("mode", chatMode(ag, CH.mode), chatModeOptions(ag), { notes: chatModeNotes(ag) }); })()}
-            <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.edit}</button>` : ""}
+            <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.file}<span class="chat-ctl-diff">±</span></button>` : ""}
             <div class="chat-actions">
               ${dictationButton(CH.panes[i])}
               ${folderPickHtml(`.chat-input[data-pane="${i}"]`, { compact: true, images: true, files: true })}
@@ -1565,7 +1565,7 @@ async function chatRegisterPlace(path, pid) {
 function pickHtml(o) {
   const role = o.actions ? "menu" : "listbox";
   const chev = `<span class="chat-pick-chev">${I.down}</span>`;
-  const caption = o.iconOnly ? "" : o.bare ? chev : `${o.cap && !o.capHidden ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(o.label)}</b>${chev}`;
+  const caption = o.iconOnly ? "" : o.bare ? (o.short ? `<b>${esc(o.short)}</b>` : "") + chev : `${o.cap && !o.capHidden ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(o.label)}</b>${chev}`;
   const cur = !o.tip && !o.iconOnly && !o.bare && o.label && o.cap ? `（${o.label}）` : "";   // 幅が狭くて名前を隠すとき（.chat-ctl）も、マウスを近づければ今の値が分かる
   const hint = esc((o.tip || o.title || (o.cap ? o.cap + "を選ぶ" : o.label)) + cur);
   const hintAttr = o.tip || o.iconOnly || o.bare ? "data-tip" : "title";
@@ -1591,12 +1591,15 @@ function chatModelEffortHtml(agent, models, model, effort, pickerOptions) {
     { ...pickerOptions, notes: { ...CHAT_PICK.effort.note, "": defaultNote } });
 }
 
+// A short name for the permission chip, shown beside its shield when the row has room (hidden with the other names when narrow).
+const CHAT_MODE_SHORT = { safe: "確認つき", auto: "おまかせ", "auto-deny": "自動のみ", unrestricted: "すべて許可" };
+const chatModeShort = ([id, label]) => tr(CHAT_MODE_SHORT[id] || chatPickShort(label || "").replace(/[（(].*$/, "").trim());
 function chatPickHtml(name, val, opts, { attr = "data-chat-pick-opt", disabled = false, notes } = {}) {
   const k = CHAT_PICK[name], cur = opts.find(([v]) => v === val) || opts[0] || ["", ""];
   const label = tr(chatPickShort(cur[1]));
   const descriptions = notes || k.note;
   return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny", "unrestricted"].includes(cur[0])),
-    bare: name === "mode" || name === "speed", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
+    bare: name === "mode" || name === "speed", short: name === "mode" ? chatModeShort(cur) : "", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
     groups: [{ h: tr(k.cap), items: opts.map(([v, l]) => ({ attrs: `${attr}="${name}" data-v="${esc(v)}"`, name: tr(chatPickShort(l)), note: descriptions[v] ? tr(descriptions[v]) : "", on: v === val })) }] });
 }
 function chatPickClose(except) { $$(".chat-pick.open").forEach((x) => { if (x !== except) { x.classList.remove("open"); x.querySelector("[data-chat-pick]")?.setAttribute("aria-expanded", "false"); } }); }

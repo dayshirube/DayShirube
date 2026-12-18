@@ -59,7 +59,7 @@ async function cpvEnhance(root = document, again = false) {
     CPV.seen.add(cpvKey(lang, src));
     pre.dataset.cpv = "1";
     // 図は「画像コピー」と「コードコピー」を並べる（貼り付け先によって欲しいほうが違う）
-    let copy = `${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-img title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.image })}</button>` : ""}<button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${lang === "mermaid" ? tr("{0}コードコピー", { 0: I.copy }) : tr("{0}コピー", { 0: I.copy })}</button>`;
+    let copy = `${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-img title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.image })}</button>` : ""}${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コードコピー", { 0: I.copy })}</button>` : `<button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button>`}`;
     const kind = CPV_KINDS[lang];
     const key = cpvKey(lang, src), tab = CPV.tab.get(key) || "preview";
     // 比較・流れ・数字・地図は、プレビューでは見えている部品を画像に、コードではコードをコピー（タブで入れ替える）

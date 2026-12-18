@@ -1643,6 +1643,10 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 /* アイコンだけのボタン（名前はマウスを近づけたときのツールチップ）。UI をすっきりさせる */
 .chat-pick-btn.bare { gap: 2px; padding: 0 7px 0 9px; }
 .chat-pick-btn.bare .chat-pick-chev svg { width: 11px; height: 11px; }
+.chat-pick-btn.bare > b { font-size: calc(12px * var(--fs, 1)); font-weight: 600; margin-left: 2px; }
+/* "Changes in this chat": a file with a ± so it is not read as a pencil (write / edit). */
+.chat-ctl-icon { position: relative; }
+.chat-ctl-diff { position: absolute; right: 3px; bottom: 2px; font-size: 10px; font-weight: 800; line-height: 1; color: var(--ink-2); }
 .chat-ctl-icon { width: 34px; height: 34px; border-radius: 10px; flex: none; }
 .chat-ctl-icon:hover, .chat-follow:hover { background: var(--surface-2); }
 .chat-ctl-icon svg { width: 16px; height: 16px; }
@@ -2322,6 +2326,26 @@ dialog.ne-dlg { width: min(460px, calc(100vw - 32px)); }
 .cpv-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 0; border-radius: 8px; font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; white-space: nowrap; }
 .cpv-btn[hidden] { display: none; }
 .cpv-btn:hover { color: var(--ink); } .cpv-btn svg { width: 13px; height: 13px; }
+/* Code blocks: one quiet surface. The bar is part of the block, not a toolbar above it; copy is an icon that shows on hover. */
+.chat-md .cpv:has(> .cpv-bar.solo) { background: var(--surface-2); }
+.chat-md .cpv-bar.solo { position: relative; min-height: 30px; padding: 6px 8px 0 14px; gap: 6px; border-bottom: 0; background: transparent; justify-content: flex-start; }
+.chat-md .cpv-bar.solo + pre { padding-top: 6px; background: transparent; }
+.chat-md .cpv-bar.solo .cpv-lang { font-weight: 600; letter-spacing: .02em; text-transform: lowercase; }
+.chat-md .cpv-copy { margin-left: auto; justify-content: center; width: 28px; height: 26px; padding: 0 !important; background: transparent; box-shadow: none; color: var(--ink-3);
+  opacity: 0; transition: opacity .15s, background .15s, color .15s; }
+.chat-md .cpv-copy:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.chat-md .cpv-copy svg { width: 14px; height: 14px; }
+.chat-md .cpv:hover .cpv-copy, .chat-md .cpv:focus-within .cpv-copy, .chat-md .cpv-copy:focus-visible { opacity: 1; }
+@media (hover: none) and (pointer: coarse) { .chat-md .cpv-copy { opacity: 1; } }
+/* Shell blocks: the bash / PowerShell / cmd switch is small text that appears on hover (hidden entirely for bash on a Mac or Linux). */
+.chat-md .csh-lang { display: none; }
+.chat-md .csh.csh-native .csh-lang { display: inline; }
+.chat-md .csh.csh-native .csh-seg { display: none; }
+.chat-md .csh-seg { padding: 0; gap: 2px; background: transparent; box-shadow: none; }
+.chat-md .csh-seg button { padding: 1px 7px; border-radius: 6px; color: var(--ink-3); background: transparent; box-shadow: none; font-weight: 600; }
+.chat-md .csh-seg button.on { color: var(--ink-2); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.chat-md .csh-seg button:not(.on) { opacity: 0; transition: opacity .15s; }
+.chat-md .csh:hover .csh-seg button, .chat-md .csh:focus-within .csh-seg button { opacity: 1; }
 .cpv-view { padding: 12px; }
 .cpv .cpv-view + pre, .cpv > pre { margin: 0; border-radius: 0; box-shadow: none; }
 .cpv-mm { display: block; min-height: 60px; overflow-x: auto; text-align: center; }

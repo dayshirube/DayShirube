@@ -3,6 +3,9 @@
 
 Object.assign(UI_MESSAGES_EN, {
   "未完了": "Incomplete",
+  "確認つき": "Ask first",
+  "自動のみ": "Auto only",
+  "すべて許可": "Allow all",
   "{done}/{total} 完了": "{done}/{total} done",
   "{total}件 完了": "All {total} done",
   "途中で終了 {done}/{total}": "Stopped at {done}/{total}",

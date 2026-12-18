@@ -134,6 +134,7 @@ function cshToPowerShell(src) {
 // fam = the shell the block was written in. The other shells are converted through bash
 // (PowerShell ⇄ cmd = PowerShell → bash → cmd), so each rule set only has to know bash.
 const CSH_CMD_LANGS = new Set(["cmd", "bat", "batch"]);
+const CSH_WINDOWS = /win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
 const CSH_NAMES = { sh: "bash", ps: "PowerShell", cmd: "cmd" };
 const cshFam = (lang) => CSH_LANGS.has(lang) ? "sh" : CSH_PS_LANGS.has(lang) ? "ps" : CSH_CMD_LANGS.has(lang) ? "cmd" : "";
 const cshIs = (lang) => !!cshFam(lang);
@@ -146,10 +147,13 @@ function cshConvert(fam, src) {
 }
 function cshMount(wrap, pre, lang, src) {
   const fam = cshFam(lang);
-  wrap.classList.add("csh"); Object.assign(wrap.dataset, { cshSrc: src, cshLang: lang, cshFam: fam, cshAlt: JSON.stringify(cshConvert(fam, src)) });
+  wrap.classList.add("csh");
+  // On a Mac or Linux a bash block needs no PowerShell/cmd switch; it still shows when converting would help.
+  if (fam === "sh" && !CSH_WINDOWS) wrap.classList.add("csh-native");
+  Object.assign(wrap.dataset, { cshSrc: src, cshLang: lang, cshFam: fam, cshAlt: JSON.stringify(cshConvert(fam, src)) });
   const seg = Object.entries(CSH_NAMES).map(([k, n]) => `<button type="button" data-csh="${k}">${esc(k === fam && k !== "ps" ? lang : n)}</button>`).join("");
-  pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar solo csh-bar"><div class="seg cpv-seg csh-seg" role="group" aria-label="${tr("シェル")}">${seg}</div><span class="csh-note" hidden></span><span class="memo-spacer"></span><button type="button" class="cpv-btn" data-csh-ai hidden title="${tr("入力欄に頼む文を入れます")}">${tr("AI に書き直してもらう")}</button><button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コピー", { 0: I.copy })}</button></div>`);
-  cshApply(wrap, cshPref());
+  pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar solo csh-bar"><span class="cpv-lang csh-lang">${esc(lang || "bash")}</span><div class="seg cpv-seg csh-seg" role="group" aria-label="${tr("シェル")}">${seg}</div><span class="csh-note" hidden></span><span class="memo-spacer"></span><button type="button" class="cpv-btn" data-csh-ai hidden title="${tr("入力欄に頼む文を入れます")}">${tr("AI に書き直してもらう")}</button><button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button></div>`);
+  cshApply(wrap, wrap.classList.contains("csh-native") ? "" : cshPref());
 }
 // Show the block in the wanted shell: the original, the converted text, or the original with "can't convert"
 function cshApply(wrap, want) {
