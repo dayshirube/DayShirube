@@ -8,6 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import setup
+import codeview
 
 
 @unittest.skipIf(sys.platform == "win32", "POSIX paths and symlinks")
@@ -42,6 +43,15 @@ class WorkspaceGitTest(unittest.TestCase):
         alias.symlink_to("/usr/bin/git")
         self.assertEqual(self.register(str(alias)), [])
 
+    def test_documents_do_not_launch_the_stub_for_a_plain_folder(self):
+        unavailable = subprocess.CompletedProcess([], 1, stdout="")
+        with mock.patch("shutil.which", return_value="/usr/bin/git"), mock.patch(
+            "subprocess.run", return_value=unavailable
+        ) as run:
+            self.assertEqual(codeview.status_map(self.ws), {})
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/xcode-select", "-p"])
+
     def test_missing_git_in_selected_directory(self):
         self.assertEqual(self.register("/usr/bin/git", self.ws), [])
 
@@ -49,7 +59,13 @@ class WorkspaceGitTest(unittest.TestCase):
         git = self.ws / "usr/bin/git"
         git.parent.mkdir(parents=True)
         git.touch(mode=0o755)
-        self.assertEqual(self.register("/usr/bin/git", self.ws), [["/usr/bin/git", "init", "-q", str(self.ws)]])
+        self.assertEqual(self.register("/usr/bin/git", self.ws), [[str(git.resolve()), "init", "-q", str(self.ws)]])
+
+    def test_selected_git_linking_to_the_stub_is_unavailable(self):
+        git = self.ws / "usr/bin/git"
+        git.parent.mkdir(parents=True)
+        git.symlink_to("/usr/bin/git")
+        self.assertEqual(self.register("/usr/bin/git", self.ws), [])
 
     def test_independent_git(self):
         git = str(self.ws / "custom/git")

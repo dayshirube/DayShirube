@@ -37,6 +37,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import git_runtime
+
 REMOTE = "origin"
 
 
@@ -129,7 +131,7 @@ def local_path(p, root: Path) -> str:
 # ---------- Git ----------
 def _git(root: Path, *a, timeout: int = 60):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}   # 認証を聞かれて止まらないように（裏で動くため）
-    return subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=false", *a],
+    return subprocess.run([git_runtime.require(), "-C", str(root), "-c", "core.quotepath=false", *a],
                           capture_output=True, text=True, timeout=timeout, env=env)
 
 

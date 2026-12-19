@@ -9,6 +9,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import git_runtime
+
 MAX_BLOB = 2_000_000          # 差分に出すファイルの大きさの上限（コードの表示と同じ 2MB）
 TOO_LARGE = "（大きすぎるファイルなので出しません。2MB まで）\n"
 SHA_RE = re.compile(r"^[0-9a-f]{4,40}$")
@@ -16,7 +18,8 @@ SECRET_NAMES = re.compile(r"(^|/)\.env(\.|$)")   # .env は出さない（資料
 
 
 def _git(root: Path, *args: str, binary: bool = False, timeout: int = 15):
-    r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", *args], capture_output=True, timeout=timeout)
+    r = subprocess.run([git_runtime.require(), "-C", str(root), "-c", "core.quotepath=off", *args],
+                       capture_output=True, timeout=timeout)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.decode("utf-8", "replace").strip() or f"git {args[0]} に失敗")
     return r.stdout if binary else r.stdout.decode("utf-8", "replace")

@@ -1,0 +1,1 @@
+- Avoid macOS Command Line Tools prompts when reading Git status or backing up and syncing a workspace without Git.

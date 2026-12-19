@@ -82,9 +82,10 @@ def git_backup_result(message: str) -> tuple[str, str]:
 
 def _backup(message: str) -> tuple[str, str]:
     import subprocess
+    import git_runtime
 
     def git(*a):
-        return subprocess.run(["git", "-C", str(ROOT), "-c", "core.quotepath=false", *a],
+        return subprocess.run([executable, "-C", str(ROOT), "-c", "core.quotepath=false", *a],
                               capture_output=True, text=True, timeout=30)
 
     def permission_denied(error):
@@ -101,6 +102,9 @@ def _backup(message: str) -> tuple[str, str]:
             return "skipped", "ワークスペースは Git の管理外"
         if (ROOT / ".git" / "MERGE_HEAD").exists():   # PC 間の同期の競合を手で直している途中
             return "deferred", "マージの解消待ち"
+        executable = git_runtime.find()
+        if executable is None:
+            return "skipped", "Git が利用できません"
         state = git("status", "--porcelain", "--untracked-files=all")
         if state.returncode != 0:
             return failure("git status", state.stderr)

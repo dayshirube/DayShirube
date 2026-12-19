@@ -29,9 +29,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import git_runtime
+
 
 def _git(repo: Path, *a, timeout: int = 300):
-    return subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=false", *a],
+    return subprocess.run([git_runtime.require(), "-C", str(repo), "-c", "core.quotepath=false", *a],
                           capture_output=True, text=True, timeout=timeout)
 
 

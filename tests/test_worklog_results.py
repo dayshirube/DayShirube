@@ -59,11 +59,11 @@ class WorklogResults(unittest.TestCase):
             return write_text(path, *args, **kwargs)
 
         def git(args, *rest, **kwargs):
-            if args[0] == "git" and "add" in args:
+            if Path(args[0]).name == "git" and "add" in args:
                 return subprocess.CompletedProcess(
                     args, 128, "", "fatal: Unable to create '.git/index.lock': Operation not permitted",
                 )
-            if args[0] == "git":
+            if Path(args[0]).name == "git":
                 self.assertNotIn("commit", args)
             return run(args, *rest, **kwargs)
 
@@ -111,6 +111,16 @@ class WorklogResults(unittest.TestCase):
         status, _ = tasks.git_backup_result("作業を記録")
         self.assertEqual(status, "committed")
         self.assertEqual(tasks.git_backup_result("作業を記録")[0], "unchanged")
+
+    def test_existing_workspace_saves_when_macos_developer_tools_are_missing(self):
+        (self.root / ".git").mkdir()
+        unavailable = subprocess.CompletedProcess([], 1, stdout="")
+        with patch("git_runtime.sys.platform", "darwin"), patch(
+            "git_runtime.shutil.which", return_value="/usr/bin/git"
+        ), patch("git_runtime.subprocess.run", return_value=unavailable) as run:
+            output = self.run_worklog()
+        self.assertIn("Git バックアップ: 対象外（Git が利用できません）", output)
+        run.assert_called_once_with(["/usr/bin/xcode-select", "-p"], capture_output=True, text=True, timeout=5)
 
     def test_chat_backup_commits_even_when_screen_update_fails(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
