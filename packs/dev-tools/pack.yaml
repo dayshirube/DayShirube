@@ -1,0 +1,11 @@
+id: dev-tools
+category: work
+name: 開発の道具
+description: コミット・PR の統合・画面の点検を、どの作業フォルダでも同じ手順で AI に頼めます。
+version: "1.0.0"
+icon: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"
+skills_scope: user   # link the skills into ~/.claude/skills and ~/.agents/skills while the pack is on (tools/pack_user_skills.py)
+talk:
+  - {say: "今回の分だけ選んでコミットして", then: "変更を見分けて、この作業のファイルだけをコミットします。含めなかった変更は理由つきで伝えます"}
+  - {say: "#123 を Squash 統合して片付けまで進めて", then: "差分と CI を確かめて統合し、使い終わったブランチと worktree を安全に片付けます"}
+  - {say: "アプリの UI が雑なところを探して", then: "実際の画面を一巡して、気になる点を影響の大きい順の表にし、頼まれた範囲を直します"}

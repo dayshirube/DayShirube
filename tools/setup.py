@@ -246,6 +246,11 @@ def _install_user_wide(ws: Path) -> list[str]:
         made += skill_import.link_user_skills(ws)
     except Exception as ex:
         print(f"取り込んだスキルをリンクできませんでした（{ex}）")
+    try:   # skills of packs marked skills_scope: user
+        import pack_user_skills
+        made += pack_user_skills.link(ws)
+    except Exception as ex:
+        print(f"どのフォルダでも使うパックのスキルをリンクできませんでした（{ex}）")
     note = install_codex_note()
     if note:
         made.append(note)

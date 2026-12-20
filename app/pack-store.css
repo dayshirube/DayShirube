@@ -270,6 +270,7 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .pk-icon[data-pk-icon="retro"] { --pk-icon-fill: #7546c0; }
 .pk-icon[data-pk-icon="ai-sessions"] { --pk-icon-fill: #2b3f66; }
 .pk-icon[data-pk-icon="document-organizer"] { --pk-icon-fill: #3d6b8f; }
+.pk-icon[data-pk-icon="dev-tools"] { --pk-icon-fill: #4a5568; }
 .pk-icon[data-pk-icon="pm"] { --pk-icon-fill: #a2412f; }
 .pk-icon[data-pk-icon="english"] { --pk-icon-fill: #b03a62; }
 .pk-icon[data-pk-icon="travel-planner"] { --pk-icon-fill: #0b7a9c; }

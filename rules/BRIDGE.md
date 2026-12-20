@@ -227,7 +227,7 @@ Windows 11 x64 では `DayShirube-Setup.exe` でインストールするか、�
 
 | 仕組み | 内容 |
 |---|---|
-| スキル（`.claude/skills/`） | `/morning` `/review` `/weekly` `/memo` `/learn` `/ticket` `/task`（下の「日次ルーティン」）・`/make-pack`（パックを作る・直す。部品 DSUI で画面を作り、データは AI が更新する） |
+| スキル（`.claude/skills/`） | `/morning` `/review` `/weekly` `/memo` `/learn` `/ticket` `/task`（下の「日次ルーティン」）・`/make-pack`（パックを作る・直す。部品 DSUI で画面を作り、データは AI が更新する）・`/sparring`（壁打ち）・`/context-budget`（トークンの節約と使いすぎの調査） |
 | `tools/tasks.py` | サマリ出力・整合性チェック・Webアプリ用データ生成・負荷の計算（`capacity`）・報告まとめ（`report`）・Git 自動バックアップ（`backup`）・外へのバックアップ（`offsite`。`tools/offsite.py`） |
 | `.claude/settings.json` の hooks（`tools/hooks/`） | フック: data/ を Edit・Write したら自動で `tasks.py check`（失敗したらその場で直す）／自分用ランチャーを読むコマンド・検索を止める／3分以上かかった依頼の終わりに OS の通知（Windows・WSL・Mac・Linux デスクトップ）／セッション開始時に今日の時間割・期限・待ちを自動で渡す／作業フォルダで会話を始めると、そのフォルダのタスク・今日の枠・作業ログの案内を渡す（`folder_brief.py`。ユーザー共通の `~/.claude/settings.json` に `/setup` が登録）。フックの deny・登録と、AGENTS.md・CLAUDE.md の「必ず守ること」の区画は、ハーネスの元（本体の `rules/harness.yaml` ＋ `data/harness.yaml`）から `tasks.py harness build` が作る。区画や DayShirube のフックを手で直さず、約束を変えたいときは `data/harness.yaml` を直して配り直す（`docs/harness.md`）。確認は AI エージェントの「ルール・設定」 |
 

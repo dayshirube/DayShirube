@@ -5,6 +5,8 @@ Object.assign(UI_MESSAGES_EN, {
   "毎日のトレンド": "Daily Trends",
   "仕事・興味・世の中・寄り道の4つの記事を図や出典つきで読み、気になる点を AI に質問できます。": "Read four illustrated stories about work, interests, the world and a surprise topic. Check sources and ask the AI follow-up questions.",
   "今日のトレンドを作って": "Prepare today's Daily Trends",
+  "開発の道具": "Developer tools",
+  "コミット・PR の統合・画面の点検を、どの作業フォルダでも同じ手順で AI に頼めます。": "Ask AI to commit, merge PRs, and review app screens the same way in every work folder.",
   "今日の予定と関心に合わせて、出典と図のある4記事をまとめます。": "Get four stories with sources and illustrations based on your plans and interests.",
   "この記事の仕組みを教えて": "Explain how this works",
   "記事と資料を確認し、回答と出典を記事の深掘りに残します。": "Review the article and references, then save an answer and sources with the article.",

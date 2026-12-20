@@ -292,6 +292,7 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
                     "version": str(m.get("version") or ""), "routes": routes,
                     "category": str(m.get("category")) if m.get("category") in PACK_CATEGORIES else "", "icon": icon_path(m.get("icon")),
                     "skills": sorted(set(_names(m.get("skills"))) | set(own)), "own_skills": own,
+                    "skills_scope": "user" if official and m.get("skills_scope") == "user" else "",
                     "scripts": _files(d, m.get("scripts")), "styles": _files(d, m.get("styles")),
                     "server": privileged and (d / "server.py").is_file(), "rules": (d / "rules.md").is_file(),
                     "ignored_server": (not privileged) and (d / "server.py").is_file(),
@@ -1164,6 +1165,12 @@ def _save_state(ws: Path, state: dict) -> None:
 def _redeploy(ws: Path) -> None:
     import setup
     setup.link_skills(ws)   # パックのスキルとルールも張り直す
+    try:
+        import pack_user_skills
+        if pack_user_skills.is_default(ws):
+            pack_user_skills.link(ws)
+    except Exception as ex:
+        print(f"どのフォルダでも使うパックのスキルをリンクできませんでした: {ex}")
     try:   # パックの約束（harness.yaml）を各 AI の設定へ配り直す
         import harness
         harness.build(ws)
