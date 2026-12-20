@@ -1119,7 +1119,10 @@ function chatItems(msgs, cwd, agent, sid) {
 }
 const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pane.cur)?.agent || pane.agent, pane.cur);
 function chatLogHtml(pane) {
-  // 画面全体を描いた直後も、そのときの HTML を基準にして、同じ行は描き直さない。
+  // A new log element starts from renderedItems, so rows that did not change are not repainted.
+  // This HTML may never be mounted (chatPaintSoft only compares it), so first pin what the current log really shows.
+  const log = $(`.chat-log[data-pane="${CH.panes.indexOf(pane)}"]`);
+  if (log) log._items ??= pane.renderedItems || [];
   pane.renderedItems = pane.msgs.length ? chatPaneItems(pane) : [];
   return pane.renderedItems.length ? pane.renderedItems.join("") : chatLogPlaceholder(pane);
 }
@@ -1148,7 +1151,7 @@ function chatPaintLog(i) {
   if (!m.length) {   // repaint only on change so the orb's animation does not restart
     const h = chatLogPlaceholder(pane);
     if (b._placeholder !== h) { b.innerHTML = h; b._placeholder = h; }
-    b._items = null; return;
+    b._items = []; return;
   }
   b._placeholder = null;
   const steps = chatSteps.capture(b);   // plan cards before this paint, to animate what changed
