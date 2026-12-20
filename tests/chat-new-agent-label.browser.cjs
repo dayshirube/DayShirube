@@ -48,6 +48,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForTimeout(500);
     const label = (await page.locator('.chat-ctl > .chat-agent').textContent()).replace(/\s+/g, ' ');
     assert.match(label, /DayShirube AI/);
+    assert.equal(await page.locator('.chat-ctl [data-aied-session]').count(), 0);   // the list of edits is only kept for Claude
     assert.doesNotMatch(await page.locator('.chat-input').first().evaluate(el => el.closest('.chat-pane, body').textContent), /Claude の使用量/);
     assert.deepEqual(errors, []);
     console.log('ok chat-new-agent-label');

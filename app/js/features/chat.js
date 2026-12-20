@@ -1504,7 +1504,7 @@ function chatPaneHtml(i, compact = false) {
               return chatAgentPicker(ag) + chatModelEffortHtml(ag, chatVisibleModels(ag, models, CH.model), CH.model, CH.effort)
                 + (speeds.length ? chatPickHtml("speed", speeds.some(([id]) => id === CH.speed) ? CH.speed : "", speeds, { notes: speedNotes }) : "")
                 + chatPickHtml("mode", chatMode(ag, CH.mode), chatModeOptions(ag), { notes: chatModeNotes(ag) }); })()}
-            <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.file}<span class="chat-ctl-diff">±</span></button>` : ""}
+            <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || curRun()?.agent || "claude") ? `<button class="icon-btn chat-ctl-icon" data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}" aria-label="${tr("この会話の変更")}" data-tip="${tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）")}">${I.file}<span class="chat-ctl-diff">±</span></button>` : ""}
             <div class="chat-actions">
               ${dictationButton(CH.panes[i])}
               ${folderPickHtml(`.chat-input[data-pane="${i}"]`, { compact: true, images: true, files: true })}
