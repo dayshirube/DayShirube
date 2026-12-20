@@ -5,12 +5,23 @@
 
 const SRVUP = { started: null, el: null, html: "", hidden: "", hiddenAt: 0 };   // the app update card (app-update.js) uses the same place
 
+// Keep permission prompts above updates, regardless of arrival order or wrapping.
+function topNoticeStack() {
+  let stack = document.getElementById("topNotices");
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.id = "topNotices";
+    document.body.append(stack);
+  }
+  return stack;
+}
+
 function srvUpShow(html, key) {
   if (SRVUP.hidden === key) return srvUpHide();
   if (!SRVUP.el) {
     SRVUP.el = document.createElement("div");
     SRVUP.el.setAttribute("role", "status");
-    document.body.append(SRVUP.el);
+    topNoticeStack().append(SRVUP.el);
   }
   if (SRVUP.el.dataset.key === key && SRVUP.html === html) return;
   SRVUP.el.className = "srv-update";
@@ -87,7 +98,10 @@ async function srvUpCheck() {
       const msg = h.chats
         ? tr("本体のコードが新しくなりました。進行中のチャット（{0}件）が終わると切り替わります", { 0: h.chats })
         : tr("本体のコードが新しくなりました。進行中の処理が終わると切り替わります");
-      srvUpShow(`${I.alert}<span>${msg}</span><button class="btn sm" data-srv-now>${tr("今すぐ切り替える")}</button>${close}`, "wait:" + r.since);
+      const short = h.chats ? tr("本体の更新待ち · チャット終了後に自動切り替え") : tr("本体の更新待ち · 処理終了後に自動切り替え");
+      srvUpShow(`${I.alert}<span class="srv-brief">${short}</span>
+        <button class="link srv-brief" data-srv-details aria-expanded="false">${tr("詳細")}</button>
+        <span tabindex="-1" class="srv-full">${msg}</span><button class="btn sm srv-full" data-srv-now>${tr("今すぐ切り替える")}</button>${close}`, "wait:" + r.since);
     } else appUpdateNotice(h.app_update, close);
     return;
   }
@@ -100,6 +114,12 @@ document.addEventListener("click", async (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (!el) return;
   if (el.closest("[data-srv-hide]")) { SRVUP.hidden = SRVUP.el?.dataset.key || ""; SRVUP.hiddenAt = Date.now(); srvUpHide(); return; }
+  const details = el.closest("[data-srv-details]");
+  if (details) {
+    details.closest(".srv-update").classList.add("expanded");
+    details.parentElement.querySelector("span.srv-full").focus();
+    return;
+  }
   const restart = el.closest("[data-srv-restart]");
   if (restart) return restartDayShirube(restart);
   if (el.closest("[data-srv-reload]")) { location.reload(); return; }
@@ -118,7 +138,10 @@ document.addEventListener("click", async (e) => {
 
 // 並べた画面では親の通知を共有し、各列には出さない。
 if (SERVED && !document.documentElement.hasAttribute("data-column-frame") && ["localhost", "127.0.0.1"].includes(location.hostname)) {
-  setTimeout(srvUpCheck, 3000);
-  setInterval(() => { if (document.visibilityState === "visible") srvUpCheck(); }, 20000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") srvUpCheck(); });
+  // The update card refreshes views registered by later deferred scripts.
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(srvUpCheck, 3000);
+    setInterval(() => { if (document.visibilityState === "visible") srvUpCheck(); }, 20000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") srvUpCheck(); });
+  }, { once: true });
 }

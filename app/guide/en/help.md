@@ -18,7 +18,7 @@ Press Tab to reach the rounded tabs, then use the left and right arrow keys. Wit
 
 ### It says “The core code has been updated.”
 
-An update has arrived. It switches over when running chats finish. To use it right away, press **Switch now**.
+An update has arrived. It switches over when running chats finish. If a customization also needs approval, press **Details** below it to see the update controls. Confirming **Switch now** interrupts active chats.
 
 ### It says a new version of DayShirube is available.
 

@@ -66,7 +66,7 @@ function appUpdateCard(key, { phase, headline, message, acts = "", progress = nu
       <span class="upc-percent" aria-hidden="true"></span>
       <div class="upc-acts"></div>
       <div class="upc-steps-fold"><ol class="upc-steps">${Object.entries(APP_UPDATE_STEPS).map(([k, label]) => `<li data-step="${k}"><i aria-hidden="true"></i><span>${esc(tr(label))}</span></li>`).join("")}</ol></div>`;
-    document.body.append(el);
+    topNoticeStack().append(el);
   }
   SRVUP.html = "";
   el.dataset.key = key;
@@ -116,7 +116,8 @@ function appUpdateNotice(state, close) {
   if (phase === "error" && error === "check" && APPUP.requested) toast(tr("アプリの更新情報を確認できませんでした"), "err");
   const asked = APPUP.requested;
   if (phase !== "checking") APPUP.requested = false;
-  if (phase === "available" && state.skipped && !asked) return srvUpHide();   // they went back from this version: Settings still has it
+  // A background check must not dismiss a skipped version reopened from the sidebar.
+  if (phase === "available" && state.skipped && !asked && SRVUP.el?.dataset.reopened !== version) return srvUpHide();
   if (!working && phase !== "available" && !(phase === "error" && error === "install" && version)) return srvUpHide();
 
   const security = phase === "available" && !!state.security, key = `app:${phase}:${version}`;
@@ -135,6 +136,7 @@ function appUpdateNotice(state, close) {
   const acts = working ? "" : security ? `<button class="btn sm" type="button" data-srv-hide>${tr("あとで")}</button>${go}` : `${phase === "available" ? `<a class="btn sm" href="${releaseHref(version)}" data-release-open data-app-update-read>${tr("変更点を見る")}</a>` : ""}
     ${go || `<button class="btn sm primary" type="button" ${restoring ? "data-app-restore" : "data-app-update-install"}>${tr("もう一度試す")}</button>`}${close || appUpdateClose()}`;
   const card = appUpdateCard(key, { phase, headline, message, acts, progress: phase === "downloading" ? progress : null });
+  if (card && asked && phase === "available" && state.skipped) card.dataset.reopened = version;
   card?.classList.toggle("restoring", !!restoring);   // nothing to download
   card?.classList.toggle("security", security);
 }

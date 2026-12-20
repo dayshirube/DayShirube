@@ -127,6 +127,7 @@ async function securityUpdate() {
   await page.step({ skipped: true });
   assert.equal(await card.count(), 0);
   await pressFoot();
+  await page.step({});   // polling must leave the manually reopened card actionable
   await card.getByRole('button', { name: '更新する' }).click();
   assert.equal(page.installs, 1);
   await card.getByText('DayShirube を更新中').waitFor();

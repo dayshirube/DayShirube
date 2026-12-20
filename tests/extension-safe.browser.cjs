@@ -71,6 +71,31 @@ function writeExtension(ws, id, files) {
     await page.goto(origin + "/#/today");
     const bar = page.locator("#extBar"), note = page.locator("#ext-today-note");
     await bar.getByText("自分の改造 2 件が、許可を待っています。").waitFor();
+    assert.ok((await bar.boundingBox()).y < 20);
+    await page.route("**/api/health", route => route.fulfill({json: {
+      workspace: true, core: true, chats: 2, reload: {pending: true, waiting: true, since: 42},
+    }}));
+    await page.evaluate(() => srvUpCheck());
+    const update = page.locator(".srv-update");
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({width, height: 900});
+      const upper = await bar.boundingBox(), lower = await update.boundingBox();
+      assert.ok(upper.y + upper.height <= lower.y);
+      for (const box of [upper, lower]) assert.ok(box.x >= 0 && box.x + box.width <= width);
+      assert.equal(await update.locator("[data-srv-now]").isVisible(), false);
+      if (process.env.NOTICE_SHOTS) await page.screenshot({path: path.join(process.env.NOTICE_SHOTS, width + ".png"),
+        clip: {x: 0, y: 0, width, height: 260}});
+    }
+    await update.getByRole("button", {name: "詳細"}).click();
+    await update.locator("[data-srv-now]").waitFor();
+    await bar.locator("[data-ext-bar-close]").click();
+    await page.evaluate(() => srvUpCheck());
+    assert.ok((await update.boundingBox()).y < 20);
+    await update.locator("[data-srv-now]").waitFor();
+    await page.unroute("**/api/health");
+    await page.setViewportSize({width: 1280, height: 900});
+    await page.reload();
+    await bar.waitFor();
     assert.equal(await note.count(), 0, "unapproved code does not run");
     assert.equal(await page.evaluate(() => fetch("/ext/today-note/main.js").then(r => r.status)), 403);
     const waiting = await page.evaluate(() => api("/api/extensions/review"));

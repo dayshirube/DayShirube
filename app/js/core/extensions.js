@@ -166,9 +166,10 @@ function extBarPaint() {
   if (!bar) {
     bar = document.createElement("div");
     bar.id = "extBar"; bar.className = "ext-bar"; bar.setAttribute("role", "status");
-    document.body.append(bar);
   }
   bar.innerHTML = html;
+  if (bar.querySelector("[data-ext-review]")) topNoticeStack().prepend(bar);
+  else if (bar.parentElement !== document.body) document.body.append(bar);
 }
 
 document.addEventListener("click", async (e) => {

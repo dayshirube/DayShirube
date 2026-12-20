@@ -114,3 +114,21 @@
   .upc .upc-steps .on i::after { width: 100%; opacity: .45; }
   .upc .upc-steps [data-step="downloading"].on i::after { opacity: 1; }
 }
+
+/* Approval needs action. A pending automatic switch can stay compact below it. */
+#topNotices {
+  position: fixed; inset: 10px 0 auto; z-index: 90; pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+}
+#topNotices > :is(.ext-bar, .srv-update) {
+  position: relative; top: auto; bottom: auto; pointer-events: auto; overflow-wrap: anywhere;
+}
+#topNotices > .ext-bar { border-color: var(--warning); }
+#topNotices > .ext-bar > span { font-weight: 600; }
+.srv-update > .srv-brief { display: none; }
+.ext-bar ~ .srv-update:not(.expanded) > .srv-brief { display: inline; }
+.ext-bar ~ .srv-update:not(.expanded) > .srv-full,
+.ext-bar ~ .srv-update:not(.expanded):has(.srv-brief) > svg { display: none; }
+.ext-bar ~ .srv-update:not(.expanded):has(.srv-brief) {
+  padding-block: 4px; box-shadow: var(--shadow-sm); color: var(--ink);
+}
