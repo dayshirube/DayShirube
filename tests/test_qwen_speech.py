@@ -20,6 +20,58 @@ class QwenSpeechTest(unittest.TestCase):
         handler.headers = {"Content-Length": str(len(data))}
         return handler
 
+    def test_packed_projections_share_only_one_input(self):
+        class Linear:
+            mode, bits, group_size = "affine", 4, 64
+            weight, scales, biases = Mock(shape=(8, 16)), Mock(), Mock()
+
+            def __getitem__(self, name):
+                return getattr(self, name)
+
+            def __contains__(self, name):
+                return hasattr(self, name)
+
+        mx = Mock()
+        mx.split.side_effect = [(1, 2, 3), (4, 5, 6)]
+        nn = Mock(QuantizedLinear=Linear)
+        q, k, v = worker._packed_projections(mx, nn, Linear(), Linear(), Linear())
+        x = object()
+        self.assertEqual((q(x), k(x), v(x)), (1, 2, 3))
+        self.assertEqual(mx.quantized_matmul.call_count, 1)
+        self.assertEqual(mx.split.call_args.args[1], [8, 16])
+        self.assertEqual((q(x), k(x), v(x)), (4, 5, 6))
+        self.assertEqual(mx.quantized_matmul.call_count, 2)
+        unsupported = Linear()
+        unsupported.bits = 8
+        with self.assertRaises(ValueError):
+            worker._packed_projections(mx, nn, Linear(), unsupported)
+
+    def test_predictor_starts_fresh_and_forwards_only_current_state(self):
+        original = Mock()
+        keys, values = Mock(shape=(1, 8, 2, 128)), Mock()
+        steps = [Mock(return_value=(i, [(keys, values)])) for i in range(2)]
+        predictor = worker._VoicePredictor(original, steps)
+        cache = [Mock()]
+        self.assertEqual(predictor("a", cache, 0), (0, cache, 1))
+        self.assertEqual(cache[0].offset, 2)
+        self.assertEqual(predictor("b", cache, 1), (1, cache, 2))
+        steps[1].assert_called_once_with("b", [(keys, values)])
+        predictor("next", cache, 0)
+        steps[0].assert_called_with("next", [])
+        original.assert_not_called()
+
+    def test_predictor_falls_back_without_losing_previous_codes(self):
+        original = Mock()
+        failed = Mock(side_effect=RuntimeError("compile failed"))
+        predictor = worker._VoicePredictor(original, [Mock(), failed])
+        cache = [Mock(keys="k", values="v", offset=2)]
+        self.assertIs(predictor("a", cache, 1), original.return_value)
+        original.assert_called_once_with("a", cache=cache, generation_step=1)
+        self.assertEqual((cache[0].keys, cache[0].values, cache[0].offset), ("k", "v", 2))
+        predictor("b", cache, 1)
+        self.assertEqual(original.call_count, 2)
+        failed.assert_called_once()
+
     def test_dictionary_is_model_only_and_invalidated_on_change(self):
         with tempfile.TemporaryDirectory() as root, patch("importlib.metadata.version", return_value="0.6.12"):
             path = Path(root) / "model"

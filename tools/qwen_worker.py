@@ -97,6 +97,116 @@ def load_voice(path, standard_load):
     return model
 
 
+def _packed_projections(mx, nn, *parts):
+    """Fuse projections sharing the same input, without requantizing the weights."""
+    if not all(isinstance(p, nn.QuantizedLinear) and "bias" not in p and
+               (p.mode, p.bits, p.group_size) == ("affine", 4, 64) for p in parts):
+        raise ValueError("Unsupported predictor layout")
+    weights, scales, biases = (
+        mx.concatenate([p[name] for p in parts], axis=0) for name in ("weight", "scales", "biases")
+    )
+    mx.eval(weights, scales, biases)
+    cuts = [sum(p.weight.shape[0] for p in parts[:i]) for i in range(1, len(parts))]
+    current = outputs = None
+
+    # Called only while tracing one MLX graph. Drop references to the trace
+    # after the last projection. A different input always starts a new group.
+    def project(x, index):
+        nonlocal current, outputs
+        if current is not x:
+            y = mx.quantized_matmul(x, weights, scales, biases, transpose=True,
+                                    group_size=64, bits=4, mode="affine")
+            outputs = mx.split(y, cuts, axis=-1)
+            current = x
+        result = outputs[index]
+        if index == len(parts) - 1:
+            current = outputs = None
+        return result
+
+    return [lambda x, i=i: project(x, i) for i in range(len(parts))]
+
+
+def _compile_predictor(original, mx, nn):
+    """Compile the 15 fixed predictor steps, leaving sampling and the talker untouched."""
+    from copy import copy
+
+    # Keep the original intact for fallback. Share all but the packed weights.
+    predictor = copy(original)
+    predictor.model = copy(original.model)
+    predictor.model.layers = [copy(layer) for layer in original.model.layers]
+    for layer in predictor.model.layers:
+        attn = layer.self_attn = copy(layer.self_attn)
+        mlp = layer.mlp = copy(layer.mlp)
+        attn.q_proj, attn.k_proj, attn.v_proj = _packed_projections(
+            mx, nn, attn.q_proj, attn.k_proj, attn.v_proj)
+        mlp.gate_proj, mlp.up_proj = _packed_projections(mx, nn, mlp.gate_proj, mlp.up_proj)
+
+    class ShortCache:
+        # The predictor starts over for each audio frame. Pass only the
+        # occupied positions between steps instead of allocating 256 slots.
+        def __init__(self, state):
+            self.state = state
+            self.offset = state[0].shape[2] if state else 0
+
+        def update_and_fetch(self, key, value):
+            if self.state:
+                key = mx.concatenate([self.state[0], key], axis=2)
+                value = mx.concatenate([self.state[1], value], axis=2)
+            self.state = key, value
+            return self.state
+
+    def compile_step(index):
+        def forward(x, state):
+            layers = [ShortCache(s) for s in state] if state else [
+                ShortCache(None) for _ in predictor.model.layers]
+            logits, _, _ = predictor(x, cache=layers, generation_step=index)
+            return logits, [layer.state for layer in layers]
+        return mx.compile(forward)
+
+    return [compile_step(i) for i in range(original.num_code_groups - 1)]
+
+
+class _VoicePredictor:
+    def __init__(self, original, steps):
+        self.original = original
+        self.steps = steps
+        self.codec_embedding = original.codec_embedding
+        self.make_cache = original.make_cache
+
+    def __call__(self, x, cache, generation_step):
+        if self.steps:
+            state = [(c.keys, c.values) for c in cache] if generation_step else []
+            try:
+                logits, updated = self.steps[generation_step](x, state)
+            except Exception:
+                # The caller's cache has not been touched. Retry just this
+                # step on the stock implementation and stay there.
+                self.steps = None
+            else:
+                for c, (keys, values) in zip(cache, updated):
+                    c.keys, c.values, c.offset = keys, values, keys.shape[2]
+                return logits, cache, generation_step + 1
+        return self.original(x, cache=cache, generation_step=generation_step)
+
+
+def _enable_fast_decode(model):
+    # The private predictor contract is specific to this offline MLX runtime.
+    try:
+        from importlib.metadata import version
+        import mlx.core as mx
+        import mlx.nn as nn
+
+        if mx.__version__ != "0.33.0" or version("mlx-audio") != "0.6.12":
+            return
+        if (model.config.tts_model_type, model.config.tts_model_size) != ("custom_voice", "1b7"):
+            return
+        original = model.talker.code_predictor
+        model.talker.code_predictor = _VoicePredictor(original, _compile_predictor(original, mx, nn))
+    except Exception:
+        # Optional acceleration must never prevent the model from starting.
+        return
+
+
 def _generate(model, text, max_tokens):
     return model.generate(
         text, voice="ono_anna", lang_code="japanese", temperature=0.65,
@@ -205,6 +315,7 @@ def main():
                 probe.result()
         else:
             model = load_voice(Path.cwd() / "model", load_model)
+        _enable_fast_decode(model)
         # Don't read ahead: select() must see cancellation sent during startup.
         with os.fdopen(os.dup(0), "rb", buffering=0) as commands:
             if "--prime" in sys.argv:
