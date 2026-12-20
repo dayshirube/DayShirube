@@ -2,7 +2,7 @@ id: document-organizer
 category: work
 name: 資料の自動整理
 description: 資料の重複や矛盾を見つけ、フォルダの整理案を原文と比べて見直せます。
-version: 4
+version: 5
 icon: "M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 14l2 2 5-5"
 routes: [document-organizer]
 customize: {name: true, description: true}

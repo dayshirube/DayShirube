@@ -101,7 +101,9 @@ const launch = require("./browser-launch.cjs");
       const tree = drawer.locator('[data-pk-panel="derived"]');
       assert.match(await drawer.getByRole("tab", { name: /派生/ }).textContent(), /4/);
       assert.equal(await tree.locator(".pk-br-b.lab").count(), 4);
-      assert.equal(await tree.locator(".pk-br-pt.trunk").count(), 3);
+      // Read the versions from the changelog so that a pack release does not break this test.
+      const versions = [...fs.readFileSync(path.join(repo, "packs/reading-log/CHANGELOG.md"), "utf8").matchAll(/^## (\S+)/gm)].map(m => m[1]);
+      assert.equal(await tree.locator(".pk-br-pt.trunk").count(), versions.length);
       const kids = tree.locator(".pk-br-b.lab", { hasText: "親子の朝読書" });
       assert.notEqual(await kids.getAttribute("data-anc"), "");   // 派生の派生は枝から出る
       await tree.locator(".pk-br-label", { hasText: "朝の読書" }).first().click();
@@ -123,7 +125,9 @@ const launch = require("./browser-launch.cjs");
       // 版の履歴: 版ごとにその版から生まれた派生
       await drawer.getByRole("tab", { name: /版の履歴/ }).click();
       const hist = drawer.locator('[data-pk-panel="history"]');
-      assert.match(await hist.locator(".pk-hist-item").first().textContent(), /v1\.2\.0[\s\S]*最新[\s\S]*使っている版/);
+      const latest = await hist.locator(".pk-hist-item").first().textContent();
+      assert.ok(latest.includes("v" + versions[0]));
+      assert.match(latest, /最新[\s\S]*使っている版/);
       assert.match(await hist.locator(".pk-hist-item", { hasText: "v1.1.0" }).textContent(), /読書記録（文庫の棚）/);
       if (shots && scheme === "light") await page.locator("#drawer").screenshot({ path: path.join(shots, "pack-lineage-history.png") });
 

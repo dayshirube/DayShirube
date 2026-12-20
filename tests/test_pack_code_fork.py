@@ -99,6 +99,7 @@ class CodeFork(unittest.TestCase):
             self.assertIn("/* pack my-reading:", packs.bundle(self.ws, kind))
 
     def test_preview_merge_conflict_and_undo(self):
+        base = packs.packs_by_id(self.ws)["my-reading"]["based_on"]["version"]
         own = self.fork / self.change_file
         source = self.official / self.change_file
         own.write_text("mine\ncenter\nthree\n")
@@ -126,7 +127,7 @@ class CodeFork(unittest.TestCase):
         self.assertEqual(own.read_text(), "mine\ncenter\nupstream\n")
         pack_code_fork.undo(self.ws, "my-reading")
         self.assertEqual(own.read_text(), "mine\ncenter\nthree\n")
-        self.assertEqual(packs.packs_by_id(self.ws)["my-reading"]["based_on"]["version"], "1.2.0")
+        self.assertEqual(packs.packs_by_id(self.ws)["my-reading"]["based_on"]["version"], base)
 
     def test_update_with_new_access_pauses_fork_and_uses_original(self):
         packs.set_enabled(self.ws, "my-reading", True, confirm=True)
