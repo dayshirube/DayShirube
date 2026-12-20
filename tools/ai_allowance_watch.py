@@ -16,6 +16,18 @@ import notification_history as history
 
 PREFERENCE = "notify_ai_allowance"
 POLL_SECONDS = 300
+_active = None
+
+
+def health(folder):
+    watch = _active
+    if not watch or watch.folder != folder or not watch._enabled():
+        return {"state": "inactive"}
+    now = time.monotonic()
+    return {"state": "late" if now-watch.beat > 120 else "running",
+            "next": time.time()+max(0, watch.next_check-now),
+            "providers": watch.results.copy()}
+
 
 
 def _run(command, timeout, *, env=None) -> str:
@@ -130,11 +142,15 @@ class Watch:
         self.claude_refresh = claude_refresh
         self.claude_attempts = {}
         self.retry_after = {}
+        self.results = {}
+        self.beat = self.next_check = 0
+        self.saved = False
 
     def _save(self, provider, label, identity, readings, resets):
         if readings and self._enabled():
             account = hashlib.sha256(identity.casefold().encode()).hexdigest()
             history.record_allowance(self.folder, provider, label, account, readings, resets=resets)
+            self.saved = True
 
     def _enabled(self):
         return (self.load_profile().get("preferences") or {}).get(PREFERENCE) is True
@@ -225,12 +241,18 @@ class Watch:
                            {"included_fraction": reset_seconds(allowance.get("period_end"))})
 
     def _read(self, provider, read):
+        self.saved = False
         try:
             read()
+            result = "received" if self.saved else "empty"
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, TypeError,
                 AttributeError, KeyError, sqlite3.Error) as error:
             # Never log account names, provider responses or tokens.
             sys.stderr.write(f"AI allowance {provider}: {type(error).__name__}\n")
+
+            result = "storage" if isinstance(error, sqlite3.Error) else (
+                "timeout" if isinstance(error, (TimeoutError, subprocess.TimeoutExpired)) else "failed")
+        self.results[provider] = {"at": time.time(), "result": result}
 
     def tick(self):
         for provider, read in self._providers().items():
@@ -254,25 +276,32 @@ class Watch:
             wall = time.time()
             changed = {p for p, in db.execute("""
                 SELECT DISTINCT a.provider FROM ai_allowance a
-                JOIN ai_allowance_window w ON a.provider=w.provider AND a.account=w.account
+                LEFT JOIN ai_allowance_window w ON a.provider=w.provider AND a.account=w.account
                   AND (a.bucket=w.bucket OR (a.provider='bridge-ai' AND a.bucket='period_end'
                                              AND w.bucket='included_fraction'))
-                WHERE a.observed > w.observed AND a.observed BETWEEN ? AND ?
-            """, (wall-POLL_SECONDS, wall+60))}
+                WHERE (a.observed > w.observed OR (w.observed IS NULL AND
+                    (a.bucket IN ('five_hour','seven_day','included_fraction','period_end')
+                     OR a.bucket LIKE 'codex:primary:%' OR a.bucket LIKE 'codex:secondary:%'
+                     OR a.bucket LIKE '%:fraction'))) AND a.observed BETWEEN ? AND ?
+            """, (wall-3600, wall+60))}
         for provider, read in self._providers().items():
             if provider in changed and now >= self.retry_after.get(provider, 0) and self._enabled():
-                self.retry_after[provider] = now + POLL_SECONDS
+                self.retry_after[provider] = now + 90
                 self._read(provider, (lambda: self.claude(allow_probe=False)) if provider == "claude" else read)
 
     def run(self):
-        next_check = 0
+        global _active
+        _active = self
         while True:
             try:
                 now = time.monotonic()
+                self.beat = now
                 if not self._enabled():
-                    next_check = 0
-                elif now >= next_check:
-                    next_check = now + POLL_SECONDS
+                    self.next_check = 0
+                    self.results.clear()
+                    self.retry_after.clear()
+                elif now >= self.next_check:
+                    self.next_check = now + POLL_SECONDS
                     self.tick()
                 else:
                     self.reconcile(now)

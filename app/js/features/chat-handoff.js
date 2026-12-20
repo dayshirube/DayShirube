@@ -30,10 +30,10 @@ function chatSetActive(run, e) {
 function chatAgentPicker(ag) {
   if (!(CH.agents?.length > 1)) return "";
   if (!CH.cur) return pickHtml({ cap: "AI", icon: "chat", label: ag.label, title: tr("使う AI を選ぶ"),
-    groups: [{ h: tr("使う AI"), items: CH.agents.map((a) => ({
+    groups: [{ h: tr("使う AI"), items: [...CH.agents.map((a) => ({
       attrs: `data-chat-agent-opt="${esc(a.id)}" ${a.ok ? "" : "disabled"}`,
       name: a.label, note: a.ok ? "" : (a.login_required ? tr("未ログイン") : tr("未インストール")), on: a.id === ag.id,
-    })) }] });
+    })), ...(typeof chatRouting !== "undefined" && !curRun() && !CH.panes[CH.ap].submitChat ? [chatRouting.menu()] : [])] }] });
 
   const own = chatSess(CH.cur)?.agent || "claude";
   if (chatLocked() || !CH.agents.some((a) => a.id !== own && a.ok)) return `<span class="chat-agent">${esc(ag.label)}</span>`;

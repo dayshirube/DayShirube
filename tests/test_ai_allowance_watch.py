@@ -63,6 +63,28 @@ class AllowanceWatchTest(unittest.TestCase):
             monitor.reconcile(1+watch.POLL_SECONDS)
             self.assertEqual(calls, ["cloud", False]*2)
 
+    def test_missing_window_retries_after_timeout(self):
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            monitor = watch.Watch(folder, folder, lambda: {"preferences": {watch.PREFERENCE: True}}, None, None)
+            now = time.time()
+            key = "codex:primary:10080"
+            monitor._save("codex", "Codex", "one", {key:(now-700, 70)}, {})
+            def fail():
+                raise TimeoutError("secret")
+            monitor.codex = fail
+            with patch.object(watch, "_active", monitor):
+                monitor.beat = time.monotonic()
+                monitor.reconcile(1)
+                status = watch.health(folder)
+                self.assertEqual(status["providers"]["codex"]["result"], "timeout")
+                self.assertNotIn("secret", str(status))
+                monitor.codex = lambda: monitor._save("codex", "Codex", "one", {key:(now, 70)}, {key:now+600})
+                monitor.reconcile(95)
+                self.assertEqual(watch.health(folder)["providers"]["codex"]["result"], "received")
+                with closing(history._connect(folder)) as db:
+                    self.assertEqual(db.execute("SELECT observed FROM ai_allowance_window").fetchone()[0], now)
+
     def test_failure_does_not_skip_other_providers(self):
         with tempfile.TemporaryDirectory() as path:
             profile = {"preferences": {watch.PREFERENCE: True}}
