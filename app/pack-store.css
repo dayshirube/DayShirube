@@ -667,3 +667,8 @@ dialog.pk-flag .pk-flag-details textarea { font-weight: 400; resize: vertical; }
 .pk-propose-dialog .pk-propose-share input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; padding: 0; }
 .pk-propose-share span { display: grid; gap: 2px; }
 .pk-propose-share small { color: var(--ink-2, var(--ink)); font-size: calc(12px * var(--fs, 1)); }
+
+/* A pack card on the Today screen with nothing to show: it takes no space, but its frame keeps the width to measure itself. */
+:is(div, aside, section):has(> .pk-slot-card.is-empty) { position: relative; }
+.pk-slot-card.is-empty { position: absolute; inset: 0 0 auto; height: 0; border: 0; visibility: hidden; }
+.today-top-slot:has(> .pk-slot-card.is-empty):not(:has(> :not(.is-empty))) { margin-bottom: 0; }

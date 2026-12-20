@@ -37,9 +37,13 @@ function packFrame({ pack, route, title, file, after, group, key, icon }) {
 }
 
 // 本体の外のパックが今日の画面に出す小さな欄（pack.yaml の cards）。枠の中で動き、窓口は画面と同じ
+// The last height each card asked for. The Today screen is redrawn often, so starting from it avoids jumps.
+const packSlotHeights = (() => { try { return JSON.parse(localStorage.getItem("pk-slot-heights")) || {}; } catch { return {}; } })();
+// A card with nothing to show asks for height 0. It leaves the layout (.is-empty) but keeps running, so it can come back.
 function packSlotFrame({ pack, slot, file, title, height }) {
-  packSlotAdd(slot, () => `<section class="panel pk-slot-card"><iframe class="pk-slot-frame" name="dayshirube-lang=${uiLanguage}" data-pack-frame="${esc(pack)}" data-pack-route="" sandbox="allow-scripts"
-    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(tr(title))}" style="height:${+height || 160}px" referrerpolicy="no-referrer"></iframe></section>`);
+  const key = `${pack}/${slot}/${file}`;
+  packSlotAdd(slot, () => `<section class="panel pk-slot-card${packSlotHeights[key] === 0 ? " is-empty" : ""}" data-slot-key="${esc(key)}"><iframe class="pk-slot-frame" name="dayshirube-lang=${uiLanguage}" data-pack-frame="${esc(pack)}" data-pack-route="" sandbox="allow-scripts"
+    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(tr(title))}" style="height:${packSlotHeights[key] || +height || 160}px" referrerpolicy="no-referrer"></iframe></section>`);
 }
 
 // 切り替えの中の画面なら、枠の上に切り替え（使い方 ／ パックを作る など）を出す
@@ -164,7 +168,14 @@ const PACK_BROKER = {
   // 欄（cards）の高さを中身に合わせる
   "ui.resize": [null, (a, id, frame) => {
     if (!frame.classList.contains("pk-slot-frame")) return false;
-    frame.style.height = `${Math.min(480, Math.max(60, Math.round(+a?.height || 0)))}px`;
+    const card = frame.closest(".pk-slot-card"), key = card?.dataset.slotKey;
+    const height = a?.height === 0 ? 0 : Math.min(480, Math.max(60, Math.round(+a?.height || 0)));
+    card?.classList.toggle("is-empty", !height);
+    if (height) frame.style.height = `${height}px`;
+    if (key && packSlotHeights[key] !== height) {
+      packSlotHeights[key] = height;
+      try { localStorage.setItem("pk-slot-heights", JSON.stringify(packSlotHeights)); } catch {}
+    }
     return true;
   }],
   // 同じパックの画面を開く（欄から本体の画面へ）
