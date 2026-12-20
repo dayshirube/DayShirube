@@ -54,6 +54,14 @@ class Prepush(unittest.TestCase):
         self.assertIn("real.person" + "@corp.test", hits[0])
         self.assertIn("b.md:1", hits[0])
 
+    def test_only_reserved_hosts_pass_as_example_addresses(self):
+        for address in ("user@host.example.org", "a@b.c.example.com", "example.org@127.0.0.1"):
+            self.assertTrue(prepush.SAFE_EMAIL.search(address), address)
+        # Joined here so that this check does not find them in this file.
+        for name, host in (("real", "notexample.org"), ("real", "example.org.corp.test"), ("real", "my-example.com"),
+                           ("real", "127.0.0.1"), ("example.org", "127.0.0.10"), ("example.org", "corp.test")):
+            self.assertFalse(prepush.SAFE_EMAIL.search(f"{name}@{host}"), (name, host))
+
     def test_identity_from_git_config_is_found(self):
         self.commit("c.md", "作った人は tester-person です\n")
         self.assertTrue(any("tester-person" in h for h in prepush.personal_info("base")))

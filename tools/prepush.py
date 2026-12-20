@@ -23,7 +23,8 @@ import release  # noqa: E402
 
 # 例・置き場の名前として本体に書いてよいユーザー名
 PLACEHOLDER_USERS = {"user", "username", "you", "name", "me", "shared", "guest", "someone", "example", "<user>", "your-name"}
-SAFE_EMAIL = re.compile(r"^noreply@|@(example\.(com|org|net)|users\.noreply\.github\.com)$", re.I)
+# Reserved example hosts and their subdomains. The loopback form is a URL such as https://example.org@127.0.0.1/, not an address.
+SAFE_EMAIL = re.compile(r"^noreply@|@(([\w-]+\.)*example\.(com|org|net)|users\.noreply\.github\.com)$|^example\.(com|org|net)@127\.0\.0\.1$", re.I)
 PUBLIC_EMAIL_PATHS = {"security@dayshirube.com": {"SECURITY.md", "tools/prepush.py"}}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 HOME_PATH = re.compile(r"(?:/Users|/home)/([A-Za-z0-9._-]+)")
