@@ -57,7 +57,10 @@ function metaHtml() {
   return out.map(esc).join(" · ");
 }
 function paintMeta() { const b = $("#m-chat-meta"); if (!b) return; const h = metaHtml(); if (b._h !== h) { b.innerHTML = h; b._h = h; b.hidden = !h; } }
-setInterval(() => { if (M.tab === "chat") paintMeta(); }, 15000);
+// M and the shared helpers come from mobile.js, which loads after this file. On a slow line anything that runs by itself
+// (timers, scrolling, leaving the page) has to wait for it.
+const whenLoaded = (start) => document.addEventListener("DOMContentLoaded", start, { once: true });
+whenLoaded(() => setInterval(() => { if (M.tab === "chat") paintMeta(); }, 15000));
 
 // ================= 描く =================
 const md = (t) => window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.parse(typeof cwLooseFence === "function" ? cwLooseFence(t || "") : t || "")) : esc(t).replace(/\n/g, "<br>");
@@ -445,7 +448,7 @@ function typeTick() {
   else if (painted) { const end = nearEnd(); paintLog(); if (end) scrollEnd(); }
   if (more || M.msgs.some((m) => m.shown != null)) typeKick();
 }
-setInterval(() => { if (M.run && M.tab === "chat") paintStatus(); }, 1000);   // 経過時間を進める
+whenLoaded(() => setInterval(() => { if (M.run && M.tab === "chat") paintStatus(); }, 1000));   // keep the elapsed time moving
 
 // ================= 画像（PC の画面の chat.js と同じ決まり: 1回に5枚・1枚5MB・長い辺 1568px まで縮める） =================
 // iPhone の写真（HEIC）など送れない形式は、いったん描いて JPEG にする
@@ -555,7 +558,7 @@ document.addEventListener("change", (e) => {
 // 上へ戻す → 上の段（会話の一覧・AI）を出して書く欄をしまう。下へ送る → 書く欄を出して上の段をしまう。
 // 一番上の近くでは上の段は元の位置にあるのでそのまま、一番下・書いている間は書く欄を出したまま
 let chatY = scrollY;
-addEventListener("scroll", () => {
+whenLoaded(() => addEventListener("scroll", () => {
   const y = Math.max(0, scrollY), d = y - chatY, b = document.body;
   if (M.tab !== "chat") { chatY = y; return; }
   if (Math.abs(d) < 8) return;
@@ -563,7 +566,7 @@ addEventListener("scroll", () => {
   const up = d < 0 && !nearEnd() && document.activeElement?.id !== "m-chat-in";
   b.classList.toggle("m-chat-up", up);
   b.classList.toggle("m-chat-down", !up && y > 60);
-}, { passive: true });
+}, { passive: true }));
 document.addEventListener("focusin", (e) => { if (e.target.id === "m-chat-in") document.body.classList.remove("m-chat-up"); });
 
 // ================= 会話の一覧（下から出るシート） =================
@@ -605,10 +608,10 @@ function paintSheet() {   // 下から出るシートは mobile.js の openSheet
       <div class="m-sheet-list" id="m-sheet-list">${sheetListHtml()}</div>`, tr("会話の一覧"));
 }
 // 開き直したら、動いている返事を拾い直す（スマホは裏に回ると止まることがあるため）
-document.addEventListener("visibilitychange", () => {
+whenLoaded(() => document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (M.chat.sid && !M.run) mcacheChat(M.chat.sid, M.msgs); return; }   // 返事を読んだ後の会話も控えに
   if (M.tab === "chat" && !M.run && M.agents) loadChat();
-});
+}));
 // 題を変える（一覧の行を長押し。PC の画面と同じ /api/chat の rename）
 function startRename(id) { M.renaming = id; paintSheetList(); const i = $(".m-rename input"); i?.focus(); i?.select(); navigator.vibrate?.(10); }
 let holdT = 0, holdXY = null, held = false;

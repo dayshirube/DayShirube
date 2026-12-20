@@ -1,0 +1,1 @@
+- Stop background errors on the phone when the files of the screen arrive slowly.
