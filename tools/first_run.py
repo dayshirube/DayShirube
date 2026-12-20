@@ -272,6 +272,8 @@ def _main(argv: list[str]) -> int:
         env["PYTHONUTF8"] = "1"   # serve から呼ぶ tasks.py なども UTF-8 で出力させる（既定の cp932 だと読み取りで落ちる）
     else:
         env["PATH"] = os.pathsep.join([str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin", env.get("PATH", "")])
+    import node_runtime
+    env["PATH"] = node_runtime.with_path(env.get("PATH", ""))   # the packs and the AI find the Node.js inside the app
     ensure_yaml(env, creationflags)
     workspace_arg = opt("--workspace")
     ws = find_workspace(workspace_arg)

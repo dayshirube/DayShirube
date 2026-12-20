@@ -31,6 +31,7 @@ MakeHuman の基本形、体型の変形、骨格、骨の重みを CC0 1.0 Univ
 | [CPython（python-build-standalone の Windows 配布物）](https://github.com/astral-sh/python-build-standalone/releases/tag/20261201) | 3.13.18 | `runtime/LICENSE.txt`・`runtime/licenses/` |
 | [PyYAML](https://pypi.org/project/PyYAML/6.0.4/) | 6.0.4 | `runtime/Lib/site-packages/pyyaml-6.0.4.dist-info/licenses/LICENSE` |
 | [truststore](https://pypi.org/project/truststore/0.10.5/) | 0.10.5 | `runtime/Lib/site-packages/truststore-0.10.5.dist-info/licenses/LICENSE` |
+| [Node.js](https://nodejs.org/)（npm 11.21.3 を含む） | 24.24.0 | `runtime/node/LICENSE` |
 | [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) | 1.0.4370.26 | `licenses/WebView2-LICENSE.txt`・`licenses/WebView2-NOTICE.txt` |
 
 Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License) で作成し、Microsoft の [WebView2 Evergreen ブートストラッパー](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#online-only-deployment) を同梱します。ブートストラッパーの取得先と SHA-256 は `tools/windows_installer.py` に記録しています。
@@ -64,7 +65,7 @@ Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License
 - **draw.io のビューア** は、jgraph の mxGraph（Apache-2.0。draw.io と同じライセンス文）のほかに、pako 2.2.0（MIT AND Zlib）、spin.js 2.0.0・roughjs 4.6.6・regenerator-runtime（MIT）、DOMPurify 3.5.1（Apache-2.0 を選択）を含みます。ライセンス文は `app/vendor/drawio.DEPENDENCIES.LICENSE.txt` にあります。
 - 依存のライセンス文は `python3 tools/deps.py bundle-licenses mermaid drawio` で作り直せます。draw.io の版を上げるときは、公開タグのビルド設定と同梱ファイルで依存の版を確かめます。
 
-## Mac のアプリに同梱する Python（`DayShirube.app` だけ）
+## Mac のアプリに同梱する Python と Node.js（`DayShirube.app` だけ）
 
 `tools/mac_app.py` が組み立てるときに、ライセンス文をアプリの `Contents/Resources/licenses/` に入れます。
 
@@ -73,5 +74,6 @@ Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License
 | [CPython](https://www.python.org/)（[python-build-standalone](https://github.com/astral-sh/python-build-standalone) の配布物） | 3.13 | PSF License Version 2 ほか（Python-2.0） | `licenses/python/LICENSE.cpython.txt` |
 | Python に組み込まれた部品: OpenSSL 3（Apache-2.0）、SQLite（パブリックドメイン）、libffi・expat・mpdecimal（MIT 系）、zlib・zlib-ng・bzip2・liblzma・zstd・libedit・libuuid・ncurses など | 配布物に同じ | それぞれ | `licenses/python/LICENSE.<部品>.txt` |
 | [PyYAML](https://github.com/yaml/pyyaml) | 6.0 | MIT | `licenses/pyyaml.LICENSE.txt` |
+| [Node.js](https://nodejs.org/)（npm 11.21.3 を含む） | 24.24.0 | MIT ほか（中の部品の条件も同じ文書に記載） | `licenses/nodejs.LICENSE.txt` |
 
 - python-build-standalone 自体のライセンスは MPL-2.0 で、組み立ての道具に適用されます（配布物の中身は上の各ライセンス）。

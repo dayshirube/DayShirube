@@ -29,6 +29,8 @@ PBS = "https://raw.githubusercontent.com/astral-sh/python-build-standalone/"
 # Compiled into the bundled Python: name in downloads.json -> Alpine package. Alpine is used only as a list of advisories.
 PYTHON_PARTS = {"openssl-3.5": "openssl", "sqlite": "sqlite", "expat": "expat", "xz": "xz", "bzip2": "bzip2", "zlib": "zlib"}
 PYTHON_UNCHECKED = ["libffi", "mpdecimal"]   # no advisory for any version, so an empty answer proves nothing
+NODE_CORE = "https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json"
+NODE_UNCHECKED = ["npm の中の部品"]
 ALPINE = "Alpine:v3.23"
 EXTERNAL = {("docx-preview", "jszip")}   # uses the copy next to it instead of carrying its own
 
@@ -173,6 +175,21 @@ def python_vulns(get, version: str) -> list[dict]:
     return list(found.values())
 
 
+def node_vulns(get, version: str) -> list[dict]:
+    """Advisories of the Node.js project for this version. A line that is no longer patched counts as affected."""
+    have, major, out = _num(version), version.split(".")[0], []
+    for row in json.loads(get(NODE_CORE)).values():
+        patched = [p for p in re.findall(r"\d+\.\d+\.\d+", row.get("patched") or "") if p.split(".")[0] == major]
+        named = re.search(rf"(?<![\d.]){major}(?:\.|\b)", row.get("vulnerable") or "")
+        if not (any(have < _num(p) for p in patched) if patched else named):
+            continue
+        fixed = max(patched, key=_num) if patched else None
+        for cve in row.get("cve") or [row.get("ref") or "Node.js"]:
+            out.append({"id": cve, "aliases": [], "summary": str(row.get("description") or row.get("overview") or "")[:160],
+                        "severity": str(row.get("severity") or "").upper(), "fixed": fixed, "fixed_all": patched})
+    return out
+
+
 def python_parts(get, release: str) -> list[tuple[str, str]]:
     """Versions of the libraries compiled into a python-build-standalone release."""
     data = json.loads(get(f"{PBS}{release}/pythonbuild/downloads.json"))
@@ -189,12 +206,15 @@ def shipped() -> list[dict]:
     """The pinned parts of a release, read from the files that build it."""
     import codex_setup
     import mac_app
+    import node_runtime
     import windows_app
     nsis = re.search(r"nsis\.install --version=(\S+)", (CORE / ".github/workflows/windows-installer.yml").read_text(encoding="utf-8"))
     items = [{"name": "Python", "kind": "python", "label": f"Python（{'・'.join(where)} の配布版）", "version": version, "release": release,
               "how": "tools/mac_app.py と tools/windows_app.py の PY_RELEASE・PY_VERSION をそろえて上げ、両方の配布版を試す"}
              for (version, release), where in _python_builds(mac_app, windows_app).items()]
     items += [
+        {"name": "Node.js", "kind": "node", "label": "Node.js（Mac・Windows の配布版）", "version": node_runtime.VERSION, "npm": node_runtime.NPM_VERSION,
+         "how": "tools/node_runtime.py の版・npm の版・ハッシュをそろえて上げ、両方の配布版を試す"},
         {"name": "PyYAML", "kind": "python", "label": "PyYAML（配布版）", "version": mac_app.pinned("pyyaml")[0], "ecosystem": "PyPI",
          "how": "tools/requirements-pyyaml.txt と tools/windows_app.py の版とハッシュを差し替える"},
         {"name": "truststore", "kind": "python", "label": "truststore（Windows 版）", "version": windows_app.TRUSTSTORE_WHEEL.split("-")[1], "ecosystem": "PyPI",
@@ -225,6 +245,9 @@ def check_shipped(get, item: dict) -> None:
             fixed = re.sub(r"-r\d+$", "", v["fixed"] or "")   # Alpine adds its own build number
             v["fixed"] = fixed if fixed != v.get("part_version") else None   # a patch by Alpine, not a new version
         item["unchecked"] = list(PYTHON_UNCHECKED)
+    elif item["name"] == "Node.js":
+        item["vulns"] = node_vulns(get, item["version"]) + part_vulns(get, [("npm", item["npm"])])
+        item["unchecked"] = list(NODE_UNCHECKED)
     elif item.get("ecosystem"):
         item["vulns"] = osv(get, {"package": {"name": item["name"], "ecosystem": item["ecosystem"]}, "version": item["version"]})
     else:

@@ -138,6 +138,9 @@ python3 tools/mac_app.py build --sign -                    # 自分の Mac で�
   - 試験用の引数: `--url <URL>`（Python を動かさず画面だけ開く）・`--snapshot <png>`（開いて窓の画像を保存して終わる）・`--features`（音声・マイク・クリップボードなどが使えるかを出す）。`--workspace`・`--port` は `first_run.py` へそのまま渡す。
   - アプリを更新しても、動いている窓のプログラムは次に開き直すまで古いままです（画面は serve の更新に合わせて読み込み直す）。
 - ログは `~/Library/Logs/DayShirube.log` と `<ワークスペース>/.bridge/serve.log`。うまくいかないときは窓のダイアログで知らせます。
+- **Node.js と npm も同梱します**（会計帳簿の点検・バックアップと、スライドの書き出しで使う）。版と SHA-256 は `tools/node_runtime.py` に固定し、Windows 版と共通です。
+  - 起動時に `first_run.py` が `PATH` の最後に足すので、本人が入れた Node.js があればそちらが先に使われます。
+  - 公式の署名は公証で断られる権限（`get-task-allow`）を含むため、自分の証明書で署名し直します。権限は `tools/mac_desktop/Node.entitlements` の2つ（高速化のための JIT と、npm の部品の読み込み）だけです。
 - **Python を同梱します**（Mac に最初から入る `/usr/bin/python3` は 3.9 で足りないため）。[python-build-standalone](https://github.com/astral-sh/python-build-standalone) の 3.13 を Apple シリコン用と Intel 用の両方入れ、起動時に選びます。版は `mac_app.py` の `PY_RELEASE`・`PY_VERSION` で固定し、SHA256SUMS で確かめます。PyYAML も先に入れておくので、初回にネットは要りません（版と SHA-256 は `tools/requirements-pyyaml.txt` で固定）。
   - 1.7.3 のビルド指定は、OpenSSL 3.5.10 を含む [python-build-standalone 20261201](https://github.com/astral-sh/python-build-standalone/releases/tag/20261201) です。
   - 取ってきたものは `dist/cache/`（Git の対象外）に置いて使い回します。ダウンロードは curl（pip・urllib はプロキシ越しで失敗・途中で切れることがあったため）。
@@ -263,6 +266,7 @@ python3 tools/deps.py update --now <名前> # 待ち期間をすべて飛ばす�
   - draw.io: 開発元の GitHub の告知を読み、版の範囲と比べる。
   - 部品の中の部品: Mermaid と draw.io は `*.DEPENDENCIES.LICENSE.txt` の一覧、ほかは npm の依存の情報と、ファイルに残る DOMPurify の版を使う。
   - Python: 公式の版のコミットと、版の番号の両方で調べ、同じ 3.13 系で直ったと記録のあるものだけを除く。中の OpenSSL などの版は python-build-standalone の一覧、告知は Alpine Linux のものを使う。
+  - Node.js: Node.js 公式の告知（`nodejs/security-wg` の `vuln/core`）で同じ系列の直った版と比べ、npm 本体は OSV で調べる。npm の中の部品は「未確認」と表示する。
 - 待ち期間: 出てから7日たっていない版は上げない（乗っ取られた版の多くは数日で見つかって取り下げられる）。ただし今の版に既知の脆弱性があるときは、それを直す最小の版（OSV の修正された版以上で一番小さい版）だけは待たずに上げる（`fix_version`）。それより新しい版は待つ。
 - PyYAML は版を固定し、自動では上げない。`tools/requirements-pyyaml.txt`（版と PyPI の全ファイルの SHA-256）を、初回起動（`first_run.py` が `pip --require-hashes` で入れる）と Mac アプリの作成（`mac_app.py`）が使う。上げるときは脆弱性の知らせを見てから、このファイルの版とハッシュを差し替える。Windows の同梱分（`windows_app.py` の `YAML_WHEEL`・`YAML_SHA256`）も同じ版にそろえる（`tests/test_pyyaml_pin.py` で確かめる）。
 - 取り寄せ: npm の公式レジストリ（公開されている sha512 と照らし合わせる）と、Toast UI の公式 CDN（HTTPS）と、draw.io の公式リポジトリのリリースの印の中身（`raw.githubusercontent.com/jgraph/drawio/v<版>/`）だけ。中身と版・sha256 は `app/vendor/VENDOR.json`。

@@ -1,4 +1,4 @@
-"""Windows x64 用の Python・WebView2 ランチャー同梱 ZIP を作る。"""
+"""Windows x64 用の Python・Node.js・WebView2 ランチャー同梱 ZIP を作る。"""
 from __future__ import annotations
 
 import argparse
@@ -13,6 +13,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
+import node_runtime
 import release
 
 
@@ -140,6 +141,7 @@ def build(*, preview: bool = False) -> Path:
                 wheel.extractall(root / "Lib" / "site-packages")
         if not (root / "python.exe").is_file():
             raise RuntimeError("Windows の Python が見つかりません")
+        node_runtime.add("windows", root / "node")
         _build_launcher(bundle, webview, csc, path_converter)
         return release.build(windows_bundle=bundle, preview=preview)
 

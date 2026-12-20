@@ -16,6 +16,7 @@
   Contents/Resources/DayShirube.icns アイコン（app/brand/ から）
   Contents/Helpers/DayShirube Notifications.app 通知の送信元
   Contents/Resources/python-<arm64|x86_64>/  同梱の Python（python-build-standalone。PyYAML 入り）。起動時に Mac の種類で選ぶ
+  Contents/Resources/node-<arm64|x86_64>/  同梱の Node.js と npm（tools/node_runtime.py。会計帳簿とスライドの書き出しで使う）
   Contents/Resources/licenses/       同梱物のライセンス文（Python に組み込まれた部品・PyYAML・THIRD_PARTY_NOTICES.md）
 起動すると、本体を ~/Library/Application Support/DayShirube/bridge に写してそこで動かす（tools/first_run.py）。
 アプリの中は署名で固めるので書き換えない（.pyc は ~/Library/Caches/DayShirube/pycache に書く）。
@@ -35,6 +36,7 @@ APP = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP / "tools"))
 import release  # noqa: E402
 import macnotify_app  # noqa: E402
+import node_runtime  # noqa: E402
 
 NAME = "DayShirube"
 PY_RELEASE, PY_VERSION = "20261201", "3.13.18"   # python-build-standalone の版（上げたら試し直す）
@@ -43,6 +45,7 @@ PY_ARCH = {"arm64": "aarch64", "x86_64": "x86_64"}
 CACHE = APP / "dist" / "cache" / "python"   # 取ってきた Python の置き場（dist/ は Git の対象外）
 SWIFT_MAIN = APP / "tools" / "mac_desktop" / "DayShirube.swift"
 ENTITLEMENTS = APP / "tools" / "mac_desktop" / "DayShirube.entitlements"
+NODE_ENTITLEMENTS = ENTITLEMENTS.with_name("Node.entitlements")   # V8 needs JIT; native npm modules are signed by others
 MIN_MACOS = "13.0"   # Xcode のコマンドラインツールの Swift は、これ未満だと Intel 用（x86_64）をリンクできない。右パネルの Web を重ねる段階で、ログインの置き場の分離（macOS 14〜）は #available で分ける
 
 
@@ -175,6 +178,7 @@ def add_licenses(res: Path) -> None:
     with zipfile.ZipFile(whl) as z:
         lic = next(n for n in z.namelist() if "/licenses/" in n and n.rsplit("/", 1)[-1].startswith("LICENSE"))
         (dst / "pyyaml.LICENSE.txt").write_bytes(z.read(lic))
+    shutil.copy2(next(res.glob("node-*/LICENSE")), dst / "nodejs.LICENSE.txt")   # covers the parts inside Node.js, too
     shutil.copy2(res / "bridge" / "THIRD_PARTY_NOTICES.md", dst / "THIRD_PARTY_NOTICES.md")
     shutil.copy2(res / "bridge" / "LICENSE", dst / "DayShirube.LICENSE.txt")
 
@@ -201,6 +205,13 @@ def add_python(res: Path, arch: str) -> Path:
     for p in dst.rglob("__pycache__"):
         shutil.rmtree(p, ignore_errors=True)
     return dst
+
+
+def add_node(res: Path, arch: str) -> Path:
+    """Put the official Node.js and npm into res/node-<arch>/, without the local symbols (about 20% smaller)."""
+    exe = node_runtime.add(arch, res / f"node-{arch}")
+    run(["strip", "-x", str(exe)], stderr=subprocess.DEVNULL)   # it warns that the signature is gone; sign() makes a new one
+    return exe
 
 
 MACHO = {b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xfe\xed\xfa\xcf"}
@@ -257,6 +268,7 @@ def build_app(out: Path, bundle_id: str, archs: list[str] = ()) -> Path:
     )
     for arch in archs:
         add_python(res, arch)
+        add_node(res, arch)
     add_licenses(res)
     # 標準ライブラリの .pyc を先に作って入れておく（起動中にアプリの中へ書くと署名が壊れるため。中身の照合で使う形にし、日時に頼らない）
     import platform
@@ -291,9 +303,11 @@ def sign(path: Path, identity: str) -> None:
         if helper.is_dir():
             nested.append(helper)
         print(f"中の実行ファイル {len(nested)} 個に署名します", flush=True)
+        resources = path / "Contents" / "Resources"
         for p in nested:   # 1つずつ。時刻の証明（--timestamp）の問い合わせが一時的に失敗することがあるので、3回まで試す
             for attempt in range(3):
-                r = subprocess.run(cmd + [str(p)], capture_output=True, text=True)
+                extra = ["--entitlements", str(NODE_ENTITLEMENTS)] if p.name == "node" and p.parent.parent == resources else []
+                r = subprocess.run(cmd + extra + [str(p)], capture_output=True, text=True)
                 if r.returncode == 0:
                     break
                 print(f"署名をやり直します（{attempt + 1}回目）: {p.name}: {r.stderr.strip()}", flush=True)
@@ -319,7 +333,8 @@ def build_dmg(app: Path, out: Path) -> Path:
         stage.mkdir()
         run(["ditto", str(app), str(stage / app.name)])
         (stage / "Applications").symlink_to("/Applications")   # ドラッグで入れる先
-        run(["hdiutil", "create", "-volname", NAME, "-srcfolder", str(stage), "-format", "UDZO", "-ov", str(dmg)],
+        # LZMA (macOS 10.15+) makes the DMG about 40% smaller than zlib
+        run(["hdiutil", "create", "-volname", NAME, "-srcfolder", str(stage), "-format", "ULMO", "-ov", str(dmg)],
             capture_output=True)
     return dmg
 

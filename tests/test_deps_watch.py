@@ -82,6 +82,17 @@ class Advisories(unittest.TestCase):
         self.assertEqual(item["unchecked"], watch.PYTHON_UNCHECKED)
 
 
+class Node(unittest.TestCase):
+    def test_only_this_release_line_counts(self):
+        rows = {"1": {"cve": ["CVE-1"], "vulnerable": "22.x || 24.x", "patched": "^22.9.1 || ^24.22.1"},
+                "2": {"cve": ["CVE-2"], "vulnerable": "22.x || 24.x", "patched": "^22.9.9 || ^24.30.0", "severity": "high"},
+                "3": {"cve": ["CVE-3"], "vulnerable": "22.x", "patched": "^22.24.0"},
+                "4": {"cve": ["CVE-4"], "vulnerable": "24.x", "patched": ""}}
+        item = {"name": "Node.js", "version": "24.24.0", "npm": "11.0.0"}
+        watch.check_shipped(Web(**{"vuln/core": rows, "querybatch": {"results": [{}]}}), item)
+        self.assertEqual([(v["id"], v["fixed"], v["severity"]) for v in item["vulns"]], [("CVE-2", "24.30.0", "HIGH"), ("CVE-4", None, "")])
+
+
 class Parts(unittest.TestCase):
     def test_versions_that_cannot_be_proven_are_unchecked(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,7 +173,7 @@ class Check(unittest.TestCase):
 
     def test_the_release_parts_are_read_from_the_build_files(self):
         names = {i["name"] for i in watch.shipped()}
-        self.assertEqual(names, {"Python", "PyYAML", "truststore", "Microsoft.Web.WebView2", "@openai/codex", "NSIS"})
+        self.assertEqual(names, {"Python", "Node.js", "PyYAML", "truststore", "Microsoft.Web.WebView2", "@openai/codex", "NSIS"})
         self.assertNotIn("?", [i["version"] for i in watch.shipped()])
 
 
