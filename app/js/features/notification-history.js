@@ -54,13 +54,9 @@ async function addDepletionAlternatives(items) {
 }
 function depletionTitle(item, includeAlternative=true) {
   const [period,left,empty,reset]=JSON.parse(item.link);
-  const stamp=t=>new Date(t*1000).toLocaleTimeString(uiLocale(),{hour:"2-digit",minute:"2-digit"});
   return [item.title,allowancePeriod(period),tr("残り {0}%",{0:left}),
-    empty?tr("使い切る予測 {0}ごろ",{0:stamp(empty)}):"",
-    tr("リセット予定")+" "+trendResetStamp(reset),includeAlternative && item.alternative?.text].filter(Boolean).join(" · ");
-}
-function trendResetStamp(t) {
-  return new Date(t*1000).toLocaleString(uiLocale(),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    empty?tr("使い切る予測 {0}ごろ",{0:uiClock(empty)}):"",
+    tr("リセット予定")+" "+uiStamp(reset),includeAlternative && item.alternative?.text].filter(Boolean).join(" · ");
 }
 let switchingDepletion=false;
 const depletionActionLabel=pick=>tr("{0}で新規チャット",{0:pick.name});

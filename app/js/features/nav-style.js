@@ -34,8 +34,7 @@ async function navStyleSet(style) {
 // 「サイドバーを整える」の上に出す切り替え
 function navStyleSeg(withLabel = true) {
   const cur = D.ui?.nav_style === "icons" ? "icons" : "labels";
-  const b = (v, label) => `<button type="button" data-nav-style="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${tr(label)}</button>`;
-  return `<div class="ne-style">${withLabel ? `<span>${tr("表示")}</span>` : ""}<div class="seg" role="group" aria-label="${tr("サイドバーの表示")}">${b("labels", "ラベル付き")}${b("icons", "アイコンのみ")}</div></div>`;
+  return `<div class="ne-style">${withLabel ? `<span>${tr("表示")}</span>` : ""}${segBar("data-nav-style", [["labels", tr("ラベル付き")], ["icons", tr("アイコンのみ")]], cur, { label: tr("サイドバーの表示") })}</div>`;
 }
 
 document.addEventListener("click", async (e) => {
@@ -43,7 +42,7 @@ document.addEventListener("click", async (e) => {
   const seg = btn.parentElement;
   await navStyleSet(btn.dataset.navStyle);
   const cur = D.ui?.nav_style === "icons" ? "icons" : "labels";
-  seg.querySelectorAll("[data-nav-style]").forEach((x) => { const on = x.dataset.navStyle === cur; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
+  segSelect(seg, "data-nav-style", cur);
 });
 
 navStyleApply();

@@ -51,7 +51,7 @@ function viewApps() {
     { l: tr("消えた"), v: rm.length, sub: tr("60日分") },
   ];
   return head + `<section class="stats">${stats.map((x, k) => `<div class="stat reveal" style="--i:${k}"><div class="stat-label">${x.l}</div><div class="stat-value">${x.v}</div><div class="rt-sub">${esc(x.sub)}</div></div>`).join("")}</section>
-    <div class="apps-bar reveal"><div class="seg" data-seg-keys="cycle" role="group" aria-label="${tr("アプリの表示")}" title="${tr("x キーで切り替え")}">${modes.map(([k, v]) => `<button class="${APPS.mode === k ? "on" : ""}" data-apps-mode="${k}">${esc(v)}</button>`).join("")}</div>
+    <div class="apps-bar reveal">${segBar("data-apps-mode", modes.map(([k, v]) => [k, esc(v)]), APPS.mode, { label: tr("アプリの表示"), cycle: true })}
       <span class="sub">${tr("{0}に取得{1}", { 0: esc(agoText(d.fetched_at)), 1: d.prev_fetched_at ? tr("（前回 {0}）", { 0: esc(d.prev_fetched_at.slice(5, 16).replace("T", " ").replace("-", "/")) }) : "" })}</span><span class="memo-spacer"></span>
       ${APPS.mode === "updated" && ch.length > 1 ? `<button class="btn sm" data-apps-ack="">${tr("全部を確認済みに")}</button>` : ""}</div>
     <section class="panel reveal apps-list" style="--i:4">${list.length ? list.map(row).join("") : `<div class="empty">${APPS.mode === "updated" ? tr("前回から更新されたアプリはありません") : APPS.mode === "new" ? tr("新しく入ったアプリはありません") : tr("該当なし")}</div>`}

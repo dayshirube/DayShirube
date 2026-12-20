@@ -100,7 +100,7 @@ function packStartCard() {
         <button type="button" class="pk-action pk-get primary" ${started ? "data-pk-welcome-open" : "data-pk-welcome-start"}="${esc(p.id)}">${I.chat}${tr(started ? "会話を開く" : "AI と始める")}</button>
         <button type="button" class="pk-action" data-pk-welcome-ready="${esc(p.id)}">${tr(started ? "準備できた" : "自分で始める")}</button>
       </div></div>
-    <button type="button" class="icon-btn sm pk-start-close" data-pk-welcome-ready="${esc(p.id)}" aria-label="${esc(tr("閉じる"))}">${I.x}</button>`;
+    ${closeBtn(`data-pk-welcome-ready="${esc(p.id)}"`, { cls: "sm pk-start-close" })}`;
   if (old) old.replaceWith(card); else document.body.appendChild(card);
 }
 // 画面を描くたびに出し直す（extensions.js はこのファイルの後に読むので、読み終えてから登録する）

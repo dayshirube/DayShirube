@@ -89,7 +89,7 @@ function showKeys() {
   dlg.innerHTML = `<form method="dialog"><div class="kb-head">
     <header class="ask-head"><h3>${tr("ショートカットキー")}</h3><span class="memo-spacer"></span>
       <button type="button" class="btn sm" data-tour-replay>${I.spark || ""}${tr("この画面の説明")}</button>
-      <button type="submit" class="icon-btn" value="ok" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
+      ${closeBtn('value="ok"', { cls: "", escKey: true, submit: true })}</header>
     <div class="kb-cap" aria-live="polite" tabindex="-1" autofocus><span class="kb-cap-k"></span><span class="kb-cap-t">${tr("キーにマウスを乗せるか、")}<b>${tr("実際に押してみて")}</b>${tr("ください（ここでは画面は切り替わりません）")}</span></div></div>
     ${board}${legend}<h4 class="kb-sub">${tr("画面ごとの組み合わせ")} <span class="sub">${tr("（押すと、キーボードの上で光ります）")}</span></h4>${combos}</form>`;
   const context = viewHints.forShortcuts($("#view"));

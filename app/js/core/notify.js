@@ -32,7 +32,7 @@ function showNotifications() {
       <h3 id="notifyTitle">${tr(SERVED ? "通知履歴" : "通知")}</h3>
       <div class="head-actions">
         ${SERVED ? `<button type="button" class="icon-btn" data-notify-read-all disabled aria-label="${tr("すべて既読にする")}" title="${tr("すべて既読にする")}">${I.checks}</button>` : ""}
-        <button type="submit" class="icon-btn" data-notify-close autofocus aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>
+        ${closeBtn('data-notify-close autofocus', { cls: "", escKey: true, submit: true })}
       </div>
     </header>
     ${SERVED ? `<section data-notify-history>

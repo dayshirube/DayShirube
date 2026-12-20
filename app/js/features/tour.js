@@ -204,7 +204,7 @@ function tourShow() {
       ${s.intro ? `<button type="button" class="btn sm" data-tour-close>${tr("あとで")}</button>` : ""}
       <button type="button" class="btn sm primary" data-tour-next>${esc(nextLabel)}<kbd class="tour-kbd" aria-hidden="true">Enter</kbd></button>
     </div>
-    <button type="button" class="icon-btn sm tour-x" data-tour-close aria-label="${tr("閉じる")}">${I.x}</button>`;
+    ${closeBtn('data-tour-close', { cls: "sm tour-x" })}`;
   if (tourMotion()) { card.classList.remove("swap"); void card.offsetWidth; card.classList.add("swap"); }
   const target = tourTarget(s.at), bar = target?.closest(".edge-bar");
   // Keep the edge bar of this step open while it is explained.

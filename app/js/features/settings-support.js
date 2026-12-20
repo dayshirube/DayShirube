@@ -61,7 +61,7 @@ function supportSelect(id) {
 function supportMessage(m) {
   const time = new Date(m.at);
   return `<div class="bot-msg ${m.staff ? "from-bot" : "from-me"}"><div class="bot-bubble">
-    <div class="bot-msg-head"><strong>${tr(m.staff ? "運営" : "あなた")}</strong><time class="sub">${esc(time.toLocaleString(document.documentElement.lang || "ja", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))}</time></div>
+    <div class="bot-msg-head"><strong>${tr(m.staff ? "運営" : "あなた")}</strong><time class="sub">${esc(uiStamp(time))}</time></div>
     <div class="support-text">${esc(m.body)}</div></div></div>`;
 }
 

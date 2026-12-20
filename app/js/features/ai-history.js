@@ -57,7 +57,6 @@ function aiHistoryAfter({ el }) {
   const label = k => Object.hasOwn(labels, k) ? tr(labels[k]) : "";
   const date = at => new Date(at * 1000);
   const day = at => date(at).toLocaleDateString("sv-SE");
-  const stamp = at => date(at).toLocaleString(document.documentElement.lang, {month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
   const who = a => ({claude:"Claude",codex:"Codex","bridge-ai":"DayShirube AI"})[a] || a || tr("記録者不明");
   const query = new URLSearchParams(location.hash.split("?")[1]);
   const skillView = query.get("view") === "skills";
@@ -122,9 +121,9 @@ function aiHistoryAfter({ el }) {
     const events = g.events.map(e => {
       const original = e.kind === "approval" && e.prior && data.events.find(x => x.op === e.prior && x.state === "allowed");
       const actor = !e.agent && e.kind.startsWith("skill_") ? "" : " · " + esc(who(e.agent));
-      return `<li><span class="ah-meta">${esc(stamp(e.at))}${actor}</span>
+      return `<li><span class="ah-meta">${esc(uiStamp(e.at))}${actor}</span>
         <div>${esc(summary(e))}</div>
-        ${original ? `<small>${tr("元の許可")} · ${esc(stamp(original.at))} · ${esc(label(original.via))}</small>` : ""}</li>`;
+        ${original ? `<small>${tr("元の許可")} · ${esc(uiStamp(original.at))} · ${esc(label(original.via))}</small>` : ""}</li>`;
     }).join("");
     return `${g.thread ? `<a class="btn sm" href="#/chat?session=${encodeURIComponent(g.thread)}">${tr("会話を開く")}</a>` : ""}
       ${g.skills.map(ahSkillCard).join("")}
@@ -177,7 +176,7 @@ function aiHistoryAfter({ el }) {
         const by = v?.detected ? tr("変更を検出") : v?.direct ? tr("直接編集") : v ? label(v.automatic ? "skill_auto" : "skill_adopt") : [...new Set(agents(g).map(who))].join(" / ") || (e?.kind==="skill_restore" ? label(e.kind) : who(""));
         const subtitle = v ? v.summary : [g.rows[0]?.task || g.rows[0]?.project,
           e && label(e.kind) + " · " + label(e.state)].filter(Boolean).join(" ");
-        return `<button class="ds-item${g===current ? " on" : ""}" data-ah-select="${i}" aria-pressed="${g===current}"><small>${esc(stamp(g.at))} · ${esc(by)}${v?.reverted ? " · " + tr("戻し済み") : ""}</small>
+        return `<button class="ds-item${g===current ? " on" : ""}" data-ah-select="${i}" aria-pressed="${g===current}"><small>${esc(uiStamp(g.at))} · ${esc(by)}${v?.reverted ? " · " + tr("戻し済み") : ""}</small>
           <strong>${esc(title)}</strong>${subtitle && subtitle !== title ? `<small>${esc(subtitle)}</small>` : ""}</button>`;
       }).join("")}</div><section class="ah-detail">${detail(current)}</section></div>`}`;
     const tabs = root.querySelector("[data-ah-tabs]");

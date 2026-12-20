@@ -77,7 +77,7 @@ async function secLockSettings() {
   const what = await new Promise((res) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
     dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("🔑 保管庫のパスワード")}</h3>
-      <button type="submit" class="icon-btn" value="cancel" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
+      ${closeBtn('value="cancel"', { cls: "", escKey: true, submit: true })}</header>
       <p class="sub">${tr("オン。開けたら {0}分は聞きません。", { 0: lk.minutes })}</p>
       ${askActions(tr("変える"), { cancel: null, value: "change", left: `<button value="off" class="btn danger">${tr("パスワードを外す")}</button>` })}</form>`;
     document.body.appendChild(dlg); dlg.addEventListener("close", () => { const r = dlg.returnValue; dlg.remove(); res(r); }); dlg.showModal();
@@ -160,7 +160,7 @@ async function secPanel() {
   const others = (SEC.list || []).filter((s) => !used.includes(s.name));   // このメモで使っているものを上に
   const rows = used.map((n) => row(secFind(n), n, true)).join("") + others.map((s) => row(s, s.name, false)).join("");
   dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("🔒 秘密の保管庫")}</h3>
-      <button type="submit" class="icon-btn" value="ok" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
+      ${closeBtn('value="ok"', { cls: "", escKey: true, submit: true })}</header>
     <div class="sec-list">${rows || `<p class="sub">${tr("まだありません。トークンをメモに貼り付けても入ります。")}</p>`}</div>
     <div class="ask-actions"><button type="button" class="btn sm" data-sec-new>${tr("{0}新しい秘密", { 0: I.plus })}</button>
       <button type="button" class="btn sm" data-sec-lock title="${tr("値の表示・コピー・削除の前にパスワードを聞く（任意）")}">${SEC.lock?.on ? tr("🔑 パスワード: オン") : tr("🔑 パスワードを付ける")}</button>

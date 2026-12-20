@@ -74,7 +74,7 @@ function navFolderDialog(kind, title, content) {
   dialog.setAttribute("aria-labelledby", `nav-folder-${kind}-title`);
   dialog.innerHTML = `<form method="dialog"><header class="ask-head">
     <h3 id="nav-folder-${kind}-title">${esc(title)}</h3>
-    <button type="button" class="icon-btn" aria-label="${esc(tr("閉じる"))}">${I.x}</button>
+    ${closeBtn("", { cls: "" })}
     </header>${content}</form>`;
   document.body.append(dialog);
   $(".ask-head button", dialog).addEventListener("click", () => dialog.close());

@@ -42,6 +42,11 @@ const uiDayTitle = (day) => uiLanguage === "ja"
   ? `${day.getMonth() + 1}月${day.getDate()}日（${uiWeekday(day, "narrow")}）`
   : day.toLocaleDateString(uiLocale(), { weekday: "short", month: "short", day: "numeric" });
 
+// Short timestamps in the UI language. `at` is a Date or epoch seconds (the server's unit).
+const uiDate = (at) => at instanceof Date ? at : new Date(at * 1000);
+const uiStamp = (at) => uiDate(at).toLocaleString(uiLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const uiClock = (at) => uiDate(at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" });
+
 function uiMinutes(total) {
   if (total < 60) return tr("{count}分", { count: total });
   const hours = Math.floor(total / 60), minutes = total % 60;

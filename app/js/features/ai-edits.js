@@ -22,7 +22,7 @@ async function aiFileView(box, sid, path, key) {
   const warn = !d.exists ? `<span class="badge st-waiting" title="${tr("今はファイルがありません（消した・名前を変えた）")}">${tr("今は無い")}</span>` : d.changed_after ? `<span class="badge st-waiting" title="${tr("会話が終わった後にも、このファイルは変わっています（今の中身には、その分も入っています）")}">${tr("会話の後にも変更あり")}</span>` : "";
   const isDoc = (DOCS.list || []).some((x) => x.path === path);
   box.innerHTML = `<div class="code-cap"><b title="${esc(path)}">${esc(rel)}</b>${warn}<span class="memo-spacer"></span>
-      <div class="seg"><button class="${AIED.mode === "whole" ? "on" : ""}" data-aied-mode="whole" title="${tr("会話で直す前の中身と、今の中身")}">${tr("会話の前 → 今")}</button><button class="${AIED.mode === "steps" ? "on" : ""}" data-aied-mode="steps" title="${tr("AI が直した1回ずつ（直した所の前後）")}">${tr("1回ごと（{0}）", { 0: d.steps.length })}</button></div>
+      ${segBar("data-aied-mode", [["whole", tr("会話の前 → 今"), `title="${tr("会話で直す前の中身と、今の中身")}"`], ["steps", tr("1回ごと（{0}）", { 0: d.steps.length }), `title="${tr("AI が直した1回ずつ（直した所の前後）")}"`]], AIED.mode)}
       ${isDoc && key !== path ? `<button class="btn sm" data-doc="${esc(path)}">${tr("開く")}</button>` : ""}</div>
     <div class="aied-steps" ${AIED.mode === "steps" ? "" : "hidden"}>${d.steps.map((s, i) => `<button class="code-file chip ${i === AIED.step ? "on" : ""}" data-aied-step="${i}" title="${esc(s.tool)}">#${i + 1}<small>${esc(s.tool)}・${esc(aiTime(s.time))}</small></button>`).join("")}</div>
     <div class="aied-src sub"></div><div class="code-host diff"></div>`;
@@ -68,7 +68,7 @@ async function openAiSession(sid, sel = null, from = null) {
   if (!current()) return;
   const key = "ai:" + sid;
   CODEV.path = key; CODEV.tab = "ai";
-  const shell = (inner) => `<div class="mdoc is-code code-wide"><div class="mdoc-bar"><span class="aied-h">${tr("{0}AI の会話の変更", { 0: I.chat })}</span><span class="mdoc-path"></span><button class="icon-btn sm" data-doc-max title="${DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる")}">${DOCSIZE.max ? I.shrink : I.expand}</button><button class="icon-btn sm mdoc-close" data-doc-close title="${tr("閉じる（Esc）")}" aria-label="${tr("閉じる")}">${I.x}</button></div><div class="mdoc-grid"><div class="mdoc-main">${inner}</div></div></div>`;
+  const shell = (inner) => `<div class="mdoc is-code code-wide"><div class="mdoc-bar"><span class="aied-h">${tr("{0}AI の会話の変更", { 0: I.chat })}</span><span class="mdoc-path"></span><button class="icon-btn sm" data-doc-max title="${DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる")}">${DOCSIZE.max ? I.shrink : I.expand}</button>${closeBtn('data-doc-close', { cls: "sm mdoc-close", escKey: true })}</div><div class="mdoc-grid"><div class="mdoc-main">${inner}</div></div></div>`;
   openDrawer(shell(loadingShape("doc")), drawer.classList.contains("open") && drawer.classList.contains("center"), { center: true, from });
   const loading = drawer.querySelector(".mdoc");
   const stillOpen = () => current() && loading.isConnected && drawer.classList.contains("open") && CODEV.path === key;
@@ -98,6 +98,6 @@ document.addEventListener("click", (e) => {
   if (!drawer.contains(el)) return;
   if ((b = el.closest("[data-aied-sess]"))) { e.preventDefault(); drawer.querySelectorAll("[data-aied-sess]").forEach((x) => x.classList.toggle("on", x === b)); const op = drawer.querySelector("[data-aied-open]"); if (op) op.dataset.aiedOpen = b.dataset.aiedSess; aiFileView(drawer.querySelector(".aied-box"), b.dataset.aiedSess, CODEV.path, CODEV.path); return; }
   if ((b = el.closest("[data-aied-file]"))) { e.preventDefault(); drawer.querySelectorAll("[data-aied-file]").forEach((x) => x.classList.toggle("on", x === b)); aiFileView(drawer.querySelector(".aied-box"), AIED.sid, b.dataset.aiedFile, CODEV.path); return; }
-  if ((b = el.closest("[data-aied-mode]"))) { e.preventDefault(); AIED.mode = b.dataset.aiedMode; try { localStorage.setItem("focus-aied-mode", AIED.mode); } catch {} const box = b.closest(".aied-box"); box.querySelectorAll("[data-aied-mode]").forEach((x) => x.classList.toggle("on", x === b)); box.querySelector(".aied-steps").hidden = AIED.mode !== "steps"; aiDraw(box); return; }
+  if ((b = el.closest("[data-aied-mode]"))) { e.preventDefault(); AIED.mode = b.dataset.aiedMode; try { localStorage.setItem("focus-aied-mode", AIED.mode); } catch {} const box = b.closest(".aied-box"); segSelect(box, "data-aied-mode", AIED.mode); box.querySelector(".aied-steps").hidden = AIED.mode !== "steps"; aiDraw(box); return; }
   if ((b = el.closest("[data-aied-step]"))) { e.preventDefault(); AIED.step = +b.dataset.aiedStep; const box = b.closest(".aied-box"); box.querySelectorAll("[data-aied-step]").forEach((x) => x.classList.toggle("on", x === b)); aiDraw(box); return; }
 }, true);

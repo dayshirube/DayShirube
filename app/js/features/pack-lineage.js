@@ -140,9 +140,7 @@ function packLineageDerivedPanel(p, kind, nodes) {
   const list = nodes.length ? `<ul class="pk-tree pk-tree-root">${nodes.map(packLineageNode).join("")}</ul>`
     : `<div class="pk-lineage-empty"><p>${tr("まだ派生はありません。")}</p></div>`;
   const tree = PACK_LINEAGE.view !== "list" && typeof packBranches === "function";   // 枝（pack-branches.js）か一覧
-  const views = nodes.length ? `<div class="seg pk-br-view" role="group" aria-label="${esc(tr("表示"))}">
-    ${[["tree", "枝"], ["list", "一覧"]].map(([v, label]) => `<button type="button" data-br-view="${v}" class="${(tree ? "tree" : "list") === v ? "on" : ""}"
-      aria-pressed="${(tree ? "tree" : "list") === v}">${esc(tr(label))}</button>`).join("")}</div>` : "";
+  const views = nodes.length ? `${segBar("data-br-view", [["tree", esc(tr("枝"))], ["list", esc(tr("一覧"))]], tree ? "tree" : "list", { label: tr("表示"), cls: "pk-br-view" })}` : "";
   return `${chain}
     <div class="pk-lineage-children"><div class="pk-lineage-head"><h3>${tr("このパックから生まれた派生")}</h3>${views}</div>${loading}
       ${tree ? packBranches(p, kind, nodes) : list}</div>

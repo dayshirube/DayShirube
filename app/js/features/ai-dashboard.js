@@ -151,7 +151,7 @@ const aiDashboard = (() => {
     const forecast = pick?.spare;
     const task = forecast && !busy && kind==="review" && SPARE.data && sparePlans.candidates(SPARE.data)[0];
     const next = pick && Math.min(...pick.windows.map(w=>w.reset));
-    const resetAt = next && new Date(next*1000).toLocaleString(uiLocale(),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    const resetAt = next && uiStamp(next);
     return `<section class="panel ai-next">
       <div class="ai-choice" aria-live="polite">
         <div class="ai-eyebrow">${I.spark}${tr("今のおすすめ")}</div>
@@ -163,8 +163,7 @@ const aiDashboard = (() => {
       <div class="ai-options">
         <label class="ai-line">${tr("仕事の種類")}<select data-ai-kind aria-label="${tr("仕事の種類")}">${Object.entries(chatRouting.work).map(([id,[name]]) =>
           `<option value="${id}" ${kind===id?"selected":""}>${tr(name)}</option>`).join("")}</select></label>
-        <div class="seg" role="group" aria-label="${tr("利用方針")}">${Object.entries(chatRouting.policies).map(([id,[name]]) =>
-          `<button data-ai-policy="${id}" class="${id===prefs.policy?"on":""}" aria-pressed="${id===prefs.policy}">${tr(name)}</button>`).join("")}</div>
+        ${segBar("data-ai-policy", Object.entries(chatRouting.policies).map(([id,[name]]) => [id, tr(name)]), prefs.policy, { label: tr("利用方針") })}
         <div class="sub">${tr("残り{0}%超",{0:reserve})} · ${tr(prefs.policy==="use"?"余りが予測されるAIを優先":"残り枠に余裕があれば第一候補を優先")}</div>
         ${pick && !busy ? `<button class="btn primary" data-ai-start>${tr("依頼文と送信先を確認")}</button>` : busy ? "" : connection && !off ? `<a class="btn" href="#/settings?tab=ai">${tr("接続の設定")}</a>` :
           !off ? `<button class="btn" data-ai-inspect>${tr("取得状況を見る")}</button>` : `<a class="btn" href="#/settings?tab=notify">${tr("通知設定")}</a>`}
@@ -331,7 +330,6 @@ const aiDashboard = (() => {
   }
   let trendKey="";
   const trendId=x=>JSON.stringify([x.name,x.period]);
-  const trendStamp=t=>new Date(t*1000).toLocaleString(uiLocale(),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
   function trendPoints(row, now) {
     // The change log omits unchanged observations. Include the last reading once.
     const readings=new Map();
@@ -370,7 +368,7 @@ const aiDashboard = (() => {
       ${trendLabel(x.row)}</label>`).join("");
     const heading=`<div class="ai-line"><h2 id="ai-allowance-trend" tabindex="-1">${tr("利用枠の消費推移")}</h2>
       <div class="ai-trend-controls">${multi?"":`<select aria-label="${tr("AIと利用期間")}" data-trend-key>${options.join("")}</select>`}${controls}</div></div>
-      ${multi?`<div class="ai-legend-lines">${legend}</div>`:`<div class="ai-trend-meta"><strong>${single.points.at(-1)[1]}%</strong><span>${tr("最終確認時の消費率")} · ${esc(trendStamp(end))}</span></div>`}`;
+      ${multi?`<div class="ai-legend-lines">${legend}</div>`:`<div class="ai-trend-meta"><strong>${single.points.at(-1)[1]}%</strong><span>${tr("最終確認時の消費率")} · ${esc(uiStamp(end))}</span></div>`}`;
     const resets=series.filter(({row})=>Number.isFinite(row.reset) && row.reset>now)
       .sort((a,b)=>a.row.reset-b.row.reset);
     // Keep distant monthly resets from compressing short-term forecasts.
@@ -398,9 +396,9 @@ const aiDashboard = (() => {
     const schedule=items=>items.map(x=>{
       const used=projection(x), empty=depletion(x,used);
       const estimate=empty===null?"":empty<=now?tr("使い切り予測時刻を経過・残量を再確認"):
-        tr("使い切る予測 {0}ごろ",{0:trendStamp(empty)});
+        tr("使い切る予測 {0}ごろ",{0:uiStamp(empty)});
       return `<div style="--series:${color(x)}">${multi?trendLabel(x.row):""}
-        <span>${tr("リセット予定")} ${esc(trendStamp(x.row.reset))}</span>
+        <span>${tr("リセット予定")} ${esc(uiStamp(x.row.reset))}</span>
         ${estimate?`<b class="ai-depletion">${esc(estimate)}</b>`:""}
         <b>${used===null?tr("予測なし"):tr("消費予測 約{0}%",{0:used})}</b></div>`;
     }).join("");
@@ -434,19 +432,19 @@ const aiDashboard = (() => {
         </svg>${dots}</div>`;
     }).join("");
     const values=multi ? series.map(x=>`<div style="--series:${color(x)}">${trendLabel(x.row)}
-      <b>${x.points.at(-1)[1]}%</b><small>${esc(trendStamp(x.points.at(-1)[0]))}</small></div>`).join("") : "";
+      <b>${x.points.at(-1)[1]}%</b><small>${esc(uiStamp(x.points.at(-1)[0]))}</small></div>`).join("") : "";
     const label=multi ? tr("重ねて比較") : trendName(single.row);
     const ticks=[0,25,50,75,100].map(v=>`<div class="ai-gridline" style="bottom:${v}%"><span>${v}%</span></div>`).join("");
     return `<section class="panel ai-trend">${heading}
       ${toolbar}
       <div class="ai-plot" role="slider" tabindex="0" aria-label="${esc(label)} · ${tr("消費率")}"
-        aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="${last}" aria-valuetext="${esc(trendStamp(end))} · ${multi?label:single.points.at(-1)[1]+"%"}">
+        aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="${last}" aria-valuetext="${esc(uiStamp(end))} · ${multi?label:single.points.at(-1)[1]+"%"}">
         ${shown.length?`<div class="ai-future" style="left:${xAt(end)}%"></div>`:""}
         ${ticks}${overlay}${lines}${multi?`<div class="ai-trend-cursor" style="left:${xAt(end)}%"></div>`:""}
       </div>
-      <div class="ai-time-axis">${(axisEnd>start?[0,.5,1]:[0]).map(f=>`<span>${esc(trendStamp(start+f*(axisEnd-start)))}</span>`).join("")}</div>
+      <div class="ai-time-axis">${(axisEnd>start?[0,.5,1]:[0]).map(f=>`<span>${esc(uiStamp(start+f*(axisEnd-start)))}</span>`).join("")}</div>
       ${shown.length?`<div class="ai-resets">${schedule(shown)}</div>`:""}
-      <div class="ai-line ai-trend-readout"><output>${esc(trendStamp(end))} · ${multi?tr("直前の記録"):tr("消費率")+" "+single.points.at(-1)[1]+"%"}</output>
+      <div class="ai-line ai-trend-readout"><output>${esc(uiStamp(end))} · ${multi?tr("直前の記録"):tr("消費率")+" "+single.points.at(-1)[1]+"%"}</output>
         <span class="sub">${multi?tr("直近24時間 · 各枠最大24件"):tr("直近24時間 · 最新{0}件",{0:single.points.length})}</span></div>
       ${multi?`<div class="ai-trend-values" aria-live="polite">${values}</div>`:""}
       <div class="sub">${tr("グラフを押すか、左右キーで記録を確認できます。")}
@@ -566,9 +564,9 @@ const aiDashboard = (() => {
       }
       if (!cells[i]) return;
       cells[i].querySelector("b").textContent=reading ? reading.used+"%" : "—";
-      cells[i].querySelector("small").textContent=reading ? trendStamp(+reading.time) : "";
+      cells[i].querySelector("small").textContent=reading ? uiStamp(+reading.time) : "";
     });
-    const text=trendStamp(+time)+" · "+(cursor?tr("直前の記録"):tr("消費率")+" "+used+"%");
+    const text=uiStamp(+time)+" · "+(cursor?tr("直前の記録"):tr("消費率")+" "+used+"%");
     plot.setAttribute("aria-valuenow",index);
     plot.setAttribute("aria-valuetext",text);
     plot.closest(".ai-trend").querySelector("output").textContent=text;
@@ -643,16 +641,15 @@ const aiDashboard = (() => {
   }
   function watchStatus(items, busy) {
     const w=allowanceState.watch || {};
-    const clock=t=>new Date(t*1000).toLocaleTimeString(uiLocale(),{hour:"2-digit",minute:"2-digit"});
     const reason={off:"通知オフ",inactive:"監視停止中",late:"監視の応答待ち",failed:"取得に失敗しました"};
     const label=reason[w.state] ? tr(reason[w.state]) : w.next>Date.now()/1000 ?
-      tr("次の定期確認")+" "+clock(w.next) : tr(w.next?"取得中":"未確認");
+      tr("次の定期確認")+" "+uiClock(w.next) : tr(w.next?"取得中":"未確認");
     const states={empty:"対象データなし",storage:"保存失敗",timeout:"応答時間超過",failed:"取得に失敗しました",received:"受信済み"};
     const tags={ready:"候補",low:"温存",waiting:"更新待ち",connection:"対象外"};
     const lines=items.map(({id,name,state,reason,check,previous})=>{
       return `<details data-detail-key="provider-${id}" class="ai-provider ${state}">
         <summary><span>${esc(name)}</span><b>${tr(busy?"確認中":tags[state])}${!busy && previous ? " · "+tr("前回値") : ""}</b></summary>
-        <div class="sub">${tr(previous?"最新の取得に失敗したため前回値を表示":reason)}${check ? `<br>${clock(check.at)} · ${tr(states[check.result]||"未確認")}` : ""}
+        <div class="sub">${tr(previous?"最新の取得に失敗したため前回値を表示":reason)}${check ? `<br>${uiClock(check.at)} · ${tr(states[check.result]||"未確認")}` : ""}
         ${state==="connection" ? `<a href="#/settings?tab=ai">${tr("接続の設定")}</a>` : ""}</div></details>`;
     });
     const count=items.filter(x=>x.state==="ready").length;

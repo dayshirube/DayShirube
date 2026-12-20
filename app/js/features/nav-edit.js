@@ -34,7 +34,7 @@ function navEditOpen() {
   });
   const dlg = document.createElement("dialog"); dlg.className = "ask ne-dlg"; dlg.id = "navEditDlg";
   dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("サイドバーを整える")}</h3>
-      <button type="submit" class="icon-btn" value="ok" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
+      ${closeBtn('value="ok"', { cls: "", escKey: true, submit: true })}</header>
     ${typeof navStyleSeg === "function" ? navStyleSeg() : ""}
     <div data-nav-folder-settings></div>
     <p class="ask-hint">${tr("使わない画面はオフにして隠せます。")}</p>

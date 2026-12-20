@@ -61,7 +61,7 @@ function viewClaude() {
   if (allTabs.length && !allTabs.some((x) => x.id === CL.agent && x.ok)) { const f = allTabs.find((x) => x.ok); if (f) setTimeout(() => clSetAgent(f.id)); }
   const ags = allTabs.filter((x) => x.ok)
     .sort((a, b) => Number(b.id === "codex-api") - Number(a.id === "codex-api"));
-  const agSeg = ags.length > 1 ? `<div class="seg cl-agents" data-seg-keys="cycle" role="group" aria-label="AI" title="${tr("x キーで切り替え")}">${ags.map((x) => `<button class="${CL.agent === x.id ? "on" : ""}" data-cl-agent="${esc(x.id)}">${esc(x.label)}</button>`).join("")}</div>` : "";
+  const agSeg = ags.length > 1 ? segBar("data-cl-agent", ags.map((x) => [x.id, esc(x.label)]), CL.agent, { label: "AI", cls: "cl-agents", cycle: true }) : "";
   const head = agentPageHead("claude");
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   const error = CL.errors[CL.agent] ? `<div class="readonly-note reveal" role="status">${I.alert}<span>${tr("{0} の記録を取得できませんでした。DayShirube が起動していることを確認して、再試行してください。", { 0: A.name })}<small class="sub">${esc(CL.errors[CL.agent])}</small></span><button class="btn sm" data-cl-refresh>${tr("再試行")}</button></div>` : "";
@@ -72,8 +72,7 @@ function viewClaude() {
   return head + overview + error + clUsage() + aiDashboard.more();
 }
 function clUsageTools() {
-  return `<div class="seg cl-period" role="group" aria-label="${tr("集計範囲")}">
-    ${[7, 30, 90].map((n) => `<button type="button" class="${CL.range === n ? "on" : ""}" data-cl-range="${n}" aria-pressed="${CL.range === n}">${tr("{0}日", { 0: n })}</button>`).join("")}</div>
+  return `${segBar("data-cl-range", [7, 30, 90].map((n) => [n, tr("{0}日", { 0: n })]), CL.range, { label: tr("集計範囲"), cls: "cl-period" })}
     <button type="button" class="btn sm" data-cl-usage-details>${tr("プラン・集計範囲")}</button>`;
 }
 function clBilling() {

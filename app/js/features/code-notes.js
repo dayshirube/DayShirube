@@ -55,7 +55,7 @@ function cnoteDir(j) {
   return `<div class="cnote">${cnoteScope()}<div class="cnote-crumbs">${crumbs.map(([p, n], i) => i === crumbs.length - 1 ? `<b>${esc(n)}</b>` : `<button class="btn sm ghost" data-cnote-dir="${esc(p)}">${esc(n)}</button><span>/</span>`).join("")}${j.path !== dirOf(CODEV.path) ? `<button class="btn sm" data-cnote-dir="${esc(dirOf(CODEV.path))}" title="${tr("開いているファイルのフォルダに戻る")}">${tr("このファイルのフォルダへ")}</button>` : ""}</div>
     <div class="cnote-wrap">${cnoteCard(j, tr("フォルダ"))}<div class="cnote-list"><div class="code-side-h">${tr("中のフォルダ・ファイル {0}件", { 0: (j.items || []).length })}<small>${tr("フォルダを押すと中へ、ファイルを押すと開く。説明は AI のもの（無ければファイルの頭のコメント）")}</small></div>${items}</div></div></div>`;
 }
-const cnoteScope = () => `<div class="cnote-scope seg"><button class="${CNOTE.scope === "file" ? "on" : ""}" data-cnote-scope="file">${tr("{0}このファイル", { 0: I.file })}</button><button class="${CNOTE.scope === "dir" ? "on" : ""}" data-cnote-scope="dir">${tr("{0}このフォルダの責務", { 0: I.folder })}</button></div>`;
+const cnoteScope = () => segBar("data-cnote-scope", [["file", tr("{0}このファイル", { 0: I.file })], ["dir", tr("{0}このフォルダの責務", { 0: I.folder })]], CNOTE.scope, { cls: "cnote-scope" });
 
 document.addEventListener("click", async (e) => {
   const el = e.target instanceof Element && e.target; if (!el || !drawer.contains(el)) return;

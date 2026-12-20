@@ -92,7 +92,7 @@ function lookEdChecks() {
 function lookEdHtml() {
   if (!LOOK_ED) return "";
   const m = LOOK_ED.theme[LOOK_ED.mode] || {};
-  const seg = (attr, items, cur) => `<div class="seg" role="group">${items.map(([v, label]) => `<button type="button" ${attr}="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${esc(tr(label))}</button>`).join("")}</div>`;
+  const seg = (attr, items, cur) => segBar(attr, items.map(([v, label]) => [v, esc(tr(label))]), cur);
   const colors = LOOK_ED_COLORS.map(([k, label]) => `<label class="look-ed-color"><input type="color" value="${esc(m[k] || "#000000")}" data-look-ed-color="${k}" aria-label="${esc(tr(label))}"><span>${esc(tr(label))}</span></label>`).join("");
   const choices = LOOK_ED_CHOICES.map(([k, label, items]) => `<div class="set-agent"><div><b>${esc(tr(label))}</b></div><span class="memo-spacer"></span>${seg(`data-look-ed-${k}`, items, lookEdGet(k))}</div>`).join("");
   return `<div class="look-ed" id="lookEd">

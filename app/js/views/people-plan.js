@@ -15,11 +15,11 @@ const peopleIn = (t, names) => PEOPLE.filter((x) => names.some((n) => pkey(n) ==
 const rowInCircle = (xs) => PPL.circle === "all" || xs.some(inCircle);
 
 function circleChips() {
-  const sort = `<div class="seg" role="group" aria-label="${tr("並び")}">${[["recent", tr("接点順")], ["team", tr("チーム別")]].map(([k, v]) => `<button class="${PPL.sort === k ? "on" : ""}" data-ppl-sort="${k}">${v}</button>`).join("")}</div>`;
+  const sort = segBar("data-ppl-sort", [["recent", tr("接点順")], ["team", tr("チーム別")]], PPL.sort, { label: tr("並び") });
   if (!PEOPLE.some((x) => circlesOf(x).length)) return `<div class="ppl-tools">${sort}</div>`;
   const keys = Object.keys(CIRCLES).filter((c) => PEOPLE.some((x) => circlesOf(x).includes(c)));
   const opts = [["all", tr("すべて")], ...keys.map((c) => [c, tr(CIRCLES[c])]), ...(PEOPLE.some((x) => !circlesOf(x).length) ? [["none", tr("未分類")]] : [])];
-  return `<div class="ppl-tools"><div class="seg" role="group" aria-label="${tr("関わり")}">${opts.map(([k, v]) => `<button class="${PPL.circle === k ? "on" : ""}" data-ppl-circle="${k}">${esc(v)}</button>`).join("")}</div>${sort}</div>`;
+  return `<div class="ppl-tools">${segBar("data-ppl-circle", opts.map(([k, v]) => [k, esc(v)]), PPL.circle, { label: tr("関わり") })}${sort}</div>`;
 }
 
 function peopleAgenda(i = 0) {

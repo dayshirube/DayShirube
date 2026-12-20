@@ -73,7 +73,7 @@ async function calendarLinkPicker(detail) {
   dialog.setAttribute("aria-label", tr("ノート・資料を紐づける"));
   dialog.innerHTML = `<form method="dialog">
     <header class="ask-head"><h3>${tr("ノート・資料を紐づける")}</h3>
-      <button type="submit" class="icon-btn" value="close" aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
+      ${closeBtn('value="close"', { cls: "", escKey: true, submit: true })}</header>
     <label>${tr("タイトル・ファイル名で検索")}<input type="search" autocomplete="off"></label>
     <div class="gcal-picker-results" data-gcal-results aria-live="polite">${tr("読み込み中…")}</div>
   </form>`;

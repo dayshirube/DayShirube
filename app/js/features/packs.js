@@ -131,7 +131,7 @@ async function packOpenReference(args, id, frame) {
     if (!url) throw Error(tr("URLを確認してください"));
     // Show the address before leaving: a pack could put what it has read into the URL. The button does the opening.
     openDrawer(`<div class="mdoc pk-weblink"><div class="mdoc-bar"><h2>${esc(url.host)}</h2>
-      <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}">${I.x}</button></div>
+      ${closeBtn('data-doc-close', { cls: "sm mdoc-close" })}</div>
       <p class="sub">${esc(url.href)}</p>
       <a class="btn primary" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${I.link}${tr("ブラウザで開く")}</a></div>`, false, { focus: false });
     const open = drawer.querySelector(".pk-weblink a");

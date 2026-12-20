@@ -116,14 +116,14 @@ function webRender(wid, state, from) {
       <iframe class="pdf-view chat-web-frame" src="${href}" title="${esc(name)}" sandbox="allow-scripts ${same ? "" : "allow-same-origin "}allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`;
   }
   const canRead = !!W.read && state !== "separate";
-  const seg = canRead ? `<div class="seg chp-web-mode"><button type="button" class="${state === "page" ? "on" : ""}" data-web-mode="page">${tr("ページ")}</button><button type="button" class="${state === "read" ? "on" : ""}" data-web-mode="read">${tr("本文")}</button></div>` : "";
+  const seg = canRead ? segBar("data-web-mode", [["page", tr("ページ")], ["read", tr("本文")]], state, { label: tr("表示"), cls: "chp-web-mode" }) : "";
   const html = `<div class="mdoc chp-view chat-web-doc" data-chp="web" data-wid="${esc(wid)}" data-url="${href}" data-title="${esc(name)}">
     <div class="mdoc-bar chp-webbar"${state === "native" ? " data-tip-above" : ""}>
       <button type="button" class="icon-btn sm" data-web-back ${(W.nav ? W.nav.canBack : W.i > 0) ? "" : "disabled"} aria-label="${tr("戻る")}" title="${tr("戻る")}">${I.left}</button>
       <button type="button" class="icon-btn sm" data-web-fwd ${(W.nav ? W.nav.canForward : W.i < W.hist.length - 1) ? "" : "disabled"} aria-label="${tr("進む")}" title="${tr("進む")}">${I.right}</button>
       <button type="button" class="icon-btn sm" data-web-reload aria-label="${tr("読み込み直す")}" title="${tr("読み込み直す")}">${I.refresh}</button>
       <form class="chp-addr" data-web-addr><input name="u" value="${href}" aria-label="${tr("アドレス")}" spellcheck="false" autocomplete="off" enterkeyhint="go"></form>
-      ${state === "native" ? `<form class="chp-find" data-web-find hidden><input name="q" type="search" placeholder="${tr("ページ内を検索")}" aria-label="${tr("ページ内を検索")}" autocomplete="off" spellcheck="false"><span class="sub" data-web-found></span><button type="button" class="icon-btn sm" data-web-find-close aria-label="${tr("閉じる")}">${I.x}</button></form>` : ""}
+      ${state === "native" ? `<form class="chp-find" data-web-find hidden><input name="q" type="search" placeholder="${tr("ページ内を検索")}" aria-label="${tr("ページ内を検索")}" autocomplete="off" spellcheck="false"><span class="sub" data-web-found></span>${closeBtn('data-web-find-close')}</form>` : ""}
       ${seg}
       <span class="mdoc-path" title="${href}" hidden><bdi>${esc(url.host)}</bdi></span>
       ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-clip aria-label="${tr("メモに切り抜く")}" title="${tr("メモに切り抜く（選択中ならその部分）")}">${I.note}</button>` : ""}
@@ -132,7 +132,7 @@ function webRender(wid, state, from) {
       ${state === "native" ? webPasswordButton(W.creation) : ""}
       <a class="icon-btn sm" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${tr("別タブで開く")}" title="${tr("ブラウザの別タブで開く")}">${I.link}</a>
       ${chatDockBtn()}
-      <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>
+      ${closeBtn('data-doc-close', { cls: "sm mdoc-close", escKey: true })}
     </div>
     ${body}
   </div>`;

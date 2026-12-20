@@ -250,7 +250,7 @@ function startBanner() {
   if (!START.data) return "";
   return `<div class="readonly-note start-banner" style="background:var(--accent-soft)">${I.target}<span><b>${tr("初めての設定")}</b> ·
     ${tr("次は「{title}」。", { title: esc(startStep(startNext()).title) })}</span><span class="memo-spacer"></span>
-    <a class="btn sm primary" href="#/start">${tr("はじめにを開く / Getting started")}</a><button type="button" class="icon-btn sm" data-start-hide aria-label="${tr("閉じる")}">${I.x}</button></div>`;
+    <a class="btn sm primary" href="#/start">${tr("はじめにを開く / Getting started")}</a>${closeBtn('data-start-hide')}</div>`;
 }
 // 初回の設定を途中で閉じた人向け。ホーム（チャット）の空の画面から「はじめに」へ戻れるようにする
 function startHint() {
@@ -331,7 +331,7 @@ function startFirstSteps() {
   const done = items.filter((x) => x.done).length;
   return `<section class="start-first" aria-label="${tr("はじめの一歩")}">
     <header><b>${tr("はじめの一歩")}</b><small class="sub">${done} / ${items.length}</small><span class="memo-spacer"></span>
-      <button type="button" class="icon-btn sm" data-first-hide aria-label="${tr("閉じる")}">${I.x}</button></header>
+      ${closeBtn('data-first-hide')}</header>
     <ul>${items.map((x) => `<li class="${x.done ? "done" : ""}"><span class="start-row-mark">${x.done ? I.check : ""}</span>
       <div><b>${esc(x.title)}</b><small class="sub">${esc(x.why)}</small></div>
       ${x.done ? "" : x.action.kind === "task" ? `<button type="button" class="btn sm" data-first-task>${tr("タスクを追加")}</button>`
@@ -391,8 +391,7 @@ function startFocus(v) {
   const label = tr("集中したい時間帯");
   return `<div class="start-look-row start-focus"><span><b>${label}</b><small>${tr("優先度の高い仕事をこの時間に寄せます。")}</small></span>
     <input type="hidden" name="focus_time" value="${esc(cur)}">
-    <div class="seg" role="group" aria-label="${esc(label)}">${[...new Set(["", "午前", "午後", cur])].map((k) =>
-      `<button type="button" data-start-focus="${esc(k)}" class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}">${esc(tr(k || "決めていない"))}</button>`).join("")}</div></div>`;
+    ${segBar("data-start-focus", [...new Set(["", "午前", "午後", cur])].map((k) => [k, esc(tr(k || "決めていない"))]), cur, { label })}</div>`;
 }
 function startReadForm(form) {
   if (form.dataset.startForm === "projects") return startReadProjects(form);

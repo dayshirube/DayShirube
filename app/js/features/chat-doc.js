@@ -137,7 +137,7 @@ function chatFollowShow(changes, force = false) {
     codeDispose();
     openDrawer(`<div class="mdoc chat-follow-panel"><div class="mdoc-bar">
       <strong class="mdoc-path">${tr("この応答での変更")}</strong>${chatDockBtn()}
-      <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>
+      ${closeBtn('data-doc-close', { cls: "sm mdoc-close", escKey: true })}
     </div><div class="chat-follow-list"></div></div>`, open, { center: true, focus: false });
     panel = chatFollowPanel();
   }

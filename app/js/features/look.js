@@ -113,8 +113,7 @@ function settingsLook() {
     ${lookPreview(sw.length === 3 ? sw : LOOK_STD_SWATCH)}<b>${esc(name)}</b></button>`;
   const curAc = ui.accent || "";
   const ac = LOOK_ACCENTS.map(([k, label, c]) => `<button type="button" class="look-ac${curAc === k ? " on" : ""}" style="--c:${c}" data-look-accent="${k}" data-tip="${esc(tr(label))}" aria-label="${esc(tr(label))}" aria-pressed="${curAc === k}">${I.check || ""}</button>`).join("");
-  const seg = (attr, items, cur) => `<div class="seg" role="group">${items.map(([v, label]) =>
-    `<button type="button" ${attr}="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${esc(tr(label))}</button>`).join("")}</div>`;
+  const seg = (attr, items, cur) => segBar(attr, items.map(([v, label]) => [v, esc(tr(label))]), cur);
   const theme = ["light", "dark"].includes(ui.theme) ? ui.theme : "";
   const text = LOOK_TEXT_SIZES.some(([k]) => k === ui.text_size) ? ui.text_size : "standard";
   return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.image || ""}${tr("見た目")}</h2></div>

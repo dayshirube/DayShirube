@@ -156,20 +156,22 @@ function pcPowerPanel(d, w, mac) {
     !mac && { l: tr("CPU の速度"), v: w.perf != null ? `${Math.round(w.perf)}<small>%</small>` : "—", sub: w.perf > (turboCap ? 110 : 100) ? tr("ターボで動いている（熱が出やすい）") : w.perf > 100 ? tr("ほぼ定格（ターボはオフ）") : tr("定格以下（ターボなし）"), bar: pcBar(w.perf / 1.5, 67) },
     !mac && { l: "WSL", v: vmmem ? `${pcGb(vmmem.v / 1024)}<small>GB</small>` : "—", sub: wsl ? tr("中で使用 {0} GB・キャッシュ {1} GB", { 0: pcGb(wsl.mem_used), 1: pcGb(wsl.cache) }) : "vmmemWSL" },
   ].filter(Boolean);
+  // Power settings change on click, so the arrow keys must not move through them.
+  const busy = PC.busy ? "disabled" : "", keysOff = { attrs: 'data-seg-keys="off"' };
   // ターボ
   const turboOn = thr ? Math.max(thr.ac, thr.dc) >= 100 : null;
   const turbo = `<div class="pc-ctl"><div><b>${tr("ターボ")}</b></div>
-    ${thr ? `<div class="seg" data-seg-keys="off" role="group"><button class="${turboOn ? "" : "on"}" data-pc-turbo="0" ${PC.busy ? "disabled" : ""}>${tr("オフ（静か）")}</button><button class="${turboOn ? "on" : ""}" data-pc-turbo="1" ${PC.busy ? "disabled" : ""}>${tr("オン（速い）")}</button></div>
+    ${thr ? `${segBar("data-pc-turbo", [["0", tr("オフ（静か）"), busy], ["1", tr("オン（速い）"), busy]], turboOn ? "1" : "0", keysOff)}
       <small class="pc-cur">${tr("今: 電源接続時 {0}%・バッテリー {1}%", { 0: thr.ac, 1: thr.dc })}</small>` : `<small class="sub">${tr("読めませんでした")}</small>`}</div>`;
   // 電源モード
   const modes = d.modes || {};
   const mode = `<div class="pc-ctl"><div><b>${tr("電源モード")}</b><small>${charging || !b ? tr("電源接続時") : tr("バッテリー駆動")}</small></div>
-    <div class="seg" data-seg-keys="off" role="group">${Object.entries(modes).map(([k, v]) => `<button class="${w.mode === k ? "on" : ""}" data-pc-mode="${k}" ${PC.busy ? "disabled" : ""}>${esc(v)}</button>`).join("")}</div>
+    ${segBar("data-pc-mode", Object.entries(modes).map(([k, v]) => [k, esc(v), busy]), w.mode, keysOff)}
     <button class="btn sm" data-pc-settings title="${tr("Windows の設定の「電源とバッテリー」を開く")}">${tr("設定を開く")}</button></div>`;
   // 電源プラン
   const sch = d.schemes || [];
   const plan = `<div class="pc-ctl"><div><b>${tr("電源プラン")}</b></div>
-    <div class="seg" data-seg-keys="off" role="group">${sch.map((s) => `<button class="${s.active ? "on" : ""}" data-pc-scheme="${esc(s.guid)}" ${PC.busy || sch.length < 2 ? "disabled" : ""}>${esc(s.name)}</button>`).join("")}</div></div>`;
+    ${segBar("data-pc-scheme", sch.map((s) => [s.guid, esc(s.name), PC.busy || sch.length < 2 ? "disabled" : ""]), sch.find((s) => s.active)?.guid, keysOff)}</div>`;
   // WSL
   const c = wsl?.config || {};
   const wslCtl = wsl ? `<div class="pc-ctl pc-wsl"><div><b>${tr("WSL のメモリ")}</b><small title="${tr("PowerShell で wsl --shutdown（DayShirube・Claude も止まります）")}">${tr("上限と、使い終わったメモリの返し方。反映は WSL の再起動後")}</small></div>
@@ -185,7 +187,7 @@ function pcPowerPanel(d, w, mac) {
   // 低電力モード（Mac。電源ごと。切り替えるときに macOS のパスワードを聞かれる）
   const lp = w.low_power_by || {};
   const lowPower = mac && Object.keys(lp).length ? `<div class="pc-ctl"><div><b>${tr("低電力モード")}</b><small>${tr("変更時に macOS の認証が必要です")}</small></div>
-    <div class="pc-lp">${["ac", "battery"].filter((k) => k in lp).map((k) => `<span>${k === "ac" ? tr("電源アダプタ") : tr("バッテリー")}</span><div class="seg" data-seg-keys="off" role="group"><button class="${lp[k] ? "" : "on"}" data-pc-lowpower="${k}" data-on="0" ${PC.busy ? "disabled" : ""}>${tr("オフ")}</button><button class="${lp[k] ? "on" : ""}" data-pc-lowpower="${k}" data-on="1" ${PC.busy ? "disabled" : ""}>${tr("オン（静か）")}</button></div>`).join("")}</div></div>` : "";
+    <div class="pc-lp">${["ac", "battery"].filter((k) => k in lp).map((k) => `<span>${k === "ac" ? tr("電源アダプタ") : tr("バッテリー")}</span>${segBar("data-on", [["0", tr("オフ")], ["1", tr("オン（静か）")]].map(([v, name]) => [v, name, `data-pc-lowpower="${k}" ${busy}`]), lp[k] ? "1" : "0", keysOff)}`).join("")}</div></div>` : "";
   const macControls = lowPower + `<div class="pc-system-links"><button class="btn sm" data-pc-settings>${tr("電源設定を開く")}</button>
     <button class="btn sm" data-pc-activity>${tr("アクティビティモニタを開く")}</button></div>`;
   const taskManager = d.task_manager ? `<div class="pc-ctl"><div><b>${tr("タスク マネージャー")}</b></div><button class="btn sm" data-pc-task-manager>${tr("タスク マネージャーを開く")}</button></div>` : "";

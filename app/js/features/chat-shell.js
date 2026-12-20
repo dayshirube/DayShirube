@@ -151,8 +151,8 @@ function cshMount(wrap, pre, lang, src) {
   // On a Mac or Linux a bash block needs no PowerShell/cmd switch; it still shows when converting would help.
   if (fam === "sh" && !CSH_WINDOWS) wrap.classList.add("csh-native");
   Object.assign(wrap.dataset, { cshSrc: src, cshLang: lang, cshFam: fam, cshAlt: JSON.stringify(cshConvert(fam, src)) });
-  const seg = Object.entries(CSH_NAMES).map(([k, n]) => `<button type="button" data-csh="${k}">${esc(k === fam && k !== "ps" ? lang : n)}</button>`).join("");
-  pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar solo csh-bar"><span class="cpv-lang csh-lang">${esc(lang || "bash")}</span><div class="seg cpv-seg csh-seg" role="group" aria-label="${tr("シェル")}">${seg}</div><span class="csh-note" hidden></span><span class="memo-spacer"></span><button type="button" class="cpv-btn" data-csh-ai hidden title="${tr("入力欄に頼む文を入れます")}">${tr("AI に書き直してもらう")}</button><button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button></div>`);
+  const seg = segBar("data-csh", Object.entries(CSH_NAMES).map(([k, n]) => [k, esc(k === fam && k !== "ps" ? lang : n)]), null, { label: tr("シェル"), cls: "cpv-seg csh-seg" });
+  pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar solo csh-bar"><span class="cpv-lang csh-lang">${esc(lang || "bash")}</span>${seg}<span class="csh-note" hidden></span><span class="memo-spacer"></span><button type="button" class="cpv-btn" data-csh-ai hidden title="${tr("入力欄に頼む文を入れます")}">${tr("AI に書き直してもらう")}</button><button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button></div>`);
   cshApply(wrap, wrap.classList.contains("csh-native") ? "" : cshPref());
 }
 // Show the block in the wanted shell: the original, the converted text, or the original with "can't convert"
@@ -165,7 +165,7 @@ function cshApply(wrap, want) {
   const code = wrap.querySelector("pre code"), copy = wrap.querySelector(".csh-bar [data-copy]"), note = wrap.querySelector(".csh-note"), ai = wrap.querySelector("[data-csh-ai]");
   code.textContent = text; copy.dataset.copy = text;
   wrap.dataset.cshWant = want;
-  wrap.querySelectorAll("[data-csh]").forEach((b) => b.classList.toggle("on", b.dataset.csh === shown));
+  segSelect(wrap, "data-csh", shown);
   note.hidden = !(converted || failed);
   note.textContent = failed ? tr("自動では変換できません") : tr("自動変換（実行前に確認）");
   note.classList.toggle("warn", failed);

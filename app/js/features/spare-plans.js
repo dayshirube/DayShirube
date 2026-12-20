@@ -153,7 +153,7 @@ const spareToday = (() => {
     try { if (+localStorage.getItem(key(w))===w.reset) return ""; } catch {}
     const tasks=sparePlans.candidates(data);
     if (!tasks.length) return "";
-    const stamp=new Date(w.reset*1000).toLocaleString(uiLocale(),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    const stamp=uiStamp(w.reset);
     return `<section class="panel ai-offer" data-offer="${esc(w.name)}" data-reset="${w.reset}">
       <div class="panel-head"><h2>${I.spark}${tr("余りそうな枠で進める")}</h2></div>
       <b>${esc(w.name)} · ${tr("リセット時の残り予測")} ≈${esc(w.forecast.left)}%</b>

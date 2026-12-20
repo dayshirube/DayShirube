@@ -41,7 +41,7 @@ function allowanceOverview({compact=false, reserve=20, sort="reset", footer=""}=
   const recent = (rows || []).filter(x => now - x.at < 86400);
   const current = x => x.reset > now && x.at <= now && now - x.at <= 3600;
   if (!recent.length) return compact ? footer : "";
-  const stamp = ts => esc(new Date(ts * 1000).toLocaleString(uiLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+  const stamp = ts => esc(uiStamp(ts));
   const card = x => {
     const expired = x.reset && x.reset <= now;
     const period = allowancePeriod(x.period);
@@ -96,10 +96,8 @@ function allowanceOverview({compact=false, reserve=20, sort="reset", footer=""}=
     return `<section id="ai-allowances" class="panel ai-compare" style="--reserve:${reserve}%">
       <div class="ai-line"><h2>${I.clock}${tr("AIの残り枠")}</h2>
         <span class="ai-legend sub">${tr("縦線は温存ライン（残り{0}%）です",{0:reserve})}</span>
-        <div class="seg" role="group" aria-label="${tr("利用枠の並び順")}">
-          ${[["reset","更新が近い順","更新順"],["left","残りが少ない順","残量順"]].map(([key,label,short])=>
-            `<button type="button" data-ai-sort="${key}" aria-label="${esc(tr(label))}" aria-pressed="${sort===key}" class="${sort===key?"on":""}"><span>${tr(label)}</span><span>${tr(short)}</span></button>`).join("")}
-        </div></div>
+        ${segBar("data-ai-sort", [["reset","更新が近い順","更新順"],["left","残りが少ない順","残量順"]].map(([key,label,short]) =>
+          [key, `<span>${tr(label)}</span><span>${tr(short)}</span>`, `aria-label="${esc(tr(label))}"`]), sort, { label: tr("利用枠の並び順") })}</div>
       ${recent.map(card).join("")}
       <div class="ai-line ai-compare-footer">${footer}<a href="#/claude?tab=usage&amp;focus=trend">${tr("利用枠の消費推移")} →</a></div>
     </section>`;

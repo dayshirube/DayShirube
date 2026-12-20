@@ -1,7 +1,8 @@
 # 本体のコードの分け方
 
 > 対象: 本体 1.1.0 以降
-> 最終更新: 2026-12-20
+> 最終更新: 2026-12-21
+> 変更履歴: 2026-12-21 切り替えボタン（`segBar`）・閉じるボタン（`closeBtn`）・短い日時（`uiStamp`・`uiClock`）を共通部品にした
 > 変更履歴: 2026-12-20 読み込み中の表示（`loading.js`・`loading.css`）を追加
 > 変更履歴: 2026-12-20 開発版のアプリ（DayShirube Dev）の作り方を追加
 > 変更履歴: 2026-12-16 スマホ登録の試験で起動中のアプリとの競合を避ける手順を追加
@@ -28,6 +29,7 @@
 ## 結論
 
 - **画面は `app/js/` の機能ごとのファイル**、サーバーと CLI は `tools/`（`tasks.py` の中身は `tools/parts/` の機能ごとのファイル）。1つのファイルに機能を足し続けない。
+- 「12/21 09:05」のような短い日時は `app/js/core/i18n.js` の `uiStamp(秒か Date)`、時刻だけなら `uiClock()` を使います（PC・スマホ共通。表示言語に合わせる）。
 - 画面文言の翻訳は `app/js/core/i18n.js` の `tr()` と `app/js/locales/en.js` を使います。英語で数が1のときの言い方は、訳の表に `原文#one` のキーで足します（`tr()` が `count` が1のときに先に探す）。PC・スマホは `data/ui.yaml` の言語を共有します。初回案内は `tools/onboarding.py`、スマホの端末登録は `tools/remote.py` で言語を選びます。画面操作の状態は ID や属性で判定します。
 - 新しい機能は、①当てはまる `app/js/features/*.js` に足すか、②新しいファイルを作って `index.html` に1行足す。
 - 拡張に見せるものは `window.Bridge`（`app/js/core/extensions.js`）だけ。名前の一覧は `docs/extension-api.json` で、消すと `tests/test_extension_contract.py` が失敗する。ここを変えるときは拡張 API の版と CHANGELOG を見る。
@@ -42,7 +44,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 |---|---|---|
 | `js/human/` | `model.js`・`viewer.js` | 採寸値に合わせた人体モデルと WebGL 描画。ボディメイクの画面を開くと読み込む。素材は `app/assets/human/`、生成手順は `tools/human_assets.py` |
 | `js/core/` | `base.js` | データの読み込み（`D`）・ユーティリティ・データ整形（`TASKS` など）・状態（`state`） |
-| | `icons.js` `parts.js` | アイコンと、タスクカード・バッジ・お知らせの1行（`notice`）・確認番号（`pairCode`）などの部品 |
+| | `icons.js` `parts.js` | アイコンと、タスクカード・バッジ・お知らせの1行（`notice`）・確認番号（`pairCode`）などの部品。1つを選ぶ切り替えは `segBar(属性名, [[値, HTML, 追加の属性]], 今の値, { label, cls, cycle })`（描き直さずに選択だけ移すときは `segSelect()`）、閉じる（×）は `closeBtn(属性, { cls, escKey, submit })` を使い、手書きしない（読み上げ用の「選択中」が抜けるため）。パックでは `DSUI.seg` を使う |
 | | `actions.js` | API（`api()`）・ダイアログ（入力は `ask()`、はい／いいえは `askOk()`、自前のダイアログの下のボタン（キャンセル＋登録・保存など）は `askActions()`（`ask-actions.js`。スマホと共通）。ブラウザの `confirm()` は使わない）・状態の変更・データの差し替え（`apply()`） |
 | | `drawer.js` | 右の詳細パネル（タスク・人・資料） |
 | | `notify.js` | 予定の通知 |

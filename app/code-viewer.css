@@ -4,7 +4,7 @@
 .code-tools input[type="search"], .code-tools input[type="number"] { width: 190px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--surface-2); font: inherit; }
 .code-tools input.code-jump { width: 85px; }
 .code-tools .code-help { flex-basis: 100%; color: var(--ink-3); }
-.code-tools [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.code-tools .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .code-tools output { min-width: 50px; font-variant-numeric: tabular-nums; }
 .code-tools button { white-space: nowrap; }
 .code-reader { max-height: 68vh; overflow: auto; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--surface-2); font: calc(12.5px * var(--fs, 1))/1.65 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; tab-size: 4; }

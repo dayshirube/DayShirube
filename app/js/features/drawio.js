@@ -59,7 +59,7 @@ async function drawioEdit() {
   const slow = setTimeout(() => {
     if (ready) return;
     wait.innerHTML = `<span>${tr("draw.io のエディタを読み込めません。インターネットにつながっているか確かめてください。")}</span>
-      <button type="button" class="icon-btn" data-drawio-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>`;
+      ${closeBtn('data-drawio-close', { cls: "", escKey: true })}`;
   }, 20000);
   const save = async (xml, svgText = "") => {
     try {

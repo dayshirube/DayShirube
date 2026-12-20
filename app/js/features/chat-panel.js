@@ -133,7 +133,7 @@ function chatPanelSync() {
 const chpSid = () => (CH.cur && chatSess(CH.cur) ? CH.cur : "");
 function chpShell(kind, title, body, attrs = "") {
   return `<div class="mdoc chp-view" data-chp="${kind}" ${attrs}><div class="mdoc-bar"><strong class="mdoc-path chp-title">${esc(title)}</strong>
-    <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></div>${body}</div>`;
+    ${closeBtn('data-doc-close', { cls: "sm mdoc-close", escKey: true })}</div>${body}</div>`;
 }
 function chpShow(html, from) {
   DOCS.cur = null; DOCS.stack = [];

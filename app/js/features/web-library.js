@@ -89,7 +89,7 @@ function webLibHits(q) {
 function webLibWhen(s) {
   const d = new Date(s); if (isNaN(d)) return "";
   const today = new Date().toDateString() === d.toDateString();
-  return today ? d.toLocaleTimeString(uiLanguage, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(uiLanguage, { month: "short", day: "numeric" });
+  return today ? uiClock(d) : d.toLocaleDateString(uiLanguage, { month: "short", day: "numeric" });
 }
 function webLibRow(x, kind) {
   const sub = kind === "history" ? `${webLibHost(x.url)} · ${webLibWhen(x.at)}` : webLibHost(x.url);

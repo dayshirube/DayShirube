@@ -72,7 +72,7 @@ async function cpvEnhance(root = document, again = false) {
       continue;
     }
     wrap.dataset.cpvKey = key;
-    pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar"><span class="cpv-lang">${esc(kind)}</span><div class="seg cpv-seg"><button type="button" class="${tab === "preview" ? "on" : ""}" data-cpv-tab="preview">${tr("プレビュー")}</button><button type="button" class="${tab === "code" ? "on" : ""}" data-cpv-tab="code">${tr("コード")}</button></div><span class="memo-spacer"></span>${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-zoom title="${tr("図を拡大")}" aria-label="${tr("図を拡大")}">${I.expand}</button>` : ""}${lang === "map" ? `<button type="button" class="cpv-btn" data-cmap-big>${tr("大きく")}</button>` : ""}${copy}</div>
+    pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar"><span class="cpv-lang">${esc(kind)}</span>${segBar("data-cpv-tab", [["preview", tr("プレビュー")], ["code", tr("コード")]], tab, { label: tr("表示"), cls: "cpv-seg" })}<span class="memo-spacer"></span>${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-zoom title="${tr("図を拡大")}" aria-label="${tr("図を拡大")}">${I.expand}</button>` : ""}${lang === "map" ? `<button type="button" class="cpv-btn" data-cmap-big>${tr("大きく")}</button>` : ""}${copy}</div>
       <div class="cpv-view" ${tab === "code" ? "hidden" : ""}>${lang === "mermaid" ? `<div class="cpv-mm"><span class="sub">${tr("図を描いています…")}</span></div>` : cpvPreview(lang, src)}</div>`);
     pre.hidden = tab !== "code";
     if (lang === "map") { const box = wrap.querySelector(".cmap-box"); if (box) { if (live) box.innerHTML = `<span class="sub">${tr("返事が終わったら地図にします")}</span>`; else if (tab !== "code") cmapDraw(box); } }
@@ -127,7 +127,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-cpv-tab]");
   if (t) { const w = t.closest(".cpv"); const tab = t.dataset.cpvTab; CPV.tab.set(w.dataset.cpvKey, tab);
     w.querySelector(".cpv-view").hidden = tab === "code"; w.querySelector("pre").hidden = tab !== "code";
-    w.querySelectorAll("[data-cpv-tab]").forEach((b) => b.classList.toggle("on", b === t));
+    segSelect(w, "data-cpv-tab", tab);
     w.querySelectorAll(".cpv-bar [data-cpv-for]").forEach((b) => { b.hidden = b.dataset.cpvFor !== tab; });
     const box = tab === "preview" && w.querySelector(".cmap-box"); if (box && !w.closest(".chat-msg.live")) { if (box.cmap) box.cmap.invalidateSize(); else cmapDraw(box); }
     return; }

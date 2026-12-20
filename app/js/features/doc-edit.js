@@ -25,7 +25,7 @@ async function docEditStart() {
   const main = drawer.querySelector(".mdoc-main"); if (!main) return;
   try { await loadToastUi(); } catch (e) { toast(tr("エディタを読めませんでした: {error}", { error: e.message }), "err"); return; }
   drawer.querySelector(".mdoc")?.classList.add("editing");
-  main.innerHTML = `<div class="doc-ed-bar"><div class="seg" role="group" aria-label="${tr("表示")}">${[["wysiwyg", tr("書く"), tr("見たままで書く（見出し・表・太字がその場で見える）")], ["markdown", "Markdown", tr("Markdown の記号で書く（右にできあがり）。書式を崩したくない資料はこちらが安全")]].map(([k, v, t]) => `<button class="${DOCED.mode === k ? "on" : ""}" data-docedit-mode="${k}" title="${t}">${v}</button>`).join("")}</div>
+  main.innerHTML = `<div class="doc-ed-bar">${segBar("data-docedit-mode", [["wysiwyg", tr("書く"), `title="${tr("見たままで書く（見出し・表・太字がその場で見える）")}"`], ["markdown", "Markdown", `title="${tr("Markdown の記号で書く（右にできあがり）。書式を崩したくない資料はこちらが安全")}"`]], DOCED.mode, { label: tr("表示") })}
       <span class="sub doc-ed-note">${tr("保存は Markdown のまま（Ctrl+S）。図（Mermaid）はコードのまま直せます")}</span><span class="memo-spacer"></span>
       <button class="btn sm" data-docedit-cancel>${tr("{0}やめる", { 0: I.x })}</button><button class="btn sm primary" data-docedit-save>${tr("{0}保存", { 0: I.check })}</button></div>
     <div class="memo-ed doc-ed"></div>`;
@@ -55,7 +55,7 @@ document.addEventListener("click", (e) => {
   if (el.closest("[data-docedit-save]")) { e.preventDefault(); docEditSave(); return; }
   if (el.closest("[data-docedit-cancel]")) { e.preventDefault(); const p = DOCED.path; docEditLeaveOk().then((ok) => ok && openDoc(p, { push: false })); return; }
   const m = el.closest("[data-docedit-mode]");
-  if (m && DOCED.ed) { DOCED.mode = m.dataset.doceditMode; try { localStorage.setItem("focus-docedit-mode", DOCED.mode); } catch {} DOCED.ed.changeMode(DOCED.mode); m.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === m)); }
+  if (m && DOCED.ed) { DOCED.mode = m.dataset.doceditMode; try { localStorage.setItem("focus-docedit-mode", DOCED.mode); } catch {} DOCED.ed.changeMode(DOCED.mode); segSelect(m.parentElement, "data-docedit-mode", DOCED.mode); }
 }, true);
 document.addEventListener("keydown", (e) => { if (docEditing() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); docEditSave(); } }, true);
 window.addEventListener("beforeunload", (e) => { if (docEditing() && DOCED.dirty) { e.preventDefault(); e.returnValue = ""; } });

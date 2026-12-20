@@ -78,12 +78,12 @@ function codeOpen(path, j, shell, cd) {
   const n = j.text.replace(/\n$/, "").split("\n").length;
   const gitSt = cd?.git ? `<span class="git-st st-${cd.git === "?" ? "U" : cd.git}">${cd.git === "?" ? tr("Git 未登録") : tr("最後のコミットから変更あり")}</span>` : "";
   openDrawer(shell(`<div class="mdoc-meta sub code-meta">${tr("更新 {0}・{1}行・{2}{3}", { 0: esc(j.mtime), 1: n, 2: esc(codeLang(path)), 3: gitSt })}</div>
-    <div class="code-tabs"><div class="seg" role="tablist">
-      <button class="on" data-code-tab="code">${tr("{0}コード", { 0: I.file })}</button>
-      <button data-code-tab="changes" title="${tr("最後のコミットから何が変わったか（AI や自分が直したところ）")}">${tr("{0}変更", { 0: I.edit })}</button>
-      <button data-code-tab="log" title="${tr("コミットごとの変化")}">${tr("{0}履歴", { 0: I.log })}</button>
-      <button data-code-tab="notes" title="${tr("中のクラス・関数の一覧と、AI の説明（このファイルの役割・フォルダの責務）")}">${tr("{0}構造", { 0: I.list || I.folder })}</button>
-      <button data-code-tab="ai" title="${tr("このファイルを直した AI（Claude Code）の会話と、会話での変化")}">${tr("{0}AI の編集", { 0: I.chat })}</button></div>
+    <div class="code-tabs">${segBar("data-code-tab", [
+      ["code", tr("{0}コード", { 0: I.file })],
+      ["changes", tr("{0}変更", { 0: I.edit }), `title="${tr("最後のコミットから何が変わったか（AI や自分が直したところ）")}"`],
+      ["log", tr("{0}履歴", { 0: I.log }), `title="${tr("コミットごとの変化")}"`],
+      ["notes", tr("{0}構造", { 0: I.list || I.folder }), `title="${tr("中のクラス・関数の一覧と、AI の説明（このファイルの役割・フォルダの責務）")}"`],
+      ["ai", tr("{0}AI の編集", { 0: I.chat }), `title="${tr("このファイルを直した AI（Claude Code）の会話と、会話での変化")}"`]], "code", { label: tr("表示") })}
       <span class="memo-spacer"></span><span class="code-tools"></span></div>
     <div class="code-body"><div class="code-host"><div class="sub" style="padding:18px">${tr("エディタを読み込み中…")}</div></div></div>`), true);
   codeTools();
@@ -100,7 +100,7 @@ function codeTools() {
   const read = `<button type="button" class="icon-btn sm" data-code-read="find" aria-label="${tr("検索")}" title="${tr("検索")}">${I.search}</button>
     <form data-code-jump><input class="ds-input sm" type="number" inputmode="numeric" min="1" step="1" required aria-label="${tr("行番号")}" placeholder="${tr("行番号")}" style="width:6em"><button class="btn sm">${tr("移動")}</button></form>
     <button class="btn sm" data-code-read="copy" title="${tr("選択範囲がかかる行を丸ごとコピー。未選択なら現在の行")}">${tr("{0}選択行をコピー", { 0: I.copy })}</button>`;
-  box.innerHTML = t === "notes" ? "" : t === "code" ? read + wrap + edit : t === "log" ? `<div class="seg"><button class="${CODEV.scope === "file" ? "on" : ""}" data-code-scope="file">${tr("このファイル")}</button><button class="${CODEV.scope === "dir" ? "on" : ""}" data-code-scope="dir" title="${tr("同じフォルダの中のファイル全部")}">${tr("このフォルダ")}</button></div>` + side : side;
+  box.innerHTML = t === "notes" ? "" : t === "code" ? read + wrap + edit : t === "log" ? segBar("data-code-scope", [["file", tr("このファイル")], ["dir", tr("このフォルダ"), `title="${tr("同じフォルダの中のファイル全部")}"`]], CODEV.scope) + side : side;
   codeDirtyMark();
 }
 function codeDirtyMark() { const m = drawer.querySelector(".code-dirty"); if (m) m.hidden = !codeDirty(); }
@@ -189,7 +189,7 @@ async function codeTab(t) {
   try { CODEV.ed?.dispose(); } catch {} try { CODEV.diff?.dispose(); } catch {}
   CODEV.models.forEach((m) => { try { m.dispose(); } catch {} });
   Object.assign(CODEV, { ed: null, diff: null, models: [], editing: false, tab: t });
-  drawer.querySelectorAll("[data-code-tab]").forEach((b) => b.classList.toggle("on", b.dataset.codeTab === t));
+  segSelect(drawer, "data-code-tab", t);
   drawer.querySelector(".mdoc")?.classList.toggle("code-wide", t !== "code");   // 変更・履歴は横幅がほしいので、左の資料のツリーを畳む
   drawer.querySelector(".mdoc")?.classList.remove("editing");
   codeTools();

@@ -38,6 +38,18 @@ const linkChip = (l) => {
 const projTag = (p) => `<span class="proj" style="--pc:${p.color}"><span class="dot"></span>${esc(p.name)}</span>`;
 const statusBadge = (t) => t.status && t.status !== "todo" ? `<span class="badge st-${t.status}">${t.status === "doing" ? I.play : t.status === "waiting" ? I.pause : t.status === "done" ? I.check : ""}${tr(STATUS[t.status] || t.status)}</span>` : `<span class="badge">${tr("未着手")}</span>`;
 const copyBtn = (text, msg, label = "") => `<button class="copy ${label ? "copy-lbl" : ""}" data-copy="${esc(text)}" data-copy-msg="${esc(msg)}" title="${esc(msg.replace(/しました$/, "する"))}">${I.copy}${label ? `<span>${esc(label)}</span>` : ""}</button>`;
+// Segmented control (pick one of a few). items: [value, label HTML, extra attributes?]. The click handler reads `attr`.
+// `cycle` lets the x key step through it (seg-keys.js). When the screen is not redrawn, move the selection with segSelect().
+const segBar = (attr, items, cur, { label = "", cls = "", attrs = "", cycle = false } = {}) =>
+  `<div class="seg${cls && ` ${cls}`}" role="group"${label && ` aria-label="${esc(label)}"`}${cycle ? ` data-seg-keys="cycle" title="${esc(tr("x キーで切り替え"))}"` : ""}${attrs && ` ${attrs}`}>${items.map(([value, html, extra = ""]) =>
+    `<button type="button" class="${value === cur ? "on" : ""}" aria-pressed="${value === cur}" ${attr}="${esc(value)}"${extra && ` ${extra}`}>${html}</button>`).join("")}</div>`;
+const segSelect = (root, attr, cur) => root.querySelectorAll(`[${attr}]`).forEach((button) => {
+  const on = button.getAttribute(attr) === String(cur);
+  button.classList.toggle("on", on); button.setAttribute("aria-pressed", String(on));
+});
+// Close (x) button. `escKey` adds the Esc hint; `submit` closes the surrounding <form method="dialog">.
+const closeBtn = (attrs = "", { cls = "sm", escKey = false, submit = false } = {}) =>
+  `<button type="${submit ? "submit" : "button"}" class="icon-btn${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(tr("閉じる"))}" title="${esc(tr(escKey ? "閉じる（Esc）" : "閉じる"))}">${I.x}</button>`;
 // お知らせの1行（kind: info・warn・ok）。action は右端に置くボタンなどの HTML
 const notice = (kind, body, action = "") => `<div class="notice ${kind}" role="status">${{ ok: I.check, info: I.clock }[kind] || I.alert}<span>${body}</span>${action}</div>`;
 // 確認番号（スマホの登録・PC をアカウントにつなぐ）。4桁ずつ区切って大きく出し、横のボタンで番号だけ（区切りなし）をコピーする

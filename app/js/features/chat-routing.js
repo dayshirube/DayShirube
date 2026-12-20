@@ -133,7 +133,7 @@ const chatRouting = (() => {
       else {
         const reason = item.savings ? tr("同等評価で短縮時間を優先") : item.proven ? tr("14日間の採用率と品質評価を反映") : item.id === config[item.kind] ? tr("第一候補") : tr("代替候補");
         result.innerHTML = `<b>${esc(item.name)} · ${tr(work[item.kind][0])}</b> · ${reason}
-          <div>${item.windows.map(w => esc(allowancePeriod(w.period)) + " " + esc(tr("残り {0}%", {0:w.left})) + " · " + tr("最終確認") + " " + esc(new Date(w.at * 1000).toLocaleTimeString(uiLocale(), {hour:"2-digit",minute:"2-digit"}))).join("<br>")}</div>
+          <div>${item.windows.map(w => esc(allowancePeriod(w.period)) + " " + esc(tr("残り {0}%", {0:w.left})) + " · " + tr("最終確認") + " " + esc(uiClock(w.at))).join("<br>")}</div>
           ${item.spare ? tr("リセット時の残り予測") + " ≈" + esc(item.spare.forecast.left) + "%" : ""}
           <div class="sub">${esc(tr(supported[1]))} · ${tr("モデル: 既定")}</div>`;
       }
