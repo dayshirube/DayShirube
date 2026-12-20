@@ -221,7 +221,8 @@ def summary(day: dt.date) -> str:
 
     out += capacity_text(day, now=day == dt.date.today())
 
-    rt = retro(dt.date.today(), now=True)
+    # The all-time estimate factor needs daily blocks only. Weekly reports scan AI history.
+    rt = retro(dt.date.today(), now=True, weeks_back=0)
     out.append(f"- 見積の精度: {factor_text(rt['factor'], rt['factor_n'])}（見積や時間割を組むときの係数に使う。詳しくは `tasks.py retro`）")
 
     inbox = [(p, t) for p, t in iter_tasks(projects) if t.get("inbox")]
