@@ -33,7 +33,7 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
   const W = WEBS.get(wid) || { hist: [], i: -1 };
   WEBS.set(wid, W);
   if (push) { W.hist = W.hist.slice(0, W.i + 1); W.hist.push(url.href); W.i = W.hist.length - 1; }
-  Object.assign(W, { url: url.href, label: label || W.label || "", mode, info: null, title: "", seq: (W.seq || 0) + 1 });
+  Object.assign(W, { url: url.href, label: label || W.label || "", mode, info: null, title: "", creation: null, seq: (W.seq || 0) + 1 });
   const seq = W.seq;
   if (typeof webNativeOk === "function" && webNativeOk(url)) {   // Mac アプリ: 実物のページを、アプリが右パネルに重ねて出す（chat-web-native.js）
     W.info = { native: true }; W.read = null; W.mode = "native";
@@ -122,7 +122,7 @@ function webRender(wid, state, from) {
       ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-clip aria-label="${tr("メモに切り抜く")}" title="${tr("メモに切り抜く（選択中ならその部分）")}">${I.note}</button>` : ""}
       ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-ai aria-label="${tr("このページを AI に渡す")}" title="${tr("このページを AI に渡す（選択中ならその部分）")}">${I.spark}</button>` : ""}
       ${state === "separate" || typeof webLibStarBtn !== "function" ? "" : webLibStarBtn(url.href)}
-      ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-pw aria-label="${tr("パスワードを入力")}" title="${tr("保存したパスワードを入力")}">${I.key}</button>` : ""}
+      ${state === "native" ? webPasswordButton(W.creation) : ""}
       <a class="icon-btn sm" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${tr("別タブで開く")}" title="${tr("ブラウザの別タブで開く")}">${I.link}</a>
       ${chatDockBtn()}
       <button type="button" class="icon-btn sm mdoc-close" data-doc-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button>

@@ -216,14 +216,19 @@ def macho_files(root: Path) -> list[Path]:
     return out
 
 
-def build_executable(exe: Path, archs) -> None:
+def build_executable(exe: Path, archs, *, chrome_dev=False) -> None:
     """アプリの本体（Swift）を、使う Mac の種類ごとに組み立てて、1つの実行ファイルにまとめる。"""
     with tempfile.TemporaryDirectory() as tmp:
+        sources = [str(SWIFT_MAIN)]
+        if chrome_dev:
+            entry = Path(tmp) / "main.swift"
+            shutil.copyfile(SWIFT_MAIN, entry)
+            sources = ["-D", "CHROME_DEV", str(entry), str(SWIFT_MAIN.with_name("ChromeBridge.swift"))]
         parts = []
         for arch in archs:
             out = Path(tmp) / f"{NAME}-{arch}"
             run(["swiftc", "-O", "-swift-version", "5", "-target", f"{arch}-apple-macos{MIN_MACOS}",
-                 "-module-cache-path", str(Path(tmp) / "modules"), "-o", str(out), str(SWIFT_MAIN)])
+                 "-module-cache-path", str(Path(tmp) / "modules"), "-o", str(out), *sources])
             parts.append(out)
         if len(parts) == 1:
             shutil.copyfile(parts[0], exe)

@@ -15,6 +15,8 @@ const CAPTURE = script('PW_CAPTURE_JS'), FILL = script('PW_FILL_JS');
     const page = await browser.newPage();
     const fill = (u, p) => page.evaluate(([body, u, p]) => new Function('u', 'p', body)(u, p), [FILL, u, p]);
 
+    await page.evaluate(() => { window.webkit = { messageHandlers: { dsPw: { postMessage: () => {} } } }; });
+    await page.addScriptTag({ content: CAPTURE });
     // Fill: the user name field just before the password field, with input events (for pages built with React etc.)
     await page.setContent(`<input name="q" type="search"><form><input id="nl" type="email" placeholder="newsletter"></form>
       <form id="login"><input id="u" type="text" autocomplete="username"><input id="p" type="password"><button>Sign in</button></form>`);
@@ -55,6 +57,63 @@ const CAPTURE = script('PW_CAPTURE_JS'), FILL = script('PW_FILL_JS');
     await page.addScriptTag({ content: CAPTURE });
     await page.fill('#t', 'weather'); await page.click('#s');
     assert.deepEqual(await page.evaluate(() => window.sent), []);
+    // Isolated page script: no login credential is filled into a new-password form.
+    const form = async html => {
+      await page.goto('about:blank');
+      await page.setContent(html);
+      await page.evaluate(() => { window.sent = []; window.webkit = {messageHandlers: {dsPw: {postMessage: m => window.sent.push(m)}}}; });
+      await page.addScriptTag({content: CAPTURE});
+      return page.evaluate(() => window.sent.find(m => m.step === 'create'));
+    };
+    const make = token => page.evaluate(t => window.dsFillNew(t, 'Test-Value.12345', 'example-id'), token);
+    const pair = '<input type="password" aria-label="パスワードの作成" maxlength="16"><input type="password" aria-label="確認">';
+    const change = await form('<form onsubmit="return false">' + pair + '<button>Next</button></form>');
+    assert.equal(change.count, 2);
+    assert.equal(change.length, 16);
+    assert.equal(await fill('id', 'old'), 0);
+    assert.equal(await make('stale'), false);
+    await page.evaluate(() => {
+      window.changed = 0;
+      document.addEventListener('input', () => window.changed++);
+    });
+    assert.equal(await make(change.token), true);
+    assert.equal(await make(change.token), false);
+    assert.equal(await page.evaluate(() => window.changed), 2);
+    assert.deepEqual(await page.locator('input').evaluateAll(xs => xs.map(x => x.value)), ['Test-Value.12345', 'Test-Value.12345']);
+    assert.equal(await page.evaluate(() => window.sent.some(m => m.p)), false);
+    await page.click('button');
+    assert.deepEqual(await page.evaluate(() => window.sent.filter(m => m.p)), [{u:'example-id', p:'Test-Value.12345'}]);
+
+    const triple = await form('<form onsubmit="return false"><input autocomplete="current-password" type="password" value="old">' + pair + '<button>Change</button></form>');
+    assert.equal(await make(change.token), false);
+    assert.equal(await make(triple.token), true);
+    assert.equal(await page.locator('input').first().inputValue(), 'old');
+    await page.locator('input').last().fill('mismatch');
+    await page.click('button');
+    assert.equal(await page.evaluate(() => window.sent.some(m => m.p)), false);
+    await page.locator('input').last().fill('Test-Value.12345');
+    await page.evaluate(() => [...document.querySelectorAll('input')].slice(1).forEach(e => e.type = 'text'));
+    await page.click('button');
+    assert.equal(await page.evaluate(() => window.sent.find(m => m.p).p), 'Test-Value.12345');
+    const once = await form('<input type="password" autocomplete="new-password" minlength="24">');
+    assert.equal(once.length, 24);
+    assert.equal(once.count, 1);
+    const swapped = await form(pair);
+    await page.evaluate(() => { document.body.innerHTML = document.body.innerHTML; });
+    assert.equal(await make(swapped.token), false);
+    const typed = await form(pair);
+    await page.locator('input').first().fill('already typed');
+    assert.equal(await make(typed.token), false);
+    assert.equal(await page.locator('input').first().inputValue(), 'already typed');
+    for (const html of [
+      '<input type="password">',
+      '<input type="password" autocomplete="current-password"><input type="password">',
+      '<form><input type="password"></form><form><input type="password" name="confirm"></form>',
+      '<input type="password" autocomplete="new-password" maxlength="8">',
+      '<input type="password" autocomplete="new-password" disabled>',
+      '<input type="password" autocomplete="new-password" hidden>',
+      '<input type="password" autocomplete="new-password" readonly>',
+    ]) assert.equal(await form(html), undefined, html);
     console.log('web-passwords ok');
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

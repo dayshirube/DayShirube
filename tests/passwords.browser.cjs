@@ -66,6 +66,11 @@ async function availablePort() {
     // First run: weak or mismatched passphrases are refused
     await page.goto(origin + "/#/passwords");
     await root.locator("[data-pw-setup]").click();
+    const marks = () => modal.locator(".pw-rules li").evaluateAll((els) => els.map((e) => e.className || "-").join(" "));   // length, mixed, kinds, same
+    for (const [pass, again, want] of [["", "", "- - - -"], ["short", "", "ng ok ng -"], ["123456789012", "1", "ok ng ok ng"], ["aaaaaaaaaaaa", "aaaaaaaaaaaa", "ok ok ng ok"], [PASS, PASS, "ok ok ok ok"]]) {
+      await fillIn({pass, again}); assert.equal(await marks(), want);
+      if (shots && want.startsWith("ok ng")) await page.screenshot({path: path.join(shots, "rules.png")});
+    }
     for (const [pass, again] of [["short", "short"], ["123456789012", "123456789012"], [PASS, "different"]]) { await fillIn({pass, again}); await save(); await refused(); }
     if (shots) await page.screenshot({path: path.join(shots, "setup.png")});
     await fillIn({pass: PASS, again: PASS}); await save(); await closed();
@@ -185,14 +190,16 @@ async function availablePort() {
 
     // In the Mac app (stand-in for tools/mac_desktop): Touch ID, clipboard, filling and saving logins in the right-panel Web
     await page.addInitScript(() => {
-      const app = window.fakeApp = {sent: [], key: null, finger: true, page: {host: "www.new.example.com", user: ""}, keychain: [{host: "old.example.com", user: "taro", pw: "old-pass"}]};
+      const app = window.fakeApp = {sent: [], key: null, finger: true, quick: true, taken: false, page: {host: "www.new.example.com", user: ""}, keychain: [{host: "old.example.com", user: "taro", pw: "old-pass"}]};
       const answer = (name, v) => setTimeout(() => window.DayShirubeHost[name]?.(v), 5);
       window.webkit = {messageHandlers: {dsWeb: {postMessage: (m) => {
         app.sent.push(m);
-        if (m.op === "vaultState") answer("vaultState", {touch: true, enrolled: !!app.key});
+        if (m.op === "vaultState") answer("vaultState", {touch: true, enrolled: !!app.key, quickKey: "⇧⌘Space", quickOn: app.quick});
+        if (m.op === "vaultQuick") { app.quick = m.on && !app.taken; answer("vaultQuick", {on: app.quick}); }
         if (m.op === "vaultEnroll") { app.key = m.key; answer("vaultEnrolled", {ok: true}); }
         if (m.op === "vaultForget") app.key = null;
         if (m.op === "vaultOpen") answer("vaultKey", {key: app.finger ? app.key : "", gone: false});
+        if (m.op === "fillNewPassword") answer("webPwCreated", {ok:true});
         if (m.op === "pageHost") answer("webPwHost", app.page);
         if (m.op === "takePasswords") answer("webPwTake", {items: app.keychain});
       }}}};
@@ -233,12 +240,144 @@ async function availablePort() {
     await fillIn({pass: NEXT}); await save(); await closed();
     assert.equal(await rows.count(), 8);
 
+    // The quick window of the Mac app: names for the list, one value at a time, nothing while closed
+    const quick = (pass = null) => page.evaluate((p) => DayShirubeHost.quickOpen(p), pass), get = (id, field) => page.evaluate(([i, f]) => DayShirubeHost.quickGet(i, f), [id, field]);
+    const names = await quick();
+    assert.equal(names.state, "open"); assert.equal(names.items.length, 8);
+    for (const secret of ["bank-pass-2", "hub-pass-1", "shop-pass", "家族用", "2段階認証"]) assert.equal(JSON.stringify(names).includes(secret), false, "the list has no secrets");
+    const bankItem = names.items.find((x) => x.title === "さくら銀行");
+    assert.deepEqual([bankItem.user, bankItem.host, await get(bankItem.id, "value"), await get(bankItem.id, "user")], ["taro-tanaka", "new.example.com", "bank-pass-2", "taro-tanaka"]);
+    assert.equal(await get("nothing", "value"), null);
+    await page.evaluate(() => PasswordVault.lock());
+    assert.equal(await get(bankItem.id, "value"), null, "nothing while closed");
+    const shut = await quick();   // the finger is refused: ask for the passphrase
+    assert.equal(shut.state, "pass"); assert.equal(shut.items, undefined);
+    const bad = await quick("wrong horse battery");
+    assert.equal(bad.state, "pass"); assert.ok(bad.error);
+    assert.equal((await quick(NEXT)).state, "open");
+    await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 6 * 60000; });   // the timer of a hidden window is late
+    assert.equal(await get(bankItem.id, "value"), null, "closed by the clock, not only by the timer");
+    await page.evaluate(() => { window.fakeApp.finger = true; });
+    assert.equal((await quick()).state, "open", "Touch ID");
+    await menu("quick"); await page.waitForFunction(() => !PasswordVault.state.quickOn);
+    await page.evaluate(() => { window.fakeApp.taken = true; });
+    await menu("quick"); await page.locator(".toast", {hasText: "同じキー"}).first().waitFor();
+    assert.equal(await page.evaluate(() => PasswordVault.state.quickOn), false);
+
     // Narrow and dark
     await page.emulateMedia({colorScheme: "dark", reducedMotion: "reduce"});
     if (shots) { await delay(800); await page.screenshot({path: path.join(temp, "dark.png")}); }
     await page.setViewportSize({width: 390, height: 800});
     assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "no sideways overflow");
     if (shots) { await page.screenshot({path: path.join(temp, "narrow.png")}); for (const f of ["dark.png", "narrow.png"]) fs.copyFileSync(path.join(temp, f), path.join(shots, f)); }
+    // Chrome always requires a decision, even for a single matching account.
+    const chromeLogin = (origin, mode = "login") => page.evaluate(([origin, mode]) => {
+      window.chromeResult = null;
+      DayShirubeHost.chromePassword({origin, mode, count: mode === "login" ? 1 : 2, length: mode === "login" ? 0 : 18})
+        .then(result => { window.chromeResult = result; });
+    }, [origin, mode]);
+    const result = async () => {
+      await page.waitForFunction(() => window.chromeResult);
+      return page.evaluate(() => window.chromeResult);
+    };
+    const site = "https://new.example.com";
+    for (const other of ["https://www.new.example.com", site + ":8443", "https://new.example.com.other.test"]) {
+      await chromeLogin(other);
+      assert.deepEqual(await result(), {status:"missing"});
+    }
+    await chromeLogin(site);
+    await modal.locator('[name="id"]').waitFor({state:"attached"});
+    assert.ok((await modal.textContent()).includes(site));
+    assert.equal(await page.evaluate(() => window.chromeResult), null);
+    if (shots) await modal.locator('[role="dialog"]').screenshot({path: path.join(shots, "chrome-confirm.png")});
+    await modal.locator('[data-r="0"]').click(); await closed();
+    assert.deepEqual(await result(), {status:"cancel"});
+    await chromeLogin(site);
+    await save(); await closed();
+    assert.deepEqual(await result(), {status:"fill", user:"taro-tanaka", pw:"bank-pass-2"});
+    await chromeLogin(site, "create");
+    await modal.locator('[name="value"]').waitFor();
+    await fillIn({user:"taro-tanaka"});
+    await save(); await closed();
+    const created = await result();
+    assert.ok(created.status === "fill" && created.pw.length === 18 && !created.user);
+    assert.equal(await known({host:"new.example.com",user:"taro-tanaka",pw:"bank-pass-2"}), "same");
+    assert.equal(await page.evaluate(() => PasswordVault.generatedHost), "new.example.com");
+    await chromeLogin(site);
+    await modal.locator('[name="id"]').waitFor({state:"attached"});
+    await page.evaluate(() => PasswordVault.lock());
+    await closed();
+    assert.deepEqual(await result(), {status:"cancel"});
+    assert.equal(await page.evaluate(() => PasswordVault.generatedHost), "");
+    await page.evaluate(() => PasswordVault.open());
+
+    // The key changes only for the tab with the empty new-password form.
+    await page.setViewportSize({width: 1400, height: 900});
+    await page.emulateMedia({colorScheme: "light"});
+    await page.goto(origin + "/#/chat");
+    await page.waitForFunction(() => PasswordVault.state.app);
+    await page.evaluate(() => chatOpenWeb(new URL("https://shop.example.com/change"), "Shop"));
+    const web = page.locator('#drawer .chp-view[data-chp="web"]');
+    const id = await web.getAttribute("data-wid");
+    const offer = {token: "sample", host: "shop.example.com", length: 20, count: 2};
+    await page.evaluate(([id, creation]) => {
+      window.fakeApp.page = {host: creation.host, user: "", token: creation.token};
+      DayShirubeHost.webEvent({id, url: "https://shop.example.com/change", creation});
+    }, [id, offer]);
+    const button = web.getByRole("button", {name: "パスワードを作成"});
+    await button.waitFor();
+    if (shots) await web.locator(".chp-webbar").screenshot({path: path.join(shots, "generator-bar.png")});
+    await button.click();
+    const generated = modal.locator('[name="value"]');
+    await generated.waitFor();
+    assert.equal(await generated.getAttribute("type"), "password");
+    const first = await generated.inputValue();
+    assert.equal(first.length, 20);
+    if (shots) await modal.locator('[role="dialog"]').screenshot({path: path.join(shots, "generator.png")});
+    await modal.locator('[data-k="make"]').click();
+    assert.ok(first !== await generated.inputValue());
+    await modal.locator('[data-r="0"]').click(); await closed();
+    assert.equal((await sent("fillNewPassword")).length, 0);
+    await page.evaluate(() => { window.fakeApp.page.token = "replaced"; });
+    await button.click();
+    await page.locator(".toast", {hasText: "入力欄が変わった"}).first().waitFor();
+    assert.equal(await modal.count(), 0);
+    assert.equal((await sent("fillNewPassword")).length, 0);
+    await page.evaluate(t => { window.fakeApp.page.token = t; }, offer.token);
+    await button.click();
+    await fillIn({user: "taro"});
+    const value = await generated.inputValue();
+    await save(); await closed();
+    await page.waitForFunction(() => window.fakeApp.sent.some(m => m.op === "fillNewPassword"));
+    const message = (await sent("fillNewPassword"))[0];
+    assert.ok(message.pw === value && message.id === id && message.host === offer.host && message.user === "taro" && message.token === offer.token);
+    assert.equal(await known({host: offer.host, user: "taro", pw: "shop-pass"}), "same");
+    await page.waitForFunction(host => PasswordVault.generatedHost === host, offer.host);
+    await page.evaluate(m => DayShirubeHost.webPwSave(m), message);
+    assert.equal(await page.evaluate(() => PasswordVault.generatedHost), "");
+    assert.equal(await known(message), "same");
+    assert.ok(!fs.readFileSync(boxFile, "utf8").includes(value));
+    await page.evaluate(id => DayShirubeHost.webEvent({id, url: "https://shop.example.com/"}), id);
+    assert.equal(await button.count(), 0);
+    const again = async () => {
+      await page.evaluate(offer => PasswordVault.fill("t1", offer), offer);
+      await generated.waitFor();
+      const pw = await generated.inputValue();
+      await save(); await closed();
+      await page.waitForFunction(() => !!PasswordVault.generatedHost);
+      return pw;
+    };
+    const pending = await again();
+    await page.goto(origin + "/#/passwords");
+    await root.locator("[data-pw-generated]").click();
+    await fillIn({user: "second"});
+    await save(); await closed();
+    await page.waitForFunction(() => !PasswordVault.generatedHost);
+    assert.equal(await known({host: offer.host, user: "second", pw: pending}), "same");
+    assert.equal(await known(message), "same");
+    await again();
+    await page.evaluate(() => PasswordVault.lock());
+    assert.equal(await page.evaluate(() => PasswordVault.generatedHost), "");
     assert.equal(errors.join("\n"), "");
     console.log("ok passwords");
   } catch (e) {

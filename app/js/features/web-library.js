@@ -153,6 +153,14 @@ function webLibRefresh() {
   const home = drawer.querySelector('.chp-view[data-chp="home"] .wl-home'); if (home) home.outerHTML = webLibHomeHtml();
 }
 
+function webPasswordButton(creation) {
+  if (creation?.token && typeof PasswordVault !== "undefined" && PasswordVault.state.exists) {
+    const label = esc(tr("パスワードを作成"));
+    return `<button type="button" class="btn sm pw-create" data-web-pw="${esc(creation.token)}" aria-label="${label}" title="${label}">${I.key}<span>${esc(tr("生成"))}</span></button>`;
+  }
+  return `<button type="button" class="icon-btn sm" data-web-pw aria-label="${tr("パスワードを入力")}" title="${tr("保存したパスワードを入力")}">${I.key}</button>`;
+}
+
 if (webLibNative() && window.DayShirubeHost) {
   DayShirubeHost.webSites = (list) => { WEBLIB.sites = Array.isArray(list) ? list : []; webLibRefresh(); };
   DayShirubeHost.webSitesGone = (n) => { toast(tr("{0} 件のサイトのデータを削除しました", { 0: n })); webLibAskSites(); };
@@ -163,7 +171,11 @@ if (webLibNative() && window.DayShirubeHost) {
   // The key button in the Web bar
   document.addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("[data-web-pw]"); const v = b && b.closest('.chp-view[data-chp="web"]');
-    if (v) { e.preventDefault(); if (typeof PasswordVault === "undefined" || !PasswordVault.fill(v.dataset.wid)) webLibPost2({ op: "fillPassword", id: v.dataset.wid }); }   // the password pack fills from its own vault
+    if (!v) return;
+    e.preventDefault();
+    const id = v.dataset.wid, offer = WEBS.get(id)?.creation;
+    if (b.dataset.webPw && b.dataset.webPw !== offer?.token) return;
+    if (typeof PasswordVault === "undefined" || !PasswordVault.fill(id, b.dataset.webPw ? offer : null)) webLibPost2({ op: "fillPassword", id });
   });
 }
 

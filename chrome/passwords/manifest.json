@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "DayShirube Dev · Passwords",
+  "version": "0.1.0",
+  "minimum_chrome_version": "106",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArDhuwTBkp8GAj2SfbAGU1QCtDzERPrO6zr8poUQTNbk1HzxW3nLSn4XjJxWTmdYKjKN8ZeBgrdslPENyx4SLlux8Egi2xlkL8zpkh1CGkxaxzZVew3GETwO3IpfTs1W8aFfNwtxFfc1CsgsQyvubqKp3YUpCFNyOsZHtuw9HpcqSCSrAh2+WH53cI58Dh0yDheG3weubNR5gphCer4RaxtgEoue5okeo4WNw7DriZNvM+zYWsqrk0GGHBg24yYKAAD8QlgzOZx1DgvClFkoKhpPsWGv1qbWWqncGt76ddI+xl2w4Xx+hKDZPCXZnbSwabLMNotrh7FCDD0wlAgiEfQIDAQAB",
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+  "action": {"default_title": "DayShirube Dev", "default_popup": "popup.html"},
+  "background": {"service_worker": "worker.js"}
+}

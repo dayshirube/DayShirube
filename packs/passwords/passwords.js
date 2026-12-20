@@ -41,7 +41,8 @@
       { h: tr("控え"), items: [item("export", "控えを書き出す", "故障や買い替えに備えるファイル"), item("import", "控えを読み込む")] },
       { h: tr("取り込む"), items: [...(s.app ? [item("keychain", "右パネルで保存したログインを移す")] : []), item("memo", "メモ帳の「🔒 秘密」から移す")] },
       { h: tr("開き方"), items: [item("pass", "合言葉を変える"), ...(s.touch ? [item("touch", s.enrolled ? "Touch ID で開くのをやめる" : "Touch ID で開けるようにする")] : []),
-        { ...item("minutes", "自動で閉じるまでの時間"), note: tr("{0}分", { 0: PV.minutes() }) }] },
+        { ...item("minutes", "自動で閉じるまでの時間"), note: tr("{0}分", { 0: PV.minutes() }) },
+        ...(s.quickKey ? [{ ...item("quick", s.quickOn ? "どのアプリからも呼び出すのをやめる" : "どのアプリからも呼び出す"), note: s.quickKey }] : [])] },
     ] });
   }
   function view() {
@@ -55,7 +56,10 @@
         <div data-pw-cats></div><span class="ds-spacer"></span>
         <button type="button" class="btn" data-pw-close>${I.shield}${tr("鍵をかける")}</button>${menu()}
         <button type="button" class="btn primary" data-pw-add>${I.plus}${tr("追加")}</button>
-      </div><div data-pw-list>${list()}</div>`);
+      </div>
+      ${PV.generatedHost ? `<div class="ds-card ds-bar pw-pending"><span>${esc(tr("{0} で生成したパスワードは、鍵をかけると消えます。", {0: PV.generatedHost}))}</span>
+        <button type="button" class="btn" data-pw-generated>${esc(tr("保存する"))}</button></div>` : ""}
+      <div data-pw-list>${list()}</div>`);
   }
 
   // Unbiased random password. Look-alike characters (0/O, 1/l/I) are left out because people sometimes retype them.
@@ -67,10 +71,10 @@
       if (sets.every((s) => [...out].some((c) => s.includes(c)))) return out;
     }
   }
-  function passwordTools(x) {
+  function passwordTools(x, length) {
     const input = document.querySelector('.ds-modal [name="value"]'); if (!input) return;
     const box = document.createElement("div"); box.className = "pw-tools";
-    box.innerHTML = `<button type="button" class="ds-btn" data-k="peek">${esc(tr("表示"))}</button><button type="button" class="ds-btn" data-k="make">${esc(tr("自動で作る"))}</button>`;
+    box.innerHTML = `<button type="button" class="ds-btn" data-k="peek">${esc(tr("表示"))}</button><button type="button" class="ds-btn" data-k="make">${esc(tr(length ? "作り直す" : "自動で作る"))}</button>`;
     input.closest(".ds-field").after(box);
     const peek = box.querySelector('[data-k="peek"]');
     const reveal = (on) => { input.type = on ? "text" : "password"; peek.textContent = tr(on ? "隠す" : "表示"); };
@@ -81,8 +85,21 @@
       }
       reveal(input.type === "password");
     };
-    box.querySelector('[data-k="make"]').onclick = () => { input.value = generate(); reveal(true); };
+    if (length) { input.readOnly = true; input.value = generate(length); }
+    box.querySelector('[data-k="make"]').onclick = () => { input.value = generate(length); if (!length) reveal(true); };
   }
+  PV.onCreate(({ host, count, length }, user) => {
+    const done = DSUI.dialog({
+      title: tr("パスワードを作成"), ok: tr("入力"),
+      body: tr(count === 2 ? "{0} の新しいパスワードと確認欄に入力します。" : "{0} の新しいパスワード欄に入力します。", { 0: host }),
+      fields: [
+        { name: "value", label: tr("パスワード（{0}文字）", { 0: length }), type: "password", mono: true, autocomplete: "off" },
+        { name: "user", label: tr("保存用の ID・メールアドレス（任意）"), value: user || "", maxlength: 200, autocomplete: "off" },
+      ],
+    });
+    passwordTools(null, length);
+    return done;
+  });
   async function edit(key) {
     await PV.open();
     const x = key ? find(key) : null;
@@ -108,12 +125,29 @@
   }
 
   const passFields = (label) => [
-    { name: "pass", label, type: "password", required: true, autocomplete: "new-password", hint: tr("12文字以上。関係のない言葉を4つほど並べると、強くて覚えやすくなります。") },
+    { name: "pass", label, type: "password", required: true, autocomplete: "new-password", hint: tr("関係のない言葉を4つほど並べると、強くて覚えやすくなります。") },
     { name: "again", label: tr("もう一度"), type: "password", required: true, autocomplete: "new-password" },
   ];
-  const passCheck = (v) => B.weak(v.pass) ? tr(B.weak(v.pass)) : v.pass !== v.again ? tr("2つの合言葉がちがいます") : "";
+  const passCheck = (v) => B.weak(v.pass) ? tr("条件を満たしていません: {0}", { 0: tr(B.weak(v.pass)) }) : v.pass !== v.again ? tr("2つの合言葉がちがいます") : "";
+  /** A dialog that sets a passphrase, with the conditions ticked off while typing. */
+  function passDialog(o) {
+    const done = DSUI.dialog({ ...o, validate: passCheck });
+    const modal = [...document.querySelectorAll(".ds-modal")].at(-1), pass = modal.querySelector('[name="pass"]'), again = modal.querySelector('[name="again"]');
+    const list = document.createElement("ul"); list.className = "pw-rules";
+    const draw = () => {
+      const rules = [...B.rules(pass.value).map((r) => ({ ...r, typed: pass.value })), { id: "same", text: "2つの入力が同じ", ok: pass.value === again.value, typed: again.value }];
+      list.innerHTML = rules.map((r) => {
+        const state = !r.typed ? "" : r.ok ? "ok" : "ng";   // nothing typed yet: neither right nor wrong
+        return `<li data-rule="${r.id}" class="${state}"><span role="img" aria-label="${esc(tr(state === "ok" ? "満たしています" : state ? "まだ満たしていません" : "未入力"))}">${state === "ok" ? I.check : state ? I.x : ""}</span>${esc(tr(r.text))}</li>`;
+      }).join("");
+    };
+    again.closest(".ds-field").after(list);
+    for (const el of [pass, again]) el.addEventListener("input", draw);
+    draw();
+    return done;
+  }
   async function setup() {
-    const r = await DSUI.dialog({ title: tr("合言葉を決める"), ok: tr("始める"), fields: passFields(tr("合言葉")), validate: passCheck,
+    const r = await passDialog({ title: tr("合言葉を決める"), ok: tr("始める"), fields: passFields(tr("合言葉")),
       body: tr("合言葉はどこにも保存しません。忘れると誰にも開けられないので、紙に書いて安全な場所に置いてください。"),
       onSave: (v) => PV.setup(v.pass).then(() => ({})) });
     if (r) DSUI.toast(tr("使えるようになりました"));
@@ -121,7 +155,7 @@
   async function changePass() {
     await PV.open();
     await PV.confirmOwner(tr("合言葉を変える"));
-    const r = await DSUI.dialog({ title: tr("合言葉を変える"), ok: tr("変える"), fields: passFields(tr("新しい合言葉")), validate: passCheck, onSave: (v) => PV.changePassphrase(v.pass).then(() => ({})) });
+    const r = await passDialog({ title: tr("合言葉を変える"), ok: tr("変える"), fields: passFields(tr("新しい合言葉")), onSave: (v) => PV.changePassphrase(v.pass).then(() => ({})) });
     if (r) DSUI.toast(tr("合言葉を変えました"));
   }
   async function chooseMinutes() {
@@ -135,7 +169,7 @@
     await PV.open();
     if (!PV.items.length) return DSUI.toast(tr("控えに入れるものがまだありません"));
     await PV.confirmOwner(tr("控えを書き出す"));
-    const r = await DSUI.dialog({ title: tr("控えを書き出す"), ok: tr("書き出す"), fields: passFields(tr("控えの合言葉")), validate: passCheck,
+    const r = await passDialog({ title: tr("控えを書き出す"), ok: tr("書き出す"), fields: passFields(tr("控えの合言葉")),
       body: tr("USB メモリなど、この PC の外に置いてください。開くには、ここで決める合言葉が要ります。"),
       onSave: async (v) => { const { box, raw } = await B.create(v.pass, PV.items); raw.fill(0); return { box, n: PV.items.length }; } });
     if (!r) return;
@@ -210,7 +244,7 @@
     const r = await PV.takeKeychain();
     DSUI.toast(tr("{0}件を移しました", { 0: r.moved }) + (r.kept ? tr("。内容がちがう{0}件は元の場所に残しました", { 0: r.kept }) : ""));
   }
-  const ACTIONS = { export: exportFile, import: importFile, keychain: fromKeychain, memo: fromMemo, pass: changePass, minutes: chooseMinutes, touch: () => PV.setTouch(!PV.state.enrolled) };
+  const ACTIONS = { export: exportFile, import: importFile, keychain: fromKeychain, memo: fromMemo, pass: changePass, minutes: chooseMinutes, touch: () => PV.setTouch(!PV.state.enrolled), quick: () => PV.setQuick(!PV.state.quickOn) };
 
   function bind({ el }) {
     const root = el.querySelector("[data-pw-root]"); if (!root) return;
@@ -228,6 +262,7 @@
       const d = b.dataset;
       try {
         if (d.pwDo) await ACTIONS[d.pwDo]();
+        else if ("pwGenerated" in d) await PV.saveGenerated();
         else if ("pwAdd" in d) await edit();
         else if (d.pwEdit) await edit(d.pwEdit);
         else if (d.pwUser) await copyText(find(d.pwUser).user, tr("ID をコピーしました"));

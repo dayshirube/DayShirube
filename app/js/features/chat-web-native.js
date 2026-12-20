@@ -20,6 +20,7 @@ if (WEB_NATIVE) {
       const W = WEBS.get(e.id); if (!W) return;
       if (e.url) { W.url = e.url; sent[e.id] = e.url; }
       if (e.icon) W.icon = e.icon;
+      W.creation = e.creation?.token ? e.creation : null;
       W.title = e.title || W.title || ""; W.nav = { canBack: !!e.canBack, canForward: !!e.canForward };
       if (!e.loading && typeof webLibVisit === "function") webLibVisit(W.url, W.title);   // history (web-library.js)
       const v = drawer.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(e.id)}"]`);
@@ -30,6 +31,10 @@ if (WEB_NATIVE) {
       if (input && e.url && document.activeElement !== input) input.value = e.url;
       v.querySelector("[data-web-back]")?.toggleAttribute("disabled", !W.nav.canBack);
       v.querySelector("[data-web-fwd]")?.toggleAttribute("disabled", !W.nav.canForward);
+      const key = v.querySelector("[data-web-pw]");
+      if (key && (key.dataset.webPw || "") !== (W.creation?.token || "") && typeof PasswordVault !== "undefined") {
+        key.outerHTML = webPasswordButton(W.creation);
+      }
       v.classList.toggle("web-loading", !!e.loading);
       if (typeof webLibStarSync === "function") webLibStarSync();
       if (typeof chatPanelSync === "function") chatPanelSync();   // タブの名前を新しい題に

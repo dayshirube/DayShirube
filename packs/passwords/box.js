@@ -31,13 +31,17 @@ const PasswordBox = (() => {
     if (box.kdf?.name !== "PBKDF2-SHA256" || !(n >= 600000 && n <= 5000000) || !box.key || !box.data) throw new Error("パスワードの控えのファイルではありません");
     return box;
   }
-  /** Why a passphrase is refused, or "" when it is fine. */
-  function weak(passphrase) {
+  /** The conditions for a passphrase. The screen shows them while typing, and weak() refuses by the same list. */
+  function rules(passphrase) {
     const s = passphrase.normalize("NFKC");
-    if ([...s].length < MIN) return "合言葉は12文字以上にしてください";
-    if (/^\d+$/.test(s) || new Set(s).size < 6) return "数字だけや、同じ文字の繰り返しは使えません";
-    return "";
+    return [
+      { id: "length", text: "12文字以上", ok: [...s].length >= MIN },
+      { id: "mixed", text: "数字以外の文字も入っている", ok: /\D/.test(s) },
+      { id: "kinds", text: "6種類以上の文字を使っている", ok: new Set(s).size >= 6 },
+    ];
   }
+  /** The first condition that is not met, or "" when the passphrase is fine. */
+  const weak = (passphrase) => rules(passphrase).find((r) => !r.ok)?.text || "";
 
   /** A new box with a fresh data key. Returns { box, raw }; the caller wipes raw. */
   async function create(passphrase, entries, { id = b64(random(16)), rev = 1 } = {}) {
@@ -67,6 +71,6 @@ const PasswordBox = (() => {
     if (JSON.stringify(await read(next, key)) !== text) throw new Error("保存できませんでした");
     return next;
   }
-  return { check, weak, create, unlock, read, update, session, bytes, b64, random, ready: () => !!globalThis.crypto?.subtle };
+  return { check, rules, weak, create, unlock, read, update, session, bytes, b64, random, ready: () => !!globalThis.crypto?.subtle };
 })();
 if (typeof module !== "undefined") module.exports = PasswordBox;

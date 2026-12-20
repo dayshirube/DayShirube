@@ -2,6 +2,7 @@
 """DayShirube Dev: a separate Mac app that runs this checkout with sample data.
 
   python3 tools/dev_app.py create [--home <folder>] [--out <folder>]   build the app, and the sample data if there is none
+  python3 tools/dev_app.py chrome | chrome-remove   opt in to or remove the local Chrome native host
   python3 tools/dev_app.py reset [--home <folder>]                     remake the sample data with today's dates
   python3 tools/dev_app.py stop [--home <folder>]                      stop the server behind the app
   python3 tools/dev_app.py status [--home <folder>] [--out <folder>]
@@ -126,7 +127,7 @@ def build_app(out: Path, workspace: Path) -> Path:
         (app / "Contents/MacOS").mkdir()
         (tools / "first_run.py").write_text(launcher(workspace), encoding="utf-8")
         with ThreadPoolExecutor() as pool:   # both compile Swift, which takes most of the time
-            jobs = [pool.submit(mac_app.build_executable, app / "Contents/MacOS" / NAME, [platform.machine()]),
+            jobs = [pool.submit(mac_app.build_executable, app / "Contents/MacOS" / NAME, [platform.machine()], chrome_dev=True),
                     pool.submit(make_icon, app / "Contents/Resources" / f"{NAME}.icns")]
         for job in jobs:
             job.result()
@@ -154,7 +155,7 @@ def responding(workspace: Path) -> bool:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="dev_app.py", description="Build and manage DayShirube Dev, which runs this checkout with sample data.")
-    parser.add_argument("command", choices=("create", "reset", "stop", "status"))
+    parser.add_argument("command", choices=("create", "reset", "stop", "status", "chrome", "chrome-remove"))
     parser.add_argument("--home", type=Path, default=DEFAULT_HOME, help="folder for the sample data")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="folder for the app")
     a = parser.parse_args(argv)
@@ -164,6 +165,11 @@ def main(argv: list[str]) -> int:
         raise SystemExit("DayShirube Dev is for macOS. Elsewhere, run tasks.py serve with another BRIDGE_HOME and port.")
     if not (CORE / ".git").exists():
         raise SystemExit("Run this from a Git checkout of DayShirube.")
+    if a.command in ("chrome", "chrome-remove"):
+        from chrome_dev import register
+        register(out / f"{NAME}.app" / "Contents/MacOS" / NAME,
+                 Path.home() / "Library/Application Support/Google/Chrome", remove=a.command == "chrome-remove")
+        return 0
     import autostart_mac
     if a.command == "status":
         app = out / f"{NAME}.app"

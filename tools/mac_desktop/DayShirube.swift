@@ -9,8 +9,10 @@
 //   --features         開いたページで、音声・マイク・クリップボードなどの機能が使えるかを標準出力に出して終わる
 //   --demo-web <URL>   開いたら右パネルの Web でこのページを出し、重ねた窓の画像（--snapshot の保存先）を残して終わる
 //                      （DAYSHIRUBE_DEMO_PANEL_JS: 12 秒後に右パネルのページで動かす JS。試験用のログインフォームに入れて送るなど）
+//   --demo-quick       run DAYSHIRUBE_DEMO_JS on the page, show the password quick window, save its image to --snapshot and quit
 //   --workspace/--port そのまま first_run.py へ渡す
 import AppKit
+import Carbon.HIToolbox
 import CryptoKit
 import LocalAuthentication
 import Security
@@ -199,13 +201,18 @@ enum TouchVault {
 }
 
 // Copy a secret so that clipboard managers skip it, and clear it after a minute unless something else was copied meanwhile
+let CONCEALED = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+var copiedSecret = -1
 func copySecret(_ text: String) {
-  let board = NSPasteboard.general, hidden = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+  let board = NSPasteboard.general
   board.clearContents()
-  board.setString(text, forType: .string); board.setString("", forType: hidden)
+  board.setString(text, forType: .string); board.setString("", forType: CONCEALED)
   let mine = board.changeCount
+  copiedSecret = mine
   DispatchQueue.main.asyncAfter(deadline: .now() + 60) { if board.changeCount == mine { board.clearContents() } }
 }
+// Quitting cancels the timer above, so clear it then
+func clearCopiedSecret() { if copiedSecret == NSPasteboard.general.changeCount { NSPasteboard.general.clearContents() } }
 
 // Runs in an isolated script world (page scripts cannot see it or its message handler), in the main frame only.
 // When a login form is sent, it passes the user name and password to the app, which asks whether to save them.
@@ -218,29 +225,88 @@ let PW_CAPTURE_JS = #"""
   const visible = (e) => e.getClientRects().length > 0;
   const userLike = (e) => e.type === 'email' || /username|email/.test(e.autocomplete || '') || /user|mail|login|account|identifier/i.test(e.name + ' ' + e.id);
   const post = (m) => window.webkit.messageHandlers.dsPw.postMessage(m);
+  // Only pair fields in one form. A lone login, or "current + new", is never a confirmation pair.
+  const fields = () => [...document.querySelectorAll('input[type=password]')].filter(e =>
+    visible(e) && !e.disabled && !e.readOnly && getComputedStyle(e).visibility === 'visible');
+  const hint = e => [e.name, e.id, e.placeholder, e.getAttribute('aria-label'), ...[...e.labels || []].map(l => l.textContent)].join(' ');
+  const current = e => e.autocomplete.includes('current-password') || /current|old.?pass|old.?pw|現在|今の|古い/i.test(hint(e));
+  const fresh = e => e.autocomplete.includes('new-password') || /new.?pass|new.?pw|新しい|新規|パスワードの作成/i.test(hint(e));
+  const repeat = e => /confirm|repeat|again|確認|再入力/i.test(hint(e));
+  const targets = list => {
+    if (!list.length || list.length > 3 || list.some(e => e.form !== list[0].form)) return [];
+    const next = current(list[0]) || (list.length === 3 && fresh(list[1])) ? list.slice(1) : list;
+    if (!next.length || next.some(current) || repeat(next[0])) return [];
+    if (next.length === 1 && fresh(next[0])) return next;
+    if (next.length === 2 && (repeat(next[1]) || (fresh(next[0]) && fresh(next[1])))) return next;
+    return [];
+  };
+  // This function and the field references live only in WKContentWorld.defaultClient.
+  let offered = [], token = '', generated = null;
+  const unchanged = next => next.length === offered.length && next.every((e, i) => e === offered[i]);
+  const lengthFor = next => {
+    const min = Math.max(12, ...next.map(e => e.minLength));
+    const max = Math.min(128, ...next.map(e => e.maxLength < 0 ? 128 : e.maxLength));
+    return min > max ? 0 : Math.min(max, Math.max(min, 20));
+  };
+  globalThis.dsFillNew = (ticket, value, user) => {
+    const next = targets(fields());
+    if (!ticket || ticket !== token || !unchanged(next) || !next.length || next.some(e => e.value) ||
+        value.length !== lengthFor(next)) return false;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    for (const e of next) set.call(e, value);
+    generated = { inputs: next, user };
+    for (const e of next) {
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    watch();
+    return next.every(e => e.isConnected && e.value === value);
+  };
+  globalThis.dsLoginField = () => {
+    const list = fields();
+    if (!list.length) return null;
+    if (current(list[0])) return list[0];
+    return list.length === 1 && !fresh(list[0]) && !repeat(list[0]) ? list[0] : false;
+  };
   const grab = () => {
-    const pw = [...document.querySelectorAll('input[type=password]')].find((e) => e.value);
+    // Sites may switch both fields to text when the user reveals the password.
+    const list = fields();
+    const filled = generated?.inputs.every(e => e.isConnected && visible(e) && ['text', 'password'].includes(e.type));
+    const next = filled ? generated.inputs : targets(list);
+    const pw = next[0] || (list.length === 1 && !repeat(list[0]) ? list[0] : null);
+    if ((list.length || next.length) && (!pw || !pw.value || next.some(e => e.value !== pw.value))) return;
     if (!pw) {
       const f = [...document.querySelectorAll(users)].find((e) => e.value && visible(e) && userLike(e));
       if (f && f.value !== lastUser) { lastUser = f.value; post({ step: 'user', u: f.value.slice(0, 200) }); }
       return;
     }
     const before = [...(pw.form || document).querySelectorAll(users)].filter((e) => e.value && (e.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING));
-    const u = (before.pop() || {}).value || '';
+    const u = (filled && generated.user) || (before.filter(userLike).pop() || (!next.length && before.pop()) || {}).value || '';
     const key = u + '\n' + pw.value; if (key === last) return; last = key;
     window.webkit.messageHandlers.dsPw.postMessage({ u: u.slice(0, 200), p: pw.value.slice(0, 1000) });
   };
   addEventListener('submit', grab, true);
   addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button, input[type=submit], [role=button]')) grab(); }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && (e.target.type === 'password' || userLike(e.target))) grab(); }, true);
+  let offeredLength = 0;
   const watch = () => {
-    timer = 0;
-    const has = [...document.querySelectorAll('input[type=password]')].some(visible);
+    clearTimeout(timer); timer = 0;
+    if (generated && generated.inputs.every(e => !e.isConnected || !e.value)) generated = null;
+    const has = !!globalThis.dsLoginField();
+    const next = targets(fields()), length = lengthFor(next);
+    const ready = !generated && length && next.every(e => !e.value) ? next : [];
+    if (!unchanged(ready) || (token && length !== offeredLength)) {
+      offered = ready;
+      offeredLength = length;
+      token = ready.length ? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') : '';
+      post({ step: 'create', token, length, count: ready.length });
+    }
     if (has && !shown) post({ step: 'pwfield' });
     shown = has;
   };
+  addEventListener('input', e => { if (e.target.type === 'password' || generated?.inputs.includes(e.target)) watch(); }, true);
   new MutationObserver(() => { if (!timer) timer = setTimeout(watch, 250); })
-    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'type'] });
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'type', 'autocomplete', 'disabled', 'readonly', 'maxlength', 'minlength'] });
   watch();
 })();
 """#
@@ -248,7 +314,9 @@ let PW_CAPTURE_JS = #"""
 let PW_FILL_JS = #"""
 const vis = (e) => e && !e.disabled && !e.readOnly && e.getClientRects().length > 0;
 const set = (e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
-const pw = [...document.querySelectorAll('input[type=password]')].find(vis);
+if (!globalThis.dsLoginField) return 0;
+const pw = globalThis.dsLoginField();
+if (pw === false) return 0;
 const all = [...document.querySelectorAll('input[type=email], input[type=text], input[type=tel], input:not([type]), input[autocomplete~=username]')].filter(vis);
 const user = pw ? all.filter((e) => e.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING).pop()
   : all.find((e) => /user|mail|login|account|identifier/i.test(e.name + ' ' + e.id + ' ' + e.autocomplete)) || all[0];
@@ -294,6 +362,7 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
 
   // ---- saving a password after a login form was sent ----
   var onCredential: ((String, String, String) -> Void)?   // host, user, password
+  var creation: [String: Any] = [:]
   var pending: (host: String, user: String, pw: String)?
   var lastUser: (host: String, user: String, at: Date)?   // the first step of a two-step login (kept 10 minutes)
   var armed: (host: String, user: String, pw: String, until: Date)?   // a confirmed fill waiting for the password page (2 minutes)
@@ -307,6 +376,14 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     switch b["step"] as? String {
     case "user":
       if let user = b["u"] as? String, !user.isEmpty { lastUser = (o.host, user, Date()) }
+      return
+    case "create":
+      creation = [:]
+      if let token = b["token"] as? String, !token.isEmpty, let length = b["length"] as? Int, let count = b["count"] as? Int {
+        creation = ["token": token, "length": length, "count": count, "host": o.host]
+        armed = nil
+      }
+      onState?(self)
       return
     case "pwfield":
       guard let a = armed else { return }
@@ -369,6 +446,10 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     guard a.targetFrame == nil, let u = a.request.url else { return nil }
     if a.navigationType == .linkActivated && f.width == nil && f.height == nil, ["http", "https"].contains(u.scheme ?? "") { onNewTab?(u) } else { w.load(a.request) }
     return nil
+  }
+  func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+    creation = [:]
+    onState?(self)
   }
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     if pending != nil { offerPending() }
@@ -452,6 +533,232 @@ func uniqueDownload(_ name: String) -> URL {
   return dest
 }
 
+// ---- Quick window for passwords: a shortcut that works in every app ----
+// The list and the secrets stay in the screen (packs/passwords/vault.js). This window asks for names, then for the one chosen
+// value, and pastes it into the app that was in front. Pasting needs the Accessibility permission; without it, it copies.
+let QUICK_OFF_KEY = "dayshirube.quickPasswordsOff"
+let QUICK_LABEL = IS_DEV ? "⌃⇧⌘Space" : "⇧⌘Space"   // the development app runs beside the released one
+let QUICK_MODS = UInt32(shiftKey | cmdKey | (IS_DEV ? controlKey : 0))
+
+final class HotKey {
+  private var ref: EventHotKeyRef?
+  private static var fired: (() -> Void)?
+  private static var installed = false
+  var on: Bool { ref != nil }
+  func register(_ action: @escaping () -> Void) -> Bool {
+    if on { return true }
+    HotKey.fired = action
+    if !HotKey.installed {
+      var kind = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+      HotKey.installed = InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in DispatchQueue.main.async { HotKey.fired?() }; return noErr }, 1, &kind, nil, nil) == noErr
+    }
+    let status = RegisterEventHotKey(UInt32(kVK_Space), QUICK_MODS, EventHotKeyID(signature: 0x44535057, id: 1), GetApplicationEventTarget(), 0, &ref)   // "DSPW"
+    if status != noErr { ref = nil; log("quick passwords: the shortcut is not available (\(status))") }
+    return on && HotKey.installed
+  }
+  func unregister() { if let r = ref { UnregisterEventHotKey(r) }; ref = nil }
+}
+
+final class QuickPanel: NSPanel {
+  var onCopy: (() -> Bool)?
+  override var canBecomeKey: Bool { true }
+  override func performKeyEquivalent(with e: NSEvent) -> Bool {
+    if e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, e.charactersIgnoringModifiers == "c", onCopy?() == true { return true }
+    return super.performKeyEquivalent(with: e)
+  }
+}
+
+final class QuickPasswords: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
+  struct Item { let id, title, sub: String }
+  // Calls an async function of the screen with arguments (never as script text)
+  var call: ((_ body: String, _ arguments: [String: Any], _ done: @escaping (Any?) -> Void) -> Void)!
+  var onMissing: (() -> Void)?   // no vault yet, or the screen is not ready
+  let panel = QuickPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 380), styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: true)
+  private let search = NSTextField(), pass = NSSecureTextField(), message = NSTextField(labelWithString: ""), hint = NSTextField(labelWithString: "")
+  private let table = NSTableView(), scroll = NSScrollView(), allow = NSButton(title: "", target: nil, action: nil)
+  private var items: [Item] = [], shown: [Item] = [], text: [String: String] = [:]
+  private var target: NSRunningApplication?
+  var pinned = false                                      // tests: stay open when another window takes the focus
+  private var busy = false, run = 0                        // run: answers for an earlier opening are ignored
+  private var last: (id: String, at: Date)?                // the entry used a moment ago comes first (ID, then password)
+
+  override init() {
+    super.init()
+    panel.titleVisibility = .hidden; panel.titlebarAppearsTransparent = true
+    for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { panel.standardWindowButton(b)?.isHidden = true }
+    panel.level = .floating; panel.hidesOnDeactivate = false; panel.canHide = false; panel.isReleasedWhenClosed = false
+    panel.isMovableByWindowBackground = true
+    panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+    panel.sharingType = .none   // not in screen sharing or recordings
+    panel.delegate = self
+    panel.onCopy = { [weak self] in self?.copyByKey() ?? false }
+
+    let back = NSVisualEffectView(); back.material = .popover; back.state = .active
+    panel.contentView = back
+    for f in [search, pass as NSTextField] {
+      f.font = .systemFont(ofSize: 20); f.isBordered = false; f.drawsBackground = false; f.focusRingType = .none; f.delegate = self
+      f.cell?.usesSingleLineMode = true; f.cell?.isScrollable = true
+    }
+    message.textColor = .secondaryLabelColor; message.lineBreakMode = .byTruncatingTail
+    hint.font = .systemFont(ofSize: 11); hint.textColor = .secondaryLabelColor
+    hint.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    allow.bezelStyle = .inline; allow.controlSize = .small; allow.target = self; allow.action = #selector(askAccess)
+    let column = NSTableColumn(identifier: .init("entry")); table.addTableColumn(column)
+    table.headerView = nil; table.rowHeight = 44; table.backgroundColor = .clear; table.style = .inset; table.refusesFirstResponder = true
+    table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+    table.dataSource = self; table.delegate = self; table.target = self; table.doubleAction = #selector(clicked)
+    scroll.documentView = table; scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
+    let line = NSBox(); line.boxType = .separator
+    for v in [search, pass, line, message, scroll, hint, allow] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; back.addSubview(v) }
+    for f in [search, pass as NSTextField] {
+      NSLayoutConstraint.activate([f.topAnchor.constraint(equalTo: back.topAnchor, constant: 16), f.leadingAnchor.constraint(equalTo: back.leadingAnchor, constant: 18), f.trailingAnchor.constraint(equalTo: back.trailingAnchor, constant: -18)])
+    }
+    NSLayoutConstraint.activate([
+      line.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 12), line.leadingAnchor.constraint(equalTo: back.leadingAnchor), line.trailingAnchor.constraint(equalTo: back.trailingAnchor),
+      message.topAnchor.constraint(equalTo: line.bottomAnchor, constant: 16), message.leadingAnchor.constraint(equalTo: search.leadingAnchor), message.trailingAnchor.constraint(equalTo: search.trailingAnchor),
+      scroll.topAnchor.constraint(equalTo: line.bottomAnchor, constant: 4), scroll.leadingAnchor.constraint(equalTo: back.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: back.trailingAnchor),
+      scroll.bottomAnchor.constraint(equalTo: hint.topAnchor, constant: -8),
+      hint.leadingAnchor.constraint(equalTo: search.leadingAnchor), hint.bottomAnchor.constraint(equalTo: back.bottomAnchor, constant: -12),
+      allow.centerYAnchor.constraint(equalTo: hint.centerYAnchor), allow.trailingAnchor.constraint(equalTo: search.trailingAnchor), allow.leadingAnchor.constraint(greaterThanOrEqualTo: hint.trailingAnchor, constant: 8),
+    ])
+  }
+
+  // ---- open and close ----
+  func toggle() { if panel.isVisible { close() } else { show() } }
+  func show() {
+    target = NSWorkspace.shared.frontmostApplication
+    request(nil)
+  }
+  func close() {
+    run += 1; busy = false
+    pass.stringValue = ""; search.stringValue = ""; items = []; shown = []; table.reloadData()
+    panel.orderOut(nil)
+  }
+  func windowDidResignKey(_ n: Notification) { if !busy && !pinned { close() } }   // Touch ID takes the focus for a moment: stay open then
+
+  private func request(_ passphrase: String?) {
+    run += 1; busy = true
+    let mine = run
+    call("return window.DayShirubeHost && DayShirubeHost.quickOpen ? await DayShirubeHost.quickOpen(pass) : null", ["pass": passphrase ?? NSNull()]) { [weak self] r in
+      guard let self, self.run == mine else { return }
+      self.busy = false
+      guard let d = r as? [String: Any], let state = d["state"] as? String, state != "none" else { self.close(); self.onMissing?(); return }
+      self.text = d["text"] as? [String: String] ?? [:]
+      self.items = (d["items"] as? [[String: Any]] ?? []).map { x in
+        let s = { (k: String) in x[k] as? String ?? "" }
+        return Item(id: s("id"), title: s("title"), sub: [s("user"), s("host")].filter { !$0.isEmpty }.joined(separator: " · "))
+      }
+      if let l = self.last, Date().timeIntervalSince(l.at) < 120, let i = self.items.firstIndex(where: { $0.id == l.id }) { self.items.insert(self.items.remove(at: i), at: 0) }
+      self.present(open: state == "open", error: d["error"] as? String)
+    }
+  }
+  private func present(open: Bool, error: String?) {
+    pass.stringValue = ""
+    search.isHidden = !open; scroll.isHidden = !open; pass.isHidden = open
+    search.placeholderString = text["search"]; pass.placeholderString = text["pass"]
+    allow.title = text["allow"] ?? ""; allow.isHidden = !open || canPaste
+    hint.stringValue = open ? (text[mayPaste ? "fill" : "copy"] ?? "") : ""
+    say(open ? "" : error ?? text["locked"] ?? "", bad: error != nil)
+    if open { filter() }
+    // A short window while it asks for the passphrase. The top edge stays in place.
+    let top = panel.frame.maxY, height: CGFloat = open ? 380 : 104
+    panel.setFrame(NSRect(x: panel.frame.minX, y: top - height, width: 560, height: height), display: true)
+    if !panel.isVisible, let f = (NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main)?.visibleFrame {
+      panel.setFrameOrigin(NSPoint(x: f.midX - panel.frame.width / 2, y: f.minY + f.height * 0.82 - height))
+    }
+    panel.makeKeyAndOrderFront(nil); panel.orderFrontRegardless()
+    panel.makeFirstResponder(open ? search : pass)
+  }
+  private func say(_ s: String, bad: Bool = false) { message.stringValue = s; message.textColor = bad ? .systemRed : .secondaryLabelColor; message.isHidden = s.isEmpty }
+
+  // ---- list ----
+  private func filter() {
+    let words = search.stringValue.split(whereSeparator: \.isWhitespace)
+    shown = items.filter { x in words.allSatisfy { (x.title + "\n" + x.sub).localizedStandardContains($0) } }
+    table.reloadData()
+    say(shown.isEmpty ? text["none"] ?? "" : "")
+    if !shown.isEmpty { select(0) }
+  }
+  private func select(_ i: Int) { table.selectRowIndexes([i], byExtendingSelection: false); table.scrollRowToVisible(i) }
+  func numberOfRows(in t: NSTableView) -> Int { shown.count }
+  func tableView(_ t: NSTableView, viewFor c: NSTableColumn?, row: Int) -> NSView? {
+    let x = shown[row], title = NSTextField(labelWithString: x.title), sub = NSTextField(labelWithString: x.sub)
+    title.font = .systemFont(ofSize: 14, weight: .medium); sub.font = .systemFont(ofSize: 11); sub.textColor = .secondaryLabelColor
+    let stack = NSStackView(views: x.sub.isEmpty ? [title] : [title, sub]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 1
+    for l in [title, sub] { l.lineBreakMode = .byTruncatingTail; l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
+    let cell = NSTableCellView(); stack.translatesAutoresizingMaskIntoConstraints = false; cell.addSubview(stack)
+    NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4), stack.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -4), stack.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
+    return cell
+  }
+  func controlTextDidChange(_ n: Notification) { if (n.object as? NSTextField) === search { filter() } }
+  func control(_ c: NSControl, textView: NSTextView, doCommandBy s: Selector) -> Bool {
+    switch s {
+    case #selector(NSResponder.cancelOperation(_:)): close()
+    case #selector(NSResponder.insertNewline(_:)):
+      if c === pass { if !busy && !pass.stringValue.isEmpty { request(pass.stringValue) } }
+      else { use(NSApp.currentEvent?.modifierFlags.contains(.shift) == true ? "user" : "value", paste: true) }
+    case #selector(NSResponder.moveDown(_:)) where c === search: if !shown.isEmpty { select(min(shown.count - 1, table.selectedRow + 1)) }
+    case #selector(NSResponder.moveUp(_:)) where c === search: if !shown.isEmpty { select(max(0, table.selectedRow - 1)) }
+    default: return false
+    }
+    return true
+  }
+  @objc private func clicked() { if table.clickedRow >= 0 { use("value", paste: true) } }
+  private func copyByKey() -> Bool {
+    guard !scroll.isHidden, search.currentEditor()?.selectedRange.length ?? 0 == 0 else { return false }   // selected search text: the usual copy
+    use("value", paste: false); return true
+  }
+
+  // ---- use an entry ----
+  private var canPaste: Bool { CGPreflightPostEventAccess() }
+  // Never paste into DayShirube itself: the chat box would send it to the AI. Its Web panel has its own key button.
+  private var mayPaste: Bool { canPaste && target.map { !($0.bundleIdentifier ?? "").hasPrefix("com.dayshirube.") && $0 != NSRunningApplication.current } ?? false }
+  private func use(_ field: String, paste: Bool) {
+    guard !busy, shown.indices.contains(table.selectedRow) else { return }
+    let x = shown[table.selectedRow], mine = run
+    call("return DayShirubeHost.quickGet(id, field)", ["id": x.id, "field": field]) { [weak self] r in
+      guard let self, self.run == mine else { return }
+      guard let value = r as? String else { self.request(nil); return }   // closed meanwhile: ask again
+      if value.isEmpty { self.say(""); self.hint.stringValue = self.text["noId"] ?? ""; NSSound.beep(); return }
+      self.last = (x.id, Date())
+      // A line break would run a command in a terminal, so such values are only copied
+      if paste, self.mayPaste, value.rangeOfCharacter(from: .newlines) == nil, let app = self.target { self.close(); self.paste(value, into: app); return }
+      if field == "user" { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(value, forType: .string) } else { copySecret(value) }
+      self.hint.stringValue = self.text[field == "user" ? "copiedId" : "copiedPw"] ?? ""; self.allow.isHidden = true
+      let now = self.run
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { if self.run == now { self.close() } }
+    }
+  }
+  // Put the value on the clipboard, send Cmd+V to the app in front, then bring the old clipboard back
+  private func paste(_ value: String, into app: NSRunningApplication) {
+    let board = NSPasteboard.general
+    let before: [NSPasteboardItem] = board.types?.contains(CONCEALED) == true ? [] : (board.pasteboardItems ?? []).map { old in
+      let copy = NSPasteboardItem(); for t in old.types { if let d = old.data(forType: t) { copy.setData(d, forType: t) } }; return copy
+    }
+    copySecret(value)
+    let mine = board.changeCount
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+      guard NSWorkspace.shared.frontmostApplication == app, board.changeCount == mine else { return }   // another app came forward: leave it as a copy
+      let source = CGEventSource(stateID: .privateState)   // ignores a Shift key that is still held
+      for down in [true, false] {
+        let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: down)
+        e?.flags = .maskCommand; e?.post(tap: .cgSessionEventTap)
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        guard board.changeCount == mine else { return }
+        board.clearContents(); if !before.isEmpty { board.writeObjects(before) }
+      }
+    }
+  }
+  @objc private func askAccess() { close(); if !CGRequestPostEventAccess(), let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(u) } }
+
+  // Image of the window for tests (it is left out of normal screenshots)
+  func image() -> Data? {
+    guard let v = panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return nil }
+    v.cacheDisplay(in: v.bounds, to: rep); return rep.representation(using: .png, properties: [:])
+  }
+}
+
 // ---- 窓 ----
 final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   var window: NSWindow!
@@ -469,6 +776,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   var shown: Panel?
   var demoWeb: URL?
   var ledger = false   // the password ledger is in use: new logins go there instead of the keychain
+  let quick = QuickPasswords(), quickKey = HotKey()
+  var demoQuick = false
   var lastFill: (host: String, user: String, pw: String)?   // filled from the ledger: do not offer to save it again
 
   func applicationDidFinishLaunching(_ n: Notification) {
@@ -505,6 +814,32 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     window.setFrameAutosaveName("DayShirubeMain")
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
+    quick.call = { [weak self] body, arguments, done in
+      guard let self else { return done(nil) }
+      self.web.callAsyncJavaScript(body, arguments: arguments, in: nil, in: .page) { r in
+        if case .success(let v) = r { done(v) } else { done(nil) }
+      }
+    }
+    quick.onMissing = { [weak self] in   // no vault yet: show the app instead
+      NSApp.activate(ignoringOtherApps: true); self?.window.makeKeyAndOrderFront(nil)
+    }
+    #if CHROME_DEV
+    if IS_DEV && directURL == nil {
+      ChromeBridge.listenForChrome { [weak self] request, finish in
+        guard let self, self.ledger, let url = self.web.url, url.scheme == "http",
+              ["localhost", "127.0.0.1"].contains(url.host ?? ""), url.port == 8771 else {
+          finish(["status": "locked"]); return
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        self.window.makeKeyAndOrderFront(nil)
+        self.web.callAsyncJavaScript("return await window.DayShirubeHost.chromePassword(request)",
+          arguments: ["request": request], in: nil, in: .page) { result in
+            if case .success(let value) = result, let reply = value as? [String: Any] { finish(reply) }
+            else { finish(["status": "cancel"]) }
+        }
+      }
+    }
+    #endif
     buildMenu()
     DistributedNotificationCenter.default().addObserver(self, selector: #selector(openFromNotification(_:)), name: OPEN_NOTE, object: nil)
     DistributedNotificationCenter.default().addObserver(self, selector: #selector(lockVault), name: Notification.Name("com.apple.screenIsLocked"), object: nil)
@@ -608,6 +943,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     web.isHidden = false; status.isHidden = true; spinner.isHidden = true; spinner.stopAnimation(nil)
     if wantFeatures { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.printFeatures() } }
+    if demoQuick, w === web { demoQuick = false; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.runDemoQuick() }; return }
     if let u = demoWeb, w === web { demoWeb = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.runDemoWeb(u) }; return }
     if let path = snapshotPath {
       DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
@@ -779,7 +1115,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       }
     case "vaultState":
       let vault = b["vault"] as? String ?? ""
-      callHost("vaultState", ["touch": TouchVault.available(), "enrolled": TouchVault.stored(vault) != nil])
+      callHost("vaultState", ["touch": TouchVault.available(), "enrolled": TouchVault.stored(vault) != nil,
+                              "quickKey": QUICK_LABEL, "quickOn": !UserDefaults.standard.bool(forKey: QUICK_OFF_KEY)] as [String: Any])
     case "vaultEnroll":
       let ok = TouchVault.enroll(b["vault"] as? String ?? "", Data(base64Encoded: b["key"] as? String ?? "") ?? Data())
       callHost("vaultEnrolled", ["ok": ok])
@@ -788,15 +1125,40 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       TouchVault.open(b["vault"] as? String ?? "", b["reason"] as? String ?? "パスワードの保管庫を開く") { [weak self] raw, gone in
         self?.callHost("vaultKey", ["key": raw?.base64EncodedString() ?? "", "gone": gone] as [String: Any])
       }
-    case "vaultLedger": ledger = b["on"] as? Bool ?? false
+    case "vaultLedger":
+      ledger = b["on"] as? Bool ?? false
+      if ledger && !UserDefaults.standard.bool(forKey: QUICK_OFF_KEY) { _ = startQuick() } else { quickKey.unregister() }
+    case "vaultQuick":   // turn the shortcut on or off
+      let on = b["on"] as? Bool ?? false
+      let works = on && startQuick()
+      if !works { quickKey.unregister() }
+      UserDefaults.standard.set(!works, forKey: QUICK_OFF_KEY)
+      callHost("vaultQuick", ["on": works])
     case "copySecret": if let text = b["text"] as? String { copySecret(text) }
     case "pageHost":   // the site shown in this tab, told by the app itself (https only)
       guard let p = panels[id], let u = p.view.url, u.scheme == "https", let host = u.host else { callHost("webPwHost", [:] as [String: Any]); return }
+      if let token = b["token"] as? String {
+        guard token == p.creation["token"] as? String else { callHost("webPwHost", [:] as [String: Any]); return }
+        callHost("webPwHost", ["host": host, "user": p.userFor(host) ?? "", "token": token])
+        return
+      }
       if let a = p.armed, a.host == host, Date() < a.until {    // second step of a login already confirmed
         p.armed = nil; p.fill(host: host, user: a.user, pw: a.pw)
         callHost("webPwHost", ["done": true]); return
       }
       callHost("webPwHost", ["host": host, "user": p.userFor(host) ?? ""])
+    case "fillNewPassword":
+      guard ledger, let p = panels[id], let u = p.view.url, u.scheme == "https",
+            let host = b["host"] as? String, u.host == host, !neverSave().contains(host),
+            let token = b["token"] as? String, token == p.creation["token"] as? String,
+            let pw = b["pw"] as? String, let user = b["user"] as? String else {
+        callHost("webPwCreated", ["ok": false]); return
+      }
+      p.view.callAsyncJavaScript("return globalThis.dsFillNew(ticket, value, user)",
+        arguments: ["ticket": token, "value": pw, "user": user], in: nil, in: .defaultClient) { [weak self] result in
+          if case .success(let v) = result, v as? Bool == true { self?.callHost("webPwCreated", ["ok": true]) }
+          else { self?.callHost("webPwCreated", ["ok": false]) }
+      }
     case "fillWith":   // from the ledger. fill() checks again that the tab still shows this site
       guard let p = panels[id], let host = b["host"] as? String, let user = b["user"] as? String, let pw = b["pw"] as? String else { return }
       lastFill = (host, user, pw)
@@ -881,7 +1243,27 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       }
     }
   }
+  func startQuick() -> Bool { quickKey.register { [weak self] in self?.quick.toggle() } }
+  @objc func showQuick(_ s: Any?) { quick.show() }
+  // Another page (or the same one again) is loading: it tells again whether the ledger is in use
+  func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+    guard w === web else { return }
+    ledger = false; quick.close(); quickKey.unregister()
+  }
+  func runDemoQuick() {
+    web.callAsyncJavaScript(ProcessInfo.processInfo.environment["DAYSHIRUBE_DEMO_JS"] ?? "", arguments: [:], in: nil, in: .page) { r in
+      if case .failure(let e) = r { log("[demo-quick] js: \(e)") }
+      log("[demo-quick] shortcut: \(self.quickKey.on) ledger: \(self.ledger)")
+      self.quick.pinned = true; self.quick.show()
+      DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+        log("[demo-quick] visible: \(self.quick.panel.isVisible)")
+        if let path = self.snapshotPath, let png = self.quick.image() { try? png.write(to: URL(fileURLWithPath: path)) }
+        NSApp.terminate(nil)
+      }
+    }
+  }
   @objc func lockVault() {
+    quick.close()
     lastFill = nil
     panels.values.forEach { $0.armed = nil }
     callHost("vaultLock", "")
@@ -898,8 +1280,12 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     let p = Panel(id: id, zoom: web.pageZoom)
     p.onCredential = { [weak self] host, user, pw in self?.offerSave(host, user, pw) }
     p.onState = { [weak self] p in
+      var creation: [String: Any] = [:]
+      if let host = p.creation["host"] as? String, p.view.url?.scheme == "https",
+         host == p.view.url?.host, self?.neverSave().contains(host) == false { creation = p.creation }
       let e: [String: Any] = ["id": p.id, "url": p.view.url?.absoluteString ?? "", "title": p.view.title ?? "",
-                              "canBack": p.view.canGoBack, "canForward": p.view.canGoForward, "loading": p.view.isLoading, "icon": p.icon]
+                              "canBack": p.view.canGoBack, "canForward": p.view.canGoForward, "loading": p.view.isLoading, "icon": p.icon,
+                              "creation": creation]
       if let d = try? JSONSerialization.data(withJSONObject: e), let s = String(data: d, encoding: .utf8) {
         self?.web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webEvent(\(s))")
       }
@@ -943,7 +1329,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
 
   // ---- 窓・メニュー ----
   func windowShouldClose(_ s: NSWindow) -> Bool { NSApp.terminate(nil); return true }   // 窓を閉じたらアプリも終わる（serve は裏で動き続ける）
-  func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+  func applicationWillTerminate(_ n: Notification) { clearCopiedSecret() }
+  // false: closing the main window already quits (above). With true, the quick window going away while the main one is hidden quit the app.
+  func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
   func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { window.makeKeyAndOrderFront(nil); return true }
 
   @objc func zoom(_ s: NSMenuItem) {
@@ -1000,6 +1388,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     submenu(APP_NAME, [
       item("\(APP_NAME) について", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       .separator(),
+      item("パスワードをすばやく使う（\(QUICK_LABEL)）", #selector(showQuick(_:)), target: self), .separator(),
       item("\(APP_NAME) を隠す", #selector(NSApplication.hide(_:)), "h"),
       item("ほかを隠す", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
       item("すべてを表示", #selector(NSApplication.unhideAllApplications(_:))),
@@ -1031,6 +1420,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
 }
 
 let args = Array(CommandLine.arguments.dropFirst())
+#if CHROME_DEV
+if let origin = args.first, origin.hasPrefix("chrome-extension://") {
+  guard IS_DEV, origin == ChromeBridge.caller, ChromeBridge.trustedParent() else { exit(1) }
+  ChromeBridge.relay(origin)
+  exit(0)
+}
+#endif
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let host = Host()
@@ -1038,6 +1434,7 @@ func value(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 +
 host.directURL = value("--url").flatMap { URL(string: $0) }
 host.snapshotPath = value("--snapshot")
 host.wantFeatures = args.contains("--features")
+host.demoQuick = args.contains("--demo-quick")
 host.demoWeb = value("--demo-web").flatMap { URL(string: $0) }
 app.delegate = host
 app.run()
