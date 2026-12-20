@@ -69,6 +69,8 @@ import activity
 import tasks
 # Keep browser acceptance local and independent of account integrations.
 activity.days_activity = lambda days, *_args, **_kwargs: {day: [] for day in days}
+import update_notice
+update_notice.latest_release = lambda *args: None   # no request to GitHub
 tasks.deps_status=lambda **kwargs: {'items':[], 'counts':{}, 'checked_at':'2026-11-21T00:00:00'}
 tasks.refresh_icons=lambda **kwargs: {}
 tasks.plan_notify_loop=lambda: None
@@ -169,4 +171,4 @@ if '--starter-packs' in sys.argv:   # 新しく作ったワークスペースと
     packs.initialize_workspace(workspace)
 (root/'config.json').write_text(__import__('json').dumps({'workspace':str(workspace),'documents':str(source)}))
 print('Fixture:',root,flush=True)
-tasks.serve(8976)
+tasks.serve(int(os.environ.get('FIXTURE_PORT') or 8976))

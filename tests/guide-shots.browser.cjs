@@ -1,36 +1,22 @@
 // node tests/guide-shots.browser.cjs <playwright-core> - [保存先（既定 app/guide/ja/images）]
 // 使い方（#/guide）に載せる画面の写真を、見本のデータで撮り直す。画面を変えたら実行して、写真をコミットする。
+// The other photos (cards, menus, screens with a special state) come from tests/guide-shots-more.browser.cjs.
 // 見本のデータは架空のもの（人名・大枠・タスク）。テンプレートのワークスペースに足し、別のポートの試験サーバーで開く。
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const net = require("node:net");
 const { once } = require("node:events");
-const { spawn } = require("node:child_process");
+const { spawn, execFileSync } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
 
 const core = path.resolve(__dirname, "..");
 const out = path.resolve(process.argv[4] || path.join(core, "app/guide/ja/images"));
 
 const { sample, day, bday, iso, base } = require("./sample-workspace.cjs");
+const pcSample = require("./sample-pc.cjs");
 
 // PC と AI エージェントは、この PC の実際の状態・会話の記録を読む画面なので、API の答えを見本の値に差し替えて撮る
-function pcSample() {
-  const app = (n, v, cpu, c) => ({ n, path: `/Applications/${n}.app`, v, cpu, c, quit: false });
-  return {
-    platform: "macos", errors: [], fetched_at: `${day(0)}T10:39:00+09:00`,
-    mac: {
-      cores: 10, cpu: 18.5, top_cpu: [{ n: "ブラウザ", v: 9.2 }, { n: "チャット", v: 4.1 }, { n: "DayShirube", v: 1.6 }, { n: "表計算", v: 0.8 }],
-      top_mem: [{ n: "ブラウザ", v: 3400, c: 24 }, { n: "チャット", v: 1200, c: 6 }, { n: "表計算", v: 640, c: 2 }, { n: "DayShirube", v: 310, c: 3 }],
-      mem_total: 16, mem_free: 5.2, mem_used: 10.8, mem_compressed: 1.4, pressure: "normal", swap_total: 2, swap_used: 0.3,
-      power_source: "AC", battery: { charge: 86, charging: true, health: 94, cycles: 210 }, low_power: false, thermal: {},
-      disk_total: 494, disk_free: 212, uptime_days: 3.4,
-      apps: [app("ブラウザ", 3400, 9.2, 24), app("チャット", 1200, 4.1, 6), app("表計算", 640, 0.8, 2)],
-    },
-    ai: { groups: [{ n: "Claude Code", v: 420, c: 2, cpu: 1.2 }], mem: 420, c: 2 },
-    advice: [{ level: "ok", text: "いまは落ち着いています。重くなったら「30 秒見張る」で原因をつかめます。", quit: [] }],
-  };
-}
 function agentSample(work, workspace) {
   const days = (base0, pattern) => Object.fromEntries(pattern.map((k, i) => {
     const d = new Date(base); d.setDate(d.getDate() - i); if ([0, 6].includes(d.getDay())) return null; k = k || 4;   // 土日は空ける
@@ -65,15 +51,16 @@ async function run() {
     sample(ws, work);
     // 本人の AI の会話（~/.claude・~/.codex）を写さないよう、サーバーは空のホームで動かす
     const home = path.join(ws, ".shot-home"); fs.mkdirSync(home);
+    const PYTHONUSERBASE = execFileSync("python3", ["-c", "import site; print(site.getuserbase())"], { encoding: "utf8" }).trim();   // the packages live in the real home
     const probe = net.createServer().listen(0, "127.0.0.1");
     await once(probe, "listening");
     const port = probe.address().port;
     await new Promise((done) => probe.close(done));
     const origin = "http://127.0.0.1:" + port;
-    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws, HOME: home, CODEX_HOME: path.join(home, ".codex") }, stdio: "ignore" });
+    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws, HOME: home, PYTHONUSERBASE, CODEX_HOME: path.join(home, ".codex") }, stdio: "ignore" });
     for (let attempts = 0; ; attempts++) {
       try { const res = await fetch(origin + "/data.js"); await res.arrayBuffer(); if (res.ok) break; } catch {}
-      if (attempts === 80 || server.exitCode !== null) throw Error("試験サーバーが起動しませんでした");
+      if (attempts === 300 || server.exitCode !== null) throw Error("試験サーバーが起動しませんでした");
       await new Promise((done) => setTimeout(done, 100));
     }
     fs.mkdirSync(out, { recursive: true });
@@ -102,12 +89,8 @@ async function run() {
       { s: 480, e: 505, title: "サイトの公開手順を整理", session: "sample-activity-1", project: "web" },
       { s: 502, e: 520, title: "公開前の確認事項", session: "sample-activity-2", project: "web" },
     ] } }));
-    await shot("today-personal-edit", "#/today", '[data-today-view="personal"]', async () => {
+    await shot("today-activity-details", "#/today", '[data-today-view="personal"]', async () => {
       await page.locator('[data-today-view="personal"]').click();
-      await page.locator('.personal-timeline [data-personal-edit]').click();
-    }, '.ds-modal [role="dialog"]');
-    await page.keyboard.press("Escape");
-    await shot("today-activity-details", "#/today", ".personal-tl-scroll", async () => {
       await page.locator(".personal-tl-scroll .tl-act").click();
     }, '.ds-modal [role="dialog"]');
     await page.keyboard.press("Escape");
@@ -148,27 +131,16 @@ async function run() {
       },
     };
     await shot("settings-profile", "#/settings?tab=general", "[data-set-profile]", null, "[data-set-profile]");
-    await shot("settings-about", "#/settings?tab=about", "[data-set-about]", null, ".set-layout");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await shot("today-narrow", "#/today", '#view[data-route="today"] .now-card');
-    await page.setViewportSize({ width: 1280, height: 800 });
 
     // [写真の名前, 画面の URL]
     for (const [name, hash] of [["today", "today"], ["week", "week"], ["board", "board"], ["people", "people"], ["memo", "memo"], ["retro", "retro"],
-      ["docs", "docs"], ["launcher", "launcher"], ["chat", "chat"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["pc", "pc"], ["agent", "claude"]]) {
+      ["docs", "docs"], ["launcher", "launcher"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["agent", "claude?tab=usage"]]) {
       await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name], name === "start" ? ".start-wizard" : undefined);
       // Restore the default skin before opening the initial setup.
       if (name === "settings") await page.evaluate(() => lookSave({ skin: "" }));
     }
 
     await shot("start-intro", "#/start?step=intro", "[data-start-page=intro]");
-    // Screen tour (tour.js): the board's first explanation with the spotlight
-    await shot("tour", "#/board", "#view .board", async () => {
-      await page.evaluate(() => tourOpen(["board"]));
-      await page.keyboard.press("ArrowRight");
-      await page.waitForTimeout(400);
-    });
-    await page.keyboard.press("Escape");
     // はじめに: 完了画面と、設定のあとの「はじめの一歩」（今日の画面の上）
     await page.evaluate(() => localStorage.setItem(startAgentKey(), "claude"));
     await page.route((u) => u.pathname === "/api/start" && !u.search, async (r) => { const res = await r.fetch(); const j = await res.json();
@@ -188,26 +160,6 @@ async function run() {
     await page.reload();
     await shot("start-first-steps", "#/today", ".start-first", null, ".start-first");
     await page.evaluate(() => { localStorage.setItem("focus-first-steps-hide", "1"); sessionStorage.removeItem("shot-first-steps"); });
-
-    const isChatApi = url => url.pathname === "/api/chat";
-    await page.route(isChatApi, async r => {
-      const res = await r.fetch();
-      const body = await res.json();
-      await r.fulfill({ response: res, json: {
-        ...body, agents: body.agents?.map(agent => agent.id === "claude" ? { ...agent, ok: true } : agent),
-      } });
-    });
-    const permission = page.locator(".chat-pick").filter({ has: page.locator('[data-chat-pick-opt="mode"][data-v="auto-deny"]') });
-    await shot("chat-auto-deny", "#/chat", ".chat-input", async () => {
-      await page.evaluate(async () => {
-        await loadChat(true);
-        await chatNewConversation("claude");
-      });
-      await permission.locator("[data-chat-pick]").click();
-      await permission.getByRole("option", { name: /確認が必要な操作は自動で拒否/ }).click();
-      await permission.locator("[data-chat-pick]").click();
-    }, ".chat-pick.open .chat-pick-menu");
-    await page.unroute(isChatApi);
 
     const replySession = "sample-reply";
     await page.route(url => url.pathname === "/api/chat", r => {
@@ -265,6 +217,19 @@ async function run() {
         D.packs = res.packs;
       }
     });
+    // A tab group in the sidebar, opened (the sidebar shows while the pointer is at the left edge)
+    await page.evaluate(() => { D.ui = { ...D.ui, nav_folders: [{ name: "ときどき見る", routes: ["people", "retro"] }] }; applyNav(); });
+    await page.mouse.move(page.viewportSize().width / 2, 400);
+    await page.mouse.move(2, 400);
+    await page.locator("#nav > [data-nav-folder]").click();
+    await page.locator("[data-nav-folder-edit]").waitFor();
+    await page.waitForTimeout(600);
+    const group = await page.locator("#nav > [data-nav-folder]").boundingBox();
+    await page.screenshot({ path: path.join(out, "sidebar-tab-groups.png"), clip: { x: 0, y: Math.max(0, group.y - 150), width: 640, height: 370 } });
+    console.log("撮った: sidebar-tab-groups");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { D.ui = { ...D.ui, nav_folders: [] }; applyNav(); });
+
     // One paused pack, so the photo also shows the list of paused ones
     const pausePack = paused => page.evaluate(async on => { D.packs = (await api("/api/packs", { action: "pause", id: "ai-sessions", paused: on })).packs; }, paused);
     await pausePack(true);

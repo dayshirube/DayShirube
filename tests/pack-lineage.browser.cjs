@@ -111,6 +111,7 @@ const launch = require("./browser-launch.cjs");
       await tree.locator('.pk-br-pt[data-br-pt="t:1"]').click();
       assert.match(await detail.textContent(), /v1\.1\.0[\s\S]*この版から 1 本の枝/);
       await tree.locator('.pk-br-pt[data-br-pt="t:2"]').click();
+      if (shots) await page.locator("#drawer").evaluate(() => [...document.querySelectorAll("#drawer [role=tab], #drawer button")].find(el => el.textContent.trim().startsWith("版の履歴")).scrollIntoView({ block: "start" }));   // past the cover
       if (shots) await page.locator("#drawer").screenshot({ path: path.join(shots, scheme === "light" ? "pack-lineage-derived.png" : "pack-lineage-derived-dark.png") });
       await tree.getByRole("button", { name: "一覧", exact: true }).click();
       const nested = tree.locator('.pk-tree-row[data-pk-doc="morning-reading"] + .pk-tree [data-pk-doc="morning-reading-kids"]');
