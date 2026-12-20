@@ -268,10 +268,11 @@ function depsBadge() {
 }
 function depsSection() {
   if (!SERVED) return "";
-  const lab = { vuln: [tr("脆弱性あり"), "bad"], update: [tr("更新可能"), "up"], major: [tr("大きな更新（要確認）"), "up"], wait: [tr("更新待機中"), "wait"], ok: [tr("最新版"), "ok"] };
+  const lab = { vuln: [tr("脆弱性あり"), "bad"], update: [tr("更新可能"), "up"], major: [tr("大きな更新（要確認）"), "up"], wait: [tr("更新待機中"), "wait"], unknown: [tr("未確認"), "wait"], ok: [tr("最新版"), "ok"] };
   const d = DEPS;
-  const order = { vuln: 0, update: 1, major: 2, wait: 3, ok: 4 };
-  const items = d?.items?.slice().sort((a, b) => (order[a.status] ?? 5) - (order[b.status] ?? 5)) || [];
+  const order = { vuln: 0, unknown: 1, update: 2, major: 3, wait: 4, ok: 5 };
+  const advisory = (v) => `<small>${v.part ? tr("中の {0}: ", { 0: esc(`${v.part} ${v.part_version}`) }) : ""}${esc(v.id)} ${esc(v.severity || "")} ${esc(v.summary)}${v.fixed ? tr("（{0} で修正）", { 0: esc(v.fixed) }) : ""}</small>`;
+  const items = d?.items?.slice().sort((a, b) => (order[a.status] ?? 6) - (order[b.status] ?? 6)) || [];
   const body = !d ? `<p class="dev-note">${tr("調べています…")}</p>`
     : d.error ? `<p class="dev-note deps-bad">${esc(d.error)}</p>`
     : `<ul class="dev-list">${items.map((i) => {
@@ -282,7 +283,10 @@ function depsSection() {
           <strong>${esc(i.label || i.name)}</strong>
           <span><code>${esc(i.version)}</code>${next ? ` → <code>${esc(next)}</code>` : ""}</span>
           ${label ? `<span class="dev-status ${tone}">${label}</span>` : ""}</div>
-        ${(i.vulns || []).map((v) => `<small>${esc(v.id)} ${esc(v.severity || "")} ${esc(v.summary)}${v.fixed ? tr("（{0} で修正）", { 0: esc(v.fixed) }) : ""}</small>`).join("")}
+        ${(i.vulns || []).slice(0, 3).map(advisory).join("")}
+        ${i.vulns?.length > 3 ? `<details class="dev-note"><summary>${tr("ほか {0} 件", { 0: i.vulns.length - 3 })}</summary>${i.vulns.slice(3).map(advisory).join("")}</details>` : ""}
+        ${i.reviewed?.length ? `<small title="${esc(i.reviewed.map((v) => v.id).join("、"))}">${tr("読んで対応不要と確かめた告知 {0} 件", { 0: i.reviewed.length })}</small>` : ""}
+        ${i.unchecked?.length ? `<small>${tr("中の部品で未確認: {0}", { 0: esc(i.unchecked.join("、")) })}</small>` : ""}
         ${(i.held || []).map((h) => `<small>${esc(h.version)}: ${h.reason === "取り下げ" ? tr("取り下げられた版なので使いません") : esc(h.note)}</small>`).join("")}
         ${i.status !== "ok" && i.how ? `<small>${tr("上げ方: {0}", { 0: esc(i.how) })}</small>` : ""}</li>`;
     }).join("")}</ul>`;

@@ -26,5 +26,9 @@ Object.assign(UI_MESSAGES_EN, {
   "コマンドをコピー": "Copy command",
   "ダウンロードページを開く": "Open download page",
   "安全上の問題を直した版です。ダウンロードしたファイルを開いて更新してください。": "This version fixes a security problem. Open the downloaded file to update.",
-  "{0} のファイルをダウンロードして開くと、更新できます。": "Download and open the {0} file to update."
+  "{0} のファイルをダウンロードして開くと、更新できます。": "Download and open the {0} file to update.",
+  "未確認": "Not checked",
+  "中の {0}: ": "Inside, {0}: ",
+  "読んで対応不要と確かめた告知 {0} 件": "{0} advisories read, no action needed",
+  "中の部品で未確認: {0}": "Parts inside not checked: {0}"
 });

@@ -1,6 +1,7 @@
 """Bridge が使っている外部の部品（画面のライブラリ・Python のライブラリ・Codex）の版と、既知の脆弱性を調べて、上げる。
 
-  python3 tools/deps.py check            新しい版と、今の版の既知の脆弱性（OSV）を一覧にする
+  python3 tools/deps.py check            新しい版と、今の版の既知の脆弱性を一覧にする
+  python3 tools/deps.py check --strict   未対応の脆弱性か、調べられなかったものがあれば失敗で終わる（GitHub の毎日の確認用）
   python3 tools/deps.py update [名前…]   画面のライブラリを、同じ大きな版（x）の中の最新に上げる（名前が無ければ全部）
   python3 tools/deps.py update --major [名前…]   大きな版（x）も上げる（画面が壊れることがあるので、確かめてから）
   python3 tools/deps.py fetch 名前…      VENDOR.json に書いた今の版を取り寄せ直す（部品を新しく足したとき）
@@ -14,6 +15,8 @@
   GitHub の同じ版の印（raw.githubusercontent.com/nhn/tui.editor/）。ほかの場所からは取らない。
 - 各部品のライセンス文は <名前>.LICENSE.txt として一緒に取り寄せる（THIRD_PARTY_NOTICES.md から案内する）。
 - 脆弱性は OSV（api.osv.dev。Google の公開データベース）に、部品の名前と版だけを送って調べる。個人の情報は送らない。
+  OSV に載らない draw.io、部品の中の部品、配布版に同梱する Python などは tools/deps_watch.py が調べる。
+  調べる先が無いものは「未確認」と出す。読んで影響が無いと確かめた告知は tools/deps_reviewed.json に理由と期限を書く。
 - 守り（乗っ取られた版を入れないため）: npm で非推奨（取り下げ）にされた版は使わない。出てから COOLDOWN_DAYS 日たっていない版は
   待つ（乗っ取りの多くは数日で見つかって取り下げられる）。ただし今の版に既知の脆弱性があるときは、それを直す最小の版
   （OSV の「修正された版」以上で一番小さい版）だけは待たずに上げてよい（fix_version）。それより新しい版は待つ。
@@ -27,17 +30,21 @@ import fnmatch
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 import tarfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
+
+import deps_watch
 
 CORE = Path(__file__).resolve().parent.parent
 VENDOR = CORE / "app" / "vendor"
 MANIFEST = VENDOR / "VENDOR.json"
 REGISTRY = "https://registry.npmjs.org/"
-OSV = "https://api.osv.dev/v1/query"
 URL_HOSTS = ("https://uicdn.toast.com/", "https://raw.githubusercontent.com/jgraph/drawio/",
              "https://raw.githubusercontent.com/nhn/tui.editor/",   # license text only (not in the npm Toast UI package)
              "https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/")   # license text only (not in the npm package)
@@ -48,6 +55,8 @@ COOLDOWN_DAYS = 7
 def _get(url: str, data: bytes | None = None, timeout: int = 30) -> bytes:
     import http.client
     req = urllib.request.Request(url, data=data, headers={**UA, **({"Content-Type": "application/json"} if data else {})})
+    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
+        req.add_unredirected_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
     for attempt in range(3):   # プロキシ越しなどで途中で切れることがある → 取り直す（中身は呼び出し側で sha と照合する）
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -59,6 +68,10 @@ def _get(url: str, data: bytes | None = None, timeout: int = 30) -> bytes:
                                       check=True, capture_output=True, timeout=timeout * 4).stdout
             if attempt == 2:
                 raise
+        except (urllib.error.URLError, TimeoutError) as ex:   # a busy server or a lost connection, not a refusal
+            if attempt == 2 or getattr(ex, "code", 500) < 500:
+                raise
+            time.sleep(3 * (attempt + 1))
 
 
 def _ver(v: str) -> tuple:
@@ -126,72 +139,90 @@ def npm_targets(meta: dict, cur: str, now: bool = False, vulns: list[dict] | Non
             "held": held, "fix": fix if fix in ok else None}
 
 
-def osv(name: str, version: str, ecosystem: str = "npm") -> list[dict]:
-    """その版に当てはまる既知の脆弱性 [{id, summary, severity, fixed}]。"""
-    body = json.dumps({"package": {"name": name, "ecosystem": ecosystem}, "version": version}).encode()
-    out = []
-    for v in json.loads(_get(OSV, body)).get("vulns", []) or []:
-        fixed = sorted({e["fixed"] for a in v.get("affected", []) for r in a.get("ranges", []) for e in r.get("events", []) if "fixed" in e}, key=_ver)
-        sev = (v.get("database_specific") or {}).get("severity") or next((s.get("score") for s in v.get("severity", []) or []), None)
-        out.append({"id": v.get("id"), "summary": (v.get("summary") or v.get("details") or "")[:160], "severity": sev,
-                    "fixed": fixed[-1] if fixed else None, "fixed_all": fixed})
-    return out
+def known_vulns(name: str, x: dict) -> list[dict]:
+    """Advisories for the version of a bundled library, without those that were found not to apply."""
+    src = str(x.get("source") or "")
+    item = {"name": name, "version": x["version"]}
+    item["vulns"] = (deps_watch.repo_advisories(_get, src[7:], x["version"]) if src.startswith("github:")
+                     else deps_watch.osv(_get, {"package": {"name": name, "ecosystem": "npm"}, "version": x["version"]}))
+    deps_watch.split_reviewed(item, deps_watch.reviewed())
+    return item["vulns"]
 
 
 def _python_items() -> list[dict]:
-    items = []
+    """PyYAML of this computer, when it is not the version that a release carries (deps_watch.shipped)."""
+    import mac_app
     try:
         import yaml
-        items.append({"name": "PyYAML", "kind": "python", "version": yaml.__version__, "ecosystem": "PyPI",
-                      "how": "OS のパッケージ（sudo apt upgrade python3-yaml）で上げる。DayShirube が入れた分は tools/requirements-pyyaml.txt の版とハッシュを差し替える"})
-    except Exception:
-        pass
-    try:
-        import codex_setup
-        exe = codex_setup.find_bin()
-        if exe and codex_setup.is_managed(exe):
-            items.append({"name": "@openai/codex", "label": "Codex CLI", "kind": "codex", "version": codex_setup.PINNED, "ecosystem": "npm",
-                          "how": "本体の codex_setup.PINNED を確かめてから上げ、setup.py --install-codex で入れ直す（docs/agents.md）"})
-    except Exception:
-        pass
-    return items
+    except ImportError:
+        return []
+    if yaml.__version__ == mac_app.pinned("pyyaml")[0]:
+        return []
+    return [{"name": "PyYAML", "kind": "python", "version": yaml.__version__, "ecosystem": "PyPI",
+             "how": "OS のパッケージ（sudo apt upgrade python3-yaml）で上げる。DayShirube が入れた分は tools/requirements-pyyaml.txt の版とハッシュを差し替える"}]
+
+
+def _codex_latest(it: dict) -> None:
+    """A newer Codex, only when DayShirube installed the one in use."""
+    import codex_setup
+    exe = codex_setup.find_bin()
+    if exe and codex_setup.is_managed(exe):
+        latest = (npm_meta(it["name"]).get("dist-tags") or {}).get("latest")
+        it["latest"] = latest if _ver(latest) > _ver(it["version"]) else None
 
 
 def check() -> dict:
-    """{items: [{name, kind, version, same, latest, vulns, status, how?}], errors: []}。status: ok / update / major / vuln"""
+    """{items: [{name, kind, version, same, latest, vulns, reviewed, unchecked, status, how?}], errors: []}。
+    status: ok / update / major / wait / vuln / unknown（調べられない・調べる先が無い）"""
     import datetime as dt
-    res, errors = [], []
+    res, errors, rows = [], [], deps_watch.reviewed()
     for name, x in load_manifest().items():
-        cur = x["version"]
+        cur, meta = x["version"], {}
         it = {"name": name, "kind": "vendor", "version": cur, "files": list({**x.get("files", {}), **x.get("urls", {}), **{d + "/": 1 for d in x.get("dirs", {})}})}
         try:
-            it["vulns"] = [] if x.get("source") else osv(name, cur)   # GitHub から取る部品は OSV に載らない（リリースの告知で確かめる）
+            it["vulns"] = known_vulns(name, x)
         except Exception as ex:
             errors.append(f"{name}: 脆弱性を調べられません（{ex}）")
             it["vulns"] = None
+        own = it["vulns"]
         try:
-            it.update(npm_targets(pkg_meta(name, x), cur, vulns=it["vulns"]))   # 修正版は待ち期間を飛ばす
+            meta = pkg_meta(name, x)
+            it.update(npm_targets(meta, cur, vulns=own))   # 修正版は待ち期間を飛ばす
         except Exception as ex:
             errors.append(f"{name}: 版を調べられません（{ex}）")
-        res.append(it)
-    for it in _python_items():
         try:
-            it["vulns"] = osv(it["name"], it["version"], it["ecosystem"])
-            if it["ecosystem"] == "npm":
-                it["latest"] = (npm_meta(it["name"]).get("dist-tags") or {}).get("latest")
+            known, it["unchecked"] = deps_watch.parts(name, x, (meta.get("versions") or {}).get(cur) or {}, VENDOR)
+            inside = deps_watch.part_vulns(_get, known)
+            if own is not None:
+                it["vulns"] = own + inside
         except Exception as ex:
-            errors.append(f"{it['name']}: 調べられません（{ex}）")
+            errors.append(f"{name}: 中の部品を調べられません（{ex}）")
+            it["vulns"] = own or None
+        res.append(it)
+    try:
+        others = deps_watch.shipped()
+    except Exception as ex:
+        errors.append(f"配布版の部品を読めません（{ex}）")
+        others = []
+    for it in _python_items() + others:
+        try:
+            deps_watch.check_shipped(_get, it)
+            if it["kind"] == "codex":
+                _codex_latest(it)
+        except Exception as ex:
+            errors.append(f"{it.get('label') or it['name']}: 調べられません（{ex}）")
             it["vulns"] = None
         res.append(it)
     for it in res:
-        cur = _ver(it["version"])
+        deps_watch.split_reviewed(it, rows)
         it["status"] = ("vuln" if it.get("vulns") else
+                        "unknown" if it.get("vulns") is None else
                         "update" if it.get("same") else
                         "major" if it.get("latest") else
                         "wait" if any(h["reason"] == "待ち" for h in it.get("held") or []) else "ok")
         it["pulled"] = [h for h in it.get("held") or [] if h["reason"] == "取り下げ"]
     return {"checked_at": dt.datetime.now().isoformat(timespec="seconds"), "items": res, "errors": errors,
-            "counts": {k: sum(1 for i in res if i["status"] == k) for k in ("vuln", "update", "major", "wait", "ok")},
+            "counts": {k: sum(1 for i in res if i["status"] == k) for k in ("vuln", "update", "major", "wait", "unknown", "ok")},
             "pulled": sum(len(i.get("pulled") or []) for i in res)}
 
 
@@ -393,7 +424,7 @@ def update(names: list[str] | None = None, major: bool = False, now: bool = Fals
             continue
         cur = x["version"]
         try:
-            vulns = [] if x.get("source") else osv(name, cur)
+            vulns = known_vulns(name, x)
         except Exception:
             vulns = []   # 調べられないときは、ふだんどおり待ち期間を守る
         tg = npm_targets(pkg_meta(name, x), cur, now=now, vulns=vulns)
@@ -423,14 +454,19 @@ def _changelog(line: str) -> None:
 
 
 def text(r: dict) -> str:
-    lab = {"vuln": "⚠ 脆弱性あり", "update": "↑ 上げられる", "major": "↑ 大きな更新あり（確かめてから）", "wait": "… 新しい版を待ち中", "ok": "✓ 最新"}
+    lab = {"vuln": "⚠ 脆弱性あり", "update": "↑ 上げられる", "major": "↑ 大きな更新あり（確かめてから）", "wait": "… 新しい版を待ち中", "unknown": "? 未確認", "ok": "✓ 最新"}
     rows = []
     for i in r["items"]:
         nxt = i.get("same") if i["status"] == "update" else i.get("latest") if i["status"] in ("major", "vuln") else None
         rows.append(f"{lab[i['status']]:<20} {i.get('label') or i['name']:<20} {i['version']}{f' → {nxt}' if nxt and nxt != i['version'] else ''}")
         for v in i.get("vulns") or []:
             fx = f"（{v['fixed']} で修正）" if v.get("fixed") else ""
-            rows.append(f"    {v['id']} {v.get('severity') or ''} {v['summary']}{fx}")
+            inside = f"［中の {v['part']} {v['part_version']}］" if v.get("part") else ""
+            rows.append(f"    {inside}{v['id']} {v.get('severity') or ''} {v['summary']}{fx}")
+        if i.get("reviewed"):
+            rows.append(f"    影響なしと確認済み {len(i['reviewed'])}件: {', '.join(v['id'] for v in i['reviewed'])}（{min(v['until'] for v in i['reviewed'])} まで）")
+        if i.get("unchecked"):
+            rows.append(f"    中の部品で未確認: {', '.join(i['unchecked'])}")
         if i.get("fix"):
             rows.append(f"    {i['fix']}: 脆弱性の修正版なので、待ち期間を飛ばして上げられる")
         for h in i.get("held") or []:
@@ -439,7 +475,7 @@ def text(r: dict) -> str:
             rows.append(f"    上げ方: {i['how']}")
     rows += [f"  ! {e}" for e in r["errors"]]
     c = r["counts"]
-    rows.append(f"脆弱性 {c['vuln']}件・上げられる {c['update']}件・大きな更新 {c['major']}件・待ち {c['wait']}件"
+    rows.append(f"脆弱性 {c['vuln']}件・上げられる {c['update']}件・大きな更新 {c['major']}件・待ち {c['wait']}件・未確認 {c['unknown']}件"
                 + (f"・取り下げられた版 {r['pulled']}件（使わない）" if r.get("pulled") else "") + f"（{r['checked_at']}）")
     if c["vuln"] or c["update"]:
         rows.append("上げるとき: python3 tools/deps.py update")
@@ -529,6 +565,8 @@ if __name__ == "__main__":
     if not a or a[0] == "check":
         r = check()
         print(json.dumps(r, ensure_ascii=False, indent=1) if "--json" in a else text(r))
+        if "--strict" in a and (r["errors"] or r["counts"]["vuln"]):
+            sys.exit(1)
     elif a[0] == "fetch" and a[1:]:
         print("\n".join(fetch(a[1:])))
     elif a[0] == "bundle-licenses" and a[1:]:

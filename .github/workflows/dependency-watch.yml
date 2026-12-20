@@ -1,0 +1,33 @@
+# Looks up known vulnerabilities in everything a release ships (tools/deps.py check), every day and without a computer running.
+# It fails when an advisory is open or something could not be checked, and GitHub then sends a notification.
+# Fix it with tools/deps.py update, or record in tools/deps_reviewed.json why the advisory does not apply (docs/release.md).
+name: Dependency watch
+
+on:
+  schedule:
+    - cron: '17 22 * * *'   # 07:17 in Japan; GitHub delays jobs that start on the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.repository == 'dayshirube/DayShirube'   # not in forks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13'
+      - name: Check known vulnerabilities
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # raises the request limit of the public API; read only
+        run: |
+          set -o pipefail
+          python tools/deps.py check --strict | tee result.txt || failed=1
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "${failed:-0}"

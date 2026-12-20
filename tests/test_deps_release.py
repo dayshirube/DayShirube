@@ -28,7 +28,8 @@ class ReleasedCopyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tool = Path(tmp) / "tools" / "deps.py"
             tool.parent.mkdir()
-            tool.write_bytes((CORE / "tools/deps.py").read_bytes())
+            for name in ("deps.py", "deps_watch.py"):
+                (tool.parent / name).write_bytes((CORE / "tools" / name).read_bytes())
             done = subprocess.run([sys.executable, tool, "update"], capture_output=True, text=True, timeout=30)
         self.assertEqual(done.returncode, 1)
         self.assertIn("git checkout", done.stderr)

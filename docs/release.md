@@ -2,6 +2,7 @@
 
 > 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
 > 最終更新 2026-12-20
+> 変更履歴: 2026-12-20 脆弱性の確認を GitHub の毎日の自動実行に移し、部品の中の部品・draw.io・同梱の Python も対象に
 > 変更履歴: 2026-12-20 「安全のための更新」の出し方を追加。部品の一覧と更新は Git の作業コピーだけに
 > 変更履歴: 2026-12-20 Mac アプリの「前の版に戻す」を追加
 > 変更履歴: 2026-12-20 リリースノートの記事（`app/releases/`）と `release.py article` を追加
@@ -242,18 +243,25 @@ Toast UI Editor は公式配布元から取得後、空のチェック項目を�
 
 PowerPoint の図表設定は継承した値に書き込まず、配置の書き戻しを幅・高さと上下左右に限定する。Monaco は同梱の TypeScript だけを使い、外部ワーカーの指定を拒否する。どちらもアーカイブの照合後に `tools/deps.py` で変更し、変更後のハッシュを記録する。元の処理が変わったときやワーカーが一つに定まらないときは更新が止まる。新版の処理を確認し、変更の要否を見直してから `tests/test_deps_viewers.py` と `node --test tests/vendor-security.test.cjs` で再取得と動作を確かめる。
 
-画面のライブラリ（`app/vendor/` の marked・DOMPurify・Mermaid・Toast UI Editor・Monaco・draw.io の表示用）と、PyYAML・Codex CLI の版を調べ、既知の脆弱性があれば知らせる。
+画面のライブラリ（`app/vendor/` の marked・DOMPurify・Mermaid・Toast UI Editor・Monaco・draw.io の表示用）と、配布版に入るもの（Python と中の OpenSSL・SQLite など、PyYAML、truststore、WebView2 SDK、NSIS、Codex CLI）の版を調べ、既知の脆弱性があれば知らせる。
 
 ```bash
 python3 tools/deps.py check              # 新しい版と、今の版の既知の脆弱性
+python3 tools/deps.py check --strict     # 未対応の脆弱性か、調べられなかったものがあれば失敗で終わる
 python3 tools/deps.py update             # 画面のライブラリを、同じ大きな版（x）の中で上げる
 python3 tools/deps.py update --major     # 大きな版も上げる（画面が壊れることがあるので、確かめてから）
 python3 tools/deps.py update --now <名前> # 待ち期間をすべて飛ばす（手で確かめたうえで急ぐとき）
 ```
 
+- **毎日の確認**: GitHub の `.github/workflows/dependency-watch.yml` が毎朝7時台に `check --strict` を走らせます。PC を開いていなくても動きます。失敗すると、この予定を最後に変えた人へ GitHub が通知します（GitHub の通知設定で Actions の失敗を受け取る設定が要ります）。対応するまで毎日失敗します。公開リポジトリに60日動きがないと、GitHub が予定を止めます。
+- **知らせが来たら**: ①直した版があれば上げる ②読んで DayShirube に影響しないと確かめたら、`tools/deps_reviewed.json` に告知の番号・部品・版・理由・期限（100日以内）を書く。版が変わるか期限が過ぎると、また出ます。「たぶん大丈夫」では書きません。
+- **未確認**: 調べる先が無いもの（NSIS）と、中の版を確かめられない部品は「未確認」と出します。毎日の確認は失敗にしません。通信の失敗などで調べられなかったときは「未確認」と出し、失敗にします。
 - 出る場所: Git の作業コピーだけです。配布版では一覧を出さず、調べる通信もしません。`/api/deps` の更新と `deps.py update` も断ります（試していない組み合わせを利用者の PC で作らないため）。
 - 画面: 設定の左の欄の「開発者」に、脆弱性があれば「⚠ 脆弱性 n」、上げられる部品があれば「↑n」が付く（脆弱性はサイドバーの下にも出る）。開くと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
-- 調べ方: 版は npm の公式レジストリ（draw.io は npm に公式の版が無いので、GitHub の jgraph/drawio のリリース）、脆弱性は OSV（api.osv.dev。draw.io は載らないのでリリースの告知で確かめる）。送るのは部品の名前と版だけ。
+- 調べ方: 版は npm の公式レジストリ（draw.io は npm に公式の版が無いので、GitHub の jgraph/drawio のリリース）、脆弱性は OSV（api.osv.dev）。送るのは部品の名前と版だけ。OSV は載っていない部品にも「0件」と答えるので、次のものは `tools/deps_watch.py` が別に調べる。
+  - draw.io: 開発元の GitHub の告知を読み、版の範囲と比べる。
+  - 部品の中の部品: Mermaid と draw.io は `*.DEPENDENCIES.LICENSE.txt` の一覧、ほかは npm の依存の情報と、ファイルに残る DOMPurify の版を使う。
+  - Python: 公式の版のコミットと、版の番号の両方で調べ、同じ 3.13 系で直ったと記録のあるものだけを除く。中の OpenSSL などの版は python-build-standalone の一覧、告知は Alpine Linux のものを使う。
 - 待ち期間: 出てから7日たっていない版は上げない（乗っ取られた版の多くは数日で見つかって取り下げられる）。ただし今の版に既知の脆弱性があるときは、それを直す最小の版（OSV の修正された版以上で一番小さい版）だけは待たずに上げる（`fix_version`）。それより新しい版は待つ。
 - PyYAML は版を固定し、自動では上げない。`tools/requirements-pyyaml.txt`（版と PyPI の全ファイルの SHA-256）を、初回起動（`first_run.py` が `pip --require-hashes` で入れる）と Mac アプリの作成（`mac_app.py`）が使う。上げるときは脆弱性の知らせを見てから、このファイルの版とハッシュを差し替える。Windows の同梱分（`windows_app.py` の `YAML_WHEEL`・`YAML_SHA256`）も同じ版にそろえる（`tests/test_pyyaml_pin.py` で確かめる）。
 - 取り寄せ: npm の公式レジストリ（公開されている sha512 と照らし合わせる）と、Toast UI の公式 CDN（HTTPS）と、draw.io の公式リポジトリのリリースの印の中身（`raw.githubusercontent.com/jgraph/drawio/v<版>/`）だけ。中身と版・sha256 は `app/vendor/VENDOR.json`。
