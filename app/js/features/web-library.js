@@ -34,6 +34,7 @@ function webLibVisit(url, title) {
   api("/api/web-library", { action: "visit", url: u.href, title }).then((r) => {
     WEBLIB.bookmarks = r.bookmarks || WEBLIB.bookmarks; WEBLIB.history = r.history || WEBLIB.history;
     if (WEBLIB.tab === "history") webLibRefresh();
+    document.dispatchEvent(new Event("web-library-visited"));
   }).catch(() => { /* history is best effort */ });
 }
 
