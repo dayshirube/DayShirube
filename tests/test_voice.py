@@ -59,6 +59,37 @@ class VoiceTest(unittest.TestCase):
         self.assertEqual(voice._recognize(decode, "Names.", 1000, ""), "かきくけこ")
         self.assertEqual(calls, [("Names.", 1000), ("", 0)])
 
+    def test_second_decode_still_loops_but_surrounding_words_survive(self):
+        for loop, mora in [("じゃ" * 15, "じゃ"), ("じゃ、" * 5 + "じゃ", "じゃ"),
+                           ("じゃジャ" * 4, "じゃ"), ("あ" * 12, "あ")]:
+            with self.subTest(loop=loop):
+                text = "速さより、" + loop + "なくて会話です。"
+                self.assertEqual(voice._recognize(lambda *_: text, "Names.", 1000, ""),
+                                 "速さより、" + mora + "なくて会話です。")
+
+    def test_loop_retry_prefers_clean_result_and_keeps_context_if_retry_is_empty(self):
+        first = "今日は" + "じゃ" * 12 + "なくて明日。"
+        for retry, expected in [("今日は違います。", "今日は違います。"),
+                                ("", "今日はじゃなくて明日。"), ("ジャ" * 10 + "ー。", "今日はじゃなくて明日。")]:
+            with self.subTest(retry=retry):
+                self.assertEqual(voice._recognize(lambda hint, _: first if hint else retry,
+                                                  "Names.", 1000, ""), expected)
+        self.assertEqual(voice._recognize(lambda *_: "ジャ" * 8 + "ー。", "", 0, ""), "")
+
+    def test_multiple_loops_keep_original_script_and_other_words(self):
+        text = "次は" + "ジャ" * 9 + "なくて、" + "ま" * 7 + "た明日。"
+        self.assertEqual(voice._recognize(lambda *_: text, "Names.", 0, ""), "次はジャなくて、また明日。")
+
+    def test_short_repeats_numbers_and_non_kana_are_preserved(self):
+        for text in ("じゃじゃ馬、はいはい。ジャジャジャジャジャー。", "000000000000", "AB" * 12, "来週、来週、来週。"):
+            self.assertEqual(voice._recognize(lambda *_: text, "Names.", 1000, ""), text)
+
+    def test_short_kana_loop_stays_out_of_preview_and_prompt(self):
+        loop = "あ" * 6
+        with patch.object(voice, "warmup", return_value=1234), patch.object(voice, "_via_server", return_value=loop):
+            self.assertEqual(voice.preview(b"RIFF0000WAVE", "ja")["text"], "")
+        self.assertNotIn(loop, voice.build_prompt("ja", [], loop))
+
     def test_normal_result_uses_only_one_decode(self):
         with patch.object(voice, "clean", wraps=voice.clean) as clean:
             self.assertEqual(voice._recognize(lambda *_: "星舟計画を開く。", "Names.", 1000, ""), "星舟計画を開く。")

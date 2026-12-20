@@ -153,8 +153,30 @@ def _compact_text(text: str) -> str:
     return re.sub(r"[\W_]+", "", text.casefold())
 
 
+# Fold kana for matching only. One-to-one translation keeps original offsets intact.
+_TO_HIRAGANA = {c: c - 0x60 for c in range(ord("ァ"), ord("ヶ") + 1)}
+_KANA_LOOP = re.compile(r"([ぁ-ゖ][ゃゅょぁぃぅぇぉゎ]?)(?:[、,\s]*\1){5,}")
+
+
+def _trim_kana_loops(text: str) -> str:
+    """Keep one mora in context, but ignore segments made entirely of a loop."""
+    folded = text.translate(_TO_HIRAGANA)
+    if not _KANA_LOOP.search(folded):
+        return text
+    if not _compact_text(_KANA_LOOP.sub("", folded).replace("ー", "")):
+        return ""
+    pieces = []
+    start = 0
+    for match in _KANA_LOOP.finditer(folded):
+        pieces.append(text[start:match.end(1)])
+        start = match.end()
+    pieces.append(text[start:])
+    return "".join(pieces)
+
+
 def _has_repetition(text: str) -> bool:
-    return bool(re.search(r"(.{3,60}?)\1{2,}", _compact_text(text)))
+    return bool(_KANA_LOOP.search(text.translate(_TO_HIRAGANA))
+                or re.search(r"(.{3,60}?)\1{2,}", _compact_text(text)))
 
 
 def build_prompt(lang: str, words: list[str], prev: str = "") -> str:
@@ -190,10 +212,15 @@ def clean(text: str) -> str:
 
 def _recognize(decode: Callable[[str, int], str], prompt: str, audio_ctx: int, prev: str) -> str:
     text = clean(decode(prompt, audio_ctx))
+    if not (prompt or audio_ctx):
+        return _trim_kana_loops(text)
     compact = _compact_text(text)
     echoes_previous = len(compact) >= 8 and _compact_text(prev).endswith(compact)
-    if (prompt or audio_ctx) and (_has_repetition(text) or echoes_previous):
-        return clean(decode("", 0))
+    if _has_repetition(text) or echoes_previous:
+        retry = _trim_kana_loops(clean(decode("", 0)))
+        if not retry and not echoes_previous and _KANA_LOOP.search(text.translate(_TO_HIRAGANA)):
+            return _trim_kana_loops(text)
+        return retry
     return text
 
 
