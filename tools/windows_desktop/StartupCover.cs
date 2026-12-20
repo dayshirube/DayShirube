@@ -59,7 +59,10 @@ internal sealed partial class DayShirube
         try
         {
             cover = page;
-            Controls.Add(page);   // behind `status` until the mark is loaded
+            SuspendLayout();   // Add puts it behind the menu, where it would fill the menu's row too
+            Controls.Add(page);
+            Controls.SetChildIndex(page, Controls.GetChildIndex(status) + 1);   // behind `status` until the mark is loaded
+            ResumeLayout();
             await page.EnsureCoreWebView2Async(environment);
             if (cover != page)
                 return;

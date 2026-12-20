@@ -1,6 +1,7 @@
 # Windows 版のインストールと配布
 
 > 最終更新 2026-12-20
+> 変更履歴 2026-12-20 導入の試験に、画面がメニューの下に隠れていないかの確認を追加
 > 変更履歴 2026-12-20 画面の上のカードでも新しい版を知らせるように
 > 変更履歴 2026-12-07 公開試験版のタグと配布ファイルの確認を追記
 > 変更履歴 2026-12-06 インストール後のテスト通知の確認項目を追記
@@ -70,6 +71,7 @@ python tools/windows_installer.py --preview --makensis "${env:ProgramFiles(x86)}
 powershell.exe -NoProfile -File tests/windows-setup-smoke.ps1 -Setup dist/windows-preview/DayShirube-Setup.exe
 ~~~
 
+- 導入の試験は、画面の上端がアプリのメニューの下端より下にあるかも調べます。窓を開く試験なので、`-SkipDesktop` を付ける CI では動きません。
 - 安定版は版と変更履歴を確定して `--preview` を外します。`dist/windows/` に EXE と `.exe.sha256` が出ます。
 - 公開試験版は実機で確認した EXE と SHA-256 を GitHub Releases のプレリリースに添付します。公式サイトの日英ページにはその版のタグを含む EXE と SHA-256 のリンクを掲載します。公開後に両ページのリンクと取得したファイルを照合します。
 - Authenticode を導入したら、許可する署名証明書の SHA-256 を `DAYSHIRUBE_UPDATE_CERT_SHA256` に設定してアプリをビルドします。更新に使うセットアップを署名・タイムスタンプし、署名後の最終ファイルからチェックサムを作り直します。実行直前にも SHA-256 と署名を再検証します。証明書の交代時は新旧の SHA-256 をカンマ区切りで含めた版を先に配ります。

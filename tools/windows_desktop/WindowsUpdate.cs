@@ -239,7 +239,7 @@ internal sealed partial class DayShirube
         application.DropDownItems.Add(T("終了", "Exit"), null, (sender, args) => Close());
         menu.Items.Add(application);
         Controls.Add(menu);
-        menu.BringToFront();
+        menu.SendToBack();   // docking goes from back to front: the menu takes its row first, the page fills the rest
         MainMenuStrip = menu;
     }
 

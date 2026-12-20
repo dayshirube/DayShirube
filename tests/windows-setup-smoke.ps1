@@ -84,6 +84,33 @@ function Assert-FirstScreen($process) {
     } 'WebView2 renders the first-run page'
 }
 
+# The page must start below the application menu, not underneath it.
+function Assert-PageBelowMenu($process) {
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $type = [Windows.Automation.AutomationElement]::ControlTypeProperty
+    $name = [Windows.Automation.AutomationElement]::NameProperty
+    $isMenu = New-Object Windows.Automation.AndCondition(
+        (New-Object Windows.Automation.PropertyCondition($type, [Windows.Automation.ControlType]::MenuItem)),
+        (New-Object Windows.Automation.PropertyCondition($name, 'DayShirube')))
+    $notTitle = New-Object Windows.Automation.NotCondition(
+        (New-Object Windows.Automation.PropertyCondition($type, [Windows.Automation.ControlType]::TitleBar)))
+    $found = @{}
+    Wait-For {
+        $process.Refresh()
+        $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        $found.Menu = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $isMenu)
+        $found.Pages = @($window.FindAll([Windows.Automation.TreeScope]::Children, $notTitle) |
+            Where-Object { $_.Current.BoundingRectangle.Height -gt 100 })   # everything but the menu row
+        $found.Menu -and $found.Pages.Count -gt 0
+    } 'Application menu and page area'
+    $bottom = $found.Menu.Current.BoundingRectangle.Bottom
+    foreach ($page in $found.Pages) {
+        $top = $page.Current.BoundingRectangle.Top
+        if ($top -lt $bottom) { throw "The menu covers the top of the page (menu ends at $bottom, page starts at $top)." }
+    }
+}
+
 function Invoke-UiRequest([string]$Language, [bool]$WithFocus, [string]$HostHeader) {
     $desktopPort = [int](Get-Content $portFile -Raw)
     $request = [Net.HttpWebRequest]::Create("http://127.0.0.1:$desktopPort/api/ui")
@@ -147,6 +174,7 @@ try {
 
     if (!$SkipDesktop) {
         $desktop = Start-Desktop
+        Assert-PageBelowMenu $desktop
         if ($CheckWindowContent) { Assert-FirstScreen $desktop }
         $desktopPort = [int](Get-Content $portFile -Raw)
         $addresses = @(Get-NetTCPConnection -LocalPort $desktopPort -State Listen | Select-Object -ExpandProperty LocalAddress)
