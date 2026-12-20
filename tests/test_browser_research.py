@@ -138,6 +138,33 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(c[c.index("--tools")+1], "WebSearch,WebFetch")
         self.assertIn("--strict-mcp-config", c)
 
+    def test_page_questions_have_no_web_or_tools(self):
+        cmd = research.command("codex", sys.executable, offline=True)
+        self.assertIn('web_search="disabled"', cmd)
+        self.assertNotIn('web_search="live"', cmd)
+        claude = research.command("claude", sys.executable, offline=True)
+        self.assertEqual(claude[claude.index("--tools")+1], "")
+        self.assertNotIn("--allowedTools", claude)
+        output = json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Brief [1]"}})
+        with patch.object(research, "command", return_value=[sys.executable, "-c",
+                "import sys; assert 'sample' in sys.stdin.read(); print(sys.argv[1])", output]) as make:
+            result = self.finish(self.call(action="ask", agent="codex", question="Why?", pages=["sample"]))
+            make.assert_called_once_with("codex", sys.executable, offline=True)
+        self.assertEqual(result["answer"], "Brief [1]")
+        self.assertEqual(result["searches"], 0)
+        self.assertNotIn("report", result)
+        self.assertNotIn("sample", str(result))
+
+    def test_page_question_limits(self):
+        for pages in [[], [""], ["a"]*9, ["x"*6001], ["x"*6000]*5, [42], "string"]:
+            with self.assertRaises(ValueError):
+                self.call(action="ask", agent="claude", question="Why?", pages=pages)
+        for q in ["", " ", "x"*1001]:
+            with self.assertRaises(ValueError):
+                self.call(action="ask", agent="codex", question=q, pages=["sample"])
+        with patch.object(research, "redact", return_value="hidden"), self.assertRaises(ValueError):
+            self.call(action="ask", agent="codex", question="Why?", pages=["sample"])
+
     def test_invalid(self):
         for topic in ["", "x"*401]:
             with self.assertRaises(ValueError):

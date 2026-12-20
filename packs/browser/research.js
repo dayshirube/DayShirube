@@ -1,6 +1,7 @@
 // Source material stays in memory until the user explicitly asks for a chat draft.
-function browserResearch({button,root,groups,openSource,appendNote}) {
+function browserResearch({button,root,groups,openSource,appendNote,currentTask}) {
   const auto=browserAutoResearch(root,openSource,appendNote);
+  const assistant=browserAssistant({root,button,body,appendNote,currentTask});
   const native=new Map();
   let serial=0;
   if (window.DayShirubeHost) {
@@ -43,7 +44,9 @@ function browserResearch({button,root,groups,openSource,appendNote}) {
   }
   function outline(text) {
     const {known,pending}=classify(text);
-    const part=(name,items)=>items.length ? `<strong>${name}</strong><ul>${items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
+    const actions=x=>`<div class="wb-links">${button("follow",tr("AIに聞く"),x)}${button("resolved",tr("確認済みにする"),x)}</div>`;
+    const part=(name,items)=>items.length ? `<strong>${name}</strong><ul>${items.map(x=>
+      `<li>${esc(x)}${items===pending?actions(x):""}</li>`).join("")}</ul>`:"";
     return part(tr("未確認・次にすること"),pending)+part(tr("分かったこと"),known);
   }
   function links(id) {
@@ -89,7 +92,7 @@ function browserResearch({button,root,groups,openSource,appendNote}) {
       </div>`;
   }
   function controls() {
-    return `${auto.launcher()}<small>${tr("選んだページの本文とURL、タスク名と調査メモを下書きに入れます。送信前に内容を確認してください。")}</small>
+    return `${assistant.controls()}${auto.launcher()}<strong>${tr("チャットの下書き")}</strong><small>${tr("選んだページの本文とURL、タスク名と調査メモを下書きに入れます。送信前に内容を確認してください。")}</small>
       <div class="wb-ai">${button("summary",tr("要約する"))}${button("compare",tr("比較する"))}
       ${button("analyze",tr("分析する"))}${button("report",tr("資料を作る"))}</div>
       ${button("organize",tr("調査を整理する"))}${button("urls",tr("URLだけ渡す"))}
@@ -128,7 +131,7 @@ function browserResearch({button,root,groups,openSource,appendNote}) {
       await chatOpenDraft(prompt.join("\n"),{valid:()=>status.isConnected});
     } finally { status.textContent=""; delete status.dataset.busy; }
   }
-  return {launcher:auto.launcher,links,refs,materials,refKey,reference,refButton,shelf,controls,draft,classify,outline};
+  return {assistant,launcher:auto.launcher,investigate:auto.investigate,links,refs,materials,refKey,reference,refButton,shelf,controls,draft,classify,outline};
 }
 
 // Web-only reports are independent of the current tab and work-set contents.
@@ -399,5 +402,9 @@ function browserAutoResearch(root,openSource,appendNote) {
     if (report) await useResult(a,i);
   });
   if (active) poll("status");
-  return {launcher};
+  function investigate(query) {
+    if (!busy && !active) { topic=query.trim(); report=null; error=""; }
+    show();
+  }
+  return {launcher,investigate};
 }
