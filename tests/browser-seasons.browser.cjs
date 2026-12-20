@@ -38,6 +38,22 @@ const launch = require('./browser-launch.cjs');
     assert.deepEqual(await query.evaluate(el=>[el===document.activeElement,el.value,el.selectionStart,el.selectionEnd]),
       [true,'調査を続ける',2,4]);
 
+    const bow = scene.locator('.wb-rainbow');
+    // This slot clears after a rainy morning. A focus refresh must not extend it.
+    await page.clock.setSystemTime(local('2027-03-01T10:59:59'));
+    await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+    assert.equal(await scene.getAttribute('data-weather'),'rain');
+    assert(!await bow.isVisible());
+    await page.clock.fastForward(1000);
+    assert.equal(await scene.getAttribute('data-weather'),'clear');
+    assert(await bow.isVisible());
+    await page.clock.fastForward(20*60000-1);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    assert(await bow.isVisible());
+    await page.clock.fastForward(1);
+    assert(!await bow.isVisible());
+    assert.equal(await query.inputValue(),'調査を続ける');
+
     await page.clock.setSystemTime(local('2027-03-08T08:00:00'));
     await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
     assert.equal(await scene.getAttribute('data-weather'),'fog');
@@ -46,6 +62,19 @@ const launch = require('./browser-launch.cjs');
     const weather = page.locator('.wb-weather select');
     assert.equal(await weather.inputValue(),'auto');
     await weather.selectOption('clear');
+    assert(!await bow.isVisible());
+    await weather.selectOption('rain');
+    await weather.selectOption('clear');
+    assert(await bow.isVisible());
+    assert.equal(await bow.evaluate(e=>getComputedStyle(e).animationName),'wb-rainbow-in');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await bow.evaluate(e=>getComputedStyle(e).animationName),'none');
+    assert(await bow.isVisible());
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await weather.selectOption('fog');
+    assert(!await bow.isVisible());
+    await weather.selectOption('clear');
+    assert(!await bow.isVisible());
     // Simulate resuming after a clock change, also across a year boundary.
     const skies = new Set();
     for (const [month,season] of [['06','summer'],['09','autumn'],['12','winter'],['01','winter'],['03','spring']]) {
@@ -175,6 +204,9 @@ const launch = require('./browser-launch.cjs');
       assert(await scene.locator(selector).first().isVisible());
       await page.emulateMedia({reducedMotion:'no-preference'});
     }
+    await weather.selectOption('rain');
+    await weather.selectOption('clear');
+    assert(!await bow.isVisible(), 'No rainbow at night');
     await weather.selectOption('rain');
     assert.equal(await query.inputValue(),'調査を続ける');
     await page.clock.resume();

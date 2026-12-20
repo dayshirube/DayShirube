@@ -68,8 +68,9 @@ const browserObservations = (() => {
   function read(code) {
     const now = Date.now();
     if (latest?.code === code && (latest.pending || (now >= latest.start && now < latest.until))) return latest;
-    // Keep solar timing stable during a refresh of the same station.
-    const record = latest = {code, start:now, solar:latest?.code === code ? latest.data?.solar : null};
+    // Keep the same sky during a refresh, but never reuse another airport's sky.
+    const previous = latest?.code === code ? latest.data : null;
+    const record = latest = {code, start:now, solar:previous?.solar, sky:previous?.weather};
     record.pending = api("/api/browser-weather?station="+code).then(data => {
       const age = Date.now() - data.observed*1000;
       const hasWeather = Object.hasOwn(labels,data.weather);
@@ -177,6 +178,49 @@ const browserObservations = (() => {
     load();
   }
 
+  // Keep the last reading only in this page. A new tab can reuse the same
+  // observation without restarting the rainbow or carrying it to another airport.
+  const rainbowDuration = 20*60000;
+  let lastSky;
+  function rainbowUntil(now, scene, weather, code, record) {
+    const {period, season} = scene.dataset;
+    const mode = browserWeather.mode;
+    const time = now.getTime();
+    if (mode === "auto") {
+      lastSky = null;
+      if (period === "night" || weather !== "clear") return 0;
+      // Automatic skies are deterministic. Reconstruct the preceding slot even
+      // when the tab first opens just after a change.
+      const [hour, previous] = {morning:[5,"night"], day:[11,"morning"], evening:[16,"day"]}[period];
+      const start = new Date(now).setHours(hour,0,0,0);
+      if (time >= start + rainbowDuration) return 0;
+      const before = new Date(start-1);
+      return browserWeather.at(before,season,previous) === "rain" ? start + rainbowDuration : 0;
+    }
+
+    const live = mode === "live";
+    const source = live ? code : "manual";
+    if (lastSky?.source !== source || time < lastSky?.time) lastSky = null;
+    if (live && record?.pending) {
+      return period !== "night" && record.sky === "clear" ? lastSky?.until ?? 0 : 0;
+    }
+    // A fallback after a missing report must never count as a clearing sky.
+    if (live && !record?.data?.weather) {
+      lastSky = null;
+      return 0;
+    }
+    const observed = live ? record.data.observed*1000 : time;
+    let until = 0;
+    if (period !== "night" && weather === "clear") {
+      if (lastSky?.weather === "rain" && (!live ||
+          (observed > lastSky.observed && observed-lastSky.observed <= 3600000))) {
+        until = time + rainbowDuration;
+      } else if (lastSky?.weather === "clear") until = lastSky.until;
+    }
+    lastSky = {source, time, observed, weather, until};
+    return until;
+  }
+
   function update(scene, now, period, next) {
     const badge = scene.parentElement.querySelector(".wb-observation");
     const live = browserWeather.mode === "live";
@@ -191,6 +235,7 @@ const browserObservations = (() => {
     let weather = fallback, text = "", values = "", observed = "";
     if (code) {
       if (record.pending) {
+        weather = record.sky ?? fallback;
         text = name(code)+" · "+tr("取得中…");
         if (scene.waiting !== record.pending) {
           scene.waiting = record.pending;
@@ -210,6 +255,13 @@ const browserObservations = (() => {
       }
     } else if (live) text = tr("設定で観測地点を選択");
     scene.dataset.weather = weather;
+    const until = rainbowUntil(now, scene, weather, code, record);
+    const bow = scene.querySelector(".wb-rainbow");
+    bow.setAttribute("display", until > now ? "inline" : "none");
+    if (until > now) {
+      bow.setAttribute("transform", scene.dataset.period === "evening" ? "translate(1200 0) scale(-1 1)" : "");
+      next = Math.min(next, until);
+    }
     badge.hidden = !live;
     if (badge.dataset.station !== (code || "")) {
       scene.forecast?.close();

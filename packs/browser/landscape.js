@@ -146,6 +146,25 @@ const browserLandscape = (() => {
         <path opacity=".65" d="M149 14h.1M318 18h.1M464 21h.1M748 10h.1M941 39h.1M1103 52h.1"/>
         <path class="wb-meteor" opacity="0" fill="#fff" stroke="none" d="M1110 5l74-17-73 20a1.6 1.6 0 1 1-1-3Z"/>
       </g>
+      <g class="wb-rainbow" display="none">
+        <defs>
+          <radialGradient id="wb-rainbow-light" gradientUnits="userSpaceOnUse"
+              cx="0" cy="0" r="1" gradientTransform="translate(951 168) scale(196 161)">
+            <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+            <stop offset=".80" stop-color="#fffcf1" stop-opacity=".15"/>
+            <stop offset=".84" stop-color="#e9ddff" stop-opacity=".28"/>
+            <stop offset=".86" stop-color="#b18bf6" stop-opacity=".63"/>
+            <stop offset=".88" stop-color="#8088f7" stop-opacity=".67"/>
+            <stop offset=".90" stop-color="#66ceff" stop-opacity=".74"/>
+            <stop offset=".92" stop-color="#68e1ab" stop-opacity=".78"/>
+            <stop offset=".94" stop-color="#fff790" stop-opacity=".88"/>
+            <stop offset=".96" stop-color="#ffb567" stop-opacity=".84"/>
+            <stop offset=".98" stop-color="#ff797b" stop-opacity=".74"/>
+            <stop offset="1" stop-color="#ffb5ac" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect x="750" width="402" height="132" fill="url(#wb-rainbow-light)"/>
+      </g>
       <g class="wb-wisps" fill="var(--mist)">
         <path d="M0 53q54-9 92-2t85 1l76 3H-40v-2zm147-25 91 1 69 4H194zm583 20 57-6 49 2 67-3 98 7zm319-17q37-7 62-3t89-3h40v6z"/>
         <path d="M23 84l117-5 206 7H23zm748-7 119-8 139 8z"/>
