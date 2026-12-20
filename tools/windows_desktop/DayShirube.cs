@@ -117,7 +117,7 @@ internal sealed partial class DayShirube : Form
         ClientSize = new Size(1180, 720);
         MinimumSize = new Size(480, 360);
         StartPosition = FormStartPosition.CenterScreen;
-        status.Text = T("DayShirube を起動しています…", "Starting DayShirube…");
+        PrepareStartup();
         Controls.Add(view);
         Controls.Add(status);
         status.BringToFront();
@@ -135,6 +135,7 @@ internal sealed partial class DayShirube : Form
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
             if (closing || IsDisposed)
                 return;
+            ShowCover(environment);
             await view.EnsureCoreWebView2Async(environment);
             var browser = view.CoreWebView2;
             browser.Settings.IsWebMessageEnabled = false;
@@ -159,10 +160,13 @@ internal sealed partial class DayShirube : Form
             browser.NavigationCompleted += (s, e) =>
             {
                 if (e.IsSuccess)
-                    status.Hide();
-                else if (status.Visible && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+                    LiftCover();
+                else if (!firstScreenReady && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+                {
+                    DropCover();
                     status.Text = T("DayShirube の画面を読み込めませんでした。ウィンドウを開き直してください。",
                                     "DayShirube could not load the workspace. Reopen the window to try again.");
+                }
             };
 
             browser.Navigate(url.AbsoluteUri);

@@ -98,7 +98,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `launcher_apps.py` | ランチャー: スタートメニューのアプリを探す |
 | `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
 | `windows_setup.py` `start.sh` | デスクトップから開く（Windows 側のショートカット） |
-| `windows_app.py` `windows_desktop/DayShirube.cs` | Windows 単体用 ZIP と専用ウィンドウの `DayShirube.exe`。`first_run.py --desktop` でサーバーを裏で起動し、起動確認後に WebView2 で同じ画面を開く |
+| `windows_app.py` `windows_desktop/DayShirube.cs` `windows_desktop/StartupCover.cs` | Windows 単体用 ZIP と専用ウィンドウの `DayShirube.exe`。`first_run.py --desktop` でサーバーを裏で起動し、起動確認後に WebView2 で同じ画面を開く |
 | `mac_app.py` `mac_desktop/DayShirube.swift` | Mac の `DayShirube.app`。Swift の窓（WKWebView）が同梱の Python で `first_run.py --from-app --window` を動かし、出てきたアドレスを開く。組み立て・署名・DMG は `mac_app.py`（`mac_desktop/DayShirube.entitlements` はマイクの権限） |
 | `windows_installer.py` `windows_desktop/DayShirube.nsi` | Windows のユーザー単位のセットアップ、ファイルの入れ替え、アンインストール |
 | `update_notice.py` | Windows 版と配布 ZIP で新しい版を、Git の作業コピーで安全のための更新を調べ、Mac 版と同じカードで知らせる（入れ替えはしない。ボタンはリリースのページを開くか、`git pull` をコピーする） |

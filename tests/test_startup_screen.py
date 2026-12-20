@@ -31,6 +31,16 @@ class StartupScreen(unittest.TestCase):
         self.assertIn('"startup.html", "startup.css"', read("tools/dev_app.py"))
         self.assertIn("/bridge/app/startup.html", read("tools/mac_desktop/DayShirube.swift"))
 
+    def test_windows_app_shows_the_same_page(self):
+        source = read("tools/windows_desktop/StartupCover.cs")
+        self.assertIn('"app", "startup.html"', source)
+        self.assertIn('source / "StartupCover.cs"', read("tools/windows_app.py"))   # the compiler gets a fixed list of files
+        css = read("app/startup.css")
+        for color in re.findall(r"FromArgb\(0x(..), 0x(..), 0x(..)\)", source):   # no flash before the page is drawn
+            self.assertIn("#" + "".join(color), css)
+        self.assertIn('id="startup"', read("app/startup.html"))
+        self.assertIn("getElementById('startup')", source)
+
 
 if __name__ == "__main__":
     unittest.main()

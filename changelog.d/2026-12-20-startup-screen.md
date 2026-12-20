@@ -1,1 +1,1 @@
-- Draw the bridge of the app icon while DayShirube starts, in the Mac app, the browser and on the phone. A reload shows the shape of the open screen instead of an empty page.
+- Draw the bridge of the app icon while DayShirube starts, in the Mac and Windows apps, the browser and on the phone. A reload shows the shape of the open screen instead of an empty page.
