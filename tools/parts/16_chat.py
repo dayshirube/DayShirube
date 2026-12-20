@@ -75,6 +75,7 @@ CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作
                       "試算や選んで反映する依頼では先に書き込まない。"
                       "\n\n複数工程の作業を頼まれたら、着手時に update_plan または TodoWrite で本人向けの短いToDoを原則3〜6項目作り、"
                       "そのまま順に進め、工程ごとに同じリストの完了と実行中（1件）を更新する。最後の確認が済んだら全件を完了にし、未確認や中断した項目は残す。"
+                      "TodoWrite が後から読み込むツールの一覧にあるときは、ToolSearch で読み込んで使う。"
                       "どちらの機能もなければ途中報告の独立した発言で、1行目を【ToDo】、以降は1行1項目で - [x] 完了、- [>] 実行中、- [ ] 未着手 の形式で毎回全項目を示す。"
                       "単純な操作・質問・相談では不要。作業用ToDoをタスク管理には登録しない。"
                       "\n\n文献調査の結果は、確かめた文献を refs（番号付きの文献カード。本文の [1] から移動できる）、見つけた画像を gallery（1枚ずつ出典つき）で示せる。"
@@ -1311,7 +1312,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                                                                chat_outside.GUIDANCE if watch_outside else "",
                                                                worklog_guidance() if mode != "reply" else "",
                                                                place_guidance(cwd) if mode != "reply" else "", skill_hint, extra_system, plan_hint, _chat_ending(language))))),
-            "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *mode_args, *ws_args]
+            "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *mode_args, *ws_args,
+            *(chat_steps.CLAUDE_ARGS if mode != "reply" else ())]
     launch_settings = {}
     if mode == "auto-deny":
         launch_settings["permissions"] = {"denyInsteadOfPrompting": True}
@@ -1339,7 +1341,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     for d in _chat_mentioned_dirs(message, cwd) if mode != "reply" else []:
         argv += ["--add-dir", d]
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
-    env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **plan_env)
+    env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **chat_steps.CLAUDE_ENV, **plan_env)
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     events = job["events"]

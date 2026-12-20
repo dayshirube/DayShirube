@@ -15,6 +15,7 @@ Object.assign(UI_MESSAGES_EN, {
   "{total}件 完了": "All {total} done",
   "途中で終了 {done}/{total}": "Stopped at {done}/{total}",
   "ここで停止": "Stopped here",
+  "進み具合の記録なし": "Progress not recorded",
   "ファイルを読んでいます…": "Reading files…",
   "探しています…": "Searching…",
   "ファイルを探しています…": "Finding files…",

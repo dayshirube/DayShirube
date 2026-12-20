@@ -620,8 +620,8 @@ function chatApply(run, r) {
       const m = msgs.findLast(x => x.bid === e.id) || live();
       m.bid = e.id;
       m.text = e.text;
-      // An isolated checklist is complete only when the full message arrives.
-      if (chatSteps.read(m)) m.live = false;
+      // A checklist at the end of a message is complete only when the full message arrives.
+      if (chatSteps.parse(m.text).rows) m.live = false;
     }
     else if (e.k === "steps") {
       const last = msgs.at(-1);
@@ -990,7 +990,7 @@ function chatOpenAIKeyFormHtml(m) {
   return m._formHtml;
 }
 
-function chatMsgHtml(m, cwd, agent, index) {
+function chatMsgHtml(m, cwd, agent, index, keepPlan = false) {
   if (m.role === "compaction") return `<div class="chat-meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
@@ -1014,9 +1014,11 @@ function chatMsgHtml(m, cwd, agent, index) {
   }
   if (m.role === "skill_feedback") return effectFeedback(m);
   if (m.role === "meta") return m.text ? `<div class="chat-meta">${esc(m.text)}</div>` : "";
-  const typing = chatTyping(m), full = m.text || "";
+  // A checklist is shown as the plan card, so only the words around it are left here.
+  const typing = chatTyping(m), words = (text) => keepPlan ? text : chatSteps.strip(text, m.live || typing);
+  const full = words(m.text || "");
   const wl = !m.live && !typing && full && full.match(WL_RE);
-  const body = typing ? full.slice(0, m.shown) : wl ? full.replace(WL_RE, "").trim() : full;
+  const body = typing ? words(m.text.slice(0, m.shown)) : wl ? full.replace(WL_RE, "").trim() : full;
   let html = "";
   if (body) {   // 出し終えた返事は、整えた HTML を覚えておく（流している返事の描き直しのたびに、全部を整え直さないように）
     const complete = !m.live && !typing;
@@ -1073,8 +1075,8 @@ function chatFilesHtml(files, key) {
 function chatItems(msgs, cwd, agent, sid) {
   const out = []; let files = new Map(), turn = 0;
   let owner = -1, slot = -1, plan;
-  const finishPlan = running => {
-    if (plan?.length && owner >= 0) out.splice(slot, 0, chatSteps.card(plan, running, msgs[owner], owner));
+  const finishPlan = (running, end = msgs.length) => {
+    if (plan?.length && owner >= 0) out.splice(slot, 0, chatSteps.card(plan, running, msgs[owner], owner, chatSteps.untracked(msgs.slice(owner + 1, end))));
     plan = null;
   };
   const tail = chatRunOfMsgs(msgs) ? msgs.length - (msgs[msgs.length - 1]?.live && !msgs[msgs.length - 1].text ? 1 : 0) : -1;  // 応答中なら、末尾のツールのまとまりは開いて、最後の1件を「実行中」に
@@ -1082,7 +1084,7 @@ function chatItems(msgs, cwd, agent, sid) {
   for (let k = 0; k < msgs.length; k++) {
     if (msgs[k].role === "user" || msgs[k].role === "handoff") { flush(); turn = k + 1; }
     if (msgs[k].role === "user") {
-      finishPlan(false);
+      finishPlan(false, k);
       owner = k;
       slot = out.length + 1;
     }
@@ -1090,11 +1092,11 @@ function chatItems(msgs, cwd, agent, sid) {
     const snapshot = chatSteps.read(msgs[k]);
     if (snapshot && owner >= 0) {
       plan = snapshot;
-      continue;
+      if (msgs[k].role === "steps" || !chatSteps.strip(msgs[k].text, msgs[k].live)) continue;   // words around the list stay as a message
     }
     if (msgs[k].role === "steps") continue;
     if (msgs[k].role !== "tool") {
-      const html = chatMsgHtml(msgs[k], cwd, agent, k);
+      const html = chatMsgHtml(msgs[k], cwd, agent, k, owner < 0);
       if (html) out.push(html);   // 空の所要時間など、DOM に出ない項目は数えない
       continue;
     }

@@ -1,5 +1,10 @@
 """Translate a provider's per-turn checklist without exposing tool inputs or reasoning."""
 
+# Claude Code offers its checklist tool only when it is named in --allowedTools. Without this setting it
+# offers TaskCreate/TaskUpdate, which report one change at a time; TodoWrite sends the whole list.
+CLAUDE_ARGS = ("--allowedTools", "TodoWrite")
+CLAUDE_ENV = {"CLAUDE_CODE_ENABLE_TASKS": "0"}
+
 
 def snapshot(rows, *, legacy=False):
     if not isinstance(rows, list) or len(rows) > 100:
