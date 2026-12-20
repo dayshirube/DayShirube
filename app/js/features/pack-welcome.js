@@ -4,6 +4,11 @@
 "use strict";
 
 const packWelcomeStarting = new Set();
+const packWelcomeConfirming = new Set();
+
+function packWelcomeKey(p) {
+  return JSON.stringify([p.id, p.welcome.installation]);
+}
 
 // 入れたパックの画面と、振られたキー（applyNav の後に読む）
 function packWelcomeScreens(p) {
@@ -82,7 +87,7 @@ function packStartFor(r) {
 function packStartCard() {
   const old = $("#pkStart");
   const p = packStartFor(route());
-  if (!p) { old?.remove(); return; }
+  if (!p || packWelcomeConfirming.has(packWelcomeKey(p))) { old?.remove(); return; }
   if (old?.dataset.pkStart === p.id && old.dataset.state === p.welcome.state) return;
   const started = p.welcome.state === "started" && p.welcome.session;
   const card = document.createElement("aside");
@@ -139,14 +144,19 @@ document.addEventListener("click", async e => {
   if (b.closest("#drawer")) closeDrawer();
   if (b.hasAttribute("data-pk-welcome-start")) return packWelcome(id, true);
   if (b.hasAttribute("data-pk-welcome-open")) return openChatSession(p.welcome.session, true);
+  const key = packWelcomeKey(p);
+  if (packWelcomeConfirming.has(key)) return;
+  packWelcomeConfirming.add(key);
   b.disabled = true;
+  packStartCard();
   try {
     const res = await api("/api/packs", {action: "welcome-ready", id, installation: p.welcome.installation});
-    D.packs = res.packs;
-    packStartCard();
-    render(false);
+    if (packWelcomeRefresh(res.packs) && route() === "packs") render(false);
   } catch (err) {
     b.disabled = false;
     toast(tr("保存できませんでした: {error}", {error: err.message}), "err");
+  } finally {
+    packWelcomeConfirming.delete(key);
+    packStartCard();
   }
 });

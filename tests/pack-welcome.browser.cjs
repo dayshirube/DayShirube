@@ -126,11 +126,22 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await cancel.evaluate(el => el === document.activeElement), true);
     await cancel.click();
     await page.setViewportSize({ width: 1200, height: 900 });
-    // 「自分で始める／準備できた」で閉じると、開き直しても出ない
+    // Dismissing the welcome card keeps the mounted pack screen and persists after reload.
     await page.goto(origin + '/#/pm');
     await start.waitFor();
-    await start.locator('[data-pk-welcome-ready]').first().click();
+    const close = start.getByRole('button', {name:'閉じる', exact:true});
+    await page.evaluate(() => document.querySelector('#view').appendChild(document.createElement('span')).id = 'welcome-render-probe');
+    const failSave = route => route.fulfill({status: 500, json: {error: 'Test save failure'}});
+    await page.route('**/api/packs', failSave, {times: 1});
+    await close.click();
+    await page.locator('#toast').filter({hasText:'Test save failure'}).waitFor();
+    await close.waitFor();
+    const saved = page.waitForResponse(res => res.url() === origin + '/api/packs' && res.request().method() === 'POST' && res.ok());
+    await close.click();
     await start.waitFor({state:'detached'});
+    await saved;
+    await page.waitForFunction(() => D.packs.find(p => p.id === 'pm')?.welcome?.state === 'ready');
+    assert.equal(await page.locator('#welcome-render-probe').count(), 1, 'Closing the card preserves the mounted screen');
     await page.reload();
     await page.waitForTimeout(800);
     assert.equal(await start.count(), 0);
