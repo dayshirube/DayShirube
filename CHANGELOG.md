@@ -5,6 +5,8 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.11.1（2026-12-20）
+- 「スライド」パックに、Mac で .pptx を直接直すときの手順と、Keynote の見た目で確かめる手順（`pptx-mac`）を足しました。
+- `pptx-mac` の説明に、Quick Look と Keynote での PNG 書き出しと、既存ファイルや書類の保持を Mac 実機で確かめた結果を記載しました。
 - Avoid macOS Command Line Tools prompts when reading Git status or backing up and syncing a workspace without Git.
 
 ## 1.11.0（2026-12-17）
