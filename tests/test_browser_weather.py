@@ -119,3 +119,24 @@ class BrowserWeatherTests(unittest.TestCase):
             self.response.read.side_effect = [TimeoutError(), "not json", "{}", '{"properties":{"timeseries":[null]}}']
             for _ in range(4):
                 self.assertFalse(weather.forecast("RJTT"))
+
+    def test_solar_events_match_tokyo_almanac(self):
+        # NAOJ Tokyo (sea level), June and December 2026. Allow rounding and
+        # the difference between a standard horizon and almanac corrections.
+        for date, dawn, dusk in (("06-21", "04:25", "19:00"), ("12-20", "06:46", "16:31")):
+            def stamp(time):
+                return datetime.fromisoformat(f"2026-{date}T{time}:00+09:00").timestamp()
+            noon = stamp("12:00")
+            solar = weather._solar_events((35.6581, 139.7414), noon)
+            events = {kind: at for at, kind in solar["events"] if abs(at - noon) < 43200}
+            self.assertAlmostEqual(events["rise"], stamp(dawn), delta=120)
+            self.assertAlmostEqual(events["set"], stamp(dusk), delta=120)
+
+    def test_polar_day_and_night_and_missing_coordinates(self):
+        for month, daylight in [(6, True), (12, False)]:
+            now = datetime(2026, month, 21, tzinfo=timezone.utc).timestamp()
+            self.assertEqual(weather._solar_events((78.25, 15.47), now),
+                             {"initialDaylight": daylight, "events": []})
+        for lat, valid in [(None, False), (91, False), (35.553, True)]:
+            self.response.read.return_value = json.dumps([dict(self.report, lat=lat, lon=139.781)])
+            self.assertEqual("solar" in weather._fetch("RJTT"), valid)

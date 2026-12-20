@@ -47,6 +47,45 @@ def _readings(report):
     return readings
 
 
+def _solar_events(point, now):
+    """Find UTC horizon crossings around the report, including adjacent local dates."""
+    lat, lon = map(math.radians, point)
+    sin_lat, cos_lat = math.sin(lat), math.cos(lat)
+    # Standard apparent sunrise/sunset at a level horizon, including refraction.
+    horizon = math.sin(math.radians(-0.833))
+
+    def up(at):
+        # USNO approximate solar coordinates: https://aa.usno.navy.mil/faq/sun_approx
+        days = (at - 946728000) / 86400  # J2000.0
+        anomaly = math.radians(357.529 + 0.98560028 * days)
+        mean = math.radians(280.459 + 0.98564736 * days)
+        lng = mean + math.radians(1.915 * math.sin(anomaly) + 0.020 * math.sin(2 * anomaly))
+        tilt = math.radians(23.439 - 0.00000036 * days)
+        ra = math.atan2(math.cos(tilt) * math.sin(lng), math.cos(lng))
+        decl = math.asin(math.sin(tilt) * math.sin(lng))
+        hour = math.tau * (at % 86400 / 86400 - 0.5) + lon + mean - ra
+        return sin_lat * math.sin(decl) + cos_lat * math.cos(decl) * math.cos(hour) >= horizon
+
+    # Bracket crossings, then refine to the nearest display minute. No crossing
+    # is a valid result at high latitudes. UTC avoids assumptions about local DST.
+    start = int(now // 600) * 600 - 36 * 3600
+    daylight = up(start)
+    result = {"initialDaylight": daylight, "events": []}
+    for end in range(start + 600, start + 72 * 3600 + 1, 600):
+        if up(end) == daylight:
+            continue
+        lo, hi = end - 600, end
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if up(mid) == daylight:
+                lo = mid
+            else:
+                hi = mid
+        daylight = not daylight
+        result["events"].append([((hi + 30) // 60) * 60, "rise" if daylight else "set"])
+    return result
+
+
 def _fetch(station):
     connection = http.client.HTTPSConnection(_HOST, timeout=6)
     try:
@@ -74,6 +113,7 @@ def _fetch(station):
                 if (type(lat) in (int, float) and -90 <= lat <= 90
                         and type(lon) in (int, float) and -180 <= lon <= 180):
                     result["point"] = (round(lat, 3), round(lon, 3))
+                    result["solar"] = _solar_events(result["point"], now)
                 return result
     return {}
 

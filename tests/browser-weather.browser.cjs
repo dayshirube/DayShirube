@@ -144,6 +144,51 @@ const launch = require("./browser-launch.cjs");
     await dialog.getByRole("button",{name:"閉じる"}).click();
     await dialog.waitFor({state:"detached"});
     await settings.click();
+    // These boundaries intentionally disagree with the fixed scenery clock.
+    const at = t => new Date("2026-06-"+t+"+09:00");
+    const period = () => page.locator(".wb-scene").getAttribute("data-period");
+    await page.clock.pauseAt(at("02T15:00:59"));
+    readings = {tempC:12, humidity:90, solar:{initialDaylight:false,events:[
+      [at("02T06:30:00")/1000,"rise"],[at("02T16:31:00")/1000,"set"],
+      [at("03T06:29:00")/1000,"rise"],[at("03T16:32:00")/1000,"set"]
+    ]}};
+    await station.selectOption("RJAA");
+    await shown("日の出 06:30 · 日の入り 16:31");
+    assert.equal(await period(),"day");
+    await query.fill("keep my search");
+    const beforeDusk = requests.length;
+    await page.clock.fastForward(1000);
+    assert.equal(await period(),"evening");
+    assert.equal(requests.length,beforeDusk);
+    await page.clock.fastForward(90*60000);
+    await shown("成田 · 雪");
+    assert.equal(await period(),"night");
+    await page.clock.fastForward(at("03T06:28:59")-at("02T16:31:00"));
+    await shown("日の出 06:29 · 日の入り 16:32");
+    assert.equal(await period(),"night");
+    await page.clock.fastForward(1000);
+    assert.equal(await period(),"morning");
+    const height = () => page.locator(".wb-scene").evaluate(el=>parseFloat(el.style.getPropertyValue("--y")));
+    const lowSun = await height();
+    await page.clock.fastForward(5*60000);
+    assert(await height() < lowSun);
+    assert.equal(await query.inputValue(),"keep my search");
+    await page.clock.fastForward(175*60000);
+    await shown("成田 · 雪");
+    assert.equal(await period(),"day");
+    for (const [code,initialDaylight,label,expected] of [
+      ["RJFF",true,"終日昼間","day"],["RJOO",false,"終日夜間","night"]
+    ]) {
+      readings = {solar:{initialDaylight,events:[]}};
+      await station.selectOption(code);
+      await shown(label);
+      assert.equal(await period(),expected);
+    }
+    readings = {};
+    await station.selectOption("RJTT");
+    await shown("羽田 · 雪");
+    assert.equal(await period(),"morning");
+    assert.doesNotMatch(await badge.textContent(),/日の出|日の入り|終日/);
     await mode.selectOption("auto");
     assert(!(await badge.isVisible()));
     assert(!(await station.isVisible()));

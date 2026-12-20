@@ -10,6 +10,38 @@ const browserWeather = {
     else localStorage.setItem(this.key, value);
     document.querySelectorAll("ds-browser-lake").forEach(scene => scene.refresh());
   },
+  // UTC events can straddle the device's midnight, especially for overseas stations.
+  sunlight(now, solar) {
+    if (typeof solar?.initialDaylight !== "boolean" || !Array.isArray(solar.events)) return null;
+    const minute = 60000;
+    let daylight = solar.initialDaylight, rise = -Infinity, set = Infinity;
+    const times = [];
+    for (const [seconds, kind] of solar.events) {
+      const at = seconds * 1000;
+      const date = new Date(at);
+      if (date.toDateString() === now.toDateString()) {
+        const time = date.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+        times.push(kind === "rise" ? tr("日の出 {time}", {time}) : tr("日の入り {time}", {time}));
+      }
+      if (at <= now) {
+        daylight = kind === "rise";
+        if (daylight) rise = at;
+      } else if (kind === "set" && set === Infinity) set = at;
+    }
+    const label = times.join(" · ") || (daylight ? tr("終日昼間") : tr("終日夜間"));
+    const next = solar.events.find(([seconds]) => seconds * 1000 > now);
+    if (!daylight) return {period:"night", label, next:next ? next[0]*1000 : Infinity};
+
+    // Leave a daytime band even on short winter days.
+    const third = (set-rise)/3;
+    const morning = Math.min(180*minute, third), evening = Math.min(90*minute, third);
+    const dawnEnd = rise + morning, duskStart = set - evening;
+    if (now >= dawnEnd && now < duskStart) return {period:"day", label, next:duskStart};
+    const dawn = now < dawnEnd;
+    const progress = dawn ? (now-rise)/morning : (set-now)/evening;
+    return {period:dawn ? "morning" : "evening", label,
+      height:(20 + 22*(1-progress)**2)+"%", next:Math.min(dawn ? dawnEnd : set, now.getTime()+5*minute)};
+  },
   at(now, season, period) {
     const mode = this.mode;
     if (mode !== "auto" && mode !== "live") return mode;
@@ -36,13 +68,11 @@ const browserLandscape = (() => {
       if (!this.isConnected || document.hidden) return;
       const now = new Date();
       const [end, period] = periods.find(([hour]) => now.getHours() < hour);
-      this.dataset.period = period;
       this.dataset.season = ["winter", "spring", "summer", "autumn"][Math.floor(((now.getMonth() + 1) % 12) / 3)];
-      const fallback = browserWeather.at(now, this.dataset.season, period);
       // Local midnight also covers month changes, including leap years.
       const next = new Date(now);
       next.setHours(end, 0, 0, 0);
-      const deadline = browserObservations.update(this, fallback, next.getTime());
+      const deadline = browserObservations.update(this, now, period, next.getTime());
       this.timer = setTimeout(this.refresh, deadline - now);
     };
     connectedCallback() {

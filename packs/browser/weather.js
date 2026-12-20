@@ -68,7 +68,8 @@ const browserObservations = (() => {
   function read(code) {
     const now = Date.now();
     if (latest?.code === code && (latest.pending || (now >= latest.start && now < latest.until))) return latest;
-    const record = latest = {code, start:now};
+    // Keep solar timing stable during a refresh of the same station.
+    const record = latest = {code, start:now, solar:latest?.code === code ? latest.data?.solar : null};
     record.pending = api("/api/browser-weather?station="+code).then(data => {
       const age = Date.now() - data.observed*1000;
       const hasWeather = Object.hasOwn(labels,data.weather);
@@ -176,13 +177,19 @@ const browserObservations = (() => {
     load();
   }
 
-  function update(scene, fallback, next) {
+  function update(scene, now, period, next) {
     const badge = scene.parentElement.querySelector(".wb-observation");
     const live = browserWeather.mode === "live";
     const code = live && station();
+    const record = code && read(code);
+    const sun = browserWeather.sunlight(now, record?.pending ? record.solar : record?.data?.solar);
+    scene.dataset.period = sun?.period ?? period;
+    if (sun?.height) scene.style.setProperty("--y",sun.height);
+    else scene.style.removeProperty("--y");
+    if (sun) next = Math.min(next, sun.next);
+    const fallback = browserWeather.at(now, scene.dataset.season, scene.dataset.period);
     let weather = fallback, text = "", values = "", observed = "";
     if (code) {
-      const record = read(code);
       if (record.pending) {
         text = name(code)+" · "+tr("取得中…");
         if (scene.waiting !== record.pending) {
@@ -211,7 +218,7 @@ const browserObservations = (() => {
       badge.onclick = code ? () => openForecast(scene, code) : null;
     }
     badge.title = code ? tr("週間予報を開く") : "";
-    const parts = [text, values, observed, code && tr("週間予報")].filter(Boolean);
+    const parts = [text, values, sun?.label, observed, code && tr("週間予報")].filter(Boolean);
     if (badge.textContent !== parts.join(" ")) {
       const nodes = [];
       for (const part of parts) {
