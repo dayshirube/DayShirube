@@ -1,4 +1,12 @@
-// Suggestions never start an external search. Only the form owns Web submission.
+// Keep the submit label and Enter behavior in sync, even before the suggestions arrive.
+function browserSearchTarget(q,enabled,local) {
+  if (enabled && local) return "local";
+  if (chpUrl(q)) return "url";
+  return enabled && /\b[A-Z][A-Z0-9]*-\d+\b/i.test(q) ? "local" : "web";
+}
+function browserSearchLabel(target) {
+  return target==="url" ? tr("開く") : target==="local" ? tr("手元を検索") : tr("Webで検索");
+}
 function browserSuggestions({root,button,enabled}) {
   let timer;
   return function suggest(input) {
@@ -6,12 +14,15 @@ function browserSuggestions({root,button,enabled}) {
     const box=root()?.querySelector(".wb-suggest");
     if (!box) return;
     const q=input.value.trim(), sites=webLibHits(q);
+    const target=browserSearchTarget(q,enabled(),false);
+    input.form.querySelector(".wb-destination").textContent=browserSearchLabel(target);
     box.innerHTML=sites;
     box.hidden=!sites;
-    if (!enabled() || !q || chpUrl(q)) return;
+    if (!enabled() || !q || target==="url") return;
     box.hidden=false;
     box.insertAdjacentHTML("beforeend",`<div class="wb-search-actions">
-      ${button("search-web",tr("Webで検索"))}${button("search-ai",tr("AIで調べる"))}
+      ${target==="local" ? button("search-web",tr("Webで検索")) : button("search-local",tr("手元を検索"))}
+      ${button("search-ai",tr("AIで調べる"))}
       </div><div class="wb-matches"></div>`);
     const results=box.lastElementChild;
     if (q.length<2 || q.length>400) return;
@@ -57,20 +68,27 @@ function browserAssistant({root,button,body,appendNote,currentTask}) {
         <small>${esc(s.sources.join("\n"))}</small>
         <div class="wb-links">${button("keep-answer",tr("メモに追記"))}${button("clear-answer",tr("消去"))}</div></div>`:"");
   }
-  function controls() {
+  function controls(targets,extras) {
     const s=state();
-    return `<section class="wb-assist"><strong>${tr("ページに質問")}</strong>
-      <div class="wb-links">${button("brief",tr("要約"))}${button("explain",tr("選択部分を解説"))}
-      ${button("contrast",tr("比較"))}${button("impact",tr("仕事への影響"))}${button("steps",tr("タスク案"))}</div>
+    return `<div class="wb-ai-body">
+      <details class="wb-more"><summary>${tr("その他の操作")}</summary>
+        <div class="wb-assist wb-links">${button("impact",tr("仕事への影響"))}${button("steps",tr("タスク案"))}</div>
+        ${extras}
+      </details>
+      ${targets}
+      <div class="wb-assist wb-response" aria-live="polite">${result(s)}</div>
+    </div>
+    <section class="wb-assist wb-compose">
+      <div class="wb-links">${button("brief",tr("要約"))}${button("contrast",tr("比較"))}${button("explain",tr("選択部分を解説"))}</div>
       <textarea class="wb-question" maxlength="1000" rows="2" aria-label="${tr("質問")}" placeholder="${tr("選んだページについて質問")}">${esc(s.question)}</textarea>
       <button type="button" class="btn primary" data-wb="preview">${tr("送信内容を確認")}</button>
-      <div class="wb-response" aria-live="polite">${result(s)}</div></section>`;
+    </section>`;
   }
   function update(s) {
     const box=root()?.querySelector(".wb-response");
     if (box && state()===s) {
       box.innerHTML=result(s);
-      if (s.answer && !running) box.scrollIntoView({block:"nearest"});
+      if (box.childElementCount) box.closest(".wb-ai-body").scrollTop=box.offsetTop;
     }
   }
   async function run(s,req,sources) {
@@ -110,7 +128,7 @@ function browserAssistant({root,button,body,appendNote,currentTask}) {
     d.querySelector("button").onclick=()=>d.close();
     d.onsubmit=e=>{
       e.preventDefault();
-      if (running || !root()?.querySelector(".wb-assist") || state()!==s) return d.close();
+      if (running || !root()?.querySelector(".wb-compose") || state()!==s) return d.close();
       const data=new FormData(e.target);
       agent=data.get("agent");
       const question=data.get("question").trim();
@@ -118,6 +136,7 @@ function browserAssistant({root,button,body,appendNote,currentTask}) {
       if (!question || texts.some(x=>!x) || texts.join("").length>24000)
         return toast(tr("質問と各資料を入力してください。資料は合計24,000文字までです。"));
       d.close();
+      root().querySelector(".wb-more").open=false;
       s.question=question;
       root().querySelector(".wb-question").value=question;
       const sources=texts.map((text,i)=>"["+(i+1)+"] "+(text===pages[i] && titles?.[i] || tr("抜粋")));

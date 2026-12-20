@@ -65,6 +65,39 @@ const launch = require('./browser-launch.cjs');
     await p.waitForSelector("[data-wb=folder]",{state:"detached"});
     await p.waitForSelector('[data-wb=visit]');
     assert.equal(await p.locator('[data-wb=folder]').count(),0);
+    // Several bookmarks can share a host. Use the display name for the fallback.
+    assert.equal(await p.locator('.wb-sites .wb-letter').first().innerText(),'D');
+    for (let i=0;i<5;i++) await click('add');
+    await p.setViewportSize({width:390,height:820});
+    await p.waitForFunction(()=>{
+      const query=document.querySelector('.wb-query');
+      const current=document.querySelector('.wb-tab.current').getBoundingClientRect();
+      const bar=document.querySelector('.wb-tabs').getBoundingClientRect();
+      const add=document.querySelector('[data-wb=add]').getBoundingClientRect();
+      return query.placeholder!==query.getAttribute('aria-label') &&
+        current.left>=bar.left-1 && current.right<=add.left+1;
+    });
+    await p.setViewportSize({width:1280,height:820});
+    await p.waitForFunction(()=>{
+      const query=document.querySelector('.wb-query');
+      return query.placeholder===query.getAttribute('aria-label');
+    });
+    // The decorative panorama should never capture clicks or obscure the search controls.
+    for (const [width,theme] of [[1280,'light'],[850,'dark'],[390,'light'],[390,'dark']]) {
+      await p.setViewportSize({width,height:720});
+      await p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      await p.locator('.wb-query').scrollIntoViewIfNeeded();
+      assert(await p.locator('.wb-home').evaluate(home=>{
+        const scene=home.querySelector('.wb-scene'), bounds=scene.getBoundingClientRect();
+        return scene.getAttribute('aria-hidden')==='true' && getComputedStyle(scene).pointerEvents==='none'
+          && getComputedStyle(scene.querySelector('.wb-ridges')).stroke==='none'
+          && [...home.querySelectorAll('.wb-scope button,.wb-form input,.wb-form button')].every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.left>=bounds.left && r.right<=bounds.right && r.bottom<=bounds.bottom &&
+              el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          });
+      }),theme+' '+width);
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS: tabs, scroll, frame state, shortcuts, session, folders');
   } finally {await browser.close()}

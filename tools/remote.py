@@ -80,7 +80,7 @@ STATIC = {p for p in ALLOW_GET if not p.startswith("/api/") and p != "/data.js"}
 # PC の画面も許可した端末でも通さないもの（外から触ると危ない・外では意味がない）
 # 鍵なしで返す画面の部品（ホーム画面に置いたときの manifest と、通知を受け取る service worker。中身は誰に見えてもよいもの）
 PUBLIC_GET = {"/sw.js", "/manifest.webmanifest", "/brand/bridge-192.png", "/brand/bridge-180.png"}
-FULL_DENY = {"/api/notify-history", "/api/remote", "/api/account", "/api/secrets", "/api/passwords", "/api/launch", "/api/codex/test", "/api/terminal", "/api/web", "/api/web-library", "/api/browser-icon", "/api/ics"}   # ターミナル（PC を丸ごと操作できる）と Web の取り寄せ（PC の内側のネットワークに触れうる）は外から使わせない
+FULL_DENY = {"/api/notify-history", "/api/remote", "/api/account", "/api/secrets", "/api/passwords", "/api/launch", "/api/codex/test", "/api/terminal", "/api/web", "/api/web-library", "/api/browser-icon", "/api/browser-weather", "/api/ics"}   # ターミナル（PC を丸ごと操作できる）と Web の取り寄せ（PC の内側のネットワークに触れうる）は外から使わせない
 FULL_DENY_POST = {"/api/browser-research", "/api/launcher", "/api/pc", "/api/open-file", "/api/deps", "/api/apps", "/api/harness"}
 _LOCK = threading.Lock()
 

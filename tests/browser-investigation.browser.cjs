@@ -63,6 +63,7 @@ const assert=require('node:assert/strict');
     await click('show'); await click('memo');
     assert((await p.inputValue('.wb-side textarea')).includes(report.findings[1].url));
     await p.click('[data-wb=AI]');
+    await p.click('.wb-more summary');
     await p.click('.wb-side [data-investigate=show]');
     await click('follow');
     assert((await dlg.locator('textarea').inputValue()).includes(report.questions[0]));

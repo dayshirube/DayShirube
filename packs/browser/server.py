@@ -1,4 +1,4 @@
-"""PC-only site icons and web research."""
+"""PC-only site icons, weather and web research."""
 
 
 def browser_site_icon(query):
@@ -8,6 +8,11 @@ def browser_site_icon(query):
     return {"icon": browser_icons.lookup(host, web_library.load_bookmarks(DATA), web_library.load_history(GEN))}
 
 
+def browser_weather_observation(query):
+    import browser_weather
+    return browser_weather.lookup((query.get("station") or [""])[0])
+
+
 def browser_research_action(req):
     import browser_research
     if req.get("action") == "pdf":
@@ -15,5 +20,6 @@ def browser_research_action(req):
     return browser_research.handle(req, _spare_bin)
 
 
-pack_register("browser", get={"/api/browser-icon": browser_site_icon},
+pack_register("browser", get={"/api/browser-icon": browser_site_icon,
+                              "/api/browser-weather": browser_weather_observation},
               post={"/api/browser-research": browser_research_action})

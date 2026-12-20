@@ -57,6 +57,7 @@ const launch=require('./browser-launch.cjs');
     await click('AI');
     if(process.env.WB_RESEARCH) await p.locator('.wb').screenshot({path:process.env.WB_RESEARCH+'-ai.png'});
     await p.waitForFunction(()=>[...WEBS.values()].every(w=>w.read?.html));
+    await p.click('.wb-more summary');
     await click('compare');
     await p.waitForFunction(()=>document.querySelector('.chat-input')?.value.includes('example.org/team'));
     const draft=await p.inputValue('.chat-input');
@@ -78,6 +79,7 @@ const launch=require('./browser-launch.cjs');
     await p.evaluate(()=>{chatOpenDraft=async draft=>window.drafts.push(draft)});
     await click('resume'); await click('AI');
     await p.waitForFunction(()=>window.requests.some(m=>m.op==="browserLoad"));
+    await p.click(".wb-more summary");
     for (const action of ['report','analyze','organize','summary','urls']) {
       const count=await p.evaluate(()=>window.drafts.length);
       await click(action);
