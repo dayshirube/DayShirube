@@ -9,6 +9,8 @@ const launch = require("./browser-launch.cjs");
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(6000);
+    let ready = false;
+    await page.route("**/api/voice/speech", route => route.fulfill({json:{ready}}));
     await page.addInitScript(() => {
       localStorage.setItem("focus-chat-panes", JSON.stringify([{cur:"voice",agent:"codex"}]));
       window.spoken = [];
@@ -72,6 +74,56 @@ const launch = require("./browser-launch.cjs");
       ["デイシルベの予定です。14時30分から会議です。","Kyoko",0.9]);
     await page.evaluate(() => chatNewConversation());
     assert.equal(await page.evaluate(() => cancelled),6);
+    // The optional model must work without any platform voices or a real GPU.
+    ready = true;
+    await page.evaluate(() => localStorage.removeItem("chat-speech:" + uiLocale()));
+    await page.reload();
+    await last.waitFor();
+    await page.evaluate(() => {
+      window.localVoice = false;
+      const original = window.fetch;
+      window.audioRequests = [];
+      window.sources = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (time) {
+        sources.push({time, context:this.context, duration:this.buffer.duration});
+        return start.call(this, time);
+      };
+      window.fetch = (url, opts) => {
+        if (url !== "/api/voice/speech" || JSON.parse(opts.body).action) return original(url, opts);
+        audioRequests.push({ ...JSON.parse(opts.body), signal:opts.signal });
+        return Promise.resolve(new Response(new ReadableStream({start(c) {
+          window.finishSpeech = () => { c.enqueue(new TextEncoder().encode('{"done":true}\n')); c.close(); };
+          const raw = new TextEncoder().encode((JSON.stringify({pcm:btoa("ab".repeat(2400))}) + "\n").repeat(12));
+          c.enqueue(raw.slice(0, 87));
+          c.enqueue(raw.slice(87));
+        }})));
+      };
+    });
+    await page.locator("[data-ct-voice]").last().click();
+    await page.waitForFunction(() => document.querySelector(".ct-speech-settings select").innerText.includes("Ono_Anna"));
+    assert.equal(await panel.getByRole("slider").inputValue(), "1.08");
+    await panel.getByRole("button",{name:"試聴する"}).click();
+    await page.waitForFunction(() => sources.length === 12);
+    assert.deepEqual(await page.evaluate(() => [audioRequests[0].text, audioRequests[0].rate, spoken.length]),
+      ["午後は会議です。",1.08,0]);
+    assert.ok(await page.evaluate(() => Math.abs(sources[11].time - sources[0].time - 1.1) < 0.001));
+    await panel.getByRole("button",{name:"読み上げを停止"}).click();
+    await page.waitForFunction(() => audioRequests[0].signal.aborted && sources[0].context.state === "closed");
+    await panel.getByRole("slider").fill("1.12");
+    await panel.getByRole("button",{name:"閉じる"}).click();
+    await last.click();
+    await page.waitForFunction(() => sources.length === 24);
+    assert.deepEqual(await page.evaluate(() => [audioRequests[1].text, audioRequests[1].rate]),
+      ["午後は会議です。詳細を確認します。",1.12]);
+    await page.evaluate(() => { WHISPER.on = true; voiceBtn(); });
+    await page.waitForFunction(() => audioRequests[1].signal.aborted && sources.at(-1).context.state === "closed");
+    await page.evaluate(() => { WHISPER.on = false; voiceBtn(); });
+    await last.click();
+    await page.waitForFunction(() => sources.length === 36);
+    await page.evaluate(() => finishSpeech());
+    await page.waitForFunction(() => !document.querySelector("[data-speaking]"));
+    assert.equal(await page.evaluate(() => spoken.length),0);
     assert.deepEqual(errors,[]);
     console.log("chat-speech ok");
   } finally { await browser.close(); }

@@ -81,22 +81,48 @@ def _warmup():
         _LOCK.release()
 
 
+def _cancel(proc, pending):
+    """Reuse the model only after the cancelled request's final frame."""
+    try:
+        proc.stdin.write(b"\n")
+        proc.stdin.flush()
+        deadline = time.monotonic() + 2
+        while True:
+            while b"\n" in pending:
+                line, pending = pending.split(b"\n", 1)
+                if line == b'{"done":true}':
+                    return True
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([proc.stdout], [], [], remaining)[0]:
+                return False
+            data = os.read(proc.stdout.fileno(), 32768)
+            if not data:
+                return False
+            pending += data
+    except (OSError, ValueError):
+        return False
+
+
 def _stream(request, connection, write):
-    """Serialize inference. Drop the worker on disconnect to discard unfinished audio."""
+    """Serialize inference and keep the model loaded between interruptions."""
     global _idle
     with _LOCK:
         if _idle:
             _idle.cancel()
             _idle = None
+        active = False
         try:
             proc = _start()
             proc.stdin.write(json.dumps(request).encode() + b"\n")
             proc.stdin.flush()
             pending = b""
+            active = True
             deadline = time.monotonic() + 120
             while True:
                 ready, _, _ = select.select([proc.stdout, connection], [], [], 1)
-                if connection in ready or time.monotonic() > deadline:
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Speech timed out")
+                if connection in ready:
                     raise ConnectionError("Speech interrupted")
                 if proc.stdout not in ready:
                     continue
@@ -107,10 +133,17 @@ def _stream(request, connection, write):
                 pending += data
                 while b"\n" in pending:
                     line, pending = pending.split(b"\n", 1)
+                    active = line != b'{"done":true}'
                     write(line + b"\n")
-                    if line == b'{"done":true}':
+                    if not active:
                         _schedule_expiry()
                         return
+        except ConnectionError:
+            if active and _cancel(proc, pending):
+                _schedule_expiry()
+            else:
+                _close()
+            raise
         except Exception:
             _close()
             raise

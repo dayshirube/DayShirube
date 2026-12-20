@@ -2,13 +2,14 @@
 import base64
 import json
 import os
+import select
 import subprocess
 import sys
 import threading
 from pathlib import Path
 
 
-def synthesize(model, request, output):
+def synthesize(model, request, output, commands):
     import imageio_ffmpeg
     import mlx.core as mx
     import numpy as np
@@ -32,6 +33,10 @@ def synthesize(model, request, output):
                 instruct="落ち着いた穏やかな声で、信頼できる秘書のように、自然な間をとって丁寧に話してください。",
                 max_tokens=640, stream=True, streaming_interval=0.48,
             ):
+                # The server serializes requests. While decoding, only a
+                # cancellation marker can be waiting on the command pipe.
+                if select.select([commands], [], [], 0)[0]:
+                    break
                 audio = np.asarray(chunk.audio).reshape(-1)
                 if chunk.sample_rate != 24000 or not np.isfinite(audio).all():
                     raise ValueError("Unexpected speech output")
@@ -59,8 +64,11 @@ def main():
         os.dup2(2, 1)
         from mlx_audio.tts.utils import load_model
         model = load_model(str(Path.cwd() / "model"))
-        for line in sys.stdin.buffer:
-            synthesize(model, json.loads(line), output)
+        # Don't read ahead: select() must see cancellation sent during startup.
+        with os.fdopen(os.dup(0), "rb", buffering=0) as commands:
+            for line in commands:
+                if line.strip():
+                    synthesize(model, json.loads(line), output, commands)
 
 
 if __name__ == "__main__":

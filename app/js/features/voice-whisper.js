@@ -56,11 +56,11 @@ function whisperProject(P) {
   const folders = (D.folders || []).filter((f) => f.project && chatPathIn(cwd, f.path));
   return folders.sort((a, b) => b.path.length - a.path.length)[0]?.project || "";
 }
-async function whisperStart() {
+async function whisperStart(turn = null) {
   const P = CH.panes[CH.ap], key = whisperKey(P);
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    stream = turn?.stream || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   } catch (e) { toast(whisperMicError(e), "err"); return; }
   if (CH.panes[CH.ap] !== P || whisperKey(P) !== key || !chatVisible(CH.ap)) {
     stream.getTracks().forEach((t) => t.stop());
@@ -69,13 +69,22 @@ async function whisperStart() {
   const preview = { enabled: false, pending: 0, text: "", next: 0.8 };
   api("/api/voice", { action: "warmup" }).then(r => { preview.enabled = !!r.warmed; }).catch(() => {});
   WHISPER.stream = stream;
-  const ctx = WHISPER.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  WHISPER.turn = turn;
+  const ctx = WHISPER.ctx = turn?.input || new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state === "suspended") ctx.resume().catch(() => {});   // Safari: マイクの許可を待つ間に押した扱いが切れると、止まった状態で作られる
-  const src = ctx.createMediaStreamSource(WHISPER.stream);
+  const src = WHISPER.src = ctx.createMediaStreamSource(WHISPER.stream);
   const proc = WHISPER.proc = ctx.createScriptProcessor(2048, 1, 1);
   Object.assign(WHISPER, { on: true, p: P, key, project: whisperProject(P), bufs: [], rate: ctx.sampleRate, peak: 0, t0: Date.now(),
     sid: (WHISPER.sid || 0) + 1, voiced: 0, silent: 0, segSec: 0, segPeak: 0, floor: 0.01, got: "",
     preview, levels: Array(DICTATION_LEVELS).fill(0), chain: Promise.resolve() });
+  // The interruption detector already heard the first syllables on this clock.
+  if (turn?.prefix?.length) {
+    WHISPER.bufs = turn.prefix;
+    WHISPER.segSec = turn.prefix.reduce((n, b) => n + b.length, 0) / ctx.sampleRate;
+    WHISPER.voiced = SEG_MIN_VOICE;
+    turn.heard = true;
+    turn.prefix = null;
+  }
   proc.onaudioprocess = (ev) => {
     const d = ev.inputBuffer.getChannelData(0), sec = d.length / WHISPER.rate; WHISPER.bufs.push(new Float32Array(d)); WHISPER.segSec += sec;
     let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i];
@@ -83,8 +92,34 @@ async function whisperStart() {
     dictationMeterPush(P, rms);
     if (rms > Math.max(0.012, WHISPER.floor * 3)) { WHISPER.voiced += sec; WHISPER.silent = 0; }
     else { WHISPER.silent += sec; WHISPER.floor = WHISPER.floor * 0.9 + rms * 0.1; }   // 周りの音の大きさに合わせる
+    if (turn) {
+      if (!WHISPER.silent) {
+        turn.lastVoice = Date.now();
+        // A resumed phrase invalidates the entire speculative transcript.
+        turn.early = null;
+      }
+      if (WHISPER.voiced >= SEG_MIN_VOICE) turn.heard = true;
+      // Start full-quality recognition during the existing silence window.
+      // Only a continuous pause can commit it. Never submit preview captions.
+      if (turn.heard && WHISPER.silent >= 0.4 && WHISPER.voiced >= 0.1 &&
+          !preview.pending && !turn.early && !turn.decoding) {
+        const { blob } = whisperWav(WHISPER.bufs, WHISPER.rate);
+        turn.decoding = true;
+        const early = turn.early = {};
+        early.result = whisperRecognize(blob).then(text => {
+          // Shorten the wait only after explicit endings, never for a partial caption.
+          early.complete = /[?？]$|(?:ですか|ますか|ください|お願いします)[。！!]?$/u.test(text);
+          return text;
+        }).catch(() => "").finally(() => { turn.decoding = false; });
+      }
+      if (turn.heard && WHISPER.silent >= (turn.early?.complete ? 1 : 1.3)) {
+        turn.processing();
+        whisperStop();
+        return;
+      }
+    }
     const gap = WHISPER.voiced >= 0.7 ? SEG_GAP : SHORT_SEG_GAP;
-    if (WHISPER.voiced >= SEG_MIN_VOICE && (WHISPER.silent >= gap || WHISPER.segSec >= SEG_MAX)) whisperFlush();
+    if (WHISPER.voiced >= SEG_MIN_VOICE && ((!turn && WHISPER.silent >= gap) || WHISPER.segSec >= SEG_MAX)) whisperFlush();
     else if (!WHISPER.silent && WHISPER.voiced >= preview.next) whisperPreview(preview, P, key);
     else if (WHISPER.voiced < SEG_MIN_VOICE && WHISPER.segSec > 2) {   // 黙っている間の音はためない（話し始めの0.5秒だけ残す）
       const keep = Math.ceil((0.5 * WHISPER.rate) / d.length); WHISPER.bufs = WHISPER.bufs.slice(-keep); WHISPER.segSec = keep * sec; WHISPER.voiced = 0;
@@ -123,30 +158,45 @@ async function whisperPreview(preview, P, key) {
   }
 }
 
+async function whisperRecognize(blob) {
+  const q = new URLSearchParams({ lang: uiLocale().slice(0, 2), prev: WHISPER.got.slice(-120) });
+  if (WHISPER.project) q.set("project", WHISPER.project);
+  const r = await fetch(`/api/voice/transcribe?${q}`, { method: "POST", headers: { "Content-Type": "audio/wav", "X-Focus": "1" }, body: blob });
+  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
+  return (j.text || "").trim();
+}
+
 function whisperFlush() {
   const bufs = WHISPER.bufs, rate = WHISPER.rate, P = WHISPER.p, key = WHISPER.key, sid = WHISPER.sid;
   Object.assign(WHISPER, { bufs: [], segSec: 0, voiced: 0, silent: 0, segPeak: 0 });
-  const { blob, sec } = whisperWav(bufs, rate);
-  if (sec < 0.3) return;
-  const preview = WHISPER.preview;
+  const preview = WHISPER.preview, turn = WHISPER.turn;
+  const early = turn?.early?.result;
+  if (turn) turn.early = null;
+  if (bufs.reduce((size, buf) => size + buf.length, 0) < rate * 0.3) return;
   preview.next = 0.8;
   preview.pending++;
   WHISPER.chain = WHISPER.chain.then(async () => {
     try {
       if (WHISPER.sid !== sid) return;
-      const q = new URLSearchParams({ lang: uiLocale().slice(0, 2), prev: WHISPER.got.slice(-120) });
-      if (WHISPER.project) q.set("project", WHISPER.project);
-      const r = await fetch(`/api/voice/transcribe?${q}`, { method: "POST", headers: { "Content-Type": "audio/wav", "X-Focus": "1" }, body: blob });
-      const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-      if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
-      const text = (j.text || "").trim();
-      if (!text || WHISPER.sid !== sid) return;
+      const cached = await early;
+      if (WHISPER.sid !== sid) return;
+      const text = cached || await whisperRecognize(whisperWav(bufs, rate).blob);
+      if (WHISPER.sid !== sid) return;
+      if (turn) {
+        if (!text) turn.failed = true;
+        else WHISPER.got += (WHISPER.got ? " " : "") + text;
+        return;
+      }
+      if (!text) return;
       if (whisperKey(P) !== key) { toast(tr("会話を切り替えたので、書き起こしは入れませんでした"), "err"); return; }
       const cur = P.draft || "", sep = cur && !/\s$/.test(cur) && /[A-Za-z0-9.,!?]$/.test(cur) && /^[A-Za-z0-9]/.test(text) ? " " : "";
       P.draft = cur + sep + text; WHISPER.got += text;
       P.dictationKey = key;
       dictationShow(P, cur, sep + text);
-    } catch (e) { if (WHISPER.sid === sid) toast(tr("文字にできませんでした: {error}", { error: e.message }), "err"); }
+    } catch (e) {
+      if (turn) turn.failed = true;
+      if (WHISPER.sid === sid) toast(tr("文字にできませんでした: {error}", { error: e.message }), "err"); }
     finally {
       preview.pending--;
       if (WHISPER.sid === sid) whisperCaption(P, preview, "");
@@ -157,7 +207,14 @@ function whisperRelease() {
   clearInterval(WHISPER.timer); WHISPER.on = false;
   if (WHISPER.proc) WHISPER.proc.onaudioprocess = null;
   try { WHISPER.proc?.disconnect(); } catch {}
-  WHISPER.stream?.getTracks().forEach((t) => t.stop()); WHISPER.ctx?.close().catch(() => {});
+  WHISPER.src?.disconnect();
+  WHISPER.src = null;
+  if (WHISPER.turn) {
+    WHISPER.stream?.getAudioTracks().forEach(t => { t.enabled = false; });
+  } else {
+    WHISPER.stream?.getTracks().forEach(t => t.stop());
+    WHISPER.ctx?.close().catch(() => {});
+  }
   WHISPER.stream = WHISPER.ctx = WHISPER.proc = null;
 }
 // 録った音を 16kHz・モノラルに落とす（区間の平均。折り返しの雑音を抑える）→ 16bit の WAV
@@ -180,20 +237,24 @@ function whisperWav(bufs, rate) {
 // 止める → 残りの区切りを文字にして、入力欄の続きに入れる（cancel のときは捨てる）
 async function whisperStop(cancel = false) {
   if (!WHISPER.on && !(cancel && WHISPER.busy)) return;
-  const P = WHISPER.p, peak = WHISPER.peak;
+  const P = WHISPER.p, peak = WHISPER.peak, turn = WHISPER.turn;
   whisperRelease();
   if (cancel) {
     whisperCaption(P, WHISPER.preview, "");
     Object.assign(WHISPER, { sid: WHISPER.sid + 1, busy: false, bufs: [], p: null });
+    WHISPER.turn = null;
     voiceBtn();
+    turn?.cancel();
     return;
   }
-  if (WHISPER.voiced >= 0.1 || WHISPER.segPeak >= 0.01) whisperFlush(); else WHISPER.bufs = [];   // 残りの区切り（小さい声も Whisper に任せる）
+  if (turn ? WHISPER.voiced >= 0.1 : WHISPER.voiced >= 0.1 || WHISPER.segPeak >= 0.01) whisperFlush();
+  else WHISPER.bufs = [];
   WHISPER.busy = true; voiceBtn();
   const sid = WHISPER.sid; await WHISPER.chain;
   if (WHISPER.sid !== sid) return;
   if (!WHISPER.got) toast(peak < 0.01 ? tr("声が聞き取れませんでした（マイクの選択と音量を確かめてください）") : tr("声が聞き取れませんでした"), "err");
-  WHISPER.busy = false; WHISPER.p = null; voiceBtn();
+  WHISPER.busy = false; WHISPER.p = null; WHISPER.turn = null; voiceBtn();
+  if (turn) return turn.submit(WHISPER.got);
   if (CH.panes[CH.ap] === P) chatTa()?.focus();
 }
 function whisperToggle() {

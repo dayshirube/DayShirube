@@ -63,6 +63,36 @@ class QwenSpeechTest(unittest.TestCase):
         handler.send_header.assert_any_call("Cache-Control", "no-store")
         self.assertTrue(handler.close_connection)
 
+    def test_cancel_drains_tail_and_reuses_worker(self):
+        client, server = socket.socketpair()
+        worker, reader = socket.socketpair()
+        proc = Mock(stdin=io.BytesIO(), stdout=reader)
+        with client, server, worker, reader, patch.object(speech, "_start", return_value=proc), \
+                patch.object(speech, "_close") as close, patch.object(speech, "_idle", None), \
+                patch.object(speech, "_schedule_expiry") as expire:
+            sent = []
+            worker.sendall(b'{"pcm":"old"}\n{"done":true}\n')
+            client.close()
+            with self.assertRaises(ConnectionError):
+                speech._stream({}, server, sent.append)
+            self.assertTrue(proc.stdin.getvalue().endswith(b"\n\n"))
+            expire.assert_called_once()
+            close.assert_not_called()
+            self.assertEqual(sent, [])
+            peer, other = socket.socketpair()
+            with peer, other:
+                worker.sendall(b'{"pcm":"new"}\n{"done":true}\n')
+                speech._stream({}, other, sent.append)
+            self.assertEqual(sent, [b'{"pcm":"new"}\n', b'{"done":true}\n'])
+
+    def test_cancel_waits_for_complete_marker(self):
+        proc = Mock(stdin=io.BytesIO())
+        with patch.object(speech.select, "select", return_value=([proc.stdout], [], [])), \
+                patch.object(speech.os, "read", return_value=b'true}\n'):
+            self.assertTrue(speech._cancel(proc, b'{"done":'))
+        with patch.object(speech.select, "select", return_value=([], [], [])):
+            self.assertFalse(speech._cancel(proc, b""))
+
     def test_partial_frames_and_disconnect(self):
         client, server = socket.socketpair()
         worker, reader = socket.socketpair()
@@ -76,6 +106,7 @@ class QwenSpeechTest(unittest.TestCase):
                 speech._stream({}, server, sent.append)
             self.assertEqual(sent, [b'{"pcm":"AAAA"}\n', b'{"done":true}\n'])
             client.close()
+            worker.close()
             with self.assertRaises(ConnectionError):
                 speech._stream({}, server, sent.append)
             close.assert_called_once()
