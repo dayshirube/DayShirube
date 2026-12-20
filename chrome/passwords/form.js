@@ -55,7 +55,18 @@ function inspectForm(ticket, origin) {
       e.dispatchEvent(new Event("input", {bubbles: true}));
       e.dispatchEvent(new Event("change", {bubbles: true}));
     }
-    return entries.every(([e, value]) => e.isConnected && e.value === value);
+    if (!entries.every(([e, value]) => e.isConnected && e.value === value)) return false;
+    if (reply.rotation && now.info.mode === "create") {
+      // Bridge the short native round trip without copying the generated value.
+      const record = globalThis.dsChangeFields = {ticket, form:now.form, fields:now.next};
+      const forget = () => {
+        if (globalThis.dsChangeFields === record) delete globalThis.dsChangeFields;
+        for (const field of record.fields) field.removeEventListener("input", forget);
+      };
+      for (const field of record.fields) field.addEventListener("input", forget);
+      setTimeout(forget, 5000);
+    }
+    return true;
   }};
   return target.info;
 }
