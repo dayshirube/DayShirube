@@ -32,6 +32,7 @@ function dictationMeterHtml(P) {
   return `<div class="chat-dictation-meter" data-dictation-meter="${state}" ${state ? "" : "hidden"}>
     <span class="chat-dictation-label" role="status">${esc(dictationMeterLabel(state))}</span>
     <svg viewBox="0 0 128 24" aria-hidden="true"><path d="${recording ? dictationWave(WHISPER.levels) : ""}"/></svg>
+    <span class="chat-dictation-preview" aria-hidden="true">${esc(state && WHISPER.preview?.text || "")}</span>
     <span class="chat-dictation-clock" aria-hidden="true">${recording ? dictationElapsed() : ""}</span>
   </div>`;
 }

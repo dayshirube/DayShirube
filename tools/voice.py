@@ -327,6 +327,17 @@ def warmup() -> int | None:
         return None
 
 
+def preview(wav: bytes, lang: str) -> dict:
+    """Best effort only. Never start a CLI job or retry a speculative decode."""
+    if len(wav) > 7 * 32000 or wav[:4] != b"RIFF" or wav[8:12] != b"WAVE":
+        raise ValueError("Invalid preview audio")
+    port = warmup()
+    if not port:
+        return {"text": ""}
+    text = clean(_via_server(port, wav, LANGS.get(lang[:2], "auto"), "", 400))
+    return {"text": "" if _has_repetition(text) else text}
+
+
 def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, prev: str = "") -> dict:
     """prev: 直前に書き起こした文の終わり（話の区切りごとに送るとき、続きとして聞き取らせる）"""
     if not wav or len(wav) > WAV_MAX:

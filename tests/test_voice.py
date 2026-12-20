@@ -11,6 +11,14 @@ import voice  # noqa: E402
 
 
 class VoiceTest(unittest.TestCase):
+    def test_preview_uses_short_window_without_cli_or_retry(self):
+        wav = b"RIFF0000WAVE"
+        with patch.object(voice, "warmup", side_effect=[None, 1234]), patch.object(
+                voice, "_via_server", return_value="明日の予定を確認します。") as decode:
+            self.assertEqual(voice.preview(wav, "ja")["text"], "")
+            self.assertEqual(voice.preview(wav, "ja")["text"], "明日の予定を確認します。")
+            decode.assert_called_once_with(1234, wav, "ja", "", 400)
+
     def test_clean_drops_silence_phrases(self):
         self.assertEqual(voice.clean("ご視聴ありがとうございました\n"), "")
         self.assertEqual(voice.clean(" 今日は PROJ-123 を進めます。\n次は会議です。\n"), "今日は PROJ-123 を進めます。次は会議です。")

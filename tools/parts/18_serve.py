@@ -1459,6 +1459,8 @@ def serve(port: int = 8765) -> None:
                         if not 0 < n <= voice.WAV_MAX:
                             raise ValueError("音声が空か、長すぎます")
                         q = parse_qs(u.query)
+                        if q.get("preview") == ["1"]:
+                            return self._json(200, voice.preview(self.rfile.read(n), (q.get("lang") or ["ja"])[0]))
                         project_id = (q.get("project") or [""])[0][:100]
                         return self._json(200, voice.transcribe(self.rfile.read(n), (q.get("lang") or ["ja"])[0], voice_words(project_id), (q.get("prev") or [""])[0][:200]))
                     if u.path != "/api/voice":

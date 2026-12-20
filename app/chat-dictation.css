@@ -27,3 +27,9 @@
 .chat-dictation-clock { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .chat-dictation-meter:not([data-dictation-meter="recording"]) :is(svg, .chat-dictation-clock) { display: none; }
 .chat-dictation-meter:not([hidden]) + .chat-draft .chat-input::placeholder { opacity: 0; }
+.chat-dictation-preview:empty { display: none; }
+.chat-dictation-preview {
+  min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; color: var(--ink-2);
+  font-size: 1.1em; text-decoration: underline dotted var(--accent); text-underline-offset: 3px;
+}
+.chat-dictation-meter:has(.chat-dictation-preview:not(:empty)) svg { width: min(46px, 12%); }

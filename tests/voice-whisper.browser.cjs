@@ -35,12 +35,16 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
       }
       return route.fulfill({ json: { sessions: [], cli: true } });
     });
-    let ready = false, sent = null, calls = 0, warmups = 0, hold = false, heldRoute;
+    let ready = false, sent = null, calls = 0, warmups = 0, hold = false, heldRoute, previewRoute, delayPreview = false;
     await page.route('**/api/voice', (route) => {
       if (route.request().postDataJSON().action === 'warmup') warmups++;
-      return route.fulfill({ json: { ready, can_prepare: true, prep: { running: false } } });
+      return route.fulfill({ json: { ready, warmed: true, can_prepare: true, prep: { running: false } } });
     });
     await page.route('**/api/voice/transcribe**', (route) => {
+      if (new URL(route.request().url()).searchParams.has('preview')) {
+        if (delayPreview) { previewRoute = route; return; }
+        return route.fulfill({ json: { text: '仮の字幕' } });
+      }
       sent = sent || { url: route.request().url(), body: route.request().postDataBuffer() };
       calls++;
       if (hold) { heldRoute = route; return; }
@@ -64,7 +68,13 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await ta.fill('メモ:');
     await page.locator('[data-chat-mic]').first().click();
     await page.waitForFunction(() => WHISPER.on);
-    await feedVoice(page, 0.8);
+    await page.waitForFunction(() => WHISPER.preview.enabled);
+    await feedVoice(page, 1.2);
+    await page.waitForFunction(() => document.querySelector('.chat-dictation-preview').textContent === '仮の字幕');
+    assert.equal(await ta.inputValue(), 'メモ:');
+    assert.equal(await page.evaluate(() => WHISPER.p.draft), 'メモ:');
+    assert.equal(sent, null);
+    await ta.fill('手動メモ:');
     await page.waitForFunction(() => WHISPER.bufs.length > 5);
     assert.equal(warmups, 1, 'model warming starts before any audio is sent');
     const meter = page.locator('[data-dictation-meter]').first();
@@ -78,8 +88,9 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await page.locator('[data-chat-mic]').first().click();
     await page.waitForFunction(() => !WHISPER.busy && !WHISPER.on);
     assert.equal(await meter.isVisible(), false);
+    assert.equal(await meter.locator('.chat-dictation-preview').textContent(), '');
     assert.equal(await ta.evaluate(input => getComputedStyle(input, '::placeholder').opacity), '1');
-    assert.match(await ta.inputValue(), /^メモ:今日はPROJ-123を進めます。(続き。)*$/);
+    assert.match(await ta.inputValue(), /^手動メモ:今日はPROJ-123を進めます。(続き。)*$/);
     assert.ok(sent, 'WAV was not sent');
     assert.match(sent.url, /lang=ja/);
     const b = sent.body;
@@ -138,7 +149,16 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await page.keyboard.press('m');
     await page.waitForFunction(() => WHISPER.on);
     sent = null;
+    delayPreview = true;
+    await page.waitForFunction(() => WHISPER.preview.enabled);
+    const request = page.waitForRequest(r => r.url().includes('preview=1'));
+    await feedVoice(page, 1.2);
+    await request;
     await page.evaluate(() => whisperStop(true));
+    await previewRoute.fulfill({ json: { text: 'Late preview' } });
+    await page.waitForFunction(() => !WHISPER.preview.running);
+    assert.equal(await meter.locator('.chat-dictation-preview').textContent(), '');
+    assert.equal(await ta.inputValue(), '続き。');
     assert.equal(sent, null);
 
     // The visible reveal can be interrupted without losing the end of the transcript.
@@ -156,6 +176,19 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     assert.equal(animated.partial, '先頭。会');
     assert.equal(animated.final, '先頭。会議の資料を確認しました。');
     assert.equal(animated.final, animated.draft);
+    // A send during recording must include only the editable draft.
+    delayPreview = false;
+    await ta.fill('送信本文');
+    await page.locator('[data-chat-mic]').first().click();
+    await page.waitForFunction(() => WHISPER.on && WHISPER.preview.enabled);
+    await feedVoice(page, 1.2);
+    await page.waitForFunction(() => WHISPER.preview.text === '仮の字幕');
+    const send = page.waitForRequest(r => r.url().endsWith('/api/chat') && r.postDataJSON()?.message);
+    await page.locator('[data-chat-send]').first().click();
+    const body = (await send).postDataJSON();
+    assert.ok(body.message.includes('送信本文'));
+    assert.ok(!body.message.includes('仮の字幕'));
+    assert.equal(await meter.isVisible(), false);
     assert.deepEqual(errors, []);
     console.log('voice-whisper ok');
   } finally {
