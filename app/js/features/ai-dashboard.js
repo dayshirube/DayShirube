@@ -26,6 +26,8 @@ Object.assign(UI_MESSAGES_EN, {
   "残量が増えた箇所では線を切っています。":"Gaps mark increases in remaining allowance.",
   "重ねて比較":"Compare", "直前の記録":"Last reading at or before this time",
   "直近24時間 · 各枠最大24件":"Last 24 hours · up to 24 readings per allowance",
+  "使い切る予測 {0}ごろ":"Estimated depletion around {0}",
+  "使い切り予測時刻を経過・残量を再確認":"Estimate passed · check remaining allowance",
   "実績のみ":"History only", "直近の予定":"Upcoming", "全予定":"All resets",
   "点線は消費予測、縦線はリセット予定です。":"Dotted lines show projected usage. Vertical lines mark resets.",
   "消費予測 約{0}%":"Projected usage ≈{0}%", "予測なし":"No forecast",
@@ -377,10 +379,22 @@ const aiDashboard = (() => {
           row.reset-row.at>86400 || points.at(-1)[0]!==row.at) return null;
       return Math.round((100-left)*10)/10;
     }
+    function depletion({row},used) {
+      // The reset forecast is rounded and clamped. Use the original sample slope.
+      if (used!==100 || !(row.left>0)) return null;
+      const {initial,start}=row.forecast;
+      if (!Number.isFinite(initial) || initial>100 || initial<=row.left ||
+          !Number.isFinite(start) || row.at-start<1800) return null;
+      const at=row.at+row.left*(row.at-start)/(initial-row.left);
+      return at<row.reset ? at : null;
+    }
     const schedule=items=>items.map(x=>{
-      const used=projection(x);
+      const used=projection(x), empty=depletion(x,used);
+      const estimate=empty===null?"":empty<=now?tr("使い切り予測時刻を経過・残量を再確認"):
+        tr("使い切る予測 {0}ごろ",{0:trendStamp(empty)});
       return `<div style="--series:${color(x)}">${multi?trendLabel(x.row):""}
         <span>${tr("リセット予定")} ${esc(trendStamp(x.row.reset))}</span>
+        ${estimate?`<b class="ai-depletion">${esc(estimate)}</b>`:""}
         <b>${used===null?tr("予測なし"):tr("消費予測 約{0}%",{0:used})}</b></div>`;
     }).join("");
     if (!last && !multi) return `<section class="panel ai-trend">${heading}<div class="ai-resets">${schedule(resets)}</div><p class="sub">${tr("記録が2件になるとグラフを表示します。")}</p></section>`;
@@ -391,11 +405,12 @@ const aiDashboard = (() => {
       ${shown.length?`<span class="sub">${tr("点線は消費予測、縦線はリセット予定です。")}</span>`:""}</div>`:"";
     const overlay=shown.map(x=>{
       const used=projection(x), [t,v]=x.points.at(-1), right=xAt(x.row.reset);
+      const target=xAt(depletion(x,used) ?? x.row.reset);
       return `<div aria-hidden="true" style="color:${color(x)}">
         <div class="ai-reset-line" style="left:${right}%"></div>
         ${used===null?"":`<svg viewBox="0 0 100 100" preserveAspectRatio="none">
-          <line x1="${xAt(t)}" y1="${100-v}" x2="${right}" y2="${100-used}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5" vector-effect="non-scaling-stroke"/>
-        </svg><div class="ai-projected" style="left:${right}%;bottom:${used}%"></div>`}</div>`;
+          <line x1="${xAt(t)}" y1="${100-v}" x2="${target}" y2="${100-used}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5" vector-effect="non-scaling-stroke"/>
+        </svg><div class="ai-projected" style="left:${target}%;bottom:${used}%"></div>`}</div>`;
     }).join("");
     let recoveries=0;
     const lines=series.map(x=>{

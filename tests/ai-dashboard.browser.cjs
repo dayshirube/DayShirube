@@ -60,6 +60,31 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await forecast.getAttribute("y2"),"26");
     assert.equal(await forecast.getAttribute("x2"),"100");
     assert.match(await chart.locator(".ai-resets").innerText(),/消費予測 約74%/);
+    const depletion=chart.locator(".ai-depletion");
+    assert.equal(await depletion.count(),0);
+    // 34% remaining at 6 percentage points/hour lasts 5h40m.
+    async function setReset(seconds) {
+      const expected=await page.evaluate(seconds=>{
+        const row=allowanceState.rows.find(r=>r.name==="Claude Code");
+        row.reset=row.at+seconds;
+        row.forecast.left=seconds===5400?26:0;
+        return new Date((row.at+20400)*1000).toLocaleString(uiLocale(),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      },seconds);
+      await mode("near").click();
+      return expected;
+    }
+    for(const seconds of [20300,20400]){
+      await setReset(seconds);
+      assert.equal(await depletion.count(),0); // rounded zero or simultaneous reset
+    }
+    const expected=await setReset(36000);
+    assert.equal(await depletion.innerText(),"使い切る予測 "+expected+"ごろ");
+    assert.equal(await forecast.getAttribute("y2"),"0");
+    assert(Math.abs(+await forecast.getAttribute("x2")-78.3333)<.001);
+    assert.equal(await resets.first().evaluate(el=>el.style.left),"100%");
+    await mode("past").click();
+    assert.equal(await depletion.count(),0);
+    await setReset(5400);
     await mode("past").click();
     assert.equal(await resets.count(),0);
     assert.equal(await forecast.count(),0);
@@ -108,6 +133,7 @@ const launch = require("./browser-launch.cjs");
     for(const i of [1,2,3]) await checks.nth(i).check();
     await compare.click();
     assert.equal(await plot.locator("i").count(),11);
+    await setReset(36000);
     for(const width of [1280,820,390,320]){
       if(width===320) await page.emulateMedia({colorScheme:"dark"});
       await page.setViewportSize({width,height:900});
@@ -116,6 +142,7 @@ const launch = require("./browser-launch.cjs");
       assert(await chart.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       if (process.argv[5]) await chart.screenshot({path:process.argv[5]+"/trend-"+width+".png"});
       await compare.click();
+      assert.equal(await depletion.count(),1);
       assert(await chart.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       await chart.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
       if (process.argv[5]) await chart.screenshot({path:process.argv[5]+"/compare-"+width+".png"});
