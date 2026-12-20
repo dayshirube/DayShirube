@@ -333,9 +333,10 @@ def build_dmg(app: Path, out: Path) -> Path:
         stage.mkdir()
         run(["ditto", str(app), str(stage / app.name)])
         (stage / "Applications").symlink_to("/Applications")   # ドラッグで入れる先
-        # LZMA (macOS 10.15+) makes the DMG about 40% smaller than zlib
-        run(["hdiutil", "create", "-volname", NAME, "-srcfolder", str(stage), "-format", "ULMO", "-ov", str(dmg)],
-            capture_output=True)
+        # LZMA (macOS 10.15+). Converting a finished image packs it much better than "create -format ULMO" does.
+        image = Path(tmp) / "image.dmg"
+        run(["hdiutil", "create", "-volname", NAME, "-srcfolder", str(stage), "-format", "UDZO", str(image)], capture_output=True)
+        run(["hdiutil", "convert", str(image), "-format", "ULMO", "-o", str(dmg)], capture_output=True)
     return dmg
 
 
