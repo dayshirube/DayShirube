@@ -119,6 +119,17 @@ const launchChromium = require('./browser-launch.cjs');
     const panel = page.locator('.docs-library-panel');
     const selectLibrary = name => libraries.getByRole('button', { name, exact: true }).click();
     const topDirs = () => panel.locator('.docs-files > .doc-dir > summary .dir-n').allTextContents();
+    // Until the folder listing arrives, the tree shows only the common folders (docs, src)
+    const allWorkDirs = async () => {
+      const expected = ['docs', 'src', 'fixed', 'old-topic', 'その他（直下）'];
+      const deadline = Date.now() + 5000;
+      let dirs = await topDirs();
+      while (dirs.join() !== expected.join() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        dirs = await topDirs();
+      }
+      assert.deepEqual(dirs, expected);
+    };
     const entries = () => panel.locator('.docs-entry-bar .docs-entry').allInnerTexts();
     const card = panel.filter({ has: page.getByRole('heading', { name: 'Code fixture' }) });
     const workCard = panel.filter({ has: page.getByRole('heading', { name: 'Work fixture' }) });
@@ -145,7 +156,12 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await documentTitle.textContent(), 'Fixture guide');
     assert.equal(await page.locator('.drawer.open .mdoc-tree, .drawer.open [data-doc-tree]').count(), 0);
     const drawer = page.locator('#drawer');
-    await drawer.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+    // A repaint can cancel an animation, which rejects `finished`; wait until none is running
+    await drawer.evaluate(async (el) => {
+      for (let running; (running = el.getAnimations().filter((animation) => animation.playState === 'running')).length;) {
+        await Promise.allSettled(running.map((animation) => animation.finished));
+      }
+    });
     const bounds = await drawer.boundingBox();
     await page.mouse.click(bounds.x - 3, bounds.y + bounds.height / 2);
     await page.locator('.drawer.open .mdoc').waitFor({ state: 'hidden' });
@@ -228,7 +244,7 @@ const launchChromium = require('./browser-launch.cjs');
     const badges = workCard.locator('.docs-library-health .health');
     assert.deepEqual(await badges.locator('.hb.ok').allTextContents(), ['README', 'STATUS', 'TASKS']);
     assert.deepEqual(await badges.locator('.hb.ng').allTextContents(), ['CHANGELOG', 'CLAUDE', 'AGENTS']);
-    assert.deepEqual(await topDirs(), ['docs', 'src', 'fixed', 'old-topic', 'その他（直下）']);
+    await allWorkDirs();
     assert.deepEqual(await entries(), ['README', '状況', 'タスク']);
     assert.equal(await workCard.locator('h3').count(), 0);
     const rootGroup = workCard.locator('summary').filter({ hasText: 'その他（直下）' });
@@ -320,7 +336,7 @@ const launchChromium = require('./browser-launch.cjs');
     const mobileLibrary = page.getByRole('combobox', { name: '資料庫' });
     await mobileLibrary.selectOption({ label: 'Work fixture' });
     await workCard.waitFor();
-    assert.deepEqual(await topDirs(), ['docs', 'src', 'fixed', 'old-topic', 'その他（直下）']);
+    await allWorkDirs();
     assert.ok(await panel.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
     await mobileLibrary.selectOption({ label: 'Code fixture' });
     await page.setViewportSize({ width: 1440, height: 1000 });
