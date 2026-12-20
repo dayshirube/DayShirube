@@ -36,6 +36,17 @@ def _timestamp(value) -> float:
         return 0
 
 
+def reset_seconds(value):
+    """Provider timestamps may be ISO strings, Unix seconds or milliseconds."""
+    if isinstance(value, str):
+        if not value.isdecimal():
+            return _timestamp(value)
+        value = int(value)
+    if type(value) not in (int, float) or not 0 < value < 10**14:
+        return 0
+    return value / 1000 if value >= 10**11 else value
+
+
 def codex_readings(data: dict, observed: float, resets=None) -> dict:
     primary = data.get("rateLimits") or {}
     buckets = data.get("rateLimitsByLimitId") or {primary.get("limitId") or "codex": primary}
@@ -48,7 +59,7 @@ def codex_readings(data: dict, observed: float, resets=None) -> dict:
                 name = f"{key}:{window}:{row.get('windowDurationMins')}"
                 readings[name] = (observed, 100 - used)
                 if resets is not None:
-                    resets[name] = row.get("resetsAt")
+                    resets[name] = reset_seconds(row.get("resetsAt"))
         credits = bucket.get("credits") or {}
         if credits.get("hasCredits") is True and not credits.get("unlimited"):
             try:
@@ -76,7 +87,7 @@ def antigravity_readings(data: dict, observed: float, resets=None) -> dict:
             amount = row.get("remaining_amount")
             if _fraction(remaining):
                 if resets is not None:
-                    resets[f"{key}:fraction"] = _timestamp(row.get("reset_time"))
+                    resets[f"{key}:fraction"] = reset_seconds(row.get("reset_time"))
                 readings[f"{key}:fraction"] = (observed, round(remaining, 4))
             elif type(amount) is int and amount >= 0:
                 readings[f"{key}:amount"] = (observed, amount)
@@ -88,7 +99,7 @@ def claude_readings(data: dict, observed: float = 0, resets=None) -> dict:
     for key, row in (data.get("unifiedWindows") or {}).items():
         at = observed or _timestamp(row.get("at") or data.get("at"))
         if resets is not None:
-            resets[key] = row.get("resetsAt")
+            resets[key] = reset_seconds(row.get("resetsAt"))
         used = row.get("utilization")
         if at and row.get("status") == "rejected":
             readings[key] = (at, 0)
@@ -170,9 +181,9 @@ class Watch:
         due = set()
         for name in ("five_hour", "seven_day"):
             row = (cached.get("unifiedWindows") or {}).get(name) or {}
-            reset = row.get("resetsAt")
+            reset = reset_seconds(row.get("resetsAt"))
             at = _timestamp(row.get("at") or cached.get("at"))
-            if type(reset) is int and 0 < at <= reset <= now < reset + 1800 and (
+            if 0 < at <= reset <= now < reset + 1800 and (
                     row.get("status") == "rejected" or _fraction(row.get("utilization")) and row["utilization"] > 0):
                 due.add((identity, name, reset))
         self.claude_attempts = {key: count for key, count in self.claude_attempts.items() if key in due}
@@ -186,7 +197,7 @@ class Watch:
             windows = data.get("unifiedWindows") or {}
             for key in pending:
                 _, name, reset = key
-                if name in fresh and (windows[name].get("resetsAt") or 0) != reset:
+                if name in fresh and reset_seconds(windows[name].get("resetsAt")) != reset:
                     self.claude_attempts[key] = 2
             self._save("claude", "Claude Code", identity, fresh, resets)
 
@@ -203,11 +214,12 @@ class Watch:
                 identity = conf["url"] + "\n" + (me.get("email") or conf["token"])
                 now = time.time()
                 values = cloud_readings(allowance, now)
-                total = allowance["included_microusd"]
-                if total:
-                    values["included_fraction"] = (now, allowance["included_remaining_microusd"] / total)
+                total = allowance.get("included_microusd")
+                remaining = allowance.get("included_remaining_microusd")
+                if type(total) is int and total > 0 and type(remaining) is int and 0 <= remaining <= total:
+                    values["included_fraction"] = (now, remaining / total)
                 self._save("bridge-ai", "DayShirube AI", identity, values,
-                           {"included_fraction": allowance.get("period_end")})
+                           {"included_fraction": reset_seconds(allowance.get("period_end"))})
 
     def tick(self):
         for read in (self.codex, self.antigravity, self.cloud, self.claude):
