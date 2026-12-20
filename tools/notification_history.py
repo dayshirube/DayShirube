@@ -77,6 +77,8 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
                              (observed == previous["observed"] and
                               (identity != previous["account"] or remaining != previous["remaining"]))):
                 continue
+            if previous and previous["account"] != identity:
+                db.execute("DELETE FROM ai_allowance_window WHERE provider=? AND bucket=?", (provider, bucket))
             reset = (resets or {}).get(bucket)
             if type(reset) in (int, float) and 0 < reset < observed + 370 * 86400:
                 old = db.execute("SELECT * FROM ai_allowance_window WHERE provider=? AND bucket=?",
@@ -92,7 +94,12 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
                                (provider, bucket, identity, old["reset"], old["observed"], previous["remaining"]))
                 # Some providers round the reset time differently on each poll.
                 same = (old and old["account"] == identity and abs(old["reset"] - reset) <= 60
-                        and previous and previous["observed"] == old["observed"] and old["reset"] > observed)
+                        and previous and previous["account"] == identity and old["reset"] > observed)
+                # A balance-only writer may have logged this value just before
+                # the first confirmed window. Anchor it at the confirmation too.
+                if not same:
+                    db.execute("INSERT OR IGNORE INTO ai_allowance_log VALUES (?, ?, ?, ?, ?)",
+                               (provider, bucket, identity, observed, remaining))
                 db.execute("INSERT OR REPLACE INTO ai_allowance_window VALUES (?,?,?,?,?,?)",
                            (provider, bucket, identity, observed, reset, old["since"] if same else observed))
             if previous and observed == previous["observed"]:

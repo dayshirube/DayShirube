@@ -138,5 +138,34 @@ class AllowanceWatchTest(unittest.TestCase):
                          {"included_microusd": (1, 100)})
 
 
+
+class WindowContinuityTest(unittest.TestCase):
+    def test_balance_only_writer_does_not_reset_forecast(self):
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            now = time.time()
+            def save(at, left, account="a", reset=None):
+                history.record_allowance(folder, "claude", "Claude", account,
+                    {"seven_day": (at, left)}, resets={"seven_day": reset})
+            start = now - 2105
+            for i in range(8):
+                at = start + i*300
+                save(at-1, .9-i*.01)
+                save(at, .9-i*.01, reset=now+3600)
+            def since():
+                with closing(history._connect(folder)) as db:
+                    return db.execute("SELECT since FROM ai_allowance_window").fetchone()[0]
+            self.assertEqual(since(), start)
+            with closing(history._connect(folder)) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM ai_allowance_log WHERE observed>=?",
+                                            (start,)).fetchone()[0], 8)
+            save(now-4, .7, "b")
+            save(now-3, .6)
+            save(now-2, .6, reset=now+3600)
+            self.assertEqual(since(), now-2)
+            save(now-1, .6, reset=now+7200)
+            self.assertEqual(since(), now-1)
+
+
 if __name__ == "__main__":
     unittest.main()
