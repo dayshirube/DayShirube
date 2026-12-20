@@ -43,7 +43,7 @@ const launchChromium = require('./browser-launch.cjs');
     // 標準パックとして最初から有効なワークスペースでは、インストールを飛ばす。
     await page.waitForFunction(() => typeof D !== 'undefined' && D.packs?.some(p => p.id === 'ai-sessions'));
     if (!await page.evaluate(() => D.packs.find(p => p.id === 'ai-sessions').enabled)) {
-      const install = page.locator('[data-pack-install="ai-sessions"]');
+      const install = page.locator('[data-pack-install="ai-sessions"]').filter({ visible: true }).first();   // a spotlight slide and the shelf have the same button
       await install.waitFor();
       assert.equal(await page.locator('#nav [data-route="ai-sessions"]').count(), 0);
       await install.click();
@@ -86,7 +86,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.deepEqual(new Set(await page.locator('.sd-title').allTextContents()), new Set([titles[0], titles[2], titles[3], titles[4]]));
     const current = row(2).locator('xpath=ancestor::li');
     assert.match(await current.locator('.sd-request').innerText(), /先ほどの見積を再計算する <確認用>/);
-    assert.match(await current.locator('.sd-activity').innerText(), /Read を実行中[\s\S]+開始 \d{2}:\d{2}:\d{2}/);
+    assert.match(await current.locator('.sd-activity').innerText(), /ファイルを読んでいます…[\s\S]+開始 \d{2}:\d{2}:\d{2}/);
     runs[1].phase = 'after';
     await current.getByText('結果を読んで考え中…').waitFor();
     await page.locator('[data-sd-filter="all"]').click();
@@ -147,7 +147,7 @@ const launchChromium = require('./browser-launch.cjs');
     await panel.locator('.chat-where-title').getByText(titles[1], {exact:true}).waitFor();
     await panel.locator('.chat-log .chat-msg.ai').getByText('試験用の返事').waitFor();
     // 作業フォルダのモデル設定を読み終えて小窓が描き直されてから、操作を続ける。
-    await page.waitForFunction(id => codexChatSettings.get(new URLSearchParams({ session: id }).toString())?.model === 'GPT-6.2', ids[1], { timeout: 5000 });
+    await page.waitForFunction(id => codexChatSettings.get(new URLSearchParams({ session: id }).toString())?.settings?.model === 'GPT-6.2', ids[1], { timeout: 5000 });
     assert.ok(await panel.locator('.chat-box [data-chat-send]').isVisible());
     assert.ok(await panel.locator('.chat-box .chat-add').isVisible());
     const chatHeight = await panel.locator('.chat-main').evaluate(el => el.getBoundingClientRect().height);
@@ -306,7 +306,13 @@ const launchChromium = require('./browser-launch.cjs');
     await card.getByText('判断待ちはありません。返事が届くとここに出ます。').waitFor();
     assert.deepEqual(closed, [ids[6]]);
     await page.goto(origin + '/#/packs?tab=installed');
-    await page.locator('[data-pack="ai-sessions"]').click();
+    // The switch only pauses a built-in pack. Removing it is in the "…" menu, with a question first.
+    const packName = await page.evaluate(() => packDisplayName(D.packs.find(p => p.id === 'ai-sessions')));
+    const packCard = page.locator('.pk-row[data-pk-doc="ai-sessions"]');
+    await packCard.getByLabel(`「${packName}」のその他の操作`).click();
+    await packCard.getByRole('button', { name: '外す' }).click();
+    const ask = page.getByRole('dialog').filter({ hasText: `「${packName}」を外しますか？` });
+    await ask.getByRole('button', { name: '外す', exact: true }).click();
     await page.waitForFunction(() => typeof VIEWS !== 'undefined' && typeof VIEWS['ai-sessions'] === 'undefined' && !D.packs.find(p => p.id === 'ai-sessions')?.enabled);
     assert.equal((await request()).status(), 404);
     await page.goto(origin + '/#/chat');

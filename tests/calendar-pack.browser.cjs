@@ -20,6 +20,8 @@ const launchChromium = require('./browser-launch.cjs');
     await install.click();
     await page.waitForFunction(() => typeof D !== 'undefined' && D.packs?.find(p => p.id === 'calendar')?.enabled);   // 入れると読み直す
     assert.deepEqual(await page.evaluate(() => D.packs.filter(p => p.enabled).map(p => p.id)), ['calendar']);
+    // The page is loading again: the sidebar points to the first screen of the group, the week, once it has started
+    await page.waitForFunction(() => document.querySelector('#nav a[data-route="calendar"]')?.getAttribute('href') === '#/week');
     await page.mouse.move(5, 130);
     await nav.click();
     await page.locator('#view[data-route="week"] .week').waitFor();
@@ -52,9 +54,16 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('#view[data-route="long"] .gantt').waitFor();
     assert.equal(await nav.getAttribute('href'), '#/long');
     await page.goto(origin + '/#/packs?tab=installed');
-    await page.locator('[data-pack="calendar"]').click();
-    await page.waitForFunction(() => typeof VIEWS.week === 'undefined' && !D.packs.some(p => p.enabled));
-    assert.ok(await nav.isHidden());
+    // The switch only pauses a built-in pack. Removing it is in the "…" menu, with a question first.
+    const card = page.locator('.pk-row[data-pk-doc="calendar"]');
+    await card.getByLabel('「カレンダー」のその他の操作').click();
+    await card.getByRole('button', { name: '外す' }).click();
+    const ask = page.getByRole('dialog').filter({ hasText: '「カレンダー」を外しますか？' });
+    await ask.getByText('記録は残ります。').waitFor();
+    await ask.getByRole('button', { name: '外す', exact: true }).click();
+    await page.waitForFunction(() => typeof VIEWS !== 'undefined' && typeof VIEWS.week === 'undefined' && !D.packs.some(p => p.enabled));
+    await nav.waitFor({ state: 'hidden' });
+    await page.locator('#nav a[data-route="calendar"][hidden]').waitFor({ state: 'attached' });
     await page.goto(origin + '/#/week');
     await install.waitFor();
     assert.deepEqual(errors, []);
