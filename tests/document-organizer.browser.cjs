@@ -82,14 +82,21 @@ async function run() {
     await page.route(u => u.pathname === "/api/chat/stream", route => route.fulfill({
       contentType: "text/event-stream", body: 'data: {"done":true,"next":0,"events":[]}\n\n',
     }));
+    // A request waits as a draft, beside the conversations that are already open: send it from the box that holds it
+    const sendDraft = async text => {
+      await page.waitForFunction(text => CH.panes[CH.ap].draft.includes(text), text);
+      const boxes = page.locator(".chat-input").filter({ visible: true });
+      const at = await boxes.evaluateAll((all, text) => all.flatMap((el, i) => el.value.includes(text) ? [i] : []), text);
+      assert.equal(at.length, 1, "one box holds the request");
+      await boxes.nth(at[0]).press("Enter");
+    };
     await page.goto(origin + "/#/packs");
     await page.locator('[data-pk-doc="document-organizer"] [data-pk-doc-open]').first().click();
-    const guideImage = page.locator('#drawer.open .pk-doc img[src^="/pack-doc/document-organizer/"]').first();
     await page.locator("#drawer.open .pk-doc table").getByText("改訂メモ", { exact: true }).waitFor();
-    await guideImage.scrollIntoViewIfNeeded();
-    assert.ok(await guideImage.evaluate(async im => { await im.decode(); return im.naturalWidth > 0; }));
+    // Every README image is shown once, in the gallery at the top or beside a thing to say, and not again in the text
     for (const file of ["layout.png", "editorial.png", "review.png"]) {
-      const img = page.locator('#drawer.open .pk-doc img[src$="/docs/' + file + '"]');
+      const img = page.locator('#drawer.open img[src="/pack-doc/document-organizer/docs/' + file + '"]');
+      assert.equal(await img.count(), 1, file);
       await img.scrollIntoViewIfNeeded();
       assert.ok(await img.evaluate(async im => { await im.decode(); return im.naturalWidth > 0; }));
     }
@@ -148,8 +155,7 @@ async function run() {
     await item.getByRole("button", { name: "この資料を調べる" }).click();
     await page.waitForURL("**/#/chat");
     // 既定は下書き。本人が送る
-    await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("organize-documents"));
-    await page.locator(".chat-input").filter({ visible: true }).first().press("Enter");
+    await sendDraft("organize-documents");
     for (let i = 0; !sent.length && i < 60; i++) await page.waitForTimeout(100);
     const key = cli(["folders"]).find(f => f.name === "運用チームの資料").id;
     assert.ok(sent.some(text => text.includes(key) && text.includes(guide) && text.includes("propose") && text.includes("180 日")));
@@ -238,8 +244,7 @@ async function run() {
     assert.equal(await checkedFile("test_totals.py").isChecked(), false);
     await button("選んだ 2 件の構成案を頼む").click();
     await page.waitForURL("**/#/chat");
-    await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("organize-docs selection"));
-    await page.locator(".chat-input").filter({ visible: true }).first().press("Enter");
+    await sendDraft("organize-docs selection");
     for (let i = 0; !sent.some(s => s.includes("organize-docs selection")) && i < 60; i++) await page.waitForTimeout(100);
     const request = sent.find(s => s.includes("organize-docs selection"));
     const [, selectedRoot, selection] = request.match(/organize-docs selection (\S+) ([a-f0-9]{32})/);
@@ -290,8 +295,7 @@ async function run() {
     await focusMenu.getByRole("option", {name:"図解",exact:true}).click();
     await candidate.getByRole("button", {name:"この資料を調べる"}).click();
     await page.waitForURL("**/#/chat");
-    await page.waitForFunction(() => CH.panes[CH.ap].draft.includes("kind=editorial"));
-    await page.locator(".chat-input").filter({ visible: true }).first().press("Enter");
+    await sendDraft("kind=editorial");
     for (let i = 0; !sent.some(s => s.includes(handbook) && s.includes("診断する観点は 図解")) && i < 60; i++) await page.waitForTimeout(100);
     assert.ok(sent.some(s => s.includes(handbook) && s.includes("診断する観点は 図解") && s.includes("kind=editorial")));
     const duplicateTitle = "冒頭で同じ説明が二度続く", contradictionTitle = "公開直後の確認期限が二通りある";

@@ -221,8 +221,15 @@ async function waitForServer(origin, server) {
 
     await page.setViewportSize({width:1340, height:920});
     await page.goto(origin + "/#/packs?tab=installed");
-    await Promise.all([page.waitForNavigation(), page.locator('[data-pack="reading-log"]').click()]);
-    await page.locator('.pk-card[data-pk-doc="reading-log"]').waitFor();
+    // The switch only pauses a built-in pack. Removing it is in the "…" menu, with a question first.
+    const card = page.locator('.pk-row[data-pk-doc="reading-log"]');
+    await card.getByLabel("「読書記録」のその他の操作").click();
+    await card.getByRole("button", {name:"外す"}).click();
+    const ask = page.getByRole("dialog").filter({hasText:"「読書記録」を外しますか？"});
+    await ask.getByText("記録は残ります。").waitFor();
+    await Promise.all([page.waitForNavigation(), ask.getByRole("button", {name:"外す", exact:true}).click()]);
+    await page.waitForFunction(() => D.packs.find(p => p.id === "reading-log")?.owned === false);
+    assert.equal(await card.count(), 0, "外したパックはマイパックに出ない");
     assert.equal((await api()).status, 404);
     await install();
     assert.deepEqual(await state(), saved, "外して再び入れた本棚・メモ・目標が一致する");
