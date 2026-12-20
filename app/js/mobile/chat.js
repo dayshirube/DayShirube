@@ -178,7 +178,7 @@ function paintBar() {
   if (fl) fl.innerHTML = filesHtml();
   if (pad) pad.style.height = `${76 + (metaHtml() ? 18 : 0) + (M.imgs.length ? 66 : 0) + (M.files.length ? 52 : 0) + (M.run?.queue?.length || 0) * 40}px`;
 }
-const loadingHtml = () => `<div class="m-chat-loading chat-loading" role="status"><div class="chat-skel" aria-hidden="true">${["u", "a3", "u", "a2"].map((k, i) => `<div class="chat-skel-row ${k[0] === "u" ? "u" : "a"}" style="--i:${i}">${"<i></i>".repeat(+k[1] || 1)}</div>`).join("")}</div><span class="chat-loading-label"><span class="motion-spinner"></span>${tr("読み込み中…")}</span></div>`;
+const loadingHtml = () => loadingChat("m-chat-loading");
 const emptyHtml = () => M.loadingSid && M.loadingSid === M.chat.sid ? loadingHtml() : `<div class="m-chat-empty"><b>${tr("予定やタスクの相談をどうぞ")}</b>${tr("PC の DayShirube と同じデータを見て答えます")}
   <div class="m-hints">${HINTS.map((prompt) => { const h = tr(prompt); return `<button data-hint="${esc(h)}">${esc(h)}</button>`; }).join("")}</div></div>`;
 
@@ -583,7 +583,7 @@ const ago = (s) => {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 };
 function sheetListHtml() {
-  if (!M.sessions) return `<div class="m-empty">${tr("読み込み中…")}</div>`;
+  if (!M.sessions) return loadingShape("list");
   const q = (M.sheetQ || "").trim().toLowerCase(), runs = new Set((M.running || []).map((x) => x.session));
   const label = Object.fromEntries((M.agents || []).map((a) => [a.id, a.label]));
   const xs = M.sessions.filter((x) => !q || String(x.title || "").toLowerCase().includes(q)).slice(0, 30);

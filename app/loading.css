@@ -1,0 +1,71 @@
+/* Loading screens (js/core/loading.js): the shape of the coming content, crossed by one light. */
+.skel { opacity: 0; animation: skel-in .3s var(--ease) calc(.16s + var(--age, 0ms)) forwards; }
+@keyframes skel-in { to { opacity: 1; } }
+.skel-body, .skel-body .panel { display: flex; flex-direction: column; gap: 12px; }
+.skel-body > .panel { padding: 20px; gap: 14px; }
+/* Already inside a card: no card in a card. */
+:is(.panel, .ds-card) .skel-body > .panel { padding: 0; background: none; box-shadow: none; }
+
+.skel-body i { position: relative; display: block; flex: none; width: var(--w, 60%); max-width: 100%; height: 12px; border-radius: 6px; overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.skel-body i::after { content: ""; position: absolute; inset: 0; opacity: 0; background: color-mix(in srgb, var(--accent) 26%, transparent);
+  animation: skel-light 2.2s ease-in-out var(--light, 0ms) infinite; }
+@keyframes skel-light { 0%, 46%, 100% { opacity: 0; } 18% { opacity: 1; } }
+
+.skel-body i.thin { height: 8px; border-radius: 4px; }
+.skel-body i.head { height: 22px; border-radius: 8px; margin-bottom: 8px; }
+.skel-body i.sub { height: 16px; margin-top: 4px; }
+.skel-body i.big { height: 28px; border-radius: 8px; }
+.skel-body i.box { height: 30px; border-radius: 10px; }
+.skel-body i.pill { height: 22px; border-radius: 11px; }
+.skel-body i.dot { height: var(--w); border-radius: 35%; }
+.skel-body i.area { height: 126px; border-radius: 14px; }
+.skel-body i.input { height: 64px; border-radius: 14px; }
+.skel-body i:is(.area, .input, .tile)::after { background: color-mix(in srgb, var(--accent) 10%, transparent); }   /* a large face needs less light */
+.skel-body i.tabs { height: 36px; border-radius: 12px; margin-bottom: 2px; }
+.skel-body i.label { margin: 8px 0 0; }
+
+.sk-item { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.sk-row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+.sk-field { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; }
+.sk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk-space { flex: 1; }
+.sk-list { padding: 4px 10px 10px; }
+.sk-list .sk-item { flex: none; padding: 5px 0; }
+.sk-lines { padding: 6px 0; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.sk-tiles { grid-template-columns: repeat(auto-fill, minmax(min(45%, 180px), 1fr)); }
+.skel-body i.tile { height: auto; aspect-ratio: 4 / 3; border-radius: 14px; }
+.sk-card { display: flex; flex-direction: column; gap: 12px; min-height: 143px; padding: 18px 16px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ring); }
+.sk-card .pill { margin-top: auto; }
+.sk-split { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: start; }
+.sk-nav { padding: 0 10px; }
+.sk-nav .sk-row { height: 43px; }
+.sk-split.sk-tall { grid-template-columns: 240px minmax(0, 1fr); align-items: stretch; height: calc(100vh - 38px); }
+.sk-talk > .panel > .sk-item { flex: none; }
+.sk-split.sk-talk { grid-template-columns: 278px minmax(0, 1fr); }
+.sk-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding-bottom: 8px; }
+.sk-metrics .sk-item { gap: 12px; }
+.sk-chart { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 20px; }
+.sk-chart > div { display: flex; flex-direction: column; gap: 18px; }
+
+/* The words come only when it takes long. */
+.skel-say { margin: 14px 0 0; text-align: center; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-3); opacity: 0; animation: skel-in .4s var(--ease) calc(2.5s + var(--age, 0ms)) forwards; }
+/* Say it once when a list loads beside its page. */
+body:has(.skel:not([data-skel="list"])) .skel[data-skel="list"] .skel-say { display: none; }
+
+/* A quiet repaint stops every animation in the view for two frames; the shape would blink. */
+#view.quiet .skel { animation: skel-in .3s var(--ease) calc(.16s + var(--age, 0ms)) forwards !important; }
+#view.quiet .skel .skel-say { animation: skel-in .4s var(--ease) calc(2.5s + var(--age, 0ms)) forwards !important; }
+#view.quiet .skel .skel-body i::after { animation: skel-light 2.2s ease-in-out var(--light, 0ms) infinite !important; }
+
+.skel-ghost { position: fixed; z-index: 2; margin: 0; overflow: hidden; pointer-events: none; }
+
+@media (max-width: 860px) {
+  .sk-split, .sk-split.sk-tall, .sk-split.sk-talk { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .sk-metrics { grid-template-columns: repeat(2, 1fr); }
+  .sk-chart { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel-body i::after, #view.quiet .skel .skel-body i::after { animation: none !important; }
+}

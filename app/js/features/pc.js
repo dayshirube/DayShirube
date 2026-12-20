@@ -203,7 +203,7 @@ function viewPc() {
     ? `<button class="btn" data-pc-watch ${disabled || PC.watching ? "disabled" : ""} title="${tr("CPU の変化と上位プロセスを記録")}">${I.clock || ""}<span>${PC.watching ? tr("見張り中…") : tr("{0} 秒見張る", { 0: PC_WATCH_SEC })}</span></button>` : "";
   const head = pcPageHead(r, watch + `<button class="btn" data-pc-refresh ${disabled ? "disabled" : ""}>${I.refresh}${PC.loading ? tr("取得中…") : tr("更新")}</button>`);
   if (!SERVED) return head + `<div class="readonly-note">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
-  if (!d) return head + `<div class="empty">${tr("読み込み中…")}</div>`;
+  if (!d) return head + loadingShape(r === "pc" ? "stats" : "rows");
   if (d.error) return head + `<div class="readonly-note">${I.alert}<span>${esc(d.error)}</span></div>`;
   const w = d.mac || d.win || {};
   const errs = (d.errors || []).length ? `<div class="readonly-note">${I.alert}<span>${d.errors.map(esc).join("<br>")}</span></div>` : "";

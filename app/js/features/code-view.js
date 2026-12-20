@@ -133,7 +133,7 @@ const shortRel = (rel) => esc(rel.split("/").pop() || rel) + (rel.includes("/") 
 // ---- タブ「変更」: 最後のコミットからの差分。左にリポジトリ全体の変わったファイル ----
 async function codeChanges(sel) {
   const body = drawer.querySelector(".code-body"), path = CODEV.path;
-  body.innerHTML = `<div class="sub" style="padding:18px">${tr("読み込み中…")}</div>`;
+  body.innerHTML = loadingShape("lines");
   let j;
   try { [j] = await Promise.all([apiGet("/api/code?action=changes&path=" + encodeURIComponent(sel || path)), loadMonaco()]); }
   catch (e) { body.innerHTML = `<div class="readonly-note">${I.alert}<span>${esc(e.message)}</span></div>`; return; }
@@ -148,7 +148,7 @@ async function codeChanges(sel) {
 // ---- タブ「履歴」: このファイル（かフォルダ）のコミット。選ぶと、そのコミットで変わったファイルと差分 ----
 async function codeLog() {
   const body = drawer.querySelector(".code-body"), path = CODEV.path;
-  body.innerHTML = `<div class="sub" style="padding:18px">${tr("読み込み中…")}</div>`;
+  body.innerHTML = loadingShape("lines");
   const target = CODEV.scope === "dir" ? dirOf(path) : path;
   let j;
   try { [j] = await Promise.all([apiGet("/api/code?action=log&path=" + encodeURIComponent(target)), loadMonaco()]); }

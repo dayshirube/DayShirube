@@ -217,6 +217,7 @@ function mMorningTab() {
   M.tab = "today";
 }
 function render() {
+  if (D || !loadingD) startupDone();
   setUiLanguage(D?.ui?.language);
   mMorningTab();
   mLookApply();   // 着せ替えと差し色（look.js）
@@ -239,7 +240,7 @@ function render() {
     view.innerHTML = VIEWS[M.tab]();
     return;
   }
-  if (!D && loadingD) { $("#m-view").innerHTML = `<div class="m-empty">${tr("読み込み中…")}</div>`; return; }
+  if (!D && loadingD) { $("#m-view").innerHTML = loadingShape("list"); return; }
   if (!D) { $("#m-view").innerHTML = `<div class="m-empty">${tr("データを読み込めませんでした。DayShirube の画面（serve）から開いてください。")}</div>`; return; }
   try { chatPaintWithVideo($("#m-view"), VIEWS[M.tab]()); }
   catch (e) { $("#m-view").innerHTML = `<div class="m-empty">${tr("この画面を描けませんでした")}<br><code>${esc(e.message)}</code></div>`; }

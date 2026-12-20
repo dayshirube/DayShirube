@@ -76,7 +76,7 @@ async function openMDoc(path, hash = "", push = true) {
   if (MDOC_IMG.test(name) && !/\.drawio\.svg$/i.test(name)) { mdocShell(path, `<img class="m-doc-img" src="${esc(mdocUrl(path, "raw"))}" alt="${esc(name)}">`); return; }
   if (/\.pdf$/i.test(name)) { mdocShell(path, mdocNote(tr("PDF はブラウザの別のタブで開きます。")) + `<a class="m-btn m-doc-open" href="${esc(mdocUrl(path, "pdf"))}" target="_blank" rel="noopener">${tr("PDF を開く")}</a>`); return; }
   if (MDOC_PC.test(name) || /\.drawio\.svg$/i.test(name)) { mdocShell(path, mdocNote(tr("この形式はスマホでは開けません。PC の画面で開いてください。"))); return; }
-  mdocShell(path, `<div class="m-empty">${tr("読み込み中…")}</div>`);
+  mdocShell(path, loadingShape("doc"));
   let j;
   try { j = await api(mdocUrl(path)); }
   catch (e) { if (cur()) mdocShell(path, `<p class="m-doc-note err">${esc(tr("開けませんでした: {0}", { 0: e.message }))}</p>`); return; }
@@ -154,7 +154,7 @@ function mdocShown() {
     .sort((a, b) => (b.ts || 0) - (a.ts || 0));
 }
 function mdocListHtml() {
-  if (!MD.list) return `<div class="m-empty">${tr("読み込み中…")}</div>`;
+  if (!MD.list) return loadingShape("list");
   if (MD.err && !MD.list.length) return `<div class="m-empty">${esc(tr("読み込めませんでした: {0}", { 0: MD.err }))}</div>`;
   const xs = mdocShown(), n = MDOC_PAGE * (MD.more + 1);
   if (!xs.length) return `<div class="m-empty">${MD.q ? tr("当てはまる資料はありません") : tr("資料はありません")}</div>`;

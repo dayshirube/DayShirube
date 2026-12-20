@@ -1,0 +1,39 @@
+/* Startup: the bridge of the app icon is drawn, its three marks light up, then one light keeps crossing while we wait.
+   Used by index.html and m.html until the first screen is drawn, and by startup.html in the desktop app.
+   It runs before any other file is ready, so the colours it needs are fixed here. */
+.startup { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 14px; pointer-events: none;
+  opacity: 0; animation: startup-in .25s ease-out .1s forwards; }
+@keyframes startup-in { to { opacity: 1; } }
+[data-started] .startup { display: none; }   /* a reload shows the shape of the screen instead (loading.js) */
+.startup-mark { width: 148px; height: auto; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.startup-mark path { fill: none; stroke: url(#startupArc); stroke-width: 5; opacity: 0; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+.startup-mark .st-pier { stroke-width: 3.5; }
+.startup-mark .st-link { stroke-width: 2.5; }
+.startup-mark .st-arc { animation: startup-draw .55s cubic-bezier(.5, 0, .2, 1) .15s forwards; }
+.startup-mark .st-pier { animation: startup-draw .35s ease-out .45s forwards; }
+.startup-mark .st-link { animation: startup-draw .3s ease-out .6s forwards; }
+@keyframes startup-draw { 1% { opacity: 1; } to { opacity: 1; stroke-dashoffset: 0; } }   /* unseen until it moves: a round cap would show as a dot */
+.startup-mark .st-node { stroke: none; opacity: 0; transform-box: fill-box; transform-origin: center; animation: startup-node .42s cubic-bezier(.34, 1.56, .64, 1) forwards; }
+.startup-mark .st-node:nth-of-type(1) { animation-delay: .74s; }
+.startup-mark .st-node:nth-of-type(2) { animation-delay: .82s; }
+.startup-mark .st-node:nth-of-type(3) { animation-delay: .9s; }
+@keyframes startup-node { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+.startup-mark .st-light { stroke: #fff; stroke-width: 2.5; stroke-dasharray: .12 2; stroke-dashoffset: .12; animation: startup-light 2.2s ease-in-out 1.4s infinite; }
+@keyframes startup-light { 0% { opacity: 0; stroke-dashoffset: .12; } 12% { opacity: .9; } 52% { opacity: .9; } 64%, 100% { opacity: 0; stroke-dashoffset: -1; } }
+.startup-name { font: 650 21px/1.3 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -.01em; opacity: 0; animation: startup-in .4s ease-out .6s forwards; }
+.startup-say { min-height: 1.5em; font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif; opacity: 0; animation: startup-say .4s ease-out 2.5s forwards; }
+@keyframes startup-say { to { opacity: .6; } }
+
+/* The page inside the desktop app: the same backdrop as the app, so nothing moves when the screen takes over. */
+.startup-page { --bg: #f4f4f1; --fg: #0b0b0b; --o1: #2a78d6; --o2: #6250d6; --o3: #1baf7a; margin: 0; height: 100vh; overflow: hidden; background: var(--bg); color: var(--fg); user-select: none; -webkit-user-select: none; cursor: default; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .startup-page { --bg: #0d0d0d; --fg: #f0efec; --o1: #3987e5; --o2: #9085e9; --o3: #199e70; } }
+:root[data-theme="dark"] .startup-page { --bg: #0d0d0d; --fg: #f0efec; --o1: #3987e5; --o2: #9085e9; --o3: #199e70; }
+.startup-orbs { position: fixed; inset: 0; }
+.startup-orbs span { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(80px); opacity: .22; background: var(--o1); top: -20vmax; left: -10vmax; }
+.startup-orbs span:nth-child(2) { background: var(--o2); inset: -18vmax -16vmax auto auto; opacity: .14; }
+.startup-orbs span:nth-child(3) { background: var(--o3); inset: auto auto -28vmax 30vw; opacity: .1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-mark path, .startup-mark .st-node { animation: none; opacity: 1; stroke-dashoffset: 0; }
+  .startup-mark .st-light { display: none; }
+}

@@ -13,7 +13,7 @@ async function codeNotes() {
   clearTimeout(CNOTE.timer);
   const body = drawer.querySelector(".code-body"), path = CODEV.path; if (!body || !path || CODEV.tab !== "notes") return;
   const dir = CNOTE.dir || dirOf(path), target = CNOTE.scope === "dir" ? dir : path;
-  if (!body.querySelector(".cnote")) body.innerHTML = `<div class="sub" style="padding:18px">${tr("読み込み中…")}</div>`;
+  if (!body.querySelector(".cnote")) body.innerHTML = loadingShape("lines");
   let j;
   try { j = await apiGet(`/api/code?action=${CNOTE.scope === "dir" ? "note" : "outline"}&path=${encodeURIComponent(target)}`); }
   catch (e) { body.innerHTML = `<div class="readonly-note">${I.alert}<span>${esc(e.message)}</span></div>`; return; }

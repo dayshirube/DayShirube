@@ -355,7 +355,7 @@ Bridge.on("data", () => {
   moveIndicator();
 });
 packRestoreScroll();
-renderChrome(); render(false);
+renderChrome(); render(false); startupDone();
 if (SERVED) chatOutbox.read().then(queued => {
   if (queued.length) chatRecoverOutbox();
 }).catch(() => {});

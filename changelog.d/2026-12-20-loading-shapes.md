@@ -1,0 +1,1 @@
+- Show the shape of the coming content while a screen loads, on both PC and phone. One light crosses the whole screen, fast loads show nothing, and the shape melts into the content when it arrives.

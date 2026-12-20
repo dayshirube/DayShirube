@@ -24,6 +24,7 @@ let IS_DEV = APP_NAME == "DayShirube Dev"
 let LOG_PATH = HOME + "/Library/Logs/DayShirube.log"
 let PYTHON_PAGE = URL(string: "https://www.python.org/downloads/macos/")!
 let ZOOM_KEY = "dayshirube.pageZoom"
+let THEME_KEY = "dayshirube.startupTheme"
 let OPEN_NOTE = Notification.Name("com.dayshirube.app.open")   // posted by the notification helper (tools/macnotify_main.m) on a click
 let SAFARI_NAME = "Version/18.0 Safari/605.1.15"   // Google などが古いブラウザ扱いしないよう、Safari と同じ名乗りにする
 let PANEL_STORE = UUID(uuidString: "6F1D2C55-6A4E-4C1B-9E55-0D5B1E7A9C01")!   // 右パネル専用のクッキーの置き場（macOS 14 以降。DayShirube の画面とは分ける）
@@ -765,6 +766,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   var web: WKWebView!
   var status: NSTextField!
   var spinner: NSProgressIndicator!
+  var cover: WKWebView?   // the startup mark (app/startup.html), over the window until the first screen is ready
   var core: Core?
   var port: Int?
   var snapshotPath: String?
@@ -803,6 +805,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     status = NSTextField(labelWithString: "DayShirube を起動しています…")
     status.font = .systemFont(ofSize: 15); status.textColor = .secondaryLabelColor
     spinner = NSProgressIndicator(); spinner.style = .spinning; spinner.controlSize = .regular; spinner.startAnimation(nil)
+    showCover(in: root)
     for v in [status!, spinner!] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(v) }
     NSLayoutConstraint.activate([
       spinner.centerXAnchor.constraint(equalTo: root.centerXAnchor), spinner.centerYAnchor.constraint(equalTo: root.centerYAnchor, constant: -14),
@@ -855,6 +858,34 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         case .failure(.message(let m)): self?.fail(m)
         }
       }
+    }
+  }
+
+  // The page follows the theme chosen in the app, which is only known from the last run.
+  func showCover(in root: NSView) {
+    let page = URL(fileURLWithPath: (Bundle.main.resourcePath ?? "") + "/bridge/app/startup.html")
+    guard snapshotPath == nil, !wantFeatures, FileManager.default.fileExists(atPath: page.path),
+          var parts = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return }   // without the page: the plain spinner
+    parts.queryItems = [URLQueryItem(name: "theme", value: UserDefaults.standard.string(forKey: THEME_KEY) ?? "")]
+    guard let url = parts.url else { return }
+    let view = WKWebView(frame: root.bounds)
+    view.autoresizingMask = [.width, .height]
+    view.setValue(false, forKey: "drawsBackground")
+    view.loadFileURL(url, allowingReadAccessTo: page.deletingLastPathComponent())
+    root.addSubview(view)
+    cover = view
+    status.isHidden = true; spinner.isHidden = true
+  }
+  func liftCover(fade: Bool = true) {
+    guard let view = cover else { return }
+    cover = nil
+    if !fade || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { view.removeFromSuperview(); return }
+    NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; view.animator().alphaValue = 0 }, completionHandler: { view.removeFromSuperview() })
+  }
+  func applicationDidResignActive(_ n: Notification) {
+    guard let url = web.url, isLocal(url, port: port) else { return }
+    web.evaluateJavaScript("document.documentElement.dataset.theme || ''") { theme, _ in
+      if let theme = theme as? String { UserDefaults.standard.set(theme, forKey: THEME_KEY) }
     }
   }
 
@@ -920,6 +951,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   }
 
   func goBack() {
+    liftCover(fade: false)
     web.isHidden = true; status.isHidden = false; status.stringValue = "前の版に戻しています…"
     spinner.isHidden = false; spinner.startAnimation(nil)
     DispatchQueue.global().async {
@@ -942,6 +974,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   // 読み込めたら、画面を出す。試験用の引数があれば、少し待って処理する
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     web.isHidden = false; status.isHidden = true; spinner.isHidden = true; spinner.stopAnimation(nil)
+    if w === web { liftCover() }
     if wantFeatures { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.printFeatures() } }
     if demoQuick, w === web { demoQuick = false; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.runDemoQuick() }; return }
     if let u = demoWeb, w === web { demoWeb = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.runDemoWeb(u) }; return }

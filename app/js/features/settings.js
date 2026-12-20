@@ -37,7 +37,7 @@ function settingsBody(tab) {
   const lang = tab === "general" ? languageSettings() : "";
   if (SETTINGS.error) return lang + `<div class="readonly-note reveal">${I.alert}<span>${esc(SETTINGS.error)}</span><button class="btn sm" data-settings-reload>${tr("再試行")}</button></div>`;
   const s = SETTINGS.data;
-  if (!s?.ai) return lang + `<div class="sub" style="padding:20px">${tr("読み込み中…")}</div>`;
+  if (!s?.ai) return lang + loadingShape("form");
   if (tab === "notify") return settingsNotify(s.prefs);
   if (tab === "ai") return settingsAI(s.ai, s.prefs, s.chat);
   if (tab === "integrations") return typeof settingsIntegrations === "function" ? settingsIntegrations(s.prefs) : "";   // settings-integrations.js

@@ -126,6 +126,9 @@ def build_app(out: Path, workspace: Path) -> Path:
         tools.mkdir(parents=True)
         (app / "Contents/MacOS").mkdir()
         (tools / "first_run.py").write_text(launcher(workspace), encoding="utf-8")
+        (tools.parent / "app").mkdir()
+        for name in ("startup.html", "startup.css"):   # shown while the checkout starts
+            shutil.copyfile(CORE / "app" / name, tools.parent / "app" / name)
         with ThreadPoolExecutor() as pool:   # both compile Swift, which takes most of the time
             jobs = [pool.submit(mac_app.build_executable, app / "Contents/MacOS" / NAME, [platform.machine()], chrome_dev=True),
                     pool.submit(make_icon, app / "Contents/Resources" / f"{NAME}.icns")]

@@ -78,7 +78,7 @@ function memoLoadEditor() {
 function memoMount(hadFocus) {
   const host = $("#m-memo-host"); if (!host) return;
   if (!MED.ed) {
-    host.innerHTML = `<div class="m-empty">${tr("読み込み中…")}</div>`;
+    host.innerHTML = loadingShape("doc");
     memoLoadEditor().then(() => memoMount(false), () => { M.memoEdFail = true; render(); });
     return;
   }
@@ -148,7 +148,7 @@ function openMemoList() {
   const when = (m) => String(m.updated || m.created || "").slice(5, 16).replace("T", " ").replace("-", "/");
   const list = (M.memos || []).slice(0, 20);
   openSheet(`<div class="m-sheet-head"><b>${tr("最近のメモ")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
-    <div class="m-sheet-list">${M.memos == null ? `<div class="m-empty">${tr("読み込み中…")}</div>` : list.length
+    <div class="m-sheet-list">${M.memos == null ? loadingShape("list") : list.length
       ? list.map((m) => `<button class="m-memo" data-memo-open="${esc(m.id)}"><span class="m-memo-title">${m.context?.kind === "meeting" ? `<i class="m-memo-k">${tr("会議")}</i>` : ""}${esc(m.title || tr("（無題）"))}</span>${m.preview ? `<span class="m-memo-pre">${esc(m.preview)}</span>` : ""}<time>${esc(when(m))}${m.context ? `　${esc(slotLabel(m.context))}` : ""}</time></button>`).join("")
       : `<div class="m-empty">${tr("まだありません")}</div>`}</div>`, tr("最近のメモ"));
 }
@@ -177,7 +177,7 @@ function startMeetingMemo(ctx) { M.memoCtx = ctx; M.tab = "memo"; localStorage.s
 const memoBack = () => M.memoSheet?.back ? `<button class="m-icon" data-memo-list aria-label="${tr("戻る")}">${MEMO_IC.back}</button>` : "";
 async function openMemo(id) {
   M.memoSheet = { id, m: null, back: !!M.memoList && !!$(".m-sheet-bg:not(.out)") };
-  openSheet(`<div class="m-sheet-head">${memoBack()}<b>${tr("メモ")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div><div class="m-empty">${tr("読み込み中…")}</div>`, tr("メモ"));
+  openSheet(`<div class="m-sheet-head">${memoBack()}<b>${tr("メモ")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>${loadingShape("doc")}`, tr("メモ"));
   try {
     const j = await api("/api/memo?id=" + encodeURIComponent(id));
     if (M.memoSheet?.id !== id) return;
@@ -218,7 +218,7 @@ function paintMemoHistory() {
   openSheet(`<div class="m-sheet-head"><button class="m-icon" data-memo-hist-back aria-label="${tr("戻る")}">${MEMO_IC.back}</button><b>${tr("版の履歴")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
     <div class="m-sheet-body">${h.vs.length ? `<div class="m-hist-list">${h.vs.map((v, k) => `<button class="m-hist-v ${v.v === h.v ? "on" : ""}" data-memo-ver="${esc(v.v)}"><b>${esc(mhVerWhen(v))}</b><small>${k === 0 ? tr("最新") : esc(v.title)}</small></button>`).join("")}</div>
       <div class="mh-key"><i class="del">−</i>${tr("この版")}<i class="add">＋</i>${tr("今")}</div>
-      <div class="mh-out">${!h.data ? `<div class="m-empty">${tr("読み込み中…")}</div>` : rows ? `<div class="mh-diff">${mhDiffHtml(rows)}</div>` : `<pre class="mh-diff">${esc(h.data.text)}</pre>`}</div>`
+      <div class="mh-out">${!h.data ? loadingShape("doc") : rows ? `<div class="mh-diff">${mhDiffHtml(rows)}</div>` : `<pre class="mh-diff">${esc(h.data.text)}</pre>`}</div>`
       : `<div class="m-empty">${tr("まだ版はありません。保存すると残ります")}</div>`}
       <p class="m-sheet-note">${tr("前の版に戻すのは PC の画面のメモ帳で")}</p></div>`, tr("版の履歴"));
 }

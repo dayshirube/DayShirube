@@ -90,7 +90,7 @@ function releaseArticle(x) {
   const key = `${releaseLang()}/${x.version}`;
   let md = x.body;
   if (!x.pending) {
-    if (!Object.hasOwn(RELEASES.text, key)) { releaseText(x.version); return `<p class="sub">${tr("読み込んでいます…")}</p>`; }
+    if (!Object.hasOwn(RELEASES.text, key)) { releaseText(x.version); return loadingShape("lines"); }
     md = RELEASES.text[key];
   }
   if (!md) return `<p class="sub">${tr("この版の記事を読み込めませんでした")}</p>`;
@@ -103,7 +103,7 @@ function releaseNotesView(want) {
   releaseList();
   const back = `<a class="rel-back" href="#/settings?tab=about" data-release-open>${I.arrow}${esc(tr("アプリ情報"))}</a>`;
   const all = releaseAll();
-  if (!RELEASES.list) return `<div class="rel" data-releases>${back}<p class="sub">${tr("読み込んでいます…")}</p></div>`;
+  if (!RELEASES.list) return `<div class="rel" data-releases>${back}${loadingShape("doc")}</div>`;
   const x = all.find((v) => v.version === want) || all[0];
   if (!x) return `<div class="rel" data-releases>${back}<p class="sub">${tr("この版の記事を読み込めませんでした")}</p></div>`;
   const i = all.indexOf(x), older = all[i + 1], installed = D.bridge?.version;

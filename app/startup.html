@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- What the desktop app shows while its server starts (tools/mac_desktop/DayShirube.swift).
+     The mark is the same as in index.html and m.html (tests/test_startup_screen.py compares them). Styles: startup.css. -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>DayShirube</title>
+  <link rel="stylesheet" href="startup.css">
+  <script>{ const t = new URLSearchParams(location.search).get("theme"); if (/^(light|dark)$/.test(t)) document.documentElement.dataset.theme = t; }</script>
+</head>
+<body class="startup-page">
+  <div class="startup-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="startup" id="startup" role="status" aria-label="DayShirube">
+    <svg class="startup-mark" viewBox="0 0 120 92" aria-hidden="true">
+      <defs><linearGradient id="startupArc" gradientUnits="userSpaceOnUse" x1="12" y1="0" x2="108" y2="0"><stop stop-color="#2a78d6"/><stop offset=".5" stop-color="#22b8e6"/><stop offset="1" stop-color="#7c62f0"/></linearGradient></defs>
+      <path class="st-arc" pathLength="1" d="M12 82C28 46 92 46 108 82"/>
+      <path class="st-pier" pathLength="1" d="M33 82v-5a10 10 0 0 1 20 0v5"/><path class="st-pier" pathLength="1" d="M67 82v-5a10 10 0 0 1 20 0v5"/>
+      <path class="st-link" pathLength="1" d="M50 56C48 46 38 46 30 42"/><path class="st-link" pathLength="1" d="M60 55V26"/><path class="st-link" pathLength="1" d="M70 56C72 46 82 46 90 42"/>
+      <rect class="st-node" x="15" y="26" width="17" height="17" rx="5" fill="#22c79a"/><rect class="st-node" x="51" y="8" width="18" height="18" rx="5" fill="#22b8e6"/><rect class="st-node" x="88" y="26" width="17" height="17" rx="5" fill="#7c62f0"/>
+      <path class="st-light" pathLength="1" d="M12 82C28 46 92 46 108 82"/>
+    </svg>
+    <b class="startup-name" translate="no">DayShirube</b>
+    <span class="startup-say"></span>
+  </div>
+  <script>document.querySelector(".startup-say").textContent = /^ja/.test(navigator.language) ? "起動しています…" : "Starting…";</script>
+</body>
+</html>

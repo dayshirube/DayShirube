@@ -12,7 +12,7 @@ const AI_NOTE = "Bash（sed・スクリプト）で直した分は会話の記�
 
 // ---- 1つのファイルの、会話での変化（box に描く）。「会話の前 → 今」と「1回ごと」を切り替える ----
 async function aiFileView(box, sid, path, key) {
-  box.innerHTML = `<div class="sub" style="padding:18px">${tr("読み込み中…")}</div>`;
+  box.innerHTML = loadingShape("lines");
   let d;
   try { [d] = await Promise.all([apiGet(`/api/code?action=ai_file&session=${encodeURIComponent(sid)}&path=${encodeURIComponent(path)}`), loadMonaco()]); }
   catch (e) { box.innerHTML = `<div class="readonly-note">${I.alert}<span>${esc(e.message)}</span></div>`; return; }
@@ -47,7 +47,7 @@ function aiDraw(box) {
 // ---- コードの画面のタブ「AI の編集」: このファイルを直した会話（新しい順）。選ぶと、その会話での変化 ----
 async function codeAi() {
   const body = drawer.querySelector(".code-body"), path = CODEV.path;
-  body.innerHTML = `<div class="sub" style="padding:18px">${tr("読み込み中…")}</div>`;
+  body.innerHTML = loadingShape("lines");
   let j;
   try { j = await apiGet("/api/code?action=ai_for&path=" + encodeURIComponent(path)); }
   catch (e) { body.innerHTML = `<div class="readonly-note">${I.alert}<span>${esc(e.message)}</span></div>`; return; }
@@ -69,7 +69,7 @@ async function openAiSession(sid, sel = null, from = null) {
   const key = "ai:" + sid;
   CODEV.path = key; CODEV.tab = "ai";
   const shell = (inner) => `<div class="mdoc is-code code-wide"><div class="mdoc-bar"><span class="aied-h">${tr("{0}AI の会話の変更", { 0: I.chat })}</span><span class="mdoc-path"></span><button class="icon-btn sm" data-doc-max title="${DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる")}">${DOCSIZE.max ? I.shrink : I.expand}</button><button class="icon-btn sm mdoc-close" data-doc-close title="${tr("閉じる（Esc）")}" aria-label="${tr("閉じる")}">${I.x}</button></div><div class="mdoc-grid"><div class="mdoc-main">${inner}</div></div></div>`;
-  openDrawer(shell(`<div class="sub" style="padding:24px 4px">${tr("読み込み中…")}</div>`), drawer.classList.contains("open") && drawer.classList.contains("center"), { center: true, from });
+  openDrawer(shell(loadingShape("doc")), drawer.classList.contains("open") && drawer.classList.contains("center"), { center: true, from });
   const loading = drawer.querySelector(".mdoc");
   const stillOpen = () => current() && loading.isConnected && drawer.classList.contains("open") && CODEV.path === key;
   let j;

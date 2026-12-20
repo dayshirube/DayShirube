@@ -178,8 +178,8 @@ function viewBots() {
   const head = `<div class="page-head reveal"><div><div class="eyebrow">AI › BOTS</div><h1>${tr("AI bot")}</h1></div></div>`;
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   const d = BOTS.data;
-  if (d && d.bots.length && !d.thread && !BOTS.page) { setTimeout(() => loadBots(true)); return head + `<div class="sub" style="padding:20px">${tr("読み込み中…")}</div>`; }   // ほかの画面で数だけ読んだあと
-  if (!d) return head + `<div class="sub" style="padding:20px">${esc(BOTS.error) || tr("読み込み中…")}</div>`;
+  if (d && d.bots.length && !d.thread && !BOTS.page) { setTimeout(() => loadBots(true)); return loadingShape("bots"); }   // ほかの画面で数だけ読んだあと
+  if (!d) return BOTS.error ? head + `<div class="sub" style="padding:20px">${esc(BOTS.error)}</div>` : loadingShape("bots");
   const b = botsCur();
   setTimeout(() => { botsFit(); botPaintChatControls(botsCur()); botsWatch(); const th = $("#botThread"); if (th) th.scrollTop = th.scrollHeight; });
   return `

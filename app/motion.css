@@ -86,19 +86,15 @@ details.motion-opening > :not(summary) { animation: motion-reveal .3s var(--ease
   background: conic-gradient(from 0deg, transparent 0 25%, var(--accent)); animation: motion-spin .8s linear infinite;
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
 
-/* Chat loading: skeleton bubbles with a light sweep, and a spinner */
-.chat-empty.chat-loading { margin: 0; max-width: none; width: 100%; flex: 1; gap: 18px; justify-content: space-between; animation: motion-fade .3s var(--ease) .15s both; }
-.chat-skel { display: flex; flex-direction: column; gap: 14px; }
-.chat-skel-row { display: flex; flex-direction: column; gap: 7px; animation: chat-enter .5s var(--ease) both; animation-delay: calc(.15s + var(--i) * 80ms); }
+/* Chat loading: bubbles from both sides (the light and the fade are in loading.css) */
+.chat-empty.chat-loading { margin: 0; max-width: none; width: 100%; flex: 1; justify-content: space-between; }
+.chat-skel { display: flex; flex-direction: column; gap: 22px; }
+.chat-skel-row { display: flex; flex-direction: column; gap: 8px; }
 .chat-skel-row.u { align-items: flex-end; }
-.chat-skel-row i { display: block; height: 12px; border-radius: 6px; width: min(var(--w, 60%), 520px);
-  background: linear-gradient(90deg, var(--surface-2) 0 30%, color-mix(in srgb, var(--ink) 7%, var(--surface-2)) 50%, var(--surface-2) 70% 100%) 0 0 / 300% 100%;
-  animation: motion-sweep 1.4s linear infinite; }
+.chat-skel-row i { width: min(var(--w, 60%), 520px); }
 .chat-skel-row.u i { --w: 34%; height: 36px; border-radius: 16px 16px 4px 16px; }
 .chat-skel-row.a i:nth-child(2) { --w: 78%; } .chat-skel-row.a i:nth-child(3) { --w: 46%; }
-@keyframes motion-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.m-chat-loading { display: flex; flex-direction: column; gap: 22px; padding: 8px 2px; animation: motion-fade .3s var(--ease) .15s both; }
-.chat-loading .chat-loading-label { display: inline-flex; align-items: center; gap: 8px; align-self: center; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-3); }
+.m-chat-loading { padding: 8px 2px; }
 
 /* Streaming reply: characters that just appeared (motionTextTail) */
 .motion-ch { animation: motion-ch .42s var(--ease) both; }
@@ -126,7 +122,7 @@ details.motion-opening > :not(summary) { animation: motion-reveal .3s var(--ease
   .chat-enter, .chat-shimmer, details.motion-opening > :not(summary) { animation: none !important; }
   .chat-shimmer { color: inherit; background: none; }
   dialog:modal:not(.ask), dialog:modal:not(.ask)::backdrop { animation: none; }
-  .chat-skel-row, .chat-skel-row i, .chat-empty.chat-loading, .m-chat-loading, .motion-ch, .motion-roll > .motion-roll-col { animation: none !important; }
+  .motion-ch, .motion-roll > .motion-roll-col { animation: none !important; }
   .motion-spinner, .motion-loading::before { animation-duration: 2.4s; }
   .toast-ghost { display: none; }
 }

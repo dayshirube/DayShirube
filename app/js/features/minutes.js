@@ -67,11 +67,11 @@ function viewMinutes() {
   const prow = (m) => { const c = m.context || {}; const on = MIN.sel === "m:" + m.id;
     return `<button class="memo-item ${on ? "on" : ""}" data-min="m:${esc(m.id)}"><span class="memo-item-t"><b>${esc((c.title || m.title).replace(/^\S+\s/, ""))}</b>${MIN.busy.has(m.id) ? `<span class="memo-src chat-run">${tr("整理中…")}</span>` : `<span class="memo-src">${m.source ? esc(recapLabel(m.source)) : tr("メモ")}</span>`}<small class="min-date">${c.date ? esc(mdw(pd(c.date))) : ""}</small></span><small>${esc(m.title)}</small></button>`; };
   const byMonth = {}; list.forEach((m) => (byMonth[(m.date || tr("日付なし")).slice(0, 7)] ||= []).push(m));
-  const listHtml = MIN.data == null ? `<div class="sub" style="padding:10px">${tr("読み込み中…")}</div>` :
+  const listHtml = MIN.data == null ? loadingShape("list") :
     (pend.length ? `<div class="memo-day min-pend">${tr("{0}整理待ち {1}件 {2}", { 0: I.clock, 1: pend.length, 2: pend.filter((m) => !MIN.busy.has(m.id)).length > 1 ? `<button class="btn sm" data-min-organize="*" title="${tr("整理待ちを全部、1つの会話でまとめて整理してもらう（この画面のまま裏で動く）")}">${tr("まとめて AI で整理")}</button>` : "" })}</div>${pend.map(prow).join("")}` : "") +
     (list.length ? Object.entries(byMonth).map(([mo, ms]) => `<div class="memo-day">${esc(mo.replace("-", "年") + (mo.includes("-") ? tr("月") : ""))}</div>${ms.map(row).join("")}`).join("") : `<div class="empty">${q || MIN.meeting ? tr("見つかりません") : tr("まだ議事録はありません")}</div>`);
   const v = MIN.view; let doc = `<div class="empty">${tr("左から議事録を選んでください")}</div>`;
-  if (v?.loading) doc = `<div class="sub" style="padding:20px">${tr("読み込み中…")}</div>`;
+  if (MIN.data == null || v?.loading) doc = loadingShape("doc");
   else if (v?.err) doc = `<div class="readonly-note">${I.alert}<span>${esc(v.err)}</span></div>`;
   else if (v?.memo) { const mt = v.memo.meta || {}; const c = mt.context || {};
     doc = `<div class="min-bar"><span class="badge st-waiting">${I.clock}${MIN.busy.has(v.memo.id) ? tr("AI が整理中…") : tr("整理待ち")}</span><span class="sub">${esc(ctxLabel(c))}</span>${(mt.links || []).filter((l) => /^https?:/.test(l.url || "")).map((l) => `<a class="badge" href="${esc(l.url)}" target="_blank" rel="noopener">${I.link}${esc(l.title || tr("リンク"))}</a>`).join("")}<span class="memo-spacer"></span><button class="btn sm primary" data-min-organize="${esc(v.memo.id)}" ${MIN.busy.has(v.memo.id) ? "disabled" : ""} title="${tr("AI に整理してもらう（決定事項・ToDo に整えて作業フォルダの minutes/ に保存し、タスクに反映）。この画面のまま裏で動き、終わったら知らせます")}">${I.target}${MIN.busy.has(v.memo.id) ? tr("整理中…") : tr("AI で整理する")}</button></div>

@@ -35,7 +35,7 @@ function ahFilter(root, key, title, values, current, format, onChange) {
 
 function viewAiHistory() {
   return `${agentPageHead("ai-history")}
-    <section class="ah" data-history><p role="status">${tr("読み込み中…")}</p></section>`;
+    <section class="ah" data-history>${loadingShape("rows")}</section>`;
 }
 
 function aiHistoryAfter({ el }) {

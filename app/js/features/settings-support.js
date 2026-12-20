@@ -72,7 +72,7 @@ function settingsSupport() {
   }
   if (!SUPPORT.tickets && !SUPPORT.loading && !SUPPORT.error) supportRefresh();
   const err = SUPPORT.error ? notice("warn", esc(tr(SUPPORT.error)), `<button class="btn sm" data-settings-reload>${tr("再試行")}</button>`) : "";
-  if (!SUPPORT.tickets) return err || `<p class="sub">${tr("読み込み中…")}</p>`;
+  if (!SUPPORT.tickets) return err || loadingShape("lines");
   const draft = supportDraft(), selected = SUPPORT.selected, disabled = SUPPORT.sending ? " disabled" : "";
   return `<section class="panel support-panel"><header class="support-head"><div><h2>${tr("お問い合わせ")}</h2>
     <span class="sub">${tr(SUPPORT.account ? "アカウントの問い合わせ履歴" : "このPCのゲスト履歴")}</span></div>
