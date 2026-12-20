@@ -353,7 +353,7 @@ const aiDashboard = (() => {
     const times=[...new Set(series.flatMap(x=>x.points.map(p=>p[0])))].sort((a,b)=>a-b);
     const last=times.length-1, start=times[0], end=times[last];
     const options=rows.map(x=>`<option value="${esc(trendId(x.row))}" ${x===single?"selected":""}>${esc(trendName(x.row))}</option>`);
-    const controls=rows.length<2 ? "" : `<button type="button" class="btn sm" data-trend-compare aria-pressed="${multi}">${tr("重ねて比較")}</button>`;
+    const controls=rows.length<2 ? "" : `<button type="button" class="ds-chip" data-trend-compare aria-pressed="${multi}">${tr("重ねて比較")}</button>`;
     const color=x=>multi ? trendColors[rows.indexOf(x)%trendColors.length] : "var(--accent)";
     const dash=x=>multi ? trendDashes[rows.indexOf(x)%trendDashes.length] : "";
     const legend=rows.map(x=>`<label style="--series:${color(x)}">
@@ -446,31 +446,49 @@ const aiDashboard = (() => {
         ${recoveries?tr("残量が増えた箇所では線を切っています。"):""}</div>
     </section>`;
   }
-  function redrawTrend(control) {
-    const key=control.value;
-    control.closest(".ai-trend").outerHTML=trend();
-    const selector=control.matches("[data-trend-range]")?"[data-trend-range]":control.matches("button")?"[data-trend-compare]":control.matches("select")?"[data-trend-key]":"[data-trend-series]";
-    [...document.querySelectorAll(selector)].find(x=>x.value===key)?.focus({preventScroll:true});
+  const trendPickButton = "[data-trend-pick] .ds-pick-btn";
+  function mountTrendPick() {
+    const select = document.querySelector("[data-trend-key]");
+    if (!select) return;
+    const slot = document.createElement("div");
+    slot.dataset.trendPick = "";
+    const items = Array.from(select.options, option=>({value:option.value,name:option.textContent}));
+    select.replaceWith(slot);
+    DSUI.pick(slot, {
+      items, value:select.value, label:select.getAttribute("aria-label"), right:true,
+      onChange(value) {
+        trendKey = value;
+        redrawTrend(slot, trendPickButton);
+      }
+    });
   }
+  function redrawTrend(control, selector) {
+    control.closest(".ai-trend").outerHTML=trend();
+    mountTrendPick();
+    document.querySelector(selector)?.focus({preventScroll:true});
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    Bridge.on("render", mountTrendPick);
+    mountTrendPick();
+  });
   document.addEventListener("click",e=>{
     const mode=e.target.closest("[data-trend-range]");
     if (mode) {
       trendRange=mode.value;
-      redrawTrend(mode);
+      redrawTrend(mode, `[data-trend-range][value="${CSS.escape(mode.value)}"]`);
       return;
     }
     const btn=e.target.closest("[data-trend-compare]");
     if (!btn) return;
     comparing=!comparing;
-    redrawTrend(btn);
+    redrawTrend(btn, "[data-trend-compare]");
   });
   document.addEventListener("change",e=>{
-    if (e.target.matches("[data-trend-key]")) trendKey=e.target.value;
-    else if (e.target.matches("[data-trend-series]")) {
-      if (e.target.checked) hiddenTrends.delete(e.target.value);
-      else hiddenTrends.add(e.target.value);
-    } else return;
-    redrawTrend(e.target);
+    const checkbox = e.target;
+    if (!checkbox.matches("[data-trend-series]")) return;
+    if (checkbox.checked) hiddenTrends.delete(checkbox.value);
+    else hiddenTrends.add(checkbox.value);
+    redrawTrend(checkbox, `[data-trend-series][value="${CSS.escape(checkbox.value)}"]`);
   });
   function inspectTrend(e) {
     const plot=e.target.closest(".ai-plot");

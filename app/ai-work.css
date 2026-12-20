@@ -254,8 +254,8 @@
 }
 
 .ai-trend { container-type:inline-size; margin-bottom:18px; font-variant-numeric:tabular-nums; }
+#ai-allowance-trend { scroll-margin-top:92px; }
 .ai-trend h2 { margin:0; }
-.ai-trend select { min-width:0; max-width:100%; padding:9px; border:1px solid var(--line); border-radius:10px; color:var(--ink); background:var(--surface); }
 .ai-trend-meta { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; margin:12px 0 24px; color:var(--ink-2); font-size:.94em; }
 .ai-trend-meta strong { font-size:1.85em; color:var(--ink); }
 .ai-plot { position:relative; height:clamp(145px,21cqw,220px); margin:0 12px 0 50px; color:var(--accent); cursor:crosshair; }
@@ -271,13 +271,12 @@
 .ai-trend output { font-weight:600; }
 @container(max-width:490px) {
   .ai-time-axis span:nth-child(2) { display:none; }
-  .ai-trend select { width:100%; min-height:44px; }
   .ai-time-axis { margin-left:0; gap:8px; }
   .ai-plot { margin-left:42px; }
 }
 
 .ai-trend-controls,.ai-legend-lines,.ai-legend-lines label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
-.ai-trend-controls [aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+.ai-trend-controls .ds-pick-menu { overflow-wrap:anywhere; }
 .ai-legend-lines { margin:16px 0 26px; }
 .ai-legend-lines label { cursor:pointer; flex-wrap:nowrap; padding:9px 12px; border-radius:10px; border:1px solid var(--line); font-size:.94em; overflow-wrap:anywhere; }
 .ai-legend-lines label:has(:checked) { background:color-mix(in srgb,var(--series) 7%,transparent); border-color:color-mix(in srgb,var(--series) 40%,var(--line)); }
@@ -291,8 +290,10 @@
 .ai-trend-values b { font-size:1.35em; }
 .ai-trend-values small { color:var(--ink-2); }
 @container(max-width:490px) {
-  .ai-trend-controls { max-width:100%; flex-wrap:nowrap; }
-  .ai-trend-controls .btn { flex:none; min-height:44px; }
+  .ai-trend > .ai-line:first-child { flex-direction:column; align-items:flex-start; }
+  .ai-trend-controls { max-width:100%; }
+  .ai-trend-controls .ds-pick.right .ds-pick-menu { left:0; right:auto; transform-origin:top left; }
+  .ai-trend-controls :is(.ds-pick-btn,.ds-chip) { min-height:44px; }
   .ai-legend-lines { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   .ai-legend-lines label { min-height:44px; padding:7px; gap:6px; font-size:.88em; display:grid; grid-template-columns:18px 1fr; }
   .ai-legend-lines svg { width:18px; }
