@@ -26,6 +26,9 @@ Object.assign(UI_MESSAGES_EN, {
   "残量が増えた箇所では線を切っています。":"Gaps mark increases in remaining allowance.",
   "重ねて比較":"Compare", "直前の記録":"Last reading at or before this time",
   "直近24時間 · 各枠最大24件":"Last 24 hours · up to 24 readings per allowance",
+  "実績のみ":"History only", "直近の予定":"Upcoming", "全予定":"All resets",
+  "点線は消費予測、縦線はリセット予定です。":"Dotted lines show projected usage. Vertical lines mark resets.",
+  "消費予測 約{0}%":"Projected usage ≈{0}%", "予測なし":"No forecast",
   "更新順":"Reset", "残量順":"Left",
   "明日と来週のAI活用案":"AI plan for tomorrow and next week",
   "期限の近い順に、会議・昼休み・時間割を避けて1日1件、結果を確認する15分を提案します。予約や自動送信はしません。":"One 15-minute review per day in deadline order, outside meetings, lunch and scheduled blocks. Nothing is booked or sent.",
@@ -329,7 +332,7 @@ const aiDashboard = (() => {
     }
     return [...readings].sort((a,b)=>a[0]-b[0]).slice(-24);
   }
-  let comparing=false;
+  let comparing=false, trendRange="near";
   const hiddenTrends=new Set();
   const trendName=row=>row.name+" · "+allowancePeriod(row.period);
   const trendLabel=row=>`<span>${esc(row.name)} <span class="ai-series-period">${esc(allowancePeriod(row.period))}</span></span>`;
@@ -359,8 +362,41 @@ const aiDashboard = (() => {
     const heading=`<div class="ai-line"><h2>${tr("利用枠の消費推移")}</h2>
       <div class="ai-trend-controls">${multi?"":`<select aria-label="${tr("AIと利用期間")}" data-trend-key>${options.join("")}</select>`}${controls}</div></div>
       ${multi?`<div class="ai-legend-lines">${legend}</div>`:`<div class="ai-trend-meta"><strong>${single.points.at(-1)[1]}%</strong><span>${tr("最終確認時の消費率")} · ${esc(trendStamp(end))}</span></div>`}`;
-    if (!last && !multi) return `<section class="panel ai-trend">${heading}<p class="sub">${tr("記録が2件になるとグラフを表示します。")}</p></section>`;
-    const xAt=t=>last?(t-start)/(end-start)*100:50;
+    const resets=series.filter(({row})=>Number.isFinite(row.reset) && row.reset>now)
+      .sort((a,b)=>a.row.reset-b.row.reset);
+    // Keep distant monthly resets from compressing short-term forecasts.
+    const nearLimit=Math.max(now+86400,resets[0]?.row.reset||0);
+    const distant=resets.some(x=>x.row.reset>nearLimit);
+    const range=!distant && trendRange==="all"?"near":trendRange;
+    const shown=resets.filter(x=>range==="all" || (range==="near" && x.row.reset<=nearLimit));
+    const axisEnd=shown.at(-1)?.row.reset ?? end;
+    const xAt=t=>axisEnd>start?(t-start)/(axisEnd-start)*100:50;
+    function projection({row,points}) {
+      const left=row.forecast?.left;
+      if (!Number.isFinite(left) || left<0 || left>row.left || now-row.at>3600 ||
+          row.reset-row.at>86400 || points.at(-1)[0]!==row.at) return null;
+      return Math.round((100-left)*10)/10;
+    }
+    const schedule=items=>items.map(x=>{
+      const used=projection(x);
+      return `<div style="--series:${color(x)}">${multi?trendLabel(x.row):""}
+        <span>${tr("リセット予定")} ${esc(trendStamp(x.row.reset))}</span>
+        <b>${used===null?tr("予測なし"):tr("消費予測 約{0}%",{0:used})}</b></div>`;
+    }).join("");
+    if (!last && !multi) return `<section class="panel ai-trend">${heading}<div class="ai-resets">${schedule(resets)}</div><p class="sub">${tr("記録が2件になるとグラフを表示します。")}</p></section>`;
+    const modes=[["past","実績のみ"],["near","直近の予定"]];
+    if (distant) modes.push(["all","全予定"]);
+    const toolbar=resets.length?`<div class="ai-range">${modes.map(([key,title])=>
+      `<button type="button" class="btn sm" data-trend-range value="${key}" aria-pressed="${range===key}">${tr(title)}</button>`).join("")}
+      ${shown.length?`<span class="sub">${tr("点線は消費予測、縦線はリセット予定です。")}</span>`:""}</div>`:"";
+    const overlay=shown.map(x=>{
+      const used=projection(x), [t,v]=x.points.at(-1), right=xAt(x.row.reset);
+      return `<div aria-hidden="true" style="color:${color(x)}">
+        <div class="ai-reset-line" style="left:${right}%"></div>
+        ${used===null?"":`<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line x1="${xAt(t)}" y1="${100-v}" x2="${right}" y2="${100-used}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5" vector-effect="non-scaling-stroke"/>
+        </svg><div class="ai-projected" style="left:${right}%;bottom:${used}%"></div>`}</div>`;
+    }).join("");
     let recoveries=0;
     const lines=series.map(x=>{
       const path=x.points.map(([t,v],i)=>{
@@ -380,11 +416,14 @@ const aiDashboard = (() => {
     const label=multi ? tr("重ねて比較") : trendName(single.row);
     const ticks=[0,25,50,75,100].map(v=>`<div class="ai-gridline" style="bottom:${v}%"><span>${v}%</span></div>`).join("");
     return `<section class="panel ai-trend">${heading}
+      ${toolbar}
       <div class="ai-plot" role="slider" tabindex="0" aria-label="${esc(label)} · ${tr("消費率")}"
         aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="${last}" aria-valuetext="${esc(trendStamp(end))} · ${multi?label:single.points.at(-1)[1]+"%"}">
-        ${ticks}${lines}${multi?`<div class="ai-trend-cursor" style="left:${xAt(end)}%"></div>`:""}
+        ${shown.length?`<div class="ai-future" style="left:${xAt(end)}%"></div>`:""}
+        ${ticks}${overlay}${lines}${multi?`<div class="ai-trend-cursor" style="left:${xAt(end)}%"></div>`:""}
       </div>
-      <div class="ai-time-axis">${(last?[0,.5,1]:[0]).map(f=>`<span>${esc(trendStamp(start+f*(end-start)))}</span>`).join("")}</div>
+      <div class="ai-time-axis">${(axisEnd>start?[0,.5,1]:[0]).map(f=>`<span>${esc(trendStamp(start+f*(axisEnd-start)))}</span>`).join("")}</div>
+      ${shown.length?`<div class="ai-resets">${schedule(shown)}</div>`:""}
       <div class="ai-line ai-trend-readout"><output>${esc(trendStamp(end))} · ${multi?tr("直前の記録"):tr("消費率")+" "+single.points.at(-1)[1]+"%"}</output>
         <span class="sub">${multi?tr("直近24時間 · 各枠最大24件"):tr("直近24時間 · 最新{0}件",{0:single.points.length})}</span></div>
       ${multi?`<div class="ai-trend-values" aria-live="polite">${values}</div>`:""}
@@ -395,10 +434,16 @@ const aiDashboard = (() => {
   function redrawTrend(control) {
     const key=control.value;
     control.closest(".ai-trend").outerHTML=trend();
-    const selector=control.matches("button")?"[data-trend-compare]":control.matches("select")?"[data-trend-key]":"[data-trend-series]";
+    const selector=control.matches("[data-trend-range]")?"[data-trend-range]":control.matches("button")?"[data-trend-compare]":control.matches("select")?"[data-trend-key]":"[data-trend-series]";
     [...document.querySelectorAll(selector)].find(x=>x.value===key)?.focus({preventScroll:true});
   }
   document.addEventListener("click",e=>{
+    const mode=e.target.closest("[data-trend-range]");
+    if (mode) {
+      trendRange=mode.value;
+      redrawTrend(mode);
+      return;
+    }
     const btn=e.target.closest("[data-trend-compare]");
     if (!btn) return;
     comparing=!comparing;
