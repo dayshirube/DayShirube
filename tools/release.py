@@ -30,6 +30,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import core_edits
+
 APP = Path(__file__).resolve().parent.parent
 VERSION_FILE = APP / "VERSION"
 CHANGELOG = APP / "CHANGELOG.md"
@@ -145,7 +147,8 @@ def build(*, windows_bundle: Path | None = None, preview: bool = False) -> Path:
         for name, path in files.items():
             z.write(path, PREFIX + name)
         z.writestr(PREFIX + "BUILD.json", json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
-        z.writestr(PREFIX + "MANIFEST.txt", "\n".join([*files, "BUILD.json", "MANIFEST.txt"]) + "\n")
+        z.writestr(PREFIX + core_edits.HASHES, core_edits.hashes(files))   # lets the app tell which files were edited on a PC
+        z.writestr(PREFIX + "MANIFEST.txt", "\n".join([*files, "BUILD.json", core_edits.HASHES, "MANIFEST.txt"]) + "\n")
     return out
 
 
@@ -180,11 +183,15 @@ def _confirm(msg: str, yes: bool) -> bool:
         return False
 
 
+def _workspace() -> str:
+    home = Path.home() / ".config" / "bridge" / "home"
+    return home.read_text(encoding="utf-8").strip() if home.exists() else ""
+
+
 def _after_swap() -> list[str]:
     """入れ替えた後: ワークスペースのリンクを張り直し、編集モードのサーバーを再起動する。"""
     done = []
-    home = Path.home() / ".config" / "bridge" / "home"
-    ws = home.read_text(encoding="utf-8").strip() if home.exists() else ""
+    ws = _workspace()
     if ws:
         r = subprocess.run([sys.executable, str(APP / "tools" / "setup.py"), ws, "--link"], capture_output=True, text=True)
         done.append(f"ワークスペース {ws} のリンクを張り直し" + ("" if r.returncode == 0 else f"（失敗: {r.stderr.strip()[:200]}）"))
@@ -249,6 +256,8 @@ def update(zip_path: Path, yes: bool = False, force: bool = False) -> int:
         shutil.rmtree(tmp, ignore_errors=True)
         print("やめました")
         return 1
+    if ws := _workspace():   # files edited inside the core: keep a copy the app can point to after the update
+        core_edits.save(APP, Path(ws))
     backups = APP.parent / ".bridge-backups"
     backups.mkdir(exist_ok=True)
     bak = backups / f"{cur_v}-{dt.datetime.now():%Y%m%d-%H%M%S}"

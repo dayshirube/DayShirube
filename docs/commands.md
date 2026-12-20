@@ -449,7 +449,7 @@ python3 tools/tasks.py offsite run   # 今すぐ写す
 PC の Bridge（serve）の前に、スマホの画面だけを通す入口（`tools/remote.py`）を置きます。入口は、登録した端末の鍵（クッキー）が無いと登録の画面しか出しません。通すのはスマホの画面とその API（大枠とタイトルを指定したタスクの追加・状態の切り替え・次の一手と待っているものの書き換え・新しいメモと読むこと・チャット〈画像の添付・会話の題の変更・承認カードの答えを含む〉・資料の一覧・検索と読むこと〈登録フォルダと AI が作ったファイルだけ。書き換えはしない〉）だけです。設定の「登録した端末」で **PC の画面も許可** した端末には、PC の画面とその API も通します（`/` を開くと PC なら PC の画面、スマホならスマホの画面。クラウドの入口からは `<入口>/index.html`）。その場合も、秘密の保管庫・端末の管理・AI へのログイン・PC でアプリを開く操作・画面のターミナル・Web の取り寄せ・ランチャーの書き換え・PC の電源などの設定（`remote.py` の `FULL_DENY`・`FULL_DENY_POST`）は通しません。外から始める Claude Code の会話は「編集と tasks.py だけ」（`acceptEdits` と既存の許可リスト）で動きます。Claude Code が確認を求めたコマンド・編集は、［許可］を押すと PC でその1回だけ実行されます。`auto` の分類器や明示的な拒否ルールが拒否を確定した操作は、Claude Code が問い合わせを渡さないためカードの対象外です。外から始める Codex は作業フォルダとワークスペースへの書き込みを許可します。Codex がほかの場所への書き込みなどで許可を求めると、登録済み端末の承認カードから1回の操作を許可できます。
 
 ```bash
-python3 tools/remote.py serve          # 入口を起動（localhost:8766。serve は 8765 で動かしておく）
+python3 tools/remote.py serve          # 入口を起動（localhost:8766。serve は 8765 で動かしておく。Mac ではスマホからチャットを送れない）
 tailscale serve --bg 8766              # Tailscale の中だけに HTTPS で出す（スマホにも Tailscale を入れる）
 python3 tools/remote.py pair           # 使い捨てのコード（10分・5回まで）。スマホで開いた登録の画面に入れる
 python3 tools/remote.py devices        # 登録した端末

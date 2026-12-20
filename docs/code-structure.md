@@ -29,7 +29,7 @@
 - **画面は `app/js/` の機能ごとのファイル**、サーバーと CLI は `tools/`（`tasks.py` の中身は `tools/parts/` の機能ごとのファイル）。1つのファイルに機能を足し続けない。
 - 画面文言の翻訳は `app/js/core/i18n.js` の `tr()` と `app/js/locales/en.js` を使います。英語で数が1のときの言い方は、訳の表に `原文#one` のキーで足します（`tr()` が `count` が1のときに先に探す）。PC・スマホは `data/ui.yaml` の言語を共有します。初回案内は `tools/onboarding.py`、スマホの端末登録は `tools/remote.py` で言語を選びます。画面操作の状態は ID や属性で判定します。
 - 新しい機能は、①当てはまる `app/js/features/*.js` に足すか、②新しいファイルを作って `index.html` に1行足す。
-- 拡張に見せるものは `window.Bridge`（`app/js/core/extensions.js`）だけ。ここを変えるときは拡張 API の版と CHANGELOG を見る。
+- 拡張に見せるものは `window.Bridge`（`app/js/core/extensions.js`）だけ。名前の一覧は `docs/extension-api.json` で、消すと `tests/test_extension_contract.py` が失敗する。ここを変えるときは拡張 API の版と CHANGELOG を見る。
 
 ## 画面（app/）
 
@@ -100,6 +100,11 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `windows_installer.py` `windows_desktop/DayShirube.nsi` | Windows のユーザー単位のセットアップ、ファイルの入れ替え、アンインストール |
 | `windows_desktop/WindowsUpdate.cs` | Windows の安定版リリース確認と、SHA-256・署名の照合を伴う更新 |
 | `extensions.py` | 個人の拡張（一覧・静的ファイル・`api.py` の呼び出し・雛形） |
+| `extension_approval.py` | 拡張のコードを、本人が許可した中身のときだけ動かす |
+| `screen_caller.py` | 承認・保管庫などの呼び出しが、画面からか別のプログラムからかを見分ける（Mac） |
+| `protected_files.py` | AI のチャットに編集させない・確認させる管理用のファイル |
+| `extension_check.py` | 更新後の点検（拡張が頼る本体の名前が無くなっていないか） |
+| `core_edits.py` | 配布版の本体を直接直したファイルの控え |
 | `release.py` | 版・ZIP の作成・更新・巻き戻し |
 | `agents.py` | チャットでつなぐ AI（Codex など）のアダプタ |
 | `claude_setup.py` | Claude Code の CLI を探し、`claude auth status` で本人のログイン状態を確認する |

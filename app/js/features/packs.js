@@ -534,6 +534,8 @@ function packManageCard(p, creator = false, shot = false, line = false) {
 
 // An extension that adds to packs (extension.yaml extends): which ones, and whether it waits for one turned off
 function packExtMeta(item) {
+  const approval = globalThis.extApprovalMeta?.(item.id);   // the code waits, or runs unasked for an hour (extension-review.js)
+  if (approval) return approval;
   if (!item.extends?.length) return "";
   const names = (list) => list.map((n) => `「${n.name}」`).join("");
   return item.parent_off?.length && item.own_enabled

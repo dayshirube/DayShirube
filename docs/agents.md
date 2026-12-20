@@ -1,6 +1,8 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
 > 最終更新: 2026-12-20
+> 変更履歴: 2026-12-20 承認・保管庫の API を画面専用にした（`tools/screen_caller.py`）
+> 変更履歴: 2026-12-20 管理用のファイルを AI の編集から守るようにした（`tools/protected_files.py`）
 > 変更履歴: 2026-12-20 配布版から開いた作業コピーでも、指定すれば自動コミットできるようにした
 > 変更履歴: 2026-12-18 Claude のチャットで、裏のコマンドが終わった後の応答と、60秒を過ぎた承認も受け付けるようにした
 > 変更履歴: 2026-12-18 本体作業時の付属スキルの検索順を追記
@@ -153,6 +155,14 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
 - ユーザー設定（`~/.claude/settings.json`）の `permissions.denyInsteadOfPrompting: true` は起動引数で打ち消せず、すべての Claude チャットで承認カードが出なくなります。この設定があると、チャットは画面と AI にその旨を出します（`16_chat.py` の `_claude_user_denies_prompts`）。自動で拒否したいときはユーザー設定ではなく許可メニューで選びます。
 - Claude Code のサンドボックス（AI が実行するコマンドの書き込み先を作業フォルダ・ワークスペースなどに絞り、許可していない通信先は確認する）は、Claude Code の既定ではオフです。画面のチャットは、ユーザー・フォルダ・管理者のどの設定にも `sandbox.enabled` が無いときだけ、起動引数の `--settings` でオンにします（`tools/claude_sandbox.py`）。設定ファイルは書き換えず、`true`・`false` のどちらでも本人の指定を優先します。コマンドの自動許可（`autoAllowBashIfSandboxed`）は増やしません。Windows 単体と、`bubblewrap`・`socat` が無い Linux・WSL2 では使えず、これまでどおり制限なしで動きます。ファイルの編集ツール・フック・MCP は対象外で、悪意のある操作を完全に防ぐものではありません。[出典：Bash sandboxing overview](https://code.claude.com/docs/en/sandboxing)
 - **承認カードを受け付ける時間**（Claude のチャット）: カードは3分待ちます。Claude Code は MCP の応答を既定では60秒しか待たないので、起動時の `--mcp-config` に3分より長い `timeout` を渡します。裏のコマンドが終わると、Claude Code は返事の完了（`result`）の後も同じプロセスで応答を続けることがあるため、承認と「外の文章」の確認の窓口はプロセスが終わるまで閉じません。
+- **管理用のファイルの保護**（`tools/protected_files.py`）: スマホの登録（`.bridge/remote/`）、コード派生の控え（`.bridge/code-forks/`）、拡張の許可の記録（ワークスペースの外）は AI に編集させません。約束（`data/harness.yaml`）とパックの状態（`data/packs.yaml`）は承認カードで聞きます。
+  - Claude は編集の禁止・確認の設定と、コマンドの隔離の書き込み禁止で守ります。隔離の中で止まったコマンド（`pack on` など）は、承認を受けて隔離の外で動かします。Windows など隔離が動かない環境では、コマンドからの書き込みは止まりません。
+  - Codex は、会計帳簿の保護がオンの Mac でだけ読み取り専用になります。それ以外の Codex と、ほかの AI では、ワークスペースの外にある拡張の許可の記録だけが守られます。
+- **承認と保管庫は画面専用**（`tools/screen_caller.py`。Mac）: ヘッダは別のプログラムでも真似できるため、接続元のプログラムを調べ、画面（ブラウザ・DayShirube のアプリ）でなければ 403 で断ります。確認できないときも断ります。
+  - 対象は書き込み（POST）: 承認と依頼（`/api/chat`・`/api/bots`）、保管庫（`/api/secrets`・`/api/passwords`）、改造の許可、ターミナル、スマホの登録、設定。承認の代わりに使えるもの（制限なしのチャットを始める、確認をオフにするなど）も含めます。
+  - 通すもの: DayShirube 自身（スマホの入口はサーバーの中で動く）、サーバーを起動したプログラムから起動されたもの（アプリ、テストのブラウザ）、`/Applications`・`~/Applications`・`/System` のアプリ。サーバーの子（AI とそのコマンド、ターミナル）、AI の CLI の子、`curl`・Python・Node などは断ります。
+  - 影響: ブラウザは「アプリケーション」フォルダに要ります。`tools/remote.py serve` を単独で動かす使い方では、スマホからチャットを送れません（設定の「スマホから開く」なら送れます）。
+  - 限界: Windows・Linux は接続元を調べず、これまでのヘッダの検査だけです。AI が本物のブラウザを操作する場合と、許可済みの改造からの呼び出しは防げません。
 - **外の文章を読んだ会話の確認**（試作。画面の Claude チャットのみ。`preferences.outside_guard` は既定でオン）: Web 検索・ページの閲覧・メールやチャットの読み取り・`curl` などの実行直前に会話に印を付けます。取得に失敗しても印は残ります。印は別の AI への引き継ぎ後も残り、Claude で再開すると確認が働きます。push・PR・公開・データ送信・メールや投稿・制限を外した実行を検出すると「おまかせ」でも承認カードを出し、自動拒否のモードでは拒否します（`tools/chat_outside.py`）。
   - PC の「おまかせ」で［この会話では許可］を押すと、同じ会話で単純な `git push` の送信先名、または単純な `curl` 送信の HTTPS ホストが一致したときに追加の確認を省きます。ブランチ・パス・本文や Git の送信先名に対応する URL の変更は区別しません。連携ツールや制限を外した実行では毎回確認します。記録は `.bridge/chat_outside.json` に直近500会話、参照先は各20件まで。「設定 → AI → 承認の記憶」で全会話の許可を消せます。
   - 仕組み: Claude Code の PreToolUse フック（`tools/chat_outside_hook.py`）が PC 内の承認窓口に問い合わせます。接続できなければ終了コード2で操作を止めます。フック自体の起動失敗や時間切れも止める設定は Claude Code 2.1.295 以降で有効です。[出典：Claude Code Hooks reference](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)。印のファイルを編集禁止にし、印が付いた後に設定の書き換えを検出すると確認します。

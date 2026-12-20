@@ -844,10 +844,10 @@ def serve(port: int = 8765) -> None:
             return True
 
         def _ext_api(self, method: str) -> bool:
-            """/api/version・/api/extensions・/api/ext/<id>/<sub>（拡張の api.py）"""
+            """/api/version, /api/extensions, /api/extensions/check, /api/ext/<id>/<sub> (the api.py of an extension)"""
             from urllib.parse import parse_qs, urlparse
             u = urlparse(self.path)
-            if u.path not in ("/api/version", "/api/extensions") and not u.path.startswith("/api/ext/"):
+            if u.path not in ("/api/version", "/api/extensions", "/api/extensions/check", "/api/extensions/review") and not u.path.startswith("/api/ext/"):
                 return False
             if not self._local_ok() or self.headers.get("X-Focus") != "1":
                 self._json(403, {"error": "forbidden"})
@@ -856,6 +856,36 @@ def serve(port: int = 8765) -> None:
             try:
                 if u.path == "/api/version":
                     self._json(200, _core_info())
+                elif u.path == "/api/extensions/check":   # after an update: what may no longer fit. POST: the person has seen it
+                    import core_edits
+                    import extension_check
+                    version, bridge = _core_info()["version"], sys.modules[__name__]
+                    if method == "POST":
+                        extension_check.mark_seen(ROOT, APP / "app", version)
+                        core_edits.mark_seen(ROOT)
+                        self._json(200, {"ok": True})
+                    else:
+                        self._json(200, {**extension_check.check(ROOT, APP / "app", version, bridge), "core_edits": core_edits.lost(APP, ROOT)})
+                elif u.path == "/api/extensions/review":   # the code that waits for approval. POST: the person approved it on this PC
+                    import extension_approval
+                    items = extensions.list_extensions(ROOT)
+                    if method == "POST":
+                        origin = urlparse(self.headers.get("Origin") or "").netloc
+                        if not self._term_ok() or origin != self.headers.get("Host"):
+                            self._json(403, {"error": "改造の許可は、この PC の画面から操作してください"})
+                            return True
+                        req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                        if isinstance(req.get("close"), str):
+                            extension_approval.close(ROOT, req["close"])
+                            self._json(200, {"ok": True})
+                            return True
+                        wanted, hour = req.get("approve"), req.get("hour") or []
+                        if not isinstance(wanted, dict) or not wanted or not all(isinstance(v, str) for v in wanted.values()):
+                            raise ValueError("approve が必要です")
+                        extension_approval.approve(ROOT, items, wanted, hour if isinstance(hour, list) else [])
+                        self._json(200, {"ok": True})
+                    else:
+                        self._json(200, {"extensions": extension_approval.review(ROOT, items)})
                 elif u.path == "/api/extensions":
                     self._json(200, {"extensions": extensions.list_extensions(ROOT), "api_version": extensions.API_VERSION, "dir": str(extensions.ext_root(ROOT))})
                 else:
@@ -1011,6 +1041,10 @@ def serve(port: int = 8765) -> None:
             # 他サイトからの書き込みを防ぐ: 独自ヘッダ必須（ブラウザはプリフライトになり、ここでは応答しない）
             if self.headers.get("X-Focus") != "1":
                 return self._json(403, {"error": "forbidden"})
+            # Headers can be copied by any local program, so approvals and secrets also check which program is calling
+            import screen_caller
+            if screen_caller.guarded(self.path) and not screen_caller.allowed(self.client_address[1], self.server.server_address[1]):
+                return self._json(403, {"error": screen_caller.REFUSED})
             if self.path == "/api/phone-ai":
                 if self.headers.get("X-Bridge-Remote") not in ("1", "limited"):
                     return self._json(403, {"error": "forbidden"})
@@ -2235,6 +2269,8 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=pcsync_loop, daemon=True).start()   # PC 間の同期（リモートがあるときだけ。起動してすぐ取り込み、あとは数分おき。parts/26_pcsync.py）
         import remote
         threading.Thread(target=remote.run_in_serve, args=(ROOT, port), daemon=True).start()   # スマホの入口と Azure Relay（preferences.remote のときだけ。tools/remote.py）
+        import core_edits
+        threading.Thread(target=core_edits.loop, args=(APP, ROOT), daemon=True).start()   # files edited inside the core (updates replace them)
         import autoreload
         autoreload.start(APP / "tools", lambda: busy() or bool(updater and updater.status()["phase"] == "installing"), stop_busy)
         if updater:

@@ -1,0 +1,3 @@
+- After an app update, DayShirube checks whether your own customizations still fit and offers to have the AI fix the ones that may not.
+- Files edited directly inside the app are copied before an update replaces them, and the AI can rebuild them as a customization that updates keep.
+- The names customizations and packs may rely on are now listed in `docs/extension-api.json`, and a release that drops one fails its tests.

@@ -140,7 +140,16 @@ Object.assign(UI_MESSAGES_EN, {
   "セーフモードで停止中": "Off in safe mode",
   "自分の改造「{0}」でエラーが出ました。": "Your customization \"{0}\" hit an error.",
   "AI に直してもらう": "Ask AI to fix it",
-  "止められませんでした: {0}": "Could not turn it off: {0}",
+  // After an app update (extension-check.js)
+  "{0} に更新しました。自分の改造 {count} 件に問題は見つかりませんでした": "Updated to {0}. No problems found in your {count} customizations",
+  "{0} に更新しました。自分の改造 {count} 件に問題は見つかりませんでした#one": "Updated to {0}. No problems found in your customization",
+  "{0} への更新で「{1}」が合わなくなったかもしれません。": "\"{1}\" may no longer fit after the update to {0}.",
+  "更新で、本体を直接直した {count} ファイルが元に戻りました。": "The update put back {count} files you had edited inside the app.",
+  "更新で、本体を直接直した {count} ファイルが元に戻りました。#one": "The update put back a file you had edited inside the app.",
+  "AI に作り直してもらう": "Ask AI to rebuild it",
+  "エラー: {0}": "Error: {0}",
+  "本体から無くなった名前: {0}": "Names no longer in the app: {0}",
+  "DayShirube を {0} から {1} に更新したら、自分の改造「{2}」（extensions/{3}）が合わなくなったようです。直してください。": "After updating DayShirube from {0} to {1}, my customization \"{2}\" (extensions/{3}) no longer seems to fit. Please fix it.",
   "自分の改造「{0}」（extensions/{1}）でエラーが出ます。直してください。\nエラー: {2}": "My customization \"{0}\" (extensions/{1}) shows an error. Please fix it.\nError: {2}",
   // Propose your pack to everyone (pack-propose.js)
   "みんなに公開を申請": "Propose to everyone",

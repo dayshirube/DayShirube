@@ -67,16 +67,34 @@ function writeExtension(ws, id, files) {
     page.on("pageerror", e => { if (!/試験のエラー/.test(e.message)) errors.push(e.stack || e.message); });
     await page.addInitScript(() => { try { localStorage.setItem("bridge.skin", "skin-sumi"); } catch {} });
 
-    // The slot block shows on Today, with the extension's CSS
+    // New code waits until the person has seen and approved it on this screen
     await page.goto(origin + "/#/today");
-    const note = page.locator("#ext-today-note");
+    const bar = page.locator("#extBar"), note = page.locator("#ext-today-note");
+    await bar.getByText("自分の改造 2 件が、許可を待っています。").waitFor();
+    assert.equal(await note.count(), 0, "unapproved code does not run");
+    assert.equal(await page.evaluate(() => fetch("/ext/today-note/main.js").then(r => r.status)), 403);
+    const waiting = await page.evaluate(() => api("/api/extensions/review"));
+    const approve = Object.fromEntries(waiting.extensions.map(x => [x.id, x.digest]));
+    const outside = await fetch(origin + "/api/extensions/review", {method: "POST", headers: {"X-Focus": "1"}, body: JSON.stringify({approve})});
+    assert.equal(outside.status, 403, "a request that is not from the screen is refused");
+    if (process.platform === "darwin") {   // another program with the headers of a browser, cut off from the test
+      const copied = `/usr/bin/curl -s -H "X-Focus: 1" -H "Origin: ${origin}" -H "Sec-Fetch-Site: same-origin" -d '${JSON.stringify({approve})}' ${origin}/api/extensions/review`;
+      assert.match(execFileSync("/bin/sh", ["-c", `(sleep 0.3; ${copied}) &`], {encoding: "utf8"}), /画面からだけ/);
+    }
+    await bar.getByRole("button", {name: "コードを確かめる"}).click();
+    const review = page.getByRole("dialog", {name: "改造のコードを許可"});
+    await review.locator("summary").first().click();
+    await review.getByText("試験のエラー").waitFor();
+    if (process.env.REVIEW_SHOT) await page.screenshot({path: process.env.REVIEW_SHOT});
+    await review.getByRole("button", {name: "許可する"}).click();
+
+    // The slot block shows on Today, with the extension's CSS
     await note.waitFor();
     assert.equal(await note.evaluate(el => getComputedStyle(el).borderTopStyle), "dashed");
     const sumi = await page.evaluate(() => fetch("/skin/skin-sumi.css").then(r => r.text()));
     assert.ok(sumi.length > 0, "the skin is served normally");
 
     // The broken one is named, with fix and turn-off actions
-    const bar = page.locator("#extBar");
     await bar.getByText("自分の改造「壊れた改造」でエラーが出ました。").waitFor();
     // On a phone-width screen the message keeps its own line, above the actions
     await page.setViewportSize({width: 390, height: 844});
@@ -114,6 +132,31 @@ function writeExtension(ws, id, files) {
     await page.waitForURL(origin + "/#/today");
     await note.waitFor();
     assert.equal(await bar.count(), 0);
+
+    // Changed code stops until it is approved again
+    fs.appendFileSync(path.join(ws, "extensions/today-note/main.js"), "// changed\n");
+    await page.reload();
+    await bar.getByText("自分の改造「今日のひとこと」のコードが変わりました。許可すると動きます。").waitFor();
+    assert.equal(await note.count(), 0);
+    if (process.env.CHANGED_SHOT) await page.screenshot({path: process.env.CHANGED_SHOT});
+
+    // For an hour the changes of this one run unasked, until it is ended on the Packs screen
+    await bar.getByRole("button", {name: "コードを確かめる"}).click();
+    await review.getByLabel("1時間は、変更しても聞かない").check();
+    if (process.env.HOUR_SHOT) await page.screenshot({path: process.env.HOUR_SHOT});
+    await review.getByRole("button", {name: "許可する"}).click();
+    await note.waitFor();
+    fs.appendFileSync(path.join(ws, "extensions/today-note/main.js"), "// changed again\n");
+    await page.reload();
+    await note.waitFor();
+    assert.equal(await bar.count(), 0);
+    await page.goto(origin + "/#/packs?tab=create");
+    const row = page.locator('.pk-ext[data-pk-doc="today-note"]');
+    await row.getByText("まで、変更しても聞きません").waitFor();
+    if (process.env.ROW_SHOT) await row.screenshot({path: process.env.ROW_SHOT});
+    await row.getByRole("button", {name: "今すぐ終える"}).click();
+    await bar.getByText("のコードが変わりました").waitFor();
+    await row.getByText("許可が必要").waitFor();
     assert.deepEqual(errors, []);
     console.log("extension-safe: slot, broken notice and turn off, safe mode and back passed");
   } catch (error) {

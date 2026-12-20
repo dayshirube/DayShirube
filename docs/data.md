@@ -125,6 +125,9 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `.bridge/skill_adopted.json`・`.bridge/skill_auto_adopted.json` | 手動採用と資料ビューアでの直接編集を合わせて20件、自動採用を20件まで保存。コピー時は配布元の相対位置も残す。改善案 ID、名前、場所、概要、採用前後の手順書、差分、採用・復元日時を端末に保存。操作記録の30日制限とは別。以前の自動採用ファイルも読める |
 | `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。初回設定で入力した現在の状況は新規プロジェクトの `notes` に保存。配下にタスク |
 | `.bridge/install.json` | このワークスペースを最初に動かした入口（`app` = Mac のアプリか Windows の同梱版、`github` = ソースから起動）と記録した日。最初の値を残し、PC の外には送らない。はじめにの AI の画面で、どちらのカードを先に勧めるかに使う（`tools/install_channel.py`）。 |
+| `~/.config/bridge/approved-extensions/<ワークスペースごとの名前>.json` | 本人が許可した拡張のコード（ファイルごとのハッシュと許可した時刻）。AI のチャットが書けないよう、ワークスペースの外に置く。PC ごとで、消すともう一度許可を聞く（`tools/extension_approval.py`）。 |
+| `.bridge/extension-check.json` | 最後に点検した本体の版と、各拡張が頼っている本体の名前。更新後に、無くなった名前を見つけるのに使う（`tools/extension_check.py`）。 |
+| `.bridge/core-edits/<版>/` | 配布版の本体を直接書き換えたファイルの控え（`files/`）と記録（`record.json`）。新しい5版まで（`tools/core_edits.py`）。 |
 | `.bridge/remote/approve.json` | 番号なしの登録（`tools/remote_approve.py`）の受付。期限（10分）、はじめにから開いたときの `device_id`、スマホからの申請（名前・確かめ用の2桁の数字・使い捨ての値のハッシュ・許可したか）。登録できたら消す。端末の鍵はスマホが受け取るときに作るので、ここには置かない。`devices.json` の各端末の `how` は登録のしかた（`code` か `approval`）。 |
 | `.bridge/remote/pair.json` | 一時的なスマホ登録番号のハッシュ、有効期限、試行回数。初回設定から発行したときは照合用の `device_id` も持ち、登録時に `devices.json` の端末 ID に使う。PC ブラウザはワークスペースごとの `focus-start-phone:` に登録・保留・申し込み待ちの選択だけを記憶する。はじめにで選んだ DayShirube AI・Cloud は `focus-start-wish:`、申し込みの結果（済み・招待・あとで）は `focus-start-buy:` に記憶する。入手の演出を済ませたプランのパック（ai・cloud）は `focus-plan-packs:` に記憶する。 |
 | `.bridge/start.json` | この PC で保留した項目、直近の登録リクエスト ID、プロジェクト・タスク ID、フォルダと最初の作業先、登録日、初日の時間割を保存した日付（`first_day`）。資料の抜粋は保存しない。ワークスペースの同期対象外。 |

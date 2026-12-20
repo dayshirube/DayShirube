@@ -7,7 +7,8 @@
   api.py           サーバー側の処理（任意）。def handle(req: dict, ctx: dict) -> dict
 
 本体とのつなぎ目はここと app/js/core/extensions.js（window.Bridge）だけ。詳しくは docs/extensions.md。
-拡張は自分のワークスペースに自分で置いたコード（本体と同じ信頼）として扱う。他人からもらった拡張は中身を読んでから置く。
+Extensions run with the same rights as the app, so their code waits until the person approves it on this PC, and again
+after every change (extension_approval.py).
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import yaml
 
 from contained_paths import child, linked
 
+API_MIN = 1              # the oldest version still accepted. Raise it together with API_VERSION when a promise is broken
 API_VERSION = 1          # window.Bridge と api.py の約束の版（app/js/core/extensions.js の BRIDGE_API_VERSION と同じ）
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 STATIC_MIME = {
@@ -62,7 +64,7 @@ def list_extensions(workspace: Path) -> list[dict]:
                 "name": str(m.get("name") or d.name), "version": str(m.get("version") or ""),
                 "description": str(m.get("description") or ""), "enabled": m.get("enabled", True) is not False,
                 "scripts": _files(m.get("scripts")), "styles": _files(m.get("styles")),
-                "api": (d / "api.py").exists(), "api_version": int(m.get("api_version") or API_VERSION),
+                "api": (d / "api.py").exists(), "api_version": int(m.get("api_version") or 1),   # not written = made for the first version
             })
             parents = m.get("extends")   # extends: <pack id> or a list — an add-on of that pack; runs only while it is on
             parents = [parents] if isinstance(parents, str) else parents if isinstance(parents, list) else []
@@ -82,10 +84,14 @@ def list_extensions(workspace: Path) -> list[dict]:
                     raise ValueError(f"{f} がありません")
             if rec["api_version"] > API_VERSION:
                 raise ValueError(f"拡張 API {rec['api_version']} 用です（本体は {API_VERSION}）。本体を更新してください")
+            if rec["api_version"] < API_MIN:
+                raise ValueError(f"古い拡張 API {rec['api_version']} 用です（本体は {API_VERSION}）。AI に直してもらうと使えます")
         except Exception as ex:
             rec["error"] = str(ex)
         out.append(rec)
     _parents(workspace, out)
+    import extension_approval
+    extension_approval.status(workspace, out)
     return out
 
 
@@ -122,7 +128,12 @@ def set_enabled(workspace: Path, ext_id: str, on: bool) -> None:
 
 
 def _enabled(workspace: Path, ext_id: str) -> bool:
-    return any(x["id"] == ext_id and x["enabled"] and not x["error"] for x in list_extensions(workspace))
+    return any(x["id"] == ext_id and x["enabled"] and not x["error"] and not x["pending"] for x in list_extensions(workspace))
+
+
+def _waits(workspace: Path, ext_id: str) -> dict | None:
+    """The extension when its code still needs the person's approval."""
+    return next((x for x in list_extensions(workspace) if x["id"] == ext_id and x["pending"]), None)
 
 
 def static_file(workspace: Path, ext_id: str, rel: str) -> tuple[bytes, str]:
@@ -139,6 +150,10 @@ def static_file(workspace: Path, ext_id: str, rel: str) -> tuple[bytes, str]:
     mime = STATIC_MIME.get(f.suffix.lower())
     if not mime:
         raise PermissionError(f"{f.suffix} は配れません")
+    waits = _waits(workspace, ext_id)
+    import extension_approval
+    if waits and (f.suffix.lower() in extension_approval.CODE or f.relative_to(base).as_posix() in waits["scripts"]):
+        raise PermissionError(f"拡張 {ext_id} のコードは、画面で許可すると動きます")
     return f.read_bytes(), mime
 
 
@@ -168,6 +183,9 @@ def _load_api(workspace: Path, ext_id: str):
 def call_api(workspace: Path, ext_id: str, method: str, sub: str, query: dict, body: dict | None, bridge) -> dict:
     """/api/ext/<id>/<sub> → api.py の handle(req, ctx)。戻り値（dict）をそのまま JSON で返す。
     req = {method, path, query, body}、ctx = {workspace, data, dir, bridge（tasks.py のモジュール）, api_version}"""
+    waits = _waits(workspace, ext_id)
+    if waits:
+        raise PermissionError(f"拡張 {ext_id} のコードは、画面で許可すると動きます")
     if not _enabled(workspace, ext_id):   # 外した拡張の api.py は呼ばない
         raise PermissionError(f"拡張 {ext_id} は外しています")
     mod = _load_api(workspace, ext_id)
@@ -235,7 +253,7 @@ def text(workspace: Path) -> str:
         return f"拡張はありません（置き場所: {ext_root(workspace)}/<id>/。雛形は tasks.py ext new <id>）"
     rows = []
     for x in xs:
-        st = "エラー: " + x["error"] if x["error"] else ("有効" if x["enabled"] else "無効")
+        st = "エラー: " + x["error"] if x["error"] else ("無効" if not x["enabled"] else "許可待ち（画面で許可すると動きます）" if x["pending"] else "有効")
         rows.append(f"- {x['id']} {x['version']}（{x['name']}）: {st}  scripts={x['scripts']} styles={x['styles']} api={'あり' if x['api'] else 'なし'}")
     return "\n".join(rows)
 

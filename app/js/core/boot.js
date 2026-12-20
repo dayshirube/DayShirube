@@ -373,4 +373,5 @@ loadExtensions().then((xs) => {
     renderChrome(); moveIndicator();
   }
   restoreScreenColumns();
+  globalThis.extCheckAfterUpdate?.();   // does not hold up the first drawing
 });

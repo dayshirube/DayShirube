@@ -3,7 +3,9 @@
  *
  * 拡張は本体の外（ワークスペース）に置くので、本体を更新しても消えない。
  * 拡張から使ってよいのは window.Bridge だけ（本体の内部の関数は版が上がると変わる）。
- * Bridge.apiVersion を上げるのは、下の約束を壊すときだけ。手順と例は docs/extensions.md。 */
+ * Bridge.apiVersion を上げるのは、下の約束を壊すときだけ。手順と例は docs/extensions.md。
+ * The names below are a promise to every customization: docs/extension-api.json lists them and tests/test_extension_contract.py
+ * fails when one disappears. */
 "use strict";
 
 const BRIDGE_API_VERSION = 1;
@@ -21,7 +23,7 @@ const EXT_SLOTS = ["today.top", "today.side", "today.tasks", "today.personal", "
 
 function bridgeEmit(name, arg) {
   for (const fn of BRIDGE_EVENTS[name] || []) {
-    try { fn(arg); } catch (ex) { console.error(`[拡張] イベント ${name} で失敗`, ex); }
+    try { fn(arg); } catch (ex) { console.error(`[拡張] イベント ${name} で失敗`, ex); if (fn.extOwner) extFailed(fn.extOwner, ex); }
   }
 }
 
@@ -69,8 +71,11 @@ window.Bridge = Object.freeze({
     if (!/^[a-z0-9][a-z0-9-]*$/.test(v.route)) throw new Error(`route は英小文字・数字・ハイフンで（${v.route}）`);
     const core = Object.prototype.hasOwnProperty.call(CORE_VIEWS, v.route);
     if (core && !v.replace) throw new Error(`「${v.route}」は本体の画面です。差し替えるときは replace: true を付けてください`);
-    VIEWS[v.route] = v.render; EXT_OWNER[v.route] = extCurrent || "?";
-    if (v.after) VIEW_AFTER[v.route] = v.after; else delete VIEW_AFTER[v.route];
+    // Errors are named after the extension, then go on as before (the screen shows its own message)
+    const owner = extCurrent || "?";
+    const guard = (fn) => (...args) => { try { return fn(...args); } catch (ex) { extFailed(owner, ex); throw ex; } };
+    VIEWS[v.route] = guard(v.render); EXT_OWNER[v.route] = owner;
+    if (v.after) VIEW_AFTER[v.route] = guard(v.after); else delete VIEW_AFTER[v.route];
     if (!core) extNavAdd({ route: v.route, title: v.title || v.route, icon: v.icon, group: v.group });
   },
   /** 本体の画面の決まった場所に欄を足す（画面ごと差し替えずに済む）。fn(...args) は HTML の文字列を返す（空なら出さない）。
@@ -84,7 +89,11 @@ window.Bridge = Object.freeze({
     });
   },
   /** 本体の出来事を受け取る: "data"（データを読み直した）・"render"（画面を描いた。引数は route） */
-  on(name, fn) { (BRIDGE_EVENTS[name] ||= []).push(fn); },
+  on(name, fn) {
+    const own = (arg) => fn(arg);   // the same function may be registered by two extensions
+    own.extOwner = extCurrent;
+    (BRIDGE_EVENTS[name] ||= []).push(own);
+  },
 });
 
 // /api/extensions から一覧をもらい、CSS と JS を順に読み込む（serve 経由のときだけ）
@@ -95,7 +104,7 @@ async function loadExtensions() {
   for (const x of list) {
     const rec = { ...x, loaded: false, error: x.error || null }; EXT_LOADED.push(rec);
     if (SAFE_MODE && x.enabled) { rec.safe = true; continue; }
-    if (!x.enabled || rec.error) continue;
+    if (!x.enabled || rec.error || x.pending) continue;   // pending: its code waits for approval (extension-review.js)
     if (x.api_version && x.api_version > BRIDGE_API_VERSION) { rec.error = tr("この拡張は拡張 API {0} 用です（本体は {1}）。本体を更新してください", { 0: x.api_version, 1: BRIDGE_API_VERSION }); continue; }
     const base = `/ext/${encodeURIComponent(x.id)}/`;
     for (const s of x.styles || []) {
@@ -120,6 +129,13 @@ window.addEventListener("error", (e) => {
   const id = m ? decodeURIComponent(m[1]) : extCurrent;   // 読み込み中の例外は、今読み込んでいる拡張のもの
   if (id) extFailed(id, e.error || e.message);
 });
+// The same for async code. Only mistakes in the code: being offline or a refused request is not a broken customization
+window.addEventListener("unhandledrejection", (e) => {
+  const ex = e.reason;
+  if (!(ex instanceof ReferenceError || ex instanceof TypeError) || /fetch|load failed|network/i.test(ex.message)) return;
+  const m = String(ex.stack || "").match(/\/ext\/([^/]+)\//);
+  if (m) extFailed(decodeURIComponent(m[1]), ex);
+});
 
 // ---- When a customization breaks: say which one, and offer to stop it or ask the AI to fix it ----
 const EXT_BAR = { closed: new Set() };
@@ -133,17 +149,19 @@ function extFailed(id, ex) {
 
 function extBarPaint() {
   let bar = $("#extBar");
-  const broken = EXT_LOADED.filter((x) => x.error && x.enabled && !x.safe && !EXT_BAR.closed.has(x.id));
+  const broken = EXT_LOADED.filter((x) => (x.error || x.missing) && x.enabled && !x.safe && !EXT_BAR.closed.has(x.id));
+  const updated = globalThis.extCheckBar?.(broken[0]);   // just after an app update (extension-check.js)
   const html = SAFE_MODE && !EXT_BAR.closed.has("safe")
     ? `${I.alert}<span><b>${tr("セーフモード")}</b> · ${tr("自分の改造・自作のコード・着せ替えを止めて開いています。")}</span>
       <a class="btn sm" href="?safe#/packs?tab=create">${tr("自分の改造を見る")}</a>
       <button type="button" class="btn sm primary" data-ext-normal>${tr("通常に戻す")}</button>
       <button type="button" class="icon-btn sm" data-ext-bar-close="safe" aria-label="${tr("閉じる")}">${I.x}</button>`
-    : broken.length ? `${I.alert}<span>${tr("自分の改造「{0}」でエラーが出ました。", { 0: esc(broken[0].name || broken[0].id) })}</span>
+    : globalThis.extReviewBar?.() ? extReviewBar()
+    : broken.length ? `${I.alert}<span>${updated || tr("自分の改造「{0}」でエラーが出ました。", { 0: esc(broken[0].name || broken[0].id) })}</span>
       <button type="button" class="btn sm" data-ext-fix="${esc(broken[0].id)}">${I.spark}${tr("AI に直してもらう")}</button>
       <button type="button" class="btn sm" data-ext-stop="${esc(broken[0].id)}">${tr("止める")}</button>
       <button type="button" class="icon-btn sm" data-ext-bar-close="${esc(broken[0].id)}" aria-label="${tr("閉じる")}">${I.x}</button>`
-    : "";
+    : updated || "";
   if (!html) { bar?.remove(); return; }
   if (!bar) {
     bar = document.createElement("div");
@@ -156,20 +174,20 @@ function extBarPaint() {
 document.addEventListener("click", async (e) => {
   const el = e.target instanceof Element ? e.target : null;
   const close = el?.closest("[data-ext-bar-close]");
-  if (close) { EXT_BAR.closed.add(close.dataset.extBarClose); extBarPaint(); return; }
+  if (close) { EXT_BAR.closed.add(close.dataset.extBarClose); extBarPaint(); globalThis.extCheckSeen?.(); return; }
   if (el?.closest("[data-ext-normal]")) { location.href = "/" + location.hash; return; }
   const stop = el?.closest("[data-ext-stop]");
   if (stop) {
-    stop.disabled = true;
-    try { await api("/api/packs", { id: stop.dataset.extStop, enabled: false, kind: "extension" }); location.reload(); }
-    catch (ex) { stop.disabled = false; toast(tr("止められませんでした: {0}", { 0: ex.message }), "err"); }
+    stop.disabled = true; EXT_BAR.closed.add(stop.dataset.extStop);
+    try { await globalThis.extCheckSeen?.(); await api("/api/packs", { id: stop.dataset.extStop, enabled: false, kind: "extension" }); location.reload(); }
+    catch (ex) { stop.disabled = false; EXT_BAR.closed.delete(stop.dataset.extStop); toast(tr("止められませんでした: {0}", { 0: ex.message }), "err"); }
     return;
   }
   const fix = el?.closest("[data-ext-fix]");
   if (fix) {
     const rec = EXT_LOADED.find((x) => x.id === fix.dataset.extFix); if (!rec) return;
-    EXT_BAR.closed.add(rec.id); extBarPaint();
-    chatOpenDraft(tr("自分の改造「{0}」（extensions/{1}）でエラーが出ます。直してください。\nエラー: {2}", { 0: rec.name || rec.id, 1: rec.id, 2: rec.error }) + "\n");
+    EXT_BAR.closed.add(rec.id); extBarPaint(); globalThis.extCheckSeen?.();
+    chatOpenDraft(globalThis.extCheckDraft?.(rec) || tr("自分の改造「{0}」（extensions/{1}）でエラーが出ます。直してください。\nエラー: {2}", { 0: rec.name || rec.id, 1: rec.id, 2: rec.error }) + "\n");
   }
 });
 
@@ -181,6 +199,7 @@ function developerSections() {
   const b = D.bridge || {};
   const row = (x) => {
     const [status, tone] = x.safe ? [tr("セーフモードで停止中"), ""]
+      : x.enabled && !x.error && x.pending ? [tr("許可が必要"), ""]
       : x.error || (x.enabled && !x.loaded) ? [tr("読み込み失敗"), "bad"]
       : x.loaded ? [tr("読み込み済み"), "ok"] : [tr("無効（extension.yaml の enabled）"), ""];
     return `<li class="dev-row">

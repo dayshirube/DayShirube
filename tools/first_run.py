@@ -184,6 +184,12 @@ def install_core(src: Path, dst: Path = APP_CORE) -> Path:
     shutil.rmtree(old, ignore_errors=True)
     shutil.copytree(src, tmp, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
     if dst.exists():
+        try:   # a newer app was put in by hand: keep a copy of files edited inside the old core
+            import core_edits
+            if (ws := find_workspace(None)) and is_workspace(ws):
+                core_edits.save(dst, ws)
+        except Exception as ex:
+            say(f"Could not keep a copy of the edited core files: {ex}")
         dst.rename(old)
     tmp.rename(dst)
     shutil.rmtree(old, ignore_errors=True)
