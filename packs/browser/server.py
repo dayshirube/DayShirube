@@ -1,4 +1,4 @@
-"""Resolve icons only for sites already in the PC's Web library."""
+"""PC-only site icons and web research."""
 
 
 def browser_site_icon(query):
@@ -8,4 +8,10 @@ def browser_site_icon(query):
     return {"icon": browser_icons.lookup(host, web_library.load_bookmarks(DATA), web_library.load_history(GEN))}
 
 
-pack_register("browser", get={"/api/browser-icon": browser_site_icon})
+def browser_research_action(req):
+    import browser_research
+    return browser_research.handle(req, _spare_bin)
+
+
+pack_register("browser", get={"/api/browser-icon": browser_site_icon},
+              post={"/api/browser-research": browser_research_action})

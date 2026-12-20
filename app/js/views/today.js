@@ -73,7 +73,11 @@ function nowPanel() {
   if (SERVED && workPlan && !morningDone && !banded && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
   if (cur && SERVED) {
     if (cur.kind === "meeting") acts.push(`<button class="btn sm primary" data-now-memo title="${tr("メモ帳を開き、この会議の枠で新しいメモを書く（あとで /memo で議事録に）")}">${I.note}${tr("会議メモを書く")}</button>`);
-    else if (canStartWork(cur.task)) acts.push(workStartButton(cur.task));
+    else if (canStartWork(cur.task)) {
+      acts.push(workStartButton(cur.task));
+      const resume = VIEWS.browser?.workButton?.(cur.task, true);
+      if (resume) acts.push(resume);
+    }
   }
   // 週報と KPT: 枠の時間になったら出し、KPT を書くまで（枠を過ぎても）出し続ける
   const wb = S.bl.find((b) => b.kind === "weekly");
