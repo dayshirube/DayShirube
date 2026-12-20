@@ -71,6 +71,12 @@ sh scripts/keynote.sh /絶対パス/deck.pptx /絶対パス/出力フォルダ
 - Meiryo UI のまま Keynote で開くと、毎回「フォント “Meiryo UI” が見つかりません」の警告が出る。Keynote で使う人には、書体をヒラギノ角ゴ（`Hiragino Sans`。テーマの `<a:ea>` も）にした Keynote 用のファイルを別に作る（2026-12-13 に確認。警告は出ない）。
 - Keynote のアプリ名は版によって違う。AppleScript は `tell application id "com.apple.Keynote"` で呼ぶ。`tell … to open` は止まる（-1712）ことがあるので、スクリプトは `open -b com.apple.Keynote` で開いて待つ。`/private/tmp` の中のファイルは開かれないことがあるので、作業フォルダに置く。
 
+#### 実機での確認結果（2026-12-20、macOS 26.6、Keynote 15.2.1）
+
+- `preview.py`（Quick Look）と `keynote.sh`（Keynote）で、3スライドの試験用 `.pptx` からそれぞれ `slide-1.png`〜`slide-3.png` が生成された。
+- Keynote で書き出したあとも、別に開いていた書類は開いたままで、出力先の既存ファイル `keep.txt` の内容も保持された。
+- 同名の書類が開いている場合は、書類を開いたまま終了コード `1` で止まり、PNG は生成されなかった。
+
 ### 標準のグラフが Keynote で消える（2026-12-13 に確認）
 
 - **pptxgenjs 3.12 の `addChart` は、Keynote で読み込むとグラフが丸ごと消える。** 原因は、埋め込みの Excel（`ppt/embeddings/*.xlsx`）の `xl/tables/table1.xml` の範囲に余計な `'` が付くこと（`ref="A1:B7'"`）。書き出したあと jszip で各 xlsx を開き、`ref="([A-Z]+\d+:[A-Z]+\d+)'"` → `ref="$1"` に直して詰め直すと出る（ファイルの検証 validate.py はこれを見逃す）。

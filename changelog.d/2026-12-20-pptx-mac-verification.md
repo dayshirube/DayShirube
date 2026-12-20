@@ -1,0 +1,1 @@
+- `pptx-mac` の説明に、Quick Look と Keynote での PNG 書き出しと、既存ファイルや書類の保持を Mac 実機で確かめた結果を記載しました。
