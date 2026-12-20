@@ -1,0 +1,1 @@
+- パスワードの［順番に変更］から Google、Microsoft 個人用、GitHub、X、Netflix、Spotify のパスワード設定を直接開けるようにしました。
