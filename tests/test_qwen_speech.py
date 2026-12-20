@@ -3,6 +3,7 @@ import io
 import json
 import socket
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -18,6 +19,81 @@ class QwenSpeechTest(unittest.TestCase):
         handler.rfile = io.BytesIO(data)
         handler.headers = {"Content-Length": str(len(data))}
         return handler
+
+    def test_dictionary_is_model_only_and_invalidated_on_change(self):
+        with tempfile.TemporaryDirectory() as root, patch("importlib.metadata.version", return_value="0.6.12"):
+            path = Path(root) / "model"
+            path.mkdir()
+            (path / "config.json").write_text(json.dumps({
+                "model_type": "qwen3_tts", "tts_model_size": "1b7",
+                "tts_model_type": "custom_voice", "quantization": {"bits": 4}}))
+            vocab = path / "vocab.json"
+            vocab.write_text("first")
+            tokenizer = type("Qwen2Tokenizer", (), {})()
+            tokenizer.backend_tokenizer = Mock()
+            tokenizer.backend_tokenizer.to_str.return_value = "dictionary"
+            standard = Mock(return_value=Mock(tokenizer=tokenizer))
+            with patch.object(worker, "_load_voice") as fast:
+                self.assertIs(worker.load_voice(path, standard), standard.return_value)
+                fast.assert_not_called()
+                self.assertIs(worker.load_voice(path, standard), fast.return_value)
+                fast.assert_called_once_with(path, b"dictionary")
+                cache = Path(root) / "voice-tokenizer.cache"
+                cache.write_bytes(cache.read_bytes() + b"x")
+                self.assertIs(worker.load_voice(path, standard), standard.return_value)
+                vocab.write_text("other")
+                self.assertIs(worker.load_voice(path, standard), standard.return_value)
+                self.assertEqual(fast.call_count, 1)
+                fast.side_effect = ValueError("incompatible weights")
+                self.assertIs(worker.load_voice(path, standard), standard.return_value)
+                self.assertEqual(fast.call_count, 2)
+                (path / "config.json").write_text("{}")
+                self.assertIs(worker.load_voice(path, standard), standard.return_value)
+                self.assertEqual(fast.call_count, 2)
+
+    def test_replay_only_for_identical_text_and_rate_before_expiry(self):
+        def render(model, request, emit, commands):
+            emit(b"audio\n")
+            return True
+
+        recent = {}
+        sender, commands = socket.socketpair()
+        with sender, commands, patch.object(worker, "_render", side_effect=render) as run, \
+                patch.object(worker.time, "monotonic", return_value=0) as clock:
+            def speak(text, rate=1.08):
+                out = io.BytesIO()
+                worker.synthesize(None, dict(text=text, rate=rate), out, commands, recent)
+                return out.getvalue()
+
+            first = speak("hello")
+            self.assertEqual(first, b'audio\n{"done":true}\n')
+            self.assertEqual(speak("hello"), first)
+            sender.sendall(b"\n")
+            self.assertEqual(speak("hello"), b'{"done":true}\n')
+            self.assertEqual(commands.recv(1), b"\n")
+            self.assertEqual(run.call_count, 1)
+            speak("hello", 1.2)
+            speak("other")
+            clock.return_value = 300
+            speak("hello")
+            self.assertEqual(run.call_count, 4)
+            for i in range(10):
+                speak(str(i))
+            self.assertEqual(len(recent), 8)
+
+    def test_interrupted_empty_and_long_audio_are_never_replayed(self):
+        recent = {}
+        for count, complete in [(1, False), (0, True), (101, True)]:
+            def render(model, request, emit, commands):
+                for _ in range(count):
+                    emit(b"frame\n")
+                return complete
+
+            out = io.BytesIO()
+            with patch.object(worker, "_render", side_effect=render):
+                worker.synthesize(None, dict(text="hello", rate=1.08), out, None, recent)
+            self.assertEqual(out.getvalue(), b"frame\n" * count + b'{"done":true}\n')
+            self.assertFalse(recent)
 
     def test_probe_does_not_load_model(self):
         handler = self.request(b'{"action":"status"}')

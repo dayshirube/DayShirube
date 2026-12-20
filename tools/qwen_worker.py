@@ -1,12 +1,100 @@
 """Optional isolated MLX runtime. Read one paragraph at a time over private pipes."""
 import base64
+import hashlib
 import json
 import os
 import select
 import subprocess
 import sys
+import tempfile
 import threading
+import time
 from pathlib import Path
+
+
+def _dictionary_key(path):
+    from importlib.metadata import version
+
+    # Only reuse the fast path for the supported CustomVoice checkpoint layout.
+    cfg = json.loads((path / "config.json").read_bytes())
+    if (cfg.get("model_type"), cfg.get("tts_model_size"), cfg.get("tts_model_type"),
+            cfg.get("quantization", {}).get("bits"), version("mlx-audio")) != (
+            "qwen3_tts", "1b7", "custom_voice", 4, "0.6.12"):
+        return None
+    key = hashlib.sha256(f'{version("transformers")}/{version("tokenizers")}'.encode())
+    for name in ("config.json", "tokenizer_config.json", "vocab.json", "merges.txt",
+                 "tokenizer.json", "added_tokens.json", "special_tokens_map.json"):
+        file = path / name
+        if file.is_file():
+            key.update(name.encode())
+            key.update(hashlib.sha256(file.read_bytes()).digest())
+    return key.hexdigest().encode()
+
+
+def _load_voice(path, dictionary):
+    import mlx.core as mx
+    from mlx_audio.utils import apply_quantization, load_weights
+    from mlx_audio.tts.models.qwen3_tts import Model, ModelConfig
+    from mlx_audio.tts.models.qwen3_tts.config import Qwen3TTSTokenizerConfig
+    from mlx_audio.tts.models.qwen3_tts.speech_tokenizer import Qwen3TTSSpeechTokenizer
+    from tokenizers import Tokenizer
+
+    backend = Tokenizer.from_str(dictionary.decode())
+
+    class Encoder:
+        def encode(self, text):
+            return backend.encode(text).ids
+
+    config = json.loads((path / "config.json").read_bytes())
+    model = Model(ModelConfig.from_dict(config))
+    weights = model.sanitize(load_weights(path))
+    apply_quantization(model, config, weights, getattr(model, "model_quant_predicate", None))
+    model.load_weights(list(weights.items()), strict=True)
+    del weights
+    model.tokenizer = Encoder()
+
+    # The preset voice never encodes reference audio. Load just the decoder.
+    speech = path / "speech_tokenizer"
+    cfg = json.loads((speech / "config.json").read_bytes())
+    codec = Qwen3TTSSpeechTokenizer(Qwen3TTSTokenizerConfig(decoder_config=cfg["decoder_config"]))
+    weights = codec.sanitize({k: v for k, v in load_weights(speech).items() if k.startswith("decoder.")})
+    codec.load_weights(list(weights.items()), strict=True)
+    model.load_speech_tokenizer(codec)
+    model.load_generate_config(json.loads((path / "generation_config.json").read_bytes()))
+    mx.eval(model.parameters())
+    model.eval()
+    codec.decoder = mx.compile(codec.decoder)
+    return model
+
+
+def load_voice(path, standard_load):
+    # Create the dictionary before receiving any text. Never modify the checkpoint.
+    cache = path.parent / "voice-tokenizer.cache"
+    try:
+        key = _dictionary_key(path)
+    except Exception:
+        key = None
+    if key and cache.is_file():
+        try:
+            header, data = cache.read_bytes().split(b"\n", 1)
+            if header == key + hashlib.sha256(data).hexdigest().encode():
+                return _load_voice(path, data)
+        except Exception:
+            # Fall back to the upstream loader on corruption or incompatible weights.
+            pass
+
+    model = standard_load(str(path))
+    if key and type(getattr(model, "tokenizer", None)).__name__ == "Qwen2Tokenizer":
+        try:
+            data = model.tokenizer.backend_tokenizer.to_str().encode()
+            with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+                tmp = Path(folder) / cache.name
+                tmp.write_bytes(key + hashlib.sha256(data).hexdigest().encode() + b"\n" + data)
+                os.replace(tmp, cache)
+        except Exception:
+            # A read-only runtime must still be able to speak.
+            pass
+    return model
 
 
 def _generate(model, text, max_tokens):
@@ -27,7 +115,7 @@ def prime(model, commands):
         memoryview(chunk.audio)
 
 
-def synthesize(model, request, output, commands):
+def _render(model, request, emit, commands):
     import imageio_ffmpeg
     import mlx.core as mx
     import numpy as np
@@ -39,7 +127,7 @@ def synthesize(model, request, output, commands):
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as encoder:
         def forward():
             while data := encoder.stdout.read(4800):
-                output.write(b'{"pcm":"' + base64.b64encode(data) + b'"}\n')
+                emit(b'{"pcm":"' + base64.b64encode(data) + b'"}\n')
 
         reader = threading.Thread(target=forward)
         reader.start()
@@ -50,7 +138,7 @@ def synthesize(model, request, output, commands):
                 # The server serializes requests. While decoding, only a
                 # cancellation marker can be waiting on the command pipe.
                 if select.select([commands], [], [], 0)[0]:
-                    break
+                    return False
                 audio = np.asarray(chunk.audio).reshape(-1)
                 if chunk.sample_rate != 24000 or not np.isfinite(audio).all():
                     raise ValueError("Unexpected speech output")
@@ -69,6 +157,34 @@ def synthesize(model, request, output, commands):
             reader.join()
         if encoder.wait():
             raise RuntimeError("Audio conversion failed")
+    return True
+
+
+def synthesize(model, request, output, commands, recent):
+    # Short, deterministic replies only. Keep at most eight 10-second clips
+    # in this worker's memory for five minutes, never in the dictionary file.
+    now = time.monotonic()
+    for key in list(recent):
+        if now - recent[key][0] >= 300:
+            del recent[key]
+    key = (hashlib.sha256(request["text"].encode()).digest(), request["rate"])
+    if key in recent:
+        for packet in recent[key][1]:
+            if select.select([commands], [], [], 0)[0]:
+                break
+            output.write(packet)
+    else:
+        packets = []
+
+        def send(packet):
+            output.write(packet)
+            if len(packets) <= 100:
+                packets.append(packet)
+
+        if _render(model, request, send, commands) and 0 < len(packets) <= 100:
+            if len(recent) >= 8:
+                del recent[next(iter(recent))]
+            recent[key] = (time.monotonic(), packets)
     output.write(b'{"done":true}\n')
 
 
@@ -77,7 +193,18 @@ def main():
     with os.fdopen(os.dup(1), "wb", buffering=0) as output:
         os.dup2(2, 1)
         from mlx_audio.tts.utils import load_model
-        model = load_model(str(Path.cwd() / "model"))
+        if "--prime" in sys.argv:
+            # Resolve and validate ffmpeg in parallel with model loading.
+            # imageio-ffmpeg memoizes the result for the first real request.
+            from concurrent.futures import ThreadPoolExecutor
+            import imageio_ffmpeg
+
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                probe = pool.submit(imageio_ffmpeg.get_ffmpeg_exe)
+                model = load_voice(Path.cwd() / "model", load_model)
+                probe.result()
+        else:
+            model = load_voice(Path.cwd() / "model", load_model)
         # Don't read ahead: select() must see cancellation sent during startup.
         with os.fdopen(os.dup(0), "rb", buffering=0) as commands:
             if "--prime" in sys.argv:
@@ -86,9 +213,10 @@ def main():
                 except Exception:
                     # An optional warmup must not disable normal speech.
                     pass
+            recent = {}
             for line in commands:
                 if line.strip():
-                    synthesize(model, json.loads(line), output, commands)
+                    synthesize(model, json.loads(line), output, commands, recent)
 
 
 if __name__ == "__main__":
