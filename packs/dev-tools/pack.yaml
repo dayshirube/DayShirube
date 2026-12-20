@@ -1,7 +1,7 @@
 id: dev-tools
 category: work
 name: 開発の道具
-description: コミット・PR の統合・画面の点検を、どの作業フォルダでも同じ手順で AI に頼めます。
+description: コミット・PR の統合・配備・画面の点検を、どの作業フォルダでも同じ手順で AI に頼めます。
 version: "1.0.0"
 icon: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"
 skills_scope: user   # link the skills into ~/.claude/skills and ~/.agents/skills while the pack is on (tools/pack_user_skills.py)

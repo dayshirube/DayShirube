@@ -11,7 +11,7 @@ import pack_user_skills as pus  # noqa: E402
 import packs  # noqa: E402
 import skill_import  # noqa: E402
 
-SKILLS = {"scoped-commit", "squash-merge-cleanup", "mobile-ui-screen-audit"}
+SKILLS = {"scoped-commit", "squash-merge-cleanup", "cloud-deploy-verify", "mobile-ui-screen-audit"}
 
 
 @unittest.skipIf(sys.platform == "win32", "skills are not linked on Windows")
