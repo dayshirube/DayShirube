@@ -3,7 +3,7 @@ kind: feature
 category: work
 name: ブラウザ
 description: Webを検索して、選んだページと再開メモを仕事ごとに残せます。
-version: "1.20.0"
+version: "1.20.1"
 icon: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2"
 routes: [browser]
 customize: {name: true, description: true}

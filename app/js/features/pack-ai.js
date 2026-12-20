@@ -119,9 +119,12 @@ async function chatShowDraft(pane) {
 
 let screenAiRoute = "";
 function screenAiPaint() {
+  const b = screenAiButton, view = $("#view");
+  const anchor = $("[data-screen-ai-anchor]", view);
+  if (anchor && b.parentElement !== anchor) anchor.append(b);
+  if (!anchor && b.previousElementSibling !== view) view.after(b);
   screenChat.paint();
-  const b = $("#packAiBtn"); if (!b) return;
-  const r = $("#view").dataset.route;
+  const r = view.dataset.route;
   if (r !== screenAiRoute) { screenAiRoute = r; screenAiMenuClose(); }   // quiet repaints keep the menu open
   b.hidden = !SERVED || !r || r === "chat";
   if (!b.hidden) {
@@ -131,7 +134,7 @@ function screenAiPaint() {
   }
 }
 
-(() => {
+const screenAiButton = (() => {
   const b = document.createElement("button");
   b.type = "button"; b.id = "packAiBtn"; b.className = "pack-ai-fab"; b.hidden = true;
   b.setAttribute("aria-controls", "screenChat"); b.setAttribute("aria-expanded", "false");
@@ -139,4 +142,5 @@ function screenAiPaint() {
   b.addEventListener("click", () => screenChat.open());
   $("#view").after(b);
   Bridge.on("render", screenAiPaint);
+  return b;
 })();

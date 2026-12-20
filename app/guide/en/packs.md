@@ -205,6 +205,8 @@ Switch a result between **Comparison table** and **Report**. It also works for r
 
 ## Pick up research in the browser
 
+When you open the left sidebar, the browser fits alongside it. Select **✦** in the browser toolbar to ask AI about the screen.
+
 With work integration on, type two or more characters in a new Web tab to see matching tasks, chats, notes and documents alongside bookmarks and history. The button on the right shows what Enter will do. Queries containing a task number like PROJ-123 search locally unless you explicitly choose **Search the Web**. Use **•••** to switch work integration on or off. **Research with AI** prepares a topic. Choose local search for private terms.
 
 Open **Ask about pages** and select pages. Use the controls at the bottom to summarize, compare or explain selected text. **More actions** offers task suggestions and an assessment of the impact on your work. Selecting a task keeps your manual page selection. Paste an excerpt if the selection is unavailable. Review the question and excerpts, remove sensitive details, then send them to the selected AI. This uses your AI allowance. It does not search the Web or create tasks.

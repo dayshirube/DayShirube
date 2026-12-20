@@ -579,7 +579,7 @@
       if (document.activeElement===document.body && !panel)
         root()?.querySelector(".wb-query")?.focus({preventScroll:true});
     });
-    return `<div class="wb"><div class="wb-top"><div class="wb-tabs"></div><div class="wb-actions"></div></div><div class="wb-bookmarks"></div><div class="wb-body"><aside class="wb-side" hidden></aside></div></div>`;
+    return `<div class="wb"><div class="wb-top" data-screen-ai-anchor><div class="wb-tabs"></div><div class="wb-actions"></div></div><div class="wb-bookmarks"></div><div class="wb-body"><aside class="wb-side" hidden></aside></div></div>`;
   }});
   VIEWS.browser.workButton=(t,savedOnly=false)=>{
     if (!enabled) return "";

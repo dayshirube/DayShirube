@@ -1,3 +1,24 @@
+/* Let the host's bars take their actual space, then fill the remaining view. */
+:root:not([data-screen-columns]) .main:has(.view[data-route="browser"] > .wb) { height:100dvh }
+.view[data-route="browser"]:has(> .wb) {
+  display:flex;flex:1;flex-direction:column;min-height:0;max-width:none;padding:12px;
+}
+.view[data-route="browser"]:has(> .wb) > #screenChat {
+  position:static;width:auto;flex:none;margin-top:8px;
+}
+@media (min-width:861px) and (hover:hover) {
+  :root:not([data-screen-columns],[data-column-frame]) .shell:has(
+    .sidebar-dock:is(:hover:not(.dismissed),:has(:focus-visible))
+  ) .view[data-route="browser"]:has(> .wb),
+  :root:not([data-screen-columns],[data-column-frame]) body.side-resizing .view[data-route="browser"]:has(> .wb) {
+    padding-left:calc(var(--side-w,232px) + 12px);
+  }
+}
+@media (max-width:860px) {
+  :root:not([data-screen-columns],[data-column-frame]) .view[data-route="browser"]:has(> .wb) {
+    padding-bottom:calc(80px + env(safe-area-inset-bottom));
+  }
+}
 .wb {
   --wb-wash:color-mix(in srgb,var(--accent) 6%,var(--surface));
   --wb-tint:color-mix(in srgb,var(--accent) 12%,var(--surface));
@@ -8,7 +29,7 @@
   --wb-focus:light-dark(#155e9d,#9bceff);
   --wb-ring:0 0 0 3px color-mix(in srgb,var(--accent) 13%,transparent);
   --wb-shadow:0 1px 3px #172d5110,0 5px 16px #172d5107;
-  display:flex;flex-direction:column;height:calc(100dvh - 145px);min-height:300px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden }
+  display:flex;flex:1;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden }
 .wb-top,.wb-tabs,.wb-tab,.wb-actions,.wb-links,.wb-form,.wb-local,.wb-body { display:flex;align-items:center;gap:6px;min-width:0 }
 .wb-symbol { display:inline-flex;align-items:center;pointer-events:none;flex:none }
 .wb .wb-symbol svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round }
@@ -21,6 +42,10 @@
 .wb-actions [data-wb=ask-page]:not(.primary) .wb-symbol { color:#ffdc9e }
 .wb-actions .btn.primary { color:#133456;background:#d5edff;border-color:transparent }
 .wb-actions { gap:2px }
+.wb-top > .pack-ai-fab {
+  position:static;width:30px;height:30px;background:#ffffff1c;border-color:#ffffff45;box-shadow:none;
+}
+.wb-top > .pack-ai-fab svg { stroke:#ffdc9e }
 .wb-actions:before { content:"";height:20px;border-left:1px solid #ffffff45;margin-inline:2px 6px }
 .wb-tabs { flex:1 1 220px;overflow:auto;gap:3px;padding:2px;scrollbar-width:thin }
 .wb-tab { flex:0 1 auto;min-width:104px;gap:0;border-radius:9px;color:#e1ebf7;border:1px solid transparent }
@@ -261,7 +286,7 @@
 .wb-side:not([hidden]) { display:flex;flex-direction:column;gap:10px;width:clamp(320px,28%,390px);border-left:1px solid var(--line);padding:16px;overflow:auto;overflow-wrap:anywhere;background:var(--surface) }
 .wb-side :is(select,textarea,.wb-local input) { width:100%;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px }
 .wb-side>* { flex-shrink:0 }
-@media(max-width:760px){.wb-side:not([hidden]){position:absolute;inset:0 0 0 auto;width:min(100%,330px);z-index:2}.wb{height:calc(100dvh - 180px)}}
+@media(max-width:760px){.wb-side:not([hidden]){position:absolute;inset:0 0 0 auto;width:min(100%,330px);z-index:2}}
 .wb-scope.seg { display:flex;width:fit-content;max-width:100%;margin:0;gap:2px;padding:4px;background:#112e4acf;color:white;border:1px solid #ffffff40;border-radius:30px;box-shadow:0 3px 14px #122e541a }
 .wb-scope.seg .btn { border:none;background:none;box-shadow:none;border-radius:24px;padding:7px 16px;gap:6px;color:#fff }
 .wb-scope.seg .btn.on { background:#fff;color:#134367;box-shadow:0 2px 4px #10243c26 }
@@ -278,7 +303,6 @@
 .wb-side>.wb-links .btn:not(.primary):hover { background:var(--wb-wash);color:var(--wb-focus) }
 .wb-side input[type=checkbox] { accent-color:var(--accent) }
 .wb-side label small { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:22px }
-@media(max-width:980px){.wb{height:calc(100dvh - 210px)}}
 @media(max-width:760px){.wb-body:has(.wb-side:not([hidden])) .wb-page{visibility:hidden}.wb-side:not([hidden]){width:100%}}
 .wb-heading,.wb-job,.wb-open { display:flex;align-items:center;gap:6px }
 .wb-heading { justify-content:space-between;margin:15px 0 7px;min-height:30px }
