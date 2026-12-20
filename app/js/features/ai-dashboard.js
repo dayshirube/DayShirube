@@ -116,7 +116,14 @@ const aiDashboard = (() => {
       pending = false;
       checked = Date.now();
       const panel = document.querySelector(".ai-next");
-      if (route() === "claude" && panel) panel.outerHTML = recommend();
+      if (route() !== "claude" || !panel) return;
+      const field = panel.querySelector("[data-ai-kind][hidden]")?.parentElement;
+      const focus = field?.contains(document.activeElement) ? document.activeElement : null;
+      panel.outerHTML = recommend();
+      if (field) {
+        document.querySelector(".ai-next [data-ai-kind]").closest("label").replaceWith(field);
+        focus?.focus({preventScroll:true});
+      } else mountFormPicks();
     });
   }
   function recommend() {
@@ -471,6 +478,44 @@ const aiDashboard = (() => {
     Bridge.on("render", mountTrendPick);
     mountTrendPick();
   });
+  function mountFormPicks() {
+    const selectors = "select[data-ai-kind], select[data-spare-field=target], select[data-spare-field=agent], select[data-ai-rating]";
+    document.querySelectorAll(selectors).forEach((select, index) => {
+      if (select.hidden) return;
+      const label = select.closest("label");
+      if (label) {
+        const field = document.createElement("div");
+        field.className = label.className;
+        field.append(...label.childNodes);
+        label.replaceWith(field);
+      }
+      const slot = document.createElement("div");
+      slot.dataset.aiFormPick = "";
+      select.id ||= `ai-form-pick-${index}`;
+      select.hidden = true;
+      select.after(slot);
+      DSUI.pick(slot, {
+        items:Array.from(select.options, option=>({value:option.value,name:option.label})),
+        value:select.value, label:select.getAttribute("aria-label") || tr("結果の評価"),
+        onChange(value) {
+          select.value = value;
+          select.dispatchEvent(new Event("input", {bubbles:true}));
+          select.dispatchEvent(new Event("change", {bubbles:true}));
+          if (!select.isConnected) document.getElementById(`${select.id}-button`)?.focus({preventScroll:true});
+        }
+      }, select);
+      slot.addEventListener("focusin", () => {
+        if (!slot.classList.contains("open")) return;
+        const menu = slot.querySelector(".ds-pick-menu");
+        const room = document.documentElement.clientWidth - slot.getBoundingClientRect().left - 12;
+        menu.style.left = Math.min(0, room - menu.offsetWidth) + "px";
+      });
+    });
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    Bridge.on("render", mountFormPicks);
+    mountFormPicks();
+  });
   document.addEventListener("click",e=>{
     const mode=e.target.closest("[data-trend-range]");
     if (mode) {
@@ -633,7 +678,7 @@ const aiDashboard = (() => {
     document.querySelector(focus)?.focus({preventScroll:true});
   }
   document.addEventListener("change", e=>{
-    if (e.target.matches("[data-ai-kind]")) { kind=e.target.value; updateChoice("[data-ai-kind]"); }
+    if (e.target.matches("[data-ai-kind]")) { kind=e.target.value; updateChoice(".ai-options [data-ai-form-pick] .ds-pick-btn"); }
   });
   document.addEventListener("click", e=>{
     const toggle=e.target.closest(".ai-watch-toggle");

@@ -1,0 +1,1 @@
+- Use shared menus for work type, spare work location and agent, and result ratings.

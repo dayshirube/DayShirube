@@ -6,6 +6,8 @@ const launch = require("./browser-launch.cjs");
   try {
     const page=await browser.newPage({reducedMotion:"reduce"});
     const errors=[], posts=[];
+    let releaseChat;
+    const delayedChat = new Promise(resolve=>{ releaseChat = resolve; });
     page.setDefaultTimeout(10000);
     page.on("pageerror", e=>errors.push(e.message));
     const rows=[{kind:"files",route:"claude",used:4,skipped:1,pending:1},
@@ -26,11 +28,26 @@ const launch = require("./browser-launch.cjs");
           {name:"Antigravity",period:"5h",left:1,at:at-4000,reset:at+1200,points:[[at-36000,48],[at-31000,40],[at-21600,29],[at-14000,12],[at-9000,6]]}
         ]} : {tabs:[],sessions:[],by_task:{},notes:[]}});
       }
+      await delayedChat;
       const res=await r.fetch(),data=await res.json();
       for(const a of data.agents) if(["claude","codex"].includes(a.id)) a.ok=true;
       await r.fulfill({response:res,json:data});
     });
     await page.goto(process.argv[4]+"/#/claude");
+    await page.waitForFunction(()=>SPARE.data && !SPARE.loading && !CL.loading && !allowanceState.loading);
+    const refreshPicker = page.locator("[data-ai-kind] + [data-ai-form-pick]");
+    const refreshButton = refreshPicker.locator(".ds-pick-btn");
+    await refreshButton.press("Enter");
+    await refreshPicker.getByRole("option", {selected:true}).press("ArrowDown");
+    const previousFocus = await page.evaluateHandle(()=>document.activeElement);
+    const previousPanel = await page.locator(".ai-next").elementHandle();
+    releaseChat();
+    await page.waitForFunction(panel=>!panel.isConnected, previousPanel);
+    assert.equal(await page.locator(".ai-next [data-ai-kind]").isHidden(),true);
+    assert.equal(await refreshButton.getAttribute("aria-expanded"),"true");
+    assert(await previousFocus.evaluate(option=>option===document.activeElement));
+    if (process.argv[5]) await page.locator(".ai-next").screenshot({path:process.argv[5]+"/work-picker-after-refresh.png"});
+    await page.keyboard.press("Escape");
     await page.waitForFunction(()=>document.querySelector(".ai-next h2")?.textContent==="Claude Code");
     assert.match(await page.locator(".ai-report").innerText(),/70%/);
     assert.match(await page.locator(".ai-watch").textContent(),/応答時間超過/);
