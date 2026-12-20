@@ -573,6 +573,28 @@ class ChatHandoff(unittest.TestCase):
                 release.set()
             self.finished(job)
 
+    def test_streamed_and_finished_claude_text_share_an_id_after_thinking(self):
+        stream = lambda **ev: event("stream_event", event=ev)
+        block = lambda c: event("assistant", message={"id": "m", "content": [c]})
+        self.claude = [
+            event("system", subtype="init", session_id=CLAUDE),
+            stream(type="message_start", message={"id": "m"}),
+            stream(type="content_block_start", index=0, content_block={"type": "thinking"}),
+            block({"type": "thinking", "thinking": ""}),
+        ]
+        for index, text in ((1, "一つ目。"), (2, "二つ目。")):
+            self.claude += [
+                stream(type="content_block_start", index=index, content_block={"type": "text"}),
+                stream(type="content_block_delta", index=index, delta={"type": "text_delta", "text": text}),
+                block({"type": "text", "text": text}),
+                stream(type="content_block_stop", index=index),
+            ]
+        self.claude.append(event("result", is_error=False, result="二つ目。"))
+        events = self.send()["events"]
+        ids = lambda kind: [(e["id"], e["text"]) for e in events if e["k"] == kind]
+        self.assertEqual(ids("text"), [("m:1", "一つ目。"), ("m:2", "二つ目。")])
+        self.assertEqual(ids("delta"), ids("text"))
+
 
 if __name__ == "__main__":
     unittest.main()

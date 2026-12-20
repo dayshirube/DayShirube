@@ -1439,7 +1439,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     if approvals is not None:
         approvals.on_request = lambda: chat_approve_notify(job)
     _chat_handoff_begin(job)
-    cur = {"id": None}
+    cur = {"id": None, "texts": []}
     subs = chat_subagents.SubAgents()   # サブエージェント（Agent ツール）の動き。中の出力はメインの返事に混ぜない
     shells = chat_subagents.BackgroundShells()   # background Bash that keeps the turn open after the reply
 
@@ -1499,8 +1499,11 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                         emit(subs.state(pid, "write"))
                 elif ev.get("type") == "message_start":
                     cur["id"] = (ev.get("message") or {}).get("id")
+                    cur["texts"] = []
                 elif ev.get("type") == "content_block_start":   # 画面の「処理中の帯」用: 考え始めた・ツールを組み立て始めた
                     b = ev.get("content_block") or {}
+                    if b.get("type") == "text":
+                        cur["texts"].append(ev.get("index"))
                     if b.get("type") in ("thinking", "redacted_thinking"):
                         emit({"k": "phase", "s": "think"})
                     elif b.get("type") == "tool_use":
@@ -1515,7 +1518,10 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                     if c.get("type") == "text" and not pid:
                         body = chat_media.keep_reply_images(c.get("text", ""), CHAT_LOGS / "images",
                                                            f"claude:{job['native']}:{m.get('id')}:{i}")
-                        emit({"k": "text", "id": f"{m.get('id')}:{i}", "text": body})
+                        # The CLI sends each finished block as its own message, so i is 0 even after
+                        # thinking. Reuse the streamed index, or the screen takes it for a new reply.
+                        index = cur["texts"].pop(0) if m.get("id") == cur["id"] and cur["texts"] else i
+                        emit({"k": "text", "id": f"{m.get('id')}:{index}", "text": body})
                     elif c.get("type") == "tool_use":
                         if not pid and (step_event := chat_steps.claude(c)):
                             emit(step_event)
