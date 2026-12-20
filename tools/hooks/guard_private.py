@@ -14,7 +14,7 @@ try:
     names = harness.protect_names(harness.load(ROOT))
 except Exception:   # 元を読めなくても、既定の2つは守る
     import harness
-    names = ["launcher.private.yaml", "secrets.private.yaml"]
+    names = ["launcher.private.yaml", "secrets.private.yaml", "passwords.private.yaml"]
 try:
     req = json.load(sys.stdin)
 except Exception:

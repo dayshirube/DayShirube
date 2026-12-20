@@ -4,7 +4,9 @@
       "Read(./data/launcher.private.yaml)",
       "Edit(./data/launcher.private.yaml)",
       "Read(./data/secrets.private.yaml)",
-      "Edit(./data/secrets.private.yaml)"
+      "Edit(./data/secrets.private.yaml)",
+      "Read(./data/passwords.private.yaml)",
+      "Edit(./data/passwords.private.yaml)"
     ]
   },
   "hooks": {

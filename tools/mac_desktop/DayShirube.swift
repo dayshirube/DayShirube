@@ -11,6 +11,7 @@
 //                      （DAYSHIRUBE_DEMO_PANEL_JS: 12 秒後に右パネルのページで動かす JS。試験用のログインフォームに入れて送るなど）
 //   --workspace/--port そのまま first_run.py へ渡す
 import AppKit
+import CryptoKit
 import LocalAuthentication
 import Security
 import WebKit
@@ -148,6 +149,62 @@ enum Vault {
     return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
   }
   static func remove(_ host: String, _ account: String) { SecItemDelete(query(host, account) as CFDictionary) }
+}
+
+// ---- Touch ID for the password ledger (packs/passwords) ----
+// The screen hands over the ledger's data key once, after the passphrase was typed. It is sealed to a Secure Enclave key that
+// only works after a fingerprint check, so other programs of this user cannot open it even with the stored file.
+// A changed set of fingerprints kills the key, and after two weeks the passphrase is asked again so that it is not forgotten.
+enum TouchVault {
+  static let maxAge: TimeInterval = 14 * 24 * 3600
+  static func prefKey(_ vault: String) -> String { "dayshirube.vaultTouch." + vault }
+  static func info(_ vault: String) -> Data { Data(("dayshirube-vault-touch-v1|" + vault).utf8) }
+  static func available() -> Bool { SecureEnclave.isAvailable && LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) }
+  static func stored(_ vault: String) -> [String: Any]? {
+    guard !vault.isEmpty, let d = UserDefaults.standard.dictionary(forKey: prefKey(vault)), let at = d["at"] as? Date else { return nil }
+    let age = Date().timeIntervalSince(at)
+    if age < 0 || age > maxAge { forget(vault); return nil }
+    return d
+  }
+  static func forget(_ vault: String) { UserDefaults.standard.removeObject(forKey: prefKey(vault)) }
+  static func key(_ secret: SharedSecret, _ vault: String) -> SymmetricKey {
+    secret.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(), sharedInfo: info(vault), outputByteCount: 32)
+  }
+  static func enroll(_ vault: String, _ raw: Data) -> Bool {
+    guard available(), !vault.isEmpty, raw.count == 32,
+          let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil) else { return false }
+    do {
+      let own = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access), once = P256.KeyAgreement.PrivateKey()
+      let box = try AES.GCM.seal(raw, using: key(try once.sharedSecretFromKeyAgreement(with: own.publicKey), vault), authenticating: info(vault))
+      UserDefaults.standard.set(["key": own.dataRepresentation, "peer": once.publicKey.rawRepresentation, "box": box.combined!, "at": Date()] as [String: Any], forKey: prefKey(vault))
+      return true
+    } catch { log("Touch ID を登録できませんでした: \((error as NSError).code)"); return false }
+  }
+  // Calls back on the main thread with the data key, or nil and whether the enrolment is gone for good
+  static func open(_ vault: String, _ reason: String, _ done: @escaping (Data?, Bool) -> Void) {
+    guard let d = stored(vault), let k = d["key"] as? Data, let p = d["peer"] as? Data, let b = d["box"] as? Data else { done(nil, true); return }
+    let context = LAContext(); context.localizedFallbackTitle = ""   // no Mac password here: the screen offers the passphrase instead
+    context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { ok, _ in
+      var raw: Data?, gone = false
+      if ok {
+        do {
+          let own = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: k, authenticationContext: context)
+          let secret = try own.sharedSecretFromKeyAgreement(with: try P256.KeyAgreement.PublicKey(rawRepresentation: p))
+          raw = try AES.GCM.open(try AES.GCM.SealedBox(combined: b), using: key(secret, vault), authenticating: info(vault))
+        } catch { log("Touch ID の鍵を使えませんでした: \((error as NSError).code)"); gone = true }
+      }
+      DispatchQueue.main.async { if gone { forget(vault) }; done(raw, gone) }
+    }
+  }
+}
+
+// Copy a secret so that clipboard managers skip it, and clear it after a minute unless something else was copied meanwhile
+func copySecret(_ text: String) {
+  let board = NSPasteboard.general, hidden = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+  board.clearContents()
+  board.setString(text, forType: .string); board.setString("", forType: hidden)
+  let mine = board.changeCount
+  DispatchQueue.main.asyncAfter(deadline: .now() + 60) { if board.changeCount == mine { board.clearContents() } }
 }
 
 // Runs in an isolated script world (page scripts cannot see it or its message handler), in the main frame only.
@@ -411,6 +468,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   var panels: [String: Panel] = [:]
   var shown: Panel?
   var demoWeb: URL?
+  var ledger = false   // the password ledger is in use: new logins go there instead of the keychain
+  var lastFill: (host: String, user: String, pw: String)?   // filled from the ledger: do not offer to save it again
 
   func applicationDidFinishLaunching(_ n: Notification) {
     let cfg = WKWebViewConfiguration()
@@ -448,6 +507,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     NSApp.activate(ignoringOtherApps: true)
     buildMenu()
     DistributedNotificationCenter.default().addObserver(self, selector: #selector(openFromNotification(_:)), name: OPEN_NOTE, object: nil)
+    DistributedNotificationCenter.default().addObserver(self, selector: #selector(lockVault), name: Notification.Name("com.apple.screenIsLocked"), object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(lockVault), name: NSWorkspace.willSleepNotification, object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(lockVault), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
 
     if let u = directURL { open(u); return }
     core = Core(extra: forwardedArgs())
@@ -492,9 +554,54 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     if snapshotPath != nil || wantFeatures { FileHandle.standardError.write((m + "\n").data(using: .utf8)!); exit(1) }
     let a = NSAlert(); a.alertStyle = .critical; a.messageText = "DayShirube を開けませんでした"; a.informativeText = m
     a.addButton(withTitle: "閉じる")
-    if m.contains("Python 3.10") { a.addButton(withTitle: "Python のページを開く") }
-    if a.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(PYTHON_PAGE) }
+    let python = m.contains("Python 3.10"), previous = python ? nil : updater("previous").output
+    if python { a.addButton(withTitle: "Python のページを開く") }
+    if let previous {
+      a.informativeText += "\n\n更新のあとから開けないときは、前の版（\(previous)）に戻せます。データはそのままです。"
+      a.addButton(withTitle: "前の版に戻す")
+    }
+    if a.runModal() == .alertSecondButtonReturn {
+      if previous != nil { goBack(); return }
+      NSWorkspace.shared.open(PYTHON_PAGE)
+    }
     NSApp.terminate(nil)
+  }
+
+  // The version kept by the last update (tools/mac_update.py of this app, which needs no running server)
+  func updater(_ command: String) -> (output: String?, error: String) {
+    guard !IS_DEV, let core, let py = try? core.python(), let res = Bundle.main.resourcePath else { return (nil, "") }
+    let p = Process(), out = Pipe(), err = Pipe()
+    p.executableURL = URL(fileURLWithPath: py)
+    p.arguments = ["\(res)/bridge/tools/mac_update.py", command, Bundle.main.bundlePath]
+    var env = ProcessInfo.processInfo.environment
+    env["PYTHONDONTWRITEBYTECODE"] = "1"   // writing inside the app would break its signature
+    p.environment = env
+    p.standardOutput = out; p.standardError = err
+    guard (try? p.run()) != nil else { return (nil, "") }
+    let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    let problem = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    p.waitUntilExit()
+    return (p.terminationStatus == 0 && !text.isEmpty ? text : nil, problem)
+  }
+
+  func goBack() {
+    web.isHidden = true; status.isHidden = false; status.stringValue = "前の版に戻しています…"
+    spinner.isHidden = false; spinner.startAnimation(nil)
+    DispatchQueue.global().async {
+      let r = self.updater("restore")
+      DispatchQueue.main.async {
+        guard let version = r.output else {
+          log("restore failed: \(r.error)")
+          let a = NSAlert(); a.alertStyle = .critical; a.messageText = "前の版に戻せませんでした"
+          a.informativeText = "公式サイトからアプリを入れ直してください。データはそのまま残ります。（ログ: \(LOG_PATH)）"
+          a.runModal(); NSApp.terminate(nil); return
+        }
+        log("restored \(version)")
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/open"); p.arguments = ["-n", Bundle.main.bundlePath]
+        try? p.run(); p.waitUntilExit()
+        NSApp.terminate(nil)
+      }
+    }
   }
 
   // 読み込めたら、画面を出す。試験用の引数があれば、少し待って処理する
@@ -670,6 +777,39 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
           p.fill(host: host, user: account, pw: pw)
         }
       }
+    case "vaultState":
+      let vault = b["vault"] as? String ?? ""
+      callHost("vaultState", ["touch": TouchVault.available(), "enrolled": TouchVault.stored(vault) != nil])
+    case "vaultEnroll":
+      let ok = TouchVault.enroll(b["vault"] as? String ?? "", Data(base64Encoded: b["key"] as? String ?? "") ?? Data())
+      callHost("vaultEnrolled", ["ok": ok])
+    case "vaultForget": TouchVault.forget(b["vault"] as? String ?? "")
+    case "vaultOpen":
+      TouchVault.open(b["vault"] as? String ?? "", b["reason"] as? String ?? "パスワードの保管庫を開く") { [weak self] raw, gone in
+        self?.callHost("vaultKey", ["key": raw?.base64EncodedString() ?? "", "gone": gone] as [String: Any])
+      }
+    case "vaultLedger": ledger = b["on"] as? Bool ?? false
+    case "copySecret": if let text = b["text"] as? String { copySecret(text) }
+    case "pageHost":   // the site shown in this tab, told by the app itself (https only)
+      guard let p = panels[id], let u = p.view.url, u.scheme == "https", let host = u.host else { callHost("webPwHost", [:] as [String: Any]); return }
+      if let a = p.armed, a.host == host, Date() < a.until {    // second step of a login already confirmed
+        p.armed = nil; p.fill(host: host, user: a.user, pw: a.pw)
+        callHost("webPwHost", ["done": true]); return
+      }
+      callHost("webPwHost", ["host": host, "user": p.userFor(host) ?? ""])
+    case "fillWith":   // from the ledger. fill() checks again that the tab still shows this site
+      guard let p = panels[id], let host = b["host"] as? String, let user = b["user"] as? String, let pw = b["pw"] as? String else { return }
+      lastFill = (host, user, pw)
+      p.fill(host: host, user: user, pw: pw)
+    case "takePasswords":   // move the keychain logins into the ledger
+      let items = Vault.list()
+      if items.isEmpty { callHost("webPwTake", ["items": [Any]()]); return }
+      LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "保存したログインをパスワードの保管庫へ移す") { ok, _ in
+        DispatchQueue.main.async {
+          let out = ok ? items.compactMap { x in Vault.password(x.host, x.account).map { ["host": x.host, "user": x.account, "pw": $0] } } : nil
+          self.callHost("webPwTake", out.map { ["items": $0] } ?? [:])
+        }
+      }
     case "passwords": sendPasswords()
     case "forgetPassword":
       if let host = b["host"] as? String, let account = b["account"] as? String { Vault.remove(host, account); log("右パネル: 保存したパスワードを削除") }
@@ -708,6 +848,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   // A login form was sent: ask whether to keep the password in the keychain
   func offerSave(_ host: String, _ user: String, _ pw: String) {
     if neverSave().contains(host) { return }
+    if ledger { offerLedger(host, user, pw); return }
     let had = Vault.list(host).contains { $0.account == user }
     if had && Vault.password(host, user) == pw { return }
     log("右パネル: パスワードの保存を確認 \(host)\(user.isEmpty ? "（ユーザー名なし）" : "")")
@@ -721,6 +862,29 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     case .alertThirdButtonReturn: UserDefaults.standard.set(neverSave() + [host], forKey: NEVER_SAVE_KEY)
     default: break
     }
+  }
+  // The same question when the password ledger is in use. The screen tells whether it already has this login.
+  func offerLedger(_ host: String, _ user: String, _ pw: String) {
+    if let f = lastFill, f.host == host, f.pw == pw { return }
+    let login = ["host": host, "user": user, "pw": pw]
+    guard let d = try? JSONSerialization.data(withJSONObject: login), let s = String(data: d, encoding: .utf8) else { return }
+    web.evaluateJavaScript("window.DayShirubeHost && DayShirubeHost.webPwKnown ? DayShirubeHost.webPwKnown(\(s)) : 'new'") { [weak self] r, _ in
+      guard let self, let state = r as? String, state != "same" else { return }
+      let a = NSAlert(), had = state == "update"
+      a.messageText = had ? "\(host) の保存したパスワードを更新しますか？" : "\(host) のパスワードを保存しますか？"
+      a.informativeText = (user.isEmpty ? "" : "ユーザー名: \(user)\n") + "DayShirube の「パスワード」に暗号化して保存します。AI やバックアップには渡しません。"
+      a.addButton(withTitle: had ? "更新" : "保存"); a.addButton(withTitle: "今はしない"); a.addButton(withTitle: "このサイトでは保存しない")
+      switch a.runModal() {
+      case .alertFirstButtonReturn: self.callHost("webPwSave", login)
+      case .alertThirdButtonReturn: UserDefaults.standard.set(self.neverSave() + [host], forKey: NEVER_SAVE_KEY)
+      default: break
+      }
+    }
+  }
+  @objc func lockVault() {
+    lastFill = nil
+    panels.values.forEach { $0.armed = nil }
+    callHost("vaultLock", "")
   }
   // Plan A: the Mac's Passwords app (macOS 15+), or the Passwords pane of System Settings on older macOS
   func openPasswordsApp() {

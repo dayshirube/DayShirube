@@ -11,9 +11,6 @@
   一度開けたら決めた分数だけ開いたまま（serve の中だけ覚える。serve が起動し直すと閉じる）。
   守るのは画面からの取り出し。ファイルの持ち出しは OS の暗号化で守る。中継・Codex など裏の処理は鍵が閉じていても値を使える。
 
-- The password ledger (packs/passwords) shows the same entries with a title, user ID, login page and category.
-  Those fields are sealed with the value, so they stay out of Git and away from the AI too. Backup file: vault_backup.py.
-
 tasks.py serve の /api/secrets と、メモの保存（parts/14_memo_minutes.py の memo_action）から呼ぶ。
 """
 from __future__ import annotations
@@ -107,7 +104,7 @@ def _migrate(data: Path, d: dict, s: dict) -> None:
 
 
 def load(data: Path) -> dict:
-    """{名前: {value, note, created, updated, changed?, title?, user?, url?, category?}}。復号できなければ vault_crypt.Unavailable"""
+    """{名前: {value, note, created, updated}}。復号できなければ vault_crypt.Unavailable"""
     import vault_crypt
     d = _read(data)
     if "enc" in d or not d.get("secrets") or not vault_crypt.enabled():
@@ -178,45 +175,8 @@ def listing(data: Path, memo_dir: Path | None = None) -> list[dict]:
             except OSError:
                 pass
     return [{"name": k, "note": v.get("note") or "", "created": str(v.get("created") or ""), "updated": str(v.get("updated") or ""),
-             **{f: str(v.get(f) or "") for f in LEDGER}, "changed": str(v.get("changed") or v.get("updated") or ""), "internal": is_internal(k),
              "length": len(str(v.get("value") or "")), "memos": sorted(used.get(k, []), reverse=True)}
             for k, v in sorted(load(data).items())]
-
-
-# ---------- Ledger fields (title, user ID, login page, category) ----------
-LEDGER = {"title": 80, "user": 200, "url": 500, "category": 20}   # field: maximum length
-CATEGORIES = ("", "work", "private", "dev")
-_INTERNAL = re.compile(r"dayshirube-cloud|slack-bot|support-guest-.+")   # cloud_link.py, slack_link.py, support_chat.py
-
-
-def is_internal(name: str) -> bool:
-    """Connections the app stores for itself. They belong to this machine, so the ledger and backups skip them."""
-    return bool(_INTERNAL.fullmatch(name))
-
-
-def _ledger(req: dict, cur: dict | None) -> dict:
-    """Ledger fields to store. Fields missing from the request keep their value (the memo screen does not send them)."""
-    out = {}
-    for field, limit in LEDGER.items():
-        v = str((req if field in req else cur or {}).get(field) or "").strip()
-        if len(v) > limit:
-            raise ValueError("入力が長すぎます")
-        if field == "url" and v:
-            if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", v):
-                v = "https://" + v
-            if not re.fullmatch(r"https?://[^\s/]\S*", v, re.I):
-                raise ValueError("ログインページには http か https の URL を入れてください")
-        if field == "category" and v not in CATEGORIES:
-            raise ValueError("分類が不明です")
-        if v:
-            out[field] = v
-    return out
-
-
-def _name_from(s: dict, title: str) -> str:
-    """Reference name made from a free-form title ("My Bank (joint)" -> "My-Bank-joint")"""
-    name = re.sub(rf"(?:(?!{NAME_CHAR}).)+", "-", title, flags=re.S)[:50].strip("-")
-    return _unique(s, name or "password")
 
 
 def _unique(s: dict, base: str) -> str:
@@ -327,12 +287,9 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
         s.pop(name, None)
         _save(data, s)
         return {"deleted": name}
-    if act in ("export", "import-check", "import"):
-        _need_open(data)
-        return _backup_action(data, s, req)
     if act != "set":
         raise ValueError("action は set / get / delete")
-    name = _check_name(req.get("name")) if req.get("name") else _name_from(s, str(req.get("title") or ""))
+    name = _check_name(req.get("name"))
     old = _check_name(req.get("rename")) if req.get("rename") else None
     value = req.get("value")
     if old and old != name and name in s:
@@ -347,10 +304,8 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
     value = str(value)
     if not value.strip() or len(value) > 20_000:
         raise ValueError("値が空か、長すぎます（2万文字まで）")
-    same = cur is not None and str(cur.get("value") or "") == value
-    s[name] = {"value": value, "note": str(req.get("note") if "note" in req else (cur or {}).get("note") or "")[:200], **_ledger(req, cur),
-               "created": (cur or {}).get("created") or _now(), "updated": _now(),
-               "changed": (cur.get("changed") or cur.get("updated") or _now()) if same else _now()}   # when the value itself changed
+    s[name] = {"value": value, "note": str(req.get("note") if "note" in req else (cur or {}).get("note") or "")[:200],
+               "created": (cur or {}).get("created") or _now(), "updated": _now()}
     _save(data, s)
     changed = []
     if old and old != name and memo_dir and memo_dir.exists():
@@ -361,37 +316,6 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
                 f.write_text(t2, encoding="utf-8")
                 changed.append(f.stem)
     return {"name": name, "renamed_in": changed}
-
-
-def _backup_action(data: Path, s: dict, req: dict) -> dict:
-    """export: seal every entry with a password / import-check: compare a backup with the vault / import: merge it"""
-    import vault_backup
-    if req["action"] == "export":
-        own = {k: v for k, v in s.items() if not is_internal(k)}
-        if not own:
-            raise ValueError("控えに入れるものがまだありません")
-        return {"file": f"dayshirube-passwords-{dt.date.today().isoformat()}.dsvault", "data": vault_backup.seal(own, req.get("password")), "count": len(own)}
-    new, differ, same = {}, {}, 0
-    for k, v in vault_backup.open_(req.get("data"), req.get("password")).items():
-        name = _check_name(k)
-        if is_internal(name) or not isinstance(v, dict) or not str(v.get("value") or "").strip():
-            continue
-        entry = {"value": str(v["value"]), "note": str(v.get("note") or "")[:200], **_ledger(v, None),
-                 **{d: str(v.get(d) or _now()) for d in ("created", "updated", "changed")}}
-        cur = s.get(name)
-        if cur is None:
-            new[name] = entry
-        elif any(str(cur.get(f) or "") != str(entry.get(f) or "") for f in ("value", "note", *LEDGER)):
-            differ[name] = entry
-        else:
-            same += 1
-    result = {"new": len(new), "same": same, "differ": [str(s[k].get("title") or k) for k in differ]}
-    if req["action"] == "import-check":
-        return result
-    add = {**new, **(differ if req.get("replace") is True else {})}
-    if add:
-        _save(data, {**s, **add})
-    return {**result, "added": len(new), "replaced": len(add) - len(new)}
 
 
 def find_raw(text: str) -> list[dict]:

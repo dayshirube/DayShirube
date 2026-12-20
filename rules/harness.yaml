@@ -6,6 +6,7 @@
 protect:            # 読む・書く・コマンドで触ることを止めるファイル（ワークスペースからの相対パス）
   - data/launcher.private.yaml
   - data/secrets.private.yaml
+  - data/passwords.private.yaml
 
 after_edit:         # このパスを書き換えたら走らせるコマンド（失敗したら AI に直させる）
   - when: data/**

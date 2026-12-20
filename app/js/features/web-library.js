@@ -163,7 +163,7 @@ if (webLibNative() && window.DayShirubeHost) {
   // The key button in the Web bar
   document.addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("[data-web-pw]"); const v = b && b.closest('.chp-view[data-chp="web"]');
-    if (v) { e.preventDefault(); webLibPost2({ op: "fillPassword", id: v.dataset.wid }); }
+    if (v) { e.preventDefault(); if (typeof PasswordVault === "undefined" || !PasswordVault.fill(v.dataset.wid)) webLibPost2({ op: "fillPassword", id: v.dataset.wid }); }   // the password pack fills from its own vault
   });
 }
 
