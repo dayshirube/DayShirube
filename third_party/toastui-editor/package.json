@@ -1,0 +1,27 @@
+{
+  "name": "dayshirube-toastui-editor",
+  "version": "3.2.3",
+  "private": true,
+  "description": "TOAST UI Editor, maintained in this repository since NHN ended upstream development",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "entities": "2.2.0",
+    "mdurl": "1.0.1",
+    "prosemirror-commands": "1.7.2",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-inputrules": "1.7.0",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-transform": "1.13.0",
+    "prosemirror-view": "1.44.3",
+    "tui-code-snippet": "2.3.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

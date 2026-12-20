@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "es2020",
+    "moduleResolution": "node",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowJs": true,
+    "esModuleInterop": true,
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["editor/src/*"],
+      "@t/*": ["editor/types/*", "toastmark/types/*"],
+      "@toast-ui/toastmark": ["toastmark/src/index.ts"]
+    }
+  },
+  "include": ["editor", "toastmark", "page"]
+}
