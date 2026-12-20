@@ -11,9 +11,7 @@ const WORD_MONO = "Consolas";
 const wordFont = () => String(P?.preferences?.office_font || "Yu Gothic");   // 本文・見出しの書体（profile の preferences.office_font）
 
 async function loadDocx() {
-  if (window.docx) return window.docx;
-  await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "vendor/docx.umd.js"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
-  return window.docx;
+  return officeScript("vendor/docx.umd.js");
 }
 
 const wordSkip = (el) => el.matches?.(".no-print,.code-copy,.mm-tools,.md-img-tools,.md-embed-bar,.mdoc-meta,.cmap-no,script,style");

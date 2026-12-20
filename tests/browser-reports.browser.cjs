@@ -1,0 +1,153 @@
+// Isolated browser-pack fixture only. All research records are fictional.
+const launch=require('./browser-launch.cjs');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+(async()=>{
+  const browser=await launch();
+  try {
+    const p=await browser.newPage({viewport:{width:1280,height:1024}});
+    p.setDefaultTimeout(7000);
+    const errors=[],requests=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    let failPdf=true;
+    const pdfs=[];
+    await p.route('**/api/browser-research',r=>{
+      const data=r.request().postDataJSON();
+      if(data.action!=='pdf'){requests.push(data.action);return r.abort()}
+      if(failPdf){failPdf=false;return r.fulfill({status:400,json:{error:'PDF unavailable'}})}
+      pdfs.push(data.blocks);
+      // Opt in only on an isolated server configured with a test Chromium.
+      if(process.env.WB_REPORT_PDF) return r.continue();
+      return r.fulfill({json:{pdf:Buffer.from('%PDF-test').toString('base64')}});
+    });
+    await p.route('**/api/browser-icon?*',r=>r.fulfill({json:{icon:''}}));
+    await p.route('**/api/web-library',r=>r.fulfill({json:{bookmarks:[],history:[]}}));
+    await p.route('**/api/web?*',r=>r.fulfill({json:{frame_ok:false,html:'<article>Example</article>'}}));
+    const record={id:'demo',topic:'チーム向け会議サービスの料金と録画条件',agent:'codex',focus:'compare',at:new Date(2026,11,20,10,15).getTime(),
+      summary:'50人までの定例会なら青空会議が低価格です。100人で使う場合は若葉ミーティングが候補です。',
+      findings:[
+        {title:'青空会議｜料金プラン',url:'https://example.org/ao',date:'2026-11-01',fact:'青空会議の基本料金には録画の30日保存が含まれます。',subject:'青空会議',
+          criteria:[{label:'月額料金',value:'1,200円'},{label:'参加上限',value:'50人'},{label:'録画の保存期間',value:'30日'}]},
+        {title:'若葉ミーティング｜法人向けプラン',url:'https://example.org/green',date:'2026-10-05',fact:'若葉ミーティングは標準プランで100人まで参加できます。',subject:'若葉ミーティング',
+          criteria:[{label:'月額料金',value:'1,800円'},{label:'参加上限',value:'100人'}]}],
+      questions:['若葉ミーティングの録画保存期間と追加料金は？']};
+    const legacy={...record,id:'old',findings:[
+      {title:'資料 | 旧版',fact:'=1+2\n<script>|"X"',date:'',url:'https://example.org/old(1)'},
+      {title:'unsafe',fact:'unsafe',url:'javascript:alert(1)'}]};
+    const mixed={...record,id:'mixed',findings:[...record.findings,
+      {...record.findings[0],url:'https://example.org/b',criteria:[{label:'参加上限',value:'60人'}]},
+      {...record.findings[1],criteria:[],fact:'注意事項'}]};
+    const el=a=>p.locator('[data-investigate="'+a+'"]').first();
+    const click=a=>el(a).click();
+    const dlg=p.locator('dialog.wb-investigate');
+    const history=async i=>{await dlg.locator('summary').click();await dlg.locator('[data-investigate=history]').nth(i).click()};
+    async function download(ext) {
+      const [file]=await Promise.all([p.waitForEvent('download'),click('doc-file')]);
+      assert(file.suggestedFilename().endsWith(ext));
+      return fs.readFileSync(await file.path(),'utf8');
+    }
+    async function office(name) {
+      for(const [action,ext,magic] of [['word','.docx','PK'],['pdf','.pdf','%PDF-']]) {
+        const [file]=await Promise.all([p.waitForEvent('download',{timeout:15000}),click('doc-'+action)]);
+        assert(file.suggestedFilename().endsWith(ext));
+        const bytes=fs.readFileSync(await file.path());
+        assert.equal(bytes.subarray(0,magic.length).toString(),magic);
+        if(action==='word') {
+          const content=await p.evaluate(async data=>{
+            const preview=await officeScript('vendor/docx-preview.min.js');
+            const box=document.createElement('div');
+            await preview.renderAsync(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer,box);
+            return {text:box.textContent,table:!!box.querySelector('table'),links:box.querySelectorAll('a').length};
+          },bytes.toString('base64'));
+          assert(content.table && content.links>0 && content.text.includes('未確認'));
+          assert.equal(content.text.includes(record.summary),name!=='table');
+        }
+        if(process.env.WB_REPORT_PDF) fs.writeFileSync(process.env.WB_REPORT_PDF+'/'+name+ext,bytes);
+      }
+      return pdfs.at(-1);
+    }
+    await p.goto(process.argv[4]+'/#/browser');
+    await p.waitForSelector('.wb-query');
+    const long={...record,id:'long',findings:Array.from({length:6},(_,i)=>({...record.findings[0],
+      subject:'対象'+(i+1),fact:'長い説明文。'.repeat(80)+'終端'+i,
+      criteria:Array.from({length:5},(_,j)=>({label:'条件'+j,value:'日本語の長い比較項目です。'.repeat(10)}))}))};
+    await p.evaluate(records=>localStorage.setItem('browser.reports.v1:'+D.root,JSON.stringify({records})),[record,legacy,mixed,long]);
+    await p.reload();
+    await click('show');
+    await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>{window.copied=t}}}));
+    await history(0);
+    await click('view-table');
+    const table=dlg.locator('table');
+    assert.equal(await table.locator('tbody tr').count(),2);
+    assert.equal(await table.locator('td').last().innerText(),'未確認');
+    await click('doc-copy');
+    assert.match(await p.evaluate(()=>window.copied),/対象\t月額料金\t参加上限\t録画の保存期間\t出典/);
+    const csv=await download('.csv');
+    assert(csv.startsWith('\uFEFF"対象"') && csv.includes('"1,200円 [1]"') && csv.includes('https://example.org/green'));
+    await click('doc-pdf');
+    await dlg.getByText('PDF unavailable').waitFor();
+    await p.evaluate(async()=>{
+      await officeScript('vendor/jszip.min.js');
+      await officeScript('vendor/docx-preview.min.js');
+    });
+    const brief=await office('table');
+    assert(!brief.some(b=>b.text===record.summary));
+    assert.equal(brief.find(b=>b.kind==='table').rows[2][3],'未確認');
+    await click('view-report');
+    if(process.env.WB_DOC) {
+      await p.mouse.move(30,30);
+      await dlg.evaluate(d=>{d.scrollTop=0;document.activeElement.blur()});
+      await dlg.screenshot({path:process.env.WB_DOC+'.png',animations:'disabled'});
+    }
+    const full=await office('report');
+    assert(full.some(b=>b.text===record.summary));
+    assert.equal(full.filter(b=>b.kind==='source').length,2);
+    await click('doc-copy');
+    const md=await download('.md');
+    assert.equal(await p.evaluate(()=>window.copied),md);
+    for(const s of ['## 結論','## 根拠','## 次に確認すること','[出典：青空会議｜料金プラン](https://example.org/ao)','1,800円 [2]']) assert(md.includes(s),s);
+    await p.setViewportSize({width:390,height:844});
+    if(process.env.WB_DOC) await dlg.screenshot({path:process.env.WB_DOC+'-small.png',animations:'disabled'});
+    assert(await dlg.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+    assert(await dlg.locator('.wr-scroll').evaluate(d=>d.scrollWidth>d.clientWidth));
+    await p.setViewportSize({width:1280,height:1024});
+    await p.route('**/api/memo',r=>r.fulfill({status:400,json:{error:'Save failed'}}),{times:1});
+    await click('doc-memo');
+    await dlg.getByText('Save failed').waitFor();
+    const [response]=await Promise.all([p.waitForResponse('**/api/memo'),click('doc-memo')]);
+    const id=(await response.json()).memo.id;
+    const saved=await p.evaluate(id=>apiGet('/api/memo?id='+encodeURIComponent(id)),id);
+    assert.equal(saved.text.trim(),md.trim());
+    await dlg.getByText('メモ帳に保存しました').waitFor();
+    await click('view-table');
+    assert.equal(await el('doc-memo').innerText(),'メモ帳に保存');
+    await click('view-report');
+    assert.equal(await el('doc-memo').innerText(),'保存したメモを開く');
+    await history(1); await click('view-table');
+    assert((await dlg.innerText()).includes('出典別の整理'));
+    assert.equal(await dlg.locator('script').count(),0);
+    const old=await download('.csv');
+    assert(old.includes("'=1+2 <script>|" + '""X""') && !old.includes('unsafe'));
+    await click('view-report');
+    const oldMd=await download('.md');
+    assert(oldMd.includes('&lt;script&gt;\\|') && oldMd.includes('old%281%29') && !oldMd.includes('unsafe'));
+    const previous=await office('legacy');
+    assert(!JSON.stringify(previous).includes('unsafe'));
+    if(process.env.WB_REPORT_PDF) {
+      await history(3); await click('view-report'); await office('long');
+    }
+    await history(2); await click('view-table');
+    const mixedCsv=await download('.csv');
+    assert(mixedCsv.includes('50人 [1] / 60人 [3]') && mixedCsv.includes('注意事項'));
+    assert.equal(await dlg.locator('.wr-link').count(),3);
+    await dlg.locator('.wr-link').last().click();
+    await p.waitForSelector('.wb-page .chp-reader');
+    assert.equal(await p.inputValue('.wb-page [data-web-addr] input'),'https://example.org/b');
+    await p.click('[data-wb=add]');
+    await click('show'); await history(0); await click('view-report'); await click('doc-memo');
+    await p.waitForFunction(id=>MEMO.cur?.id===id,id);
+    assert.deepEqual(requests,[]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: comparison, report, clipboard, CSV, Markdown, memo, narrow view, legacy results, conflicts, sources, no AI');
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,5 +1,6 @@
 """Run the web-only runner against a local stand-in, without a provider account."""
 from pathlib import Path
+import base64
 import json
 import os
 import sys
@@ -36,6 +37,54 @@ class ResearchTests(unittest.TestCase):
 
     def call(self, **req):
         return research.handle(req, lambda agent: sys.executable)
+
+    def test_pdf_escapes_content_and_cleans_up(self):
+        paths = []
+
+        def render(html, dest):
+            self.assertIn('default-src \'none\'', html)
+            self.assertIn('&lt;script&gt;', html)
+            self.assertNotIn('<script>', html)
+            self.assertIn('<th>対象</th>', html)
+            self.assertIn('href="https://example.org/?x=1&amp;y=2"', html)
+            paths.append(dest)
+            dest.write_bytes(b"%PDF-test")
+
+        result = research.report_pdf([{"kind": "table", "rows": [["対象"], ["<script>"]]},
+                                      {"kind": "source", "url": "https://example.org/?x=1&y=2",
+                                       "text": "Link"}], render)
+        self.assertEqual(base64.b64decode(result["pdf"]), b"%PDF-test")
+        self.assertFalse(paths[0].parent.exists())
+
+    def test_pdf_rejects_invalid_blocks_before_render(self):
+        for block in [{"kind": "html", "text": "<p>no</p>"}, {"kind": "body", "text": "a" * 5000},
+                      {"kind": "table", "rows": [["header"], ["a", "b"]]},
+                      {"kind": "source", "url": "file:///tmp/ignored", "text": "File"}]:
+            with self.subTest(kind=block["kind"]), self.assertRaises(ValueError):
+                research.report_pdf([block], self.fail)
+
+    def test_comparison_cells_stay_with_their_source(self):
+        source = REPORT["findings"][0]
+        entry = dict(source, subject=" Demo ", criteria=[
+            {"label": " Price ", "value": " 12 EUR/month "}, None,
+            {"label": "Seats", "value": 0}, {"label": "", "value": "wrong"}])
+        raw = dict(REPORT, findings=[dict(entry, url="file:///ignore"), entry,
+                                     dict(entry, subject=""), dict(entry, criteria="bad"), source])
+        rows = research.parse_report(json.dumps(raw))["findings"]
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0], dict(source, date="", subject="Demo",
+                                       criteria=[{"label": "Price", "value": "12 EUR/month"}]))
+        for row in rows[1:]:
+            self.assertEqual(row, dict(source, date=""))
+
+    def test_comparison_size_limits(self):
+        pair = {"label": "l" * 99, "value": "v" * 500}
+        entry = dict(REPORT["findings"][0], subject="s" * 180, criteria=[pair] * 10)
+        data = research.parse_report(json.dumps(dict(REPORT, findings=[entry] * 9)))
+        self.assertEqual(len(data["findings"]), 6)
+        row = data["findings"][0]
+        self.assertEqual(len(row["subject"]), 120)
+        self.assertEqual(row["criteria"], [{"label": "l" * 60, "value": "v" * 220}] * 5)
 
     def finish(self, job):
         for _ in range(150):

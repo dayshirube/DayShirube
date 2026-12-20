@@ -10,6 +10,8 @@ def browser_site_icon(query):
 
 def browser_research_action(req):
     import browser_research
+    if req.get("action") == "pdf":
+        return browser_research.report_pdf(req.get("blocks"), _write_doc_pdf)
     return browser_research.handle(req, _spare_bin)
 
 

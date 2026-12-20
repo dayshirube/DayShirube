@@ -10,7 +10,8 @@ function officeScript(src) {
   return OFV.libs[src] ||= new Promise((ok, ng) => {
     const s = document.createElement("script");
     s.src = src;
-    s.onload = ok;
+    // Both Word libraries assign window.docx. Cache each export before the other script replaces it.
+    s.onload = () => ok(src.startsWith("vendor/docx") ? window.docx : window.JSZip);
     s.onerror = () => { delete OFV.libs[src]; ng(new Error(tr("描く部品を読み込めませんでした"))); };
     document.head.append(s);
   });
@@ -64,8 +65,8 @@ async function officeShow(path, cd, shell) {
     root.append(box);
     if (isDocx) {
       await officeScript("vendor/jszip.min.js");
-      await officeScript("vendor/docx-preview.min.js");
-      await window.docx.renderAsync(buf, box, box, { inWrapper: true, ignoreLastRenderedPageBreak: true, useBase64URL: true, renderComments: false });
+      const preview = await officeScript("vendor/docx-preview.min.js");
+      await preview.renderAsync(buf, box, box, { inWrapper: true, ignoreLastRenderedPageBreak: true, useBase64URL: true, renderComments: false });
     } else {
       const { PptxViewer, RECOMMENDED_ZIP_LIMITS } = await import("/vendor/pptx-renderer.browser.es.js");
       if (!host.isConnected) return;

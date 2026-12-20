@@ -288,14 +288,19 @@ def doc_snap(raw: str, kind: str, width: int = 690, height: int = 0) -> dict:
 def doc_save_pdf(raw: str, html: str, overwrite: bool = False) -> dict:
     """資料（Markdown）を、画面で整えた HTML から PDF にして、資料と同じフォルダに「同じ名前.pdf」で保存する。
     資料庫（読むだけ）の資料は「ダウンロード」（WSL なら Windows の）に置く。PDF はブラウザ（Edge / Chrome。Mac は /Applications の）を画面を出さずに動かして作る。"""
-    import shutil, subprocess, tempfile, uuid
     f = doc_safe_path(raw, DOC_EXT)
     if len(html) > 60_000_000:
         raise ValueError("資料が大きすぎます（画像を減らしてください）")
     dest, lib = _doc_export_dest(f, ".pdf")
-    dest_dir = dest.parent
     if dest.exists() and not overwrite:
         return {"exists": True, "path": str(dest)}
+    existed = _write_doc_pdf(html, dest)
+    return {"path": str(dest), "downloads": lib, "overwrote": existed, "size": dest.stat().st_size}
+
+
+def _write_doc_pdf(html: str, dest: Path) -> bool:
+    """Render a local document using a disposable profile. Return whether an existing file was replaced."""
+    import shutil, subprocess, tempfile, uuid
     br = _pdf_browser()
     if not br:
         raise RuntimeError("PDF を作れるブラウザ（Edge・Chrome）が見つかりません")
@@ -313,12 +318,12 @@ def doc_save_pdf(raw: str, html: str, overwrite: bool = False) -> dict:
         r = subprocess.run(args, capture_output=True, timeout=120, cwd=str(work) if not win else "/mnt/c")
         if not out.exists() or out.stat().st_size < 100:
             raise RuntimeError("PDF を作れませんでした: " + (r.stderr.decode("utf-8", "replace").strip()[-300:] or f"終了コード {r.returncode}"))
-        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         existed = dest.exists()
         shutil.copyfile(out, dest)
+        return existed
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    return {"path": str(dest), "downloads": lib, "overwrote": existed, "size": dest.stat().st_size}
 
 
 def _doc_title(path: Path) -> str:

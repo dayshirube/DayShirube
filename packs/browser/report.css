@@ -1,0 +1,28 @@
+dialog.ask.wb-investigate.wr-wide { width:min(880px,calc(100vw - 32px)) }
+.wb-investigate .wr-views { display:flex;gap:4px;padding:4px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent) }
+.wr-views .btn { flex:1;background:transparent;color:var(--ink-2);border:0;box-shadow:none }
+.wr-views .btn[aria-pressed=true] { background:var(--surface);color:var(--accent);font-weight:700;box-shadow:0 1px 4px #0002 }
+.wr-tools { display:flex;flex-wrap:wrap;gap:6px }
+.wr-tools .primary { margin-left:auto }
+.wr-status:empty { display:none }
+.wr-document { display:grid;grid-template-columns:minmax(0,1fr);gap:18px;line-height:1.65 }
+.wr-document h4 { font-size:1em;margin:0 0 6px }
+.wr-document p { margin:0;border-left:3px solid var(--accent);padding:6px 12px;background:color-mix(in srgb,var(--accent) 6%,transparent) }
+.wr-document ul { margin:0;padding-left:1.4em }
+.wr-document small { display:block;color:var(--ink-2) }
+.wr-scroll { overflow:auto;border:1px solid var(--line);border-radius:9px;margin-bottom:6px }
+.wr-scroll table { border-collapse:separate;border-spacing:0;width:100%;font-size:.94em }
+.wr-scroll :is(td,th) { text-align:left;vertical-align:top;min-width:9em;padding:9px 12px;white-space:normal }
+.wr-scroll tbody :is(td,th) { border-top:1px solid var(--line) }
+.wr-scroll th { background:var(--surface);font-weight:600 }
+.wr-scroll th:first-child { position:sticky;left:0;min-width:7em;border-right:1px solid var(--line) }
+.wr-scroll thead th { background:color-mix(in srgb,var(--accent) 8%,var(--surface)) }
+.wr-document [data-investigate=source] { font:inherit;cursor:pointer }
+.wr-document [data-investigate=source]:hover { text-decoration:underline }
+.wr-document .wr-cite { font-size:.88em;padding:0 2px;font-weight:600 }
+.wr-document .wr-link { display:flex;align-items:baseline;gap:.5em;flex-wrap:wrap;width:100%;overflow-wrap:anywhere }
+@media (max-width:560px) {
+  dialog.ask.wr-wide form { padding:14px }
+  .wr-tools .primary { margin-left:0 }
+  .wr-scroll :is(td,th) { padding:7px }
+}

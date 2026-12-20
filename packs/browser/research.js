@@ -138,6 +138,9 @@ function browserAutoResearch(root,openSource,appendNote) {
   const modes={overview:tr("概要と背景"),compare:tr("条件を比較"),latest:tr("最近の変化")};
   let records=[], active=null, report=null, dialog=null, timer, busy=false, error="", warning="";
   let topic="", agent="codex", focus="overview";
+  let view="result", output=null;
+  const saved=new Map();
+  let exporting="";
   try {
     const data=JSON.parse(localStorage.getItem(key)||"{}");
     if (Array.isArray(data.records)) records=data.records.slice(0,10);
@@ -171,6 +174,7 @@ function browserAutoResearch(root,openSource,appendNote) {
       <div class="wb-outline"><b role="status" data-investigation-progress></b>
       <small>${tr("この枠を閉じても調査は続きます。最長5分です。")}</small></div>
       <div class="ask-actions">${action("stop",tr("調査を停止"))}</div>`:"";
+    dialog.classList.toggle("wr-wide",!!report && view!=="result");
     dialog.innerHTML=`<form>${header}${error?`<p role="alert" class="err">${esc(error)}</p>`:""}
       ${warning?`<p class="err">${esc(warning)}</p>`:""}
       ${active?running:report?result(report):form}${active||busy?"":history}</form>`;
@@ -179,6 +183,22 @@ function browserAutoResearch(root,openSource,appendNote) {
   }
   function result(r) {
     const meta=[r.agent==="claude"?"Claude Code":"Codex",modes[r.focus],new Date(r.at).toLocaleString(document.documentElement.lang||undefined,{dateStyle:"medium",timeStyle:"short"})].join(" · ");
+    const views={result:tr("調査結果"),table:tr("比較表"),report:tr("報告書")};
+    const tabs=typeof browserReport==="function"?`<div class="wr-views" role="group" aria-label="${tr("表示形式")}">
+      ${Object.entries(views).map(([key,label])=>`<button type="button" class="btn sm" data-investigate="view-${key}" aria-pressed="${key===view}">${label}</button>`).join("")}</div>`:"";
+    const top=`<div><small class="sub">${esc(meta)}</small><h3>${esc(r.topic)}</h3></div>${tabs}`;
+    if (view!=="result") {
+      const full=view==="report";
+      output=browserReport(r,meta);
+      const status=saved.get(r.id+view);
+      return top+`<div class="wr-tools">
+        ${action("doc-copy",full?tr("Markdownをコピー"):tr("表をコピー"))}
+        ${action("doc-file",full?tr("Markdown保存"):tr("CSV保存"))}
+        ${action("doc-word",tr("Word保存"))}
+        ${action("doc-pdf",tr("PDF保存"))}
+        ${action("doc-memo",status && status!=="pending"?tr("保存したメモを開く"):tr("メモ帳に保存"),"primary")}
+      </div><small class="sub wr-status" role="status">${status==="pending"?tr("保存中…"):""}</small>${output.html(full)}`;
+    }
     const facts=r.findings.map((x,i)=>{
       const url=chatWebUrl(x.url);
       if (!url) return "";
@@ -186,7 +206,7 @@ function browserAutoResearch(root,openSource,appendNote) {
         <div><small>${esc([url.hostname,x.date].filter(Boolean).join(" · "))}</small><br>
         ${action("source",tr("出典：{0}",{0:x.title}),"",i)}</div></section>`;
     }).join("");
-    return `<div><small class="sub">${esc(meta)}</small><h3>${esc(r.topic)}</h3></div>
+    return `${top}
       <div>${esc(r.summary)}</div>
       <div class="ask-head"><b>${tr("調査結果と出典")}</b>${action("new",tr("新しい調査"))}</div>
       <small class="ask-hint">${tr("AIが挙げた出典です。重要な情報はリンク先で確認してください。")}</small>
@@ -201,6 +221,12 @@ function browserAutoResearch(root,openSource,appendNote) {
   }
   async function useResult(a,i) {
     const r=report;
+    if (["view-result","view-table","view-report"].includes(a)) {
+      view=a.slice(5); update();
+      dialog.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
+    if (a.startsWith("doc-") && view!=="result") return useDocument(a,r,view,output);
     if (a==="copy") return DSUI.copy(asText(r),tr("調査結果をコピーしました"));
     if (a==="source") {
       const u=chatWebUrl(r.findings[i]?.url);
@@ -217,8 +243,56 @@ function browserAutoResearch(root,openSource,appendNote) {
     if (!["new","follow","repeat"].includes(a)) return;
     topic=a==="new"?"":a==="repeat"?r.topic:r.topic+"\n"+r.questions[i];
     focus=a==="follow"?"overview":r.focus;
-    agent=r.agent; report=null; error=""; update();
+    agent=r.agent; report=null; view="result"; error=""; update();
     dialog.querySelector("textarea").focus();
+  }
+  async function useDocument(a,r,format,doc) {
+    const full=format==="report", key=r.id+format;
+    // A save may finish after switching views or opening another record.
+    const current=()=>dialog?.open && report===r && view===format;
+    const notify=msg=>{
+      if (current()) dialog.querySelector(".wr-status").textContent=msg;
+      else toast(msg);
+    };
+    try {
+      if (a==="doc-copy") {
+        const ok=await DSUI.copy(full?doc.markdown(true):doc.delimited("\t"));
+        if (current()) notify(ok?tr("コピーしました"):tr("コピーできませんでした"));
+        return;
+      }
+      if (a==="doc-file") return doc.download(full);
+      if (a==="doc-word" || a==="doc-pdf") {
+        if (exporting) { notify(exporting); return; }
+        exporting=a==="doc-word"?tr("Word文書を作成中…"):tr("PDFを作成中…");
+        notify(exporting);
+        try {
+          await doc.office(full,a==="doc-word"?"word":"pdf");
+          notify(tr("ダウンロードを開始しました"));
+        } catch(e) {
+          notify(e.message||tr("ファイルを作成できませんでした。もう一度お試しください。"));
+        } finally { exporting=""; }
+        return;
+      }
+      if (a!=="doc-memo" || saved.get(key)==="pending") return;
+      if (saved.has(key)) {
+        const id=saved.get(key);
+        dialog.close();
+        location.hash="#/memo";
+        setTimeout(()=>memoOpen(id),50);
+        return;
+      }
+      saved.set(key,"pending");
+      notify(tr("保存中…"));
+      const res=await api("/api/memo",{action:"save",title:doc.name(full),text:doc.markdown(full),quiet:true});
+      if (!res.memo?.id) throw Error(tr("メモを保存できませんでした"));
+      saved.set(key,res.memo.id);
+      if (res.memos) MEMO.list=res.memos;
+      if (current()) dialog.querySelector('[data-investigate="doc-memo"]').textContent=tr("保存したメモを開く");
+      notify(tr("メモ帳に保存しました"));
+    } catch(e) {
+      if (a==="doc-memo") saved.delete(key);
+      notify(e.message);
+    }
   }
   function progress() {
     const el=dialog?.querySelector("[data-investigation-progress]");
@@ -233,6 +307,7 @@ function browserAutoResearch(root,openSource,appendNote) {
       return;
     }
     if (!report && !active && !topic) topic=root().querySelector(".wb-scope [data-wb=web].on") ? root().querySelector(".wb-query")?.value||"" : "";
+    view="result";
     dialog=document.createElement("dialog");
     dialog.className="ask wide wb-investigate";
     dialog.setAttribute("aria-labelledby","wb-investigate-title");
@@ -307,12 +382,12 @@ function browserAutoResearch(root,openSource,appendNote) {
     if (a==="close") return dialog.close();
     if (a==="stop") return poll("stop");
     if (busy || active) return;
-    if (a==="history") { report=records[i]; error=""; update(); return; }
+    if (a==="history") { report=records[i]; view="result"; error=""; update(); return; }
     if (a==="remove") {
       const old=records[i];
       if (!await DSUI.confirm(tr("この調査履歴を削除しますか？"),{danger:true,ok:tr("削除")})) return;
       records=records.filter(x=>x!==old);
-      if (report===old) { report=null; topic=""; }
+      if (report===old) { report=null; view="result"; topic=""; }
       save(); update();
       api(endpoint,{action:"forget",id:old.id}).catch(()=>{});
       return;
