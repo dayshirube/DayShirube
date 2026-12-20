@@ -74,10 +74,10 @@ print("protected" if ok else "open")
 """
 
 
-def settings(protected, parents, roots, network):
+def settings(protected, parents, roots, network, extra=None):
     """Codex options for a profile like workspace-write, with the books read-only."""
     # Codex stops its writable roots from being moved, so every folder above the books is one.
-    access = {**{str(p): "write" for p in parents}, **{str(p): "read" for p in protected}}
+    access = {**(extra or {}), **{str(p): "write" for p in parents}, **{str(p): "read" for p in protected}}
     table = lambda items: "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}={v}" for k, v in items) + "}"
     profile = (f'{{extends=":workspace",workspace_roots={table((str(r), "true") for r in roots)},'
                f'filesystem={table((k, json.dumps(v)) for k, v in access.items())},'
@@ -186,7 +186,8 @@ def prepare(ws, argv, env, cwd, folder, roots, network, profile):
         restore=f"export ZDOTDIR={shlex.quote(old)}" if old else "unset ZDOTDIR",
         sandbox=shlex.join(sandbox), protected=shlex.join(map(str, protected))), encoding="utf-8")
     env = dict(env, ZDOTDIR=str(zsh))
-    options = settings(protected, parents, roots, network)
+    import protected_files
+    options = settings(protected, parents, roots, network, protected_files.codex_access(ws))
     if not probe(argv[0], options, env, cwd, targets(protected, parents), env[journal_owner.CHANNEL]):
         return None
     wrapped = connectors(argv[0], sandbox, env, cwd)

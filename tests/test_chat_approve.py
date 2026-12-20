@@ -236,7 +236,10 @@ print(json.dumps({"type": "result", "is_error": False}))
                 self.wait(tasks.chat_start("やって", None, None, mode, ask=False), lambda r: r["done"])
                 argv = json.loads(Path(str(self.fake) + ".argv").read_text())
                 settings = json.loads(argv[argv.index("--settings") + 1]) if "--settings" in argv else {}
-                self.assertEqual(settings.get("sandbox"), expected)
+                sandbox = settings.get("sandbox") or {}
+                files = sandbox.pop("filesystem", {})   # files the app manages (tools/protected_files.py)
+                self.assertEqual(bool(files.get("denyWrite")), mode != "reply")
+                self.assertEqual(sandbox or None, expected)
                 self.assertEqual(settings.get("bashOutputMaxChars"), None if mode == "reply" else 10_000)
 
     def test_local_skill_feedback_is_bound_to_the_job(self):
@@ -354,7 +357,7 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "auto")
         settings = json.loads(argv[argv.index("--settings") + 1])
         self.assertTrue(settings["permissions"]["denyInsteadOfPrompting"])
-        self.assertEqual((settings["fastMode"], settings["sandbox"]), (True, {"enabled": True}))
+        self.assertEqual((settings["fastMode"], settings["sandbox"]["enabled"]), (True, True))
         self.assertIn("PreToolUse", settings["hooks"])   # sending after outside text is denied here, not asked
         self.assertNotIn("--permission-prompt-tool", argv)
         self.assertNotIn("--mcp-config", argv)

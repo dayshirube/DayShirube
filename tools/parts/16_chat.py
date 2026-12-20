@@ -1108,7 +1108,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             title = _chat_handoff_source(session)["title"]
             plan = _chat_handoff_plan(session, agent)
             resume, through = plan["resume"], plan["count"]
-            if agent == "claude" and resume and any(o["id"] == resume and o.get("running") for o in claude_sessions()):
+            if agent == "claude" and resume and resume in claude_running():
                 raise ValueError("戻る先の Claude の会話がデスクトップアプリなどで開いたまま動いています。閉じてから送ってください")
             note = (handoff_note or "").strip()[:20000] or redact(plan["note"])
             seg = {"agent": agent, "start": plan["start"], "note": note, "message": message}
@@ -1117,7 +1117,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             if active_session is not None and active_session != native:
                 raise ValueError("この会話の AI が切り替わりました。会話を開き直してください")
             agent = _chat_agent_of(native)
-            if agent == "claude" and any(o["id"] == native and o.get("running") for o in claude_sessions()):
+            if agent == "claude" and native in claude_running():
                 raise ValueError("この会話はデスクトップアプリなどで開いたまま動いています。そちらで続けるか、閉じてから話しかけてください")
         agent = agent or "claude"
         adapter = chat_agent_adapter(agent)
@@ -1330,6 +1330,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         extra = chat_outside.settings(ROOT)
         launch_settings["hooks"] = extra["hooks"]
         launch_settings.setdefault("permissions", {}).update(extra["permissions"])
+    if mode != "reply":
+        import protected_files
+        protected_files.add_claude(launch_settings, ROOT)
     if launch_settings:
         argv += ["--settings", json.dumps(launch_settings)]
     if claude_model_id(model):
@@ -1566,9 +1569,10 @@ def _chat_stale(updated: str | None, days: int) -> bool:
     return t < dt.datetime.now() - dt.timedelta(days=days)
 
 
-def chat_all_sessions() -> list[dict]:
+def chat_all_sessions(claude_rows: list[dict] | None = None) -> list[dict]:
     """チャットの一覧: Claude Code の全セッション（デスクトップアプリ・CLI・画面のチャット）。画面のチャットで始めたものには app: true。
-    chat_keep_days 日 触っていない会話は一覧から外す。引き継いだ会話のつながりと AI のログは残す。"""
+    chat_keep_days 日 触っていない会話は一覧から外す。引き継いだ会話のつながりと AI のログは残す。
+    claude_rows: the rows of claude_sessions_ready, when the caller must not wait for the whole history."""
     days = _chat_keep_days()
     with _CHAT_LOCK:
         ss = _chat_session_rows()
@@ -1582,7 +1586,7 @@ def chat_all_sessions() -> list[dict]:
             _chat_save_session_rows(keep)
     mine = {x["id"]: x for x in keep}
     out = []
-    for o in claude_sessions():
+    for o in claude_sessions() if claude_rows is None else claude_rows:
         m = mine.get(o["id"]) or {}
         if not o.get("cwd") or (not o.get("turns") and not m.get("created")) or not under_home(o["cwd"]):
             continue
