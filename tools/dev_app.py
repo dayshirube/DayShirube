@@ -138,6 +138,7 @@ def build_app(out: Path, workspace: Path) -> Path:
                 "CFBundleExecutable": NAME, "CFBundleIconFile": NAME, "CFBundlePackageType": "APPL",
                 "CFBundleShortVersionString": version, "CFBundleVersion": version, "LSMinimumSystemVersion": mac_app.MIN_MACOS,
                 "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True,
+                "NSLocationUsageDescription": "ブラウザの天気で現在地から近くの空港を選択するために使います。",
                 "NSMicrophoneUsageDescription": "チャットの音声入力と録音のために、マイクを使います。",
                 "NSSpeechRecognitionUsageDescription": "チャットの音声入力のために、音声認識を使います。",
                 "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},

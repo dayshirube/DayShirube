@@ -99,14 +99,36 @@ class BrowserWeatherTests(unittest.TestCase):
                 "next_6_hours": {"summary": {"symbol_code": "rain"}}}
         rows = [{"time": stamp, "data": data}, {}, {"time": "invalid", "data": data}]
         self.response.read.return_value = json.dumps({"properties": {"timeseries": rows}})
-        result = weather.forecast("RJTT")
-        self.assertEqual(result, {"station": "RJTT", "samples": [[self.now, -1.5, "sleet"]]})
+        with patch.object(weather, "_precipitation", side_effect=TimeoutError):
+            result = weather.forecast("RJTT")
+        self.assertEqual(result, {"station": "RJTT", "precipitation": [], "samples": [[self.now, -1.5, "sleet"]]})
         self.connect.assert_called_with("api.met.no", timeout=8)
         self.assertEqual(self.client.request.call_args.args,
                          ("GET", "/weatherapi/locationforecast/2.0/compact?lat=35.553&lon=139.781"))
         self.assertEqual(weather.forecast("RJTT"), result)
         self.assertEqual(self.connect.call_count, 2)
         self.assertEqual(weather._condition({"next_6_hours": {"summary": {"symbol_code": "rainshowersandthunder_day"}}}), "thunder")
+
+    def test_jma_periods_use_matching_area_and_keep_zero(self):
+        self.assertEqual(weather._precipitation("KJFK"), [])
+        self.connect.assert_not_called()
+        def series(code, values):
+            return {"timeDefines": ["2026-06-01T00:00:00+09:00"] * len(values),
+                    "areas": [{"area": {"code": code}, "pops": values}]}
+        self.response.read.return_value = json.dumps([
+            {"timeSeries": [series("014010", ["90"]), series("014020", ["0", "101", "", None])]},
+            {"timeSeries": [series("014000", ["60"])]},
+        ])
+        start = int(datetime.fromisoformat("2026-06-01T00:00:00+09:00").timestamp())
+        self.assertEqual(weather._precipitation("RJCK"), [[start, 6, 0], [start, 24, 60]])
+        self.client.request.assert_called_once_with("GET", "/bosai/forecast/data/forecast/014100.json")
+
+        self.response.read.return_value = json.dumps([
+            {"timeSeries": []},
+            {"timeSeries": [series("020100", ["90"]), series("020030", ["40"])]},
+        ])
+        self.assertEqual(weather._precipitation("RJSA"), [[start, 24, 90]])
+        self.assertEqual(weather._precipitation("RJSM"), [[start, 24, 40]])
 
     def test_forecast_rejects_untrusted_locations_and_recovers_from_errors(self):
         self.assertFalse(weather.forecast("RJTT&lat=0"))

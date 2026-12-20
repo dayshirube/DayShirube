@@ -24,7 +24,8 @@ const launch = require("./browser-launch.cjs");
         const start = now.getTime()/1000;
         const samples = [[start-86400,99,"rain"],[start,0,"clear"],[start+3600,4,"rain"],
           [start+43200,-3,"snow"],[start+86400,7,"cloudy"],[start+6*86400,8,"fog"]];
-        return r.fulfill({json:{station:"RJTT",samples}});
+        return r.fulfill({json:{station:"RJTT",samples,
+          precipitation:[[start,6,0],[start+21600,6,70],[start+43200,24,30]]}});
       }
       requests.push(url.search);
       const station = url.searchParams.get("station");
@@ -42,10 +43,29 @@ const launch = require("./browser-launch.cjs");
     await settings.click();
     assert.equal(await station.isVisible(),false);
     await mode.selectOption("live");
-    assert.equal(await station.locator("option").count(),51);
+    assert.equal(await station.locator("option").count(),52);
     await shown("観測地点");
     assert(await badge.isDisabled());
     assert.deepEqual(requests,[]);
+    // Simulate the permission prompt and ensure no device coordinates leave the page.
+    await page.evaluate(() => Object.defineProperty(navigator,"geolocation",{value:{
+      getCurrentPosition(ok,fail) { window.locate = {ok,fail}; }
+    }}));
+    await station.selectOption("nearby");
+    await shown("現在地を確認中");
+    await page.evaluate(()=>window.locate.fail());
+    await shown("位置情報を取得できません");
+    await station.selectOption("");
+    await station.selectOption("nearby");
+    await page.evaluate(()=>window.locate.ok({coords:{latitude:0,longitude:0}}));
+    await shown("150km");
+    assert.deepEqual(requests,[]);
+    await station.selectOption("");
+    await station.selectOption("nearby");
+    await page.evaluate(()=>window.locate.ok({coords:{latitude:35.6812,longitude:139.7671}}));
+    await shown("羽田 · 雨");
+    assert(!await page.evaluate(()=>JSON.stringify(localStorage).includes("35.6812")));
+    assert.deepEqual(requests,["?station=RJTT"]);
     await query.fill("private sample");
     await station.selectOption("RJTT");
     await shown("羽田 · 雨");
@@ -136,7 +156,20 @@ const launch = require("./browser-launch.cjs");
     assert.match(await rows.nth(1).innerText(), /6\/3.*雪.*-3°.*7°/s);
     assert.match(await rows.nth(2).innerText(), /—/);
     assert.match(await rows.last().innerText(), /6\/8.*霧/s);
+    const today = rows.first().getByRole("button"), tomorrow = rows.nth(1).getByRole("button");
+    assert.match(await today.innerText(), /70%/);
+    assert.match(await tomorrow.innerText(), /30%/);
+    await today.click();
+    assert.equal(await today.getAttribute("aria-expanded"),"true");
+    assert.match(await rows.first().locator(".wb-hours").innerText(),/12:00–18:00 · 0%/);
+    await tomorrow.press("Enter");
+    assert.equal(await today.getAttribute("aria-expanded"),"false");
+    assert.equal(await tomorrow.getAttribute("aria-expanded"),"true");
+    assert.doesNotMatch(await rows.nth(1).locator(".wb-hours").innerText(),/%/);
+    assert(await rows.nth(2).getByRole("button").isDisabled());
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await tomorrow.click();
+    assert.equal(await tomorrow.getAttribute("aria-expanded"),"false");
     assert.deepEqual(forecasts,Array(2).fill("?station=RJTT&forecast=week"));
     await page.keyboard.press("Escape");
     await dialog.waitFor({state:"detached"});

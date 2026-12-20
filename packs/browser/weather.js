@@ -1,36 +1,66 @@
-// Airport observations are opt-in. Never infer a location or forward search input.
+// Airport observations are opt-in. Coordinates below are from NOAA station info.
 const browserObservations = (() => {
   const airports = {
-    RJCC:["新千歳","New Chitose"], RJCO:["札幌・丘珠","Sapporo"], RJCH:["函館","Hakodate"],
-    RJEC:["旭川","Asahikawa"], RJCK:["釧路","Kushiro"], RJCM:["女満別","Memanbetsu"],
-    RJCB:["帯広","Obihiro"], RJSA:["青森","Aomori"], RJSM:["三沢","Misawa"],
-    RJSI:["花巻","Hanamaki"], RJSK:["秋田","Akita"], RJSS:["仙台","Sendai"],
-    RJSC:["山形","Yamagata"], RJSF:["福島","Fukushima"], RJAA:["成田","Narita"],
-    RJTT:["東京・羽田","Tokyo Haneda"], RJAH:["茨城","Ibaraki"], RJSN:["新潟","Niigata"],
-    RJNT:["富山","Toyama"], RJNK:["小松","Komatsu"], RJNW:["能登","Noto"],
-    RJAF:["松本","Matsumoto"], RJNS:["静岡","Shizuoka"], RJGG:["中部","Chubu"],
-    RJOO:["大阪・伊丹","Osaka Itami"], RJBB:["関西","Kansai"], RJBE:["神戸","Kobe"],
-    RJOB:["岡山","Okayama"], RJOA:["広島","Hiroshima"], RJOH:["米子","Yonago"],
-    RJOR:["鳥取","Tottori"], RJOC:["出雲","Izumo"], RJOW:["石見","Iwami"],
-    RJDC:["山口宇部","Yamaguchi Ube"], RJOK:["高知","Kochi"], RJOT:["高松","Takamatsu"],
-    RJOM:["松山","Matsuyama"], RJOS:["徳島","Tokushima"], RJFR:["北九州","Kitakyushu"],
-    RJFF:["福岡","Fukuoka"], RJFO:["大分","Oita"], RJFS:["佐賀","Saga"],
-    RJFU:["長崎","Nagasaki"], RJFT:["熊本","Kumamoto"], RJFM:["宮崎","Miyazaki"],
-    RJFK:["鹿児島","Kagoshima"], ROAH:["那覇","Naha"], ROMY:["宮古","Miyako"],
-    ROIG:["石垣","Ishigaki"]
+    RJCC:["新千歳","New Chitose",42.774,141.693], RJCO:["札幌・丘珠","Sapporo",43.117,141.381], RJCH:["函館","Hakodate",41.77,140.822],
+    RJEC:["旭川","Asahikawa",43.671,142.447], RJCK:["釧路","Kushiro",43.041,144.193], RJCM:["女満別","Memanbetsu",43.881,144.164],
+    RJCB:["帯広","Obihiro",42.733,143.217], RJSA:["青森","Aomori",40.733,140.689], RJSM:["三沢","Misawa",40.705,141.372],
+    RJSI:["花巻","Hanamaki",39.429,141.135], RJSK:["秋田","Akita",39.616,140.219], RJSS:["仙台","Sendai",38.14,140.917],
+    RJSC:["山形","Yamagata",38.412,140.371], RJSF:["福島","Fukushima",37.227,140.428], RJAA:["成田","Narita",35.765,140.386],
+    RJTT:["東京・羽田","Tokyo Haneda",35.553,139.781], RJAH:["茨城","Ibaraki",36.182,140.415], RJSN:["新潟","Niigata",37.956,139.121],
+    RJNT:["富山","Toyama",36.641,137.187], RJNK:["小松","Komatsu",36.394,136.407], RJNW:["能登","Noto",37.293,136.962],
+    RJAF:["松本","Matsumoto",36.167,137.923], RJNS:["静岡","Shizuoka",34.796,138.189], RJGG:["中部","Chubu",34.858,136.805],
+    RJOO:["大阪・伊丹","Osaka Itami",34.784,135.439], RJBB:["関西","Kansai",34.434,135.233], RJBE:["神戸","Kobe",34.633,135.224],
+    RJOB:["岡山","Okayama",34.757,133.855], RJOA:["広島","Hiroshima",34.436,132.919], RJOH:["米子","Yonago",35.493,133.239],
+    RJOR:["鳥取","Tottori",35.53,134.165], RJOC:["出雲","Izumo",35.414,132.89], RJOW:["石見","Iwami",34.676,131.79],
+    RJDC:["山口宇部","Yamaguchi Ube",33.93,131.279], RJOK:["高知","Kochi",33.546,133.669], RJOT:["高松","Takamatsu",34.214,134.016],
+    RJOM:["松山","Matsuyama",33.83,132.698], RJOS:["徳島","Tokushima",34.132,134.609], RJFR:["北九州","Kitakyushu",33.846,131.035],
+    RJFF:["福岡","Fukuoka",33.584,130.452], RJFO:["大分","Oita",33.479,131.737], RJFS:["佐賀","Saga",33.15,130.302],
+    RJFU:["長崎","Nagasaki",32.917,129.914], RJFT:["熊本","Kumamoto",32.837,130.855], RJFM:["宮崎","Miyazaki",31.877,131.449],
+    RJFK:["鹿児島","Kagoshima",31.803,130.719], ROAH:["那覇","Naha",26.196,127.646], ROMY:["宮古","Miyako",24.782,125.295],
+    ROIG:["石垣","Ishigaki",24.395,124.245]
   };
   const name = code => airports[code]?.[document.documentElement.lang === "ja" ? 0 : 1] || code;
   const labels = {clear:"晴れ", cloudy:"曇り", rain:"雨", fog:"霧", snow:"雪"};
   const key = () => browserWeather.key + ":station";
+  // Only the preference persists. Resolve a nearby airport locally, without
+  // keeping the user's coordinates or passing them to a weather provider.
+  const selected = () => localStorage.getItem(key()) || "";
+  let nearby;
   function station() {
-    const code = localStorage.getItem(key());
+    const code = selected();
+    if (code === "nearby") return nearby?.station || "";
     return /^[A-Z]{4}$/.test(code) ? code : "";
   }
-
+  function locate() {
+    const now = Date.now();
+    if (nearby?.key === key() && (nearby.pending || nearby.until > now)) return;
+    const request = nearby = {key:key(),pending:true,station:nearby?.key === key() ? nearby.station : ""};
+    function finish(code, error, retry = false) {
+      if (nearby !== request || request.key !== key() || selected() !== "nearby" || browserWeather.mode !== "live") return;
+      nearby = {key:key(), station:code, error, until:code || retry ? Date.now()+3600000 : Infinity};
+      document.querySelectorAll("ds-browser-lake").forEach(scene => scene.refresh());
+    }
+    const fail = error => finish("", "位置情報を取得できません。観測地点を選択してください", error?.code > 1);
+    if (!navigator.geolocation) return fail();
+    try {
+      navigator.geolocation.getCurrentPosition(({coords}) => {
+        const rad = Math.PI/180;
+        let best = Infinity, closest;
+        for (const [code,[,,lat,lon]] of Object.entries(airports)) {
+          const a = Math.sin((lat-coords.latitude)*rad/2)**2 + Math.cos(lat*rad)*
+            Math.cos(coords.latitude*rad)*Math.sin((lon-coords.longitude)*rad/2)**2;
+          if (a < best) { best = a; closest = code; }
+        }
+        if (best <= Math.sin(150/12742)**2) finish(closest);
+        else finish("", "150km以内に対応空港がありません。観測地点を選択してください", true);
+      },fail,{enableHighAccuracy:false, timeout:12000, maximumAge:300000});
+    } catch { fail(); }
+  }
   function settings(box) {
     const mode = box.querySelector(".wb-weather select");
     const form = box.querySelector(".wb-station");
     const select = form.querySelector("select"), input = form.querySelector("input");
+    select.add(new Option(tr("現在地から自動選択（国内）"),"nearby"));
     for (const code of Object.keys(airports)) select.add(new Option(name(code),code));
     select.add(new Option(tr("その他（ICAOコード）"),"other"));
     mode.value = browserWeather.mode;
@@ -38,8 +68,8 @@ const browserObservations = (() => {
       form.hidden = mode.value !== "live";
       form.querySelector(".wb-custom-station").hidden = select.value !== "other";
     };
-    const saved = station();
-    select.value = saved && !airports[saved] ? "other" : saved;
+    const saved = selected();
+    select.value = saved && saved !== "nearby" && !airports[saved] ? "other" : saved;
     if (select.value === "other") input.value = saved;
     show();
     mode.addEventListener("change", () => {
@@ -47,6 +77,7 @@ const browserObservations = (() => {
       browserWeather.mode = mode.value;
     });
     function setStation(code) {
+      nearby = null;
       if (code) localStorage.setItem(key(),code);
       else localStorage.removeItem(key());
       document.querySelectorAll("ds-browser-lake").forEach(scene => scene.refresh());
@@ -105,10 +136,18 @@ const browserObservations = (() => {
     snow:["雪","M6 17l3 3m0-3-3 3m8-3 3 3m0-3-3 3"],
     thunder:["雷雨","M13 15l-3 4h4l-2 3"]
   };
-  function week(samples) {
+  function skyIcon(sky) {
+    if (!Object.hasOwn(conditions,sky)) return "—";
+    const [label,detail] = conditions[sky];
+    const cloud = ["cloudy","rain","snow","sleet","thunder"].includes(sky)
+      ? "M6 14a4 4 0 1 1 0-8 6 6 0 0 1 11.5 1A3.5 3.5 0 1 1 18 14Z" : "";
+    return `<svg class="wb-${sky}" viewBox="0 0 24 24" aria-hidden="true"><path d="${cloud}${detail}"/></svg>${tr(label)}`;
+  }
+
+  function week(samples, precipitation = []) {
     const now = new Date();
     const days = Array.from({length:7}, (_,i) => ({
-      date:new Date(now.getFullYear(), now.getMonth(), now.getDate()+i), temps:[], rank:-1
+      date:new Date(now.getFullYear(), now.getMonth(), now.getDate()+i), hours:[], rank:-1
     }));
     const priority = Object.keys(conditions);
     for (const [at,temp,sky] of samples) {
@@ -116,28 +155,42 @@ const browserObservations = (() => {
       const date = new Date(at*1000);
       const day = days.find(d => d.date.toDateString() === date.toDateString());
       if (!day) continue;
-      day.temps.push(Math.round(temp));
+      day.hours.push({date,temp:Math.round(temp),sky});
       day.rank = Math.max(day.rank, priority.indexOf(sky));
     }
-    const all = days.flatMap(d=>d.temps);
+    const all = days.flatMap(d=>d.hours.map(h=>h.temp));
     if (!all.length) throw new Error("No forecast samples");
     const floor = Math.min(...all), span = Math.max(...all)-floor;
     const locale = document.documentElement.lang;
     const weekday = new Intl.DateTimeFormat(locale,{weekday:"short"});
     const format = new Intl.DateTimeFormat(locale,{month:"numeric",day:"numeric"});
-    return days.map(({date,temps,rank},i) => {
-      const sky = priority[rank];
-      const [label, detail] = conditions[sky] || [];
-      const cloud = ["cloudy","rain","snow","sleet","thunder"].includes(sky)
-        ? "M6 14a4 4 0 1 1 0-8 6 6 0 0 1 11.5 1A3.5 3.5 0 1 1 18 14Z" : "";
-      const icon = label ? `<svg class="wb-${sky}" viewBox="0 0 24 24" aria-hidden="true"><path d="${cloud}${detail}"/></svg>${tr(label)}` : "—";
+    const time = new Intl.DateTimeFormat(locale,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    const periods = precipitation.map(([at,hours,pop]) => ({
+      start:new Date(at*1000), end:new Date((at+hours*3600)*1000), hours, pop
+    })).filter(p => p.end > now && Number.isInteger(p.pop) && p.pop >= 0 && p.pop <= 100);
+    const blocks = periods.filter(p => p.hours === 6);
+    return days.map(({date,hours,rank},i) => {
+      const temps = hours.map(h=>h.temp);
       const lo = temps.length ? Math.min(...temps) : 0, hi = temps.length ? Math.max(...temps) : 0;
       const start = span ? (lo-floor)*100/span : 50;
       const end = span ? (floor+span-hi)*100/span : 50;
-      return `<li><b>${i ? weekday.format(date) : tr("今日")}</b><span>${format.format(date)}</span>
-        <span class="wb-sky">${icon}</span>${temps.length ? `
+      // Don't assign a Japanese calendar day's probability to a different local day.
+      const daily = periods.find(p => p.hours === 24 && +p.start === +date);
+      const pops = blocks.filter(p => p.start.toDateString() === date.toDateString()).map(p=>p.pop);
+      const pop = daily?.pop ?? (pops.length ? Math.max(...pops) : null);
+      const chance = pop === null ? "—" : pop+"%";
+      const detail = hours.map(h => {
+        const block = blocks.find(p => p.start <= h.date && h.date < p.end);
+        return `<div><time>${time.format(h.date)}</time><span class="wb-sky">${skyIcon(h.sky)}</span>
+          <b>${h.temp}°</b><span class="wb-pop">${block ? time.format(block.start)+"–"+time.format(block.end)+" · "+block.pop+"%" : "—"}</span></div>`;
+      }).join("");
+      return `<li><button type="button" class="wb-day" aria-expanded="false" aria-controls="wb-hours-${i}" ${detail ? "" : "disabled"}>
+        <b>${i ? weekday.format(date) : tr("今日")}</b><span>${format.format(date)}</span>
+        <span class="wb-sky">${skyIcon(priority[rank])}</span>
+        <span class="wb-pop" aria-label="${tr("降水確率")} ${chance}">${chance}</span>${temps.length ? `
         <span class="wb-low">${lo}°</span><span class="wb-scale" aria-hidden="true"><i style="left:${start}%;right:${end}%"></i></span>
-        <b>${hi}°</b>` : '<span class="wb-missing">—</span>'}</li>`;
+        <b>${hi}°</b>` : '<span class="wb-missing">—</span>'}</button>
+        <div class="wb-hours" id="wb-hours-${i}" hidden tabindex="0" role="region" aria-label="${format.format(date)} ${tr("時間別予報")}">${detail}</div></li>`;
     }).join("");
   }
 
@@ -161,11 +214,24 @@ const browserObservations = (() => {
         const data = await api("/api/browser-weather?station="+code+"&forecast=week");
         if (!dialog.open || !scene.isConnected) return;
         if (data.station !== code || !Array.isArray(data.samples)) throw new Error("Forecast unavailable");
-        body.innerHTML = `<p>${tr("端末の時刻 · 最低 / 最高気温（°C）")}</p>
-          <ol>${week(data.samples)}</ol>
+        body.innerHTML = `<p>${tr("日付を押すと時間別予報 · 端末の時刻 · 降水確率 / 最低・最高気温（°C）")}</p>
+          <ol>${week(data.samples, data.precipitation)}</ol>
           <footer>${tr("今日の予報はこれからの時間帯です。降水を優先して表示します。")}<br>
+          ${tr("予報は提供間隔（1時間または6時間）で表示します。")}<br>
+          ${data.precipitation?.length ? `<a target="_blank" rel="noopener noreferrer" href="https://www.jma.go.jp/bosai/forecast/">${tr("気象庁")}</a> · ${tr("地域の降水確率は日別値、未発表日は6時間枠の最大値。時間別は枠ごとの値です。")}<br>` : tr("降水確率のデータはありません。")+"<br>"}
           ${tr("日別に集計")} · <a target="_blank" rel="noopener noreferrer" href="https://api.met.no/weatherapi/locationforecast/2.0/documentation">MET Norway</a>
           · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>`;
+        for (const button of body.querySelectorAll(".wb-day")) {
+          button.onclick = () => {
+            const open = button.nextElementSibling.hidden;
+            for (const day of body.querySelectorAll(".wb-day")) {
+              const active = day === button && open;
+              day.setAttribute("aria-expanded", String(active));
+              day.nextElementSibling.hidden = !active;
+            }
+            button.parentElement.scrollIntoView({block:"nearest"});
+          };
+        }
       } catch {
         if (!dialog.open) return;
         body.innerHTML = `<p>${tr("週間予報を取得できませんでした。少し待ってから再度お試しください。")}</p>
@@ -224,6 +290,12 @@ const browserObservations = (() => {
   function update(scene, now, period, next) {
     const badge = scene.parentElement.querySelector(".wb-observation");
     const live = browserWeather.mode === "live";
+    const automatic = live && selected() === "nearby";
+    if (!automatic) nearby = null;
+    else {
+      locate();
+      if (nearby.until) next = Math.min(next,nearby.until);
+    }
     const code = live && station();
     const record = code && read(code);
     const sun = browserWeather.sunlight(now, record?.pending ? record.solar : record?.data?.solar);
@@ -253,7 +325,8 @@ const browserObservations = (() => {
           observed = tr("{time} 観測",{time});
         } else text = name(code)+" · "+tr("観測なし・自動表示");
       }
-    } else if (live) text = tr("設定で観測地点を選択");
+    } else if (automatic) text = tr(nearby.error || "現在地を確認中…");
+    else if (live) text = tr("設定で観測地点を選択");
     scene.dataset.weather = weather;
     const until = rainbowUntil(now, scene, weather, code, record);
     const bow = scene.querySelector(".wb-rainbow");

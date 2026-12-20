@@ -215,9 +215,19 @@ const launch = require('./browser-launch.cjs');
     assert.equal(await scene.getAttribute('data-weather'),'rain');
     await settings.click();
     assert.equal(await weather.inputValue(),'rain');
+    await weather.selectOption('clear');
+    const moon = scene.locator('.wb-moon');
+    for (const [stamp,phase] of [['03T19:00','full'],['11T00:48','waning'],['19T04:52','new'],['26T20:00','waxing']]) {
+      await page.clock.setSystemTime(local('2026-01-'+stamp+':00'));
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      assert.equal(await scene.getAttribute('data-moon'),phase);
+      assert.equal(await moon.isVisible(),phase !== 'new');
+    }
+    await weather.selectOption('rain');
     await page.clock.setSystemTime(local('2027-03-08T08:00:00'));
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     assert.equal(await scene.getAttribute('data-weather'),'rain');
+    assert(!await moon.isVisible());
     await weather.selectOption('auto');
     assert.equal(await scene.getAttribute('data-weather'),'fog');
     await settings.click();

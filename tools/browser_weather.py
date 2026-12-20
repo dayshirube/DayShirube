@@ -191,6 +191,59 @@ def _fetch_forecast(point):
     return samples
 
 
+# JMA short-range forecast area for each built-in station. The weekly
+# forecast sometimes covers a wider area than the six-hour periods.
+_AREAS = {
+    "RJCC": "016010", "RJCO": "016010", "RJCH": "017010", "RJEC": "012010",
+    "RJCK": "014020", "RJCM": "013010", "RJCB": "014030", "RJSA": "020010",
+    "RJSM": "020030", "RJSI": "030010", "RJSK": "050010", "RJSS": "040010",
+    "RJSC": "060010", "RJSF": "070010", "RJAA": "120010", "RJTT": "130010",
+    "RJAH": "080020", "RJSN": "150010", "RJNT": "160010", "RJNK": "170010",
+    "RJNW": "170020", "RJAF": "200020", "RJNS": "220010", "RJGG": "230010",
+    "RJOO": "270000", "RJBB": "270000", "RJBE": "280010", "RJOB": "330010",
+    "RJOA": "340010", "RJOH": "310020", "RJOR": "310010", "RJOC": "320010",
+    "RJOW": "320020", "RJDC": "350010", "RJOK": "390010", "RJOT": "370000",
+    "RJOM": "380010", "RJOS": "360010", "RJFR": "400020", "RJFF": "400010",
+    "RJFO": "440020", "RJFS": "410010", "RJFU": "420010", "RJFT": "430010",
+    "RJFM": "450010", "RJFK": "460010", "ROAH": "471010", "ROMY": "473000",
+    "ROIG": "474010",
+}
+
+
+def _precipitation(station):
+    area = _AREAS.get(station)
+    if not area:
+        return []
+    office = {"014": "014100", "460": "460100"}.get(area[:3], area[:3] + "000")
+    weekly = {"014100": "014000", "070000": "070100",
+              "200000": "200100", "420000": "420100"}.get(office, office)
+    if area == "020010":
+        weekly = "020100"  # Aomori and Shimokita. Misawa keeps 020030.
+    connection = http.client.HTTPSConnection("www.jma.go.jp", timeout=3)
+    try:
+        connection.request("GET", f"/bosai/forecast/data/forecast/{office}.json")
+        response = connection.getresponse()
+        if response.status != 200:
+            return []
+        reports = json.loads(response.read(262144))
+    finally:
+        connection.close()
+    result = []
+    for report, hours in zip(reports, (6, 24)):
+        for series in report["timeSeries"]:
+            for row in series["areas"]:
+                code = row["area"]["code"]
+                if code != area and not (hours == 24 and code == weekly):
+                    continue
+                for stamp, value in zip(series["timeDefines"], row.get("pops", [])):
+                    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,2}|100", value):
+                        continue
+                    start = datetime.fromisoformat(stamp)
+                    if start.tzinfo:
+                        result.append([int(start.timestamp()), hours, int(value)])
+    return result
+
+
 def forecast(station):
     """Only use verified station coordinates. Never accept coordinates from the client."""
     global _last_forecast
@@ -212,6 +265,10 @@ def forecast(station):
             return {}
         # MET Norway requests at least three hours between identical global lookups.
         result = {"station": station, "samples": samples}
+        try:
+            result["precipitation"] = _precipitation(station)
+        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            result["precipitation"] = []
         if len(_forecasts) >= 64:
             _forecasts.pop(next(iter(_forecasts)))
         _forecasts[station] = (now + 10800, result)

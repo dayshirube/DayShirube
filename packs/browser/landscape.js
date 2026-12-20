@@ -61,6 +61,29 @@ const browserWeather = {
 const browserLandscape = (() => {
   // Scope the clock to the mounted landscape. Never rebuild the search form.
   const periods = [[5, "night"], [11, "morning"], [16, "day"], [19, "evening"], [24, "night"]];
+  // Approximate geocentric elongation since J2000, with the main lunar and solar corrections.
+  function moonPhase(scene, now) {
+    const moon = scene.querySelector(".wb-moon");
+    if (scene.dataset.period !== "night") {
+      moon.style.display = "none";
+      delete scene.dataset.moon;
+      return;
+    }
+    const days = (now - Date.UTC(2000,0,1,12)) / 86400000;
+    const rad = Math.PI / 180;
+    const d = (297.8501921 + 12.19074912 * days) * rad;
+    const m = (134.9633964 + 13.06499295 * days) * rad;
+    const sun = (357.5291092 + .98560028 * days) * rad;
+    const angle = d + rad * (6.289 * Math.sin(m) + 1.274 * Math.sin(2*d-m)
+      + .658 * Math.sin(2*d) + .214 * Math.sin(2*m) - 1.915 * Math.sin(sun));
+    const cos = Math.cos(angle), sweep = Math.sin(angle) > 0 ? 1 : 0;
+    scene.dataset.moon = cos > .994 ? "new" : cos < -.994 ? "full" : sweep ? "waxing" : "waning";
+    moon.style.display = cos > .994 ? "none" : "";
+    // The lit limb is a semicircle. The terminator projects to a half ellipse.
+    moon.querySelector("path").setAttribute("d",
+      `M0 -1 A1 1 0 0 ${sweep} 0 1 A${Math.abs(cos)} 1 0 0 ${cos > 0 ? 1-sweep : sweep} 0 -1 Z`);
+  }
+
   class BrowserLake extends HTMLElement {
     refresh = () => {
       clearTimeout(this.timer);
@@ -73,7 +96,8 @@ const browserLandscape = (() => {
       const next = new Date(now);
       next.setHours(end, 0, 0, 0);
       const deadline = browserObservations.update(this, now, period, next.getTime());
-      this.timer = setTimeout(this.refresh, deadline - now);
+      moonPhase(this, now);
+      this.timer = setTimeout(this.refresh, Math.min(deadline - now, 3600000));
     };
     connectedCallback() {
       document.addEventListener("visibilitychange", this.refresh);
@@ -139,6 +163,7 @@ const browserLandscape = (() => {
   const rings = [[264,190],[501,210],[887,180],[383,174],[692,193],[949,202],[348,204],[794,212]]
     .map(([x,y],i) => `<ellipse cx="${x}" cy="${y}" rx="16" ry="3" style="animation-delay:-${i*.73}s"/>`).join("");
   return `<ds-browser-lake class="wb-scene" aria-hidden="true">
+    <svg class="wb-moon" viewBox="-1 -1 2 2" focusable="false"><path fill="#fff6d7"/></svg>
     <svg class="wb-ridges" viewBox="0 0 1200 220" preserveAspectRatio="none" focusable="false">
       <g class="wb-stars" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9">
         <path opacity=".65" d="M39 19h.1M240 23h.1M358 41h.1M551 15h.1M809 27h.1M991 16h.1M1156 16h.1"/>
