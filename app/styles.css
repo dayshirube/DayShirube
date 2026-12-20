@@ -467,7 +467,7 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 .drawer .stack .task { cursor: pointer; }
 
 /* ---------- トースト・ツールチップ ---------- */
-.toast { position: fixed; z-index: 90; left: 50%; bottom: 28px; transform: translate(-50%, 30px) scale(.95); opacity: 0; pointer-events: none;
+.toast { position: fixed; z-index: 90; left: 50%; bottom: var(--toast-bottom, 28px); transform: translate(-50%, 30px) scale(.95); opacity: 0; pointer-events: none;
   padding: 10px 18px; border-radius: 14px; background: var(--ink); color: var(--page); font-weight: 600; font-size: calc(13px * var(--fs, 1)); box-shadow: var(--shadow-lg);
   transition: transform .45s var(--spring), opacity .25s; display: flex; gap: 8px; align-items: center; }
 .toast.show { transform: translate(-50%, 0) scale(1); opacity: 1; }

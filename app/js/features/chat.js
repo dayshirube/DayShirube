@@ -14,7 +14,8 @@ try { CH.fold = new Set(JSON.parse(localStorage.getItem("focus-chat-fold") || "[
 const chatPane = (o = {}) => ({ cur: null, msgs: [], draft: "", task: null, imgs: [], files: [], proj: "", place: "",
   model: "", effort: "", speed: "", mode: "", agent: localStorage.getItem("focus-chat-agent") || "claude", ...o });
 ["cur", "msgs", "draft", "proj", "place", "model", "effort", "speed", "mode", "task", "agent"].forEach((k) => Object.defineProperty(CH, k, { get: () => CH.panes[CH.ap][k], set: (v) => { CH.panes[CH.ap][k] = v; } }));
-try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur ? (x.mode || "") : "", task: x.task || null, title: x.title, agent: x.agent || "claude" })); } catch {}
+try { CH.firstOpen = !localStorage.getItem("focus-chat-panes"); } catch {}   // this browser has not remembered any window yet
+try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, job: x.cur ? undefined : x.job, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur ? (x.mode || "") : "", task: x.task || null, title: x.title, agent: x.agent || "claude" })); } catch {}
 if (!CH.panes.length) CH.panes = [chatPane()];
 CH.ap = Math.min(+localStorage.getItem("focus-chat-ap") || 0, CH.panes.length - 1);
 // 会話ごとのモデル・許可（窓ではなく会話に付ける。別の会話へ移って戻っても、その会話で選んだものを使い続ける）
@@ -33,7 +34,7 @@ function chatSavePanes() {
     if (!o || o.model !== P.model || (o.effort || "") !== (P.effort || "") || (o.speed || "") !== P.speed || o.mode !== P.mode) { delete CHAT_SET[P.cur]; CHAT_SET[P.cur] = { model: P.model, effort: P.effort || "", speed: P.speed, mode: P.mode }; changed = true; } });
   if (changed) { const ks = Object.keys(CHAT_SET); ks.slice(0, Math.max(0, ks.length - 300)).forEach((k) => delete CHAT_SET[k]);
     try { localStorage.setItem("focus-chat-sess-set", JSON.stringify(CHAT_SET)); } catch {} }
-  try { localStorage.setItem("focus-chat-panes", JSON.stringify(CH.panes.map((x) => ({ cur: x.cur, draftSlot: x.cur ? undefined : x.draftSlot, proj: x.proj, place: x.place || undefined, model: x.model, effort: x.effort, speed: x.speed, mode: x.mode, task: x.task, title: x.cur ? undefined : x.title, agent: x.agent })))); localStorage.setItem("focus-chat-ap", CH.ap); } catch {} }
+  try { localStorage.setItem("focus-chat-panes", JSON.stringify(CH.panes.map((x) => ({ cur: x.cur, job: x.cur ? undefined : x.job, draftSlot: x.cur ? undefined : x.draftSlot, proj: x.proj, place: x.place || undefined, model: x.model, effort: x.effort, speed: x.speed, mode: x.mode, task: x.task, title: x.cur ? undefined : x.title, agent: x.agent })))); localStorage.setItem("focus-chat-ap", CH.ap); } catch {} }
 const chatTa = (i = CH.ap) => $(`.chat-input[data-pane="${i}"]`);
 const paneOfMsgs = (msgs) => CH.panes.findIndex((x) => x.msgs === msgs);
 // パックには選んだ一窓だけを表示する。裏の別ペインに届いた返事は未読にする。
@@ -196,6 +197,15 @@ function chatPaintSoft() {
   CH.panes.forEach((_, i) => chatPaintLog(i));
   LAST_VIEW = { r: "chat", html };
 }
+// After a reload, a running conversation returns only to the window that sent it.
+// A window where a new conversation is being written stays as it is, whatever else is running.
+function chatRecoverPane(job) {
+  const blank = (P) => !P.cur && !P.msgs.length;
+  const sender = CH.panes.find((P) => blank(P) && P.job === job);
+  if (sender || !CH.firstOpen) return sender;
+  const P = CH.panes[CH.ap];
+  return blank(P) && !P.draftSlot && !(P.draft || "").trim() && !P.imgs.length && !P.files.length ? P : null;
+}
 async function chatLoadList() {
   // 一覧が無ければ、前回の一覧（ブラウザに覚えたもの。last-value.js）をすぐ出し、裏で取り直す。動いている会話は取り直した後で拾う
   if (!CH.list) { const c = lastGet("chat"); if (c?.v?.sessions) { CH.list = c.v.sessions; CH.limits = c.v.limits; CH.cli = c.v.cli; CH.agents = c.v.agents || null; CH.stale = true; setTimeout(() => { if (chatVisible()) render(false); }); } }
@@ -225,8 +235,9 @@ async function chatLoadList() {
       if (queued) Object.assign(rr, { outboxId: queued.id, queue: queued.queue, draftSlot: queued.draftSlot });
       const pi = CH.panes.findIndex((x) => x.cur && x.cur === run.session && (!x.msgs.length || run.handoff_from || run.replay_since != null || run.continuation_history != null));
       if (pi >= 0) CH.panes[pi].msgs = msgs;
-      else if (!CH.restored && !CH.cur && !CH.msgs.length && !CH.panes[CH.ap].draftSlot && run.session) {
-        CH.cur = run.session; CH.msgs = msgs;
+      else if (!CH.restored && run.session) {
+        const P = chatRecoverPane(run.job);
+        if (P) Object.assign(P, { cur: run.session, msgs, job: undefined });
       }
       chatPoll(rr);
     }
@@ -271,7 +282,7 @@ async function chatNewConversation(agent = "", folder = null) {
   if (!folder) folder = !chatNewDraft() ? chatNextFolder(pane) : CH.draftFolder || { proj: pane.proj || "", place: pane.place || "" };
   delete pane.draftSlot;
   delete pane.title;
-  Object.assign(pane, folder, { cur: null, msgs: [], task: null, model: "", effort: "", speed: "", mode: "" });
+  Object.assign(pane, folder, { cur: null, job: undefined, msgs: [], task: null, model: "", effort: "", speed: "", mode: "" });
   if (agent && CH.agents?.some((a) => a.id === agent && a.ok)) pane.agent = agent;
   chatUnstash(pane);
   chatSavePanes();
@@ -468,7 +479,9 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
       screen: typeof screenPoint !== "undefined" ? screenPoint.context(msgs) : undefined,
       images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined };
     const r = await (P.submitChat ? P.submitChat(body) : api("/api/chat", body));
-    chatTrackRun(r.job, pending);
+    const tracked = chatTrackRun(r.job, pending);
+    const sender = CH.panes.find((x) => !x.cur && x.msgs === tracked.msgs);
+    if (sender) { sender.job = r.job; chatSavePanes(); }   // a reload before the conversation has an ID finds this window again
     chatReadNotify(sid);
     return r; }
   catch (e) {
@@ -671,7 +684,7 @@ function chatApply(run, r) {
     const reading = chatVisible(paneOfMsgs(msgs));
     if (reading) chatReadNotify(run.sid);
     if (run.onDone) { if (run.sid && !reading) { CH.unread.add(run.sid); chatSaveUnread(); } run.onDone(run, msgs.some((m) => m.role === "error") || !!run.stopped); }
-    else if (!reading) { if (run.sid) { CH.unread.add(run.sid); chatSaveUnread(); } const sid = run.sid; toast(tr("返事が届きました: {0}", { 0: (chatSess(sid)?.title || run.title || tr("会話")).slice(0, 30) }), "ok", null, sid ? () => chatNotice(sid) : null); }
+    else if (!reading) { if (run.sid) { CH.unread.add(run.sid); chatSaveUnread(); } const sid = run.sid; toast(tr("返事が届きました: {0}", { 0: (chatSess(sid)?.title || run.title || tr("会話")).slice(0, 30) }), "ok", sid ? { label: tr("開く"), lead: "", run: () => chatNotice(sid) } : null); }
   }
   if (changed) chatTypeKick();
   chatStatusPaint();

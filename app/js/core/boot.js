@@ -266,7 +266,18 @@ function toastHide() {
   clearTimeout(toastT);
   toastT = null;
 }
-// tap: トースト全体を押したときの動き（例: 返事が届いた会話を開く）。渡すと少し長めに出す
+// A toast moves above any chat composer it would cover, so a press meant for the composer never lands on it.
+function toastPlace() {
+  const t = $("#toast"), half = t.offsetWidth / 2, mid = innerWidth / 2;
+  const tops = $$(".chat-box").map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width && r.left < mid + half && r.right > mid - half && r.bottom > innerHeight - 28 - t.offsetHeight)
+    .map((r) => r.top);
+  const bottom = tops.length ? Math.min(innerHeight - Math.min(...tops) + 10, innerHeight - t.offsetHeight - 10) : 28;
+  document.body.style.setProperty("--toast-bottom", `${Math.round(bottom)}px`);
+}
+addEventListener("resize", () => { if (toastT) toastPlace(); });
+document.addEventListener("input", () => { if (toastT) requestAnimationFrame(toastPlace); });   // the composer grows while typing
+// tap: what pressing anywhere on the toast does (e.g. open the clipped memo). Such a toast stays a little longer
 function toast(msg, kind = "ok", action = null, tap = null) {
   const t = $("#toast");
   if (typeof motionToastStack === "function") motionToastStack(t);   // the toast on screen steps back behind the new one
@@ -278,6 +289,7 @@ function toast(msg, kind = "ok", action = null, tap = null) {
   if (action) $(".toast-act", t).onclick = (e) => { e.stopPropagation(); toastHide(); action.run?.(); };
   t.onclick = tap ? () => { toastHide(); tap(); } : null;
   t.title = tap ? tr("押すと開きます") : "";
+  toastPlace();
   t.classList.add("show");
   clearTimeout(toastT);
   toastT = setTimeout(toastHide, action || tap ? 8000 : 6000);
