@@ -37,7 +37,15 @@ const chatTools = (() => {
   }
   // Quiet icons under a finished reply and beside a sent message.
   const act = (attr, icon, label, tip) => `<button type="button" class="ds-btn icon ghost ct-act" ${attr} aria-label="${tr(label)}" data-tip="${tr(label)}${tip ? "|" + tr(tip) : ""}">${I[icon]}</button>`;
-  const actions = () => `<div class="ct-acts">${act("data-ct-copy", "copy", "返事をコピー", "Markdown のままコピーします")}</div>`;
+  // Keep reply actions usable even when speech support fails to load.
+  let speechButtons = () => "";
+  import("./chat-speech.js").then(({ button }) => {
+    speechButtons = button;
+    for (const row of document.querySelectorAll(".chat-msg.ai .ct-acts")) {
+      if (!row.querySelector("[data-ct-speak]")) row.insertAdjacentHTML("beforeend", button());
+    }
+  }).catch(error => console.warn("Speech controls unavailable", error));
+  const actions = () => `<div class="ct-acts">${act("data-ct-copy", "copy", "返事をコピー", "Markdown のままコピーします")}${speechButtons()}</div>`;
   const userActions = () => `<div class="ct-acts ct-user-acts">${act("data-ct-copy", "copy", "コピー")}${act("data-ct-reuse", "edit", "直して送る", "この文を入力欄に入れます。前のやりとりは消えずに残ります")}</div>`;
   // The outline only helps once a chat has a few turns.
   const outline = p => route() === "chat" && p?.cur && p.msgs.filter(m => m.role === "user").length >= 2

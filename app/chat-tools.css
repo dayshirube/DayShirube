@@ -110,3 +110,10 @@
 /* Reply cards that open a tool (dayplan, decisions, taskreview). */
 .ct-call { justify-self: start; margin: 4px 0; color: var(--accent); }
 .ct-call svg { width: 15px; height: 15px; }
+.chat-main .chat-msg.ai .ct-acts:has([data-speaking]) { opacity: 1; pointer-events: auto; transform: none; }
+.ds-btn.ct-act[data-speaking] { color: var(--accent); }
+dialog.ct-speech-settings { width: min(380px, calc(100% - 24px)); }
+.ct-speech-settings label { display: block; font-weight: 500; }
+.ct-speech-settings :is(select, input) { width: 100%; margin-top: 8px; accent-color: var(--accent); }
+.ct-speech-settings select { padding: 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.ct-speech-settings output { float: right; color: var(--accent); font-variant-numeric: tabular-nums; }
