@@ -46,7 +46,7 @@ const fs=require('node:fs');
       assert(file.suggestedFilename().endsWith(ext));
       return fs.readFileSync(await file.path(),'utf8');
     }
-    async function office(name) {
+    async function office(name,sample=record) {
       for(const [action,ext,magic] of [['word','.docx','PK'],['pdf','.pdf','%PDF-']]) {
         const [file]=await Promise.all([p.waitForEvent('download',{timeout:15000}),click('doc-'+action)]);
         assert(file.suggestedFilename().endsWith(ext));
@@ -60,9 +60,10 @@ const fs=require('node:fs');
             return {text:box.textContent,table:!!box.querySelector('table'),links:box.querySelectorAll('a').length,
               bars:box.querySelectorAll('img').length};
           },bytes.toString('base64'));
-          assert(content.table && content.links>0 && content.text.includes('未確認'));
-          assert.equal(content.text.includes(record.summary),name!=='table');
-          assert.equal(content.bars,name==='report'?4:0);
+          assert(content.table && content.links>0);
+          if(sample===record) assert(content.text.includes('未確認'));
+          assert.equal(content.text.includes(sample.summary),name!=='table');
+          assert.equal(content.bars,name==='report'?4:sample!==record?1:0);
           assert.equal(content.text.includes('→'),name!=='table');
         }
         if(process.env.WB_REPORT_PDF) fs.writeFileSync(process.env.WB_REPORT_PDF+'/'+name+ext,bytes);
@@ -74,7 +75,19 @@ const fs=require('node:fs');
     const long={...record,id:'long',findings:Array.from({length:6},(_,i)=>({...record.findings[0],
       subject:'対象'+(i+1),fact:'長い説明文。'.repeat(80)+'終端'+i,
       criteria:Array.from({length:5},(_,j)=>({label:'条件'+j,value:'日本語の長い比較項目です。'.repeat(10)}))}))};
-    await p.evaluate(records=>localStorage.setItem('browser.reports.v1:'+D.root,JSON.stringify({records})),[record,legacy,mixed,long]);
+    const trend={...record,id:'trend',topic:'貸し会議室の月別予約件数（サンプル）',
+      summary:'9月から12月にかけて予約は120件から216件に増加しました。11月に一度減少し、12月に最多となりました。',
+      findings:[['2025年12月','216件'],['2025年9月','120件'],['2025年10月','165件'],['2025年11月','144件']]
+        .map(([subject,value])=>({subject,criteria:[{label:'予約件数',value}],fact:subject+'の予約は'+value+'でした。',
+          title:'月次予約集計（架空）',url:'https://example.org/monthly',date:'2026-01-10'})),
+      questions:['12月の増加はどの予約経路によるものか？']};
+    const pie={...record,id:'pie',topic:'貸し会議室の予約経路（サンプル）',
+      summary:'公式サイト経由の予約が全体の半分を占め、予約サイトと電話の合計に並びました。',
+      findings:[['公式サイト','50%'],['予約サイト','30%'],['電話','20%']]
+        .map(([subject,value])=>({subject,criteria:[{label:'予約経路の構成比',value}],fact:subject+'からの予約は全体の'+value+'でした。',
+          title:'予約経路別集計（架空）',url:'https://example.org/channels',date:'2026-01-10'})),
+      questions:['経路別のキャンセル率に違いはあるか？']};
+    await p.evaluate(records=>localStorage.setItem('browser.reports.v1:'+D.root,JSON.stringify({records})),[record,legacy,mixed,long,trend,pie]);
     await p.reload();
     await click('show');
     await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>{window.copied=t}}}));
@@ -157,6 +170,20 @@ const fs=require('node:fs');
     assert.equal(await dlg.locator('.wr-evidence script').count(),0);
     if(process.env.WB_REPORT_PDF) {
       await history(3); await click('view-report'); await office('long');
+    }
+    for(const [i,type,sample] of [[4,'line',trend],[5,'pie',pie]]) {
+      await history(i); await click('view-report');
+      const figure=dlg.locator('figure[data-chart="'+type+'"]');
+      if (type==='line') assert.equal(await table.locator('tbody th').first().textContent(),'2025年9月');
+      await figure.locator('img').evaluate(img=>img.decode());
+      if(process.env.WB_DOC) await dlg.locator('.wr-pair').screenshot({path:process.env.WB_DOC+'-'+type+'.png',animations:'disabled'});
+      const blocks=await office(type,sample);
+      const plot=blocks.find(b=>b.kind==='charts').charts[0];
+      assert.equal(plot.type,type);
+      assert.equal(plot.items[0].name,type==='line'?'2025年9月':'公式サイト');
+      await p.setViewportSize({width:390,height:844});
+      assert(await dlg.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+      await p.setViewportSize({width:1280,height:1024});
     }
     await history(2); await click('view-table');
     const mixedCsv=await download('.csv');

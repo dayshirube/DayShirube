@@ -1,3 +1,18 @@
+// Read observation periods only from subject names. Source publication dates are not observations.
+function browserReportPeriod(name) {
+  const s=name.normalize("NFKC").replace(/\s+/g,"");
+  let m=s.match(/^([12]\d{3})(年|年度)?$/);
+  if (m) return {kind:m[2]==="年度"?"fiscal":"year",key:+m[1]};
+  m=s.match(/^([12]\d{3})(年度|年|-)?(?:Q([1-4])|第?([1-4])四半期)$/i);
+  if (m) return {kind:m[2]==="年度"?"fiscalQuarter":"quarter",key:m[1]*4+Number(m[3]||m[4])};
+  m=s.match(/^([12]\d{3})年(\d{1,2})月(?:(\d{1,2})日)?$/) ||
+    s.match(/^([12]\d{3})[-/](\d{1,2})(?:[-/](\d{1,2}))?$/);
+  if (!m || +m[2]<1 || +m[2]>12) return null;
+  if (!m[3]) return {kind:"month",key:m[1]*12+Number(m[2])};
+  const d=new Date(Date.UTC(+m[1],m[2]-1,+m[3]));
+  return d.getUTCDate()===+m[3]?{kind:"day",key:d.getTime()/86400000}:null;
+}
+
 // Preserve the displayed values and references. Never convert units or infer a range endpoint.
 function browserReportCharts(subjects,axis) {
   if (subjects.size<2) return [];
@@ -13,6 +28,9 @@ function browserReportCharts(subjects,axis) {
     if (suffix==="年" && value>=1000) return null;
     return {unit:prefix||suffix,value};
   }
+  const periods=Array.from(subjects.keys(),browserReportPeriod);
+  const timeline=periods.length>=3 && periods.every(p=>p && p.kind===periods[0].kind) &&
+    new Set(periods.map(p=>p.key)).size===periods.length;
   const charts=[];
   for (const title of axis) {
     let unit;
@@ -32,11 +50,84 @@ function browserReportCharts(subjects,axis) {
     }
     if (items.length!==subjects.size) continue;
     const max=Math.max(...items.map(i=>i.value));
-    if (items.every(i=>i.value===max)) continue;
-    charts.push({title,items:items.map(({value,...i})=>({...i,percent:value/max*100}))});
-    if (charts.length===2) break;
+    const isShare=unit==="%" && !periods.some(Boolean) &&
+      /構成比|内訳|シェア|占有率|\b(?:share|breakdown|composition)\b/i.test(title) &&
+      !/増減|伸び|変化|前年比|成長|change|growth/i.test(title) &&
+      items[0].refs.some(n=>items.every(i=>i.refs.includes(n))) &&
+      Math.abs(items.reduce((sum,i)=>sum+i.value,0)-100)<1e-8;
+    if (!isShare && items.every(i=>i.value===max)) continue;
+    const type=timeline?"line":isShare?"pie":"bar";
+    if (timeline) {
+      items.forEach((item,i)=>item.time=periods[i].key);
+      items.sort((a,b)=>a.time-b.time);
+    }
+    charts.push({title,type,items:items.map(({value,...i})=>({...i,percent:isShare?value:value/max*100}))});
   }
-  return charts;
+  // Prefer informative trends and breakdowns when more than two metrics are available.
+  charts.sort((a,b)=>Number(a.type==="bar")-Number(b.type==="bar"));
+  return charts.slice(0,2);
+}
+
+// Only draw from the verified chart data. Values and source links remain selectable outside the image.
+function browserReportPlot(chart) {
+  const canvas=document.createElement("canvas");
+  canvas.width=1200; canvas.height=540;
+  const ctx=canvas.getContext("2d");
+  ctx.scale(3,3);
+  ctx.fillStyle="#f6f9fa"; ctx.fillRect(0,0,400,180);
+  const items=chart.items;
+  function text(value,x,y,color,width=360,size=13) {
+    ctx.font="600 "+size+"px sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillStyle=color;
+    ctx.fillText(value,x,y,width);
+  }
+  if (chart.type==="pie") {
+    const palette=["#08796f","#3568a3","#b65924","#72539c","#a6385b","#546571"];
+    let start=-Math.PI/2;
+    items.forEach((item,k)=>{
+      const angle=item.percent*Math.PI/50;
+      if (angle>0) {
+        ctx.fillStyle=palette[k]; ctx.beginPath(); ctx.moveTo(95,90);
+        ctx.arc(95,90,79,start,start+angle); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle="#f6f9fa"; ctx.lineWidth=1.5; ctx.stroke();
+        const mid=start+angle/2;
+        if (item.percent>=10) text(item.text,95+51*Math.cos(mid),90+51*Math.sin(mid),"white",48);
+      }
+      start+=angle;
+      const y=90+(k-(items.length-1)/2)*26;
+      ctx.fillStyle=palette[k];ctx.fillRect(193,y-5,10,10);
+      ctx.textAlign="left";ctx.font="600 13px sans-serif";ctx.textBaseline="middle";ctx.fillStyle="#18374b";
+      const chars=Array.from(item.name);
+      const short=chars.length>12?chars.slice(0,11).join("")+"…":item.name;
+      ctx.fillText(short,211,y,116);
+      ctx.textAlign="right";ctx.fillText(item.text,389,y,59);
+    });
+  } else {
+    const start=items[0].time, span=items.at(-1).time-start;
+    const points=items.map(i=>({x:44+312*(i.time-start)/span,y:143-115*i.percent/100,item:i}));
+    ctx.strokeStyle="#d3e1e7";ctx.lineWidth=1;
+    for (const y of [28,85.5,143]) {
+      ctx.beginPath();ctx.moveTo(44,y);ctx.lineTo(356,y);ctx.stroke();
+    }
+    text("0",26,143,"#52677a");
+    const path=new Path2D();
+    for (const {x,y} of points) path.lineTo(x,y);
+    ctx.strokeStyle="#08796f";ctx.lineWidth=2.8;ctx.stroke(path);
+    path.lineTo(356,143);path.lineTo(44,143);path.closePath();
+    ctx.fillStyle="rgba(8,121,111,.09)";ctx.fill(path);
+    const step=Math.min(...points.slice(1).map((p,i)=>p.x-points[i].x));
+    points.forEach(({x,y,item},k)=>{
+      ctx.fillStyle="#08796f";ctx.beginPath();ctx.arc(x,y,4.5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="white";ctx.lineWidth=1.5;ctx.stroke();
+      const end=!k || k===points.length-1;
+      if (step>=58 || end) {
+        const width=step<58?84:Math.min(84,step-4);
+        text(item.text,x,y-14,"#08695f",width);
+        text(item.name,x,163,"#38586c",width,12);
+      }
+    });
+  }
+  return canvas.toDataURL("image/png").split(",")[1];
 }
 
 // Render and export the same snapshot. No additional network or AI requests.
@@ -73,15 +164,26 @@ function browserReport(record, meta) {
   const axis=[...labels];
   const structured=subjects.size>0;
   const charts=browserReportCharts(subjects,axis);
-  const scale=tr("棒の長さは項目ごとに、0から最大値までを示します。");
+  const trend=charts.find(c=>c.type==="line");
+  const ordered=trend?trend.items.map(i=>i.name):[...subjects.keys()];
+  if (trend) {
+    const rank=new Map(ordered.map((name,i)=>[name,i]));
+    facts.sort((a,b)=>(rank.get(a.subject)??Infinity)-(rank.get(b.subject)??Infinity));
+  }
+  const scale=[charts.some(c=>c.type==="line")?tr("折れ線は観測時点の間隔に合わせ、縦軸は0から始まります。"):"",
+    charts.some(c=>c.type==="pie")?tr("円グラフは合計100%の内訳です。"):"",
+    charts.some(c=>c.type==="bar")?tr("棒の長さは項目ごとに、0から最大値までを示します。"):""].filter(Boolean).join(" ");
+  const plot=c=>c.png ||= browserReportPlot(c);
   const evidence=facts.map(f=>({from:"["+f.source.n+"] "+f.source.title,to:f.text,index:f.source.index}));
   const missing=tr("未確認");
   const plain=text=>[{text}];
   const columns=structured ? [tr("対象"),...axis] : [tr("資料名"),tr("要点"),tr("資料の日付")];
-  const rows=structured ? Array.from(subjects,([name,cells])=>[
-    plain(name),...axis.map(key=>cells.get(key)||[])
+  const rows=structured ? ordered.map(name=>[
+    plain(name),...axis.map(key=>subjects.get(name).get(key)||[])
   ]) : facts.map(f=>[plain(f.subject||f.source.title),[f],plain(f.source.date||missing)]);
   const extra=structured?facts.filter(x=>!x.hasCells):[];
+  const paired=charts.length===1 && charts[0].type!=="bar" && columns.length===2 &&
+    charts[0].items.every(i=>i.name.length<=15 && i.text.length<=15);
   const heading=structured?tr("項目別の比較"):tr("出典別の整理");
   const hint=structured?tr("未確認は、今回の出典で値が得られなかった項目です。"):
     tr("共通の比較項目がないため、出典ごとに要点を並べています。");
@@ -98,9 +200,16 @@ function browserReport(record, meta) {
   const byline=[meta,tr("出典 {0}件",{0:sources.length})].join("  ·  ");
   const number=i=>String(i).padStart(2,"0");
   function chartHtml() {
-    const figures=charts.map(c=>`<figure><figcaption>${esc(c.title)}</figcaption>
-      ${c.items.map(i=>`<div><span>${esc(i.name)}</span><strong>${esc(i.text)} ${i.refs.map(n=>cite(sources[n-1])).join(" ")}</strong>
-        <i aria-hidden="true"><i style="width:${i.percent}%"></i></i></div>`).join("")}</figure>`);
+    const figures=charts.map(c=>{
+      const caption=`<figcaption>${esc(c.title)}</figcaption>`;
+      if (c.type!=="bar") {
+        const alt=c.items.map(i=>i.name+" "+i.text).join(", ");
+        return `<figure data-chart="${c.type}">${caption}<img class="wr-plot" alt="${esc(alt)}" src="data:image/png;base64,${plot(c)}"></figure>`;
+      }
+      return `<figure data-chart="bar">${caption}
+        ${c.items.map(i=>`<div><span>${esc(i.name)}</span><strong>${esc(i.text)} ${i.refs.map(n=>cite(sources[n-1])).join(" ")}</strong>
+          <i aria-hidden="true"><i style="width:${i.percent}%"></i></i></div>`).join("")}</figure>`;
+    });
     return `<div class="wr-charts">${figures.join("")}</div><small class="wr-scale">${scale}</small>`;
   }
   function diagramHtml() {
@@ -115,7 +224,8 @@ function browserReport(record, meta) {
     return `<article class="wr-document">
       <header><b>DayShirube　/　${label(full)}</b><h3>${esc(title)}</h3><small>${esc(byline)}</small></header>
       ${full && summary?`<section class="wr-lead"><b>${tr("結論")}</b><p>${esc(summary)}</p></section>`:""}
-      ${section(heading,(full && charts.length?chartHtml():"")+table()+`<small>${hint}</small>`)}
+      ${section(heading,full && paired?`<div class="wr-pair">${chartHtml()}${table()}</div>`:
+        (full && charts.length?chartHtml():"")+table()+`<small>${hint}</small>`)}
       ${notes.length?section(full?tr("根拠"):tr("その他の調査結果"),full?diagramHtml():`<ul>${notes.map(x=>`<li>${content(x)}</li>`).join("")}</ul>`):""}
       ${full && questions.length?section(tr("次に確認すること"),`<ul>${questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`):""}
       ${section(tr("出典"),sources.map(s=>`<button type="button" class="wr-link" data-investigate="source" data-index="${s.index}"><span>[${s.n}] ${esc(s.title)}</span><small>${esc([new URL(s.url).hostname,s.date].filter(Boolean).join(" · "))}</small></button>`).join(""))}
@@ -167,7 +277,7 @@ function browserReport(record, meta) {
     }
     add("heading",heading);
     if (full && charts.length) {
-      blocks.push({kind:"charts",scale,charts:charts.map(c=>({title:c.title,
+      blocks.push({kind:"charts",scale,paired,charts:charts.map(c=>({title:c.title,type:c.type,png:c.type==="bar"?undefined:plot(c),
         items:c.items.map(i=>({name:i.name,percent:i.percent,text:i.text+" "+i.refs.map(n=>"["+n+"]").join(" ")}))}))});
     }
     const grid=[columns,...rows.map(row=>row.map(c=>textCell(c,x=>x)))];
@@ -175,7 +285,7 @@ function browserReport(record, meta) {
     for (let i=1;i<columns.length;i+=5) {
       blocks.push({kind:"table",rows:grid.map(row=>[row[0],...row.slice(i,i+5)])});
     }
-    add("note",hint);
+    if (!full || !paired) add("note",hint);
     const notes=full?facts:extra;
     if (notes.length) {
       add("heading",full?tr("根拠"):tr("その他の調査結果"));
@@ -260,6 +370,14 @@ async function browserReportWord(blocks) {
       const px=Math.floor((col-320)/15);
       const cells=b.charts.map((chart,k)=>{
         const content=[new W.Paragraph({spacing:{after:60},children:[run(chart.title,{bold:true,size:20})]})];
+        if (chart.png) {
+          const data=Uint8Array.from(atob(chart.png),c=>c.charCodeAt(0));
+          const w=Math.min(px,440);
+          const image=new W.ImageRun({type:"png",data,transformation:{width:w,height:Math.round(w*.45)},
+            altText:{title:chart.title,description:chart.items.map(i=>i.name+" "+i.text).join(", "),name:chart.title}});
+          content.push(new W.Paragraph({alignment:W.AlignmentType.CENTER,children:[image]}));
+          return figureCell(col,"F6F9FA",content);
+        }
         for (const item of chart.items) {
           content.push(new W.Paragraph({spacing:{before:40,after:0},keepNext:true,
             children:[run(item.name+"  ",{size:18}),run(item.text,{bold:true,size:18})]}),

@@ -66,3 +66,10 @@ dialog.ask.wb-investigate.wr-wide { width:min(880px,calc(100vw - 32px)) }
   .wr-evidence>div { grid-template-columns:minmax(0,1fr) }
   .wr-evidence span { transform:rotate(90deg);line-height:1.2 }
 }
+.wr-charts .wr-plot { display:block;width:100%;max-width:440px;margin:8px auto;border-radius:6px }
+@media (min-width:800px) {
+  .wr-pair { display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:14px;align-items:start }
+  .wr-pair .wr-scroll { grid-area:1/2 }
+  .wr-pair .wr-scale { grid-column:1/-1;margin-bottom:0 }
+  .wr-pair .wr-scroll :is(th,td) { min-width:0 }
+}

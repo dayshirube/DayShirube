@@ -88,6 +88,15 @@ class ResearchTests(unittest.TestCase):
             with self.subTest(percent=value), self.assertRaises(ValueError):
                 research.report_pdf([charts], self.fail)
 
+    def test_pdf_rejects_external_or_invalid_plot_data(self):
+        item = {"name": "A", "text": "50%", "percent": 50}
+        chart = {"type": "pie", "title": "Mix", "items": [item, item]}
+        for image in ("https://example.org/img", "%%%invalid", None,
+                      base64.b64encode(b"<svg/>").decode("ascii"), "A" * 500001):
+            with self.subTest(size=len(image or "")), self.assertRaises(ValueError):
+                research.report_pdf([{"kind": "charts", "scale": "Mix",
+                                      "charts": [dict(chart, png=image)]}], self.fail)
+
     def test_comparison_cells_stay_with_their_source(self):
         source = REPORT["findings"][0]
         entry = dict(source, subject=" Demo ", criteria=[

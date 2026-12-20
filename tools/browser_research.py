@@ -25,6 +25,8 @@ PROMPT = """公開Webの調査だけを行う。必ずウェブ検索を実行�
 findingsは裏付けがあるものだけ3〜6件。URLを創作しない。検索結果一覧を出典にしない。
 比較できる場合は、1件のfindingに1対象・1出典だけを記載。同一対象のsubjectは表記を統一する。
 全対象で共通の比較項目を最大5つ選び、同じ項目には同じlabelを使う。各出典で確認できた値だけをcriteriaに入れる。
+推移を調べるときは同じ系列の3〜6時点を各1件とし、subjectを観測時点（例：2025年、2025Q2、2025-04、2025-04-01）の同じ粒度でそろえる。資料の日付と区別する。
+内訳を調べるときは同じ資料の同一母集団に属する重複のない全区分を各1件とし、subjectを区分名、labelを「売上構成比」など、valueを出典どおりの百分率にする。合計を合わせるための補正や「その他」の捏造をしない。独立した率は構成比と呼ばない。
 推測して補わない。比較に適さない場合はsubjectを空文字、criteriaを空配列とする。
 根拠が弱いことや食い違いはquestionsに最大3件。根拠がなければfindingsは空にする。
 """
@@ -76,12 +78,12 @@ def parse_report(text):
 
 
 def report_pdf(blocks, write_pdf):
-    """Accept plain text, table cells and public links only, never client HTML or a destination path."""
+    """Accept structured data and bounded chart PNGs, never client HTML or a destination path."""
     import base64
     from html import escape
 
     invalid = "PDFにする調査結果の形式を確認してください。"
-    if not isinstance(blocks, list) or not 1 <= len(blocks) <= 64 or len(json.dumps(blocks, ensure_ascii=False)) > 180_000:
+    if not isinstance(blocks, list) or not 1 <= len(blocks) <= 64 or len(json.dumps(blocks, ensure_ascii=False)) > 1_200_000:
         raise ValueError(invalid)
 
     def text(value):
@@ -90,7 +92,7 @@ def report_pdf(blocks, write_pdf):
         return escape(value)
 
     parts = ["""<!doctype html><html lang="ja"><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
 <style>
 @page {
   size:A4;margin:16mm 17mm 20mm;
@@ -125,6 +127,14 @@ td:first-child{font-weight:bold}
 .charts{display:flex;gap:10pt;break-inside:avoid;break-after:avoid}
 figure{flex:1 1 0;min-width:0;margin:0;border:.7pt solid #cddde3;border-radius:4pt;padding:6pt 9pt 9pt}
 figcaption{font-weight:bold;font-size:10pt}
+figure img{display:block;width:100%;max-width:105mm;margin:4pt auto}
+.pair{display:grid;grid-template-columns:58% 1fr;column-gap:9pt;align-items:start;break-inside:avoid}
+.pair table{grid-area:1/2;margin:0}
+.pair small{grid-column:1/-1}
+body:has(figure img) h2{margin:12pt 0 5pt}
+body:has(figure img) :is(th,td){padding:4pt 6pt}
+body:has(figure img) .evidence{margin:3pt 0}
+body:has(figure img) .evidence :is(span,strong){padding:3pt 6pt}
 figure div{display:flex;align-items:baseline;justify-content:space-between;gap:5pt;font-size:9pt;margin-top:4pt}
 figure i{display:block;height:5pt;background:#e5edf1;border-radius:2pt}
 figure i i{background:#128878}
@@ -136,7 +146,9 @@ figure+figure i i{background:#467db8}
 .evidence b{place-self:center;color:#087769;font-size:13pt}
 </style><body>"""]
     tags = {"title": "h1", "heading": "h2", "body": "p", "note": "small"}
-    for block in blocks:
+    plot_count = 0
+    paired = False
+    for index, block in enumerate(blocks):
         if not isinstance(block, dict):
             raise ValueError(invalid)
         kind = block.get("kind")
@@ -144,18 +156,41 @@ figure+figure i i{background:#467db8}
             charts = block.get("charts")
             if not isinstance(charts, list) or not 1 <= len(charts) <= 2:
                 raise ValueError(invalid)
+            paired = (block.get("paired") is True and index+1 < len(blocks)
+                      and isinstance(blocks[index+1], dict) and blocks[index+1].get("kind") == "table")
+            if paired:
+                parts.append('<div class="pair">')
             parts.append('<div class="charts">')
             for chart in charts:
                 items = chart.get("items") if isinstance(chart, dict) else None
                 if not isinstance(items, list) or not 2 <= len(items) <= 6:
                     raise ValueError(invalid)
                 parts.append(f'<figure><figcaption>{text(chart.get("title"))}</figcaption>')
+                plot = chart.get("type", "bar")
+                if plot not in ("bar", "line", "pie"):
+                    raise ValueError(invalid)
+                if plot != "bar":
+                    plot_count += 1
+                    png = chart.get("png")
+                    if plot_count > 2 or not isinstance(png, str) or len(png) > 500_000:
+                        raise ValueError(invalid)
+                    try:
+                        data = base64.b64decode(png, validate=True)
+                    except ValueError:
+                        raise ValueError(invalid) from None
+                    if (not data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+                            or int.from_bytes(data[16:20], "big") != 1200
+                            or int.from_bytes(data[20:24], "big") != 540
+                            or not data.endswith(b"IEND\xaeB`\x82")):
+                        raise ValueError(invalid)
+                    parts.append(f'<img alt="{text(chart.get("title"))}" src="data:image/png;base64,{png}">')
                 for item in items:
                     percent = item.get("percent") if isinstance(item, dict) else None
                     if type(percent) not in (int, float) or not 0 <= percent <= 100:
                         raise ValueError(invalid)
-                    parts.append(f'<div><span>{text(item.get("name"))}</span><b>{text(item.get("text"))}</b></div>'
-                                 f'<i><i style="width:{percent}%"></i></i>')
+                    if plot == "bar":
+                        parts.append(f'<div><span>{text(item.get("name"))}</span><b>{text(item.get("text"))}</b></div>')
+                        parts.append(f'<i><i style="width:{percent}%"></i></i>')
                 parts.append('</figure>')
             parts.append(f'</div><small>{text(block.get("scale"))}</small>')
         elif kind == "evidence":
@@ -174,6 +209,9 @@ figure+figure i i{background:#467db8}
                 if not i:
                     parts.append("</thead><tbody>")
             parts.append("</tbody></table>")
+            if paired:
+                parts.append("</div>")
+                paired = False
         elif kind == "source":
             url = block.get("url")
             if not isinstance(url, str) or not url.startswith(("https://", "http://")) or not public_name(url):
