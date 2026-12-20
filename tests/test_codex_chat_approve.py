@@ -120,6 +120,91 @@ class CodexChatApprove(unittest.TestCase):
         stack.enter_context(patch("agents.Codex.bin", return_value=str(fake)))
         stack.callback(lambda: [tasks.chat_stop(job) for job in list(tasks.CHAT_JOBS)])
 
+    def prepared(self):
+        import voice_connect
+        self.assertEqual(tasks.chat_voice_connect({"agent": "claude", "mode": "safe"}), {})
+        ticket = tasks.chat_voice_connect({"action": "voice-connect", "agent": "codex", "mode": "safe"})["ticket"]
+        self.addCleanup(voice_connect.cancel, ticket)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            item = voice_connect._pending
+            if item and item.ready:
+                self.assertFalse((self.root / "policy.txt").exists())
+                self.assertFalse((self.root / "turn.json").exists())
+                self.assertFalse(tasks.CHAT_JOBS)
+                return item
+            time.sleep(0.01)
+        self.fail("Codex did not initialize")
+
+    def test_voice_connect_is_one_use_with_real_approval_flow(self):
+        import voice_connect
+        item = self.prepared()
+        proc = item.proc
+        job = tasks.chat_start_request(dict(message="first question", agent="codex", voice_fast=True,
+                                            voice_ticket=item.ticket), local_controls=True)
+        self.assertEqual(job, item.job)
+        self.assertIs(tasks.CHAT_JOBS[job]["proc"], proc)
+        self.assertEqual(tasks.CHAT_JOBS[job]["history_turn"].token, item.segment)
+        with voice_connect.claim(item.ticket) as again:
+            self.assertIsNone(again)
+        tasks.chat_approve_answer(job, self.approve(job)["id"], False)
+        self.wait(job, lambda result: result["done"])
+        self.assertTrue(proc.voice_stderr.closed)
+
+    def test_prepared_connection_never_crosses_settings_or_recording_policy(self):
+        for params in ({"mode": "auto"}, {"message": "do not log this"}):
+            item = self.prepared()
+            proc = item.proc
+            job = tasks.chat_start_request({**dict(message="hello", agent="codex", voice_fast=True,
+                                                   voice_ticket=item.ticket), **params}, local_controls=True)
+            self.assertIsNot(tasks.CHAT_JOBS[job]["proc"], proc)
+            self.assertIsNotNone(proc.poll())
+            tasks.chat_approve_answer(job, self.approve(job)["id"], False)
+            self.wait(job, lambda result: result["done"])
+            tasks.CHAT_JOBS.clear()
+            for path in ("policy.txt", "turn.json"):
+                (self.root / path).unlink()
+
+    def test_voice_setup_rechecks_workspace_protection(self):
+        import voice_connect
+        item = self.prepared()
+        proc = item.proc
+        with patch("journal_owner.enabled", return_value=True), voice_connect.claim(item.ticket) as connection:
+            self.assertIsNone(connection.use(item.root, item.cwd, item.argv, item.env, item.sandbox))
+        self.assertIsNotNone(proc.poll())
+
+    def test_cancel_while_waiting_for_initialize_reply(self):
+        import voice_connect
+        fake = self.root / "codex"
+        fake.write_text("#!/usr/bin/env python3\nimport time\ntime.sleep(60)\n")
+        req = {"action": "voice-connect", "agent": "codex", "mode": "safe"}
+        ticket = tasks.chat_voice_connect(req)["ticket"]
+        self.addCleanup(voice_connect.cancel, ticket)
+        item = voice_connect._pending
+        deadline = time.monotonic() + 5
+        while item.proc is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        proc = item.proc
+        self.assertIsNotNone(proc)
+        self.assertIsNone(tasks.chat_voice_connect(req)["ticket"])
+        voice_connect.cancel(ticket)
+        proc.wait(timeout=3)
+        self.assertIsNone(voice_connect._pending)
+        self.assertFalse(tasks.CHAT_JOBS)
+
+    def test_cancel_or_expire_voice_setup(self):
+        import voice_connect
+        item = self.prepared()
+        proc = item.proc
+        tasks.chat_voice_connect({"action": "voice-disconnect", "ticket": item.ticket})
+        self.assertIsNotNone(proc.poll())
+        item = self.prepared()
+        proc = item.proc
+        item.deadline = 0
+        with voice_connect.claim(item.ticket) as connection:
+            self.assertIsNone(connection.use(item.root, item.cwd, item.argv, item.env, item.sandbox))
+        self.assertIsNotNone(proc.poll())
+
     def test_connection_checks_chat_start_before_exec(self):
         exe = str(self.root / "codex")
         codex_connection.test_connection(exe, self.root, workspace=self.root)

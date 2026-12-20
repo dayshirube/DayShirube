@@ -543,10 +543,54 @@ def chat_agents(agent_ids=None) -> list[dict]:
     return out if agent_ids is None else [a for a in out if a["id"] in agent_ids]
 
 
+def _chat_env(env, exe, language):
+    # Keep bundled executables ahead of any other CLI versions.
+    dirs = [str(Path(exe).resolve().parent), str(Path(exe).parent), str(Path.home() / ".local" / "bin")]
+    env["PATH"] = os.pathsep.join(dict.fromkeys(dirs)) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
+    env["DAYSHIRUBE_REPLY_LANGUAGE"] = language
+
+
+def chat_voice_connect(req):
+    import voice_connect
+    from secrets_vault import agent_env
+
+    if req.get("action") == "voice-disconnect":
+        voice_connect.cancel(req.get("ticket"))
+        return {}
+    mode = req.get("mode")
+    if req.get("agent") != "codex" or mode not in ("safe", "auto", "unrestricted"):
+        return {}
+    import autoreload
+    with _CHAT_LOCK:
+        if autoreload.RESTARTING.is_set() or not _chat_has_slot("codex"):
+            return {}
+    project, place = req.get("project"), req.get("cwd")
+    if place and project:
+        cwd = registered_chat_folder(project, place)
+    else:
+        cwd = chat_place_dir(place) if place else _chat_cwd(project, None)
+    agent = chat_agent_adapter("codex")
+    exe = agent.workspace_bin(ROOT)
+    if not exe:
+        return {}
+    roots = _chat_mentioned_dirs("", cwd)
+    argv = codex_chat.argv(exe, ROOT.resolve(), mode, roots=roots)
+    env = dict(os.environ, BRIDGE_HOME=str(ROOT))
+    _chat_env(env, exe, load_ui()["language"])
+    env = agent_env(agent.process_env(env))
+    return {"ticket": voice_connect.begin(ROOT, cwd, argv, env, _codex_sandbox(mode, roots))}
+
+
+def _codex_sandbox(mode, roots):
+    if mode == "unrestricted":
+        return None
+    return {"roots": [ROOT.resolve(), *roots], "network": mode == "auto"}
+
+
 def _chat_start_agent(agent_id: str, message: str, session: str | None, model: str | None, mode: str,
                       cwd: Path, title: str | None, images, *, thread: str | None, handoff_from: str | None,
                       seg: dict | None = None, through: int | None = None, language: str = "ja", effort: str | None = None,
-                      extra_system: str = "", skill_hint: str = "", replacement: str | None = None, request_id: str | None = None,
+                      extra_system: str = "", skill_hint: str = "", connection=None, replacement: str | None = None, request_id: str | None = None,
                       ask: bool = False, remember_approvals: bool = False, auto_handoff: bool = False,
                       service_tier: str | None = None, plan: dict | None = None, plan_how: str = "", effects=None) -> str:
     import base64, json, subprocess, tempfile, threading, time, uuid
@@ -632,12 +676,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     else:
         argv = ag.argv(exe, text, session, model or None, mode, cwd, ROOT.resolve(), paths, system, **extra)
     env = dict(os.environ, BRIDGE_HOME=str(ROOT))
-    # 実体のフォルダ（同じ版の codex-code-mode-host などがある）・リンクのフォルダ・~/.local/bin を先に
-    dirs = [str(Path(exe).resolve().parent), str(Path(exe).parent), str(Path.home() / ".local" / "bin")]
-    env["PATH"] = os.pathsep.join(dict.fromkeys(dirs)) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
-    env["BRIDGE_HOME"] = str(ROOT)
+    _chat_env(env, exe, language)
     env["DAYSHIRUBE_CHAT_JOB"] = jid
-    env["DAYSHIRUBE_REPLY_LANGUAGE"] = language
     if agent_id == "bridge-ai":
         env["DAYSHIRUBE_AI_REQUEST_ID"] = request_id
         env["DAYSHIRUBE_AI_SPEED"] = service_tier or "default"
@@ -645,7 +685,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     import ai_history
     turn = ai_history.Turn(ROOT, job, env, jid, agent_id, (seg or {}).get("message") or message,
-                           session, thread, job.get("history_turn"))
+                           session, thread, job.get("history_turn"), segment=connection.segment if connection else None)
     bridge_approvals = chat_approve.Approvals(job["events"].append) if ask_bridge else None
     if bridge_approvals is not None:
         env.update(bridge_approvals.agent_env())
@@ -660,12 +700,12 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     try:
         user_rec = {"role": "user", "text": message, **({"nimg": len(imgs), "img_paths": _chat_user_images(imgs)} if imgs else {})}
         if app_server:
-            # 標準出力で RPC を待っている間も、エラー出力で子プロセスを詰まらせない。
-            with stderr_path.open("wb") as stderr:
-                proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
-                                        text=True, env=env, start_new_session=True,
-                                        codex=None if mode == "unrestricted" else {
-                                            "roots": [ROOT.resolve(), *roots], "network": mode == "auto"})
+            sandbox = _codex_sandbox(mode, roots)
+            proc = connection.use(ROOT, cwd, argv, env, sandbox) if connection else None
+            connected = proc is not None
+            if not connected:
+                with stderr_path.open("wb") as stderr:
+                    proc = codex_chat.launch(ROOT, argv, cwd, env, stderr, sandbox)
         else:
             proc = journal_owner.launch(ROOT, argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     text=True, env=env, start_new_session=True)
@@ -708,7 +748,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                                        message=text, images=paths, blocked=guard.blocked if guard else None,
                                        sandbox="danger-full-access" if mode == "unrestricted" else "workspace-write",
                                        service_tier=service_tier, show_key_form=remember_approvals,
-                                       guard=proc.guard)
+                                       guard=proc.guard, connected=connected)
         else:
             stream = _chat_json_lines(proc.stdout)
         for j in stream:
@@ -786,8 +826,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                     measurement.tool(e)
                 job["events"].append(e)
         if app_server:
-            with stderr_path.open("rb") as stderr:
-                stderr.seek(max(0, stderr_path.stat().st_size - 4096))
+            with (proc.voice_stderr if connected else stderr_path.open("rb")) as stderr:
+                stderr.seek(max(0, os.fstat(stderr.fileno()).st_size - 4096))
                 err = stderr.read().decode(errors="replace")
         else:
             err = proc.stderr.read()
@@ -1061,6 +1101,9 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
         context["phone_delivery"] = phone_delivery
     if req.get("screen"):
         context["screen"] = req["screen"]
+    if (local_controls and req.get("voice_fast") is True and isinstance(req.get("voice_ticket"), str)
+            and not req.get("session") and not development and req.get("agent") == "codex"):
+        context["voice_ticket"] = req["voice_ticket"]
     return chat_start(str(req.get("message") or ""), req.get("session") or None, req.get("model") or None,
                       req.get("mode") or "safe", req.get("project") or None, str(req.get("title") or "")[:60] or None,
                       req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
@@ -1072,7 +1115,7 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
 def chat_start(message: str, session: str | None, model: str | None, mode: str, project: str | None = None,
                title: str | None = None, images=None, agent: str | None = None, handoff_from: str | None = None,
                active_session: str | None = None, handoff_note: str | None = None, effort: str | None = None,
-               ask: bool = True, folder: Path | None = None, request_id: str | None = None,
+               ask: bool = True, folder: Path | None = None, request_id: str | None = None, voice_ticket=None,
                local_controls: bool = False, development: bool = False, service_tier: str | None = None,
                place: str | None = None, phone_delivery=None, screen: dict | None = None) -> str:
     """folder: 動かすフォルダ（依頼元の会話と同じフォルダで新しい会話を始めるとき。_chat_cwd で確かめた値を渡す）。
@@ -1251,7 +1294,13 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if new_development:
             cwd = chat_development.create(source, ROOT)
         try:
-            jid = start(message, resume, model, mode, cwd, title, images, effort=effort, **options)
+            import voice_connect
+            eligible = local_controls and ask and agent == "codex" and not resume and mode != "reply" and not effects.private
+            with voice_connect.claim(voice_ticket) as connection:
+                if connection and eligible:
+                    effects.id = connection.job
+                    options.update(connection=connection, effects=effects)
+                jid = start(message, resume, model, mode, cwd, title, images, effort=effort, **options)
         except Exception:
             effects.save()
             if new_development and not any(j.get("cwd") == str(cwd) for j in CHAT_JOBS.values()):

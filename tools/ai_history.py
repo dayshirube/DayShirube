@@ -93,9 +93,9 @@ def no_record(message):
 class Turn:
     """One agent's part of a request. Handoffs keep the first message reference."""
 
-    def __init__(self, root, job, env, jid, agent, message, session, thread, previous=None):
+    def __init__(self, root, job, env, jid, agent, message, session, thread, previous=None, *, segment=None):
         self.root = root
-        self.token = uuid.uuid4().hex
+        self.token = segment or uuid.uuid4().hex
         self.disabled = previous.disabled if previous else no_record(message)
         self.context = {"request": jid, "segment": self.token, "agent": agent}
         if previous:

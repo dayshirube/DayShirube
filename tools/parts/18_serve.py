@@ -1359,6 +1359,10 @@ def serve(port: int = 8765) -> None:
                     return self._json(403, {"error": "forbidden"})
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") in ("voice-connect", "voice-disconnect"):
+                        if not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
+                        return self._json(200, chat_voice_connect(req))
                     if req.get("action") == "history-restore-skill":
                         if not self._term_ok():
                             return self._json(403, {"error": "forbidden"})

@@ -38,6 +38,18 @@ def argv(exe: str, workspace: Path, mode: str, *, state: Path | None = None, opt
     ]
 
 
+def launch(root, argv, cwd, env, stderr, sandbox):
+    import journal_owner
+    return journal_owner.launch(root, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=stderr, text=True, env=env, start_new_session=True, codex=sandbox)
+
+
+def initialize(proc, guard):
+    _send(proc, id=1, method="initialize", params={
+        "clientInfo": {"name": "DayShirube", "version": "1"},
+        **({"capabilities": {"experimentalApi": True}} if guard else {})})
+
+
 def _send(proc, **packet) -> None:
     proc.stdin.write(json.dumps(packet) + "\n")
     proc.stdin.flush()
@@ -162,7 +174,7 @@ def _close(proc) -> None:
 
 def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None, effort: str | None,
            message: str | Callable[[], str], images: list[Path], blocked=None, sandbox: str = "workspace-write",
-           service_tier: str | None = None, show_key_form: bool = False, guard=None):
+           service_tier: str | None = None, show_key_form: bool = False, guard=None, connected=False):
     """guard: journal_codex.Guard when Codex itself must keep the books read-only (owner mode)."""
     thread = {"cwd": str(cwd), "sandbox": sandbox, "approvalPolicy": "on-request" if approvals else "never",
               "approvalsReviewer": "user"}
@@ -179,8 +191,10 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
     resource_timeout = None
     pool = prompt = None
     try:
-        _send(proc, id=1, method="initialize", params={
-            "clientInfo": {"name": "DayShirube", "version": "1"}, **({"capabilities": {"experimentalApi": True}} if guard else {})})
+        if connected:
+            _send(proc, id=2, method="thread/start", params=thread)
+        else:
+            initialize(proc, guard)
         # Let initialization and thread creation progress during the brief.
         if callable(message):
             pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice-brief")
