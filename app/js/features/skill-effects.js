@@ -27,9 +27,13 @@ function effectForm(request, key, label, rating, reason, revision) {
 }
 
 function effectFeedback(m) {
-  return `<details class="effect-feedback"><summary>${tr("スキルの評価（任意）")} · ${m.items.map(i=>esc(i.name)).join(" / ")}</summary>
-    ${m.items.map(i=>effectForm(m.job,i.key,i.name)).join("")}
-    <a href="#/toolbox?effects=1">${tr("スキルの効果")}</a></details>`;
+  if (!m.items.length) return "";
+  const multiple = m.items.length > 1;
+  return `<details class="effect-feedback chat-feedback ds-group ds-card" data-detail-key="feedback-${esc(m.job)}">
+    <summary${multiple ? ' class="multi"' : ""}>${DSUI.icon.right}<span>${tr("スキルの評価（任意）")}</span>
+      <span class="feedback-name">${esc(m.items[0].name)}</span>${multiple ? `<small>+${m.items.length - 1}</small>` : ""}</summary>
+    ${m.items.map(i=>effectForm(m.job,i.key,multiple ? i.name : "")).join("")}
+    <a href="#/toolbox?effects=1">${I.chart}${tr("スキルの効果")}</a></details>`;
 }
 
 document.addEventListener("click", async e => {
