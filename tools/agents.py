@@ -190,8 +190,13 @@ class Codex(Agent):
         k = it.get("type") or it.get("item_type")
         if t == "thread.started":
             return [{"k": "init", "session": j.get("thread_id"), "model": None}]
+        if t == "item.started" and k in ("agent_message", "assistant_message"):
+            if it.get("phase") == "commentary":
+                st.setdefault("commentary", set()).add(it.get("id"))
+            return []
         if t == "item.delta":
-            return [{"k": "delta", "id": it.get("id"), "text": it.get("text") or ""}]
+            phase = {"phase": "commentary"} if it.get("id") in st.get("commentary", ()) else {}
+            return [{"k": "delta", "id": it.get("id"), "text": it.get("text") or "", **phase}]
         if t == "turn.plan.updated":
             event = chat_steps.snapshot(j.get("plan"))
             return [event] if event else []
@@ -203,7 +208,9 @@ class Codex(Agent):
             return [{"k": "tool", "name": "Bash", "text": command[:160], **codex_command_words(it)}]
         if t == "item.completed":
             if k in ("agent_message", "assistant_message"):
-                return [{"k": "text", "id": it.get("id"), "text": it.get("text") or ""}]
+                commentary = it.get("phase") == "commentary" or it.get("id") in st.get("commentary", ())
+                phase = {"phase": "commentary"} if commentary else {}
+                return [{"k": "text", "id": it.get("id"), "text": it.get("text") or "", **phase}]
             if k == "command_execution":
                 events = []
                 code = it.get("exit_code")

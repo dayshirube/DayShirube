@@ -1,0 +1,150 @@
+"""Local Japanese speech for the desktop chat. No download or cloud fallback."""
+from __future__ import annotations
+
+import atexit
+import json
+import os
+import select
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path.home() / ".cache" / "dayshirube" / "qwen3-tts"
+_LOCK = threading.Lock()
+_worker = None
+_idle = None
+
+
+def available() -> bool:
+    return (sys.platform == "darwin" and os.access(ROOT / "env/bin/python", os.X_OK)
+            and (ROOT / "model/model.safetensors").is_file()
+            and (ROOT / "model/speech_tokenizer/config.json").is_file())
+
+
+def _close():
+    global _worker
+    proc, _worker = _worker, None
+    if proc:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        proc.wait()
+        proc.stdin.close()
+        proc.stdout.close()
+
+
+atexit.register(_close)
+
+
+def _expire():
+    with _LOCK:
+        if _idle is threading.current_thread():
+            _close()
+
+
+def _start():
+    global _worker
+    if _worker is None or _worker.poll() is not None:
+        _close()
+        _worker = subprocess.Popen(
+            [str(ROOT / "env/bin/python"), "-I", str(Path(__file__).with_name("qwen_worker.py").resolve())],
+            cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            start_new_session=True, env={**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONUTF8": "1"})
+    return _worker
+
+
+def _schedule_expiry():
+    global _idle
+    if _idle:
+        _idle.cancel()
+    _idle = threading.Timer(300, _expire)
+    _idle.daemon = True
+    _idle.start()
+
+
+def _warmup():
+    # Preload weights during the model's response time. No text is submitted.
+    if not available() or not _LOCK.acquire(blocking=False):
+        return False
+    try:
+        _start()
+        _schedule_expiry()
+        return True
+    except OSError:
+        return False
+    finally:
+        _LOCK.release()
+
+
+def _stream(request, connection, write):
+    """Serialize inference. Drop the worker on disconnect to discard unfinished audio."""
+    global _idle
+    with _LOCK:
+        if _idle:
+            _idle.cancel()
+            _idle = None
+        try:
+            proc = _start()
+            proc.stdin.write(json.dumps(request).encode() + b"\n")
+            proc.stdin.flush()
+            pending = b""
+            deadline = time.monotonic() + 120
+            while True:
+                ready, _, _ = select.select([proc.stdout, connection], [], [], 1)
+                if connection in ready or time.monotonic() > deadline:
+                    raise ConnectionError("Speech interrupted")
+                if proc.stdout not in ready:
+                    continue
+                data = os.read(proc.stdout.fileno(), 32768)
+                if not data:
+                    raise ConnectionError("Speech worker stopped")
+                deadline = time.monotonic() + 120
+                pending += data
+                while b"\n" in pending:
+                    line, pending = pending.split(b"\n", 1)
+                    write(line + b"\n")
+                    if line == b'{"done":true}':
+                        _schedule_expiry()
+                        return
+        except Exception:
+            _close()
+            raise
+
+
+def handle(handler):
+    try:
+        size = int(handler.headers.get("Content-Length") or 0)
+        if not 0 < size <= 4096:
+            raise ValueError
+        req = json.loads(handler.rfile.read(size))
+        if not isinstance(req, dict):
+            raise ValueError
+        if req.get("action") == "warmup":
+            return handler._json(200, {"started": _warmup()})
+        if req.get("action") == "status":
+            return handler._json(200, {"ready": available(), "autoRead": (ROOT / "auto-read").is_file()})
+        text, rate = req.get("text"), req.get("rate", 1.08)
+        if not isinstance(text, str) or not text.strip() or len(text) > 140:
+            raise ValueError
+        if type(rate) not in (int, float) or not 0.75 <= rate <= 1.3:
+            raise ValueError
+    except ValueError:
+        return handler._json(400, {"error": "Invalid speech request"})
+    if not available():
+        return handler._json(503, {"error": "Local voice unavailable"})
+    handler.send_response(200)
+    handler.send_header("Content-Type", "application/x-ndjson")
+    handler.send_header("Cache-Control", "no-store")
+    handler.send_header("Connection", "close")
+    handler.close_connection = True
+    handler.end_headers()
+    try:
+        _stream({"text": text, "rate": rate}, handler.connection, handler.wfile.write)
+    except OSError:
+        # The client treats a missing completion record as a failed synthesis.
+        return
