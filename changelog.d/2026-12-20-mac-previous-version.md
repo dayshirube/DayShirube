@@ -1,1 +1,0 @@
-- The Mac app keeps the version you had before an update. Go back from Settings → About, or from the error window when the new version does not open; your data stays.

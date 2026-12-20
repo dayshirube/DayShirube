@@ -1,1 +1,0 @@
-- Cloud Operations explains a failed first read and offers to try again, instead of staying on the loading screen.

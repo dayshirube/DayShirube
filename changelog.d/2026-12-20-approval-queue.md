@@ -1,1 +1,0 @@
-- Approval cards in the bottom right are answered oldest first: one open card, a summary of the next, and a count of the rest, sliding into place as you answer.

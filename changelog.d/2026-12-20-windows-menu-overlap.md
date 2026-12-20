@@ -1,1 +1,0 @@
-- Fix the Windows app hiding the top edge of every screen under its menu.

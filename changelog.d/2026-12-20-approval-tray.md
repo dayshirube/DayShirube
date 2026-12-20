@@ -1,1 +1,0 @@
-- Answer approval requests from any screen: waiting conversations line up in the bottom right with Allow and Deny, and a request now waits 30 minutes instead of 3.

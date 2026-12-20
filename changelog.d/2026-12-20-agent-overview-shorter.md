@@ -1,1 +1,0 @@
-- Shorten the AI Agents overview so usage details appear right below the remaining quota. The quota chart moved to Usage details, and queued work and results stay in their own tabs.

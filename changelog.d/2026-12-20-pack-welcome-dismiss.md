@@ -1,1 +1,0 @@
-- Closing a pack’s welcome card preserves the open screen while saving the dismissal.

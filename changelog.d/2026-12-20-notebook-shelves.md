@@ -1,1 +1,0 @@
-- Notebook: once a subject has five or more chapters, the textbook shows a few cards to read now and one shelf per area, with search, filters and a link from the map.

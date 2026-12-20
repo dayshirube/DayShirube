@@ -1,1 +1,0 @@
-- Jump straight to the allowance usage chart from the AI Agents overview.

@@ -1,1 +1,0 @@
-- Keep the work-type menu open and focused when agent recommendations finish refreshing.

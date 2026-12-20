@@ -1,1 +1,0 @@
-- Keep the AI Agents tab bar steady while switching between its screens.
