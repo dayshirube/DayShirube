@@ -16,6 +16,8 @@ import Security
 import WebKit
 
 let HOME = NSHomeDirectory()
+let APP_NAME = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "DayShirube"   // "DayShirube Dev" for the development app (tools/dev_app.py)
+let IS_DEV = APP_NAME == "DayShirube Dev"
 let LOG_PATH = HOME + "/Library/Logs/DayShirube.log"
 let PYTHON_PAGE = URL(string: "https://www.python.org/downloads/macos/")!
 let ZOOM_KEY = "dayshirube.pageZoom"
@@ -422,7 +424,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     observers.append(web.observe(\.title) { [weak self] w, _ in self?.window.title = (w.title?.isEmpty == false ? w.title! : "DayShirube") })
 
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    window.title = "DayShirube"
+    window.title = APP_NAME
+    if IS_DEV { window.subtitle = "Dev" }   // the page title replaces the window title, so keep the mark beside it
     window.minSize = NSSize(width: 480, height: 400)
     window.delegate = self
     window.isReleasedWhenClosed = false
@@ -475,6 +478,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   // A clicked OS notification: show its page in this window. Only DayShirube's own screen; anything else goes to the browser.
   @objc func openFromNotification(_ n: Notification) {
     guard let s = n.object as? String, let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") else { return }
+    if IS_DEV && !isLocal(u, port: port) { return }   // a click meant for the everyday app
     guard port != nil, isLocal(u, port: port) else { NSWorkspace.shared.open(u); return }
     log("open from notification: \(u.absoluteString)")
     web.load(URLRequest(url: u))
@@ -829,14 +833,14 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     func submenu(_ title: String, _ items: [NSMenuItem]) {
       let top = NSMenuItem(); let m = NSMenu(title: title); items.forEach { m.addItem($0) }; top.submenu = m; main.addItem(top)
     }
-    submenu("DayShirube", [
-      item("DayShirube について", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+    submenu(APP_NAME, [
+      item("\(APP_NAME) について", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       .separator(),
-      item("DayShirube を隠す", #selector(NSApplication.hide(_:)), "h"),
+      item("\(APP_NAME) を隠す", #selector(NSApplication.hide(_:)), "h"),
       item("ほかを隠す", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
       item("すべてを表示", #selector(NSApplication.unhideAllApplications(_:))),
       .separator(),
-      item("DayShirube を終了", #selector(NSApplication.terminate(_:)), "q"),
+      item("\(APP_NAME) を終了", #selector(NSApplication.terminate(_:)), "q"),
     ])
     submenu("編集", [
       item("取り消す", Selector(("undo:")), "z"), item("やり直す", Selector(("redo:")), "z", [.command, .shift]), .separator(),

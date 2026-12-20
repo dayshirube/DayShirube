@@ -955,7 +955,10 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
                                 overlap.add(path.relative_to(cwd).as_posix())
             commit = chat_development.finish_direct(cwd, job["development_baseline"], events, overlap=overlap, **options)
         else:
-            commit = chat_development.finish(APP, cwd, events, **options)
+            source = chat_development.source(APP, work_folders())
+            if not source:
+                raise ValueError("DayShirube 本体の Git フォルダが見つかりません")
+            commit = chat_development.finish(source, cwd, events, **options)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         error = str(exc)
         if job.get("development_baseline"):
@@ -981,9 +984,10 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
 
 def _chat_development_project() -> str | None:
     import chat_development
-    if chat_development.available(APP):
-        return next((f["project"] for f in work_folders()
-                     if f.get("project") and Path(f["path"]).resolve() == APP.resolve()), None)
+    folders = work_folders()
+    if source := chat_development.source(APP, folders):
+        return next((f["project"] for f in folders
+                     if f.get("project") and Path(f["path"]).resolve() == source), None)
     return None
 
 
@@ -1141,8 +1145,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         else:
             cwd = chat_place_dir(place) if place else _chat_cwd(project, None)
         new_development = development
+        source = chat_development.source(APP, work_folders())
         if development:
-            if (not local_controls or session or mode == "reply" or cwd != APP.resolve() or not chat_development.available(APP)
+            if (not local_controls or session or mode == "reply" or not source or cwd != source
                     or not (claude_like or agent == "codex" or account)):
                 raise ValueError("専用ブランチは、Git で管理された DayShirube 本体の新しい Claude Code・Codex チャットで使えます")
             if not message.strip() and not images:
@@ -1152,8 +1157,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                 raise ValueError("専用ブランチは元の会話で続けてください")
             development = local_controls and mode != "reply" and (claude_like or agent == "codex" or account)
         baseline = None
-        if (not development and local_controls and mode != "reply" and cwd == APP.resolve()
-                and chat_development.available(APP) and (claude_like or agent == "codex" or account)):
+        if (not development and local_controls and mode != "reply" and source and cwd == source
+                and (claude_like or agent == "codex" or account)):
             import subprocess
             try:
                 held = chat_development.load_held(ROOT, session)
@@ -1243,14 +1248,14 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             effects.picked()
             options["effects"] = effects
         if new_development:
-            cwd = chat_development.create(APP, ROOT)
+            cwd = chat_development.create(source, ROOT)
         try:
             jid = start(message, resume, model, mode, cwd, title, images, effort=effort, **options)
         except Exception:
             effects.save()
             if new_development and not any(j.get("cwd") == str(cwd) for j in CHAT_JOBS.values()):
                 try:
-                    chat_development.discard_unused(APP, cwd)
+                    chat_development.discard_unused(source, cwd)
                 except Exception as exc:
                     sys.stderr.write(f"未使用の専用ブランチを片付けられませんでした: {exc}\n")
             raise

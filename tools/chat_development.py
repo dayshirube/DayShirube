@@ -54,6 +54,22 @@ def available(source: Path) -> bool:
     return (source / ".git").exists()
 
 
+def source(core: Path, folders) -> Path | None:
+    """The DayShirube checkout whose chats may commit on their own.
+
+    Normally the running core itself. A released app has no Git history, so there the workspace names the checkout
+    with `development: true` in data/folders.yaml. Nothing is committed in a checkout that was not named.
+    """
+    if available(core):
+        return core.resolve()
+    for folder in folders:
+        if folder.get("development") is True:
+            path = Path(folder["path"]).expanduser().resolve()
+            if available(path) and (path / "tools" / "chat_development.py").is_file():
+                return path
+    return None
+
+
 def parent(workspace: Path) -> Path:
     return workspace.resolve() / ".bridge" / "chat-worktrees"
 

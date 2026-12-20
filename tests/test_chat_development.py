@@ -132,6 +132,39 @@ class ChatDevelopmentTest(unittest.TestCase):
         self.assertIn("commit", events[0])
         self.assertEqual(git(self.source, "show", "HEAD:direct.txt"), "direct second")
 
+    def _released_app(self, **folder):
+        """Run from a core without Git, with the checkout registered as a work folder."""
+        released = self.source.with_name("released")
+        released.mkdir()
+        (self.source / "tools").mkdir()
+        (self.source / "tools" / "chat_development.py").write_text("")
+        folders = [{"path": str(self.source), "project": "core", **folder}]
+        for name, value in {"APP": released, "work_folders": lambda: folders}.items():
+            patcher = patch.object(tasks, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_released_app_commits_in_the_named_checkout(self):
+        self._released_app(development=True)
+        self.assertEqual(tasks._chat_development_project(), "core")
+        _, events = self.turn("direct")
+        self.assertEqual(events, [{"k": "development", "commit": git(self.source, "rev-parse", "--short", "HEAD")}])
+        self.assertEqual(git(self.source, "show", "HEAD:direct.txt"), "direct")
+
+    def test_released_app_uses_a_worktree_of_the_named_checkout(self):
+        self._released_app(development=True)
+        job, events = self.turn("first", development=True)
+        self.assertEqual(events, [{"k": "development", "commit": git(Path(job["cwd"]), "rev-parse", "--short", "HEAD")}])
+        self.assertEqual(git(self.source, "rev-parse", "HEAD"), self.base)
+
+    def test_released_app_leaves_an_unnamed_checkout_alone(self):
+        self._released_app()
+        self.assertIsNone(tasks._chat_development_project())
+        job, events = self.turn("first")
+        self.assertEqual(events, [])
+        self.assertFalse(job["development"])
+        self.assertEqual(git(self.source, "rev-parse", "HEAD"), self.base)
+
     def test_direct_commit_leaves_existing_changes_uncommitted(self):
         _, events = self.turn("overlap")
         self.assertIn("開始前からの変更", events[0]["error"])

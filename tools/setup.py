@@ -7,6 +7,7 @@
                                                                （認証の確認・data/local.yaml・自動起動の付け替えまで。tools/join.py）
   追加のオプション（どちらにも付けられる）:
     --keep-default          このワークスペースを既定にしない
+    --workspace-only        ユーザー共通の設定（下の 4〜6）に触れず、ワークスペースの中だけを作る（開発版の見本データ用。tools/dev_app.py）
     --desktop-shortcut      Windows のデスクトップに「Bridge」を置く（ダブルクリックで WSL の serve を起動し、応答してからブラウザで開く）
     --remove-desktop-shortcut   上のショートカットを消す
     --mac-launcher          Mac 用。ワークスペースに「Bridge.command」を置く（ダブルクリックで serve を起動し、応答してからブラウザで開く。既にあれば作らない）
@@ -226,6 +227,38 @@ def initial_language(default: str) -> str:
     return default if not first else "ja" if first[0].lower() == "ja" else "en"
 
 
+def _install_user_wide(ws: Path) -> list[str]:
+    """Link the shared skills and register the notes and hook that apply to every folder of this user."""
+    made = []
+    # どのフォルダでも使うスキル（作業フォルダから記録する /bridge-log など）は、ユーザー共通の ~/.claude/skills にリンク
+    for gdir in (Path.home() / ".claude" / "skills", Path.home() / ".agents" / "skills"):   # Claude Code / Codex など
+        for src in sorted((APP / "skills-global").glob("*/SKILL.md")):
+            dst = gdir / src.parent.name
+            gdir.mkdir(parents=True, exist_ok=True)
+            if dst.is_symlink():
+                dst.unlink()
+            elif dst.exists():
+                print(f"{dst} は既にあるので、そのままにします"); continue
+            dst.symlink_to(src.parent, target_is_directory=True)
+            made.append(f"{dst} → {src.parent}")
+    try:   # 外から取り込んだユーザー共通のスキル（ワークスペースの skills-user/）を ~/.claude/skills などへ（tools/skill_import.py）
+        import skill_import
+        made += skill_import.link_user_skills(ws)
+    except Exception as ex:
+        print(f"取り込んだスキルをリンクできませんでした（{ex}）")
+    note = install_codex_note()
+    if note:
+        made.append(note)
+    if (Path.home() / ".gemini").is_dir():   # Antigravity（agy）を入れた PC: どのフォルダでも読むルールに同じ案内
+        note = install_codex_note(Path.home() / ".gemini" / "GEMINI.md")
+        if note:
+            made.append(note)
+    hook = install_global_hook()
+    if hook:
+        made.append(hook)
+    return made
+
+
 def _register_workspace(ws: Path, *, make_default: bool) -> list[str]:
     """Optionally remember the workspace and initialize its local Git backup."""
     if make_default:
@@ -253,7 +286,8 @@ def main() -> int:
     ws = Path(args[0]).expanduser().resolve()
     name = args[args.index("--name") + 1] if "--name" in args else ""
     link_only = "--link" in args or "--join" in args
-    make_default = "--keep-default" not in args
+    workspace_only = "--workspace-only" in args   # leave ~/.claude, ~/.agents, ~/.codex and the default workspace alone
+    make_default = "--keep-default" not in args and not workspace_only
     if ws == APP or APP in ws.parents:
         print("ワークスペースは本体の外に作ってください"); return 1
     if sys.platform == "win32" and {"--join", "--mac-launcher", "--desktop-shortcut",
@@ -330,32 +364,8 @@ def main() -> int:
         made += [f"{x}（ハーネスの約束）" for x in harness.build(ws)]
     except Exception as ex:
         print(f"ハーネスを配れませんでした（{ex}）。あとで python3 tools/tasks.py harness build を実行してください")
-    # どのフォルダでも使うスキル（作業フォルダから記録する /bridge-log など）は、ユーザー共通の ~/.claude/skills にリンク
-    for gdir in (Path.home() / ".claude" / "skills", Path.home() / ".agents" / "skills"):   # Claude Code / Codex など
-        for src in sorted((APP / "skills-global").glob("*/SKILL.md")):
-            dst = gdir / src.parent.name
-            gdir.mkdir(parents=True, exist_ok=True)
-            if dst.is_symlink():
-                dst.unlink()
-            elif dst.exists():
-                print(f"{dst} は既にあるので、そのままにします"); continue
-            dst.symlink_to(src.parent, target_is_directory=True)
-            made.append(f"{dst} → {src.parent}")
-    try:   # 外から取り込んだユーザー共通のスキル（ワークスペースの skills-user/）を ~/.claude/skills などへ（tools/skill_import.py）
-        import skill_import
-        made += skill_import.link_user_skills(ws)
-    except Exception as ex:
-        print(f"取り込んだスキルをリンクできませんでした（{ex}）")
-    note = install_codex_note()
-    if note:
-        made.append(note)
-    if (Path.home() / ".gemini").is_dir():   # Antigravity（agy）を入れた PC: どのフォルダでも読むルールに同じ案内
-        note = install_codex_note(Path.home() / ".gemini" / "GEMINI.md")
-        if note:
-            made.append(note)
-    hook = install_global_hook()
-    if hook:
-        made.append(hook)
+    if not workspace_only:
+        made += _install_user_wide(ws)
     made += _register_workspace(ws, make_default=make_default)
     if "--mac-launcher" in args:
         made.append(install_mac_launcher(ws))

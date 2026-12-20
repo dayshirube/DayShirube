@@ -1,6 +1,7 @@
 # データ構成
 
-> 最終更新: 2026-12-19
+> 最終更新: 2026-12-20
+> 変更履歴: 2026-12-20 `folders.yaml` に `development` を追加
 > 変更履歴: 2026-12-18 スキル測定の日別件数と保存期限を追記
 > 変更履歴: 2026-12-18 スライドのページの編集前の内容（group-history）を追記
 > 変更履歴: 2026-12-18 スキル評価の更新番号、外部変更の検出区間と直接編集の保存先を追記
@@ -126,7 +127,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `.bridge/remote/approve.json` | 番号なしの登録（`tools/remote_approve.py`）の受付。期限（10分）、はじめにから開いたときの `device_id`、スマホからの申請（名前・確かめ用の2桁の数字・使い捨ての値のハッシュ・許可したか）。登録できたら消す。端末の鍵はスマホが受け取るときに作るので、ここには置かない。`devices.json` の各端末の `how` は登録のしかた（`code` か `approval`）。 |
 | `.bridge/remote/pair.json` | 一時的なスマホ登録番号のハッシュ、有効期限、試行回数。初回設定から発行したときは照合用の `device_id` も持ち、登録時に `devices.json` の端末 ID に使う。PC ブラウザはワークスペースごとの `focus-start-phone:` に登録・保留・申し込み待ちの選択だけを記憶する。はじめにで選んだ DayShirube AI・Cloud は `focus-start-wish:`、申し込みの結果（済み・招待・あとで）は `focus-start-buy:` に記憶する。入手の演出を済ませたプランのパック（ai・cloud）は `focus-plan-packs:` に記憶する。 |
 | `.bridge/start.json` | この PC で保留した項目、直近の登録リクエスト ID、プロジェクト・タスク ID、フォルダと最初の作業先、登録日、初日の時間割を保存した日付（`first_day`）。資料の抜粋は保存しない。ワークスペースの同期対象外。 |
-| `data/folders.yaml` | 作業フォルダと資料庫の登録。`sync_tasks: false` は自動・手動とも TASKS.md の書き出し対象外。省略時は従来どおり同期。資料庫は `role: 資料` で、大枠は任意。別の名前で管理する資料の分類は `within: docs` などで所属する共通フォルダを指定する。`exclude: [名前]` で一覧から外し、`allow: [名前]` で固定パスを配置の確認から外せる。`read_only: [相対パス]` で登録先の一部を資料ビューアから編集できないようにする |
+| `data/folders.yaml` | 作業フォルダと資料庫の登録。`sync_tasks: false` は自動・手動とも TASKS.md の書き出し対象外。省略時は従来どおり同期。資料庫は `role: 資料` で、大枠は任意。別の名前で管理する資料の分類は `within: docs` などで所属する共通フォルダを指定する。`exclude: [名前]` で一覧から外し、`allow: [名前]` で固定パスを配置の確認から外せる。`read_only: [相対パス]` で登録先の一部を資料ビューアから編集できないようにする。`development: true` は、配布版のアプリから DayShirube 本体を開発するときの作業コピーの印（チャットの自動コミットの対象） |
 | `data/bookmarks.yaml` | 右パネルの Web のブックマーク（`bookmarks:` に url・title・added）。☆ で追加し、AI も編集できる。無ければ最初の追加で作る |
 | `data/launcher.yaml` | ランチャーの登録（Web サイトは Chrome、アプリは Windows のスタートメニューの ID で起動。Mac は名前の合う .app）。`sets` でまとめて開くセットを作れる。登録した項目だけが起動できる |
 | `data/recurring.yaml` | 定常タスク（繰り返し）のルール（下の「定常タスク」） |

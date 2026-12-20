@@ -96,10 +96,23 @@ def build(ws: Path, port: int = 8765, python: str | None = None, path_env: str |
     }
 
 
+def session_label(ws: Path, port: int) -> str:
+    """Name of the job that start_session runs for this core and workspace."""
+    identity = hashlib.sha256(os.fsencode(CORE) + b"\0" + os.fsencode(ws.resolve())).hexdigest()[:12]
+    return f"{label(port)}.session.{identity}"
+
+
+def stop_session(ws: Path, port: int) -> bool:
+    """Stop the jobs started by start_session, including those left by a restart (<label>.<pid>)."""
+    name = session_label(ws, port)
+    listed = _launchctl("list").stdout.split()
+    jobs = [x for x in listed if x == name or x.startswith(name + ".")]
+    return any([_launchctl("bootout", f"{_domain()}/{job}").returncode == 0 for job in jobs])
+
+
 def start_session(ws: Path, port: int, env=None, previous_pid: int | None = None) -> None:
     """今の GUI ログインだけで使うジョブ。ログイン時の自動起動設定は変更しない。"""
-    identity = hashlib.sha256(os.fsencode(CORE) + b"\0" + os.fsencode(ws.resolve())).hexdigest()[:12]
-    service = f"{label(port)}.session.{identity}"
+    service = session_label(ws, port)
     if previous_pid is not None:
         service += f".{previous_pid}"
     domain = _domain()
