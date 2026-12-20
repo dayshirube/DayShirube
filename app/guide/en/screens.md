@@ -93,6 +93,7 @@ What you wrote, and where your time went.
 | Keep the current version | … → **Save current version**, or Ctrl+S |
 | Add a page under a page | … in the list on the left → **Create child page** |
 | Edit as Markdown | **View mode** at the top |
+| Check audio while recording | Look at the mic and system audio meters in the bottom right. If system audio is unavailable from screen sharing, its label says **Not shared** |
 
 **Retrospective**
 

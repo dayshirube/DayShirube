@@ -74,23 +74,22 @@ async function recStart(kind) {
   if (display) R.streams.push(display);
   try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); R.streams.push(mic); }
   catch { if (kind === "mic") { toast(tr("マイクが使えません（ブラウザのマイクの許可を見てください）"), "err"); return; } toast(tr("マイクが使えません。相手の声だけ録ります"), "warn"); }
-  const sys = display?.getAudioTracks()[0];
-  if (!sys && !mic) { recRelease(R); toast(tr("音が取れません（「システムの音声も共有する」をオンにして、もう一度）"), "err"); return; }
+  const sys = display?.getAudioTracks()[0], micTrack = mic?.getAudioTracks()[0];
+  if (!sys && !micTrack) { recRelease(R); toast(tr("音が取れません（「システムの音声も共有する」をオンにして、もう一度）"), "err"); return; }
   if (!sys && kind === "meeting") toast(tr("相手の声（システムの音声）が入っていません。画面全体を選び「システムの音声も共有する」をオンにすると入ります"), "warn");
   // マイクとシステムの音声を1本に混ぜる
   const ac = new AudioContext(); R.ac = ac; await ac.resume().catch(() => {});
   const dest = ac.createMediaStreamDestination();
-  if (sys) ac.createMediaStreamSource(new MediaStream([sys])).connect(dest);
-  if (mic) ac.createMediaStreamSource(mic).connect(dest);
+  R.inputs = { mic: recInput(ac, dest, micTrack), system: recInput(ac, dest, sys) };
   const tracks = [...dest.stream.getAudioTracks(), ...(kind === "video" ? display.getVideoTracks() : [])];
   const types = kind === "video" ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] : ["audio/webm;codecs=opus", "audio/webm"];
   const mime = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
   let mr;
   try { mr = new MediaRecorder(new MediaStream(tracks), { mimeType: mime || undefined, audioBitsPerSecond: 64000, ...(kind === "video" ? { videoBitsPerSecond: 1_000_000 } : {}) }); }
   catch (e) { recRelease(R); toast(tr("録音を始められませんでした: {0}", { 0: e.message }), "err"); return; }
-  try { R.id = (await api("/api/recording", { action: "start", kind: kind === "video" ? "video" : "audio", mime, context, memo: R.memo, sys_audio: !!sys, mic: !!mic })).id; }
+  try { R.id = (await api("/api/recording", { action: "start", kind: kind === "video" ? "video" : "audio", mime, context, memo: R.memo, sys_audio: !!sys, mic: !!micTrack })).id; }
   catch (e) { recRelease(R); toast(tr("サーバーに録音を作れませんでした: {0}", { 0: e.message }), "err"); return; }
-  R.mr = mr; R.sys = !!sys; R.mic = !!mic;
+  R.mr = mr; R.sys = !!sys;
   mr.ondataavailable = (e) => { if (e.data?.size) { R.queue.push({ seq: R.seq++, blob: e.data }); recPump(R); } };
   mr.onstop = () => recFinish(R);
   display?.getVideoTracks().forEach((t) => t.addEventListener("ended", () => recStop()));   // Chrome の「共有を停止」でも止める
@@ -99,10 +98,19 @@ async function recStart(kind) {
   Object.assign(REC, { on: true, kind, cur: R });
   recBar();
   REC.tick = setInterval(recBar, 1000);
+  R.levelTick = setInterval(() => recPaintLevels(R), 100);
   toast(tr("{0}を始めました{1}", { 0: recLabel(kind), 1: R.sys || kind === "mic" ? "" : tr("（自分の声だけ）") }));
   if (route() === "memo") render(false);
 }
+function recInput(ac, dest, track) {
+  if (!track) return null;
+  const analyser = ac.createAnalyser();
+  analyser.fftSize = 2048;
+  ac.createMediaStreamSource(new MediaStream([track])).connect(analyser).connect(dest);
+  return { track, analyser, samples: new Float32Array(analyser.fftSize), level: 0 };
+}
 function recRelease(R) {
+  clearInterval(R.levelTick);
   R.streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
   R.ac?.close().catch(() => {});
 }
@@ -134,6 +142,7 @@ function recStop() {
 function recFinish(R) {   // MediaRecorder が最後のかけらを出し終えた
   if (R.stopped) return; R.stopped = true;
   recRelease(R);
+  if (!R.stopping) recBar();
   if (!R.sending && !R.queue.length) recDone(R); else recPump(R);
 }
 async function recDone(R) {
@@ -149,6 +158,35 @@ async function recDone(R) {
 }
 
 // ---------- どの画面でも出る、右下の録音中の印 ----------
+function recPaintLevels(R) {
+  if (R.stopping || R.stopped) return;
+  for (const meter of document.querySelectorAll("#recBar meter[data-rec-level]")) {
+    const input = R.inputs[meter.dataset.recLevel];
+    const { track, analyser, samples } = input;
+    let level = 0;
+    if (track.readyState === "live" && track.enabled && !track.muted) {
+      analyser.getFloatTimeDomainData(samples);
+      let squares = 0;
+      for (const sample of samples) squares += sample * sample;
+      const dbfs = 10 * Math.log10(squares / samples.length);
+      level = Math.max(0, Math.min(100, (dbfs + 60) * 100 / 54));
+    }
+    input.level = Math.max(level, input.level * 0.65);
+    meter.value = Math.round(input.level);
+  }
+}
+function recLevelsHtml(R) {
+  if (R.stopping || R.stopped) return "";
+  const labels = [["mic", "マイク", "利用不可"], ["system", "PCの音", "未共有"]];
+  if (R.kind === "mic") labels.pop();
+  return `<span class="rec-levels">${labels.map(([key, label, missing]) => {
+    const input = R.inputs[key], name = esc(tr(label));
+    const level = input?.track.readyState === "live"
+      ? `<meter min="0" max="100" value="${Math.round(input.level)}" data-rec-level="${key}" aria-label="${name}"></meter>`
+      : `<span class="rec-level-off">${tr(missing)}</span>`;
+    return `<span class="rec-level"><span>${name}</span>${level}</span>`;
+  }).join("")}</span>`;
+}
 function recBar() {
   let el = $("#recBar");
   const R = REC.cur;
@@ -156,7 +194,7 @@ function recBar() {
   if (!el) { el = document.createElement("div"); el.id = "recBar"; el.className = "rec-bar"; document.body.appendChild(el); }
   const pend = R.queue.length;
   el.innerHTML = `<span class="rec-dot"></span><b>${tr("{0}中", { 0: recLabel(R.kind) })}</b><span class="rec-time">${recFmt(R.stopping ? R.dur : Date.now() - R.t0)}</span>
-    <span class="rec-src" title="${tr("入っている音")}">${R.mic ? tr("自分") : ""}${R.mic && R.sys ? "＋" : ""}${R.sys ? tr("相手") : ""}</span>
+    ${recLevelsHtml(R)}
     ${pend > 1 || R.failed ? `<span class="rec-warn" title="${tr("サーバーに送れていない分")}">${tr("未送信 {0}", { 0: pend })}</span>` : ""}
     ${R.context ? `<span class="rec-ctx">${esc(ctxLabel(R.context))}</span>` : ""}
     <button class="btn sm" data-rec-stop ${R.stopping ? "disabled" : ""}>${R.stopping ? tr("保存中…") : tr("■ 止める")}</button>`;
