@@ -47,12 +47,13 @@ def _expire():
             _close()
 
 
-def _start():
+def _start(*, prime=False):
     global _worker
     if _worker is None or _worker.poll() is not None:
         _close()
         _worker = subprocess.Popen(
-            [str(ROOT / "env/bin/python"), "-I", str(Path(__file__).with_name("qwen_worker.py").resolve())],
+            [str(ROOT / "env/bin/python"), "-I", str(Path(__file__).with_name("qwen_worker.py").resolve()),
+             *(["--prime"] if prime else [])],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             start_new_session=True, env={**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONUTF8": "1"})
     return _worker
@@ -68,11 +69,11 @@ def _schedule_expiry():
 
 
 def _warmup():
-    # Preload weights during the model's response time. No text is submitted.
+    # Only a newly launched worker primes its decoder. No chat text is submitted.
     if not available() or not _LOCK.acquire(blocking=False):
         return False
     try:
-        _start()
+        _start(prime=True)
         _schedule_expiry()
         return True
     except OSError:

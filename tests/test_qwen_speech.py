@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import qwen_speech as speech  # noqa: E402
+import qwen_worker as worker  # noqa: E402
 
 
 class QwenSpeechTest(unittest.TestCase):
@@ -30,10 +31,37 @@ class QwenSpeechTest(unittest.TestCase):
         with patch.object(speech, "available", return_value=True), patch.object(speech, "_start") as start, \
                 patch.object(speech, "_schedule_expiry") as expire:
             speech.handle(handler)
-        start.assert_called_once_with()
+        start.assert_called_once_with(prime=True)
         start.return_value.stdin.write.assert_not_called()
         expire.assert_called_once()
         handler._json.assert_called_once_with(200, {"started": True})
+
+    def test_prime_only_on_explicit_cold_start(self):
+        proc = Mock()
+        proc.poll.return_value = None
+        with patch.object(speech, "_worker", None), patch.object(speech.subprocess, "Popen", return_value=proc) as launch:
+            speech._start(prime=True)
+            speech._start(prime=True)
+            speech._start()
+            launch.assert_called_once()
+            self.assertIn("--prime", launch.call_args.args[0])
+            proc.stdin.write.assert_not_called()
+            speech._worker = None
+            speech._start()
+            self.assertNotIn("--prime", launch.call_args.args[0])
+
+    def test_prime_discards_audio_and_yields_to_a_waiting_request(self):
+        model = Mock()
+        model.generate.return_value = iter([Mock(audio=b"discard")])
+        sender, commands = socket.socketpair()
+        with sender, commands:
+            worker.prime(model, commands)
+            self.assertEqual(model.generate.call_args.kwargs["max_tokens"], 6)
+            self.assertEqual(model.generate.call_args.kwargs["voice"], "ono_anna")
+            sender.sendall(b"real request\n")
+            worker.prime(model, commands)
+            model.generate.assert_called_once()
+            self.assertEqual(commands.recv(32), b"real request\n")
 
     def test_codex_marks_progress_but_not_reply_for_speech(self):
         import agents

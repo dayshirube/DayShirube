@@ -113,7 +113,8 @@ async function whisperStart(turn = null) {
           return text;
         }).catch(() => "").finally(() => { turn.decoding = false; });
       }
-      if (turn.heard && WHISPER.silent >= (turn.early?.complete ? 0.8 : 1.3)) {
+      const endGap = turn.fast ? 0.6 : 0.8;
+      if (turn.heard && WHISPER.silent >= (turn.early?.complete ? endGap : 1.3)) {
         turn.processing();
         whisperStop();
         return;

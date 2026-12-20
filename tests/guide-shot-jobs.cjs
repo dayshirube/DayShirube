@@ -24,7 +24,7 @@ module.exports = [
   { test: "chat-outside", server: [], args: inDir("page.png", "card.png"), photos: { "chat-outside": "card.png" } },
   { test: "chat-steps", server: [], args: inDir("a.png"), photos: { "chat-steps": "a.png" } },
   { test: "chat-image-editor", server: [], args: inDir("a.png"), photos: { "chat-image-editor": "a.png" } },
-  { test: "chat-handsfree", server: [], args: inDir("a.png"), photos: { "chat-handsfree": "a.png", "chat-barge-in": "a.png.reading.png" } },
+  { test: "chat-handsfree", server: [], args: inDir("a.png"), photos: { "chat-handsfree": "a.png", "chat-barge-in": "a.png.reading.png", "chat-voice-fast": "a.png.fast.png" } },
   { test: "voice-whisper", server: [], env: dir => ({ GUIDE_SHOTS: dir }), photos: same("chat-voice-waveform") },
   { test: "guide-shots-details", server: null, args: dir => [dir], photos: same("chat-panel-doc", "chat-running-filter", "chat-read-aloud", "chat-live-speech", "chat-claude-speed",
     "chat-development-branch", "chat-settings-aligned", "chat-usage-handoff", "estimate-suggestion", "ics-subscriptions", "pc-load-history", "today-personal",

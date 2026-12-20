@@ -27,7 +27,7 @@ function paint() {
   if (!draft) return;
   const bar = session.bar;
   bar.dataset.phase = session.phase;
-  bar.querySelector("[role=status]").textContent = tr(labels[session.phase]);
+  bar.querySelector("[role=status]").textContent = (session.fast ? tr("高速モード") + " · " : "") + tr(labels[session.phase]);
   if (!bar.isConnected) draft.before(bar);
 }
 
@@ -70,7 +70,7 @@ function listen(s, interruption = null) {
       WHISPER.on || WHISPER.busy || WHISPER.starting) return end(s);
   const key = whisperKey(s.pane);
   const turn = s.turn = {
-    stream: s.stream, input: s.ctx, lastVoice: Date.now(), prefix: interruption?.audio,
+    fast: s.fast, stream: s.stream, input: s.ctx, lastVoice: Date.now(), prefix: interruption?.audio,
     cancel: () => end(s),
     processing: () => phase(s, "processing"),
     reading(job) {
@@ -137,6 +137,37 @@ function listen(s, interruption = null) {
   });
 }
 
+const fastKey = "chat-handsfree-fast";
+
+function confirmConversation() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "ask ask-ok";
+  dialog.innerHTML = `<form method="dialog">
+    <h3>${esc(tr("ハンズフリー音声会話"))}</h3>
+    <p class="ask-hint" data-talk-consent></p>
+    <div class="ds-check"><input type="checkbox" id="talk-fast" data-talk-fast aria-describedby="talk-fast-hint">
+      <label for="talk-fast">${esc(tr("高速モード"))}</label></div>
+    <p class="ask-hint" id="talk-fast-hint">${esc(tr("短い一文で結論から話します。対応するAIでは考える深さを浅くします。通常のチャット設定は変わりません。"))}</p>
+    ${askActions(tr("音声会話を開始"))}</form>`;
+  const fast = dialog.querySelector("[data-talk-fast]");
+  try { fast.checked = localStorage.getItem(fastKey) === "on"; } catch { /* Optional preference. */ }
+  function updateConsent() {
+    const pause = (fast.checked ? 0.6 : 0.8).toLocaleString(uiLocale());
+    dialog.querySelector("[data-talk-consent]").textContent = tr("約{0}〜1.3秒黙ると、聞き取った内容をこの会話のAIに自動送信します。読み上げ中もマイクがオンになり、話しかけると割り込めます。Escで終了します。", { 0: pause });
+  }
+  fast.addEventListener("change", updateConsent);
+  updateConsent();
+  document.body.appendChild(dialog);
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(dialog.returnValue === "ok" ? fast.checked : null);
+    }, { once: true });
+    showDismissibleDialog(dialog);
+    dialog.querySelector('button[value="ok"]').focus();
+  });
+}
+
 async function begin() {
   const pane = CH.panes[CH.ap];
   const s = { pane, msgs: pane.msgs, phase: "opening" };
@@ -152,10 +183,10 @@ async function begin() {
   const canStart = () => !session && foreground(s) && empty(pane) && !chatLocked() && !chatHistoryLoading(pane)
     && !VOICE.on && !WHISPER.on && !WHISPER.busy && !WHISPER.starting;
   if (!canStart()) return toast(tr("返事や音声入力が終わり、入力欄と添付が空のときに開始できます"));
-  if (!await askOk(tr("ハンズフリー音声会話") + "\n" +
-      tr("約0.8〜1.3秒黙ると、聞き取った内容をこの会話のAIに自動送信します。読み上げ中もマイクがオンになり、話しかけると割り込めます。Escで終了します。"),
-      {ok: tr("音声会話を開始")})) return;
-  if (!canStart()) return;
+  if (document.querySelector("[data-talk-fast]")) return;
+  s.fast = await confirmConversation();
+  if (s.fast === null || !canStart()) return;
+  try { localStorage.setItem(fastKey, s.fast ? "on" : "off"); } catch { /* Session only. */ }
   stopPlayback();
   session = s;
   // Load weights during the first question, after explicit opt-in.
@@ -214,6 +245,7 @@ function claim(run) {
   if (!s) return;
   if (!s.pending || s.msgs !== run.msgs || !valid(s)) return end(s);
   s.pending = false;
+  if (s.fast) run.voiceFast = true;
   return s.turn;
 }
 

@@ -1,6 +1,7 @@
 """Codex App Server の1ターンを、Codex CLI と同じチャットイベントにする。"""
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
@@ -159,7 +160,7 @@ def _close(proc) -> None:
 
 
 def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None, effort: str | None,
-           message: str, images: list[Path], blocked=None, sandbox: str = "workspace-write",
+           message: str | Callable[[], str], images: list[Path], blocked=None, sandbox: str = "workspace-write",
            service_tier: str | None = None, show_key_form: bool = False, guard=None):
     """guard: journal_codex.Guard when Codex itself must keep the books read-only (owner mode)."""
     thread = {"cwd": str(cwd), "sandbox": sandbox, "approvalPolicy": "on-request" if approvals else "never",
@@ -171,8 +172,6 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
         thread["model"] = model
     if session:
         thread.update(threadId=session, excludeTurns=True)
-    inputs = [{"type": "text", "text": message, "text_elements": []}]
-    inputs.extend({"type": "localImage", "path": str(path)} for path in images)
     items = {}
     thread_id, turn_id, usage = None, None, None
     approved_key_item, key_form, pending, finished = None, None, None, None
@@ -180,6 +179,16 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
     try:
         _send(proc, id=1, method="initialize", params={
             "clientInfo": {"name": "DayShirube", "version": "1"}, **({"capabilities": {"experimentalApi": True}} if guard else {})})
+        # Prepare the first voice prompt during the handshake. Never start
+        # a turn with a partial prompt or expose internal failures.
+        if callable(message):
+            try:
+                message = message()
+            except Exception:
+                yield {"type": "turn.failed", "error": {"message": "会話の準備に失敗しました"}}
+                return
+        inputs = [{"type": "text", "text": message, "text_elements": []}]
+        inputs.extend({"type": "localImage", "path": str(path)} for path in images)
         for line in proc.stdout:
             packet = json.loads(line)
             method, rid = packet.get("method"), packet.get("id")

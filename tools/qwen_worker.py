@@ -9,6 +9,24 @@ import threading
 from pathlib import Path
 
 
+def _generate(model, text, max_tokens):
+    return model.generate(
+        text, voice="ono_anna", lang_code="japanese", temperature=0.65,
+        instruct="落ち着いた穏やかな声で、信頼できる秘書のように、自然な間をとって丁寧に話してください。",
+        max_tokens=max_tokens, stream=True, streaming_interval=0.48,
+    )
+
+
+def prime(model, commands):
+    # Run at most one decoder batch while waiting for the first answer.
+    # Never read from the pipe here, or emit audio/completion for this sample.
+    if select.select([commands], [], [], 0)[0]:
+        return
+    for chunk in _generate(model, "はい。", 6):
+        # Force lazy MLX evaluation before returning to the command loop.
+        memoryview(chunk.audio)
+
+
 def synthesize(model, request, output, commands):
     import imageio_ffmpeg
     import mlx.core as mx
@@ -28,11 +46,7 @@ def synthesize(model, request, output, commands):
         try:
             mx.random.seed(42)
             quiet = 0
-            for chunk in model.generate(
-                request["text"], voice="ono_anna", lang_code="japanese", temperature=0.65,
-                instruct="落ち着いた穏やかな声で、信頼できる秘書のように、自然な間をとって丁寧に話してください。",
-                max_tokens=640, stream=True, streaming_interval=0.48,
-            ):
+            for chunk in _generate(model, request["text"], 640):
                 # The server serializes requests. While decoding, only a
                 # cancellation marker can be waiting on the command pipe.
                 if select.select([commands], [], [], 0)[0]:
@@ -66,6 +80,12 @@ def main():
         model = load_model(str(Path.cwd() / "model"))
         # Don't read ahead: select() must see cancellation sent during startup.
         with os.fdopen(os.dup(0), "rb", buffering=0) as commands:
+            if "--prime" in sys.argv:
+                try:
+                    prime(model, commands)
+                except Exception:
+                    # An optional warmup must not disable normal speech.
+                    pass
             for line in commands:
                 if line.strip():
                     synthesize(model, json.loads(line), output, commands)

@@ -478,6 +478,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
       title: sid ? undefined : chatRedactKeys(title || P.title), welcome: welcome || undefined,
       screen: typeof screenPoint !== "undefined" ? screenPoint.context(msgs) : undefined,
       images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined };
+    if (pending.voiceFast) body.voice_fast = true;
     const r = await (P.submitChat ? P.submitChat(body) : api("/api/chat", body));
     const tracked = chatTrackRun(r.job, pending);
     const sender = CH.panes.find((x) => !x.cur && x.msgs === tracked.msgs);
