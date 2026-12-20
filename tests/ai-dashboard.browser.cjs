@@ -21,9 +21,9 @@ const launch = require("./browser-launch.cjs");
         const at=Date.now()/1000-60;
         return r.fulfill({json:url.searchParams.has("allowances") ? {watch:{state:"running",next:at+300,providers:{claude:{at,result:"timeout"}}},rows:[
           {name:"Claude Code",period:"7d",left:34,at,reset:at+5400,points:[82,81,74,71,68,55,53,44,40,36,34].map((v,i)=>[at-(10-i)*3600,v]),forecast:{left:26,initial:40,start:at-3600}},
-          {name:"Codex",period:"7d",left:72,at,reset:at+180000,points:[[at-90000,70],[at-7200,10],[at-3600,92]]},
+          {name:"Codex",period:"7d",left:72,at,reset:at+180000,points:[[at-90000,70],[at-28800,31],[at-23400,21],[at-18000,16],[at-14400,10],[at-10800,92],[at-5400,79]]},
           {name:"DayShirube AI",period:"monthly",left:8,at,reset:at+600000,points:[]},
-          {name:"Antigravity",period:"5h",left:1,at:at-4000,reset:at+1200,points:[]}
+          {name:"Antigravity",period:"5h",left:1,at:at-4000,reset:at+1200,points:[[at-36000,48],[at-31000,40],[at-21600,29],[at-14000,12],[at-9000,6]]}
         ]} : {tabs:[],sessions:[],by_task:{},notes:[]}});
       }
       const res=await r.fetch(),data=await res.json();
@@ -61,12 +61,29 @@ const launch = require("./browser-launch.cjs");
     await plot.click({position:{x:1,y:30}});
     assert.match(await chart.locator("output").innerText(),/18%/);
     await chart.locator("select").selectOption({index:1});
-    assert.equal(await plot.locator("i").count(),3);
+    assert.equal(await plot.locator("i").count(),7);
     assert.equal((await plot.locator("path").getAttribute("d")).split("M").length,3);
     await chart.locator("select").selectOption({index:2});
     assert.equal(await plot.count(),0);
     assert.match(await chart.innerText(),/記録が2件/);
     await chart.locator("select").selectOption({index:0});
+    const compare=chart.locator("[data-trend-compare]");
+    const checks=chart.locator("[data-trend-series]");
+    await compare.click();
+    assert.equal(await plot.locator("path").count(),4);
+    const values=chart.locator(".ai-trend-values b");
+    await plot.press("Home");
+    assert.deepEqual(await values.allTextContents(),["18%","—","—","52%"]);
+    await plot.press("End");
+    assert.deepEqual(await values.allTextContents(),["66%","28%","92%","99%"]);
+    await plot.press("ArrowLeft");
+    assert.deepEqual(await values.allTextContents(),["64%","21%","—","99%"]);
+    for(const i of [3,2,1]) await checks.nth(i).uncheck();
+    assert.equal(await plot.locator("path").count(),1);
+    assert(await checks.first().isDisabled());
+    for(const i of [1,2,3]) await checks.nth(i).check();
+    await compare.click();
+    assert.equal(await plot.locator("i").count(),11);
     for(const width of [1280,820,390,320]){
       if(width===320) await page.emulateMedia({colorScheme:"dark"});
       await page.setViewportSize({width,height:900});
@@ -74,6 +91,11 @@ const launch = require("./browser-launch.cjs");
       assert(await page.locator(".ai-next,.ai-report,.ai-tabs,.ai-nav,.ai-details-head,.ai-compare,.ai-window").evaluateAll(xs=>xs.every(x=>x.scrollWidth<=x.clientWidth+1)));
       assert(await chart.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       if (process.argv[5]) await chart.screenshot({path:process.argv[5]+"/trend-"+width+".png"});
+      await compare.click();
+      assert(await chart.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await chart.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+      if (process.argv[5]) await chart.screenshot({path:process.argv[5]+"/compare-"+width+".png"});
+      await compare.click();
       const toggle=page.locator(".ai-watch-toggle");
       if (await toggle.isVisible()) await toggle.click();
       assert.equal(await page.locator(".ai-provider.ready").count(),2);
@@ -91,7 +113,7 @@ const launch = require("./browser-launch.cjs");
       assert.match(await windows.first().innerText(),/DayShirube AI/);
       assert.match(await windows.last().innerText(),/更新待ち/);
       assert.equal(await windows.last().locator("strong").innerText(),"—");
-      assert.match(await windows.last().locator("details").textContent(),/残り 1%/);
+      assert.match(await windows.last().locator("details[data-detail-key^=window-]").textContent(),/残り 1%/);
       assert.equal(await windows.nth(1).locator("details[open]").count(),1);
       await page.locator("[data-ai-sort=reset]").click();
       await windows.first().locator(".ai-window-info summary").last().click();

@@ -24,6 +24,8 @@ Object.assign(UI_MESSAGES_EN, {
   "直近24時間 · 最新{0}件":"Last 24 hours · latest {0} readings",
   "グラフを押すか、左右キーで記録を確認できます。":"Tap the chart or use the arrow keys to inspect readings.",
   "残量が増えた箇所では線を切っています。":"Gaps mark increases in remaining allowance.",
+  "重ねて比較":"Compare", "直前の記録":"Last reading at or before this time",
+  "直近24時間 · 各枠最大24件":"Last 24 hours · up to 24 readings per allowance",
   "更新順":"Reset", "残量順":"Left",
   "明日と来週のAI活用案":"AI plan for tomorrow and next week",
   "期限の近い順に、会議・昼休み・時間割を避けて1日1件、結果を確認する15分を提案します。予約や自動送信はしません。":"One 15-minute review per day in deadline order, outside meetings, lunch and scheduled blocks. Nothing is booked or sent.",
@@ -327,54 +329,95 @@ const aiDashboard = (() => {
     }
     return [...readings].sort((a,b)=>a[0]-b[0]).slice(-24);
   }
+  let comparing=false;
+  const hiddenTrends=new Set();
+  const trendName=row=>row.name+" · "+allowancePeriod(row.period);
+  const trendLabel=row=>`<span>${esc(row.name)} <span class="ai-series-period">${esc(allowancePeriod(row.period))}</span></span>`;
+  const trendColors=["var(--accent)","#e27a30","#139b82","#a171dc","#dd5381","#849532"];
+  const trendDashes=["","8 4","3 3","10 3 2 3","6 3 2 3","2 5"];
   function trend() {
     const now=Date.now()/1000;
-    const rows=allowanceState.rows.map(row=>({row,points:trendPoints(row,now)})).filter(x=>x.points.length);
+    const rows=allowanceState.rows.map(row=>({row,points:trendPoints(row,now)}))
+      .filter(x=>x.points.length);
     if (!rows.length) return "";
-    const {row,points}=rows.find(x=>trendId(x.row)===trendKey) ||
-      rows.find(x=>x.points.length>1) || rows[0];
-    const last=points.length-1, [end,used]=points[last], start=points[0][0];
-    const name=x=>x.name+" · "+allowancePeriod(x.period);
-    const options=rows.map(({row:x})=>`<option value="${esc(trendId(x))}" ${x===row?"selected":""}>${esc(name(x))}</option>`);
+    const multi=comparing && rows.length>1;
+    const single=rows.find(x=>trendId(x.row)===trendKey) || rows.find(x=>x.points.length>1) || rows[0];
+    const active=x=>!hiddenTrends.has(trendId(x.row));
+    if (!rows.some(active)) hiddenTrends.clear();
+    const series=multi ? rows.filter(active) : [single];
+    const times=[...new Set(series.flatMap(x=>x.points.map(p=>p[0])))].sort((a,b)=>a-b);
+    const last=times.length-1, start=times[0], end=times[last];
+    const options=rows.map(x=>`<option value="${esc(trendId(x.row))}" ${x===single?"selected":""}>${esc(trendName(x.row))}</option>`);
+    const controls=rows.length<2 ? "" : `<button type="button" class="btn sm" data-trend-compare aria-pressed="${multi}">${tr("重ねて比較")}</button>`;
+    const color=x=>multi ? trendColors[rows.indexOf(x)%trendColors.length] : "var(--accent)";
+    const dash=x=>multi ? trendDashes[rows.indexOf(x)%trendDashes.length] : "";
+    const legend=rows.map(x=>`<label style="--series:${color(x)}">
+      <input type="checkbox" data-trend-series value="${esc(trendId(x.row))}" ${active(x)?"checked":""}
+        ${active(x) && series.length===1?"disabled":""}>
+      <svg width="26" height="10" aria-hidden="true"><path d="M0 5H26" stroke="var(--series)" stroke-width="3" stroke-dasharray="${dash(x)}"/></svg>
+      ${trendLabel(x.row)}</label>`).join("");
     const heading=`<div class="ai-line"><h2>${tr("利用枠の消費推移")}</h2>
-      <select aria-label="${tr("AIと利用期間")}" data-trend-key>${options.join("")}</select></div>
-      <div class="ai-trend-meta"><strong>${used}%</strong><span>${tr("最終確認時の消費率")} · ${esc(trendStamp(end))}</span></div>`;
-    if (!last) return `<section class="panel ai-trend">${heading}<p class="sub">${tr("記録が2件になるとグラフを表示します。")}</p></section>`;
-    const xAt=t=>(t-start)/(end-start)*100;
+      <div class="ai-trend-controls">${multi?"":`<select aria-label="${tr("AIと利用期間")}" data-trend-key>${options.join("")}</select>`}${controls}</div></div>
+      ${multi?`<div class="ai-legend-lines">${legend}</div>`:`<div class="ai-trend-meta"><strong>${single.points.at(-1)[1]}%</strong><span>${tr("最終確認時の消費率")} · ${esc(trendStamp(end))}</span></div>`}`;
+    if (!last && !multi) return `<section class="panel ai-trend">${heading}<p class="sub">${tr("記録が2件になるとグラフを表示します。")}</p></section>`;
+    const xAt=t=>last?(t-start)/(end-start)*100:50;
     let recoveries=0;
-    const path=points.map(([t,v],i)=>{
-      const recovered=i>0 && v<points[i-1][1];
-      if (recovered) recoveries++;
-      return (i && !recovered?"L":"M")+xAt(t)+" "+(100-v);
-    }).join(" ");
-    const dots=points.map(([t,v],i)=>`<i class="${i===last?"selected":""}" data-time="${t}" data-used="${v}"
-      style="left:${xAt(t)}%;bottom:${v}%"></i>`).join("");
+    const lines=series.map(x=>{
+      const path=x.points.map(([t,v],i)=>{
+        const recovered=i>0 && v<x.points[i-1][1];
+        if (recovered) recoveries++;
+        return (i && !recovered?"L":"M")+xAt(t)+" "+(100-v);
+      }).join(" ");
+      const dots=x.points.map(([t,v])=>`<i class="${t===end?"selected":""}" data-time="${t}" data-used="${v}"
+        style="left:${xAt(t)}%;bottom:${v}%"></i>`).join("");
+      return `<div class="ai-curve" style="color:${color(x)}">
+        <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d="${path}" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-dasharray="${dash(x)}" stroke-width="2.5" stroke-linejoin="round"/>
+        </svg>${dots}</div>`;
+    }).join("");
+    const values=multi ? series.map(x=>`<div style="--series:${color(x)}">${trendLabel(x.row)}
+      <b>${x.points.at(-1)[1]}%</b><small>${esc(trendStamp(x.points.at(-1)[0]))}</small></div>`).join("") : "";
+    const label=multi ? tr("重ねて比較") : trendName(single.row);
     const ticks=[0,25,50,75,100].map(v=>`<div class="ai-gridline" style="bottom:${v}%"><span>${v}%</span></div>`).join("");
     return `<section class="panel ai-trend">${heading}
-      <div class="ai-plot" role="slider" tabindex="0" aria-label="${esc(name(row))} · ${tr("消費率")}"
-        aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="${last}" aria-valuetext="${esc(trendStamp(end))} · ${used}%">
-        ${ticks}
-        <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path d="${path}" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2.5" stroke-linejoin="round"/>
-        </svg>${dots}
+      <div class="ai-plot" role="slider" tabindex="0" aria-label="${esc(label)} · ${tr("消費率")}"
+        aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="${last}" aria-valuetext="${esc(trendStamp(end))} · ${multi?label:single.points.at(-1)[1]+"%"}">
+        ${ticks}${lines}${multi?`<div class="ai-trend-cursor" style="left:${xAt(end)}%"></div>`:""}
       </div>
-      <div class="ai-time-axis">${[0,.5,1].map(f=>`<span>${esc(trendStamp(start+f*(end-start)))}</span>`).join("")}</div>
-      <div class="ai-line ai-trend-readout"><output>${esc(trendStamp(end))} · ${tr("消費率")} ${used}%</output>
-        <span class="sub">${tr("直近24時間 · 最新{0}件",{0:points.length})}</span></div>
+      <div class="ai-time-axis">${(last?[0,.5,1]:[0]).map(f=>`<span>${esc(trendStamp(start+f*(end-start)))}</span>`).join("")}</div>
+      <div class="ai-line ai-trend-readout"><output>${esc(trendStamp(end))} · ${multi?tr("直前の記録"):tr("消費率")+" "+single.points.at(-1)[1]+"%"}</output>
+        <span class="sub">${multi?tr("直近24時間 · 各枠最大24件"):tr("直近24時間 · 最新{0}件",{0:single.points.length})}</span></div>
+      ${multi?`<div class="ai-trend-values" aria-live="polite">${values}</div>`:""}
       <div class="sub">${tr("グラフを押すか、左右キーで記録を確認できます。")}
         ${recoveries?tr("残量が増えた箇所では線を切っています。"):""}</div>
     </section>`;
   }
+  function redrawTrend(control) {
+    const key=control.value;
+    control.closest(".ai-trend").outerHTML=trend();
+    const selector=control.matches("button")?"[data-trend-compare]":control.matches("select")?"[data-trend-key]":"[data-trend-series]";
+    [...document.querySelectorAll(selector)].find(x=>x.value===key)?.focus({preventScroll:true});
+  }
+  document.addEventListener("click",e=>{
+    const btn=e.target.closest("[data-trend-compare]");
+    if (!btn) return;
+    comparing=!comparing;
+    redrawTrend(btn);
+  });
   document.addEventListener("change",e=>{
-    if (!e.target.matches("[data-trend-key]")) return;
-    trendKey=e.target.value;
-    e.target.closest(".ai-trend").outerHTML=trend();
-    document.querySelector("[data-trend-key]")?.focus({preventScroll:true});
+    if (e.target.matches("[data-trend-key]")) trendKey=e.target.value;
+    else if (e.target.matches("[data-trend-series]")) {
+      if (e.target.checked) hiddenTrends.delete(e.target.value);
+      else hiddenTrends.add(e.target.value);
+    } else return;
+    redrawTrend(e.target);
   });
   function inspectTrend(e) {
     const plot=e.target.closest(".ai-plot");
     if (!plot) return;
-    const dots=[...plot.querySelectorAll("i")], last=dots.length-1;
+    const dots=[...new Map([...plot.querySelectorAll("i")].map(d=>[+d.dataset.time,d])).values()]
+      .sort((a,b)=>a.dataset.time-b.dataset.time);
+    const last=dots.length-1;
     let index=Number(plot.getAttribute("aria-valuenow"));
     if (e.type==="keydown") {
       const next={ArrowLeft:index-1,ArrowDown:index-1,ArrowRight:index+1,ArrowUp:index+1,Home:0,End:last};
@@ -388,9 +431,21 @@ const aiDashboard = (() => {
       const distance=i=>Math.abs(parseFloat(dots[i].style.left)-x);
       index=dots.reduce((best,_,i)=>distance(i)<distance(best)?i:best,0);
     }
-    dots.forEach((dot,i)=>dot.classList.toggle("selected",i===index));
     const {time,used}=dots[index].dataset;
-    const text=trendStamp(+time)+" · "+tr("消費率")+" "+used+"%";
+    const cursor=plot.querySelector(".ai-trend-cursor");
+    if (cursor) cursor.style.left=dots[index].style.left;
+    const cells=plot.closest(".ai-trend").querySelectorAll(".ai-trend-values > div");
+    plot.querySelectorAll(".ai-curve").forEach((curve,i)=>{
+      let reading;
+      for (const dot of curve.querySelectorAll("i")) {
+        dot.classList.toggle("selected",dot.dataset.time===time);
+        if (+dot.dataset.time<=+time) reading=dot.dataset;
+      }
+      if (!cells[i]) return;
+      cells[i].querySelector("b").textContent=reading ? reading.used+"%" : "—";
+      cells[i].querySelector("small").textContent=reading ? trendStamp(+reading.time) : "";
+    });
+    const text=trendStamp(+time)+" · "+(cursor?tr("直前の記録"):tr("消費率")+" "+used+"%");
     plot.setAttribute("aria-valuenow",index);
     plot.setAttribute("aria-valuetext",text);
     plot.closest(".ai-trend").querySelector("output").textContent=text;

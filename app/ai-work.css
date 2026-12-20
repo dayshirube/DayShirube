@@ -275,3 +275,29 @@
   .ai-time-axis { margin-left:0; gap:8px; }
   .ai-plot { margin-left:42px; }
 }
+
+.ai-trend-controls,.ai-legend-lines,.ai-legend-lines label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+.ai-trend-controls [aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+.ai-legend-lines { margin:16px 0 26px; }
+.ai-legend-lines label { cursor:pointer; flex-wrap:nowrap; padding:9px 12px; border-radius:10px; border:1px solid var(--line); font-size:.94em; overflow-wrap:anywhere; }
+.ai-legend-lines label:has(:checked) { background:color-mix(in srgb,var(--series) 7%,transparent); border-color:color-mix(in srgb,var(--series) 40%,var(--line)); }
+.ai-legend-lines svg,.ai-legend-lines input { flex:none; }
+.ai-legend-lines input { accent-color:var(--series); width:16px; height:16px; margin:0; }
+.ai-series-period { display:inline-block; color:var(--ink-2); }
+.ai-series-period::before { content:"· "; }
+.ai-trend-cursor { position:absolute; inset-block:0; border-left:1px dashed var(--ink-2); }
+.ai-trend-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px; margin:10px 0 18px; }
+.ai-trend-values > div { display:grid; border-left:3px solid var(--series); padding-left:10px; gap:4px; overflow-wrap:anywhere; }
+.ai-trend-values b { font-size:1.35em; }
+.ai-trend-values small { color:var(--ink-2); }
+@container(max-width:490px) {
+  .ai-trend-controls { max-width:100%; flex-wrap:nowrap; }
+  .ai-trend-controls .btn { flex:none; min-height:44px; }
+  .ai-legend-lines { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .ai-legend-lines label { min-height:44px; padding:7px; gap:6px; font-size:.88em; display:grid; grid-template-columns:18px 1fr; }
+  .ai-legend-lines svg { width:18px; }
+  .ai-legend-lines label > span { grid-area:1/2/3/3; }
+  .ai-series-period { display:block; }
+  .ai-series-period::before { content:none; }
+  .ai-trend-values { grid-template-columns:repeat(2,minmax(0,1fr)); font-size:.9em; }
+}
