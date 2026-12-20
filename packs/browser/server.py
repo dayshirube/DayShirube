@@ -10,7 +10,10 @@ def browser_site_icon(query):
 
 def browser_weather_observation(query):
     import browser_weather
-    return browser_weather.lookup((query.get("station") or [""])[0])
+    station = (query.get("station") or [""])[0]
+    if query.get("forecast") == ["week"]:
+        return browser_weather.forecast(station)
+    return {k: v for k, v in browser_weather.lookup(station).items() if k != "point"}
 
 
 def browser_research_action(req):

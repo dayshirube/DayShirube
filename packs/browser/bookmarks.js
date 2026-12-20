@@ -42,7 +42,7 @@ function browserBookmarks({root,key,button,session,drawIcons,workEnabled}) {
           <input aria-label="${tr("空港コード（英字4文字）")}" placeholder="KJFK" maxlength="4" pattern="[a-zA-Z]{4}" autocomplete="off">
           <button type="submit" class="btn sm">${tr("適用する")}</button>
         </span>
-        <span>${tr("空港コードをNOAAに送信します。現在地は取得しません。")}</span>
+        <span>${tr("空港コードをNOAAに、週間予報を開くと空港の座標をMET Norwayに送ります。現在地は取得しません。")}</span>
       </form></div>`:"") +
       (visible ? `<div class="wb-bar"><div class="wb-book-list">${selected?
         button("folder","‹ "+selected.name):foldersHtml}${links || (!selected && !folders.length ? `<small>${tr("☆でここに追加")}</small>`:"")}</div>${manage}</div>`:"");

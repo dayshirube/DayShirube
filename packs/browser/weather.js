@@ -92,6 +92,90 @@ const browserObservations = (() => {
     }
     return values.join(" · ");
   }
+  // Group in the device time zone, just like the observation clock. Use calendar
+  // days across DST changes, and never fill gaps with the simulated sky.
+  const conditions = {
+    clear:["晴れ","M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"],
+    partlycloudy:["晴れ時々曇り","M8 2v1m-6 6h1m0-5 1 1m9-1-1 1M5 12a4 4 0 1 1 7-4M7 20a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 1 1 0 7Z"],
+    cloudy:["曇り",""], fog:["霧","M4 6h16M2 10h14M7 14h15M3 18h15"],
+    rain:["雨","M8 17l-1 3m6-3-1 4m6-4-1 3"],
+    sleet:["みぞれ","M8 17l-1 3m6-3-1 4m4-3 3 3m0-3-3 3"],
+    snow:["雪","M6 17l3 3m0-3-3 3m8-3 3 3m0-3-3 3"],
+    thunder:["雷雨","M13 15l-3 4h4l-2 3"]
+  };
+  function week(samples) {
+    const now = new Date();
+    const days = Array.from({length:7}, (_,i) => ({
+      date:new Date(now.getFullYear(), now.getMonth(), now.getDate()+i), temps:[], rank:-1
+    }));
+    const priority = Object.keys(conditions);
+    for (const [at,temp,sky] of samples) {
+      if (!Number.isInteger(at) || !Number.isFinite(temp) || at*1000 <= now-3600000) continue;
+      const date = new Date(at*1000);
+      const day = days.find(d => d.date.toDateString() === date.toDateString());
+      if (!day) continue;
+      day.temps.push(Math.round(temp));
+      day.rank = Math.max(day.rank, priority.indexOf(sky));
+    }
+    const all = days.flatMap(d=>d.temps);
+    if (!all.length) throw new Error("No forecast samples");
+    const floor = Math.min(...all), span = Math.max(...all)-floor;
+    const locale = document.documentElement.lang;
+    const weekday = new Intl.DateTimeFormat(locale,{weekday:"short"});
+    const format = new Intl.DateTimeFormat(locale,{month:"numeric",day:"numeric"});
+    return days.map(({date,temps,rank},i) => {
+      const sky = priority[rank];
+      const [label, detail] = conditions[sky] || [];
+      const cloud = ["cloudy","rain","snow","sleet","thunder"].includes(sky)
+        ? "M6 14a4 4 0 1 1 0-8 6 6 0 0 1 11.5 1A3.5 3.5 0 1 1 18 14Z" : "";
+      const icon = label ? `<svg class="wb-${sky}" viewBox="0 0 24 24" aria-hidden="true"><path d="${cloud}${detail}"/></svg>${tr(label)}` : "—";
+      const lo = temps.length ? Math.min(...temps) : 0, hi = temps.length ? Math.max(...temps) : 0;
+      const start = span ? (lo-floor)*100/span : 50;
+      const end = span ? (floor+span-hi)*100/span : 50;
+      return `<li><b>${i ? weekday.format(date) : tr("今日")}</b><span>${format.format(date)}</span>
+        <span class="wb-sky">${icon}</span>${temps.length ? `
+        <span class="wb-low">${lo}°</span><span class="wb-scale" aria-hidden="true"><i style="left:${start}%;right:${end}%"></i></span>
+        <b>${hi}°</b>` : '<span class="wb-missing">—</span>'}</li>`;
+    }).join("");
+  }
+
+  function openForecast(scene, code) {
+    if (browserWeather.mode !== "live" || station() !== code || scene.forecast?.open) return;
+    const dialog = scene.forecast = document.createElement("dialog");
+    dialog.className = "ask wb-forecast";
+    dialog.setAttribute("aria-labelledby","wb-forecast-title");
+    dialog.innerHTML = `<header><h3 id="wb-forecast-title">${name(code)} · ${tr("週間予報")}</h3>
+      <button class="btn sm" type="button" aria-label="${tr("閉じる")}">×</button></header>
+      <div aria-live="polite"></div>`;
+    const body = dialog.querySelector("div");
+    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.onclose = () => {
+      dialog.remove();
+      if (scene.forecast === dialog) scene.forecast = null;
+    };
+    async function load() {
+      body.textContent = tr("取得中…");
+      try {
+        const data = await api("/api/browser-weather?station="+code+"&forecast=week");
+        if (!dialog.open || !scene.isConnected) return;
+        if (data.station !== code || !Array.isArray(data.samples)) throw new Error("Forecast unavailable");
+        body.innerHTML = `<p>${tr("端末の時刻 · 最低 / 最高気温（°C）")}</p>
+          <ol>${week(data.samples)}</ol>
+          <footer>${tr("今日の予報はこれからの時間帯です。降水を優先して表示します。")}<br>
+          ${tr("日別に集計")} · <a target="_blank" rel="noopener noreferrer" href="https://api.met.no/weatherapi/locationforecast/2.0/documentation">MET Norway</a>
+          · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>`;
+      } catch {
+        if (!dialog.open) return;
+        body.innerHTML = `<p>${tr("週間予報を取得できませんでした。少し待ってから再度お試しください。")}</p>
+          <button class="btn sm" type="button">${tr("再試行")}</button>`;
+        body.querySelector("button").onclick = load;
+      }
+    }
+    document.body.append(dialog);
+    showDismissibleDialog(dialog);
+    load();
+  }
+
   function update(scene, fallback, next) {
     const badge = scene.parentElement.querySelector(".wb-observation");
     const live = browserWeather.mode === "live";
@@ -120,7 +204,14 @@ const browserObservations = (() => {
     } else if (live) text = tr("設定で観測地点を選択");
     scene.dataset.weather = weather;
     badge.hidden = !live;
-    const parts = [text, values, observed].filter(Boolean);
+    if (badge.dataset.station !== (code || "")) {
+      scene.forecast?.close();
+      badge.dataset.station = code || "";
+      badge.disabled = !code;
+      badge.onclick = code ? () => openForecast(scene, code) : null;
+    }
+    badge.title = code ? tr("週間予報を開く") : "";
+    const parts = [text, values, observed, code && tr("週間予報")].filter(Boolean);
     if (badge.textContent !== parts.join(" ")) {
       const nodes = [];
       for (const part of parts) {

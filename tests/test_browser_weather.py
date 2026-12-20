@@ -1,4 +1,5 @@
 """The lake only uses fresh, matching airport observations."""
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
@@ -15,6 +16,8 @@ class BrowserWeatherTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(weather, "_cache", {}))
         self.enterContext(patch.object(weather, "_last_request", float("-inf")))
+        self.enterContext(patch.object(weather, "_forecasts", {}))
+        self.enterContext(patch.object(weather, "_last_forecast", float("-inf")))
         self.connect = self.enterContext(patch.object(weather.http.client, "HTTPSConnection"))
         self.client = self.connect.return_value
         self.response = self.client.getresponse.return_value
@@ -85,3 +88,34 @@ class BrowserWeatherTests(unittest.TestCase):
             self.assertEqual(self.client.request.call_count, 1)
             self.assertFalse(weather.lookup("RJTT"))
             self.assertEqual(weather.lookup("RJTT")["weather"], "cloudy")
+
+    def test_forecast_uses_station_only_on_request_and_caches(self):
+        self.response.read.return_value = json.dumps([dict(self.report, lat=35.5531, lon=139.781)]).encode()
+        weather.lookup("RJTT")
+        self.assertEqual(self.connect.call_count, 1)
+        stamp = datetime.fromtimestamp(self.now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        data = {"instant": {"details": {"air_temperature": -1.5}},
+                "next_1_hours": {"summary": {"symbol_code": "sleet"}},
+                "next_6_hours": {"summary": {"symbol_code": "rain"}}}
+        rows = [{"time": stamp, "data": data}, {}, {"time": "invalid", "data": data}]
+        self.response.read.return_value = json.dumps({"properties": {"timeseries": rows}})
+        result = weather.forecast("RJTT")
+        self.assertEqual(result, {"station": "RJTT", "samples": [[self.now, -1.5, "sleet"]]})
+        self.connect.assert_called_with("api.met.no", timeout=8)
+        self.assertEqual(self.client.request.call_args.args,
+                         ("GET", "/weatherapi/locationforecast/2.0/compact?lat=35.553&lon=139.781"))
+        self.assertEqual(weather.forecast("RJTT"), result)
+        self.assertEqual(self.connect.call_count, 2)
+        self.assertEqual(weather._condition({"next_6_hours": {"summary": {"symbol_code": "rainshowersandthunder_day"}}}), "thunder")
+
+    def test_forecast_rejects_untrusted_locations_and_recovers_from_errors(self):
+        self.assertFalse(weather.forecast("RJTT&lat=0"))
+        self.connect.assert_not_called()
+        self.response.read.return_value = json.dumps([dict(self.report, lat=91, lon=120)])
+        self.assertFalse(weather.forecast("RJTT"))
+        self.assertEqual(self.connect.call_count, 1)
+        with patch.object(weather, "lookup", return_value={"point": (35, 140)}), \
+                patch.object(weather.time, "monotonic", side_effect=[10, 12, 14, 16]):
+            self.response.read.side_effect = [TimeoutError(), "not json", "{}", '{"properties":{"timeseries":[null]}}']
+            for _ in range(4):
+                self.assertFalse(weather.forecast("RJTT"))

@@ -52,6 +52,7 @@ const browserLandscape = (() => {
       this.refresh();
     }
     disconnectedCallback() {
+      this.forecast?.close();
       clearTimeout(this.timer);
       document.removeEventListener("visibilitychange", this.refresh);
       window.removeEventListener("pageshow", this.refresh);
@@ -179,5 +180,5 @@ const browserLandscape = (() => {
         </g>
       </g>
     </svg>
-  </ds-browser-lake><span class="wb-observation" role="status" hidden></span>`;
+  </ds-browser-lake><button type="button" class="wb-observation" aria-live="polite" aria-haspopup="dialog" hidden></button>`;
 })();

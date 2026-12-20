@@ -1,4 +1,5 @@
-"""Latest airport observation for the optional new-tab scenery."""
+"""Airport observations and on-demand forecasts for the new tab."""
+from datetime import datetime, timezone
 import http.client
 import json
 import math
@@ -68,7 +69,12 @@ def _fetch(station):
             weather = _weather(row)
             readings = _readings(row)
             if weather or readings:
-                return {"station": station, "observed": observed, "weather": weather, **readings}
+                result = {"station": station, "observed": observed, "weather": weather, **readings}
+                lat, lon = row.get("lat"), row.get("lon")
+                if (type(lat) in (int, float) and -90 <= lat <= 90
+                        and type(lon) in (int, float) and -180 <= lon <= 180):
+                    result["point"] = (round(lat, 3), round(lon, 3))
+                return result
     return {}
 
 
@@ -93,4 +99,80 @@ def lookup(station):
             _cache.pop(next(iter(_cache)))
         ttl = min(900, result["observed"] + _MAX_AGE - time.time()) if result else 300
         _cache[station] = (now + ttl, result)
+        return result
+
+
+_forecasts = {}
+_forecast_lock = threading.Lock()
+_last_forecast = float("-inf")
+
+
+def _condition(data):
+    # Use the shortest available interval. Later days have six-hour steps.
+    for key in ("next_1_hours", "next_6_hours"):
+        summary = (data.get(key) or {}).get("summary") or {}
+        symbol = summary.get("symbol_code")
+        if not isinstance(symbol, str):
+            continue
+        for kind in ("thunder", "snow", "sleet", "rain", "fog", "partlycloudy", "cloudy"):
+            if kind in symbol:
+                return kind
+        if symbol.startswith(("clearsky", "fair")):
+            return "clear"
+    return None
+
+
+def _fetch_forecast(point):
+    lat, lon = point
+    connection = http.client.HTTPSConnection("api.met.no", timeout=8)
+    try:
+        connection.request("GET", f"/weatherapi/locationforecast/2.0/compact?lat={lat:.3f}&lon={lon:.3f}",
+                           headers={"User-Agent": "DayShirube/1.0 (https://dayshirube.com)"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return []
+        series = json.loads(response.read(524288))["properties"]["timeseries"]
+    finally:
+        connection.close()
+    if not isinstance(series, list):
+        return []
+    samples = []
+    now = time.time()
+    for row in series[:256]:
+        try:
+            at = datetime.strptime(row["time"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+            data = row["data"]
+            temp = data["instant"]["details"]["air_temperature"]
+            if (now - 3600 < at < now + 8 * 86400
+                    and type(temp) in (int, float) and -100 <= temp <= 70):
+                samples.append([int(at), temp, _condition(data)])
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return samples
+
+
+def forecast(station):
+    """Only use verified station coordinates. Never accept coordinates from the client."""
+    global _last_forecast
+    with _forecast_lock:
+        now = time.monotonic()
+        if isinstance(station, str) and station in _forecasts:
+            until, result = _forecasts[station]
+            if until > now:
+                return result
+        point = lookup(station).get("point")
+        if not point or now - _last_forecast < 1:
+            return {}
+        _last_forecast = now
+        try:
+            samples = _fetch_forecast(point)
+        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, RecursionError):
+            return {}
+        if not samples:
+            return {}
+        # MET Norway requests at least three hours between identical global lookups.
+        result = {"station": station, "samples": samples}
+        if len(_forecasts) >= 64:
+            _forecasts.pop(next(iter(_forecasts)))
+        _forecasts[station] = (now + 10800, result)
         return result
