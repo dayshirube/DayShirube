@@ -46,7 +46,100 @@ const fs=require('node:fs');
       assert(file.suggestedFilename().endsWith(ext));
       return fs.readFileSync(await file.path(),'utf8');
     }
+    async function excel(name,types) {
+      const [file]=await Promise.all([p.waitForEvent('download'),click('doc-excel')]);
+      assert(file.suggestedFilename().endsWith('.xlsx'));
+      const bytes=fs.readFileSync(await file.path());
+      const result=await p.evaluate(async data=>{
+        const zip=await (await officeScript('vendor/jszip.min.js')).loadAsync(data,{base64:true,checkCRC32:true});
+        const docs={};
+        for(const path of Object.keys(zip.files).filter(s=>/\.(xml|rels)$/.test(s))) {
+          const doc=new DOMParser().parseFromString(await zip.file(path).async('string'),'application/xml');
+          if(doc.querySelector('parsererror')) throw Error(path);
+          docs[path]=doc;
+        }
+        const sheet=docs['xl/worksheets/sheet1.xml'];
+        const nodes=(doc,tag)=>Array.from(doc.getElementsByTagNameNS('*',tag));
+        const charts=Object.keys(docs).filter(s=>/^xl\/charts\/chart\d+.xml$/.test(s)).sort().map(path=>{
+          const doc=docs[path];
+          const type=nodes(doc,'plotArea')[0].children[1].localName;
+          const series=nodes(doc,'val').map(val=>{
+            const ref=nodes(val,'f')[0].textContent;
+            const [,col,start,end]=ref.match(/!\$([A-Z]+)\$(\d+):\$\1\$(\d+)$/);
+            const cells=Array.from({length:end-start+1},(_,i)=>sheet.querySelector('c[r="'+col+(Number(start)+i)+'"] v')?.textContent);
+            const cache=nodes(val,'pt').map(pt=>pt.textContent);
+            if(cells.join(',')!==cache.join(',')) throw Error('Cache mismatch '+ref);
+            return cells.map(Number);
+          });
+          return {type,series};
+        });
+        return {charts,text:sheet.documentElement.textContent,links:nodes(docs['xl/worksheets/sheet2.xml'],'hyperlink').length,
+          formulas:nodes(sheet,'f').length+nodes(docs['xl/worksheets/sheet2.xml'],'f').length};
+      },bytes.toString('base64'));
+      assert.equal(result.formulas,0);
+      assert(result.links>0);
+      assert.deepEqual(result.charts.map(c=>c.type),types);
+      if(process.env.WB_REPORT_PDF) fs.writeFileSync(process.env.WB_REPORT_PDF+'/'+name+'.xlsx',bytes);
+      return result;
+    }
+    async function powerpoint(name,expected) {
+      const [file]=await Promise.all([p.waitForEvent('download',{timeout:15000}),click('doc-powerpoint')]);
+      assert(file.suggestedFilename().endsWith('.pptx'));
+      const bytes=fs.readFileSync(await file.path());
+      const result=await p.evaluate(async data=>{
+        const Zip=await officeScript('vendor/jszip.min.js');
+        const zip=await Zip.loadAsync(data,{base64:true,checkCRC32:true});
+        const nodes=(doc,name)=>Array.from(doc.getElementsByTagNameNS('*',name));
+        const charts=[],urls=[],slides=[],tables=[];
+        for(const file of Object.values(zip.files)) {
+          if(!/\.(xml|rels)$/.test(file.name)) continue;
+          const doc=new DOMParser().parseFromString(await file.async('string'),'application/xml');
+          if(doc.querySelector('parsererror')) throw Error(file.name);
+          if(file.name.startsWith('ppt/slides/slide')) slides.push(nodes(doc,'t').map(t=>t.textContent).join(''));
+          for(const t of nodes(doc,'tbl')) {
+            if(t.parentNode.getAttribute('uri')!=='http://schemas.openxmlformats.org/drawingml/2006/table') throw Error('Invalid PowerPoint table');
+            tables.push(nodes(t,'t').map(v=>v.textContent).join(''));
+          }
+          for(const r of nodes(doc,'Relationship')) {
+            if(r.getAttribute('TargetMode')==='External') urls.push(r.getAttribute('Target'));
+          }
+          if(!file.name.startsWith('ppt/charts/chart')) continue;
+          if(!nodes(doc,'externalData').length) throw Error('Chart workbook missing');
+          const book=file.name.replace('charts/chart','embeddings/data').replace('.xml','.xlsx');
+          const xlsx=await Zip.loadAsync(await zip.file(book).async('uint8array'),{checkCRC32:true});
+          const cells=new DOMParser().parseFromString(await xlsx.file('xl/worksheets/sheet1.xml').async('string'),'application/xml');
+          const series=nodes(doc,'val').map(val=>{
+            const [,col,start,end]=nodes(val,'f')[0].textContent.match(/!\$([A-Z]+)\$(\d+):\$\1\$(\d+)$/);
+            const values=Array.from({length:end-start+1},(_,i)=>cells.querySelector('c[r="'+col+(Number(start)+i)+'"] v')?.textContent);
+            if(values.join(',')!==nodes(val,'pt').map(pt=>pt.textContent).join(',')) throw Error('Broken chart data');
+            return values.map(Number);
+          });
+          charts.push({type:nodes(doc,'plotArea')[0].children[1].localName,series});
+        }
+        return {charts,urls,slides,tables};
+      },bytes.toString('base64'));
+      assert.deepEqual(result.charts,expected.charts);
+      assert.equal(result.urls.length,expected.links);
+      assert(result.urls.every(u=>u.startsWith('https://example.org/')));
+      assert(result.slides.length>=3);
+      assert(result.tables.length>0);
+      if(name==='multi') assert(result.tables[0].includes('216件 [1]'));
+      if(name==='mixed') assert(result.tables.join('').includes('50人 [1] / 60人 [3]'));
+      if(name==='legacy') assert(result.slides.join('').includes('<script>') && !result.slides.join('').includes('unsafe'));
+      if(name==='long') assert(result.slides.join('').includes('終端5'));
+      if(process.env.WB_REPORT_PDF) fs.writeFileSync(process.env.WB_REPORT_PDF+'/'+name+'.pptx',bytes);
+      return result;
+    }
     async function office(name,sample=record) {
+      const types={table:['barChart','barChart'],report:['barChart','barChart'],legacy:[],long:[],
+        line:['lineChart'],multi:['lineChart'],pie:['pieChart']};
+      const x=await excel(name,types[name]);
+      const deck=await powerpoint(name,x);
+      assert.equal(deck.slides[0].includes(sample.summary),name!=='table');
+      if(name==='multi') assert.deepEqual(x.charts[0].series,[[120,165,144,216],[150,138,170,156],[48,82,60,108]]);
+      if(name==='pie') assert.deepEqual(x.charts[0].series,[[.5,.3,.2]]);
+      if(name==='legacy') assert(x.text.includes('=1+2 <script>') && !x.text.includes('unsafe'));
+      if(name==='table') assert(!x.text.includes(record.summary) && x.text.includes('未確認'));
       for(const [action,ext,magic] of [['word','.docx','PK'],['pdf','.pdf','%PDF-']]) {
         const [file]=await Promise.all([p.waitForEvent('download',{timeout:15000}),click('doc-'+action)]);
         assert(file.suggestedFilename().endsWith(ext));
@@ -211,8 +304,14 @@ const fs=require('node:fs');
     if(process.env.WB_DOC) await dlg.locator('.wr-charts').screenshot({path:process.env.WB_DOC+'-five.png'});
     await p.setViewportSize({width:390,height:844});
     assert(await dlg.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+    const fiveBook=await excel('five',['lineChart']);
+    assert.equal(fiveBook.charts[0].series.length,5);
+    await powerpoint('five',fiveBook);
     await p.setViewportSize({width:1280,height:1024});
     await history(2); await click('view-table');
+    const mixedBook=await excel('mixed',['barChart']);
+    assert(mixedBook.text.includes('50人 [1] / 60人 [3]'));
+    await powerpoint('mixed',mixedBook);
     const mixedCsv=await download('.csv');
     assert(mixedCsv.includes('50人 [1] / 60人 [3]') && mixedCsv.includes('注意事項'));
     assert.equal(await dlg.locator('.wr-link').count(),3);

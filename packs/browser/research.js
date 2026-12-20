@@ -194,6 +194,8 @@ function browserAutoResearch(root,openSource,appendNote) {
       return tabs+`<div class="wr-tools">
         ${action("doc-copy",full?tr("Markdownをコピー"):tr("表をコピー"))}
         ${action("doc-file",full?tr("Markdown保存"):tr("CSV保存"))}
+        ${action("doc-excel",tr("Excel保存"))}
+        ${action("doc-powerpoint",tr("PowerPoint保存"))}
         ${action("doc-word",tr("Word保存"))}
         ${action("doc-pdf",tr("PDF保存"))}
         ${action("doc-memo",status && status!=="pending"?tr("保存したメモを開く"):tr("メモ帳に保存"),"primary")}
@@ -261,12 +263,14 @@ function browserAutoResearch(root,openSource,appendNote) {
         return;
       }
       if (a==="doc-file") return doc.download(full);
-      if (a==="doc-word" || a==="doc-pdf") {
+      if (["doc-word","doc-pdf","doc-excel","doc-powerpoint"].includes(a)) {
         if (exporting) { notify(exporting); return; }
-        exporting=a==="doc-word"?tr("Word文書を作成中…"):tr("PDFを作成中…");
+        exporting=a==="doc-powerpoint"?tr("PowerPointを作成中…"):
+          a==="doc-excel"?tr("Excelファイルを作成中…"):
+          a==="doc-word"?tr("Word文書を作成中…"):tr("PDFを作成中…");
         notify(exporting);
         try {
-          await doc.office(full,a==="doc-word"?"word":"pdf");
+          await doc.office(full,a.slice(4));
           notify(tr("ダウンロードを開始しました"));
         } catch(e) {
           notify(e.message||tr("ファイルを作成できませんでした。もう一度お試しください。"));

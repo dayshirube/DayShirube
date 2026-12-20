@@ -14,20 +14,30 @@ function browserReportPeriod(name) {
 }
 
 // Preserve the displayed values and references. Never convert units or infer a range endpoint.
+function browserReportQuantity(text) {
+  const normalized=text.replace(/[０-９，．％￥／]/g,c=>c==="￥"?"¥":String.fromCharCode(c.charCodeAt(0)-0xfee0));
+  const match=normalized.match(/^([¥$€£]?) *(0|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*)(\.\d+)? *(円|万円|ドル|USD|JPY|EUR|人|名|件|台|回|個|席|社|本|日|時間|分|秒|週間|か月|ヶ月|年|%|GB|MB|TB|km|kg|g|cm|mm|m|ms|円\/月|円\/年)?$/u);
+  if (!match) return null;
+  const [,prefix,whole,fraction="",suffix=""]=match;
+  if (Boolean(prefix)===Boolean(suffix)) return null;
+  const digits=whole.replace(/,/g,"")+fraction;
+  if (digits.replace(".","").length>15) return null;
+  const value=Number(digits);
+  if (suffix==="年" && value>=1000) return null;
+  return {unit:prefix||suffix,value};
+}
+
+// A numeric cell must mean the same thing in the chart and in the workbook.
+function browserReportMeasure(entries) {
+  if (!entries?.length) return null;
+  const values=entries.map(e=>browserReportQuantity(e.text));
+  const first=values[0];
+  if (!first || !values.every(v=>v && v.unit===first.unit && v.value===first.value)) return null;
+  return {...first,text:entries[0].text,refs:[...new Set(entries.map(e=>e.source.n))]};
+}
+
 function browserReportCharts(subjects,axis) {
   if (subjects.size<2) return [];
-  function quantity(text) {
-    const normalized=text.replace(/[０-９，．％￥／]/g,c=>c==="￥"?"¥":String.fromCharCode(c.charCodeAt(0)-0xfee0));
-    const match=normalized.match(/^([¥$€£]?) *(0|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*)(\.\d+)? *(円|万円|ドル|USD|JPY|EUR|人|名|件|台|回|個|席|社|本|日|時間|分|秒|週間|か月|ヶ月|年|%|GB|MB|TB|km|kg|g|cm|mm|m|ms|円\/月|円\/年)?$/u);
-    if (!match) return null;
-    const [,prefix,whole,fraction="",suffix=""]=match;
-    if (Boolean(prefix)===Boolean(suffix)) return null;
-    const digits=whole.replace(/,/g,"")+fraction;
-    if (digits.replace(".","").length>15) return null;
-    const value=Number(digits);
-    if (suffix==="年" && value>=1000) return null;
-    return {unit:prefix||suffix,value};
-  }
   const periods=Array.from(subjects.keys(),browserReportPeriod);
   const timeline=periods.length>=3 && periods.every(p=>p && p.kind===periods[0].kind) &&
     new Set(periods.map(p=>p.key)).size===periods.length;
@@ -37,17 +47,10 @@ function browserReportCharts(subjects,axis) {
     let unit;
     const items=[];
     for (const [name,cells] of subjects) {
-      const entries=cells.get(title);
-      if (!entries?.length) break;
-      const first=quantity(entries[0].text);
-      if (!first || (unit && first.unit!==unit)) break;
-      unit=first.unit;
-      if (entries.slice(1).some(e=>{
-        const q=quantity(e.text);
-        return !q || q.unit!==unit || q.value!==first.value;
-      })) break;
-      const refs=[...new Set(entries.map(e=>e.source.n))];
-      items.push({name,text:entries[0].text,refs,value:first.value});
+      const measure=browserReportMeasure(cells.get(title));
+      if (!measure || (unit && measure.unit!==unit)) break;
+      unit=measure.unit;
+      items.push({name,...measure});
     }
     if (items.length!==subjects.size) continue;
     if (timeline) {
@@ -65,7 +68,7 @@ function browserReportCharts(subjects,axis) {
       Math.abs(items.reduce((sum,i)=>sum+i.value,0)-100)<1e-8;
     if (!isShare && items.every(i=>i.value===max)) continue;
     const type=isShare?"pie":"bar";
-    charts.push({title,type,items:items.map(({value,...i})=>({...i,percent:isShare?value:value/max*100}))});
+    charts.push({title,type,unit,items:items.map(({value,...i})=>({...i,percent:isShare?value:value/max*100}))});
   }
   // The same dates are present in every complete column. Never rescale lines independently.
   for (const [unit,columns] of trends) {
@@ -73,7 +76,7 @@ function browserReportCharts(subjects,axis) {
     if (!series.some(s=>s.items.some(i=>i.value!==s.items[0].value))) continue;
     const max=Math.max(...series.flatMap(s=>s.items.map(i=>i.value)));
     for (const s of series) for (const i of s.items) i.percent=i.value/max*100;
-    const line={type:"line",title:series[0].title,items:series[0].items};
+    const line={type:"line",unit,title:series[0].title,items:series[0].items};
     if (series.length>1) {
       line.series=series;
       line.max=max;
@@ -386,6 +389,19 @@ function browserReport(record, meta) {
     return blocks;
   }
   async function office(full,format) {
+    if (format==="excel" || format==="powerpoint") {
+      const grid=rows.map(row=>row.map((cell,i)=>{
+        const measure=structured && i && browserReportMeasure(cell);
+        return measure || textCell(cell,x=>x);
+      }));
+      const data={title,byline,columns,grid,charts,sources,facts,
+        summary:full?summary:"",questions:full?questions:[]};
+      if (format==="powerpoint") {
+        const table=rows.map(row=>row.map(cell=>textCell(cell,x=>x)));
+        return saveFile(full,await browserReportPowerPoint(data,table,full),".pptx");
+      }
+      return saveFile(full,await browserReportExcel(data),".xlsx");
+    }
     const blocks=pages(full);
     if (format==="pdf") {
       const {pdf}=await api("/api/browser-research",{action:"pdf",blocks});
