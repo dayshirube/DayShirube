@@ -152,7 +152,7 @@ def linkable_features(ws: Path, pack_id: str) -> list[str]:
 
 def _legacy_builtins(ws: Path, state: dict) -> set[str]:
     """Keep these existing workspace packs until their owners switch versions."""
-    return {pack for pack in ("trend-watch", "cloud-costs")
+    return {pack for pack in ("trend-watch", "cloud-costs", "bookkeeping")
             if pack not in (state.get("installed_official") or [])
             and (local_root(ws) / pack / "pack.yaml").is_file()}
 
@@ -176,7 +176,8 @@ def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[
         if "basics" in off:  # 分割前のカレンダーの状態を引き継ぐ
             off.add("calendar")
         # 旧形式では標準パックは既定でオン。そこから切り出した機能は親からだけ引き継ぐ。
-        direct = manifests.keys() - off - features
+        # Do not activate the new accounting workflow implicitly on legacy workspaces.
+        direct = manifests.keys() - off - features - {"bookkeeping"}
     active = direct - set(d.get("paused") or [])   # 止めている標準パックは持ったまま動かさない
     included_by = {}
     for parent, manifest in manifests.items():

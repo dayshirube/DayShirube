@@ -1,0 +1,50 @@
+{
+  "receipt": "",
+  "sha256": "",
+  "reviewer": "",
+  "device": "",
+  "settings": "",
+  "basis": "",
+  "received": "",
+  "deadline": "",
+  "width_mm": null,
+  "height_mm": null,
+  "checks": {
+    "complete": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "clear": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "same": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "time": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "history": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "search": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "display": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "restore": {
+      "result": "unknown",
+      "proof": ""
+    },
+    "docs": {
+      "result": "unknown",
+      "proof": ""
+    }
+  }
+}

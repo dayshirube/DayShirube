@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-$digest'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$year年分　税務調査資料</title>
+<style>
+:root{color-scheme:light dark;--page:#f4f6f5;--paper:#fff;--ink:#183435;--sub:#536667;--line:#d4dfde;--accent:#006657;--tint:#def3ee;--note:#fff2d9;--brown:#74420a}
+@media(prefers-color-scheme:dark){:root{--page:#121b1e;--paper:#1a272b;--ink:#eff6f6;--sub:#b7c6ca;--line:#394e52;--accent:#7fe6cc;--tint:#1c453f;--note:#423423;--brown:#ffdda2}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:.875rem/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1540px;margin:auto;padding:clamp(12px,3vw,42px)}
+header,.row,footer,nav button{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.44rem,3vw,2rem)}h2{font-size:1.31rem}
+h3,small,footer,p{color:var(--sub)}h3{margin:14px 9px 4px;font-size:.75rem}h3:first-child{margin-top:0}
+b,a{color:var(--accent)}a{padding:4px;text-underline-offset:3px}
+.stats{margin:15px 0;display:flex;flex-wrap:wrap;gap:8px 25px;border-block:1px solid var(--line);padding:10px 0}
+.stats strong{font-size:1.125rem;margin-left:6px}ul{margin:12px 0;padding:10px 12px 10px 30px;background:var(--note);color:var(--brown);border-radius:9px}ul:empty{display:none}
+.layout{display:grid;grid-template-columns:222px minmax(0,1fr);gap:16px}
+nav,section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}
+nav{padding:12px;align-self:start}
+input,button{color:inherit;background:var(--paper);font:inherit;border-radius:7px;border:1px solid var(--line);padding:6px 10px}
+input{max-width:100%;width:320px;min-width:0}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+nav button{width:100%;text-align:left;border-color:transparent}button:enabled:hover,nav button[aria-pressed=true]{color:var(--accent);background:var(--tint)}
+nav button[aria-pressed=true]{font-weight:700}
+.tools,footer{margin-top:14px}footer{overflow-wrap:anywhere;font-size:.75rem}
+.scroll{max-height:55vh;overflow:auto;margin-top:12px;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-spacing:0;text-align:left;white-space:nowrap}
+td,th{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{position:sticky;top:0;background:var(--tint)}
+td{white-space:pre-wrap;overflow-wrap:anywhere;min-width:6em;max-width:30em}td.num{text-align:right;white-space:nowrap;min-width:5em}td:first-child{white-space:nowrap}
+tr:hover{background:var(--page)}.policy td:last-child{min-width:19em;width:100%}
+@media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr);gap:10px}nav{display:flex;overflow:auto;gap:6px;padding:7px}nav button{flex:none;width:auto}nav h3,nav small{display:none}section{padding:12px}input{width:100%}.stats{gap:5px 14px}.stats strong{font-size:.94rem}}
+</style></head>
+<body><main>
+<header><div><b>会計帳簿　／　オフライン目次</b><h1>$year年分　税務調査資料</h1></div><span>$originals　・　平文のため取扱注意</span></header>
+<div class="stats"><span>承認済み<strong>$approved</strong> 件</span><span>承認待ち<strong>$pending</strong> 件</span><span>取消<strong>$void</strong> 件</span><span>証憑<strong>$evidence</strong> 件</span></div>
+<ul>$warnings</ul>
+<div class="layout"><nav aria-label="帳票一覧">$nav</nav>
+<section><noscript>このブラウザでは一覧の表示を有効にできません。同じフォルダのCSVを開いてください。</noscript>
+<div class="row"><h2 id="title"></h2><a id="csv" download>CSVを保存</a></div>
+<p id="note"></p>
+<div class="row tools"><input id="find" type="search" placeholder="日付・金額・名前などを検索" aria-label="帳票内を検索">
+<span id="count" aria-live="polite"></span></div>
+<div class="scroll" tabindex="0" aria-label="帳票の内容"><table><thead></thead><tbody></tbody></table></div>
+<div class="row tools"><button id="prev">前の50行</button><button id="next">次の50行</button></div>
+</section></div>
+<footer><span>保存世代　$generation<br>目次には帳票の内容が含まれます。配布前に範囲を確認してください。</span><div>$links</div></footer>
+</main><script id="tables" type="application/json">$data</script><script>$script</script></body></html>

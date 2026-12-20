@@ -1,0 +1,15 @@
+id: bookkeeping
+category: work
+name: 会計帳簿
+description: 明細や証憑から AI が仕訳を提案し、複式の記帳からプロジェクト別損益、サブスクの照合、月末点検、タスク登録、資金繰り予測、税金の概算、決算準備まで進めます。
+version: "0.40.0"
+icon: "M6 3h11a2 2 0 0 1 2 2v15a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 17a2 2 0 0 1 2-2h13M12 3v12M7 7h2M7 10h2M15 7h1M15 10h1"
+screens:
+  - {route: bookkeeping, title: 会計帳簿, file: index.html, group: record}
+permissions: [records, tasks]   # 月ごとの仕訳を data/pack-store/bookkeeping/group-journal/ に1件ずつ保存
+sharing: personal   # このパックをもとにした派生を配ってよいなら open（自分用の改造までなら personal）
+
+talk:
+  - {say: "会計帳簿で取込前の点検をして", then: "請求メール、入出金明細、紙の領収書の点検を依頼し、保存した結果を確認します。", shot: docs/intake.png}
+  - {say: "会計帳簿の90日間の資金繰りを見せて", then: "1口座の残高推移と、残したい額を初めて下回る日を確認します。", shot: docs/cash.png}
+  - {say: "会計帳簿で2026年分の税金を試算して", then: "給与と事業の所得税・復興特別所得税、源泉徴収・予定納税差引後の納付・還付見込みを確認します。", shot: docs/estimate.png}
