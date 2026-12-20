@@ -45,7 +45,7 @@ def record(folder: Path, items) -> None:
         _insert(db, items)
 
 
-def record_allowance(folder: Path, provider: str, label: str, identity: str, readings: dict) -> None:
+def record_allowance(folder: Path, provider: str, label: str, identity: str, readings: dict, *, resets=None) -> None:
     """Keep the last valid reading, log each change, and publish increases in the same transaction."""
     if not readings:
         return
@@ -61,13 +61,33 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
             PRIMARY KEY (provider, bucket, account, observed)
         )""")
         db.execute("BEGIN IMMEDIATE")
+        db.execute("""CREATE TABLE IF NOT EXISTS ai_allowance_window (
+            provider TEXT NOT NULL, bucket TEXT NOT NULL, account TEXT NOT NULL,
+            observed REAL NOT NULL, reset REAL NOT NULL, since REAL NOT NULL,
+            PRIMARY KEY (provider, bucket))""")
         increases = []
         for bucket, (observed, remaining) in readings.items():
             previous = db.execute("SELECT account, observed, remaining FROM ai_allowance WHERE provider = ? AND bucket = ?",
                                   (provider, bucket)).fetchone()
-            if previous and observed <= previous["observed"]:
+            if previous and (observed < previous["observed"] or
+                             (observed == previous["observed"] and
+                              (identity != previous["account"] or remaining != previous["remaining"]))):
                 continue
-            if previous and identity == previous["account"] and remaining > previous["remaining"]:
+            reset = (resets or {}).get(bucket)
+            if type(reset) in (int, float) and 0 < reset < observed + 370 * 86400:
+                old = db.execute("SELECT * FROM ai_allowance_window WHERE provider=? AND bucket=?",
+                                 (provider, bucket)).fetchone()
+                if old and old["observed"] == observed:
+                    continue
+                # Some providers round the reset time differently on each poll.
+                same = (old and old["account"] == identity and abs(old["reset"] - reset) <= 60
+                        and previous and previous["observed"] == old["observed"] and old["reset"] > observed)
+                db.execute("INSERT OR REPLACE INTO ai_allowance_window VALUES (?,?,?,?,?,?)",
+                           (provider, bucket, identity, observed, reset, old["since"] if same else observed))
+            if previous and observed == previous["observed"]:
+                continue
+            if (bucket != "included_fraction" and previous and identity == previous["account"]
+                    and remaining > previous["remaining"]):
                 increases.append(observed)
             db.execute("INSERT OR REPLACE INTO ai_allowance VALUES (?, ?, ?, ?, ?)",
                        (provider, bucket, identity, observed, remaining))

@@ -36,7 +36,7 @@ def _timestamp(value) -> float:
         return 0
 
 
-def codex_readings(data: dict, observed: float) -> dict:
+def codex_readings(data: dict, observed: float, resets=None) -> dict:
     primary = data.get("rateLimits") or {}
     buckets = data.get("rateLimitsByLimitId") or {primary.get("limitId") or "codex": primary}
     readings = {}
@@ -45,7 +45,10 @@ def codex_readings(data: dict, observed: float) -> dict:
             row = bucket.get(window) or {}
             used = row.get("usedPercent")
             if type(used) in (float, int) and 0 <= used <= 100:
-                readings[f"{key}:{window}:{row.get('windowDurationMins')}"] = (observed, 100 - used)
+                name = f"{key}:{window}:{row.get('windowDurationMins')}"
+                readings[name] = (observed, 100 - used)
+                if resets is not None:
+                    resets[name] = row.get("resetsAt")
         credits = bucket.get("credits") or {}
         if credits.get("hasCredits") is True and not credits.get("unlimited"):
             try:
@@ -59,7 +62,7 @@ def codex_readings(data: dict, observed: float) -> dict:
     return readings
 
 
-def antigravity_readings(data: dict, observed: float) -> dict:
+def antigravity_readings(data: dict, observed: float, resets=None) -> dict:
     command = data.get("command") or {}
     if data.get("status") != "SUCCESS" or command.get("name") != "usage":
         return {}
@@ -72,16 +75,20 @@ def antigravity_readings(data: dict, observed: float) -> dict:
             remaining = row.get("remaining_fraction")
             amount = row.get("remaining_amount")
             if _fraction(remaining):
+                if resets is not None:
+                    resets[f"{key}:fraction"] = _timestamp(row.get("reset_time"))
                 readings[f"{key}:fraction"] = (observed, round(remaining, 4))
             elif type(amount) is int and amount >= 0:
                 readings[f"{key}:amount"] = (observed, amount)
     return readings
 
 
-def claude_readings(data: dict, observed: float = 0) -> dict:
+def claude_readings(data: dict, observed: float = 0, resets=None) -> dict:
     readings = {}
     for key, row in (data.get("unifiedWindows") or {}).items():
         at = observed or _timestamp(row.get("at") or data.get("at"))
+        if resets is not None:
+            resets[key] = row.get("resetsAt")
         used = row.get("utilization")
         if at and row.get("status") == "rejected":
             readings[key] = (at, 0)
@@ -110,10 +117,10 @@ class Watch:
         self.claude_refresh = claude_refresh
         self.claude_attempts = {}
 
-    def _save(self, provider, label, identity, readings):
+    def _save(self, provider, label, identity, readings, resets):
         if readings and self._enabled():
             account = hashlib.sha256(identity.casefold().encode()).hexdigest()
-            history.record_allowance(self.folder, provider, label, account, readings)
+            history.record_allowance(self.folder, provider, label, account, readings, resets=resets)
 
     def _enabled(self):
         return (self.load_profile().get("preferences") or {}).get(PREFERENCE) is True
@@ -124,7 +131,8 @@ class Watch:
 
         if executable := codex_setup.find_bin():
             identity, data = codex_connection.subscription_allowance(executable, Path.home())
-            self._save("codex", "Codex", identity, codex_readings(data, time.time()))
+            resets = {}
+            self._save("codex", "Codex", identity, codex_readings(data, time.time(), resets), resets)
 
     def antigravity(self):
         import agy_stats
@@ -136,7 +144,8 @@ class Watch:
             identity = re.search(r"(?im)^Signed in as (\S+@\S+) \(", login)
             if identity:
                 data = json.loads(_run([executable, "usage", "--json"], 40, env=env))
-                self._save("antigravity", "Antigravity", identity[1], antigravity_readings(data, time.time()))
+                resets = {}
+                self._save("antigravity", "Antigravity", identity[1], antigravity_readings(data, time.time(), resets), resets)
 
     def claude(self):
         import claude_setup
@@ -152,7 +161,8 @@ class Watch:
         cached = self.claude_file()
         if cached.get("billing") == "api":
             return
-        self._save("claude", "Claude Code", identity, claude_readings(cached))
+        resets = {}
+        self._save("claude", "Claude Code", identity, claude_readings(cached, resets=resets), resets)
 
         # A usage check uses Haiku. Only verify a known reset once the window
         # expires, and never use a probe reading to schedule another probe.
@@ -171,13 +181,14 @@ class Watch:
             for key in pending:
                 self.claude_attempts[key] = self.claude_attempts.get(key, 0) + 1
             data = self.claude_refresh(store=False)
-            fresh = claude_readings(data, time.time())
+            resets = {}
+            fresh = claude_readings(data, time.time(), resets)
             windows = data.get("unifiedWindows") or {}
             for key in pending:
                 _, name, reset = key
                 if name in fresh and (windows[name].get("resetsAt") or 0) != reset:
                     self.claude_attempts[key] = 2
-            self._save("claude", "Claude Code", identity, fresh)
+            self._save("claude", "Claude Code", identity, fresh, resets)
 
     def cloud(self):
         import account
@@ -190,7 +201,13 @@ class Watch:
             allowance = account._ai_balance(me, conf["url"])["allowance"]
             if me.get("ai") is True and allowance:
                 identity = conf["url"] + "\n" + (me.get("email") or conf["token"])
-                self._save("bridge-ai", "DayShirube AI", identity, cloud_readings(allowance, time.time()))
+                now = time.time()
+                values = cloud_readings(allowance, now)
+                total = allowance["included_microusd"]
+                if total:
+                    values["included_fraction"] = (now, allowance["included_remaining_microusd"] / total)
+                self._save("bridge-ai", "DayShirube AI", identity, values,
+                           {"included_fraction": allowance.get("period_end")})
 
     def tick(self):
         for read in (self.codex, self.antigravity, self.cloud, self.claude):
