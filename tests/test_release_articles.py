@@ -27,6 +27,20 @@ class ReleaseArticlesTest(unittest.TestCase):
             for part in ("does not start with 1.1.0", "ja/1.0.0.md is missing", "no picture none.png"):
                 self.assertIn(part, found)
 
+    def test_long_articles_are_reported(self):
+        lines = "\n".join(f"- Change {i}" for i in range(21))
+        article = "Start\n\n" + "".join(f"## Highlight {i}\n\nText\n\n" for i in range(6)) + f"## Also new\n\n{lines}\n"
+        found = "\n".join(release_articles.too_long(article, "en"))
+        for part in ("6 highlights", '21 lines in "Also new"'):
+            self.assertIn(part, found)
+        self.assertIn("characters before the small changes", release_articles.too_long("あ" * 1501, "ja")[0])
+        small = "Start\n\n## One\n\nText\n\n## Fixed\n\n" + "\n".join("- " + "x" * 200 for _ in range(20))
+        self.assertEqual(release_articles.too_long(small, "en"), [])   # the folded lists do not count as text
+
+    def test_github_text_fits_what_the_app_reads(self):
+        import mac_update
+        self.assertEqual(release_articles.MAX_GITHUB, mac_update.MAX_NOTES)
+
     def test_github_text_splits_by_language(self):
         english, japanese = release_articles.github_text("1.11.0").split("\n## 日本語\n")
         self.assertIn("Your AI can now point at the screen", english)
@@ -35,6 +49,7 @@ class ReleaseArticlesTest(unittest.TestCase):
             self.assertNotIn("![", part)
             self.assertNotIn("\n## ", part)
             self.assertIn("SHA256SUMS", part.strip().split("\n\n")[-1])
+            self.assertIn("/blob/v1.11.0/CHANGELOG.md", part.strip().split("\n\n")[-1])   # the app links to it by itself
 
 
 if __name__ == "__main__":

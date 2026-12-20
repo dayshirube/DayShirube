@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 const origin = process.argv[4] || 'http://127.0.0.1:8976', shots = process.argv[5];
-const notes = 'English text.\n\nChecksum in `SHA256SUMS`.\n\n## 日本語\n\n新しい版の説明です。<img src="https://example.com/x.png">\n\n照合用は `SHA256SUMS` にあります。';
+const notes = 'English text.\n\nChecksum in `SHA256SUMS`.\n\n## 日本語\n\n新しい版の説明です。<img src="https://example.com/x.png">\n\n### そのほか\n\n' + Array.from({ length: 8 }, (_, i) => `- 変更${i + 1}`).join('\n') + '\n\n### 直したこと\n\n' + Array.from({ length: 6 }, (_, i) => `- 修正${i + 1}`).join('\n') + '\n\n照合用は `SHA256SUMS` にあります。';
 
 async function open(options = {}, storage = {}) {
   const browser = await launchChromium();   // the single-process test Chromium allows one page per browser
@@ -40,6 +40,17 @@ async function wholeUpdate() {
   assert.equal(await card.count(), 0);
   assert.doesNotMatch(await article.innerText(), /English text|SHA256SUMS/);
   assert.equal(await article.locator('img').count(), 0);
+  // A long list folds after five lines and stays open through a repaint; a single leftover line is not worth a fold
+  const fold = article.locator('.rel-fold');
+  assert.equal(await fold.count(), 1);
+  assert.equal(await article.getByText('変更5', { exact: true }).isVisible(), true);
+  assert.equal(await article.getByText('変更6', { exact: true }).isVisible(), false);
+  assert.equal(await article.getByText('修正6', { exact: true }).isVisible(), true);
+  await fold.getByText('ほか 3 件').click();
+  await article.getByText('変更8', { exact: true }).waitFor();
+  await page.evaluate(() => render(false));
+  assert.equal(await article.getByText('変更8', { exact: true }).isVisible(), true);
+  assert.equal(await article.locator('.rel-all').getAttribute('href'), 'https://github.com/dayshirube/DayShirube/blob/v99.0.0/CHANGELOG.md');
 
   await article.getByRole('button', { name: '99.0.0 に更新する' }).click();
   assert.equal(page.installs, 1);

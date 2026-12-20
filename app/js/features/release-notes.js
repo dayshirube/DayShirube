@@ -6,7 +6,9 @@
 const RELEASES = { list: null, loading: null, text: {}, busy: {} };
 const RELEASE_SEEN = "release-seen";
 const RELEASE_PAGE = "https://github.com/dayshirube/DayShirube/releases";
-const releaseLang = () => (uiLanguage === "en" ? "en" : "ja");
+const RELEASE_CHANGES = (version) => `https://github.com/dayshirube/DayShirube/blob/v${encodeURIComponent(version)}/CHANGELOG.md`;
+const RELEASE_LIST_SHOWN = 5;   // longer lists fold the rest away; a single leftover line stays in view
+const releaseLang = () => (!uiLanguage || uiLanguage === "ja" ? "ja" : "en");   // articles come in these two
 const releaseNewer = (a, b) => {
   const [x, y] = [a, b].map((v) => String(v || "").split(".").map(Number));
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
@@ -55,7 +57,7 @@ function releaseAll() {
   return next ? [next, ...own.filter((x) => x.version !== next.version)] : own;
 }
 
-const releaseDate = (d) => new Date(d + "T00:00:00").toLocaleDateString(uiLanguage === "en" ? "en-US" : "ja-JP", { year: "numeric", month: "long", day: "numeric" });
+const releaseDate = (d) => new Date(d + "T00:00:00").toLocaleDateString(uiLocale(), { year: "numeric", month: "long", day: "numeric" });
 
 // The row in Settings → About
 function releaseRow() {
@@ -64,6 +66,24 @@ function releaseRow() {
   const x = releaseAll()[0];
   return `<a class="set-agent set-about-link rel-row" href="${releaseHref(x?.version || D.bridge?.version || "")}" data-release-open>
     ${I.spark}<span>${esc(tr("リリースノート"))}${x ? `<small>${esc(x.pending ? tr("{0} の変更点を、更新の前に読めます", { 0: x.version }) : x.title)}</small>` : ""}</span>${I.arrow}</a>`;
+}
+
+// Articles are written as plain lists, so the same text also works as the GitHub release text.
+function releaseFold(html, version) {
+  const box = document.createElement("template");
+  box.innerHTML = html;
+  for (const list of [...box.content.children].filter((el) => el.matches("ul"))) {
+    const rest = [...list.children].slice(RELEASE_LIST_SHOWN);
+    if (rest.length < 2) continue;
+    const more = document.createElement("details"), label = document.createElement("summary"), tail = document.createElement("ul");
+    more.className = "rel-fold";
+    more.dataset.detailKey = `release:${version}:` + box.content.querySelectorAll(".rel-fold").length;
+    label.textContent = tr("ほか {0} 件", { 0: rest.length });
+    tail.append(...rest);
+    more.append(label, tail);
+    list.after(more);
+  }
+  return box.innerHTML;
 }
 
 function releaseArticle(x) {
@@ -75,8 +95,8 @@ function releaseArticle(x) {
   }
   if (!md) return `<p class="sub">${tr("この版の記事を読み込めませんでした")}</p>`;
   // Pictures come from the guide. Text from GitHub gets none: the page must not call other servers.
-  return DOMPurify.sanitize(marked.parse(md.replaceAll("](../../guide/", "](guide/"), { gfm: true, breaks: false }),
-    { FORBID_TAGS: ["style", "form", "input", "button", "iframe", ...(x.pending ? ["img", "video", "audio", "picture", "svg"] : [])], FORBID_ATTR: ["style"] });
+  return releaseFold(DOMPurify.sanitize(marked.parse(md.replaceAll("](../../guide/", "](guide/"), { gfm: true, breaks: false }),
+    { FORBID_TAGS: ["style", "form", "input", "button", "iframe", ...(x.pending ? ["img", "video", "audio", "picture", "svg"] : [])], FORBID_ATTR: ["style"] }), x.version);
 }
 
 function releaseNotesView(want) {
@@ -101,6 +121,7 @@ function releaseNotesView(want) {
           ${x.pending && APPUP.data.phase === "available" ? `<button type="button" class="btn primary" data-app-update-install>${I.refresh}${esc(tr("{0} に更新する", { 0: x.version }))}</button>` : ""}
         </header>
         <div class="md-body rel-body">${releaseArticle(x)}</div>
+        <a class="rel-all" href="${RELEASE_CHANGES(x.version)}" target="_blank" rel="noopener noreferrer">${esc(tr("すべての変更を GitHub で見る"))}${I.arrow}</a>
         ${older ? `<a class="rel-next" href="${releaseHref(older.version)}" data-release-open><span><small>${esc(tr("前の版"))}　${esc(older.version)}</small><b>${esc(older.title)}</b></span>${I.arrow}</a>` : ""}
       </article>
       <nav class="rel-rail" aria-label="${esc(tr("版の一覧"))}">${rail}

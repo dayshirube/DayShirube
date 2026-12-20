@@ -10,6 +10,7 @@ Object.assign(UI_MESSAGES_EN, {
   "DayShirube {0} の変更点": "What's new in DayShirube {0}",
   "{0} に更新する": "Update to {0}",
   "ダウンロード": "Download",
+  "すべての変更を GitHub で見る": "See every change on GitHub (in Japanese)",
   "版の一覧": "Versions",
   "それより前の版": "Earlier versions",
   "変更点を見る": "What's new",

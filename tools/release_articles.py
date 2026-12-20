@@ -12,16 +12,42 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "app" / "releases"
 LANGUAGES = ("ja", "en")
+# The sections for small changes. Everything else under "## " is a highlight; every change stays in CHANGELOG.md.
+SMALL = {"ja": ("そのほか", "直したこと"), "en": ("Also new", "Fixed")}
+MAX_HIGHLIGHTS = 5
+MAX_TEXT = {"ja": 1500, "en": 3000}   # characters, without the small changes: their lists fold in the app
+MAX_SMALL = 20                        # lines in one of those lists
+MAX_GITHUB = 20_000                   # the app reads this much of the release text (mac_update.MAX_NOTES)
 DOWNLOAD = {
     "en": "Download `DayShirube-{v}.dmg` for Apple silicon or Intel Macs. The DMG is signed and notarized. Its checksum is in "
-          "`SHA256SUMS`. You can also update from inside DayShirube; your workspace stays in place.",
+          "`SHA256SUMS`. You can also update from inside DayShirube; your workspace stays in place. "
+          "Every change is in the [changelog]({changes}) (in Japanese).",
     "ja": "Apple シリコンと Intel に対応した署名・公証済みの `DayShirube-{v}.dmg` を配布します。照合用の SHA-256 は `SHA256SUMS` に"
-          "あります。DayShirube の中からも更新でき、ワークスペースはそのまま残ります。",
+          "あります。DayShirube の中からも更新でき、ワークスペースはそのまま残ります。すべての変更は[変更履歴]({changes})にあります。",
 }
+CHANGES = "https://github.com/dayshirube/DayShirube/blob/v{v}/CHANGELOG.md"
 
 
 def index(root: Path = ROOT) -> list[dict]:
     return json.loads((root / "index.json").read_text(encoding="utf-8"))
+
+
+def too_long(text: str, lang: str) -> list[str]:
+    """Where an article says more than a reader wants to know."""
+    parts = re.split(r"^## +(.+?) *$", re.sub(r"^!\[[^\]]*\]\([^)]*\)\n*", "", text, flags=re.M), flags=re.M)
+    sections = list(zip(parts[1::2], parts[2::2]))
+    main = [(head, body) for head, body in sections if head not in SMALL[lang]]
+    out = []
+    if len(main) > MAX_HIGHLIGHTS:
+        out.append(f"{len(main)} highlights (at most {MAX_HIGHLIGHTS}); group them or move some to \"{SMALL[lang][0]}\"")
+    size = len(parts[0].strip()) + sum(len(head) + len(body.strip()) for head, body in main)
+    if size > MAX_TEXT[lang]:
+        out.append(f"{size} characters before the small changes (at most {MAX_TEXT[lang]})")
+    for head, body in sections:
+        lines = len(re.findall(r"^[-*] ", body, flags=re.M))
+        if head in SMALL[lang] and lines > MAX_SMALL:
+            out.append(f"{lines} lines in \"{head}\" (at most {MAX_SMALL}); group similar changes")
+    return out
 
 
 def problems(version: str, root: Path = ROOT) -> list[str]:
@@ -41,9 +67,14 @@ def problems(version: str, root: Path = ROOT) -> list[str]:
             article = root / lang / f"{row['version']}.md"
             if not article.is_file() or not article.read_text(encoding="utf-8").strip():
                 out.append(f"app/releases/{lang}/{row['version']}.md is missing")
-            elif picture := next((p for p in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", article.read_text(encoding="utf-8"))
+                continue
+            text = article.read_text(encoding="utf-8")
+            out += [f"app/releases/{lang}/{row['version']}.md: {what}" for what in too_long(text, lang)]
+            if picture := next((p for p in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text)
                                   if not (article.parent / p).is_file()), None):
                 out.append(f"app/releases/{lang}/{row['version']}.md: no picture {picture}")
+    if not out and (size := len(github_text(version, root))) > MAX_GITHUB:
+        out.append(f"the GitHub release text has {size} characters; the app reads {MAX_GITHUB}")
     return out
 
 
@@ -56,6 +87,6 @@ def github_text(version: str, root: Path = ROOT) -> str:
         body = (root / lang / f"{version}.md").read_text(encoding="utf-8")
         body = re.sub(r"^!\[[^\]]*\]\([^)]*\)\n*", "", body, flags=re.M)   # the pictures live inside the app
         body = re.sub(r"^## ", "### ", body, flags=re.M).strip()           # "## 日本語" separates the languages
-        return f"**{row[lang]['title']}**\n\n{row[lang]['summary']}\n\n{body}\n\n{DOWNLOAD[lang].format(v=version)}"
+        return f"**{row[lang]['title']}**\n\n{row[lang]['summary']}\n\n{body}\n\n{DOWNLOAD[lang].format(v=version, changes=CHANGES.format(v=version))}"
 
     return f"{part('en')}\n\n## 日本語\n\n{part('ja')}\n"
