@@ -223,13 +223,24 @@ function packReloadKey() {
   return "pack-reload:" + (window.frameElement?.dataset.columnIndex || (window === window.top ? "main" : "panel"));
 }
 
-function packReload() {
+function packAddedToast(id) {
+  const pack = D.packs.find(p => p.id === id && p.enabled && !p.error);
+  if (!pack) return;
+  const href = packOpenHref(pack);
+  toast(tr("「{0}」を追加しました", { 0: packDisplayName(pack) }), "ok", href ? {
+    label: tr("開く"), lead: "", run: () => { location.hash = href; },
+  } : null);
+  $("#toast").classList.add("pk-added");
+  toastPlace();
+}
+
+function packReload(addedId) {
   if (route() === "packs") {
     const hash = location.hash || "#/packs";
     if (!location.hash) history.replaceState(history.state, "", hash);
     try {
       sessionStorage.setItem(packReloadKey(), JSON.stringify({
-        hash, pageY: window.scrollY, viewY: $("#view").scrollTop,
+        hash, pageY: window.scrollY, viewY: $("#view").scrollTop, addedId,
       }));
     } catch {}
   }
@@ -250,6 +261,7 @@ function packRestoreScroll() {
       if (location.hash !== saved.hash) return;
       window.scrollTo(0, saved.pageY);
       $("#view").scrollTop = saved.viewY;
+      if (saved.addedId) packAddedToast(saved.addedId);
     });
     if (document.readyState === "complete") restore();
     else addEventListener("load", restore, { once: true });
@@ -1175,14 +1187,16 @@ async function savePackToggle(p, on, confirm, control) {
   try {
     const res = await api("/api/packs", { id: p.id, enabled: on, confirm });
     if (keepStore) history.replaceState(history.state, "", "#/packs");
-    // /packs.js と /packs.css は、有効なパックだけを含む。変更後に読み直してタブも揃える。
+    // Carry the install result across the reload needed for new scripts and styles.
+    const addedId = on && control.hasAttribute("data-pack-install") && !(p.official && p.owned) ? p.id : null;
     if (packAssetsChanged(res.packs)) {
-      packReload();
+      packReload(addedId);
       return;
     }
     D.packs = res.packs;
     applyNav();
     render(false);
+    if (addedId) return packAddedToast(addedId);
     toast(tr(on ? "「{0}」を追加しました" : "「{0}」を外しました", { 0: packDisplayName(p) }));
   } catch (ex) {
     if (control.type === "checkbox") control.checked = !on;

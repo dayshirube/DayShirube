@@ -1,0 +1,1 @@
+- Discover now confirms each pack or set you add with an animated checkmark, even after a reload. Choose Open in the notification to go straight to the pack's screen.

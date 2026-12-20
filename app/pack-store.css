@@ -1,5 +1,23 @@
 /* パックを見つける／管理する画面 */
 .pk-wrap { max-width: 1152px; margin-inline: auto; padding: 8px 0 36px; }
+
+.toast.pk-added { width: max-content; max-width: calc(100vw - 32px); gap: 10px; padding: 10px 12px 10px 15px; }
+.toast.pk-added > span { overflow-wrap: anywhere; }
+.toast.pk-added .toast-act { white-space: nowrap; }
+.toast.pk-added > svg {
+  flex: none; width: 24px; height: 24px; padding: 3px; border-radius: 50%;
+  background: var(--good); color: white; stroke-width: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast.pk-added.show > svg { animation: pk-added-pop .48s .12s var(--spring) both; }
+  .toast.pk-added.show > svg path { stroke-dasharray: 24; animation: pk-added-check .32s .24s ease-out both; }
+}
+@keyframes pk-added-pop {
+  from { transform: scale(.5); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--good) 28%, transparent); }
+}
+@keyframes pk-added-check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
 .pk-toolbar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 10px 24px; margin-bottom: 18px;

@@ -85,7 +85,26 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(new URL(page.url()).hash, '#/packs?tab=installed');
     await page.waitForFunction(() => window.scrollY === 800);
     assert.equal(await page.locator('.pk-card[data-pk-doc="engineer"]').count(), 0);
-    await setPack('engineer', true);
+
+    // A failed install stays retryable. A successful one survives exactly one asset reload.
+    await page.goto(origin + '/#/packs');
+    const install = page.locator('.pk-row [data-pack-install="engineer"]');
+    const added = page.locator('#toast.show.pk-added');
+    await page.route('**/api/packs', route => route.fulfill({ status: 400, json: { error: 'install failed' } }), { times: 1 });
+    await install.click();
+    await page.locator('#toast.show.err').waitFor();
+    assert.equal(await added.count(), 0);
+    assert.ok(await install.isEnabled());
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), install.click()]);
+    await added.waitFor();
+    assert.equal(await added.locator('span').innerText(), '「チケット管理」を追加しました');
+    assert.equal(await added.locator('svg').evaluate(el => getComputedStyle(el).animationName), 'none');
+    await added.getByRole('button', { name: '開く' }).click();
+    await page.locator('#view[data-route="jira"]').waitFor();
+    await page.goto(origin + '/#/packs');
+    await page.reload();
+    await page.locator('.pk-feature').waitFor();
+    assert.equal(await added.count(), 0);
     assert.deepEqual(errors, []);
     console.log('packs.browser: ok');
   } finally {
