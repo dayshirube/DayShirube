@@ -46,7 +46,7 @@ const launchChromium = require('./browser-launch.cjs');
     await input.press('Enter');
     await page.getByText('会話を準備中…').waitFor();
     await page.waitForTimeout(500);
-    const label = (await page.locator('.chat-agent, .chat-pick').first().textContent()).replace(/\s+/g, ' ');
+    const label = (await page.locator('.chat-ctl > .chat-agent').textContent()).replace(/\s+/g, ' ');
     assert.match(label, /DayShirube AI/);
     assert.doesNotMatch(await page.locator('.chat-input').first().evaluate(el => el.closest('.chat-pane, body').textContent), /Claude の使用量/);
     assert.deepEqual(errors, []);
