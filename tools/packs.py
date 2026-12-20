@@ -718,8 +718,29 @@ def _store_records(ws: Path, pack_id: str, group: str) -> dict:
     return records
 
 
+def _read_snapshot(ws: Path, pack_id: str):
+    """Read only this enabled pack's short-lived, non-backed-up summary."""
+    import time
+    _store_root(ws, pack_id)
+    path = child(ws, f".bridge/pack-snapshots/{pack_id}.json")
+    if not path.is_file():
+        return None
+    if path.stat().st_size > STORE_MAX:
+        raise ValueError("Snapshot too large")
+    data = json.loads(path.read_bytes())
+    captured = data.get("captured") if isinstance(data, dict) else None
+    if type(captured) is not int or not 0 <= time.time() - captured < 26 * 3600:
+        path.unlink(missing_ok=True)
+        return None
+    return data
+
+
 def store(ws: Path, pack_id: str, value=None, write: bool = False, *, group=None, key=None,
           screen_expected=..., reviewed=False):
+    if group is None and key == "@snapshot":
+        if write:
+            raise PermissionError("Snapshots are read-only")
+        return _read_snapshot(ws, pack_id)
     if pack_id == "bookkeeping":
         import journal_store
         with journal_store.access(ws):
