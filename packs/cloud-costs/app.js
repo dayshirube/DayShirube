@@ -2,11 +2,22 @@
 (async () => {
   const { esc, yen } = DSUI;
   await DSUI.theme();
-  const stored = await DayShirube.call("store.get");
+  const view = document.getElementById("view");
+  // A failed first read must not leave the loading shape moving forever.
+  const read = async () => {
+    for (;;) {
+      try { return await DayShirube.call("store.get"); }
+      catch (err) {
+        view.innerHTML = DSUI.empty({ title: "読み込めませんでした", body: String(err.message || err), button: { label: "もう一度読み込む", data: { act: "retry" } } });
+        await new Promise((go) => { view.querySelector("[data-act=retry]").onclick = go; });
+        view.innerHTML = DSUI.loading?.("stats") ?? "";
+      }
+    }
+  };
+  const stored = await read();
   let data = stored;
   const useData = (value) => { data = value; CloudConfig.set(value); };
   useData(stored);
-  const view = document.getElementById("view");
   const STATUS = { active: "支払い中", planned: "予定", free: "無料" };
   const CYCLE = { month: "月", year: "年", once: "1回" };
   const state = { tab:"home", env:CloudConfig.scopes()[0]||"", month:null, picked:new Set() };

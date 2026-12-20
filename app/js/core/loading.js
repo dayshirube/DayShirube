@@ -35,6 +35,7 @@ const loadingShape = (() => {
     chat: () => `<div class="sk-split sk-tall sk-talk">${panel(bar("100%", "box") + SHAPES.list())}${panel(bar("30%") + `<span class="sk-space"></span>${bar("100%", "input")}`)}</div>`,
     page: () => bar("180px", "tabs") + SHAPES.cards(),   // any other screen
     stats: () => panel(bar("110px", "head sub") + `<div class="sk-metrics">${["34%", "52%", "44%", "38%"].map(metric).join("")}</div>`) + panel(bar("130px", "head sub") + `<div class="sk-chart">${bar("100%", "area")}${`<div>${items(["58%", "82%"], ["46%", "74%"], ["64%", "68%"])}</div>`}</div>`),
+    area: () => bar("100%", "area"),   // one map, photo or drawing: fills the box it is put in
     photos: () => `<div class="sk-grid sk-tiles">${bar("100%", "tile").repeat(8)}</div>`,
     form: () => panel(bar("140px", "head sub") + [["64px", "180px"], ["88px", "260px"], ["52px", "120px"], ["76px", "260px"], ["60px", "300px"], ["96px", "160px"]].map(field).join("")),
   };
