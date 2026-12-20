@@ -93,7 +93,7 @@
       ? {name: active.name, start: active.selectionStart, end: active.selectionEnd} : null;
     let page;
     if (!SERVED) page = `<p>${text("編集サーバーで開くと、グループを作って支出を記録できます。")}</p>`;
-    else if (state.loaded !== key) page = `<p role="status">${text("記録を読み込み中…")}</p>`;
+    else if (state.loaded !== key) page = DSUI.loading("rows", DSUI.t("記録を読み込み中…"));
     else if (state.error) page = `${key ? back() : ""}<p role="alert">${text(state.error)}</p><button type="button" class="btn" data-split-reload>${text("読み直す")}</button>`;
     else page = key ? detail(state.record) : home();
     return `<div class="sf-app">${page}</div>`;

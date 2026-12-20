@@ -1,17 +1,39 @@
 /* 日本語の画面文言を原文として、対応する訳があれば使う。保存データの本文には適用しない。 */
 "use strict";
 
-const UI_LANGUAGES = { ja: "日本語", en: "English" };
+const UI_LANGUAGES = {
+  ja: "日本語", en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文",
+  ko: "한국어", vi: "Tiếng Việt", es: "Español", "pt-BR": "Português (Brasil)", de: "Deutsch", fr: "Français",
+};
+const UI_TRANSLATION_LANGUAGES = ["zh-Hans", "zh-Hant", "ko", "vi", "es", "pt-BR", "de", "fr"];
 const UI_MESSAGES = { en: UI_MESSAGES_EN };
-const UI_LOCALES = { ja: "ja-JP", en: "en-US" };
+const UI_LOCALES = {
+  ja: "ja-JP", en: "en-US", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW",
+  ko: "ko-KR", vi: "vi-VN", es: "es-ES", "pt-BR": "pt-BR", de: "de-DE", fr: "fr-FR",
+};
 let uiLanguage = null;
+let uiColumn = -1;
 
-// 数が1のときは「原文#one」の訳を先に探す（英語の単数形。例: "In 1 day"）
+// Cache hits only. Feature scripts can register more messages after startup.
+function uiMessage(key) {
+  const selected = UI_MESSAGES[uiLanguage];
+  if (!selected) return undefined;
+  if (Object.hasOwn(selected, key)) return selected[key];
+  if (uiColumn >= 0 && Object.hasOwn(UI_TRANSLATIONS, key)) {
+    selected[key] = UI_TRANSLATIONS[key][uiColumn];
+    return selected[key];
+  }
+  return undefined;
+}
+
 function tr(message, values = {}) {
-  const catalog = UI_MESSAGES[uiLanguage];
-  const one = values.count === 1 && catalog && Object.hasOwn(catalog, message + "#one") ? message + "#one" : null;
-  const text = one ? catalog[one] : catalog && Object.hasOwn(catalog, message) ? catalog[message] : message;
-  return text.replace(/\{(\w+)\}/g, (token, name) => Object.hasOwn(values, name) ? values[name] : token);
+  let text = uiMessage(message);
+  if (text !== undefined && values.count === 1) text = uiMessage(message + "#one") ?? text;
+  if (text === undefined && uiLanguage !== "ja") {
+    const key = values.count === 1 && Object.hasOwn(UI_MESSAGES_EN, message + "#one") ? message + "#one" : message;
+    if (Object.hasOwn(UI_MESSAGES_EN, key)) text = UI_MESSAGES_EN[key];
+  }
+  return (text ?? message).replace(/\{(\w+)\}/g, (token, name) => Object.hasOwn(values, name) ? values[name] : token);
 }
 
 const uiLocale = () => UI_LOCALES[uiLanguage] || UI_LOCALES.ja;
@@ -31,6 +53,8 @@ const uiShellSource = new WeakMap();
 function setUiLanguage(language) {
   const next = Object.hasOwn(UI_LANGUAGES, language) ? language : "ja";
   if (next === uiLanguage) return;
+  uiColumn = UI_TRANSLATION_LANGUAGES.indexOf(next);
+  if (uiColumn >= 0) UI_MESSAGES[next] ??= Object.create(null);
   uiLanguage = next;
   document.documentElement.lang = next;
   document.querySelectorAll("[data-l10n], [data-l10n-attrs]").forEach((el) => {
@@ -43,7 +67,7 @@ function setUiLanguage(language) {
       });
     }
     const source = uiShellSource.get(el);
-    if (source.text !== null) el.textContent = source.key && Object.hasOwn(UI_MESSAGES[uiLanguage] || {}, source.key) ? tr(source.key) : tr(source.text);
+    if (source.text !== null) el.textContent = source.key && uiLanguage !== "ja" && Object.hasOwn(UI_MESSAGES_EN, source.key) ? tr(source.key) : tr(source.text);
     for (const [name, text] of source.attrs) el.setAttribute(name, tr(text));
   });
 }

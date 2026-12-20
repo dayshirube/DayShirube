@@ -140,7 +140,7 @@
       <nav class="rl-tabs" aria-label="${tr("読書記録の画面")}">${Object.entries(tabs).map(([key,[symbol,label]]) => `<button type="button" data-rl-tab="${key}"
         aria-current="${key === tab ? 'page' : 'false'}">${icon(symbol,17)}${esc(key === "desk" ? packText(id, "desk-tab", label) : tr(label))}</button>`).join("")}</nav>
       ${notice ? `<div class="rl-alert" role="alert">${esc(notice)} ${SERVED ? `<button type="button" class="btn sm" data-rl-action="retry">${tr("読み直す")}</button>` : ""}</div>` : ""}
-      ${state ? body() : !notice ? `<p class="rl-loading" role="status">${tr("本棚を開いています…")}</p>` : ""}
+      ${state ? body() : !notice ? DSUI.loading("photos") : ""}
       <div data-rl-timer-host></div></div>`;
   }
   function refresh() { if (route() === id) render(false); }

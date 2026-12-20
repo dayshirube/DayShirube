@@ -1,5 +1,6 @@
 from contextlib import closing
 from pathlib import Path
+import json
 import sqlite3
 import sys
 import tempfile
@@ -13,6 +14,48 @@ import notification_history as history
 
 
 class AllowanceWatchTest(unittest.TestCase):
+    def test_warning_before_depletion_once_per_confirmed_window(self):
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            now = time.time()
+            def save(t, left, reset, account="a"):
+                history.record_allowance(folder, "claude", "Claude Code", account,
+                    {"five_hour": (now+t, left/100)}, resets={"five_hour": now+reset})
+
+            save(-1860, 35, 7200)
+            save(-900, 25, 7200)
+            self.assertEqual(history.status(folder)["unread"], 0)
+            save(-60, 15, 7200)
+            save(0, 12, 7210)
+            item, = history.status(folder)["items"]
+            self.assertEqual(item["kind"], "ai-depletion")
+            period, left, empty, reset = json.loads(item["link"])
+            self.assertEqual((period, left, reset), ("5h", 15, now+7200))
+            self.assertAlmostEqual(empty, now+1290)
+
+    def test_no_warning_when_reset_comes_first_or_forecast_is_distant(self):
+        for reset in (900, 7200):
+            with self.subTest(reset=reset), tempfile.TemporaryDirectory() as path:
+                folder = Path(path)
+                now = time.time()
+                for offset,left in [(-1800, 12), (-900, 11), (0, 10)]:
+                    history.record_allowance(folder, "claude", "Claude Code", "a",
+                        {"five_hour": (now+offset,left/100)}, resets={"five_hour": now+reset})
+                self.assertEqual(history.status(folder)["unread"], 0)
+
+    def test_low_balance_without_forecast_and_stale_or_changed_account(self):
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            now = time.time()
+            key = "codex:primary:300"
+            for offset,left,account in [(-1000,20,"a"),(-950,9,"a"),(-90,8,"b")]:
+                history.record_allowance(folder,"codex","Codex",account,
+                    {key:(now+offset,left)},resets={key:now+5000})
+            self.assertEqual(history.status(folder)["unread"], 0)
+            history.record_allowance(folder,"codex","Codex","b",{key:(now,7)},resets={key:now+5000})
+            item, = history.status(folder)["items"]
+            self.assertEqual(json.loads(item["link"]), ["5h",7,None,now+5000])
+
     def test_mixed_writers_recover_only_changed_provider(self):
         with tempfile.TemporaryDirectory() as path:
             folder = Path(path)

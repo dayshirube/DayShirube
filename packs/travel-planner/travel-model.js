@@ -2,8 +2,22 @@
 window.TravelModel = (() => {
   "use strict";
   const { esc } = DSUI;   // エスケープ・日付は部品（DSUI）から
-  const kinds = { sight: "観光", stay: "宿泊", move: "移動", food: "食事", other: "その他" };
-  const guides = { culture: "文化", manners: "マナー", law: "ルール・法律" };
+  // A word whose English here differs from the rest of the app has its own entry, "旅:…"
+  const OWN = "旅:";
+  const word = (ja, values) => {
+    const text = tr(OWN + ja, values);
+    return text.startsWith(OWN) ? tr(ja, values) : text;
+  };
+  // Labels are read when they are shown, so they follow the display language
+  const kinds = { get sight() { return word("観光"); }, get stay() { return tr("宿泊"); }, get move() { return word("移動"); }, get food() { return tr("食事"); }, get other() { return tr("その他"); } };
+  const guides = { get culture() { return tr("文化"); }, get manners() { return tr("マナー"); }, get law() { return tr("ルール・法律"); } };
+  const text = {
+    day: n => tr("{0}日目", {0: n}), days: n => tr("{0}日間", {0: n, count: n}),
+    people: n => tr("{0}人", {0: n, count: n}), plans: n => tr("{0}件の予定", {0: n, count: n}),
+    until: date => tr("{0} まで", {0: date}), freeCancel: date => tr("無料キャンセル {0} まで", {0: date}),
+    bookingRef: ref => tr("予約番号 {0}", {0: ref}), about: value => tr("約 {0}", {0: value}),
+  };
+  const locale = () => typeof uiLocale === "function" ? uiLocale() : "ja-JP";
   const paths = {
     compass: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>',
     camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
@@ -41,8 +55,8 @@ window.TravelModel = (() => {
   const dest = id => window.TravelDestinations.find(d => d.id === id);
   const asset = d => d ? "/pack-doc/travel-planner/" + d.image.split("/").map(encodeURIComponent).join("/") : "";
   const templateDays = city => city ? Math.max(1, ...city.items.map(i=>i.day || 0)) : 3;
-  const template = d => ({id:"", title:d ? d.name + "の旅" : "", destination:d?.name || "", start:"", days:templateDays(d), travelers:1, budget:null, currency:d?.currency || "JPY", cover:d?.id || "generic", notes:"", items:structuredClone(d?.items || []), guide:structuredClone(d?.guide || []), fx:null});
-  const money = (amount, currency = "JPY") => new Intl.NumberFormat("ja-JP", {style:"currency", currency}).format(amount);
+  const template = d => ({id:"", title:d ? tr("{0}の旅", {0: d.name}) : "", destination:d?.name || "", start:"", days:templateDays(d), travelers:1, budget:null, currency:d?.currency || "JPY", cover:d?.id || "generic", notes:"", items:structuredClone(d?.items || []), guide:structuredClone(d?.guide || []), fx:null});
+  const money = (amount, currency = "JPY") => new Intl.NumberFormat(locale(), {style:"currency", currency}).format(amount);
   const safeUrl = value => { try { const u = new URL(value); return ["https:", "http:"].includes(u.protocol) ? u.href : ""; } catch { return ""; } };
   const link = (url, label) => safeUrl(url) ? '<a class="tr-link" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>' : "";
   const dayName = (trip, n) => trip.start ? DSUI.date.mdw(DSUI.date.addDays(trip.start, n - 1)) : "";
@@ -51,9 +65,10 @@ window.TravelModel = (() => {
   function withPlaceDetails(trip) {
     const city = dest(trip.cover);
     if (!city) return trip;
+    const same = window.TravelDestinations.same;   // a trip keeps the language it was made in
     const items = trip.items.map(item => {
       const match = city.items.find(sample => sample.id === item.id && sample.kind === item.kind &&
-        sample.name === item.name && sample.place === item.place && placed(sample) &&
+        same(sample.name, item.name) && same(sample.place, item.place) && placed(sample) &&
         sample.lat === item.lat && sample.lon === item.lon);
       if (!match) return item;
       const facts = ["address", "hours", "closed"];
@@ -63,7 +78,7 @@ window.TravelModel = (() => {
         if (!own(key) && match[key]) filled[key] = match[key];
       }
       // 自分で書き変えた内容に、別の人が原典を確認した日付を付けない。
-      const custom = facts.some(key => own(key) && item[key] && item[key] !== match[key]);
+      const custom = facts.some(key => own(key) && item[key] && !same(match[key], item[key]));
       if (!custom && facts.some(key => filled[key])) {
         for (const key of ["hoursChecked", "hoursUrl"]) {
           if (!own(key) && match[key]) filled[key] = match[key];
@@ -79,8 +94,8 @@ window.TravelModel = (() => {
     const domestic = trip.currency === "JPY";
     const chosen = trip.fx?.currency === trip.currency ? trip.fx.rate : null;
     const rate = domestic ? 1 : Number.isFinite(chosen) && chosen > 0 ? chosen : null;
-    const local = {currency: trip.currency, label: "現地通貨払い", total: 0, byKind: {}};
-    const yenPaid = {currency: "JPY", label: "日本円払い", total: 0, byKind: {}};
+    const local = {currency: trip.currency, label: tr("現地通貨払い"), total: 0, byKind: {}};
+    const yenPaid = {currency: "JPY", label: tr("日本円払い"), total: 0, byKind: {}};
     let unknown = 0;
     for (const item of items) {
       if (item.amount == null) { unknown++; continue; }
@@ -97,10 +112,10 @@ window.TravelModel = (() => {
       for (const [kind, amount] of Object.entries(local.byKind)) {
         byKind[kind] = (byKind[kind] || 0) + amount * rate;
       }
-      charts = [{currency: "JPY", label: "円換算", total: yen, byKind}];
+      charts = [{currency: "JPY", label: tr("円換算"), total: yen, byKind}];
     }
     const originalAmounts = (people = 1) => payments
-      .map(group => money(group.total / people, group.currency)).join(" ＋ ") || "未入力";
+      .map(group => money(group.total / people, group.currency)).join(tr(" ＋ ")) || word("未入力");
     return {items, unknown, payments, charts, rate, yen, converted, originalAmounts};
   }
   function photo(t) {
@@ -112,14 +127,14 @@ window.TravelModel = (() => {
     if (!d) return "";
     const parts = [
       detailed && d.photoTitle ? link(d.source,d.photoTitle) : "",
-      link(d.source,d.credit || "写真の出典") || esc(d.credit),
-      link(d.licenseUrl,detailed ? d.licenseUrl.replace(/^https?:\/\//,"").replace(/\/$/,"") : "利用条件"),
-      detailed ? (d.custom ? "縮小・JPEG変換" : "縮小・WebP変換") : "",
+      link(d.source,d.credit || tr("写真の出典")) || esc(d.credit),
+      link(d.licenseUrl,detailed ? d.licenseUrl.replace(/^https?:\/\//,"").replace(/\/$/,"") : tr("利用条件")),
+      detailed ? (d.custom ? tr("縮小・JPEG変換") : tr("縮小・WebP変換")) : "",
     ].filter(Boolean);
     return parts.length ? '<small class="tr-credit">'+parts.join(" · ")+'</small>' : "";
   }
   // 予約の状態。空は「未確認」で、宿と移動だけ準備の一覧に出して確かめてもらう。
-  const bookings = {"": "予約を確認", needed: "未予約", booked: "予約済み", none: "予約不要"};
+  const bookings = {get ""() { return tr("予約を確認"); }, get needed() { return tr("未予約"); }, get booked() { return tr("予約済み"); }, get none() { return tr("予約不要"); }};
   const bookingRows = t => t.items.filter(i => i.day > 0 && (["needed","booked"].includes(i.booking) || (!i.booking && ["stay","move"].includes(i.kind))))
     .sort((a,b) => a.day - b.day || (a.time || "99").localeCompare(b.time || "99"));
   const lastDay = t => iso(addDays(pd(t.start), t.days - 1));
@@ -141,22 +156,22 @@ window.TravelModel = (() => {
   function prepStarter(t) {
     const abroad = t.currency !== "JPY";
     const todo = abroad ? [
-      ["パスポートの残存期間を確認", 90, "入国に必要な残存期間は国ごとに違う。"],
-      ["入国の手続き・電子渡航認証の要否を確認", 45, "政府・大使館の公式ページで確かめる。"],
-      ["海外旅行保険を決める", 14, "クレジットカード付帯の補償内容も確認。"],
-      ["現地の通信（eSIM・Wi-Fi）を用意", 7, ""],
-      ["両替・カードの海外利用を確認", 7, ""],
+      [tr("パスポートの残存期間を確認"), 90, tr("入国に必要な残存期間は国ごとに違う。")],
+      [tr("入国の手続き・電子渡航認証の要否を確認"), 45, tr("政府・大使館の公式ページで確かめる。")],
+      [tr("海外旅行保険を決める"), 14, tr("クレジットカード付帯の補償内容も確認。")],
+      [tr("現地の通信（eSIM・Wi-Fi）を用意"), 7, ""],
+      [tr("両替・カードの海外利用を確認"), 7, ""],
     ] : [
-      ["宿と交通の予約を見直す", 7, ""],
-      ["当日の天気と服装を確認", 2, ""],
+      [tr("宿と交通の予約を見直す"), 7, ""],
+      [tr("当日の天気と服装を確認"), 2, ""],
     ];
-    const pack = abroad ? ["パスポート", "クレジットカード・現地通貨", "変換プラグ・充電器", "常備薬", "eチケット・予約確認の控え"]
-      : ["財布・身分証", "充電器", "常備薬", "予約確認の控え"];
+    const pack = abroad ? [tr("パスポート"), tr("クレジットカード・現地通貨"), tr("変換プラグ・充電器"), tr("常備薬"), tr("eチケット・予約確認の控え")]
+      : [tr("財布・身分証"), tr("充電器"), tr("常備薬"), tr("予約確認の控え")];
     const have = new Set((t.prep || []).map(r => r.kind + ":" + r.title));
     return [...todo.map(([title, before, note]) => ({kind:"todo", title, due:prepDue(t, before), note})),
       ...pack.map(title => ({kind:"pack", title, due:"", note:""}))]
       .filter(r => !have.has(r.kind + ":" + r.title))
       .map(r => ({id:crypto.randomUUID(), done:false, task:"", ...r}));
   }
-  return {kinds, guides, bookings, bookingRows, phase, clock, nextItem, prepStarter, icon, dest, asset, template, templateDays, money, link, dayName, dayList, dayItems, placed, withPlaceDetails, expenses, photo, photoCredit};
+  return {kinds, guides, text, word, locale, bookings, bookingRows, phase, clock, nextItem, prepStarter, icon, dest, asset, template, templateDays, money, link, dayName, dayList, dayItems, placed, withPlaceDetails, expenses, photo, photoCredit};
 })();

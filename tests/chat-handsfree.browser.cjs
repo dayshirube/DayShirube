@@ -61,16 +61,21 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await button.waitFor();
     await page.waitForFunction(()=>WHISPER.ready && CH.agents?.length);
     await page.evaluate(()=>{
-      window.warmups=0;
+      window.warmups=0; window.connections=[]; window.tickets=[];
       window.submissions=[]; window.speech=[]; window.fastTurns=[];
       CH.panes[0].submitChat=async body=>{
         fastTurns.push(Object.hasOwn(body,"voice_fast") ? body.voice_fast : null);
         submissions.push(body.message);
+        tickets.push(body.voice_ticket || null);
         return {job:"round"+submissions.length};
       };
       const fetch0=window.fetch;
       window.fetch=(url,opts)=>{
         if (/^\/api\/chat(?:\/stream)?\?job=/.test(String(url))) return new Promise(()=>{});
+        if(url==="/api/chat" && opts?.body && JSON.parse(opts.body).action?.startsWith("voice-")){
+          connections.push(JSON.parse(opts.body));
+          return Promise.resolve(Response.json({ticket:"ready"}));
+        }
         if(url==="/api/voice/speech" && JSON.parse(opts.body).action==="warmup") warmups++;
         if(url==="/api/voice/speech" && !JSON.parse(opts.body).action){
           speech.push(JSON.parse(opts.body));
@@ -114,6 +119,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await fast.waitFor({state:"detached"});
     assert.equal(await page.evaluate(()=>captures.length),0);
     await page.evaluate(()=>setUiLanguage("ja"));
+    await page.evaluate(()=>{ CH.panes[0].agent="codex"; });
     await start(undefined,false);
     await feedVoice(page,0,2);
     await feedVoice(page,0.1,2.5);
@@ -173,9 +179,15 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     assert.equal(await input.inputValue(),"下書き");
     await ended();
     await input.fill("");
+    assert.equal(await page.evaluate(()=>connections.length),0);
+    await page.evaluate(()=>{ CH.panes[0].cur=null; CH.panes[0].agent="codex"; });
     await start(true,false);
+    await page.waitForFunction(()=>connections.length===1);
+    assert.equal(await page.evaluate(()=>connections[0].action),"voice-connect");
+    assert.equal(await page.evaluate(()=>"message" in connections[0]),false);
     await page.keyboard.press("Escape");
     await ended();
+    assert.deepEqual(await page.evaluate(()=>connections[1]),{action:"voice-disconnect",ticket:"ready"});
     await start(undefined,true);
     await page.locator("[data-chat-mic]").first().click();
     await ended();
@@ -205,6 +217,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await page.waitForFunction(()=>WHISPER.turn?.early?.complete);
     await feedVoice(page,0,0.26);
     await page.waitForFunction(()=>!!CH.runs.round3);
+    assert.equal(await page.evaluate(()=>tickets[2]),"ready");
     await events([{k:"delta",id:"c",text:"確認しました。"}]);
     await page.waitForFunction(()=>speech.length===3);
     // Interrupt before the answer is complete. Hold the new question until done.
@@ -285,7 +298,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     const starts = await page.evaluate(async () => {
       const {readQwen} = await import("/js/features/chat-qwen.js");
       const fetch0 = window.fetch;
-      async function measure(delay, text) {
+      async function measure(delay, text, fast = false, interval = 0.15) {
         const times = [];
         const ctx = {
           currentTime: 0, resume() {},
@@ -299,19 +312,23 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
         window.fetch = async () => ({ ok:true, body:{ getReader:()=>({
           read() {
             if (!parts.length) return {done:true};
-            ctx.currentTime += parts.length === 3 ? delay : 0.15;
+            ctx.currentTime += parts.length === 3 ? delay : interval;
             return {value:new TextEncoder().encode(parts.shift())};
           },
         }) } });
-        await readQwen({turn:{ctx}, stream:[text], b:document.createElement("button")},1.08);
+        await readQwen({turn:{ctx, fast}, stream:[text], b:document.createElement("button")},1.08);
         return [times[0], times.length];
       }
       try {
         return [await measure(0.2,"二時です。"), await measure(0.4,"二時です。"),
-          await measure(0.2,"明日の午後二時からは会議の予定があります。")];
+          await measure(0.2,"明日の午後二時からは会議の予定があります。"),
+          await measure(0.2,"明日の午後二時からは会議の予定があります。",true),
+          await measure(0.5,"明日の午後二時からは会議の予定があります。",true,0.25),
+          await measure(0.4,"明日の午後二時からは会議の予定があります。",true,0.8),
+          await measure(0.2,"明日の午後二時からは会議の予定が二件入っています。",true)];
       } finally { window.fetch = fetch0; }
     });
-    assert.deepEqual(starts, [[0.2,7],[0.55,7],[0.5,7]]);
+    assert.deepEqual(starts, [[0.2,7],[0.55,7],[0.5,7],[0.2,7],[0.75,7],[2,7],[0.5,7]]);
     assert.deepEqual(errors,[]);
     console.log("hands-free ok");
   } finally { await browser.close(); }

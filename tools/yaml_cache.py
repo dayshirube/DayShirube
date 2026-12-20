@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import copy
+import threading
 
 import yaml
 
@@ -27,6 +28,8 @@ def _copy(v):
 _MAX_CHARS = 8_000_000   # 控えの合計の上限（文字数）。超えたら古いものから捨てる
 _cache: dict[str, object] = {}
 _chars = 0
+_lock = threading.Lock()
+_miss = object()
 
 
 def install() -> None:
@@ -39,16 +42,20 @@ def install() -> None:
         global _chars
         if not isinstance(stream, str):
             return orig(stream)
-        if stream in _cache:
-            value = _cache.pop(stream)
-            _cache[stream] = value   # 最近使ったものを後ろへ
-            return _copy(value)
-        value = orig(stream)
-        if len(stream) <= _MAX_CHARS // 4:
-            _cache[stream] = value
-            _chars += len(stream)
-            while _chars > _MAX_CHARS and _cache:
-                _chars -= len(_cache.pop(next(iter(_cache))))
+        with _lock:
+            value = _cache.pop(stream, _miss)
+            if value is not _miss:
+                _cache[stream] = value
+        if value is _miss:
+            value = orig(stream)
+            with _lock:
+                if len(stream) <= _MAX_CHARS // 4 and stream not in _cache:
+                    _cache[stream] = value
+                    _chars += len(stream)
+                    while _chars > _MAX_CHARS and _cache:
+                        oldest = next(iter(_cache))
+                        del _cache[oldest]
+                        _chars -= len(oldest)
         return _copy(value)
 
     safe_load._bridge_cached = True

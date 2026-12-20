@@ -88,6 +88,9 @@ def answer(ws: Path, message: str, history: list[dict], model: str = ANSWER_MODE
     user = f"## タスクのサマリ\n{_summary(ws)}\n\n## 直前のやり取り\n{_recap(history) or '（なし）'}\n\n## 今回の質問\n{message}"
     reply_language = ("Reply in English by default. Follow an explicit request to use another language."
                       if language == "en" else "日本語で答えます。本人が別の言語を指定したら、その言語で答えます。")
+    if language not in ("ja", "en"):
+        import ui_languages
+        reply_language = ui_languages.reply_instruction(language)
     resp = oneshot.call(model, f"{ANSWER_INSTRUCTIONS}\n{reply_language}", user, key)
     tok = oneshot._tok(resp.get("usage") or {})
     cost, _ = codex_api.cost({model: tok})

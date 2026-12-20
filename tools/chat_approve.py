@@ -19,7 +19,8 @@ TOKEN_ENV = "DAYSHIRUBE_APPROVAL_TOKEN"
 URL_ENV = "DAYSHIRUBE_APPROVAL_URL"
 OUTSIDE_TOKEN_ENV = "DAYSHIRUBE_OUTSIDE_TOKEN"
 OUTSIDE_URL_ENV = "DAYSHIRUBE_OUTSIDE_URL"
-WAIT_SECONDS = 180
+WAIT_SECONDS = 30 * 60
+KEEPALIVE_SECONDS = 15   # An HTTP client may drop a tool call that stays silent for minutes
 DENY_MESSAGE = "本人が画面で拒否しました。この操作はせず、別の方法を考えるか、文章で確認してください。"
 TIMEOUT_MESSAGE = "承認の待ち時間を過ぎました。この操作はせず、別の方法を考えるか、文章で確認してください。"
 CLOSED_MESSAGE = "承認の問い合わせは終了しました。この操作は実行しないでください。"
@@ -257,7 +258,10 @@ class Approvals:
             "timeout": (WAIT_SECONDS + 30) * 1000,   # Claude Code gives up after 60 seconds by default, before the card expires
         }}}
         return ["--permission-prompt-tool", f"mcp__{SERVER_NAME}__{TOOL_NAME}",
-                "--mcp-config", json.dumps(config)], {TOKEN_ENV: self.token}
+                "--mcp-config", json.dumps(config)], {
+                    TOKEN_ENV: self.token,
+                    # Claude Code also aborts a tool call that reports nothing for a while, whatever its own timeout is
+                    "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": str((WAIT_SECONDS + 30) * 1000)}
 
     def request(self, name: str, inp: dict, *, identity: tuple | None = None) -> dict:
         rid = secrets.token_urlsafe(12)
@@ -410,12 +414,40 @@ class _McpHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
+        if msg.get("method") == "tools/call" and "text/event-stream" in self.headers.get("Accept", ""):
+            self._stream(approvals, msg)
+        else:
+            self._reply(self._respond(approvals, msg))
+
+    def _respond(self, approvals: Approvals, msg: dict) -> dict:
         response = {"jsonrpc": "2.0", "id": msg["id"]}
         try:
             response["result"] = self._call(approvals, msg)
         except ValueError as err:
             response["error"] = {"code": -32602, "message": str(err)}
-        self._reply(response)
+        return response
+
+    def _stream(self, approvals: Approvals, msg: dict) -> None:
+        """Answer as an event stream, with a comment line now and then while the person has not answered yet."""
+        done: list[dict] = []
+        worker = threading.Thread(target=lambda: done.append(self._respond(approvals, msg)), daemon=True)
+        worker.start()
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            while True:
+                worker.join(KEEPALIVE_SECONDS)
+                if not worker.is_alive():
+                    break
+                self.wfile.write(b": waiting\n\n")
+                self.wfile.flush()
+            if done:
+                body = json.dumps(done[0], ensure_ascii=False)
+                self.wfile.write(f"event: message\ndata: {body}\n\n".encode("utf-8"))
+        except OSError:
+            pass   # The CLI stopped and closed the connection
 
     def _reply(self, response: dict) -> None:
         body = json.dumps(response, ensure_ascii=False).encode("utf-8")

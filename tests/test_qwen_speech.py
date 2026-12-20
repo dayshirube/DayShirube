@@ -151,7 +151,7 @@ class QwenSpeechTest(unittest.TestCase):
         handler = self.request(b'{"action":"status"}')
         with patch.object(speech, "available", return_value=True), patch.object(speech, "_start") as start:
             speech.handle(handler)
-        handler._json.assert_called_once_with(200, {"ready": True, "autoRead": (speech.ROOT / "auto-read").is_file()})
+        handler._json.assert_called_once_with(200, {"ready": True})
         start.assert_not_called()
 
     def test_warmup_preloads_once_without_sending_text(self):

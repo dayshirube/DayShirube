@@ -96,6 +96,7 @@ const launchChromium = require('./browser-launch.cjs');
     await require('./travel-split.cjs')({page, origin, workspace, photos});
     await page.goto(origin + '/#/travel-planner');
     await app.getByText('まだ保存した旅はありません').waitFor();
+    await page.waitForFunction(() => TravelIdeas.loaded);
     await page.waitForFunction(() => [...document.querySelectorAll('.tr-gallery img')].filter(i => i.naturalWidth > 300).length === 3);
     await shot('overview');
     await page.setViewportSize({width: 390, height: 844});

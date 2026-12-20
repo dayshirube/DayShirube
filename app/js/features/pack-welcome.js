@@ -21,8 +21,8 @@ function packWelcomeScreens(p) {
 async function packWelcome(id, manual = false) {
   const p = (D.packs || []).find((x) => x.id === id && x.enabled); if (!p) return;
   const screens = packWelcomeScreens(p);
-  const keys = screens.filter((s) => s.key).map((s) => `「${s.title}」は ${s.key.toUpperCase()} キー`);
-  if (!manual && keys.length) toast(tr("{0} を入れました。{1}で開けます", { 0: p.name, 1: keys.join("・") }));
+  const keys = screens.filter((s) => s.key).map((s) => tr("「{0}」は {1} キー", { 0: tr(s.title), 1: s.key.toUpperCase() }));
+  if (!manual && keys.length) toast(tr("{0} を入れました。{1}で開けます", { 0: packDisplayName(p), 1: keys.join("・") }));
   if (!SERVED || (!manual && D.profile?.preferences?.pack_welcome === false)) return;
   if (!p.welcome) { // 更新前のサーバーが実行中の会話を待っている間
     toast(tr("サーバーの更新後、マイパックから初回案内を始められます"), "warn");
@@ -30,11 +30,11 @@ async function packWelcome(id, manual = false) {
   }
   if (packWelcomeStarting.has(id) || p.welcome.session || p.welcome.state === "ready") return;
   const text = [
-    `「${p.name}」パックを入れました。使い始めを手伝ってください。`,
-    p.skills?.length ? `パックのスキル（${p.skills.join("・")}）とルールを読んでから進めてください。` : "",
-    screens.length ? `画面: ${screens.map((s) => `サイドバーの「${s.title}」${s.key ? `（${s.key.toUpperCase()} キー）` : ""}`).join("・")}` : "",
-    "1. このパックでできることを3行で紹介する",
-    "2. 使い始めに要る準備（初期データ・設定）があれば、私に聞きながら一緒に整える。要らなければ、最初の1回の使い方を例で見せる",
+    tr("「{0}」パックを入れました。使い始めを手伝ってください。", { 0: packDisplayName(p) }),
+    p.skills?.length ? tr("パックのスキル（{0}）とルールを読んでから進めてください。", { 0: p.skills.join(tr("・")) }) : "",
+    screens.length ? tr("画面: {0}", { 0: screens.map((s) => tr("サイドバーの「{0}」", { 0: tr(s.title) }) + (s.key ? tr("（{0} キー）", { 0: s.key.toUpperCase() }) : "")).join(tr("・")) }) : "",
+    tr("1. このパックでできることを3行で紹介する"),
+    tr("2. 使い始めに要る準備（初期データ・設定）があれば、私に聞きながら一緒に整える。要らなければ、最初の1回の使い方を例で見せる"),
   ].filter(Boolean).join("\n");
   const welcome = {id, installation: p.welcome.installation};
   packWelcomeStarting.add(id);

@@ -47,7 +47,7 @@ const OrganizerEditorial = (() => {
     let html = "", last = 0;
     for (const match of value.matchAll(pattern)) {
       html += text(value.slice(last, match.index)) + `<figure class="org-figure" data-org-figure data-alt="${esc(alt)}">
-        <div class="org-drawing" aria-live="polite">${tr("図を描いています…")}</div>
+        <div class="org-drawing" aria-live="polite">${DSUI.loading("area", tr("図を描いています…"))}</div>
         <details><summary>${tr("図の原文")}</summary><pre><code>${esc(match[1].trim())}</code></pre></details></figure>`;
       last = match.index + match[0].length;
     }

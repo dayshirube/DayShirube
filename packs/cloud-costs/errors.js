@@ -101,7 +101,7 @@ const CloudErrors = (() => {
         if(ready)CloudLogAnalysis.bind(el,()=>r,{scope,app:selected});
       };
       const load=async()=>{
-        el.innerHTML=note("直近24時間のエラーを集計中…");
+        el.innerHTML=DSUI.loading("rows","直近24時間のエラーを集計中…");
         const r=await fetch(scope);
         if(r?.state==="ready"&&r.scope===scope)cache.set(scope,r);
         else cache.delete(scope);

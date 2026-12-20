@@ -1,28 +1,43 @@
 "use strict";
-importScripts("form.js", "strings.js");
+importScripts("form.js", "strings.js", "field-sites.js", "outcome.js");
 
 const nativeHost = "com.dayshirube.dev.passwords";
 let pending;
 async function mark(tabId, status) {
-  const color = status === "done" ? "#167648" : status === "waiting" ? "#2362cc" : "#a64326";
+  const success = ["done", "saved", "separate", "detected"].includes(status);
+  const color = success ? "#167648" : status === "waiting" ? "#2362cc" : "#a64326";
   await Promise.all([
     chrome.action.setBadgeBackgroundColor({tabId, color}),
-    chrome.action.setBadgeText({tabId, text: status === "done" ? "✓" : status === "waiting" ? "…" : "!"}),
+    chrome.action.setBadgeText({tabId, text: success ? "✓" : status === "waiting" ? "…" : status === "kept" ? "" : "!"}),
     chrome.action.setTitle({tabId, title: words[status]}),
   ]).catch(() => {});
 }
-async function start(tab) {
-  if (pending) return "busy";
+async function start(tab, saving = false, expires = Date.now() + 8000) {
   if (!tab?.active || !tab.url?.startsWith("https://")) return "unsupported";
   const tabId = tab.id, origin = new URL(tab.url).origin;
+  if (pending) return "busy";
   const task = {tabId, windowId: tab.windowId, ticket: crypto.randomUUID()};
+  // Keep a rejected probe visible even if the popup loses focus.
+  async function reportFailure(status) {
+    await mark(tabId, status);
+    return status;
+  }
+  // A delayed worker start or form probe must not open Dev after the popup times out.
+  if (Date.now() >= expires) return "reload";
   pending = task;
+  let probeTimer;
   try {
-    const [probe] = await chrome.scripting.executeScript({target: {tabId}, func: inspectForm, args: [task.ticket, origin]});
-    if (!probe?.result || !probe.documentId || probe.frameId !== 0 || task.cancelled) return "unsupported";
+    const [probe] = await Promise.race([
+      chrome.scripting.executeScript({target: {tabId}, func: saving ? selectPasswordField : inspectForm, args: [task.ticket, origin]}),
+      new Promise((_, reject) => { probeTimer = setTimeout(() => reject(Error("Form timeout")), expires - Date.now()); }),
+    ]);
+    clearTimeout(probeTimer);
+    if (task.cancelled) return "cancel";
+    if (Date.now() >= expires) return await reportFailure("inaccessible");
+    if (!probe?.result || !probe.documentId || probe.frameId !== 0) return await reportFailure(saving ? "select" : "unsupported");
     task.documentId = probe.documentId;
     await mark(tabId, "waiting");
-    if (task.cancelled) return "cancel";
+    if (task.cancelled || Date.now() >= expires) return await reportFailure("cancel");
     const port = task.port = chrome.runtime.connectNative(nativeHost);
     const finish = async reply => {
       if (task !== pending || task.finished) return;
@@ -30,19 +45,42 @@ async function start(tab) {
       clearTimeout(task.timer);
       port.disconnect();
       let status = reply?.status || "offline";
-      if (status !== "fill" && !Object.hasOwn(words, status)) status = "offline";
+      const approved = saving && status === "approved" && typeof reply.receipt === "string";
+      if (!approved && status !== "fill" && !Object.hasOwn(words, status)) status = "offline";
+      let selected = null;
       try {
         const current = await chrome.tabs.get(tabId);
         if (task.cancelled || !current.active || current.windowId !== tab.windowId || current.url !== tab.url) status = "cancel";
-        else if (status === "fill") {
+        else if (saving) {
           const [result] = await chrome.scripting.executeScript({
-            target: {tabId, documentIds: [task.documentId]}, func: completeForm, args: [task.ticket, reply],
+            target: {tabId, documentIds: [task.documentId]}, func: releasePasswordField, args: [task.ticket, approved],
+          });
+          if (approved) {
+            selected = result?.result;
+            status = selected && !task.cancelled ? "store" : "select";
+          } else if (status === "fill") status = "cancel";
+        } else if (status === "fill") {
+          const [result] = await chrome.scripting.executeScript({
+            target: {tabId, documentIds: [task.documentId]}, func: completeForm, args: [task.ticket, {pw: reply.pw, user: reply.user || "", rotation:reply.rotation === true}],
           });
           status = result?.result === true ? "done" : "cancel";
         }
       } catch { status = "cancel"; }
-      pending = null;
+      if (reply?.receipt) {
+        const mode = approved && status === "store" ? "store" : !saving && status === "done" ? "filled" : "aborted";
+        const message = {mode, origin, receipt: reply.receipt};
+        if (mode === "store") message.pw = selected;
+        const result = await chrome.runtime.sendNativeMessage(nativeHost, message).catch(() => null);
+        if (mode === "filled" && reply.rotation && result?.status === "kept" && result.outcome) {
+          // Failure to observe never invalidates a completed fill.
+          await chrome.scripting.executeScript({
+            target:{tabId, documentIds:[task.documentId]}, func:watchChange,
+            args:[task.ticket, origin, result.outcome, false],
+          }).catch(() => {});
+        } else if (mode !== "aborted") status = ["saved", "separate", "kept"].includes(result?.status) ? result.status : "unsaved";
+      }
       await mark(tabId, status);
+      pending = null;
     };
     task.cancel = () => { task.cancelled = true; finish({status: "cancel"}); };
     port.onMessage.addListener(finish);
@@ -50,8 +88,16 @@ async function start(tab) {
     task.timer = setTimeout(task.cancel, 90000);
     port.postMessage(probe.result);
     return "waiting";
-  } catch { return "offline"; }
-  finally { if (!task.port) pending = null; }
+  } catch {
+    if (task.cancelled) return "cancel";
+    task.finished = true;
+    clearTimeout(task.timer);
+    task.port?.disconnect();
+    return await reportFailure(task.documentId ? "offline" : "inaccessible");
+  } finally {
+    clearTimeout(probeTimer);
+    if (pending === task && (!task.port || task.finished)) pending = null;
+  }
 }
 function cancel() {
   if (!pending) return;
@@ -66,8 +112,8 @@ chrome.tabs.onUpdated.addListener((id, change) => {
 });
 chrome.tabs.onRemoved.addListener(id => { if (pending?.tabId === id) cancel(); });
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
-  if (sender.url !== chrome.runtime.getURL("popup.html") || msg?.action !== "begin") return;
-  chrome.tabs.query({active: true, currentWindow: true}).then(([tab]) => tab?.id === msg.tab && tab.url === msg.url ? start(tab) : "cancel").then(respond, () => respond("offline"));
+  if (sender.url !== chrome.runtime.getURL("popup.html") || !["begin", "save"].includes(msg?.action)) return;
+  chrome.tabs.query({active: true, currentWindow: true}).then(([tab]) => tab?.id === msg.tab && tab.url === msg.url ? start(tab, msg.action === "save", msg.expires) : "cancel").then(respond, () => respond("offline"));
   return true;
 });
 

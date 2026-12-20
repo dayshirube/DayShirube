@@ -59,7 +59,6 @@ Object.assign(UI_MESSAGES_EN, {
   "{0} から登録の申請": "{0} asks to be registered",
   "スマホに同じ数字が出ていれば、許可してください。": "Allow it if your phone shows the same number.",
   "断る": "Decline",
-  "許可": "Allow",
   "DayShirube のアプリなら、［PC の DayShirube につなぐ］を開くと番号なしで申請できます。": "In the DayShirube app, open Connect to DayShirube on your computer to ask without a code.",
   "許可しました。スマホが自動で進みます": "Allowed. Your phone moves on by itself",
   "断りました": "Declined",

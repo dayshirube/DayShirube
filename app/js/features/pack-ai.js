@@ -17,7 +17,7 @@ function screenAiTitle(r) {
 }
 
 function packAiDraft(p, screen) {
-  return [tr("「{0}」パックについて（画面: {1}）。", { 0: p.name, 1: screen }),
+  return [tr("「{0}」パックについて（画面: {1}）。", { 0: packDisplayName(p), 1: screen }),
     p.skills?.length ? tr("パックのスキル（{0}）とルールを見てから答えてください。", { 0: p.skills.join("・") }) : ""].filter(Boolean).join("\n") + "\n";
 }
 
@@ -27,7 +27,7 @@ function screenAiOpen(kind = "ask") {
   const p = packAiOf(r), screen = screenAiTitle(r);
   if (kind === "community") return packCommunity.start(p, "side");
   // "change": the AI picks the safe way (own extension, value or code fork, skin) by the rules in rules/BRIDGE.md
-  if (kind === "change") chatOpenDraft((p ? tr("「{0}」パック（画面: {1}）を自分用に変えたい。", { 0: p.name, 1: screen })
+  if (kind === "change") chatOpenDraft((p ? tr("「{0}」パック（画面: {1}）を自分用に変えたい。", { 0: packDisplayName(p), 1: screen })
     : tr("「{0}」の画面を自分用に変えたい。", { 0: screen })) + "\n");
   else chatOpenDraft(p ? packAiDraft(p, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n");
 }
@@ -125,7 +125,7 @@ function screenAiPaint() {
   if (r !== screenAiRoute) { screenAiRoute = r; screenAiMenuClose(); }   // quiet repaints keep the menu open
   b.hidden = !SERVED || !r || r === "chat";
   if (!b.hidden) {
-    const label = tr("「{0}」について AI と話す", { 0: packAiOf(r)?.name || screenAiTitle(r) });
+    const label = tr("「{0}」について AI と話す", { 0: packAiOf(r) ? packDisplayName(packAiOf(r)) : screenAiTitle(r) });
     b.title = label;
     b.setAttribute("aria-label", label);
   }

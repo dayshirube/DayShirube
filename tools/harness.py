@@ -58,7 +58,9 @@ def _read(f: Path) -> dict:
     if not f.exists():
         return {}
     try:
-        d = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        # Read guard rules independently of the shared document text cache.
+        with f.open(encoding="utf-8") as stream:
+            d = yaml.safe_load(stream) or {}
         return d if isinstance(d, dict) else {"_error": f"{f.name} の形が違います（項目の並びにしてください）"}
     except Exception as ex:
         return {"_error": f"{f.name} を読めません（{str(ex)[:120]}）"}
@@ -322,16 +324,23 @@ INCOMPLETE = "[ハーネス] 検査未完了。編集後のチェックを完了
 def check_edits(ws, rules, changed, *, timeout, incomplete=False):
     """Return the aggregate status and actionable notes. No matching edits means no result."""
     state = "incomplete" if incomplete else None
-    notes = [INCOMPLETE] if incomplete else []
+    notes = [INCOMPLETE + "（検査設定の読み込み）"] if incomplete else []
     for rule in rules:
         if not any(fnmatch.fnmatch(path, rule["when"]) for path in changed):
             continue
+        command = rule["run"]
+        builtin = command in ("python3 tools/tasks.py check", "python3 tools/tasks.py trends check")
+        if builtin:
+            command = [sys.executable, str(APP / "tools/tasks.py"), *command.split()[2:]]
         try:
-            r = subprocess.run(rule["run"], shell=True, capture_output=True, text=True, cwd=ws,
+            # An undecodable diagnostic must not discard the process exit status.
+            r = subprocess.run(command, shell=not builtin, capture_output=True, text=True, cwd=ws,
+                               encoding="utf-8", errors="replace",
                                env={**os.environ, "BRIDGE_HOME": str(ws)}, timeout=timeout)
-        except Exception:
+        except Exception as exc:
             if state != "incomplete":
-                notes.append(INCOMPLETE)
+                reason = f"{timeout}秒で時間切れ" if isinstance(exc, subprocess.TimeoutExpired) else type(exc).__name__
+                notes.append(f"{INCOMPLETE}（検査の実行・{reason}）")
             state = "incomplete"
             continue
         if r.returncode != 0:

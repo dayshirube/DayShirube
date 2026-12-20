@@ -128,16 +128,31 @@ function weeklyPanel(w) {
   const span = `${uiWeekday(fri)}${uiLanguage === "ja" ? "〜" : "–"}${uiWeekday(thu)}`;
   const W = (D.weekly || []).find((x) => x.date === key);
   const title = tr("週報 {0}〜{1}", { 0: mdw(fri), 1: mdw(thu) });
-  if (!W) return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="sub">${tr("{0}で1週間", { 0: span })}</span></div>
-    <div class="readonly-note" style="background:var(--accent-soft)">${I.note}<span>${tr("まだ週報がありません。")} ${tr("週の締め日（{day}）に Claude に週報を頼むと、実績をまとめて KPT で振り返れます。", { day: uiWeekday(thu) })}</span>${SERVED ? `${thu >= TODAY && fri <= TODAY ? `<button class="btn sm primary" data-day-skill="weekly" title="${tr("ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る")}">${tr("{0}週報と KPT を始める", { 0: I.note })}</button>` : ""}<button class="btn sm" data-copy="${tr("週報を作って、KPT で振り返りたい")}" data-copy-msg="${tr("依頼文をコピーしました")}">${tr("{0}依頼文", { 0: I.copy })}</button>` : ""}</div></section>`;
+  // The facts come by themselves. Keep, Problem and Try need the person, so that part is a talk beside this screen.
+  const ask = SERVED && fri <= TODAY ? `<button class="btn sm primary" data-weekly-ask="${key}" title="${tr("この画面のまま、AI と話しながら1週間の動き方を振り返る")}">${I.spark}${tr("AI と振り返る")}</button>` : "";
+  if (!W) {
+    const facts = (D.weekly_facts || []).find((x) => x.date === key);
+    return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="sub">${tr("{0}で1週間", { 0: span })}</span><span class="memo-spacer"></span>${ask}</div>
+    <div class="sub">${facts ? tr("実績は自動でまとめています。KPT はまだありません。") : tr("まだ週報がありません。")}</div>
+    ${facts ? `<details class="wk-details" open><summary>${tr("この週の実績")}</summary><article class="md-body">${mdHtml(facts.text)}</article></details>` : ""}</section>`;
+  }
   const k = W.kpt; const empty = (a) => !a.length || (a.length === 1 && /未記入/.test(a[0]));
   const cards = KPT_META.map(([id, name, sub, ic]) => `<div class="kpt kpt-${id}"><div class="kpt-h">${I[ic]}<b>${name}</b><small>${tr(sub)}</small></div>${empty(k[id]) ? `<div class="sub kpt-empty">${tr("未記入")}</div>` : `<ul>${k[id].map((x) => `<li>${md(x)}</li>`).join("")}</ul>`}</div>`).join("");
   const prev = (k.prev_try || []).length ? `<div class="kpt-prev"><b>${tr("{0}前回の Try", { 0: I.log })}</b>${k.prev_try.map((x) => `<span class="kpt-chk ${x.done ? "done" : ""}">${x.done ? I.check : "<i></i>"}${md(x.text)}</span>`).join("")}</div>` : "";
   const body = W.text.replace(/^# .*\n+/, "").replace(/^> .*\n+/m, "");
-  return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="memo-spacer"></span>${copyBtn(W.text, tr("週報（Markdown）をコピーしました"), "MD")}<button class="btn sm" data-doc="${esc(W.path)}" title="${tr("資料のビューアで開く（本文を書式付きでコピーできます）")}">${tr("{0}コピー用に開く", { 0: I.copy })}</button></div>
+  return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="memo-spacer"></span>${KPT_META.every(([id]) => empty(k[id])) ? ask : ""}${copyBtn(W.text, tr("週報（Markdown）をコピーしました"), "MD")}<button class="btn sm" data-doc="${esc(W.path)}" title="${tr("資料のビューアで開く（本文を書式付きでコピーできます）")}">${tr("{0}コピー用に開く", { 0: I.copy })}</button></div>
     ${prev}<div class="kpt-grid">${cards}</div>
     <details class="wk-details" ${empty(k.keep) && empty(k.problem) ? "open" : ""}><summary>${tr("週報の本文（数字・完了・待ち・次の期限）")}</summary><article class="md-body">${mdHtml(body)}</article></details></section>`;
 }
+function askWeekly(key) {
+  const end = pd(key);
+  screenChat.ask(tr("{0}〜{1} の週報と KPT のふりかえりをお願いします（/weekly {2}）。週報を作って、一緒に振り返ってください。", { 0: mdw(addDays(end, -6)), 1: mdw(end), 2: key }),
+    `${tr("週報と KPT")}（${md_(end)}）`);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-weekly-ask]");
+  if (b) askWeekly(b.dataset.weeklyAsk);
+});
 // KPT のふりかえり: 各週の Try と、次の週にできたか
 function kptHistory() {
   const ws = [...(D.weekly || [])].sort((a, b) => a.date.localeCompare(b.date));

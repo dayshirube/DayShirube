@@ -6,6 +6,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import pc_health_mac
+import pc_monitor
 from pc_monitor import Monitor
 
 
@@ -25,6 +27,25 @@ class TestPcMonitor(unittest.TestCase):
         with patch("pc_monitor.sample", return_value=sample) as collect:
             self.monitor.tick()
         return collect
+
+    def test_sample_reads_through_the_real_collectors(self):
+        output = "CPU usage: \nCPU usage: 1% user, 75.0% idle\n1 40.0 10M Example\n"
+        with patch.object(pc_health_mac, "_memory", return_value={"pressure": "normal", "swap_used": 1.5}), \
+             patch.object(pc_health_mac, "_read", return_value="CPU usage: x\n" + output.split("\n", 1)[1]):
+            current = pc_monitor.sample()
+        self.assertEqual(current["cpu"], 25.0)
+        self.assertEqual(current["swap"], 1.5)
+
+    def test_unexpected_error_does_not_stop_the_loop(self):
+        class Stop(BaseException):
+            pass
+
+        with patch.object(self.monitor, "tick", side_effect=[TypeError("boom"), Stop()]) as tick, \
+             patch.object(self.monitor.wake, "wait"), self.assertLogs("pc_monitor", "WARNING"):
+            with self.assertRaises(Stop):
+                self.monitor.run()
+        self.assertEqual(tick.call_count, 2)
+        self.assertTrue(self.monitor.error)
 
     def test_spikes_and_large_gaps_do_not_alert(self):
         self.tick(50).assert_not_called()

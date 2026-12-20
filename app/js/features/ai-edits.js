@@ -53,10 +53,10 @@ async function codeAi() {
   catch (e) { body.innerHTML = `<div class="readonly-note">${I.alert}<span>${esc(e.message)}</span></div>`; return; }
   if (CODEV.path !== path || CODEV.tab !== "ai") return;
   const ss = j.sessions.sort((a, b) => (b.end || "").localeCompare(a.end || ""));
-  if (!ss.length) { body.innerHTML = `<div class="readonly-note">${I.note}<span>${tr("このファイルを Claude Code の Edit・Write で直した会話は見つかりません。{0}", { 0: esc(AI_NOTE) })}</span></div>`; return; }
+  if (!ss.length) { body.innerHTML = `<div class="readonly-note">${I.note}<span>${tr("このファイルを Claude Code の Edit・Write で直した会話は見つかりません。{0}", { 0: esc(tr(AI_NOTE)) })}</span></div>`; return; }
   body.innerHTML = `<div class="code-split"><aside class="code-side"><div class="code-side-h">${tr("このファイルを直した会話 {0}件", { 0: ss.length })}<small>${tr("Claude Code の Edit・Write の記録から")}</small></div>
     ${ss.map((s, i) => `<button class="code-commit ${i === 0 ? "on" : ""}" data-aied-sess="${esc(s.id)}"><span class="cc-s">${esc(s.title || s.first || tr("（無題）"))}</span><span class="cc-m">${esc(aiTime(s.start))} 〜 ${esc(aiTime(s.end))}</span><span class="cc-st">${tr("このファイル {0}回・全部で {1}ファイル", { 0: s.count, 1: s.files })}</span></button>`).join("")}
-    <div class="sub aied-note">${esc(AI_NOTE)}</div></aside>
+    <div class="sub aied-note">${esc(tr(AI_NOTE))}</div></aside>
     <div class="code-main"><div class="aied-bar"><button class="btn sm" data-aied-open="${esc(ss[0].id)}" title="${tr("この会話で直したファイル全部の変化を見る")}">${tr("{0}この会話の変更を全部見る", { 0: I.chat })}</button></div><div class="aied-box code-main"></div></div></div>`;
   aiFileView(body.querySelector(".aied-box"), ss[0].id, path, path);
 }
@@ -78,9 +78,9 @@ async function openAiSession(sid, sel = null, from = null) {
   if (!stillOpen()) return;
   const cur = sel && j.files.some((f) => f.path === sel) ? sel : j.files[0]?.path;
   openDrawer(shell(`<div class="mdoc-meta sub code-meta"><b class="aied-t">${esc(j.title || j.first || tr("（無題）"))}</b>${tr("{0} 〜 {1}・{2}ファイル・{3}回の編集", { 0: esc(aiTime(j.start)), 1: esc(aiTime(j.end)), 2: j.files.length, 3: j.edits.length })}</div>
-    <div class="code-body">${j.files.length ? `<div class="code-split"><aside class="code-side"><div class="code-side-h" title="${esc(j.agent === "codex" ? AI_NOTE_CODEX : "Claude Code の Edit・Write の記録から。" + AI_NOTE)}">${tr("直したファイル")}</div>
+    <div class="code-body">${j.files.length ? `<div class="code-split"><aside class="code-side"><div class="code-side-h" title="${esc(j.agent === "codex" ? tr(AI_NOTE_CODEX) : tr("Claude Code の Edit・Write の記録から。") + tr(AI_NOTE))}">${tr("直したファイル")}</div>
       ${j.files.map((f) => `<button class="code-file ${f.path === cur ? "on" : ""}" data-aied-file="${esc(f.path)}" title="${tr("{0}（{1}回{2}）", { 0: esc(f.path), 1: f.count, 2: f.mtime_after ? tr("・会話の後にも変更あり") : "" })}">${stBadge(f.created ? "A" : "M")}<span>${esc(f.path.split("/").pop())}</span><small>${f.count}</small></button>`).join("")}</aside><div class="aied-box code-main"></div></div>`
-      : `<div class="readonly-note">${I.note}<span>${tr("この会話では、Edit・Write でファイルを直していません。{0}", { 0: esc(AI_NOTE) })}</span></div>`}</div>`), true);
+      : `<div class="readonly-note">${I.note}<span>${tr("この会話では、Edit・Write でファイルを直していません。{0}", { 0: esc(tr(AI_NOTE)) })}</span></div>`}</div>`), true);
   if (cur) aiFileView(drawer.querySelector(".aied-box"), sid, cur, key);
   AIED.sid = sid;
 }

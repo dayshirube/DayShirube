@@ -116,7 +116,7 @@ function replyActsHtml() {
   // Shared parts (DSUI): ghost icon buttons and chips.
   const icon = (act, svg, label) => `<button type="button" class="ds-btn icon ghost" data-reply-act="${act}" aria-label="${label}">${svg}</button>`;
   if (M.replyEdit === M.msgs.length) return `<div class="m-acts open">${icon("close", IC.x, tr("閉じる"))}${EDIT_HINTS.map((x) => DSUI.chip({ label: tr(x), data: { replyEdit: tr(x) } })).join("")}</div>`;
-  return `<div class="m-acts">${icon("edit", IC.edit, tr("この返事を直す"))}${icon("note", IC.note, tr("付箋に残す"))}</div>`;
+  return `<div class="m-acts">${icon("edit", IC.edit, tr("この返事を直す"))}${icon("note", IC.note, tr("付箋に残す"))}${M.chat.sid ? icon("recap", mRecap.icon, tr("これまでの内容を聞く")) : ""}</div>`;
 }
 async function saveReplyNote(m) {
   const sid = M.chat.sid, title = (M.sessions || []).find((s) => s.id === sid)?.title || tr("会話");
@@ -179,6 +179,7 @@ function paintBar() {
   if (q) q.innerHTML = queueHtml();
   if (im) im.innerHTML = imgsHtml();
   if (fl) fl.innerHTML = filesHtml();
+  mRecap.mount();
   if (pad) pad.style.height = `${76 + (metaHtml() ? 18 : 0) + (M.imgs.length ? 66 : 0) + (M.files.length ? 52 : 0) + (M.run?.queue?.length || 0) * 40}px`;
 }
 const loadingHtml = () => loadingChat("m-chat-loading");
@@ -236,6 +237,7 @@ function viewChat() {
       <button class="m-review" id="m-review" data-review-open aria-label="${tr("判断待ち {0}件（PC の AI管制塔で確認）", { 0: REVIEW.count })}" ${REVIEW.count ? "" : "hidden"}>${reviewInner()}</button>
       ${M.chat.sid ? `<button class="m-icon" data-chat-new aria-label="${tr("新しい会話")}">${IC_NEW}</button>` : ""}</div>
     <div class="m-chat" id="m-chat-log" data-chat-video-log="${esc(M.chat.sid || "")}" aria-live="polite">${log}</div>
+    <div id="m-recap-slot"></div>
     <div class="m-chat-status" id="m-chat-status" ${M.run ? "" : "hidden"}>${statusHtml()}</div>
     <div class="m-chat-pad"></div>
     <div class="m-chat-bar"><div class="m-chat-meta" id="m-chat-meta" ${metaHtml() ? "" : "hidden"}>${metaHtml()}</div><div id="m-chat-queue"></div><div class="m-chat-imgs" id="m-chat-imgs"></div><div class="m-chat-files" id="m-chat-files"></div>
@@ -253,8 +255,8 @@ async function loadChat() {
   }
   try {
     const j = await api("/api/chat");
-    M.agents = j.agents || []; M.sessions = j.sessions || []; M.running = j.running || [];
-    mcache.set("chatlist", { agents: M.agents, sessions: M.sessions.slice(0, 30) });
+    M.agents = j.agents || []; M.sessions = readRest(j); M.running = j.running || [];
+    if (!M.reading) mcache.set("chatlist", { agents: M.agents, sessions: M.sessions.slice(0, 30) });
     const ok = M.agents.filter((a) => a.ok);
     if (!mobileManagedCodex(M.chat.agent) && !ok.some((a) => a.id === M.chat.agent)) M.chat.agent = (ok.find((a) => a.id === "bridge-ai") || ok[0] || {}).id || null;
     const run = !M.run && M.chat.sid && M.running.find((x) => x.session === M.chat.sid);
@@ -501,6 +503,7 @@ document.addEventListener("click", (e) => {
   if (act) {
     const m = lastReply(); if (!m) return;
     if (act.dataset.replyAct === "note") { saveReplyNote(m); return; }
+    if (act.dataset.replyAct === "recap") { mRecap.open(); return; }
     M.replyEdit = act.dataset.replyAct === "edit" ? M.msgs.length : null; paintLog(); return;
   }
   const re = e.target.closest("[data-reply-edit]");
@@ -571,10 +574,19 @@ document.addEventListener("focusin", (e) => { if (e.target.id === "m-chat-in") d
 
 // ================= 会話の一覧（下から出るシート） =================
 // PC の画面と同じ一覧（/api/chat の sessions）。新しい順・題で絞り込み。返事を書いている会話には回るマーク
-async function loadSessions() {
-  try { const j = await api("/api/chat"); M.sessions = j.sessions || []; M.running = j.running || []; if (!M.agents?.length) M.agents = j.agents || []; }
-  catch (e) { toast(tr("一覧を読めませんでした: {0}", { 0: e.message }), { err: true }); }
-  paintSheetList();
+let readingT = 0;
+// The first read of a long history takes a while: the newest conversations come first, so ask again for the rest
+function readRest(j) {
+  const rows = j.sessions || [], known = new Set(rows.map((x) => x.id));
+  M.reading = !!j.reading;
+  readAgain();
+  return M.reading ? [...rows, ...(M.sessions || []).filter((x) => !known.has(x.id))] : rows;
+}
+function readAgain() { clearTimeout(readingT); if (M.reading) readingT = setTimeout(() => M.renaming ? readAgain() : loadSessions(true), 3000); }
+async function loadSessions(quiet = false) {
+  try { const j = await api("/api/chat"); M.sessions = readRest(j); M.running = j.running || []; if (!M.agents?.length) M.agents = j.agents || []; }
+  catch (e) { if (quiet) readAgain(); else toast(tr("一覧を読めませんでした: {0}", { 0: e.message }), { err: true }); }
+  if (!M.renaming) paintSheetList();   // keep a title that is being typed
 }
 const ago = (s) => {
   const t = Date.parse(s || ""); if (!t) return "";
@@ -590,13 +602,14 @@ function sheetListHtml() {
   const q = (M.sheetQ || "").trim().toLowerCase(), runs = new Set((M.running || []).map((x) => x.session));
   const label = Object.fromEntries((M.agents || []).map((a) => [a.id, a.label]));
   const xs = M.sessions.filter((x) => !q || String(x.title || "").toLowerCase().includes(q)).slice(0, 30);
-  if (!xs.length) return `<div class="m-empty">${q ? tr("見つかりません") : tr("まだ会話がありません")}</div>`;
+  if (!xs.length) return `<div class="m-empty">${M.reading ? tr("読み込み中…") : q ? tr("見つかりません") : tr("まだ会話がありません")}</div>`;
   return xs.map((x) => { const busy = runs.has(x.id) || (M.run && x.id === M.chat.sid), folder = String(x.cwd || "").split("/").filter(Boolean).pop() || "";
     if (M.renaming === x.id) return `<form class="m-sess m-rename" data-rename="${esc(x.id)}"><input class="m-input" name="t" maxlength="60" value="${esc(x.title || "")}" aria-label="${tr("会話の題")}" enterkeyhint="done">
       <button class="m-btn" type="button" data-suggest-title>${tr("名前を提案")}</button><button class="m-btn" type="submit">${tr("保存")}</button><button class="m-icon" type="button" data-rename-cancel aria-label="${tr("やめる")}">${IC.x}</button></form>`;
     return `<div class="m-sess${x.id === M.chat.sid ? " on" : ""}"><button class="m-sess-open" data-open-session="${esc(x.id)}" data-hold="${esc(x.id)}">
       <span class="m-sess-t">${busy ? `<i class="m-spin" aria-label="${tr("返事を書いています")}"></i>` : ""}${esc(x.title || tr("（無題）"))}</span>
       <span class="m-sess-m"><span>${esc(ago(x.updated))}</span>${x.agent && label[x.agent] ? `<span>${esc(label[x.agent])}</span>` : ""}${folder ? `<span>${esc(folder)}</span>` : ""}</span></button></div>`; }).join("")
+    + (M.reading ? `<p class="m-sheet-note" role="status">${tr("読み込み中…")}</p>` : "")
     + `<p class="m-sheet-note">${tr("長押しで題を変えられます")}</p>`;
 }
 function paintSheetList() { const b = $("#m-sheet-list"); if (b) b.innerHTML = sheetListHtml(); }

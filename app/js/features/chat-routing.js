@@ -175,6 +175,8 @@ const chatRouting = (() => {
       dialog.close();
       if (action === "save") { toast(tr("保存しました")); return; }
       if (chatLocked() || attachBusy(pane.files)) { toast(tr("処理中です。終わってから送信できます（入力した文は残ります）")); return; }
+      delete pane.autoChoice;
+      delete pane.autoPending;
       pane.agent = item.id;
       pane.mode = mode;
       pane.model = pane.effort = pane.speed = "";

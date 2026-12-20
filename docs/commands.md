@@ -1,6 +1,7 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-20
+> 変更履歴: 2026-12-20 空いたらやる（spare）を追記
 > 変更履歴: 2026-12-18 クラウド運用室の読み取りコマンドを追記
 > 変更履歴: 2026-12-17 スライドの書き出しと縮小画像の作成を追記
 > 変更履歴: 2026-12-17 決定の台帳（decision・worklog --decision）を追記
@@ -247,6 +248,7 @@ python3 tools/tasks.py skill done <名前> [--id <気づきの ID>]  # 手順書
 python3 tools/tasks.py skill revert <ID>            # 自動で採用した小さな直しを元に戻す（ID は proposals に出る）
 python3 tools/tasks.py skill new <名前> --from <下書き> [--scope user|workspace|<作業フォルダ>]  # SKILL.md の下書きを新しいスキルとして登録しリンク（既定の置き場所は今のフォルダに合わせる）。proposals には新しいスキルの案も出る
 python3 tools/tasks.py bots                 # AI bot の一覧と、今日動いた回数・次に動く時刻（docs/bots.md）
+python3 tools/tasks.py spare                # 空いたらやる（余った枠で読むだけの仕事）の一覧。add・show・decide・remove は docs/spare.md
 python3 tools/tasks.py bots run <id>        # bot を今すぐ1回動かす
 python3 tools/tasks.py bots inbox           # bot の案のうち、まだ決めていないもの
 python3 tools/tasks.py bots brief           # 朝のまとめに出す bot の結果と案（最大3件）
@@ -272,6 +274,7 @@ python3 tools/tasks.py plan draft [日付] [--dry]  # ルールで時間割を�
 python3 tools/tasks.py quick-review [日付]      # 時間割の棚卸候補を見る（省略時は今日）
 python3 tools/tasks.py quick-review apply DEV-1=done DEV-2=carry --note "準備まで済んだ"  # 棚卸を保存。--date YYYY-MM-DD で3日前まで指定
 python3 tools/tasks.py weekly                   # 今週の週報を作る・自動部分を更新（日付を付けるとその週）
+python3 tools/tasks.py weekly words [日付]      # その週に本人が Claude Code・Codex のチャットに書いた言葉の抜粋（読むだけ。/weekly が KPT の場面を拾うのに使う）
 python3 tools/tasks.py memo-tasks 2026-11-10_1300 DEV-12   # ふつうのメモをタスクにした印（ID なし＝タスクにしなかった）
 python3 tools/tasks.py memo-comment 2026-11-10_1300 "期限は？" --quote "来月から移す"   # メモにコメント（AI のレビュー。--by の既定は AI、--quote なしでページへ、--list で一覧。本文は変えない）
 python3 tools/tasks.py recap 要約.txt 2026-11-10 13:00-13:30 定例   # 会議の AI の要約をメモに取り込む（日時・会議名は省略可）

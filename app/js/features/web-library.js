@@ -20,6 +20,7 @@ async function webLibPost(body) {
   const r = await api("/api/web-library", body);
   WEBLIB.bookmarks = r.bookmarks || []; WEBLIB.history = r.history || [];
   webLibRefresh();
+  document.dispatchEvent(new Event("web-library-changed"));
 }
 
 // A page was shown: keep it in the history (not DayShirube's own screen)
@@ -45,7 +46,7 @@ function webLibStarBtn(href) {
   return `<button type="button" class="icon-btn sm web-star${on ? " on" : ""}" data-web-star aria-pressed="${on}" aria-label="${tr("ブックマーク")}" title="${on ? tr("ブックマークから外す") : tr("ブックマークに追加")}">${I.star}</button>`;
 }
 function webLibStarSync() {
-  drawer.querySelectorAll('.chp-view[data-chp="web"] [data-web-star]').forEach((b) => {
+  document.querySelectorAll('.chp-view[data-chp="web"] [data-web-star]').forEach((b) => {
     const on = webLibMarked(b.closest(".chp-view").dataset.url);
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     b.title = on ? tr("ブックマークから外す") : tr("ブックマークに追加");

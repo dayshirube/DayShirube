@@ -368,7 +368,7 @@ const aiDashboard = (() => {
         ${active(x) && series.length===1?"disabled":""}>
       <svg width="26" height="10" aria-hidden="true"><path d="M0 5H26" stroke="var(--series)" stroke-width="3" stroke-dasharray="${dash(x)}"/></svg>
       ${trendLabel(x.row)}</label>`).join("");
-    const heading=`<div class="ai-line"><h2>${tr("利用枠の消費推移")}</h2>
+    const heading=`<div class="ai-line"><h2 id="ai-allowance-trend" tabindex="-1">${tr("利用枠の消費推移")}</h2>
       <div class="ai-trend-controls">${multi?"":`<select aria-label="${tr("AIと利用期間")}" data-trend-key>${options.join("")}</select>`}${controls}</div></div>
       ${multi?`<div class="ai-legend-lines">${legend}</div>`:`<div class="ai-trend-meta"><strong>${single.points.at(-1)[1]}%</strong><span>${tr("最終確認時の消費率")} · ${esc(trendStamp(end))}</span></div>`}`;
     const resets=series.filter(({row})=>Number.isFinite(row.reset) && row.reset>now)
@@ -581,11 +581,11 @@ const aiDashboard = (() => {
     const tabs = `<div class="ai-nav"><div class="seg board-seg ai-tabs">${[["overview","概要"],["usage","利用明細"],["queue","空いたらやる"],["stats","実績"]].map(([id,label]) =>
       `<a class="${id===tab?"on":""}" ${id===tab ? 'aria-current="page"' : ""} href="#/claude?tab=${id}">${tr(label)}</a>`).join("")}</div>
       ${["stats","queue"].includes(tab) ? "" : `<button class="btn sm" data-cl-refresh ${CL.loading?"disabled":""} aria-label="${tr("利用枠を再確認")}" title="${tr("利用枠を再確認")}">${I.refresh}</button>`}</div>`;
-    if (tab==="usage") return tabs + allowanceOverview();
+    if (tab==="usage") return tabs;
     const queue = sparePanel();
     const d = SPARE.data;
     const fallback = `<p class="sub">${SPARE.loading ? tr("読み込み中…") : tr("取得に失敗しました")}</p>`;
-    if (tab==="queue") return tabs + (queue || fallback);
+    if (tab==="queue") return tabs + (queue || fallback) + (d ? sparePlans.outlook(d) : "");
     const quotas = tab==="stats" ? loadAllowanceRows() : allowanceOverview({
       compact:true, reserve:chatRouting.policies[config().policy][1], sort, footer:diagnostics()
     });
@@ -595,13 +595,34 @@ const aiDashboard = (() => {
     const approvals = chatRuns().reduce((n,r)=>n+r.msgs.filter(m=>m.role==="approve" && m.job===r.job && m.answer===undefined).length,0);
     const review = count || approvals ? `<div class="panel ai-line ai-review">
       ${approvals ? `<a href="#/chat">${tr("承認待ち")} · ${approvals}</a>` : ""}
-      ${count ? `<button class="btn sm" data-ai-results>${tr("確認待ちの結果")} · ${count}</button>` : ""}</div>` : "";
-    return tabs + review + recommend() + quotas + trend() + (d ? sparePlans.outlook(d) : "") + `<div class="ai-bottom">${queue || fallback}${d ? report(d) : ""}</div>`;
+      ${count ? `<a class="btn sm" href="#/claude?tab=queue">${tr("確認待ちの結果")} · ${count}</a>` : ""}</div>` : "";
+    return tabs + review + recommend() + quotas;
   }
-  // Re-read local snapshots while the overview is visible. Preserve feedback in progress.
+  // Shown below the usage details, so the details stay near the top of both tabs.
+  function more() {
+    return current()==="usage" ? `<div class="ai-more">${trend()}${allowanceOverview()}</div>` : "";
+  }
+  let trendFocused = false;
+  function focusTrend() {
+    const params = new URLSearchParams(location.hash.split("?")[1]);
+    if (route() !== "claude" || params.get("tab") !== "usage" || params.get("focus") !== "trend") {
+      trendFocused = false;
+      return;
+    }
+    if (trendFocused || CL.loading) return;
+    const heading = document.getElementById("ai-allowance-trend");
+    if (!heading) return;
+    trendFocused = true;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:"start", behavior:"instant"});
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    Bridge.on("render", focusTrend);
+    focusTrend();
+  });
+  // Re-read local snapshots while the allowances are visible.
   setInterval(()=>{
-    if (!document.hidden && route()==="claude" && current()==="overview" &&
-        document.querySelector(".ai-next") && !document.querySelector(".spare-result,.spare-form")) loadAllowanceRows();
+    if (!document.hidden && route()==="claude" && document.querySelector(".ai-next,.ai-more")) loadAllowanceRows();
   }, 30000);
   function availability(prefs, agents, now) {
     const reserve=chatRouting.policies[prefs.policy][1];
@@ -700,10 +721,9 @@ const aiDashboard = (() => {
       document.querySelector(".ai-compare .on")?.focus({preventScroll:true});
       return;
     }
-    const b=e.target.closest("[data-ai-policy],[data-ai-task],[data-ai-start],[data-ai-results],[data-cl-refresh]");
+    const b=e.target.closest("[data-ai-policy],[data-ai-task],[data-ai-start],[data-cl-refresh]");
     if (!b) return;
     if (b.hasAttribute("data-cl-refresh")) { checked=0; SPARE.at=0; return; }
-    if (b.hasAttribute("data-ai-results")) return document.querySelector("#sec-spare .spare-result")?.scrollIntoView({block:"center"});
     if (b.dataset.aiPolicy) {
       policy=b.dataset.aiPolicy;
       updateChoice(".ai-next .on");
@@ -725,5 +745,5 @@ const aiDashboard = (() => {
     render(false);
     document.querySelector(".spare-form textarea")?.focus();
   });
-  return {view,compare,current,estimate};
+  return {view,more,compare,current,estimate};
 })();

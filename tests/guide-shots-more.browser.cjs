@@ -8,11 +8,17 @@ const path = require("node:path");
 const net = require("node:net");
 const { once } = require("node:events");
 const { spawn, execFileSync } = require("node:child_process");
-const jobs = require("./guide-shot-jobs.cjs");
+const { lang, images } = require("./guide-lang.cjs");
+// In English only guide-shots-details.browser.cjs works (the feature tests press Japanese buttons), and the
+// automatic reading starts switched on only in Japanese, so that one photo is left out.
+const jobs = lang === "ja" ? require("./guide-shot-jobs.cjs") : require("./guide-shot-jobs.cjs").filter(job => job.test === "guide-shots-details").map(job => {
+  const photos = Object.fromEntries(Object.entries(job.photos).filter(([name]) => name !== "chat-live-speech" && (!process.argv[5] || process.argv.slice(5).includes(name))));
+  return { ...job, photos, args: dir => [dir, ...Object.keys(photos)] };
+});
 
 const core = path.resolve(__dirname, "..");
 const [, , playwright, chromium = "-", target = "-", ...wanted] = process.argv;
-const out = path.resolve(target === "-" ? path.join(core, "app/guide/ja/images") : target);
+const out = path.resolve(target === "-" ? images : target);
 const PARALLEL = 3, LIMIT = 240000;
 const PYTHONUSERBASE = execFileSync("python3", ["-c", "import site; print(site.getuserbase())"], { encoding: "utf8" }).trim();   // the packages live in the real home
 const children = new Set();

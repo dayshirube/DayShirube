@@ -58,6 +58,9 @@ CHAT_ENGLISH_LAST = ("[Reply language] The user reads English. Write the whole r
 
 
 def _chat_ending(language: str) -> str:
+    if language in ui_languages.NAMES and language not in ("ja", "en"):
+        return (CHAT_CHOICES.split("```choices\n")[0] + "Use a question on the first line and one option per line prefixed with a dash.\n"
+                + "[Reply language] " + ui_languages.reply_instruction(language))
     if language != "en":
         return CHAT_CHOICES
     # The AI copies the sample question as it is
@@ -91,6 +94,8 @@ def _chat_system(language: str) -> str:
         if language == "en" else
         "返答は原則として日本語。本人が別の言語での返答を明示的に求めたときは、その指定に従う。"
     )
+    if language not in ("ja", "en"):
+        reply_language = ui_languages.reply_instruction(language)
     backup_hint = (
         "DayShirube refreshes and backs up the workspace when this chat turn ends. "
         "Leave the routine backup to DayShirube and do not request approval for it."
@@ -592,7 +597,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                       seg: dict | None = None, through: int | None = None, language: str = "ja", effort: str | None = None,
                       extra_system: str = "", skill_hint: str = "", connection=None, replacement: str | None = None, request_id: str | None = None,
                       ask: bool = False, remember_approvals: bool = False, auto_handoff: bool = False,
-                      service_tier: str | None = None, plan: dict | None = None, plan_how: str = "", effects=None) -> str:
+                      service_tier: str | None = None, plan: dict | None = None, plan_how: str = "", effects=None,
+                      voice_fast: bool = False) -> str:
     import base64, json, subprocess, tempfile, threading, time, uuid
     from secrets_vault import agent_env, redact
     message, title, extra_system = redact(message), redact(title), redact(extra_system)
@@ -618,7 +624,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         request_id = str(uuid.UUID(request_id)) if request_id else str(uuid.uuid4())
     import harness
     try:
-        guard = harness.ChatGuard(ROOT) if mode != "reply" else None
+        reader = summary if voice_fast and not session and (agent_id == "codex" or account is not None) else None
+        guard = harness.ChatGuard(ROOT, summary_fn=reader) if mode != "reply" else None
     except Exception:
         raise ValueError("[ハーネス] 検査未完了。保護設定を読み込めないため、作業を開始できませんでした。") from None
     tmp = Path(tempfile.mkdtemp(prefix="bridge-img-"))
@@ -657,24 +664,32 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         )
     instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode), approval_hint)))
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
-    brief = guard.brief(chat_job=jid) if guard and not session else ""
     # Keep local manual paths out of the guidance forwarded to another agent on quota exhaustion.
     local_system = "\n\n".join(filter(None, (redact(skill_hint), extra_system)))
-    system = "\n\n".join(filter(None, (instructions, guidance, brief, local_system, _chat_ending(language))))
+
+    def initial_system():
+        brief = guard.brief(chat_job=jid) if guard and not session else ""
+        return redact("\n\n".join(filter(None, (instructions, guidance, brief, local_system, _chat_ending(language)))))
+
     if session:   # 再開する Codex にも、現在の設定を渡す
         resumed = "\n\n".join(filter(None, (instructions, guidance or "DayShirube の作業ログ自動記録はオフです。", local_system, _chat_ending(language))))
         text = f"{resumed}\n\n---\n\n{text}"
         if mode != "reply" and HARNESS_PENDING.get(session):   # 前の返事のあとのチェックが失敗していたら、まず直してもらう
             text = HARNESS_PENDING.pop(session) + "\n\n---\n\n" + text
-    text, system = redact(text), redact(system)
+    text = redact(text)
     extra = {"effort": effort} if effort and effort in dict(ag.efforts or []) else {}
     if app_server:
         roots = _chat_mentioned_dirs(message, cwd)   # same folders Claude gets with --add-dir
         argv = (codex_chat.argv(exe, ROOT.resolve(), mode, state=account.state_dir(), options=codex_accounts.AUTH_FILE, roots=roots)
                 if account else codex_chat.argv(exe, ROOT.resolve(), mode, roots=roots))
-        text = text if session else f"{system}\n\n---\n\n{text}"
+
+        def first_message():
+            return f"{initial_system()}\n\n---\n\n{text}"
+
+        # Only fast voice turns defer the brief until the handshake.
+        prompt = text if session else (first_message if voice_fast else first_message())
     else:
-        argv = ag.argv(exe, text, session, model or None, mode, cwd, ROOT.resolve(), paths, system, **extra)
+        argv = ag.argv(exe, text, session, model or None, mode, cwd, ROOT.resolve(), paths, initial_system(), **extra)
     env = dict(os.environ, BRIDGE_HOME=str(ROOT))
     _chat_env(env, exe, language)
     env["DAYSHIRUBE_CHAT_JOB"] = jid
@@ -745,7 +760,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         st: dict = {"cwd": str(cwd), "watch": bool(watch)}   # Codex の file_change の相対パスを絶対パスにするため
         if app_server:
             stream = codex_chat.events(proc, approvals, cwd=cwd, session=session, model=model, effort=extra.get("effort"),
-                                       message=text, images=paths, blocked=guard.blocked if guard else None,
+                                       message=prompt, images=paths, blocked=guard.blocked if guard else None,
                                        sandbox="danger-full-access" if mode == "unrestricted" else "workspace-write",
                                        service_tier=service_tier, show_key_form=remember_approvals,
                                        guard=proc.guard, connected=connected)
@@ -835,8 +850,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         try:
             notes = guard.after() if guard else []
             check_state = guard.check_state if guard else None
-        except Exception:
-            check_state, notes = "incomplete", [harness.INCOMPLETE]
+        except Exception as exc:
+            check_state, notes = "incomplete", [f"{harness.INCOMPLETE}（変更の確認・{type(exc).__name__}）"]
         if check_state and not turn.disabled:
             ai_history.record(ROOT, "harness", uuid.uuid4().hex, check_state, context=turn.context)
         for n in notes:
@@ -1071,6 +1086,9 @@ def _chat_require_slot(agent: str, defaults: dict) -> None:
 
 
 def chat_start_request(req: dict, *, local_controls: bool = False, phone_delivery=None) -> str:
+    if "auto_switch" in req:
+        import ai_auto_switch
+        ai_auto_switch.verify(req, ROOT, GEN, load_profile, lambda: _json_load(CLAUDE_LIMITS, {}) or {}, chat_agents())
     development = req.get("development") is True
     if development and (not local_controls or req.get("session") or "welcome" in req):
         raise ValueError("専用ブランチは、この PC の新しい開発チャットで選べます")
@@ -1097,6 +1115,10 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
             CHAT_JOBS[jid]["pack_welcome"] = marker
             return jid
     context = {"place": str(req["cwd"])} if req.get("cwd") else {}
+    if req.get("voice_fast") is True:
+        context["voice_fast"] = True
+    if "auto_switch" in req:
+        context["auto_selected"] = True
     if phone_delivery is not None:
         context["phone_delivery"] = phone_delivery
     if req.get("screen"):
@@ -1117,7 +1139,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                active_session: str | None = None, handoff_note: str | None = None, effort: str | None = None,
                ask: bool = True, folder: Path | None = None, request_id: str | None = None, voice_ticket=None,
                local_controls: bool = False, development: bool = False, service_tier: str | None = None,
-               place: str | None = None, phone_delivery=None, screen: dict | None = None) -> str:
+               place: str | None = None, phone_delivery=None, screen: dict | None = None,
+               voice_fast: bool = False, auto_selected: bool = False) -> str:
     """folder: 動かすフォルダ（依頼元の会話と同じフォルダで新しい会話を始めるとき。_chat_cwd で確かめた値を渡す）。
     ask: 許可が要る操作を画面の承認カードで聞く（誰も見ていない依頼の処理では False にして、従来どおり断る）。
     DayShirube の会話 ID を、現在の AI のセッション ID に解決して起動する。
@@ -1218,6 +1241,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             if model == "auto":   # おまかせ: the depth pick decides the effort unless this chat chose one
                 effort = chosen_effort or None
         codex_like = not claude_like and (agent == "codex" or account)
+        # Per-turn reasoning only. Keep the chosen model, permissions and billing tier.
+        if voice_fast and mode != "reply" and (claude_like or "low" in dict(adapter.efforts or [])):
+            effort = "low"
         codex_auto = codex_like and model == "auto"
         speed = service_tier if service_tier in ("default", "fast") else defaults.get("speed")
         language = load_ui()["language"]
@@ -1229,7 +1255,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             try:
                 import skill_pick
                 if claude_like or codex_auto:
-                    skill_hint, skill_ev, picked = skill_pick.for_claude(ROOT, prof, cwd, message, agent, language=language, measurement=effects.selection)
+                    skill_hint, skill_ev, picked = skill_pick.for_claude(
+                        ROOT, prof, cwd, message, agent, language=language,
+                        codex_auto=codex_auto, measurement=effects.selection)
                 else:
                     skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language, measurement=effects.selection)
             except Exception:
@@ -1243,6 +1271,13 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if screen and mode != "reply":
             import screen_point
             system = "\n\n".join(filter(None, (system, screen_point.guidance(screen, language))))
+        if voice_fast and mode != "reply":
+            voice_hint = ("For this voice turn only, lead with the answer in one short sentence. "
+                          "Add detail only as needed. Keep all required checks, approvals and work."
+                          if language == "en" else
+                          "今回の音声会話の返答だけ、結論を短い一文（日本語なら15文字程度）で先に話し、必要な場合だけ説明を続けてください。"
+                          "必要な確認、承認、作業、検証は省略しないでください。")
+            system = "\n\n".join(filter(None, (system, voice_hint)))
         options = {"thread": session, "handoff_from": handoff_from, "seg": seg, "through": through,
                    "language": language, "extra_system": system}
         if skill_hint:
@@ -1250,7 +1285,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if agent == "bridge-ai" and request_id:
             options["request_id"] = str(request_id)
         if chat_provider(agent) in ("claude", "codex"):   # 追加した接続も、元の AI の「上限に達したとき」の設定に従う
-            options["auto_handoff"] = mode != "reply" and chat_quota.handoff_choice(prof, chat_provider(agent)) != "off"
+            options["auto_handoff"] = not auto_selected and mode != "reply" and chat_quota.handoff_choice(prof, chat_provider(agent)) != "off"
         if claude_like:
             import chat_plan
             # Lean setup (tools/chat_plan.py): never trims a running conversation, so the prompt cache survives
@@ -1267,16 +1302,22 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             if mode != "reply":
                 options["speed"] = speed
         elif codex_like:
-            if codex_auto:   # おまかせ: Terra or Sol by the depth pick; a running conversation is never moved down
+            if codex_auto:
                 import chat_plan
-                plan = chat_plan.merge(chat_plan.saved(ROOT, resume), picked, bool(resume)) if mode != "reply" else None
+                plan = None
+                if mode != "reply":
+                    merged = chat_plan.merge(chat_plan.saved(ROOT, resume), picked, bool(resume))
+                    plan = chat_plan.codex_plan(merged, user_request, effects.selection.get("names", []))
+                    options["plan"] = plan
+                    options["plan_how"] = "workflow" if plan != merged else ("decisions" if picked else "kept")
                 model, auto_effort = chat_plan.codex_model_for(plan, prof)
                 effort = effort or auto_effort
                 if plan:
-                    options["plan"], options["plan_how"] = plan, "decisions" if picked else "kept"
                     ev = {"k": "skill_pick", "name": "Model (auto)" if language == "en" else "モデルの選択（おまかせ）",
                           "text": f"{model}・{effort}"}
                     skill_ev = [skill_ev, ev] if skill_ev else ev
+            if voice_fast and mode != "reply":
+                options["voice_fast"] = True
             options["ask"] = ask
             options["remember_approvals"] = local_controls and ask
             if mode != "reply":

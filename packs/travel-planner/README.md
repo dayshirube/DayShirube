@@ -2,6 +2,15 @@
 
 写真から行き先を選び、AIと相談しながら、日程・旅費・現地で気をつけたいことを一冊にまとめます。旅先では保存したしおりを通信なしで開けます。帰ったら、旅ごとのアルバムに写真と振り返りを残せます。
 
+## Travel planner in English
+
+Choose **English** under **Settings → General → Display language** on your PC. The planner, sample trips for Lisbon, Kyoto and Seoul, and booklet headings follow the display language. Text in saved trips stays in the language it was written in.
+
+1. Add **Travel planner** from **Packs → Discover**, then open it from the sidebar.
+2. Open a sample under **Find a destination**, or start with **New trip**. Use the pencil at the top right to turn on editing before you save. Choose **Ask AI** to discuss destinations, costs or your itinerary.
+3. Use **Itinerary** and **Map** to check the order of your stops, **Prep** for bookings and packing, and **Costs & rates** to track spending.
+4. In **Booklet**, choose **Save as HTML** to take it offline or **Print or PDF** to open the print dialog. After the trip, add photos and notes in **Album**.
+
 ![旅先を写真で比べるパックの画面](docs/overview.jpg)
 
 ## 旅をつくる

@@ -5,34 +5,57 @@
   const { t: tr, esc } = DSUI;
   const CATS = { work: "仕事", private: "私用", dev: "開発" };
   const APP_KEYS = /^(dayshirube-cloud|slack-bot|openai-api|support-guest-.+)$/;   // the app itself reads these from the memo vault
-  const S = { q: "", cat: null };
+  const S = { q: "", cat: null, history: null, reusedOnly: false, safety: null };
 
   const fail = (e) => { if (!e.cancel) DSUI.toast(tr(e.message), { kind: "err" }); };
   const find = (key) => PV.items.find((x) => x.id === key);
   const catOf = (x) => CATS[x.category] ? x.category : "none";
   const host = (url) => { try { return new URL(url).host; } catch { return ""; } };
-  function shown() {
+  function shown(groups) {
     const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
-    return PV.items.filter((x) => (!S.cat || catOf(x) === S.cat) && words.every((w) => [x.title, x.user, x.url, x.note].join("\n").toLowerCase().includes(w)))
-      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+    return PV.items.filter((x) => (!S.reusedOnly || groups.has(x.id)) && (!S.cat || catOf(x) === S.cat)
+      && words.every((w) => [x.title, x.user, x.url, x.note].join("\n").toLowerCase().includes(w)))
+      .sort((a, b) => (S.reusedOnly && groups.get(a.id) - groups.get(b.id)) || a.title.localeCompare(b.title, undefined, { numeric: true }));
   }
 
-  function row(x) {
+  function historyPanel(x) {
+    const action = (what, label, i = "") => `<button type="button" class="btn sm${what === "delete" || what === "clear" ? " pw-remove" : ""}" data-pw-past="${what}" data-key="${esc(x.id)}" data-index="${i}">${esc(label)}</button>`;
+    const rows = x.history.map((h, i) => {
+      const date = new Date(h.at);
+      return `<li><time datetime="${date.toISOString()}"><b>#${i+1}</b>${esc(date.toLocaleString(document.documentElement.lang || undefined))}</time>
+        <span>${action("copy", tr("コピー"), i)}${action("restore", tr("復元"), i)}${action("delete", tr("削除"), i)}</span></li>`;
+    }).join("");
+    return `<section class="pw-history"><div><strong>${esc(tr("変更履歴"))}</strong>${action("clear", tr("すべて削除"))}</div>
+      <p>${esc(tr("変更前のパスワードを新しい順に最大{0}件残します。", {0: PV.HISTORY_LIMIT}))}</p>
+      <ol>${rows}</ol></section>`;
+  }
+  function row(x, group) {
+    const tag = group ? tr("使い回し #{0}", {0: group}) : "";
+    const count = x.history?.length || 0, expanded = count > 0 && S.history === x.id;
+    const past = count ? `<button type="button" class="btn sm pw-toggle" aria-expanded="${expanded}" data-pw-history="${esc(x.id)}" aria-label="${esc(x.title + " · " + tr("変更履歴") + " " + count)}">${I.clock}<span>${esc(tr("履歴"))}</span>${count}</button>` : "";
     const copy = (kind, word, text, off) => `<button type="button" class="btn sm" data-pw-${kind}="${esc(x.id)}" title="${esc(text)}" aria-label="${esc(`${x.title}: ${text}`)}"${off ? " disabled" : ""}>${I.copy}${esc(word)}</button>`;
     const sub = [x.user, host(x.url), x.note].filter(Boolean).map(esc).join('<i aria-hidden="true">·</i>'), link = tr("ログインページを開く");
     return `<li class="pw-row">
       <span class="pw-mark" aria-hidden="true">${esc([...x.title][0]?.toUpperCase() || "?")}</span>
-      <button type="button" class="pw-main" data-pw-edit="${esc(x.id)}" aria-label="${esc(tr("{0} を編集", { 0: x.title }))}"><b>${esc(x.title)}</b>${sub ? `<span>${sub}</span>` : ""}</button>
+      <button type="button" class="pw-main" data-pw-edit="${esc(x.id)}" aria-label="${esc([tr("{0} を編集", { 0: x.title }), tag].filter(Boolean).join(" · "))}">
+        <span class="pw-title"><b>${esc(x.title)}</b>${tag ? `<span class="badge st-waiting pw-reuse-tag">${esc(tag)}</span>` : ""}</span>${sub ? `<span>${sub}</span>` : ""}</button>
       <span class="pw-cat">${CATS[x.category] ? esc(tr(CATS[x.category])) : ""}</span>
       <span class="pw-date" title="${esc(tr("パスワードを最後に変えた日"))}">${esc((x.changed || "").replaceAll("-", "/"))}</span>
-      <span class="pw-act">${copy("user", "ID", tr("ID をコピー"), !x.user)}${copy("copy", tr("パスワード"), tr("パスワードをコピー"))}${x.url
+      <span class="pw-act">${past}${copy("user", "ID", tr("ID をコピー"), !x.user)}${copy("copy", tr("パスワード"), tr("パスワードをコピー"))}${x.url
         ? `<a class="icon-btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(link)}" aria-label="${esc(`${x.title}: ${link}`)}">${I.link}</a>`
-        : `<button type="button" class="icon-btn" title="${esc(link)}" aria-label="${esc(`${x.title}: ${link}`)}" disabled>${I.link}</button>`}</span></li>`;
+        : `<button type="button" class="icon-btn" title="${esc(link)}" aria-label="${esc(`${x.title}: ${link}`)}" disabled>${I.link}</button>`}</span>${expanded ? historyPanel(x) : ""}</li>`;
   }
   function list() {
-    const items = shown();
-    if (items.length) return `<ul class="ds-card pw-list">${items.map(row).join("")}</ul>`;
-    return PV.items.length ? DSUI.empty({ title: tr("見つかりませんでした") })
+    const groups = PasswordSafety.reuseGroups(PV.items);
+    if (!groups.size) S.reusedOnly = false;
+    const items = shown(groups);
+    const notice = groups.size ? `<div class="ds-card pw-reuse">
+        ${I.alert}<div><strong>${esc(tr("パスワードの使い回し · {0}件", {0: groups.size}))}</strong>
+        <div>${esc(tr("同じ番号の登録は、同じパスワードを使っています。"))}</div></div>
+        <button type="button" class="btn sm" data-pw-reuse aria-pressed="${S.reusedOnly}">${esc(tr(S.reusedOnly ? "絞り込みを解除" : "使い回しだけ表示"))}</button>
+      </div>` : "";
+    if (items.length) return notice + `<ul class="ds-card pw-list">${items.map(x => row(x, groups.get(x.id))).join("")}</ul>`;
+    return PV.items.length ? notice + DSUI.empty({ title: tr("見つかりませんでした") })
       : DSUI.empty({ title: tr("まだ何も入っていません"), body: tr("よく使うものから1件入れてみましょう。"), button: { label: tr("追加"), primary: true, data: { "pw-add": "1" } } });
   }
   function menu() {
@@ -48,12 +71,15 @@
   function view() {
     const s = PV.state, wrap = (html) => `<div data-pw-root class="pw">${html}</div>`;
     if (s.error) return wrap(DSUI.empty({ title: tr("読み込めませんでした"), body: s.error, button: { label: tr("もう一度"), data: { "pw-retry": "1" } } }));
-    if (!s.loaded) return wrap("");
+    if (!s.loaded) return wrap(SERVED ? DSUI.loading("rows") : "");
     if (!s.exists) return wrap(DSUI.empty({ icon: I.shield, title: tr("合言葉を決めて始めます"), body: tr("ID とパスワードを暗号化して、この PC にしまいます。開けられるのは合言葉を知っている人だけです。"), button: { label: tr("合言葉を決める"), primary: true, data: { "pw-setup": "1" } } }));
     if (!s.open) return wrap(DSUI.empty({ icon: I.shield, title: tr("鍵がかかっています"), button: { label: tr(s.enrolled ? "Touch ID で開く" : "合言葉で開く"), primary: true, data: { "pw-open": "1" } } }));
+    if (S.safety && PasswordRotation.active) return wrap(PasswordRotation.view(breach));
+    if (S.safety) return wrap(PasswordSafety.view(PV.items, S.safety, breach));
     return wrap(`<div class="ds-bar">
         <input type="search" class="ds-input pw-q" data-pw-q value="${esc(S.q)}" placeholder="${esc(tr("サービス名・ID で探す"))}" aria-label="${esc(tr("サービス名・ID で探す"))}" autocomplete="off" spellcheck="false">
         <div data-pw-cats></div><span class="ds-spacer"></span>
+        <button type="button" class="btn" data-pw-safety>${I.chart}${esc(tr("安全性チェック"))}</button>
         <button type="button" class="btn" data-pw-close>${I.shield}${tr("鍵をかける")}</button>${menu()}
         <button type="button" class="btn primary" data-pw-add>${I.plus}${tr("追加")}</button>
       </div>
@@ -88,13 +114,24 @@
     if (length) { input.readOnly = true; input.value = generate(length); }
     box.querySelector('[data-k="make"]').onclick = () => { input.value = generate(length); if (!length) reveal(true); };
   }
-  PV.onCreate(({ host, count, length }, user) => {
+  PV.onCreate(({ host, count, length, autosave, rotation }, user) => {
+    if (rotation) {
+      const done = DSUI.dialog({
+        title: [rotation.title, rotation.user].filter(Boolean).join(" · "),
+        body: host + "\n" + tr("新しいパスワードを入力します。サイトで変更後、Dev に戻って保存してください。"),
+        ok: tr("入力"),
+        fields: [{name:"value", label:tr("パスワード（{0}文字）", {0:length}), type:"password", mono:true, autocomplete:"off"}],
+      });
+      passwordTools(null, length);
+      return done;
+    }
     const done = DSUI.dialog({
       title: tr("パスワードを作成"), ok: tr("入力"),
       body: tr(count === 2 ? "{0} の新しいパスワードと確認欄に入力します。" : "{0} の新しいパスワード欄に入力します。", { 0: host }),
       fields: [
         { name: "value", label: tr("パスワード（{0}文字）", { 0: length }), type: "password", mono: true, autocomplete: "off" },
         { name: "user", label: tr("保存用の ID・メールアドレス（任意）"), value: user || "", maxlength: 200, autocomplete: "off" },
+        ...(autosave ? [autosave] : []),
       ],
     });
     passwordTools(null, length);
@@ -115,7 +152,7 @@
         { name: "category", label: tr("分類"), type: "select", options: [{ value: "", label: tr("なし") }, ...Object.entries(CATS).map(([value, text]) => ({ value, label: tr(text) }))] },
         { name: "note", label: tr("補足"), maxlength: 200, autocomplete: "off" },
       ],
-      onSave: (v) => PV.put(PV.entry(v, x)).then(() => ({})),
+      onSave: (v) => PV.put(PV.entry(v, x), x).then(() => ({})),
       ...(x ? { more: { label: tr("削除"), danger: true, confirm: tr("「{0}」を削除しますか？元に戻せません。", { 0: x.title }) },
         onMore: () => PV.save((items) => items.filter((y) => y.id !== x.id)).then(() => ({ deleted: true })) } : {}),
     });
@@ -207,8 +244,8 @@
     const FIELDS = ["title", "user", "value", "url", "category", "note"], mine = new Map(PV.items.map((x) => [x.id, x])), fresh = [], differ = []; let same = 0;
     for (const x of incoming) {
       if (!x || typeof x.id !== "string" || typeof x.value !== "string" || !x.value) continue;
-      const item = { ...PV.entry(x, { id: x.id, value: x.value, created: x.created, changed: x.changed }) }, cur = mine.get(x.id);
-      if (!cur) fresh.push(item); else if (FIELDS.some((f) => cur[f] !== item[f])) differ.push(item); else same++;
+      const item = PV.fromBackup(x), cur = mine.get(x.id);
+      if (!cur) fresh.push(item); else if (FIELDS.some((f) => cur[f] !== item[f]) || JSON.stringify(cur.history || []) !== JSON.stringify(item.history)) differ.push(item); else same++;
     }
     if (!fresh.length && !differ.length) return DSUI.toast(tr("控えの{0}件は、すべて今の内容と同じです", { 0: same }));
     const names = differ.slice(0, 5).map((x) => mine.get(x.id).title).join("、") + (differ.length > 5 ? "…" : "");
@@ -217,7 +254,11 @@
       fields: differ.length ? [{ name: "mode", label: tr("内容がちがうもの"), type: "select", options: [{ value: "keep", label: tr("今の内容を残す") }, { value: "replace", label: tr("控えの内容に置き換える") }] }] : [],
       onSave: async (v) => {
         const swap = v.mode === "replace" ? differ : [], ids = new Set(swap.map((x) => x.id));
-        await PV.save((items) => { const have = new Set(items.map((x) => x.id)); return [...items.filter((x) => !ids.has(x.id)), ...swap, ...fresh.filter((x) => !have.has(x.id))]; });
+        await PV.save(items => {
+          const have = new Map(items.map(x => [x.id, x]));
+          const replaced = swap.map(x => PV.fromBackup(x, have.get(x.id)));
+          return [...items.filter(x => !ids.has(x.id)), ...replaced, ...fresh.filter(x => !have.has(x.id))];
+        });
         return { swapped: swap.length };
       } });
     if (r) DSUI.toast(tr("追加 {0}件・置き換え {1}件", { 0: fresh.length, 1: r.swapped }));
@@ -246,6 +287,44 @@
   }
   const ACTIONS = { export: exportFile, import: importFile, keychain: fromKeychain, memo: fromMemo, pass: changePass, minutes: chooseMinutes, touch: () => PV.setTouch(!PV.state.enrolled), quick: () => PV.setQuick(!PV.state.quickOn) };
 
+  // Keep only transient entry IDs. Leaving the report or changing the vault
+  // invalidates requests, outstanding consent and results together.
+  let breach = null, generation = 0;
+  function clearBreach() {
+    generation++;
+    breach?.controller?.abort();
+    breach = null;
+    if (["breach", "missed"].includes(S.safety)) S.safety = "review";
+  }
+  window.addEventListener("hashchange", clearBreach);
+  window.addEventListener("pagehide", clearBreach);
+  async function checkBreach(root) {
+    if (breach?.controller) { clearBreach(); render(false); return; }
+    if (!PV.state.open || !PV.items.length || !S.safety) return;
+    const ticket = generation;
+    const consent = DSUI.dialog({
+      title: tr("保管庫の{0}件を照合しますか？", {0:PV.items.length}),
+      body: tr("現在のパスワードを端末内でハッシュ化し、先頭5文字だけを Pwned Passwords に送ります。パスワード本体、ID、サイト名、履歴、合言葉は送りません。接続元の IP アドレスは照合先に伝わります。"),
+      ok: tr("漏えいを照合"),
+    });
+    document.querySelector('.ds-modal [data-r="0"]')?.focus();
+    if (!await consent || generation !== ticket || !PV.state.open || !root.isConnected || route() !== id) return;
+    clearBreach();
+    const controller = new AbortController();
+    breach = {controller, completed:0};
+    render(false);
+    const result = await PasswordBreach.scan(controller.signal, completed => {
+      if (controller.signal.aborted) return;
+      breach.completed = completed;
+      const status = document.querySelector('.pw-safety .ps-breach [role="status"]');
+      if (status) status.textContent = tr("照合中 · {0} / {1}", {0:completed, 1:PV.items.length});
+    });
+    if (controller.signal.aborted || !PV.state.open || route() !== id) return;
+    breach = result;
+    S.safety = "review";
+    render(false);
+  }
+
   function bind({ el }) {
     const root = el.querySelector("[data-pw-root]"); if (!root) return;
     const redraw = () => { root.querySelector("[data-pw-list]").innerHTML = list(); };
@@ -264,6 +343,31 @@
         if (d.pwDo) await ACTIONS[d.pwDo]();
         else if ("pwGenerated" in d) await PV.saveGenerated();
         else if ("pwAdd" in d) await edit();
+        else if (d.pwRotate) {
+          if (["chrome", "chromeChange", "saveDetected"].includes(d.pwRotate) && !e.isTrusted) return;
+          if (d.pwRotate === "start") PasswordRotation.start(PasswordSafety.targets(PV.items, S.safety, breach));
+          else await PasswordRotation.action(d.pwRotate, generate);
+          if (route() === id) render(false);
+        }
+        else if ("pwScan" in d && e.isTrusted) await checkBreach(root);
+        else if ("pwSafety" in d || "pwBack" in d || d.pwFilter) {
+          if (!d.pwFilter) clearBreach();
+          S.safety = "pwBack" in d ? null : d.pwFilter || "review";
+          render(false);
+          const target = S.safety ? '[data-pw-filter][aria-pressed="true"]' : "[data-pw-safety]";
+          document.querySelector(target)?.focus({preventScroll: true});
+        }
+        else if ("pwReuse" in d) {
+          S.reusedOnly = !S.reusedOnly;
+          redraw();
+          root.querySelector("[data-pw-reuse]")?.focus({preventScroll: true});
+        }
+        else if (d.pwHistory) {
+          S.history = S.history === d.pwHistory ? null : d.pwHistory;
+          redraw();
+          root.querySelector(`[data-pw-history="${CSS.escape(d.pwHistory)}"]`)?.focus({preventScroll: true});
+        }
+        else if (d.pwPast) await PV.manageHistory(d.key, d.pwPast, Number(d.index));
         else if (d.pwEdit) await edit(d.pwEdit);
         else if (d.pwUser) await copyText(find(d.pwUser).user, tr("ID をコピーしました"));
         else if (d.pwCopy) { await PV.open(); const x = find(d.pwCopy); await PV.copy(x.value, tr("「{0}」のパスワードをコピーしました", { 0: x.title })); }
@@ -274,7 +378,13 @@
       } catch (err) { fail(err); }
     };
   }
-  const rerender = () => { if (route() === id) render(false); };
+  const rerender = (replaced) => {
+    PasswordRotation.sync(replaced);
+    clearBreach();
+    if (!PV.state.open) { S.reusedOnly = false; S.safety = null; }
+    if (!PV.state.open || !find(S.history)?.history?.length) S.history = null;
+    if (route() === id) render(false);
+  };
   PV.onChange(rerender);
   packView({ route: id, title: "パスワード", group: "info", render: view });
   VIEW_AFTER[id] = bind;

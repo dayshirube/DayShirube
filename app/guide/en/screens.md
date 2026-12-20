@@ -1,0 +1,216 @@
+# Screens
+
+Move the pointer to the left edge for the sidebar, or to the top edge for search and settings. Similar screens share one place, and you switch between them at the top (for example Week / Month / Long term).
+
+If you can’t find a screen, turn it on with the slider icon at the bottom of the sidebar, or add it from [Packs](#/packs).
+
+```scene
+{"title": "Screens you’ll use most", "steps": [
+  {"label": "Not sure what to do", "text": "What should I do now? picks the one thing to start", "go": "#/today",
+   "shot": "images/today.png", "at": [3.7, 10.4, 50, 4.9]},
+  {"label": "Past the due date", "text": "Triage suggests new dates, so you can choose them all at once", "go": "#/today",
+   "shot": "images/today.png", "at": [84.8, 56.2, 6.9, 4.1]},
+  {"label": "See everything", "text": "Drag a card on the Board to change its status", "go": "#/board",
+   "shot": "images/board.png", "at": [27.2, 8.7, 21.6, 25]},
+  {"label": "Write it down", "text": "After writing a note, Suggest tasks picks out the to-dos", "go": "#/memo",
+   "shot": "images/memo.png", "at": [82.4, 10.1, 10.6, 4.5]}
+]}
+```
+
+## Home
+
+Chat and this guide. Packs is under Extensions at the bottom.
+
+| Screen | What you can do |
+|---|---|
+| [Chat](#/chat) | Talk to AI. Run several chats side by side |
+| [Packs](#/packs) | Add and remove sets of features |
+| How to use the app | This guide. Switch to Make a pack at the top |
+
+## Plan
+
+Today’s schedule and what’s coming up.
+
+| Screen | What you can do |
+|---|---|
+| [Today](#/today) | The current block, the schedule and today’s tasks. Switch between work and personal time at the top |
+| Calendar (pack) | Meetings, due dates and workload by week, month or long term |
+
+**Today**
+
+- Press an empty slot to add an event. Press an event to edit it.
+- When a block begins, press **Start work**. A chat opens in the task’s work folder.
+- **One-minute review** records what you finished: press **Done** for each task. If tomorrow has no plan, it can draft one too. On a PC, it appears when editing is on.
+- You can also add events by telling the chat the date, time and title. Events outside working hours go to personal time.
+- Press the activity beside an event to open the AI chats from that time.
+
+![Personal time. A morning walk, with working hours as one block](images/today-personal.png)
+
+![Choosing one of the chats from a period of activity](images/today-activity-details.png)
+
+**Calendar**
+
+- In Week, drag a task onto a day to make a work block (with editing on).
+- Add events from other calendars with **ICS subscriptions** in Week or Month.
+
+![The calendar by week, with each day’s work blocks and meetings](images/week.png)
+
+![Managing ICS subscriptions](images/ics-subscriptions.png)
+
+## Work
+
+How tasks are going, and the people you work with.
+
+| Screen | What you can do |
+|---|---|
+| [Board](#/board) | Tasks in four states. With editing on, drag to change the state. By category groups them by project |
+| [People](#/people) | The people you work with and the tasks that involve them |
+
+Tasks with no estimate get a suggestion from similar finished work. Press it to use it (when the same project has at least two finished tasks with recorded time).
+
+![A suggested estimate based on finished tasks](images/estimate-suggestion.png)
+
+![People. Who you’re waiting for, the next report, and tasks by person](images/people.png)
+
+## Notes
+
+What you wrote, and where your time went.
+
+| Screen | What you can do |
+|---|---|
+| [Notes](#/memo) | Jot things down. Turn meeting notes into minutes and other notes into tasks |
+| [Retrospective](#/retro) | How you spent your time, estimates against actual time, and weekly reports |
+
+**Notes** (saved automatically)
+
+| To do this | Do this |
+|---|---|
+| Pick out to-dos | **Suggest tasks** |
+| Have gaps and contradictions checked | … → **Add feedback on this note** |
+| Comment on one part | Select the text, then **Comment** |
+| Use a password or key | **🔒 Add a secret**. The value goes into the vault and only its name stays in the note |
+| Record sound or the screen | **Audio recording** or **Screen recording** |
+| Keep the current version | … → **Save current version**, or Ctrl+S |
+| Add a page under a page | … in the list on the left → **Create child page** |
+| Edit as Markdown | **View mode** at the top |
+
+**Retrospective**
+
+Time you spent working with AI outside the schedule also counts as focus time. Press **Show weekends** at the top right to include Saturday and Sunday.
+
+What you did in the week is summarized automatically. Press **Review with AI** in the weekly report to look back on how you acted and decided that week, in a small chat on the same screen. AI picks moments from what you wrote in your chats and asks one question. Your answer becomes what to keep, what was a problem, and what to try next.
+
+![Retrospective. Focus, communication and meeting time by day, and work time by project](images/retro.png)
+
+## Resources
+
+Documents, apps and how your PC is doing.
+
+| Screen | What you can do |
+|---|---|
+| [Document library](#/docs) (pack: Document creation) | Read and edit documents in your registered folders. Export to HTML, PDF or Word |
+| [Launcher](#/launcher) (pack: PC and integrations) | Open the apps and sites you use. Sets open several at once |
+| [PC](#/pc) | How busy your PC is, what’s running, and updates for installed apps |
+
+On a Mac, press **Monitoring off** on the PC screen to turn monitoring on. You’re then notified when the load stays high. Press the notification to see the graph for that time and the likely cause.
+
+![Document library, showing a document in a registered folder](images/docs.png)
+
+![Launcher, with buttons for often-used apps and sites](images/launcher.png)
+
+![Load history on a Mac. An example of the graph and the processes when the alert came](images/pc-load-history.png)
+
+## AI
+
+How much AI you’ve used, and the work you hand over automatically.
+
+| Screen | What you can do |
+|---|---|
+| [AI Agents](#/claude) | Usage by AI and by project, skills (instructions for AI) and rules |
+| [AI bot](#/bots) (pack) | Give AI a job at a set time |
+
+Usage appears just below the remaining quota in the overview, and at the top of Usage details. Under **AI quota left** in the overview, select **Allowance usage over time** to jump to the chart. Your current plan is shown under **Plan & reporting scope** in Usage details.
+
+![Usage details in AI Agents. Plan usage and daily amounts](images/agent.png)
+
+## What works on every screen
+
+Search, shortcuts and edit mode are available everywhere.
+
+| Control | What it does |
+|---|---|
+| `/` | Search tasks, chats, notes and documents together |
+| `?` | Show the shortcuts for this screen |
+| Number keys `1` to `0` | Switch screens in sidebar order |
+| `n` | Add a task (in edit mode) |
+| `m` | Start or stop voice input |
+| Arrow keys and `Enter` | Select and open items in lists and cards. `Esc` goes back |
+| The pen at the top right | **Edit mode**. Turn it on to edit tasks on screen |
+| The gear at the top right | Open [Settings](#/settings) |
+| **Arrange screens** at the top | Put Chat, Calendar and others side by side. **1 column** puts it back |
+
+## When you’re not sure what to do
+
+Take the tour, or ask AI right there.
+
+- **Take the tour**: press `?` → **Tour this screen** for a walk through each part. It starts by itself the first time you open a screen.
+- **Ask AI**: use the sparkle icon at the bottom right. AI knows which screen you’re looking at.
+- **Read on in a larger view**: press **Open in chat**.
+
+![Asking what to do if a meeting runs over while looking at today’s schedule](images/screen-ai.png)
+
+## Tidy the sidebar
+
+Hide screens you don’t use, and group the ones you open now and then.
+
+- **Group**: drop one tab onto another to make a **tab group**.
+- **Hide or reorder**: use the slider icon at the bottom of the sidebar.
+
+![A “Now and then” group opened to show the screens inside](images/sidebar-tab-groups.png)
+
+## Write and listen by voice
+
+Speak into the microphone and your words appear in the message box.
+
+- **Write by voice**: press the microphone, speak, and press it again to stop. Press **Set up** the first time to use high-accuracy recognition that runs on your PC, so your voice never leaves it (a one-time download of about 570 MB). Before sending, check that everything was captured.
+- **Teach it words**: ask in the chat, giving the correct spelling.
+- **Polish the text**: after recording, press **Polish text** → **Generate an AI revision**. This sends the transcript to the AI you connected.
+- **Listen**: press the speaker under a reply. Change the voice in **Voice and speed**. It uses voices on your PC and sends nothing out.
+  - You can also have replies read aloud automatically, one sentence at a time, while they are still being written. Turn it on in **Voice and speed**. Press the square next to the microphone or Esc to stop reading that reply. If you switch to another chat, the paragraph being read continues to its end, and the name of its chat appears beside the square.
+- Press the speaker at the top of a chat to get a two or three sentence summary of it so far, shown and read aloud. It helps when you return to a chat after a while. Press it again to close the summary. Each summary uses a little of your AI allowance.
+
+**Hands-free conversation (PC)**
+
+Set up high-accuracy voice input first. With the message box and attachments empty, press the headphones next to the microphone, read the notes and choose **Start voice chat**.
+
+Choose **Fast mode** before starting to hear a short answer first. When a clear ending is detected, the pause drops from about 0.8 to 0.6 seconds. Supported assistants use less reasoning effort. This browser remembers your choice. Turn it off before starting a more detailed discussion. Regular chat and voice settings stay the same.
+
+![Fast mode selected before starting voice chat](images/chat-voice-fast.png)
+
+- While it’s listening, just speak. When you pause for about a second, your words are sent to the AI in this chat automatically. To check the text before sending, use the ordinary microphone instead.
+- The microphone stays on while a reply is read aloud. Ask your next question and the reading stops.
+- If AI is still writing, your next question is queued and sent when the reply is done. Press Esc before it’s sent to cancel it.
+- Press **End voice chat** or Esc to finish. Requests already sent carry on. It also ends when you move to another screen, type in the box, say nothing for about a minute, or 12 minutes after you started.
+
+If sound from the speakers interrupts the reading, use earphones.
+
+![The read-aloud button under a reply](images/chat-read-aloud.png)
+
+## Get notifications
+
+Meetings, due dates, and AI chats that need approval or have finished are listed under the bell at the top right.
+
+- Press one to open the event, task or chat it came from.
+- Reminders before a due date come on the last working day before it (Friday for something due Monday).
+- Choose sounds in [Settings → Notifications](#/settings?tab=notify) and check them with **Send a test notification**. If nothing arrives on a Mac, allow it in System Settings → Notifications.
+- **Show an in-app notification when an AI allowance increases** is there too. With Claude Code, checking uses a little of your allowance.
+
+![Notification history, showing tasks only](images/notifications.png)
+
+## Change your name and working hours
+
+Use the profile in [Settings → General](#/settings?tab=general). Changes are saved automatically.
+
+Breakfast, lunch, dinner and regular meetings are set here too. On free days, you can add breakfast and dinner from personal time.
+
+![Your profile in Settings](images/settings-profile.png)

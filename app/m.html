@@ -46,24 +46,30 @@
   <main id="m-view"></main>
   <nav class="m-tabs" role="tablist" data-l10n-attrs="aria-label" aria-label="画面">
     <i class="m-tab-ind" aria-hidden="true"></i>
-    <button data-tab="today" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-l10n>今日</span></button>
-    <button data-tab="tasks" role="tab"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span data-l10n>タスク</span></button>
+    <button data-tab="today" role="tab" data-l10n-attrs="aria-label" aria-label="今日"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-l10n="下タブ:今日">今日</span></button>
+    <button data-tab="tasks" role="tab" data-l10n-attrs="aria-label" aria-label="タスク"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span data-l10n="下タブ:タスク">タスク</span></button>
     <button data-tab="memo" role="tab"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><span data-l10n>メモ</span></button>
-    <button data-tab="docs" role="tab"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span data-l10n>資料</span></button>
-    <button data-tab="chat" role="tab"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.5A8 8 0 1 1 21 12z"/></svg><span data-l10n>チャット</span></button>
-    <button data-tab="more" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span data-l10n>その他</span></button>
+    <button data-tab="docs" role="tab" data-l10n-attrs="aria-label" aria-label="資料"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span data-l10n="下タブ:資料">資料</span></button>
+    <button data-tab="chat" role="tab" data-l10n-attrs="aria-label" aria-label="チャット"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.5A8 8 0 1 1 21 12z"/></svg><span data-l10n="下タブ:チャット">チャット</span></button>
+    <button data-tab="more" role="tab" data-l10n-attrs="aria-label" aria-label="その他"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span data-l10n="下タブ:その他">その他</span></button>
   </nav>
   <button type="button" id="m-screen-ai" class="m-icon" hidden></button>
   <div id="m-toast" class="m-toast" role="status" aria-live="polite"></div>
   <script src="vendor/marked.umd.js"></script>
   <script src="vendor/purify.min.js"></script>
   <script src="js/locales/en.js"></script>
+  <script src="js/locales/en-chat-tools.js"></script>
+  <script src="js/locales/en-packs.js"></script>
+  <script src="js/locales/en-screens.js"></script>
+  <script src="js/locales/translations.js"></script>
+  <script src="js/locales/core-messages.js"></script>
   <script src="js/core/i18n.js"></script>
   <script src="js/core/ask-actions.js"></script>
   <script src="js/core/ai-request-id.js"></script>
   <script src="js/core/chat-markdown.js"></script>
   <script src="js/core/command-words.js"></script>
   <script src="js/core/chat-options.js"></script>
+  <script src="js/core/chat-recap-turns.js"></script>
   <script src="js/core/chat-image-editor.js"></script>
   <script src="js/core/loading.js"></script>
   <script src="js/core/motion.js"></script>
@@ -74,6 +80,9 @@
   <script src="js/features/chat-inline.js"></script>
   <script src="js/mobile/inline.js"></script>
   <script src="js/mobile/chat.js"></script>
+  <script src="js/locales/chat-speech.js"></script>
+  <script src="js/locales/chat-recap.js"></script>
+  <script src="js/mobile/chat-recap.js"></script>
   <script src="js/mobile/chat-attach.js"></script>
   <script src="js/mobile/day.js"></script>
   <script src="js/mobile/task.js"></script>

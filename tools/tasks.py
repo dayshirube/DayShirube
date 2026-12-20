@@ -55,6 +55,7 @@
   python3 tools/tasks.py doc difference <基準値> <比較値>  同じ単位の数値の差（比較値 − 基準値）を表示する
   python3 tools/tasks.py doc slides <資料.md>    スライドの素材を用意する（見出しごとの骨組み slides.json と、埋め込みの SVG・draw.io・Mermaid・HTML を余白を切った画像に。--out）
   python3 tools/tasks.py bots [run <id>|inbox]  AI の bot（data/bots/）の一覧 / 今すぐ1回動かす / まだ決めていない案（tools/bots.py）
+  python3 tools/tasks.py spare [add "依頼" --folder <パス>|--web]  空いたらやる（余った枠で読むだけの仕事を動かす）の一覧 / 追加。show・remove・decide <番号> yes|no も（tools/spare_queue.py）
 """
 from __future__ import annotations
 
@@ -312,6 +313,8 @@ def main(argv):
         return pcsync_cmd(argv[2:])
     elif cmd == "bots":  # bots [run <id>|inbox]: AI の bot（parts/27_bots.py・tools/bots.py）
         return bots_cli(argv[2:])
+    elif cmd == "spare":  # spare [add|show|remove|decide]: read-only work for spare quota (parts/38_spare_queue.py)
+        return spare_cli(argv[2:])
     elif cmd == "where":
         print(f"ワークスペース: {ROOT}\n本体: {APP}")
     elif cmd == "worklog":  # worklog <ID> --log … [--next …] [--resume …]
@@ -395,6 +398,10 @@ def main(argv):
         print(f"セッション {len(o['sessions'])}件（実行中 {sum(x['running'] for x in o['sessions'])}）／ 入力 {tot[0]:,} 出力 {tot[1]:,} キャッシュ読 {tot[2]:,} キャッシュ書 {tot[3]:,}")
         print(f"スキル {len(o['skills'])}件 ／ スコープ {len(o['scopes'])}件 ／ タスクに紐づく会話 {len(o['by_task'])}タスク")
     elif cmd == "weekly":  # weekly [YYYY-MM-DD]（その日を含む週の週報を作る・自動部分を更新。週の区切りは profile の week_end、既定は金〜木）
+        if arg == "words":  # weekly words [YYYY-MM-DD]: what the person wrote to the AI that week (read only)
+            day = argv[3] if len(argv) > 3 else ""
+            print(weekly_words(weekly_end(to_date(day) if day else dt.date.today())))
+            return 0
         thu = weekly_end(to_date(arg) if arg and arg[0].isdigit() else dt.date.today())
         f, new = weekly_make(thu)
         print(f"{'作成' if new else '更新（自動部分だけ）'}: {f}")

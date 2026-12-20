@@ -368,10 +368,10 @@ const CloudOps = (() => {
       const head=caption+warning+details+(stale&&snap?.time?note("古い情報または時刻の不一致です。再確認してください。"):"");
       const focus=filtered?link(state.tab,"全アプリを表示"):"";
       let content="";
-      if(state.tab==="home"&&!report) content=card("運用情報",note(loading?"配信先と監視結果を取得中…":"稼働状態は未確認です。"))+card("今月の Azure 費用",cost.content+link("cost","費用へ"));
+      if(state.tab==="home"&&!report) content=card("運用情報",loading?DSUI.loading("stats","配信先と監視結果を取得中…"):note("稼働状態は未確認です。"))+card("今月の Azure 費用",cost.content+link("cost","費用へ"));
       else if(state.tab==="home") content=overview(scope,s,report,cost,summary(),selected);
-      if(state.tab==="monitor")content=report?'<div class="mon"></div>':note(loading?"監視結果を取得中…":"新しい監視結果がありません。再確認してください。");
-      if(state.tab==="release") content=focus+(list.length?list.map(a=>releases(a,s)).join(""):note(loading?"実行履歴と稼働版を照会しています…":"配備履歴は未取得です。"));
+      if(state.tab==="monitor")content=report?'<div class="mon"></div>':loading?DSUI.loading("stats","監視結果を取得中…"):note("新しい監視結果がありません。再確認してください。");
+      if(state.tab==="release") content=focus+(list.length?list.map(a=>releases(a,s)).join(""):loading?DSUI.loading("rows","実行履歴と稼働版を照会しています…"):note("配備履歴は未取得です。"));
       if(state.tab==="resources")content='<div class="rs"></div>';
       if(state.tab==="arch") content=link("resources","リソース一覧")+'<div id="architecture"></div>'+architectureNotes()+inventory(s,true);
       if(state.tab==="health")content=focus+note("時刻は日本時間です。— は計測値なし。待機中のアプリは要求に応じて起動します。")+

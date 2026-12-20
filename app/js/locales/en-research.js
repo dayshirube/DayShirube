@@ -1,4 +1,4 @@
-// English for AI research in the browser pack (packs/browser)
+// English for AI research in the browser pack (packs/browser), and the name of a catalog pack that has its own table
 Object.assign(UI_MESSAGES_EN, {
   "Web・タスク・資料・会話を検索、またはURLを入力": "Search the Web, tasks, files and chats, or enter a URL",
   "手元を検索": "Search locally",
@@ -150,4 +150,6 @@ Object.assign(UI_MESSAGES_EN, {
   "調査結果をコピーしました": "Results copied",
   "調査開始": "Start research",
   "開始中…": "Starting…",
+  "セキュリティ確認": "Security Check",
+  "GitHubのDependabot・CodeQLの指摘や公開部品を定期確認し、指摘の優先順位と種類ごとの対応方針をまとめて表示します。": "Checks Dependabot and CodeQL findings from GitHub and your public components on a schedule, and shows their priority and a plan for each kind.",
 });

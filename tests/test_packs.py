@@ -511,6 +511,8 @@ class Packs(unittest.TestCase):
 
     def test_local_pack_icon_reaches_cards_and_frame_registration(self):
         d = packs.new_pack(self.ws, "my-board")
+        page = (d / "index.html").read_text(encoding="utf-8")
+        self.assertLess(page.index("DSUI.loading("), page.index("await "))   # a new pack shows its loading shape before it waits
         manifest = d / "pack.yaml"
         original = manifest.read_text(encoding="utf-8")
         packs.set_enabled(self.ws, "my-board", True, confirm=True)

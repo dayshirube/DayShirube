@@ -345,6 +345,30 @@ def list_weekly() -> list[dict]:
     return out
 
 
+def weekly_words(end: dt.date) -> str:
+    """What the person wrote to the AI in the week, for the talk about Keep, Problem and Try (tools/own_words.py)."""
+    import codex_stats
+    import own_words
+    start = end - dt.timedelta(days=6)
+    claude, codex = [CLAUDE_HOME], [codex_stats.codex_home()]
+    for kind, home, _ in activity_accounts():
+        (claude if kind == "claude" else codex).append(Path(home))
+    text = own_words.digest(own_words.collect(start, end, claude, codex))
+    return f"# 本人がチャットに書いた言葉 {start:%m/%d}〜{end:%m/%d}\n\n" + (text or "（記録なし）")
+
+
+def weekly_facts(today: dt.date) -> list[dict]:
+    """What happened in this week and in the one that closed last, for the weeks without a report file.
+    The screen shows it right away. Nothing is written: the file is made when the person reviews the week."""
+    end = weekly_end(today)
+    out = []
+    for e in (end, end - dt.timedelta(days=7)):
+        if not weekly_path(e).exists():
+            text = _weekly_auto(e).replace(AUTO_BEGIN, "").replace(AUTO_END, "").strip()
+            out.append({"date": e.isoformat(), "text": text})
+    return out
+
+
 def factor_text(f, n) -> str:
     if not f:
         return "見積と実績を比べられる完了タスクがまだ無い"

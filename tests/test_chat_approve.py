@@ -332,6 +332,29 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         self.assertEqual([e["k"] for e in events].count("done"), 1)
         self.assertEqual((chat_approve._outside, chat_approve._sessions), ({}, {}))   # closed with the process
 
+    def test_a_waiting_call_keeps_its_connection_alive(self):
+        from urllib.request import Request, urlopen
+        emitted = []
+        approvals = chat_approve.Approvals(emitted.append)
+        self.addCleanup(approvals.close)
+        args, env = approvals.launch_options()
+        server = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
+        self.assertGreater(int(env["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"]), chat_approve.WAIT_SECONDS * 1000)
+        body = {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                "params": {"name": "ask", "arguments": {"tool_name": "Bash", "input": {"command": "echo ok"}}}}
+        with patch.object(chat_approve, "KEEPALIVE_SECONDS", 0.05):
+            request = Request(server["url"], json.dumps(body).encode(), {
+                "Authorization": f"Bearer {env[chat_approve.TOKEN_ENV]}",
+                "Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+            with urlopen(request, timeout=5) as reply:
+                self.assertEqual(reply.headers["Content-Type"], "text/event-stream")
+                self.assertEqual(reply.readline(), b": waiting\n")   # before anybody answered
+                approvals.answer(emitted[0]["id"], True)
+                data = next(line for line in reply if line.startswith(b"data: "))
+        answer = json.loads(data[6:])
+        self.assertEqual(answer["id"], 7)
+        self.assertEqual(json.loads(answer["result"]["content"][0]["text"])["behavior"], "allow")
+
     def test_auto_deny_chat_ends_after_the_reply(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
                              "sys.stdin.readline()\n"

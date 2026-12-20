@@ -265,12 +265,13 @@ function memoActionsMenu(c) {
     }] }],
   });
 }
-const memoReviewText = (id, name) => `メモ帳のメモ「${name}」（メモ ${id}、data/memos/${id}.md）をレビューして、コメントを残してください。本文は直さないでください。`
-  + `見る点: 目的・結論が伝わるか、抜けている情報（期限・担当・数字・根拠）、あいまいな表現、矛盾や事実の誤り、決まっていないこと、読みやすさ（見出し・順序）。`
-  + `指摘は大事なものから3〜7件、1件1〜2文で、直し方の案も添えてください。良い点を1件入れてもかまいません。`
-  + `本文の特定の箇所への指摘は python3 tools/tasks.py memo-comment ${id} "<コメント>" --quote "<本文の1行からそのまま写した短い文字（Markdown の記号は除く）>"、全体への指摘は --quote なしで残します。`
-  + `先に python3 tools/tasks.py memo-comment ${id} --list で今のコメントを見て、同じ指摘は重ねないでください。`
-  + `聞かずに進め、最後に残したコメントの件数と要点を短く報告してください。`;
+const memoReviewText = (id, name) => [
+  tr("メモ帳のメモ「{0}」（メモ {1}、data/memos/{1}.md）をレビューして、コメントを残してください。本文は直さないでください。", { 0: name, 1: id }),
+  tr("見る点: 目的・結論が伝わるか、抜けている情報（期限・担当・数字・根拠）、あいまいな表現、矛盾や事実の誤り、決まっていないこと、読みやすさ（見出し・順序）。"),
+  tr("指摘は大事なものから3〜7件、1件1〜2文で、直し方の案も添えてください。良い点を1件入れてもかまいません。"),
+  tr("本文の特定の箇所への指摘は python3 tools/tasks.py memo-comment {0} \"<コメント>\" --quote \"<本文の1行からそのまま写した短い文字（Markdown の記号は除く）>\"、全体への指摘は --quote なしで残します。", { 0: id }),
+  tr("先に python3 tools/tasks.py memo-comment {0} --list で今のコメントを見て、同じ指摘は重ねないでください。", { 0: id }),
+  tr("聞かずに進め、最後に残したコメントの件数と要点を短く報告してください。")].join(uiLanguage === "ja" ? "" : " ");
 async function memoReview() {
   if (!MDX.pc()) {   // スマホ: 読むシートのメモ
     const j = MDX.cur(); if (!j?.id) return;
@@ -294,7 +295,7 @@ async function memoReview() {
     toast(failed ? tr("レビューがうまくいきませんでした（{0}）", { 0: name }) : n ? tr("AI のレビュー: コメント {0}件（{1}）", { 0: n, 1: name }) : tr("AI のレビュー: 新しいコメントはありませんでした（{0}）", { 0: name }), failed ? "err" : "ok",
       cur?.id === id ? see : { label: tr("メモを開く"), run: () => { location.hash = "#/memo"; memoOpen(id); } });
   };
-  if (!(await chatRunBg(memoReviewText(id, name) + "裏で動かしていて途中では答えられません。", tr("メモのレビュー: {0}", { 0: name }).slice(0, 60), done))) { MEMO_REVIEW.delete(id); memoCmtsPaint(); return; }
+  if (!(await chatRunBg(memoReviewText(id, name) + tr("裏で動かしていて途中では答えられません。"), tr("メモのレビュー: {0}", { 0: name }).slice(0, 60), done))) { MEMO_REVIEW.delete(id); memoCmtsPaint(); return; }
   toast(tr("AI がレビューしています。終わったらコメントに出ます"));
 }
 document.addEventListener("click", (e) => {

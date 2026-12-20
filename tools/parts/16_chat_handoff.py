@@ -366,9 +366,7 @@ def _chat_continue_on_quota(jid: str, message: str, mode: str, cwd: Path, images
         defaults = settings.chat_defaults(profile, target)
         _chat_require_slot(target, defaults)
         plan = _chat_handoff_plan(root, target) if root else {"resume": None, "start": 0, "note": "", "count": 0}
-        if target == "claude" and plan["resume"] and any(
-            o["id"] == plan["resume"] and o.get("running") for o in claude_sessions()
-        ):
+        if target == "claude" and plan["resume"] in claude_running():
             raise ValueError("戻る先の Claude の会話がデスクトップアプリなどで開いたまま動いています")
         saved = native and any(m["role"] == "user" for m in _chat_native_history(native, source)[history_start:])
         continuation = chat_quota.CONTINUE.format(source=_chat_agent_label(source))

@@ -70,7 +70,7 @@ const botMd = (t) => DOMPurify.sanitize(marked.parse(t || "", { gfm: true, break
 function botsList() {
   const d = BOTS.data, cur = botsCur();
   return botsHomeList() + d.bots.map((b) => `<button class="bot-item${b.id === cur?.id && !BOTS.page ? " on" : ""}${b.enabled ? "" : " off"}" data-bot-pick="${esc(b.id)}">
-      <span class="bot-icon">${esc(b.icon)}</span><span class="bot-item-main"><b>${esc(b.name)}</b>
+      <span class="bot-icon">${esc(b.icon)}</span><span class="bot-item-main"><b>${esc(tr(b.name))}</b>
       <small>${b.running ? tr("動いています…") : b.replying ? tr("返事を書いています…") : b.error ? tr("定義にエラー") : b.enabled ? (b.next ? tr("次 {0}", { 0: botWhen(b.next) }) : tr("定時 オン")) : tr("定時 オフ")}</small></span>
       ${b.new ? `<span class="nav-run bot-n" title="${esc(tr("まだ見ていない案 {0}件", { 0: b.new }))}">${b.new}</span>` : b.running || b.replying ? `<span class="bot-dot"></span>` : ""}</button>`).join("")
     + `<button class="bot-item bot-new${BOTS.page === "new" ? " on" : ""}" data-bot-page="new">${I.plus}<span class="bot-item-main"><b>${tr("bot を作る")}</b></span></button>`;
@@ -80,9 +80,9 @@ function botHead(b) {
   if (!b) return "";
   const busy = !!BOTS.busy;
   if (b.error) return `<div class="sub">${esc(b.error)}</div>`;
-  const sched = b.when.map((w) => `${esc(w.at)}${w.days === "workdays" ? "" : `<small>（${esc(w.days === "daily" ? tr("毎日") : w.days)}）</small>`}`).join("・");
+  const sched = b.when.map((w) => `${esc(w.at)}${w.days === "workdays" ? "" : `<small>（${esc(w.days === "daily" ? tr("毎日") : botDays(w.days))}）</small>`}`).join("・");
   return `<span class="bot-icon lg">${esc(b.icon)}</span>
-    <div class="bot-name"><b>${esc(b.name)}</b><small class="sub">${esc(b.description || b.role.split("\n")[0])}</small>
+    <div class="bot-name"><b>${esc(tr(b.name))}</b><small class="sub">${esc(tr(b.description) || b.role.split("\n")[0])}</small>
       <small class="bot-meta">${sched ? `${I.clock}${sched}${b.when.every((w) => w.days === "workdays") ? tr("（営業日）") : ""}・` : ""}${tr("今日 {0}/{1} 回", { 0: b.today, 1: b.max_runs_per_day })}${(b.auto_approve || []).map((c) => `<button type="button" class="bot-auto" data-bot-forget="${esc(c)}" data-tip="${esc(tr("次回も許可: {0}|押すと、次からはまた確認します", { 0: c }))}">${I.shield}${esc(c)}${I.x}</button>`).join("")}</small></div>
     <span class="memo-spacer"></span>
     <label class="ds-switch" data-tip="${esc(tr("定時|オンにすると {0} に自分で動きます", { 0: b.when.map((w) => w.at).join("・") || "—" }))}"><input type="checkbox" data-bot-enable="${esc(b.id)}" ${b.enabled ? "checked" : ""} ${busy || b.error ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span><b>${tr("定時")}</b></label>
@@ -190,7 +190,7 @@ function viewBots() {
         <div class="bot-thread" id="botThread">${botThread()}</div>
         <form class="chat-box" data-bot-say>
           <div class="chat-imgs bot-imgs" id="botImgs">${botImgsHtml(b.id)}</div>
-          <textarea id="botInput" rows="2" placeholder="${esc(tr("{0} に話しかける（Enter で送信、Shift+Enter で改行）", { 0: b.name }))}">${esc(BOTS.draft[b.id] || "")}</textarea>
+          <textarea id="botInput" rows="2" placeholder="${esc(tr("{0} に話しかける（Enter で送信、Shift+Enter で改行）", { 0: tr(b.name) }))}">${esc(BOTS.draft[b.id] || "")}</textarea>
           <div class="chat-ctl"><div id="botChatControls"></div>
             <div class="chat-actions">${folderPickHtml("#botInput", { compact: true, images: "data-bot-attach", files: true })}${botMicHtml()}
               <button class="btn primary chat-action-icon" id="botSend" aria-label="${tr("送信")}" ${botCanSend(b) ? "" : "disabled"}>${I.send}</button>
@@ -257,8 +257,16 @@ async function botSay() {
   }
 }
 
-const BOT_NEW_ASK = `新しい AI bot を作りたい。本体の docs/bots.md の形で、ワークスペースの data/bots/<id>.yaml を作ってください。
-まず、どんな役割（何を見て、何を本人に知らせるか・案にするか）と、いつ動くとよいかを私に聞いてから、定義の案を見せてください。enabled は false のままにしてください。`;
+// "mon,wed" → "Mon, Wed" (Japanese: 月・水)
+function botDays(days) {
+  return String(days).split(",").map((x) => x.trim()).map((x) => {
+    const i = SET_WD.findIndex(([k]) => k === x);
+    return i < 0 ? tr(x) : uiLanguage === "ja" ? SET_WD[i][1] : uiWeekday(new Date(2024, 0, i + 1));
+  }).join(tr("・"));
+}
+
+const botNewAsk = () => tr(`新しい AI bot を作りたい。本体の docs/bots.md の形で、ワークスペースの data/bots/<id>.yaml を作ってください。
+まず、どんな役割（何を見て、何を本人に知らせるか・案にするか）と、いつ動くとよいかを私に聞いてから、定義の案を見せてください。enabled は false のままにしてください。`);
 
 document.addEventListener("click", (e) => {
   const el = e.target; if (!(el instanceof Element) || route() !== "bots") return;

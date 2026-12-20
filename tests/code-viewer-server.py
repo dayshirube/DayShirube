@@ -169,6 +169,8 @@ else:
 if '--starter-packs' in sys.argv:   # 新しく作ったワークスペースと同じ最初の標準パックだけ（tools/setup.py と同じ。sidebar.browser.cjs）
     import packs
     packs.initialize_workspace(workspace)
+if '--browser-pack' in sys.argv:
+    (workspace / 'data/packs.yaml').write_text('installed_official: [browser]\nenabled: [browser]\n')
 (root/'config.json').write_text(__import__('json').dumps({'workspace':str(workspace),'documents':str(source)}))
 print('Fixture:',root,flush=True)
 tasks.serve(int(os.environ.get('FIXTURE_PORT') or 8976))

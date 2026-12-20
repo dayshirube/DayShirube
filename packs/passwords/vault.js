@@ -29,14 +29,14 @@ const PasswordVault = (() => {
   }
   async function appState() {
     const s = await ask({ op: "vaultState", vault: V.box?.id || "" }, "vaultState", 1500);   // older apps do not answer
-    V.app = !!s; V.touch = !!s?.touch; V.enrolled = !!s?.enrolled; V.quickKey = s?.quickKey || ""; V.quickOn = !!s?.quickOn;
+    V.app = !!s; V.chrome = !!s?.chrome; V.touch = !!s?.touch; V.enrolled = !!s?.enrolled; V.quickKey = s?.quickKey || ""; V.quickOn = !!s?.quickOn;
     post({ op: "vaultLedger", on: !!(s && V.box) });
   }
 
   // ---------- open and lock ----------
   let cancelChrome = null;
   function lock() {
-    cancelChrome?.();
+    cancelChrome?.(); clearChromeDraft();
     clearTimeout(V.timer);
     const was = !!V.key; V.key = null; V.items = []; V.generated = null;
     if (was) changed();
@@ -96,10 +96,15 @@ const PasswordVault = (() => {
    * V.items) while a dialog was open, so a list built earlier must never be written back. */
   async function save(change) {
     await open();
-    const items = change(V.items);
-    const next = await B.update(V.box, V.key, items);
-    await store(next, V.box.rev);
-    V.items = items; touchTimer(); changed();
+    const box = V.box, key = V.key, items = change(V.items);
+    const next = await B.update(box, key, items);
+    if (V.key !== key) throw cancelled();
+    await store(next, box.rev);
+    if (V.key !== key) return;   // Do not restore decrypted entries after a lock.
+    // Report only IDs after a successful write, including updates accepted from Chrome.
+    const previous = new Map(V.items.map(x => [x.id, x.value]));
+    const replaced = new Set(items.filter(x => previous.has(x.id) && previous.get(x.id) !== x.value).map(x => x.id));
+    V.items = items; touchTimer(); changed(replaced);
   }
   async function adopt(box, raw, expected, then) {
     try { await store(box, expected); await then(); await enroll(raw); await openWith(raw); } finally { raw.fill(0); }
@@ -128,6 +133,58 @@ const PasswordVault = (() => {
 
   // ---------- entries ----------
   const today = () => DSUI.date.iso(new Date());
+  // Only the encrypted entries carry previous values. The timestamp marks
+  // replacement, including when a restore displaces the current password.
+  const HISTORY_LIMIT = 10;
+  function historyFor(old, current, imported = []) {
+    const past = [], seen = new Set([current]);
+    const add = h => {
+      if (!h || typeof h.value !== "string" || !h.value || seen.has(h.value) ||
+          !Number.isSafeInteger(h.at) || h.at <= 0 || h.at > 8640000000000000) return;
+      seen.add(h.value);
+      past.push({at: h.at, value: h.value});
+    };
+    if (old) add({value: old.value, at: Date.now()});
+    const earlier = [old?.history, imported].filter(Array.isArray).flat()
+      .filter(h => Number.isSafeInteger(h?.at)).sort((a, b) => b.at - a.at);
+    for (const h of earlier) {
+      if (past.length >= HISTORY_LIMIT) break;
+      add(h);
+    }
+    return past;
+  }
+  function fromBackup(item, old) {
+    const clean = entry(item, {id:item.id, value:item.value, created:item.created, changed:item.changed});
+    return {...clean, history: historyFor(old, clean.value, item.history)};
+  }
+
+  async function manageHistory(id, action, index) {
+    lockIfDue();
+    const item = V.items.find(x => x.id === id);
+    if (!V.key || !item?.history?.length) return;
+    const past = item.history[index];
+    if (action !== "clear" && !past) return;
+    touchTimer();
+    if (action === "copy") return copy(past.value, tr("パスワードをコピーしました"));
+    const restore = action === "restore", all = action === "clear";
+    if (!restore && !all && action !== "delete") return;
+    const title = restore ? tr("このパスワードに戻しますか？") :
+      all ? tr("この項目の履歴をすべて削除しますか？") : tr("この履歴を削除しますか？");
+    const body = restore ? tr("今のパスワードは履歴に残ります。サイト側のパスワードは変わりません。") :
+      tr("現在のパスワードは残ります。削除した履歴は元に戻せません。");
+    if (!await DSUI.confirm(title, {body, ok: restore ? tr("復元") : tr("削除"), danger: !restore})) return;
+    lockIfDue();
+    // Never act on a different revision or session after a confirmation.
+    if (!V.key || !V.items.includes(item)) throw new Error(tr("もう一度お試しください"));
+    await save(items => {
+      if (!items.includes(item)) throw cancelled();
+      const next = restore ? entry({...item, value:past.value}, item) :
+        {...item, history: all ? [] : item.history.filter(h => h !== past)};
+      return items.map(x => x === item ? next : x);
+    });
+    DSUI.toast(restore ? tr("復元しました") : tr("削除しました"));
+  }
+
   function entry(v, old) {
     const clean = (s, n) => String(s || "").trim().slice(0, n);
     let url = clean(v.url, 500);
@@ -136,9 +193,16 @@ const PasswordVault = (() => {
     const value = v.value || old?.value || "";
     if (!value) throw new Error(tr("パスワードを入力してください"));
     return { id: old?.id || B.b64(B.random(12)), title: clean(v.title, 80), user: clean(v.user, 200), value, url, category: clean(v.category, 20), note: clean(v.note, 200),
-      created: old?.created || today(), changed: old && old.value === value ? old.changed : today() };
+      history: historyFor(old, value), created: old?.created || today(), changed: old && old.value === value ? old.changed : today() };
   }
-  const put = (item) => save((items) => [...items.filter((x) => x.id !== item.id), item]);
+  const put = (item, expected) => save(items => {
+    // Unlocking rebuilds the objects, even if the persisted entry did not change.
+    const current = items.find(x => x.id === item.id);
+    if (expected && current !== expected && JSON.stringify(current) !== JSON.stringify(expected)) {
+      throw new Error(tr("もう一度お試しください"));
+    }
+    return [...items.filter(x => x.id !== item.id), item];
+  });
   const copy = async (text, message) => {
     if (V.app) { post({ op: "copySecret", text }); DSUI.toast(`${message}${tr("（60秒後に消します）")}`); }
     else await copyText(text, message);
@@ -154,7 +218,16 @@ const PasswordVault = (() => {
     if (!r) throw cancelled();
     return list.find((x) => x.id === r.id);
   }
-  let createDialog;
+  let createDialog, rotation;
+  async function openChrome(item, direct = false) {
+    lockIfDue();
+    if (!V.chrome || !V.key || !V.items.includes(item)) throw cancelled();
+    const url = direct ? passwordChangePage(item.url) : new URL(item.url);
+    if (!url || url.protocol !== "https:" || url.username || url.password) throw cancelled();
+    touchTimer();
+    const reply = await ask({op:"vaultOpenChrome", url:url.href}, "vaultChromeOpened", 5000);
+    if (!reply?.ok) throw new Error(tr("Chrome を開けませんでした"));
+  }
   async function fillTab(id, offer) {
     try {
       const page = await ask({ op: "pageHost", id, token: offer?.token || null }, "webPwHost", 3000);
@@ -219,6 +292,16 @@ const PasswordVault = (() => {
       fields: [{name: "user", label: tr("ID・メールアドレス"), value: user, maxlength: 200, autocomplete: "off"}] });
     if (!r) return;
     const account = r.user.trim();
+    if (origin) {
+      // A deferred Chrome save must use the same exact account rules as an immediate one.
+      lockIfDue();
+      if (!V.key || V.generated?.ticket !== ticket || chromeBusy) throw cancelled();
+      chromeBusy = true;
+      try {
+        await saveChromeLogin({origin, host, user: account, pw: V.generated.pw}, Date.now() + 85000, ticket);
+      } finally { chromeBusy = false; }
+      return;
+    }
     const old = same(V.items, host, account, origin);
     if (old && !await DSUI.confirm(tr("「{0}」のパスワードを更新しますか？", {0: old.title}), {body: old.user, ok: tr("保存")})) return;
     lockIfDue();
@@ -272,49 +355,184 @@ const PasswordVault = (() => {
     if (on && !V.quickOn) throw new Error(tr("ほかのアプリが同じキーを使っているため、使えませんでした"));
   }
 
+  // Bind each one-use receipt to an origin and a direction. For a direct
+  // save Dev holds only the account label until the user approves the field.
+  let chromeDraft = null, chromeTimer = 0;
+  function clearChromeDraft() {
+    clearTimeout(chromeTimer);
+    chromeDraft = null;
+  }
+  function beginChromeDraft(login, expected) {
+    clearChromeDraft();
+    const receipt = B.b64(B.random(18));
+    chromeDraft = {...login, receipt, expected, expires: Date.now() + 90000};
+    chromeTimer = setTimeout(clearChromeDraft, 90000);
+    return receipt;
+  }
+  // Only Dev compares values. Never put either password in the confirmation UI.
+  async function saveChromeLogin({origin, host, user, pw}, until, ticket) {
+    const matches = forOrigin(V.items, origin).filter(x => x.user === user);
+    const duplicate = matches.some(x => x.value === pw);
+    const old = user && matches.length === 1 ? matches[0] : null;
+    const separate = !old && matches.length > 0 && !duplicate;
+    if (!duplicate) {
+      const session = V.key, box = V.box;
+      if (old) {
+        const prompt = DSUI.dialog({
+          title: tr("「{0}」のパスワードを更新しますか？", {0: old.title || host}),
+          body: [`Chrome · ${origin}`, tr("ID・メールアドレス") + " · " + user, "",
+            tr("入力したパスワードが保管庫のものと異なります。"),
+            tr("今のパスワードは履歴に残ります。サイト側のパスワードは変わりません。")].join("\n"),
+          ok: tr("パスワードを更新"),
+        });
+        // An extra Return from the preceding save must not approve replacement.
+        const decision = await waitForChromeChoice(prompt, until, {focusCancel: true});
+        lockIfDue();
+        if (!decision || Date.now() >= until || !V.key || V.key !== session) return {status: "kept"};
+        if (V.box !== box || !V.items.includes(old) || (ticket && V.generated?.ticket !== ticket)) {
+          throw new Error(tr("もう一度お試しください"));
+        }
+      }
+      const title = separate ? `Chrome · ${new Date().toLocaleString()} · ${host}` : host;
+      const login = old || {title, user, url: origin + "/"};
+      await put(entry({...login, value: pw}, old), old);
+    }
+    if (V.generated?.origin === origin && V.generated.pw === pw &&
+        (ticket ? V.generated.ticket === ticket : V.generated.user === user)) {
+      V.generated = null; changed();
+    }
+    DSUI.toast(tr("{0} のパスワードを保存しました", {0: host}));
+    return {status: separate ? "separate" : "saved"};
+  }
+
+  async function finishChrome({origin, receipt, mode, pw: incoming}, until) {
+    lockIfDue();
+    const draft = chromeDraft;
+    if (!draft || draft.origin !== origin || draft.receipt !== receipt || !V.key) return {status: "unsaved"};
+    clearChromeDraft();
+    if (mode !== draft.expected || Date.now() >= draft.expires) return {status: "unsaved"};
+    if (draft.rotation) {
+      const outcome = B.b64(B.random(18));
+      if (!rotation.accept(draft.rotation, draft.pw, outcome, origin)) return {status:"unsaved"};
+      touchTimer();
+      changed();
+      // The extension already understands "kept": no vault write until the user confirms.
+      return {status:"kept", outcome};
+    }
+    const pw = mode === "store" ? incoming : draft.pw;
+    if (typeof pw !== "string" || !pw || (mode === "store" && new TextEncoder().encode(pw).length > 4096)) return {status: "unsaved"};
+    try {
+      return await saveChromeLogin({...draft, pw}, Math.min(until, draft.expires));
+    } catch (e) {
+      if (V.key && mode === "filled") {
+        V.generated = {host: draft.host, origin, user: draft.user, pw: draft.pw, ticket: receipt};
+        changed();
+      }
+      if (!e.cancel) DSUI.toast(e.message, {kind: "err"});
+      return {status: "unsaved"};
+    }
+  }
+
   // Dev-only Chrome requests. Never disclose the list or reuse the panel's "www." alias.
   let chromeBusy = false;
+  async function waitForChromeChoice(done, until, {focusCancel = false} = {}) {
+    const modal = document.querySelector(".ds-modal");
+    const cancelButton = modal?.querySelector('[data-r="0"]');
+    if (focusCancel) cancelButton?.focus();
+    const dismiss = () => cancelButton?.click();
+    const timer = setTimeout(dismiss, Math.max(0, until - Date.now()));
+    cancelChrome = dismiss;
+    try { return await done; } finally { clearTimeout(timer); cancelChrome = null; }
+  }
   async function chromePassword(request) {
     const cancel = {status: "cancel"};
     if (!V.box || !V.app) return {status: "locked"};
-    if (chromeBusy || document.querySelector("dialog[open], .ds-modal")) return {status: "busy"};
+    const finishing = ["filled", "aborted", "store"].includes(request.mode);
+    if (chromeBusy || document.querySelector("dialog[open], .ds-modal")) {
+      if (finishing && chromeDraft && request.receipt === chromeDraft.receipt && request.origin === chromeDraft.origin) clearChromeDraft();
+      return {status: "busy"};
+    }
     chromeBusy = true;
     const until = Date.now() + 85000;
+    const askChrome = done => waitForChromeChoice(done, until);
     try {
+      if (request.mode === "changed") {
+        lockIfDue();
+        if (!V.key || !rotation?.detect(request.origin, request.receipt)) return {status:"unsaved"};
+        changed();
+        return {status:"detected"};
+      }
+      if (finishing) return await finishChrome(request, until);
       const {origin, mode, count, length} = request;
       const url = new URL(origin);
-      if (url.origin !== origin || url.protocol !== "https:" || !["login", "create"].includes(mode)) return cancel;
+      if (url.origin !== origin || url.protocol !== "https:" || !["login", "create", "requestSave"].includes(mode)) return cancel;
       const generate = mode === "create";
       if (generate && (![1, 2].includes(count) || !Number.isInteger(length) || length < 12 || length > 128)) return cancel;
       await open();
       if (Date.now() >= until || !V.key) return cancel;
       const site = "Chrome · " + origin;
-      const choices = generate ? [] : forOrigin(V.items, origin).map(x => ({
+      const target = rotation?.target(origin, generate);
+      if (generate && target) {
+        if (rotation.ready) return {status:"busy"};
+        const result = await askChrome(createDialog({host:site, count, length, rotation:target.item}, ""));
+        lockIfDue();
+        if (!result || !V.key || Date.now() >= until || target !== rotation.target(origin, true)) return cancel;
+        touchTimer();
+        const receipt = beginChromeDraft({origin, rotation:target, pw:result.value}, "filled");
+        return {status:"fill", pw:result.value, receipt, rotation:true};
+      }
+      if (mode === "requestSave") {
+        const accounts = [...new Set(forOrigin(V.items, origin).map(item => item.user).filter(Boolean))];
+        const answer = await askChrome(DSUI.dialog({
+          title: tr("パスワードを保存"), body: site + "\n" + tr("Chrome で選んだ欄のパスワードを保管庫に保存します。"),
+          ok: tr("保存"), fields: [{name: "user", label: tr("保存用の ID・メールアドレス（任意）"),
+            hint: tr("同じサイト・ID の登録が1件なら、パスワードが違うときに更新するか確認します。"),
+            suggest: accounts, maxlength: 200, autocomplete: "off"}],
+        }));
+        lockIfDue();
+        if (!answer || !V.key || Date.now() >= until) return cancel;
+        touchTimer();
+        const receipt = beginChromeDraft({host: url.host, origin, user: answer.user.trim()}, "store");
+        return {status: "approved", receipt};
+      }
+      const choices = generate ? [] : (target ? [target.item] : forOrigin(V.items, origin)).map(x => ({
         value: x.id, label: [x.title, x.user].filter(Boolean).join(" · "),
       }));
-      if (!generate && !choices.length) {
-        DSUI.toast(tr("{0} の保存したパスワードはありません", {0: url.host}));
-        return {status: "missing"};
+      if (choices.length) {
+        const choice = await askChrome(DSUI.dialog({title: tr("パスワードを入力"), body: site, ok: tr("入力"),
+          more: target ? null : {label: tr("追加")},
+          fields: [{name: "id", label: tr("アカウント"), type: "select", options: choices}]}));
+        lockIfDue();
+        if (!choice || !V.key || Date.now() >= until) return cancel;
+        if (target && (target !== rotation.target(origin) || choice.id !== target.item.id)) return cancel;
+        if (!choice.$more) {
+          const selected = forOrigin(V.items, origin).find(x => x.id === choice.id);
+          touchTimer();
+          return selected ? {status: "fill", pw: selected.value, user: selected.user} : cancel;
+        }
       }
-      const done = generate ? createDialog({host: site, count, length}, "") :
-        DSUI.dialog({title: tr("パスワードを入力"), body: site, ok: tr("入力"),
-          fields: [{name: "id", label: tr("アカウント"), type: "select", options: choices}]});
-      const modal = document.querySelector(".ds-modal");
-      const dismiss = () => modal?.querySelector('[data-r="0"]')?.click();
-      const timer = setTimeout(dismiss, Math.max(0, until - Date.now()));
-      cancelChrome = dismiss;
-      let r;
-      try { r = await done; } finally { clearTimeout(timer); cancelChrome = null; }
+      const autosave = {name: "autosave", type: "check", value: true, label: tr("Chrome に入力したら保管庫に自動保存する"),
+        hint: tr("同じサイト・ID の登録が1件なら、パスワードが違うときに更新するか確認します。")};
+      const result = await askChrome(generate ? createDialog({host: site, count, length, autosave}, "") :
+        DSUI.dialog({title: tr("パスワードを追加"), body: site, ok: tr("入力"), fields: [
+          {name: "user", label: tr("ID・メールアドレス"), maxlength: 200, autocomplete: "off"},
+          {name: "value", label: tr("パスワード"), type: "password", required: true, maxlength: 5000, autocomplete: "off"},
+          autosave,
+        ]}));
       lockIfDue();
-      if (!r || !V.key || Date.now() >= until) return cancel;
+      if (!result || !V.key || Date.now() >= until) return cancel;
       touchTimer();
-      if (generate) {
-        V.generated = {host: url.host, origin, user: r.user.trim(), pw: r.value, ticket: B.b64(B.random(12))};
+      clearChromeDraft();
+      const login = {host: url.host, origin, user: result.user.trim(), pw: result.value};
+      const reply = {status: "fill", pw: login.pw};
+      if (!generate) reply.user = login.user;
+      if (result.autosave) {
+        reply.receipt = beginChromeDraft(login, "filled");
+      } else if (generate) {
+        V.generated = {...login, ticket: B.b64(B.random(12))};
         changed();
-        return {status: "fill", pw: r.value};
       }
-      const selected = forOrigin(V.items, origin).find(x => x.id === r.id);
-      return selected ? {status: "fill", pw: selected.value, user: selected.user} : cancel;
+      return reply;
     } catch { return cancel; }
     finally { chromeBusy = false; }
   }
@@ -322,7 +540,7 @@ const PasswordVault = (() => {
   const host = window.DayShirubeHost ||= {};
   host.chromePassword = chromePassword;
   host.quickOpen = quickOpen; host.quickGet = quickGet;
-  for (const name of ["vaultState", "vaultEnrolled", "vaultKey", "webPwHost", "webPwCreated", "webPwTake", "vaultQuick"]) host[name] = (v) => waits.get(name)?.(v || null);
+  for (const name of ["vaultState", "vaultChromeOpened", "vaultEnrolled", "vaultKey", "webPwHost", "webPwCreated", "webPwTake", "vaultQuick"]) host[name] = (v) => waits.get(name)?.(v || null);
   host.vaultLock = lock;   // the Mac was locked or went to sleep
   host.webPwKnown = known;
   host.webPwSave = async (m) => {
@@ -331,13 +549,14 @@ const PasswordVault = (() => {
   };
 
   return {
-    load, lock, open, setup, save, put, entry, changePassphrase, confirmOwner, setTouch, setQuick, copy, fill, takeKeychain, minutes, MINUTES,
-    saveGenerated,
+    load, lock, lockIfDue, open, setup, save, put, entry, changePassphrase, confirmOwner, setTouch, setQuick, copy, fill, takeKeychain, minutes, MINUTES,
+    saveGenerated, manageHistory, fromBackup, HISTORY_LIMIT,
     get generatedHost() { return V.generated?.host || ""; },
     setMinutes: (n) => { pref("minutes", String(n)); touchTimer(); },
+    openChrome, onChromeRotation: handler => { rotation = handler; },
     onCreate: (f) => { createDialog = f; },
     onChange: (f) => { changed = f; },
-    get state() { return { loaded: V.loaded, error: V.error, exists: !!V.box, open: !!V.key, app: V.app, touch: V.touch, enrolled: V.enrolled, quickKey: V.quickKey, quickOn: V.quickOn }; },
+    get state() { return { loaded: V.loaded, error: V.error, exists: !!V.box, open: !!V.key, app: V.app, chrome: V.chrome, touch: V.touch, enrolled: V.enrolled, quickKey: V.quickKey, quickOn: V.quickOn }; },
     get items() { return V.items; },
   };
 })();

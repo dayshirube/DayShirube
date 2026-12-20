@@ -50,6 +50,33 @@ class ChatPlanTest(unittest.TestCase):
         self.assertEqual(cp.model_for({"depth": "deep"}), ("opus", "high"))
         self.assertEqual(cp.model_for(None), ("sonnet", "medium"))
 
+    def test_codex_workflow_floor_with_and_without_skill_selection(self):
+        light = {**LEAN, "depth": "light"}
+        for message, skills in [
+            ("今日の分をお願い", ["trend"]),
+            ("/trend", []),
+            ("今日の「毎日のトレンド」を作ってください。", []),
+            ("続けて今日の号を作って", []),
+            ("続けて", []),
+            ("両方やって", []),
+            ("原因を調べて修正してテストして", []),
+            ("資料を調べて、タスクに追加して", ["task"]),
+            ("Compare the options and write a report", []),
+            ("1. Collect sources\n2. Create a table", []),
+        ]:
+            with self.subTest(message=message):
+                self.assertEqual(cp.codex_plan(light, message, skills), LEAN)
+        parallel = {**light, "tools": "parallel"}
+        self.assertEqual(cp.codex_plan(parallel, "Proceed", []), {**parallel, "depth": "standard"})
+        deep = {**LEAN, "depth": "deep"}
+        self.assertEqual(cp.codex_plan(deep, "続けて", []), deep)
+
+    def test_codex_single_requests_remain_light(self):
+        light = {**LEAN, "depth": "light"}
+        for message, skills in [("今何時？", []), ("What is the status?", []),
+                                ("タスクを追加してください", ["task"]), ("タイトルを修正して", [])]:
+            self.assertEqual(cp.codex_plan(light, message, skills)["depth"], "light")
+
     def test_remember_and_saved(self):
         cp.remember(self.ws, "s1", LEAN)
         self.assertEqual(cp.saved(self.ws, "s1"), LEAN)

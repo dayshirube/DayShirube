@@ -1,0 +1,1 @@
+- Packs show the same loading shapes as the app, including packs that run in a frame. Pack authors can use `DSUI.loading("cards")` with no extra file to load.

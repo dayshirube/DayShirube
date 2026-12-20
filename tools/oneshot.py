@@ -120,6 +120,9 @@ def run(job: str, day: dt.date, model: str, *, language: str = "ja") -> dict:
         if language == "en" else
         "本人向けの文章は日本語を既定とし、言語の指定があれば従います。日誌の見出しと表の列名は指定どおりに書きます。"
     )
+    if language not in ("ja", "en"):
+        import ui_languages
+        reply_language = ui_languages.reply_instruction(language) + " Preserve required daily Markdown headings and column names."
     instructions = f"{INSTRUCTIONS}\n\n{reply_language}\n\n{_rules()}"
     user = morning_context(ws, day)
     t0 = time.monotonic()

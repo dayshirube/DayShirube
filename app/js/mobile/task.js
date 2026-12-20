@@ -173,7 +173,7 @@ document.addEventListener("click", (e) => {
   const ed = e.target.closest("[data-task-edit]"); if (ed) { S.edit = ed.dataset.taskEdit || null; paintTaskSheet(); return; }
   if (e.target.closest("[data-task-logall]")) { S.logAll = true; paintTaskSheet(); return; }
   const ch = e.target.closest("[data-task-chat]");
-  if (ch) { const t = taskById(ch.dataset.taskChat); closeSheet(); chatDraft(`${t.id}「${t.title}」について、`); }
+  if (ch) { const t = taskById(ch.dataset.taskChat); closeSheet(); chatDraft(tr("{0}「{1}」について、", { 0: t.id, 1: t.title })); }
 });
 document.addEventListener("keydown", (e) => { const o = e.target.closest?.("[data-task-open]"); if (o && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openTask(o.dataset.taskOpen); } });
 document.addEventListener("submit", async (e) => {

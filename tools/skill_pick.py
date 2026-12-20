@@ -262,7 +262,7 @@ def for_chat(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, langu
 
 
 def for_claude(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, language: str = "ja",
-               plan: bool = True, measurement=None) -> tuple[str, dict | None, dict | None]:
+               plan: bool = True, codex_auto: bool = False, measurement=None) -> tuple[str, dict | None, dict | None]:
     """for_chat plus the lean Claude Code setup (tools/chat_plan.py) from the same call: (text, event, plan or None).
     The setup needs the personal OpenAI key (the Cloud skill_pick answers only the skill question)."""
     import chat_plan
@@ -275,7 +275,8 @@ def for_claude(ws: Path, prof: dict, cwd: Path, message: str, agent: str, *, lan
     if not enabled(prof) or skill_seed.trivial(message):
         return "", None, None
     cloud = cloud_link.load(ws)
-    extra = list(chat_plan.QUESTIONS) if plan else None
+    questions = chat_plan.CODEX_QUESTIONS if codex_auto else chat_plan.QUESTIONS
+    extra = list(questions) if plan else None
     skills = available(ws, cwd, agent)
     paths = {s["name"]: s.get("path") for s in skills[:250]}
     if skills:

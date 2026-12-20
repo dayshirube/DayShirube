@@ -91,12 +91,12 @@ function browserResearch({button,root,groups,openSource,appendNote,currentTask})
       ${items.length?"":`<small>${tr("関連の検索結果から資料を追加できます")}</small>`}
       </div>`;
   }
-  function controls() {
-    return `${assistant.controls()}${auto.launcher()}<strong>${tr("チャットの下書き")}</strong><small>${tr("選んだページの本文とURL、タスク名と調査メモを下書きに入れます。送信前に内容を確認してください。")}</small>
+  function controls(targets) {
+    return assistant.controls(targets,`<div class="wb-extras">${auto.launcher()}<strong>${tr("チャットの下書き")}</strong><small>${tr("選んだページの本文とURL、タスク名と調査メモを下書きに入れます。送信前に内容を確認してください。")}</small>
       <div class="wb-ai">${button("summary",tr("要約する"))}${button("compare",tr("比較する"))}
       ${button("analyze",tr("分析する"))}${button("report",tr("資料を作る"))}</div>
       ${button("organize",tr("調査を整理する"))}${button("urls",tr("URLだけ渡す"))}
-      <small class="wb-progress" role="status"></small>`;
+      <small class="wb-progress" role="status"></small></div>`);
   }
   const requests={
     summary:"各ページの要点を出典付きで要約して",
@@ -138,7 +138,7 @@ function browserResearch({button,root,groups,openSource,appendNote,currentTask})
 function browserAutoResearch(root,openSource,appendNote) {
   const key="browser.reports.v1:"+D.root;
   const endpoint="/api/browser-research";
-  const modes={overview:tr("概要と背景"),compare:tr("条件を比較"),latest:tr("最近の変化")};
+  const modes={get overview(){return tr("概要と背景");},get compare(){return tr("条件を比較");},get latest(){return tr("最近の変化");}};   // read when shown: the language can change
   let records=[], active=null, report=null, dialog=null, timer, busy=false, error="", warning="";
   let topic="", agent="codex", focus="overview";
   let view="result", output=null;

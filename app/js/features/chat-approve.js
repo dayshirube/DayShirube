@@ -12,8 +12,6 @@ function chatApproveEvent(msgs, run, e) {
     const last = msgs[msgs.length - 1];
     if (last?.role === "assistant" && last.live) { if (last.text) last.live = false; else msgs.pop(); }
     msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, hasCommand: e.has_command });
-    if (!chatVisible(paneOfMsgs(msgs)) && !run.replay)
-      toast(tr("許可待ち"), "", { label: tr("開く"), run: () => { if (run.sid) chatNotice(run.sid); else location.hash = "#/chat"; } });
   } else if (e.k === "approved") {
     const m = msgs.find((x) => x.role === "approve" && x.id === e.id);
     if (m) { m.answer = e.allow; m.expired = e.expired; m.remembered = e.remembered; m.busy = false; }
@@ -100,7 +98,7 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-chat-approve]"); if (!b || b.disabled) return;
-  const card = b.closest(".chat-approve");
+  const card = b.closest(".chat-approve, .approve-tray-card");
   card?.querySelectorAll("[data-chat-approve]").forEach((x) => (x.disabled = true));
   const remember = b.dataset.chatApprove === "remember";
   try { await api("/api/chat", { action: "approve", job: b.dataset.job, id: b.dataset.id,

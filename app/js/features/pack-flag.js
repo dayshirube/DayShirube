@@ -8,7 +8,7 @@ function packFlagAction(p) {
 const PACK_FLAG_REPO = "https://github.com/dayshirube/packs/issues/new";
 
 function packFlagUrl(item, kind, details, max) {
-  const q = new URLSearchParams({ template: "report.yml", title: `[通報] ${item.id} ${kind}` });
+  const q = new URLSearchParams({ template: "report.yml", title: `[${tr("通報")}] ${item.id} ${kind}` });
   for (const [k, v] of [["pack", item.id], ["version", item.version], ["sha256", item.sha256], ["source", item.source],
     ["kind", kind], ["details", details.trim().slice(0, max)]]) if (v) q.set(k, v);
   return `${PACK_FLAG_REPO}?${q}`;

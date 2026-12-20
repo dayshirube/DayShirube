@@ -115,8 +115,15 @@ async function settingsSaveQuota(body, done) {
   try {
     const j = await api("/api/settings", body);
     SETTINGS.data = j.settings; apply(j.data, false); toast(done, "ok");
-  } catch (e) { toast(`保存できませんでした: ${e.message}`, "err"); }
+  } catch (e) { toast(tr("保存できませんでした: {0}", { 0: e.message }), "err"); }
   SETTINGS.saving = false; render(false);
+}
+
+// A recurring meeting as one line: { every: "day" | "week" | "biweek", day, time, title } (an older server sends the finished line)
+function settingsMeeting(m) {
+  if (typeof m === "string") return m;
+  const i = SET_WD.findIndex(([k]) => k === m.day), day = i < 0 ? m.day || "" : uiLanguage === "ja" ? SET_WD[i][1] : uiWeekday(new Date(2024, 0, i + 1));
+  return [m.every === "day" ? tr("毎日") : tr(m.every === "week" ? "毎週{0}" : "隔週{0}", { 0: day }), m.time, m.title].filter(Boolean).join(" ");
 }
 
 const SET_WD = [["mon", "月"], ["tue", "火"], ["wed", "水"], ["thu", "木"], ["fri", "金"], ["sat", "土"], ["sun", "日"]];
@@ -225,9 +232,9 @@ function settingsProfile(p) {
       <dt>${tr("名前")}</dt><dd><input type="text" name="name" value="${esc(p.name)}" maxlength="40" required></dd>
       ${SET_PROFILE_PERIODS.map(([key, label]) => `<dt>${tr(label)}</dt>${settingsProfilePeriod(key, p[`${key}_start`], p[`${key}_end`])}`).join("")}
       <dt>${tr("出社日")}</dt><dd class="set-days">${SET_WD.map(([k, n], i) => `<label><input type="checkbox" name="office_days" value="${k}" ${p.office_days.includes(k) ? "checked" : ""}>${uiLanguage === "ja" ? n : uiWeekday(new Date(2024, 0, i + 1))}</label>`).join("")}</dd>
-      <dt>${tr("集中したい時間帯")}</dt><dd><input type="text" name="focus_time" value="${esc(p.focus_time)}" maxlength="30" placeholder="${tr("午前")}"></dd>
+      <dt>${tr("集中したい時間帯")}</dt><dd><input type="text" name="focus_time" value="${esc(tr(p.focus_time))}" maxlength="30" placeholder="${tr("午前")}"></dd>
       <dt>${tr("週の区切り")}</dt><dd>${settingsWeekEndPick(p.week_end)} <small class="sub">${tr("週報を締める日")}</small></dd>
-      <dt>${tr("固定の会議")}</dt><dd>${p.meetings.length ? p.meetings.map((m) => `<div>${esc(m)}</div>`).join("") : `<span class="sub">${tr("なし")}</span>`}</dd>
+      <dt>${tr("固定の会議")}</dt><dd>${p.meetings.length ? p.meetings.map((m) => `<div>${esc(settingsMeeting(m))}</div>`).join("") : `<span class="sub">${tr("なし")}</span>`}</dd>
     </dl>
     <div class="ask-actions" style="justify-content:flex-end" data-set-profile-feedback ${SET_PROFILE.status ? "" : "hidden"}>
       <small class="sub" role="status">${esc(SET_PROFILE.status)}</small>
@@ -318,7 +325,7 @@ async function settingsSaveChange(body) {
     SETTINGS.data = j.settings;
     if (body.chat_default && j.settings.chat) CH.agents = j.settings.chat.agents;
     apply(j.data, false); toast(tr("保存しました"), "ok");
-  } catch (e) { toast(`保存できませんでした: ${e.message}`, "err"); }
+  } catch (e) { toast(tr("保存できませんでした: {0}", { 0: e.message }), "err"); }
   SETTINGS.saving = false; render(false);
 }
 document.addEventListener("change", (e) => {
@@ -341,6 +348,8 @@ function settingsQueueProfile(form, immediate) {
   const fields = new FormData(form);
   const draft = Object.fromEntries(fields);
   draft.office_days = fields.getAll("office_days");
+  // The two usual answers are shown translated and saved as the planner and the start screen know them
+  draft.focus_time = ["午前", "午後"].find((x) => x === draft.focus_time || tr(x) === draft.focus_time) || draft.focus_time;
   const saved = SETTINGS.data.profile;
   if (!SET_PROFILE.inFlight && Object.keys(draft).every((key) => JSON.stringify(draft[key]) === JSON.stringify(saved[key]))) {
     SET_PROFILE.draft = null;
@@ -419,7 +428,7 @@ async function settingsSetBridgeAI(on) {
     const j = await api("/api/settings", { bridge_ai: on });
     SETTINGS.data = j.settings; apply(j.data, false);
     toast(on ? tr("DayShirube AI を使います") : tr("DayShirube AI を止めました"), "ok");
-  } catch (e) { toast(`保存できませんでした: ${e.message}`, "err"); }
+  } catch (e) { toast(tr("保存できませんでした: {0}", { 0: e.message }), "err"); }
   SETTINGS.saving = false; render(false);
 }
 

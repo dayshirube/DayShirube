@@ -103,7 +103,7 @@
     const s = A.state, day = s?.days[todayIso()];
     const sub = s ? [tr(STATUS[status()].label), day?.place ? tr(PLACES[day.place][0]) : ""].filter(Boolean).join(" · ") : "";
     const body = !s ? (A.error ? `<div class="at-alert" role="alert">${esc(A.error)} ${SERVED ? `<button type="button" class="btn sm" data-at-retry>${tr("読み直す")}</button>` : ""}</div>`
-      : `<p class="sub" role="status">${tr("勤怠を開いています…")}</p>`)
+      : DSUI.loading("cards"))
       : tab === "month" ? ATMonth.render() : tab === "leave" ? ATLeave.render() : todayTab();
     return `<div class="at-app" data-at-root>
       <header class="page-head keep-sub at-head"><div><h1>${tr("勤怠")}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</div>

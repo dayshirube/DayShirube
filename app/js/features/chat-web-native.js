@@ -23,7 +23,8 @@ if (WEB_NATIVE) {
       W.creation = e.creation?.token ? e.creation : null;
       W.title = e.title || W.title || ""; W.nav = { canBack: !!e.canBack, canForward: !!e.canForward };
       if (!e.loading && typeof webLibVisit === "function") webLibVisit(W.url, W.title);   // history (web-library.js)
-      const v = drawer.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(e.id)}"]`);
+      W.browser?.title(e.url);
+      const v = document.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(e.id)}"]`);
       if (!v) return;
       if (e.url) v.dataset.url = e.url;
       v.dataset.title = W.title || (() => { try { return new URL(W.url).host; } catch { return ""; } })();
@@ -58,6 +59,10 @@ if (WEB_NATIVE) {
   // Links that open a new window (target=_blank) become a new right-panel tab
   window.DayShirubeHost.webOpen = (href) => {
     let u; try { u = new URL(href); } catch { return; }
+    if (!drawer.classList.contains("open") && /^https?:$/.test(u.protocol)) {
+      const tab = WEBS.get(document.querySelector(".wb-page [data-wid]")?.dataset.wid);
+      if (tab?.browser) return tab.browser.open(u);
+    }
     if (/^https?:$/.test(u.protocol) && typeof chatOpenWeb === "function") chatOpenWeb(u, "", null);
   };
   // The page text (or the selection) read by the app goes into the chat input as a draft; the user sends it
@@ -96,7 +101,7 @@ if (WEB_NATIVE) {
   });
 
   // Find in page (Cmd+F) and Cmd+L: the app's menu items call these. The find box takes the place of the address bar.
-  const curView = () => drawer.querySelector('.chp-view[data-chp="web"] .chat-web-native')?.closest(".chp-view");
+  const curView = () => (drawer.classList.contains("open") ? drawer : document.querySelector(".wb-page"))?.querySelector('.chp-view[data-chp="web"] .chat-web-native')?.closest(".chp-view");
   const findBox = (v) => v?.querySelector("[data-web-find]");
   const findClose = (v) => {
     const f = findBox(v); if (!f || f.hidden) return;
@@ -113,7 +118,7 @@ if (WEB_NATIVE) {
     const i = v.querySelector("[data-web-addr] input"); i?.focus(); i?.select();
   };
   window.DayShirubeHost.webFound = (e) => {
-    const f = findBox(drawer.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(e.id)}"]`)); if (!f) return;
+    const f = findBox(document.querySelector(`.chp-view[data-chp="web"][data-wid="${CSS.escape(e.id)}"]`)); if (!f) return;
     f.querySelector("[data-web-found]").textContent = f.elements.q.value && !e.found ? tr("見つかりません") : "";
   };
   const findGo = (f, back) => {
@@ -142,10 +147,10 @@ if (WEB_NATIVE) {
   }, true);
 
   function webNativeTick() {
-    const d = document.getElementById("drawer");
-    const v = d && d.classList.contains("open") && d.querySelector('.chp-view[data-chp="web"]');
+    const d = drawer.classList.contains("open") ? drawer : document.querySelector(".wb-page");
+    const v = d && d.querySelector('.chp-view[data-chp="web"]');
     // 開いている Web のタブの一覧（閉じたタブのページをアプリが捨てられるように）
-    const ids = [...new Set([...(typeof CHP !== "undefined" ? CHP.tabs : []).filter((t) => t.kind === "web" && t.id).map((t) => t.id), ...(v ? [v.dataset.wid] : [])])];
+    const ids = [...new Set([...(typeof CHP !== "undefined" ? CHP.tabs : []).filter((t) => t.kind === "web" && t.id).map((t) => t.id), ...[...WEBS].filter(([, w]) => w.browser && w.mode === "native").map(([id]) => id), ...(v ? [v.dataset.wid] : [])])];
     const idKey = ids.join(",");
     if (idKey !== lastIds) { lastIds = idKey; post({ op: "sync", ids }); }
     let msg = { op: "hide" };

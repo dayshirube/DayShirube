@@ -55,7 +55,7 @@ ${result.question.trim()}
 
 ワークスペースの /trend の「記事の深掘り」に従い、python3 tools/tasks.py trends deep で元記事${branch ? "と親回答" : ""}を確認してから回答・保存してください。新しい号は作りません。`;
       try {
-        if (await DayShirube.call("chat.draft", {text})) DSUI.toast("下書きを作りました。チャットで送信してください。");
+        if (await DayShirube.call("chat.draft", {text: DSUI.t(text)})) DSUI.toast("下書きを作りました。チャットで送信してください。");
       } catch { DSUI.toast("下書きを作れませんでした。もう一度お試しください。"); }
     }
     function renderHistory() {
@@ -106,7 +106,7 @@ ${result.question.trim()}
       if (!id || !el.open) return;
       const body = el.querySelector(".td-answer");
       if (body.dataset.ready) return;
-      body.textContent = "読み込み中…";
+      body.innerHTML = DSUI.loading("lines");
       try {
         const r = await DayShirube.call("store.get", {group, key:id});
         if (!r || r.index?.article !== article || typeof r.answer !== "string") throw Error();

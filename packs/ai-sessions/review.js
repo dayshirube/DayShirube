@@ -144,7 +144,7 @@ function sessionReviewDesk(desk, patch, agentName) {
     // 下の操作はアイコンだけ。名前はマウスを乗せると出し、読み上げにも付ける。
     const open = sid ? sessionIconBtn(`data-sd-open="${esc(sid)}" data-sq-talk`, "この件で話す", "この会話を小窓で開きます", I.chat) : "";
     const close = sid ? sessionIconBtn(`data-sq-act="close" data-job="${id}"`, "この会話は終わり", SESSION_END_TIP, I.archive) : "";
-    if (item.loading || item.failed) return `<h3>${esc(title)}</h3><p>${tr(item.loading ? "読み込み中…" : "履歴を読めませんでした")}</p>
+    if (item.loading || item.failed) return `<h3>${esc(title)}</h3>${item.loading ? DSUI.loading("lines") : `<p>${tr("履歴を読めませんでした")}</p>`}
       ${item.failed ? `<div class="sq-actions"><button type="button" class="btn sm" data-sq-retry>${tr("もう一度読み込む")}</button>${open}</div>` : ""}`;
     const result = format(item);
     const purpose = item.purpose && !item.request?.startsWith(item.purpose.replace(/…$/, ""));
@@ -239,7 +239,7 @@ function sessionReviewDesk(desk, patch, agentName) {
       reviewingOlder = false;
       delete host.dataset.job;
       patch(root, previous.length ? `<button type="button" class="btn" data-sq-older>${tr("以前の未読の返事を確認")}</button>` :
-        (!desk.synced ? `<p class="sq-empty">${tr("読み込み中…")}</p>` : DSUI.empty({ body: tr("判断待ちはありません。返事が届くとここに出ます。"), icon: "check" })));
+        (!desk.synced ? DSUI.loading("lines") : DSUI.empty({ body: tr("判断待ちはありません。返事が届くとここに出ます。"), icon: "check" })));
     }
     const next = older ? (queue.head?.title || previous.find(s => s.id !== older.session)?.title) : queue.next || (item && previous[0]?.title);
     patch("[data-sq-next]", (error ? `<span role="alert">${esc(error)}</span>` : "") + (next ? `<span>${esc(tr("次に確認　{title}", { title: next }))}</span>` : ""));

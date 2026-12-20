@@ -1,0 +1,1 @@
+- Every built-in pack that waits for data now opens with a loading shape, including maps, photos and the fitting room. Passwords and slides no longer open on a blank screen.

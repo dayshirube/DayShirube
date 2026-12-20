@@ -1,4 +1,5 @@
 """User-reviewed, tool-free project suggestions for the setup wizard."""
+import ui_languages
 import json
 import re
 from pathlib import Path
@@ -71,7 +72,7 @@ def suggest(root, agent, excerpt, language):
         "Return just a JSON object with string fields name (project name, 40 chars), goal (purpose, 200), "
         "summary (current status, 200), task (one concrete unfinished next action, 120). "
         "Do not invent facts or deadlines. Use empty strings if unknown. Answer in "
-        + ("English." if language == "en" else "Japanese."))
+        + ui_languages.NAMES.get(language, "Japanese") + ".")
     text = json.dumps({"documents": excerpt}, ensure_ascii=False)
     import chat_suggest
     try:

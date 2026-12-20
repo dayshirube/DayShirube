@@ -31,9 +31,25 @@ function paint() {
   if (!bar.isConnected) draft.before(bar);
 }
 
+function release(ticket) {
+  if (ticket) api("/api/chat", { action: "voice-disconnect", ticket }).catch(() => {});
+}
+
+function prepare(s) {
+  const pane = s.pane;
+  if (!s.fast || pane.cur || pane.development || chatAgentId() !== "codex") return;
+  const mode = chatMode(chatAgent("codex"), pane.mode);
+  api("/api/chat", { action: "voice-connect", agent: "codex", mode,
+    project: pane.proj, cwd: pane.place || undefined }).then(({ ticket }) => {
+    if (session !== s || s.claimed) release(ticket);
+    else s.ticket = ticket;
+  }).catch(() => {}); // The regular send path never waits for setup.
+}
+
 function end(s) {
   if (!s || s !== session) return;
   session = null;
+  release(s.ticket);
   clearTimeout(s.resume);
   clearInterval(s.guard);
   if (WHISPER.turn === s.turn && s.turn) whisperStop(true);
@@ -126,7 +142,8 @@ function listen(s, interruption = null) {
     try {
       turn.ctx = s.output ||= new (window.AudioContext || window.webkitAudioContext)();
       const result = await chatSend(text);
-      if (!result || s.pending) end(s);
+      if (!result || result.error || s.pending) end(s);
+      else s.ticket = null;
     } catch { end(s); }
   }
   s.stream.getAudioTracks().forEach(track => { track.enabled = true; });
@@ -215,6 +232,7 @@ async function begin() {
     } });
     if (session !== s) { stream.getTracks().forEach(t => t.stop()); return; }
     s.stream = stream;
+    prepare(s);
     stream.getAudioTracks().forEach(t => t.addEventListener("ended", () => end(s)));
     await resume;
     listen(s);
@@ -246,6 +264,8 @@ function claim(run) {
   if (!s.pending || s.msgs !== run.msgs || !valid(s)) return end(s);
   s.pending = false;
   if (s.fast) run.voiceFast = true;
+  s.claimed = true;
+  if (s.ticket) run.voiceTicket = s.ticket;
   return s.turn;
 }
 
@@ -253,7 +273,7 @@ document.addEventListener("click", event => {
   if (event.target.closest("[data-talk-toggle],[data-talk-end]")) {
     if (session) end(session);
     else begin();
-  } else if (session && event.target.closest("[data-chat-mic],[data-chat-send],[data-chat-stop],[data-ct-voice],[data-ct-speak]")) {
+  } else if (session && event.target.closest("[data-chat-mic],[data-chat-send],[data-chat-stop],[data-ct-voice],[data-ct-speak],[data-ct-recap],[data-ct-recap-speak]")) {
     // A click on a red microphone means stop, not start another recording.
     if (WHISPER.turn && event.target.closest("[data-chat-mic]")) event.stopPropagation();
     end(session);

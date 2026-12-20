@@ -116,8 +116,8 @@ async function reload(quiet = false) {
 // その下に今日のフォーカス（期限切れ・今日が期限・時間割に入れた・進行中）と待ち、時間割（つないだタスクの枠は押すと詳細）
 const blockKind = (t) => /🗓|会議|定例|MTG/i.test(t) ? "meeting" : /昼|食/.test(t) ? "lunch" : /睡眠|フリー|休/.test(t) ? "rest" : "";
 const DAY_SKILL = {
-  morning: { text: "おはよう。朝の確認をお願いします（/morning）。今日の計画を見せて、変更点を確認してください。", title: "朝の確認" },
-  review: { text: "お疲れさま。棚卸をお願いします（/review）。今日の予定と実績を突き合わせて、翌営業日の計画を作ってください。", title: "棚卸" },
+  morning: { get text() { return tr("おはよう。朝の確認をお願いします（/morning）。今日の計画を見せて、変更点を確認してください。"); }, get title() { return tr("朝の確認"); } },
+  review: { get text() { return tr("お疲れさま。棚卸をお願いします（/review）。今日の予定と実績を突き合わせて、翌営業日の計画を作ってください。"); }, get title() { return tr("棚卸"); } },
 };
 const FOLD = 5;
 const plain = (t) => String(t || "").trim().replace(/^(🎯|🗓|💬|📝)\uFE0F?\s*/u, "");

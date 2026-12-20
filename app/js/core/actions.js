@@ -7,6 +7,9 @@ async function api(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1" }, body: JSON.stringify(body) } : { cache: "no-store", headers: { "X-Focus": "1" } });
   const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
   if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
+  if (body && (path === "/api/status" || path === "/api/daily" ||
+      (path === "/api/task" && ["add", "update"].includes(body.action)) ||
+      (path === "/api/chat" && !body.action && body.message && j.job))) window.usageWork?.();
   return j;
 }
 // 背景を押して離したときだけ閉じる。ダイアログ内の操作やドラッグは残す。

@@ -18,7 +18,7 @@ const launch = require("./browser-launch.cjs");
       }
       return route.fulfill({json:data});
     });
-    await page.goto((process.argv[4] || "http://127.0.0.1:8976")+"/#/claude");
+    await page.goto((process.argv[4] || "http://127.0.0.1:8976")+"/#/claude?tab=queue");
     const panel = page.locator("#sec-spare");
     await panel.waitFor();
     await page.evaluate(()=>{

@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import os
+import json
+from functools import lru_cache
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +16,19 @@ from pathlib import Path
 from settings import HM
 
 DESKTOP_MARK = Path.home() / ".config" / "bridge" / "desktop-shortcut"   # setup.py --desktop-shortcut が書く（中身は .lnk の場所）
+
+
+@lru_cache(maxsize=1)
+def _translations():
+    return json.loads(Path(__file__).with_name("onboarding_translations.json").read_text(encoding="utf-8"))
+
+
+def _text(language, ja, en):
+    if language == "ja":
+        return ja
+    if language == "en":
+        return en
+    return _translations().get(ja, {}).get(language, en)
 
 
 def _service_enabled() -> bool:
@@ -41,7 +56,7 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
       action の kind: route（画面へ）・chat（AI に依頼文を送る）・setup（AI の接続の確認。agent-setup.js）・copy（コマンドをコピー）・day（1日の回し方を試す）・form（画面で入力する。basics・project・person。POST /api/start → tools/onboarding_edit.py）・add-folder（フォルダを足すダイアログ。folder: work / doc）・add-launch（ランチャーに足すダイアログ）・autostart（ログイン時の自動起動を登録。POST /api/start）
     """
     def t(ja: str, en: str) -> str:
-        return en if language == "en" else ja
+        return _text(language, ja, en)
 
     prof = ctx.get("profile") or {}
     wh = prof.get("work_hours") or {}
@@ -142,7 +157,7 @@ def first_steps(ctx: dict, *, language: str = "ja") -> list[dict]:
     1つ = {id, title, why, done, action:{kind: chat|route, text|route, label}}。画面は start.js の startFirstSteps。
     """
     def t(ja: str, en: str) -> str:
-        return en if language == "en" else ja
+        return _text(language, ja, en)
 
     chat = lambda text: {"kind": "chat", "text": text}
     return [

@@ -10,8 +10,98 @@
   const host = () => window.DSUI_HOST || null;   // 本体の画面なら js/core/ui-host.js が置く。読むのは呼ばれたとき
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fill = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (k, n) => Object.hasOwn(values, n) ? values[n] : k);
-  const t = (text, values) => host()?.t ? host().t(text, values || {}) : fill(text, values);   // 画面の言葉（本体の言語に合わせて訳す）
-  const locale = () => host()?.locale?.() || "ja-JP";
+
+  // ---------- Translation inside a pack frame ----------
+  // The app names the frame after its display language. A pack that ships a table calls
+  //   DSUI.translate?.({ en: { "追加": "Add", "{0}件の記事": "{0} articles" } })
+  // and keeps writing its screen in Japanese: text and labels are replaced as they appear, before they are painted.
+  // A language without its own table reads English. A pack without a table stays as it is.
+  // Put translate="no" on anything a person or an AI wrote. A value may be a function of the captured parts.
+  const JA = /[ぁ-んァ-ヶ一-龥々]/, LANG_NAME = /^dayshirube-lang=([a-z]{2}(?:-[A-Za-z]{2,4})?)$/;
+  const LANG_ATTRS = ["title", "aria-label", "placeholder", "alt", "label", "data-tip"];
+  const lang = LANG_NAME.exec(window.name)?.[1] || "ja";
+  // Words that pack-ui.js and pack-blocks.js show by themselves
+  const PARTS_EN = {
+    "再生": "Play", "再生位置": "Position", "速さ": "Speed", "大きく表示": "View larger", "消音": "Mute", "前の手順": "Previous step", "次の手順": "Next step", "もう一度": "Again", "止める": "Pause",
+    "元の大きさに戻す": "Back to normal size", "AI の解説": "AI explains", "自分への関係": "What it means for me", "AI の見立て": "AI’s view", "発表の要点": "Key points to present", "メモ": "Notes",
+    "前のスライド": "Previous slide", "次のスライド": "Next slide", "{0}枚目": "Slide {0}", "← → で送れます": "Use ← → to move", "立体の図": "3D figure", "ドラッグで回せます": "Drag to turn",
+    "図を描いています…": "Drawing the figure…", "動画を開く": "Open video", "1問だけ": "One question", "式を確かめてください": "Check the formula", "この部品は読み込めませんでした": "Couldn’t load this part",
+    "前の月": "Previous month", "月を選ぶ": "Choose month", "前の年": "Previous year", "次の年": "Next year", "今月に戻る": "Back to this month", "次の月": "Next month", "分類": "Category", "元に戻す": "Undo",
+    "キャンセル": "Cancel", "読み込み中…": "Loading…", "{0}を入力してください": "Enter {0}", "減らす": "Less", "増やす": "More", "本体の窓口（/pack-sdk.js）を読み込んでください": "Load the app’s interface (/pack-sdk.js)", "コピーできませんでした": "Couldn’t copy",
+    "コピーしました": "Copied",
+  };
+  let words = null, rules = [];
+  const dates = () => {
+    const at = (y, m, d, opts) => new Date(+y, m - 1, +d).toLocaleDateString(lang, opts), long = { year: "numeric", month: "short", day: "numeric" }, year = new Date().getFullYear();
+    return [[/^(\d{4})年(\d{1,2})月(\d{1,2})日[（(].[）)]$/, (y, m, d) => at(y, m, d, { ...long, weekday: "short" })], [/^(\d{4})年(\d{1,2})月(\d{1,2})日$/, (y, m, d) => at(y, m, d, long)],
+      [/^(\d{4})年(\d{1,2})月$/, (y, m) => at(y, m, 1, { year: "numeric", month: "short" })], [/^(\d{1,2})月(\d{1,2})日[（(].[）)]$/, (m, d) => at(year, m, d, { month: "short", day: "numeric" })],
+      [/^(\d{1,2})月(\d{1,2})日$/, (m, d) => at(year, m, d, { month: "short", day: "numeric" })], [/^(\d{1,2})月$/, (m) => at(year, m, 1, { month: "short" })], [/^([+-]?[\d,.]+)円$/, (n) => n.replace(/^([+-]?)/, "$1¥")],
+      [/^(\d{1,2}:\d{2})〜(\d{1,2}:\d{2})(?:\s+([\s\S]+))?$/, (a, b, rest) => `${a}–${b}${rest ? " " + rest : ""}`], [/^([^:]+?)\s(\d{1,2}:\d{2}〜\d{1,2}:\d{2}.*)$/, (name, rest) => name + " " + rest],
+      [/^(.+) ([¥$]?[\d,.]+%?)$/, (name, n) => name + " " + n, 0]];
+  };
+  function say(text) {
+    if (!words || !JA.test(text)) return text;
+    const [, lead, body, tail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text), key = body.replace(/\s+/g, " ");
+    const tidy = (x) => JA.test(x) ? x : x.replace(/、/g, ", ").replace(/〜/g, "–").replace(/（(.*?)）/g, " ($1)").trim();   // marks around figures
+    const put = (to, parts = []) => typeof to === "function" ? to(...parts) : to.replace(/\{(\d+)\}/g, (k, n) => parts[n] ?? k);
+    if (words.has(key)) return lead + put(words.get(key)) + tail;
+    for (const { re, to, weak, solid } of rules) {
+      if (solid < 60 && body.includes("\n")) continue;   // a short pattern must not join the lines of a report
+      const m = re.exec(body); if (!m) continue;
+      const parts = m.slice(1).map((x) => x && tidy(say(x)));
+      if (weak && parts.some((x) => JA.test(x))) continue;   // a short pattern such as "{0}件" must not swallow a whole sentence
+      return lead + put(to, parts) + tail;
+    }
+    // An arrow or a mark next to known words: "費用 →"
+    const marked = /^((?:[▶▷●○◆◇✓✕×←+＋Ⅱ•・]\s*)*)([\s\S]+?)((?:\s*[→↗↘↓↑›…▾])*)$/.exec(key);
+    if (marked && (marked[1] || marked[3])) { const said = say(marked[2]); if (said !== marked[2]) return lead + marked[1].replace(/・\s*/, "· ") + said + marked[3] + tail; }
+    // Lines, sentences and lists put together from known pieces
+    for (const [cut, glue, loose] of [[/\n/, "\n", 1], [/ ?／ ?/, " / ", 1], [/ [·・] /, " · ", 1], [/　/, " ", 1], [/[:：] /, ": ", 1], [/(?<=。)/, " "], [/ \/ /, " / "], [/・/, ", "], [/、/, ", "]]) {
+      const pieces = body.split(cut); if (pieces.length < 2) continue;
+      const said = pieces.map((x) => { const to = say(x).trim(); return to === x.trim() && /。$/.test(to) && say(to.slice(0, -1)) !== to.slice(0, -1) ? say(to.slice(0, -1)) + "." : to; });
+      if (loose ? said.some((x, i) => x !== pieces[i].trim()) : said.every((x) => !JA.test(x))) return lead + said.join(glue) + tail;
+    }
+    return text;
+  }
+  function sayNode(node) {
+    if (node.nodeType === 3) {
+      const tag = node.parentElement;
+      if (!tag || !/[ぁ-んァ-ヶ一-龥々]|\d〜/.test(node.data) || tag.closest('[translate="no"], script, style, textarea, [contenteditable]')) return;
+      // A line break in the source of a page is only a space, unless the style keeps it
+      const text = /\S\s*\n\s*\S/.test(node.data) && !/^(pre|break)/.test(getComputedStyle(tag).whiteSpace) ? node.data.replace(/\s*\n\s*/g, " ") : node.data;
+      const said = JA.test(text) ? say(text) : text.replace(/〜/g, "–"); if (said === text) return;
+      if (tag.tagName === "OPTION" && !tag.hasAttribute("value")) tag.setAttribute("value", tag.text);   // the saved value stays as the pack wrote it
+      node.data = said;
+    } else if (node.nodeType === 1) {
+      if (node.closest('[translate="no"]')) return;
+      for (const name of LANG_ATTRS) { const was = node.getAttribute(name); if (was && JA.test(was)) { const said = say(was); if (said !== was) node.setAttribute(name, said); } }
+      if (!/^(SCRIPT|STYLE|TEXTAREA)$/.test(node.tagName)) node.childNodes.forEach(sayNode);
+    }
+  }
+  function translate(tables) {
+    if (host() || lang === "ja") return false;
+    const table = tables[lang] || tables.en; if (!table) return false;
+    words ||= new Map();
+    const all = { ...(tables[lang] && lang !== "en" ? {} : PARTS_EN), ...table };
+    for (const [from, to] of Object.entries(all)) if (/^・ ?./.test(from) && typeof to === "string") all[from.replace(/^・ ?/, "")] ??= to.replace(/^· ?/, "");   // the same words when the mark was cut off
+    for (const [from, to] of Object.entries(all)) {
+      words.set(from, to);
+      if (!/\{\d+\}/.test(from)) continue;
+      const solid = from.replace(/\{\d+\}/g, "").length, order = [...from.matchAll(/\{(\d+)\}/g)].map((m) => +m[1]);
+      const re = new RegExp("^" + from.split(/\{\d+\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")).join(solid < 5 ? "([\\s\\S]+?)" : "([\\s\\S]*?)") + "$");
+      rules.push({ re, solid, weak: solid < 5, to: order.every((n, i) => n === i) ? to : (...got) => { const by = []; order.forEach((n, i) => { by[n] = got[i]; }); return typeof to === "function" ? to(...by) : to.replace(/\{(\d+)\}/g, (k, n) => by[n] ?? k); } });
+    }
+    rules = [...rules.filter((x) => !x.own), ...dates().map(([re, to, solid = 99]) => ({ re, to, solid, weak: !solid, own: 1 }))].sort((a, b) => b.solid - a.solid);
+    document.documentElement.lang = tables[lang] ? lang : "en";
+    if (!translate.on) {
+      translate.on = new MutationObserver((list) => { for (const m of list) m.type === "childList" ? m.addedNodes.forEach(sayNode) : sayNode(m.target); });
+      translate.on.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: LANG_ATTRS });
+    }
+    sayNode(document.documentElement);
+    return true;
+  }
+  const t = (text, values) => host()?.t ? host().t(text, values || {}) : fill(words?.has(text) && typeof words.get(text) === "string" ? words.get(text) : say(fill(text, values)), values);   // 画面の言葉（本体の言語に合わせて訳す）
+  const locale = () => host()?.locale?.() || (words ? lang : "ja-JP");
   const ICON = {
     down: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
     left: '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
@@ -270,6 +360,11 @@
 
   // 空のとき。o = { title, body, icon（ICON の名前か <svg>）, button: { label, primary, data: { act: "add" } } }。HTML の文字列を返す
   // ボタンを押したときの動きは、パックが data-* で拾う
+  // While something loads: the shape of what is coming (js/core/loading.js). kind: rows, list, cards, photos, area, stats, form, doc or lines.
+  function loading(kind = "rows", label = t("読み込み中…")) {
+    if (!themeOn) theme();   // often the first thing on the page: take the colours of the app before it shows
+    return typeof loadingShape === "function" ? loadingShape(kind, esc(label)) : `<div class="ds-empty" role="status">${esc(label)}</div>`;
+  }
   function empty(o = {}) {
     if (typeof o === "string") o = { title: o };
     const b = o.button;
@@ -352,7 +447,7 @@
       : `<input class="${cls}" id="${id}" name="${esc(f.name)}" type="${esc(f.type || "text")}" value="${esc(v)}"${attrs}${list ? ` list="${list}"` : ""}>${list ? `<datalist id="${list}">${f.suggest.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>` : ""}`;
     if (f.type === "checks") { const on = new Set((Array.isArray(v) ? v : []).map(String));
       return `<fieldset class="ds-field ds-checks"><legend>${esc(f.label || "")}</legend><div>${(f.options || []).map((x) => `<label class="ds-check"><input type="checkbox" name="${esc(f.name)}" value="${esc(x.value)}" data-ds-many${on.has(String(x.value)) ? " checked" : ""}${f.disabled ? " disabled" : ""}>${esc(x.label ?? x.value)}</label>`).join("")}</div>${f.hint ? `<small>${esc(f.hint)}</small>` : ""}</fieldset>`; }
-    return f.type === "check" ? `<div class="ds-field">${input}</div>`
+    return f.type === "check" ? `<div class="ds-field">${input}${f.hint ? `<small>${esc(f.hint)}</small>` : ""}</div>`
       : `<label class="ds-field" for="${id}"><span>${esc(f.label || "")}${f.required ? ' <i aria-hidden="true">*</i>' : ""}</span>${input}${f.hint ? `<small>${esc(f.hint)}</small>` : ""}</label>`;
   }
   const fields = (list, values = {}) => `<div class="ds-form">${list.map((f) => field(f, values)).join("")}</div>`;
@@ -522,7 +617,7 @@
   function chat(text, { title = "", images, draft = false, beside = false } = {}) {
     if (draft && host()) return host().chatDraft?.(String(text), { images, beside }) ?? Promise.resolve(false);
     if (host()?.chat) return host().chat(String(text), { title: String(title || text).slice(0, 60), images });
-    return sdk("chat.draft", { text: String(text), ...(beside && { beside: true }) });
+    return sdk("chat.draft", { text: say(String(text)), ...(beside && { beside: true }) });
   }
   // タスク・資料を本体の画面で開く。開けなかったら false。枠の中ではタスクに permissions: tasks が要る。資料は押した操作の中で呼ぶ
   function openTask(id) { return host()?.openTask ? Promise.resolve(host().openTask(id)) : sdk("ui.openTask", { id }); }
@@ -531,8 +626,8 @@
   const yen = (n) => (n < 0 ? "-¥" : "¥") + Math.abs(Math.round(n)).toLocaleString("ja-JP");
   window.DSUI = Object.freeze({
     version: VERSION, get host() { return host() ? "app" : "frame"; },
-    theme, pick, month, seg, tabs, chips, chip, empty, toast, confirm, dialog, ask, fields, values, stepper,
+    theme, pick, month, seg, tabs, chips, chip, empty, loading, toast, confirm, dialog, ask, fields, values, stepper,
     copy, chat, openTask, openDoc,
-    t, esc, yen, date, today: localToday, locale, icon: Object.freeze({ ...ICON }),
+    t, translate, esc, yen, date, today: localToday, locale, icon: Object.freeze({ ...ICON }),
   });
 })();

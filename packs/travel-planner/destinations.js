@@ -161,11 +161,32 @@
       ]
     }
   ];
-  window.TravelDestinations = cities.map(city => ({
+  const base = cities.map(city => ({
     ...city,
     items: city.items.map(item => ({
       day: 0, time: "", mode: "", amount: null, hoursChecked: checked, hoursUrl: item.url, ...item
     })),
     guide: city.guide.map(entry => ({ ...entry, checked }))
   }));
+  const originals = new Map(), shown = new Map();   // text on screen → Japanese; language → cities
+  const local = value => {
+    if (typeof value === "string") {
+      const text = tr(value);
+      if (text !== value) originals.set(text, value);
+      return text;
+    }
+    if (Array.isArray(value)) return value.map(local);
+    return value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, part]) => [key, local(part)])) : value;
+  };
+  function read(language) {
+    if (!shown.has(language)) shown.set(language, Object.assign(base.map(local), { same }));
+    return shown.get(language);
+  }
+  // A saved trip keeps the language it was made in: compare a sample's text with it in any language we have
+  function same(sample, saved) {
+    if (sample === saved || !sample || !saved) return sample === saved;
+    const ja = originals.get(sample) || sample;
+    return saved === ja || typeof UI_MESSAGES_EN !== "undefined" && UI_MESSAGES_EN[ja] === saved;
+  }
+  Object.defineProperty(window, "TravelDestinations", { configurable: true, get: () => read(typeof uiLanguage === "string" ? uiLanguage : "ja") });
 })();

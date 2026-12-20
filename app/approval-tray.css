@@ -1,0 +1,35 @@
+/* Approvals answered from any screen (approval-tray.js) */
+#approvalTray {
+  /* The padding leaves room for the shadows, which a scrolling box would cut off. */
+  --pad: 14px; box-sizing: border-box; padding: var(--pad); pointer-events: none;
+  position: fixed; z-index: 75; right: calc(20px - var(--pad)); bottom: calc(var(--tray-bottom, 20px) - var(--pad));
+  width: min(408px, 100vw); max-height: calc(100dvh - var(--tray-bottom, 20px)); overflow: hidden auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column-reverse; gap: 10px;
+}
+.approve-tray-card {
+  pointer-events: auto; flex: none; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); box-shadow: 0 3px 12px rgb(0 0 0 / .16); font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere;
+  animation: approve-tray-in .3s ease-out both; align-content: start; overflow: hidden;
+}
+.approve-tray-card.next { --from: -18px; gap: 6px; }
+.approve-tray-card.next :is(footer, code, .note, p:not(.key)) { display: none; }
+.approve-tray-card.leaving { position: fixed; z-index: 75; margin: 0; box-sizing: border-box; pointer-events: none; animation: none; }
+.approve-tray-more { align-self: center; margin: 0; padding: 3px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); box-shadow: 0 2px 6px rgb(0 0 0 / .12); }
+#approvalTray [data-chat-approve] { transition: opacity .2s; }
+#approvalTray.settling [data-chat-approve] { opacity: .4; }
+.approve-tray-card header { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.approve-tray-card header b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.approve-tray-card header .btn { flex: none; background: transparent; box-shadow: none; color: var(--ink-2); }
+.approve-tray-body { display: grid; gap: 6px; max-height: 30vh; overflow-y: auto; }
+.approve-tray-body p { display: flex; gap: 6px; margin: 0; }
+.approve-tray-body p.risky { font-weight: 650; }
+.approve-tray-body p.risky svg { flex: none; width: 16px; height: 16px; margin-top: .15em; color: var(--serious); }
+.approve-tray-body .note { color: var(--ink-3); font-size: .92em; }
+.approve-tray-body code { padding: 7px 10px; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: calc(12px * var(--fs, 1)) ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; }
+.approve-tray-card footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.approve-tray-card footer .btn { min-height: 34px; justify-content: center; }
+.approve-tray-card footer .chat-approve-command { margin-inline-end: auto; background: transparent; box-shadow: none; color: var(--ink-2); }
+.approve-tray-card footer .primary { padding-inline: 18px; }
+@keyframes approve-tray-in { from { opacity: 0; transform: translateY(var(--from, 10px)) scale(.98); } }
+@media (max-width: 860px) { #approvalTray { right: 0; } }
+@media (prefers-reduced-motion: reduce) { .approve-tray-card { animation: none; } }

@@ -18,10 +18,19 @@ async function run() {
       { id: "antigravity", label: "Antigravity", ok: true },
     ];
     const skills = [{ path: "/example/SKILL.md", scope: "試験用", name: "見本", description: "試験用の手順です。" }];
-    await page.route(url => url.pathname === "/api/claude", route => {
+    const skillDays = Object.fromEntries([[0, 1], [10, 2], [40, 4]].map(([offset, count]) => {
+      const day = new Date();
+      day.setDate(day.getDate() - offset);
+      return [day.toLocaleDateString("sv-SE"), { example: count }];
+    }));
+    const sessions = [{ days: {}, skills: { example: 7 }, skill_days: skillDays }];
+    let releaseToolbox;
+    const toolboxResponse = new Promise(resolve => { releaseToolbox = resolve; });
+    await page.route(url => url.pathname === "/api/claude", async route => {
       const query = new URL(route.request().url()).searchParams;
       const agent = query.get("agent");
-      return route.fulfill({ json: { tabs, ...(agent ? { agent } : {}), sessions: [], skills, scopes: [] } });
+      if (query.get("view") === "toolbox") await toolboxResponse;
+      return route.fulfill({ json: { tabs, ...(agent ? { agent } : {}), sessions, skills, scopes: [] } });
     });
 
     await page.goto(origin + "/#/claude", { waitUntil: "domcontentloaded" });
@@ -70,9 +79,20 @@ async function run() {
     assert.deepEqual(await agentButtons.allTextContents(), ["Claude Code", "Codex", "Antigravity"]);
     await page.keyboard.press("x");
     await page.locator('[data-cl-agent="codex"].on').waitFor();
+    const skillCount = page.locator(".cl-rank").filter({ hasText: "$example" }).locator(".cl-rank-v");
+    for (const [days, count] of [[7, 1], [90, 7], [30, 3]]) {
+      await page.locator(`[data-cl-range="${days}"]`).click();
+      assert.equal(await skillCount.textContent(), `${count}回`);
+    }
 
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.getByRole("tab", { name: "スキル", exact: true }).press("Enter");
     await page.waitForURL("**/#/toolbox");
+    const skillHead = page.locator('#view[data-route="toolbox"] .agent-head');
+    await skillHead.waitFor({ state: "attached" });
+    const animation = await skillHead.evaluate(el => getComputedStyle(el).animationName);
+    releaseToolbox();
+    assert.equal(animation, "none");
     await page.getByRole("button", { name: "見本の手順を読む" }).waitFor();
     await assertAgentTabs();
     assert.equal(await entry.getAttribute("href"), "#/toolbox");

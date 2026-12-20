@@ -49,7 +49,7 @@
   const storyItem = (st) => studyOf(st, "story", "s", st.title, st.lead || "");
   const learnBtn = (id, attr) => (isStudied(id) ? '<span class="tw-learn done">ノートに残した</span>'
     : `<button type="button" class="tw-learn${inStudy(id) ? " on" : ""}" ${attr} aria-pressed="${inStudy(id)}">学ぶ</button>`);
-  const draft = async (text) => (await call("chat.draft", { text }).catch(() => false)) && DSUI.toast("チャットの下書きに入れました");
+  const draft = async (text) => (await call("chat.draft", { text: DSUI.t(text) }).catch(() => false)) && DSUI.toast("チャットの下書きに入れました");
 
 
   const kinds = (st) => [...new Set((st.blocks || []).map((b) => KIND[b.type]).filter(Boolean))];
@@ -342,7 +342,7 @@
   function open(date, story = null) {
     S.date = date; S.story = story;
     if (S.ed[date]) return paint();
-    app.innerHTML = '<div class="ds-empty">読み込み中…</div>';
+    app.innerHTML = DSUI.loading("doc");
     const s = document.createElement("script"); s.src = `editions/${date}/edition.js`;
     s.onerror = () => { if (S.date !== date) return; app.innerHTML = '<div class="ds-empty">この日の号を読めませんでした</div>'; };
     document.head.append(s);

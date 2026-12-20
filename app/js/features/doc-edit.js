@@ -8,7 +8,7 @@ const DOCED = { ed: null, path: null, dirty: false, mode: localStorage.getItem("
 async function loadToastUi() {
   if (window.toastui?.Editor) return;
   const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/toastui-editor.min.css"; document.head.appendChild(css);
-  const load = (src) => new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error(src + " を読めません")); document.head.appendChild(sc); });
+  const load = (src) => new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error(tr("{0} を読めません", { 0: src }))); document.head.appendChild(sc); });
   await load("vendor/toastui-editor-all.min.js"); await load("vendor/toastui-ja-jp.min.js");
 }
 const docEditing = () => !!(DOCED.ed && DOCED.path && DOCS.cur?.path === DOCED.path && drawer.querySelector(".doc-ed"));

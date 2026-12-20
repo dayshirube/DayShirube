@@ -195,7 +195,6 @@ Object.assign(UI_MESSAGES_EN, {
   "スマホから今日・タスク・メモ・チャットを開く": "Open Today, tasks, notes and chat from your phone",
   // AI instruction review before enabling a pack (packAiFindings)
   "危ない": "Risky",
-  "注意": "Check",
   "秘密を読ませる": "Reads secrets",
   "外へ送るコマンド": "Sends data out",
   "約束を外させる": "Overrides the rules",

@@ -3,12 +3,124 @@
 
 const NOTIFICATION_HISTORY = { data: null, offline: false, pending: Promise.resolve() };
 const CHAT_NOTIFICATION_LABELS = { chat: "AI の作業完了", "chat-approval": "AI の許可待ち", "chat-failed": "AI の作業失敗" };
+const DEPLETION_NOTIFICATION = "ai-depletion";
+Object.assign(UI_MESSAGES_EN, {
+  "AI の利用枠の使い切り予測と回復を画面で知らせる":"Notify me about AI allowance depletion and recovery",
+  "AI の利用枠が残りわずかです":"AI allowance running low",
+  "{0}で新規チャット":"New chat with {0}",
+  "候補を確認できません。利用枠と接続を確認してください。":"Check available allowance and connection before switching.",
+  "代替候補 {0}（残り {1}%）":"Alternative: {0} ({1}% left)",
+  "残り {0}%":"{0}% left",
+});
+// Suggestions are local to this view. Never save a candidate as a permanent recommendation.
+function depletionAlternative(item, agents, rows, now) {
+  const source=agents.find(a=>chatRouting.names[a.id]===item.title);
+  if (!source?.modes?.length) return "";
+  const mode=chatMode(source,"");
+  const prefs=chatRouting.preferences();
+  const reserve=Math.max(10,chatRouting.policies[prefs.policy][1]);
+  const compatible=agents.filter(a=>{
+    const name=chatRouting.names[a.id];
+    return name && name!==item.title && a.modes?.length &&
+      chatModeOptions(a).some(([id])=>id===mode) &&
+      !rows.some(r=>r.name===name && (!Number.isFinite(r.left) || r.left<=reserve ||
+        r.left>100 || r.forecast?.left<=reserve));
+  });
+  const pick=chatRouting.choose("",prefs,compatible,rows,now,false,false,"other");
+  if (!pick) return "";
+  const least=Math.min(...pick.windows.map(r=>r.left));
+  return {id:pick.id,name:pick.name,mode,text:tr("代替候補 {0}（残り {1}%）",{0:pick.name,1:least})};
+}
+async function addDepletionAlternatives(items) {
+  if (document.hidden) return;
+  const now=Date.now()/1000;
+  const warnings=items.filter(item=>{
+    if (item.kind!==DEPLETION_NOTIFICATION) return false;
+    const [,,empty,reset]=JSON.parse(item.link);
+    return (empty || reset)>now && ($("#notifyDlg")?.open || (!item.seen && now-item.created<=300));
+  });
+  if (!warnings.length) return;
+  // Bound the delay even when a provider is unavailable. The alert takes priority.
+  let timer;
+  try {
+    const [{agents},{rows}]=await Promise.race([
+      Promise.all([apiGet("/api/chat"),apiGet("/api/claude?allowances=1")]),
+      new Promise((_,reject)=>{ timer=setTimeout(reject,1200); })
+    ]);
+    for (const item of warnings) item.alternative=depletionAlternative(item,agents,rows,Date.now()/1000);
+  } catch {
+    // No verified alternative. Keep the original warning.
+  } finally { clearTimeout(timer); }
+}
+function depletionTitle(item, includeAlternative=true) {
+  const [period,left,empty,reset]=JSON.parse(item.link);
+  const stamp=t=>new Date(t*1000).toLocaleTimeString(uiLocale(),{hour:"2-digit",minute:"2-digit"});
+  return [item.title,allowancePeriod(period),tr("残り {0}%",{0:left}),
+    empty?tr("使い切る予測 {0}ごろ",{0:stamp(empty)}):"",
+    tr("リセット予定")+" "+trendResetStamp(reset),includeAlternative && item.alternative?.text].filter(Boolean).join(" · ");
+}
+function trendResetStamp(t) {
+  return new Date(t*1000).toLocaleString(uiLocale(),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+let switchingDepletion=false;
+const depletionActionLabel=pick=>tr("{0}で新規チャット",{0:pick.name});
+async function switchDepletion(item,dialog) {
+  if (switchingDepletion || !item.alternative) return;
+  const expected=item.alternative, hash=location.hash;
+  let timer;
+  const [,,empty,reset]=JSON.parse(item.link);
+  const current=()=>hash===location.hash && (!dialog || dialog.open);
+  switchingDepletion=true;
+  try {
+    const [ready,{agents},{rows}]=await Promise.race([
+      Promise.all([chatWhenReady(),apiGet("/api/chat"),apiGet("/api/claude?allowances=1")]),
+      new Promise((_,reject)=>{ timer=setTimeout(reject,8000); })
+    ]);
+    if (!current()) return;
+    const now=Date.now()/1000;
+    const pick=depletionAlternative(item,agents,rows,now);
+    if (!ready || (empty || reset)<=now || pick?.id!==expected.id || pick.mode!==expected.mode ||
+        !CH.agents?.some(a=>a.id===pick.id && a.ok && !a.login_required &&
+          chatModeOptions(a).some(([id])=>id===pick.mode))) {
+      throw Error("Unavailable alternative");
+    }
+    dialog?.close();
+    const pane=await chatOpenDraft("",{open:false,valid:()=>hash===location.hash});
+    if (!pane) return;
+    pane.agent=pick.id;
+    pane.mode=pick.mode;
+    chatSavePanes();
+    if (!item.seen) syncNotificationHistory({action:"read",ids:[item.id]});
+    await chatShowDraft(pane);
+  } catch {
+    if (!current()) return;
+    dialog?.close();
+    toast(tr("候補を確認できません。利用枠と接続を確認してください。"),"warn");
+    syncNotificationHistory();
+  } finally { clearTimeout(timer); switchingDepletion=false; }
+}
+function warnDepletion(items) {
+  if (document.hidden) return;
+  for (const item of items) {
+    if (item.kind!==DEPLETION_NOTIFICATION || item.seen || Date.now()/1000-item.created>300) continue;
+    const [,,empty,reset]=JSON.parse(item.link);
+    if ((empty || reset)*1000<=Date.now()) continue;
+    const key="ai-warning:"+item.id;
+    if (sessionStorage.getItem(key)) continue;
+    sessionStorage.setItem(key,"1");
+    const action=item.alternative ? {label:depletionActionLabel(item.alternative),lead:"",
+      run:()=>switchDepletion(item)} : null;
+    toast(depletionTitle(item),"warn",action,()=>{ location.hash="#/claude"; });
+  }
+}
 const ALLOWANCE_NOTIFICATION = "ai-allowance";
+const CLI_UPDATE_NOTIFICATION = "cli-update";
 const TASK_NOTIFICATION_LABELS = { "due-soon": "期限前", due: "期限当日", overdue: "期限超過", followup: "催促候補" };
 
 function notificationCategory(kind) {
   if (Object.hasOwn(TASK_NOTIFICATION_LABELS, kind)) return "task";
-  if (kind === ALLOWANCE_NOTIFICATION || Object.hasOwn(CHAT_NOTIFICATION_LABELS, kind)) return "ai";
+  if (kind === DEPLETION_NOTIFICATION) return "ai";
+  if ([ALLOWANCE_NOTIFICATION, CLI_UPDATE_NOTIFICATION].includes(kind) || Object.hasOwn(CHAT_NOTIFICATION_LABELS, kind)) return "ai";
   return kind;
 }
 
@@ -18,6 +130,9 @@ function syncNotificationHistory(body) {
     try {
       NOTIFICATION_HISTORY.data = await api("/api/notify-history", body);
       NOTIFICATION_HISTORY.offline = false;
+      approvalTray.discover(NOTIFICATION_HISTORY.data.items);
+      await addDepletionAlternatives(NOTIFICATION_HISTORY.data.items);
+      warnDepletion(NOTIFICATION_HISTORY.data.items);
       return true;
     } catch (error) {
       NOTIFICATION_HISTORY.offline = true;
@@ -50,19 +165,22 @@ function paintNotificationHistory() {
     ? "通知履歴を読み込めませんでした" : data ? (items.length ? "" : filter === "all" ? "通知はまだありません" : "この種類の通知はありません") : "読み込み中…");
   const list = history.querySelector("ul");
   const focus = document.activeElement?.closest("[data-notify-item]")?.dataset.notifyItem;
-  const labels = { meeting: "会議", [ALLOWANCE_NOTIFICATION]: "AI の利用枠が増えました",
+  const labels = { meeting: "会議", [ALLOWANCE_NOTIFICATION]: "AI の利用枠が増えました", [CLI_UPDATE_NOTIFICATION]: "CLI の更新あり",
+    [DEPLETION_NOTIFICATION]: "AI の利用枠が残りわずかです",
     ...TASK_NOTIFICATION_LABELS, ...CHAT_NOTIFICATION_LABELS };
   const format = new Intl.DateTimeFormat(uiLocale(), { month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
   const html = items.map((item) => {
-    const title = Object.hasOwn(CHAT_NOTIFICATION_LABELS, item.kind)
+    const title = item.kind === DEPLETION_NOTIFICATION ? depletionTitle(item,false) : Object.hasOwn(CHAT_NOTIFICATION_LABELS, item.kind)
       ? chatSess(item.link)?.title || item.title || tr("会話") : item.title;
     const detail = item.kind === "chat-failed" && !item.link ? tr("会話の作成前に失敗しました") : "";
     const deadline = item.kind === "due-soon" && item.due ? ` · ${esc(tr("期限 {0}", { 0: mdw(pd(item.due)) }))}` : "";
     return `<li><button type="button" class="notify-item${item.seen ? "" : " unread"}" data-notify-item="${esc(item.id)}">
       <small>${esc(tr(labels[item.kind]))}${deadline} · ${esc(format.format(new Date(item.created * 1000)))}${item.seen ? "" : ` · ${tr("未読")}`}</small>
       <b>${esc(title)}</b>
+      ${item.alternative ? `<b>${esc(item.alternative.text)}</b>` : ""}
       ${detail ? `<small>${esc(detail)}</small>` : ""}
-    </button></li>`;
+    </button>${item.alternative ? `<button type="button" class="btn sm" data-depletion-switch="${esc(item.id)}" data-agent="${esc(item.alternative.id)}">
+      ${esc(depletionActionLabel(item.alternative))}</button>` : ""}</li>`;
   }).join("");
   if (list.dataset.rendered === html) return;
   list.dataset.rendered = html;
@@ -89,11 +207,18 @@ function bindNotificationHistory(dialog) {
     syncNotificationHistory({ action: "read-all", through: NOTIFICATION_HISTORY.data.through });
   });
   history.querySelector("ul").addEventListener("click", (event) => {
+    const action=event.target.closest("[data-depletion-switch]");
+    if (action) {
+      const warning=NOTIFICATION_HISTORY.data.items.find(x=>x.id===action.dataset.depletionSwitch);
+      if (warning?.alternative?.id===action.dataset.agent) switchDepletion(warning,dialog);
+      return;
+    }
     const button = event.target.closest("[data-notify-item]");
     const item = NOTIFICATION_HISTORY.data?.items.find((entry) => entry.id === button?.dataset.notifyItem);
     if (!item) return;
     if (!item.seen) syncNotificationHistory({ action: "read", ids: [item.id] });
     if (item.kind === "chat-failed" && !item.link) return;
+    if (item.kind === DEPLETION_NOTIFICATION) { dialog.close(); location.hash = "#/claude"; return; }
     if (item.kind === ALLOWANCE_NOTIFICATION) {
       if (item.link !== "bridge-ai") return;
       dialog.close();
@@ -101,6 +226,7 @@ function bindNotificationHistory(dialog) {
       return;
     }
     dialog.close();
+    if (item.kind === CLI_UPDATE_NOTIFICATION) { openAgentSetup(item.link); return; }
     if (item.kind === "meeting") {
       state.day = item.link === iso(TODAY) ? null : item.link;
       state.tlExtra = 0;

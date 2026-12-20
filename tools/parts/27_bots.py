@@ -169,7 +169,12 @@ def bots_cli(args: list[str]) -> int:
         runs = [r for r in reversed(b.inbox()) if not r.get("closed") and any(p.get("state") == "pending" for p in r.get("proposals") or [])]
         print("\n\n".join(bots.text_run(r) for r in runs) or "まだ決めていない案はありません")
     elif args[0] == "brief":
-        print(bots.text_brief(b.brief()))
+        import spare_queue
+        rows = spare_queue.text_brief(spare_obj().results())
+        items = b.brief()
+        print(bots.text_brief(items) if items or not rows else "bot から:")
+        if rows:
+            print(rows)
     elif args[0] == "decide" and len(args) > 3 and args[3] in ("yes", "no", "never"):
         run = next((r for r in b.inbox() if r["id"] == args[1]), None)
         props = (run or {}).get("proposals") or []

@@ -178,7 +178,7 @@
       ${workspace && state.tab === "scan" ? `<button class="btn primary" data-org="ask" ${!data || state.busy || !data.total ? "disabled" : ""}>${I.spark}${tr("まとめて診断を頼む")}</button>` : ""}</div></div>
       <div class="panel org-panel">
       ${state.error ? `<p role="alert" class="org-error">${esc(state.error)}</p>` : ""}
-      ${state.busy ? loading("資料を確認しています…") : !workspace ? empty("ワークスペースに data/docs を作るか、作業フォルダを登録してください。")
+      ${state.busy ? DSUI.loading("rows", tr("資料を確認しています…")) : !workspace ? empty("ワークスペースに data/docs を作るか、作業フォルダを登録してください。")
         : data ? (state.tab === "layout" ? layoutList(data.layout) : state.tab === "scan" ? candidateList(data) : review(data)) : ""}</div></section>`;
   }
 

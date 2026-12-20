@@ -174,7 +174,7 @@ async function secPanel() {
       try { const j = await secApi({ action: "get", name: d.secShow }); v.textContent = j.value; v.hidden = false; v.classList.add("shown"); b.classList.add("on"); b.title = tr("隠す"); } catch (ex) { secErr(ex); } }
     else if (d.secEdit) { const s = secFind(d.secEdit); dlg.close(); await secEdit({ name: s.name, note: s.note, rename: s.name, title: tr("秘密を編集") }); secPanel(); }
     else if (d.secAdd) { dlg.close(); await secEdit({ name: d.secAdd }); secPanel(); }
-    else if (d.secDel) { const s = secFind(d.secDel); if (!await askOk(tr("🔒{0} を保管庫から削除しますか？{1}", { 0: d.secDel, 1: s?.memos?.length ? `\n（メモ ${s.memos.length}件が参照しています。参照は残り、値は戻せません）` : tr("（値は戻せません）") }))) return;
+    else if (d.secDel) { const s = secFind(d.secDel); if (!await askOk(tr("🔒{0} を保管庫から削除しますか？{1}", { 0: d.secDel, 1: s?.memos?.length ? tr("\n（メモ {0}件が参照しています。参照は残り、値は戻せません）", { 0: s.memos.length }) : tr("（値は戻せません）") }))) return;
       try { const r = await secApi({ action: "delete", name: d.secDel }); SEC.list = r.secrets; dlg.close(); secPanel(); } catch (ex) { secErr(ex); } }
     else if ("secLock" in d) { dlg.close(); await secLockSettings(); secPanel(); }
     else if ("secLockNow" in d) { try { SEC.lock = (await api("/api/secrets", { action: "lock" })).lock; toast(tr("保管庫に鍵をかけました")); dlg.close(); secPanel(); } catch (ex) { toast(ex.message, "err"); } }

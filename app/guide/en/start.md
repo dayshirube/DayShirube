@@ -1,0 +1,88 @@
+# Getting started
+
+DayShirube is **a screen for running your workday with AI as your assistant**. Tasks, schedule, notes, documents and AI chats all live in one place.
+
+| What your day looks like | How it works |
+|---|---|
+| In the morning, today is already planned | At the end of the previous day, AI prepares the next day’s schedule |
+| Decisions and requests don’t slip away | AI turns meeting notes and chats into tasks |
+| You can close a chat and pick up where you left off | Everything is kept in your data folder |
+
+## A day with DayShirube
+
+```scene
+{"title": "A day with DayShirube", "steps": [
+  {"label": "Morning", "text": "Say “Good morning” and check the plan made yesterday", "go": "#/chat",
+   "chat": [["me", "Good morning"], ["ai", "Good morning! Here is today’s plan. Has anything changed?"], ["card", ["09:45  Decide the home page layout", "13:00  Weekly meeting", "15:00  Check the quote"]]]},
+  {"label": "During the day", "text": "One thing to do now is shown large. Press Start work to begin it with AI", "go": "#/today",
+   "shot": "images/today.png", "at": [3.6, 65, 33, 10.5]},
+  {"label": "Meetings", "text": "Just write in Notes. Ask for minutes and AI separates decisions from to-dos", "go": "#/memo",
+   "shot": "images/memo.png", "at": [28, 36, 32, 27]},
+  {"label": "Wrapping up", "text": "Say “I’m done for today” to look back and plan tomorrow", "go": "#/chat",
+   "chat": [["me", "I’m done for today"], ["ai", "Nice work. One task is finished and one moves to tomorrow."], ["card", ["✓  Decide the home page layout", "→  Update the price list (tomorrow 10:00)"]], ["ai", "Tomorrow’s schedule is ready too."]]}
+]}
+```
+
+> **If you forget to wrap up**, a tentative schedule is made from due dates and priorities. Press **Looks good** to accept it, or **Fix with AI** to adjust it. If **Enable editing** appears, press that first.
+
+> **If you work at night or early in the morning**, ask something like “Count 8 pm to 11 pm as working time too.”
+
+> **If you can’t connect your company calendar**, paste a screenshot of it into the chat. AI adds the events to your schedule.
+
+> **If overdue tasks pile up**, press **Triage** on Today to choose new dates for all of them at once. A due date you only set for yourself can be marked as a target, so it never counts as overdue.
+
+> **The Windows app** opens from the Start menu. Use the DayShirube menu at the top to check for updates or quit.
+
+## Talk to AI, or do it on screen
+
+| When you want to | Use |
+|---|---|
+| Decide, summarize or plan | Chat with AI |
+| Finish something quickly or jot it down | The screen itself (check, drag, write a note) |
+
+Both update the same data.
+
+## First-time setup
+
+Press **Start setup** and answer the questions in order. You can stop at any time and continue later from the chat or from Today.
+
+![The first screen, with the Start setup button](images/start-intro.png)
+
+1. **Choose the look and language**
+   - There are 10 languages. Chat replies and voice input use the same one. Tasks and notes you write are not translated.
+   - You can change the language later in [Settings → General](#/settings?tab=general) and the look in [Appearance](#/settings?tab=look).
+2. **Connect AI**: press **Connect** for the AI you want to use. You can also start without AI.
+   - If Claude Code, Codex or Antigravity isn’t found, install it from the **Official installation guide**, then press **Check for the CLI again**. On WSL, install it in the same WSL environment.
+   - If **Open sign-in** appears, choose your account in the window that opens.
+   - To use DayShirube AI, tick **Use DayShirube AI**. You subscribe in step 6.
+   - If you already use DayShirube on your phone, choose **Link the account you use on your phone**.
+3. **Set your working hours**: enter your name, working hours and lunch break.
+   - Choose when you focus best, and high-priority work goes there.
+   - Add your calendar’s private ICS link under **Manage ICS subscriptions**. Never paste it into a chat.
+   - Check notifications with **Send a test notification**.
+4. **Choose what to start with**: pick a work folder and a project name. You can also press **Decide later**.
+   - Other folders added to the same project may become part of what AI can work on.
+   - **Suggest project details from documents** reads your files on this PC and offers suggestions. Keep only the ones you want.
+   - Before asking AI, remove anything confidential from the excerpts. Depending on your plan, this uses your AI allowance or costs money.
+   - **Folder documents** creates missing files such as a README or working rules. A TASKS.md you wrote yourself is kept.
+5. **Connect your phone** (optional): this needs Cloud. Scan the QR code shown by **Connect phone**, check that the number matches the one on your PC, then press **Register**.
+   - It works only while DayShirube is running on this PC.
+6. **Subscribe**: shown only if you chose DayShirube AI or Cloud.
+   - Sign in with your browser, check that the numbers match and link this PC. Confirm your age and the terms, then pay. The plan renews every month.
+   - If the screen doesn’t update, press **Check my subscription**.
+   - Already subscribed? Choose **I have an account**. Invited? Choose **I was invited**. Not now? Choose **Subscribe later**.
+7. **Finish**: press **Open Today** to begin.
+   - If you entered a first task, a **First day’s schedule** is suggested. You can skip it.
+   - On the last screen, press any item you want to change to go back to it.
+
+![The first setup step, where you choose the language and look](images/start.png)
+
+![Choosing whether to use your phone too](images/start-phone.png)
+
+![Setup finished. What to do in the morning, during the day, after meetings and at the end](images/start-complete.png)
+
+Afterwards, **First steps** appears in the chat and on Today. Try each one once and the card goes away. You can also close it with ×.
+
+![First steps. Finished ones are checked](images/start-first-steps.png)
+
+Next, see what each screen can do in the Screens chapter.

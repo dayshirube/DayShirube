@@ -115,7 +115,7 @@ def _protect(ws: Path) -> list[str]:
         import harness
         return harness.protect_names(harness.load(ws))
     except Exception:
-        return ["secrets.private.yaml", "launcher.private.yaml"]
+        return ["secrets.private.yaml", "launcher.private.yaml", "passwords.private.yaml"]
 
 
 class Box:
@@ -390,6 +390,9 @@ def instructions(ws: Path, system: str = "", language: str = "ja", rules: str = 
     ])
     lang = ("Reply in English by default. Follow an explicit request to use another language."
             if language == "en" else "返事は日本語。本人が別の言語を指定したら従う。")
+    if language not in ("ja", "en"):
+        import ui_languages
+        lang = ui_languages.reply_instruction(language)
     dynamic = f"# 今\n今日は {now.date().isoformat()}（{WEEK[now.weekday()]}）、時刻は {now.strftime('%H:%M')}。ワークスペースは {ws}。\n{lang}"
     tail = "\n\n".join(filter(None, [dynamic, system]))
     if not core:

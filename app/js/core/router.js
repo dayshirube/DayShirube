@@ -119,7 +119,7 @@ function render(animate = true, opts = {}) {
       $$(SCROLLERS, view).forEach((el) => { const k = keep.sc.find((x) => x[0] === el.className + "|" + (el.dataset.pane || "")); if (el.classList.contains("support-log")) { el.scrollTop = !k || k[2] ? el.scrollHeight : k[1]; return; } if (k) el.scrollTop = el.classList.contains("chat-log") && chatPinned(el.dataset.pane) ? el.scrollHeight : k[1]; });
       window.scrollTo(0, keep.y);
       const a = keep.act;
-      if (a && a.matches?.(".chat-input, #memoTitle, #memoText, #packSearch, [data-support-form] [id]")) {
+      if (a && a.matches?.(".chat-input, #memoTitle, #memoText, #packSearch, #guideSearch, [data-support-form] [id]")) {
         let n = a.classList.contains("chat-input") ? $(`.chat-input[data-pane="${a.dataset.pane}"]`) : $("#" + a.id);
         // 中身が同じなら、書いていた入力欄そのものを戻す（⌘Z の取り消し履歴や拡張がつけた状態を保つ）
         if (n && n !== a && n.tagName === a.tagName && n.value === a.value) {

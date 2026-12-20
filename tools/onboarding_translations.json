@@ -1,0 +1,682 @@
+{
+  "おすすめ": {
+    "zh-Hans": "建议",
+    "zh-Hant": "建議",
+    "ko": "제안",
+    "vi": "đã gợi ý",
+    "es": "Sugerido",
+    "pt-BR": "Sugerido",
+    "de": "Vorgeschlagen",
+    "fr": "suggéré"
+  },
+  "AI に頼む": {
+    "zh-Hans": "请 AI 帮忙",
+    "zh-Hant": "請 AI 幫忙",
+    "ko": "AI에게 요청",
+    "vi": "Hỏi AI",
+    "es": "Preguntar a la IA",
+    "pt-BR": "Perguntar à IA",
+    "de": "KI fragen",
+    "fr": "Demander à l’IA"
+  },
+  "AI 秘書をつなぐ": {
+    "zh-Hans": "连接 AI 助手",
+    "zh-Hant": "連線 AI 助手",
+    "ko": "AI 비서 연결",
+    "vi": "Kết nối trợ lý AI",
+    "es": "Conecta tu asistente de IA",
+    "pt-BR": "Conecte seu assistente de IA",
+    "de": "KI-Assistent verbinden",
+    "fr": "Connecter votre assistant IA"
+  },
+  "あとから設定で変えられます。": {
+    "zh-Hans": "之后可以在设置中更改。",
+    "zh-Hant": "之後可以在設定中更改。",
+    "ko": "나중에 설정에서 변경할 수 있습니다.",
+    "vi": "Bạn có thể đổi sau trong Cài đặt.",
+    "es": "Puedes cambiarlo después en Ajustes.",
+    "pt-BR": "Você pode alterar depois nas configurações.",
+    "de": "Später in den Einstellungen änderbar.",
+    "fr": "Vous pourrez modifier ce choix dans les paramètres."
+  },
+  "働く時間を設定": {
+    "zh-Hans": "设置工作时间",
+    "zh-Hant": "設定工作時間",
+    "ko": "근무 시간 설정",
+    "vi": "Đặt giờ làm việc",
+    "es": "Configura tu horario",
+    "pt-BR": "Defina seu horário",
+    "de": "Arbeitszeit festlegen",
+    "fr": "Définir vos horaires"
+  },
+  "時間割を作る土台になります。": {
+    "zh-Hans": "用于安排每天的时间表。",
+    "zh-Hant": "用於安排每天的時間表。",
+    "ko": "하루 일정을 만드는 기준입니다.",
+    "vi": "Dùng để lập lịch hằng ngày.",
+    "es": "Sirve para crear tu horario diario.",
+    "pt-BR": "Define a base da sua agenda diária.",
+    "de": "Grundlage für deinen Tagesplan.",
+    "fr": "Ces horaires servent à planifier votre journée."
+  },
+  "最初に何を進めますか？": {
+    "zh-Hans": "先做什么？",
+    "zh-Hant": "先做什麼？",
+    "ko": "무엇부터 시작할까요?",
+    "vi": "Bạn muốn làm gì trước?",
+    "es": "¿En qué trabajarás primero?",
+    "pt-BR": "Por onde quer começar?",
+    "de": "Womit möchtest du beginnen?",
+    "fr": "Par quoi voulez-vous commencer ?"
+  },
+  "フォルダを選ぶと、タスクと AI への相談がまとまります。": {
+    "zh-Hans": "选择文件夹，将任务和 AI 对话放在一起。",
+    "zh-Hant": "選擇資料夾，將任務和 AI 對話放在一起。",
+    "ko": "폴더를 선택하면 작업과 AI 대화를 함께 관리할 수 있습니다.",
+    "vi": "Chọn thư mục để nhóm công việc và trò chuyện với AI.",
+    "es": "Elige una carpeta para agrupar tareas y chats con IA.",
+    "pt-BR": "Escolha uma pasta para reunir tarefas e conversas com IA.",
+    "de": "Wähle einen Ordner für Aufgaben und KI-Chats.",
+    "fr": "Choisissez un dossier pour regrouper tâches et discussions avec l’IA."
+  },
+  "作業フォルダ": {
+    "zh-Hans": "工作文件夹",
+    "zh-Hant": "工作資料夾",
+    "ko": "작업 폴더",
+    "vi": "Thư mục làm việc",
+    "es": "Carpetas de trabajo",
+    "pt-BR": "Pastas de trabalho",
+    "de": "Arbeitsordner",
+    "fr": "Dossiers de travail"
+  },
+  "プロジェクトとフォルダを結ぶと、チャットの作業先・議事録の置き場になります。": {
+    "zh-Hans": "链接文件夹到一个工程, 以用作 Chat 的工作空间和分钟文件夹。",
+    "zh-Hant": "連結資料夾到一個工程, 以用作 Chat 的工作空間和分鐘資料夾。",
+    "ko": "Chat의 작업 공간 및 분 폴더로 사용하기 위해 프로젝트에 폴더를 연결하십시오.",
+    "vi": "Liên kết thư mục vào một dự án để dùng nó làm thư mục làm việc không gian và phút của Chat.",
+    "es": "Enlace una carpeta a un proyecto para utilizarla como espacio de trabajo y carpeta de minutos de Chat.",
+    "pt-BR": "Link uma pasta para um projeto para usá-la como área de trabalho do Chat e pasta de minutos.",
+    "de": "Verknüpfen sie einen ordner mit einem projekt, um ihn als arbeitsbereich und minutenordner von chat zu verwenden.",
+    "fr": "Liener un dossier à un projet pour l'utiliser comme espace de travail de Chat et dossier minutes."
+  },
+  "資料庫": {
+    "zh-Hans": "文档库",
+    "zh-Hant": "文件庫",
+    "ko": "문서함",
+    "vi": "Kho tài liệu",
+    "es": "Biblioteca",
+    "pt-BR": "Biblioteca",
+    "de": "Bibliothek",
+    "fr": "Bibliothèque"
+  },
+  "手順書・共有の資料など、読むだけのフォルダです。": {
+    "zh-Hans": "手册和共享文件的只读文件夹。",
+    "zh-Hant": "手冊和共享檔案的只讀資料夾。",
+    "ko": "수동 및 공유 문서에 대한 읽기 전용 폴더.",
+    "vi": "Thư mục chỉ đọc cho sổ tay và tài liệu đã chia sẻ.",
+    "es": "Carpetas sólo lectura para manuales y documentos compartidos.",
+    "pt-BR": "Pastas somente para leitura de manuais e documentos compartilhados.",
+    "de": "Nur lesbare Ordner für Handbücher und freigegebene Dokumente.",
+    "fr": "Dossiers en lecture seule pour les manuels et les documents partagés."
+  },
+  "ランチャー": {
+    "zh-Hans": "启动器",
+    "zh-Hant": "啟動器",
+    "ko": "런처",
+    "vi": "Trình khởi chạy",
+    "es": "Lanzador",
+    "pt-BR": "Inicializador",
+    "de": "Starter",
+    "fr": "Lanceur"
+  },
+  "よく開くサイト・アプリ・フォルダを、ボタン1つで開けます。": {
+    "zh-Hans": "点击一次打开常用的网站、应用程序和文件夹。",
+    "zh-Hant": "點選一次開啟常用的網站、應用程式和資料夾。",
+    "ko": "자주 사용되는 웹 사이트, 앱 및 폴더를 한 번 클릭으로 엽니다.",
+    "vi": "Mở các trang web, ứng dụng và thư mục thường dùng trong một cú nhấp chuột.",
+    "es": "Abrir sitios web, aplicaciones y carpetas usados frecuentemente en un clic.",
+    "pt-BR": "Abra sites, aplicativos e pastas usados com frequência em um clique.",
+    "de": "Öffnen Sie häufig verwendete Websites, Apps und Ordner mit einem Klick.",
+    "fr": "Ouvrez les sites Web, applications et dossiers fréquemment utilisés en un seul clic."
+  },
+  "朝「おはよう」で今日の計画を作る": {
+    "zh-Hans": "说\"早安\"来安排你的一天",
+    "zh-Hant": "說\"早安\"來安排你的一天",
+    "ko": "일 일 일 계획을 세우는 \"Good Morning\"",
+    "vi": "Nói \"Chào buổi sáng\" để lên kế hoạch cho ngày của bạn",
+    "es": "Di \"Buenos días\" para planear tu día",
+    "pt-BR": "Diga \"Bom dia\" para planejar o seu dia",
+    "de": "Sagen Sie \"Guten Morgen\", um Ihren Tag zu planen",
+    "fr": "Dis \"Bonjour\" pour planifier ta journée"
+  },
+  "AI が予定とタスクから時間割を作ります。": {
+    "zh-Hans": "电话 AI 构建您会议和任务的时间表。",
+    "zh-Hant": "電話 AI 構建您會議和任務的時間表。",
+    "ko": "The AI 회의 및 업무에서 일정을 구축합니다.",
+    "vi": "Các AI Hãy sắp xếp thời gian biểu từ các buổi nhóm họp và công việc.",
+    "es": "El AI construye un horario de tus reuniones y tareas.",
+    "pt-BR": "O AI constrói um horário a partir de suas reuniões e tarefas.",
+    "de": "Das AI Erstellen Sie einen Zeitplan aus Ihren Meetings und Aufgaben.",
+    "fr": "Les AI établit un calendrier de vos réunions et tâches."
+  },
+  "やることをタスクにする": {
+    "zh-Hans": "将待办事宜变成任务",
+    "zh-Hant": "將待辦事宜變成任務",
+    "ko": "작업으로 to-do를 설정",
+    "vi": "Biến một việc phải làm thành một nhiệm vụ",
+    "es": "Convertir un to-do en una tarea",
+    "pt-BR": "Transforme uma tarefa em uma tarefa",
+    "de": "Verwandeln Sie ein To-Do in eine Aufgabe",
+    "fr": "Transformer un to-faire en une tâche"
+  },
+  "チャットで頼むか、ボードで直接足せます。": {
+    "zh-Hans": "聊天时问或加在板上.",
+    "zh-Hant": "聊天時問或加在板上.",
+    "ko": "채팅에 대해 문의하거나 보드에 추가하십시오.",
+    "vi": "Hỏi chuyện hay thêm nó vào bảng.",
+    "es": "Pregúntelo en el chat o agréguelo en el tablero.",
+    "pt-BR": "Pergunte no chat ou adicione-o no quadro.",
+    "de": "Fragen Sie im Chat oder fügen Sie es auf dem Board hinzu.",
+    "fr": "Demandez dans le chat ou ajoutez-le sur le tableau."
+  },
+  "会議や思いつきをメモ帳に書く": {
+    "zh-Hans": "在注释中写入一个注释",
+    "zh-Hant": "在註釋中寫入一個註釋",
+    "ko": "메모 작성",
+    "vi": "Ghi chú vào sổ",
+    "es": "Escribe una nota en Notas",
+    "pt-BR": "Escreva uma nota em Notas",
+    "de": "Schreibe eine Notiz in Notizen",
+    "fr": "Écrire une note dans Notes"
+  },
+  "あとで「議事録にして」「タスクにして」と頼めます。": {
+    "zh-Hans": "以后,问 AI 把它变成分钟或任务。",
+    "zh-Hant": "以後,問 AI 把它變成分鐘或任務。",
+    "ko": "나중에, 요청 AI 몇 분이나 작업으로 전환합니다.",
+    "vi": "Sau đó, hỏi AI để biến nó thành phút hay nhiệm vụ.",
+    "es": "Más tarde, pregunte al AI para convertirlo en minutos o tareas.",
+    "pt-BR": "Mais tarde, pergunte ao AI para transformá-lo em minutos ou tarefas.",
+    "de": "Später fragen Sie die AI um es in Minuten oder Aufgaben umzuwandeln.",
+    "fr": "Plus tard, demandez au AI pour le transformer en minutes ou en tâches."
+  },
+  "終わりに「お疲れ」で振り返る": {
+    "zh-Hans": "说\"今天的\"来审查",
+    "zh-Hant": "說\"今天的\"來審查",
+    "ko": "\"오늘의 데원\"을 리뷰",
+    "vi": "Nói \"đã làm cho hôm nay\" để xem lại",
+    "es": "Di \"Done for today\" para revisar",
+    "pt-BR": "Diga \"Feito por hoje\" para rever",
+    "de": "Sagen Sie \"Done for today\" zum Review",
+    "fr": "Dis \"Fait pour aujourd'hui\" pour revoir"
+  },
+  "今日を振り返り、明日の時間割まで作ります。": {
+    "zh-Hans": "电话 AI 今天审查,明天计划",
+    "zh-Hant": "電話 AI 今天審查,明天計劃",
+    "ko": "The AI 오늘 리뷰 및 내일 계획.",
+    "vi": "Các AI Hôm nay và ngày mai sẽ có bài phê bình.",
+    "es": "El AI hoy y planes mañana.",
+    "pt-BR": "O AI Hoje e amanhã.",
+    "de": "Das AI Heute rezensieren und morgen planen.",
+    "fr": "Les AI les revues d'aujourd'hui et les plans de demain."
+  },
+  "まだつないでいません": {
+    "zh-Hans": "尚未连接",
+    "zh-Hant": "尚未連線",
+    "ko": "아직 연결되지 않음",
+    "vi": "Chưa kết nối",
+    "es": "Aún no conectados",
+    "pt-BR": "Ainda não conectado",
+    "de": "Noch nicht verbunden",
+    "fr": "Pas encore connecté"
+  },
+  "メモ帳を開く": {
+    "zh-Hans": "打开注释",
+    "zh-Hant": "開啟註釋",
+    "ko": "오픈 노트",
+    "vi": "Mở sổ tay",
+    "es": "Notas de apertura",
+    "pt-BR": "Abrir Notas",
+    "de": "Offene Notizen",
+    "fr": "Ouvrir les notes"
+  },
+  "契約している AI を使う": {
+    "zh-Hans": "使用 AI 计划",
+    "zh-Hant": "使用 AI 計劃",
+    "ko": "당신의 사용 AI 계획",
+    "vi": "Dùng đi AI Kế hoạch",
+    "es": "Usa tu AI plan",
+    "pt-BR": "Use o seu AI plano",
+    "de": "Verwenden Sie Ihre AI Plan",
+    "fr": "Utilisez votre AI de planification"
+  },
+  "接続無料": {
+    "zh-Hans": "自由连接",
+    "zh-Hant": "自由連線",
+    "ko": "연결하기",
+    "vi": "& Tự do để kết nối",
+    "es": "Libre de conectar",
+    "pt-BR": "Livre para conectar",
+    "de": "Free to Connect",
+    "fr": "Libre de se connecter"
+  },
+  "DayShirube AI を使う": {
+    "zh-Hans": "使用 DayShirube AI",
+    "zh-Hant": "使用 DayShirube AI",
+    "ko": "사용 DayShirube AI",
+    "vi": "Dùng DayShirube AI",
+    "es": "Uso DayShirube AI",
+    "pt-BR": "Usar DayShirube AI",
+    "de": "Verwendung DayShirube AI",
+    "fr": "Utiliser DayShirube AI"
+  },
+  "有料プラン": {
+    "zh-Hans": "付费计划",
+    "zh-Hant": "付費計劃",
+    "ko": "유료 플랜",
+    "vi": "Kế hoạch trả tiền",
+    "es": "Plan de pago",
+    "pt-BR": "Plano pago",
+    "de": "Bezahlter Plan",
+    "fr": "Régime payé"
+  },
+  "AI 付きプランで PC やスマホから使えます。PC では Claude Code などと併用できます。": {
+    "zh-Hans": "计划包括: AI 让你使用 DayShirube AI 在您的 PC 或电话,在你的 PC,也可以同时使用 Claude Code 或另一个 AI.",
+    "zh-Hant": "計劃包括: AI 讓你使用 DayShirube AI 在您的 PC 或電話,在你的 PC,也可以同時使用 Claude Code 或另一個 AI.",
+    "ko": "포함 된 계획 AI 하자면 DayShirube AI 당신의 PC 또는 전화. 당신의 PC, 당신은 또한 그것을 함께 사용할 수 있습니다 Claude Code 또는 다른 것 AI.",
+    "vi": "Một kế hoạch bao gồm AI Cho phép bạn sử dụng DayShirube AI trên PC hay điện thoại PCBạn cũng có thể dùng nó bên cạnh Claude Code hay khác AI.",
+    "es": "Un plan que incluye AI te permite usar DayShirube AI en tu PC o teléfono PC, también puede utilizarlo junto Claude Code u otro AI.",
+    "pt-BR": "Um plano que inclui AI permite- lhe usar DayShirube AI na sua PC ou telefone PC, você também pode usá-lo ao lado Claude Code ou outro AI.",
+    "de": "Ein Plan, der beinhaltet AI lässt Sie verwenden DayShirube AI auf Ihrem PC oder Telefon. Auf Ihrem PCSie können es auch nebenbei verwenden Claude Code oder ein anderes AI.",
+    "fr": "Un plan qui comprend AI vous permet d'utiliser DayShirube AI sur votre PC ou téléphone PC, vous pouvez également l'utiliser à côté Claude Code ou une autre AI."
+  },
+  "アカウントを作る・つなぐ": {
+    "zh-Hans": "创建账户或链接",
+    "zh-Hant": "建立賬戶或連結",
+    "ko": "계정 또는 링크",
+    "vi": "Tạo tài khoản hay liên kết",
+    "es": "Crear cuenta o enlace",
+    "pt-BR": "Criar conta ou link",
+    "de": "Konto erstellen oder Link",
+    "fr": "Créer un compte ou un lien"
+  },
+  "勤務 {start}〜{end}・固定の会議 {count}件": {
+    "zh-Hans": "小时 {start}–{end} · 经常会议: {count}",
+    "zh-Hant": "小時 {start}–{end} · 經常會議: {count}",
+    "ko": "시간 {start}–{end} · 회의 재발: {count}",
+    "vi": "Giờ {start}–{end} · Các buổi họp thường xuyên: {count}",
+    "es": "Horas {start}–{end} · Reuniones de repetición: {count}",
+    "pt-BR": "Horas {start}–{end} · Reuniões recorrentes: {count}",
+    "de": "Stunden {start}–{end} · Wiederkehrende Meetings: {count}",
+    "fr": "Heures {start}–{end} · Réunions récurrentes : {count}"
+  },
+  "ここで入力する": {
+    "zh-Hans": "填到这里",
+    "zh-Hant": "填到這裡",
+    "ko": "여기에서 채우십시오",
+    "vi": "Điền vào đây",
+    "es": "Llena aquí",
+    "pt-BR": "Preencha aqui",
+    "de": "Hier einfüllen",
+    "fr": "Remplissez ici"
+  },
+  "DayShirube のセットアップの続きです。勤務時間を聞いて data/profile.yaml に書いてください。昼休み・出社日・毎日・毎週・隔週の固定の会議もあれば聞いて書き、無ければ空のままにしてください。": {
+    "zh-Hans": "继续 DayShirube 准备,问我工作时间,把它们保存在数据里/profile.yaml. 询问午餐休息、办公日、每日、每周或每两周一次的经常性会议。如果申请不合格,请留空。",
+    "zh-Hant": "繼續 DayShirube 準備,問我工作時間,把它們儲存在資料裡/profile.yaml. 詢問午餐休息、辦公日、每日、每週或每兩週一次的經常性會議。如果申請不合格,請留空。",
+    "ko": "계속 DayShirube 설정. 내 근무 시간 동안 나를 요청하고 데이터를 저장/profile.yaml. 점심 휴식, 사무실 일 및 일일, 주간 또는 이중 주간 회귀 회의에 대해 문의하십시오. 해당하지 않을 때 항목 공백을 남겨 주세요.",
+    "vi": "Tiếp tục DayShirube Sắp xếp/profile.yaml. Hãy hỏi về giờ nghỉ trưa, ngày làm việc và ngày làm việc hàng ngày, hàng tuần, hoặc hai tuần họp lại.",
+    "es": "Continúe DayShirube Pregúntame por mis horas de trabajo y guárdalas en datos/profile.yaml. Pregunte sobre descansos de almuerzo, días de oficina y reuniones diarias, semanales o bisemanales recurrentes. Deje las entradas en blanco cuando no se aplican.",
+    "pt-BR": "Continuar DayShirube configure. Peça-me para minhas horas de trabalho e salve-os em dados/profile.yaml. Pergunte sobre pausas para almoço, dias de escritório e reuniões diárias, semanais ou quinzenais recorrentes. Deixe as entradas em branco quando não se aplicarem.",
+    "de": "Weiter DayShirube Setup. Frag mich nach meinen Arbeitszeiten und speichere sie in Daten/profile.yaml. Fragen Sie nach Mittagspausen, Bürotagen und täglichen, wöchentlichen oder zweiwöchentlichen wiederkehrenden Treffen. Lassen Sie die Einträge leer, wenn sie nicht zutreffen.",
+    "fr": "Continuer DayShirube Demande-moi mes heures de travail et enregistre-les dans les données/profile.yaml. Demandez des pauses déjeuner, des jours de bureau et des réunions quotidiennes, hebdomadaires ou bihebdomadaires récurrentes. Laissez les entrées en blanc quand elles ne s'appliquent pas."
+  },
+  "DayShirube のセットアップ: 勤務時間と会議": {
+    "zh-Hans": "DayShirube 安排:小时和会议",
+    "zh-Hant": "DayShirube 安排:小時和會議",
+    "ko": "DayShirube 설정: 시간 및 회의",
+    "vi": "DayShirube thiết lập: giờ và buổi họp",
+    "es": "DayShirube horas y reuniones",
+    "pt-BR": "DayShirube configuração: horas e reuniões",
+    "de": "DayShirube Einrichtung: Stunden und Meetings",
+    "fr": "DayShirube configuration: heures et réunions"
+  },
+  "今週を見る": {
+    "zh-Hans": "查看本周",
+    "zh-Hant": "檢視本週",
+    "ko": "이번 주에 보기",
+    "vi": "Xem tuần này",
+    "es": "Ver esta semana",
+    "pt-BR": "Ver esta semana",
+    "de": "Diese Woche ansehen",
+    "fr": "Voir cette semaine"
+  },
+  "プロジェクト {count}件・メンバー {people}人": {
+    "zh-Hans": "项目 : {count} 人: {people}",
+    "zh-Hant": "專案 : {count} 人: {people}",
+    "ko": "프로젝트: {count} · 사람들: {people}",
+    "vi": "Dự án: {count} · Người: {people}",
+    "es": "Proyectos: {count} · Personas: {people}",
+    "pt-BR": "Projetos: {count} · Pessoas: {people}",
+    "de": "Projekte: {count} · Personen: {people}",
+    "fr": "Projets : {count} · Personnes: {people}"
+  },
+  "プロジェクトを足す": {
+    "zh-Hans": "添加一个工程",
+    "zh-Hant": "新增一個工程",
+    "ko": "프로젝트 추가",
+    "vi": "Thêm một dự án",
+    "es": "Agregar un proyecto",
+    "pt-BR": "Adicionar um projeto",
+    "de": "Hinzufügen eines Projekts",
+    "fr": "Ajouter un projet"
+  },
+  "メンバーを足す": {
+    "zh-Hans": "添加一个人",
+    "zh-Hant": "新增一個人",
+    "ko": "사람 추가",
+    "vi": "Thêm một người",
+    "es": "Agrega una persona",
+    "pt-BR": "Adicionar uma pessoa",
+    "de": "Hinzufügen einer Person",
+    "fr": "Ajouter une personne"
+  },
+  "DayShirube のセットアップの続きです。今抱えている仕事の大枠（プロジェクト）と、一緒に仕事をするメンバー・報告の相手を聞いて登録してください。最後に tasks.py check。": {
+    "zh-Hans": "继续 DayShirube 设置。询问我当前项目、合作者、报告联系人和注册。然后运行任务.py检查。",
+    "zh-Hant": "繼續 DayShirube 設定。詢問我當前專案、合作者、報告聯絡人和註冊。然後執行任務.py檢查。",
+    "ko": "계속 DayShirube 설정. 현재 프로젝트, 협업자, 보고 연락처에 대해 문의하고 등록하십시오. 그런 다음 task.py 체크를 실행하십시오.",
+    "vi": "Tiếp tục DayShirube hãy hỏi về các dự án hiện tại, các cộng tác viên, và báo cáo các liên lạc và đăng ký chúng, rồi kiểm tra các nhiệm vụ.",
+    "es": "Continúe DayShirube Configuración. Pregunte sobre mis proyectos actuales, colaboradores, y reporte contactos y regístrelos. A continuación, ejecute tareas.py check.",
+    "pt-BR": "Continuar DayShirube configure. Pergunte sobre meus projetos atuais, colaboradores, e reportando contatos e registre-os. Em seguida, execute Tarefas.py check.",
+    "de": "Weiter DayShirube Setup. Fragen Sie nach meinen aktuellen Projekten, Mitarbeitern und Kontakten und registrieren Sie sie. Führen Sie dann den Tasks.py-Check aus.",
+    "fr": "Continuer DayShirube setup. Demandez au sujet de mes projets actuels, collaborateurs, et de rapports de contacts et enregistrez-les. Ensuite, exécutez tâches.py vérifier."
+  },
+  "DayShirube のセットアップ: 大枠とメンバー": {
+    "zh-Hans": "DayShirube 设置:项目和人员",
+    "zh-Hant": "DayShirube 設定:專案和人員",
+    "ko": "DayShirube 설정: 프로젝트 및 사람들",
+    "vi": "DayShirube thiết lập: dự án và con người",
+    "es": "DayShirube configuración: proyectos y personas",
+    "pt-BR": "DayShirube configuração: projetos e pessoas",
+    "de": "DayShirube Setup: Projekte und Menschen",
+    "fr": "DayShirube configuration: projets et personnes"
+  },
+  "カテゴリを見る": {
+    "zh-Hans": "视图类别",
+    "zh-Hant": "檢視類別",
+    "ko": "범주 보기",
+    "vi": "Xem phân loại",
+    "es": "Ver categorías",
+    "pt-BR": "Ver as categorias",
+    "de": "Kategorien anzeigen",
+    "fr": "Voir les catégories"
+  },
+  "{count}件": {
+    "zh-Hans": "图书馆 : {count}",
+    "zh-Hant": "圖書館 : {count}",
+    "ko": "도서관: {count}",
+    "vi": "Thư mục: {count}",
+    "es": "Bibliotecas: {count}",
+    "pt-BR": "Bibliotecas: {count}",
+    "de": "Bibliotheken: {count}",
+    "fr": "Bibliothèques : {count}"
+  },
+  "作業フォルダを足す": {
+    "zh-Hans": "添加工作文件夹",
+    "zh-Hant": "新增工作資料夾",
+    "ko": "작업 폴더 추가",
+    "vi": "Thêm thư mục làm việc",
+    "es": "Agregar una carpeta de trabajo",
+    "pt-BR": "Adicionar uma pasta de trabalho",
+    "de": "Fügen Sie einen Arbeitsordner hinzu",
+    "fr": "Ajouter un dossier de travail"
+  },
+  "DayShirube のセットアップの続きです。対象の大枠と作業フォルダのパスを確認し、docs/folder-standard.md に沿って整えてください。tasks.py new-folder で不足している入口を作り、既存のファイルは残してください。README.md と STATUS.yaml には確認できた内容を書き、最後に tasks.py sync と tasks.py check をしてください。": {
+    "zh-Hans": "继续 DayShirube 设置。确认工程和工作文件夹路径并跟踪文件/folder-standard.md. 使用任务. py 新建文件夹以填充缺失的入口点文件,同时保存已有文件。请将已核实的信息写入其中 README.md和 STATUS.yaml,然后运行任务.py同步和任务.pY检查.",
+    "zh-Hant": "繼續 DayShirube 設定。確認工程和工作資料夾路徑並跟蹤檔案/folder-standard.md. 使用任務. py 新建資料夾以填充缺失的入口點檔案,同時儲存已有檔案。請將已核實的資訊寫入其中 README.md和 STATUS.yaml,然後執行任務.py同步和任務.pY檢查.",
+    "ko": "계속 DayShirube 설정. 프로젝트 및 작업 폴더 경로 확인 및 docs를 따르십시오/folder-standard.md. work.py 새 폴더를 사용하여 기존 파일을 보존하면서 누락된 엔트리 포인트 파일을 채우기 위해. 확인된 정보를 작성하십시오 README.md와 STATUS.yaml, 그 다음 task.py 동기화 및 task.py 체크를 실행합니다.",
+    "vi": "Tiếp tục DayShirube thiết lập. Xác nhận dự án và làm việc đường dẫn thư mục và theo bác sĩ/folder-standard.md. Dùng tác vụ.py-ver mới để điền vào tập tin mục nhập còn thiếu trong khi lưu tập tin đã có. Ghi thông tin đã xác nhận vào README.md và STATUS.yaml, sau đó thực hiện các nhiệm vụ.py đồng bộ và công việc.py check.",
+    "es": "Continúe DayShirube Configuración. Confirme el proyecto y la ruta de carpeta de trabajo y siga los docs/folder-standard.md. Usar tareas.py de nuevo-carpeta para rellenar los archivos de entrada perdidos mientras preserva los archivos existentes. Escriba información verificada en README.md y STATUS.yaml, luego ejecutar tareas.py sincroniza y tareas.py cheque.",
+    "pt-BR": "Continuar DayShirube configure. Confirme o caminho do projeto e pasta de trabalho e siga os documentos/folder-standard.md. Use Tarefas.py nova-pasta para preencher os arquivos de ponto de entrada faltando ao preservar arquivos existentes. Escreva informações verificadas em README.md e STATUS.yaml, então execute tasks.py sync e tasks tys.py check.",
+    "de": "Weiter DayShirube Setup. Projekt- und Arbeitsordnerpfad bestätigen und docs folgen/folder-standard.md. Verwenden Sie tasks.py new-folder, um fehlende Entrypoint-Dateien auszufüllen, während Sie vorhandene Dateien erhalten README.md und STATUS.yaml, dann führen Sie tasks.py sync und tasks.py check aus.",
+    "fr": "Continuer DayShirube configuration. Confirmer le chemin du dossier de projet et de travail et suivre les documents/folder-standard.md. Utilisez le nouveau dossier de tasks.py pour remplir les fichiers d'entrée manquants tout en préservant les fichiers existants README.md et STATUS.yaml, puis exécutez la synchronisation de tâches.py et la vérification de tâches."
+  },
+  "DayShirube のセットアップ: 作業フォルダ": {
+    "zh-Hans": "DayShirube 设置: 工作文件夹",
+    "zh-Hant": "DayShirube 設定: 工作資料夾",
+    "ko": "DayShirube 설정: 작업 폴더",
+    "vi": "DayShirube thiết lập: thư mục làm việc",
+    "es": "DayShirube configuración: carpetas de trabajo",
+    "pt-BR": "DayShirube configuration: pastas de trabalho",
+    "de": "DayShirube Einrichtung: Arbeitsordner",
+    "fr": "DayShirube configuration : dossiers de travail"
+  },
+  "資料庫を足す": {
+    "zh-Hans": "添加库",
+    "zh-Hant": "新增庫",
+    "ko": "도서관 추가",
+    "vi": "Thêm thư viện",
+    "es": "Añadir una biblioteca",
+    "pt-BR": "Adicionar uma biblioteca",
+    "de": "Hinzufügen einer Bibliothek",
+    "fr": "Ajouter une bibliothèque"
+  },
+  "自分用 {count}件": {
+    "zh-Hans": "个人物品: {count}",
+    "zh-Hant": "個人物品: {count}",
+    "ko": "개인 항목: {count}",
+    "vi": "Mục cá nhân: {count}",
+    "es": "Artículos personales: {count}",
+    "pt-BR": "Itens pessoais: {count}",
+    "de": "Persönliche Gegenstände: {count}",
+    "fr": "Objets personnels : {count}"
+  },
+  "アプリ・サイトを足す": {
+    "zh-Hans": "添加应用程序或网站",
+    "zh-Hant": "新增應用程式或網站",
+    "ko": "앱 또는 사이트 추가",
+    "vi": "Thêm một ứng dụng hay nơi Mạng",
+    "es": "Agregar una aplicación o sitio",
+    "pt-BR": "Adicionar um aplicativo ou site",
+    "de": "Hinzufügen einer App oder Website",
+    "fr": "Ajouter une application ou un site"
+  },
+  "おはよう": {
+    "zh-Hans": "早上好",
+    "zh-Hant": "早上好",
+    "ko": "좋은 아침입니다",
+    "vi": "Chào buổi sáng",
+    "es": "Buenos días",
+    "pt-BR": "Bom dia",
+    "de": "Guten Morgen",
+    "fr": "Bonjour"
+  },
+  "話しかける": {
+    "zh-Hans": "问",
+    "zh-Hant": "問",
+    "ko": "질문",
+    "vi": "Hỏi",
+    "es": "Preguntar",
+    "pt-BR": "Perguntar",
+    "de": "Fragen",
+    "fr": "Demande"
+  },
+  "今抱えている仕事を聞いて、タスクに登録して。": {
+    "zh-Hans": "问及我目前的工作,并登记为任务.",
+    "zh-Hant": "問及我目前的工作,並登記為任務.",
+    "ko": "현재 작업에 대해 묻고 작업으로 등록하십시오.",
+    "vi": "Hãy hỏi về công việc hiện tại của tôi và đăng ký làm nhiệm vụ.",
+    "es": "Pregunte por mi trabajo actual y regístrelo como tareas.",
+    "pt-BR": "Pergunte sobre meu trabalho atual e registre-o como tarefas.",
+    "de": "Fragen Sie nach meiner aktuellen Arbeit und registrieren Sie sie als Aufgaben.",
+    "fr": "Demandez-moi ce que je fais et enregistrez-le comme tâches."
+  },
+  "お疲れ": {
+    "zh-Hans": "今天就到这里",
+    "zh-Hant": "今天就到這裡",
+    "ko": "오늘 Done",
+    "vi": "Hôm nay xong rồi",
+    "es": "Hecho para hoy",
+    "pt-BR": "Feito por hoje",
+    "de": "Geschehen zu heute",
+    "fr": "Fait pour aujourd'hui"
+  },
+  "、": {
+    "zh-Hans": ", ",
+    "zh-Hant": ", ",
+    "ko": ", ",
+    "vi": ", ",
+    "es": ", ",
+    "pt-BR": ", ",
+    "de": ", ",
+    "fr": ", "
+  },
+  "自動で開く": {
+    "zh-Hans": "自动打开",
+    "zh-Hant": "自動開啟",
+    "ko": "자동적으로 열기",
+    "vi": "Tự động mở",
+    "es": "Abra automáticamente",
+    "pt-BR": "Abrir automaticamente",
+    "de": "Automatisch öffnen",
+    "fr": "Ouvrir automatiquement"
+  },
+  "Claude（Pro・Max など）": {
+    "zh-Hans": "Claude (Pro, Max等)",
+    "zh-Hant": "Claude (Pro, Max等)",
+    "ko": "Claude (최대, 등)",
+    "vi": "Claude (Pro, Max, etc)",
+    "es": "Claude (Pro, Max, etc)",
+    "pt-BR": "Claude (Pro, Max, etc)",
+    "de": "Claude (Pro, Max, etc)",
+    "fr": "Claude (Pro, Max, etc)"
+  },
+  "ChatGPT（Plus・Pro など）": {
+    "zh-Hans": "ChatGPT (普鲁士, Pro等)",
+    "zh-Hant": "ChatGPT (普魯士, Pro等)",
+    "ko": "ChatGPT (플러스, 프로 등)",
+    "vi": "ChatGPT (Plus, Pro, etc)",
+    "es": "ChatGPT (Plus, Pro, etc)",
+    "pt-BR": "ChatGPT (Além disso, Pro, etc.)",
+    "de": "ChatGPT (Plus, Pro usw)",
+    "fr": "ChatGPT (Plus, Pro, etc)"
+  },
+  "Google アカウント（無料から）": {
+    "zh-Hans": "Google 账户(可自由分级)",
+    "zh-Hant": "Google 賬戶(可自由分級)",
+    "ko": "Google 계정 (무료 계층 사용 가능)",
+    "vi": "Google tài khoản (không có dấu phụ)",
+    "es": "Google cuenta (gratuito de nivel disponible)",
+    "pt-BR": "Google conta (nível livre disponível)",
+    "de": "Google Konto (freies Tier verfügbar)",
+    "fr": "Google compte (niveau gratuit disponible)"
+  },
+  "DayShirube を「アプリケーション」フォルダへ移して開き直すと、使えるようになります。": {
+    "zh-Hans": "移动 DayShirube 以打开应用程序文件夹,然后重新打开以使用此文件夹。",
+    "zh-Hant": "移動 DayShirube 以開啟應用程式資料夾,然後重新開啟以使用此資料夾。",
+    "ko": "이동 DayShirube 응용 프로그램 폴더에 그것을 다시 열다.",
+    "vi": "Di chuyển DayShirube vào thư mục ứng dụng và mở lại nó để sử dụng.",
+    "es": "Muévete DayShirube a la carpeta Aplicaciones y reabrirla para utilizar esto.",
+    "pt-BR": "Mover DayShirube para a pasta Aplicações e reabri-la para usar isto.",
+    "de": "Umzug DayShirube im Ordner Anwendungen und öffnen Sie ihn erneut, um diesen zu verwenden.",
+    "fr": "Déplacer DayShirube dans le dossier Applications et rouvrez-le pour l'utiliser."
+  },
+  "PC にログインしたら、DayShirube を裏で起動しておきます。": {
+    "zh-Hans": "开始 DayShirube 输入时,请在背景中签名。",
+    "zh-Hant": "開始 DayShirube 輸入時,請在背景中籤名。",
+    "ko": "시작 DayShirube 로그인할 때 배경에.",
+    "vi": "Bắt đầu DayShirube khi đăng ký.",
+    "es": "Comienzo DayShirube en el fondo cuando se firma.",
+    "pt-BR": "Iniciar DayShirube no fundo, quando você se inscrever.",
+    "de": "Beginn DayShirube im Hintergrund, wenn Sie sich anmelden.",
+    "fr": "Démarrer DayShirube en arrière-plan quand vous vous connectez."
+  },
+  "まだ": {
+    "zh-Hans": "未配置",
+    "zh-Hant": "未配置",
+    "ko": "구성되지 않음",
+    "vi": "Chưa cấu hình",
+    "es": "No configurado",
+    "pt-BR": "Não configurado",
+    "de": "Nicht konfiguriert",
+    "fr": "Non configuré"
+  },
+  "{name}（{model}）": {
+    "zh-Hans": "{name} ({model})",
+    "zh-Hant": "{name} ({model})",
+    "ko": "{name} ({model})",
+    "vi": "{name} ({model})",
+    "es": "{name} ({model})",
+    "pt-BR": "{name} ({model})",
+    "de": "{name} ({model})",
+    "fr": "{name} ({model})"
+  },
+  "既定のモデル": {
+    "zh-Hans": "默认模式",
+    "zh-Hant": "預設模式",
+    "ko": "기본 모델",
+    "vi": "kiểu mặc định",
+    "es": "modelo predeterminado",
+    "pt-BR": "modelo padrão",
+    "de": "Standardmodell",
+    "fr": "par défaut"
+  },
+  "・": {
+    "zh-Hans": " · ",
+    "zh-Hant": " · ",
+    "ko": " · ",
+    "vi": " · ",
+    "es": " · ",
+    "pt-BR": " · ",
+    "de": " · ",
+    "fr": " · "
+  },
+  "ログイン時に自動で起動する": {
+    "zh-Hans": "登录时开始",
+    "zh-Hant": "登入時開始",
+    "ko": "로그인",
+    "vi": "Bắt đầu khi đăng nhập",
+    "es": "Iniciar sesión",
+    "pt-BR": "Iniciar no login",
+    "de": "Starten Sie beim Login",
+    "fr": "Démarrer à la connexion"
+  },
+  "デスクトップに置くコマンド": {
+    "zh-Hans": "复制桌面快捷键命令",
+    "zh-Hant": "複製桌面快捷鍵命令",
+    "ko": "데스크탑 단축키 명령",
+    "vi": "Chép lệnh tắt của máy tính",
+    "es": "Copiar el comando de acceso directo de escritorio",
+    "pt-BR": "Copiar o comando de atalho do tela",
+    "de": "Befehl zum Kopieren des Desktop Shortcuts",
+    "fr": "Copier la commande raccourci de bureau"
+  },
+  "ログイン時に自動で起動": {
+    "zh-Hans": "登录时开始",
+    "zh-Hant": "登入時開始",
+    "ko": "로그인",
+    "vi": "Bắt đầu khi đăng nhập",
+    "es": "Empieza en el login",
+    "pt-BR": "Inicia no login",
+    "de": "Beginnt beim Login",
+    "fr": "Démarre à la connexion"
+  },
+  "Finder から開く Bridge.command": {
+    "zh-Hans": "查找器的桥桥。 命令",
+    "zh-Hant": "查詢器的橋橋。 命令",
+    "ko": "Bridge.com인 찾기",
+    "vi": "Đài chỉ huy",
+    "es": "Bridge.command for Finder",
+    "pt-BR": "Bridge.command para Finder",
+    "de": "Bridge.command für Finder",
+    "fr": "Bridge.command pour le Finder"
+  },
+  "デスクトップのショートカット": {
+    "zh-Hans": "桌面快捷键",
+    "zh-Hant": "桌面快捷鍵",
+    "ko": "데스크탑 단축키",
+    "vi": "Đường tắt màn hình nền",
+    "es": "Atajos de escritorio",
+    "pt-BR": "Atalho do tela",
+    "de": "Desktop Shortcut",
+    "fr": "Raccourci du bureau"
+  }
+}

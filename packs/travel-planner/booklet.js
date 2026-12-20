@@ -23,7 +23,7 @@ window.TravelBook = (() => {
       const same = tags.find(pin => Math.hypot(pin.x-x,pin.y-y) < 17);
       if (same) same.labels.push(i+1); else tags.push({x,y,labels:[i+1]});
     });
-    return '<svg class="tr-route-diagram" viewBox="0 0 440 172" role="img" aria-label="座標で見る訪問順。番号は地点一覧に対応します"><rect width="440" height="172" fill="#e9eee6"/><g stroke="#d5dfd3" stroke-width=".8">' +
+    return '<svg class="tr-route-diagram" viewBox="0 0 440 172" role="img" aria-label="'+tr("座標で見る訪問順。番号は地点一覧に対応します")+'"><rect width="440" height="172" fill="#e9eee6"/><g stroke="#d5dfd3" stroke-width=".8">' +
       Array.from({length:12},(_,i)=>'<path d="M'+i*40+' 0v172"/>').join("") + Array.from({length:6},(_,i)=>'<path d="M0 '+i*35+'h440"/>').join("") +
       '</g><path d="m417 13-4 9 4-2 4 2z" fill="#476452"/><text x="417" y="34" fill="#476452" text-anchor="middle" font-size="9">N</text><polyline points="' +
       positions.map(p=>p.join(",")).join(" ") + '" fill="none" stroke="#39765e" stroke-width="2.3" stroke-dasharray="5 3"/>' +
@@ -37,36 +37,36 @@ window.TravelBook = (() => {
     const d = M.photo(t), b = M.expenses(t);
     const days = M.dayList(t).map(n=>{
       const items=M.dayItems(t,n), mapped=items.filter(M.placed);
-      return '<section class="day"><div class="day-head"><h2>'+n+'日目</h2><small>'+esc(M.dayName(t,n))+'</small></div>' +
-        (TravelFlow.day(t,n).rows.map(({item:i,leg})=>(TravelFlow.legText(leg)&&leg.minutes!=null?'<p class="leg">↓ '+esc(TravelFlow.legText(leg))+'</p>':'')+'<div class="stop"><time>'+esc(i.time||"未定")+(i.end?'<br><small>–'+esc(i.end)+'</small>':'')+'</time><div><small>'+esc([M.kinds[i.kind],i.mode,i.place].filter(Boolean).join(" · "))+'</small><h3>'+esc(i.name)+'</h3><p>'+esc(i.note)+'</p>'+TravelPlaces.paper(i,t)+'</div><span class="money">'+(i.amount==null?"費用未入力":esc(M.money(i.amount,i.priceCurrency||t.currency)))+'</span></div>').join("") || '<p>予定は未定です。</p>') +
-        (mapped.length ? routeDiagram(items)+'<ol class="map-key">'+mapped.map(i=>'<li>'+M.link(cmapGmap({lat:i.lat,lng:i.lon}),i.name)+'</li>').join("")+'</ol><small>位置と訪問順の略図</small>' : "")+'</section>';
+      return '<section class="day"><div class="day-head"><h2>'+M.text.day(n)+'</h2><small>'+esc(M.dayName(t,n))+'</small></div>' +
+        (TravelFlow.day(t,n).rows.map(({item:i,leg})=>(TravelFlow.legText(leg)&&leg.minutes!=null?'<p class="leg">↓ '+esc(TravelFlow.legText(leg))+'</p>':'')+'<div class="stop"><time>'+esc(i.time||tr("未定"))+(i.end?'<br><small>–'+esc(i.end)+'</small>':'')+'</time><div><small>'+esc([M.kinds[i.kind],i.mode,i.place].filter(Boolean).join(" · "))+'</small><h3>'+esc(i.name)+'</h3><p>'+esc(i.note)+'</p>'+TravelPlaces.paper(i,t)+'</div><span class="money">'+(i.amount==null?tr("費用未入力"):esc(M.money(i.amount,i.priceCurrency||t.currency)))+'</span></div>').join("") || '<p>'+tr("予定は未定です。")+'</p>') +
+        (mapped.length ? routeDiagram(items)+'<ol class="map-key">'+mapped.map(i=>'<li>'+M.link(cmapGmap({lat:i.lat,lng:i.lon}),i.name)+'</li>').join("")+'</ol><small>'+tr("位置と訪問順の略図")+'</small>' : "")+'</section>';
     }).join("");
-    const rate = b.converted ? '換算に使ったレート　1 '+esc(t.currency)+' = '+esc(b.rate)+' 円（'+esc(t.fx.date)+'） '+M.link(t.fx.source,"出典")
-      : b.payments.length && b.yen == null ? '円換算レート未設定' : '';
-    const ledger = b.payments.length ? '<table class="ledger"><thead><tr><th>内訳</th>'+
-      b.payments.map(group=>'<th>'+esc(group.label+"（"+group.currency+"）")+'</th>').join("")+'</tr></thead><tbody>'+
+    const rate = b.converted ? tr("換算に使ったレート　1 {0} = {1} 円（{2}） ", {0: esc(t.currency), 1: esc(b.rate), 2: esc(t.fx.date)})+M.link(t.fx.source,tr("出典"))
+      : b.payments.length && b.yen == null ? tr("円換算レート未設定") : '';
+    const ledger = b.payments.length ? '<table class="ledger"><thead><tr><th>'+tr("内訳")+'</th>'+
+      b.payments.map(group=>'<th>'+esc(group.label+tr("（{0}）", {0: group.currency}))+'</th>').join("")+'</tr></thead><tbody>'+
       Object.entries(M.kinds).filter(([kind])=>b.payments.some(group=>kind in group.byKind)).map(([kind,label])=>
         '<tr><th>'+esc(label)+'</th>'+b.payments.map(group=>'<td>'+(kind in group.byKind?esc(M.money(group.byKind[kind],group.currency)):'—')+'</td>').join("")+'</tr>').join("")+
-      '<tr><th>小計</th>'+b.payments.map(group=>'<td>'+esc(M.money(group.total,group.currency))+'</td>').join("")+'</tr></tbody></table>' : '';
-    const total = people => b.yen == null ? b.originalAmounts(people) : (b.converted ? "約 " : "") + M.money(b.yen / people);
-    const balance = t.budget != null && b.yen != null ? ' ・ '+(t.budget>=b.yen?'残り ':'超過 ')+esc(M.money(Math.abs(t.budget-b.yen))) : '';
-    return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>'+esc(t.title)+'｜旅のしおり</title><style>'+paper+'</style></head><body><article><header><div class="folio"><strong>旅のしおり</strong><small>'+esc(t.destination||"行き先未定")+'</small></div><h1>'+esc(t.title)+'</h1><p class="meta">'+esc(t.start||"出発日未定")+'　／　'+t.days+'日間　／　'+t.travelers+'人</p>'+(image&&d?'<img class="cover" alt="'+esc(d.alt||d.name)+'" src="'+esc(image)+'">'+M.photoCredit(d,true):'')+'</header>'+days+
+      '<tr><th>'+tr("小計")+'</th>'+b.payments.map(group=>'<td>'+esc(M.money(group.total,group.currency))+'</td>').join("")+'</tr></tbody></table>' : '';
+    const total = people => b.yen == null ? b.originalAmounts(people) : (b.converted ? M.text.about(M.money(b.yen / people)) : M.money(b.yen / people));
+    const balance = t.budget != null && b.yen != null ? tr(" ・ ")+tr(t.budget>=b.yen ? "残り {0}" : "超過 {0}", {0: esc(M.money(Math.abs(t.budget-b.yen)))}) : '';
+    return '<!doctype html><html lang="'+(typeof uiLanguage==="string"?uiLanguage:"ja")+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>'+esc(tr("{0}｜旅のしおり", {0: t.title}))+'</title><style>'+paper+'</style></head><body><article><header><div class="folio"><strong>'+tr("旅のしおり")+'</strong><small>'+esc(t.destination||tr("行き先未定"))+'</small></div><h1>'+esc(t.title)+'</h1><p class="meta">'+esc(t.start||tr("出発日未定"))+'　／　'+M.text.days(t.days)+'　／　'+M.text.people(t.travelers)+'</p>'+(image&&d?'<img class="cover" alt="'+esc(d.alt||d.name)+'" src="'+esc(image)+'">'+M.photoCredit(d,true):'')+'</header>'+days+
       (TravelPrep.paper(t)?'<section>'+TravelPrep.paper(t)+'</section>':'')+
-      '<section><h2>旅の費用</h2>'+ledger+'<p class="total">'+esc(total(1))+'</p><aside>入力済みの旅費合計 ・ 費用未入力 '+b.unknown+' 件'+
-      (b.payments.length?' ・ 1人分 '+esc(total(t.travelers)):'')+(t.budget!=null?' ・ 予算 '+esc(M.money(t.budget)):'')+balance+'</aside><small>'+rate+'</small></section>'+
-      (t.guide.length?'<section><h2>現地ガイド</h2>'+t.guide.map(g=>'<div class="guide"><small>'+M.guides[g.kind]+'</small><h3>'+esc(g.title)+'</h3><p>'+esc(g.note)+'</p><small>'+M.link(g.url,"参照先")+(g.checked?'　確認日 '+esc(g.checked):'')+'</small></div>').join("")+'</section>':'')+(t.notes?'<section><h2>旅のメモ</h2><p class="notes">'+esc(t.notes)+'</p></section>':'')+'<p class="foot"><small>DayShirube · 旅のしおり</small></p></article></body></html>';
+      '<section><h2>'+tr("旅の費用")+'</h2>'+ledger+'<p class="total">'+esc(total(1))+'</p><aside>'+tr("入力済みの旅費合計 ・ 費用未入力 {0} 件", {0: b.unknown})+
+      (b.payments.length?tr(" ・ 1人分 {0}", {0: esc(total(t.travelers))}):'')+(t.budget!=null?tr(" ・ 予算 {0}", {0: esc(M.money(t.budget))}):'')+balance+'</aside><small>'+rate+'</small></section>'+
+      (t.guide.length?'<section><h2>'+tr("現地ガイド")+'</h2>'+t.guide.map(g=>'<div class="guide"><small>'+M.guides[g.kind]+'</small><h3>'+esc(g.title)+'</h3><p>'+esc(g.note)+'</p><small>'+M.link(g.url,tr("参照先"))+(g.checked?tr("　確認日 {0}", {0: esc(g.checked)}):'')+'</small></div>').join("")+'</section>':'')+(t.notes?'<section><h2>'+tr("旅のメモ")+'</h2><p class="notes">'+esc(t.notes)+'</p></section>':'')+'<p class="foot"><small>'+tr("DayShirube · 旅のしおり")+'</small></p></article></body></html>';
   }
   async function download(t) {
     const d = M.photo(t);
     let image = d?.custom ? d.url : "";
     if (d && !d.custom) {
       const res = await fetch(d.url);
-      if (!res.ok) throw Error("表紙画像を読み込めませんでした。もう一度お試しください。");
+      if (!res.ok) throw Error(tr("表紙画像を読み込めませんでした。もう一度お試しください。"));
       const blob = await res.blob();
       image = await new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=reject; reader.readAsDataURL(blob); });
     }
     const url = URL.createObjectURL(new Blob([documentHtml(t,image)], {type:"text/html;charset=utf-8"}));
-    const a = document.createElement("a"); a.href=url; a.download=(t.title.replace(/[\\/:*?"<>|]/g,"_")||"旅行")+"-しおり.html"; a.click();
+    const a = document.createElement("a"); a.href=url; a.download=(t.title.replace(/[\\/:*?"<>|]/g,"_")||tr("旅行"))+tr("-しおり.html"); a.click();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
   return {routeDiagram,documentHtml,download};

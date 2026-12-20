@@ -11,7 +11,6 @@ Object.assign(UI_MESSAGES_EN, {
   "bot から": "From bots",
   "すべて見る": "See all",
   "結果に {0} 回続けて反応がありません。続けますか？": "No response to the last {0} results. Keep going?",
-  "止める": "Turn off",
   "役割を直す": "Revise role",
   "このまま": "Keep as is",
   "定時を止めました": "Scheduled runs turned off",

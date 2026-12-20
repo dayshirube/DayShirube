@@ -70,7 +70,7 @@ async function recStart(kind) {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
       systemAudio: "include", selfBrowserSurface: "exclude", surfaceSwitching: kind === "video" ? "include" : "exclude", monitorTypeSurfaces: "include",
     });
-  } catch (e) { if (e.name !== "NotAllowedError") toast("画面の共有を始められませんでした: " + e.message, "err"); return; }
+  } catch (e) { if (e.name !== "NotAllowedError") toast(tr("画面の共有を始められませんでした: {0}", { 0: e.message }), "err"); return; }
   if (display) R.streams.push(display);
   try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); R.streams.push(mic); }
   catch { if (kind === "mic") { toast(tr("マイクが使えません（ブラウザのマイクの許可を見てください）"), "err"); return; } toast(tr("マイクが使えません。相手の声だけ録ります"), "warn"); }
@@ -87,9 +87,9 @@ async function recStart(kind) {
   const mime = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
   let mr;
   try { mr = new MediaRecorder(new MediaStream(tracks), { mimeType: mime || undefined, audioBitsPerSecond: 64000, ...(kind === "video" ? { videoBitsPerSecond: 1_000_000 } : {}) }); }
-  catch (e) { recRelease(R); toast("録音を始められませんでした: " + e.message, "err"); return; }
+  catch (e) { recRelease(R); toast(tr("録音を始められませんでした: {0}", { 0: e.message }), "err"); return; }
   try { R.id = (await api("/api/recording", { action: "start", kind: kind === "video" ? "video" : "audio", mime, context, memo: R.memo, sys_audio: !!sys, mic: !!mic })).id; }
-  catch (e) { recRelease(R); toast("サーバーに録音を作れませんでした: " + e.message, "err"); return; }
+  catch (e) { recRelease(R); toast(tr("サーバーに録音を作れませんでした: {0}", { 0: e.message }), "err"); return; }
   R.mr = mr; R.sys = !!sys; R.mic = !!mic;
   mr.ondataavailable = (e) => { if (e.data?.size) { R.queue.push({ seq: R.seq++, blob: e.data }); recPump(R); } };
   mr.onstop = () => recFinish(R);
@@ -118,7 +118,7 @@ async function recPump(R) {
       R.queue.shift(); R.failed = 0; R.size = j.size;
     } catch (e) {
       R.failed++; recBar();
-      if (R.failed === 3) toast("録音をサーバーに送れていません（ブラウザの中にためて、送り直します）: " + e.message, "err");
+      if (R.failed === 3) toast(tr("録音をサーバーに送れていません（ブラウザの中にためて、送り直します）: {0}", { 0: e.message }), "err");
       await new Promise((res) => setTimeout(res, Math.min(30_000, 2000 * R.failed)));
     }
   }
@@ -143,7 +143,7 @@ async function recDone(R) {
     const m = await api("/api/recording", { action: "stop", id: R.id, duration_ms: R.dur || Date.now() - R.t0 });
     toast(tr("{0}を保存しました（{1}・{2}）", { 0: recLabel(R.kind), 1: recFmt(m.duration_ms), 2: recSize(m.size) }));
     if (!R.memo && R.memoObj?.id) await api("/api/recording", { action: "link", id: R.id, memo: R.memoObj.id }).catch(() => {});   // 録音中に保存したメモに結びつける
-  } catch (e) { toast("止める処理に失敗しました（録音のファイルは残っています）: " + e.message, "err"); }
+  } catch (e) { toast(tr("止める処理に失敗しました（録音のファイルは残っています）: {0}", { 0: e.message }), "err"); }
   Object.assign(REC, { on: false, cur: null });
   recBar(); loadRecs(true);
 }

@@ -32,14 +32,14 @@ function packView({ route, title, render, after, icon, group, key, chat }) {
 // ---------- 本体の外のパックの画面（枠の中）。本体の画面・API には触れず、窓口（PACK_BROKER）だけを通す ----------
 // sandbox="allow-scripts"（allow-same-origin なし）なので、枠の中は本体と別のオリジンになる。通信はサーバーの CSP で止める（tools/packs.py の frame_file）
 function packFrame({ pack, route, title, file, after, group, key, icon }) {
-  packView({ route, title, after, group, key, icon: packIconPath(icon), render: () => `${packSubHead(route)}<div class="pk-frame-wrap"><iframe class="pk-frame" data-pack-frame="${esc(pack)}" data-pack-route="${esc(route)}" sandbox="allow-scripts" allow="clipboard-write"
-    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(title)}" referrerpolicy="no-referrer"></iframe></div>` });
+  packView({ route, title, after, group, key, icon: packIconPath(icon), render: () => `${packSubHead(route)}<div class="pk-frame-wrap"><iframe class="pk-frame" name="dayshirube-lang=${uiLanguage}" data-pack-frame="${esc(pack)}" data-pack-route="${esc(route)}" sandbox="allow-scripts" allow="clipboard-write"
+    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(tr(title))}" referrerpolicy="no-referrer"></iframe></div>` });
 }
 
 // 本体の外のパックが今日の画面に出す小さな欄（pack.yaml の cards）。枠の中で動き、窓口は画面と同じ
 function packSlotFrame({ pack, slot, file, title, height }) {
-  packSlotAdd(slot, () => `<section class="panel pk-slot-card"><iframe class="pk-slot-frame" data-pack-frame="${esc(pack)}" data-pack-route="" sandbox="allow-scripts"
-    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(title)}" style="height:${+height || 160}px" referrerpolicy="no-referrer"></iframe></section>`);
+  packSlotAdd(slot, () => `<section class="panel pk-slot-card"><iframe class="pk-slot-frame" name="dayshirube-lang=${uiLanguage}" data-pack-frame="${esc(pack)}" data-pack-route="" sandbox="allow-scripts"
+    src="/pack-frame/${encodeURIComponent(pack)}/${file.split("/").map(encodeURIComponent).join("/")}" title="${esc(tr(title))}" style="height:${+height || 160}px" referrerpolicy="no-referrer"></iframe></section>`);
 }
 
 // 切り替えの中の画面なら、枠の上に切り替え（使い方 ／ パックを作る など）を出す

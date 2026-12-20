@@ -64,7 +64,7 @@ function viewLesson() {
   const back = `<button type="button" class="btn sm" data-nbl-close>${I.left}${tr("ノート")}</button>`;
   if (!d || !window.PackBlocks) {
     nblLoad();
-    return `<div class="nbl"><div class="nbl-bar">${back}</div><div class="empty">${tr("読み込み中…")}</div></div>`;
+    return `<div class="nbl"><div class="nbl-bar">${back}</div>${DSUI.loading("doc")}</div>`;
   }
   const pages = x?.pages || [], at = x ? x.i : 0, ans = (NBL.answers[path] ||= {});
   const pb = (NBL.blocks = []), ctx = { base: "" };

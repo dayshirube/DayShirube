@@ -13,7 +13,7 @@ async function loadPc(force = false) {
   if (!PC.data) { const c = lastGet("pc"); if (c?.v?.win || c?.v?.mac) { PC.data = c.v; PC.stale = true; } }
   PC.loading = true; if (force) render(false);
   try { const r = await apiGet("/api/pc"); PC.data = r; PC.stale = false; if (Object.keys(r.mac || r.win || {}).length) lastSet("pc", r); }
-  catch (e) { if (PC.stale) toast("PC の状態を取り直せませんでした（前回の値を出しています）: " + e.message, "err"); else PC.data = { error: e.message }; PC.stale = false; }
+  catch (e) { if (PC.stale) toast(tr("PC の状態を取り直せませんでした（前回の値を出しています）: {0}", { 0: e.message }), "err"); else PC.data = { error: e.message }; PC.stale = false; }
   PC.loading = false; if (pcViewActive()) render(false);
 }
 async function pcAction(body, done) {
@@ -249,7 +249,7 @@ document.addEventListener("click", (e) => {
   const q = el.closest("[data-pc-quit]");
   if (q) {
     const name = q.dataset.name;
-    askOk(`${name} を終了しますか？\n保存していない内容があれば、${name} が確認を出します（強制終了ではありません）。DayShirube をこのアプリで開いているなら、この画面も閉じます。`, { ok: tr("終了する") })
+    askOk(tr("{0} を終了しますか？\n保存していない内容があれば、{0} が確認を出します（強制終了ではありません）。DayShirube をこのアプリで開いているなら、この画面も閉じます。", { 0: name }), { ok: tr("終了する") })
       .then((ok) => ok && pcAction({ action: "quit_app", path: q.dataset.pcQuit }, (r) => tr("{0} に終了を伝えました", { 0: r.quit || name })));
     return;
   }

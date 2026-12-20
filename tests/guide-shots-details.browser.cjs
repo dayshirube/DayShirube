@@ -10,8 +10,10 @@ const { once } = require("node:events");
 const { spawn, execFileSync } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
 const pcSample = require("./sample-pc.cjs");
+const { L, locale } = require("./guide-lang.cjs");   // GUIDE_LANG=en: English screens
 const { sample, day, bday } = require("./sample-workspace.cjs");
 
+const tab = (ja, en) => locale === "ja-JP" ? ja : en;   // too short to list in guide-lang.cjs
 const core = path.resolve(__dirname, "..");
 const [, , , , out, ...wanted] = process.argv;
 const NOW = new Date(`${day(0)}T10:40:00+09:00`);
@@ -38,7 +40,7 @@ async function run() {
     const work = path.join(ws + "-work", "web"), home = path.join(ws, ".shot-home");
     sample(ws, work); fs.mkdirSync(home);
     const personal = path.join(ws, "data/personal_schedule.yaml");
-    fs.appendFileSync(personal, `  - id: 00000000-0000-4000-8000-000000000002\n    start: "08:00"\n    end: "08:30"\n    title: 朝の散歩\n`);
+    fs.appendFileSync(personal, `  - id: 00000000-0000-4000-8000-000000000002\n    start: "08:00"\n    end: "08:30"\n    title: ${L("朝の散歩")}\n`);
     const probe = net.createServer().listen(0, "127.0.0.1"); await once(probe, "listening");
     const { port } = probe.address(); await new Promise(done => probe.close(done));
     const origin = "http://127.0.0.1:" + port;
@@ -51,7 +53,7 @@ async function run() {
       await new Promise(done => setTimeout(done, 100));
     }
     browser = await launch();
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: "ja-JP", timezoneId: "Asia/Tokyo", reducedMotion: "reduce", colorScheme: "light" });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale, timezoneId: "Asia/Tokyo", reducedMotion: "reduce", colorScheme: "light" });
     page.setDefaultTimeout(10000);
     await page.clock.setFixedTime(NOW);
     await page.addInitScript(() => {
@@ -60,7 +62,8 @@ async function run() {
 
     const isChat = url => url.pathname === "/api/chat";
     // A chat with canned conversations. Returns a function that removes the canned replies again.
-    const chat = async ({ sessions = [], running = [], history = [], agents = [claude], extra = {}, panes, unread = [], events = {} }) => {
+    const chat = async options => {
+      const { sessions = [], running = [], history = [], agents = [claude], extra = {}, panes, unread = [], events = {} } = L(options);
       await page.route(isChat, route => {
         const query = new URL(route.request().url()).searchParams;
         if (query.has("job")) return route.fulfill({ json: { events: events[query.get("job")] || [], next: 1, done: false } });
@@ -114,18 +117,18 @@ async function run() {
         await page.locator("[data-chat-panel]").click();
         const dock = page.locator("#drawer.dock.open");
         await page.waitForTimeout(1500);   // the list of documents arrives after the panel
-        await dock.locator("[data-chp-q]").fill("構成");
+        await dock.locator("[data-chp-q]").fill(L("トップページの構成"));
         await dock.locator(".chp-hits [data-chat-docpick]").first().click();
-        await dock.getByRole("heading", { name: "トップページの構成" }).first().waitFor();
+        await dock.getByRole("heading", { name: L("トップページの構成") }).first().waitFor();
         await page.evaluate(() => document.activeElement?.blur());
         await save(name);
       },
       "chat-live-speech": async name => {
         await page.addInitScript(() => localStorage.removeItem("focus-chat-voice"));
-        await page.route("**/api/voice/speech", route => route.fulfill({ json: { ready: true, autoRead: true } }));
+        await page.route("**/api/voice/speech", route => route.fulfill({ json: { ready: true } }));
         await chat({ sessions: [{ id: "voice", title: "予定", agent: "claude" }], history: [{ role: "user", text: "明日の予定は？" }, { role: "assistant", text: "午後は会議です。" }] });
         await page.locator("[data-ct-voice]").last().click();
-        await page.waitForFunction(() => document.querySelector("[data-ct-auto]")?.checked);
+        await page.locator("[data-ct-auto]").check();
         await page.evaluate(() => document.activeElement?.blur());
         await save(name, page.locator(".ct-speech-settings"));
       },
@@ -139,7 +142,7 @@ async function run() {
       },
       "chat-claude-speed": async name => {
         await chat({});
-        await page.locator(".chat-ctl .chat-pick", { hasText: "Opus の高速モード" }).locator("[data-chat-pick]").click();
+        await page.locator(".chat-ctl .chat-pick", { hasText: L("Opus の高速モード") }).locator("[data-chat-pick]").click();
         await save(name, page.locator(".chat-pick.open [role=listbox]"));
       },
       "chat-development-branch": async name => {
@@ -181,7 +184,7 @@ async function run() {
         await save(name, page.locator("dialog[open]"));
       },
       "ics-subscriptions": async name => {
-        await page.route("**/api/ics**", route => route.fulfill({ json: { feeds: [{ id: "team", name: "共有予定表", updated: `${day(0)}T09:30:00+09:00` }], events: [] } }));
+        await page.route("**/api/ics**", route => route.fulfill({ json: { feeds: [{ id: "team", name: L("共有予定表"), updated: `${day(0)}T09:30:00+09:00` }], events: [] } }));
         await page.goto(origin + "/#/month"); await page.reload();
         await page.evaluate(() => { openIcsManager(() => {}); });
         await page.locator(".ics-dialog").waitFor();
@@ -190,8 +193,8 @@ async function run() {
       },
       "pc-load-history": async name => {
         const history = loadHistory();
-        await page.route("**/api/pc", route => route.request().method() === "GET" ? route.fulfill({ json: pcSample() }) : route.abort());
-        await page.route("**/api/pc/monitor?**", route => route.fulfill({ json: history }));
+        await page.route("**/api/pc", route => route.request().method() === "GET" ? route.fulfill({ json: L(pcSample()) }) : route.abort());
+        await page.route("**/api/pc/monitor?**", route => route.fulfill({ json: L(history) }));
         await page.setViewportSize({ width: 1380, height: 836 });
         await page.goto(origin + "/#/pc?event=" + history.events[0].at); await page.reload();
         await page.locator("[data-pc-monitor-target]").waitFor();
@@ -207,7 +210,7 @@ async function run() {
         await page.locator('[data-today-view="personal"]').click();
         await page.locator(".personal-tl-scroll").waitFor();
         if (await page.locator("[data-today-actual]").isChecked()) await page.locator(".ds-switch", { has: page.locator("[data-today-actual]") }).click();
-        const walk = page.locator(".personal-tl-scroll").getByText("朝の散歩").first();
+        const walk = page.locator(".personal-tl-scroll").getByText(L("朝の散歩")).first();
         await walk.waitFor();
         await walk.evaluate(el => { const box = el.closest(".personal-tl-scroll"); box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 60; });
         await save(name, page.locator(".panel", { has: page.locator(".personal-tl-scroll") }).last());
@@ -219,15 +222,17 @@ async function run() {
         await page.route(isChat, route => route.request().postDataJSON()?.message ? route.fulfill({ json: { job: "demo" } }) : route.fallback());
         await page.route(url => url.pathname === "/api/chat/stream", route => route.fulfill({ contentType: "text/event-stream", body: "data: " + JSON.stringify({ done: true, next: 3, events: [
           { k: "init", session: "11111111-1111-4111-8111-111111111111" },
-          { k: "text", id: "1", text: "**大きな組み直しは要りません。** 定例は15時15分に終わるので、料金表づくりの開始を5分だけ遅らせましょう。" }, { k: "done", ok: true }] }) + "\n\n" }));
+          { k: "text", id: "1", text: L("**大きな組み直しは要りません。** 定例は15時15分に終わるので、料金表づくりの開始を5分だけ遅らせましょう。") }, { k: "done", ok: true }] }) + "\n\n" }));
         await page.setViewportSize({ width: 1120, height: 720 });
         await page.goto(origin + "/#/today");
         await page.locator("#packAiBtn").click();
         const quick = page.locator("#screenChat");
-        await quick.locator(".chat-input").fill("定例が15分延びたら、どうしよう？");
+        await quick.locator(".chat-input").fill(L("定例が15分延びたら、どうしよう？"));
         await quick.locator(".chat-input").press("Enter");
-        await quick.getByText("5分だけ遅らせましょう").waitFor();
+        await quick.getByText(L("5分だけ遅らせましょう")).waitFor();
         await page.waitForTimeout(600);
+        // The app looks for the Japanese words in this line of the plan, so the sample keeps them; leave it out of the English photo.
+        if (locale !== "ja-JP") await page.locator(".tl-scroll").first().evaluate(el => { const line = el.closest(".panel").querySelector(".panel-head .sub"); if (line) line.textContent = ""; });
         await page.locator(".tl-scroll").first().evaluate(el => { el.closest(".panel").scrollIntoView({ block: "start" }); el.scrollTop += 120; });
         await save(name);
         await page.setViewportSize({ width: 1280, height: 800 });
@@ -235,10 +240,10 @@ async function run() {
       "mobile-task-add": async name => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(origin + "/m.html");
-        await page.getByRole("tab", { name: "タスク" }).click();
+        await page.getByRole("tab", { name: tab("タスク", "Tasks") }).click();
         await page.locator("[data-mobile-task-add]").click();
         const form = page.locator("[data-mobile-task-form]");
-        await form.locator('input[name="title"]').fill("スマホから資料を追加する");
+        await form.locator('input[name="title"]').fill(L("スマホから資料を追加する"));
         await save(name, page.getByRole("dialog"));
       },
       "quick-review": async name => {
@@ -246,14 +251,14 @@ async function run() {
         await page.goto(origin + "/m.html"); await page.reload();
         // The server counts from the real date, and the sample day is a past one on weekends, so the list is canned.
         await page.route("**/api/review-quick", route => route.fulfill({ json: { date: day(0), next: bday(1), next_plan: "none", limit: 8, note_max: 200, items: [
-          { id: "WEB-1", title: "トップページの構成を決める", status: "doing", suggest: "carry" },
-          { id: "SAL-1", title: "料金表を新しくする", status: "doing", suggest: "carry" },
-          { id: "WEB-3", title: "公開日を決める", status: "done", suggest: "done" }] } }));
-        await page.getByRole("tab", { name: "今日" }).click();
+          { id: "WEB-1", title: L("トップページの構成を決める"), status: "doing", suggest: "carry" },
+          { id: "SAL-1", title: L("料金表を新しくする"), status: "doing", suggest: "carry" },
+          { id: "WEB-3", title: L("公開日を決める"), status: "done", suggest: "done" }] } }));
+        await page.getByRole("tab", { name: tab("今日", "Today") }).click();
         await page.locator('[data-quick-review="phone"]').click();
         const dialog = page.locator(".qr-dialog");
         await dialog.locator('input[type="radio"][value="done"]').first().check({ force: true });
-        await dialog.locator('input[name="note"]').fill("構成案を共有した");
+        await dialog.locator('input[name="note"]').fill(L("構成案を共有した"));
         await save(name, dialog);
       },
     };

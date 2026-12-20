@@ -167,7 +167,7 @@ async function saveMemo() {
     M.memos = j.memos || M.memos; mcache.set("memos", (M.memos || []).slice(0, 20)); M.memoText = ""; M.memoTitle = ""; if (MED.ed) { MED.mute = true; MED.mt.load(""); MED.mute = false; } M.memoCtx = null; localStorage.removeItem("m-memo-draft"); localStorage.removeItem("m-memo-title-draft");
     const id = j.id || j.memo?.id || M.memos?.[0]?.id;
     toast(tr("メモを保存しました"), id ? { label: tr("開く"), run: () => openMemo(id) } : {});
-  } catch (e) { toast(`保存できませんでした: ${e.message}`, { err: true }); }
+  } catch (e) { toast(tr("保存できませんでした: {0}", { 0: e.message }), { err: true }); }
   M.saving = false; render();
 }
 // 会議中なら今日タブの「会議メモを書く」から、その会議の時間帯を付けてメモタブへ
@@ -229,8 +229,8 @@ function memoToAI(kind) {
   const meta = j.meta || {}, c = meta.context || {}, name = `${String(c.title || meta.title || "").replace(/^\S+\s/, "")} ${c.date || ""}`.trim();
   const title = String(meta.title || name).slice(0, 40);
   const text = kind === "minutes"
-    ? `${name} の議事録を整理して（メモ ${j.id}）。/memo の手順で、決定事項・ToDo・待ちに整えて大枠の作業フォルダの minutes/ に保存し、タスクに反映してください。`
-    : `メモ帳のメモ「${title}」（メモ ${j.id}）をタスクにして。/memo の「ふつうのメモ → タスク」の手順で、新しいタスク・既存タスクに足すもの・タスクにしないものに分けて表で見せ、確かめてから追加してください。`;
+    ? tr("{0} の議事録を整理して（メモ {1}）。/memo の手順で、決定事項・ToDo・待ちに整えて大枠の作業フォルダの minutes/ に保存し、タスクに反映してください。", { 0: name, 1: j.id })
+    : tr("メモ帳のメモ「{0}」（メモ {1}）をタスクにして。/memo の「ふつうのメモ → タスク」の手順で、新しいタスク・既存タスクに足すもの・タスクにしないものに分けて表で見せ、確かめてから追加してください。", { 0: title, 1: j.id });
   closeSheet(); M.memosAt = 0;
   chatStartNew(text, (kind === "minutes" ? tr("議事録: {0}", { 0: name }) : tr("メモをタスクに: {0}", { 0: title })).slice(0, 60));
 }

@@ -98,10 +98,10 @@ async function minOrganize(id) {
   const ids = one ? [one.id] : pend.map((m) => m.id).filter((x) => !MIN.busy.has(x));
   if (!ids.length || (one && MIN.busy.has(one.id))) { toast(tr("整理中です。終わったら知らせます")); return; }
   const name = (m) => { const c = m.context || {}; return `${(c.title || m.title || "").replace(/^\S+\s/, "")} ${c.date || ""}`.trim(); };
-  const bg = "裏で動かしていて途中では答えられないので、曖昧なところは聞かずに議事録の「確認したいこと」に残し、最後に反映した内容と確認したいことを短く報告してください。";
+  const bg = tr("裏で動かしていて途中では答えられないので、曖昧なところは聞かずに議事録の「確認したいこと」に残し、最後に反映した内容と確認したいことを短く報告してください。");
   const text = one
-    ? `${name(one)} の議事録を整理して（メモ ${one.id}）。/memo の手順で、決定事項・ToDo・待ちに整えて大枠の作業フォルダの minutes/ に保存し、タスクに反映してください。${bg}`
-    : `整理待ちの議事録を全部整理して（メモ ${ids.join("、")}）。/memo の手順で、1件ずつ決定事項・ToDo・待ちに整えて大枠の作業フォルダの minutes/ に保存し、タスクに反映してください。${bg}`;
+    ? tr("{0} の議事録を整理して（メモ {1}）。/memo の手順で、決定事項・ToDo・待ちに整えて大枠の作業フォルダの minutes/ に保存し、タスクに反映してください。", { 0: name(one), 1: one.id }) + bg
+    : tr("整理待ちの議事録を全部整理して（メモ {0}）。/memo の手順で、1件ずつ決定事項・ToDo・待ちに整えて大枠の作業フォルダの minutes/ に保存し、タスクに反映してください。", { 0: ids.join(tr("、")) }) + bg;
   const label = one ? name(one) : tr("{0}件", { 0: ids.length });
   ids.forEach((x) => MIN.busy.add(x)); if (route() === "minutes") render(false);
   toast(tr("議事録を整理しています（{0}）。終わったら知らせます", { 0: label }));

@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="brand/bridge-180.png">
   <link rel="stylesheet" href="startup.css"><!-- the mark until the first screen is drawn -->
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="usage-metrics.css">
   <link rel="stylesheet" href="ai-history.css">
   <link rel="stylesheet" href="quick-review.css">
   <link rel="stylesheet" href="md-table.css"><!-- Markdown の表（md-table.js） -->
@@ -25,9 +26,12 @@
   <link rel="stylesheet" href="screen-chat.css">
   <link rel="stylesheet" href="screen-point.css">
   <link rel="stylesheet" href="guide.css"><!-- 使い方（guide.js） -->
+  <link rel="stylesheet" href="guide-scenes.css"><!-- moving samples and folding in the guide (guide-scenes.js) -->
+  <link rel="stylesheet" href="guide-search.css"><!-- search in the guide (guide-search.js) -->
   <link rel="stylesheet" href="start.css">
   <link rel="stylesheet" href="start-assist.css">
   <link rel="stylesheet" href="start-account.css">
+  <link rel="stylesheet" href="approval-tray.css"><!-- approvals answered from any screen (approval-tray.js) -->
   <link rel="stylesheet" href="remote-approve.css"><!-- phone registration by approval (remote-approve.js) -->
   <link rel="stylesheet" href="start-buy.css">
   <link rel="stylesheet" href="pack-plan.css">
@@ -52,6 +56,8 @@
   <link rel="stylesheet" href="ai-orb.css"><!-- AI orb shared with the phone app (aiOrb in parts.js) -->
   <link rel="stylesheet" href="release-notes.css"><!-- release note articles (release-notes.js) -->
   <link rel="stylesheet" href="app-update.css"><!-- the app update card (app-update.js) -->
+  <link rel="stylesheet" href="ai-work.css">
+  <link rel="stylesheet" href="loading.css"><!-- loading screens (loading.js) -->
   <link rel="stylesheet" href="motion.css"><!-- shared motion (motion.js) -->
   <link rel="stylesheet" href="/packs.css">
   <link rel="stylesheet" id="skinCss"><!-- 設定の「見た目」で選んだ着せ替え（look.js） -->
@@ -185,12 +191,21 @@
   <script defer src="js/locales/en-nav-folders.js"></script>
   <script defer src="js/locales/en-start.js"></script>
   <script defer src="js/locales/en-release-notes.js"></script>
+  <script defer src="js/locales/en-passwords.js"></script>
   <script defer src="js/locales/en-tour.js"></script>
   <script defer src="js/locales/en-bots.js"></script>
   <script defer src="js/locales/en-packs.js"></script><!-- パックのストアの英訳 -->
+  <script defer src="js/locales/en-research.js"></script><!-- AI research -->
+  <script defer src="js/locales/en-screens.js"></script><!-- themes, times, tools, requests to the AI -->
   <script defer src="js/locales/en-pack-remix.js"></script>
   <script defer src="js/locales/en-slides.js"></script><!-- スライドのパックの英訳 -->
   <script defer src="js/locales/en-skills.js"></script><!-- 新しいスキルの案の英訳 -->
+  <script defer src="js/locales/translations.js"></script>
+  <script defer src="js/locales/spare.js"></script>
+  <script defer src="js/locales/guide-scenes.js"></script>
+  <script defer src="js/locales/cli-updates.js"></script>
+  <script defer src="js/locales/core-messages.js"></script>
+  <script defer src="js/locales/pack-messages.js"></script>
   <script defer src="js/core/i18n.js"></script>
   <script defer src="js/core/ask-actions.js"></script>
   <script defer src="js/core/ai-request-id.js"></script>
@@ -250,8 +265,10 @@
   <script defer src="js/features/secrets.js"></script>
   <script defer src="js/features/minutes.js"></script>
   <script defer src="js/features/last-value.js"></script>
+  <script defer src="js/features/allowance-overview.js"></script>
   <script defer src="js/features/claude.js"></script>
   <script defer src="js/features/agent-setup.js"></script>
+  <script defer src="js/features/cli-updates.js"></script>
   <script defer src="js/features/skill-effects.js"></script>
   <script defer src="js/features/toolbox.js"></script>
   <script defer src="js/features/ai-history.js"></script>
@@ -268,10 +285,12 @@
   <script defer src="js/core/chat-markdown.js"></script>
   <script defer src="js/core/command-words.js"></script>
   <script defer src="js/core/chat-options.js"></script>
+  <script defer src="js/core/chat-recap-turns.js"></script>
   <script defer src="js/core/chat-title-suggestion.js"></script>
   <script defer src="js/features/chat-content.js"></script>
   <script defer src="js/features/chat-choices.js"></script>
   <script defer src="js/features/chat-approve.js"></script>
+  <script defer src="js/features/approval-tray.js"></script>
   <script defer src="js/features/chat-open-app.js"></script>
   <script defer src="js/features/chat-attach.js"></script>
   <script defer src="js/features/voice-whisper.js"></script>
@@ -283,6 +302,8 @@
   <script defer src="js/features/chat-delegate-card.js"></script>
   <script defer src="js/features/chat-scroll.js"></script>
   <script defer src="js/features/chat-title.js"></script>
+  <script defer src="js/features/ai-auto-switch.js"></script>
+  <script defer src="js/features/chat-routing.js"></script>
   <script defer src="js/features/chat-handoff.js"></script>
   <script defer src="js/features/chat-steps.js"></script>
   <script defer src="js/features/chat-status.js"></script>
@@ -324,6 +345,8 @@
   <script defer src="js/features/start-projects.js"></script>
   <script defer src="js/features/start-phone.js"></script>
   <script defer src="js/features/start.js"></script>
+  <script defer src="js/features/guide-scenes.js"></script>
+  <script defer src="js/features/guide-search.js"></script>
   <script defer src="js/features/guide.js"></script>
   <script defer src="js/features/next-step.js"></script>
   <script defer src="js/features/settings.js"></script>
@@ -356,6 +379,9 @@
   <script defer src="js/features/pack-github.js"></script>
   <script defer src="js/features/pack-notify.js"></script><!-- パックの窓口 notify.at（スマホへの知らせ。packs.js の後） -->
   <script defer src="js/features/bots-today.js"></script><!-- 「今日」の bot から（packSlotAdd を使うので packs.js の後） -->
+  <script defer src="js/features/ai-dashboard.js"></script>
+  <script defer src="js/features/spare-plans.js"></script>
+  <script defer src="js/features/spare.js"></script><!-- work for spare quota (needs packs.js) -->
   <script defer src="js/features/pack-code-fork.js"></script>
   <script defer src="js/features/pack-remix.js"></script><!-- copy a framed pack into your own -->
   <script defer src="js/features/pack-code-resolve.js"></script>
@@ -394,6 +420,8 @@
   <script defer src="js/core/motion.js"></script>
   <script defer src="js/features/narrow-search.js"></script>
   <script defer src="js/features/notify-presence.js"></script>
+  <script defer src="js/locales/usage-metrics.js"></script>
+  <script defer src="js/features/usage-metrics.js"></script>
   <script defer src="js/core/boot.js"></script>
 </body>
 </html>

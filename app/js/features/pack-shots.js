@@ -23,7 +23,7 @@ function packShotsFor(p, limit = 1) {
   return packFeatureItems(p).flatMap(f => packShots(f, 1)).slice(0, limit);
 }
 
-const packShotImg = s => `<img src="${esc(s.src)}" alt="${esc(s.alt)}" loading="lazy" decoding="async" draggable="false">`;
+const packShotImg = s => `<img src="${esc(s.src)}" alt="${esc(tr(s.alt || ""))}" loading="lazy" decoding="async" draggable="false">`;
 
 // カードの上の写真。無ければアイコンの帯
 function packShotHtml(p, { limit = 1 } = {}) {

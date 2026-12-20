@@ -143,6 +143,27 @@ class ChatHandoff(unittest.TestCase):
             time.sleep(.01)
         self.fail("ジョブが終わりませんでした")
 
+    def test_codex_auto_promotes_an_underestimated_workflow_and_remembers_it(self):
+        import chat_plan
+        self.profile["preferences"]["skill_pick"] = True
+        result = {"skills": [{"name": "trend", "probability": 0.94}], "sec": 0,
+                  "extra": [{"type": "choice", "choice": v} for v in ("standard", "off", "light")]}
+        with patch("skill_pick.available", return_value=[{"name": "trend", "description": "Create an issue"}]), \
+                patch("cloud_link.load", return_value=None), patch("skill_pick.pick", return_value=result):
+            self.finished(tasks.chat_start("今日の分をお願い", None, "auto", "safe", agent="codex"))
+        self.assertEqual(self.codex_request("thread/start")["model"], "gpt-6.2-sol")
+        self.assertEqual(chat_plan.saved(self.root, CODEX)["depth"], "standard")
+        log = self.root / ".bridge" / "chat_plan_log.jsonl"
+        self.assertEqual(json.loads(log.read_text())["how"], "workflow")
+        with patch("skill_pick.for_claude", return_value=("", None, None)):
+            self.finished(tasks.chat_start("続けて", CODEX, "auto", "safe", agent="codex"))
+        self.assertEqual(self.codex_request("thread/resume")["model"], "gpt-6.2-sol")
+
+    def test_manual_codex_model_survives_a_multi_step_request(self):
+        self.finished(tasks.chat_start("Research the options, then write and verify the report", None,
+                                       "gpt-6.1-terra", "safe", agent="codex"))
+        self.assertEqual(self.codex_request("thread/start")["model"], "gpt-6.1-terra")
+
     def test_payment_credentials_stay_out_of_agent_requests(self):
         key = "sk_test_" + secrets.token_hex(16)
         self.claude[1:] = [event("result", is_error=False, result="OK")]

@@ -1,0 +1,1 @@
+- See when Claude Code or Codex has fallen behind, in the bell and in Settings → AI, and update it there the way it was installed.

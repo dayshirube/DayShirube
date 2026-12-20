@@ -32,24 +32,32 @@ const chatTools = (() => {
   }
   function banner(p) {
     const from = origin(p);
-    return `<div class="ct-catch" hidden></div>` + (!from ? "" : `<div class="ct-branch">${I.corner}<b>${tr("ここだけ聞く")}</b>
+    return `<div class="ct-catch" hidden></div><div class="ct-recap-slot"></div>` + (!from ? "" : `<div class="ct-branch">${I.corner}<b>${tr("ここだけ聞く")}</b>
       <span>${esc(chatSess(from)?.title || tr("元の会話"))}</span>${buttons(["back"])}</div>`);
   }
   // Quiet icons under a finished reply and beside a sent message.
   const act = (attr, icon, label, tip) => `<button type="button" class="ds-btn icon ghost ct-act" ${attr} aria-label="${tr(label)}" data-tip="${tr(label)}${tip ? "|" + tr(tip) : ""}">${I[icon]}</button>`;
   // Keep reply actions usable even when speech support fails to load.
   let speechButtons = () => "";
-  import("./chat-speech.js").then(({ button }) => {
+  let startSpeech, mountTalk, mountRecap;
+  import("./chat-speech.js").then(({ button, startReply, mountConversation }) => {
+    mountTalk = mountConversation;
+    startSpeech = startReply;
     speechButtons = button;
+    mountTalk();
     for (const row of document.querySelectorAll(".chat-msg.ai .ct-acts")) {
       if (!row.querySelector("[data-ct-speak]")) row.insertAdjacentHTML("beforeend", button());
     }
   }).catch(error => console.warn("Speech controls unavailable", error));
+  import("./chat-recap.js").then(module => { mountRecap = module.mount; mountRecap(); })
+    .catch(error => console.warn("Chat summary unavailable", error));
+  const recap = p => route() === "chat" && p?.cur
+    ? `<button type="button" class="icon-btn sm" data-ct-recap ${p.msgs.some(reply) ? "" : "hidden"} aria-expanded="false" aria-label="${tr("これまでの内容を聞く")}" data-tip="${tr("これまでの内容を聞く")}|${tr("2〜3文にまとめて、文字と声で出します")}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg></button>` : "";
   const actions = () => `<div class="ct-acts">${act("data-ct-copy", "copy", "返事をコピー", "Markdown のままコピーします")}${speechButtons()}</div>`;
   const userActions = () => `<div class="ct-acts ct-user-acts">${act("data-ct-copy", "copy", "コピー")}${act("data-ct-reuse", "edit", "直して送る", "この文を入力欄に入れます。前のやりとりは消えずに残ります")}</div>`;
   // The outline only helps once a chat has a few turns.
-  const outline = p => route() === "chat" && p?.cur && p.msgs.filter(m => m.role === "user").length >= 2
-    ? `<button type="button" class="icon-btn sm" data-ct-open="index" aria-label="${tr("会話の目次")}" data-tip="${tr("会話の目次")}|${tr("質問・見出し・付箋を探して移動します")}">${I.list}</button>` : "";
+  const outline = p => recap(p) + (route() === "chat" && p?.cur && p.msgs.filter(m => m.role === "user").length >= 2
+    ? `<button type="button" class="icon-btn sm" data-ct-open="index" aria-label="${tr("会話の目次")}" data-tip="${tr("会話の目次")}|${tr("質問・見出し・付箋を探して移動します")}">${I.list}</button>` : "");
   // Time tools start from an empty chat, next to the usual suggestions.
   const starters = () => route() !== "chat" ? "" : `<div class="chat-sugg ct-starters">${[["time", "今の空き時間でできること"], ["schedule", "予定が延びたらどうなる？"]]
     .map(([k, label]) => `<button type="button" class="chip" data-ct-open="${k}">${I[icons[k]]}${tr(label)}</button>`).join("")}</div>`;
@@ -63,6 +71,8 @@ const chatTools = (() => {
     if (focus && CH.panes.includes(p)) (panel.trigger?.isConnected && panel.trigger.offsetWidth ? panel.trigger : chatTa(CH.panes.indexOf(p)))?.focus({ preventScroll: true });
   }
   function mount() {
+    mountTalk?.();
+    mountRecap?.();
     const active = route() === "chat";
     if (selection && (!active || !selection.msg.isConnected)) hide();
     CH.panes.forEach((p, i) => {
@@ -295,7 +305,7 @@ const chatTools = (() => {
     const ctx = pick || (row ? { message: p.msgs[+row.dataset.ctMsg], data: b.dataset.ctData, source: b } : b.closest(".ct-panel") ? panels.get(p) : {});
     open(p, b.dataset.ctOpen, pick?.msg.querySelector(".ct-act") || b, ctx);
   });
-  return { open, mount, close, go, stored, actions, userActions, outline, starters, banner, started, append, reply, textOf };
+  return { startSpeech: run => startSpeech?.(run), open, mount, close, go, stored, actions, userActions, outline, starters, banner, started, append, reply, textOf };
 })();
 
 // Copy a whole message, or put a sent message back in the input to fix and send again.

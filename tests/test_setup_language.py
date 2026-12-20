@@ -58,6 +58,9 @@ class InitialLanguageTest(unittest.TestCase):
                 return yaml.safe_load(ui.read_text(encoding="utf-8"))["language"]
 
             self.assertEqual(run("en"), "en")
+            misc = yaml.safe_load((ws / "data" / "projects" / "misc.yaml").read_text(encoding="utf-8"))
+            self.assertEqual((misc["id"], misc["name"], misc["short"]), ("misc", "Other and admin", "Admin"))
+            self.assertNotRegex(misc["goal"], "[ぁ-んァ-ヶ一-龥]")
             self.assertEqual(run("ja"), "en")
 
 

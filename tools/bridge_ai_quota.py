@@ -78,7 +78,7 @@ def monthly_usage(ws: Path, prices: dict | None = None) -> dict:
         if str(record.get("at") or "")[:7] != m:
             continue
         job = record.get("job")
-        if job in ("route", "skill_pick", "suggest", "chat-title"):
+        if job in ("route", "skill_pick", "suggest", "chat-title", "chat-recap"):
             job = "assistant"
         add(job if job in ("morning", "next", "answer", "assistant") else "other",
             float(record.get("cost") or 0))

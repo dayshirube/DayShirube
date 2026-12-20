@@ -32,7 +32,7 @@
   // The screen may propose a prompt, but only the person's answer to this dialog starts a chat.
   async function logReport({ scope, text, label }, port) {
     if (text === undefined) return port.postMessage({ report: jobs.get(scope) || (await read())?.logReports?.[scope] });
-    if (typeof text !== "string" || !text.startsWith("クラウド監視の記録を分析してください。") || text.length > 4000 ||
+    if (typeof text !== "string" || !/^(クラウド監視の記録を分析してください。|Analyze the cloud monitoring records\.)/.test(text) || text.length > 4000 ||
         typeof label !== "string" || label.length > 120 || document.querySelector("dialog[open]") || jobs.get(scope)?.state === "running")
       return port.postMessage({ state: "busy" });
     const title = tr("ログ分析") + " ・ " + label;

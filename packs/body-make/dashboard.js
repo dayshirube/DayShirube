@@ -123,8 +123,9 @@
   }
   function view() {
     for (const k of Object.keys(menus)) delete menus[k];
-    const info = !SERVED ? tr("編集サーバーで開くと、毎日の計測を記録できます。") : state.error || (!state.ready ? tr("計測を読み込み中…") : "");
+    const info = !SERVED ? tr("編集サーバーで開くと、毎日の計測を記録できます。") : state.error;
     if (info) return `<div class="bm-app"><div class="bm-card bm-message" role="status">${esc(info)} ${state.error ? `<button class="btn sm" data-bm-reload>${tr("読み直す")}</button>` : ""}</div></div>`;
+    if (!state.ready) return `<div class="bm-app">${DSUI.loading("stats")}</div>`;
     const chosen = selection();
     return `<div class="bm-app"><div class="bm-dashboard">${BodyComparison.render(chosen,state,menu,icon(cube))}<div class="bm-trend-col">${weightPanel()}${fatPanel()}</div>
       ${groupsPanel(chosen)}</div>${history()}</div>`;

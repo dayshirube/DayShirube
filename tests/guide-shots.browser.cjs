@@ -1,4 +1,5 @@
 // node tests/guide-shots.browser.cjs <playwright-core> - [保存先（既定 app/guide/ja/images）]
+// GUIDE_LANG=en takes the same photos on the English screens, into app/guide/en/images (guide-lang.cjs).
 // 使い方（#/guide）に載せる画面の写真を、見本のデータで撮り直す。画面を変えたら実行して、写真をコミットする。
 // The other photos (cards, menus, screens with a special state) come from tests/guide-shots-more.browser.cjs.
 // 見本のデータは架空のもの（人名・大枠・タスク）。テンプレートのワークスペースに足し、別のポートの試験サーバーで開く。
@@ -9,9 +10,10 @@ const net = require("node:net");
 const { once } = require("node:events");
 const { spawn, execFileSync } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { L, locale, images } = require("./guide-lang.cjs");
 
 const core = path.resolve(__dirname, "..");
-const out = path.resolve(process.argv[4] || path.join(core, "app/guide/ja/images"));
+const out = path.resolve(process.argv[4] || images);
 
 const { sample, day, bday, iso, base } = require("./sample-workspace.cjs");
 const pcSample = require("./sample-pc.cjs");
@@ -65,10 +67,10 @@ async function run() {
     }
     fs.mkdirSync(out, { recursive: true });
     browser = await launch();
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: "ja-JP", timezoneId: "Asia/Tokyo", reducedMotion: "reduce", colorScheme: "light" });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale, timezoneId: "Asia/Tokyo", reducedMotion: "reduce", colorScheme: "light" });
     page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => console.error("pageerror:", e.message, (e.stack || "").split("\n").slice(0, 3).join(" | ")));
-    await page.route("**/api/pc", (r) => r.request().method() === "GET" ? r.fulfill({ json: pcSample() }) : r.abort());
+    await page.route("**/api/pc", (r) => r.request().method() === "GET" ? r.fulfill({ json: L(pcSample()) }) : r.abort());
     await page.route("**/api/claude*", (r) => r.fulfill({ json: agentSample(work, ws) }));
     // ランチャーに自動で並ぶアプリは、撮る PC に入っているものではなく見本にする
     await page.route((u) => u.pathname === "/api/launcher", async (r) => { if (r.request().method() !== "GET") return r.continue(); const res = await r.fetch(); const j = await res.json();
@@ -86,8 +88,8 @@ async function run() {
     };
     const activityApi = (url) => url.pathname === "/api/activity";
     await page.route(activityApi, (r) => r.fulfill({ json: { blocks: [
-      { s: 480, e: 505, title: "サイトの公開手順を整理", session: "sample-activity-1", project: "web" },
-      { s: 502, e: 520, title: "公開前の確認事項", session: "sample-activity-2", project: "web" },
+      { s: 480, e: 505, title: L("サイトの公開手順を整理"), session: "sample-activity-1", project: "web" },
+      { s: 502, e: 520, title: L("公開前の確認事項"), session: "sample-activity-2", project: "web" },
     ] } }));
     await shot("today-activity-details", "#/today", '[data-today-view="personal"]', async () => {
       await page.locator('[data-today-view="personal"]').click();
@@ -110,9 +112,9 @@ async function run() {
           w.ai_h = Math.round(sum / 6) / 10; w.focus_h = Math.round((w.focus_h + w.ai_h) * 10) / 10;
           render(false);
         });
-        await page.getByRole("button", { name: "土日を表示" }).click();
+        await page.getByRole("button", { name: L("土日を表示") }).click();
       },
-      memo: () => page.getByText("朝会のメモ").first().click(),   // 見本のメモを開いた状態で
+      memo: () => page.getByText(L("朝会のメモ")).first().click(),   // 見本のメモを開いた状態で
       start: async () => {
         await page.locator('[data-preview="skin"][value="skin-aurora"]').click();
         await page.locator('[data-preview="theme"][value="dark"]').click();
@@ -122,11 +124,11 @@ async function run() {
         await page.locator('[data-look-add="skin-sumi"]').click();
         await page.locator('[data-look-fork="skin-sumi"]').waitFor();
       },
-      chat: () => page.getByText("読み込み中…").first().waitFor({ state: "detached" }).catch(() => {}),
+      chat: () => page.getByText(L("読み込み中…")).first().waitFor({ state: "detached" }).catch(() => {}),
       docs: async () => {   // 作業フォルダ web の資料を開いた状態で
         await page.locator(".view").getByText("web", { exact: true }).first().click();
         await page.locator(".view").getByText("docs", { exact: true }).first().click();
-        await page.getByText(/トップページの構成/).first().click();
+        await page.getByText(new RegExp(L("トップページの構成"))).first().click();
         await page.locator(".md-body h1").first().waitFor();
       },
     };
@@ -165,18 +167,18 @@ async function run() {
     await page.route(url => url.pathname === "/api/chat", r => {
       const query = new URL(r.request().url()).searchParams;
       if (!query.has("session")) return r.fulfill({ json: {
-        sessions: [{ id: replySession, title: "サイト公開の準備", cwd: work, agent: "codex" }],
+        sessions: [{ id: replySession, title: L("サイト公開の準備"), cwd: work, agent: "codex" }],
         agents: [{ id: "codex", label: "Codex", ok: true, models: [], modes: [] }],
       } });
       return r.fulfill({ json: { history: [
-        { role: "user", text: "公開前のチェックリストを更新して" },
+        { role: "user", text: L("公開前のチェックリストを更新して") },
         ...Array.from({ length: 9 }, (_, i) => ({ role: "tool", name: "Edit", path: path.join(work, "docs", `note-${i + 1}.md`) })),
-        { role: "assistant", text: "公開前のチェックリストを更新しました。\n\nスマホでの表示、問い合わせフォーム、公開日の案内を確認できるようにしました。公開日は定例で決めましょう。" },
+        { role: "assistant", text: L("公開前のチェックリストを更新しました。\n\nスマホでの表示、問い合わせフォーム、公開日の案内を確認できるようにしました。公開日は定例で決めましょう。") },
       ] } });
     });
     await page.setViewportSize({ width: 1280, height: 500 });
     await shot("chat-notice", "#/chat?session=" + replySession, ".chat-files summary", async () => {
-      await page.locator(".chat-where-title").getByText("サイト公開の準備").waitFor();
+      await page.locator(".chat-where-title").getByText(L("サイト公開の準備")).waitFor();
     }, ".chat-main");
     await page.setViewportSize({ width: 1280, height: 800 });
     await shot("chat-top-menu", "#/chat?session=" + replySession, ".chat-files summary", async () => {
@@ -192,7 +194,7 @@ async function run() {
     await page.locator("[data-ct-close]").click();
     await page.unroute(url => url.pathname === "/api/chat");
 
-    await page.route("**/api/notify-history", r => r.fulfill({ json: {
+    await page.route("**/api/notify-history", r => r.fulfill({ json: L({
       unread: 5, through: 5, items: [
         { id: "approval", kind: "chat-approval", title: "サイト公開の準備", link: replySession, created: Date.parse(`${day(0)}T10:25:00+09:00`) / 1000 },
         { id: "failed", kind: "chat-failed", title: "公開前のリンクを確認する", link: "sample-failed", created: Date.parse(`${day(0)}T10:15:00+09:00`) / 1000 },
@@ -200,7 +202,7 @@ async function run() {
         { id: "overdue", kind: "overdue", title: "新しいサイトの公開日を決める", link: "WEB-3", created: Date.parse(`${day(0)}T10:05:00+09:00`) / 1000 },
         { id: "followup", kind: "followup", title: "制作会社から見積もりをもらう", link: "WEB-2", created: Date.parse(`${day(0)}T10:00:00+09:00`) / 1000 },
       ],
-    } }));
+    }) }));
     await shot("notifications", "#/today", '#view[data-route="today"] .now-card', async () => {
       await page.mouse.move(page.viewportSize().width / 2, 2);
       await page.locator("#notifyBtn").click();
@@ -218,7 +220,7 @@ async function run() {
       }
     });
     // A tab group in the sidebar, opened (the sidebar shows while the pointer is at the left edge)
-    await page.evaluate(() => { D.ui = { ...D.ui, nav_folders: [{ name: "ときどき見る", routes: ["people", "retro"] }] }; applyNav(); });
+    await page.evaluate(name => { D.ui = { ...D.ui, nav_folders: [{ name, routes: ["people", "retro"] }] }; applyNav(); }, L("ときどき見る"));
     await page.mouse.move(page.viewportSize().width / 2, 400);
     await page.mouse.move(2, 400);
     await page.locator("#nav > [data-nav-folder]").click();
@@ -241,19 +243,19 @@ async function run() {
     // 作るタブ: 着せ替えの派生を1つ作り、その「…」を開いて写す
     await page.goto(origin + "/#/settings?tab=look");
     await page.waitForFunction(() => typeof lookEdOpen === "function");
-    await page.evaluate(async () => {
+    await page.evaluate(async name => {
       await lookEdOpen("skin-sumi", true);
-      LOOK_ED.name = "和紙と緑";
+      LOOK_ED.name = name;
       for (const mode of ["light", "dark"]) LOOK_ED.theme[mode] = { ...(LOOK_ED.theme[mode] || {}), accent: mode === "light" ? "#3f7d5c" : "#7fc4a0" };
       await lookEdSave();
       // 保存すると派生が入って見た目が変わるので、写す前に止める（作るタブではスイッチが切れた状態で写る）
-      const made = D.packs.find((p) => p.name === "和紙と緑");
+      const made = D.packs.find((p) => p.name === name);
       D.packs = (await api("/api/packs", { id: made.id, enabled: false, confirm: false })).packs;
-    });
+    }, L("和紙と緑"));
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.goto(origin + "/#/packs?tab=create"); await page.reload();
     await shot("pack-create", "#/packs?tab=create", ".pk-create-start", async () => {
-      await page.locator(".pk-row", { hasText: "和紙と緑" }).locator(".pk-manage-menu summary").click();
+      await page.locator(".pk-row", { hasText: L("和紙と緑") }).locator(".pk-manage-menu summary").click();
       await page.evaluate(() => document.scrollingElement.scrollTo(0, 0));
     });
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -262,13 +264,13 @@ async function run() {
     await page.setViewportSize({ width: 390, height: 780 });
     await shot("mobile", "m.html", "main *, #app *, body > *");
     await page.route("**/api/mobile-connection", (route) => route.fulfill({
-      json: { computer: "仕事用 Mac", registered: true, device: "仕事用 iPhone", cloud_url: "https://app.dayshirube.com",
+      json: { computer: L("仕事用 Mac"), registered: true, device: L("仕事用 iPhone"), cloud_url: "https://app.dayshirube.com",
         version: fs.readFileSync(path.join(core, "VERSION"), "utf8").trim() },
     }));
     await shot("mobile-settings", "m.html", ".m-tabs", async () => {
       await page.locator('[data-tab="more"]').click();
       await page.locator('[data-open-tab="settings"]').click();
-      await page.getByText("接続中", { exact: true }).waitFor();
+      await page.getByText(L("接続中"), { exact: true }).waitFor();
     });
   } finally {
     await browser?.close();

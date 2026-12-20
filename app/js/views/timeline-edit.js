@@ -17,11 +17,11 @@ function planBlocks() {
 async function saveBlocks(blocks, change) {
   try {
     const d = VDAY();
-    const j = await api("/api/daily", { date: iso(d), blocks, change: same(d, TODAY) ? change : `${mdw(d)}の${change}` });
+    const j = await api("/api/daily", { date: iso(d), blocks, change: same(d, TODAY) ? change : tr("{0}の{1}", { 0: mdw(d), 1: change }) });
     apply(j.data);
     toast(tr("時間割を更新しました"), "ok", { label: tr("元に戻す"), run: () => undoChange(j.result.undo) });
     return true;
-  } catch (err) { toast(`保存できませんでした: ${err.message}`, "err"); apply(D, false); return false; }
+  } catch (err) { toast(tr("保存できませんでした: {0}", { 0: err.message }), "err"); apply(D, false); return false; }
 }
 function editBlock(bi, preset) {
   const blocks = planBlocks();

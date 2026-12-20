@@ -10,7 +10,7 @@ also answers two more questions:
   MCP servers set up on this computer stay in both cases: the user added them on purpose and they cost little.
 - depth: "light" / "standard" / "deep". Used only when the chat model is "auto" (おまかせ):
   light and standard = Sonnet at medium effort (low effort scored clearly lower in testing),
-  deep = Opus at high effort.
+  deep = Opus at high effort. Codex reserves Terra for light requests and uses Sol for workflows.
 
 A conversation never loses tools or connectors, or goes to a lighter model, once it had them: the tool list is the start of the
 prompt cache, so trimming mid-conversation would rewrite the whole cache. Turning them on later is
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 HEAVY_TOOLS = ("Agent", "Workflow")
@@ -51,6 +52,13 @@ DEPTH_Q = {"type": "choice", "name": "depth", "choices": [
 ], "instructions": "Choose how much reasoning this request needs. Do not under-rate hard requests; quality matters more than cost there."}
 
 QUESTIONS = [TOOLS_Q, CONNECTORS_Q, DEPTH_Q]
+CODEX_QUESTIONS = [TOOLS_Q, CONNECTORS_Q, {
+    **DEPTH_Q,
+    "instructions": ("Reserve light for a single simple operation or question. Judge the full work implied by "
+                     "the request and the relevant skill, even for short prompts. Choose at least standard for "
+                     "multiple stages (e.g. research, writing and verification), batches, or continuing such work. "
+                     "Use deep for difficult investigations."),
+}]
 RANK = {"tools": ("standard", "parallel"), "connectors": ("off", "on"), "depth": ("light", "standard", "deep")}
 FULL = {"tools": "parallel", "connectors": "on", "depth": "standard"}
 DEPTH_MODEL = {"light": ("sonnet", "medium"), "standard": ("sonnet", "medium"), "deep": ("opus", "high")}
@@ -70,6 +78,35 @@ def _depth(plan: dict | None) -> str:
 def model_for(plan: dict | None) -> tuple[str, str]:
     """(model, effort) for the "auto" model choice."""
     return DEPTH_MODEL[_depth(plan)]
+
+
+# A short instruction can hide a full workflow. The picker sees skill summaries,
+# not their procedures, and may skip a brief continuation altogether.
+_WORKFLOW_SKILLS = {"trend", "morning", "review", "weekly", "meeting", "make-pack", "slide-deck", "schedule-import"}
+_SKILL_COMMAND = re.compile(r"(?<!\S)[/$]([\w.-]+)")
+_WORKFLOW = re.compile(
+    r"(?:トレンド|号|記事|資料|報告書|レポート|スライド|週報)[」』】]?[をの]?(?:作|書|仕上|生成)|"
+    r"(?:して|したら|調べて|直して|作って|書いて|読んで|集めて|比べて|まとめて|見て|決めて)"
+    r"[、,。\s]*(?!ください|下さい|ほしい|欲しい|くれる|もらえ|ね[。！!]*$)\w|"
+    r"(?:と|から|・|、)(?:実装|修正|検査|確認|検証|テスト|保存|公開|配布|コミット)|"
+    r"その後|それから|順番に|一通り|両方|どちらも|複数工程|続けて|つづけて|続きから|"
+    r"\b(?:then|afterwards|do both|multi[- ]?step|continue|resume|end[- ]to[- ]end)\b|"
+    r"\b(?:and|also)\s+(?:\w+ly\s+)?(?:check|verify|test|write|save|fix|run|build|publish|push|commit|review|compare|summarize)\b",
+    re.IGNORECASE,
+)
+_LIST_ITEM = re.compile(r"^[ \t]*(?:[-*] +|\d+[.)、])", re.MULTILINE)
+
+
+def codex_plan(plan: dict, message: str, skills: list[str]) -> dict:
+    """Apply the floor after merging so the saved depth and launch model agree."""
+    if plan["depth"] != "light":
+        return plan
+    # Do not assume that every skill (e.g. a task lookup) is a workflow.
+    names = set(skills).union(_SKILL_COMMAND.findall(message))
+    if (plan["tools"] == "parallel" or len(names) > 1 or _WORKFLOW_SKILLS.intersection(names)
+            or _WORKFLOW.search(message) or len(_LIST_ITEM.findall(message)) > 1):
+        return {**plan, "depth": "standard"}
+    return plan
 
 
 def codex_model_for(plan: dict | None, prof: dict | None = None) -> tuple[str, str]:

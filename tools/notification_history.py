@@ -1,6 +1,7 @@
 """このワークスペースの通知履歴。複数のタブや通知元からの更新を SQLite で直列化する。"""
 from contextlib import closing
 from itertools import chain
+import hashlib
 import json
 import sqlite3
 import time
@@ -45,6 +46,36 @@ def record(folder: Path, items) -> None:
         _insert(db, items)
 
 
+def _warn_allowance(db, provider, bucket, account, label, at, remaining, reset, since, previous):
+    """Use the dashboard's sample and a stable window key, even if reset drifts."""
+    from allowance_overview import _window, forecast
+
+    now = time.time()
+    spec = _window(provider, bucket)
+    if not spec or not 0 <= now - at <= 600 or reset <= now:
+        return
+    _, period, scale = spec
+    left = round(remaining * scale, 1)
+    if not 0 < left <= 100:
+        return
+    changes = db.execute("""SELECT observed,remaining FROM ai_allowance_log
+        WHERE provider=? AND bucket=? AND account=? AND observed BETWEEN ? AND ?
+        ORDER BY observed DESC LIMIT 24""", (provider, bucket, account, now-86400, at))
+    points = [[ts, round(v*scale, 1)] for ts, v in changes if 0 <= v*scale <= 100]
+    estimate = forecast(points[::-1], at, left, reset, since, now)
+    empty = None
+    if estimate:
+        eta = at + left * (at-estimate["start"]) / (estimate["initial"]-left)
+        if now < eta < reset:
+            empty = eta
+    if not (empty and empty-now <= 3600) and not (
+            left <= 10 and previous > remaining and not estimate):
+        return
+    kind = "ai-depletion"
+    key = hashlib.sha256(event_id(provider, bucket, account, str(float(since))).encode()).hexdigest()
+    _insert(db, [(event_id(kind, key), kind, label, json.dumps([period, left, empty, reset]))])
+
+
 def record_allowance(folder: Path, provider: str, label: str, identity: str, readings: dict, *, resets=None) -> None:
     """Keep the last valid reading, log each change, and publish increases in the same transaction."""
     if not readings:
@@ -79,6 +110,7 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
                 continue
             if previous and previous["account"] != identity:
                 db.execute("DELETE FROM ai_allowance_window WHERE provider=? AND bucket=?", (provider, bucket))
+            same = False
             reset = (resets or {}).get(bucket)
             if type(reset) in (int, float) and 0 < reset < observed + 370 * 86400:
                 old = db.execute("SELECT * FROM ai_allowance_window WHERE provider=? AND bucket=?",
@@ -115,6 +147,9 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
             if not logged or logged["remaining"] != remaining:
                 db.execute("INSERT OR IGNORE INTO ai_allowance_log VALUES (?, ?, ?, ?, ?)",
                            (provider, bucket, identity, observed, remaining))
+            if same:
+                _warn_allowance(db, provider, bucket, identity, label, observed, remaining,
+                                reset, old["since"], previous["remaining"])
         db.execute("DELETE FROM ai_allowance_log WHERE observed < ?", (time.time() - ALLOWANCE_SECONDS,))
         if increases:
             kind = "ai-allowance"

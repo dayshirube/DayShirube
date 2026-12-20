@@ -78,9 +78,9 @@ def _cpu_ps(cores: int) -> dict:
     return _summarize(cores, min(100.0, sum(p[1] for p in procs) / cores), procs)
 
 
-def _cpu(cores: int) -> dict:
+def _cpu(cores: int, limit: int = 99999) -> dict:
     try:
-        return _cpu_top(cores)
+        return _cpu_top(cores, limit)
     except subprocess.TimeoutExpired:
         out = _cpu_ps(cores)
         out["_note"] = "CPU・プロセス: Mac が混んでいて通常の測定が時間内に終わらなかったため、簡易の測り方で表示しています（値は目安）"

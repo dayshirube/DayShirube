@@ -108,7 +108,7 @@ function settingsLook() {
     return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.image || ""}${tr("着せ替えを作る")}</h2></div>${lookEdHtml()}</section>`;
   const ui = D.ui || {}, skins = lookSkins();
   const curSkin = skins.some((p) => p.id === ui.skin) ? ui.skin : "";
-  const skinName = (p) => p.official && ["skin-aurora", "skin-fuji", "skin-grove", "skin-amber"].includes(p.id) ? tr(p.name) : p.name;
+  const skinName = packDisplayName;
   const card = (id, name, sw, based) => `<button type="button" class="look-skin${curSkin === id ? " on" : ""}" data-look-skin="${esc(id)}" aria-pressed="${curSkin === id}"${based ? ` data-tip="${esc(tr("「{0}」をもとに", { 0: based.name }))}"` : ""}>
     ${lookPreview(sw.length === 3 ? sw : LOOK_STD_SWATCH)}<b>${esc(name)}</b></button>`;
   const curAc = ui.accent || "";
@@ -122,7 +122,7 @@ function settingsLook() {
       <div class="set-agent"><div><b>${tr("文字の大きさ")}</b></div><span class="memo-spacer"></span>${seg("data-look-text", LOOK_TEXT_SIZES, text)}</div></div>
     <div class="set-block"><h3>${tr("着せ替え")}</h3>
       <div class="look-skins">${card("", tr("標準"), LOOK_STD_SWATCH)}${skins.map((p) => card(p.id, skinName(p), p.swatch || [], p.based_on)).join("")}${lookSkinsToAdd().map((p) =>
-        `<button type="button" class="look-skin add" data-look-add="${esc(p.id)}" data-tip="${esc(tr("入れて使う") + "|" + (p.description || ""))}">${lookPreview(p.swatch)}<b>${esc(skinName(p))}</b><i>${I.plus || ""}${tr("入れる")}</i></button>`).join("")}</div>
+        `<button type="button" class="look-skin add" data-look-add="${esc(p.id)}" data-tip="${esc(tr("入れて使う") + "|" + (packDisplayDescription(p) || ""))}">${lookPreview(p.swatch)}<b>${esc(skinName(p))}</b><i>${I.plus || ""}${tr("入れる")}</i></button>`).join("")}</div>
       <div class="look-make">${lookMakeButtons(skins.find((p) => p.id === curSkin))}</div>
       <div class="look-more">${tr("ほかの人が作った着せ替えは「パック」で探して入れると、ここに並びます。")} <a href="#/packs">${tr("パックを見る")}</a></div></div>
     <div class="set-block"><h3>${tr("差し色")}</h3>

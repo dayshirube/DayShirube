@@ -85,7 +85,7 @@ function pmDependencyDetail(task) {
   const entries = ids.map((id) => {
     const before = BY_ID[id];
     const reason = pmOpen(task) ? pmDependencyReason(task, before) : "";
-    return { id, note: reason || STATUS[before?.status] || "前提課題が見つかりません", risk: Boolean(reason) };
+    return { id, note: reason || tr(STATUS[before?.status] || "前提課題が見つかりません"), risk: Boolean(reason) };
   });
   return `<div class="d-sec pm-dep-detail">
     <h4>${tr("前提課題")}</h4>
@@ -93,6 +93,6 @@ function pmDependencyDetail(task) {
       value="${esc(ids.join(", "))}" autocapitalize="characters" spellcheck="false"></label>` : ""}
     ${entries.length ? pmDependencyList(entries) : ""}
     ${later.length ? `<h4>${tr("この課題の完了が必要な後続課題")}</h4>${pmDependencyList(later.map((other) =>
-      ({ id: other.id, note: STATUS[other.status], risk: false })))}` : ""}
+      ({ id: other.id, note: tr(STATUS[other.status]), risk: false })))}` : ""}
   </div>`;
 }

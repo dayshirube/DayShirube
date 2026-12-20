@@ -214,7 +214,7 @@ function docsBrowseButton(scope, label, action, icon) {
 }
 function docsBrowseStatus(scope, start = false) {
   if (scope.error) return `<p class="sub" role="status">${esc(scope.error)}</p>${docsBrowseButton(scope, "再試行", "load")}`;
-  if (scope.pending) return `<p class="sub" role="status">${tr("読み込み中…")}</p>`;
+  if (scope.pending) return loadingShape("lines");
   return start ? docsBrowseButton(scope, "中身を読み込む", "load") : "";
 }
 function docsBrowseMore(scope) {
@@ -230,7 +230,7 @@ function docBranchHtml({ child, rootKey, options, scope }) {
   const tree = scope ? docsBrowseTree(scope.page) : child;
   const rows = treeHtml(tree, rootKey, options);
   return rows + (scope ? docsBrowseMore(scope) + docsBrowseStatus(scope) : "") ||
-    '<p class="empty doc-branch-empty">表示できる資料がありません。</p>';
+    `<p class="empty doc-branch-empty">${tr("表示できる資料がありません。")}</p>`;
 }
 function docsSyncBranch(dir) {
   const key = dir.dataset.dkey;
@@ -309,7 +309,7 @@ function docsList(libraries) {
   DOCS.branches.clear();
   if (!libraries.length) return state.proj.size
     ? `<p class="empty">${tr("選んだ大枠（{0}）には、まだ資料庫がありません。作業フォルダを登録すると（data/folders.yaml の project）、ここに出ます。", { 0: esc(PROJECTS.filter((p) => state.proj.has(p.id)).map((p) => p.short || p.name).join("・")) })}</p>`
-    : '<p class="empty">表示できる資料庫がありません。</p>';
+    : `<p class="empty">${tr("表示できる資料庫がありません。")}</p>`;
   if (DOCS.layout === "cards") {
     // 資料庫を横に最大3列で並べる（短い列へ順に入れる。高さは行の数で見積もる）
     const n = docsCols(), cols = Array.from({ length: n }, () => ({ h: 0, html: "" }));
@@ -322,7 +322,7 @@ function docsList(libraries) {
   }
   const selected = libraries.find((lib) => lib.id === DOCS.selectedLibrary) || libraries[0];
   const choice = libraries.map((lib) => `<button type="button" data-docs-library="${esc(lib.id)}"
-    ${lib === selected ? 'aria-current="true"' : ""} title="${esc(docsProject(lib)?.name ? "大枠: " + docsProject(lib).name : lib.path)}">${I.folder}<span>${esc(docsLibraryName(lib))}</span>${docsProject(lib) ? `<span class="dot" style="background:${docsProject(lib).color}"></span>` : ""}</button>`).join("");
+    ${lib === selected ? 'aria-current="true"' : ""} title="${esc(docsProject(lib)?.name ? tr("大枠: {0}", { 0: docsProject(lib).name }) : lib.path)}">${I.folder}<span>${esc(docsLibraryName(lib))}</span>${docsProject(lib) ? `<span class="dot" style="background:${docsProject(lib).color}"></span>` : ""}</button>`).join("");
   const options = libraries.map((lib) => `<option value="${esc(lib.id)}"${lib === selected ? " selected" : ""}>${esc(docsLibraryName(lib))}</option>`).join("");
   return `<div class="docs-browser">
     <nav class="docs-library-nav" aria-label="${tr("資料庫")}">${choice}</nav>
@@ -387,7 +387,7 @@ function docLibraryPanel(lib, index, card = false) {
     ${docEntryBar(lib, layout)}
     ${EDIT ? `<details class="docs-library-health"><summary>${tr("フォルダの状態")}</summary>${docLibraryHealth(lib, layout)}</details>` : ""}
     <div class="docs-list docs-files${hierarchy ? " docs-tree-list" : ""}" role="${hierarchy ? "tree" : "list"}" aria-label="${tr("{0}の中身", { 0: esc(docsLibraryName(lib)) })}">
-      ${rows || (scope.page ? '<p class="empty">表示できる資料がありません。</p>' : "")}
+      ${rows || (scope.page ? `<p class="empty">${tr("表示できる資料がありません。")}</p>` : "")}
       ${docsBrowseStatus(scope, card && !scope.page)}
     </div>
   </section>`;
@@ -436,7 +436,7 @@ function viewDocs() {
   if (!DOCS.catalog && !DOCS.catalogError && !DOCS.catalogLoading) docsRetryCatalog();
   if (!DOCS.catalog && DOCS.catalogError) return pageHead + `<div class="readonly-note" role="alert">${I.alert}<span>${esc(DOCS.catalogError)}</span>
     <button type="button" class="btn sm" data-docs-retry>${tr("再試行")}</button>${DOCS.catalogError === tr(DOCS_STALE) ? `<button type="button" class="btn sm primary" data-srv-restart>${tr("サーバーを再起動")}</button>` : ""}</div>`;
-  if (!DOCS.catalog) return pageHead + '<p class="empty" role="status">資料庫を読み込み中…</p>';
+  if (!DOCS.catalog) return pageHead + loadingShape("docs", tr("資料庫を読み込み中…"));
   const libraries = DOCS.catalog.libraries.filter((lib) => !state.proj.size || state.proj.has(lib.project)).map((lib) => ({ ...lib, files: [] }));
   const byId = new Map(libraries.map((lib) => [lib.id, lib]));
   for (const doc of DOCS.catalog.docs) byId.get(docLibraryId(doc))?.files.push(doc);
@@ -448,8 +448,8 @@ function viewDocs() {
       return lib ? [{ ...doc, rel: lib.name + " / " + doc.rel }] : [];
     });
     return pageHead + `<section class="panel docs-search-results"><h2>${tr("検索結果")} <small class="sub">${tr("{0}件", { 0: matches.length })}</small></h2>
-      <p class="sub" role="status">${!found ? tr("検索中…") : found.err ? esc(found.err) : q.length < 2 ? tr("本文は2文字以上で探します") : "本文に一致 " + hits.size + "件"}</p>
-      <div class="docs-list">${docsRecent(matches, 200, { hits }) || (found && !found.err ? '<p class="empty">一致するファイルがありません。</p>' : "")}</div></section>`;
+      <p class="sub" role="status">${!found ? tr("検索中…") : found.err ? esc(found.err) : q.length < 2 ? tr("本文は2文字以上で探します") : tr("本文に一致 {0}件", { 0: hits.size })}</p>
+      <div class="docs-list">${docsRecent(matches, 200, { hits }) || (found && !found.err ? `<p class="empty">${tr("一致するファイルがありません。")}</p>` : "")}</div></section>`;
   }
   return pageHead + docsList(libraries);
 }
@@ -587,7 +587,7 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
   const shell = (inner) => `<div class="mdoc ${isPdf || isHtml ? "is-pdf" : ""}"><div class="mdoc-bar">${treeBtn}${DOCS.stack.length > 1 ? `<button class="btn sm" data-doc-back>${tr("{0}戻る", { 0: I.left })}</button>` : ""}${rd ? `<button class="btn sm" data-doc="${esc(rd)}" title="${esc(rd)}">${tr("{0}フォルダの README", { 0: I.folder })}</button>` : ""}<span class="mdoc-path" title="${esc(path)}"><bdi>${esc(path.replace(/^\/home\/[^/]+\/projects\//, ""))}</bdi></span>${copyBtn(winPath(fileUrl(path)), tr("パスをコピーしました"))}${isHtml ? `<a class="btn sm" href="${esc(docFileUrl(path))}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（ここと同じく、DayShirube には触れない形で動く）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isPdf ? `<a class="btn sm" href="/api/pdf?path=${encodeURIComponent(path)}" target="_blank" rel="noopener" title="${tr("ブラウザの新しいタブで開く（印刷・ダウンロード）")}">${tr("{0}別のタブで", { 0: I.expand })}</a>` : isOffice ? officeBarBtns(path): isImg ? "" : isCode ? `<button class="btn sm" data-md-copy="raw" title="${tr("ファイルの中身をそのままコピー")}">${tr("{0}コピー", { 0: I.copy })}</button>` : isDrawio ? (SERVED ? `<button class="btn sm" data-drawio-edit title="${tr("draw.io のエディタで直す（エディタはインターネットから読み込む。図の中身は外に送らない）")}">${tr("{0}編集", { 0: I.edit })}</button>` : "") : `${SERVED ? `<button class="btn sm" data-doc-edit title="${tr("本文を直す（メモ帳と同じエディタ。保存は Markdown のまま）")}">${tr("{0}編集", { 0: I.edit })}</button>` : ""}${pdfSib ? `<button class="btn sm" data-doc="${esc(pdfSib.path)}" title="${tr("この資料から作った PDF を開く")}">${tr("{0}PDF を開く", { 0: I.file })}</button>` : ""}${docCopyPicker()}${docExportPicker()}`}${typeof chatDockBtn === "function" ? chatDockBtn() : ""}<button class="icon-btn sm" data-doc-max title="${tr("{0}（端のドラッグで好きな大きさに。端のダブルクリックでも切り替え）", { 0: DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる") })}">${DOCSIZE.max ? I.shrink : I.expand}</button><button class="icon-btn sm mdoc-close" data-doc-close title="${tr("閉じる（Esc）")}" aria-label="${tr("閉じる")}">${I.x}</button></div><div class="mdoc-grid ${treeOn ? "t" : ""}" style="${DOCSIZE.tw ? `--tw:${DOCSIZE.tw}px;` : ""}${DOCSIZE.cw ? `--cw:${DOCSIZE.cw}px;` : ""}">${tree}<div class="mdoc-main">${skillPanel()}${inner}</div><nav class="mdoc-toc" hidden></nav></div></div>`;
   const treeTop = drawer.querySelector(".mdoc-tree")?.scrollTop || 0;
   const reopen = drawer.classList.contains("open") && drawer.classList.contains("center") && drawer.querySelector(".mdoc");
-  openDrawer(shell(`<div class="sub" style="padding:24px 4px">${tr("読み込み中…")}</div>`), !!reopen, { center: true, from, focus });
+  openDrawer(shell(loadingShape("doc")), !!reopen, { center: true, from, focus });
   if (!reopen) drawer.classList.add("center");
   if (isHtml) {   // HTML は、DayShirube から切り離した枠で出す（スクリプトは動くが、DayShirube の画面・保存・API には触れない）
     openDrawer(shell(`<div class="mdoc-meta sub">${tr("{0}HTML（DayShirube から切り離して表示）", { 0: cd ? tr("更新 {0}・", { 0: esc(cd.mtime) }) : "" })}</div><iframe class="pdf-view html-view" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" referrerpolicy="no-referrer" src="${esc(docFileUrl(path))}" title="${esc(path.split("/").pop())}"></iframe>`), true);
@@ -945,7 +945,7 @@ function mermaidEdit(node) {
     } catch (e) {
       if (my !== seq) return;
       document.querySelectorAll('body > [id^="dmme"], body > [id^="mme"]').forEach((x) => x.remove());
-      err.textContent = "書き方に誤りがあります: " + String(e?.message || e).split("\n").slice(0, 3).join(" "); err.hidden = false; ok = false;
+      err.textContent = tr("書き方に誤りがあります: {0}", { 0: String(e?.message || e).split("\n").slice(0, 3).join(" ") }); err.hidden = false; ok = false;
     }
   };
   ta.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(draw, 350); });
@@ -1113,13 +1113,13 @@ async function docPdf(overwrite = false) {
     const r = await api("/api/md", { action: "pdf", path, html, overwrite });
     if (r.exists) {
       DOC_PDF_BUSY = false;
-      if (await askOk(`同じ名前の PDF があります。上書きしますか？\n${r.path}`)) return docPdf(true);
+      if (await askOk(tr("同じ名前の PDF があります。上書きしますか？\n{0}", { 0: r.path }))) return docPdf(true);
       return;
     }
     const name = r.path.split("/").pop();
     await docsCheck({ self: true });
     if (docShown() && DOCS.cur?.path === path) openDoc(path, { push: false });   // 「PDF を開く」とツリーに出す
     toast(r.downloads ? tr("PDF を「ダウンロード」に保存しました（{0}。資料庫には書きません）", { 0: name }) : tr("PDF を保存しました（同じフォルダの {0}）", { 0: name }), "ok", r.downloads ? null : { label: tr("開く"), run: () => openDoc(r.path) });
-  } catch (e) { toast("PDF を作れませんでした: " + e.message, "err"); }
+  } catch (e) { toast(tr("PDF を作れませんでした: {0}", { 0: e.message }), "err"); }
   finally { DOC_PDF_BUSY = false; }
 }

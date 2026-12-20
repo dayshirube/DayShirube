@@ -31,7 +31,7 @@ MODEL_URL = f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{MODEL_N
 MODEL_DIR = Path.home() / ".cache" / "dayshirube" / "whisper"
 WAV_MAX = 25 * 1024 * 1024        # 16kHz・16bit・モノラルで約13分
 PROMPT_MAX = 360
-LANGS = {"ja": "ja", "en": "en"}
+LANGS = {code: code for code in ("ja", "en", "zh", "ko", "vi", "es", "pt", "de", "fr")}
 # 無音・雑音だけのときに出やすい決まり文句（これだけの結果は捨てる）
 NOISE = re.compile(r"^[\s。、.!！?？]*(ご視聴ありがとうございました|ご清聴ありがとうございました|チャンネル登録(をお願いします|よろしくお願いします)?|おやすみなさい|"
                    r"thank you( so much)? for watching|thanks for watching|字幕.*|\[.*\]|\(.*\)|（.*）|♪+)[\s。、.!！?？]*$", re.I)
@@ -185,6 +185,9 @@ def build_prompt(lang: str, words: list[str], prev: str = "") -> str:
     if _has_repetition(prev):
         prev = ""
     head = "今日の予定を確認します。" if lang == "ja" else "Let's check today's plan."
+    head = {"zh": "查看今天的安排。", "ko": "오늘 일정을 확인합니다.", "vi": "Xem lịch hôm nay.",
+            "es": "Veamos el plan de hoy.", "pt": "Vamos ver o plano de hoje.",
+            "de": "Sehen wir uns den heutigen Plan an.", "fr": "Voyons le programme du jour."}.get(lang, head)
     separator, period = ("、", "。") if lang == "ja" else (", ", ".")
     seen, out, n = set(), [], len(head) + len(prev) + 2
     for w in words:

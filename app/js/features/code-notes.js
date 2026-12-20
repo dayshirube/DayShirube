@@ -36,7 +36,7 @@ function cnoteCard(j, what) {
 function cnoteFile(j) {
   const roles = Object.fromEntries((j.note?.data?.items || []).map((x) => [x.name, x.role]));
   const row = (o, sub) => `<button class="cnote-item ${sub ? "sub" : ""}" ${o.line ? `data-cnote-line="${o.line}"` : "disabled"} title="${o.line ? o.line + "行目へ" : ""}">
-      <span class="cnote-k k-${esc(o.kind)}">${esc(KIND_LAB[o.kind] || o.kind)}</span><span class="cnote-n"><b>${esc(o.name)}</b>${o.line ? `<small>${o.line}</small>` : ""}</span>
+      <span class="cnote-k k-${esc(o.kind)}">${esc(tr(KIND_LAB[o.kind] || o.kind))}</span><span class="cnote-n"><b>${esc(o.name)}</b>${o.line ? `<small>${o.line}</small>` : ""}</span>
       ${roles[o.name] ? `<span class="cnote-r">${esc(roles[o.name])}</span>` : o.doc ? `<span class="cnote-r doc">${esc(o.doc)}</span>` : ""}</button>`;
   const list = (j.outline || []).map((o) => row(o, false) + (o.children || []).map((c) => row(c, true)).join("")).join("");
   return `<div class="cnote">${cnoteScope()}<div class="cnote-wrap">${cnoteCard(j, tr("ファイル"))}

@@ -150,7 +150,7 @@ function viewNotebook() {
   if (typeof NBL !== "undefined" && NBL.path && typeof viewLesson === "function") return viewLesson();   // 章を開いているときは、レッスンの画面（lesson.js）
   loadNotebook();
   const o = NB.data;
-  if (!o) return `<div class="sub" style="padding:20px">${tr("読み込み中…")}</div>`;
+  if (!o) return DSUI.loading("cards");
   if (!o.ready || !o.subjects.length) return `<section class="panel reveal">${DSUI.empty({ title: tr("学習ノートの置き場がまだありません"), body: tr("Claude に「学習ノートを作って」と頼むと、~/projects/learning に科目の地図を作ります。") })}</section>`;
   const s = nbSubject(); const due = o.due || []; const st = o.stats || {};
   let draft = ""; try { draft = localStorage.getItem("focus-nb-ask") || ""; } catch {}
@@ -173,19 +173,13 @@ function viewNotebook() {
   // 3. 今日の復習
   const dueHtml = due.length ? `<section class="panel nb-due has reveal" style="--i:3"><div class="panel-head"><h2>${tr("{0}今日の復習", { 0: I.clock })} <span class="count">${due.length}</span></h2><button class="btn sm primary" data-nb-learn="review">${tr("{0}復習する（15分）", { 0: I.users })}</button></div>
       ${due.map((d) => `<button class="nb-ch" data-nbl-open="${esc(d.path)}"><b>${esc(d.title)}</b><small>${esc(d.subject_title)}${d.late ? tr(" · {0}日遅れ", { 0: d.late }) : ""}</small></button>`).join("")}</section>` : "";
-  // 4. 教科書（主役）
-  const lvTag = (lv) => `<span class="nb-lvtag lv${lv}">${tr(NB_LV[lv])}</span>`;
-  const card = (c, i) => `<article class="nb-card reveal" style="--i:${i + 3}">
-      <button class="nb-card-main" data-nbl-open="${esc(c.path)}"><div class="nb-card-meta">${c.topics.map((t) => `<span>${esc(t.area)}</span>`).filter((v, k, a) => a.indexOf(v) === k).join("")}${c.topics[0] ? lvTag(c.topics[0].level) : ""}</div>
-        <h3>${esc(c.title)}</h3>${c.summary ? `<p>${esc(c.summary)}</p>` : ""}</button>
-      ${c.pages?.length > 1 ? `<ol class="nb-card-pages" role="list" aria-label="${tr("章のページ")}">${c.pages.map((p, i) => `<li><button type="button" data-nbl-open="${esc(p.path)}">${esc(nbPageTitle(p, i))}</button></li>`).join("")}</ol>` : ""}
-      <div class="nb-card-foot"><span class="sub">${c.created ? tr("{0} 作成", { 0: esc(nbDate(c.created)) }) : ""}${c.reviews ? tr(" · 復習 {0}回", { 0: c.reviews }) : ""}${c.next ? tr(" · 次の復習 {0}", { 0: esc(nbDate(c.next)) }) : ""}</span><button type="button" class="icon-btn" data-nb-chapter="${esc(c.rel)}" aria-label="${esc(tr("続きを学ぶ"))}" title="${esc(tr("この章の続き・隣の話題を AI と学ぶ"))}">${I.users}</button></div></article>`;
   // 4'. 作業中に聞いたこと（未整理の学び）。どの会話からでも learn-note で溜まり、ここから章にまとめる
   const notes = s.notes || [];
   const inbox = notes.length ? `<section class="panel nb-inbox reveal" style="--i:3"><div class="panel-head"><h2>${tr("{0}あとで章にする", { 0: I.plus })} <span class="count">${notes.length}</span></h2><span class="sub">${tr("作業中の会話で聞いたこと")}</span><button class="btn sm primary" data-nb-learn="notes">${tr("{0}章にまとめる", { 0: I.users })}</button></div>
       ${notes.slice(0, 6).map((n) => `<div class="nb-note"><b>${esc(n.q)}</b>${n.gist ? `<span>${esc(n.gist)}</span>` : ""}<small>${esc(nbDate(n.date))}${n.from ? ` · ${esc(n.from)}` : ""}</small></div>`).join("")}${notes.length > 6 ? `<div class="sub" style="padding:4px 12px">${tr("ほか {0}件", { 0: notes.length - 6 })}</div>` : ""}</section>` : "";
+  // 4. The textbook (cards, shelves, search): shelf.js
   const book = `<section class="nb-book"><div class="nb-sec-h"><h2>${tr("{0}教科書", { 0: I.note })}</h2><span class="sub">${tr("{0} · {1}章", { 0: esc(s.title), 1: s.chapters.length })}</span></div>
-    ${s.chapters.length ? `<div class="nb-cards">${s.chapters.map(card).join("")}</div>` : DSUI.empty({ icon: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>', body: tr("まだ章はありません。上の「今、何を知りたい？」から学ぶと、最初の章ができます") })}</section>`;
+    ${s.chapters.length ? nbShelfHtml(s) : DSUI.empty({ icon: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>', body: tr("まだ章はありません。上の「今、何を知りたい？」から学ぶと、最初の章ができます") })}</section>`;
   // 5. 地図（畳んでおく）
   const sel = NB.topic && s.areas.flatMap((a) => (a.topics || []).map((t) => ({ a, t }))).find((x) => x.t.id === NB.topic);
   const detail = sel ? (() => { const { a, t } = sel; const lv = +t.level || 0;
@@ -195,7 +189,7 @@ function viewNotebook() {
       <div class="nb-links">${t.chapter ? `<button class="btn sm" data-doc="${esc(o.dir + "/" + t.chapter)}">${tr("{0}章を読む", { 0: I.note })}</button>` : ""}${(t.refs || []).map((r) => `<button class="btn sm" data-doc="${esc(r)}" title="${esc(r)}">${I.file}${esc(r.split("/").pop().replace(/\.md$/, ""))}</button>`).join("")}</div>
       <button class="btn primary sm" data-nb-learn="topic">${tr("{0}この項目を AI と学ぶ", { 0: I.users })}</button></div>`; })() : "";
   const areaRows = (s.areas_sum || []).map((a) => { const area = s.areas.find((x) => x.id === a.id) || {};
-    return `<div class="nb-arow"><div class="nb-arow-h"><b>${esc(a.title)}</b><span class="sub">${tr("説明できる {0}/{1}", { 0: a.ok, 1: a.n })}</span></div>
+    return `<div class="nb-arow"><div class="nb-arow-h">${nbShelfHas(s, a.title) ? `<button type="button" class="nb-arow-b" data-nb-area="${esc(a.title)}" aria-pressed="${nbShelfArea(s) === a.title}" title="${esc(tr("この分野の章だけを出す"))}">${esc(a.title)}</button>` : `<b>${esc(a.title)}</b>`}<span class="sub">${tr("説明できる {0}/{1}", { 0: a.ok, 1: a.n })}</span></div>
       <div class="nb-abar"><i class="ok" style="width:${a.n ? (a.ok / a.n) * 100 : 0}%"></i><i class="touched" style="width:${a.n ? ((a.touched - a.ok) / a.n) * 100 : 0}%"></i></div>
       ${NB.mapOpen ? `<div class="nb-topics">${(area.topics || []).map((t) => `<button class="nb-topic lv${+t.level || 0} ${sel?.t === t ? "on" : ""}" data-nb-topic="${esc(t.id)}" title="${esc(tr(NB_LV[+t.level || 0]))}${t.why ? "｜" + esc(t.why) : ""}">${t.chapter ? I.note : ""}${esc(t.title)}</button>`).join("")}</div>` : ""}</div>`; }).join("");
   const map = `<section class="panel nb-map reveal" style="--i:4"><div class="panel-head"><h2>${tr("{0}全体の地図", { 0: I.target })}</h2><button class="btn sm" data-nb-map>${NB.mapOpen ? tr("項目を隠す") : tr("項目も見る")}</button></div>

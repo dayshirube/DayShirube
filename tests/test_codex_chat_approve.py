@@ -271,6 +271,49 @@ class CodexChatApprove(unittest.TestCase):
                 self.assertNotIn("private procedure", prompt)
                 self.assertNotIn(str(doc), str([e for e in events if e["k"] == "skill_pick"]))
 
+    def test_fast_voice_overlaps_initialize_but_waits_for_brief_before_turn(self):
+        import codex_chat
+        send = codex_chat._send
+        order = []
+
+        def capture(proc, **packet):
+            order.append(packet.get("method"))
+            return send(proc, **packet)
+
+        def brief(**kwargs):
+            order.append("brief")
+            return "sample schedule"
+
+        with patch("harness.ChatGuard") as constructor, patch.object(codex_chat, "_send", capture):
+            guard = constructor.return_value
+            guard.brief.side_effect = brief
+            guard.blocked.return_value = None
+            guard.after.return_value = []
+            guard.check_state = None
+            job = tasks.chat_start_request(dict(message="first question", agent="codex", voice_fast=True))
+            tasks.chat_approve_answer(job, self.approve(job)["id"], False)
+            self.wait(job, lambda r: r["done"])
+            guard.brief.assert_called_once_with(chat_job=job)
+            guard.after.assert_called_once()
+        prompt = json.loads((self.root / "turn.json").read_text())["input"][0]["text"]
+        self.assertEqual(prompt.count("sample schedule"), 1)
+        self.assertTrue(prompt.endswith("first question"))
+        self.assertLess(order.index("initialize"), order.index("brief"))
+        self.assertLess(order.index("brief"), order.index("turn/start"))
+
+    def test_fast_voice_never_sends_an_incomplete_prompt(self):
+        with patch("harness.ChatGuard") as constructor:
+            guard = constructor.return_value
+            guard.brief.side_effect = RuntimeError("private failure")
+            guard.after.return_value = []
+            guard.check_state = None
+            job = tasks.chat_start_request(dict(message="first question", agent="codex", voice_fast=True))
+            events = self.wait(job, lambda r: r["done"])
+            guard.after.assert_called_once()
+        self.assertFalse((self.root / "turn.json").exists())
+        self.assertNotIn("private failure", str(events))
+        self.assertTrue(any(e["k"] == "done" and not e["ok"] for e in events))
+
     def test_check_exception_blocks_commit_and_records_incomplete(self):
         import ai_history
         with patch("harness.ChatGuard") as constructor:

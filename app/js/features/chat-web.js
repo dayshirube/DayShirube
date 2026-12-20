@@ -29,11 +29,13 @@ async function chatOpenWeb(url, label, from, wid) { return webGo(url, { label, f
 async function webGo(url, { label = "", from = null, wid = "", push = true, mode = null } = {}) {
   const current = chatPanelOpening();
   if (!await docEditLeaveOk() || !current()) return;   // outside the chat screen it opens in the center (settings-about.js)
+  if (wid.startsWith("wb") && !WEBS.has(wid)) return;
   wid = wid || "w" + ++webSeq;
   const W = WEBS.get(wid) || { hist: [], i: -1 };
   WEBS.set(wid, W);
   if (push) { W.hist = W.hist.slice(0, W.i + 1); W.hist.push(url.href); W.i = W.hist.length - 1; }
-  Object.assign(W, { url: url.href, label: label || W.label || "", mode, info: null, title: "", creation: null, seq: (W.seq || 0) + 1 });
+  if (W.browser && W.url !== url.href) W.scroll = 0;
+  Object.assign(W, { url: url.href, label: label || (W.browser ? "" : W.label) || "", mode, info: null, read: null, title: "", creation: null, seq: (W.seq || 0) + 1 });
   const seq = W.seq;
   if (typeof webNativeOk === "function" && webNativeOk(url)) {   // Mac アプリ: 実物のページを、アプリが右パネルに重ねて出す（chat-web-native.js）
     W.info = { native: true }; W.read = null; W.mode = "native";
@@ -45,18 +47,23 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
   if (separate) { chatOpenWebWindow(url); return; }
   const q = webIsSearch(url);
   if (q) {
-    try { W.info = await apiGet("/api/web?q=" + encodeURIComponent(q)); } catch (e) { W.info = { q, error: e.message, results: [] }; }
-    if (!current() || W.seq !== seq || !webShown(wid) || !drawer.classList.contains("open")) return;
+    let result;
+    try { result = await apiGet("/api/web?q=" + encodeURIComponent(q)); } catch (e) { result = { q, error: e.message, results: [] }; }
+    if (!current() || W.seq !== seq || WEBS.get(wid) !== W || (!W.browser && (!webShown(wid) || !drawer.classList.contains("open")))) return;
+    W.info = result;
     W.title = tr("「{0}」の検索結果", { 0: q }); W.read = null; W.mode = "search";
     webRender(wid, "search"); return;
   }
   if (webIsEngineHome(url)) { W.info = { home: true }; W.title = tr("Web で検索"); W.mode = "search"; webRender(wid, "search"); return; }
   if (url.origin === location.origin) W.info = { local: true, frame_ok: true };
   else {
-    try { W.info = await apiGet("/api/web?url=" + encodeURIComponent(url.href)); }
-    catch (e) { W.info = { error: e.message, frame_ok: true }; }   // 取れなくても、まず埋め込みで試す
+    let result;
+    try { result = await apiGet("/api/web?url=" + encodeURIComponent(url.href)); }
+    catch (e) { result = { error: e.message, frame_ok: true }; }   // 取れなくても、まず埋め込みで試す
+    if (W.seq !== seq) return;
+    W.info = result;
   }
-  if (!current() || W.seq !== seq || !webShown(wid) || !drawer.classList.contains("open")) return;
+  if (!current() || W.seq !== seq || WEBS.get(wid) !== W || (!W.browser && (!webShown(wid) || !drawer.classList.contains("open")))) return;
   if (W.info.url && W.info.url !== W.url) { W.url = W.info.url; W.hist[W.i] = W.url; }   // 転送された先
   if (W.info.login) { webRender(wid, "separate"); return; }   // 転送の先がログインの画面だった（押してもらって別ウィンドウへ）
   if (W.info.html) W.read = webReader(W.info.html, W.url);
@@ -80,7 +87,7 @@ function webReader(html, base) {
     if (!src || src.startsWith("data:")) { img.remove(); return; }
     img.setAttribute("src", abs(src)); img.removeAttribute("srcset"); img.setAttribute("loading", "lazy"); img.setAttribute("referrerpolicy", "no-referrer");
   });
-  const clean = DOMPurify.sanitize(root.innerHTML, { FORBID_ATTR: ["style", "class", "id", "width", "height"], ALLOWED_URI_REGEXP: /^(?:https?:|#)/i, ADD_ATTR: ["target"] });
+  const clean = DOMPurify.sanitize(root.innerHTML, { ALLOW_DATA_ATTR: false, FORBID_ATTR: ["style", "class", "id", "width", "height"], ALLOWED_URI_REGEXP: /^(?:https?:|#)/i, ADD_ATTR: ["target"] });
   return { title, html: clean };
 }
 
@@ -129,6 +136,11 @@ function webRender(wid, state, from) {
     </div>
     ${body}
   </div>`;
+  if (W.browser) {
+    W.browser.render(html);
+    if (state === "page" || state === "read") webLibVisit(url.href, W.title);
+    return;
+  }
   DOCS.cur = null; DOCS.stack = [];
   if (typeof codeDispose === "function") codeDispose();
   CHD.on = true;
@@ -147,7 +159,7 @@ function webAskAi(q) {
 }
 
 document.addEventListener("click", (e) => {
-  const el = e.target instanceof Element && e.target; if (!el || !drawer.contains(el)) return;
+  const el = e.target instanceof Element && e.target; if (!el || (!drawer.contains(el) && !el.closest(".wb-page"))) return;
   const view = el.closest('.chp-view[data-chp="web"]'); if (!view) return;
   const wid = view.dataset.wid, W = WEBS.get(wid); if (!W) return;
   let b;

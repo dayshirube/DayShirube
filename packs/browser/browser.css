@@ -1,0 +1,509 @@
+.wb {
+  --wb-wash:color-mix(in srgb,var(--accent) 6%,var(--surface));
+  --wb-tint:color-mix(in srgb,var(--accent) 12%,var(--surface));
+  --wb-hair:color-mix(in srgb,var(--ink) 11%,transparent);
+  --wb-navy:light-dark(#183650,#101e33);
+  --wb-sea:light-dark(#175577,#163752);
+  --wb-primary:linear-gradient(115deg,#165ba1,#146887);
+  --wb-focus:light-dark(#155e9d,#9bceff);
+  --wb-ring:0 0 0 3px color-mix(in srgb,var(--accent) 13%,transparent);
+  --wb-shadow:0 1px 3px #172d5110,0 5px 16px #172d5107;
+  display:flex;flex-direction:column;height:calc(100dvh - 145px);min-height:300px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden }
+.wb-top,.wb-tabs,.wb-tab,.wb-actions,.wb-links,.wb-form,.wb-local,.wb-body { display:flex;align-items:center;gap:6px;min-width:0 }
+.wb-symbol { display:inline-flex;align-items:center;pointer-events:none;flex:none }
+.wb .wb-symbol svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round }
+.wb-top { padding:6px 9px;flex-wrap:wrap;background:var(--wb-navy);color:#fff }
+.wb-top .btn { gap:6px }
+.wb-top .btn:not(.primary),.wb-side>.wb-links .btn { background:none;box-shadow:none;border-color:transparent }
+.wb-actions .btn:not(.primary) { color:#f3f9ff }
+.wb-top :focus-visible,.wb-scope.seg :focus-visible { outline:2px solid #ffda96;outline-offset:-2px }
+.wb .wb-actions .btn:hover,.wb .wb-tabs [data-wb=add]:hover { background:var(--wb-sea);color:white }
+.wb-actions [data-wb=ask-page]:not(.primary) .wb-symbol { color:#ffdc9e }
+.wb-actions .btn.primary { color:#133456;background:#d5edff;border-color:transparent }
+.wb-actions { gap:2px }
+.wb-actions:before { content:"";height:20px;border-left:1px solid #ffffff45;margin-inline:2px 6px }
+.wb-tabs { flex:1 1 220px;overflow:auto;gap:3px;padding:2px;scrollbar-width:thin }
+.wb-tab { flex:0 1 auto;min-width:104px;gap:0;border-radius:9px;color:#e1ebf7;border:1px solid transparent }
+.wb-tab.current { flex-shrink:0;max-width:calc(100% - 40px);background:light-dark(#fff,#325276);box-shadow:0 2px 5px #071b342b;color:light-dark(#102d4c,#fff) }
+.wb-tab .btn { min-width:0;background:none;border:none;color:inherit;cursor:pointer }
+.wb-tab .btn:first-child,.wb-links .btn { max-width:180px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.wb-body { flex:1;min-height:0;align-items:stretch;gap:0;position:relative }
+.wb-page { min-width:0;flex:1;overflow:auto }
+.wb-page .chat-web-doc { display:flex;flex-direction:column;height:100%;padding:0 }
+.wb-page .chp-reader { width:100%;margin:0 auto;overflow:auto;padding:18px }
+.wb-page .chp-webbar { flex:none;margin:0;padding:8px 12px;overflow:auto;border-bottom:1px solid var(--wb-hair) }
+.wb-page .chp-addr input { background:var(--wb-wash);border-color:transparent }
+.wb-page .chp-addr input:focus,.wb-side :is(select,textarea):focus-visible { outline:0;border-color:var(--accent);box-shadow:var(--wb-ring) }
+.wb-page .chp-addr { min-width:100px }
+.wb-page .chat-web-hint { padding:6px 14px;background:var(--wb-wash) }
+.wb-page .chat-web-frame,.wb-page .chat-web-native { flex:1;width:100%;border:none }
+.wb-home { container-type:inline-size;padding-bottom:30px;--wb-content:min(840px,92%) }
+.wb-horizon {
+  position:relative;isolation:isolate;display:grid;align-content:center;justify-items:center;
+  min-height:clamp(184px,27vh,270px);padding:20px 4% 32px;gap:12px;
+}
+.wb-scene {
+  --mist:#fff9ef80;--summit:#b0a9c9;--snow:#fff1d9;--ridge:#868eba;
+  --hill:#547ca1;--shore:#285b79;--pine:#123d55;--glint:#fff9e4bb;--birds:#285b79;
+  --sky:#8cccf5;--haze:#ffeedf;--horizon:#ffbb99;--water:#c5e5ea;--deep:#6cabcd;
+  --orb:#fffde6;--halo:#ffd7a1;--shine:#ffddb1;--x:16%;--y:29%;
+  position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:linear-gradient(var(--sky),var(--haze) 48%,var(--horizon) 70%,var(--water) 71%,var(--deep));
+}
+.wb-scene[data-period="day"] {
+  --sky:#419fe1;--haze:#b4ecff;--horizon:#fff6df;--water:#86e0eb;--deep:#228dbd;
+  --halo:#ffffef88;--shine:#e2fcffaf;--y:20%;
+  --summit:#87bad3;--snow:#f7fcff;--ridge:#5294b5;--hill:#267e92;--shore:#155e69;--pine:#093f4a;
+}
+.wb-scene[data-period="evening"] {
+  --sky:#8c78ba;--haze:#ff9b7c;--horizon:#ffdd98;--water:#ffbe99;--deep:#85699c;
+  --orb:#fff1ae;--halo:#ffb25a;--shine:#ffdf84;--x:82%;--y:34%;
+  --summit:#b56280;--snow:#ffcfaf;--ridge:#884e73;--hill:#664467;--shore:#4e3458;--pine:#302645;
+}
+.wb-scene[data-period="night"] {
+  --sky:#101a3d;--haze:#554d8c;--horizon:#b783ad;--water:#56639a;--deep:#243e63;
+  --orb:transparent;--halo:#e4cdff44;--shine:#ffd8f14d;--y:23%;
+  --mist:#bbdfff24;--summit:#524f88;--snow:#b9b5e2;--ridge:#384475;
+  --hill:#283763;--shore:#1b3051;--pine:#091d35;--glint:#9ecbff88;
+}
+.wb-scene::before {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at var(--x) var(--y),var(--orb) 0 min(2.3cqw,4vh),transparent calc(min(2.3cqw,4vh) + 1px)),
+    radial-gradient(ellipse 29% 90% at var(--x) var(--y),var(--halo),transparent),
+    radial-gradient(ellipse 11% 38% at var(--x) 74%,var(--shine),transparent);
+}
+.wb-scene::after { content:"";position:absolute;inset:0;background:light-dark(transparent,#07173433) }
+.wb-scene[data-season="spring"] { --leaves:#e487a9;--tips:#ffd6e3 }
+.wb-scene[data-season="summer"] { --leaves:#158779;--tips:#82ce78 }
+.wb-scene[data-season="autumn"] { --leaves:#d44a31;--tips:#ffaf38 }
+.wb-scene[data-season="winter"] { --hill:color-mix(in srgb,var(--ridge),var(--snow) 44%) }
+/* Keep the time-of-day palette visible through the weather. */
+.wb-scene:is([data-weather="rain"],[data-weather="cloudy"]) {
+  --overcast:color-mix(in srgb,var(--sky) 42%,#435c78);
+  --summit:color-mix(in srgb,var(--overcast),var(--haze) 35%);
+  --ridge:var(--overcast);
+  background:linear-gradient(var(--overcast),var(--summit) 50%,var(--ridge) 70%,
+    color-mix(in srgb,var(--water) 42%,var(--overcast)) 71%,color-mix(in srgb,var(--deep),var(--overcast)));
+}
+.wb-scene:is([data-weather="rain"],[data-weather="cloudy"])::before {
+  background:radial-gradient(ellipse at var(--x) 42%,var(--haze),transparent 68%);opacity:.32;
+}
+.wb-scene[data-weather="cloudy"] { --overcast:color-mix(in srgb,var(--sky) 34%,#8198ac) }
+.wb-scene[data-weather="cloudy"] .wb-clouds { opacity:.65 }
+.wb-scene[data-weather="cloudy"] :is(.wb-stars,.wb-birds) { display:none }
+.wb-scene[data-weather="rain"] .wb-wisps { opacity:.45 }
+.wb-scene[data-weather="rain"] .wb-trees { filter:saturate(.62) }
+.wb-scene .wb-rain path:first-child { opacity:.35 }
+.wb-scene .wb-rain path:last-child { stroke-width:1.4;opacity:.66 }
+.wb-scene .wb-rings { opacity:.72 }
+.wb-scene[data-weather="fog"] {
+  --veil:color-mix(in srgb,var(--haze),var(--snow) 55%);
+  background:linear-gradient(color-mix(in srgb,var(--sky),var(--veil)),var(--veil) 58%,
+    var(--veil) 71%,var(--deep));
+}
+.wb-scene[data-weather="fog"]::before { opacity:.48 }
+.wb-scene[data-weather="fog"] .wb-boat { opacity:.72 }
+.wb-scene:not([data-weather="fog"]) .wb-fog,
+.wb-scene:not([data-weather="rain"]) :is(.wb-rain,.wb-rings),
+.wb-scene:not([data-weather="snow"]) .wb-snowfall,
+.wb-scene:is([data-weather="rain"],[data-weather="fog"]) :is(.wb-stars,.wb-clouds,.wb-birds),
+.wb-scene:not([data-weather="clear"]) .wb-petals,
+.wb-scene:not([data-period="night"]) .wb-stars,
+.wb-scene[data-period="night"] .wb-birds,
+.wb-scene:not([data-season="summer"],[data-weather="cloudy"]) .wb-clouds,
+.wb-scene:not([data-season="winter"]) .wb-flurries,
+.wb-scene[data-season="winter"] .wb-trees,
+.wb-scene:is([data-season="summer"],[data-season="winter"]) .wb-petals { display:none }
+.wb-scene[data-period="night"] :is(.wb-trees,.wb-petals,.wb-clouds) { opacity:.54 }
+.wb-scene[data-period="evening"] .wb-birds { left:18% }
+.wb-scene svg { height:auto;stroke:none }
+.wb-scene[data-moon="new"] { --halo:transparent;--shine:transparent }
+.wb-scene .wb-moon { position:absolute;left:var(--x);top:var(--y);width:min(4.6cqw,8vh);transform:translate(-50%,-50%) }
+.wb-scene:is([data-weather="rain"],[data-weather="cloudy"]) .wb-moon { display:none }
+.wb-scene[data-weather="fog"] .wb-moon { opacity:.48 }
+.wb-scene .wb-ridges { position:absolute;inset:0;width:100%;height:100% }
+.wb-scene .wb-boat { position:absolute;width:clamp(15px,1.85cqw,23px);bottom:4%;right:23% }
+.wb-scene .wb-birds { position:absolute;top:13%;right:18%;width:6%;opacity:.85 }
+.wb-scene .wb-snow { stroke:color-mix(in srgb,var(--snow),white 55%) }
+.wb-scene .wb-snow:first-child { opacity:.55 }
+.wb-scene .wb-snow:nth-child(2) { opacity:.78 }
+/* Keep the controls and horizon still. The static SVG is the reduced-motion view. */
+@media (prefers-reduced-motion: no-preference) {
+  .wb-scene .wb-rainbow[display="inline"] { animation:wb-rainbow-in 3s ease-out }
+  .wb-scene .wb-wisps { animation:wb-drift 34s ease-in-out -12s infinite alternate }
+  .wb-scene[data-weather="rain"] .wb-rain path { animation:wb-shower 2.1s linear infinite }
+  .wb-scene[data-weather="rain"] .wb-rain path:last-child { animation-duration:1.35s }
+  .wb-scene[data-weather="rain"] .wb-rings ellipse {
+    transform-box:fill-box;transform-origin:center;animation:wb-ring 2.6s ease-out infinite;
+  }
+  .wb-scene[data-weather="fog"] .wb-fog path { animation:wb-fog 26s ease-in-out -8s infinite alternate }
+  .wb-scene[data-weather="fog"] .wb-fog path:nth-child(2) { animation-duration:20s;animation-direction:alternate-reverse }
+  .wb-scene[data-weather="fog"] .wb-fog path:last-child { animation-duration:16s;animation-delay:-3s }
+  .wb-scene:not([data-weather="rain"],[data-weather="fog"]) .wb-clouds { animation:wb-drift 24s ease-in-out -9s infinite alternate }
+  .wb-scene .wb-ripples path { animation:wb-ripple 6s ease-in-out -2s infinite alternate }
+  .wb-scene .wb-ripples path:nth-child(2) { animation-duration:5s;animation-delay:-7s }
+  .wb-scene .wb-ripples path:nth-child(3) { animation-duration:7s;animation-delay:-4s }
+  .wb-scene[data-weather="clear"]:is([data-season="spring"],[data-season="autumn"]) .wb-petals path {
+    transform-box:fill-box;transform-origin:center;
+    animation:wb-fall 14s linear -4s infinite;
+  }
+  .wb-scene .wb-petals path:nth-child(even) { animation-duration:18s }
+  .wb-scene .wb-petals path:nth-child(2) { animation-delay:-11s }
+  .wb-scene .wb-petals path:nth-child(3) { animation-delay:-2s }
+  .wb-scene .wb-petals path:nth-child(4) { animation-delay:-13s }
+  .wb-scene .wb-petals path:nth-child(5) { animation-delay:-9s }
+  .wb-scene .wb-petals path:nth-child(6) { animation-delay:-7s }
+  .wb-scene .wb-petals path:nth-child(7) { animation-delay:-12s }
+  .wb-scene[data-weather="snow"] .wb-snow {
+    animation:wb-snowfall 34s linear infinite,wb-sway 8s ease-in-out infinite alternate;
+  }
+  .wb-scene .wb-snow:nth-child(2) { animation-duration:24s,6s;animation-delay:-9s,-7s }
+  .wb-scene .wb-snow:last-child { animation-duration:17s,5s;animation-delay:-4s,-2s }
+  .wb-scene .wb-boat { animation:wb-bob 5.6s ease-in-out infinite }
+  .wb-scene .wb-hull { transform-origin:16px 31px;animation:wb-rock 4.6s ease-in-out infinite alternate }
+  .wb-scene .wb-reflection { transform-origin:16px 36px;animation:wb-shimmer 3s ease-in-out infinite alternate }
+  .wb-scene:where([data-weather="clear"],[data-weather="snow"]):not([data-period="night"]) .wb-birds { overflow:visible;animation:wb-glide 12s ease-in-out infinite alternate }
+  .wb-scene .wb-bird:nth-child(2) { --beat-delay:-3s }
+  .wb-scene .wb-bird:nth-child(3) { --beat-delay:-5.5s }
+  .wb-scene:where([data-weather="clear"],[data-weather="snow"]):not([data-period="night"]) .wb-bird path {
+    transform-origin:0 0;animation:wb-flap 8s ease-in-out var(--beat-delay,0s) infinite;
+  }
+  .wb-scene .wb-bird path:last-child { --wing:38deg }
+  .wb-scene:where([data-weather="clear"],[data-weather="snow"]):where([data-period="night"]) .wb-stars path { animation:wb-twinkle 5s ease-in-out infinite alternate }
+  .wb-scene .wb-stars path:nth-child(2) { animation-duration:3.8s;animation-delay:-4s }
+  .wb-scene .wb-stars path:nth-child(3) { animation-duration:6s;animation-delay:-2s }
+  .wb-scene:where([data-weather="clear"],[data-weather="snow"])[data-period="night"] .wb-meteor { animation:wb-shoot 48s linear 5s infinite }
+  .wb-scene[data-paused] svg, .wb-scene[data-paused] svg * { animation-play-state:paused !important }
+}
+@keyframes wb-rainbow-in { from { opacity:0 } to { opacity:1 } }
+@keyframes wb-shower {
+  to { transform:translate(-44px,220px) }
+}
+@keyframes wb-ring {
+  0% { transform:scale(.12);opacity:0 }
+  12% { opacity:1 }
+  78%,100% { transform:scale(1.2);opacity:0 }
+}
+@keyframes wb-fog {
+  from { transform:translate(-80px,3px) }
+  to { transform:translate(80px,-5px) }
+}
+@keyframes wb-bob {
+  0%,100% { transform:translate(-2px,1px) }
+  50% { transform:translate(2px,-1px) }
+}
+@keyframes wb-rock {
+  from { transform:rotate(-3deg) }
+  to { transform:rotate(3deg) }
+}
+@keyframes wb-shimmer {
+  from { transform:scaleX(.78);opacity:.3 }
+  to { transform:scaleX(1.12);opacity:.75 }
+}
+@keyframes wb-glide {
+  from { transform:translate(-1.5cqw,2px) }
+  to { transform:translate(1.5cqw,-3px) }
+}
+/* Each wing pivots at its bird's local origin, with a glide between beats. */
+@keyframes wb-flap {
+  0%,10%,20%,100% { transform:rotate(0) }
+  5%,15% { transform:rotate(var(--wing,-38deg)) }
+}
+@keyframes wb-twinkle {
+  from { opacity:.35 }
+  to { opacity:.95 }
+}
+@keyframes wb-shoot {
+  0% { transform:translate(0,0);opacity:0 }
+  1% { opacity:.85 }
+  3%,100% { transform:translate(-155px,39px);opacity:0 }
+}
+@keyframes wb-snowfall {
+  from { transform:translateY(0) }
+  to { transform:translateY(220px) }
+}
+@keyframes wb-sway {
+  from { translate:-6px 0 }
+  to { translate:6px 0 }
+}
+@keyframes wb-drift {
+  from { transform:translateX(-19px) }
+  to { transform:translateX(19px) }
+}
+@keyframes wb-ripple {
+  from { transform:translate(-6px,-1px);opacity:.38 }
+  to { transform:translate(6px,1px);opacity:1 }
+}
+@keyframes wb-fall {
+  0% { transform:translate(-15px,-38px) rotate(-40deg);opacity:0 }
+  15% { opacity:1 }
+  30% { transform:translate(6px,-15px) rotate(30deg) }
+  60% { transform:translate(-3px,10px) rotate(-15deg) }
+  80% { opacity:1 }
+  100% { transform:translate(24px,40px) rotate(100deg);opacity:0 }
+}
+.wb-home :is(.wb-shortcuts,.wb-work,.wb-local-results) { width:var(--wb-content);margin-inline:auto }
+.wb-form {
+  width:min(670px,100%);padding:9px 10px 9px 19px;border:1px solid transparent;background:var(--surface);
+  border-radius:19px;box-shadow:0 10px 28px #12305830,0 2px 6px #122e5426;
+}
+.wb-form:focus-within { border-color:var(--accent);box-shadow:0 0 0 4px #ffffff60,0 10px 28px #12305830 }
+.wb-form>svg { color:var(--ink-2);flex:none;margin-right:5px }
+.wb-form:focus-within>svg { color:var(--accent) }
+.wb-form svg { width:20px;height:20px;stroke:currentColor;fill:none }
+.wb-form input,.wb-local input { min-width:0;flex:1 }
+.wb-form input { text-overflow:ellipsis;background:none;border:none;color:inherit;font:inherit;outline:0 }
+.wb-form .btn.primary,.wb-compose .btn.primary { background:var(--wb-primary);color:white;border:0 }
+.wb-form .btn.primary:hover,.wb-compose .btn.primary:hover { filter:brightness(1.1) }
+.wb-form .btn,.wb-compose .btn.primary { border-radius:11px;justify-content:center;gap:8px;box-shadow:inset 0 1px 0 #fff2,0 2px 4px #17355814 }
+.wb-links,.wb-actions { flex-wrap:wrap }
+.wb small { color:var(--ink-2) }
+.wb-side:not([hidden]) { display:flex;flex-direction:column;gap:10px;width:clamp(320px,28%,390px);border-left:1px solid var(--line);padding:16px;overflow:auto;overflow-wrap:anywhere;background:var(--surface) }
+.wb-side :is(select,textarea,.wb-local input) { width:100%;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px }
+.wb-side>* { flex-shrink:0 }
+@media(max-width:760px){.wb-side:not([hidden]){position:absolute;inset:0 0 0 auto;width:min(100%,330px);z-index:2}.wb{height:calc(100dvh - 180px)}}
+.wb-scope.seg { display:flex;width:fit-content;max-width:100%;margin:0;gap:2px;padding:4px;background:#112e4acf;color:white;border:1px solid #ffffff40;border-radius:30px;box-shadow:0 3px 14px #122e541a }
+.wb-scope.seg .btn { border:none;background:none;box-shadow:none;border-radius:24px;padding:7px 16px;gap:6px;color:#fff }
+.wb-scope.seg .btn.on { background:#fff;color:#134367;box-shadow:0 2px 4px #10243c26 }
+.wb-local-results { margin-top:18px }
+.wb-local-results>.sub { text-align:center }
+.wb .wb-tab .btn { box-shadow:none }
+.wb .wb-tab .btn:hover { background:color-mix(in srgb,currentColor 12%,transparent) }
+.wb .wb-tab [data-wb=close] { flex:none;padding-inline:8px;color:inherit }
+.wb .wb-side>.wb-links { position:sticky;top:-16px;background:var(--surface);padding:10px 0;margin:-10px 0;z-index:1 }
+.wb-side label { display:block;padding:8px;border:1px solid var(--line);border-radius:8px;cursor:pointer }
+.wb-side>.wb-links .btn { display:inline-flex;align-items:center;gap:5px;padding:5px 9px }
+.wb-side>.wb-links .btn:not(.primary) { color:var(--ink-2) }
+.wb-side>.wb-links .btn.primary { background:var(--wb-primary);color:white;border-radius:20px }
+.wb-side>.wb-links .btn:not(.primary):hover { background:var(--wb-wash);color:var(--wb-focus) }
+.wb-side input[type=checkbox] { accent-color:var(--accent) }
+.wb-side label small { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:22px }
+@media(max-width:980px){.wb{height:calc(100dvh - 210px)}}
+@media(max-width:760px){.wb-body:has(.wb-side:not([hidden])) .wb-page{visibility:hidden}.wb-side:not([hidden]){width:100%}}
+.wb-heading,.wb-job,.wb-open { display:flex;align-items:center;gap:6px }
+.wb-heading { justify-content:space-between;margin:15px 0 7px;min-height:30px }
+.wb-heading strong { display:flex;align-items:center;gap:8px;font-size:1.1em;letter-spacing:.025em }
+.wb-heading strong .wb-symbol { color:var(--accent) }
+.wb-heading .btn { gap:5px }
+.wb-side .wb-question::placeholder,.wb-form input::placeholder { color:var(--ink-2);opacity:1 }
+.wb-heading .btn,.wb-job>.btn { background:none;box-shadow:none;border:none;color:var(--ink-2) }
+.wb-heading .btn:hover,.wb-job>.btn:hover { color:var(--accent);background:var(--accent-soft) }
+.wb-sites { display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px }
+.wb-sites button,.wb-job>button:first-child { border:none;cursor:pointer;background:none;font:inherit;color:inherit;border-radius:12px }
+.wb-sites button { display:grid;justify-items:center;gap:8px;padding:8px 2px;min-width:0 }
+.wb-sites button:hover,.wb-job>button:first-child:hover { background:var(--accent-soft) }
+.wb-sites button>span:last-child { font-size:.89em;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis }
+.wb-sites .sub { grid-column:2/-1;align-self:center;margin:0 10px }
+.wb-mark { display:grid;place-items:center;width:48px;height:48px;border-radius:16px;font-size:1.3em;font-weight:650;position:relative;color:var(--accent);background:var(--accent-soft) }
+.wb-sites [data-wb=bookmark] .wb-mark { background:transparent;border:1px dashed var(--ink-2);color:var(--ink-2) }
+.wb-mark[class*="wb-color"] { color:white;background:linear-gradient(145deg,hsl(var(--h) 58% 50%),hsl(var(--h) 61% 34%));box-shadow:inset 0 1px 1px #fff5,0 3px 7px hsl(var(--h) 40% 25% / .14) }
+.wb-color-0{--h:208}.wb-color-1{--h:162}.wb-color-2{--h:336}.wb-color-3{--h:27}.wb-color-4{--h:265}.wb-color-5{--h:188}
+.wb-home :is(.wb-form,.wb-mark,.wb-open) svg { width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linejoin:round;stroke-linecap:round }
+.wb-mark[class*="wb-color"] svg { width:15px;height:15px;position:absolute;right:-3px;bottom:-3px;fill:var(--accent);stroke:var(--surface) }
+.wb-job { border:1px solid var(--wb-hair);border-radius:15px;background:linear-gradient(100deg,var(--wb-wash),var(--surface) 70%);padding:3px 8px;margin-bottom:8px }
+.wb-job .wb-open { color:var(--wb-focus);font-weight:600 }
+.wb-job:is(:hover,:focus-within) { border-color:color-mix(in srgb,var(--accent) 40%,var(--wb-hair)) }
+.wb-job>.btn:hover { color:var(--danger,var(--ink)) }
+.wb-job>button:first-child { display:grid;grid-template-columns:6em minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;flex:1;min-width:0;padding:10px }
+.wb-job small { border:1px solid var(--wb-hair);color:var(--ink);background:var(--surface);font-weight:600;text-align:center;padding:5px 0;border-radius:7px;max-width:6em;font-variant-numeric:tabular-nums }
+.wb-job b,.wb-job .sub { display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+.wb-job .sub { margin-top:3px }
+.wb-open,.wb-work summary { color:var(--ink-2);font-size:.9em;cursor:pointer }
+.wb-work summary { padding:12px }
+.wb-suggest { position:relative;width:min(670px,92%);margin:-24px auto 10px;padding:8px;box-shadow:var(--wb-shadow);border:1px solid var(--wb-hair);border-radius:16px }
+.wb-suggest button { width:100%;text-align:left }
+.wb-suggest button:focus { background:var(--accent-soft) }
+@container(max-width:720px) {
+  .wb-horizon { min-height:166px;padding-block:22px 32px }
+  .wb-scene { --x:9%;--y:18% }
+  .wb-rainbow rect { transform-origin:951px 0;transform:scaleX(1.45) }
+  .wb-scene[data-period="evening"] { --x:91%;--y:18% }
+  .wb-scene[data-period="evening"] .wb-birds { left:4% }
+  .wb-scene .wb-birds { right:4%;width:10%;top:9% }
+  .wb-scene .wb-boat { width:14px }
+  .wb-scene .wb-snow { vector-effect:non-scaling-stroke;stroke-width:1.2px }
+  .wb-scene .wb-snow:nth-child(2) { stroke-width:1.8px }
+  .wb-scene .wb-snow:last-child { stroke-width:2.4px }
+}
+@container(max-width:680px){.wb-sites{grid-template-columns:repeat(4,minmax(0,1fr))}.wb-job>button:first-child{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:8px}.wb-job small{grid-column:1/-1}.wb-job .wb-open{font-size:.84em}.wb-heading{margin-top:16px}}
+.wb-site-icon { width:28px;height:28px;object-fit:contain;display:block;pointer-events:none }
+.wb .wb-mark:has(.wb-site-icon) { background:#fff;box-shadow:0 0 0 1px var(--line),0 2px 5px #00000008 }
+.wb-tab .wb-site-icon { display:inline-block;vertical-align:middle;width:16px;height:16px;margin-inline-end:6px;border-radius:4px;background:#fff }
+.wb-tab.wb-drop { box-shadow:inset 0 -3px var(--accent) }
+.wb-tab[draggable] { cursor:grab }
+.wb-tab.wb-lazy:not(.current) { color:#bfd2e3 }
+.wb-tab.wb-lazy [data-wb=tab]::before { content:"◷ "; }
+.wb .wb-tabs [data-wb=add] { position:sticky;right:0;background:var(--wb-navy);color:white;flex:none;font-size:1.2em;padding:4px 7px }
+.wb-sleep { display:none }
+.wb-bar,.wb-book-list { display:flex;align-items:center;min-width:0;gap:4px }
+.wb-bar { padding:3px 10px;border-bottom:1px solid var(--line);overflow:auto }
+.wb-book-list { flex:1;overflow:auto;scrollbar-width:thin }
+.wb-bar .btn { background:none;box-shadow:none;border:0;flex:none;max-width:180px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;display:block;padding:5px 8px }
+.wb-bar .btn:hover { background:var(--accent-soft);color:var(--accent) }
+.wb-bar svg,.wb-bar .wb-site-icon { width:15px;height:15px;margin-right:5px;vertical-align:middle;stroke:currentColor;fill:none }
+.wb-bar small { padding:4px 8px;white-space:nowrap }
+.wb-weather { display:flex;align-items:center;gap:6px;padding:2px 8px;font-size:.9em }
+.wb-observation:not([hidden]) {
+  order:1;justify-self:start;min-width:0;margin-left:calc(10px - 4cqw);
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:2px .9em;
+  padding:4px 10px;border-radius:10px;background:#0d2941e6;color:#fff;border:0;font:inherit;text-align:left;
+  font-size:.85em;line-height:1.35;font-variant-numeric:tabular-nums;
+}
+.wb-observation:enabled { cursor:pointer }
+.wb-observation:enabled span:last-child { white-space:nowrap;font-weight:600 }
+.wb-observation:enabled span:last-child::after { content:" ›" }
+.wb-observation:enabled:hover { background:#113c5a }
+.wb-observation:focus-visible { outline:2px solid white;outline-offset:2px }
+dialog.ask.wb-forecast {
+  width:min(570px,calc(100vw - 24px));max-height:90vh;padding:18px 20px;
+  font-size:calc(14px * var(--fs,1));font-variant-numeric:tabular-nums;
+}
+.wb-forecast header { display:flex;align-items:center;justify-content:space-between;gap:6px }
+.wb-forecast header .btn { font-size:calc(18px * var(--fs,1));min-width:32px }
+.wb-forecast :is(p,footer) { font-size:.88em;line-height:1.6;color:var(--ink-2);margin:6px 0 12px }
+.wb-forecast ol { margin:0;padding:0;list-style:none }
+.wb-forecast li { border-top:1px solid var(--line) }
+.wb-forecast .wb-day {
+  display:grid;grid-template-columns:3em 3.2em 1.4fr 3.2em 2.6em 1fr 2.6em 1em;align-items:center;
+  width:100%;padding:12px 6px;gap:4px;border:0;border-radius:10px;text-align:left;cursor:pointer;
+  color:inherit;background:transparent;font:inherit;font-variant-numeric:tabular-nums;
+}
+.wb-forecast .wb-day:disabled { cursor:default }
+.wb-forecast .wb-day:enabled::after {
+  content:"";width:6px;height:6px;justify-self:center;border:solid var(--ink-2);border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.wb-forecast .wb-day[aria-expanded="true"]::after { transform:translateY(2px) rotate(225deg) }
+.wb-forecast .wb-day:is(:enabled:hover,[aria-expanded="true"]) { background:color-mix(in srgb,var(--accent) 10%,transparent) }
+.wb-forecast .wb-pop { color:var(--accent);text-align:right;font-size:.92em }
+.wb-forecast .wb-hours { max-height:min(32vh,210px);overflow:auto;overscroll-behavior:contain;padding-inline:10px;font-size:.93em }
+.wb-forecast .wb-hours > div {
+  display:grid;align-items:center;grid-template-columns:4em 1fr 3em 10.5em;gap:4px;padding:8px 0;
+  border-top:1px solid var(--line);
+}
+.wb-forecast .wb-hours b { text-align:right }
+.wb-forecast .wb-hours .wb-sky { font-size:inherit }
+.wb-forecast li:first-child { background:var(--surface-2);border-radius:10px;border-color:transparent }
+.wb-forecast li:first-child b:first-child { color:var(--accent) }
+.wb-forecast li:nth-child(2) { border-color:transparent }
+.wb-forecast .wb-day > span:nth-child(2),.wb-forecast .wb-low { color:var(--ink-2) }
+.wb-forecast .wb-sky { display:flex;align-items:center;gap:6px;font-size:.94em;overflow-wrap:anywhere }
+.wb-forecast svg { width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#628fc1 }
+.wb-forecast svg:is(.wb-clear,.wb-partlycloudy,.wb-thunder) { color:#df9420 }
+.wb-forecast .wb-scale { height:5px;border-radius:5px;background:var(--line);position:relative }
+.wb-forecast .wb-scale i { position:absolute;inset-block:0;min-width:4px;background:linear-gradient(90deg,#579bd9,#ecac57);border-radius:inherit }
+.wb-forecast .wb-missing { grid-column:5/-1;text-align:center }
+.wb-forecast .wb-low,.wb-forecast b:last-child { text-align:right }
+.wb-forecast footer { border-top:1px solid var(--line);padding-top:10px;margin:0 }
+.wb-forecast footer a { color:var(--accent) }
+@media (max-width:520px) {
+  dialog.ask.wb-forecast { padding:14px 12px;font-size:calc(13px * var(--fs,1)) }
+  .wb-forecast .wb-day { grid-template-columns:3.25em 2.8em 1fr 3em 2.2em 2.2em .9em;gap:2px;padding-inline:2px }
+  .wb-forecast .wb-hours { padding-inline:3px }
+  .wb-forecast .wb-hours > div { grid-template-columns:3em 1fr 2.2em 9em }
+  .wb-forecast .wb-scale { display:none }
+  .wb-forecast .wb-day > b:first-child { font-size:.94em }
+  .wb-forecast .wb-day > span:nth-child(2) { font-size:.91em }
+  .wb-forecast .wb-sky { gap:3px }
+  .wb-forecast svg { width:18px;height:18px }
+}
+.wb-observation strong { font-weight:650;white-space:nowrap }
+.wb-observation span:nth-last-child(2):not(:first-child) { color:#c9dfef }
+.wb-horizon:has(.wb-observation:not([hidden])) { padding-bottom:6px }
+.wb-station:not([hidden]) {
+  display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:6px 12px;
+  padding:5px 8px;border-top:1px solid var(--line);font-size:.9em;
+}
+.wb-station label,.wb-custom-station:not([hidden]) { display:flex;align-items:center;gap:6px;flex-wrap:wrap }
+.wb-station input { width:6em;text-transform:uppercase }
+.wb-weather select,.wb-station :is(input,select) { font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 6px }
+.wb-bar.wb-settings { background:color-mix(in srgb,var(--accent) 4%,transparent);flex-wrap:wrap }
+.wb-set,.wb-outline { display:grid;gap:8px;padding:12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 6%,var(--surface)) }
+.wb-set .wb-links { justify-content:space-between }
+.wb-ref { display:flex;align-items:center;gap:5px;min-width:0 }
+.wb-ref .sa-row { min-width:0;flex:1 }
+.wb-ref .btn { flex:none;font-size:.85em }
+.wb-outline:empty { display:none }
+.wb-outline ul { margin:0;padding-left:1.25em;line-height:1.6 }
+.wb-outline { font-size:.91em;max-height:180px;overflow:auto }
+.wb-ai { display:grid;grid-template-columns:1fr 1fr;gap:8px }
+.wb-side textarea { resize:vertical;line-height:1.6 }
+.wb-targets { display:grid;gap:6px;position:relative;max-height:175px;overflow:auto }
+.wb-targets>strong { position:sticky;top:0;background:var(--surface);padding-bottom:2px }
+.wb-targets label { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 8px }
+.wb-targets label small { margin-left:24px }
+.wb-save { position:sticky;bottom:-16px;padding:10px 0 14px;display:flex;align-items:center;gap:8px;background:var(--surface);border-top:1px solid var(--line) }
+.wb-set { padding:8px 10px;gap:4px }
+.wb-side .wb-ref .sa-row { padding:6px }
+.wb-side .wb-ref .sa-t b { white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+.wb-side .wb-ref .sa-t svg { flex:none }
+.wb-side .wb-ref .sa-t time:empty { display:none }
+@media(max-width:760px){
+  .wb-actions { flex-wrap:nowrap;overflow:auto;max-width:100%;gap:3px }
+  .wb-actions .btn { padding:6px;font-size:calc(12px * var(--fs, 1));flex:none }
+  .wb-tabs { flex-basis:100% }
+  .wb-actions:before,.wb-actions .wb-symbol { display:none }
+  .wb-actions { margin-inline:auto }
+  .wb-tab { min-width:96px }
+}
+.wb-investigate form { grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere }
+.wb-investigate .btn { white-space:normal;overflow-wrap:anywhere;min-width:0 }
+.wb-investigate [data-investigate=source] { color:var(--accent);background:transparent;border:0;box-shadow:none;padding:4px 0;text-align:left }
+.wb-investigate [data-investigate=follow] { text-align:left;justify-content:flex-start }
+.wb-investigate details summary { cursor:pointer;color:var(--ink-2) }
+.wb-investigate details .ask-head { padding-top:8px }
+.wb-investigate [data-investigate=remove] { flex:none }
+.wb-investigate .wb-outline { max-height:none }
+.wb-investigate .row2>* { min-width:0 }
+.wb-investigate .wb-links { flex-wrap:wrap }
+.wb-launch { display:flex;align-items:center;position:relative }
+.wb-launch .wb-symbol { position:absolute;left:13px;color:#ffdfa6 }
+.wb-scope.seg [data-investigate] { padding-left:35px;font-weight:600 }
+.wb-scope.seg .btn:not(.on):hover { background:#ffffff24 }
+@container(max-width:420px){
+  .wb-scope.seg .btn { padding-inline:9px;white-space:normal }
+  .wb-scope .wb-symbol { display:none }
+  .wb-form { padding:6px 6px 6px 11px;gap:3px }
+  .wb-form button[type=submit] { padding-inline:10px }
+  .wb-form button [aria-hidden] { display:none }
+}
+
+.wb-suggest { max-height:min(48vh,440px);overflow:auto;background:var(--surface) }
+.wb-search-actions { display:flex;gap:6px;padding:5px }
+.wb-suggest .wb-heading { margin:0 6px;padding:6px 0;border-top:1px solid var(--line) }
+.wb-suggest .wb-heading button { width:auto }
+.wb-matches .sa-row { padding:8px }
+.wb-matches .sa-t b,.wb-matches .sa-snip { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0 }
+.wb-matches .sa-snip { display:block }
+.wb-compose,.wb-extras,.wb-preview form,.wb-preview label { display:grid;gap:9px;min-width:0 }
+.wb-side .wb-dismiss { margin-left:auto;font-size:calc(18px * var(--fs, 1));line-height:1;border:none;background:none;box-shadow:none }
+.wb-count { float:right;padding:1px 8px;border-radius:9px;background:var(--wb-tint);color:var(--wb-focus);font-size:.9em;font-weight:600;font-variant-numeric:tabular-nums }
+.wb-side.wb-asking { padding:12px;gap:7px;background:linear-gradient(155deg,var(--wb-wash),var(--surface) 55%) }
+.wb-side.wb-asking>.wb-links,.wb-asking .wb-ai-body .wb-targets>strong { background:none }
+.wb-side.wb-asking>select { border-radius:10px }
+.wb-side .wb-targets label { background:var(--surface);border-color:var(--wb-hair);border-radius:10px }
+.wb-side .wb-targets label:has(:checked) { background:var(--wb-wash);border-color:var(--accent);box-shadow:inset 3px 0 var(--accent) }
+.wb-side .wb-targets label:hover { border-color:var(--wb-focus) }
+.wb-side.wb-asking>.wb-links { position:static;margin:0;padding:0 }
+.wb-side>.wb-ai-body { flex:1 1 auto;min-height:72px;position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin }
+.wb-ai-body .wb-targets { max-height:none;overflow:visible;gap:4px }
+.wb-ai-body .wb-targets>strong { position:static }
+.wb-more { margin:0 0 4px }
+.wb-more summary { cursor:pointer;color:var(--ink-2);padding:3px 0 }
+.wb-ai-body .wb-targets label { padding:3px 8px;line-height:1.35 }
+.wb-form button[type=submit] { flex:none;white-space:nowrap }
+.wb-more summary:hover { color:var(--accent) }
+.wb-extras { margin:8px 0 }
+.wb-compose { border:1px solid var(--wb-hair);border-radius:16px;background:var(--surface);padding:8px;gap:6px;box-shadow:var(--wb-shadow) }
+.wb-compose:focus-within { border-color:var(--accent);box-shadow:var(--wb-ring) }
+.wb-compose .wb-links { gap:4px }
+.wb-compose .wb-links .btn { flex:auto;padding:5px 4px;border-radius:9px;color:var(--wb-focus);box-shadow:none;background:var(--wb-wash);border-color:transparent;justify-content:center }
+.wb-compose .wb-links .btn:hover { background:var(--wb-tint) }
+.wb-side .wb-question,.wb-side .wb-question:focus-visible { border:0;resize:none;box-sizing:border-box;line-height:1.45;box-shadow:none;padding:6px }
+.wb-response { padding:2px 0 }
+.wb-response:empty { display:none }
+.wb-answer { padding:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));border-radius:10px }
+.wb-answer p,.wb-answer small { white-space:pre-wrap;line-height:1.65 }
+.wb-answer small { display:block;margin-bottom:8px }
+.wb-preview textarea { box-sizing:border-box;width:100%;resize:vertical;line-height:1.6 }
+.wb-preview .ask-actions { flex-wrap:wrap }

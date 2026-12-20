@@ -57,7 +57,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `js/mobile/` | `mobile.js`・`chat.js`・`day.js`・`task.js`・`memo.js`・`doc.js`・`update.js`・`cache.js` | スマホの画面（`m.html`・`mobile.css`）。PC の画面の部品は使わず、これだけで完結。`mobile.js` は土台（API・知らせ・下から出るシート・描画）と今日タブ、`chat.js` はチャット、`day.js` は今日の予定の計算（固定会議・作業できる時間・今の時間帯）、`task.js` はタスクの行と詳細、`memo.js` はメモ、`doc.js` は資料タブ（一覧・検索）と資料を読むシート（チャット・タスクのリンクから）、`update.js` は本体の新しいコードへの切り替え待ちの知らせ、`cache.js` は端末に覚えておく控え（開いたらすぐ出し、裏で取り直す。いちばん先に読む）。`mobile.js` のあとに `update.js` を読む。例外として、生成 UI・注記・タスクの札は PC と共通の `js/features/chat-widgets.js`・`chat-inline.js`・`chat-widgets.css` を読み、スマホで違うところだけ `inline.js` が `CIN_HOST` で差し替える（スマホの入口で通すファイルは `tools/remote.py` の `ALLOW_GET`） |
 | | `nav.js`・`pack.js` | 下タブの選択・並べ替えと「その他」、利用中のパックの隔離枠とスマホ側の窓口 |
 | `js/views/` | `today.js` `today-actual.js` `today-worklog.js` `week.js` `calendar.js` `long.js` `board.js` `projects.js` `people.js` `retro.js` `timeline-edit.js` | タスク管理の画面 |
-| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `apps.js` `pc.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
+| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `guide-scenes.js` `guide-search.js` `apps.js` `pc.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
 
 画面を足すとき（本体）:
 
@@ -94,6 +94,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `autostart_mac.py` | Mac の自動起動（launchd の LaunchAgent）の登録・解除・状態。`autostart.sh` が Mac のときに呼ぶ |
 | `google_calendar.py` | Google カレンダーの予定を読み取り、時間割の枠を書き出し（`push_day`。Bridge の印の付いた予定だけを作り直す）、書き込みの権限での認証（`authorize`）をし、ノート・資料の紐づけをローカル保存する（`/api/google-calendar`、`app/js/features/google-calendar.js`、`calendar-links.js`） |
 | `codex_setup.py` | Codex の公式の単体版を入れる・状態を見る |
+| `cli_updates.py` | AI の CLI の版を1日1回比べて知らせ、入れ方に合った方法で更新する（画面は `features/cli-updates.js`。`docs/agents.md`） |
 | `deps.py` `deps_watch.py` | 使っている部品の版と脆弱性を調べて上げる。`deps_watch.py` は部品の中の部品・draw.io・配布版に同梱する Python などを調べる。対応不要と確かめた告知は `deps_reviewed.json`（`docs/release.md`） |
 | `launcher_apps.py` | ランチャー: スタートメニューのアプリを探す |
 | `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
@@ -122,6 +123,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `cloud_link.py` | PC から DayShirube Cloud の入口に WebSocket でつなぎっぱなしにする（コードでの結びつけ・PC 用の鍵の保管・つなぎ直し）。受け渡しは `relay_link.py` の部品を使う |
 | `relay_link.py` | PC から外向きにつなぐ最小限の WebSocket と、届いた依頼を `remote.py` に渡す受け渡し・つなぎ直し（`cloud_link.py`・`slack_link.py` が使う。Azure Relay でつなぐ方法は外した） |
 | `bots.py` `slack_link.py` | AI bot（定義・いつ動くか・読むだけの実行・受信箱・案の承認）と、その Slack の出入り口（Socket Mode。`docs/bots.md`） |
+| `spare_queue.py` | 空いたらやる（余りそうな週の枠で、読むだけの仕事を動かす。`docs/spare.md`） |
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
 | `hooks/` | Claude Code のフック |
@@ -143,6 +145,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `37_start_projects.py` | 初回設定のプロジェクト・作業先・最初のタスクの一括登録と再開情報（画面は `start.js`・`start-look.js`・`start-projects.js`・`start-ai.js`） |
 | `26_pcsync.py` | PC 間の同期を、自動コミット（送り出し）・serve（起動時と数分おきの取り込み）・`tasks.py pcsync` につなぐ。パスの読み替え `local_path` |
 | `27_bots.py` | AI bot を serve の裏の実行（30秒ごと）・`/api/bots`・`tasks.py bots`・Slack の DM への返事につなぐ（中身は `tools/bots.py`・`tools/slack_link.py`） |
+| `38_spare_queue.py` | 空いたらやるを serve の裏の実行（1分ごと）・`/api/spare`・`tasks.py spare` につなぐ（中身は `tools/spare_queue.py`） |
 | `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |
@@ -206,13 +209,25 @@ python3 tools/dev_app.py status
 画面の「使い方」に載せる写真（`app/guide/ja/images/*.png`）は、見本のデータで撮り直します。画面の見た目を変えたら実行し、写真もコミットします。
 
 ```bash
-node tests/guide-shots.browser.cjs "$playwright_core" -    # 保存先を変えるなら3つ目に書く
+node tests/guide-shots.browser.cjs "$playwright_core" -         # 画面全体の写真。保存先を変えるなら3つ目に書く
+node tests/guide-shots-more.browser.cjs "$playwright_core" -    # 残り（カード・メニュー・特別な状態の画面）。全部で約4分
+node tests/guide-shots-more.browser.cjs "$playwright_core" - - screen-ai quick-review    # 名前を書くと、その写真のテストだけ動かす
+GUIDE_LANG=en node tests/guide-shots.browser.cjs "$playwright_core" -        # 英語の画面で撮る（app/guide/en/images）。guide-shots-more も同じ
+node tests/pack-english.browser.cjs "$playwright_core" -             # 枠の中のパック（毎日のトレンド・クラウド運用室）を英語で開き、日本語が残っていないか
+node tests/english-screens.browser.cjs "$playwright_core" -          # 英語で PC の全画面・設定・スマホを開き、日本語が残っていないか。PART=screens|settings|phone|words で分けて並行に回せる
+node tests/guide-shot-list.test.cjs                             # 撮り方のない写真・使っていない写真がないか。英語版が日本語版とそろっているか
 ```
 
+- `guide-shots-more` は、`tests/guide-shot-jobs.cjs` の一覧にある機能のテストを3本ずつ動かし、テストが残した画面写真を集めます。テストが失敗したら写真は差し替えません（1回だけやり直します）。
+- 機能のテストが撮らない小さな写真は `tests/guide-shots-details.browser.cjs` が見本のデータで撮ります。説明書に写真を足したら、この3つのどこかに撮り方を書きます。
+- 英語の見本データとボタン名は `tests/guide-lang.cjs` の対応表で決まります。見本に日本語の文を足したら、ここにも足します。機能のテストは日本語のボタンを押すため、そこから集める写真は英語版に載せません。
+- `english-screens` は、規約の本文（`harness.yaml`）・テンプレートの資料名・日付の見出しを、利用者のデータとして数えません。まるごと日本語のパック（`wardrobe`）は既定で飛ばします（`SKIP` で変更）。訳したら既定から外します。旅のしおりは、見本・保存した旅・編集欄・しおりの中まで `travel-english.browser.cjs` で確かめます（`PART=samples|trips`）。英訳は `app/js/locales/en-travel.js` にあり、同じ日本語でも本体と意味が違う言葉は `TravelModel.word()` が「旅:」で始まる鍵から読みます。
+- スマホの Cloud の写真2枚（`mobile-pc-result`・`mobile-pc-files`）は、隣の `bridge-cloud`（`BRIDGE_CLOUD_REPO` で変更）のテストが撮ります。無ければ飛ばします。
+- 写真の配置が変わったら、`scene` の `at` も直します（`docs/screens.md`）。
+
 - テンプレートのワークスペースに架空の人・大枠・タスク・時間割（前の4営業日も）・メモ・ランチャーと、作業フォルダの資料（一時フォルダの `dayshirube-sample/projects/web`）を足し、別のポートの試験サーバーで開きます。今日・カレンダー・ボード・メンバー・メモ帳・ふりかえり・資料・ランチャー・チャット・パック・設定（見た目）・はじめに（ようこそ・完了・はじめの一歩）・PC・AI エージェント・スマホを撮ります。画面の時計は写す日の 10:40 に止めます（土日は直前の金曜）。
-- 試験サーバーは空のホーム（`HOME`）で動かすため、PyYAML をユーザーの場所（`pip install --user`）に入れている PC では見つからず起動しません。そのときは `PYTHONPATH` にその場所（例: `~/Library/Python/3.x/lib/python/site-packages`）を渡して実行します。
 - サーバーは空のホーム（`HOME`）で動かし、自分の PC の AI の会話（`~/.claude`・`~/.codex`）を写しません。パックのカタログも読みません（ほかの人のパックを写さない）。
-- PC（`/api/pc`）と AI エージェント（`/api/claude`）は、この PC の実際の状態と会話の記録を読む画面なので、ブラウザで API の答えを見本の値に差し替えて撮ります（スクリプトの `pcSample`・`agentSample`）。画面が読む項目を変えたら、見本の値も合わせます。
+- PC（`/api/pc`）と AI エージェント（`/api/claude`）は、この PC の実際の状態と会話の記録を読む画面なので、ブラウザで API の答えを見本の値に差し替えて撮ります（`tests/sample-pc.cjs` と、スクリプトの `agentSample`）。画面が読む項目を変えたら、見本の値も合わせます。
 - 撮ったあとは、写真に自分の情報が写っていないかを開いて確かめます。
 
 ### ブラウザテスト

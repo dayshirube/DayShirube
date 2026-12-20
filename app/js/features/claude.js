@@ -21,12 +21,13 @@ const clA = (id = CL.agent) => {
   return { name: account?.label || base?.name || id, eyebrow: base?.eyebrow || "" };
 };
 async function loadClaude(force = false) {
+  if (force) allowanceState.at = 0;
   if (!SERVED || CL.loading || (!force && (CL.data || CL.errors[CL.agent]))) return;
   const ag = CL.agent; CL.loading = true; delete CL.errors[ag];
   // 集計が無ければ、前回の集計（ブラウザに覚えたもの。last-value.js）をすぐ出し、裏で取り直す（「↻」が集計中になる）
   if (!CL.cache[ag]) { const c = lastGet("agent-" + ag); if (c?.v) { CL.cache[ag] = c.v; CL.data = c.v; force = true; } }
   if (force) setTimeout(() => { if (route() === "claude") render(false); });
-  try { CL.cache[ag] = await apiGet("/api/claude" + (ag === "claude" ? "" : "?agent=" + encodeURIComponent(ag))); lastSet("agent-" + ag, CL.cache[ag]); } catch (e) { CL.errors[ag] = e.message || tr("取得に失敗しました"); toast(`${clA(ag).name} の記録を読めませんでした: ` + CL.errors[ag], "err"); }
+  try { CL.cache[ag] = await apiGet("/api/claude" + (ag === "claude" ? "" : "?agent=" + encodeURIComponent(ag))); lastSet("agent-" + ag, CL.cache[ag]); } catch (e) { CL.errors[ag] = e.message || tr("取得に失敗しました"); toast(tr("{0} の記録を読めませんでした: {1}", { 0: clA(ag).name, 1: CL.errors[ag] }), "err"); }
   CL.data = CL.cache[CL.agent] || null; CL.loading = false; if (route() === "claude") render(false);
   if (drawer.classList.contains("open") && drawer.dataset.task && BY_ID[drawer.dataset.task] && CL.data?.by_task[drawer.dataset.task]) openTask(drawer.dataset.task, true);
 }
@@ -46,12 +47,13 @@ function clSetAgent(a) {
   CL.data = CL.cache[a] || null; render(false);
 }
 function agentPageHead(current, tools = "") {
-  return `<div class="page-head agent-head reveal">
+  return `<div class="page-head agent-head">
     ${subSeg(current)}<div class="memo-actions cl-head-tools">${tools}</div>
   </div>`;
 }
 
 function viewClaude() {
+  if (SERVED && ["queue","stats"].includes(aiDashboard.current())) return agentPageHead("claude") + aiDashboard.view();
   if (SERVED) loadClaude();
   const A = clA();
   const allTabs = clTabs();
@@ -60,18 +62,14 @@ function viewClaude() {
   const ags = allTabs.filter((x) => x.ok)
     .sort((a, b) => Number(b.id === "codex-api") - Number(a.id === "codex-api"));
   const agSeg = ags.length > 1 ? `<div class="seg cl-agents" data-seg-keys="cycle" role="group" aria-label="AI" title="${tr("x キーで切り替え")}">${ags.map((x) => `<button class="${CL.agent === x.id ? "on" : ""}" data-cl-agent="${esc(x.id)}">${esc(x.label)}</button>`).join("")}</div>` : "";
-  const head = agentPageHead("claude", `${agSeg}
-      <div class="cl-controls">
-        <div class="cl-refresh-tools">
-          ${CL.agent === "codex-api" && SERVED ? `<a class="btn sm" href="#/settings?tab=usage">${tr("利用枠を見る")}</a>` : ""}
-          <button type="button" class="btn sm" data-cl-refresh ${CL.loading ? "disabled" : ""} title="${tr("読み直す")}" aria-label="${tr("読み直す")}">${I.refresh}${CL.loading ? tr("集計中…") : ""}</button>
-        </div>
-        ${CL.data ? clUsageTools() : ""}
-      </div>`);
+  const head = agentPageHead("claude");
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   const error = CL.errors[CL.agent] ? `<div class="readonly-note reveal" role="status">${I.alert}<span>${tr("{0} の記録を取得できませんでした。DayShirube が起動していることを確認して、再試行してください。", { 0: A.name })}<small class="sub">${esc(CL.errors[CL.agent])}</small></span><button class="btn sm" data-cl-refresh>${tr("再試行")}</button></div>` : "";
-  if (!CL.data) return head + (error || `<div class="sub" style="padding:20px">${tr("集計中…")}</div>`);
-  return head + error + clUsage();
+  const overview = aiDashboard.view() + `<div class="ai-details-head cl-head-tools">
+    <h2>${tr("利用明細")}</h2>${agSeg}${CL.data ? clUsageTools() : ""}
+    ${CL.agent === "codex-api" && SERVED ? `<a class="btn sm" href="#/settings?tab=usage">${tr("利用枠を見る")}</a>` : ""}</div>`;
+  if (!CL.data) return head + overview + (error || loadingShape("stats", tr("集計中…"))) + aiDashboard.more();
+  return head + overview + error + clUsage() + aiDashboard.more();
 }
 function clUsageTools() {
   return `<div class="seg cl-period" role="group" aria-label="${tr("集計範囲")}">
@@ -130,18 +128,21 @@ function clUsage() {
     <section class="panel reveal" style="--i:6"><div class="panel-head"><h2>${tr("{0}プロジェクト別（{1}日）", { 0: I.folder, 1: CL.range })}</h2></div>${rank(byProj, projLabel)}</section>
     <section class="panel reveal" style="--i:7"><div class="panel-head"><h2>${tr("{0}モデル別（{1}日）", { 0: I.target, 1: CL.range })}</h2></div>${rank(byModel, modelLabel)}</section>
   </div>
-  ${clWhatFor(ss, days[0], rank)}`;
+  ${clWhatFor(ss, days[0], t0, rank)}`;
 }
 // 何に使ったか: タスク別（会話ごとに、2回以上出てきたうち最も多いタスクに寄せる）と、よく使ったスキル
-function clWhatFor(ss, from, rank) {
+function clWhatFor(ss, from, to, rank) {
   const byTask = {}, nTask = {}, bySkill = {};
   for (const o of ss) {
+    for (const [day, counts] of Object.entries(o.skill_days || {})) {
+      if (day < from || day > to) continue;
+      for (const [name, n] of Object.entries(counts)) bySkill[name] = (bySkill[name] || 0) + n;
+    }
     const tok = Object.entries(o.days).filter(([d]) => d >= from).reduce((a, [, v]) => a + tokOf(v), 0);
     if (!tok) continue;
     const top = Object.entries(o.tasks || {}).filter(([k, v]) => v >= 2 && BY_ID[k]).sort((a, b) => b[1] - a[1])[0];
     const k = top ? top[0] : "_none";
     byTask[k] = (byTask[k] || 0) + tok; nTask[k] = (nTask[k] || 0) + 1;
-    for (const [sk, n] of Object.entries(o.skills || {})) bySkill[sk] = (bySkill[sk] || 0) + n;
   }
   const none = byTask._none || 0, all = Object.values(byTask).reduce((a, v) => a + v, 0) || 1; delete byTask._none;
   const taskLabel = (k, html) => { const t = BY_ID[k], note = tr("{0}件の会話", { 0: nTask[k] || 0 });

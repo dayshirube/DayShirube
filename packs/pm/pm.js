@@ -58,7 +58,7 @@ function pmDash() {
     <div class="pm-grid">
       <section class="panel pm-card"><h3>${tr("バーンダウン")} <small>${tr("残りの見積（h。無いものは1件＝1）")}</small></h3>${pmBurndown(ts)}</section>
       <section class="panel pm-card"><h3>${tr("状態")}</h3>
-        <div class="pm-stack">${byStatus.map(([s, n]) => n ? `<i class="pm-st-${s}" style="flex:${n}" title="${esc(STATUS[s])} ${n}"></i>` : "").join("")}</div>
+        <div class="pm-stack">${byStatus.map(([s, n]) => n ? `<i class="pm-st-${s}" style="flex:${n}" title="${esc(tr(STATUS[s]))} ${n}"></i>` : "").join("")}</div>
         <div class="pm-legend">${byStatus.map(([s, n]) => `<span><i class="pm-st-${s}"></i>${esc(tr(STATUS[s]))} ${n}（${Math.round(n / total * 100)}%）</span>`).join("")}</div>
         <h3 style="margin-top:16px">${tr("担当ごと")}</h3>
         <table class="pm-table"><thead><tr><th>${tr("担当")}</th><th class="n">${tr("未完了")}</th><th class="n">${tr("期限切れ")}</th><th class="n">${tr("残りの見積")}</th></tr></thead><tbody>
@@ -185,7 +185,7 @@ function pmWikiLoad(force = false) {
 }
 function pmWiki() {
   const key = [...state.proj].sort().join(",");
-  if (PMW.key !== key || !PMW.data) { pmWikiLoad(); return `<div class="panel pm-list"><p class="sub" style="padding:16px">${tr("読み込み中…")}</p></div>`; }
+  if (PMW.key !== key || !PMW.data) { pmWikiLoad(); return `<div class="panel pm-list">${DSUI.loading("list")}</div>`; }
   if (PMW.data.error) return `<div class="panel pm-list"><p class="pm-bad" style="padding:16px">${esc(PMW.data.error)}</p></div>`;
   return pmWikiSections(PMW.data.projects.filter((x) => x.pages.length || state.proj.size), (state.q || "").toLowerCase());
 }
@@ -392,7 +392,7 @@ packSlotAdd("task.detail", (t) => (t.assignee || t.start || t.milestone || t.cat
 
 PACK_BROKER["ui.openProjectWiki"] = ["tasks", async ({ projectId }) => {
   if (!PROJECTS.some(p => p.id === projectId)) throw Error(tr("大枠を確認してください"));
-  openDrawer('<div class="pm-wiki-loading">' + tr("読み込み中…") + '</div>');
+  openDrawer('<div class="pm-wiki-loading">' + DSUI.loading("doc") + '</div>');
   const panel = drawer.querySelector(".pm-wiki-loading");
   try {
     const data = await apiGet("/api/pm/wiki?project=" + encodeURIComponent(projectId));

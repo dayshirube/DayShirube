@@ -269,7 +269,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -392,6 +392,18 @@ def serve(port: int = 8765) -> None:
                 elif u.path == "/api/versions":
                     self._json(200, {"versions": load_versions()})
                 elif u.path in ("/api/claude", "/api/toolbox"):
+                    if u.path == "/api/claude" and q.get("allowances") == ["1"]:
+                        import allowance_overview
+                        enabled = (load_profile().get("preferences") or {}).get("notify_ai_allowance") is True
+                        if q.get("switch") == ["1"]:
+                            import ai_auto_switch
+                            self._json(200, {"groups": ai_auto_switch.snapshot(GEN) if enabled else {},
+                                             "agents": chat_agents() if enabled else []})
+                            return True
+                        import ai_allowance_watch
+                        self._json(200, {"rows": allowance_overview.snapshot(GEN) if enabled else [],
+                                         "watch": ai_allowance_watch.health(GEN) if enabled else {"state": "off"}})
+                        return True
                     ag = (q.get("agent") or [""])[0]
                     toolbox = u.path == "/api/toolbox" or q.get("view") == ["toolbox"]
                     if toolbox and not ag:
@@ -464,6 +476,9 @@ def serve(port: int = 8765) -> None:
                                      "chats": sum(1 for job in CHAT_JOBS.copy().values() if not job["done"])})
                 elif u.path == "/api/codex/folder":
                     self._json(200, codex_folder_settings((q.get("project") or [""])[0], (q.get("session") or [None])[0], (q.get("folder") or [""])[0]))
+                elif u.path == "/api/cli-updates":   # versions of the AI CLIs (tools/cli_updates.py)
+                    import cli_updates
+                    self._json(200, cli_updates.overview(GEN))
                 elif u.path == "/api/agent-setup":
                     ag = (q.get("agent") or ["claude"])[0]
                     self._json(200, agent_setup_status(ag, self._term_ok()))
@@ -549,7 +564,8 @@ def serve(port: int = 8765) -> None:
                     elif q.get("limits") == ["codex"]:
                         self._json(200, {"limits": codex_usage_limits((q.get("agent") or ["codex"])[0])})
                     else:
-                        self._json(200, {"sessions": chat_all_sessions(), "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(), "ask_mode": chat_ask_mode(),
+                        claude_rows, reading = claude_sessions_ready()
+                        self._json(200, {"sessions": chat_all_sessions(claude_rows), "reading": reading, "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(), "ask_mode": chat_ask_mode(),
                                          "development_project": _chat_development_project() if self._term_ok() else None})
                 elif u.path == "/api/minutes":
                     self._json(200, list_minutes())
@@ -575,6 +591,8 @@ def serve(port: int = 8765) -> None:
                     self._json(200, notify_status())
                 elif u.path == "/api/bots":   # AI の bot の一覧・受信箱（?bot=<id> でその bot との会話も）（parts/27_bots.py）
                     self._json(200, bots_status((q.get("bot") or [None])[0]))
+                elif u.path == "/api/spare":   # work for spare quota (parts/38_spare_queue.py)
+                    self._json(200, spare_status())
                 elif u.path == "/api/slack":   # 設定の「連携」の Slack の状態
                     self._json(200, slack_api())
                 elif u.path == "/api/secrets":   # 秘密の保管庫の一覧（値は返さない）と、生の秘密の見分け方（貼り付けの検出用）
@@ -1049,6 +1067,16 @@ def serve(port: int = 8765) -> None:
             import screen_caller
             if screen_caller.guarded(self.path) and not screen_caller.allowed(self.client_address[1], self.server.server_address[1]):
                 return self._json(403, {"error": screen_caller.REFUSED})
+            if self.path == "/api/usage-metrics":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import usage_metrics
+                    size = int(self.headers.get("Content-Length") or 0)
+                    req = json.loads(self.rfile.read(size)) if 0 < size <= 128 else {}
+                    return self._json(200, usage_metrics.handle(req.get("action"), ROOT, req.get("audience")))
+                except Exception:
+                    return self._json(400, {"error": "metrics unavailable"})
             if self.path == "/api/phone-ai":
                 if self.headers.get("X-Bridge-Remote") not in ("1", "limited"):
                     return self._json(403, {"error": "forbidden"})
@@ -1326,6 +1354,16 @@ def serve(port: int = 8765) -> None:
                     return self._json(404, {"error": str(ex)})
                 except (ValueError, TypeError, OSError) as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/cli-updates":
+                if not self._term_ok():
+                    return self._json(403, {"error": "この PC の画面から操作してください"})
+                import cli_updates
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    agent = str(req.get("agent") or "") if isinstance(req, dict) else ""
+                    return self._json(200, cli_updates.start(GEN, agent, [job["agent"] for job in chat_running()]))
+                except (ValueError, OSError) as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/agent-setup":
                 if not self._term_ok():
                     return self._json(403, {"error": "この PC の画面から操作してください"})
@@ -1416,7 +1454,7 @@ def serve(port: int = 8765) -> None:
                         chat_approve.forget_approvals()
                         chat_outside.forget(ROOT)
                         return self._json(200, {"ok": True})
-                    if req.get("action") in ("suggest", "edit-dictation"):
+                    if req.get("action") in ("suggest", "edit-dictation", "recap"):
                         editing = req["action"] == "edit-dictation"
                         if editing and not self._term_ok():
                             return self._json(403, {"error": "Open the PC chat to edit a dictation draft"})
@@ -1429,6 +1467,9 @@ def serve(port: int = 8765) -> None:
                                        claude=_claude_bin(), codex=codex_setup.find_bin(), account=account)
                         if editing:
                             return self._json(200, chat_suggest.edit_dictation(ROOT, str(req.get("text") or ""), **options))
+                        if req["action"] == "recap":
+                            return self._json(200, chat_suggest.recap(ROOT, req.get("turns"), live=req.get("live") is True,
+                                                                      language=str(req.get("language") or "ja"), **options))
                         return self._json(200, chat_suggest.suggest(ROOT, str(req.get("user") or ""),
                                                                    str(req.get("reply") or ""), **options))
                     if req.get("action") == "suggest-title":
@@ -1489,6 +1530,11 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, {"ok": True})
                 except (OSError, ValueError) as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/voice/speech":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                import qwen_speech
+                return qwen_speech.handle(self)
             if self.path.startswith("/api/voice"):  # 音声入力の文字起こし（tools/voice.py。Whisper を PC の中で）。編集モードがオフでも使える
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -1552,7 +1598,7 @@ def serve(port: int = 8765) -> None:
                         res = secrets_vault.action(DATA, req, MEMO_DIR)
                     except secrets_vault.Locked as ex:   # 画面はパスワードを聞いて、もう一度呼ぶ
                         return self._json(423, {"error": str(ex), "locked": True})
-                    if req.get("action") in ("get", "unlock", "lock", "lock-set", "lock-off", "export", "import-check"):
+                    if req.get("action") in ("get", "unlock", "lock", "lock-set", "lock-off"):
                         return self._json(200, res)
                     if res.get("renamed_in"):  # 名前を変えたら、参照を書き換えたメモをバックアップ（保管庫は Git に入らない）
                         with _BACKUP_LOCK:
@@ -1931,6 +1977,14 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, slack_api(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/spare":
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, spare_action(req))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/bots":  # AI の bot: 今すぐ動かす・オンオフ・案の承認／見送り・話す
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -2231,7 +2285,7 @@ def serve(port: int = 8765) -> None:
         return (any(not job["done"] or job.get("saving") or job.get("naming") or job.get("bot_request") or job.get("bot_continuation") or job.get("request_batch")
                     or (job.get("proc") is not None and job["proc"].poll() is None)
                     for job in CHAT_JOBS.copy().values())
-                or skill_grow.running(ROOT) or bot_requests_in_progress())
+                or skill_grow.running(ROOT) or spare_running() or bot_requests_in_progress())
 
     def stop_busy() -> None:
         with _CHAT_LOCK:
@@ -2268,6 +2322,9 @@ def serve(port: int = 8765) -> None:
             threading.Thread(target=monitor.run, name="pc-monitor", daemon=True).start()
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
+        import cli_updates
+        threading.Thread(target=cli_updates.loop, args=(GEN,), name="cli-updates", daemon=True).start()
+        threading.Thread(target=spare_loop, name="spare-queue", daemon=True).start()   # read-only work on quota about to expire (parts/38_spare_queue.py)
         threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()
         import github_watch
         threading.Thread(target=github_watch.loop, args=(ROOT,), daemon=True).start()

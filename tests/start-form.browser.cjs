@@ -176,6 +176,21 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await size.getAttribute('aria-pressed'), 'true');
     assert.equal(await choose('theme', 'dark').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(writes, [{ language: 'en' }]);
+    const locales = {
+      'zh-Hans': ['zh-CN', '今天'], 'zh-Hant': ['zh-TW', '今天'], ko: ['ko-KR', '오늘'],
+      vi: ['vi-VN', 'Hôm nay'], es: ['es-ES', 'Hoy'], 'pt-BR': ['pt-BR', 'Hoje'],
+      de: ['de-DE', 'Heute'], fr: ['fr-FR', 'Aujourd’hui'],
+    };
+    assert.equal(await page.locator('[data-preview=language]').count(), 10);
+    for (const [code, [locale, today]] of Object.entries(locales)) {
+      await choose('language', code).click();
+      await page.waitForFunction(lang => document.documentElement.lang === lang &&
+        document.activeElement?.value === lang, code);
+      assert.equal(await page.evaluate(() => uiLocale()), locale);
+      assert.equal(await page.evaluate(() => tr('今日')), today);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.deepEqual(writes.at(-1), {language: code});
+    }
     await choose('language', 'ja').click();
     await page.waitForFunction(() => document.activeElement?.matches('[data-preview=language][value=ja][aria-pressed=true]'));
     assert.equal(await heading.innerText(), japanese);

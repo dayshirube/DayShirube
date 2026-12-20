@@ -89,9 +89,11 @@ FRAME_EXT = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
              ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".woff2": "font/woff2",
              ".webm": "video/webm", ".mp4": "video/mp4"}   # 動画はパックのフォルダの中のものだけ（<video>。外の動画は埋め込めない）
 FRAME_SHARED_ASSETS = {"/pack-sdk.js", "/pack-ui.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js",
-                       "/ui-parts.css", "/vendor/mermaid.min.js"}
+                       "/ui-parts.css", "/loading.css", "/js/core/loading.js", "/vendor/mermaid.min.js"}
 _SHARED_ASSET_PATTERN = b"|".join(re.escape(path.encode("ascii")) for path in sorted(FRAME_SHARED_ASSETS))
 FRAME_SHARED_REF = re.compile(rb"""(\b(?:src|href)\s*=\s*)(["'])(""" + _SHARED_ASSET_PATTERN + rb""")\2""")
+# DSUI.loading draws with this file. Pages only name pack-ui.js, so it goes in just before that.
+FRAME_UI_SCRIPT = re.compile(rb"""<script\b[^>]*\bsrc\s*=\s*["']/pack-ui\.js["'][^>]*>""", re.I)
 URL_RE = re.compile(r"^https://[a-z0-9.-]+(:\d+)?$")
 
 
@@ -650,6 +652,7 @@ def frame_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
     if f.suffix.lower() == ".html":
         # Cloud・Relay では画面と共通部品が接続先ごとのパスの下にある。
         prefix = b"../" * (len(Path(rel).parts) + 1)
+        body = FRAME_UI_SCRIPT.sub(lambda m: b'<script src="/js/core/loading.js"></script>' + m[0], body, count=1)
         body = FRAME_SHARED_REF.sub(lambda m: m[1] + m[2] + prefix + m[3][1:] + m[2], body)
         body = frame_guard(body)
     return body, mime, csp
@@ -1468,10 +1471,15 @@ def new_pack(ws: Path, pack_id: str, name: str = "", skin: bool = False, *,
         "<!-- 本体と同じ見た目の部品（ボタン・切り替え・タブ・札・選ぶメニュー・月を選ぶ・空のとき・知らせ・確かめる・入力つきの枠・コピー・AI に頼む）。docs/packs.md の「部品（pack-ui）」 -->\n"
         "<link rel=\"stylesheet\" href=\"/pack-ui.css\">\n<script src=\"/pack-sdk.js\"></script>\n<script src=\"/pack-ui.js\"></script>\n"
         "<div class=\"ds-bar\"><div id=\"month\"></div><span class=\"ds-spacer\"></span><button type=\"button\" class=\"ds-btn primary\" id=\"hi\">押す</button></div>\n"
-        "<div class=\"ds-card\"><p id=\"out\" class=\"ds-muted\"></p></div>\n<script>\n(async () => {\n"
+        "<div class=\"ds-card\" id=\"out\"></div>\n"
+        "<!-- 読み込み中の画面。届く中身の形を選ぶ: rows・list・cards・photos・stats・form・doc・lines。待つ所ごとに同じように出す -->\n"
+        "<script>document.getElementById(\"out\").innerHTML = DSUI.loading(\"lines\");</script>\n<script>\n(async () => {\n"
         "  await DSUI.theme();   // 本体の色（ライト・ダーク）を当てる\n"
-        "  const saved = await DayShirube.call(\"store.get\");   // このパックの保存先\n"
-        "  document.getElementById(\"out\").textContent = \"保存されている値: \" + JSON.stringify(saved);\n"
+        "  const out = document.getElementById(\"out\");\n"
+        "  try {\n"
+        "    const saved = await DayShirube.call(\"store.get\");   // このパックの保存先\n"
+        "    out.textContent = \"保存されている値: \" + JSON.stringify(saved);\n"
+        "  } catch (e) { out.innerHTML = DSUI.empty({ title: \"読み込めませんでした\", body: e.message }); }   // 読み込み中のまま残さない\n"
         "  DSUI.month(document.getElementById(\"month\"), { onChange: (v) => DSUI.toast(v) });\n"
         "  document.getElementById(\"hi\").addEventListener(\"click\", () => DSUI.toast(\"押しました\"));\n})();\n</script>\n", encoding="utf-8")
     (d / "README.md").write_text(

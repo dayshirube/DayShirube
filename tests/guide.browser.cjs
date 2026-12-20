@@ -1,4 +1,4 @@
-// node tests/guide.browser.cjs <playwright-core> - <hello のフォルダ> [画像の保存先]
+// node tests/guide.browser.cjs <playwright-core> - <hello のフォルダ（packs リポジトリの packs/hello）> [画像の保存先]
 // 使い方（#/guide）: 章の切り替え・画面の中のリンク・「パックを作る」（hello パック）が切り替えの中に入り、サイドバーに単独で出ないこと
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -59,7 +59,7 @@ async function run() {
     const shot = page.locator(".guide-shot img").first();
     await shot.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => { const im = document.querySelector(".guide-shot img"); return im && im.complete && im.naturalWidth > 0; });
-    assert.match(await page.locator(".guide-shot figcaption").first().innerText(), /今日の画面/);
+    assert.match(await page.locator(".guide-shot figcaption").first().innerText(), /セットアップを始める/);
     if (shots) await page.screenshot({ path: path.join(shots, "guide-start.png") });
 
     // 章を切り替える・「次へ」で進む
@@ -72,7 +72,8 @@ async function run() {
     await page.locator('[data-guide-chapter="screens"]').click();
     await body.filter({ hasText: "画面" }).waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, "guide-screens.png") });
-    await page.locator('[data-guide-body] a[href="#/memo"]').click();
+    await page.locator("[data-guide-all]").click();   // sections start folded
+    await page.locator('[data-guide-body] .guide-sec a[href="#/memo"]').first().click();
     await page.waitForFunction(() => location.hash === "#/memo");
 
     // パックを作る: hello の枠が開き、切り替えは使い方の中のまま

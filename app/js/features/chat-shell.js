@@ -192,13 +192,3 @@ document.addEventListener("click", (e) => {
   }
   const ai = e.target.closest(".csh [data-csh-ai]"); if (ai) cshAskAi(ai.closest(".csh"));
 });
-
-if (typeof UI_MESSAGES_EN === "object") Object.assign(UI_MESSAGES_EN, {
-  "シェル": "Shell",
-  "自動では変換できません": "Can't convert automatically",
-  "自動変換（実行前に確認）": "Auto-converted (check before running)",
-  "AI に書き直してもらう": "Ask AI to rewrite",
-  "入力欄に頼む文を入れます": "Puts a request in the message box",
-  "次のコマンドを {0} で書き直して": "Rewrite this command for {0}",
-  "コマンドプロンプト（cmd）": "Command Prompt (cmd)",
-});

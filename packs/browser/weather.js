@@ -209,7 +209,7 @@ const browserObservations = (() => {
       if (scene.forecast === dialog) scene.forecast = null;
     };
     async function load() {
-      body.textContent = tr("取得中…");
+      body.innerHTML = DSUI.loading("rows", tr("取得中…"));
       try {
         const data = await api("/api/browser-weather?station="+code+"&forecast=week");
         if (!dialog.open || !scene.isConnected) return;

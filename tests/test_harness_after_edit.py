@@ -12,6 +12,24 @@ import harness
 
 
 class ChatGuardAfterEditTests(unittest.TestCase):
+    def test_builtin_uses_server_python_without_shell_path(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"PATH": ""}):
+            ws = Path(folder)
+            with patch.object(harness.subprocess, "run") as run:
+                run.return_value.returncode = 0
+                rules = [{"when": "data/**", "run": "python3 tools/tasks.py check"}]
+                self.assertEqual(harness.check_edits(ws, rules, ["data/demo"], timeout=30), ("success", []))
+                self.assertEqual(run.call_args.args[0], [sys.executable, str(harness.APP / "tools/tasks.py"), "check"])
+                self.assertFalse(run.call_args.kwargs["shell"])
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX shell")
+    def test_invalid_output_bytes_keep_exit_status(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for code, expected in ((0, "success"), (1, "failed")):
+                rules = [{"when": "*", "run": r"printf '\377'; exit " + str(code)}]
+                state, _ = harness.check_edits(Path(folder), rules, ["data/demo"], timeout=5)
+                self.assertEqual(state, expected)
+
     def test_no_match_success_failure_and_incomplete(self):
         ws = Path(self.enterContext(tempfile.TemporaryDirectory()))
         folder = ws / "data/subdir"

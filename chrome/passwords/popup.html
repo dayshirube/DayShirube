@@ -8,9 +8,19 @@
   bdi {display: block; overflow-wrap: anywhere; margin: 18px 0 8px; font-size: 16px; font-weight: 650}
   p {margin: 0 0 16px; color: light-dark(#4b586d,#c5cfdd)}
   button {border: 0; background: #245dcd; color: white; border-radius: 9px; padding: 10px; font: inherit; font-weight: 600; width: 100%; cursor: pointer}
+  #save {background: transparent; color: light-dark(#174da5, #b9d1ff); border: 1px solid light-dark(#b6c8e6,#576885); margin-top: 8px}
+  button:disabled {opacity:.6; cursor:wait}
+  button:enabled:hover {filter: brightness(1.12)}
+  label:not([hidden]) {display:flex; align-items:center; gap:9px; border-top:1px solid light-dark(#dae1ed,#424e62); margin-top:15px; padding-top:13px; font-size:13px; cursor:pointer}
+  label + label:not([hidden]) {border:0;margin-top:9px;padding:0 0 0 26px}
+  body.offering #save {margin:0 0 8px;background:#245dcd;color:white;border-color:transparent}
+  body.offering #fill {background:transparent;color:light-dark(#174da5,#b9d1ff)}
+  input {margin:0; width:17px; height:17px; flex:none; accent-color:#245dcd}
 </style></head>
 <body>
 <header><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></svg>DayShirube Dev</header>
-<bdi id="site"></bdi><p role="status"></p><button hidden></button>
+<bdi id="site"></bdi><p role="status"></p><button id="fill" hidden></button><button id="save" hidden></button>
+<label hidden><input type="checkbox" id="inline"><span></span></label>
+<label hidden><input type="checkbox" id="suggest"><span></span></label>
 <script src="strings.js"></script><script src="popup.js"></script>
 </body></html>

@@ -2,6 +2,7 @@
  * パックの HTML で <link rel="stylesheet" href="/pack-ui.css"> と読む。色は /pack-ui.js が本体から受け取って上書きする。
  * 部品の見た目は ui-parts.css（本体の画面も同じものを読む）。使い方は docs/packs.md の「部品（pack-ui）」。 */
 @import url("ui-parts.css");
+@import url("loading.css");
 :root {
   --page: #f4f4f1; --surface: #fcfcfb; --surface-2: #f3f3f0; --ink: #0b0b0b; --ink-2: #52514e; --ink-3: #898781;
   --line: #e1e0d9; --ring: rgba(11, 11, 11, .08); --accent: #2a78d6; --accent-soft: rgba(42, 120, 214, .12);
@@ -17,3 +18,6 @@ html, body { margin: 0; background: transparent; }
 body { padding: 20px 24px 48px; font: calc(14px * var(--fs, 1))/1.55 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The app has .panel; a frame needs it only for the shapes of DSUI.loading. */
+.skel-body > .panel, .sk-split > .panel { background: var(--surface); border-radius: var(--r-lg, 22px); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring); }
+:is(.panel, .ds-card) .skel-body > .panel { background: none; box-shadow: none; }

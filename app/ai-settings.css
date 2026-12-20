@@ -53,3 +53,10 @@
 .conn-folder-status { margin: 8px 0 0; overflow-wrap: anywhere; }
 .conn-folder-status:empty { display: none; }
 [data-codex-restart][hidden] { display: none; }
+
+/* CLI updates in the connection drawer (cli-updates.js) */
+.conn-update:empty { display: none; }
+.conn-update { margin-top: 4px; }
+.conn-update-warn { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.conn-update-warn > svg { flex: none; width: 14px; height: 14px; color: var(--serious); }
+.conn-update-error { margin: 6px 0 0; max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }

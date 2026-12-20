@@ -4,6 +4,7 @@
 // The dates are relative to today (weekends move back to Friday), so build the demo shortly before using it.
 const fs = require("node:fs");
 const path = require("node:path");
+const { lang, L } = require("./guide-lang.cjs");   // GUIDE_LANG=en writes the sample in English
 
 // Base day: today (a weekend moves back to Friday). The guide photos also freeze the clock at 10:40 that day.
 const pad = (n) => String(n).padStart(2, "0");
@@ -17,7 +18,12 @@ const WD = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][base.getDay()];
 const WDJ = "日月火水木金土"[base.getDay()];
 
 function sample(ws, work) {
-  const w = (p, s) => { fs.mkdirSync(path.dirname(path.join(ws, p)), { recursive: true }); fs.writeFileSync(path.join(ws, p), s); };
+  if (lang !== "ja") {
+    const ui = path.join(ws, "data/ui.yaml"), misc = path.join(ws, "data/projects/misc.yaml");
+    fs.writeFileSync(ui, fs.readFileSync(ui, "utf8").replace(/^language: .*$/m, "language: " + lang));
+    fs.writeFileSync(misc, L(fs.readFileSync(misc, "utf8")));
+  }
+  const w = (p, s) => { fs.mkdirSync(path.dirname(path.join(ws, p)), { recursive: true }); fs.writeFileSync(path.join(ws, p), L(s)); };
   const profile = fs.readFileSync(path.join(ws, "data/profile.yaml"), "utf8")
     .replace("every_weekday: []", 'every_weekday:\n  - {time: "09:30-09:45", title: "朝会"}')
     .replace("weekly_meetings: {}", `weekly_meetings:\n  ${WD}:\n    - {time: "14:00-15:00", title: "プロジェクト定例", report_to: ["田中さん"], attendees: ["田中さん", "鈴木さん"], project: web}`);
@@ -157,7 +163,7 @@ title: 朝会のメモ
       - {id: ticket, title: 制作会社の課題, kind: url, target: "https://tickets.example.com", icon: ticket, projects: [web]}
 `);
   // For the documents screen: the work folder and documents of project "web"
-  const w2 = (p, t) => { fs.mkdirSync(path.dirname(path.join(work, p)), { recursive: true }); fs.writeFileSync(path.join(work, p), t); };
+  const w2 = (p, t) => { fs.mkdirSync(path.dirname(path.join(work, p)), { recursive: true }); fs.writeFileSync(path.join(work, L(p)), L(t)); };
   w2("README.md", "# Web サイトのリニューアル\n\n3月末に新しいサイトを公開するための作業フォルダです。\n\n| フォルダ | 中身 |\n|---|---|\n| docs/ | 作った資料 |\n| minutes/ | 議事録 |\n");
   w2("docs/01_設計_トップページの構成.md", `# トップページの構成
 

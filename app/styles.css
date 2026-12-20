@@ -3109,6 +3109,13 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 .bt-conflicts { margin-top: 6px; }
 .bt-conflicts summary { cursor: pointer; }
 .bt-conflicts ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.spare-result { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); overflow-wrap: anywhere; }
+.spare-result details { margin: 6px 0; }
+.spare-result summary { cursor: pointer; }
+.spare-act { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.spare-form { display: grid; gap: 8px; margin: 10px 0; }
+.spare-form textarea, .spare-form select { box-sizing: border-box; max-width: 100%; font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.spare-form textarea { width: 100%; resize: vertical; }
 .bot-prop-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; max-width: 45%; }
 .bot-kind { font-size: calc(11px * var(--fs, 1)); color: var(--accent); border: 1px solid var(--accent-soft); border-radius: 6px; padding: 0 6px; margin-right: 6px; }
 .bot-cmd { display: block; margin-top: 6px; font-size: calc(12px * var(--fs, 1)); white-space: pre-wrap; word-break: break-all; }

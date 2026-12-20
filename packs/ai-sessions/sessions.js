@@ -116,7 +116,7 @@
   }
 
   function list(rows, total) {
-    if (!desk.synced) return `<p class="sd-empty">${tr(desk.error ? "会話の一覧を取得できませんでした" : "読み込み中…")}</p>`;
+    if (!desk.synced) return desk.error ? `<p class="sd-empty">${tr("会話の一覧を取得できませんでした")}</p>` : DSUI.loading("list");
     const found = rows.filter((s) => desk.filter === "all" || (desk.filter === "active" ? s.run : s.group === desk.filter));
     if (!found.length) return DSUI.empty({ title: tr(desk.filter === "active" ? "進行中の会話はありません" : total ? "条件に合う会話はありません" : "まだ会話はありません"), icon: total ? "search" : "inbox" });
     return Object.entries(groups).map(([key, [label, symbol]]) => {

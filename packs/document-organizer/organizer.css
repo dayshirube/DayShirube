@@ -112,6 +112,7 @@ ul.org-tree-nodes { margin: 0 0 0 8px; padding: 0 0 0 12px; border-inline-start:
 .org-passage, .org-editorial-diff section > p { margin: 10px 12px; border: none; padding: 0; color: var(--ink); font: inherit; font-size: calc(14px * var(--fs, 1)); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .org-figure { margin: 10px 8px; }
 .org-drawing { background: #fff; color: #525767; border-radius: 6px; padding: 6px; text-align: center; font-size: calc(12px * var(--fs, 1)); }
+.org-drawing .skel { --ink: #1b1d22; --ink-3: #6b7080; }   /* always on white paper */
 .org-drawing button { display: block; width: 100%; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
 .org-drawing img { display: block; width: 100%; max-height: 320px; object-fit: contain; margin: auto; }
 .org-figure summary { margin: 7px 3px; cursor: pointer; font-size: calc(11px * var(--fs, 1)); color: var(--ink-2); }

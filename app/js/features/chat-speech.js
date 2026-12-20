@@ -1,6 +1,14 @@
-/* Explicit playback of completed replies. Never fall back to a network voice. */
+/* Manual playback and opt-in reading of foreground replies. Local voices only. */
+import { handsFree } from "./chat-handsfree.js";
+import { replyReader, incomingLines } from "./chat-live-speech.js";
 import "../locales/chat-speech.js";
+import { installed, qwenId, qwenName, readQwen, warmQwen } from "./chat-qwen.js";
 const chatSpeech = (() => {
+  let ready = false;
+  const useQwen = pref => ready && uiLocale().startsWith("ja") && (!pref.voice || pref.voice === qwenId);
+  const qwenRate = pref => pref.qwenRate >= 0.75 && pref.qwenRate <= 1.3 ? Number(pref.qwenRate) : 1.08;
+  const checkVoice = () => installed().then(status => { ready = status?.ready === true; });
+  checkVoice();
   const speaker = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>';
   const square = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>';
   const label = () => tr("返事を読み上げる");
@@ -31,35 +39,46 @@ const chatSpeech = (() => {
       <div class="chat-dictation-body">
         <label>${esc(tr("声の種類"))}<select></select></label>
         <label>${esc(tr("読み上げ速度"))} <output></output><input type="range" min="0.75" max="1.3" step="0.05"></label>
+        <label><input type="checkbox" data-ct-auto> ${esc(tr("返事を一文目から自動で読み上げる"))}</label>
         <button type="button" class="ds-btn" data-ct-sample></button>
       </div>`;
     const select = dialog.querySelector("select"), slider = dialog.querySelector("input");
-    const sample = dialog.querySelector("[data-ct-sample]");
+    const sample = dialog.querySelector("[data-ct-sample]"), auto = dialog.querySelector("[data-ct-auto]");
     const pref = preference();
-    slider.value = pref.rate || defaultRate();
+    function loadRate() {
+      slider.step = useQwen(pref) ? "0.01" : "0.05";
+      slider.value = useQwen(pref) ? qwenRate(pref) : pref.rate || defaultRate();
+      rate();
+    }
     const rate = () => { dialog.querySelector("output").textContent = Number(slider.value).toFixed(2) + "×"; };
     function refresh() {
       const list = voices();
-      select.replaceChildren(new Option(list.length ? tr("自動選択") + " · " + list[0].name : tr("この言語で端末内の音声を再生できません"), ""));
+      auto.checked = pref.automatic === true;
+      const anna = useQwen({});
+      const name = anna ? qwenName : list[0]?.name;
+      select.replaceChildren(new Option(name ? tr("自動選択") + " · " + name : tr("この言語で端末内の音声を再生できません"), ""));
+      if (anna) select.add(new Option(qwenName, qwenId));
       for (const v of list) select.add(new Option(v.name + " · " + v.lang, id(v)));
-      select.value = list.some(v => id(v) === pref.voice) ? pref.voice : "";
-      select.disabled = sample.disabled = !list.length;
+      select.value = Array.from(select.options).some(v => v.value === pref.voice) ? pref.voice : "";
+      select.disabled = sample.disabled = !name;
+      loadRate();
     }
     function save() {
       stop();
       rate();
-      pref.rate = Number(slider.value);
+      pref[useQwen(pref) ? "qwenRate" : "rate"] = Number(slider.value);
       try { localStorage.setItem(key(), JSON.stringify(pref)); } catch { /* Session storage may be disabled. */ }
     }
-    select.onchange = () => { pref.voice = select.value; save(); };
+    select.onchange = () => { pref.voice = select.value; loadRate(); save(); };
     slider.oninput = save;
+    auto.onchange = () => { pref.automatic = auto.checked; save(); };
     sample.onclick = () => {
       if (current) stop();
       else begin(sample, [Array.from(lines[0]).slice(0, 80).join("")], () => dialog.open);
     };
     paint(sample, false);
-    rate();
     refresh();
+    if (!ready) checkVoice().then(() => { if (dialog.open) refresh(); });
     let attempts = 0;
     const timer = setInterval(() => {
       if (select.disabled) refresh();
@@ -81,7 +100,7 @@ const chatSpeech = (() => {
       b.textContent = playing ? tr("読み上げを停止") : tr("試聴する");
       return;
     }
-    b.dataset.tip = playing ? tr("読み上げを停止") : label();
+    b.dataset.tip = playing ? tr("読み上げを停止") : b.dataset.idle || label();
     b.setAttribute("aria-label", b.dataset.tip);
     b.toggleAttribute("data-speaking", playing);
     b.innerHTML = playing ? square : speaker;
@@ -91,14 +110,24 @@ const chatSpeech = (() => {
     const job = current;
     current = null;
     job.observer.disconnect();
+    if (job.run) {
+      delete job.run.readReply;
+      job.cancelled = true;
+      job.wake?.();
+      job.b.remove();
+    }
+    job.closeAudio?.(cancel);
+    job.b.removeAttribute("aria-busy");
     clearTimeout(job.timer);
     paint(job.b, false);
     if (cancel && job.utterance) window.speechSynthesis.cancel();
+    job.turn?.finished(!cancel && job.ended);
   }
   function chunks(m) {
     const tpl = document.createElement("template");
-    const body = chatSteps.strip(chatTools.textOf(m).replace(WL_RE, ""), false);
-    tpl.innerHTML = mdHtml(cwLooseFence(body));
+    const body = chatSteps.strip(chatTools.textOf(m).replace(WL_RE, ""), !!m.live);
+    // Keep a not-yet-complete Markdown table header out of live speech.
+    tpl.innerHTML = mdHtml(cwLooseFence(m.live ? body.replace(/^[ \t]*\|[^\n]*$/gm, "") : body));
     const root = tpl.content;
     root.querySelectorAll("pre,table,script,style,template,button,[hidden],svg").forEach(el => el.remove());
     root.querySelectorAll("p,li,br,h1,h2,h3,h4,h5,h6,blockquote").forEach(el => el.after("\n"));
@@ -130,6 +159,7 @@ const chatSpeech = (() => {
   }
   function play(job) {
     if (job !== current) return;
+    if (!job.lines.length) { job.waiting = true; return; }
     const synth = window.speechSynthesis;
     if (!synth || !window.SpeechSynthesisUtterance) return unavailable(job);
     try {
@@ -151,13 +181,18 @@ const chatSpeech = (() => {
       u.onerror = () => unavailable(job);
       u.onend = () => {
         if (job !== current) return;
-        if (job.index === job.lines.length) stop(false);
-        else job.timer = setTimeout(() => play(job), 180);
+        if (job.index === job.lines.length) {
+          if (!job.run || job.ended) stop(false);
+          else job.waiting = true;
+        } else job.timer = setTimeout(() => play(job), 180);
       };
       synth.speak(u);
     } catch { unavailable(job); }
   }
   document.addEventListener("click", e => {
+    // Stopping the reply of another conversation leaves the one being read alone.
+    if (e.target.closest("[data-chat-mic],[data-ct-live-stop]") ||
+        (e.target.closest("[data-chat-stop]") && !current?.away?.())) stop();
     const b = e.target.closest("[data-ct-speak],[data-ct-voice]");
     if (!b) return;
     const same = current?.b === b;
@@ -173,22 +208,137 @@ const chatSpeech = (() => {
     if (b.hasAttribute("data-ct-voice")) return settings(lines);
     begin(b, lines, () => p.msgs[index] === m);
   });
-  function begin(b, lines, valid) {
+  // Start from the click, which unlocks audio, and speak once the text arrives.
+  function readLater(b, text, valid) {
+    const same = current?.b === b;
+    stop();
+    paint(b, false);
+    if (same || VOICE.on || WHISPER.on || WHISPER.starting) return;
+    const qwen = useQwen(preference());
+    if (qwen) warmQwen();
+    const job = begin(b, [], valid, qwen);
+    Promise.resolve(text).then(value => {
+      if (job !== current) return;
+      job.lines.push(...chunks({ text: value }));
+      job.ended = true;
+      if (!job.lines.length) stop();
+      else if (job.waiting) play(job);
+      else job.wake?.();
+    }).catch(() => { if (job === current) stop(); });
+  }
+  function begin(b, lines, valid, stream = false) {
     const observer = new MutationObserver(() => {
       if (!b.isConnected || !valid() || VOICE.on || WHISPER.on) stop();
     });
-    current = { b, observer, lines, index: 0, tries: 0 };
+    const job = current = { b, observer, lines, index: 0, tries: 0 };
+    if (stream) job.stream = incomingLines(job);
     paint(b, true);
     observer.observe(document.body, { childList: true, subtree: true });
-    play(current);
+    startVoice(job);
+    return job;
   }
+  function startVoice(job) {
+    const b = job.b, pref = preference();
+    if (!useQwen(pref)) return play(job);
+    b.setAttribute("aria-busy", "true");
+    readQwen(job, qwenRate(pref)).then(() => {
+      if (job === current) stop(false);
+    }).catch(() => {
+      if (job !== current) return;
+      if (job.started || pref.voice === qwenId || job.run) return unavailable(job);
+      job.closeAudio?.();
+      b.removeAttribute("aria-busy");
+      job.closeAudio = null;
+      play(job);
+    });
+  }
+  function startReply(run) {
+    const away = () => {
+      const pane = CH.panes[CH.ap];
+      return pane?.msgs !== run.msgs && !(run.sid && pane?.cur === run.sid);
+    };
+    const audible = () => chatVisible(CH.ap) &&
+      !document.hidden && !VOICE.on && !WHISPER.on && !WHISPER.starting;
+    const shown = audible() && !away();
+    // A queued question sent from a background conversation must not cut the current voice.
+    if (shown) stop();
+    const turn = handsFree.claim(run);
+    if (!shown) return turn?.cancel();
+    if (!turn && preference().automatic !== true) return;
+    // A reply that has begun keeps playing after a switch; voice conversations end there.
+    const allowed = () => audible() && (!away() || (!turn && job.lines.length > 0));
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ds-btn icon ghost ct-act";
+    b.dataset.ctLiveStop = "";
+    let shownTitle = "";
+    const sync = () => {
+      if (job !== current) return;
+      if (!allowed()) return stop();
+      if (away() && !job.ended) receive({ events: [] });
+      if (job !== current) return;
+      const title = away() ? chatSess(run.sid)?.title || run.title || "" : "";
+      if (title !== shownTitle) {
+        shownTitle = title;
+        paint(b, true);
+        b.classList.toggle("icon", !title);
+        if (title) {
+          b.dataset.tip = title + " · " + tr("読み上げを停止");
+          b.setAttribute("aria-label", b.dataset.tip);
+          b.insertAdjacentHTML("beforeend", `<span class="ct-live-title">${esc(title)}</span>`);
+        }
+      }
+      if (!b.isConnected && job.lines.length) {
+        document.querySelector(`.chat-main[data-pane="${CH.ap}"] .chat-actions [data-chat-mic]`)?.before(b);
+      }
+    };
+    const observer = new MutationObserver(sync);
+    const job = current = { run, turn, away, b, observer, lines: [], index: 0, tries: 0 };
+    paint(b, true);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    const qwen = useQwen(preference());
+    if (qwen) {
+      warmQwen();
+      // Unlock Web Audio inside the submit gesture, before any async reply.
+      job.stream = incomingLines(job);
+      startVoice(job);
+    }
+    const receive = replyReader(chunks, lines => {
+      const first = !job.lines.length;
+      job.lines.push(...lines);
+      if (first) turn?.reading(job);
+      sync();
+      if (job !== current) return;
+      if (first && !qwen) {
+        play(job);
+      } else if (job.waiting) {
+        job.waiting = false;
+        play(job);
+      } else job.wake?.();
+    }, () => {
+      job.ended = true;
+      job.wake?.();
+      if (!job.lines.length || job.waiting) stop(false);
+    }, () => stop(), away);
+    run.readReply = packet => {
+      if (job !== current || job.ended) return;
+      if (!allowed()) return stop();
+      try { receive(packet); } catch { unavailable(job); }
+    };
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden && current?.run) stop(); });
   // Prime the platform's asynchronous voice inventory without starting playback.
   document.addEventListener("pointerover", e => {
     if (e.target.closest("[data-ct-speak],[data-ct-voice]")) window.speechSynthesis?.getVoices();
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") stop(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" || (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m" && chatVisible())) stop();
+  });
   window.addEventListener("pagehide", () => stop());
-  window.addEventListener("hashchange", () => stop());
-  return { button };
+  window.addEventListener("hashchange", () => {
+    // Opening a conversation from a notice also changes the hash.
+    if (!current?.run || current.turn || route() !== "chat") stop();
+  });
+  return { button, startReply, readLater, mountConversation: () => handsFree.mount(stop) };
 })();
-export const button = chatSpeech.button;
+export const { button, startReply, readLater, mountConversation } = chatSpeech;

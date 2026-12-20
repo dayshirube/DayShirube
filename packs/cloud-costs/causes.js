@@ -9,7 +9,7 @@ const CloudCauses=(()=>{
   function parse(text,nodes){
     const rows=[];
     for(const line of text.split("\n")){
-      const m=line.trim().match(/^候補部品[：:]\s*([a-z]+)\s*[｜|]([^｜|]+)[｜|]([^｜|]+)$/);
+      const m=line.trim().match(/^(?:候補部品|Candidate part)[：:]\s*([a-z]+)\s*[｜|]([^｜|]+)[｜|]([^｜|]+)$/);
       if(!m||!m[2].trim()||!m[3].trim()||!nodes.some(n=>n.id===m[1])||rows.some(r=>r.id===m[1]))continue;
       rows.push({id:m[1],reason:m[2].trim(),check:m[3].trim()});
       if(rows.length===3)break;

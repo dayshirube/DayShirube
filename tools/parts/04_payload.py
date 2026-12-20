@@ -4,6 +4,8 @@
 # 新しい機能は、合うファイルに足すか、番号を付けた新しいファイルを足す（docs/code-structure.md）。
 from __future__ import annotations
 
+import ui_languages
+
 # ---------- Web アプリ用データ出力 ----------
 def _jsonable(o):
     if isinstance(o, dict):
@@ -50,7 +52,7 @@ def parse_daily_text(text: str) -> dict:
 
 
 UI_FILE = DATA / "ui.yaml"   # ワークスペースごとの表示設定
-UI_LANGUAGES = ("ja", "en")
+UI_LANGUAGES = tuple(ui_languages.NAMES)
 UI_ACCENTS = ("blue", "indigo", "violet", "pink", "red", "orange", "green", "teal", "graphite")   # 差し色（app/look.css）
 UI_THEMES = ("light", "dark")   # 明るさ。空は OS に合わせる
 UI_TEXT_SIZES = ("small", "standard", "large", "xlarge")   # 文字の大きさ（app/look.css の --fs）
@@ -176,7 +178,7 @@ def save_ui(req: dict) -> dict:
         d["week_show_weekends"] = show_weekends
     if "language" in req:
         if req["language"] not in UI_LANGUAGES:
-            raise ValueError("Language must be ja or en")
+            raise ValueError("Unsupported display language")
         d["language"] = req["language"]
 
     body = "# ワークスペースの表示設定\n" + yaml.safe_dump(d, allow_unicode=True, sort_keys=False)
@@ -237,6 +239,7 @@ def build_app() -> Path:
         "launcher": _jsonable(load_launcher()),
         "launcher_icons": load_icons(),
         "weekly": list_weekly(),
+        "weekly_facts": weekly_facts(dt.date.today()),
         "meeting_notes": meeting_notes(),
         "root": str(ROOT),
         "wsl_distro": os.environ.get("WSL_DISTRO_NAME") or None,   # 画面がパスをコピーするとき、WSL なら \\wsl.localhost\<名前>\… にする

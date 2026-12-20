@@ -7,6 +7,7 @@
 function settingsAI(a, prefs, chat) {
   return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.link}${tr("AI とのつながり")}</h2></div>
     <div class="int-list ai-conns">${aiConnCards(a)}</div></section>
+  ${aiAutoSwitch.settings(prefs?.values?.notify_ai_allowance)}
   ${chat?.agents?.some((agent) => agent.chat_defaults) ? settingsChatDefaults(chat) : ""}
   ${aiBehavior(a, prefs)}`;
 }
@@ -54,11 +55,11 @@ function aiBridgeCard(a, row) {
 // 既定のアカウントと、追加した接続（契約ごと）を行で並べる
 function aiAcctCard(row, icon) {
   const { id: kind, connection: K } = row, accts = row.accounts || [];
-  const line = (id, name, note, good, badge) => `<div class="ai-acct">
+  const line = (id, name, note, good, badge, extra = "") => `<div class="ai-acct">
     <div class="ai-acct-name"><b>${esc(name)}</b><small class="sub">${esc(note)}</small></div>
-    <span class="badge ${good ? "st-done" : "st-waiting"}">${good ? I.check : I.alert}${esc(badge)}</span>
+    <span class="badge ${good ? "st-done" : "st-waiting"}">${good ? I.check : I.alert}${esc(badge)}</span>${extra}
     ${aiDetailBtn(id, good ? tr("詳細") : tr("ログイン"))}</div>`;
-  const rows = [line(kind, tr("既定のアカウント"), tr("ターミナルの {0} と同じログイン", { 0: K.cmd }), row.ok, row.ok ? tr("使える") : tr("未設定")),
+  const rows = [line(kind, tr("既定のアカウント"), tr("ターミナルの {0} と同じログイン", { 0: K.cmd }), row.ok, row.ok ? tr("使える") : tr("未設定"), cliUpdateBadge(kind)),
     ...accts.map((x) => line(x.id, x.name, tr("チャットでは「{0}」", { 0: `${row.label}（${x.name}）` }), x.login, x.login ? tr("ログイン済み") : tr("要ログイン")))];
   return settingsIntCard({ id: kind, icon, name: row.label, desc: tr(row.how), on: row.ok || accts.some((x) => x.login),
     status: accts.length ? tr("{0}件の接続", { 0: accts.length + 1 }) : row.ok ? tr("使える") : "",

@@ -34,7 +34,7 @@ async function loadMemos(force = false) {
   MEMO.loading = true;
   try { const r = await apiGet("/api/memos"); MEMO.list = r.memos; MEMO.tpls = r.templates || [];
     const m = MEMO.cur?.id && MEMO.cur.meta && MEMO.list.find((x) => x.id === MEMO.cur.id);   // 開いているメモが AI で整理・タスク化されていたら、印を合わせる
-    if (m) Object.assign(MEMO.cur.meta, { status: m.status, tasks: m.tasks, minutes: m.minutes }); } catch (e) { MEMO.list = []; toast("メモを読めませんでした: " + e.message, "err"); }
+    if (m) Object.assign(MEMO.cur.meta, { status: m.status, tasks: m.tasks, minutes: m.minutes }); } catch (e) { MEMO.list = []; toast(tr("メモを読めませんでした: {0}", { 0: e.message }), "err"); }
   MEMO.loading = false; if (route() === "memo") render(false);
 }
 const memoDirty = (c) => c.text !== c.saved || (c.title || "") !== (c.savedTitle || "") || (c.parent || "") !== (c.savedParent || "");   // 親ページ（memo-pages.js）も
@@ -63,7 +63,7 @@ async function memoAutoSave(c = MEMO.cur) {
     c.dirty = memoDirty(c); c.restored = false;
     if (MEMO.cur === c) { memoDraftSave(); memoStamp(); }
     memoListRefresh();
-  } catch (e) { toast("自動保存できませんでした: " + e.message, "err"); }
+  } catch (e) { toast(tr("自動保存できませんでした: {0}", { 0: e.message }), "err"); }
   c.saving = false; if (c.again) { c.again = false; if (c.dirty) memoAutoSave(c); }
 }
 // タイトルを変えて、ほかのメモの [[旧タイトル]] を直したとき（サーバーの memo_action）
@@ -103,7 +103,7 @@ async function memoDelete() {
 function memoImport() {
   const dlg = document.createElement("dialog"); dlg.className = "ask memo-imp";
   dlg.innerHTML = `<form method="dialog"><h3>${tr("会議の AI の要約を取り込む")}</h3>
-    <label>${tr("要約をそのまま貼り付け（Teams の Copilot の「会議のメモ」・Google Meet の「Gemini によるメモ」など）")}<textarea name="text" rows="12" required placeholder="例: Teams の Copilot&#10;会議のメモ:&#10;* …&#10;フォローアップ タスク:&#10;* …&#10;&#10;例: Google Meet の Gemini&#10;〇〇定例 - 2026/11/18 15:00 JST - Gemini によるメモ&#10;概要 …&#10;推奨される次のステップ …"></textarea></label>
+    <label>${tr("要約をそのまま貼り付け（Teams の Copilot の「会議のメモ」・Google Meet の「Gemini によるメモ」など）")}<textarea name="text" rows="12" required placeholder="${esc(tr("例: Teams の Copilot\n会議のメモ:\n* …\nフォローアップ タスク:\n* …\n\n例: Google Meet の Gemini\n〇〇定例 - 2026/11/18 15:00 JST - Gemini によるメモ\n概要 …\n推奨される次のステップ …"))}"></textarea></label>
     <div class="memo-imp-row"><label>${tr("会議の日")}<input type="date" name="date" value="${iso(new Date())}"></label><label>${tr("会議")}<select name="slot"></select></label></div>
     <label class="ld-chk"><input type="checkbox" name="auto" ${localStorage.getItem("focus-min-auto") === "0" ? "" : "checked"}> ${tr("取り込んだら、すぐ AI で整理する（この画面のまま裏で決定事項・ToDo に整えてタスクに反映。終わったら知らせる）")}</label>
     <p class="ask-hint">${tr("要約のタイトル（例: 〇〇定例 11月10日、〇〇定例 - 2026/11/10 15:00）から日付と会議を自動で選びます。どのサービスの要約かも自動で見分けます。")}</p>
@@ -131,7 +131,7 @@ function memoImport() {
       MEMO.list = r.memos; await loadMinutes(true); location.hash = "#/minutes"; minSelect("m:" + r.memo.id);
       const c = r.memo.meta.context || {}; toast(tr("取り込みました（{0} {1} {2}）", { 0: c.date || "", 1: c.time || "", 2: (c.title || "").replace(/^\S+\s/, "") }));
       if (auto) minOrganize(r.memo.id);
-    } catch (e) { toast("取り込めませんでした: " + e.message, "err"); }
+    } catch (e) { toast(tr("取り込めませんでした: {0}", { 0: e.message }), "err"); }
   });
   dlg.showModal(); f.text.focus();
 }
@@ -255,7 +255,7 @@ const MEMO_TOOLS = [
   ["ul", "ul", "箇条書き（Ctrl+Shift+8）"], ["ol", "ol", "番号付き（Ctrl+Shift+7）"], ["todo", "todo", "チェックボックス（Ctrl+Shift+9）"], ["indent", "indent", "字下げ（Tab）"], ["outdent", "outdent", "字下げを戻す（Shift+Tab）"], "|",
   ["hr", "hr", "区切り線"], ["quote", "quote", "引用"], ["table", "table", "表"], ["link", "link", "リンク（Ctrl+K）"], ["image", "image", "画像（貼り付け・ドラッグでも入る）"], "|",
   ["code", "code", "コード（`…`）"], ["codeblock", "codeblock", "コードブロック"]];
-const memoToolsHtml = () => `<div class="memo-tools" role="toolbar" aria-label="${tr("書式")}">${MEMO_TOOLS.map((t) => t === "|" ? `<span class="mt-sep"></span>` : `<button type="button" class="mt-btn" data-mfmt="${t[0]}" data-hint="${t[2]}" aria-label="${t[2]}">${memoSvg(t[1])}</button>`).join("")}</div>`;
+const memoToolsHtml = () => `<div class="memo-tools" role="toolbar" aria-label="${tr("書式")}">${MEMO_TOOLS.map((t) => t === "|" ? `<span class="mt-sep"></span>` : `<button type="button" class="mt-btn" data-mfmt="${t[0]}" data-hint="${esc(tr(t[2]))}" aria-label="${esc(tr(t[2]))}">${memoSvg(t[1])}</button>`).join("")}</div>`;
 // Toast UI のツールバーのボタン（背景画像のアイコン）を、同じ線の SVG に差し替える CSS
 (function memoIconCss() {
   const tui = { heading: "heading", bold: "bold", italic: "italic", strike: "strike", "bullet-list": "ul", "ordered-list": "ol", "task-list": "todo", indent: "indent", outdent: "outdent", hrline: "hr", quote: "quote", table: "table", link: "link", image: "image", code: "code", codeblock: "codeblock" };
@@ -286,7 +286,7 @@ function memoFmt(kind) {
   else if (kind === "link") { const sel = v.slice(a, b) || tr("リンクの文字"); const isUrl = /^https?:\/\//.test(sel); const t = isUrl ? tr("[リンクの文字]({0})", { 0: sel }) : `[${sel}](https://)`; const at = isUrl ? a + 1 : a + sel.length + 3; put(a, b, t, at, isUrl ? at + 6 : at + 8); }
   else if (kind === "hr") { const s0 = v.lastIndexOf("\n", a - 1) + 1; const pre = v.slice(s0, a).trim() ? "\n\n" : (s0 > 0 && v[s0 - 2] !== "\n" ? "\n" : ""); const t = pre + "---\n"; put(a, b, t, a + t.length, a + t.length); }
   else if (kind === "codeblock") { const sel = v.slice(a, b).replace(/\n$/, ""); const s0 = v.lastIndexOf("\n", a - 1) + 1; const pre = a > s0 ? "\n" : ""; const t = pre + "```\n" + sel + "\n```\n"; put(a, b, t, a + pre.length + 4, a + pre.length + 4 + sel.length); }
-  else if (kind === "table") { const s0 = v.lastIndexOf("\n", a - 1) + 1; const pre = v.slice(s0, a).trim() ? "\n\n" : ""; const t = pre + "| 項目 | 内容 |\n| --- | --- |\n|  |  |\n"; put(b, b, t, b + pre.length + 2, b + pre.length + 4); }
+  else if (kind === "table") { const s0 = v.lastIndexOf("\n", a - 1) + 1; const pre = v.slice(s0, a).trim() ? "\n\n" : ""; const t = pre + `| ${tr("項目")} | ${tr("内容")} |\n| --- | --- |\n|  |  |\n`; put(b, b, t, b + pre.length + 2, b + pre.length + 2 + tr("項目").length); }
   else if (kind === "image") { memoImgPick((u) => memoImgInsert(u)); return; }
   else if (kind === "indent") lines((ls) => ls.map((l) => l.trim() ? "  " + l : l));
   else if (kind === "outdent") lines((ls) => ls.map((l) => l.replace(/^ {1,2}/, "")));
@@ -303,7 +303,7 @@ async function memoImgUpload(blob) {
   try {
     const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
     return (await api("/api/memo", { action: "image", data })).url + "?w=50";   // 最初は幅 50%（画像をクリックして変えられる）
-  } catch (e) { toast("画像を貼れませんでした: " + e.message, "err"); return null; }
+  } catch (e) { toast(tr("画像を貼れませんでした: {0}", { 0: e.message }), "err"); return null; }
 }
 function memoImgPick(done) {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/gif,image/webp"; inp.multiple = true;
@@ -313,7 +313,7 @@ function memoImgPick(done) {
 function memoImgInsert(url) {
   const ta = $("#memoText"); if (!ta) return;
   const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
-  const t = (a > 0 && v[a - 1] !== "\n" ? "\n" : "") + `![画像](${url})\n`;
+  const t = (a > 0 && v[a - 1] !== "\n" ? "\n" : "") + `![${tr("画像")}](${url})\n`;
   ta.focus(); ta.setSelectionRange(a, b);
   if (!document.execCommand("insertText", false, t)) { ta.setRangeText(t, a, b, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); }
   MEMO.sel = [ta.selectionStart, ta.selectionEnd];
@@ -376,7 +376,7 @@ async function memoEditor() {
   if (MEMO.ed) return MEMO.ed;
   if (!window.toastui?.Editor) {
     const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/toastui-editor.min.css"; document.head.appendChild(css);
-    const load = (src) => new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error(src + " を読めません")); document.head.appendChild(sc); });
+    const load = (src) => new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error(tr("{0} を読めません", { 0: src }))); document.head.appendChild(sc); });
     await load("vendor/toastui-editor-all.min.js"); await load("vendor/toastui-ja-jp.min.js");
   }
   const el = document.createElement("div"); el.className = "memo-ed";
@@ -487,7 +487,7 @@ async function memoToTask() {
   const c = MEMO.cur; if (!c || !c.text.trim()) return;
   if (c.dirty || !c.id) { await memoSave(); if (MEMO.cur?.dirty || !MEMO.cur?.id) return; }
   const name = (c.title || (MEMO.list || []).find((m) => m.id === c.id)?.title || "").slice(0, 40);
-  const text = `メモ帳のメモ「${name}」（メモ ${c.id}）をタスクにして。/memo の「ふつうのメモ → タスク」の手順で、新しいタスク・既存タスクに足すもの・タスクにしないものに分けて表で見せ、確かめてから追加してください。`;
+  const text = tr("メモ帳のメモ「{0}」（メモ {1}）をタスクにして。/memo の「ふつうのメモ → タスク」の手順で、新しいタスク・既存タスクに足すもの・タスクにしないものに分けて表で見せ、確かめてから追加してください。", { 0: name, 1: c.id });
   MEMO.list = null;   // 終わったら、次にメモ帳を開いたときに読み直す
   chatOpenNew({ proj: "" }, text, tr("メモをタスクに: {0}", { 0: name }).slice(0, 60));
 }

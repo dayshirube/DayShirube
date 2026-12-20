@@ -14,35 +14,35 @@ window.TravelToday = (() => {
     return soon ? soon[0].id : "";
   }
   function stopLine(t, i, state) {
-    return '<li data-state="'+state+'"><time>'+esc(i.time || "未定")+'</time><span>'+esc(i.name)+'</span></li>';
+    return '<li data-state="'+state+'"><time>'+esc(i.time || tr("未定"))+'</time><span>'+esc(i.name)+'</span></li>';
   }
   function during(t, p) {
     const next = M.nextItem(t, p.day), items = M.dayItems(t, p.day);
     const map = next ? TravelPlaces.mapLink(t, next) : "";
-    const facts = next ? [next.address || next.place, next.bookingRef ? "予約番号 " + next.bookingRef : ""].filter(Boolean) : [];
+    const facts = next ? [next.address || next.place, next.bookingRef ? M.text.bookingRef(next.bookingRef) : ""].filter(Boolean) : [];
     const index = next ? items.indexOf(next) : items.length;
-    return '<section class="tr-today" aria-label="旅行中の今日の予定"><div class="tr-today-main"><small>'+M.icon("compass")+'旅行中 · '+esc(t.title)+'</small>'+
-      '<h2 tabindex="-1">'+p.day+'日目 <span>'+esc(M.dayName(t,p.day))+'</span></h2>'+
-      (next ? '<div class="tr-today-next"><span class="tr-chip">'+(next.time && next.time < M.clock() ? "いまの予定" : "次の予定")+'</span><time>'+esc(next.time ? next.time + (next.end ? "–" + next.end : "") : "時刻未定")+'</time><strong>'+esc(next.name)+'</strong>'+
-        (facts.length ? '<p>'+esc(facts.join(" ・ "))+'</p>' : '')+'</div>'
-        : '<div class="tr-today-next"><strong>'+(items.length ? "今日の予定はすべて終わりました" : "今日の予定はまだありません")+'</strong></div>')+
-      '<div class="tr-actions">'+'<button type="button" class="tr-btn tr-primary" data-tr="today-open" data-value="'+esc(t.id)+'">'+M.icon("list")+'今日の旅程</button>'+
-      '<button type="button" class="tr-btn" data-tr="today-spend" data-value="'+esc(t.id)+'">'+M.icon("wallet")+'支出を記録</button>'+
-      (map ? '<a class="tr-btn" href="'+esc(map)+'" target="_blank" rel="noopener noreferrer">'+M.icon("map")+'地図アプリで開く</a>' : '')+
-      (next ? '<button type="button" class="tr-btn" data-tr="today-place" data-value="'+esc(next.id)+'">'+M.icon("pin")+'スポット情報</button>' : '')+'</div></div>'+
+    return '<section class="tr-today" aria-label="'+tr("旅行中の今日の予定")+'"><div class="tr-today-main"><small>'+M.icon("compass")+esc(tr("旅行中 · {0}", {0: t.title}))+'</small>'+
+      '<h2 tabindex="-1">'+M.text.day(p.day)+' <span>'+esc(M.dayName(t,p.day))+'</span></h2>'+
+      (next ? '<div class="tr-today-next"><span class="tr-chip">'+(next.time && next.time < M.clock() ? tr("いまの予定") : tr("次の予定"))+'</span><time>'+esc(next.time ? next.time + (next.end ? "–" + next.end : "") : tr("時刻未定"))+'</time><strong>'+esc(next.name)+'</strong>'+
+        (facts.length ? '<p>'+esc(facts.join(tr(" ・ ")))+'</p>' : '')+'</div>'
+        : '<div class="tr-today-next"><strong>'+(items.length ? tr("今日の予定はすべて終わりました") : tr("今日の予定はまだありません"))+'</strong></div>')+
+      '<div class="tr-actions">'+'<button type="button" class="tr-btn tr-primary" data-tr="today-open" data-value="'+esc(t.id)+'">'+M.icon("list")+tr("今日の旅程")+'</button>'+
+      '<button type="button" class="tr-btn" data-tr="today-spend" data-value="'+esc(t.id)+'">'+M.icon("wallet")+tr("支出を記録")+'</button>'+
+      (map ? '<a class="tr-btn" href="'+esc(map)+'" target="_blank" rel="noopener noreferrer">'+M.icon("map")+tr("地図アプリで開く")+'</a>' : '')+
+      (next ? '<button type="button" class="tr-btn" data-tr="today-place" data-value="'+esc(next.id)+'">'+M.icon("pin")+tr("スポット情報")+'</button>' : '')+'</div></div>'+
       (items.length ? '<ol class="tr-today-steps">'+items.map((i,n) => stopLine(t, i, n < index ? "done" : n === index ? "next" : "later")).join("")+'</ol>' : '')+'</section>';
   }
   function before(t, p) {
     const s = TravelPrep.summary(t);
     const next = s.nextTodo;
-    const notes = [s.missing ? "予約の確認 " + s.missing + "件" : "", s.todo.length ? "やること " + s.todoDone + "/" + s.todo.length : "",
-      s.pack.length ? "持ち物 " + s.packDone + "/" + s.pack.length : ""].filter(Boolean);
-    return '<section class="tr-today soon" aria-label="出発が近い旅"><div class="tr-today-main"><small>'+M.icon("flag")+esc(t.title)+'</small>'+
-      '<h2 tabindex="-1">出発まで あと '+p.daysLeft+' 日</h2>'+
-      '<div class="tr-today-next">'+(next ? '<span class="tr-chip">次の準備</span>'+(next.due ? '<time>'+esc(DSUI.date.md(next.due))+' まで</time>' : '')+'<strong>'+esc(next.title)+'</strong>'
-        : '<strong>'+(s.todo.length ? "出発前のやることは済みました" : "出発前にやることを整えましょう")+'</strong>')+
-      (notes.length ? '<p>'+esc(notes.join(" ・ "))+'</p>' : '')+'</div>'+
-      '<div class="tr-actions"><button type="button" class="tr-btn tr-primary" data-tr="today-prep" data-value="'+esc(t.id)+'">'+M.icon("bag")+'準備を開く</button></div></div></section>';
+    const notes = [s.missing ? tr("予約の確認 {0}件", {0: s.missing}) : "", s.todo.length ? tr("やること {0}", {0: s.todoDone + "/" + s.todo.length}) : "",
+      s.pack.length ? tr("持ち物 {0}", {0: s.packDone + "/" + s.pack.length}) : ""].filter(Boolean);
+    return '<section class="tr-today soon" aria-label="'+tr("出発が近い旅")+'"><div class="tr-today-main"><small>'+M.icon("flag")+esc(t.title)+'</small>'+
+      '<h2 tabindex="-1">'+tr("出発まで あと {0} 日", {0: p.daysLeft, count: p.daysLeft})+'</h2>'+
+      '<div class="tr-today-next">'+(next ? '<span class="tr-chip">'+tr("次の準備")+'</span>'+(next.due ? '<time>'+esc(M.text.until(DSUI.date.md(next.due)))+'</time>' : '')+'<strong>'+esc(next.title)+'</strong>'
+        : '<strong>'+(s.todo.length ? tr("出発前のやることは済みました") : tr("出発前にやることを整えましょう"))+'</strong>')+
+      (notes.length ? '<p>'+esc(notes.join(tr(" ・ ")))+'</p>' : '')+'</div>'+
+      '<div class="tr-actions"><button type="button" class="tr-btn tr-primary" data-tr="today-prep" data-value="'+esc(t.id)+'">'+M.icon("bag")+tr("準備を開く")+'</button></div></div></section>';
   }
   function card(t) {
     if (!t) return "";

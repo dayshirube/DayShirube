@@ -1,0 +1,89 @@
+/* Moving samples and folding in the user guide (js/features/guide-scenes.js) */
+.guide-scene { display: grid; grid-template-columns: minmax(210px, 5fr) minmax(0, 9fr); gap: 14px; margin: 16px 0 26px; }
+.gs-steps { display: flex; flex-direction: column; gap: 6px; }
+.gs-steps button { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 3px; overflow: hidden; padding: 10px 14px; border: 0; border-radius: 14px;
+  color: var(--ink-2); background: transparent; font: inherit; text-align: start; cursor: pointer; transition: background .3s var(--ease), color .3s var(--ease); }
+.gs-steps button:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.gs-steps button[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.gs-steps button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gs-steps b { color: var(--ink); font-size: calc(15px * var(--fs, 1)); }
+.gs-steps span { font-size: calc(13px * var(--fs, 1)); line-height: 1.6; }
+.gs-bar { position: absolute; inset: auto 0 0; height: 3px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
+.gs-view { min-width: 0; }
+.gs-stage { position: relative; overflow: hidden; aspect-ratio: 1280 / 800; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+  background: radial-gradient(90% 90% at 10% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%), radial-gradient(80% 80% at 100% 100%, color-mix(in srgb, #8a5bd6 16%, transparent), transparent 70%), var(--surface-2); }
+.gs-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.gs-foot [hidden] { display: none; }
+.gs-foot [data-gs-open] { margin-inline-start: auto; text-decoration: none; }
+.gs-foot svg { width: 14px; height: 14px; }
+
+/* Photo: the camera moves in on one part; the rest dims */
+.gs-shot { position: absolute; inset: 0; opacity: 0; transition: opacity .45s var(--ease); }
+.gs-shot.on { opacity: 1; }
+.gs-cam { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1.1s cubic-bezier(.45, .05, .2, 1); }
+.md-body .gs-cam img { display: block; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; object-fit: cover; }
+.gs-ring { position: absolute; box-sizing: content-box; margin: -5px; padding: 5px; border-radius: 7px; opacity: 0;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax rgba(12, 14, 24, .42);
+  transition: opacity .5s var(--ease) .35s, left .9s var(--ease), top .9s var(--ease), width .9s var(--ease), height .9s var(--ease); }
+.gs-shot.aimed .gs-ring { opacity: 1; }
+
+/* Phone: a tall photo scrolls in a frame */
+.gs-shot.phone .gs-cam { inset: 7% auto auto 21%; width: 58%; overflow: hidden; border-radius: 22px; box-shadow: 0 0 0 5px #17181c, var(--shadow-lg); }
+.md-body .gs-shot.phone .gs-cam img { height: auto; }
+
+/* Chat: lines arrive one by one */
+.gs-chat { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 4% 8%; visibility: hidden; }
+.gs-chat.on { visibility: visible; }
+.md-body .gs-say { max-width: 82%; margin: 0; padding: 9px 15px; border-radius: 18px; font-size: calc(14px * var(--fs, 1)); line-height: 1.6; }
+.gs-say.ai { align-self: flex-start; color: var(--ink); background: var(--surface); border-end-start-radius: 6px; box-shadow: var(--shadow-sm); }
+.gs-say.me { align-self: flex-end; color: #fff; background: var(--accent); border-end-end-radius: 6px; }
+.md-body .gs-card { align-self: flex-start; width: min(100%, 400px); margin: 0; padding: 6px 16px; border-radius: 16px; list-style: none; background: var(--surface); box-shadow: var(--shadow); }
+.md-body .gs-card li { margin: 0; padding: 7px 0; color: var(--ink); font-size: calc(13.5px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.gs-card li + li { border-top: 1px solid var(--line); }
+
+/* Folded sections */
+.guide-all { display: flex; margin: 18px 0 8px auto; }
+.guide-sec { border-top: 1px solid var(--line); }
+.guide-sec:last-of-type { border-bottom: 1px solid var(--line); }
+.guide-sec > summary { position: relative; display: block; padding: 14px 40px 14px 4px; border-radius: 10px; cursor: pointer; list-style: none; }
+.guide-sec > summary::-webkit-details-marker, .guide-more > summary::-webkit-details-marker { display: none; }
+.guide-sec > summary::after { content: ""; position: absolute; inset-block-start: 22px; inset-inline-end: 14px; width: 8px; height: 8px; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .3s var(--ease); }
+.guide-sec[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
+.guide-sec > summary:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.guide-sec > summary:focus-visible, .guide-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.md-body .guide-sec > summary :is(h2, h3) { margin: 0; padding: 0; border: 0; font-size: calc(16px * var(--fs, 1)); line-height: 1.5; }
+.guide-lead { display: block; overflow: hidden; margin-top: 2px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); white-space: nowrap; text-overflow: ellipsis; }
+.guide-sec[open] > summary .guide-lead { display: none; }
+.guide-sec > .guide-fold-body { padding: 2px 4px 18px; }
+.guide-more { margin: 4px 0 12px; }
+.guide-more > summary { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 999px; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; list-style: none; }
+.guide-more > summary::after { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); transition: transform .3s var(--ease); }
+.guide-more[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+.guide-more > .guide-fold-body { padding-top: 10px; }
+
+/* Plain photos: smaller in the text, full size on click */
+.guide-shot button { display: block; max-width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; }
+.guide-shot button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.guide-shot button img { width: auto; max-height: 300px; transition: box-shadow .25s var(--ease); }
+.guide-shot button:hover img { box-shadow: var(--shadow); }
+
+/* Photos in a row */
+.guide-strip { display: flex; gap: 14px; overflow-x: auto; margin: 14px 0 22px; padding: 4px 4px 12px; scroll-snap-type: x proximity; }
+.guide-strip:focus-visible { outline: 2px solid var(--accent); border-radius: 12px; }
+.guide-strip > p { flex: none; max-width: min(84%, 420px); margin: 0; scroll-snap-align: start; }
+.guide-strip .guide-shot { margin: 0; }
+.guide-strip .guide-shot button img { max-height: 230px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide-scene:not(.seen) .gs-chat > *, .guide-scene:not(.seen) .gs-card li { animation-play-state: paused !important; }
+  .gs-chat.on > * { animation: gs-in .5s var(--ease) both; animation-delay: calc(var(--k) * 1.1s + .25s); }
+  .gs-chat.on .gs-card li { animation: gs-in .45s var(--ease) both; animation-delay: calc(var(--k) * 1.1s + .5s + var(--j) * .3s); }
+  @keyframes gs-in { from { opacity: 0; transform: translateY(10px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-shot, .gs-cam, .gs-ring, .gs-steps button, .guide-sec > summary::after, .guide-more > summary::after { transition: none; }
+}
+@media (max-width: 760px) { .gs-shot.phone .gs-cam { inset-inline-start: 11%; width: 78%; } .guide-scene { grid-template-columns: minmax(0, 1fr); } .gs-view { order: -1; }
+  .gs-chat { gap: 4px; padding: 2% 5%; } .md-body .gs-say { max-width: 92%; padding: 4px 10px; border-radius: 13px; } .md-body .gs-card { padding: 2px 12px; border-radius: 12px; }
+  .md-body .gs-say, .md-body .gs-card li { font-size: 11.5px; line-height: 1.5; } .md-body .gs-card li { padding: 3px 0; } }
+@container primary-column (max-width: 760px) { .guide-scene { grid-template-columns: minmax(0, 1fr); } .gs-view { order: -1; } }

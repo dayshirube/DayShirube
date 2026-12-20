@@ -110,10 +110,10 @@ function toolboxHarness(cols) {
   const h = TOOLBOX.harness;
   if (!h || h.error) return h?.error ? `<div class="cl-warn">${I.alert}<span>${esc(h.error)}</span></div>` : "";
   const cell = (lv) => { const [label, cls] = HARNESS_LEVELS[lv] || HARNESS_LEVELS.none; return `<span class="tb-lv ${cls}">${lv === "set" ? I.check : ""}${esc(tr(label))}</span>`; };
-  const detail = (d) => d.length > 2 ? tbMore(tr("{0}件", { 0: d.length }), d.map((x) => `<li>${esc(x)}</li>`)) : d.map(esc).join("<br>");
+  const detail = (d) => d.length > 2 ? tbMore(tr("{0}件", { 0: d.length }), d.map((x) => `<li>${esc(tr(x))}</li>`)) : d.map((x) => esc(tr(x))).join("<br>");
   const rows = h.items.map((it) => `<tr><th scope="row"><b>${esc(tr(it.label))}</b><div class="sub">${detail(it.detail)}</div></th>
     ${tbCells(cols, cols.map(({ agent }) => cell(agent.id === "claude" ? it.claude : it.other)))}</tr>`).join("");
-  const drift = h.drift.length ? `<div class="cl-warn">${I.alert}<span>${tr("配った先が元と違います")}<small class="sub">${h.drift.map(esc).join("<br>")}</small></span>
+  const drift = h.drift.length ? `<div class="cl-warn">${I.alert}<span>${tr("配った先が元と違います")}<small class="sub">${h.drift.map((x) => esc(tr("{0} が元と違う", { 0: tr(x.replace(/ が元と違う$/, "")) }))).join("<br>")}</small></span>
     <button class="btn sm" data-harness-build>${I.refresh}${tr("配り直す")}</button></div>` : "";
   return `<section class="panel reveal tb-rules tb-harness"><div class="panel-head"><h2>${I.shield}${tr("約束（ハーネス）")}</h2>
       <button class="btn sm" data-harness-edit>${I.chat}${tr("約束を足す・やめる")}</button></div>
@@ -154,12 +154,12 @@ async function loadToolbox(force = false) {
         const data = available || await apiGet(url + "&agent=" + encodeURIComponent(agent.id));
         TOOLBOX.data.set(agent.id, { scopes: data.scopes, skills: data.skills });
       } catch (ex) {
-        TOOLBOX.errors.set(agent.id, agent.label + " の記録を取得できませんでした（" + ex.message + "）");
+        TOOLBOX.errors.set(agent.id, tr("{0} の記録を取得できませんでした（{1}）", { 0: agent.label, 1: ex.message }));
       }
       paintToolbox();
     }));
   } catch (ex) {
-    TOOLBOX.errors.set("tabs", "AIの一覧を取得できませんでした（" + ex.message + "）");
+    TOOLBOX.errors.set("tabs", tr("AIの一覧を取得できませんでした（{0}）", { 0: ex.message }));
   } finally {
     TOOLBOX.loading = false;
     paintToolbox();
@@ -259,16 +259,16 @@ function skillSections() {
 function viewToolbox() {
   if (showingSkillEffects()) {
     return `${agentPageHead("toolbox")}${skillSections()}
-      <section class="ah" data-effects><p role="status">${tr("読み込み中…")}</p></section>`;
+      <section class="ah" data-effects>${loadingShape("rows")}</section>`;
   }
   if (SERVED && !TOOLBOX.started) loadToolbox();
   const rules = route() === "toolbox-rules";
   const head = agentPageHead(route(), `${SERVED && !rules ? `<button class="btn" data-skill-install>${I.plus}${tr("スキルを入れる")}</button><button class="btn" data-skill-grow>${tr("スキルを育てる")}</button>` : ""}${SERVED ? `<button class="btn" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""} title="${tr("読み直す")}">${I.refresh}${TOOLBOX.loading ? tr("集計中…") : tr("更新")}</button>` : ""}`)
     + (SERVED && !rules ? skillSections() : "");
-  if (!SERVED) return head + '<div class="readonly-note">DayShirube のサーバーを起動すると確認できます。</div>';
+  if (!SERVED) return head + `<div class="readonly-note">${tr("DayShirube のサーバーを起動すると確認できます。")}</div>`;
   const errors = [...TOOLBOX.errors.values()].map(err => `<div class="readonly-note" role="status">${I.alert}${esc(err)} <button class="btn sm" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""}>${tr("再試行")}</button></div>`).join("");
   const agents = TOOLBOX.agents.filter(a => TOOLBOX.data.has(a.id));
-  if (!agents.length) return head + errors + (TOOLBOX.loading ? `<p role="status">${tr("集計中…")}</p>` : errors ? "" : '<div class="empty">利用できるAIが見つかりませんでした</div>');
+  if (!agents.length) return head + errors + (TOOLBOX.loading ? loadingShape("cards", tr("集計中…")) : errors ? "" : `<div class="empty">${tr("利用できるAIが見つかりませんでした")}</div>`);
   return head + errors + (rules ? toolboxRules(agents) : toolboxSkills(agents));
 }
 
@@ -281,25 +281,25 @@ document.addEventListener("click", e => {
       .catch((ex) => toast(tr("配り直せませんでした（{0}）", { 0: ex.message }), "err"));
     return;
   }
-  if (e.target.closest("[data-harness-edit]")) return chatOpenNew({ proj: "" }, ["DayShirube のハーネス（AI に守らせる約束）を見直します。",
-    "元は本体の rules/harness.yaml（共通。ここは直さない）と、ワークスペースの data/harness.yaml（自分用の追加・取りやめ。無ければ作る）です。書き方は docs/harness.md を読んでください。",
-    "何を足す・やめるかを私に聞いてから data/harness.yaml を直し、`python3 tools/tasks.py harness build` で各 AI へ配って、`python3 tools/tasks.py harness` で結果を見せてください。"].join("\n"), tr("約束の見直し"));
+  if (e.target.closest("[data-harness-edit]")) return chatOpenNew({ proj: "" }, [tr("DayShirube のハーネス（AI に守らせる約束）を見直します。"),
+    tr("元は本体の rules/harness.yaml（共通。ここは直さない）と、ワークスペースの data/harness.yaml（自分用の追加・取りやめ。無ければ作る）です。書き方は docs/harness.md を読んでください。"),
+    tr("何を足す・やめるかを私に聞いてから data/harness.yaml を直し、`python3 tools/tasks.py harness build` で各 AI へ配って、`python3 tools/tasks.py harness` で結果を見せてください。")].join("\n"), tr("約束の見直し"));
   const fix = e.target.closest("[data-toolbox-fix]");
-  if (fix) chatOpenNew({ proj: fix.dataset.project }, [`AI エージェントの「ルール・設定」で、次の点が出ています。`, fix.dataset.toolboxFix, `場所: ${fix.dataset.path}`, "",
-    "原因を確かめて、直し方の案を示してください。設定やルールのファイルを変える前に、変更内容を見せて確認を取ってください。"].join("\n"), tr("ルール・設定の見直し"));
+  if (fix) chatOpenNew({ proj: fix.dataset.project }, [tr("AI エージェントの「ルール・設定」で、次の点が出ています。"), fix.dataset.toolboxFix, tr("場所: {0}", { 0: fix.dataset.path }), "",
+    tr("原因を確かめて、直し方の案を示してください。設定やルールのファイルを変える前に、変更内容を見せて確認を取ってください。")].join("\n"), tr("ルール・設定の見直し"));
 });
 
 document.addEventListener("click", async e => {
   const btn = e.target.closest("[data-skill-improve]");
   if (!btn) return;
   const { skillName, skillImprove, skillProject } = btn.dataset;
-  const experience = await ask({ title: skillName + " の改善", label: tr("使って気づいたこと"),
+  const experience = await ask({ title: tr("{0} の改善", { 0: skillName }), label: tr("使って気づいたこと"),
     placeholder: tr("例：週報を書くとき、前回の Try を毎回探し直している"), required: true, ok: tr("AIに相談する") });
   if (!experience) return;
-  const prompt = [`スキル「${skillName}」の改善を相談します。対象の手順書は ${skillImprove} です。`,
+  const prompt = [tr("スキル「{0}」の改善を相談します。対象の手順書は {1} です。", { 0: skillName, 1: skillImprove }),
     tr("使って気づいたこと"), experience, "",
-    "対象の手順を読んで、次回の作業に役立つ変更案と試し方を示してください。自分用に配布スキルを変える場合は、ワークスペースの個人スキルへの反映を検討してください。",
-    "変更するファイルを示し、私が反映を頼んだら手順を更新して使えることを確認してください。"].join("\n");
+    tr("対象の手順を読んで、次回の作業に役立つ変更案と試し方を示してください。自分用に配布スキルを変える場合は、ワークスペースの個人スキルへの反映を検討してください。"),
+    tr("変更するファイルを示し、私が反映を頼んだら手順を更新して使えることを確認してください。")].join("\n");
   if (drawer.contains(btn)) await closeDrawer();
-  chatOpenNew({ proj: skillProject }, prompt, skillName + " の改善");
+  chatOpenNew({ proj: skillProject }, prompt, tr("{0} の改善", { 0: skillName }));
 });

@@ -328,7 +328,7 @@ def _request_chat_agent(session: str) -> str | None:
     agent = _chat_agent_of(native)
     if not _chat_has_slot(agent):
         return None
-    if agent == "claude" and any(o["id"] == native and o.get("running") for o in claude_sessions()):
+    if agent == "claude" and native in claude_running():
         return None
     return agent
 

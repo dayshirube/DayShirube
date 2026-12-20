@@ -18,7 +18,7 @@ function mRenderPack(view, tab) {
   const src = `pack-frame/${encodeURIComponent(tab.pack)}/${tab.file.split("/").map(encodeURIComponent).join("/")}`;
   if (view.querySelector(".m-pack-frame")?.getAttribute("src") === src) return;
   document.body.classList.remove("m-immersive");   // 別のパックに替えたら、集中モードは解く
-  view.innerHTML = `<iframe class="m-pack-frame" data-pack-frame="${esc(tab.pack)}" sandbox="allow-scripts" allow="clipboard-write; screen-wake-lock *"
+  view.innerHTML = `<iframe class="m-pack-frame" name="dayshirube-lang=${uiLanguage}" data-pack-frame="${esc(tab.pack)}" sandbox="allow-scripts" allow="clipboard-write; screen-wake-lock *"
     src="${esc(src)}" title="${esc(tr(tab.title))}" referrerpolicy="no-referrer"></iframe>`;
 }
 

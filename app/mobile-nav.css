@@ -2,6 +2,7 @@
 .m-tabs { grid-template-columns: repeat(var(--m-tab-count, 6), minmax(0, 1fr)); }
 .m-tabs button[hidden] { display: none; }
 .m-tabs button span { max-width: 100%; padding-inline: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.m-tabs button:not([data-pack-tab]) span { padding-inline: 0; }
 .m-tab-ind { width: calc((100% - 10px) / var(--m-tab-count, 6)); }
 @media (prefers-reduced-motion: reduce) { .m-tab-ind { transition: none; } }
 .m-nav-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 2px 14px; }

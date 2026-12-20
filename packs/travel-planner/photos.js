@@ -14,13 +14,13 @@ window.TravelPhotos = (() => {
   const base64 = file => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
-    reader.onerror = () => reject(Error("写真を読み込めませんでした。"));
+    reader.onerror = () => reject(Error(tr("写真を読み込めませんでした。")));
     reader.readAsDataURL(file);
   });
   async function resizeJPEG(file, sizes) {
     const type = file.type.toLowerCase();
     if (type && !fileTypes.split(",").includes(type)) {
-      throw Error("JPEG、PNG、WebPなどの写真を選んでください。");
+      throw Error(tr("JPEG、PNG、WebPなどの写真を選んでください。"));
     }
     const url = URL.createObjectURL(file);
     try {
@@ -29,14 +29,14 @@ window.TravelPhotos = (() => {
       try { await image.decode(); }
       catch {
         // Chrome などは HEIC を開けない。Mac では編集サーバーで JPEG に変換してから縮小する。
-        if (!isHeif(file)) throw Error("この写真を読み込めませんでした。JPEG、PNG、WebP形式で保存し直して選んでください。");
+        if (!isHeif(file)) throw Error(tr("この写真を読み込めませんでした。JPEG、PNG、WebP形式で保存し直して選んでください。"));
         image.src = (await api("/api/travel-photo-convert", {data: await base64(file)})).image;
         try { await image.decode(); }
-        catch { throw Error("HEIC の写真を変換できませんでした。写真アプリで JPEG に書き出してから選んでください。"); }
+        catch { throw Error(tr("HEIC の写真を変換できませんでした。写真アプリで JPEG に書き出してから選んでください。")); }
       }
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d", { alpha: false });
-      if (!ctx) throw Error("このブラウザで写真を変換できませんでした。");
+      if (!ctx) throw Error(tr("このブラウザで写真を変換できませんでした。"));
       const originalEdge = Math.max(image.naturalWidth, image.naturalHeight);
       // 細部の多い写真は画質を保てる大きさまで段階的に縮小する。
       return sizes.map(({maxEdge, maxLength}) => {
@@ -55,7 +55,7 @@ window.TravelPhotos = (() => {
           }
           edge = Math.floor(edge * 0.74);
         }
-        throw Error("この写真を縮小できませんでした。");
+        throw Error(tr("この写真を縮小できませんでした。"));
       });
     } finally {
       URL.revokeObjectURL(url);
@@ -69,32 +69,32 @@ window.TravelPhotos = (() => {
     const source = image || TravelModel.asset(original);
     const search = new URL("https://commons.wikimedia.org/wiki/Special:MediaSearch");
     search.searchParams.set("type", "image");
-    search.searchParams.set("search", trip.destination || trip.title || "旅行");
+    search.searchParams.set("search", trip.destination || trip.title || tr("旅行"));
     const fields = '<div class="wide tr-photo-preview">' +
       '<img data-preview ' + (source ? 'src="' + esc(source) + '"' : 'hidden') +
       ' alt="' + esc(current?.alt || original?.alt || "") + '">' +
-      '<span data-preview-empty' + (source ? ' hidden' : '') + '>' + TravelModel.icon("book") + '表紙のプレビュー</span></div>' +
-      '<div class="wide tr-photo-pick"><label><span>表紙に使う写真</span><input type="file" data-file accept="' +
+      '<span data-preview-empty' + (source ? ' hidden' : '') + '>' + TravelModel.icon("book") + tr("表紙のプレビュー")+'</span></div>' +
+      '<div class="wide tr-photo-pick"><label><span>'+tr("表紙に使う写真")+'</span><input type="file" data-file accept="' +
       fileTypes + ',.heic,.heif"></label><a class="tr-link" href="' + esc(search.href) +
-      '" target="_blank" rel="noopener noreferrer">Wikimedia Commonsで画像を探す ↗</a></div>' +
+      '" target="_blank" rel="noopener noreferrer">'+tr("Wikimedia Commonsで画像を探す ↗")+'</a></div>' +
       '<span class="wide tr-photo-status" role="status" aria-live="polite"></span>' +
-      metadata.map(([key, label, placeholder, limit]) => '<label><span>' + esc(label) + '</span><input type="' +
+      metadata.map(([key, label, placeholder, limit]) => '<label><span>' + esc(tr(label)) + '</span><input type="' +
         (key === "source" || key === "licenseUrl" ? "url" : "text") + '" name="' + key + '" maxlength="' + limit +
-        '" value="' + esc(current?.[key] || "") + '" placeholder="' + esc(placeholder) + '"></label>').join("");
+        '" value="' + esc(current?.[key] || "") + '" placeholder="' + esc(tr(placeholder)) + '"></label>').join("");
     let loading = false;
     let failed = false;
     let latest = 0;
     const dialog = TravelForms.modal({
-      title: "しおりの表紙写真", fields, accept: "表紙に使う",
+      title: tr("しおりの表紙写真"), fields, accept: tr("表紙に使う"),
       onSave: async values => {
-        if (loading || failed || !image) throw Error("表紙に使う写真を選んでください。");
+        if (loading || failed || !image) throw Error(tr("表紙に使う写真を選んでください。"));
         const photo = { image };
         for (const [key] of metadata) photo[key] = values[key].trim();
         for (const key of ["source", "licenseUrl"]) {
           if (!photo[key]) continue;
           const url = new URL(photo[key]);
           if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) {
-            throw Error("出典と利用条件には http または https のページを指定してください。");
+            throw Error(tr("出典と利用条件には http または https のページを指定してください。"));
           }
         }
         await onAccept(photo);
@@ -108,7 +108,7 @@ window.TravelPhotos = (() => {
     const error = dialog.querySelector("[role=alert]");
     const submit = dialog.querySelector('button[type="submit"]');
     const remove = dialog.querySelector("[data-remove]");
-    if (remove) remove.textContent = original ? "見本の表紙に戻す" : "写真を外す";
+    if (remove) remove.textContent = original ? tr("見本の表紙に戻す") : tr("写真を外す");
     dialog.addEventListener("close", () => {
       latest++;
       image = "";
@@ -124,7 +124,7 @@ window.TravelPhotos = (() => {
       failed = false;
       submit.disabled = true;
       error.textContent = "";
-      status.textContent = "表紙用に縮小しています…";
+      status.textContent = tr("表紙用に縮小しています…");
       try {
         const [next] = await resizeJPEG(file, [{maxEdge: 1440, maxLength: 90000}]);
         if (request !== latest || !dialog.open) return;
@@ -134,10 +134,10 @@ window.TravelPhotos = (() => {
         }
         image = next;
         preview.src = image;
-        preview.alt = dialog.querySelector('[name="alt"]').value || "選んだ表紙写真";
+        preview.alt = dialog.querySelector('[name="alt"]').value || tr("選んだ表紙写真");
         preview.hidden = false;
         dialog.querySelector("[data-preview-empty]").hidden = true;
-        status.textContent = "表紙のプレビューを更新しました。";
+        status.textContent = tr("表紙のプレビューを更新しました。");
       } catch (ex) {
         if (request !== latest || !dialog.open) return;
         failed = true;
@@ -151,7 +151,7 @@ window.TravelPhotos = (() => {
       }
     });
     dialog.querySelector('[name="alt"]').addEventListener("input", e => {
-      preview.alt = e.target.value || "選んだ表紙写真";
+      preview.alt = e.target.value || tr("選んだ表紙写真");
     });
     return dialog;
   }

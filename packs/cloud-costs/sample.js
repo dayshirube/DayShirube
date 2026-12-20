@@ -123,7 +123,7 @@ const CloudSample = (() => {
   }
   function report(scope) {
     if (scope !== "prod") return undefined;
-    return { label: "本番 ／ 注文 API", state: "ready", at: Date.now() - 2 * HOUR, text: "結論\n注文 API の 503 は、DB の応答待ちが長くなった時間に集中しています。\n原因候補\n候補部品：db｜同じ時間に DB の接続数と CPU が上昇｜長い問い合わせと接続数の上限を確認\n候補部品：api｜503 と時間切れが同じ1時間に増加｜注文の受付だけを再試験" };
+    return { label: "本番 ／ 注文 API", state: "ready", at: Date.now() - 2 * HOUR, text: DSUI.t("結論\n注文 API の 503 は、DB の応答待ちが長くなった時間に集中しています。\n原因候補\n候補部品：db｜同じ時間に DB の接続数と CPU が上昇｜長い問い合わせと接続数の上限を確認\n候補部品：api｜503 と時間切れが同じ1時間に増加｜注文の受付だけを再試験") };
   }
   function answer(type, args) {
     if (type === "cloud.operations.v1") return operations(args.scope);

@@ -1,6 +1,7 @@
 # パック（職種や仕事ごとの機能のまとまり）
 
 > 最終更新: 2026-12-20
+> 変更履歴: 2026-12-20 枠の中のパックを、パックの `en.js` の表で訳せるようにした（`DSUI.translate`）
 > 変更履歴: 2026-12-20 どの作業フォルダでも使うスキルの指定（`skills_scope: user`）と、標準パック「開発の道具」を足した
 > 変更履歴: 2026-12-18 PC版の丸いタブと分類ごとの移動を追加
 > 変更履歴: 2026-12-17 画面のあるパックの改造版（`tools/pack_remix.py`）と、手元で直したパックの変更を引き継ぐ更新を足した
@@ -443,6 +444,7 @@ network: [https://api.example.com]
 | `githubWatch.list`・`githubWatch.change` | github-watch | セキュリティ確認専用。ローカルPCの `POST /api/security-github` で承認済み連携の状態取得、連携・再取得・解除。開始と解除は本体で本人に確認する。GitHub CLI で既定ブランチの未解決 Dependabot アラートを毎日／毎週、最新の更新順で80件まで読み取る。別途承認した CodeQL は同じ頻度で最大500件（500件到達時も一部取得）。取得状況と再試行は独立。台帳が224 KiBを超える場合は CodeQL の反映を保留する。認証情報は枠に渡さない |
 | `osvWatch.available` | osv-watch | セキュリティ確認専用。編集サーバーによる定期照会を使えるかを返す。対象は登録した公開部品と固定版、宛先は `https://api.osv.dev`。利用には network と records の宣言も必要 |
 | `store.list` | records | `{group}` でグループの個別記録を一覧にする。戻り値はキーから各記録の `index` への対応表 |
+| `store.get`（一時集計） | - | `{key:"@snapshot"}` は有効なパック自身の `.bridge/pack-snapshots/<id>.json` 専用。更新処理が `{captured: 集計時のUnix秒, value: 集計値}` を書く。画面は読み取り専用。通常バックアップ外で最大256 KiB。26時間経過後の次の読み込みで消し、未取得時と同じく `null` を返す。秘密は置かない。 |
 | `store.get` / `store.set`（個別記録） | records | `{group,key}` を添えて1件を読む・書く。書き込みには `value`、競合検出には `expected` を渡す。各記録256 KiB、パック合計64 MiB。グループはUTF-8で70バイトまで、キーは英小文字・数字・ハイフン・アンダースコアで1〜40文字 |
 | `store.get` / `store.set` | - | パックごとの保存先を読む・書く `{value}`。読み込んだ値を `expected` に添えると、別の画面が先に更新した場合は保存を止める。初回の値は `null` |
 
@@ -495,7 +497,7 @@ flowchart LR
 
 | 置き場 | 読み込み | 違い |
 |---|---|---|
-| 枠の中のパック | `<link rel="stylesheet" href="/pack-ui.css">`・`/pack-sdk.js`・`/pack-ui.js` | `DSUI.host` は `"frame"`。色・角丸・文字の大きさ（`--fs`）は `DSUI.theme()` で本体から受け取る（開いている間に本体の見た目が変わっても当て直す）。訳はしない（`{名前}` を埋めるだけ） |
+| 枠の中のパック | `<link rel="stylesheet" href="/pack-ui.css">`・`/pack-sdk.js`・`/pack-ui.js` | `DSUI.host` は `"frame"`。色・角丸・文字の大きさ（`--fs`）は `DSUI.theme()` で本体から受け取る（開いている間に本体の見た目が変わっても当て直す）。訳は、パックが `DSUI.translate` に表を渡したときだけ付く（[枠の中のパックを訳す](#枠の中のパックを訳す)） |
 | 標準パック | 読み込み済み（`index.html`） | `DSUI.host` は `"app"`。`t()` は本体の訳（`app/js/locales/`）、`toast`・`confirm` は本体の知らせ・確かめる |
 
 ```js
@@ -506,6 +508,7 @@ const s = DSUI.seg(el, { items: [{ value, label, icon }], onChange });  // 2〜4
 const tb = DSUI.tabs(el, { items: [{ value, label, count, icon }], onChange });   // 画面の中の大きな区切り（矢印キーで移る。icon は DSUI.icon の名前か <svg>）
 const c = DSUI.chips(el, { items: [{ value, label, count }], multi: true, onChange });   // 絞り込みの札（1つ選ぶときは、もう一度押すと外れて null）
 el.innerHTML = DSUI.empty({ title: "まだ本がありません", body: "書名で探して足します", button: { label: "本を足す", data: { act: "add" } } });   // 空のとき
+el.innerHTML = DSUI.loading("cards");                          // 読み込み中。届く中身の形（rows 行・list 一覧・cards カード・photos 写真・stats 数字とグラフ・form 入力欄・doc 文章・lines 数行・area 地図や写真など大きな1枚）。2つ目に長くかかるときの文（既定は「読み込み中…」）。中身を入れると溶けるように替わる
 DSUI.toast("記録しました", { undo: () => … });                  // 下に一言（元に戻す。kind: "warn" で注意・"err" で失敗）
 if (await DSUI.confirm("消しますか？", { ok: "消す", danger: true })) …   // confirm() の代わり
 const v = await DSUI.dialog({ title: "本を足す", ok: "足す", fields: [   // 入力つきの枠（prompt()・自前の dialog の代わり）。キャンセルは null
@@ -534,7 +537,8 @@ if (!await DSUI.openTask("PROJ-1")) …                          // タスクを
 | 名前 | 中身 |
 |---|---|
 | `DSUI.version`・`DSUI.host` | 約束の版（今は 1。壊すときだけ上げて CHANGELOG に直し方を書く）・`"app"` か `"frame"` |
-| `DSUI.t(文, { 名前: 値 })` | 画面の言葉。原文は日本語で書き、訳は `app/js/locales/` に足す |
+| `DSUI.t(文, { 名前: 値 })` | 画面の言葉。原文は日本語で書き、訳は `app/js/locales/` に足す（枠の中のパックは自分の `en.js` に足す） |
+| `DSUI.translate?.({ en: {…} })` | 枠の中のパックの訳の表を渡す。詳しくは[枠の中のパックを訳す](#枠の中のパックを訳す) |
 | `DSUI.esc`・`DSUI.locale()` | HTML に入れる文字のエスケープ（必ず通す）・日付や数の書式に使う言語（`ja-JP` など） |
 | `DSUI.date` | `today()`・`iso(Date)`・`parse("YYYY-MM-DD")`・`addDays(日付, n)`（文字列なら文字列で返す）・`format(日付, 書式)`。画面に出す形は `md`（12/3）・`weekday(日付, "short"\|"narrow"\|"long")`（木）・`mdw`（12/3（木））・`title`（12月3日（木））。どれも日付は文字列でも Date でもよく、言語に合わせる（本体の `md_`・`mdw`・`uiWeekday`・`uiDayTitle` の代わり） |
 | `DSUI.fields(欄, 値)`・`DSUI.values(el)` | 入力欄を並べた HTML・その値を読む（`dialog` の中身と同じ。画面に直接置くときに） |
@@ -560,6 +564,25 @@ if (!await DSUI.openTask("PROJ-1")) …                          // タスクを
 - 同じものを2つのパックで作りそうになったら、パックの中に書かずに部品にする。
 - 標準パックの画面のファイルが `(() => { … })()` の中にあれば、冒頭で `const { t: tr, esc, locale: uiLocale } = DSUI, { iso, parse: pd, addDays } = DSUI.date;` のように取る（読書記録の形）。ファイルの直下に関数を並べる形（本体から移した画面）で同じ名前を `const` にすると本体の `tr` とぶつかって全部のパックが止まるので、`DSUI.t(…)` と書く。
 - 入っているパックだけ・パックのフォルダの中だけ・`server.py` と隠しファイルは配らない。
+
+### 枠の中のパックを訳す
+
+画面は日本語のまま書き、英語の表を1つ足すだけで、表示言語が日本語以外のときに英語で出る。
+
+```js
+// en.js — index.html で /pack-ui.js（使うなら /pack-blocks.js も）の直後に読む
+DSUI.translate?.({ en: {
+  "追加": "Add",
+  "{0}件の記事": "{0} articles",   // {0} は値。中の言葉も訳す
+} });
+```
+
+- 本体が枠に表示言語を渡し（`iframe` の `name`）、`DSUI.translate` が画面に出た文字と `title`・`aria-label`・`placeholder` などを置き換える。表のない言語は英語、表のないパックは日本語のまま。
+- 日付・時刻の幅・円・矢印・「 ・ 」や改行でつないだ文は、部品ごとに訳すので表に書かなくてよい。共通の部品（`pack-ui`・`pack-blocks`）の言葉も本体が持つ。
+- 人や AI が書いた文章には `translate="no"` を付ける。`<option>` は `value` を書く（書かないものは元の文字を `value` に残す）。
+- 画面の外へ出す文章（`chat.draft` の下書きなど）は `DSUI.t(文)` を通す。`DSUI.chat` は通さなくてよい。
+- 画面の文字を読んで判定しない（訳すと変わる）。`data-` の値で判定する。
+- 文言を変えたら `en.js` も直し、`node tests/pack-english.browser.cjs <playwright-core> <Chromium>` で日本語が残っていないか確かめる（`ONLY=trend-watch` で1つだけ）。
 
 ### 見せる部品（pack-blocks）
 
@@ -738,12 +761,13 @@ CLI からは `tasks.py pack fork <元のid> <新しいid> [名前]` で作り�
 | `wardrobe` | ワードローブ | 服と購入候補の写真棚・全身写真から推定する360°試着・コーデ帳 | wardrobe |
 | `calendar` | カレンダー | 週・月・長期（従来のカレンダーと同じ画面） | — |
 | `attendance` | 勤怠 | 出勤・退勤・休憩の打刻・在席の状態（自動で会議中）と場所・今日の流れ・月の実働と残業・休暇の下書きと申請文・有給の残りと失効 | attendance |
+| `passwords` | パスワード | 合言葉で暗号化した ID・パスワード・ログインページの保管庫、コピー、控え、Mac のアプリでの Touch ID・右パネルの入力と保存・どのアプリからも呼べる小窓（`box.js`・`vault.js`・`server.py`） | — |
 | `body-make` | ボディメイク | 2日分の体型モデルの同時回転・断面と採寸の比較・体重の7日平均と前週差・体脂肪率 | — |
 | `basics` | 業務の基本 | ボード（状態別・カテゴリ別）・メンバー・メモ帳・議事録・ふりかえり | memo・meeting・weekly・draft |
 | `documents` | 資料づくり | 資料 | - |
 | `document-organizer` | 資料の自動整理 | 現在と整理後のツリーを比較し、資料・コード・設定を選んで配置。資料本文の矛盾・事実・論理構成・図を原文と改善案で診断 | organize-documents |
 | `engineer` | チケット管理 | ボードの「チケット」 | ticket（パックの中） |
-| `dev-tools` | 開発の道具 | 画面は無し。変更を選ぶコミット・PR の Squash 統合と片付け・スマホアプリの画面点検を、どの作業フォルダでも使う | scoped-commit・squash-merge-cleanup・mobile-ui-screen-audit（パックの中） |
+| `dev-tools` | 開発の道具 | 画面は無し。変更を選ぶコミット・PR の Squash 統合と片付け・環境への反映と確認・スマホアプリの画面点検を、どの作業フォルダでも使う | scoped-commit・squash-merge-cleanup・cloud-deploy-verify・mobile-ui-screen-audit（パックの中） |
 | `english` | 英会話 | 仕事・雑談を英語で10分ほど練習。会話後の振り返り・表現帳・字幕付き動画 | english |
 | `reading-log` | 読書記録 | 書名・ISBN で本探し・表紙・「今日読んだ」と10分タイマー・連続達成・間隔をあけた振り返りと一節クイズ・抜き書き・読了のあとがき | reading-log |
 | `learning` | 学習 | ノート（章をレッスンとして読む画面・章の点検。コードもパックの中） | learn（パックの中） |

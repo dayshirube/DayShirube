@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import threading
+import time
 
 # ---------- Claude Code の管理（使用量・セッション・スキル・ハーネス）。~/.claude の記録をローカルで読むだけ ----------
 CLAUDE_HOME = Path.home() / ".claude"
@@ -28,9 +29,18 @@ def _cl_text(content) -> str:
 def _cl_parse(f: Path, tid_re) -> dict:
     """会話ログ1本（.jsonl）を集計する"""
     import json
+    from codex_stats import _jst_day
     s = {"title": None, "first": None, "cwd": None, "start": None, "end": None, "turns": 0, "tok": [0, 0, 0, 0],
-         "days": {}, "models": {}, "cost": 0.0, "skills": {}, "tasks": {}, "entry": None, "version": None, "edits": {}}
+         "days": {}, "models": {}, "cost": 0.0, "skills": {}, "skill_days": {}, "tasks": {}, "entry": None, "version": None, "edits": {}}
     seen = set()
+
+    def count_skill(name, ts):
+        s["skills"][name] = s["skills"].get(name, 0) + 1
+        day = _jst_day(ts)
+        if day:
+            counts = s["skill_days"].setdefault(day, {})
+            counts[name] = counts.get(name, 0) + 1
+
     with f.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -51,7 +61,7 @@ def _cl_parse(f: Path, tid_re) -> dict:
             elif t == "user" and not j.get("isSidechain") and not j.get("isMeta"):
                 txt = _cl_text((j.get("message") or {}).get("content"))
                 for cmd in re.findall(r"<command-name>/?([\w:.-]+)</command-name>", txt):
-                    s["skills"][cmd] = s["skills"].get(cmd, 0) + 1
+                    count_skill(cmd, ts)
                 if txt and not _CL_SKIP_PROMPT.match(txt):
                     s["turns"] += 1
                     s["first"] = s["first"] or re.sub(r"\s+", " ", txt).strip()[:160]
@@ -68,7 +78,7 @@ def _cl_parse(f: Path, tid_re) -> dict:
                     if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill":
                         k = str((c.get("input") or {}).get("skill") or "")
                         if k:
-                            s["skills"][k] = s["skills"].get(k, 0) + 1
+                            count_skill(k, ts)
                     elif isinstance(c, dict) and c.get("type") == "text" and tid_re:
                         for x in tid_re.findall(c.get("text", "")):
                             s["tasks"][x] = s["tasks"].get(x, 0) + 1
@@ -103,32 +113,110 @@ def claude_sessions(home: Path | None = None, cache_file: Path | None = None) ->
         return _cl_read_sessions(home or CLAUDE_HOME, cache_path)
 
 
-def _cl_read_sessions(home: Path, cache_path: Path) -> list[dict]:
+class _ClScan:
+    """One refresh of the history cache. A list can show what it has read so far."""
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.files, self.cache = [], {}
+        self.unread = False   # true while some transcript has never been read
+        self.rows, self.error = [], None
+
+
+_CL_SCANS = {}
+_CL_SCANS_LOCK = threading.Lock()
+
+
+def claude_sessions_ready(wait: float = 0.3, home: Path | None = None, cache_file: Path | None = None) -> tuple[list[dict], bool]:
+    """Sessions for a list that must not keep the screen waiting: (rows, still reading).
+
+    The first read of a long history takes tens of seconds. After `wait` this returns the newest
+    conversations read so far, and the rest is read in the background. Once cached, it returns everything."""
+    home, cache_path = home or CLAUDE_HOME, cache_file or CLAUDE_CACHE
+    deadline = time.monotonic() + wait
+
+    def run(scan):
+        try:
+            with _CL_CACHE_LOCKS.setdefault(cache_path, threading.Lock()):
+                scan.rows = _cl_read_sessions(home, cache_path, scan)
+        except Exception as exc:
+            scan.error = exc
+        finally:
+            with _CL_SCANS_LOCK:
+                _CL_SCANS.pop(cache_path, None)
+            scan.done.set()
+
+    while True:
+        with _CL_SCANS_LOCK:
+            scan = _CL_SCANS.get(cache_path)
+            mine = scan is None
+            if mine:
+                scan = _CL_SCANS[cache_path] = _ClScan()
+                threading.Thread(target=run, args=(scan,), name="claude-history", daemon=True).start()
+        while not scan.done.wait(0.05):
+            if scan.unread and time.monotonic() >= deadline:
+                return _cl_merge(home, scan.files, dict(scan.cache)), True
+        if mine:   # a scan that another request started may miss the latest messages, so read again
+            if scan.error:
+                raise scan.error
+            return scan.rows, False
+
+
+def _cl_read_sessions(home: Path, cache_path: Path, scan: _ClScan | None = None) -> list[dict]:
     """Aggregate conversations across projects, including each session's subagents."""
     import json
+    scan = scan or _ClScan()
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except Exception:
         cache = {}
     tid_re = _task_id_re()
-    sig = "v2|" + (tid_re.pattern if tid_re else "")   # v2: 直したファイル（edits）を集めるようにした
+    sig = "v3|" + (tid_re.pattern if tid_re else "")
     if cache.get("_sig") != sig:
         cache = {"_sig": sig}
-    out, live = {}, set()
-    root = home / "projects"
-    for f in root.glob("*/**/*.jsonl"):
+    scan.cache = cache
+    files = [(f, f.stat()) for f in (home / "projects").glob("*/**/*.jsonl")]
+    scan.files = [f for f, _ in files]
+    stale = [(f, st) for f, st in files if (c := cache.get(str(f))) is None or c.get("m") != st.st_mtime or c.get("z") != st.st_size]
+    stale.sort(key=lambda x: x[1].st_mtime, reverse=True)   # the conversations people look for first
+
+    def save():   # replace the file in one step: quitting halfway must not break it
+        part = cache_path.with_suffix(".part")
+        try:
+            part.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            part.replace(cache_path)
+        except Exception:
+            part.unlink(missing_ok=True)
+
+    unread = sum(str(f) not in cache for f, _ in stale)
+    saved = time.monotonic()
+    scan.unread = unread > 0
+    for f, st in stale:
+        unread -= str(f) not in cache
+        cache[str(f)] = {"m": st.st_mtime, "z": st.st_size, "s": _cl_parse(f, tid_re)}
+        scan.unread = unread > 0
+        if time.monotonic() - saved >= 3:   # the first read takes long: continue from here after a restart
+            save()
+            saved = time.monotonic()
+    live = {str(f) for f in scan.files}
+    for k in [k for k in cache if k != "_sig" and k not in live]:
+        cache.pop(k)
+    save()
+    return _cl_merge(home, scan.files, cache)
+
+
+def _cl_merge(home: Path, files: list[Path], cache: dict) -> list[dict]:
+    """Session rows from the transcripts read so far."""
+    out, root = {}, home / "projects"
+    for f in files:
+        c = cache.get(str(f))
+        if not c:
+            continue
         rel = f.relative_to(root).parts
         sid = rel[1].removesuffix(".jsonl")
-        st = f.stat()
-        k = str(f)
-        live.add(k)
-        c = cache.get(k)
-        if not c or c.get("m") != st.st_mtime or c.get("z") != st.st_size:
-            c = {"m": st.st_mtime, "z": st.st_size, "s": _cl_parse(f, tid_re)}
-            cache[k] = c
         x = c["s"]
         o = out.setdefault(sid, {"id": sid, "slug": rel[0], "title": None, "first": None, "cwd": None, "start": None, "end": None, "turns": 0,
-                                 "tok": [0, 0, 0, 0], "days": {}, "models": {}, "cost": 0.0, "skills": {}, "tasks": {}, "entry": None, "subagents": 0, "edits": {}})
+                                 "tok": [0, 0, 0, 0], "days": {}, "models": {}, "cost": 0.0, "skills": {}, "skill_days": {}, "tasks": {}, "entry": None, "subagents": 0, "edits": {}})
         sub = len(rel) > 2
         o["subagents"] += 1 if sub else 0
         for key in ("title", "first", "cwd", "entry"):
@@ -144,23 +232,13 @@ def _cl_read_sessions(home: Path, cache_path: Path) -> list[dict]:
         for dct in ("models", "skills", "tasks", "edits"):
             for kk, vv in x[dct].items():
                 o[dct][kk] = o[dct].get(kk, 0) + vv
+        for day, counts in x["skill_days"].items():
+            merged = o["skill_days"].setdefault(day, {})
+            for name, n in counts.items():
+                merged[name] = merged.get(name, 0) + n
     for o in out.values():
         o.setdefault("edits", {})
-    for k in [k for k in cache if k != "_sig" and k not in live]:
-        cache.pop(k)
-    try:
-        cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-    except Exception:
-        pass
-    # 実行中のセッション（~/.claude/sessions/<pid>.json のうち、プロセスが生きているもの）
-    running = {}
-    for f in (home / "sessions").glob("*.json"):
-        try:
-            r = json.loads(f.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        if r.get("pid") and Path(f"/proc/{r['pid']}").exists():
-            running[r.get("sessionId")] = r
+    running = claude_running(home)
     res = []
     for o in out.values():
         if not o["start"]:
@@ -170,6 +248,20 @@ def _cl_read_sessions(home: Path, cache_path: Path) -> list[dict]:
         res.append(o)
     res.sort(key=lambda o: o["end"] or "", reverse=True)
     return res
+
+
+def claude_running(home: Path | None = None) -> dict[str, dict]:
+    """Conversations open in the desktop app or the CLI (sessions/<pid>.json with a live process), by session id."""
+    import json
+    running = {}
+    for f in ((home or CLAUDE_HOME) / "sessions").glob("*.json"):
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if r.get("pid") and r.get("sessionId") and Path(f"/proc/{r['pid']}").exists():
+            running[r["sessionId"]] = r
+    return running
 
 
 def _front(path: Path) -> dict:
@@ -623,8 +715,11 @@ def agent_setup(agent: str) -> dict:
 def agent_setup_status(agent: str, local: bool) -> dict:
     from agent_login import can_launch
 
+    import cli_updates
+
     status = agent_setup(agent)
-    return {**status, "login_launch": local and can_launch(agent, status.get("path"))}
+    return {**status, "login_launch": local and can_launch(agent, status.get("path")),
+            "update": cli_updates.status(GEN, agent), "update_allowed": local}
 
 
 def start_ai_status(agent: str) -> dict:
@@ -709,7 +804,9 @@ def claude_overview(agent: str = "claude") -> dict:
         for k, v in o["tasks"].items():
             if v >= 2:
                 by_task.setdefault(k, []).append(o["id"])
-    slim = [{k: o[k] for k in ("id", "title", "first", "cwd", "start", "end", "turns", "tok", "days", "models", "cost", "skills", "tasks", "running", "subagents", "entry")} | {"edited": len(o.get("edits") or {})} for o in ss]
+    slim = [{k: o[k] for k in ("id", "title", "first", "cwd", "start", "end", "turns", "tok", "days", "models", "cost", "skills", "tasks", "running", "subagents", "entry")} | {
+        "edited": len(o.get("edits") or {}), "skill_days": o.get("skill_days", {}),
+    } for o in ss]
     return {"agent": agent, "generated_at": dt.datetime.now().isoformat(timespec="seconds"), "sessions": slim, "by_task": by_task,
             "limits": _json_load(claude_limits_file(agent), None), "tabs": agent_tabs(), **claude_harness(ss),
             **({"home": str(account.home)} if account else {})}

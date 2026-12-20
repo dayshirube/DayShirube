@@ -40,7 +40,7 @@ const ResourceTrend=(()=>{
         plot(body,series(days,pref.mode==="sum"),yen,pref,null);
         return;
       }
-      body.textContent="12か月の費用を取得中…";
+      body.innerHTML=DSUI.loading("lines","12か月の費用を取得中…");
       try{
         const data=await loadYear(retry);
         if(current!==token||!box.isConnected)return;

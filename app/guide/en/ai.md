@@ -1,0 +1,263 @@
+# Ask AI
+
+Just talk normally in the [Chat](#/chat). There are no set phrases to learn. For example:
+
+```scene
+{"title": "How to ask AI", "steps": [
+  {"label": "Plans changed", "text": "Say only what changed, and AI rearranges the schedule", "go": "#/chat",
+   "chat": [["me", "The weekly meeting moved to 3 pm"], ["ai", "I’ve rearranged your schedule."], ["card", ["13:00  Update the price list", "15:00  Weekly meeting", "16:00  Check the quote"]]]},
+  {"label": "Someone asked you for something", "text": "Say it as it comes, and it becomes a task with a due date", "go": "#/chat",
+   "chat": [["me", "Send Alex two case studies by Friday"], ["ai", "Added to your tasks."], ["card", ["Send two case studies", "Due  Friday", "For  Alex"]]]},
+  {"label": "You need a document", "text": "Give the purpose and the audience, and start from a draft", "go": "#/chat",
+   "chat": [["me", "I want to discuss the launch date at the weekly meeting. Put it on one page"], ["ai", "The draft is ready. It opens with a comparison of the dates."], ["card", ["1  What to decide", "2  Comparing the dates", "3  Work that’s left"]]]}
+]}
+```
+
+Don’t paste keys or passwords into the chat. Put them in the secrets vault. Keys that are detected are replaced with `[REDACTED]` before sending, but the contents of files you attach are not changed.
+
+## Things to ask for
+
+Mornings, wrapping up, meetings and writing.
+
+| You say | AI does |
+|---|---|
+| “Good morning” | Shows today’s plan and rearranges it if needed |
+| “I’m done for today” | Looks back at today and plans the next working day |
+| “That’s it for this task” | Saves what you did and the next step to the task |
+| “Weekly report” | Summarizes the week: what got done, what went well, what didn’t and what to try |
+| “Add a task to …, due Friday” | Adds the task |
+| “I’m waiting to hear back about …” | Records what you’re waiting for |
+| “Show me the tasks for …” | Lists tasks by project or person |
+| “Prepare for the next weekly meeting” | Puts reports, questions and reminders on one page |
+| “Turn that meeting note into minutes” | Separates decisions, to-dos and things you’re waiting for, and updates your tasks |
+| “Tidy up my notes” | Sorts notes into ones that become tasks and ones that don’t |
+| “Write a reminder to Sam about …” | Writes it to suit the person (you send it) |
+| “Write instructions for …” | Writes a document with diagrams and tables |
+| “I want to learn …” | Teaches you one on one and keeps it in your learning notes |
+
+## Getting better results
+
+Ask for one thing at a time, so results are easy to check.
+
+- **Keep it**: for important decisions, say “record this.” Once you close a chat, AI doesn’t remember what was said.
+- **Look it up**: ask “What did we decide about …?” to find decisions that still apply.
+- **Make it a habit**: say “from now on, …” It’s kept as one of your rules.
+
+Everything AI knows how to do (skills) is listed under Skills in [AI Agents](#/toolbox).
+
+## Read and use replies
+
+Buttons and text in a reply can go straight into your next request.
+
+| To do this | Do this |
+|---|---|
+| Answer a question with choices | Press a button at the end of the reply, or type your own answer |
+| Correct and resend your message | Point at the message and choose **Edit and send** |
+| See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
+| See which files changed | **Changed files** under the reply |
+| Copy a reply or command | The copy icon. On Windows, you can also choose the format (bash, PowerShell or cmd) |
+| Reread a long chat | The contents icon above the chat |
+
+Select text in a reply for more.
+
+- **Ask about this**: ask about that text in a chat beside this one.
+- **Revise this**: drafts an instruction to change it.
+- **Sticky note**: keeps it in Notes with a comment.
+- **Compare replies**: with two chats side by side, shows only the differences.
+
+![Nine changed files shown on one line under the reply](images/chat-notice.png)
+
+## Run several chats at once
+
+Start another chat without waiting for a reply.
+
+- **Find one**: press a count above the list on the left to show only chats that are replying, need approval or have something new.
+- **Ask for more**: a message sent during a reply is **Queued** and goes out when the reply is done.
+- **Stop**: press **Stop**.
+- **Rename**: double-click the chat’s name at the top.
+- **More**: the … at the top has **Delegate work**, **Log to task** and **Save as a skill**.
+
+![Only the chats that are replying, need approval or are new](images/chat-running-filter.png)
+
+![The … menu at the top of a chat](images/chat-top-menu.png)
+
+## Start a new chat
+
+A new chat uses the same folder as the one you’re viewing. You can choose another folder at the top.
+
+- In a folder you haven’t registered, you’re asked once, at your second chat there, whether to add it to a project.
+- Requests from buttons on other screens go into the message box as a draft. To send them right away, change **When a button asks AI** in [Settings → AI](#/settings?tab=ai).
+
+## Allow or deny
+
+When AI wants to do something that needs your OK, an approval card appears.
+
+- **Allow it**: press **Allow** on the right. If unsure, check **Full command**.
+- **How to read it**: the top line is what the app read from the operation. The AI’s explanation is the reason AI wrote, and it may not match what actually happens.
+- **When you’re on another screen**: answer on the card at the bottom right. With several waiting, you answer **oldest first** (the next one shows as a summary, the rest as a count). **After 30 minutes without an answer, it’s denied.**
+- **If you don’t want to be asked every time**: choose **Automatic (denies anything that needs approval)** from the shield menu (Claude).
+- **For new chats**: set **Permission for new chats** in [Settings → AI](#/settings?tab=ai).
+
+> With **No confirmation (unrestricted)** in Codex, even deleting files and sending data outside happen without asking.
+
+## Protect chats that have read outside text
+
+When Claude has read web pages or mail in a chat, you get an approval card before it sends or publishes anything, even in Automatic. Outside text can hide fake instructions to AI.
+
+- **Outside text** at the top right of the chat shows what was read.
+- **Allow in this chat** stops asking about the same operation to the same destination. Undo it under **Remembered approvals** in [Settings → AI](#/settings?tab=ai), where you can also turn this check off.
+- Some operations can’t be detected, and the check works only with Claude.
+- Writing outside the work folder is also confirmed with a card. Only when a password has to be typed, use **…** → **Copy command to resume in Mac Terminal**.
+
+## Try out a change of plans
+
+In a new chat, **What if a meeting runs over?** lets you try rearranging a schedule. The example isn’t saved.
+
+- To use your own events, press **Back to my schedule**. To apply the result, press **Apply to schedule**. Right afterwards, **Undo** takes it back.
+- **What fits in my free time now?** finds tasks that fit the time you have.
+- Schedule options, the history of a decision, and tasks from meeting notes also come with buttons in the reply, so you choose what to apply.
+
+![The current plan above, and the plan with the meeting 30 minutes longer below](images/chat-tools.png)
+
+## Hide or mark parts of an image before sending
+
+1. Paste an image, or attach one with +.
+2. Press the thumbnail, then **Edit**.
+3. Hide parts with **Black out** or **Pixelate**, and draw with **Pen**. Use Black out for anything that must stay hidden.
+4. Apply with the check mark at the bottom, look it over, then send.
+
+## Open documents and web pages alongside
+
+The panel to the right of the chat holds documents, web pages and other chats. Press + to open more.
+
+- **Bookmarks**: press ☆ in the bar at the top.
+- **Passwords** (Mac app): after you sign in, you’re asked whether to save it. Next time, use the key button and Touch ID. Passwords stay in the Mac’s keychain and are never given to AI.
+- **Clear sign-ins** (Mac app): remove them site by site under **Site data**.
+
+![Each chat keeps its own documents in the right panel](images/chat-panel-doc.png)
+
+## Use more than one account
+
+Connect the same AI several times, for example for work and for yourself.
+
+1. In [Settings → AI](#/settings?tab=ai), under AI connections, press **Add account** and name it.
+2. Run the command shown in a terminal and sign in.
+3. Choose that name from the AI menu in a new chat.
+
+To add Antigravity, you need a Google Cloud project ID and `gcloud`.
+
+> If you’re told that Codex couldn’t read the Mac’s management settings, press **Restart server** once your work is done.
+
+## Use Claude Code and DayShirube AI together
+
+Switch between them for each chat in the AI menu.
+
+| When | Good choice |
+|---|---|
+| Editing files, making documents, developing | Claude Code or Codex |
+| Rewording, summaries, quick questions | DayShirube AI (doesn’t use your own AI allowance) |
+| You’re out and your PC is off | DayShirube AI (a plan with AI and Cloud) |
+
+## Choose the model, depth and speed
+
+Set them for each chat in the message box. Set the defaults in [Settings → AI](#/settings?tab=ai).
+
+- **Let it choose the model**. Claude Code uses Sonnet and Opus. Codex can choose Terra for simple requests. When it detects several steps, such as preparing a Daily Trends issue, it selects Sol even if the request is short. Automatic selection keeps Sol for the rest of that conversation.
+- **Go faster**: choose **Fast** from the lightning icon. **It uses more of your allowance or credits** (DayShirube AI costs twice the standard rate). In Claude Code, it’s available only with Opus.
+- **Shorten the list**: use **Visible models**.
+- **How many at once**: 1 to 8 for each AI. It starts at 4.
+
+![Chat defaults for each AI](images/chat-settings-aligned.png)
+
+![The speed menu in Claude Code](images/chat-claude-speed.png)
+
+## When you reach a limit
+
+The chat shows which limit you reached and when it resets.
+
+To hand over to another AI automatically, choose it in [Settings → AI](#/settings?tab=ai). It happens once per chat. The default is **Don’t switch automatically**.
+
+![Which AI takes over when Claude or Codex reaches its limit](images/chat-usage-handoff.png)
+
+## Choose the right AI for the job
+
+In the [AI Agents overview](#/claude?tab=overview), choose the type of work and a usage policy to see which AI fits what you have left. **Review recipient** opens a new chat, where you check the request and the AI before sending. Put work that isn’t urgent into **When quota is spare**.
+
+[Performance](#/claude?tab=stats) shows how many of the results you decided on in the last 14 days were continued in a chat. Trying an AI from **Allocation tip** doesn’t change your settings.
+
+## Pick from today’s suggestions and look back on results
+
+When a weekly allowance renews within 24 hours and some is likely to be left, suggestions appear on Today. Check the request and folder, and choose only the work you want to hand over. If two AIs share it, you can decide which one goes first.
+
+After checking a result, you can rate its quality separately from whether you use it. **Performance** under usage compares results by type of work. Enter your monthly fee, extra charges and what one useful result is worth to estimate how much of the cost the spare allowance earned back over the last 14 days.
+
+## Use spare allowance for research
+
+Research and reviews that aren’t urgent can run by themselves when a weekly allowance is likely to be left over. Say “review this when there’s quota to spare,” or add it to **When quota is spare** in [AI Agents](#/claude?tab=queue).
+
+Under Task suggestions, press **Review request**, check the text and work folder, then add it. **Hide for 7 days** doesn’t affect the task itself.
+
+With **Research and verify with two AIs**, Claude Code and Codex read the same folder. Whichever is free first does the research. The other gets the request and up to the first 6,000 characters of the result, and checks it. If the check is waiting or fails, **Finish with first result** ends it there. The share adopted for each AI is the part of its finished, decided results from the last 14 days that you continued in a chat.
+
+- It runs when at least 20% of the weekly allowance of Claude Code or Codex is left, up to two jobs in the 24 hours before the reset. Half of the 5-hour allowance is kept free.
+- It doesn’t run while you’re using the chat or while your PC is asleep.
+- It never changes files. Results appear on [Today](#/today). Choose **Continue in chat** or **Dismiss**.
+
+## DayShirube AI allowance and plans
+
+See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
+
+If you turn on **Show an in-app notification when an AI allowance increases** in Settings → Notifications, **AI quota left** appears in [AI Agents](#/claude) once readings arrive. For DayShirube AI, only the monthly allowance counts. When a reset is within 24 hours and there are enough readings, it predicts how much will be left at your current pace. Press the prediction to see the readings behind it.
+
+In a new chat on your PC, press the AI’s name and choose **Auto-select AI**. Use **Preferred AI by task type** to say which AI is good at what, and **Usage policy** to set how much must be left before sending. **Save settings** sends nothing. Check the AI and permission shown, then press the **Send with …** button to start with that AI’s default model. If there’s no match, choose an AI yourself.
+
+- **Change your plan**: book it with **Change plan, billing & cancellation** in [Settings → Account](#/settings?tab=account). It changes on the next renewal date. Booking costs nothing, and you can cancel it before then.
+- **If you change to Cloud only**: DayShirube AI stops working, and extra allowance you bought doesn’t last any longer.
+- **If a payment can’t be confirmed**: AI stops, including extra allowance you bought. It starts again by itself once the payment goes through.
+
+## When Claude Code or Codex is out of date
+
+**CLI update** appears under the bell and in [Settings → AI](#/settings?tab=ai). Open that AI’s details and press **Update now**.
+
+If it says **Open Claude to update** or similar, update it in that app. You can’t update while a chat with that AI is running.
+
+## Choose and improve skills automatically
+
+Skills are written instructions for AI. In [Settings → AI](#/settings?tab=ai), you can have the right one chosen for each request.
+
+- **Choose automatically**: available when connected to DayShirube Cloud (uses your allowance). Otherwise, register your own OpenAI API key. Don’t paste the key into a chat.
+- **Add a new skill**: when AI asks whether to make a skill, say yes. You can also get weekly ideas based on what you often ask for.
+- **Check improvements**: they’re listed in AI Agents → Skills → **Improve skills**. If small fixes are adopted automatically, a risky change may go unnoticed. Turn that off to check everything yourself.
+
+### Undo a change to a skill
+
+On your PC, open [Memory and history → Skill changes](#/ai-history?view=skills), choose a change, then press **Restore previous version** → **Confirm restore**.
+
+- Green + lines were added. Red − lines were removed.
+- You can go back through 20 changes you adopted or made yourself, and another 20 adopted automatically.
+- You can’t undo a change if the skill was edited again afterwards, or if it was edited outside the app.
+
+## See whether skills help
+
+Answer **Rate skills (optional)** under a reply to see the difference before and after a change. Your work continues even if you don’t.
+
+- **See results**: [Outcomes](#/toolbox?effects=1) on your PC shows how often each skill was used and how often the result needed fixing.
+- **Answer later**: **Unrated** lists first the ones that need only a few more ratings.
+- **When a difference is shown**: at least 10 ratings and a 50% response rate, both before and after the change.
+- **How long it’s kept**: on this PC, details for 30 days and counts for 90. Stop with **Pause tracking**.
+
+## Check what AI remembers
+
+[Memory and history](#/ai-history) on your PC shows the decisions AI carries over and the operations you allowed.
+
+- **Stop or change a decision**: press **Stop using** or **Replace**. Chats already open aren’t affected.
+- **See where it came from**: press **Show original message**.
+- **Operations**: **Actions and approvals** covers the last 30 days. Operations that didn’t go through an approval card aren’t listed.
+
+## Develop DayShirube itself
+
+In a chat on your PC, choose DayShirube’s own work folder and Claude Code or Codex. Only what AI changed is committed to the current branch automatically.
+
+To work in a separate copy, choose **Auto-commits on its own branch** in a new chat.
+
+![Auto-commits on its own branch, ticked](images/chat-development-branch.png)

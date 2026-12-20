@@ -4,6 +4,7 @@ from functools import partial
 from pathlib import Path
 import sys
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -137,6 +138,22 @@ class RemoteReviewReadTest(unittest.TestCase):
         for bad in ({"action": "seen", "job": "x"}, {"action": "reply", "job": "x", "message": "m"}, {"action": "close", "session": sid},
                     {"action": "read", "session": "../x"}, {"action": "read", "session": sid, "message": "m"}):
             self.assertIsNone(remote._post_ok("/api/ai-sessions/review", bad), bad)
+
+
+class RemoteRecapTest(unittest.TestCase):
+    def test_summary_request_keeps_only_bounded_text(self):
+        body = {"action": "recap", "turns": [{"user": "u" * 2000, "reply": "r" * 5000, "path": "/x"}],
+                "agent": "claude", "language": "ja-JP", "mode": "auto"}
+        self.assertEqual(remote._post_ok("/api/chat", body),
+                         {"action": "recap", "turns": [{"user": "u" * 1000, "reply": "r" * 2600}], "agent": "claude", "language": "ja-JP"})
+        for bad in ({"turns": []}, {"turns": body["turns"] * 9}, {"turns": ["x"]}, {"turns": [{"user": "u"}]}, {"agent": None}):
+            self.assertIsNone(remote._post_ok("/api/chat", {**body, **bad}), bad)
+
+    def test_every_script_of_the_phone_page_reaches_paired_phones(self):
+        html = (Path(__file__).resolve().parents[1] / "app/m.html").read_text(encoding="utf-8")
+        scripts = {"/" + src for src in re.findall(r'<script[^>]* src="([^"]+)"', html)}
+        self.assertIn("/js/mobile/chat-recap.js", scripts)
+        self.assertEqual(scripts - remote.ALLOW_GET, set())
 
 
 if __name__ == "__main__":

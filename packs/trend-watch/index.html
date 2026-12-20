@@ -10,10 +10,12 @@
   <link rel="stylesheet" href="trend.css">
 </head>
 <body>
-  <div id="app"><div class="ds-empty">読み込み中…</div></div>
+  <div id="app"></div>
   <script src="/pack-sdk.js"></script>
   <script src="/pack-ui.js"></script>
+  <script>document.getElementById("app").innerHTML = DSUI.loading("cards");</script>
   <script src="/pack-blocks.js"></script>
+  <script src="en.js"></script>
   <script src="map.js"></script>
   <script src="deep.js"></script>
   <script src="voice.js"></script>

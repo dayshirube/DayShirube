@@ -59,9 +59,10 @@ PACK_ASSET_TTL = 3600
 SKIN_CSS = re.compile(r"^/skin/[a-z0-9-]{1,40}\.css$")   # 設定の「見た目」で選んだ着せ替え（serve の skin_css。入っている標準パックだけ返す）
 # 資料を読むだけの API（スマホの画面の doc.js）。?path= だけ通す（読める場所の検査は serve の doc_safe_path）
 DOC_GET = {"/api/md", "/api/raw", "/api/pdf", "/api/chat-video"}
-ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "/js/mobile/look.js", "/pack-ui.js", "/js/locales/en.js", "/js/core/i18n.js", "/js/core/chat-media.js", "/js/core/chat-title-suggestion.js",
+ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "/js/mobile/look.js", "/pack-ui.js", "/js/core/i18n.js", "/js/core/chat-media.js", "/js/core/chat-title-suggestion.js",
+                       "/js/locales/en.js", "/js/locales/en-chat-tools.js", "/js/locales/en-packs.js", "/js/locales/en-screens.js", "/js/locales/translations.js", "/js/locales/core-messages.js",
                        "/mobile-nav.css", "/pack-sdk.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js", "/js/core/pack-frame.js",
-                       "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/ask-actions.js",
+                       "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/chat-recap-turns.js", "/js/locales/chat-recap.js", "/js/locales/chat-speech.js", "/js/mobile/chat-recap.js", "/js/core/ask-actions.js",
                        "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/command-words.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/js/mobile/mobile.js", "/js/mobile/chat.js", "/js/mobile/chat-attach.js", "/js/mobile/chat-approve.js",
@@ -363,6 +364,14 @@ def _post_ok(path: str, body: dict) -> dict | None:
             return {"action": "approve", "job": body["job"], "id": body["id"], "allow": body["allow"]}
         if body.get("action") == "suggest-title" and isinstance(body.get("session"), str):
             return {"action": "suggest-title", "session": body["session"]}
+        if body.get("action") == "recap":   # summary of the open chat (chat_suggest.recap): text only, runs without tools
+            turns = body.get("turns")
+            if not (isinstance(turns, list) and 1 <= len(turns) <= 8 and all(
+                    isinstance(t, dict) and isinstance(t.get("user"), str) and isinstance(t.get("reply"), str) for t in turns)
+                    and isinstance(body.get("agent"), str) and isinstance(body.get("language"), str)):
+                return None
+            return {"action": "recap", "turns": [{"user": t["user"][:1000], "reply": t["reply"][:2600]} for t in turns],
+                    "agent": body["agent"][:64], "language": body["language"][:20]}
         if body.get("action") == "rename" and isinstance(body.get("session"), str) and isinstance(body.get("title"), str):
             return {"action": "rename", "session": body["session"], "title": body["title"][:60]}
         if body.get("action") or not isinstance(body.get("message"), str):

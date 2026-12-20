@@ -1,4 +1,4 @@
-// Runs in the main frame's isolated world. Only form metadata leaves the tab.
+// Runs in the main frame's isolated world. The fill probe returns only form metadata.
 function inspectForm(ticket, origin) {
   if (window !== top || location.protocol !== "https:" || location.origin !== origin || document.hidden) return null;
   const available = e => !e.matches(":disabled, [readonly]") && e.getClientRects().length > 0 &&
@@ -73,4 +73,41 @@ function inspectForm(ticket, origin) {
 
 function completeForm(ticket, reply) {
   return globalThis.dsFill?.ticket === ticket && globalThis.dsFill.apply(reply);
+}
+
+// The popup's explicit save action targets only the focused field. Keep the
+// reference in the isolated world until Dev authorizes this single transfer.
+function selectPasswordField(ticket, origin) {
+  const field = document.activeElement;
+  const href = location.href, form = field?.form;
+  const valid = () => window === top && !document.hidden && location.protocol === "https:" &&
+    location.origin === origin && location.href === href && field === document.activeElement &&
+    field instanceof HTMLInputElement && field.type === "password" && field.form === form &&
+    !field.matches(":disabled, [readonly]") && !field.closest("[inert], [aria-hidden=true]") &&
+    !field.autocomplete.includes("one-time-code") && field.getClientRects().length > 0 &&
+    getComputedStyle(field).visibility === "visible" &&
+    (!form || ((!form.hasAttribute("method") || form.method !== "get") &&
+      (!form.hasAttribute("action") || new URL(form.action).origin === origin)));
+  if (!valid()) return null;
+  const deadline = performance.now() + 90000;
+  const clear = () => {
+    if (globalThis.dsSelected?.ticket === ticket) delete globalThis.dsSelected;
+    field.removeEventListener("input", clear);
+    removeEventListener("pagehide", clear);
+    clearTimeout(timer);
+  };
+  const timer = setTimeout(clear, 90000);
+  field.addEventListener("input", clear, {once: true});
+  addEventListener("pagehide", clear, {once: true});
+  globalThis.dsSelected = {ticket, take(approved) {
+    clear();
+    if (!approved || performance.now() >= deadline || !valid()) return null;
+    const value = field.value;
+    return value && new TextEncoder().encode(value).length <= 4096 ? value : null;
+  }};
+  return {origin, mode: "requestSave"};
+}
+
+function releasePasswordField(ticket, approved) {
+  return globalThis.dsSelected?.ticket === ticket ? globalThis.dsSelected.take(approved) : null;
 }

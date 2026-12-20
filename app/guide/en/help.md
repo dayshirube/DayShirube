@@ -1,0 +1,88 @@
+# Troubleshooting
+
+First, just tell the chat what’s wrong. AI will look into it.
+
+## Common questions
+
+### If I close a chat, does AI remember what we said yesterday?
+
+It doesn’t remember the chat itself. Tasks, records and plans stay, and it reads those to continue. For anything important, say “record this.”
+
+### I can’t check things off or drag them.
+
+Edit mode is off. Press the pen at the top right, or **Edit off** at the bottom of the sidebar.
+
+### How do I switch a pack’s tabs with the keyboard?
+
+Press Tab to reach the rounded tabs, then use the left and right arrow keys. With two rows, the down arrow goes to the lower row and Esc goes back up.
+
+### It says “The core code has been updated.”
+
+An update has arrived. It switches over when running chats finish. To use it right away, press **Switch now**.
+
+### It says a new version of DayShirube is available.
+
+Press **Install update**, then **Reload** once it’s checked off. The app is replaced after running chats finish.
+
+On Windows, press **Open download page**, then download and open `DayShirube-Setup.exe`. Your schedule, notes and other data stay as they are.
+
+**What’s new** tells you what changes. To update later, go to Settings → About the app.
+
+### It says “Security update available.”
+
+This version fixes a security problem. Press **Install update** (**Open download page** on Windows). Your schedule, notes and other data stay as they are.
+
+If you installed with Git, press **Copy command**, paste it into a terminal and run it.
+
+If you’re busy, press **Later**. You’ll be reminded in a day. **Update** at the bottom of the sidebar opens it at any time.
+
+### Something’s wrong since the update. I want the previous version back.
+
+On a Mac, use **Go back to the previous version** in Settings → About the app to go back one version. Your schedule, tasks and other data stay as they are.
+
+If the app won’t open, you can go back from the screen that says DayShirube couldn’t be opened.
+
+### I want to add a project.
+
+Tell the chat “add a project called …”
+
+### A regular meeting has changed.
+
+Tell the chat something like “the Wednesday meeting now starts at 3 pm.”
+
+### I want to go back to how it was.
+
+Tell the chat “put … back to how it was yesterday.” Only that data goes back.
+
+### I want to remove screens I don’t use.
+
+Hide them with the slider icon at the bottom of the sidebar (Chat can’t be hidden). Turn off a pack’s screens with its switch in **My Packs**.
+
+### A folder link doesn’t open.
+
+Copy the path with the copy button beside it, then paste it into Finder or File Explorer.
+
+## Where your data is kept
+
+| Place | What’s in it |
+|---|---|
+| Workspace (your data folder) | Tasks, schedule, notes, plans and your own rules. Kept **only on your PC** |
+| The app | Screens and how they work. Updates replace it but never touch your data |
+
+History is kept on your PC automatically. To be ready for a PC failure, tell the chat “I want to set up a backup somewhere else.”
+
+## Version and changes
+
+[Settings → About the app](#/settings?tab=about) shows the version, terms and licenses. **Release notes** lists what changed in each version.
+
+To go through the first-time setup again, press **Getting started**.
+
+## Usage statistics on this PC
+
+Choose how usage is recorded under **Usage statistics on this PC** in [Settings → Developer](#/settings?tab=developer). General users take part only if they agree, and can’t take part while it says **Not connected**. **You** records the days you viewed and worked in the app on this PC only. **Development and testing** neither records nor sends anything.
+
+Changing the type deletes data waiting to be sent and the records for You. Totals already sent don’t change.
+
+## Still stuck?
+
+Contact us from **Contact support** in [Settings](#/settings?tab=support).

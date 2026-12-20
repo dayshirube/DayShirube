@@ -15,7 +15,7 @@ window.TravelLibrary = (() => {
     return iso(addDays(pd(trip.start), trip.days - 1)) < iso(today);
   }
   function period(trip) {
-    if (!trip.start) return "日程未定";
+    if (!trip.start) return tr("日程未定");
     const start = pd(trip.start), end = addDays(start, trip.days - 1);
     const format = (d, year) => (year ? d.getFullYear() + "." : "") + (d.getMonth() + 1) + "." + d.getDate();
     return format(start, true) + (trip.days === 1 ? "" : " — " + format(end, start.getFullYear() !== end.getFullYear()));
@@ -27,27 +27,27 @@ window.TravelLibrary = (() => {
     const intro = M.dayItems(city, 1).find(i => i.kind === "sight")?.name;
     const estimate = M.expenses(city);
     return `<div class="tr-city-facts"><p>${esc(city.description)}</p><dl>
-      <div><dt>最初の観光地</dt><dd>${esc(intro || "未定")}</dd></div>
-      <div><dt>現地通貨</dt><dd>${esc(city.currency)}</dd></div>
-      <div><dt>見本の旅費</dt><dd>${esc(estimate.originalAmounts())}<small>未入力 ${estimate.unknown}件</small></dd></div>
+      <div><dt>${tr("最初の観光地")}</dt><dd>${esc(intro || tr("未定"))}</dd></div>
+      <div><dt>${tr("現地通貨")}</dt><dd>${esc(city.currency)}</dd></div>
+      <div><dt>${tr("見本の旅費")}</dt><dd>${esc(estimate.originalAmounts())}<small>${tr("未入力 {0}件", {0: estimate.unknown})}</small></dd></div>
     </dl></div>`;
   }
   function cityCard(city, index) {
     const days = M.templateDays(city);
     const scheduled = city.items.filter(i => i.day > 0).length;
-    return `<section class="tr-edition"><button type="button" class="tr-postcard" data-tr="preview" data-value="${esc(city.id)}" aria-label="${esc(city.name)}の${days}日間の旅程を見る">
+    return `<section class="tr-edition"><button type="button" class="tr-postcard" data-tr="preview" data-value="${esc(city.id)}" aria-label="${esc(tr("{0}の{1}日間の旅程を見る", {0: city.name, 1: days}))}">
       <span class="tr-city-image">${image(city, city.alt, index === 0)}<span class="tr-shade"></span>
-        <span class="tr-city-title"><small>${M.icon("pin")}${esc(city.country)} ／ ${esc(city.name)}</small><strong lang="en">${esc(city.english)}</strong></span>
-      </span><span class="tr-city-caption"><span><strong>${esc(city.theme)}</strong><small>${days}日間 ・ ${scheduled}件の予定</small></span><span class="tr-city-arrow">${M.icon("arrow")}</span></span>
+        <span class="tr-city-title"><small>${M.icon("pin")}${esc(city.country)}${tr(" ／ ")}${esc(city.name)}</small><strong lang="en">${esc(city.english)}</strong></span>
+      </span><span class="tr-city-caption"><span><strong>${esc(city.theme)}</strong><small>${M.text.days(days)}${tr(" ・ ")}${M.text.plans(scheduled)}</small></span><span class="tr-city-arrow">${M.icon("arrow")}</span></span>
       </button>${comparing ? comparison(city) : ""}</section>`;
   }
   function gallery(ideas = []) {
     const cities = window.TravelDestinations, count = cities.length + ideas.length;
-    const controls = ["prev", "next"].map((direction, index) => `<button type="button" aria-label="${index ? "次" : "前"}の旅先" data-tr-page="${direction}" aria-controls="tr-city-rail">${M.icon("back")}</button>`).join("");
-    return `<section class="tr-discover"><header class="tr-section-head"><h2 tabindex="-1">旅先を探す</h2>
-      <div class="tr-actions"><button type="button" class="tr-btn tr-text" data-tr="consult" data-value="ideas">${M.icon("spark")}AIに候補を探してもらう</button><button type="button" class="tr-btn tr-text" data-tr="compare" aria-expanded="${comparing}">${M.icon("compare")}${comparing ? "比較を閉じる" : count + "件を比べる"}</button>
+    const controls = ["prev", "next"].map((direction, index) => `<button type="button" aria-label="${tr(index ? "次の旅先" : "前の旅先")}" data-tr-page="${direction}" aria-controls="tr-city-rail">${M.icon("back")}</button>`).join("");
+    return `<section class="tr-discover"><header class="tr-section-head"><h2 tabindex="-1">${tr("旅先を探す")}</h2>
+      <div class="tr-actions"><button type="button" class="tr-btn tr-text" data-tr="consult" data-value="ideas">${M.icon("spark")}${tr("AIに候補を探してもらう")}</button><button type="button" class="tr-btn tr-text" data-tr="compare" aria-expanded="${comparing}">${M.icon("compare")}${comparing ? tr("比較を閉じる") : tr("{0}件を比べる", {0: count})}</button>
       <span class="tr-rail-controls" hidden>${controls}</span></div></header>
-      <div id="tr-city-rail" class="tr-gallery${comparing ? " tr-comparison" : ""}" role="region" aria-label="旅先の写真" tabindex="0">${ideas.map(i => TravelIdeas.card(i, comparing)).join("")}${cities.map(cityCard).join("")}</div></section>`;
+      <div id="tr-city-rail" class="tr-gallery${comparing ? " tr-comparison" : ""}" role="region" aria-label="${tr("旅先の写真")}" tabindex="0">${ideas.map(i => TravelIdeas.card(i, comparing)).join("")}${cities.map(cityCard).join("")}</div></section>`;
   }
   function savedCard(trip, past, knownCovers) {
     const known = knownCovers.get(trip.id);
@@ -56,7 +56,7 @@ window.TravelLibrary = (() => {
       data-cover="${!!trip.hasPhoto}" data-revision="${trip.revision}">
       <span class="tr-library-photo">${M.icon(past ? "camera" : "map")}${image(picture)}<span class="tr-photo-count" hidden></span></span>
       <span class="tr-library-caption"><small>${esc(period(trip))}</small><strong>${esc(trip.title)}</strong>
-      <span>${M.icon("pin")}${esc(trip.destination || "行き先未定")}<i>·</i>${trip.days}日間</span></span>
+      <span>${M.icon("pin")}${esc(trip.destination || tr("行き先未定"))}<i>·</i>${M.text.days(trip.days)}</span></span>
     </button>`;
   }
   function shelf(trips, loaded, knownCovers) {
@@ -69,7 +69,7 @@ window.TravelLibrary = (() => {
       groups = new Map();
       past.sort((a,b) => b.start.localeCompare(a.start));
       for (const trip of past) {
-        const year = trip.start ? trip.start.slice(0,4) + "年" : "日付未定";
+        const year = trip.start ? tr("{0}年", {0: trip.start.slice(0,4)}) : tr("日付未定");
         if (!groups.has(year)) groups.set(year, []);
         groups.get(year).push(trip);
       }
@@ -78,17 +78,17 @@ window.TravelLibrary = (() => {
     }
     const cards = [...groups].map(([label, rows]) => rows.length ? `${label ? '<h3 class="tr-year">' + esc(label) + '</h3>' : ""}
       <div class="tr-library-grid">${rows.map(t => savedCard(t, history, knownCovers)).join("")}</div>` : "").join("");
-    const tabs = [["planned","旅の予定",planned.length], ["past","過去の旅",past.length]].map(([key,name,count]) =>
+    const tabs = [["planned",tr("旅の予定"),planned.length], ["past",tr("過去の旅"),past.length]].map(([key,name,count]) =>
       DSUI.chip({label: name, count, data: {tr: "collection", value: key}}, key === current)).join("");   // 札（部品 DSUI.chip）
-    // 空のとき（部品 DSUI.empty）。読み込み中は一行の知らせ
-    const empty = !loaded ? '<p class="tr-muted" role="status">旅を読み込み中…</p>' : DSUI.empty({
+    // 空のとき（部品 DSUI.empty）。読み込み中はカードの形（DSUI.loading）
+    const empty = !loaded ? DSUI.loading("cards", tr("旅を読み込み中…")) : DSUI.empty({
       icon: M.icon(history ? "camera" : "book"),
-      title: history ? "まだ過去の旅はありません" : trips.length ? "予定している旅はありません" : "まだ保存した旅はありません",
-      body: history ? "最終日を過ぎた旅行が並びます。日付未定の旅も、基本情報で「過去の旅」に移せます。" : "旅先の見本か、白紙から始められます。",
-      button: history ? null : {label: "白紙からつくる", icon: M.icon("plus"), primary: false, data: {tr: "new"}}});
-    return `<section class="tr-library"><header class="tr-section-head"><h2 tabindex="-1">保存した旅</h2>
-      <div class="tr-actions"><div class="ds-chips tr-library-filter" role="group" aria-label="旅行の一覧">${tabs}</div>
-      <button type="button" class="tr-icon-btn" data-tr="reload" aria-label="旅の一覧を更新" title="更新">${M.icon("refresh")}</button></div></header>${cards || empty}</section>`;
+      title: history ? tr("まだ過去の旅はありません") : trips.length ? tr("予定している旅はありません") : tr("まだ保存した旅はありません"),
+      body: history ? tr("最終日を過ぎた旅行が並びます。日付未定の旅も、基本情報で「過去の旅」に移せます。") : tr("旅先の見本か、白紙から始められます。"),
+      button: history ? null : {label: tr("白紙からつくる"), icon: M.icon("plus"), primary: false, data: {tr: "new"}}});
+    return `<section class="tr-library"><header class="tr-section-head"><h2 tabindex="-1">${tr("保存した旅")}</h2>
+      <div class="tr-actions"><div class="ds-chips tr-library-filter" role="group" aria-label="${tr("旅行の一覧")}">${tabs}</div>
+      <button type="button" class="tr-icon-btn" data-tr="reload" aria-label="${tr("旅の一覧を更新")}" title="${M.word("更新")}">${M.icon("refresh")}</button></div></header>${cards || empty}</section>`;
   }
   function bindRail(root) {
     layoutObserver?.disconnect();
@@ -170,7 +170,7 @@ window.TravelLibrary = (() => {
           }
           if (count !== null) {
             const tag = holder.querySelector(".tr-photo-count");
-            tag.textContent = "写真 " + count + "枚"; tag.hidden = false;
+            tag.textContent = tr("写真 {0}枚", {0: count, count}); tag.hidden = false;
           }
         }).catch(() => cache.delete(key));
       }

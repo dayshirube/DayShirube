@@ -27,7 +27,7 @@ function botsInboxHtml() {
   const byId = Object.fromEntries((BOTS.data?.bots || []).map((b) => [b.id, b]));
   const body = runs.length ? runs.map((r) => {
     const b = byId[r.bot] || { icon: r.icon || "🤖", name: r.name || r.bot };
-    return `<div class="bot-inbox-from"><a href="#/bots?${encodeURIComponent(r.bot)}" data-bot-pick="${esc(r.bot)}">${esc(b.icon)} ${esc(b.name)}</a></div>${botMsg({ ...r, kind: "run" }, b)}`;
+    return `<div class="bot-inbox-from"><a href="#/bots?${encodeURIComponent(r.bot)}" data-bot-pick="${esc(r.bot)}">${esc(b.icon)} ${esc(tr(b.name))}</a></div>${botMsg({ ...r, kind: "run" }, b)}`;
   }).join("") : `<div class="empty">${tr("確認待ちの案はありません。bot が案を出すと、ここにまとまります。")}</div>`;
   return `<header class="bot-chat-head"><span class="bot-icon lg">${I.check}</span><div class="bot-name"><b>${tr("確認待ち")}</b>
     <small class="sub">${tr("すべての bot の、まだ決めていない案。承認したものだけ実行します")}</small></div></header>
@@ -44,14 +44,13 @@ function botsNewHtml() {
 
 // 会話が空のときの入口: 役割のひとことと、話しかけの例
 function botsEmptyHtml(b) {
-  return `<div class="bot-empty"><span class="bot-icon lg">${esc(b.icon)}</span><b>${esc(b.name)}</b>
-    <p class="sub">${esc(b.description || (b.role || "").split("\n")[0])}</p>
+  return `<div class="bot-empty"><span class="bot-icon lg">${esc(b.icon)}</span><b>${esc(tr(b.name))}</b>
+    <p class="sub">${esc(tr(b.description || "") || (b.role || "").split("\n")[0])}</p>
     <div class="bot-hints">${BOT_HINTS.map((h) => `<button type="button" class="btn sm" data-bot-hint="${esc(tr(h))}">${esc(tr(h))}</button>`).join("")}</div></div>`;
 }
 
-const botStarterAsk = (s) => `${BOT_NEW_ASK}
-下敷きにする役割の見本: ${s.icon} ${tr(s.name)} — ${tr(s.say)}
-この見本を私に合うように直す点（対象・時刻・知らせ方）を聞いてから、定義の案を見せてください。`;
+const botStarterAsk = (s) => [botNewAsk(), tr("下敷きにする役割の見本: {0} {1} — {2}", { 0: s.icon, 1: tr(s.name), 2: tr(s.say) }),
+  tr("この見本を私に合うように直す点（対象・時刻・知らせ方）を聞いてから、定義の案を見せてください。")].join("\n");
 
 document.addEventListener("click", (e) => {
   const el = e.target; if (!(el instanceof Element) || route() !== "bots") return;
@@ -59,7 +58,7 @@ document.addEventListener("click", (e) => {
   if (pg) { botVoiceStop(); BOTS.page = BOTS.page === pg.dataset.botPage ? "" : pg.dataset.botPage; render(false); loadBots(true); return; }
   const st = el.closest("[data-bot-starter]");
   if (st) { const s = BOT_STARTERS.find((x) => x.name === st.dataset.botStarter); if (s) chatOpenNew({}, botStarterAsk(s), tr("bot を作る")); return; }
-  if (el.closest("[data-bot-new-own]")) { chatOpenNew({}, BOT_NEW_ASK, tr("bot を作る")); return; }
+  if (el.closest("[data-bot-new-own]")) { chatOpenNew({}, botNewAsk(), tr("bot を作る")); return; }
   const h = el.closest("[data-bot-hint]");
   if (h) { const ta = $("#botInput"); if (ta) { ta.value = h.dataset.botHint; botSay(); } }
 });

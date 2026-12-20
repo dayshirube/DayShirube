@@ -1,0 +1,1 @@
+- New packs start with a loading screen, and the pack-making skill covers loading, empty and failed states.

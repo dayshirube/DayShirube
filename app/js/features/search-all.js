@@ -40,7 +40,7 @@ async function searchAll(q) {
   openDrawer(saHtml(), false, { center: true });
   if (!SERVED) return;
   try { const j = await apiGet(`/api/search?q=${encodeURIComponent(q)}`); if (SA.q !== q) return; SA.data = j; }
-  catch (e) { if (SA.q !== q) return; SA.err = "検索できませんでした: " + e.message; }
+  catch (e) { if (SA.q !== q) return; SA.err = tr("検索できませんでした: {0}", { 0: e.message }); }
   SA.pending = false;
   if ($("#drawerBody .sa")) openDrawer(saHtml(), true);   // 開いたままなら、結果に差し替える
 }

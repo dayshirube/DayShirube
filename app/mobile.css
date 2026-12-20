@@ -335,6 +335,12 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-acts .ds-btn.icon svg { width: 17px; height: 17px; }
 .m-acts.open { opacity: 1; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .m-acts.open .ds-chip { flex-shrink: 0; }
+.m-recap { display: flex; align-items: flex-start; gap: 2px; margin-top: 8px; padding: 10px 6px 10px 14px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ring); }
+.m-recap p { flex: 1; min-width: 0; margin: 6px 0; line-height: 1.65; overflow-wrap: anywhere; font-size: calc(14px * var(--fs, 1)); }
+.m-recap b { display: block; color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); font-weight: 600; }
+.m-recap .ds-btn.icon { flex: none; width: 40px; height: 40px; color: var(--ink-2); }
+.m-recap .ds-btn.icon[hidden] { display: none; }
+.m-recap .ds-btn.icon svg { width: 18px; height: 18px; }
 .m-chat-pad { height: 76px; }
 .m-chat-bar { position: fixed; z-index: 19; left: 10px; right: 10px; bottom: calc(var(--bottom) + 8px); max-width: 520px; margin: 0 auto; transition: transform .3s var(--ease), opacity .3s;
   display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 22px;

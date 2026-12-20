@@ -35,7 +35,7 @@ function chatSourceLink(link, cwd) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "chat-source-open";
-      button.setAttribute("aria-label", link.textContent.trim() + "を右で開く");
+      button.setAttribute("aria-label", tr("{0}を右で開く", { 0: link.textContent.trim() }));
       button.textContent = tr("右で開く");
       link.replaceWith(group);
       group.append(link, button);
@@ -69,7 +69,7 @@ function chatImageZoomButton(label) {
   button.type = "button";
   button.className = "chat-img-zoom chat-inline-image";
   button.setAttribute("data-img-zoom", "");
-  button.setAttribute("aria-label", label ? label + "を拡大" : tr("画像を拡大"));
+  button.setAttribute("aria-label", label ? tr("{0}を拡大", { 0: label }) : tr("画像を拡大"));
   button.title = tr("画像を拡大");
   return button;
 }

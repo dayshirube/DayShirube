@@ -1,0 +1,1 @@
+- Add "When quota is spare": queue research and reviews that change no files, run them with Claude Code or Codex before unused weekly quota resets, and decide on the results from Today or the morning check.

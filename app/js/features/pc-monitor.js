@@ -190,10 +190,10 @@ function pcMonitorPanel(processes) {
     ${PC_MONITOR_METRICS.map((metric, index) => pcMonitorChart(d, metric, [100, 2, swapMax][index], pcMonitorX(selected[0], d).toFixed(1), selected)).join("")}
     <div class="pc-monitor-axis">${[0, 1, 2, 3, 4].map((i) => `<span>${pcMonitorTime(d.start + (d.end - d.start) * i / 4, full && (i === 0 || i === 4))}</span>`).join("")}</div>
     <label class="pc-monitor-scrub"><span>${tr("表示時刻")}</span><input type="range" min="0" max="${d.samples.length - 1}" value="${selectedIndex}" data-pc-monitor-scrub aria-valuetext="${esc(pcMonitorReading(selected))}"><output data-pc-monitor-reading>${pcMonitorTime(selected[0], true)}</output></label>
-  </div>` : `<div class="pc-chart-empty"><strong>${d.enabled ? tr("負荷データの記録待ち") : tr("負荷の監視はオフです")}</strong>
-    ${d.enabled ? `<small>${tr("最初の測定値を自動で表示します")}</small>` : ""}</div>`;
+  </div>` : `<div class="pc-chart-empty"><strong>${tr(!d.enabled ? "負荷の監視はオフです" : d.sample_error ? "負荷を計測できていません" : "負荷データの記録待ち")}</strong>
+    ${d.enabled && !d.sample_error ? `<small>${tr("最初の測定値を自動で表示します")}</small>` : ""}</div>`;
   const toggle = `<button class="btn sm pc-monitor-toggle" data-pc-monitor-toggle aria-label="${tr("負荷の監視と通知")}" aria-pressed="${d.enabled}" title="${tr("負荷の監視と通知")}"><i aria-hidden="true"></i>${tr(d.enabled ? "監視オン" : "監視オフ")}</button>`;
-  const chartError = d.sample_error ? `<p role="status" class="pc-chart-message">${tr("一時的に計測できません。空白は未計測です。")}</p>` : "";
+  const chartError = d.sample_error && selected ? `<p role="status" class="pc-chart-message">${tr("一時的に計測できません。空白は未計測です。")}</p>` : "";
   const fetchError = PC_MONITOR.error ? `<p role="status" class="pc-chart-message">${tr("負荷の履歴を更新できませんでした")} ${retry}</p>` : "";
   const missing = at !== null && !focused ? `<div class="pc-chart-message" data-pc-monitor-target tabindex="-1" role="status">${tr("この高負荷の記録は見つかりませんでした。直近の履歴を表示しています。")} <a href="#/pc">${tr("直近の履歴に戻る")}</a></div>` : "";
   const eventRows = (rows) => `<ol class="pc-event-list">${rows.map(pcMonitorEvent).join("")}</ol>`;

@@ -55,6 +55,8 @@
 
 ## 要約
 
+PC のAI自動切り替えは、ブラウザの localStorage にワークスペース別の許可先と接続・対象枠の照合値を保存します（`ds-auto-switch-v1:`）。未送信の窓には元の担当、選択理由、送信前の照合に必要な情報も保存します。
+
 PC の会話の道具は、ブラウザの localStorage にワークスペース別に補足先と元の会話の対応、付箋の見出しとメモ番号、変更を比較する基準、反映済みの候補の識別子を種類ごとに直近150件まで保存します。比較対象は会話ごとにタスク60件、資料40件までです。付箋本文はメモ帳、時間割は日誌、反映したタスクは各大枠に保存します。ブラウザのデータを消すと会話からの対応付けや比較の基準が消えます。
 
 開発者プロフィール（名前・開発者 ID・ひとこと・リンク・256／128／64px のアイコン）は `data/developer_profiles/` に保存します。ワークスペース内で接続先と利用者ごとに分け、未接続時はローカル用を使います。
@@ -102,6 +104,8 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 
 ## ファイルの一覧
 
+利用統計はワークスペースの外の `~/.dayshirube/usage/usage.db` に保存します。一般の同意状態・送信待ちと、自分の利用日を[区分ごとに分離](usage-metrics.md)します。開発版はこのファイルを開きません。
+
 ### Claude に頼んで直すもの
 
 | パス | 内容 |
@@ -140,7 +144,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/reading-log.json` | 読書記録パック。週の読書日数の目標と版（`revision`・目標の版 `goalRev`）、本ごとの書誌（書名・著者・ISBN・出版社・出版年・新聞などの書評の掲載）・状態・ページ・次に読む印・最後に変わった版 `rev`・読了日の履歴 `finishes`（再読ごとに足す。日付不明は null）・読書の回・抜き書き。各回に日付・到達ページ・読んだ分数・本人のメモ・次回のしおり、メモと抜き書きに振り返りの段階 `recall`（`step`・次の日 `due`・最後に答えた日 `last`。1→7→30→90日）を保存する。`afterword` は本人の本文・戻りたい場面・更新日。旧版の `finishedOn`・`reviewedOn` は読むときに今の形へ直す。最初の入力時に作成し、パックを外しても保持する。 |
 | `data/reading-log-covers.json` | 読書記録パックの表紙の画像（本の ID → data URL）。本探しで取り込んだ表紙か、本人が撮った写真を縮めたもの。 |
 | `data/jira.yaml` | 外部チケットとタスクの対応（下の「チケット管理」）。チケット管理パックを入れたときに雛形が入る（`packs/engineer/data/`） |
-| `data/ui.yaml` | ワークスペースごとの画面の設定。`language` は `ja`（既定）または `en`。Mac で新しく作るときは Mac の優先言語に合わせます。表示、チャットの返答、音声認識の既定に使います。`nav_hidden` はサイドバーで隠す画面、`nav_folders` はタブグループの一覧（`name` と、2つ以上の画面 ID を並べた `routes`。空の名前には標準の表示名を使用）。`week_show_weekends` は週表示に土日を含める設定です（既定は `false`）。`nav_style` はサイドバーの表示で、`labels`（既定）か `icons`（アイコンのみ）です。`skin` は着せ替えのパックの id（空なら標準）、`accent` は差し色（`blue`・`indigo`・`violet`・`pink`・`red`・`orange`・`green`・`teal`・`graphite`。空なら着せ替えの色）です。`accent_scope` は差し色を使う場所（未指定・空は差し色のみ、`screen` は背景とカードにも反映。差し色が空なら無効）です。`theme` は明るさ（`light`・`dark`。空なら OS に合わせる。PC の画面だけ）、`text_size` は文字の大きさ（`small`・`standard`（既定）・`large`・`xlarge`。PC・スマホ・パックの枠の中）です |
+| `data/ui.yaml` | ワークスペースごとの画面の設定。`language` は `ja`（既定）、`en`、`zh-Hans`、`zh-Hant`、`ko`、`vi`、`es`、`pt-BR`、`de`、`fr`。Mac で新しく作るときは Mac の優先言語に合わせます。表示、チャットの返答、音声認識の既定に使います。`nav_hidden` はサイドバーで隠す画面、`nav_folders` はタブグループの一覧（`name` と、2つ以上の画面 ID を並べた `routes`。空の名前には標準の表示名を使用）。`week_show_weekends` は週表示に土日を含める設定です（既定は `false`）。`nav_style` はサイドバーの表示で、`labels`（既定）か `icons`（アイコンのみ）です。`skin` は着せ替えのパックの id（空なら標準）、`accent` は差し色（`blue`・`indigo`・`violet`・`pink`・`red`・`orange`・`green`・`teal`・`graphite`。空なら着せ替えの色）です。`accent_scope` は差し色を使う場所（未指定・空は差し色のみ、`screen` は背景とカードにも反映。差し色が空なら無効）です。`theme` は明るさ（`light`・`dark`。空なら OS に合わせる。PC の画面だけ）、`text_size` は文字の大きさ（`small`・`standard`（既定）・`large`・`xlarge`。PC・スマホ・パックの枠の中）です |
 | `data/pack-community/<キー>/` | 手元の相談。投稿、返信、反応、対応版、確認結果、取り下げを1操作につき1ファイルに保存。ワークスペースのバックアップ対象です。 |
 | `.bridge/pack-community/<キー>.json` | この PC の参加者 ID、表示名、共有先、既読・通知設定、直前の設定に戻すための情報。グループの投稿はワークスペース外の共有フォルダに保存します。[詳細](packs.md#相談と工夫) |
 | `data/packs.yaml` | 直接追加した標準パック・機能（`installed_official`）と手元のパック（`enabled`）、持ったまま止めている標準パック（`paused`）。アンインストールした自作のパックは `packs/_uninstalled/` に移る。旧形式の `disabled` も読める。`welcome` は導入ごとの識別子と、本人が「準備済み」にした記録。案内の会話は同じワークスペースの `data/chat_sessions.json` から照合する。[パックの使い方](packs.md) |
@@ -188,7 +192,7 @@ PC チャットの高精度音声入力で優先したい製品名・人名・�
 |---|---|
 | `data/daily/YYYY-MM-DD.md` | その日のゴール・勤務の時間割・棚卸。`/review` が翌営業日の分を作る。既存の勤務外の枠も自分時間に表示する |
 | `data/personal_schedule.yaml` | 日付ごとの勤務外の予定。各予定に UUID の `id`、開始・終了の `start` と `end`、`title`、`task`（タスクIDまたは `null`）を持つ。時刻は文字列で、翌日0時に終了する場合は `"24:00"` |
-| `data/weekly/YYYY-MM-DD.md` | 週報（締め日の日付。締め日は `profile.yaml` の `week_end`（mon〜sun。既定は thu＝金〜木の1週間））。数字・完了・進行中・待ち・次の期限は `tasks.py weekly` が自動で書き、KPT（Keep・Problem・Try）と前回の Try の結果は `/weekly` で本人と書く |
+| `data/weekly/YYYY-MM-DD.md` | 週報（締め日の日付。締め日は `profile.yaml` の `week_end`（mon〜sun。既定は thu＝金〜木の1週間））。数字・完了・進行中・待ち・次の期限は `tasks.py weekly` が自動で書き、KPT（Keep・Problem・Try）と前回の Try の結果は `/weekly` で本人と書く（実績ではなく、本人の行動・判断・進め方。材料は `tasks.py weekly words`） |
 | `data/memos/YYYY-MM-DD_HHMM.md` | 画面のメモ帳のメモ（先頭にタイトル（任意）・書いた時間帯＝会議・作業の枠と、未整理/整理済み）。会議メモは `/memo` で議事録にして、大枠の作業フォルダの `minutes/` に書き出す。会議で新たな作業・決定・進捗があったタスク、または本人が記録を指定したタスクに反映する。「変更なし」の確認は議事録に残す。ふつうのメモは `/memo` でタスクに振り分け、作ったタスクの ID を `tasks` に残す（メモは受け口。原文は残す）。front matter に `place`（フォルダのパス）があるメモは、登録していない場所での作業メモ（`tasks.py place-log` が1場所1つ作り、1行ずつ足す。タイトルは「📍 〈フォルダ名〉 の作業メモ」）。貼った画像は `data/memos/img/`（本文では `![キャプション](/api/memo-img/<名前>?w=<幅%>)` と、すぐ下の行の `*キャプション*`）。表の列幅は区切り行の `-` の数の比（`| --- | --------- |` で 1:3。全部同じ数なら指定なし）。情報パネルは `> [!NOTE]`（TIP・IMPORTANT・WARNING・CAUTION も）、展開は `> [!EXPAND]- タイトル`、目次は `[TOC]` だけの行。front matter の `parent` は親ページのメモの id（ページの階層）。`request` はスマホから新しく保存したメモの依頼 ID と内容の指紋で、再送されても2つ目を作らない（`tools/request_ids.py`。画面には出さない）。本文の `[[タイトル]]`（`[[タイトル|見せる文字]]`）はほかのメモへのリンク、`@名前` は `people.yaml` のメンバー、タスク ID は画面で状態つきの印になる |
 | `data/memos/history/<メモの id>/<YYYY-MM-DD_HHMMSS>.md` | メモの版の履歴（保存した本文。front matter に `title`・`saved`・保存ボタンで閉じた版は `sealed`）。自動保存は 10 分以内なら同じ版にまとめる。1つのメモで 50 版まで。メモを消すと一緒に消える |
 | `data/memos/comments/<メモの id>.yaml` | メモへのコメント（`id`・`at`・`by`・`text`、本文の文字へのコメントは `quote`、`resolved`、返信は `replies`） |
@@ -205,7 +209,8 @@ PC チャットの高精度音声入力で優先したい製品名・人名・�
 |---|---|
 | `data/launcher.private.yaml` | ランチャーの「自分用」。画面の編集モードで作る |
 | チャットと会計帳簿の秘密情報 | Stripeの秘密鍵・制限付き鍵・Webhook署名用の秘密を検出する。メモは秘密の保管庫への参照に変え、チャットは送信と履歴保存の前に伏せ字にする。仕訳の保存時は拒否し、既存の摘要・履歴はCSV出力時に伏せる。過去の保存内容を一括変更しない。 |
-| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`）。1件は `value`・`note`・`created`・`updated`・`changed`（値を変えた日時）と、パスワードのパックが使う `title`・`user`・`url`・`category`（work・private・dev）。すべて暗号化の中に入る。持ち出し用の控え `.dsvault` は scrypt で作った鍵で暗号化する（`tools/vault_backup.py`） |
+| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`） |
+| `data/passwords.private.yaml` | パスワードのパックの保管庫。画面（`packs/passwords/box.js`）が合言葉で封をした箱と版の番号だけを持ち、サーバー（`packs/passwords/server.py`）は合言葉も中身も受け取らない。合言葉→PBKDF2-SHA-256（65万回）の鍵でランダムなデータ鍵を包み、項目全体（名前・ID・URL・補足を含む）を AES-256-GCM で暗号化する。権限 600、Git と自動バックアップの対象外。控え `.dsvault` も同じ形式で、別の合言葉を使う |
 
 AI・AI ＋ Cloud の契約付与分と単発購入分は Cloud の Azure Table `Subscriptions` に利用者ID単位で保存します。契約期間、残高、利用予約、入金ごとの記録を持ちます。PC は `/me` から現在の残高を読み取ります。
 
@@ -225,7 +230,12 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `.bridge/icons/` | ランチャーのアイコン（アプリは Windows のシェル・Mac の .app から、Web サイトは favicon）。`tasks.py icons`（全部取り直しは `--force`） |
 | `.bridge/installed_apps.json`（Windows/WSL）、`.bridge/installed_apps_macos.json`（macOS） | 画面の「アプリ」の一覧、前回からの変化、確認済みの記録。`python3 tools/installed_apps.py <ワークスペース>` でも取り直せる |
 | `.bridge/code-notes/` | 資料の画面の「AI で説明を作る」の結果 |
-| `.bridge/notifications.sqlite3` | 会議、タスクの期限前・期限当日・期限超過・催促候補、AI の許可待ち・作業完了・作業失敗・利用枠の回復や増加と既読状態を、この PC のワークスペースに30日間保存する。利用枠の比較にはサービスと枠ごとの最新の使用可能量・確認時刻、接続の識別子のハッシュを保存する。使用可能量が変わるたびの履歴（`ai_allowance_log`）は180日間残し、リセット時に余った量を後から調べられる。記録するのは利用枠の通知がオンの間だけ。許可待ちの表示は現在のジョブの状態に従う。期限の通知は種類・タスク・期限日の組み合わせで記録する。催促候補はタスクと待ち始めた日または最後に催促した日の組み合わせで記録する |
+| `.bridge/notifications.sqlite3` の `ai_reset_sample` | 同一接続で期間が切り替わったとき、リセット前1時間以内の最後の観測値を記録。14日分を表示し、次回記録時に期限切れを削除。 |
+| `.bridge/notifications.sqlite3` | 会議、タスクの期限前・期限当日・期限超過・催促候補、AI の許可待ち・作業完了・作業失敗・利用枠の回復や増加と既読状態を、この PC のワークスペースに30日間保存する。利用枠の比較にはサービスと枠ごとの最新の使用可能量・確認時刻、接続の識別子のハッシュを保存する。使用可能量が変わるたびの履歴（`ai_allowance_log`）は180日間残し、リセット時に余った量を後から調べられる。記録するのは利用枠の通知がオンの間だけ。ai_allowance_window は各枠の最新のリセット予定・確認時刻・期間の観測開始時刻と接続ハッシュを保存。DayShirube AI の月額分の残り割合は追加購入分を含めず、精算時の増加で通知しない。許可待ちの表示は現在のジョブの状態に従う。期限の通知は種類・タスク・期限日の組み合わせで記録する。催促候補はタスクと待ち始めた日または最後に催促した日の組み合わせで記録する |
+| ブラウザのローカルストレージ | PCの「AIにおまかせ」の設定はブラウザのローカルストレージ（`ds-chat-routing-v1:` とワークスペースの場所）に利用方針と仕事別のAI IDだけを保存します。依頼文や残量はこの設定に含めません。 |
+| `.bridge/cli_updates.json` | AI の CLI の公開されている版と日付、最後に調べた時刻（`tools/cli_updates.py`）。消しても次の確認で作り直す |
+| ブラウザのローカルストレージ | 空き枠の提案を見送った更新時刻と、費用試算の月額・追加料金・採用単価を端末内に保存する。 |
+| `.bridge/spare.sqlite3` | 任意の品質評価は evaluations に保存し、依頼削除時に連動して消す。空いたらやるの依頼・結果・使ったか見送ったか。この PC のワークスペースだけに置き、終わったものは90日で消す。2工程では検証待ちの間、同じ行の result に調査結果、agent に次の担当を保持（`docs/spare.md`） |
 | `.bridge/chat_requests.sqlite3` | チャットと AI bot の間の依頼、進捗、結果。分担した依頼の組と自動再開の状態、チャットから頼んで作った子の会話（`child_session`）も保存する。PC で新しい Codex チャットに頼むと承認を受け付ける印（`ask_approval`）が付く。承認待ちの操作自体は実行中のジョブで管理する。再試行では新しい子が進捗を返し、過去の試行も一覧で親の下に残る。依頼の記録はこの PC のワークスペース内に保存する |
 | `.bridge/session_reviews.sqlite3` | 「AI管制塔」を使っている間に完了した依頼と返事、到着時刻と確認順。同じ会話に新しい返事が届くと古い未確認の返事は確認済みにし、件数（`earlier`）を新しい返事に引き継ぐ。普段のチャット（スマホも）で読んだ・続けて送った会話の返事も確認済みにする。確認・返信後はその往復の本文を消し、処理済みの印と会話の最初の依頼の抜粋を保持する。返事の種類（質問・失敗・報告）と、会話とタスクのひも付け（`session_tasks`。空は本人が外した印）と、実行枠が空くのを待つ予約（`queued`。送る内容と、始められなかった理由）も持つ。往復ごとに変えたファイル・行数・テストの成否（`work`。会話の出来事から作り、確認後に消す）も残す。本人が「この会話は終わり」にした会話と時刻（`closed_sessions`。その後に始めた依頼の返事が届くと外す）も持つ |
 | `.bridge/claude-accounts.json`・`.bridge/codex-accounts.json`・`.bridge/antigravity-accounts.json` | この PC の AI 接続一覧。認証情報はワークスペース外に置く。Antigravity の一覧には接続 ID・名前・Google Cloud プロジェクト ID を保存し、ADC は `~/.local/share/bridge/antigravity-accounts/<ID>/` に置く |
@@ -234,7 +244,7 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `.bridge/google-calendar/links.json` | Google カレンダーの予定と Bridge のノート・資料の紐づけ。ワークスペースのローカルファイル |
 | `data/chat_logs/` | Claude 以外の AI（Codex など）の会話の記録。ツールが返した画像、本人がチャットに貼った画像、AI の返事に貼られた一時フォルダの画像の控えは `images/` に保存し、会話の再表示に使う。チャット・AI bot に添付したファイル（Word・PDF など）は `files/<日付-ハッシュ>/` に置き、Office は文字だけ取り出した `<名前>.txt` も並べる（`tools/chat_files.py`）。Codex の会話で直したファイルの「会話の前の中身」と1回ごとの前後は `edits/<会話>.json`（カードの「± 差分」） |
 | `data/chat_sessions.json` / `data/claude_limits.json` | チャットの会話一覧（初回の命名待ちは `awaiting_title`、自動生成した会話名は `title`、手で保存した会話名は `custom_title`。AI を切り替えた会話は、最初のセッションの行の `segments` に区間と引き継ぎメモを記録。利用上限で自動で切り替わった区間は `reason: claude_usage_limit` を持つ）／最後に見えた使用量の上限（5時間・7日） |
-| `data/claude_cache.json` | AI エージェントタブの会話ログ集計のキャッシュ（ファイルの更新時刻ごと）。`tasks.py claude` で確認 |
+| `data/claude_cache.json` | AI エージェントタブの会話ログ集計のキャッシュ（ファイルの更新時刻ごと）。`tasks.py claude` で確認。初回はすべての会話ログを読むので時間がかかる。チャットの一覧（`GET /api/chat`）はその間、読めた新しい会話だけを `reading: true` で返し、画面が残りを取り直す（`claude_sessions_ready`） |
 | `.bridge/launcher_auto.json` | ランチャーに自動で並ぶアプリのうち、出さないことにしたもの（`hidden`） |
 | `.bridge/web_history.json` | 右パネルの Web で開いたページの履歴（新しい順・最大1000件。`tools/web_library.py`） |
 | `.bridge/launcher_usage.json` | ランチャーの項目を使った回数と最後に使った日時（ホームの並び順・「さっき使った」） |
@@ -265,6 +275,22 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `app/` | Webアプリ本体。`index.html`・`styles.css`・`js/core/`（土台・API・ルーティング・拡張の口）・`js/views/`（今日・今週などの画面）・`js/features/`（チャット・ランチャー・資料などの機能）。分け方は [code-structure.md](code-structure.md) |
 | `tools/hooks/` | フックの本体（下の「フック」） |
 | `docs/folder-standard.md` | 作業フォルダの標準（入口・用途別の共通フォルダ・命名） |
+
+### ブラウザパックの端末内データ
+
+自動調査は `browser.reports.v1:` とワークスペースのパスをキーに、進行中の調査の識別子とテーマ、観点、AI、時刻、直近10件の結果（結論・各要点と出典・未確認の質問）をブラウザの localStorage に保存します。ワークスペースのバックアップ対象外です。サーバーは実行状態と結果をメモリ内に最大10件保持し、再起動で失われます。履歴の削除時はサーバーにも削除を依頼します。
+
+各要点には比較対象 `subject` と比較項目 `criteria`（`label` と `value` の組を要点ごとに最大5件）を任意で保持します。比較表と報告書は履歴から端末内で組み立てます。これらの項目がない履歴もそのまま読めます。［メモ帳に保存］した場合のみ、独立したMarkdownのメモを作ります。
+
+仕事セットの `activePage` は保存したページの0始まりの位置です。未選択は -1 で、項目がない旧形式でも最後のページから開けます。［ページに質問］の送信内容と回答は自動で履歴に保存しません。質問は1,000文字、抜粋は1ページ6,000文字・合計24,000文字までです。回答の受け取り後はサーバーに結果の破棄を依頼し、［メモに追記］して保存した内容だけを仕事セットに残します。
+
+新しいタブの天候は端末の localStorage の `browser.weather.v1:` とワークスペースのパスをつないだキーに、観測地点の空港コードまたは自動選択を示す `nearby` はその末尾に `:station` を付けたキーに保存します。［実際の天気］だけが `/api/browser-weather` 経由で NOAA Aviation Weather Center の METAR を取得します。自動選択時だけ端末の位置情報を許可後に取得し、国内49空港のうち150km以内で最も近い地点を選びます。新しいタブの表示中は約1時間ごとに再確認します。端末の座標は保存せず、空港コードだけを送ります。観測の気温を `tempC`（摂氏）、気温と露点温度から飽和水蒸気圧の比で求めた相対湿度を `humidity`（整数%）で返します。数値が得られない項目は省きます。天候だけが不明な場合は `weather` が null になり、背景だけ自動表示に戻ります。サーバーの観測キャッシュはメモリ内だけで、最大64地点、成功時は最長15分、失敗時は5分です。
+
+観測に空港の座標が含まれる場合は、[米国海軍天文台の近似式](https://aa.usno.navy.mil/faq/sun_approx) と標準の地平線高度（−0.833°）で日の出・日の入りを端末内で計算します。`solar` は計算開始時の昼夜と前後36時間の出入りを UTC 秒で保持し、画面では端末の日付と時刻で表示します。日の出・日の入りの計算に端末の座標は使いません。月の満ち欠けは日時から太陽と月の黄経差を近似して描きます。どちらの計算にも追加の通信や永続保存はありません。
+
+週間予報を開くと、PC 限定の同じ経路に `forecast=week` を付け、観測データに含まれる空港の緯度・経度を小数第3位に丸めて MET Norway の [Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) に問い合わせます。国内49空港では[気象庁の天気予報](https://www.jma.go.jp/bosai/forecast/)も予報区域で照会し、`precipitation` に開始UTC秒、対象時間数（6または24）、降水確率（%）を格納します。欠測値は除き、取得失敗時は空配列にします。予報はメモリ上で最大64地点、3時間保持します。日付を押すと取得済みの `samples` の時刻別の値を展開します。端末の日付で7日分を集計し、降水を優先した天気と各日の予報値の最低・最高を表示します。予報データは MET Norway（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）提供です。
+
+ブラウザの localStorage にワークスペースごとに保存します。キーの先頭は `browser.tasks.v1:` とワークスペースのパスです。仕事セットにはタスク名、ページの題名とURL、本文表示の位置、資料の参照先、メモ、保存時刻が入ります。末尾 `:session` にはタブの復元用に最大50件のURL・題名・本文表示の位置とモードを保持します。ログイン画面や認証用と判別できるURLは復元から除きます。復元をオフにするとこの一覧を消します。閉じたタブはメモリ内に最大15件です。`:folders` はブックマークのフォルダ名とURL、`:pins` は固定URL、`:bar`・`:off`・`:session:off` は表示と復元の設定です。いずれもワークスペースのバックアップには含みません。
 
 ## フック
 

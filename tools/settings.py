@@ -96,10 +96,13 @@ def profile_overview(profile: dict, me: dict) -> dict:
         f"{meal}_{edge}": str((profile.get(meal) or {}).get(edge) or "")
         for meal in ("lunch", "breakfast", "dinner") for edge in ("start", "end")
     }
-    meet = [f"毎日 {m.get('time', '')} {m.get('title', '')}" for m in profile.get("every_weekday") or [] if isinstance(m, dict)]
+    def line(m: dict, every: str, day: str = "") -> dict:   # the screen writes it in the display language
+        return {"every": every, "day": day, "time": str(m.get("time") or ""), "title": str(m.get("title") or "")}
+
+    meet = [line(m, "day") for m in profile.get("every_weekday") or [] if isinstance(m, dict)]
     for d, xs in (profile.get("weekly_meetings") or {}).items():
-        meet += [f"毎週{'月火水木金土日'[WEEKDAYS.index(d)] if d in WEEKDAYS else d} {m.get('time', '')} {m.get('title', '')}" for m in xs or [] if isinstance(m, dict)]
-    meet += [f"隔週{'月火水木金土日'[WEEKDAYS.index(m.get('weekday'))] if m.get('weekday') in WEEKDAYS else ''} {m.get('time', '')} {m.get('title', '')}" for m in profile.get("biweekly_meetings") or [] if isinstance(m, dict)]
+        meet += [line(m, "week", str(d)) for m in xs or [] if isinstance(m, dict)]
+    meet += [line(m, "biweek", str(m.get("weekday") or "")) for m in profile.get("biweekly_meetings") or [] if isinstance(m, dict)]
     return {"name": str(me.get("name") or ""), "work_start": str(wh.get("start") or ""), "work_end": str(wh.get("end") or ""),
             **meal_times,
             "office_days": [d for d in profile.get("office_days") or [] if d in WEEKDAYS],
@@ -146,7 +149,7 @@ def save_profile(data: Path, req: dict) -> None:
 PREFS = {
     "notify_os": (bool, "計画を OS の通知で知らせる"),
     "notify_chat": (bool, "チャットの返答が終わったら OS の通知で知らせる"),
-    "notify_ai_allowance": (bool, "AI の利用枠が増えたら画面で知らせる"),
+    "notify_ai_allowance": (bool, "AI の利用枠の使い切り予測と回復を画面で知らせる"),
     "notify_sound": (bool, "通知で音を鳴らす"),
     "notify_sound_name": (str, "通知音"),
     "notify_sound_windows": (str, "通知音"),

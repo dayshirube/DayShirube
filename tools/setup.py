@@ -212,6 +212,10 @@ def link_skills(ws: Path) -> list[str]:
     return made
 
 
+MISC_EN = {"name: その他・庶務": "name: Other and admin", "short: 庶務": "short: Admin",
+           "どの大枠にも入らない庶務・手続き系のタスクを管理する": "Admin and other tasks that don't belong to any project"}
+
+
 def initial_language(default: str) -> str:
     """Display language for a new workspace: on a Mac, Japanese when it is the first system language, otherwise English.
 
@@ -341,6 +345,12 @@ def main() -> int:
                 ui["nav_hidden"] = ["bots", "people", "retro"]
                 ui["language"] = initial_language(ui["language"])
                 dst.write_text("# ワークスペースの表示設定\n" + yaml.safe_dump(ui, allow_unicode=True, sort_keys=False), encoding="utf-8")
+            elif fresh and src == TPL / "data" / "projects" / "misc.yaml" and initial_language("ja") != "ja":
+                # The catch-all project is the only name the template writes into the sidebar
+                t = src.read_text(encoding="utf-8")
+                for ja, en in MISC_EN.items():
+                    t = t.replace(ja, en)
+                dst.write_text(t, encoding="utf-8")
             else:
                 shutil.copy2(src, dst)
             made.append(str(dst.relative_to(ws)))

@@ -5,6 +5,7 @@
 > 変更履歴: 2026-12-20 脆弱性の確認を GitHub の毎日の自動実行に移し、部品の中の部品・draw.io・同梱の Python も対象に
 > 変更履歴: 2026-12-20 「安全のための更新」の出し方を追加。部品の一覧と更新は Git の作業コピーだけに
 > 変更履歴: 2026-12-20 Mac アプリの「前の版に戻す」を追加
+> 変更履歴: 2026-12-20 `HASHES.json` と、本体を直接直した分の控えを追加
 > 変更履歴: 2026-12-20 リリースノートの記事（`app/releases/`）と `release.py article` を追加
 > 変更履歴: 2026-12-17 Toast UI Editor の再取得と照合手順を追記
 > 変更履歴: 2026-12-17 PowerPoint と Monaco の再取得時の確認手順を追記
@@ -51,7 +52,7 @@ python3 tools/release.py article         # 記事を点検し、GitHub のリリ
 python3 tools/release.py build           # dist/DayShirube-1.1.0.zip（Git で管理しているファイル＋まだ登録していない新しいファイル。.gitignore は除く）
 ```
 
-- ZIP の中身: `bridge/` の下に本体のファイル、`BUILD.json`（版・作った日時・コミット・拡張 API の版）、`MANIFEST.txt`（入れたファイルの一覧。更新のときに使う）。
+- ZIP の中身: `bridge/` の下に本体のファイル、`BUILD.json`（版・作った日時・コミット・拡張 API の版）、`MANIFEST.txt`（入れたファイルの一覧。更新のときに使う）、`HASHES.json`（各ファイルの SHA-256。PC で直接直されたファイルを見分ける）。
 - CHANGELOG に今の版の見出しが無いとき、`changelog.d/` に取り込んでいない変更が残っているときは `build` が止まる（何が変わったか分からない ZIP を作らないため）。
 
 ### push の前（prepush）
@@ -89,7 +90,7 @@ python3 ~/projects/bridge/tools/release.py rollback                     # 1つ�
 5. ワークスペースのリンクを張り直し（`setup.py --link`）、編集モード（`bridge-serve`）がこの本体を動かしていれば再起動する。
 
 - 本体が Git の作業コピー（開発者）のときは止める。`git pull` で更新する。
-- 本体のファイルを直接書き換えていた場合、その変更は新しい版で消える（バックアップには残る）。自分だけの変更は `extensions/`・`skills/`・`CLAUDE.md` に置く。
+- 本体のファイルを直接書き換えていた場合、その変更は新しい版で消える（ワークスペースの `.bridge/core-edits/` に控えが残り、更新後に画面で知らせる。[extensions.md](extensions.md)）。自分だけの変更は `extensions/`・`skills/`・`CLAUDE.md` に置く。
 
 ## Windows 単体用 ZIP
 

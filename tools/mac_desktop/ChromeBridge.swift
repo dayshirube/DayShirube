@@ -106,17 +106,32 @@ enum ChromeBridge {
 
   // Accept only canonical HTTPS origins (no paths, credentials, fragments or query).
   static func request(_ input: Message?) -> Message? {
-    guard let m = input, m.count == 4, let origin = m["origin"] as? String, origin.utf8.count <= 300,
+    guard let m = input, let origin = m["origin"] as? String, origin.utf8.count <= 300,
           let u = URLComponents(string: origin), u.scheme == "https", let host = u.percentEncodedHost, !host.isEmpty,
           origin == "https://" + host + (u.port.map { ":\($0)" } ?? ""),
-          let mode = m["mode"] as? String, let count = m["count"] as? Int, let length = m["length"] as? Int,
+          let mode = m["mode"] as? String else { return nil }
+    // Ask Dev for approval without transferring any field value.
+    if mode == "requestSave" {
+      return m.count == 2 ? ["origin": origin, "mode": mode] : nil
+    }
+    if mode == "filled" || mode == "aborted" || mode == "changed" || mode == "store" {
+      guard let receipt = m["receipt"] as? String, receipt.utf8.count == 24,
+            Data(base64Encoded: receipt)?.count == 18 else { return nil }
+      if mode == "store" {
+        guard m.count == 4, let pw = m["pw"] as? String, !pw.isEmpty, pw.utf8.count <= 4096 else { return nil }
+        return ["origin": origin, "mode": mode, "receipt": receipt, "pw": pw]
+      }
+      guard m.count == 3 else { return nil }
+      return ["origin": origin, "mode": mode, "receipt": receipt]
+    }
+    guard m.count == 4, let count = m["count"] as? Int, let length = m["length"] as? Int,
           (mode == "login" && count == 1 && length == 0) || (mode == "create" && (1...2).contains(count) && (12...128).contains(length))
       else { return nil }
     return ["origin": origin, "mode": mode, "count": count, "length": length]
   }
 
   static func relay(_ origin: String) {
-    guard origin == caller, let req = request(receive(STDIN_FILENO, limit: 2048)) else { return }
+    guard origin == caller, let req = request(receive(STDIN_FILENO, limit: 32768)) else { return }
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
     guard fd >= 0 else { return }
     defer { close(fd) }
@@ -144,7 +159,7 @@ enum ChromeBridge {
         let fd = accept(server, nil, nil)
         if fd < 0 { if errno == EINTR { continue }; return }
         configure(fd, 3)
-        guard sameBuild(fd), let req = request(receive(fd, limit: 2048)) else { close(fd); continue }
+        guard sameBuild(fd), let req = request(receive(fd, limit: 32768)) else { close(fd); continue }
         DispatchQueue.main.async {
           var sent = false
           let finish: Completion = { msg in

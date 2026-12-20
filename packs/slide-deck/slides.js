@@ -789,6 +789,7 @@
     if (S.ready && S.lang !== document.documentElement.lang) render();   // the language changed in the settings
     if (place) { focused?.focus({ preventScroll: true }); fit(); }
     if (!SERVED) { app.innerHTML = DSUI.empty({ title: tr("スライド"), body: tr("DayShirube を起動して開くと使えます"), icon: false }); return; }
+    if (!S.ready && !app.innerHTML) app.innerHTML = DSUI.loading("photos");
     refresh();
   }
   // What the chat tells the AI about the page in front of the person.

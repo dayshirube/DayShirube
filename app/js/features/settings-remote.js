@@ -59,7 +59,7 @@ function settingsRemote() {
   if (REMOTE.code && r.approve) remoteApproveWatch();
   const code = REMOTE.code && r.pair_expires ? `${remoteApproveHtml(r)}<div class="remote-pair">${qrUrl ? remotePairQr(qrUrl) : ""}<div class="remote-code">${pairCode(REMOTE.code)}
       <small class="sub">${qrUrl ? tr("スマホのカメラで QR コードを読み取ってください。読めないときは {0} を開いて、この数字を入れます（10分・5回まで）", { 0: `<b>${esc(r.cloud_url)}</b>` })
-        : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? `<b>${esc(r.cloud_url)}</b> を` : "入口を" })}</small></div></div>` : "";
+        : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? tr("{0} を", { 0: `<b>${esc(r.cloud_url)}</b>` }) : tr("入口を") })}</small></div></div>` : "";
   const dev = (d) => `<div class="set-agent"><div><b>${esc(d.name)}</b><small class="sub">${tr("登録 {0}・最後 {1}", { 0: esc(when(d.created)), 1: esc(when(d.last_seen)) })}</small></div><span class="memo-spacer"></span>
       <label class="ds-switch" title="${tr("PC の画面も許可")}"><small class="sub">${tr("PC の画面も許可")}</small><input type="checkbox" data-remote-full="${esc(d.id)}" data-name="${esc(d.name)}" ${d.full ? "checked" : ""} ${dis}><span class="ds-switch-track" aria-hidden="true"></span></label>
       <button class="btn sm" data-remote-revoke="${esc(d.id)}" data-name="${esc(d.name)}" ${dis}>${tr("無効にする")}</button></div>`;

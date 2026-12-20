@@ -69,7 +69,7 @@ async function openAgentSetup(a = CL.agent) {
       a === "codex" && tr(s.managed ? "DayShirube が入れた単体版" : "DayShirube 管理外"));
     cliNote = parts.filter(Boolean).map(esc).join(" · ");
   }
-  const missing = s.path ? "" : agentInstall(s, retry("CLI を探し直す"));
+  const missing = s.path ? cliUpdateLine(s.update, s.update_allowed) : agentInstall(s, retry("CLI を探し直す"));
   const loginExtra = s.path && !loginOk ? `
     <div class="conn-acts">${retry("ログインを確かめる")}</div>${agentManualLogin(s)}` : "";
   const testDis = canTest ? "" : "disabled";
@@ -109,6 +109,7 @@ async function openAgentSetup(a = CL.agent) {
       ${route() !== "settings" ? `<a class="btn sm" href="#/settings?tab=ai">${tr("設定 → AI")}</a>` : ""}</div>
     ${steps}${info}`);
   bindCodexFolder($("[data-codex-folder-setup]", drawer));
+  if (s.update?.job?.state === "running") followCliUpdate(drawer.querySelector("[data-cli-update-line]"), a);
   if (managed) CH.stale = true;
 }
 
@@ -164,8 +165,8 @@ function bindCodexFolder(section) {
 }
 
 const AGENT_TEST = {
-  text: { text: "接続テストです。「OK」とだけ返してください。", title: "接続テスト（返事）" },
-  tool: { text: "接続テストです。このフォルダの AGENTS.md（無ければ CLAUDE.md）を読み、最初の見出しをそのまま1行で返してください。ファイルは変えないでください。", title: "接続テスト（ツール）" },
+  text: { get text() { return tr("接続テストです。「OK」とだけ返してください。"); }, get title() { return tr("接続テスト（返事）"); } },
+  tool: { get text() { return tr("接続テストです。このフォルダの AGENTS.md（無ければ CLAUDE.md）を読み、最初の見出しをそのまま1行で返してください。ファイルは変えないでください。"); }, get title() { return tr("接続テスト（ツール）"); } },
 };
 function agentTest(a, k) {
   const x = AGENT_TEST[k]; if (!x) return;

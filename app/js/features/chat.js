@@ -15,7 +15,7 @@ const chatPane = (o = {}) => ({ cur: null, msgs: [], draft: "", task: null, imgs
   model: "", effort: "", speed: "", mode: "", agent: localStorage.getItem("focus-chat-agent") || "claude", ...o });
 ["cur", "msgs", "draft", "proj", "place", "model", "effort", "speed", "mode", "task", "agent"].forEach((k) => Object.defineProperty(CH, k, { get: () => CH.panes[CH.ap][k], set: (v) => { CH.panes[CH.ap][k] = v; } }));
 try { CH.firstOpen = !localStorage.getItem("focus-chat-panes"); } catch {}   // this browser has not remembered any window yet
-try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, job: x.cur ? undefined : x.job, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur ? (x.mode || "") : "", task: x.task || null, title: x.title, agent: x.agent || "claude" })); } catch {}
+try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, job: x.cur ? undefined : x.job, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur || x.autoChoice ? (x.mode || "") : "", task: x.task || null, title: x.title, autoChoice:x.cur?undefined:x.autoChoice, agent: x.agent || "claude" })); } catch {}
 if (!CH.panes.length) CH.panes = [chatPane()];
 CH.ap = Math.min(+localStorage.getItem("focus-chat-ap") || 0, CH.panes.length - 1);
 // 会話ごとのモデル・許可（窓ではなく会話に付ける。別の会話へ移って戻っても、その会話で選んだものを使い続ける）
@@ -34,7 +34,7 @@ function chatSavePanes() {
     if (!o || o.model !== P.model || (o.effort || "") !== (P.effort || "") || (o.speed || "") !== P.speed || o.mode !== P.mode) { delete CHAT_SET[P.cur]; CHAT_SET[P.cur] = { model: P.model, effort: P.effort || "", speed: P.speed, mode: P.mode }; changed = true; } });
   if (changed) { const ks = Object.keys(CHAT_SET); ks.slice(0, Math.max(0, ks.length - 300)).forEach((k) => delete CHAT_SET[k]);
     try { localStorage.setItem("focus-chat-sess-set", JSON.stringify(CHAT_SET)); } catch {} }
-  try { localStorage.setItem("focus-chat-panes", JSON.stringify(CH.panes.map((x) => ({ cur: x.cur, job: x.cur ? undefined : x.job, draftSlot: x.cur ? undefined : x.draftSlot, proj: x.proj, place: x.place || undefined, model: x.model, effort: x.effort, speed: x.speed, mode: x.mode, task: x.task, title: x.cur ? undefined : x.title, agent: x.agent })))); localStorage.setItem("focus-chat-ap", CH.ap); } catch {} }
+  try { localStorage.setItem("focus-chat-panes", JSON.stringify(CH.panes.map((x) => ({ cur: x.cur, job: x.cur ? undefined : x.job, draftSlot: x.cur ? undefined : x.draftSlot, proj: x.proj, place: x.place || undefined, model: x.model, effort: x.effort, speed: x.speed, mode: x.mode, task: x.task, title: x.cur ? undefined : x.title, autoChoice:x.cur?undefined:x.autoChoice, agent: x.agent })))); localStorage.setItem("focus-chat-ap", CH.ap); } catch {} }
 const chatTa = (i = CH.ap) => $(`.chat-input[data-pane="${i}"]`);
 const paneOfMsgs = (msgs) => CH.panes.findIndex((x) => x.msgs === msgs);
 // パックには選んだ一窓だけを表示する。裏の別ペインに届いた返事は未読にする。
@@ -90,6 +90,7 @@ const chatDevelopmentAvailable = (pane, agent) => !pane.cur && !!CH.developmentP
 const chatAgentId = () => (CH.cur && (chatNextAgent() || chatSess(CH.cur)?.agent || curRun()?.agent)) || (CH.cur ? "claude" : chatNewAgentId());
 // 新しい会話の AI: 選んだもの → 使えなければ、使える最初の AI（Claude が無く Codex だけの PC など）
 const chatNewAgentId = () => { const as = CH.agents || []; const want = CH.agent || "claude";
+  if (CH.panes[CH.ap]?.autoChoice) return want;
   if (!as.length || as.find((a) => a.id === want)?.ok || (want !== "codex" && clIsCodex(want)) || (want !== "claude" && clIsClaude(want))) return want;
   return (as.find((a) => a.ok) || {}).id || want; };
 // 共通の許可（preferences.chat_mode）。AI 別の既定値は chatMode で優先する。
@@ -161,6 +162,17 @@ async function loadChat(force = false) {
   return CH.restoring;
 }
 let chatTitleRefresh;
+// The first read of a long history takes a while. The server sends the newest conversations first; fetch again until the rest arrives.
+let chatReadingT = 0, chatReadingWait = 0;
+function chatReading(r) {
+  clearTimeout(chatReadingT);
+  CH.reading = !!r.reading;
+  if (!CH.reading) { chatReadingWait = 0; return r.sessions; }
+  chatReadingWait = Math.min(15000, Math.max(1500, chatReadingWait * 1.5));
+  chatReadingT = setTimeout(() => Promise.resolve(CH.fetching).catch(() => {}).then(() => loadChat(true)), chatReadingWait);
+  const known = new Set(r.sessions.map((x) => x.id));
+  return [...r.sessions, ...(CH.list || []).filter((x) => !known.has(x.id))];
+}
 // 会話が始まった・終わったときの一覧の取り直しは、続けて起きても少し待って1回にまとめる（会話を並べて動かしても重くしない）
 let chatListT = 0;
 function chatListSoon() {
@@ -214,12 +226,12 @@ async function chatLoadList() {
   try { const r = await fetching;
     const savedQueues = CH.restored ? [] : await chatOutbox.read().catch(() => []);
     const queuesByJob = new Map(savedQueues.filter(x => !x.dispatching).map(x => [x.job, x]));
-    CH.fetching = null; CH.activeUpdates = null; CH.stale = false; CH.list = r.sessions; CH.limits = r.limits; CH.cli = r.cli; CH.agents = r.agents || null; CH.defaultMode = r.default_mode; CH.askMode = r.ask_mode;
+    CH.fetching = null; CH.activeUpdates = null; CH.stale = false; CH.list = chatReading(r); CH.limits = r.limits; CH.cli = r.cli; CH.agents = r.agents || null; CH.defaultMode = r.default_mode; CH.askMode = r.ask_mode;
     CH.developmentProject = r.development_project;
     for (const [sid, state] of activeUpdates) { const row = chatSess(sid); if (row) Object.assign(row, state); }
     clearTimeout(chatTitleRefresh);
     if (r.sessions.some((s) => s.title_pending)) chatTitleRefresh = setTimeout(() => loadChat(true), 3000);
-    lastSet("chat", { sessions: r.sessions, limits: r.limits, cli: r.cli, agents: r.agents });
+    if (!r.reading) lastSet("chat", { sessions: r.sessions, limits: r.limits, cli: r.cli, agents: r.agents });
     for (const run of r.running || []) {  // 再読み込みしても、動いている会話を拾い直す
       if (CH.runs[run.job]) continue;
       let msgs = [];
@@ -274,20 +286,24 @@ async function openChatSession(session, inNew = false, agent = "", alongside = "
   else chatNewConversation(agent);
 }
 // folder: { proj, place } when the caller names one (the + of a group). Otherwise it starts where the open conversation works.
-async function chatNewConversation(agent = "", folder = null) {
+async function chatNewConversation(agent = "", folder = null, manual = false) {
   const allowed = chatPanelCanSwitch();
   if (allowed !== true && !await allowed) return;
   const pane = CH.panes[CH.ap];
   chatStash(pane);
   if (!folder) folder = !chatNewDraft() ? chatNextFolder(pane) : CH.draftFolder || { proj: pane.proj || "", place: pane.place || "" };
+  const keepChoice=!agent && !pane.cur && !pane.draftSlot && chatNewDraft() && pane.autoChoice;
+  if (!keepChoice) aiAutoSwitch.reset(pane);
   delete pane.draftSlot;
   delete pane.title;
   Object.assign(pane, folder, { cur: null, job: undefined, msgs: [], task: null, model: "", effort: "", speed: "", mode: "" });
+  if (keepChoice) pane.mode=keepChoice.mode;
   if (agent && CH.agents?.some((a) => a.id === agent && a.ok)) pane.agent = agent;
   chatUnstash(pane);
   chatSavePanes();
   render(false);
   chatTa()?.focus();
+  if (manual && !agent) aiAutoSwitch.start(pane);
 }
 // 本人がその会話の返事を読んだ・続けて送った知らせ。パック（AI管制塔など）が既読の扱いに使う。
 function chatReadNotify(sid) { if (sid) window.dispatchEvent(new CustomEvent("bridge:chat-read", { detail: { sid } })); }
@@ -310,6 +326,7 @@ async function chatReadHistory(pane, sid, opening = false) {
   const i = CH.panes.indexOf(pane);
   if (opening && chatVisible(i) && $(`.chat-log[data-pane="${i}"]`)?.dataset.chatVideoLog === sid) {
     chatPaintLog(i);
+    if (typeof chatTools !== "undefined") chatTools.mount();   // the header was drawn before the history arrived
     chatScroll(i);
   }
 }
@@ -331,7 +348,7 @@ async function chatOpen(sid, inNew = false, refreshHistory = false) {
     if (CH.panes.length < CHAT_MAX_PANES) { CH.panes.splice(CH.ap + 1, 0, chatPane({ proj: CH.proj, place: CH.place, agent: CH.agent })); CH.ap++; }
     else toast(tr("窓は{0}つまでです。選んでいる窓で開きました", { 0: CHAT_MAX_PANES }), "warn");
   }
-  const P = CH.panes[CH.ap]; chatStash(P); P.cur = sid; P.msgs = []; chatUnstash(P);
+  const P = CH.panes[CH.ap]; chatStash(P); aiAutoSwitch.reset(P); P.cur = sid; P.msgs = []; chatUnstash(P);
   if (sid) { const st = chatSetOf(sid); P.model = st.model; P.effort = st.effort || ""; P.speed = st.speed || ""; P.mode = st.mode; }
   chatSavePanes();
   const run = runOfSid(sid); if (run) { P.msgs = run.msgs; if (chatVisible()) { render(false); chatScroll(); } return; }
@@ -455,6 +472,9 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   const effort = chatEffortOptions(ag, CHAT_EFFORT_LABEL).some(([id]) => id === P.effort) ? P.effort : "";
   const speed = chatSpeedOptions(ag, model).some(([id]) => id === P.speed) ? P.speed : "";
   const mode = chatMode(ag, welcome ? chatDefaultMode() : P.mode);
+  delete P.autoPending;
+  const switchGuard=aiAutoSwitch.guard(P,agent,mode,imgs);
+  if (switchGuard===false) return toast("送信を止めました。利用枠と担当AIを確認してください。","warn");
   if (override == null) { P.imgs = []; P.files = []; }
   if (VOICE.on && VOICE.p === P) { VOICE.rec.onresult = null; VOICE.base = ""; voiceStop(); }  // 送った文が止めた後に戻らないように
   if (whisperOn(P)) whisperStop(true);
@@ -465,6 +485,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   msgs.push({ role: "assistant", text: "", live: true, shown: chatTypeOn() ? 0 : null });
   if (override == null) { P.draft = ""; chatStash(P); }
   const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, draftSlot: P.draftSlot, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome };
+  if (!welcome && typeof chatTools !== "undefined") chatTools.startSpeech?.(pending);
   CH.runs[pending.job] = pending; chatNavBadge();
   render(false); chatScroll(CH.ap);
   try {
@@ -478,7 +499,9 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
       title: sid ? undefined : chatRedactKeys(title || P.title), welcome: welcome || undefined,
       screen: typeof screenPoint !== "undefined" ? screenPoint.context(msgs) : undefined,
       images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined };
+    if (switchGuard) body.auto_switch=switchGuard;
     if (pending.voiceFast) body.voice_fast = true;
+    if (pending.voiceTicket) body.voice_ticket = pending.voiceTicket;
     const r = await (P.submitChat ? P.submitChat(body) : api("/api/chat", body));
     const tracked = chatTrackRun(r.job, pending);
     const sender = CH.panes.find((x) => !x.cur && x.msgs === tracked.msgs);
@@ -486,6 +509,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
     chatReadNotify(sid);
     return r; }
   catch (e) {
+    pending.readReply?.(null);
     delete CH.runs[pending.job];
     chatNavBadge();
     if (typeof screenChat !== "undefined") screenChat.unsent(msgs);
@@ -512,6 +536,7 @@ function chatTrackRun(job, run) {
   if (run.job && CH.runs[run.job] === run) delete CH.runs[run.job];
   const existing = CH.runs[job];
   if (existing) {
+    run.readReply?.(null);
     if (run.onDone) existing.onDone = run.onDone;
     if (run.queue?.length) {
       (existing.queue ||= []).push(...run.queue);
@@ -572,6 +597,7 @@ async function chatPoll(run) {
   try { r = await chatJobStatus(run.job, run.since); }
   catch (error) {
     if (run.queue?.length && !chatJobUnavailable(error)) { setTimeout(() => chatPoll(run), 1500); return; }
+    run.readReply?.(null);
     delete CH.runs[run.job]; chatNavBadge();
     if (run.queue?.length) { chatQueueDraft(run, run.queue); run.queue = []; chatQueueSave(run); }
     if (chatVisible()) render(false);
@@ -671,7 +697,8 @@ function chatApply(run, r) {
       msgs.push({ role: "meta", text: `${e.ms ? Math.round(e.ms / 1000) + "秒" : ""}` });
     }
   }
-  if (approvalEvent) (COLUMN_FRAME ? window.parent : window).syncNotificationHistory?.();
+  if (approvalEvent) { (COLUMN_FRAME ? window.parent : window).syncNotificationHistory?.(); approvalTray.paint(); }
+  run.readReply?.(r);
   chatFollowEdits(run, r.events);
   if (r.done) {
     const usedAgent = run.agent || chatSess(run.sid)?.agent;
@@ -814,7 +841,7 @@ function workPrompt(t) {
 const WORK_END = "作業を終えます。今日やったことを短くまとめて、最後に bridge-worklog のブロックを出してください。";
 async function startWork(id) {
   const t = BY_ID[id]; if (!t) return;
-  if (!SERVED) { toast("作業開始は serve 経由（http://localhost:8765）で使えます", "err"); return; }
+  if (!SERVED) { toast(tr("作業開始は serve 経由（http://localhost:8765）で使えます"), "err"); return; }
   const place = D.initial_work?.tasks?.[id];
   if (place && (!chatFolders().some((f) => f.pid === t.project.id && f.path === place) ||
     (typeof START !== "undefined" && START.data?.available && !START.data.available.includes(place)))) {
@@ -890,9 +917,9 @@ async function chatWhenReady() {
 }
 // 1日の始まりと終わり: ワークスペース（data/ がある所）で /morning・/review を始める
 const DAY_SKILL = {
-  morning: { text: "おはよう。朝の確認をお願いします（/morning）。今日の計画を見せて、変更点を確認してください。", title: "朝の確認" },
-  review: { text: "お疲れさま。棚卸をお願いします（/review）。今日の予定と実績を突き合わせて、翌営業日の計画を作ってください。", title: "棚卸" },
-  weekly: { text: "週報と KPT のふりかえりをお願いします（/weekly）。今週の週報を作って、KPT の候補を出してください。", title: "週報と KPT" },
+  morning: { get text() { return tr("おはよう。朝の確認をお願いします（/morning）。今日の計画を見せて、変更点を確認してください。"); }, get title() { return tr("朝の確認"); } },
+  review: { get text() { return tr("お疲れさま。棚卸をお願いします（/review）。今日の予定と実績を突き合わせて、翌営業日の計画を作ってください。"); }, get title() { return tr("棚卸"); } },
+  weekly: { get text() { return tr("週報と KPT のふりかえりをお願いします（/weekly）。今週の週報を作って、一緒に振り返ってください。"); }, get title() { return tr("週報と KPT"); } },
 };
 function startDaySkill(k) {
   const x = DAY_SKILL[k]; if (!x) return;
@@ -917,10 +944,10 @@ function recordPrompt() {
 }
 function chatLearnSkill() {
   if (!CH.cur || chatLocked()) return;
-  chatSend(["この会話を振り返り、次回にも使える手順をスキルに残したいです。",
-    "実際にうまくいった手順、つまずいた点、結果を確かめる方法を拾い、固有名詞や秘密の値を除いてください。",
-    `既存のスキルを確認し、該当すれば更新案を、なければ ${D.root}/skills/ 用の新規案を出してください。`,
-    "保存先と差分を見せてください。私が反映を頼んだら保存し、新規のスキルはワークスペースで使えるようにリンクも更新してください。"].join("\n"));
+  chatSend([tr("この会話を振り返り、次回にも使える手順をスキルに残したいです。"),
+    tr("実際にうまくいった手順、つまずいた点、結果を確かめる方法を拾い、固有名詞や秘密の値を除いてください。"),
+    tr("既存のスキルを確認し、該当すれば更新案を、なければ {0}/skills/ 用の新規案を出してください。", { 0: D.root }),
+    tr("保存先と差分を見せてください。私が反映を頼んだら保存し、新規のスキルはワークスペースで使えるようにリンクも更新してください。")].join("\n"));
 }
 function chatRecord() { if (CH.cur && !chatBusy()) chatSend(recordPrompt()); }
 const WL = {};  // 作業メモの控え（ボタンから参照）
@@ -931,7 +958,7 @@ function worklogCard(raw) {
   const np = !t && w.new_task?.title ? (D.projects || []).find((p) => p.id === w.new_task.project) : null;
   if (np) return `<div class="wl-card"><div class="wl-h">${I.log}<b>${tr("作業メモ")}</b><span class="badge">${tr("新しいタスク")}</span><span class="sub">${esc(np.short || np.name)}・${esc(w.new_task.title)}</span></div>
     <dl>${w.log ? `<dt>${tr("やったこと")}</dt><dd>${esc(w.log)}</dd>` : ""}${w.next_action ? `<dt>${tr("次の一手")}</dt><dd>${esc(w.next_action)}</dd>` : ""}${w.resume_note ? `<dt>${tr("再開メモ")}</dt><dd>${esc(w.resume_note).replace(/\n/g, "<br>")}</dd>` : ""}</dl>
-    ${SERVED ? `<div class="wl-act"><button class="btn primary sm" data-worklog="${k}">${I.plus}${tr("タスクを作って記録")}</button><span class="sub">「${esc(np.short || np.name)}」に進行中のタスクを足し、log・次の一手・再開メモを書きます</span></div>` : ""}</div>`;
+    ${SERVED ? `<div class="wl-act"><button class="btn primary sm" data-worklog="${k}">${I.plus}${tr("タスクを作って記録")}</button><span class="sub">${tr("「{0}」に進行中のタスクを足し、log・次の一手・再開メモを書きます", { 0: esc(np.short || np.name) })}</span></div>` : ""}</div>`;
   return `<div class="wl-card"><div class="wl-h">${I.log}<b>${tr("作業メモ")}</b>${t ? `<span class="task-id">${esc(w.task)}</span><span class="sub">${esc(t.title)}</span>` : `<span class="badge">${tr("{0} が見つかりません", { 0: esc(w.task || "?") })}</span>`}</div>
     <dl>${w.log ? `<dt>${tr("やったこと")}</dt><dd>${esc(w.log)}</dd>` : ""}${w.next_action ? `<dt>${tr("次の一手")}</dt><dd>${esc(w.next_action)}</dd>` : ""}${w.resume_note ? `<dt>${tr("再開メモ")}</dt><dd>${esc(w.resume_note).replace(/\n/g, "<br>")}</dd>` : ""}</dl>
     ${t && SERVED ? `<div class="wl-act"><button class="btn primary sm" data-worklog="${k}">${I.check}${tr("タスクに記録")}</button><span class="sub">${tr("log・次の一手・再開メモ・最終更新を書き換えます")}</span></div>` : ""}</div>`;
@@ -944,7 +971,7 @@ async function saveWorklog(k, btn) {
       if (!w.made) { const a = await api("/api/task", { action: "add", project: w.new_task.project, title: w.new_task.title, next_action: w.next_action || w.log }); w.made = a.result.id; }
       await api("/api/task", { action: "work_start", id: w.made });
       const j = await api("/api/task", { action: "work_log", id: w.made, log: w.log, next_action: w.next_action, resume_note: w.resume_note });
-      apply(j.data, false); btn.innerHTML = I.check + `${esc(w.made)} に記録しました`; btn.classList.remove("primary");
+      apply(j.data, false); btn.innerHTML = I.check + tr("{0} に記録しました", { 0: esc(w.made) }); btn.classList.remove("primary");
       toast(tr("{0} を作って、作業を記録しました", { 0: w.made }), "ok", { label: tr("タスクを開く"), run: () => openTask(w.made) });
       if (typeof linkNowBlock === "function") linkNowBlock(w.made);
     } catch (err) { btn.disabled = false; toast(tr("記録できませんでした: {0}", { 0: err.message }), "err"); }
@@ -1068,7 +1095,7 @@ function chatFilesHtml(files, key) {
     const name = f.path.split("/").pop(), dir = f.path.replace(/\/[^/]*$/, "").replace(/^\/home\/[^/]+\/(projects\/)?/, "");
     const ext = (name.match(/\.([^.]+)$/) || [])[1] || "";
     const open = CHAT_DOC_RE.test(name);
-    return `<div class="chat-file-row"><button type="button" class="chat-file${open ? "" : " na"}" ${open ? `data-doc="${esc(f.path)}"` : `data-copy="${esc(winPath(fileUrl(f.path)))}" data-copy-msg="パスをコピーしました"`} title="${esc(f.path)}${open ? "" : tr("（ここでは開けない形式。押すとパスをコピー）")}">
+    return `<div class="chat-file-row"><button type="button" class="chat-file${open ? "" : " na"}" ${open ? `data-doc="${esc(f.path)}"` : `data-copy="${esc(winPath(fileUrl(f.path)))}" data-copy-msg="${tr("パスをコピーしました")}"`} title="${esc(f.path)}${open ? "" : tr("（ここでは開けない形式。押すとパスをコピー）")}">
       <span class="chat-file-ic">${esc(ext.slice(0, 4).toUpperCase() || "FILE")}</span><span class="chat-file-t"><b>${esc(name)}</b><small>${esc(dir)}</small></span><span class="chat-file-k ${f.made ? "made" : ""}">${f.made ? tr("作成") : tr("編集")}</span>${open ? `<span class="chat-file-go">${I.expand}${tr("開く")}</span>` : ""}</button><button type="button" class="chat-file-diff" data-chat-diff="${esc(f.path)}" title="${tr("この会話で直す前 → 今の差分（1回ごとにも切り替えられる）")}">±<span>${tr("差分")}</span></button></div>`;
   });
   return `<details class="chat-files" data-detail-key="${esc(key)}"><summary class="chat-files-h">${I.file}<b>${tr("変更ファイル")}</b><span class="count">${files.size}</span><span class="chat-files-chevron">${I.right}</span></summary><div class="chat-files-list">${rows.join("")}</div></details>`;
@@ -1128,7 +1155,7 @@ function chatLogHtml(pane) {
   return pane.renderedItems.length ? pane.renderedItems.join("") : chatLogPlaceholder(pane);
 }
 const chatLogPlaceholder = (pane) => chatHistoryLoading(pane)
-  ? `<div class="chat-empty chat-loading" role="status"><div class="chat-skel" aria-hidden="true">${["u", "a3", "u", "a2"].map((k, i) => `<div class="chat-skel-row ${k[0] === "u" ? "u" : "a"}" style="--i:${i}">${"<i></i>".repeat(+k[1] || 1)}</div>`).join("")}</div><span class="chat-loading-label"><span class="motion-spinner"></span>${tr("読み込み中…")}</span></div>`
+  ? loadingChat("chat-empty")
   : chatEmpty();
 // Flash the waiting orb once as the first words of a reply replace it (as the phone app does).
 // The reply text waits beside it (.orb-handoff) and slides back once it has gone.
@@ -1229,7 +1256,7 @@ function codexChatLimits(agent) {
 }
 // リセットまでの残り（あと 2時間13分・あと 4日3時間）
 const limUntil = (sec) => { const m = Math.max(1, Math.round((sec - Date.now() / 1000) / 60)); const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
-  return "あと " + (d ? `${d}日${h ? tr("{0}時間", { 0: h }) : ""}` : h ? `${h}時間${mm ? tr("{0}分", { 0: mm }) : ""}` : tr("{0}分", { 0: mm })); };
+  return tr("あと {0}", { 0: (d ? [tr("{0}日", { 0: d, count: d }), h && tr("{0}時間", { 0: h })] : [h && tr("{0}時間", { 0: h }), (mm || !h) && tr("{0}分", { 0: mm })]).filter(Boolean).join(uiLanguage === "ja" ? "" : " ") }); };
 function limitMeter(L, showRefresh = true) {
   if (!L?.unifiedWindows) return "";
   const w = L.unifiedWindows, now = Date.now() / 1000;
@@ -1448,7 +1475,7 @@ function viewChat() {
       </button>` : ""}</div>`; }).join("");
   const n = CH.panes.length;
   // 上の見出しは出さない（チャットを縦に広く使う）。使用量は左の一覧の下に。一覧はたためる（chat-side.js）
-  const side = chatSideOff() ? chatSideRail() : `<aside class="panel memo-list chat-side reveal" style="--i:1"><div class="chat-side-top"><button class="btn primary" data-chat-new>${I.plus}${tr("新しい会話")}</button><div class="seg chat-openmode" role="group" aria-label="${tr("一覧から開くとき")}"><button class="${CH.openMode !== "new" ? "on" : ""}" data-chat-openmode="switch" aria-label="${tr("この窓で切り替え")}" data-tip="${tr("この窓で切り替え|一覧の会話を、選んでいる窓に開きます（Ctrl・Shift+クリックで逆）")}">${I.swap}</button><button class="${CH.openMode === "new" ? "on" : ""}" data-chat-openmode="new" aria-label="${tr("窓を増やす")}" data-tip="${tr("窓を増やす|一覧の会話を、横に新しい窓を足して開きます（Ctrl・Shift+クリックで逆）")}">${I.split}</button></div><button class="icon-btn sm" data-chat-side aria-label="${tr("一覧をたたむ")}" data-tip="${tr("一覧をたたむ|チャットが広がります")}">${I.left}</button></div>${packSlot("chat.sidebar", false)}<div class="chat-side-list">${projNote}${list || (projNote ? "" : `<div class="sub" style="padding:8px">${CH.list ? tr("まだ会話はありません") : tr("読み込み中…")}</div>`)}</div><div class="chat-side-foot">${chatLimitsHtml()}</div></aside>`;
+  const side = chatSideOff() ? chatSideRail() : `<aside class="panel memo-list chat-side reveal" style="--i:1"><div class="chat-side-top"><button class="btn primary" data-chat-new>${I.plus}${tr("新しい会話")}</button><div class="seg chat-openmode" role="group" aria-label="${tr("一覧から開くとき")}"><button class="${CH.openMode !== "new" ? "on" : ""}" data-chat-openmode="switch" aria-label="${tr("この窓で切り替え")}" data-tip="${tr("この窓で切り替え|一覧の会話を、選んでいる窓に開きます（Ctrl・Shift+クリックで逆）")}">${I.swap}</button><button class="${CH.openMode === "new" ? "on" : ""}" data-chat-openmode="new" aria-label="${tr("窓を増やす")}" data-tip="${tr("窓を増やす|一覧の会話を、横に新しい窓を足して開きます（Ctrl・Shift+クリックで逆）")}">${I.split}</button></div><button class="icon-btn sm" data-chat-side aria-label="${tr("一覧をたたむ")}" data-tip="${tr("一覧をたたむ|チャットが広がります")}">${I.left}</button></div>${packSlot("chat.sidebar", false)}<div class="chat-side-list">${projNote}${list || (projNote || CH.reading ? "" : CH.list ? `<div class="sub" style="padding:8px">${tr("まだ会話はありません")}</div>` : loadingShape("list"))}${CH.reading ? `<div class="sub" style="padding:8px" role="status">${tr("読み込み中…")}</div>` : ""}</div><div class="chat-side-foot">${chatLimitsHtml()}</div></aside>`;
   return `<div class="memo-layout chat-layout ${n > 1 ? "multi" : ""} ${chatSideOff() ? "side-off" : ""}">
     ${side}
     <div class="chat-panes" style="--n:${n}">${CH.panes.map((_, i) => chatPaneHtml(i)).join("")}</div></div>`;
@@ -1495,6 +1522,7 @@ function chatPaneHtml(i, compact = false) {
         ${(() => { const h = chatStatusHtml(i); return `<div class="chat-status${h ? " on" : ""}" data-pane="${i}">${h}</div>`; })()}
         <div class="chat-box">
           ${chatBotRequestsPanel(CH.cur)}
+          ${aiAutoSwitch.banner(CH.panes[i],i)}
           ${chatHandoffBarHtml()}
           <div class="chat-queue" data-pane="${i}">${chatQueueHtml(i)}</div>
           <div class="chat-imgs" data-pane="${i}">${chatImgsHtml(i)}</div>
@@ -1585,8 +1613,8 @@ function pickHtml(o) {
   const role = o.actions ? "menu" : "listbox";
   const chev = `<span class="chat-pick-chev">${I.chevronDown}</span>`;
   const caption = o.iconOnly ? "" : o.bare ? (o.short ? `<b>${esc(o.short)}</b>` : "") + chev : `${o.cap && !o.capHidden ? `<small>${esc(o.cap)}</small>` : ""}<b>${esc(o.label)}</b>${chev}`;
-  const cur = !o.tip && !o.iconOnly && !o.bare && o.label && o.cap ? `（${o.label}）` : "";   // 幅が狭くて名前を隠すとき（.chat-ctl）も、マウスを近づければ今の値が分かる
-  const hint = esc((o.tip || o.title || (o.cap ? o.cap + "を選ぶ" : o.label)) + cur);
+  const cur = !o.tip && !o.iconOnly && !o.bare && o.label && o.cap ? tr("（{0}）", { 0: o.label }) : "";   // 幅が狭くて名前を隠すとき（.chat-ctl）も、マウスを近づければ今の値が分かる
+  const hint = esc((o.tip || o.title || (o.cap ? tr("{0}を選ぶ", { 0: o.cap }) : o.label)) + cur);
   const hintAttr = o.tip || o.iconOnly || o.bare ? "data-tip" : "title";
   return `<div class="chat-pick ${o.down ? "down" : ""} ${o.cls || ""}"><button type="button" class="chat-pick-btn ${o.hot ? "hot" : ""} ${o.iconOnly ? "chat-action-icon" : ""} ${o.bare ? "bare" : ""}" ${o.id ? `id="${esc(o.id)}"` : ""} data-chat-pick aria-haspopup="${role}" aria-expanded="false" ${o.disabled ? "disabled" : ""} ${o.ariaLabel || o.iconOnly || o.bare ? `aria-label="${esc(o.ariaLabel || o.label)}"` : ""} ${hintAttr}="${hint}">${I[o.icon] || ""}${caption}</button>
     <div class="chat-pick-menu" role="${role}" ${o.multiple ? 'aria-multiselectable="true"' : ""} aria-label="${esc(o.cap || o.label)}">${o.menu ?? pickMenuHtml(o)}</div></div>`;
@@ -1628,7 +1656,7 @@ document.addEventListener("click", (e) => {
     if (name === "model") CH.model = v; else if (name === "effort") CH.effort = v; else if (name === "speed") CH.speed = v; else { CH.mode = v; if (v === "auto" && chatAgent().id === "claude") toast(tr("おまかせ: Claude Code の自動判定で、危なくない操作は確認なしで実行します"), "warn"); }
     chatSavePanes(); render(false); return; }
   const ao = e.target.closest?.("[data-chat-agent-opt]");
-  if (ao) { chatPickClose(); CH.agent = ao.dataset.chatAgentOpt; CH.model = ""; CH.effort = ""; CH.speed = ""; localStorage.setItem("focus-chat-agent", CH.agent); chatSavePanes(); render(false); return; }
+  if (ao) { chatPickClose(); delete CH.panes[CH.ap].autoChoice; delete CH.panes[CH.ap].autoPending; CH.agent = ao.dataset.chatAgentOpt; CH.model = ""; CH.effort = ""; CH.speed = ""; localStorage.setItem("focus-chat-agent", CH.agent); chatSavePanes(); render(false); return; }
   const pj = e.target.closest?.("[data-chat-proj-opt]");
   if (pj) { chatPickClose(); CH.proj = pj.dataset.chatProjOpt; CH.place = pj.dataset.folderPath || ""; if (chatAgent().id === "codex") CH.model = ""; chatSavePanes(); render(false); return; }
   const pl = e.target.closest?.("[data-chat-place-opt]");

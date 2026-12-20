@@ -66,6 +66,10 @@
 .ct-item.note, .ct-operation output { color: var(--accent); }
 .ct-branch, .ct-catch:not([hidden]) { padding: 4px 10px; border-bottom: 1px solid var(--line); }
 .ct-branch { flex-wrap: wrap; }
+[data-ct-recap][hidden] { display: none; }
+.ct-recap { display: flex; align-items: flex-start; gap: 4px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 400 calc(13px * var(--fs,1))/1.65 var(--font); }
+.ct-recap p { flex: 1; min-width: 0; margin: 0; max-height: 9.9em; overflow-y: auto; overflow-wrap: anywhere; }
+.ct-recap b { margin-right: 6px; color: var(--ink-3); font-size: calc(12px * var(--fs,1)); font-weight: 600; }
 .ct-branch > b { font-size: calc(12.5px * var(--fs,1)); }
 .ct-branch > span { flex: 1; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .ct-glow { background: var(--accent-soft); border-radius: var(--r-sm); }
@@ -112,9 +116,13 @@
 .ct-call svg { width: 15px; height: 15px; }
 .chat-main .chat-msg.ai .ct-acts:has([data-speaking]) { opacity: 1; pointer-events: auto; transform: none; }
 .ds-btn.ct-act[data-speaking] { color: var(--accent); }
+/* The stop button names the conversation being read once another one is open. */
+.ds-btn.ct-act:has(.ct-live-title) { flex: none; gap: 6px; height: 26px; padding: 0 8px; border-radius: 8px; font-size: 12px; }
+.ct-live-title { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container chat-composer (max-width: 560px) { .ct-live-title { max-width: 5em; } }
 dialog.ct-speech-settings { width: min(380px, calc(100% - 24px)); }
 .ct-speech-settings label { display: block; font-weight: 500; }
-.ct-speech-settings :is(select, input) { width: 100%; margin-top: 8px; accent-color: var(--accent); }
+.ct-speech-settings :is(select, input[type=range]) { width: 100%; margin-top: 8px; accent-color: var(--accent); }
 .ct-speech-settings select { padding: 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .ct-speech-settings output { float: right; color: var(--accent); font-variant-numeric: tabular-nums; }
 .chat-actions [data-talk-toggle][aria-pressed=true] { color: var(--accent); box-shadow: inset 0 0 0 1px currentColor; }

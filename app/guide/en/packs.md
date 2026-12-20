@@ -1,0 +1,281 @@
+# Packs
+
+Anything you add to DayShirube is called a **pack**. It contains screens and instructions for AI. There’s a calendar, a notebook, a bill splitter and more.
+
+```scene
+{"title": "How packs work", "steps": [
+  {"label": "Choose and add", "text": "Just press Add. For a set, press Get all", "go": "#/packs",
+   "shot": "images/packs.png", "at": [8.4, 35.5, 6.2, 4.5]},
+  {"label": "Leave the setup to AI", "text": "The first time you open one, Start with AI helps you get ready", "go": "#/packs",
+   "chat": [["ai", "Let’s set up Work essentials. Who do you work with?"], ["me", "Alex and Sam"], ["ai", "I’ve added them to People."], ["card", ["Alex", "Sam"]]]},
+  {"label": "Change the look", "text": "Choose a theme, or use Ask AI and describe the mood you want", "go": "#/settings?tab=look",
+   "shot": "images/settings.png", "at": [28, 32.4, 61.2, 33]},
+  {"label": "Make what’s missing", "text": "Say what you want, and AI makes a pack just for you", "go": "#/packs?tab=create",
+   "chat": [["me", "I want a pack that tracks watering my house plants"], ["ai", "Let’s make it. What would you like to see?"], ["card", ["Plants to water today", "When each was last watered", "A photo of each plant"]]]}
+]}
+```
+
+## Add and remove
+
+Choose one under Discover in [Packs](#/packs) and press **Add**. What you recorded stays even if you remove the pack.
+
+| To do this | Do this |
+|---|---|
+| Add several at once | **Get all** on a set. You can turn off each pack inside it |
+| Be shown how to use it | **Start with AI** the first time. Later, … → **Start guide** |
+| Ask AI about a pack | The sparkle icon at the bottom right of its screen |
+| Pause it | Turn off its switch in **My Packs** |
+| Stop using it | … → **Remove** in My Packs |
+| Keep one after removing its set | … → **Keep on its own** on that pack |
+| Add a file you were given (.zip) | **Add from a file** in My Packs |
+| Subscribe to DayShirube AI or Cloud | **From your plan** at the bottom of My Packs |
+
+![Packs. Rotating recommendations, filters by type and featured packs](images/packs.png)
+
+![My Packs. How many you use, and a card with a picture, a switch and a … menu for each](images/packs-manage.png)
+
+## Use other people’s packs safely
+
+Before adding one, you see its permissions and everything it tells AI.
+
+- **Red boxes**: risky lines, such as reading secrets or sending data out. You can’t add the pack until you’ve read and ticked them.
+- **Packs found to have a problem**: when the catalog withdraws one, it stops by itself. Read the reason and remove it from the … menu.
+- **Report a problem**: use … → **Report a problem**. You need a GitHub account, and what you write is public.
+
+## Change the look (themes)
+
+Choose a theme, brightness and text size in Appearance in [Settings](#/settings?tab=look). Or use **Ask AI** and describe the mood, and it makes one for you.
+
+To make one yourself, press **Create from this theme** on one you like, change colors and shapes, then press **Save and use**. Anything you didn’t change keeps following updates to the original.
+
+![Appearance in Settings. Make a new theme from the one you chose](images/settings.png)
+
+## Change a screen to suit you
+
+1. Press the sparkle icon at the bottom right → … → **Change this screen for me**.
+2. Write what you want and send it, for example “Show how many replies I’m waiting for at the top.”
+
+Your changes are listed under **My customizations** in [Create](#/packs?tab=create). Turn them off with a switch. They stay when the app is updated.
+
+- **Before it runs**: new customizations, and ones whose code changed, don’t run until you allow them. Reload the screen, then press **Review the code** at the bottom and allow it. You aren’t asked when only colors or shapes change. While making several changes, you can choose **For one hour, run changes without asking**.
+- **If there’s an error**: press **Ask AI to fix it** or **Stop** at the bottom of the screen.
+- **If the screen won’t open**: add `?safe` to the end of the address (such as `http://localhost:8765/?safe`). Turn off the customization causing it, then press **Back to normal**.
+- **If you edited the app’s own files**: updates put them back. **Ask AI to rebuild it** turns the change into a customization that stays.
+
+## Remix a pack
+
+Make your own version while keeping the original pack and its records.
+
+1. In [My Packs](#/packs?tab=installed), choose … → **Remix**.
+2. Name it, say what you want to change, then press **Create**.
+3. Send the draft in the chat, and AI makes the changes.
+
+For official packs without Remix, choose from … in [Create](#/packs?tab=create).
+
+| Choose | What you can do |
+|---|---|
+| **Create a settings fork** | Change things like its name and the tab that opens first |
+| **Create a personal code fork** | Change how it works (can’t be given to others) |
+
+When the original is updated, … → **Apply upstream update** brings it in and keeps your changes. If it doesn’t work out, use **Switch to previous version**.
+
+### When you and the original changed the same part
+
+1. Compare **Original snapshot**, **Your version** and **Updated original**, and choose which to use. If unsure, press **Ask AI about this conflict**.
+2. Press **Check selected resolutions**, read the differences, then press **Apply upstream update**.
+
+## Make your own pack
+
+Tell the chat **“I want to make a pack for …”** and AI makes it while asking what it’s for.
+
+You can also start from an example in [Create](#/packs?tab=create), such as a household budget or a recipe book. Try a sample under **Make a pack** at the top of this screen. If it isn’t there, add the sample pack that shows how packs are made.
+
+![Create. Start with AI or an example, your own packs and forks, and official packs you can remix](images/pack-create.png)
+
+## Share it or publish it
+
+To hand it over as a file, choose … → **Export to a file**. If you publish it, it appears under **Community packs** in Discover after a review.
+
+1. In [Create](#/packs?tab=create), choose … → **Propose to everyone**. You need a GitHub account.
+2. If you see **Fix these before proposing**, press **Ask AI to fix it**.
+3. Under **Remixes by others**, choose whether others may publish versions they’ve changed.
+4. Check the version, permissions, where it connects and the files to send, then press **Propose**.
+
+You can follow the review on GitHub. For a new version, raise the version number and propose it again. For themes and settings forks, check the contents with **Prepare for distribution**.
+
+## See versions and forks
+
+In **Create**, press a pack’s name for its **Version history** and **Forks**. Press a point for details, or to add that version.
+
+| Label | What you can do |
+|---|---|
+| Fork and share allowed | Change it and give it to others (not code forks) |
+| Personal forks only | Change it for yourself, but not give it to others |
+
+## Discuss and try other people’s tips
+
+In **Discussions & tips** in [Packs](#/packs) on your PC, write down what’s hard to use and share tips with people you work with. At first it’s kept only on your PC.
+
+- **Talk with others**: press **Local only**, choose a shared folder, then **Create group** or **Join an existing group**.
+- **Borrow settings**: on a reply, press **Compare settings** → **Try 1 change** → **Use these settings**. **Undo** takes it back.
+- **Check a fixed version**: try it, then press **Worked** or **Still stuck**. The author records what was done from the **Feedback inbox**.
+
+> Anyone who can read the shared folder sees your posts, and anyone who can edit it can change them. Use it only with people you trust, and don’t write personal information. Withdrawing a post doesn’t remove it from files already saved.
+
+## Make and present slides
+
+Tell the chat at the bottom right the topic, audience, purpose and length.
+
+> Make slides for a department meeting, to get a trial budget approved for our new service. I have 10 minutes.
+
+- **Change something**: select it, press **Ask AI**, and write something like “Make this heading shorter.”
+- **Edit it yourself**: press **Edit** and double-click the text. It’s saved automatically.
+- **Go back**: use **Undo**, or **Restore earlier version** above the slide (up to 20 for each slide).
+- **Reorder**: drag in the list on the left.
+- **Present**: press **▶**. Use **Present from here** to start partway, and Esc to finish.
+- **Export**: ask for a .pptx from the arrow to the left of **▶**. If a slide says **Approximate preview**, export it to see the final result.
+
+### Keys for editing
+
+On Windows, use Ctrl instead of ⌘ and Alt instead of Option.
+
+| Key | What it does |
+|---|---|
+| Shift + click | Select several (⌘ + A selects all) |
+| Arrow keys | Move a little |
+| ⌘ + G / ⌘ + Shift + G | Group / ungroup |
+| ⌘ + D | Duplicate |
+| ⌘ + C / ⌘ + V | Copy / paste, with other apps too (up to 3,000 characters of text) |
+| Option while dragging | Don’t snap to guides |
+| Option + click | Select something underneath |
+
+Line up edges and spacing with **Align**. Cut a photo down with **Crop**, and bring it all back later with **Full photo**.
+
+## Keep your passwords
+
+Put them in the Passwords pack, then copy an ID or password with one press. They’re encrypted and never given to AI.
+
+Open **Password checkup**, filter the entries, then select **Change one by one**. Select **Prepare a new password** to enter or generate a password. Change it on the site first. Check **I changed it on the site**, then select **Save and continue** to update the vault.
+
+Choose **Open password settings** for a supported Google, personal Microsoft, GitHub, X, Netflix or Spotify login. Check the destination and the signed-in account before changing the password. You can also use the saved login page.
+
+With the Chrome extension connected to Dev on Mac, select **Open password settings in Chrome** or **Open in Chrome** for other sites. On the site's password change page, click the extension key and select **Choose or add in Dev**. Confirm the site and account in Dev, then fill the new password and confirmation fields. After the site confirms the change, return to Dev and select **Save and continue**.
+
+After you select **Choose or add in Dev**, the extension shows its progress and the result. If Dev does not open and you see **!**, reopen the extension in the same tab to see why.
+
+Chrome extension 0.6.1 shows a green check in Dev when it detects a password change confirmation in a heading, temporary notification or dialog. It recognizes common phrases in 10 languages. Verify the result, then select **Save and continue** to update the vault. If no check appears, confirm the change manually when you save.
+
+Select **Do later** to revisit an entry at the end. After **Pause**, choose **Resume changes** in **Password checkup**. Locking clears progress and unsaved input. Changes already saved stay in the vault.
+
+If several entries share a password, the number is shown above the list. Press **Show reused only** to group entries with the same number. Change the password on each site first, then update the entry.
+
+**History** on an entry lets you copy, restore or delete up to 10 earlier passwords. **Restore** changes only the vault, not the password on the site.
+
+> **If you forget your passphrase, no one can open the vault.** Write it down and keep it somewhere safe. To be ready for a PC failure, also keep the file from … → **Export backup** somewhere else.
+
+In the Mac app, you can also do the following. The Dev items need the development version of the app and its Chrome extension, whose buttons are partly in Japanese for now.
+
+| To do this | Do this |
+|---|---|
+| Open with Touch ID | … → **How to open** |
+| Fill in a web page | Open the sign-in page in the right panel and press the key |
+| Make a new password | **Generate** from the key → **Fill in**. Once the site accepts it, save or update the entry |
+| Save from a web page | Sign in from the right panel and save when asked |
+| Use it in another app | Select the field and press **⇧⌘Space**. Choose in the small window and press Return |
+| Show a key in Chrome fields (Dev) | Press the key in the toolbar, turn on showing the key in this site’s password fields, and allow it. A blue key appears when you select a password field. Turn it off in the same place |
+| Be asked to save when signing in with Chrome (Dev) | Allow the key in fields, then turn on suggestions to save at sign-in. Before the form is sent, choose to save, then approve it in Dev. Press × or Esc to skip |
+| Update a saved password from Chrome (Dev) | Choose or type the ID for the same site and save. You’re asked when exactly one entry matches and its value differs. **Update password** keeps the old value in the history. **Cancel** skips it |
+| Use it in Chrome (Dev) | Press the extension’s key and choose or add an entry in Dev. You can also save a password you’ve already typed |
+
+## Research public information with AI
+
+Open **AI research** from a new tab in Browser, or from **Ask about pages → More actions**. Enter a topic, choose an overview, a comparison or recent changes, then press **Start research**. It uses your Codex or Claude Code allowance. Don’t put secrets or personal information in the topic.
+
+You can close the screen while it works. Press a source in the result to open the page. After adding it to your research note with **Add to research note**, choose a task and save the work set. Press an open question to make it the next topic, check it, then press **Start research** again.
+
+Switch a result between **Comparison table** and **Report**. It also works for results opened from **Research history**. Neither uses more AI.
+
+- The table lines up prices, numbers of people and so on for each subject. Copy it into a spreadsheet, or save it with **Save as CSV**.
+- The report starts with the conclusion in a green box, then numbered sections with tables, evidence, what to check next and sources. You can copy or save it as Markdown.
+- Press a number in the table to open its source. Missing information is marked “Not checked”. Older results with nothing to compare are listed by source.
+- The report includes up to two charts to suit the numbers. A monthly trend with three or more points becomes a line chart. Shares from one source that add up to 100% become a pie chart. Ordinary comparisons use bars.
+- Values that disagree between sources, or are given as a range, stay in the table. The evidence diagram links sources to key points with arrows, and pressing a source opens its page. Charts and diagrams also go into Word and PDF files.
+- **Save as Word** gives a .docx with tables you can edit, and **Save as PDF** an A4 PDF. Both keep the source links. PDF needs Edge, Chrome or Chromium on your PC.
+- **Save to notes** makes a new note from the table or report shown. The note stays even if you delete the research history.
+
+## Pick up research in the browser
+
+With work integration on, type two or more characters in a new Web tab to see matching tasks, chats, notes and documents alongside bookmarks and history. The button on the right shows what Enter will do. Queries containing a task number like PROJ-123 search locally unless you explicitly choose **Search the Web**. Use **•••** to switch work integration on or off. **Research with AI** prepares a topic. Choose local search for private terms.
+
+Open **Ask about pages** and select pages. Use the controls at the bottom to summarize, compare or explain selected text. **More actions** offers task suggestions and an assessment of the impact on your work. Selecting a task keeps your manual page selection. Paste an excerpt if the selection is unavailable. Review the question and excerpts, remove sensitive details, then send them to the selected AI. This uses your AI allowance. It does not search the Web or create tasks.
+
+Choose **Add to notes** and save the work set to keep an answer. Include the current tab to resume there. Use **Ask AI** to revisit an open question or **Mark as checked** to move it out of the open list. Save again to keep your changes.
+
+The lake on a new tab follows your device’s calendar and clock. You’ll see cherry blossoms from March to May, summer clouds from June to August, autumn leaves from September to November and snow from December to February. By default, morning starts at 5 am, daytime at 11 am, evening at 4 pm and night at 7 pm. No location access is needed.
+
+Open **••• → Background weather → Live weather** and choose a nearby airport under **Station**. Pick one of 49 airports in Japan, or choose **Other (ICAO code)**, enter a four-letter airport code and select **Apply**. Choose **Use my location (Japan)** and allow location access to find the nearest supported airport within 150 km. You can still select one manually if location access is unavailable. DayShirube selects the airport on your device, discards your coordinates and sends the airport code to NOAA.
+
+The lower left of the lake shows the station, weather, temperature (°C), humidity (%) and observation time in your device’s time zone. Relative humidity is estimated from the air temperature and dew point. Missing readings are omitted. If the sky condition is unknown, the background switches to Auto and available readings stay visible. While the new tab is visible, it checks for an update about every 15 minutes. If no report from the past two hours is available, the scene switches to Auto and retries in about five minutes.
+
+With **Live weather**, the lake shows estimated sunrise and sunset at the selected airport in your device’s time zone. Morning starts at sunrise, daytime normally follows three hours later, evening begins 90 minutes before sunset and night starts at sunset. The sun rises and falls in the scene. Short days have shorter mornings and evenings. Without airport coordinates, the default schedule applies.
+
+Select the weather at the lower left of the lake to open the **Weekly forecast** for seven days starting today. Only opening the forecast sends the selected airport’s coordinates to MET Norway. Days use your device’s time zone. The summary prioritizes precipitation and shows the low and high among the available forecast temperatures. Today covers the remaining hours. Select a date to see the weather and temperature at the available one- or six-hour intervals. For the 49 airports in Japan, DayShirube requests regional precipitation chances from the Japan Meteorological Agency. When a daily value is unavailable, the day shows the highest chance among the remaining six-hour periods. Each hourly row shows the chance for the indicated period. A dash means no data.
+
+The moon follows the lunar cycle at night. It disappears near the new moon and in rainy or cloudy weather.
+
+To stop fetching observations, choose **Auto**, Clear, Cloudy, Rain, Fog or Snow. **Auto** uses your device’s date and time. Fog can appear in the morning or on autumn evenings. Rain is more frequent in June, and snow falls in winter.
+
+Raindrops make ripples on the lake, and fog drifts between the hills. A sailboat rocks gently and reflections shimmer on the water. In clear weather, birds fly by during the day and stars twinkle at night. You may spot a shooting star. Petals drift down in spring and leaves fall in autumn. Turn on Reduce Motion on your device to keep the scene still.
+
+When rain gives way to clear skies during daylight, a rainbow appears opposite the sun for 20 minutes. With **Live weather**, it appears when a rainy report is followed by a clear report at the same airport within an hour. The rainbow is a visual effect. To preview it, switch **Background weather** from **Rain** to **Clear** during the day.
+
+Icons appear for sites you use often and for open tabs. If an icon can’t be found, a site you use often shows its first letter.
+
+Pages opened in Browser on your PC can be kept with each task.
+
+1. Press **Open work set** in a task’s details to open its links. Under Work, you can also search your own documents and notes and add them to the set.
+2. Choose the pages to keep, write research notes one line at a time, then press **Save work set**. Questions ending in “?” are shown first when you come back.
+3. Come back from **Resume work** under +, or from the current block on Today. Work sets are kept in the same browser on the same device.
+4. Under **Ask about pages → More actions → Chat draft**, ask for a summary, comparison, analysis, document or a tidy-up of your research. Comparing needs two or more pages. The text, URLs, task name and research notes go into a chat draft. Check it before sending. You can also choose **Share URLs only**.
+
+Drag tabs to reorder them. From **•••**, reopen a closed tab or stop tabs from being restored next time. A restored tab with a clock loads when you select it.
+
+Add sites you use often with **Add**, and put some first with **Choose sites to pin**. You can also group sites in a folder on the bar, and open the folder to edit or remove it.
+
+## Read Daily Trends
+
+Say what interests you, and four articles arrive: work, interests, the world and something off the beaten path. Start by asking AI for the first issue in Resources → Daily Trends. You need an AI that can search the web, and Node.js.
+
+**Dig deeper** lets you ask about an article, and **What changed** shows how things differ from earlier articles.
+
+## See cloud costs and status
+
+Cloud Operations shows Azure costs, setup, status and errors for each environment. It never changes your cloud settings.
+
+Try it with **See a sample**. For your own environment, press **Register in chat** on a PC signed in with the Azure CLI.
+
+- **Overview**: see when errors and deployments coincide.
+- **Setup**: see what is affected if something stops.
+- **Costs**: see the estimate for the end of the month and the difference from your budget.
+
+## Start a security check
+
+It collects weak points in public components and code, so you can decide what to fix first. Open **Security Check** under Work, press **Add a project**, then choose folders or scan results under **Scan**.
+
+- **Connect to GitHub**: under **Overview**, enter the repository URL and press **Connect GitHub**. It needs Dependabot alerts turned on and read access from the GitHub CLI on this PC. You can also add CodeQL.
+- **See the order**: critical and high CodeQL findings are sorted from P0 (first) to P3.
+- **Record a plan**: open a row under **Findings** and press **Record a plan**. It applies to all findings of the same kind.
+- **Fix it**: open a finding to send a question or a task suggestion to the chat.
+
+Even with no findings, some parts may not have been checked. Disconnecting doesn’t delete your records.
+
+## Use development steps in any folder
+
+Add Developer tools, and you can ask for these in any code folder. It adds no screens.
+
+- “Commit only this time’s changes”
+- “Squash-merge #123 and clean up”
+- “Deploy to dev and check that it works”
+- “Find rough spots in the app’s UI”
+
+If you have a skill of your own with the same name, yours is used. The Windows app doesn’t add these to other folders.

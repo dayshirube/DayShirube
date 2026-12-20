@@ -143,8 +143,8 @@ class Monitor:
             started = time.monotonic()
             try:
                 self.tick()
-            except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as exc:
+            except Exception:  # an unexpected error must not end the thread and stop all recording
                 if not self.error:
-                    LOG.warning("Mac load monitoring failed: %s", exc)
+                    LOG.warning("Mac load monitoring failed", exc_info=True)
                 self.error = True
             self.wake.wait(max(0, INTERVAL - (time.monotonic() - started)))

@@ -833,8 +833,10 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
               ["localhost", "127.0.0.1"].contains(url.host ?? ""), url.port == 8771 else {
           finish(["status": "locked"]); return
         }
-        NSApp.activate(ignoringOtherApps: true)
-        self.window.makeKeyAndOrderFront(nil)
+        if request["receipt"] == nil {
+          NSApp.activate(ignoringOtherApps: true)
+          self.window.makeKeyAndOrderFront(nil)
+        }
         self.web.callAsyncJavaScript("return await window.DayShirubeHost.chromePassword(request)",
           arguments: ["request": request], in: nil, in: .page) { result in
             if case .success(let value) = result, let reply = value as? [String: Any] { finish(reply) }
@@ -844,6 +846,27 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     }
     #endif
     buildMenu()
+    // Forward browser shortcuts even when a site's own Web view has focus.
+    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      guard let self = self, event.window === self.window, self.window.attachedSheet == nil,
+            self.web.url?.fragment == "/browser", self.shown?.id.hasPrefix("wb") != false else { return event }
+      let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+      let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+      let command: String
+      if flags == .command, ["t","w","l","d","r","[","]","1","2","3","4","5","6","7","8","9"].contains(key) {
+        command = key
+      } else if flags == [.command,.shift], ["t","b"].contains(key) {
+        command = "shift+" + key
+      } else if event.keyCode == 48, flags == .control || flags == [.control,.shift] {
+        command = flags.contains(.shift) ? "shift+tab" : "tab"
+      } else { return event }
+      if command == "l" || command == "t" { self.window.makeFirstResponder(self.web) }
+      self.web.evaluateJavaScript("window.DayShirubeHost?.browserKey?.('\(command)')") { [weak self] result, error in
+        guard error == nil, result == nil else { return }
+        if command == "r" { self?.web.reload() }
+      }
+      return nil
+    }
     DistributedNotificationCenter.default().addObserver(self, selector: #selector(openFromNotification(_:)), name: OPEN_NOTE, object: nil)
     DistributedNotificationCenter.default().addObserver(self, selector: #selector(lockVault), name: Notification.Name("com.apple.screenIsLocked"), object: nil)
     NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(lockVault), name: NSWorkspace.willSleepNotification, object: nil)
@@ -1082,6 +1105,12 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
           let b = m.body as? [String: Any], let op = b["op"] as? String else { return }
     let id = b["id"] as? String ?? ""
     switch op {
+    case "browserLoad":
+      // Load the other explicitly opened work-set tabs without bringing them to the front.
+      guard id.hasPrefix("wb"), let url = URL(string: b["url"] as? String ?? ""),
+            ["http", "https"].contains(url.scheme ?? ""), url.user == nil, url.password == nil else { return }
+      let p = panels[id] ?? makePanel(id)
+      p.view.load(URLRequest(url: url))
     case "show":
       guard let url = URL(string: b["url"] as? String ?? ""), ["http", "https"].contains(url.scheme ?? ""),
             let r = b["rect"] as? [String: Double], let x = r["x"], let y = r["y"], let w = r["w"], let h = r["h"] else { return }
@@ -1146,9 +1175,26 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
           p.fill(host: host, user: account, pw: pw)
         }
       }
+    #if CHROME_DEV
+    case "vaultOpenChrome":
+      guard IS_DEV, directURL == nil, ledger, o.port == 8771,
+            let url = URL(string: b["url"] as? String ?? ""), url.scheme == "https",
+            url.host?.isEmpty == false, url.user == nil, url.password == nil,
+            let chrome = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") else {
+        callHost("vaultChromeOpened", ["ok": false]); return
+      }
+      NSWorkspace.shared.open([url], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration()) { [weak self] app, error in
+        DispatchQueue.main.async { self?.callHost("vaultChromeOpened", ["ok": app != nil && error == nil]) }
+      }
+    #endif
     case "vaultState":
+      #if CHROME_DEV
+      let chrome = IS_DEV && directURL == nil && o.port == 8771 && NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") != nil
+      #else
+      let chrome = false
+      #endif
       let vault = b["vault"] as? String ?? ""
-      callHost("vaultState", ["touch": TouchVault.available(), "enrolled": TouchVault.stored(vault) != nil,
+      callHost("vaultState", ["chrome": chrome, "touch": TouchVault.available(), "enrolled": TouchVault.stored(vault) != nil,
                               "quickKey": QUICK_LABEL, "quickOn": !UserDefaults.standard.bool(forKey: QUICK_OFF_KEY)] as [String: Any])
     case "vaultEnroll":
       let ok = TouchVault.enroll(b["vault"] as? String ?? "", Data(base64Encoded: b["key"] as? String ?? "") ?? Data())

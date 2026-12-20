@@ -49,7 +49,9 @@ const launch = require("./browser-launch.cjs");
     if (process.argv[5]) await page.locator(".ai-next").screenshot({path:process.argv[5]+"/work-picker-after-refresh.png"});
     await page.keyboard.press("Escape");
     await page.waitForFunction(()=>document.querySelector(".ai-next h2")?.textContent==="Claude Code");
-    assert.match(await page.locator(".ai-report").innerText(),/70%/);
+    const openTab=id=>page.locator(".ai-tabs a[href$="+id+"]").click();
+    // The overview stays short: queue, results and the trend chart live in their own tabs.
+    assert.equal(await page.locator(".ai-report,.ai-trend,#sec-spare").count(),0);
     assert.match(await page.locator(".ai-watch").textContent(),/応答時間超過/);
     assert.equal(await page.locator(".ai-last").innerText(),"前回値");
     assert.match(await page.locator(".ai-watch").textContent(),/次の定期確認/);
@@ -67,7 +69,22 @@ const launch = require("./browser-launch.cjs");
     assert(await page.evaluate(rows=>!aiDashboard.compare(rows.slice(0,1)) &&
       !aiDashboard.compare([rows[0],{...rows[1],used:1,skipped:1}]) &&
       !aiDashboard.compare([rows[0],{...rows[1],kind:"web"}]),rows));
+    await openTab("stats");
+    assert.match(await page.locator(".ai-report").first().innerText(),/70%/);
     assert.equal(await page.locator(".ai-performance progress").count(),2);
+    await openTab("usage");
+    await page.locator(".ai-trend").waitFor();
+    assert(await page.evaluate(()=>document.querySelector(".ai-details-head").getBoundingClientRect().top<
+      document.querySelector(".ai-trend").getBoundingClientRect().top));
+    await openTab("overview");
+    await page.locator('.ai-compare-footer a[href*="focus=trend"]').press("Enter");
+    await page.waitForFunction(()=>{
+      const heading=document.getElementById("ai-allowance-trend");
+      const bounds=heading?.getBoundingClientRect();
+      return document.activeElement===heading && bounds?.top>=0 && bounds.bottom<=innerHeight;
+    });
+    await page.evaluate(()=>{ window.scrollTo(0,0); render(false); });
+    assert.equal(await page.evaluate(()=>Math.round(window.scrollY)),0);
     const chart=page.locator(".ai-trend"), plot=chart.locator(".ai-plot");
     assert.match(await chart.locator("strong").innerText(),/66%/);
     assert.equal(await plot.locator("i").count(),11);
@@ -171,7 +188,6 @@ const launch = require("./browser-launch.cjs");
       if(width===320) await page.emulateMedia({colorScheme:"dark"});
       await page.setViewportSize({width,height:900});
       await page.locator(".ai-nav").scrollIntoViewIfNeeded();
-      assert(await page.locator(".ai-next,.ai-report,.ai-tabs,.ai-nav,.ai-details-head,.ai-compare,.ai-window").evaluateAll(xs=>xs.every(x=>x.scrollWidth<=x.clientWidth+1)));
       assert(await chart.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       if (process.argv[5]) await chart.screenshot({path:process.argv[5]+"/trend-"+width+".png"});
       await picker.click();
@@ -187,6 +203,11 @@ const launch = require("./browser-launch.cjs");
       await chart.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
       if (process.argv[5]) await chart.screenshot({path:process.argv[5]+"/compare-"+width+".png"});
       await compare.click();
+      await openTab("overview");
+      await page.locator(".ai-next").waitFor();
+      assert(await page.locator(".ai-next,.ai-tabs,.ai-nav,.ai-details-head,.ai-compare,.ai-window").evaluateAll(xs=>xs.every(x=>x.scrollWidth<=x.clientWidth+1)));
+      const detailsTop=await page.locator(".ai-details-head").evaluate(el=>el.getBoundingClientRect().top+document.scrollingElement.scrollTop);
+      assert(detailsTop<(width>=820 ? 900 : 1500),"details start at "+detailsTop+" for width "+width);
       const toggle=page.locator(".ai-watch-toggle");
       if (await toggle.isVisible()) await toggle.click();
       assert.equal(await page.locator(".ai-provider.ready").count(),2);
@@ -210,7 +231,11 @@ const launch = require("./browser-launch.cjs");
       await windows.first().locator(".ai-window-info summary").last().click();
       await page.locator(".ai-nav").scrollIntoViewIfNeeded();
       if(process.argv[5]) await page.screenshot({path:process.argv[5]+"/dashboard-"+width+".png"});
+      await openTab("usage");
+      await chart.waitFor();
     }
+    await openTab("overview");
+    await page.locator(".ai-next").waitFor();
     await page.evaluate(()=>{
       const agents=CH.agents;
       try {
@@ -231,12 +256,17 @@ const launch = require("./browser-launch.cjs");
     assert.match(await page.locator(".ai-provider[open]").first().innerText(),/同時取得/);
     await page.locator(".ai-watch-toggle").click();
     await page.evaluate(()=>render(false));
-    await page.locator(".ai-report summary").first().click();
-    await page.locator("[data-ai-kind]").selectOption("build");
+    await page.locator(".ai-diagnostics summary").click();
+    const workPicker = page.locator("[data-ai-kind] + [data-ai-form-pick]");
+    const workButton = workPicker.locator(".ds-pick-btn");
+    await workButton.press("Enter");
+    await workPicker.locator('[data-v="build"]').press("Enter");
+    assert(await workButton.evaluate(node=>node===document.activeElement));
     assert.equal(await page.locator(".ai-next h2").textContent(),"Codex");
-    await page.locator("[data-ai-kind]").selectOption("review");
+    await workButton.click();
+    await workPicker.locator('[data-v="review"]').click();
     await page.locator("[data-ai-policy=save]").click();
-    assert(await page.locator(".ai-report details").first().evaluate(d=>d.open));
+    assert(await page.locator(".ai-diagnostics").evaluate(d=>d.open));
     assert.equal(await page.locator(".ai-compare").evaluate(x=>x.style.getPropertyValue("--reserve")),"40%");
     assert.equal(await page.locator(".ai-window.limited").count(),2);
     assert.equal(await page.locator(".ai-next [data-ai-task]").count(),0);

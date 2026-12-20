@@ -86,8 +86,6 @@
 .ai-tabs a, .ai-options button { justify-content:center; }
 .ai-details-head { margin:10px 0 16px; }
 .ai-details-head h2 { margin:0; font-size:1.1em; }
-.ai-bottom { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:0 16px; align-items:start; }
-.ai-bottom > * { min-width:0; }
 .ai-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:12px; background:var(--surface-2); padding:12px 0; text-align:center; }
 .ai-metrics > div + div { border-inline-start:1px solid var(--line); }
 .ai-metrics strong { display:block; font-size:1.45em; font-variant-numeric:tabular-nums; }
@@ -132,7 +130,7 @@
 .ai-job { border-top:1px solid var(--line); padding-block:10px; }
 .ai-job h3 { font-size:1em; margin:0; }
 .ai-diagnostics { margin-bottom:18px; }
-.ai-diagnostics summary { cursor:pointer; padding-block:12px; }
+.ai-diagnostics summary { cursor:pointer; padding-block:8px; }
 .ai-diagnostics .ai-line { margin:10px 0; }
 .ai-cost [data-weekly] { font-variant-numeric:tabular-nums; }
 .ai-cost .ai-cost-fields + .panel-head { margin-top:24px; }
@@ -148,11 +146,13 @@
 .ai-until { color:var(--ink-2); }
 .ai-compare .seg button { padding:8px 14px; }
 .ai-compare .seg button span:last-child { display:none; }
-.ai-legend { margin:4px 0 12px; }
+.ai-legend { margin-right:auto; }
+.ai-compare > .ai-line:first-child { margin-bottom:10px; }
+.ai-more { margin-top:18px; }
 .ai-window {
   display:grid; align-items:center; gap:6px 18px;
   grid-template-columns:minmax(150px,1fr) minmax(150px,1.3fr) minmax(174px,1fr) minmax(180px,1fr);
-  padding:16px 0; border-top:1px solid var(--line);
+  padding:5px 0; border-top:1px solid var(--line);
   font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
 .ai-window-name, .ai-balance, .ai-reset { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -171,24 +171,29 @@
 .ai-window-info details[open] { padding-bottom:8px; }
 .ai-compare-footer { padding-top:6px; border-top:1px solid var(--line); }
 .ai-compare-footer .ai-diagnostics { margin:0; flex:1 1 200px; }
-.ai-compare-footer a { padding-block:10px; }
+.ai-compare-footer a { padding-block:6px; }
 .ai-compare-footer summary { font-weight:600; }
 .ai-next .primary { min-height:42px; }
 .ai-choice .ai-readings b { font-size:1.12em; }
 .ai-choice .ai-name h2 { font-size:1.8em; }
 @container (max-width:810px) {
-  .ai-window { grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:8px 18px; }
+  .ai-window { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.1fr); gap:4px 14px; }
   .ai-balance strong { min-width:0; }
-  .ai-window-info summary { padding-block:6px; }
+  .ai-reset, .ai-window-info { font-size:.86em; }
+}
+@container (max-width:640px) {
+  .ai-window { grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); }
 }
 @container (max-width:500px) {
   .ai-compare .seg button span:first-child { display:none; }
   .ai-compare .seg button span:last-child { display:inline; }
   .ai-compare .seg button { min-height:40px; padding:6px 9px; }
-  .ai-legend { margin:10px 0; }
-  .ai-window { grid-template-columns:1fr; padding:12px 0; gap:5px; }
-  .ai-window-name { justify-content:space-between; }
-  .ai-window-info summary { padding:7px 0; }
+  .ai-legend { order:3; flex-basis:100%; }
+  .ai-window { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); padding:6px 0; gap:0 10px; }
+  .ai-window-name { gap:2px 6px; }
+  .ai-reset, .ai-window-info { font-size:.84em; }
+  .ai-window-info summary { padding:10px 0; }
+  .ai-compare-footer .ai-diagnostics { flex-basis:auto; }
   .ai-track { height:9px; }
 }
 @media(max-width:500px) {
@@ -320,3 +325,8 @@
   .ai-resets > div { display:grid; }
   .ai-resets .ai-series-period { display:inline; }
 }
+
+.auto-choice { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:8px 10px; border-radius:10px; background:var(--accent-soft); font-size:.9em; overflow-wrap:anywhere; }
+.auto-choice span { flex:1 1 240px; }
+.auto-choice > div { flex-basis:100%; max-height:18vh; overflow:auto; }
+[data-auto-settings] .set-agent { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; }

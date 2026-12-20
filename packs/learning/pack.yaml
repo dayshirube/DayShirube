@@ -2,12 +2,12 @@ id: learning
 category: learn
 name: 学習
 description: 学習ノート（科目の地図・章・復習）と、AI と学ぶスキル
-version: 3
+version: 4
 icon: "M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M9 8h7M9 11.5h5"
 routes: [notebook]
 customize: {name: true, description: true}
-scripts: [notebook.js, lesson.js]   # 画面（本体と同じ名前空間で読み込む）。lesson.js は章をレッスンとして読む画面
-styles: [notebook.css, lesson.css]   # 見た目（/packs.css にまとめて、本体の CSS の後に読む）
+scripts: [notebook.js, shelf.js, lesson.js]   # 画面（本体と同じ名前空間で読み込む）。shelf.js は教科書の棚・検索、lesson.js は章をレッスンとして読む画面
+styles: [notebook.css, shelf.css, lesson.css]   # 見た目（/packs.css にまとめて、本体の CSS の後に読む）
 # server.py（サーバーの処理）・rules.md（AI へのルール）・skills/（スキル）はフォルダにあれば使う
 talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
   - {say: "Azure の仮想ネットワークがよく分からない", then: "科目の地図のどこにあるかを先に示してから1対1で教え、学んだことを章に残します。翌日から間をあけて復習に出ます", shot: docs/talk-lesson.webp}

@@ -90,10 +90,11 @@ const waitInfo = (t) => {
   return { since, nud, days: since ? bizDays(since, TODAY) : null, nudge: !!base && bizDays(base, TODAY) >= (P.nudge_days || 3) };
 };
 const waitBadge = (t) => { const w = waitInfo(t); if (!w || w.days == null) return "";
-  return `<span class="badge ${w.nudge ? "over" : "st-waiting"}" title="${w.since ? md_(w.since) + " から待ち" : ""}${w.nud ? "・最後の催促 " + md_(w.nud) : ""}">${tr("{0}待ち {1}日{2}", { 0: I.pause, 1: w.days, 2: w.nudge ? tr("・催促候補") : "" })}</span>`; };
+  return `<span class="badge ${w.nudge ? "over" : "st-waiting"}" title="${w.since ? tr("{0} から待ち", { 0: md_(w.since) }) : ""}${w.nud ? tr("・最後の催促 {0}", { 0: md_(w.nud) }) : ""}">${tr("{0}待ち {1}日{2}", { 0: I.pause, 1: w.days, 2: w.nudge ? tr("・催促候補") : "" })}</span>`; };
 const nudgeText = (t) => {
   const w = waitInfo(t); const who = (t.people || [])[0] || PEOPLE.find((x) => (t.waiting_for || "").includes(x.key))?.name || "";
-  return `${who ? who + "、" : ""}お疲れ様です。\n${w?.since ? md_(w.since) + " に" : "先日"}お願いした件（${t.title}）について、その後の状況はいかがでしょうか。\nお手数ですが、ご確認をお願いします。`;
+  return tr("{0}お疲れ様です。\n{1}お願いした件（{2}）について、その後の状況はいかがでしょうか。\nお手数ですが、ご確認をお願いします。",
+    { 0: who ? tr("{0}、", { 0: who }) : "", 1: w?.since ? tr("{0} に", { 0: md_(w.since) }) : tr("先日"), 2: t.title });
 };
 // 負荷: 期限までの見積合計と空き時間（tools/tasks.py の capacity が計算した結果を表示するだけ）
 const CAP_LV = { short: "不足", tight: "余裕なし", ok: "収まる" };
@@ -101,7 +102,7 @@ function capRows(rows) {
   return `<div class="cap-list">${rows.map((r) => { const d = pd(r.due); const scale = Math.max(r.free_h, r.need_h, 0.1);
     const msg = r.level === "short" ? tr("{0}h 不足", { 0: Math.round((r.need_h - r.free_h) * 10) / 10 }) : r.level === "tight" ? tr("枠を {0}h 超過", { 0: Math.round((r.need_h - r.plan_h) * 10) / 10 }) : "";
     return `<div class="cap-row lv-${r.level}">
-      <div class="cap-head"><b>${tr("{0}まで", { 0: mdw(d) })}</b><span class="badge cap-lv">${r.level === "ok" ? I.check : I.alert}${CAP_LV[r.level]}${msg ? " · " + msg : ""}</span><span class="cap-num">${tr("見積 {0}h ／ 空き {1}h（枠 {2}h）", { 0: r.need_h, 1: r.free_h, 2: r.plan_h })}</span></div>
+      <div class="cap-head"><b>${tr("{0}まで", { 0: mdw(d) })}</b><span class="badge cap-lv">${r.level === "ok" ? I.check : I.alert}${tr(CAP_LV[r.level])}${msg ? " · " + msg : ""}</span><span class="cap-num">${tr("見積 {0}h ／ 空き {1}h（枠 {2}h）", { 0: r.need_h, 1: r.free_h, 2: r.plan_h })}</span></div>
       <div class="cap-bar" title="${tr("塗り＝見積合計 ／ 線＝余白を残した枠（空きの{0}%）", { 0: Math.round((D.capacity.fill || 0.75) * 100) })}"><i style="width:${Math.min(100, (r.need_h / scale) * 100)}%"></i><em style="left:${(r.plan_h / scale) * 100}%"></em>${r.need_h > r.free_h ? `<em class="lim" style="left:${(r.free_h / scale) * 100}%"></em>` : ""}</div>
       <div class="cap-tasks">${r.tasks.map((t) => `<button class="cap-task" data-open-task="${esc(t.id)}" title="${esc(t.title)}">${esc(t.id)} ${t.est}h${t.overdue ? tr("・超過") : ""}</button>`).join("")}</div></div>`; }).join("")}</div>`;
 }
@@ -192,6 +193,6 @@ const active = () => TASKS.filter((t) => isActive(t) && matches(t)).sort(sortTas
 document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element) || !e.target.closest("[data-cap-consult]")) return;
   const c = D.capacity || {}; const bad = (c.rows || []).filter((r) => r.level !== "ok");
-  const head = bad.length ? `負荷が${bad.map((r) => `${r.due.slice(5).replace("-", "/")}まで ${r.level === "short" ? "不足" : "余裕なし"}（見積 ${r.need_h}h ／ 空き ${r.free_h}h）`).join("、")}になっています。` : "今の負荷を一緒に見たい。";
-  chatOpenNew({ proj: "" }, `${head}共通ルールの「負荷の相談」の手順で、原因と、削る・延ばす・人に頼むの案を表で出して。期限を延ばす・頼むなら、報告先への相談の文面も作って。決めたら計画とタスクに反映して。`, "負荷の相談");
+  const head = bad.length ? tr("負荷が{0}になっています。", { 0: bad.map((r) => tr("{0}まで {1}（見積 {2}h ／ 空き {3}h）", { 0: r.due.slice(5).replace("-", "/"), 1: tr(CAP_LV[r.level]), 2: r.need_h, 3: r.free_h })).join(tr("、")) }) : tr("今の負荷を一緒に見たい。");
+  chatOpenNew({ proj: "" }, head + tr("共通ルールの「負荷の相談」の手順で、原因と、削る・延ばす・人に頼むの案を表で出して。期限を延ばす・頼むなら、報告先への相談の文面も作って。決めたら計画とタスクに反映して。"), tr("負荷の相談"));
 });

@@ -161,7 +161,7 @@ def handle(handler):
         if req.get("action") == "warmup":
             return handler._json(200, {"started": _warmup()})
         if req.get("action") == "status":
-            return handler._json(200, {"ready": available(), "autoRead": (ROOT / "auto-read").is_file()})
+            return handler._json(200, {"ready": available()})
         text, rate = req.get("text"), req.get("rate", 1.08)
         if not isinstance(text, str) or not text.strip() or len(text) > 140:
             raise ValueError

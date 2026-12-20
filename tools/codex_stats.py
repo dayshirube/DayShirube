@@ -64,8 +64,9 @@ _SKILL_READ = re.compile(r"skills/([\w.:-]+)/SKILL\.md")
 def parse(f: Path, tid_re, skill_names: set[str]) -> dict:
     """会話の記録1本（rollout-*.jsonl）を集計する。形は tasks.py の _cl_parse と同じ。"""
     s = {"id": None, "title": None, "first": None, "cwd": None, "start": None, "end": None, "turns": 0, "tok": [0, 0, 0, 0], "mtok": {},
-         "days": {}, "models": {}, "cost": 0.0, "skills": {}, "tasks": {}, "entry": None, "version": None, "limits": None}
+         "days": {}, "models": {}, "cost": 0.0, "skills": {}, "skill_days": {}, "tasks": {}, "entry": None, "version": None, "limits": None}
     model, prev_total, reads = None, None, {}
+    reads_by_day = {}
     with f.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -97,6 +98,10 @@ def parse(f: Path, tid_re, skill_names: set[str]) -> dict:
                 for name in re.findall(r"(?<![\w$])\$([\w:.-]+)", txt):
                     if name in skill_names:
                         s["skills"][name] = s["skills"].get(name, 0) + 1
+                        day = _jst_day(ts)
+                        if day:
+                            counts = s["skill_days"].setdefault(day, {})
+                            counts[name] = counts.get(name, 0) + 1
                 for x in (tid_re.findall(txt) if tid_re else []):
                     s["tasks"][x] = s["tasks"].get(x, 0) + 2
             elif t == "event_msg" and p.get("type") == "agent_message" and tid_re:
@@ -130,8 +135,16 @@ def parse(f: Path, tid_re, skill_names: set[str]) -> dict:
                 arg = json.dumps(p.get("arguments") or p.get("action") or p.get("input") or "", ensure_ascii=False)
                 for name in set(_SKILL_READ.findall(arg)):
                     reads[name] = reads.get(name, 0) + 1
+                    day = _jst_day(ts)
+                    if day:
+                        counts = reads_by_day.setdefault(day, {})
+                        counts[name] = counts.get(name, 0) + 1
     for name, n in reads.items():   # 「$名前」で呼んでから SKILL.md を読むことが多いので、足さずに多いほうをとる
         s["skills"][name] = max(s["skills"].get(name, 0), n)
+    for day, daily_reads in reads_by_day.items():
+        counts = s["skill_days"].setdefault(day, {})
+        for name, n in daily_reads.items():
+            counts[name] = max(counts.get(name, 0), n)
     if not s["id"]:
         m = re.search(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", f.name)
         s["id"] = m.group(1) if m else f.stem
@@ -144,7 +157,7 @@ def sessions(cache_file: Path, tid_re, skill_names: set[str], titles: dict[str, 
         cache = json.loads(cache_file.read_text(encoding="utf-8"))
     except Exception:
         cache = {}
-    sig = (tid_re.pattern if tid_re else "") + "|" + ",".join(sorted(skill_names)) + "|v2"
+    sig = (tid_re.pattern if tid_re else "") + "|" + ",".join(sorted(skill_names)) + "|v3"
     if cache.get("_sig") != sig:
         cache = {"_sig": sig}
     root, live, out, limits = codex_home() / "sessions", set(), [], None

@@ -168,6 +168,16 @@ const screenChat = (() => {
     } finally { opening = false; }
   }
 
+  /** A button on the screen starts a request here. It is sent right away when the person chose that in Settings
+   *  (ask_mode), and never together with text they had left in the composer. */
+  async function ask(text, title) {
+    if (!await open({ draft: text })) return false;
+    const { pane } = current;
+    if (!pane.cur && !pane.msgs.length) pane.title = title;
+    if (CH.askMode === "send" && !chatBusy() && chatTa()?.value === text) await chatSend();
+    return true;
+  }
+
   function fold(focus = true) {
     if (!current) return;
     screenAiMenuClose();
@@ -213,5 +223,5 @@ const screenChat = (() => {
   }
   /** True while this conversation is the one open beside the screen. */
   const holds = (msgs) => !!(active(route()) && current.msgs === msgs && $("#screenChat"));
-  return { open, html, paint, look, fold, intro, ready, unsent, held, holds, repaint };
+  return { open, ask, html, paint, look, fold, intro, ready, unsent, held, holds, repaint };
 })();
