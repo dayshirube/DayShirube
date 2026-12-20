@@ -65,6 +65,10 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
             provider TEXT NOT NULL, bucket TEXT NOT NULL, account TEXT NOT NULL,
             observed REAL NOT NULL, reset REAL NOT NULL, since REAL NOT NULL,
             PRIMARY KEY (provider, bucket))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS ai_reset_sample (
+            provider TEXT, bucket TEXT, account TEXT, reset REAL, observed REAL, remaining REAL,
+            PRIMARY KEY(provider,bucket,account,reset))""")
+        db.execute("DELETE FROM ai_reset_sample WHERE reset < ?", (time.time()-14*86400,))
         increases = []
         for bucket, (observed, remaining) in readings.items():
             previous = db.execute("SELECT account, observed, remaining FROM ai_allowance WHERE provider = ? AND bucket = ?",
@@ -79,6 +83,13 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
                                  (provider, bucket)).fetchone()
                 if old and old["observed"] == observed:
                     continue
+                # Retain only a measured percentage close to a confirmed window change.
+                if (old and previous and old["account"] == previous["account"] == identity
+                        and old["observed"] == previous["observed"]
+                        and 0 < old["reset"] - old["observed"] <= 3600
+                        and old["reset"] <= observed < reset and reset > old["reset"] + 60):
+                    db.execute("INSERT OR IGNORE INTO ai_reset_sample VALUES (?,?,?,?,?,?)",
+                               (provider, bucket, identity, old["reset"], old["observed"], previous["remaining"]))
                 # Some providers round the reset time differently on each poll.
                 same = (old and old["account"] == identity and abs(old["reset"] - reset) <= 60
                         and previous and previous["observed"] == old["observed"] and old["reset"] > observed)
