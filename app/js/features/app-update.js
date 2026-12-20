@@ -1,0 +1,166 @@
+/* The app update card at the top of the screen (Mac release; the server side is tools/mac_update.py).
+ * One card lives through the whole update and changes shape: available → download → signature check → waiting for chats
+ * → install → done. Only what changed is touched, so the ring and the steps move on from where they were.
+ * server-update.js decides when to show it and owns the place on screen (SRVUP); app-update.css draws the motion. */
+"use strict";
+
+const APPUP = { data: null, requested: false, poll: 0, busy: false };
+const APP_UPDATE_WORKING = ["downloading", "verifying", "waiting", "installing"];
+const APP_UPDATE_STEPS = { downloading: "ダウンロード", verifying: "署名の確認", waiting: "チャット待ち", installing: "入れ替え" };
+
+function appUpdateState(state) {
+  const key = (s) => s ? `${s.phase === "available"}:${s.version || ""}` : "";
+  const changed = key(state) !== key(APPUP.data);
+  APPUP.data = state;
+  if (changed) refreshDeveloperViews();
+}
+
+// Settings → About and Developer. A found version stays here after the card is closed.
+function appUpdateButton() {
+  const up = APPUP.data;
+  if (!up) return "";
+  return up.phase === "available"
+    ? `<button class="btn sm primary" type="button" data-app-update-install>${I.refresh}${esc(tr("{0} に更新する", { 0: up.version }))}</button>`
+    : `<button class="btn sm" type="button" data-app-update-check>${I.refresh}${tr("アプリの更新を確認")}</button>`;
+}
+
+const appUpdateClose = () => `<button class="icon-btn sm" type="button" data-srv-hide title="${tr("閉じる")}" aria-label="${tr("閉じる")}">${I.x}</button>`;
+
+function appUpdateCard(key, { phase, headline, message, acts = "", progress = null }) {
+  if (SRVUP.hidden === key) return srvUpHide();
+  let el = SRVUP.el;
+  if (!el?.classList.contains("upc")) {
+    srvUpHide();
+    el = SRVUP.el = document.createElement("div");
+    el.className = "srv-update upc";
+    el.setAttribute("role", "status");
+    el.innerHTML = `<span class="upc-edge" aria-hidden="true"></span>
+      <div class="upc-badge">
+        <svg class="upc-ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="upc-track" cx="32" cy="32" r="29"/><circle class="upc-arc" cx="32" cy="32" r="29" pathLength="100"/></svg>
+        <span class="upc-face" aria-hidden="true"><img src="brand/bridge-64.png" alt="" width="38" height="38"><i class="upc-scan"></i></span>
+        <span class="upc-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7" pathLength="100"/></svg></span>
+      </div>
+      <div class="upc-copy"><strong></strong><span></span></div>
+      <span class="upc-percent" aria-hidden="true"></span>
+      <div class="upc-acts"></div>
+      <div class="upc-steps-fold"><ol class="upc-steps">${Object.entries(APP_UPDATE_STEPS).map(([k, label]) => `<li data-step="${k}"><i aria-hidden="true"></i><span>${esc(tr(label))}</span></li>`).join("")}</ol></div>`;
+    document.body.append(el);
+  }
+  SRVUP.html = "";
+  el.dataset.key = key;
+  el.dataset.phase = phase;
+  appUpdateText(el.querySelector(".upc-copy strong"), headline);
+  appUpdateText(el.querySelector(".upc-copy span"), message);
+  const actsEl = el.querySelector(".upc-acts");
+  if (actsEl.dataset.html !== acts) { actsEl.dataset.html = acts; actsEl.innerHTML = acts; }
+
+  const at = phase === "done" ? APP_UPDATE_WORKING.length : APP_UPDATE_WORKING.indexOf(phase);
+  el.querySelectorAll(".upc-steps li").forEach((li, i) => {
+    li.className = i < at ? "done" : i === at ? "on" : "";
+    li.toggleAttribute("aria-current", i === at);
+    if (i === at) li.setAttribute("aria-current", "step");
+  });
+
+  const value = Number.isFinite(progress) ? Math.max(0, Math.min(100, Math.round(progress))) : null;
+  const badge = el.querySelector(".upc-badge"), percent = el.querySelector(".upc-percent");
+  el.style.setProperty("--up-progress", value ?? (phase === "available" || phase === "error" || phase === "news" ? 0 : 100));
+  percent.textContent = value === null ? "" : `${value}%`;
+  if (phase === "done" || at < 0) ["role", "aria-label", "aria-valuenow"].forEach((a) => badge.removeAttribute(a));
+  else {
+    badge.setAttribute("role", "progressbar");
+    badge.setAttribute("aria-label", message);
+    if (value === null) badge.removeAttribute("aria-valuenow"); else badge.setAttribute("aria-valuenow", String(value));
+  }
+  return el;
+}
+
+// Replace a line of the card; the new one rises in where the old one was
+function appUpdateText(el, text) {
+  if (el.textContent === text) return;
+  const first = !el.textContent;
+  el.textContent = text;
+  if (!first && !MOTION_REDUCE.matches) el.animate([{ opacity: 0, transform: "translateY(7px)", filter: "blur(3px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+}
+
+function appUpdateNotice(state, close) {
+  appUpdateState(state);
+  if (!state) return srvUpHide();
+  const { phase, error, current, version, progress } = state;
+  const working = APP_UPDATE_WORKING.includes(phase);
+  if (working || (phase === "checking" && APPUP.requested)) {
+    if (!APPUP.poll) APPUP.poll = setTimeout(() => { APPUP.poll = 0; srvUpCheck(); }, phase === "downloading" ? 700 : 1500);
+  }
+  if (phase === "current" && APPUP.requested) toast(tr("DayShirube は最新版です"));
+  if (phase === "error" && error === "check" && APPUP.requested) toast(tr("アプリの更新情報を確認できませんでした"), "err");
+  if (phase !== "checking") APPUP.requested = false;
+  if (!working && phase !== "available" && !(phase === "error" && error === "install" && version)) return srvUpHide();
+
+  const headline = working ? tr("DayShirube を更新中") : phase === "error" ? tr("DayShirube を更新できませんでした") : tr("DayShirube の新しい版があります");
+  const message = {
+    downloading: tr("更新ファイルをダウンロードしています。"),
+    verifying: tr("更新ファイルの署名と公証を確認しています。"),
+    waiting: tr("実行中のチャットなどが終わると、更新を適用します。"),
+    installing: tr("更新を適用しています。まもなく再起動します。"),
+    error: tr("時間をおいてもう一度お試しください。"),
+  }[phase] || tr("{0} から {1} へ更新できます。", { 0: current, 1: version });
+  const acts = working ? "" : `${phase === "available" ? `<a class="btn sm" href="${releaseHref(version)}" data-release-open data-app-update-read>${tr("変更点を見る")}</a>` : ""}
+    <button class="btn sm primary" type="button" data-app-update-install>${tr(phase === "error" ? "もう一度試す" : "更新する")}</button>${close || appUpdateClose()}`;
+  appUpdateCard(`app:${phase}:${version}`, { phase, headline, message, acts, progress: phase === "downloading" ? progress : null });
+}
+
+// The new version is running; this page is still the old one until it reloads.
+function appUpdateDone(version, from) {
+  const key = "done:app:" + version, again = SRVUP.el?.dataset.key === key;
+  const el = appUpdateCard(key, { phase: "done", headline: tr("DayShirube {0} に更新しました", { 0: version }),
+    message: tr("再読み込みで切り替わります。"),
+    acts: `<button class="btn sm" type="button" data-app-update-notes="${esc(version)}">${tr("変更点を見る")}</button><button class="btn sm primary" type="button" data-srv-reload>${tr("再読み込み")}</button>${appUpdateClose()}` });
+  if (!el || again || MOTION_REDUCE.matches) return;
+  const head = el.querySelector(".upc-copy strong"), at = head.textContent.indexOf(version);
+  if (from && at >= 0) {   // the number rolls over from the old version
+    const number = head.firstChild.splitText(at); number.splitText(version.length);
+    motionRoll(number, from);
+  }
+  const burst = document.createElement("span");
+  burst.className = "upc-burst"; burst.setAttribute("aria-hidden", "true");
+  burst.innerHTML = Array.from({ length: 18 }, (_, i) => `<i style="--a:${i * 20 + (i % 3) * 6}deg;--d:${46 + (i * 29) % 44}px;--w:${(i * 37) % 120}ms;--c:${i % 4}"></i>`).join("");
+  el.querySelector(".upc-badge").append(burst);
+  setTimeout(() => burst.remove(), 1800);
+}
+
+// The first start on a new version (release-notes.js)
+function appUpdateNews(x) {
+  appUpdateCard("news:" + x.version, { phase: "news", headline: tr("DayShirube {0} になりました", { 0: x.version }), message: x.title,
+    acts: `<a class="btn sm primary" href="${releaseHref(x.version)}" data-release-open data-app-update-read>${tr("変更点を見る")}</a>${appUpdateClose()}` });
+}
+
+async function appUpdateAction(action) {
+  if (APPUP.busy) return;
+  APPUP.busy = true;
+  SRVUP.hidden = "";
+  if (action === "check") {
+    APPUP.requested = true;
+    if (SRVUP.el?.dataset.key?.startsWith("news:")) srvUpHide();
+    closeDrawer();
+    toast(tr("アプリの更新を確認しています…"));
+  }
+  try {
+    const state = await api("/api/app-update", { action, version: APPUP.data?.version });
+    appUpdateNotice(state);
+    if (action === "check") await srvUpCheck();
+  } catch {
+    APPUP.requested = false;
+    toast(tr("アプリの更新を開始できませんでした"), "err");
+  } finally {
+    APPUP.busy = false;
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target instanceof Element ? e.target : null;
+  if (!el) return;
+  if (el.closest("[data-app-update-check]")) { appUpdateAction("check"); return; }
+  if (el.closest("[data-app-update-install]")) { appUpdateAction("install"); return; }
+  if (el.closest("[data-app-update-read]")) { SRVUP.hidden = SRVUP.el?.dataset.key || ""; srvUpHide(); return; }   // the article has its own update button
+  const notes = el.closest("[data-app-update-notes]");
+  if (notes) { location.hash = releaseHref(notes.dataset.appUpdateNotes); location.reload(); }   // the article of the new version is read by the new page
+});

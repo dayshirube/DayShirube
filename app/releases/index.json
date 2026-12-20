@@ -1,0 +1,26 @@
+[
+  {
+    "version": "1.11.1",
+    "date": "2026-12-20",
+    "ja": {
+      "title": "開発者ツールのない Mac でも、静かに使えるように",
+      "summary": "インストールを求める macOS の画面が、途中で出る問題を直しました。"
+    },
+    "en": {
+      "title": "No more developer tools prompts on a plain Mac",
+      "summary": "Fixes a macOS installation prompt that could interrupt your work."
+    }
+  },
+  {
+    "version": "1.11.0",
+    "date": "2026-12-19",
+    "ja": {
+      "title": "AI が、画面を指して話すように",
+      "summary": "話に出た予定やタスクが光ります。チャットで作るスライドと、パックの改造も加わりました。"
+    },
+    "en": {
+      "title": "Your AI can now point at the screen",
+      "summary": "The slot or task it mentions lights up. Also new: slide decks made in chat, and packs you can remix."
+    }
+  }
+]

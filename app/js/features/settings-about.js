@@ -2,6 +2,8 @@
 "use strict";
 
 function settingsAbout() {
+  const notes = releaseOpen();
+  if (notes !== null && SERVED) return releaseNotesView(notes);
   const version = D.bridge?.version;
   const site = uiLanguage === "en" ? "https://dayshirube.com/" : "https://dayshirube.com/ja/";
   const links = [
@@ -14,6 +16,7 @@ function settingsAbout() {
   return `<section class="panel reveal" data-set-about>
     <div class="panel-head"><h2>${I.spark}DayShirube</h2>
       <span class="set-agent-act">${SERVED ? appUpdateButton() : ""}${version ? `<span class="badge">${esc(tr("バージョン {0}", { 0: version }))}</span>` : ""}</span></div>
+    ${releaseRow()}
     ${links.map(([label, icon, url]) => `<a class="set-agent set-about-link" href="${url}" target="_blank" rel="noopener noreferrer" data-about-page>
         ${I[icon]}<span>${esc(tr(label))}</span>${I.arrow}</a>`).join("")}
     <a class="set-agent set-about-link" href="#/start">${I.target}<span>${esc(tr("はじめに（初回の設定）"))}</span>${I.arrow}</a>

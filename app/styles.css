@@ -3189,49 +3189,6 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 .srv-update { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 90; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: max-content; max-width: min(760px, calc(100% - 24px)); padding: 8px 10px 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 6px 24px rgb(0 0 0 / .12); font-size: calc(13px * var(--fs, 1)); color: var(--ink); }
 .srv-update > svg { color: var(--serious); flex: none; }
 .srv-update > span { flex: 1; min-width: 0; }
-.srv-update:has(.app-update-copy) {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  width: min(540px, calc(100% - 24px)); align-items: center;
-}
-.app-update-icon {
-  display: grid; place-items: center; width: 36px; height: 36px; flex: none;
-  border-radius: 10px; color: var(--accent); background: var(--accent-soft);
-}
-.app-update-icon svg { width: 19px; height: 19px; }
-.app-update-copy { display: grid; gap: 2px; min-width: 0; }
-.app-update-copy span { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
-.app-update-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.app-update-actions:empty { display: none; }
-.app-update-meter {
-  grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; min-width: 0;
-}
-.app-update-track {
-  flex: 1; min-width: 0; height: 6px; overflow: hidden;
-  border-radius: 99px; background: var(--accent-soft);
-}
-.app-update-fill {
-  width: var(--app-update-progress, 0%); height: 100%; border-radius: inherit;
-  background: var(--accent); transition: width .65s ease-out;
-}
-.app-update-track.moving .app-update-fill {
-  width: 38%; animation: app-update-sweep 1.5s ease-in-out infinite;
-}
-.app-update-percent {
-  min-width: 4ch; text-align: right; color: var(--ink-2);
-  font-variant-numeric: tabular-nums; font-size: calc(12px * var(--fs, 1));
-}
-@keyframes app-update-sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(270%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-update-fill { transition: none; }
-  .app-update-track.moving .app-update-fill { animation: none; }
-}
-@media (max-width: 520px) {
-  .srv-update:has(.app-update-copy) { grid-template-columns: auto minmax(0, 1fr); }
-  .app-update-actions:not(:empty) { grid-column: 2; }
-}
 /* 今日タブ: 作業の記録（today-worklog.js） */
 .wd-sec li { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); cursor: pointer; min-width: 0; }
 .wd-sec li::before { display: none; }

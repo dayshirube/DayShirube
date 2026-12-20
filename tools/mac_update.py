@@ -24,6 +24,7 @@ BUNDLE_ID = "com.dayshirube.app"
 APP_NAME = "DayShirube.app"
 VERSION_TAG = re.compile(r"v?((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))", re.ASCII)
 MAX_DMG = 512 * 1024 * 1024
+MAX_NOTES = 20_000   # characters of the GitHub release text shown before updating
 INTERVAL = 6 * 60 * 60
 STAGE_PREFIX = ".dayshirube-update-"
 CLEANUP_ENV = "DAYSHIRUBE_UPDATE_CLEANUP"
@@ -36,6 +37,7 @@ class Release:
     tag: str
     version: str
     size: int
+    notes: str = ""
 
     @property
     def url(self) -> str:
@@ -59,7 +61,8 @@ def release_from_payload(payload: dict, current: str) -> Release | None:
             continue
         size = asset.get("size")
         if type(size) is int and 0 < size <= MAX_DMG:
-            return Release(tag, version, size)
+            notes = payload.get("body")
+            return Release(tag, version, size, notes[:MAX_NOTES] if isinstance(notes, str) else "")
     return None
 
 
@@ -243,7 +246,8 @@ class Updater:
                     pass
             progress = min(100, received * 100 // self.release.size)
         return {"current": self.current, "version": self.release.version if self.release else None,
-                "phase": self.phase, "error": self.error, "progress": progress}
+                "phase": self.phase, "error": self.error, "progress": progress,
+                "notes": self.release.notes if self.release else ""}
 
     def status(self) -> dict:
         with self.lock:

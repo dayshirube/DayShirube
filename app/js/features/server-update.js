@@ -3,95 +3,27 @@
  * 待っていること・今すぐ切り替える操作・切り替わったあとの再読み込みを出す。この PC の画面（localhost）だけ。 */
 "use strict";
 
-const SRVUP = { started: null, el: null, html: "", hidden: "" };
-const APPUP = { data: null, requested: false, poll: 0, busy: false };
-const APP_UPDATE_WORKING = ["downloading", "verifying", "waiting", "installing"];
-
-function appUpdateState(state) {
-  const changed = Boolean(state) !== Boolean(APPUP.data);
-  APPUP.data = state;
-  if (changed) refreshDeveloperViews();
-}
-
-function appUpdateButton() {
-  return APPUP.data ? `<button class="btn sm" type="button" data-app-update-check>${I.refresh}${tr("アプリの更新を確認")}</button>` : "";
-}
-
-function appUpdateNotice(state, close) {
-  appUpdateState(state);
-  if (!state) return srvUpHide();
-  const { phase, error, current, version, progress } = state;
-  const installing = APP_UPDATE_WORKING.includes(phase);
-  if (installing || (phase === "checking" && APPUP.requested)) {
-    if (!APPUP.poll) APPUP.poll = setTimeout(() => { APPUP.poll = 0; srvUpCheck(); }, 1500);
-  }
-  if (phase === "current" && APPUP.requested) toast(tr("DayShirube は最新版です"));
-  if (phase === "error" && error === "check" && APPUP.requested) toast(tr("アプリの更新情報を確認できませんでした"), "err");
-  if (phase !== "checking") APPUP.requested = false;
-  if (!installing && phase !== "available" && !(phase === "error" && error === "install" && version)) return srvUpHide();
-
-  const headline = installing ? tr("DayShirube を更新中") : phase === "error" ? tr("DayShirube を更新できませんでした") : tr("DayShirube の新しい版があります");
-  const message = {
-    downloading: tr("更新ファイルをダウンロードしています。"),
-    verifying: tr("更新ファイルの署名と公証を確認しています。"),
-    waiting: tr("実行中のチャットなどが終わると、更新を適用します。"),
-    installing: tr("更新を適用しています。まもなく再起動します。"),
-    error: tr("時間をおいてもう一度お試しください。"),
-  }[phase] || tr("{0} から {1} へ更新できます。", { 0: current, 1: version });
-  const determinate = phase === "downloading" && Number.isFinite(progress);
-  const bar = installing && phase !== "waiting" ? `<div class="app-update-meter">
-    <div class="app-update-track${determinate ? "" : " moving"}" role="progressbar" aria-label="${esc(message)}">
-      <div class="app-update-fill"></div>
-    </div>${determinate ? '<span class="app-update-percent" aria-hidden="true"></span>' : ""}</div>` : "";
-  const action = installing ? "" : `<button class="btn sm primary" type="button" data-app-update-install ${APPUP.busy ? "disabled" : ""}>${tr(phase === "error" ? "もう一度試す" : "更新する")}</button>${close}`;
-  srvUpShow(`<div class="app-update-icon" aria-hidden="true">${I.refresh}</div>
-    <div class="app-update-copy"><strong>${esc(headline)}</strong><span>${esc(message)}</span></div>
-    <div class="app-update-actions">${action}</div>${bar}`, `app:${phase}:${version}`);
-  if (determinate && SRVUP.el) {
-    const value = Math.max(0, Math.min(100, Math.round(progress)));
-    const track = SRVUP.el.querySelector(".app-update-track");
-    track.setAttribute("aria-valuenow", String(value));
-    track.style.setProperty("--app-update-progress", `${value}%`);
-    const percent = SRVUP.el.querySelector(".app-update-percent");
-    if (percent.textContent !== `${value}%`) percent.textContent = `${value}%`;
-  }
-}
-
-async function appUpdateAction(action) {
-  if (APPUP.busy) return;
-  APPUP.busy = true;
-  SRVUP.hidden = "";
-  if (action === "check") {
-    APPUP.requested = true;
-    closeDrawer();
-    toast(tr("アプリの更新を確認しています…"));
-  }
-  try {
-    const state = await api("/api/app-update", { action, version: APPUP.data?.version });
-    appUpdateNotice(state, "");
-    if (action === "check") await srvUpCheck();
-  } catch {
-    APPUP.requested = false;
-    toast(tr("アプリの更新を開始できませんでした"), "err");
-  } finally {
-    APPUP.busy = false;
-  }
-}
+const SRVUP = { started: null, el: null, html: "", hidden: "" };   // the app update card (app-update.js) uses the same place
 
 function srvUpShow(html, key) {
   if (SRVUP.hidden === key) return srvUpHide();
   if (!SRVUP.el) {
     SRVUP.el = document.createElement("div");
-    SRVUP.el.className = "srv-update";
     SRVUP.el.setAttribute("role", "status");
     document.body.append(SRVUP.el);
   }
   if (SRVUP.el.dataset.key === key && SRVUP.html === html) return;
+  SRVUP.el.className = "srv-update";
   SRVUP.el.dataset.key = key;
   SRVUP.html = html;
   SRVUP.el.innerHTML = html;
 }
-function srvUpHide() { SRVUP.el?.remove(); SRVUP.el = null; }
+function srvUpHide() {
+  const el = SRVUP.el; SRVUP.el = null;
+  if (!el?.classList.contains("upc") || MOTION_REDUCE.matches) { el?.remove(); return; }
+  el.classList.add("leaving"); el.inert = true;   // the card lifts away
+  setTimeout(() => el.remove(), 260);
+}
 
 function codexManagedPreferencesError(text) {
   return String(text || "").includes("Failed to synchronize managed preferences");
@@ -135,11 +67,12 @@ async function srvUpCheck() {
   const started = r?.started || "old";
   const switched = SRVUP.started !== null && SRVUP.started !== started;
   SRVUP.started = started;
-  const updated = APPUP.data?.current && h.app_update?.current !== APPUP.data.current && h.app_update?.current === APPUP.data.version;
+  const before = APPUP.data?.current;
+  const updated = before && h.app_update?.current !== before && h.app_update?.current === APPUP.data.version;
   appUpdateState(h.app_update);
   const close = `<button class="icon-btn sm" data-srv-hide title="${tr("閉じる")}" aria-label="${tr("閉じる")}">${I.x}</button>`;
   if (updated) {
-    srvUpShow(`${I.check}<span>${esc(tr("DayShirube {0} に更新しました", { 0: h.app_update.current }))}</span><button class="btn sm primary" data-srv-reload>${tr("再読み込み")}</button>${close}`, "done:app:" + h.app_update.current);
+    appUpdateDone(h.app_update.current, before);
     return;
   }
   if (!r) {
@@ -159,14 +92,12 @@ async function srvUpCheck() {
   }
   if (switched) {
     srvUpShow(`<span>${tr("サーバーが新しい版になりました。画面も再読み込みしてください")}</span><button class="btn sm primary" data-srv-reload>${tr("再読み込み")}</button>${close}`, "done:" + started);
-  } else if (!SRVUP.el?.dataset.key.startsWith("done:")) appUpdateNotice(h.app_update, close);
+  } else if (!/^(done|news):/.test(SRVUP.el?.dataset.key || "")) appUpdateNotice(h.app_update, close);
 }
 
 document.addEventListener("click", async (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (!el) return;
-  if (el.closest("[data-app-update-check]")) return appUpdateAction("check");
-  if (el.closest("[data-app-update-install]")) return appUpdateAction("install");
   if (el.closest("[data-srv-hide]")) { SRVUP.hidden = SRVUP.el?.dataset.key || ""; srvUpHide(); return; }
   const restart = el.closest("[data-srv-restart]");
   if (restart) return restartDayShirube(restart);

@@ -1,0 +1,41 @@
+"""Release note articles (app/releases/) and the GitHub release text made from them."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CORE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CORE / "tools"))
+import release_articles  # noqa: E402
+
+
+class ReleaseArticlesTest(unittest.TestCase):
+    def test_current_version_has_articles(self):
+        version = (CORE / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertEqual(release_articles.problems(version), [])
+
+    def test_missing_article_and_version_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            words = {"title": "T", "summary": "S"}
+            (root / "index.json").write_text(json.dumps([{"version": "1.0.0", "date": "2026-12-01", "ja": words, "en": words}]))
+            for lang in release_articles.LANGUAGES:
+                (root / lang).mkdir()
+            (root / "en/1.0.0.md").write_text("Text\n\n![x](none.png)\n")
+            found = "\n".join(release_articles.problems("1.1.0", root))
+            for part in ("does not start with 1.1.0", "ja/1.0.0.md is missing", "no picture none.png"):
+                self.assertIn(part, found)
+
+    def test_github_text_splits_by_language(self):
+        english, japanese = release_articles.github_text("1.11.0").split("\n## 日本語\n")
+        self.assertIn("Your AI can now point at the screen", english)
+        self.assertIn("AI が、画面を指して話すように", japanese)
+        for part in (english, japanese):
+            self.assertNotIn("![", part)
+            self.assertNotIn("\n## ", part)
+            self.assertIn("SHA256SUMS", part.strip().split("\n\n")[-1])
+
+
+if __name__ == "__main__":
+    unittest.main()

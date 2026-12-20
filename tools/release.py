@@ -4,6 +4,7 @@
   python3 tools/release.py version             今の版を表示
   python3 tools/release.py bump <x.y.z>        VERSION を書き換え、CHANGELOG.md の先頭に版の見出しを作り、changelog.d/ の変更を取り込む
   python3 tools/release.py notes               changelog.d/ の変更を、今の版の見出しの下に取り込む（bump のあとに足した分）
+  python3 tools/release.py article [<版>]        リリースノートの記事（app/releases/）を点検し、GitHub のリリース文（英語・日本語）にして表示
   python3 tools/release.py prepush [--no-tests] push の前の仕上げ: changelog.d/ をまとめてコミットし、個人の情報・構文・テストを二重チェック（tools/prepush.py）
   python3 tools/release.py build               dist/DayShirube-<版>.zip を作る（Git で管理しているファイルだけ。個人のデータは入らない）
   python3 tools/release.py update <zip> [--yes] [--force]
@@ -292,9 +293,18 @@ def main(argv: list[str]) -> int:
         return 0
     if cmd == "bump" and len(argv) > 1:
         print(bump(argv[1]))
+        print("次に: リリースノートの記事を app/releases/ に書く（index.json と ja・en の本文）。点検は release.py article")
         return 0
     if cmd == "notes":
         print(f"changelog.d/ から {notes()} 行を取り込みました")
+        return 0
+    if cmd == "article":
+        import release_articles
+        v = argv[1] if len(argv) > 1 else version()
+        if found := release_articles.problems(version()):
+            print("\n".join("✗ " + p for p in found), file=sys.stderr)
+            return 1
+        print(release_articles.github_text(v), end="")
         return 0
     if cmd == "prepush":
         import prepush

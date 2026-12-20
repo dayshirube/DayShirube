@@ -48,7 +48,7 @@ function settingsBody(tab) {
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.("[data-set-tab]"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
-  if (a.dataset.setTab === setTab()) return;
+  if (a.dataset.setTab === setTab() && !releaseOpen()) return;   // from an article, the tab leads back to About
   history.pushState(history.state, "", a.getAttribute("href"));
   render(false); window.scrollTo(0, 0);
 });

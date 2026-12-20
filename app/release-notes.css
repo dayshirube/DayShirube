@@ -1,0 +1,55 @@
+/* Release notes (release-notes.js): an article on the left, the versions on the right */
+.rel { container: releases / inline-size; max-width: 1040px; }
+.rel-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); font-weight: 600; text-decoration: none; }
+.rel-back:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.rel-back svg { width: 16px; height: 16px; transform: scaleX(-1); transition: translate .25s var(--ease); }
+.rel-back:hover svg { translate: -3px 0; }
+.rel-cols { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 24px; align-items: start; }
+.rel-article { min-width: 0; margin: 0; padding: 0; overflow: hidden; animation: rel-in .45s var(--ease) both; }
+@keyframes rel-in { from { opacity: 0; transform: translateY(12px); } }
+
+.rel-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(28px, 6cqi, 60px) clamp(20px, 6cqi, 60px) clamp(24px, 4cqi, 40px); }
+.rel-aurora { position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .55; filter: blur(34px);
+  background: radial-gradient(38% 46% at 22% 30%, color-mix(in srgb, var(--accent) 48%, transparent), transparent 70%),
+    radial-gradient(34% 44% at 76% 22%, #9b7bff66, transparent 70%), radial-gradient(40% 40% at 58% 74%, #45c8ff4d, transparent 70%);
+  -webkit-mask: linear-gradient(#000 45%, transparent 78%); mask: linear-gradient(#000 45%, transparent 78%);
+  animation: rel-drift 18s ease-in-out infinite alternate; }
+@keyframes rel-drift { to { transform: translate(4%, 3%) rotate(8deg) scale(1.08); } }
+.rel-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 14px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.rel-meta b { color: var(--ink); font-size: calc(17px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.rel-hero h1 { margin: 0; font-size: calc(clamp(24px, 4.6cqi, 38px) * var(--fs, 1)); line-height: 1.35; letter-spacing: -.02em; text-wrap: balance; word-break: auto-phrase; }
+.rel-lead { max-width: 40em; margin: 14px 0 0; color: var(--ink-2); font-size: calc(15.5px * var(--fs, 1)); line-height: 1.8; }
+.rel-hero .btn { margin-top: 20px; }
+.rel-tag { padding: 2px 9px; border-radius: 99px; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 8%, transparent); font-size: calc(11.5px * var(--fs, 1)); font-style: normal; font-weight: 600; white-space: nowrap; }
+.rel-tag.new { color: #fff; background: var(--accent); }
+
+.rel-body { max-width: 720px; padding: 0 clamp(20px, 6cqi, 60px) 36px; font-size: calc(15px * var(--fs, 1)); line-height: 1.95; }
+.rel-body > :first-child { margin-top: 0; }
+.rel-body h2 { margin: 2.1em 0 .5em; padding: 0; border: 0; font-size: calc(20px * var(--fs, 1)); line-height: 1.5; letter-spacing: -.01em; }
+.rel-body li { margin: .35em 0; }
+.rel-body img { display: block; width: 100%; height: auto; margin: 20px 0 26px; border-radius: 14px; box-shadow: 0 0 0 1px var(--ring), 0 18px 44px -22px rgb(0 0 0 / .35); }
+.rel-next { display: flex; align-items: center; gap: 12px; padding: 20px clamp(20px, 6cqi, 60px); border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; transition: background .2s; }
+.rel-next:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.rel-next span { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.rel-next small { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
+.rel-next svg { width: 18px; height: 18px; flex: none; transition: transform .25s var(--ease); }
+.rel-next:hover svg { transform: translateX(4px); }
+
+.rel-rail { position: sticky; top: 12px; display: grid; gap: 2px; }
+.rel-rail a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 9px 12px; border-radius: 12px; color: var(--ink-2); text-decoration: none; font-size: calc(13.5px * var(--fs, 1)); transition: background .2s; }
+.rel-rail a:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.rel-rail a.on { color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.rel-rail b { font-variant-numeric: tabular-nums; }
+.rel-rail small { flex-basis: 100%; color: var(--ink-2); font-size: calc(11.5px * var(--fs, 1)); }
+.rel-rail .rel-more { justify-content: space-between; font-size: calc(12.5px * var(--fs, 1)); }
+.rel-more svg { width: 14px; height: 14px; }
+.rel-row > span { display: grid; gap: 1px; }
+.rel-row small { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
+
+@container releases (max-width: 680px) {
+  .rel-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .rel-rail { position: static; order: -1; display: flex; overflow-x: auto; }
+  .rel-rail a { flex: none; }
+  .rel-rail small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rel-article, .rel-aurora { animation: none; } }
