@@ -61,7 +61,8 @@ const fs=require('node:fs');
               bars:box.querySelectorAll('img').length};
           },bytes.toString('base64'));
           assert(content.table && content.links>0);
-          if(sample===record) assert(content.text.includes('未確認'));
+          if(name==='long') assert(content.text.includes('終端5') && !content.text.includes('未確認'));
+          else if(sample===record) assert(content.text.includes('未確認'));
           assert.equal(content.text.includes(sample.summary),name!=='table');
           assert.equal(content.bars,name==='report'?4:sample!==record?1:0);
           assert.equal(content.text.includes('→'),name!=='table');
@@ -87,7 +88,15 @@ const fs=require('node:fs');
         .map(([subject,value])=>({subject,criteria:[{label:'予約経路の構成比',value}],fact:subject+'からの予約は全体の'+value+'でした。',
           title:'予約経路別集計（架空）',url:'https://example.org/channels',date:'2026-01-10'})),
       questions:['経路別のキャンセル率に違いはあるか？']};
-    await p.evaluate(records=>localStorage.setItem('browser.reports.v1:'+D.root,JSON.stringify({records})),[record,legacy,mixed,long,trend,pie]);
+    const multi={...trend,id:'multi',topic:'貸し会議室の拠点別予約件数（サンプル）',
+      summary:'中央は10月に駅前を抜き、12月には216件に達しました。港は11月から12月にかけて48件増えました。',
+      findings:trend.findings.map((f,i)=>{
+        const criteria=['中央','駅前','港'].map((label,j)=>({label,value:[[216,120,165,144],[156,150,138,170],[108,48,82,60]][j][i]+'件'}));
+        return {...f,criteria,fact:f.subject+'は'+criteria.map(c=>c.label+c.value).join('、')+'でした。'};
+      }),questions:['12月に中央と港の予約が増えた要因は何か？']};
+    const five={...multi,id:'five',findings:multi.findings.map((f,i)=>({...f,criteria:[...f.criteria,
+      {label:'北口',value:(60+i*30)+'件'},{label:'南口',value:'30件'}]}))};
+    await p.evaluate(records=>localStorage.setItem('browser.reports.v1:'+D.root,JSON.stringify({records})),[record,legacy,mixed,long,trend,pie,multi,five]);
     await p.reload();
     await click('show');
     await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>{window.copied=t}}}));
@@ -185,6 +194,24 @@ const fs=require('node:fs');
       assert(await dlg.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
       await p.setViewportSize({width:1280,height:1024});
     }
+    await history(6); await click('view-report');
+    assert.equal(await dlg.locator('figure[data-chart=line]').count(),1);
+    const lines=dlg.locator('.wr-lines');
+    await lines.evaluate(img=>img.decode());
+    assert.match(await lines.getAttribute('alt'),/2025年9月 中央 120件 .*駅前 150件 .*港 48件/);
+    assert.deepEqual(await table.locator('tbody tr').first().locator('td').allTextContents(),['120件 [1]','150件 [1]','48件 [1]']);
+    if(process.env.WB_DOC) await dlg.locator('.wr-charts').screenshot({path:process.env.WB_DOC+'-multi.png'});
+    const block=(await office('multi',multi)).find(b=>b.kind==='charts');
+    assert.equal(block.charts.length,1);
+    assert.equal(block.charts[0].items[0].text,'中央 120件 [1] / 駅前 150件 [1] / 港 48件 [1]');
+    assert.equal(block.charts[0].png, (await lines.getAttribute('src')).split(',')[1]);
+    await history(7); await click('view-report');
+    await lines.evaluate(img=>img.decode());
+    assert.match(await lines.getAttribute('alt'),/北口 90件 .*南口 30件/);
+    if(process.env.WB_DOC) await dlg.locator('.wr-charts').screenshot({path:process.env.WB_DOC+'-five.png'});
+    await p.setViewportSize({width:390,height:844});
+    assert(await dlg.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+    await p.setViewportSize({width:1280,height:1024});
     await history(2); await click('view-table');
     const mixedCsv=await download('.csv');
     assert(mixedCsv.includes('50人 [1] / 60人 [3]') && mixedCsv.includes('注意事項'));

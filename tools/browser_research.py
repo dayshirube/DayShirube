@@ -26,6 +26,7 @@ findingsは裏付けがあるものだけ3〜6件。URLを創作しない。検�
 比較できる場合は、1件のfindingに1対象・1出典だけを記載。同一対象のsubjectは表記を統一する。
 全対象で共通の比較項目を最大5つ選び、同じ項目には同じlabelを使う。各出典で確認できた値だけをcriteriaに入れる。
 推移を調べるときは同じ系列の3〜6時点を各1件とし、subjectを観測時点（例：2025年、2025Q2、2025-04、2025-04-01）の同じ粒度でそろえる。資料の日付と区別する。
+複数の推移を比べる場合は同じ観測時点をsubjectにして、系列ごとに固有の短いlabelを全時点で統一する。同じ出典で確認した各系列を同じcriteriaに並べる。例：東店の予約件数、西店の予約件数。比較可能な同じ指標には同じ単位を使い、欠測値を補間したり別の出典の値を混ぜたりしない。
 内訳を調べるときは同じ資料の同一母集団に属する重複のない全区分を各1件とし、subjectを区分名、labelを「売上構成比」など、valueを出典どおりの百分率にする。合計を合わせるための補正や「その他」の捏造をしない。独立した率は構成比と呼ばない。
 推測して補わない。比較に適さない場合はsubjectを空文字、criteriaを空配列とする。
 根拠が弱いことや食い違いはquestionsに最大3件。根拠がなければfindingsは空にする。
@@ -135,6 +136,11 @@ body:has(figure img) h2{margin:12pt 0 5pt}
 body:has(figure img) :is(th,td){padding:4pt 6pt}
 body:has(figure img) .evidence{margin:3pt 0}
 body:has(figure img) .evidence :is(span,strong){padding:3pt 6pt}
+body:has(> .charts img){line-height:1.45}
+body:has(> .charts img) aside{margin-top:9pt;padding:6pt 10pt}
+body:has(> .charts img) h2{margin:9pt 0 4pt}
+body:has(> .charts img) :is(td,th){padding:3pt 6pt}
+body:has(> .charts img)>small:last-child{margin-top:8pt;padding-top:4pt}
 figure div{display:flex;align-items:baseline;justify-content:space-between;gap:5pt;font-size:9pt;margin-top:4pt}
 figure i{display:block;height:5pt;background:#e5edf1;border-radius:2pt}
 figure i i{background:#128878}

@@ -47,3 +47,27 @@ assert.equal(plot('構成比',names,shares,true).type,'bar');
 assert.equal(plot('構成比',names,['25%','25%','49.9%']).type,'bar');
 assert.equal(plot('構成比',names,['20人','35人','45人']).type,'bar');
 console.log('PASS: chronological ordering, interval sizes, source IDs and composition checks');
+
+function trends(columns) {
+  const data=new Map(months.map((date,i)=>[date,new Map(columns.map((values,j)=>['C'+j,
+    [values[i]].flat().filter(Boolean).map(text=>({text,source:{n:10*j+i}}))]))]));
+  return charts(data,columns.map((_,j)=>'C'+j));
+}
+const a=['80件','20件','40件'], b=['200件','160件','90件'], flat=['0件','0件','0件'];
+const counts=['10人','20人','40人'];
+const [combined,people]=trends([counts,a,b,flat]);
+assert.equal(combined.series.length,3);
+assert.equal(combined.max,200);
+assert.equal(combined.series[0].items.map(i=>i.percent).join(','),'10,20,40');
+assert.equal(combined.series[1].items.map(i=>i.refs[0]).join(','),'21,22,20');
+assert.equal(combined.series[2].items[0].percent,0);
+assert.equal(people.type,'line');
+assert.equal(people.series,undefined);
+assert.equal(trends([flat,flat]).length,0);
+assert.equal(trends([a,b,flat,a,b])[0].series.length,5);
+for(const incomplete of [['20件',null,'40件'],['20件','30人','40件'],['20件',['30件','31件'],'40件']]) {
+  const [single]=trends([a,incomplete]);
+  assert.equal(single.series,undefined);
+  assert.equal(single.items[0].percent,25);
+}
+console.log('PASS: shared scale, multiple units, constant series, incomplete and conflicting observations');
