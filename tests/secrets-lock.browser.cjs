@@ -24,6 +24,7 @@ const launchChromium = require('./browser-launch.cjs');
   await secret.locator('button[value=ok]').click();
   await secret.waitFor({ state: 'detached' });
   await page.waitForFunction((name) => MEMO.cur.text.trim() === `🔒『${name}』`, japanese);
+  await page.locator('.memo-note-actions [data-chat-pick]').click();
   await page.locator('[data-memo-save]').click();
   await page.waitForFunction(() => MEMO.cur.id && !MEMO.cur.dirty);
   const memoId = await page.evaluate(() => MEMO.cur.id);

@@ -201,7 +201,7 @@ PC チャットの高精度音声入力で優先したい製品名・人名・�
 |---|---|
 | `data/launcher.private.yaml` | ランチャーの「自分用」。画面の編集モードで作る |
 | チャットと会計帳簿の秘密情報 | Stripeの秘密鍵・制限付き鍵・Webhook署名用の秘密を検出する。メモは秘密の保管庫への参照に変え、チャットは送信と履歴保存の前に伏せ字にする。仕訳の保存時は拒否し、既存の摘要・履歴はCSV出力時に伏せる。過去の保存内容を一括変更しない。 |
-| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`） |
+| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`）。1件は `value`・`note`・`created`・`updated`・`changed`（値を変えた日時）と、パスワードのパックが使う `title`・`user`・`url`・`category`（work・private・dev）。すべて暗号化の中に入る。持ち出し用の控え `.dsvault` は scrypt で作った鍵で暗号化する（`tools/vault_backup.py`） |
 
 AI・AI ＋ Cloud の契約付与分と単発購入分は Cloud の Azure Table `Subscriptions` に利用者ID単位で保存します。契約期間、残高、利用予約、入金ごとの記録を持ちます。PC は `/me` から現在の残高を読み取ります。
 

@@ -1506,7 +1506,7 @@ def serve(port: int = 8765) -> None:
                         res = secrets_vault.action(DATA, req, MEMO_DIR)
                     except secrets_vault.Locked as ex:   # 画面はパスワードを聞いて、もう一度呼ぶ
                         return self._json(423, {"error": str(ex), "locked": True})
-                    if req.get("action") in ("get", "unlock", "lock", "lock-set", "lock-off"):
+                    if req.get("action") in ("get", "unlock", "lock", "lock-set", "lock-off", "export", "import-check"):
                         return self._json(200, res)
                     if res.get("renamed_in"):  # 名前を変えたら、参照を書き換えたメモをバックアップ（保管庫は Git に入らない）
                         with _BACKUP_LOCK:
