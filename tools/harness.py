@@ -344,7 +344,8 @@ def check_edits(ws, rules, changed, *, timeout, incomplete=False):
 
 
 class ChatGuard:
-    def __init__(self, ws: Path):
+    def __init__(self, ws: Path, *, summary_fn=None):
+        self.summary_fn = summary_fn
         self.ws = ws
         self.h = load(ws)
         self.names = protect_names(self.h)
@@ -370,6 +371,14 @@ class ChatGuard:
         """会話の始めに渡す今日の状況（Claude の SessionStart フックと同じ中身）。"""
         if "brief" not in self.h["on_start"]:
             return ""
+        if chat_job and self.summary_fn is not None:
+            # Reuse the loaded workspace reader. Remote workspaces still
+            # need the isolated hook to pull changes before building context.
+            import datetime as dt
+            import pcsync
+            if not pcsync.has_remote(self.ws):
+                from hooks import session_brief
+                return session_brief.build(self.ws, dt.date.today(), chat_job, self.summary_fn)
         env = {**os.environ, "BRIDGE_HOME": str(self.ws)}
         if chat_job:
             env["DAYSHIRUBE_CHAT_JOB"] = chat_job

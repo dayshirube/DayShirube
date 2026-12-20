@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -176,19 +177,14 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
     thread_id, turn_id, usage = None, None, None
     approved_key_item, key_form, pending, finished = None, None, None, None
     resource_timeout = None
+    pool = prompt = None
     try:
         _send(proc, id=1, method="initialize", params={
             "clientInfo": {"name": "DayShirube", "version": "1"}, **({"capabilities": {"experimentalApi": True}} if guard else {})})
-        # Prepare the first voice prompt during the handshake. Never start
-        # a turn with a partial prompt or expose internal failures.
+        # Let initialization and thread creation progress during the brief.
         if callable(message):
-            try:
-                message = message()
-            except Exception:
-                yield {"type": "turn.failed", "error": {"message": "会話の準備に失敗しました"}}
-                return
-        inputs = [{"type": "text", "text": message, "text_elements": []}]
-        inputs.extend({"type": "localImage", "path": str(path)} for path in images)
+            pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice-brief")
+            prompt = pool.submit(message)
         for line in proc.stdout:
             packet = json.loads(line)
             method, rid = packet.get("method"), packet.get("id")
@@ -227,6 +223,14 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                     if guard and (result.get("activePermissionProfile") or {}).get("id") != guard.profile:
                         yield {"type": "turn.failed", "error": {"message": "会計帳簿を守る設定を Codex に適用できなかったため、開始しませんでした"}}
                         return
+                    if prompt is not None:
+                        try:
+                            message = prompt.result(timeout=60)
+                        except Exception:
+                            yield {"type": "turn.failed", "error": {"message": "会話の準備に失敗しました"}}
+                            return
+                    inputs = [{"type": "text", "text": message, "text_elements": []}]
+                    inputs.extend({"type": "localImage", "path": str(path)} for path in images)
                     thread_id = result["thread"]["id"]
                     yield {"type": "thread.started", "thread_id": thread_id}
                     params = {"threadId": thread_id, "input": inputs}
@@ -327,4 +331,6 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
     finally:
         if resource_timeout is not None:
             resource_timeout.cancel()
+        if pool is not None:
+            pool.shutdown(wait=False)
         _close(proc)
