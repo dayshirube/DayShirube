@@ -66,6 +66,27 @@ class VoiceTest(unittest.TestCase):
             self.assertEqual(voice._recognize(decode, "Names.", 600, ""), confirmed)
             self.assertEqual(decode.call_args_list, [call("Names.", 600), call("", 0)])
 
+    def test_thanks_ending_is_verified_before_inserting_it(self):
+        body = "明日の予定を教えて。"
+        thanks = "ありがとうございました。"
+        for first, retry, expected in [
+            (body + thanks, body, body),
+            (body + thanks, "", body),
+            (body + thanks, body + thanks, body + thanks),
+            (thanks, "", ""),
+            (thanks, thanks, thanks),
+        ]:
+            with self.subTest(first=first, retry=retry):
+                decode = Mock(side_effect=[first, retry])
+                self.assertEqual(voice._recognize(decode, "Names.", 0, ""), expected)
+                self.assertEqual(decode.call_args_list, [call("Names.", 0), call("", 0)])
+
+    def test_thanks_inside_a_sentence_does_not_trigger_retry(self):
+        text = "ご対応ありがとうございましたと伝えてください。"
+        decode = Mock(return_value=text)
+        self.assertEqual(voice._recognize(decode, "Names.", 0, ""), text)
+        decode.assert_called_once_with("Names.", 0)
+
     def test_second_decode_still_loops_but_surrounding_words_survive(self):
         for loop, mora in [("じゃ" * 15, "じゃ"), ("じゃ、" * 5 + "じゃ", "じゃ"),
                            ("じゃジャ" * 4, "じゃ"), ("あ" * 12, "あ")]:

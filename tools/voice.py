@@ -214,6 +214,7 @@ def clean(text: str) -> str:
 
 
 CONVERSATION_CTX = 600
+THANKS_ENDING = re.compile(r"(?:^|(?<=[。.!！?？]))\s*ありがとうございました[。.!！?？\s]*$")
 
 
 def _recognize(decode: Callable[[str, int], str], prompt: str, audio_ctx: int, prev: str) -> str:
@@ -226,8 +227,11 @@ def _recognize(decode: Callable[[str, int], str], prompt: str, audio_ctx: int, p
     # original audio rather than deleting a potentially intentional repeat.
     half = len(compact) // 2
     doubled = audio_ctx == CONVERSATION_CTX and half >= 4 and compact[:half] == compact[half:]
-    if _has_repetition(text) or echoes_previous or doubled:
+    thanks = THANKS_ENDING.search(text)
+    if _has_repetition(text) or echoes_previous or doubled or thanks:
         retry = _trim_kana_loops(clean(decode("", 0)))
+        if thanks and not retry and not echoes_previous:
+            return _trim_kana_loops(text[:thanks.start()].rstrip())
         if not retry and not echoes_previous and _KANA_LOOP.search(text.translate(_TO_HIRAGANA)):
             return _trim_kana_loops(text)
         return retry
