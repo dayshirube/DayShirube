@@ -13,6 +13,69 @@ import notification_history as history
 
 
 class AllowanceWatchTest(unittest.TestCase):
+    def test_mixed_writers_recover_only_changed_provider(self):
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            profile = {"preferences": {watch.PREFERENCE: True}}
+            monitor = watch.Watch(folder, folder, lambda: profile, None, None)
+            calls = []
+            now = time.time()
+            def codex():
+                calls.append("codex")
+                monitor._save("codex", "Codex", "one", {"weekly": (now+len(calls), 80)}, {"weekly": now+900})
+            monitor.codex = codex
+            monitor.claude = monitor.cloud = monitor.antigravity = lambda: None
+            monitor.tick()
+            monitor.reconcile(100)
+            self.assertEqual(len(calls), 1)
+            # A still-running older server saves just the newer percentage.
+            history.record_allowance(folder, "codex", "Codex", watch.hashlib.sha256(b"one").hexdigest(),
+                                     {"weekly": (now+1.5, 80)})
+            profile["preferences"][watch.PREFERENCE] = False
+            monitor.reconcile(110)
+            self.assertEqual(len(calls), 1)
+            profile["preferences"][watch.PREFERENCE] = True
+            monitor.reconcile(120)
+            monitor.reconcile(140)
+            self.assertEqual(len(calls), 2)
+            with closing(history._connect(folder)) as db:
+                self.assertEqual(db.execute("SELECT a.observed=w.observed FROM ai_allowance a "
+                    "JOIN ai_allowance_window w USING(provider,bucket,account)").fetchone()[0], 1)
+            self.assertEqual(history.status(folder)["unread"], 0)
+
+    def test_recovery_is_bounded_and_never_probes_claude(self):
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            profile = {"preferences": {watch.PREFERENCE: True}}
+            monitor = watch.Watch(folder, folder, lambda: profile, None, None)
+            calls = []
+            monitor.cloud = lambda: calls.append("cloud")
+            monitor.claude = lambda *, allow_probe: calls.append(allow_probe)
+            now = time.time()
+            for provider, bucket, latest in [("bridge-ai", "included_fraction", "period_end"),
+                                              ("claude", "five_hour", "five_hour")]:
+                history.record_allowance(folder, provider, provider, "a", {bucket:(now-20, .5)},
+                                         resets={bucket:now+600})
+                history.record_allowance(folder, provider, provider, "a", {latest:(now-10, .5)})
+            monitor.reconcile(1)
+            monitor.reconcile(16)
+            self.assertEqual(calls, ["cloud", False])
+            monitor.reconcile(1+watch.POLL_SECONDS)
+            self.assertEqual(calls, ["cloud", False]*2)
+
+    def test_failure_does_not_skip_other_providers(self):
+        with tempfile.TemporaryDirectory() as path:
+            profile = {"preferences": {watch.PREFERENCE: True}}
+            monitor = watch.Watch(Path(path), Path(path), lambda: profile, None, None)
+            calls = []
+            def fail():
+                raise sqlite3.OperationalError("database busy")
+            monitor.codex = fail
+            monitor.antigravity = monitor.cloud = monitor.claude = lambda: calls.append(True)
+            with patch.object(sys, "stderr"):
+                monitor.tick()
+            self.assertEqual(len(calls), 3)
+
     def test_only_new_increases_notify_and_notification_survives_restart(self):
         with tempfile.TemporaryDirectory() as path:
             folder = Path(path)

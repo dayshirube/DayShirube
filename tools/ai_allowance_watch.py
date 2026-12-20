@@ -5,6 +5,8 @@ import hashlib
 import json
 import math
 import re
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import time
@@ -127,6 +129,7 @@ class Watch:
         self.claude_file = claude_file
         self.claude_refresh = claude_refresh
         self.claude_attempts = {}
+        self.retry_after = {}
 
     def _save(self, provider, label, identity, readings, resets):
         if readings and self._enabled():
@@ -158,7 +161,7 @@ class Watch:
                 resets = {}
                 self._save("antigravity", "Antigravity", identity[1], antigravity_readings(data, time.time(), resets), resets)
 
-    def claude(self):
+    def claude(self, *, allow_probe=True):
         import claude_setup
         from secrets_vault import agent_env
 
@@ -188,7 +191,7 @@ class Watch:
                 due.add((identity, name, reset))
         self.claude_attempts = {key: count for key, count in self.claude_attempts.items() if key in due}
         pending = [key for key in due if self.claude_attempts.get(key, 0) < 2]
-        if pending and self._enabled():
+        if allow_probe and pending and self._enabled():
             for key in pending:
                 self.claude_attempts[key] = self.claude_attempts.get(key, 0) + 1
             data = self.claude_refresh(store=False)
@@ -221,15 +224,45 @@ class Watch:
                 self._save("bridge-ai", "DayShirube AI", identity, values,
                            {"included_fraction": reset_seconds(allowance.get("period_end"))})
 
+    def _read(self, provider, read):
+        try:
+            read()
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, TypeError,
+                AttributeError, KeyError, sqlite3.Error) as error:
+            # Never log account names, provider responses or tokens.
+            sys.stderr.write(f"AI allowance {provider}: {type(error).__name__}\n")
+
     def tick(self):
-        for read in (self.codex, self.antigravity, self.cloud, self.claude):
+        for provider, read in self._providers().items():
             if not self._enabled():
                 return
-            try:
-                read()
-            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, TypeError, AttributeError):
-                # Local logins, older CLIs and network calls may fail independently.
-                continue
+            self._read(provider, read)
+
+    def _providers(self):
+        return {"codex": self.codex, "antigravity": self.antigravity,
+                "bridge-ai": self.cloud, "claude": self.claude}
+
+    def reconcile(self, now):
+        """Refresh only windows superseded by a balance-only writer. Never copy a reset."""
+        path = self.folder / "notifications.sqlite3"
+        if not path.is_file() or not self._enabled():
+            return
+        with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True, timeout=.3)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='ai_allowance_window'").fetchone():
+                return
+            # Older cloud clients wrote the period, but not its included fraction.
+            wall = time.time()
+            changed = {p for p, in db.execute("""
+                SELECT DISTINCT a.provider FROM ai_allowance a
+                JOIN ai_allowance_window w ON a.provider=w.provider AND a.account=w.account
+                  AND (a.bucket=w.bucket OR (a.provider='bridge-ai' AND a.bucket='period_end'
+                                             AND w.bucket='included_fraction'))
+                WHERE a.observed > w.observed AND a.observed BETWEEN ? AND ?
+            """, (wall-POLL_SECONDS, wall+60))}
+        for provider, read in self._providers().items():
+            if provider in changed and now >= self.retry_after.get(provider, 0) and self._enabled():
+                self.retry_after[provider] = now + POLL_SECONDS
+                self._read(provider, (lambda: self.claude(allow_probe=False)) if provider == "claude" else read)
 
     def run(self):
         next_check = 0
@@ -239,8 +272,10 @@ class Watch:
                 if not self._enabled():
                     next_check = 0
                 elif now >= next_check:
-                    self.tick()
                     next_check = now + POLL_SECONDS
+                    self.tick()
+                else:
+                    self.reconcile(now)
             except Exception as error:
                 sys.stderr.write(f"AI allowance watch failed: {type(error).__name__}\n")
             time.sleep(15)
