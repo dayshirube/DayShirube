@@ -22,6 +22,7 @@ function settingsAbout() {
     <a class="set-agent set-about-link" href="#/start">${I.target}<span>${esc(tr("はじめに（初回の設定）"))}</span>${I.arrow}</a>
     ${SERVED ? `<button type="button" class="set-agent set-about-link" data-about-licenses>
         ${I.book}<span>${esc(tr("ライセンス"))}</span>${I.arrow}</button>` : ""}
+    ${SERVED ? appRestoreRow() : ""}
   </section>`;
 }
 

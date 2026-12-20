@@ -18,5 +18,13 @@ Object.assign(UI_MESSAGES_EN, {
   "チャット待ち": "Wait for chats",
   "入れ替え": "Install",
   "再読み込みで切り替わります。": "Reload to switch to the new version.",
-  "DayShirube {0} になりました": "You're on DayShirube {0}"
+  "DayShirube {0} になりました": "You're on DayShirube {0}",
+  "安全のための更新があります": "Security update available",
+  "安全上の問題を直した版です。早めに更新してください。": "This version fixes a security problem. Please update soon.",
+  "要更新": "Update",
+  "安全上の問題を直した版です。git pull で {0} に更新してください。": "This version fixes a security problem. Update to {0} with git pull.",
+  "コマンドをコピー": "Copy command",
+  "ダウンロードページを開く": "Open download page",
+  "安全上の問題を直した版です。ダウンロードしたファイルを開いて更新してください。": "This version fixes a security problem. Open the downloaded file to update.",
+  "{0} のファイルをダウンロードして開くと、更新できます。": "Download and open the {0} file to update."
 });

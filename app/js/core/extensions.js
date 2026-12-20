@@ -219,7 +219,7 @@ function developerSections() {
         <span class="dev-status">${tr("拡張 API: {0}", { 0: esc(String(b.api_version || BRIDGE_API_VERSION)) })}</span></div>
       ${EXT_LOADED.length ? `<ul class="dev-list">${EXT_LOADED.map(row).join("")}</ul>` : `<p class="dev-note">${tr("まだありません。")}<code>python3 tools/tasks.py ext new &lt;id&gt;</code> ${tr("で雛形を作れます（本体の docs/extensions.md）。")}</p>`}
       ${SERVED ? "" : `<p class="dev-note">${tr("拡張は serve 経由で開いたときだけ読み込みます。")}</p>`}</section>
-    ${depsSection()}
+    ${b.git ? depsSection() : ""}
     <div class="dev-section">${appUpdateButton() || `<button type="button" class="btn sm" data-dev-help="update" aria-haspopup="dialog">${I.note}${tr("本体の更新方法")}</button>`}</div>`;
 }
 
@@ -256,7 +256,7 @@ function refreshDeveloperViews() {
 // ---- 部品（画面のライブラリ・PyYAML・Codex）の版と既知の脆弱性。サーバーが1日1回調べる（tools/deps.py） ----
 let DEPS = null, DEPS_BUSY = false;
 async function loadDeps(force = false) {
-  if (!SERVED) return;
+  if (!SERVED || !D.bridge?.git) return;   // a release gets its libraries with an app update
   try { DEPS = await api("/api/deps" + (force ? "?refresh=1" : "")); } catch (e) { DEPS = { error: e.message }; }
   renderChrome(); refreshDeveloperViews();
 }

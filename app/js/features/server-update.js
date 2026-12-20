@@ -3,7 +3,7 @@
  * 待っていること・今すぐ切り替える操作・切り替わったあとの再読み込みを出す。この PC の画面（localhost）だけ。 */
 "use strict";
 
-const SRVUP = { started: null, el: null, html: "", hidden: "" };   // the app update card (app-update.js) uses the same place
+const SRVUP = { started: null, el: null, html: "", hidden: "", hiddenAt: 0 };   // the app update card (app-update.js) uses the same place
 
 function srvUpShow(html, key) {
   if (SRVUP.hidden === key) return srvUpHide();
@@ -69,10 +69,11 @@ async function srvUpCheck() {
   SRVUP.started = started;
   const before = APPUP.data?.current;
   const updated = before && h.app_update?.current !== before && h.app_update?.current === APPUP.data.version;
+  const restored = !!APPUP.data?.restoring;
   appUpdateState(h.app_update);
   const close = `<button class="icon-btn sm" data-srv-hide title="${tr("閉じる")}" aria-label="${tr("閉じる")}">${I.x}</button>`;
   if (updated) {
-    appUpdateDone(h.app_update.current, before);
+    appUpdateDone(h.app_update.current, before, restored);
     return;
   }
   if (!r) {
@@ -98,7 +99,7 @@ async function srvUpCheck() {
 document.addEventListener("click", async (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (!el) return;
-  if (el.closest("[data-srv-hide]")) { SRVUP.hidden = SRVUP.el?.dataset.key || ""; srvUpHide(); return; }
+  if (el.closest("[data-srv-hide]")) { SRVUP.hidden = SRVUP.el?.dataset.key || ""; SRVUP.hiddenAt = Date.now(); srvUpHide(); return; }
   const restart = el.closest("[data-srv-restart]");
   if (restart) return restartDayShirube(restart);
   if (el.closest("[data-srv-reload]")) { location.reload(); return; }

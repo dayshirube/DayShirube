@@ -39,6 +39,25 @@ class MacUpdateTest(unittest.TestCase):
         self.assertIsNone(mac_update.release_from_payload({**payload, "prerelease": True}, "1.7.3"))
         self.assertIsNone(mac_update.release_from_payload({**payload, "tag_name": "../v1.8.0"}, "1.7.3"))
 
+    def test_security_fix_is_announced_to_every_older_version(self):
+        payload = {"tag_name": "v1.8.0", "assets": [{"name": "DayShirube-1.8.0.dmg", "state": "uploaded", "size": 4}]}
+
+        def found(body, current="1.7.3"):
+            return mac_update.release_from_payload({**payload, "body": body}, current)
+        fixed = found("New\n\n<!-- dayshirube-security: 1.7.5 -->\n")
+        self.assertTrue(fixed.security)            # fixed in between: skipping that version does not hide it
+        self.assertEqual(fixed.notes, "New")
+        self.assertFalse(found("New\n<!-- dayshirube-security: 1.7.5 -->", "1.7.5").security)
+        for body in ("New", None, "<!-- dayshirube-security: ..... -->"):
+            self.assertFalse(found(body).security)
+        self.assertTrue(found("x" * 99_999 + "<!-- dayshirube-security: 1.8.0 -->").security)
+        updater = mac_update.Updater(self.app, self.core, "1.7.3", Mock(), threading.RLock())
+        self.assertFalse(updater.status()["security"])
+        updater.release = fixed
+        self.assertTrue(updater.status()["security"])
+        updater.restoring = "1.7.2"
+        self.assertFalse(updater.status()["security"])
+
     def test_app_requirement_is_inline_and_includes_notarization(self):
         with patch.object(mac_update, "run") as runner:
             mac_update.verify_app(self.app, "trusted signature", assess=True)
@@ -105,7 +124,10 @@ class MacUpdateTest(unittest.TestCase):
               patch.object(mac_update, "run") as preflight,
               patch.object(mac_update.time, "sleep", side_effect=wait),
               patch.object(mac_update, "switch_and_restart", side_effect=install) as switch):
-            updater._stage_and_switch(self.update)
+            updater.before_switch = Mock(side_effect=OSError("disk full"))   # a failed copy of edited files must not stop the update
+            with self.assertLogs(mac_update.LOG, "ERROR"):
+                updater._stage_and_switch(self.update)
+        updater.before_switch.assert_called_once()
         switch.assert_called_once()
 
     def test_update_requires_official_app_core_and_bundle_version(self):

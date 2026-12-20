@@ -41,6 +41,27 @@ class ReleaseArticlesTest(unittest.TestCase):
         import mac_update
         self.assertEqual(release_articles.MAX_GITHUB, mac_update.MAX_NOTES)
 
+    def test_security_release_is_marked_for_the_app(self):
+        import mac_update
+        words = {"title": "T", "summary": "S"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = [{"version": v, "date": "2026-12-01", "ja": words, "en": words} for v in ("1.0.2", "1.0.1", "1.0.0")]
+            rows[1]["security"] = True
+            for lang in release_articles.LANGUAGES:
+                (root / lang).mkdir()
+                for row in rows:
+                    (root / lang / f"{row['version']}.md").write_text("Text\n")
+            (root / "index.json").write_text(json.dumps(rows))
+            self.assertEqual(release_articles.problems("1.0.2", root), [])
+            text = release_articles.github_text("1.0.2", root)
+            self.assertTrue(mac_update.fixes_security(text, "1.0.0"))
+            self.assertFalse(mac_update.fixes_security(text, "1.0.1"))
+            self.assertNotIn("dayshirube-security", release_articles.github_text("1.0.0", root))
+            rows[1]["security"] = "yes"
+            (root / "index.json").write_text(json.dumps(rows))
+            self.assertIn("security", release_articles.problems("1.0.2", root)[0])
+
     def test_github_text_splits_by_language(self):
         english, japanese = release_articles.github_text("1.11.0").split("\n## 日本語\n")
         self.assertIn("Your AI can now point at the screen", english)

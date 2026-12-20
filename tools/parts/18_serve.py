@@ -10,7 +10,10 @@ DEPS_FILE = GEN / "deps.json"   # 部品（画面のライブラリなど）の�
 
 
 def deps_status(force: bool = False) -> dict:
-    """前に調べた結果（1日以内）を返す。古ければ調べ直す（ネットに出す。送るのは部品の名前と版だけ）。"""
+    """前に調べた結果（1日以内）を返す。古ければ調べ直す（ネットに出す。送るのは部品の名前と版だけ）。
+    Only in a git checkout: people who use a release get tested libraries with an app update."""
+    if not (APP / ".git").exists():
+        return {"items": [], "counts": {}}
     import json
     try:
         old = json.loads(DEPS_FILE.read_text(encoding="utf-8"))
@@ -50,6 +53,7 @@ def serve(port: int = 8765) -> None:
     from functools import partial
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     import mac_update
+    import update_notice
     import pc_monitor
 
     def notify_pc_load(event):
@@ -1968,7 +1972,7 @@ def serve(port: int = 8765) -> None:
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/deps":  # 画面のライブラリを上げる（同じ大きな版の中で・取り下げと出たばかりの版は使わない）
-                if not self._local_ok():
+                if not self._local_ok() or not (APP / ".git").exists():
                     return self._json(403, {"error": "forbidden"})
                 try:
                     import deps
@@ -2033,6 +2037,8 @@ def serve(port: int = 8765) -> None:
                         return self._json(200, updater.check())
                     if isinstance(req, dict) and req.get("action") == "install" and isinstance(req.get("version"), str):
                         return self._json(200, updater.apply(req["version"]))
+                    if isinstance(req, dict) and req.get("action") == "restore" and isinstance(req.get("version"), str):
+                        return self._json(200, updater.restore(req["version"]))
                     raise ValueError("Invalid app update request")
                 except ValueError as ex:
                     return self._json(400, {"error": str(ex)})
@@ -2243,7 +2249,7 @@ def serve(port: int = 8765) -> None:
         request_queue_size = 128
 
     server = DesktopHTTPServer if managed_desktop else ThreadingHTTPServer
-    updater = mac_update.Updater.for_server(APP, busy, _CHAT_LOCK)
+    updater = mac_update.Updater.for_server(APP, busy, _CHAT_LOCK) or update_notice.Notice.for_server(APP, GEN / "update-check.json")
     with server(("127.0.0.1", port), partial(H, directory=str(APP / "app"))) as httpd:
         recur_once()
         _migrate_old_outputs()
@@ -2276,7 +2282,10 @@ def serve(port: int = 8765) -> None:
         import autoreload
         autoreload.start(APP / "tools", lambda: busy() or bool(updater and updater.status()["phase"] == "installing"), stop_busy)
         if updater:
-            mac_update.cleanup_previous(updater.app, APP)
+            if isinstance(updater, mac_update.Updater):
+                updater.before_switch = lambda: core_edits.save(APP, ROOT)
+                mac_update.cleanup_previous(updater.app, APP)
+                updater.find_previous()
             threading.Thread(target=updater.poll, daemon=True).start()
         if managed_desktop:
             def close_with_desktop():

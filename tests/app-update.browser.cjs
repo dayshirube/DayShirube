@@ -13,11 +13,13 @@ async function open(options = {}, storage = {}) {
   page.on('pageerror', error => page.errors.push(error.message));
   page.state = { current: '1.0.0', version: '99.0.0', phase: 'available', error: null, progress: null, notes };
   page.installs = 0;
+  page.restores = [];
   await page.addInitScript(items => { for (const [k, v] of Object.entries(items)) if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, storage);
   await page.route(url => url.pathname === '/api/health', route => route.fulfill({ json: {
     workspace: '/example', core: '/example/core', chats: 0, reload: { started: 'same', pending: false }, app_update: page.state } }));
   await page.route(url => url.pathname === '/api/app-update', route => {
     if (route.request().postDataJSON().action === 'install') { page.installs++; Object.assign(page.state, { phase: 'downloading', progress: 0 }); }
+    if (route.request().postDataJSON().action === 'restore') { page.restores.push(route.request().postDataJSON().version); Object.assign(page.state, { phase: 'verifying', version: page.state.previous, restoring: true }); }
     return route.fulfill({ json: page.state });
   });
   page.step = async change => { if (page.state) Object.assign(page.state, change); await page.waitForFunction(() => typeof srvUpCheck === 'function' && document.querySelector('#view')?.childElementCount); await page.evaluate(() => srvUpCheck()); };
@@ -92,6 +94,150 @@ async function closedCardStaysReachable() {
   await page.finish();
 }
 
+async function securityUpdate() {
+  const page = await open();
+  page.state.security = true;
+  await page.goto(origin + '/#/today', { waitUntil: 'commit' });
+  await page.step({});
+  const card = page.locator('.upc:not(.leaving)'), foot = page.locator('.foot-security');
+  const pressFoot = async () => {   // the sidebar shows while the pointer is at the left edge
+    await page.mouse.move(8, 300);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.sidebar')).opacity === '1');
+    if (shots) await page.screenshot({ path: shots + '/security-later.png' });
+    await foot.click();
+    await page.mouse.move(700, 300);
+  };
+  await card.getByText('安全のための更新があります').waitFor();
+  assert.deepEqual(await card.getByRole('button').allInnerTexts(), ['あとで', '更新する']);
+  assert.equal(await card.getByRole('link').count(), 0);
+  if (shots) await page.screenshot({ path: shots + '/security-update.png' });
+  // "Later" closes the card for a day; the sidebar keeps it in view and brings it back
+  await card.getByRole('button', { name: 'あとで' }).click();
+  await page.step({});
+  assert.equal(await card.count(), 0);
+  await pressFoot();
+  await card.waitFor();
+  await card.getByRole('button', { name: 'あとで' }).click();
+  await page.evaluate(() => { SRVUP.hiddenAt -= 25 * 60 * 60 * 1000; });
+  await page.step({});
+  await card.waitFor();
+  // Someone who went back from this version is not asked again, but can still find it
+  await card.getByRole('button', { name: 'あとで' }).click();
+  await page.evaluate(() => { SRVUP.hidden = ''; });
+  await page.step({ skipped: true });
+  assert.equal(await card.count(), 0);
+  await pressFoot();
+  await card.getByRole('button', { name: '更新する' }).click();
+  assert.equal(page.installs, 1);
+  await card.getByText('DayShirube を更新中').waitFor();
+  assert.equal(await foot.count(), 0);
+  assert.equal(await page.locator('.upc.security').count(), 0);
+  await page.finish();
+}
+
+// Windows and the release ZIP: the same card, but its button leads to the download page
+async function downloadPage() {
+  const page = await open();
+  const link = 'https://github.com/dayshirube/DayShirube/releases/tag/v99.0.0';
+  Object.assign(page.state, { page: link, setup: true });
+  await page.goto(origin + '/#/settings?tab=about', { waitUntil: 'commit' });
+  await page.step({});
+  const card = page.locator('.upc:not(.leaving)'), go = card.getByRole('link', { name: 'ダウンロードページを開く' });
+  await card.getByText('99.0.0 のファイルをダウンロードして開くと、更新できます。').waitFor();
+  assert.equal(await go.getAttribute('href'), link);
+  assert.equal(await go.getAttribute('target'), '_blank');
+  assert.equal(await page.locator('[data-set-about]').getByRole('link', { name: '99.0.0 に更新する' }).getAttribute('href'), link);
+  if (shots) await page.screenshot({ path: shots + '/download-page.png' });
+  await card.getByRole('link', { name: '変更点を見る' }).click();
+  assert.equal(await page.locator('.rel-article').getByRole('link', { name: '99.0.0 に更新する' }).getAttribute('href'), link);
+  await page.step({ security: true, version: '99.0.1' });
+  await card.getByText('安全のための更新があります').waitFor();
+  await card.getByText('ダウンロードしたファイルを開いて更新してください。').waitFor();
+  await go.waitFor();
+  assert.deepEqual(await card.getByRole('button').allInnerTexts(), ['あとで']);
+  if (shots) await page.screenshot({ path: shots + '/download-security.png' });
+  assert.equal(await page.locator('[data-app-update-install]').count(), 0);
+  assert.equal(page.installs, 0);
+  await page.finish();
+}
+
+// A git checkout: only a security update is announced, with the command to copy
+async function gitCheckout() {
+  const page = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
+  Object.assign(page.state, { phase: 'current', version: null, notes: '', command: 'git -C /example/core pull' });
+  await page.goto(origin + '/#/settings?tab=about', { waitUntil: 'commit' });
+  await page.step({});
+  const card = page.locator('.upc:not(.leaving)'), copy = card.getByRole('button', { name: 'コマンドをコピー' });
+  assert.equal(await card.count(), 0);
+  assert.equal(await page.locator('[data-app-update-check], [data-app-update-copy]').count(), 0);
+  await page.evaluate(() => { window.copied = []; navigator.clipboard.writeText = async text => { window.copied.push(text); }; });
+  await page.step({ phase: 'available', version: '99.0.0', security: true, page: 'https://github.com/dayshirube/DayShirube/releases/tag/v99.0.0' });
+  await card.getByText('安全上の問題を直した版です。git pull で 99.0.0 に更新してください。').waitFor();
+  if (shots) await page.screenshot({ path: shots + '/git-security.png' });
+  assert.deepEqual((await card.getByRole('button').allInnerTexts()).map(t => t.trim()), ['あとで', 'コマンドをコピー']);
+  assert.equal(await page.locator('[data-app-update-install], [data-app-update-page]').count(), 0);
+  await copy.click();
+  await page.getByText('コマンドをコピーしました。ターミナルに貼り付けて実行してください').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.copied), ['git -C /example/core pull']);
+  await page.finish();
+}
+
+// Libraries are listed in a git checkout only; a release does not even ask for them
+async function librariesOnlyInCheckout() {
+  const page = await open();
+  page.state = null;
+  let asked = 0;
+  await page.route(url => url.pathname === '/api/deps', route => { asked++; return route.fulfill({ json: { items: [{ name: 'marked', version: '1.0.0', status: 'ok' }], counts: {} } }); });
+  await page.goto(origin + '/#/settings?tab=developer', { waitUntil: 'commit' });
+  await page.locator('.set-developer').waitFor();
+  for (const git of [true, false]) {
+    await page.evaluate(async git => { D.bridge.git = git; DEPS = null; await loadDeps(); render(false); }, git);
+    const before = asked;
+    assert.equal(await page.locator('.deps-sec').count(), git ? 1 : 0);
+    await page.evaluate(() => loadDeps());
+    assert.equal(asked, git ? before + 1 : before);
+  }
+  await page.finish();
+}
+
+async function goingBack() {
+  const page = await open();
+  Object.assign(page.state, { current: '99.0.0', version: null, phase: 'current', previous: '1.0.0', notes: '' });
+  await page.goto(origin + '/#/settings?tab=about', { waitUntil: 'commit' });
+  await page.step({});
+  const card = page.locator('.upc:not(.leaving)'), row = page.locator('[data-set-about] [data-app-restore]');
+  await row.getByText('前の版（1.0.0）に戻す').waitFor();
+  if (shots) await page.screenshot({ path: shots + '/restore-row.png' });
+  await row.click();
+  const dialog = page.locator('dialog[open]');
+  await dialog.getByText('DayShirube 1.0.0 に戻しますか？').waitFor();
+  if (shots) await page.screenshot({ path: shots + '/restore-ask.png' });
+  assert.deepEqual(page.restores, []);
+  await dialog.getByRole('button', { name: '戻す', exact: true }).click();
+  await card.getByText('前の版に戻しています').waitFor();
+  assert.deepEqual(page.restores, ['1.0.0']);
+  assert.equal(await row.count(), 0);
+  assert.equal(await card.locator('.upc-steps li:visible').count(), 3);   // no download
+  await page.step({ phase: 'waiting' });
+  await card.getByText('実行中のチャットなどが終わると、前の版に戻します。').waitFor();
+  if (shots) await card.screenshot({ path: shots + '/restoring.png' });
+  await page.step({ phase: 'error', error: 'install' });
+  await card.getByText('前の版に戻せませんでした').waitFor();
+  await page.step({ phase: 'installing', error: null });
+  // Back on the old version: the version they left is not suggested, but Settings still has it
+  await page.step({ phase: 'available', current: '1.0.0', version: '99.0.0', previous: null, restoring: false, skipped: true });
+  await card.getByText('DayShirube 1.0.0 に戻しました').waitFor();
+  assert.equal(await card.getByRole('button', { name: '変更点を見る' }).count(), 0);
+  await card.locator('[data-srv-hide]').click();
+  await page.reload();
+  await page.step({});
+  assert.equal(await card.count(), 0);
+  await page.locator('[data-set-about]').getByRole('button', { name: '99.0.0 に更新する' }).waitFor();
+  await page.step({ version: '99.0.1', skipped: false });   // a newer one is suggested again
+  await card.getByText('1.0.0 から 99.0.1 へ更新できます。').waitFor();
+  await page.finish();
+}
+
 async function articles() {
   const page = await open();
   page.state = null;   // not the Mac release: articles only
@@ -135,7 +281,7 @@ async function newsAfterUpdate() {
 
 (async () => {
   // Two at a time: more browsers loading at once time out on a busy machine
-  for (const pair of [[wholeUpdate, newsAfterUpdate], [closedCardStaysReachable, articles]]) {
+  for (const pair of [[wholeUpdate, newsAfterUpdate], [closedCardStaysReachable, articles], [goingBack, securityUpdate], [librariesOnlyInCheckout, downloadPage], [gitCheckout]]) {
     await Promise.all(pair.map(run => run().catch(error => { error.message = run.name + ': ' + error.message; throw error; })));
   }
   console.log('ok app-update');

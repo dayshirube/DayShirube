@@ -118,7 +118,7 @@ function releaseNotesView(want) {
           <p class="rel-meta"><b>${esc(x.version)}</b>${x.date ? `<time datetime="${esc(x.date)}">${esc(releaseDate(x.date))}</time>` : ""}${tag(x)}</p>
           <h1>${esc(x.title || tr("DayShirube {0} の変更点", { 0: x.version }))}</h1>
           ${x.summary ? `<p class="rel-lead">${esc(x.summary)}</p>` : ""}
-          ${x.pending && APPUP.data.phase === "available" ? `<button type="button" class="btn primary" data-app-update-install>${I.refresh}${esc(tr("{0} に更新する", { 0: x.version }))}</button>` : ""}
+          ${x.pending && APPUP.data.phase === "available" ? appUpdateGo("btn primary", `${I.refresh}${esc(tr("{0} に更新する", { 0: x.version }))}`) : ""}
         </header>
         <div class="md-body rel-body">${releaseArticle(x)}</div>
         <a class="rel-all" href="${RELEASE_CHANGES(x.version)}" target="_blank" rel="noopener noreferrer">${esc(tr("すべての変更を GitHub で見る"))}${I.arrow}</a>

@@ -533,6 +533,8 @@ if __name__ == "__main__":
         print("\n".join(fetch(a[1:])))
     elif a[0] == "bundle-licenses" and a[1:]:
         print("\n".join(bundle_licenses(n) for n in a[1:]))
+    elif a[0] == "update" and not (CORE / ".git").exists():
+        sys.exit("Libraries are updated only in the git checkout. A release gets them with an app update.")
     elif a[0] == "update":
         names = [x for x in a[1:] if not x.startswith("--")]
         done = update(names or None, major="--major" in a, now="--now" in a)

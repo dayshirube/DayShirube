@@ -39,6 +39,8 @@ os.environ['BRIDGE_HOME'] = str(workspace)
 sys.path.insert(0, str(core / 'tools'))
 import tasks
 # 外のサービス・アカウントにつながないようにする
+import update_notice
+update_notice.latest_release = lambda *args: None   # no request to GitHub
 tasks.deps_status = lambda **kwargs: {'items': [], 'counts': {}, 'checked_at': '2026-11-21T00:00:00'}
 tasks.refresh_icons = lambda **kwargs: {}
 tasks.plan_notify_loop = lambda: None

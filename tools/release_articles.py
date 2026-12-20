@@ -1,6 +1,7 @@
 """Release note articles that ship with the app (app/releases/), and the GitHub release text made from them.
 
 app/releases/index.json lists the versions, newest first, with a title and a summary per language.
+"security": true on a version makes the app announce it as a security update.
 app/releases/<ja|en>/<version>.md holds the article. The app shows them in Settings → About (release-notes.js),
 and reads the GitHub text of a version it has not installed yet: English first, then "## 日本語".
 """
@@ -60,6 +61,8 @@ def problems(version: str, root: Path = ROOT) -> list[str]:
     for row in rows:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", row.get("date", "")):
             out.append(f"{row['version']}: no date")
+        if row.get("security", True) is not True:
+            out.append(f"{row['version']}: \"security\" is true or left out")
         for lang in LANGUAGES:
             words = row.get(lang) or {}
             if not words.get("title") or not words.get("summary"):
@@ -89,4 +92,8 @@ def github_text(version: str, root: Path = ROOT) -> str:
         body = re.sub(r"^## ", "### ", body, flags=re.M).strip()           # "## 日本語" separates the languages
         return f"**{row[lang]['title']}**\n\n{row[lang]['summary']}\n\n{body}\n\n{DOWNLOAD[lang].format(v=version, changes=CHANGES.format(v=version))}"
 
-    return f"{part('en')}\n\n## 日本語\n\n{part('ja')}\n"
+    # Invisible on GitHub. The app compares it with the running version (mac_update.fixes_security).
+    released = [r for r in index(root) if tuple(map(int, r["version"].split("."))) <= tuple(map(int, version.split(".")))]
+    fixed = next((r["version"] for r in released if r.get("security")), None)
+    mark = f"\n<!-- dayshirube-security: {fixed} -->\n" if fixed else ""
+    return f"{part('en')}\n\n## 日本語\n\n{part('ja')}\n{mark}"

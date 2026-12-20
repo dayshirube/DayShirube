@@ -235,8 +235,10 @@ function footMe() {
   return `<a class="foot-me" href="#/settings?tab=account" title="${esc(own ? `${own} · ${tr("アカウント")}` : name)}">
     <span class="foot-avatar" aria-hidden="true">${icon ? `<img alt="" src="${esc(icon)}">` : own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
 }
-// A known vulnerability stays visible here in a Git working copy; the rest of the version details live in Settings.
+// A security update stays visible here after its card is closed, and a known vulnerability in a Git working copy.
+// The rest of the version details live in Settings.
 function footAlert() {
+  if (typeof appUpdateSecurity === "function" && appUpdateSecurity()) return `<button type="button" class="foot-alert foot-security" data-app-update-show title="${tr("安全のための更新があります")}" aria-label="${tr("安全のための更新があります")}">${I.shield}<span>${tr("要更新")}</span></button>`;
   return D.bridge?.git && DEPS?.counts?.vuln ? `<a class="foot-alert" href="#/settings?tab=developer">${depsBadge()}</a>` : "";
 }
 function renderChrome() {
