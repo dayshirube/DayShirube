@@ -91,6 +91,7 @@ function render(animate = true, opts = {}) {
     y: window.scrollY,
     sc: $$(SCROLLERS, view).map((el) => [el.className + "|" + (el.dataset.pane || ""), el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 120]),
     open: $$("details[open]:not(.doc-dir)", view).map(detailKey),
+    budget: r === "settings" ? $(".usage-budget details[open] input[name=quota]:enabled", view) : null,
     modelMenu: r === "settings" ? settingsChatModelMenuState(view) : null,
     act: document.activeElement,
     sel: (() => { const a = document.activeElement; return a && "selectionStart" in a ? [a.selectionStart, a.selectionEnd] : null; })(),
@@ -119,6 +120,14 @@ function render(animate = true, opts = {}) {
       $$(SCROLLERS, view).forEach((el) => { const k = keep.sc.find((x) => x[0] === el.className + "|" + (el.dataset.pane || "")); if (el.classList.contains("support-log")) { el.scrollTop = !k || k[2] ? el.scrollHeight : k[1]; return; } if (k) el.scrollTop = el.classList.contains("chat-log") && chatPinned(el.dataset.pane) ? el.scrollHeight : k[1]; });
       window.scrollTo(0, keep.y);
       const a = keep.act;
+      // Account refreshes repaint the usage tab even while the budget is being edited.
+      if (keep.budget) {
+        const input = $(".usage-budget details[open] input[name=quota]:enabled", view);
+        if (input && input.defaultValue === keep.budget.defaultValue) {
+          input.replaceWith(keep.budget);
+          if (a === keep.budget) a.focus({ preventScroll: true });
+        }
+      }
       if (a && a.matches?.(".chat-input, #memoTitle, #memoText, #packSearch, #guideSearch, [data-support-form] [id]")) {
         let n = a.classList.contains("chat-input") ? $(`.chat-input[data-pane="${a.dataset.pane}"]`) : $("#" + a.id);
         // 中身が同じなら、書いていた入力欄そのものを戻す（⌘Z の取り消し履歴や拡張がつけた状態を保つ）

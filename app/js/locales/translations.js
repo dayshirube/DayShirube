@@ -450,6 +450,7 @@ const UI_TRANSLATIONS = {
   "毎月のAI利用枠": ["每月 AI 额度", "每月 AI 額度", "월간 AI 이용 한도", "Hạn mức AI hằng tháng", "Cuota mensual de IA", "Cota mensal de IA", "Monatliches KI-Kontingent", "Quota mensuel d’IA"],
   "支払いは Stripe で手続きします。": ["付款通过 Stripe 办理。", "付款透過 Stripe 辦理。", "결제는 Stripe에서 처리합니다.", "Thanh toán được xử lý qua Stripe.", "Los pagos se gestionan con Stripe.", "Os pagamentos são processados pelo Stripe.", "Zahlungen werden über Stripe abgewickelt.", "Les paiements sont gérés par Stripe."],
   "プランのAI利用枠": ["套餐的 AI 额度", "方案的 AI 額度", "요금제의 AI 이용 한도", "Hạn mức AI của gói", "Cuota de IA del plan", "Cota de IA do plano", "KI-Kontingent des Tarifs", "Quota d’IA du forfait"],
+  "解約予定日 {0}（日本時間）": ["计划取消日期：{0}（日本时间）", "預定取消日期：{0}（日本時間）", "해지 예정일 {0}(일본 시간)", "Dự kiến hủy vào {0} (giờ Nhật Bản)", "Cancelación prevista para el {0} (hora de Japón)", "Cancelamento previsto para {0} (horário do Japão)", "Kündigung zum {0} (japanische Zeit)", "Résiliation prévue le {0} (heure du Japon)"],
   "契約を確認": ["查看合约", "查看合約", "계약 확인", "Xem hợp đồng", "Ver el contrato", "Ver o contrato", "Vertrag ansehen", "Voir le contrat"],
   "予算目安は未設定です": ["尚未设置预算参考", "尚未設定預算參考", "예산 기준이 설정되지 않았습니다", "Chưa đặt ngân sách", "No hay presupuesto definido", "Nenhum orçamento definido", "Kein Budget festgelegt", "Aucun budget défini"],
   "今月の用途別内訳": ["本月各用途明细", "本月各用途明細", "이번 달 용도별 내역", "Mức dùng theo mục đích tháng này", "Uso por finalidad este mes", "Uso por finalidade neste mês", "Nutzung nach Zweck diesen Monat", "Utilisation par usage ce mois-ci"],

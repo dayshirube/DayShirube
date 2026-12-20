@@ -207,6 +207,9 @@ With **Research and verify with two AIs**, Claude Code and Codex read the same f
 
 See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
 
+- On a paid plan, select **View plan details** to see your account email and next renewal date or scheduled cancellation date. Select **Change plan, billing & cancellation** to manage your subscription.
+- Select **Edit budget**, enter a monthly amount in US dollars for your personal API key on this PC, and select **Save**. Save a blank amount or zero to remove the budget. Raising this month’s budget does not purchase extra plan allowance.
+
 If you turn on **Show an in-app notification when an AI allowance increases** in Settings → Notifications, **AI quota left** appears in [AI Agents](#/claude) once readings arrive. For DayShirube AI, only the monthly allowance counts. When a reset is within 24 hours and there are enough readings, it predicts how much will be left at your current pace. Press the prediction to see the readings behind it.
 
 In a new chat on your PC, press the AI’s name and choose **Auto-select AI**. Use **Preferred AI by task type** to say which AI is good at what, and **Usage policy** to set how much must be left before sending. **Save settings** sends nothing. Check the AI and permission shown, then press the **Send with …** button to start with that AI’s default model. If there’s no match, choose an AI yourself.

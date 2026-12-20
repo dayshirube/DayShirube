@@ -98,16 +98,26 @@ function settingsAutoHandoff(prefs, agents, key) {
       cls: "set-pick set-pick-end", disabled: SETTINGS.saving, groups: [{ items }] })}</div>`;
 }
 
-// Bridge AI の使える量の枠（tools/bridge_ai_quota.py）。残りは割合で見せ、使い切ったら軽いモデルで続ける
-function settingsQuota(a) {
+// Both settings tabs edit the same local budget.
+function settingsQuotaControls(a) {
   const q = a.quota, dis = SETTINGS.saving ? "disabled" : "";
-  const form = `<form class="set-quota-form" data-set-quota>${tr("月 $")}${DSUI.stepper({ name: "quota", value: q ? q.monthly_usd : "", min: 0, max: 1000, placeholder: tr("なし"), label: tr("月の予算（ドル）") })}<button class="btn sm" type="submit" ${dis}>${tr("保存")}</button></form>`;
-  if (!q) return `${form} <small class="sub">${tr("自分のAPIキーで使う月の予算です。")}</small>`;
+  const form = `<form class="set-quota-form" data-set-quota>${tr("月 $")}${DSUI.stepper({ name: "quota", disabled: SETTINGS.saving, value: q ? q.monthly_usd : "", min: 0, max: 1000, placeholder: tr("なし"), label: tr("月の予算（ドル）") })}<button class="btn sm" type="submit" ${dis}>${tr("保存")}</button></form>`;
+  if (!q) return form;
+  return `<div class="set-quota-actions">${form}<button class="btn sm" data-set-quota-topup ${dis}>${tr("今月の予算目安を +${0}", { 0: a.topup_usd })}</button></div>`;
+}
+
+function settingsQuotaAmounts(q) {
+  return `<small class="sub">$${q.used_usd.toFixed(2)} / $${q.total_usd.toFixed(0)}${q.extra_usd ? tr("（足した分 ${0}）", { 0: q.extra_usd }) : ""}</small>`;
+}
+
+function settingsQuota(a) {
+  const q = a.quota, controls = settingsQuotaControls(a);
+  if (!q) return `${controls} <small class="sub">${tr("自分のAPIキーで使う月の予算です。")}</small>`;
   const left = q.remaining_pct;
-  return `<div class="set-quota"><div class="set-quota-head"><b>${tr("残り")} ${left}%</b><small class="sub">$${q.used_usd.toFixed(2)} / $${q.total_usd.toFixed(0)}${q.extra_usd ? tr("（足した分 ${0}）", { 0: q.extra_usd }) : ""}</small>
+  return `<div class="set-quota"><div class="set-quota-head"><b>${tr("残り")} ${left}%</b>${settingsQuotaAmounts(q)}
       ${q.over ? `<span class="badge st-waiting">${I.alert}${tr("軽いモデルで動作中")}</span>` : ""}</div>
     <div class="t-kids-bar set-quota-bar${left <= 20 ? " low" : ""}"><i style="width:${left}%"></i></div>
-    <div class="set-quota-actions">${form}<button class="btn sm" data-set-quota-topup ${dis}>${tr("今月の予算目安を +${0}", { 0: a.topup_usd })}</button></div></div>`;
+    ${controls}</div>`;
 }
 async function settingsSaveQuota(body, done) {
   if (SETTINGS.saving) return;

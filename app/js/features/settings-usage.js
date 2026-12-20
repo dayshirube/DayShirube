@@ -81,11 +81,26 @@ function trialUsageCard() {
     <div class="set-block" aria-live="polite">${content}</div></section>`;
 }
 
+function usageDisclosure(key, title, action, body) {
+  return `<details class="usage-details" data-detail-key="usage-${key}">
+    <summary class="panel-head"><h2>${title}</h2><span class="btn sm">${action}${I.chevronDown}</span></summary>
+    <div class="set-block">${body}</div></details>`;
+}
+
+function usageContract(account, title) {
+  const link = `<a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}</a>`;
+  if (!account?.linked || account.key_invalid || ACCT.error || !account.plan?.plan_name || !account.plan.active) {
+    return `<div class="panel-head"><h2>${title}</h2>${link}</div>`;
+  }
+  return usageDisclosure("contract", title, tr("契約を確認"),
+    `${account.email ? `<b dir="auto">${esc(account.email)}</b>` : ""}
+    ${accountRenewal(account.plan)}
+    <div class="acct-actions">${accountBillingButton(account)}${link}</div>`);
+}
+
 function accountUsageCard(personalChat) {
   const account = ACCT.data;
   const plan = account?.plan;
-  const title = tr("プランのAI利用枠");
-  const accountLink = `<a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("契約を確認")}</a>`;
   let content;
   if (ACCT.error || account?.key_invalid || (account?.linked && !plan?.plan_name)) {
     content = tr("プランを確認できません");
@@ -102,7 +117,7 @@ function accountUsageCard(personalChat) {
     else if (account.ai_usage_source === "trial") details = tr("このアカウントでは招待試用枠を使用します。");
     content = `<div class="set-block"><small class="sub">${tr("今のプラン")}</small><b>${esc(tr(plan.plan_name))}</b></div>${details}`;
   }
-  return `<section class="panel reveal usage-plan"><div class="panel-head"><h2>${I.ticket}${title}</h2>${accountLink}</div>
+  return `<section class="panel reveal usage-plan">${usageContract(account, I.ticket + tr("プランのAI利用枠"))}
     <div aria-live="polite">${content}</div></section>`;
 }
 
@@ -149,8 +164,15 @@ function localUsageCard(ai) {
     const date = new Date(year, month, 1).toLocaleDateString(uiLocale(), { month: "long", day: "numeric" });
     renewal = tr("月枠の更新は {0}", { 0: date });
   } else if (ai) summary = tr("予算目安は未設定です");
-  return `<section class="panel reveal"><div class="panel-head"><h2>${I.spark}${tr("このPCの予算目安")}</h2>
-    <a class="btn sm" href="#/settings?tab=ai" data-set-tab="ai">${tr("予算の設定")}</a></div>
+  const title = I.spark + tr("このPCの予算目安");
+  let action = "";
+  if (SETTINGS.error) action = `<button class="btn sm" data-settings-reload>${tr("再試行")}</button>`;
+  else if (ai && !ai.bridge_ai) action = `<a class="btn sm" href="#/settings?tab=ai" data-set-tab="ai">${tr("設定 → AI")}</a>`;
+  const header = ai?.bridge_ai && !SETTINGS.error
+    ? usageDisclosure("budget", title, tr("予算の設定"),
+      (q && ai.usage ? settingsQuotaAmounts(q) : "") + settingsQuotaControls(ai))
+    : `<div class="panel-head"><h2>${title}</h2>${action}</div>`;
+  return `<section class="panel reveal usage-budget">${header}
     <div class="set-block"><b>${summary}</b>${renewal ? `<small class="sub">${renewal}</small>` : ""}
       <small class="sub">${tr("自分のAPIキーで使う月の予算です。")}${q && ai.bridge_ai ? tr("目安に達すると、チャットは軽量モデルに切り替わります。") : ""}</small></div></section>`;
 }

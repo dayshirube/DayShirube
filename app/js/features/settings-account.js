@@ -269,7 +269,6 @@ function accountCard(a, fromStart = false) {
   const p = a.plan || {};
   const who = a.email || tr("アカウント");
   const badge = p.active ? `<span class="badge st-done">${I.check}${esc(p.plan_name || "")}</span>` : a.plan?.plan ? `<span class="badge">${tr("無料")}</span>` : "";
-  const renew = p.active && p.period_end ? `<small class="sub">${tr("次の更新 {0}（日本時間）", { 0: esc(acctDate(p.period_end, "Asia/Tokyo")) })}${p.status === "past_due" ? ` · <b class="acct-warn-text">${tr("お支払いを確認できていません")}</b>` : ""}</small>` : "";
   const keyLine = a.key_id ? `<small class="sub">${tr("この PC {0} · 鍵の期限 {1}", { 0: `<code dir="ltr">${esc(a.key_id)}</code>`, 1: esc(acctDate(a.key_expires)) })}</small>` : "";
   const warn = a.key_invalid ? notice("warn", tr("この PC の鍵が期限切れか、取り消されています。いったん外して、つなぎ直してください。"))
     : a.warning ? notice("warn", esc(tr(a.warning))) : "";
@@ -277,18 +276,31 @@ function accountCard(a, fromStart = false) {
     <div class="acct-avatar">${developerAvatar(a.developer?.author || who, a.developer?.author_icon)}</div>
     <div class="acct-main">
       <div class="acct-title"><h2 class="acct-email">${esc(who)}</h2>${badge}</div>
-      ${renew}${keyLine}${warn}
+      ${accountRenewal(p)}${keyLine}${warn}
       ${!fromStart && ACCT.justLinked && !a.key_invalid ? notice("ok", tr("つながりました"), `<a class="btn sm primary" href="#/chat" data-acct-try>${tr("チャットで試す")}${I.arrow}</a>`) : ""}
       <div class="acct-actions">
         <button class="btn sm" data-acct-open="mypage">${tr("マイページ")}${I.arrow}</button>
         ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")}</button>` : ""}
         ${p.ai && !a.key_invalid ? `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("利用枠を見る")}</a>` : ""}
-        ${p.active ? `<button class="btn sm" data-acct-open="billing">${tr("プラン変更・支払い・解約")}${I.arrow}</button>` : ""}
+        ${accountBillingButton(a)}
         <button class="btn sm acct-quiet" data-acct-open="keys">${I.shield}${tr("PC の鍵")}</button>
         <span class="memo-spacer"></span>
         <button class="btn sm acct-quiet" data-acct-disconnect ${dis}>${tr("この PC を外す")}</button>
       </div>
     </div></section>`;
+}
+
+function accountRenewal(plan) {
+  if (!plan.active) return "";
+  const end = plan.cancel_at || plan.period_end;
+  const date = end ? esc(acctDate(end, "Asia/Tokyo")) : "";
+  const label = !date ? "" : plan.cancel_at ? tr("解約予定日 {0}（日本時間）", { 0: date }) : tr("次の更新 {0}（日本時間）", { 0: date });
+  const warning = plan.status === "past_due" ? `<b class="acct-warn-text">${tr("お支払いを確認できていません")}</b>` : "";
+  return label || warning ? `<small class="sub">${[label, warning].filter(Boolean).join(" · ")}</small>` : "";
+}
+
+function accountBillingButton(a) {
+  return a.plan?.active && a.billing_url ? `<button class="btn sm" data-acct-open="billing">${tr("プラン変更・支払い・解約")}${I.arrow}</button>` : "";
 }
 
 // プランのカード（無料・AI・Cloud・セット）。今のプランは薄い塗りで示す

@@ -119,3 +119,12 @@
 .support-panel .ds-pick-btn .ds-chev { margin-inline-start:auto }
 .support-panel .ds-pick-menu { width:100%; min-width:0; max-width:100%; overflow-wrap:anywhere }
 .acct-main > .pair-code { align-self: flex-start; margin-top: 4px; }
+
+/* Keep plan details and the local budget editor beside their respective balances. */
+.usage-plan .panel-head, .usage-budget .panel-head { flex-wrap: wrap; }
+.usage-plan .panel-head h2, .usage-budget .panel-head h2 { flex: 0 1 auto; white-space: normal; }
+.usage-details > summary { cursor: pointer; list-style: none; }
+.usage-details > summary::-webkit-details-marker { display: none; }
+.usage-details[open] > summary .btn svg { transform: rotate(180deg); }
+.usage-details > .set-block { border-bottom: 1px solid var(--line); margin-bottom: 10px; overflow-wrap: anywhere; }
+.usage-details .acct-actions { margin-top: 0; }
