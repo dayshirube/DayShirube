@@ -1,6 +1,9 @@
+from contextlib import closing
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -29,6 +32,17 @@ class AllowanceWatchTest(unittest.TestCase):
             item, = result["items"]
             self.assertEqual((item["kind"], item["title"]), ("ai-allowance", "Codex"))
             self.assertEqual(history.status(folder, read_ids=[item["id"]])["unread"], 0)
+
+    def test_log_keeps_changes_and_drops_old_rows(self):
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            now = time.time()
+            old = now - history.ALLOWANCE_SECONDS - 10
+            for observed, remaining in ((old, 90), (now - 4, 37), (now - 3, 37), (now - 2, 100), (now - 2, 100)):
+                history.record_allowance(folder, "claude", "Claude Code", "account", {"week": (observed, remaining)})
+            with closing(sqlite3.connect(folder / "notifications.sqlite3")) as db:
+                rows = db.execute("SELECT observed, remaining FROM ai_allowance_log ORDER BY observed").fetchall()
+            self.assertEqual(rows, [(now - 4, 37), (now - 2, 100)])
 
     def test_claude_does_not_notify_on_a_clock_boundary_without_confirmation(self):
         before = {"unifiedWindows": {"five_hour": {

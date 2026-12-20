@@ -8,6 +8,7 @@ from pathlib import Path
 
 HISTORY_LIMIT = 100
 HISTORY_SECONDS = 30 * 24 * 60 * 60
+ALLOWANCE_SECONDS = 180 * 24 * 60 * 60
 
 
 def _connect(folder: Path):
@@ -45,13 +46,19 @@ def record(folder: Path, items) -> None:
 
 
 def record_allowance(folder: Path, provider: str, label: str, identity: str, readings: dict) -> None:
-    """Keep the last valid reading and publish increases in the same transaction."""
+    """Keep the last valid reading, log each change, and publish increases in the same transaction."""
     if not readings:
         return
     with closing(_connect(folder)) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS ai_allowance (
             provider TEXT NOT NULL, bucket TEXT NOT NULL, account TEXT NOT NULL,
             observed REAL NOT NULL, remaining REAL NOT NULL, PRIMARY KEY (provider, bucket)
+        )""")
+        # The last row before an increase is the allowance left unused at a reset.
+        db.execute("""CREATE TABLE IF NOT EXISTS ai_allowance_log (
+            provider TEXT NOT NULL, bucket TEXT NOT NULL, account TEXT NOT NULL,
+            observed REAL NOT NULL, remaining REAL NOT NULL,
+            PRIMARY KEY (provider, bucket, account, observed)
         )""")
         db.execute("BEGIN IMMEDIATE")
         increases = []
@@ -64,6 +71,13 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
                 increases.append(observed)
             db.execute("INSERT OR REPLACE INTO ai_allowance VALUES (?, ?, ?, ?, ?)",
                        (provider, bucket, identity, observed, remaining))
+            logged = db.execute("""SELECT remaining FROM ai_allowance_log
+                WHERE provider = ? AND bucket = ? AND account = ? ORDER BY observed DESC LIMIT 1""",
+                                (provider, bucket, identity)).fetchone()
+            if not logged or logged["remaining"] != remaining:
+                db.execute("INSERT OR IGNORE INTO ai_allowance_log VALUES (?, ?, ?, ?, ?)",
+                           (provider, bucket, identity, observed, remaining))
+        db.execute("DELETE FROM ai_allowance_log WHERE observed < ?", (time.time() - ALLOWANCE_SECONDS,))
         if increases:
             kind = "ai-allowance"
             _insert(db, [(event_id(kind, provider, str(max(increases))), kind, label, provider)])

@@ -1,0 +1,1 @@
+- Keep a 180-day local history of remaining AI allowances while allowance notifications are on, so unused quota at each reset can be reviewed.
