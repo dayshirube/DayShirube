@@ -57,10 +57,13 @@ const fs=require('node:fs');
             const preview=await officeScript('vendor/docx-preview.min.js');
             const box=document.createElement('div');
             await preview.renderAsync(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer,box);
-            return {text:box.textContent,table:!!box.querySelector('table'),links:box.querySelectorAll('a').length};
+            return {text:box.textContent,table:!!box.querySelector('table'),links:box.querySelectorAll('a').length,
+              bars:box.querySelectorAll('img').length};
           },bytes.toString('base64'));
           assert(content.table && content.links>0 && content.text.includes('未確認'));
           assert.equal(content.text.includes(record.summary),name!=='table');
+          assert.equal(content.bars,name==='report'?4:0);
+          assert.equal(content.text.includes('→'),name!=='table');
         }
         if(process.env.WB_REPORT_PDF) fs.writeFileSync(process.env.WB_REPORT_PDF+'/'+name+ext,bytes);
       }
@@ -96,8 +99,12 @@ const fs=require('node:fs');
     await click('view-report');
     assert.equal(await dlg.locator('.wr-document header h3').textContent(),record.topic);
     assert.equal(await dlg.locator('.wr-lead p').textContent(),record.summary);
+    assert.deepEqual(await dlg.locator('.wr-charts figcaption').allTextContents(),['月額料金','参加上限']);
+    assert.equal(await dlg.locator('.wr-evidence button').count(),2);
+    assert.equal(await dlg.locator('.wr-evidence p').first().textContent(),record.findings[0].fact);
     assert.deepEqual(await dlg.locator('.wr-document h4 span').allTextContents(),['01','02','03','04']);
     if(process.env.WB_DOC) {
+      await p.setViewportSize({width:1280,height:1360});
       await p.mouse.move(30,30);
       await dlg.evaluate(d=>{d.scrollTop=0;document.activeElement.blur()});
       await dlg.screenshot({path:process.env.WB_DOC+'.png',animations:'disabled'});
@@ -112,6 +119,8 @@ const fs=require('node:fs');
     assert.equal(full.find(b=>b.role==='summary').text,record.summary);
     assert.deepEqual(full.filter(b=>b.kind==='heading').map(b=>b.number),['01','02','03','04']);
     assert.equal(full.filter(b=>b.kind==='source').length,2);
+    assert.equal(full.filter(b=>b.kind==='evidence').length,2);
+    assert.equal(full.find(b=>b.kind==='charts').charts[1].items[0].percent,50);
     await click('doc-copy');
     const md=await download('.md');
     assert.equal(await p.evaluate(()=>window.copied),md);
@@ -143,6 +152,9 @@ const fs=require('node:fs');
     assert(oldMd.includes('&lt;script&gt;\\|') && oldMd.includes('old%281%29') && !oldMd.includes('unsafe'));
     const previous=await office('legacy');
     assert(!JSON.stringify(previous).includes('unsafe'));
+    assert(!previous.some(b=>b.kind==='charts'));
+    assert.equal(previous.filter(b=>b.kind==='evidence').length,1);
+    assert.equal(await dlg.locator('.wr-evidence script').count(),0);
     if(process.env.WB_REPORT_PDF) {
       await history(3); await click('view-report'); await office('long');
     }
@@ -150,7 +162,9 @@ const fs=require('node:fs');
     const mixedCsv=await download('.csv');
     assert(mixedCsv.includes('50人 [1] / 60人 [3]') && mixedCsv.includes('注意事項'));
     assert.equal(await dlg.locator('.wr-link').count(),3);
-    await dlg.locator('.wr-link').last().click();
+    await click('view-report');
+    assert.deepEqual(await dlg.locator('.wr-charts figcaption').allTextContents(),['月額料金']);
+    await dlg.locator('.wr-evidence button').nth(2).click();
     await p.waitForSelector('.wb-page .chp-reader');
     assert.equal(await p.inputValue('.wb-page [data-web-addr] input'),'https://example.org/b');
     await p.click('[data-wb=add]');

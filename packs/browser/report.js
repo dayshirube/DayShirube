@@ -1,3 +1,44 @@
+// Preserve the displayed values and references. Never convert units or infer a range endpoint.
+function browserReportCharts(subjects,axis) {
+  if (subjects.size<2) return [];
+  function quantity(text) {
+    const normalized=text.replace(/[０-９，．％￥／]/g,c=>c==="￥"?"¥":String.fromCharCode(c.charCodeAt(0)-0xfee0));
+    const match=normalized.match(/^([¥$€£]?) *(0|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*)(\.\d+)? *(円|万円|ドル|USD|JPY|EUR|人|名|件|台|回|個|席|社|本|日|時間|分|秒|週間|か月|ヶ月|年|%|GB|MB|TB|km|kg|g|cm|mm|m|ms|円\/月|円\/年)?$/u);
+    if (!match) return null;
+    const [,prefix,whole,fraction="",suffix=""]=match;
+    if (Boolean(prefix)===Boolean(suffix)) return null;
+    const digits=whole.replace(/,/g,"")+fraction;
+    if (digits.replace(".","").length>15) return null;
+    const value=Number(digits);
+    if (suffix==="年" && value>=1000) return null;
+    return {unit:prefix||suffix,value};
+  }
+  const charts=[];
+  for (const title of axis) {
+    let unit;
+    const items=[];
+    for (const [name,cells] of subjects) {
+      const entries=cells.get(title);
+      if (!entries?.length) break;
+      const first=quantity(entries[0].text);
+      if (!first || (unit && first.unit!==unit)) break;
+      unit=first.unit;
+      if (entries.slice(1).some(e=>{
+        const q=quantity(e.text);
+        return !q || q.unit!==unit || q.value!==first.value;
+      })) break;
+      const refs=[...new Set(entries.map(e=>e.source.n))];
+      items.push({name,text:entries[0].text,refs,value:first.value});
+    }
+    if (items.length!==subjects.size) continue;
+    const max=Math.max(...items.map(i=>i.value));
+    if (items.every(i=>i.value===max)) continue;
+    charts.push({title,items:items.map(({value,...i})=>({...i,percent:value/max*100}))});
+    if (charts.length===2) break;
+  }
+  return charts;
+}
+
 // Render and export the same snapshot. No additional network or AI requests.
 function browserReport(record, meta) {
   const line=value=>typeof value==="string" ? value.replace(/[\s\u0000-\u001f]+/gu," ").trim() : "";
@@ -31,6 +72,9 @@ function browserReport(record, meta) {
   // Keep conflicting values and their references side by side. Never infer missing cells.
   const axis=[...labels];
   const structured=subjects.size>0;
+  const charts=browserReportCharts(subjects,axis);
+  const scale=tr("棒の長さは項目ごとに、0から最大値までを示します。");
+  const evidence=facts.map(f=>({from:"["+f.source.n+"] "+f.source.title,to:f.text,index:f.source.index}));
   const missing=tr("未確認");
   const plain=text=>[{text}];
   const columns=structured ? [tr("対象"),...axis] : [tr("資料名"),tr("要点"),tr("資料の日付")];
@@ -53,6 +97,17 @@ function browserReport(record, meta) {
   const label=full=>full?tr("調査報告書"):tr("比較表");
   const byline=[meta,tr("出典 {0}件",{0:sources.length})].join("  ·  ");
   const number=i=>String(i).padStart(2,"0");
+  function chartHtml() {
+    const figures=charts.map(c=>`<figure><figcaption>${esc(c.title)}</figcaption>
+      ${c.items.map(i=>`<div><span>${esc(i.name)}</span><strong>${esc(i.text)} ${i.refs.map(n=>cite(sources[n-1])).join(" ")}</strong>
+        <i aria-hidden="true"><i style="width:${i.percent}%"></i></i></div>`).join("")}</figure>`);
+    return `<div class="wr-charts">${figures.join("")}</div><small class="wr-scale">${scale}</small>`;
+  }
+  function diagramHtml() {
+    return `<div class="wr-evidence">${evidence.map(e=>`<div>
+      <button type="button" data-investigate="source" data-index="${e.index}">${esc(e.from)}</button>
+      <span aria-hidden="true">→</span><p>${esc(e.to)}</p></div>`).join("")}</div>`;
+  }
   function html(full) {
     const notes=full?facts:extra;
     let index=0;
@@ -60,8 +115,8 @@ function browserReport(record, meta) {
     return `<article class="wr-document">
       <header><b>DayShirube　/　${label(full)}</b><h3>${esc(title)}</h3><small>${esc(byline)}</small></header>
       ${full && summary?`<section class="wr-lead"><b>${tr("結論")}</b><p>${esc(summary)}</p></section>`:""}
-      ${section(heading,table()+`<small>${hint}</small>`)}
-      ${notes.length?section(full?tr("根拠"):tr("その他の調査結果"),`<ul>${notes.map(x=>`<li>${content(x)}</li>`).join("")}</ul>`):""}
+      ${section(heading,(full && charts.length?chartHtml():"")+table()+`<small>${hint}</small>`)}
+      ${notes.length?section(full?tr("根拠"):tr("その他の調査結果"),full?diagramHtml():`<ul>${notes.map(x=>`<li>${content(x)}</li>`).join("")}</ul>`):""}
       ${full && questions.length?section(tr("次に確認すること"),`<ul>${questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`):""}
       ${section(tr("出典"),sources.map(s=>`<button type="button" class="wr-link" data-investigate="source" data-index="${s.index}"><span>[${s.n}] ${esc(s.title)}</span><small>${esc([new URL(s.url).hostname,s.date].filter(Boolean).join(" · "))}</small></button>`).join(""))}
       <small>${tr("AIがまとめた内容です。重要な情報は出典で確認してください。")}</small>
@@ -111,6 +166,10 @@ function browserReport(record, meta) {
       blocks.push({kind:"body",role:"summary",label:tr("結論"),text:summary});
     }
     add("heading",heading);
+    if (full && charts.length) {
+      blocks.push({kind:"charts",scale,charts:charts.map(c=>({title:c.title,
+        items:c.items.map(i=>({name:i.name,percent:i.percent,text:i.text+" "+i.refs.map(n=>"["+n+"]").join(" ")}))}))});
+    }
     const grid=[columns,...rows.map(row=>row.map(c=>textCell(c,x=>x)))];
     // Repeat the subject in every group if the model returned unrelated sets of criteria.
     for (let i=1;i<columns.length;i+=5) {
@@ -120,7 +179,11 @@ function browserReport(record, meta) {
     const notes=full?facts:extra;
     if (notes.length) {
       add("heading",full?tr("根拠"):tr("その他の調査結果"));
-      for (const f of notes) add("body",ref(f.source)+" "+f.text);
+      if (full) {
+        for (const {from,to} of evidence) blocks.push({kind:"evidence",from,to});
+      } else {
+        for (const f of notes) add("body",ref(f.source)+" "+f.text);
+      }
     }
     if (full && questions.length) {
       add("heading",tr("次に確認すること"));
@@ -170,8 +233,50 @@ async function browserReportWord(blocks) {
   const width=10000;
   const none={style:W.BorderStyle.NONE,size:0,color:"FFFFFF"};
   const borders={top:none,bottom:none,left:none,right:none,insideVertical:none,insideHorizontal:rule("D9E5E8")};
+  // Only the bar is an image. Keep all names, values and references editable.
+  function bar(item,px,color) {
+    const canvas=document.createElement("canvas");
+    canvas.width=px*3; canvas.height=21;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#E5EDF1";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle=color;
+    ctx.fillRect(0,0,canvas.width*item.percent/100,canvas.height);
+    const data=Uint8Array.from(atob(canvas.toDataURL("image/png").split(",")[1]),c=>c.charCodeAt(0));
+    return new W.ImageRun({type:"png",data,transformation:{width:px,height:7},
+      altText:{title:item.name,description:item.text,name:item.name}});
+  }
+  const figureCell=(size,fill,content)=>new W.TableCell({
+    width:{type:W.WidthType.DXA,size},shading:{fill},verticalAlign:W.VerticalAlign.CENTER,
+    margins:{left:120,right:120,top:70,bottom:70},children:content
+  });
+  function figureRow(cells,sizes) {
+    return new W.Table({width:{size:width,type:W.WidthType.DXA},columnWidths:sizes,
+      layout:W.TableLayoutType.FIXED,borders,rows:[new W.TableRow({cantSplit:true,children:cells})]});
+  }
   for (const b of blocks) {
-    if (b.kind==="table") {
+    if (b.kind==="charts") {
+      const col=width/b.charts.length;
+      const px=Math.floor((col-320)/15);
+      const cells=b.charts.map((chart,k)=>{
+        const content=[new W.Paragraph({spacing:{after:60},children:[run(chart.title,{bold:true,size:20})]})];
+        for (const item of chart.items) {
+          content.push(new W.Paragraph({spacing:{before:40,after:0},keepNext:true,
+            children:[run(item.name+"  ",{size:18}),run(item.text,{bold:true,size:18})]}),
+            new W.Paragraph({spacing:{before:0,after:40},children:[bar(item,px,k?"#467DB8":"#128878")]}));
+        }
+        return figureCell(col,"F6F9FA",content);
+      });
+      children.push(figureRow(cells,cells.map(()=>col)),
+        new W.Paragraph({spacing:{before:40,after:100},children:[run(b.scale,{color:muted,size:16})]}));
+    } else if (b.kind==="evidence") {
+      const sizes=[3700,500,5800];
+      const cells=[b.from,"→",b.to].map((text,k)=>figureCell(sizes[k],["EAF6F3","FFFFFF","F2F6F8"][k],[
+        new W.Paragraph({spacing:{after:0,before:0,line:280},
+          children:[run(text,{size:19,color:k===2?ink:teal,bold:k!==2})]})
+      ]));
+      children.push(figureRow(cells,sizes));
+    } else if (b.kind==="table") {
       const n=b.rows[0].length, col=Math.floor(width/n);
       const rows=b.rows.map((row,i)=>new W.TableRow({
         tableHeader:i===0,

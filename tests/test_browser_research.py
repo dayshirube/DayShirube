@@ -69,6 +69,25 @@ class ResearchTests(unittest.TestCase):
             with self.subTest(kind=block["kind"]), self.assertRaises(ValueError):
                 research.report_pdf([block], self.fail)
 
+    def test_pdf_figures_use_plain_text_and_bounded_bar_widths(self):
+        item = {"name": "A < B", "text": "25%", "percent": 25}
+        charts = {"kind": "charts", "scale": "0 to max",
+                  "charts": [{"title": "<script>", "items": [item, dict(item, percent=100)]}]}
+        evidence = {"kind": "evidence", "from": "A&B", "to": "<script>"}
+
+        def render(html, dest):
+            self.assertIn('style="width:25%"', html)
+            self.assertIn('A &lt; B', html)
+            self.assertIn('A&amp;B', html)
+            self.assertNotIn('<script>', html)
+            dest.write_bytes(b"%PDF-test")
+
+        research.report_pdf([charts, evidence], render)
+        for value in (True, -1, 101, None, '20%;color:red', float("nan")):
+            item["percent"] = value
+            with self.subTest(percent=value), self.assertRaises(ValueError):
+                research.report_pdf([charts], self.fail)
+
     def test_comparison_cells_stay_with_their_source(self):
         source = REPORT["findings"][0]
         entry = dict(source, subject=" Demo ", criteria=[

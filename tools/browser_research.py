@@ -122,13 +122,46 @@ th{background:#18374b;color:white}
 td{border-bottom:.6pt solid #d9e5e8}
 tbody tr:nth-child(even){background:#f2f6f8}
 td:first-child{font-weight:bold}
+.charts{display:flex;gap:10pt;break-inside:avoid;break-after:avoid}
+figure{flex:1 1 0;min-width:0;margin:0;border:.7pt solid #cddde3;border-radius:4pt;padding:6pt 9pt 9pt}
+figcaption{font-weight:bold;font-size:10pt}
+figure div{display:flex;align-items:baseline;justify-content:space-between;gap:5pt;font-size:9pt;margin-top:4pt}
+figure i{display:block;height:5pt;background:#e5edf1;border-radius:2pt}
+figure i i{background:#128878}
+figure+figure i i{background:#467db8}
+.charts+small{font-size:8pt;margin:3pt 0 6pt;break-after:avoid}
+.evidence{display:grid;grid-template-columns:37% 24pt 1fr;break-inside:avoid;margin:5pt 0;font-size:9.5pt}
+.evidence span,.evidence strong{display:flex;align-items:center;padding:5pt 8pt;background:#f2f6f8;border-radius:3pt}
+.evidence strong{background:#eaf6f3;color:#08695f;text-wrap:balance}
+.evidence b{place-self:center;color:#087769;font-size:13pt}
 </style><body>"""]
     tags = {"title": "h1", "heading": "h2", "body": "p", "note": "small"}
     for block in blocks:
         if not isinstance(block, dict):
             raise ValueError(invalid)
         kind = block.get("kind")
-        if kind == "table":
+        if kind == "charts":
+            charts = block.get("charts")
+            if not isinstance(charts, list) or not 1 <= len(charts) <= 2:
+                raise ValueError(invalid)
+            parts.append('<div class="charts">')
+            for chart in charts:
+                items = chart.get("items") if isinstance(chart, dict) else None
+                if not isinstance(items, list) or not 2 <= len(items) <= 6:
+                    raise ValueError(invalid)
+                parts.append(f'<figure><figcaption>{text(chart.get("title"))}</figcaption>')
+                for item in items:
+                    percent = item.get("percent") if isinstance(item, dict) else None
+                    if type(percent) not in (int, float) or not 0 <= percent <= 100:
+                        raise ValueError(invalid)
+                    parts.append(f'<div><span>{text(item.get("name"))}</span><b>{text(item.get("text"))}</b></div>'
+                                 f'<i><i style="width:{percent}%"></i></i>')
+                parts.append('</figure>')
+            parts.append(f'</div><small>{text(block.get("scale"))}</small>')
+        elif kind == "evidence":
+            parts.append(f'<div class="evidence"><strong>{text(block.get("from"))}</strong>'
+                         f'<b>→</b><span>{text(block.get("to"))}</span></div>')
+        elif kind == "table":
             rows = block.get("rows")
             if not isinstance(rows, list) or not 1 <= len(rows) <= 7:
                 raise ValueError(invalid)
