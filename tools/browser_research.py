@@ -92,15 +92,36 @@ def report_pdf(blocks, write_pdf):
     parts = ["""<!doctype html><html lang="ja"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
 <style>
-@page{size:A4;margin:18mm 16mm}
-body{margin:0;color:#192e43;font:10.5pt/1.6 "Yu Gothic","Hiragino Sans",sans-serif;
+@page {
+  size:A4;margin:16mm 17mm 20mm;
+  @bottom-left {content:"DayShirube";font:bold 9pt sans-serif;color:#497081}
+  @bottom-right {content:counter(page) "   /   " counter(pages);font:9pt sans-serif;color:#497081}
+}
+body{margin:0;color:#18374b;font:10.5pt/1.65 "Hiragino Sans","Yu Gothic",sans-serif;
   overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-h1,h2{break-after:avoid;line-height:1.4}h1{font-size:18pt;margin:0 0 4pt}
-h2{font-size:13pt;margin:14pt 0 6pt;color:#175885;border-bottom:1pt solid #b2cddd;padding-bottom:3pt}
-p{margin:4pt 0;break-inside:avoid}small{display:block;font-size:9pt;color:#52677a}a{color:#165986}
-table{border-collapse:collapse;table-layout:fixed;width:100%;margin:6pt 0;font-size:9.5pt}
-tr{break-inside:avoid}td,th{padding:5pt;border:.6pt solid #bdcfdc;text-align:left;vertical-align:top}
-th{background:#e5eff7}td:first-child{font-weight:bold}
+header{border-top:2.5pt solid #087769;padding-top:9pt;break-after:avoid}
+header,aside b{font-weight:bold;color:#087769;font-size:9.5pt;letter-spacing:.04em}
+h1,h2{break-after:avoid;line-height:1.4}
+h1{font-size:19pt;margin:5pt 0;text-wrap:balance}
+h1+small{break-after:avoid}
+aside{break-inside:avoid;margin:15pt 0 0;background:#eaf6f3;border-left:3pt solid #087769;padding:8pt 12pt 10pt}
+aside b{display:block;margin-bottom:2pt}
+aside p{font-size:11.5pt;margin:0;text-wrap:balance}
+h2{display:flex;align-items:center;gap:8pt;font-size:12.5pt;margin:18pt 0 8pt}
+h2 span{font-size:10pt;letter-spacing:.06em;color:#087769}
+h2::after{content:"";height:.7pt;background:#cddde3;flex:1}
+p{margin:5pt 0;break-inside:avoid}
+small{display:block;font-size:9pt;color:#52677a}
+a{color:#08695f;font-weight:bold;text-decoration:none}
+a+small{font-size:8.5pt}
+body>small:last-child{border-top:.6pt solid #cddde3;margin-top:14pt;padding-top:6pt}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:6pt 0 4pt;font-size:9.5pt;font-variant-numeric:tabular-nums}
+tr{break-inside:avoid}
+td,th{padding:6pt 7pt;text-align:left;vertical-align:top}
+th{background:#18374b;color:white}
+td{border-bottom:.6pt solid #d9e5e8}
+tbody tr:nth-child(even){background:#f2f6f8}
+td:first-child{font-weight:bold}
 </style><body>"""]
     tags = {"title": "h1", "heading": "h2", "body": "p", "note": "small"}
     for block in blocks:
@@ -125,6 +146,12 @@ th{background:#e5eff7}td:first-child{font-weight:bold}
             if not isinstance(url, str) or not url.startswith(("https://", "http://")) or not public_name(url):
                 raise ValueError(invalid)
             parts.append(f'<p><a href="{text(url)}">{text(block.get("text"))}</a><small>{text(url)}</small></p>')
+        elif kind == "title" and "label" in block:
+            parts.append(f'<header>DayShirube　/　{text(block["label"])}</header><h1>{text(block.get("text"))}</h1>')
+        elif kind == "heading" and "number" in block:
+            parts.append(f'<h2><span>{text(block["number"])}</span>{text(block.get("text"))}</h2>')
+        elif kind == "body" and block.get("role") == "summary":
+            parts.append(f'<aside><b>{text(block.get("label"))}</b><p>{text(block.get("text"))}</p></aside>')
         elif isinstance(kind, str) and kind in tags:
             tag = tags[kind]
             parts.append(f"<{tag}>{text(block.get('text'))}</{tag}>")

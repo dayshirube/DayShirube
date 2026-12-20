@@ -94,13 +94,23 @@ const fs=require('node:fs');
     assert(!brief.some(b=>b.text===record.summary));
     assert.equal(brief.find(b=>b.kind==='table').rows[2][3],'未確認');
     await click('view-report');
+    assert.equal(await dlg.locator('.wr-document header h3').textContent(),record.topic);
+    assert.equal(await dlg.locator('.wr-lead p').textContent(),record.summary);
+    assert.deepEqual(await dlg.locator('.wr-document h4 span').allTextContents(),['01','02','03','04']);
     if(process.env.WB_DOC) {
       await p.mouse.move(30,30);
       await dlg.evaluate(d=>{d.scrollTop=0;document.activeElement.blur()});
       await dlg.screenshot({path:process.env.WB_DOC+'.png',animations:'disabled'});
+      const paper=dlg.locator('.wr-document');
+      await paper.screenshot({path:process.env.WB_DOC+'-paper.png',animations:'disabled'});
+      const theme=await p.evaluate(()=>document.documentElement.getAttribute('data-theme'));
+      await p.evaluate(()=>document.documentElement.dataset.theme='dark');
+      await paper.screenshot({path:process.env.WB_DOC+'-dark.png',animations:'disabled'});
+      await p.evaluate(t=>t===null?document.documentElement.removeAttribute('data-theme'):document.documentElement.dataset.theme=t,theme);
     }
     const full=await office('report');
-    assert(full.some(b=>b.text===record.summary));
+    assert.equal(full.find(b=>b.role==='summary').text,record.summary);
+    assert.deepEqual(full.filter(b=>b.kind==='heading').map(b=>b.number),['01','02','03','04']);
     assert.equal(full.filter(b=>b.kind==='source').length,2);
     await click('doc-copy');
     const md=await download('.md');

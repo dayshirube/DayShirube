@@ -191,7 +191,7 @@ function browserAutoResearch(root,openSource,appendNote) {
       const full=view==="report";
       output=browserReport(r,meta);
       const status=saved.get(r.id+view);
-      return top+`<div class="wr-tools">
+      return tabs+`<div class="wr-tools">
         ${action("doc-copy",full?tr("Markdownをコピー"):tr("表をコピー"))}
         ${action("doc-file",full?tr("Markdown保存"):tr("CSV保存"))}
         ${action("doc-word",tr("Word保存"))}

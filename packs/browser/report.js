@@ -50,15 +50,20 @@ function browserReport(record, meta) {
       <tbody>${rows.map(row=>`<tr><th scope="row">${cell(row[0])}</th>${row.slice(1).map(c=>`<td>${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody>
       </table></div>`;
   }
-  const section=(name,body)=>body?`<section><h4>${name}</h4>${body}</section>`:"";
+  const label=full=>full?tr("調査報告書"):tr("比較表");
+  const byline=[meta,tr("出典 {0}件",{0:sources.length})].join("  ·  ");
+  const number=i=>String(i).padStart(2,"0");
   function html(full) {
     const notes=full?facts:extra;
+    let index=0;
+    const section=(name,body)=>`<section><h4><span>${number(++index)}</span>${name}</h4>${body}</section>`;
     return `<article class="wr-document">
-      ${full && summary?section(tr("結論"),`<p>${esc(summary)}</p>`):""}
+      <header><b>DayShirube　/　${label(full)}</b><h3>${esc(title)}</h3><small>${esc(byline)}</small></header>
+      ${full && summary?`<section class="wr-lead"><b>${tr("結論")}</b><p>${esc(summary)}</p></section>`:""}
       ${section(heading,table()+`<small>${hint}</small>`)}
       ${notes.length?section(full?tr("根拠"):tr("その他の調査結果"),`<ul>${notes.map(x=>`<li>${content(x)}</li>`).join("")}</ul>`):""}
       ${full && questions.length?section(tr("次に確認すること"),`<ul>${questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`):""}
-      ${section(tr("出典"),sources.map(s=>`<button type="button" class="wr-link" data-investigate="source" data-index="${s.index}">[${s.n}] ${esc(s.title)}<small>${esc([new URL(s.url).hostname,s.date].filter(Boolean).join(" · "))}</small></button>`).join(""))}
+      ${section(tr("出典"),sources.map(s=>`<button type="button" class="wr-link" data-investigate="source" data-index="${s.index}"><span>[${s.n}] ${esc(s.title)}</span><small>${esc([new URL(s.url).hostname,s.date].filter(Boolean).join(" · "))}</small></button>`).join(""))}
       <small>${tr("AIがまとめた内容です。重要な情報は出典で確認してください。")}</small>
     </article>`;
   }
@@ -67,7 +72,7 @@ function browserReport(record, meta) {
     .replace(/[\\`*_{}[\]()#+!|~]/g,"\\$&");
   const ref=s=>"["+s.n+"]";
   const textCell=(values,escape)=>values.length ? values.map(x=>escape(x.text)+(x.source?" "+ref(x.source):"")).join(" / ") : missing;
-  const name=full=>(full?tr("調査報告書"):tr("比較表"))+"｜"+title;
+  const name=full=>label(full)+"｜"+title;
   function markdown(full) {
     const out=["# "+md(name(full)),md(meta)];
     if (full && summary) out.push("## "+tr("結論"),md(summary));
@@ -98,13 +103,12 @@ function browserReport(record, meta) {
   }
   // Both paginated formats use the same rows and reference numbers as the preview.
   function pages(full) {
-    const blocks=[];
-    const add=(kind,text)=>blocks.push({kind,text});
-    add("title",name(full));
-    add("note",meta);
+    const blocks=[{kind:"title",text:title,label:label(full)}];
+    let index=0;
+    const add=(kind,text)=>blocks.push(kind==="heading"?{kind,text,number:number(++index)}:{kind,text});
+    add("note",byline);
     if (full && summary) {
-      add("heading",tr("結論"));
-      add("body",summary);
+      blocks.push({kind:"body",role:"summary",label:tr("結論"),text:summary});
     }
     add("heading",heading);
     const grid=[columns,...rows.map(row=>row.map(c=>textCell(c,x=>x)))];
@@ -154,15 +158,18 @@ function browserReport(record, meta) {
   return {name,html,markdown,delimited,download,office};
 }
 
-// Use native Word headings, hyperlinks and editable tables.
+// Native headings, links and editable tables share the print palette.
 async function browserReportWord(blocks) {
   const W=await loadDocx(), font=wordFont();
   const children=[];
-  const run=(text,opts={})=>new W.TextRun({font,text,size:21,color:"192E43",...opts});
+  const ink="18374B", teal="087769", muted="52677A";
+  const run=(text,opts={})=>new W.TextRun({font,text,size:21,color:ink,...opts});
   const link=(text,url)=>new W.ExternalHyperlink({link:url,
-    children:[run(text,{color:"175885",underline:{}})]});
-  const border={style:W.BorderStyle.SINGLE,size:4,color:"BDCFDC"};
+    children:[run(text,{color:teal,bold:true})]});
+  const rule=(color,size=5,space=0)=>({style:W.BorderStyle.SINGLE,size,color,space});
   const width=10000;
+  const none={style:W.BorderStyle.NONE,size:0,color:"FFFFFF"};
+  const borders={top:none,bottom:none,left:none,right:none,insideVertical:none,insideHorizontal:rule("D9E5E8")};
   for (const b of blocks) {
     if (b.kind==="table") {
       const n=b.rows[0].length, col=Math.floor(width/n);
@@ -170,28 +177,47 @@ async function browserReportWord(blocks) {
         tableHeader:i===0,
         children:row.map((value,j)=>new W.TableCell({
           width:{size:col,type:W.WidthType.DXA},
-          borders:{top:border,bottom:border,left:border,right:border},
-          margins:{top:80,bottom:80,left:90,right:90},
-          shading:i?undefined:{fill:"E5EFF7"},
-          children:[new W.Paragraph({children:[run(value,{bold:!i||!j,size:19})]})]
+          margins:{top:110,bottom:110,left:130,right:130},
+          shading:{fill:!i?ink:i%2?"FFFFFF":"F2F6F8"},
+          children:[new W.Paragraph({spacing:{after:0,before:0,line:280},
+            children:[run(value,{color:i?ink:"FFFFFF",bold:!i||!j,size:19})]})]
         }))
       }));
-      children.push(new W.Table({rows,columnWidths:Array(n).fill(col),layout:W.TableLayoutType.FIXED,
+      children.push(new W.Table({rows,borders,columnWidths:Array(n).fill(col),layout:W.TableLayoutType.FIXED,
         width:{size:width,type:W.WidthType.DXA}}));
-    } else if (b.kind==="title" || b.kind==="heading") {
-      const title=b.kind==="title";
-      children.push(new W.Paragraph({heading:title?W.HeadingLevel.HEADING_1:W.HeadingLevel.HEADING_2,
-        keepNext:true,spacing:{before:title?0:220,after:120},
-        children:[run(b.text,{size:title?36:26,bold:true,color:title?"192E43":"175885"})]}));
+    } else if (b.kind==="title") {
+      children.push(new W.Paragraph({border:{top:rule(teal,20,8)},keepNext:true,spacing:{after:100},
+        children:[run("DayShirube　/　"+b.label,{color:teal,bold:true,size:19})]}),
+        new W.Paragraph({heading:W.HeadingLevel.HEADING_1,keepNext:true,spacing:{before:0,after:80},
+          children:[run(b.text,{size:38,bold:true})]}));
+    } else if (b.kind==="heading") {
+      children.push(new W.Paragraph({heading:W.HeadingLevel.HEADING_2,keepNext:true,
+        spacing:{before:280,after:160},border:{bottom:rule("CDDDE3",5,3)},
+        children:[run(b.number+"　",{size:20,color:teal,bold:true}),run(b.text,{size:25,bold:true})]}));
+    } else if (b.role==="summary") {
+      const size={size:width,type:W.WidthType.DXA};
+      const sentences=b.text.split(/(?<=。)(?=[^」』）])/u);
+      const lines=sentences.length===2?sentences:[b.text];
+      const lead=new W.Paragraph({keepLines:true,spacing:{before:0,after:0,line:350},
+        children:[run(b.label,{bold:true,color:teal,size:19}),...lines.map(s=>run(s,{break:1,size:23}))]});
+      const cell=new W.TableCell({width:size,shading:{fill:"EAF6F3"},
+        margins:{left:230,right:230,top:120,bottom:150},children:[lead]});
+      children.push(new W.Table({width:size,columnWidths:[width],borders:{...borders,left:rule(teal,22)},
+        rows:[new W.TableRow({children:[cell]})]}));
     } else if (b.kind==="source") {
-      children.push(new W.Paragraph({keepNext:true,children:[link(b.text,b.url)]}),
-        new W.Paragraph({spacing:{after:90},children:[run(b.url,{size:17,color:"52677A"})]}));
+      children.push(new W.Paragraph({keepNext:true,spacing:{after:20},children:[link(b.text,b.url)]}),
+        new W.Paragraph({spacing:{after:100},children:[run(b.url,{size:17,color:muted})]}));
     } else {
-      children.push(new W.Paragraph({spacing:{before:70,after:80},
-        children:[run(b.text,b.kind==="note"?{size:18,color:"52677A"}:{})]}));
+      children.push(new W.Paragraph({spacing:{before:70,after:80,line:320},
+        children:[run(b.text,b.kind==="note"?{size:18,color:muted}:{})]}));
     }
   }
+  const footer=new W.Footer({children:[new W.Paragraph({
+    tabStops:[{type:W.TabStopType.RIGHT,position:width}],
+    children:[run("DayShirube",{color:muted,size:18,bold:true}),
+      new W.TextRun({font,size:18,color:muted,children:[new W.Tab(),W.PageNumber.CURRENT]})]
+  })]});
   return W.Packer.toBlob(new W.Document({creator:"DayShirube",title:blocks[0].text,
-    sections:[{properties:{page:{size:{width:11906,height:16838},
-      margin:{top:1020,bottom:1020,left:950,right:950}}},children}]}));
+    sections:[{footers:{default:footer},properties:{page:{size:{width:11906,height:16838},
+      margin:{top:1020,bottom:1150,left:950,right:950,footer:560}}},children}]}));
 }

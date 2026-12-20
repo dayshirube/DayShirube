@@ -45,12 +45,18 @@ class ResearchTests(unittest.TestCase):
             self.assertIn('default-src \'none\'', html)
             self.assertIn('&lt;script&gt;', html)
             self.assertNotIn('<script>', html)
+            self.assertIn('<header>DayShirube　/　Report</header>', html)
+            self.assertIn('<aside><b>Summary</b><p>A &amp; B</p></aside>', html)
+            self.assertIn('<h2><span>01</span>Table</h2>', html)
             self.assertIn('<th>対象</th>', html)
             self.assertIn('href="https://example.org/?x=1&amp;y=2"', html)
             paths.append(dest)
             dest.write_bytes(b"%PDF-test")
 
-        result = research.report_pdf([{"kind": "table", "rows": [["対象"], ["<script>"]]},
+        result = research.report_pdf([{"kind": "title", "label": "Report", "text": "Comparison"},
+                                      {"kind": "body", "role": "summary", "label": "Summary", "text": "A & B"},
+                                      {"kind": "heading", "number": "01", "text": "Table"},
+                                      {"kind": "table", "rows": [["対象"], ["<script>"]]},
                                       {"kind": "source", "url": "https://example.org/?x=1&y=2",
                                        "text": "Link"}], render)
         self.assertEqual(base64.b64decode(result["pdf"]), b"%PDF-test")
