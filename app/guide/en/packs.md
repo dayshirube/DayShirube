@@ -2,6 +2,8 @@
 
 Anything you add to DayShirube is called a **pack**. It contains screens and instructions for AI. There’s a calendar, a notebook, a bill splitter and more.
 
+After setting up a new workspace, you can open **Browser** from the desktop sidebar.
+
 ```scene
 {"title": "How packs work", "steps": [
   {"label": "Choose and add", "text": "Just press Add. For a set, press Get all", "go": "#/packs",

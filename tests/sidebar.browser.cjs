@@ -9,6 +9,7 @@ const launchChromium = require('./browser-launch.cjs');
     const origin = process.argv[4] || 'http://127.0.0.1:8976';
     const page = await browser.newPage({ viewport: { width: 1200, height: 1100 }, reducedMotion: 'reduce' });
     page.setDefaultTimeout(4000);
+    await page.addInitScript(() => localStorage.setItem('focus-tour-off', '1'));
     await page.goto(origin + '/#/chat');
     await page.locator('#updated .mode').waitFor({ state: 'attached' });
     const sidebar = page.locator('.sidebar');
@@ -60,6 +61,12 @@ const launchChromium = require('./browser-launch.cjs');
     await page.keyboard.press('Escape');
     await page.mouse.move(600, 200);
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.sidebar')).opacity === '0');
+
+    await page.mouse.move(5, 120);
+    await nav.locator('a[data-route="browser"]').click();
+    await page.waitForURL('**/#/browser');
+    await page.locator('.wb-query').waitFor();
+    assert.equal(await page.locator('#pkStart').isVisible(), false);
   } finally {
     await browser.close();
   }

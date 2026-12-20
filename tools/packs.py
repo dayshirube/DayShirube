@@ -1172,7 +1172,7 @@ def initialize_workspace(ws: Path) -> None:
     """新規作成時だけ、最初の画面に使う標準パックを入れる。"""
     with state_lock(ws):
         if not _state_file(ws).exists():
-            starter = ["basics", "calendar"]
+            starter = ["basics", "calendar", "browser"]
             _save_state(ws, {"installed_official": starter, "enabled": [],
                              "welcome": {pid: {"ready": True} for pid in starter}, "forks": {}})
 

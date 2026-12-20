@@ -194,7 +194,7 @@ class Packs(unittest.TestCase):
     def test_new_workspace_has_only_the_starter_packs(self):
         packs.initialize_workspace(self.ws)
         self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]},
-                         {"basics", "board", "people", "memo", "retro", "calendar"})   # 業務の基本は機能のセット
+                         {"basics", "board", "people", "memo", "retro", "calendar", "browser"})
         self.assertEqual(self.by_id()["memo"]["included_by"], ["basics"])
         self.assertTrue(all(p["welcome"]["state"] == "ready"
                             for p in packs.list_packs(self.ws, with_welcome=True) if p["enabled"]))
@@ -202,6 +202,7 @@ class Packs(unittest.TestCase):
             self.assertIn(f"function {view}(", packs.bundle(self.ws, "scripts"))
 
         packs.set_enabled(self.ws, "calendar", False)
+        packs.uninstall(self.ws, "browser")
         packs.initialize_workspace(self.ws)
         self.assertEqual({p["id"] for p in self.by_id().values() if p["enabled"]}, {"basics", "board", "people", "memo", "retro"})
         self.assertNotIn("function viewWeek(", packs.bundle(self.ws, "scripts"))
