@@ -153,7 +153,7 @@ async function begin() {
     && !VOICE.on && !WHISPER.on && !WHISPER.busy && !WHISPER.starting;
   if (!canStart()) return toast(tr("返事や音声入力が終わり、入力欄と添付が空のときに開始できます"));
   if (!await askOk(tr("ハンズフリー音声会話") + "\n" +
-      tr("約1〜1.3秒黙ると、聞き取った内容をこの会話のAIに自動送信します。読み上げ中もマイクがオンになり、話しかけると割り込めます。Escで終了します。"),
+      tr("約0.8〜1.3秒黙ると、聞き取った内容をこの会話のAIに自動送信します。読み上げ中もマイクがオンになり、話しかけると割り込めます。Escで終了します。"),
       {ok: tr("音声会話を開始")})) return;
   if (!canStart()) return;
   stopPlayback();

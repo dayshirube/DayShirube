@@ -125,10 +125,11 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await page.waitForFunction(()=>WHISPER.on && captures[0].enabled);
     assert.equal(await page.evaluate(()=>captures.length),1);
     next="会議の時間は？";
-    await feedVoice(page,0.8,0.7);
+    await feedVoice(page,0.8,0.3); // Decode during the pause, before the old 400 ms mark.
     await page.waitForFunction(()=>WHISPER.turn?.early?.complete);
-    assert.equal(await page.evaluate(()=>submissions.length),1);
     await feedVoice(page,0,0.35);
+    assert.equal(await page.evaluate(()=>submissions.length),1);
+    await feedVoice(page,0,0.16); // Past 800 ms but still short of one second.
     await page.waitForFunction(()=>!!CH.runs.round2);
     await events([{k:"text",id:"b",text:"二時です。"},{k:"done",ok:true}],true);
     await page.waitForFunction(()=>speech.length===2);
@@ -164,7 +165,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     hold=true;
     const request=page.waitForRequest(r=>r.url().includes("voice/transcribe?")&&!r.url().includes("preview="));
     await feedVoice(page,0.6,1.5);
-    await request;
+    assert.equal(new URL((await request).url()).searchParams.get("conversation"), "1");
     await page.locator("[data-talk-end]").click();
     await ended();
     await pending.fulfill({json:{text:"送らない"}}); hold=false;
@@ -246,6 +247,37 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     assert.equal(await page.evaluate(()=>submissions.length),6);
     await page.keyboard.press("Escape");
     await ended();
+    // Use the audio clock, independent of the host's load and the real model.
+    const starts = await page.evaluate(async () => {
+      const {readQwen} = await import("/js/features/chat-qwen.js");
+      const fetch0 = window.fetch;
+      async function measure(delay, text) {
+        const times = [];
+        const ctx = {
+          currentTime: 0, resume() {},
+          createBuffer() { return { duration: 0.1, copyToChannel() {} }; },
+          createBufferSource() {
+            return { connect() {}, start() { times.push(ctx.currentTime); this.onended(); } };
+          },
+        };
+        const pcm = JSON.stringify({pcm:btoa("ab".repeat(2400))})+"\n";
+        const parts = [pcm.repeat(3), pcm.repeat(4), '{"done":true}\n'];
+        window.fetch = async () => ({ ok:true, body:{ getReader:()=>({
+          read() {
+            if (!parts.length) return {done:true};
+            ctx.currentTime += parts.length === 3 ? delay : 0.15;
+            return {value:new TextEncoder().encode(parts.shift())};
+          },
+        }) } });
+        await readQwen({turn:{ctx}, stream:[text], b:document.createElement("button")},1.08);
+        return [times[0], times.length];
+      }
+      try {
+        return [await measure(0.2,"二時です。"), await measure(0.4,"二時です。"),
+          await measure(0.2,"明日の午後二時からは会議の予定があります。")];
+      } finally { window.fetch = fetch0; }
+    });
+    assert.deepEqual(starts, [[0.2,7],[0.55,7],[0.5,7]]);
     assert.deepEqual(errors,[]);
     console.log("hands-free ok");
   } finally { await browser.close(); }

@@ -210,13 +210,20 @@ def clean(text: str) -> str:
     return s.strip()
 
 
+CONVERSATION_CTX = 600
+
+
 def _recognize(decode: Callable[[str, int], str], prompt: str, audio_ctx: int, prev: str) -> str:
     text = clean(decode(prompt, audio_ctx))
     if not (prompt or audio_ctx):
         return _trim_kana_loops(text)
     compact = _compact_text(text)
     echoes_previous = len(compact) >= 8 and _compact_text(prev).endswith(compact)
-    if _has_repetition(text) or echoes_previous:
+    # Short windows can echo a whole question twice. Verify against the
+    # original audio rather than deleting a potentially intentional repeat.
+    half = len(compact) // 2
+    doubled = audio_ctx == CONVERSATION_CTX and half >= 4 and compact[:half] == compact[half:]
+    if _has_repetition(text) or echoes_previous or doubled:
         retry = _trim_kana_loops(clean(decode("", 0)))
         if not retry and not echoes_previous and _KANA_LOOP.search(text.translate(_TO_HIRAGANA)):
             return _trim_kana_loops(text)
@@ -315,11 +322,16 @@ def stop_server() -> None:
     SERVER_STATE.unlink(missing_ok=True)
 
 
-def _audio_context(wav: bytes) -> int:
-    """Keep the full encoder window for very short or long utterances."""
+def _audio_context(wav: bytes, *, conversation: bool = False) -> int:
+    """Avoid encoding excessive padding for short conversational turns."""
     try:
         with wave.open(io.BytesIO(wav), "rb") as audio:
-            if audio.getframerate() == 16000 and 48000 < audio.getnframes() <= 160000:
+            if audio.getframerate() != 16000:
+                return 0
+            frames = audio.getnframes()
+            if conversation and 16000 <= frames <= 64000:
+                return CONVERSATION_CTX
+            if 48000 < frames <= 160000:
                 return 1000
     except (EOFError, wave.Error):
         pass
@@ -365,7 +377,8 @@ def preview(wav: bytes, lang: str) -> dict:
     return {"text": "" if _has_repetition(text) else text}
 
 
-def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, prev: str = "") -> dict:
+def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, prev: str = "",
+               *, conversation: bool = False) -> dict:
     """prev: 直前に書き起こした文の終わり（話の区切りごとに送るとき、続きとして聞き取らせる）"""
     if not wav or len(wav) > WAV_MAX:
         raise ValueError("音声が空か、長すぎます")
@@ -378,7 +391,7 @@ def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, pre
     threads = str(max(2, min(8, (os.cpu_count() or 4) - 1)))
     t0 = time.time()
     prompt = build_prompt(lang, words or [], prev)
-    audio_ctx = _audio_context(wav)
+    audio_ctx = _audio_context(wav, conversation=conversation and lang == "ja")
     port = warmup()
     if port:
         try:

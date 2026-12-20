@@ -101,18 +101,19 @@ async function whisperStart(turn = null) {
       if (WHISPER.voiced >= SEG_MIN_VOICE) turn.heard = true;
       // Start full-quality recognition during the existing silence window.
       // Only a continuous pause can commit it. Never submit preview captions.
-      if (turn.heard && WHISPER.silent >= 0.4 && WHISPER.voiced >= 0.1 &&
+      const decodeGap = WHISPER.voiced >= 0.5 ? 0.24 : 0.4;
+      if (turn.heard && WHISPER.silent >= decodeGap && WHISPER.voiced >= 0.1 &&
           !preview.pending && !turn.early && !turn.decoding) {
         const { blob } = whisperWav(WHISPER.bufs, WHISPER.rate);
         turn.decoding = true;
         const early = turn.early = {};
-        early.result = whisperRecognize(blob).then(text => {
+        early.result = whisperRecognize(blob, true).then(text => {
           // Shorten the wait only after explicit endings, never for a partial caption.
           early.complete = /[?？]$|(?:ですか|ますか|ください|お願いします)[。！!]?$/u.test(text);
           return text;
         }).catch(() => "").finally(() => { turn.decoding = false; });
       }
-      if (turn.heard && WHISPER.silent >= (turn.early?.complete ? 1 : 1.3)) {
+      if (turn.heard && WHISPER.silent >= (turn.early?.complete ? 0.8 : 1.3)) {
         turn.processing();
         whisperStop();
         return;
@@ -158,8 +159,9 @@ async function whisperPreview(preview, P, key) {
   }
 }
 
-async function whisperRecognize(blob) {
+async function whisperRecognize(blob, conversation = false) {
   const q = new URLSearchParams({ lang: uiLocale().slice(0, 2), prev: WHISPER.got.slice(-120) });
+  if (conversation) q.set("conversation", "1");
   if (WHISPER.project) q.set("project", WHISPER.project);
   const r = await fetch(`/api/voice/transcribe?${q}`, { method: "POST", headers: { "Content-Type": "audio/wav", "X-Focus": "1" }, body: blob });
   const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));

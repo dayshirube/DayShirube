@@ -3,7 +3,7 @@ import sys
 import unittest
 import wave
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import tasks  # noqa: E402
@@ -59,6 +59,13 @@ class VoiceTest(unittest.TestCase):
         self.assertEqual(voice._recognize(decode, "Names.", 1000, ""), "かきくけこ")
         self.assertEqual(calls, [("Names.", 1000), ("", 0)])
 
+    def test_short_turn_verifies_doubled_question_instead_of_trimming_it(self):
+        phrase = "会議の場所はどこですか?"
+        for confirmed in (phrase, phrase * 2):
+            decode = Mock(side_effect=[phrase * 2, confirmed])
+            self.assertEqual(voice._recognize(decode, "Names.", 600, ""), confirmed)
+            self.assertEqual(decode.call_args_list, [call("Names.", 600), call("", 0)])
+
     def test_second_decode_still_loops_but_surrounding_words_survive(self):
         for loop, mora in [("じゃ" * 15, "じゃ"), ("じゃ、" * 5 + "じゃ", "じゃ"),
                            ("じゃジャ" * 4, "じゃ"), ("あ" * 12, "あ")]:
@@ -107,6 +114,23 @@ class VoiceTest(unittest.TestCase):
                     wav.writeframes(bytes(frames * 2))
                 self.assertEqual(voice._audio_context(buf.getvalue()), expected)
         self.assertEqual(voice._audio_context(b"RIFF"), 0)
+
+    def test_short_japanese_conversation_keeps_the_prompt_and_limits_padding(self):
+        for frames, lang, conversation, expected in [
+            (15999, "ja", True, 0), (16000, "ja", True, 600), (64000, "ja", True, 600),
+            (64001, "ja", True, 1000), (32000, "en", True, 0), (32000, "ja", False, 0),
+        ]:
+            with self.subTest(frames=frames, lang=lang, conversation=conversation):
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as wav:
+                    wav.setparams((1, 2, 16000, frames, "NONE", "not compressed"))
+                    wav.writeframes(bytes(frames * 2))
+                with patch.object(voice, "cli", return_value="whisper"), patch.object(
+                        voice, "model_path", return_value=Path(__file__)), patch.object(
+                        voice, "warmup", return_value=1234), patch.object(
+                        voice, "_via_server", return_value="明日の予定は？") as decode:
+                    voice.transcribe(buf.getvalue(), lang, ["Project"], conversation=conversation)
+                    decode.assert_called_once_with(1234, buf.getvalue(), lang, voice.build_prompt(lang, ["Project"]), expected)
 
     def test_rejects_non_wav(self):
         with self.assertRaises(ValueError):
