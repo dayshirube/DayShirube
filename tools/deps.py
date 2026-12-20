@@ -290,7 +290,7 @@ def _fetch_files(name: str, x: dict, version: str) -> dict[str, bytes]:
         got["three.core.js"] = _three_uuid(got["three.core.js"])
     elif name == "@toast-ui/editor":
         key = "toastui-editor-all.min.js"
-        got[key] = _patch_vendor(got[key], _TOAST_CHANGES, name)
+        got[key] = _shared_purify(_patch_vendor(got[key], _TOAST_CHANGES, name), name)
     elif name == "@aiden0z/pptx-renderer":
         key = "pptx-renderer.browser.es.js"
         got[key] = _patch_vendor(got[key], _PPTX_CHANGES, name)
@@ -313,11 +313,33 @@ def _patch_vendor(source: bytes, changes: tuple, name: str) -> bytes:
     return source
 
 
+# The editor carries DOMPurify 2.3.3 (February 2023) and has had no release since.
+# Cut that copy out and use the one the page already loads, which this tool keeps
+# current. The digest covers every removed byte, so a new editor build stops here.
+_TOAST_PURIFY = (b"368:function(e){\n/*! @license DOMPurify 2.3.3 ", b"},928:function(e,t,n){",
+                 "6a35bb8d4dbc6ef0fbe858a7d2030bde16a6e7d1766fb3f62bba70930f77a8b1")
+
+
+def _shared_purify(source: bytes, name: str) -> bytes:
+    start, end, digest = _TOAST_PURIFY
+    head, found, rest = source.partition(start)
+    body, closed, tail = rest.partition(end)
+    if not found or not closed or hashlib.sha256(found + body).hexdigest() != digest or b"DOMPurify 2." in head + tail:
+        raise RuntimeError(f"{name} changed. Review the sanitizer it carries before updating.")
+    return head + b"368:function(e){e.exports=window.DOMPurify" + closed + tail
+
+
 # Match an empty task before a newline without consuming its closing bracket twice.
 _TOAST_CHANGES = (
-    (b" * @license MIT\n */", b" * @license MIT\n * DayShirube patch: parse empty task items even without trailing whitespace.\n */"),
+    (b" * @license MIT\n */", b" * @license MIT\n * DayShirube patch: parse empty task items even without trailing whitespace,\n * sanitize with the DOMPurify loaded by the page, and parse pasted Word lists in an inert document.\n */"),
     (rb"Xd=/^\[([ \txX])\][ \t]+/", rb"Xd=/^\[([ \txX])\]([ \t]+|(?=\n|$))/"),
     (b"n.stringContent.substring(o-1)", b"n.stringContent.substring(o-(r[2]?1:0))"),
+    # Lists pasted from Word are parsed before any cleaning. In the page's own document,
+    # that runs handlers such as onerror, so parse them in a document that runs nothing.
+    (b'function Pf(e){var t=document.createElement("div");t.innerHTML=e;',
+     b'function Pf(e){var t=document.implementation.createHTMLDocument("").createElement("div");t.innerHTML=e;'),
+    (b'o=document.createElement("li");o.innerHTML=r,',
+     b'o=document.implementation.createHTMLDocument("").createElement("li");o.innerHTML=r,'),
 )
 
 
@@ -488,6 +510,8 @@ BUNDLED = {"mermaid", "drawio"}
 DRAWIO_BUNDLED = {"32.7.4": {"dompurify": "3.4.18", "pako": "2.2.0", "regenerator-runtime": "0.14.1",
                             "roughjs": "4.6.6", "spin.js": "2.0.0"},
                   "32.7.7": {"dompurify": "3.5.0", "pako": "2.2.0", "regenerator-runtime": "0.14.1",
+                            "roughjs": "4.6.6", "spin.js": "2.0.0"},
+                  "32.8.3": {"dompurify": "3.5.1", "pako": "2.2.0", "regenerator-runtime": "0.14.1",
                             "roughjs": "4.6.6", "spin.js": "2.0.0"}}
 
 

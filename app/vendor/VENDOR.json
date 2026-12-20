@@ -44,7 +44,7 @@
   },
   "sha256": {
    "toastui-ja-jp.min.js": "704c30ca2b07cdff57239d0254085ac34e2081d42d86c8f6085a534db8c16881",
-   "toastui-editor-all.min.js": "d69260f82ab9e2c747b3a0ca4a5ddf3a4fb313a6752ac71b2748f3b13b250205",
+   "toastui-editor-all.min.js": "e567d594ac07b3a2143ed0219577375ad0ab69c155ea05a6724c4069fbaa2e88",
    "toastui-editor.min.css": "c70e24c68fefc205e8e504edc07fd6a5efd3044a623b4be7e3ac16cc8a736ed9",
    "toastui-editor.LICENSE.txt": "1c7c070da956f0c3122883c1b4eb706b1b819971082ccde001fe2d241d90e3c0"
   }
@@ -71,14 +71,14 @@
   }
  },
  "drawio": {
-  "version": "32.7.7",
+  "version": "32.8.3",
   "source": "github:jgraph/drawio",
   "urls": {
    "drawio-viewer.min.js": "https://raw.githubusercontent.com/jgraph/drawio/v{v}/src/main/webapp/js/viewer-static.min.js",
    "drawio.LICENSE.txt": "https://raw.githubusercontent.com/jgraph/drawio/v{v}/LICENSE"
   },
   "sha256": {
-   "drawio-viewer.min.js": "96a2186cdecaf94c51d414871029ec0a6a39e8e189c400f06bd99e49eb52bbc9",
+   "drawio-viewer.min.js": "8fbdeefb7db580854ccb0815ad102e4d4e4c21cb00114dbd21d62e402663228c",
    "drawio.LICENSE.txt": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
   }
  },

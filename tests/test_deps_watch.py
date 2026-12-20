@@ -90,6 +90,10 @@ class Parts(unittest.TestCase):
             entry = {"version": "1.0.0", "files": {"e.js": "e.js"}}
             meta = {"dependencies": {"dompurify": "^2.3.3", "marked": "14.0.0", "other": "^1.0.0", "@types/node": "^1.0.0"}}
             self.assertEqual(watch.parts("editor", entry, meta, vendor), ([("dompurify", "2.3.3"), ("marked", "14.0.0")], ["other"]))
+            (vendor / "e.js").write_text("368:function(e){e.exports=window.DOMPurify}")   # the page's copy is checked on its own
+            self.assertEqual(watch.parts("editor", entry, meta, vendor), ([("marked", "14.0.0")], ["other"]))
+            (vendor / "e.js").write_text("no mark")
+            self.assertEqual(watch.parts("editor", entry, meta, vendor)[1], ["dompurify", "other"])
             listed = vendor / "editor.DEPENDENCIES.LICENSE.txt"
             listed.write_text("editor 1.0.0 の部品（2 件）\n\n## a 1.2.3（MIT）\n\n## b （ライセンス文の取得版 0.1.2）（MIT）\n")
             self.assertEqual(watch.parts("editor", entry, meta, vendor), ([("a", "1.2.3")], ["b"]))

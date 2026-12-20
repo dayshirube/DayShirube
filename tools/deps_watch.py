@@ -120,14 +120,16 @@ def parts(name: str, entry: dict, version_meta: dict, vendor: Path) -> tuple[lis
             known.append((dep, wanted))
             continue
         # A range does not say what was built in. DOMPurify leaves its version in the file.
-        found = set()
+        found, shared = set(), False
         if dep == "dompurify":
             for file in {**entry.get("files", {}), **entry.get("urls", {})}:
                 if file.endswith(".js"):
-                    found |= set(re.findall(r"@license DOMPurify (\d+\.\d+\.\d+)", (vendor / file).read_text(encoding="utf-8", errors="replace")))
+                    text = (vendor / file).read_text(encoding="utf-8", errors="replace")
+                    found |= set(re.findall(r"@license DOMPurify (\d+\.\d+\.\d+)", text))
+                    shared = shared or "e.exports=window.DOMPurify}" in text   # deps.py cut its copy out
         if found:
             known += [(dep, v) for v in sorted(found)]
-        else:
+        elif not shared:
             unknown.append(dep)
     return known, unknown
 

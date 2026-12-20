@@ -51,8 +51,19 @@ class ViewerUpdateTest(unittest.TestCase):
         for old, new in reversed(deps._TOAST_CHANGES):
             self.assertEqual(source.count(new), 1)
             source = source.replace(new, old)
+        # Put a stand-in for the old sanitizer back. Its digest replaces the real one.
+        start, end, _ = deps._TOAST_PURIFY
+        shared = b"368:function(e){e.exports=window.DOMPurify"
+        self.assertEqual(source.count(shared + end), 1)
+        self.assertNotIn(b"DOMPurify 2.", installed)
+        carried = start + b"| stand-in */\ne.exports=old()"
+        source = source.replace(shared + end, carried + end)
+        fetched = {"urls": {key: spec["urls"][key]}}
         with patch.object(deps, "_get", return_value=source):
-            files = deps._fetch_files(name, {"urls": {key: spec["urls"][key]}}, spec["version"])
+            with self.assertRaisesRegex(RuntimeError, "sanitizer"):   # not the copy that was reviewed
+                deps._fetch_files(name, fetched, spec["version"])
+            with patch.object(deps, "_TOAST_PURIFY", (start, end, hashlib.sha256(carried).hexdigest())):
+                files = deps._fetch_files(name, fetched, spec["version"])
         self.assertEqual(files[key], installed)
         with patch.object(deps, "_get", return_value=installed):
             with self.assertRaises(RuntimeError):
