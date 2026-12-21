@@ -160,6 +160,8 @@ if (WEB_NATIVE) {
       const dr = d.getBoundingClientRect(), bottom = Math.min(dr.bottom - 1, innerHeight);
       const radius = Math.max(0, (parseFloat(getComputedStyle(d).borderBottomLeftRadius) || 0) - 1);
       const top = Math.max(b.bottom, 0), rect = { x: dr.left + 1, y: top, w: dr.width - 2, h: bottom - top, radius };
+      const work = document.querySelector("#workPanel.open");   // the native page draws above HTML: leave room for the right edge panel
+      if (work) rect.w = Math.min(rect.w, work.getBoundingClientRect().left - rect.x);
       // メニューやダイアログが右パネルにかぶっているときは隠す（真ん中の点が右パネルの中でなければ、何かが上にある）
       const hit = document.elementFromPoint(rect.x + rect.w / 2, rect.y + Math.min(rect.h / 2, 120));
       if (rect.w > 40 && rect.h > 40 && hit && d.contains(hit)) {

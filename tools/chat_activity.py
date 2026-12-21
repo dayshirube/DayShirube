@@ -108,7 +108,7 @@ def _iso(stamp):
     return datetime.fromtimestamp(stamp, timezone.utc).isoformat(timespec="microseconds") if stamp is not None else None
 
 
-def query(directory, *, at=None, own=None, now=None):
+def query(directory, *, at=None, own=None, now=None, limit=16):
     now = time.time() if now is None else now
     data = _load(directory / FILENAME)
     updated = data["updated"]
@@ -137,7 +137,7 @@ def query(directory, *, at=None, own=None, now=None):
     recent.sort(key=lambda r: r["ended"] or r["observed_through"], reverse=True)
     status = "live" if live else "stale" if updated is not None else "unavailable"
     return {"status": status, "updated": _iso(updated), "at": _iso(stamp),
-            "active": active, "recent": recent[:16]}
+            "active": active, "recent": recent[:limit]}
 
 
 def cli(directory, argv):

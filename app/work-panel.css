@@ -1,0 +1,45 @@
+/* Right edge panel: what is running now (work-panel.js). Hidden like the sidebar and the top bar. */
+#workDock { display: none; }
+@media (min-width: 861px) and (hover: hover) {
+  #workDock { display: block; }
+  /* Narrow on purpose: inner scroll bars sit on this edge and must stay usable. */
+  .work-edge { position: fixed; z-index: 42; inset: 0 0 0 auto; width: 5px; }
+  .work-edge i { position: absolute; right: 1px; top: 50%; width: 3px; height: 48px; margin-top: -24px; border-radius: 99px; background: var(--accent);
+    opacity: 0; transform: scaleY(.4); transition: opacity .3s var(--ease), transform .3s var(--ease); }
+  #workDock.busy .work-edge i { opacity: .75; transform: none; }
+  #workDock.wait .work-edge i { background: var(--serious, #ec835a); opacity: 1; height: 72px; margin-top: -36px; }
+  #workPanel {
+    position: fixed; z-index: 43; inset: 0 0 0 auto; width: min(340px, 40vw); box-sizing: border-box; padding: 18px 12px 12px;
+    display: flex; flex-direction: column; gap: 8px; border-left: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(18px); box-shadow: var(--shadow-lg);
+    opacity: 0; pointer-events: none; transform: translateX(14px); transition: opacity .16s var(--ease), transform .22s var(--ease);
+  }
+  #workPanel.open { opacity: 1; pointer-events: auto; transform: none; }
+}
+.work-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.work-body h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 10px 6px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
+.work-body h2 span { padding: 0 7px; border-radius: 99px; background: var(--accent); color: var(--on-accent, #fff); font-size: calc(11px * var(--fs, 1)); }
+.work-body ul { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 2px; }
+.work-row { display: flex; align-items: center; gap: 4px; padding-right: 8px; border-radius: 12px; transition: background .15s var(--ease); }
+.work-row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.work-row .btn { flex: none; }
+.work-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 4px 9px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.work-open > .chat-spin { margin: 0 1px; }
+.work-open > svg { flex: none; width: 14px; height: 14px; color: var(--serious, #ec835a); }
+.work-open time { flex: none; font-size: calc(11.5px * var(--fs, 1)); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.work-text { min-width: 0; display: grid; gap: 1px; }
+.work-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-text b { font-size: calc(13px * var(--fs, 1)); font-weight: 600; }
+.work-text small { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.work-row.new b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 6px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
+.work-row.undone .work-text b { text-decoration: line-through; color: var(--ink-2); }
+.work-body ul:has(+ .work-more) { margin-bottom: 2px; }
+.work-more { display: block; margin: 0 0 16px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: calc(12px * var(--fs, 1)); cursor: pointer; }
+.work-more:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.work-empty { margin: 0 0 16px; padding: 4px 10px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }
+.work-all { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; border-radius: 12px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); text-decoration: none; }
+.work-all:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.work-all svg { width: 14px; height: 14px; }
+/* Approval cards keep the bottom right corner: end the list above them. */
+body:has(#approvalTray) #workPanel { padding-bottom: 260px; }
+@media (prefers-reduced-motion: reduce) { #workPanel, .work-edge i { transition: none; transform: none; } }

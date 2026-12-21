@@ -217,6 +217,29 @@ def snapshot(root, live=()):
     return {"decisions": decisions, "events": events, "warning": root in _failed}
 
 
+def by_conversation(root, since):
+    """thread -> what its AI did since then: tasks it logged work to, decisions it recorded, approvals it was given."""
+    if not (root / ".bridge" / "ai_history.sqlite3").exists():
+        return {}
+    try:
+        with _db(root) as db:
+            rows = db.execute("SELECT body FROM events WHERE at >= ? ORDER BY at", (since,)).fetchall()
+    except _ERRORS:
+        return {}
+    out = {}
+    for (body,) in rows:
+        e = json.loads(body)
+        found = out.setdefault(e.get("thread") or "", {"tasks": [], "decisions": 0, "allowed": 0})
+        if (e["kind"], e["state"]) == ("worklog", "success") and e["target"] not in found["tasks"]:
+            found["tasks"].append(e["target"])
+        elif (e["kind"], e["state"]) == ("decision", "success"):
+            found["decisions"] += 1
+        elif (e["kind"], e["state"]) == ("approval", "allowed"):
+            found["allowed"] += 1
+    out.pop("", None)
+    return {k: v for k, v in out.items() if any(v.values())}
+
+
 def change(root, req):
     """Caller holds worklog_lock. Never apply a stale drawer action."""
     data = root / "data"

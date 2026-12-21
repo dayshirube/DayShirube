@@ -331,6 +331,9 @@ class Spare:
     def running(self) -> bool:
         return self.active is not None
 
+    def running_items(self) -> list[dict]:
+        return self._all("SELECT id, message, ran_by, started FROM items WHERE state = 'running' ORDER BY started")
+
     def recover(self) -> None:
         """After a restart nothing can still be running."""
         self._run_sql("DELETE FROM activity WHERE at < ?", time.time() - KEEP_SECONDS)
