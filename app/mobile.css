@@ -69,6 +69,7 @@ body:has(#m-screen-ai:not([hidden])) .m-pad { bottom: max(calc(var(--bottom) + 6
   background: var(--accent); color: #fff; font-weight: 650; transition: transform .2s var(--spring), opacity .2s; }
 .m-btn:active { transform: scale(.95); }
 .m-btn:disabled { opacity: .45; }
+.m-btn:not(.ghost):disabled { opacity: 1; background: var(--surface-2); color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
 .m-btn svg { width: 18px; height: 18px; stroke-width: 2.2; }
 .m-btn.ghost { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ring), var(--shadow-sm); }
 .m-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: var(--ink-2);
@@ -206,7 +207,10 @@ body:has(#m-screen-ai:not([hidden])) .m-pad { bottom: max(calc(var(--bottom) + 6
 .m-fmt { display: flex; align-items: center; gap: 2px; padding: 6px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .m-fmt button:not(.m-btn) { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: var(--ink-2); transition: transform .2s var(--spring); }
 .m-fmt button:not(.m-btn):active { transform: scale(.88); background: var(--surface-2); }
-.m-fmt .m-btn { margin-left: auto; min-height: 38px; padding: 0 16px; border-radius: 12px; }
+.m-fmt .m-btn { flex: none; white-space: nowrap; margin-left: auto; min-height: 38px; padding: 0 12px; border-radius: 12px; }
+.m-fmt { overflow-x: auto; scrollbar-width: none; }
+.m-fmt button:not(.m-btn) { min-width: 30px; }
+@media (max-width: 360px) { .m-fmt .m-btn { padding-inline: 9px; } }
 .m-compose .m-input { flex: 1; min-height: 0; resize: none; background: transparent; box-shadow: none; padding: 10px 2px 4px; font-size: calc(16.5px * var(--fs, 1)); line-height: 1.75; }
 .m-compose .m-input:focus { box-shadow: none; }
 .m-memo-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -388,8 +392,9 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-queued { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px 0 10px; margin-bottom: 4px; border-radius: 12px; background: var(--accent-soft); font-size: calc(13px * var(--fs, 1)); }
 .m-queued small { flex: none; font-weight: 700; color: var(--accent); }
 .m-queued span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-queued button { display: grid; place-items: center; width: 32px; height: 32px; color: var(--ink-3); }
-.m-queued button svg { width: 15px; height: 15px; }
+.m-x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--ink-3); }
+.m-x svg { width: 15px; height: 15px; }
+.m-x:active { background: color-mix(in srgb, var(--ink) 8%, transparent); transform: scale(.92); }
 .m-chat-imgs:empty, .m-chat-files:empty { display: none; }
 /* 添付したファイルの札（chat-attach.js） */
 .m-chat-files { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 0; }
@@ -399,8 +404,6 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-att-t { min-width: 0; display: grid; font-size: calc(13px * var(--fs, 1)); }
 .m-att-t, .m-att-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-att-t small { color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); }
-.m-att button { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; }
-.m-att button svg { width: 14px; height: 14px; }
 .m-msg-atts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; white-space: normal; }
 .m-zoom { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   background: rgba(0, 0, 0, .86); animation: m-fade .2s var(--ease); }

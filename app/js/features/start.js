@@ -362,9 +362,9 @@ function startForm(page) {
   let fields;
   if (kind === "basics") {
     fields = `${field("名前", "name", { required: true, placeholder: "例: 田中" })}
-      <div class="start-hours-pair"><fieldset><legend>${tr("勤務時間")}</legend><div class="set-work-hours">${settingsProfileTime("work_start", v.work_start)}<span aria-hidden="true">〜</span>${settingsProfileTime("work_end", v.work_end)}</div></fieldset>
+      <div class="start-hours-pair"><fieldset><legend>${tr("勤務時間")}</legend><div class="set-work-hours">${settingsTimeRange("work", v.work_start, v.work_end)}</div></fieldset>
       <fieldset><legend>${tr("昼休み")} <label class="start-no-lunch"><input type="checkbox" name="no_lunch" ${v.no_lunch ? "checked" : ""}> ${tr("休憩の時間は未定")}</label></legend>
-        <div class="set-work-hours" data-lunch ${v.no_lunch ? "hidden" : ""}>${settingsProfileTime("lunch_start", v.lunch_start || "12:00")}<span aria-hidden="true">〜</span>${settingsProfileTime("lunch_end", v.lunch_end || "13:00")}</div></fieldset></div>
+        <div class="set-work-hours" data-lunch ${v.no_lunch ? "hidden" : ""}>${settingsTimeRange("lunch", v.lunch_start || "12:00", v.lunch_end || "13:00")}</div></fieldset></div>
       ${startDay(v)}
       ${startFocus(v)}
       <details ${v.officeOpen ? "open" : ""}><summary>${tr("出社日")}</summary>

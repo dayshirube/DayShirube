@@ -44,7 +44,7 @@ async function run() {
     await tab(career).tap();
     const frame = page.frameLocator("iframe.m-pack-frame");
     const button = name => frame.getByRole("button", { name, exact: true });
-    await button("年表・意欲").tap();
+    await frame.getByRole("tab", { name: "年表・意欲", exact: true }).tap();
     await button("経験を追加").tap();
     await frame.locator("#month").fill("2026-01");
     const name = "スマホで入力した経験 " + Date.now();
@@ -87,7 +87,7 @@ async function run() {
     await page.reload();
     await tab(career).waitFor();
     assert.deepEqual(await order(), ["today", "tasks", "docs", career, "chat", "more"]);
-    await button("年表・意欲").tap();
+    await frame.getByRole("tab", { name: "年表・意欲", exact: true }).tap();
     await frame.locator(`#plot [aria-label="2026年1月 ${name}"][aria-valuenow="${score}"]`).waitFor();
     await tab("more").tap();
     await page.getByRole("button", { name: "下タブを編集" }).tap();

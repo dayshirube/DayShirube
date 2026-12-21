@@ -86,7 +86,7 @@ function viewMore() {
   return `<header class="m-nav-head"><h1>${esc(tr("その他"))}</h1>
       <button type="button" class="m-btn ghost" data-edit-tabs>${esc(tr("下タブを編集"))}</button></header>
     <section class="m-panel m-nav-section"><button type="button" class="m-nav-row" data-open-tab="settings">
-      ${IC.tool}<span>${esc(tr("設定"))}</span></button></section>
+      ${I.settings}<span>${esc(tr("設定"))}</span></button></section>
     ${section("標準の画面", choices.filter(([key, tab]) => !tab.pack && !mPinnedTabs.includes(key)))}
     ${section("パック", choices.filter(([, tab]) => tab.pack))}`;
 }
@@ -96,7 +96,7 @@ function mEditTabs() {
   const title = tr("下タブを編集");
   let draft = mPinnedTabs.filter(key => choices.has(key));
   const el = openSheet(`<div class="m-sheet-head"><b>${esc(title)}</b>
-    <button class="m-icon" data-sheet-close aria-label="${esc(tr("キャンセル"))}">${IC.x}</button></div>
+    ${mClose("data-sheet-close", "キャンセル")}</div>
     <p class="m-nav-limit">${esc(tr("下タブに表示する画面を5つまで選べます。"))}</p>
     <div class="m-nav-rows"></div>
     <div class="m-nav-actions"><button type="button" class="m-btn ghost" data-tab-reset>${esc(tr("初期設定に戻す"))}</button>
@@ -107,9 +107,10 @@ function mEditTabs() {
     const row = (key, index) => {
       const tab = choices.get(key), name = tr(tab.title);
       const inBar = index >= 0;
-      return `<div class="m-nav-row" data-choice="${esc(key)}">${tab.icon}<span>${esc(name)}</span>
-        ${inBar ? `<button type="button" class="m-icon" data-move="-1" aria-label="${esc(tr("{name}を上へ", { name }))}" ${index ? "" : "disabled"}>↑</button>
-        <button type="button" class="m-icon" data-move="1" aria-label="${esc(tr("{name}を下へ", { name }))}" ${index < draft.length - 1 ? "" : "disabled"}>↓</button>` : ""}
+      return `<div class="m-nav-row" data-choice="${esc(key)}">
+        ${inBar ? `<i class="m-nav-grip" aria-hidden="true" title="${esc(tr("{0}（ドラッグで並べ替え）", { 0: name }))}"></i>` : ""}${tab.icon}<span>${esc(name)}</span>
+        ${inBar ? `<button type="button" class="m-icon" data-move="-1" aria-label="${esc(tr("{name}を上へ", { name }))}" ${index ? "" : "disabled"}>${I.chevronUp}</button>
+        <button type="button" class="m-icon" data-move="1" aria-label="${esc(tr("{name}を下へ", { name }))}" ${index < draft.length - 1 ? "" : "disabled"}>${I.chevronDown}</button>` : ""}
         <button type="button" class="m-icon" data-toggle-tab aria-label="${esc(tr(inBar ? "{name}を外す" : "{name}を追加", { name }))}"
           ${!inBar && draft.length >= mNavLimit ? "disabled" : ""}>${inBar ? IC.x : IC.plus}</button></div>`;
     };
@@ -120,9 +121,46 @@ function mEditTabs() {
   }
   paint();
   el.querySelector("[data-sheet-close]").focus();
+  // Move only the preview while dragging. The order is persisted by Save.
+  let drag;
+  rows.addEventListener("pointerdown", event => {
+    const grip = event.target.closest(".m-nav-grip");
+    if (!grip || !event.isPrimary || event.button !== 0 || drag) return;
+    const row = grip.closest("[data-choice]");
+    const items = [...rows.querySelectorAll("[data-choice]")].slice(0, draft.length);
+    drag = { id: event.pointerId, row, items, from: items.indexOf(row), start: event.clientY,
+      scroll: rows.scrollTop, boxes: items.map(item => item.getBoundingClientRect()) };
+    rows.setPointerCapture(event.pointerId);
+    row.classList.add("moving");
+    event.preventDefault();
+  });
+  rows.addEventListener("pointermove", event => {
+    if (drag?.id !== event.pointerId) return;
+    const { items, boxes, from, row } = drag;
+    const bounds = rows.getBoundingClientRect();
+    if (event.clientY < bounds.top + 22) rows.scrollTop -= 8;
+    if (event.clientY > bounds.bottom - 22) rows.scrollTop += 8;
+    const dy = event.clientY - drag.start + rows.scrollTop - drag.scroll;
+    const height = boxes[from].height;
+    const middle = boxes[from].top + dy + height / 2;
+    const to = boxes.filter((box, i) => i !== from && box.top + box.height / 2 < middle).length;
+    drag.to = to;
+    items.forEach((item, i) => {
+      const offset = i === from ? dy : i > from && i <= to ? -height : i < from && i >= to ? height : 0;
+      item.style.transform = `translateY(${offset}px)`;
+    });
+  });
+  function finishDrag(event) {
+    if (drag?.id !== event.pointerId) return;
+    const { from, to = from } = drag;
+    drag = null;
+    if (event.type === "pointerup" && from !== to) draft.splice(to, 0, draft.splice(from, 1)[0]);
+    paint();
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) rows.addEventListener(type, finishDrag);
   rows.addEventListener("click", event => {
     const button = event.target.closest("button");
-    if (!button) return;
+    if (!button || drag) return;
     const key = button.closest("[data-choice]").dataset.choice;
     const index = draft.indexOf(key);
     if (button.hasAttribute("data-toggle-tab")) {

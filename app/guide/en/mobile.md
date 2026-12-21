@@ -31,7 +31,7 @@ Scan the QR code on your PC with your phone.
 
 ## The tabs at the bottom
 
-The screens you use most are at the bottom. Choose up to five in More → **Edit bottom tabs**.
+The screens you use most are at the bottom. Choose up to five in More → **Edit bottom tabs**. Drag the dots on the left or use the arrows on the right to reorder tabs, then tap **Save**.
 
 | Tab | What you can do |
 |---|---|

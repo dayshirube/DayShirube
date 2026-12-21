@@ -66,6 +66,8 @@ How tasks are going, and the people you work with.
 | [Board](#/board) | Tasks in four states. With editing on, drag to change the state. By category groups them by project |
 | [People](#/people) | The people you work with and the tasks that involve them |
 
+When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. The − and + buttons adjust the estimate in 15-minute steps.
+
 Tasks with no estimate get a suggestion from similar finished work. Press it to use it (when the same project has at least two finished tasks with recorded time).
 
 ![A suggested estimate based on finished tasks](images/estimate-suggestion.png)

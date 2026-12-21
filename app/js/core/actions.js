@@ -119,7 +119,7 @@ function taskDlg(t) {
       <h3>${isNew ? tr("タスクを追加") : tr("{0} を編集", { 0: esc(t.id) })}</h3>
       <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
       ${isNew ? `<label>${tr("大枠")}<select name="project">${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === defProj ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
-      <div class="row2"><label>${tr("期限")}<input type="date" name="due" value="${esc(t?.due ? String(t.due).slice(0, 10) : "")}"></label><div class="ask-field">${tr("見積（残り・時間）")}${DSUI.stepper({ name: "estimate_h", value: t?.estimate_h ?? "", min: 0, max: 999, step: 0.25, unit: tr("時間"), placeholder: "1.5", label: tr("見積（残り・時間）") })}</div></div>
+      <div class="row2 task-terms"><div class="ask-field">${tr("期限")}<div class="task-due"><input type="date" aria-label="${tr("期限")}" name="due" value="${esc(t?.due ? String(t.due).slice(0, 10) : "")}"></div></div><div class="ask-field">${tr("見積（残り・時間）")}${DSUI.stepper({ name: "estimate_h", value: t?.estimate_h ?? "", min: 0, max: 999, step: 0.25, unit: tr("時間"), placeholder: "1.5", label: tr("見積（残り・時間）") })}</div></div>
       ${isNew || ["todo", "doing"].includes(t.status) ? '<button type="button" class="btn sm" data-estimate-suggestion hidden></button>' : ""}
       <label class="docs-check" title="${tr("自分で決めた目安の期限にする（過ぎても期限超過に数えない）")}"><input type="checkbox" name="due_target" ${t?.due_type === "target" ? "checked" : ""}>${tr("この期限は目安（約束ではない）")}</label>
       <label>${tr("優先度")}<select name="priority">${Object.entries(PRI).map(([k, l]) => `<option value="${k}" ${k === (t?.priority || "mid") ? "selected" : ""}>${tr(l)}</option>`).join("")}</select></label>
@@ -131,6 +131,10 @@ function taskDlg(t) {
     document.body.appendChild(dlg);
     const f = $("form", dlg);
     bindEstimateSuggestion(f, t);
+    // Keep the native field when the calendar module is unavailable.
+    import("./due-calendar.js").then(({ bindDueCalendar }) => {
+      if (dlg.open) bindDueCalendar(f.due);
+    }).catch(err => console.warn("Task calendar unavailable", err));
     // Enter は「キャンセル」ではなく保存にする
     f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && !e.isComposing) { e.preventDefault(); $("button[value=ok]", dlg).click(); } });
     dlg.addEventListener("close", () => {

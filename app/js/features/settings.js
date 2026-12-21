@@ -196,11 +196,15 @@ function settingsProfileTime(name, value) {
   </div>`;
 }
 
+function settingsTimeRange(key, start, end) {
+  return `<div class="set-period">${I.clock}${settingsProfileTime(`${key}_start`, start)}<span aria-hidden="true">–</span>${settingsProfileTime(`${key}_end`, end)}</div>`;
+}
+
 function settingsProfilePeriod(key, start = "", end = "", open = false) {
   const optional = key !== "work";
   const editing = !optional || open || start || end;
   return `<dd class="set-work-hours" data-set-profile-period="${key}">
-    ${editing ? `${settingsProfileTime(`${key}_start`, start)}<span aria-hidden="true">〜</span>${settingsProfileTime(`${key}_end`, end)}
+    ${editing ? `${settingsTimeRange(key, start, end)}
       ${optional ? `<button class="btn sm" type="button" data-set-period-toggle>${tr("時刻を解除")}</button>` : ""}`
       : `<input type="hidden" name="${key}_start" value=""><input type="hidden" name="${key}_end" value="">
         <span class="sub">${tr("なし")}</span><button class="btn sm" type="button" data-set-period-toggle>${tr("時刻を設定")}</button>`}
