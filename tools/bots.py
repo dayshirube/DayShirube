@@ -37,6 +37,7 @@ from secrets_vault import agent_env, redact, redact_record
 
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 LATE_MIN = 30          # 決めた時刻からこの分数を過ぎたら、その回は飛ばす（PC を後から起こしたときに、まとめて動かさない）
+STOP_GRACE = 5   # seconds before a run that ignores the request to stop is ended by force
 RUN_TIMEOUT = 15 * 60  # 1回の上限（秒）
 INBOX_KEEP = 200       # 受信箱に残す回数
 MODELS = ("sonnet", "opus", "haiku", "fable")
@@ -89,6 +90,19 @@ class BotBusy(ValueError):
     """実行枠が空くまで待ち直せる状態。"""
 
 
+def _end(proc: subprocess.Popen | None, force: bool = False) -> None:
+    """End a run together with the commands it started."""
+    if not proc or proc.poll() is not None:
+        return
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, signal.SIGKILL if force else signal.SIGTERM)
+        else:
+            proc.kill() if force else proc.terminate()
+    except OSError:
+        pass
+
+
 class Bots:
     """1つのワークスペースの bot。is_workday(date) は tasks.py の営業日の判定を渡す。"""
 
@@ -106,6 +120,7 @@ class Bots:
         self.lock = threading.RLock()
         self.running: dict[str, subprocess.Popen] = {}
         self.requested: set[str] = set()
+        self.stopping: set[str] = set()   # stopped by the person: the run ends as "interrupted", not as a failure
         self.asks: dict[str, dict] = {}   # 話している最中の承認カード（bot ごと。chat_approve.py の窓口）
 
     # ---------- 定義 ----------
@@ -300,12 +315,26 @@ class Bots:
     def stop_requested(self) -> None:
         with self.lock:
             for bid in self.requested:
-                proc = self.running.get(bid)
-                if proc and proc.poll() is None:
-                    try:
-                        os.killpg(proc.pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
+                _end(self.running.get(bid))
+
+    def stop(self, bid: str) -> bool:
+        """Stop a scheduled run on request. False when it is not running (it may have just finished)."""
+        with self.lock:
+            if bid not in self.running or bid.startswith("chat:"):
+                return False
+            proc = self.running[bid]
+            if proc and proc.poll() is not None:   # the answer is in, only the wrap-up is left
+                return False
+            self.stopping.add(bid)   # without a process yet, _run ends it as soon as it starts
+            if proc:
+                self._end_soon(proc)
+        return True
+
+    def _end_soon(self, proc: subprocess.Popen) -> None:
+        _end(proc)
+        late = threading.Timer(STOP_GRACE, _end, (proc,), {"force": True})
+        late.daemon = True
+        late.start()
 
     def start(self, bid: str, trigger: str = "手動", wait: bool = False, *, request: dict | None = None) -> dict:
         b = self.get(bid)
@@ -381,7 +410,10 @@ class Bots:
                 argv[index] = redact(argv[index])
             p = subprocess.Popen(argv, cwd=self.ws, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  text=True, env=env, start_new_session=True)
-            self.running[b["id"]] = p
+            with self.lock:
+                self.running[b["id"]] = p
+                if b["id"] in self.stopping:
+                    self._end_soon(p)
             out, err = p.communicate(timeout=RUN_TIMEOUT)
             try:
                 j = json.loads(out)
@@ -408,6 +440,8 @@ class Bots:
             result = {"state": "error", "error": f"{RUN_TIMEOUT // 60} 分で終わらなかったので止めました"}
         except Exception as ex:
             result = {"state": "error", "error": str(ex)}
+        if result["state"] == "error" and b["id"] in self.stopping:
+            result = {"state": "interrupted", "error": "途中で止めました"}
         try:
             run = self._update_run(rid, lambda r: r.update(result, ended=dt.datetime.now().isoformat(timespec="seconds")))
             run = self._auto_approve(b, run)
@@ -415,7 +449,8 @@ class Bots:
             with self.lock:
                 self.running.pop(b["id"], None)
                 self.requested.discard(b["id"])
-        if self.on_done:
+                self.stopping.discard(b["id"])
+        if self.on_done and run.get("state") != "interrupted":
             try:
                 self.on_done(b, run)
             except Exception as ex:

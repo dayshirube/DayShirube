@@ -27,7 +27,7 @@ const workPanel = (() => {
   const clock = (at) => new Date(at * 1000).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" });
 
   function activeRow(r) {
-    const key = keyOf(r), can = r.kind !== "bot" && !stopping.has(key);
+    const key = keyOf(r), can = !stopping.has(key);
     const stop = armed === key ? `<button type="button" class="btn sm danger" data-work-stop="${esc(key)}">${tr("止める？")}</button>`
       : `<button type="button" class="btn sm" data-work-stop="${esc(key)}">${tr("止める")}</button>`;
     return `<li class="work-row${waiting(r) ? " wait" : ""}"><button type="button" class="work-open" data-work-open="${esc(key)}">
@@ -154,7 +154,8 @@ const workPanel = (() => {
     }
     armed = ""; stopping.add(key); paint();
     try {
-      await (r.kind === "chat" ? api("/api/chat", { action: "stop", job: r.id }) : api("/api/spare", { action: "stop" }));
+      await (r.kind === "chat" ? api("/api/chat", { action: "stop", job: r.id })
+        : r.kind === "bot" ? api("/api/bots", { action: "stop", bot: r.id }) : api("/api/spare", { action: "stop" }));
     } catch (e) { stopping.delete(key); toast(e.message, "warn"); }
     load();
   }

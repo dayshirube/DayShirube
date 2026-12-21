@@ -86,6 +86,7 @@ function botHead(b) {
       <small class="bot-meta">${sched ? `${I.clock}${sched}${b.when.every((w) => w.days === "workdays") ? tr("（営業日）") : ""}・` : ""}${tr("今日 {0}/{1} 回", { 0: b.today, 1: b.max_runs_per_day })}${(b.auto_approve || []).map((c) => `<button type="button" class="bot-auto" data-bot-forget="${esc(c)}" data-tip="${esc(tr("次回も許可: {0}|押すと、次からはまた確認します", { 0: c }))}">${I.shield}${esc(c)}${I.x}</button>`).join("")}</small></div>
     <span class="memo-spacer"></span>
     <label class="ds-switch" data-tip="${esc(tr("定時|オンにすると {0} に自分で動きます", { 0: b.when.map((w) => w.at).join("・") || "—" }))}"><input type="checkbox" data-bot-enable="${esc(b.id)}" ${b.enabled ? "checked" : ""} ${busy || b.error ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span><b>${tr("定時")}</b></label>
+    ${b.running ? `<button type="button" class="btn sm" data-bot-stop="${esc(b.id)}" ${busy ? "disabled" : ""}>${tr("止める")}</button>` : ""}
     <button class="btn sm primary" data-bot-run="${esc(b.id)}" ${busy || b.running || !BOTS.data.cli ? "disabled" : ""} data-tip="${esc(tr(BOTS.data.cli ? "今すぐ実行|定時を待たずに、役割どおり今すぐ1回動かします" : "今すぐ実行|今すぐ実行には Claude Code が必要です"))}">${I.play}${b.running ? tr("動いています…") : tr("今すぐ実行")}</button>
     <button type="button" class="icon-btn sm" data-doc="${esc(b.path)}" aria-label="${esc(tr("役割"))}" data-tip="${esc(tr("役割|役割・時刻・次回も許可した操作の定義を開きます"))}">${I.file}</button>
     <button type="button" class="icon-btn sm" data-bot-delegate="${esc(b.id)}" ${busy ? "disabled" : ""} aria-label="${esc(tr("別の相手に頼む"))}" data-tip="${esc(tr("別の相手に頼む"))}|${esc(tr("新しいチャット・既存のチャット・AI bot に作業を頼みます"))}">${I.users}</button>`;
@@ -291,6 +292,7 @@ document.addEventListener("click", (e) => {
   }
   const dfl = el.closest("[data-bot-file-del]"); if (dfl) { (BOTS.files[botsCur()?.id] || []).splice(+dfl.dataset.botFileDel, 1); botPaintImgs(); return; }
   const di = el.closest("[data-bot-img-del]"); if (di) { (BOTS.imgs[botsCur()?.id] || []).splice(+di.dataset.botImgDel, 1); botPaintImgs(); return; }
+  const halt = el.closest("[data-bot-stop]"); if (halt) { botsAction({ action: "stop", bot: halt.dataset.botStop }, tr("止めています…")); return; }
   const run = el.closest("[data-bot-run]"); if (run) { botsAction({ action: "run", bot: run.dataset.botRun }, (d) => d.note ? tr(d.note) : tr("動かし始めました")); return; }
   const cl = el.closest("[data-bot-close]"); if (cl) { botsAction({ action: "dismiss", run: cl.dataset.botClose }); return; }
   const no = el.closest("[data-bot-no]"); if (no) { botsAction({ action: "decide", run: no.dataset.botNo, index: +no.dataset.i, approve: false }); return; }

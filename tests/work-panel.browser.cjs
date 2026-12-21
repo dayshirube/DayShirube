@@ -34,6 +34,8 @@ const launchChromium = require('./browser-launch.cjs');
     const sent = [];
     let fail = false;
     await page.addInitScript(() => localStorage.setItem('focus-tour-off', '1'));
+    const stoppedBots = [];
+    await page.route('**/api/bots', route => { if (route.request().method() === 'POST') stoppedBots.push(route.request().postDataJSON()); return route.fulfill({ json: { bots: [], runs: [] } }); });
     const switched = [];
     let refuse = false;
     await page.route('**/api/work', async route => {
@@ -76,7 +78,6 @@ const launchChromium = require('./browser-launch.cjs');
     const row = title => panel.locator('.work-row').filter({ hasText: title });
     assert.match(await row('帳簿の点検').innerText(), /ファイルを読んでいます….*3分\d\d秒/s);
     assert.match(await row('とても長い').innerText(), /許可待ち/);
-    assert.equal(await row('朝のまとめ').getByRole('button', { name: '止める' }).count(), 0);
     assert.match(await row('資料を直す').innerText(), /途中で終了/);
     const wide = await panel.evaluate(el => el.querySelector('.work-body').scrollWidth - el.querySelector('.work-body').clientWidth);
     assert.ok(wide <= 0, `content is ${wide}px too wide`);
@@ -89,6 +90,13 @@ const launchChromium = require('./browser-launch.cjs');
     await row('帳簿の点検').getByRole('button', { name: '止める？' }).click();
     await row('帳簿の点検').waitFor({ state: 'detached' });
     assert.deepEqual(sent, [{ action: 'stop', job: 'one' }]);
+
+    // A scheduled AI stops the same way.
+    await row('朝のまとめ').getByRole('button', { name: '止める' }).click();
+    await row('朝のまとめ').getByRole('button', { name: '止める？' }).click();
+    await row('朝のまとめ').getByText('止めています…').waitFor();
+    assert.deepEqual(stoppedBots, [{ action: 'stop', bot: 'morning' }]);
+    assert.equal(await row('朝のまとめ').getByRole('button', { name: /止める/ }).count(), 0);
 
     // Changes made on the screen: a few at first, taken back one at a time while editing is on.
     assert.match(await row('見積書を送る').innerText(), /進行中 → 完了 · PROJ-1/);
