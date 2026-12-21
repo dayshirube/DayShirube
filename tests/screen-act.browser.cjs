@@ -92,6 +92,24 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     assert.match(missing.error, /見つかりません/);
     assert.ok(missing.screen.length > 0);
     await pack.evaluate(() => window.postMessage({ dayshirube: 1, act: { id: "x", op: "click", target: { text: "承認" } } }, "*"));
+    // A temporary inspection can see an idle broker before the pack has drawn its data.
+    // Finish drawing only after the first request and accept the next delivery of that same id.
+    await pack.goto(pack.url() + "?inspect=1");
+    await pack.evaluate(() => {
+      const view = document.getElementById("view");
+      view.innerHTML = '<div class="skel" data-skel="rows" role="status">Loading…</div>';
+      window.requests = [];
+      window.addEventListener("message", e => {
+        if (e.source !== parent || e.data?.act?.op !== "look") return;
+        requests.push(e.data.act.id);
+        if (requests.length === 1) view.innerHTML = '<p>Ready</p><div class="skel-ghost" data-skel="rows"></div>';
+      });
+    });
+    const ready = await act({ op: "look" });
+    assert.match(ready.screen, /Ready/);
+    const requests = await pack.evaluate(() => window.requests);
+    assert.ok(requests.length >= 2);
+    assert.equal(new Set(requests).size, 1);
     assert.deepEqual(errors, []);
     console.log("screen act: ok");
   } finally {

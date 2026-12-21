@@ -183,6 +183,11 @@
       if (e.source !== parent || e.data?.dayshirube !== 1 || !e.data.act || typeof e.data.act !== "object") return;
       const { id, ...op } = e.data.act;
       if (handled.has(id)) return;
+      // The broker can be idle between reads while DSUI.loading still occupies the view.
+      // Leave the id unclaimed: sendToFrame retries it until the existing inspection deadline.
+      // Fading .skel-ghost nodes are already done.
+      if (location.search === "?inspect=1" && (op.op === "look" || op.op === "inspect-tab") &&
+          [...document.querySelectorAll(".skel[data-skel], .loading-screen, .ds-loading")].some(visible)) return;
       handled.add(id);
       const result = await runHere(op);
       parent.postMessage({ dayshirube: 1, actResult: { id, error: result.error ? String(result.error) : undefined, screen: String(result.screen || "") } }, "*");
