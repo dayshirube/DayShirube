@@ -19,6 +19,7 @@
   python3 tools/tasks.py scan [日数]            登録フォルダの更新を吸い上げ候補として表示（既定7日）
   python3 tools/tasks.py sync                   各フォルダに TASKS.md（タスクの自動生成ビュー）を書き出す
   python3 tools/tasks.py serve [port]           Webアプリを編集モードで開くローカルサーバー（既定 8765）
+  python3 tools/tasks.py attention [on|off|recent [件数]|clear --yes]   本人がチャットに使った秒数と割り込みの計測（初めはオフ。この PC の中だけ）
   python3 tools/tasks.py chat-activity [--at ISO日時]   画面が起動したAIの稼働状況・直近の稼働時刻を読み出す（JSON）
   python3 tools/tasks.py dev-backlog [--commit]   本体に溜まった未コミットの変更を、直した会話ごとにまとめる（--commit で会話ごとにコミット。tools/dev_backlog.py）
   python3 tools/tasks.py set-status <ID> <status> [メモ]   タスクの状態を変える（log にも追記）
@@ -212,6 +213,9 @@ def main(argv):
         return check()
     elif cmd == "chat-activity":
         return chat_activity.cli(GEN, argv[2:])
+    elif cmd == "attention":  # how long the person spends on each chat turn (tools/attention.py)
+        import attention
+        return attention.cli(ROOT, argv[2:])
     elif cmd == "dev-backlog":
         import dev_backlog
         running = lambda: {r[k] for r in chat_activity.query(GEN)["active"] if Path(r["cwd"]).resolve() == APP.resolve()
