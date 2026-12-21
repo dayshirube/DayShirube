@@ -255,7 +255,7 @@ function personalWeekPanel(day) {
 function personalTasksPanel() {
   if (!personalProjects().length) {
     return `<section class="panel" data-pt-part="tasks"><div class="panel-head"><h2>${I.target}${tr("自分のタスク")}</h2></div>
-      <div class="empty">${tr("大枠（プロジェクト）に area: personal を付けると、そのタスクがここに出ます。AI に「プライベートの大枠を自分用にして」と頼めます。")}</div></section>`;
+      <div class="ds-empty-line">${tr("大枠（プロジェクト）に area: personal を付けると、そのタスクがここに出ます。AI に「プライベートの大枠を自分用にして」と頼めます。")}</div></section>`;
   }
   const tasks = personalTasks();
   return `<section class="panel" data-pt-part="tasks"><div class="panel-head"><h2>${I.target}${tr("自分のタスク")} <span class="count">${tasks.length}</span></h2></div>
@@ -323,7 +323,7 @@ function personalTimeBody(day) {
       ${free.length ? `<ul class="personal-list">${free.map((b) => `<li class="personal-row">
         <div><b class="personal-time-label">${timeSpan(b)}</b><small>${minsStr(b.e - b.s)}</small></div>
         ${editable ? `<button type="button" class="btn sm" data-personal-add="${b.s}-${b.e}" aria-label="${tr("{time} に予定を入れる", { time: timeSpan(b) })}">${I.plus}${tr("予定を入れる")}</button>` : ""}
-      </li>`).join("")}</ul>` : `<p class="empty">${upcoming ? tr("今日の空き時間はありません") : tr("空き時間はありません")}</p>`}
+      </li>`).join("")}</ul>` : `<p class="ds-empty-line">${upcoming ? tr("今日の空き時間はありません") : tr("空き時間はありません")}</p>`}
     </section>
     <section>
       <div class="panel-head"><h2>${I.cal}${tr("勤務時間外の予定")}</h2></div>
@@ -335,7 +335,7 @@ function personalTimeBody(day) {
           ${b.task && BY_ID[b.task] ? `<button type="button" class="task-id" data-open-task="${esc(b.task)}">${esc(b.task)}</button>` : ""}
         </div>
         ${editable && b.id ? `<button type="button" class="btn sm" data-personal-edit="${esc(b.id)}" aria-label="${esc(tr("{title}を編集", { title: b.title }))}">${tr("編集")}</button>` : ""}
-      </li>`).join("")}</ul>` : `<p class="empty">${tr("予定はまだありません")}</p>`}
+      </li>`).join("")}</ul>` : `<p class="ds-empty-line">${tr("予定はまだありません")}</p>`}
     </section>
   </div></details>
     </div>`,

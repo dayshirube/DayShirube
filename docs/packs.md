@@ -558,8 +558,8 @@ if (!await DSUI.openTask("PROJ-1")) …                          // タスクを
 | `ds-switch` | すぐに反映するオン・オフ設定。ラベルにチェックボックス、`<span class="ds-switch-track" aria-hidden="true"></span>`、ラベルの文言を順に入れる |
 | `ds-bar`・`ds-spacer`・`ds-grid` | 横並び・右寄せ・本文と右の列 |
 | `ds-kpis`・`ds-kpi` | 数字のまとめ |
-| `ds-row`・`ds-track` | 名前・棒・値の行 |
-| `ds-table`（`ds-day` の行で日付の見出し）・`ds-tag`・`ds-empty` | 表・札（表示だけ）・空のとき |
+| `ds-row`・`ds-track` | 名前・棒・値の行。棒は `slim`（4px）、中の `<i>` に `warn`（注意）・`crit`（限界）・`good`（達成）、`<em style="left:70%">` で目印の線 |
+| `ds-table`（`ds-day` の行で日付の見出し）・`ds-tag`・`ds-empty`・`ds-empty-line` | 表・札（表示だけ）・空のとき・カードの中の1行だけの空 |
 | `ds-chips`・`ds-chip`（`on`）・`ds-tabs` | 選べる札・タブ（`DSUI.chips`・`DSUI.tabs` が作る） |
 | `ds-split`・`ds-list`・`ds-item`（`on`） | 左の一覧と右の中身 |
 | `ds-form`・`ds-fields`・`ds-field`・`ds-sec` | 入力欄の並び（縦・横）・欄の名前・小見出し |

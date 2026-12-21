@@ -18,6 +18,15 @@ def load_people() -> list[dict]:
     return load_people_doc().get("people") or []
 
 
+def load_contacts() -> list[dict]:
+    """Who you talked to (contacts.yaml). A broken file must not stop the screen."""
+    import people_edit
+    try:
+        return people_edit.load_contacts(DATA)
+    except (OSError, yaml.YAMLError):
+        return []
+
+
 def person_key(name: str) -> str:
     """'田中さん(開発)' → '田中さん'。括弧の補足を除いた名前で突き合わせる。"""
     return str(name).split("(")[0].split("（")[0].strip()

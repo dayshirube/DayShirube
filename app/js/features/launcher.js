@@ -26,9 +26,16 @@ async function loadLauncher() {
 const LAUNCH_ICONS = { globe: "地球", chat: "チャット", mail: "メール", ticket: "チケット", note: "ノート", code: "コード", book: "本", folder: "フォルダ", file: "ファイル", sheet: "表", link: "リンク" };
 const verLine = (v) => !v ? "" : v.version ? `<small class="ver" title="${esc(tr("取得 {0}{1}{2}", { 0: v.checked_at || "", 1: v.prev ? tr("／前回 {0}（{1}に更新）", { 0: v.prev, 1: agoText(v.changed_at) }) : "", 2: v.error ? tr("／今回は取得できず、前回の値") : "" }))}"><span class="ver-n">v${esc(v.version)}</span>${v.prev ? `<i class="ver-up" title="${esc(v.prev + " から更新")}">${tr("更新")}</i>` : ""}</small>` : v.error ? `<small class="ver off" title="${esc(v.error)}">${tr("版: 取得できず")}</small>` : "";
 LAUNCH.mode = localStorage.getItem("focus-launch-mode2") || "home";   // home＝いま・セット・すべて（launcher-home.js）
+// An app or site without its own icon: its first letter on a color picked from the name, so tiles do not all look the same.
+function launchMono(title) {
+  const name = String(title || "?").trim(), ch = [...name][0] || "?";
+  let h = 0; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360;
+  return `<b class="launch-mono" style="--h:${h}">${esc(ch.toUpperCase())}</b>`;
+}
 // ボタン1つ（ランチャーの項目）
 function launchTile(x, VI) {
-  const ico = I[x.icon] || I[x.kind === "url" ? "globe" : "link"] || "";
+  const generic = !x.icon || ["globe", "link", "chat"].includes(x.icon);   // a chosen, specific icon still wins
+  const ico = ["app", "url"].includes(x.kind) && generic ? launchMono(x.title) : I[x.icon] || I[x.kind === "url" ? "globe" : "link"] || "";
   // 本物のアイコン（tasks.py icons で app/icons/ に取得）。無い・読めないときは記号のアイコン
   const img = (LAUNCH.icons || D.launcher_icons || {})[x.id];
   const icHtml = img ? `<span class="launch-ic has-img"><img src="icons/${esc(img)}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('has-img');this.replaceWith(document.createRange().createContextualFragment(this.dataset.fb))" data-fb="${esc(ico)}"></span>` : `<span class="launch-ic">${ico}</span>`;
@@ -37,7 +44,7 @@ function launchTile(x, VI) {
   const inner = `${icHtml}<span class="launch-t"><b>${esc(x.title)}${x.private ? `<span class="launch-lock" title="${tr("自分用（Claude には読ませない）")}">${tr("自分用")}</span>` : ""}</b>${miss ? `<small class="launch-miss" title="${esc(missTip)}">${tr("この PC に見つかりません")}</small>` : x.hint ? `<small>${esc(x.hint)}</small>` : ""}${verLine(VI[x.id])}</span>`;
   const main = SERVED ? `<button class="launch ${miss ? "missing" : ""}" data-launch="${esc(x.id)}" data-title="${esc(x.title)}" title="${esc(x.kind === "url" ? x.target : x.hint || x.title)}">${inner}</button>`
     : x.kind === "url" ? `<a class="launch" href="${esc(x.target)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="launch off" title="${tr("アプリの起動は serve 経由（http://localhost:8765）で使えます")}">${inner}</span>`;
-  const tools = x.auto ? `<span class="launch-tools"><button class="icon-btn sm" data-launch-hide="${esc(x.id)}" title="${tr("ランチャーに出さない")}" aria-label="${tr("ランチャーに出さない")}">${I.x || "×"}</button></span>` : EDIT && x.private ? `<span class="launch-tools"><button class="icon-btn sm" data-launch-edit="${esc(x.id)}" title="${tr("編集")}" aria-label="${tr("編集")}">${I.edit}</button><button class="icon-btn sm" data-launch-del="${esc(x.id)}" title="${tr("削除")}" aria-label="${tr("削除")}">${I.trash}</button></span>` : "";
+  const tools = x.auto ? `<span class="launch-tools">${closeBtn(`data-launch-hide="${esc(x.id)}"`, { label: "ランチャーに出さない" })}</span>` : EDIT && x.private ? `<span class="launch-tools"><button class="icon-btn sm" data-launch-edit="${esc(x.id)}" title="${tr("編集")}" aria-label="${tr("編集")}">${I.edit}</button><button class="icon-btn sm" data-launch-del="${esc(x.id)}" title="${tr("削除")}" aria-label="${tr("削除")}">${I.trash}</button></span>` : "";
   return `<div class="launch-wrap">${main}${tools}</div>`;
 }
 // ボタン1つ（大枠の links。作業フォルダ・資料・Teams・OneNote など）
@@ -98,7 +105,7 @@ function viewLauncher() {
     <div class="head-actions">${segBar("data-launch-mode", [["home", tr("ホーム")], ["kind", tr("種類別")], ["project", tr("プロジェクト別")]], LAUNCH.mode, { label: tr("表示") })}
     ${SERVED && LAUNCH.mode !== "home" ? `<button class="btn" data-ver-refresh ${LAUNCH.verBusy ? "disabled" : ""} title="${tr("アプリのバージョンを今すぐ取り直す")}">${I.refresh}${LAUNCH.verBusy ? tr("取得中…") : tr("バージョン更新")}${LAUNCH.ver?.fetched_at ? `<small class="ver-age">${esc(agoText(LAUNCH.ver.fetched_at))}</small>` : ""}</button>` : ""}${EDIT ? `<button class="btn primary" data-launch-add>${tr("{0}追加", { 0: I.plus })}</button>` : ""}</div></div>
   ${SERVED ? "" : `<div class="readonly-note reveal">${I.alert}<span>${tr("アプリの起動は")} <code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。Web サイトはそのまま開けます。")}</span></div>`}
-  <div class="${LAUNCH.mode === "project" ? "launch-stack" : LAUNCH.mode === "home" ? "" : "launch-cols"}">${body || `<div class="empty">${tr("該当なし")}</div>`}</div>`;
+  <div class="${LAUNCH.mode === "project" ? "launch-stack" : LAUNCH.mode === "home" ? "" : "launch-cols"}">${body || `<div class="ds-empty-line">${tr("該当なし")}</div>`}</div>`;
 }
 async function doLaunch(btn) {
   if (btn.classList.contains("busy")) return; btn.classList.add("busy");

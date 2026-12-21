@@ -51,6 +51,22 @@ class PackProtectionTest(unittest.TestCase):
             with self.subTest(script=script):
                 self.assertIsNone(self.check("/bin/zsh -lc " + shlex.quote(prefix + script)))
 
+    def test_trailing_validation_does_not_change_a_resolved_path(self):
+        checks = 'for f in app/js/{a,b}.js; do node --check "$f" || exit; done'
+        for path in ("app/code.js", str(self.ws / "app/code.js")):
+            script = f"rg -n 'screen' {path}; git status; {checks}"
+            self.assertIsNone(self.check("/bin/zsh -lc " + shlex.quote(script)))
+        for script in (
+            "cat packs/locked/code.js; " + checks,
+            "cat $unknown/code.js; " + checks,
+            "cat app/code.js; for f in packs/locked/code.js; do cat $f; done",
+            "cat app/code.js; for d in packs/locked; do cat $d/code.js; done",
+            "cat app/code.js; " + checks + "; cat packs/locked/code.js",
+            "cat app/code.js; " + checks + "; cat $unknown/code.js",
+        ):
+            with self.subTest(script=script):
+                self.assertTrue(self.check(script))
+
     def test_computed_paths_fail_closed(self):
         for script in (
             'B=$PWD/packs/locked; cat "$B/code.js"',

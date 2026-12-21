@@ -116,7 +116,7 @@ function settingsQuota(a) {
   const left = q.remaining_pct;
   return `<div class="set-quota"><div class="set-quota-head"><b>${tr("残り")} ${left}%</b>${settingsQuotaAmounts(q)}
       ${q.over ? `<span class="badge st-waiting">${I.alert}${tr("軽いモデルで動作中")}</span>` : ""}</div>
-    <div class="t-kids-bar set-quota-bar${left <= 20 ? " low" : ""}"><i style="width:${left}%"></i></div>
+    ${barLine(left, { cls: "set-quota-bar", tone: left <= 20 ? "warn" : "" })}
     ${controls}</div>`;
 }
 async function settingsSaveQuota(body, done) {

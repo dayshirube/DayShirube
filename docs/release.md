@@ -248,7 +248,7 @@ DMG を作り直した場合も、原本から新しいコピーを作って確�
 
 Three.js は npm のアーカイブを照合したあと、`tools/deps.py` の `_three_uuid` で UUID 用の乱数を Web Crypto に置き換える。`VENDOR.json` には置き換え後のファイルのハッシュを記録する。更新時に元の処理が変わっていたら、上書き前に停止する。新しい版の乱数生成を確認して置き換えの要否を見直す。
 
-Toast UI Editor は公式配布元から取得後、空のチェック項目を末尾の空白なしでも読み取れるようにし、中の古い DOMPurify（2.3.3）を外して画面が読み込む DOMPurify（`app/vendor/purify.min.js`）を使う。外す部分はハッシュで照合する。Word から貼り付けた箇条書きは、スクリプトが動かない別の文書の中で読み取る。照合には修正後の値を使う。更新時に置換箇所が一つに定まらなければ、上書き前に停止する。新版での空項目の扱いを確認してから、修正の要否を見直す。
+Toast UI Editor は配布元の開発が終わったため、`third_party/toastui-editor/` のソースを DayShirube で管理する。直したら `npm ci --ignore-scripts && npm run build` で `app/vendor/` と `VENDOR.json` を作り直し、ソースと一緒にコミットする（`node build.mjs --check` で一致を確かめる）。`tools/deps.py check` は本体と中の部品の既知の脆弱性を調べる。`update`・`fetch` の対象にはならない。`third_party/` は配布 ZIP に入れない。変えた点と手入れの手順は `third_party/toastui-editor/README.md`。
 
 PowerPoint の図表設定は継承した値に書き込まず、配置の書き戻しを幅・高さと上下左右に限定する。Monaco は同梱の TypeScript だけを使い、外部ワーカーの指定を拒否する。どちらもアーカイブの照合後に `tools/deps.py` で変更し、変更後のハッシュを記録する。元の処理が変わったときやワーカーが一つに定まらないときは更新が止まる。新版の処理を確認し、変更の要否を見直してから `tests/test_deps_viewers.py` と `node --test tests/vendor-security.test.cjs` で再取得と動作を確かめる。
 
@@ -274,7 +274,7 @@ python3 tools/deps.py update --now <名前> # 待ち期間をすべて飛ばす�
   - Node.js: Node.js 公式の告知（`nodejs/security-wg` の `vuln/core`）で同じ系列の直った版と比べ、npm 本体は OSV で調べる。npm の中の部品は「未確認」と表示する。
 - 待ち期間: 出てから7日たっていない版は上げない（乗っ取られた版の多くは数日で見つかって取り下げられる）。ただし今の版に既知の脆弱性があるときは、それを直す最小の版（OSV の修正された版以上で一番小さい版）だけは待たずに上げる（`fix_version`）。それより新しい版は待つ。
 - PyYAML は版を固定し、自動では上げない。`tools/requirements-pyyaml.txt`（版と PyPI の全ファイルの SHA-256）を、初回起動（`first_run.py` が `pip --require-hashes` で入れる）と Mac アプリの作成（`mac_app.py`）が使う。上げるときは脆弱性の知らせを見てから、このファイルの版とハッシュを差し替える。Windows の同梱分（`windows_app.py` の `YAML_WHEEL`・`YAML_SHA256`）も同じ版にそろえる（`tests/test_pyyaml_pin.py` で確かめる）。
-- 取り寄せ: npm の公式レジストリ（公開されている sha512 と照らし合わせる）と、Toast UI の公式 CDN（HTTPS）と、draw.io の公式リポジトリのリリースの印の中身（`raw.githubusercontent.com/jgraph/drawio/v<版>/`）だけ。中身と版・sha256 は `app/vendor/VENDOR.json`。
+- 取り寄せ: npm の公式レジストリ（公開されている sha512 と照らし合わせる）と、draw.io の公式リポジトリのリリースの印の中身（`raw.githubusercontent.com/jgraph/drawio/v<版>/`）だけ。中身と版・sha256 は `app/vendor/VENDOR.json`。
 - 守り: npm で取り下げられた版（乗っ取りなどで非推奨にされた版）は使わない。出てから7日たっていない版は待つ（乗っ取られた版の多くは数日で見つかって取り下げられるため）。
 - 上げると `changelog.d/<日付>-deps-update.md` に1行残る（版を作るときに取り込む）。画面を再読み込みして、資料の図・メモ帳のエディタ・Markdown の表示を確かめてからコミットする。
 

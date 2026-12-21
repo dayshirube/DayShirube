@@ -39,7 +39,7 @@ const secErr = (e, msg) => { if (!e.cancel) toast(msg ? tr(msg, { error: e.messa
 function secPwDialog({ title, hint = "", fields, minutes = null, ok = tr("開ける"), send }) {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg sec-pw";
-    dlg.innerHTML = `<form method="dialog"><h3>🔑 ${esc(title)}</h3>
+    dlg.innerHTML = `<form method="dialog"><h3>${I.key}${esc(title)}</h3>
       ${fields.map(([n, label, ac, opt]) => `<label>${esc(label)}<input type="password" name="${n}" ${opt ? "" : "required"} autocomplete="${ac}" spellcheck="false"></label>`).join("")}
       ${minutes != null ? `<label>${tr("一度開けたら、開いたままにする時間")}<select name="minutes">${[1, 5, 15, 60].map((m) => `<option value="${m}" ${m === minutes ? "selected" : ""}>${tr("{0}分", { 0: m })}</option>`).join("")}</select></label>` : ""}
       <p class="sec-err" role="alert" hidden></p>${hint ? `<p class="ask-hint">${hint}</p>` : ""}
@@ -76,7 +76,7 @@ async function secLockSettings() {
   }
   const what = await new Promise((res) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
-    dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("🔑 保管庫のパスワード")}</h3>
+    dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${I.key}${tr("保管庫のパスワード")}</h3>
       ${closeBtn('value="cancel"', { cls: "", escKey: true, submit: true })}</header>
       <p class="sub">${tr("オン。開けたら {0}分は聞きません。", { 0: lk.minutes })}</p>
       ${askActions(tr("変える"), { cancel: null, value: "change", left: `<button value="off" class="btn danger">${tr("パスワードを外す")}</button>` })}</form>`;
@@ -119,7 +119,7 @@ const secMask = (len) => "●".repeat(Math.min(Math.max(len || 8, 6), 16));
 function secEdit({ name = "", value = "", note = "", rename = null, title = tr("秘密を保管庫に入れる") } = {}) {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
-    dlg.innerHTML = `<form method="dialog"><h3>🔒 ${esc(title)}</h3>
+    dlg.innerHTML = `<form method="dialog"><h3>${I.lock}${esc(title)}</h3>
       <label>${tr("名前")}<input name="sname" required autocomplete="off" spellcheck="false" placeholder="${tr("例: 審査用パスワード")}" value="${esc(name)}"></label>
       <label>${tr("保存する内容{0}", { 0: rename ? tr("（空欄なら変更しません）") : "" })}<div class="sec-val"><textarea name="svalue" rows="3" ${rename ? "" : "required"} autocomplete="off" spellcheck="false" class="sec-hidden" placeholder="${tr("パスワードなど")}">${esc(value)}</textarea><button type="button" class="btn sm" data-sec-peek>${tr("表示")}</button></div></label>
       <label>${tr("補足（任意）")}<input name="snote" maxlength="200" autocomplete="off" placeholder="${tr("例: 使いみちや有効期限")}" value="${esc(note)}"></label>
@@ -159,11 +159,11 @@ async function secPanel() {
       <span class="sec-row-v" data-sec-v="${esc(name)}" hidden></span></div>`;
   const others = (SEC.list || []).filter((s) => !used.includes(s.name));   // このメモで使っているものを上に
   const rows = used.map((n) => row(secFind(n), n, true)).join("") + others.map((s) => row(s, s.name, false)).join("");
-  dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("🔒 秘密の保管庫")}</h3>
+  dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${I.lock}${tr("秘密の保管庫")}</h3>
       ${closeBtn('value="ok"', { cls: "", escKey: true, submit: true })}</header>
     <div class="sec-list">${rows || `<p class="sub">${tr("まだありません。トークンをメモに貼り付けても入ります。")}</p>`}</div>
     <div class="ask-actions"><button type="button" class="btn sm" data-sec-new>${tr("{0}新しい秘密", { 0: I.plus })}</button>
-      <button type="button" class="btn sm" data-sec-lock title="${tr("値の表示・コピー・削除の前にパスワードを聞く（任意）")}">${SEC.lock?.on ? tr("🔑 パスワード: オン") : tr("🔑 パスワードを付ける")}</button>
+      <button type="button" class="btn sm" data-sec-lock title="${tr("値の表示・コピー・削除の前にパスワードを聞く（任意）")}">${I.key}${SEC.lock?.on ? tr("パスワード: オン") : tr("パスワードを付ける")}</button>
       ${SEC.lock?.on && SEC.lock.open_for ? `<button type="button" class="btn sm" data-sec-lock-now title="${tr("開いたままの時間を待たずに閉じる")}">${tr("今すぐ鍵をかける")}</button>` : ""}<span class="memo-spacer"></span></div>
     <p class="sec-foot">${tr("値は Git・AI の外に保存。メモには 🔒名前 だけ残ります。")}</p></form>`;
   document.body.appendChild(dlg);
@@ -286,6 +286,6 @@ function secDecorate(root) {
 function secBarHtml() {
   if (!SERVED || !MEMO.cur) return "";
   const n = secRefs(MEMO.cur.text).length;
-  return `<button class="btn sm" data-sec-insert title="${tr("トークン・パスワードなどを保管庫に入れて、本文には 🔒名前 だけを書く（AI に値を渡さない）")}">${tr("🔒 秘密を入れる")}</button>`
-    + `<button class="badge sec-badge" data-sec-panel title="${tr("このメモで使っている秘密と、保管庫の一覧（コピー・表示・編集）")}">🔒 ${n ? tr("秘密 {0}", { 0: n }) : tr("保管庫")}</button>`;
+  return `<button class="btn sm" data-sec-insert title="${tr("トークン・パスワードなどを保管庫に入れて、本文には 🔒名前 だけを書く（AI に値を渡さない）")}">${I.lock}${tr("秘密を入れる")}</button>`
+    + `<button class="badge sec-badge" data-sec-panel title="${tr("このメモで使っている秘密と、保管庫の一覧（コピー・表示・編集）")}">${I.lock}${n ? tr("秘密 {0}", { 0: n }) : tr("保管庫")}</button>`;
 }

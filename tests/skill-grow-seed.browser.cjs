@@ -35,7 +35,7 @@ const launchChromium = require('./browser-launch.cjs');
     await card.locator('[data-sg-seed-action="seed_adopt"]').click();
     await page.waitForFunction(() => !document.querySelector('[data-sg-seed]'));
     assert.deepEqual(sent, [{ action: 'seed_adopt', id: 'a'.repeat(32) }]);
-    assert.match(await page.locator('[data-sg-panel] .empty').innerText(), /気づきを記録/);
+    assert.match(await page.locator('[data-sg-panel] .ds-empty-line').innerText(), /気づきを記録/);
 
     // A pack's skill names its pack; a draft older than the skill offers a rebuild, not adoption.
     const row = { name: 'trend', scope: 'pack:trend-watch', available: true, copied: false, notes: [{ text: '出典の日付も確かめる' }],

@@ -61,7 +61,7 @@ function trialUsageCard() {
     const details = trial.groups.map(row => `<div class="set-agent"><b>${tr(USAGE_PURPOSE[row.purpose])}</b>
         <span class="memo-spacer"></span><span>${tr("{0} 回", { 0: row.count })}</span></div>`).join("");
     content = `<strong class="usage-balance">${balance}</strong>
-      <div class="t-kids-bar usage-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      ${barLine(pct, { cls: "usage-meter" })}
       <small class="sub">${term}</small>
       <p class="sub">${tr("同じアカウントのすべてのPCで共有します。上限または期限に達すると試用は停止します。")}</p>
       ${trial.reserved ? `<p class="sub">${tr("処理中の依頼分は残枠から差し引いています。")}</p>` : ""}
@@ -72,7 +72,7 @@ function trialUsageCard() {
   } else if (trial?.state === "closed") {
     content = `<p>${tr("DayShirube AI は AI 付きの有料プランで利用できます。PC では契約済みの別の AI もつなげます。")}</p>
       <div class="acct-actions">
-        <a class="btn primary" href="#/settings?tab=account" data-set-tab="account">${tr("有料プランを見る")}</a>
+        <a class="btn primary" href="#/settings?tab=account&section=plans" data-set-tab="account">${tr("有料プランを見る")}</a>
         <a class="btn" href="#/settings?tab=ai" data-set-tab="ai">${tr("契約済みの AI をつなぐ")}</a>
       </div>`;
   } else if (trial) content = tr(messages[trial.state] || "試用枠を取得できません。");

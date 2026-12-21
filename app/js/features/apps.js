@@ -54,7 +54,7 @@ function viewApps() {
     <div class="apps-bar reveal">${segBar("data-apps-mode", modes.map(([k, v]) => [k, esc(v)]), APPS.mode, { label: tr("アプリの表示"), cycle: true })}
       <span class="sub">${tr("{0}に取得{1}", { 0: esc(agoText(d.fetched_at)), 1: d.prev_fetched_at ? tr("（前回 {0}）", { 0: esc(d.prev_fetched_at.slice(5, 16).replace("T", " ").replace("-", "/")) }) : "" })}</span><span class="memo-spacer"></span>
       ${APPS.mode === "updated" && ch.length > 1 ? `<button class="btn sm" data-apps-ack="">${tr("全部を確認済みに")}</button>` : ""}</div>
-    <section class="panel reveal apps-list" style="--i:4">${list.length ? list.map(row).join("") : `<div class="empty">${APPS.mode === "updated" ? tr("前回から更新されたアプリはありません") : APPS.mode === "new" ? tr("新しく入ったアプリはありません") : tr("該当なし")}</div>`}
+    <section class="panel reveal apps-list" style="--i:4">${list.length ? list.map(row).join("") : `<div class="ds-empty-line">${APPS.mode === "updated" ? tr("前回から更新されたアプリはありません") : APPS.mode === "new" ? tr("新しく入ったアプリはありません") : tr("該当なし")}</div>`}
       ${APPS.mode === "new" && rm.length ? `<h4 class="apps-h">${tr("消えたアプリ")}</h4>${rm.map((r) => `<div class="app-row gone"><div class="app-n"><b>${esc(r.name)}</b></div><div class="app-v"><code>${esc(r.version || "—")}</code></div><div class="app-d">${esc(agoText(r.removed_at))}</div><span class="badge">${tr("消えた")}</span><div></div></div>`).join("")}` : ""}</section>
     <p class="ask-hint">${mac ? tr("本体・ユーザー・システムのアプリケーションフォルダを読みます。「古い順」はアプリの情報ファイルの更新日順です。") : tr("版はアプリがレジストリ・パッケージに書いたものです。「古い順」はインストール・更新の日の古い順（日付の無いアプリは最後）。ランチャーのタイルの版表示（ランチャーの画面）とは別に、PC 全体を見ます。")}</p>`;
 }

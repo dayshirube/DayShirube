@@ -27,7 +27,7 @@ try { retroShowWeekends = localStorage.getItem(RETRO_WEEKENDS_KEY) === "1"; } ca
 
 function viewRetro() {
   const R = D.retro; const ws = R?.weeks || [];
-  if (!ws.length) return `<div class="empty">${tr("ふりかえりのデータがありません（daily の記録がたまると表示されます）")}</div>`;
+  if (!ws.length) return DSUI.empty({ icon: I.log, body: tr("ふりかえりのデータがありません（daily の記録がたまると表示されます）") });
   const i = Math.min(ws.length - 1, Math.max(0, state.retroIdx ?? ws.length - 1)); const w = ws[i];
   const mon = pd(w.monday); const cur = i === ws.length - 1;
   const days = [...w.days];
@@ -55,13 +55,13 @@ function viewRetro() {
   const pmax = Math.max(0.1, ...w.by_project.map((x) => x.h));
   const projs = w.by_project.map((x) => { const p = PROJECTS.find((q) => q.id === x.id);
     const none = x.id === "~" ? tr("登録外のフォルダ") : tr("タスクなし");
-    return `<div class="rt-prow" data-tip="${esc(p?.name || (x.id === "~" ? none : tr("タスクなしの作業")))}|${x.h}h"><span class="rt-pname">${esc(p?.short || p?.name || none)}</span><span class="rt-ptrack"><i style="width:${(x.h / pmax) * 100}%;background:${p?.color || "var(--ink-3)"}"></i></span><span class="rt-pval">${x.h}h</span></div>`; }).join("");
+    return `<div class="rt-prow" data-tip="${esc(p?.name || (x.id === "~" ? none : tr("タスクなしの作業")))}|${x.h}h"><span class="rt-pname">${esc(p?.short || p?.name || none)}</span>${barLine((x.h / pmax) * 100, { color: p?.color || "var(--ink-3)" })}<span class="rt-pval">${x.h}h</span></div>`; }).join("");
   const diff = (t) => { if (!t.est || !t.actual) return "—"; const d = Math.round((t.actual - t.est) * 100) / 100; return d === 0 ? "±0" : `${d > 0 ? "＋" : "−"}${Math.abs(d)}h`; };
   const stats = [
     { label: tr("集中作業"), v: `${w.focus_h}<small>h</small>`, icon: I.target, sub: w.ai_h ? tr("連絡 {0}h ・ うち AI と作業 {1}h", { 0: w.comm_h, 1: w.ai_h }) : tr("連絡 {0}h", { 0: w.comm_h }) },
     { label: tr("会議"), v: `${w.meeting_h}<small>h</small>`, icon: I.users, sub: tr("不参加を除く") },
     { label: tr("完了"), v: `${w.done_n}<small>${tr("件")}</small>`, icon: I.check, sub: "" },
-    { label: tr("見積の精度"), v: w.factor ? `×${w.factor}` : "—", icon: I.clock, sub: w.factor ? tr("{0}（{1}件）", { 0: factorNote(w.factor), 1: w.factor_n }) : tr("比べられる完了タスクなし") },
+    { label: tr("見積の精度"), v: w.factor ? `×${w.factor}` : `<span class="ph-none">${tr("記録なし")}</span>`, icon: I.clock, sub: w.factor ? tr("{0}（{1}件）", { 0: factorNote(w.factor), 1: w.factor_n }) : tr("比べられる完了タスクなし") },
   ];
   return `
   <div class="page-head reveal dated">
@@ -82,23 +82,23 @@ function viewRetro() {
       <table class="rt-table"><thead><tr><th>${tr("日付")}</th>${SERIES.map(([, l]) => `<th>${tr(l)}</th>`).join("")}</tr></thead><tbody>${days.map((d) => `<tr class="${d.planned ? "planned" : ""}"><td>${mdw(pd(d.date))}${d.planned ? tr("（予定）") : ""}</td>${SERIES.map(([k]) => `<td>${h1(d[k] || 0)}h</td>`).join("")}</tr>`).join("")}</tbody></table>
     </section>
     <div class="stack" style="gap:20px">
-      <section class="panel reveal" style="--i:6"><div class="panel-head"><h2>${tr("{0}大枠ごとの作業時間", { 0: I.folder })}</h2><span class="sub">${tr("集中作業＋連絡＋枠の外の AI との作業（過ぎた分）")}</span></div>${projs ? `<div class="rt-projs">${projs}</div>` : `<div class="empty">${tr("記録なし")}</div>`}</section>
+      <section class="panel reveal" style="--i:6"><div class="panel-head"><h2>${tr("{0}大枠ごとの作業時間", { 0: I.folder })}</h2><span class="sub">${tr("集中作業＋連絡＋枠の外の AI との作業（過ぎた分）")}</span></div>${projs ? `<div class="rt-projs">${projs}</div>` : `<div class="ds-empty-line">${tr("記録なし")}</div>`}</section>
       <section class="panel reveal" style="--i:7"><div class="panel-head"><h2>${tr("{0}見積の精度（全期間）", { 0: I.clock })}</h2></div>
-        <div class="rt-factor"><b>${R.factor ? "×" + R.factor : "—"}</b><span>${R.factor ? tr("実績 ÷ 見積。{0}傾向（完了 {1}件）。見積を出すとき・時間割を組むときの係数の目安", { 0: factorNote(R.factor), 1: R.factor_n }) : tr("見積と、時間割に入れた実績の両方がある完了タスクがまだありません")}</span></div></section>
+        <div class="rt-factor"><b>${R.factor ? "×" + R.factor : `<span class="ph-none">${tr("記録なし")}</span>`}</b><span>${R.factor ? tr("実績 ÷ 見積。{0}傾向（完了 {1}件）。見積を出すとき・時間割を組むときの係数の目安", { 0: factorNote(R.factor), 1: R.factor_n }) : tr("見積と、時間割に入れた実績の両方がある完了タスクがまだありません")}</span></div></section>
     </div>
   </div>
   ${planPanel(w)}
   <details class="panel reveal rt-fold" style="--i:8;margin-top:20px" data-rt-fold="done" ${localStorage.getItem("focus-retro-done-open") === "1" ? "open" : ""}>
     <summary class="panel-head"><h2><span class="rt-chev">${I.right}</span>${tr("{0}完了したタスクの見積と実績", { 0: I.check })} <span class="count">${w.done.length}</span></h2><span class="sub">${(() => { const e = w.done.reduce((x, t) => x + (+t.est || 0), 0), a = w.done.reduce((x, t) => x + (+t.actual || 0), 0); return w.done.length ? tr("見積 {0}h ・ 実績 {1}h（押すと一覧）", { 0: Math.round(e * 10) / 10, 1: Math.round(a * 10) / 10 }) : ""; })()}</span></summary>
     <div class="sub" style="margin:-4px 0 8px">${tr("実績＝時間割の 🎯・💬 に入れた時間。見積は当初の見積")}</div>
-    ${w.done.length ? `<table class="rt-table rt-done"><thead><tr><th>${tr("タスク")}</th><th>${tr("見積")}</th><th>${tr("実績")}</th><th>${tr("差")}</th></tr></thead><tbody>${w.done.map((t) => `<tr data-task="${esc(t.id)}"><td><span class="task-id">${esc(t.id)}</span> ${esc(t.title)}</td><td>${t.est ? t.est + "h" : "—"}</td><td>${t.actual ? t.actual + "h" : "—"}</td><td>${diff(t)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">${tr("この週に完了したタスクはありません")}</div>`}
+    ${w.done.length ? `<table class="rt-table rt-done"><thead><tr><th>${tr("タスク")}</th><th>${tr("見積")}</th><th>${tr("実績")}</th><th>${tr("差")}</th></tr></thead><tbody>${w.done.map((t) => `<tr data-task="${esc(t.id)}"><td><span class="task-id">${esc(t.id)}</span> ${esc(t.title)}</td><td>${t.est ? t.est + "h" : "—"}</td><td>${t.actual ? t.actual + "h" : "—"}</td><td>${diff(t)}</td></tr>`).join("")}</tbody></table>` : `<div class="ds-empty-line">${tr("この週に完了したタスクはありません")}</div>`}
   </details>
   ${habitsPanel(w)}
   ${weeklyPanel(w)}
   <div class="grid-2" style="margin-top:20px">
     ${kptHistory()}
     <section class="panel reveal" style="--i:10"><div class="panel-head"><h2>${tr("{0}棚卸のひとこと振り返り", { 0: I.log })}</h2></div>
-      ${w.reflections.length ? w.reflections.map((r) => `<div class="d-sec" style="margin-top:0"><h4>${mdw(pd(r.date))}</h4><ul class="d-list">${r.lines.map((l) => `<li>${md(l)}</li>`).join("")}</ul></div>`).join("") : `<div class="empty">${tr("この週の棚卸に「ひとこと振り返り」はありません")}</div>`}</section>
+      ${w.reflections.length ? w.reflections.map((r) => `<div class="d-sec" style="margin-top:0"><h4>${mdw(pd(r.date))}</h4><ul class="d-list">${r.lines.map((l) => `<li>${md(l)}</li>`).join("")}</ul></div>`).join("") : `<div class="ds-empty-line">${tr("この週の棚卸に「ひとこと振り返り」はありません")}</div>`}</section>
   </div>`;
 }
 
@@ -160,7 +160,7 @@ function kptHistory() {
     return { W, items: tries.map((t) => { const r = next ? (next.kpt.prev_try || []).find((x) => x.text === t) : null; return { t, st: r ? (r.done ? "done" : "no") : next ? "?" : "now" }; }) }; }).filter((x) => x.items.length).reverse().slice(0, 6);
   const n = rows.flatMap((r) => r.items).filter((x) => x.st === "done" || x.st === "no"); const ok = n.filter((x) => x.st === "done").length;
   return `<section class="panel reveal" style="--i:10"><div class="panel-head"><h2>${tr("{0}Try のふりかえり", { 0: I.target })}</h2>${n.length ? `<span class="sub">${tr("できた {0}/{1}", { 0: ok, 1: n.length })}</span>` : ""}</div>
-    ${rows.length ? rows.map((r) => `<div class="d-sec" style="margin-top:0"><h4>${tr("{0} の週", { 0: esc(mdw(pd(r.W.date))) })}</h4><ul class="kpt-hist">${r.items.map((x) => `<li class="${x.st}"><span>${x.st === "done" ? tr("できた") : x.st === "no" ? tr("まだ") : x.st === "now" ? tr("今週") : "—"}</span>${md(x.t)}</li>`).join("")}</ul></div>`).join("") : `<div class="empty">${tr("まだ Try がありません。週報で KPT を書くと、ここで「できたか」を追えます")}</div>`}</section>`;
+    ${rows.length ? rows.map((r) => `<div class="d-sec" style="margin-top:0"><h4>${tr("{0} の週", { 0: esc(mdw(pd(r.W.date))) })}</h4><ul class="kpt-hist">${r.items.map((x) => `<li class="${x.st}"><span>${x.st === "done" ? tr("できた") : x.st === "no" ? tr("まだ") : x.st === "now" ? tr("今週") : "—"}</span>${md(x.t)}</li>`).join("")}</ul></div>`).join("") : `<div class="ds-empty-line">${tr("まだ Try がありません。週報で KPT を書くと、ここで「できたか」を追えます")}</div>`}</section>`;
 }
 
 // 「完了したタスクの見積と実績」は、たたんだ状態から（件数が多いため）。開いた・閉じたはブラウザに覚える

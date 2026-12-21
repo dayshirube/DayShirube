@@ -1,0 +1,14 @@
+/* Formulas in Markdown (js/core/math.js) */
+.md-math-block { display: block; margin: .9em 0; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.md-math-block > .katex-display { margin: 0; padding: 2px 0; }
+.md-math-raw { font-family: var(--mono, ui-monospace, monospace); font-size: .92em; white-space: pre-wrap; }
+/* A formula block in the memo editor: double-click or the pen to edit */
+.toastui-editor-custom-block .toastui-editor-custom-block-view:hover { border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); cursor: pointer; }
+.toastui-editor-custom-block:hover .toastui-editor-custom-block-view .tool { display: block; }
+.toastui-editor-custom-block.ProseMirror-selectednode .toastui-editor-custom-block-view { border-color: var(--accent); border-radius: 8px; }
+.toastui-editor-custom-block .toastui-editor-custom-block-editor { padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--ink); font-family: var(--mono, ui-monospace, monospace); }
+/* A formula in a sentence of the editor (mathEditPlugin): the source is hidden until the cursor reaches it */
+.toastui-editor-contents .md-math-src { display: none; }
+.toastui-editor-contents .md-math-edit { padding: 0 1px; border-radius: 4px; cursor: text; }
+.toastui-editor-contents .md-math-edit:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.toastui-editor-contents .md-math-bad { text-decoration: underline wavy color-mix(in srgb, var(--warning, #c0392b) 70%, transparent); text-underline-offset: 3px; }

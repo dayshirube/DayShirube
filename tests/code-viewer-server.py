@@ -171,6 +171,81 @@ if '--starter-packs' in sys.argv:   # 新しく作ったワークスペースと
     packs.initialize_workspace(workspace)
 if '--browser-pack' in sys.argv:
     (workspace / 'data/packs.yaml').write_text('installed_official: [browser]\nenabled: [browser]\n')
+if '--bookkeeping' in sys.argv:
+    (workspace / 'data/packs.yaml').write_text('installed_official: [bookkeeping]\nenabled: [bookkeeping]\n')
+if '--people' in sys.argv:   # people.browser.cjs: someone you meet in two days, a friend, and work logged since the last meeting
+    import datetime as dt
+    day = lambda n: (dt.date.today() + dt.timedelta(days=n)).isoformat()
+    (workspace / 'data/people.yaml').write_text(f"""me: {{name: 佐藤, role: 企画}}
+orgs: {{}}
+people:
+  - name: 田中さん
+    team: Web 制作   # kept
+    relation: 報告先
+    circles: [work]
+    report_for: [予算の見通し]
+  - name: 山本さん
+    circles: [work]
+    role: 制作会社の担当
+  - name: ゆうき
+    circles: [private]
+    relation: 大学の同級生
+""", encoding='utf-8')
+    (workspace / 'data/projects/web.yaml').write_text(f"""id: web
+prefix: WEB
+name: Web サイトのリニューアル
+status: active
+color: 2
+members: [田中さん]
+report_to: []
+tasks:
+  - id: WEB-1
+    title: トップページの構成を決める
+    status: doing
+    people: [田中さん]
+    next_action: 案を2つに絞る
+    log:
+      - {{date: {day(0)}, note: "[作業] 見出しの並びを直した"}}
+      - {{date: {day(-1)}, note: "[作業] 写真を差し替えた"}}
+  - id: WEB-2
+    title: 見積もりをもらう
+    status: waiting
+    waiting_for: 山本さんの見積もり
+    waiting_since: {day(-6)}
+    next_action: 届いたら比べる
+    log: []
+  - id: WEB-3
+    title: 公開日の案を送る
+    status: done
+    people: [田中さん]
+    next_action: ""
+    log:
+      - {{date: {day(-2)}, note: "[作業] 送った"}}
+""", encoding='utf-8')
+    text = profile.read_text(encoding='utf-8')
+    import re as _re
+    text = _re.sub(r'(?m)^schedule_exceptions:.*\n(?:[ -].*\n)*', '', text)
+    profile.write_text(text.rstrip() + f"""
+schedule_exceptions:
+  - {{date: {day(-5)}, time: "14:00-15:00", title: 田中さんとの定例}}
+  - {{date: {day(2)}, time: "14:00-15:00", title: 田中さんとの定例}}
+""", encoding='utf-8')
+    (workspace / 'minutes').mkdir(exist_ok=True)
+    (workspace / 'minutes' / f'{day(-5)}_田中さんとの定例.md').write_text("""# 田中さんとの定例
+
+## 決定事項
+
+- 写真は明るい色のものにそろえる。 → WEB-1
+
+## ToDo（佐藤）
+
+- [ ] トップページの案を2つに絞る。 → WEB-1
+- [ ] 公開日の案を送る。 → WEB-3
+
+## 待ち・他の人のToDo
+
+- 田中さんが予算の上限を確かめる。
+""", encoding='utf-8')
 (root/'config.json').write_text(__import__('json').dumps({'workspace':str(workspace),'documents':str(source)}))
 print('Fixture:',root,flush=True)
 tasks.serve(int(os.environ.get('FIXTURE_PORT') or 8976))

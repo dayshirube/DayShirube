@@ -10,7 +10,7 @@
 const MEMO_IC = {
   table: '<svg viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 9.5h16M4 14.5h16M10 4v16"/></svg>',
   list: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
-  back: '<svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>',
+  back: I.left,
   bold: '<svg viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" stroke-width="2.4"/></svg>',
   heading: '<svg viewBox="0 0 24 24"><path d="M6 5v14M16 5v14M6 12h10" stroke-width="2.2"/></svg>',
   ul: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>',
@@ -65,7 +65,7 @@ function memoLoadEditor() {
     const mb = typeof mdbCreate === "function" ? mdbCreate({ items: mdrSlashItems }) : null;   // 「/」のメニュー（md-blocks.js）
     const mr = typeof mdrCreate === "function" ? mdrCreate() : null;   // @メンバー・タスクの印（memo-refs.js）
     const ed = new toastui.Editor({ el, height: "100%", initialEditType: "wysiwyg", hideModeSwitch: true, toolbarItems: [], usageStatistics: false,
-      autofocus: false, initialValue: "", placeholder: memoPh(), theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", plugins: [mt?.plugin, mb?.plugin, mr?.plugin].filter(Boolean) });
+      autofocus: false, initialValue: "", placeholder: memoPh(), theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", plugins: [mt?.plugin, mb?.plugin, mr?.plugin, typeof mathEditPlugin === "function" ? mathEditPlugin : null].filter(Boolean) });
     MED.mt = mt || { attach() {}, load: (md) => ed.setMarkdown(md, false), markdown: () => ed.getMarkdown() };
     const changed = () => { if (MED.mute) return; memoTextChanged(MED.mt.markdown().replace(/\s+$/, "")); };
     ed.on("change", changed); MED.mt.attach(ed, el, changed); mb?.attach(ed, el); mr?.attach(ed, el);
@@ -147,7 +147,7 @@ function openMemoList() {
   if (Date.now() - M.memosAt > 30000) loadMemos();   // 控えを出したまま取り直す
   const when = (m) => String(m.updated || m.created || "").slice(5, 16).replace("T", " ").replace("-", "/");
   const list = (M.memos || []).slice(0, 20);
-  openSheet(`<div class="m-sheet-head"><b>${tr("最近のメモ")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+  openSheet(`<div class="m-sheet-head"><b>${tr("最近のメモ")}</b>${mClose()}</div>
     <div class="m-sheet-list">${M.memos == null ? loadingShape("list") : list.length
       ? list.map((m) => `<button class="m-memo" data-memo-open="${esc(m.id)}"><span class="m-memo-title">${m.context?.kind === "meeting" ? `<i class="m-memo-k">${tr("会議")}</i>` : ""}${esc(m.title || tr("（無題）"))}</span>${m.preview ? `<span class="m-memo-pre">${esc(m.preview)}</span>` : ""}<time>${esc(when(m))}${m.context ? `　${esc(slotLabel(m.context))}` : ""}</time></button>`).join("")
       : `<div class="m-empty">${tr("まだありません")}</div>`}</div>`, tr("最近のメモ"));
@@ -177,7 +177,7 @@ function startMeetingMemo(ctx) { M.memoCtx = ctx; M.tab = "memo"; localStorage.s
 const memoBack = () => M.memoSheet?.back ? `<button class="m-icon" data-memo-list aria-label="${tr("戻る")}">${MEMO_IC.back}</button>` : "";
 async function openMemo(id) {
   M.memoSheet = { id, m: null, back: !!M.memoList && !!$(".m-sheet-bg:not(.out)") };
-  openSheet(`<div class="m-sheet-head">${memoBack()}<b>${tr("メモ")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>${loadingShape("doc")}`, tr("メモ"));
+  openSheet(`<div class="m-sheet-head">${memoBack()}<b>${tr("メモ")}</b>${mClose()}</div>${loadingShape("doc")}`, tr("メモ"));
   try {
     const j = await api("/api/memo?id=" + encodeURIComponent(id));
     if (M.memoSheet?.id !== id) return;
@@ -190,7 +190,7 @@ function paintMemoSheet() {
   const when = String(meta.updated || meta.created || "").slice(0, 16).replace("T", " ");
   const body = window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.parse(j.text || "")) : esc(j.text).replace(/\n/g, "<br>");
   MC.quote = MC.quote && M.memoSheet.mcFor === j.id ? MC.quote : null; MC.reply = M.memoSheet.mcFor === j.id ? MC.reply : null; M.memoSheet.mcFor = j.id;
-  openSheet(`<div class="m-sheet-head">${memoBack()}<b>${esc(meta.title || tr("（無題）"))}</b><button class="m-icon" data-memo-hist aria-label="${tr("版の履歴")}" title="${tr("版の履歴")}">${MEMO_IC.list}</button><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+  openSheet(`<div class="m-sheet-head">${memoBack()}<b>${esc(meta.title || tr("（無題）"))}</b><button class="m-icon" data-memo-hist aria-label="${tr("版の履歴")}" title="${tr("版の履歴")}">${MEMO_IC.list}</button>${mClose()}</div>
     <div class="m-sheet-body"><div class="m-task-meta">${ctx ? `<span class="badge${meeting ? " st-doing" : ""}">${esc(slotLabel(ctx))}</span>` : ""}<span>${esc(when)}</span>${organized ? `<span class="badge st-done">${tr("整理済み")}</span>` : ""}</div>
       <article class="m-md">${body}</article>
       ${organized ? "" : `<button class="m-btn m-ts-chat" data-memo-ai="${meeting ? "minutes" : "tasks"}">${IC.spark}${meeting ? tr("AI に議事録へ整理してもらう") : tr("AI にタスクへ振り分けてもらう")}</button>`}
@@ -215,7 +215,7 @@ async function pickMemoVersion(v) {
 function paintMemoHistory() {
   const s = M.memoSheet, h = s?.hist; if (!h) return;
   const rows = h.data ? mhDiff(h.data.text, s.m.text || "") : null;
-  openSheet(`<div class="m-sheet-head"><button class="m-icon" data-memo-hist-back aria-label="${tr("戻る")}">${MEMO_IC.back}</button><b>${tr("版の履歴")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+  openSheet(`<div class="m-sheet-head"><button class="m-icon" data-memo-hist-back aria-label="${tr("戻る")}">${MEMO_IC.back}</button><b>${tr("版の履歴")}</b>${mClose()}</div>
     <div class="m-sheet-body">${h.vs.length ? `<div class="m-hist-list">${h.vs.map((v, k) => `<button class="m-hist-v ${v.v === h.v ? "on" : ""}" data-memo-ver="${esc(v.v)}"><b>${esc(mhVerWhen(v))}</b><small>${k === 0 ? tr("最新") : esc(v.title)}</small></button>`).join("")}</div>
       <div class="mh-key"><i class="del">−</i>${tr("この版")}<i class="add">＋</i>${tr("今")}</div>
       <div class="mh-out">${!h.data ? loadingShape("doc") : rows ? `<div class="mh-diff">${mhDiffHtml(rows)}</div>` : `<pre class="mh-diff">${esc(h.data.text)}</pre>`}</div>`

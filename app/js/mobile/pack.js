@@ -47,7 +47,7 @@ async function mPackReference(args, _id, frame) {
     const url = new URL(target);
     const label = url.host;
     // Show the address before leaving: a pack could put what it has read into the URL.
-    openSheet(`<div class="m-sheet-head"><b>${esc(label)}</b><button class="m-icon" data-sheet-close aria-label="${esc(tr("閉じる"))}">${IC.x}</button></div>
+    openSheet(`<div class="m-sheet-head"><b>${esc(label)}</b>${mClose()}</div>
       <div class="m-sheet-body m-weblink"><p>${esc(url.href)}</p><a class="m-btn" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(tr("ブラウザで開く"))}</a></div>`, label);
     return true;
   }

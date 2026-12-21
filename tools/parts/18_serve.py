@@ -571,7 +571,9 @@ def serve(port: int = 8765) -> None:
                     self._json(200, list_minutes())
                 elif u.path == "/api/person":   # 人の時間の流れ: 議事録・メモ・日々の計画に名前が出たところ（tools/people_index.py）
                     import people_index
-                    self._json(200, {"items": people_index.timeline(q.get("name") or [], list_minutes()["minutes"], MEMO_DIR, DATA / "daily")})
+                    minutes = list_minutes()["minutes"]
+                    self._json(200, {"items": people_index.timeline(q.get("name") or [], minutes, MEMO_DIR, DATA / "daily"),
+                                     "last": people_index.last_minutes(q.get("name") or [], minutes)})
                 elif u.path == "/api/activity":   # その日の実績: AI と作業していた時間帯（今日タブの右の列。tools/activity.py）
                     self._json(200, {"blocks": day_activity_blocks(to_date((q.get("date") or [""])[0] or dt.date.today().isoformat()))})
                 elif u.path == "/api/pack-catalog":   # パックの置き場の一覧（tools/pack_catalog.py。?cached=1 で控えだけ）
@@ -980,6 +982,18 @@ def serve(port: int = 8765) -> None:
             try:
                 rid = unquote(u.path[len("/rec-file/"):])
                 f, _ = _rec_paths(rid)
+                part = (parse_qs(u.query).get("audio") or [""])[0]
+                if part:   # only the sound, five minutes at a time (for turning it into text)
+                    import recording_audio
+                    body, last = recording_audio.audio_part(f, int(part))
+                    self.send_response(200)
+                    self.send_header("Content-Type", "audio/webm")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Rec-Last", "1" if last else "0")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return True
                 total = f.stat().st_size
                 a, b = 0, total - 1
                 rng = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
@@ -1145,6 +1159,34 @@ def serve(port: int = 8765) -> None:
                 return self._json(200, {**r, "text": gcal_push_text(r)})
             if self._pc_monitor_api() or self._ext_api("POST"):
                 return
+            if self.path == "/api/people":   # people screen: add / update a person, record / remove a talk (tools/people_edit.py)
+                if not self._local_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import people_edit
+                    length = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < length <= 65536:
+                        raise ValueError("入力が長すぎます")
+                    req = json.loads(self.rfile.read(length))
+                    if not isinstance(req, dict):
+                        raise ValueError("入力を読めませんでした")
+                    action = req.get("action")
+                    with _BACKUP_LOCK:
+                        if action == "add":
+                            result = {"key": people_edit.add_person(DATA, req)}
+                        elif action == "update":
+                            result = {"changed": people_edit.update_person(DATA, str(req.get("key") or ""), req)}
+                        elif action == "talk":
+                            result = people_edit.add_contact(DATA, req)
+                        elif action == "untalk":
+                            result = people_edit.remove_contact(DATA, str(req.get("id") or ""))
+                        else:
+                            raise ValueError("操作を選び直してください")
+                        refresh_outputs()
+                        backup("画面: メンバーを更新")
+                    return self._json(200, {"result": result, "data": app_payload()})
+                except (ValueError, OSError, yaml.YAMLError) as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/personal-schedule":
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -1558,6 +1600,13 @@ def serve(port: int = 8765) -> None:
                         return self._json(200, voice.transcribe(
                             self.rfile.read(n), (q.get("lang") or ["ja"])[0], voice_words(project_id),
                             (q.get("prev") or [""])[0][:200], conversation=q.get("conversation") == ["1"]))
+                    if u.path.startswith("/api/voice/speakers"):   # who speaks when in a recording (tools/speakers.py)
+                        import speakers
+                        if u.path == "/api/voice/speakers":
+                            return self._json(200, speakers.handle(json.loads(self.rfile.read(n) or b"{}")))
+                        if u.path != "/api/voice/speakers/sound" or not 0 < n <= speakers.PART_MAX:
+                            raise ValueError("音声が空か、長すぎます")
+                        return self._json(200, speakers.add((parse_qs(u.query).get("job") or [""])[0], self.rfile.read(n)))
                     if u.path != "/api/voice":
                         return self._json(404, {"error": "not found"})
                     req = json.loads(self.rfile.read(n) or b"{}")

@@ -7,7 +7,7 @@
 
 /* 差し色: 着せ替え（:root・:root[data-theme="dark"]）より強い指定で上書きする。薄い塗りは差し色から作る */
 :is(:root, .start-sample > div)[data-accent] { --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  /* 「今日」の上のカード（PC の .hero・.me-card、スマホの .m-hero）も差し色に合わせる */
+  /* 「今日」の上のカード（PC の .hero、スマホの .m-hero）も差し色に合わせる */
   --hero-1: var(--accent); --hero-2: color-mix(in srgb, var(--accent) 60%, #fff);
   --hero-base: linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, #0b1020), color-mix(in srgb, var(--accent) 40%, #0b0b14)); }
 :is(:root, .start-sample > div)[data-accent="blue"]     { --accent: #2a78d6; }
@@ -97,13 +97,13 @@
       background: var(--frost-light), var(--frost-face);
       box-shadow: var(--frost-shadow);
     }
-    & :is(.hero, .m-hero, .me-card) {
+    & :is(.hero, .m-hero) {
       background: var(--frost-light),
         radial-gradient(ellipse at top left, color-mix(in srgb, var(--hero-1) 80%, transparent), transparent 65%),
         radial-gradient(ellipse at top right, color-mix(in srgb, var(--hero-2) 72%, transparent), transparent 62%), #0b1c32d9;
       box-shadow: var(--frost-shadow);
     }
-    & :is(.start-wizard, .hero, .m-hero, .me-card, .now-card, .next-step, .stats > .stat, .board .b-col) {
+    & :is(.start-wizard, .hero, .m-hero, .now-card, .next-step, .stats > .stat, .board .b-col) {
       -webkit-backdrop-filter: blur(18px) saturate(145%);
       backdrop-filter: blur(18px) saturate(145%);
     }

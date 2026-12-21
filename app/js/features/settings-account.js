@@ -58,7 +58,7 @@ function settingsAccount() {
   const back = returnToStart ? `<a class="btn" href="#/start?step=${phone ? "phone" : "ai"}&from=account">${tr("はじめにに戻る")}</a>` : "";
   if (!a) return back + `<section class="panel" role="status">${ACCT.error
     ? `<p>${esc(ACCT.error)}</p><button class="btn sm" data-settings-reload>${tr("再試行")}</button>`
-    : tr("読み込み中…")}</section>`;
+    : loadingShape("form")}</section>`;
   if (a.pairing) accountPoll();
   const support = a.support_url ? `<p><a class="btn sm" href="#/settings?tab=support" data-set-tab="support">${tr("お問い合わせ・返信を確認")}</a></p>` : "";
   if (returnToStart) {
@@ -68,6 +68,9 @@ function settingsAccount() {
       : tr("PC は接続済みです。招待で試す方は、はじめに戻って［接続を確認する］を押してください。");
     const guide = a.pairing || a.key_invalid || a.warning || (a.linked && !a.plan) ? "" : `<p class="sub" role="status">${hint}</p>`;
     return back + guide + accountCard(a, true) + accountPlans(a) + support;
+  }
+  if (new URLSearchParams(location.hash.split("?")[1]).get("section") === "plans" && a.linked && !a.key_invalid) {
+    return accountPlans(a) + accountCard(a) + developerSettings(a.developer || {}) + support;
   }
   return accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
 }

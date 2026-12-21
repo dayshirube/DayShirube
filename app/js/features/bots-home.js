@@ -28,7 +28,7 @@ function botsInboxHtml() {
   const body = runs.length ? runs.map((r) => {
     const b = byId[r.bot] || { icon: r.icon || "🤖", name: r.name || r.bot };
     return `<div class="bot-inbox-from"><a href="#/bots?${encodeURIComponent(r.bot)}" data-bot-pick="${esc(r.bot)}">${esc(b.icon)} ${esc(tr(b.name))}</a></div>${botMsg({ ...r, kind: "run" }, b)}`;
-  }).join("") : `<div class="empty">${tr("確認待ちの案はありません。bot が案を出すと、ここにまとまります。")}</div>`;
+  }).join("") : DSUI.empty({ icon: I.check, body: tr("確認待ちの案はありません。bot が案を出すと、ここにまとまります。") });
   return `<header class="bot-chat-head"><span class="bot-icon lg">${I.check}</span><div class="bot-name"><b>${tr("確認待ち")}</b>
     <small class="sub">${tr("すべての bot の、まだ決めていない案。承認したものだけ実行します")}</small></div></header>
     <div class="bot-thread">${body}</div>`;

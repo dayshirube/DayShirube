@@ -69,8 +69,8 @@ function viewMinutes() {
   const byMonth = {}; list.forEach((m) => (byMonth[(m.date || tr("日付なし")).slice(0, 7)] ||= []).push(m));
   const listHtml = MIN.data == null ? loadingShape("list") :
     (pend.length ? `<div class="memo-day min-pend">${tr("{0}整理待ち {1}件 {2}", { 0: I.clock, 1: pend.length, 2: pend.filter((m) => !MIN.busy.has(m.id)).length > 1 ? `<button class="btn sm" data-min-organize="*" title="${tr("整理待ちを全部、1つの会話でまとめて整理してもらう（この画面のまま裏で動く）")}">${tr("まとめて AI で整理")}</button>` : "" })}</div>${pend.map(prow).join("")}` : "") +
-    (list.length ? Object.entries(byMonth).map(([mo, ms]) => `<div class="memo-day">${esc(mo.replace("-", "年") + (mo.includes("-") ? tr("月") : ""))}</div>${ms.map(row).join("")}`).join("") : `<div class="empty">${q || MIN.meeting ? tr("見つかりません") : tr("まだ議事録はありません")}</div>`);
-  const v = MIN.view; let doc = `<div class="empty">${tr("左から議事録を選んでください")}</div>`;
+    (list.length ? Object.entries(byMonth).map(([mo, ms]) => `<div class="memo-day">${esc(mo.replace("-", "年") + (mo.includes("-") ? tr("月") : ""))}</div>${ms.map(row).join("")}`).join("") : `<div class="ds-empty-line">${q || MIN.meeting ? tr("見つかりません") : tr("まだ議事録はありません")}</div>`);
+  const v = MIN.view; let doc = DSUI.empty({ icon: I.file, title: tr("左から議事録を選んでください") });
   if (MIN.data == null || v?.loading) doc = loadingShape("doc");
   else if (v?.err) doc = `<div class="readonly-note">${I.alert}<span>${esc(v.err)}</span></div>`;
   else if (v?.memo) { const mt = v.memo.meta || {}; const c = mt.context || {};

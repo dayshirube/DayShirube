@@ -164,7 +164,7 @@ def personal_info(base: str) -> list[str]:
     names, emails = _my_identity()
     hits: list[str] = []
     for f, n, text, commit in added_lines(base):
-        if f.startswith(("dist/", "app/vendor/")) or f.endswith((".png", ".jpg", ".ico", ".svg", ".lock")):
+        if f.startswith(("dist/", "app/vendor/", "third_party/")) or f.endswith((".png", ".jpg", ".ico", ".svg", ".lock")):
             continue
         low = text.lower()
         why = []

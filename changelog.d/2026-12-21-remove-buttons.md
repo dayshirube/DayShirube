@@ -1,0 +1,1 @@
+- Remove and clear (x) buttons now use shared parts too: standalone ones use `closeBtn` with their own label, small ones inside chips, tabs and fields use the new `xBtn` (`mX` on the phone), and search fields show the same thin x instead of the browser's own clear button.

@@ -62,7 +62,7 @@ To make one yourself, press **Create from this theme** on one you like, change c
 
 Your changes are listed under **My customizations** in [Create](#/packs?tab=create). Turn them off with a switch. They stay when the app is updated.
 
-- **Before it runs**: new customizations, and ones whose code changed, don’t run until you allow them. Reload the screen, then press **Review the code** at the top and allow it. You aren’t asked when only colors or shapes change. While making several changes, you can choose **For one hour, run changes without asking**.
+- **Before it runs**: new customizations, and ones whose code changed, don’t run until you allow them. Reload the screen, then press **Review the code** at the top, check the lines that changed, and allow it. You aren’t asked when only colors or shapes change. While making several changes, you can choose **For one hour, run changes without asking**.
 - **If there’s an error**: press **Ask AI to fix it** or **Stop** at the bottom of the screen.
 - **If the screen won’t open**: add `?safe` to the end of the address (such as `http://localhost:8765/?safe`). Turn off the customization causing it, then press **Back to normal**.
 - **If you edited the app’s own files**: updates put them back. **Ask AI to rebuild it** turns the change into a customization that stays.

@@ -11,6 +11,39 @@ const MDB_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|EXPAND)\]([-+]?)[ \t]*/i
 const MDB_LABEL = () => ({ NOTE: tr("情報"), TIP: tr("ヒント"), IMPORTANT: tr("重要"), WARNING: tr("注意"), CAUTION: tr("警告"), EXPAND: tr("詳細") });
 const MDB_TOC = /^\s*\[TOC\]\s*$/i;
 
+// Keep the editable Markdown and the rendered view separate.
+function mdbDiagram(source) {
+  const diagram = document.createElement("ds-diagram");
+  diagram.dataset.source = source.replace(/\n$/, "");
+  return diagram;
+}
+
+// Read-only Markdown also arrives after initial render (lesson answers,
+// memo history and split previews). Chat and document widgets mount directly.
+function mdbWatchDiagrams() {
+  const selector = "pre > code.language-diagram, pre > code[data-language='diagram'], pre.lang-diagram > code";
+  function mount(code) {
+    if (!code.isConnected || !code.closest(".md-body, .m-md, .toastui-editor-md-preview") ||
+        code.closest(".ProseMirror, [contenteditable=true], .chat-md, .m-msg, .cpv, ds-diagram")) return;
+    const pre = code.parentElement;
+    const diagram = mdbDiagram(code.textContent);
+    // Toast UI uses the block ID for incremental edits and synchronized scrolling.
+    if (pre.dataset.nodeid) diagram.dataset.nodeid = pre.dataset.nodeid;
+    pre.replaceWith(diagram);
+  }
+  document.querySelectorAll(selector).forEach(mount);
+  new MutationObserver((records) => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (!(node instanceof HTMLElement) || !node.isConnected) continue;
+      if (node.tagName === "CODE" && node.matches(selector)) mount(node);
+      else if (node.tagName === "PRE" || node.getElementsByTagName("pre").length) {
+        node.querySelectorAll(selector).forEach(mount);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+}
+customElements.whenDefined("ds-diagram").then(mdbWatchDiagrams);
+
 // 読むだけの画面（marked で HTML にしたもの）: パネル・展開・目次にする
 function mdbPreview(root) {
   if (!root) return;
@@ -54,6 +87,13 @@ function mdbCreate(opts = {}) {   // opts.items(S): 「/」のメニューに足
           const L = MDB_LABEL(); const decos = []; const heads = [];
           state.doc.descendants((n, pos) => { if (n.type.name === "heading") heads.push({ level: n.attrs.level, text: n.textContent, pos }); return true; });
           state.doc.descendants((n, pos) => {
+            if (n.type.name === "codeBlock" && n.attrs.language === "diagram" && customElements.get("ds-diagram")) {
+              const source = n.textContent;
+              decos.push(Decoration.widget(pos + n.nodeSize, () => mdbDiagram(source), {
+                key: "diagram:" + source, side: -1, ignoreSelection: true, stopEvent: () => true,
+              }));
+              return false;
+            }
             if (n.type.name === "blockQuote") {
               const p = n.firstChild; const m = p?.type.name === "paragraph" && p.textContent.match(MDB_RE); if (!m) return true;
               const kind = m[1].toUpperCase(); const ps = pos + 1;

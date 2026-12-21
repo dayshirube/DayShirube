@@ -44,7 +44,7 @@ function attachSplit(text) {
   return { body: s.slice(0, i).trimEnd(), files };
 }
 // 入力欄の上に出す、添付したファイルの札（× で外す）
-const attachChipsHtml = (list, delAttr) => (list || []).map((x, k) => `<span class="chat-attach${x.uploading ? " up" : ""}" title="${esc(x.path || x.name)}"><span class="chat-attach-ic">${esc(attachExt(x.name))}</span><span class="chat-attach-t">${esc(x.name)}${x.uploading ? `<small>${tr("送っています…")}</small>` : ""}</span><button type="button" class="icon-btn sm" ${delAttr}="${k}" title="${tr("外す")}">${I.x}</button></span>`).join("");
+const attachChipsHtml = (list, delAttr) => (list || []).map((x, k) => `<span class="chat-attach${x.uploading ? " up" : ""}" title="${esc(x.path || x.name)}"><span class="chat-attach-ic">${esc(attachExt(x.name))}</span><span class="chat-attach-t">${esc(x.name)}${x.uploading ? `<small>${tr("送っています…")}</small>` : ""}</span>${closeBtn(`${delAttr}="${k}"`, { label: "外す" })}</span>`).join("");
 // 吹き出しの中の添付（押すと資料のビューアで開く。開けない形式はパスをコピー）
 function attachBubbleHtml(paths) {
   if (!paths.length) return "";

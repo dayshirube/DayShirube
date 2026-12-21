@@ -188,9 +188,8 @@ function toolboxSkillUsage(path) {
   const max = Math.max(1, ...counts.filter(n => n !== null));
   const bars = rows.map(({ agent, skill }, i) => {
     const count = counts[i];
-    const track = count === null ? "" : `<i style="width:${100 * count / max}%"></i>`;
     const last = skill.last ? `<small title="${esc(skill.last)}">${esc(tr("最終使用"))} ${esc(agoText(skill.last))}</small>` : "";
-    return `<li><span>${esc(agent.label)}</span><span class="skill-track" aria-hidden="true" ${count === null ? "hidden" : ""}>${track}</span>
+    return `<li style="--track:var(--ring)"><span>${esc(agent.label)}</span>${count === null ? "" : barLine(100 * count / max)}
       <span class="skill-count">${count === null ? esc(tr("未集計")) : esc(tr("{n}回", { n: count.toLocaleString(uiLocale()) }))}</span>${last}</li>`;
   }).join("");
   return `<div class="skill-insights-head"><strong>${esc(source.name)}</strong>
@@ -223,7 +222,7 @@ function toolboxSkills(agents) {
   };
   return Array.from(groups, ([scope, rows]) => `<section class="panel reveal"><div class="panel-head"><h2>${I.folder}${esc(scope)} <span class="count">${rows.length}</span></h2></div>
     <div class="toolbox-skills">${rows.sort((a, b) => a[0].skill.name.localeCompare(b[0].skill.name, uiLocale())).map(card).join("")}</div></section>`).join("") ||
-    `<div class="empty">${q ? tr("検索に一致するスキルはありません") : tr("スキルは見つかりませんでした")}</div>`;
+    (q ? `<div class="ds-empty-line">${tr("検索に一致するスキルはありません")}</div>` : DSUI.empty({ icon: I.spark, title: tr("スキルは見つかりませんでした") }));
 }
 
 function toolboxRules(agents) {
@@ -235,7 +234,7 @@ function toolboxRules(agents) {
       scopes.get(key).push({ agent, scope });
     }
   }
-  if (!scopes.size) return `<div class="empty">${tr("ルール・設定は見つかりませんでした")}</div>`;
+  if (!scopes.size) return DSUI.empty({ icon: I.file, title: tr("ルール・設定は見つかりませんでした") });
   const selected = scopes.has(TOOLBOX.scope) ? TOOLBOX.scope : scopes.has(D.root) ? D.root : scopes.keys().next().value;
   const scopeLabel = (scope) => scope.user || scope.path === D.root ? tr(scope.label) : scope.label;
   const picker = pickHtml({ cap: tr("場所"), icon: "folder", label: scopeLabel(scopes.get(selected)[0].scope), down: true, title: tr("場所を選ぶ"),
@@ -268,7 +267,7 @@ function viewToolbox() {
   if (!SERVED) return head + `<div class="readonly-note">${tr("DayShirube のサーバーを起動すると確認できます。")}</div>`;
   const errors = [...TOOLBOX.errors.values()].map(err => `<div class="readonly-note" role="status">${I.alert}${esc(err)} <button class="btn sm" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""}>${tr("再試行")}</button></div>`).join("");
   const agents = TOOLBOX.agents.filter(a => TOOLBOX.data.has(a.id));
-  if (!agents.length) return head + errors + (TOOLBOX.loading ? loadingShape("cards", tr("集計中…")) : errors ? "" : `<div class="empty">${tr("利用できるAIが見つかりませんでした")}</div>`);
+  if (!agents.length) return head + errors + (TOOLBOX.loading ? loadingShape("cards", tr("集計中…")) : errors ? "" : DSUI.empty({ icon: I.spark, title: tr("利用できるAIが見つかりませんでした") }));
   return head + errors + (rules ? toolboxRules(agents) : toolboxSkills(agents));
 }
 

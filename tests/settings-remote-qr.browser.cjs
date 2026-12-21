@@ -40,6 +40,10 @@ const launchChromium = require("./browser-launch.cjs");
     await page.getByRole("button", { name: "端末を追加" }).click();
     await page.locator(".remote-code .pair-code").waitFor();
     assert.equal(await page.locator(".remote-qr").count(), 0);
+    remote = { ...base, cloud_connected: false, cloud_key_rejected: true };
+    await page.reload();
+    await page.getByRole("link", { name: "アカウントを開く" }).click();
+    await page.locator('[data-set-main="account"]').waitFor();
     assert.deepEqual(errors, []);
     console.log("ok settings-remote-qr");
   } finally {

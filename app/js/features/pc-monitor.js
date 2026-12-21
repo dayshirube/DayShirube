@@ -173,7 +173,7 @@ function pcMonitorPanel(processes) {
   const retry = PC_MONITOR.error ? `<button class="btn sm" data-pc-monitor-refresh>${tr("再試行")}</button>` : "";
   const watch = waiting && !PC.watch ? `<button class="btn sm" data-pc-watch ${PC.watching ? "disabled" : ""}><span>${PC.watching ? tr("見張り中…") : tr("{0} 秒見張る", { 0: PC_WATCH_SEC })}</span></button>` : "";
   if (!d) return `<section class="panel pc-monitor" data-pc-monitor><div class="pc-section-head">${title}</div>
-    <div class="pc-history-grid"><div class="pc-chart-empty"><strong>${tr(waiting ? "サーバーの切り替え待ち" : PC_MONITOR.error ? "負荷の履歴を読み込めませんでした" : "履歴を読み込み中…")}</strong>
+    <div class="pc-history-grid"><div class="ds-empty-line"><strong>${tr(waiting ? "サーバーの切り替え待ち" : PC_MONITOR.error ? "負荷の履歴を読み込めませんでした" : "履歴を読み込み中…")}</strong>
     ${waiting ? `<small>${tr("進行中の作業が終わると、負荷の記録を始めます")}</small>` : ""}
     <div class="pc-monitor-actions">${watch}${retry}</div></div>${processes}</div></section>`;
 
@@ -190,7 +190,7 @@ function pcMonitorPanel(processes) {
     ${PC_MONITOR_METRICS.map((metric, index) => pcMonitorChart(d, metric, [100, 2, swapMax][index], pcMonitorX(selected[0], d).toFixed(1), selected)).join("")}
     <div class="pc-monitor-axis">${[0, 1, 2, 3, 4].map((i) => `<span>${pcMonitorTime(d.start + (d.end - d.start) * i / 4, full && (i === 0 || i === 4))}</span>`).join("")}</div>
     <label class="pc-monitor-scrub"><span>${tr("表示時刻")}</span><input type="range" min="0" max="${d.samples.length - 1}" value="${selectedIndex}" data-pc-monitor-scrub aria-valuetext="${esc(pcMonitorReading(selected))}"><output data-pc-monitor-reading>${pcMonitorTime(selected[0], true)}</output></label>
-  </div>` : `<div class="pc-chart-empty"><strong>${tr(!d.enabled ? "負荷の監視はオフです" : d.sample_error ? "負荷を計測できていません" : "負荷データの記録待ち")}</strong>
+  </div>` : `<div class="ds-empty-line"><strong>${tr(!d.enabled ? "負荷の監視はオフです" : d.sample_error ? "負荷を計測できていません" : "負荷データの記録待ち")}</strong>
     ${d.enabled && !d.sample_error ? `<small>${tr("最初の測定値を自動で表示します")}</small>` : ""}</div>`;
   const toggle = `<button class="btn sm pc-monitor-toggle" data-pc-monitor-toggle aria-label="${tr("負荷の監視と通知")}" aria-pressed="${d.enabled}" title="${tr("負荷の監視と通知")}"><i aria-hidden="true"></i>${tr(d.enabled ? "監視オン" : "監視オフ")}</button>`;
   const chartError = d.sample_error && selected ? `<p role="status" class="pc-chart-message">${tr("一時的に計測できません。空白は未計測です。")}</p>` : "";

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import test_codex_chat_approve as chat
 import harness
+import ai_history
 
 
 class PackChat(unittest.TestCase):
@@ -57,3 +58,27 @@ class PackChat(unittest.TestCase):
         events = self.fixture.wait(job, lambda r: r["done"])
         self.assertFalse(any(e["k"] == "approve" for e in events))
         self.assertIn("パック", chat.tasks.CHAT_JOBS[job]["blocked"])
+
+        self.assert_block_log("pack_path")
+
+    def assert_block_log(self, category):
+        job = next(iter(chat.tasks.CHAT_JOBS.values()))
+        reasons = [e["k"] for e in job["events"] if e.get("text") == job["blocked"]]
+        self.assertEqual(reasons, ["done"])
+        blocked = [e for e in ai_history.snapshot(self.fixture.root)["events"] if e["state"] == "blocked"]
+        self.assertEqual([(e["kind"], e["target"], e["via"]) for e in blocked],
+                         [("harness", category, "Bash")])
+        self.assertNotIn("index.html", json.dumps(blocked))
+        self.assertNotIn("unknown", json.dumps(blocked))
+
+    def test_unresolved_command_explains_and_records_a_distinct_reason(self):
+        job = self.run_chat(self.fixture.root, "cat $unknown/index.html")
+        self.fixture.wait(job, lambda r: r["done"])
+        self.assertIn("場所を特定できません", chat.tasks.CHAT_JOBS[job]["blocked"])
+        self.assert_block_log("pack_unresolved")
+
+    def test_explicit_directory_and_braces_continue(self):
+        job = self.run_chat(self.fixture.root, "B=$PWD/packs/other; cd $B; cat {ja/,}index.html")
+        chat.tasks.chat_approve_answer(job, self.fixture.approve(job)["id"], False)
+        self.assertTrue(self.fixture.wait(job, lambda r: r["done"])[-1]["ok"])
+        self.assertFalse(any(e["state"] == "blocked" for e in ai_history.snapshot(self.fixture.root)["events"]))

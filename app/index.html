@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="chat-map.css">
   <link rel="stylesheet" href="chat-panel.css">
   <link rel="stylesheet" href="chat-markdown.css">
+  <link rel="stylesheet" href="math.css">
   <link rel="stylesheet" href="chat-dictation.css">
   <link rel="stylesheet" href="chat-image-editor.css">
   <link rel="stylesheet" href="account.css">
@@ -58,6 +59,7 @@
   <link rel="stylesheet" href="release-notes.css"><!-- release note articles (release-notes.js) -->
   <link rel="stylesheet" href="app-update.css"><!-- the app update card (app-update.js) -->
   <link rel="stylesheet" href="ai-work.css">
+  <link rel="stylesheet" href="people.css"><!-- people screen (views/people*.js) -->
   <link rel="stylesheet" href="loading.css"><!-- loading screens (loading.js) -->
   <link rel="stylesheet" href="motion.css"><!-- shared motion (motion.js) -->
   <link rel="stylesheet" href="/packs.css">
@@ -251,6 +253,8 @@
   <script defer src="js/views/people.js"></script>
   <script defer src="js/views/people-plan.js"></script>
   <script defer src="js/views/people-contact.js"></script>
+  <script defer src="js/views/people-sheet.js"></script><!-- the sheet you open before meeting someone -->
+  <script defer src="js/locales/people.js"></script>
   <script defer src="js/core/drawer.js"></script>
   <script defer src="js/views/retro.js"></script>
   <script defer src="js/features/schedule-shot.js"></script><!-- Today: add events from a calendar screenshot via chat (tools/schedule_import.py) -->
@@ -263,6 +267,10 @@
   <script defer src="js/features/memo-refs.js"></script>
   <script defer src="js/features/memo-history.js"></script>
   <script defer src="js/features/recorder.js"></script>
+  <script defer src="js/features/recorder-text.js"></script>
+  <script defer src="js/features/recorder-speakers.js"></script>
+  <script defer src="js/locales/recorder.js"></script>
+  <script defer src="js/locales/recorder-speakers.js"></script>
   <script defer src="js/features/secrets.js"></script>
   <script defer src="js/features/minutes.js"></script>
   <script defer src="js/features/last-value.js"></script>
@@ -283,8 +291,11 @@
   <script defer src="js/features/slack.js"></script>
   <script defer src="js/core/chat-media.js"></script>
   <script defer src="js/core/chat-image-editor.js"></script>
+  <script defer src="js/core/math.js"></script>
+  <script defer src="js/core/md-footnotes.js"></script>
   <script defer src="js/core/chat-markdown.js"></script>
   <script defer src="js/core/command-words.js"></script>
+  <script defer src="js/core/chat-browser.js"></script>
   <script defer src="js/core/chat-options.js"></script>
   <script defer src="js/core/chat-recap-turns.js"></script>
   <script defer src="js/core/chat-title-suggestion.js"></script>
@@ -315,6 +326,10 @@
   <script defer src="js/features/chat-shell-bash.js"></script><!-- PowerShell → bash rules -->
   <script defer src="js/features/chat-shell-cmd.js"></script><!-- bash ⇄ cmd rules -->
   <script defer src="js/features/chat-map.js"></script>
+  <script defer src="js/locales/diagram.js"></script>
+  <script defer src="js/features/diagram-icons.js"></script>
+  <script defer src="js/features/diagram-layouts.js"></script>
+  <script defer src="js/features/diagram.js"></script>
   <script defer src="js/features/chat-widgets.js"></script>
   <script defer src="js/features/chat-inline.js"></script>
   <script defer src="js/features/docs-widgets.js"></script>

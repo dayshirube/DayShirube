@@ -125,10 +125,34 @@
 }
 #topNotices > .ext-bar { border-color: var(--warning); }
 #topNotices > .ext-bar > span { font-weight: 600; }
-.srv-update > .srv-brief { display: none; }
-.ext-bar ~ .srv-update:not(.expanded) > .srv-brief { display: inline; }
-.ext-bar ~ .srv-update:not(.expanded) > .srv-full,
-.ext-bar ~ .srv-update:not(.expanded):has(.srv-brief) > svg { display: none; }
-.ext-bar ~ .srv-update:not(.expanded):has(.srv-brief) {
-  padding-block: 4px; box-shadow: var(--shadow-sm); color: var(--ink);
+
+/* Waiting to switch: one line, and what it waits for opens below it without changing the width */
+.srv-update:has(.srv-details) { display: grid; gap: 0; }
+.ext-bar ~ .srv-update:has(.srv-details) { padding-block: 4px; }
+.srv-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.srv-head > * { flex: none; }
+.srv-head > .srv-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.srv-head :is(.srv-text, .link, .btn) { white-space: nowrap; }
+.srv-narrow { display: none; }
+@media (max-width: 720px) { .srv-wide { display: none; } .srv-narrow { display: inline; } .srv-head { gap: 8px; } }
+.srv-update [data-srv-details] svg { transition: transform .3s var(--ease); }
+.srv-update.expanded [data-srv-details] svg { transform: rotate(180deg); }
+.srv-details {   /* size containment keeps long chat names from widening the notice, in WebKit too */
+  contain: inline-size; min-width: 0; margin-inline: -6px; visibility: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; transition: grid-template-rows .32s var(--ease), visibility .32s;
 }
+.srv-details > div { min-height: 0; overflow: hidden; }
+.srv-update.expanded > .srv-details { grid-template-rows: 1fr; visibility: visible; }
+.srv-waiting { margin-top: 6px; padding-block: 10px 2px; border-top: 1px solid var(--line); }
+.srv-waiting > :is(h4, p) { padding-inline: 6px; }
+.srv-waiting h4 { display: flex; gap: 6px; margin: 0 0 4px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); }
+.srv-waiting h4 span { font-variant-numeric: tabular-nums; }
+.srv-why { margin: 0; padding-block: 4px; color: var(--ink-2); line-height: 1.6; }
+.srv-run { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 6px; border-radius: 10px; text-align: start; }
+button.srv-run:hover { background: var(--surface-2); }
+.srv-run-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.srv-run-t :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srv-run-t b { font-weight: 600; }
+.srv-run-t small { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.srv-run > svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--ink-3); stroke-width: 2; }
+@media (prefers-reduced-motion: reduce) { .srv-details, .srv-update [data-srv-details] svg { transition: none; } }

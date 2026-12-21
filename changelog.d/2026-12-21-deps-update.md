@@ -1,0 +1,1 @@
+- **2026-12-21** 画面のライブラリを上げた（`tools/deps.py update`）: marked 18.3.0 → 18.4.1、dompurify 3.5.0 → 3.5.1、mermaid 12.4.0 → 12.4.1

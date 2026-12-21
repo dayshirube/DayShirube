@@ -19,7 +19,7 @@ Use today’s schedule, tasks, notes, documents and chat while you’re out. You
 
 Scan the QR code on your PC with your phone.
 
-1. On your PC, open Mobile in [Settings](#/settings?tab=remote) and turn on **Enable remote access**. To use Cloud, also turn on **Connect through DayShirube Cloud**.
+1. On your PC, open Mobile in [Settings](#/settings?tab=remote) and turn on **Enable remote access**. To use Cloud, also turn on **Connect through DayShirube Cloud**. If the PC key has expired or is invalid, select **Open account** to reconnect the PC.
 2. Press **Add device** and scan the QR code with your phone’s camera. If there’s no QR code, type the 8-digit code.
 3. On your phone, press **Register**.
 

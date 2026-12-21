@@ -1,52 +1,54 @@
 {
  "marked": {
-  "version": "18.3.0",
+  "version": "18.4.1",
   "files": {
    "marked.umd.js": "package/lib/marked.umd.js",
    "marked.LICENSE.txt": "package/LICENSE"
   },
   "sha256": {
-   "marked.umd.js": "f8c7f128939415995e2219e8a84bec42fab27f5980d22e361339e6901da5eadf",
+   "marked.umd.js": "37cbf86d5a315ddec5bfdbe48e4faa381d58f15bd1fc8d2b304d7dd72adff6bb",
    "marked.LICENSE.txt": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
   }
  },
  "dompurify": {
-  "version": "3.5.0",
+  "version": "3.5.1",
   "files": {
    "purify.min.js": "package/dist/purify.min.js",
    "dompurify.LICENSE.txt": "package/LICENSE"
   },
   "sha256": {
-   "purify.min.js": "f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67",
+   "purify.min.js": "a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64",
    "dompurify.LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
   }
  },
  "mermaid": {
-  "version": "12.4.0",
+  "version": "12.4.1",
   "files": {
    "mermaid.min.js": "package/dist/mermaid.min.js",
    "mermaid.LICENSE.txt": "package/LICENSE"
   },
   "sha256": {
-   "mermaid.min.js": "c0891e4c0413d0710ad193b431d8cbbe9d031636e51c467d11daa4721ba22094",
+   "mermaid.min.js": "9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820",
    "mermaid.LICENSE.txt": "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80"
   }
  },
  "@toast-ui/editor": {
-  "version": "3.2.2",
+  "version": "3.2.3",
+  "source": "local:third_party/toastui-editor",
+  "bundled": "toastui-editor.DEPENDENCIES.LICENSE.txt",
   "files": {
-   "toastui-ja-jp.min.js": "package/dist/i18n/ja-jp.js"
-  },
-  "urls": {
-   "toastui-editor-all.min.js": "https://uicdn.toast.com/editor/{v}/toastui-editor-all.min.js",
-   "toastui-editor.min.css": "https://uicdn.toast.com/editor/{v}/toastui-editor.min.css",
-   "toastui-editor.LICENSE.txt": "https://raw.githubusercontent.com/nhn/tui.editor/editor@{v}/LICENSE"
+   "toastui-editor-all.min.js": "build.mjs",
+   "toastui-editor.min.css": "build.mjs",
+   "toastui-ja-jp.min.js": "build.mjs",
+   "toastui-editor.LICENSE.txt": "build.mjs",
+   "toastui-editor.DEPENDENCIES.LICENSE.txt": "build.mjs"
   },
   "sha256": {
-   "toastui-ja-jp.min.js": "704c30ca2b07cdff57239d0254085ac34e2081d42d86c8f6085a534db8c16881",
-   "toastui-editor-all.min.js": "e567d594ac07b3a2143ed0219577375ad0ab69c155ea05a6724c4069fbaa2e88",
-   "toastui-editor.min.css": "c70e24c68fefc205e8e504edc07fd6a5efd3044a623b4be7e3ac16cc8a736ed9",
-   "toastui-editor.LICENSE.txt": "1c7c070da956f0c3122883c1b4eb706b1b819971082ccde001fe2d241d90e3c0"
+   "toastui-editor-all.min.js": "d0fc2a51964f6559215b72ad077cc2c74175c93e7686f2a0fe85f2968de6f3cf",
+   "toastui-editor.min.css": "2980769b5ce882594a9d594354c0c3db4536d6babd1b485b017d5e4cb9533923",
+   "toastui-ja-jp.min.js": "e3e54e3c8b61709e77c23b0c4a7cb8bc09dc606458ffaac321c78f3069fae244",
+   "toastui-editor.LICENSE.txt": "1c7c070da956f0c3122883c1b4eb706b1b819971082ccde001fe2d241d90e3c0",
+   "toastui-editor.DEPENDENCIES.LICENSE.txt": "0eba6d5fa61fc4640bab7c4be823efb73717373f05e672d9736ae46c5029436a"
   }
  },
  "monaco-editor": {
@@ -193,6 +195,29 @@
   "sha256": {
    "qrcode-generator.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
    "qrcode-generator.LICENSE.txt": "3a850fa5f08101db6f40676c2786e10bd2cd5fff7b12ffdf1e0c434d4e49d90c"
+  }
+ },
+ "katex": {
+  "version": "0.19.1",
+  "files": {
+   "katex.LICENSE.txt": "package/LICENSE"
+  },
+  "dirs": {
+   "katex": "package/dist"
+  },
+  "exclude": [
+   "*.md",
+   "contrib/*",
+   "*.mjs",
+   "katex.js",
+   "katex.css",
+   "katex-swap*",
+   "*.woff",
+   "*.ttf"
+  ],
+  "sha256": {
+   "katex.LICENSE.txt": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3",
+   "katex/": "4f0b6b7d105f6d3630847224e26d86700349feaf6efad135dd92d834a85b9e8f"
   }
  }
 }

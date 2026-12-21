@@ -109,7 +109,7 @@ function chpNote(t) {
 function chpStrip() {
   return `<div class="chp-tabs" role="tablist" aria-label="${tr("右パネルのタブ")}">${CHP.tabs.map((t) => {
     const k = chpKey(t), on = k === CHP.cur, name = chpLabel(t);
-    return `<div class="chp-tab${on ? " on" : ""}" title="${esc(t.path || t.url || name)}"><button type="button" role="tab" aria-selected="${on}" data-chp-tab="${esc(k)}">${(t.kind === "screen" && chpScreen(t.id)?.icon) || I[CHP_ICON[t.kind]] || I.file}<span>${esc(name)}</span></button><button type="button" class="chp-x" data-chp-close="${esc(k)}" aria-label="${tr("{0} を閉じる", { 0: esc(name) })}">${I.x}</button></div>`;
+    return `<div class="chp-tab${on ? " on" : ""}" title="${esc(t.path || t.url || name)}"><button type="button" role="tab" aria-selected="${on}" data-chp-tab="${esc(k)}">${(t.kind === "screen" && chpScreen(t.id)?.icon) || I[CHP_ICON[t.kind]] || I.file}<span>${esc(name)}</span></button>${xBtn(`data-chp-close="${esc(k)}"`, tr("{0} を閉じる", { 0: name }), "chp-x")}</div>`;
   }).join("")}<button type="button" class="icon-btn sm chp-add" data-chp-new aria-label="${tr("新しいタブ")}" title="${tr("新しいタブ")}">${I.plus}</button></div>`;
 }
 // chat-doc.js の chatDockSync から呼ばれる（右の列に何かを出すたび）

@@ -8,7 +8,10 @@
 
 async function docExportBody(src, { forPrint = false } = {}) {
   const body = src.cloneNode(true);
+  const diagrams = src.querySelectorAll("ds-diagram");
+  body.querySelectorAll("ds-diagram").forEach((el, i) => el.replaceWith(diagrams[i].portable()));
   body.querySelectorAll(".code-copy,.mm-tools,.md-img-tools").forEach((x) => x.remove());
+  mathPortable(body);   // MathML needs no fonts or styles of ours
   if (typeof cmapImagesInto === "function") await cmapImagesInto(body, src);   // 地図は画像に（chat-map.js）
   // タスクの札・パスのボタンは、受け取った側では押せないので文字に戻す（docs-widgets.js）
   body.querySelectorAll(".chat-task").forEach((b) => b.replaceWith(b.dataset.task));
@@ -85,7 +88,7 @@ function docEmbedPrintHeight(text, width = 690) {
 }
 
 async function docExportPage(inner, path, { extra = "", before = "" } = {}) {
-  const styles = await Promise.all(["styles.css", "md-blocks.css", "chat-widgets.css"].map(async (file) => (await fetch(file)).text()));
+  const styles = await Promise.all(["styles.css", "md-blocks.css", "chat-widgets.css", "math.css"].map(async (file) => (await fetch(file)).text()));
   const css = styles.join("\n");
   const tmp = document.createElement("div"); tmp.innerHTML = inner;
   const title = (tmp.querySelector("h1")?.textContent || path.split("/").pop().replace(/\.md$/i, "")).trim();

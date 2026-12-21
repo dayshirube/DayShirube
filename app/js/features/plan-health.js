@@ -10,19 +10,15 @@ function planHealthStyle() {
   s.id = "plan-health-style";
   s.textContent = `
 .ph-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-.ph-tile { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); display: grid; gap: 6px; }
+.ph-tile { --track: color-mix(in srgb, var(--ink) 8%, transparent); padding: 12px 14px; border-radius: 14px; background: var(--surface-2); display: grid; gap: 6px; }
 .ph-label { display: flex; align-items: center; gap: 6px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); font-weight: 600; }
 .ph-label svg { width: 14px; height: 14px; }
 .ph-val { font-size: calc(26px * var(--fs, 1)); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .ph-val u { text-decoration: none; font-size: .6em; font-weight: 600; margin-left: 1px; }
+.ph-none { font-size: calc(15px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); }
 .ph-val small { font-size: calc(12px * var(--fs, 1)); font-weight: 500; color: var(--ink-3); margin-left: 6px; }
 .ph-tile.good .ph-val { color: var(--good); }
 .ph-tile.bad .ph-val { color: var(--critical); }
-.ph-bar { position: relative; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.ph-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--accent); }
-.ph-tile.good .ph-bar i { background: var(--good); }
-.ph-tile.bad .ph-bar i { background: var(--critical); }
-.ph-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 2px; background: var(--ink-2); }
 .ph-goal { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
 .ph-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
 .ph-dot { width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 10%, transparent); cursor: pointer; }
@@ -37,13 +33,13 @@ function planHealthStyle() {
 function healthPanel(H) {
   if (!H || !H.days) return "";
   planHealthStyle();
-  const pct = (v) => v == null ? "—" : `${Math.round(v * 100)}<u>%</u>`;
+  const pct = (v) => v == null ? `<span class="ph-none">${tr("記録なし")}</span>` : `${Math.round(v * 100)}<u>%</u>`;
   // lower: smaller is better (overdue). tone only when there is a target.
   const tile = (icon, label, v, target, lower, note) => {
     const tone = v == null || target == null ? "" : (lower ? v < target : v >= target) ? "good" : "bad";
     const goal = target == null ? tr("まず測る") : target >= 1 ? tr("目標 毎日") : tr(lower ? "目標 {0}%未満" : "目標 {0}%以上", { 0: Math.round(target * 100) });
     return `<div class="ph-tile ${tone}"><div class="ph-label">${icon}${label}</div><div class="ph-val">${pct(v)}<small>${note}</small></div>
-      <div class="ph-bar"><i style="width:${Math.round((v || 0) * 100)}%"></i>${target != null ? `<b style="left:${Math.round(target * 100)}%"></b>` : ""}</div><div class="ph-goal">${goal}</div></div>`;
+      ${barLine((v || 0) * 100, { tone: { good: "good", bad: "crit" }[tone] || "", marks: target != null ? [target * 100] : [] })}<div class="ph-goal">${goal}</div></div>`;
   };
   const T = H.targets || {};
   const dots = (H.rows || []).map((r) => {

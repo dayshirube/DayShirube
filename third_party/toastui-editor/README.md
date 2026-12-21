@@ -21,6 +21,7 @@ Commit the source and the built files together. This directory is not part of a 
 - Parses lists pasted from Word in a document that runs no scripts (`pasteMsoList.ts`)
 - Reads an empty task without a trailing space (`taskListItem.ts`)
 - Keeps `$...$` and `$$ ... $$` exactly as written, and shows a `$$` block as a formula (`math.ts`, `customBlockView.ts`)
+- Keeps footnote marks `[^1]` and notes `[^1]: ...` as written (`utils/common.ts`)
 - Never sends usage statistics
 - Newer ProseMirror, native `ResizeObserver`, and esbuild instead of webpack
 

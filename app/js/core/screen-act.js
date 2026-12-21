@@ -8,6 +8,8 @@
   if (window.screenAct || !window.guideRunner) return;
   const G = window.guideRunner;
   const INFRAME = window.parent !== window && location.pathname.includes("/pack-frame/");
+  // A pack's tab component may focus its new selection even on a synthetic click.
+  if (INFRAME && location.search === "?inspect=1") document.documentElement.inert = true;
   const MAX_LINES = 260, MAX_CHARS = 9000, MAX_ROWS = 80;
   const norm = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const cut = (s, n = 160) => { s = norm(s); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
@@ -127,9 +129,25 @@
     return !navigator.userActivation?.isActive;
   }
 
+  // Inspection accepts labels only. Ignore counters and secondary status text.
+  function selectTab(label) {
+    const selector = '[role="tab"], .ds-tab-groups button[data-group], nav.bk-ret-steps > button[data-act="ret-step"]';
+    const matches = [...document.querySelectorAll(selector)].filter(el => {
+      if (!visible(el) || el.disabled || el.closest("a, form")) return false;
+      const copy = el.cloneNode(true);
+      copy.querySelectorAll("small, .bk-memo, svg").forEach(n => n.remove());
+      return norm(copy.textContent) === norm(label);
+    });
+    if (matches.length !== 1) return { error: `「${label}」に一致するタブを1つに絞れませんでした`, screen: outline() };
+    const tab = matches[0];
+    if (!on(tab)) tab.click();
+    return {};
+  }
+
   async function runHere(op) {
     try {
       if (op.op === "look") return { screen: outline() };
+      if (INFRAME && op.op === "inspect-tab") return selectTab(op.label);
       if (!(await settled())) return { error: "本人の操作の直後なので、押さずに止めました。少し待ってからもう一度試してください" };
       let el = op.target && target(op.target);
       for (let end = Date.now() + 2500; !el && Date.now() < end; await wait(150)) el = target(op.target);
@@ -167,12 +185,16 @@
     if (!frame) return runHere(op);
     // The pack's broker lives in this window and reads its activation: it must be over here too
     if (op.op !== "look" && !(await settled())) return { error: "本人の操作の直後なので、押さずに止めました。少し待ってからもう一度試してください" };
+    return sendToFrame(frame, op);
+  }
+
+  function sendToFrame(frame, op, timeout = 12000) {
     const id = Math.random().toString(36).slice(2);
     return new Promise((resolve) => {
       // The pack may still be loading: ask again until it answers (it runs each id once)
       const send = () => frame.contentWindow?.postMessage({ dayshirube: 1, act: { ...op, id } }, "*");
       const again = setInterval(send, 400);
-      const timer = setTimeout(() => { clearInterval(again); waiting.delete(id); resolve({ error: "パックの画面が応答しません（読み込み中か、古い版のパックです）" }); }, 12000);
+      const timer = setTimeout(() => { clearInterval(again); waiting.delete(id); resolve({ error: "パックの画面が応答しません（読み込み中か、古い版のパックです）" }); }, timeout);
       waiting.set(id, { frame, resolve: (value) => { clearInterval(again); clearTimeout(timer); resolve(value); } });
       send();
     });
@@ -202,5 +224,20 @@
     });
   }
 
-  window.screenAct = Object.freeze({ run, outline });
+  async function inspect(frame, tabs) {
+    if (!frame.hasAttribute("data-pack-inspect")) throw Error("Expected an inspection frame");
+    const deadline = Date.now() + 18000;
+    for (const label of [...tabs, null]) {
+      // Wait through chains of asynchronous store reads, including those started on a tab change.
+      do {
+        await wait(200);
+        if (!frame.isConnected || Date.now() >= deadline) return { error: "画面を読み込めませんでした" };
+        if (frame.dataset.inspectBlocked) return { error: "読み取り以外の操作を求めたため、このパックを停止しました" };
+      } while (!frame.dataset.inspectLoaded || Number(frame.dataset.pending));
+      const result = await sendToFrame(frame, label ? { op: "inspect-tab", label } : { op: "look" }, deadline - Date.now());
+      if (result.error || !label) return result;
+    }
+  }
+
+  window.screenAct = Object.freeze({ run, outline, inspect });
 })();

@@ -21,7 +21,6 @@
 .lh-meet .launch { padding: 18px; }
 .lh-meet .launch-ic { width: 46px; height: 46px; }
 .lh-mini { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-.lh-empty { padding: 18px; border-radius: 16px; color: var(--ink-3); text-align: center; border: 1px dashed var(--line); }
 
 /* セット */
 .lh-sets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

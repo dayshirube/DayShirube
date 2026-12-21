@@ -92,7 +92,7 @@ function nowPanel() {
       <div class="now-time">${hmStr(cur.s)}–${hmStr(cur.e)}<span>${tr("あと{time}", { time: minsStr(cur.e - now) })}</span></div>
       <div class="now-title">${taskChip(cur.task)}<b>${label(cur)}</b></div>
       ${cur.action && cur.action !== "-" ? `<div class="now-act">${I.arrow}<span>${md(cur.action)}</span></div>` : ""}
-      <div class="now-bar"><i style="width:${pct}%"></i></div></div></div>`;
+      ${barLine(pct, { slim: true, cls: "now-bar", color: "var(--kc)" })}</div></div>`;
   } else {
     const freeMsg = next ? tr("空き時間です（次の枠まで{time}）", { time: minsStr(next.s - now) }) : tr("この後の枠はありません");
     const msg = !workPlan ? freeMsg : now < S.start ? (next ? tr("始業前です。最初の枠は {time} から", { time: hmStr(next.s) }) : tr("始業前です")) : now >= S.dayEnd ? (reviewDone ? tr("今日の棚卸は済んでいます。お疲れさまでした") : tr("今日の枠は終わりました。棚卸をして、翌営業日の計画を作りましょう"))

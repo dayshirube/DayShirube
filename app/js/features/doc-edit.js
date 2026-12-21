@@ -33,7 +33,7 @@ async function docEditStart() {
   DOCED.path = c.path; DOCED.dirty = false;
   const mt = DOCED.mt = mdtCreate(), mb = mdbCreate();   // 表（md-table.js）と「/」のメニュー（md-blocks.js）
   DOCED.ed = new toastui.Editor({ el, height: "auto", minHeight: "420px", initialEditType: DOCED.mode, previewStyle: "vertical", hideModeSwitch: true, language: uiLocale(),
-    usageStatistics: false, autofocus: true, initialValue: "", plugins: [mt.plugin, mb.plugin],
+    usageStatistics: false, autofocus: true, initialValue: "", plugins: [mt.plugin, mb.plugin, mathEditPlugin],
     toolbarItems: [["heading", "bold", "italic", "strike"], ["ul", "ol", "task", "indent", "outdent"], ["hr", "quote", "table", "link"], ["code", "codeblock"]] });
   const changed = () => { DOCED.dirty = mt.markdown().replace(/\n+$/, "") !== c.text.replace(/\r\n/g, "\n").replace(/\n+$/, ""); };
   mt.attach(DOCED.ed, el, changed); mb.attach(DOCED.ed, el); mt.load(c.text); DOCED.ed.on("change", changed);

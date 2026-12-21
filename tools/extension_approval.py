@@ -4,6 +4,7 @@ Extensions run with the same rights as the app, and an AI chat can write to the 
 by a sandboxed chat would run outside its sandbox the next time a screen opens.
 The record is kept outside the workspace (~/.config/bridge/), where chats cannot write without asking, one per workspace
 and per PC. It is only written by approve(), which the app calls for a click on this PC. No command does it.
+The approved text is kept beside it, so the next review can show what changed.
 Looks alone (CSS and images), data files, and tests that no other code mentions need no approval.
 While working on an extension, the person can let its changes run unasked for an hour (open_until).
 """
@@ -29,6 +30,42 @@ _LOCK = threading.Lock()
 def record_file(ws: Path) -> Path:
     key = sha256(str(Path(ws).resolve()).encode("utf-8")).hexdigest()[:16]
     return Path.home() / ".config" / "bridge" / "approved-extensions" / f"{key}.json"
+
+
+def _kept(ws: Path, sha: str) -> Path:
+    """Where the text of an approved file is kept, named by its hash."""
+    return record_file(ws).with_suffix("") / sha
+
+
+def _keep(ws: Path, folder: Path, files: dict[str, str]) -> None:
+    """Keep the approved text for the next comparison. Without it the review shows the whole file, so failing is fine."""
+    for rel, sha in files.items():
+        target = _kept(ws, sha)
+        try:
+            if target.exists() or (folder / rel).stat().st_size > MAX_SHOWN * 4:
+                continue
+            raw = (folder / rel).read_bytes()
+            if sha256(raw).hexdigest() != sha:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            tmp = target.with_suffix(f".{threading.get_ident()}.tmp")
+            tmp.touch(mode=0o600)
+            tmp.write_bytes(raw)
+            tmp.replace(target)
+        except OSError:
+            continue
+
+
+def _before(ws: Path, sha: str) -> str | None:
+    """The approved text, or None when it was not kept, was altered, or is not text that fits the review screen."""
+    try:
+        raw = _kept(ws, sha).read_bytes()
+    except OSError:
+        return None
+    if sha256(raw).hexdigest() != sha or b"\0" in raw:
+        return None
+    text = raw.decode("utf-8", errors="replace")
+    return text if len(text) <= MAX_SHOWN else None
 
 
 def code_files(folder: Path, declared=()) -> dict[str, str]:
@@ -87,6 +124,8 @@ def status(ws: Path, items: list[dict]) -> None:
             continue
         x["digest"] = digest(files)
         x["pending"] = bool(files) and old.get("digest") != x["digest"] and not x["open_until"]
+        if files and old.get("digest") == x["digest"]:   # approved before the text was kept
+            _keep(ws, Path(x["path"]), files)
 
 
 def review(ws: Path, items: list[dict]) -> list[dict]:
@@ -101,8 +140,9 @@ def review(ws: Path, items: list[dict]) -> list[dict]:
         for rel, sha in files.items():
             raw = (Path(x["path"]) / rel).read_bytes()
             text = None if b"\0" in raw else raw.decode("utf-8", errors="replace")
-            shown.append({"name": rel, "state": "new" if rel not in before else "same" if before[rel] == sha else "changed",
-                          "text": text and text[:MAX_SHOWN], "cut": bool(text) and len(text) > MAX_SHOWN})
+            state, cut = "new" if rel not in before else "same" if before[rel] == sha else "changed", bool(text) and len(text) > MAX_SHOWN
+            shown.append({"name": rel, "state": state, "text": text and text[:MAX_SHOWN], "cut": cut,
+                          "before": _before(ws, before[rel]) if state == "changed" and text is not None and not cut else None})
         out.append({"id": x["id"], "name": x["name"], "known": x["known"], "digest": digest(files), "files": shown,
                     "removed": sorted(set(before) - set(files))})
     return out
@@ -116,6 +156,10 @@ def _write(ws: Path, approved: dict) -> None:
                    encoding="utf-8")
     tmp.chmod(0o600)
     tmp.replace(target)
+    used = {sha for row in approved.values() for sha in (row.get("files") or {}).values()}
+    for old in target.with_suffix("").glob("*"):
+        if old.name not in used:
+            old.unlink(missing_ok=True)
 
 
 def approve(ws: Path, items: list[dict], wanted: dict[str, str], hour=()) -> None:
@@ -132,6 +176,8 @@ def approve(ws: Path, items: list[dict], wanted: dict[str, str], hour=()) -> Non
                                 **({"open_until": time.time() + OPEN_SECONDS} if ext_id in hour else {})}
         approved = {k: v for k, v in approved.items() if k in have}
         _write(ws, approved)
+        for ext_id in wanted:
+            _keep(ws, Path(have[ext_id]["path"]), approved[ext_id]["files"])
 
 
 def close(ws: Path, ext_id: str) -> None:

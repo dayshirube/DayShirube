@@ -12,7 +12,7 @@ const chatTools = (() => {
   const icons = { index: "list", schedule: "cal", time: "clock", compare: "swap", decisions: "log", review: "checks",
     progress: "chart", changes: "refresh", note: "note", side: "corner", edit: "edit", back: "corner" };
   const buttons = (keys) => keys.map(k => `<button type="button" class="ds-btn sm ghost" data-ct-open="${k}">${I[icons[k]]}${tr(names[k])}</button>`).join("");
-  const reply = m => m?.role === "assistant" && !m.live && m.text;
+  const reply = m => m?.role === "assistant" && !m.live && m.text && !chatBrowserNotice(m);
   const textOf = m => chatWithoutCommitMetadata(m?.text || "").trim();
   const prefix = () => "chat-tools:" + D.root + ":";
   function stored(group, id, value) {

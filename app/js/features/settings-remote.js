@@ -39,7 +39,7 @@ function settingsRemote() {
   loadRemote();
   const r = REMOTE.data;
   const head = `<div class="panel-head"><h2>${tr("{0}スマホから開く", { 0: I.phone })}</h2><span class="memo-spacer"></span><button class="btn sm" data-remote-reload title="${tr("読み直す")}">${I.refresh}</button></div>`;
-  if (!r) return `<section class="panel reveal" style="--i:0">${head}<div class="sub" style="padding:12px 0">${REMOTE.error ? esc(REMOTE.error) : tr("読み込み中…")}</div></section>`;
+  if (!r) return `<section class="panel reveal" style="--i:0">${head}<div class="sub" style="padding:12px 0">${REMOTE.error ? esc(REMOTE.error) : loadingShape("lines")}</div></section>`;
   const dis = REMOTE.saving ? "disabled" : "";
   const sw = (k, label, on, d = false) => `<label class="ds-switch"><input type="checkbox" data-remote-pref="${k}" aria-label="${esc(tr(label))}" ${on ? "checked" : ""} ${d || REMOTE.saving ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span></label>`;
   const ok = (b, t) => `<span class="badge ${b ? "st-done" : "st-waiting"}">${b ? I.check : I.alert}${esc(t)}</span>`;
@@ -50,7 +50,7 @@ function settingsRemote() {
   // この PC をアカウントに結びつけるのは設定の「アカウント」（settings-account.js）。ここでは、つないだ PC をスマホから開くかどうかだけ
   const cloud = r.cloud_ready
     ? `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("アカウントに結びつけた PC を、スマホから開けるようにします")}</small>
-        ${keyInvalid ? `<small class="sub">${tr("設定の「アカウント」で、つなぎ直してください。")}</small>` : ""}</div><span class="memo-spacer"></span>${cloudState} ${sw("remote_cloud", "DayShirube Cloud でつなぐ", r.remote_cloud, !r.remote || keyInvalid)}</div>
+        ${keyInvalid ? `<small class="sub">${tr("設定の「アカウント」で、つなぎ直してください。")} <a href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}</a></small>` : ""}</div><span class="memo-spacer"></span>${cloudState} ${sw("remote_cloud", "DayShirube Cloud でつなぐ", r.remote_cloud, !r.remote || keyInvalid)}</div>
       ${r.remote_cloud ? `<div class="cloud-link cloud-phone"><small class="sub">${tr("スマホで開く URL")}</small><a href="${esc(r.cloud_url)}" target="_blank" rel="noopener">${esc(r.cloud_url)}</a>
         <button class="btn sm" data-copy-text="${esc(r.cloud_url)}">${tr("コピー")}</button></div>` : ""}`
     : `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("先にこの PC を DayShirube のアカウントにつなぎます")}</small></div><span class="memo-spacer"></span>

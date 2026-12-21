@@ -1,7 +1,7 @@
 """Lets the chat AI operate the screen beside the chat: read it, press, type, open another screen.
 
 The tool is served by the chat's local MCP server (chat_approve.py, one token per request). A call becomes the chat
-event {"k": "screen", ...}; the PC screen that shows the conversation carries it out in the right panel
+event "screen" (right panel) or "screen-inspect" (isolated read-only pack) handled on the PC
 (app/js/features/chat-screen-act.js) and answers with action "screen-result" (18_serve.py -> 16_chat.py).
 
 The person allows it once per request on an approval card. Presses made by the AI are synthetic, so screens that
@@ -15,15 +15,18 @@ import time
 
 TOOL = "screen"
 WAIT_SECONDS = 25
-OPS = ("look", "open", "click", "fill")
+OPS = ("look", "open", "click", "fill", "inspect")
 CONSENT_NAME = "画面の操作"
-CONSENT_SUMMARY = "今回の依頼で、AI が右の画面を開いて読み、押し、入力します。保存・承認などは本人が押します。"
+CONSENT_SUMMARY = "今回の依頼で、AI がパックを裏で読んだり、右の画面を開いて読み、押し、入力したりします。保存・承認などは本人が押します。"
 NO_SCREEN = ("DayShirube の画面がこの会話を表示していないため、操作できませんでした。"
              "手順を文章か guide のカードで示してください。")
 REFUSED = "本人が画面の操作を許可しませんでした。手順を文章か guide のカードで示してください。"
 
 DESCRIPTION = (
-    "Operate the DayShirube screen shown beside this chat (the right panel), the way the person would. "
+    "Use DayShirube screens. Prefer op=inspect {screen, tabs?} for reading a pack in the background. "
+    "Example: screen=bookkeeping, tabs=[\"決算・申告\",\"申告\",\"3 減価償却\"]. "
+    "Each inspect starts fresh and closes automatically. Its numbers cannot be clicked. "
+    "Never switch to foreground if a background request fails. All other operations use the visible right panel. "
     "op=open {screen} opens a screen (sidebar item or route, e.g. today, calendar, bookkeeping) and returns what is on it. "
     "op=look returns the visible screen as numbered lines (tabs, buttons, fields, rows, text). "
     "op=click {target} presses something; op=fill {target, value} types into a field or picks an option. "
@@ -36,6 +39,7 @@ DESCRIPTION = (
 SCHEMA = {"type": "object", "properties": {
     "op": {"type": "string", "enum": list(OPS)},
     "screen": {"type": "string"},
+    "tabs": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 60}, "maxItems": 5},
     "target": {"type": "object", "properties": {
         "ref": {"type": "integer"}, "text": {"type": "string"}, "label": {"type": "string"},
         "selector": {"type": "string"}, "in": {"type": "string"}}},
@@ -49,6 +53,8 @@ def say(args) -> str:
     target = args.get("target") if isinstance(args.get("target"), dict) else {}
     where = str(target.get("text") or target.get("label") or (f"{target['ref']}番" if isinstance(target.get("ref"), int) else "") or "")[:40]
     op = args.get("op")
+    if op == "inspect":
+        return f"「{str(args.get('screen') or '')[:40]}」をバックグラウンドで読む"
     if op == "open":
         return f"右の画面で「{str(args.get('screen') or '')[:40]}」を開く"
     if op == "click":
@@ -75,6 +81,18 @@ def _clean(args: dict) -> dict:
     op = args.get("op")
     if op not in OPS:
         raise ValueError("op must be one of " + ", ".join(OPS))
+    if op == "inspect":
+        screen, tabs = args.get("screen"), args.get("tabs", [])
+        if not isinstance(screen, str) or not screen.strip() or len(screen) > 60:
+            raise ValueError("inspect needs a screen")
+        if (not isinstance(tabs, list) or len(tabs) > 5
+                or any(not isinstance(t, str) or not t.strip() or len(t) > 60 for t in tabs)):
+            raise ValueError("inspect accepts up to five tab names")
+        if set(args) - {"op", "screen", "tabs"}:
+            raise ValueError("inspect only accepts screen and tabs")
+        return {"op": op, "screen": screen.strip(), "tabs": [t.strip() for t in tabs]}
+    if "tabs" in args:
+        raise ValueError("tabs requires inspect")
     out: dict = {"op": op}
     if isinstance(args.get("screen"), str):
         out["screen"] = args["screen"][:60]
@@ -114,12 +132,16 @@ def call(approvals, args: dict) -> str:
         if approvals.closed:
             return NO_SCREEN
         state["calls"][cid] = pending
-    approvals.emit({"k": "screen", "id": cid, "at": time.time(), **op})
+    # Older clients must ignore inspections rather than activate the requesting conversation.
+    event = "screen-inspect" if op["op"] == "inspect" else "screen"
+    approvals.emit({"k": event, "id": cid, "at": time.time(), **op})
     pending.ready.wait(WAIT_SECONDS)
     with approvals.lock:
         state["calls"].pop(cid, None)
     result = pending.result
     if result is None:
+        if event == "screen-inspect":
+            return "バックグラウンドの読み取りに応答がありません。前面の操作には切り替えずに止めてください。"
         return NO_SCREEN
     if result.get("error"):
         return "できませんでした: " + str(result["error"])[:500] + ("\n\n" + str(result["screen"])[:12000] if result.get("screen") else "")

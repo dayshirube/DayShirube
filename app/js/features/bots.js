@@ -195,7 +195,7 @@ function viewBots() {
             <div class="chat-actions">${folderPickHtml("#botInput", { compact: true, images: "data-bot-attach", files: true })}${botMicHtml()}
               <button class="btn primary chat-action-icon" id="botSend" aria-label="${tr("送信")}" ${botCanSend(b) ? "" : "disabled"}>${I.send}</button>
             </div></div></form>`
-        : `<div class="empty">${tr("bot がありません。「bot を作る」から作れます（docs/bots.md）")}</div>`}
+        : DSUI.empty({ icon: I.chat, body: tr("bot がありません。「bot を作る」から作れます（docs/bots.md）") })}
       </section>
     </div>`;
 }
@@ -208,7 +208,7 @@ function botsFit() {
 addEventListener("resize", botsFit);
 
 // ================= 画像（貼り付け・ドラッグ＆ドロップ・＋ボタン）と音声入力。チャットの仕組み（chat.js・voice-key.js）を使う =================
-const botImgsHtml = (id) => (BOTS.imgs[id] || []).map((x, k) => `<span class="chat-thumb">${chatImageButton(x.url, k)}<button type="button" class="icon-btn sm" data-bot-img-del="${k}" title="${tr("外す")}">${I.x}</button></span>`).join("")
+const botImgsHtml = (id) => (BOTS.imgs[id] || []).map((x, k) => `<span class="chat-thumb">${chatImageButton(x.url, k)}${closeBtn(`data-bot-img-del="${k}"`, { label: "外す" })}</span>`).join("")
   + attachChipsHtml(BOTS.files[id], "data-bot-file-del");
 function botPaintImgs() { const b = botsCur(), el = $("#botImgs"); if (b && el) el.innerHTML = botImgsHtml(b.id); }
 // 画像は画像として、それ以外（Word・PDF など）はファイルとして添付する（chat-attach.js）

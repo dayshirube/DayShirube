@@ -7,7 +7,7 @@ let D = window.TASK_DATA;
 const SERVED = location.protocol.startsWith("http");
 // Edit mode (pen in the top bar / mode chip under the sidebar). Off by default: the screen is for viewing, changes go through Claude
 const EDIT = SERVED && localStorage.getItem("focus-edit") === "on";
-if (!D) { document.getElementById("view").innerHTML = `<div class="empty">${tr("data.js が見つかりません。")}<br><code>python3 tools/tasks.py html</code> ${tr("を実行してください。")}</div>`; throw new Error("data.js が見つかりません"); }
+if (!D) { document.getElementById("view").innerHTML = `<div class="ds-empty-line">${tr("data.js が見つかりません。")}<br><code>python3 tools/tasks.py html</code> ${tr("を実行してください。")}</div>`; throw new Error("data.js が見つかりません"); }
 
 // ================= ユーティリティ =================
 const $ = (s, el = document) => el.querySelector(s);
@@ -103,7 +103,9 @@ function capRows(rows) {
     const msg = r.level === "short" ? tr("{0}h 不足", { 0: Math.round((r.need_h - r.free_h) * 10) / 10 }) : r.level === "tight" ? tr("枠を {0}h 超過", { 0: Math.round((r.need_h - r.plan_h) * 10) / 10 }) : "";
     return `<div class="cap-row lv-${r.level}">
       <div class="cap-head"><b>${tr("{0}まで", { 0: mdw(d) })}</b><span class="badge cap-lv">${r.level === "ok" ? I.check : I.alert}${tr(CAP_LV[r.level])}${msg ? " · " + msg : ""}</span><span class="cap-num">${tr("見積 {0}h ／ 空き {1}h（枠 {2}h）", { 0: r.need_h, 1: r.free_h, 2: r.plan_h })}</span></div>
-      <div class="cap-bar" title="${tr("塗り＝見積合計 ／ 線＝余白を残した枠（空きの{0}%）", { 0: Math.round((D.capacity.fill || 0.75) * 100) })}"><i style="width:${Math.min(100, (r.need_h / scale) * 100)}%"></i><em style="left:${(r.plan_h / scale) * 100}%"></em>${r.need_h > r.free_h ? `<em class="lim" style="left:${(r.free_h / scale) * 100}%"></em>` : ""}</div>
+      ${barLine((r.need_h / scale) * 100, { tone: { tight: "warn", short: "crit" }[r.level] || "good",
+        marks: [[(r.plan_h / scale) * 100, "soft"], ...(r.need_h > r.free_h ? [(r.free_h / scale) * 100] : [])],
+        title: tr("塗り＝見積合計 ／ 線＝余白を残した枠（空きの{0}%）", { 0: Math.round((D.capacity.fill || 0.75) * 100) }) })}
       <div class="cap-tasks">${r.tasks.map((t) => `<button class="cap-task" data-open-task="${esc(t.id)}" title="${esc(t.title)}">${esc(t.id)} ${t.est}h${t.overdue ? tr("・超過") : ""}</button>`).join("")}</div></div>`; }).join("")}</div>`;
 }
 function capPanel(full, i = 2) {
@@ -117,7 +119,7 @@ function capPanel(full, i = 2) {
   }
   const stale = c.as_of !== iso(TODAY) ? `<span class="sub">${tr("{0} 時点", { 0: esc(c.as_of) })}</span>` : `<span class="sub">${tr("期限までの見積合計と空き時間")}</span>`;
   return `<section class="panel reveal cap-panel ${full ? "" : "lv-" + c.worst}" style="--i:${i}"><div class="panel-head"><h2>${I.clock}${full ? tr("負荷") : tr("負荷の警告")} <span class="count">${rows.length}</span></h2>${stale}</div>
-    ${rows.length ? capRows(rows) : `<div class="empty">${tr("期限と見積のあるタスクはありません")}</div>`}
+    ${rows.length ? capRows(rows) : `<div class="ds-empty-line">${tr("期限と見積のあるタスクはありません")}</div>`}
     ${full && c.missing?.length ? `<div class="cap-missing">${I.alert}<span>${tr("見積なし（負荷に入っていない）: {0}", { 0: c.missing.map((id) => `<button class="cap-task" data-open-task="${esc(id)}">${esc(id)}</button>`).join("") })}</span></div>` : ""}
     ${full ? (consult ? `<div class="cap-foot">${consult}</div>` : "") : `<div class="cap-foot cap-foot-row">${consult}<a class="inline-link" href="#/week">${tr("今週の画面で全体を見る")}</a></div>`}</section>`;
 }

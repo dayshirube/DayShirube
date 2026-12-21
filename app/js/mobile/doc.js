@@ -7,7 +7,7 @@
 const MDOC_RE = /\.(md|markdown|html?|pdf|pptx|docx|drawio(?:\.svg)?|svg|png|jpe?g|gif|webp|tf|hcl|tftpl|tfvars|tfstate|sh|bash|ps1|bicep|py|ya?ml|json|[mc]?js|jsx|tsx?|s?css|go|java|kt|rb|rs|sql|xml|toml|ini|cfg|txt|vue|svelte|cs|c|h|cpp|php|csv)$/i;
 const MDOC_IMG = /\.(svg|png|jpe?g|gif|webp)$/i;
 const MDOC_PC = /\.(html?|pptx|docx|drawio)$/i;
-const IC_BACK = '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>';
+const IC_BACK = I.left;
 const MD = { stack: [] };
 const mdocUrl = (path, kind = "md") => `api/${kind}?path=${encodeURIComponent(path)}`;   // m.html からの相対（外からの入口の下でも動く）
 const mdocDir = (path) => path.replace(/\/[^/]*$/, "");
@@ -65,7 +65,7 @@ function mdocShell(path, inner, meta = "") {
   const name = path.split("/").pop();
   Object.assign(M, { sheet: false, taskSheet: null, memoSheet: null });   // ほかのシートの描き直しで上書きされないように
   openSheet(`<div class="m-sheet-head m-doc-head">${MD.stack.length > 1 ? `<button class="m-icon" data-mdoc-back aria-label="${tr("戻る")}">${IC_BACK}</button>` : ""}<b title="${esc(path)}">${esc(name)}</b>
-      <button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+      ${mClose()}</div>
     <div class="m-sheet-body m-doc-body">${meta ? `<div class="m-doc-meta">${meta}</div>` : ""}${inner}</div>`, name, "m-doc");
   return $(".m-doc .m-doc-body");
 }
@@ -168,7 +168,7 @@ function mdocListHtml() {
     : !MD.q && MD.total > MD.list.length ? `<p class="m-doc-note">${esc(tr("新しい資料だけを出しています（全 {0}件）。古い資料は上の欄で探せます。", { 0: MD.total }))}</p>` : "");
 }
 const paintMDocList = () => { const el = $("#m-doc-list"); if (el) el.innerHTML = mdocListHtml(); };
-const MDOC_FOLDER = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const MDOC_FOLDER = I.folder;
 const mdocLibName = () => tr(MD.libs.find((l) => l.id === MD.lib)?.name || "すべてのフォルダ");
 function viewDocs() {
   if (!MD.at && !MD.loading) loadMDocs();   // 控えがあれば出したまま、開いて最初の1回は取り直す
@@ -181,7 +181,7 @@ function viewDocs() {
 function openMDocLibs() {
   const count = (id) => (MD.list || []).filter((d) => !id || d.library === id).length;
   const row = (id, name) => `<button type="button" class="m-opt${MD.lib === id ? " on" : ""}" data-mdoc-lib="${esc(id)}" aria-pressed="${MD.lib === id}">${MDOC_FOLDER}<b>${esc(name)}</b><small>${count(id)}</small>${MD.lib === id ? IC.check : ""}</button>`;
-  openSheet(`<div class="m-sheet-head"><b>${tr("フォルダ")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+  openSheet(`<div class="m-sheet-head"><b>${tr("フォルダ")}</b>${mClose()}</div>
     <div class="m-sheet-body m-opts">${row("", tr("すべてのフォルダ"))}${MD.libs.map((l) => row(l.id, tr(l.name))).join("")}</div>`, tr("フォルダ"));
 }
 document.addEventListener("click", (e) => {

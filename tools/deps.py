@@ -10,9 +10,10 @@
 
 - 画面のライブラリは app/vendor/ に同梱している（外部の CDN は使わない）。中身と版は app/vendor/VENDOR.json。
 - 取り寄せ先: npm の公式レジストリ（registry.npmjs.org。公開されている sha512 と照らし合わせる）と、
-  Toast UI の公式 CDN（uicdn.toast.com。HTTPS だけ）と、draw.io の公式リポジトリのリリースの印（tag）の中身
-  （raw.githubusercontent.com/jgraph/drawio/。npm に公式の版が無いため。版は GitHub のリリースで調べる）と、Toast UI のライセンス文だけ
-  GitHub の同じ版の印（raw.githubusercontent.com/nhn/tui.editor/）。ほかの場所からは取らない。
+  draw.io の公式リポジトリのリリースの印（tag）の中身
+  （raw.githubusercontent.com/jgraph/drawio/。npm に公式の版が無いため。版は GitHub のリリースで調べる）。ほかの場所からは取らない。
+- Toast UI Editor は配布元の開発が終わったため、third_party/toastui-editor/ のソースから自分たちで組み立てる（source が local: の部品）。
+  ここでは既知の脆弱性だけを調べ、版は上げない。
 - 各部品のライセンス文は <名前>.LICENSE.txt として一緒に取り寄せる（THIRD_PARTY_NOTICES.md から案内する）。
 - 脆弱性は OSV（api.osv.dev。Google の公開データベース）に、部品の名前と版だけを送って調べる。個人の情報は送らない。
   OSV に載らない draw.io、部品の中の部品、配布版に同梱する Python などは tools/deps_watch.py が調べる。
@@ -45,8 +46,7 @@ CORE = Path(__file__).resolve().parent.parent
 VENDOR = CORE / "app" / "vendor"
 MANIFEST = VENDOR / "VENDOR.json"
 REGISTRY = "https://registry.npmjs.org/"
-URL_HOSTS = ("https://uicdn.toast.com/", "https://raw.githubusercontent.com/jgraph/drawio/",
-             "https://raw.githubusercontent.com/nhn/tui.editor/",   # license text only (not in the npm Toast UI package)
+URL_HOSTS = ("https://raw.githubusercontent.com/jgraph/drawio/",
              "https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/")   # license text only (not in the npm package)
 UA = {"User-Agent": "bridge-deps"}
 COOLDOWN_DAYS = 7
@@ -90,6 +90,8 @@ def npm_meta(name: str) -> dict:
 def pkg_meta(name: str, x: dict) -> dict:
     """版の一覧（npm の形 {versions, time}）。source が github:持ち主/名前 の部品は GitHub のリリースから作る"""
     src = str(x.get("source") or "")
+    if src.startswith("local:"):   # built from source in this repository, so there is nothing to look up
+        return {}
     if not src.startswith("github:"):
         return npm_meta(name)
     rel = json.loads(_get(f"https://api.github.com/repos/{src[7:]}/releases?per_page=30"))
@@ -288,9 +290,6 @@ def _fetch_files(name: str, x: dict, version: str) -> dict[str, bytes]:
             raise RuntimeError(f"置き場所が不正: {local}")
     if name == "three":
         got["three.core.js"] = _three_uuid(got["three.core.js"])
-    elif name == "@toast-ui/editor":
-        key = "toastui-editor-all.min.js"
-        got[key] = _shared_purify(_patch_vendor(got[key], _TOAST_CHANGES, name), name)
     elif name == "@aiden0z/pptx-renderer":
         key = "pptx-renderer.browser.es.js"
         got[key] = _patch_vendor(got[key], _PPTX_CHANGES, name)
@@ -311,36 +310,6 @@ def _patch_vendor(source: bytes, changes: tuple, name: str) -> bytes:
             raise RuntimeError(f"{name} changed. Review the local security patch before updating.")
         source = source.replace(old, new)
     return source
-
-
-# The editor carries DOMPurify 2.3.3 (February 2023) and has had no release since.
-# Cut that copy out and use the one the page already loads, which this tool keeps
-# current. The digest covers every removed byte, so a new editor build stops here.
-_TOAST_PURIFY = (b"368:function(e){\n/*! @license DOMPurify 2.3.3 ", b"},928:function(e,t,n){",
-                 "6a35bb8d4dbc6ef0fbe858a7d2030bde16a6e7d1766fb3f62bba70930f77a8b1")
-
-
-def _shared_purify(source: bytes, name: str) -> bytes:
-    start, end, digest = _TOAST_PURIFY
-    head, found, rest = source.partition(start)
-    body, closed, tail = rest.partition(end)
-    if not found or not closed or hashlib.sha256(found + body).hexdigest() != digest or b"DOMPurify 2." in head + tail:
-        raise RuntimeError(f"{name} changed. Review the sanitizer it carries before updating.")
-    return head + b"368:function(e){e.exports=window.DOMPurify" + closed + tail
-
-
-# Match an empty task before a newline without consuming its closing bracket twice.
-_TOAST_CHANGES = (
-    (b" * @license MIT\n */", b" * @license MIT\n * DayShirube patch: parse empty task items even without trailing whitespace,\n * sanitize with the DOMPurify loaded by the page, and parse pasted Word lists in an inert document.\n */"),
-    (rb"Xd=/^\[([ \txX])\][ \t]+/", rb"Xd=/^\[([ \txX])\]([ \t]+|(?=\n|$))/"),
-    (b"n.stringContent.substring(o-1)", b"n.stringContent.substring(o-(r[2]?1:0))"),
-    # Lists pasted from Word are parsed before any cleaning. In the page's own document,
-    # that runs handlers such as onerror, so parse them in a document that runs nothing.
-    (b'function Pf(e){var t=document.createElement("div");t.innerHTML=e;',
-     b'function Pf(e){var t=document.implementation.createHTMLDocument("").createElement("div");t.innerHTML=e;'),
-    (b'o=document.createElement("li");o.innerHTML=r,',
-     b'o=document.implementation.createHTMLDocument("").createElement("li");o.innerHTML=r,'),
-)
 
 
 # Copy own data only, never merge into inherited objects, and limit layout writes
@@ -431,6 +400,8 @@ def fetch(names: list[str]) -> list[str]:
     done = []
     for name in names:
         x = man[name]
+        if str(x.get("source") or "").startswith("local:"):
+            raise RuntimeError(f"{name} is built in {x['source'][6:]} (npm ci --ignore-scripts && npm run build)")
         _write(name, x, _fetch_files(name, x, x["version"]))
         done.append(f"{name} {x['version']}")
     MANIFEST.write_text(json.dumps(man, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

@@ -18,7 +18,7 @@
  * 書き方は tools/parts/16_chat.py の CHAT_REPLY_FORMATS で AI に伝えている。 */
 "use strict";
 
-const CW_KINDS = { compare: "比較", timeline: "流れ", stats: "数字", refs: "文献", gallery: "画像", widget: "画面" };
+const CW_KINDS = { diagram: "構成図", compare: "比較", timeline: "流れ", stats: "数字", refs: "文献", gallery: "画像", widget: "画面" };
 const CW_VARS = ["--page", "--surface", "--surface-2", "--ink", "--ink-2", "--ink-3", "--line", "--accent", "--accent-soft",
   "--good", "--warning", "--serious", "--critical", "--critical-soft", "--r-sm", "--r", "--r-lg", "--font", "--shadow-sm", "--shadow"];
 const CW_DRAFT_MAX = 500;
@@ -152,6 +152,12 @@ function cwHtml(lang, src) {
 
 // 型（compare・timeline・stats）を描く。チャットと資料（docs-widgets.js）で共通。act はチャットの返事のときだけ true
 function cwFill(box, lang, src, errHint, act = false) {
+  if (lang === "diagram") {
+    const diagram = document.createElement("ds-diagram");
+    diagram.dataset.source = src;
+    box.replaceChildren(diagram);
+    return;
+  }
   if (lang === "widget") { cwFrame(box, src); return; }
   try {
     const d = cwParse(src);

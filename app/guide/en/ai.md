@@ -51,14 +51,17 @@ Buttons and text in a reply can go straight into your next request.
 
 | To do this | Do this |
 |---|---|
+| Follow a process | Ask “Show me the architecture of a booking system.” Select a component to highlight its connections and show its description below the diagram. Choose from eight layouts in the upper right, including Hub and Isometric. In Free layout, drag a component or use the arrow keys to move it. Changes last only while the diagram is open. If the diagram includes scenarios, select one to see the route and steps. Select it again to close. |
 | Answer a question with choices | Press a button at the end of the reply, or type your own answer |
-| Have AI operate a screen | Ask “do … on the right”. Allow it once on the approval card; AI then opens the screen on the right, reads it, presses and types. Each press lights up briefly. Saving and approving stay with you: AI fills in, you press |
-| Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place lights up, and the instruction appears next to it. Press **Next**, or press the place that is lit |
+| Check a pack while you keep working | In a desktop chat, ask “Read the bookkeeping journal in the background.” After you approve screen access, AI reads the pack without switching chats or moving your cursor. This works for packs without network permission. AI cannot type or save in the background. |
+| Have AI operate a screen | In a desktop chat with Claude Code or Codex, ask “open the calendar on the right.” Approve screen access once per request, even in unrestricted mode. AI can read the screen, click and type. Each click lights up briefly. You handle the final save or approval. |
+| Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place lights up, and the instruction appears next to it. Press **Next**, or press the place that is lit. The card shows the step you are on, and **Stop the guide** ends it |
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
 | See which files changed | **Changed files** under the reply |
 | Copy a reply or command | The copy icon. On Windows, you can also choose the format (bash, PowerShell or cmd) |
 | Reread a long chat | The contents icon above the chat |
+| See what happened in the browser | Read the result next to **Browser activity**. Open the row to see how many calls it took |
 
 Select text in a reply for more.
 
@@ -66,6 +69,10 @@ Select text in a reply for more.
 - **Revise this**: drafts an instruction to change it.
 - **Sticky note**: keeps it in Notes with a comment.
 - **Compare replies**: with two chats side by side, shows only the differences.
+
+![Selecting the booking API highlights its connections and shows its description](images/chat-diagram.png)
+
+Use the same `diagram` block in Notepad, documents and learning notebook lessons. Keep the opening and closing fences. The writing view in Notepad and documents shows the diagram under the editable code. The DayShirube Diagram extension displays the same file in the built-in Markdown preview in VS Code.
 
 ![Nine changed files shown on one line under the reply](images/chat-notice.png)
 
@@ -212,7 +219,11 @@ See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
 - On a paid plan, select **View plan details** to see your account email and next renewal date or scheduled cancellation date. Select **Change plan, billing & cancellation** to manage your subscription.
 - Select **Edit budget**, enter a monthly amount in US dollars for your personal API key on this PC, and select **Save**. Save a blank amount or zero to remove the budget. Raising this month’s budget does not purchase extra plan allowance.
 
-If you turn on **Show an in-app notification when an AI allowance increases** in Settings → Notifications, **AI quota left** appears in [AI Agents](#/claude) once readings arrive. For DayShirube AI, only the monthly allowance counts. When a reset is within 24 hours and there are enough readings, it predicts how much will be left at your current pace. Press the prediction to see the readings behind it.
+In [Settings → AI](#/settings?tab=ai), select **Usage details** next to this month’s cost estimate after signing in for work. Before signing in, select **Plan and usage**. If the trial is closed, select **View paid plans** to compare plans.
+
+To use **Auto-switch by remaining quota**, enable quota notifications, select **Choose AIs**, pick at least two and save. If you keep your selection, turning notifications back on resumes automatic switching.
+
+Settings → AI and Settings → Notifications share the same switch. If you turn on **Notify me about AI allowance depletion and recovery**, **AI quota left** appears in [AI Agents](#/claude) once readings arrive. For DayShirube AI, only the monthly allowance counts. When a reset is within 24 hours and there are enough readings, it predicts how much will be left at your current pace. Press the prediction to see the readings behind it.
 
 In a new chat on your PC, press the AI’s name and choose **Auto-select AI**. Use **Preferred AI by task type** to say which AI is good at what, and **Usage policy** to set how much must be left before sending. **Save settings** sends nothing. Check the AI and permission shown, then press the **Send with …** button to start with that AI’s default model. If there’s no match, choose an AI yourself.
 

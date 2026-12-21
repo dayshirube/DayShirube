@@ -23,7 +23,7 @@ function skiHtml() {
       <span><b>${esc(k.name)}</b>${block ? ` <small class="sub">${esc(block)}</small>` : ""}<small>${esc(k.description)}</small>${sc}</span></label>`;
   };
   const result = !s ? "" : `<div class="d-sec"><h4>${esc(s.url)}${s.commit ? " @" + esc(s.commit.slice(0, 7)) : ""}${s.license ? "・" + esc(s.license) : ""}</h4>
-      <div class="ski-list">${s.skills.map(card).join("") || `<div class="empty">${tr("スキルが見つかりませんでした")}</div>`}</div>
+      <div class="ski-list">${s.skills.map(card).join("") || `<div class="ds-empty-line">${tr("スキルが見つかりませんでした")}</div>`}</div>
       <div class="ski-go"><label>${tr("置き場所")}<select data-ski-to>${skiTargets().map(([v, l]) => `<option value="${esc(v)}" ${v === SKI.to ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       <button class="btn primary" data-ski-install ${SKI.picked.size && !SKI.busy ? "" : "disabled"}>${I.plus}${tr("{0}個を入れる", { 0: SKI.picked.size })}</button></div>
       <p class="sub">${tr("入れたあと、新しく開いた会話から /名前 で使えます。スクリプト入りのものは、中身を見てから入れてください。")}</p></div>`;

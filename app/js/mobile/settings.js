@@ -72,7 +72,7 @@ function viewMobileSettings() {
           <div class="m-settings-summary-text"><b>DayShirube</b><small>${esc(tr({ ios: "iOS アプリ", android: "Android アプリ" }[mAppPlatform] || "Web 版") + version)}</small></div>
         </div>
         ${links.map(([label, href]) => `<a class="m-nav-row m-settings-link" href="${href}" target="_blank" rel="noopener noreferrer">
-          <span>${esc(tr(label))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9"/><path d="M19 14v5H5V5h5"/></svg>
+          <span>${esc(tr(label))}</span>${I.external}
         </a>`).join("")}
       </div>
     </section>
@@ -98,7 +98,7 @@ function mAccountSection() {
     <h2 class="m-panel-head" id="m-settings-account">${esc(tr("アカウント"))}</h2>
     <div class="m-panel">
       ${links.map(([label, path]) => `<a class="m-nav-row m-settings-link" href="${esc(url.origin + path)}">
-        <span>${esc(tr(label))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <span>${esc(tr(label))}</span>${I.right}
       </a>`).join("")}
     </div>
   </section>`;
@@ -141,7 +141,7 @@ async function mPushCheck() {
 const M_PUSH_CONSENT = "1";
 function mPushDetails() {
   const link = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${esc(tr(label))}</a>`;
-  openSheet(`<div class="m-sheet-head"><b>${esc(tr("通知で Apple に渡す情報"))}</b><button class="m-icon" data-sheet-close aria-label="${esc(tr("閉じる"))}">${IC.x}</button></div>
+  openSheet(`<div class="m-sheet-head"><b>${esc(tr("通知で Apple に渡す情報"))}</b>${mClose()}</div>
     <div class="m-sheet-body m-push-consent">
       <p>${esc(tr("通知を届けるため、次の情報を DayShirube Cloud を経由して、米国の Apple Inc. に渡します。"))}</p>
       <ul><li>${esc(tr("この端末に通知を届けるための識別子"))}</li><li>${esc(tr("暗号化した通知の文面と、同じ通知をまとめるための印"))}</li></ul>
@@ -214,7 +214,7 @@ function mPushSection() {
       <h2 class="m-panel-head" id="m-settings-push">${esc(tr("通知"))}</h2>
       <div class="m-panel">
         <div class="m-nav-row m-settings-summary">
-          <div class="m-settings-tonal" aria-hidden="true">${IC.clock}</div>
+          <div class="m-settings-tonal" aria-hidden="true">${I.bell}</div>
           <div class="m-settings-summary-text"><b>${esc(tr(mPush.state === "on" ? "オン" : "オフ"))}</b><small>${esc(tr(note))}</small>${apple}</div>
         </div>
         ${btn}

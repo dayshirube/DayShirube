@@ -50,7 +50,7 @@ policy = thread["params"]["approvalPolicy"]
 assert policy in ("on-request", "never")
 Path("policy.txt").write_text(policy)
 assert thread["params"]["approvalsReviewer"] == "user"
-assert thread["params"]["sandbox"] == "workspace-write"
+assert thread["params"]["sandbox"] == ("danger-full-access" if policy == "never" else "workspace-write")
 if thread["method"] == "thread/resume":
     assert thread["params"]["threadId"] == %r
 if thread["params"].get("ephemeral"):
@@ -66,6 +66,38 @@ Path("turn.json").write_text(json.dumps(turn["params"]))
 send(id=turn["id"], result={"turn": {"id": "test-turn"}})
 context = {"threadId": %r, "turnId": "test-turn"}
 message = turn["params"]["input"][0]["text"].split("---")[-1]
+if "test-screen" in message:
+    import tomllib, urllib.request
+    config = next(arg for arg in sys.argv if arg.startswith("mcp_servers.dayshirube_screen="))
+    server = tomllib.loads(config)["mcp_servers"]["dayshirube_screen"]
+    token = os.environ[server["bearer_token_env_var"]]
+    assert token not in " ".join(sys.argv) and server["url"].endswith("/screen")
+    assert "dayshirube_screen" in turn["params"]["input"][0]["text"]
+    results = []
+    for n, args in enumerate([{"op": "inspect", "screen": "bookkeeping", "tabs": ["仕訳帳"]},
+                              {"op": "open", "screen": "today"}, {"op": "look"}]):
+        item = {"type": "mcpToolCall", "server": "dayshirube_screen", "id": str(n), "tool": "screen", "arguments": args}
+        send(method="item/started", params={**context, "item": item})
+        if policy == "on-request":
+            send(id=10+n, method="mcpServer/elicitation/request", params={
+                **context, "serverName": item["server"], "mode": "form",
+                "requestedSchema": {"type": "object", "properties": {}},
+                "_meta": {"codex_approval_kind": "mcp_tool_call", "tool_name": "screen", "tool_params": args},
+            })
+            if receive()["result"]["action"] != "accept":
+                results.append("declined")
+                break
+        request = urllib.request.Request(server["url"], headers={"Authorization": "Bearer " + token},
+            data=json.dumps({"jsonrpc": "2.0", "id": n, "method": "tools/call",
+                             "params": {"name": "screen", "arguments": args}}).encode())
+        with urllib.request.urlopen(request, timeout=5) as response:
+            results.append(json.load(response)["result"]["content"][0]["text"])
+        send(method="item/completed", params={**context, "item": {**item, "status": "completed"}})
+    send(method="item/completed", params={**context, "item": {
+        "type": "agentMessage", "id": "answer", "text": " / ".join(results)}})
+    send(method="turn/completed", params={**context, "turn": {"id": "test-turn", "status": "completed"}})
+    sys.stdin.read()
+    sys.exit()
 if "作業行" in message:
     for command_id, command, action in (
         ("search", "/bin/zsh -lc 'rg price docs/spec.md'", "search"),
@@ -106,13 +138,14 @@ class CodexChatApprove(unittest.TestCase):
         data = self.root / "data"
         data.mkdir()
         (data / "profile.yaml").touch()
+        (self.root / ".bridge").mkdir(exist_ok=True)
         fake = self.root / "codex"
         fake.write_text(FAKE)
         fake.chmod(0o755)
         for name, value in {
             "ROOT": self.root, "DATA": data, "GEN": self.root / ".bridge", "CHAT_SESSIONS": data / "sessions.json",
             "CHAT_LOGS": data / "logs", "CHAT_JOBS": {}, "HARNESS_PENDING": {},
-            "_chat_cwd": lambda *_: self.root, "load_profile": lambda: {}, "load_ui": lambda: {"language": "ja"},
+            "_chat_cwd": lambda *_: self.root, "load_profile": lambda: {}, "load_ui": lambda: {"language": "ja", "skin": ""},
             "pack_hooks": lambda *_: [], "_chat_save_after": lambda *_: None, "notify_chat_completed": lambda *_: None,
         }.items():
             stack.enter_context(patch.object(tasks, name, value))
@@ -253,6 +286,39 @@ class CodexChatApprove(unittest.TestCase):
             self.assertIn("/example/business/terms.md", card["text"])
             self.assertNotIn("private draft", card["text"])
         return card
+
+    def test_local_screen_consent_on_start_resume_and_unrestricted(self):
+        for session, mode, allow in [(None, "safe", True), (SESSION, "auto", False), (SESSION, "unrestricted", True)]:
+            with self.subTest(mode=mode):
+                job = tasks.chat_start_request({"message": "test-screen", "agent": "codex", "mode": mode,
+                                                "session": session}, local_controls=True)
+                card = self.approve(job, "画面の操作")
+                self.assertFalse(card.get("can_remember"))
+                kinds = ("screen", "screen-inspect")
+                self.assertFalse(any(e["k"] in kinds for e in tasks.chat_poll(job, 0)["events"]))
+                self.assertEqual((self.root / "policy.txt").read_text(),
+                                 "never" if mode == "unrestricted" else "on-request")
+                tasks.chat_approve_answer(job, card["id"], allow, via="pc")
+                if allow:
+                    for n, op in enumerate(["inspect", "open", "look"], 1):
+                        events = self.wait(job, lambda r: sum(e["k"] in kinds for e in r["events"]) == n)
+                        call = next(e for e in reversed(events) if e["k"] in kinds)
+                        self.assertEqual(call["k"], "screen-inspect" if op == "inspect" else "screen")
+                        self.assertEqual(call["op"], op)
+                        self.assertTrue(tasks.chat_screen_result(job, call["id"], {"screen": op}))
+                events = self.wait(job, lambda r: r["done"])
+                self.assertEqual(sum(e["k"] == "approve" for e in events), 1)
+                self.assertEqual(sum(e["k"] in kinds for e in events), 3 if allow else 0)
+                self.assertEqual(next(e["text"] for e in events if e["k"] == "text"),
+                                 "inspect / open / look" if allow else "declined")
+                self.assertTrue(events[-1]["ok"])
+                self.assertFalse(chat_approve._codex_screens)
+
+    def test_remote_chat_has_no_screen_tool(self):
+        job = tasks.chat_start_request({"message": "hello", "agent": "codex"}, local_controls=False)
+        tasks.chat_approve_answer(job, self.approve(job)["id"], False)
+        self.wait(job, lambda r: r["done"])
+        self.assertNotIn("dayshirube_screen", (self.root / "codex-runtime.json").read_text())
 
     def test_codex_receives_local_skill_path_on_first_and_resumed_turn(self):
         import skill_pick
@@ -434,6 +500,20 @@ class CodexChatApprove(unittest.TestCase):
         entry, = tasks._chat_native_history(SESSION, "codex")
         self.assertEqual(entry["say"], "コマンドを実行します。")
         self.assertEqual(entry["text"], "example-tool")
+
+    def test_browser_activity_starts_immediately_and_counts_once(self):
+        agent = agents.Codex()
+        state = {}
+        call = {"type": "mcp_tool_call", "id": "call", "server": "cua_repl", "tool": "js"}
+        row = {"k": "tool", "name": "cua_repl.js", "text": ""}
+        blocks = [{"type": "image"}]
+        completed = {**call, "status": "completed", "result": {"content": blocks}}
+
+        self.assertEqual(agent.parse({"type": "item.started", "item": call}, state), [row])
+        self.assertEqual(agent.parse({"type": "item.completed", "item": completed}, state),
+                         [{"k": "image", "id": "call", "blocks": blocks}])
+        self.assertEqual(agent.parse({"type": "item.completed", "item": completed}, {}),
+                         [row, {"k": "image", "id": "call", "blocks": blocks}])
 
     def test_command_exit_reports_interruption_or_failure(self):
         agent = agents.Codex()

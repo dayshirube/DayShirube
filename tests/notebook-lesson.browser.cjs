@@ -50,6 +50,13 @@ outputs:
   - {label: 利益, expr: sales * 0.6 - 10, unit: 万円}
 \`\`\`
 
+\`\`\`diagram
+title 注文処理
+customer "顧客" @browser
+order "受注" @api
+customer -> order
+\`\`\`
+
 ## 現場では
 - 見積もりの相談（PROJ-123）で出てきました。
 
@@ -206,6 +213,10 @@ async function run() {
     assert.equal(await stp.locator("[onclick]").count(), 0); assert.equal(await stp.locator("style").count(), 0);
     await stp.locator(".pb-player-big").click();
     await page.waitForFunction(() => document.querySelector(".pb-steps").classList.contains("playing"));
+    const diagram = root.locator(".nbl-md ds-diagram");
+    await diagram.locator(".dg-canvas svg").waitFor();
+    await diagram.locator("select").selectOption("hub");
+    await diagram.locator('svg[data-layout="hub"]').waitFor();
     // Mermaid が図になる
     await root.locator(".nbl-md .mermaid svg").waitFor({ timeout: 20000 });
     // 「視差効果を減らす」でも図の大きさを正しく測る（全体の transition-duration: .01ms で、測る途中の値を拾って極端に大きくなっていた）

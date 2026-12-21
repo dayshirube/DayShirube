@@ -1,6 +1,7 @@
 # データ構成
 
-> 最終更新: 2026-12-20
+> 最終更新: 2026-12-21
+> 変更履歴: 2026-12-21 締め済みの月別仕訳を移行するときに保持する項目を追記
 > 変更履歴: 2026-12-20 AI の利用枠の残りの履歴（180日）を追加
 > 変更履歴: 2026-12-20 `folders.yaml` に `development` を追加
 > 変更履歴: 2026-12-18 スキル測定の日別件数と保存期限を追記
@@ -123,13 +124,14 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `data/slide-deck/media/<ID>/`・`data/slide-deck/brands/<名前>/` | 「スライド」に取り込んだ写真（出典は隣の JSON）と会社のロゴ。編集画面で貼った画像は保存時に `media/clipboard/<SHA-256>.png` に重複なく保存し、ページの `canvas.added` から `type: picture` と `image` の相対パスで参照する。記録には `media/…`・`brands/…` の短いパスで書く。縮小画像は作り直せるので `.bridge/slide-deck/thumbs/<ID>/<版>/` に置き、バックアップしない |
 | `data/skill_notes.jsonl` | スキルごとの気づきと採用・見送りの状態。`scope` は `user`・`workspace`・`core`・`core-global`・`pack:<パックの id>`・作業フォルダのパス。改善案はこの PC の `.bridge/skill_proposals/` に置く |
 | `data/people.yaml` | メンバー情報（下の「メンバー情報」） |
+| `data/contacts.yaml` | 人と話した記録。1行に1件（`id`・`date`・`who`・`kind`＝meet / call / message / other・`note`）。画面の「話したことを残す」と `tasks.py contact` が書く。無くてもよい |
 | `data/decisions.yaml` | 決定の台帳。1件に1つの決定（`id`・`date`・`project`・`task`・`text`・`why`・`source`）。`replaces` は、この決定で無効になった前の決定。`dropped` は代わりなしで取りやめた日。有効かどうかは保存せず、この2つから求める。`tasks.py decision` と `worklog --decision`、PC の記憶と操作履歴が書く（`tools/decision_ledger.py`。最初の1件で作られる）。新しい決定の `history` に登録日時・操作 ID、取得できた場合は記録者、会話・依頼・区間 ID と元の発言を照合する値を保存。既存行は補完しない |
 | `.bridge/ai_history.sqlite3` の効果測定 | `effect_requests` は PC の依頼ごとに選択結果、担当区間、AI、作業範囲と手順書の照合値、スキル名、選択経路、参照の有無、終了状態、最新の任意評価と更新番号を保存。手直しの理由は選択時のみ固定の識別子1個を保存し、別の評価への変更・取り消しで消す。依頼文・回答文・手順書・絶対パスは複製しない。`effect_gaps` は停止期間。`skill_seen` は所在と名前をまとめた照合値ごとの最新確認日時と版、`skill_detected` は変更 ID、名前、照合値と検出区間。停止・再開時に最新確認を消す。いずれも30日。明細の削除と同じ処理で、引き渡した分を `effect_daily` に合算する。端末の暦日、スキルの照合値と名前、AI、作業範囲の照合値とワークスペース区分ごとに、引き渡し・評価済み・手直しの件数のみを当日を含む90日間保持する。依頼ID・版・理由は残さない。`effect_settings` は測定開始日時と停止設定。自動選択の既存ログとは独立 |
 | `.bridge/ai_history.sqlite3` | PC 内の操作・承認記録。依頼ごとの担当区間と、作業ログ・決定・承認・スキル採用と復元の種別、対象 ID、日時、回答経路と結果。本人用の権限で作り、本文やコマンドを複製しない。30日経過後は表示せず起動時と24時間ごとに削除。通常の Git バックアップ・同期や画面用データに含めない |
 | `.bridge/skill_adopted.json`・`.bridge/skill_auto_adopted.json` | 手動採用と資料ビューアでの直接編集を合わせて20件、自動採用を20件まで保存。コピー時は配布元の相対位置も残す。改善案 ID、名前、場所、概要、採用前後の手順書、差分、採用・復元日時を端末に保存。操作記録の30日制限とは別。以前の自動採用ファイルも読める |
 | `data/projects/<id>.yaml` | 大枠1つ＝1ファイル。初回設定で入力した現在の状況は新規プロジェクトの `notes` に保存。配下にタスク |
 | `.bridge/install.json` | このワークスペースを最初に動かした入口（`app` = Mac のアプリか Windows の同梱版、`github` = ソースから起動）と記録した日。最初の値を残し、PC の外には送らない。はじめにの AI の画面で、どちらのカードを先に勧めるかに使う（`tools/install_channel.py`）。 |
-| `~/.config/bridge/approved-extensions/<ワークスペースごとの名前>.json` | 本人が許可した拡張のコード（ファイルごとのハッシュと許可した時刻）。AI のチャットが書けないよう、ワークスペースの外に置く。PC ごとで、消すともう一度許可を聞く（`tools/extension_approval.py`）。 |
+| `~/.config/bridge/approved-extensions/<ワークスペースごとの名前>.json` | 本人が許可した拡張のコード（ファイルごとのハッシュと許可した時刻）。同じ名前のフォルダに、次の許可で差分を見せるための中身の控えを置き、使わなくなった控えは消す。AI のチャットが書けないよう、ワークスペースの外に置く。PC ごとで、消すともう一度許可を聞く（`tools/extension_approval.py`）。 |
 | `.bridge/extension-check.json` | 最後に点検した本体の版と、各拡張が頼っている本体の名前。更新後に、無くなった名前を見つけるのに使う（`tools/extension_check.py`）。 |
 | `.bridge/core-edits/<版>/` | 配布版の本体を直接書き換えたファイルの控え（`files/`）と記録（`record.json`）。新しい5版まで（`tools/core_edits.py`）。 |
 | `.bridge/remote/approve.json` | 番号なしの登録（`tools/remote_approve.py`）の受付。期限（10分）、はじめにから開いたときの `device_id`、スマホからの申請（名前・確かめ用の2桁の数字・使い捨ての値のハッシュ・許可したか）。登録できたら消す。端末の鍵はスマホが受け取るときに作るので、ここには置かない。`devices.json` の各端末の `how` は登録のしかた（`code` か `approval`）。 |
@@ -172,7 +174,7 @@ PC の会話の道具は、ブラウザの localStorage にワークスペース
 | `.bookkeeping-local/export-YYYY-*/` | 会計帳簿の平文出力。年別CSV7種と、指定時のみ会計帳簿.pdf・証憑原本.zip。manifest.jsonに各ファイルのSHA-256を記録。端末内の暗号化バックアップとは別に管理する。 |
 | `data/pack-store/bookkeeping/group-journal/YYYY-MM.json` | 月締め・解除は period_history に action（close / reopen）、理由、時刻、操作者を追記。履歴なしは未締め。締め中は解除以外の変更を拒否。仕訳確定時は既存の年度別科目と開業費の累積残高を再検査する |
 | `data/pack-store/bookkeeping.json` | 固定資産の処分は disposed、disposal（sale / scrap）、sale_price、core_asset。3割特例の判断材料は年度別の各期間の base_sales と three_eligible |
-| `data/pack-store/bookkeeping/group-journal/YYYY-MM.json` | 会計帳簿の月別仕訳。schema_version は未指定・1が旧形式、2が繰越科目を含む年度固定対応。migration_backup は移行前の保存世代。外貨用の v は独立して保持。複合伝票は voucher・part・parts で関連付け、確定後は元行と反対仕訳を reversed_by・reverses で対応付ける。履歴の actor は保存処理を実行したOSアカウント。親フォルダに .journal-undo がある間は画面の読書きを停止する |
+| `data/pack-store/bookkeeping/group-journal/YYYY-MM.json` | 会計帳簿の月別仕訳。schema_version は未指定・1が旧形式、2が繰越科目を含む年度固定対応。migration_backup は移行前の保存世代。締め済み月も移行時に変更できるのは schema_version・migration_backup・年度固定用の account_profile のみ。仕訳と period_history は保持する。外貨用の v は独立して保持。複合伝票は voucher・part・parts で関連付け、確定後は元行と反対仕訳を reversed_by・reverses で対応付ける。履歴の actor は保存処理を実行したOSアカウント。親フォルダに .journal-undo がある間は画面の読書きを停止する |
 | `data/pack-store/<id>/group-<group>/<key>.json` | グループごとの個別記録。チーム運営では新規の議論1テーマに1ファイルを使い、日付付きの追記・カード・資料・図を保存する |
 | `data/pack-store/body-make/group-days/YYYY-MM-DD.json` | ボディメイクの1日分の計測。体重・体組成計の体脂肪率・部位の周囲長と厚み・身長・任意の推定式・メモをその日の値として保存する。RFMと体型モデルは表示時に計算する。 |
 | `data/pack-store/meal-kitchen.json` と `meal-kitchen/group-entries/`・`group-storage-photos/` | 食品ごとの購入日・表示期限・置き場所と段、間取り上の収納の位置、確認済みの候補ID。名前だけの旧在庫も読める。`entries` は食事・レシピ・写真からの候補（AI が1件1ファイルで書き、形は画面が確かめる）、`storage-photos` は本人が登録した間取りや収納の参考写真。食事の合計には確定した記録と食べた人分を使う |
@@ -317,7 +319,7 @@ Claude Code のフック（自動の仕掛け）です。`tools/hooks/` ＋ ワ�
 
 - `people.yaml` の冒頭に、自分（`me`: 名前・所属・役割）と拠点・組織（`orgs`）を書きます。
 - 追加・更新は「田中さんは△△担当の先輩」のように伝えます。
-- メンバー画面の「最後の接点」は、過去の会議・予定（題・`report_to`・`attendees` に名前があるもの）、タスクの log（名前・別名が出た行と、その人と一緒・待ち・提出のタスクの行）・待ち始め・催促・`last_contact` から出します。「次に会う」は 30 日先までの会議で、`report_to`・`attendees`（固定会議に書く）・題に名前があるものです。最後の接点から `profile.yaml` の `people_fade_days`（既定 365 日）たった人は薄く見せます。
+- メンバー画面の「最後の接点」は、過去の会議・予定（題・`report_to`・`attendees` に名前があるもの）、その人への催促、話した記録（`contacts.yaml`）、`last_contact` から出します。タスクの作業の記録は数えません。「次に会う」は 30 日先までの会議で、`report_to`・`attendees`（固定会議に書く）・題に名前があるものです。最後の接点から `profile.yaml` の `people_fade_days`（既定 365 日）たった人は薄く見せます。
 
 | 項目 | 意味 |
 |---|---|

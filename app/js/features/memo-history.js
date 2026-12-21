@@ -93,7 +93,7 @@ function memoCmtsHtml(c) {
     ${open.map(one).join("")}
     ${done.length ? `<details class="mc-done"><summary>${tr("解決済み {0}件", { 0: done.length })}</summary>${done.map(one).join("")}</details>` : ""}
     <div class="mc-new">${pending}
-      <textarea id="mcText" rows="2" placeholder="${to ? tr("返信を書く") : pc ? tr("コメントを書く（Ctrl+Enter で送る）") : tr("コメントを書く")}"></textarea><button type="button" class="btn sm primary" data-mc-add>${I.send}${tr("送る")}</button></div>
+      <textarea id="mcText" rows="2" placeholder="${to ? tr("返信を書く") : pc ? tr("コメントを書く（Ctrl+Enter で送る）") : tr("コメントを書く")}"></textarea><button type="button" class="btn sm primary" data-mc-add>${mcIc("send")}${tr("送る")}</button></div>
   </section>`;
 }
 function memoActionsPaint(c) {

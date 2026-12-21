@@ -64,7 +64,7 @@ How tasks are going, and the people you work with.
 | Screen | What you can do |
 |---|---|
 | [Board](#/board) | Tasks in four states. With editing on, drag to change the state. By category groups them by project |
-| [People](#/people) | The people you work with and the tasks that involve them |
+| [People](#/people) | Who you meet next, what you said last time, and what to talk about. Record your talks here too |
 
 When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. The − and + buttons adjust the estimate in 15-minute steps.
 
@@ -72,7 +72,7 @@ Tasks with no estimate get a suggestion from similar finished work. Press it to 
 
 ![A suggested estimate based on finished tasks](images/estimate-suggestion.png)
 
-![People. Who you’re waiting for, the next report, and tasks by person](images/people.png)
+![People. Who you meet next, when you last talked, and who you’re waiting for](images/people.png)
 
 ## Notes
 
@@ -91,7 +91,12 @@ What you wrote, and where your time went.
 | Have gaps and contradictions checked | … → **Add feedback on this note** |
 | Comment on one part | Select the text, then **Comment** |
 | Use a password or key | **🔒 Add a secret**. The value goes into the vault and only its name stays in the note |
-| Record sound or the screen | **Audio recording** or **Screen recording** |
+| Record sound or the screen | **Record audio** or **Record screen**. When you stop, it plays inside the note |
+| Write a formula | `$x^2$` in a sentence, or lines between two `$$` lines. A finished formula is shown drawn; put the cursor on it to see what you wrote |
+| Add a footnote | `[^1]` in the text and `[^1]: note` on another line. Notes are listed at the end, numbered |
+| Turn a recording into text | **Transcribe** on the recording. The text goes at the end of the note with times. The sound stays on your computer |
+| Tell the speakers apart | Choose **Tell apart** when asked the first time you select **Transcribe**. Lines are marked Speaker 1, Speaker 2. You can ask the AI to put in the names |
+| Listen again at a timestamp | Select a time in the transcript in the visual editor or preview |
 | Keep the current version | … → **Save current version**, or Ctrl+S |
 | Add a page under a page | … in the list on the left → **Create child page** |
 | Edit as Markdown | **View mode** at the top |

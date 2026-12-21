@@ -1,11 +1,69 @@
 /* Chat guide card (js/features/chat-guide.js). The light on the screen draws itself (js/core/guide-runner.js). */
-.chat-guide { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
-.chat-guide-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.chat-guide-mark { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); flex: none; }
-.chat-guide-steps { margin: 0 0 8px; padding-left: 1.6em; }
-.chat-guide-steps li { margin: 2px 0; }
-.chat-guide-step { all: unset; cursor: pointer; border-radius: 6px; padding: 1px 4px; margin-left: -4px; }
-.chat-guide-step:hover:not(:disabled), .chat-guide-step:focus-visible { background: var(--accent-soft); }
+.chat-guide { container-type: inline-size; margin: 10px 0 4px; padding: 12px 14px 10px; border-radius: 14px; background: var(--surface, #fff);
+  border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15, 23, 42, .04); transition: border-color .2s, box-shadow .2s; }
+.chat-guide.is-running { border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: 0 0 0 3px var(--accent-soft); }
+.chat-guide-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.chat-guide-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--accent); }
+.chat-guide-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chat-guide.is-running .chat-guide-icon svg { animation: chat-guide-spin 2.4s ease-in-out infinite; }
+@keyframes chat-guide-spin { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+.chat-guide-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.chat-guide-tt b { line-height: 1.35; }
+.chat-guide-tt small { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
+.chat-guide-go { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+
+/* Steps: numbered dots joined by a line; the one on screen is lit, the ones before it are checked */
+.chat-guide-steps { list-style: none; margin: 0; padding: 0; }
+.chat-guide-steps li { position: relative; }
+.chat-guide-steps li:not(:last-child)::before { content: ""; position: absolute; left: 15px; top: 28px; bottom: -4px; width: 2px;
+  border-radius: 1px; background: var(--line); transition: background .25s; }
+/* The line fills downward as each step is done */
+.chat-guide-steps li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 28px; bottom: -4px; width: 2px; border-radius: 1px;
+  background: var(--accent); transform: scaleY(0); transform-origin: top; transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+.chat-guide-steps li.is-done::after { transform: scaleY(1); }
+.chat-guide-step { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  padding: 5px 8px 5px 4px; border-radius: 10px; cursor: pointer; line-height: 1.5; transition: background .15s; }
+.chat-guide-step:hover:not(:disabled), .chat-guide-step:focus-visible { background-color: var(--surface-2); }
 .chat-guide-step:focus-visible { outline: 2px solid var(--ring); }
 .chat-guide-step:disabled { cursor: default; }
-.chat-guide-act { display: flex; justify-content: flex-end; }
+.chat-guide-num { flex: none; position: relative; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -1px;
+  border-radius: 50%; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 600; transition: background .2s, color .2s, border-color .2s, transform .2s; }
+.chat-guide-num i { font-style: normal; }
+.chat-guide-num svg { display: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.chat-guide-step:hover:not(:disabled) .chat-guide-num { border-color: var(--accent); color: var(--accent); }
+.chat-guide-say { flex: 1; min-width: 0; padding-top: 1px; }
+.chat-guide-step { background-image: linear-gradient(var(--accent-soft), var(--accent-soft)); background-repeat: no-repeat;
+  background-size: 0% 100%; transition: background-color .15s, background-size .45s cubic-bezier(.22, 1, .36, 1); }
+.chat-guide-steps li.is-now .chat-guide-step { background-size: 100% 100%; }
+.chat-guide-steps li.is-now .chat-guide-num { background: var(--accent); border-color: var(--accent); color: #fff; transform: scale(1.08);
+  animation: chat-guide-now 1.8s ease-out infinite; }
+@keyframes chat-guide-now {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+.chat-guide-steps li.is-now .chat-guide-num i { animation: chat-guide-pop .4s cubic-bezier(.34, 1.4, .5, 1); }
+@keyframes chat-guide-pop { from { transform: scale(.4); opacity: 0; } }
+.chat-guide-steps li.is-done .chat-guide-num { background: color-mix(in srgb, var(--accent) 14%, var(--surface, #fff));
+  border-color: transparent; color: var(--accent); }
+.chat-guide-steps li.is-done .chat-guide-num i { display: none; }
+.chat-guide-steps li.is-done .chat-guide-num svg { display: block; }
+.chat-guide-steps li.is-done .chat-guide-num svg path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: chat-guide-check .35s .08s ease-out forwards; }
+@keyframes chat-guide-check { to { stroke-dashoffset: 0; } }
+.chat-guide-go span { display: inline-block; }
+.chat-guide-go.is-swapped span { animation: chat-guide-swap .3s cubic-bezier(.22, 1, .36, 1); }
+@keyframes chat-guide-swap { from { opacity: 0; transform: translateY(6px); } }
+.chat-guide-steps li.is-done .chat-guide-say { color: var(--ink-2); }
+
+@container (max-width: 460px) {   /* a narrow chat panel: the button gets its own row */
+  .chat-guide-h { flex-wrap: wrap; }
+  .chat-guide-go { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-guide.is-running .chat-guide-icon svg, .chat-guide-steps li .chat-guide-num, .chat-guide-steps li .chat-guide-num i,
+  .chat-guide-steps li .chat-guide-num svg path, .chat-guide-go span { animation: none; }
+  .chat-guide-steps li.is-done .chat-guide-num svg path { stroke-dashoffset: 0; }
+  .chat-guide-step, .chat-guide-steps li::after { transition: none; }
+}

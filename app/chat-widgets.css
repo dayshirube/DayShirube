@@ -100,3 +100,92 @@
 .cw-fig-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .cw-fig-missing { display: grid; place-items: center; align-content: center; gap: 4px; aspect-ratio: 4 / 3; padding: 10px; border: 1px dashed var(--line); border-radius: var(--r-sm); text-align: center; font-size: 12px; color: var(--ink-3); }
 .cw-fig-missing svg { width: 16px; height: 16px; color: var(--serious); }
+
+/* Local, interactive diagram blocks, shared by chat and documents. */
+/* A diagram-only reply has no intrinsic width under inline-size containment. */
+.m-msg.ai:has(ds-diagram) { width: 92%; max-width: 92%; }
+.cw:has(> ds-diagram) { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+ds-diagram {
+  --dg-ink: light-dark(#132f40, #e0f1f7);
+  --dg-secondary: light-dark(#526c7d, #b0cad6);
+  --dg-border: light-dark(#dbe7ec, #334958);
+  --dg-paper: light-dark(#fff, #1a2b38);
+  --dg-tint: light-dark(#edf5f6, #263e4b);
+  --dg-accent: light-dark(#058c81, #55dbca);
+  display: block;
+  min-width: 0;
+  border: 1px solid var(--dg-border);
+  border-radius: 17px;
+  overflow: hidden;
+  background: var(--dg-paper);
+  color: var(--dg-ink);
+  font: 14px/1.55 var(--font);
+  text-align: start;
+  white-space: normal;
+  container-type: inline-size;
+}
+:root[data-theme="dark"] ds-diagram { --dg-label-filter: brightness(1.6); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) ds-diagram { --dg-label-filter: brightness(1.6); }
+}
+ds-diagram [hidden] { display: none !important; }
+ds-diagram .dg-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 13px 18px; border-bottom: 1px solid var(--dg-border); }
+ds-diagram .dg-title { display: flex; align-items: center; gap: 10px; margin-right: auto; overflow-wrap: anywhere; font-size: 15px; letter-spacing: .015em; }
+ds-diagram .dg-title svg { order: -1; flex: none; box-sizing: content-box; padding: 7px; border-radius: 10px; background: color-mix(in srgb, var(--dg-accent) 10%, transparent); color: var(--dg-accent); }
+ds-diagram button, ds-diagram select { box-sizing: border-box; max-width: 100%; min-width: 0; width: auto; min-height: 32px; font: inherit; font-size: 12px; cursor: pointer; color: var(--dg-secondary); background: transparent; border: none; border-radius: 8px; padding: 5px 10px; }
+ds-diagram .dg-scenes { display: flex; flex-wrap: wrap; padding: 3px; gap: 2px; max-width: 100%; background: var(--dg-tint); border-radius: 11px; }
+ds-diagram .dg-scene { font-weight: 600; overflow-wrap: anywhere; }
+ds-diagram .dg-scene[aria-pressed=true] { background: var(--dg-paper); color: var(--dg-accent); box-shadow: 0 1px 4px #10293124; }
+ds-diagram .dg-layout, ds-diagram .dg-zoom { border: 1px solid var(--dg-border); border-radius: 9px; background-color: var(--dg-paper); }
+ds-diagram .dg-layout { padding-inline: 10px 26px; appearance: none; background-image: linear-gradient(45deg,transparent 45%,currentColor 46% 65%,transparent 66%),linear-gradient(-45deg,transparent 45%,currentColor 46% 65%,transparent 66%); background-position: right 14px center,right 10px center; background-size: 5px 5px; background-repeat: no-repeat; }
+ds-diagram .dg-zoom { display: grid; place-items: center; width: 32px; padding: 6px; }
+ds-diagram :is(button,select):hover { background-color: var(--dg-tint); color: var(--dg-accent); }
+.dg-canvas { break-inside: avoid; }
+ds-diagram .dg-canvas {
+  background: radial-gradient(light-dark(#d6e4e9,#2b404f) .8px, transparent 1px) center / 18px 18px,
+    linear-gradient(115deg,light-dark(#f8fbfd,#142432),light-dark(#f4faf9,#11232c));
+  max-height: 65vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+ds-diagram .dg-canvas svg { max-width: none; height: auto; font-family: var(--font); }
+ds-diagram .dg-card { fill: var(--dg-paper); stroke: light-dark(#c9dce4,#425e6f); filter: drop-shadow(0 3px 4px #173c5110) drop-shadow(0 1px 1px #173c5109); }
+ds-diagram .dg-boundary { fill: light-dark(#eff7fd,#192f41); }
+ds-diagram .dg-canvas svg > text, ds-diagram g[role=button] path { filter: var(--dg-label-filter, none); }
+ds-diagram .dg-canvas .dg-single { fill: var(--dg-secondary); filter: none; }
+ds-diagram .dg-canvas .dg-group { fill: var(--dg-accent); filter: none; }
+ds-diagram g[role=button] text { fill: var(--dg-ink); }
+ds-diagram g[role=button] text + text { fill: var(--dg-secondary); }
+ds-diagram g[role=button]:focus { outline: none; }
+ds-diagram g[role=button]:focus-visible .dg-card { stroke-dasharray: 5 3; }
+ds-diagram g:is(:hover,:focus-visible) .dg-card, ds-diagram .dg-selected { stroke: var(--dg-accent); stroke-width: 2; }
+ds-diagram .dg-selected { filter: drop-shadow(0 4px 7px #008c8026); }
+ds-diagram .dg-muted { opacity: .24; }
+ds-diagram path.dg-failed { stroke: #cb503b; }
+@media (prefers-reduced-motion: no-preference) {
+  ds-diagram .dg-active[stroke-dasharray="7 5"] { animation: dg-flow 1.3s linear infinite; }
+  ds-diagram .dg-card, ds-diagram .dg-canvas svg > path { transition: stroke .16s, opacity .16s; }
+}
+@keyframes dg-flow { to { stroke-dashoffset: -24; } }
+ds-diagram .dg-info, ds-diagram .dg-error { padding: 13px 18px; overflow-wrap: anywhere; font-size: 13px; }
+ds-diagram .dg-info { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 12px; align-items: center; border-top: 1px solid var(--dg-border); color: var(--dg-secondary); }
+ds-diagram .dg-info::before { content: "↗"; grid-row: 1 / 3; display: grid; place-items: center; background: color-mix(in srgb, var(--dg-accent) 10%, transparent); color: var(--dg-accent); font-size: 20px; width: 36px; height: 36px; border-radius: 11px; }
+ds-diagram .dg-info strong { color: var(--dg-ink); font-size: 14px; }
+ds-diagram .dg-info ol { margin: 0; padding-left: 20px; max-height: 12em; overflow: auto; }
+ds-diagram li.dg-failed, ds-diagram .dg-error { color: var(--critical); }
+ds-diagram .dg-source { white-space: pre-wrap; overflow-wrap: anywhere; }
+@container (max-width: 510px) {
+  ds-diagram .dg-scenes { order: 1; flex-basis: 100%; }
+  ds-diagram .dg-scene { flex: 1; }
+  ds-diagram .dg-head { padding: 10px; gap: 8px 5px; }
+  ds-diagram .dg-title { font-size: 13px; gap: 6px; }
+  ds-diagram .dg-title svg { padding: 5px; }
+  ds-diagram .dg-info { padding: 10px 12px; }
+}
+ds-diagram svg[data-layout="free"] g[role=button] { touch-action: none; user-select: none; }
+ds-diagram svg[data-layout="free"] g[role=button]:active { cursor: grabbing !important; }
+ds-diagram select.dg-layout { field-sizing: content; }
+@container (max-width: 510px) {
+  ds-diagram .dg-title { flex: 1 1 86px; }
+  ds-diagram .dg-layout { max-width: 45%; font-size: 11px; padding-inline-start: 6px; }
+}

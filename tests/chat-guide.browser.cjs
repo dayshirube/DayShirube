@@ -51,7 +51,9 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
       { go: ["記帳", "仕訳帳"], target: { text: "開業費（37件", in: "tr" }, say: "この行を押して訂正の画面を開きます", next: "click" },
       { target: { label: "金額（税込）" }, say: "208270 にします" },
     ] };
-    assert.equal(await page.evaluate((s) => guideRunner.run(s, { labels: { next: "Next" } }), spec), true, "the pack frame takes the guide");
+    await page.evaluate(() => { window.seen = []; });
+    assert.equal(await page.evaluate((s) => guideRunner.run(s, { labels: { next: "Next" },
+      onStep: (i) => window.seen.push(i), onEnd: () => window.seen.push("end") }), spec), true, "the pack frame takes the guide");
 
     // Step 1: the tab is pressed for the person, and the row lights up with the words next to it
     await pack.waitForFunction(() => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === "仕訳帳");
@@ -77,6 +79,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
 
     await bubble.getByRole("button", { name: "完了" }).click();
     await pack.waitForFunction(() => !document.querySelector("[data-guide-ui]"));
+    await page.waitForFunction(() => window.seen.join() === "0,1,end");   // the chat card follows the steps in the pack frame
 
     // A place that is not on the screen yet: the words show, and the light comes when it appears
     await page.evaluate(() => guideRunner.run({ steps: [{ target: "あとで出る欄", say: "ここです" }] }));
@@ -92,6 +95,41 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     await pack.evaluate(() => window.postMessage({ dayshirube: 1, guide: { spec: { steps: [{ say: "偽物" }] } } }, "*"));
     await page.waitForTimeout(200);
     assert.equal(await pack.evaluate(() => document.querySelector("[data-guide-ui]")), null);
+    // A modal dialog: the light and the words go above it, and their buttons can be pressed
+    await page.setContent(`<script src="/js/core/guide-runner.js"></script><div id="view"><button id="open">コードを確かめる</button></div>
+      <dialog id="dlg"><p>確認</p><button id="ok">許可する</button></dialog>
+      <script>document.getElementById("open").onclick = () => document.getElementById("dlg").showModal();</script>`);
+    await page.waitForFunction(() => window.guideRunner);
+    await page.evaluate(() => { window.seen = []; guideRunner.run({ title: "許可", steps: [
+      { target: "コードを確かめる", say: "確認画面を開きます", next: "click" },
+      { target: "許可する", say: "ここで許可します" }, { say: "終わりです" }] },
+      { onStep: (i) => window.seen.push(i), onEnd: () => window.seen.push("end") }); });
+    const top = page.locator('[data-guide-ui][role="dialog"]');
+    await top.getByText("確認画面を開きます").waitFor();
+    await page.locator("#open").click();
+    await top.getByText("ここで許可します").waitFor();
+    assert.equal(await page.evaluate(() => document.querySelector('[data-guide-ui][role="dialog"]').parentElement.id), "dlg", "the words move into the dialog");
+    await page.waitForFunction(() => {
+      const ring = document.querySelector('[data-guide-ui][aria-hidden="true"]').getBoundingClientRect(), ok = document.getElementById("ok").getBoundingClientRect();
+      return Math.abs(ring.left - (ok.left - 5)) < 2 && Math.abs(ring.top - (ok.top - 5)) < 2;
+    }, null, { polling: 50 });
+    await top.getByRole("button", { name: "次へ" }).click();   // fails when the dialog makes the words inert or covers them
+    await top.getByText("終わりです").waitFor();
+    await page.evaluate(() => document.getElementById("dlg").close());
+    await page.waitForFunction(() => document.querySelector('[data-guide-ui][role="dialog"]')?.parentElement === document.body);
+    await top.getByRole("button", { name: "完了" }).click();
+    await page.waitForFunction(() => !document.querySelector("[data-guide-ui]"));
+    assert.equal(await page.evaluate(() => window.seen.join()), "0,1,2,end");
+    assert.equal(await page.evaluate(() => document.getElementById("dlg").open), false);
+
+    // A step on another screen: the guide steps aside and hands the step back to the app, which opens that screen
+    await page.evaluate(() => { window.away = []; window.ended = 0; guideRunner.run({ steps: [{ say: "ここで見ます" }, { say: "別の画面です", screen: "calendar" }] },
+      { away: [1], onAway: (i) => window.away.push(i), onEnd: () => window.ended++ }); });
+    await top.getByText("ここで見ます").waitFor();
+    await top.getByRole("button", { name: "次へ" }).click();
+    await page.waitForFunction(() => window.away.join() === "1" && !document.querySelector('[data-guide-ui="1"]'));
+    assert.equal(await page.evaluate(() => window.ended), 0, "handing over is not the end");
+
     assert.deepEqual(errors, []);
     console.log("chat guide: ok");
   } finally {

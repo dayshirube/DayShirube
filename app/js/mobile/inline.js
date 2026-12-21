@@ -5,8 +5,8 @@
  *  比較の「これにする」は選択肢と同じ [data-hint] で送り、AI が作った画面からの下書きは入力欄 #m-chat-in に入れる）。 */
 "use strict";
 
-const MIN_ALERT_IC = '<svg viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17.5v.01"/></svg>';
-const MIN_INFO_IC = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>';
+const MIN_ALERT_IC = I.alert;
+const MIN_INFO_IC = I.info;
 Object.assign(CIN_HOST, {
   find: (id) => taskById(id),
   label: (st) => ST_ALL[st] || ST_ALL.todo,

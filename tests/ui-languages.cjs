@@ -170,6 +170,7 @@ assert.equal(translations["解除する"][2], "연결 해제");
 assert.equal(translations["ログイン済み"][0], "已登录");
 
 for (const [left, right] of [
+  ["オン", "オフ"], ["更新順", "残量順"], ["晴れ", "消去"],
   ["終日", "毎日"], ["完了にする", "未完了に戻す"], ["前の週", "次の週"],
   ["前の月", "次の月"], ["予定を追加", "予定を編集"], ["見積", "実績"],
   ["今すぐ送る", "送信待ち"], ["高", "中"], ["中", "低"], ["高", "低"],
@@ -188,6 +189,7 @@ assert.equal(translations["議事録"][0], "会议纪要");
 
 // Words whose English is ambiguous ("Polish", "Clear", "Power") must follow the Japanese meaning.
 for (const [key, column, text] of [
+  ["空き {0}", 2, "여유 시간 {0}"], ["オフ", 6, "Aus"], ["AI の利用枠が残りわずかです", 0, "AI 剩余额度不多了"],
   ["文章を整える", 4, "Pulir el texto"], ["時刻を解除", 6, "Zeit entfernen"], ["電源", 0, "电源"],
   ["Haiku（速い）", 0, "Haiku（快速）"], ["件", 6, " Einträge"], ["最新にする", 6, "Aktualisieren"],
   ["未読", 2, "읽지 않음"], ["再開", 6, "Fortsetzen"], ["通知を再開", 0, "恢复通知"],

@@ -32,6 +32,9 @@
 .ds-btn:focus-visible, .ds-pick-btn:focus-visible, .ds-seg button:focus-visible, .ds-tabs button:focus-visible, .ds-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ds-btn.primary { background: var(--accent); color: #fff; box-shadow: none; }
 .ds-btn.primary:hover { filter: brightness(1.06); }
+/* A button that cannot be pressed yet: gray, not a faded accent that still looks pressable. */
+.ds-btn:is(:disabled, [aria-disabled=true]) { opacity: .5; cursor: default; filter: none; }
+.ds-btn:is(.primary, .danger):is(:disabled, [aria-disabled=true]) { opacity: 1; background: var(--surface-2); color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
 .ds-btn.danger { color: var(--critical); }
 .ds-btn.danger:hover { background: var(--critical-soft); }
 .ds-btn.ghost { box-shadow: none; color: var(--ink-2); }
@@ -162,9 +165,18 @@
 .ds-kpi span { display: block; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); font-weight: 600; }
 .ds-kpi b { display: block; font-size: calc(19px * var(--fs, 1)); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: calc(13px * var(--fs, 1)); margin: 6px 0; }
-.ds-track { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.ds-track i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s var(--ease); }
-.ds-track i.over { background: var(--critical); }
+/* Bar: 8px, or 4px with .slim. Tones mean the same everywhere: .warn = watch out, .crit/.over = at the limit. <em> is a marker line. */
+.ds-track { display: block; position: relative; height: 8px; border-radius: 99px; background: var(--track, var(--surface-2)); box-shadow: none; overflow: hidden; }
+.ds-track.slim { height: 4px; }
+.ds-track:has(em) { overflow: visible; }
+.ds-track i { display: block; height: 100%; border-radius: 99px; background: var(--bar, var(--accent)); transition: width .4s var(--ease); }
+.ds-track i.good { background: var(--good); }
+.ds-track i.warn { background: var(--warning); }
+.ds-track i.crit, .ds-track i.over { background: var(--critical); }
+/* Target mark: a light notch with a hairline outline, not a hard black line. */
+.ds-track em { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--surface, #fff);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink, #1f1e1c) 34%, transparent); }
+.ds-track em.soft { opacity: .5; }
 .ds-tag { display: inline-flex; align-items: center; font-size: calc(11px * var(--fs, 1)); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
 .ds-tag.accent { background: var(--accent-soft); color: var(--accent); }
 .ds-tag.warn { background: rgba(237, 161, 0, .15); color: #8a5a00; }
@@ -183,6 +195,9 @@
 .ds-empty b { color: var(--ink-2); font-size: calc(14px * var(--fs, 1)); font-weight: 700; }
 .ds-empty p { margin: 0; max-width: 36em; line-height: 1.6; }
 .ds-empty .ds-btn { margin-top: 8px; }
+/* Small version inside a card: one quiet line. A dashed frame is only for places that accept a drop. */
+.ds-empty-line :is(strong, small) { display: block; }
+.ds-empty-line { margin: 0; padding: 14px 4px; text-align: center; color: var(--ink-3); font-size: calc(13px * var(--fs, 1)); line-height: 1.6; }
 
 /* 札（絞り込み・状態を選ぶ。本体の .chip と同じ形） */
 .ds-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -332,6 +347,14 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .ds-select-opt[aria-disabled=true] { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .ds-select-menu { transition: none; } }
 
+/* Small x inside a chip, tab or input (xBtn in js/core/parts.js): remove this item / clear the field. */
+.ds-x { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--ink-3); cursor: pointer; transition: background-color .12s, color .12s; }
+.ds-x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.ds-x:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.ds-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ds-x[hidden] { display: none; }
+
 /* Checkboxes and radios: drawn by DayShirube instead of the OS control, on every screen (desktop, mobile, pack frames).
  * Set --check on a parent to change the checked color (e.g. --check: var(--critical) for a risky consent).
  * Size is clamped with min/max so older per-screen width rules (auto, 100%) cannot stretch the box.
@@ -392,6 +415,25 @@ input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
   input[type=range]:disabled { opacity: .5; cursor: default; }
   /* File pickers: the button looks like the app's buttons */
   input[type=file] { font: inherit; color: var(--ink-2); }
+  /* Scrollbars: thin and gray (Windows and Linux; macOS overlay bars stay as they are). Screens that hide a bar still win. */
+  :root { scrollbar-color: color-mix(in srgb, var(--ink, #1f1e1c) 24%, transparent) transparent; }
+  :where(*) { scrollbar-width: thin; }
+  /* Autofilled fields keep the app's colors instead of the browser's yellow or blue fill. */
+  input:is(:-webkit-autofill, :autofill) { -webkit-text-fill-color: var(--ink, inherit); caret-color: var(--ink, auto);
+    transition: background-color 100000s 0s, color 100000s 0s; }
+  /* Color pickers: a round swatch with a hairline ring instead of the square native button. */
+  input[type=color] { -webkit-appearance: none; appearance: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+    background: none; cursor: pointer; box-shadow: inset 0 0 0 1px var(--ring, rgb(0 0 0 / .12)); vertical-align: middle; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+  input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
+  input[type=color]:disabled { opacity: .45; cursor: default; }
+  /* Search fields: the same thin x as the app's clear buttons instead of the native blue-gray circle. */
+  input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-inline-start: 6px; cursor: pointer;
+    background: var(--ink-3, #807e78); opacity: .8;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat; }
+  input[type=search]::-webkit-search-cancel-button:hover { opacity: 1; background: var(--ink, #1f1e1c); }
   input[type=file]::file-selector-button { font: inherit; font-weight: 600; color: var(--ink); margin-inline-end: 10px; padding: 6px 14px;
     border: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-sm, none); cursor: pointer; transition: background .15s; }
   input[type=file]::file-selector-button:hover { background: var(--surface-2); }

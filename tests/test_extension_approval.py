@@ -42,6 +42,32 @@ class ApprovalTest(unittest.TestCase):
         items = self.items()
         extension_approval.approve(self.ws, items, {x["id"]: x["digest"] for x in items if x["pending"]})
 
+    def test_the_review_shows_what_the_approved_code_was(self):
+        self.allow()
+        self.put("probe", {"main.js": "2;"})
+        shown = {f["name"]: f for f in extension_approval.review(self.ws, self.items())[0]["files"]}
+        self.assertEqual((shown["main.js"]["state"], shown["main.js"]["before"], shown["main.js"]["text"]), ("changed", "1;", "2;"))
+        self.assertIsNone(shown["api.py"]["before"])
+        kept = extension_approval.record_file(self.ws).with_suffix("")
+        old = {p.name for p in kept.iterdir()}
+        for p in kept.iterdir():   # a kept text that was altered is not shown as the approved one
+            p.write_text("altered")
+        shown = {f["name"]: f for f in extension_approval.review(self.ws, self.items())[0]["files"]}
+        self.assertIsNone(shown["main.js"]["before"])
+        self.allow()
+        self.assertEqual(len({p.name for p in kept.iterdir()} - old), 1)
+        self.assertEqual(len(list(kept.iterdir())), 2)   # texts no longer approved are removed
+
+    def test_text_is_kept_for_code_approved_before_it_was(self):
+        self.allow()
+        kept = extension_approval.record_file(self.ws).with_suffix("")
+        for p in kept.iterdir():
+            p.unlink()
+        self.items()
+        self.put("probe", {"main.js": "2;"})
+        shown = {f["name"]: f for f in extension_approval.review(self.ws, self.items())[0]["files"]}
+        self.assertEqual(shown["main.js"]["before"], "1;")
+
     def test_code_waits_for_approval_and_again_after_a_change(self):
         with self.assertRaises(PermissionError):
             self.call()

@@ -1,4 +1,4 @@
-// Run against tests/code-viewer-server.py. The real chat and panel handle simulated screen events.
+// Run against tests/code-viewer-server.py. Pass --bookkeeping after the URL with the bookkeeping fixture enabled.
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 
@@ -48,6 +48,59 @@ const launch = require("./browser-launch.cjs");
       return answer.result;
     }
 
+    const inspect = (tabs, screen = "bookkeeping") => send({ k: "screen-inspect", op: "inspect", screen, tabs });
+    await restore("chat", ["other"]);
+    for (const route of ["settings", "chat", "unknown"]) {
+      assert.match((await inspect([], route)).error, /バックグラウンド/);
+    }
+    assert.equal(await page.evaluate(() => CH.cur), "other");
+    if (process.argv.includes("--bookkeeping")) {
+      const writes = [];
+      await page.route(url => url.pathname === "/api/pack-store", request => {
+        const action = request.request().postDataJSON()?.action;
+        if (["get", "list"].includes(action)) return request.continue();
+        writes.push(action);
+        return request.abort();
+      });
+      const input = page.locator("textarea.chat-input").first();
+      await input.fill("入力中");
+      await input.evaluate(el => {
+        el.setSelectionRange(2, 2);
+        window.focusLost = false;
+        el.addEventListener("blur", () => { window.focusLost = true; });
+      });
+      const reading = inspect(["決算・申告", "申告", "3 減価償却"]);
+      await page.waitForSelector("iframe[data-pack-inspect]", { state: "attached" });
+      await page.keyboard.insertText("テスト");
+      if (process.env.INSPECT_SHOT) await page.screenshot({ path: process.env.INSPECT_SHOT });
+      const answer = await reading;
+      assert.equal(answer.error, undefined, JSON.stringify(answer).slice(0, 400));
+      assert.match(answer.screen, /年分\s*減価償却/);
+      assert.deepEqual(await input.evaluate(el => [route(), CH.cur, drawer.classList.contains("open"),
+        document.activeElement === el, window.focusLost, el.value, el.selectionStart]),
+        ["chat", "other", false, true, false, "入力テスト中", 5]);
+      assert.match((await inspect(["保存"])).error, /タブ/);
+      assert.equal(await page.locator("iframe[data-pack-inspect]").count(), 0);
+      const blocked = inspect(["決算・申告", "申告"]);
+      await page.waitForSelector("iframe[data-pack-inspect]", { state: "attached" });
+      const frame = await (await page.locator("iframe[data-pack-inspect]").elementHandle()).contentFrame();
+      await frame.waitForFunction(() => window.DayShirube);
+      assert.equal(await frame.evaluate(() => DayShirube.call("store.set", { value: { test: true } })
+        .then(() => false, () => true)), true);
+      assert.match((await blocked).error, /読み取り/);
+      assert.deepEqual(writes, []);
+      assert.equal(await page.locator("iframe[data-pack-inspect]").count(), 0);
+      await page.setViewportSize({ width: 800, height: 800 });
+      await restore("today", ["other"]);
+      const [journal, initial] = await Promise.all([inspect(["仕訳帳"]), inspect([])]);
+      assert.match(journal.screen, /仕訳帳（選択中）/);
+      assert.match(initial.screen, /承認待ち（選択中）/);
+      assert.equal(await page.evaluate(() => route()), "today");
+      assert.equal(await page.locator("iframe[data-pack-inspect]").count(), 0);
+      await page.evaluate(() => D.packs.find(p => p.id === "bookkeeping").permissions.push("network"));
+      assert.match((await inspect([])).error, /外部通信/);
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     for (const [view, panes] of [["today", ["requested"]], ["today", ["other"]],
       ["chat", ["other"]], ["chat", ["other", "requested"]]]) {
       await restore(view, panes);

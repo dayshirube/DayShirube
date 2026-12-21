@@ -3,13 +3,13 @@
 # 単独では動かない。tasks.py が番号の順に、tasks.py と同じ名前空間に読み込む。
 # 画面（app/js/features/recorder.js）が MediaRecorder の WebM を10秒ごとに送り、ここで1本のファイルに足していく。
 # 置き場は data/recordings/（<id>.webm と <id>.json）。大きいので Git には入れない（フォルダの中に .gitignore を置く）。
-# 古いものは profile の preferences.recordings_keep_days（既定 30。0 なら消さない）日で消す。
+# Recordings are kept until deleted by hand. Set preferences.recordings_keep_days in the profile to delete them after that many days.
 from __future__ import annotations
 
 import threading as _rec_threading
 
 REC_DIR = DATA / "recordings"
-REC_KEEP_DAYS = 30
+REC_KEEP_DAYS = 0   # 0 = never delete automatically
 REC_CHUNK_MAX = 64 * 1024 * 1024   # 1回に受け取る大きさの上限（10秒分なら数 MB）
 REC_STALE_SEC = 180                # これだけ届かなければ「中断」（ブラウザが落ちた など）
 _REC_LOCK = _rec_threading.Lock()

@@ -679,7 +679,7 @@ function chatApply(run, r) {
       chatApproveEvent(msgs, run, e);
       if (wasWaiting !== !!chatWaitingApproval(run)) approvalChanged = true;
     }
-    else if (e.k === "screen") { if (typeof chatScreenAct !== "undefined") chatScreenAct.event(run, e); }   // chat-screen-act.js
+    else if (e.k === "screen" || e.k === "screen-inspect") { if (typeof chatScreenAct !== "undefined") chatScreenAct.event(run, e); }
     else if (e.k === "limit") setClaudeLimits(e.info);
     else if (e.k === "development") {
       if (e.commit) msgs.push({ role: "meta", text: tr("コミットしました（{0}）", { 0: e.commit }) });
@@ -1124,15 +1124,26 @@ function chatItems(msgs, cwd, agent, sid) {
       if (msgs[k].role === "steps" || !chatSteps.strip(msgs[k].text, msgs[k].live)) continue;   // words around the list stay as a message
     }
     if (msgs[k].role === "steps") continue;
+    const browser = chatBrowserRow(msgs, k, tail, I.globe, "chat-tools", "chat-tool");
+    if (browser) {
+      if (browser.html) out.push(browser.html);
+      k = browser.next - 1;
+      continue;
+    }
     if (msgs[k].role !== "tool") {
       const html = chatMsgHtml(msgs[k], cwd, agent, k, owner < 0);
       if (html) out.push(html);   // 空の所要時間など、DOM に出ない項目は数えない
       continue;
     }
-    for (let j = k; j < msgs.length && msgs[j].role === "tool"; j++) { const p = msgs[j].path; if (!p) continue;
-      if (msgs[j].name === "Delete") { files.delete(p); continue; }
-      const f = files.get(p) || { path: p, made: false }; f.made ||= msgs[j].name === "Write" && !files.has(p); files.set(p, f); }
-    const grp = []; while (k < msgs.length && msgs[k].role === "tool") grp.push(msgs[k++]); const cur = k === tail; k--;
+    const grp = [];
+    while (msgs[k]?.role === "tool" && !isChatBrowserTool(msgs[k])) grp.push(msgs[k++]);
+    const cur = k === tail; k--;
+    for (const m of grp) {
+      const p = m.path;
+      if (!p) continue;
+      if (m.name === "Delete") { files.delete(p); continue; }
+      const f = files.get(p) || { path: p, made: false }; f.made ||= m.name === "Write" && !files.has(p); files.set(p, f);
+    }
     const cnt = {}; grp.forEach((m) => (cnt[m.name] = (cnt[m.name] || 0) + 1));
     // ファイルを直したツールは「+増えた行 −減った行」を出し、押すとその場で小さな差分（chat-doc.js の chatMiniDiff）
     const sumA = grp.reduce((x, m) => x + (m.add || 0), 0), sumD = grp.reduce((x, m) => x + (m.del || 0), 0);
@@ -1192,7 +1203,7 @@ function chatPaintLog(i) {
   if (b.children.length !== prev.length) {
     // ログ全体を描き直すときは、開いていた履歴を先に戻してからスクロール位置を戻す。
     const top = b.scrollTop;
-    const open = $$("details", b).map((d) => d.open && !d.classList.contains("live") ? detailKey(d) : null);
+    const open = $$("details", b).map((d) => d.open && (!d.classList.contains("live") || d.matches(".chat-browser-activity")) ? detailKey(d) : null);
     chatPaintWithVideo(b, items.join(""));
     $$("details", b).forEach((d, k) => {
       const key = detailKey(d);
@@ -1210,6 +1221,7 @@ function chatPaintLog(i) {
     const old = b.children[k];
     if (!node) return;
     if (node.classList.contains("chat-files")) node.open = openFiles.has(detailKey(node));
+    else if (node.matches(".chat-browser-activity")) node.open = !!old?.matches(".chat-browser-activity[open]");
     else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.classList.contains("chat-files"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
     if (old?.matches(".chat-tools") && node.matches(".chat-tools")) {   // rows are only appended, so an opened one keeps its place
@@ -1271,7 +1283,7 @@ function limitMeter(L, showRefresh = true) {
     const status = reset ? tr("リセット後の記録待ち") : blocked ? tr("上限に到達") : usage;
     const tip = [label, status, rsT && !reset ? tr("{0} に枠がリセットされます。", { 0: rsT }) : "", tr("{0}に取得", { 0: agoText(x.at || L.at) }), LIM_NOTES[k]].filter(Boolean).join(" · ");
     const remaining = reset ? tr("更新待ち") : x.resetsAt ? limUntil(x.resetsAt) : blocked ? tr("上限に到達") : "";
-    return `<div class="lim ${cls}" title="${esc(tip)}"><span>${esc(label)}</span><span class="lim-bar"><i style="width:${reset ? 0 : Math.min(pct ?? 0, 100)}%"></i></span><b>${reset ? "—" : usage}</b><small class="lim-rs">${esc(remaining)}</small></div>`; };
+    return `<div class="lim ${cls}" title="${esc(tip)}"><span>${esc(label)}</span>${barLine(reset ? 0 : pct, { tone: cls })}<b>${reset ? "—" : usage}</b><small class="lim-rs">${esc(remaining)}</small></div>`; };
   return `<div class="lims">${keys.map(row).join("")}<div class="lim-foot"><span>${tr("{0}に取得", { 0: esc(agoText(L.at)) })}</span>${showRefresh ? chatLimitRefreshButton("claude") : ""}</div></div>`;
 }
 function chatLimitRefreshButton(agent) {

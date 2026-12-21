@@ -1,6 +1,6 @@
 # 他者の部品とライセンス（Third-Party Notices）
 
-> 最終更新: 2026-12-06
+> 最終更新: 2026-12-21
 
 DayShirube 本体は MIT ライセンスです（[LICENSE](LICENSE)）。DayShirube は次の他者の部品を同梱しています。各部品は、それぞれのライセンスに従って配布しています。ライセンス文は表の「ライセンス文」の場所にあります。
 
@@ -49,7 +49,8 @@ Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License
 | [marked](https://github.com/markedjs/marked) | 18.3.0 | MIT | `app/vendor/marked.LICENSE.txt` |
 | [DOMPurify](https://github.com/cure53/DOMPurify) | 3.5.0 | Apache-2.0（MPL-2.0 との選択制。DayShirube は Apache-2.0 を選ぶ） | `app/vendor/dompurify.LICENSE.txt` |
 | [Mermaid](https://github.com/mermaid-js/mermaid) | 12.4.0 | MIT | `app/vendor/mermaid.LICENSE.txt` |
-| [TOAST UI Editor](https://github.com/nhn/tui.editor) | 3.2.2 | MIT | `app/vendor/toastui-editor.LICENSE.txt` |
+| [TOAST UI Editor](https://github.com/nhn/tui.editor) | 3.2.3（配布元の開発終了のため、DayShirube が手を入れて組み立てたもの） | MIT | `app/vendor/toastui-editor.LICENSE.txt`・中の部品は `app/vendor/toastui-editor.DEPENDENCIES.LICENSE.txt` |
+| [KaTeX](https://github.com/KaTeX/KaTeX) | 0.19.1 | MIT（数式のフォントは SIL OFL 1.1） | `app/vendor/katex.LICENSE.txt`・`app/vendor/katex-fonts.LICENSE.txt` |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | 0.57.0 | MIT | `app/vendor/monaco/LICENSE` |
 | [draw.io（ビューア）](https://github.com/jgraph/drawio) | 32.8.3 | Apache-2.0 | `app/vendor/drawio.LICENSE.txt` |
 | [pptx-renderer](https://github.com/aiden0z/pptx-renderer) | 1.4.0 | Apache-2.0（中の一部は下の注記） | `app/vendor/pptx-renderer.LICENSE.txt`・`app/vendor/pptx-renderer.NOTICES.md` |
@@ -81,3 +82,12 @@ Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License
 | [Node.js](https://nodejs.org/)（npm 11.21.3 を含む） | 24.24.0 | MIT ほか（中の部品の条件も同じ文書に記載） | `licenses/nodejs.LICENSE.txt` |
 
 - python-build-standalone 自体のライセンスは MPL-2.0 で、組み立ての道具に適用されます（配布物の中身は上の各ライセンス）。
+
+## 使うときに取り寄せる部品（配布物には入っていません）
+
+| 部品 | 使うとき | ライセンス |
+|---|---|---|
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 | 文字起こしで話している人を分ける | Apache-2.0 |
+| [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) | 同上（声の切れ目） | MIT |
+| [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker) | 同上（同じ声かどうか） | Apache-2.0 |
+| [Simple Icons](https://github.com/simple-icons/simple-icons) 16.40.0 | 構成図の素材庫にロゴを足す | CC0-1.0（ロゴごとの条件と商標の決まりは別。足すときに表示） |

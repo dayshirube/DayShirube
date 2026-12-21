@@ -47,7 +47,7 @@ class Connection:
         try:
             self.policy = _policy(self.root, self.cwd, self.env)
             self.stderr = tempfile.TemporaryFile()
-            proc = codex_chat.launch(self.root, self.argv, self.cwd, self.env, self.stderr, self.sandbox)
+            proc = codex_chat.launch(self.root, self.argv, self.cwd, self.env, self.stderr, self.sandbox, screen=True)
             with _lock:
                 self.proc = proc
                 if _pending is not self:

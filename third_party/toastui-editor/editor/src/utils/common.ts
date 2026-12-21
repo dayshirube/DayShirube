@@ -114,14 +114,21 @@ export function escapeTextForLink(text: string) {
   });
 }
 
-// Text with math in it is escaped around the math only.
+// Footnote marks "[^1]" and notes "[^1]: ..." (app/js/core/md-footnotes.js) stay as written.
+const reFootnote = /\[\^[^\]\s]+\]:?/g;
+
+// Text with math or footnotes in it is escaped around them only.
 export function escape(text: string) {
   let result = '';
   let from = 0;
+  const kept = [...text.matchAll(reMath), ...text.matchAll(reFootnote)].sort(
+    (a, b) => a.index! - b.index!
+  );
 
-  for (const math of text.matchAll(reMath)) {
-    result += escapePlain(text.slice(from, math.index)) + math[0];
-    from = math.index! + math[0].length;
+  for (const match of kept) {
+    if (match.index! < from) continue;
+    result += escapePlain(text.slice(from, match.index)) + match[0];
+    from = match.index! + match[0].length;
   }
 
   return result + escapePlain(text.slice(from));

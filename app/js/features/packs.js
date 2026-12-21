@@ -1091,7 +1091,7 @@ function viewPacks() {
       ${manage || create ? "" : `<div class="pk-search" role="search">
         <label for="packSearch">${I.search}<span class="pk-sr-only">${tr("パックを検索")}</span></label>
         <input type="search" id="packSearch" value="${esc(packSearchQuery)}" placeholder="${tr("パックを検索")}" autocomplete="off">
-        <button type="button" data-pk-search-clear aria-label="${tr("検索をクリア")}" hidden>${I.x}</button>
+        ${xBtn("data-pk-search-clear hidden", tr("検索をクリア"))}
       </div>`}
     </header>
     ${create ? packCreate(official, packs.filter((p) => !p.official)) : manage ? packManage(official, packs.filter((p) => !p.official)) : `

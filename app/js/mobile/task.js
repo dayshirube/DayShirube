@@ -52,7 +52,7 @@ function openMobileTaskAdd() {
   const last = localStorage.getItem("focus-add-proj");
   const selected = projects.find((project) => project.id === last)
     || projects.find((project) => project.id === "misc") || projects[0];
-  const sheet = openSheet(`<div class="m-sheet-head"><b>${label}</b><button type="button" class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+  const sheet = openSheet(`<div class="m-sheet-head"><b>${label}</b>${mClose()}</div>
     <div class="m-sheet-body">
       <form class="m-edit" data-mobile-task-form>
         <label>${tr("タイトル")}<input class="m-input" name="title" type="text" maxlength="200" required></label>
@@ -135,7 +135,7 @@ function taskSheetHtml(t) {
         <div class="m-edit-foot"><button type="button" class="m-btn ghost" data-task-edit="">${tr("やめる")}</button><button class="m-btn" type="submit">${k === "waiting" && t.status !== "waiting" ? tr("待ちにする") : tr("保存")}</button></div></form>`
     : `<textarea class="m-inline" data-inline="${k}" rows="1" maxlength="300" placeholder="${esc(ph)}" aria-label="${esc(label)}" enterkeyhint="done">${esc(val || "")}</textarea>`;
   return `<div class="m-sheet-head" style="--pc:${t.pc}"><div class="m-task-top"><i class="dot"></i><span class="m-proj">${esc(t.proj.name || "")}</span><span class="m-task-id">${esc(t.id)}</span></div>
-      <button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+      ${mClose()}</div>
     <div class="m-sheet-body">
       <h2 class="m-ts-title">${esc(t.title)}</h2>
       <div class="m-task-meta">${dueBadge(t)}${PRI_JA[t.priority] ? `<span class="badge">${tr(PRI_JA[t.priority])}</span>` : ""}${t.estimate_h ? `<span class="badge">${tr("見積")} ${esc(t.estimate_h)}${tr("時間")}</span>` : ""}</div>

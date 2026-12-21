@@ -47,9 +47,21 @@ const segSelect = (root, attr, cur) => root.querySelectorAll(`[${attr}]`).forEac
   const on = button.getAttribute(attr) === String(cur);
   button.classList.toggle("on", on); button.setAttribute("aria-pressed", String(on));
 });
-// Close (x) button. `escKey` adds the Esc hint; `submit` closes the surrounding <form method="dialog">.
-const closeBtn = (attrs = "", { cls = "sm", escKey = false, submit = false } = {}) =>
-  `<button type="${submit ? "submit" : "button"}" class="icon-btn${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(tr("閉じる"))}" title="${esc(tr(escKey ? "閉じる（Esc）" : "閉じる"))}">${I.x}</button>`;
+// Close (x) button: use this for every x that closes, hides or folds something. `escKey` adds the Esc hint;
+// `submit` closes the surrounding <form method="dialog">. `label` replaces "閉じる"; `tip` shows a data-tip balloon instead of the title.
+const closeBtn = (attrs = "", { cls = "sm", escKey = false, submit = false, label = "閉じる", tip = "" } = {}) =>
+  `<button type="${submit ? "submit" : "button"}" class="icon-btn${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(tr(label))}" ${tip ? `data-tip="${esc(tr(tip))}"` : `title="${esc(tr(escKey && label === "閉じる" ? "閉じる（Esc）" : label))}"`}>${I.x}</button>`;
+// Small x inside a chip, tab or input (remove this item / clear the field). Standalone x buttons use closeBtn(attrs, { label }).
+const xBtn = (attrs = "", label = "外す", cls = "") =>
+  `<button type="button" class="ds-x${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(label)}" title="${esc(label)}">${I.x}</button>`;
+// Bar for a share of something. tone: "warn" (watch out), "crit" (at the limit) or "good"; color: a category color instead of the accent.
+// marks: positions in % for marker lines, each a number or [position, "soft"]. Without a title the number next to the bar is what gets read out.
+const barLine = (pct, { tone = "", color = "", marks = [], slim = false, cls = "", title = "" } = {}) => {
+  const at = (value) => Math.max(0, Math.min(100, +value || 0));
+  return `<span class="ds-track${slim ? " slim" : ""}${cls && ` ${cls}`}"${title ? ` title="${esc(title)}"` : ' aria-hidden="true"'}><i${tone && ` class="${tone}"`} style="width:${at(pct)}%${color && `;--bar:${esc(color)}`}"></i>${marks.map((mark) => {
+    const [value, kind = ""] = [mark].flat();
+    return `<em${kind && ` class="${kind}"`} style="left:${at(value)}%"></em>`; }).join("")}</span>`;
+};
 // お知らせの1行（kind: info・warn・ok）。action は右端に置くボタンなどの HTML
 const notice = (kind, body, action = "") => `<div class="notice ${kind}" role="status">${{ ok: I.check, info: I.clock }[kind] || I.alert}<span>${body}</span>${action}</div>`;
 // 確認番号（スマホの登録・PC をアカウントにつなぐ）。4桁ずつ区切って大きく出し、横のボタンで番号だけ（区切りなし）をコピーする
@@ -61,7 +73,7 @@ const vtName = (t) => `view-transition-name:t-${String(t.id).replace(/[^\w-]/g, 
 // 親子の表示
 const crumb = (t) => t.parentT ? `<button class="t-crumb" data-open-task="${esc(t.parentT.id)}" title="${tr("親タスクを開く")}">${I.corner}<span class="task-id">${esc(t.parentT.id)}</span><span>${esc(t.parentT.title)}</span></button>` : "";
 const kidsDone = (t) => t.kids.filter((k) => k.status === "done").length;
-const kidsBar = (t) => t.kids.length ? `<div class="t-kids-bar" title="${tr("子タスク {0}/{1} 完了", { 0: kidsDone(t), 1: t.kids.length })}"><i style="width:${Math.round((kidsDone(t) / t.kids.length) * 100)}%"></i></div><span class="t-kids-count">${tr("子")} ${kidsDone(t)}/${t.kids.length} ${tr("完了")}</span>` : "";
+const kidsBar = (t) => t.kids.length ? `${barLine((kidsDone(t) / t.kids.length) * 100, { cls: "t-kids-bar", color: "var(--pc, var(--accent))", title: tr("子タスク {0}/{1} 完了", { 0: kidsDone(t), 1: t.kids.length }) })}<span class="t-kids-count">${tr("子")} ${kidsDone(t)}/${t.kids.length} ${tr("完了")}</span>` : "";
 const kidRow = (k) => `<button class="t-kid st-${k.status}" data-open-task="${esc(k.id)}"><span class="t-kid-dot"></span><span class="task-id">${esc(k.id)}</span><span class="t-kid-title">${esc(k.title)}</span><small>${tr(STATUS[k.status] || "")}</small></button>`;
 const kidsList = (t) => t.kids.length ? `<div class="t-kids">${[...t.kids].sort((a, b) => (a.status === "done") - (b.status === "done") || String(a.id).localeCompare(String(b.id), undefined, { numeric: true })).map(kidRow).join("")}</div>` : "";
 function taskCard(t, i = 0, opts = {}) {
@@ -91,7 +103,7 @@ function taskCard(t, i = 0, opts = {}) {
 }
 // 親と子が同じ一覧にいるときは、子を親の下にまとめる
 function taskList(ts, opts = {}) {
-  if (!ts.length) return `<div class="empty">${opts.empty || tr("なし")}</div>`;
+  if (!ts.length) return `<div class="ds-empty-line">${opts.empty || tr("なし")}</div>`;
   const off = opts.offset || 0; const inList = new Set(ts.map((t) => t.id)); let n = 0;
   // 一覧の中でいちばん近い祖先（途中の親が一覧にいなくても、その上の祖先の下にまとめる）
   const nearestIn = (t) => { for (let a = t.parentT; a; a = a.parentT) if (inList.has(a.id)) return a; return null; };

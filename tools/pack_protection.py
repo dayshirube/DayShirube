@@ -94,7 +94,8 @@ class PackPaths:
             found = False
             prefix = True
             separator = ";"
-            for word in [*lexer, ";"]:
+            tokens = [*lexer, ";"]
+            for i, word in enumerate(tokens):
                 if not word or not set(word) <= set(";&|()\n"):
                     words.append(word)
                     continue
@@ -161,6 +162,12 @@ class PackPaths:
                 elif args[0] in ("eval", "source", ".") or any(a in ("cd", "pushd", "popd", "chdir") for a in args):
                     return unknown
                 if args[0] in ("if", "then", "else", "fi", "for", "while"):
+                    # A later control block cannot affect an already checked path.
+                    # Keep rejecting names inside or after unsupported control flow.
+                    if (found and prior in ("", ";", "&&")
+                            and not any(self.mentions(a) for a in args)
+                            and not any(self.mentions(a) for a in tokens[i + 1:])):
+                        return ""
                     return unknown
                 if not any(self.mentions(a) for a in args):
                     continue

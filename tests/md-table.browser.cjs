@@ -85,7 +85,7 @@ const launchChromium = require('./browser-launch.cjs');
   assert.match(await text(), /\| 1 \| 2 \|/);
   await modeMenu.click();
   await page.locator('[data-memo-mode="split"]').click();
-  await page.locator('[data-memo-new]').click();
+  await page.locator('[data-memo-new]').first().click();
   await page.waitForSelector(ww);
   assert.equal(await page.locator('#memoText, .memo-preview').count(), 0, '新規メモは見たまま編集で開く');
 

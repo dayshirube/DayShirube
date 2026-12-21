@@ -17,7 +17,11 @@
   const norm = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const shown = (el) => !!el?.isConnected && el.getClientRects().length > 0 && !el.closest("[data-guide-ui]");
-  let run = null;   // { spec, i, labels, ring, halo, bubble, el, raf, timer, onClick, onKey }
+  const POPOVER = typeof HTMLElement.prototype.showPopover === "function";
+  const SPRING = "cubic-bezier(.34, 1.4, .5, 1)", SMOOTH = "cubic-bezier(.22, 1, .36, 1)";
+  const moving = () => !REDUCE.matches;
+  const fx = (el, frames, opts) => { if (!moving() || !el?.animate) return null; try { return el.animate(frames, opts); } catch { return null; } };
+  let run = null;   // { spec, i, labels, ring, halo, bubble, el, raf, timer, onClick, onKey, onStep, onEnd }
 
   function clean(spec) {
     if (!spec || typeof spec !== "object" || !Array.isArray(spec.steps)) return null;
@@ -25,7 +29,7 @@
       : t && typeof t === "object" ? Object.fromEntries(["text", "in", "label", "selector"].filter((k) => typeof t[k] === "string").map((k) => [k, t[k].slice(0, 160)])) : null;
     const steps = spec.steps.slice(0, MAX_STEPS).map((s) => s && typeof s === "object" && {
       say: norm(s.say).slice(0, 400), go: (Array.isArray(s.go) ? s.go : s.go ? [s.go] : []).filter((x) => typeof x === "string").slice(0, 4).map((x) => norm(x).slice(0, 60)),
-      target: target(s.target), next: s.next === "click" ? "click" : "",
+      target: target(s.target), next: s.next === "click" ? "click" : "", screen: typeof s.screen === "string" ? norm(s.screen).slice(0, 60) : "",
     }).filter((s) => s && (s.say || s.target));
     return steps.length ? { title: norm(spec.title).slice(0, 80), steps } : null;
   }
@@ -81,8 +85,9 @@
         el = [...document.querySelectorAll(GO)].find((x) => shown(x) && norm(x.textContent).startsWith(name));
       }
       if (!el) return false;
-      if (!selected(el)) { el.click(); await wait(260); }
+      if (!selected(el)) { await point(el); el.click(); await wait(260); }
     }
+    if (run?.cursor) run.cursorOff = setTimeout(() => run?.cursor && css(run.cursor, { opacity: "0" }), 500);
     return true;
   }
 
@@ -100,68 +105,177 @@
     return b;
   }
   function layer() {
+    // Position and size follow a spring in frame(); CSS only fades
     const ring = make("div", { position: "fixed", left: "0", top: "0", pointerEvents: "none", zIndex: Z, borderRadius: "10px",
-      border: `2px solid ${accent()}`, boxShadow: "0 0 0 9999px rgba(15, 23, 42, .16)", transition: REDUCE.matches ? "none" : "transform .25s ease, width .25s ease, height .25s ease, opacity .2s",
+      border: `2px solid ${accent()}`, boxShadow: "0 0 0 9999px rgba(15, 23, 42, .16)", transition: moving() ? "opacity .25s, border-radius .3s" : "none",
       opacity: "0" });
     const halo = make("div", { position: "absolute", inset: "-2px", borderRadius: "inherit", border: `2px solid ${accent()}` });
     ring.append(halo);
     const bubble = make("div", { position: "fixed", left: "0", top: "0", zIndex: Z + 1, maxWidth: "320px", minWidth: "220px", boxSizing: "border-box",
       padding: "12px 14px", borderRadius: "12px", background: "var(--surface, #fff)", color: "var(--ink, #1f2937)", font: "var(--font, 14px system-ui, sans-serif)", fontSize: "14px",
       lineHeight: "1.55", border: "1px solid var(--line, rgba(0,0,0,.12))", boxShadow: "0 10px 30px rgba(15, 23, 42, .22)", opacity: "0",
-      transition: REDUCE.matches ? "none" : "opacity .2s, transform .25s ease" });
-    for (const el of [ring, bubble]) { el.dataset.guideUi = "1"; el.setAttribute("translate", "no"); }
-    ring.setAttribute("aria-hidden", "true");
+      transition: moving() ? "opacity .2s" : "none" });
+    // The bar on top fills as the steps go; the arrow points at the place. Both stay while the words change.
+    const track = make("div", { position: "relative", height: "3px", margin: "-12px -14px 10px", borderRadius: "12px 12px 0 0", overflow: "hidden", background: "var(--line, rgba(0,0,0,.08))" });
+    const bar = make("div", { height: "100%", width: "0", background: accent(), borderRadius: "0 3px 3px 0", transition: moving() ? `width .45s ${SMOOTH}` : "none" });
+    track.append(bar);
+    const content = make("div", { position: "relative" });
+    const arrow = make("div", { position: "absolute", width: "12px", height: "12px", left: "20px", background: "var(--surface, #fff)",
+      border: "1px solid var(--line, rgba(0,0,0,.12))", transform: "rotate(45deg)", display: "none", pointerEvents: "none" });
+    bubble.append(arrow, track, content);   // the arrow goes under the bar, so it reads as one shape
+    // The pointer that presses tabs for the person, so they see what the guide did
+    const cursor = make("div", { position: "fixed", left: "0", top: "0", zIndex: Z + 2, pointerEvents: "none", opacity: "0",
+      transition: moving() ? `transform .5s ${SMOOTH}, opacity .2s` : "none", filter: "drop-shadow(0 2px 3px rgba(15, 23, 42, .35))" });
+    cursor.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" style="display:block"><path d="M4 2.5 19.5 12l-6.8 1.6 3.9 7.1-2.6 1.4-3.9-7.2L5 19.6z" fill="#fff" stroke="#1f2937" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    for (const el of [ring, bubble, cursor]) {
+      el.dataset.guideUi = "1"; el.setAttribute("translate", "no");
+      // A popover sits in the top layer, so the light stays above modal dialogs and toasts; undo the browser's popover look
+      if (POPOVER) { el.popover = "manual"; css(el, { inset: "auto", left: "0", top: "0", margin: "0", overflow: "visible" }); }
+    }
+    css(ring, { padding: "0", background: "transparent" });
+    css(cursor, { padding: "0", background: "transparent", border: "0" });
+    ring.setAttribute("aria-hidden", "true"); cursor.setAttribute("aria-hidden", "true");
     bubble.setAttribute("role", "dialog");
-    document.body.append(ring, bubble);
-    if (!REDUCE.matches && halo.animate) halo.animate([{ opacity: 0.9, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.12)" }], { duration: 1400, iterations: Infinity, easing: "ease-out" });
-    return { ring, bubble };
+    fx(halo, [{ opacity: 0.9, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.12)" }], { duration: 1400, iterations: Infinity, easing: "ease-out" });
+    return { ring, halo, bubble, bar, content, arrow, cursor, spring: {} };
   }
   function fill(missing) {
-    const { spec, i, labels, bubble } = run, step = spec.steps[i], last = i === spec.steps.length - 1;
-    bubble.replaceChildren();
+    const { spec, i, labels, bubble, content } = run, step = spec.steps[i], last = i === spec.steps.length - 1;
+    const turned = run.filled !== i, forward = run.filled == null || i > run.filled;
+    run.filled = i;
+    content.replaceChildren();
+    run.bar.style.width = `${((i + 1) / spec.steps.length) * 100}%`;
     const head = make("div", { display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", opacity: ".7", marginBottom: "4px" });
     head.append(make("span", { flex: "1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, spec.title || ""), make("span", {}, `${i + 1} / ${spec.steps.length}`));
     const close = make("button", { border: "0", background: "transparent", color: "inherit", cursor: "pointer", fontSize: "16px", lineHeight: "1", padding: "0 2px" }, "×");
-    close.type = "button"; close.setAttribute("aria-label", labels.close); close.onclick = stop;
+    close.type = "button"; close.setAttribute("aria-label", labels.close); close.onclick = () => stop();
     head.append(close);
-    bubble.append(head, make("div", {}, step.say));
-    if (missing) bubble.append(make("div", { fontSize: "12px", marginTop: "6px", opacity: ".75" }, labels.missing));
+    const words = make("div", {}, step.say);
+    content.append(head, words);
+    if (missing) {
+      const note = make("div", { fontSize: "12px", marginTop: "6px", opacity: ".75" }, labels.missing);
+      content.append(note);
+      fx(note, [{ opacity: 0.4 }, { opacity: 0.85 }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
+    }
     const row = make("div", { display: "flex", justifyContent: "flex-end", gap: "6px", marginTop: "10px" });
     if (i > 0) { const back = button(labels.back); back.onclick = () => show(i - 1); row.append(back); }
     const next = button(last ? labels.done : labels.next, true);
-    next.onclick = () => (last ? stop() : show(i + 1));
+    next.onclick = () => (last ? stop("done") : show(i + 1));
     row.append(next);
-    bubble.append(row);
+    content.append(row);
     bubble.setAttribute("aria-label", step.say);
+    // The words slide in from the side the person is heading to
+    if (turned) fx(words, [{ opacity: 0, transform: `translateX(${forward ? 14 : -14}px)` }, { opacity: 1, transform: "none" }], { duration: 300, easing: SMOOTH });
   }
-  function place() {
+  // A soft spring: the light and the words glide to the next place and settle with a small overshoot
+  function spring(key, target, dt, snap) {
+    const o = run.spring[key] ||= { p: target, v: 0 };
+    if (snap || !moving()) { o.p = target; o.v = 0; return target; }
+    for (let t = dt; t > 0; t -= 16.7) { const f = Math.min(1, t / 16.7); o.v += ((target - o.p) * 0.15 - o.v * 0.32) * f; o.p += o.v * f; }
+    if (Math.abs(target - o.p) < 0.3 && Math.abs(o.v) < 0.3) { o.p = target; o.v = 0; }
+    return o.p;
+  }
+  function place(dt = 16.7) {
     if (!run) return;
-    const { ring, bubble } = run;
+    const { ring, bubble, arrow } = run;
     let el = run.el;
     if (el && !shown(el)) el = run.el = null;
-    const vw = innerWidth, vh = innerHeight, b = bubble.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight, bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+    const appear = bubble.style.opacity !== "1";
+    if (appear) css(bubble, { opacity: "1" });
+    const glide = (x, y) => {
+      bubble.style.transform = `translate(${spring("bx", x, dt, appear)}px, ${spring("by", y, dt, appear)}px)`;
+      if (appear) { bubble.style.transformOrigin = run.el ? "20px 0" : "50% 0"; fx(bubble, [{ scale: 0.88, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 380, easing: SPRING }); }
+    };
     if (!el) {
-      ring.style.opacity = "0";
-      css(bubble, { transform: `translate(${Math.max(8, (vw - b.width) / 2)}px, 16px)`, opacity: "1" });
+      ring.style.opacity = "0"; arrow.style.display = "none"; run.lit = false;
+      glide(Math.max(8, (vw - bw) / 2), 16);
       return;
     }
     const r = el.getBoundingClientRect(), pad = 5;
     const left = Math.max(2, r.left - pad), top = Math.max(2, r.top - pad);
-    css(ring, { transform: `translate(${left}px, ${top}px)`, width: `${Math.min(vw - 2, r.right + pad) - left}px`, height: `${Math.min(vh - 2, r.bottom + pad) - top}px`,
+    const land = !run.lit;   // the light was off: it lands here instead of gliding from far away
+    run.lit = true;
+    const x0 = spring("rx", left, dt, land), y0 = spring("ry", top, dt, land);
+    const w = spring("rw", Math.min(vw - 2, r.right + pad) - left, dt, land), h = spring("rh", Math.min(vh - 2, r.bottom + pad) - top, dt, land);
+    css(ring, { transform: `translate(${x0}px, ${y0}px)`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h)}px`,
       borderRadius: `${Math.min(18, (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 6) + pad)}px`, opacity: "1" });
-    const below = r.bottom + 14, above = r.top - 14 - b.height;
-    const y = below + b.height < vh - 8 ? below : above > 8 ? above : Math.max(8, vh - b.height - 8);
-    const x = Math.min(vw - b.width - 8, Math.max(8, r.left));
-    css(bubble, { transform: `translate(${x}px, ${y}px)`, opacity: "1" });
+    if (land) fx(ring, [{ scale: 1.35, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 460, easing: SPRING });
+    const below = r.bottom + 14, above = r.top - 14 - bh;
+    const under = below + bh < vh - 8, y = under ? below : above > 8 ? above : Math.max(8, vh - bh - 8);
+    const x = Math.min(vw - bw - 8, Math.max(8, r.left));
+    glide(x, y);
+    // The arrow points at the middle of the place, on the side that faces it
+    const facing = under || above > 8;
+    css(arrow, facing ? {
+      display: "block", left: `${Math.min(bw - 26, Math.max(14, r.left + Math.min(r.width, 240) / 2 - x - 6))}px`,
+      top: under ? "-7px" : "auto", bottom: under ? "auto" : "-7px",
+      borderWidth: under ? "1px 0 0 1px" : "0 1px 1px 0", borderStyle: "solid",
+    } : { display: "none" });
   }
-  function frame() { if (!run) return; place(); run.raf = requestAnimationFrame(frame); }
+  // A ring of light that spreads from a point (where the person or the guide pressed)
+  function ripple(x, y, big) {
+    if (!moving()) return;
+    const dot = make("div", { position: "fixed", left: `${x - 12}px`, top: `${y - 12}px`, width: "24px", height: "24px", borderRadius: "50%",
+      border: `2px solid ${accent()}`, background: big ? "transparent" : `color-mix(in srgb, ${accent()} 25%, transparent)`, pointerEvents: "none", zIndex: Z + 2 });
+    dot.dataset.guideUi = "1"; dot.setAttribute("aria-hidden", "true");
+    if (POPOVER) { dot.popover = "manual"; css(dot, { inset: "auto", left: `${x - 12}px`, top: `${y - 12}px`, margin: "0", padding: "0", overflow: "visible" }); }
+    host().append(dot);
+    if (POPOVER) try { dot.showPopover(); } catch { /* shown */ }
+    const a = fx(dot, [{ transform: "scale(.4)", opacity: 0.9 }, { transform: `scale(${big ? 4 : 2.6})`, opacity: 0 }], { duration: big ? 700 : 520, easing: "cubic-bezier(.2, .7, .3, 1)" });
+    setTimeout(() => dot.remove(), big ? 720 : 540);
+    return a;
+  }
+  async function point(el) {
+    if (!run?.cursor || !moving()) return;
+    const c = run.cursor, r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 60), y = r.top + r.height / 2;
+    clearTimeout(run.cursorOff);
+    if (c.style.opacity !== "1") {   // appear near the words, then travel
+      const b = run.bubble.getBoundingClientRect();
+      css(c, { transition: "none", transform: `translate(${b.width ? b.left + b.width / 2 : x + 80}px, ${b.width ? b.top + 20 : y + 80}px)` });
+      c.getBoundingClientRect();
+      css(c, { transition: `transform .5s ${SMOOTH}, opacity .2s`, opacity: "1" });
+    }
+    c.style.transform = `translate(${x - 4}px, ${y - 3}px)`;
+    await wait(520);
+    if (!run) return;
+    fx(c.firstElementChild, [{ transform: "scale(1)" }, { transform: "scale(.8)" }, { transform: "scale(1)" }], { duration: 240, easing: "ease-out" });
+    ripple(x, y);
+    await wait(140);
+  }
+  // A modal dialog makes the rest of the page inert and covers it: the light and its buttons must live inside the top one
+  function host() {
+    let top = null;
+    try { for (const d of document.querySelectorAll("dialog[open]")) if (d.matches(":modal")) top = d; } catch { /* no :modal support */ }
+    return top || document.body;
+  }
+  function mount() {
+    const { ring, bubble, cursor } = run, to = host();
+    if (ring.parentElement === to && bubble.parentElement === to && ring.isConnected) return;
+    to.append(ring, bubble, cursor);
+    if (POPOVER) for (const el of [ring, bubble, cursor]) { try { el.showPopover(); } catch { /* already shown */ } }
+  }
+  function frame(now) {
+    if (!run) return;
+    const dt = run.t && now ? Math.min(64, now - run.t) : 16.7;
+    run.t = now;
+    mount(); place(dt);
+    run.raf = requestAnimationFrame(frame);
+  }
 
   // ---------- Steps ----------
   async function show(i) {
     if (!run) return;
+    if (run.away.includes(i)) {   // this step is on another screen: hand over to the app, which opens it and goes on there
+      const onAway = run.onAway;
+      run.onEnd = null; stop();
+      try { onAway?.(i); } catch { /* the chat beside it was closed */ }
+      return;
+    }
     const turn = run.turn = (run.turn || 0) + 1, step = run.spec.steps[i];
     run.i = i; run.el = null; clearTimeout(run.timer);
     fill(false);
+    try { run.onStep?.(i, run.spec.steps.length); } catch { /* the chat beside it was closed */ }
     if (step.go.length) await go(step.go);
     if (!run || run.turn !== turn) return;
     if (!step.target) { place(); return; }
@@ -177,31 +291,65 @@
     reveal(el);
   }
   function reveal(el) {
+    if (run.lit && run.el !== el) {   // gliding to a new place: ping when it arrives
+      const halo = run.halo;
+      setTimeout(() => fx(halo, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.3)" }], { duration: 600, easing: "ease-out" }), 380);
+    }
     run.el = el;
     const r = el.getBoundingClientRect();
     if (r.top < 60 || r.bottom > innerHeight - 140) el.scrollIntoView({ block: "center", behavior: REDUCE.matches ? "auto" : "smooth" });
     el.focus?.({ preventScroll: true });
   }
 
-  function stop() {
+  // Finished: a few sparks fly out of the place (or the words) and fade
+  function burst(r) {
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    ripple(x, y, true);
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 + Math.random() * 0.4, d = 46 + Math.random() * 34, size = 5 + Math.random() * 4;
+      const dot = make("div", { position: "fixed", left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px`, borderRadius: "50%",
+        background: k % 3 ? accent() : "var(--good, #16a34a)", pointerEvents: "none", zIndex: Z + 2 });
+      dot.dataset.guideUi = "1";
+      if (POPOVER) { dot.popover = "manual"; css(dot, { inset: "auto", left: `${x - size / 2}px`, top: `${y - size / 2}px`, margin: "0", padding: "0", border: "0" }); }
+      host().append(dot);
+      if (POPOVER) try { dot.showPopover(); } catch { /* shown */ }
+      fx(dot, [{ transform: "translate(0, 0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) scale(.3)`, opacity: 0 }],
+        { duration: 620 + Math.random() * 200, easing: "cubic-bezier(.15, .8, .3, 1)" });
+      setTimeout(() => dot.remove(), 860);
+    }
+  }
+  function stop(how) {
     if (!run) return;
-    const { ring, bubble, raf, timer, onClick, onKey } = run;
+    const { ring, bubble, cursor, raf, timer, cursorOff, onClick, onKey, onEnd, el, lit } = run;
+    const done = how === "done" && moving(), spot = done && (lit && el?.isConnected ? ring : bubble).getBoundingClientRect();
     run = null;
-    cancelAnimationFrame(raf); clearTimeout(timer);
+    cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(cursorOff);
     removeEventListener("click", onClick, true); removeEventListener("keydown", onKey, true);
-    ring.remove(); bubble.remove();
+    if (moving()) {   // fade out; what is leaving is no longer the guide on screen
+      for (const x of [ring, bubble, cursor]) { x.dataset.guideUi = "out"; x.removeAttribute("role"); }
+      if (spot) burst(spot);
+      fx(bubble, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.94 }], { duration: 200, easing: "ease-in", fill: "forwards" });
+      fx(ring, [{ opacity: Number(ring.style.opacity) || 0, scale: 1 }, { opacity: 0, scale: done ? 1.12 : 1.04 }], { duration: done ? 420 : 220, easing: "ease-out", fill: "forwards" });
+      fx(cursor, [{ opacity: Number(cursor.style.opacity) || 0 }, { opacity: 0 }], { duration: 150, fill: "forwards" });
+      setTimeout(() => { ring.remove(); bubble.remove(); cursor.remove(); }, done ? 440 : 240);
+    } else { ring.remove(); bubble.remove(); cursor.remove(); }
+    try { onEnd?.(); } catch { /* the chat beside it was closed */ }
   }
   function start(raw, opts = {}) {
+    if (run) run.onEnd = null;   // replaced, not ended: the new guide reports its own steps
     stop();
     const spec = clean(raw);
     if (!spec) return false;
     const labels = { ...DEFAULT_LABELS, ...(opts.labels || {}) };
-    run = { spec, labels, i: 0, ...layer() };
+    run = { spec, labels, i: 0, onStep: opts.onStep, onEnd: opts.onEnd, onAway: opts.onAway,
+      away: Array.isArray(opts.away) ? opts.away.filter(Number.isInteger) : [], ...layer() };
     run.onClick = (e) => {
       const step = run?.spec.steps[run.i];
       if (!step || step.next !== "click" || !run.el || !(e.target instanceof Node) || !run.el.contains(e.target)) return;
       const i = run.i;
-      setTimeout(() => { if (run && run.i === i) (i < run.spec.steps.length - 1 ? show(i + 1) : stop()); }, 350);
+      ripple(e.clientX, e.clientY);
+      fx(run.ring, [{ scale: 1 }, { scale: 0.95 }, { scale: 1.03 }, { scale: 1 }], { duration: 380, easing: "ease-out" });
+      setTimeout(() => { if (run && run.i === i) (i < run.spec.steps.length - 1 ? show(i + 1) : stop("done")); }, 350);
     };
     run.onKey = (e) => { if (e.key === "Escape") stop(); };
     addEventListener("click", run.onClick, true);
@@ -212,7 +360,7 @@
   }
 
   // ---------- Handing over to a pack frame ----------
-  let packFrame = null;   // the pack frame that runs the current guide, when the page is a pack
+  let packFrame = null, packOpts = null;   // the pack frame that runs the current guide, when the page is a pack
   function viewFrame() {
     const view = document.getElementById("view");
     return view && [...view.querySelectorAll("iframe[data-pack-frame]")].find((f) => f.getClientRects().length) || null;
@@ -221,8 +369,8 @@
     stopAll();
     const frame = viewFrame();
     if (!frame) return start(spec, opts);
-    packFrame = frame;
-    const message = { dayshirube: 1, guide: { spec, at: opts.at || 0, labels: opts.labels || {} } };
+    packFrame = frame; packOpts = opts;
+    const message = { dayshirube: 1, guide: { spec, at: opts.at || 0, labels: opts.labels || {}, away: opts.away || [] } };
     for (let end = Date.now() + 8000; Date.now() < end && packFrame === frame; await wait(300)) {
       if (frame.dataset.guideAck === "1") return true;
       frame.contentWindow?.postMessage(message, "*");
@@ -231,23 +379,33 @@
   }
   function stopAll() {
     stop();
-    if (packFrame) { packFrame.dataset.guideAck = ""; packFrame.contentWindow?.postMessage({ dayshirube: 1, guideStop: 1 }, "*"); packFrame = null; }
+    if (packFrame) {
+      const end = packOpts?.onEnd;
+      packFrame.dataset.guideAck = ""; packFrame.contentWindow?.postMessage({ dayshirube: 1, guideStop: 1 }, "*"); packFrame = packOpts = null;
+      try { end?.(); } catch { /* the chat beside it was closed */ }
+    }
   }
 
   if (INFRAME) {
     addEventListener("message", (e) => {
       if (e.source !== parent || !e.data || e.data.dayshirube !== 1) return;
-      if (e.data.guideStop) { stop(); return; }
+      if (e.data.guideStop) { if (run) run.onEnd = null; stop(); return; }   // the app stopped it and knows
       const g = e.data.guide;
       if (!g || typeof g !== "object") return;
       parent.postMessage({ dayshirube: 1, guideAck: 1 }, "*");
-      if (run?.raw !== JSON.stringify(g)) { start(g.spec, g); if (run) run.raw = JSON.stringify(g); }
+      const tell = (data) => parent.postMessage({ dayshirube: 1, ...data }, "*");   // progress for the chat card
+      if (run?.raw !== JSON.stringify(g)) {
+        start(g.spec, { ...g, onStep: (i) => tell({ guideStep: i }), onEnd: () => tell({ guideEnd: 1 }), onAway: (i) => tell({ guideAway: i }) });
+        if (run) run.raw = JSON.stringify(g);
+      }
     });
   } else {
     addEventListener("message", (e) => {
-      if (!e.data || e.data.dayshirube !== 1 || e.data.guideAck !== 1) return;
-      const frame = [...document.querySelectorAll("iframe[data-pack-frame]")].find((f) => f.contentWindow === e.source);
-      if (frame && frame === packFrame) frame.dataset.guideAck = "1";
+      if (!e.data || e.data.dayshirube !== 1 || !packFrame || packFrame.contentWindow !== e.source) return;
+      if (e.data.guideAck === 1) packFrame.dataset.guideAck = "1";
+      else if (Number.isInteger(e.data.guideStep)) { try { packOpts?.onStep?.(e.data.guideStep); } catch { /* closed */ } }
+      else if (Number.isInteger(e.data.guideAway)) { const away = packOpts?.onAway; packFrame.dataset.guideAck = ""; packFrame = packOpts = null; try { away?.(e.data.guideAway); } catch { /* closed */ } }
+      else if (e.data.guideEnd === 1) { const end = packOpts?.onEnd; packFrame.dataset.guideAck = ""; packFrame = packOpts = null; try { end?.(); } catch { /* closed */ } }
     });
   }
 

@@ -5,7 +5,7 @@
  * 録音中であることは Teams の相手には出ない。始める前に一言、同意をもらう（開始の画面で文面をコピーできる）。 */
 "use strict";
 
-const REC = { on: false, list: null, loading: false, open: false };
+const REC = { on: false, list: null, loading: false, open: true };
 const REC_SAY = {
   ja: "メモ用に、この会議を録音させてもらってもいいですか？（自分の議事録を作るためだけに使います）",
   en: "Would you mind if I record this meeting? It's only for my own notes.",
@@ -14,7 +14,7 @@ const recFmt = (ms) => { const s = Math.max(0, Math.round((ms || 0) / 1000)); co
 const recSize = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round((b || 0) / 1e3)) + " KB";
 const recKey = (c) => c ? `${c.date}|${c.time}|${c.title}` : "";
 // 種類: mic＝自分の声だけ（すぐ始まる。画面の共有なし）／ meeting＝会議の録音（相手の声も。画面の共有を通す）／ video＝録画
-const recLabel = (k) => k === "video" ? tr("録画") : k === "meeting" ? tr("会議の録音") : tr("録音");
+const recLabel = (k, translate = tr) => translate(k === "video" ? "録画" : k === "meeting" ? "会議の録音" : "録音");
 
 async function loadRecs(force = false) {
   if (!SERVED || REC.loading || (REC.list && !force)) return;
@@ -27,6 +27,42 @@ function recsForMemo(c) {
   if (!c || !REC.list) return [];
   const k = recKey(c.context);
   return REC.list.filter((r) => (c.id && r.memo === c.id) || (k && recKey(r.context) === k));
+}
+
+// Recordings no note in the list shows (stopped by a crash, or their note was deleted). The list offers to put them in a note.
+function recOrphans() {
+  if (!REC.list || !MEMO.list) return [];
+  const notes = MEMO.list.filter((m) => !m.source);
+  const ids = new Set(notes.map((m) => m.id)), slots = new Set(notes.map((m) => recKey(m.context)).filter(Boolean));
+  const shown = new Set(recsForMemo(MEMO.cur).map((r) => r.id));
+  return REC.list.filter((r) => r.status !== "recording" && !shown.has(r.id) && !ids.has(r.memo) && !slots.has(recKey(r.context)));
+}
+const recWhen = (r) => r.started.slice(5, 16).replace("-", "/").replace("T", " ");
+const recTitle = (r, translate = tr) => `${recLabel(r.kind, translate)} ${recWhen(r)}`;
+const recIcon = (r) => r.kind === "video" ? I.circle : I.mic;
+// Put a recording in the note it was started from. A note that was never saved is saved here, even when it is blank.
+async function recAttach(r, c) {
+  if (c) {
+    while (c.saving || (MEMO.busy && MEMO.cur === c)) await new Promise((res) => setTimeout(res, 50));   // never create the note twice
+    if (!c.id && MEMO.cur !== c) c = null;   // the unsaved note was discarded: do not bring its text back
+  }
+  let id = c?.id;
+  if (!id) {
+    const text = c?.text || "", title = c?.title || (text.trim() ? "" : recTitle(r)), parent = c?.parent || "";
+    if (c) c.saving = true;   // makes the automatic save wait
+    try {
+      const s = await api("/api/memo", { action: "save", title, text, parent, context: c ? c.context : r.context, quiet: true });
+      id = s.memo.id; MEMO.list = s.memos;
+      if (c) {
+        if (!c.title) c.title = title;
+        Object.assign(c, { id, meta: s.memo.meta, saved: text, savedTitle: title, savedParent: parent });
+        if (s.memo.text != null && c.text === text) { c.text = c.saved = s.memo.text; MEMO.edText = null; loadSecrets(true); }
+        c.dirty = memoDirty(c); if (MEMO.cur === c) memoDraftSave();
+      }
+    } finally { if (c) { c.saving = false; if (c.again || c.dirty) { c.again = false; memoAutoQueue(); } } }
+  }
+  await api("/api/recording", { action: "link", id: r.id, memo: id });
+  return id;
 }
 
 // ---------- 開始の前（会議の録音だけ）: 画面の共有の選び方と、同意の一言 ----------
@@ -150,8 +186,11 @@ async function recDone(R) {
   clearInterval(REC.tick);
   try {
     const m = await api("/api/recording", { action: "stop", id: R.id, duration_ms: R.dur || Date.now() - R.t0 });
-    toast(tr("{0}を保存しました（{1}・{2}）", { 0: recLabel(R.kind), 1: recFmt(m.duration_ms), 2: recSize(m.size) }));
-    if (!R.memo && R.memoObj?.id) await api("/api/recording", { action: "link", id: R.id, memo: R.memoObj.id }).catch(() => {});   // 録音中に保存したメモに結びつける
+    const memo = R.memo || await recAttach(m, R.memoObj);
+    REC.open = true;
+    const here = route() === "memo" && MEMO.cur?.id === memo;
+    toast(tr("{0}を保存しました（{1}・{2}）", { 0: recLabel(R.kind), 1: recFmt(m.duration_ms), 2: recSize(m.size) }), "ok",
+      here ? null : { lead: "", label: tr("メモを開く"), run: () => { location.hash = "#/memo"; memoOpen(memo); } });
   } catch (e) { toast(tr("止める処理に失敗しました（録音のファイルは残っています）: {0}", { 0: e.message }), "err"); }
   Object.assign(REC, { on: false, cur: null });
   recBar(); loadRecs(true);
@@ -209,30 +248,53 @@ function recBarHtml(c) {
   const btns = REC.on ? `<button class="btn sm rec-on" data-rec-stop title="${tr("{0}を止めて保存", { 0: recLabel(REC.kind) })}">${tr("{0}{1}中 ■", { 0: I.circle, 1: recLabel(REC.kind) })}</button>`
     : `<button class="btn sm" data-rec-start="mic" title="${tr("マイクで録音（自分の声・対面の会話）。すぐ始まる")}">${tr("{0}録音", { 0: I.mic })}</button>
        <button class="btn sm" data-rec-start="video" title="${tr("自分の作業を録画（選んだ画面・ウィンドウ・タブ＋マイクの声）。渡せる動画ファイルにする")}">${tr("{0}録画", { 0: I.circle })}</button>`;
-  const list = mine.length ? `<button class="badge ${REC.open ? "on" : ""}" data-rec-toggle title="${tr("このメモ（会議の枠）の録音・録画")}">${tr("{0}録音 {1}", { 0: I.play, 1: mine.length })}</button>` : "";
+  const list = mine.length ? `<button class="badge ${REC.open ? "on" : ""}" data-rec-toggle aria-expanded="${REC.open}" title="${tr("このメモ（会議の枠）の録音・録画")}">${tr("{0}録音・録画 {1}", { 0: I.play, 1: mine.length })}</button>` : "";
   return btns + list;
+}
+// In the list of notes: a mark on notes that have recordings
+function recMark(m) {
+  const mine = recsForMemo(m); if (!mine.length) return "";
+  const label = tr("録音・録画 {0}件", { 0: mine.length });
+  return `<span class="rec-mark" role="img" title="${label}" aria-label="${label}">${recIcon(mine[0])}</span>`;
+}
+// Above the list of notes: recordings that are in no note
+function recOrphanHtml() {
+  const list = recOrphans(); if (!list.length) return "";
+  return `<div class="rec-orphans"><div class="memo-day">${tr("メモに入っていない録音・録画")}</div>${list.map((r) => `<div class="rec-orphan">
+      <span class="rec-orphan-t" title="${esc(recTitle(r))}"><b>${recIcon(r)}${esc(recWhen(r))}</b><small>${r.duration_ms ? recFmt(r.duration_ms) + " · " : ""}${recSize(r.size)}</small></span>
+      <button type="button" class="btn sm" data-rec-note="${esc(r.id)}">${tr("メモにする")}</button>
+      <button type="button" class="icon-btn sm" data-rec-del="${esc(r.id)}" title="${tr("削除")}" aria-label="${tr("削除")}">${I.trash}</button></div>`).join("")}</div>`;
 }
 function recListHtml(c) {
   if (!REC.open) return "";
   const mine = recsForMemo(c); if (!mine.length) return "";
   const st = { recording: tr("録音中"), interrupted: tr("中断（途中まで）"), done: "" };
-  return `<div class="rec-list">${mine.map((r) => `<div class="rec-item">
+  return `<div class="rec-list">${mine.map((r) => `<div class="rec-item" data-rec-item="${esc(r.id)}">
       <div class="rec-item-h"><b>${r.kind === "video" ? "🎬" : "🎙"} ${esc(r.started.slice(5, 16).replace("T", " "))}</b>
         <span class="sub">${r.duration_ms ? recFmt(r.duration_ms) + " · " : ""}${recSize(r.size)}${r.sys_audio ? "" : tr(" · 自分の声だけ")}</span>
         ${st[r.status] ? `<span class="badge st-waiting">${st[r.status]}</span>` : ""}
         <span class="memo-spacer"></span>
+        ${rectBtnHtml(r)}
         <a class="btn sm" href="/rec-file/${encodeURIComponent(r.id)}?dl=1" download>${tr("保存")}</a>
         <button class="icon-btn sm" data-rec-del="${esc(r.id)}" title="${tr("削除")}" aria-label="${tr("削除")}" ${r.status === "recording" && REC.cur?.id === r.id ? "disabled" : ""}>${I.trash}</button></div>
       ${r.status === "recording" && REC.cur?.id === r.id ? "" : r.kind === "video" ? `<video controls preload="metadata" src="/rec-file/${encodeURIComponent(r.id)}"></video>` : `<audio controls preload="metadata" src="/rec-file/${encodeURIComponent(r.id)}"></audio>`}
-    </div>`).join("")}<div class="sub rec-note">${tr("置き場: data/recordings/（Git に入れない）。{0}", { 0: REC_KEEP_NOTE() })}</div></div>`;
+    </div>`).join("")}<div class="sub rec-note">${REC_KEEP_NOTE()}</div></div>`;
 }
-const REC_KEEP_NOTE = () => { const d = P?.preferences?.recordings_keep_days ?? 30; return +d > 0 ? tr("{0}日で自動で消えます（profile の preferences.recordings_keep_days）", { 0: d }) : tr("自動では消しません"); };
+const REC_KEEP_NOTE = () => { const d = P?.preferences?.recordings_keep_days ?? 0; return +d > 0 ? tr("{0}日で自動で消えます", { 0: d }) : tr("自動では消しません"); };
 
 document.addEventListener("click", async (e) => {
   if (!(e.target instanceof Element)) return;
   const s = e.target.closest("[data-rec-start]"); if (s) { recStart(s.dataset.recStart); return; }
   if (e.target.closest("[data-rec-stop]")) { recStop(); return; }
   if (e.target.closest("[data-rec-toggle]")) { REC.open = !REC.open; render(false); return; }
+  const n = e.target.closest("[data-rec-note]");
+  if (n) {
+    const r = REC.list?.find((x) => x.id === n.dataset.recNote); if (!r || n.disabled) return;
+    n.disabled = true;
+    try { const memo = await recAttach(r, null); REC.open = true; await loadRecs(true); await memoOpen(memo); }
+    catch (err) { n.disabled = false; toast(tr("メモにできませんでした: {0}", { 0: err.message }), "err"); }
+    return;
+  }
   const d = e.target.closest("[data-rec-del]");
   if (d) {
     if (!await askOk(tr("この録音を削除しますか？（元に戻せません）"))) return;

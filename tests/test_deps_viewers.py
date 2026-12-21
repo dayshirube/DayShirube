@@ -40,34 +40,16 @@ class ViewerUpdateTest(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         self.fetch(name, spec, {member: unknown, "package/notice.txt": before})
 
-    def test_editor_refresh_preserves_empty_tasks_and_checksum(self):
+    def test_editor_is_ours(self):
         vendor = Path(__file__).resolve().parents[1] / "app/vendor"
         name = "@toast-ui/editor"
-        key = "toastui-editor-all.min.js"
-        spec = json.loads((vendor / "VENDOR.json").read_text())[name]
-        installed = (vendor / key).read_bytes()
-        self.assertEqual(hashlib.sha256(installed).hexdigest(), spec["sha256"][key])
-        source = installed
-        for old, new in reversed(deps._TOAST_CHANGES):
-            self.assertEqual(source.count(new), 1)
-            source = source.replace(new, old)
-        # Put a stand-in for the old sanitizer back. Its digest replaces the real one.
-        start, end, _ = deps._TOAST_PURIFY
-        shared = b"368:function(e){e.exports=window.DOMPurify"
-        self.assertEqual(source.count(shared + end), 1)
-        self.assertNotIn(b"DOMPurify 2.", installed)
-        carried = start + b"| stand-in */\ne.exports=old()"
-        source = source.replace(shared + end, carried + end)
-        fetched = {"urls": {key: spec["urls"][key]}}
-        with patch.object(deps, "_get", return_value=source):
-            with self.assertRaisesRegex(RuntimeError, "sanitizer"):   # not the copy that was reviewed
-                deps._fetch_files(name, fetched, spec["version"])
-            with patch.object(deps, "_TOAST_PURIFY", (start, end, hashlib.sha256(carried).hexdigest())):
-                files = deps._fetch_files(name, fetched, spec["version"])
-        self.assertEqual(files[key], installed)
-        with patch.object(deps, "_get", return_value=installed):
-            with self.assertRaises(RuntimeError):
-                deps._fetch_files(name, {"urls": {key: spec["urls"][key]}}, spec["version"])
+        spec = json.loads((vendor / "VENDOR.json").read_text(encoding="utf-8"))[name]
+        for key, digest in spec["sha256"].items():
+            self.assertEqual(hashlib.sha256((vendor / key).read_bytes()).hexdigest(), digest, key)
+        self.assertNotIn(b"google-analytics", (vendor / "toastui-editor-all.min.js").read_bytes())
+        self.assertEqual(deps.pkg_meta(name, spec), {})   # never replaced by a download
+        with self.assertRaisesRegex(RuntimeError, "npm run build"):
+            deps.fetch([name])
 
     def test_worker_must_be_unique(self):
         for count in (0, 2):

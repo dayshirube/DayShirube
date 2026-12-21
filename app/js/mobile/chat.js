@@ -12,12 +12,12 @@ const typeOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const elapsed = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? tr("{count}秒", { count: s }) : tr("{minutes}分{seconds}秒", { minutes: Math.floor(s / 60), seconds: String(s % 60).padStart(2, "0") }); };
 const PHASE = {
   start: () => tr("起動中…"), think: () => tr("考え中…"), after: () => tr("結果を読んで考え中…"), write: () => tr("返事を書いています…"),
-  prep: (r) => tr("{0} を準備中…", { 0: r.pname || tr("ツール") }), tool: (r) => tr("{0} を実行中", { 0: r.pname || tr("ツール") }),
+  prep: (r) => tr("{0} を準備中…", { 0: r.pname || tr("ツール") }), tool: (r) => r.pname === "cua_repl.js" ? tr("ブラウザーで操作中") : tr("{0} を実行中", { 0: r.pname || tr("ツール") }),
 };
 const IC_LIST = '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>';
 const IC_NEW = '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.5A8 8 0 1 1 21 12z"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
 const IC_CLIP = '<svg viewBox="0 0 24 24"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
-const IC_EYE = '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const IC_EYE = I.eye;
 const IC_STOP = '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
 const scrollEnd = () => requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
 const nearEnd = () => innerHeight + scrollY >= document.body.scrollHeight - 160;
@@ -36,9 +36,9 @@ function mobileModelOptions(agent) {
     agent.id === "bridge-ai" ? "自動で選ぶ" : "既定");
 }
 const curModel = () => mobileModelOptions(curAgent()).some(([v]) => v === M.chat.model) ? M.chat.model : "";
-const IC_MODEL = '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>';   // PC の画面の spark
-const IC_EFFORT = '<svg viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-7 0-3.5-2.5-6-4-8-.5 2-1.5 3-3 3 0-3-1-6-4-8 0 4-5 7-5 13 0 4.3 3 7 9 7z"/></svg>';   // PC の画面の flame
-const IC_SPEED = '<svg viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8z"/></svg>';
+const IC_MODEL = I.spark;
+const IC_EFFORT = I.flame;
+const IC_SPEED = I.bolt;
 const curSpeed = () => chatSpeedOptions(curAgent(), curModel()).some(([v]) => v === M.chat.speed) ? M.chat.speed : "";
 const curEffort = () => chatEffortOptions(curAgent(), EFFORT_LABEL).some(([v]) => v === M.chat.effort) ? M.chat.effort : "";
 // キャッシュと会話の長さ（PC の chat-cache.js と同じ。/api/chat?cache=）
@@ -90,16 +90,27 @@ function msgHtml(m) {
 // 返事ごとに（次の自分の発言まで）、作った・直したファイルをカードにまとめて返事の最後に出す（doc.js の mdocFilesHtml）
 function items() {
   const xs = M.msgs, out = []; let files = new Map(), turn = 0;
+  const tail = M.run ? xs.length - (xs.at(-1)?.live && !xs.at(-1).text ? 1 : 0) : -1;
   const flush = () => { if (files.size) out.push(mdocFilesHtml(files, turn)); files = new Map(); };
   for (let k = 0; k < xs.length; k++) {
     if (xs[k].role === "user") { flush(); turn = k + 1; }
+    const browser = chatBrowserRow(xs, k, tail, IC.tool, "m-tools", "m-tool");
+    if (browser) {
+      if (browser.html) out.push(browser.html);
+      k = browser.next - 1;
+      continue;
+    }
     if (xs[k].role !== "tool") { out.push(msgHtml(xs[k])); continue; }
-    for (let j = k; j < xs.length && xs[j].role === "tool"; j++) { const p = xs[j].path; if (!p) continue;
-      if (xs[j].name === "Delete") { files.delete(p); continue; }
-      const f = files.get(p) || { path: p, made: false }; f.made ||= xs[j].name === "Write" && !files.has(p); files.set(p, f); }
-    const all = []; while (k < xs.length && xs[k].role === "tool") all.push(xs[k++]); k--;
+    const all = [];
+    while (xs[k]?.role === "tool" && !isChatBrowserTool(xs[k])) all.push(xs[k++]);
+    const live = k === tail; k--;
+    for (const m of all) {
+      const p = m.path;
+      if (!p) continue;
+      if (m.name === "Delete") { files.delete(p); continue; }
+      const f = files.get(p) || { path: p, made: false }; f.made ||= m.name === "Write" && !files.has(p); files.set(p, f);
+    }
     const g = all.filter((m) => !m.hide); if (!g.length) continue;   // 履歴から読んだツールの行は出さない
-    const live = !!M.run && k === xs.length - 1 || (!!M.run && k === xs.length - 2 && xs[xs.length - 1].live && !xs[xs.length - 1].text);
     const cnt = {}; g.forEach((m) => (cnt[m.name] = (cnt[m.name] || 0) + 1));
     out.push(`<details class="m-tools${live ? " live" : ""}"${live ? " open" : ""}><summary>${IC.tool}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: g.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("、"))}</small></summary>
       ${g.map((m) => m.say ? toolSayHtml(m, "m-tool") : `<div class="m-tool"><b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
@@ -110,7 +121,7 @@ function items() {
   return out;
 }
 // Quiet reply tools, only under the latest finished reply (touch screens have no hover to reveal them elsewhere).
-const lastReply = () => { const m = M.msgs.at(-1); return !M.run && ["ai", "assistant"].includes(m?.role) && !m.live && !typing(m) && (m.text || "").replace(WL_RE, "").trim() ? m : null; };
+const lastReply = () => { const m = M.msgs.at(-1); return !M.run && ["ai", "assistant"].includes(m?.role) && !m.live && !typing(m) && !chatBrowserNotice(m) && (m.text || "").replace(WL_RE, "").trim() ? m : null; };
 function replyActsHtml() {
   if (!lastReply()) return "";
   // Shared parts (DSUI): ghost icon buttons and chips.
@@ -151,6 +162,7 @@ function paintLog() {
     const t = document.createElement("template"); t.innerHTML = h; const node = t.content.firstElementChild, old = b.children[k];
     if (!node) return;
     if (node.classList.contains("m-files")) node.open = openFiles.has(node.dataset.fileTurn);
+    else if (node.matches(".chat-browser-activity")) node.open = !!old?.matches(".chat-browser-activity[open]");
     else if (node.tagName === "DETAILS" && old?.matches(".m-tools"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
     if (old) chatReplaceRow(old, node); else b.appendChild(node);
@@ -171,7 +183,7 @@ function paintStatus() {
   if (e && was && typeof motionRoll === "function") motionRoll(e.firstChild, was);
 }
 const queueHtml = () => (M.run?.queue || []).map((x, k) => `<div class="m-queued"><small>${tr("送信待ち")}</small><span>${esc(attachSplit(x.text).body || (x.files?.length ? x.files.map((f) => f.name).join("、") : tr("（画像）")))}${x.imgs.length ? tr("（画像{0}枚）", { 0: x.imgs.length }) : ""}</span>
-  <button data-unqueue="${k}" aria-label="${tr("取り消して入力欄に戻す")}">${IC.x}</button></div>`).join("");
+  ${mX(`data-unqueue="${k}"`, tr("取り消して入力欄に戻す"))}</div>`).join("");
 const imgsHtml = () => M.imgs.map((x, k) => `<span class="m-thumb"><button type="button" data-chat-image-preview="${k}" aria-haspopup="dialog" aria-label="${tr("添付画像 {0} を拡大", { 0: k + 1 })}"><img src="${esc(x.url)}" alt=""></button></span>`).join("");
 // 入力欄の上（送信待ち・添付する画像）だけを描き直す
 function paintBar() {
@@ -278,9 +290,9 @@ async function loadHistory(sid, run) {
   if (run?.replay_since != null) query.set("through", run.through);
   const h = await api("/api/chat?" + query);
   if (M.chat.sid !== sid) return;
-  // ツールの行は出さない（作った・直したファイルだけ、返事の後ろのカードに使う）
-  M.msgs = (h.history || []).filter((m) => ["user", "assistant", "compaction"].includes(m.role) || (m.role === "image" && m.paths?.length) || mobileQuotaSource(m.reason) || (m.role === "tool" && m.path)).map((m) =>
-    m.role === "tool" ? { role: "tool", name: m.name, path: m.path, hide: true }
+  // Keep browser activity and file changes; other tool history stays collapsed out of the log.
+  M.msgs = (h.history || []).filter((m) => ["user", "assistant", "compaction"].includes(m.role) || (m.role === "image" && m.paths?.length) || mobileQuotaSource(m.reason) || m.role === "tool").map((m) =>
+    m.role === "tool" ? { role: "tool", name: m.name, path: m.path, hide: !isChatBrowserTool(m) }
       : m.role === "image" ? { role: "image", paths: m.paths }
       : m.role === "handoff" ? { role: "meta", text: mobileQuotaHandoff(m) }
       : m.role === "compaction" ? { role: "compaction" }
@@ -602,10 +614,10 @@ function sheetListHtml() {
   const q = (M.sheetQ || "").trim().toLowerCase(), runs = new Set((M.running || []).map((x) => x.session));
   const label = Object.fromEntries((M.agents || []).map((a) => [a.id, a.label]));
   const xs = M.sessions.filter((x) => !q || String(x.title || "").toLowerCase().includes(q)).slice(0, 30);
-  if (!xs.length) return `<div class="m-empty">${M.reading ? tr("読み込み中…") : q ? tr("見つかりません") : tr("まだ会話がありません")}</div>`;
+  if (!xs.length) return M.reading ? loadingShape("list") : `<div class="m-empty">${q ? tr("見つかりません") : tr("まだ会話がありません")}</div>`;
   return xs.map((x) => { const busy = runs.has(x.id) || (M.run && x.id === M.chat.sid), folder = String(x.cwd || "").split("/").filter(Boolean).pop() || "";
     if (M.renaming === x.id) return `<form class="m-sess m-rename" data-rename="${esc(x.id)}"><input class="m-input" name="t" maxlength="60" value="${esc(x.title || "")}" aria-label="${tr("会話の題")}" enterkeyhint="done">
-      <button class="m-btn" type="button" data-suggest-title>${tr("名前を提案")}</button><button class="m-btn" type="submit">${tr("保存")}</button><button class="m-icon" type="button" data-rename-cancel aria-label="${tr("やめる")}">${IC.x}</button></form>`;
+      <button class="m-btn" type="button" data-suggest-title>${tr("名前を提案")}</button><button class="m-btn" type="submit">${tr("保存")}</button>${mClose("data-rename-cancel", "やめる")}</form>`;
     return `<div class="m-sess${x.id === M.chat.sid ? " on" : ""}"><button class="m-sess-open" data-open-session="${esc(x.id)}" data-hold="${esc(x.id)}">
       <span class="m-sess-t">${busy ? `<i class="m-spin" aria-label="${tr("返事を書いています")}"></i>` : ""}${esc(x.title || tr("（無題）"))}</span>
       <span class="m-sess-m"><span>${esc(ago(x.updated))}</span>${x.agent && label[x.agent] ? `<span>${esc(label[x.agent])}</span>` : ""}${folder ? `<span>${esc(folder)}</span>` : ""}</span></button></div>`; }).join("")
@@ -615,7 +627,7 @@ function sheetListHtml() {
 function paintSheetList() { const b = $("#m-sheet-list"); if (b) b.innerHTML = sheetListHtml(); }
 function paintSheet() {   // 下から出るシートは mobile.js の openSheet・closeSheet
   if (!M.sheet) return;
-  openSheet(`<div class="m-sheet-head"><b>${tr("会話")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+  openSheet(`<div class="m-sheet-head"><b>${tr("会話")}</b>${mClose()}</div>
       <button class="m-sess-open new" data-open-session="">${IC_NEW}<span>${tr("新しい会話")}</span></button>
       <input class="m-input" id="m-sheet-q" type="search" placeholder="${tr("題で探す")}" aria-label="${tr("題で探す")}" value="${esc(M.sheetQ || "")}">
       <div class="m-sheet-list" id="m-sheet-list">${sheetListHtml()}</div>`, tr("会話の一覧"));

@@ -3,11 +3,12 @@ id: people
 kind: feature
 category: work
 name: メンバー
-description: 一緒に働く人ごとに、関係するタスクや返事待ちを確認できます。
-version: 1
+description: 人と会う前に、前回の話・宿題・今回話すことを1枚で見返せます。
+version: 2
 icon: "M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"
 routes: [people]
 customize: {name: true, description: true}
 skills: [draft]
 talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
+  - {say: "昨日、田中さんと電話した。予算は来週決まるらしい", then: "話した日と内容を残します。次に会う前に、メンバーの田中さんの1枚で見返せます"}
   - {say: "田中さんに資料の催促の文面を作って", then: "相手との関係や拠点に合わせた言い方で、催促の文面をチャットに出します。送るのは本人です"}

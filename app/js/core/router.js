@@ -61,7 +61,7 @@ function viewHtml(r) {
     const content = VIEWS[r]();
     return content && typeof screenChat !== "undefined" ? content + screenChat.html(r, content) : content;
   }
-  catch (ex) { console.error("画面 %s の描画で失敗", r, ex); return `<div class="empty">${tr("この画面（{0}）を描けませんでした。", { 0: esc(r) })}<br><code>${esc(ex.message || ex)}</code>${EXT_OWNER[r] ? `<br>${tr("拡張「{0}」の画面です。ワークスペースの extensions/ を確認してください。", { 0: esc(EXT_OWNER[r]) })}` : ""}</div>`; }
+  catch (ex) { console.error("画面 %s の描画で失敗", r, ex); return `<div class="ds-empty-line">${tr("この画面（{0}）を描けませんでした。", { 0: esc(r) })}<br><code>${esc(ex.message || ex)}</code>${EXT_OWNER[r] ? `<br>${tr("拡張「{0}」の画面です。ワークスペースの extensions/ を確認してください。", { 0: esc(EXT_OWNER[r]) })}` : ""}</div>`; }
 }
 
 // 同じ画面の描き直し（データの更新・返事の到着など）は「静かに」: 入場アニメを出さず、スクロール位置・開いた「ツール」・入力中の場所を保つ

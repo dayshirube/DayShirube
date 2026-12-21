@@ -72,3 +72,62 @@ def timeline(names: list[str], minutes: list[dict], memo_dir: Path, daily_dir: P
             out.append({"date": f.stem, "kind": "daily", "title": _snippet(text, names), "snippet": ""})
     out.sort(key=lambda x: x["date"] or "", reverse=True)
     return out[:MAX_ITEMS]
+
+
+# ---------- what was decided last time (the sheet you open before meeting someone) ----------
+SECTIONS = (("waits", re.compile(r"待ち|他の人|相手の|waiting|others", re.I)),   # before todos: "待ち・他の人のToDo"
+            ("todos", re.compile(r"to-?do|宿題|やること|次のアクション|action", re.I)),
+            ("decisions", re.compile(r"決定|決まったこと|decision", re.I)))
+ATTEND_RE = re.compile(r"参加者|出席|attendee|participant", re.I)
+TASK_REF_RE = re.compile(r"\b[A-Z][A-Z0-9]*-\d+\b")
+LAST_ITEMS = 5
+
+
+def _plain(text: str) -> str:
+    """One list item without its sources, link targets and emphasis."""
+    s = re.sub(r"\[出典[：:][^\]]*\]\([^)]*\)", "", text)
+    s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
+    s = re.sub(r"\s*→\s*[A-Z][A-Z0-9]*-\d+[^→]*$", "", s)
+    return re.sub(r"\*\*|`", "", s).strip()
+
+
+def minutes_sections(text: str) -> dict[str, list[dict]]:
+    """Decisions, open to-dos and what others owe. Only the first section of each kind: the raw AI summary often follows below."""
+    out: dict[str, list[dict]] = {}
+    current = None
+    for line in text.splitlines():
+        h = re.match(r"^#{2,4}\s+(.+)$", line)
+        if h:
+            kind = next((k for k, rx in SECTIONS if rx.search(h.group(1))), None)
+            current = kind if kind and kind not in out else None
+            if current:
+                out[current] = []
+            continue
+        m = re.match(r"^[-*]\s+(?:\[([ xX])\]\s*)?(.+)$", line)
+        if not current or not m or (m.group(1) or " ") in "xX":
+            continue
+        item = _plain(m.group(2))
+        if item and item not in ("なし", "特になし"):
+            out[current].append({"text": item, "tasks": TASK_REF_RE.findall(m.group(2))})
+    return out
+
+
+def last_minutes(names: list[str], minutes: list[dict], today: dt.date | None = None) -> dict | None:
+    """The latest minutes of a meeting this person was in: the name is in the title or on the attendee line."""
+    names = [n for n in dict.fromkeys(str(n).strip() for n in names) if len(n) >= 2]
+    until = (today or dt.date.today()).isoformat()
+    for m in sorted(minutes, key=lambda m: m.get("date") or "", reverse=True):
+        if not names or not m.get("date") or m["date"] > until:
+            continue
+        p = Path(m.get("path") or "")
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        title = f"{m.get('title') or ''} {p.stem}"
+        if not any(n in title for n in names) and not any(ATTEND_RE.search(line) and any(n in line for n in names) for line in text.splitlines()):
+            continue
+        got = minutes_sections(text)
+        return {"date": m["date"], "title": m.get("title") or p.stem, "path": str(p),
+                **{k: got.get(k, [])[:LAST_ITEMS] for k, _ in SECTIONS}}
+    return None

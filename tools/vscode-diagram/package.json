@@ -1,0 +1,15 @@
+{
+  "name": "dayshirube-diagram",
+  "displayName": "DayShirube Diagram",
+  "publisher": "dayshirube",
+  "description": "Interactive DayShirube diagrams in the built-in Markdown preview.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "engines": { "vscode": "^1.91.0" },
+  "categories": ["Visualization"],
+  "files": ["preview.js", "preview.css", "LICENSE", "README.md"],
+  "contributes": {
+    "markdown.previewStyles": ["./preview.css"],
+    "markdown.previewScripts": ["./preview.js"]
+  }
+}

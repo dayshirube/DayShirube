@@ -16,6 +16,8 @@ async function loadDocx() {
 
 const wordSkip = (el) => el.matches?.(".no-print,.code-copy,.mm-tools,.md-img-tools,.md-embed-bar,.mdoc-meta,.cmap-no,script,style");
 
+// A formula goes to Word as it was written (math.js keeps the source in data-tex)
+const wordMath = (D, el, fmt = {}) => new D.TextRun({ text: el.dataset.tex ?? el.textContent, ...fmt, font: "Cambria Math" });
 // 文字の並び（段落の中身）→ TextRun などの配列
 function wordRuns(D, node, fmt = {}) {
   const out = [];
@@ -23,6 +25,7 @@ function wordRuns(D, node, fmt = {}) {
     if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, " "); if (t) out.push(new D.TextRun({ text: t, ...fmt })); continue; }
     if (n.nodeType !== 1 || wordSkip(n)) continue;
     const tag = n.tagName;
+    if (n.classList?.contains("md-math")) { out.push(wordMath(D, n, fmt)); continue; }
     if (tag === "BR") { out.push(new D.TextRun({ text: "", break: 1, ...fmt })); continue; }
     if (tag === "STRONG" || tag === "B") { out.push(...wordRuns(D, n, { ...fmt, bold: true })); continue; }
     if (tag === "EM" || tag === "I") { out.push(...wordRuns(D, n, { ...fmt, italics: true })); continue; }
@@ -83,6 +86,7 @@ async function wordBlocks(D, parent, ctx = {}) {
     const tag = el.tagName;
     const quote = ctx.quote ? { indent: { left: 360 }, border: { left: { style: D.BorderStyle.SINGLE, size: 18, color: "3572B0", space: 10 } } } : {};
     if (/^H[1-6]$/.test(tag)) { out.push(new D.Paragraph({ heading: D.HeadingLevel["HEADING_" + tag[1]], children: wordRuns(D, el) })); continue; }
+    if (el.classList.contains("md-math")) { out.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 80, after: 160 }, children: [wordMath(D, el)] })); continue; }
     if (tag === "P") {
       const imgs = [...el.querySelectorAll("img")].filter((im) => !wordSkip(im));
       const runs = wordRuns(D, el);
@@ -99,6 +103,26 @@ async function wordBlocks(D, parent, ctx = {}) {
     }
     if (tag === "BLOCKQUOTE") { out.push(...(await wordBlocks(D, el, { ...ctx, quote: true }))); continue; }
     if (tag === "HR") { out.push(new D.Paragraph({ border: { bottom: { style: D.BorderStyle.SINGLE, size: 6, color: "CCCCCC", space: 1 } }, children: [] })); continue; }
+    if (tag === "DS-DIAGRAM") {
+      const view = el.portable();
+      const svg = view.querySelector("svg");
+      if (svg) {
+        const title = view.querySelector(".dg-title");
+        out.push(new D.Paragraph({ children: wordRuns(D, title) }));
+        title.remove();
+        try {
+          const bounds = svg.viewBox.baseVal;
+          const scale = Math.min(2, 4096 / Math.max(bounds.width, bounds.height));
+          const p = await svgToPng(new XMLSerializer().serializeToString(svg), scale);
+          out.push(...(await wordImage(D, p.blob, p.w, p.h)));
+        } catch {
+          out.push(new D.Paragraph({ children: [new D.TextRun(el.dataset.source)] }));
+        }
+        svg.remove();
+        out.push(...(await wordBlocks(D, view, ctx)));
+      } else out.push(new D.Paragraph({ children: [new D.TextRun(view.textContent)] }));
+      continue;
+    }
     if (el.classList.contains("mermaid")) {
       try { const p = await svgToPng(await mermaidExportSvg(mmSource(el))); out.push(...(await wordImage(D, p.blob, p.w, p.h))); }
       catch { out.push(new D.Paragraph({ children: [new D.TextRun({ text: mmSource(el) || "", font: WORD_MONO, size: 18 })] })); }

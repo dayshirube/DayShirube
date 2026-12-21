@@ -131,7 +131,7 @@ def build(*, windows_bundle: Path | None = None, preview: bool = False) -> Path:
     fragments = pending()
     if fragments and not preview:
         raise ValueError(f"changelog.d/ に取り込んでいない変更が {len(fragments)} 件あります（release.py notes で今の版に入れてから build）")
-    files = {f: APP / f for f in _tracked() if not f.startswith("dist/")}
+    files = {f: APP / f for f in _tracked() if not f.startswith(("dist/", "third_party/"))}   # sources of bundled files are in the repository only
     if windows_bundle is not None:
         files.update({p.relative_to(windows_bundle).as_posix(): p
                       for p in sorted(windows_bundle.rglob("*")) if p.is_file()})

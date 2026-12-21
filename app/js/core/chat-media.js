@@ -84,9 +84,22 @@ function chatPutImages(root, taken, selector = "img[src]") {
 // document: moving a picture in there would make WebKit load it again, so the row joins this document first.
 function chatReplaceRow(old, node) {
   const images = chatTakeImages(old);
+  // A late Mermaid render can replace a reply while a diagram is selected.
+  const diagrams = new Map();
+  for (const el of old.querySelectorAll("ds-diagram[data-source]")) {
+    const key = el.dataset.source;
+    if (!diagrams.has(key)) diagrams.set(key, []);
+    diagrams.get(key).push(el);
+  }
   old.replaceWith(node);
   if (typeof cpvRestore === "function") cpvRestore(node);   // code previews (chat-preview.js; PC only)
   chatPutImages(node, images);
+  if (diagrams.size) {
+    for (const el of node.querySelectorAll("ds-diagram[data-source]")) {
+      const kept = diagrams.get(el.dataset.source)?.shift();
+      if (kept) el.replaceWith(kept);
+    }
+  }
 }
 
 // 会話の描き直しで、再生中・シーク済みのプレーヤーを同じ会話の同じ動画に戻す。画像も読み込み済みの要素を引き継ぐ。

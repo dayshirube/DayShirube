@@ -100,7 +100,7 @@ def repo_advisories(get, repo: str, version: str) -> list[dict]:
 
 def parts(name: str, entry: dict, version_meta: dict, vendor: Path) -> tuple[list[tuple[str, str]], list[str]]:
     """Libraries inside a bundled library: ([(name, version)], [names whose version is not known])."""
-    listed = vendor / f"{name}.DEPENDENCIES.LICENSE.txt"
+    listed = vendor / entry.get("bundled", f"{name}.DEPENDENCIES.LICENSE.txt")
     if listed.is_file():
         text = listed.read_text(encoding="utf-8")
         if f"{name} {entry['version']} の部品" not in text:
@@ -122,16 +122,15 @@ def parts(name: str, entry: dict, version_meta: dict, vendor: Path) -> tuple[lis
             known.append((dep, wanted))
             continue
         # A range does not say what was built in. DOMPurify leaves its version in the file.
-        found, shared = set(), False
+        found = set()
         if dep == "dompurify":
             for file in {**entry.get("files", {}), **entry.get("urls", {})}:
                 if file.endswith(".js"):
                     text = (vendor / file).read_text(encoding="utf-8", errors="replace")
                     found |= set(re.findall(r"@license DOMPurify (\d+\.\d+\.\d+)", text))
-                    shared = shared or "e.exports=window.DOMPurify}" in text   # deps.py cut its copy out
         if found:
             known += [(dep, v) for v in sorted(found)]
-        elif not shared:
+        else:
             unknown.append(dep)
     return known, unknown
 

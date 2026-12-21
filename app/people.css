@@ -1,0 +1,50 @@
+/* People screen: cards, and the sheet you open before meeting someone (views/people*.js) */
+.pc-meet { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); font-size: calc(12.5px * var(--fs, 1)); }
+.pc-meet svg { flex: none; width: 15px; height: 15px; color: var(--accent); }
+.pc-meet b { flex: none; }
+.pc-meet span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.pc-said { display: flex; gap: 8px; margin: 0 0 8px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }
+.pc-said svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--ink-3); }
+.pc-said span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.people-recent, .people-flow { margin-bottom: 22px; }
+.me-row { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 4px 6px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.me-row b, .me-row small { display: block; }
+.me-row small { color: var(--ink-3); }
+
+.ps-head { display: flex; align-items: center; gap: 14px; padding-right: 40px; }
+.ps-head .avatar { flex: none; }
+.ps-head .d-title { margin: 0; }
+.ps-when { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; margin-top: 18px; }
+.ps-when > div { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); }
+.ps-when > .is-next { background: var(--accent-soft); }
+.ps-when small, .ps-when span { color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
+.ps-when b { font-size: calc(17px * var(--fs, 1)); }
+.ps-when span { overflow-wrap: anywhere; color: var(--ink-2); }
+.ps-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#drawerBody .d-sec > h4 > .sub { font-weight: 400; }
+.ps-last:empty { display: none; }
+.ps-said { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.ps-said small, .ps-min-head small { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
+.ps-said p { margin: 4px 0 0; font-size: calc(14px * var(--fs, 1)); line-height: 1.7; overflow-wrap: anywhere; }
+.ps-said + .ps-min { margin-top: 12px; }
+.ps-min-head { display: flex; flex-direction: column; gap: 2px; margin-left: -8px; padding: 4px 8px; font-weight: 650; }
+:is(.ps-min, .ps-more) h5 { margin: 12px 0 4px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); font-weight: 650; }
+.ps-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: calc(13.5px * var(--fs, 1)); line-height: 1.6; }
+.ps-plain li { position: relative; padding-left: 14px; overflow-wrap: anywhere; }
+.ps-plain li::before { content: ""; position: absolute; left: 2px; top: .7em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3); }
+.ps-row { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ps-row:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); }
+.ps-row:focus-visible, .ps-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ps-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ps-list b { margin-right: 10px; color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); font-weight: 650; }
+.ps-side { flex: none; color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
+.ps-row.is-hot .ps-side { color: var(--critical); font-weight: 650; }
+.ps-fixed { padding: 4px 12px; color: var(--ink-2); }
+.ps-more > summary { cursor: pointer; font-weight: 650; font-size: calc(13.5px * var(--fs, 1)); }
+.ps-more[open] > summary { margin-bottom: 10px; }
+.ps-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.ps-fields { display: grid; gap: 14px; }
+.pt-log li:has(.pt-del) { display: flex; align-items: flex-start; }
+.pt-log li:has(.pt-del) .pt-row { flex: 1; min-width: 0; }
+.pt-del { flex: none; opacity: .55; }
+.pt-del:is(:hover, :focus-visible) { opacity: 1; }

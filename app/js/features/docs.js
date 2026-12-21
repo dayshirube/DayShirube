@@ -230,7 +230,7 @@ function docBranchHtml({ child, rootKey, options, scope }) {
   const tree = scope ? docsBrowseTree(scope.page) : child;
   const rows = treeHtml(tree, rootKey, options);
   return rows + (scope ? docsBrowseMore(scope) + docsBrowseStatus(scope) : "") ||
-    `<p class="empty doc-branch-empty">${tr("表示できる資料がありません。")}</p>`;
+    `<p class="ds-empty-line doc-branch-empty">${tr("表示できる資料がありません。")}</p>`;
 }
 function docsSyncBranch(dir) {
   const key = dir.dataset.dkey;
@@ -308,8 +308,8 @@ function docLibraryRemoveButton(lib) {
 function docsList(libraries) {
   DOCS.branches.clear();
   if (!libraries.length) return state.proj.size
-    ? `<p class="empty">${tr("選んだ大枠（{0}）には、まだ資料庫がありません。作業フォルダを登録すると（data/folders.yaml の project）、ここに出ます。", { 0: esc(PROJECTS.filter((p) => state.proj.has(p.id)).map((p) => p.short || p.name).join("・")) })}</p>`
-    : `<p class="empty">${tr("表示できる資料庫がありません。")}</p>`;
+    ? DSUI.empty({ icon: I.folder, body: tr("選んだ大枠（{0}）には、まだ資料庫がありません。作業フォルダを登録すると（data/folders.yaml の project）、ここに出ます。", { 0: PROJECTS.filter((p) => state.proj.has(p.id)).map((p) => p.short || p.name).join("・") }) })
+    : DSUI.empty({ icon: I.folder, title: tr("表示できる資料庫がありません。"), button: SERVED && EDIT ? { label: tr("フォルダを足す"), data: { docsAdd: "" } } : null });
   if (DOCS.layout === "cards") {
     // 資料庫を横に最大3列で並べる（短い列へ順に入れる。高さは行の数で見積もる）
     const n = docsCols(), cols = Array.from({ length: n }, () => ({ h: 0, html: "" }));
@@ -387,7 +387,7 @@ function docLibraryPanel(lib, index, card = false) {
     ${docEntryBar(lib, layout)}
     ${EDIT ? `<details class="docs-library-health"><summary>${tr("フォルダの状態")}</summary>${docLibraryHealth(lib, layout)}</details>` : ""}
     <div class="docs-list docs-files${hierarchy ? " docs-tree-list" : ""}" role="${hierarchy ? "tree" : "list"}" aria-label="${tr("{0}の中身", { 0: esc(docsLibraryName(lib)) })}">
-      ${rows || (scope.page ? `<p class="empty">${tr("表示できる資料がありません。")}</p>` : "")}
+      ${rows || (scope.page ? `<p class="ds-empty-line">${tr("表示できる資料がありません。")}</p>` : "")}
       ${docsBrowseStatus(scope, card && !scope.page)}
     </div>
   </section>`;
@@ -445,7 +445,7 @@ function viewDocs() {
     });
     return pageHead + `<section class="panel docs-search-results"><h2>${tr("検索結果")} <small class="sub">${tr("{0}件", { 0: matches.length })}</small></h2>
       <p class="sub" role="status">${!found ? tr("検索中…") : found.err ? esc(found.err) : q.length < 2 ? tr("本文は2文字以上で探します") : tr("本文に一致 {0}件", { 0: hits.size })}</p>
-      <div class="docs-list">${docsRecent(matches, 200, { hits }) || (found && !found.err ? `<p class="empty">${tr("一致するファイルがありません。")}</p>` : "")}</div></section>`;
+      <div class="docs-list">${docsRecent(matches, 200, { hits }) || (found && !found.err ? `<p class="ds-empty-line">${tr("一致するファイルがありません。")}</p>` : "")}</div></section>`;
   }
   return pageHead + docsList(libraries);
 }
@@ -530,7 +530,7 @@ function zoomDiagram(svg) {
   const vb = (svg.getAttribute("viewBox") || "").split(/\s+/).map(Number); const w0 = vb[2] || svg.getBoundingClientRect().width || 600;
   let z = Math.min(2.5, Math.max(0.5, (innerWidth * 0.9) / w0));
   const ov = document.createElement("div"); ov.className = "zoom-ov"; ov.id = "zoomOv";
-  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1">−</button><span class="zoom-pct"></span><button class="btn sm" data-z="1">＋</button><button class="btn sm" data-z="0">${tr("全体")}</button>
+  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1" aria-label="${tr("縮小")}">${I.minus}</button><span class="zoom-pct"></span><button class="btn sm" data-z="1" aria-label="${tr("拡大")}">${I.plus}</button><button class="btn sm" data-z="0">${tr("全体")}</button>
     ${closeBtn('data-z="x"', { escKey: true })}</div><div class="zoom-body"></div>`;
   const body = ov.querySelector(".zoom-body"), pct = ov.querySelector(".zoom-pct");
   const c = svg.cloneNode(true); c.removeAttribute("height"); c.style.maxWidth = "none"; body.appendChild(c);
@@ -1061,7 +1061,7 @@ document.addEventListener("click", async (e) => {
 function zoomImage(im, attachmentActions) {
   let w0 = im.naturalWidth || im.width || 600, h0 = im.naturalHeight || w0, z = 1;
   const ov = document.createElement("div"); ov.className = "zoom-ov"; ov.id = "zoomOv";
-  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1">−</button><span class="zoom-pct"></span><button class="btn sm" data-z="1">＋</button><button class="btn sm" data-z="0">${tr("全体")}</button><button class="btn sm" data-z="100">${tr("原寸")}</button><button class="btn sm" data-z="copy">${tr("{0}コピー", { 0: I.copy })}</button>
+  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1" aria-label="${tr("縮小")}">${I.minus}</button><span class="zoom-pct"></span><button class="btn sm" data-z="1" aria-label="${tr("拡大")}">${I.plus}</button><button class="btn sm" data-z="0">${tr("全体")}</button><button class="btn sm" data-z="100">${tr("原寸")}</button><button class="btn sm" data-z="copy">${tr("{0}コピー", { 0: I.copy })}</button>
     ${attachmentActions ? chatImagePreviewButtons() : ""}${closeBtn('data-z="x"', { escKey: true })}</div><div class="zoom-body"></div>`;
   const body = ov.querySelector(".zoom-body"), pct = ov.querySelector(".zoom-pct");
   const c = new Image(); c.alt = im.alt; c.className = "zoom-img"; c.referrerPolicy = im.referrerPolicy;

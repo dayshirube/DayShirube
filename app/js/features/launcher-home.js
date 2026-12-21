@@ -41,7 +41,7 @@ function launchNowTier(all, VI) {
   if (recent.length) cards.push(`<div class="lh-card"><div class="lh-why">${I.clock}<span><b>${tr("さっき使った")}</b><small>${esc(agoText(launchUse(recent[0].id).last))}</small></span></div><div class="lh-mini">${recent.map((x) => launchTile(x, VI)).join("")}</div></div>`);
   const msg = !S ? tr("今日は勤務日ではありません") : S.next ? tr("次の枠は {0}", { 0: hmStr(S.next.s) }) : tr("この後の枠はありません");
   return `<section class="lh-tier lh-now reveal" style="--i:0">${launchTier(tr("いま"), `<span class="sub">${esc(msg)}</span>`)}
-    <div class="lh-now-grid" data-n="${cards.length}">${cards.join("") || `<div class="lh-empty">${tr("会議の直前や、作業中のタスクがあるときに、使う道具がここに出ます")}</div>`}</div></section>`;
+    <div class="lh-now-grid" data-n="${cards.length}">${cards.join("") || `<div class="ds-empty-line">${tr("会議の直前や、作業中のタスクがあるときに、使う道具がここに出ます")}</div>`}</div></section>`;
 }
 
 // セット: launcher.yaml の sets（name・items・hours）。無ければ、2件以上あるグループ
@@ -84,7 +84,7 @@ function launchAllTier(all, VI, q) {
     hid.length ? `<span class="lh-note">${tr("出さないアプリ")}: ${hid.map((x) => `<button class="lh-unhide" data-launch-unhide="${esc(x.id)}" title="${tr("ランチャーに戻す")}">${esc(x.title)} ${I.plus}</button>`).join("")}</span>` : "",
   ].filter(Boolean).join("");
   return `<section class="lh-tier reveal" style="--i:2">${launchTier(tr("すべて"), `<span class="sub">${tr("よく使う順 · {0} で絞り込み", { 0: "<kbd>/</kbd>" })}</span>${ver}`)}
-    <div class="lh-all">${items.map((x) => launchTile(x, VI)).join("")}</div>${items.length ? "" : `<div class="empty">${q ? tr("該当なし") : tr("この PC で開けるアプリが見つかりません。編集モードの「追加」から登録できます")}</div>`}
+    <div class="lh-all">${items.map((x) => launchTile(x, VI)).join("")}</div>${items.length ? "" : q ? `<div class="ds-empty-line">${tr("該当なし")}</div>` : DSUI.empty({ body: tr("この PC で開けるアプリが見つかりません。編集モードの「追加」から登録できます") })}
     ${notes ? `<div class="lh-notes">${notes}</div>` : ""}</section>`;
 }
 async function hideAutoLaunch(id, hide) {

@@ -1,0 +1,1 @@
+- Close (x) buttons now come from one shared part on both the PC and the phone screens (`closeBtn`, new `mClose`), so every close, hide and fold button has the same size, label and tooltip. Lone "Close" buttons in small dialogs use the shared button row.

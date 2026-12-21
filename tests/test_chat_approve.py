@@ -53,6 +53,7 @@ class ChatApprove(unittest.TestCase):
         data = self.root / "data"
         data.mkdir()
         (data / "profile.yaml").touch()
+        (self.root / ".bridge").mkdir(exist_ok=True)
         self.fake = self.root / "claude"
         self.fake.write_text(FAKE)
         self.fake.chmod(0o755)
@@ -60,7 +61,7 @@ class ChatApprove(unittest.TestCase):
             "ROOT": self.root, "DATA": data, "GEN": self.root / ".bridge", "CHAT_SESSIONS": data / "sessions.json",
             "CHAT_LOGS": data / "logs", "CLAUDE_HOME": self.root / ".claude", "CLAUDE_LIMITS": data / "limits.json",
             "CHAT_JOBS": {}, "HARNESS_PENDING": {}, "_chat_cwd": lambda *_: self.root, "_claude_bin": lambda: str(self.fake),
-            "load_profile": lambda: {}, "load_projects": lambda: [], "load_ui": lambda: {"language": "ja"}, "pack_hooks": lambda *_: [],
+            "load_profile": lambda: {}, "load_projects": lambda: [], "load_ui": lambda: {"language": "ja", "skin": ""}, "pack_hooks": lambda *_: [],
             "CLAUDE_USER_SETTINGS": self.root / "user-settings.json",
         }.items():
             stack.enter_context(patch.object(tasks, name, val))
@@ -110,8 +111,8 @@ class ChatApprove(unittest.TestCase):
         """The AI asks to read the screen: one consent card, then the PC screen's answer reaches the AI."""
         self.fake.write_text(FAKE.split("name = rpc(")[0].replace('["dayshirube_approval"]', '["dayshirube_screen"]') + r'''
 texts = []
-for _ in range(2):
-    call = rpc("tools/call", {"name": "screen", "arguments": {"op": "look"}})
+for args in [{"op": "inspect", "screen": "bookkeeping"}, {"op": "look"}]:
+    call = rpc("tools/call", {"name": "screen", "arguments": args})
     texts.append(call["content"][0]["text"])
 open(sys.argv[0] + ".out", "w").write(" / ".join(texts))
 out({"type": "result", "is_error": False, "result": "ok"})
@@ -122,10 +123,11 @@ sys.stdin.read()
         self.assertEqual(ask["name"], "画面の操作")
         self.assertIn("右の画面", ask["summary"])
         tasks.chat_approve_answer(job, ask["id"], True, via="pc")
-        for n in (1, 2):
-            screen = [e for e in self.wait(job, lambda r: len([e for e in r["events"] if e["k"] == "screen"]) >= n)["events"] if e["k"] == "screen"]
-            self.assertEqual(screen[-1]["op"], "look")
-            self.assertTrue(tasks.chat_screen_result(job, screen[-1]["id"], {"screen": f"[1] タブ 仕訳帳 {n}"}))
+        for n, (kind, op) in enumerate([("screen-inspect", "inspect"), ("screen", "look")], 1):
+            reply = self.wait(job, lambda r: any(e["k"] == kind for e in r["events"]))
+            screen = next(e for e in reply["events"] if e["k"] == kind)
+            self.assertEqual(screen["op"], op)
+            self.assertTrue(tasks.chat_screen_result(job, screen["id"], {"screen": f"[1] タブ 仕訳帳 {n}"}))
         events = self.wait(job, lambda r: r["done"])["events"]
         self.assertEqual(len([e for e in events if e["k"] == "approve"]), 1, "asked once per conversation")
         self.assertEqual(Path(str(self.fake) + ".out").read_text(), "[1] タブ 仕訳帳 1 / [1] タブ 仕訳帳 2")

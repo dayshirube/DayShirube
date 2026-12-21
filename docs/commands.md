@@ -300,6 +300,8 @@ python3 tools/tasks.py minutes 2026-11-10_1300 drafts/meeting.md  # 下書きが
 python3 tools/tasks.py worklog DEV-1 --log "構成を決めた" --decision "認証は自前で持たない" --why "運用の手間を減らすため"
 python3 tools/tasks.py decision replace D-012 D-004   # D-012 が D-004 を置き換えた
 python3 tools/tasks.py decision find 認証              # 有効なものを先に。無効なものは置き換え先も出す
+python3 tools/tasks.py contact add 田中さん --date 2026-12-20 --kind call --note "予算の相談"   # 人と話した記録（メンバー画面に出る）
+python3 tools/tasks.py contact list 田中さん          # その人と話した記録。contact remove <ID> で取り消す
 python3 tools/tasks.py decision missed 7              # 直近7日の log から、台帳に入れ忘れていそうな決定
 ```
 
@@ -344,6 +346,8 @@ python3 tools/tasks.py new-project dev DEV "開発" --folder ~/projects/dev   # 
 python3 tools/tasks.py new-folder <パス> <大枠id> "<名前>"                  # 作業フォルダだけを作る
 python3 tools/tasks.py new-topic dev <話題> "<名前>"                       # 作業フォルダの docs/ の下に話題を作る
 python3 tools/tasks.py drawio assets [図のパス]   # draw.io の素材庫（diagram-assets/）にある素材の名前
+python3 tools/tasks.py drawio logo search <語>   # ロゴを Simple Icons から探す（初回に約7MB を取り寄せ）
+python3 tools/tasks.py drawio logo add <名前…> [--for 図]   # 素材庫の brand/ に足す。ロゴごとの条件を表示し、brand/SOURCES.json に残す
 python3 tools/tasks.py drawio build <図.drawio>   # 図の image=asset:<名前> に素材を埋め込み、作り（id・線のつなぎ先）を確かめる（AI が図を書いたあと）
 python3 tools/tasks.py drawio check <図>          # 作りを確かめるだけ（ページの枠 pageWidth・pageHeight からはみ出す図形も知らせる）
 python3 tools/tasks.py doc shot <資料> [--out パス] [--width 1000] [--scale 2] [--url URL]   # 資料を資料の画面の見た目で PNG にする（AI が仕上げに見直す。編集モードが動いているとき。描けない図・読めない画像は「問題:」で出す。tools/doc_shot.py）

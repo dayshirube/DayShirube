@@ -4,11 +4,7 @@
  * Uses mobile.js (api, toast, openSheet, closeSheet, render, D, IC) and the shared parts (DSUI.pick). Plain JS. */
 "use strict";
 
-const MO_IC = {
-  alert: '<svg viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17v.5"/></svg>',
-  target: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg>',
-  again: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>',
-};
+const MO_IC = { alert: I.alert, target: I.target, again: I.refresh };   // shapes from js/core/icons.js
 const MO_DATES = [["today", "今日"], ["tomorrow", "明日"], ["friday", "今週の金曜"], ["monday", "来週の月曜"]];
 const MO_OTHER = [["none", "期限なし"], ["done", "完了"], ["dropped", "中止"], ["keep", "そのまま"]];
 const moDay = (s) => { const d = new Date(s + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}${uiLanguage === "ja" ? `（${uiWeekday(d, "narrow")}）` : ` (${uiWeekday(d, "short")})`}`; };
@@ -42,7 +38,7 @@ async function openOverdueSheet() {
   const promise = list.items.filter((x) => !x.target), target = list.items.filter((x) => x.target);
   const group = (icon, label, xs) => xs.length ? `<div class="mo-group">${icon}${label}<small>${xs.length}</small></div>${xs.map(moRow).join("")}` : "";
   M.sheet = true;
-  openSheet(`<div class="m-sheet-head"><b>${tr("期限超過の振り分け")}</b><button class="m-icon" data-sheet-close aria-label="${tr("閉じる")}">${IC.x}</button></div>
+  openSheet(`<div class="m-sheet-head"><b>${tr("期限超過の振り分け")}</b>${mClose()}</div>
     <div class="m-sheet-body mo-body"><p class="mo-hint">${IC.spark}${tr("おすすめを選んであります。変える行だけ直してください。")}</p>
       ${group(MO_IC.alert, tr("約束の期限"), promise)}${group(MO_IC.target, tr("目安"), target)}</div>
     <button class="m-btn mo-apply" data-mo-apply>${IC.check}${tr("まとめて反映")}</button>`, tr("期限超過の振り分け"), "mo-sheet");

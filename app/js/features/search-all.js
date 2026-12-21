@@ -30,7 +30,7 @@ function saHtml() {
   const groups = [...(tasks.length ? [{ key: "task", label: tr("タスク"), total: tasks.length, hits: tasks }] : []), ...(SA.data?.groups || [])];
   const body = groups.map((g) => `<section class="sa-group"><h3>${esc(tr(g.label))}<span>${tr("{0}件{1}", { 0: g.total, 1: g.total > g.hits.length ? tr("（新しい {0}件を表示）", { 0: g.hits.length }) : "" })}</span></h3>${g.hits.map((h) => saRow(g.key, h, q)).join("")}</section>`).join("");
   const state = SA.pending ? `<div class="sub sa-state">${tr("会話・メモ・資料を探しています…")}</div>` : SA.err ? `<div class="readonly-note">${I.alert}<span>${esc(SA.err)}</span></div>`
-    : !SERVED ? `<div class="sub sa-state">${tr("会話・メモ・資料の検索は serve 経由（http://localhost:8765）で使えます")}</div>` : !groups.length ? `<div class="empty">${tr("「{0}」は見つかりませんでした", { 0: esc(q) })}</div>` : "";
+    : !SERVED ? `<div class="sub sa-state">${tr("会話・メモ・資料の検索は serve 経由（http://localhost:8765）で使えます")}</div>` : !groups.length ? `<div class="ds-empty-line">${tr("「{0}」は見つかりませんでした", { 0: esc(q) })}</div>` : "";
   return `<div class="sa"><div class="sa-head">${I.search || ""}<h2>${tr("「{0}」の検索結果", { 0: esc(q) })}</h2><span class="sub">${tr("スペースで区切ると、全部を含むものを探します")}</span></div>${body}${state}</div>`;
 }
 

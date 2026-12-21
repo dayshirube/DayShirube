@@ -1,0 +1,1 @@
+- The phone screen now uses the same icon set as the PC screens: the Today and Docs tabs, Settings (gear), notifications (bell), warnings, and the tab editor's move buttons match the PC shapes. This also fixes the memo comment "Send" button, which needed the shared icons.

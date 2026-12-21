@@ -45,7 +45,7 @@ function pcWatchPanel() {
   return `<section class="panel reveal pc-watch" style="--i:6"><h3>${tr("見張った結果")} <small class="sub">${tr("{0}・{1} 秒間（{2} 秒おき）", { 0: esc(agoText(r.at)), 1: r.seconds, 2: r.interval })}</small></h3>
     <div class="pc-watch-body"><div class="pc-spark-wrap"><div class="pc-spark-sum"><span>${tr("CPU の負荷　平均")} <b>${Math.round(r.avg)}%</b></span><span>${tr("最大")} <b>${Math.round(r.peak)}%</b></span></div>
       <div class="pc-spark"><i>100%</i><i>50%</i><i>0%</i><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${tr("CPU の負荷の推移。平均 {0}%、最大 {1}%", { 0: Math.round(r.avg), 1: Math.round(r.peak) })}"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}"/><polyline points="${pts}"/>${hit}</svg></div></div>
-      <div><div class="pc-watch-cap">${tr("この間に CPU を使っていたもの（平均）")}</div>${top || `<div class="empty">${tr("目立つものはありませんでした")}</div>`}</div></div></section>`;
+      <div><div class="pc-watch-cap">${tr("この間に CPU を使っていたもの（平均）")}</div>${top || `<div class="ds-empty-line">${tr("目立つものはありませんでした")}</div>`}</div></div></section>`;
 }
 // ログイン時に起動するもの: 開くたびには読まない（Windows は PowerShell を起こす・Mac のログイン項目は許可が要る）。ボタンで読む
 async function pcStartup(loginItems = false) {
@@ -68,12 +68,11 @@ function pcStartupPanel() {
   const errs = [PC.startupError, ...(st?.errors || [])].filter(Boolean).map((e) => `<div class="readonly-note">${I.alert}<span>${esc(e)}</span></div>`).join("");
   const summary = st ? tr("{0}に取得・{1} 件", { 0: agoText(st.at), 1: st.items.length }) : "";
   return `<section class="panel pc-startup-panel"><div class="pc-section-head"><h2>${tr("ログイン時に起動するもの")}</h2><span class="sub">${esc(summary)}</span></div>
-    ${btns}${errs}${st ? rows ? `<div class="pc-st-list">${rows}</div>` : `<div class="empty">${tr("見つかりませんでした")}</div>` : ""}</section>`;
+    ${btns}${errs}${st ? rows ? `<div class="pc-st-list">${rows}</div>` : `<div class="ds-empty-line">${tr("見つかりませんでした")}</div>` : ""}</section>`;
 }
 const pcGb = (v) => (v == null ? "—" : `${(+v).toFixed(1)}`);
 function pcBar(pct, warn = 70) {
-  const p = Math.max(0, Math.min(100, +pct || 0));
-  return `<div class="pc-bar"><i style="width:${p}%" class="${p >= warn ? "hot" : ""}"></i></div>`;
+  return barLine(pct, { cls: "pc-bar", tone: Math.max(0, Math.min(100, +pct || 0)) >= warn ? "warn" : "" });
 }
 function macPcPower(w) {
   const sources = { "AC Power": tr("電源アダプタ"), "Battery Power": tr("バッテリー駆動"), "UPS Power": "UPS" };
@@ -107,10 +106,10 @@ function pcUsageTable(cpu, memory, compact = false) {
   const byCpu = new Map(cpu.map((item) => [item.n, item.v]));
   const byMemory = new Map(memory.map((item) => [item.n, item.v]));
   const names = [...new Set(compact ? [...cpu.slice(0, 3), ...memory.slice(0, 3)].map((item) => item.n) : [...byCpu.keys(), ...byMemory.keys()])];
-  if (!names.length) return `<div class="empty">${tr("プロセスの測定値がありません")}</div>`;
+  if (!names.length) return `<div class="ds-empty-line">${tr("プロセスの測定値がありません")}</div>`;
   const maxCpu = Math.max(1, ...byCpu.values()), maxMem = Math.max(1, ...byMemory.values());
   const cell = (value, max, format, kind) => value == null ? '<td class="pc-usage-missing">—</td>' :
-    `<td class="pc-usage-value ${kind}"><span class="pc-usage-track" aria-hidden="true"><i style="width:${value / max * 100}%"></i></span><strong>${format(value)}</strong></td>`;
+    `<td class="pc-usage-value ${kind}">${barLine(value / max * 100, { slim: true, cls: "pc-usage-track" })}<strong>${format(value)}</strong></td>`;
   return `<table class="pc-usage-table"><thead><tr><th scope="col">${tr("プロセス")}</th><th scope="col">CPU</th><th scope="col">${tr("メモリ")}</th></tr></thead>
     <tbody>${names.map((name) => `<tr><th scope="row" title="${esc(name)}">${esc(name)}</th>
       ${cell(byCpu.get(name), maxCpu, (v) => `${v}%`, "cpu")}${cell(byMemory.get(name), maxMem, (v) => v >= 1024 ? `${pcGb(v / 1024)} GB` : `${Math.round(v)} MB`, "memory")}</tr>`).join("")}</tbody></table>`;

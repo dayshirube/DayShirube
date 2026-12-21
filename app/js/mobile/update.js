@@ -3,8 +3,8 @@
  * 読み込む順: mobile.js のあと（api・IC・tr を使う） */
 "use strict";
 
-const MUP = { started: null, el: null, html: "", hidden: "" };
-const IC_ALERT = '<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>';
+const MUP = { started: null, el: null, html: "", hidden: "", open: false, chats: 0 };
+const IC_ALERT = I.alert;
 
 function mupShow(html, key) {
   if (MUP.hidden === key) return mupHide();
@@ -14,12 +14,41 @@ function mupShow(html, key) {
     MUP.el.setAttribute("role", "status");
     document.body.append(MUP.el);
   }
-  if (MUP.el.dataset.key === key && MUP.html === html) return;
-  MUP.el.dataset.key = key;
+  MUP.el.dataset.key = key;   // newer code while waiting keeps the opened details
+  if (MUP.html === html && MUP.el.firstChild) return;
   MUP.html = html;
   MUP.el.innerHTML = html;
+  mupDetails(MUP.open);
 }
-function mupHide() { MUP.el?.remove(); MUP.el = null; }
+function mupHide() { MUP.el?.remove(); MUP.el = null; MUP.open = false; }
+
+// What the switch is waiting for: the running chats, each opening its conversation
+function mupFill() {
+  const box = MUP.el?.querySelector(".m-srv-waiting");
+  if (!box) return;
+  const runs = MUP.chats ? [...(M.running || [])].sort((a, b) => Date.parse(a.started) - Date.parse(b.started)) : [];
+  if (!runs.length) {
+    box.innerHTML = `<p>${MUP.chats ? tr("本体のコードが新しくなりました。進行中のチャット（{0}件）が終わると切り替わります", { 0: MUP.chats })
+      : tr("本体のコードが新しくなりました。進行中の処理が終わると切り替わります")}</p>`;
+    return;
+  }
+  const total = Math.max(MUP.chats, runs.length), shown = runs.slice(0, 4);
+  box.innerHTML = `<h4>${tr("終わるのを待っているチャット")}<span>${total}</span></h4>` + shown.map((run) => {
+    const title = (M.sessions || []).find((x) => x.id === run.session)?.title || tr("新しい会話");
+    const agent = (M.agents || []).find((x) => x.id === run.agent)?.label || "", began = Date.parse(run.started || "");
+    const text = `<i class="m-spin"></i><span><b dir="auto">${esc(title)}</b><small>${esc([agent, began && tr("{0}分", { 0: Math.max(1, Math.round((Date.now() - began) / 60000)) })].filter(Boolean).join(" · "))}</small></span>`;
+    return run.session ? `<button type="button" class="m-srv-run" data-mup-chat="${esc(run.session)}">${text}</button>` : `<div class="m-srv-run">${text}</div>`;
+  }).join("") + (total > shown.length ? `<p>${tr("ほか {0}件", { 0: total - shown.length })}</p>` : "");
+}
+async function mupLoad() { if (MUP.chats) await loadSessions(true); mupFill(); }
+function mupDetails(open) {
+  const button = MUP.el?.querySelector("[data-mup-details]");
+  MUP.open = !!button && open;
+  if (!button) return;
+  MUP.el.classList.toggle("expanded", open);
+  button.setAttribute("aria-expanded", String(open));
+  if (open) mupFill();
+}
 
 async function mupCheck() {
   let h;
@@ -29,7 +58,7 @@ async function mupCheck() {
   const started = r?.started || "old";
   const switched = MUP.started !== null && MUP.started !== started;
   MUP.started = started;
-  const close = `<button class="m-srv-x" data-mup-hide aria-label="${tr("閉じる")}">${IC.x}</button>`;
+  const close = mClose("data-mup-hide");
   if (!r) {
     mupShow(`${IC_ALERT}<span>${tr("サーバーが前の版で動いています。進行中のチャットが終わると切り替わります")}</span>${close}`, "old");
     return;
@@ -38,10 +67,12 @@ async function mupCheck() {
     if (r.error) {
       mupShow(`${IC_ALERT}<span>${tr("本体の新しいコードを読み込めないので、前の版のまま動いています（serve のログの [自動再起動] を見てください）")}</span>${close}`, "error:" + r.since);
     } else if (r.waiting) {
-      const msg = h.chats
-        ? tr("本体のコードが新しくなりました。進行中のチャット（{0}件）が終わると切り替わります", { 0: h.chats })
-        : tr("本体のコードが新しくなりました。進行中の処理が終わると切り替わります");
-      mupShow(`${IC_ALERT}<span>${msg}</span><button class="m-srv-btn" data-mup-now>${tr("今すぐ切り替える")}</button>${close}`, "wait:" + r.since);
+      MUP.chats = h.chats || 0;
+      mupShow(`<div class="m-srv-head"><span>${tr("本体の更新待ち")}</span>
+        <button type="button" class="m-srv-more" data-mup-details aria-expanded="false" aria-controls="mupDetails">${tr("詳細")}${I.chevronDown}</button>
+        <button type="button" class="m-srv-btn" data-mup-now aria-label="${tr("今すぐ切り替える")}">${tr("切り替える")}</button>${close}</div>
+        <div class="m-srv-details" id="mupDetails" aria-live="off"><div><div class="m-srv-waiting"></div></div></div>`, "wait:" + r.since);
+      if (MUP.open) mupLoad();
     } else mupHide();
     return;
   }
@@ -57,6 +88,9 @@ document.addEventListener("click", async (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (!el) return;
   if (el.closest("[data-mup-hide]")) { MUP.hidden = MUP.el?.dataset.key || ""; mupHide(); return; }
+  if (el.closest("[data-mup-details]")) { mupDetails(!MUP.open); if (MUP.open) mupLoad(); return; }
+  const chat = el.closest("[data-mup-chat]");
+  if (chat) { mupDetails(false); mSwitchTab("chat"); if (chat.dataset.mupChat !== M.chat.sid) openSession(chat.dataset.mupChat); return; }
   if (el.closest("[data-mup-reload]")) { location.reload(); return; }
   if (el.closest("[data-mup-now]")) {
     if (!(await DSUI.confirm(tr("今すぐ新しい版に切り替えますか？"), { body: tr("進行中のチャットやログインが途中で止まります。保存済みの会話は残ります。"), ok: tr("切り替える") }))) return;

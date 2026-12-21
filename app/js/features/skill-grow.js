@@ -70,7 +70,7 @@ function skillGrowHtml() {
     ${busy ? `<p role="status">${tr(busy)}</p>` : ""}
     ${error ? `<div class="cl-warn" role="alert">${I.alert}<span>${esc(error)}</span><button class="btn sm" data-skill-grow>${tr("再読み込み")}</button></div>` : ""}
     ${seeds}${cards}${skillGrowAutoHtml()}
-    ${seeds || cards || SKILL_GROW.auto.length || busy || error ? "" : `<div class="empty">${tr("スキルの手順書を開き、「気づきを記録」から追加できます。")}</div>`}
+    ${seeds || cards || SKILL_GROW.auto.length || busy || error ? "" : `<div class="ds-empty-line">${tr("スキルの手順書を開き、「気づきを記録」から追加できます。")}</div>`}
   </div>`;
 }
 

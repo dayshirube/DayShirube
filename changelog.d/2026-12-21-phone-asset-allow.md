@@ -1,0 +1,1 @@
+- Paired phones can now load the browser-activity and extension-review scripts the phone page asks for (they returned 404 before).

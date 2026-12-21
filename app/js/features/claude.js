@@ -110,7 +110,7 @@ function clUsage() {
   const bars = days.map((d, i) => { const v = perDay[d]; const h = (v / mx) * 100; const dd = pd(d); const we = dd.getDay() % 6 === 0;
     return `<div class="cl-bar-col ${we ? "we" : ""}" style="width:${W}%" data-tip="${tr("{0}|{1} トークン（出力 {2}）", { 0: esc(mdw(dd)), 1: esc(fmtTok(v)), 2: esc(fmtTok(perDayOut[d])) })}"><div class="cl-bar" style="height:${v ? Math.max(h, 1.5) : 0}%"></div>${days.length <= 14 ? `<span class="cl-bar-x">${mdw(dd)}</span>` : (days.length - 1 - i) % 5 === 0 ? `<span class="cl-bar-x">${md_(dd)}</span>` : ""}</div>`; }).join("");
   const rank = (obj, label, fmt = fmtTok, max = 0) => { let arr = Object.entries(obj).sort((a, b) => b[1] - a[1]); const tot = arr.reduce((a, x) => a + x[1], 0) || 1; if (max) arr = arr.slice(0, max); const m = Math.max(1, ...arr.map((x) => x[1]));
-    return arr.length ? arr.map(([k, v]) => `<div class="cl-rank" data-tip="${esc(label(k))}|${esc(fmt(v))}（${Math.round((v / tot) * 100)}%）"><span class="cl-rank-l">${label(k, true)}</span><span class="cl-rank-bar"><i style="width:${(v / m) * 100}%"></i></span><span class="cl-rank-v">${fmt(v)}</span></div>`).join("") : `<div class="empty">${tr("記録なし")}</div>`; };
+    return arr.length ? arr.map(([k, v]) => `<div class="cl-rank" data-tip="${esc(label(k))}|${esc(fmt(v))}（${Math.round((v / tot) * 100)}%）"><span class="cl-rank-l">${label(k, true)}</span>${barLine((v / m) * 100)}<span class="cl-rank-v">${fmt(v)}</span></div>`).join("") : `<div class="ds-empty-line">${tr("記録なし")}</div>`; };
   const projLabel = (k, html) => {
     if (k === "_workspace") return tr("ワークスペース");
     const p = PROJECTS.find((x) => x.id === k);
@@ -212,7 +212,7 @@ function codexLimitMeter(L) {
     const pct = Math.round(x.used_percent || 0); const cls = reset ? "" : pct >= 90 ? "crit" : pct >= 70 ? "warn" : "";
     const rs = rsS ? new Date(rsS * 1000) : null; const rsT = rs ? `${mdw(rs)} ${fmtHM(rs.getHours() * 60 + rs.getMinutes())}` : "";
     const tip = tr("{0}: {1}% 使用（最終記録）{2}", { 0: label, 1: pct, 2: rsT ? tr("・リセット予定 {0}", { 0: rsT }) : "" });
-    return `<div class="lim ${cls}${reset ? " reset" : ""}" title="${esc(tip)}"><span>${esc(label)}</span><span class="lim-bar"><i style="width:${pct}%"></i></span><b>${pct}%</b><small class="lim-rs">${reset ? tr("リセット後の記録待ち") : rsS ? esc(limUntil(rsS)) : ""}</small></div>`; };
+    return `<div class="lim ${cls}${reset ? " reset" : ""}" title="${esc(tip)}"><span>${esc(label)}</span>${barLine(pct, { tone: cls })}<b>${pct}%</b><small class="lim-rs">${reset ? tr("リセット後の記録待ち") : rsS ? esc(limUntil(rsS)) : ""}</small></div>`; };
   return `<div class="lims">${row("primary")}${row("secondary")}<div class="lim-foot"><span>${tr("{0}の記録", { 0: esc(agoText(L.at)) })}</span></div></div>`;
 }
 // 接続の確認（openAgentSetup）と接続テストは agent-setup.js。つなぐ操作は設定 → AI

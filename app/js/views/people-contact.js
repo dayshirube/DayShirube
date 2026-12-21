@@ -1,35 +1,45 @@
-/* Bridge — メンバー: 人ごとの接点（いつ何があったか）と、カードに出す今の状態
- * 接点の元: 過去の会議・予定（題・報告先・出席者に名前）、タスクの log（名前・別名が出た行、その人と一緒・待ち・提出のタスクの行）、待ち始め・催促、people.yaml の last_contact。
- * 画面を開くたびにブラウザで作る（保存しない）。③ の時間の流れもここを使う。 */
+/* Bridge — people: when you were last in touch with each person, and where things stand.
+ * A contact is a meeting, a nudge you sent, or a talk you recorded (contacts.yaml, last_contact).
+ * Work logged on a shared task is not a contact: it goes to relatedWork(). Built in the browser each time, never saved. */
 "use strict";
 
 let CONTACT_CACHE = null;
 const namesOf = (x) => [x.key, ...[].concat(x.aliases || []).map(String)].filter((n) => n && n.length >= 2);
 const taskHas = (t, x) => [...[].concat(t.people || []), ...[].concat(t.deliver_to || [])].some((n) => pkey(n) === x.key) || String(t.waiting_for || "").includes(x.key);
 
+const TALK_KINDS = { meet: "会った", call: "電話", message: "メッセージ", other: "その他" };
+
 function contactIndex() {
   if (CONTACT_CACHE && CONTACT_CACHE.d === D) return CONTACT_CACHE.m;
   const m = new Map(PEOPLE.map((x) => [x.key, []]));
+  for (const r of D.contacts || []) for (const n of [].concat(r.who || [])) {
+    m.get(pkey(n))?.push({ d: pd(r.date), kind: "talk", how: r.kind, text: r.note || tr(TALK_KINDS[r.kind] || "その他"), note: r.note || "", id: r.id });
+  }
   for (const x of PEOPLE) {
-    const ev = m.get(x.key); const names = namesOf(x);
-    for (const t of TASKS) {
-      const linked = taskHas(t, x);
-      for (const l of t.log || []) {
-        const note = String(l.note || "");
-        if (l.date && (linked || names.some((n) => note.includes(n)))) ev.push({ d: pd(l.date), kind: "log", text: note, task: t });
-      }
-      if (linked && t.waiting_since) ev.push({ d: pd(t.waiting_since), kind: "wait", text: tr("{0} を依頼（待ち始め）", { 0: t.title }), task: t });
-      if (linked && t.last_nudged) ev.push({ d: pd(t.last_nudged), kind: "nudge", text: tr("{0} を催促", { 0: t.title }), task: t });
-    }
-    for (let k = 1; k <= 400; k++) {   // 過去の会議・予定（題・報告先・出席者に名前があるもの）
-      const d = addDays(TODAY, -k);
-      for (const mt of meetingsFor(d)) if (meetsWith(mt, x)) ev.push({ d, kind: "meet", text: mt.title });
-    }
+    const ev = m.get(x.key);
+    for (const t of TASKS) if (t.last_nudged && String(t.waiting_for || "").includes(x.key)) ev.push({ d: pd(t.last_nudged), kind: "nudge", text: tr("{0} を催促", { 0: t.title }), task: t });
     if (x.last_contact) ev.push({ d: pd(x.last_contact), kind: "manual", text: tr("接点（手で記録）") });
+  }
+  for (let k = 0; k <= 400; k++) {   // past meetings that name the person (title, report_to, attendees)
+    const d = addDays(TODAY, -k);
+    for (const mt of meetingsFor(d)) if (k || mt.e <= nowMin()) for (const x of PEOPLE) if (meetsWith(mt, x)) m.get(x.key).push({ d, kind: "meet", text: mt.title });
   }
   for (const ev of m.values()) ev.sort((a, b) => b.d - a.d);
   CONTACT_CACHE = { d: D, m };
   return m;
+}
+// Work around a person: log lines of the tasks shared with them, and lines that mention them
+function relatedWork(x) {
+  const names = namesOf(x), out = [];
+  for (const t of TASKS) {
+    const linked = taskHas(t, x);
+    for (const l of t.log || []) {
+      const note = String(l.note || "");
+      if (l.date && (linked || names.some((n) => note.includes(n)))) out.push({ d: pd(l.date), kind: "log", text: note, task: t });
+    }
+    if (linked && t.waiting_since) out.push({ d: pd(t.waiting_since), kind: "wait", text: tr("{0} を依頼（待ち始め）", { 0: t.title }), task: t });
+  }
+  return out.filter((e) => e.d && !isNaN(e.d)).sort((a, b) => b.d - a.d);
 }
 const contactsOf = (x) => (contactIndex().get(x.key) || []).filter((e) => e.d && !isNaN(e.d));
 const lastContact = (x) => contactsOf(x).find((e) => e.d <= TODAY)?.d || null;
@@ -40,7 +50,7 @@ const meetsWith = (m, x) => !m.off && ([...[].concat(m.report_to || []), ...[].c
 function nextMeet(x) {
   for (let k = 0; k <= 30; k++) {
     const d = addDays(TODAY, k);
-    const m = meetingsFor(d).find((m) => meetsWith(m, x));
+    const m = meetingsFor(d).find((m) => meetsWith(m, x) && (k || m.e > nowMin()));
     if (m) return { d, m };
   }
   return null;
@@ -48,6 +58,9 @@ function nextMeet(x) {
 const contactAgo = (d) => { if (!d) return tr("記録なし"); const n = Math.round((TODAY - d) / 864e5);
   return n <= 0 ? tr("今日") : n < 7 ? tr("{0}日前", { 0: n }) : n < 60 ? tr("{0}週間前", { 0: Math.floor(n / 7) }) : n < 365 ? tr("{0}か月前", { 0: Math.floor(n / 30) }) : tr("1年以上前"); };
 const isFaded = (x) => { const d = lastContact(x); return !!d && (TODAY - d) / 864e5 >= (P.people_fade_days || 365); };
+
+// Soonest meeting first, then the most recent contact; people you lost touch with stay last
+const bySoon = (xs) => { const at = new Map(xs.map((x) => [x, nextMeet(x)?.d])); return byRecent(xs).sort((a, b) => (at.get(a) || 9e15) - (at.get(b) || 9e15)); };
 
 // 今の状態: 待ち（相手の番）・渡す（自分の番）・一緒の作業の件数と、関わる大枠
 function personState(x) {
@@ -60,9 +73,10 @@ function personState(x) {
 }
 
 // ③ 時間の流れ（人の引き出し）: 先の予定（次に会う・渡す期限）＋タスクの接点＋議事録・メモ・日々の計画（/api/person）
-const PT_KIND = { plan: ["予定", "#c92a2a"], meet: ["会議・予定", "#e8590c"], give: ["渡す", "#c92a2a"], nudge: ["催促", "#f08c00"], log: ["作業の記録", "#3b5bdb"], wait: ["待ち始め", "#868e96"],
+const PT_KIND = { talk: ["話した", "#e8590c"], plan: ["予定", "#c92a2a"], meet: ["会議・予定", "#e8590c"], give: ["渡す", "#c92a2a"], nudge: ["催促", "#f08c00"], log: ["作業の記録", "#3b5bdb"], wait: ["待ち始め", "#868e96"],
   manual: ["接点", "#868e96"], minutes: ["議事録", "#2f9e44"], memo: ["メモ", "#2f9e44"], daily: ["日々の計画", "#7c5cbf"] };
-const PT_DAYS = 90;
+const PT_DAYS = 90, PT_MAX = 30;
+const PT_WORK = new Set(["memo", "daily"]);   // mentions, not contacts: shown with the related work
 function personFuture(x) {
   const out = []; const nm = nextMeet(x);
   if (nm) out.push({ d: nm.d, kind: "plan", text: nm.m.title });
@@ -70,26 +84,18 @@ function personFuture(x) {
   return out;
 }
 function ptRow(e) {
-  const [label, color] = PT_KIND[e.kind] || ["", "#868e96"];
+  const [name, color] = PT_KIND[e.kind] || ["", "#868e96"], label = e.kind === "talk" ? TALK_KINDS[e.how] || name : name;
   const attr = e.task ? `data-sa-task="${esc(e.task.id)}"` : e.memo ? `data-sa-memo="${esc(e.memo)}"` : e.path ? `data-sa-doc="${esc(e.path)}"` : e.kind === "daily" ? `data-sa-day="${esc(iso(e.d))}"` : "";
   return `<li style="--pc:${color}"${e.d > TODAY ? ' class="pt-future"' : ""}>${attr ? `<button class="sa-row pt-row" ${attr}>` : `<div class="pt-row">`}
     <small>${mdw(e.d)}${e.d > TODAY ? `（${tr("予定")}）` : ""} ・ ${tr(label)}${e.task ? ` ・ ${esc(e.task.id)}` : ""}</small><span>${esc(e.title || e.text || "")}</span>${e.snippet ? `<em>${esc(e.snippet)}</em>` : ""}
-    ${attr ? "</button>" : "</div>"}</li>`;
+    ${attr ? "</button>" : "</div>"}${e.kind === "talk" && SERVED && e.id ? `<button type="button" class="btn sm ghost pt-del" data-ppl-untalk="${esc(e.id)}" aria-label="${tr("この記録を取り消す")}" title="${tr("この記録を取り消す")}">${I.trash}</button>` : ""}</li>`;
 }
-function personTimelineHtml(x, remote = []) {
-  const from = addDays(TODAY, -PT_DAYS);
-  const evs = [...personFuture(x), ...contactsOf(x).filter((e) => e.d >= from), ...remote.map((r) => ({ ...r, d: pd(r.date) })).filter((e) => e.d && e.d >= from)]
-    .sort((a, b) => b.d - a.d);
-  // 同じ日の同じタスクの記録は1つにまとめる
-  const seen = new Set(); const xs = evs.filter((e) => { const k = `${iso(e.d)}|${e.kind}|${e.task?.id || e.path || e.memo || e.text}`; if (seen.has(k)) return false; seen.add(k); return true; });
-  return xs.length ? `<ol class="log pt-log">${xs.slice(0, 40).map(ptRow).join("")}</ol>${xs.length > 40 ? `<div class="sub">${tr("ほか {0}件", { 0: xs.length - 40 })}</div>` : ""}`
-    : `<div class="empty">${tr("直近{0}日の接点はありません。タスクの記録や議事録に名前が出ると、ここに並びます", { 0: PT_DAYS })}</div>`;
+const remoteEvents = (remote) => remote.map((r) => ({ ...r, d: pd(r.date) })).filter((e) => e.d);
+function timelineList(evs, empty) {
+  const from = addDays(TODAY, -PT_DAYS), seen = new Set();
+  const xs = evs.filter((e) => e.d >= from).sort((a, b) => b.d - a.d)
+    .filter((e) => { const k = `${iso(e.d)}|${e.kind}|${e.id || e.task?.id || e.path || e.memo || e.text}`; if (seen.has(k)) return false; seen.add(k); return true; });   // one row per task and day
+  return xs.length ? `<ol class="log pt-log">${xs.slice(0, PT_MAX).map(ptRow).join("")}</ol>${xs.length > PT_MAX ? `<div class="sub">${tr("ほか {0}件", { 0: xs.length - PT_MAX })}</div>` : ""}` : `<div class="ds-empty-line">${empty}</div>`;
 }
-async function loadPersonTimeline(x) {
-  if (!SERVED) return;
-  try {
-    const q = namesOf(x).map((n) => "name=" + encodeURIComponent(n)).join("&");
-    const j = await apiGet("/api/person?" + q);
-    const box = $("#drawerBody [data-pt]"); if (box && box.dataset.pt === x.key) box.innerHTML = personTimelineHtml(x, j.items || []);
-  } catch { /* 議事録が読めなくても、タスクからの流れは出したまま */ }
-}
+const personTimelineHtml = (x, remote = []) => timelineList([...personFuture(x), ...contactsOf(x), ...remoteEvents(remote).filter((e) => !PT_WORK.has(e.kind))], tr("直近{0}日のやりとりはまだありません", { 0: PT_DAYS }));
+const personWorkHtml = (x, remote = []) => timelineList([...relatedWork(x), ...remoteEvents(remote).filter((e) => PT_WORK.has(e.kind))], tr("関係する作業はまだありません"));

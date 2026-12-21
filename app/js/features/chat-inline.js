@@ -47,7 +47,7 @@ function cinTasks(root) {
   }
   // 地の文
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.parentElement?.closest("pre, code, a, button, .cpv, .chat-choices, .m-choices") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => (n.parentElement?.closest("pre, code, a, button, ds-diagram, .cpv, .chat-choices, .m-choices") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   const nodes = [];
   while (walker.nextNode()) if (/\b[A-Z][A-Z0-9]*-\d+\b/.test(walker.currentNode.nodeValue)) nodes.push(walker.currentNode);

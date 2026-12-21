@@ -7,7 +7,7 @@
 // 「プレビュー ／ コード」で切り替え。コピーはどのコードにも。チャットは返事の途中で何度も描き直すので、
 // 図は中身ごとに覚えておいて（キャッシュ）、描き直しでちらつかないようにする。
 const CPV = { mm: new Map(), tab: new Map(), seen: new Set(), seq: 0, busy: false, again: false };
-const CPV_KINDS = { mermaid: "図", html: "HTML", svg: "SVG", markdown: "Markdown", md: "Markdown", csv: "表", tsv: "表", map: "地図", compare: "比較", timeline: "流れ", stats: "数字", refs: "文献", gallery: "画像", widget: "画面" };
+const CPV_KINDS = { diagram: "構成図", mermaid: "図", html: "HTML", svg: "SVG", markdown: "Markdown", md: "Markdown", csv: "表", tsv: "表", map: "地図", compare: "比較", timeline: "流れ", stats: "数字", refs: "文献", gallery: "画像", widget: "画面" };
 const CPV_SHOT = new Set(["compare", "timeline", "stats", "refs", "map"]);
 const cpvKey = (lang, src) => lang + ":" + src.length + ":" + src.slice(0, 80) + src.slice(-80);
 function cpvTable(src, sep) {
@@ -60,7 +60,7 @@ async function cpvEnhance(root = document, again = false) {
     pre.dataset.cpv = "1";
     // 図は「画像コピー」と「コードコピー」を並べる（貼り付け先によって欲しいほうが違う）
     let copy = `${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-img title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.image })}</button>` : ""}${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コードコピー", { 0: I.copy })}</button>` : `<button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button>`}`;
-    const kind = CPV_KINDS[lang];
+    const kind = lang === "diagram" ? tr(CPV_KINDS[lang]) : CPV_KINDS[lang];
     const key = cpvKey(lang, src), tab = CPV.tab.get(key) || "preview";
     // 比較・流れ・数字・地図は、プレビューでは見えている部品を画像に、コードではコードをコピー（タブで入れ替える）
     if (CPV_SHOT.has(lang)) copy = `<button type="button" class="cpv-btn" data-cpv-shot data-cpv-for="preview" ${tab === "code" ? "hidden" : ""} title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.image })}</button><button type="button" class="cpv-btn" data-cpv-for="code" ${tab === "code" ? "" : "hidden"} data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コピー", { 0: I.copy })}</button>`;

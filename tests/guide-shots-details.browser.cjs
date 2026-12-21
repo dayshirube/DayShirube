@@ -93,6 +93,23 @@ async function run() {
     };
 
     const photos = {
+      "chat-diagram": async name => {
+        const title = tab("予約管理システム", "Booking system");
+        const text = ["```diagram", "title " + title, "layout flow",
+          'web "' + tab("Webアプリ", "Web app") + '" @browser',
+          'api "' + tab("予約 API", "Booking API") + '" @api : ' + tab("空き枠を再確認し、予約を登録して通知を依頼する。", "Checks availability, saves the booking and requests a notification."),
+          'db "' + tab("予約 DB", "Bookings") + '" @database',
+          'mail "' + tab("メール配信", "Email") + '" @mail',
+          'group "CLIENT" web', 'group "CLOUD" api db mail',
+          "web -> api -> db", "api -> mail", "```"].join("\n");
+        await chat({ sessions: [{ id: "demo", title, agent: "claude" }], history: [{ role: "user", text: title }, { role: "assistant", text }] });
+        await page.locator(".memo-item").filter({ hasText: title }).first().click();
+        const diagram = page.locator(".chat-md ds-diagram").first();
+        await diagram.locator("g[role=button]").nth(1).click();
+        await diagram.locator(".dg-info").waitFor();
+        await page.evaluate(() => document.activeElement?.blur());
+        await save(name, diagram);
+      },
       "chat-running-filter": async name => {
         const cwd = "/example/DayShirube";
         await chat({

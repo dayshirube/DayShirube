@@ -206,6 +206,12 @@ class Codex(Agent):
         if t == "item.started" and k == "command_execution":
             command = str(it.get("command") or "")
             return [{"k": "tool", "name": "Bash", "text": command[:160], **codex_command_words(it)}]
+        if t == "item.started" and k == "mcp_tool_call" and (it.get("server"), it.get("tool")) == ("cua_repl", "js"):
+            if call_id := it.get("id"):
+                calls = st.setdefault("browser_calls", set())
+                if call_id not in calls:
+                    calls.add(call_id)
+                    return [{"k": "tool", "name": "cua_repl.js", "text": ""}]
         if t == "item.completed":
             if k in ("agent_message", "assistant_message"):
                 commentary = it.get("phase") == "commentary" or it.get("id") in st.get("commentary", ())
@@ -236,7 +242,12 @@ class Codex(Agent):
                     out.append({"k": "tool", "name": name, "text": p[:160], "path": p})
                 return out
             if k == "mcp_tool_call":
-                events = [{"k": "tool", "name": f"{it.get('server')}.{it.get('tool')}", "text": ""}]
+                events = []
+                calls = st.get("browser_calls", set())
+                if it.get("id") in calls:
+                    calls.remove(it["id"])
+                else:
+                    events.append({"k": "tool", "name": f"{it.get('server')}.{it.get('tool')}", "text": ""})
                 blocks = (it.get("result") or {}).get("content")
                 if blocks and it.get("status") == "completed":
                     events.append({"k": "image", "id": it.get("id"), "blocks": blocks})

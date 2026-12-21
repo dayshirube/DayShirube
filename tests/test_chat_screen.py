@@ -27,12 +27,12 @@ class FakeApprovals:
         return {"behavior": "allow" if self.allow else "deny"}
 
 
-def answer_soon(approvals, result):
-    before = len([e for e in approvals.events if e.get("k") == "screen"])
+def answer_soon(approvals, result, kind="screen"):
+    before = len([e for e in approvals.events if e.get("k") == kind])
 
     def run():
         for _ in range(300):
-            screen = [e for e in approvals.events if e.get("k") == "screen"]
+            screen = [e for e in approvals.events if e.get("k") == kind]
             if len(screen) > before:
                 chat_screen.answer(approvals, screen[-1]["id"], result)
                 return
@@ -95,6 +95,27 @@ class ChatScreenTest(unittest.TestCase):
         sent = [e for e in approvals.events if e["k"] == "screen"]
         self.assertEqual(sent[1]["target"], {"ref": 3})
         self.assertFalse(chat_screen.answer(approvals, sent[1]["id"], {"screen": "late"}), "an answer counts once")
+
+    def test_inspection_uses_consent_and_a_separate_event(self):
+        args = {"op": "inspect", "screen": "bookkeeping", "tabs": ["決算・申告", "申告"]}
+        denied = FakeApprovals(allow=False)
+        self.assertEqual(chat_screen.call(denied, args), chat_screen.REFUSED)
+        self.assertEqual(denied.events, [])
+        allowed = FakeApprovals()
+        answer_soon(allowed, {"screen": "report"}, "screen-inspect")
+        self.assertEqual(chat_screen.call(allowed, args), "report")
+        self.assertEqual(allowed.asked, [chat_screen.CONSENT_NAME])
+        self.assertEqual(allowed.events[0]["tabs"], args["tabs"])
+        self.assertIn("バックグラウンド", chat_screen.say(args))
+
+    def test_inspection_rejects_writes_and_bad_tab_paths(self):
+        approvals = FakeApprovals()
+        for extra in [{"screen": ""}, {"target": {"selector": "button"}}, {"value": "1"},
+                      {"tabs": "tab"}, {"tabs": [" "]}, {"tabs": ["a"] * 6}, {"tabs": [1]},
+                      {"op": "open", "tabs": ["tab"]}]:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                chat_screen.call(approvals, {"op": "inspect", "screen": "bookkeeping", **extra})
+        self.assertEqual(approvals.asked, [])
 
     def test_refused_consent_sends_nothing_to_the_screen(self):
         approvals = FakeApprovals(allow=False)

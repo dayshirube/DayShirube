@@ -85,7 +85,7 @@ function googleCalendarDayPanel(range, day) {
     ? `<button class="btn sm" type="button" data-gcal-push="${iso(day)}" data-gcal-range="${esc(range.key)}" data-tip="${tr("この日の時間割の枠を Google カレンダーに書き出す（会議・空き・昼休みは除く。DayShirube が書いた予定だけを作り直す）")}">${tr("時間割を書き出す")}</button>` : "";
   return `<section class="panel reveal"><div class="panel-head"><h2>${tr("{0}Google カレンダー", { 0: I.cal })}</h2><span class="head-tools">${push}${googleCalendarRefresh(range)}</span></div>
     ${googleCalendarNotice(range)}
-    ${googleCalendarRows(range, day) || (range.data.errors?.length ? "" : `<div class="empty">${tr("予定はありません")}</div>`)}</section>`;
+    ${googleCalendarRows(range, day) || (range.data.errors?.length ? "" : `<div class="ds-empty-line">${tr("予定はありません")}</div>`)}</section>`;
 }
 
 function googleCalendarRangeBar(range) {

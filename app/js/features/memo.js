@@ -37,6 +37,8 @@ async function loadMemos(force = false) {
     if (m) Object.assign(MEMO.cur.meta, { status: m.status, tasks: m.tasks, minutes: m.minutes }); } catch (e) { MEMO.list = []; toast(tr("メモを読めませんでした: {0}", { 0: e.message }), "err"); }
   MEMO.loading = false; if (route() === "memo") render(false);
 }
+// Blank notes are not saved, except one that was saved blank on purpose (a note made for a recording): its title can still change
+const memoSavable = (c) => !!c.text.trim() || !!(c.id && !c.saved.trim());
 const memoDirty = (c) => c.text !== c.saved || (c.title || "") !== (c.savedTitle || "") || (c.parent || "") !== (c.savedParent || "");   // 親ページ（memo-pages.js）も
 function memoDraftSave() { try { if (MEMO.cur?.dirty) localStorage.setItem(MEMO_DRAFT, JSON.stringify({ id: MEMO.cur.id, text: MEMO.cur.text, title: MEMO.cur.title || "", context: MEMO.cur.context, parent: MEMO.cur.parent || "", savedParent: MEMO.cur.savedParent || "" })); else localStorage.removeItem(MEMO_DRAFT); } catch {} }
 async function memoNew(parent = "") {
@@ -47,13 +49,13 @@ async function memoNew(parent = "") {
   render(false);
 }
 // 別のメモ・新規に移るとき: 書きかけは自動保存して移る（本文が空のときだけ確かめる）
-const memoLeaveOk = async () => { const c = MEMO.cur; if (!c?.dirty) return true; if (c.text.trim()) { memoAutoSave(c); return true; } return askOk(tr("保存していない変更があります。破棄しますか？")); };
+const memoLeaveOk = async () => { const c = MEMO.cur; if (!c?.dirty) return true; if (memoSavable(c)) { memoAutoSave(c); return true; } return askOk(tr("保存していない変更があります。破棄しますか？")); };
 // 自動保存: 書く手が止まって 2.5 秒・別のタブや画面に移ったとき。Git へのバックアップは Ctrl+S（と、ほかの保存のついで）のときだけ
 let memoAutoT;
 function memoAutoQueue() { clearTimeout(memoAutoT); memoAutoT = setTimeout(() => memoAutoSave(), 2500); }
 async function memoAutoSave(c = MEMO.cur) {
   if (c === MEMO.cur) clearTimeout(memoAutoT);
-  if (!SERVED || !c?.dirty || !c.text.trim()) return;
+  if (!SERVED || !c?.dirty || !memoSavable(c)) return;
   if (c.saving || MEMO.busy) { c.again = true; return; }
   c.saving = true; const text = c.text, title = c.title || "", parent = c.parent || "";
   try {
@@ -79,7 +81,7 @@ async function memoOpen(id, mode = "edit") {
 }
 async function memoSave() {
   const c = MEMO.cur; if (!c || MEMO.busy) return;
-  if (!c.text.trim()) { toast(tr("空のメモは保存しません"), "warn"); return; }
+  if (!memoSavable(c)) { toast(tr("空のメモは保存しません"), "warn"); return; }
   chatPickClose();
   MEMO.busy = true; clearTimeout(memoAutoT);
   while (c.saving) await new Promise((r) => setTimeout(r, 50));   // 自動保存の途中なら待つ（新しいメモが2つできないように）
@@ -137,19 +139,20 @@ function memoImport() {
 }
 function memoItem(m) {
   const c = m.context; const on = MEMO.cur?.id === m.id;
-  const ic = c ? (c.kind === "meeting" ? "🗓" : c.kind === "comm" ? "💬" : c.kind === "focus" ? "🎯" : "🕘") : "";
+  const ic = c ? (c.kind === "meeting" ? I.cal : c.kind === "comm" ? I.chat : c.kind === "focus" ? I.target : I.clock) : "";
   const tm = (m.created || "").slice(11, 16);
   return `<button class="memo-item ${on ? "on" : ""}" data-memo-open="${esc(m.id)}">
-    <span class="memo-item-t"><b>${esc(m.title)}</b>${m.source ? `<span class="memo-src" title="${tr("{0} の要約", { 0: esc(recapLabel(m.source)) })}">${esc(recapLabel(m.source))}</span>` : ""}<span class="memo-st ${m.status}">${m.minutes ? tr("議事録あり") : m.tasks?.length ? tr("タスク化") : m.status === "organized" ? tr("整理済み") : c?.kind === "meeting" ? tr("未整理") : ""}</span></span>
-    <small>${esc(tm)}${c ? ` · ${ic} ${esc(c.title.replace(/^\S+\s/, ""))}` : ""}</small></button>`;
+    <span class="memo-item-t"><b>${esc(m.title)}</b>${recMark(m)}${m.source ? `<span class="memo-src" title="${tr("{0} の要約", { 0: esc(recapLabel(m.source)) })}">${esc(recapLabel(m.source))}</span>` : ""}<span class="memo-st ${m.status}">${m.minutes ? tr("議事録あり") : m.tasks?.length ? tr("タスク化") : m.status === "organized" ? tr("整理済み") : c?.kind === "meeting" ? tr("未整理") : ""}</span></span>
+    <small>${esc(tm)}${c ? ` · ${ic}${esc(c.title.replace(/^\S+\s/, ""))}` : ""}</small></button>`;
 }
 function memoListHtml() {
   const q = state.q.toLowerCase().trim();
   const list = (MEMO.list || []).filter((m) => !m.source).filter((m) => !q || (m.title + " " + m.preview + " " + (m.context?.title || "")).toLowerCase().includes(q));
   const byDay = {}; list.forEach((m) => (byDay[m.id.slice(0, 10)] ||= []).push(m));
-  return MEMO.list == null ? loadingShape("list") : !list.length ? `<div class="empty">${q ? tr("見つかりません") : tr("まだメモはありません")}</div>`
+  return MEMO.list == null ? loadingShape("list") : (q ? "" : recOrphanHtml()) + (!list.length ? q ? `<div class="ds-empty-line">${tr("見つかりません")}</div>`
+      : DSUI.empty({ icon: I.edit, title: tr("まだメモはありません"), button: SERVED ? { label: tr("新しいメモ"), data: { memoNew: "" } } : null })
     : q ? Object.entries(byDay).map(([d, ms]) => `<div class="memo-day">${esc(mdw(pd(d)))}</div>${ms.map((m) => `<div class="memo-node">${memoItem(m)}${memoPageMenu(m)}</div>`).join("")}`).join("")
-    : memoTreeHtml(list);   // 探していないときは、子ページを親の下に（memo-pages.js）
+    : memoTreeHtml(list));   // 探していないときは、子ページを親の下に（memo-pages.js）
 }
 
 function viewMemo() {
@@ -382,7 +385,7 @@ async function memoEditor() {
   const el = document.createElement("div"); el.className = "memo-ed";
   const mt = mdtCreate(), mb = mdbCreate({ items: mdrSlashItems }), ml = mdlCreate(), mr = mdrCreate(), mc = mcCreate();   // 表（md-table.js）・「/」のメニュー（md-blocks.js）・[[リンク]]（memo-pages.js）・@メンバーとタスク（memo-refs.js）・コメントの印（memo-history.js）
   const ed = new toastui.Editor({ el, height: "auto", minHeight: "460px", initialEditType: "wysiwyg", hideModeSwitch: true, language: uiLocale(),
-    usageStatistics: false, autofocus: false, initialValue: "", plugins: [mt.plugin, mb.plugin, ml.plugin, mr.plugin, mc.plugin],
+    usageStatistics: false, autofocus: false, initialValue: "", plugins: [mt.plugin, mb.plugin, ml.plugin, mr.plugin, mc.plugin, rectEditorPlugin, mathEditPlugin],
     toolbarItems: [["heading", "bold", "italic", "strike"], ["ul", "ol", "task", "indent", "outdent"], ["hr", "quote", "table", "link", "image"], ["code", "codeblock"]],
     hooks: { addImageBlobHook: (blob, cb) => { memoImgUpload(blob).then((u) => u && cb(u, tr("画像"))); } } });  // 貼り付け・ドラッグ・画像ボタン
   const changed = () => { if (MEMO.edMute || !MEMO.cur) return; const md = mt.markdown(); MEMO.edText = md; memoChanged("text", md); };
@@ -410,9 +413,12 @@ function memoChanged(field, value) {
   if (field === "text") memoActionsPaint(c);
   if (field === "text" && value.trim()) $(".memo-tpls")?.remove();   // 書き始めたらテンプレートの選択は消す（memo-refs.js）
 }
+function memoDecoratePreview(pv, text) {
+  secDecorate(pv); memoImgSize(pv); mdtPreview(pv, text); mdbPreview(pv); mdlPreview(pv); mdrPreview(pv); rectPreview(pv); mcPreview(pv);
+}
 function memoAfter(restoreEditorFocus = false) {
   const noFocus = MEMO.noFocus; MEMO.noFocus = false;   // 表示の切り替えのときは、カーソルの位置だけ戻して本文には入らない
-  secDecorate($(".memo-preview")); memoImgSize($(".memo-preview")); mdtPreview($(".memo-preview"), MEMO.cur?.text); mdbPreview($(".memo-preview")); mdlPreview($(".memo-preview")); mdrPreview($(".memo-preview")); mcPreview($(".memo-preview")); MEMO.mc?.refresh();
+  memoDecoratePreview($(".memo-preview"), MEMO.cur?.text); MEMO.mc?.refresh();
   if ($("#memoEdHost")) { memoMountEditor(restoreEditorFocus); return; }
   const ta = $("#memoText"); if (!ta) return;
   if (MEMO.sel) { if (!noFocus) ta.focus(); ta.setSelectionRange(...MEMO.sel); ta.scrollTop = MEMO.scroll || 0; }
@@ -425,7 +431,7 @@ document.addEventListener("input", (e) => {
   const c = MEMO.cur;
   if (e.target.id === "memoText") { MEMO.sel = [e.target.selectionStart, e.target.selectionEnd]; MEMO.scroll = e.target.scrollTop; }
   memoChanged(e.target.id === "memoTitle" ? "title" : "text", e.target.value);
-  if (MEMO.mode === "split") { clearTimeout(memoPrevT); memoPrevT = setTimeout(() => { const pv = $(".memo-preview"); if (pv) { pv.innerHTML = c.text.trim() ? DOMPurify.sanitize(marked.parse(c.text, { gfm: true, breaks: true })) : ""; secDecorate(pv); memoImgSize(pv); mdtPreview(pv, c.text); mdbPreview(pv); mdlPreview(pv); mdrPreview(pv); mcPreview(pv); } }, 200); }
+  if (MEMO.mode === "split") { clearTimeout(memoPrevT); memoPrevT = setTimeout(() => { const pv = $(".memo-preview"); if (pv) { pv.innerHTML = c.text.trim() ? DOMPurify.sanitize(marked.parse(c.text, { gfm: true, breaks: true })) : ""; memoDecoratePreview(pv, c.text); } }, 200); }
 });
 document.addEventListener("keyup", (e) => { if (e.target.id === "memoText") { MEMO.sel = [e.target.selectionStart, e.target.selectionEnd]; MEMO.scroll = e.target.scrollTop; } });
 document.addEventListener("click", (e) => { if (e.target.id === "memoText") MEMO.sel = [e.target.selectionStart, e.target.selectionEnd]; });

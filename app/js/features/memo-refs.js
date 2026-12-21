@@ -197,7 +197,7 @@ function memoBuiltinTpls(c) {
 }
 function memoTplHtml(c) {
   if (c.id || c.text.trim() || MEMO.mode === "view") return "";   // PC の画面だけ（スマホは mobile/memo.js の memoTplChips）
-  const own = (MEMO.tpls || []).map((t) => `<span class="memo-tpl own"><button type="button" data-memo-tpl="own:${esc(t.name)}">${I.file}${esc(t.name)}</button><button type="button" class="memo-tpl-x" data-memo-tpl-del="${esc(t.name)}" aria-label="${tr("テンプレート「{0}」を消す", { 0: t.name })}">${I.x}</button></span>`).join("");
+  const own = (MEMO.tpls || []).map((t) => `<span class="memo-tpl own"><button type="button" data-memo-tpl="own:${esc(t.name)}">${I.file}${esc(t.name)}</button>${xBtn(`data-memo-tpl-del="${esc(t.name)}"`, tr("テンプレート「{0}」を消す", { 0: t.name }), "memo-tpl-x")}</span>`).join("");
   return `<div class="memo-tpls"><span class="sub">${tr("テンプレート")}</span>${memoBuiltinTpls(c).map((t) => `<button type="button" class="memo-tpl" data-memo-tpl="${t.key}">${I.note}${esc(t.name)}</button>`).join("")}${own}</div>`;
 }
 document.addEventListener("click", async (e) => {

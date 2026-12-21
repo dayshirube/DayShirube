@@ -48,8 +48,6 @@
 .pk-search input::-webkit-search-cancel-button { display: none; }
 .pk-search input:focus-visible { outline: none; }
 .pk-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.pk-search button { display: grid; place-items: center; padding: 5px; border-radius: 6px; }
-.pk-search button:hover { background: var(--surface-2); color: var(--ink); }
 .pk-search-status { margin: 0 0 12px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
 .pk-search-status:empty { margin: 0; }
 .pk-discovery [hidden], .pk-search button[hidden] { display: none; }

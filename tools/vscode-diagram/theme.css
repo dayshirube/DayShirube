@@ -1,0 +1,11 @@
+ds-diagram {
+  --font: var(--vscode-font-family, system-ui, sans-serif);
+  --critical: var(--vscode-errorForeground, #c64141);
+  margin: 1em 0;
+  color-scheme: light;
+  --dg-label-filter: none;
+}
+body:is(.vscode-dark, .vscode-high-contrast) ds-diagram {
+  color-scheme: dark;
+  --dg-label-filter: brightness(1.6);
+}

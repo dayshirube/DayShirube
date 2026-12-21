@@ -306,7 +306,7 @@ if (SERVED) {
     busy = true;
     try {
       const j = await api("/api/data");
-      if (JSON.stringify([j.data.projects, j.data.daily, j.data.people, j.data.profile, j.data.ui, j.data.capacity?.as_of, j.data.meeting_notes]) !== JSON.stringify([D.projects, D.daily, D.people, D.profile, D.ui, D.capacity?.as_of, D.meeting_notes])) {
+      if (JSON.stringify([j.data.projects, j.data.daily, j.data.people, j.data.contacts, j.data.profile, j.data.ui, j.data.capacity?.as_of, j.data.meeting_notes]) !== JSON.stringify([D.projects, D.daily, D.people, D.contacts, D.profile, D.ui, D.capacity?.as_of, D.meeting_notes])) {
         apply(j.data, false, { ifChanged: true });   // 今の画面の中身が変わらなければ描き直さない
         if (!toastT) toast(tr("最新のデータを取り込みました"));
       } else if (packWelcomeRefresh(j.data.packs) && route() === "packs") render(false);

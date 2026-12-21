@@ -376,6 +376,9 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-tools summary svg { width: 14px; height: 14px; }
 .m-tools summary span { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .m-tools summary small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-tools.chat-browser-activity summary svg { flex: none; }
+.m-tools.chat-browser-activity summary small { font-size: inherit; color: var(--ink-2); }
+.m-tools.chat-browser-activity[open] summary small { white-space: normal; overflow-wrap: anywhere; }
 .m-tools[open] summary { background: var(--surface-2); }
 .m-tool { padding: 4px 10px 4px 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-tool b { color: var(--ink-2); font-weight: 600; }
@@ -578,8 +581,23 @@ body:has(.m-chat-bar) .m-toast { bottom: calc(var(--bottom) + 80px); }
 .m-srv-btn { flex: none; white-space: nowrap; min-height: 36px; padding: 0 12px; border-radius: 12px; font-weight: 650; font-size: calc(13px * var(--fs, 1));
   background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ring); }
 .m-srv-btn.primary { background: var(--accent); color: #fff; box-shadow: none; }
-.m-srv-x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; color: var(--ink-3); }
-.m-srv-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.m-srv-update:has(.m-srv-head) { display: block; }
+.m-srv-head { display: flex; align-items: center; gap: 8px; min-height: 36px; white-space: nowrap; }
+.m-srv-head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m-srv-more { flex: none; display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 6px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.m-srv-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s var(--ease); }
+.m-srv-update.expanded .m-srv-more svg { transform: rotate(180deg); }
+.m-srv-details { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .32s var(--ease), visibility .32s; }
+.m-srv-update.expanded .m-srv-details { grid-template-rows: 1fr; visibility: visible; }
+.m-srv-details > div { min-width: 0; min-height: 0; overflow: hidden; }
+.m-srv-waiting { margin: 6px 6px 0 0; padding: 10px 0 2px; border-top: 1px solid var(--line); }
+.m-srv-waiting h4 { display: flex; gap: 6px; margin: 0 0 4px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); }
+.m-srv-waiting p { margin: 0; padding: 4px 0; color: var(--ink-2); }
+.m-srv-run { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; text-align: start; }
+.m-srv-run > span { flex: 1; min-width: 0; display: grid; }
+.m-srv-run :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-srv-run small { color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .m-srv-details, .m-srv-more svg { transition: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

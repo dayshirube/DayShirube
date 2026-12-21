@@ -34,3 +34,15 @@ details.mdb-expand[open] > summary { margin-bottom: 6px; }
 .mdb-toc button:hover { text-decoration: underline; }
 .mdb-toc p { margin: 0; }
 .toastui-editor-contents p.mdb-toc-src { margin-bottom: -6px; font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); }   /* [TOC] の行（消せば目次も消える）。下に目次の部品 */
+/* Footnotes (js/core/md-footnotes.js) */
+.md-fn-ref { font-size: .75em; line-height: 0; }
+.md-fn-ref a, .md-body .md-fn-ref a { padding: 0 1px; color: var(--accent); text-decoration: none; }
+.md-body .md-fn-ref a:hover, .md-body .md-fns .md-fn-back:hover { text-decoration: underline; }
+.md-fns { margin-top: 1.6em; padding-top: .6em; border-top: 1px solid var(--line); font-size: .9em; color: var(--ink-2); }
+.md-fns ol { margin: 0; padding-left: 1.6em; }
+.md-fns li { margin: .2em 0; border-radius: 4px; }
+.md-fns li > p { margin: .2em 0; }
+.md-fn-back, .md-body .md-fns .md-fn-back { margin-left: 2px; color: var(--accent); text-decoration: none; }
+.md-fn-hit { animation: md-fn-hit 1.4s ease-out; }
+@keyframes md-fn-hit { from { background: color-mix(in srgb, var(--accent) 18%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .md-fn-hit { animation: none; } }

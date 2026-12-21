@@ -21,37 +21,42 @@ const aiAutoSwitch=(()=>{
         new Promise((_,reject)=>{timer=setTimeout(reject,1200);})]);
     } finally {clearTimeout(timer);}
   }
-  function settings(enabled) {
-    const cfg=config();
+  function settings(prefs) {
+    const cfg=config(), enabled=prefs?.values?.notify_ai_allowance;
+    const hint=enabled ? "" : cfg ? tr("通知をオンにすると、保存済みのAIで自動切り替えを再開します。")
+      : tr("通知をオンにすると、切り替えるAIを選べます。");
+    const notifications=prefs?.labels?.notify_ai_allowance
+      ? setPrefSwitch(prefs,"notify_ai_allowance",hint)
+      : `<a href="#/settings?tab=notify" data-set-tab="notify">${tr("通知設定")}</a>`;
     return `<section class="panel" data-auto-settings>
-      <div class="panel-head"><h2>利用枠による自動切り替え</h2><b>${enabled&&cfg?"オン":"オフ"}</b></div>
-      <p class="sub">この端末の新規チャットだけが対象です。選んだAIの間で切り替え、送信前に担当を表示します。</p>
-      ${enabled?`<button class="btn" data-auto-edit>対象のAIを選ぶ</button> ${cfg?Object.keys(cfg).map(id=>esc(name(id))).join("・"):""}`:
-        '<a href="#/settings?tab=notify">残量を確認するため利用枠の通知をオンにする</a>'}
-      ${cfg?'<button class="btn" data-auto-off>自動切り替えをオフ</button>':""}
+      <div class="panel-head"><h2>${tr("利用枠による自動切り替え")}</h2><b>${enabled&&cfg?tr("オン"):tr("オフ")}</b></div>
+      <p class="sub">${tr("この端末の新規チャットだけが対象です。選んだAIの間で切り替え、送信前に担当を表示します。")}</p>
+      ${notifications}
+      ${enabled ? `<button class="btn" data-auto-edit>${tr("対象のAIを選ぶ")}</button>` : ""}
+      ${cfg ? `${Object.keys(cfg).map(id=>esc(name(id))).join(" · ")} <button class="btn" data-auto-off>${enabled ? tr("自動切り替えをオフ") : tr("選択を解除")}</button>` : ""}
       <div data-auto-options aria-live="polite"></div></section>`;
   }
   async function edit(panel) {
     const out=panel.querySelector("[data-auto-options]");
-    out.textContent="接続と残量を確認中…";
+    out.textContent=tr("接続と残量を確認中…");
     try {
       const {groups,agents}=await load(), cfg=config();
-      out.innerHTML='<p>切り替え元と候補を合わせて2つ以上選んでください。接続が変わったら再選択が必要です。</p>'+
+      out.innerHTML=`<p>${tr("切り替え元と候補を合わせて2つ以上選んでください。接続が変わったら再選択が必要です。")}</p>`+
         Object.keys(chatRouting.names).map(id=>{
           const g=groups[id], a=agents.find(x=>x.id===id);
           const ok=g?.rows.length && g.rows.every(r=>fresh(r,Date.now()/1000)) && a?.ok && !a.login_required &&
             a.chat_defaults?.speed!=="fast" && (id!=="bridge-ai"||a.speeds?.length);
           return `<label class="set-agent"><input type="checkbox" value="${id}" ${ok?"":"disabled"}
-            ${ok&&cfg?.[id]===g.key?"checked":""}>${esc(name(id))} ${ok?"":"（接続または利用枠を確認してください）"}</label>`;
-        }).join("")+'<button class="btn primary">保存してオンにする</button>';
+            ${ok&&cfg?.[id]===g.key?"checked":""}>${esc(name(id))} ${ok?"":tr("（接続または利用枠を確認してください）")}</label>`;
+        }).join("")+`<button class="btn primary">${tr("保存してオンにする")}</button>`;
       out.querySelector("button").onclick=()=>{
         const selected=[...out.querySelectorAll("input:checked:enabled")];
-        if(selected.length<2) return toast("AIを2つ以上選んでください","warn");
+        if(selected.length<2) return toast(tr("AIを2つ以上選んでください"),"warn");
         const next=Object.fromEntries(selected.map(x=>[x.value,groups[x.value].key]));
         try {localStorage.setItem(key(),JSON.stringify(next));} catch {return toast(tr("保存できませんでした"),"err");}
-        panel.outerHTML=settings(true);
+        panel.outerHTML=settings(SETTINGS.data.prefs);
       };
-    } catch {out.textContent="接続と利用枠を確認できませんでした。もう一度お試しください。";}
+    } catch {out.textContent=tr("接続と利用枠を確認できませんでした。もう一度お試しください。");}
   }
   function decide(source,mode,dev,cfg,{groups,agents},now) {
     const src=groups[source];
@@ -120,7 +125,7 @@ const aiAutoSwitch=(()=>{
       <span role="status"><b>${s.pick?esc(name(s.pick.id))+" に切り替えました（残り"+s.pick.left+"%）":"切り替え先なし"}</b> · ${esc(s.reason)}</span>
       ${s.pick?`<button class="btn sm" data-auto-undo>${esc(name(s.source))} に戻す</button>`:""}
       <button class="btn sm" data-auto-why aria-expanded="false">理由を見る</button>
-      <button class="btn sm" data-auto-off>自動切り替えをオフ</button>
+      <button class="btn sm" data-auto-off>${tr("自動切り替えをオフ")}</button>
       <div hidden>${s.notes.map(esc).join("<br>")}</div></div>`;
   }
   function guard(p,agent,mode,imgs) {

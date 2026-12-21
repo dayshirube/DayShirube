@@ -217,6 +217,7 @@ def build_app() -> Path:
         "profile": _jsonable(profile),
         "projects": _jsonable(projects),
         "people": _jsonable(load_people()),
+        "contacts": _jsonable(load_contacts()),
         "me": _jsonable(load_people_doc().get("me") or {}),
         "orgs": _jsonable(load_people_doc().get("orgs") or {}),
         "daily": daily,

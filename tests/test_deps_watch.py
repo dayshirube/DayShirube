@@ -101,8 +101,6 @@ class Parts(unittest.TestCase):
             entry = {"version": "1.0.0", "files": {"e.js": "e.js"}}
             meta = {"dependencies": {"dompurify": "^2.3.3", "marked": "14.0.0", "other": "^1.0.0", "@types/node": "^1.0.0"}}
             self.assertEqual(watch.parts("editor", entry, meta, vendor), ([("dompurify", "2.3.3"), ("marked", "14.0.0")], ["other"]))
-            (vendor / "e.js").write_text("368:function(e){e.exports=window.DOMPurify}")   # the page's copy is checked on its own
-            self.assertEqual(watch.parts("editor", entry, meta, vendor), ([("marked", "14.0.0")], ["other"]))
             (vendor / "e.js").write_text("no mark")
             self.assertEqual(watch.parts("editor", entry, meta, vendor)[1], ["dompurify", "other"])
             listed = vendor / "editor.DEPENDENCIES.LICENSE.txt"
@@ -111,7 +109,7 @@ class Parts(unittest.TestCase):
             self.assertEqual(watch.parts("editor", {**entry, "version": "1.1.0"}, meta, vendor), ([], ["editor 1.1.0"]))   # stale list
 
     def test_the_lists_in_the_repository_match_the_bundled_versions(self):
-        for name in ("mermaid", "drawio"):
+        for name in ("mermaid", "drawio", "@toast-ui/editor"):
             known, unknown = watch.parts(name, deps.load_manifest()[name], {}, deps.VENDOR)
             self.assertGreater(len(known), 3, name)
             self.assertNotIn(f"{name} {deps.load_manifest()[name]['version']}", unknown)

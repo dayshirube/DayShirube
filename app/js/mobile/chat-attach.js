@@ -43,7 +43,7 @@ function attachSplit(text) {
   return { body: s.slice(0, i).trimEnd(), files };
 }
 // 入力欄の上の札（× で外す）
-const filesHtml = () => M.files.map((x, k) => `<span class="m-att${x.uploading ? " up" : ""}"><span class="m-file-ic">${esc(mattExt(x.name))}</span><span class="m-att-t">${esc(x.name)}${x.uploading ? `<small>${tr("送っています…")}</small>` : ""}</span><button data-file-del="${k}" aria-label="${tr("{0} を外す", { 0: x.name })}">${IC.x}</button></span>`).join("");
+const filesHtml = () => M.files.map((x, k) => `<span class="m-att${x.uploading ? " up" : ""}"><span class="m-file-ic">${esc(mattExt(x.name))}</span><span class="m-att-t">${esc(x.name)}${x.uploading ? `<small>${tr("送っています…")}</small>` : ""}</span>${mX(`data-file-del="${k}"`, tr("{0} を外す", { 0: x.name }))}</span>`).join("");
 // 吹き出しの中の札（開ける形式は押すと資料のシートで開く）
 const attachBubbleHtml = (paths) => paths.length ? `<div class="m-msg-atts">${paths.map((p) => { const name = p.split(/[\\/]/).pop(), inner = `<span class="m-file-ic">${esc(mattExt(name))}</span><span class="m-att-t">${esc(name)}</span>`;
   return MDOC_RE.test(name) ? `<button type="button" class="m-att" data-mdoc="${esc(p)}">${inner}</button>` : `<span class="m-att">${inner}</span>`; }).join("")}</div>` : "";

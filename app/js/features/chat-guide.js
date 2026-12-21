@@ -8,6 +8,7 @@ const chatGuide = (() => {
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let active = null;   // the window whose guideRunner runs the current guide
+  let running = null;  // { key, at }: the guide on screen now, so its card shows the step even after the reply redraws
 
   function parse(text) {
     try { const raw = JSON.parse(text); return guideRunner.clean(raw) ? raw : null; } catch { return null; }
@@ -23,11 +24,37 @@ const chatGuide = (() => {
       const box = document.createElement("div");
       box.className = "chat-guide";
       box.dataset.guide = JSON.stringify({ ...raw, steps: raw.steps.slice(0, spec.steps.length) });
-      const off = complete ? "" : " disabled";
-      box.innerHTML = `<div class="chat-guide-h"><span class="chat-guide-mark" aria-hidden="true"></span><b>${esc(spec.title || tr("画面で案内"))}</b></div>
-        <ol class="chat-guide-steps">${spec.steps.map((s, i) => `<li><button type="button" class="chat-guide-step" data-guide-at="${i}"${off}>${esc(s.say)}</button></li>`).join("")}</ol>
-        <div class="chat-guide-act"><button type="button" class="btn primary sm" data-guide-at="0"${off}>${tr("画面で案内を始める")}</button></div>`;
+      const off = complete ? "" : " disabled", from = tr("この手順から案内する");
+      box.innerHTML = `<div class="chat-guide-h"><span class="chat-guide-icon" aria-hidden="true">${I.compass}</span>
+          <div class="chat-guide-tt"><b>${esc(spec.title || tr("画面で案内"))}</b><small>${tr("画面の場所を光らせて、{count} つの手順を案内します", { count: spec.steps.length })}</small></div>
+          <button type="button" class="btn primary sm chat-guide-go" data-guide-at="0"${off}>${I.play}<span>${tr("画面で案内を始める")}</span></button></div>
+        <ol class="chat-guide-steps">${spec.steps.map((s, i) => `<li><button type="button" class="chat-guide-step" data-guide-at="${i}" title="${esc(from)}"${off}>
+          <span class="chat-guide-num" aria-hidden="true"><i>${i + 1}</i>${I.check}</span><span class="chat-guide-say">${esc(s.say)}</span></button></li>`).join("")}</ol>`;
       code.parentElement.replaceWith(box);
+      if (running?.key === box.dataset.guide) mark(box, running.at);
+    }
+  }
+
+  /** Shows which step is on screen (at >= 0), or puts the card back (at < 0). */
+  function mark(box, at) {
+    const on = at >= 0;
+    box.classList.toggle("is-running", on);
+    box.querySelectorAll(".chat-guide-steps li").forEach((li, i) => {
+      li.classList.toggle("is-now", on && i === at);
+      li.classList.toggle("is-done", on && i < at);
+    });
+    const go = box.querySelector(".chat-guide-go");
+    if (!go || go.hasAttribute("data-guide-stop") === on) return;
+    go.classList.toggle("primary", !on);
+    go.classList.add("is-swapped");
+    go.toggleAttribute("data-guide-stop", on);
+    go.innerHTML = on ? `${I.x}<span>${tr("案内を止める")}</span>` : `${I.play}<span>${tr("画面で案内を始める")}</span>`;
+  }
+  function follow(key, at) {
+    running = at >= 0 ? { key, at } : running?.key === key ? null : running;
+    for (const box of document.querySelectorAll(".chat-guide")) {
+      if (box.dataset.guide === key) mark(box, at);
+      else if (box.classList.contains("is-running") && at >= 0) mark(box, -1);
     }
   }
 
@@ -49,35 +76,63 @@ const chatGuide = (() => {
     return false;
   }
 
-  async function start(spec, at) {
-    stop();
-    const where = screenFor(spec.screen);
-    let win = window;
-    if (where && typeof chatVisible === "function" && chatVisible() && typeof chatDockFits === "function" && chatDockFits()) {
+  // Screens that are not pages: the app opens them itself, so the person has nothing to prepare
+  const OPENERS = {
+    "ext-review": async () => {   // the dialog that approves changed customizations (extension-review.js)
+      const open = () => document.querySelector("dialog.ext-review[open]");
+      if (!open() && typeof extWaiting === "function" && extWaiting().length) await openExtReview();
+      for (let end = Date.now() + 3000; !open() && Date.now() < end; await wait(100)) { /* the dialog fetches its list first */ }
+      return open() ? window : null;
+    },
+  };
+  /** The screen of step i: the last "screen" given up to it, else the guide's own. */
+  const screenAt = (spec, i) => spec.steps.slice(0, i + 1).reduce((name, s) => (typeof s?.screen === "string" && s.screen ? s.screen : name), spec.screen || "");
+
+  /** Opens the screen and returns the window to light up in: beside the chat when there is room, else the main view. */
+  async function open(name) {
+    if (OPENERS[name]) return OPENERS[name]();
+    const where = screenFor(name);
+    if (!where) return window;
+    if (typeof chatVisible === "function" && chatVisible() && typeof chatDockFits === "function" && chatDockFits()) {
       await chpOpen({ kind: "screen", id: where.screen.group });
       const frame = drawer.querySelector(".chp-screen-frame");
       if (frame) {
         if (frame.dataset.route !== where.route) columnNavigate(frame, where.route);
-        win = frame.contentWindow;
-        if (!(await ready(win, where.route))) { win = null; }
+        return (await ready(frame.contentWindow, where.route)) ? frame.contentWindow : null;
       }
-    } else if (where) {
-      if (route() !== where.route) location.hash = "#/" + where.route;
-      if (!(await ready(window, where.route))) win = null;
     }
-    if (!win?.guideRunner) { toast(tr("案内する画面を開けませんでした")); return; }
-    active = win;
-    if (!(await win.guideRunner.run(spec, { at, labels: labels() }))) toast(tr("案内する画面を開けませんでした"));
+    if (route() !== where.route) location.hash = "#/" + where.route;
+    return (await ready(window, where.route)) ? window : null;
   }
-  function stop() {
-    try { active?.guideRunner?.stop(); } catch { /* the screen beside the chat was closed */ }
+
+  let turns = 0;
+  async function start(spec, at) {
+    const key = JSON.stringify(spec), name = screenAt(spec, at), turn = ++turns;
+    stop(key);
+    follow(key, at);
+    const win = await open(name);
+    if (turn !== turns) return;   // pressed again meanwhile
+    if (!win?.guideRunner) { follow(key, -1); toast(tr("案内する画面を開けませんでした")); return; }
+    active = win;
+    // Steps on another screen are handed back here: the guide opens that screen and goes on (also with "back")
+    const away = spec.steps.map((_, i) => i).filter((i) => screenAt(spec, i) !== name);
+    const opts = { at, labels: labels(), away, onStep: (i) => turn === turns && follow(key, i),
+      onEnd: () => turn === turns && follow(key, -1), onAway: (i) => turn === turns && start(spec, i) };   // an older run stays quiet
+    if (!(await win.guideRunner.run(spec, opts))) { follow(key, -1); toast(tr("案内する画面を開けませんでした")); }
+  }
+  /** Ends the guide on screen. Moving on within the same guide (keep = its key) leaves the card as it is. */
+  function stop(keep) {
+    const was = active;
     active = null;
+    try { was?.guideRunner?.stop(); } catch { /* the screen beside the chat was closed */ }
+    if (running && running.key !== keep) follow(running.key, -1);
   }
 
   document.addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("[data-guide-at]");
     if (!b || b.disabled) return;
     const box = b.closest(".chat-guide");
+    if (b.hasAttribute("data-guide-stop")) { e.preventDefault(); turns++; stop(); return; }
     let spec = null;
     try { spec = JSON.parse(box?.dataset.guide || ""); } catch { return; }
     e.preventDefault();

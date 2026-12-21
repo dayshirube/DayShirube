@@ -59,17 +59,18 @@ PACK_ASSET_TTL = 3600
 SKIN_CSS = re.compile(r"^/skin/[a-z0-9-]{1,40}\.css$")   # 設定の「見た目」で選んだ着せ替え（serve の skin_css。入っている標準パックだけ返す）
 # 資料を読むだけの API（スマホの画面の doc.js）。?path= だけ通す（読める場所の検査は serve の doc_safe_path）
 DOC_GET = {"/api/md", "/api/raw", "/api/pdf", "/api/chat-video"}
-ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "/js/mobile/look.js", "/pack-ui.js", "/js/core/i18n.js", "/js/core/chat-media.js", "/js/core/chat-title-suggestion.js",
+ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "/js/mobile/look.js", "/pack-ui.js", "/js/core/i18n.js", "/js/core/icons.js", "/js/core/chat-media.js", "/js/core/chat-title-suggestion.js",
                        "/js/locales/en.js", "/js/locales/en-chat-tools.js", "/js/locales/en-packs.js", "/js/locales/en-screens.js", "/js/locales/translations.js", "/js/locales/core-messages.js",
                        "/mobile-nav.css", "/pack-sdk.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js", "/js/core/pack-frame.js",
                        "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/chat-recap-turns.js", "/js/locales/chat-recap.js", "/js/locales/chat-speech.js", "/js/mobile/chat-recap.js", "/js/core/ask-actions.js",
-                       "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/command-words.js",
+                       "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/chat-browser.js", "/js/locales/extension-review.js", "/math.css", "/js/core/math.js", "/vendor/katex/katex.min.js", "/vendor/katex/katex.min.css", "/js/core/command-words.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/js/mobile/mobile.js", "/js/mobile/chat.js", "/js/mobile/chat-attach.js", "/js/mobile/chat-approve.js",
                        "/js/mobile/approval-notice.js",
                        "/js/mobile/day.js", "/js/mobile/task.js", "/js/mobile/memo.js", "/js/mobile/doc.js", "/js/mobile/cache.js", "/js/mobile/nav.js", "/js/mobile/pack.js", "/js/mobile/settings.js",
                        "/js/mobile/chat-media.js", "/js/mobile/update.js", "/js/mobile/share-inbox.js", "/vendor/marked.umd.js", "/vendor/purify.min.js",
                        "/md-table.css", "/js/features/md-table.js", "/md-blocks.css", "/js/features/md-blocks.js", "/memo-refs.css", "/memo-history.css", "/js/features/memo-host.js", "/js/features/memo-refs.js", "/js/features/memo-history.js", "/vendor/toastui-editor-all.min.js", "/vendor/toastui-editor.min.css",   # メモの見たままのエディタと表
+                       "/js/locales/diagram.js", "/js/features/diagram-icons.js", "/js/features/diagram-layouts.js", "/js/features/diagram.js",
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
                        "/motion.css", "/js/core/motion.js", "/loading.css", "/js/core/loading.js", "/js/core/select-menu.js", "/js/core/tooltip.js", "/startup.css",   # shared motion (accordion, chat entrance)
                        "/ai-orb.css", "/js/core/ai-orb.js",   # AI orb on approval cards
@@ -77,6 +78,7 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
                        "/js/mobile/overdue.js", "/api/overdue",   # 期限超過の振り分け（案を読むだけ。反映は _post_ok の /api/task triage）
                        "/js/mobile/quick-review.js", "/quick-review.css", "/api/review-quick"}   # one-minute review: read the planned tasks (written by _post_ok /api/daily quick_review)
+ALLOW_GET |= {f"/vendor/katex/fonts/{p.name}" for p in (Path(__file__).resolve().parent.parent / "app/vendor/katex/fonts").glob("*.woff2")}
 STATIC = {p for p in ALLOW_GET if not p.startswith("/api/") and p != "/data.js"}   # ETag で覚えさせる画面の部品
 # PC の画面も許可した端末でも通さないもの（外から触ると危ない・外では意味がない）
 # 鍵なしで返す画面の部品（ホーム画面に置いたときの manifest と、通知を受け取る service worker。中身は誰に見えてもよいもの）

@@ -87,7 +87,7 @@ function effectComparison(c, place, expanded=false) {
     return show(c.direct ? "変更前{0}日" : "採用前{0}日",c.before)+show(c.direct ? "変更後{0}日" : "採用後{0}日",c.after);
   };
   const stat = (label,v) => `<div class="ds-row effect-stat"><span>${tr(label,{0:c.days || 7})}</span>
-    <span class="ds-track" aria-hidden="true">${v.rated ? `<i style="width:${100*v.rework/v.rated}%"></i>` : ""}</span>
+    ${barLine(v.rated ? 100*v.rework/v.rated : 0)}
     <b>${effectRate(v.rework,v.rated)}</b><small>${tr("回答率")} ${effectRate(v.rated,v.eligible)}</small></div>`;
   const kind = detected ? tr("変更を検出") : c.direct ? tr("直接編集") : c.copied ? tr("自分用コピー") : tr("採用");
   return `<section class="effect-comparison" data-change="${esc(c.id)}">
@@ -228,7 +228,7 @@ function skillEffectsAfter({el}) {
     if (!d.matches("[data-original][open]")) return;
     const body = d.querySelector("div");
     const [effect_source,key] = d.closest("[data-entry]").dataset.entry.split(":");
-    body.textContent = tr("読み込み中…");
+    body.innerHTML = loadingShape("lines");
     try {
       const res = await api("/api/chat?ai_history=1&"+new URLSearchParams({effect_source,key}));
       body.textContent = res.text || tr("元の依頼を確認できません");

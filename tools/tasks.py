@@ -326,6 +326,8 @@ def main(argv):
         return worklog_cli(argv[2:])
     elif cmd == "decision":  # decision add|replace|drop|find|list|missed (parts/39_decisions.py)
         return decision_cli(argv[2:])
+    elif cmd == "contact":  # contact add|list|remove: who you talked to (parts/40_contacts.py)
+        return contact_cli(argv[2:])
     elif cmd == "place-log":  # place-log <フォルダ> --log …: 登録していない場所の作業を場所ごとのメモに（parts/29_places.py）
         return place_log_cli(argv[2:])
     elif cmd == "folder-tasks":

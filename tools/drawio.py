@@ -274,6 +274,15 @@ def cli(args: list[str], dirs_for) -> int:
         if dirs and not assets:
             print("  （素材はまだありません）")
         return 0
+    if sub == "logo":   # drawio logo search <word> | add <name>... [--for diagram]: company logos (brand_logos.py)
+        import brand_logos
+        rest, target = args[1:], None
+        if "--for" in rest[:-1]:
+            at = rest.index("--for")
+            target = Path(rest[at + 1]).expanduser().resolve()
+            rest = rest[:at] + rest[at + 2:]
+        dirs = dirs_for(target)
+        return brand_logos.cli(rest, dirs[0] if target else dirs[-1])
     if sub in ("build", "check") and len(args) > 1:   # drawio build <図.drawio>: 素材を埋め込んで確かめる / check: 確かめるだけ
         f = Path(args[1]).expanduser().resolve()
         if sub == "check":
@@ -305,5 +314,5 @@ def cli(args: list[str], dirs_for) -> int:
             return 1
         print(f"{r['out']}  （{r['width']}x{r['height']}・ページ {r['page'] + 1}/{r['pages']}{'「' + r['name'] + '」' if r['name'] else ''}）")
         return 0
-    print("使い方: tasks.py drawio assets [図のパス] | build <図.drawio> | check <図> | png <図> [--page N] [--out パス] [--scale 2]")
+    print("使い方: tasks.py drawio assets [図のパス] | logo search <語> | logo add <名前…> [--for 図] | build <図.drawio> | check <図> | png <図> [--page N] [--out パス] [--scale 2]")
     return 2

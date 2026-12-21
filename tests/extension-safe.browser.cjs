@@ -79,10 +79,14 @@ function writeExtension(ws, id, files) {
     const update = page.locator(".srv-update");
     for (const width of [1280, 360]) {
       await page.setViewportSize({width, height: 900});
-      const upper = await bar.boundingBox(), lower = await update.boundingBox();
+      const [upper, lower] = await page.evaluate(() => ["#extBar", ".srv-update"].map(selector => {
+        const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
+        return {x, y, width, height};
+      }));
       assert.ok(upper.y + upper.height <= lower.y);
       for (const box of [upper, lower]) assert.ok(box.x >= 0 && box.x + box.width <= width);
-      assert.equal(await update.locator("[data-srv-now]").isVisible(), false);
+      assert.equal(await update.locator("[data-srv-now]").isVisible(), true);
+      assert.ok(lower.height < 60, "one line");
       if (process.env.NOTICE_SHOTS) await page.screenshot({path: path.join(process.env.NOTICE_SHOTS, width + ".png"),
         clip: {x: 0, y: 0, width, height: 260}});
     }
@@ -167,6 +171,12 @@ function writeExtension(ws, id, files) {
 
     // For an hour the changes of this one run unasked, until it is ended on the Packs screen
     await bar.getByRole("button", {name: "コードを確かめる"}).click();
+    const file = review.locator(".ext-review-file").first();
+    await file.locator("summary").click();
+    assert.match(await file.locator(".ext-review-diff").innerText(), /\/\/ changed/);
+    assert.equal(await file.locator("pre").isVisible(), false);   // what changed first, the whole file on request
+    await file.getByRole("button", {name: "ファイル全体を見る"}).click();
+    assert.match(await file.locator("pre").innerText(), /Bridge\.slot/);
     await review.getByLabel("1時間は、変更しても聞かない").check();
     if (process.env.HOUR_SHOT) await page.screenshot({path: process.env.HOUR_SHOT});
     await review.getByRole("button", {name: "許可する"}).click();

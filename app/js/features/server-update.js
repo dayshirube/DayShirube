@@ -3,7 +3,7 @@
  * 待っていること・今すぐ切り替える操作・切り替わったあとの再読み込みを出す。この PC の画面（localhost）だけ。 */
 "use strict";
 
-const SRVUP = { started: null, el: null, html: "", hidden: "", hiddenAt: 0 };   // the app update card (app-update.js) uses the same place
+const SRVUP = { started: null, el: null, html: "", hidden: "", hiddenAt: 0, open: false, chats: 0, tick: 0 };   // the app update card (app-update.js) uses the same place
 
 // Keep permission prompts above updates, regardless of arrival order or wrapping.
 function topNoticeStack() {
@@ -23,13 +23,57 @@ function srvUpShow(html, key) {
     SRVUP.el.setAttribute("role", "status");
     topNoticeStack().append(SRVUP.el);
   }
-  if (SRVUP.el.dataset.key === key && SRVUP.html === html) return;
+  if (SRVUP.html === html && SRVUP.el.className && !SRVUP.el.classList.contains("upc")) {
+    SRVUP.el.dataset.key = key;   // newer code while waiting: keep the opened details and the focus
+    return;
+  }
   SRVUP.el.className = "srv-update";
   SRVUP.el.dataset.key = key;
   SRVUP.html = html;
   SRVUP.el.innerHTML = html;
+  srvUpDetails(SRVUP.open);
+}
+
+// What the switch is waiting for: the running chats, each opening its conversation.
+function srvUpWaitingHtml() {
+  const runs = SRVUP.chats ? chatRuns().slice().sort((a, b) => a.started - b.started) : [];
+  if (!runs.length) {
+    return `<p class="srv-why">${SRVUP.chats
+      ? tr("本体のコードが新しくなりました。進行中のチャット（{0}件）が終わると切り替わります", { 0: SRVUP.chats })
+      : tr("本体のコードが新しくなりました。進行中の処理が終わると切り替わります")}</p>`;
+  }
+  const total = Math.max(SRVUP.chats, runs.length), shown = runs.slice(0, 4);
+  const row = (run) => {
+    const title = chatSess(run.sid)?.title || run.title || tr("新しい会話");
+    const text = `<span class="chat-spin"></span><span class="srv-run-t"><b dir="auto">${esc(title)}</b><small>${esc(chatAgent(run.agent).label)} · <span data-srv-run="${esc(run.job)}">${esc(chatRunLine(run))}</span></small></span>`;
+    return run.sid ? `<button type="button" class="srv-run" data-srv-chat="${esc(run.sid)}">${text}${I.right}</button>` : `<div class="srv-run">${text}</div>`;
+  };
+  return `<h4>${tr("終わるのを待っているチャット")}<span>${total}</span></h4>${shown.map(row).join("")}${total > shown.length ? `<p class="srv-why">${tr("ほか {0}件", { 0: total - shown.length })}</p>` : ""}`;
+}
+function srvUpFill() {
+  const box = SRVUP.el?.querySelector(".srv-waiting");
+  if (!box) return;
+  const jobs = SRVUP.chats + ":" + (SRVUP.chats ? chatRuns().map((run) => run.job + (run.sid || "") + (chatSess(run.sid)?.title || run.title || "")).join("|") : "");
+  if (box.dataset.jobs !== jobs) { box.dataset.jobs = jobs; box.innerHTML = srvUpWaitingHtml(); return; }
+  for (const line of box.querySelectorAll("[data-srv-run]")) {   // only the text moves, so the focus stays
+    const run = CH.runs[line.dataset.srvRun];
+    if (run) line.textContent = chatRunLine(run);
+  }
+}
+function srvUpDetails(open) {
+  clearInterval(SRVUP.tick);
+  const button = SRVUP.el?.querySelector("[data-srv-details]");
+  SRVUP.open = !!button && open;
+  if (!button) return;
+  SRVUP.el.classList.toggle("expanded", open);
+  button.setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  srvUpFill();
+  SRVUP.tick = setInterval(srvUpFill, 1000);
 }
 function srvUpHide() {
+  clearInterval(SRVUP.tick);
+  SRVUP.open = false;
   const el = SRVUP.el; SRVUP.el = null;
   if (!el?.classList.contains("upc") || MOTION_REDUCE.matches) { el?.remove(); return; }
   el.classList.add("leaving"); el.inert = true;   // the card lifts away
@@ -82,7 +126,7 @@ async function srvUpCheck() {
   const updated = before && h.app_update?.current !== before && h.app_update?.current === APPUP.data.version;
   const restored = !!APPUP.data?.restoring;
   appUpdateState(h.app_update);
-  const close = `<button class="icon-btn sm" data-srv-hide title="${tr("閉じる")}" aria-label="${tr("閉じる")}">${I.x}</button>`;
+  const close = closeBtn("data-srv-hide");
   if (updated) {
     appUpdateDone(h.app_update.current, before, restored);
     return;
@@ -95,13 +139,14 @@ async function srvUpCheck() {
     if (r.error) {
       srvUpShow(`${I.alert}<span>${tr("本体の新しいコードを読み込めないので、前の版のまま動いています（serve のログの [自動再起動] を見てください）")}</span>${close}`, "error:" + r.since);
     } else if (r.waiting) {
-      const msg = h.chats
-        ? tr("本体のコードが新しくなりました。進行中のチャット（{0}件）が終わると切り替わります", { 0: h.chats })
-        : tr("本体のコードが新しくなりました。進行中の処理が終わると切り替わります");
-      const short = h.chats ? tr("本体の更新待ち · チャット終了後に自動切り替え") : tr("本体の更新待ち · 処理終了後に自動切り替え");
-      srvUpShow(`${I.alert}<span class="srv-brief">${short}</span>
-        <button class="link srv-brief" data-srv-details aria-expanded="false">${tr("詳細")}</button>
-        <span tabindex="-1" class="srv-full">${msg}</span><button class="btn sm srv-full" data-srv-now>${tr("今すぐ切り替える")}</button>${close}`, "wait:" + r.since);
+      SRVUP.chats = h.chats || 0;
+      const brief = h.chats ? tr("本体の更新待ち · チャット終了後に自動切り替え") : tr("本体の更新待ち · 処理終了後に自動切り替え");
+      // Narrow windows use the short words, so it stays on one line
+      srvUpShow(`<div class="srv-head"><span class="srv-text"><span class="srv-wide">${brief}</span><span class="srv-narrow">${tr("本体の更新待ち")}</span></span>
+        <button type="button" class="link" data-srv-details aria-expanded="false" aria-controls="srvDetails">${tr("詳細")}${I.chevronDown}</button>
+        <button type="button" class="btn sm" data-srv-now><span class="srv-wide">${tr("今すぐ切り替える")}</span><span class="srv-narrow">${tr("切り替える")}</span></button>${close}</div>
+        <div class="srv-details" id="srvDetails" aria-live="off"><div><div class="srv-waiting"></div></div></div>`, "wait:" + r.since);
+      if (SRVUP.open) srvUpFill();
     } else appUpdateNotice(h.app_update, close);
     return;
   }
@@ -116,10 +161,13 @@ document.addEventListener("click", async (e) => {
   if (el.closest("[data-srv-hide]")) { SRVUP.hidden = SRVUP.el?.dataset.key || ""; SRVUP.hiddenAt = Date.now(); srvUpHide(); return; }
   const details = el.closest("[data-srv-details]");
   if (details) {
-    details.closest(".srv-update").classList.add("expanded");
-    details.parentElement.querySelector("span.srv-full").focus();
+    const open = !SRVUP.open;
+    srvUpDetails(open);
+    if (open && SRVUP.chats > chatRuns().length) loadChat(true).then(srvUpFill, () => {});   // chats started in another window
     return;
   }
+  const chat = el.closest("[data-srv-chat]");
+  if (chat) { srvUpDetails(false); openChatSession(chat.dataset.srvChat); return; }
   const restart = el.closest("[data-srv-restart]");
   if (restart) return restartDayShirube(restart);
   if (el.closest("[data-srv-reload]")) { location.reload(); return; }

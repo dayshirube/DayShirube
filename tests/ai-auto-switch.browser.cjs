@@ -1,3 +1,4 @@
+// Run with tests/code-viewer-server.py --chat-agents.
 // Only synthetic allowances. Never dispatch a real chat.
 const assert=require("node:assert/strict"), launch=require("./browser-launch.cjs");
 (async()=>{
@@ -11,9 +12,17 @@ const assert=require("node:assert/strict"), launch=require("./browser-launch.cjs
   const at=Date.now()/1000-10;
   const group=(key,left)=>({key,rows:[{at,left,period:"5h",falling:true,reset:at+7200},{at,left:76,period:"7d",reset:at+90000}]});
   const groups={claude:group("a",8),codex:group("b",43)};
+  let notifications=false;
   await page.route(u=>u.pathname==="/api/settings",async r=>{
+   if(r.request().method()==="POST"){
+    assert.deepEqual(r.request().postDataJSON(),{pref:"notify_ai_allowance",value:!notifications});
+    notifications=!notifications;
+    const state=await page.evaluate(()=>({settings:SETTINGS.data,data:D}));
+    state.settings.prefs.values.notify_ai_allowance=notifications;
+    return r.fulfill({json:state});
+   }
    const response=await r.fetch(),json=await response.json();
-   json.prefs.values.notify_ai_allowance=true;
+   json.prefs.values.notify_ai_allowance=notifications;
    await r.fulfill({response,json});
   });
   await page.route(u=>u.searchParams.has("switch"),r=>r.fulfill({json:{agents,groups}}));
@@ -24,12 +33,31 @@ const assert=require("node:assert/strict"), launch=require("./browser-launch.cjs
    await r.fulfill({response,json});
   });
   await page.goto(origin+"/#/settings?tab=ai");
+  const toggle=page.locator('[data-auto-settings] [data-set-pref="notify_ai_allowance"]');
+  await toggle.waitFor({state:"attached"});
+  assert.equal(await page.locator("[data-auto-edit]").count(),0);
+  const size=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  for (const lang of await page.evaluate(()=>Object.keys(UI_LANGUAGES))) {
+    await page.evaluate(code=>{setUiLanguage(code);render(false);},lang);
+    assert.ok(await page.locator("[data-auto-settings]").evaluate(el=>el.scrollWidth<=el.clientWidth+1),lang);
+  }
+  await page.evaluate(()=>{setUiLanguage("ja");render(false);});
+  await page.setViewportSize(size);
+  await toggle.press("Space");
+  await page.locator("[data-auto-edit]").waitFor();
+  assert.equal(await page.locator("[data-auto-off]").count(),0);
+  assert.ok(await toggle.isChecked());
   await page.locator("[data-auto-edit]").click();
   const opts=page.locator("[data-auto-options]");
   assert.equal(await opts.locator("input:checked").count(),0);
   for(const id of ["claude","codex"]) await opts.locator("input[value="+id+"]").check();
   await opts.locator("button").click();
   await page.locator("[data-auto-off]").waitFor();
+  await toggle.press("Space");
+  await page.getByText(/保存済みのAIで自動切り替えを再開/).waitFor();
+  await toggle.press("Space");
+  await page.locator("[data-auto-edit]").waitFor();
   if(process.argv[5]) await page.locator("[data-auto-settings]").screenshot({path:process.argv[5]+"/settings.png"});
   await page.goto(origin+"/#/chat");
   await page.locator(".chat-input").first().waitFor();

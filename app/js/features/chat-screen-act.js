@@ -1,6 +1,4 @@
-/* The chat AI operates the screen beside the chat (tools/chat_screen.py sends the chat event "screen").
- * Runs only on the PC screen that shows the conversation, in the right panel, and never on screens that change
- * settings, permissions or packs. The person allowed it on an approval card first. */
+/* PC chat screen requests after consent. Only foreground actions may switch chats or use the drawer. */
 "use strict";
 
 const chatScreenAct = (() => {
@@ -10,6 +8,44 @@ const chatScreenAct = (() => {
 
   const allowed = (name) => !!name && !OFF_GROUPS.has(name) && !/^(settings|toolbox|pc-|extension)/.test(name);
   const frameOf = () => drawer.querySelector(".chp-screen-frame");
+
+  async function inspect({ screen, tabs = [] }) {
+    const entry = columnScreens().find(s => s.routes.includes(screen));
+    const packs = (D.packs || []).filter(p => p.enabled && p.screens?.some(s => s.route === screen));
+    const pack = packs[0];
+    if (!entry || !allowed(entry.group) || !allowed(screen) || packs.length !== 1 || pack.permissions?.includes("network")) {
+      return { error: "この画面はバックグラウンドで読めません。外部通信を使わないパックの画面だけが対象です" };
+    }
+    if (!Array.isArray(tabs) || tabs.length > 5 || tabs.some(t => typeof t !== "string" || !t.trim() || t.length > 60)) {
+      return { error: "タブ名は5つまで指定できます" };
+    }
+    const { file, title } = pack.screens.find(s => s.route === screen);
+    // A fresh sandbox per call. Keep a layout for the outline, but no focus, pointer or accessibility targets.
+    const frame = document.createElement("iframe");
+    frame.inert = true;
+    frame.tabIndex = -1;
+    frame.setAttribute("aria-hidden", "true");
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.referrerPolicy = "no-referrer";
+    frame.name = "dayshirube-lang=" + uiLanguage;
+    frame.dataset.packInspect = "1";
+    frame.dataset.packFrame = pack.id;
+    frame.addEventListener("load", () => {
+      if (frame.dataset.inspectLoaded) packFrameStop(frame);
+      else frame.dataset.inspectLoaded = "1";
+    });
+    frame.style.cssText = "position:fixed;inset:0;width:1100px;height:840px;visibility:hidden;pointer-events:none;border:0";
+    frame.src = "/pack-frame/" + [pack.id, ...file.split("/")].map(encodeURIComponent).join("/") + "?inspect=1";
+    document.body.append(frame);
+    try {
+      const result = await screenAct.inspect(frame, tabs);
+      if (!result.error && !result.screen) return { error: "画面から読み取れる内容がありません" };
+      if (result.screen) result.screen = `バックグラウンド: ${title}（${screen}）\n${result.screen}`;
+      return result;
+    } finally {
+      frame.remove();
+    }
+  }
 
   async function ready(win, name) {
     for (let end = Date.now() + 10000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
@@ -67,19 +103,23 @@ const chatScreenAct = (() => {
     else if (pane >= 0 && CH.ap !== pane) await chatActivate(pane);
   }
 
-  /** Called from chatApply for each "screen" event of a running conversation. */
+  async function foreground(run, e) {
+    if (paneOf(run) < 0 && (!run.sid || !chatDockFits())) return;
+    if (chatDockFits()) await bringChat(run);
+    if (document.visibilityState !== "visible") return;
+    if (!chatDockFits()) return { error: "窓の幅が狭いか「画面を並べる」の表示中のため、右に画面を開けません。窓を広げるか並べる表示を閉じてもらってから、もう一度試してください" };
+    if (route() !== "chat" || CH.ap !== paneOf(run)) return { error: "この会話の画面に切り替えられませんでした" };
+    return perform(e);
+  }
+
   async function event(run, e) {
     if (done.has(e.id) || Date.now() / 1000 - (+e.at || 0) > FRESH_SECONDS) return;
     done.add(e.id);
     if (typeof paneOfMsgs !== "function" || document.visibilityState !== "visible") return;
-    if (COLUMN_FRAME || (paneOf(run) < 0 && (!run.sid || !chatDockFits()))) return;
+    if (COLUMN_FRAME || (e.k === "screen-inspect") !== (e.op === "inspect")) return;
     let result;
     try {
-      if (chatDockFits()) await bringChat(run);
-      if (document.visibilityState !== "visible") return;
-      if (!chatDockFits()) result = { error: "窓の幅が狭いか「画面を並べる」の表示中のため、右に画面を開けません。窓を広げるか並べる表示を閉じてもらってから、もう一度試してください" };
-      else if (route() !== "chat" || CH.ap !== paneOf(run)) result = { error: "この会話の画面に切り替えられませんでした" };
-      else result = await perform(e);
+      result = e.op === "inspect" ? await inspect(e) : await foreground(run, e);
     } catch (error) { result = { error: error.message || String(error) }; }
     if (!result) return;
     try { await api("/api/chat", { action: "screen-result", job: run.job, id: e.id, result }); } catch { /* the conversation ended */ }

@@ -2,7 +2,7 @@
 
 > 対象: 本体 1.1.0 以降
 > 最終更新: 2026-12-21
-> 変更履歴: 2026-12-21 切り替えボタン（`segBar`）・閉じるボタン（`closeBtn`）・短い日時（`uiStamp`・`uiClock`）を共通部品にした
+> 変更履歴: 2026-12-21 スマホの閉じる（`mClose`）を足し、手書きの×を共通部品にそろえた。切り替えボタン（`segBar`）・閉じるボタン（`closeBtn`）・短い日時（`uiStamp`・`uiClock`）・棒（`barLine`）・空の表示を共通部品にした
 > 変更履歴: 2026-12-20 読み込み中の表示（`loading.js`・`loading.css`）を追加
 > 変更履歴: 2026-12-20 開発版のアプリ（DayShirube Dev）の作り方を追加
 > 変更履歴: 2026-12-16 スマホ登録の試験で起動中のアプリとの競合を避ける手順を追加
@@ -44,7 +44,9 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 |---|---|---|
 | `js/human/` | `model.js`・`viewer.js` | 採寸値に合わせた人体モデルと WebGL 描画。ボディメイクの画面を開くと読み込む。素材は `app/assets/human/`、生成手順は `tools/human_assets.py` |
 | `js/core/` | `base.js` | データの読み込み（`D`）・ユーティリティ・データ整形（`TASKS` など）・状態（`state`） |
-| | `icons.js` `parts.js` | アイコンと、タスクカード・バッジ・お知らせの1行（`notice`）・確認番号（`pairCode`）などの部品。1つを選ぶ切り替えは `segBar(属性名, [[値, HTML, 追加の属性]], 今の値, { label, cls, cycle })`（描き直さずに選択だけ移すときは `segSelect()`）、閉じる（×）は `closeBtn(属性, { cls, escKey, submit })` を使い、手書きしない（読み上げ用の「選択中」が抜けるため）。パックでは `DSUI.seg` を使う |
+| | `math.js` | Markdown の数式（marked の拡張と KaTeX。PC・スマホ共通） |
+| | `md-footnotes.js` | Markdown の脚注（marked の拡張。PC・スマホ共通） |
+| | `icons.js` `parts.js` | アイコンと、タスクカード・バッジ・お知らせの1行（`notice`）・確認番号（`pairCode`）などの部品。1つを選ぶ切り替えは `segBar(属性名, [[値, HTML, 追加の属性]], 今の値, { label, cls, cycle })`（描き直さずに選択だけ移すときは `segSelect()`）、閉じる・たたむ（×）は `closeBtn(属性, { cls, escKey, submit, label, tip })` を使い、手書きしない。スマホ（m.html）のシートや知らせの×は `mClose(属性, 文言)`（`js/mobile/mobile.js`）。札・タブ・入力欄の中の小さい×（外す・クリア）は `xBtn(属性, 文言, cls)`、スマホは `mX(属性, 文言)`。単独の外す×は `closeBtn(属性, { label: "外す" })`。検索欄の標準の×は `ui-parts.css` で同じ形にしている。文字の「閉じる」「キャンセル」だけのボタン列は `askActions(null, { cancel: tr("閉じる"), cancelAttrs })`。パックでは `DSUI.seg` を使う。割合の棒は `barLine(%, { tone, color, marks, slim, cls, title })`（標準 8px・`slim` は 4px。`tone` は `warn`＝注意・`crit`＝限界・`good`＝達成）。空の表示は、画面や一覧が丸ごと空なら `DSUI.empty({ icon, title, body, button })`、カードの中なら `class="ds-empty-line"` の1行。破線の枠は物を置ける場所だけに使う。見た目は `app/ui-parts.css` |
 | | `actions.js` | API（`api()`）・ダイアログ（入力は `ask()`、はい／いいえは `askOk()`、自前のダイアログの下のボタン（キャンセル＋登録・保存など）は `askActions()`（`ask-actions.js`。スマホと共通）。ブラウザの `confirm()` は使わない）・状態の変更・データの差し替え（`apply()`） |
 | | `drawer.js` | 右の詳細パネル（タスク・人・資料） |
 | | `notify.js` | 予定の通知 |
@@ -53,6 +55,8 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | | `pack-frame.js` | PC・スマホ共通のパックの窓口。送信元の枠、有効なパックと権限を確認し、記録の保存と配色を共通化する |
 | | `extensions.js` | 個人の拡張の読み込みと `window.Bridge` |
 | | `tooltip.js` | PC の共通ツールチップ。アイコンの説明は `data-tip="操作名\|説明"` を優先し、無ければ `title` や `aria-label` を使う |
+| | `guide-runner.js` | チャットの案内（`guide`）で場所を光らせ、横に説明を出す。本体の画面と、パックの枠の中（`tools/packs.py` が足す）の両方で動く。本体からは `guideRunner.run`、枠の中へは `postMessage` |
+| | `screen-act.js` | チャットの AI が右パネルの画面を読む（番号付きの行）・押す・入力する。`guide-runner.js` の探し方を使う。パックの枠の中にも足す（`postMessage` の `act` / `actResult`） |
 | | `loading.js` | PC・スマホ共通の読み込み中の表示。`loadingShape("形")` が、届く中身の形の枠を返す。描き直しても点滅させない時計合わせ、画面全体で1つの光、枠から中身への切り替えもここ（見た目は `loading.css`）。画面いっぱいや一覧にはこれを使い、1行だけの場所は `tr("読み込み中…")`（`motion.js` が回る印を付ける）のまま |
 | | `motion.js` | PC・スマホ共通の動き。人が開け閉めした折りたたみ（`details`）の高さ、タブ（`.seg`・`.set-nav` など）の選択の玉の移動と中身の横からの出方、スマホの押した波紋、数字の回転（`motionRoll`）、トーストの重なり（`motionToastStack`）、流している返事の新しい文字のふわっと表示（`motionTextTail`）、「読み込み中…」だけの要素への回る印。スマホのチャット（`js/mobile/chat.js`）も同じ動きを使う。左のメニューの選択の印は `motionSlideTo`（transform だけの動きで、次の画面を作っている間も止まらない）。画面の切り替え（View Transitions）はぼかしを使わない（WebKit で重いため）。見た目は `app/motion.css`。新しい動きはここに足し、OS の動きを減らす設定では止める |
 | | `boot.js` | キー操作・イベント・起動（最後に読む） |

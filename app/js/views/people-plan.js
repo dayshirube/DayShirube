@@ -5,7 +5,7 @@
 const CIRCLES = { work: "仕事", side: "副業", private: "私的" };
 const PPL = { circle: localStorage.getItem("people-circle") || "all", sort: localStorage.getItem("people-sort") || "recent" };
 // 接点が近い順（記録の無い人は後ろ、名前順）。薄く見せる人も消さずに最後へ
-const byRecent = (xs) => [...xs].sort((a, b) => (isFaded(a) - isFaded(b)) || ((lastContact(b) || 0) - (lastContact(a) || 0)) || a.name.localeCompare(b.name, "ja"));
+const byRecent = (xs) => [...xs].sort((a, b) => (isFaded(a) - isFaded(b)) || ((lastContact(b) || 0) - (lastContact(a) || 0)) || tasksOf(b).length - tasksOf(a).length || a.name.localeCompare(b.name, "ja"));
 const circlesOf = (x) => [].concat(x?.circles || []).filter((c) => CIRCLES[c]);
 const inCircle = (x) => PPL.circle === "all" || (PPL.circle === "none" ? !circlesOf(x).length : circlesOf(x).includes(PPL.circle));
 const asNames = (v) => [].concat(v || []).filter(Boolean);
@@ -15,7 +15,8 @@ const peopleIn = (t, names) => PEOPLE.filter((x) => names.some((n) => pkey(n) ==
 const rowInCircle = (xs) => PPL.circle === "all" || xs.some(inCircle);
 
 function circleChips() {
-  const sort = segBar("data-ppl-sort", [["recent", tr("接点順")], ["team", tr("チーム別")]], PPL.sort, { label: tr("並び") });
+  const sort = segBar("data-ppl-sort", [["recent", tr("近く会う順")], ["team", tr("チーム別")]], PPL.sort, { label: tr("並び") })
+    + (SERVED ? `<button type="button" class="btn" data-ppl-add>${I.plus}${tr("メンバーを追加")}</button>` : "");
   if (!PEOPLE.some((x) => circlesOf(x).length)) return `<div class="ppl-tools">${sort}</div>`;
   const keys = Object.keys(CIRCLES).filter((c) => PEOPLE.some((x) => circlesOf(x).includes(c)));
   const opts = [["all", tr("すべて")], ...keys.map((c) => [c, tr(CIRCLES[c])]), ...(PEOPLE.some((x) => !circlesOf(x).length) ? [["none", tr("未分類")]] : [])];
@@ -24,16 +25,17 @@ function circleChips() {
 
 function peopleAgenda(i = 0) {
   const who = (xs) => xs.map((x) => esc(x.name)).join("・");
+  // Waiting for a review result or a release is not an exchange with a person
   const waits = TASKS.filter((t) => isActive(t) && t.status === "waiting")
     .map((t) => ({ t, w: waitInfo(t), xs: peopleIn(t, asNames([t.waiting_for, ...asNames(t.people)])) }))
-    .filter((r) => rowInCircle(r.xs)).sort((a, b) => (b.w?.days ?? -1) - (a.w?.days ?? -1));
+    .filter((r) => (r.xs.length || asNames(r.t.people).length) && rowInCircle(r.xs)).sort((a, b) => (b.w?.days ?? -1) - (a.w?.days ?? -1));
   const gives = TASKS.filter((t) => isActive(t) && asNames(t.deliver_to).length)
     .map((t) => ({ t, xs: peopleIn(t, asNames(t.deliver_to)) }))
     .filter((r) => rowInCircle(r.xs)).sort((a, b) => (a.t.dueD || 9e15) - (b.t.dueD || 9e15));
   const reps = (D.reports || []).map((r, k) => ({ r, k, xs: PEOPLE.filter((x) => r.to.some((n) => pkey(n) === x.key)) })).filter((r) => rowInCircle(r.xs));
   if (!waits.length && !gives.length && !reps.length) return "";
   const row = (t, name, right, extra = "") => `<button class="pa-row" data-open-task="${esc(t.id)}" title="${esc(t.title)}"><span class="pa-who">${name || "—"}</span><span class="pa-what">${esc(t.title)}</span><span class="pa-when">${right}</span>${extra}</button>`;
-  const col = (title, sub, n, body) => `<div class="pa-col"><h3>${title} <span class="count">${n}</span></h3><small>${sub}</small><div class="pa-list">${n ? body : `<div class="pa-empty">${tr("なし")}</div>`}</div></div>`;
+  const col = (title, sub, n, body) => !n ? "" : `<div class="pa-col"><h3>${title} <span class="count">${n}</span></h3><small>${sub}</small><div class="pa-list">${body}</div></div>`;
   return `<section class="panel people-agenda reveal" style="--i:${i}">
     <div class="panel-head"><h2>${tr("{0}やりとりの予定", { 0: I.send })}</h2></div>
     <div class="pa-grid">
