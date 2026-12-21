@@ -285,6 +285,25 @@ select.ds-input { appearance: auto; }
 :where(input[type=number]) { -moz-appearance: textfield; appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 :where(input[type=range], input[type=checkbox], input[type=radio]) { accent-color: var(--accent); }
+/* Folds (details/summary): one chevron for every fold that would show the browser's triangle (open/close motion is js/core/motion.js).
+ * Folds that draw their own marker are listed in the :not() of the selector (those that put an icon in the summary are listed there too). */
+@media (forced-colors: none) {
+  details:not(.guide-sec, .guide-more, .ds-group, .effect-row, .pk-manage-menu, .pc-more, .acct-endpoint, .usage-details, .doc-dir, .chat-tools, .chat-tool, .cmd-say, .chat-edit, .chat-follow-edit, .rt-fold, .ext-review-file, .ext-review-same, .rel-fold, .ai-provider, .m-tools, .pk-cf-doc, .pk-doc-more, .ct-source, .chat-bot-request, .ski-scripts, .chat-files, .m-files, :is(.chat-bot-requests, .chat-steps, .ext-review-item, .m-tools) *) > summary { list-style: none; cursor: pointer; }
+  details:not(.guide-sec, .guide-more, .ds-group, .effect-row, .pk-manage-menu, .pc-more, .acct-endpoint, .usage-details, .doc-dir, .chat-tools, .chat-tool, .cmd-say, .chat-edit, .chat-follow-edit, .rt-fold, .ext-review-file, .ext-review-same, .rel-fold, .ai-provider, .m-tools, .pk-cf-doc, .pk-doc-more, .ct-source, .chat-bot-request, .ski-scripts, .chat-files, .m-files, :is(.chat-bot-requests, .chat-steps, .ext-review-item, .m-tools) *) > summary::-webkit-details-marker { display: none; }
+  details:not(.guide-sec, .guide-more, .ds-group, .effect-row, .pk-manage-menu, .pc-more, .acct-endpoint, .usage-details, .doc-dir, .chat-tools, .chat-tool, .cmd-say, .chat-edit, .chat-follow-edit, .rt-fold, .ext-review-file, .ext-review-same, .rel-fold, .ai-provider, .m-tools, .pk-cf-doc, .pk-doc-more, .ct-source, .chat-bot-request, .ski-scripts, .chat-files, .m-files, :is(.chat-bot-requests, .chat-steps, .ext-review-item, .m-tools) *) > summary::before {
+    content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-inline-end: .3em; vertical-align: -.2em; border-radius: 50%;
+    background: currentColor; opacity: .5;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 6 6 6-6 6'/%3E%3C/svg%3E") center / 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 6 6 6-6 6'/%3E%3C/svg%3E") center / 100% no-repeat;
+    transition: rotate .22s var(--ease), opacity .15s; }
+  details:not(.guide-sec, .guide-more, .ds-group, .effect-row, .pk-manage-menu, .pc-more, .acct-endpoint, .usage-details, .doc-dir, .chat-tools, .chat-tool, .cmd-say, .chat-edit, .chat-follow-edit, .rt-fold, .ext-review-file, .ext-review-same, .rel-fold, .ai-provider, .m-tools, .pk-cf-doc, .pk-doc-more, .ct-source, .chat-bot-request, .ski-scripts, .chat-files, .m-files, :is(.chat-bot-requests, .chat-steps, .ext-review-item, .m-tools) *) > summary:hover::before { opacity: .9; }
+  details:not(.guide-sec, .guide-more, .ds-group, .effect-row, .pk-manage-menu, .pc-more, .acct-endpoint, .usage-details, .doc-dir, .chat-tools, .chat-tool, .cmd-say, .chat-edit, .chat-follow-edit, .rt-fold, .ext-review-file, .ext-review-same, .rel-fold, .ai-provider, .m-tools, .pk-cf-doc, .pk-doc-more, .ct-source, .chat-bot-request, .ski-scripts, .chat-files, .m-files, :is(.chat-bot-requests, .chat-steps, .ext-review-item, .m-tools) *)[open] > summary::before { rotate: 90deg; }
+  [dir=rtl] details:not(.guide-sec, .guide-more, .ds-group, .effect-row, .pk-manage-menu, .pc-more, .acct-endpoint, .usage-details, .doc-dir, .chat-tools, .chat-tool, .cmd-say, .chat-edit, .chat-follow-edit, .rt-fold, .ext-review-file, .ext-review-same, .rel-fold, .ai-provider, .m-tools, .pk-cf-doc, .pk-doc-more, .ct-source, .chat-bot-request, .ski-scripts, .chat-files, .m-files, :is(.chat-bot-requests, .chat-steps, .ext-review-item, .m-tools) *) > summary::before { scale: -1 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  details > summary::before { transition: none !important; }
+}
+
 /* Checkboxes and radios: drawn by DayShirube instead of the OS control, on every screen (desktop, mobile, pack frames).
  * Set --check on a parent to change the checked color (e.g. --check: var(--critical) for a risky consent).
  * Size is clamped with min/max so older per-screen width rules (auto, 100%) cannot stretch the box.
