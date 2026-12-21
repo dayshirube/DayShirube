@@ -7,7 +7,6 @@ data/pack-store/<id>/ is keyed by the pack ID, so both versions read the same re
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 import yaml
@@ -37,7 +36,7 @@ def switch(ws: Path, pack_id: str) -> dict:
         src = packs.local_root(ws) / pack_id
         dst = packs.pack_path(packs.shelf_root(ws), pack_id)
         if dst.exists():
-            shutil.rmtree(dst)   # an older copy shelved before
+            raise ValueError(f"以前の個人版が packs/_uninstalled/{pack_id} にあるため、上書きせず切替を止めました")
         dst.parent.mkdir(parents=True, exist_ok=True)
         src.rename(dst)
         d["installed_official"] = sorted(set(d.get("installed_official") or []) | {pack_id})

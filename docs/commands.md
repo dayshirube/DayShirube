@@ -1,6 +1,7 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-21
+> 変更履歴: 2026-12-21 会計帳簿の模擬更新・復元と組み立て後の照合を追加
 > 変更履歴: 2026-12-21 本体に同梱する会計帳簿の公開前比較を追加
 > 変更履歴: 2026-12-20 空いたらやる（spare）を追記
 > 変更履歴: 2026-12-18 クラウド運用室の読み取りコマンドを追記
@@ -223,6 +224,7 @@ python3 tools/tasks.py pack                 # パック（職種ごとの画面�
 python3 tools/tasks.py pack check <id>      # 作成したパックの定義とアイコンの設定を点検する（px の文字の大きさ・CHANGELOG.md に今の版が無いことは助言で知らせる）
 python3 tools/tasks.py pack check bookkeeping --release --previous <前回配布物のbridgeフォルダ> [--impact fix|feature|breaking] [--json]  # 開発用。配布対象を前回と比較する。公開はしない
 python3 tools/tasks.py pack check bookkeeping --release --previous <前回配布物のbridgeフォルダ> --first-release  # 全配布履歴で初回同梱と確認できた場合だけ指定する。比較元の省略・不備は停止
+python3 tools/tasks.py pack check bookkeeping --release --previous <前回配布物のbridgeフォルダ> --rehearse [--built <組み立て後のbridgeフォルダ>] [--json]  # 信頼できる開発版のみ。架空の帳簿で更新と復元を試す（POSIX、Node.js）
 python3 tools/tasks.py pack sharing <id> [open|personal]  # 自分のパックをもとにした派生を、配ってよいか（open）自分用までか（personal）
 python3 tools/tasks.py pack add <id> --catalog <カタログURL>  # 指定した置き場から写す。着せ替えの派生は必要な元も写す
 python3 tools/tasks.py pack export <id> [--out <場所>]  # パックをファイル1つ（ZIP）に書き出す。pack add <ファイル.zip> で取り込む（docs/packs.md の「ファイルで渡す」）

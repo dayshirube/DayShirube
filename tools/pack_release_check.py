@@ -13,7 +13,7 @@ import unicodedata
 
 import yaml
 
-from contained_paths import child, linked
+from contained_paths import check_tree, child, linked
 import pack_lint
 import pack_publish
 import pack_publish_review
@@ -82,7 +82,7 @@ def _snapshot(root: Path, names: list[str], dest: Path | None = None) -> dict:
             "sha256": _digest(json.dumps(files, sort_keys=True, separators=(",", ":")).encode())}
 
 
-def _previous(root: Path) -> tuple[str, dict | None]:
+def _previous(root: Path, *, assembled=False) -> tuple[str, dict | None]:
     """The caller selects a trusted unpacked release, not a repository revision."""
     if linked(root):
         raise ValueError("linked release")
@@ -107,6 +107,11 @@ def _previous(root: Path) -> tuple[str, dict | None]:
         raise ValueError("release file lists differ")
     if not names and not folder.exists():
         return version, None
+    if assembled:
+        check_tree(folder)
+        actual = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+        if actual != names:
+            raise ValueError("unlisted or missing file in assembled pack")
     old = _snapshot(folder, names)
     if any(hashes[PREFIX + n] != old["files"][n][0] for n in names):
         raise ValueError("modified release")
@@ -199,7 +204,8 @@ def _compare(old: dict, new: dict, impact: str | None, report: dict) -> None:
         errors.append("変更の影響と版案が一致しません")
 
 
-def check(app: Path, previous: Path | None = None, *, first_release=False, impact=None) -> dict:
+def check(app: Path, previous: Path | None = None, *, first_release=False, impact=None,
+          rehearse=False, built: Path | None = None) -> dict:
     report = {"pack": ID, "channel": "bundled", "comparison": "unknown", "errors": [], "review": [],
               "suggested_version": None, "runtime_tests": "not_run", "publishable": False}
     errors = report["errors"]
@@ -211,6 +217,23 @@ def check(app: Path, previous: Path | None = None, *, first_release=False, impac
             report.update(version=snap["version"], sha256=snap["sha256"], file_count=len(snap["files"]))
             stage = "配布候補の静的検査を完了できません"
             _static_checks(root, snap, report)
+            if built is not None:
+                stage = "組み立て後の本体を照合できません"
+                built_version, packaged = _previous(built, assembled=True)
+                report["built_app_version"] = built_version
+                report["built_match"] = bool(packaged and packaged["sha256"] == snap["sha256"])
+                if not report["built_match"]:
+                    errors.append("組み立て後の会計帳簿が配布候補と一致しません")
+            if rehearse and not errors:
+                import bookkeeping_rehearsal
+                stage = "試験用帳簿での検査を完了できません"
+                result = bookkeeping_rehearsal.run(root, snap["version"])
+                report["rehearsal"] = result
+                report["runtime_tests"] = "failed" if result["failed"] else "passed"
+                if result["failed"]:
+                    errors.append(f'{result["failed"]}　{result["reason"]}')
+                else:
+                    report["review"].append("旧形式の締め済み月は移行を停止します。記録の維持を確認しました")
         stage = "基準不明。前回配布物の版・一覧・ファイルの一致を確認できません"
         if previous is None:
             errors.append("基準不明。--previous に前回配布した本体の展開先を指定してください")
@@ -241,9 +264,12 @@ def cli(argv: list[str]) -> int:
     parser.add_argument("--previous", type=Path, help="unpacked bridge directory of the preceding release")
     parser.add_argument("--first-release", action="store_true", help="confirm no earlier release included this pack")
     parser.add_argument("--impact", choices=IMPACTS)
+    parser.add_argument("--rehearse", action="store_true", help="exercise trusted local code with synthetic books")
+    parser.add_argument("--built", type=Path, help="compare with the assembled bridge directory")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    result = check(packs.APP, args.previous, first_release=args.first_release, impact=args.impact)
+    result = check(packs.APP, args.previous, first_release=args.first_release, impact=args.impact,
+                   rehearse=args.rehearse, built=args.built)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     else:
@@ -261,5 +287,15 @@ def cli(argv: list[str]) -> int:
         for key, title in (("errors", "停止"), ("review", "要確認")):
             for message in result[key]:
                 print(f"  {title}　{message}")
-        print("動作・更新・復元は未検査です。公開の可否は判定していません。")
+        if result.get("built_match"):
+            print("組み立て後の本体と会計帳簿の配布内容が一致しました")
+        for item in result.get("rehearsal", {}).get("passed", []):
+            print(f"  合格　{item}")
+        if result["runtime_tests"] == "passed":
+            r = result["rehearsal"]
+            print(f"架空の帳簿で復元　確定 {r['approved']} 件、経費 {r['expense']:,} 円、承認待ち {r['pending']} 件、"
+                  f"証憑 {r['receipts']} 点。模擬承認後 {r['after_approval']:,} 円")
+        elif result["runtime_tests"] == "not_run":
+            print("動作・更新・復元は未検査です。")
+        print("公開の可否は判定していません。")
     return 1 if result["errors"] else 0

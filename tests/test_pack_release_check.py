@@ -188,6 +188,22 @@ class ReleaseCheck(unittest.TestCase):
                     self.assertEqual(release.cli(args + extra), code)
                 self.assertFalse(json.loads(out.getvalue())["publishable"])
 
+    def test_built_files_must_match_and_static_errors_prevent_execution(self):
+        self.assertTrue(self.check(built=self.baseline)["built_match"])
+        extra = self.baseline / release.PREFIX / "unexpected.txt"
+        extra.write_text("unlisted")
+        self.assertEqual(self.check(built=self.baseline)["status"], "blocked")
+        extra.unlink()
+        (self.pack / "index.html").write_text("changed")
+        with patch("bookkeeping_rehearsal.run") as run:
+            result = self.check(built=self.baseline, rehearse=True)
+            self.assertFalse(result["built_match"])
+            self.assertEqual(result["runtime_tests"], "not_run")
+            self.assertEqual(result["status"], "blocked")
+            (self.pack / "index.html").unlink()
+            self.assertEqual(self.check(rehearse=True)["runtime_tests"], "not_run")
+            run.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
