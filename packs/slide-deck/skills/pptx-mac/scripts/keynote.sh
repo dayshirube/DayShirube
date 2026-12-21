@@ -35,7 +35,15 @@ if [ "$state" = yes ]; then
   echo "\"$name\" is already open in Keynote. Close it and run this again." >&2; exit 1
 fi
 work="$(mktemp -d "$out/.keynote.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
+# Only remove exported images and empty staging directories.
+cleanup() {
+  if [ -d "$work" ] && [ ! -L "$work" ] && [ -d "$work/slides" ] && [ ! -L "$work/slides" ]; then
+    rm -f "$work"/slides/*.png
+    rmdir "$work/slides" 2>/dev/null || :
+  fi
+  rmdir "$work" 2>/dev/null || :
+}
+trap cleanup EXIT
 open -g -b "$APP" "$deck"
 i=0
 check

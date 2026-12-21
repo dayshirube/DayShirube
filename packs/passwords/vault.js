@@ -230,10 +230,11 @@ const PasswordVault = (() => {
   }
   async function fillTab(id, offer) {
     try {
-      const page = await ask({ op: "pageHost", id, token: offer?.token || null }, "webPwHost", 3000);
+      const {token} = offer || {};
+      const page = await ask({ op: "pageHost", id, token: token || null }, "webPwHost", 3000);
       if (page?.done) return;
       if (!page?.host) return DSUI.toast(tr("このページでは入力できません"));
-      if (offer && (page.token !== offer.token || page.host !== offer.host || !Number.isInteger(offer.length) || offer.length < 12 || offer.length > 128)) {
+      if (offer && (page.token !== token || page.host !== offer.host || !Number.isInteger(offer.length) || offer.length < 12 || offer.length > 128)) {
         throw new Error(tr("入力欄が変わったため、入力できませんでした"));
       }
       await open();
@@ -244,10 +245,10 @@ const PasswordVault = (() => {
         if (!V.key) throw new Error(tr("保管庫を開いてください"));
         const login = {host: page.host, user: result.user.trim(), pw: result.value};
         const session = V.key;
-        const r = await ask({ op: "fillNewPassword", id, token: offer.token, ...login }, "webPwCreated", 5000);
+        const r = await ask({ op: "fillNewPassword", id, token, ...login }, "webPwCreated", 5000);
         if (!r?.ok) throw new Error(tr("入力欄が変わったため、入力できませんでした"));
         if (session !== V.key) return;
-        V.generated = {...login, ticket: offer.token};   // Fallback for sites that never trigger the save prompt. Cleared on lock.
+        V.generated = {...login, ticket: token};   // Fallback for sites that never trigger the save prompt. Cleared on lock.
         touchTimer(); changed();
         DSUI.toast(tr("入力しました。サイトで手続きを終えたら、保存を確認してください。"));
         return;
@@ -538,8 +539,7 @@ const PasswordVault = (() => {
   }
 
   const host = window.DayShirubeHost ||= {};
-  host.chromePassword = chromePassword;
-  host.quickOpen = quickOpen; host.quickGet = quickGet;
+  Object.assign(host, {chromePassword, quickOpen, quickGet});
   for (const name of ["vaultState", "vaultChromeOpened", "vaultEnrolled", "vaultKey", "webPwHost", "webPwCreated", "webPwTake", "vaultQuick"]) host[name] = (v) => waits.get(name)?.(v || null);
   host.vaultLock = lock;   // the Mac was locked or went to sleep
   host.webPwKnown = known;

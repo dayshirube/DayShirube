@@ -134,7 +134,10 @@ def _static_checks(root: Path, snap: dict, report: dict) -> None:
                 or name.endswith("~")):
             errors.append(f"配布対象にローカル用のファイルがあります {name}")
     network = snap["manifest"].get("network", [])
-    checks = pack_publish_review.inspect(root, list(snap["files"]), dict(pack, network=network))
+    # packs.frame_file supplies the official reader with an empty index even before its first issue.
+    generated = ("editions/index.js",) if root.name == "trend-watch" else ()
+    checks = pack_publish_review.inspect(root, list(snap["files"]), dict(pack, network=network),
+                                         generated_scripts=generated)
     for name, line, issue in checks["findings"]:
         errors.append(f"{name}:{line or '-'} {issue}")
     for name in checks["unchecked"]:

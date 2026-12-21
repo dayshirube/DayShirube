@@ -15,6 +15,10 @@ cat > "$STATE.script"
 [ ! -f "$STATE.deny" ] || { echo "access denied (-10004)" >&2; exit 1; }
 if grep -q "as slide images" "$STATE.script"; then
   mkdir -p "$3"; for i in 001 002; do echo "$i" > "$3/slides.$i.png"; done
+  if [ -f "$STATE.partial" ]; then
+    echo keep > "$3/unexpected.txt"
+    exit 1
+  fi
   grep -vx "$2" "$STATE" > "$STATE.new" || true; mv "$STATE.new" "$STATE"
 elif grep -qx "$2" "$STATE"; then echo yes; else echo no; fi
 """
@@ -64,6 +68,15 @@ class PptxMac(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("already open", r.stderr)
         self.assertEqual(self.state.read_text(encoding="utf-8"), "my deck\n")
+
+    def test_partial_export_does_not_remove_unrelated_files(self):
+        Path(f"{self.state}.partial").touch()
+        r = self.run_script("sh", str(SCRIPTS / "keynote.sh"))
+        self.assertNotEqual(r.returncode, 0)
+        [unexpected] = self.out.glob(".keynote.*/slides/unexpected.txt")
+        self.assertEqual(unexpected.read_text().strip(), "keep")
+        self.assertEqual(list(self.out.rglob("*.png")), [])
+        self.assertTrue((self.out / "keep.txt").is_file())
 
     def test_keynote_stops_at_once_when_control_is_refused(self):
         Path(f"{self.state}.deny").touch()

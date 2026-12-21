@@ -67,6 +67,8 @@
     if (popover && tooltip.matches(":popover-open")) tooltip.hidePopover();
     tooltip.classList.remove("show");
     tooltip.setAttribute("aria-hidden", "true");
+    // Labels may contain private data from a view that has since been locked.
+    if (tooltip.firstChild) tooltip.replaceChildren();
   }
 
   function clear() {

@@ -35,6 +35,7 @@ const launch = require("./browser-launch.cjs");
     // Leaving restores the title and hides the tooltip.
     await page.mouse.move(700, 500);
     await page.waitForFunction(() => !document.querySelector("#tooltip").classList.contains("show"));
+    assert.equal(await tip.textContent(), "", "hidden tooltips discard the previous label");
     assert.equal(await plain.getAttribute("title"), "最終更新 12/21 09:05");
 
     // Passing over quickly shows nothing and leaves the title as it was.

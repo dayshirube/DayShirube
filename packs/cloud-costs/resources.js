@@ -93,13 +93,13 @@ const CloudResources=(()=>{
       const button=find(".rs-sums");
       const messages={auth:"Azureの認証・権限を確認してください。",account:"契約または対象グループが一致しません。",busy:"別の集計を処理中です。",pending:"集計対象日を待っています。",empty:"課金明細がありません。",throttle:"Azureの照会回数制限中です。",currency:"日本円の明細を確認できません。"};
       async function readFees(retry=false){
-        const token=++sequence,month=pref.month;
+        const requestId=++sequence,month=pref.month;
         bill=null;
         button.textContent="費用を取得中…";
         find(".rs-caption").textContent="";
         render();
         const result=await loadFees(feeScope,month,retry);
-        if(!panel.isConnected||token!==sequence)return;
+        if(!panel.isConnected||requestId!==sequence)return;
         if(result.state!=="ready"||result.month!==month||result.scope!==feeScope||!result.amounts||
           !result.through?.startsWith(month+"-")||!Object.values(result.amounts).every(Number.isFinite)||!Number.isFinite(result.unknown)){
           button.innerHTML=e(messages[result.state]||"費用未取得。連携状態を確認してください。")+' <button class="ds-btn sm">再試行</button>';

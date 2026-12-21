@@ -21,6 +21,28 @@ SOURCE_NAMES = {"license", "licence", "copying", "notice", "sources", "credits",
 MAX_TEXT = 2_000_000
 
 
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+CODE_SPAN = re.compile(r"(?<![\\`])(`+)(?!`).*?(?<!`)\1(?!`)")
+
+
+def _markdown_link_text(body: str) -> str:
+    """Mask examples only for link resolution, preserving offsets into the original."""
+    lines = []
+    fence = ""
+    for line in body.splitlines(keepends=True):
+        marker = FENCE.match(line.rstrip("\r\n"))
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+        elif marker and (marker[1][0] == "~" or "`" not in marker[2]):
+            fence = marker[1]
+        else:
+            lines.append(CODE_SPAN.sub(lambda m: " " * len(m[0]), line))
+            continue
+        lines.append(re.sub(r"[^\r\n]", " ", line))
+    return "".join(lines)
+
+
 def _link_problem(source: str, target: str, files: set[str]) -> str:
     try:
         link = urlsplit(target)
@@ -41,7 +63,7 @@ def _link_problem(source: str, target: str, files: set[str]) -> str:
     return ""
 
 
-def inspect(candidate: Path, paths: list[str], pack: dict) -> dict:
+def inspect(candidate: Path, paths: list[str], pack: dict, *, generated_scripts=()) -> dict:
     files = set(paths)
     ai_files = [path for path in paths if path in {"rules.md", "harness.yaml"}
                 or path.startswith("skills/") and path.endswith("/SKILL.md")]
@@ -70,8 +92,13 @@ def inspect(candidate: Path, paths: list[str], pack: dict) -> dict:
             line = body.count("\n", 0, hit["start"]) + 1
             findings.append((path, line, "秘密の値の可能性（" + hit["kind"] + "）"))
         if suffix in LINK_FILES:
-            for match in organizer_files.LINK.finditer(body):
+            text = _markdown_link_text(body) if suffix in organizer_files.MARKDOWN else body
+            for match in organizer_files.LINK.finditer(text):
                 target = next(value for value in match.groups() if value is not None)
+                if (path == "index.html" and target in generated_scripts
+                        and match[0].lower().startswith("src")
+                        and re.search(r"<script\s+$", text[:match.start()], re.I)):
+                    continue
                 problem = _link_problem(path, re.sub(r"\\([() ])", r"\1", target), files)
                 if problem:
                     findings.append((path, body.count("\n", 0, match.start()) + 1, problem))

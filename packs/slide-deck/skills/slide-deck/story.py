@@ -11,10 +11,10 @@ def _matches(actual, expected):
         if not isinstance(actual, str):
             return False
         # Keep units, ignore full-width digits. Do not match 60万円 inside 160万円.
-        token = unicodedata.normalize("NFKC", expected.strip())
-        start = r"(?<![\d.,+−-])" if token[0].isdigit() else ""
-        end = r"(?![\d.,])" if token[-1].isdigit() else ""
-        return bool(re.search(start + re.escape(token) + end, unicodedata.normalize("NFKC", actual)))
+        expected_text = unicodedata.normalize("NFKC", expected.strip())
+        start = r"(?<![\d.,+−-])" if expected_text[0].isdigit() else ""
+        end = r"(?![\d.,])" if expected_text[-1].isdigit() else ""
+        return bool(re.search(start + re.escape(expected_text) + end, unicodedata.normalize("NFKC", actual)))
     if isinstance(expected, Decimal):
         return type(actual) in (int, float) and Decimal(str(actual)) == expected
     return type(actual) in (int, float) and actual == expected
