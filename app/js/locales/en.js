@@ -1225,6 +1225,7 @@ const UI_MESSAGES_EN = {
   "マーカー": "Highlight",
   "マーカー（==…==）": "Highlight (==…==)",
   "マーカーの色": "Highlight color",
+  "見出し「{0}」が見つかりません": "Heading \"{0}\" not found",
   "黄": "Yellow",
   "ピンク": "Pink",
   "会話を開く": "Open conversation",

@@ -1,7 +1,7 @@
 # 本体のコードの分け方
 
 > 対象: 本体 1.1.0 以降
-> 最終更新: 2026-12-21
+> 最終更新: 2026-12-22
 > 変更履歴: 2026-12-21 スマホの閉じる（`mClose`）を足し、手書きの×を共通部品にそろえた。切り替えボタン（`segBar`）・閉じるボタン（`closeBtn`）・短い日時（`uiStamp`・`uiClock`）・棒（`barLine`）・空の表示を共通部品にした
 > 変更履歴: 2026-12-20 読み込み中の表示（`loading.js`・`loading.css`）を追加
 > 変更履歴: 2026-12-20 開発版のアプリ（DayShirube Dev）の作り方を追加
@@ -46,6 +46,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `js/core/` | `base.js` | データの読み込み（`D`）・ユーティリティ・データ整形（`TASKS` など）・状態（`state`） |
 | | `math.js` | Markdown の数式（marked の拡張と KaTeX。PC・スマホ共通） |
 | | `md-footnotes.js` | Markdown の脚注（marked の拡張。PC・スマホ共通） |
+| | `md-anchors.js` | チャット・メモ帳（編集中も）・スマホの `[文字](#見出し)` で、アドレスを変えずにその見出しへ移動する（PC・スマホ共通） |
 | | `code-highlight.js` | コードブロックの色分け（highlight.js。PC・スマホ共通） |
 | | `md-cjk.js` | 日本語に接する太字・斜体（marked の拡張。PC・スマホ共通） |
 | | `md-mark.js` | `==マーカー==`（marked の拡張と編集画面の表示。PC・スマホ共通） |

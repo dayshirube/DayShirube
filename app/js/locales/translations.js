@@ -2067,6 +2067,7 @@ const UI_TRANSLATIONS = {
   "マーカー": ["荧光笔", "螢光筆", "형광펜", "Tô sáng", "Resaltado", "Destaque", "Markierung", "Surlignage"],
   "マーカー（==…==）": ["荧光笔（==…==）", "螢光筆（==…==）", "형광펜 (==…==)", "Tô sáng (==…==)", "Resaltado (==…==)", "Destaque (==…==)", "Markierung (==…==)", "Surlignage (==…==)"],
   "マーカーの色": ["荧光笔颜色", "螢光筆顏色", "형광펜 색", "Màu tô sáng", "Color del resaltado", "Cor do destaque", "Markierungsfarbe", "Couleur du surlignage"],
+  "見出し「{0}」が見つかりません": ["找不到标题“{0}”", "找不到標題「{0}」", "제목 \"{0}\"을(를) 찾을 수 없습니다", "Không tìm thấy tiêu đề \"{0}\"", "No se encuentra el encabezado \"{0}\"", "Título \"{0}\" não encontrado", "Überschrift \"{0}\" nicht gefunden", "Titre « {0} » introuvable"],
   "黄": ["黄色", "黃色", "노랑", "Vàng", "Amarillo", "Amarelo", "Gelb", "Jaune"],
   "ピンク": ["粉色", "粉紅色", "분홍", "Hồng", "Rosa", "Rosa", "Rosa", "Rose"],
   "本文に戻る": ["返回正文", "返回正文", "본문으로 돌아가기", "Quay lại nội dung", "Volver al texto", "Voltar ao texto", "Zurück zum Text", "Retour au texte"],
