@@ -10,6 +10,8 @@ import signal
 import subprocess
 from threading import Timer
 
+import chat_approve
+import chat_screen
 from codex_connection import sqlite_args
 
 
@@ -38,10 +40,16 @@ def argv(exe: str, workspace: Path, mode: str, *, state: Path | None = None, opt
     ]
 
 
-def launch(root, argv, cwd, env, stderr, sandbox):
+def launch(root, argv, cwd, env, stderr, sandbox, *, screen=False):
     import journal_owner
-    return journal_owner.launch(root, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    if screen:
+        options, screen_env = chat_approve.codex_screen_options()
+        argv, env = [*argv, *options], {**env, **screen_env}
+    proc = journal_owner.launch(root, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=stderr, text=True, env=env, start_new_session=True, codex=sandbox)
+    if screen:
+        proc.screen_token = screen_env[chat_approve.SCREEN_TOKEN_ENV]
+    return proc
 
 
 def initialize(proc, guard):
@@ -68,6 +76,20 @@ def _tool_request(method: str, params: dict, item: dict) -> tuple[str, dict]:
     command = params.get("command") or item.get("command") or ""
     return "Bash", {"command": command, "commands": [action["command"] for action in actions if action.get("command")],
                     "cwd": params.get("cwd") or item.get("cwd"), "description": params.get("reason")}
+
+
+def _screen_item(item: dict) -> bool:
+    return (item.get("type") == "mcpToolCall" and item.get("server") == chat_approve.SCREEN_SERVER
+            and item.get("tool") == chat_screen.TOOL)
+
+
+def _screen_request(params: dict, items: dict) -> bool:
+    meta = params.get("_meta")
+    return (params.get("serverName") == chat_approve.SCREEN_SERVER and params.get("mode") == "form"
+            and params.get("requestedSchema") == {"type": "object", "properties": {}}
+            and isinstance(meta, dict) and meta.get("codex_approval_kind") == "mcp_tool_call"
+            and meta.get("tool_name") == chat_screen.TOOL and isinstance(meta.get("tool_params"), dict)
+            and any(_screen_item(item) and item.get("arguments") == meta["tool_params"] for item in items.values()))
 
 
 def _openai_key_setup_item(item: dict) -> bool:
@@ -174,7 +196,8 @@ def _close(proc) -> None:
 
 def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None, effort: str | None,
            message: str | Callable[[], str], images: list[Path], blocked=None, sandbox: str = "workspace-write",
-           service_tier: str | None = None, show_key_form: bool = False, guard=None, connected=False):
+           service_tier: str | None = None, show_key_form: bool = False, guard=None, connected=False,
+           screen_approvals=None):
     """guard: journal_codex.Guard when Codex itself must keep the books read-only (owner mode)."""
     thread = {"cwd": str(cwd), "sandbox": sandbox, "approvalPolicy": "on-request" if approvals else "never",
               "approvalsReviewer": "user"}
@@ -285,6 +308,11 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                             if approvals.request(name, tool_input, identity=identity)["behavior"] == "allow":
                                 decision = "accept"
                     _send(proc, id=rid, result={"decision": decision})
+                elif method == MCP_ELICITATION and screen_approvals and _screen_request(params, items):
+                    allowed = (current and turn_id and params.get("turnId") == turn_id
+                               and chat_screen.consent(screen_approvals))
+                    _send(proc, id=rid, result={"action": "accept" if allowed else "decline",
+                                               "content": {} if allowed else None})
                 elif method == MCP_ELICITATION and _openai_key_setup_approval(params, items):
                     allowed = False
                     if approvals and current and turn_id and params.get("turnId") == turn_id:
@@ -303,6 +331,14 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                     _send(proc, id=rid, error={"code": -32601, "message": "Request is unavailable in DayShirube chat"})
             elif current and method in ("item/started", "item/completed"):
                 item = params["item"]
+                if screen_approvals and _screen_item(item):
+                    if method == "item/started":
+                        items[item["id"]] = item
+                        screen_approvals.emit({"k": "tool", "name": chat_screen.CONSENT_NAME,
+                                               "text": "", "say": chat_screen.say(item.get("arguments"))})
+                    else:
+                        items.pop(item["id"], None)
+                    continue
                 if method == "item/started" and (item["type"] in ("commandExecution", "fileChange")
                                                   or _openai_key_setup_item(item)):
                     items[item["id"]] = item

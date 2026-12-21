@@ -19,6 +19,7 @@ TOOL_NAME = "ask"
 # Claude Code hides the server that answers permission prompts from the model, so the screen tool has its own
 SCREEN_SERVER = "dayshirube_screen"
 SCREEN_TOOL = f"mcp__{SCREEN_SERVER}__{chat_screen.TOOL}"
+SCREEN_TOKEN_ENV = "DAYSHIRUBE_SCREEN_TOKEN"
 TOKEN_ENV = "DAYSHIRUBE_APPROVAL_TOKEN"
 URL_ENV = "DAYSHIRUBE_APPROVAL_URL"
 OUTSIDE_TOKEN_ENV = "DAYSHIRUBE_OUTSIDE_TOKEN"
@@ -30,6 +31,7 @@ TIMEOUT_MESSAGE = "承認の待ち時間を過ぎました。この操作はせ�
 CLOSED_MESSAGE = "承認の問い合わせは終了しました。この操作は実行しないでください。"
 
 _sessions: dict[str, Approvals] = {}
+_codex_screens: dict[str, Approvals] = {}
 _outside: dict[str, object] = {}   # token -> chat_outside.Guard
 _server_lock = threading.Lock()
 _server: ThreadingHTTPServer | None = None
@@ -49,6 +51,15 @@ def _listen() -> int:
         _server = ThreadingHTTPServer(("127.0.0.1", 0), _McpHandler)
         threading.Thread(target=_server.serve_forever, daemon=True).start()
     return _server.server_port
+
+
+def codex_screen_options() -> tuple[list[str], dict[str, str]]:
+    """Configure this process only. A prewarmed process has no access until its job is bound."""
+    with _server_lock:
+        port = _listen()
+    config = (f'mcp_servers.{SCREEN_SERVER}={{url="http://127.0.0.1:{port}/screen",'
+              f'bearer_token_env_var="{SCREEN_TOKEN_ENV}",tool_timeout_sec={WAIT_SECONDS + chat_screen.WAIT_SECONDS + 30}}}')
+    return ["-c", config], {SCREEN_TOKEN_ENV: secrets.token_urlsafe(32)}
 
 
 def watch_outside(guard) -> tuple[str, dict[str, str]]:
@@ -244,6 +255,7 @@ class Approvals:
         self.outside = None   # chat_outside.Guard of a conversation that may read outside text
         self.on_request = None   # 問い合わせが来たとき（OS の通知を出す。16_chat.py が付ける）
         self.token = secrets.token_urlsafe(32)
+        self.screen_token = None
         self.pending: dict[str, Pending] = {}
         self.lock = threading.Lock()
         self.closed = False
@@ -253,6 +265,11 @@ class Approvals:
             port = _listen()
             _sessions[self.token] = self
             return port
+
+    def bind_codex_screen(self, token: str) -> None:
+        with _server_lock:
+            self.screen_token = token
+            _codex_screens[token] = self
 
     def agent_env(self) -> dict[str, str]:
         """DayShirube AI（tools/bridge_ai_agent.py）が同じ問い合わせ口を使うための環境変数（ask_via_env で呼ぶ）。"""
@@ -378,6 +395,7 @@ class Approvals:
     def close(self) -> None:
         with _server_lock:
             _sessions.pop(self.token, None)
+            _codex_screens.pop(self.screen_token, None)
         with self.lock:
             self.closed = True
             for rid in list(self.pending):
@@ -398,6 +416,8 @@ class _McpHandler(BaseHTTPRequestHandler):
         with _server_lock:
             known = {"/mcp": _sessions, "/screen": _sessions, "/outside": _outside}.get(self.path, {})
             approvals = known.get(auth.removeprefix("Bearer ")) if auth.startswith("Bearer ") else None
+            if self.path == "/screen" and approvals is None and auth.startswith("Bearer "):
+                approvals = _codex_screens.get(auth.removeprefix("Bearer "))
         if self.headers.get("Origin") or approvals is None:
             self.send_error(403)
             return

@@ -41,13 +41,45 @@ def answer_soon(approvals, result):
 
 
 class ChatScreenTest(unittest.TestCase):
+    def test_codex_token_only_works_for_its_live_screen(self):
+        import tomllib
+        import urllib.error
+        import urllib.request
+
+        options, env = chat_approve.codex_screen_options()
+        server = tomllib.loads(options[1])["mcp_servers"][chat_approve.SCREEN_SERVER]
+        token = env[server["bearer_token_env_var"]]
+        self.assertNotIn(token, options[1])
+        approvals = chat_approve.Approvals(lambda e: None)
+        self.addCleanup(approvals.close)
+
+        def listing(path):
+            request = urllib.request.Request(server["url"].removesuffix("/screen") + path,
+                headers={"Authorization": "Bearer " + token},
+                data=b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+            try:
+                with urllib.request.urlopen(request, timeout=3) as response:
+                    return [tool["name"] for tool in json.load(response)["result"]["tools"]]
+            except urllib.error.HTTPError as exc:
+                exc.close()
+                return exc.code
+
+        self.assertEqual(listing("/screen"), 403)
+        approvals.bind_codex_screen(token)
+        self.assertEqual(listing("/screen"), ["screen"])
+        self.assertEqual(listing("/mcp"), 403)
+        approvals.close()
+        self.assertEqual(listing("/screen"), 403)
+
     def test_the_tool_is_listed_next_to_the_approval_tool(self):
         # Claude Code hides the permission prompt's server from the model, so the screen tool is a server of its own
         self.assertEqual([t["name"] for t in chat_approve._McpHandler._call(None, {"method": "tools/list"})["tools"]], ["ask"])
         tools = chat_approve._McpHandler._call(None, {"method": "tools/list"}, screen=True)["tools"]
         self.assertEqual([t["name"] for t in tools], ["screen"])
         self.assertIn("op", tools[0]["inputSchema"]["properties"])
-        config = json.loads(chat_approve.Approvals(lambda e: None).launch_options()[0][3])["mcpServers"]
+        approvals = chat_approve.Approvals(lambda e: None)
+        self.addCleanup(approvals.close)
+        config = json.loads(approvals.launch_options()[0][3])["mcpServers"]
         self.assertEqual(sorted(config), ["dayshirube_approval", "dayshirube_screen"])
         self.assertTrue(config["dayshirube_screen"]["url"].endswith("/screen"))
 

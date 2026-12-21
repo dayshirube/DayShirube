@@ -1,10 +1,10 @@
 """Lets the chat AI operate the screen beside the chat: read it, press, type, open another screen.
 
-The tool is served by the chat's local MCP server (chat_approve.py, one token per conversation). A call becomes the chat
+The tool is served by the chat's local MCP server (chat_approve.py, one token per request). A call becomes the chat
 event {"k": "screen", ...}; the PC screen that shows the conversation carries it out in the right panel
 (app/js/features/chat-screen-act.js) and answers with action "screen-result" (18_serve.py -> 16_chat.py).
 
-The person allows it once per conversation on an approval card. Presses made by the AI are synthetic, so screens that
+The person allows it once per request on an approval card. Presses made by the AI are synthetic, so screens that
 need the person's own press (approving bookkeeping entries, settings, approvals) do not take them.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ TOOL = "screen"
 WAIT_SECONDS = 25
 OPS = ("look", "open", "click", "fill")
 CONSENT_NAME = "画面の操作"
-CONSENT_SUMMARY = "この会話のあいだ、AI が右の画面を開いて読み、押し、入力します。保存・承認などは本人が押します。"
+CONSENT_SUMMARY = "今回の依頼で、AI が右の画面を開いて読み、押し、入力します。保存・承認などは本人が押します。"
 NO_SCREEN = ("DayShirube の画面がこの会話を表示していないため、操作できませんでした。"
              "手順を文章か guide のカードで示してください。")
 REFUSED = "本人が画面の操作を許可しませんでした。手順を文章か guide のカードで示してください。"
@@ -67,7 +67,7 @@ class _Call:
 def _state(approvals) -> dict:
     with approvals.lock:
         if not hasattr(approvals, "screen"):
-            approvals.screen = {"allowed": False, "calls": {}}
+            approvals.screen = {"allowed": False, "calls": {}, "consent": threading.Lock()}
         return approvals.screen
 
 
@@ -93,15 +93,21 @@ def _clean(args: dict) -> dict:
     return out
 
 
+def consent(approvals) -> bool:
+    """Share one card between Codex's tool request and the actual MCP call."""
+    state = _state(approvals)
+    with state["consent"]:
+        if not state["allowed"]:
+            state["allowed"] = approvals.request(CONSENT_NAME, {}).get("behavior") == "allow"
+        return state["allowed"] and not approvals.closed
+
+
 def call(approvals, args: dict) -> str:
     """Run one operation on the screen. Returns the text the AI reads."""
     op = _clean(args if isinstance(args, dict) else {})
+    if not consent(approvals):
+        return REFUSED
     state = _state(approvals)
-    if not state["allowed"]:
-        answer = approvals.request(CONSENT_NAME, {})
-        if answer.get("behavior") != "allow":
-            return REFUSED
-        state["allowed"] = True
     cid = secrets.token_urlsafe(9)
     pending = _Call()
     with approvals.lock:
