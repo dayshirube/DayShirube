@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -48,6 +49,98 @@ class Bundle(unittest.TestCase):
 
     def run_check(self, **kw):
         return check.check_all(self.app, self.old, **kw)
+
+    def legacy(self, version="1.11.1"):
+        # Import a small release into the isolated test repository, without a checkout.
+        (self.old / "VERSION").write_text(version)
+        (self.old / "HASHES.json").unlink()
+        manifest = self.old / "MANIFEST.txt"
+        manifest.write_text(manifest.read_text().replace("HASHES.json\n", ""))
+        ref = "refs/tags/v" + version
+        stream = (f"commit {ref}\ncommitter Test <test@example.org> 1000000000 +0000\n"
+                  "data 3\nold\n").encode()
+        for name in manifest.read_text().splitlines():
+            if name == "VERSION" or name.startswith("packs/"):
+                data = (self.old / name).read_bytes()
+                stream += f"M 100644 inline {name}\ndata {len(data)}\n".encode() + data + b"\n"
+        subprocess.run(["git", "fast-import", "--quiet"], cwd=self.app, input=stream + b"\n", check=True)
+        commit = subprocess.check_output(["git", "rev-parse", ref], cwd=self.app, text=True).strip()
+        (self.old / "BUILD.json").write_text(json.dumps(dict(version=version, commit=commit[:8])))
+        return commit
+
+    def test_verified_legacy_tag_is_read_only_and_shared_by_both_checks(self):
+        commit = self.legacy()
+        self.assertEqual(self.run_check()["unchanged"], ["board", "kit"])
+        self.pack("board", 10, "kind: feature\nroutes: [board, tasks]")
+        bundle = self.run_check()
+        single = check.check(self.app, self.old, pid="board")
+        self.assertEqual(bundle["changed"], ["board"])
+        self.assertEqual(single["comparison"], "changed")
+        self.assertEqual(single["previous_commit"], commit)
+        self.assertEqual(bundle["previous_commit"], commit)
+        self.assertFalse((self.old / "HASHES.json").exists())
+        self.assertFalse(self.run_check(built=self.old)["built_match"])
+        self.pack("new", "1.0.0")
+        self.assertEqual(self.run_check()["blocked"], ["new"])
+        self.assertEqual(self.run_check(first=["new"])["blocked"], [])
+
+    @unittest.skipIf(os.name == "nt", "requires POSIX executable bits")
+    def test_legacy_executable_mode_and_post_validation_change(self):
+        self.legacy()
+        old = check._distribution(self.old, app=self.app)
+        path = self.old / "packs/board/CHANGELOG.md"
+        path.chmod(0o755)
+        self.assertTrue(self.run_check()["errors"])
+        with self.assertRaises(ValueError):
+            old.read("board", check._snapshot)
+        path.chmod(0o644)
+        path.write_text("replacement")
+        with self.assertRaises(ValueError):
+            old.read("board", check._snapshot)
+
+    def test_legacy_tag_rejects_wrong_commit_and_damaged_tree_even_for_first_release(self):
+        commit = self.legacy()
+        self.pack("new", "1.0.0")
+        root = self.old / "packs/kit"
+        def rejected():
+            result = self.run_check(first=["new"])
+            self.assertTrue(result["errors"])
+            self.assertFalse(result["added"])
+            self.assertEqual(check.check(self.app, self.old, pid="new", first_release=True)["comparison"], "unknown")
+        build = self.old / "BUILD.json"
+        original = build.read_text()
+        for bad in ("", commit[:8] + "+dirty", "12345678"):
+            build.write_text(original.replace(commit[:8], bad))
+            rejected()
+        build.write_text(original)
+        extra = root / "extra"
+        extra.touch()
+        rejected()
+        extra.unlink()
+        note = root / "CHANGELOG.md"
+        note.write_text("changed")
+        rejected()
+        note.unlink()
+        manifest = self.old / "MANIFEST.txt"
+        manifest.write_text(manifest.read_text().replace("packs/kit/CHANGELOG.md\n", ""))
+        rejected()
+
+    def test_legacy_requires_a_tag_and_never_replaces_expected_hashes(self):
+        self.legacy()
+        (self.old / "HASHES.json").write_text("{}")
+        self.assertTrue(self.run_check()["errors"])
+        (self.old / "HASHES.json").unlink()
+        manifest = self.old / "MANIFEST.txt"
+        original = manifest.read_text()
+        manifest.write_text(original + "\nHASHES.json\n")
+        self.assertTrue(self.run_check()["errors"])
+        manifest.write_text(original)
+        subprocess.run(["git", "update-ref", "-d", "refs/tags/v1.11.1"], cwd=self.app, check=True)
+        self.assertTrue(self.run_check()["errors"])
+
+    def test_newer_build_cannot_drop_hashes_even_with_matching_tag(self):
+        self.legacy("1.11.2")
+        self.assertTrue(self.run_check()["errors"])
 
     def test_readonly_and_changed_only(self):
         self.assertEqual(self.run_check()["unchanged"], ["board", "kit"])

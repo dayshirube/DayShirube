@@ -85,11 +85,25 @@ def _snapshot(root: Path, names: list[str], dest: Path | None = None) -> dict:
             "sha256": _digest(json.dumps(files, sort_keys=True, separators=(",", ":")).encode())}
 
 
-def _distribution(root, *, assembled=False):
+class LegacyMismatch(ValueError):
+    """The local release tag could not establish the pre-index baseline."""
+
+
+LEGACY_ERROR = "基準不明。旧版の作成記録・同梱内容と、開発元の同じ版のローカルタグを照合できません"
+
+
+def _distribution(root, *, assembled=False, app=None):
     if isinstance(root, inventory.Distribution):
         return root
     dist = inventory.Distribution(root, assembled=assembled)
-    _version(dist.version)
+    version = _version(dist.version)
+    if dist.hashes is None:
+        if assembled or app is None or version > (1, 11, 1):
+            raise ValueError("missing release digests")
+        try:
+            dist.verify_legacy(app)
+        except (ValueError, OSError, subprocess.CalledProcessError, RecursionError) as exc:
+            raise LegacyMismatch(LEGACY_ERROR) from exc
     return dist
 
 
@@ -248,9 +262,11 @@ def check(app: Path, previous: Path | None = None, *, first_release=False, impac
         if previous is None:
             errors.append("基準不明。--previous に前回配布した本体の展開先を指定してください")
         else:
-            dist = _distribution(previous)
+            dist = _distribution(previous, app=app)
             old = dist.read(pid, _snapshot)
             report["previous_app_version"] = dist.version
+            if dist.verified_commit:
+                report["previous_commit"] = dist.verified_commit
             if old:
                 report.update(previous_version=old["version"], previous_sha256=old["sha256"])
                 if first_release:
@@ -261,6 +277,8 @@ def check(app: Path, previous: Path | None = None, *, first_release=False, impac
                 report["review"].append("初回同梱のため既存のパック版を維持します")
             else:
                 errors.append("基準不明。指定の本体に対象パックがありません。過去の配布履歴も確認してください")
+    except LegacyMismatch:
+        errors.append(LEGACY_ERROR)
     except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError, subprocess.CalledProcessError, RecursionError):
         # Do not echo arbitrary content from a rejected manifest or a secret finding.
         errors.append(stage)
@@ -284,10 +302,12 @@ def check_all(app, previous=None, *, built=None, impacts=None, first=(), rehears
     version_matches = True
     if previous is not None:
         try:
-            prior = _distribution(previous)
+            prior = _distribution(previous, app=app)
             result["previous_app_version"] = prior.version
-            if prior.hashes is None:
-                errors.append("基準不明。前回配布物にファイルごとのハッシュがありません")
+            if prior.verified_commit:
+                result["previous_commit"] = prior.verified_commit
+        except LegacyMismatch:
+            errors.append(LEGACY_ERROR)
         except (ValueError, OSError, RecursionError):
             errors.append("基準不明。前回配布物の本体版と一覧を確認してください")
     else:
@@ -353,7 +373,13 @@ def check_all(app, previous=None, *, built=None, impacts=None, first=(), rehears
     return result
 
 
+def _print_tag(result):
+    if result.get("previous_commit"):
+        print(f"旧版の同梱内容をローカルタグ v{result['previous_app_version']} と照合済み（{result['previous_commit'][:12]}）")
+
+
 def _print_all(result):
+    _print_tag(result)
     print(f"同梱 {result.get('count', 0)} 件　変更 {len(result['changed'])}　追加 {len(result['added'])}　"
           f"削除 {len(result['removed'])}　変更なし {len(result['unchanged'])}　比較未完了 {len(result['unknown'])}")
     for error in result["errors"]:
@@ -435,6 +461,7 @@ def cli(argv: list[str]) -> int:
               f"（{result.get('file_count', 0)} ファイル）")
         if "previous_app_version" in result:
             print(f"比較元　本体 {result['previous_app_version']}　{label} {result.get('previous_version', '同梱なし')}")
+        _print_tag(result)
         for key, title in (("added", "追加"), ("removed", "削除"), ("modified", "変更")):
             for name in result.get("changes", {}).get(key, []):
                 print(f"  {title}　{name}")

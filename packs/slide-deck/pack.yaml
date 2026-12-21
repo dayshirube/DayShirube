@@ -2,7 +2,7 @@ id: slide-deck
 category: work
 name: スライド
 description: 伝えたいことを話すと、AI が構成案から .pptx まで仕上げます。
-version: "1.14.1"
+version: "1.14.0"
 icon: "M3 4h18M4 4v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V4M12 16v4M8 21l4-4 4 4M8 12l3-3 2 2 3-4"
 routes: [slide-deck]
 customize: {name: true, description: true}
