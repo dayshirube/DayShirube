@@ -1,6 +1,7 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-22
+> 変更履歴: 2026-12-22 同梱パックのAIレビューで過去の回答を再利用し、次の確認項目を自動で取り出す方法を追加
 > 変更履歴: 2026-12-22 同梱パックの公開前に AI の確認対象を取得し、根拠を保存する方法を追加
 > 変更履歴: 2026-12-22 同梱パックの検査結果からチャット用の公開判断カードを作る方法を追加
 > 変更履歴: 2026-12-22 同梱パックの検査で旧配布物をローカルタグと照合する条件を追記
@@ -229,7 +230,9 @@ python3 tools/tasks.py pack                 # パック（職種ごとの画面�
 python3 tools/tasks.py pack check <id>      # 作成したパックの定義とアイコンの設定を点検する（px の文字の大きさ・CHANGELOG.md に今の版が無いことは助言で知らせる）
 # --previous は直近の公開版。1.11.1 以前で HASHES.json を同梱していない版は、開発元のローカルタグ v<本体版> と自動照合する。--built は常に HASHES.json 必須。
 python3 tools/release.py pack-card example.json  # check-packs --json の保存先 dist/pack-reports/example.json を参照する packrelease ブロックを出力。検査の合否は元の報告で確認する
-python3 tools/release.py pack-review example.json --sha256 <照合値> [--pack <ID>]  # 未レビューの一覧と回答条件。AIは今のチャットで確認する
+python3 tools/release.py pack-review example.json --auto --sha256 <照合値>  # 同じ検査の続きから優先項目を最大15件。--pack <ID> で限定、--all-media で前版と同じ画像なども含める
+python3 tools/release.py pack-review <返されたreport> --auto --from -  # 標準入力の sha256 と results を照合・保存し、次の組を返す。対象指定も引き継いで実行する
+python3 tools/release.py pack-review example.json --sha256 <照合値> [--pack <ID>]  # 個別に進める場合の未レビューの一覧と回答条件
 python3 tools/release.py pack-review example.json --from answers.json  # 回答を検証し、別の公開判断カードを出力。標準入力なら --from -。回答形式は docs/chat-content.md の packrelease
 python3 tools/tasks.py pack check --all --release --previous <前回配布物のbridgeフォルダ> [--built <組み立て後のbridgeフォルダ>] [--impact ID=fix] [--first-release ID] [--rehearse] [--json]  # 全同梱パックを検査。単体は --all を ID に変更
 python3 tools/tasks.py pack check bookkeeping --release --previous <前回配布物のbridgeフォルダ> [--impact fix|feature|breaking] [--json]  # 開発用。配布対象を前回と比較する。公開はしない

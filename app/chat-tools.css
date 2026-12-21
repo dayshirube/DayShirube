@@ -169,8 +169,12 @@ ds-pack-release summary:hover { color: var(--accent); }
 .prc-items b { color: var(--ink); }
 .prc-ai { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .prc-group { border-top: 1px solid var(--line); margin-top: 5px; }
-.prc-group[data-verdict="fix"] summary { color: light-dark(#af3027, #ffaba1); }
-.prc-group[data-verdict="decision"] summary { color: light-dark(#8b5206, #f6c976); }
+.prc-group[data-verdict="fix"] > summary { color: light-dark(#af3027, #ffaba1); }
+.prc-group[data-verdict="decision"] > summary { color: light-dark(#8b5206, #f6c976); }
+.prc-pack + .prc-pack, .prc-topic + .prc-topic { border-top: 1px solid var(--line); }
+.prc-topic > summary span { display: block; padding-inline-start: 1em; font-size: .92em; font-weight: normal; color: var(--ink-2); }
+.prc-topic:not(details) { padding-top: 9px; }
+.prc-pack > summary { color: var(--ink); }
 .prc-group .prc-items > div { margin-top: 3px; color: var(--ink); }
 .prc-actions { padding: 12px 0 3px; border-top: 1px solid var(--line); }
 @container (max-width: 350px) {
