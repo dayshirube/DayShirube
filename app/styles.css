@@ -1045,6 +1045,7 @@ dialog.ask-ok .btn.danger { background: var(--critical-soft); font-weight: 600; 
 .md-body table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; font-size: calc(13px * var(--fs, 1)); line-height: 1.6; }
 .md-body th, .md-body td { padding: 7px 12px; border: 1px solid var(--line); vertical-align: top; }
 .md-body th { background: var(--surface-2); font-weight: 650; text-align: left; white-space: nowrap; }
+.md-body :is(th, td)[align="right"] { text-align: right; } .md-body :is(th, td)[align="center"] { text-align: center; }   /* |-:| and |:-:| also align the heading */
 .md-body hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 .md-body img { max-width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
 .memo-ed .toastui-editor-contents img { max-width: 100%; border-radius: 8px; }

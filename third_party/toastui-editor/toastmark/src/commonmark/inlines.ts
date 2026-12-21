@@ -44,6 +44,8 @@ const reLinkTitle = new RegExp(
     `\\((${ESCAPED_CHAR}|[^()\\x00])*\\))`
 );
 
+// Kana, kanji, hangul and full-width forms (CJK punctuation included)
+const reCjkChar = /[\u2e80-\u2fdf\u3000-\u30ff\u3100-\u31ff\u3400-\u4dbf\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/;
 const reLinkDestinationBraces = /^(?:<(?:[^<>\n\\\x00]|\\.)*>)/;
 const reEscapable = new RegExp(`^${ESCAPABLE}`);
 const reEntityHere = new RegExp(`^${ENTITY}`, 'i');
@@ -307,10 +309,16 @@ export class InlineParser {
     const afterIsPunctuation = rePunctuation.test(charAfter);
     const beforeIsWhitespace = reUnicodeWhitespaceChar.test(charBefore);
     const beforeIsPunctuation = rePunctuation.test(charBefore);
+    // Japanese and Chinese use no spaces, so a CJK character next to the delimiter counts like a space:
+    // "**「重要」**です" and "これは**「重要」**" are bold (app/js/core/md-cjk.js reads them the same way)
+    const beforeIsCjk = reCjkChar.test(charBefore);
+    const afterIsCjk = reCjkChar.test(charAfter);
     const leftFlanking =
-      !afterIsWhitespace && (!afterIsPunctuation || beforeIsWhitespace || beforeIsPunctuation);
+      !afterIsWhitespace &&
+      (!afterIsPunctuation || beforeIsWhitespace || beforeIsPunctuation || beforeIsCjk);
     const rightFlanking =
-      !beforeIsWhitespace && (!beforeIsPunctuation || afterIsWhitespace || afterIsPunctuation);
+      !beforeIsWhitespace &&
+      (!beforeIsPunctuation || afterIsWhitespace || afterIsPunctuation || afterIsCjk);
     let canOpen: boolean;
     let canClose: boolean;
 

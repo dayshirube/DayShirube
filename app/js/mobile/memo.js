@@ -188,7 +188,8 @@ function paintMemoSheet() {
   const j = M.memoSheet?.m; if (!j) return;
   const meta = j.meta || {}, ctx = meta.context, meeting = ctx?.kind === "meeting" || !!meta.source, organized = meta.status && meta.status !== "raw";
   const when = String(meta.updated || meta.created || "").slice(0, 16).replace("T", " ");
-  const body = window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.parse(j.text || "")) : esc(j.text).replace(/\n/g, "<br>");
+  // One line break is a new line, as on the PC memo screen (memo.js)
+  const body = window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.parse(j.text || "", { gfm: true, breaks: true })) : esc(j.text).replace(/\n/g, "<br>");
   MC.quote = MC.quote && M.memoSheet.mcFor === j.id ? MC.quote : null; MC.reply = M.memoSheet.mcFor === j.id ? MC.reply : null; M.memoSheet.mcFor = j.id;
   openSheet(`<div class="m-sheet-head">${memoBack()}<b>${esc(meta.title || tr("（無題）"))}</b><button class="m-icon" data-memo-hist aria-label="${tr("版の履歴")}" title="${tr("版の履歴")}">${MEMO_IC.list}</button>${mClose()}</div>
     <div class="m-sheet-body"><div class="m-task-meta">${ctx ? `<span class="badge${meeting ? " st-doing" : ""}">${esc(slotLabel(ctx))}</span>` : ""}<span>${esc(when)}</span>${organized ? `<span class="badge st-done">${tr("整理済み")}</span>` : ""}</div>
