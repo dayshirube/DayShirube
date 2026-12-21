@@ -163,6 +163,7 @@ function cshApply(wrap, want) {
   const converted = want !== fam && alt != null, failed = want !== fam && alt == null;
   const shown = converted ? want : fam, text = converted ? alt : src;
   const code = wrap.querySelector("pre code"), copy = wrap.querySelector(".csh-bar [data-copy]"), note = wrap.querySelector(".csh-note"), ai = wrap.querySelector("[data-csh-ai]");
+  code.dataset.hlLang = { sh: "bash", ps: "powershell", cmd: "dos" }[shown] || "";   // colours follow the shell shown (code-highlight.js)
   code.textContent = text; copy.dataset.copy = text;
   wrap.dataset.cshWant = want;
   segSelect(wrap, "data-csh", shown);

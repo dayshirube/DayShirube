@@ -88,7 +88,7 @@ function docEmbedPrintHeight(text, width = 690) {
 }
 
 async function docExportPage(inner, path, { extra = "", before = "" } = {}) {
-  const styles = await Promise.all(["styles.css", "md-blocks.css", "chat-widgets.css", "math.css"].map(async (file) => (await fetch(file)).text()));
+  const styles = await Promise.all(["styles.css", "md-blocks.css", "chat-widgets.css", "math.css", "code-highlight.css"].map(async (file) => (await fetch(file)).text()));
   const css = styles.join("\n");
   const tmp = document.createElement("div"); tmp.innerHTML = inner;
   const title = (tmp.querySelector("h1")?.textContent || path.split("/").pop().replace(/\.md$/i, "")).trim();

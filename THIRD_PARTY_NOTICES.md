@@ -51,6 +51,7 @@ Windows のセットアップ EXE は [NSIS](https://nsis.sourceforge.io/License
 | [Mermaid](https://github.com/mermaid-js/mermaid) | 12.4.0 | MIT | `app/vendor/mermaid.LICENSE.txt` |
 | [TOAST UI Editor](https://github.com/nhn/tui.editor) | 3.2.3（配布元の開発終了のため、DayShirube が手を入れて組み立てたもの） | MIT | `app/vendor/toastui-editor.LICENSE.txt`・中の部品は `app/vendor/toastui-editor.DEPENDENCIES.LICENSE.txt` |
 | [KaTeX](https://github.com/KaTeX/KaTeX) | 0.19.1 | MIT（数式のフォントは SIL OFL 1.1） | `app/vendor/katex.LICENSE.txt`・`app/vendor/katex-fonts.LICENSE.txt` |
+| [highlight.js](https://github.com/highlightjs/highlight.js) | 11.12.0 | BSD-3-Clause | `app/vendor/highlight.LICENSE.txt` |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | 0.57.0 | MIT | `app/vendor/monaco/LICENSE` |
 | [draw.io（ビューア）](https://github.com/jgraph/drawio) | 32.8.3 | Apache-2.0 | `app/vendor/drawio.LICENSE.txt` |
 | [pptx-renderer](https://github.com/aiden0z/pptx-renderer) | 1.4.0 | Apache-2.0（中の一部は下の注記） | `app/vendor/pptx-renderer.LICENSE.txt`・`app/vendor/pptx-renderer.NOTICES.md` |

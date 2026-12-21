@@ -219,5 +219,20 @@
    "katex.LICENSE.txt": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3",
    "katex/": "4f0b6b7d105f6d3630847224e26d86700349feaf6efad135dd92d834a85b9e8f"
   }
+ },
+ "@highlightjs/cdn-assets": {
+  "version": "11.12.0",
+  "files": {
+   "highlight.min.js": "package/highlight.min.js",
+   "highlight-powershell.min.js": "package/languages/powershell.min.js",
+   "highlight-dockerfile.min.js": "package/languages/dockerfile.min.js",
+   "highlight.LICENSE.txt": "package/LICENSE"
+  },
+  "sha256": {
+   "highlight.min.js": "8ab71eb09c51f501e5e25157d9cff100e46cc29bcbfc744d0b746d451fca7f53",
+   "highlight-powershell.min.js": "fc298b3e0db362e531e6d58988b7a78f83da19df6b5d74db75bc961b2bfbfd3d",
+   "highlight-dockerfile.min.js": "d96f73b077d654d776795097cf49afae5dce3ce453106af022eae013ad2ec8b1",
+   "highlight.LICENSE.txt": "6c081431591d9df696c82dc598fe1423765b8a299b200ed00b281afd0f64c490"
+  }
  }
 }

@@ -46,6 +46,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `js/core/` | `base.js` | データの読み込み（`D`）・ユーティリティ・データ整形（`TASKS` など）・状態（`state`） |
 | | `math.js` | Markdown の数式（marked の拡張と KaTeX。PC・スマホ共通） |
 | | `md-footnotes.js` | Markdown の脚注（marked の拡張。PC・スマホ共通） |
+| | `code-highlight.js` | コードブロックの色分け（highlight.js。PC・スマホ共通） |
 | | `icons.js` `parts.js` | アイコンと、タスクカード・バッジ・お知らせの1行（`notice`）・確認番号（`pairCode`）などの部品。1つを選ぶ切り替えは `segBar(属性名, [[値, HTML, 追加の属性]], 今の値, { label, cls, cycle })`（描き直さずに選択だけ移すときは `segSelect()`）、閉じる・たたむ（×）は `closeBtn(属性, { cls, escKey, submit, label, tip })` を使い、手書きしない。スマホ（m.html）のシートや知らせの×は `mClose(属性, 文言)`（`js/mobile/mobile.js`）。札・タブ・入力欄の中の小さい×（外す・クリア）は `xBtn(属性, 文言, cls)`、スマホは `mX(属性, 文言)`。単独の外す×は `closeBtn(属性, { label: "外す" })`。検索欄の標準の×は `ui-parts.css` で同じ形にしている。文字の「閉じる」「キャンセル」だけのボタン列は `askActions(null, { cancel: tr("閉じる"), cancelAttrs })`。パックでは `DSUI.seg` を使う。割合の棒は `barLine(%, { tone, color, marks, slim, cls, title })`（標準 8px・`slim` は 4px。`tone` は `warn`＝注意・`crit`＝限界・`good`＝達成）。空の表示は、画面や一覧が丸ごと空なら `DSUI.empty({ icon, title, body, button })`、カードの中なら `class="ds-empty-line"` の1行。破線の枠は物を置ける場所だけに使う。見た目は `app/ui-parts.css` |
 | | `actions.js` | API（`api()`）・ダイアログ（入力は `ask()`、はい／いいえは `askOk()`、自前のダイアログの下のボタン（キャンセル＋登録・保存など）は `askActions()`（`ask-actions.js`。スマホと共通）。ブラウザの `confirm()` は使わない）・状態の変更・データの差し替え（`apply()`） |
 | | `drawer.js` | 右の詳細パネル（タスク・人・資料） |
