@@ -85,15 +85,18 @@ def _codex() -> str:
 
 
 def openai_key(name: str = "openai-api", ws: Path | None = None) -> tuple[str | None, str]:
-    """秘密の保管庫から OpenAI の API キーを読む（値は画面・ログに出さない）。(キー, 使った名前)。
-    メモ帳に貼ると自動の名前（api-key など）で保管されるので、指定の名前が無く OpenAI のキーが1つだけならそれを使う。"""
+    """Read the OpenAI API key from the vault (never print the value). Returns (key, name used).
+
+    Pasted keys get automatic names (api-key and so on), so without the requested name the latest saved
+    OpenAI-style key is used, preferring names that mention "open". An older expired key then loses to its replacement."""
     import secrets_vault
     s = secrets_vault.load((ws or _workspace()) / "data")
     key = (s.get(name) or {}).get("value")
     if not key:
         cands = [n for n, v in s.items() if str(v.get("value") or "").startswith("sk-") and not str(v.get("value")).startswith("sk-ant-")]
-        if len(cands) == 1:
-            name, key = cands[0], s[cands[0]]["value"]
+        if cands:
+            name = max(cands, key=lambda n: ("open" in n.lower(), str(s[n].get("updated") or s[n].get("created") or "")))
+            key = s[name]["value"]
     return key, name
 
 
