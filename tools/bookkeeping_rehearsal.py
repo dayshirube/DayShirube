@@ -58,7 +58,7 @@ def _seed(ws):
         items.append(dict(id=f"demo-{i}", entries=[entry["id"]], file=name, amount=entry["amount"],
                           sha256=hashlib.sha256(content).hexdigest(), date=entry["date"], status="ok"))
     _write(ws / EVIDENCE, {"items": items})
-    _write(ws / JOURNAL / "2026-01.json", dict(v=1, schema_version=2, month=MONTH, entries=entries[:1], period_history=CLOSED))
+    _write(ws / JOURNAL / "2026-01.json", dict(v=1, month=MONTH, entries=entries[:1], period_history=CLOSED))
     _write(ws / JOURNAL / "2026-02.json", dict(v=1, month="2026-02", entries=entries[1:]))
     _write(ws / JOURNAL / "2026-03.json", dict(v=1, month="2026-03", entries=[]))
     return entries, items
@@ -184,26 +184,17 @@ def _personal(base, version):
     _verify(ws, *expected)
 
 
-def _closed_legacy(root, ws):
-    # A legacy closed month must be left intact, even by a migration.
-    _seed(ws)
-    closed = ws / JOURNAL / "2026-01.json"
-    legacy = _read(closed)
-    legacy.pop("schema_version")
-    _write(closed, legacy)
-    locked = _stored(ws)
-    _ledger(root, ws, "backup", "init")
-    _ledger(root, ws, "migrate", "--write", rejected="締め")
-    require(_stored(ws) == locked, "移行停止後に締め済みの記録が変わりました")
-
-
 def _migrate(root, ws, expected):
     _summary(root, ws)
     before = _stored(ws)
+    preview = json.loads(_ledger(root, ws, "migrate"))
+    require(not preview["written"] and preview.get("closed_months") == [MONTH] and _stored(ws) == before,
+            "締め済み月の事前点検に失敗しました")
     _ledger(root, ws, "backup", "init")
     _ledger(root, ws, "migrate", "--write", crash=True)
     undo = ws / STORE / ".journal-undo"
-    require(undo.exists(), "中断時の復旧記録がありません")
+    closed = ws / JOURNAL / "2026-01.json"
+    require(undo.exists() and _read(closed).get("schema_version") == 2, "締め済み月の移行中断を確認できません")
     _summary(root, ws)
     require(not undo.exists() and _stored(ws) == before,
             "中断前の状態に戻りません")
@@ -211,7 +202,18 @@ def _migrate(root, ws, expected):
     for first in (True, False):
         result = json.loads(_ledger(root, ws, "migrate", "--write"))
         require(result["written"] is first, "移行の再実行で結果が変わりました")
+        if first:
+            require(result["reports"] == preview["reports"] and result["closed_months"] == [MONTH],
+                    "事前点検と移行結果が一致しません")
+            original = json.loads(before[JOURNAL / closed.name])
+            require(_read(closed) == dict(original, schema_version=2, migration_backup=result["generation"]),
+                    "締め済み月の記録が変わりました")
+            migrated = _stored(ws)
+        else:
+            require(_stored(ws) == migrated, "再実行で帳簿が変わりました")
         _verify(ws, *expected, migrated=True)
+    _reject_closed_import(root, ws)
+    require(_stored(ws) == migrated, "移行後に締め済み月を書き換えられました")
     _summary(root, ws)
 
 
@@ -232,18 +234,24 @@ def _restore(root, ws, expected):
     return restored
 
 
-def _import(root, ws):
+def _statement(ws, day):
     statement = ws / "demo.csv"
-    def write(day):
-        statement.write_text(f"日付,出金,入金,摘要,取引ID\n2026-{day},500,,phone,Demo-{day}\n", encoding="utf-8")
-    write("03-03")
+    statement.write_text(f"日付,出金,入金,摘要,取引ID\n2026-{day},500,,phone,Demo-{day}\n", encoding="utf-8")
+    return statement.name
+
+
+def _reject_closed_import(root, ws):
+    _ledger(root, ws, "bank", _statement(ws, "01-03"), rejected="締め")
+
+
+def _import(root, ws):
+    statement = _statement(ws, "03-03")
     for _ in range(2):
-        _ledger(root, ws, "bank", statement.name)
+        _ledger(root, ws, "bank", statement)
     entries = _read(ws / JOURNAL / "2026-03.json")["entries"]
     require(len(entries) == 1 and entries[0]["status"] == "pending" and entries[0]["amount"] == 500,
             "承認待ちの重複または欠落があります")
-    write("01-03")
-    _ledger(root, ws, "bank", statement.name, rejected="締め")
+    _reject_closed_import(root, ws)
     return entries[0]
 
 
@@ -299,9 +307,8 @@ def run(root, version):
             entries.append(_import(candidate, ws))
             expected = entries, items
             _verify(ws, *expected)
-            _closed_legacy(candidate, base / "legacy-closed")
             passed.append(stage)
-            stage = "旧形式からの移行と中断復旧"
+            stage = "締め済み月を含む旧形式からの移行と中断復旧"
             _migrate(candidate, ws, expected)
             passed.append(stage)
             stage = "暗号化バックアップと別フォルダへの復元"
@@ -316,4 +323,4 @@ def run(root, version):
         reason = str(exc) if isinstance(exc, Failure) else type(exc).__name__
         return {"passed": passed, "failed": stage, "reason": reason}
     return {"passed": passed, "failed": None, "approved": 2, "expense": 3000, "pending": 1,
-            "receipts": 2, "after_approval": 3500, "closed_legacy": "blocked_unchanged"}
+            "receipts": 2, "after_approval": 3500, "closed_legacy": "migrated_locked"}

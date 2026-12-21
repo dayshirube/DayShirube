@@ -11,6 +11,7 @@ import tempfile
 import threading
 
 import claude_sandbox
+from contained_paths import child
 import journal_store
 
 CHANNEL = "DAYSHIRUBE_JOURNAL_CHANNEL"
@@ -166,6 +167,27 @@ def validate_pending(key, old, new):
                                       field=="account_profile" and all(a in new.get(field,[]) for a in old[field]))
 
 
+def _validate_closed_migration(ws, key, old, new):
+    """Independently constrain the protected writer. Never import pack code here."""
+    require = journal_store.require
+    require(isinstance(new, dict) and old.get("month", key) == key)
+    require(type(old.get("schema_version", 1)) is int and old.get("schema_version", 1) == 1)
+    require(type(new.get("schema_version")) is int and new["schema_version"] == 2)
+    require(old.get("v", 1) in (1, 2) and "migration_backup" not in old)
+    generation = new.get("migration_backup")
+    require(isinstance(generation, str) and re.fullmatch(
+        r"[0-9]{13}-[0-9a-f-]{36}(-k[a-f0-9]{64})?\.bin", generation))
+    saved = child(ws, f"data/receipt-backups/generations/{generation}")
+    require(saved.is_file() and saved.stat().st_size > 0)
+    expected = dict(old, schema_version=2, migration_backup=generation)
+    if "account_profile" in new:
+        expected["account_profile"] = new["account_profile"]
+    # Python equality alone would admit changes such as true -> 1.
+    require(json.dumps(expected, sort_keys=True) == json.dumps(new, sort_keys=True))
+    journal_store._check(key, old, old, False)
+    journal_store.validate_accounts(ws, key, old, new, migrating=True)
+
+
 def accept(ws, changes):
     import fcntl
     journal_store.require(enabled(ws) and isinstance(changes,dict))
@@ -184,8 +206,12 @@ def accept(ws, changes):
             old = json.loads(before) if before else None
             new = json.loads(after)
             if match[1]:
-                validate_pending(match[1],old,new)
-                journal_store.validate_accounts(ws, match[1], old, new)
+                history = (old or {}).get("period_history", [])
+                if history and history[-1]["action"] == "close":
+                    _validate_closed_migration(ws, match[1], old, new)
+                else:
+                    validate_pending(match[1],old,new)
+                    journal_store.validate_accounts(ws, match[1], old, new)
             else:
                 prior = (old or {}).get("items",[])
                 journal_store.require(new["items"][:len(prior)] == prior)

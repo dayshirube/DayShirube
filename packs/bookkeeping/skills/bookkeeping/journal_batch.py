@@ -44,9 +44,32 @@ class Batch:
                 raise SystemExit(f"{path.stem} は締め済みです。画面から理由を記録して解除してください")
             if json.loads(data).get("period_history", []) != history:
                 raise SystemExit("締め履歴の変更は画面から行ってください")
+        self._stage_text(path, data)
+
+    def stage_migration(self, path, profile, generation):
+        """Build v2 from the original record, never from caller-supplied postings."""
+        if path.parent != self.root / "group-journal" or path in self.after:
+            raise ValueError("Invalid migration target")
+        original = self.read(path, None)
+        level = original.get("schema_version", 1)
+        if type(level) is not int or level != 1 or "migration_backup" in original:
+            raise ValueError("Expected an unmigrated journal")
+        if profile is not None:
+            if not all(item in profile for item in original.get("account_profile", [])):
+                raise ValueError("Existing account profile changed")
+            original["account_profile"] = profile
+        original["schema_version"] = 2
+        if generation is not None:
+            original["migration_backup"] = generation
+        text = json.dumps(original, ensure_ascii=False, indent=1) + "\n"
+        self._stage_text(path, text, preview=generation is None)
+        return text
+
+    def _stage_text(self, path, data, *, preview=False):
         if len(data.encode()) > 256 * 1024:
             raise SystemExit(f"{path.stem}: over 256KB")
-        self.after[path] = data
+        if not preview:
+            self.after[path] = data
 
     def recover(self, written=None):
         if not self.undo.exists():

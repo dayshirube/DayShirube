@@ -77,12 +77,16 @@ def prepare(ledger, batch, write):
         years.add(int(path.stem[:4]))
         if level < CURRENT:
             plans[path] = rec
-    info = dict(target=CURRENT, months=[p.stem for p in plans], written=False)
+    closed = [p.stem for p, rec in plans.items() if rec.get("period_history")
+              and rec["period_history"][-1]["action"] == "close"]
+    info = dict(target=CURRENT, months=[p.stem for p in plans], closed_months=closed, written=False)
     if not plans:
         return info
     s, approved = ledger.settings(), ledger.all_entries()
     opening = {y:ledger.opening_for(approved,s,y) for y in years}
     with sandbox(ledger,write) as (root,generation):
+        if write and not generation:
+            raise ValueError("Missing migration backup generation")
         journal = root/"data/pack-store/bookkeeping/group-journal"
         expected = {p.name:batch.before[p].encode() for p in files}
         if {p.name:p.read_bytes() for p in journal.glob("*.json")} != expected:
@@ -94,19 +98,11 @@ def prepare(ledger, batch, write):
             if any(e[k] not in accounts for e in rec["entries"] for k in ("dr","cr")):
                 raise ValueError("未登録の科目があります "+path.stem)
             ledger.chart.freeze(s,path.stem,rec,dict(ledger.ACCOUNTS),opening[year])
-            rec.update(schema_version=CURRENT)
-            if generation:
-                rec["migration_backup"] = generation
-            if rec["entries"] != json.loads(batch.before[path])["entries"]:
-                raise ValueError("仕訳が変更されました")
-            text = json.dumps(rec,ensure_ascii=False,indent=1)+"\n"
-            batch.stage(path,text)
+            text = batch.stage_migration(path, rec.get("account_profile"), generation)
             expected[path.name] = text.encode()
             (journal/path.name).write_bytes(expected[path.name])
         verify(ledger,root,expected,before)
-        if not write:
-            batch.after.clear()
-        else:
+        if write:
             # Re-read before removing the undo file. The protected writer checks the
             # exact pre-validated bytes on the host, where pack code cannot run.
             batch.validate = lambda: verify(ledger,ledger.WS,expected,before)

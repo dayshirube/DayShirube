@@ -35,7 +35,7 @@ class BookRehearsal(unittest.TestCase):
             self.assertEqual(len(r["passed"]), 7)
             self.assertEqual([r[k] for k in ("approved", "expense", "pending", "receipts", "after_approval")],
                              [2, 3000, 1, 2, 3500])
-            self.assertEqual(r["closed_legacy"], "blocked_unchanged")
+            self.assertEqual(r["closed_legacy"], "migrated_locked")
             self.assertEqual(list(Path(tmp).iterdir()), [])
             self.assertIs(packs.APP, original)
             self.assertIs(packs._redeploy, redeploy)
@@ -71,6 +71,23 @@ class BookRehearsal(unittest.TestCase):
             result = self.check()
         self.assertEqual(result["runtime_tests"], "failed")
         self.assertIn("仕訳の件数", result["rehearsal"]["reason"])
+
+    def test_missing_close_history_blocks_release(self):
+        ledger = books._ledger
+
+        def drop_history(root, ws, *args, **kwargs):
+            result = ledger(root, ws, *args, **kwargs)
+            if args == ("migrate", "--write") and not kwargs:
+                file = ws / books.JOURNAL / "2026-01.json"
+                record = books._read(file)
+                record.pop("period_history")
+                books._write(file, record)
+            return result
+
+        with patch.object(books, "_ledger", drop_history):
+            result = self.check()
+        self.assertEqual(result["runtime_tests"], "failed")
+        self.assertIn("締め済み月の記録", result["rehearsal"]["reason"])
 
     def test_shelved_copy_lost(self):
         switch = books.pack_switch.switch

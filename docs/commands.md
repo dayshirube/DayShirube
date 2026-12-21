@@ -1,6 +1,8 @@
 # コマンドとバックアップ
 
 > 最終更新: 2026-12-21
+> 変更履歴: 2026-12-21 全同梱パックの一括検査を追加
+> 変更履歴: 2026-12-21 旧帳簿の移行で締め済み月を確認する方法を追記
 > 変更履歴: 2026-12-21 会計帳簿の模擬更新・復元と組み立て後の照合を追加
 > 変更履歴: 2026-12-21 本体に同梱する会計帳簿の公開前比較を追加
 > 変更履歴: 2026-12-20 空いたらやる（spare）を追記
@@ -222,6 +224,7 @@ python3 tools/tasks.py harness build        # 約束（rules/harness.yaml ＋ da
 python3 tools/tasks.py harness check        # 配った先が元とずれていれば一覧（終了コード 1）
 python3 tools/tasks.py pack                 # パック（職種ごとの画面とスキルのまとまり）の一覧。pack on|off <id> で入れる・止める、pack pause|resume <id> で標準パック・パックに含まれる機能を持ったまま止める・再開、pack uninstall <id> でマイパックから除く（docs/packs.md）
 python3 tools/tasks.py pack check <id>      # 作成したパックの定義とアイコンの設定を点検する（px の文字の大きさ・CHANGELOG.md に今の版が無いことは助言で知らせる）
+python3 tools/tasks.py pack check --all --release --previous <前回配布物のbridgeフォルダ> [--built <組み立て後のbridgeフォルダ>] [--impact ID=fix] [--first-release ID] [--rehearse] [--json]  # 全同梱パックを検査。単体は --all を ID に変更
 python3 tools/tasks.py pack check bookkeeping --release --previous <前回配布物のbridgeフォルダ> [--impact fix|feature|breaking] [--json]  # 開発用。配布対象を前回と比較する。公開はしない
 python3 tools/tasks.py pack check bookkeeping --release --previous <前回配布物のbridgeフォルダ> --first-release  # 全配布履歴で初回同梱と確認できた場合だけ指定する。比較元の省略・不備は停止
 python3 tools/tasks.py pack check bookkeeping --release --previous <前回配布物のbridgeフォルダ> --rehearse [--built <組み立て後のbridgeフォルダ>] [--json]  # 信頼できる開発版のみ。架空の帳簿で更新と復元を試す（POSIX、Node.js）
@@ -576,7 +579,7 @@ python3 ~/Developer/bridge/tools/setup.py ~/Developer/bridge-workspace --join <U
 
 パック0.23.0以降では、締めた月への仕訳の書き込みを拒否する。解除は本人が画面で行う。銀行取込の私用行は事業口座なら事業主貸・事業主借に仕分け、私用口座なら除外する。固定資産の計算は取得日・供用年ごとの少額特例の上限を検査し、処分区分がない処分日や既存仕訳との不一致があれば候補作成を止める。
 
-パック0.22.0以降では、`ledger.py migrate` で旧帳簿を点検し、`ledger.py migrate --write` で暗号化した移行前世代を検証してから更新する。年度ごとに5種類のCSVを比較し、仕訳行は変更しない。本人確認モードでは、本体が移行用のデータを保存後に読み戻し、一致を確かめてから復旧用の記録を消す。
+パック0.22.0以降では、`ledger.py migrate` で旧帳簿を点検し、`ledger.py migrate --write` で暗号化した移行前世代を検証してから更新する。0.40.2 以降では対象月のうち締め済みの月を `closed_months` に返す。締めは解除しない。年度ごとに5種類のCSVを比較し、仕訳行は変更しない。本人確認モードでは、本体が移行用のデータを保存後に読み戻し、一致を確かめてから復旧用の記録を消す。
 
 銀行明細の割合は `ledger.py ratio 一致文字列 YYYY-MM-DD 割合 根拠` で変更案を確認する。末尾に `--write` を付けたときだけ適用開始日の順に追記する。
 

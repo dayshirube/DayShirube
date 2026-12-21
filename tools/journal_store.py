@@ -71,7 +71,36 @@ BUILTINS = frozenset("""
 """.split())
 
 
-def validate_accounts(ws, key, current, value):
+def _migration_profile(key, current, books, settings, extra, profile):
+    """Limit frozen definitions to journal accounts and possible opening balances."""
+    year = key[:4]
+    required = {item["name"] for item in current.get("account_profile", [])}
+    for row in current["entries"]:
+        require(row["date"][:7] == key)
+        required.update((row["dr"], row["cr"]))
+    opening = settings.get("opening") or {}
+    start = max((y for y, amounts in opening.items() if amounts and y <= year), default="")
+    possible = set()
+    if start == year:
+        required.update(opening[year])
+    else:
+        # Earlier income and expense accounts are closed to capital.
+        possible.update(opening.get(start, {}))
+        for month, book in books.items():
+            if start <= month[:4] < year:
+                for row in book["entries"]:
+                    if row["status"] == "ok":
+                        possible.update((row["dr"], row["cr"]))
+        possible = {n for n in possible if extra.get(n, {}).get("type") in ("asset", "liability", "equity")}
+    require(isinstance(profile, list) and all(isinstance(item, dict) and
+            isinstance(item.get("name"), str) for item in profile))
+    names = {item["name"] for item in profile}
+    require(len(names) == len(profile) and required - BUILTINS <= names <= (required | possible) & extra.keys())
+    expected = [extra[n] for n in sorted(names)]
+    require(json.dumps(expected, sort_keys=True) == json.dumps(profile, sort_keys=True))
+
+
+def validate_accounts(ws, key, current, value, *, migrating=False):
     year = int(key[:4])
     settings, books = {}, {key: current or {}}
     if ws is not None:
@@ -99,6 +128,8 @@ def validate_accounts(ws, key, current, value):
                 require(frozen.setdefault(item["name"], item) == item)
     extra.update(frozen)
     profile = value.get("account_profile", [])
+    if migrating:
+        _migration_profile(key, current, books, settings, extra, profile)
     require(all(item in profile for item in (current or {}).get("account_profile", [])))
     require(all(extra.get(item["name"]) == item for item in profile))
     prior = rows(current) if current else {}
