@@ -93,7 +93,7 @@ What you wrote, and where your time went.
 | Use a password or key | **🔒 Add a secret**. The value goes into the vault and only its name stays in the note |
 | Record sound or the screen | **Record audio** or **Record screen**. When you stop, it plays inside the note |
 | Write a formula | `$x^2$` in a sentence, or lines between two `$$` lines. A finished formula is shown drawn; put the cursor on it to see what you wrote |
-| Highlight text | Select text and press the [Highlight] button at the top, write `==the key point==`, or use "/" → [Highlight]. It gets a yellow background. Press the button inside a highlight to remove it |
+| Highlight text | Select text, press the [Highlight] button at the top and pick a color (yellow, green, blue, pink, violet). You can also write `==the key point==` (yellow) or `=={green}the key point==`, or use "/" → [Highlight]. Inside a highlight, pick another color to change it, or [Remove] to take it off |
 | Add a footnote | `[^1]` in the text and `[^1]: note` on another line. Notes are listed at the end, numbered |
 | Turn a recording into text | **Transcribe** on the recording. The text goes at the end of the note with times. The sound stays on your computer |
 | Tell the speakers apart | Choose **Tell apart** when asked the first time you select **Transcribe**. Lines are marked Speaker 1, Speaker 2. You can ask the AI to put in the names |

@@ -22,10 +22,14 @@ const launchChromium = require('./browser-launch.cjs');
     '`==code==`': '<code>==code==</code>',
     '\\==not\\==': '==not==',
     '====': '====',
+    '=={green}緑== =={blue}青==': '<mark class="mk-green">緑</mark> <mark class="mk-blue">青</mark>',
+    '=={yellow}黄==': '<mark>黄</mark>',
+    '=={red}不明==': '<mark>{red}不明</mark>',
   };
   const shown = await page.evaluate((cs) => Object.fromEntries(Object.keys(cs).map((md) => [md, marked.parse(md).trim().replace(/^<p>|<\/p>$/g, '')])), cases);
   assert.deepEqual(shown, cases);
   assert.equal(await page.evaluate(() => DOMPurify.sanitize(marked.parse('==x==')).includes('<mark>x</mark>')), true);
+  assert.equal(await page.evaluate(() => DOMPurify.sanitize(marked.parse('=={pink}x==')).includes('<mark class="mk-pink">x</mark>')), true);
 
   // Memo editor: highlighted, == hidden until the cursor touches it, and the text kept as written
   await page.evaluate(() => memoNew());
@@ -67,27 +71,40 @@ const launchChromium = require('./browser-launch.cjs');
   }, [word, pad]);
   const button = page.locator('.memo-ed .toastui-editor-toolbar button.mark');
   assert.equal(await button.getAttribute('aria-label'), 'マーカー');
-  await pick('大事な点', 1); await button.click();
+  const choose = async (color) => { await button.click(); await page.locator(`.mk-pal [data-mk="${color}"]`).click(); assert.equal(await page.locator('.mk-pal').count(), 0); };
+  await pick('大事な点', 1); await choose('yellow');
   assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '今日は **締切** と ==大事な点== がある');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark')].map((x) => x.textContent)), ['大事な点']);
   assert.equal(await page.evaluate(() => { const v = MEMO.ed.wwEditor.view; return v.state.doc.textBetween(v.state.selection.from, v.state.selection.to); }), '大事な点');
   await page.keyboard.type('要点');   // the selection stays on the text, so typing replaces it inside the marks
   assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '今日は **締切** と ==要点== がある');
-  await pick('要');  // a cursor-ish selection inside a highlight takes it off
-  await button.click();
+  await pick('要'); await choose('blue');   // a color inside a highlight changes it
+  assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '今日は **締切** と =={blue}要点== がある');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark.mk-blue')].map((x) => x.textContent)), ['要点']);
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark-hide')].map((x) => x.textContent).join('')), '');   // the cursor is on it: {blue} shows
+  await pick('要'); await choose('none');   // [外す] takes it off, {blue} too
   assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '今日は **締切** と 要点 がある');
-  await pick('締切'); await button.click();   // next to bold: the == are plain text, outside the bold
+  await button.click(); await page.keyboard.press('Escape'); assert.equal(await page.locator('.mk-pal').count(), 0);
+  await pick('締切'); await choose('yellow');   // next to bold: the == are plain text, outside the bold
   assert.match(await page.evaluate(() => MEMO.ed.getMarkdown()), /==\*\*締切\*\*==|\*\*==締切==\*\*/);
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark')].map((x) => x.textContent).join('')), '締切');
 
-  // Word export: a yellow highlight
+  // The palette in the Markdown (textarea) mode of the memo
+  await page.evaluate(() => { const ta = document.createElement('textarea'); ta.id = 'memoText'; ta.value = 'a 大事 b'; document.body.append(ta); ta.setSelectionRange(2, 4); });
+  await page.evaluate(() => memoFmt('mark', document.querySelector('#memoText')));
+  await page.locator('.mk-pal [data-mk="pink"]').click();
+  assert.equal(await page.evaluate(() => document.querySelector('#memoText').value), 'a =={pink}大事== b');
+  await page.evaluate(() => document.querySelector('#memoText').remove());
+
+  // Word export: a yellow highlight, and shading for the other colors
   const xml = await page.evaluate(async () => {
-    const box = document.createElement('div'); box.className = 'md-body'; box.innerHTML = DOMPurify.sanitize(marked.parse('前==マーカー==後'));
+    const box = document.createElement('div'); box.className = 'md-body'; box.innerHTML = DOMPurify.sanitize(marked.parse('前==マーカー==後=={green}緑色=='));
     const D = await loadDocx(); const doc = new D.Document({ sections: [{ children: await wordBlocks(D, box) }] });
     const s = document.createElement('script'); s.src = 'vendor/jszip.min.js'; document.head.append(s); await new Promise((r) => (s.onload = r));
     return (await JSZip.loadAsync(await D.Packer.toBlob(doc))).file('word/document.xml').async('string');
   });
   assert.match(xml, /<w:highlight w:val="yellow"\/>.*?<w:t[^>]*>マーカー<\/w:t>/s);
+  assert.match(xml, /<w:shd [^>]*w:fill="B2F2BB"[^>]*\/>.*?<w:t[^>]*>緑色<\/w:t>/s);
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('md-mark: ok');

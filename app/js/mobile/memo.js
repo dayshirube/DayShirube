@@ -97,7 +97,15 @@ function memoTextChanged(v) {
 const MEMO_CMD = { table: ["addTable", { rowCount: 3, columnCount: 2 }], bold: ["bold"], strike: ["strike"], mark: ["markToggle"], heading: ["heading", { level: 2 }], ul: ["bulletList"], todo: ["taskList"] };
 
 // ================= 書式（エディタはそのコマンド。textarea のときは ** で囲む・行の頭に ## や - を付け外す） =================
-function memoFormat(kind) {
+function memoFormat(kind, btn) {
+  if (kind === "mark" && btn && typeof markPalette === "function") {   // pick a color first (md-mark.js)
+    markPalette(btn, (color) => {
+      if (MED.ed && !M.memoEdFail) { MED.ed.exec("markToggle", { color }); MED.ed.focus(); return; }
+      const ta = $("#m-memo"); const r = ta && markTextarea(ta.value, ta.selectionStart, ta.selectionEnd, color); if (!r) return;
+      ta.value = r[0]; ta.setSelectionRange(r[1], r[2]); ta.dispatchEvent(new Event("input", { bubbles: true })); ta.focus();
+    });
+    return;
+  }
   if (MED.ed && !M.memoEdFail) {
     if (kind === "table") MED.mt.exitTable?.();
     if (kind === "heading" && memoInHeading()) MED.ed.exec("heading", { level: 0 }); else MED.ed.exec(...MEMO_CMD[kind]);   // 見出しはもう一度押すと本文に戻す
@@ -241,7 +249,7 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest) return;
   if (e.target.closest("[data-memo-save]")) { saveMemo(); return; }
   if (e.target.closest("[data-memo-list]")) { openMemoList(); return; }
-  const f = e.target.closest("[data-memo-fmt]"); if (f) { memoFormat(f.dataset.memoFmt); return; }
+  const f = e.target.closest("[data-memo-fmt]"); if (f) { memoFormat(f.dataset.memoFmt, f); return; }
   const o = e.target.closest("[data-memo-open]"); if (o) { openMemo(o.dataset.memoOpen); return; }
   const ai = e.target.closest("[data-memo-ai]"); if (ai) { memoToAI(ai.dataset.memoAi); return; }
   const tp = e.target.closest("[data-m-tpl]"); if (tp) { memoUseTpl(tp.dataset.mTpl); return; }

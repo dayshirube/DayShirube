@@ -268,7 +268,7 @@ const memoToolsHtml = () => `<div class="memo-tools" role="toolbar" aria-label="
   st.textContent = Object.entries(tui).map(([c, k]) => `.memo-ed .toastui-editor-toolbar-icons.${c}::before{-webkit-mask-image:${url(k)};mask-image:${url(k)}}`).join("\n");
   document.head.appendChild(st);
 })();
-function memoFmt(kind) {
+function memoFmt(kind, btn) {
   const ta = $("#memoText"); if (!ta) return;
   ta.focus();
   let a = ta.selectionStart, b = ta.selectionEnd; const v = ta.value;
@@ -285,7 +285,7 @@ function memoFmt(kind) {
   };
   const LIST = /^(\s*)(?:[-*+] \[[ xX]\] |[-*+] |\d+[.)] |> |#{1,6} )?/;
   const prefixLines = (mk, test) => lines((ls) => { const all = ls.every((l) => !l.trim() || test.test(l)); let n = 0; return ls.map((l) => { if (!l.trim()) return l; const m = l.match(LIST); const ind = m[1], body = l.slice(m[0].length); n++; return all ? ind + body : ind + mk(n) + body; }); });
-  if (kind === "bold") wrap("**"); else if (kind === "italic") wrap("*"); else if (kind === "strike") wrap("~~"); else if (kind === "mark") wrap("==");
+  if (kind === "bold") wrap("**"); else if (kind === "italic") wrap("*"); else if (kind === "strike") wrap("~~"); else if (kind === "mark") markPalette(btn || ta, (c) => { const r = markTextarea(v, a, b, c); if (!r) return; let i = 0, j = 0; while (i < v.length && v[i] === r[0][i]) i++; while (j < v.length - i && j < r[0].length - i && v[v.length - 1 - j] === r[0][r[0].length - 1 - j]) j++; ta.focus(); put(i, v.length - j, r[0].slice(i, r[0].length - j), r[1], r[2]); });   // color palette (md-mark.js); only the changed part is replaced, so undo stays small
   else if (kind === "code") { const sel = v.slice(a, b); if (sel.includes("\n")) { const t = "```\n" + sel.replace(/\n$/, "") + "\n```"; put(a, b, t, a + 4, a + 4 + sel.replace(/\n$/, "").length); } else wrap("`", "`", tr("コード")); }
   else if (kind === "link") { const sel = v.slice(a, b) || tr("リンクの文字"); const isUrl = /^https?:\/\//.test(sel); const t = isUrl ? tr("[リンクの文字]({0})", { 0: sel }) : `[${sel}](https://)`; const at = isUrl ? a + 1 : a + sel.length + 3; put(a, b, t, at, isUrl ? at + 6 : at + 8); }
   else if (kind === "hr") { const s0 = v.lastIndexOf("\n", a - 1) + 1; const pre = v.slice(s0, a).trim() ? "\n\n" : (s0 > 0 && v[s0 - 2] !== "\n" ? "\n" : ""); const t = pre + "---\n"; put(a, b, t, a + t.length, a + t.length); }
@@ -374,7 +374,7 @@ document.addEventListener("paste", (e) => { if (e.target.id === "memoText" && !m
 document.addEventListener("dragover", (e) => { if (e.target.id === "memoText" && [...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
 document.addEventListener("drop", (e) => { if (e.target.id === "memoText") memoImgFiles(e, e.dataTransfer?.files); });
 document.addEventListener("mousedown", (e) => { if (e.target.closest?.("[data-mfmt]")) e.preventDefault(); });  // 本文の選択を外さない
-document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-mfmt]"); if (b) memoFmt(b.dataset.mfmt); });
+document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-mfmt]"); if (b) memoFmt(b.dataset.mfmt, b); });
 // 見たままのエディタ（Toast UI Editor。保存は Markdown のまま）。一度だけ作り、描き直しのたびに同じ要素を差し込む
 async function memoEditor() {
   if (MEMO.ed) return MEMO.ed;

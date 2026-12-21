@@ -48,10 +48,19 @@ details.mdb-expand[open] > summary { margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .md-fn-hit { animation: none; } }
 /* Highlights ==text== (js/core/md-mark.js): a soft marker that follows the theme */
 .md-body mark, .m-md mark, .chat-user-markdown mark, .toastui-editor-contents mark, .md-mark {
-  padding: 0 2px; border-radius: 3px; color: inherit; background: color-mix(in srgb, #ffd43b 45%, transparent);
+  padding: 0 2px; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--mk, #ffd43b) 45%, transparent);
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
-:root[data-theme="dark"] :is(.md-body, .m-md, .chat-user-markdown, .toastui-editor-contents) mark, :root[data-theme="dark"] .md-mark { background: color-mix(in srgb, #ffd43b 28%, transparent); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) :is(.md-body, .m-md, .chat-user-markdown, .toastui-editor-contents) mark, :root:not([data-theme]) .md-mark { background: color-mix(in srgb, #ffd43b 28%, transparent); } }
+:root[data-theme="dark"] :is(.md-body, .m-md, .chat-user-markdown, .toastui-editor-contents) mark, :root[data-theme="dark"] .md-mark { background: color-mix(in srgb, var(--mk, #ffd43b) 28%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) :is(.md-body, .m-md, .chat-user-markdown, .toastui-editor-contents) mark, :root:not([data-theme]) .md-mark { background: color-mix(in srgb, var(--mk, #ffd43b) 28%, transparent); } }
+/* Colors: =={green}text== etc. The same base colors as the palette */
+.mk-yellow { --mk: #ffd43b; } .mk-green { --mk: #51cf66; } .mk-blue { --mk: #4dabf7; } .mk-pink { --mk: #f783ac; } .mk-purple { --mk: #9775fa; }
+.mk-pal { position: fixed; z-index: 1001; display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.16), 0 0 0 1px var(--line); animation: mk-pal-in .14s ease-out; }
+@keyframes mk-pal-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+.mk-sw { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--mk) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mk) 90%, #000 10%); cursor: pointer; transition: transform .12s; }
+.mk-sw:hover, .mk-sw:focus-visible { transform: scale(1.15); outline: none; }
+.mk-off { padding: 3px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: calc(12px * var(--fs, 1)); cursor: pointer; }
+.mk-off:hover, .mk-off:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+@media (pointer: coarse) { .mk-sw { width: 32px; height: 32px; } .mk-pal { gap: 10px; padding: 8px; } }
 .toastui-editor-contents .md-mark-delim { color: var(--ink-3); }
 .toastui-editor-contents .md-mark-hide { display: none; }
