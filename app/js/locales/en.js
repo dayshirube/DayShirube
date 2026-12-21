@@ -4566,6 +4566,7 @@ const UI_MESSAGES_EN = {
   "チャットの返事の中でだけ使えます": "This only works inside a chat reply",
   "入力欄に入れました。確かめて送ってください": "Added to the message box. Review it, then send.",
   "入力欄の文を置き換えますか？": "Replace the text in the message box?",
+  "置き換える": "Replace",
   "この画面がほかのページへ移ろうとしたので止めました": "Stopped this view because it tried to open another page",
   "同じ名前の Word があります。上書きしますか？\n{0}": "A Word file with the same name exists. Replace it?\n{0}",
   "返事が終わったら表示します": "Shown when the reply finishes",

@@ -54,6 +54,20 @@ const launchChromium = require('./browser-launch.cjs');
     await f.locator('#d').click();
     await page.waitForFunction(() => document.querySelector('#m-chat-in').value === 'この条件で続けて');
     assert.equal(sent.filter(b => b.message).length, 0);
+    // Other text in the box: the app's confirm sheet asks first (not the browser's confirm()); Cancel keeps it, Replace swaps it.
+    page.on('dialog', d => { errors.push('native dialog: ' + d.message()); d.dismiss(); });
+    for (const [button, expected] of [['キャンセル', '自分で書いた文'], ['置き換える', 'この条件で続けて']]) {
+      await page.fill('#m-chat-in', '自分で書いた文');
+      await page.waitForTimeout(1100);   // drafts from a widget are limited to one a second
+      await f.locator('#d').click();
+      const ask = page.locator('.ds-modal', { hasText: '入力欄の文を置き換えますか？' });
+      await ask.waitFor();
+      assert.match(await ask.innerText(), /この条件で続けて/);
+      if (button === '置き換える') await page.screenshot({ path: require('node:path').join(process.env.SHOT_DIR || require('node:os').tmpdir(), 'mobile-draft-confirm.png'), fullPage: false });
+      await ask.getByRole('button', { name: button, exact: true }).click();
+      await ask.waitFor({ state: 'detached' });
+      assert.equal(await page.inputValue('#m-chat-in'), expected);
+    }
     await page.screenshot({ path: require('node:path').join(process.env.SHOT_DIR || require('node:os').tmpdir(), 'mobile-chat-widgets.png'), fullPage: false });
     // 札を押すとタスクのシートが開く
     await ai.locator('.chat-task').click();

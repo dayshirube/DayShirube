@@ -20,13 +20,13 @@ Object.assign(CIN_HOST, {
 Object.assign(CW_HOST, {
   // 答えたあとは mobile.css の .m-msg.ai:has(~ .m-msg.user) .m-choice で押せなくなる
   pickButton: (text) => `<button type="button" class="m-choice cw-pick" data-hint="${esc(text)}" title="${esc(text)}">${esc(tr("これにする"))}</button>`,
-  draft(frame, text) {
+  async draft(frame, text) {
     const msg = frame.closest(".m-msg.ai");
     if (!msg) { toast(tr("チャットの返事の中でだけ使えます"), { err: true }); return; }
     if (cwNextUser(msg, ".m-msg.user")) { toast(tr("いちばん新しい返事の中でだけ使えます"), { err: true }); return; }
     const ta = document.getElementById("m-chat-in"); if (!ta) return;
     const cur = ta.value.trim();
-    if (cur && cur !== text && !confirm(tr("入力欄の文を置き換えますか？") + "\n\n" + text)) return;
+    if (cur && cur !== text && !await DSUI.confirm(tr("入力欄の文を置き換えますか？"), { body: text, ok: tr("置き換える") })) return;
     ta.value = text;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     ta.focus();
