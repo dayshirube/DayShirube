@@ -30,8 +30,13 @@ const chatScreenAct = (() => {
     if (!frame) return { error: "右パネルを開けませんでした" };
     if (frame.dataset.route !== route) columnNavigate(frame, route);
     if (!(await ready(frame.contentWindow, route))) return { error: "画面の読み込みが終わりませんでした" };
-    await new Promise((r) => setTimeout(r, 600));   // a pack frame draws after its data arrives
-    const result = await frame.contentWindow.screenAct.run({ op: "look" });
+    let result;
+    for (let end = Date.now() + 6000; ; ) {   // a pack frame draws after its data arrives
+      await new Promise((r) => setTimeout(r, 600));
+      if (frame !== frameOf() || !drawer.classList.contains("open")) return { error: "右パネルを開けませんでした" };
+      result = await frame.contentWindow.screenAct.run({ op: "look" });
+      if (!/読み込み中|Loading/.test(result.screen || "") || Date.now() > end) break;
+    }
     return { ...result, screen: `画面: ${screen.title}（${route}）\n${result.screen || ""}` };
   }
 
@@ -46,25 +51,36 @@ const chatScreenAct = (() => {
     return frame.contentWindow.screenAct.run({ op: e.op, target: e.target, value: e.value });
   }
 
-  /** The window in front that holds the conversation switches to it, so the AI can work beside it. */
-  async function bringChat(pane) {
-    if (document.visibilityState !== "visible" || !chatDockFits()) return;
-    if (route() !== "chat") location.hash = "#/chat";
-    for (let end = Date.now() + 4000; Date.now() < end && !chatVisible(); ) await new Promise((r) => setTimeout(r, 100));
-    if (CH.ap !== pane) await chatActivate(pane);
+  const paneOf = (run) => run.sid ? CH.panes.findIndex((p) => p.cur === run.sid) : paneOfMsgs(run.msgs);
+
+  async function bringChat(run) {
+    // The hash changes synchronously, but boot.js closes the old drawer on hashchange.
+    if (route() !== "chat") {
+      await new Promise((resolve) => {
+        window.addEventListener("hashchange", resolve, { once: true });
+        location.hash = "#/chat";
+      });
+    }
+    if (route() !== "chat" || document.visibilityState !== "visible" || !chatDockFits()) return;
+    const pane = paneOf(run);
+    if (pane < 0 && run.sid) await chatOpen(run.sid);
+    else if (pane >= 0 && CH.ap !== pane) await chatActivate(pane);
   }
 
   /** Called from chatApply for each "screen" event of a running conversation. */
   async function event(run, e) {
     if (done.has(e.id) || Date.now() / 1000 - (+e.at || 0) > FRESH_SECONDS) return;
     done.add(e.id);
-    const pane = typeof paneOfMsgs === "function" ? paneOfMsgs(run.msgs) : -1;
-    if (pane >= 0 && !chatVisible(pane)) await bringChat(pane);
+    if (typeof paneOfMsgs !== "function" || document.visibilityState !== "visible") return;
+    if (COLUMN_FRAME || (paneOf(run) < 0 && (!run.sid || !chatDockFits()))) return;
     let result;
-    if (pane < 0 || !chatVisible(pane) || !chatDockFits()) result = null;   // another PC window, or the phone, may show it
-    else {
-      try { result = await perform(e); } catch (error) { result = { error: error.message || String(error) }; }
-    }
+    try {
+      if (chatDockFits()) await bringChat(run);
+      if (document.visibilityState !== "visible") return;
+      if (!chatDockFits()) result = { error: "窓の幅が狭いか「画面を並べる」の表示中のため、右に画面を開けません。窓を広げるか並べる表示を閉じてもらってから、もう一度試してください" };
+      else if (route() !== "chat" || CH.ap !== paneOf(run)) result = { error: "この会話の画面に切り替えられませんでした" };
+      else result = await perform(e);
+    } catch (error) { result = { error: error.message || String(error) }; }
     if (!result) return;
     try { await api("/api/chat", { action: "screen-result", job: run.job, id: e.id, result }); } catch { /* the conversation ended */ }
   }
