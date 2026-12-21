@@ -28,6 +28,7 @@ function wordRuns(D, node, fmt = {}) {
     if (n.classList?.contains("md-math")) { out.push(wordMath(D, n, fmt)); continue; }
     if (tag === "BR") { out.push(new D.TextRun({ text: "", break: 1, ...fmt })); continue; }
     if (tag === "STRONG" || tag === "B") { out.push(...wordRuns(D, n, { ...fmt, bold: true })); continue; }
+    if (tag === "MARK") { out.push(...wordRuns(D, n, { ...fmt, highlight: "yellow" })); continue; }   // ==text== (md-mark.js)
     if (tag === "EM" || tag === "I") { out.push(...wordRuns(D, n, { ...fmt, italics: true })); continue; }
     if (tag === "DEL" || tag === "S") { out.push(...wordRuns(D, n, { ...fmt, strike: true })); continue; }
     if (tag === "CODE") { out.push(new D.TextRun({ text: n.textContent, ...fmt, font: WORD_MONO, shading: { type: D.ShadingType.CLEAR, color: "auto", fill: "F2F2F0" } })); continue; }

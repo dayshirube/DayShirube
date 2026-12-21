@@ -65,7 +65,7 @@ function memoLoadEditor() {
     const mb = typeof mdbCreate === "function" ? mdbCreate({ items: mdrSlashItems }) : null;   // 「/」のメニュー（md-blocks.js）
     const mr = typeof mdrCreate === "function" ? mdrCreate() : null;   // @メンバー・タスクの印（memo-refs.js）
     const ed = new toastui.Editor({ el, height: "100%", initialEditType: "wysiwyg", hideModeSwitch: true, toolbarItems: [], usageStatistics: false,
-      autofocus: false, initialValue: "", placeholder: memoPh(), theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", plugins: [mt?.plugin, mb?.plugin, mr?.plugin, typeof mathEditPlugin === "function" ? mathEditPlugin : null].filter(Boolean) });
+      autofocus: false, initialValue: "", placeholder: memoPh(), theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", plugins: [mt?.plugin, mb?.plugin, mr?.plugin, typeof mathEditPlugin === "function" ? mathEditPlugin : null, typeof markEditPlugin === "function" ? markEditPlugin : null].filter(Boolean) });
     MED.mt = mt || { attach() {}, load: (md) => ed.setMarkdown(md, false), markdown: () => ed.getMarkdown() };
     const changed = () => { if (MED.mute) return; memoTextChanged(MED.mt.markdown().replace(/\s+$/, "")); };
     ed.on("change", changed); MED.mt.attach(ed, el, changed); mb?.attach(ed, el); mr?.attach(ed, el);

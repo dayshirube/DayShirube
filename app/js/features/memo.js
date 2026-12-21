@@ -385,7 +385,7 @@ async function memoEditor() {
   const el = document.createElement("div"); el.className = "memo-ed";
   const mt = mdtCreate(), mb = mdbCreate({ items: mdrSlashItems }), ml = mdlCreate(), mr = mdrCreate(), mc = mcCreate();   // 表（md-table.js）・「/」のメニュー（md-blocks.js）・[[リンク]]（memo-pages.js）・@メンバーとタスク（memo-refs.js）・コメントの印（memo-history.js）
   const ed = new toastui.Editor({ el, height: "auto", minHeight: "460px", initialEditType: "wysiwyg", hideModeSwitch: true, language: uiLocale(),
-    usageStatistics: false, autofocus: false, initialValue: "", plugins: [mt.plugin, mb.plugin, ml.plugin, mr.plugin, mc.plugin, rectEditorPlugin, mathEditPlugin],
+    usageStatistics: false, autofocus: false, initialValue: "", plugins: [mt.plugin, mb.plugin, ml.plugin, mr.plugin, mc.plugin, rectEditorPlugin, mathEditPlugin, markEditPlugin],
     toolbarItems: [["heading", "bold", "italic", "strike"], ["ul", "ol", "task", "indent", "outdent"], ["hr", "quote", "table", "link", "image"], ["code", "codeblock"]],
     hooks: { addImageBlobHook: (blob, cb) => { memoImgUpload(blob).then((u) => u && cb(u, tr("画像"))); } } });  // 貼り付け・ドラッグ・画像ボタン
   const changed = () => { if (MEMO.edMute || !MEMO.cur) return; const md = mt.markdown(); MEMO.edText = md; memoChanged("text", md); };

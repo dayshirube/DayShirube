@@ -1,0 +1,61 @@
+// Highlights ==text== (app/js/core/md-mark.js): rendered Markdown, the memo editor and the Word export.
+// With the fixture server: node tests/md-mark.browser.cjs <playwright-core> [chromium|-] [URL] [screenshot]
+const assert = require('node:assert/strict');
+const launchChromium = require('./browser-launch.cjs');
+
+(async () => {
+  const base = process.argv[4] || 'http://127.0.0.1:8976';
+  const browser = await launchChromium();
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/#/memo`);
+  await page.waitForFunction(() => typeof markEditPlugin === 'function' && typeof memoNew === 'function');
+
+  const cases = {
+    'これは==大事==です': 'これは<mark>大事</mark>です',
+    '==**太字の**マーカー==': '<mark><strong>太字の</strong>マーカー</mark>',
+    '==「重要」==と==二つ目==': '<mark>「重要」</mark>と<mark>二つ目</mark>',
+    'a === b': 'a === b',
+    'a == b == c': 'a == b == c',
+    'x ==> y': 'x ==&gt; y',
+    '`==code==`': '<code>==code==</code>',
+    '\\==not\\==': '==not==',
+    '====': '====',
+  };
+  const shown = await page.evaluate((cs) => Object.fromEntries(Object.keys(cs).map((md) => [md, marked.parse(md).trim().replace(/^<p>|<\/p>$/g, '')])), cases);
+  assert.deepEqual(shown, cases);
+  assert.equal(await page.evaluate(() => DOMPurify.sanitize(marked.parse('==x==')).includes('<mark>x</mark>')), true);
+
+  // Memo editor: highlighted, == hidden until the cursor touches it, and the text kept as written
+  await page.evaluate(() => memoNew());
+  await page.waitForFunction(() => MEMO.ed && document.querySelector('.memo-ed .ProseMirror'));
+  const md = 'これは==大事な点==です。`==code==` もある。';
+  await page.evaluate((text) => MEMO.ed.setMarkdown(text), md);
+  const look = () => page.evaluate(() => ({
+    marked: [...document.querySelectorAll('.ProseMirror .md-mark')].map((x) => x.textContent),
+    hidden: document.querySelectorAll('.ProseMirror .md-mark-hide').length,
+    text: MEMO.ed.getMarkdown(),
+  }));
+  await page.evaluate(() => { const v = MEMO.ed.wwEditor.view; v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.atEnd(v.state.doc))); });
+  assert.deepEqual(await look(), { marked: ['大事な点'], hidden: 2, text: md });
+  if (process.argv[5]) await page.locator('.memo-ed').screenshot({ path: process.argv[5] });
+  await page.evaluate(() => {
+    const v = MEMO.ed.wwEditor.view; let at = -1;
+    v.state.doc.descendants((n, pos) => { if (n.isText && at < 0) { const i = n.text.indexOf('大事'); if (i >= 0) at = pos + i + 1; } });
+    v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc, at)));
+  });
+  assert.deepEqual(await look(), { marked: ['大事な点'], hidden: 0, text: md });
+
+  // Word export: a yellow highlight
+  const xml = await page.evaluate(async () => {
+    const box = document.createElement('div'); box.className = 'md-body'; box.innerHTML = DOMPurify.sanitize(marked.parse('前==マーカー==後'));
+    const D = await loadDocx(); const doc = new D.Document({ sections: [{ children: await wordBlocks(D, box) }] });
+    const s = document.createElement('script'); s.src = 'vendor/jszip.min.js'; document.head.append(s); await new Promise((r) => (s.onload = r));
+    return (await JSZip.loadAsync(await D.Packer.toBlob(doc))).file('word/document.xml').async('string');
+  });
+  assert.match(xml, /<w:highlight w:val="yellow"\/>.*?<w:t[^>]*>マーカー<\/w:t>/s);
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log('md-mark: ok');
+})().catch((e) => { console.error(e); process.exit(1); });

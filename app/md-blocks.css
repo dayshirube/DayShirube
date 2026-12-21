@@ -46,3 +46,12 @@ details.mdb-expand[open] > summary { margin-bottom: 6px; }
 .md-fn-hit { animation: md-fn-hit 1.4s ease-out; }
 @keyframes md-fn-hit { from { background: color-mix(in srgb, var(--accent) 18%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .md-fn-hit { animation: none; } }
+/* Highlights ==text== (js/core/md-mark.js): a soft marker that follows the theme */
+.md-body mark, .m-md mark, .chat-user-markdown mark, .toastui-editor-contents mark, .md-mark {
+  padding: 0 2px; border-radius: 3px; color: inherit; background: color-mix(in srgb, #ffd43b 45%, transparent);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+:root[data-theme="dark"] :is(.md-body, .m-md, .chat-user-markdown, .toastui-editor-contents) mark, :root[data-theme="dark"] .md-mark { background: color-mix(in srgb, #ffd43b 28%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) :is(.md-body, .m-md, .chat-user-markdown, .toastui-editor-contents) mark, :root:not([data-theme]) .md-mark { background: color-mix(in srgb, #ffd43b 28%, transparent); } }
+.toastui-editor-contents .md-mark-delim { color: var(--ink-3); }
+.toastui-editor-contents .md-mark-hide { display: none; }
