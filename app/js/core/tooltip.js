@@ -2,7 +2,13 @@
 "use strict";
 
 (() => {
-  const tooltip = document.querySelector("#tooltip");
+  // App screens have #tooltip in index.html; pack frames get one made here.
+  const tooltip = document.querySelector("#tooltip") || Object.assign(document.createElement("div"), { className: "tooltip", id: "tooltip" });
+  if (!tooltip.isConnected) {
+    tooltip.setAttribute("role", "tooltip");
+    tooltip.setAttribute("aria-hidden", "true");
+    document.body.append(tooltip);
+  }
   const home = tooltip.parentElement;
   const popover = typeof tooltip.showPopover === "function";
   if (popover) tooltip.setAttribute("popover", "manual");

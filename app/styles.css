@@ -472,12 +472,7 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
   transition: transform .45s var(--spring), opacity .25s; display: flex; gap: 8px; align-items: center; }
 .toast.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
 .toast svg { width: 16px; height: 16px; color: var(--good); stroke-width: 2.6; }
-.tooltip { position: fixed; inset: auto; z-index: 95; pointer-events: none; margin: 0; border: 0; padding: 8px 12px; border-radius: 12px; color: var(--ink); font-size: calc(12px * var(--fs, 1)); width: max-content; max-width: min(280px, calc(100vw - 16px));
-  background: var(--surface); box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--ring); opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
-.tooltip.show { opacity: 1; transform: none; }
-.tooltip b { display: block; font-size: calc(12.5px * var(--fs, 1)); margin-bottom: 2px; }
-.tooltip.code { max-width: min(440px, calc(100vw - 16px)); white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1))/1.5 var(--mono, ui-monospace, monospace); }
-.tooltip.code b { font-size: inherit; color: var(--ink-3); }
+/* .tooltip lives in ui-parts.css so pack frames get it too */
 
 /* ---------- 画面遷移（View Transitions API） ---------- */
 ::view-transition-old(main-view) { animation: vt-out .18s var(--ease) both; }

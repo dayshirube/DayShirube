@@ -303,6 +303,15 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
   details > summary::before { transition: none !important; }
 }
 
+/* Tooltips (js/core/tooltip.js): shown for icons, data-tip and title, on app screens and in pack frames.
+ * The class is .tooltip, not .ds-, because the app screens have used it from the start. */
+.tooltip { position: fixed; inset: auto; z-index: 95; pointer-events: none; margin: 0; border: 0; padding: 8px 12px; border-radius: 12px; color: var(--ink); font-size: calc(12px * var(--fs, 1)); width: max-content; max-width: min(280px, calc(100vw - 16px));
+  background: var(--surface); box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / .18)), inset 0 0 0 1px var(--ring, rgb(0 0 0 / .08)); opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+.tooltip.show { opacity: 1; transform: none; }
+.tooltip b { display: block; font-size: calc(12.5px * var(--fs, 1)); margin-bottom: 2px; }
+.tooltip.code { max-width: min(440px, calc(100vw - 16px)); white-space: pre-wrap; overflow-wrap: anywhere; font: calc(11px * var(--fs, 1))/1.5 var(--mono, ui-monospace, monospace); }
+.tooltip.code b { font-size: inherit; color: var(--ink-3); }
+
 /* The menu that opens from a native <select> (js/core/select-menu.js), in the DSUI.pick style */
 .ds-select-menu { position: fixed; inset: auto; margin: 0; z-index: 1000; box-sizing: border-box; max-width: min(420px, calc(100vw - 24px)); overflow-y: auto; overscroll-behavior: contain;
   padding: 6px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / .18)), inset 0 0 0 1px var(--line);

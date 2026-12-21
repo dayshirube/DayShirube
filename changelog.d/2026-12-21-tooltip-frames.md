@@ -1,0 +1,1 @@
+- Pack pages in a frame now show the app's tooltip for title too (the tooltip style moved to ui-parts.css).
