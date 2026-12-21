@@ -76,6 +76,11 @@ if __name__ == "__main__" and sys.platform == "win32" and os.environ.get("BRIDGE
 
     truststore.inject_into_ssl()
 
+# Static release checks must run before workspace discovery and pack server imports.
+if __name__ == "__main__" and sys.argv[1:3] == ["pack", "check"] and "--release" in sys.argv[3:]:
+    import pack_release_check
+    sys.exit(pack_release_check.cli(sys.argv[3:]))
+
 yaml_cache.install()   # 同じ中身の YAML は解析し直さない（/api/data を速くする。tools/yaml_cache.py）
 
 APP = Path(__file__).resolve().parent.parent   # アプリ本体（Bridge のリポジトリ: app/ tools/ docs/ skills/）
