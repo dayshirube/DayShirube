@@ -11,6 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
+import yaml
+
 SKIP_DIRS = {"docs", "node_modules", ".git", "_uninstalled", ".base", ".prev"}
 FONT_SIZE = re.compile(r"(?<![\w-])font-size\s*:\s*\d*\.?\d+px\b")
 FONT_SHORT = re.compile(r"(?<![\w-])font\s*:[^;}\"'`]*?(?<![\w.(*/-])\d*\.?\d+px\s*(?:/|\s)")   # 「/18px」は行の高さ
@@ -141,6 +143,26 @@ AI_SEND = re.compile(r"\b(?:POST|PUT|PATCH)\b|webhook|upload|送信|送る|送�
 AI_TEXT_EXT = {".md", ".yaml", ".yml", ".txt", ".json", ".sh", ".js", ".py", ".ps1", ".toml", ".csv"}
 
 
+def pack_protection_paths(rules: dict) -> tuple[list[str], list[str]]:
+    """Separate a pack's screen assets from its data protections before merging rules."""
+    paths = rules.get("protect") or []
+    if isinstance(paths, str):
+        paths = [paths]
+    protected, ignored = [], []
+    for path in paths if isinstance(paths, list) else ():
+        if not isinstance(path, str) or not path.strip():
+            continue
+        relative = Path(path.strip().replace("\\", "/").casefold())
+        name = relative.name
+        stored = relative.parts[:1] == ("data",) and ".." not in relative.parts
+        private = name.startswith(".env") or ".private." in name
+        if not (stored or private) and name.endswith((".html", ".htm", ".js", ".mjs", ".cjs", ".css")):
+            ignored.append(path)
+        else:
+            protected.append(path)
+    return protected, ignored
+
+
 def ai_files(pack_dir: Path) -> list[Path]:
     """Files of a pack the AI reads: rules.md, harness.yaml and the text files under skills/."""
     d = Path(pack_dir)
@@ -161,6 +183,16 @@ def ai_findings(pack_dir: Path, network=()) -> list[dict]:
         except (OSError, UnicodeDecodeError):
             out.append({"file": f.relative_to(d).as_posix(), "line": 0, "level": "error", "what": "読めないファイル", "text": ""})
             continue
+        if f == d / "harness.yaml":
+            try:
+                rules = yaml.safe_load(text)
+            except (yaml.YAMLError, ValueError, RecursionError):
+                rules = None
+            if isinstance(rules, dict) and pack_protection_paths(rules)[1]:
+                line_no = next((n for n, line in enumerate(text.splitlines(), 1) if "protect" in line), 1)
+                out.append({"file": f.name, "line": line_no, "level": "warning",
+                            "what": "パックの protect では画面ファイルを保護できません",
+                            "text": "作業中に変更しない約束はスキルや never に書いてください。"})
         for n, line in enumerate(text.splitlines(), 1):
             hit = next(((w, "error") for p, w in AI_ERRORS if p.search(line)), None) \
                 or next(((w, "warning") for p, w in AI_WARNINGS if p.search(line)), None)

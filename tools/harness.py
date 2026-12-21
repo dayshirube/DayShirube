@@ -99,11 +99,14 @@ def _pack_harness(ws: Path) -> list[dict]:
     """入っているパックの harness.yaml（本体の既定の後・人ごとの data/harness.yaml の前に足す。disable: で人ごとにやめられる）"""
     try:
         import packs
+        import pack_lint
         out = []
         for p in packs.enabled_packs(ws):
             f = Path(p["dir"]) / "harness.yaml"
             if f.exists():
                 h = _read(f)
+                # Filter only pack defaults. Explicit workspace protections still apply.
+                h["protect"], _ = pack_lint.pack_protection_paths(h)
                 if not p["official"]:   # 本体の外のパックは、文の約束と守るファイルだけ（after_edit の run などコマンドを走らせるものは使えない）
                     h = {k: v for k, v in h.items() if k in ("never", "protect", "_error")}
                 h["_pack"] = p["id"]
