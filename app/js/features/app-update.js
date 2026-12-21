@@ -146,7 +146,7 @@ function appUpdateDone(version, from, restored = false) {
   const key = "done:app:" + version, again = SRVUP.el?.dataset.key === key;
   const el = appUpdateCard(key, { phase: "done", headline: restored ? tr("DayShirube {0} に戻しました", { 0: version }) : tr("DayShirube {0} に更新しました", { 0: version }),
     message: tr("再読み込みで切り替わります。"),
-    acts: `${restored ? "" : `<button class="btn sm" type="button" data-app-update-notes="${esc(version)}">${tr("変更点を見る")}</button>`}<button class="btn sm primary" type="button" data-srv-reload>${tr("再読み込み")}</button>${appUpdateClose()}` });
+    acts: `${restored ? "" : `<button class="btn sm" type="button" data-app-update-notes="${esc(version)}">${tr("変更点を見る")}</button>`}<button class="btn sm primary" type="button" data-srv-reload>${I.refresh}${tr("再読み込み")}</button>${appUpdateClose()}` });
   if (!el || again || restored || MOTION_REDUCE.matches) return;
   const head = el.querySelector(".upc-copy strong"), at = head.textContent.indexOf(version);
   if (from && at >= 0) {   // the number rolls over from the old version

@@ -101,7 +101,7 @@ const chatSchedule = (() => {
               ${blocks.map((b,i) => i === target || skipped(b) || b.start < blocks[target].start ? "" : `<label class="ds-check"><input type="checkbox" data-lock="${i}" ${locks.has(i) ? "checked" : ""}>${esc(b.start + " " + label(b))}</label>`).join("")}
               ${external.map(b => `<small class="ds-muted">${esc(range(b) + " " + b.title)}</small>`).join("")}</div></div></details>
           ${changes.length && !demo ? `<div class="ct-foot"><button type="button" data-draft class="ds-btn sm">${tr("下書きに追加")}</button>
-            ${canSave ? `<button type="button" data-save class="ds-btn sm primary">${tr("時間割に反映")}</button>` : ""}</div>` : ""}`}`;
+            ${canSave ? `<button type="button" data-save class="ds-btn sm primary">${I.check}${tr("時間割に反映")}</button>` : ""}</div>` : ""}`}`;
       $("[data-date]", body).onchange = e => { if (e.target.value) { day = e.target.value; load(); } };
       $("[data-example]", body).onclick = () => { demo = !demo; load(); };
       if (!result) return;

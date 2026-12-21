@@ -14,7 +14,7 @@ async function loadSettings(force = false) {
 }
 
 // 設定の欄（左の並び。狭い画面では上）。選んだ欄は URL に残し、読み直しても同じ欄を開く
-const SET_TABS = [["general", "一般", "users"], ["look", "見た目", "image"], ["account", "アカウント", "ticket"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "clock"], ["ai", "AI", "spark"], ["integrations", "連携", "link"], ["remote", "スマホ", "globe"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "chat"], ["about", "アプリ情報", "note"]];
+const SET_TABS = [["general", "一般", "sliders"], ["look", "見た目", "palette"], ["account", "アカウント", "user"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "bell"], ["ai", "AI", "spark"], ["integrations", "連携", "link"], ["remote", "スマホ", "phone"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "help"], ["about", "アプリ情報", "info"]];
 const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1] || "").get("tab"); return SET_TABS.some(([k]) => k === t) ? t : "general"; };
 
 function viewSettings() {   // 画面の題は上の帯に出るので、見出しの行は作らない
@@ -237,7 +237,7 @@ document.addEventListener("click", (e) => {
 function settingsProfile(p) {
   if (!p) return "";
   p = { ...p, ...SET_PROFILE.draft };
-  return `<form class="panel reveal" style="--i:1" data-set-profile><div class="panel-head"><h2>${I.users || ""}${tr("プロフィール")}</h2></div>
+  return `<form class="panel reveal" style="--i:1" data-set-profile><div class="panel-head"><h2>${I.user}${tr("プロフィール")}</h2></div>
     <dl class="setup-dl set-form">
       <dt>${tr("名前")}</dt><dd><input type="text" name="name" value="${esc(p.name)}" maxlength="40" required></dd>
       ${SET_PROFILE_PERIODS.map(([key, label]) => `<dt>${tr(label)}</dt>${settingsProfilePeriod(key, p[`${key}_start`], p[`${key}_end`])}`).join("")}
@@ -278,7 +278,7 @@ function settingsNotifySound(x, canPreview) {
 function settingsNotify(x) {
   if (!x) return "";
   const canTest = x.notify_available && ["localhost", "127.0.0.1"].includes(location.hostname);
-  return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.clock}${tr("通知")}</h2>
+  return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.bell}${tr("通知")}</h2>
     ${canTest ? `<button class="btn sm" type="button" data-set-notify-test ${SETTINGS.saving ? "disabled" : ""}>${tr("テスト通知を送る")}</button>` : ""}</div>
     <div class="set-block">
       ${setPrefSwitch(x, "notify_os", x.notify_available ? "" : tr("この PC では使えません"), !x.notify_available)}

@@ -106,7 +106,7 @@ async function srvUpCheck() {
     return;
   }
   if (switched) {
-    srvUpShow(`<span>${tr("サーバーが新しい版になりました。画面も再読み込みしてください")}</span><button class="btn sm primary" data-srv-reload>${tr("再読み込み")}</button>${close}`, "done:" + started);
+    srvUpShow(`<span>${tr("サーバーが新しい版になりました。画面も再読み込みしてください")}</span><button class="btn sm primary" data-srv-reload>${I.refresh}${tr("再読み込み")}</button>${close}`, "done:" + started);
   } else if (!/^(done|news):/.test(SRVUP.el?.dataset.key || "")) appUpdateNotice(h.app_update, close);
 }
 

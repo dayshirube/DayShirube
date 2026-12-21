@@ -62,7 +62,7 @@ function startBuyBody() {
   const summary = `<div class="start-buy-sum">
     <ul class="start-buy-items">
       ${w.ai || inc.ai ? item(I.spark, "DayShirube AI", tr("AI 秘書とのチャット・毎月の AI 利用枠") + extra(w.ai)) : ""}
-      ${w.cloud || inc.cloud ? item(I.globe, "Cloud 機能", tr("スマホから今日・タスク・メモを開く") + extra(w.cloud)) : ""}
+      ${w.cloud || inc.cloud ? item(I.phone, "Cloud 機能", tr("スマホから今日・タスク・メモを開く") + extra(w.cloud)) : ""}
     </ul>
     <div class="start-buy-total"><span>${tr("申し込むプラン")}</span><b>${esc(tr(plan?.name || id))}</b><b class="start-plan-p">${price}</b></div>
     ${a?.test ? `<span class="badge st-waiting">${tr("テスト中・請求は発生しません")}</span>` : ""}

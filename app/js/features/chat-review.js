@@ -105,7 +105,7 @@ const chatReview = (() => {
         ${valid(x.reason) ? `<small class="ds-muted">${esc(x.reason)}</small>` : ""}</div>` };
     });
     body.innerHTML = `${rows.map(r => r.html).join("")}
-      <div class="ct-foot">${EDIT ? "" : `<small class="ds-muted">${tr("編集モードで反映できます")}</small>`}<button type="button" data-apply class="ds-btn sm primary" disabled>${tr("選んだ変更を反映")}</button></div>`;
+      <div class="ct-foot">${EDIT ? "" : `<small class="ds-muted">${tr("編集モードで反映できます")}</small>`}<button type="button" data-apply class="ds-btn sm primary" disabled>${I.check}${tr("選んだ変更を反映")}</button></div>`;
     const els = $$(".ct-operation", body), applyBtn = $("[data-apply]", body);
     rows.forEach((r, i) => { const slot = $("[data-project]", els[i]);
       if (slot) r.pick = DSUI.pick(slot, { label: tr("大枠"), value: r.project || "", onChange: () => body.onchange(),

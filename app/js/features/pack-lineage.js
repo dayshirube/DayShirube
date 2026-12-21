@@ -70,7 +70,7 @@ function packLineageAction(n) {
     action = p.update ? `<button type="button" class="pk-action primary" data-pkcat-update="${esc(p.id)}">${tr("更新（{0} → {1}）", { 0: esc(p.installed_version || "?"), 1: esc(p.version) })}</button>`
       : p.installed ? `<span class="pk-status on">${tr("追加済み")}</span>`
       : p.id_in_use ? `<span class="pk-status">${tr("同じ ID のパックがあります")}</span>`
-      : `<button type="button" class="pk-action" data-pkcat-add="${esc(p.id)}" ${SERVED ? "" : "disabled"}>${tr("追加")}</button>`;
+      : `<button type="button" class="pk-action" data-pkcat-add="${esc(p.id)}" ${SERVED ? "" : "disabled"}>${I.plus}${tr("追加")}</button>`;
   } else {
     action = `<span class="pk-status ${p.enabled ? "on" : ""}">${tr(p.enabled ? "利用中" : "オフ")}</span>`;
   }

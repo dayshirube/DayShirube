@@ -16,6 +16,10 @@ DayShirube is licensed under the MIT License. It bundles the third-party softwar
 | `app/brand/codex.png` | OpenAI | [Codex 製品ページのアイコン](https://images.ctfassets.net/kftzwdyauwt9/YgXvGzKvVcDvpJGOFyroe/777616dd860276400c9c955688dce373/codex-app.png.png) | [OpenAI Design Guidelines](https://openai.com/brand/) |
 | `app/brand/antigravity.png` | Google LLC | [Antigravity プレス素材のカラーアイコン](https://antigravity.google/assets/image/brand/antigravity-icon__full-color.png) | [Google 製品アイコンのガイドライン](https://about.google/brand-resource-center/brand-elements/#product-icons) |
 
+## 画面のアイコン
+
+`app/js/core/icons.js` の後半（「From Lucide」の印から後）のアイコンは [Lucide](https://lucide.dev)（v1.31.0）の形を写したものです。ISC ライセンス。ライセンス文は `app/vendor/lucide.LICENSE.txt`。
+
 ## 旅のしおりの写真
 
 リスボン・京都・ソウルの表紙写真には、それぞれのCreative Commonsライセンスが適用されます。[原作・作者・ライセンス・画像の変更内容](packs/travel-planner/assets/CREDITS.md)

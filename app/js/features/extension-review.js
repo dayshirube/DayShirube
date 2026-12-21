@@ -39,7 +39,7 @@ async function openExtReview() {
     <p class="ask-hint">${tr("アプリと同じ権限で動きます。覚えのない改造は許可しないでください。")}</p>
     <div class="ext-review-list">${items.map(extReviewItem).join("")}</div>
     <div class="ask-actions"><button type="button" class="btn" data-close>${tr("あとで")}</button>
-      <button type="submit" class="btn primary">${tr("許可する")}</button></div></form>`;
+      <button type="submit" class="btn primary">${I.shield}${tr("許可する")}</button></div></form>`;
   const submit = $("[type=submit]", dialog);
   const checked = (kind) => $$(`[${kind}]:checked`, dialog).map((el) => el.value), chosen = () => checked("data-allow");
   dialog.addEventListener("change", () => { submit.disabled = !chosen().length; });

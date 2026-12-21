@@ -100,7 +100,7 @@ function webRender(wid, state, from) {
   let body;
   if (state === "separate") body = `<div class="chat-web-unavailable"><h2>${esc(W.label || url.host)}</h2><p>${info.login ? tr("ログインの画面は右のタブでは開けないので、ブラウザの別ウィンドウで開きます。") : tr("このページは右側の別ウィンドウで開きます。")}</p>${openWindow}</div>`;
   else if (state === "search") body = `<article class="md-body chp-reader chp-results"><h1>${esc(W.title)}</h1>${info.home
-    ? `<form class="chp-search-form" data-web-search><input name="q" type="search" placeholder="${tr("検索する言葉")}" aria-label="${tr("検索する言葉")}" enterkeyhint="search" autocomplete="off"><button class="btn primary" type="submit">${tr("検索")}</button></form>`
+    ? `<form class="chp-search-form" data-web-search><input name="q" type="search" placeholder="${tr("検索する言葉")}" aria-label="${tr("検索する言葉")}" enterkeyhint="search" autocomplete="off"><button class="btn primary" type="submit">${I.search}${tr("検索")}</button></form>`
     : info.error
     ? `<p class="sub">${esc(info.error)}</p><div class="chat-web-hint">${openWindow}</div>`
     : (info.results || []).map((x) => { let host = ""; try { host = new URL(x.url).host; } catch { /* 表示だけ */ }

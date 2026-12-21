@@ -36,7 +36,7 @@ function packCatalogSection() {
     <button class="pk-action" type="button" data-pkcat-retry ${PACK_CAT.pending ? "disabled" : ""}>${tr("再試行")}</button>
   </div>` : "";
   const cards = (d?.packs || []).filter((item) => !item.official).map((item) => {
-    let actions = `<button type="button" class="pk-action primary" data-pkcat-add="${esc(item.id)}">${tr("追加")}</button>`;
+    let actions = `<button type="button" class="pk-action primary" data-pkcat-add="${esc(item.id)}">${I.plus}${tr("追加")}</button>`;
     if (item.update) actions = `<button type="button" class="pk-action primary" data-pkcat-update="${esc(item.id)}">${tr("更新（{0} → {1}）", { 0: esc(item.installed_version || "?"), 1: esc(item.version) })}</button>`;
     else if (item.installed) actions = `<a class="pk-action" href="${PACK_MANAGE_URL}">${tr("追加済み")}${I.right}</a>`;
     else if (item.revoked) actions = `<span class="pk-status is-conflict" title="${esc(item.revoked.note || "")}">${tr("置き場が取り下げ")}</span>`;

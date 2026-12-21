@@ -671,7 +671,7 @@ function officialPackAction(item) {
   const disabled = !SERVED || item.error ? "disabled" : "";
   if (!item.enabled) {
     const label = item.owned ? "再開" : packIsSet(item) ? "まとめて追加" : "追加";
-    return `<button type="button" class="pk-action pk-get primary" data-pack-install="${esc(item.id)}" ${disabled}>${tr(label)}</button>`;
+    return `<button type="button" class="pk-action pk-get primary" data-pack-install="${esc(item.id)}" ${disabled}>${item.owned ? I.play : I.plus}${tr(label)}</button>`;
   }
   const href = packOpenHref(item);
   return href ? `<a class="pk-action pk-get" href="${href}">${tr("開く")}</a>` : `<span class="pk-status on">${tr("利用中")}</span>`;

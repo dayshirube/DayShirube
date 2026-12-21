@@ -162,7 +162,7 @@ const spareToday = (() => {
         <span>${esc(x.id)} ${esc(x.title)}<small class="sub">${esc(x.path)}</small></span></label>`).join("")}
       <details><summary>${tr("依頼文を確認")}</summary>${tasks.map(x=>`<p>${esc(sparePlans.message(x))}</p>`).join("")}</details>
       <p class="sub">${tr("選んだフォルダを読み取り専用で調査します。実行前に枠を再確認します。")}</p>
-      <div class="spare-act"><button class="btn primary" data-offer-add ${sending?"disabled":""}>${tr("選んだ依頼を登録")}</button>
+      <div class="spare-act"><button class="btn primary" data-offer-add ${sending?"disabled":""}>${I.check}${tr("選んだ依頼を登録")}</button>
       <button class="btn" data-offer-skip>${tr("今回は見送る")}</button></div></section>`;
   }
   document.addEventListener("change",e=>{
