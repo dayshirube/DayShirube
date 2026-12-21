@@ -543,7 +543,7 @@ python3 ~/Developer/bridge/tools/setup.py ~/Developer/bridge-workspace --join <U
 
 | 項目 | 内容 |
 |---|---|
-| 同期されないもの | `.gitignore` のもの。`*.private.yaml`（自分用のランチャー・秘密の保管庫）、チャットの履歴、`.bridge/`（生成物）、`data/local.yaml`（その PC だけの設定）。必要なら PC ごとに入れ直す |
+| 同期されないもの | `.gitignore` のもの。`*.private.yaml`（自分用のランチャー・秘密の保管庫）、チャットの履歴、`.bridge/`（生成物）、`data/local.yaml`（その PC だけの設定）、会計帳簿の原本・台帳（`data/receipts/` など。暗号化した `data/receipt-backups/` は同期される）。必要なら PC ごとに入れ直す |
 | PC ごとに違うパス | `data/folders.yaml` などのパスは、読むときにその PC のものへ読み替える。別の PC のホーム（`/Users/<名前>/…`・`/home/<名前>/…`・`C:\Users\<名前>\…`）は、その PC のホームに読み替える（Mac・Linux・WSL・Windows のどれで書いたパスでも）ので、ホームの下の置き方が同じなら設定は要らない。違うときは `data/local.yaml` に `paths: [{from: /Users/you/Developer, to: /home/you/dev}]` と書く（同期されない） |
 | その PC に無いフォルダ | 登録だけ残り、資料の一覧などには出ない（エラーにはしない） |
 | 片方でしか動かない拡張 | `extension.yaml` に `os: mac`（`wsl`・`linux`・`windows`）を書くと、合わない PC では読み込まない |

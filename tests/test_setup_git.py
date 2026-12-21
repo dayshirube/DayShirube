@@ -82,3 +82,18 @@ class WorkspaceGitTest(unittest.TestCase):
         self.assertEqual(self.register(None), [])
         (self.ws / ".git").mkdir()
         self.assertEqual(self.register("/usr/bin/git", self.ws), [])
+
+
+class BookkeepingIgnoreTest(unittest.TestCase):
+    def test_new_workspace_keeps_evidence_out_of_git(self):
+        # The bookkeeping pack is bundled; its evidence backup refuses to run until these paths are ignored
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            (ws / ".gitignore").write_text("/data/receipts/\n", encoding="utf-8")
+            setup.ensure_gitignore(ws)
+            setup.ensure_gitignore(ws)
+            lines = (ws / ".gitignore").read_text(encoding="utf-8").splitlines()
+            for path in ("/data/receipts/", "/data/docs/事業/証憑/", "/data/pack-store/bookkeeping/group-evidence/",
+                         "/data/bookkeeping-intake/", "/.bookkeeping-local/"):
+                self.assertEqual(lines.count(path), 1, path)
+            self.assertNotIn("data/receipt-backups", "\n".join(lines))   # the encrypted backup itself stays in Git

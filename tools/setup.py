@@ -20,7 +20,7 @@
   2. tools/ ・ .claude/rules/bridge.md（共通ルール）を本体へのリンクにする
      .claude/skills/ と .agents/skills/（Codex など用）には、本体の skills/ と、ワークスペースの skills/（自分だけのスキル）を
      1つずつリンクで並べる（同じ名前なら自分のほうを使う）。自分のスキルは本体を更新しても消えない
-  2b. .gitignore に、生成物（.bridge/）とリンクの行が無ければ足す
+  2b. .gitignore に、生成物（.bridge/）・リンク・会計帳簿の原本と台帳の行が無ければ足す
   2c. ハーネスの約束（rules/harness.yaml ＋ data/harness.yaml）を .claude/settings.json と AGENTS.md・CLAUDE.md の区画へ配る（tools/harness.py）
   3. CLAUDE.md の {{NAME}} などを埋める（新規のときだけ）
   4. skills-global/ のスキルを ~/.claude/skills/ と ~/.agents/skills/ にリンクする（どのフォルダでも使える /bridge-log など）
@@ -100,6 +100,15 @@ GITIGNORE_NEED = [
     (None, ".agents/skills/"),
     ("# この PC だけの設定（PC 間の同期で送らない。パスの読み替えなど）", "data/local.yaml"),
     (None, "*.local.yaml"),
+    # The bookkeeping pack keeps these out of the backup Git and refuses to save evidence without them
+    ("# Receipt originals, the evidence register, local recovery key and restored copies.", "/data/receipts/"),
+    (None, "/data/docs/事業/証憑/"),
+    (None, "/data/pack-store/bookkeeping/group-evidence/"),
+    (None, "/data/pack-store/bookkeeping/group-filing/"),
+    (None, "/data/pack-store/bookkeeping/group-outlook/"),
+    (None, "/data/pack-store/bookkeeping/group-intake/"),
+    (None, "/data/bookkeeping-intake/"),
+    (None, "/.bookkeeping-local/"),
 ]
 
 
