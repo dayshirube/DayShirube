@@ -16,8 +16,8 @@ async function loadDocx() {
 
 const wordSkip = (el) => el.matches?.(".no-print,.code-copy,.mm-tools,.md-img-tools,.md-embed-bar,.mdoc-meta,.cmap-no,script,style");
 
-// A formula goes to Word as it was written (math.js keeps the source in data-tex)
-const wordMath = (D, el, fmt = {}) => new D.TextRun({ text: el.dataset.tex ?? el.textContent, ...fmt, font: "Cambria Math" });
+// A formula goes to Word as an equation (docs-word-math.js), or as it was written when it cannot be read
+const wordMath = (D, el, fmt = {}) => wordMathEquation(D, el) || new D.TextRun({ text: el.dataset.tex ?? el.textContent, ...fmt, font: "Cambria Math" });
 // 文字の並び（段落の中身）→ TextRun などの配列
 function wordRuns(D, node, fmt = {}) {
   const out = [];
@@ -187,6 +187,7 @@ async function docWord(overwrite = false) {
   if (WORD.busy) return; WORD.busy = true; WORD.olInst = 0;
   try {
     const D = await loadDocx(), F = wordFont();
+    if (src.querySelector(".md-math")) await mathLoad().catch(() => {});   // equations need KaTeX (math.js)
     const children = await wordBlocks(D, src);
     const title = (src.querySelector("h1")?.textContent || path.split("/").pop().replace(/\.md$/i, "")).trim();
     const doc = new D.Document({
