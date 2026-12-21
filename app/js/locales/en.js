@@ -1226,6 +1226,8 @@ const UI_MESSAGES_EN = {
   "マーカー（==…==）": "Highlight (==…==)",
   "マーカーの色": "Highlight color",
   "見出し「{0}」が見つかりません": "Heading \"{0}\" not found",
+  "見出しへのリンクをコピー": "Copy link to heading",
+  "見出しへのリンクをコピーしました": "Copied the link to the heading",
   "黄": "Yellow",
   "ピンク": "Pink",
   "会話を開く": "Open conversation",

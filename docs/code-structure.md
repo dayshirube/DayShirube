@@ -46,7 +46,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `js/core/` | `base.js` | データの読み込み（`D`）・ユーティリティ・データ整形（`TASKS` など）・状態（`state`） |
 | | `math.js` | Markdown の数式（marked の拡張と KaTeX。PC・スマホ共通） |
 | | `md-footnotes.js` | Markdown の脚注（marked の拡張。PC・スマホ共通） |
-| | `md-anchors.js` | チャット・メモ帳（編集中も）・スマホの `[文字](#見出し)` で、アドレスを変えずにその見出しへ移動する（PC・スマホ共通） |
+| | `md-anchors.js` | チャット・メモ帳（編集中も）・スマホの `[文字](#見出し)` で、アドレスを変えずにその見出しへ移動する（PC・スマホ共通）。PC は見出しにマウスを乗せるとリンクのコピーのボタンを出す |
 | | `code-highlight.js` | コードブロックの色分け（highlight.js。PC・スマホ共通） |
 | | `md-cjk.js` | 日本語に接する太字・斜体（marked の拡張。PC・スマホ共通） |
 | | `md-mark.js` | `==マーカー==`（marked の拡張と編集画面の表示。PC・スマホ共通） |

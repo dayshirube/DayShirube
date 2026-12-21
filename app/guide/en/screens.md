@@ -95,7 +95,7 @@ What you wrote, and where your time went.
 | Write a formula | `$x^2$` in a sentence, or lines between two `$$` lines. A finished formula is shown drawn; put the cursor on it to see what you wrote |
 | Highlight text | Select text, press the [Highlight] button at the top and pick a color (yellow, green, blue, pink, violet). You can also write `==the key point==` (yellow) or `=={green}the key point==`, or use "/" → [Highlight]. Inside a highlight, pick another color to change it, or [Remove] to take it off |
 | Add a footnote | `[^1]` in the text and `[^1]: note` on another line. Notes are listed at the end, numbered |
-| Link to a heading | Write `[to the summary](#summary)`. Clicking it scrolls to that heading, in the chat, in memos (also while writing) and on the phone |
+| Link to a heading | Write `[to the summary](#summary)`. Clicking it scrolls to that heading, in the chat, in memos (also while writing) and on the phone. On a computer, hover a heading and press the link button that appears to copy such a link |
 | Turn a recording into text | **Transcribe** on the recording. The text goes at the end of the note with times. The sound stays on your computer |
 | Tell the speakers apart | Choose **Tell apart** when asked the first time you select **Transcribe**. Lines are marked Speaker 1, Speaker 2. You can ask the AI to put in the names |
 | Listen again at a timestamp | Select a time in the transcript in the visual editor or preview |

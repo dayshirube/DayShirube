@@ -48,3 +48,55 @@ function mdaJump(e) {
 }
 // Capture: the chat and the editors have their own link handlers (open in a tab, edit the link)
 document.addEventListener("click", mdaJump, true);
+
+// The anchor that mdaFind finds for heading `h`: the docs viewer's id, or GitHub's slug with -1 for a repeat
+function mdaSlugOf(h) {
+  if (h.id && h.closest(".mdoc")) return h.id;   // documents jump by id (docs.js)
+  const root = h.parentElement?.closest(MDA_SCOPE) || h.parentElement || document.body, base = mdSlug(mdaText(h));
+  let n = 0;
+  for (const x of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+    if (x === h) break;
+    if (x.getClientRects().length && mdSlug(mdaText(x)) === base) n++;
+  }
+  return n ? `${base}-${n}` : base;
+}
+// "[heading](#anchor)": paste it in the same chat or memo and it jumps there
+const mdaLinkOf = (h) => `[${mdaText(h).replace(/([\[\]\\])/g, "\\$1")}](#${mdaSlugOf(h).replace(/[\s()<>]/g, encodeURIComponent)})`;   // readable: a slug has no spaces or brackets left
+
+// Hover a heading (mouse only): a small link button appears just after its text and copies mdaLinkOf.
+// One floating button for the whole page, so the editors' own heading nodes are never touched.
+(() => {
+  if (!matchMedia("(pointer: fine)").matches) return;
+  let btn = null, cur = null, hideT = 0;
+  const make = () => {
+    btn = document.createElement("button");
+    btn.type = "button"; btn.className = "mda-copy"; btn.hidden = true;
+    btn.setAttribute("aria-label", tr("見出しへのリンクをコピー")); btn.title = tr("見出しへのリンクをコピー");
+    btn.innerHTML = typeof I !== "undefined" && I.link ? I.link : "#";
+    btn.addEventListener("mousedown", (e) => e.preventDefault());   // keep the editor's cursor
+    btn.addEventListener("click", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (cur?.isConnected && typeof copyText === "function") copyText(mdaLinkOf(cur), tr("見出しへのリンクをコピーしました"));
+    });
+    btn.addEventListener("pointerleave", () => hide());
+    btn.addEventListener("pointerenter", () => clearTimeout(hideT));
+    document.body.append(btn);
+  };
+  const hide = (now) => { clearTimeout(hideT); hideT = setTimeout(() => { if (btn) btn.hidden = true; cur = null; }, now ? 0 : 250); };
+  const show = (h) => {
+    if (!btn) make();
+    clearTimeout(hideT); cur = h;
+    const r = document.createRange(); r.selectNodeContents(h);
+    const rs = [...r.getClientRects()], last = rs[rs.length - 1] || h.getBoundingClientRect(), box = h.getBoundingClientRect();
+    btn.hidden = false;
+    btn.style.left = Math.min(last.right + 6, box.right - 4, innerWidth - 30) + "px";
+    btn.style.top = (last.top + last.height / 2 - 12) + "px";
+  };
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse" || e.target === btn || btn?.contains(e.target)) return;
+    const h = e.target.closest?.("h1, h2, h3, h4, h5, h6");
+    if (h && h.closest(MDA_SCOPE) && !h.closest("[contenteditable='false'] .mdb-panel-head")) show(h);
+    else if (cur && !cur.contains(e.target)) hide();
+  });
+  document.addEventListener("scroll", () => { if (btn && !btn.hidden) hide(true); }, true);
+})();
