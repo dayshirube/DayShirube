@@ -80,7 +80,8 @@ const chatGuide = (() => {
   const OPENERS = {
     "ext-review": async () => {   // the dialog that approves changed customizations (extension-review.js)
       const open = () => document.querySelector("dialog.ext-review[open]");
-      if (!open() && typeof extWaiting === "function" && extWaiting().length) await openExtReview();
+      if (!open() && typeof extWaiting === "function" && !extWaiting().length) throw new Error(tr("許可を待っている改造はありません。もう許可されています。"));
+      if (!open()) await openExtReview();
       for (let end = Date.now() + 3000; !open() && Date.now() < end; await wait(100)) { /* the dialog fetches its list first */ }
       return open() ? window : null;
     },
@@ -110,9 +111,10 @@ const chatGuide = (() => {
     const key = JSON.stringify(spec), name = screenAt(spec, at), turn = ++turns;
     stop(key);
     follow(key, at);
-    const win = await open(name);
+    let win = null, why = "";
+    try { win = await open(name); } catch (ex) { why = ex.message; }
     if (turn !== turns) return;   // pressed again meanwhile
-    if (!win?.guideRunner) { follow(key, -1); toast(tr("案内する画面を開けませんでした")); return; }
+    if (!win?.guideRunner) { follow(key, -1); toast(why || tr("案内する画面を開けませんでした"), why ? "ok" : "err"); return; }
     active = win;
     // Steps on another screen are handed back here: the guide opens that screen and goes on (also with "back")
     const away = spec.steps.map((_, i) => i).filter((i) => screenAt(spec, i) !== name);

@@ -4764,6 +4764,7 @@ const UI_MESSAGES_EN = {
   "画面の場所を光らせて、{count} つの手順を案内します": "Lights up each place on the screen, {count} steps",
   "画面の場所を光らせて、{count} つの手順を案内します#one": "Lights up the place on the screen, 1 step",
   "案内を止める": "Stop the guide",
+  "許可を待っている改造はありません。もう許可されています。": "No customization is waiting for approval. It has already been approved.",
   "この手順から案内する": "Start the guide from this step",
   "標準版 v{0} があります": "Standard version v{0} available",
   "標準版にする": "Use standard version",
