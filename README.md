@@ -40,11 +40,11 @@ DayShirube keeps the app (this repository) separate from your data (a *workspace
 | Local only | Free | None, or your own Claude Code / Codex / Antigravity subscription | Not needed |
 | DayShirube AI / Cloud | Paid plan. DayShirube AI has no free trial at launch. | Plans that include DayShirube AI let you use it on your PC or phone. | Created from Settings → Account |
 
-1. Download the app from the [official download page](https://dayshirube.com/download.html) or [GitHub Releases](https://github.com/dayshirube/DayShirube/releases).
+1. Download the Mac app from the [official download page](https://dayshirube.com/download.html) or [GitHub Releases](https://github.com/dayshirube/DayShirube/releases).
 2. Install and open DayShirube.
    - **Mac (Apple silicon and Intel)** — Open the signed and notarized DMG, drag DayShirube to Applications, then open it from Applications. Python is bundled.
-   - **Windows 11 x64 (preview)** — Run `DayShirube-Setup.exe`, choose a language and follow the installer. Leave “Open DayShirube” checked and select “Finish”. The preview is unsigned, so SmartScreen may warn or Windows security settings may block it.
-3. Follow **Getting started** to set up your work hours and projects. On your PC, connect an AI service you already subscribe to, or go to **Settings → Account** to choose a paid plan that includes DayShirube AI. You can also skip AI setup and use DayShirube locally without an account. To reopen the app, use Applications on Mac or the Start menu on Windows.
+   - **Windows 11 x64** — The stable installer is in development. Older unsigned previews are experimental and are not part of the current release.
+3. Follow **Getting started** to set up your work hours and projects. On your PC, connect an AI service you already subscribe to, or go to **Settings → Account** to choose a paid plan that includes DayShirube AI. You can also skip AI setup and use DayShirube locally without an account. To reopen the app, open it from Applications.
 
 ![First-launch welcome screen with a Start setup button](docs/images/readme-en/start.png)
 

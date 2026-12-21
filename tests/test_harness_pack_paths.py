@@ -39,6 +39,36 @@ class PackProtectionTest(unittest.TestCase):
         self.assertIsNone(self.check("echo 'Keep packs/locked/index.html unchanged'"))
         self.assertIsNone(self.check("cd packs/locked; cd ../other && cat index.html"))
 
+    def test_known_directory_in_a_compound_command(self):
+        prefix = 'umask 077; R=$PWD; B=$PWD/packs/other; C=$PWD/app; '
+        for script in (
+            'cd "$C"; git status; cd "$R"; cat "$B/code.js"',
+            'cd "$B"; head {ja/,}code.js | head -3',
+            'cd "$C"; cd - >/dev/null; head "$B"/code.js; git -C app status',
+            'git -C app status; cat "$B"/code.js',
+            "python3 - <<'PY'\nprint(1)\nPY\ncat \"$B\"/code.js",
+        ):
+            with self.subTest(script=script):
+                self.assertIsNone(self.check("/bin/zsh -lc " + shlex.quote(prefix + script)))
+
+    def test_computed_paths_fail_closed(self):
+        for script in (
+            'B=$PWD/packs/locked; cat "$B/code.js"',
+            'B=$PWD/packs; cat "$B"/{other,locked}/code.js',
+            'B=$PWD/packs/other; B=$unknown; head "$B/code.js"',
+            'B=$PWD/packs/other; read B; cat "$B/code.js"',
+            'B=$PWD/packs/other; cat "$B/code.js" "$unknown/code.js"',
+            'cd packs/locked; cd ../other; cd - >/dev/null; cat code.js',
+            'git -C packs/locked show HEAD:code.js',
+            'cat "$UNKNOWN"/code.js',
+            'B=$PWD/packs/locked; head "${B}/code.js"',
+            'cd packs/locked; true || cd ../other; head code.js',
+            'B=$PWD/packs; cd "$B"/{other,locked}; cat code.js',
+            'B=$PWD/packs/locked; echo ok > "$B"/code.js',
+        ):
+            with self.subTest(script=script):
+                self.assertTrue(self.check(script))
+
     def test_real_target_stays_protected(self):
         for command in ["cat packs/locked/index.html", "cd packs/locked && head index.html",
                         "cd packs/other; cat ../locked/index.html", "cat packs/other/index.html packs/locked/index.html",

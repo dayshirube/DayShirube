@@ -164,17 +164,22 @@ class Protection:
                 + json.dumps(paths, ensure_ascii=False))
 
     def blocked(self, name, text, cwd):
+        return self.decision(name, text, cwd)[1]
+
+    def decision(self, name, text, cwd):
         if name == "Bash":
             if command_hits(text, self.names):
-                return "自分用・秘密のファイルを保護しました。"
-            if self.packs.command(text, cwd):
-                return "パックが保護しているファイルへの操作を検出しました。"
+                return "private", "自分用・秘密のファイルを保護しました。"
+            if reason := self.packs.command_reason(text, cwd):
+                if reason == "pack_unresolved":
+                    return reason, "パックの保護対象と同名のファイルがあり、場所を特定できません。操作先を絶対パスで指定してください。"
+                return "pack_path", "パックが保護しているファイルへの操作を検出しました。"
         elif name in ("Read", "Edit", "Write", "Delete", "Grep", "Glob"):
             if path_hits(text, self.names):
-                return "自分用・秘密のファイルを保護しました。"
+                return "private", "自分用・秘密のファイルを保護しました。"
             if self.packs.matches(text, cwd):
-                return "パックが保護しているファイルへの操作を検出しました。"
-        return None
+                return "pack_path", "パックが保護しているファイルへの操作を検出しました。"
+        return "", None
 
 
 # ---------- 配る ----------
@@ -387,6 +392,7 @@ class ChatGuard:
         self.ws = ws
         self.h = load(ws)
         self.protection = Protection(ws, self.h["protect"])
+        self.on_block = None
         self.check_state = None
         self.before = self._snap(self.h["after_edit"])
 
@@ -433,9 +439,13 @@ class ChatGuard:
             return None
         name = ev.get("name")
         text = (ev.get("command") if name == "Bash" else ev.get("path")) or ev.get("text") or ""
-        reason = self.protection.blocked(name, str(text), Path(ev.get("cwd") or self.ws))
+        category, reason = self.protection.decision(name, str(text), Path(ev.get("cwd") or self.ws))
         if not reason:
             return None
+        if self.on_block:
+            self.on_block(category, name)
+        if category == "pack_unresolved":
+            return f"[ハーネス] {reason}"
         return f"[ハーネス] {reason}対象を除いて作業してください。"
 
     def after(self) -> list[str]:
