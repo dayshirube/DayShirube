@@ -1,1 +1,0 @@
-- Load the shared Markdown footnotes script on paired phones.

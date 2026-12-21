@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.11.1（2026-12-20）
+- Load the shared Markdown footnotes script on paired phones.
 - 本体の更新待ちのお知らせを PC・スマホとも1行にし、［詳細］で終わるのを待っているチャットを確かめて、その会話を開けるようにしました。
 - Hover descriptions (title) on any element now use the app's tooltip instead of the browser's; plain elements wait a moment so passing over rows does not flash, icons still show at once.
 - Pack pages in a frame now show the app's tooltip for title too (the tooltip style moved to ui-parts.css).
