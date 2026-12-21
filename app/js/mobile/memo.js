@@ -8,6 +8,7 @@
 "use strict";
 
 const MEMO_IC = {
+  mark: '<svg viewBox="0 0 24 24"><path d="M9 15l-3 3h4l1.5-1.5M9 15l6.5-6.5 3 3L12 18M9 15l3 3M4 21h16"/></svg>',
   table: '<svg viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 9.5h16M4 14.5h16M10 4v16"/></svg>',
   list: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
   back: I.left,
@@ -17,7 +18,7 @@ const MEMO_IC = {
   todo: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1.2"/><path d="m3.8 16.2 1.8 1.8 3.2-3.5M12 7h9M12 17h9"/></svg>',
   strike: '<svg viewBox="0 0 24 24"><path d="M4 12h16M16.5 7.5C16 5.8 14.3 5 12 5c-2.8 0-4.5 1.3-4.5 3.2 0 1.5 1 2.4 3 3M8 16.5c.6 1.7 2.2 2.5 4.3 2.5 2.8 0 4.5-1.3 4.5-3.3 0-.8-.2-1.4-.7-1.9"/></svg>',
 };
-const MEMO_FMT = [["bold", "太字"], ["heading", "見出し"], ["ul", "箇条書き"], ["todo", "チェックリスト"], ["strike", "取り消し線"], ["table", "表"]];
+const MEMO_FMT = [["bold", "太字"], ["heading", "見出し"], ["ul", "箇条書き"], ["todo", "チェックリスト"], ["strike", "取り消し線"], ["mark", "マーカー"], ["table", "表"]];
 
 // 付ける時間帯: 選んだもの（M.memoCtx。"none" は付けない）が無ければ今の時間帯
 const memoCtx = () => M.memoCtx === "none" ? null : M.memoCtx || nowSlot();
@@ -93,7 +94,7 @@ function memoTextChanged(v) {
   if (v.trim()) $(".m-compose .memo-tpls")?.remove();
   const b = $("[data-memo-save]"); if (b) b.disabled = M.saving || !v.trim();
 }
-const MEMO_CMD = { table: ["addTable", { rowCount: 3, columnCount: 2 }], bold: ["bold"], strike: ["strike"], heading: ["heading", { level: 2 }], ul: ["bulletList"], todo: ["taskList"] };
+const MEMO_CMD = { table: ["addTable", { rowCount: 3, columnCount: 2 }], bold: ["bold"], strike: ["strike"], mark: ["markToggle"], heading: ["heading", { level: 2 }], ul: ["bulletList"], todo: ["taskList"] };
 
 // ================= 書式（エディタはそのコマンド。textarea のときは ** で囲む・行の頭に ## や - を付け外す） =================
 function memoFormat(kind) {
@@ -108,7 +109,7 @@ function memoFormat(kind) {
     const pre = s > 0 && v[s - 1] !== "\n" ? "\n\n" : "";
     ta.setRangeText(pre + `| ${tr("項目")} | ${tr("内容")} |\n| --- | --- |\n|  |  |\n`, s, e, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); ta.focus(); return;
   }
-  const wrap = { bold: "**", strike: "~~" }[kind];
+  const wrap = { bold: "**", strike: "~~", mark: "==" }[kind];
   if (wrap) {
     const n = wrap.length;
     if (v.slice(s - n, s) === wrap && v.slice(e, e + n) === wrap) { ta.setRangeText(v.slice(s, e), s - n, e + n, "select"); s -= n; e -= n; }   // もう囲んであれば外す

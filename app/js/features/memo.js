@@ -237,6 +237,7 @@ const MEMO_ICON = {
   heading: "M6 4v16M18 4v16M6 12h12",
   bold: "M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z",
   italic: "M19 4h-9M14 20H5M15 4 9 20",
+  mark: "M9 15l-3 3h4l1.5-1.5M9 15l6.5-6.5 3 3L12 18M9 15l3 3M4 21h16",
   strike: "M16 5.5A3.6 3.6 0 0 0 12.6 4H11a3.5 3.5 0 0 0-1 6.9M14 12a3.5 3.5 0 0 1-1 7h-2.4A3.6 3.6 0 0 1 7.6 17M4 12h16",
   ul: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   ol: "M10 6h10M10 12h10M10 18h10M4 4.5h1.2V9M4 9h2.4M6.3 19H4c0-1.2 2.3-1.8 2.3-3.1 0-.8-.6-1.3-1.2-1.3-.6 0-1 .3-1.2.8",
@@ -254,14 +255,14 @@ const MEMO_ICON = {
 const memoSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${MEMO_ICON[k]}"/></svg>`;
 // [種類, アイコン, 説明]。"|" は区切り。並びは「書く」（Toast UI の toolbarItems）と同じ
 const MEMO_TOOLS = [
-  ["h2", "heading", "見出し（行頭に ##）"], ["bold", "bold", "太字（Ctrl+B）"], ["italic", "italic", "斜体（Ctrl+I）"], ["strike", "strike", "取り消し線"], "|",
+  ["h2", "heading", "見出し（行頭に ##）"], ["bold", "bold", "太字（Ctrl+B）"], ["italic", "italic", "斜体（Ctrl+I）"], ["strike", "strike", "取り消し線"], ["mark", "mark", "マーカー（==…==）"], "|",
   ["ul", "ul", "箇条書き（Ctrl+Shift+8）"], ["ol", "ol", "番号付き（Ctrl+Shift+7）"], ["todo", "todo", "チェックボックス（Ctrl+Shift+9）"], ["indent", "indent", "字下げ（Tab）"], ["outdent", "outdent", "字下げを戻す（Shift+Tab）"], "|",
   ["hr", "hr", "区切り線"], ["quote", "quote", "引用"], ["table", "table", "表"], ["link", "link", "リンク（Ctrl+K）"], ["image", "image", "画像（貼り付け・ドラッグでも入る）"], "|",
   ["code", "code", "コード（`…`）"], ["codeblock", "codeblock", "コードブロック"]];
 const memoToolsHtml = () => `<div class="memo-tools" role="toolbar" aria-label="${tr("書式")}">${MEMO_TOOLS.map((t) => t === "|" ? `<span class="mt-sep"></span>` : `<button type="button" class="mt-btn" data-mfmt="${t[0]}" data-hint="${esc(tr(t[2]))}" aria-label="${esc(tr(t[2]))}">${memoSvg(t[1])}</button>`).join("")}</div>`;
 // Toast UI のツールバーのボタン（背景画像のアイコン）を、同じ線の SVG に差し替える CSS
 (function memoIconCss() {
-  const tui = { heading: "heading", bold: "bold", italic: "italic", strike: "strike", "bullet-list": "ul", "ordered-list": "ol", "task-list": "todo", indent: "indent", outdent: "outdent", hrline: "hr", quote: "quote", table: "table", link: "link", image: "image", code: "code", codeblock: "codeblock" };
+  const tui = { heading: "heading", bold: "bold", italic: "italic", strike: "strike", mark: "mark", "bullet-list": "ul", "ordered-list": "ol", "task-list": "todo", indent: "indent", outdent: "outdent", hrline: "hr", quote: "quote", table: "table", link: "link", image: "image", code: "code", codeblock: "codeblock" };
   const url = (k) => `url("data:image/svg+xml,${encodeURIComponent(memoSvg(k).replace(' aria-hidden="true"', ' xmlns="http://www.w3.org/2000/svg"').replace("currentColor", "#000"))}")`;
   const st = document.createElement("style"); st.id = "memo-icons";
   st.textContent = Object.entries(tui).map(([c, k]) => `.memo-ed .toastui-editor-toolbar-icons.${c}::before{-webkit-mask-image:${url(k)};mask-image:${url(k)}}`).join("\n");
@@ -284,7 +285,7 @@ function memoFmt(kind) {
   };
   const LIST = /^(\s*)(?:[-*+] \[[ xX]\] |[-*+] |\d+[.)] |> |#{1,6} )?/;
   const prefixLines = (mk, test) => lines((ls) => { const all = ls.every((l) => !l.trim() || test.test(l)); let n = 0; return ls.map((l) => { if (!l.trim()) return l; const m = l.match(LIST); const ind = m[1], body = l.slice(m[0].length); n++; return all ? ind + body : ind + mk(n) + body; }); });
-  if (kind === "bold") wrap("**"); else if (kind === "italic") wrap("*"); else if (kind === "strike") wrap("~~");
+  if (kind === "bold") wrap("**"); else if (kind === "italic") wrap("*"); else if (kind === "strike") wrap("~~"); else if (kind === "mark") wrap("==");
   else if (kind === "code") { const sel = v.slice(a, b); if (sel.includes("\n")) { const t = "```\n" + sel.replace(/\n$/, "") + "\n```"; put(a, b, t, a + 4, a + 4 + sel.replace(/\n$/, "").length); } else wrap("`", "`", tr("コード")); }
   else if (kind === "link") { const sel = v.slice(a, b) || tr("リンクの文字"); const isUrl = /^https?:\/\//.test(sel); const t = isUrl ? tr("[リンクの文字]({0})", { 0: sel }) : `[${sel}](https://)`; const at = isUrl ? a + 1 : a + sel.length + 3; put(a, b, t, at, isUrl ? at + 6 : at + 8); }
   else if (kind === "hr") { const s0 = v.lastIndexOf("\n", a - 1) + 1; const pre = v.slice(s0, a).trim() ? "\n\n" : (s0 > 0 && v[s0 - 2] !== "\n" ? "\n" : ""); const t = pre + "---\n"; put(a, b, t, a + t.length, a + t.length); }
@@ -386,7 +387,7 @@ async function memoEditor() {
   const mt = mdtCreate(), mb = mdbCreate({ items: mdrSlashItems }), ml = mdlCreate(), mr = mdrCreate(), mc = mcCreate();   // 表（md-table.js）・「/」のメニュー（md-blocks.js）・[[リンク]]（memo-pages.js）・@メンバーとタスク（memo-refs.js）・コメントの印（memo-history.js）
   const ed = new toastui.Editor({ el, height: "auto", minHeight: "460px", initialEditType: "wysiwyg", hideModeSwitch: true, language: uiLocale(),
     usageStatistics: false, autofocus: false, initialValue: "", plugins: [mt.plugin, mb.plugin, ml.plugin, mr.plugin, mc.plugin, rectEditorPlugin, mathEditPlugin, markEditPlugin],
-    toolbarItems: [["heading", "bold", "italic", "strike"], ["ul", "ol", "task", "indent", "outdent"], ["hr", "quote", "table", "link", "image"], ["code", "codeblock"]],
+    toolbarItems: [["heading", "bold", "italic", "strike", markToolbarItem()], ["ul", "ol", "task", "indent", "outdent"], ["hr", "quote", "table", "link", "image"], ["code", "codeblock"]],
     hooks: { addImageBlobHook: (blob, cb) => { memoImgUpload(blob).then((u) => u && cb(u, tr("画像"))); } } });  // 貼り付け・ドラッグ・画像ボタン
   const changed = () => { if (MEMO.edMute || !MEMO.cur) return; const md = mt.markdown(); MEMO.edText = md; memoChanged("text", md); };
   ed.on("change", changed); mt.attach(ed, el, changed); mb.attach(ed, el); ml.attach(ed, el); mr.attach(ed, el); MEMO.ml = ml; MEMO.mr = mr; MEMO.mc = mc;

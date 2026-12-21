@@ -2065,6 +2065,7 @@ const UI_TRANSLATIONS = {
   "はじめにを開く": ["打开设置指南", "開啟設定指南", "설정 가이드 열기", "Mở hướng dẫn thiết lập", "Abrir guía de configuración", "Abrir guia de configuração", "Einrichtungsanleitung öffnen", "Ouvrir le guide de configuration"],
   "閉じる": ["关闭", "關閉", "닫기", "Đóng", "Cerrar", "Fechar", "Schließen", "Fermer"],
   "マーカー": ["荧光笔", "螢光筆", "형광펜", "Tô sáng", "Resaltado", "Destaque", "Markierung", "Surlignage"],
+  "マーカー（==…==）": ["荧光笔（==…==）", "螢光筆（==…==）", "형광펜 (==…==)", "Tô sáng (==…==)", "Resaltado (==…==)", "Destaque (==…==)", "Markierung (==…==)", "Surlignage (==…==)"],
   "本文に戻る": ["返回正文", "返回正文", "본문으로 돌아가기", "Quay lại nội dung", "Volver al texto", "Voltar ao texto", "Zurück zum Text", "Retour au texte"],
   "会話を開く": ["打开对话", "開啟對話", "대화 열기", "Mở cuộc trò chuyện", "Abrir conversación", "Abrir conversa", "Chat öffnen", "Ouvrir la discussion"],
   "書式付き表示に戻す": ["显示格式化的标记", "顯示格式化的標記", "표시 형식 표시", "Hiện thông tin về các tập tin", "Mostrar la marca de formato", "Mostrar a Marcação Formatada", "Formatiertes Markdown anzeigen", "Afficher le balisage formaté"],

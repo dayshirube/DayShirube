@@ -36,6 +36,10 @@ const launchChromium = require('./browser-launch.cjs');
     await page.keyboard.press('ControlOrMeta+a');
     await page.locator('[data-memo-fmt="bold"]').click();
     await pm.locator('strong', { hasText: '大事' }).waitFor();
+    await page.locator('[data-memo-fmt="mark"]').click();   // highlight the selected text
+    await pm.locator('.md-mark', { hasText: '大事' }).waitFor();
+    await page.locator('[data-memo-fmt="mark"]').click();   // and take it off again
+    assert.equal(await pm.locator('.md-mark').count(), 0);
     await page.locator('[data-memo-fmt="heading"]').click();
     await pm.locator('h2').waitFor();
     await page.locator('[data-memo-fmt="heading"]').click();   // もう一度で本文に戻す

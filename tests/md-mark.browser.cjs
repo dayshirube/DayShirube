@@ -58,6 +58,28 @@ const launchChromium = require('./browser-launch.cjs');
   assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '前 ==要点==');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark')].map((x) => x.textContent)), ['要点']);
 
+  // Toolbar button: wraps the selection (spaces stay outside), then takes the == off again
+  await page.evaluate(() => MEMO.ed.setMarkdown('今日は **締切** と 大事な点 がある'));
+  const pick = (word, pad = 0) => page.evaluate(([w, p]) => {
+    const v = MEMO.ed.wwEditor.view; let at = -1;
+    v.state.doc.descendants((n, pos) => { if (n.isText && at < 0) { const i = n.text.indexOf(w); if (i >= 0) at = pos + i; } });
+    v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc, at - p, at + w.length + p)));
+  }, [word, pad]);
+  const button = page.locator('.memo-ed .toastui-editor-toolbar button.mark');
+  assert.equal(await button.getAttribute('aria-label'), 'マーカー');
+  await pick('大事な点', 1); await button.click();
+  assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '今日は **締切** と ==大事な点== がある');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark')].map((x) => x.textContent)), ['大事な点']);
+  assert.equal(await page.evaluate(() => { const v = MEMO.ed.wwEditor.view; return v.state.doc.textBetween(v.state.selection.from, v.state.selection.to); }), '大事な点');
+  await page.keyboard.type('要点');   // the selection stays on the text, so typing replaces it inside the marks
+  assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '今日は **締切** と ==要点== がある');
+  await pick('要');  // a cursor-ish selection inside a highlight takes it off
+  await button.click();
+  assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '今日は **締切** と 要点 がある');
+  await pick('締切'); await button.click();   // next to bold: the == are plain text, outside the bold
+  assert.match(await page.evaluate(() => MEMO.ed.getMarkdown()), /==\*\*締切\*\*==|\*\*==締切==\*\*/);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark')].map((x) => x.textContent).join('')), '締切');
+
   // Word export: a yellow highlight
   const xml = await page.evaluate(async () => {
     const box = document.createElement('div'); box.className = 'md-body'; box.innerHTML = DOMPurify.sanitize(marked.parse('前==マーカー==後'));
