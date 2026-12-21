@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import yaml
+from pack_protection import PackPaths, scoped
 
 APP = Path(__file__).resolve().parent.parent
 DEFAULT = APP / "rules" / "harness.yaml"
@@ -146,6 +147,34 @@ def command_hits(cmd: str, names: list[str]) -> bool:
 
 def path_hits(text: str, names: list[str]) -> bool:
     return bool(names) and bool(re.search(_any(names), text or ""))
+
+
+class Protection:
+    """Use the same rule scope in the chat, the Claude hook and local file tools."""
+    def __init__(self, ws: Path, rules):
+        self.names = [Path(p).name for p in rules if not scoped(Path(p))]
+        self.packs = PackPaths(ws, rules)
+
+    def guidance(self):
+        paths = [p.as_posix() for p in self.packs.paths if re.fullmatch(r"[\w./-]+", p.as_posix())]
+        if not paths:
+            return ""
+        return ("次のパスはワークスペース内の保護対象です。読み書き・検索から除外し、"
+                "他の作業は続けてください。別の場所の同名ファイルは区別してください。\n"
+                + json.dumps(paths, ensure_ascii=False))
+
+    def blocked(self, name, text, cwd):
+        if name == "Bash":
+            if command_hits(text, self.names):
+                return "自分用・秘密のファイルを保護しました。"
+            if self.packs.command(text, cwd):
+                return "パックが保護しているファイルへの操作を検出しました。"
+        elif name in ("Read", "Edit", "Write", "Delete", "Grep", "Glob"):
+            if path_hits(text, self.names):
+                return "自分用・秘密のファイルを保護しました。"
+            if self.packs.matches(text, cwd):
+                return "パックが保護しているファイルへの操作を検出しました。"
+        return None
 
 
 # ---------- 配る ----------
@@ -357,7 +386,7 @@ class ChatGuard:
         self.summary_fn = summary_fn
         self.ws = ws
         self.h = load(ws)
-        self.names = protect_names(self.h)
+        self.protection = Protection(ws, self.h["protect"])
         self.check_state = None
         self.before = self._snap(self.h["after_edit"])
 
@@ -400,13 +429,14 @@ class ChatGuard:
 
     def blocked(self, ev: dict) -> str | None:
         """チャットのイベント（tool）が守るファイルに触れるなら、止める理由。"""
-        if ev.get("k") != "tool" or not self.names:
+        if ev.get("k") != "tool":
             return None
-        name, text = str(ev.get("name") or ""), str(ev.get("text") or "")
-        hit = command_hits(text, self.names) if name == "Bash" else name in ("Read", "Edit", "Write") and path_hits(text, self.names)
-        if not hit:
+        name = ev.get("name")
+        text = (ev.get("command") if name == "Bash" else ev.get("path")) or ev.get("text") or ""
+        reason = self.protection.blocked(name, str(text), Path(ev.get("cwd") or self.ws))
+        if not reason:
             return None
-        return f"[ハーネス] 守っているファイル（{'、'.join(self.names)}）に触れようとしたので、返事を止めました。値は画面のメモ帳で本人が扱います。"
+        return f"[ハーネス] {reason}対象を除いて作業してください。"
 
     def after(self) -> list[str]:
         """Check edits against the latest rules, preserving the old snapshot on error."""

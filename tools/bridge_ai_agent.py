@@ -110,12 +110,13 @@ def emit(*events: dict) -> None:
     print(json.dumps({"bridge": list(events)}, ensure_ascii=False), flush=True)
 
 
-def _protect(ws: Path) -> list[str]:
+def _protect(ws: Path):
+    import harness
     try:
-        import harness
-        return harness.protect_names(harness.load(ws))
+        rules = harness.load(ws)["protect"]
     except Exception:
-        return ["secrets.private.yaml", "launcher.private.yaml", "passwords.private.yaml"]
+        rules = ["secrets.private.yaml", "launcher.private.yaml", "passwords.private.yaml"]
+    return harness.Protection(ws, rules)
 
 
 class Box:
@@ -147,7 +148,8 @@ class Box:
 
     def _private(self, f: Path) -> bool:
         name = f.name
-        if ".private." in name or name in self.protect or name.startswith(".env"):
+        if (".private." in name or name in self.protect.names or name.startswith(".env")
+                or self.protect.packs.matches(str(f), self.ws)):
             return True
         return any(part in READ_DENY_DIRS for part in f.parts)
 

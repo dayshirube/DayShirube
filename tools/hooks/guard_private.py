@@ -11,21 +11,23 @@ ROOT = Path(os.environ.get("BRIDGE_HOME") or os.environ.get("CLAUDE_PROJECT_DIR"
 sys.path.insert(0, str(TOOLS))
 try:
     import harness
-    names = harness.protect_names(harness.load(ROOT))
+    protection = harness.Protection(ROOT, harness.load(ROOT)["protect"])
 except Exception:   # 元を読めなくても、既定の2つは守る
     import harness
-    names = ["launcher.private.yaml", "secrets.private.yaml", "passwords.private.yaml"]
+    protection = harness.Protection(ROOT, ["launcher.private.yaml", "secrets.private.yaml", "passwords.private.yaml"])
 try:
     req = json.load(sys.stdin)
 except Exception:
     sys.exit(0)
 tool, inp = req.get("tool_name"), req.get("tool_input") or {}
-hit = False
+cwd = Path(req.get("cwd") or ROOT)
 if tool == "Bash":
-    hit = harness.command_hits(str(inp.get("command") or ""), names)
-elif tool in ("Grep", "Glob"):
-    hit = any(harness.path_hits(str(inp.get(k) or ""), names) for k in ("path", "glob", "pattern"))
+    hit = protection.blocked(tool, str(inp.get("command") or ""), cwd)
+else:
+    path = str(inp.get("path") or "")
+    hit = protection.blocked(tool, path, cwd)
+    for key in ("glob", "pattern"):
+        hit = hit or protection.blocked(tool, str(inp.get(key) or ""), cwd / path)
 if hit:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-          "permissionDecisionReason": f"本人専用のファイル（{'・'.join(names)}）と /api/secrets は、Claude は読まない・触らない。"
-                                      "メモの `🔒名前` は秘密の参照で、値は画面のメモ帳で本人が扱う。data/ を grep -r で探すときは --exclude='*.private.yaml' を付ける"}}, ensure_ascii=False))
+          "permissionDecisionReason": hit + "対象を除いて作業してください。"}}, ensure_ascii=False))

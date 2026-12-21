@@ -662,7 +662,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
             "\n承認を受けても失敗し、パスワードの入力など画面では答えられない対話が要るときだけ、失敗した操作と理由を観測結果に沿って説明し、"
             "Mac のターミナルへの引き継ぎを案内してください。"
         )
-    instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode), approval_hint)))
+    pack_hint = guard.protection.guidance() if guard else ""
+    instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode),
+                                            approval_hint, pack_hint if isinstance(pack_hint, str) else "")))
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
     # Keep local manual paths out of the guidance forwarded to another agent on quota exhaustion.
     local_system = "\n\n".join(filter(None, (redact(skill_hint), extra_system)))
@@ -794,17 +796,27 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                     e = _chat_exit_notice(e)
                     if e.get("interrupted") and job.get("stopped"):
                         continue   # 停止したことは返事の末尾で一度だけ知らせる
-                why = guard.blocked(e) if guard and not job.get("blocked") else None
+                why = None
+                if guard and e["k"] == "tool" and not job.get("blocked"):
+                    # Use the command before display truncation. Never persist the raw input.
+                    item = j.get("item") or {}
+                    candidate = {**e, "cwd": item.get("cwd") or cwd}
+                    if e.get("name") == "Bash":
+                        candidate["command"] = item.get("command") or (
+                            ((j.get("step_update") or {}).get("tool_info") or {}).get("parameters") or {}
+                        ).get("CommandLine")
+                    why = guard.blocked(candidate)
                 if "cmd" in e:
                     e["text"] = e["cmd"][:160]
                 if why:   # 守るファイルに触れた: 返事を止めて知らせる
+                    why += " 返事を停止しました。"
                     job["blocked"] = why
                     job["events"] += [e, {"k": "toolerr", "text": why}]
                     try:
                         os.killpg(proc.pid, 15)
                     except OSError:
                         pass
-                    continue
+                    break
                 if e["k"] == "init":
                     if not job["native"]:
                         _chat_bind_session(job, e["session"], model)
@@ -840,6 +852,11 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                 if measurement:
                     measurement.tool(e)
                 job["events"].append(e)
+            if job.get("blocked"):
+                # Buffered approval requests must not outlive a stopped turn.
+                if app_server:
+                    stream.close()
+                break
         if app_server:
             with (proc.voice_stderr if connected else stderr_path.open("rb")) as stderr:
                 stderr.seek(max(0, os.fstat(stderr.fileno()).st_size - 4096))

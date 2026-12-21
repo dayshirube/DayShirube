@@ -269,7 +269,8 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                         item = items.get(params["itemId"], {})
                         name, tool_input = _tool_request(method, params, item)
                         detail = tool_input.get("command") or tool_input.get("path")
-                        why = blocked({"k": "tool", "name": name, "text": detail}) if blocked else None
+                        why = blocked({"k": "tool", "name": name, "text": detail,
+                                       "cwd": tool_input.get("cwd") or cwd}) if blocked else None
                         if not why and guard and guard.refuses(method, params, item, cwd):
                             why = "会計帳簿の本人確認モードがオンのため、帳簿を守れない操作を断りました"
                         if why:
