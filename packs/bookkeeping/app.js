@@ -532,9 +532,12 @@
     if(tab==="intake"||tab==="monthly")inbox.mount().catch(()=>DSUI.toast("受信箱を再読込してください",{kind:"warn"}));
   }
 
+  // The chat AI may press these for the person: they only change the view or open the correction dialog,
+  // whose saving still needs the person's own press (journal store). Everything else needs a real press.
+  const AI_PRESS = new Set(["ret-step", "edit"]);
   $("view").addEventListener("click", async (ev) => {
-    if (!ev.isTrusted) return;
     const el = ev.target.closest("[data-act]"); if (!el) return;
+    if (!ev.isTrusted && !AI_PRESS.has(el.dataset.act)) return;
     const all = Object.values(months).flatMap((r) => r.entries || []);
     const e = all.find((x) => x.id === el.dataset.id);
     try {

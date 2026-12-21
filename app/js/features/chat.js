@@ -382,7 +382,7 @@ async function chatOpenNotice(sid) {
 }
 // 送信待ち（返事の途中で送ったもの）。返事が終わったら、まとめて1通で送る
 const chatQueueHtml = (i) => { const q = chatRuns().find((r) => r.msgs === CH.panes[i]?.msgs)?.queue || [];
-  return q.map((x, k) => `<div class="chat-queued"><span class="chat-queued-tag">${tr("送信待ち")}</span><span class="chat-queued-t" title="${esc(x.text || tr("（画像）"))}">${esc(x.text || tr("（画像）"))}${x.imgs.length ? ` <small>${tr("画像")}${x.imgs.length}${tr("枚")}</small>` : ""}</span><button type="button" class="btn sm chat-queued-now" data-chat-sendnow data-pane="${i}" data-tip="${tr("今すぐ送る|今の返事を止めて、送信待ちをすぐ送ります")}">${tr("今すぐ送る")}</button><button type="button" class="icon-btn sm" data-chat-unqueue="${k}" data-pane="${i}" aria-label="${tr("取り消して入力欄に戻す")}" title="${tr("取り消して入力欄に戻す")}">${I.x}</button></div>`).join(""); };
+  return q.map((x, k) => `<div class="chat-queued"><span class="chat-queued-tag">${tr("送信待ち")}</span><span class="chat-queued-t" title="${esc(x.text || tr("（画像）"))}">${esc(x.text || tr("（画像）"))}${x.imgs.length ? ` <small>${tr("画像")}${x.imgs.length}${tr("枚")}</small>` : ""}</span><button type="button" class="btn sm chat-queued-now" data-chat-sendnow data-pane="${i}" data-tip="${tr("今すぐ送る|今の返事を止めて、送信待ちをすぐ送ります")}">${tr("今すぐ送る")}</button>${closeBtn(`data-chat-unqueue="${k}" data-pane="${i}"`, { label: "取り消して入力欄に戻す" })}</div>`).join(""); };
 function chatPaintQueue(i) { const b = $(`.chat-queue[data-pane="${i}"]`); if (b) b.innerHTML = chatQueueHtml(i); }
 async function chatFlushQueue(run) {
   const q = run.queue; run.queue = [];
@@ -679,6 +679,7 @@ function chatApply(run, r) {
       chatApproveEvent(msgs, run, e);
       if (wasWaiting !== !!chatWaitingApproval(run)) approvalChanged = true;
     }
+    else if (e.k === "screen") { if (typeof chatScreenAct !== "undefined") chatScreenAct.event(run, e); }   // chat-screen-act.js
     else if (e.k === "limit") setClaudeLimits(e.info);
     else if (e.k === "development") {
       if (e.commit) msgs.push({ role: "meta", text: tr("コミットしました（{0}）", { 0: e.commit }) });
@@ -1513,7 +1514,7 @@ function chatPaneHtml(i, compact = false) {
             ${typeof chatDocPickHtml === "function" ? chatDocPickHtml() : ""}
             ${!compact && typeof chatTools !== "undefined" ? chatTools.outline(CH.panes[i]) : ""}
             ${chatSessMenu(CH.cur && chatSess(CH.cur))}
-            <span class="chat-pane-btns" ${compact ? "hidden" : ""}>${n > 1 ? `<button class="icon-btn sm" data-chat-close aria-label="${tr("この窓を閉じる")}" data-tip="${tr("この窓を閉じる|返事の途中でも裏で続きます")}">${I.x}</button>` : ""}</span>${typeof chatPanelBtn === "function" && !compact && i === n - 1 ? chatPanelBtn() : ""}
+            <span class="chat-pane-btns" ${compact ? "hidden" : ""}>${n > 1 ? `${closeBtn("data-chat-close", { label: "この窓を閉じる", tip: "この窓を閉じる|返事の途中でも裏で続きます" })}` : ""}</span>${typeof chatPanelBtn === "function" && !compact && i === n - 1 ? chatPanelBtn() : ""}
           </div>
         </div>
         ${chatDevelopmentAvailable(CH.panes[i], chatAgentId()) ? `<label class="chat-development-choice"><input type="checkbox" data-chat-development ${CH.panes[i].development ? "checked" : ""} ${busy ? "disabled" : ""}> ${tr("専用ブランチで自動コミット")}</label>` : ""}

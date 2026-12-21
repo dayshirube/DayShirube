@@ -539,8 +539,8 @@ function packManageCard(p, creator = false, shot = false, line = false) {
   const switching = !p.official || p.kind === "skin" || !!p.replaced_by;
   const toggle = switching && !(included && p.official) ? packToggle(p, false) : packPauseToggle(p);
   if (creator) return packRow({ item: p, meta: status, controls: switching && !included ? toggle : "", menu: packManageMenu(p, true), shot });
-  const meta = [status, packAddons(p)].filter(Boolean).join(" · ");   // own add-ons (extension.yaml extends)
-  return packRow({ item: p, meta, controls: open + toggle, menu: packManageMenu(p), shot, line });
+  const meta = [status, packAddons(p), packSwitchNote(p)].filter(Boolean).join(" · ");   // own add-ons; a standard version (pack-switch.js)
+  return packRow({ item: p, meta, controls: packSwitchButton(p) + open + toggle, menu: packManageMenu(p), shot, line });
 }
 
 // An extension that adds to packs (extension.yaml extends): which ones, and whether it waits for one turned off

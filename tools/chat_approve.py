@@ -10,11 +10,15 @@ import secrets
 import threading
 import time
 
+import chat_screen
 import command_words
 from secrets_vault import find_raw
 
 SERVER_NAME = "dayshirube_approval"
 TOOL_NAME = "ask"
+# Claude Code hides the server that answers permission prompts from the model, so the screen tool has its own
+SCREEN_SERVER = "dayshirube_screen"
+SCREEN_TOOL = f"mcp__{SCREEN_SERVER}__{chat_screen.TOOL}"
 TOKEN_ENV = "DAYSHIRUBE_APPROVAL_TOKEN"
 URL_ENV = "DAYSHIRUBE_APPROVAL_URL"
 OUTSIDE_TOKEN_ENV = "DAYSHIRUBE_OUTSIDE_TOKEN"
@@ -189,6 +193,8 @@ def shell_words(name: str, inp: dict) -> dict:
     """Plain-language fields for a shell operation: summary / effects / note (the AI's explanation)."""
     if name == NETWORK_TOOL:
         return {"summary": command_words.NEW_HOST}
+    if name == chat_screen.CONSENT_NAME:
+        return {"summary": chat_screen.CONSENT_SUMMARY}
     if name not in ("Bash", "PowerShell"):
         return {}
     summary = _shell_summary(name, inp)
@@ -205,6 +211,8 @@ def shell_words(name: str, inp: dict) -> dict:
 def tool_say(name: str, inp: dict, *, fallback: str | None = None) -> dict:
     """{"say": sentence} for an activity row, when there is one better than the raw command.
     "cmd" is added when the row's short text would cut the command or show a secret."""
+    if name == SCREEN_TOOL:
+        return {"say": chat_screen.say(inp)}
     if name not in ("Bash", "PowerShell"):
         return {}
     say = command_words.note(inp) or _shell_summary(name, inp) or fallback
@@ -252,11 +260,12 @@ class Approvals:
 
     def launch_options(self) -> tuple[list[str], dict[str, str]]:
         port = self._listen()
-        config = {"mcpServers": {SERVER_NAME: {
-            "type": "http", "url": f"http://127.0.0.1:{port}/mcp",
+        server = lambda path: {
+            "type": "http", "url": f"http://127.0.0.1:{port}{path}",
             "headers": {"Authorization": "Bearer ${" + TOKEN_ENV + "}"},
             "timeout": (WAIT_SECONDS + 30) * 1000,   # Claude Code gives up after 60 seconds by default, before the card expires
-        }}}
+        }
+        config = {"mcpServers": {SERVER_NAME: server("/mcp"), SCREEN_SERVER: server("/screen")}}
         return ["--permission-prompt-tool", f"mcp__{SERVER_NAME}__{TOOL_NAME}",
                 "--mcp-config", json.dumps(config)], {
                     TOKEN_ENV: self.token,
@@ -264,6 +273,8 @@ class Approvals:
                     "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": str((WAIT_SECONDS + 30) * 1000)}
 
     def request(self, name: str, inp: dict, *, identity: tuple | None = None) -> dict:
+        if name == SCREEN_TOOL:   # the screen tool asks the person once per conversation by itself (chat_screen.py)
+            return {"behavior": "allow", "updatedInput": inp}
         rid = secrets.token_urlsafe(12)
         request = Pending(time.monotonic() + WAIT_SECONDS)
         if name in ("Bash", "PowerShell") and isinstance(inp.get("command"), str):
@@ -385,7 +396,7 @@ class _McpHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         auth = self.headers.get("Authorization", "")
         with _server_lock:
-            known = {"/mcp": _sessions, "/outside": _outside}.get(self.path, {})
+            known = {"/mcp": _sessions, "/screen": _sessions, "/outside": _outside}.get(self.path, {})
             approvals = known.get(auth.removeprefix("Bearer ")) if auth.startswith("Bearer ") else None
         if self.headers.get("Origin") or approvals is None:
             self.send_error(403)
@@ -422,7 +433,7 @@ class _McpHandler(BaseHTTPRequestHandler):
     def _respond(self, approvals: Approvals, msg: dict) -> dict:
         response = {"jsonrpc": "2.0", "id": msg["id"]}
         try:
-            response["result"] = self._call(approvals, msg)
+            response["result"] = self._call(approvals, msg, screen=self.path == "/screen")
         except ValueError as err:
             response["error"] = {"code": -32602, "message": str(err)}
         return response
@@ -461,15 +472,22 @@ class _McpHandler(BaseHTTPRequestHandler):
             pass   # CLI が停止して接続を閉じた
 
     @staticmethod
-    def _call(approvals: Approvals, msg: dict) -> dict:
+    def _call(approvals: Approvals, msg: dict, screen: bool = False) -> dict:
         method, params = msg.get("method"), msg.get("params") or {}
         if not isinstance(params, dict):
             raise ValueError("Expected an object for params")
         if method == "initialize":
             return {"protocolVersion": params.get("protocolVersion", "2025-03-26"),
-                    "capabilities": {"tools": {}}, "serverInfo": {"name": SERVER_NAME, "version": "1"}}
+                    "capabilities": {"tools": {}}, "serverInfo": {"name": SCREEN_SERVER if screen else SERVER_NAME, "version": "1"}}
         if method == "ping":
             return {}
+        if screen:
+            if method == "tools/list":
+                return {"tools": [{"name": chat_screen.TOOL, "description": chat_screen.DESCRIPTION, "inputSchema": chat_screen.SCHEMA}]}
+            if method != "tools/call" or params.get("name") != chat_screen.TOOL:
+                raise ValueError("Unknown MCP method or tool")
+            text = chat_screen.call(approvals, params.get("arguments") or {})
+            return {"content": [{"type": "text", "text": text}]}
         if method == "tools/list":
             return {"tools": [{
                 "name": TOOL_NAME, "description": "Ask DayShirube to confirm the pending Claude tool call.",

@@ -2,7 +2,7 @@ id: bookkeeping
 category: work
 name: 会計帳簿
 description: 明細や証憑から AI が仕訳を提案し、複式の記帳からプロジェクト別損益、サブスクの照合、月末点検、タスク登録、資金繰り予測、税金の概算、決算準備まで進めます。
-version: "0.40.0"
+version: "0.40.1"
 icon: "M6 3h11a2 2 0 0 1 2 2v15a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 17a2 2 0 0 1 2-2h13M12 3v12M7 7h2M7 10h2M15 7h1M15 10h1"
 screens:
   - {route: bookkeeping, title: 会計帳簿, file: index.html, group: record}

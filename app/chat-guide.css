@@ -1,0 +1,11 @@
+/* Chat guide card (js/features/chat-guide.js). The light on the screen draws itself (js/core/guide-runner.js). */
+.chat-guide { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.chat-guide-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.chat-guide-mark { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); flex: none; }
+.chat-guide-steps { margin: 0 0 8px; padding-left: 1.6em; }
+.chat-guide-steps li { margin: 2px 0; }
+.chat-guide-step { all: unset; cursor: pointer; border-radius: 6px; padding: 1px 4px; margin-left: -4px; }
+.chat-guide-step:hover:not(:disabled), .chat-guide-step:focus-visible { background: var(--accent-soft); }
+.chat-guide-step:focus-visible { outline: 2px solid var(--ring); }
+.chat-guide-step:disabled { cursor: default; }
+.chat-guide-act { display: flex; justify-content: flex-end; }

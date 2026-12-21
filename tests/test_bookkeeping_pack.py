@@ -68,6 +68,29 @@ class BundledBooks(unittest.TestCase):
         self.assertEqual(packs.frame_file(self.ws, "bookkeeping", "index.html")[0][-5:], b"local")
         self.assertEqual(packs.bundle(self.ws, "scripts").count('packFrame({"pack": "bookkeeping"'), 1)
 
+    def test_switching_a_legacy_copy_to_the_standard_pack_keeps_the_records(self):
+        import pack_switch
+        local = self.ws / "packs/bookkeeping"
+        local.mkdir(parents=True)
+        manifest = (ROOT / "packs/bookkeeping/pack.yaml").read_text(encoding="utf-8")
+        (local / "pack.yaml").write_text(manifest.replace(f'version: "{pack_switch.standard_version("bookkeeping")}"', 'version: "0.1.0"'),
+                                         encoding="utf-8")
+        (local / "index.html").write_text("local")
+        self.state.write_text(json.dumps({"installed_official": ["basics"], "enabled": ["bookkeeping"]}))
+        p = self.book()
+        self.assertFalse(p["official"])
+        self.assertEqual(p["standard_version"], pack_switch.standard_version("bookkeeping"))
+
+        pack_switch.switch(self.ws, "bookkeeping")
+        p = self.book()
+        self.assertTrue(p["official"] and p["enabled"])
+        self.assertNotIn("standard_version", p)
+        self.assertFalse(local.exists())
+        self.assertEqual((packs.pack_path(packs.shelf_root(self.ws), "bookkeeping") / "index.html").read_text(), "local")
+        self.assertNotEqual(packs.frame_file(self.ws, "bookkeeping", "index.html")[0][-5:], b"local")
+        with self.assertRaises(ValueError):   # nothing left to switch
+            pack_switch.switch(self.ws, "bookkeeping")
+
     @unittest.skipUnless(os.name == "posix", "The ledger CLI uses POSIX locking")
     def test_csv_without_workspace_skills(self):
         ledger = ROOT / "packs/bookkeeping/skills/bookkeeping/ledger.py"

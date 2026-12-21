@@ -368,6 +368,8 @@ def list_packs(ws: Path, *, with_welcome: bool = False, check_updates: bool = Tr
     roots = [(APP / "packs", True), (local_root(ws), False)]
     official_ids = {p.name for p in roots[0][0].iterdir() if p.is_dir()} if roots[0][0].is_dir() else set()
     official_ids.difference_update(_legacy_builtins(ws, state))
+    import pack_switch
+    legacy_offers = pack_switch.offers(ws)
     dirs = [(d, official) for root, official in roots if root.is_dir()
             for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))]
     for d, official in dirs:
@@ -378,6 +380,8 @@ def list_packs(ws: Path, *, with_welcome: bool = False, check_updates: bool = Tr
         item["direct"] = d.name in direct if official else item["enabled"] and d.name in (state.get("enabled") or [])
         item["owned"] = d.name in direct if official else True   # マイパックに出す（持っている）
         item["included_by"] = included_by.get(d.name, [])
+        if not official and d.name in legacy_offers:   # a standard pack can replace this personal copy (pack_switch.py)
+            item["standard_version"] = legacy_offers[d.name]
         revoked = (state.get("revoked") or {}).get(d.name) if not official else None
         if isinstance(revoked, dict):   # withdrawn from its catalog (tools/pack_revoke.py)
             item["revoked"] = revoked

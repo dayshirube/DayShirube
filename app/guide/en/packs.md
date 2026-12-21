@@ -30,6 +30,7 @@ Choose one under Discover in [Packs](#/packs) and press **Add**. What you record
 | Ask AI about a pack | The sparkle icon at the bottom right of its screen |
 | Pause it | Turn off its switch in **My Packs** |
 | Stop using it | … → **Remove** in My Packs |
+| Move from your own copy to the standard version | **Use standard version** on the pack’s card. Your records stay, and your copy is kept |
 | Keep one after removing its set | … → **Keep on its own** on that pack |
 | Add a file you were given (.zip) | **Add from a file** in My Packs |
 | Subscribe to DayShirube AI or Cloud | **From your plan** at the bottom of My Packs |

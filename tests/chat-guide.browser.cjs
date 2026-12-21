@@ -1,0 +1,100 @@
+// node tests/chat-guide.browser.cjs <playwright-core> <headless shell or ->
+// The guide runs inside a sandboxed pack frame: it presses tabs, lights up the place, waits for the person's press,
+// then finds a field in the dialog that opens. It never presses anything else.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const launchChromium = require("./browser-launch.cjs");
+
+const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/pack-ui.css">
+<script src="/pack-sdk.js"></script><script src="/js/core/guide-runner.js"></script><script src="/pack-ui.js"></script>
+<body><div id="tabs"></div><div id="view"></div><script>
+  const items = ["承認待ち", "受信箱", "仕訳帳", "証憑", "照合", "申告"].map((label, i) => ({ value: "p" + i, label }));
+  let tab = "p0";
+  const tabs = DSUI.tabs(document.getElementById("tabs"), { items, value: tab,
+    groups: [{ label: "記帳", values: ["p0", "p1", "p2", "p3"] }, { label: "決算・申告", values: ["p4", "p5"] }],
+    onChange: (v) => { tab = v; draw(); } });
+  window.saved = 0;
+  function draw() {
+    document.getElementById("view").innerHTML = tab === "p2"
+      ? '<div style="height:900px"></div><table><tr data-act="open"><td>12/17</td><td>開業費（37件）</td><td>208,270</td></tr></table>'
+      : "<p>" + tab + "</p>";
+  }
+  draw();
+  document.getElementById("view").addEventListener("click", (e) => {
+    if (!e.isTrusted || !e.target.closest("[data-act]")) return;
+    document.body.insertAdjacentHTML("beforeend", '<div class="dlg"><label>金額（税込）<input id="amount"></label><button id="save">訂正を記録</button></div>');
+    document.getElementById("save").onclick = () => window.saved++;
+  });
+</script></body>`;
+
+(async () => {
+  const browser = await launchChromium();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("**/*", (route) => {
+      const file = new URL(route.request().url()).pathname;
+      if (["/pack-sdk.js", "/pack-ui.js", "/pack-ui.css", "/js/core/guide-runner.js"].includes(file))
+        return route.fulfill({ path: path.join(__dirname, "../app", file) });
+      if (file === "/pack-frame/demo/index.html") return route.fulfill({ contentType: "text/html; charset=utf-8", body: PACK });
+      return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<script src="/js/core/guide-runner.js"></script>
+        <div id="view" data-route="demo"><iframe name="dayshirube-lang=ja" sandbox="allow-scripts" data-pack-frame="demo"
+          src="/pack-frame/demo/index.html" style="width:960px;height:640px;border:0"></iframe></div>` });
+    });
+    await page.goto("http://localhost/");
+    const pack = page.frame({ url: "**/pack-frame/demo/index.html" });
+    await pack.waitForFunction(() => window.guideRunner && document.querySelector("[data-group]"));
+
+    const spec = { title: "開業費の訂正", screen: "demo", steps: [
+      { go: ["記帳", "仕訳帳"], target: { text: "開業費（37件", in: "tr" }, say: "この行を押して訂正の画面を開きます", next: "click" },
+      { target: { label: "金額（税込）" }, say: "208270 にします" },
+    ] };
+    assert.equal(await page.evaluate((s) => guideRunner.run(s, { labels: { next: "Next" } }), spec), true, "the pack frame takes the guide");
+
+    // Step 1: the tab is pressed for the person, and the row lights up with the words next to it
+    await pack.waitForFunction(() => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === "仕訳帳");
+    const bubble = pack.locator('[data-guide-ui][role="dialog"]');
+    await bubble.getByText("この行を押して訂正の画面を開きます").waitFor();
+    await pack.waitForFunction(() => {
+      const ring = document.querySelector('[data-guide-ui][aria-hidden="true"]'), row = document.querySelector("tr[data-act]").getBoundingClientRect();
+      const r = ring.getBoundingClientRect();
+      return ring.style.opacity === "1" && Math.abs(r.top - (row.top - 5)) < 2 && r.width >= row.width && row.top >= 0 && row.bottom <= innerHeight;
+    }, null, { polling: 50 });
+    assert.equal(await pack.evaluate(() => document.querySelector(".dlg")), null, "the guide does not press the row itself");
+    assert.match(await bubble.textContent(), /1 \/ 2/);
+    assert.ok(await bubble.getByRole("button", { name: "Next" }).isVisible(), "labels come from the app");
+
+    // Step 2: the person presses the row; the guide moves on to the field in the dialog that opened
+    await pack.locator("tr[data-act]").click();
+    await bubble.getByText("208270 にします").waitFor();
+    await pack.waitForFunction(() => {
+      const ring = document.querySelector('[data-guide-ui][aria-hidden="true"]').getBoundingClientRect(), input = document.getElementById("amount").getBoundingClientRect();
+      return Math.abs(ring.left - (input.left - 5)) < 2 && Math.abs(ring.top - (input.top - 5)) < 2;
+    }, null, { polling: 50 });
+    assert.equal(await pack.evaluate(() => window.saved), 0, "the guide never presses save");
+
+    await bubble.getByRole("button", { name: "完了" }).click();
+    await pack.waitForFunction(() => !document.querySelector("[data-guide-ui]"));
+
+    // A place that is not on the screen yet: the words show, and the light comes when it appears
+    await page.evaluate(() => guideRunner.run({ steps: [{ target: "あとで出る欄", say: "ここです" }] }));
+    await bubble.getByText("ここです").waitFor();
+    await pack.waitForFunction(() => document.querySelector('[data-guide-ui][role="dialog"]').textContent.includes("見当たりません"), null, { timeout: 9000 });
+    await pack.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<button>あとで出る欄</button>"));
+    await pack.waitForFunction(() => document.querySelector('[data-guide-ui][aria-hidden="true"]').style.opacity === "1"
+      && !document.querySelector('[data-guide-ui][role="dialog"]').textContent.includes("見当たりません"));
+    await page.evaluate(() => guideRunner.stop());
+    await pack.waitForFunction(() => !document.querySelector("[data-guide-ui]"));
+
+    // A message from anything but the parent is ignored
+    await pack.evaluate(() => window.postMessage({ dayshirube: 1, guide: { spec: { steps: [{ say: "偽物" }] } } }, "*"));
+    await page.waitForTimeout(200);
+    assert.equal(await pack.evaluate(() => document.querySelector("[data-guide-ui]")), null);
+    assert.deepEqual(errors, []);
+    console.log("chat guide: ok");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => { console.error(e); process.exit(1); });

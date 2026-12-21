@@ -106,6 +106,30 @@ class ChatApprove(unittest.TestCase):
         self.assertIn({"k": "approved", "id": ask["id"], "allow": allow}, events)
         return next(e for e in events if e["k"] == "done")
 
+    def test_screen_tool_round_trip(self):
+        """The AI asks to read the screen: one consent card, then the PC screen's answer reaches the AI."""
+        self.fake.write_text(FAKE.split("name = rpc(")[0].replace('["dayshirube_approval"]', '["dayshirube_screen"]') + r'''
+texts = []
+for _ in range(2):
+    call = rpc("tools/call", {"name": "screen", "arguments": {"op": "look"}})
+    texts.append(call["content"][0]["text"])
+open(sys.argv[0] + ".out", "w").write(" / ".join(texts))
+out({"type": "result", "is_error": False, "result": "ok"})
+sys.stdin.read()
+''')
+        job = tasks.chat_start("画面を見て", None, None, "safe")
+        ask = next(e for e in self.wait(job, lambda r: any(e["k"] == "approve" for e in r["events"]))["events"] if e["k"] == "approve")
+        self.assertEqual(ask["name"], "画面の操作")
+        self.assertIn("右の画面", ask["summary"])
+        tasks.chat_approve_answer(job, ask["id"], True, via="pc")
+        for n in (1, 2):
+            screen = [e for e in self.wait(job, lambda r: len([e for e in r["events"] if e["k"] == "screen"]) >= n)["events"] if e["k"] == "screen"]
+            self.assertEqual(screen[-1]["op"], "look")
+            self.assertTrue(tasks.chat_screen_result(job, screen[-1]["id"], {"screen": f"[1] タブ 仕訳帳 {n}"}))
+        events = self.wait(job, lambda r: r["done"])["events"]
+        self.assertEqual(len([e for e in events if e["k"] == "approve"]), 1, "asked once per conversation")
+        self.assertEqual(Path(str(self.fake) + ".out").read_text(), "[1] タブ 仕訳帳 1 / [1] タブ 仕訳帳 2")
+
     def test_claude_live_steps(self):
         self.fake.write_text(r"""#!/usr/bin/env python3
 import json

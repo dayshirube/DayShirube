@@ -52,6 +52,8 @@ Buttons and text in a reply can go straight into your next request.
 | To do this | Do this |
 |---|---|
 | Answer a question with choices | Press a button at the end of the reply, or type your own answer |
+| Have AI operate a screen | Ask “do … on the right”. Allow it once on the approval card; AI then opens the screen on the right, reads it, presses and types. Each press lights up briefly. Saving and approving stay with you: AI fills in, you press |
+| Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place lights up, and the instruction appears next to it. Press **Next**, or press the place that is lit |
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
 | See which files changed | **Changed files** under the reply |

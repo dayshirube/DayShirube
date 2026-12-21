@@ -1447,6 +1447,11 @@ def serve(port: int = 8765) -> None:
                         chat_approve_answer(str(req.get("job") or ""), str(req.get("id") or ""), req.get("allow") is True,
                                             remember=remember, via="phone" if self.headers.get("X-Bridge-Remote") else "pc" if self._term_ok() else "")
                         return self._json(200, {"ok": True})
+                    if req.get("action") == "screen-result":   # the right panel ran what the AI asked (tools/chat_screen.py)
+                        if self.headers.get("X-Bridge-Remote"):
+                            return self._json(403, {"error": "画面の操作は PC の画面だけで行います"})
+                        done = chat_screen_result(str(req.get("job") or ""), str(req.get("id") or ""), req.get("result"))
+                        return self._json(200, {"ok": done})
                     if req.get("action") == "forget-approvals":
                         if not self._term_ok():
                             return self._json(403, {"error": "承認の記憶はこの PC の画面から操作してください"})
@@ -1872,6 +1877,14 @@ def serve(port: int = 8765) -> None:
                         return self._json(200, {"packs": packs.list_packs(ROOT)})
                     if req.get("action") == "ai-review":   # full AI instructions and the lines worth a look, before enabling (docs/pack-safety.md)
                         return self._json(200, packs.ai_review(ROOT, str(req.get("id") or "")))
+                    if req.get("action") == "switch-standard":   # personal copy -> standard pack (tools/pack_switch.py)
+                        import pack_switch
+                        pid = str(req.get("id") or "")
+                        with _BACKUP_LOCK:
+                            res = pack_switch.switch(ROOT, pid)
+                            build_app()
+                            backup(f"画面: パック {pid} を標準版に切り替えた")
+                        return self._json(200, res | {"pack_shelf": packs.shelved(ROOT)})
                     if req.get("action") in ("uninstall", "restore"):   # マイパックから除く／アンインストールした自作のパックを戻す
                         pid = str(req.get("id") or "")
                         with _BACKUP_LOCK:

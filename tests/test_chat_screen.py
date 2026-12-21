@@ -1,0 +1,97 @@
+"""The chat AI's screen tool: asked once per conversation, carried out by the screen, answered back to the AI."""
+import json
+from pathlib import Path
+import sys
+import threading
+import time
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import chat_approve
+import chat_screen
+
+
+class FakeApprovals:
+    def __init__(self, allow=True):
+        self.lock = threading.Lock()
+        self.closed = False
+        self.events = []
+        self.asked = []
+        self.allow = allow
+
+    def emit(self, event):
+        self.events.append(event)
+
+    def request(self, name, inp):
+        self.asked.append(name)
+        return {"behavior": "allow" if self.allow else "deny"}
+
+
+def answer_soon(approvals, result):
+    before = len([e for e in approvals.events if e.get("k") == "screen"])
+
+    def run():
+        for _ in range(300):
+            screen = [e for e in approvals.events if e.get("k") == "screen"]
+            if len(screen) > before:
+                chat_screen.answer(approvals, screen[-1]["id"], result)
+                return
+            time.sleep(0.01)
+    threading.Thread(target=run, daemon=True).start()
+
+
+class ChatScreenTest(unittest.TestCase):
+    def test_the_tool_is_listed_next_to_the_approval_tool(self):
+        # Claude Code hides the permission prompt's server from the model, so the screen tool is a server of its own
+        self.assertEqual([t["name"] for t in chat_approve._McpHandler._call(None, {"method": "tools/list"})["tools"]], ["ask"])
+        tools = chat_approve._McpHandler._call(None, {"method": "tools/list"}, screen=True)["tools"]
+        self.assertEqual([t["name"] for t in tools], ["screen"])
+        self.assertIn("op", tools[0]["inputSchema"]["properties"])
+        config = json.loads(chat_approve.Approvals(lambda e: None).launch_options()[0][3])["mcpServers"]
+        self.assertEqual(sorted(config), ["dayshirube_approval", "dayshirube_screen"])
+        self.assertTrue(config["dayshirube_screen"]["url"].endswith("/screen"))
+
+    def test_asks_once_then_returns_what_the_screen_answered(self):
+        approvals = FakeApprovals()
+        answer_soon(approvals, {"screen": "[1] タブ 仕訳帳"})
+        self.assertEqual(chat_screen.call(approvals, {"op": "look"}), "[1] タブ 仕訳帳")
+        answer_soon(approvals, {"error": "見つかりません", "screen": "[1] ボタン 保存"})
+        text = chat_screen.call(approvals, {"op": "click", "target": {"ref": 3}})
+        self.assertIn("見つかりません", text)
+        self.assertIn("[1] ボタン 保存", text)
+        self.assertEqual(approvals.asked, [chat_screen.CONSENT_NAME])
+        sent = [e for e in approvals.events if e["k"] == "screen"]
+        self.assertEqual(sent[1]["target"], {"ref": 3})
+        self.assertFalse(chat_screen.answer(approvals, sent[1]["id"], {"screen": "late"}), "an answer counts once")
+
+    def test_refused_consent_sends_nothing_to_the_screen(self):
+        approvals = FakeApprovals(allow=False)
+        self.assertEqual(chat_screen.call(approvals, {"op": "look"}), chat_screen.REFUSED)
+        self.assertEqual(approvals.events, [])
+
+    def test_no_screen_answers(self):
+        approvals = FakeApprovals()
+        old = chat_screen.WAIT_SECONDS
+        chat_screen.WAIT_SECONDS = 0.05
+        try:
+            self.assertEqual(chat_screen.call(approvals, {"op": "look"}), chat_screen.NO_SCREEN)
+        finally:
+            chat_screen.WAIT_SECONDS = old
+
+    def test_bad_input_is_refused_before_asking(self):
+        approvals = FakeApprovals()
+        for args in ({"op": "delete"}, {"op": "click"}, {"op": "open"}):
+            with self.assertRaises(ValueError):
+                chat_screen.call(approvals, args)
+        self.assertEqual(approvals.asked, [])
+
+    def test_the_permission_prompt_lets_the_tool_through_and_the_row_says_what_it_does(self):
+        approvals = chat_approve.Approvals(lambda e: None)
+        inp = {"op": "fill", "target": {"label": "金額（税込）"}, "value": "208270"}
+        self.assertEqual(approvals.request(chat_approve.SCREEN_TOOL, inp), {"behavior": "allow", "updatedInput": inp})
+        self.assertEqual(chat_approve.tool_say(chat_approve.SCREEN_TOOL, inp), {"say": "右の画面の「金額（税込）」に入力する"})
+        self.assertEqual(chat_screen.say({"op": "open", "screen": "bookkeeping"}), "右の画面で「bookkeeping」を開く")
+
+
+if __name__ == "__main__":
+    unittest.main()
