@@ -1,0 +1,1 @@
+- The bundled bookkeeping pack may now be modified and shared (sharing: open, MIT), like the other official packs.

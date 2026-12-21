@@ -7,7 +7,7 @@ icon: "M6 3h11a2 2 0 0 1 2 2v15a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4
 screens:
   - {route: bookkeeping, title: 会計帳簿, file: index.html, group: record}
 permissions: [records, tasks]   # 月ごとの仕訳を data/pack-store/bookkeeping/group-journal/ に1件ずつ保存
-sharing: personal   # このパックをもとにした派生を配ってよいなら open（自分用の改造までなら personal）
+sharing: open       # このパックをもとにした派生を配ってよいなら open（自分用の改造までなら personal）
 
 talk:
   - {say: "会計帳簿で取込前の点検をして", then: "請求メール、入出金明細、紙の領収書の点検を依頼し、保存した結果を確認します。", shot: docs/intake.png}
