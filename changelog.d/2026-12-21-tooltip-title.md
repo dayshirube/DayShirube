@@ -1,0 +1,1 @@
+- Hover descriptions (title) on any element now use the app's tooltip instead of the browser's; plain elements wait a moment so passing over rows does not flash, icons still show at once.
