@@ -1,0 +1,1 @@
+- Dropdowns open the app's own menu (same style as the shared picker, with a check on the current choice, keyboard and type-ahead) instead of the OS list; the select element itself is unchanged, touch devices keep the OS picker, and `data-native-menu` opts out.
