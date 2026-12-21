@@ -1222,6 +1222,7 @@ const UI_MESSAGES_EN = {
   "はじめにを開く": "Open setup guide",
   "閉じる": "Close",
   "本文に戻る": "Back to text",
+  "マーカー": "Highlight",
   "会話を開く": "Open conversation",
   "Markdown 原文で編集": "Edit Markdown source",
   "書式付き表示に戻す": "Show formatted Markdown",

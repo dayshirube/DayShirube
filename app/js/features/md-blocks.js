@@ -136,6 +136,8 @@ function mdbCreate(opts = {}) {   // opts.items(S): 「/」のメニューに足
     { ...panel("CAUTION"), label: tr("警告のパネル"), keys: "error caution panel けいこく ぱねる" },
     { k: "expand", label: tr("展開（たたむ）"), keys: "expand toggle details てんかい たたむ", icon: svg("M9 6l6 6-6 6"), run: () => insertBlocks((sch) => [sch.nodes.blockQuote.create(null, [para(sch, `[!EXPAND]- ${tr("詳細")}`), para(sch, "")])], [0, 1]) },
     { k: "toc", label: tr("目次"), keys: "toc contents もくじ mokuji", icon: svg("M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01"), run: () => insertBlocks((sch) => [para(sch, "[TOC]"), para(sch, "")], [1]) },
+    // ==text== (md-mark.js): type the words between the marks
+    { k: "mark", label: tr("マーカー"), keys: "mark highlight まーかー けいこう", icon: svg("M9 15l-3 3h4l1.5-1.5M9 15l6.5-6.5 3 3L12 18M9 15l3 3M4 21h16"), run: () => { const v = S.view; const t = v.state.tr.insertText("===="); v.dispatch(t.setSelection(S.ctx.pmState.TextSelection.create(t.doc, t.selection.from - 2))); v.focus(); } },
     { k: "quote", label: tr("引用"), keys: "quote いんよう", icon: svg("M7 7h4v6H7zM13 7h4v6h-4zM8 13l-1 4M14 13l-1 4"), run: () => S.ed.exec("blockQuote") },
     { k: "code", label: tr("コード"), keys: "code こーど", icon: svg("M8 8l-4 4 4 4M16 8l4 4-4 4"), run: () => S.ed.exec("codeBlock") },
     { k: "hr", label: tr("区切り線"), keys: "hr divider line くぎり", icon: svg("M4 12h16"), run: () => S.ed.exec("thematicBreak") },

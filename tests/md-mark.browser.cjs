@@ -47,6 +47,17 @@ const launchChromium = require('./browser-launch.cjs');
   });
   assert.deepEqual(await look(), { marked: ['大事な点'], hidden: 0, text: md });
 
+  // The "/" menu inserts the marks and leaves the cursor between them
+  await page.evaluate(() => MEMO.ed.setMarkdown(''));
+  await page.click('.memo-ed .toastui-editor-ww-container .ProseMirror');
+  await page.keyboard.type('前 /まーかー');
+  await page.locator('.mdb-menu:not([hidden]) button.on').waitFor();
+  assert.equal(await page.locator('.mdb-menu:not([hidden]) button.on').textContent(), 'マーカー');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('要点');
+  assert.equal(await page.evaluate(() => MEMO.ed.getMarkdown()), '前 ==要点==');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ProseMirror .md-mark')].map((x) => x.textContent)), ['要点']);
+
   // Word export: a yellow highlight
   const xml = await page.evaluate(async () => {
     const box = document.createElement('div'); box.className = 'md-body'; box.innerHTML = DOMPurify.sanitize(marked.parse('前==マーカー==後'));
