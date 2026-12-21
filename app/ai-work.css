@@ -289,7 +289,7 @@
 .ai-legend-lines label { cursor:pointer; flex-wrap:nowrap; padding:9px 12px; border-radius:10px; border:1px solid var(--line); font-size:.94em; overflow-wrap:anywhere; }
 .ai-legend-lines label:has(:checked) { background:color-mix(in srgb,var(--series) 7%,transparent); border-color:color-mix(in srgb,var(--series) 40%,var(--line)); }
 .ai-legend-lines svg,.ai-legend-lines input { flex:none; }
-.ai-legend-lines input { accent-color:var(--series); width:16px; height:16px; margin:0; }
+.ai-legend-lines input { accent-color:var(--series); --check:var(--series); width:16px; height:16px; margin:0; }
 .ai-series-period { display:inline-block; color:var(--ink-2); }
 .ai-series-period::before { content:"· "; }
 .ai-trend-cursor { position:absolute; inset-block:0; border-left:1px dashed var(--ink-2); }
