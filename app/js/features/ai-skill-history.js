@@ -10,7 +10,7 @@ function ahSkillCard(row) {
     <a class="btn sm" href="#/toolbox?effects=1&version=${encodeURIComponent(row.id)}">${tr("この変更の前後を見る")} →</a>
     ${row.reverted ? `<p class="ah-meta">${tr("戻し済み")} · ${esc(stamp(row.reverted))}</p>` : ""}
     ${row.detected ? `<p class="ah-meta">${tr("この間に変更がありました。以前の本文は保存されていないため復元できません。")}</p>`
-      : `<div data-ah-preview aria-live="polite"><span>${tr("読み込み中…")}</span></div>`}</article>`;
+      : `<div data-ah-preview aria-live="polite">${loadingShape("lines")}</div>`}</article>`;
 }
 
 function ahChangedLines(diff) {

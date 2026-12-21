@@ -58,7 +58,7 @@ function planShelfHtml() {
   if (!SERVED || (ACCT.error && !ACCT.data)) return "";   // offline: do not show packs as not owned
   if (!ACCT.data) loadAccount();
   const body = !ACCT.data
-    ? `<p class="sub" role="status">${tr("読み込み中…")}</p>`
+    ? loadingShape("lines")
     : `<div class="pk-plan-shelf">${PLAN_PACKS.map((p) => planPackCard(p, planPackFresh("shelf"))).join("")}</div>`;
   return `<section class="pk-section pk-plan" data-plan-shelf>
     <header class="pk-section-head"><div class="pk-section-title"><h2>${tr("プランで入手")}</h2></div></header>

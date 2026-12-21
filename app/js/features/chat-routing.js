@@ -120,7 +120,7 @@ const chatRouting = (() => {
       displayed = supported ? item.id + "/" + mode : "";
       send.textContent = supported ? tr("{0}で送信", {0:item.name}) : tr("送信");
       const result = form.querySelector("[data-route-result]");
-      if (!rows) result.innerHTML = `<span>${tr("読み込み中…")}</span>`;
+      if (!rows) result.innerHTML = loadingShape("lines");
       else if (!item) {
         result.innerHTML = `${tr("候補なし。通知設定と残り枠を確認するか、手動で選んでください。")}
           <div><a href="#/settings?tab=notify">${tr("通知設定")}</a></div>`;

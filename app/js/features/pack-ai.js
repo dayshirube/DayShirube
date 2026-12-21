@@ -126,7 +126,7 @@ function screenAiPaint() {
   screenChat.paint();
   const r = view.dataset.route;
   if (r !== screenAiRoute) { screenAiRoute = r; screenAiMenuClose(); }   // quiet repaints keep the menu open
-  b.hidden = !SERVED || !r || r === "chat";
+  b.hidden = !SERVED || !r || r === "chat" || r === "bots";   // screens that are a chat already: the button would sit on their send button
   if (!b.hidden) {
     const label = tr("「{0}」について AI と話す", { 0: packAiOf(r) ? packDisplayName(packAiOf(r)) : screenAiTitle(r) });
     b.title = label;

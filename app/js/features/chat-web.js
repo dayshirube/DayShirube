@@ -106,7 +106,7 @@ function webRender(wid, state, from) {
     : (info.results || []).map((x) => { let host = ""; try { host = new URL(x.url).host; } catch { /* 表示だけ */ }
       return `<section class="chp-result"><a href="${esc(x.url)}">${esc(x.title || x.url)}</a><small class="sub">${esc(host)}</small>${x.snippet ? `<p>${esc(x.snippet)}</p>` : ""}</section>`; }).join("")}</article>`;
   else if (state === "native") body = `<div class="chat-web-native sub">${tr("読み込み中…")}</div>`;
-  else if (state === "loading") body = `<p class="sub chp-none">${tr("読み込み中…")}</p>`;
+  else if (state === "loading") body = loadingShape("list");
   else if (state === "read") body = `<div class="chat-web-hint">${info.frame_ok ? "" : `<span class="sub">${tr("このサイトはほかのページへの埋め込みを断っているので、本文だけを表示しています。")}</span>`}${openWindow}</div>
     <article class="md-body chp-reader">${W.read?.title ? `<h1>${esc(W.read.title)}</h1>` : ""}${W.read?.html || `<p class="sub">${tr("本文を取り出せませんでした")}</p>`}</article>`;
   else {

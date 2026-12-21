@@ -155,12 +155,12 @@ function extBarPaint() {
     ? `${I.alert}<span><b>${tr("セーフモード")}</b> · ${tr("自分の改造・自作のコード・着せ替えを止めて開いています。")}</span>
       <a class="btn sm" href="?safe#/packs?tab=create">${tr("自分の改造を見る")}</a>
       <button type="button" class="btn sm primary" data-ext-normal>${tr("通常に戻す")}</button>
-      <button type="button" class="icon-btn sm" data-ext-bar-close="safe" aria-label="${tr("閉じる")}">${I.x}</button>`
+      ${closeBtn('data-ext-bar-close="safe"')}`
     : globalThis.extReviewBar?.() ? extReviewBar()
     : broken.length ? `${I.alert}<span>${updated || tr("自分の改造「{0}」でエラーが出ました。", { 0: esc(broken[0].name || broken[0].id) })}</span>
       <button type="button" class="btn sm" data-ext-fix="${esc(broken[0].id)}">${I.spark}${tr("AI に直してもらう")}</button>
       <button type="button" class="btn sm" data-ext-stop="${esc(broken[0].id)}">${tr("止める")}</button>
-      <button type="button" class="icon-btn sm" data-ext-bar-close="${esc(broken[0].id)}" aria-label="${tr("閉じる")}">${I.x}</button>`
+      ${closeBtn(`data-ext-bar-close="${esc(broken[0].id)}"`)}`
     : updated || "";
   if (!html) { bar?.remove(); return; }
   if (!bar) {
@@ -238,7 +238,7 @@ function openDeveloperHelp(kind) {
   dialog.setAttribute("aria-label", title);
   dialog.innerHTML = `<form method="dialog">
     <header class="ask-head"><h3>${esc(title)}</h3>
-      <button type="submit" class="icon-btn" autofocus aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
+      ${closeBtn("autofocus", { cls: "", escKey: true, submit: true })}</header>
     <p class="ask-hint">${body}</p></form>`;
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);

@@ -53,7 +53,7 @@ function mountCodeViewer(host, text, path) {
     <strong>${esc(language)}</strong><span>${tr("{0}行 · 読むだけ", { 0: lines.length.toLocaleString() })}</span>
     <label class="code-search-label">${tr("検索")}<input type="search" data-code-find placeholder="${tr("ファイル内を検索")}" aria-label="${tr("ファイル内を検索")}"></label>
     <label class="code-case"><input type="checkbox" data-code-case>${tr("大文字小文字を区別")}</label>
-    <button class="btn sm" data-code-prev aria-label="${tr("前の検索結果")}">↑</button><button class="btn sm" data-code-next aria-label="${tr("次の検索結果")}">↓</button>
+    <button class="btn sm" data-code-prev aria-label="${tr("前の検索結果")}">${I.chevronUp}</button><button class="btn sm" data-code-next aria-label="${tr("次の検索結果")}">${I.chevronDown}</button>
     <output data-code-count aria-live="polite"></output>
     <label>${tr("行へ")}<input class="code-jump" type="number" min="1" max="${lines.length}" placeholder="1–${lines.length}" aria-label="${tr("移動する行番号")}"></label>
     <button class="btn sm" data-code-jump>${tr("移動")}</button>

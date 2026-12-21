@@ -42,7 +42,7 @@ document.addEventListener("click", (e) => {
     <h3>${tr("外の文章あり")}</h3>
     <p>${tr("この会話で Claude は次を読みました。外の文章には AI への偽の指示が混ざることがあるため、送信・公開・制限を外した実行の前に確認します。")}</p>
     <ul>${sources.map((s) => `<li>${esc(outsideName(s))}</li>`).join("")}</ul>
-    <div class="ask-actions"><button class="btn" autofocus>${tr("閉じる")}</button></div>
+    ${askActions(null, { cancel: tr("閉じる"), cancelAttrs: "autofocus" })}
   </form>`;
   document.body.append(dialog);
   dialog.addEventListener("close", () => dialog.remove(), { once: true });

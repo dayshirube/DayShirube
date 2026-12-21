@@ -105,14 +105,14 @@ function webLibBody() {
   const q = WEBLIB.q.trim().toLowerCase(), tab = WEBLIB.tab;
   const hit = (x) => !q || (x.title || "").toLowerCase().includes(q) || (x.url || x.host || "").toLowerCase().includes(q);
   if (tab === "sites") {
-    if (!WEBLIB.sites) return `<p class="sub chp-none">${tr("読み込み中…")}</p>`;
+    if (!WEBLIB.sites) return loadingShape("list");
     const list = WEBLIB.sites.filter((s) => !q || s.host.toLowerCase().includes(q)).sort((a, b) => a.host.localeCompare(b.host));
     return `<div class="wl-head"><span class="sub">${tr("削除すると、そのサイトからログアウトします。")}</span>${WEBLIB.sites.length ? `<button type="button" class="btn sm danger" data-wl-forget-all>${tr("すべて削除")}</button>` : ""}</div>`
       + (list.length ? list.map(webLibSiteRow).join("") : `<p class="sub chp-none">${tr("データを残しているサイトはありません")}</p>`);
   }
   if (tab === "passwords") {
     const P = WEBLIB.passwords;
-    if (!P) return `<p class="sub chp-none">${tr("読み込み中…")}</p>`;
+    if (!P) return loadingShape("list");
     const items = P.items.filter((x) => !q || x.host.toLowerCase().includes(q) || x.account.toLowerCase().includes(q));
     const never = P.never.filter((h) => !q || h.toLowerCase().includes(q));
     return `<div class="wl-head"><span class="sub">${tr("Mac のキーチェーンに保存。入力は Web のバーの鍵から（Touch ID で確認）")}</span><button type="button" class="btn sm" data-wl-pwapp>${tr("パスワードアプリを開く")}</button></div>`

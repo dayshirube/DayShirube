@@ -582,7 +582,7 @@ const aiDashboard = (() => {
     if (tab==="usage") return tabs;
     const queue = sparePanel();
     const d = SPARE.data;
-    const fallback = `<p class="sub">${SPARE.loading ? tr("読み込み中…") : tr("取得に失敗しました")}</p>`;
+    const fallback = SPARE.loading ? loadingShape("lines") : `<p class="sub">${tr("取得に失敗しました")}</p>`;
     if (tab==="queue") return tabs + (queue || fallback) + (d ? sparePlans.outlook(d) : "");
     const quotas = tab==="stats" ? loadAllowanceRows() : allowanceOverview({
       compact:true, reserve:chatRouting.policies[config().policy][1], sort, footer:diagnostics()

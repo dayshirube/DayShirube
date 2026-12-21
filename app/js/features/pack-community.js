@@ -567,7 +567,7 @@ const packCommunity = (() => {
       if (opened?.el===el) {opened=null;refresh(true);}
     });
     opened={el};
-    el.innerHTML=`<div class="pc-welcome">${tr("読み込み中…")}</div>`;
+    el.innerHTML=`<div class="pc-welcome">${loadingShape("lines")}</div>`;
     showDismissibleDialog(el);
     send("load");
   }

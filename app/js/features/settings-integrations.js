@@ -21,7 +21,7 @@ function settingsIntegrations(x) {
   const slack = settingsSlack(setup === "slack");
   const cards = settingsGcalCard(x) + slack + packSlot("settings.integrations");
   const empty = SLACK.loading ? tr("読み込み中…") : SLACK.error ? tr("読み込めませんでした") : tr("設定済みの連携はありません");
-  return `<section class="int-list reveal" style="--i:0">${cards || `<p class="sub" role="status">${empty}</p>`}</section>`;
+  return `<section class="int-list reveal" style="--i:0">${cards || (SLACK.loading ? loadingShape("rows") : `<p class="sub" role="status">${empty}</p>`)}</section>`;
 }
 
 function settingsGcalCard(x) {

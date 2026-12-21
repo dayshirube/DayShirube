@@ -78,7 +78,7 @@ function settingsSupport() {
     <span class="sub">${tr(SUPPORT.account ? "アカウントの問い合わせ履歴" : "このPCのゲスト履歴")}</span></div>
     ${SUPPORT.canSwitch ? `<button class="btn sm" data-support-scope${disabled}>${tr(SUPPORT.account ? "ゲスト履歴を開く" : "アカウントの履歴を開く")}</button>` : ""}</header>
     ${SUPPORT.tickets.length ? `<div class="support-history"><div data-support-picker="history"></div>${selected ? `<button type="button" class="btn sm" data-support-new${disabled}>${tr("新しく問い合わせる")}</button>` : ""}</div>` : ""}
-    ${selected ? `<div class="support-log" role="log" aria-label="${tr("会話履歴")}">${SUPPORT.messages.map(supportMessage).join("") || tr("読み込み中…")}</div>` : ""}
+    ${selected ? `<div class="support-log" role="log" aria-label="${tr("会話履歴")}">${SUPPORT.messages.map(supportMessage).join("") || loadingShape("lines")}</div>` : ""}
     ${err}<form data-support-form><fieldset${disabled}><label>${tr(selected ? "返信" : "問い合わせ内容")}<textarea id="support-body" name="body" rows="3" maxlength="3000" required>${esc(draft.body)}</textarea></label>
     ${selected ? "" : `<details><summary>${tr("補足情報（任意）")}</summary><div class="support-fields">
       <div data-support-picker="category"></div>

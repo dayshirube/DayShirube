@@ -48,8 +48,8 @@ function packCustomizeDialog(sheet) {
       const name = tr(labels[id]);
       return `<div class="pk-customize-row" data-custom-row="${esc(id)}">
         <label><input type="checkbox" data-custom-visible ${hidden.includes(id) ? "" : "checked"}>${esc(name)}</label>
-        <button type="button" class="btn sm" data-custom-move="-1" aria-label="${esc(tr("{0}を上へ", { 0: name }))}" ${i === 0 ? "disabled" : ""}>↑</button>
-        <button type="button" class="btn sm" data-custom-move="1" aria-label="${esc(tr("{0}を下へ", { 0: name }))}" ${i === order.length - 1 ? "disabled" : ""}>↓</button>
+        <button type="button" class="btn sm" data-custom-move="-1" aria-label="${esc(tr("{0}を上へ", { 0: name }))}" ${i === 0 ? "disabled" : ""}>${I.chevronUp}</button>
+        <button type="button" class="btn sm" data-custom-move="1" aria-label="${esc(tr("{0}を下へ", { 0: name }))}" ${i === order.length - 1 ? "disabled" : ""}>${I.chevronDown}</button>
       </div>`;
     }).join("");
   }

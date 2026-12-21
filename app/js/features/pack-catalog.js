@@ -52,7 +52,7 @@ function packCatalogSection() {
     });
   });
   const status = messages ? ""
-    : !d ? `<p class="sub" role="status">${tr("読み込み中…")}</p>`
+    : !d ? loadingShape("list")
     : `<p class="sub">${tr("配布元を登録すると、ほかの人が作ったパックがここに並びます。")}</p>`;
   const panel = `<div class="pk-urls" id="pk-catalog-sources" ${PACK_CAT.sourcesOpen ? "" : "hidden"}>
     ${urls.map((u) => `<div class="pk-url"><code>${esc(u)}</code><button class="pk-action" type="button" data-pkcat-rm="${esc(u)}">${tr("外す")}</button></div>`).join("")}

@@ -71,8 +71,8 @@ document.addEventListener("click", async (e) => {
   dialog.setAttribute("aria-label", tr("コマンド全文"));
   dialog.innerHTML = `<form method="dialog">
     <h3>${tr("コマンド全文")}</h3>
-    <div class="chat-approve-command-body" aria-live="polite">${tr("読み込み中…")}</div>
-    <div class="ask-actions"><button class="btn" autofocus>${tr("閉じる")}</button></div>
+    <div class="chat-approve-command-body" aria-live="polite">${loadingShape("lines")}</div>
+    ${askActions(null, { cancel: tr("閉じる"), cancelAttrs: "autofocus" })}
   </form>`;
   document.body.append(dialog);
   dialog.addEventListener("close", () => dialog.remove(), { once: true });

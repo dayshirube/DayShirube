@@ -24,7 +24,7 @@ function calendarDetailPaint(detail, keep = false) {
     ${event.link ? `<a class="inline-link" href="${esc(event.link)}" target="_blank" rel="noopener noreferrer">${tr("Google カレンダーで開く")}</a>` : ""}
     <div class="d-sec"><h4>${tr("{0}関連するノート・資料", { 0: I.file })}</h4>
       ${error ? `<p class="sub" role="alert">${esc(error)}</p>` : ""}
-      ${rows ? `<ul class="gcal-links">${rows}</ul>` : links ? `<p class="sub">${tr("紐づけはありません")}</p>` : error ? "" : `<p class="sub">${tr("読み込み中…")}</p>`}
+      ${rows ? `<ul class="gcal-links">${rows}</ul>` : links ? `<p class="sub">${tr("紐づけはありません")}</p>` : error ? "" : loadingShape("lines")}
       ${links ? `<button type="button" class="btn sm primary" data-gcal-pick ${detail.busy ? "disabled" : ""}>${tr("{0}ノート・資料を紐づける", { 0: I.plus })}</button>` :
         error ? `<button type="button" class="btn sm" data-gcal-retry>${tr("再試行")}</button>` : ""}
     </div></section>`, keep);
@@ -75,7 +75,7 @@ async function calendarLinkPicker(detail) {
     <header class="ask-head"><h3>${tr("ノート・資料を紐づける")}</h3>
       ${closeBtn('value="close"', { cls: "", escKey: true, submit: true })}</header>
     <label>${tr("タイトル・ファイル名で検索")}<input type="search" autocomplete="off"></label>
-    <div class="gcal-picker-results" data-gcal-results aria-live="polite">${tr("読み込み中…")}</div>
+    <div class="gcal-picker-results" data-gcal-results aria-live="polite">${loadingShape("lines")}</div>
   </form>`;
   document.body.appendChild(dialog);
   const input = dialog.querySelector("input");

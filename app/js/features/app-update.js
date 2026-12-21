@@ -45,7 +45,7 @@ function appRestoreRow() {
   return `<button type="button" class="set-agent set-about-link" data-app-restore>${I.undo}<span>${esc(tr("前の版（{0}）に戻す", { 0: up.previous }))}</span>${I.arrow}</button>`;
 }
 
-const appUpdateClose = () => `<button class="icon-btn sm" type="button" data-srv-hide title="${tr("閉じる")}" aria-label="${tr("閉じる")}">${I.x}</button>`;
+const appUpdateClose = () => closeBtn("data-srv-hide");
 
 function appUpdateCard(key, { phase, headline, message, acts = "", progress = null }) {
   if (SRVUP.hidden === key) return srvUpHide();

@@ -79,7 +79,7 @@ const chatReview = (() => {
     $$(".ct-source", body).forEach((el, i) => el.ontoggle = async () => {
       if (!el.open) return;
       const result = $("div", el);
-      result.innerHTML = `<span>${tr("読み込み中…")}</span>`;   // In its own span: the loading spinner class must not stay on the result
+      result.innerHTML = loadingShape("lines");   // In its own span: the loading spinner class must not stay on the result
       try { await sourceText(rows[i], result, p); }
       catch { result.textContent = tr("原文で引用を確認できません"); }
     });
@@ -174,7 +174,7 @@ const chatReview = (() => {
     select.onchange = async () => {
       const id = select.value;
       other = null;
-      result.innerHTML = id ? `<span>${tr("読み込み中…")}</span>` : "";
+      result.innerHTML = id ? loadingShape("lines") : "";
       if (!id) return;
       try {
         const history = CH.panes.find(x => x.cur === id)?.msgs || (await apiGet("/api/chat?session=" + encodeURIComponent(id))).history;

@@ -248,9 +248,9 @@ function startBanner() {
   if (startIsDone("hours") && startIsDone("projects")) return startTodayTasks() + startFirstSteps();
   if (localStorage.getItem("focus-start-hide") === "1") return "";
   if (!START.data) return "";
-  return `<div class="readonly-note start-banner" style="background:var(--accent-soft)">${I.target}<span><b>${tr("初めての設定")}</b> ·
+  return `<div class="readonly-note start-banner" style="background:var(--accent-soft)">${I.flag}<span><b>${tr("初めての設定")}</b> ·
     ${tr("次は「{title}」。", { title: esc(startStep(startNext()).title) })}</span><span class="memo-spacer"></span>
-    <a class="btn sm primary" href="#/start">${tr("はじめにを開く / Getting started")}</a>${closeBtn('data-start-hide')}</div>`;
+    <a class="btn sm primary" href="#/start">${tr("はじめにを開く")}</a>${closeBtn('data-start-hide')}</div>`;
 }
 // 初回の設定を途中で閉じた人向け。ホーム（チャット）の空の画面から「はじめに」へ戻れるようにする
 function startHint() {

@@ -30,7 +30,7 @@ function extCheckBar(rec) {
   if (!edits || EXT_BAR.closed.has(EXT_CHECK_EDITS)) return null;
   return `${I.alert}<span>${tr("更新で、本体を直接直した {count} ファイルが元に戻りました。", { count: edits.files.length })}</span>
       <button type="button" class="btn sm" data-ext-edits>${I.spark}${tr("AI に作り直してもらう")}</button>
-      <button type="button" class="icon-btn sm" data-ext-bar-close="${EXT_CHECK_EDITS}" aria-label="${tr("閉じる")}">${I.x}</button>`;
+      ${closeBtn(`data-ext-bar-close="${EXT_CHECK_EDITS}"`)}`;
 }
 
 function extCheckDraft(rec) {
