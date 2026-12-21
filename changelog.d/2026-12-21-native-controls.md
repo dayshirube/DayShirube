@@ -1,1 +1,0 @@
-- Dropdowns, date and time fields, sliders, file pickers and progress bars now use the app's own look (thin chevron, line icons, accent knob, app-style button, rounded accent bar) instead of the browser defaults.

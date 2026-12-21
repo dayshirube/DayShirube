@@ -1,1 +1,0 @@
-- Keep the compact screen chat controls on one row when space is limited.

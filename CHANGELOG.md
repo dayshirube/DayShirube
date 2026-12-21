@@ -5,6 +5,69 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.11.1（2026-12-20）
+- 本体の更新待ちのお知らせを PC・スマホとも1行にし、［詳細］で終わるのを待っているチャットを確かめて、その会話を開けるようにしました。
+- Hover descriptions (title) on any element now use the app's tooltip instead of the browser's; plain elements wait a moment so passing over rows does not flash, icons still show at once.
+- Pack pages in a frame now show the app's tooltip for title too (the tooltip style moved to ui-parts.css).
+- パスワード保管庫を閉じたあとなどに、非表示の吹き出しに登録名が残る問題を修正しました。
+- 録音・録画の文字起こしで、話している人を「話者1」「話者2」と分けられるようにしました。PC の中だけで処理します。
+- 設定から DayShirube AI の利用明細や有料プラン比較、スマホ接続用のアカウントを開きやすくし、AI 設定でも利用枠通知を切り替えられるようにしました。
+- Dropdowns open the app's own menu (same style as the shared picker, with a check on the current choice, keyboard and type-ahead) instead of the OS list; the select element itself is unchanged, touch devices keep the OS picker, and `data-native-menu` opts out.
+- Pack pages shown in a frame (and through the phone relay) now get the app's dropdown menu too.
+- Screen polish: the floating AI button no longer covers the send button on the bot screen; bots that are off keep their emoji colors; the memo vault uses a line lock icon; the setup banner button is no longer bilingual; plan-health and retro show "No record" instead of a big dash and use a lighter target mark on bars; the month calendar is a hairline grid instead of a box per day; launcher apps without their own icon show their first letter on a color from the name.
+- PC の Claude Code・Codex で、別の会話に入力しながら会計帳簿などのパックを裏で読めます。読み取りには画面操作の許可が必要です。
+- Keep the compact screen chat controls on one row when space is limited.
+- AI が画面を操作するとき、別の画面を表示していたら先にその会話へ切り替えてから操作するように
+- Remove and clear (x) buttons now use shared parts too: standalone ones use `closeBtn` with their own label, small ones inside chips, tabs and fields use the new `xBtn` (`mX` on the phone), and search fields show the same thin x instead of the browser's own clear button.
+- メモ帳の文字起こしの時刻を押すと、その箇所から録音・録画を再生できるようにしました。
+- Polished the remaining plain parts: areas that showed only "Loading…" now show the shared loading shape; memo time-slot marks and the vault use line icons instead of emoji; text arrows and +/− buttons (code search, document zoom, pack order) are icons; scrollbars are thin and gray on Windows and Linux; autofilled fields keep the app's colors; color pickers are round swatches; disabled primary buttons turn gray instead of a faded accent.
+- Paired phones can now load the browser-activity and extension-review scripts the phone page asks for (they returned 404 before).
+- メンバーを「会う前の1枚」に。前回の話・宿題・今回話すことを1画面で見返し、話したことを画面かチャットの一言で残せます。人の追加・編集も画面でできます。最後の接点は、会議・催促・話した記録だけで数えるようにしました
+- マイパックに［標準版にする］を追加。標準パックになった自分の版（会計帳簿など）を、記録はそのままで標準版に切り替えられる
+- パックを標準版に切り替えるとき、退避先に以前の個人版がある場合は両方を残して停止するようにしました。
+- パックの画面ファイルの保護指定で別の作業が止まらないようにし、外部パックの検査で作成者に警告するようにしました。本人が指定した保護は維持します。
+- 同梱8パックの公開前検査で見つかった版履歴、リンク、秘密情報の誤検出、一時ファイルの削除範囲を修正しました。
+- 会計帳簿を例に、パックの版の決め方、公開前検査、本人が判断する内容と更新失敗時の復旧を設計案にまとめました。
+- 本体同梱の会計帳簿で、前回の配布物との差分、版の上げ忘れ、変更履歴の不足を公開前に読み取り専用で点検できるようにしました。
+- 別のパックの同名ファイルを Python で編集したり、ログ内でファイル名を比較したりしたときに、保護判定でチャットが止まる問題を修正しました。
+- パックが保護するファイルと別の場所にある同名ファイルを区別し、無関係な作業でチャットが止まる問題を修正。保護のために停止した後の許可待ちも解消。
+- 保護対象とは別の場所にある同名ファイルを調べたあと、無関係な繰り返し処理を続けるとチャットが止まる誤判定を修正しました。
+- パックの保護対象と別のフォルダにある同名ファイルを変数で指定したときの誤停止を減らし、保護で止まった理由を操作履歴に残すようにしました。
+- フォルダ移動に失敗したら終了する指定を付けて別パックの同名ファイルを調べると、チャットが止まる問題を修正しました。
+- Dropdowns, date and time fields, sliders, file pickers and progress bars now use the app's own look (thin chevron, line icons, accent knob, app-style button, rounded accent bar) instead of the browser defaults.
+- The phone screen now uses the same icon set as the PC screens: the Today and Docs tabs, Settings (gear), notifications (bell), warnings, and the tab editor's move buttons match the PC shapes. This also fixes the memo comment "Send" button, which needed the shared icons.
+- On the phone, replacing the message box text from a chat widget asks with the app's confirm sheet instead of the browser's confirm().
+- AI の利用状況や旅のしおりなどの不足していた訳を補い、空き時間、天気、通知のオン・オフなどを10言語で区別できるようにしました。
+- Markdown で脚注（`[^1]` と `[^1]: 説明`）を書けるようにしました。数式を選んでコピーすると書いた式の文字になり、書き方が正しくない式はマウスを乗せると理由が出ます。長い返事の途中でも数式の表示が重くならないようにしました。
+- チャット・資料・メモで数式を表示できるようにしました。`$x^2$` や `$$` の行ではさんで書きます。メモ帳の見たまま編集でも、式が崩れずに残ります。
+- メモ帳と資料の見たまま編集で、文の中の数式（`$x^2$`）も式の形で表示するようにしました。カーソルを当てると書いた文字に戻って直せます。書き方が正しくない式には波線が付きます。
+- 構成図に使うロゴを、コマンドや AI への依頼で素材庫に足せるようにしました。ロゴごとの使用条件も表示します。
+- パックを裏で読むとき、読み込み中にタブが見つからず止まったり、読み込み中の表示だけを返したりする問題を修正しました。
+- 設定のスイッチと時間帯、タスクの期限カレンダーと見積欄を整えました。スマホの下タブはドラッグでも並べ替えられ、狭い画面でもメモの［保存］が1行に収まります。
+- Added 29 icons from Lucide (ISC) so icons match their meaning (bell for notifications, phone for the phone settings, sliders, palette, user, help, info and more), and gave main actions such as Add, Reload, Send and Search an icon.
+- チャットの案内（画面で案内を始める）が、許可の確認などの窓の上でも隠れずに光り、［次へ］も押せるようにしました。案内のカードを見やすくし、案内中は今の手順と［案内を止める］を表示します。光と説明は次の場所へなめらかに移り、案内がタブを押すときはポインターが動いて押して見せます。押すと案内が必要な画面や確認の窓を自分で開き、手順ごとに画面を移ります。
+- Folding sections that showed the browser's triangle now use one shared chevron that rotates when opened (folds with their own marker are unchanged).
+- 改造のコードを許可する画面で、前に許可した版から変わった行だけを確かめられるようにし、変わっていないファイルをたたみました。
+- メモ帳と資料のエディターを、配布元の開発終了にあわせて DayShirube で管理するようにしました。配布元の最後の安全修正を入れ、中の部品も新しくしました。
+- 日英の導入案内で、現在の Mac 版と過去の Windows 試験版を区別しました。
+- チャットと資料で `diagram` の構成図やユースケース図を表示し、部品やシナリオ名を選んで接続や手順を確認できるようにしました。ハブ型・ネットワーク型・立体型・スイムレーン型・自由配置を含む8種類の配置とダークモードに対応しました。
+- メモ帳、資料の編集画面、学習ノートのレッスンでも `diagram` の図を表示できるようにしました。VS Code の標準 Markdown プレビュー用に、同じ図を表示する拡張機能も用意しました。
+- **2026-12-21** 画面のライブラリを上げた（`tools/deps.py update`）: marked 18.3.0 → 18.4.1、dompurify 3.5.0 → 3.5.1、mermaid 12.4.0 → 12.4.1
+- Checkboxes and radio buttons on every screen (desktop, mobile, pack frames) now use DayShirube's own rounded design with a check animation, hover ring and focus outline instead of the OS control; `--check` changes the checked color.
+- PC の Codex でも、依頼ごとに画面操作を許可すると、チャットの右パネルで画面を開いて読み、ボタンを押し、入力できるようにしました。
+- 会計帳簿で旧形式の締め済み月を解除せずに移行できるようにし、公開前検査で中断からの復旧と移行後の締めの維持を確認します。
+- Close (x) buttons now come from one shared part on both the PC and the phone screens (`closeBtn`, new `mClose`), so every close, hide and fold button has the same size, label and tooltip. Lone "Close" buttons in small dialogs use the shared button row.
+- AI が別の画面からチャットに戻った直後に右パネルが閉じる不具合と、会話を並べたときに別の会話で画面を開く不具合を修正。
+- チャットの AI が右パネルの画面を開いて読み、押し、入力できるように（最初の1回は承認カード。保存・承認は本人が押す）
+- チャットの返事に「画面の案内」を追加。押すと右に画面が開き、操作する場所が光ってその場に説明が出る（パックの画面でも動く）
+- PC・スマホのチャットで、Codex のブラウザー操作を実行中の表示と結果が分かる折りたたみ行にしました。
+- ファイルの保護でチャットを停止した際に、同じ理由が2回表示される問題を修正。
+- 本体に同梱する全パックの版と変更点をまとめて検査し、組み立て後のファイルの過不足や差し替えも確認できるようにしました。
+- 本体同梱の会計帳簿を公開する前に、架空の帳簿で更新・中断復旧・証憑付きの復元・承認を試し、組み立て後の配布内容も照合できるようにしました。
+- 新しいワークスペースでも会計帳簿の証憑バックアップ・取込・申告の保存が使えるよう、原本と台帳を Git の自動バックアップから外す設定をセットアップで足すようにしました。
+- 割合の棒の太さと色の意味（黄＝注意・赤＝限界）を画面どうしでそろえ、「まだありません」の表示を見やすくしました。メモや資料が空のときは、その場のボタンから始められます。
+- メモ帳の録音・録画を、30日で自動で消さないようにしました。日数を決めて消したいときは、設定ファイルの `recordings_keep_days` に日数を書きます。
+- メモ帳の録音・録画に［文字にする］を付けました。話した内容が時刻つきでメモに入ります。PC の中だけで処理し、音声は外に送りません。
+- メモ帳の録音・録画が、止めたあとメモの中にすぐ出るようにしました。書き始める前のメモで録ったものも自動でメモになり、どのメモにも入っていないものは左の一覧から開けます。
 - 高精度音声入力で、最後に「ありがとうございました」が単独で出たときに聞き直し、誤追加を抑えます。
 - 「プランと利用状況」で登録メールと更新日・解約予定日を確認し、個人 API キーの月の予算目安も同じ画面で設定できるようにしました。
 - 自分の改造の許可を画面上部に移し、本体の更新待ちが重なるときはその下に短く表示するようにしました。

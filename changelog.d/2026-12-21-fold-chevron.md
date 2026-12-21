@@ -1,1 +1,0 @@
-- Folding sections that showed the browser's triangle now use one shared chevron that rotates when opened (folds with their own marker are unchanged).

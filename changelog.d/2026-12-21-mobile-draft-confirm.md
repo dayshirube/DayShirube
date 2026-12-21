@@ -1,1 +1,0 @@
-- On the phone, replacing the message box text from a chat widget asks with the app's confirm sheet instead of the browser's confirm().

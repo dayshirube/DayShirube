@@ -1,1 +1,0 @@
-- Checkboxes and radio buttons on every screen (desktop, mobile, pack frames) now use DayShirube's own rounded design with a check animation, hover ring and focus outline instead of the OS control; `--check` changes the checked color.
