@@ -15,10 +15,6 @@ body:has(#screenChat) #packAiBtn { visibility:hidden }
 #screenChat .chat-ctl { gap:6px; }
 #screenChat .chat-status:not(.on) { display:none; }
 @media(max-width:860px) { #screenChat { bottom:calc(76px + env(safe-area-inset-bottom)); right:14px; width:calc(100vw - 28px); } }
-@container chat-composer (min-width: 500px) {
-#screenChat .chat-ctl > .chat-pick .chat-pick-btn b {position:static; width:auto; height:auto; clip-path:none}
-#screenChat .chat-ctl > .chat-pick .chat-pick-btn {width:auto; padding:0 9px; gap:5px}
-}
 
 #screenChat > header b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #screenChat > header button { flex:none; }
