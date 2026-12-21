@@ -1,0 +1,1 @@
+- Pack pages shown in a frame (and through the phone relay) now get the app's dropdown menu too.

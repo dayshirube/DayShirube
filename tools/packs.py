@@ -89,10 +89,11 @@ FRAME_EXT = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
              ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".woff2": "font/woff2",
              ".webm": "video/webm", ".mp4": "video/mp4"}   # 動画はパックのフォルダの中のものだけ（<video>。外の動画は埋め込めない）
 FRAME_SHARED_ASSETS = {"/pack-sdk.js", "/pack-ui.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js",
-                       "/ui-parts.css", "/loading.css", "/js/core/loading.js", "/vendor/mermaid.min.js"}
+                       "/ui-parts.css", "/loading.css", "/js/core/loading.js", "/js/core/select-menu.js", "/vendor/mermaid.min.js"}
 _SHARED_ASSET_PATTERN = b"|".join(re.escape(path.encode("ascii")) for path in sorted(FRAME_SHARED_ASSETS))
 FRAME_SHARED_REF = re.compile(rb"""(\b(?:src|href)\s*=\s*)(["'])(""" + _SHARED_ASSET_PATTERN + rb""")\2""")
-# DSUI.loading draws with this file. Pages only name pack-ui.js, so it goes in just before that.
+# DSUI.loading draws with loading.js, and select-menu.js gives native <select> the app's menu.
+# Pages only name pack-ui.js, so both go in just before that.
 FRAME_UI_SCRIPT = re.compile(rb"""<script\b[^>]*\bsrc\s*=\s*["']/pack-ui\.js["'][^>]*>""", re.I)
 URL_RE = re.compile(r"^https://[a-z0-9.-]+(:\d+)?$")
 
@@ -653,7 +654,7 @@ def frame_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
     if f.suffix.lower() == ".html":
         # Cloud・Relay では画面と共通部品が接続先ごとのパスの下にある。
         prefix = b"../" * (len(Path(rel).parts) + 1)
-        body = FRAME_UI_SCRIPT.sub(lambda m: b'<script src="/js/core/loading.js"></script>' + m[0], body, count=1)
+        body = FRAME_UI_SCRIPT.sub(lambda m: b'<script src="/js/core/loading.js"></script><script src="/js/core/select-menu.js"></script>' + m[0], body, count=1)
         body = FRAME_SHARED_REF.sub(lambda m: m[1] + m[2] + prefix + m[3][1:] + m[2], body)
         body = frame_guard(body)
     return body, mime, csp
