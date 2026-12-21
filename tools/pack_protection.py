@@ -1,6 +1,7 @@
 """Match pack protection rules against literal paths, without executing shell input."""
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 import re
 import shlex
@@ -73,17 +74,20 @@ class PackPaths:
                 command = argv[2]
             if re.fullmatch(r"\s*(?:echo|printf)\s+[^;|&<>$`\n]+", command):
                 return ""
-            # A quoted Python here-document is opaque. Never ignore a protected
-            # name in the body, or interpret Python syntax as shell commands.
-            def opaque(match):
-                if self.mentions(match[0]):
-                    raise ValueError
-                return "python3\n"
-            command = re.sub(r"(?ms)(?:^|(?<=;))[ \t]*python3 - <<'([A-Za-z_][A-Za-z_0-9]*)'\n.*?^\1[ \t]*(?:\n|$)", opaque, command)
-            lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>()\n")
-            lexer.commenters = ""
-            lexer.whitespace = " \t\r"
-            lexer.whitespace_split = True
+            # Keep literal Python paths at their original position so preceding
+            # cd commands and later shell operations use the same checks.
+            def python_command(match):
+                if not self.mentions(match[0]):
+                    return "python3\n"
+                paths = self._python_paths(match[2])
+                return shlex.join(["python3", *paths]) + "\n"
+
+            command = re.sub(r"(?ms)(?:^|(?<=;)|(?<=&&))[ \t]*python3 - <<'([A-Za-z_][A-Za-z_0-9]*)'\n(.*?)^\1(?:\n|$)",
+                             python_command, command)
+            if not self.mentions(command):
+                return ""
+            lexer = self._path_tokens(command)
+            expect_exit = False
             folders = {"PWD": str(cwd)} if cwd and cwd.is_absolute() else {}
             previous = None
             words = []
@@ -101,6 +105,13 @@ class PackPaths:
                 args, words = words, []
                 prior, separator = separator, word.strip()
                 simple = word.strip() in ("", ";", "&&")
+                if expect_exit:
+                    # Only an unconditional exit makes failure to cd terminal.
+                    if (separator not in ("", ";") or args[0] != "exit"
+                            or len(args) > 2 or (len(args) == 2 and not re.fullmatch(r"[0-9]+", args[1]))):
+                        return unknown
+                    expect_exit = False
+                    continue
                 # Only unconditional, stand-alone assignments at the start.
                 if prefix and simple and word.strip() != "&&":
                     if args == ["umask", "077"]:
@@ -125,7 +136,8 @@ class PackPaths:
                     dest = args[2:] if args[1:2] == ["--"] else args[1:]
                     if dest[-2:] == [">", "/dev/null"]:
                         dest = dest[:-2]
-                    if prior not in ("", ";", "&&") or not simple or len(dest) != 1:
+                    expect_exit = separator == "||"
+                    if prior not in ("", ";", "&&") or not (simple or expect_exit) or len(dest) != 1:
                         return unknown
                     raw = dest[0]
                     if not raw or "{" in raw.replace("${", ""):
@@ -165,9 +177,78 @@ class PackPaths:
                             return unknown
                         if self.matches(literal, cwd):
                             return "pack_path"
-            return "" if found else unknown
+            return "" if found and not expect_exit else unknown
         except (OSError, ValueError, RuntimeError):
             return unknown
+
+    def _path_tokens(self, command: str) -> list[str]:
+        """Keep every pipeline through the last mention, excluding unrelated later checks."""
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>()\n")
+        lexer.commenters = ""
+        lexer.whitespace = " \t\r"
+        lexer.whitespace_split = True
+        words = list(lexer)
+        end = len(words)
+        for i in reversed(range(len(words))):
+            if self.mentions(words[i]):
+                return words[:end]
+            if words[i] in (";", "\n", ";\n"):
+                end = i + 1
+        raise ValueError
+
+    def _python_paths(self, body: str) -> list[str]:
+        """Recognize simple pathlib edits and text comparisons without running Python."""
+        if len(body) > 100_000:
+            raise ValueError
+        try:
+            tree = ast.parse(body)
+        except SyntaxError as exc:
+            raise ValueError from exc
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        paths = []
+        bindings = set()
+        compared = False
+        for node, parent in parents.items():
+            if isinstance(node, ast.Call):
+                # Unknown calls can change the directory or reinterpret a path.
+                if isinstance(node.func, ast.Name) and node.func.id in {"Path", "open", "print", "str", "len"}:
+                    continue
+                if isinstance(node.func, ast.Attribute) and node.func.attr in {
+                    "read_text", "write_text", "replace", "index", "join", "get", "loads", "glob",
+                }:
+                    continue
+                raise ValueError
+            if not isinstance(node, ast.Constant) or not isinstance(node.value, str) or not self.mentions(node.value):
+                continue
+            if (isinstance(parent, ast.Compare) and parent.left is node and len(parent.ops) == 1
+                    and isinstance(parent.ops[0], (ast.In, ast.NotIn)) and _stem(node.value) in self.names):
+                compared = True
+                continue
+            if not (isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name)
+                    and parent.func.id in {"Path", "open"} and parent.args[:1] == [node]
+                    and re.fullmatch(r"[\w./ -]+", node.value)):
+                raise ValueError
+            if parent.func.id == "Path":
+                use = parents[parent]
+                if len(parent.args) != 1 or parent.keywords:
+                    raise ValueError
+                if isinstance(use, ast.Assign) and len(use.targets) == 1 and isinstance(use.targets[0], ast.Name):
+                    bindings.add(use.targets[0].id)
+                elif not _text_access(use):
+                    raise ValueError
+            paths.append(node.value)
+        # Do not let a relative path be joined to a different root later.
+        for node, parent in parents.items():
+            if (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+                    and node.id in bindings and not _text_access(parent)):
+                raise ValueError
+        if not paths and not compared:
+            raise ValueError
+        return paths
+
+
+def _text_access(node):
+    return isinstance(node, ast.Attribute) and node.attr in {"read_text", "write_text"}
 
 
 def _expand(value, folders):
