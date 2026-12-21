@@ -110,6 +110,10 @@ You can follow the review on GitHub. For a new version, raise the version number
 
 ## See versions and forks
 
+Core developers can ask desktop chat for a bundled pack review card. Open **Changes and findings** to see each pack’s changes and blockers, or **Report details** for rehearsal results. Review and hold buttons add a draft to your message. They do not send it, approve a release or publish anything.
+
+Choose **Draft AI review request** and send the draft to ask the current chat to examine outstanding findings. The new card separates suggested fixes, decisions for you, unreviewed items and findings explained by AI. You can resume from that card. An explanation never replaces a required check or your approval.
+
 In **Create**, press a pack’s name for its **Version history** and **Forks**. Press a point for details, or to add that version.
 
 | Label | What you can do |

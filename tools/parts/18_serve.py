@@ -269,7 +269,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -576,6 +576,20 @@ def serve(port: int = 8765) -> None:
                                      "last": people_index.last_minutes(q.get("name") or [], minutes)})
                 elif u.path == "/api/activity":   # その日の実績: AI と作業していた時間帯（今日タブの右の列。tools/activity.py）
                     self._json(200, {"blocks": day_activity_blocks(to_date((q.get("date") or [""])[0] or dt.date.today().isoformat()))})
+                elif u.path == "/api/pack-release-card":
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                        return True
+                    import chat_development, pack_release_card
+                    try:
+                        source = chat_development.source(APP, work_folders())
+                        if not source:
+                            raise ValueError("no development checkout")
+                        card = pack_release_card.load(source, q.get("report", [""])[0], q.get("sha256", [""])[0])
+                    except (ValueError, OSError, RecursionError):
+                        self._json(404, {"error": "report unavailable"})
+                    else:
+                        self._json(200, card)
                 elif u.path == "/api/pack-catalog":   # パックの置き場の一覧（tools/pack_catalog.py。?cached=1 で控えだけ）
                     import pack_catalog, pack_revoke
                     listed = pack_catalog.listing(ROOT, refresh=(q.get("cached") or [""])[0] != "1")

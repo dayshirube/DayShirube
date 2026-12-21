@@ -7,6 +7,8 @@
   python3 tools/release.py article [<版>]        リリースノートの記事（app/releases/）を点検し、GitHub のリリース文（英語・日本語）にして表示
   python3 tools/release.py prepush [--no-tests] push の前の仕上げ: changelog.d/ をまとめてコミットし、個人の情報・構文・テストを二重チェック（tools/prepush.py）
   python3 tools/release.py check-packs --previous <bridge> [--built <bridge>]  同梱パックをまとめて比較する（公開しない）
+  python3 tools/release.py pack-card <report.json>        同梱パックの公開判断カードを作る
+  python3 tools/release.py pack-review <report.json> [--from <answers.json>]  AI の確認項目を出力し、回答から別のカードを作る
   python3 tools/release.py build               dist/DayShirube-<版>.zip を作る（Git で管理しているファイルだけ。個人のデータは入らない）
   python3 tools/release.py update <zip> [--yes] [--force]
                                                ZIP で本体を入れ替える。ワークスペース（データ・拡張・会話）には触らない。
@@ -316,6 +318,12 @@ def main(argv: list[str]) -> int:
             return 1
         print(release_articles.github_text(v), end="")
         return 0
+    if cmd == "pack-review":
+        import pack_ai_review
+        return pack_ai_review.cli(APP, argv[1:])
+    if cmd == "pack-card":
+        import pack_release_card
+        return pack_release_card.cli(APP, argv[1:])
     if cmd == "check-packs":
         import pack_release_check
         return pack_release_check.cli(["--all", "--release", *argv[1:]])

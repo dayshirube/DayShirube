@@ -20,7 +20,30 @@ const chatReview = (() => {
     }
     return spec;
   }
+  const validReport = ref => typeof ref?.report === "string" && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\.json$/.test(ref.report)
+    && typeof ref.sha256 === "string" && /^[0-9a-f]{64}$/.test(ref.sha256);
+  function releaseCards(root) {
+    for (const code of root.querySelectorAll("pre > code.language-packrelease")) {
+      if (code.closest("blockquote") || code.textContent.length > 512) continue;
+      let ref;
+      try { ref = JSON.parse(code.textContent); } catch { continue; }
+      if (!validReport(ref)) continue;
+      const el = document.createElement("ds-pack-release");
+      el.dataset.report = ref.report;
+      el.dataset.sha256 = ref.sha256;
+      el.textContent = tr("公開前の検査結果を照合中…");
+      // The reply is serialized before insertion. Upgrade existing and future cards together.
+      if (!customElements.get("ds-pack-release")) import("./chat-pack-release.js").catch(() => {
+        document.querySelectorAll("ds-pack-release").forEach(card => {
+          card.textContent = tr("保存した検査結果と照合できません。公開判断カードを作り直してください。");
+        });
+      });
+      code.parentElement.replaceWith(el);
+    }
+  }
+
   function decorate(root) {
+    releaseCards(root);
     for (const [type, [key, title]] of Object.entries(types)) {
       for (const code of root.querySelectorAll("pre > code.language-" + type)) {
         const spec = parse(type, code.textContent);
@@ -187,5 +210,5 @@ const chatReview = (() => {
     if (!options.length) result.textContent = tr("比較する別の会話がありません");
     else if (options.includes(preset)) { select.value = preset; pick.set(preset); select.onchange(); }
   }
-  return { decorate, decisions, review, compare };
+  return { decorate, decisions, review, compare, validReport };
 })();

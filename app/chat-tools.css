@@ -130,3 +130,50 @@ dialog.ct-speech-settings { width: min(380px, calc(100% - 24px)); }
 .ct-talk-bar > svg { width: 18px; height: 18px; color: var(--accent); }
 .ct-talk-bar[data-phase=listening] > svg { color: var(--critical); }
 .ct-talk-bar [data-talk-end] { margin-left: auto; color: var(--serious); }
+
+/* A local comparison in a chat reply. Keep narrow split panes readable. */
+ds-pack-release {
+  display: block; box-sizing: border-box; width: min(100%, 640px); min-width: 0; margin: 12px 0;
+  padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); line-height: 1.55; font-size: calc(14px * var(--fs, 1));
+  overflow-wrap: anywhere; container-type: inline-size;
+  --prc-state: light-dark(#8b5206, #f6c976);
+}
+ds-pack-release[data-state="blocked"] { --prc-state: light-dark(#af3027, #ffaba1); }
+ds-pack-release[data-state="compared"] { --prc-state: var(--accent); }
+.prc-head, .prc-actions, .prc-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.prc-head { font-size: 1.12em; }
+.prc-head svg { width: 20px; height: 20px; color: var(--accent); }
+.prc-head span { margin-left: auto; padding: 3px 10px; border-radius: 20px; font-size: .82em; font-weight: 650;
+  color: var(--prc-state); background: color-mix(in srgb, var(--prc-state) 10%, transparent); }
+.prc-meta, .prc-checks, .prc-info { font-size: .91em; color: var(--ink-2); }
+.prc-meta { margin-top: 5px; }
+.prc-counts { margin: 14px 0; gap: 0; border-radius: 10px; background: var(--surface-2); padding: 10px 0; }
+.prc-counts > div { flex: 1 1 60px; display: grid; text-align: center; color: var(--ink-2); font-size: .92em; }
+.prc-counts > div + div { border-left: 1px solid var(--line); }
+.prc-counts b { color: var(--ink); font-size: 1.55em; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.prc-title { font-weight: 650; }
+.prc-checks { margin: 4px 0 12px; }
+.prc-alert, .prc-row strong { color: var(--prc-state); }
+.prc-alert { margin-bottom: 8px; }
+ds-pack-release summary { cursor: pointer; padding: 9px 0; font-weight: 550; }
+ds-pack-release summary:hover { color: var(--accent); }
+.prc-details, .prc-row { border-top: 1px solid var(--line); }
+.prc-rows { max-height: min(44vh, 380px); overflow: auto; overscroll-behavior: contain; padding-inline: 6px; }
+.prc-row summary { font-size: .95em; }
+.prc-row summary > * { margin-right: 5px; }
+.prc-row summary span { color: var(--ink-2); font-weight: normal; }
+.prc-row em { font-style: normal; color: var(--accent); }
+.prc-info { padding: 0 8px 12px; }
+.prc-items { margin: 8px 0; }
+.prc-items b { color: var(--ink); }
+.prc-ai { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.prc-group { border-top: 1px solid var(--line); margin-top: 5px; }
+.prc-group[data-verdict="fix"] summary { color: light-dark(#af3027, #ffaba1); }
+.prc-group[data-verdict="decision"] summary { color: light-dark(#8b5206, #f6c976); }
+.prc-group .prc-items > div { margin-top: 3px; color: var(--ink); }
+.prc-actions { padding: 12px 0 3px; border-top: 1px solid var(--line); }
+@container (max-width: 350px) {
+  .prc-actions > button { width: 100%; white-space: normal; height: auto; }
+  .prc-head { font-size: 1em; }
+}
