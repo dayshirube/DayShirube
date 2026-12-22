@@ -50,7 +50,7 @@ class ChatNotification(unittest.TestCase):
                         self.assertEqual(show.call_args.args, ("チャットの返答が届きました", "テスト"))
                         self.assertEqual(show.call_args.kwargs["url"], "http://localhost:8765/#/chat?session=chat-session")
                         self.assertIs(show.call_args.kwargs["sound"], sound)
-            self.assertEqual(notification_history.status(Path(folder))["unread"], len(cases))
+            self.assertEqual(notification_history.status(Path(folder))["unread"], 1)   # one conversation, one row
 
     def test_failed_turns_are_in_the_bell_and_stopped_turns_are_not_failures(self):
         with TemporaryDirectory() as folder, patch.object(tasks, "GEN", Path(folder)), \
@@ -106,6 +106,40 @@ class ChatNotification(unittest.TestCase):
             self.assertEqual([i["id"] for i in status["items"]], ["approval", "failed"])
             read = notification_history.status(folder, read_through=status["through"], approvals=[approval])
             self.assertEqual(read["unread"], 0)
+
+    def test_one_row_per_conversation_and_per_task_deadline(self):
+        with TemporaryDirectory() as folder:
+            folder = Path(folder)
+            notification_history.record(folder, [
+                ("due-soon", "due-soon", "Quote", "MISC-1"), ("due", "due", "Quote", "MISC-1"),
+                ("followup", "followup", "Quote", "MISC-1"),
+                ("a1", "chat", "A", "a"), ("a2", "chat-failed", "A", "a"), ("b1", "chat", "B", "b"), ("a3", "chat", "A", "a"),
+                ("x", "chat-failed", "No conversation", ""), ("y", "chat-failed", "No conversation", ""),
+            ])
+            status = notification_history.status(folder)
+            self.assertEqual([i["id"] for i in status["items"]], ["y", "x", "a3", "b1", "followup", "due"])
+            self.assertEqual(status["unread"], 6)
+            self.assertEqual(notification_history.status(folder, read_through=status["through"])["unread"], 0)
+
+    def test_many_replies_do_not_push_deadlines_out(self):
+        with TemporaryDirectory() as folder:
+            folder = Path(folder)
+            notification_history.record(folder, [("due", "due", "Quote", "MISC-1")])
+            notification_history.record(folder, [(f"c{n}", "chat", "Chat", f"s{n}") for n in range(150)])
+            items = notification_history.status(folder)["items"]
+            self.assertEqual(len(items), notification_history.HISTORY_LIMIT + 1)
+            self.assertEqual(items[-1]["id"], "due")
+
+    def test_reading_a_conversation_clears_only_its_replies(self):
+        with TemporaryDirectory() as folder, patch.object(tasks, "GEN", Path(folder)), patch.object(tasks, "CHAT_JOBS", {}):
+            notification_history.record(Path(folder), [
+                ("a1", "chat", "A", "a"), ("a2", "chat-failed", "A", "a"), ("b1", "chat", "B", "b"), ("due", "due", "Quote", "MISC-1"),
+            ])
+            status = tasks.notify_history_status({"action": "read-chat", "sessions": ["a", "MISC-1"]})
+            self.assertEqual({i["id"]: i["seen"] for i in status["items"]}, {"a2": 1, "b1": 0, "due": 0})
+            for sessions in (None, "a", [1], [""], ["x" * 201]):
+                with self.assertRaises(ValueError):
+                    tasks.notify_history_status({"action": "read-chat", "sessions": sessions})
 
     def test_each_os_uses_its_own_selected_sound(self):
         pref = {"notify_sound_name": "Pop", "notify_sound_windows": "Reminder"}

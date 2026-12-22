@@ -219,6 +219,8 @@ If sound from the speakers interrupts the reading, use earphones.
 Meetings, due dates, and AI chats that need approval or have finished are listed under the bell at the top right.
 
 - Press one to open the event, task or chat it came from.
+- Approvals, deadlines and anything else waiting for you come first, under **Needs your attention**.
+- Each conversation takes one line, and reading it in Chat clears it from the bell too.
 - Reminders before a due date come on the last working day before it (Friday for something due Monday).
 - Choose sounds in [Settings → Notifications](#/settings?tab=notify) and check them with **Send a test notification**. If nothing arrives on a Mac, allow it in System Settings → Notifications.
 - **Show an in-app notification when an AI allowance increases** is there too. With Claude Code, checking uses a little of your allowance.

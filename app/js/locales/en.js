@@ -171,6 +171,8 @@ const UI_MESSAGES_EN = {
   "この種類の通知はありません": "No notifications of this type",
   "すべて既読にする": "Mark all as read",
   "通知はまだありません": "No notifications yet",
+  "確認が必要": "Needs your attention",
+  "ほかの通知": "Other notifications",
   "通知履歴を読み込めませんでした": "Could not load notification history",
   "通知履歴を更新できませんでした": "Could not update notification history",
   "未読": "Unread",

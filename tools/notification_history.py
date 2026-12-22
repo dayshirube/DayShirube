@@ -10,6 +10,12 @@ from pathlib import Path
 HISTORY_LIMIT = 100
 HISTORY_SECONDS = 30 * 24 * 60 * 60
 ALLOWANCE_SECONDS = 180 * 24 * 60 * 60
+# One row per conversation and one deadline row per task: a newer event replaces the older ones in the list.
+LATEST = """seq IN (SELECT MAX(seq) FROM notifications GROUP BY CASE
+    WHEN link = '' THEN id
+    WHEN kind IN ('chat', 'chat-failed') THEN 'chat:' || link
+    WHEN kind IN ('due-soon', 'due', 'overdue') THEN 'due:' || link
+    ELSE id END)"""
 
 
 def _connect(folder: Path):
@@ -156,7 +162,7 @@ def record_allowance(folder: Path, provider: str, label: str, identity: str, rea
             _insert(db, [(event_id(kind, provider, str(max(increases))), kind, label, provider)])
 
 
-def status(folder: Path, items=(), read_ids=(), read_through=None, *, approvals=()) -> dict:
+def status(folder: Path, items=(), read_ids=(), read_through=None, *, approvals=(), read_sessions=()) -> dict:
     approvals = tuple(approvals)
     approval_ids = tuple(item[0] for item in approvals)
     # 許可待ちの既読はタブ間で共有し、回答済みや再起動前のものは一覧・件数から外す。
@@ -165,14 +171,20 @@ def status(folder: Path, items=(), read_ids=(), read_through=None, *, approvals=
     if approval_ids:
         visible += " OR id IN (" + ", ".join("?" for _ in approval_ids) + ")"
         order = "(kind = 'chat-approval') DESC, " + order
+    visible = f"({visible}) AND {LATEST}"
     with closing(_connect(folder)) as db, db:
         _insert(db, chain(items, approvals))
         db.executemany("UPDATE notifications SET seen = 1 WHERE id = ?", ((item,) for item in read_ids))
+        db.executemany("UPDATE notifications SET seen = 1 WHERE NOT seen AND link = ? AND kind IN ('chat', 'chat-failed')",
+                       ((session,) for session in read_sessions))
         if read_through is not None:
             db.execute("UPDATE notifications SET seen = 1 WHERE NOT seen AND seq <= ?", (read_through,))
         rows = [dict(row) for row in db.execute(
-            f"""SELECT id, kind, title, link, created, seen, seq FROM notifications
-                WHERE {visible} ORDER BY {order} LIMIT ?""",
+            # Replies have their own limit, so a busy day of chats never pushes deadlines out of the list.
+            f"""SELECT id, kind, title, link, created, seen, seq FROM (
+                    SELECT *, ROW_NUMBER() OVER (PARTITION BY kind = 'chat' ORDER BY {order}) AS place
+                    FROM notifications WHERE {visible})
+                WHERE place <= ? ORDER BY {order}""",
             (*approval_ids, HISTORY_LIMIT),
         )]
         unread = db.execute(f"SELECT COUNT(*) FROM notifications WHERE NOT seen AND ({visible})", approval_ids).fetchone()[0]

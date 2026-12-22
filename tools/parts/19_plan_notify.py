@@ -118,11 +118,17 @@ def notify_history_status(req: dict | None = None) -> dict:
     items = []
     read_ids = []
     read_through = None
+    read_sessions = []
     if req is None:
         items = _task_notifications(today)
     elif req.get("action") == "read":
         read_ids = req.get("ids")
         if not isinstance(read_ids, list) or len(read_ids) > history.HISTORY_LIMIT or not all(isinstance(x, str) and len(x) <= 1400 for x in read_ids):
+            raise ValueError("通知の指定が不正です")
+    elif req.get("action") == "read-chat":
+        read_sessions = req.get("sessions")
+        if (not isinstance(read_sessions, list) or len(read_sessions) > history.HISTORY_LIMIT
+                or not all(isinstance(x, str) and 0 < len(x) <= 200 for x in read_sessions)):
             raise ValueError("通知の指定が不正です")
     elif req.get("action") == "read-all":
         read_through = req.get("through")
@@ -137,7 +143,8 @@ def notify_history_status(req: dict | None = None) -> dict:
         items.append(history.meeting(today.isoformat(), start, title))
     else:
         raise ValueError("通知の操作が不明です")
-    return history.status(GEN, items, read_ids, read_through, approvals=_chat_approval_notifications())
+    return history.status(GEN, items, read_ids, read_through,
+                          approvals=_chat_approval_notifications(), read_sessions=read_sessions)
 
 
 def notify_chat_url(session: str | None) -> str:

@@ -120,11 +120,25 @@ function notificationCategory(kind) {
   return kind;
 }
 
+// What still needs the user: waiting approvals, and unread deadlines, failures and low allowances.
+function notificationNeedsUser(item) {
+  if (item.kind === "chat-approval") return true;
+  return !item.seen && (item.kind === "chat-failed" || item.kind === DEPLETION_NOTIFICATION || Object.hasOwn(TASK_NOTIFICATION_LABELS, item.kind));
+}
+// Unread replies of conversations that are on the screen right now.
+function notificationSessionsOnScreen(items) {
+  if (document.hidden) return [];
+  const shown = new Set(CH.panes.filter((pane, i) => pane.cur && chatVisible(i)).map((pane) => pane.cur));
+  return [...new Set(items.filter((item) => !item.seen && ["chat", "chat-failed"].includes(item.kind) && shown.has(item.link)).map((item) => item.link))];
+}
+
 function syncNotificationHistory(body) {
   if (!SERVED) return Promise.resolve(false);
   const refresh = async () => {
     try {
       NOTIFICATION_HISTORY.data = await api("/api/notify-history", body);
+      const sessions = notificationSessionsOnScreen(NOTIFICATION_HISTORY.data.items);
+      if (sessions.length) NOTIFICATION_HISTORY.data = await api("/api/notify-history", { action: "read-chat", sessions });
       NOTIFICATION_HISTORY.offline = false;
       approvalTray.discover(NOTIFICATION_HISTORY.data.items);
       await addDepletionAlternatives(NOTIFICATION_HISTORY.data.items);
@@ -132,7 +146,7 @@ function syncNotificationHistory(body) {
       return true;
     } catch (error) {
       NOTIFICATION_HISTORY.offline = true;
-      if (body) toast(tr("通知履歴を更新できませんでした"), "err");
+      if (body && body.action !== "read-chat") toast(tr("通知履歴を更新できませんでした"), "err");
       return false;
     } finally { paintNotificationHistory(); }
   };
@@ -165,7 +179,7 @@ function paintNotificationHistory() {
     [DEPLETION_NOTIFICATION]: "AI の利用枠が残りわずかです",
     ...TASK_NOTIFICATION_LABELS, ...CHAT_NOTIFICATION_LABELS };
   const format = new Intl.DateTimeFormat(uiLocale(), { month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
-  const html = items.map((item) => {
+  const row = (item) => {
     const title = item.kind === DEPLETION_NOTIFICATION ? depletionTitle(item,false) : Object.hasOwn(CHAT_NOTIFICATION_LABELS, item.kind)
       ? chatSess(item.link)?.title || item.title || tr("会話") : item.title;
     const detail = item.kind === "chat-failed" && !item.link ? tr("会話の作成前に失敗しました") : "";
@@ -177,7 +191,10 @@ function paintNotificationHistory() {
       ${detail ? `<small>${esc(detail)}</small>` : ""}
     </button>${item.alternative ? `<button type="button" class="btn sm" data-depletion-switch="${esc(item.id)}" data-agent="${esc(item.alternative.id)}">
       ${esc(depletionActionLabel(item.alternative))}</button>` : ""}</li>`;
-  }).join("");
+  };
+  const mine = items.filter(notificationNeedsUser), rest = items.filter((item) => !notificationNeedsUser(item));
+  const heading = (text) => mine.length && rest.length ? `<li class="notify-history-group"><h4>${tr(text)}</h4></li>` : "";
+  const html = heading("確認が必要") + mine.map(row).join("") + heading("ほかの通知") + rest.map(row).join("");
   if (list.dataset.rendered === html) return;
   list.dataset.rendered = html;
   list.innerHTML = html;
@@ -239,6 +256,13 @@ function bindNotificationHistory(dialog) {
 }
 
 if (SERVED) {
+  // Reading a conversation anywhere in the app also clears it from the bell.
+  window.addEventListener("bridge:chat-read", (event) => {
+    const sid = event.detail?.sid;
+    if (NOTIFICATION_HISTORY.data?.items.some((item) => !item.seen && item.link === sid && ["chat", "chat-failed"].includes(item.kind))) {
+      syncNotificationHistory({ action: "read-chat", sessions: [sid] });
+    }
+  });
   window.addEventListener("focus", () => syncNotificationHistory());
   setInterval(() => { if (!COLUMN_FRAME && !document.hidden) syncNotificationHistory(); }, 30000);
 }

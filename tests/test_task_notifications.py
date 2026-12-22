@@ -24,11 +24,11 @@ class TaskNotifications(unittest.TestCase):
             self.assertEqual(due_items, [(history.event_id("due", "MISC-1", due.isoformat()), "due", "提出", "MISC-1")])
             history.record(folder, due_items)
             overdue = history.status(folder, tasks._task_notifications(due + dt.timedelta(days=1)))
-            self.assertEqual([item["kind"] for item in overdue["items"]], ["overdue", "due"])
+            self.assertEqual([item["kind"] for item in overdue["items"]], ["overdue"])   # the later stage replaces the earlier one
             read = history.status(folder, tasks._task_notifications(due + dt.timedelta(days=2)),
                                   read_ids=[overdue["items"][0]["id"]])
-            self.assertEqual(read["unread"], 1)
-            self.assertEqual([item["kind"] for item in read["items"]], ["overdue", "due"])
+            self.assertEqual(read["unread"], 0)
+            self.assertEqual([item["kind"] for item in read["items"]], ["overdue"])
             self.assertEqual(tasks._task_notifications(due + dt.timedelta(days=31)), [])
             active["status"] = "done"
             self.assertEqual(tasks._task_notifications(due + dt.timedelta(days=2)), [])
@@ -54,7 +54,7 @@ class TaskNotifications(unittest.TestCase):
             ids = [item["id"] for item in status["items"]]
             status = history.status(folder, tasks._task_notifications(holiday), read_ids=ids)
             self.assertEqual(status["unread"], 1)  # 日曜日が期限のタスクの超過だけ
-            self.assertEqual(len([item for item in status["items"] if item["kind"] == "due-soon"]), 2)
+            self.assertEqual(sorted((item["kind"], item["link"]) for item in status["items"]), [("due-soon", "MISC-1"), ("overdue", "MISC-2")])
             self.assertIn((history.event_id("due", active["id"], due.isoformat()), "due", "提出", active["id"]),
                           tasks._task_notifications(due))
 

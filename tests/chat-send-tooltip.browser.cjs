@@ -32,6 +32,9 @@ const launchChromium = require('./browser-launch.cjs');
         read.push(...request.ids);
         for (const item of notifications) if (request.ids.includes(item.id)) item.seen = 1;
       }
+      if (request?.action === 'read-chat') {
+        for (const item of notifications) if (request.sessions.includes(item.link)) { item.seen = 1; read.push(item.id); }
+      }
       if (request?.action === 'read-all') {
         assert.equal(request.through, notifications.length);
         readAll = true;
@@ -101,7 +104,7 @@ const launchChromium = require('./browser-launch.cjs');
     const dialog = page.getByRole('dialog', { name: '通知履歴', exact: true });
     const header = dialog.locator('header');
     const markAll = header.getByRole('button', { name: 'すべて既読にする', exact: true });
-    assert.equal(await dialog.getByRole('heading').count(), 1);
+    assert.equal(await dialog.getByRole('heading', { level: 3 }).count(), 1);
     assert.equal(await header.getByRole('button', { name: '閉じる', exact: true }).count(), 1);
     const settings = dialog.getByRole('link', { name: '通知設定', exact: true });
     await settings.hover();
@@ -113,6 +116,9 @@ const launchChromium = require('./browser-launch.cjs');
     const filters = dialog.getByRole('group', { name: '通知の種類' });
     const items = dialog.locator('[data-notify-item]');
     assert.equal(await items.count(), 4);
+    const groups = dialog.locator('.notify-history-list h4');
+    assert.deepEqual(await groups.allTextContents(), ['確認が必要', 'ほかの通知']);
+    assert.match(await items.last().textContent(), /週報を作る/);
     await filters.getByRole('button', { name: 'AI', exact: true }).click();
     assert.equal(await items.count(), 1);
     assert.match(await items.first().textContent(), /週報を作る/);
@@ -138,7 +144,10 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('#drawer').getByRole('heading', { name: '見積を見直す' }).waitFor();
     await page.getByRole('button', { name: '通知（未読 22 件）', exact: true }).waitFor();
     assert.deepEqual(read, ['overdue', 'followup', 'due-soon']);
-    await page.getByRole('button', { name: '通知（未読 22 件）', exact: true }).press('Enter');
+    // Reading the conversation elsewhere clears it from the bell too
+    await page.evaluate(() => chatReadNotify('sample-chat'));
+    await page.getByRole('button', { name: '通知（未読 21 件）', exact: true }).press('Enter');
+    assert.equal(await groups.count(), 0);
     await filters.getByRole('button', { name: '会議', exact: true }).click();
     await markAll.click();
     await page.getByRole('button', { name: '通知', exact: true }).waitFor();

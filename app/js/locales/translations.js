@@ -877,6 +877,8 @@ const UI_TRANSLATIONS = {
   "この種類の通知はありません": ["没有此类通知", "沒有這類通知", "이 유형의 알림이 없습니다", "Không có thông báo loại này", "No hay notificaciones de este tipo", "Nenhuma notificação deste tipo", "Keine Benachrichtigungen dieser Art", "Aucune notification de ce type"],
   "すべて既読にする": ["全部标为已读", "全部標為已讀", "모두 읽음으로 표시", "Đánh dấu tất cả là đã đọc", "Marcar todo como leído", "Marcar tudo como lido", "Alle als gelesen markieren", "Tout marquer comme lu"],
   "通知はまだありません": ["暂无通知", "目前沒有通知", "아직 알림이 없습니다", "Chưa có thông báo", "Aún no hay notificaciones", "Ainda não há notificações", "Noch keine Benachrichtigungen", "Aucune notification pour le moment"],
+  "確認が必要": ["需要你处理", "需要你處理", "확인 필요", "Cần bạn xem", "Requiere tu atención", "Requer sua atenção", "Erfordert deine Aufmerksamkeit", "À vérifier"],
+  "ほかの通知": ["其他通知", "其他通知", "다른 알림", "Thông báo khác", "Otras notificaciones", "Outras notificações", "Weitere Benachrichtigungen", "Autres notifications"],
   "通知履歴を読み込めませんでした": ["无法加载通知记录", "無法載入通知紀錄", "알림 기록을 불러오지 못했습니다", "Không tải được lịch sử thông báo", "No se pudo cargar el historial de notificaciones", "Não foi possível carregar o histórico de notificações", "Benachrichtigungsverlauf konnte nicht geladen werden", "Impossible de charger l’historique des notifications"],
   "通知履歴を更新できませんでした": ["无法更新通知记录", "無法更新通知紀錄", "알림 기록을 업데이트하지 못했습니다", "Không cập nhật được lịch sử thông báo", "No se pudo actualizar el historial de notificaciones", "Não foi possível atualizar o histórico de notificações", "Benachrichtigungsverlauf konnte nicht aktualisiert werden", "Impossible de mettre à jour l’historique des notifications"],
   "未読": ["未读", "未讀", "읽지 않음", "Chưa đọc", "Sin leer", "Não lida", "Ungelesen", "Non lue"],

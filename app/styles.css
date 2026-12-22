@@ -2893,6 +2893,8 @@ button.chat-doc-crumb:hover { background: var(--surface-2); color: var(--accent)
 .notify-history-filters button { min-height:32px; }
 .notify-history-list { list-style:none; margin:8px 0 0; padding:0; max-height:min(45dvh, 360px); overflow:auto; }
 .notify-history-list li + li { margin-top:4px; }
+.notify-history-group h4 { margin:12px 0 4px; color:var(--ink-2); font-size:calc(12px * var(--fs, 1)); font-weight:600; }
+.notify-history-group:first-child h4 { margin-top:0; }
 .notify-item { display:grid; gap:3px; width:100%; padding:8px 10px; text-align:start; overflow-wrap:anywhere; border-radius:8px; }
 .notify-item:is(:hover,.unread) { background:var(--accent-soft); }
 .notify-item small, [data-notify-history-status] { color:var(--ink-2); font-size:calc(12px * var(--fs, 1)); }
