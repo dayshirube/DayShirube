@@ -1,1 +1,0 @@
-- Apply current dependency advisory reviews to cached results and warning badges.
