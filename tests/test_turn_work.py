@@ -72,9 +72,21 @@ class TurnWorkTests(unittest.TestCase):
 
     def test_the_reply_is_the_one_before_this_message(self):
         history = [{"role": "assistant", "text": "first"}, {"role": "user", "text": "Next one please"}, {"role": "assistant", "text": "already answering"}]
-        self.assertEqual(turn_work.reply_before(history, "Next one please"), "first")
-        self.assertEqual(turn_work.reply_before(history[:1], "Next one please"), "first")
-        self.assertEqual(turn_work.reply_before([], "x"), "")
+        self.assertEqual(turn_work.reply_before(history, "Next one please"), ("first", False))
+        self.assertEqual(turn_work.reply_before(history[:1], "Next one please"), ("first", False))
+        self.assertEqual(turn_work.reply_before([], "x"), ("", False))
+
+    def test_the_judge_is_told_when_the_assistant_was_cut_off(self):
+        said, tool, asked = ({"role": r, "text": x} for r, x in (("assistant", "I start with the page."), ("tool", "ls"), ("user", "Go on")))
+        todo = "【ToDo】\n- [x] Read\n- [>] Write"
+        for i, (history, cut) in enumerate((([said], False), ([said, tool], True), ([said, tool, asked], True), ([tool, said, asked], False),
+                             ([said, {"role": "user", "text": "Hello?"}, asked], True), ([said, {"role": "image", "text": "x"}], False),
+                             ([{"role": "assistant", "text": todo}], True), ([{"role": "assistant", "text": f"{todo}\n{OFFER}"}], False))):
+            with self.subTest(history=[r["role"] for r in history]):
+                self.assertEqual(turn_work.reply_before(history, "Go on")[1], cut)
+                with patch.object(decide, "call", return_value=answers(role="stopped", kind="make")) as call:
+                    self.begin(job=str(i), message="Go on", history=lambda: history)
+                self.assertEqual("was cut off" in call.call_args.args[0], cut)
 
     def test_little_text_is_sent_and_none_is_kept(self):
         with patch.object(decide, "call", return_value=answers(role="new", kind="think")) as call:

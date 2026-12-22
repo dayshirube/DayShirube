@@ -9,9 +9,9 @@ Two things are kept per AI run, beside the seconds, so that AIs can be compared 
   is one of the choices offered by the last reply simply goes on. Others are judged by one Decisions API call after the
   chat has started, so nobody waits for it.
 
-The judge gets the first 800 characters of the message and the last 300 of the reply before it, with secrets removed. It runs
-only with the personal OpenAI key and the automatic skill pick on: both already send such text there. Only the answers are
-kept, in .bridge/attention.sqlite3 for 90 days. It never changes which AI is used.
+The judge gets the first 800 characters of the message and the last 300 of the reply before it, with secrets removed, and
+is told when the assistant was cut off there. It runs only with the personal OpenAI key and the automatic skill pick on: both
+already send such text there. Only the answers are kept, in .bridge/attention.sqlite3 for 90 days. It never changes which AI is used.
 """
 from __future__ import annotations
 
@@ -25,9 +25,11 @@ import time
 import attention
 
 BY = ("person", "default", "auto", "limit")   # limit: moved to another AI because a usage limit was reached
-JUDGE = 2   # raise when the questions change, so that older answers can be told apart
+JUDGE = 3   # raise when the questions change, so that older answers can be told apart
+CUT = "<note>The assistant was cut off here, before it finished this work.</note>\n"
 MESSAGE, REPLY = 800, 300   # a message from a chat beside a screen begins with a line about that screen
 _CHOICES = re.compile(r"```choices\n(.*?)```", re.S)
+_OPEN_ITEM = re.compile(r"^- \[[ >]\]", re.M)
 _COMMIT_LINE = re.compile(r"^(?:自動コミット|Auto commit): \{.*$", re.M)   # written for the app, says nothing about the work
 
 ROLES = [
@@ -67,22 +69,27 @@ def pressed(message: str, reply: str) -> bool:
     return bool(found) and message.strip() in [line[2:].strip() for line in found[1].splitlines() if line.startswith("- ")]
 
 
-def reply_before(history: list[dict], message: str) -> str:
-    """The last reply before this message. The chat may already have written the message itself, or more, to its log."""
+def reply_before(history: list[dict], message: str) -> tuple[str, bool]:
+    """The last reply before this message, and whether the assistant was cut off there: its log ends with a tool call or an
+    unanswered message, or its to-do list still has open items. The chat may already have written the message itself, or more."""
     rows = [(r.get("role"), str(r.get("text") or "").strip()) for r in history if isinstance(r, dict)]
     head = message.strip()[:80]
     last = next((i for i in range(len(rows) - 1, -1, -1) if rows[i][0] == "user"), None)
     if last is not None and head and head in rows[last][1]:
         rows = rows[:last]
-    return next((text for role, text in reversed(rows) if role == "assistant" and text), "")
+    rows = [r for r in rows if r[0] == "tool" or r[0] in ("user", "assistant") and r[1]]
+    reply = next((text for role, text in reversed(rows) if role == "assistant"), "")
+    unfinished = "【ToDo】" in reply and _OPEN_ITEM.search(reply) and not _CHOICES.search(reply)   # offered choices: it had come to an end
+    return reply, bool(reply) and (rows[-1][0] != "assistant" or bool(unfinished))
 
 
-def judge(ws: Path, message: str, reply: str) -> dict:
+def judge(ws: Path, message: str, reply: str, cut: bool = False) -> dict:
     """{"role", "role_p", "kind", "kind_p"} by one Decisions API call. kind only for a new request."""
     import decide
     from secrets_vault import redact
     first = not reply
-    text = ("" if first else f"<reply>\n{redact(_COMMIT_LINE.sub("", reply)).strip()[-REPLY:]}\n</reply>\n") + f"<message>\n{redact(message)[:MESSAGE]}\n</message>"
+    text = CUT if cut else ""   # without it "go on" after an interruption looks like contentment with a finished result
+    text += ("" if first else f"<reply>\n{redact(_COMMIT_LINE.sub("", reply)).strip()[-REPLY:]}\n</reply>\n") + f"<message>\n{redact(message)[:MESSAGE]}\n</message>"
     questions = [KIND_Q] if first else [ROLE_Q, KIND_Q]
     data, sec = decide.call(text, questions, decide._key(ws), timeout=20)
     decide._record(ws, "turn-work", data, sec)
@@ -104,11 +111,11 @@ def _save(ws: Path, job: str, values: dict) -> None:
 
 def _work(ws: Path, job: str, message: str, history, may_ask: bool) -> None:
     try:
-        reply = reply_before(history(), message) if history else ""
+        reply, cut = reply_before(history(), message) if history else ("", False)
         if reply and pressed(message, reply):
             _save(ws, job, {"role": "next", "pressed": 1, "judge": JUDGE})
         elif may_ask and message.strip() and (reply or not history):
-            _save(ws, job, {**judge(ws, message, reply), "judge": JUDGE})
+            _save(ws, job, {**judge(ws, message, reply, cut), "judge": JUDGE})
     except Exception as e:   # no key, no connection, an unreadable log: the turn just stays without an answer
         sys.stderr.write(f"Could not judge the work of a chat turn: {type(e).__name__}\n")
 
