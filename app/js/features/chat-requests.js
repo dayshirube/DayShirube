@@ -128,7 +128,7 @@ function requestGroupCard(rows, body, { bot = false } = {}) {
 // 済んだ依頼（全件が完了し、結果を受けて元の会話が自動で続いたもの。受け取った側は完了したもの）はカードを出さない。
 // 自動再開しない依頼は「結果を入力欄に入れる」が要るので残す
 function requestSettled(group, session) {
-  return group.every((r) => r.state === "done" && (r.target_chat === session
+  return group.every((r) => !r.transfer_error && r.state === "done" && (r.target_chat === session
     || (r.batch_state ? r.batch_state === "done" : r.continuation === "done")));
 }
 
@@ -150,6 +150,9 @@ function chatBotRequestCards(rows, session) {
       <div class="chat-bot-request-body">${r.state === "queued" ? `<div class="sub">${esc([tr("まだ始まっていません"), r.wait && chatRequestWait(r), tr("自動で始まります")].filter(Boolean).join(" · "))}</div>` : ""}<div class="bot-draft">${esc(r.message)}</div>
         ${r.state === "running" && r.ask_approval && r.child_session
           ? `<div data-request-approval="${esc(r.child_session)}"></div>` : ""}
+        ${r.transfer_error ? `<div class="sub">${esc(r.transfer_error === "overlap"
+          ? tr("ほかの作業と重なった変更は、作業フォルダに残しました。")
+          : tr("変更を引き継げませんでした。ファイルは作業フォルダにあります。"))}</div>` : ""}
         ${r.result ? `<div class="md-body">${r.state === "done" ? chatReplyHtml(r.result, D.root, true) : esc(r.result)}</div>` : ""}
         ${(r.continuation_error || (!incoming && group.length === 1 && r.batch_error)) ? `<div class="sub">${esc(r.continuation_error || r.batch_error)}</div>` : ""}
         <div class="chat-bot-request-actions">

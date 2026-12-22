@@ -1058,13 +1058,13 @@ def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str
 
 
 def _chat_commit_development(job: dict, exit_code: int) -> None:
-    import chat_development
+    import chat_delegation, chat_development
     import subprocess
 
     overlap: set = set()
     options: dict = {}
     try:
-        if job.get("development_blocked"):
+        if job.get("development_blocked") and not job.get("delegation_origin"):
             return
         cwd = Path(job["cwd"])
         events = job["events"][job.get("replay_since", 0):]
@@ -1082,6 +1082,9 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
                             path = cwd / event["path"]
                             if path.is_relative_to(cwd):
                                 overlap.add(path.relative_to(cwd).as_posix())
+                if origin := job.get("delegation_origin"):
+                    job["transfer_error"] = chat_delegation.transfer(ROOT, origin, job, events, overlap=overlap, **options)
+                    return
             commit = chat_development.finish_direct(cwd, job["development_baseline"], events, overlap=overlap, **options)
         else:
             source = chat_development.source(APP, work_folders())
@@ -1092,10 +1095,13 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
         error = str(exc)
         if job.get("development_baseline"):
             try:   # keep what was reported for the next turn of this chat
-                before = chat_development.load_held(ROOT, job.get("session"))
-                held = chat_development.hold(cwd, job["development_baseline"], events, error,
-                                             overlap=overlap, previous=before, **options)
-                chat_development.save_held(ROOT, job.get("session"), held)
+                with _CHAT_LOCK:
+                    before = chat_development.load_held(ROOT, job.get("session"))
+                    held = chat_development.hold(cwd, job["development_baseline"], events, error,
+                                                 overlap=overlap, previous=before, **options)
+                    if before.get("branch") == held["branch"]:
+                        held["files"].update(chat_delegation.newly_held(before, job.get("held_at_start")))
+                    chat_development.save_held(ROOT, job.get("session"), held)
                 if held["files"]:
                     error += f" 差分を取り出せる{len(held['files'])}件を、次の返事で再確認します。"
             except (OSError, ValueError, subprocess.SubprocessError) as ex:
@@ -1106,7 +1112,10 @@ def _chat_commit_development(job: dict, exit_code: int) -> None:
             job["events"].append({"k": "development", "commit": commit})
             if job.get("development_baseline"):
                 try:
-                    chat_development.clear_held(ROOT, job.get("session"), cwd, overlap=overlap)
+                    with _CHAT_LOCK:
+                        current = chat_development.load_held(ROOT, job.get("session"))
+                        preserve = chat_delegation.newly_held(current, job.get("held_at_start"))
+                        chat_development.clear_held(ROOT, job.get("session"), cwd, overlap=overlap, preserve=preserve)
                 except (OSError, ValueError, subprocess.SubprocessError) as ex:
                     sys.stderr.write(f"could not clear the files of a held commit: {ex}\n")
 
@@ -1199,12 +1208,15 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
     if (local_controls and req.get("voice_fast") is True and isinstance(req.get("voice_ticket"), str)
             and not req.get("session") and not development and req.get("agent") == "codex"):
         context["voice_ticket"] = req["voice_ticket"]
-    jid = chat_start(str(req.get("message") or ""), req.get("session") or None, req.get("model") or None,
-                     req.get("mode") or "safe", req.get("project") or None, str(req.get("title") or "")[:60] or None,
-                     req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
-                     req.get("active_session"), str(req.get("handoff_note") or "") or None, req.get("effort") or None,
-                     request_id=req.get("request_id"), local_controls=local_controls, development=development,
-                     service_tier=req.get("service_tier"), **context)
+    with _CHAT_LOCK:
+        jid = chat_start(str(req.get("message") or ""), req.get("session") or None, req.get("model") or None,
+                         req.get("mode") or "safe", req.get("project") or None, str(req.get("title") or "")[:60] or None,
+                         req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
+                         req.get("active_session"), str(req.get("handoff_note") or "") or None, req.get("effort") or None,
+                         request_id=req.get("request_id"), local_controls=local_controls, development=development,
+                         service_tier=req.get("service_tier"), **context)
+        if jid in CHAT_JOBS:
+            CHAT_JOBS[jid]["person_sent"] = True
     if phone_delivery is not None and jid in CHAT_JOBS:
         CHAT_JOBS[jid]["phone_watched"] = True   # tools/phone_ai.py reports this one to the phone that sent it
     return jid
@@ -1216,7 +1228,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                ask: bool = True, folder: Path | None = None, request_id: str | None = None, voice_ticket=None,
                local_controls: bool = False, development: bool = False, service_tier: str | None = None,
                place: str | None = None, phone_delivery=None, screen: dict | None = None,
-               voice_fast: bool = False, auto_selected: bool = False) -> str:
+               voice_fast: bool = False, auto_selected: bool = False, delegation_resume: bool = False,
+               delegation_child: tuple[str, dict] | None = None) -> str:
     """folder: 動かすフォルダ（依頼元の会話と同じフォルダで新しい会話を始めるとき。_chat_cwd で確かめた値を渡す）。
     ask: 許可が要る操作を画面の承認カードで聞く（誰も見ていない依頼の処理では False にして、従来どおり断る）。
     DayShirube の会話 ID を、現在の AI のセッション ID に解決して起動する。
@@ -1301,7 +1314,17 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             if not session:
                 raise ValueError("専用ブランチは元の会話で続けてください")
             development = local_controls and mode != "reply" and (claude_like or agent == "codex" or account)
-        baseline = None
+        baseline, held = None, {}
+        delegation_origin = transfer_error = None
+        if delegation_child and (claude_like or agent == "codex" or account):
+            import chat_delegation
+            origin, batch = delegation_child
+            baseline, transfer_error = chat_delegation.child_baseline(source, cwd, batch)
+            if baseline:
+                delegation_origin = origin
+                development = True
+                message += ("\nReport the files for handoff using the auto-commit line. "
+                            "Leave them in the working tree and do not run git commit.")
         if (not development and local_controls and mode != "reply" and source and cwd == source
                 and (claude_like or agent == "codex" or account)):
             import subprocess
@@ -1314,8 +1337,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         import skill_grow
         if mode != "reply":
             chosen_effort, chosen_model = effort, model
-            model = model or defaults["model"] or None
-            effort = effort or defaults["effort"] or None
+            if not delegation_resume:
+                model = model or defaults["model"] or None
+                effort = effort or defaults["effort"] or None
             if model == "auto":   # おまかせ: the depth pick decides the effort unless this chat chose one
                 effort = chosen_effort or None
         codex_like = not claude_like and (agent == "codex" or account)
@@ -1330,7 +1354,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         effects = skill_effects.Request(ROOT, cwd, agent, user_request, local_controls and mode != "reply")
         effects.selection["private"] = effects.private
         skill_hint, skill_ev, picked = "", None, None
-        if handoff_from is None and mode != "reply":   # bot の結果を受けたターンは返事だけを作る
+        if handoff_from is None and mode != "reply" and not delegation_resume:
             try:
                 import skill_pick
                 if claude_like or codex_auto:
@@ -1343,8 +1367,14 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                 pass
         system = skill_grow.guidance(prof) if mode != "reply" else ""
         if development:
-            guidance = chat_development.direct_guidance(held, baseline[4]) if baseline else chat_development.GUIDANCE
+            # The user's own message is shown as they wrote it. Only a resumed turn, whose message is ours, carries the
+            # list of handed-over files there: its system prompt then matches the previous turn and keeps the cache.
+            carried = baseline[4] if baseline else {}
+            guidance = (chat_development.direct_guidance(held, {} if delegation_resume else carried)
+                        if baseline else chat_development.GUIDANCE)
             system = "\n\n".join(filter(None, (system, guidance)))
+            if delegation_resume and carried:
+                message += "\n\n" + chat_development.carried_guidance(held, carried)
         if phone_delivery is not None:
             system = "\n\n".join(filter(None, (system, phone_delivery.guidance())))
         if screen and mode != "reply":
@@ -1364,11 +1394,14 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if agent == "bridge-ai" and request_id:
             options["request_id"] = str(request_id)
         if chat_provider(agent) in ("claude", "codex"):   # 追加した接続も、元の AI の「上限に達したとき」の設定に従う
-            options["auto_handoff"] = not auto_selected and mode != "reply" and chat_quota.handoff_choice(prof, chat_provider(agent)) != "off"
+            options["auto_handoff"] = not auto_selected and not delegation_resume and mode != "reply" and chat_quota.handoff_choice(prof, chat_provider(agent)) != "off"
         if claude_like:
             import chat_plan
+            if delegation_resume:
+                options["fresh_sends"] = True
             # Lean setup (tools/chat_plan.py): never trims a running conversation, so the prompt cache survives
-            options["plan"] = chat_plan.merge(chat_plan.saved(ROOT, resume), picked, bool(resume)) if mode != "reply" else None
+            saved_plan = chat_plan.saved(ROOT, resume) if mode != "reply" else None
+            options["plan"] = chat_plan.merge(saved_plan, picked, bool(resume)) if mode != "reply" else None
             options["plan_how"] = "decisions" if picked else "kept"
             if model == "auto" and options["plan"]:
                 import chat_plan as _cp
@@ -1431,8 +1464,11 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                     sys.stderr.write(f"未使用の専用ブランチを片付けられませんでした: {exc}\n")
             raise
         if jid in CHAT_JOBS:
-            CHAT_JOBS[jid].update(user_request=user_request, new_thread=not session, auto_title=not (session or title), reply_mode=mode, reply_model=model, reply_effort=effort, development=development, development_baseline=baseline)
-        if mode != "reply" and not effects.private:
+            CHAT_JOBS[jid].update(user_request=user_request, new_thread=not session, auto_title=not (session or title),
+                                  reply_agent=agent, reply_mode=mode, reply_model=model, reply_effort=effort,
+                                  development=development, development_baseline=baseline, held_at_start=held,
+                                  delegation_origin=delegation_origin, transfer_error=transfer_error)
+        if mode != "reply" and not effects.private and not delegation_resume:
             try:   # Record only, and only while the attention record is on
                 import skill_pick, turn_work
                 # A model picked by rule is always the same for the same request, so its chance is 1
@@ -1452,7 +1488,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
 def _chat_start_claude(message: str, session: str | None, model: str | None, mode: str,
                        cwd: Path, title: str | None, images, *, thread: str | None, handoff_from: str | None,
                       seg: dict | None = None, through: int | None = None, language: str = "ja", effort: str | None = None,
-                       extra_system: str = "", skill_hint: str = "", auto_handoff: bool = False, skill_notes: bool = False, ask: bool = False,
+                       extra_system: str = "", skill_hint: str = "", auto_handoff: bool = False, skill_notes: bool = False, ask: bool = False, fresh_sends: bool = False,
                        replacement: str | None = None, agent: str = "claude", speed: str | None = None,
                        plan: dict | None = None, plan_how: str = "", effects=None) -> str:
     """画像は文章とまとめ、stream-json で標準入力から渡す。agent: 追加した Claude Code 接続なら、その設定フォルダで動かす。
@@ -1528,7 +1564,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         argv += ["--effort", effort]
     if session:
         argv += ["--resume", session]
-    for d in _chat_mentioned_dirs(message, cwd) if mode != "reply" else []:
+    # A returned result cannot grant access to a folder by mentioning its path.
+    for d in _chat_mentioned_dirs("" if fresh_sends else message, cwd) if mode != "reply" else []:
         argv += ["--add-dir", d]
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
     env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **chat_watch.prepare(GEN, jid), **chat_steps.CLAUDE_ENV, **plan_env)
@@ -1548,7 +1585,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     try:
         if watch_calls:
             guard = chat_outside.Guard(ROOT, lambda: job.get("session") or thread, events.append, can_allow=mode in ("auto", "allow-all"),
-                                       outside=watch_outside, ask_sends=mode != "allow-all")
+                                       outside=watch_outside, ask_sends=mode != "allow-all", fresh_sends=fresh_sends)
             outside_token, outside_env = chat_approve.watch_outside(guard)
             env.update(outside_env)
         if approvals is not None:

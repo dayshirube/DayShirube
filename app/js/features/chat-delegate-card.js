@@ -41,6 +41,7 @@ function chatDelegateDom(root, complete) {
       <div class="chat-delegate-msg">${esc(message)}</div>
       <p class="chat-delegate-note">${esc(ok ? tr("押すと同じフォルダで新しいチャットが動き、終わると結果がこの会話に届いて続きます。")
         : tr("{0} が見つからないため頼めません。", { 0: chatDelegateLabel(to) }))}</p>
+      <p class="chat-delegate-note" data-delegate-review hidden>${esc(tr("結果が戻ると、この会話で確認まで続けます"))}</p>
       <div class="chat-delegate-btns">
         <button type="button" class="btn sm primary" data-delegate-approve ${complete && ok ? "" : "disabled"}>${tr("依頼する")}</button>
         <button type="button" class="btn sm" data-delegate-edit ${complete ? "" : "disabled"}>${tr("直してから頼む")}</button>
@@ -66,7 +67,9 @@ function chatDelegateSync() {
     const rows = session && CHAT_BOT_REQUESTS.bySession.get(session);
     if (!rows) continue;
     const id = chatDelegateId(session, card.dataset.delegateAgent, card.dataset.delegateMessage);
-    const sent = rows.some((r) => r.batch_id === id);
+    const matches = rows.filter((r) => r.batch_id === id);
+    const sent = matches.length > 0;
+    card.querySelector("[data-delegate-review]").hidden = !matches.some((r) => r.resume_review);
     if (sent !== card.classList.contains("sent")) chatDelegateSent(card, sent);
   }
 }

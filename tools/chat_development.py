@@ -138,13 +138,14 @@ def save_held(workspace: Path, session: str | None, held: dict) -> None:
     temp.replace(path)
 
 
-def clear_held(workspace: Path, session: str | None, cwd: Path, *, overlap=()) -> None:
+def clear_held(workspace: Path, session: str | None, cwd: Path, *, overlap=(), preserve=None) -> None:
     """A mixed file can still be dirty after this chat's entire contribution was committed."""
     held = load_held(workspace, session)
     if held and held.get("branch") == _git(cwd, "symbolic-ref", "HEAD").stdout.strip():
         head = _git(cwd, "rev-parse", "HEAD").stdout.strip()
-        remaining = {n: r for n, r in held["files"].items() if n not in overlap}
-        held["files"] = _retryable(cwd, head, _status(cwd), remaining)
+        preserve = preserve or {}
+        remaining = {n: r for n, r in held["files"].items() if n not in overlap and n not in preserve}
+        held["files"] = {**_retryable(cwd, head, _status(cwd), remaining), **preserve}
         save_held(workspace, session, held)
 
 
@@ -152,7 +153,11 @@ def direct_guidance(held: dict, carried: dict) -> str:
     """The standing instructions, plus what the previous turn left uncommitted."""
     if not carried:
         return DIRECT_GUIDANCE
-    return (DIRECT_GUIDANCE + f"\n\n前回の自動コミットは保留になりました（{held.get('reason', '')}）。"
+    return DIRECT_GUIDANCE + "\n\n" + carried_guidance(held, carried)
+
+
+def carried_guidance(held: dict, carried: dict) -> str:
+    return (f"前回の自動コミットは保留になりました（{held.get('reason', '')}）。"
             "次のファイルは前回の報告から変わらず、この会話の差分を取り出せます。"
             "git diff で自分の変更だけであることを確かめ、必要なファイルがそろった機能単位で、今回編集していなくても JSON に含めてください: "
             + json.dumps(sorted(carried), ensure_ascii=False))

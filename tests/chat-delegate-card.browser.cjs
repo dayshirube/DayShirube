@@ -98,6 +98,14 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(request.auto_resume, true);
     assert.match(request.request, /^[0-9a-f]{32}$/);
 
+    const review = card.locator('[data-delegate-review]');
+    assert.equal(await review.isVisible(), false);
+    rows = rows.map(r => ({ ...r, resume_review: 1 }));
+    await review.waitFor({ state: 'visible' });
+    assert.equal(await review.textContent(), '結果が戻ると、この会話で確認まで続けます');
+    rows = rows.map(r => ({ ...r, resume_review: 0 }));
+    await review.waitFor({ state: 'hidden' });
+
     // 依頼直後は親の下で起動を待ち、ID が届いたら同じ位置から会話を開ける。
     const pending = page.locator('[data-chat-open="delegate-fixture"] + .chat-child');
     await pending.getByText('順番待ち').waitFor();

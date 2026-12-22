@@ -8,7 +8,8 @@ const approvalToolName = (name) => (name === "SandboxNetworkAccess" ? tr("イン
 const toolLabel = (name) => (isShellTool(name) ? tr("ターミナル") : approvalToolName(name));
 const approvalHasWords = (card) => isShellTool(card.name) || !!card.summary || !!card.outside?.length || !!card.keyFiles?.length;
 
-const outsideName = (s) => (s === "Web" ? tr("Web 検索など") : s);
+// "delegated result" is what tools/chat_delegation.py records when another chat's result arrives
+const outsideName = (s) => (s === "Web" ? tr("Web 検索など") : s === "delegated result" ? tr("依頼先の結果") : s);
 function outsideNames(sources) {
   const shown = sources.slice(0, 2).map(outsideName).join(tr("、"));
   return sources.length > 2 ? tr("{0} ほか{1}件", { 0: shown, 1: sources.length - 2 }) : shown;

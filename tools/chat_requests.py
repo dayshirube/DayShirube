@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import closing, contextmanager
 import datetime as dt
+import json
 from pathlib import Path
 import sqlite3
 import uuid
@@ -25,9 +26,13 @@ REQUEST_COLUMNS = {
     "target_name": "TEXT",
     "child_session": "TEXT",   # チャットから新しいチャットに頼んだときの、子の会話（session は依頼元のまま）
     "ask_approval": "INTEGER NOT NULL DEFAULT 0",
+    "transfer_error": "TEXT",
 }
+BATCH_COLUMNS = {"resume_settings": "TEXT"}
+
 REQUEST_VIEW = """
-    SELECT r.*, b.state AS batch_state, b.error AS batch_error, b.result AS batch_result, b.proposal_run, b.proposal_index
+    SELECT r.*, b.state AS batch_state, b.error AS batch_error, b.result AS batch_result, b.proposal_run, b.proposal_index,
+           (b.resume_settings IS NOT NULL AND b.state IN ('waiting', 'ready', 'running')) AS resume_review
     FROM requests r LEFT JOIN request_batches b ON b.id = r.batch_id
 """
 
@@ -73,14 +78,14 @@ class ChatRequests:
                     child_session TEXT PRIMARY KEY, request_id TEXT NOT NULL
                 )
             """)
-            columns = {row["name"] for row in db.execute("PRAGMA table_info(requests)")}
-            if REQUEST_COLUMNS.keys() - columns:
-                if not db.in_transaction:
-                    db.execute("BEGIN IMMEDIATE")
-                columns = {row["name"] for row in db.execute("PRAGMA table_info(requests)")}
-                for name, definition in REQUEST_COLUMNS.items():
-                    if name not in columns:
-                        db.execute(f"ALTER TABLE requests ADD COLUMN {name} {definition}")
+            for table, definitions in (("requests", REQUEST_COLUMNS), ("request_batches", BATCH_COLUMNS)):
+                columns = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+                if definitions.keys() - columns:
+                    if not db.in_transaction:
+                        db.execute("BEGIN IMMEDIATE")
+                    columns = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+                    for name in definitions.keys() - columns:
+                        db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definitions[name]}")
             yield db
 
     def _read(self, query, args=()):
@@ -150,16 +155,18 @@ class ChatRequests:
         """, (session, CHAT_TO_BOT, CHAT_TO_CHAT, session))
 
     def enqueue_batch(self, batch_id: str, origin_chat: str | None, origin_bot: dict | None,
-                      targets: list[dict], auto_resume: bool, proposal: tuple[str, int] | None = None) -> None:
+                      targets: list[dict], auto_resume: bool, proposal: tuple[str, int] | None = None, *,
+                      resume_settings: dict | None = None) -> None:
         bot_id = origin_bot["id"] if origin_bot else None
         run, index = proposal or (None, None)
         with self._connect(write_lock=True) as db:
             if proposal and db.execute("SELECT 1 FROM requests WHERE run = ? AND proposal = ?", proposal).fetchone():
                 return
             inserted = db.execute("""
-                INSERT INTO request_batches (id, origin_chat, origin_bot, proposal_run, proposal_index, state)
-                VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-            """, (batch_id, origin_chat, bot_id, run, index, "waiting" if auto_resume else "off")).rowcount
+                INSERT INTO request_batches (id, origin_chat, origin_bot, proposal_run, proposal_index, state, resume_settings)
+                VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+            """, (batch_id, origin_chat, bot_id, run, index, "waiting" if auto_resume else "off",
+                  json.dumps(resume_settings) if resume_settings else None)).rowcount
             if not inserted:
                 prior = db.execute("SELECT origin_chat, origin_bot, proposal_run, proposal_index, state FROM request_batches WHERE id = ?",
                                    (batch_id,)).fetchone()
@@ -221,10 +228,14 @@ class ChatRequests:
                 WHERE id = ? AND state = 'running'
             """, (session, CHAT_TO_CHAT, session, request_id))
 
-    def finish(self, request_id: str, state: str, result: str) -> None:
+    def batch(self, batch_id: str | None) -> dict | None:
+        rows = self._read("SELECT * FROM request_batches WHERE id = ?", (batch_id,))
+        return rows[0] if rows else None
+
+    def finish(self, request_id: str, state: str, result: str, *, transfer_error: str | None = None) -> None:
         with self._connect() as db:
-            db.execute("UPDATE requests SET state = ?, result = ? WHERE id = ? AND state = 'running'",
-                       (state, result, request_id))
+            db.execute("UPDATE requests SET state = ?, result = ?, transfer_error = ? WHERE id = ? AND state = 'running'",
+                       (state, result, transfer_error, request_id))
 
     def finish_bot(self, request_id: str, run: dict) -> None:
         ok = run["state"] == "done"

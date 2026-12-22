@@ -97,6 +97,7 @@ Start another chat without waiting for a reply.
 - **Stop**: press **Stop**.
 - **Rename**: double-click the chat’s name at the top.
 - **More**: the … at the top has **Delegate work**, **Log to task** and **Save as a skill**.
+- **Delegation cards**. When a card says “When the result comes back, this chat will continue through review,” the original chat can review changes and run checks after all the results come back.
 
 ![Only the chats that are replying, need approval or are new](images/chat-running-filter.png)
 

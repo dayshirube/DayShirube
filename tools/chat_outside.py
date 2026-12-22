@@ -215,6 +215,21 @@ def status(ws: Path, thread: str) -> list[str]:
         return list((_load(ws).get(thread) or {}).get("sources") or [])
 
 
+def mark_delegation(ws: Path, thread: str, children, source: str) -> None:
+    with _LOCK:
+        rows = _load(ws)
+        row = rows.setdefault(thread, {})
+        sources = [source]
+        for child in children:
+            sources.extend(rows.get(child, {}).get("sources") or [])
+        sources.extend(row.get("sources") or [])
+        row.update(sources=list(dict.fromkeys(sources))[:MAX_SOURCES],
+                   at=dt.datetime.now().isoformat(timespec="seconds"))
+        _save(ws, rows)
+        if source not in (_load(ws).get(thread) or {}).get("sources", []):
+            raise OSError("Could not retain the outside-text mark")
+
+
 def forget(ws: Path) -> None:
     """Drop what the user allowed for whole conversations. The marks stay."""
     with _LOCK:
@@ -232,10 +247,11 @@ def _ask(reason: str) -> dict:
 class Guard:
     """The mark of one conversation. `thread` returns the conversation id once it is known."""
 
-    def __init__(self, ws: Path, thread, emit, *, can_allow: bool, outside: bool = True, ask_sends: bool = True):
+    def __init__(self, ws: Path, thread, emit, *, can_allow: bool, outside: bool = True, ask_sends: bool = True, fresh_sends: bool = False):
         """outside=False: the user turned the outside-text check off; key files are still asked about.
         ask_sends=False: the user allowed everything. Outside text is still recorded, so the check is back when they switch."""
         self.ask_sends = ask_sends
+        self.fresh_sends = fresh_sends
         self.ws, self.thread, self.emit, self.can_allow, self.outside = ws, thread, emit, can_allow, outside
         self.cwd = str(ws)
         self.native = ""   # a new conversation is known by the AI's session id
@@ -285,7 +301,7 @@ class Guard:
             row = self._row()
             incoming = sources(name, inp)
             combined = incoming and name in _SHELL and re.search(r"[;&|\n]", str(inp.get("command") or ""))
-            allowed = row.get("allowed", []) if self.can_allow else []
+            allowed = row.get("allowed", []) if self.can_allow and not self.fresh_sends else []
             if self.ask_sends and (row.get("sources") or combined) and any(key is None or key not in allowed for key in sends(name, inp)):
                 answer = _ask(REASON)
             if answer and row.get("sources"):
@@ -302,7 +318,7 @@ class Guard:
         keys = sends(name, inp) if read and self.outside else []
         if not keys:
             return [], []
-        return read, keys if self.can_allow and None not in keys else []
+        return read, keys if self.can_allow and not self.fresh_sends and None not in keys else []
 
     def key_card(self, name: str, inp: dict) -> tuple[list[str], list[str]]:
         """(key files to show on the approval card, what allowing them for this conversation stores)."""
