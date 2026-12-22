@@ -168,6 +168,21 @@ class QwenSpeechTest(unittest.TestCase):
             self.assertEqual(out.getvalue(), b"frame\n" * count + b'{"done":true}\n')
             self.assertFalse(recent)
 
+    def test_profile_is_local_and_allowlisted(self):
+        with patch.object(speech, "available", return_value=True), patch.object(
+                speech, "irodori_available", return_value=True), patch.object(speech, "_stream") as stream:
+            for profile in worker.IRODORI:
+                handler = self.request(json.dumps({"text": "test", "profile": profile}).encode())
+                speech.handle(handler)
+                self.assertEqual(stream.call_args.args[0]["profile"], profile)
+            self.assertEqual(stream.call_count, 6)
+            stream.reset_mock()
+            for profile in ("../bad", [], "unknown"):
+                handler = self.request(json.dumps({"text": "test", "profile": profile}).encode())
+                speech.handle(handler)
+                self.assertEqual(handler._json.call_args.args[0], 400)
+            stream.assert_not_called()
+
     def test_probe_does_not_load_model(self):
         handler = self.request(b'{"action":"status"}')
         with patch.object(speech, "available", return_value=True), patch.object(speech, "_start") as start:

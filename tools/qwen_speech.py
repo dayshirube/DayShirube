@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path.home() / ".cache" / "dayshirube" / "qwen3-tts"
 _LOCK = threading.Lock()
 _worker = None
+_worker_iro = False
 _idle = None
 
 
@@ -47,13 +48,16 @@ def _expire():
             _close()
 
 
-def _start(*, prime=False):
-    global _worker
+def _start(*, prime=False, iro=False):
+    global _worker, _worker_iro
+    if _worker is not None and _worker_iro != iro:
+        _close()
     if _worker is None or _worker.poll() is not None:
         _close()
+        _worker_iro = iro
         _worker = subprocess.Popen(
             [str(ROOT / "env/bin/python"), "-I", str(Path(__file__).with_name("qwen_worker.py").resolve()),
-             *(["--prime"] if prime else [])],
+             *(["--irodori"] if iro else ["--prime"] if prime else [])],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             start_new_session=True, env={**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONUTF8": "1"})
     return _worker
@@ -113,7 +117,7 @@ def _stream(request, connection, write):
             _idle = None
         active = False
         try:
-            proc = _start()
+            proc = _start(iro=True) if request.get("profile") else _start()
             proc.stdin.write(json.dumps(request).encode() + b"\n")
             proc.stdin.flush()
             pending = b""
@@ -150,6 +154,13 @@ def _stream(request, connection, write):
             raise
 
 
+def irodori_available():
+    root = ROOT.parent / "irodori-v5-small-8bit"
+    return available() and all((root / f).is_file() for f in (
+        "config.json", "model.safetensors", "dacvae/config.json", "dacvae/model.safetensors",
+        "tokenizer/tokenizer.json", "tokenizer/tokenizer_config.json"))
+
+
 def handle(handler):
     try:
         size = int(handler.headers.get("Content-Length") or 0)
@@ -161,7 +172,15 @@ def handle(handler):
         if req.get("action") == "warmup":
             return handler._json(200, {"started": _warmup()})
         if req.get("action") == "status":
-            return handler._json(200, {"ready": available()})
+            result = {"ready": available()}
+            if req.get("profiles"):
+                result["irodori"] = irodori_available()
+            return handler._json(200, result)
+        profile = req.get("profile")
+        if profile is not None:
+            from qwen_worker import IRODORI
+            if not isinstance(profile, str) or profile not in IRODORI or not irodori_available():
+                raise ValueError
         text, rate = req.get("text"), req.get("rate", 1.08)
         if not isinstance(text, str) or not text.strip() or len(text) > 140:
             raise ValueError
@@ -178,7 +197,10 @@ def handle(handler):
     handler.close_connection = True
     handler.end_headers()
     try:
-        _stream({"text": text, "rate": rate}, handler.connection, handler.wfile.write)
+        request = {"text": text, "rate": rate}
+        if profile:
+            request["profile"] = profile
+        _stream(request, handler.connection, handler.wfile.write)
     except OSError:
         # The client treats a missing completion record as a failed synthesis.
         return

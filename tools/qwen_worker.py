@@ -12,6 +12,18 @@ import time
 from pathlib import Path
 
 
+_IRO_VOICE = "中性的な中音域。硬質で滑らか、輪郭のはっきりした声。"
+_IRO_STYLE = "未来的なAIのシステム音声。感情を抑えて均一な速さで短く区切る。"
+IRODORI = {
+    "03A": (64, _IRO_VOICE, _IRO_STYLE + "音程の上下は最小限にし、平坦な電子案内のように読む。"),
+    "03B": (64, _IRO_VOICE, _IRO_STYLE + "文の間を短くし、きびきびとテンポよく伝える。"),
+    "F1": (42, "低めで芯のある落ち着いた成人女性の声。響きは深く、息漏れは少ない。", "冷静な秘書。淡々と丁寧に、語尾を静かに下げる。"),
+    "F2": (53, "透明感のある、明るく澄んだ中高音の女性の声。", "駅の自動放送のように明瞭で端正。時刻だけ軽く強調する。"),
+    "M1": (93, "低く深みのある大人の男性の声。バリトン。", "冷静な執事。抑揚を抑え、落ち着いて丁寧に伝える。"),
+    "M2": (104, "穏やかで温かみのある中低音の男性の声。", "知的な秘書。自然な速度で明瞭に短く区切って案内する。"),
+}
+
+
 def _dictionary_key(path):
     from importlib.metadata import version
 
@@ -241,9 +253,11 @@ def _render(model, request, emit, commands):
 
     # Keep pitch while changing speed. Read concurrently so neither pipe can fill.
     lower = request.get("lower", False)
+    profile = request.get("profile")
+    hz = 48000 if profile else 24000
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-probesize", "32", "-analyzeduration", "0",
-           "-f", "f32le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
-           "-af", _audio_filter(request["rate"], lower), "-f", "s16le", "-flush_packets", "1", "pipe:1"]
+           "-f", "f32le", "-ar", str(hz), "-ac", "1", "-i", "pipe:0",
+           "-af", _audio_filter(request["rate"], lower), "-ar", "24000", "-f", "s16le", "-flush_packets", "1", "pipe:1"]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as encoder:
         def forward():
             while data := encoder.stdout.read(4800):
@@ -254,14 +268,22 @@ def _render(model, request, emit, commands):
         try:
             mx.random.seed(42)
             quiet = 0
-            for chunk in _generate(model, request["text"], 640, lower=lower):
+            if profile:
+                seed, voice, style = IRODORI[profile]
+                chunks = model.generate(text=request["text"], seed=seed, voice_caption=voice, style_caption=style)
+            else:
+                chunks = _generate(model, request["text"], 640, lower=lower)
+            for chunk in chunks:
                 # The server serializes requests. While decoding, only a
                 # cancellation marker can be waiting on the command pipe.
                 if select.select([commands], [], [], 0)[0]:
                     return False
                 audio = np.asarray(chunk.audio).reshape(-1)
-                if chunk.sample_rate != 24000 or not np.isfinite(audio).all():
+                if chunk.sample_rate != hz or not np.isfinite(audio).all():
                     raise ValueError("Unexpected speech output")
+                if profile:
+                    encoder.stdin.write(audio.astype("<f4").tobytes())
+                    continue
                 # Carry the silence counter across chunks, including at pause boundaries.
                 frames = []
                 for i in range(0, len(audio), 240):
@@ -287,9 +309,9 @@ def synthesize(model, request, output, commands, recent):
     for key in list(recent):
         if now - recent[key][0] >= 300:
             del recent[key]
-    lower = (Path.cwd() / "low-flat-voice").is_file()
+    lower = not request.get("profile") and (Path.cwd() / "low-flat-voice").is_file()
     request = dict(request, lower=lower)
-    key = (hashlib.sha256(request["text"].encode()).digest(), request["rate"], lower)
+    key = (hashlib.sha256(request["text"].encode()).digest(), request["rate"], lower, request.get("profile"))
     if key in recent:
         for packet in recent[key][1]:
             if select.select([commands], [], [], 0)[0]:
@@ -315,7 +337,10 @@ def main():
     with os.fdopen(os.dup(1), "wb", buffering=0) as output:
         os.dup2(2, 1)
         from mlx_audio.tts.utils import load_model
-        if "--prime" in sys.argv:
+        iro = "--irodori" in sys.argv
+        if iro:
+            model = load_model(str(Path.cwd().parent / "irodori-v5-small-8bit"))
+        elif "--prime" in sys.argv:
             # Resolve and validate ffmpeg in parallel with model loading.
             # imageio-ffmpeg memoizes the result for the first real request.
             from concurrent.futures import ThreadPoolExecutor
@@ -327,7 +352,8 @@ def main():
                 probe.result()
         else:
             model = load_voice(Path.cwd() / "model", load_model)
-        _enable_fast_decode(model)
+        if not iro:
+            _enable_fast_decode(model)
         # Don't read ahead: select() must see cancellation sent during startup.
         with os.fdopen(os.dup(0), "rb", buffering=0) as commands:
             if "--prime" in sys.argv:

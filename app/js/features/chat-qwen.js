@@ -7,7 +7,7 @@ export const qwenName = "Ono_Anna · Qwen3-TTS";
 export async function installed() {
   if (!Audio || !uiLocale().startsWith("ja") || !/^https?:$/.test(location.protocol)) return false;
   try {
-    const r = await fetch(endpoint, { method: "POST", headers, body: '{"action":"status"}', signal: AbortSignal.timeout(3000) });
+    const r = await fetch(endpoint, { method: "POST", headers, body: '{"action":"status","profiles":true}', signal: AbortSignal.timeout(3000) });
     return r.ok ? await r.json() : null;
   } catch { return false; }
 }
@@ -16,8 +16,8 @@ export function warmQwen() {
   fetch(endpoint, { method: "POST", headers, body: '{"action":"warmup"}' }).catch(() => {});
 }
 
-async function* frames(text, rate, signal) {
-  const response = await fetch(endpoint, { method: "POST", headers, signal, body: JSON.stringify({ text, rate }) });
+async function* frames(text, rate, signal, profile) {
+  const response = await fetch(endpoint, { method: "POST", headers, signal, body: JSON.stringify({ text, rate, profile }) });
   if (!response.ok) throw Error("Local speech unavailable");
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let pending = "", complete = false;
@@ -49,7 +49,7 @@ function paragraphs(lines) {
   return groups;
 }
 
-export async function readQwen(job, rate) {
+export async function readQwen(job, rate, profile) {
   const controller = new AbortController(), signal = controller.signal;
   const ctx = job.turn?.ctx || new Audio();
   job.closeAudio = (cancel = true) => {
@@ -81,7 +81,7 @@ export async function readQwen(job, rate) {
     const estimate = short ? Math.max(1.6, length * 0.24 / rate) : Math.max(3.5, length * 0.23 / rate);
     let start = ctx.currentTime, seconds = 0, playing = false;
     let firstFrame;
-    for await (const samples of frames(text, rate, signal)) {
+    for await (const samples of frames(text, rate, signal, profile)) {
       while (!signal.aborted && next - ctx.currentTime > 5) await new Promise(r => setTimeout(r, 100));
       if (signal.aborted) return;
       if (!seconds) start = Math.max(start, ctx.currentTime - 0.85);

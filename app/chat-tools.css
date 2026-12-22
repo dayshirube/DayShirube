@@ -189,3 +189,16 @@ ds-pack-release summary:hover { color: var(--accent); }
 .chat-att-x { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .chat-att-x:hover { background: var(--surface-3, var(--surface)); }
 .chat-att-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Japanese local voices. The preview button never changes the selected voice. */
+.ct-speech-settings:has(.ct-iro:not([hidden])) { width: min(470px, calc(100% - 24px)); }
+.ct-iro p { font-size: 12px; line-height: 1.55; }
+.ct-iro-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.ct-iro-grid > div { display: flex; border: 1px solid var(--line); border-radius: 12px; }
+.ct-iro-grid button { border: none; border-radius: 11px; background: transparent; color: var(--ink); cursor: pointer; padding: 9px; }
+.ct-iro-grid [data-style] { flex: 1; text-align: left; font-weight: 600; }
+.ct-iro-grid small { display: block; font-weight: 400; color: var(--ink-2); margin-bottom: 3px; }
+.ct-iro-grid [data-demo] { width: 42px; color: var(--accent); }
+.ct-iro-grid > div:has([data-style][aria-pressed=true]) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.ct-iro-grid button:is(:hover,[aria-pressed=true]) { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.ct-iro-grid [data-style][aria-pressed=true] small::before { content: "✓ "; color: var(--accent); }

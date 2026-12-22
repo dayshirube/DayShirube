@@ -4,10 +4,16 @@ import { replyReader, incomingLines } from "./chat-live-speech.js";
 import "../locales/chat-speech.js";
 import { installed, qwenId, qwenName, readQwen, warmQwen } from "./chat-qwen.js";
 const chatSpeech = (() => {
-  let ready = false;
-  const useQwen = pref => ready && uiLocale().startsWith("ja") && (!pref.voice || pref.voice === qwenId);
+  const styles = [
+    ["03A", "中性", "フラット"], ["03B", "中性", "軽快"],
+    ["F1", "女性", "落ち着き"], ["F2", "女性", "明るさ"],
+    ["M1", "男性", "深い低音"], ["M2", "男性", "穏やか"],
+  ];
+  let ready = false, iro = false, preview;
+  const profile = pref => styles.find(([code]) => pref.voice === "iro:" + code)?.[0];
+  const useQwen = pref => ready && uiLocale().startsWith("ja") && (!pref.voice || pref.voice === qwenId || (iro && !!profile(pref)));
   const qwenRate = pref => pref.qwenRate >= 0.75 && pref.qwenRate <= 1.3 ? Number(pref.qwenRate) : 1.08;
-  const checkVoice = () => installed().then(status => { ready = status?.ready === true; });
+  const checkVoice = () => installed().then(status => { ready = status?.ready === true; iro = ready && status.irodori === true; });
   checkVoice();
   const speaker = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>';
   const square = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>';
@@ -38,6 +44,7 @@ const chatSpeech = (() => {
     dialog.innerHTML = `<form method="dialog"><h2 id="ct-voice-title">${esc(tr("声と速さ"))}</h2><button>${esc(tr("閉じる"))}</button></form>
       <div class="chat-dictation-body">
         <label>${esc(tr("声の種類"))}<select></select></label>
+        <section class="ct-iro" hidden></section>
         <label>${esc(tr("読み上げ速度"))} <output></output><input type="range" min="0.75" max="1.3" step="0.05"></label>
         <label><input type="checkbox" data-ct-auto> ${esc(tr("返事を一文目から自動で読み上げる"))}</label>
         <button type="button" class="ds-btn" data-ct-sample></button>
@@ -45,9 +52,55 @@ const chatSpeech = (() => {
     const select = dialog.querySelector("select"), slider = dialog.querySelector("input");
     const sample = dialog.querySelector("[data-ct-sample]"), auto = dialog.querySelector("[data-ct-auto]");
     const pref = preference();
+    const panel = dialog.querySelector(".ct-iro");
+    function showStyles() {
+      panel.hidden = !iro;
+      if (!iro) return;
+      if (!panel.childElementCount) {
+        panel.innerHTML = `<strong>Irodori · 日本語</strong>
+          <p>▶ で見本を再生。声の名前を押すとこの端末に保存します。</p>
+          <div class="ct-iro-grid">${styles.map(([code, type, name]) =>
+            `<div><button data-style="${code}"><small>${type} · ${code}</small>${name}</button>
+              <button data-demo="${code}" aria-label="${type}・${name}の見本" aria-pressed="false">▶</button></div>`).join("")}</div>
+          <p role="status">見本は標準速度です。返事の読み上げには数秒以上かかります。</p>`;
+        panel.onclick = e => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          if (b.dataset.style) {
+            select.value = "iro:" + b.dataset.style;
+            select.onchange();
+            return;
+          }
+          const active = b.getAttribute("aria-pressed") === "true";
+          stop();
+          if (active) return;
+          const track = new Audio("/voice-samples/" + b.dataset.demo + ".webm");
+          const finish = () => {
+            if (preview !== finish) return;
+            preview = null;
+            track.pause();
+            b.textContent = "▶";
+            b.setAttribute("aria-pressed","false");
+          };
+          preview = finish;
+          track.onended = finish;
+          track.onerror = () => {
+            if (preview !== finish) return;
+            finish();
+            panel.querySelector("[role=status]").textContent = "見本を再生できません。";
+          };
+          b.textContent = "■";
+          b.setAttribute("aria-pressed","true");
+          track.play().catch(track.onerror);
+        };
+      }
+      for (const b of panel.querySelectorAll("[data-style]"))
+        b.setAttribute("aria-pressed", String(b.dataset.style === profile(pref)));
+    }
+    const rateKey = () => useQwen(pref) ? (profile(pref) ? "iroRate" : "qwenRate") : "rate";
     function loadRate() {
       slider.step = useQwen(pref) ? "0.01" : "0.05";
-      slider.value = useQwen(pref) ? qwenRate(pref) : pref.rate || defaultRate();
+      slider.value = rateKey() === "iroRate" ? pref.iroRate || 1 : useQwen(pref) ? qwenRate(pref) : pref.rate || defaultRate();
       rate();
     }
     const rate = () => { dialog.querySelector("output").textContent = Number(slider.value).toFixed(2) + "×"; };
@@ -58,6 +111,9 @@ const chatSpeech = (() => {
       const name = anna ? qwenName : list[0]?.name;
       select.replaceChildren(new Option(name ? tr("自動選択") + " · " + name : tr("この言語で端末内の音声を再生できません"), ""));
       if (anna) select.add(new Option(qwenName, qwenId));
+      if (iro) for (const [code,type,name] of styles)
+        select.add(new Option("Irodori · " + type + " · " + name, "iro:" + code));
+      showStyles();
       for (const v of list) select.add(new Option(v.name + " · " + v.lang, id(v)));
       select.value = Array.from(select.options).some(v => v.value === pref.voice) ? pref.voice : "";
       select.disabled = sample.disabled = !name;
@@ -66,10 +122,15 @@ const chatSpeech = (() => {
     function save() {
       stop();
       rate();
-      pref[useQwen(pref) ? "qwenRate" : "rate"] = Number(slider.value);
-      try { localStorage.setItem(key(), JSON.stringify(pref)); } catch { /* Session storage may be disabled. */ }
+      pref[rateKey()] = Number(slider.value);
+      try { localStorage.setItem(key(), JSON.stringify(pref)); }
+      catch {
+        Object.assign(pref, {voice:"", automatic:false}, preference());
+        refresh();
+        if (iro) panel.querySelector("[role=status]").textContent = "保存できませんでした。端末の保存設定をご確認ください。";
+      }
     }
-    select.onchange = () => { pref.voice = select.value; loadRate(); save(); };
+    select.onchange = () => { pref.voice = select.value; loadRate(); save(); showStyles(); };
     slider.oninput = save;
     auto.onchange = () => { pref.automatic = auto.checked; save(); };
     sample.onclick = () => {
@@ -86,6 +147,7 @@ const chatSpeech = (() => {
     }, 100);
     window.speechSynthesis?.addEventListener?.("voiceschanged", refresh);
     dialog.addEventListener("close", () => {
+      preview?.();
       clearInterval(timer);
       window.speechSynthesis?.removeEventListener?.("voiceschanged", refresh);
       if (current?.b === sample) stop();
@@ -106,6 +168,7 @@ const chatSpeech = (() => {
     b.innerHTML = playing ? square : speaker;
   }
   function stop(cancel = true) {
+    preview?.();
     if (!current) return;
     const job = current;
     current = null;
@@ -215,7 +278,7 @@ const chatSpeech = (() => {
     paint(b, false);
     if (same || VOICE.on || WHISPER.on || WHISPER.starting) return;
     const qwen = useQwen(preference());
-    if (qwen) warmQwen();
+    if (qwen && !profile(preference())) warmQwen();
     const job = begin(b, [], valid, qwen);
     Promise.resolve(text).then(value => {
       if (job !== current) return;
@@ -241,11 +304,12 @@ const chatSpeech = (() => {
     const b = job.b, pref = preference();
     if (!useQwen(pref)) return play(job);
     b.setAttribute("aria-busy", "true");
-    readQwen(job, qwenRate(pref)).then(() => {
+    const code = profile(pref);
+    readQwen(job, code ? Number(pref.iroRate) || 1 : qwenRate(pref), code).then(() => {
       if (job === current) stop(false);
     }).catch(() => {
       if (job !== current) return;
-      if (job.started || pref.voice === qwenId || job.run) return unavailable(job);
+      if (job.started || code || pref.voice === qwenId || job.run) return unavailable(job);
       job.closeAudio?.();
       b.removeAttribute("aria-busy");
       job.closeAudio = null;
@@ -298,7 +362,7 @@ const chatSpeech = (() => {
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const qwen = useQwen(preference());
     if (qwen) {
-      warmQwen();
+      if (!profile(preference())) warmQwen();
       // Unlock Web Audio inside the submit gesture, before any async reply.
       job.stream = incomingLines(job);
       startVoice(job);

@@ -10,7 +10,7 @@ const launch = require("./browser-launch.cjs");
     page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(6000);
     let ready = false;
-    await page.route("**/api/voice/speech", route => route.fulfill({json:{ready}}));
+    await page.route("**/api/voice/speech", route => route.fulfill({json:{ready,irodori:ready}}));
     await page.addInitScript(() => {
       localStorage.setItem("focus-chat-panes", JSON.stringify([{cur:"voice",agent:"codex"}]));
       window.spoken = [];
@@ -124,6 +124,28 @@ const launch = require("./browser-launch.cjs");
     await page.evaluate(() => finishSpeech());
     await page.waitForFunction(() => !document.querySelector("[data-speaking]"));
     assert.equal(await page.evaluate(() => spoken.length),0);
+    await page.locator("[data-ct-voice]").last().click();
+    assert.equal(await panel.locator("[data-style]").count(),6);
+    const demo = panel.locator('[data-demo="03B"]');
+    await page.evaluate(() => {
+      const Audio = window.Audio;
+      window.Audio = function(src) { return window.demoTrack = new Audio(src); };
+    });
+    await demo.click();
+    await page.waitForFunction(() => demoTrack.currentTime > 0 || demoTrack.error);
+    assert.equal(await page.evaluate(() => demoTrack.error?.message || demoTrack.src.split("/").pop()),"03B.webm");
+    assert.equal(await demo.getAttribute("aria-pressed"),"true");
+    assert.equal(await panel.locator("select").inputValue(),"");
+    await panel.locator('[data-style="03A"]').click();
+    assert.equal(await demo.getAttribute("aria-pressed"),"false");
+    assert.equal(await panel.getByRole("slider").inputValue(),"1");
+    await panel.getByRole("button",{name:"閉じる"}).click();
+    await page.locator("[data-ct-voice]").last().click();
+    assert.equal(await panel.locator("select").inputValue(),"iro:03A");
+    await panel.getByRole("button",{name:"試聴する"}).click();
+    await page.waitForFunction(() => audioRequests.at(-1).profile === "03A");
+    await panel.locator("select").selectOption("");
+    assert.equal(await panel.getByRole("slider").inputValue(),"1.12");
     assert.deepEqual(errors,[]);
     console.log("chat-speech ok");
   } finally { await browser.close(); }
