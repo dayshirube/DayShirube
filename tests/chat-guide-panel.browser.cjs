@@ -88,8 +88,25 @@ const launch = require("./browser-launch.cjs");
     await page.waitForFunction(() => !document.querySelector(".chat-guide.is-running"));
     await inDialog.waitFor({ state: "detached" });
 
-    // A frame that is rebuilt all the same: the guide goes on in the new one
+    // The lit place opens a list: the light takes it in, the words move out of its way, and picking does not end the step
     await side.locator("body").evaluate(() => document.getElementById("over").remove());
+    await page.evaluate((s) => { chatGuide.start(s, 0); }, { title: "月", screen: "bookkeeping", steps: [{ target: { selector: ".ds-month" }, say: "月を変えます" }, { say: "次です" }] });
+    await words.getByText("月を変えます").waitFor();
+    await inPack.locator(".ds-month .ds-pick-btn").click();
+    await pack().waitForFunction(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const menu = box(".ds-month .ds-pick-menu"), say = box('[data-guide-ui="1"][role="dialog"]'), ring = box('[data-guide-ui="1"][aria-hidden="true"]');
+      const apart = say.top >= menu.bottom || say.bottom <= menu.top || say.left >= menu.right || say.right <= menu.left;
+      return menu.height > 100 && apart && ring.top <= menu.top && ring.bottom >= menu.bottom && ring.right >= menu.right;
+    }, null, { polling: 50 });
+    await page.waitForTimeout(600);
+    await shot("guide-month");
+    await inPack.locator(".ds-month [data-v]").nth(9).click();
+    await inPack.locator(".ds-month .ds-pick-btn").getByText("10月").waitFor();
+    assert.match(await words.textContent(), /月を変えます/);
+    await page.evaluate(() => chatGuide.stop());
+
+    // A frame that is rebuilt all the same: the guide goes on in the new one
     await page.evaluate((s) => { chatGuide.start(s, 0); }, spec);
     await lit();
     await side.locator("body").evaluate(() => { const f = document.querySelector("iframe[data-pack-frame]"), n = f.cloneNode(); n.removeAttribute("data-guiding"); n.dataset.guideAck = ""; delete n.dataset.packLoads; f.replaceWith(n); });

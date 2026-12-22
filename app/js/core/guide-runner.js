@@ -218,6 +218,17 @@
     if (Math.abs(target - o.p) < 0.3 && Math.abs(o.v) < 0.3) { o.p = target; o.v = 0; }
     return o.p;
   }
+  /** The place, together with the list it has open (a month, a choice, a date): the person picks from it, so it stays lit and uncovered. */
+  function area(el) {
+    const r = el.getBoundingClientRect();
+    const pick = [...document.querySelectorAll(".ds-pick.open")].find((p) => el.contains(p) || p.contains(el));
+    const loose = el.matches('[aria-expanded="true"]') || el.querySelector('[aria-expanded="true"]') ? document.querySelectorAll(".ds-select-menu, .ds-field-menu") : [];
+    const menu = [pick?.querySelector(".ds-pick-menu"), ...loose].find(shown);
+    if (!menu) return r;
+    const m = menu.getBoundingClientRect(), left = Math.min(r.left, m.left), top = Math.min(r.top, m.top);
+    const right = Math.max(r.right, m.right), bottom = Math.max(r.bottom, m.bottom);
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  }
   function place(dt = 16.7) {
     if (!run) return;
     const { ring, bubble, arrow } = run;
@@ -240,7 +251,7 @@
       glide(Math.max(8, (vw - bw) / 2), host() === document.body ? 16 : Math.max(16, vh - bh - 16));   // clear of a dialog's title and close button
       return;
     }
-    const r = el.getBoundingClientRect(), pad = 5;
+    const r = area(el), pad = 5;
     const left = Math.max(2, r.left - pad), top = Math.max(2, r.top - pad);
     const land = !run.lit;   // the light was off: it lands here instead of gliding from far away
     run.lit = true;
@@ -251,7 +262,11 @@
     if (land) fx(ring, [{ scale: 1.35, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 460, easing: SPRING });
     const below = r.bottom + 14, above = r.top - 14 - bh;
     const under = below + bh < vh - 8, y = under ? below : above > 8 ? above : Math.max(8, vh - bh - 8);
-    const x = Math.min(vw - bw - 8, Math.max(8, r.left));
+    let x = Math.min(vw - bw - 8, Math.max(8, r.left));
+    if (!under && above <= 8) {   // no room above or below: beside it
+      if (r.right + 14 + bw < vw - 8) x = r.right + 14;
+      else if (r.left - 14 - bw > 8) x = r.left - 14 - bw;
+    }
     glide(x, y);
     if (run.here.style.display !== "none") css(run.here, { visibility: under && top <= 40 ? "hidden" : "visible", top: under ? "-34px" : "auto", bottom: under ? "auto" : "-34px" });
     // The arrow points at the middle of the place, on the side that faces it
