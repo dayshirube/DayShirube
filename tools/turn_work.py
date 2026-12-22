@@ -25,7 +25,7 @@ import time
 import attention
 
 BY = ("person", "default", "auto", "limit")   # limit: moved to another AI because a usage limit was reached
-JUDGE = 3   # raise when the questions change, so that older answers can be told apart
+JUDGE = 4   # raise when the questions change, so that older answers can be told apart
 CUT = "<note>The assistant was cut off here, before it finished this work.</note>\n"
 MESSAGE, REPLY = 800, 300   # a message from a chat beside a screen begins with a line about that screen
 _CHOICES = re.compile(r"```choices\n(.*?)```", re.S)
@@ -36,10 +36,12 @@ ROLES = [
     {"value": "new", "description": "Starts a different piece of work from the one the reply is about."},
     {"value": "next", "description": "Goes on from the result without calling it bad: the next step, an addition, approval, thanks, or a neutral question about it."},
     {"value": "answer", "description": "Only gives what the assistant asked for: a decision, a detail, a file or a permission."},
-    {"value": "fix", "description": "Says that what the assistant made, proposed or claimed is wrong, does not work, is missing something, is not liked or "
-                                     "does not convince, even politely or in passing, so that it has to be changed."},
+    {"value": "fix", "description": "Wants what the assistant just made, showed, proposed or claimed to be different: it is wrong, does not work, looks odd, "
+                                     "is missing something, is unneeded or disliked. Also a soft wish or suggestion about it ('it would be nice if', "
+                                     "'maybe better', 'could be an icon', 'I want it more ...'), even together with praise."},
     {"value": "reject", "description": "Gives the result up: undo it, stop the work, do not use it."},
-    {"value": "stopped", "description": "Reacts to the assistant having stopped or been cut off, e.g. asks to resume. The result itself is not judged."},
+    {"value": "stopped", "description": "Reacts to the assistant having stopped or been cut off, e.g. asks what happened or why it stopped, or tells it to go "
+                                         "on. The result itself is not judged."},
     {"value": "unclear", "description": "None of these can be told from the text."},
 ]
 KINDS = [   # checked against 157 earlier requests that were not used while wording this; change it only with such a check
