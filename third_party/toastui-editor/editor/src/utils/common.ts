@@ -8,7 +8,8 @@ import { LinkAttributeNames, LinkAttributes } from '@t/editor';
 export const isMac = /Mac/.test(navigator.platform);
 const reSpaceMoreThanOne = /[\u0020]+/g;
 const reEscapeChars = /[>(){}[\]+-.!#|]/g;
-const reEscapeHTML = /<([a-zA-Z_][a-zA-Z0-9\-._]*)(\s|[^\\>])*\/?>|<(\/)([a-zA-Z_][a-zA-Z0-9\-._]*)\s*\/?>|<!--[^-]+-->|<([a-zA-Z_][a-zA-Z0-9\-.:/]*)>/g;
+// One way to match each character: upstream's (\s|[^\\>])* tried every space twice, so an unclosed "<y" froze the page.
+const reEscapeHTML = /<[a-zA-Z_][^\\>]*>|<\/[a-zA-Z_][a-zA-Z0-9\-._]*\s*\/?>|<!--[^-]+-->/g;
 const reEscapeBackSlash = /\\[!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~\\]/g;
 const reEscapePairedChars = /[*_~`]/g;
 const reMdImageSyntax = /!\[.*\]\(.*\)/g;

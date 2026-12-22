@@ -22,6 +22,7 @@ Commit the source and the built files together. This directory is not part of a 
 - Reads an empty task without a trailing space (`taskListItem.ts`)
 - Keeps `$...$` and `$$ ... $$` exactly as written, and shows a `$$` block as a formula (`math.ts`, `customBlockView.ts`)
 - Keeps footnote marks `[^1]` and notes `[^1]: ...` as written (`utils/common.ts`)
+- Text with a `<` that is never closed no longer freezes the editor (`reEscapeHTML` in `utils/common.ts`)
 - Bold and italics work next to Japanese and Chinese text (`**「重要」**です`): a CJK neighbour counts like a space (`inlines.ts`)
 - Never sends usage statistics
 - Newer ProseMirror, native `ResizeObserver`, and esbuild instead of webpack
@@ -30,4 +31,4 @@ Commit the source and the built files together. This directory is not part of a 
 
 `python3 tools/deps.py check` looks up advisories for the editor and every package bundled in it. Versions are pinned in
 `package.json`. To raise one, wait until it has been out for a week, build, then run the `memo-*`, `md-*`, `math`,
-`mobile-memo*` and `editor-sanitizer` browser tests.
+`mobile-memo*`, `editor-sanitizer` and `editor-escape` browser tests.

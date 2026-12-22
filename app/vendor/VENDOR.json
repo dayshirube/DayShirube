@@ -44,7 +44,7 @@
    "toastui-editor.DEPENDENCIES.LICENSE.txt": "build.mjs"
   },
   "sha256": {
-   "toastui-editor-all.min.js": "35742971a804a9a7d62599abf3c04ba05dfcf6ff19e4c0cd2b346068c5fafbeb",
+   "toastui-editor-all.min.js": "8f7a654892de8b95e59b746e975b3f779f941f51c544a7f4db8bb8faf2a20bea",
    "toastui-editor.min.css": "2980769b5ce882594a9d594354c0c3db4536d6babd1b485b017d5e4cb9533923",
    "toastui-ja-jp.min.js": "e3e54e3c8b61709e77c23b0c4a7cb8bc09dc606458ffaac321c78f3069fae244",
    "toastui-editor.LICENSE.txt": "1c7c070da956f0c3122883c1b4eb706b1b819971082ccde001fe2d241d90e3c0",
