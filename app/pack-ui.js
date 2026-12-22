@@ -26,7 +26,7 @@
     "元の大きさに戻す": "Back to normal size", "AI の解説": "AI explains", "自分への関係": "What it means for me", "AI の見立て": "AI’s view", "発表の要点": "Key points to present", "メモ": "Notes",
     "前のスライド": "Previous slide", "次のスライド": "Next slide", "{0}枚目": "Slide {0}", "← → で送れます": "Use ← → to move", "立体の図": "3D figure", "ドラッグで回せます": "Drag to turn",
     "図を描いています…": "Drawing the figure…", "動画を開く": "Open video", "1問だけ": "One question", "式を確かめてください": "Check the formula", "この部品は読み込めませんでした": "Couldn’t load this part",
-    "前の月": "Previous month", "月を選ぶ": "Choose month", "前の年": "Previous year", "次の年": "Next year", "今月に戻る": "Back to this month", "次の月": "Next month", "分類": "Category", "元に戻す": "Undo",
+    "前の月": "Previous month", "月を選ぶ": "Choose month", "前の年": "Previous year", "次の年": "Next year", "今月に戻る": "Back to this month", "次の月": "Next month", "今日": "Today", "日付": "Date", "日付なし": "No date", "時": "Hour", "分": "Minute", "現在": "Now", "時刻を設定": "Set time", "時刻なし": "No time", "分類": "Category", "元に戻す": "Undo",
     "キャンセル": "Cancel", "読み込み中…": "Loading…", "{0}を入力してください": "Enter {0}", "減らす": "Less", "増やす": "More", "本体の窓口（/pack-sdk.js）を読み込んでください": "Load the app’s interface (/pack-sdk.js)", "コピーできませんでした": "Couldn’t copy",
     "コピーしました": "Copied",
   };

@@ -52,10 +52,13 @@ const launch = require("./browser-launch.cjs");
     assert.equal(writes, 2);
 
     const period = (name) => form.locator(`[data-set-profile-period="${name}"]`);
+    // An hour alone is enough: a press elsewhere closes the panel and keeps it.
+    const menu = page.locator(".ds-field-menu");
     const selectHour = async (name, hour) => {
-      const picker = form.locator(`[data-set-work-time="${name}"] .set-work-hour`);
-      await picker.getByRole("button").click();
-      await picker.getByRole("option", { name: hour, exact: true }).click();
+      await input(name).click();
+      await menu.locator(`[data-h="${+hour}"]`).click();
+      if (await menu.count()) await form.locator(".panel-head").click();
+      await menu.waitFor({ state: "detached" });
     };
     await selectHour("lunch_end", "14");
     await status.filter({ hasText: /^保存しました$/ }).waitFor();
@@ -69,23 +72,36 @@ const launch = require("./browser-launch.cjs");
     await form.locator('input[name="week_end"] + .chat-pick [data-chat-pick]').click();
     await form.locator('[data-set-weekend="wed"]').click();
     await status.filter({ hasText: /^保存しました$/ }).waitFor();
-    const startMinute = form.locator('[data-set-work-time="work_start"] .set-work-minute');
-    const endHour = form.locator('[data-set-work-time="work_end"] .set-work-hour');
-    const endMinute = form.locator('[data-set-work-time="work_end"] .set-work-minute');
-    await startMinute.getByRole("button", { name: "勤務開始の分 00" }).click();
-    await startMinute.getByRole("option", { name: "00", exact: true }).press("Escape");
-    assert.equal(await startMinute.getByRole("button", { name: "勤務開始の分 00" }).getAttribute("aria-expanded"), "false");
-    await startMinute.getByRole("button", { name: "勤務開始の分 00" }).press("Enter");
-    await startMinute.getByRole("option", { name: "00", exact: true }).press("ArrowDown");
-    await page.keyboard.press("Enter");
+    const opens = form.getByRole("textbox", { name: "勤務時間 開始" }), closes = form.getByRole("textbox", { name: "勤務時間 終了" });
+    const before = await opens.inputValue();
+    await opens.press("ArrowDown");
+    await menu.waitFor();
+    await page.keyboard.press("ArrowRight");
+    assert.notEqual(await opens.inputValue(), before);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    assert.equal(await opens.inputValue(), before);
+    // Typed: 907 is tidied, what is no time is put back
+    await opens.click();
+    await page.keyboard.type("907");
+    await page.keyboard.press("Tab");
     await status.filter({ hasText: /^保存しました$/ }).waitFor();
-    await startMinute.getByRole("button", { name: "勤務開始の分 01" }).click();
-    await startMinute.getByRole("option", { name: "07", exact: true }).click();
+    assert.equal(await opens.inputValue(), "09:07");
+    for (const wrong of ["25:00", "24:00", "abc"]) {
+      await opens.fill(wrong);
+      await opens.blur();
+      assert.equal(await opens.inputValue(), "09:07", wrong);
+    }
+    // The end of the day: 24 has no minutes, so it closes the panel
+    await closes.click();
+    assert.equal(await menu.locator('[data-h="0"], footer').count(), 0);
+    await menu.locator('[data-h="24"]').click();
+    await menu.waitFor({ state: "detached" });
     await status.filter({ hasText: /^保存しました$/ }).waitFor();
-    await endHour.getByRole("button", { name: "勤務終了の時 17" }).click();
-    await endHour.getByRole("option", { name: "24", exact: true }).click();
-    await status.filter({ hasText: /^保存しました$/ }).waitFor();
-    assert.equal(await endMinute.getByRole("button", { name: "勤務終了の分 00" }).isDisabled(), true);
+    assert.equal(await closes.inputValue(), "24:00");
+    await closes.click();
+    assert.equal(await menu.locator('[data-m="5"]').getAttribute("aria-disabled"), "true");
+    await page.keyboard.press("Escape");
     await period("breakfast").getByRole("button", { name: "時刻を設定" }).click();
     await selectHour("breakfast_start", "07");
     await status.filter({ hasText: "名前と時刻を確認してください" }).waitFor();
@@ -104,7 +120,6 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await input("week_end").inputValue(), "wed");
     assert.equal(await input("work_start").inputValue(), "09:07");
     assert.equal(await input("work_end").inputValue(), "24:00");
-    assert.equal(await endMinute.getByRole("button", { name: "勤務終了の分 00" }).isDisabled(), true);
     assert.equal(await input("breakfast_start").inputValue(), "07:00");
     assert.equal(await input("dinner_end").inputValue(), "20:00");
 

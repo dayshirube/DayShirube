@@ -165,35 +165,15 @@ const SET_PROFILE_PERIODS = [
 ];
 const SET_PROFILE_TIME = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
 
-function settingsProfileTimeLabels(name) {
-  if (name === "work_start") return [tr("勤務開始の時"), tr("勤務開始の分")];
-  if (name === "work_end") return [tr("勤務終了の時"), tr("勤務終了の分")];
-  const [key, edge] = name.split("_");
-  const label = tr(SET_PROFILE_PERIODS.find(([id]) => id === key)[1]);
-  const format = edge === "start" ? "{meal}の開始（{unit}）" : "{meal}の終了（{unit}）";
-  return [tr(format, { meal: label, unit: tr("時") }), tr(format, { meal: label, unit: tr("分") })];
+// 24-hour text fields with the app's hours and minutes (js/core/time-menu.js). A native time field cannot hold 24:00.
+function settingsClock(attrs, value, label, disabled = false) {
+  return `<input type="text" class="set-clock" data-field-menu="time" data-daily ${attrs} value="${esc(value || "")}" aria-label="${esc(label)}" aria-required="true"
+    placeholder="--:--" maxlength="5" autocomplete="off" inputmode="${matchMedia("(pointer: coarse)").matches ? "none" : "numeric"}" ${disabled ? "disabled" : ""}>`;
 }
 function settingsProfileTime(name, value) {
-  const [hourLabel, minuteLabel] = settingsProfileTimeLabels(name);
-  const [hour = "", minute = ""] = (value || "").split(":");
-  const picker = (part, count, selected, caption, disabled = false) => {
-    const label = caption;
-    const items = Array.from({ length: count }, (_, i) => {
-      const number = String(i).padStart(2, "0");
-      return { attrs: `data-set-work-part="${part}" data-value="${number}"`, name: number, on: number === selected };
-    });
-    return pickHtml({
-      cap: label, capHidden: true, ariaLabel: `${label} ${selected || "–"}`,
-      label: selected || "–", down: true, disabled, cls: `set-pick set-work-${part}`,
-      groups: [{ items }],
-    });
-  };
-  return `<div class="set-work-time" data-set-work-time="${name}">
-    <input type="hidden" name="${name}" value="${esc(value || "")}">
-    ${picker("hour", 25, hour, hourLabel)}
-    <span aria-hidden="true">:</span>
-    ${picker("minute", 60, minute, minuteLabel, hour === "24")}
-  </div>`;
+  const [key, edge] = name.split("_");
+  const label = `${tr(SET_PROFILE_PERIODS.find(([id]) => id === key)[1])} ${tr(edge === "start" ? "開始" : "終了")}`;
+  return settingsClock(`name="${name}" ${edge === "end" ? "data-end" : ""}`, value, label);
 }
 
 function settingsTimeRange(key, start, end) {
@@ -217,25 +197,11 @@ document.addEventListener("click", (e) => {
     const row = toggle.closest("[data-set-profile-period]");
     const form = row.closest("form");
     const key = row.dataset.setProfilePeriod;
-    const opening = !row.querySelector("[data-set-work-time]");
+    const opening = !row.querySelector(".set-clock");
     row.outerHTML = settingsProfilePeriod(key, "", "", opening);
-    form.querySelector(`[data-set-profile-period="${key}"] ${opening ? "[data-chat-pick]" : "[data-set-period-toggle]"}`).focus();
+    form.querySelector(`[data-set-profile-period="${key}"] ${opening ? ".set-clock" : "[data-set-period-toggle]"}`).focus();
     if (!opening) settingsQueueProfile(form, true);
-    return;
   }
-  const option = e.target.closest?.("[data-set-work-part]");
-  if (!option) return;
-  const box = option.closest("[data-set-work-time]");
-  const form = box.closest("form");
-  const name = box.dataset.setWorkTime;
-  const [oldHour = "", oldMinute = ""] = form.elements[name].value.split(":");
-  const part = option.dataset.setWorkPart;
-  const value = option.dataset.value;
-  const hour = part === "hour" ? value : oldHour;
-  const minute = hour === "24" ? "00" : part === "minute" ? value : oldMinute || "00";
-  box.outerHTML = settingsProfileTime(name, `${hour}:${minute}`);
-  form.querySelector(`[data-set-work-time="${name}"] .set-work-${part} [data-chat-pick]`).focus();
-  if (form.matches("[data-set-profile]")) settingsQueueProfile(form, true);   // 「はじめに」の入力でも同じ部品を使う（保存は「保存」で）
 });
 
 function settingsProfile(p) {
@@ -296,35 +262,28 @@ function settingsNotify(x) {
     </div></section>`;
 }
 
-// 終業前の棚卸: 「終業の前（何分前）」か「時刻で指定（12:00〜23:59）」をメニューで選ぶ
-const SET_REVIEW_HOURS = Array.from({ length: 12 }, (_, i) => String(12 + i));
-const SET_REVIEW_MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
+// 終業前の棚卸: 「終業の前（何分前）」か「時刻で指定（12:00〜23:59）」を選ぶ
 function settingsReviewWhen(x) {
   const at = x.values.review_notify_at || "", dis = SETTINGS.saving || !x.values.notify_review;
   const mode = pickHtml({ cap: tr("棚卸を知らせるとき"), capHidden: true, label: at ? tr("時刻で指定") : tr("終業の前"), disabled: dis, cls: "set-pick set-pick-end",
     groups: [{ items: [{ attrs: 'data-set-review-mode="end"', name: tr("終業の前"), note: tr("勤務の終わりに合わせる"), on: !at }, { attrs: 'data-set-review-mode="at"', name: tr("時刻で指定"), note: tr("夜の作業のあとなど、決まった時刻に"), on: !!at }] }] });
-  const [h, m] = at ? at.split(":") : ["", ""];
-  const part = (kind, list, cur, cap) => pickHtml({ cap, capHidden: true, ariaLabel: `${cap} ${cur}`, label: cur, disabled: dis, cls: `set-pick set-work-${kind}`,
-    groups: [{ items: list.map((v) => ({ attrs: `data-set-review-at="${kind}" data-value="${v}"`, name: v, on: v === cur })) }] });
   const value = at
-    ? `<span class="set-work-time set-review-at">${part("hour", SET_REVIEW_HOURS, h, tr("棚卸を知らせる時"))}<span aria-hidden="true">:</span>${part("minute", SET_REVIEW_MINUTES.includes(m) ? SET_REVIEW_MINUTES : [...SET_REVIEW_MINUTES, m].sort(), m, tr("棚卸を知らせる分"))}</span>`
+    ? settingsClock('data-set-review-at min="12:00" max="23:59"', at, tr("棚卸を知らせるとき"), dis)
     : DSUI.stepper({ value: x.values.review_notify_minutes, min: 1, max: 120, unit: tr("分前"), label: tr(x.labels.review_notify_minutes), data: { setPrefNum: "review_notify_minutes" } });
   // 狭い幅では、説明を細く折り返さずに、選ぶ欄を下の行へ回す
   return `<div class="set-agent" style="flex-wrap:wrap"><div style="min-width:12em"><b>${esc(tr("棚卸を知らせるとき"))}</b><small class="sub">${tr("勤務日だけ。棚卸が済んだ日は知らせません")}</small></div><span class="set-agent-act" style="margin-left:auto">${mode}${value}</span></div>`;
 }
 document.addEventListener("click", (e) => {
-  const m = e.target.closest?.("[data-set-review-mode]"), a = e.target.closest?.("[data-set-review-at]");
-  if (!m && !a) return;
+  const m = e.target.closest?.("[data-set-review-mode]");
+  if (!m) return;
   const cur = SETTINGS.data?.prefs?.values?.review_notify_at || "";
   chatPickClose();
-  if (m) {
-    const want = m.dataset.setReviewMode === "at" ? (cur || "22:00") : "";
-    if (want !== cur) settingsSavePref("review_notify_at", want);
-    return;
-  }
-  const [h, mm] = (cur || "22:00").split(":");
-  const next = a.dataset.setReviewAt === "hour" ? `${a.dataset.value}:${mm}` : `${h}:${a.dataset.value}`;
-  if (next !== cur) settingsSavePref("review_notify_at", next);
+  const want = m.dataset.setReviewMode === "at" ? (cur || "22:00") : "";
+  if (want !== cur) settingsSavePref("review_notify_at", want);
+});
+document.addEventListener("change", (e) => {
+  if (!e.target.matches?.("[data-set-review-at]")) return;
+  if (e.target.value !== (SETTINGS.data?.prefs?.values?.review_notify_at || "")) settingsSavePref("review_notify_at", e.target.value);
 });
 
 async function settingsSavePref(key, value) {
@@ -421,7 +380,8 @@ async function settingsSaveProfile(draft) {
 document.addEventListener("input", (e) => {
   const form = e.target.closest?.("[data-set-profile]");
   if (!form) return;
-  if (e.isComposing) clearTimeout(SET_PROFILE.timer);
+  // A time is judged when it is complete or left, not at its first digit
+  if (e.isComposing || (e.target.matches(".set-clock") && !SET_PROFILE_TIME.test(e.target.value))) clearTimeout(SET_PROFILE.timer);
   else settingsQueueProfile(form, false);
 });
 document.addEventListener("change", (e) => {

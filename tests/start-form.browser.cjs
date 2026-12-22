@@ -118,7 +118,8 @@ const launchChromium = require('./browser-launch.cjs');
     const appearance = page.locator('[data-start-look]');
     const choose = (key, value) => appearance.locator(`[data-preview="${key}"][value="${value}"]`);
     const writes = [];
-    page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/(ui|packs)$/.test(r.url())) writes.push(r.postDataJSON()); });
+    // The keys of the screens are kept by themselves (nav-keys.js), whatever is chosen here
+    page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/(ui|packs)$/.test(r.url()) && !r.postDataJSON().nav_keys) writes.push(r.postDataJSON()); });
     const colors = new Set(), skies = new Set();
     for (const key of ['fuji', 'grove', 'amber', 'aurora']) {
       await choose('skin', 'skin-' + key).click();
@@ -284,30 +285,29 @@ const launchChromium = require('./browser-launch.cjs');
 
     const form = page.locator('[data-start-form=basics]');
     await form.locator('[name=name]').fill('田中');
-    const end = form.locator('[data-set-work-time=work_end] .set-work-hour');
-    await end.getByRole('button').click();
-    await end.getByRole('option', { name: '08', exact: true }).click();
+    // An hour alone is enough: a press elsewhere closes the panel and keeps it.
+    const setTime = async (name, hour, minute) => {
+      const menu = page.locator('.ds-field-menu');
+      await form.locator(`[name=${name}]`).click();
+      await menu.locator(`[data-h="${hour}"]`).click();
+      if (minute !== undefined) await menu.locator(`[data-m="${minute}"]`).click();
+      else await form.locator('legend').first().click();
+      await menu.waitFor({ state: 'detached' });
+    };
+    await setTime('work_end', 8);
     await form.locator('.start-day.empty').waitFor();
     await page.locator('[form=start-main-form]').click();
     assert.match(await form.locator('.start-day-sum').innerText(), /開始時刻/);
-    await end.getByRole('button').click();
-    await end.getByRole('option', { name: '17', exact: true }).click();
+    await setTime('work_end', 17);
     await form.locator('.start-day:not(.empty)').waitFor();
-    const lunchEnd = form.locator('[data-set-work-time=lunch_end] .set-work-hour');
-    await lunchEnd.getByRole('button').click();
-    await lunchEnd.getByRole('option', { name: '11', exact: true }).click();
+    await setTime('lunch_end', 11);
     await form.locator('.start-day.empty').waitFor();
     await form.locator('[name=no_lunch]').check();
     await form.locator('.start-day:not(.empty)').waitFor();
     await form.locator('[name=no_lunch]').uncheck();
-    await lunchEnd.getByRole('button').click();
-    await lunchEnd.getByRole('option', { name: '13', exact: true }).click();
+    await setTime('lunch_end', 13);
     await form.locator('.start-day:not(.empty)').waitFor();
-    for (const [part, value] of [['hour', '09'], ['minute', '30']]) {
-      const picker = form.locator(`[data-set-work-time=work_start] .set-work-${part}`);
-      await picker.getByRole('button').click();
-      await picker.getByRole('option', { name: value, exact: true }).click();
-    }
+    await setTime('work_start', 9, 30);
     await form.locator('[data-start-meetings] summary').click();
     const frequency = form.locator('[data-start-frequency]').first();
     const button = frequency.getByRole('button');

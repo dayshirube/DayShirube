@@ -677,8 +677,6 @@ document.addEventListener("click", (e) => {
     add.previousElementSibling.querySelector("[data-chat-pick]").focus();
     startRemember(form);
   }
-  // After the picker handler in settings.js has written the new time (a microtask can run before it).
-  if (el.closest("[data-set-work-part]")) setTimeout(() => { if (form.isConnected) startRemember(form); });
   if (el.closest("[data-start-meetings] summary")) START.meetingOpen = !el.closest("details").open;
 });
 document.addEventListener("pointerdown", (e) => {

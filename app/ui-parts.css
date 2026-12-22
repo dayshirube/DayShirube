@@ -347,6 +347,44 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .ds-select-opt[aria-disabled=true] { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .ds-select-menu { transition: none; } }
 
+/* The calendar and the clock that open from <input type="date"> and <input type="time"> (js/core/field-menu.js) */
+.ds-field-menu { position: fixed; inset: auto; margin: 0; z-index: 1000; box-sizing: border-box; width: min(calc(288px * var(--fs, 1)), calc(100vw - 16px)); padding: 12px; border: 0; border-radius: 18px;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / .18)), inset 0 0 0 1px var(--line); font-size: calc(13.5px * var(--fs, 1)); font-weight: 400; text-align: start; user-select: none; -webkit-user-select: none;
+  opacity: 0; transform: translateY(-4px) scale(.98); transform-origin: top left; transition: opacity .14s, transform .14s var(--ease); }
+.ds-field-menu.up { transform: translateY(4px) scale(.98); transform-origin: bottom left; }
+.ds-field-menu.on { opacity: 1; transform: none; }
+.ds-field-menu button { margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ds-field-menu button:disabled, .ds-field-menu [aria-disabled=true] { opacity: .35; cursor: default; }
+.ds-field-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ds-field-menu svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ds-field-menu header { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+.ds-field-menu .ds-date-title { display: flex; align-items: center; gap: 4px; margin-inline-end: auto; padding: 6px 8px; border-radius: 9px; font-size: calc(15px * var(--fs, 1)); font-weight: 700; }
+.ds-date-title svg { color: var(--ink-3); transition: transform .15s var(--ease); }
+.ds-date-title[aria-expanded=true] svg { transform: rotate(180deg); }
+.ds-field-menu .ds-date-step { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--ink-2); }
+.ds-date-step:dir(rtl) svg { transform: scaleX(-1); }
+.ds-field-menu :is(.ds-date-title, .ds-date-step, footer button):not(:disabled):hover { background: var(--surface-2); }
+.ds-date-days [role=row] { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+.ds-date-days small { padding: 4px 0; font-size: calc(11px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); }
+.ds-field-menu .ds-date-days button { width: calc(34px * var(--fs, 1)); max-width: 100%; aspect-ratio: 1; margin: 1px 0; padding: 0; border-radius: 50%; font-variant-numeric: tabular-nums; transition: background .12s; }
+.ds-field-menu .ds-date-days .out { color: var(--ink-3); }
+.ds-field-menu .ds-date-days button:not([aria-disabled=true]):hover { background: var(--accent-soft); }
+.ds-field-menu .ds-date-days [aria-current] { color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ds-field-menu .ds-date-days [aria-selected=true], .ds-field-menu .ds-date-days [aria-selected=true]:hover { background: var(--accent); color: #fff; font-weight: 700; }
+.ds-field-menu h4 { margin: 0; padding: 2px 8px 4px; font-size: calc(11px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); text-transform: capitalize; }
+.ds-field-menu section + section { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ds-time-grid [role=row] { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.ds-field-menu .ds-time-grid button { padding: 7px 0; margin: 1px 0; border-radius: 10px; font-variant-numeric: tabular-nums; transition: background .12s; }
+.ds-field-menu .ds-time-grid button:not([aria-disabled=true]):hover { background: var(--accent-soft); }
+.ds-field-menu .ds-time-grid [aria-selected=true], .ds-field-menu .ds-time-grid [aria-selected=true]:hover { background: var(--accent); color: #fff; font-weight: 700; }
+.ds-field-menu .ds-month-grid { width: auto; padding: 6px 0; }
+.ds-field-menu .ds-month-grid button { padding: 14px 0; font-weight: 600; }
+.ds-field-menu .ds-month-grid button.on { background: var(--accent); color: #fff; }
+.ds-field-menu footer { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ds-field-menu footer button { padding: 6px 10px; border-radius: 9px; font-weight: 600; color: var(--accent); }
+.ds-field-menu footer :is([data-date=""], [data-time=""]) { color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .ds-field-menu, .ds-field-menu * { transition: none; } }
+
 /* Small x inside a chip, tab or input (xBtn in js/core/parts.js): remove this item / clear the field. */
 .ds-x { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
   background: none; color: var(--ink-3); cursor: pointer; transition: background-color .12s, color .12s; }
