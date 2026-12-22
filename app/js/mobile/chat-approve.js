@@ -7,7 +7,7 @@ function mchatApproveEvent(e) {
     if (M.msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = M.msgs[M.msgs.length - 1];
     if (last?.live && !last.text) M.msgs.pop(); else if (last) last.live = false;
-    M.msgs.push({ role: "approve", job: M.run?.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, outside: e.outside });
+    M.msgs.push({ role: "approve", job: M.run?.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, outside: e.outside, keyFiles: e.key_files });
     if (M.tab !== "chat") toast(tr("許可待ち"), { label: tr("開く"), run: () => { M.tab = "chat"; localStorage.setItem("m-tab", "chat"); render(); } });
   } else {
     const m = M.msgs.find((x) => x.role === "approve" && x.id === e.id);

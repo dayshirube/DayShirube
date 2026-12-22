@@ -607,7 +607,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                       voice_fast: bool = False) -> str:
     import base64, json, subprocess, tempfile, threading, time, uuid
     from secrets_vault import agent_env, redact
-    message, title, extra_system = redact(message), redact(title), redact(extra_system)
+    message, title, extra_system = redact(message, sent=True), redact(title), redact(extra_system)
     import codex_accounts
     ag = chat_agent_adapter(agent_id)
     if ag is None:
@@ -677,9 +677,13 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
             "画面操作は確認なしモードでも専用の承認カードで許可を受けます。拒否時は別の方法で操作しません。"
             "保存・承認など本人だけの操作は guide で案内してください。"
         )
+    if guard:
+        guard.message = message
+    import key_files
     pack_hint = guard.protection.guidance() if guard else ""
     instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode),
-                                            approval_hint, pack_hint if isinstance(pack_hint, str) else "")))
+                                            approval_hint, key_files.GUIDANCE if guard else "",
+                                            pack_hint if isinstance(pack_hint, str) else "")))
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
     # Keep local manual paths out of the guidance forwarded to another agent on quota exhaustion.
     local_system = "\n\n".join(filter(None, (redact(skill_hint), extra_system)))
@@ -693,7 +697,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         text = f"{resumed}\n\n---\n\n{text}"
         if mode != "reply" and HARNESS_PENDING.get(session):   # 前の返事のあとのチェックが失敗していたら、まず直してもらう
             text = HARNESS_PENDING.pop(session) + "\n\n---\n\n" + text
-    text = redact(text)
+    text = redact(text, sent=True)
     extra = {"effort": effort} if effort and effort in dict(ag.efforts or []) else {}
     if app_server:
         roots = _chat_mentioned_dirs(message, cwd)   # same folders Claude gets with --add-dir
@@ -716,7 +720,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     env = agent_env(ag.process_env(env))
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     import ai_history
-    turn = ai_history.Turn(ROOT, job, env, jid, agent_id, (seg or {}).get("message") or message,
+    turn = ai_history.Turn(ROOT, job, env, jid, agent_id, (seg or {}).get("message") or redact(message),
                            session, thread, job.get("history_turn"), segment=connection.segment if connection else None)
     if guard and not turn.disabled:
         def record_block(category, tool):
@@ -763,7 +767,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         approvals.bind_codex_screen(proc.screen_token)
     if approvals:
         approvals.history = turn.approval
-    job.update(proc=proc, session=thread, native=session, title=title or message.strip() or f"（画像 {len(imgs)}枚）",
+    job.update(proc=proc, session=thread, native=session, title=title or redact(message).strip() or f"（画像 {len(imgs)}枚）",
                cwd=str(cwd), agent=agent_id, handoff_from=handoff_from, seg=seg, through=through, approvals=approvals,
                activity_started=activity_started, activity_ended=None, activity_exe=exe, activity_model=model)
     if replacement:
@@ -1193,10 +1197,10 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
     import autoreload, chat_development, codex_accounts, settings
     from secrets_vault import redact
     # Do this before skill selection, titles, handoff and job persistence.
-    message, title, handoff_note = redact(message), redact(title), redact(handoff_note)
+    user_request = redact(message)   # what is recorded or read by other AIs never has the values sent as they are
+    message, title, handoff_note = redact(message, sent=True), redact(title), redact(handoff_note)
     if mode == "no-confirm":   # merged into "auto": out-of-scope operations now ask with an approval card
         mode = "auto"
-    user_request = message
     with _CHAT_LOCK:
         if autoreload.RESTARTING.is_set():
             raise ValueError("サーバーの再起動が終わってから送ってください")
@@ -1221,7 +1225,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             if agent == "claude" and resume and resume in claude_running():
                 raise ValueError("戻る先の Claude の会話がデスクトップアプリなどで開いたまま動いています。閉じてから送ってください")
             note = (handoff_note or "").strip()[:20000] or redact(plan["note"])
-            seg = {"agent": agent, "start": plan["start"], "note": note, "message": message}
+            seg = {"agent": agent, "start": plan["start"], "note": note, "message": user_request}
             message = _chat_handoff_message(note, message)
         elif native:
             if active_session is not None and active_session != native:
@@ -1300,10 +1304,10 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
                 import skill_pick
                 if claude_like or codex_auto:
                     skill_hint, skill_ev, picked = skill_pick.for_claude(
-                        ROOT, prof, cwd, message, agent, language=language,
+                        ROOT, prof, cwd, redact(message), agent, language=language,
                         codex_auto=codex_auto, measurement=effects.selection)
                 else:
-                    skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, message, agent, language=language, measurement=effects.selection)
+                    skill_hint, skill_ev = skill_pick.for_chat(ROOT, prof, cwd, redact(message), agent, language=language, measurement=effects.selection)
             except Exception:
                 pass
         system = skill_grow.guidance(prof) if mode != "reply" else ""
@@ -1412,7 +1416,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     plan: the lean setup from tools/chat_plan.py (None keeps every tool and connector)."""
     import json, subprocess, threading, time, uuid
     from secrets_vault import agent_env, redact
-    message, title, extra_system = redact(message), redact(title), redact(extra_system)
+    message, title, extra_system = redact(message, sent=True), redact(title), redact(extra_system)
     exe = _claude_bin()
     if not exe:
         raise RuntimeError("claude コマンドが見つかりません")
@@ -1437,13 +1441,15 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         effort = effort or auto_effort
     plan_deny, plan_env = chat_plan.claude_setup(plan) if plan else ([], {})
     plan_hint = chat_plan.hint(plan, language) if plan else ""
-    import chat_outside
-    watch_outside = (ask or mode == "auto-deny") and mode != "reply" and chat_outside.enabled(
+    import chat_outside, key_files
+    watch_calls = mode != "reply"   # key files are asked about in every chat; without a card the call is refused
+    watch_outside = (ask or mode == "auto-deny") and watch_calls and chat_outside.enabled(
         load_profile() if (DATA / "profile.yaml").exists() else {})
     argv = [exe, "-p", *(["--input-format", "stream-json"] if stream_in else [message]), "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--append-system-prompt", redact("\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, ws_hint, _chat_activity_hint(mode),
                                                                _claude_approval_hint(mode, ask, user_denies),
                                                                chat_outside.GUIDANCE if watch_outside else "",
+                                                               key_files.GUIDANCE if watch_calls else "",
                                                                worklog_guidance() if mode != "reply" else "",
                                                                place_guidance(cwd) if mode != "reply" else "", skill_hint, extra_system, plan_hint, _chat_ending(language))))),
             "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *mode_args, *ws_args,
@@ -1462,7 +1468,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             launch_settings["sandbox"] = box
         import claude_scratch   # reading back its own screenshots and saved output asks nobody
         claude_scratch.add(launch_settings, account_env)
-    if watch_outside:
+    if watch_calls:
         extra = chat_outside.settings(ROOT)
         launch_settings["hooks"] = extra["hooks"]
         launch_settings.setdefault("permissions", {}).update(extra["permissions"])
@@ -1486,7 +1492,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     events = job["events"]
     approvals = chat_approve.Approvals(events.append) if ask and mode != "auto-deny" else None
     import ai_history
-    turn = ai_history.Turn(ROOT, job, env, jid, agent, (seg or {}).get("message") or message,
+    turn = ai_history.Turn(ROOT, job, env, jid, agent, (seg or {}).get("message") or redact(message),
                            session, thread, job.get("history_turn"))
     if approvals:
         approvals.history = turn.approval
@@ -1495,8 +1501,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     outside_token = None
     guard = None
     try:
-        if watch_outside:
-            guard = chat_outside.Guard(ROOT, lambda: job.get("session") or thread, events.append, can_allow=mode == "auto")
+        if watch_calls:
+            guard = chat_outside.Guard(ROOT, lambda: job.get("session") or thread, events.append, can_allow=mode == "auto",
+                                       outside=watch_outside)
             outside_token, outside_env = chat_approve.watch_outside(guard)
             env.update(outside_env)
         if approvals is not None:
@@ -1516,7 +1523,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         job["replay_since"] = len(events)
         events.append({"k": "phase", "s": "start"})
     job.update(proc=proc, session=thread, native=session, approvals=approvals,
-               title=title or message.strip() or f"（画像 {len(imgs)}枚）", cwd=str(cwd), agent=agent,
+               title=title or redact(message).strip() or f"（画像 {len(imgs)}枚）", cwd=str(cwd), agent=agent,
                handoff_from=handoff_from, seg=seg, through=through,
                activity_started=activity_started, activity_ended=None, activity_exe=exe, activity_model=model)
     measurement = effects or job.get("effects")

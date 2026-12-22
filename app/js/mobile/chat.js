@@ -345,7 +345,14 @@ function detach() {
 }
 // 返事の途中なら送信待ちに入れる（返事が終わったら、まとめて1通で送る）
 async function sendChat(override) {
-  const box = $("#m-chat-in"), raw = override ?? box?.value ?? "", imgs = override == null ? M.imgs : [];
+  let box = $("#m-chat-in"), raw = override ?? box?.value ?? "";
+  if (override == null && raw && (secretScan(raw).length || secretMaybe(raw).length)) {   // ask first (core/secret-scan.js)
+    const sid = M.chat.sid;
+    raw = await secretBeforeSend(raw, { mobile: true });
+    box = $("#m-chat-in");   // the screen may have been redrawn while the question was open
+    if (raw == null || M.chat.sid !== sid) return;
+  }
+  const imgs = override == null ? M.imgs : [];
   const typed = raw.trim() ? raw : "";
   if (override == null && filesBusy()) { toast(tr("ファイルを送り終えるまで待ってください")); return; }
   const files = override == null ? M.files.filter((x) => x.path) : [];

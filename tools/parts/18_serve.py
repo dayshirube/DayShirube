@@ -478,7 +478,8 @@ def serve(port: int = 8765) -> None:
                     self._json(200, codex_folder_settings((q.get("project") or [""])[0], (q.get("session") or [None])[0], (q.get("folder") or [""])[0]))
                 elif u.path == "/api/cli-updates":   # versions of the AI CLIs (tools/cli_updates.py)
                     import cli_updates
-                    self._json(200, cli_updates.overview(GEN))
+                    local = self._term_ok()
+                    self._json(200, {agent: {**row, "allowed": local} for agent, row in cli_updates.overview(GEN).items()})
                 elif u.path == "/api/agent-setup":
                     ag = (q.get("agent") or ["claude"])[0]
                     self._json(200, agent_setup_status(ag, self._term_ok()))
@@ -1424,8 +1425,13 @@ def serve(port: int = 8765) -> None:
                 import cli_updates
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                    agent = str(req.get("agent") or "") if isinstance(req, dict) else ""
-                    return self._json(200, cli_updates.start(GEN, agent, [job["agent"] for job in chat_running()]))
+                    req = req if isinstance(req, dict) else {}
+                    running = [job["agent"] for job in chat_running()]
+                    if req.get("all") is True:
+                        result = cli_updates.start_all(GEN, running)
+                        result["rows"] = {agent: {**row, "allowed": True} for agent, row in result["rows"].items()}
+                        return self._json(200, result)
+                    return self._json(200, {**cli_updates.start(GEN, str(req.get("agent") or ""), running), "allowed": True})
                 except (ValueError, OSError) as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/agent-setup":
@@ -1500,6 +1506,10 @@ def serve(port: int = 8765) -> None:
                         if sys.platform != "darwin" or not self._term_ok():
                             return self._json(403, {"error": "再開コマンドはこの Mac の画面からコピーしてください"})
                         return self._json(200, {"command": chat_codex_resume_command(req.get("session"))})
+                    if req.get("action") == "allow-secrets":   # [Send as is] in the check before sending (secret-scan.js)
+                        import secrets_vault
+                        secrets_vault.allow(str(req.get("text") or ""))
+                        return self._json(200, {"ok": True})
                     if req.get("action") == "approval-command":
                         if not self._term_ok():
                             return self._json(403, {"error": "コマンド全文はこの PC の画面で確認してください"})

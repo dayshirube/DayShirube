@@ -323,7 +323,7 @@ out({"type": "result", "is_error": True, "result": json.dumps(said)})
         self.assertEqual(chat_approve._outside, {})
         with patch.object(tasks, "load_profile", lambda: {"preferences": {"outside_guard": False}}):
             reply = self.wait(tasks.chat_start("調べて", None, None, "auto"), lambda r: r["done"])
-        self.assertIn("[]", reply["events"][-1]["text"])
+        self.assertIn("[0, 0]", reply["events"][-1]["text"])   # the hook stays for key files, and lets a push through
 
     @outside_sandbox
     def test_checks_stay_open_when_claude_continues_after_a_result(self):

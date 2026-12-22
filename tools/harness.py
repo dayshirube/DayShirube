@@ -396,6 +396,7 @@ class ChatGuard:
         self.h = load(ws)
         self.protection = Protection(ws, self.h["protect"])
         self.on_block = None
+        self.message = ""   # the user's own message of this turn, which may let a key file through
         self.check_state = None
         self.before = self._snap(self.h["after_edit"])
 
@@ -444,12 +445,29 @@ class ChatGuard:
         text = (ev.get("command") if name == "Bash" else ev.get("path")) or ev.get("text") or ""
         category, reason = self.protection.decision(name, str(text), Path(ev.get("cwd") or self.ws))
         if not reason:
-            return None
+            return self.key_file(ev)
         if self.on_block:
             self.on_block(category, name)
         if category == "pack_unresolved":
             return f"[ハーネス] {reason}"
         return f"[ハーネス] {reason}対象を除いて作業してください。"
+
+    def key_file(self, ev: dict) -> str | None:
+        """Why this call stops: it reads a key file and the user's message did not let it through."""
+        import key_files
+        if ev.get("k") != "tool":
+            return None
+        name, text = ev.get("name"), str(ev.get("command") or ev.get("path") or ev.get("text") or "")
+        files = key_files.touched(name, {"command": text, "path": text}, ev.get("cwd") or self.ws)
+        allowed = key_files.allowed_in(self.message)
+        names = list(dict.fromkeys(f.name for f in files if f.name not in allowed))
+        if not names:
+            return None
+        if self.on_block:
+            self.on_block("key_file", name)
+        lines = "」「".join(f"{n} を読んでよい" for n in names)
+        return (f"[ハーネス] 鍵や接続情報が入っている可能性があるファイル（{'、'.join(names)}）を読もうとしました。"
+                f"読ませてよければ「{lines}」とだけ書いた行を入れて、もう一度依頼してください。")
 
     def after(self) -> list[str]:
         """Check edits against the latest rules, preserving the old snapshot on error."""

@@ -242,7 +242,7 @@ class Pending:
     fingerprint: str | None = None
     command: str = ""
     cwd: str = ""
-    outside: list = field(default_factory=list)   # destinations "allow in this conversation" would cover
+    outside: list = field(default_factory=list)   # destinations and key files "allow in this conversation" would cover
 
 
 class Approvals:
@@ -300,12 +300,15 @@ class Approvals:
         if self.remember_scope is not None and identity is not None:
             payload = json.dumps([self.remember_scope, identity], sort_keys=True, separators=(",", ":"))
             request.fingerprint = hashlib.sha256(payload.encode()).hexdigest()
-        read, request.outside = self.outside.card(name, inp) if self.outside else ([], [])
+        read, sends = self.outside.card(name, inp) if self.outside else ([], [])
+        files, grants = self.outside.key_card(name, inp) if self.outside else ([], [])
+        # One button covers the whole call, so every part of it has to be rememberable.
+        request.outside = [] if read and not sends or files and not grants else [*sends, *grants]
         def track(state, prior=""):
             if self.history:
                 effects = shell_words(name, inp).get("effects", [])
                 labels = [k for k, v in command_words.SENTENCES.items() if v in effects]
-                if request.outside and "send" not in labels:
+                if sends and request.outside and "send" not in labels:
                     labels.append("send")
                 category = name if name in ("Bash", "PowerShell", "Edit", "Write", "Read", "WebFetch") else "tool"
                 self.history(rid, state, target=category, effects=labels, prior=prior)
@@ -325,11 +328,14 @@ class Approvals:
                 event["has_command"] = True
             if request.fingerprint is not None:
                 event["can_remember"] = True
+            if files:
+                event["key_files"] = files
             if read:
                 event["outside"] = read
                 if request.outside:
-                    event["can_remember"] = "conversation"
-                    event["text"] = _mask("、".join(request.outside))
+                    event["text"] = _mask("、".join(sends))
+            if request.outside:
+                event["can_remember"] = "conversation"
             track("pending")
             self.emit(event)
         if self.on_request:

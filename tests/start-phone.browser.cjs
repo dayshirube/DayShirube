@@ -135,7 +135,8 @@ const launch = require("./browser-launch.cjs");
     await pc.waitForFunction(() => document.querySelector(".start-phone-check")?.getAnimations()
       .some(a => a.animationName === "start-phone-glow"));
     await pc.emulateMedia({ reducedMotion: "reduce" });
-    assert.equal(await pc.locator(".start-phone-check").evaluate(el => el.getAnimations().length), 0);
+    // Only keyframe animations: changing the setting also starts a 0.01 ms scrollbar-color transition in Chromium
+    assert.deepEqual(await pc.locator(".start-phone-check").evaluate(el => el.getAnimations().map(a => a.animationName).filter(Boolean)), []);
     await shot("phone-success");
     await mobile.waitForSelector("#m-view .m-hero");
     await mobile.getByText("Check the welcome page", { exact: false }).first().waitFor();

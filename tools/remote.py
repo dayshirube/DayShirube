@@ -366,6 +366,8 @@ def _post_ok(path: str, body: dict) -> dict | None:
         if body.get("action") == "approve" and isinstance(body.get("job"), str) and isinstance(body.get("id"), str) \
                 and isinstance(body.get("allow"), bool):   # 承認カードの［許可］［拒否］
             return {"action": "approve", "job": body["job"], "id": body["id"], "allow": body["allow"]}
+        if body.get("action") == "allow-secrets" and isinstance(body.get("text"), str):   # send as is (secret-scan.js)
+            return {"action": "allow-secrets", "text": body["text"][:200_000]}
         if body.get("action") == "suggest-title" and isinstance(body.get("session"), str):
             return {"action": "suggest-title", "session": body["session"]}
         if body.get("action") == "recap":   # summary of the open chat (chat_suggest.recap): text only, runs without tools

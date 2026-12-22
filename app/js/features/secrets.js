@@ -5,11 +5,7 @@
 // ================= 秘密（トークン・パスワード・接続文字列）を、メモの本文から切り離す =================
 // 値は data/secrets.private.yaml（Git に入れない・Claude に読ませない）。メモには 🔒名前 だけが残り、AI はそれしか見ない。
 // 画面では ●●●● で出し、押すと「コピー」「表示」。貼り付けに秘密らしいものがあれば、保管庫へ移してから貼る。
-const SEC = { list: null, rx: null, loading: null, lock: { on: false } };
-const SEC_ASCII_NAME = "[A-Za-z0-9](?:[.\\-]?[A-Za-z0-9]){0,59}";
-const SEC_NAME_CHAR = "[A-Za-z0-9ぁ-ゖ゙-ゟァ-ヺー-ヿ々〇㐀-鿿豈-﫿０-９Ａ-Ｚａ-ｚ𠀀-𲎯]";
-const SEC_NAME = `${SEC_NAME_CHAR}(?:[.\\-]?${SEC_NAME_CHAR}){0,59}`;
-const SEC_REF = () => new RegExp(`🔒(?:『(${SEC_NAME})』|(${SEC_ASCII_NAME})(?![A-Za-z0-9]|[.-][A-Za-z0-9]))`, "gu");
+const SEC = { list: null, loading: null, lock: { on: false } };
 const secRefName = (match) => match[1] || match[2];
 const secReference = (name) => /^[A-Za-z0-9.-]+$/.test(name) ? `🔒${name}` : `🔒『${name}』`;
 const secRefs = (text) => [...new Set([...(text || "").matchAll(SEC_REF())].map(secRefName))];
@@ -18,7 +14,6 @@ async function loadSecrets(force = false) {
   if (SEC.list && !force) return SEC.list;
   SEC.loading ||= apiGet("/api/secrets").then((j) => {
     SEC.list = j.secrets; SEC.lock = j.lock || { on: false };
-    SEC.rx = (j.patterns || []).map(([kind, p, ci]) => { try { return [kind, new RegExp(p.replace(/\(\?P</g, "(?<"), "g" + (ci ? "i" : ""))]; } catch { return null; } }).filter(Boolean);
     return SEC.list;
   }).catch((e) => { toast(tr("秘密の一覧を読めませんでした: {error}", { error: e.message }), "err"); return SEC.list || []; }).finally(() => { SEC.loading = null; });
   return SEC.loading;
@@ -96,24 +91,10 @@ async function secLockSettings() {
 
 const secFind = (name) => (SEC.list || []).find((s) => s.name === name);
 const secUnique = (base) => { const has = (n) => secFind(n); let n = base, i = 2; while (has(n)) n = `${base}-${i++}`; return n; };
-// 文の中の生の秘密（サーバーの find_raw と同じ見分け方）: [{kind, start, end}]
-function secFindRaw(text) {
-  const taken = [...text.matchAll(SEC_REF())].map((m) => [m.index, m.index + m[0].length]), hits = [];
-  for (const [kind, rx] of SEC.rx || []) {
-    rx.lastIndex = 0;
-    for (const m of text.matchAll(rx)) {
-      const v = m.groups?.v; const a = v ? m.index + m[0].lastIndexOf(v) : m.index, b = a + (v || m[0]).length;
-      if (taken.some(([x, y]) => a < y && x < b)) continue;
-      taken.push([a, b]); hits.push({ kind, start: a, end: b, value: text.slice(a, b) });
-    }
-  }
-  return hits.sort((x, y) => x.start - y.start);
-}
 async function secCopy(name) {
   try { const j = await secApi({ action: "get", name }); await navigator.clipboard.writeText(j.value); toast(tr("🔒{0} をコピーしました", { 0: name })); }
   catch (e) { secErr(e, "コピーできませんでした: {error}"); }
 }
-const secMask = (len) => "●".repeat(Math.min(Math.max(len || 8, 6), 16));
 
 // 追加・編集のダイアログ。決まったら名前を返す（キャンセルは null）
 function secEdit({ name = "", value = "", note = "", rename = null, title = tr("秘密を保管庫に入れる") } = {}) {
@@ -197,36 +178,49 @@ async function secInsert() {
   const n = await secEdit(); if (n) { secInsertRef(n); toast(tr("🔒{0} を保管庫に保存して、本文に入れました", { 0: n })); }
 }
 
+// Give each value a name that is not taken yet
+function secNameHits(hits) {
+  const names = [];
+  for (const h of hits) { let n = secUnique(h.kind); while (names.includes(n)) n = n.replace(/(?:-(\d+))?$/, (m, d) => `-${(+d || 1) + 1}`); names.push(n); h.name = n; }
+}
+// Ask for the names, move the values to the vault, and return the text with 🔒names. null when cancelled.
+async function secMoveHits(text, hits, { title, hint, ok, cancel, note }) {
+  await loadSecrets(); secNameHits(hits);
+  const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
+  dlg.innerHTML = `<form method="dialog"><h3>${title}</h3>
+    <p class="sub">${tr("AI に値を渡さないよう、保管庫へ移して 🔒名前 で貼ります。名前は変えられます。")}</p>
+    ${hits.map((h, i) => `<label class="sec-hit"><span><b>${esc(h.kind)}</b> <code>${esc(secPeek(h.value))}</code></span><input name="n${i}" required pattern="(?=.{1,60}$)${SEC_NAME}" spellcheck="false" value="${esc(h.name)}"></label>`).join("")}
+    ${hint ? `<p class="ask-hint">${hint}</p>` : ""}
+    ${askActions(ok, { cancel })}</form>`;
+  document.body.appendChild(dlg);
+  const yes = await new Promise((res) => { dlg.addEventListener("close", () => res(dlg.returnValue === "ok")); dlg.showModal(); $("input", dlg)?.select(); });
+  const f = $("form", dlg).elements; hits.forEach((h, i) => { h.name = f[`n${i}`].value.trim(); }); dlg.remove();
+  if (!yes) return null;
+  for (const h of hits) {
+    const same = (SEC.list || []).find((s) => s.name === h.name);
+    if (!same || await askOk(tr("「{0}」はもうあります。値を上書きしますか？（キャンセルで、今の値を使う）", { 0: h.name }))) { const r = await secApi({ action: "set", name: h.name, value: h.value, note }); SEC.list = r.secrets; }
+  }
+  return secretReplace(text, hits, (h) => secReference(h.name));
+}
+// The vault choice of the check before a chat message is sent (secret-scan.js)
+const secMoveForChat = (text, hits) => secMoveHits(text, hits, { title: tr("保管庫に入れて送る"), ok: tr("保管庫に入れて送る"),
+  cancel: tr("戻る"), note: tr("チャットから（{0}）", { 0: iso(new Date()) }) });
+
 // 貼り付け: 秘密らしいものがあれば、保管庫へ移してから 🔒名前 で貼る
 async function secOnPaste(text) {
-  const hits = secFindRaw(text); if (!hits.length) return false;
-  const names = []; const pick = (k) => { let n = secUnique(k); while (names.includes(n)) n = n.replace(/(?:-(\d+))?$/, (m, d) => `-${(+d || 1) + 1}`); names.push(n); return n; };
-  hits.forEach((h) => { h.name = pick(h.kind); });
-  const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
-  dlg.innerHTML = `<form method="dialog"><h3>${tr("🔒 貼り付けに秘密らしいものがあります")}</h3>
-    <p class="sub">${tr("AI に値を渡さないよう、保管庫へ移して 🔒名前 で貼ります。名前は変えられます。")}</p>
-    ${hits.map((h, i) => `<label class="sec-hit"><span><b>${esc(h.kind)}</b> <code>${esc(h.value.slice(0, 4))}${secMask(h.value.length - 4)}</code></span><input name="n${i}" required pattern="(?=.{1,60}$)${SEC_NAME}" spellcheck="false" value="${esc(h.name)}"></label>`).join("")}
-    <p class="ask-hint">${tr("秘密でなければ「貼らない」にして、値を伏せた形で書き直してください（保存のときにも同じ見分け方で自動で保管庫へ移します）。")}</p>
-    ${askActions(tr("保管庫へ移して貼る"), { cancel: tr("貼らない") })}</form>`;
-  document.body.appendChild(dlg);
-  const ok = await new Promise((res) => { dlg.addEventListener("close", () => res(dlg.returnValue === "ok")); dlg.showModal(); $("input", dlg)?.select(); });
-  const f = $("form", dlg).elements; hits.forEach((h, i) => { h.name = f[`n${i}`].value.trim(); }); dlg.remove();
-  if (!ok) return true;
+  const hits = secretScan(text); if (!hits.length) return false;
   try {
-    let out = "", pos = 0;
-    for (const h of hits) {
-      const same = (SEC.list || []).find((s) => s.name === h.name);
-      if (!same || await askOk(tr("「{0}」はもうあります。値を上書きしますか？（キャンセルで、今の値を使う）", { 0: h.name }))) { const r = await secApi({ action: "set", name: h.name, value: h.value, note: tr("メモに貼り付け（{0}）", { 0: iso(new Date()) }) }); SEC.list = r.secrets; }
-      out += text.slice(pos, h.start) + secReference(h.name); pos = h.end;
-    }
-    memoInsertText(out + text.slice(pos)); toast(tr("秘密 {0}件を保管庫へ移して貼りました", { 0: hits.length }));
+    const out = await secMoveHits(text, hits, { title: tr("🔒 貼り付けに秘密らしいものがあります"), ok: tr("保管庫へ移して貼る"), cancel: tr("貼らない"),
+      hint: tr("秘密でなければ「貼らない」にして、値を伏せた形で書き直してください（保存のときにも同じ見分け方で自動で保管庫へ移します）。"),
+      note: tr("メモに貼り付け（{0}）", { 0: iso(new Date()) }) });
+    if (out != null) { memoInsertText(out); toast(tr("秘密 {0}件を保管庫へ移して貼りました", { 0: hits.length })); }
   } catch (e) { secErr(e, "保管庫に入れられませんでした: {error}"); }
   return true;
 }
 document.addEventListener("paste", (e) => {
   if (route() !== "memo" || !e.target.closest?.("#memoEdHost, #memoText")) return;
-  const text = e.clipboardData?.getData("text/plain") || ""; if (!text || !SEC.rx) return;
-  if (!secFindRaw(text).length) return;
+  const text = e.clipboardData?.getData("text/plain") || ""; if (!text) return;
+  if (!secretScan(text).length) return;
   e.preventDefault(); e.stopPropagation(); secOnPaste(text);
 }, true);
 

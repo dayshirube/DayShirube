@@ -11,7 +11,7 @@ function chatApproveEvent(msgs, run, e) {
     if (msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = msgs[msgs.length - 1];
     if (last?.role === "assistant" && last.live) { if (last.text) last.live = false; else msgs.pop(); }
-    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, hasCommand: e.has_command });
+    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, keyFiles: e.key_files, hasCommand: e.has_command });
   } else if (e.k === "approved") {
     const m = msgs.find((x) => x.role === "approve" && x.id === e.id);
     if (m) { m.answer = e.allow; m.expired = e.expired; m.remembered = e.remembered; m.busy = false; }
@@ -29,8 +29,9 @@ function chatApproveHtml(m) {
     return `<div class="chat-approve done ${cls}" data-approve-id="${esc(m.id)}">${icon}<span class="chat-approve-state">${label}</span>${tool}${preview}</div>`;
   }
   const data = `data-job="${esc(m.job)}" data-id="${esc(m.id)}" ${m.busy ? "disabled" : ""}`;
-  const conversation = m.canRemember === "conversation";   // a chat that has read outside text (chat-outside.js)
-  const rememberLabel = m.canRemember && (conversation ? tr("この会話では、表示された送信先への同じ種類の操作を次回から確認しません")
+  const conversation = m.canRemember === "conversation";   // a destination after outside text (chat-outside.js), or a key file
+  const rememberLabel = m.canRemember && (conversation && m.keyFiles ? tr("この会話では、表示されたファイルを次回から確認せずに読めます")
+    : conversation ? tr("この会話では、表示された送信先への同じ種類の操作を次回から確認しません")
     : tr("DayShirube の起動中は、同じフォルダ・許可モードで同じ操作を自動で許可します"));
   const remember = m.canRemember && chatAppOk()
     ? `<button type="button" class="btn sm" data-chat-approve="remember" ${data} title="${esc(rememberLabel)}" aria-description="${esc(rememberLabel)}">${conversation ? tr("この会話では許可") : tr("次回も許可")}</button>` : "";
