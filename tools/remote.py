@@ -65,6 +65,8 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/chat-recap-turns.js", "/js/locales/chat-recap.js", "/js/locales/chat-speech.js", "/js/mobile/chat-recap.js", "/js/core/ask-actions.js",
                        "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/md-footnotes.js", "/js/core/chat-browser.js", "/js/locales/extension-review.js", "/math.css", "/js/core/math.js", "/vendor/katex/katex.min.js", "/vendor/katex/katex.min.css", "/js/core/command-words.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
+                       "/code-highlight.css", "/js/core/code-highlight.js", "/js/core/md-anchors.js", "/js/core/md-cjk.js", "/js/core/md-mark.js", "/js/features/chat-toc.js",
+                       "/vendor/highlight.min.js", "/vendor/highlight-powershell.min.js", "/vendor/highlight-dockerfile.min.js",   # chat replies: code colors, headings, marks, contents list
                        "/js/mobile/mobile.js", "/js/mobile/chat.js", "/js/mobile/chat-attach.js", "/js/mobile/chat-approve.js",
                        "/js/mobile/approval-notice.js",
                        "/js/mobile/day.js", "/js/mobile/task.js", "/js/mobile/memo.js", "/js/mobile/doc.js", "/js/mobile/cache.js", "/js/mobile/nav.js", "/js/mobile/pack.js", "/js/mobile/settings.js",
