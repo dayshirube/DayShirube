@@ -186,7 +186,7 @@
       if (step.press && i > 0) { const again = button(labels.again); again.onclick = () => show(0); row.append(again); content.append(row); }
     } else {
       if (i > 0) { const back = button(labels.back); back.onclick = () => show(i - 1); row.append(back); }
-      const skip = opening || press || (state === "missing" && !last);   // the lit place is the button to press; this is only a way past it
+      const skip = opening || (state === "missing" ? !last : press);   // the lit place is the button to press; this is only a way past it
       if (!(skip && last)) {
         const next = button(skip ? labels.skip : last ? labels.done : labels.next, !skip);
         next.onclick = () => (last ? stop("done") : show(i + 1));
@@ -237,7 +237,7 @@
     };
     if (!el) {
       ring.style.opacity = "0"; arrow.style.display = "none"; run.lit = false;
-      glide(Math.max(8, (vw - bw) / 2), 16);
+      glide(Math.max(8, (vw - bw) / 2), host() === document.body ? 16 : Math.max(16, vh - bh - 16));   // clear of a dialog's title and close button
       return;
     }
     const r = el.getBoundingClientRect(), pad = 5;
@@ -460,7 +460,7 @@
     if (target) dialogTimer = setInterval(() => {
       const top = host();
       if (!packFrame) { clearInterval(dialogTimer); return; }
-      if (top === document.body || !findIn(top, target)) return;
+      if (top === document.body) return;   // whatever the dialog holds, it covers the pack: the words must be on it
       const spec = packSpec, opts = packOpts;
       packOpts = null; stopAll();   // handed over, not ended
       start(spec, { ...opts, at: i, home: (n) => { run.onEnd = null; stop(); runHere(spec, { ...opts, at: n }); } });

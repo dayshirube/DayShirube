@@ -69,10 +69,18 @@ const launch = require("./browser-launch.cjs");
     await words.getByText("場所が開くのを待っています").waitFor();
     assert.doesNotMatch(await words.textContent(), /ここを押します/);
     await side.locator("body").evaluate((body) => {
-      body.insertAdjacentHTML("beforeend", '<dialog id="over" class="ds-card" style="width:520px;margin:auto"><b>受信箱の設定</b><p>対象の月を選んで点検します。</p><button class="ds-btn">保存せずに点検</button></dialog>');
+      body.insertAdjacentHTML("beforeend", '<dialog id="over" class="ds-card" style="width:520px;margin:auto"><b>受信箱の設定</b><p>接続状態を確認中…</p></dialog>');
       body.querySelector("#over").showModal();
     });
+    // The dialog covers the pack: the words come up on it at once, also while its button is not there, and say so when it stays away
     const inDialog = side.locator('#over [data-guide-ui="1"][role="dialog"]');
+    await inDialog.getByText("場所が開くのを待っています").waitFor();
+    await words.waitFor({ state: "detached" });
+    await inDialog.getByText("見当たりません").waitFor();
+    await inDialog.getByRole("button", { name: "完了" }).click({ trial: true });   // on top, and a way out
+    await page.waitForTimeout(400);
+    await shot("guide-missing");
+    await side.locator("#over p").evaluate((p) => p.insertAdjacentHTML("afterend", '<button class="ds-btn">保存せずに点検</button>'));
     await inDialog.getByText("ここを押します").waitFor();
     await page.waitForTimeout(900);
     await shot("guide-step2");
