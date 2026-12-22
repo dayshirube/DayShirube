@@ -89,12 +89,12 @@ FRAME_EXT = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
              ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".woff2": "font/woff2",
              ".webm": "video/webm", ".mp4": "video/mp4"}   # 動画はパックのフォルダの中のものだけ（<video>。外の動画は埋め込めない）
 FRAME_SHARED_ASSETS = {"/pack-sdk.js", "/pack-ui.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js",
-                       "/ui-parts.css", "/loading.css", "/js/core/loading.js", "/js/core/select-menu.js", "/js/core/tooltip.js", "/js/core/guide-runner.js", "/js/core/act-show.js", "/js/core/screen-act.js", "/vendor/mermaid.min.js"}
+                       "/ui-parts.css", "/loading.css", "/js/core/loading.js", "/js/core/select-menu.js", "/js/core/tooltip.js", "/js/core/guide-runner.js", "/js/core/act-show.js", "/js/core/screen-act.js", "/js/core/key-hints.js", "/vendor/mermaid.min.js"}
 _SHARED_ASSET_PATTERN = b"|".join(re.escape(path.encode("ascii")) for path in sorted(FRAME_SHARED_ASSETS))
 FRAME_SHARED_REF = re.compile(rb"""(\b(?:src|href)\s*=\s*)(["'])(""" + _SHARED_ASSET_PATTERN + rb""")\2""")
 # DSUI.loading draws with loading.js; select-menu.js and tooltip.js give native <select> and title the app's menu and tooltip.
 # guide-runner.js lights up the place a chat guide points at (app/js/features/chat-guide.js); screen-act.js lets the chat AI
-# read and operate the pack (app/js/features/chat-screen-act.js).
+# read and operate the pack (app/js/features/chat-screen-act.js); key-hints.js puts letters on its controls and hands unused keys to the app.
 # Pages only name pack-ui.js, so these go in just before that.
 FRAME_UI_SCRIPT = re.compile(rb"""<script\b[^>]*\bsrc\s*=\s*["']/pack-ui\.js["'][^>]*>""", re.I)
 URL_RE = re.compile(r"^https://[a-z0-9.-]+(:\d+)?$")
@@ -662,7 +662,8 @@ def frame_file(ws: Path, pack_id: str, rel: str) -> tuple[bytes, str, str]:
         prefix = b"../" * (len(Path(rel).parts) + 1)
         body = FRAME_UI_SCRIPT.sub(lambda m: b'<script src="/js/core/loading.js"></script><script src="/js/core/select-menu.js"></script>'
                                  b'<script src="/js/core/tooltip.js" defer></script><script src="/js/core/guide-runner.js" defer></script>'
-                                 b'<script src="/js/core/act-show.js" defer></script><script src="/js/core/screen-act.js" defer></script>' + m[0], body, count=1)
+                                 b'<script src="/js/core/act-show.js" defer></script><script src="/js/core/screen-act.js" defer></script>'
+                                 b'<script src="/js/core/key-hints.js" defer></script>' + m[0], body, count=1)
         body = FRAME_SHARED_REF.sub(lambda m: m[1] + m[2] + prefix + m[3][1:] + m[2], body)
         body = frame_guard(body)
     return body, mime, csp

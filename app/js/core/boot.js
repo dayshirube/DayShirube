@@ -162,7 +162,7 @@ document.addEventListener("pointerdown", (e) => {
 
 // 画面切替のキー: 文字キーを持たない画面に、サイドバーの表示順で 1〜0 を振る。隠した画面にはキーを付けない
 const NAV_LETTERS = { c: "chat", p: "packs", a: "claude", t: "toolbox", b: "bots" };
-const NAV_RESERVED = ["n", "m", "s", "v", "x"];   // 画面の中の操作に使っている文字（追加・音声入力・資料の切り替えなど）
+const NAV_RESERVED = ["f", "n", "m", "s", "v", "x"];   // letters that already do something: letters on every control, add, voice, switches in Documents
 let NAV_KEY_LIST = [], NAV_KEYS = {};
 function applyNav() {
   // 隠した画面と、外したパックの画面。切り替えのある項目（ボード ＝ 状態別・カテゴリ別・Jira など）は、中の画面が全部外れたときだけ隠す

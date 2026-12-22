@@ -3402,3 +3402,15 @@ dialog.ask label.ext-review-hour { color: var(--ink-3); font-size: calc(12px * v
 /* Today timeline: "add from screenshot" button (features/schedule-shot.js) */
 .tl-panel > .panel-head .tl-shot { order: 3; flex: none; }
 .tl-panel > .panel-head:has(.tl-shot) > .sub { margin-left: auto; }
+/* Ctrl/⌘+K: find an action by name (js/features/command-palette.js) */
+dialog.cmdk { width: min(620px, calc(100vw - 32px)); margin-top: 12vh; overflow: hidden; }
+.cmdk-in { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.cmdk-in > svg, .cmdk-row > svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--ink-3); }
+dialog.cmdk .cmdk-in input { flex: 1; min-width: 0; padding: 4px 0; border: 0; outline: 0; box-shadow: none; background: none; color: var(--ink); font: 500 calc(16px * var(--fs, 1))/1.5 var(--font); }
+.cmdk-list { max-height: min(56vh, 480px); overflow: auto; padding: 6px 8px 10px; overscroll-behavior: contain; }
+.cmdk-list h4 { margin: 0; padding: 10px 10px 4px; font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); }
+.cmdk-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 10px; border-radius: 10px; cursor: pointer; font-size: calc(13.5px * var(--fs, 1)); }
+.cmdk-row.on { background: var(--accent-soft); }
+.cmdk-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-row small { flex: none; color: var(--ink-3); }
+.cmdk-in kbd, .cmdk-row kbd { flex: none; min-width: 22px; padding: 2px 6px; border-radius: 6px; text-align: center; font: 600 calc(11px * var(--fs, 1))/1.5 var(--font); color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }

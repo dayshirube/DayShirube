@@ -177,6 +177,8 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `app/js/features/last-value.js` | 前回の値をすぐ出す（PC・チャット・AI エージェント。ブラウザに覚えて、裏で取り直す） |
 | `app/js/features/voice-key.js` | どこでも `M` で音声入力（チャットは入力欄、ほかは検索欄へ） |
 | `app/js/features/search-all.js` | 横断検索（上の検索欄で Enter。結果を中央のドロワーに出し、押すと会話・メモ・資料へ移る。タスクは画面側で探す） |
+| `app/js/core/key-hints.js` | `f` で押せるものに文字を出して押す。本体とパックの枠の両方で動く（枠には `tools/packs.py` が差し込む） |
+| `app/js/features/key-actions.js`・`command-palette.js` | `Shift`・`Alt` のキーと、`Ctrl/⌘+K` の名前で探す画面 |
 | `app/js/features/keys.js` | ショートカットキーの一覧（キーボードの絵） |
 | `app/js/features/seg-keys.js` | ← → で画面の上の切り替え（種類別 ／ プロジェクト別 など）を動かす |
 | `app/js/features/sidebar-resize.js` | サイドバーの幅をドラッグで変える（ブラウザに覚える） |

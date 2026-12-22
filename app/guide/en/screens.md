@@ -149,12 +149,19 @@ Search, shortcuts and edit mode are available everywhere.
 
 | Control | What it does |
 |---|---|
+| `f` | Show letters on the buttons and cards, then type them to press one. While typing: `Ctrl+;` (`⌘+;` on a Mac) |
+| `Ctrl+K` (`⌘+K` on a Mac) | Find a screen, action, task or chat by name and open it |
 | `/` | Search tasks, chats, notes and documents together |
 | `?` | Show the shortcuts for this screen |
 | Number keys `1` to `0` | Switch screens in sidebar order |
 | `n` | Add a task (in edit mode) |
 | `m` | Start or stop voice input |
 | Arrow keys and `Enter` | Select and open items in lists and cards. `Esc` goes back |
+| `Shift+J` / `Shift+K` | Scroll down / up |
+| `Shift+D` | Complete the task selected with the arrow keys (in edit mode) |
+| `Shift+I` | Go to the text field. `Esc` leaves it |
+| `Alt+N` (`⌥+N` on a Mac) | Start a new chat |
+| `Alt+↑` / `Alt+↓` (`⌥` on a Mac) | Previous / next chat |
 | The pen at the top right | **Edit mode**. Turn it on to edit tasks on screen |
 | The gear at the top right | Open [Settings](#/settings) |
 | **Arrange screens** at the top | Put Chat, Calendar and others side by side. **1 column** puts it back |

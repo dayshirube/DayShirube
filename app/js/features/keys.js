@@ -42,6 +42,7 @@ function kbSingles() {
   const m = {};
   NAV_KEY_LIST.forEach(([k, r]) => { m[k] = ["nav", navName(r), tr("{0}の画面へ", { 0: navName(r) })]; });
   m.m = ["any", tr("音声"), tr("音声入力を始める・止める。チャットの画面では会話の入力欄へ、ほかの画面では上の検索欄（タスク・人・リンク）へ書き起こす。入力中は Ctrl+M")];
+  m.f = ["any", tr("文字で押す"), tr("画面のボタンやカードに文字を出す。その文字を打つと押せる。入力中は Ctrl+;（Mac は ⌘+;）")];
   m["/"] = ["any", tr("検索"), tr("検索欄へ。Shift を押しながら（?）でこの一覧")];
   m.n = ["any", tr("タスク追加"), tr("タスクを追加（編集モードのとき）")];
   m.escape = ["any", tr("閉じる"), tr("開いている画面・ダイアログを閉じる／検索を消す／入力欄から出る（出た後は数字キーなどで画面を移れる）。ドラッグ中は取り消し")];
@@ -53,8 +54,9 @@ function kbSingles() {
 }
 // 組み合わせのキー（画面ごと）。押すキーの id の並び
 const kbCombos = (mac, primary = mac ? "meta" : "control") => [
+  ["どこでも", [[`${primary} k`, "操作・画面・タスク・会話を名前で探す"], ["f", "画面のボタンに文字を出して押す"], [`${primary} ;`, "入力中に、ボタンに文字を出して押す"], ["shift j", "下へスクロール"], ["shift k", "上へスクロール"], ["shift i", "入力欄へ"], ["shift d", "選んでいるタスクを完了にする・戻す"], ["shift e", "画面での編集を切り替え"], ["alt n", "新しい会話を始める"]]],
   ["メモ帳・資料の編集", [[`${primary} s`, "保存"], [`${primary} b`, "太字"], [`${primary} i`, "斜体"], [`${primary} k`, "リンク"], [`${primary} shift 8`, "箇条書き"], [`${primary} shift 7`, "番号付き"], [`${primary} shift 9`, "ToDo"]]],
-  ["チャット", [["enter", "送信"], ["shift enter", "改行"], [mac ? "meta v" : "control v", "画像を貼り付け"], ["escape", "入力欄から出る（数字キーで画面を移れる）"], ["alt 4", "入力中のまま画面を移る"], ["m", "音声入力（入力欄の外）"], ["control m", "音声入力（入力中）"]]],
+  ["チャット", [["enter", "送信"], ["shift enter", "改行"], [mac ? "meta v" : "control v", "画像を貼り付け"], ["escape", "入力欄から出る（数字キーで画面を移れる）"], ["alt arrowup", "前の会話へ"], ["alt arrowdown", "次の会話へ"], ["alt 4", "入力中のまま画面を移る"], ["m", "音声入力（入力欄の外）"], ["control m", "音声入力（入力中）"]]],
   ["ノート", [[`${primary} enter`, "知りたいことで学び始める"]]],
   ["資料", [["v", "サイドバー／カード一覧を切り替え"], ["arrowup", "前の項目へ"], ["arrowdown", "次の項目へ"], ["arrowright", "フォルダを開く・中に入る"], ["arrowleft", "フォルダを閉じる・親へ戻る"], ["enter", "選んだ資料を開く"], ["home", "先頭の項目へ"], ["end", "最後の項目へ"], ["escape", "資料を閉じて元の項目へ・カードの見出しへ戻る"]]],
   ["画面内の表示", [["x", "表示を順に切り替える"]]],
@@ -130,7 +132,8 @@ function showKeys() {
     e.preventDefault();
     // Option や Shift を押すと記号になる数字キーは、物理キーの位置で判定する。
     const digit = (e.altKey || e.shiftKey) && e.code.match(/^(?:Digit|Numpad)(\d)$/)?.[1];
-    const raw = digit || (e.key === "?" ? "/" : e.key.toLowerCase());
+    const letter = e.altKey && e.code.match(/^Key([A-Z])$/)?.[1].toLowerCase();   // Option changes the character on a Mac
+    const raw = digit || letter || (e.key === "?" ? "/" : e.key.toLowerCase());
     const ids = [...KB_MODIFIERS.filter(([flag, id]) => e[flag] && raw !== id).map(([, id]) => id), raw];
     const s = single[raw];
     const combo = comboLabels.get(ids.join(" "));
