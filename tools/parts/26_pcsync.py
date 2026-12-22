@@ -78,7 +78,9 @@ def pcsync_pull(refresh: bool = True) -> dict:
         try:
             _kind, mod = _notifier()
             if mod:
-                mod.show("Bridge: ほかの PC の変更と競合", "取り込めていません。Claude に「同期の競合を直して」と頼んでください", url=NOTIFY_URL, tag="bridge-pcsync")
+                import server_text
+                say = functools.partial(server_text.say, load_ui()["language"])
+                mod.show(say("Bridge: ほかの PC の変更と競合"), say("取り込めていません。Claude に「同期の競合を直して」と頼んでください"), url=NOTIFY_URL, tag="bridge-pcsync")
         except Exception:
             pass
     return r

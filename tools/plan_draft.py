@@ -10,7 +10,10 @@ carried-over tasks -> overdue -> due soon and high -> in progress -> others -> l
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import re
+
+import server_text
 
 DRAFT_MARK = "自動下書き"          # written in the plan header; also contains 仮 so the screen shows it as tentative
 ID_RE = re.compile(r"[A-Z][A-Z0-9]*-\d+")
@@ -85,7 +88,8 @@ def need_minutes(task: dict, background: bool) -> tuple[int, bool]:
 def build(day: dt.date, *, ranked: list[tuple], carry_ids: list[str], work_spans: list[tuple[int, int]],
           window_spans: list[tuple[int, int]], meetings: list[tuple[int, int, str]], lunch: tuple[int, int] | None,
           pref: dict, personal_ids: set[str], open_parent_ids: set[str], week_start: dt.date,
-          from_min: int | None = None, overdue: int = 0, capacity_notes: list[str] | None = None) -> dict:
+          from_min: int | None = None, overdue: int = 0, capacity_notes: list[str] | None = None,
+          language: str = "ja") -> dict:
     """Lay out a draft plan for one day.
 
     ranked: decide.rank_tasks rows [(key, why, task, project)].
@@ -94,7 +98,10 @@ def build(day: dt.date, *, ranked: list[tuple], carry_ids: list[str], work_spans
     personal_ids: ids of tasks in `area: personal` projects (placed only in window spans).
     open_parent_ids: tasks that still have open children (their children are planned instead).
     Returns {"goals": [...], "blocks": [...], "notes": [...]}; blocks use the daily table fields.
+    Goals and notes are written in `language`. Block titles stay Japanese: notifications and totals look for
+    these words, and the screens translate them (app/js/core/i18n.js planTitle).
     """
+    say = functools.partial(server_text.say, language)
     fill = float(pref.get("fill_ratio", 0.75) or 0.75)
     min_block = int(pref.get("min_block_minutes", 30) or 30)
 
@@ -183,20 +190,20 @@ def build(day: dt.date, *, ranked: list[tuple], carry_ids: list[str], work_spans
     goals = []
     for item in placed[:2]:
         t = item["task"]
-        goals.append(f"{t['id']} {t.get('title') or ''} を進める（{item['why']}）")
+        goals.append(say("{id} {title} を進める（{why}）", id=t["id"], title=t.get("title") or "", why=say(item["why"])))
 
     planned_ids = [x["task"]["id"] for x in placed]
-    notes = [f"ルールで作った下書きです。AI がつながっていれば「おはよう」（/morning）で整えられます。画面のタイムラインでも直せます。"]
+    notes = [say("ルールで作った下書きです。AI がつながっていれば「おはよう」（/morning）で整えられます。画面のタイムラインでも直せます。")]
     notes += list(capacity_notes or [])
     if overdue:
-        notes.append(f"期限超過が {overdue} 件あります（下書きには{OVERDUE_CAP}件まで）。今日の画面の「振り分ける」で期限を決め直してください。")
+        notes.append(say("期限超過が {n} 件あります（下書きには{cap}件まで）。今日の画面の「振り分ける」で期限を決め直してください。", n=overdue, cap=OVERDUE_CAP))
     est = [i for i in no_estimate if i in planned_ids]
     if est:
-        notes.append("見積が無いため仮に60分で置きました: " + "、".join(est))
+        notes.append(say("見積が無いため仮に60分で置きました: {ids}", ids=server_text.joined(language, est)))
     if skipped_inbox:
-        notes.append(f"未整理のタスク {skipped_inbox} 件は入れていません（棚卸で整理）。")
+        notes.append(say("未整理のタスク {n} 件は入れていません（棚卸で整理）。", n=skipped_inbox))
     if not planned_ids:
-        notes.append("置ける時間か、手を付けられるタスクがありませんでした。")
+        notes.append(say("置ける時間か、手を付けられるタスクがありませんでした。"))
     return {"goals": goals, "blocks": blocks, "notes": notes}
 
 
@@ -204,7 +211,7 @@ def header(made: dt.datetime) -> str:
     return f"> 計画: {DRAFT_MARK}・仮（{made.month}/{made.day} {made:%H:%M} にルールで作成。棚卸か朝の確認で確定する） / 朝の確認: 未"
 
 
-def render(day: dt.date, plan: dict, made: dt.datetime, memo: str = "") -> str:
+def render(day: dt.date, plan: dict, made: dt.datetime, memo: str = "", language: str = "ja") -> str:
     """Markdown in the daily file format (rules/BRIDGE.md "daily ファイルの書式")."""
     wd = "月火水木金土日"[day.weekday()]
     cell = lambda v: (str(v or "").replace("|", "／").replace("\n", " ").strip() or "-")
@@ -214,7 +221,7 @@ def render(day: dt.date, plan: dict, made: dt.datetime, memo: str = "") -> str:
     lines += [f"| {b['start']}-{b['end']} | {cell(b['title'])} | {cell(b.get('task'))} | {cell(b.get('action'))} |"
               for b in plan["blocks"]]
     lines += ["", "## ⚠ 注意", ""] + [f"- {n}" for n in plan["notes"]]
-    lines += ["", "## 変更履歴", "", f"- {made:%H:%M} ルールで自動下書きを作成", "", "## メモ", ""]
+    lines += ["", "## 変更履歴", "", f"- {made:%H:%M} {server_text.say(language, 'ルールで自動下書きを作成')}", "", "## メモ", ""]
     if memo.strip():
         lines += [memo.strip()]
     lines += ["", "## 棚卸", "（終業時 /review で記入）", ""]

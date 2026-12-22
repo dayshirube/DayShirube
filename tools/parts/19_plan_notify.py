@@ -189,17 +189,20 @@ def notify_chat_completed(jid: str, job: dict) -> None:
         phone_waiting.finished(ROOT, job, True)
     pref = load_profile().get("preferences") or {}
     import notify_presence
+    import server_text
     if pref.get("notify_chat") is True and not job.get("stopped") and not notify_presence.screen_active():   # in front: the in-app toast is enough
         _, notifier = _notifier(pref)
         if notifier:
-            notifier.show("チャットの返答が届きました", title, url=notify_chat_url(session), tag=f"bridge-chat-{jid}")
+            notifier.show(server_text.say(load_ui()["language"], "チャットの返答が届きました"), title, url=notify_chat_url(session), tag=f"bridge-chat-{jid}")
 
 
 def notify_test() -> dict:
     """試しに1つ出す（`tasks.py notify test`）。設定がオフでも出す"""
+    import server_text
+    language = load_ui()["language"]
     name, mod = _notifier()
     test_options = {"wait": True} if name == "mac" else {}
-    ok = bool(mod and mod.show("DayShirube のテスト通知", "表示と通知音を確認できます",
+    ok = bool(mod and mod.show(server_text.say(language, "DayShirube のテスト通知"), server_text.say(language, "表示と通知音を確認できます"),
                                url=NOTIFY_URL, tag="bridge-test", **test_options))
     return {**notify_status(), "shown": ok}
 
@@ -218,6 +221,9 @@ def _short(t: str | None, n: int = 60) -> str:
 
 def plan_events(day: dt.date) -> list[dict]:
     """その日の通知の候補: {at（分）, key, title, body}。時刻が同じものは、あとで1つにまとめる"""
+    import server_text
+    language = load_ui()["language"]
+    say = functools.partial(server_text.say, language)
     profile = load_profile()
     pref = profile.get("preferences") or {}
     lead = int(pref.get("notify_minutes", 5))
@@ -237,13 +243,15 @@ def plan_events(day: dt.date) -> list[dict]:
     if "朝の確認: 済" not in head:
         goals = (plan or {}).get("goals") or []
         draft = "自動下書き・仮" in (plan or {}).get("meta", "")   # rule draft (parts/31_plan_draft.py)
-        title = (("おはようございます。" if work_start < 12 * 60 else "") + ("ルールで作った今日の下書きがあります" if draft else "今日の計画")) if plan else "今日の計画がまだありません"
-        body = " ／ ".join(_short(g, 40) for g in goals[:3]) if goals else "DayShirube の今日の画面から「朝の確認」（/morning）を頼めます"
+        title = say("今日の計画がまだありません") if not plan else say("ルールで作った今日の下書きがあります") if draft else say("今日の計画")
+        if plan and work_start < 12 * 60:
+            title = say("おはようございます。{title}", title=title)
+        body = " ／ ".join(_short(g, 40) for g in goals[:3]) if goals else say("DayShirube の今日の画面から「朝の確認」（/morning）を頼めます")
         if draft:
-            body += "\n今日の画面で「このままでよい」か「AI と直す」を選べます"
+            body += "\n" + say("今日の画面で「このままでよい」か「AI と直す」を選べます")
         over = _overdue_count(day)
         if over:
-            body += f"\n期限超過 {over}件。今日の画面の「振り分ける」で日付を決め直せます"
+            body += "\n" + say("期限超過 {n}件。今日の画面の「振り分ける」で日付を決め直せます", n=over)
         ev.append({"at": work_start, "key": "morning", "prio": -1, "title": title, "body": body})
     lunch_end = None
     for b in blocks:
@@ -255,22 +263,24 @@ def plan_events(day: dt.date) -> list[dict]:
         if mtg and not meetings:
             continue
         sub = " · ".join(x for x in [b.get("task"), _short(b.get("action"), 70)] if x)
+        title = f"{b['start']} {server_text.plan_title(language, _short(b['title'], 40))}"
         ev.append({"at": s_ - (lead if mtg else 0), "key": f"start|{b['start']}|{b['title']}",
-                   "title": f"{'%d分後 ' % lead if mtg and lead else ''}{b['start']} {_short(b['title'], 40)}", "body": sub, "prio": 0,
+                   "title": say("{n}分後 {title}", n=lead, title=title) if mtg and lead else title, "body": sub, "prio": 0,
                    "meeting": (f"{s_ // 60:02}:{s_ % 60:02}", b["title"][:200]) if mtg else None})
         if "🎯" in b["title"] and b.get("task"):   # 集中作業の終わり: 予定どおりか
-            ev.append({"at": e_, "key": f"end|{b['end']}|{b['task']}", "title": f"{b['task']} は予定どおり？",
-                       "body": "ずれたら今日の画面で「進んだ／ずれた」を。組み直しは Claude に頼めます", "prio": 1})
+            ev.append({"at": e_, "key": f"end|{b['end']}|{b['task']}", "title": say("{task} は予定どおり？", task=b["task"]),
+                       "body": say("ずれたら今日の画面で「進んだ／ずれた」を。組み直しは Claude に頼めます"), "prio": 1})
     # 昼の見直し: 午後に残っている作業と、負荷
     at = lunch_end or 13 * 60
     if blocks and hm(wh["start"]) < at:   # 午後から始める人（夜に作業するワークスペースなど）には出さない
         rest = [b for b in blocks if "🎯" in b["title"] and hm(b["start"]) >= at and b.get("task")]
         c = capacity(day, now=True)
         bad = [r for r in c["rows"] if r["level"] != "ok"][:1]
-        load = (f"{CAP_MARK[bad[0]['level']]} {bad[0]['due']:%m/%d}まで 見積 {bad[0]['need_h']}h ／ 空き {bad[0]['free_h']}h"
-                if bad else "負荷は収まっています")
-        ev.append({"at": at, "key": "midday", "title": "午後の見直し", "prio": 2,
-                   "body": ("午後の作業: " + "、".join(dict.fromkeys(x for b in rest for x in re.split(r"\s*/\s*", b["task"]))) + "\n" if rest else "") + load})
+        load = (say("{mark} {date}まで 見積 {need}h ／ 空き {free}h", mark=say(CAP_MARK[bad[0]["level"]]), date=server_text.short_date(language, bad[0]["due"]),
+                    need=bad[0]["need_h"], free=bad[0]["free_h"]) if bad else say("負荷は収まっています"))
+        ids = server_text.joined(language, dict.fromkeys(x for b in rest for x in re.split(r"\s*/\s*", b["task"])))
+        ev.append({"at": at, "key": "midday", "title": say("午後の見直し"), "prio": 2,
+                   "body": (say("午後の作業: {ids}", ids=ids) + "\n" if rest else "") + load})
     # 終業前: 棚卸がまだなら、棚卸と翌営業日の計画づくりを促す（勤務日だけ。済んだら出さない）
     hol = holidays(profile)
     at = review_notify_at(pref)
@@ -281,8 +291,8 @@ def plan_events(day: dt.date) -> list[dict]:
         while not is_workday(nxt, hol):
             nxt += dt.timedelta(days=1)
         ev.append({"at": at, "key": "review", "prio": -1,
-                   "title": "棚卸しますか？" if review_notify_at(pref) is not None else "まもなく終業です。棚卸しますか？",
-                   "body": f"今日をふりかえって、{nxt.month}/{nxt.day}（{'月火水木金土日'[nxt.weekday()]}）の計画を作ります。「今日」から棚卸を始めましょう。"})
+                   "title": say("棚卸しますか？") if review_notify_at(pref) is not None else say("まもなく終業です。棚卸しますか？"),
+                   "body": say("今日をふりかえって、{date}の計画を作ります。「今日」から棚卸を始めましょう。", date=server_text.date_with_weekday(language, nxt))})
     return ev
 
 

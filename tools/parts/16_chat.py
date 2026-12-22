@@ -1840,6 +1840,7 @@ def chat_watch_frames(jid: str) -> dict:
 def chat_approve_notify(job: dict) -> bool:
     """Announce a waiting approval: to the phone (tools/phone_waiting.py), and as an OS notification when preferences.notify_os is on."""
     import phone_waiting
+    import server_text
     phone_waiting.approval(ROOT, job)
     if not _notify_on(load_profile().get("preferences") or {}):
         return False
@@ -1847,7 +1848,7 @@ def chat_approve_notify(job: dict) -> bool:
     if not mod:
         return False
     title = str(job.get("title") or "").strip().split("\n")[0][:60]
-    return bool(mod.show("許可待ち", title,
+    return bool(mod.show(server_text.say(load_ui()["language"], "許可待ち"), title,
                          url=notify_chat_url(job.get("session")), tag=f"bridge-approve-{id(job)}"))
 
 

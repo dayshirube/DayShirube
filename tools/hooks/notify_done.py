@@ -2,6 +2,7 @@
 """Stop: 1回の依頼に3分以上かかったときだけ、DayShirube の OS 通知を出す。"""
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -31,9 +32,16 @@ start = dt.datetime.fromisoformat(last_user.replace("Z", "+00:00"))
 sec = (dt.datetime.now(dt.timezone.utc) - start).total_seconds()
 if sec < MIN_SEC:
     sys.exit(0)
-msg = f"{title or 'Claude Code'}: 終わりました（{int(sec // 60)}分）"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from osnotify import backend
+import server_text
+
+try:
+    home = os.environ.get("BRIDGE_HOME") or (Path.home() / ".config" / "bridge" / "home").read_text(encoding="utf-8").strip()
+except OSError:
+    home = ""
+msg = server_text.say(server_text.workspace_language(Path(home).expanduser()), "{title}: 終わりました（{n}分）",
+                      title=title or "Claude Code", n=int(sec // 60))
 
 name, notifier = backend()
 if notifier:

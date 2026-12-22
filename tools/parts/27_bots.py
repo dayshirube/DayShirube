@@ -39,15 +39,18 @@ def _bot_ask(bot: dict, card: dict) -> None:
         return
     mod = _notifier()[1]
     if mod:
+        import server_text
         what = " ".join(filter(None, (card.get("name"), card.get("text"))))
-        mod.show("許可待ち", f"{bot['icon']} {bot['name']}" + (f": {what}" if what else ""),
+        mod.show(server_text.say(load_ui()["language"], "許可待ち"), f"{bot['icon']} {bot['name']}" + (f": {what}" if what else ""),
                  url=f"http://localhost:8765/#/bots?{bot['id']}", tag=f"bot-approve-{bot['id']}")
 
 
 def _bot_done(bot: dict, run: dict) -> None:
     """1回終わったら: 案があれば OS の通知、Slack がつながっていれば結果を送る"""
+    import server_text
+    say = functools.partial(server_text.say, load_ui()["language"], name=f"{bot['icon']} {bot['name']}")
     n = sum(1 for p in run.get("proposals") or [] if p.get("state") == "pending")
-    title = f"{bot['icon']} {bot['name']}" + (f": 案が {n} 件" if n else (" が失敗しました" if run.get("state") == "error" else " の結果"))
+    title = say("{name}: 案が {n} 件", n=n) if n else say("{name} が失敗しました") if run.get("state") == "error" else say("{name} の結果")
     body = run.get("error") or re.sub(r"[#*`>]", "", run.get("summary") or "")[:120]
     pref = load_profile().get("preferences") or {}
     if _notify_on(pref) and (n or run.get("state") == "error"):

@@ -62,15 +62,15 @@ def serve(port: int = 8765) -> None:
         profile = load_profile()
         _, notifier = _notifier(profile.get("preferences") or {})
         if notifier:
-            english = profile.get("language") == "en"
-            reason = event["reason"]
+            import server_text
+            say = partial(server_text.say, load_ui()["language"])
             body = {
-                "cpu": (f"CPU reached {event['peak_cpu']:.0f}%." if english else f"CPU が最大 {event['peak_cpu']:.0f}% になりました。"),
-                "memory": ("Memory pressure stayed elevated." if english else "メモリプレッシャーの上昇が続きました。"),
-                "both": ("CPU load and memory pressure stayed elevated." if english else "CPU の高負荷とメモリプレッシャーの上昇が続きました。"),
-            }[reason]
+                "cpu": say("CPU が最大 {n}% になりました。", n=f"{event['peak_cpu']:.0f}"),
+                "memory": say("メモリプレッシャーの上昇が続きました。"),
+                "both": say("CPU の高負荷とメモリプレッシャーの上昇が続きました。"),
+            }[event["reason"]]
             event_at = event["at"]
-            notifier.show("High load on your Mac" if english else "Mac の負荷が高くなっています", body,
+            notifier.show(say("Mac の負荷が高くなっています"), body,
                           url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
 
     monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform == "darwin" else None

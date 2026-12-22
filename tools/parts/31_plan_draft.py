@@ -52,6 +52,8 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(
     import decide
     import personal_schedule
     import plan_draft
+    import server_text
+    language = load_ui()["language"]
     now = now or dt.datetime.now()
     profile, projects = load_profile(), load_projects()
     pref = _plan_draft_pref(profile)
@@ -89,7 +91,8 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(
         windows = plan_draft.subtract(windows, [(hm(wh["start"]), hm(wh["end"]))])
 
     cap = capacity(day)
-    cap_notes = [f"{CAP_MARK[r['level']]} {r['due']:%m/%d}まで: 見積 {r['need_h']}h ／ 空き {r['free_h']}h"
+    cap_notes = [server_text.say(language, "{mark} {date}まで: 見積 {need}h ／ 空き {free}h", mark=server_text.say(language, CAP_MARK[r["level"]]),
+                                 date=server_text.short_date(language, r["due"]), need=r["need_h"], free=r["free_h"])
                  for r in cap["rows"] if r["level"] != "ok"][:3]
     overdue = sum(1 for t in every if t.get("status") in ("todo", "doing") and t.get("due_type") != "target"
                   and to_date(t.get("due")) and to_date(t.get("due")) < day)
@@ -98,7 +101,7 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(
                             meetings=meetings, lunch=lunch_span if in_work and workday else None,
                             pref=pref, personal_ids=personal_ids, open_parent_ids=open_parents,
                             week_start=day - dt.timedelta(days=day.weekday()), from_min=from_min,
-                            overdue=overdue, capacity_notes=cap_notes)
+                            overdue=overdue, capacity_notes=cap_notes, language=language)
     return plan
 
 
@@ -112,7 +115,7 @@ def plan_draft_make(day: dt.date, now: dt.datetime | None = None, dry: bool = Fa
     if st not in ("none", "draft"):
         return {"day": day.isoformat(), "made": False, "status": st, "blocks": 0}
     plan = plan_draft_build(day, now)
-    text = plan_draft.render(day, plan, now, memo=plan_draft.memo_section(old))
+    text = plan_draft.render(day, plan, now, memo=plan_draft.memo_section(old), language=load_ui()["language"])
     out = {"day": day.isoformat(), "made": not dry, "status": st, "blocks": len(plan["blocks"]), "text": text}
     if dry:
         return out

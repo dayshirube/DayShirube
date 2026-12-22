@@ -28,6 +28,8 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
+import server_text
+
 # 送り先に使ってよい配信サーバー（ほかの宛先に PC から送らせない）
 PUSH_HOSTS = ("fcm.googleapis.com", "push.apple.com", "push.services.mozilla.com", "notify.windows.com")
 SUBJECT = "https://dayshirube.com/"     # VAPID の sub（Apple は URL か mailto が要る）
@@ -313,25 +315,27 @@ AI_TITLES = {
 
 def chat(ws: Path, tag: str, state: str, session: str) -> int:
     """A chat on this PC needs the person (tools/phone_waiting.py). Opens that chat, on every subscribed phone."""
-    return _deliver(ws, {"tag": tag, "title": AI_TITLES[state], "body": "タップして会話を開きます。",
+    language = server_text.workspace_language(ws)
+    return _deliver(ws, {"tag": tag, "title": server_text.say(language, AI_TITLES[state]), "body": server_text.say(language, "タップして会話を開きます。"),
                          "url": "m.html#pc-chat=" + session if session else "m.html#pc-waiting"},
                     send=_http_send, replace_pending=True)
 
 
 def phone_ai(ws: Path, device: str, tag: str, state: str, *, notice: str | None = None) -> int:
     """Keep the lock screen generic and recheck the target subscription at delivery."""
-    title = AI_TITLES[state]
+    language = server_text.workspace_language(ws)
+    title = server_text.say(language, AI_TITLES[state])
     url = "m.html"
     body = "［PC の AI に依頼］で確認してください。"
     if notice:
         url += ("#pc-approval=" if state == "approval" else "#pc-result=") + notice
         body = "タップして操作を確認してください。" if state == "approval" else "タップして作業結果を確認してください。"
-    return _deliver(ws, {"tag": tag, "title": title, "url": url, "body": body},
+    return _deliver(ws, {"tag": tag, "title": title, "url": url, "body": server_text.say(language, body)},
                     send=_http_send, devices={device}, replace_pending=True)
 
 
 def test(ws: Path, device: str, send=_http_send) -> int:
-    return _deliver(ws, {"tag": "test", "title": "DayShirube", "body": "このスマホに通知が届きます", "url": "m.html"}, send, {device})
+    return _deliver(ws, {"tag": "test", "title": "DayShirube", "body": server_text.say(server_text.workspace_language(ws), "このスマホに通知が届きます"), "url": "m.html"}, send, {device})
 
 
 def pending(ws: Path, device: str) -> list[dict]:
