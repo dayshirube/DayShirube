@@ -23,7 +23,7 @@ export function isCustomHTMLInlineNode({ schema }: ToWwConvertorState, node: MdN
 
     return node.type === 'htmlInline' && !!(schema.marks[typeName] || schema.nodes[typeName]);
   }
-  return false;
+  return node.type === 'htmlInline';   // a comment, kept as text (htmlRaw)
 }
 
 export function isInlineNode({ type }: MdNode) {

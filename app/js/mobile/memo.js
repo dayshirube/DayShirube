@@ -85,7 +85,11 @@ function memoMount(hadFocus) {
   }
   host.replaceChildren(MED.el);
   MED.ed.setPlaceholder?.(memoPh());
-  if (MED.mt.markdown().replace(/\s+$/, "") !== M.memoText) { MED.mute = true; MED.mt.load(M.memoText); MED.mute = false; }
+  if (MED.mt.markdown().replace(/\s+$/, "") !== M.memoText) {
+    MED.mute = true;
+    try { MED.mt.load(M.memoText); } catch { M.memoEdFail = true; render(); return; }   // write in the plain text field instead
+    finally { MED.mute = false; }
+  }
   if (hadFocus) MED.ed.focus();
 }
 const memoEdFocused = () => !!MED.el && MED.el.contains(document.activeElement);

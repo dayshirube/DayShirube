@@ -268,6 +268,10 @@ export const toMdConvertors: ToMdConvertorMap = {
     };
   },
 
+  htmlRaw() {
+    return { delim: '' };
+  },
+
   htmlComment({ node }) {
     return {
       text: (node as ProsemirrorNode).textContent,
@@ -316,6 +320,10 @@ const markTypeOptions: ToMdMarkTypeOptions = {
   },
 
   code: {
+    escape: false,
+  },
+
+  htmlRaw: {
     escape: false,
   },
 

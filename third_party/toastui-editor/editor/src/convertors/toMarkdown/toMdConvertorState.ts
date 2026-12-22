@@ -168,6 +168,8 @@ export default class ToMdConvertorState {
       const removedWhitespace =
         node &&
         node.isText &&
+        // Raw HTML can span lines, and the pattern below keeps only one
+        !marks.some((mark: Mark) => mark.type.name === 'htmlRaw') &&
         marks.some((mark: Mark) => {
           const markConvertor = this.getMarkConvertor(mark);
           const info = markConvertor && markConvertor();

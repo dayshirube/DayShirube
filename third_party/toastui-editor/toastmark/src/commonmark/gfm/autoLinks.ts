@@ -3,7 +3,7 @@ import { AutolinkParser } from '@t/parser';
 import { createNode, text } from '../node';
 import NodeWalker from '../nodeWalker';
 
-const DOMAIN = '(?:[w-]+.)*[A-Za-z0-9-]+.[A-Za-z0-9-]+';
+const DOMAIN = '(?:[\\w-]+\\.)*[A-Za-z0-9-]+\\.[A-Za-z0-9-]+';
 const PATH = '[^<\\s]*[^<?!.,:*_?~\\s]';
 const EMAIL = '[\\w.+-]+@(?:[\\w-]+\\.)+[\\w-]+';
 
@@ -60,13 +60,13 @@ export function parseEmailLink(source: string) {
 }
 
 export function parseUrlLink(source: string) {
-  const reWwwAutolink = new RegExp(`(www|https?://)\.${DOMAIN}${PATH}`, 'g');
+  const reWwwAutolink = new RegExp(`(?=www\\.|https?://)(https?://)?${DOMAIN}${PATH}`, 'g');
   const result: LinkInfo[] = [];
   let m;
 
   while ((m = reWwwAutolink.exec(source))) {
     const text = trimTrailingEntity(trimUnmatchedTrailingParens(m[0]));
-    const scheme = m[1] === 'www' ? 'http://' : '';
+    const scheme = m[1] ? '' : 'http://';
     result.push({
       text,
       range: [m.index, m.index + text.length - 1],

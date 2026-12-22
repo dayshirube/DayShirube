@@ -36,7 +36,10 @@ async function docEditStart() {
     usageStatistics: false, autofocus: true, initialValue: "", plugins: [mt.plugin, mb.plugin, mathEditPlugin, markEditPlugin],
     toolbarItems: [["heading", "bold", "italic", "strike", markToolbarItem()], ["ul", "ol", "task", "indent", "outdent"], ["hr", "quote", "table", "link"], ["code", "codeblock"]] });
   const changed = () => { DOCED.dirty = mt.markdown().replace(/\n+$/, "") !== c.text.replace(/\r\n/g, "\n").replace(/\n+$/, ""); };
-  mt.attach(DOCED.ed, el, changed); mb.attach(DOCED.ed, el); mt.load(c.text); DOCED.ed.on("change", changed);
+  mt.attach(DOCED.ed, el, changed); mb.attach(DOCED.ed, el);
+  try { mt.load(c.text); }
+  catch (e) { docEditEnd(); openDoc(c.path, { push: false }); toast(tr("エディタを読めませんでした: {error}", { error: e.message }), "err"); return; }
+  DOCED.ed.on("change", changed);
   el.querySelectorAll(".ProseMirror").forEach((x) => x.setAttribute("spellcheck", "false"));
   drawer.querySelector(".mdoc-toc")?.setAttribute("hidden", "");
 }

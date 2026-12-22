@@ -396,11 +396,17 @@ async function memoEditor() {
   MEMO.ed = ed; MEMO.edEl = el; MEMO.mt = mt; return ed;
 }
 async function memoMountEditor(restoreFocus) {
+  const failed = (el, e) => { el.innerHTML = `<div class="readonly-note">${I.alert}<span>${tr("エディタを読めませんでした（{0}）。「…」の「Markdownを編集」から書けます。", { 0: esc(e.message) })}</span></div>`; };
   const host = $("#memoEdHost"); if (!host) return;
-  let ed; try { ed = MEMO.ed || await memoEditor(); } catch (e) { host.innerHTML = `<div class="readonly-note">${I.alert}<span>${tr("エディタを読めませんでした（{0}）。「…」の「Markdownを編集」から書けます。", { 0: esc(e.message) })}</span></div>`; return; }
+  let ed; try { ed = MEMO.ed || await memoEditor(); } catch (e) { failed(host, e); return; }
   const h = $("#memoEdHost"); if (!h || !MEMO.cur) return;  // 読み込み中に画面が変わった
   h.replaceChildren(MEMO.edEl);
-  if (MEMO.edFor !== MEMO.cur || MEMO.edText !== MEMO.cur.text) { MEMO.edMute = true; MEMO.mt.load(MEMO.cur.text || ""); MEMO.edMute = false; MEMO.edFor = MEMO.cur; MEMO.edText = MEMO.cur.text; }
+  if (MEMO.edFor !== MEMO.cur || MEMO.edText !== MEMO.cur.text) {
+    MEMO.edMute = true;
+    try { MEMO.mt.load(MEMO.cur.text || ""); MEMO.edFor = MEMO.cur; MEMO.edText = MEMO.cur.text; }
+    catch (e) { MEMO.edFor = null; failed(h, e); return; }   // the shared editor still holds the previous memo: do not show it
+    finally { MEMO.edMute = false; }
+  }
   // 同じメモの描き直しでは、差し戻したエディタの選択位置で入力を続ける。
   if (MEMO.edFocus || restoreFocus) { MEMO.edFocus = false; ed.focus(); }
 }

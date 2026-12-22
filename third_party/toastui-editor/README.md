@@ -22,6 +22,9 @@ Commit the source and the built files together. This directory is not part of a 
 - Reads an empty task without a trailing space (`taskListItem.ts`)
 - Keeps `$...$` and `$$ ... $$` exactly as written, and shows a `$$` block as a formula (`math.ts`, `customBlockView.ts`)
 - Keeps footnote marks `[^1]` and notes `[^1]: ...` as written (`utils/common.ts`)
+- Keeps HTML comments inside a paragraph, unclosed comments and broken tags as written; opening them used to throw.
+  In lists and quotes they keep their place on every save (`htmlRaw.ts`, `toWwConvertors.ts`, `toMdNodeTypeWriters.ts`)
+- Links bare addresses only when they have a dot where one belongs (`autoLinks.ts`; `extendedAutolinks` is off in DayShirube)
 - Text with a `<` that is never closed no longer freezes the editor (`reEscapeHTML` in `utils/common.ts`)
 - Bold and italics work next to Japanese and Chinese text (`**「重要」**です`): a CJK neighbour counts like a space (`inlines.ts`)
 - Never sends usage statistics

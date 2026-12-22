@@ -23,7 +23,7 @@ import {
   isCustomHTMLInlineNode,
 } from './htmlToWwConvertors';
 
-import { ToWwConvertorMap } from '@t/convertor';
+import { ToWwConvertorMap, ToWwConvertorState } from '@t/convertor';
 import { createWidgetContent, getWidgetContent } from '@/widget/rules';
 import { getChildrenHTML, getHTMLAttrsByHTMLString } from '@/wysiwyg/nodes/html';
 import { includes } from '@/utils/common';
@@ -46,6 +46,35 @@ function addRawHTMLAttributeToDOM(parent: Node) {
       }
     }
   });
+}
+
+// HTML without a tag to convert is kept as text, exactly as written
+function addRawText(state: ToWwConvertorState, html: string) {
+  const { htmlRaw } = state.schema.marks;
+
+  state.openMark(htmlRaw.create());
+  state.addText(html);
+  state.closeMark(htmlRaw);
+}
+
+// List items are written with a deeper indent than "* " needs, and the parser leaves the difference in the text.
+// Without this a comment in a list moves right on every save, until it turns into a code block.
+function getRawBlockText(node: MdNode) {
+  let parent = node.parent;
+
+  while (parent && parent.type !== 'item') {
+    parent = parent.parent;
+  }
+
+  if (!parent) {
+    return node.literal!;
+  }
+
+  const [first, ...rest] = node.literal!.split('\n');
+  const indents = rest.filter((line) => line.trim()).map((line) => /^ */.exec(line)![0].length);
+  const extra = Math.min(...indents);
+
+  return [first.trimStart(), ...rest.map((line) => line.slice(extra))].join('\n');
 }
 
 const toWwConvertors: ToWwConvertorMap = {
@@ -304,7 +333,14 @@ const toWwConvertors: ToWwConvertorMap = {
 
   htmlInline(state, node) {
     const html = node.literal!;
-    const matched = html.match(reHTMLTag)!;
+    const matched = html.match(reHTMLTag);
+
+    // A comment or a declaration has no tag to convert
+    if (!matched) {
+      addRawText(state, html);
+      return;
+    }
+
     const [, openTagName, , closeTagName] = matched;
     const typeName = (openTagName || closeTagName).toLowerCase();
     const markType = state.schema.marks[typeName];
@@ -331,14 +367,19 @@ const toWwConvertors: ToWwConvertorMap = {
   htmlBlock(state, node) {
     const html = node.literal!;
     const container = document.createElement('div');
-    const isHTMLComment = reHTMLComment.test(html);
+    const matched = html.match(reHTMLTag);
 
-    if (isHTMLComment) {
+    // An unclosed comment, a declaration or a broken tag is kept as written too
+    if (!matched && node.parent?.type === 'item' && !node.prev) {
+      // A list item starts with a paragraph. An empty one in front would turn the comment into a code block.
+      state.openNode(state.schema.nodes.paragraph);
+      addRawText(state, getRawBlockText(node));
+      state.closeNode();
+    } else if (!matched || reHTMLComment.test(html)) {
       state.openNode(state.schema.nodes.htmlComment);
-      state.addText(node.literal!);
+      state.addText(getRawBlockText(node));
       state.closeNode();
     } else {
-      const matched = html.match(reHTMLTag)!;
       const [, openTagName, , closeTagName] = matched;
 
       const typeName = (openTagName || closeTagName).toLowerCase();

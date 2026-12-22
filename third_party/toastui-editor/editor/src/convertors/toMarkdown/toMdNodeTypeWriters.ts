@@ -248,7 +248,7 @@ export const nodeTypeWriters: ToMdNodeTypeWriterMap = {
   },
 
   htmlComment(state, { node }, { text }) {
-    state.write(text);
+    state.text(text as string, false); // every line keeps the "> " or the indent around it
     state.closeBlock(node);
   },
 };
