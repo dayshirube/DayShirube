@@ -2,6 +2,7 @@
 
 DAYSHIRUBE_CLAUDE_E2E=1 also drives the installed Claude Code against a local stand-in for the API.
 """
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import http.server
 import json
 import os
@@ -116,6 +117,7 @@ class ClaudeTest(unittest.TestCase):
                          claude=claude, cwd=self.ws, env=self.env)
         return popen.call_args.args[0], popen.call_args.kwargs["env"]
 
+    @outside_sandbox
     def test_one_sandbox_per_process(self):
         self.assertEqual(self.started()[0][0], "/usr/bin/sandbox-exec")
         self.config({"sandbox": {"enabled": True}})
@@ -131,6 +133,7 @@ class ClaudeTest(unittest.TestCase):
             self.assertIn(f"Edit(/{path}/**)", settings["permissions"]["deny"])
         self.assertEqual(settings["sandbox"]["network"]["allowUnixSockets"], [env[owner.CHANNEL]])
 
+    @outside_sandbox
     def test_the_launch_default_never_nests(self):
         def run():
             with patch.object(owner.subprocess, "Popen") as popen, patch.object(owner, "serve"):
@@ -144,6 +147,7 @@ class ClaudeTest(unittest.TestCase):
         argv, settings = run()
         self.assertEqual((argv[0], settings), ("/usr/bin/sandbox-exec", {"fastMode": True}))
 
+    @outside_sandbox
     def test_unclear_paths_keep_the_outer_sandbox(self):
         self.config({"sandbox": {"enabled": True}})
         self.ws = self.ws.rename(self.home / "ws [1]")

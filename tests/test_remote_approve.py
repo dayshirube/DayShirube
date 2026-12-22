@@ -1,4 +1,5 @@
 """Registering a phone by approving it on the PC (tools/remote_approve.py) instead of typing a code."""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import http.client
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -129,6 +130,7 @@ class ApprovalOverHttp(unittest.TestCase):
         finally:
             cn.close()
 
+    @outside_sandbox
     def test_app_asks_and_receives_its_key_after_allow(self):
         status, _, page = self.call("GET", "/pair")
         self.assertIn('name="code"', page)   # window closed: the code page, with how to skip it
@@ -160,6 +162,7 @@ class ApprovalOverHttp(unittest.TestCase):
         self.assertIn("登録できました", page)
         self.assertEqual(remote._load(remote._dir(self.ws) / "devices.json", [])[0]["name"], "My iPhone")
 
+    @outside_sandbox
     def test_requests_not_through_cloud_are_refused(self):
         remote.action(self.ws, {"action": "pair"})
         for kw in ({"relayed": False}, {"mark": "forged"}):
@@ -170,6 +173,7 @@ class ApprovalOverHttp(unittest.TestCase):
                 self.assertNotIn("Set-Cookie", headers)
         self.assertEqual(remote.status(self.ws)["approve"]["requests"], [])
 
+    @outside_sandbox
     def test_relay_overwrites_a_mark_sent_by_the_phone(self):
         link = relay_link.Link(self.httpd.server_address[1])
         remote.action(self.ws, {"action": "pair"})

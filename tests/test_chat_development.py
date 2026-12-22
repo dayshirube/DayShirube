@@ -1,4 +1,5 @@
 """Exercise a development turn against temporary Git repositories."""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 from contextlib import ExitStack
 import json
 from pathlib import Path
@@ -83,6 +84,7 @@ class ChatDevelopmentTest(unittest.TestCase):
             time.sleep(.02)
         self.fail("開発チャットが終了しませんでした")
 
+    @outside_sandbox
     def test_opt_in_commit_and_resume_keep_the_original_index(self):
         job, events = self.turn("first", development=True)
         cwd = Path(job["cwd"])
@@ -117,6 +119,7 @@ class ChatDevelopmentTest(unittest.TestCase):
         self.assertEqual(list(chat_development.parent(self.workspace).iterdir()), [])
         self.assertEqual(git(self.source, "branch", "--list", "dayshirube/*"), "")
 
+    @outside_sandbox
     def test_direct_commit_uses_current_branch_and_preserves_other_staged_changes(self):
         branch = git(self.source, "branch", "--show-current")
         job, events = self.turn("direct first")
@@ -144,6 +147,7 @@ class ChatDevelopmentTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
+    @outside_sandbox
     def test_released_app_commits_in_the_named_checkout(self):
         self._released_app(development=True)
         self.assertEqual(tasks._chat_development_project(), "core")
@@ -151,12 +155,14 @@ class ChatDevelopmentTest(unittest.TestCase):
         self.assertEqual(events, [{"k": "development", "commit": git(self.source, "rev-parse", "--short", "HEAD")}])
         self.assertEqual(git(self.source, "show", "HEAD:direct.txt"), "direct")
 
+    @outside_sandbox
     def test_released_app_uses_a_worktree_of_the_named_checkout(self):
         self._released_app(development=True)
         job, events = self.turn("first", development=True)
         self.assertEqual(events, [{"k": "development", "commit": git(Path(job["cwd"]), "rev-parse", "--short", "HEAD")}])
         self.assertEqual(git(self.source, "rev-parse", "HEAD"), self.base)
 
+    @outside_sandbox
     def test_released_app_leaves_an_unnamed_checkout_alone(self):
         self._released_app()
         self.assertIsNone(tasks._chat_development_project())
@@ -165,6 +171,7 @@ class ChatDevelopmentTest(unittest.TestCase):
         self.assertFalse(job["development"])
         self.assertEqual(git(self.source, "rev-parse", "HEAD"), self.base)
 
+    @outside_sandbox
     def test_direct_commit_leaves_existing_changes_uncommitted(self):
         _, events = self.turn("overlap")
         self.assertIn("開始前からの変更", events[0]["error"])

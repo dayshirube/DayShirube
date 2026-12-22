@@ -1,4 +1,5 @@
 """ブラウザで開けない iPhone の HEIC を JPEG に変換する。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import base64
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ JPEG = base64.b64decode(
 
 class TravelHeicTest(unittest.TestCase):
     @unittest.skipUnless(image_convert.available(), "画像変換の部品が要る")
+    @outside_sandbox
     def test_real_heic_becomes_jpeg(self):
         with tempfile.TemporaryDirectory() as tmp:
             src, out = Path(tmp) / "in.jpg", Path(tmp) / "out.heic"

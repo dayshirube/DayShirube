@@ -1,4 +1,5 @@
 """Approvals and the vault answer to a screen, not to any program that copies a browser's headers."""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import os
 from pathlib import Path
 import subprocess
@@ -45,6 +46,7 @@ class Rules(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "darwin", "the caller is identified on macOS")
 class RealConnections(unittest.TestCase):
+    @outside_sandbox
     def test_ancestors_and_program_of_a_real_process(self):
         child = subprocess.Popen(["/bin/sleep", "20"])
         self.addCleanup(child.wait)
@@ -53,6 +55,7 @@ class RealConnections(unittest.TestCase):
         self.assertEqual(screen_caller.executable(child.pid), "/bin/sleep")
         self.assertFalse(screen_caller.is_screen(child.pid, os.getpid(), 1))
 
+    @outside_sandbox
     def test_only_this_process_passes(self):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):

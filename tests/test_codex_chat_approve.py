@@ -1,4 +1,5 @@
 """Codex App Server の承認を DayShirube のチャットジョブから往復する。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 from contextlib import ExitStack
 import json
 import os
@@ -169,6 +170,7 @@ class CodexChatApprove(unittest.TestCase):
             time.sleep(0.01)
         self.fail("Codex did not initialize")
 
+    @outside_sandbox
     def test_voice_connect_is_one_use_with_real_approval_flow(self):
         import voice_connect
         item = self.prepared()
@@ -184,6 +186,7 @@ class CodexChatApprove(unittest.TestCase):
         self.wait(job, lambda result: result["done"])
         self.assertTrue(proc.voice_stderr.closed)
 
+    @outside_sandbox
     def test_prepared_connection_never_crosses_settings_or_recording_policy(self):
         for params in ({"mode": "auto"}, {"message": "do not log this"}):
             item = self.prepared()
@@ -198,6 +201,7 @@ class CodexChatApprove(unittest.TestCase):
             for path in ("policy.txt", "turn.json"):
                 (self.root / path).unlink()
 
+    @outside_sandbox
     def test_voice_setup_rechecks_workspace_protection(self):
         import voice_connect
         item = self.prepared()
@@ -206,6 +210,7 @@ class CodexChatApprove(unittest.TestCase):
             self.assertIsNone(connection.use(item.root, item.cwd, item.argv, item.env, item.sandbox))
         self.assertIsNotNone(proc.poll())
 
+    @outside_sandbox
     def test_cancel_while_waiting_for_initialize_reply(self):
         import voice_connect
         fake = self.root / "codex"
@@ -225,6 +230,7 @@ class CodexChatApprove(unittest.TestCase):
         self.assertIsNone(voice_connect._pending)
         self.assertFalse(tasks.CHAT_JOBS)
 
+    @outside_sandbox
     def test_cancel_or_expire_voice_setup(self):
         import voice_connect
         item = self.prepared()
@@ -287,6 +293,7 @@ class CodexChatApprove(unittest.TestCase):
             self.assertNotIn("private draft", card["text"])
         return card
 
+    @outside_sandbox
     def test_local_screen_consent_on_start_resume_and_unrestricted(self):
         for session, mode, allow in [(None, "safe", True), (SESSION, "auto", False), (SESSION, "unrestricted", True)]:
             with self.subTest(mode=mode):
@@ -554,6 +561,7 @@ class CodexChatApprove(unittest.TestCase):
             roots = next(json.loads(a.split("=", 1)[1]) for a in args if a.startswith("sandbox_workspace_write.writable_roots="))
             self.assertEqual(roots, [str(self.root.resolve()), str(Path(other).resolve())])
 
+    @outside_sandbox
     def test_remembered_approvals_match_the_full_request_and_can_be_cleared(self):
         self.addCleanup(chat_approve.forget_approvals)
         req = {"message": "コマンドで確認して編集して", "agent": "codex", "mode": "safe", "title": "反映"}

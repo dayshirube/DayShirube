@@ -1,4 +1,5 @@
 """利用上限で切り替えたチャットと、古い画面からの送信を実際のジョブ処理で確かめる。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import json
 import os
 import secrets
@@ -164,6 +165,7 @@ class ChatHandoff(unittest.TestCase):
                                        "gpt-6.1-terra", "safe", agent="codex"))
         self.assertEqual(self.codex_request("thread/start")["model"], "gpt-6.1-terra")
 
+    @outside_sandbox
     def test_payment_credentials_stay_out_of_agent_requests(self):
         key = "sk_test_" + secrets.token_hex(16)
         self.claude[1:] = [event("result", is_error=False, result="OK")]
@@ -196,6 +198,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertEqual([m["role"] for m in tasks.chat_history(CODEX)], ["user", "compaction", "assistant"])
         self.assertEqual([m["role"] for m in tasks._chat_native_history(CODEX, "codex")], ["user", "assistant"])
 
+    @outside_sandbox
     def test_claude_compaction_preserves_saved_handoff_offsets(self):
         compact = event("system", subtype="compact_boundary")
         sidechain = {**compact, "isSidechain": True, "parent_tool_use_id": "child"}
@@ -226,6 +229,7 @@ class ChatHandoff(unittest.TestCase):
         self.send("続き", session=CODEX)
         self.name.assert_called_once()
 
+    @outside_sandbox
     def test_chat_default_model_and_effort_reach_cli_and_allow_override(self):
         self.profile["chat_defaults"] = {"claude": {"model": "opus", "effort": "high", "speed": "fast"},
                                          "codex": {"model": "gpt-test", "effort": "medium", "speed": "fast"}}
@@ -248,6 +252,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertEqual(self.codex_request("thread/start")["model"], "gpt-override")
         self.assertEqual(self.codex_request("turn/start")["effort"], "low")
 
+    @outside_sandbox
     def test_configured_claude_model_is_listed_and_used_as_default(self):
         model = "claude-opus-5-5"
         self.profile["agents"] = {"claude": {"models": ["opus", model]}}
@@ -324,6 +329,7 @@ class ChatHandoff(unittest.TestCase):
         self.name.assert_called_once_with("依頼文", "続き完了", "codex")
         self.assertEqual(tasks.chat_all_sessions()[0]["title"], "タスクの題")
 
+    @outside_sandbox
     def test_claude_follows_only_successful_file_edits(self):
         saved = str(self.root / "saved.md")
         rejected = str(self.root / "rejected.md")
@@ -346,6 +352,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertEqual([(e["path"], e["hunks"]) for e in events if e["k"] == "edit"],
                          [(saved, [{"old": "before", "new": "after"}])])
 
+    @outside_sandbox
     def test_quota_continues_once_with_same_thread_folder_and_attachment(self):
         self.record_claude(
             event("user", message={"content": "今の依頼"}),
@@ -386,6 +393,7 @@ class ChatHandoff(unittest.TestCase):
             self.send(session=CLAUDE, agent="antigravity", active_session=CLAUDE, handoff_from=CLAUDE)
         self.assertEqual(len(self.calls), 3)
 
+    @outside_sandbox
     def test_quota_before_claude_session_has_one_saved_request(self):
         self.claude = []
         self.claude_stderr = LIMIT
@@ -396,6 +404,7 @@ class ChatHandoff(unittest.TestCase):
                          [("handoff", chat_quota.REASON), ("user", None), ("assistant", None)])
         self.assertEqual(history[1]["text"], "今の依頼")
 
+    @outside_sandbox
     def test_codex_quota_hands_off_to_claude_only_once_with_attachment(self):
         self.profile["preferences"]["codex_auto_handoff"] = "claude"
         self.codex = [
@@ -437,6 +446,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertFalse(self.send(agent="codex")["events"][-1]["ok"])
         self.assertEqual(len(self.calls), 1)
 
+    @outside_sandbox
     def test_opt_out_does_not_start_codex(self):
         self.profile["preferences"][chat_quota.PREFERENCE] = "off"
         reply = self.send()
@@ -446,6 +456,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(tasks._chat_active_native(CLAUDE), CLAUDE)
 
+    @outside_sandbox
     def test_can_choose_antigravity_as_the_handoff_target(self):
         self.profile["preferences"][chat_quota.PREFERENCE] = "antigravity"
         self.profile["chat_defaults"] = {"antigravity": {"model": "gemini-test"}}
@@ -460,6 +471,7 @@ class ChatHandoff(unittest.TestCase):
         handoff, = [e for e in reply["events"] if e["k"] == "handoff"]
         self.assertEqual((handoff["agent"], handoff["reason"]), ("antigravity", chat_quota.REASON))
 
+    @outside_sandbox
     def test_images_cannot_be_handed_off_to_antigravity(self):
         self.profile["preferences"][chat_quota.PREFERENCE] = "antigravity"
         reply = self.send(images=[ATTACHMENT])
@@ -511,6 +523,7 @@ class ChatHandoff(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Claude Code.*4"):
             self.send()
 
+    @outside_sandbox
     def test_quota_handoff_respects_codex_capacity(self):
         for i in range(4):
             tasks.CHAT_JOBS[str(i)] = {"agent": "codex", "session": None, "done": False}
@@ -520,6 +533,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertFalse(reply["events"][-1]["ok"])
         self.assertRegex(reply["events"][-1]["text"], "Codex.*4")
 
+    @outside_sandbox
     def test_other_failure_and_usage_warning_do_not_trigger_handoff(self):
         self.claude = [
             event("system", subtype="init", session_id=CLAUDE),
@@ -529,6 +543,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertFalse(self.send()["events"][-1]["ok"])
         self.assertEqual(len(self.calls), 1)
 
+    @outside_sandbox
     def test_claude_quota_reports_the_rejected_window_and_reset(self):
         self.profile["preferences"][chat_quota.PREFERENCE] = "off"
         reset_at = 1_800_000_000
@@ -538,6 +553,7 @@ class ChatHandoff(unittest.TestCase):
         reply = self.send()
         self.assertEqual(reply["events"][-1]["claude_quota"], {"window": "five_hour", "resets_at": reset_at})
 
+    @outside_sandbox
     def test_failed_codex_start_does_not_retry_or_move_conversation(self):
         self.codex = [event("turn.failed", error={"message": "login required"})]
         reply = self.send()
@@ -545,6 +561,7 @@ class ChatHandoff(unittest.TestCase):
         self.assertIn("login required", reply["events"][-1]["text"])
         self.assertEqual(tasks._chat_active_native(CLAUDE), CLAUDE)
 
+    @outside_sandbox
     def test_explicit_stop_does_not_switch_even_when_quota_already_reported(self):
         at_exit, release = Event(), Event()
 
@@ -567,6 +584,7 @@ class ChatHandoff(unittest.TestCase):
             self.finished(job)
         self.assertEqual(len(self.calls), 1)
 
+    @outside_sandbox
     def test_reconnect_replays_only_codex_events_after_the_switch(self):
         at_exit, release = Event(), Event()
 
@@ -594,6 +612,7 @@ class ChatHandoff(unittest.TestCase):
                 release.set()
             self.finished(job)
 
+    @outside_sandbox
     def test_streamed_and_finished_claude_text_share_an_id_after_thinking(self):
         stream = lambda **ev: event("stream_event", event=ev)
         block = lambda c: event("assistant", message={"id": "m", "content": [c]})

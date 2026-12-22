@@ -152,6 +152,8 @@ def _claude_approval_hint(mode: str, ask: bool, user_denies: bool = False) -> st
                 "「この設定を外せば承認カードで聞ける」ことを一度だけ短く伝える。画面のチャットの作りのせいだとは言わない。")
     return ("許可が必要な操作（push・配備・外部への通信など）は、そのまま実行すれば画面の承認カードで本人に聞かれ、"
             "許可されれば続く。本人にコマンドの実行を頼まず、まず自分で実行する。"
+            "ただしコマンドの制限（サンドボックス）を外すのは、制限の中で実際に失敗したときだけにする（外すたびに承認カードが出る）。"
+            "読むだけの操作・外からの読み取り（git fetch・公開の API やウェブ。接続先を宣言する）・単体テスト・ブラウザテストは制限の中で動く。"
             "前の往復で「no approval surface」などで拒否されていても、それはその往復だけの事情なので、"
             "この往復では改めて実行してよい。この往復で同じ拒否が出たら、止まった操作を一度だけ短く伝え、"
             "「続けて」と送れば承認カードで聞き直せると案内する。")
@@ -1458,6 +1460,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         import claude_sandbox
         if box := claude_sandbox.defaults(cwd, account_env):
             launch_settings["sandbox"] = box
+        import claude_scratch   # reading back its own screenshots and saved output asks nobody
+        claude_scratch.add(launch_settings, account_env)
     if watch_outside:
         extra = chat_outside.settings(ROOT)
         launch_settings["hooks"] = extra["hooks"]

@@ -220,10 +220,25 @@ def syntax() -> list[str]:
     return bad
 
 
+def can_listen() -> bool:
+    """False inside a command sandbox (Claude Code on macOS), where tests/sandbox_skip.py skips what needs ports."""
+    import socket
+    try:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            probe.listen(1)
+        return True
+    except OSError:
+        return False
+
+
 def unit_tests() -> list[str]:
+    sandboxed = not can_listen()
     r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"], capture_output=True, text=True, cwd=APP)
     if r.returncode == 0:
-        return []
+        # The skipped tests (local ports, nested sandbox) must still run before a push
+        return ["サンドボックスの中なので、ポートなどを使うテストを飛ばしました。サンドボックスの外で流してください"
+                "（`python3 tools/release.py prepush --push` なら確認と push が1回の承認で済みます）"] if sandboxed else []
     names = re.findall(r"^(?:FAIL|ERROR): (\S+) \(([^)]+)\)", r.stdout + r.stderr, re.M)
     tail = (r.stderr.strip().splitlines() or ["?"])[-1]
     out = [f"単体テストが通りません（{tail}）: " + "、".join(f"{m}" for _, m in names[:8]) + (" ほか" if len(names) > 8 else "")]
@@ -233,7 +248,7 @@ def unit_tests() -> list[str]:
     return out
 
 
-def run(*, tests: bool = True) -> int:
+def run(*, tests: bool = True, push: bool = False) -> int:
     base = upstream()
     ok = True
     print(f"push 先: {base}")
@@ -264,8 +279,12 @@ def run(*, tests: bool = True) -> int:
     if dirty:
         print(f"・未コミットの変更が {len(dirty)} 件あります（push には含まれません）: " + "、".join(list(dirty)[:6]) + (" ほか" if len(dirty) > 6 else ""))
     print("→ push してよい" if ok else "→ push しないでください（✗ を直してからもう一度）")
+    if ok and push:   # one command for the check and the push, so it takes one approval
+        r = subprocess.run(["git", "-C", str(APP), "push"], text=True)
+        print("→ push しました" if r.returncode == 0 else "✗ push できませんでした（上の git の出力を見てください）")
+        return r.returncode
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    sys.exit(run(tests="--no-tests" not in sys.argv))
+    sys.exit(run(tests="--no-tests" not in sys.argv, push="--push" in sys.argv))

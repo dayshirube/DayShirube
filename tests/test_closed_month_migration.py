@@ -1,4 +1,5 @@
 """Closed periods can change storage format without reopening the journal."""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 from copy import deepcopy
 import json
 import os
@@ -102,6 +103,7 @@ class ClosedMonthMigration(unittest.TestCase):
         with self.assertRaises(PermissionError):
             submit(new)
 
+    @outside_sandbox
     def test_protected_worker_sends_complete_mixed_migration(self):
         carry = dict(self.account, name="Carry", type="asset")
         books._write(self.ws / books.SETTINGS, {"accounts": [self.account, carry],

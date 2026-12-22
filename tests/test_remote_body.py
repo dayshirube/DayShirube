@@ -1,4 +1,5 @@
 """スマホ入口の本文サイズと受信期限を確認する。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 from email.message import Message
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -109,6 +110,7 @@ class MobilePostTest(unittest.TestCase):
         remote.pair(ws, plain["code"], "Settings")
         self.assertEqual(len(remote.status(ws)["devices"]), 2)
 
+    @outside_sandbox
     def test_pair_chat_and_attachment(self):
         class PCHandler(BaseHTTPRequestHandler):
             def do_POST(self):
@@ -146,6 +148,7 @@ class MobilePostTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(response), {"path": path, "body": "test attachment"})
 
+    @outside_sandbox
     def test_silent_connection_is_closed_before_headers(self):
         import socket
         import time

@@ -1,4 +1,5 @@
 """外からの入口（tools/remote.py）: スマホの画面の部品（JS・CSS）に ETag を付け、変わっていなければ 304 で中身を送らない。API は覚えさせない"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 from pathlib import Path
@@ -62,6 +63,7 @@ class RemoteStaticCacheTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, e.headers, e.read()
 
+    @outside_sandbox
     def test_static_file_revalidates_with_etag(self):
         status, h, body = self.get("/mobile.css")
         self.assertEqual((status, body), (200, b"body{color:red}"))
@@ -73,12 +75,14 @@ class RemoteStaticCacheTest(unittest.TestCase):
         status, _, body = self.get("/mobile.css", {"If-None-Match": '"other"'})
         self.assertEqual(status, 200)
 
+    @outside_sandbox
     def test_api_is_not_cached(self):
         status, h, _ = self.get("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(h["Cache-Control"], "no-store")
         self.assertIsNone(h["ETag"])
 
+    @outside_sandbox
     def test_mobile_connection_only_reports_current_device(self):
         with patch.object(remote, "device_of", return_value={
             "id": "d1", "name": "試験端末", "hash": "private", "full": False,
@@ -107,6 +111,7 @@ class RemoteStaticCacheTest(unittest.TestCase):
         with patch.object(remote, "device_of", return_value=None):
             self.assertEqual(self.get("/api/mobile-connection")[0], 401)
 
+    @outside_sandbox
     def test_chat_image_editor_files_pass_for_mobile_device(self):
         for path in ("/chat-image-editor.css", "/js/core/chat-image-editor.js"):
             with self.subTest(path=path):
@@ -115,12 +120,14 @@ class RemoteStaticCacheTest(unittest.TestCase):
                 self.assertTrue(headers["ETag"])
                 self.assertIn(b"chat-image-editor", body)
 
+    @outside_sandbox
     def test_review_count_passes_without_queries(self):
         self.assertEqual(self.get("/api/ai-sessions/count")[::2], (200, b'{"count":2}'))
         self.assertEqual(self.get("/api/ai-sessions/count?session=x")[0], 403, "件数だけを通す")
         self.assertEqual(self.get("/api/ai-sessions")[0], 404, "判断待ちの本文は外に出さない")
 
 
+    @outside_sandbox
     def test_selected_skin_css_passes(self):
         """設定の「見た目」で選んだ着せ替え（/skin/<id>.css）はスマホからも読める。問い合わせ付き・ほかの形は通さない"""
         self.assertEqual(self.get("/skin/skin-sumi.css")[::2], (200, b":root{--accent:#c0392b}"))
@@ -149,6 +156,7 @@ class RemoteRecapTest(unittest.TestCase):
         for bad in ({"turns": []}, {"turns": body["turns"] * 9}, {"turns": ["x"]}, {"turns": [{"user": "u"}]}, {"agent": None}):
             self.assertIsNone(remote._post_ok("/api/chat", {**body, **bad}), bad)
 
+    @outside_sandbox
     def test_every_script_of_the_phone_page_reaches_paired_phones(self):
         html = (Path(__file__).resolve().parents[1] / "app/m.html").read_text(encoding="utf-8")
         scripts = {"/" + src for src in re.findall(r'<script[^>]* src="([^"]+)"', html)}

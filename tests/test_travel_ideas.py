@@ -1,4 +1,5 @@
 """旅先の候補：AI が写真ファイルと出典つきで保存し、画面は一覧と写真を別々に読む。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import json
 import os
 import struct
@@ -44,6 +45,7 @@ class TravelIdeasTest(unittest.TestCase):
                               input=json.dumps(data) if data is not None else None, timeout=60)
 
     @unittest.skipUnless(image_convert.available(), "写真の変換部品が要る")
+    @outside_sandbox
     def test_cli_saves_photo_file_and_lists_without_image(self):
         bmp(self.ws / "porto.bmp")
         saved = self.cli("idea-save", data={"idea": self.idea, "expected": 0, "photoFile": str(self.ws / "porto.bmp"),

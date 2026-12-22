@@ -1,4 +1,5 @@
 """実際の編集サーバーと登録済み端末の入口で、画面データと資料の応答を点検する。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import http.client
 import json
 import os
@@ -44,6 +45,7 @@ def request(port, path, headers=None, method="GET", body=None):
         client.close()
 
 
+@outside_sandbox
 class WebDataSecurityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -206,6 +208,7 @@ class MobilePageAssetsTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return server.server_port
 
+    @outside_sandbox
     def test_registered_mobile_can_load_page_assets(self):
         workspace = Path(self.enterContext(tempfile.TemporaryDirectory()))
         pc = self.start_server(partial(SimpleHTTPRequestHandler, directory=str(CORE / "app")))

@@ -1,4 +1,5 @@
 """AI bot の「次回も許可」: 承認した種類のコマンドを定義の auto_approve に足し、次の結果からは聞かずに実行する。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import json
 import time
 from pathlib import Path
@@ -71,6 +72,7 @@ sys.stdin.read()
 
 
 class SayWithApproval(unittest.TestCase):
+    @outside_sandbox
     def test_card_allow(self):
         with TemporaryDirectory() as tmp:
             ws = Path(tmp)

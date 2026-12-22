@@ -2,6 +2,7 @@
 
 DAYSHIRUBE_CODEX_E2E=1 also drives the installed Codex against a local stand-in for the API.
 """
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import http.server
 import io
 import json
@@ -85,6 +86,7 @@ class CodexTest(unittest.TestCase):
                 patch.object(codex, "connectors", return_value=[]):
             return codex.prepare(self.ws, ["codex", "app-server"], self.env, self.ws, self.folder, [self.ws], True, profile)
 
+    @outside_sandbox
     def test_doubt_keeps_the_outer_sandbox(self):
         self.assertIsNone(self.prepare(shell="/bin/bash"))
         self.assertIsNone(self.prepare(probed=False))

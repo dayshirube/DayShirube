@@ -1,4 +1,5 @@
 """チャットの承認カード: CLI の許可の問い合わせを画面に出し、［許可］［拒否］の答えを CLI に返す（偽の claude で通しに確かめる）。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 from contextlib import ExitStack
 import json
 from pathlib import Path
@@ -107,6 +108,7 @@ class ChatApprove(unittest.TestCase):
         self.assertIn({"k": "approved", "id": ask["id"], "allow": allow}, events)
         return next(e for e in events if e["k"] == "done")
 
+    @outside_sandbox
     def test_screen_tool_round_trip(self):
         """The AI asks to read the screen: one consent card, then the PC screen's answer reaches the AI."""
         self.fake.write_text(FAKE.split("name = rpc(")[0].replace('["dayshirube_approval"]', '["dayshirube_screen"]') + r'''
@@ -169,6 +171,7 @@ print(json.dumps({"type": "result", "is_error": False}))
                 tasks._chat_emit_done(job, {"k": "done", "ok": False, "exit_code": code, "text": ""})
                 self.assertEqual(job["events"][0]["text"], expected)
 
+    @outside_sandbox
     def test_allow_passes_original_input(self):
         done = self.run_with(True)
         self.assertTrue(done["ok"])
@@ -177,6 +180,7 @@ print(json.dumps({"type": "result", "is_error": False}))
         self.assertIn("--mcp-config", argv)
         self.assertNotIn("やって", argv)   # 発言は標準入力から
 
+    @outside_sandbox
     def test_timeout_denies_and_rejects_late_approval(self):
         with patch.object(chat_approve, "WAIT_SECONDS", 0.15):
             job = tasks.chat_start("やって", None, None, "safe")
@@ -236,6 +240,7 @@ print(json.dumps({"type": "result", "is_error": False}))
         self.assertEqual(card("Bash", {"command": "other-tool", **out})["effects"], [S.UNSANDBOXED, S.RUN])
         self.assertNotIn("effects", card("Bash", {"command": "other-tool"}))
 
+    @outside_sandbox
     def test_deny_tells_the_reason(self):
         done = self.run_with(False)
         self.assertFalse(done["ok"])   # 偽の claude は、拒否を失敗として返す（理由の文を確かめるため）
@@ -291,6 +296,7 @@ print(json.dumps({"type":"result","result":"done"}))
         row = skill_effects.report(self.root)["rows"][0]
         self.assertEqual((row["auto"]["used"],row["auto"]["refs"]), (1,1))
 
+    @outside_sandbox
     def test_outside_text_marks_the_conversation(self):
         self.fake.write_text(r"""#!/usr/bin/env python3
 import json, subprocess, sys
@@ -319,6 +325,7 @@ out({"type": "result", "is_error": True, "result": json.dumps(said)})
             reply = self.wait(tasks.chat_start("調べて", None, None, "auto"), lambda r: r["done"])
         self.assertIn("[]", reply["events"][-1]["text"])
 
+    @outside_sandbox
     def test_checks_stay_open_when_claude_continues_after_a_result(self):
         """A finished background task starts another turn in the same process, after the first `result`."""
         self.fake.write_text(r"""#!/usr/bin/env python3
@@ -358,6 +365,7 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         self.assertEqual([e["k"] for e in events].count("done"), 1)
         self.assertEqual((chat_approve._outside, chat_approve._sessions), ({}, {}))   # closed with the process
 
+    @outside_sandbox
     def test_a_waiting_call_keeps_its_connection_alive(self):
         from urllib.request import Request, urlopen
         emitted = []
@@ -381,6 +389,7 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         self.assertEqual(answer["id"], 7)
         self.assertEqual(json.loads(answer["result"]["content"][0]["text"])["behavior"], "allow")
 
+    @outside_sandbox
     def test_auto_deny_chat_ends_after_the_reply(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
                              "sys.stdin.readline()\n"
@@ -390,6 +399,7 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         self.addCleanup(tasks.chat_stop, job)
         self.assertTrue(self.wait(job, lambda r: r["done"])["events"][-1]["ok"])
 
+    @outside_sandbox
     def test_auto_deny_keeps_auto_mode_without_opening_approval_cards(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
                              "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
@@ -420,6 +430,7 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         self.assertEqual(tasks._claude_approval_hint("reply", True), "")
         self.assertEqual(tasks._claude_approval_hint("safe", False), "")
 
+    @outside_sandbox
     def test_user_setting_that_denies_prompts_is_shown(self):
         # ユーザー設定の denyInsteadOfPrompting は起動引数で打ち消せず、承認カードが出なくなる（2026-12-05 に実際に起きた）
         (self.root / "user-settings.json").write_text('{"permissions": {"denyInsteadOfPrompting": true}}')

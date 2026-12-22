@@ -5,10 +5,10 @@
   python3 tools/release.py bump <x.y.z>        VERSION を書き換え、CHANGELOG.md の先頭に版の見出しを作り、changelog.d/ の変更を取り込む
   python3 tools/release.py notes               changelog.d/ の変更を、今の版の見出しの下に取り込む（bump のあとに足した分）
   python3 tools/release.py article [<版>]        リリースノートの記事（app/releases/）を点検し、GitHub のリリース文（英語・日本語）にして表示
-  python3 tools/release.py prepush [--no-tests] push の前の仕上げ: changelog.d/ をまとめてコミットし、個人の情報・構文・テストを二重チェック（tools/prepush.py）
+  python3 tools/release.py prepush [--no-tests] [--push] push の前の仕上げ（--push は通ったらそのまま push）: changelog.d/ をまとめてコミットし、個人の情報・構文・テストを二重チェック（tools/prepush.py）
   python3 tools/release.py check-packs --previous <bridge> [--built <bridge>]  同梱パックをまとめて比較する（公開しない）
   python3 tools/release.py pack-card <report.json>        同梱パックの公開判断カードを作る
-  python3 tools/release.py pack-review <report.json> [--from <answers.json>]  AI の確認項目を出力し、回答から別のカードを作る
+  python3 tools/release.py pack-review <report.json> [--auto] [--from <answers.json>]  AI の確認項目を抽出し、回答を保存する
   python3 tools/release.py build               dist/DayShirube-<版>.zip を作る（Git で管理しているファイルだけ。個人のデータは入らない）
   python3 tools/release.py update <zip> [--yes] [--force]
                                                ZIP で本体を入れ替える。ワークスペース（データ・拡張・会話）には触らない。
@@ -329,7 +329,7 @@ def main(argv: list[str]) -> int:
         return pack_release_check.cli(["--all", "--release", *argv[1:]])
     if cmd == "prepush":
         import prepush
-        return prepush.run(tests="--no-tests" not in argv)
+        return prepush.run(tests="--no-tests" not in argv, push="--push" in argv)
     if cmd == "build":
         print(build())
         return 0

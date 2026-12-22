@@ -1,7 +1,8 @@
 # 版の管理・配布・更新
 
 > 対象: 本体 1.0.0 以降。コマンドは `tools/release.py`
-> 最終更新 2026-12-21
+> 最終更新 2026-12-22
+> 変更履歴: 2026-12-22 確認と push を1回で行う `prepush --push` と、サンドボックスの中での単体テストの扱いを追加
 > 変更履歴: 2026-12-21 組み立ての前後で全同梱パックを比較する手順を追加
 > 変更履歴: 2026-12-20 脆弱性の確認を GitHub の毎日の自動実行に移し、部品の中の部品・draw.io・同梱の Python も対象に
 > 変更履歴: 2026-12-20 「安全のための更新」の出し方を追加。部品の一覧と更新は Git の作業コピーだけに
@@ -63,13 +64,14 @@ python3 tools/release.py build           # dist/DayShirube-1.1.0.zip（Git で�
 ### push の前（prepush）
 
 ```bash
-python3 tools/release.py prepush [--no-tests]
+python3 tools/release.py prepush [--no-tests] [--push]   # --push: すべて通ったらそのまま git push
 ```
 
 1. `changelog.d/` のうち、コミット済みで変更のないファイルを `CHANGELOG.md` の今の版にまとめ、「Collect changelog entries」の1コミットにする。書きかけ（未コミット）のファイルは残す。`CHANGELOG.md` に未コミットの変更がある・書式（「- 」で始まる行）が違う・同じ行が重なるときは、まとめずに止まる。
 2. 二重チェック（push に含まれる `origin/<ブランチ>..HEAD` のすべてのコミットの追加行が対象。あとのコミットで消した行も、履歴として公開されるため調べる）: 個人の情報（`/Users/<名前>/`・`/home/<名前>/`、メールアドレス、この PC の Git のユーザー名・メール・ホームのフォルダ名。例の名前 `<user>`・`user`・`example.com` は通す。値はコードに書かず実行時に取る）／公開しないパス（`git config --add dayshirube.privatePath packs/<id>` でこの PC だけに登録する。途中のコミットで触れていれば止める）／Python と JS の構文（JS は node で確かめる。PATH に無ければ nvm・Homebrew・Windows の標準の場所から探し、見つからなければ JS だけ飛ばして知らせる）／単体テスト（`tests/test_*.py`）／push 先に自分にない変更がないこと。未コミットの変更が残っていれば、push に含まれないことを知らせる。
 3. すべて通ると「→ push してよい」。✗ が1つでもあれば、理由を出して push しない。
-4. git の pre-push フックにはしていない（push の最中にコミットを作ると、押した内容と送られる内容がずれるため）。AI も人も、push の前にこのコマンドを実行する（`CLAUDE.md`）。
+4. AI のコマンドのサンドボックスの中では、単体テストのうちローカルのポート・入れ子のサンドボックス・`/tmp` などを使うものが飛ばされる（`tests/sandbox_skip.py` の `@outside_sandbox`）。飛ばしたまま push しないよう、ポートを開けない環境では単体テストを ✗ にする。AI はサンドボックスの外で `prepush --push` を実行し、確認と push を1回の承認で済ませる。開発中に単体テストだけ流すときは、サンドボックスの中でよい。
+5. git の pre-push フックにはしていない（push の最中にコミットを作ると、押した内容と送られる内容がずれるため）。AI も人も、push の前にこのコマンドを実行する（`CLAUDE.md`）。
 
 ### 開発中の変更履歴（changelog.d/）
 

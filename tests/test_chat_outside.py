@@ -1,5 +1,6 @@
 """A chat that has read outside text asks before sending. DAYSHIRUBE_CLAUDE_E2E=1 also drives the installed
 Claude Code in auto mode against a local stand-in for the API, with a page that carries planted instructions."""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import json
 import os
 from pathlib import Path
@@ -169,6 +170,7 @@ class Marked(unittest.TestCase):
         return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event), text=True, capture_output=True,
                               env={**os.environ, **env})
 
+    @outside_sandbox
     def test_the_hook_process(self):
         token, env = chat_approve.watch_outside(self.guard())
         fetch = {"session_id": "s", "tool_name": "WebFetch", "tool_input": {"url": "https://example.com"}}

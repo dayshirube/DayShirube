@@ -133,3 +133,27 @@ class Prepush(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SandboxedTests(unittest.TestCase):
+    """Inside a command sandbox the tests that need ports are skipped, so the check must not pass there."""
+
+    def test_passing_tests_inside_the_sandbox_do_not_pass_the_check(self):
+        from unittest.mock import patch
+        done = subprocess.CompletedProcess([], 0, "", "OK (skipped=3)")
+        with patch.object(prepush, "can_listen", return_value=False), patch.object(prepush.subprocess, "run", return_value=done):
+            self.assertIn("--push", prepush.unit_tests()[0])
+        with patch.object(prepush, "can_listen", return_value=True), patch.object(prepush.subprocess, "run", return_value=done):
+            self.assertEqual(prepush.unit_tests(), [])
+
+
+class ScratchReads(unittest.TestCase):
+    def test_chat_reads_its_own_scratch_and_saved_output_only(self):
+        import claude_scratch
+        settings = {"permissions": {"allow": ["Bash(ls *)"]}}
+        claude_scratch.add(settings, {"CLAUDE_CONFIG_DIR": "/home/someone/.claude"})
+        claude_scratch.add(settings, {"CLAUDE_CONFIG_DIR": "/home/someone/.claude"})
+        allow = settings["permissions"]["allow"]
+        self.assertEqual(len(allow), len(set(allow)))
+        self.assertIn("Read(//home/someone/.claude/projects/**/tool-results/**)", allow)
+        self.assertTrue(all(r.startswith(("Read(", "Bash(ls")) for r in allow))

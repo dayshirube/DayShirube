@@ -1,5 +1,6 @@
 """スマホへの通知（tools/webpush.py）と、外からの入口（tools/remote.py）の /api/push/*。
 中身の無いプッシュを、許した配信サーバーにだけ、予約の時刻に送る。文面は端末ごとの受け取り箱から渡す。"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -181,10 +182,12 @@ class RemotePushTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, e.read()
 
+    @outside_sandbox
     def test_service_worker_without_device_key(self):
         status, body = self.req("/sw.js", cookie=False, focus=False)
         self.assertEqual((status, body), (200, b"// sw"))
 
+    @outside_sandbox
     def test_push_api_needs_device_and_header(self):
         self.assertEqual(self.req("/api/push/key", cookie=False)[0], 401)
         self.assertEqual(self.req("/api/push/subscribe", {"endpoint": EP}, focus=False)[0], 403)
@@ -194,6 +197,7 @@ class RemotePushTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["on"])
 
+    @outside_sandbox
     def test_mobile_app_registers_its_token_and_key(self):
         key = base64.b64encode(bytes(32)).decode()
         self.assertEqual(self.req("/api/push/subscribe", {"apns": "zz", "key": key})[0], 400)
@@ -202,6 +206,7 @@ class RemotePushTest(unittest.TestCase):
         status, body = self.req("/api/push/key")
         self.assertEqual((status, json.loads(body)["on"], json.loads(body)["cloud"]), (200, True, False))
 
+    @outside_sandbox
     def test_schedule_and_pending(self):
         at = (time.time() + 30) * 1000
         self.assertEqual(self.req("/api/push/schedule", {"tag": "focus-timer:end", "at": at, "title": "終わり", "extra": 1})[0], 400)
@@ -212,6 +217,7 @@ class RemotePushTest(unittest.TestCase):
         status, body = self.req("/api/push/pending", focus=False)   # service worker からは X-Focus なしで来る
         self.assertEqual((status, json.loads(body)), (200, {"items": []}))
 
+    @outside_sandbox
     def test_full_device_uses_same_push_api(self):
         self.dev = {"id": "d1", "full": True}
         self.assertEqual(self.req("/api/push/subscribe", {"endpoint": EP})[0], 200)
