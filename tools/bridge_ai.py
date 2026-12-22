@@ -1,42 +1,33 @@
 #!/usr/bin/env python3
-"""DayShirube AI: 依頼ごとに行き先を選び、安く済むものは1回の呼び出しで、本格的な作業だけエージェントで動かす（docs/agents.md）。
-
-画面のチャットが「1回の依頼 = 1回のコマンド」で呼ぶ（agents.BridgeAI のアダプタ）。
-  python3 tools/bridge_ai.py --cwd <フォルダ> --workspace <ワークスペース> --mode safe|auto [--model M] [--session ID] [--system 文] -- <依頼>
-
-流れ:
-  1. OpenAI の Decisions API で行き先を選ぶ（decide.route。朝の計画・棚卸・メモ・タスクの変更・軽い質問・本格的な作業）
-  2. 朝の計画 → oneshot.run（DayShirube がデータを集めて1回で計画の下書き。日誌には書かない）
-     軽い質問 → 1回の呼び出しで答える（タスクのサマリと直前のやり取りを添える）
-     それ以外・自信が低いとき → API キーの Codex（agents.CodexAPI）をエージェントとして動かす
-     今月の枠（profile.yaml の bridge_ai_quota）を使い切っていたら、どれも軽いモデル（bridge_ai_quota.LIGHT_MODEL）で動かす
-  3. 会話は <ワークスペース>/.bridge/bridge_ai/<ID>.json に残す（やり取り・Codex のスレッド ID）
-
-出力は1行1つの JSON。DayShirube 共通のイベントは {"bridge": [...]}、Codex に回したときは Codex の行をそのまま流す
-（アダプタが Codex と同じように読み、作った・直した資料の差分も Codex と同じ仕組みで出る）。
-"""
+"""Route DayShirube AI requests to a single response or the built-in tool loop."""
 from __future__ import annotations
 
 import argparse
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 import uuid
+
+import yaml
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import chat_approve
 import cloud_link
-import agents  # noqa: E402
+import bridge_ai_agent
+import vault_crypt
 import bridge_ai_quota  # noqa: E402
 import codex_api  # noqa: E402
 import decide  # noqa: E402
 import oneshot  # noqa: E402
 
 MIN_CONFIDENCE = 0.7          # これより自信が低い振り分けは、本格的な作業（エージェント）に回す
+NO_CONNECTION = "秘密の保管庫にある OpenAI の API キーを読み込めず、DayShirube Cloud にも接続されていません。"
 ANSWER_MODEL = "gpt-6.1-terra"
 PLAN_MODEL = "gpt-6.1-terra"
 ROUTE_LABEL = {"morning_plan": "朝の計画", "review": "棚卸", "memo": "メモの整理", "task_update": "タスクの変更",
@@ -48,6 +39,10 @@ ANSWER_INSTRUCTIONS = """あなたは DayShirube（AI 秘書と回す業務コ�
 
 def emit(*events: dict) -> None:
     print(json.dumps({"bridge": list(events)}, ensure_ascii=False), flush=True)
+
+
+def _emit_edits(paths: list[str]) -> None:
+    print(json.dumps({"edited_paths": paths}, ensure_ascii=False), flush=True)
 
 
 def _user_part(text: str) -> str:
@@ -65,7 +60,7 @@ def _load(ws: Path, sid: str | None) -> dict:
             return json.loads(_store(ws, sid).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
-    return {"id": sid or str(uuid.uuid4()), "created": dt.datetime.now().isoformat(timespec="seconds"), "history": [], "codex": None}
+    return {"id": sid or str(uuid.uuid4()), "created": dt.datetime.now().isoformat(timespec="seconds"), "history": []}
 
 
 def _save(ws: Path, s: dict) -> None:
@@ -108,75 +103,6 @@ def morning(ws: Path, model: str = PLAN_MODEL, *, language: str = "ja") -> tuple
     return text, {"input_tokens": v[0] + v[2] + v[3], "output_tokens": v[1], "cost_usd": r["cost"]}
 
 
-def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | None, system: str) -> None:
-    """API キーの Codex に回す。Codex の行はそのまま流し、スレッド ID は覚えるだけ（会話の ID は DayShirube AI のまま）。"""
-    ag = agents.AGENTS["codex-api"]
-    exe = ag.bin()
-    if not exe:
-        emit({"k": "done", "ok": False, "text": "Codex（API キー）にログインしていません（python3 tools/codex_api.py login）"})
-        return
-    # 新しいスレッドなら Codex のアダプタが Bridge の説明を頭に付ける。初めてエージェントに回すときは、それまでのやり取りも添える
-    if s.get("codex") or len(s["history"]) <= 1:
-        text = message
-    else:
-        text = f"（ここまでのやり取り）\n{_recap(s['history'][:-1])}\n\n（今回の依頼）\n{message}"
-    if s.get("codex") and system:
-        text = f"{system}\n\n---\n\n{text}"
-    env = {**os.environ, **ag.env(), "BRIDGE_HOME": str(ws)}
-    said = []
-    if mode == "safe":   # 確認モード: 読むだけの枠で動かし、書き換え・コマンドの許可はチャットの承認カードで聞く
-        approvals = _CardApprovals() if chat_approve.ask_via_env("", {}, probe=True) else None
-        if not s.get("codex"):
-            text = f"{system}\n\n---\n\n{text}" if system else text
-        import codex_chat, codex_setup
-        argv = [exe, "app-server", *(["-c", f"sqlite_home={json.dumps(str(ag.state_dir()))}"] if codex_setup.is_managed(exe) else []),
-                "-c", f"sandbox_workspace_write.writable_roots={json.dumps([str(ws)])}"]
-        if codex_setup.is_managed(exe):
-            ag.state_dir().mkdir(parents=True, exist_ok=True)
-        p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                             env=env, start_new_session=True)
-        lines = codex_chat.events(p, approvals, cwd=cwd, session=s.get("codex"), model=model, effort=None, message=text,
-                                  images=[], sandbox="read-only")
-        err = ""
-    else:
-        argv = ag.argv(exe, text, s.get("codex"), model, mode, cwd, ws, [], system)
-        p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
-        lines = _json_lines(p.stdout)
-    for j in lines:
-        if j.get("type") == "thread.started":
-            s["codex"] = j.get("thread_id")
-            continue
-        it = j.get("item") or {}
-        if j.get("type") == "item.completed" and it.get("type") in ("agent_message", "assistant_message"):
-            said.append(it.get("text") or "")
-        print(json.dumps(j, ensure_ascii=False), flush=True)
-    if p.stderr:
-        err = p.stderr.read()
-    p.wait()
-    if p.returncode and not said:
-        emit({"k": "done", "ok": False, "text": (err or "")[-500:], "exit_code": p.returncode})
-    s["history"].append({"role": "assistant", "text": "\n\n".join(said)})
-
-
-def _json_lines(stream):
-    for line in stream:
-        try:
-            yield json.loads(line)
-        except ValueError:
-            continue
-
-
-class _CardApprovals:
-    """Codex App Server の許可の問い合わせを、チャットの承認カード（親の serve の chat_approve）に回す。"""
-    remember_scope = None
-
-    def request(self, name: str, inp: dict, *, identity=None) -> dict:
-        try:
-            return chat_approve.ask_via_env(name, inp) or {"behavior": "deny"}
-        except (OSError, ValueError, KeyError):
-            return {"behavior": "deny"}
-
-
 def cloud_chat(ws, conf, session, message):
     history = _recap(session["history"])
     prompt = f"{history}\n\n本人: {message}" if history else message
@@ -203,31 +129,61 @@ def cloud_chat(ws, conf, session, message):
 
 
 def cloud_agent(ws: Path, cwd: Path, conf: dict, s: dict, message: str, system: str, mode: str = "safe", *, speed: str = "default") -> int:
-    """AI を持っていない人: DayShirube Cloud の入口でモデルを呼び、道具（読む・書く・tasks.py）はこの PC で動かす（bridge_ai_agent）。"""
-    import bridge_ai_agent
-    before = list(s.get("agent_items") or [])
-    sess = {"items": list(before)}
-    approve = None
-    if mode != "auto":   # 確認モード: データを変える前に、チャットの承認カードで本人に聞く（tools/chat_approve.py）
-        approve = chat_approve.ask_via_env
+    return agent(ws, cwd, s, message, mode, None, system, relay=conf, speed=speed)
+
+
+def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | None, system: str, *,
+          key: str = "", relay: dict | None = None, speed: str = "default") -> int:
+    items = list(s.get("agent_items") or [])
+    sess = {"items": items}
+    prompt = message
+    history_start = s.get("agent_history_length", len(s["history"])) if items else 0
+    if history := _recap(s["history"][history_start:]):
+        prompt = f"Recent conversation:\n{history}\n\nCurrent request:\n{message}"
+    approve = None if mode == "auto" else chat_approve.ask_via_env
+    model = model or bridge_ai_agent.MODEL
+    usage = {}
+    started = time.monotonic()
+    result = None
+    error = None
+    detail = None
+    if relay is None:
+        emit({"k": "init", "session": s["id"], "model": model})
     try:
-        r = bridge_ai_agent.run_turn(ws, cwd, sess, message, system=system, key="", relay=conf, approve=approve,
-                                     language=os.environ.get("DAYSHIRUBE_REPLY_LANGUAGE", "ja"), speed=speed)
+        result = bridge_ai_agent.run_turn(ws, cwd, sess, prompt, system=system, key=key, model=model,
+                                          relay=relay, approve=approve, usage=usage, speed=speed,
+                                          on_edit=_emit_edits if relay is None else None,
+                                          language=os.environ.get("DAYSHIRUBE_REPLY_LANGUAGE", "ja"))
     except cloud_link.Unsupported:
         raise
     except (RuntimeError, OSError, ValueError) as exc:
-        s["agent_items"] = before   # 途中で止まった歩（答えの無い道具の呼び出し）は残さない
-        _save(ws, s)
-        emit({"k": "done", "ok": False, "text": str(exc) if isinstance(exc, RuntimeError) else
-              "DayShirube AIの入口から返答を受け取れませんでした。"})
+        error = str(exc) if relay and isinstance(exc, RuntimeError) else "DayShirube AIの入口から返答を受け取れませんでした。"
+        if relay is None and isinstance(exc, RuntimeError):
+            # The API error body can quote part of the key, so show only the status code.
+            code = re.search(r"（(\d{3})）", str(exc))
+            detail = f"OpenAI API {code[1]}" if code else "OpenAI API connection error"
+
+    cost = round(usage.get("cost_usd", 0), 6)
+    if relay is None:
+        tokens = [max(usage.get("input_tokens", 0) - usage.get("cached_tokens", 0) - usage.get("cache_write_tokens", 0), 0),
+                  usage.get("output_tokens", 0), usage.get("cached_tokens", 0), usage.get("cache_write_tokens", 0)]
+        amount, unknown = codex_api.cost({model: tokens}, bridge_ai_quota.profile_prices(ws))
+        cost = None if unknown else round(amount, 6)
+        oneshot.record(ws / ".bridge", {"job": "agent", "model": model, "u": tokens, "cost": cost,
+                                        "sec": round(time.monotonic() - started, 1), "ok": result is not None})
+    reported = {"input_tokens": usage.get("input_tokens", 0), "output_tokens": usage.get("output_tokens", 0),
+                "cost_usd": cost}
+    if result is None:
+        emit({"k": "done", "ok": False, "exit_code": 1, "text": error, "usage": reported,
+              **({"detail": detail} if detail else {})})
         return 1
+
     s["agent_items"] = sess["items"]
-    s["history"].extend([{"role": "user", "text": message}, {"role": "assistant", "text": r["text"]}])
+    s["history"].extend([{"role": "user", "text": message}, {"role": "assistant", "text": result["text"]}])
+    s["agent_history_length"] = len(s["history"])
     _save(ws, s)
-    u = r["usage"]
-    emit({"k": "text", "id": f"b{len(s['history'])}", "text": r["text"]},
-         {"k": "done", "ok": True, "text": None, "usage": {"input_tokens": u["input_tokens"], "output_tokens": u["output_tokens"],
-                                                          "cost_usd": round(u["cost_usd"], 6)}})
+    emit({"k": "text", "id": f"b{len(s['history'])}", "text": result["text"]},
+         {"k": "done", "ok": True, "text": None, "usage": reported})
     return 0
 
 
@@ -239,10 +195,23 @@ def _cloud_turn(ws, cwd, conf, session, message, system, mode, legacy_message) -
         return cloud_chat(ws, conf, session, legacy_message)
 
 
+def personal_key(ws: Path) -> str | None:
+    try:
+        return codex_api.openai_key(ws=ws)[0]
+    except (vault_crypt.Unavailable, OSError, ValueError, yaml.YAMLError):
+        return None
+
+
+def cloud_connection(ws: Path) -> dict | None:
+    try:
+        return cloud_link.load(ws)
+    except (vault_crypt.Unavailable, OSError, ValueError, yaml.YAMLError):
+        return None
+
+
 def quota(ws: Path) -> dict | None:
     """今月の枠（tools/bridge_ai_quota.py）。数えられないときは枠なしとして続ける。"""
     try:
-        import yaml
         prof = yaml.safe_load((ws / "data" / "profile.yaml").read_text(encoding="utf-8")) or {}
         if not (prof.get("bridge_ai_quota") or {}).get("monthly_usd"):
             return None
@@ -269,43 +238,39 @@ def main() -> int:
     s = _load(ws, a.session)
     emit({"k": "init", "session": s["id"], "model": "DayShirube AI"})
     legacy_message = msg if a.session else raw.strip()
-    if not agents.CodexAPI().bin():
-        conf = cloud_link.load(ws)
-        if conf:
+    key = personal_key(ws)
+    if not key:
+        if conf := cloud_connection(ws):
             return _cloud_turn(ws, cwd, conf, s, msg, a.system, a.mode, legacy_message)
+        emit({"k": "done", "ok": False, "exit_code": 1, "text": NO_CONNECTION})
+        return 1
     q = quota(ws)
     light = bool(q and q["over"])   # 枠を使い切ったら、止めずに軽いモデルで続ける
     if light:
         emit({"k": "tool", "name": "使える量の枠", "text": f"このPCの予算目安（${q['total_usd']:g}）に達したので、軽いモデル（{q['light_model']}）で続けます。予算目安は設定の「AI」で変更できます"})
     one_model = bridge_ai_quota.LIGHT_MODEL if light else None
-    work_model = bridge_ai_quota.LIGHT_MODEL if light else a.model
+    work_model = bridge_ai_quota.LIGHT_MODEL if light else a.model or bridge_ai_agent.MODEL
     try:
         r = decide.route(ws, msg, _recap(s["history"], 4, 300))
-    except RuntimeError as ex:   # 振り分けられないときは、エージェントで続ける
-        if isinstance(ex, decide.AuthenticationError) and (conf := cloud_link.load(ws)):
+    except (RuntimeError, OSError, ValueError, vault_crypt.Unavailable, yaml.YAMLError) as ex:
+        if isinstance(ex, decide.AuthenticationError) and (conf := cloud_connection(ws)):
             return _cloud_turn(ws, cwd, conf, s, msg, a.system, a.mode, legacy_message)
         r = {"route": "agent_work", "confidence": 0, "cost": 0, "sec": None, "error": str(ex)}
     conf = r.get("confidence") or 0
     route = r["route"] if conf >= MIN_CONFIDENCE else "agent_work"
-    how = f"1回で済ませる（{'Luna' if light else 'Terra'}）" if route in ("morning_plan", "quick_answer") else "エージェント（Codex・API キー）"
+    how = f"1回で済ませる（{'Luna' if light else 'Terra'}）" if route in ("morning_plan", "quick_answer") else work_model
     note = f"{ROUTE_LABEL.get(r['route'], r['route'])}（確信 {conf:.2f}）→ {how}" + ("・自信が低いのでエージェントへ" if route != r["route"] else "")
     emit({"k": "tool", "name": "振り分け", "text": note})
-    s["history"].append({"role": "user", "text": msg})
+    if route not in ("morning_plan", "quick_answer"):
+        return agent(ws, cwd, s, msg, a.mode, work_model, a.system, key=key)
     try:
         if route == "morning_plan":
             text, usage = morning(ws, one_model or PLAN_MODEL, language=language)
-        elif route == "quick_answer":
-            text, usage = answer(ws, msg, s["history"][:-1], one_model or ANSWER_MODEL, language=language)
         else:
-            agent(ws, cwd, s, msg, a.mode, work_model, a.system)
-            _save(ws, s)
-            return 0
-    except (RuntimeError, OSError, ValueError) as ex:
-        emit({"k": "toolerr", "text": f"1回で済ませる処理に失敗したので、エージェントで続けます: {ex}"[:300]})
-        agent(ws, cwd, s, msg, a.mode, work_model, a.system)
-        _save(ws, s)
-        return 0
-    s["history"].append({"role": "assistant", "text": text})
+            text, usage = answer(ws, msg, s["history"], one_model or ANSWER_MODEL, language=language)
+    except (RuntimeError, OSError, ValueError, vault_crypt.Unavailable, yaml.YAMLError):
+        return agent(ws, cwd, s, msg, a.mode, work_model, a.system, key=key)
+    s["history"].extend([{"role": "user", "text": msg}, {"role": "assistant", "text": text}])
     _save(ws, s)
     emit({"k": "text", "id": f"b{len(s['history'])}", "text": text},
          {"k": "done", "ok": True, "text": None, "usage": {**usage, "route_cost_usd": round(r.get("cost") or 0, 7)}})

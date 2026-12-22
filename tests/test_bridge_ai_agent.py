@@ -135,7 +135,7 @@ tasks:
         args = ["bridge_ai.py", "--workspace", str(self.ws), "--cwd", str(self.ws),
                 "--session", "s3", "--system", "/sparring を読んでください", "--", "一緒に考えたい"]
         with mock.patch.object(sys, "argv", args), mock.patch.object(bridge_ai, "_load", return_value=session), \
-             mock.patch.object(bridge_ai.agents.CodexAPI, "bin", return_value="codex"), \
+             mock.patch.object(bridge_ai.codex_api, "openai_key", return_value=("fixture", "fixture")), \
              mock.patch.object(bridge_ai.decide, "route", side_effect=bridge_ai.decide.AuthenticationError("401")), \
              mock.patch.object(cloud_link, "load", return_value={"url": "x"}), \
              mock.patch.object(cloud_link, "ask_ai", return_value={"output": [msg("案を検討しました")]}) as ask, \
@@ -145,10 +145,6 @@ tasks:
         self.assertEqual(ask.call_args.args[2][:2], prior)
         self.assertIn("/sparring を読んでください", ask.call_args.kwargs["context"])
         self.assertTrue(out[-1]["ok"])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ApproveTest(unittest.TestCase):
@@ -220,42 +216,221 @@ class ApproveTest(unittest.TestCase):
         self.assertEqual(self.events, [])
 
 
-class CodexSafeTest(unittest.TestCase):
-    """Codex（API キー）に回したときも、確認モードは読むだけの枠＋承認カードで動かす。"""
+class LocalToolsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.ws = root / "workspace"
+        self.cwd = root / "project"
+        self.cwd.mkdir()
+        (self.ws / "data").mkdir(parents=True)
+        self.events = []
+        for target, value in (
+            ("bridge_ai.codex_api.openai_key", ("fixture", "fixture")),
+            ("bridge_ai.cloud_link.load", None),
+            ("bridge_ai.decide.route", {"route": "agent_work", "confidence": 1}),
+            ("codex_stats.sessions", ([], None)),
+        ):
+            self.enterContext(mock.patch(target, return_value=value))
+        self.enterContext(mock.patch.object(bridge_ai, "emit", lambda *events: self.events.extend(events)))
+        self.edits = self.enterContext(mock.patch.object(bridge_ai, "_emit_edits"))
 
-    def run_agent(self, mode, env):
-        ws = Path(tempfile.mkdtemp())
-        seen = {}
+    def chat(self, *options):
+        argv = ["bridge_ai.py", "--workspace", str(self.ws), "--cwd", str(self.cwd), *options, "--", "Current request"]
+        with mock.patch.object(sys, "argv", argv):
+            return bridge_ai.main()
 
-        def events(proc, approvals, **k):
-            seen.update(k, approvals=approvals)
-            yield {"type": "thread.started", "thread_id": "t1"}
-            yield {"type": "item.completed", "item": {"type": "agent_message", "text": "済み"}}
+    def tool(self, name, **args):
+        return {"output": [{"type": "function_call", "call_id": "call1", "name": name,
+                            "arguments": json.dumps(args)}],
+                "usage": {"input_tokens": 120, "input_tokens_details": {"cached_tokens": 20}, "output_tokens": 8}}
 
-        proc = mock.Mock(stdout=iter([]), stderr=None, returncode=0)
-        ag = mock.Mock(bin=lambda: "/bin/codex", env=lambda: {}, state_dir=lambda: ws / "st",
-                       argv=lambda *a: ["codex", "exec"])
-        with mock.patch.dict(bridge_ai.agents.AGENTS, {"codex-api": ag}), \
-             mock.patch.dict(bridge_ai.os.environ, env, clear=False), \
-             mock.patch("codex_chat.events", events), mock.patch("codex_setup.is_managed", return_value=False), \
-             mock.patch.object(bridge_ai.subprocess, "Popen", return_value=proc) as popen, \
-             mock.patch("builtins.print"):
-            s = {"history": [{"role": "user", "text": "x"}]}
-            bridge_ai.agent(ws, ws, s, "x", mode, None, "")
-        return seen, popen.call_args[0][0], s
+    def test_local_safe_allow_deny_missing_card_and_auto(self):
+        for mode, approval, led_to_write in (("safe", {"behavior": "allow"}, True),
+                                              ("safe", {"behavior": "deny"}, False),
+                                              ("safe", None, False), ("auto", None, True)):
+            with self.subTest(mode=mode, approval=approval):
+                path = self.ws / "target.md"
+                path.unlink(missing_ok=True)
+                with mock.patch.object(bridge_ai.chat_approve, "ask_via_env", return_value=approval) as ask, \
+                     mock.patch.object(agent, "call", side_effect=[self.tool("write", path=path.name, content="fixture"),
+                                                                  {"output": [msg("Finished")]}]):
+                    self.assertEqual(self.chat("--mode", mode), 0)
+                self.assertEqual(path.exists(), led_to_write)
+                self.assertEqual(ask.call_count, int(mode == "safe"))
+        self.assertEqual(self.edits.call_args_list, [mock.call([str(path)])] * 2)
 
-    def test_safe_uses_read_only_app_server_with_cards(self):
-        env = {"DAYSHIRUBE_APPROVAL_URL": "http://127.0.0.1:1/mcp", "DAYSHIRUBE_APPROVAL_TOKEN": "t"}
-        seen, argv, s = self.run_agent("safe", env)
-        self.assertEqual((argv[1], seen["sandbox"]), ("app-server", "read-only"))
-        self.assertIsNotNone(seen["approvals"])
-        self.assertEqual((s["codex"], s["history"][-1]["text"]), ("t1", "済み"))
+    def test_default_selected_and_budget_models(self):
+        for options, expected in [((), agent.MODEL), (("--model", "gpt-6.2-sol"), "gpt-6.2-sol")]:
+            with mock.patch.object(agent, "call", return_value={"output": [msg("Done")]}) as api:
+                self.assertEqual(self.chat(*options), 0)
+            self.assertEqual(api.call_args.args[0]["model"], expected)
+            self.assertTrue(any(e.get("model") == expected for e in self.events))
+        (self.ws / "data" / "profile.yaml").write_text("bridge_ai_quota:\n  monthly_usd: 1\n")
+        bridge_ai.oneshot.record(self.ws / ".bridge", {"job": "agent", "cost": 2})
+        with mock.patch.object(agent, "call", return_value={"output": [msg("Done")]}) as api:
+            self.assertEqual(self.chat("--model", "gpt-6.2-sol"), 0)
+        self.assertEqual(api.call_args.args[0]["model"], bridge_ai.bridge_ai_quota.LIGHT_MODEL)
 
-    def test_safe_without_cards_cannot_approve(self):
-        with mock.patch.dict(bridge_ai.os.environ, {}, clear=False):
-            bridge_ai.os.environ.pop("DAYSHIRUBE_APPROVAL_URL", None)
-            seen, _, _ = self.run_agent("safe", {})
-        self.assertIsNone(seen["approvals"])
+    def test_model_choices_exclude_cli_only_and_other_providers(self):
+        from agents import BridgeAI
+        for model in ("gpt-6.3-astra", "gpt-6-luna", "gpt-6.1-terra", "gpt-5.1-mini"):
+            self.assertTrue(BridgeAI.supports_model(model))
+        for model in ("gpt-5.1-codex", "gpt-realtime", "claude-opus-5-5", "auto", None):
+            self.assertFalse(BridgeAI.supports_model(model))
+
+    def test_usage_survives_success_and_partial_failure_and_marks_unknown_price(self):
+        responses = [({"output": [msg("Done")], "usage": {"input_tokens": 100}}, agent.MODEL, 0),
+                     (RuntimeError("Temporary failure"), agent.MODEL, 1),
+                     ({"output": [msg("Done")]}, "gpt-6.3-astra", 0)]
+        for response, model, status in responses:
+            with mock.patch.object(agent, "call", side_effect=[self.tool("list"), response]):
+                self.assertEqual(self.chat("--model", model), status)
+        recorded = bridge_ai.oneshot.records(self.ws / ".bridge")
+        self.assertEqual([r["job"] for r in recorded], ["agent"] * 3)
+        self.assertEqual([r["model"] for r in recorded], [model for _, model, _ in responses])
+        self.assertEqual([r["ok"] for r in recorded], [True, False, True])
+        self.assertEqual(recorded[1]["u"], [100, 8, 20, 0])
+        self.assertGreater(recorded[1]["cost"], 0)
+        self.assertIsNone(recorded[2]["cost"])
+        usage = bridge_ai.bridge_ai_quota.monthly_usage(self.ws)
+        self.assertEqual(usage["groups"][0]["purpose"], "agent")
+        self.assertEqual(usage["groups"][0]["unknown_price_count"], 1)
+        self.assertEqual(usage["total"], round(sum(r["cost"] for r in recorded[:2]), 4))
+
+    def test_local_failure_shows_cause_without_api_body(self):
+        cases = [('OpenAI の API がエラーを返しました（401）: {"message": "Incorrect API key: fixture-key"}', "OpenAI API 401"),
+                 ("AI に届きませんでした: timed out", "OpenAI API connection error")]
+        for message, detail in cases:
+            with mock.patch.object(agent, "call", side_effect=RuntimeError(message)):
+                self.assertEqual(self.chat(), 1)
+            self.assertEqual(self.events[-1]["detail"], detail)
+            self.assertNotIn("fixture-key", json.dumps(self.events))
+
+    def test_legacy_codex_conversation_resumes_once(self):
+        prior = [{"role": "user", "text": "Earlier request"}, {"role": "assistant", "text": "Earlier result"}]
+        bridge_ai._save(self.ws, {"id": "legacy", "history": prior, "codex": "old-thread"})
+        with mock.patch.object(agent, "call", return_value={"output": [msg("Continued")]}) as api:
+            self.assertEqual(self.chat("--session", "legacy"), 0)
+            self.assertEqual(self.chat("--session", "legacy"), 0)
+        first = api.call_args_list[0].args[0]
+        second = api.call_args_list[1].args[0]
+        self.assertIn("Earlier result", first["input"][0]["content"])
+        self.assertEqual(second["input"][-1]["content"], "Current request")
+        self.assertEqual(bridge_ai._load(self.ws, "legacy")["history"][:2], prior)
+
+    def test_missing_or_unreadable_key_uses_cloud_or_stops(self):
+        for key_error in (None, bridge_ai.vault_crypt.Unavailable("Locked")):
+            with mock.patch.object(bridge_ai.codex_api, "openai_key", return_value=(None, ""), side_effect=key_error), \
+                 mock.patch.object(agent, "call") as api:
+                self.assertEqual(self.chat(), 1)
+                self.assertIn("OpenAI", self.events[-1]["text"])
+                with mock.patch.object(cloud_link, "load", return_value={"url": "fixture"}), \
+                     mock.patch.object(cloud_link, "ask_ai", return_value={"output": [msg("Cloud reply")]}) as cloud:
+                    self.assertEqual(self.chat("--model", "gpt-6.2-sol"), 0)
+                    self.assertEqual(cloud.call_args.args[1], "agent_step")
+                    self.assertNotIn("model", cloud.call_args.kwargs)
+                api.assert_not_called()
+
+    def test_failed_one_shot_continues_with_tools(self):
+        with mock.patch.object(bridge_ai.decide, "route", return_value={"route": "quick_answer", "confidence": 1}), \
+             mock.patch.object(bridge_ai, "answer", side_effect=RuntimeError("Unavailable")), \
+             mock.patch.object(agent, "call", return_value={"output": [msg("Continued")]}) as api:
+            self.assertEqual(self.chat(), 0)
+        self.assertEqual(api.call_args.args[0]["model"], agent.MODEL)
+
+    def test_relative_paths_prefer_workspace_and_preserve_boundaries(self):
+        (self.cwd / "fixture.md").write_text("project copy")
+        box = agent.Box(self.ws, self.cwd)
+        self.assertIn("project copy", box.read("fixture.md"))
+        (self.ws / "fixture.md").write_text("workspace copy")
+        self.assertIn("Using the workspace copy", box.read("fixture.md"))
+        self.assertIn("workspace copy", box.read("fixture.md"))
+        self.assertIn("workspace copy", box.grep("workspace copy", "fixture.md"))
+        box.write("new.md", "new content")
+        self.assertTrue((self.ws / "new.md").exists())
+        outside = self.ws.parent / "outside.md"
+        outside.write_text("outside scope")
+        (self.cwd / "link.md").symlink_to(outside)
+        (self.cwd / ".env").write_text("fixture")
+        for path in (str(outside), "link.md", ".env"):
+            with self.assertRaises(PermissionError):
+                box.read(path)
+        self.assertNotIn("outside scope", box.grep("outside scope", str(self.cwd)))
+        self.assertIn(str(self.cwd), agent.instructions(self.ws, cwd=self.cwd))
+
+
+@unittest.skipUnless(sys.platform == "darwin", "requires macOS")
+class JournalSandboxTest(unittest.TestCase):
+    def setUp(self):
+        import journal_owner
+        import subprocess
+        if subprocess.run(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)", "/usr/bin/true"],
+                          capture_output=True).returncode:
+            self.skipTest("macOS sandbox cannot start inside the current sandbox")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.ws = root / "workspace"
+        self.cwd = root / "project"
+        self.cwd.mkdir()
+        (self.cwd / "fixture.md").write_text("# Fixture\n\n## Slide\n\nFixture content\n")
+        with mock.patch.object(journal_owner, "authenticate"):
+            journal_owner.mode(self.ws, True, {"enable": True})
+        self.book = journal_owner.root(self.ws) / "group-journal" / "2027-01.json"
+        self.book.parent.mkdir(exist_ok=True)
+        self.book.write_text('{"entries":[]}')
+
+    def run_protected(self, script):
+        import journal_owner
+        import os
+        import subprocess
+        argv = [sys.executable, "-B", "-c", script, str(self.ws), str(self.cwd), str(self.book), str(agent.HERE)]
+        with journal_owner.launch(self.ws, argv, env={**os.environ, "BRIDGE_HOME": str(self.ws)},
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+            out, _ = proc.communicate(timeout=30)
+            self.assertEqual(proc.returncode, 0, out)
+
+    def test_protected_turn_can_read_work_folder_file(self):
+        self.run_protected("""
+import json, sys
+from pathlib import Path
+from unittest.mock import patch
+ws, cwd, book, tools = map(Path, sys.argv[1:])
+sys.path.insert(0, str(tools))
+import bridge_ai_agent as agent
+def call(body, key):
+    if any(i.get("type") == "function_call_output" for i in body["input"]):
+        assert "Fixture content" in body["input"][-1]["output"], body["input"][-1]
+        return {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Read"}]}]}
+    return {"output": [{"type": "function_call", "call_id": "c1", "name": "read",
+                        "arguments": json.dumps({"path": "fixture.md"})}]}
+with patch.object(agent, "call", call):
+    assert agent.run_turn(ws, cwd, {}, "Read fixture.md", key="fixture")["text"] == "Read"
+""")
+
+    def test_protected_book_rejects_tool_and_tasks_child_writes(self):
+        self.run_protected("""
+import shlex, sys
+from pathlib import Path
+ws, cwd, book, tools = map(Path, sys.argv[1:])
+sys.path.insert(0, str(tools))
+import bridge_ai_agent as agent
+box = agent.Box(ws, cwd)
+direct = box.run("write", {"path": str(book), "content": "changed", "overwrite": True})
+assert "Operation not permitted" in direct or "Permission denied" in direct, direct
+command = ["doc", "slides", str(cwd / "fixture.md"), "--out"]
+control = box.tasks(shlex.join(command + [str(ws / "slides")]))
+assert (ws / "slides" / "slides.json").exists(), control
+output = ws / "protected-slides"
+output.mkdir()
+(output / "slides.json").symlink_to(book)
+protected = box.tasks(shlex.join(command + [str(output)]))
+assert "Operation not permitted" in protected or "Permission denied" in protected, protected
+assert (output / "media").is_dir(), protected
+""")
+        self.assertEqual(self.book.read_text(), '{"entries":[]}')
 
 
 class DocReadTest(unittest.TestCase):
@@ -380,3 +555,7 @@ class ImageReadTest(unittest.TestCase):
     def test_fit_returns_items_even_when_still_too_big(self):
         big = [{"role": "user", "content": "x" * (agent.RELAY_BYTES + 1000)}]
         self.assertEqual(agent._fit(big, 0), big)   # 縮めきれなくても中身を返す（入口が大きさで断る）
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -351,7 +351,7 @@ def ai_overview(ws: Path, profile: dict, claude_info: dict, usage: dict | None) 
     import cloud_link
     return {"bridge_ai": profile.get("bridge_ai") is not False, "key_saved": bool(key), "key_name": name if key else None,
             "cloud_linked": bool(cloud_link.load(ws)),
-            "chat_uses_personal_api": bool(agents.CodexAPI().bin()),
+            "chat_uses_personal_api": bool(key),
             "codex_api_login": (agents.CodexAPI.home() / "auth.json").exists(), "month_cost": month_cost,
             "usage": usage, "quota": bridge_ai_quota.status(profile, month_cost), "topup_usd": bridge_ai_quota.TOPUP_USD,
             "month": dt.date.today().strftime("%Y-%m"), "agents": rows}

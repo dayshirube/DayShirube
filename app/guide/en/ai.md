@@ -176,8 +176,9 @@ Switch between them for each chat in the AI menu.
 
 | When | Good choice |
 |---|---|
-| Editing files, making documents, developing | Claude Code or Codex |
-| Rewording, summaries, quick questions | DayShirube AI (doesn’t use your own AI allowance) |
+| Reading files for research, updating documents or tasks | DayShirube AI, Claude Code, or Codex |
+| Running commands and developing | Claude Code or Codex |
+| Rewording, summaries, quick questions | DayShirube AI |
 | You’re out and your PC is off | DayShirube AI (a plan with AI and Cloud) |
 
 ## Choose the model, depth and speed
@@ -226,6 +227,8 @@ With **Research and verify with two AIs**, Claude Code and Codex read the same f
 - It never changes files. Results appear on [Today](#/today). Choose **Continue in chat** or **Dismiss**.
 
 ## DayShirube AI allowance and plans
+
+When you use your OpenAI API key on your PC, the default model for work is GPT‑6.1 Terra. You can select a configured work model in chat. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks.
 
 See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
 

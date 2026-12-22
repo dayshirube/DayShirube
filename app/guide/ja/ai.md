@@ -186,8 +186,9 @@ Antigravity を追加するには、Google Cloud のプロジェクト ID と `g
 
 | こんなとき | おすすめ |
 |---|---|
-| ファイルを直す・資料を作る・開発する | Claude Code・Codex |
-| 言い換え・要約・ちょっとした相談 | DayShirube AI（自分の AI の枠を使わない） |
+| ファイルを読んで調べる・資料やタスクを更新する | DayShirube AI、Claude Code、Codex |
+| コマンドを実行する・開発する | Claude Code・Codex |
+| 言い換え・要約・ちょっとした相談 | DayShirube AI |
 | 外出先で、PC を開いていない | DayShirube AI（AI ＋ Cloud のプラン） |
 
 ## モデル・深さ・速度を選ぶ
@@ -236,6 +237,8 @@ Antigravity を追加するには、Google Cloud のプロジェクト ID と `g
 - ファイルは変えません。結果は [今日](#/today) に出ます。［チャットで進める］か［見送る］を選びます。
 
 ## DayShirube AI の利用枠とプラン
+
+PCで自分の OpenAI API キーを使うと、作業の既定モデルは GPT‑6.1 Terra です。設定済みの作業モデルはチャットで選べます。PCの予算目安に達すると GPT‑6 Luna で続けます。「データの変更は確認」を選ぶと、ファイルやタスクを変える前に承認カードが出ます。
 
 残りは [設定 → プランと利用状況](#/settings?tab=usage) で見られます。
 

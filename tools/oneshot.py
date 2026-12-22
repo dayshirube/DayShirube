@@ -164,7 +164,7 @@ def records(gen: Path) -> list[dict]:
     return out
 
 
-JOB_LABEL = {"morning": "朝の計画（1回で済ませる試作）", "next": "今なにする？（Decisions API）", "route": "チャットの振り分け（Decisions API）",
+JOB_LABEL = {"agent": "DayShirube AI", "morning": "朝の計画（1回で済ませる試作）", "next": "今なにする？（Decisions API）", "route": "チャットの振り分け（Decisions API）",
              "answer": "DayShirube AI の答え（1回で済ませる）"}
 
 
@@ -179,7 +179,7 @@ def sessions(gen: Path, ws: Path) -> list[dict]:
             at = r.get("at")
         out.append({"id": r["id"], "title": JOB_LABEL.get(r.get("job"), r.get("job")), "first": f"{r.get('model')}・{r.get('sec')}秒",
                     "cwd": str(ws), "start": at, "end": at, "turns": 1, "tok": v, "days": {str(r.get("at"))[:10]: v},
-                    "models": {r.get("model") or "?": v[0] + v[1]}, "mtok": {r.get("model") or "?": v}, "cost": float(r.get("cost") or 0),
+                    "models": {r.get("model") or "?": v[0] + v[1]}, "mtok": {r.get("model") or "?": v}, "cost": r.get("cost") if r.get("job") == "agent" else float(r.get("cost") or 0),
                     "skills": {}, "tasks": {}, "entry": None, "running": False, "subagents": 0, "edited": 0, "oneshot": r.get("file")})
     return out
 
@@ -189,7 +189,8 @@ if __name__ == "__main__":
     if a[:1] == ["list"]:
         for r in records(_ws() / ".bridge"):
             v = r["u"]
-            print(f"{r['at'][:16]}  {r['job']:<8} {r['model']:<14} 入力 {v[0]:>6,}  キャッシュ {v[2]:>6,}  書き込み {v[3]:>6,}  出力 {v[1]:>6,}  ${r['cost']:.4f}  {r['sec']}秒")
+            cost = f"${r['cost']:.4f}" if r.get("cost") is not None else "単価不明"
+            print(f"{r['at'][:16]}  {r['job']:<8} {r['model']:<14} 入力 {v[0]:>6,}  キャッシュ {v[2]:>6,}  書き込み {v[3]:>6,}  出力 {v[1]:>6,}  {cost}  {r['sec']}秒")
         sys.exit(0)
     if not a or a[0] != "morning":
         print(__doc__)

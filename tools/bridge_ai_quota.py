@@ -46,9 +46,18 @@ def status(profile: dict, used: float | None) -> dict | None:
             "remaining_pct": round(left / total * 100) if total else 0, "over": used >= total, "light_model": LIGHT_MODEL}
 
 
+def profile_prices(ws: Path) -> dict | None:
+    import yaml
+    try:
+        profile = yaml.safe_load((ws / "data" / "profile.yaml").read_text(encoding="utf-8")) or {}
+        prices = ((profile.get("agents") or {}).get("codex-api") or {}).get("prices")
+        return prices if isinstance(prices, dict) else None
+    except (OSError, AttributeError, yaml.YAMLError):
+        return None
+
+
 def monthly_usage(ws: Path, prices: dict | None = None) -> dict:
-    """今月の Bridge AI の API 代（ドル）。Codex（API キー）の会話と、1回で済ませた分（oneshot の記録）を足す。
-    月枠の判定と設定画面で共用。Codex の会話終了と単発の実行をこの PC の暦月で集計する。"""
+    """Sum local API usage for the current month, including historical Codex sessions."""
     import agents
     import codex_api
     import codex_stats
@@ -65,7 +74,10 @@ def monthly_usage(ws: Path, prices: dict | None = None) -> dict:
     def add(group, amount):
         item = groups.setdefault(group, {"purpose": group, "count": 0, "cost": 0.0})
         item["count"] += 1
-        item["cost"] += amount
+        if amount is None:
+            item["unknown_price_count"] = item.get("unknown_price_count", 0) + 1
+        else:
+            item["cost"] += amount
 
     for session in ss:
         try:
@@ -80,8 +92,9 @@ def monthly_usage(ws: Path, prices: dict | None = None) -> dict:
         job = record.get("job")
         if job in ("route", "skill_pick", "suggest", "chat-title", "chat-recap"):
             job = "assistant"
-        add(job if job in ("morning", "next", "answer", "assistant") else "other",
-            float(record.get("cost") or 0))
+        amount = record.get("cost")
+        add(job if job in ("agent", "morning", "next", "answer", "assistant") else "other",
+            None if job == "agent" and amount is None else float(amount or 0))
     return {"total": round(sum(item["cost"] for item in groups.values()), 4),
             "groups": sorted(groups.values(), key=lambda item: -item["cost"])}
 

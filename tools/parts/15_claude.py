@@ -467,11 +467,13 @@ def agent_tabs() -> list[dict]:
     """AI エージェントタブで切り替えられる AI（記録か CLI がある AI）。"""
     import agents, agy_stats, codex_setup, codex_stats
     from antigravity_accounts import STORE
+    from bridge_ai import personal_key
     return [{"id": "claude", "label": "Claude Code", "ok": CLAUDE_HOME.exists() or bool(_claude_bin())},
             *({"id": a.id, "label": a.label, "ok": True, "claude_account": a.name} for a in managed_claude_accounts()),
             {"id": "codex", "label": "Codex", "ok": codex_stats.codex_home().exists() or bool(codex_setup.find_bin())},
             *({"id": a.id, "label": a.label, "ok": True, "codex_account": a.name} for a in managed_codex_accounts()),
-            {"id": "codex-api", "label": "DayShirube AI", "ok": bridge_ai_enabled() and (agents.CodexAPI.home() / "auth.json").exists()},
+            {"id": "codex-api", "label": "DayShirube AI", "ok": bridge_ai_enabled() and (bool(personal_key(ROOT)) or (agents.CodexAPI.home() / "auth.json").exists()
+                                                                                      or (GEN / "oneshot_usage.jsonl").is_file())},
             {"id": "antigravity", "label": "Antigravity", "ok": agy_stats.agy_home().exists() or bool(agy_stats.find_bin())},
             *({"id": account.id, "label": account.label, "ok": True, "account": account.name, "account_provider": STORE.kind}
               for account in STORE.accounts(GEN))]

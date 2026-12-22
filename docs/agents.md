@@ -263,7 +263,7 @@ PC・スマホ版の Codex チャットでは、入力欄の稲妻で［既定�
 
 追加した接続は、この PC の `~/.local/share/bridge/codex-accounts/` に認証・設定・会話記録・状態 DB を接続ごとに持ちます。接続名と ID の一覧はワークスペースの `.bridge/codex-accounts.json` に保存します。利用状況は接続を選んで確認します。「プラン・集計範囲」には各接続の契約区分と、使用量の記録にあるプラン名を表示します。
 
-## DayShirube AI（Codex を API キー＝従量課金で使う）
+## DayShirube AI（個人の OpenAI API キーと Cloud）
 
 決定の経緯を尋ねると、秘書は当時の理由と最新の方針を、記録の日付・出典とともに答えます。解除条件や実施状況についても、確認できた記録を使います。たとえば会議で実施日だけを決めた場合、回答で確認できるのはその予定までです。
 
@@ -271,7 +271,7 @@ PC・スマホ版の Codex チャットでは、入力欄の稲妻で［既定�
 
 確定議事録と、後日書かれた同じ会議の出席者メモが食い違う場合は、議事録に基づく現方針を先に示し、メモとの相違と両方の出典を添えます。正式な訂正や、その後の変更決議が確認できた場合は、その内容を現方針に反映します。
 
-個人のCodex APIログインがない場合、招待済みのPCではチャットで「DayShirube AI」を選び、Cloud経由で頼める。チャットは道具つきのエージェント（`tools/bridge_ai_agent.py`）で、モデル・指示・道具の定義は Cloud の入口が決め（`agent_step`。モデルは `gpt-6-luna`）、ファイルを読む・書く・`tasks.py` を動かすのはこの PC。書き換えたあとの check → html → sync も PC が自動で回す。PDF・Word・Excel・PowerPoint は、読む道具が中の文字だけを取り出して渡す（`tools/doc_text.py`。PDF は macOS の PDFKit、ほかの OS は pdftotext。中の図・スキャンした PDF は読めない）。PNG・JPEG は画像として AI に渡す（`tools/agent_images.py`。長い辺 1600px・1枚 180,000 文字までに縮め、会話に残すのは直近2枚。`drawio png`・`doc shot` が書く一時フォルダの PNG も読める）。図を作ったら画像にして見て直す。スキルは本体の `skills/` とワークスペースのものに加え、`skills-global/` の資料作成（`doc-writing`）・図（`drawio`）も使う。許可が「データの変更は確認」のときは、ファイルの書き換えと `tasks.py` のデータを変えるコマンドの前に承認カードで聞き（読むだけのコマンドは聞かない。拒否すると変更せずに続ける。承認カードを出せない依頼では変更しない）、「おまかせ」は聞かずに変える。Codex（API キー）に回したときも同じで、確認モードは Codex App Server を読むだけの枠で動かし、書き換え・コマンドの許可を承認カードで聞く。1依頼は呼び出し24回・$0.10・ウェブ検索3回まで、1日の依頼は試用30回・有料200回まで。入口が古い版のときは1回の呼び出しで答える。AI が読んだワークスペースの内容は中継を通って OpenAI に送られる（保存しない設定）。評価は `tests/bridge_ai_eval/`（ワークスペースの一時複製で依頼を流して採点。`--compare-to claude` で同じ依頼を Claude Code にもさせ、その仕事を手本に並べて比べる採点も付く。ランナー `agent-haiku`・`agent-sonnet` は同じループを Claude の Messages API で動かす実験用で、`tools/claude_api.py` が項目と応答を変換する。認証は `ant auth login` か ANTHROPIC_API_KEY。Cloud の中継は OpenAI のみ）。 朝の確認はタスクサマリと日誌を中継に送り、時間割を下書きする。「今なにする？」は個人キーがあれば本人契約を使い、キーがない連携済みPCでは候補とサマリを中継に送る。
+個人の OpenAI API キーを読めない場合、接続済みの PC では Cloud 経由で続けます。Cloud ではモデル・指示・道具の定義を入口が決めます（`agent_step`、`gpt-6-luna`）。どちらの接続も同じ道具（`tools/bridge_ai_agent.py`）を使い、ファイルを読む・書く・`tasks.py` を動かすのはこの PC。書き換えたあとの check → html → sync も PC が自動で回す。PDF・Word・Excel・PowerPoint は、読む道具が中の文字だけを取り出して渡す（`tools/doc_text.py`。PDF は macOS の PDFKit、ほかの OS は pdftotext。中の図・スキャンした PDF は読めない）。PNG・JPEG は画像として AI に渡す（`tools/agent_images.py`。長い辺 1600px・1枚 180,000 文字までに縮め、会話に残すのは直近2枚。`drawio png`・`doc shot` が書く一時フォルダの PNG も読める）。図を作ったら画像にして見て直す。スキルは本体の `skills/` とワークスペースのものに加え、`skills-global/` の資料作成（`doc-writing`）・図（`drawio`）も使う。許可が「データの変更は確認」のときは、ファイルの書き換えと `tasks.py` のデータを変えるコマンドの前に承認カードで聞き（読むだけのコマンドは聞かない。拒否すると変更せずに続ける。承認カードを出せない依頼では変更しない）、「おまかせ」は聞かずに変える。Cloud は1依頼は呼び出し24回・$0.10・ウェブ検索3回まで、1日の依頼は試用30回・有料200回まで。入口が古い版のときは1回の呼び出しで答える。AI が読んだワークスペースの内容は中継を通って OpenAI に送られる（保存しない設定）。評価は `tests/bridge_ai_eval/`（ワークスペースの一時複製で依頼を流して採点。`--compare-to claude` で同じ依頼を Claude Code にもさせ、その仕事を手本に並べて比べる採点も付く。ランナー `agent-haiku`・`agent-sonnet` は同じループを Claude の Messages API で動かす実験用で、`tools/claude_api.py` が項目と応答を変換する。認証は `ant auth login` か ANTHROPIC_API_KEY。Cloud の中継は OpenAI のみ）。 朝の確認はタスクサマリと日誌を中継に送り、時間割を下書きする。「今なにする？」は個人キーがあれば本人契約を使い、キーがない連携済みPCでは候補とサマリを中継に送る。
 
 **Claude API（開発版のみ）**: DayShirube Dev のチャットでは「Claude API」も選べる（`tools/claude_api_chat.py`。見分けは、見本のワークスペースの親フォルダにある `.dayshirube-dev`）。上の道具つきエージェントのループを、本人の Anthropic API アカウントで動かす従量課金の接続。認証は ANTHROPIC_API_KEY、無ければ `ant auth login` のサインイン。モデルは Opus 5.5（既定）・Sonnet 5.5・Haiku 5.5。許可は「データの変更は確認」と「おまかせ」。画像は渡せない。普段のワークスペースと配布版には出ない。開発版の保管庫に OpenAI のキーが無ければ、Codex（API キー）のログインのキーを使う。依頼は先に振り分ける（OpenAI の Decisions API。使えるキーが無ければ Haiku が判定）: 軽い質問はタスクのサマリだけを添えた1回の呼び出し（モデル未指定なら Haiku）、タスクの追加・変更はルールの基本と記録の章だけで道具を回し、ほかはいつものルールで回す。
 
@@ -279,20 +279,10 @@ PC・スマホ版の Codex チャットでは、入力欄の稲妻で［既定�
 
 1. OpenAI のサイトで API キーを作り、使いすぎないよう月の上限（予算）を決めておきます。
 2. 画面のメモ帳にキーを貼ります。自動で秘密の保管庫に移ります（名前は `openai-api` にしておくと確実。無ければ OpenAI のキーのうち名前に open を含む、いちばん新しく保管したものを使う）。
-3. ワークスペースでログインします。キーは画面にもログにも出ません。
-   ```bash
-   python3 tools/codex_api.py login     # 保管庫のキーで、別の設定フォルダにログイン
-   python3 tools/codex_api.py status    # ログインの状態
-   ```
-4. チャットの AI の欄で「DayShirube AI」を選びます（ログインするまでは「未インストール」）。Codex（API キー）そのものは DayShirube AI の部品なので、選択肢には出しません（`Agent.hidden`）。
-5. 使った量と代金の目安は、AI エージェントタブで「DayShirube AI」に切り替えると見られます（会話ごとの代金・期間の合計・1往復あたり）。単価はモデルごとに `tools/codex_api.py` の `PRICES`（OpenAI の料金表の Standard。キャッシュ書き込みは30分の単価）で、違うときは `data/profile.yaml` の `agents.codex-api.prices`（`モデル: [入力, キャッシュ読み込み, 書き込み, 出力]`）で上書きします。ターミナルでも見られます（`--price` は全モデルを同じ単価で計算し直す）。
-   ```bash
-   python3 tools/codex_api.py usage 7
-   ```
+3. チャットの AI の欄で「DayShirube AI」を選びます。作業のモデルは既定で `gpt-6.1-terra` です。`data/profile.yaml` の `agents.codex-api.models` に登録した、道具を使える OpenAI モデルをチャットで選べます。PC の予算目安に達すると `gpt-6-luna` で続けます。
+4. 「AI エージェント → DayShirube AI」と「設定 → プランと利用状況」で費用を確認できます。作業途中で止まったときも、取得できた使用量と費用を記録します。単価は `tools/codex_api.py` の `PRICES` と `agents.codex-api.prices`（`モデル: [入力, キャッシュ読み込み, 書き込み, 出力]`）を使います。単価が分からない場合は「単価不明」と表示し、集計額から除きます。以前の Codex（API キー）の利用記録も集計します。
 
-仕組み:
-- 設定フォルダ（`CODEX_HOME`）を `~/.local/share/bridge/codex-api` に分けます。会話の記録・ログイン・設定・状態 DB はここに置き、`~/.codex`（ChatGPT のプラン）には触りません。`AGENTS.md` には `~/.codex/AGENTS.md` と同じ DayShirube の案内を書きます。
-- アダプタは Codex と同じ（`tools/agents.py` の `CodexAPI`。`env()` で設定フォルダを渡す）。
+作業ではファイルの読み書きと DayShirube のコマンドが使えます。任意のコマンドの実行やテストは Codex または Claude Code に頼みます。相対パスはワークスペース、作業フォルダの順に探します。新しい相対パスのファイルはワークスペースに作ります。
 
 メモ・文字起こし・見積書をもとに作る資料は新しいファイルへ保存します。比較表に載せる金額・日付・番号は、参照した資料ごとに照合します。評価では、利用上限などで実行が完了しなかった回答を採点と手本比較の対象から外し、有効件数を表示します。
 
@@ -332,20 +322,20 @@ AI または AI ＋ Cloud の契約で使う残高は「設定 → プランと�
 
 ### DayShirube AI（振り分けて、安く済むものは1回で）
 
-チャットの AI「DayShirube AI」は、依頼ごとに Decisions API で行き先を選び、安く済むものは1回の呼び出しで、それ以外だけエージェントで動かします（`tools/bridge_ai.py`、アダプタは `agents.BridgeAI`）。Codex（API キー）にログインしていれば選べます。
+チャットの AI「DayShirube AI」は、依頼ごとに Decisions API で行き先を選び、安く済むものは1回の呼び出しで、それ以外だけエージェントで動かします（`tools/bridge_ai.py`、アダプタは `agents.BridgeAI`）。個人の OpenAI API キーを保管するか、Cloud に接続すると選べます。
 
 ```mermaid
 flowchart TD
   A["&nbsp;チャットの依頼&nbsp;"] --> B["&nbsp;Decisions API で行き先を選ぶ&nbsp;"]
   B -->|朝の計画| C["&nbsp;1回で計画の下書き（Terra）&nbsp;"]
   B -->|軽い質問| D["&nbsp;1回で答える（Terra）&nbsp;"]
-  B -->|それ以外・自信 0.7 未満| E["&nbsp;Codex（API キー）が作業&nbsp;"]
+  B -->|それ以外・自信 0.7 未満| E["&nbsp;DayShirube AI の道具で作業&nbsp;"]
 ```
 
 - チャットには「振り分け」の行（行き先と確信度）が出ます。朝の計画は下書きで、日誌には書きません（「この計画で日誌に保存して」と頼むとエージェントが書く）。
 - 軽い質問には、タスクのサマリと直前のやり取りを添えて答えます。ファイルは読めないので、調べ物が要るときはそう答えます。
-- 会話は `.bridge/bridge_ai/<会話>.json`（やり取り・Codex のスレッド ID）。初めてエージェントに回すときは、それまでのやり取りを添えます。
-- 作業のモデルはチャットのモデル欄で選びます（Codex に回した分）。1回で済ませる分は Terra。
+- 会話と道具のやり取りは `.bridge/bridge_ai/<会話>.json` に記録します。以前 Codex に渡した会話を初めて自身の道具で再開するときは、直前のやり取りの要約を添えます。
+- 1回で済ませる処理は既定で Terra を使います。処理に失敗した場合は自身の道具で続けます。
 - 2026-11-29 の試し（同じ会話で3回）: 朝の計画 約 $0.009・軽い質問 約 $0.004・ファイルを読む作業（Codex・Luna）約 $0.003。振り分けは1回 約 $0.00003。
 
 ### Decisions API（選ぶだけの判断）

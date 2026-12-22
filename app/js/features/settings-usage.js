@@ -179,11 +179,11 @@ function localUsageCard(ai) {
 
 function usageBreakdown(usage) {
   const total = usage.groups.reduce((sum, item) => sum + item.cost, 0);
-  const rows = usage.groups.map(({ purpose, count, cost }) => {
+  const rows = usage.groups.map(({ purpose, count, cost, unknown_price_count }) => {
     const share = total ? (cost / total).toLocaleString(uiLocale(), { style: "percent", maximumFractionDigits: 1 }) : "—";
     const recorded = purpose === "agent" ? tr("{0} 会話", { 0: count }) : tr("{0} 回", { 0: count });
     return `<div class="set-agent"><b>${tr(USAGE_PURPOSE[purpose] || "その他")}</b><span class="memo-spacer"></span>
-      <small class="sub">${recorded}</small><b>${share}</b></div>`;
+      <small class="sub">${recorded}</small><b>${share}${unknown_price_count ? ` · ${tr("単価不明")}` : ""}</b></div>`;
   });
   return `<section class="panel reveal"><div class="panel-head"><h2>${I.chart}${tr("今月の用途別内訳")}</h2></div>
     ${rows.length ? `<p class="sub">${tr("このPCの推定API原価に占める割合です。自動処理も含みます。")}</p>${rows.join("")}`

@@ -101,14 +101,16 @@ function clUsage() {
   const t0 = iso(today), wk0 = iso(addDays(today, -((today.getDay() + 6) % 7)));
   const sumRange = (from) => Object.entries(perDay).filter(([d]) => d >= from).reduce((a, [, v]) => a + v, 0);
   const nSess = ss.filter((o) => (o.end || "").slice(0, 10) >= days[0]).length; const nRun = ss.filter((o) => o.running).length;
-  const cost = ss.filter((o) => (o.end || "").slice(0, 10) >= days[0]).reduce((a, o) => a + (o.cost || 0), 0);
+  const period = ss.filter((o) => (o.end || "").slice(0, 10) >= days[0]);
+  const unknownPrice = CL.agent === "codex-api" && period.some((o) => o.cost === null);
+  const cost = period.reduce((a, o) => a + (o.cost || 0), 0);
   // API キー（従量課金）で使っている: プランの枠は無いので、枠の代わりに代金の目安を出す
   const payg = CL.agent === "codex-api" || clBilling() === "api";
   const stats = [
     { l: tr("今日"), v: fmtTok(perDay[t0] || 0), sub: tr("トークン"), ic: I.flame },
     { l: tr("今週"), v: fmtTok(sumRange(wk0)), sub: tr("トークン（月曜から）"), ic: I.cal },
     { l: tr("{0}日間", { 0: CL.range }), v: fmtTok(sumRange(days[0])), sub: tr("出力 {0} ・ セッション {1}件", { 0: fmtTok(sum[1]), 1: nSess }), ic: I.clock },
-    payg ? { l: tr("代金（目安）"), v: `$${cost.toFixed(cost < 10 ? 2 : 0)}`, sub: tr("{0}日間・1往復 ${1}（API の単価で計算）", { 0: CL.range, 1: (cost / Math.max(1, ss.filter((o) => (o.end || "").slice(0, 10) >= days[0]).reduce((a, o) => a + o.turns, 0))).toFixed(3) }), ic: I.chart || I.clock }
+    payg ? { l: tr("代金（目安）"), v: unknownPrice && !cost ? tr("単価不明") : `$${cost.toFixed(cost < 10 ? 2 : 0)}`, sub: unknownPrice ? tr("単価不明の利用を含みます") : tr("{0}日間・1往復 ${1}（API の単価で計算）", { 0: CL.range, 1: (cost / Math.max(1, period.reduce((a, o) => a + o.turns, 0))).toFixed(3) }), ic: I.chart || I.clock }
       : !clIsClaude(CL.agent) ? { l: tr("会話"), v: String(ss.filter((o) => (o.end || "").slice(0, 10) >= t0).length), sub: tr("今日の会話（この PC の記録）"), ic: I.chat }
       : { l: tr("実行中"), v: String(nRun), sub: "", ic: I.play },
   ];
@@ -189,7 +191,8 @@ function openClUsageDetails() {
   } else if (id === "antigravity") {
     plan = tr("Google アカウント（無料・定額）");
   }
-  const notes = CL.data?.notes || [];
+  const notes = [...(CL.data?.notes || [])];
+  if (CL.data?.sessions?.some((s) => s.cost === null)) notes.push("単価不明");
   const rows = codex && accounts.length ? [{ id: "codex", codex_account: tr("システム既定") }, ...accounts] : [];
   const plans = rows.length ? `<dl class="setup-dl">${rows.map((row) => `<dt>${esc(row.codex_account)}</dt><dd data-codex-plan="${esc(row.id)}">${esc(row.id === id ? plan : tr("確認しています…"))}</dd>`).join("")}</dl>` : `<p>${esc(plan)}</p>`;
   const home = A.home || CL.data?.home || "";

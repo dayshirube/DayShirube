@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""DayShirube AI のエージェント（AI を持っていない人向け）: モデルはサーバー側、道具（読む・書く・tasks.py）はこの PC で動かす。
+"""DayShirube AI runs its tools on this PC with a personal key or the Cloud relay.
 
 Claude Code・Codex と同じく「ルールとスキルを読み、データを確かめ、書き換え、check まで回す」ための小さなハーネス。
   - 指示: 秘書の進め方（CORE）＋ rules/BRIDGE.md ＋ ワークスペースの CLAUDE.md ＋ スキルの一覧 ＋ チャットの説明（今日の状況など）
   - 道具: read・list・grep・edit・write・tasks（tasks.py の許可したコマンド）・skill（手順を読む）・web_search
   - 守り: 読めるのはワークスペース・作業フォルダ・本体の docs/skills だけ。書けるのはワークスペースと作業フォルダだけ。
           *.private.yaml・.git・.bridge は読まない（tools/harness.py の protect も見る）
-  - モデルの呼び出し: relay（DayShirube Cloud の入口の agent_step。AI を持っていない人）か、この PC の OpenAI キー（評価・実験用）。
+  - モデルの呼び出し: relay（DayShirube Cloud の入口の agent_step。AI を持っていない人）か、この PC の OpenAI キー。
     中継では、モデル・指示（CORE）・道具の定義は入口が決める（bridge-cloud の gateway/ai_agent.py。CORE・TOOLS を変えたら向こうもそろえる）。
 
   python3 tools/bridge_ai_agent.py --workspace <WS> [--cwd <作業フォルダ>] [--session ID] -- <依頼>
@@ -135,6 +135,7 @@ class Box:
         self.protect = _protect(ws)
         self.read_files: set[str] = set()
         self.images: list[tuple[str, str]] = []   # read で開いた画像（道具の結果のあとに AI へ渡す）
+        self.edited_paths: list[str] = []
         self.changed: list[str] = []
         self.checked = False   # 最後の書き換えのあと check を通したか
 
@@ -145,6 +146,24 @@ class Box:
             return (APP / p[4:].lstrip("/")).resolve()
         q = Path(os.path.expanduser(p))
         return (q if q.is_absolute() else self.ws / q).resolve()
+
+    def _target(self, path: str) -> tuple[Path, str]:
+        primary = self._path(path)
+        raw = path.strip()
+        relative = Path(os.path.expanduser(raw))
+        if raw.startswith("app:") or relative.is_absolute() or self.cwd == self.ws or ".." in relative.parts:
+            return primary, ""
+        workspace_entry = self.ws / relative
+        project_entry = self.cwd / relative
+        if workspace_entry.exists() or workspace_entry.is_symlink():
+            note = "Both folders contain this path. Using the workspace copy.\n" if project_entry.exists() else ""
+            return primary, note
+        if project_entry.exists() or project_entry.is_symlink():
+            candidate = project_entry.resolve()
+            if candidate != self.cwd and self.cwd not in candidate.parents:
+                raise PermissionError("Relative path leaves the work folder")
+            return candidate, ""
+        return primary, ""
 
     def _private(self, f: Path) -> bool:
         name = f.name
@@ -180,14 +199,15 @@ class Box:
 
     # ---- 道具 ----
     def read(self, path: str, offset: int = 1, limit: int = 400) -> str:
-        f = self._readable(self._path(path))
+        target, note = self._target(path)
+        f = self._readable(target)
         if f.is_dir():
-            return self.list(path)
+            return note + self.list(str(f))
         import agent_images
         if agent_images.supported(f):   # 画像は AI に画像として見せる（図を画像にして見直すため）
             url, desc = agent_images.load(f)
             self.images.append((self.show(f), url))
-            return f"画像を開きました（{self.show(f)}・{desc}）。この結果のすぐあとに画像として届きます。"
+            return note + f"画像を開きました（{self.show(f)}・{desc}）。この結果のすぐあとに画像として届きます。"
         import doc_text
         if doc_text.supported(f):   # PDF・Office は文字だけを取り出して読む（edit はできないので read_files には入れない）
             try:
@@ -202,10 +222,11 @@ class Box:
         part = lines[offset - 1: offset - 1 + limit]
         out = "\n".join(f"{i:>5}\t{l[:2000]}" for i, l in enumerate(part, offset))
         more = len(lines) - (offset - 1 + len(part))
-        return (out or "（空のファイル）") + (f"\n…（あと {more} 行。offset={offset + len(part)} で続き）" if more > 0 else "")
+        return note + (out or "（空のファイル）") + (f"\n…（あと {more} 行。offset={offset + len(part)} で続き）" if more > 0 else "")
 
     def list(self, path: str = ".", pattern: str | None = None) -> str:
-        base = self._readable(self._path(path))
+        target, note = self._target(path)
+        base = self._readable(target)
         if pattern:
             items = sorted(base.glob(pattern))
         else:
@@ -218,25 +239,27 @@ class Box:
             if len(rows) >= 300:
                 rows.append("…（300件で打ち切り）")
                 break
-        return "\n".join(rows) or "（なし）"
+        return note + ("\n".join(rows) or "（なし）")
 
     def grep(self, pattern: str, path: str = "data", glob: str | None = None) -> str:
-        base = self._readable(self._path(path))
+        target, note = self._target(path)
+        base = self._readable(target)
         rx = re.compile(pattern)
         files = [base] if base.is_file() else (p for p in base.rglob(glob or "*") if p.is_file())
         out = []
         for f in files:
-            if self._private(f) or f.stat().st_size > 2_000_000 or f.suffix in (".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".sqlite3"):
-                continue
             try:
+                self._readable(f.resolve())
+                if self._private(f) or f.stat().st_size > 2_000_000 or f.suffix in (".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".sqlite3"):
+                    continue
                 for i, l in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
                     if rx.search(l):
                         out.append(f"{self.show(f)}:{i}:{l[:300]}")
                         if len(out) >= 200:
-                            return "\n".join(out) + "\n…（200件で打ち切り）"
+                            return note + "\n".join(out) + "\n…（200件で打ち切り）"
             except OSError:
                 continue
-        return "\n".join(out) or "（見つかりません）"
+        return note + ("\n".join(out) or "（見つかりません）")
 
     def _confirm(self, name: str, what: str) -> None:
         if self.approve is None:
@@ -248,7 +271,8 @@ class Box:
             raise PermissionError("変更していません。" + (r.get("message") or "本人が許可しませんでした。"))
 
     def edit(self, path: str, old: str, new: str, all: bool = False) -> str:
-        f = self._writable(self._path(path))
+        target, note = self._target(path)
+        f = self._writable(target)
         if str(f) not in self.read_files:
             raise ValueError("先にこのファイルを read してください")
         text = f.read_text(encoding="utf-8")
@@ -259,21 +283,24 @@ class Box:
             raise ValueError(f"old が {n} か所にあります。前後を含めて1か所に決まる長さにしてください")
         self._confirm("ファイルの書き換え", self.show(f))
         f.write_text(text.replace(old, new) if all else text.replace(old, new, 1), encoding="utf-8")
+        self.edited_paths.append(str(f))
         self.changed.append(self.show(f))
         self.checked = False
-        return f"書き換えました: {self.show(f)}（{n if all else 1} か所）"
+        return note + f"書き換えました: {self.show(f)}（{n if all else 1} か所）"
 
     def write(self, path: str, content: str, overwrite: bool = False) -> str:
-        f = self._writable(self._path(path))
+        target, note = self._target(path)
+        f = self._writable(target)
         if f.exists() and not overwrite:
             raise ValueError("既にあります。一部を直すなら edit、作り直すなら overwrite: true")
         self._confirm("ファイルの書き込み", self.show(f))
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(content, encoding="utf-8")
         self.read_files.add(str(f))
+        self.edited_paths.append(str(f))
         self.changed.append(self.show(f))
         self.checked = False
-        return f"書きました: {self.show(f)}（{len(content.splitlines())} 行）"
+        return note + f"書きました: {self.show(f)}（{len(content.splitlines())} 行）"
 
     def tasks(self, args: str) -> str:
         argv = shlex.split(args or "")
@@ -387,7 +414,7 @@ def bridge_rules(rules: str = "core") -> str:
 MAX_CONTEXT = 48000   # 中継に送る参考情報の上限（文字数。入口の ai_agent.MAX_CONTEXT と同じ）
 
 
-def instructions(ws: Path, system: str = "", language: str = "ja", rules: str = "core", core: bool = True) -> str:
+def instructions(ws: Path, system: str = "", language: str = "ja", rules: str = "core", core: bool = True, *, cwd: Path | None = None) -> str:
     """指示の全体。core=False は中継に送る参考情報（CORE は入口が持つ）で、上限に収まるようにルールの後ろを切る。"""
     now = dt.datetime.now()
     static = "\n\n".join(([CORE] if core else []) + [
@@ -400,7 +427,7 @@ def instructions(ws: Path, system: str = "", language: str = "ja", rules: str = 
     if language not in ("ja", "en"):
         import ui_languages
         lang = ui_languages.reply_instruction(language)
-    dynamic = f"# 今\n今日は {now.date().isoformat()}（{WEEK[now.weekday()]}）、時刻は {now.strftime('%H:%M')}。ワークスペースは {ws}。\n{lang}"
+    dynamic = f"# 今\n今日は {now.date().isoformat()}（{WEEK[now.weekday()]}）、時刻は {now.strftime('%H:%M')}。ワークスペースは {ws}。\nWork folder: {cwd or ws}. Relative paths look in the workspace first, then the work folder. New relative files go in the workspace.\n{lang}"
     tail = "\n\n".join(filter(None, [dynamic, system]))
     if not core:
         tail = tail[:MAX_CONTEXT // 4]
@@ -492,18 +519,21 @@ def _trim_old(items: list[dict], keep_from: int) -> list[dict]:
 
 def run_turn(ws: Path, cwd: Path, session: dict, message: str, *, system: str = "", key: str, model: str = MODEL,
              language: str = "ja", web: bool = True, effort: str | None = None, rules: str = "core", on_event=emit,
-             trace: list | None = None, relay: dict | None = None, approve=None, speed: str = "default") -> dict:
+             trace: list | None = None, relay: dict | None = None, approve=None, speed: str = "default",
+             usage: dict | None = None, on_edit=None) -> dict:
     box = Box(ws, cwd, approve)
     items = session.setdefault("items", [])
     start = len(items)
     items.append({"role": "user", "content": message})
-    inst = instructions(ws, system, language, rules, core=not relay)
+    inst = instructions(ws, system, language, rules, core=not relay, cwd=box.cwd)
     turn = str(uuid.uuid4())
     # 指示の前半（ルール・スキル）は会話をまたいで同じなので、同じ鍵で送ってキャッシュに乗せる
     import hashlib
     cache_key = "dsai-" + hashlib.sha256(inst[:inst.find("# 今\n")].encode()).hexdigest()[:24]
     tools = TOOLS + ([WEB] if web else [])
-    usage = {"input_tokens": 0, "cached_tokens": 0, "output_tokens": 0, "calls": 0, "cost_usd": 0.0}
+    if usage is None:
+        usage = {}
+    usage.update(input_tokens=0, cached_tokens=0, cache_write_tokens=0, output_tokens=0, calls=0, cost_usd=0.0)
     text, steps = "", 0
     while steps < MAX_STEPS:
         steps += 1
@@ -526,7 +556,9 @@ def run_turn(ws: Path, cwd: Path, session: dict, message: str, *, system: str = 
         u = resp.get("usage") or {}
         usage["calls"] += 1
         usage["input_tokens"] += int(u.get("input_tokens") or 0)
-        usage["cached_tokens"] += int((u.get("input_tokens_details") or {}).get("cached_tokens") or 0)
+        details = u.get("input_tokens_details") or {}
+        usage["cached_tokens"] += int(details.get("cached_tokens") or 0)
+        usage["cache_write_tokens"] += int(details.get("cache_write_tokens") or details.get("cache_creation_tokens") or 0)
         usage["output_tokens"] += int(u.get("output_tokens") or 0)
         calls = []
         for it in resp.get("output") or []:
@@ -553,7 +585,10 @@ def run_turn(ws: Path, cwd: Path, session: dict, message: str, *, system: str = 
                 args = {}
             name, shown = _label(c["name"], args)
             on_event({"k": "tool", "name": name, "text": shown})
+            edits_before = len(box.edited_paths)
             out = box.run(c["name"], args)
+            if on_edit and box.edited_paths[edits_before:]:
+                on_edit(box.edited_paths[edits_before:])
             if trace is not None:   # 評価用: AI が見た道具の結果を採点役に渡す
                 trace.append({"tool": name, "arg": shown, "out": out})
             if out.startswith("エラー:"):

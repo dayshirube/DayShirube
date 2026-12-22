@@ -430,40 +430,36 @@ class CodexAPI(Codex):
 
 
 class BridgeAI(Agent):
-    """DayShirube AI（tools/bridge_ai.py）: 依頼ごとに Decisions API で行き先を選び、朝の計画・軽い質問は1回の呼び出しで、
-    それ以外は API キーの Codex をエージェントとして動かす。有料プラン（こちらで払う形）の試作。
-    出力は {"bridge": [共通のイベント]} の行と、Codex に回したときの Codex の行（Codex と同じに読む）。"""
+    """Route DayShirube AI chats to a single response or its built-in tools."""
     id = "bridge-ai"
     label = "DayShirube AI"
     cmd = "python3"
-    install = "設定のアカウントで招待済みのPCをつなぐか、Codex（API キー）にログインしてください。"
-    models = [("", "作業のモデル: 既定")]   # 本格的な作業（Codex）に回したときのモデル。1回で済ませる分は Terra
-    # 許可。safe は Cloud 経由なら書き換えの前に、Codex（API キー）に回したときは読むだけの枠で動かして、承認カードで聞く（tools/bridge_ai.py）
+    install = "DayShirube Cloud に接続するか、個人の OpenAI API キーを登録してください。"
+    models = [("", "作業のモデル: 既定")]
     modes = [("safe", "許可: データの変更は確認"), ("auto", "許可: おまかせ（データの変更も自動）")]
     rules_file = "AGENTS.md"
     images = False
     watch_edits = True
-    edit_point = Codex.edit_point
 
-    def bin(self):
-        import sys
-        return sys.executable if CodexAPI().bin() else None
+    def edit_point(self, j):
+        if paths := j.get("edited_paths"):
+            return True, paths
+        return None
+
+    @staticmethod
+    def supports_model(model):
+        return isinstance(model, str) and bool(re.fullmatch(
+            r"(?:gpt-[56](?:\.\d+)?(?:-(?:luna|terra|sol|astra|mini|nano|pro))?|o[134](?:-mini|-pro)?)(?:-\d{4}-\d{2}-\d{2})?",
+            model))
 
     def workspace_bin(self, ws):
-        import cloud_link
-        import vault_crypt
+        from bridge_ai import cloud_connection, personal_key
         import sys
-        exe = self.bin()
-        if exe or ws is None:
-            return exe
-        try:
-            return sys.executable if cloud_link.load(ws) else None
-        except (vault_crypt.Unavailable, OSError, ValueError):
-            return None
+        return sys.executable if ws is not None and (personal_key(ws) or cloud_connection(ws)) else None
 
     def argv(self, exe, message, session, model, mode, cwd, workspace, images, system):
         a = [exe, str(Path(__file__).resolve().parent / "bridge_ai.py"), "--cwd", str(cwd), "--workspace", str(workspace), "--mode", mode]
-        if model:
+        if self.supports_model(model):
             a += ["--model", model]
         if session:
             a += ["--session", session]
@@ -474,7 +470,7 @@ class BridgeAI(Agent):
     def parse(self, j, st):
         if "bridge" in j:
             return [e for e in j["bridge"] if isinstance(e, dict) and e.get("k")]
-        return Codex.parse(self, j, st)
+        return []
 
 
 class ClaudeAPI(Agent):

@@ -18,7 +18,10 @@ function chatPhase(run, e) {
   }
   if (e.k === "tool" && e.sub) return;   // サブエージェントの中のツール（メインは Agent を実行中のまま）
   if (e.k === "phase") { run.phase = e.s; run.pname = e.name || ""; run.ptext = e.text || ""; run.pcount = e.n || 0; }
-  else if (e.k === "init") { if (run.phase === "start") run.phase = "think"; }
+  else if (e.k === "init") {
+    if (e.agent === "bridge-ai" && e.model && e.model !== "DayShirube AI") run.workModel = e.model;
+    if (run.phase === "start") run.phase = "think";
+  }
   else if (e.k === "delta" || e.k === "text") run.phase = "write";
   else if (e.k === "tool") { run.phase = "tool"; run.pname = e.name; run.papp = e.app || ""; run.ptext = e.say ? tr(e.say) : e.doing || e.text || ""; }
 }
@@ -80,7 +83,7 @@ function chatStatusHtml(i) {
   const step = current ? `<span class="chat-status-t cs-running">${esc(current.label)}</span>` : "";
   const time = chatElapsed(Date.now() - (r.started || Date.now()));
   const elapsed = r.shells?.size ? tr("依頼から {time}", { time }) : time;
-  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}<span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>${chatWatch.button(r)}` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
+  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}${r.workModel ? `<small>${esc(r.workModel)}</small>` : ""}<span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>${chatWatch.button(r)}` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
 }
 // Second line of a running conversation in the list: what it is doing and for how long (e.g. "Editing a file… · 1:20")
 function chatRunLine(r) {

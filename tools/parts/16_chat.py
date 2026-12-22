@@ -559,14 +559,26 @@ def chat_agents(agent_ids=None) -> list[dict]:
     for row in out:
         provider = row.get("account_provider") or row["id"]
         models = dict(row["models"])
-        for model in (conf.get(provider) or {}).get("models") or []:
+        local_bridge = False
+        model_provider = provider
+        if provider == "bridge-ai":
+            from bridge_ai import personal_key
+            from bridge_ai_agent import MODEL
+            local_bridge = bool(personal_key(ROOT))
+            model_provider = "codex-api" if local_bridge else None
+            row["default_model"] = MODEL if local_bridge else None
+        for model in (conf.get(model_provider) or {}).get("models") or []:
+            if provider == "bridge-ai" and not agents.BridgeAI.supports_model(model):
+                continue
             if isinstance(model, str) and (provider != "claude" or claude_model_id(model)):
                 models.setdefault(model, model)
         row["models"] = [list(item) for item in models.items()]
         defaults = row["chat_defaults"] = settings.chat_defaults(prof, provider)
-        if "speed" in defaults and (row["id"] != "bridge-ai" or (row["ok"] and not agents.CodexAPI().bin())):
+        if "speed" in defaults and (row["id"] != "bridge-ai" or (row["ok"] and not local_bridge)):
             row["speeds"] = [list(option) for option in settings.CHAT_SPEEDS]
         model = defaults["model"]
+        if provider == "bridge-ai" and (not local_bridge or not agents.BridgeAI.supports_model(model)):
+            defaults["model"] = model = ""
         if model and model not in dict(row["models"]):
             row["models"].append([model, model])
     return out if agent_ids is None else [a for a in out if a["id"] in agent_ids]
@@ -635,6 +647,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         raise ValueError(f"接続設定から「{ag.label}」にログインしてください")
     exe = ag.workspace_bin(ROOT)
     if not exe:
+        if agent_id == "bridge-ai":
+            from bridge_ai import NO_CONNECTION
+            raise RuntimeError(NO_CONNECTION)
         raise RuntimeError(f"{ag.cmd} コマンドが見つかりません。{ag.install}")
     history_start = len(_chat_native_history(session, agent_id)) if session and auto_handoff else 0
     imgs = _chat_images(images)
@@ -665,7 +680,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     # Owner mode needs the app server even when nobody can answer: only there can the books be protected per command.
     app_server = ask_codex or ((agent_id == "codex" or account is not None) and mode in ("safe", "auto")
                                and journal_owner.enabled(ROOT))
-    ask_bridge = agent_id in ("bridge-ai", "claude-api") and ask and mode == "safe"   # DayShirube AI（Cloud 経由）がデータを変える前に聞く
+    ask_bridge = agent_id in ("bridge-ai", "claude-api") and ask and mode == "safe"   # Confirm changes before running a tool.
     guidance = "\n\n".join(filter(None, (worklog_guidance(), place_guidance(cwd)))) if mode != "reply" else ""
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
                      "画面の承認カードで本人が答えると、そのまま処理が続きます。") if ask_codex else ""
@@ -838,6 +853,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                 named = [p if p.startswith("/") else str(Path(cwd) / p) for p in named if p]
                 try:   # コマンド・ファイル変更が終わったら差分を出す。それ以外（始まり・文章）は、その間の変化を覚え直すだけ
                     found = watch.check(named, emit=edit)
+                    if agent_id == "bridge-ai":
+                        found = [event for event in found if not event.get("guess")]
                     if found and job["session"]:
                         codex_edits.record(CHAT_LOGS, job["session"], str(cwd), job["title"], found, agent=agent_id)
                     evs = evs + [{k: v for k, v in x.items() if not k.startswith("_")} for x in found]
