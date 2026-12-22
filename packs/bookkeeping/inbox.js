@@ -65,7 +65,7 @@ window.BKInbox=({read,go,reload})=>{
       root.innerHTML=warning+(available?"":'<p class="bk-memo">メールの受信状況は未確認です。</p>');
     }else{
       root.innerHTML=`<div class="ds-bar"><b>${esc(ym)} の原本と明細</b><span class="ds-spacer"></span>${DSUI.refresh("再読込",{data:{in:"reload"}})}${button("settings","取得・接続設定")}${button("pending","承認待ちへ")}</div>
-        ${!available?'<p role="alert">Mac の収集拡張に接続できません。登録済み証憑のみ表示します。</p>':data.warning?'<p role="alert">停止中または接続を確認できないアカウントがあります。</p>':""}
+        ${!available?'<p role="alert">Mac の収集拡張に接続できません。登録済み証憑のみ表示します。</p>':data.expired?'<p role="alert">Google の許可が切れたアカウントがあります。［取得・接続設定］の［つなぎ直す］で再開できます。</p>':data.warning?'<p role="alert">停止中または接続を確認できないアカウントがあります。</p>':""}
         <div class="ds-kpis">${Object.entries(labels).map(([k,v])=>`<div class="ds-kpi"><span>${v}</span><b>${rows.filter(x=>x.status===k).length}件</b></div>`).join("")}<div class="ds-kpi"><span>メール原本・保留</span><b>${available?rows.filter(x=>x.source==="mail").length+"件":"未確認"}</b></div></div>
         ${warning}<div data-src></div><div data-state></div><div data-body></div>`;
       DSUI.tabs(root.querySelector("[data-src]"),{items:menu(sources),value:source,onChange:v=>{source=v;paint();}});
