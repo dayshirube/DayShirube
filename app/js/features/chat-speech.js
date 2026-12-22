@@ -62,7 +62,10 @@ const chatSpeech = (() => {
           <div class="ct-iro-grid">${styles.map(([code, type, name]) =>
             `<div><button data-style="${code}"><small>${type} · ${code}</small>${name}</button>
               <button data-demo="${code}" aria-label="${type}・${name}の見本" aria-pressed="false">▶</button></div>`).join("")}</div>
-          <p role="status">見本は標準速度です。返事の読み上げには数秒以上かかります。</p>`;
+          <label><input type="checkbox" data-iro-fast> Irodoriの高速生成</label>
+          <p role="status">話す速さを保って、読み始めるまでの時間を短縮します。声の違いが気になるときはオフにしてください。見本は固定です。</p>`;
+        const fast = panel.querySelector("[data-iro-fast]");
+        fast.onchange = () => { pref.iroFast = fast.checked; save(); };
         panel.onclick = e => {
           const b = e.target.closest("button");
           if (!b) return;
@@ -94,6 +97,7 @@ const chatSpeech = (() => {
           track.play().catch(track.onerror);
         };
       }
+      panel.querySelector("[data-iro-fast]").checked = pref.iroFast !== false;
       for (const b of panel.querySelectorAll("[data-style]"))
         b.setAttribute("aria-pressed", String(b.dataset.style === profile(pref)));
     }
@@ -125,12 +129,18 @@ const chatSpeech = (() => {
       pref[rateKey()] = Number(slider.value);
       try { localStorage.setItem(key(), JSON.stringify(pref)); }
       catch {
-        Object.assign(pref, {voice:"", automatic:false}, preference());
+        Object.assign(pref, {voice:"", automatic:false, iroFast:true}, preference());
         refresh();
         if (iro) panel.querySelector("[role=status]").textContent = "保存できませんでした。端末の保存設定をご確認ください。";
       }
     }
-    select.onchange = () => { pref.voice = select.value; loadRate(); save(); showStyles(); };
+    select.onchange = () => {
+      pref.voice = select.value;
+      loadRate();
+      save();
+      showStyles();
+      if (profile(pref)) warmQwen(profile(pref));
+    };
     slider.oninput = save;
     auto.onchange = () => { pref.automatic = auto.checked; save(); };
     sample.onclick = () => {
@@ -278,7 +288,7 @@ const chatSpeech = (() => {
     paint(b, false);
     if (same || VOICE.on || WHISPER.on || WHISPER.starting) return;
     const qwen = useQwen(preference());
-    if (qwen && !profile(preference())) warmQwen();
+    if (qwen) warmQwen(profile(preference()));
     const job = begin(b, [], valid, qwen);
     Promise.resolve(text).then(value => {
       if (job !== current) return;
@@ -305,7 +315,7 @@ const chatSpeech = (() => {
     if (!useQwen(pref)) return play(job);
     b.setAttribute("aria-busy", "true");
     const code = profile(pref);
-    readQwen(job, code ? Number(pref.iroRate) || 1 : qwenRate(pref), code).then(() => {
+    readQwen(job, code ? Number(pref.iroRate) || 1 : qwenRate(pref), code, pref.iroFast !== false).then(() => {
       if (job === current) stop(false);
     }).catch(() => {
       if (job !== current) return;
@@ -362,7 +372,7 @@ const chatSpeech = (() => {
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const qwen = useQwen(preference());
     if (qwen) {
-      if (!profile(preference())) warmQwen();
+      warmQwen(profile(preference()));
       // Unlock Web Audio inside the submit gesture, before any async reply.
       job.stream = incomingLines(job);
       startVoice(job);

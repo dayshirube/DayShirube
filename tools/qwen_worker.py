@@ -270,7 +270,8 @@ def _render(model, request, emit, commands):
             quiet = 0
             if profile:
                 seed, voice, style = IRODORI[profile]
-                chunks = model.generate(text=request["text"], seed=seed, voice_caption=voice, style_caption=style)
+                chunks = model.generate(text=request["text"], seed=seed, voice_caption=voice,
+                                        style_caption=style, num_steps=16 if request.get("fast", True) else 40)
             else:
                 chunks = _generate(model, request["text"], 640, lower=lower)
             for chunk in chunks:
@@ -311,7 +312,8 @@ def synthesize(model, request, output, commands, recent):
             del recent[key]
     lower = not request.get("profile") and (Path.cwd() / "low-flat-voice").is_file()
     request = dict(request, lower=lower)
-    key = (hashlib.sha256(request["text"].encode()).digest(), request["rate"], lower, request.get("profile"))
+    key = (hashlib.sha256(request["text"].encode()).digest(), request["rate"], lower,
+           request.get("profile"), request.get("fast", True))
     if key in recent:
         for packet in recent[key][1]:
             if select.select([commands], [], [], 0)[0]:

@@ -211,6 +211,7 @@ async function begin() {
     try {
       const voice = JSON.parse(localStorage.getItem("chat-speech:" + uiLocale()))?.voice;
       if (!voice || voice === qwenId) warmQwen();
+      else if (typeof voice === "string" && voice.startsWith("iro:")) warmQwen(voice.slice(4));
     } catch { /* A missing preference store must not block recording. */ }
   }
   s.bar = document.createElement("div");

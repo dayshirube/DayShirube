@@ -183,6 +183,38 @@ class QwenSpeechTest(unittest.TestCase):
                 self.assertEqual(handler._json.call_args.args[0], 400)
             stream.assert_not_called()
 
+    def test_irodori_warmup_loads_only_the_selected_engine(self):
+        with patch.object(speech, "available", return_value=True), patch.object(
+                speech, "irodori_available", return_value=True), patch.object(
+                speech, "_start") as start, patch.object(speech, "_schedule_expiry"):
+            speech.handle(self.request(b'{"action":"warmup","profile":"03A"}'))
+            start.assert_called_once_with(iro=True)
+            start.return_value.stdin.write.assert_not_called()
+            invalid = self.request(b'{"action":"warmup","profile":"unknown"}')
+            speech.handle(invalid)
+            self.assertEqual(invalid._json.call_args.args[0], 400)
+            start.assert_called_once()
+
+    def test_fast_profile_defaults_and_replays(self):
+        with patch.object(speech, "available", return_value=True), patch.object(
+                speech, "irodori_available", return_value=True), patch.object(speech, "_stream") as stream:
+            speech.handle(self.request(b'{"profile":"03A","text":"test"}'))
+            self.assertTrue(stream.call_args.args[0]["fast"])
+            invalid = self.request(b'{"profile":"03A","text":"test","fast":"false"}')
+            speech.handle(invalid)
+            self.assertEqual(invalid._json.call_args.args[0], 400)
+            stream.assert_called_once()
+        with patch.object(worker, "_render") as render:
+            def emit_audio(model, request, emit, commands):
+                emit(b"pcm")
+                return True
+            render.side_effect = emit_audio
+            recent = {}
+            for fast in (True, False):
+                worker.synthesize(None, dict(profile="03A", text="test", rate=1, fast=fast),
+                                  io.BytesIO(), None, recent)
+            self.assertEqual(len(recent), 2)
+
     def test_probe_does_not_load_model(self):
         handler = self.request(b'{"action":"status"}')
         with patch.object(speech, "available", return_value=True), patch.object(speech, "_start") as start:

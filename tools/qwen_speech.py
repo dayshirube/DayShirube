@@ -72,12 +72,15 @@ def _schedule_expiry():
     _idle.start()
 
 
-def _warmup():
+def _warmup(profile=None):
     # Only a newly launched worker primes its decoder. No chat text is submitted.
     if not available() or not _LOCK.acquire(blocking=False):
         return False
     try:
-        _start(prime=True)
+        if profile:
+            _start(iro=True)
+        else:
+            _start(prime=True)
         _schedule_expiry()
         return True
     except OSError:
@@ -169,8 +172,6 @@ def handle(handler):
         req = json.loads(handler.rfile.read(size))
         if not isinstance(req, dict):
             raise ValueError
-        if req.get("action") == "warmup":
-            return handler._json(200, {"started": _warmup()})
         if req.get("action") == "status":
             result = {"ready": available()}
             if req.get("profiles"):
@@ -181,6 +182,10 @@ def handle(handler):
             from qwen_worker import IRODORI
             if not isinstance(profile, str) or profile not in IRODORI or not irodori_available():
                 raise ValueError
+        if req.get("action") == "warmup":
+            return handler._json(200, {"started": _warmup(profile)})
+        if profile and type(req.get("fast", True)) is not bool:
+            raise ValueError
         text, rate = req.get("text"), req.get("rate", 1.08)
         if not isinstance(text, str) or not text.strip() or len(text) > 140:
             raise ValueError
@@ -199,7 +204,7 @@ def handle(handler):
     try:
         request = {"text": text, "rate": rate}
         if profile:
-            request["profile"] = profile
+            request.update(profile=profile, fast=req.get("fast", True))
         _stream(request, handler.connection, handler.wfile.write)
     except OSError:
         # The client treats a missing completion record as a failed synthesis.
