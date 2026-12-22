@@ -154,6 +154,10 @@ class Codex(Agent):
         import codex_setup
         return codex_setup.state_dir()
 
+    def process_env(self, base):
+        import output_guard
+        return output_guard.codex_env(super().process_env(base))
+
     def default_model(self):
         import codex_setup
         return codex_setup.default_model()

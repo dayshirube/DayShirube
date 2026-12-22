@@ -931,10 +931,11 @@ def _run_codex_turn(argv: list[str], cwd: Path, env: dict, turn: dict, approvals
     """Codex App Server の1ターン（チャットと同じ codex_chat.events）。許可の要求は承認カードで本人に聞く"""
     import tempfile
     import codex_chat
+    import output_guard
     state, final, answer, error, session = {}, None, "", "", None
     with tempfile.TemporaryFile("w+") as stderr:
         p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
-                             text=True, env=env, start_new_session=True)
+                             text=True, env=output_guard.codex_env(env), start_new_session=True)
         timer = threading.Timer(RUN_TIMEOUT, p.kill)
         timer.start()
         try:

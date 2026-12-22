@@ -2,7 +2,9 @@
 
 Claude Code: every command of the AI runs behind output_shell.sh, failed ones included. Where that cannot be used
 (Windows, or the user has a wrapper of their own) a PostToolUse hook does it for commands that succeed.
-Codex: a PostToolUse hook, trusted for this launch only. The user's settings and the trust of their hooks stay as they are.
+Codex: its shells start with codex_shell/, which puts the same wrapper around the AI's commands and leaves the command that
+is approved and shown as it is. Where the shell is neither zsh nor bash (Windows) a PostToolUse hook, trusted for this
+launch only, does it when a command has finished. The user's settings and the trust of their hooks stay as they are.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 SHELL = HERE / "output_shell.sh"
 HOOK = HERE / "output_hook.py"
 PYTHON_ENV = "DAYSHIRUBE_OUTPUT_PYTHON"
+SHELL_ENV = HERE / "codex_shell"
 GUIDANCE = ("コマンドの出力にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない。"
             "この印をファイルや設定に書き戻さず、値を別の方法で取り出そうとしない。値が必要なら本人に入力してもらう。")
 
@@ -45,6 +48,20 @@ def add_claude(settings: dict, env: dict, cwd) -> None:
         return
     hook = {"type": "command", "command": sys.executable, "args": ["-ISB", str(HOOK), "claude"], "timeout": 30}
     settings.setdefault("hooks", {}).setdefault("PostToolUse", []).append({"matcher": "Bash|PowerShell", "hooks": [hook]})
+
+
+def codex_env(env: dict) -> dict:
+    """The environment of a Codex launch whose shells hide secrets in the output of the AI's commands."""
+    if os.name == "nt":
+        return env
+    ours = {"ZDOTDIR": str(SHELL_ENV), "BASH_ENV": str(SHELL_ENV / "bash_env")}
+    out = {**env, **ours, PYTHON_ENV: sys.executable, "DAYSHIRUBE_OUTPUT_SHELL": str(HERE / "output_shell.py")}
+    for name, value in ours.items():   # the user's own value, which the shell gets back
+        if env.get(name) != value:
+            out.pop(f"DAYSHIRUBE_{name}", None)
+            if env.get(name):
+                out[f"DAYSHIRUBE_{name}"] = env[name]
+    return out
 
 
 def _codex_hook() -> list[str]:

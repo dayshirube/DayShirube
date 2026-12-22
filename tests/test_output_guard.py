@@ -7,6 +7,7 @@ import http.server
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -129,6 +130,78 @@ class Shell(unittest.TestCase):
     def test_hooks_and_servers_run_as_they_are(self):
         self.assertIn(SECRET.encode(), self.run_(f"echo password: {SECRET}", mark="").stdout)
 
+    @outside_sandbox
+    def test_a_command_with_a_terminal(self):
+        refused = ("import os,sys; sys.path.insert(0, sys.argv[1]); import output_shell\n"
+                   "def openpty(): raise OSError('refused')\n"
+                   "os.openpty = openpty; os._exit(output_shell.main(['/bin/bash', '-c', sys.argv[2]]))")
+        script = f"[ -t 1 ] && echo tty; printf 'name: '; read n; echo password: {SECRET} $n; exit 5"
+        for argv, first in (([str(output_guard.SHELL), script + MARK], b"tty\r\n"),
+                            ([sys.executable, "-c", refused, str(CORE / "tools"), script], b"")):
+            with self.subTest(terminal=bool(first)):
+                self.with_terminal(argv, first)
+
+    def with_terminal(self, argv, first):
+        import pty
+        pid, fd = pty.fork()
+        if not pid:
+            os.execve(argv[0], argv, self.env)
+        seen = b""
+        while b"name: " not in seen:
+            seen += os.read(fd, 1000)
+        os.write(fd, b"me\n")
+        while True:
+            try:
+                data = os.read(fd, 1000)
+            except OSError:
+                break
+            if not data:
+                break
+            seen += data
+        status = os.waitpid(pid, 0)[1]
+        os.close(fd)
+        self.assertEqual(os.waitstatus_to_exitcode(status), 5)
+        self.assertEqual(seen, first + b"name: me\r\npassword: [REDACTED] me\r\n")
+
+    def codex(self, argv, **env):
+        given = {k: v for k, v in os.environ.items() if k not in ("ZDOTDIR", "BASH_ENV") and not k.startswith(("CODEX", "DAYSHIRUBE_"))}
+        return subprocess.run(argv, env=output_guard.codex_env({**given, "HOME": str(self.dir), **env}), cwd=self.dir,
+                              capture_output=True, text=True, timeout=20)
+
+    def test_every_codex_chat_gets_the_environment(self):
+        from agents import AGENTS
+        from codex_accounts import ManagedCodex
+        account = type("Account", (ManagedCodex,), {"__init__": lambda _: None, "home": self.dir})()
+        for agent in (AGENTS["codex"], account):
+            env = agent.process_env({"ZDOTDIR": "/mine", "OPENAI_API_KEY": "x"})
+            self.assertEqual((env["ZDOTDIR"], env["DAYSHIRUBE_ZDOTDIR"]), (str(output_guard.SHELL_ENV), "/mine"))
+            self.assertEqual(output_guard.codex_env(env), env)   # applying it twice keeps the user's own value
+        self.assertNotIn("OPENAI_API_KEY", env)
+
+    def test_codex_shells(self):
+        (self.dir / "own").mkdir()
+        (self.dir / "own/.zshenv").write_text("export MINE=zsh\n")
+        (self.dir / "own/bash").write_text("export MINE=bash\n")
+        own = {"ZDOTDIR": str(self.dir / "own"), "BASH_ENV": str(self.dir / "own/bash")}
+        for name in ("zsh", "bash"):
+            if not (shell := shutil.which(name)):
+                continue
+            for flag in ("-c", "-lc"):
+                script = f"echo password: {SECRET}; echo $MINE:${{ZDOTDIR##*/}}:${{BASH_ENV##*/}}; exit 3"
+                with self.subTest(shell=name, flag=flag):
+                    done = self.codex([shell, flag, script], CODEX_TOOL_CALL_ID="c1", **own)
+                    self.assertEqual((done.returncode, done.stdout, done.stderr), (3, f"password: [REDACTED]\n{name}:own:bash\n", ""))
+                    done = self.codex([shell, flag, script], CODEX_TOOL_CALL_ID="c1")   # nothing of ours is left behind
+                    self.assertEqual((done.returncode, done.stdout, done.stderr), (3, "password: [REDACTED]\n::\n", ""))
+                    # Reading the user's settings and hooks: the real values are needed there.
+                    self.assertIn(f"password: {SECRET}\n{name}:own:bash\n", self.codex([shell, flag, script], **own).stdout)
+
+    def test_a_codex_command_that_cannot_be_checked_does_not_run(self):
+        with patch.object(sys, "executable", "/nonexistent"):
+            for name in filter(None, map(shutil.which, ("zsh", "bash"))):
+                self.assertNotEqual(self.codex([name, "-c", "touch ran"], CODEX_TOOL_CALL_ID="c1").returncode, 0)
+        self.assertFalse((self.dir / "ran").exists())
+
     def test_nothing_runs_without_the_check(self):
         self.env[output_guard.PYTHON_ENV] = "/nonexistent"
         self.assertNotEqual(self.run_("touch ran").returncode, 0)
@@ -237,7 +310,10 @@ class Installed(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CODEX_E2E") and shutil.which("codex"), "set DAYSHIRUBE_CODEX_E2E")
     def test_codex(self):
-        commands = ["cat conf.txt", "cat conf.txt; exit 3", "echo fine"]
+        calls = [("exec_command", {"cmd": "cat conf.txt; exit 3"}), ("exec_command", {"cmd": "echo fine"}),
+                 ("exec_command", {"cmd": "cat conf.txt; sleep 3; cat conf.txt", "yield_time_ms": 1500}), ("write_stdin", {"chars": "", "yield_time_ms": 8000}),
+                 ("exec_command", {"cmd": "cat conf.txt; sleep 3; echo end", "yield_time_ms": 1500, "tty": True}), ("write_stdin", {"chars": "", "yield_time_ms": 8000}),
+                 ("exec_command", {"cmd": "cat conf.txt", "shell": "/bin/bash", "login": False}), ("exec_command", {"cmd": "echo $SETTING"})]
         results = []
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -251,8 +327,12 @@ class Installed(unittest.TestCase):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
                 results[:] = [i["output"] for i in body["input"] if i.get("type") == "function_call_output"]
                 n = len(results)
-                item = ({"type": "function_call", "id": f"f{n}", "call_id": f"c{n}", "name": "exec_command", "arguments": json.dumps({"cmd": commands[n]})}
-                        if n < len(commands) else {"type": "message", "id": "m", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]})
+                if n < len(calls):
+                    name, args = calls[n]
+                    if name == "write_stdin":
+                        args = {**args, "session_id": int(re.search(r"session ID (\d+)", json.dumps(results[-1]))[1])}
+                item = ({"type": "function_call", "id": f"f{n}", "call_id": f"c{n}", "name": name, "arguments": json.dumps(args)}
+                        if n < len(calls) else {"type": "message", "id": "m", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]})
                 events = [{"type": "response.created", "response": {"id": "r"}}, {"type": "response.output_item.done", "output_index": 0, "item": item},
                           {"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}]
                 data = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
@@ -266,6 +346,7 @@ class Installed(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
+        (self.dir / ".zshrc").write_text(f"export SETTING='password: {SECRET}'\n")   # must reach commands unchanged
         exe = shutil.which("codex")
         options = output_guard.codex_options(exe)
         self.assertTrue(options)
@@ -274,12 +355,22 @@ class Installed(unittest.TestCase):
         provider = f'{{name="fake",base_url="http://127.0.0.1:{server.server_port}/v1",wire_api="responses",env_key="K"}}'
         run = subprocess.run([exe, "exec", *options, "--skip-git-repo-check", "--json", "-s", "danger-full-access", "-c", f"model_providers.fake={provider}",
                               "-c", 'model_provider="fake"', "-m", "gpt-5", "go"], cwd=self.dir / "ws", stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                             env={"HOME": str(self.dir), "CODEX_HOME": str(self.dir), "PATH": os.environ["PATH"], "K": "x"}, timeout=90)
-        self.assertEqual(len(results), len(commands), run.stdout + run.stderr)
-        for text in results[:2]:
-            self.assertNotIn(SECRET, json.dumps(text))
-            self.assertIn("[REDACTED]", json.dumps(text))
-        self.assertIn("fine", json.dumps(results[2]))
+                             env=output_guard.codex_env({"HOME": str(self.dir), "CODEX_HOME": str(self.dir), "PATH": os.environ["PATH"], "K": "x"}), timeout=90)
+        self.assertEqual(len(results), len(calls), run.stdout + run.stderr)
+        texts = [json.dumps(r) for r in results]
+        for n, text in enumerate(texts):
+            self.assertNotIn(SECRET, text, calls[n])
+            if n in (0, 2, 3, 4, 6):   # 2 and 4 are still running at that point
+                self.assertIn("[REDACTED]", text, calls[n])
+        self.assertIn("exited with code 3", texts[0])
+        self.assertIn("fine", texts[1])
+        self.assertIn("session ID", texts[2])
+        self.assertIn("session ID", texts[4])
+        self.assertIn("end", texts[5])
+        self.assertIn("password: kept-as-it-is", texts[7].replace("[REDACTED]", "kept-as-it-is"))
+        self.assertNotIn(SECRET, run.stdout)
+        saved = [p for p in self.dir.rglob("*.jsonl") if SECRET in p.read_text()]
+        self.assertEqual(saved, [])   # Codex's own record of the conversation
         self.assertFalse((self.dir / "other").exists())
 
 

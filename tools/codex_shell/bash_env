@@ -1,0 +1,11 @@
+# The same as .zshenv next to this file, for bash (BASH_ENV).
+if [ -n "$DAYSHIRUBE_ZDOTDIR" ]; then export ZDOTDIR="$DAYSHIRUBE_ZDOTDIR"; else unset ZDOTDIR; fi
+if [ -n "$DAYSHIRUBE_BASH_ENV" ]; then export BASH_ENV="$DAYSHIRUBE_BASH_ENV"; else unset BASH_ENV; fi
+if [ -n "$CODEX_TOOL_CALL_ID" ] && [ -n "$DAYSHIRUBE_OUTPUT_SHELL" ] && [ -n "$BASH_EXECUTION_STRING" ]; then
+  set -- "$DAYSHIRUBE_OUTPUT_PYTHON" -ISB "$DAYSHIRUBE_OUTPUT_SHELL" "$BASH"
+  if shopt -q login_shell; then set -- "$@" -l; fi
+  unset DAYSHIRUBE_OUTPUT_SHELL DAYSHIRUBE_OUTPUT_PYTHON DAYSHIRUBE_ZDOTDIR DAYSHIRUBE_BASH_ENV
+  exec "$@" -c "$BASH_EXECUTION_STRING"
+  exit 126
+fi
+if [ -n "$BASH_ENV" ] && [ -r "$BASH_ENV" ]; then . "$BASH_ENV"; fi

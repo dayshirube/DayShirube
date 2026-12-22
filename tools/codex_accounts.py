@@ -29,7 +29,7 @@ class ManagedCodex(Codex):
         env = dict(os.environ if base is None else base)
         env.pop("CODEX_API_KEY", None)
         env.pop("OPENAI_API_KEY", None)
-        return {**env, **self.env()}
+        return super().process_env(env)
 
     def state_dir(self) -> Path:
         return self.home / "state"

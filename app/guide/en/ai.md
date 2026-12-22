@@ -23,7 +23,7 @@ Not every secret can be detected. Pictures and attached files are not checked, s
 
 You are also asked when an AI is about to read a file that usually holds keys, such as `.env` or a private key. Claude shows an approval card. Other AIs stop their reply; to let them read it, ask again with a line that says only “You may read .env”.
 
-With Claude and Codex, anything that looks like a key or password in the result of a command is replaced with `[REDACTED]` before the AI sees it. With Codex, results shown while a long command is still running are not replaced.
+With Claude and Codex, anything that looks like a key or password in the result of a command is replaced with `[REDACTED]` before the AI sees it. With Codex on Windows, results shown while a long command is still running are not replaced.
 
 ## Things to ask for
 
