@@ -79,6 +79,17 @@ def normalize_nav_folders(value) -> list:
     return folders
 
 
+def normalize_nav_keys(value) -> dict:
+    """Screen -> the one key that opens it. Drops anything malformed and a key given twice."""
+    keys, used = {}, set()
+    for route, key in (value.items() if isinstance(value, dict) else ()):
+        key = str(key)   # an unquoted digit in YAML is a number
+        if isinstance(route, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", route) and re.fullmatch(r"[0-9a-z]", key) and key not in used:
+            keys[route] = key
+            used.add(key)
+    return keys
+
+
 def load_ui() -> dict:
     try:
         d = yaml.safe_load(UI_FILE.read_text(encoding="utf-8")) or {}
@@ -90,6 +101,7 @@ def load_ui() -> dict:
     return {
         "nav_hidden": [str(x) for x in d.get("nav_hidden") or [] if str(x) != "chat"],
         "nav_folders": normalize_nav_folders(d.get("nav_folders")),
+        "nav_keys": normalize_nav_keys(d.get("nav_keys")),
         "week_show_weekends": d.get("week_show_weekends") is True,
         "nav_style": "icons" if d.get("nav_style") == "icons" else "labels",
         "skin": str(d.get("skin") or "") if re.fullmatch(r"[a-z0-9-]{1,40}", str(d.get("skin") or "")) else "",
@@ -132,7 +144,7 @@ def save_ui(req: dict) -> dict:
     """指定された表示設定だけを更新する。"""
     import tempfile
 
-    if not isinstance(req, dict) or not {"nav_hidden", "nav_folders", "nav_style", "skin", "accent", "accent_scope", "theme", "text_size", "week_show_weekends", "language"}.intersection(req):
+    if not isinstance(req, dict) or not {"nav_hidden", "nav_folders", "nav_keys", "nav_style", "skin", "accent", "accent_scope", "theme", "text_size", "week_show_weekends", "language"}.intersection(req):
         raise ValueError("表示設定の項目を指定してください")
     d = load_ui()
     if "nav_hidden" in req:
@@ -147,6 +159,13 @@ def save_ui(req: dict) -> dict:
         if req.get("nav_folders_previous", d["nav_folders"]) != d["nav_folders"]:
             raise ValueError("Sidebar tab groups changed. Reload the page and try again.")
         d["nav_folders"] = folders
+    if "nav_keys" in req:
+        keys = normalize_nav_keys(req["nav_keys"])
+        if req["nav_keys"] != keys:
+            raise ValueError("Invalid screen keys")
+        if req.get("nav_keys_previous", d["nav_keys"]) != d["nav_keys"]:
+            raise ValueError("Screen keys changed. Reload the page and try again.")
+        d["nav_keys"] = keys
     if "nav_style" in req:
         if req["nav_style"] not in ("labels", "icons"):
             raise ValueError("nav_style は labels または icons を指定してください")

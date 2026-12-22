@@ -160,9 +160,7 @@ document.addEventListener("pointerdown", (e) => {
   host.appendChild(s); setTimeout(() => s.remove(), 650);
 });
 
-// 画面切替のキー: 文字キーを持たない画面に、サイドバーの表示順で 1〜0 を振る。隠した画面にはキーを付けない
-const NAV_LETTERS = { c: "chat", p: "packs", a: "claude", t: "toolbox", b: "bots" };
-const NAV_RESERVED = ["f", "n", "m", "s", "v", "x"];   // letters that already do something: letters on every control, add, voice, switches in Documents
+// Keys that open a screen: which one belongs to which is decided in nav-keys.js. Hidden screens get none.
 let NAV_KEY_LIST = [], NAV_KEYS = {};
 function applyNav() {
   // 隠した画面と、外したパックの画面。切り替えのある項目（ボード ＝ 状態別・カテゴリ別・Jira など）は、中の画面が全部外れたときだけ隠す
@@ -180,17 +178,12 @@ function applyNav() {
   links.forEach((a) => { if (packHide(a.dataset.route)) hidden.add(a.dataset.route); });
   links.forEach((a) => { a.hidden = a.dataset.route !== "chat" && hidden.has(a.dataset.route); const k = a.querySelector(".nav-key"); if (k) k.outerHTML = ""; });
   const vis = links.filter((a) => !a.hidden).map((a) => a.dataset.route);
-  const letterOf = Object.fromEntries(Object.entries(NAV_LETTERS).map(([k, r]) => [r, k]));
-  // パックの画面の文字キー（pack.yaml の screens の key）。本体の画面とほかの操作のキーに重なるものは振らない
-  const used = new Set([...Object.keys(NAV_LETTERS), ...NAV_RESERVED]);
-  for (const [r, k] of Object.entries(typeof PACK_KEYS === "object" ? PACK_KEYS : {})) if (vis.includes(r) && !used.has(k)) { letterOf[r] = k; used.add(k); }
-  const numOrder = vis.filter((r) => !letterOf[r]);
-  // 数字が足りずにキーの無い画面（パックを足したときなど）には、空いている文字キーを振る。画面の名前（route）の文字から選ぶ
-  for (const r of numOrder.slice(10)) {
-    const k = [...r.replace(/[^a-z]/g, ""), ..."qwertyuiopasdfghjklzxcvbnm"].find((c) => !used.has(c));
-    if (k) { letterOf[r] = k; used.add(k); }
-  }
-  NAV_KEY_LIST = numOrder.filter((r) => !letterOf[r]).slice(0, 10).map((r, n) => ["1234567890"[n], r]).concat(vis.filter((r) => letterOf[r]).map((r) => [letterOf[r], r]));
+  const { of: keyOf, kept } = navKeysAssign(vis, D.ui?.nav_keys, typeof PACK_KEYS === "object" ? PACK_KEYS : {});
+  navKeysKept = kept;
+  navKeysRemember();
+  const byKey = "1234567890";   // the overview lists numbers first, then letters
+  NAV_KEY_LIST = vis.filter((r) => keyOf[r]).map((r) => [keyOf[r], r])
+    .sort(([a], [b]) => (byKey.indexOf(a) + 1 || 11) - (byKey.indexOf(b) + 1 || 11));
   // 単独のサイドバー項目から移した画面も、親が表示されている間は直接キーで開ける。
   NAV_KEY_LIST.push(...Object.entries(NAV_LETTERS).filter(([, r]) =>
     NAV_ALIAS[r] !== r && vis.includes(NAV_ALIAS[r]) && !off.has(r) && subShown(r)));

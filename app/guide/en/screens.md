@@ -153,7 +153,7 @@ Search, shortcuts and edit mode are available everywhere.
 | `Ctrl+K` (`⌘+K` on a Mac) | Find a screen, action, task or chat by name and open it |
 | `/` | Search tasks, chats, notes and documents together |
 | `?` | Show the shortcuts for this screen |
-| Number keys `1` to `0` | Switch screens in sidebar order |
+| Number keys `1` to `0` | Switch screens. A screen keeps its key when you hide others or add packs |
 | `n` | Add a task (in edit mode) |
 | `m` | Start or stop voice input |
 | Arrow keys and `Enter` | Select and open items in lists and cards. `Esc` goes back |

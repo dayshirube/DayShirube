@@ -62,6 +62,8 @@ const launchChromium = require('./browser-launch.cjs');
     const ids = before.map(([id]) => id);
     assert.ok(ids.includes('pm'), ids.join(','));
     await page.evaluate(async (xs) => { for (const id of xs) await api('/api/packs', { id, enabled: id !== 'pm', confirm: false }); }, ids);
+    // With every official pack on, all keys are taken and stay with their screens (nav-keys.js). Hide some to leave their keys for the new pack.
+    await page.evaluate(() => api('/api/ui', { nav_hidden: ['retro', 'people', 'english', 'travel-split', 'reading-log'] }));
     await page.reload();
     // おすすめにも同じボタンが出ることがある。画面を持つパックは入れると読み直す
     await Promise.all([page.waitForEvent('load'), page.locator('#view .pk-row [data-pack-install="pm"]').click()]);
@@ -70,7 +72,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(sent.length, 0);
     assert.equal(await page.locator('#nav [data-route="packs"] [data-pack-welcome-count]').count(), 0, 'サイドバーに数字を出さない');
     const keys = await page.evaluate(() => Object.fromEntries(NAV_KEY_LIST.map(([k, r]) => [r, k])));
-    assert.equal(keys.pm, 'g');
+    assert.match(keys.pm || '', /^[0-9a-z]$/);
     const vis = await page.evaluate(() => $$('#nav a[data-route]').filter(a => !a.hidden).map(a => a.dataset.route));
     const missing = vis.filter(r => !keys[r]);
     assert.deepEqual(missing, [], 'キーの無い画面: ' + missing.join(','));
@@ -82,7 +84,7 @@ const launchChromium = require('./browser-launch.cjs');
     full = true;
     await start.getByRole('button', {name:'AI と始める'}).click();
     await page.locator('#toast').filter({hasText:'同時に4件'}).waitFor({timeout:5000});
-    assert.match(sent[0].message, /「プロジェクト管理」パックを入れました[\s\S]*スキル（pm）[\s\S]*（G キー）/);
+    assert.match(sent[0].message, /「プロジェクト管理」パックを入れました[\s\S]*スキル（pm）[\s\S]*（[0-9A-Z] キー）/);
     assert.equal(sent[0].session, undefined);
     assert.equal(sent[0].project, '');
     assert.equal(sent[0].welcome.id, 'pm');
@@ -165,6 +167,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.notEqual(auto, 'm');
     console.log('keys', JSON.stringify(keys), 'sent', sent.length);
     await page.evaluate(async (xs) => { for (const [id, on] of xs) await api('/api/packs', { id, enabled: on, confirm: false }); }, before);
+    await page.evaluate(() => api('/api/ui', { nav_hidden: [], nav_keys: {} }));
     assert.deepEqual(errors, []);
     console.log('入れても会話は始めず、画面を開くと案内・全画面にキー・外す OK');
   } finally {
