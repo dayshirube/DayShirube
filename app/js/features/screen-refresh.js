@@ -11,6 +11,7 @@ const SCREEN_REFRESH = {   // route → [seconds the last read stays fresh, whet
 };
 const SCREEN_READ_AT = {};
 function screenRefresh() {
+  if (typeof route !== "function") return;   // the page is still loading (router.js comes later)
   const [seconds, ready, read] = SCREEN_REFRESH[route()] || [];
   if (!read || !SERVED || document.hidden) return;
   const key = route().replace("toolbox-rules", "toolbox"), now = Date.now();

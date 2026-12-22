@@ -296,7 +296,7 @@ function columnReportRoute(source, name) {
 
 function receiveScreenColumnData(data) {
   receivingColumnData = true;
-  try { apply(structuredClone(data), false); }
+  try { apply(structuredClone(data), false, { ifChanged: true }); }   // a pack's frame would load from the start each time
   finally { receivingColumnData = false; }
 }
 

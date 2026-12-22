@@ -21,9 +21,10 @@ function packFrameStop(frame) {
   frame.replaceWith(note);
 }
 
-/** True while a dialog is open inside a pack on this screen, or the chat AI is working in it (js/core/screen-act.js sets both).
+/** True while a dialog is open inside a pack on this screen, the chat AI is working in it (js/core/screen-act.js sets both),
+ * or a guide lights up places in it (js/core/guide-runner.js).
  * Redrawing would rebuild the frame and lose what was typed there, or what the AI filled in and the person is about to confirm. */
-const packFrameHeld = (view) => !!view?.querySelector("iframe[data-pack-frame]:is([data-hold], [data-acting])");
+const packFrameHeld = (view) => !!view?.querySelector("iframe[data-pack-frame]:is([data-hold], [data-acting], [data-guiding])");
 
 function listenPackBroker(selector, getPack, broker) {
   addEventListener("load", (event) => {

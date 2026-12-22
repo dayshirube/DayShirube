@@ -14,7 +14,8 @@ const chatGuide = (() => {
     try { const raw = JSON.parse(text); return guideRunner.clean(raw) ? raw : null; } catch { return null; }
   }
   const labels = () => ({ back: tr("戻る"), next: tr("次へ"), done: tr("完了"), close: tr("案内を閉じる"),
-    missing: tr("この場所は、いまの画面に見当たりません。画面が変わると光ります。") });
+    missing: tr("この場所は、いまの画面に見当たりません。画面が変わると光ります。"), here: tr("ここを押す"), skip: tr("飛ばす"),
+    press: tr("囲んだ所を押すと、次へ進みます"), pressLast: tr("囲んだ所を押すと、案内が終わります"), opening: tr("場所が開くのを待っています…") });
 
   /** Called from chatReplyHtml. While the reply is still arriving the card shows, but cannot be pressed yet. */
   function dom(root, complete) {
@@ -67,7 +68,7 @@ const chatGuide = (() => {
   }
 
   async function ready(win, name) {
-    for (let end = Date.now() + 10000; Date.now() < end; await wait(100)) {
+    for (let end = Date.now() + 30000; Date.now() < end; await wait(100)) {
       try {
         const view = win.document.getElementById("view");
         if (win.guideRunner && view?.dataset.route === name && !view.querySelector(".loading-screen, .ds-loading")) { await nextFrame(); return true; }
@@ -103,7 +104,9 @@ const chatGuide = (() => {
       return (await ready(window, name)) ? window : null;
     }
     if (typeof chatVisible === "function" && chatVisible() && typeof chatDockFits === "function" && chatDockFits()) {
-      await chpOpen({ kind: "screen", id: where.screen.group });
+      // Already open there: go on in it, without loading it again
+      const shown = drawer.classList.contains("open") && drawer.querySelector('.chp-view[data-chp="screen"]');
+      if (!shown || shown.dataset.route !== where.screen.group) await chpOpen({ kind: "screen", id: where.screen.group });
       const frame = drawer.querySelector(".chp-screen-frame");
       if (frame) {
         if (frame.dataset.route !== where.route) columnNavigate(frame, where.route);

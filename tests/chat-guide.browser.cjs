@@ -52,7 +52,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
       { target: { label: "金額（税込）" }, say: "208270 にします" },
     ] };
     await page.evaluate(() => { window.seen = []; });
-    assert.equal(await page.evaluate((s) => guideRunner.run(s, { labels: { next: "Next" },
+    assert.equal(await page.evaluate((s) => guideRunner.run(s, { labels: { skip: "Skip" },
       onStep: (i) => window.seen.push(i), onEnd: () => window.seen.push("end") }), spec), true, "the pack frame takes the guide");
 
     // Step 1: the tab is pressed for the person, and the row lights up with the words next to it
@@ -66,7 +66,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     }, null, { polling: 50 });
     assert.equal(await pack.evaluate(() => document.querySelector(".dlg")), null, "the guide does not press the row itself");
     assert.match(await bubble.textContent(), /1 \/ 2/);
-    assert.ok(await bubble.getByRole("button", { name: "Next" }).isVisible(), "labels come from the app");
+    assert.ok(await bubble.getByRole("button", { name: "Skip" }).isVisible(), "labels come from the app");
 
     // Step 2: the person presses the row; the guide moves on to the field in the dialog that opened
     await pack.locator("tr[data-act]").click();
@@ -83,7 +83,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
 
     // A place that is not on the screen yet: the words show, and the light comes when it appears
     await page.evaluate(() => guideRunner.run({ steps: [{ target: "あとで出る欄", say: "ここです" }] }));
-    await bubble.getByText("ここです").waitFor();
+    await bubble.getByText("待っています").waitFor();
     await pack.waitForFunction(() => document.querySelector('[data-guide-ui][role="dialog"]').textContent.includes("見当たりません"), null, { timeout: 9000 });
     await pack.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<button>あとで出る欄</button>"));
     await pack.waitForFunction(() => document.querySelector('[data-guide-ui][aria-hidden="true"]').style.opacity === "1"
@@ -114,7 +114,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     });
     const inDialog = page.locator('#over [data-guide-ui="1"][role="dialog"]');
     await pack.locator("#settings").click();
-    await bubble.getByText("窓の中を押します").waitFor();
+    await bubble.getByText("待っています").waitFor();
     for (let round = 0; round < 2; round++) {
       await page.evaluate(() => window.over());
       await inDialog.getByText("窓の中を押します").waitFor();
@@ -125,10 +125,10 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
       await pack.waitForFunction(() => !document.querySelector('[data-guide-ui="1"]'));
       if (round) break;
       await page.evaluate(() => document.getElementById("over").close());
-      await bubble.getByText("窓の中を押します").waitFor();
+      await bubble.getByText("待っています").waitFor();
     }
     assert.ok(!(await page.evaluate(() => window.seen)).includes("end"), "moving between the pack and the dialog is not the end");
-    await inDialog.getByRole("button", { name: "完了" }).click();
+    await page.locator("#over > button").click();   // the last step ends with the press itself
     await page.waitForFunction(() => window.seen.at(-1) === "end" && !document.querySelector("[data-guide-ui]"));
     await page.evaluate(() => document.getElementById("over").close());
 
@@ -154,7 +154,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
       const ring = document.querySelector('[data-guide-ui][aria-hidden="true"]').getBoundingClientRect(), ok = document.getElementById("ok").getBoundingClientRect();
       return Math.abs(ring.left - (ok.left - 5)) < 2 && Math.abs(ring.top - (ok.top - 5)) < 2;
     }, null, { polling: 50 });
-    await top.getByRole("button", { name: "次へ" }).click();   // fails when the dialog makes the words inert or covers them
+    await top.getByRole("button", { name: "飛ばす" }).click();   // fails when the dialog makes the words inert or covers them
     await top.getByText("終わりです").waitFor();
     await page.evaluate(() => document.getElementById("dlg").close());
     await page.waitForFunction(() => document.querySelector('[data-guide-ui][role="dialog"]')?.parentElement === document.body);

@@ -11,7 +11,11 @@
   const MAX_STEPS = 12, FIND_MS = 6000, Z = 2147483000;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)");
   const DEFAULT_LABELS = { back: "戻る", next: "次へ", done: "完了", close: "案内を閉じる", missing: "この場所は、いまの画面に見当たりません。画面が変わると光ります。",
-    again: "もう一度見る", empty: "（空）" };
+    again: "もう一度見る", empty: "（空）", here: "ここを押す", skip: "飛ばす",
+    press: "囲んだ所を押すと、次へ進みます", pressLast: "囲んだ所を押すと、案内が終わります", opening: "場所が開くのを待っています…" };
+  const PRESS = 'button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"]';
+  /** The step is done by pressing the lit place, so the guide waits for that press instead of offering "next". */
+  const byPress = (step, el) => !step.el && !!step.target && (step.next === "click" || !!el?.matches(PRESS));
   // Only these are pressed for the person: tabs, tab groups and sidebar links. They change the page shown, never data.
   const GO = '[role="tab"], .ds-tab-groups [data-group], [role="group"] > button[aria-pressed], #nav a[data-route], .sub-nav a, [data-sub-route]';
   const PICK = 'button, a[href], [role="tab"], [role="button"], summary, label, tr, li, [data-act], th, dt, h1, h2, h3, h4, [tabindex]:not([tabindex="-1"])';
@@ -126,13 +130,15 @@
     cursor.setAttribute("aria-hidden", "true");
     return css(cursor, { padding: "0", background: "transparent", border: "0" });
   }
-  function layer() {
+  function layer(strong) {
     // Position and size follow a spring in frame(); CSS only fades
     const ring = make("div", { position: "fixed", left: "0", top: "0", pointerEvents: "none", zIndex: Z, borderRadius: "10px",
-      border: `2px solid ${accent()}`, boxShadow: "0 0 0 9999px rgba(15, 23, 42, .16)", transition: moving() ? "opacity .25s, border-radius .3s" : "none",
+      border: `${strong ? 3 : 2}px solid ${accent()}`, boxShadow: strong ? "0 0 0 3px #fff, 0 0 0 9999px rgba(15, 23, 42, .5)" : "0 0 0 9999px rgba(15, 23, 42, .16)", transition: moving() ? "opacity .25s, border-radius .3s" : "none",
       opacity: "0" });
     const halo = make("div", { position: "absolute", inset: "-2px", borderRadius: "inherit", border: `2px solid ${accent()}` });
-    ring.append(halo);
+    const here = make("div", { position: "absolute", left: "-3px", display: "none", padding: "3px 10px", borderRadius: "999px", whiteSpace: "nowrap",
+      background: accent(), color: "#fff", font: "600 12px/18px system-ui, sans-serif", boxShadow: "0 0 0 2px #fff" });
+    ring.append(halo, here);
     const bubble = make("div", { position: "fixed", left: "0", top: "0", zIndex: Z + 1, maxWidth: "320px", minWidth: "220px", boxSizing: "border-box",
       padding: "12px 14px", borderRadius: "12px", background: "var(--surface, #fff)", color: "var(--ink, #1f2937)", font: "var(--font, 14px system-ui, sans-serif)", fontSize: "14px",
       lineHeight: "1.55", border: "1px solid var(--line, rgba(0,0,0,.12))", boxShadow: "0 10px 30px rgba(15, 23, 42, .22)", opacity: "0",
@@ -151,9 +157,10 @@
     ring.setAttribute("aria-hidden", "true");
     bubble.setAttribute("role", "dialog");
     fx(halo, [{ opacity: 0.9, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.12)" }], { duration: 1400, iterations: Infinity, easing: "ease-out" });
-    return { ring, halo, bubble, bar, content, arrow, cursor, spring: {} };
+    return { ring, halo, here, bubble, bar, content, arrow, cursor, spring: {} };
   }
-  function fill(missing) {
+  /** state: "" the place is lit, "opening" it has not come up yet, "missing" it did not come up. */
+  function fill(state) {
     const { spec, i, labels, bubble, content } = run, step = spec.steps[i], last = i === spec.steps.length - 1;
     const turned = run.filled !== i, forward = run.filled == null || i > run.filled;
     run.filled = i;
@@ -164,10 +171,12 @@
     const close = make("button", { border: "0", background: "transparent", color: "inherit", cursor: "pointer", fontSize: "16px", lineHeight: "1", padding: "0 2px" }, "×");
     close.type = "button"; close.setAttribute("aria-label", labels.close); close.onclick = () => stop();
     head.append(close);
-    const words = make("div", {}, step.say);
+    const opening = state === "opening", press = !opening && byPress(step, run.el);
+    const words = make("div", opening ? { opacity: ".75" } : { fontWeight: step.el ? "" : "600" }, opening ? labels.opening : step.say);
     content.append(head, words);
     if (step.list) content.append(changes(step.list()));
-    if (missing) {
+    if (press && !state) content.append(make("div", { fontSize: "12px", marginTop: "4px", opacity: ".75" }, last ? labels.pressLast : labels.press));
+    if (state === "missing") {
       const note = make("div", { fontSize: "12px", marginTop: "6px", opacity: ".75" }, labels.missing);
       content.append(note);
       fx(note, [{ opacity: 0.4 }, { opacity: 0.85 }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
@@ -177,9 +186,12 @@
       if (step.press && i > 0) { const again = button(labels.again); again.onclick = () => show(0); row.append(again); content.append(row); }
     } else {
       if (i > 0) { const back = button(labels.back); back.onclick = () => show(i - 1); row.append(back); }
-      const next = button(last ? labels.done : labels.next, true);
-      next.onclick = () => (last ? stop("done") : show(i + 1));
-      row.append(next);
+      const skip = opening || press || (state === "missing" && !last);   // the lit place is the button to press; this is only a way past it
+      if (!(skip && last)) {
+        const next = button(skip ? labels.skip : last ? labels.done : labels.next, !skip);
+        next.onclick = () => (last ? stop("done") : show(i + 1));
+        row.append(next);
+      }
       content.append(row);
     }
     bubble.setAttribute("aria-label", step.say);
@@ -211,10 +223,11 @@
     const { ring, bubble, arrow } = run;
     let el = run.el;
     if (el && !shown(el)) {   // the page drew itself again, or the place was closed: look for it again
-      el = run.el = null;
+      el = run.el = null; run.lost = performance.now();
       const { turn, i, spec } = run;
       if (!spec.steps[i].el) queueMicrotask(() => { if (run?.turn === turn) seek(turn, false); });   // it may end this run: not in the middle of drawing
     }
+    if (!el && run.lost && performance.now() - run.lost < 500) return;   // most redraws bring it straight back: do not blink
     const vw = innerWidth, vh = innerHeight, bw = bubble.offsetWidth, bh = bubble.offsetHeight;
     const appear = bubble.style.opacity !== "1";
     if (appear) css(bubble, { opacity: "1" });
@@ -240,6 +253,7 @@
     const under = below + bh < vh - 8, y = under ? below : above > 8 ? above : Math.max(8, vh - bh - 8);
     const x = Math.min(vw - bw - 8, Math.max(8, r.left));
     glide(x, y);
+    if (run.here.style.display !== "none") css(run.here, { visibility: under && top <= 40 ? "hidden" : "visible", top: under ? "-34px" : "auto", bottom: under ? "auto" : "-34px" });
     // The arrow points at the middle of the place, on the side that faces it
     const facing = under || above > 8;
     css(arrow, facing ? {
@@ -316,8 +330,8 @@
       return;
     }
     const turn = run.turn = (run.turn || 0) + 1, step = run.spec.steps[i];
-    run.i = i; run.el = null; clearTimeout(run.timer);
-    fill(false);
+    run.i = i; run.el = null; run.lost = 0; clearTimeout(run.timer);
+    fill(step.target ? "opening" : "");
     try { run.onStep?.(i, run.spec.steps.length); } catch { /* the chat beside it was closed */ }
     if (step.el) {   // a tour: the place is known, and the keyboard stays where the person is typing
       if (!shown(step.el)) return stop();
@@ -341,12 +355,11 @@
       if (el) {
         run.seeking = null;
         if (told) tell(-1);
-        if (missing) fill(false);
         reveal(el, focus);
         return;
       }
       if (!told) { told = true; tell(i); }
-      if (!missing && Date.now() > end) { missing = true; fill(true); }
+      if (!missing && Date.now() > end) { missing = true; fill("missing"); }
       await wait(missing ? 600 : 150);
     }
   }
@@ -355,7 +368,11 @@
       const halo = run.halo;
       setTimeout(() => fx(halo, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.3)" }], { duration: 600, easing: "ease-out" }), 380);
     }
-    run.el = el;
+    run.el = el; run.lost = 0;
+    const step = run.spec.steps[run.i];
+    run.here.textContent = run.labels.here;
+    run.here.style.display = byPress(step, el) ? "block" : "none";
+    if (!step.el) fill("");   // now that it can be done, say what to do
     const r = el.getBoundingClientRect();
     if (r.top < 60 || r.bottom > innerHeight - 140) el.scrollIntoView({ block: "center", behavior: REDUCE.matches ? "auto" : "smooth" });
     if (focus) el.focus?.({ preventScroll: true });
@@ -410,11 +427,13 @@
   function begin(spec, opts) {
     const labels = { ...DEFAULT_LABELS, ...(opts.labels || {}) };
     run = { spec, labels, i: 0, onStep: opts.onStep, onEnd: opts.onEnd, onAway: opts.onAway, onSeek: opts.onSeek, home: opts.home,
-      away: Array.isArray(opts.away) ? opts.away.filter(Number.isInteger) : [], ...layer() };
+      away: Array.isArray(opts.away) ? opts.away.filter(Number.isInteger) : [], ...layer(!spec.steps[0].el) };
     run.onClick = (e) => {
       const step = run?.spec.steps[run.i];
       if (step?.press && e.isTrusted) run.pressed = e.target instanceof Node && step.el.contains(e.target) ? Date.now() : 0;
-      if (!step || step.next !== "click" || !run.el || !(e.target instanceof Node) || !run.el.contains(e.target)) return;
+      if (!e.isTrusted || !step || !(e.target instanceof Node)) return;
+      const el = shown(run.el) ? run.el : step.target && find(step.target);   // pressed right after a redraw, before the light found it again
+      if (!el || !byPress(step, el) || !el.contains(e.target)) return;
       const i = run.i;
       ripple(e.clientX, e.clientY);
       fx(run.ring, [{ scale: 1 }, { scale: 0.95 }, { scale: 1.03 }, { scale: 1 }], { duration: 380, easing: "ease-out" });
@@ -422,7 +441,7 @@
     };
     run.onKey = (e) => { if (e.key === "Escape") stop(); };
     // The person may still correct a value: the list follows the screen
-    run.onInput = () => { if (run?.spec.steps[run.i].list) fill(false); };
+    run.onInput = () => { if (run?.spec.steps[run.i].list) fill(""); };
     addEventListener("input", run.onInput, true); addEventListener("change", run.onInput, true);
     addEventListener("click", run.onClick, true);
     addEventListener("keydown", run.onKey, true);
@@ -432,7 +451,7 @@
   }
 
   // ---------- Handing over to a pack frame ----------
-  let packFrame = null, packOpts = null, packSpec = null, dialogTimer = 0;   // the pack frame that runs the current guide, when the page is a pack
+  let packFrame = null, packOpts = null, packSpec = null, packAt = 0, dialogTimer = 0;   // the pack frame that runs the current guide, when the page is a pack
   /** An add-on may open its dialog in the app, over the pack. The pack cannot see it: the guide goes on in the dialog, and back when it closes. */
   function watchDialog(i) {
     clearInterval(dialogTimer);
@@ -455,20 +474,37 @@
     stopAll();
     const frame = viewFrame();
     if (!frame) return start(spec, opts);
-    packFrame = frame; packOpts = opts; packSpec = spec;
+    packFrame = frame; packOpts = opts; packSpec = spec; packAt = opts.at || 0;
+    frame.setAttribute("data-guiding", "");   // new data must not rebuild the frame under the person (js/core/pack-frame.js)
+    follow(frame);
     const message = { dayshirube: 1, guide: { spec, at: opts.at || 0, labels: opts.labels || {}, away: opts.away || [] } };
-    for (let end = Date.now() + 8000; Date.now() < end && packFrame === frame; await wait(300)) {
+    for (let end = Date.now() + 20000; Date.now() < end && packFrame === frame; await wait(300)) {
       if (frame.dataset.guideAck === "1") return true;
       frame.contentWindow?.postMessage(message, "*");
     }
     return frame.dataset.guideAck === "1";
+  }
+  /** The frame was rebuilt all the same: go on in the new one from the step the person was at. */
+  async function follow(frame) {
+    while (packFrame === frame && frame.isConnected) await wait(300);
+    if (packFrame !== frame) return;
+    let next = null;
+    for (let end = Date.now() + 3000; !next && Date.now() < end && packFrame === frame; await wait(100)) next = viewFrame();
+    if (packFrame !== frame) return;
+    const spec = packSpec, opts = { ...packOpts, at: packAt };
+    if (next?.dataset.packFrame !== frame.dataset.packFrame || next.dataset.packRoute !== frame.dataset.packRoute) return stopAll();   // another screen was opened
+    packOpts = null;
+    runHere(spec, opts);
+  }
+  function release() {
+    packFrame.dataset.guideAck = ""; packFrame.removeAttribute("data-guiding"); packFrame = packOpts = null;
   }
   function stopAll() {
     clearInterval(dialogTimer);
     stop();
     if (packFrame) {
       const end = packOpts?.onEnd;
-      packFrame.dataset.guideAck = ""; packFrame.contentWindow?.postMessage({ dayshirube: 1, guideStop: 1 }, "*"); packFrame = packOpts = null;
+      packFrame.contentWindow?.postMessage({ dayshirube: 1, guideStop: 1 }, "*"); release();
       try { end?.(); } catch { /* the chat beside it was closed */ }
     }
   }
@@ -491,9 +527,9 @@
       if (!e.data || e.data.dayshirube !== 1 || !packFrame || packFrame.contentWindow !== e.source) return;
       if (e.data.guideAck === 1) packFrame.dataset.guideAck = "1";
       else if (Number.isInteger(e.data.guideSeek)) watchDialog(e.data.guideSeek);
-      else if (Number.isInteger(e.data.guideStep)) { clearInterval(dialogTimer); try { packOpts?.onStep?.(e.data.guideStep); } catch { /* closed */ } }
-      else if (Number.isInteger(e.data.guideAway)) { const away = packOpts?.onAway; packFrame.dataset.guideAck = ""; packFrame = packOpts = null; try { away?.(e.data.guideAway); } catch { /* closed */ } }
-      else if (e.data.guideEnd === 1) { const end = packOpts?.onEnd; packFrame.dataset.guideAck = ""; packFrame = packOpts = null; try { end?.(); } catch { /* closed */ } }
+      else if (Number.isInteger(e.data.guideStep)) { clearInterval(dialogTimer); packAt = e.data.guideStep; try { packOpts?.onStep?.(e.data.guideStep); } catch { /* closed */ } }
+      else if (Number.isInteger(e.data.guideAway)) { const away = packOpts?.onAway; release(); try { away?.(e.data.guideAway); } catch { /* closed */ } }
+      else if (e.data.guideEnd === 1) { const end = packOpts?.onEnd; release(); try { end?.(); } catch { /* closed */ } }
     });
   }
 
