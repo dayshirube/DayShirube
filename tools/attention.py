@@ -11,7 +11,7 @@ AI runs in chat-activity.json. One run is one turn.
 
 Kept in .bridge/attention.sqlite3 on this PC for 90 days, one row per turn: ids, agent, model, times of the run, seconds
 and counts. A second table has the stretches of the day with some chat in use, without saying which chat, to see how long the
-person was left alone. No text, titles, keys or times of single actions. Never sent anywhere, and not part of usage statistics.
+person was left alone. A third, written by tools/turn_work.py, has the kind of work and how the AI was chosen. No text, titles, keys or times of single actions. Never sent anywhere, and not part of usage statistics.
 """
 from __future__ import annotations
 
@@ -42,6 +42,9 @@ CREATE INDEX IF NOT EXISTS turns_chat ON turns (chat, started);
 CREATE TABLE IF NOT EXISTS chats (
     chat TEXT PRIMARY KEY, seen_until REAL NOT NULL, voice INTEGER NOT NULL DEFAULT 0,
     {", ".join(f"{c} REAL NOT NULL DEFAULT 0" for c in COMPOSE)});
+CREATE TABLE IF NOT EXISTS work (
+    job TEXT PRIMARY KEY, chat TEXT, started REAL NOT NULL, first INTEGER NOT NULL DEFAULT 0, chosen_by TEXT NOT NULL, chance REAL,
+    depth TEXT, effort TEXT, role TEXT, role_p REAL, kind TEXT, kind_p REAL, pressed INTEGER NOT NULL DEFAULT 0, judge INTEGER);
 CREATE TABLE IF NOT EXISTS busy (since REAL PRIMARY KEY, until REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS person (one INTEGER PRIMARY KEY CHECK (one = 1), since REAL NOT NULL, left_at REAL, away REAL);
 """
@@ -183,6 +186,7 @@ def report(ws: Path, req: dict, *, now: float | None = None) -> dict:
             ask = _ask(db, chat, now) if chat and not beat["left"] else None
             db.execute("DELETE FROM turns WHERE started < ?", (now - KEEP_DAYS * 86400,))
             db.execute("DELETE FROM chats WHERE seen_until < ?", (now - KEEP_DAYS * 86400,))
+            db.execute("DELETE FROM work WHERE started < ?", (now - KEEP_DAYS * 86400,))
             db.execute("DELETE FROM busy WHERE until < ?", (now - KEEP_DAYS * 86400,))
             db.execute("COMMIT")
         except BaseException:
@@ -275,7 +279,7 @@ def cli(ws: Path, argv: list[str]) -> int:
         return 0
     if cmd == "clear" and argv[1:] == ["--yes"]:
         with closing(_open(ws)) as db:
-            db.executescript("DELETE FROM turns; DELETE FROM chats; DELETE FROM person; DELETE FROM busy; VACUUM;")
+            db.executescript("DELETE FROM turns; DELETE FROM chats; DELETE FROM person; DELETE FROM busy; DELETE FROM work; VACUUM;")
         print("計測の記録を消しました")
         return 0
     if cmd == "recent" and len(argv) <= 2 and (len(argv) == 1 or argv[1].isdigit()):
