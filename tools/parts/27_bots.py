@@ -227,6 +227,8 @@ def _slack_message(text: str, reply, key: str) -> None:
         argv += ["--resume", sessions[key]]
     env = dict(os.environ, BRIDGE_HOME=str(ROOT))
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
+    import output_guard
+    output_guard.claude_bot(argv, env, ROOT)
     p = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=900, env=env, stdin=subprocess.DEVNULL)
     try:
         j = json.loads(p.stdout)

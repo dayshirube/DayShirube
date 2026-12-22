@@ -94,11 +94,17 @@ _PLACEHOLDER = re.compile(r"dummy|example|sample|placeholder|change[-_]?me|\byou
                           r"^(?:\w*[-_])?(?:password|passwd|pwd|pw|pass|token|secret|key)s?$", re.I)
 
 
+# The place in a list or the last change seen: an AI sends it back to get the rest.
+_PAGING = re.compile(r"(?:page|next|prev(?:ious)?|continuation|cursor|sync|delta)[-_ ]?token[\"']?\s*[:=]\s*[\"']?$", re.I)
+
+
 def _value(kind: str, line: str, a: int, b: int) -> tuple[int, int] | None:
     """Where the value of a named secret is in its line, or None when the text is not a value."""
     quote = line[a] if line[a] in "\"'" else line[a - 1] if a and line[a - 1] in "\"'" else ""
     if line[a] in "\"'":
         a += 1
+    if _PAGING.search(line[max(0, a - 60):a]):
+        return None
     end = line.find(quote, a) if quote else -1
     if end >= 0:   # a quoted value may hold spaces
         b = end

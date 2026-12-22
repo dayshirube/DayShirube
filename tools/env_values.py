@@ -133,12 +133,15 @@ class Known:
         return self.values.sub(HIDDEN, line) if self.values else line
 
 
-def for_command(command: str, cwd) -> Known | None:
-    """None when the command names no .env file. A file that cannot be read from here makes every setting count."""
+def for_command(command: str, cwd, elsewhere: bool = False) -> Known | None:
+    """None when the command names no .env file. A file that cannot be read from here makes every setting count.
+
+    elsewhere: the file may be on another machine, whatever a file of that name here says (a connector).
+    """
     if ".env" not in command.lower():
         return None
     folders = [str(cwd or "."), *(os.path.join(cwd or ".", os.path.expanduser(p)) for p in _CD.findall(command))]
-    texts, unknown, named = [], False, False
+    texts, unknown, named = [], elsewhere, False
     for word in dict.fromkeys(_WORD.findall(command)):
         if not env_name(re.sub(r"[*?]", "", re.split(r"[/\\]", word)[-1])):
             continue

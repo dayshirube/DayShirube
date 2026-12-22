@@ -2,7 +2,8 @@
 
 Claude Code: every command of the AI runs behind output_shell.sh, failed ones included. Where that cannot be used
 (Windows, or the user has a wrapper of their own) a PostToolUse hook does it for commands that succeed. The same hook
-does it for files and searches (Read, Grep), also for a key file the person allowed, and marks_over_values() keeps the mark from replacing a value in a file.
+does it for files and searches (Read, Grep), also for a key file the person allowed, and for connectors (MCP).
+marks_over_values() keeps the mark from replacing a value in a file. Bots get the same setup from claude_bot().
 Codex: its shells start with codex_shell/, which puts the same wrapper around the AI's commands and leaves the command that
 is approved and shown as it is. Where the shell is neither zsh nor bash (Windows) a PostToolUse hook, trusted for this
 launch only, does it when a command has finished. The user's settings and the trust of their hooks stay as they are.
@@ -28,8 +29,8 @@ SHELL = HERE / "output_shell.sh"
 HOOK = HERE / "output_hook.py"
 PYTHON_ENV = "DAYSHIRUBE_OUTPUT_PYTHON"
 SHELL_ENV = HERE / "codex_shell"
-GUIDANCE = ("コマンドの出力・読んだファイル・検索結果にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない"
-            "（ファイルには元の値が残っている）。.env の値は項目名に関係なくすべて伏せ、名前だけを見せる。この印をファイルや設定に書き戻さず、伏せた行を避けて編集する。"
+GUIDANCE = ("コマンドの出力・読んだファイル・検索結果・外部の接続の結果にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない"
+            "（元の場所には値が残っている）。.env の値は項目名に関係なくすべて伏せ、名前だけを見せる。この印をファイルや設定に書き戻さず、伏せた行を避けて編集する。"
             "値を別の方法で取り出そうとしない。値が必要なら本人に入力してもらう。")
 MARK_REASON = ("This file holds values that were shown to you as [REDACTED]. Writing the mark would erase them, so DayShirube stopped "
                "this change. Use smaller edits that leave those lines alone; if a value itself must change, ask the user to do it.")
@@ -54,8 +55,21 @@ def add_claude(settings: dict, env: dict, cwd) -> None:
         tools = "Read|Grep"
     else:
         tools = "Read|Grep|Bash|PowerShell"
-    hook = {"type": "command", "command": sys.executable, "args": ["-ISB", str(HOOK), "claude"], "timeout": 30}
-    settings.setdefault("hooks", {}).setdefault("PostToolUse", []).append({"matcher": tools, "hooks": [hook]})
+    after = settings.setdefault("hooks", {}).setdefault("PostToolUse", [])
+    after += [{"matcher": m, "hooks": [_claude_hook("claude")]} for m in (tools, "mcp__.*", "ReadMcpResourceTool")]
+
+
+def _claude_hook(kind: str) -> dict:
+    return {"type": "command", "command": sys.executable, "args": ["-ISB", str(HOOK), kind], "timeout": 30}
+
+
+def claude_bot(argv: list[str], env: dict, cwd) -> None:
+    """The same for a Claude Code launch without the hooks of a chat; `argv` has an --append-system-prompt and no --settings."""
+    settings: dict = {}
+    add_claude(settings, env, cwd)
+    settings["hooks"]["PreToolUse"] = [{"matcher": "Edit|Write", "hooks": [{**_claude_hook("edit"), "onFailure": "block"}]}]
+    argv[argv.index("--append-system-prompt") + 1] += "\n\n" + GUIDANCE
+    argv += ["--settings", json.dumps(settings)]
 
 
 def marks_over_values(name: str, inp: dict, cwd) -> bool:
@@ -91,7 +105,7 @@ def codex_env(env: dict) -> dict:
 def _codex_hook() -> list[str]:
     argv = [sys.executable, "-ISB", str(HOOK), "codex"]
     command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
-    return ["-c", f'hooks.PostToolUse=[{{matcher="Bash",hooks=[{{type="command",command={json.dumps(command, ensure_ascii=False)},timeout=30}}]}}]']
+    return ["-c", f'hooks.PostToolUse=[{{matcher="Bash|mcp__.*|read_mcp_resource",hooks=[{{type="command",command={json.dumps(command, ensure_ascii=False)},timeout=30}}]}}]']
 
 
 def _ask_codex(exe: str, options: list[str]) -> dict | None:

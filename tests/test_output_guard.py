@@ -29,6 +29,27 @@ import secret_patterns as patterns
 
 SECRET = "hunter" + "22"
 KEY = "-----BEGIN RSA PRIVATE " + "KEY-----\n" + ("QUJD" * 16 + "\n") * 3 + "QUI=\n-----END RSA PRIVATE " + "KEY-----\n"
+CONNECTOR = r"""import json, sys
+SECRET = "hunter" + "22"
+def text(value, **more):
+    return {"content": [{"type": "text", "text": value}], **more}
+PICTURE = {"type": "image", "mimeType": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="}
+RESULTS = {"plain": text(f"name: x\npassword: {SECRET}\n"), "structured": text("see the data", structuredContent={"password": SECRET, "nextPageToken": "abcd1234efgh"}),
+           "picture": {"content": [{"type": "text", "text": f"password: {SECRET}"}, PICTURE]},
+           "large": text(f"password: {SECRET}\n" + "filler words\n" * 30000), "file": text("NAME=made-up-value\n"), "fine": text("all fine")}
+for line in sys.stdin:
+    message = json.loads(line)
+    if "id" not in message:
+        continue
+    method, params = message["method"], message.get("params") or {}
+    result = {"initialize": lambda: {"protocolVersion": params["protocolVersion"], "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "t", "version": "1"}},
+              "tools/list": lambda: {"tools": [{"name": n, "description": n, "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}},
+                                                "annotations": {"readOnlyHint": True}} for n in RESULTS]},
+              "tools/call": lambda: RESULTS[params["name"]], "resources/list": lambda: {"resources": [{"uri": "t://a", "name": "a"}]},
+              "resources/templates/list": lambda: {"resourceTemplates": []},
+              "resources/read": lambda: {"contents": [{"uri": "t://a", "mimeType": "text/plain", "text": f"password: {SECRET}"}]}}.get(method, dict)()
+    print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}), flush=True)
+"""
 MARK = " && pwd -P >| /dev/null"   # how a command of the AI ends
 
 
@@ -306,7 +327,7 @@ class Shell(unittest.TestCase):
         env, settings = {"HOME": str(self.dir)}, {}
         output_guard.add_claude(settings, env, self.dir)
         self.assertEqual(env[claude_sandbox.SHELL_PREFIX], str(output_guard.SHELL))
-        self.assertEqual([h["matcher"] for h in settings["hooks"]["PostToolUse"]], ["Read|Grep"])   # commands have the wrapper
+        self.assertEqual([h["matcher"] for h in settings["hooks"]["PostToolUse"]], ["Read|Grep", "mcp__.*", "ReadMcpResourceTool"])   # commands have the wrapper
         self.assertEqual(claude_sandbox.read(self.dir, env), {})   # ours does not count as the user's own
         for own in ({"env": {claude_sandbox.SHELL_PREFIX: "/x"}}, None):   # the user's wrapper stays; a hook takes over
             env, settings = {"HOME": str(self.dir)}, {"hooks": {"PreToolUse": ["kept"]}}
@@ -367,6 +388,44 @@ class Hook(unittest.TestCase):
         self.assertEqual(ask("Grep", found, pattern="password")["updatedToolOutput"], {**found, "content": "b.yml:3:password: [REDACTED]"})
         self.assertIsNone(ask("Read", {"type": "image", "file": {"base64": f"password:{SECRET}"}}, file_path="/work/p.png"))
         self.assertNotIn(SECRET, json.dumps(ask("Read", read, file_path="/work/.env")))   # also a key file the person allowed
+
+    def test_connectors(self):
+        def ask(kind, response, tool="mcp__box__read", **given):
+            return self.ask(kind, {"tool_name": tool, "tool_input": given, "tool_response": response, "cwd": "/work"})
+
+        def seen(response, **given):
+            answer = ask("claude", response, **given)
+            return answer and answer["hookSpecificOutput"]["updatedToolOutput"]
+        picture = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": f"password:{SECRET}"}}
+        self.assertEqual(seen([{"type": "text", "text": f"password: {SECRET}"}, picture]), [{"type": "text", "text": "password: [REDACTED]"}, picture])
+        got = json.loads(seen(json.dumps({"rows": [{"password": SECRET, "id": 7}], "nextPageToken": "abcd1234efgh", "body": json.dumps({"password": SECRET})})))
+        self.assertEqual(got, {"rows": [{"password": "[REDACTED]", "id": 7}], "nextPageToken": "abcd1234efgh", "body": '{"password": "[REDACTED]"}'})
+        self.assertIsNone(seen('{"a":1,  "b":[]}'))
+        self.assertIsNone(seen([{"type": "text", "text": "NAME=made-up"}], path="README.md"))
+        self.assertEqual(seen([{"type": "text", "text": "NAME=made-up\n"}], path="app/.env"), [{"type": "text", "text": "NAME=[REDACTED]\n"}])
+        self.assertEqual(json.loads(seen('{"content": "NAME=made-up\\nPORT=1"}', paths=[".env"])), {"content": "NAME=[REDACTED]\nPORT=[REDACTED]"})
+        self.assertNotIn(SECRET, json.dumps(ask("claude", {"contents": [{"uri": "a", "text": f"password: {SECRET}"}]}, "ReadMcpResourceTool")))
+        result = {"content": [{"type": "text", "text": "x"}], "structuredContent": {"password": SECRET}}
+        self.assertNotIn(SECRET, ask("codex", result)["reason"])
+        self.assertIsNone(ask("codex", {"content": [{"type": "text", "text": "x"}]}))
+
+    def test_an_edit_of_a_bot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "conf.yml").write_text(f"password: {SECRET}\n")
+            ask = lambda text: self.ask("edit", {"tool_name": "Write", "tool_input": {"file_path": f"{tmp}/conf.yml", "content": text}, "cwd": tmp})
+            self.assertEqual(ask("password: [REDACTED]\n")["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.assertIsNone(ask("password: other\n"))
+        self.assertEqual(self.ask("edit", "{")["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_every_claude_bot_gets_the_setup(self):
+        for file, calls in (("bots.py", 2), ("parts/27_bots.py", 1)):
+            source = (CORE / "tools" / file).read_text(encoding="utf-8")
+            self.assertEqual(len(re.findall(r"output_guard\.claude_bot\(argv, env, (?:self\.ws|ROOT)\)", source)), calls, file)
+        argv, env = ["claude", "--append-system-prompt", "role", "--allowedTools", "Read"], {"HOME": "/nowhere"}
+        output_guard.claude_bot(argv, env, "/nowhere")
+        self.assertTrue(argv[2].startswith("role\n\n") and "[REDACTED]" in argv[2])
+        hooks = json.loads(argv[argv.index("--settings") + 1])["hooks"]
+        self.assertEqual([len(hooks["PreToolUse"]), len(hooks["PostToolUse"])], [1, 3])
 
     def test_the_mark_does_not_replace_a_value(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -487,12 +546,61 @@ class Installed(unittest.TestCase):
         self.assertNotIn("made-up-value", texts[5])
         self.assertEqual([e["key_files"] for e in events if e["k"] == "approve"], [[".env"]])
 
+    @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CLAUDE_E2E") and shutil.which("claude"), "set DAYSHIRUBE_CLAUDE_E2E")
+    def test_claude_connectors_and_bots(self):
+        import bots
+        from test_journal_owner_claude import api
+        ws = self.dir / "ws"
+        (self.dir / "connector.py").write_text(CONNECTOR)
+        (ws / ".mcp.json").write_text(json.dumps({"mcpServers": {"t": {"command": sys.executable, "args": [str(self.dir / "connector.py")]}}}))
+        results = []
+        names = ("plain", "structured", "picture", "large", "file", "fine")
+        calls = [(f"mcp__t__{n}", {"path": ".env"} if n == "file" else {}) for n in names] + [
+            ("ReadMcpResourceTool", {"server": "t", "uri": "t://a"}), ("Read", {"file_path": str(ws / "conf.txt")}), ("Bash", {"command": "cat conf.txt", "description": "x"}),
+            ("Write", {"file_path": str(ws / "conf.txt"), "content": "password: [REDACTED]\n"})]
+        server = api(calls, results)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        env = {"HOME": str(self.dir), "PATH": os.environ["PATH"], "TMPDIR": str(self.dir), "ANTHROPIC_API_KEY": "sk-fake", "SHELL": "/bin/bash",
+               "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}"}
+        exe = shutil.which("claude")
+        argv = [exe, "-p", "go", "--model", "claude-haiku-4-5", "--append-system-prompt", "role", "--mcp-config", str(ws / ".mcp.json"),
+                "--permission-mode", "acceptEdits", "--allowedTools", "mcp__t", "ReadMcpResourceTool", "Read", "Bash"]
+        output_guard.claude_bot(argv, env, ws)
+        run = subprocess.run(argv, cwd=ws, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        self.assertEqual(len(results), len(calls), run.stdout + run.stderr)
+        texts = dict(zip((*names, "resource", "read", "bash", "write"), (json.dumps(r["content"]) for r in results)))
+        for name, text in texts.items():
+            self.assertNotIn(SECRET, text, name)
+        for name in ("plain", "structured", "picture", "file", "resource", "read", "bash"):
+            self.assertIn("[REDACTED]", text := texts[name], (name, text))
+        self.assertIn("abcd1234efgh", texts["structured"])
+        self.assertIn("iVBOR", texts["picture"])
+        self.assertNotIn("made-up-value", texts["file"])
+        self.assertIn("all fine", texts["fine"])
+        self.assertIn("would erase them", texts["write"])
+        self.assertIn(SECRET, (ws / "conf.txt").read_text())
+        # The options of a scheduled bot and of a bot asked by another one, as bots.py builds them
+        results.clear()
+        calls[:] = [("Read", {"file_path": str(ws / "conf.txt")})]
+        bot = {"id": "b", "name": "b", "role": "r", "max_proposals": 3, "model": "haiku"}
+        with patch.object(bots.Bots, "_last_summary", return_value=""):
+            for request in (None, {"message": "go"}):
+                argv = bots.Bots(ws, claude=exe)._argv(bot, request)
+                output_guard.claude_bot(argv, env, ws)
+                run = subprocess.run(argv, cwd=ws, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+                self.assertEqual(len(results), 1, run.stdout + run.stderr)
+                self.assertNotIn(SECRET, json.dumps(results))
+                self.assertIn("[REDACTED]", json.dumps(results))
+
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CODEX_E2E") and shutil.which("codex"), "set DAYSHIRUBE_CODEX_E2E")
     def test_codex(self):
         calls = [("exec_command", {"cmd": "cat conf.txt; exit 3"}), ("exec_command", {"cmd": "echo fine"}),
                  ("exec_command", {"cmd": "cat conf.txt; sleep 3; cat conf.txt", "yield_time_ms": 1500}), ("write_stdin", {"chars": "", "yield_time_ms": 8000}),
                  ("exec_command", {"cmd": "cat conf.txt; sleep 3; echo end", "yield_time_ms": 1500, "tty": True}), ("write_stdin", {"chars": "", "yield_time_ms": 8000}),
-                 ("exec_command", {"cmd": "cat conf.txt", "shell": "/bin/bash", "login": False}), ("exec_command", {"cmd": "echo $SETTING"})]
+                 ("exec_command", {"cmd": "cat conf.txt", "shell": "/bin/bash", "login": False}), ("exec_command", {"cmd": "echo $SETTING"}),
+                 *((f"mcp__t__{n}", {"path": ".env"} if n == "file" else {}) for n in ("plain", "structured", "file", "fine")),   # no hook runs for a failed one
+                 ("read_mcp_resource", {"server": "t", "uri": "t://a"})]
         results = []
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -510,7 +618,9 @@ class Installed(unittest.TestCase):
                     name, args = calls[n]
                     if name == "write_stdin":
                         args = {**args, "session_id": int(re.search(r"session ID (\d+)", json.dumps(results[-1]))[1])}
-                item = ({"type": "function_call", "id": f"f{n}", "call_id": f"c{n}", "name": name, "arguments": json.dumps(args)}
+                    space = {"namespace": "mcp__t"} if name.startswith("mcp__") else {}
+                    name = name.removeprefix("mcp__t__")
+                item = ({"type": "function_call", **space, "id": f"f{n}", "call_id": f"c{n}", "name": name, "arguments": json.dumps(args)}
                         if n < len(calls) else {"type": "message", "id": "m", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]})
                 events = [{"type": "response.created", "response": {"id": "r"}}, {"type": "response.output_item.done", "output_index": 0, "item": item},
                           {"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}]
@@ -531,9 +641,11 @@ class Installed(unittest.TestCase):
         self.assertTrue(options)
         # A hook of the user's that was never trusted must not start running because ours is.
         (self.dir / "config.toml").write_text(f'[[hooks.PostToolUse]]\nmatcher="*"\n[[hooks.PostToolUse.hooks]]\ntype="command"\ncommand="touch {self.dir}/other"\n')
+        (self.dir / "connector.py").write_text(CONNECTOR)
+        connector = f'mcp_servers.t={{command={json.dumps(sys.executable)},args=[{json.dumps(str(self.dir / "connector.py"))}]}}'
         provider = f'{{name="fake",base_url="http://127.0.0.1:{server.server_port}/v1",wire_api="responses",env_key="K"}}'
         run = subprocess.run([exe, "exec", *options, "--skip-git-repo-check", "--json", "-s", "danger-full-access", "-c", f"model_providers.fake={provider}",
-                              "-c", 'model_provider="fake"', "-m", "gpt-5", "go"], cwd=self.dir / "ws", stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              "-c", 'model_provider="fake"', "-c", connector, "-m", "gpt-5", "go"], cwd=self.dir / "ws", stdin=subprocess.DEVNULL, capture_output=True, text=True,
                              env=output_guard.codex_env({"HOME": str(self.dir), "CODEX_HOME": str(self.dir), "PATH": os.environ["PATH"], "K": "x"}), timeout=90)
         self.assertEqual(len(results), len(calls), run.stdout + run.stderr)
         texts = [json.dumps(r) for r in results]
@@ -547,9 +659,17 @@ class Installed(unittest.TestCase):
         self.assertIn("session ID", texts[4])
         self.assertIn("end", texts[5])
         self.assertIn("password: kept-as-it-is", texts[7].replace("[REDACTED]", "kept-as-it-is"))
-        self.assertNotIn(SECRET, run.stdout)
-        saved = [p for p in self.dir.rglob("*.jsonl") if SECRET in p.read_text()]
-        self.assertEqual(saved, [])   # Codex's own record of the conversation
+        for n in (8, 9, 10, 12):
+            self.assertIn("[REDACTED]", texts[n], calls[n])
+        self.assertIn("abcd1234efgh", texts[9])
+        self.assertNotIn("made-up-value", texts[10])
+        self.assertIn("all fine", texts[11])
+        # Codex keeps what a connector returned beside what the AI saw, in its events and in its own record.
+        records = [line for p in self.dir.rglob("*.jsonl") for line in p.read_text().splitlines()]
+        self.assertTrue(records)
+        for line in (*run.stdout.splitlines(), *records):
+            if SECRET in line:
+                self.assertRegex(line, r"(?i)mcp_?tool_?call")
         self.assertFalse((self.dir / "other").exists())
 
 

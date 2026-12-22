@@ -33,6 +33,7 @@ import bot_meeting
 import bot_quiet
 import chat_approve
 import chat_quota
+import output_guard
 from secrets_vault import agent_env, redact, redact_record
 
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -408,6 +409,7 @@ class Bots:
                 argv[2] = "今朝の bot の結果をまとめてください。"
             for index in (2, argv.index("--append-system-prompt") + 1):
                 argv[index] = redact(argv[index])
+            output_guard.claude_bot(argv, env, self.ws)
             p = subprocess.Popen(argv, cwd=self.ws, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  text=True, env=env, start_new_session=True)
             with self.lock:
@@ -709,6 +711,8 @@ class Bots:
             exe = Path(argv[0])
             dirs = [str(exe.resolve().parent), str(exe.parent), str(Path.home() / ".local" / "bin")]
             env["PATH"] = os.pathsep.join(dict.fromkeys(dirs)) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
+            if agent == "claude":
+                output_guard.claude_bot(argv, env, self.ws)
             if isinstance(stdin, dict):   # Codex（App Server）
                 p = None
                 j = _run_codex_turn(argv, self.ws, env, stdin, ask["ap"] if ask else None)
@@ -931,7 +935,6 @@ def _run_codex_turn(argv: list[str], cwd: Path, env: dict, turn: dict, approvals
     """Codex App Server の1ターン（チャットと同じ codex_chat.events）。許可の要求は承認カードで本人に聞く"""
     import tempfile
     import codex_chat
-    import output_guard
     state, final, answer, error, session = {}, None, "", "", None
     with tempfile.TemporaryFile("w+") as stderr:
         p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
