@@ -42,16 +42,25 @@ def files(cwd, env) -> list[Path]:
     return list(dict.fromkeys(out))
 
 
+def own_prefix(cwd, env) -> bool:
+    """True when commands already go through a wrapper that is not DayShirube's (output_guard.py), or it is unclear."""
+    import output_guard
+    if env.get(SHELL_PREFIX) not in (None, "", str(output_guard.SHELL)):
+        return True
+    try:
+        return any(SHELL_PREFIX in (json.loads(p.read_text(encoding="utf-8")).get("env") or {}) for p in files(cwd, env) if p.exists())
+    except (OSError, ValueError, AttributeError, TypeError):
+        return True
+
+
 def read(cwd, env) -> dict | None:
     """The user's merged top-level sandbox keys ({} when unset). None when the settings are unclear."""
-    if env.get(SHELL_PREFIX):
+    if own_prefix(cwd, env):
         return None
     merged: dict = {}
     try:
         for path in files(cwd, env):
             data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-            if SHELL_PREFIX in (data.get("env") or {}):
-                return None
             merged.update(data.get("sandbox") or {})
     except (OSError, ValueError, AttributeError, TypeError):
         return None

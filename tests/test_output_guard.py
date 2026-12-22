@@ -1,0 +1,287 @@
+"""Secrets in command output are hidden before the AI of a chat sees them (tools/output_guard.py).
+
+DAYSHIRUBE_CLAUDE_E2E=1 and DAYSHIRUBE_CODEX_E2E=1 also drive the installed CLIs against a local stand-in for the API.
+"""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
+import http.server
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+CORE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CORE / "tools"))
+sys.path.insert(0, str(CORE / "tests"))
+import claude_sandbox
+import journal_owner
+import output_guard
+import secret_patterns as patterns
+
+SECRET = "hunter" + "22"
+KEY = "-----BEGIN RSA PRIVATE " + "KEY-----\n" + ("QUJD" * 16 + "\n") * 3 + "QUI=\n-----END RSA PRIVATE " + "KEY-----\n"
+MARK = " && pwd -P >| /dev/null"   # how a command of the AI ends
+
+
+class Shapes(unittest.TestCase):
+    def test_values_are_hidden(self):
+        for line in ("DB_PASSWORD=correcthorse", "password: hunter22", 'password: "two words here",', '"authToken": "ab12-cdef-99"',
+                     "postgres://me:s3cretpw@db/x", "API_KEY = 'abcd1234efgh'", "export AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG",
+                     "パスワード: tiger-2291", "app.env:3:SECRET_KEY=0123abcdEF99zz", "password = 'p(ss)w$rd'", "AccountKey=abcdEFGH1234==;x",
+                     "found gh" + "p_" + "a1" * 20 + " here"):
+            with self.subTest(line=line):
+                self.assertIn("[REDACTED]", patterns.hide_output(line))
+        self.assertNotIn("words", patterns.hide_output('password: "two words here"'))
+
+    def test_source_code_and_folders_stay(self):
+        for line in ("PWD=/work/app-1", "OLDPWD=/a/b", "pwd: ~/work", "password = get_password(user)", "token = secrets.token_urlsafe(32)",
+                     "password=self.password,", "{ password: form.password.value }", "password = os.environ['X']", "token: args.token",
+                     "password: string;", "パスワード: 4文字以上にしてください", 'password: "your-password"', "if password == expected:",
+                     "token=${TOKEN_VALUE_X}", "password=password", "def f(password=None, token=None):", 'secret: ["a", "b"]'):
+            with self.subTest(line=line):
+                self.assertEqual(patterns.hide_output(line), line)
+
+    def test_private_keys_whole_cut_and_numbered(self):
+        whole = patterns.hide_output(KEY + "after\n")
+        numbered = patterns.hide_output("".join(f"{i:6}\t{line}\n" for i, line in enumerate((KEY + "after").split("\n"))))
+        cut = patterns.hide_output("".join(KEY.splitlines(True)[:3]))
+        for text in (whole, numbered, cut, patterns.hide_output("x " + KEY.replace("\n", "\\n"))):
+            self.assertNotIn("QUJD", text)
+            self.assertNotIn("QUI=", text)
+            self.assertIn("[REDACTED]", text)
+        self.assertIn("after", whole)
+        self.assertIn("after", numbered)
+
+    def test_pieces_give_the_same_result(self):
+        data = (KEY + "パスワード: tiger-2291\nplain 日本語\n\x80".encode("utf-8", "surrogatepass").decode("utf-8", "surrogatepass")).encode() + b"\xff\n"
+        whole = patterns.Output()
+        want = whole.feed(data) + whole.close()
+        for size in (1, 7, 50):
+            output = patterns.Output()
+            got = b"".join(output.feed(data[i:i + size]) for i in range(0, len(data), size)) + output.close()
+            self.assertEqual(got, want)
+
+    def test_an_unfinished_line_is_shown_and_still_checked(self):
+        output = patterns.Output()
+        self.assertEqual((output.feed(b"password: "), output.idle()), (b"", b"password: "))
+        self.assertEqual(output.feed(SECRET.encode() + b"\n"), b"[REDACTED]\n")
+
+    def test_a_failed_check_withholds_the_output(self):
+        with patch.object(patterns, "find_raw", side_effect=RuntimeError):
+            self.assertNotIn(SECRET, patterns.hide_output(f"password: {SECRET}"))
+
+
+@unittest.skipIf(os.name == "nt", "the shell wrapper is for macOS and Linux")
+class Shell(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.env = {**os.environ, output_guard.PYTHON_ENV: sys.executable}
+
+    def run_(self, command, **kwargs):
+        return subprocess.run([str(output_guard.SHELL), command + kwargs.pop("mark", MARK)], env=self.env, cwd=self.dir,
+                              capture_output=True, timeout=20, **kwargs)
+
+    def test_status_and_streams(self):
+        done = self.run_(f"eval 'echo ok; echo password: {SECRET} >&2; exit 3'")
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (3, b"ok\n", b"password: [REDACTED]\n"))
+        self.assertEqual(self.run_("eval 'kill -TERM $$'").returncode, -signal.SIGTERM)
+        self.assertEqual(self.run_("eval cat", input=b"stdin\n").stdout, b"stdin\n")
+
+    def test_order_is_kept_in_a_shared_file(self):
+        with (self.dir / "out").open("wb") as out:
+            subprocess.run([str(output_guard.SHELL), "eval 'for i in 1 2 3; do echo o$i; echo e$i >&2; done'" + MARK], env=self.env,
+                           stdout=out, stderr=out, timeout=20)
+        self.assertEqual((self.dir / "out").read_text().split(), ["o1", "e1", "o2", "e2", "o3", "e3"])
+
+    def test_large_and_binary_output_is_complete(self):
+        blob = bytes(range(256)) * 8000
+        (self.dir / "blob").write_bytes(blob)
+        self.assertEqual(len(self.run_("cat blob").stdout), len(blob))
+
+    def test_a_background_program_does_not_hold_the_command(self):
+        with (self.dir / "out").open("wb") as out:
+            began = time.monotonic()
+            subprocess.run([str(output_guard.SHELL), f"eval '(sleep 2; echo password: {SECRET}) & echo now'" + MARK], env=self.env,
+                           stdout=out, stderr=out, timeout=20)
+            self.assertLess(time.monotonic() - began, 1.8)
+        self.assertEqual((self.dir / "out").read_text(), "now\n")
+        deadline = time.monotonic() + 10
+        while "password" not in (self.dir / "out").read_text() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertEqual((self.dir / "out").read_text(), "now\npassword: [REDACTED]\n")
+
+    def test_stopping_reaches_the_command(self):
+        proc = subprocess.Popen([str(output_guard.SHELL), "echo up; exec sleep 30" + MARK], env=self.env, stdout=subprocess.PIPE)
+        self.assertEqual(proc.stdout.readline(), b"up\n")
+        proc.terminate()
+        self.assertEqual(proc.wait(10), -signal.SIGTERM)
+        proc.stdout.close()
+
+    def test_hooks_and_servers_run_as_they_are(self):
+        self.assertIn(SECRET.encode(), self.run_(f"echo password: {SECRET}", mark="").stdout)
+
+    def test_nothing_runs_without_the_check(self):
+        self.env[output_guard.PYTHON_ENV] = "/nonexistent"
+        self.assertNotEqual(self.run_("touch ran").returncode, 0)
+        self.assertFalse((self.dir / "ran").exists())
+
+    def test_launch_setup(self):
+        env, settings = {"HOME": str(self.dir)}, {}
+        output_guard.add_claude(settings, env, self.dir)
+        self.assertEqual((env[claude_sandbox.SHELL_PREFIX], settings), (str(output_guard.SHELL), {}))
+        self.assertEqual(claude_sandbox.read(self.dir, env), {})   # ours does not count as the user's own
+        for own in ({"env": {claude_sandbox.SHELL_PREFIX: "/x"}}, None):   # the user's wrapper stays; a hook takes over
+            env, settings = {"HOME": str(self.dir)}, {"hooks": {"PreToolUse": ["kept"]}}
+            if own:
+                (self.dir / ".claude").mkdir()
+                (self.dir / ".claude/settings.json").write_text(json.dumps(own))
+            else:
+                (self.dir / ".claude/settings.json").unlink()
+                env[claude_sandbox.SHELL_PREFIX] = "/x"
+            before = dict(env)
+            output_guard.add_claude(settings, env, self.dir)
+            self.assertEqual(env, before)
+            self.assertEqual(settings["hooks"]["PreToolUse"], ["kept"])
+            self.assertEqual(settings["hooks"]["PostToolUse"][0]["matcher"], "Bash|PowerShell")
+
+    @unittest.skipUnless(sys.platform == "darwin", "bookkeeping protection is for macOS")
+    def test_the_bookkeeping_wrapper_runs_it_inside(self):
+        with patch.object(journal_owner, "check_tree"):
+            env = {**self.env, claude_sandbox.SHELL_PREFIX: str(output_guard.SHELL), journal_owner.CHANNEL: "/x"}
+            _, made = journal_owner.claude_command(self.dir, ["claude"], env, self.dir)
+        text = Path(made[claude_sandbox.SHELL_PREFIX]).read_text()
+        self.assertEqual(text.count(f'{output_guard.SHELL} "$1"'), 2)
+        self.assertNotIn('"$run" -c', text)
+
+
+class Hook(unittest.TestCase):
+    def ask(self, kind, response):
+        done = subprocess.run([sys.executable, "-ISB", str(output_guard.HOOK), kind], capture_output=True, text=True, timeout=20,
+                              input=response if isinstance(response, str) else json.dumps(response))
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        return json.loads(done.stdout) if done.stdout else None
+
+    def test_codex(self):
+        self.assertIsNone(self.ask("codex", {"tool_response": "fine"}))
+        answer = self.ask("codex", {"tool_response": f"a\npassword: {SECRET}\n"})
+        self.assertEqual(answer["decision"], "block")
+        self.assertIn("a\npassword: [REDACTED]\n", answer["reason"])
+
+    def test_claude_keeps_the_shape(self):
+        result = {"stdout": f"password: {SECRET}", "stderr": "", "interrupted": False, "isImage": False}
+        answer = self.ask("claude", {"tool_response": result})["hookSpecificOutput"]
+        self.assertEqual(answer["updatedToolOutput"], {**result, "stdout": "password: [REDACTED]"})
+
+    def test_a_broken_event_withholds_the_output(self):
+        self.assertIn("could not check", self.ask("codex", "{")["reason"])
+        self.assertIn("could not check", self.ask("claude", "{}")["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
+
+    def test_a_codex_that_cannot_be_asked_still_starts(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(output_guard, "_codex", {}), patch.object(sys, "stderr"):
+            fake = Path(tmp) / "codex"
+            fake.write_text("#!/bin/sh\nexit 1\n")
+            fake.chmod(0o755)
+            self.assertEqual(output_guard.codex_options(str(fake)), [])
+            self.assertEqual(output_guard.codex_options(str(fake.with_name("missing"))), [])
+
+
+@outside_sandbox
+class Installed(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name).resolve()
+        (self.dir / "ws").mkdir()
+        (self.dir / "ws/conf.txt").write_text(f"name=x\npassword: {SECRET}\n")
+
+    @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CLAUDE_E2E") and shutil.which("claude"), "set DAYSHIRUBE_CLAUDE_E2E")
+    def test_claude(self):
+        from test_journal_owner_claude import api
+        commands = ["cat conf.txt", "cat conf.txt; exit 3", "cat conf.txt >&2; exit 4", "cat conf.txt; seq 1 9000", "echo fine"]
+        for wrapper in (True, False):
+            with self.subTest(wrapper=wrapper):
+                results = []
+                server = api([("Bash", {"command": c, "description": "x"}) for c in commands], results)
+                self.addCleanup(server.server_close)
+                self.addCleanup(server.shutdown)
+                env = {"HOME": str(self.dir), "PATH": os.environ["PATH"], "SHELL": os.environ.get("SHELL", "/bin/bash"), "TMPDIR": str(self.dir),
+                       "ANTHROPIC_API_KEY": "sk-fake", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                       "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}"}
+                settings = {"bashOutputMaxChars": 10_000}
+                with patch.object(output_guard, "_shell_ready", return_value=wrapper):
+                    output_guard.add_claude(settings, env, self.dir / "ws")
+                run = subprocess.run([shutil.which("claude"), "-p", "go", "--model", "claude-haiku-4-5", "--output-format", "stream-json", "--verbose",
+                                      "--allowedTools", "Bash", "--settings", json.dumps(settings)], cwd=self.dir / "ws", env=env,
+                                     stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+                self.assertEqual(len(results), len(commands), run.stdout + run.stderr)
+                for command, result in zip(commands, results):
+                    text = json.dumps(result["content"])
+                    failed = "exit" in command
+                    self.assertEqual(bool(result.get("is_error")), failed, (command, text))
+                    if command == "echo fine":
+                        self.assertIn("fine", text)
+                    elif wrapper or not failed:   # a hook cannot change the output of a failed command
+                        self.assertNotIn(SECRET, text, command)
+                        self.assertIn("[REDACTED]", text, command)
+                if wrapper:
+                    self.assertNotIn(SECRET, run.stdout)
+
+    @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CODEX_E2E") and shutil.which("codex"), "set DAYSHIRUBE_CODEX_E2E")
+    def test_codex(self):
+        commands = ["cat conf.txt", "cat conf.txt; exit 3", "echo fine"]
+        results = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.send_error(404)
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                results[:] = [i["output"] for i in body["input"] if i.get("type") == "function_call_output"]
+                n = len(results)
+                item = ({"type": "function_call", "id": f"f{n}", "call_id": f"c{n}", "name": "exec_command", "arguments": json.dumps({"cmd": commands[n]})}
+                        if n < len(commands) else {"type": "message", "id": "m", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]})
+                events = [{"type": "response.created", "response": {"id": "r"}}, {"type": "response.output_item.done", "output_index": 0, "item": item},
+                          {"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}]
+                data = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        exe = shutil.which("codex")
+        options = output_guard.codex_options(exe)
+        self.assertTrue(options)
+        # A hook of the user's that was never trusted must not start running because ours is.
+        (self.dir / "config.toml").write_text(f'[[hooks.PostToolUse]]\nmatcher="*"\n[[hooks.PostToolUse.hooks]]\ntype="command"\ncommand="touch {self.dir}/other"\n')
+        provider = f'{{name="fake",base_url="http://127.0.0.1:{server.server_port}/v1",wire_api="responses",env_key="K"}}'
+        run = subprocess.run([exe, "exec", *options, "--skip-git-repo-check", "--json", "-s", "danger-full-access", "-c", f"model_providers.fake={provider}",
+                              "-c", 'model_provider="fake"', "-m", "gpt-5", "go"], cwd=self.dir / "ws", stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                             env={"HOME": str(self.dir), "CODEX_HOME": str(self.dir), "PATH": os.environ["PATH"], "K": "x"}, timeout=90)
+        self.assertEqual(len(results), len(commands), run.stdout + run.stderr)
+        for text in results[:2]:
+            self.assertNotIn(SECRET, json.dumps(text))
+            self.assertIn("[REDACTED]", json.dumps(text))
+        self.assertIn("fine", json.dumps(results[2]))
+        self.assertFalse((self.dir / "other").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -313,7 +313,7 @@ WRAPPER = """#!/bin/bash -p
 run=/bin/bash
 case "$1" in *"/shell-snapshots/snapshot-zsh-"*) run=/bin/zsh;; esac
 if /usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null; then
-  exec {sandbox} "$run" -c "$1"
+  exec {sandbox} {inner}
 fi
 for path in {protected}; do
   if [ -w "$path" ]; then
@@ -321,7 +321,7 @@ for path in {protected}; do
     exit 126
   fi
 done
-exec "$run" -c "$1"
+exec {inner}
 """
 
 
@@ -330,7 +330,10 @@ def claude_command(ws, argv, env, folder):
     folder = folder.resolve()
     wrapper = folder/"shell"
     protected, sandbox = profile(ws, [wrapper])
-    wrapper.write_text(WRAPPER.format(sandbox=shlex.join(sandbox), protected=shlex.join(map(str,protected))),
+    # The wrapper that hides secrets in the output (output_guard.py), when this chat has it, runs inside ours.
+    inner = env.get(claude_sandbox.SHELL_PREFIX)
+    inner = f'{shlex.quote(inner)} "$1"' if inner else '"$run" -c "$1"'
+    wrapper.write_text(WRAPPER.format(sandbox=shlex.join(sandbox), protected=shlex.join(map(str,protected)), inner=inner),
                        encoding="utf-8")
     wrapper.chmod(0o500)
     argv = list(argv)

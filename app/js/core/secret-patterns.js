@@ -1,4 +1,4 @@
-/* Written by `python3 tools/secrets_vault.py patterns` from PATTERNS there. Do not edit. */
+/* Written by `python3 tools/secrets_vault.py patterns` from PATTERNS in tools/secret_patterns.py. Do not edit. */
 "use strict";
 
 const SECRET_PATTERNS = [

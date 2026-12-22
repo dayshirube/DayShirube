@@ -5,7 +5,7 @@
 - メモの本文には参照 `🔒name` または `🔒『日本語の名前』` だけを書く。AI が読むのはこの参照だけ。
 - 画面（メモ帳）は、参照を ●●●● で出し、「表示」「コピー」で値を取りにくる（/api/secrets）。
 - メモの保存のときに、本文に生の秘密（ghp_…・AKIA…・AccountKey=…・password: … など）が混ざっていたら、
-  自動で保管庫へ移して参照に置き換える（mask_text）。見分け方の正規表現は画面の貼り付けの検出にも渡す（PATTERNS）。
+  自動で保管庫へ移して参照に置き換える（mask_text）。見分け方の正規表現（secret_patterns.py の PATTERNS）は画面の貼り付けの検出にも渡す。
 
 - 鍵（任意）: パスワードを決めると、画面から値を取り出す・消す前にパスワードを聞く（lock_*）。
   一度開けたら決めた分数だけ開いたまま（serve の中だけ覚える。serve が起動し直すと閉じる）。
@@ -28,58 +28,9 @@ from pathlib import Path
 
 import yaml
 
+from secret_patterns import NAME_RE, PATTERNS, REF_RE, STRIPE_VALUE, find_raw
+
 FILE_NAME = "secrets.private.yaml"
-ASCII_NAME = r"[A-Za-z0-9](?:[.-]?[A-Za-z0-9]){0,59}"
-NAME_CHAR = r"[A-Za-z0-9ぁ-ゖ゙-ゟァ-ヺー-ヿ々〇㐀-鿿豈-﫿０-９Ａ-Ｚａ-ｚ𠀀-𲎯]"
-NAME = rf"{NAME_CHAR}(?:[.-]?{NAME_CHAR}){{0,59}}"
-NAME_RE = re.compile(NAME)
-# Delimit Unicode names so adjacent prose cannot change a legacy ASCII reference.
-REF_RE = re.compile(rf"🔒(?:『({NAME})』|({ASCII_NAME})(?![A-Za-z0-9]|[.-][A-Za-z0-9]))")
-
-# How raw secrets are recognised: [kind (also the suggested name), regex, ignore case]. The value is group v, or the whole match.
-# The screens use the same list: after changing it run `python3 tools/secrets_vault.py patterns`, which writes
-# app/js/core/secret-patterns.js ((?P< becomes (?<). Write only what both Python and JavaScript accept.
-# Stripe keys have no word boundary: a Japanese label can come right before one.
-_STRIPE = r"(?P<v>(?:[rs]k_(?:live|test)_|whsec_)[a-zA-Z0-9_-]{12,})"
-_STRIPE_VALUE = re.compile(_STRIPE)
-# Not a value: already hidden, a placeholder, a variable, a type name
-_NOT = (r"(?!\[REDACTED\]|🔒|[•●*]{3}|<[\w -]+>|\$\{|\$[A-Za-z_]\w*(?=[\s\"'`]|$)|process\.env|os\.(?:environ|getenv)"
-        r"|(?:string|str|required|optional|undefined|null|none|true|false)(?=[\s,;\"'`)}\]]|$))")
-PATTERNS: list[tuple[str, str, bool]] = [
-    ("stripe-key", _STRIPE, False),
-    ("private-key", r"(?P<v>-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?-----END [A-Z ]*PRIVATE KEY-----)", False),
-    ("github-token", r"(?P<v>\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}))", False),
-    ("gitlab-token", r"(?P<v>\bglpat-[A-Za-z0-9_.-]{20,})", False),
-    ("npm-token", r"(?P<v>\bnpm_[A-Za-z0-9]{36})", False),
-    ("aws-access-key", r"(?P<v>\b(?:AKIA|ASIA)[A-Z0-9]{16}\b)", False),
-    ("slack-token", r"(?P<v>\bxox[abposr]-[A-Za-z0-9-]{10,})", False),
-    ("api-key", r"(?<![A-Za-z0-9_])(?P<v>sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,})", False),
-    ("google-api-key", r"(?P<v>\bAIza[0-9A-Za-z_-]{35})", False),
-    ("atlassian-token", r"(?P<v>\bATATT[A-Za-z0-9_=-]{40,})", False),
-    ("jwt", r"(?P<v>\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})", False),
-    ("url-password", r"\b[a-z][a-z0-9+.-]{1,20}://[^\s:/@\"'`]{0,100}:" + _NOT + r"(?P<v>[^\s@/\"'`]{3,200})@", True),
-    ("json-secret", r"[\"'][\w-]{0,40}(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[\"']\s*:\s*[\"']"
-     + _NOT + r"(?P<v>[^\s\"']{8,})[\"']", True),
-    ("azure-key", r"(?:AccountKey|SharedAccessKey|Password|Pwd)=" + _NOT + r"(?P<v>[^;\s`]{8,})", True),
-    ("sas-token", r"[?&]sig=(?P<v>[A-Za-z0-9%+/=]{20,})", False),
-    ("bearer-token", r"\bBearer\s+(?P<v>[A-Za-z0-9._~+/=-]{20,})", False),
-    ("password", r"(?:password|passwd|pwd|(?<![A-Za-z])pw|パスワード|パスワ－ド|暗証番号)\s*[:：=]\s*`?" + _NOT + r"(?P<v>[^\s`]{4,})", True),
-    # A sentence ("パスワードは abc12345 です"): letters and digits together, so that "8文字以上" or "必須" is not a value
-    ("password", r"(?:パスワード|暗証番号|(?<![A-Za-z])(?:password|passwd|pw))\s*(?:は|が|\bis\b)\s*[「『\"'`]?(?=[!-~]*[0-9])(?=[!-~]*[A-Za-z])"
-     r"(?!https?:|v?\d+(?:\.\d+)+|(?:argon2|bcrypt|scrypt|pbkdf2|sha|aes)[\w-]*)(?P<v>[!-.0-_a-~]{6,})", True),
-    ("pin", r"暗証番号\s*(?:は|が)\s*(?P<v>\d{4,8})(?!\d)", False),
-    ("token", r"(?<![A-Za-z0-9])(?:token|secret|api[_-]?key|client[_-]?secret|access[_-]?key|secret[_-]?key|private[_-]?key)\s*[:：=]\s*`?[\"']?"
-     + _NOT + r"(?P<v>[^\s`'\"]{12,})", True),
-    ("card-number", r"(?<![\w.-])(?P<v>(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|35\d{2}|6011)([ -]?)\d{4}\2\d{4}\2\d{4}|3[47]\d{2}([ -]?)\d{6}\3\d{5})(?![\w-])", False),
-]
-_COMPILED = [(k, re.compile(p, re.I if ci else 0)) for k, p, ci in PATTERNS]
-
-
-def _card(text: str) -> bool:
-    """A card number has a check digit. Test numbers such as 4242 4242 4242 4242 are not secrets."""
-    digits = [int(c) for c in text if c.isdigit()]
-    total = sum(d if i % 2 == 0 else d * 2 - 9 * (d > 4) for i, d in enumerate(reversed(digits)))
-    return total % 10 == 0 and len(set(digits)) > 3
 
 
 def _file(data: Path) -> Path:
@@ -339,22 +290,6 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
     return {"name": name, "renamed_in": changed}
 
 
-def find_raw(text: str) -> list[dict]:
-    """本文の中の生の秘密: [{kind, start, end}]（値の位置）。参照・重なりは除く"""
-    hits, taken = [], []
-    for m in REF_RE.finditer(text):
-        taken.append((m.start(), m.end()))
-    for kind, rx in _COMPILED:
-        for m in rx.finditer(text):
-            g = "v" if "v" in rx.groupindex and m.group("v") else 0
-            a, b = m.start(g), m.end(g)
-            if any(a < y and x < b for x, y in taken) or kind == "card-number" and not _card(text[a:b]):
-                continue
-            taken.append((a, b))
-            hits.append({"kind": kind, "start": a, "end": b})
-    return sorted(hits, key=lambda h: h["start"])
-
-
 # Values the user chose to send as they are. Only digests are kept, in this process, and only `redact(..., sent=True)`
 # on the way to the chosen AI looks at them: records, titles and other AIs still get [REDACTED].
 ALLOW_SECONDS = 60 * 60   # a message can wait in the queue until the reply before it ends
@@ -404,7 +339,7 @@ def agent_env(env=None) -> dict[str, str]:
     source = os.environ if env is None else env
     return {k: v for k, v in source.items()
             if not ("STRIPE" in k.upper() and any(word in k.upper() for word in ("KEY", "SECRET", "TOKEN", "PASSWORD")))
-            and not _STRIPE_VALUE.search(v)}
+            and not STRIPE_VALUE.search(v)}
 
 
 def mask_text(data: Path, text: str, hint: str = "") -> tuple[str, list[str]]:
@@ -446,7 +381,7 @@ def write_patterns() -> None:
     rows = [[kind, pattern.replace("(?P<", "(?<"), "gi" if ci else "g"] for kind, pattern, ci in PATTERNS]
     body = ",\n".join("  " + json.dumps(row, ensure_ascii=False) for row in rows)
     (Path(__file__).resolve().parents[1] / "app/js/core/secret-patterns.js").write_text(
-        "/* Written by `python3 tools/secrets_vault.py patterns` from PATTERNS there. Do not edit. */\n\"use strict\";\n\n"
+        "/* Written by `python3 tools/secrets_vault.py patterns` from PATTERNS in tools/secret_patterns.py. Do not edit. */\n\"use strict\";\n\n"
         f"const SECRET_PATTERNS = [\n{body},\n].map(([kind, source, flags]) => [kind, new RegExp(source, flags)]);\n"
         f"const SECRET_NEVER_SENT = {json.dumps(sorted(NEVER_SENT))};\n", encoding="utf-8")
 

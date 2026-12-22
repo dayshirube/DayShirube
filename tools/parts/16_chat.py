@@ -679,10 +679,11 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         )
     if guard:
         guard.message = message
-    import key_files
+    import key_files, output_guard
     pack_hint = guard.protection.guidance() if guard else ""
     instructions = "\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, _chat_activity_hint(mode),
                                             approval_hint, key_files.GUIDANCE if guard else "",
+                                            output_guard.GUIDANCE if guard else "",
                                             pack_hint if isinstance(pack_hint, str) else "")))
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
     # Keep local manual paths out of the guidance forwarded to another agent on quota exhaustion.
@@ -711,6 +712,8 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         prompt = text if session else (first_message if voice_fast else first_message())
     else:
         argv = ag.argv(exe, text, session, model or None, mode, cwd, ROOT.resolve(), paths, initial_system(), **extra)
+        if (agent_id == "codex" or account is not None) and mode != "reply":
+            argv[2:2] = output_guard.codex_options(exe)   # after `codex exec`
     env = dict(os.environ, BRIDGE_HOME=str(ROOT))
     _chat_env(env, exe, language)
     env["DAYSHIRUBE_CHAT_JOB"] = jid
@@ -1441,7 +1444,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         effort = effort or auto_effort
     plan_deny, plan_env = chat_plan.claude_setup(plan) if plan else ([], {})
     plan_hint = chat_plan.hint(plan, language) if plan else ""
-    import chat_outside, key_files
+    import chat_outside, key_files, output_guard
     watch_calls = mode != "reply"   # key files are asked about in every chat; without a card the call is refused
     watch_outside = (ask or mode == "auto-deny") and watch_calls and chat_outside.enabled(
         load_profile() if (DATA / "profile.yaml").exists() else {})
@@ -1450,6 +1453,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                                                                _claude_approval_hint(mode, ask, user_denies),
                                                                chat_outside.GUIDANCE if watch_outside else "",
                                                                key_files.GUIDANCE if watch_calls else "",
+                                                               output_guard.GUIDANCE if watch_calls else "",
                                                                worklog_guidance() if mode != "reply" else "",
                                                                place_guidance(cwd) if mode != "reply" else "", skill_hint, extra_system, plan_hint, _chat_ending(language))))),
             "--disallowedTools", ",".join(["AskUserQuestion", *plan_deny]), *mode_args, *ws_args,
@@ -1475,6 +1479,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     if mode != "reply":
         import protected_files
         protected_files.add_claude(launch_settings, ROOT)
+        output_guard.add_claude(launch_settings, account_env, cwd)
     if launch_settings:
         argv += ["--settings", json.dumps(launch_settings)]
     if claude_model_id(model):
