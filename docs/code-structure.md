@@ -164,6 +164,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `23_gcal_push.py` | スマホのカレンダーの「メモ …」の予定をメモ帳に取り込む（`gcal_memo_take`。`preferences.gcal_memo`）。時間割を Google カレンダーへ書き出す（`tasks.py gcal`・`/api/google-calendar/push`・serve の裏で1分ごと。`preferences.gcal_push`） |
 | `19_plan_notify.py` | 計画の通知（serve の裏で30秒ごと）。`tools/osnotify.py` が Windows・WSL の `wintoast.py`、macOS の `macnotify.py`、Linux の `linuxnotify.py` を選ぶ。Claude Code の完了フックも同じ送り先を使う。Windows のバナーは `DayShirubeNotification.cs` が出し、通知センターにはリンク付きの履歴を保存する |
 | `app/js/features/chat-preview.js` | チャットのコードのプレビュー（図・HTML・SVG・Markdown・表） |
+| `app/js/features/chat-toc.js` | 見出しの多い長い返事の先頭に、折りたたんだ目次を付ける（PC・スマホ） |
 | `app/js/features/chat-doc.js` | チャットの横に資料を並べる（資料のビューアを右の列に置く・会話のフォルダの資料を選ぶ「📄 資料」） |
 | `app/js/features/chat-panel.js` | チャットの右パネル（右の列のタブ・新しいタブの「開く」画面・フォルダ・変更）。見た目は `app/chat-panel.css` |
 | `app/js/features/chat-terminal.js` | 右パネルのターミナル（xterm.js を初めて開くときに読み込む。タブを切り替えても動き続ける）。サーバーは `tools/terminal.py` |

@@ -1228,6 +1228,7 @@ const UI_MESSAGES_EN = {
   "見出し「{0}」が見つかりません": "Heading \"{0}\" not found",
   "見出しへのリンクをコピー": "Copy link to heading",
   "見出しへのリンクをコピーしました": "Copied the link to the heading",
+  "目次（{0}）": "Contents ({0})",
   "黄": "Yellow",
   "ピンク": "Pink",
   "会話を開く": "Open conversation",

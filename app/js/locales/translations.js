@@ -2070,6 +2070,7 @@ const UI_TRANSLATIONS = {
   "見出し「{0}」が見つかりません": ["找不到标题“{0}”", "找不到標題「{0}」", "제목 \"{0}\"을(를) 찾을 수 없습니다", "Không tìm thấy tiêu đề \"{0}\"", "No se encuentra el encabezado \"{0}\"", "Título \"{0}\" não encontrado", "Überschrift \"{0}\" nicht gefunden", "Titre « {0} » introuvable"],
   "見出しへのリンクをコピー": ["复制标题链接", "複製標題連結", "제목 링크 복사", "Sao chép liên kết tiêu đề", "Copiar enlace al encabezado", "Copiar link do título", "Link zur Überschrift kopieren", "Copier le lien du titre"],
   "見出しへのリンクをコピーしました": ["已复制标题链接", "已複製標題連結", "제목 링크를 복사했습니다", "Đã sao chép liên kết tiêu đề", "Enlace al encabezado copiado", "Link do título copiado", "Link zur Überschrift kopiert", "Lien du titre copié"],
+  "目次（{0}）": ["目录（{0}）", "目錄（{0}）", "목차 ({0})", "Mục lục ({0})", "Índice ({0})", "Sumário ({0})", "Inhalt ({0})", "Sommaire ({0})"],
   "黄": ["黄色", "黃色", "노랑", "Vàng", "Amarillo", "Amarelo", "Gelb", "Jaune"],
   "開発版のみ（従量課金）": ["仅限开发版（按量计费）", "僅限開發版（按量計費）", "개발판 전용 (종량제)", "Chỉ có trong bản phát triển (trả theo mức dùng)", "Solo en la versión de desarrollo (pago por uso)", "Somente na versão de desenvolvimento (pago pelo uso)", "Nur in der Entwicklungsversion (nutzungsabhängig)", "Version de développement uniquement (paiement à l'usage)"],
   "ピンク": ["粉色", "粉紅色", "분홍", "Hồng", "Rosa", "Rosa", "Rosa", "Rose"],

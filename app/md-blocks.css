@@ -33,6 +33,12 @@ details.mdb-expand[open] > summary { margin-bottom: 6px; }
 .mdb-toc button, .toastui-editor-contents .mdb-toc button { padding: 1px 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
 .mdb-toc button:hover { text-decoration: underline; }
 .mdb-toc p { margin: 0; }
+/* Contents of a long chat reply (js/features/chat-toc.js): folded at the top of the reply */
+.chat-toc { margin: 0 0 10px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: calc(13px * var(--fs, 1)); }
+.chat-toc > summary { display: inline-flex; align-items: center; gap: 2px; padding: 5px 12px; color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); cursor: pointer; list-style: none; user-select: none; }
+.chat-toc > summary::-webkit-details-marker { display: none; }
+.chat-toc > summary:hover { color: var(--ink); }
+.chat-toc .mdb-toc { margin: 0; padding: 0 14px 10px 24px; background: none; }
 .toastui-editor-contents p.mdb-toc-src { margin-bottom: -6px; font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); }   /* [TOC] の行（消せば目次も消える）。下に目次の部品 */
 /* Footnotes (js/core/md-footnotes.js) */
 .md-fn-ref { font-size: .75em; line-height: 0; }

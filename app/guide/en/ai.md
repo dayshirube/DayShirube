@@ -59,6 +59,7 @@ Buttons and text in a reply can go straight into your next request.
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
 | See which files changed | **Changed files** under the reply |
+| Move around a long reply | A long reply with several headings has [Contents] at the top. Open it and press a heading |
 | Copy a reply or command | The copy icon. On Windows, you can also choose the format (bash, PowerShell or cmd) |
 | Reread a long chat | The contents icon above the chat |
 | See what happened in the browser | Read the result next to **Browser activity**. Open the row to see how many calls it took |
