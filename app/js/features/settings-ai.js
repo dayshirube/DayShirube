@@ -1,5 +1,5 @@
 /* Bridge — 設定の「AI」（#/settings?tab=ai）。
- * 上から「AI とのつながり」（AI ごとのカード。対応する AI は複数の接続を持てる）・チャットの既定値（settings-chat.js）・チャットの動き。
+ * 上から「AI とのつながり」（AI ごとのカード。対応する AI は複数の接続を持てる）・「AI の更新」（cli-updates.js）・チャットの既定値（settings-chat.js）・チャットの動き。
  * カードは連携と同じ部品（settingsIntCard。settings-integrations.js）。接続の詳しい確認は引き出し（agent-setup.js の openAgentSetup）。
  * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
 "use strict";
@@ -7,6 +7,7 @@
 function settingsAI(a, prefs, chat) {
   return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.link}${tr("AI とのつながり")}</h2></div>
     <div class="int-list ai-conns">${aiConnCards(a)}</div></section>
+  ${cliUpdatePanel()}
   ${aiAutoSwitch.settings(prefs)}
   ${chat?.agents?.some((agent) => agent.chat_defaults) ? settingsChatDefaults(chat) : ""}
   ${aiBehavior(a, prefs)}`;

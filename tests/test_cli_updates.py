@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import sys
 import tempfile
@@ -129,6 +130,32 @@ class RunTest(unittest.TestCase):
             cu.start(self.folder, "claude", ["claude-" + "a" * 32])
         self.assertEqual(self.finish(["codex"])["job"]["state"], "unchanged")
         self.assertTrue(cu.uses_cli("codex", "bridge-ai"))
+
+    def test_update_all_checks_first_and_skips_what_is_current(self):
+        def check(folder):
+            (folder / "cli_updates.json").write_text(json.dumps({"packages": {"claude": {"latest": "2.1.353", "dates": {}}}}))
+            return True
+        with patch.object(cu, "check", side_effect=check), patch.object(cu, "start") as start:
+            result = cu.start_all(self.folder)
+            self.assertEqual((result["checked"], result["started"], result["refused"]), (True, ["claude"], {}))
+            self.write("2.1.353")
+            start.reset_mock()
+            self.assertEqual(cu.start_all(self.folder)["started"], [])
+            start.assert_not_called()
+
+    def test_update_all_reports_a_cli_in_use_and_goes_on(self):
+        for name in ("codex", "antigravity"):
+            (self.folder / name).write_text('#!/bin/sh\necho 1.0.0\n')
+            (self.folder / name).chmod(0o755)
+        (self.folder / "cli_updates.json").write_text(json.dumps(
+            {"packages": {a: {"latest": "9.0.0", "dates": {}} for a in ("claude", "codex")}}))
+        with patch.object(cu, "find_bin", side_effect=lambda agent: str(self.folder / agent)), \
+                patch.object(cu, "check", return_value=False), patch.object(cu, "_run_update", return_value=""):
+            result = cu.start_all(self.folder, ["claude"])
+            self.assertEqual((result["checked"], result["started"], list(result["refused"])), (False, ["codex", "antigravity"], ["claude"]))
+            deadline = time.time() + 10
+            while any(cu._JOBS[a]["state"] == "running" for a in result["started"]) and time.time() < deadline:
+                time.sleep(0.02)
 
     def test_one_notice_per_installed_version(self):
         row = {"behind": True, "required": False, "version": "2.1.330", "latest": "2.1.350", "minimum": "2.1.319"}

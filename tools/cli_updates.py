@@ -2,7 +2,8 @@
 
 DayShirube runs these CLIs in the background, so the update notices they print in a terminal are never seen.
 Once a day the public npm metadata is read (nothing about the user is sent) and compared with the installed version.
-Nothing is updated without a click: start() runs only from the connection drawer (app/js/features/cli-updates.js).
+Nothing is updated without a click: start() and start_all() run only from Settings → AI and the connection drawer
+(app/js/features/cli-updates.js).
 
 How each install is updated:
   app      bundled with the Claude / ChatGPT desktop app -> open the app, which updates itself
@@ -39,6 +40,8 @@ UPDATE_TIMEOUT = 15 * 60
 KIND = "cli-update"
 
 _LOCK = threading.Lock()
+_CHECK_LOCK = threading.Lock()
+_RUN_LOCK = threading.Lock()   # one update at a time: Homebrew and npm do not like company
 _JOBS: dict[str, dict] = {}
 _VERSIONS: dict[tuple, str] = {}
 
@@ -141,6 +144,11 @@ def releases(meta: dict, now: dt.datetime | None = None) -> dict:
 
 def check(folder: Path) -> bool:
     """Read the published versions. Keeps the previous result for a package that cannot be read."""
+    with _CHECK_LOCK:
+        return _check(folder)
+
+
+def _check(folder: Path) -> bool:
     import deps
     data = load(folder)
     packages, complete = dict(data.get("packages") or {}), True
@@ -238,7 +246,8 @@ def _run_update(agent: str, exe: str, how: dict) -> str:
 def _work(agent: str, exe: str, how: dict, before: str | None) -> None:
     done = {"state": "done", "from": before}
     try:
-        _run_update(agent, exe, how)
+        with _RUN_LOCK:
+            _run_update(agent, exe, how)
         if how["method"] == "app":
             done["state"] = "opened"
         else:
@@ -279,6 +288,24 @@ def start(folder: Path, agent: str, running=()) -> dict:
             _JOBS[agent] = {"state": "running"}
             threading.Thread(target=_work, args=(agent, exe, how, before), name=f"cli-update-{agent}", daemon=True).start()
     return status(folder, agent)
+
+
+def start_all(folder: Path, running=()) -> dict:
+    """Look for new versions now, then start every update that is due.
+
+    {checked, started: [agent], refused: {agent: reason}, rows}. checked is False when the published versions could not be read."""
+    checked = check(folder)
+    started, refused = [], {}
+    for agent, row in overview(folder).items():
+        unknown = agent not in PACKAGES   # no public version list: its own command looks for a new version
+        if not row["can_update"] or not (row["newer"] or row["required"] or unknown):
+            continue
+        try:
+            start(folder, agent, running)
+            started.append(agent)
+        except ValueError as error:
+            refused[agent] = str(error)
+    return {"checked": checked, "started": started, "refused": refused, "rows": overview(folder)}
 
 
 # ---- daily check ----

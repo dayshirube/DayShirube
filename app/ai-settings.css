@@ -60,3 +60,17 @@
 .conn-update-warn { display: flex; align-items: center; gap: 6px; color: var(--ink); }
 .conn-update-warn > svg { flex: none; width: 14px; height: 14px; color: var(--serious); }
 .conn-update-error { margin: 6px 0 0; max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
+
+/* "AI updates" in Settings → AI: one row per CLI, state and button on the right */
+.cli-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.cli-row + .cli-row { border-top: 1px solid var(--line); }
+.cli-row-name { flex: 1 0 130px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cli-row-name b { font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
+.cli-row .conn-update { flex: 0 1 auto; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
+.cli-row .conn-acts { margin: 0; }
+.cli-row .motion-spinner { vertical-align: middle; }
+.cli-row :is(.conn-update-error, .conn-cmd) { flex: 1 1 100%; margin: 0; }
+@media (max-width: 560px) {   /* narrow: state and button go under the name */
+  .cli-row { flex-wrap: wrap; row-gap: 6px; }
+  .cli-row .conn-update { flex: 1 1 100%; justify-content: space-between; }
+}

@@ -2,6 +2,11 @@
 "use strict";
 
 for (const [key, [en, ...rest]] of Object.entries({
+  "AI の更新": ["AI updates", "AI 更新", "AI 更新", "AI 업데이트", "Cập nhật AI", "Actualizaciones de IA", "Atualizações de IA", "KI-Updates", "Mises à jour des IA"],
+  "すべて更新": ["Update all", "全部更新", "全部更新", "모두 업데이트", "Cập nhật tất cả", "Actualizar todo", "Atualizar tudo", "Alle aktualisieren", "Tout mettre à jour"],
+  "すべて最新の版です": ["Everything is up to date", "全部都是最新版本", "全部都是最新版本", "모두 최신 버전입니다", "Tất cả đều là bản mới nhất", "Todo está actualizado", "Tudo está atualizado", "Alles ist auf dem neuesten Stand", "Tout est à jour"],
+  "更新を確認できませんでした": ["Could not check for updates", "无法检查更新", "無法檢查更新", "업데이트를 확인하지 못했습니다", "Không thể kiểm tra bản cập nhật", "No se pudieron comprobar las actualizaciones", "Não foi possível verificar as atualizações", "Updates konnten nicht geprüft werden", "Impossible de vérifier les mises à jour"],
+  "新しい版を確認できませんでした": ["Could not look up new versions", "无法查询新版本", "無法查詢新版本", "새 버전을 확인하지 못했습니다", "Không thể tra cứu phiên bản mới", "No se pudieron consultar las versiones nuevas", "Não foi possível consultar novas versões", "Neue Versionen konnten nicht abgefragt werden", "Impossible de rechercher les nouvelles versions"],
   "最新の版です": ["Up to date", "已是最新版本", "已是最新版本", "최신 버전입니다", "Đang là bản mới nhất", "Está actualizado", "Está atualizado", "Auf dem neuesten Stand", "À jour"],
   "版 {0} が出ています": ["Version {0} is available", "版本 {0} 已发布", "版本 {0} 已推出", "버전 {0}이(가) 나왔습니다", "Đã có phiên bản {0}", "La versión {0} está disponible", "A versão {0} está disponível", "Version {0} ist verfügbar", "La version {0} est disponible"],
   "DayShirube には版 {0} 以降が必要です": ["DayShirube needs version {0} or later", "DayShirube 需要 {0} 或更高版本", "DayShirube 需要 {0} 或更新版本", "DayShirube에는 버전 {0} 이상이 필요합니다", "DayShirube cần phiên bản {0} trở lên", "DayShirube necesita la versión {0} o posterior", "O DayShirube precisa da versão {0} ou posterior", "DayShirube benötigt Version {0} oder neuer", "DayShirube nécessite la version {0} ou ultérieure"],

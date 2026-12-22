@@ -234,7 +234,7 @@ In a new chat on your PC, press the AI’s name and choose **Auto-select AI**. U
 
 ## When Claude Code or Codex is out of date
 
-**CLI update** appears under the bell and in [Settings → AI](#/settings?tab=ai). Open that AI’s details and press **Update now**.
+**AI updates** in [Settings → AI](#/settings?tab=ai) lists each version and whether a newer one is out. **Update all** looks for new versions again and updates them together. To update just one, press **Update now** in its row. The bell also tells you when one is over a week old.
 
 If it says **Open Claude to update** or similar, update it in that app. You can’t update while a chat with that AI is running.
 

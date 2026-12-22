@@ -1,4 +1,4 @@
-// AI CLI updates: badge in Settings → AI, the line and button in the connection drawer, and the bell notice.
+// AI CLI updates: the panel with "Update all" and the badge in Settings → AI, the line and button in the connection drawer, and the bell notice.
 // node tests/cli-updates.browser.cjs <playwright-core> - http://127.0.0.1:8976 [screenshot folder]
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
@@ -12,13 +12,13 @@ async function run() {
     const errors = [], posts = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const row = (agent, more) => ({ agent, version: "2.1.330", method: "self", app: null, can_update: true, latest: "2.1.353",
-      newer: true, behind: true, required: false, minimum: "2.1.319", job: null, ...more });
+      newer: true, behind: true, required: false, minimum: "2.1.319", job: null, allowed: true, ...more });
     const rows = {
       claude: row("claude"),
       codex: row("codex", { version: "0.170.0", latest: "0.179.0", method: "app", app: "ChatGPT", minimum: null }),
       antigravity: row("antigravity", { version: "1.6.1", latest: null, newer: false, behind: false, minimum: null }),
     };
-    let polls = 0, refuse = true, local = true;
+    let polls = 0, refuse = true, local = true, all = null, down = false;
     await page.route((u) => u.pathname === "/api/settings", async (route) => {
       const r = await route.fetch(), j = await r.json();
       for (const a of j.ai?.agents || []) if (rows[a.id]) a.ok = true;
@@ -31,8 +31,11 @@ async function run() {
     });
     await page.route((u) => u.pathname === "/api/cli-updates", (route) => {
       const req = route.request();
+      if (down) return route.fulfill({ status: 500, json: { error: "down" } });
       if (req.method() === "POST") {
-        const { agent } = req.postDataJSON(); posts.push(agent);
+        const body = req.postDataJSON(), { agent } = body;
+        if (body.all) { posts.push("all"); return route.fulfill({ json: all() }); }
+        posts.push(agent);
         if (refuse) { refuse = false; return route.fulfill({ status: 400, json: { error: "この AI のチャットが動いています。終わってから更新してください" } }); }
         rows[agent].job = agent === "codex" ? { state: "opened" } : { state: "running" }; polls = 0;
         return route.fulfill({ json: rows[agent] });
@@ -95,7 +98,55 @@ async function run() {
     assert.equal(await button.count(), 0);
     await shot("cli-required");
 
-    assert.deepEqual(posts, ["claude", "claude", "codex", "antigravity"]);
+    // The panel: every CLI with its version; "Update all" starts what is due and says why one had to wait
+    local = true;
+    Object.assign(rows, { claude: row("claude"), codex: row("codex", { version: "0.170.0", latest: "0.179.0" }),
+      antigravity: row("antigravity", { version: "1.6.1", latest: null, newer: false, behind: false }) });
+    down = true;
+    await page.reload();
+    const panel = page.locator("[data-cli-update-panel]"), updateAll = panel.locator("[data-cli-update-all]");
+    const item = (agent) => panel.locator(`[data-cli-update-row="${agent}"]`);
+    await panel.getByText("更新を確認できませんでした").waitFor();
+    down = false;
+    await panel.getByRole("button", { name: "再試行" }).click();
+    await item("claude").getByText("版 2.1.330").waitFor();
+    assert.equal(await panel.locator("[data-cli-update-row]").count(), 3);
+    await panel.scrollIntoViewIfNeeded();
+    await shot("cli-panel");
+    all = () => {
+      rows.claude.job = { state: "running" }; rows.antigravity.job = { state: "running" }; polls = 0;
+      return { checked: true, started: ["claude", "antigravity"], refused: { codex: "この AI のチャットが動いています。終わってから更新してください" }, rows };
+    };
+    await updateAll.click();
+    await item("claude").getByText("CLI を更新しています…").waitFor();
+    await item("codex").getByText("この AI のチャットが動いています").waitFor();
+    assert.equal(await updateAll.isDisabled(), true);
+    await shot("cli-panel-running");
+    await item("claude").getByText("版 2.1.353 に更新しました").waitFor();
+    await item("antigravity").getByText("permission denied").waitFor();
+    assert.equal(await updateAll.isDisabled(), false);
+    assert.equal(await page.locator("#drawer.open").count(), 0);
+    await shot("cli-panel-done");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await panel.scrollIntoViewIfNeeded();
+    assert.equal(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+    await shot("cli-panel-narrow");
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Nothing to update
+    for (const agent of Object.keys(rows)) Object.assign(rows[agent], { newer: false, behind: false, job: null, latest: rows[agent].version });
+    all = () => ({ checked: true, started: [], refused: {}, rows });
+    await updateAll.click();
+    await page.getByText("すべて最新の版です").waitFor();
+    await shot("cli-panel-latest");
+
+    // A phone sees the versions without the buttons
+    for (const agent of Object.keys(rows)) rows[agent].allowed = false;
+    await page.reload();
+    await item("claude").getByText("最新の版です").waitFor();
+    assert.equal(await panel.locator("button").count(), 0);
+
+    assert.deepEqual(posts, ["claude", "claude", "codex", "antigravity", "all", "all"]);
     assert.deepEqual(errors, []);
     console.log("ok");
   } finally { await browser.close(); }
