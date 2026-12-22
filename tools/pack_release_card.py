@@ -87,7 +87,7 @@ def _summary(r):
                 visual=visual, host=host, other=len(findings) - visual - host)
 
 
-def _current(app, report, card):
+def _current(app, report, card, with_files=False):
     """Check for drift without executing pack code or running a fresh rehearsal."""
     try:
         files = check.inventory.sources(app)
@@ -104,6 +104,8 @@ def _current(app, report, card):
                 names[pid] = label
         for row in card["rows"]:
             row["name"] = names.get(row["id"], row["id"])
+        if with_files:
+            card["_files"] = {pid: set(paths) for pid, paths in files.items()}
         return True
     except (OSError, ValueError, TypeError, RecursionError, subprocess.CalledProcessError, yaml.YAMLError):
         return None
@@ -147,7 +149,7 @@ def load(app: Path, name: str, digest: str | None = None, *, with_answers=False)
             raise ValueError("invalid AI review reference")
         report, _ = _read(app, review["source"], review["sha256"])
     card = _summary(report)
-    card.update(sha256=sha, current=_current(app, report, card), gate=card["state"])
+    card.update(sha256=sha, current=_current(app, report, card, with_answers), gate=card["state"])
     if review:
         if card["gate"] != "review":
             raise ValueError("review requires a complete comparison")

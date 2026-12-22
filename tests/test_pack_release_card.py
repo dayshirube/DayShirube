@@ -194,3 +194,95 @@ class ReleaseCard(unittest.TestCase):
             self.review(ref,status=1)
         with self.assertRaises(ValueError):
             card.parse(b'{"id":"a","id":"b"}')
+
+    def auto(self, ref, *args, answers=None, status=0):
+        argv = ["pack-review", ref["report"], "--auto", "--sha256", ref["sha256"], *args]
+        if answers is not None:
+            path = self.root / "results.json"
+            path.write_text(json.dumps(dict(sha256=ref["sha256"], results=answers)))
+            argv.extend(["--from", str(path)])
+        with patch.object(release, "APP", self.root), contextlib.redirect_stdout(io.StringIO()) as text, \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(release.main(argv), status, error.getvalue())
+        if not status:
+            return json.loads(text.getvalue())
+
+    def auto_fixture(self):
+        for name in ("old.png", "new.png"):
+            (self.pack / name).write_bytes(b"test media")
+        self.entry.update(review=[card.ai.VISUAL+"old.png", card.ai.VISUAL+"new.png", "pack.yaml:1 example"],
+                          sha256=card.check._snapshot(self.pack, ["pack.yaml","old.png","new.png"])["sha256"],
+                          changes=dict(added=["new.png"], modified=["pack.yaml"], removed=[]))
+        return dict(report=self.path.name, sha256=self.save())
+
+    def test_auto_resume_and_scope(self):
+        ref = self.auto_fixture()
+        plan = self.auto(ref)
+        self.assertEqual((plan["priority"], plan["remaining"], plan["unchanged_media"]), (2, 3, 1))
+        self.assertEqual([q["files"] for q in plan["pending"]], [["packs/board/pack.yaml"], ["packs/board/new.png"]])
+        choice = dict(verdict="decision", reason="Confirm distribution rights.")
+        self.auto(ref, answers={"board:1":choice}, status=1)
+        self.auto(ref, answers={"board:2":dict(choice, verdict="explained")}, status=1)
+        second = self.auto(ref, answers={"board:2":choice})
+        self.assertEqual(self.auto(ref), second)
+        self.assertEqual(second["reviewed_total"], 1)
+        self.auto(ref, answers={"board:3":choice}, status=1)
+        third = self.auto(second, "--pack", "board", answers={"board:3":choice})
+        self.assertEqual((third["pending"], third["remaining"]), ([], 1))
+        self.assertEqual(self.auto(ref)["report"], third["report"])
+        old = self.auto(third, "--all-media")
+        self.assertEqual(old["pending"][0]["id"], "board:1")
+        shown = card.load(self.root, third["report"], third["sha256"])
+        self.assertTrue(shown["rows"][0]["assessments"][0]["deferred"])
+        self.assertEqual(shown["ai"]["pending"], 1)
+        self.assertNotIn("_files", shown)
+        final = self.auto(old, "--all-media", answers={"board:1":choice})
+        self.assertEqual((final["remaining"], final["reviewed_total"]), (0, 3))
+        self.assertEqual(card.load(self.root,final["report"])["state"], "review")
+        self.manifest.write_text(self.manifest.read_text()+"# changed")
+        self.auto(ref,status=1)
+
+    def test_auto_stops_for_conflict_or_fix(self):
+        ref = self.auto_fixture()
+        result = self.auto(ref, answers={"board:3":dict(verdict="fix",reason="Correct this example.")})
+        self.assertTrue(result["blocked"])
+        self.assertEqual(self.auto(ref)["pending"], [])
+        self.review(ref,dict(id="board:3",target="pack.yaml:1",verdict="decision",reason="A different review."))
+        self.auto(ref,status=1)
+        self.auto(result,status=1)
+
+    def test_auto_does_not_guess_or_reuse_a_different_report(self):
+        ref = self.auto_fixture()
+        choice = dict(verdict="decision", reason="Confirm distribution rights.")
+        saved = self.auto(ref, answers={"board:2":choice})
+        self.review(ref,dict(id="board:3",target="pack.yaml:1",**choice))
+        self.auto(ref,status=1)
+        (self.path.parent / saved["report"]).write_text("{}")
+        self.assertEqual(self.auto(ref)["reviewed_total"], 1)
+        self.report["previous_app_version"] = "1.0.1"
+        ref["sha256"] = self.save()
+        self.assertEqual(self.auto(ref)["reviewed_total"], 0)
+        self.entry["review"] = [card.ai.VISUAL+"../private.png"]
+        ref["sha256"] = self.save()
+        self.auto(ref,"--all-media",status=1)
+
+    def test_auto_batches_and_rejects_unseen_targets(self):
+        ref = self.auto_fixture()
+        self.entry["review"] = ["pack.yaml:1 example"] * 16
+        ref["sha256"] = self.save()
+        self.assertEqual(len(self.auto(ref)["pending"]), 15)
+        choice = dict(verdict="decision", reason="Confirm this setting.")
+        self.auto(ref, answers={"board:16":choice},status=1)
+        result = self.auto(ref, answers={"board:1":choice})
+        self.assertEqual(result["pending"][-1]["id"],"board:16")
+
+    def test_auto_resolves_instruction_changes_without_opening_removed_files(self):
+        self.entry.update(review=["AI への指示が変わりました"],
+                          changes=dict(added=[], modified=[], removed=["skills/old/SKILL.md"]))
+        ref = dict(report=self.path.name, sha256=self.save())
+        q = self.auto(ref)["pending"][0]
+        self.assertEqual(q["files"], [])
+        self.assertEqual(q["removed"], ["skills/old/SKILL.md"])
+        self.entry["changes"]["removed"].append("skills/../../elsewhere")
+        ref["sha256"] = self.save()
+        self.auto(ref,status=1)

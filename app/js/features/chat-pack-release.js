@@ -3,22 +3,73 @@ const groups = { added: "追加", changed: "変更", removed: "削除", unknown:
 const states = { blocked: "公開を停止", incomplete: "検査未完了", review: "要確認", compared: "比較完了", stale: "再検査が必要" };
 const list = (label, items) => items.length
   ? `<div class="prc-items"><b>${tr(label)}</b>${items.map(v => `<div>${esc(v)}</div>`).join("")}</div>` : "";
+function evidence(a) {
+  return `<div class="prc-items">${esc(a.deferred && a.target ? a.target : a.issue)}
+    ${!a.deferred && a.target && !a.issue.includes(a.target) ? `<div>${esc(a.target)}</div>` : ""}
+    ${!a.deferred && a.unchanged ? `<small>${tr("対象ファイルは前版と同じ")}</small>` : ""}
+    ${a.reason ? `<div>${esc(a.reason)}</div>` : ""}</div>`;
+}
+
+// Match the checker's findings only. Free-form AI reasons never determine grouping.
+function decisionQuestion(issue) {
+  if (issue.startsWith("内容の目視確認が必要です ")) return "見本に個人情報や権利上の問題はないか";
+  if (issue === "初回同梱のため既存のパック版を維持します") return "今の版のまま初めて同梱してよいか";
+  if (issue === "本体で動く server.py の処理を確認してください") return "本体にどのデータの処理を任せるか";
+  if (issue === "AI への指示が変わりました") return "変更後の指示でAIにどこまで任せるか";
+  if (/^.+:[1-9]\d* 確認なしで動かす$/.test(issue)) return "毎回の確認を省いてよい操作はどれか";
+}
+
+function decisionSummary(rows) {
+  const topics = new Map();
+  let count = 0;
+  for (const p of rows) {
+    for (const a of p.assessments) {
+      if (a.verdict !== "decision" || a.deferred) continue;
+      const question = decisionQuestion(a.issue);
+      const key = question || a; // Keep unfamiliar findings separate, even with identical wording.
+      if (!topics.has(key)) topics.set(key, {question, packs:new Map(), size:0});
+      const topic = topics.get(key);
+      if (!topic.packs.has(p)) topic.packs.set(p, []);
+      topic.packs.get(p).push(a);
+      topic.size++;
+      count++;
+    }
+  }
+  if (!count) return "";
+  const items = [...topics.values()].sort((a,b) => b.size - a.size).map(({question,packs,size}) => {
+    const names = [...packs.keys()].map(p => esc(p.name || p.id)).join(" / ");
+    const body = [...packs].map(([p, findings]) =>
+      `<div><b>${esc(p.name || p.id)}</b>${findings.map(evidence).join("")}</div>`).join("");
+    if (!question) return `<div class="prc-topic">${body}</div>`;
+    return `<details class="prc-topic prc-pack"><summary>${tr(question)} · ${size}
+      <span>${names}</span></summary>${body}</details>`;
+  }).join("");
+  return `<details class="prc-group" data-verdict="decision">
+    <summary>${tr("本人の判断")} · ${tr("{topics}項目（{count}件）", {topics:topics.size,count})}</summary>
+    <div class="prc-info prc-rows">${items}</div></details>`;
+}
+
 function reviewSummary({ai, rows}) {
   if (!ai) return "";
-  const labels = {fix:"要修正", decision:"本人の判断", pending:"未レビュー", explained:"AIが根拠を確認"};
+  const labels = {fix:"要修正", decision:"本人の判断", pending:"優先して確認", deferred:"前版と同じ画像など（未確認）", explained:"AIが根拠を確認"};
   return `<section class="prc-ai"><b>${tr("AIによる公開前レビュー")}</b>
     <div class="prc-meta">${tr("検査の指摘を分類したものです。公開の承認にはなりません。")}</div>
     ${Object.entries(labels).map(([key,label]) => {
-      if (!ai[key]) return "";
-      const items = rows.flatMap(p => p.assessments.filter(a => a.verdict === key)
-        .map(a => ({...a, name:p.name || p.id})))
-        .sort((a,b) => Number(a.unchanged) - Number(b.unchanged))
-        .map(a => `<div class="prc-items"><b>${esc(a.name)}</b> · ${esc(a.issue)}
-          ${a.target && !a.issue.includes(a.target) ? `<div>${esc(a.target)}</div>` : ""}
-          ${a.unchanged ? `<small>${tr("対象ファイルは前版と同じ")}</small>` : ""}
-          ${a.reason ? `<div>${esc(a.reason)}</div>` : ""}</div>`);
-      return `<details class="prc-group" data-verdict="${key}"><summary>${tr(label)} · ${ai[key]}</summary>
-        <div class="prc-info prc-rows">${items.join("")}</div></details>`;
+      if (key === "decision") return decisionSummary(rows);
+      let count = 0;
+      const packs = rows.map(p => {
+        const items = p.assessments.filter(a => (a.deferred ? "deferred" : a.verdict) === key)
+          .sort((a,b) => Number(a.unchanged) - Number(b.unchanged));
+        if (!items.length) return "";
+        count += items.length;
+        const body = items.map(evidence).join("");
+        const title = esc(p.name || p.id);
+        if (items.length === 1 || key === "fix") return `<div><b>${title}</b>${body}</div>`;
+        return `<details class="prc-pack"><summary>${title} · ${items.length}</summary>${body}</details>`;
+      });
+      if (!count) return "";
+      return `<details class="prc-group" data-verdict="${key}"><summary>${tr(label)} · ${count}</summary>
+        <div class="prc-info prc-rows">${packs.join("")}</div></details>`;
     }).join("")}</section>`;
 }
 function row(p) {
@@ -36,6 +87,7 @@ function row(p) {
 
 function show(el, card) {
   const {counts, current, rows} = card;
+  const onlyDeferred = card.ai?.pending && rows.every(p => p.assessments.every(a => a.verdict !== "pending" || a.deferred));
   const state = current !== true && card.state !== "blocked" ? "stale" : card.state;
   const stats = Object.keys(groups).filter(k => counts[k] || k === "changed" || k === "added" || k === "unchanged");
   const checks = [
@@ -49,7 +101,9 @@ function show(el, card) {
     stale: "今の同梱内容で再検査し、公開判断カードを更新してください。",
     review: card.ai && !card.ai.pending
       ? "本人の判断が残る項目と利用者への影響をまとめてください。"
-      : "pack-review で未レビューの指摘と実物を確認し、根拠を添えて --from で新しい公開判断カードにまとめてください。",
+      : onlyDeferred
+        ? "pack-review --auto --all-media で前版と同じ未確認の画像なども調べ、根拠を保存してカードを更新してください。"
+        : "pack-review --auto で過去の回答を照合し、優先項目を実物で確認してください。根拠を保存して次の組へ進み、最後に公開判断カードを更新してください。",
     compared: "この候補を次の本体に含める方向で、公開先、利用者への影響、復旧方法を最終確認してください。",
   };
   el.dataset.state = state;
