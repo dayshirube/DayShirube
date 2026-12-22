@@ -82,7 +82,6 @@ document.addEventListener("click", async (e) => {
   const agt = el.closest("[data-agent-test]"); if (agt) { agentTest(agt.dataset.agent, agt.dataset.agentTest); return; }
   const mn = el.closest("[data-min]"); if (mn) { minSelect(mn.dataset.min); return; }
   const mmt = el.closest("[data-min-meeting]"); if (mmt) { MIN.meeting = mmt.dataset.minMeeting; localStorage.setItem("focus-min-meeting", MIN.meeting); render(false); return; }
-  if (el.closest("[data-min-refresh]")) { MIN.data = null; loadMinutes(true); return; }
   const mo_ = el.closest("[data-memo-open]"); if (mo_) { memoOpen(mo_.dataset.memoOpen); return; }
   if (el.closest("[data-memo-new]")) { memoNew(); return; }
   if (el.closest("[data-memo-import]")) { memoImport(); return; }

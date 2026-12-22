@@ -157,7 +157,7 @@ DSUI.translate?.({ en: {
   "下書きを作れませんでした。もう一度お試しください。": "Couldn’t make the draft. Try again.",
   "回答 {0}件": "Answers: {0}",
   "保存した回答から、さらに質問できます。": "You can ask more from a saved answer.",
-  "履歴を読み込めませんでした。「更新」で再試行できます。": "Couldn’t load the history. Press Refresh to try again.",
+  "履歴を読み込めませんでした。閉じて開き直すと、もう一度読み込みます。": "Couldn’t load the history. Close and reopen this section to try again.",
   "この回答をさらに深掘り": "Dig deeper into this answer",
   "出典：{0}": "Source: {0}",
   "回答を開けませんでした。閉じてもう一度開いてください。": "Couldn’t open the answer. Close it and open it again.",

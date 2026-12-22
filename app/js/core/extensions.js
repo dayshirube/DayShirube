@@ -295,7 +295,7 @@ function depsSection() {
   const n = d?.counts?.update || 0;
   return `<section class="dev-section deps-sec">
     <div class="dev-section-head"><h3>${tr("使っている部品（版と脆弱性）")}</h3>
-      <div class="dev-actions"><button class="btn sm" data-deps-check ${DEPS_BUSY ? "disabled" : ""}>${tr("{0}今すぐ調べる", { 0: I.refresh })}</button>
+      <div class="dev-actions">${DSUI.refresh(tr("今すぐ調べる"), { data: { depsCheck: "" }, busy: DEPS_BUSY })}
       ${n ? `<button class="btn sm primary" data-deps-update ${DEPS_BUSY ? "disabled" : ""} title="${tr("画面のライブラリを、同じ大きな版の中の最新に上げる")}">${tr("上げる（{0}件）", { 0: n })}</button>` : ""}</div></div>
     ${body}
     <div class="dev-check-meta">

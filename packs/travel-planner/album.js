@@ -91,7 +91,7 @@ window.TravelAlbum = (() => {
       if(ticket===view.ticket)paint(view,rows);
       return rows;
     } catch(error){
-      if(alive(view)&&ticket===view.ticket)view.body.innerHTML='<p role="alert">'+esc(error.message)+' '+action("refresh",tr("もう一度読み込む"))+'</p>';
+      if(alive(view)&&ticket===view.ticket)view.body.innerHTML='<p role="alert">'+esc(error.message)+' '+action("refresh",tr("再試行"))+'</p>';
       return [];
     }
   }
@@ -203,7 +203,7 @@ window.TravelAlbum = (() => {
         rows[cursor]={...row,revision,date:photo.date,time:photo.time||"",item:photo.item||"",place:photo.place,note:photo.note};
         describe(rows[cursor]);
         ready=true;if(view.editable)get('[data-al="edit"]').disabled=false;
-      }catch(error){if(tick===generation&&dlg.open)stage.innerHTML='<div role="alert">'+esc(error.message)+' '+action("retry",tr("再読み込み"))+'</div>';}
+      }catch(error){if(tick===generation&&dlg.open)stage.innerHTML='<div role="alert">'+esc(error.message)+' '+action("retry",tr("再試行"))+'</div>';}
     }
     function describe(row){
       const item=itemOf(view.trip,row), k=TravelPhotoMeta.dayOf(view.trip,row.date);
@@ -243,7 +243,7 @@ window.TravelAlbum = (() => {
     active?.observer?.disconnect();
     const view={section,owner:trip.id,trip,body:section.querySelector("[data-al-body]"),rows:[],ticket:0,editable};
     active=view;
-    section.querySelector(".tr-actions").innerHTML=action("refresh",TravelModel.word("更新"),"tr-text")+(editable?action("add",tr("写真を追加"),"tr-primary"):"");
+    section.querySelector(".tr-actions").innerHTML=editable?action("add",tr("写真を追加"),"tr-primary"):"";
     section.onclick=e=>{
       const target=e.target.closest("button");if(!target)return;
       if(target.dataset.alOpen)viewer(view,target.dataset.alOpen);

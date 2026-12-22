@@ -170,7 +170,7 @@ function bindEffectQueue(root, data, place) {
       if (replacement) queue.replaceWith(replacement);
       else queue.remove();
       bindEffectQueue(root,data,place);
-      (replacement?.querySelector("summary") || root.querySelector("[data-refresh]")).focus({preventScroll:true});
+      (replacement?.querySelector("summary") || root.querySelector("[data-measure]")).focus({preventScroll:true});
     };
     const more = queue.querySelector("[data-all]");
     if (more) more.onclick = ()=>{
@@ -253,7 +253,6 @@ function skillEffectsAfter({el}) {
         .map(c=>`<div class="ds-card effect-body"><h3>${esc(row.name)}</h3><div>${effectComparison(c,place,true)}</div></div>`));
       root.innerHTML=`<div class="ds-bar ah-filters">${version ? `<span>${tr("直近30日")}</span>` : '<div data-period></div>'}
         <div data-ah-filter="agent"></div><div data-ah-filter="area"></div>
-        <button class="btn sm" data-refresh>${I.refresh}${tr("更新")}</button>
         <button class="btn sm" data-measure>${data.enabled?tr("測定を停止"):tr("測定を再開")}</button>
         ${ahHelpButton("集計の見方", "ah-effects-help")}</div>
         <div hidden class="ah-meta ah-help" id="ah-effects-help">
@@ -304,7 +303,6 @@ function skillEffectsAfter({el}) {
         target?.querySelectorAll("button")[index]?.focus({preventScroll:true});
       }
 
-      root.querySelector("[data-refresh]").onclick=reload;
       root.querySelector("[data-measure]").onclick=async e=>{
         e.currentTarget.disabled=true;
         try { await api("/api/chat",{action:"skill-measure",enabled:!data.enabled}); }

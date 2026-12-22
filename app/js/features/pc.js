@@ -59,7 +59,7 @@ async function pcStartup(loginItems = false) {
 function pcStartupPanel() {
   const st = PC.startup, ld = PC.startupLoading;
   const mac = st?.platform === "macos";
-  const btns = `<div class="pc-st-btns">${!st ? `<button class="btn sm primary" data-pc-startup ${ld ? "disabled" : ""}>${ld ? tr("読み込み中…") : tr("一覧を読む")}</button>` : `<button class="btn sm" data-pc-startup ${ld ? "disabled" : ""}>${ld ? tr("読み込み中…") : tr("読み直す")}</button>`}
+  const btns = `<div class="pc-st-btns">${!st ? `<button class="btn sm primary" data-pc-startup ${ld ? "disabled" : ""}>${ld ? tr("読み込み中…") : tr("一覧を読む")}</button>` : DSUI.refresh(tr("読み直す"), { data: { pcStartup: "" }, busy: ld })}
     ${mac && st && !st.login_items ? `<button class="btn sm" data-pc-login-items ${ld ? "disabled" : ""} title="${tr("システム設定の「ログイン時に開く」のアプリ。System Events に聞くので、初回だけ macOS が許可を求めます")}">${tr("ログイン項目も読む")}</button>` : ""}
     <button class="btn sm" data-pc-startup-settings>${tr("設定を開く")}</button></div>`;
   const rows = (st?.items || []).map((x) => `<div class="pc-st-row ${x.disabled ? "off" : ""}"><span class="pc-st-n"><b title="${esc(x.label || x.n)}">${esc(x.n)}</b><small title="${esc(x.detail || "")}">${esc(x.detail || "")}</small></span>
@@ -202,7 +202,7 @@ function viewPc() {
   const disabled = !SERVED || PC.loading || PC.busy;
   const watch = r === "pc" && (PC_MONITOR.error !== "waiting" || PC.watch)
     ? `<button class="btn" data-pc-watch ${disabled || PC.watching ? "disabled" : ""} title="${tr("CPU の変化と上位プロセスを記録")}">${I.clock || ""}<span>${PC.watching ? tr("見張り中…") : tr("{0} 秒見張る", { 0: PC_WATCH_SEC })}</span></button>` : "";
-  const head = pcPageHead(r, watch + `<button class="btn" data-pc-refresh ${disabled ? "disabled" : ""}>${I.refresh}${PC.loading ? tr("取得中…") : tr("更新")}</button>`);
+  const head = pcPageHead(r, watch + DSUI.refresh(tr("取り直す"), { data: { pcRefresh: "" }, busy: PC.loading, disabled }));
   if (!SERVED) return head + `<div class="readonly-note">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (!d) return head + loadingShape(r === "pc" ? "stats" : "rows");
   if (d.error) return head + `<div class="readonly-note">${I.alert}<span>${esc(d.error)}</span></div>`;

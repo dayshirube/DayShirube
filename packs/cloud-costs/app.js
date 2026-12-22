@@ -8,7 +8,7 @@
     for (;;) {
       try { return await DayShirube.call("store.get"); }
       catch (err) {
-        view.innerHTML = DSUI.empty({ title: "読み込めませんでした", body: String(err.message || err), button: { label: "もう一度読み込む", data: { act: "retry" } } });
+        view.innerHTML = DSUI.empty({ title: "読み込めませんでした", body: String(err.message || err), button: { label: "再試行", data: { act: "retry" } } });
         await new Promise((go) => { view.querySelector("[data-act=retry]").onclick = go; });
         view.innerHTML = DSUI.loading?.("stats") ?? "";
       }

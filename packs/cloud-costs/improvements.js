@@ -160,7 +160,7 @@ const CloudImprovements=(()=>{
         const first=!pending && !el.dataset.loaded;
         if (first) el.dataset.loaded="true";
         el.innerHTML=`<div class="ds-bar"><b>${esc(pending?CloudConfig.label(scope)+"を確認中":"最新の改善候補 "+count+"件")}</b><span class="ds-spacer"></span>
-          <button class="ds-btn sm" data-action="reload" ${pending?"disabled":""}>最新状況を再確認</button></div>
+          ${DSUI.refresh("最新状況を再確認",{data:{action:"reload"},busy:!!pending})}</div>
           <div class="ds-muted" role="status">${pending?"集計を確認中…":"取得できた情報 "+Object.keys(data).length+" / 3 ・ エラーと運用は5分間再利用"}。設定は変更しません。</div>`+
           rows.map((r,i)=>{
             const saved=read(r.id), next=i===0 && count>0 && !pending;

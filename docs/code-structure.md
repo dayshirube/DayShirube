@@ -175,6 +175,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `app/js/features/chat-web-native.js` | Mac アプリの窓の中でだけ動く。右パネルの Web を、アプリが重ねる本物のページ（2枚目の WKWebView）で出すため、位置・操作・タブの一覧を `dsWeb` でアプリへ送り、`DayShirubeHost.webEvent` を受ける（`tools/mac_desktop/DayShirube.swift`） |
 | `app/js/features/chat-side.js` | チャットの左の会話一覧をたたむ・チャットの高さ |
 | `app/js/features/chat-scroll.js` | チャットのスクロール位置を保つ（一番下なら下に付いたまま・上で読んでいたら見ている行を保つ。送信で下へ戻る） |
+| `app/js/features/screen-refresh.js` | 議事録・スキル・ルール・「スマホから開く」を、開いたときと窓に戻ったときに裏で読み直す。読み直しボタンは置かず、画面を足すときは `SCREEN_REFRESH` に1行足す。外から取り直す・測り直す操作だけ、共通の `DSUI.refresh`（アイコンだけ）を置く。失敗したときのボタンの文言は「再試行」 |
 | `app/js/features/last-value.js` | 前回の値をすぐ出す（PC・チャット・AI エージェント。ブラウザに覚えて、裏で取り直す） |
 | `app/js/features/voice-key.js` | どこでも `M` で音声入力（チャットは入力欄、ほかは検索欄へ） |
 | `app/js/features/search-all.js` | 横断検索（上の検索欄で Enter。結果を中央のドロワーに出し、押すと会話・メモ・資料へ移る。タスクは画面側で探す） |

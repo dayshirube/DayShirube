@@ -163,7 +163,6 @@ function aiHistoryAfter({ el }) {
       ${menus.map(([key])=>`<div data-ah-filter="${key}"></div>`).join("")}
       <input class="ds-input" aria-label="${tr("日付")}" type="date" value="${esc(filters.day)}">
       ${tab === "skills" ? "" : `<label class="ds-check"><input type="checkbox" ${filters.send?"checked":""}> ${label("send")}</label>`}
-      <button class="btn sm" data-ah-refresh>${I.refresh}${tr("更新")}</button>
       ${thread ? `<a href="#/ai-history">${tr("この会話の絞り込みを解除")}</a>` : ""}
       ${ahHelpButton("履歴について", "ah-history-help")}</div>
       <p hidden class="ah-meta ah-help" id="ah-history-help">${tab === "skills" ? tr("手動採用と直接編集は合わせて20件、自動採用は20件まで保存します。外部での変更は検出のみです。") : tr("操作はこの端末の直近30日間。承認後の実行結果を取得できない場合があります。")}</p>

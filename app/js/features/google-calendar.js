@@ -62,7 +62,7 @@ function googleCalendarEvents(range, day) {
 }
 
 function googleCalendarRefresh(range) {
-  return `<button class="btn sm" type="button" data-google-calendar-refresh="${esc(range.key)}" ${range.pending ? "disabled" : ""}>${I.refresh}${range.pending ? tr("取得中…") : tr("予定を取り直す")}</button>`;
+  return DSUI.refresh(tr("予定を取り直す"), { data: { googleCalendarRefresh: range.key }, busy: !!range.pending });
 }
 
 function googleCalendarNotice(range) {

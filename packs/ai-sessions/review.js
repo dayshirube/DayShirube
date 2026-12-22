@@ -145,7 +145,7 @@ function sessionReviewDesk(desk, patch, agentName) {
     const open = sid ? sessionIconBtn(`data-sd-open="${esc(sid)}" data-sq-talk`, "この件で話す", "この会話を小窓で開きます", I.chat) : "";
     const close = sid ? sessionIconBtn(`data-sq-act="close" data-job="${id}"`, "この会話は終わり", SESSION_END_TIP, I.archive) : "";
     if (item.loading || item.failed) return `<h3>${esc(title)}</h3>${item.loading ? DSUI.loading("lines") : `<p>${tr("履歴を読めませんでした")}</p>`}
-      ${item.failed ? `<div class="sq-actions"><button type="button" class="btn sm" data-sq-retry>${tr("もう一度読み込む")}</button>${open}</div>` : ""}`;
+      ${item.failed ? `<div class="sq-actions"><button type="button" class="btn sm" data-sq-retry>${tr("再試行")}</button>${open}</div>` : ""}`;
     const result = format(item);
     const purpose = item.purpose && !item.request?.startsWith(item.purpose.replace(/…$/, ""));
     const canReply = item.can_reply && !desk.runs.some(r => r.id === sid) && !desk.sessions.get(sid)?.running;

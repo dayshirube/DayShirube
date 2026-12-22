@@ -44,7 +44,7 @@
         <div class="sd-tools"><h2 tabindex="-1" data-sd-list-heading>${tr("会話の一覧")}</h2><span data-sd-taskpick></span><input type="search" data-sd-search aria-label="${tr("会話名・フォルダ・AIで検索")}" placeholder="${tr("会話名・フォルダ・AIで検索")}" value="${esc(desk.query)}"></div>
         <div data-sd-rows></div></section>
         <aside class="sd-aside"><h2>${tr("AIごとの実行枠")}</h2><div data-sd-agents></div><div data-sd-queued></div>
-          <div class="sd-sync"><small data-sd-sync role="status"></small><button type="button" class="icon-btn sm" data-sd-refresh aria-label="${tr("一覧を更新")}" title="${tr("一覧を更新")}">${I.refresh}</button></div>
+          <div class="sd-sync"><small data-sd-sync role="status"></small></div>
         </aside></div></section>`;
   }
 
@@ -291,7 +291,6 @@
         .catch((err) => DSUI.toast(err.message, { kind: "err" })).finally(() => { button.disabled = false; });
       return;
     }
-    if (button.hasAttribute("data-sd-refresh")) { refresh(true); return; }
     if (button.hasAttribute("data-sd-active")) {
       desk.filter = desk.filter === "active" ? "all" : "active";
       if (desk.filter === "active") {

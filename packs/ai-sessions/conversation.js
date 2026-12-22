@@ -47,7 +47,7 @@ function sessionConversation(desk, review, patch, refresh) {
         ${ready ? sessionIconBtn("data-sc-full", "通常のサイズで開く", "チャットの画面で大きく開きます", I.expand, " sm") : ""}
         ${actions}</div>
       <div data-sc-warn role="status"></div>
-      <div data-compact-chat>${ready ? chatPaneHtml(CH.panes.indexOf(t.pane), true) : !t.failed ? DSUI.loading("doc") : `<div class="sc-loading" role="status">${esc(t.failed) + ` <button type="button" class="btn sm" data-sc-retry>${tr("もう一度読み込む")}</button>`}</div>`}</div>
+      <div data-compact-chat>${ready ? chatPaneHtml(CH.panes.indexOf(t.pane), true) : !t.failed ? DSUI.loading("doc") : `<div class="sc-loading" role="status">${esc(t.failed) + ` <button type="button" class="btn sm" data-sc-retry>${tr("再試行")}</button>`}</div>`}</div>
       <div data-sc-error role="alert"></div></section>`;
   }
 

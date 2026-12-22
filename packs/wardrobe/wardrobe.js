@@ -85,7 +85,7 @@
     if (!root?.isConnected) return;
     leaveSection();
     if (error || (!ready && SERVED)) {
-      root.innerHTML = error ? `<div class="wd-state" role="alert"><h2>クローゼットを開けませんでした</h2><p>${esc(error)}</p><button class="btn" data-wd-retry>読み直す</button></div>`
+      root.innerHTML = error ? `<div class="wd-state" role="alert"><h2>クローゼットを開けませんでした</h2><p>${esc(error)}</p><button class="btn" data-wd-retry>再試行</button></div>`
         : DSUI.loading("photos");
       return;
     }

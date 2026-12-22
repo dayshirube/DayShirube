@@ -2,7 +2,7 @@ id: body-make
 category: life
 name: ボディメイク
 description: 採寸から作った体のモデルを並べ、体型と体重の変化を見比べます。
-version: "1.2.1"
+version: "1.2.2"
 icon: "M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4zM3.8 7.4l8.2 4.7 8.2-4.7M12 12.1v9.1"
 routes: [body-make]
 customize: {name: true, description: true}

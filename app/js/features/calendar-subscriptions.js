@@ -102,7 +102,7 @@ async function openIcsManager(onChange) {
       <div><b>${esc(feed.name)}</b>
         ${feed.updated ? `<span class="sub">${esc(tr("最終取得 {time}", { time: new Intl.DateTimeFormat(uiLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date(feed.updated)) }))}</span>` : ""}
         ${feed.error ? `<span class="err">${esc(tr(feed.error))}</span>` : ""}</div>
-      <button class="btn sm" type="button" data-refresh-feed="${feed.id}">${tr("更新")}</button>
+      ${DSUI.refresh(tr("予定を取り直す"), { data: { refreshFeed: feed.id } })}
       <button class="btn sm" type="button" data-remove-feed="${feed.id}">${tr("購読を解除")}</button>
     </div>`).join("");
     list.hidden = !state.feeds.length;

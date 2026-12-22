@@ -111,6 +111,7 @@
     minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>',
     inbox: '<svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg>',
   };
   const svg = (icon) => !icon ? "" : String(icon).startsWith("<svg") ? icon : ICON[icon] || "";
@@ -373,6 +374,13 @@
       ${b ? `<button type="button" class="ds-btn sm${b.primary === false ? "" : " primary"}"${dataAttrs(b.data)}>${svg(b.icon)}${esc(b.label)}</button>` : ""}</div>`;
   }
 
+  // The one refresh button: an icon only, the name in its tooltip. Only for data that does not come by itself
+  // (fetched from outside, measured again). o = { data: { act: "reload" }, busy, disabled }. Returns HTML.
+  function refresh(label, o = {}) {
+    const name = esc(o.busy ? t("取得中…") : t(label));
+    return `<button type="button" class="ds-btn icon ghost ds-refresh"${dataAttrs(o.data)} aria-label="${name}" title="${name}"${o.busy ? ' aria-busy="true"' : ""}${o.busy || o.disabled ? " disabled" : ""}>${ICON.refresh}</button>`;
+  }
+
   // 下に一言。undo を渡すと「元に戻す」。kind: "ok"・"warn"（気をつけて）・"err"
   let toastEl, toastT;
   function toast(text, { undo, kind = "ok", ms = 5000 } = {}) {
@@ -626,7 +634,7 @@
   const yen = (n) => (n < 0 ? "-¥" : "¥") + Math.abs(Math.round(n)).toLocaleString("ja-JP");
   window.DSUI = Object.freeze({
     version: VERSION, get host() { return host() ? "app" : "frame"; },
-    theme, pick, month, seg, tabs, chips, chip, empty, loading, toast, confirm, dialog, ask, fields, values, stepper,
+    theme, pick, month, seg, tabs, chips, chip, empty, loading, refresh, toast, confirm, dialog, ask, fields, values, stepper,
     copy, chat, openTask, openDoc,
     t, translate, esc, yen, date, today: localToday, locale, icon: Object.freeze({ ...ICON }),
   });

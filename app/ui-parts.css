@@ -42,6 +42,10 @@
 .ds-btn.sm { padding: 5px 10px; font-size: calc(12.5px * var(--fs, 1)); border-radius: 10px; }
 .ds-btn.icon { padding: 0; width: 32px; height: 32px; border-radius: 999px; }
 .ds-btn svg { width: 16px; height: 16px; }
+.ds-refresh { flex: none; }
+.ds-refresh[aria-busy=true] svg { animation: ds-turn .9s linear infinite; }
+@keyframes ds-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .ds-refresh[aria-busy=true] svg { animation: none; } }
 
 /* 切り替え（本体の .seg と同じ） */
 .ds-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--surface-2); }

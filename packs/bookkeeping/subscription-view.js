@@ -29,7 +29,7 @@ window.BKSubscriptionView = ({current,settings,all,draw,reload})=>{
       </article>`;
   }
   function view() {
-    if(!S.valid(raw))return '<p class="bk-warn">契約台帳を読み込めません。再読込後に台帳を確認してください。</p><button class="ds-btn" data-act="sub-refresh">再読込</button>';
+    if(!S.valid(raw))return '<p class="bk-warn">契約台帳を読み込めません。再試行しても直らないときは台帳を確認してください。</p><button class="ds-btn" data-act="sub-refresh">再試行</button>';
     const ym=current(), {rows,base,alerts}=S.report({ym,settings:settings(),all:all(),subscriptions:raw});
     const totals=new Map();
     for(const r of rows)if(r.annual)totals.set(r.c.currency,(totals.get(r.c.currency)||0)+r.annual);

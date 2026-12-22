@@ -25,7 +25,7 @@ function viewApps() {
   if (SERVED) loadApps();
   const d = APPS.data;
   const mac = d?.platform === "macos";
-  const head = pcPageHead("apps", `<button class="btn" data-apps-refresh ${!SERVED || APPS.loading || APPS.busy ? "disabled" : ""} title="${tr("アプリの一覧を読み直す（数秒）")}">${I.refresh}${APPS.loading || APPS.busy ? tr("取得中…") : tr("取り直す")}</button>`);
+  const head = pcPageHead("apps", DSUI.refresh(tr("アプリの一覧を読み直す（数秒）"), { data: { appsRefresh: "" }, busy: APPS.loading || APPS.busy, disabled: !SERVED }));
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (!d) return head + loadingShape("rows");
   if (d.error) return head + `<div class="readonly-note reveal">${I.alert}<span>${esc(d.error)}</span></div>`;

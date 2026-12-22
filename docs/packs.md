@@ -512,6 +512,7 @@ const s = DSUI.seg(el, { items: [{ value, label, icon }], onChange });  // 2〜4
 const tb = DSUI.tabs(el, { items: [{ value, label, count, icon }], onChange });   // 画面の中の大きな区切り（矢印キーで移る。icon は DSUI.icon の名前か <svg>）
 const c = DSUI.chips(el, { items: [{ value, label, count }], multi: true, onChange });   // 絞り込みの札（1つ選ぶときは、もう一度押すと外れて null）
 el.innerHTML = DSUI.empty({ title: "まだ本がありません", body: "書名で探して足します", button: { label: "本を足す", data: { act: "add" } } });   // 空のとき
+el.innerHTML = DSUI.refresh("取り直す", { data: { act: "reload" }, busy });   // 取り直すボタン（アイコンだけ。名前は説明に出る。busy の間は回る）。外から取る・測り直すときだけ置き、開けば新しくなる画面には置かない
 el.innerHTML = DSUI.loading("cards");                          // 読み込み中。届く中身の形（rows 行・list 一覧・cards カード・photos 写真・stats 数字とグラフ・form 入力欄・doc 文章・lines 数行・area 地図や写真など大きな1枚）。2つ目に長くかかるときの文（既定は「読み込み中…」）。中身を入れると溶けるように替わる
 DSUI.toast("記録しました", { undo: () => … });                  // 下に一言（元に戻す。kind: "warn" で注意・"err" で失敗）
 if (await DSUI.confirm("消しますか？", { ok: "消す", danger: true })) …   // confirm() の代わり
@@ -546,7 +547,7 @@ if (!await DSUI.openTask("PROJ-1")) …                          // タスクを
 | `DSUI.esc`・`DSUI.locale()` | HTML に入れる文字のエスケープ（必ず通す）・日付や数の書式に使う言語（`ja-JP` など） |
 | `DSUI.date` | `today()`・`iso(Date)`・`parse("YYYY-MM-DD")`・`addDays(日付, n)`（文字列なら文字列で返す）・`format(日付, 書式)`。画面に出す形は `md`（12/3）・`weekday(日付, "short"\|"narrow"\|"long")`（木）・`mdw`（12/3（木））・`title`（12月3日（木））。どれも日付は文字列でも Date でもよく、言語に合わせる（本体の `md_`・`mdw`・`uiWeekday`・`uiDayTitle` の代わり） |
 | `DSUI.fields(欄, 値)`・`DSUI.values(el)` | 入力欄を並べた HTML・その値を読む（`dialog` の中身と同じ。画面に直接置くときに） |
-| `DSUI.chip(札, 選んだか)`・`DSUI.icon` | 札1つの HTML・小さなアイコン（`down` `left` `right` `check` `plus` `x` `search` `inbox`） |
+| `DSUI.chip(札, 選んだか)`・`DSUI.icon` | 札1つの HTML・小さなアイコン（`down` `left` `right` `check` `plus` `x` `search` `refresh` `inbox`） |
 | `DSUI.yen` | 円の書式 |
 | `DSUI.copy`・`DSUI.chat`・`DSUI.openTask`・`DSUI.openDoc` | コピー・AI に頼む・タスクと資料を開く。どれも Promise。本体の画面の `DSUI.chat` は、本人の設定（画面のボタンから AI に頼むとき。既定は下書き）に従う。`DSUI.chat(text, {draft: true})` は設定にかかわらず下書きを開く。本体の画面では本体のもの、枠の中では窓口（`chat.draft`・`ui.openTask`・`ui.openReference`。`/pack-sdk.js` が要る）を使う |
 

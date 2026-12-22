@@ -90,7 +90,7 @@ async function closedCardStaysReachable() {
   assert.equal(await page.locator('.upc').count(), 0);
   await page.locator('[data-set-about]').getByRole('button', { name: '99.0.0 に更新する' }).waitFor();
   await page.step({ phase: 'error', error: 'install' });
-  await page.locator('.upc').getByRole('button', { name: 'もう一度試す' }).waitFor();
+  await page.locator('.upc').getByRole('button', { name: '再試行' }).waitFor();
   await page.finish();
 }
 

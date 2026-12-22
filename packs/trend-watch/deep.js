@@ -23,7 +23,7 @@ const TWDeep = (()=>{
         <div class="td-parent" hidden></div>
         <p class="td-hint">切り口を選んで質問を編集できます。チャットで送信すると、回答の要点と出典がここに残ります。</p>
         <div class="td-angles">${angles.map(([name, text], i) => `<button type="button" data-angle="${i}"><b>${esc(name)}</b><span>${esc(text)}</span></button>`).join("")}</div>
-        <div class="td-bar"><b>深掘りの履歴</b><button type="button" class="ds-btn sm ghost" data-reload>更新</button></div>
+        <div class="td-bar"><b>深掘りの履歴</b></div>
         <div class="td-history"></div>
       </div></details>`;
     const panel = root.querySelector("details"), parentBox = root.querySelector(".td-parent");
@@ -98,7 +98,7 @@ ${result.question.trim()}
       } catch {
         if (req !== version) return;
         last = "";
-        history.innerHTML = '<p class="td-hint">履歴を読み込めませんでした。「更新」で再試行できます。</p>';
+        history.innerHTML = '<p class="td-hint">履歴を読み込めませんでした。閉じて開き直すと、もう一度読み込みます。</p>';
       }
     }
     history.addEventListener("toggle", async e => {
@@ -122,7 +122,6 @@ ${result.question.trim()}
       if (!btn) return;
       const d = btn.dataset;
       if (d.angle !== undefined) return ask(Number(d.angle));
-      if (d.reload !== undefined) return reload(true);
       if (d.follow || d.root !== undefined) {
         select(d.follow || "");
         open();

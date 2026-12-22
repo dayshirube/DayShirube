@@ -3,7 +3,7 @@ id: passwords
 category: work
 name: パスワード
 description: ID とパスワードを合言葉で暗号化してしまい、コピーや Web の入力に使えます。
-version: "1.0.1"
+version: "1.0.2"
 icon: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2ZM8.5 16h.01M12 16h.01M15.5 16h.01"
 routes: [passwords]
 customize: {name: true, description: true}

@@ -84,7 +84,7 @@ window.WardrobeFitting = (() => {
     note.hidden=false;
     note.querySelector("strong").textContent=title;
     note.querySelector("p").textContent=detail;
-    note.querySelector("[data-wf-retry]").textContent=person ? "読み直す" : "全身写真を確認";
+    note.querySelector("[data-wf-retry]").textContent=person ? "再試行" : "全身写真を確認";
     r.querySelector("[data-wf-tip]").textContent="";
   }
   function stageReadout(r,angle,pitch=2.6) {

@@ -329,7 +329,7 @@ function accountPlans(a) {
   };
   return `<section class="panel reveal acct-catalog" style="--i:1">
     <div class="panel-head"><h2>${tr("プランを比較")}</h2>${a.test ? `<span class="badge st-waiting">${tr("テスト中・請求は発生しません")}</span>` : ""}<span class="memo-spacer"></span>
-      <button class="btn sm" data-acct-refresh aria-label="${tr("読み直す")}" title="${tr("読み直す")}" ${ACCT.busy ? "disabled" : ""}>${I.refresh}</button></div>
+      ${DSUI.refresh(tr("読み直す"), { data: { acctRefresh: "" }, busy: !!ACCT.busy })}</div>
     ${plans.length ? `<div class="acct-plans">${plans.map(card).join("")}</div>` : `<p class="sub">${tr("料金一覧を取得できませんでした。少し待ってから読み直してください。")}</p>`}
     ${plans.some((p) => p.price > 0) && !a.billing ? `<p class="sub">${tr("現在、新規のお申し込みは受け付けていません。")}</p>` : ""}
     ${canBuy ? `<p class="sub">${tr("申し込み後はこの画面に戻り、プランが変わらなければ少し待って［読み直す］を押してください。")}</p>` : ""}

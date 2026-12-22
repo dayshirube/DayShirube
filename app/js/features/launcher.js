@@ -17,6 +17,7 @@ async function loadVersions(force = false) {
   } catch (e) { LAUNCH.ver = LAUNCH.ver || {}; if (force) toast(tr("バージョンを取得できませんでした: {error}", { error: e.message }), "err"); }
   LAUNCH.verBusy = false; if (route() === "launcher") render(false);
 }
+const launchVersionRefresh = () => DSUI.refresh(tr("アプリのバージョンを今すぐ取り直す") + (LAUNCH.ver?.fetched_at ? ` · ${agoText(LAUNCH.ver.fetched_at)}` : ""), { data: { verRefresh: "" }, busy: LAUNCH.verBusy });
 async function loadLauncher() {
   if (LAUNCH.loading || LAUNCH.data || !SERVED) return;
   LAUNCH.loading = true;
@@ -103,7 +104,7 @@ function viewLauncher() {
   }
   return `<div class="page-head reveal"><div><div class="eyebrow">LAUNCHER</div><h1>${tr("ランチャー")}</h1><div class="sub">${tr("押すと Chrome や各アプリが開きます。{0}{1}", { 0: LAUNCH.mode === "project" ? tr("プロジェクト別: いまのタスクに必要なものがまとまっています。") : "", 1: EDIT ? tr("「自分用」は Claude に読ませない設定で保存されます") : tr("自分用の項目を作るときは、右上のペンで編集モードをオンに") })}</div></div>
     <div class="head-actions">${segBar("data-launch-mode", [["home", tr("ホーム")], ["kind", tr("種類別")], ["project", tr("プロジェクト別")]], LAUNCH.mode, { label: tr("表示") })}
-    ${SERVED && LAUNCH.mode !== "home" ? `<button class="btn" data-ver-refresh ${LAUNCH.verBusy ? "disabled" : ""} title="${tr("アプリのバージョンを今すぐ取り直す")}">${I.refresh}${LAUNCH.verBusy ? tr("取得中…") : tr("バージョン更新")}${LAUNCH.ver?.fetched_at ? `<small class="ver-age">${esc(agoText(LAUNCH.ver.fetched_at))}</small>` : ""}</button>` : ""}${EDIT ? `<button class="btn primary" data-launch-add>${tr("{0}追加", { 0: I.plus })}</button>` : ""}</div></div>
+    ${SERVED && LAUNCH.mode !== "home" ? launchVersionRefresh() : ""}${EDIT ? `<button class="btn primary" data-launch-add>${tr("{0}追加", { 0: I.plus })}</button>` : ""}</div></div>
   ${SERVED ? "" : `<div class="readonly-note reveal">${I.alert}<span>${tr("アプリの起動は")} <code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。Web サイトはそのまま開けます。")}</span></div>`}
   <div class="${LAUNCH.mode === "project" ? "launch-stack" : LAUNCH.mode === "home" ? "" : "launch-cols"}">${body || `<div class="ds-empty-line">${tr("該当なし")}</div>`}</div>`;
 }

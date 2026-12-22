@@ -262,7 +262,7 @@ function viewToolbox() {
   }
   if (SERVED && !TOOLBOX.started) loadToolbox();
   const rules = route() === "toolbox-rules";
-  const head = agentPageHead(route(), `${SERVED && !rules ? `<button class="btn" data-skill-install>${I.plus}${tr("スキルを入れる")}</button><button class="btn" data-skill-grow>${tr("スキルを育てる")}</button>` : ""}${SERVED ? `<button class="btn" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""} title="${tr("読み直す")}">${I.refresh}${TOOLBOX.loading ? tr("集計中…") : tr("更新")}</button>` : ""}`)
+  const head = agentPageHead(route(), `${SERVED && !rules ? `<button class="btn" data-skill-install>${I.plus}${tr("スキルを入れる")}</button><button class="btn" data-skill-grow>${tr("スキルを育てる")}</button>` : ""}`)
     + (SERVED && !rules ? skillSections() : "");
   if (!SERVED) return head + `<div class="readonly-note">${tr("DayShirube のサーバーを起動すると確認できます。")}</div>`;
   const errors = [...TOOLBOX.errors.values()].map(err => `<div class="readonly-note" role="status">${I.alert}${esc(err)} <button class="btn sm" data-toolbox-refresh ${TOOLBOX.loading ? "disabled" : ""}>${tr("再試行")}</button></div>`).join("");

@@ -26,7 +26,7 @@ window.BKOutlookView=({year,read,draw,reload,go})=>{
   const head=(title,tools="")=>`<div class="ds-bar"><div class="ds-h">${esc(title)}</div><span class="ds-spacer"></span>${tools}</div>`;
   const metrics=items=>`<div class="bk-f-grid">${items.map(([k,v,h])=>`<div><small>${esc(k)}</small><strong>${esc(v)}</strong><small>${esc(h||"")}</small></div>`).join("")}</div>`;
   const notes=arr=>arr.length?`<details open><summary>確認すること（${arr.length}件）</summary><ul>${arr.map(n=>"<li>"+esc(n)+"</li>").join("")}</ul></details>`:"";
-  const caution=msg=>`<div class="ds-card bk-warn">${esc(msg)} ${button("reload","再読込")}</div>`;
+  const caution=msg=>`<div class="ds-card bk-warn">${esc(msg)} ${button("reload","再試行")}</div>`;
   function parse(s,signed=false){
     if(s===""||s==null)return null;
     if(!(signed?/^-?\d{1,11}$/:/^\d{1,11}$/).test(s))throw Error("金額は11桁以内の整数で入力してください。");

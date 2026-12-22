@@ -2,7 +2,7 @@ id: trend-watch
 category: learn
 name: 毎日のトレンド
 description: 仕事・興味・世の中・寄り道の4つの記事を図や出典つきで読み、気になる点を AI に質問できます。
-version: "1.0.1"
+version: "1.0.2"
 icon: "M3 4v16h18M6 15l5-5 4 3 6-7m-4 0h4v4"
 screens:
   - {route: trend-watch, title: 毎日のトレンド, file: index.html, group: info}

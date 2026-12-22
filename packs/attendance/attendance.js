@@ -102,7 +102,7 @@
     if (!A.state && !A.error) AT.load().then(() => { if (route() === id) render(false); });
     const s = A.state, day = s?.days[todayIso()];
     const sub = s ? [tr(STATUS[status()].label), day?.place ? tr(PLACES[day.place][0]) : ""].filter(Boolean).join(" · ") : "";
-    const body = !s ? (A.error ? `<div class="at-alert" role="alert">${esc(A.error)} ${SERVED ? `<button type="button" class="btn sm" data-at-retry>${tr("読み直す")}</button>` : ""}</div>`
+    const body = !s ? (A.error ? `<div class="at-alert" role="alert">${esc(A.error)} ${SERVED ? `<button type="button" class="btn sm" data-at-retry>${tr("再試行")}</button>` : ""}</div>`
       : DSUI.loading("cards"))
       : tab === "month" ? ATMonth.render() : tab === "leave" ? ATLeave.render() : todayTab();
     return `<div class="at-app" data-at-root>

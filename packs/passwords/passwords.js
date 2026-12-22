@@ -70,7 +70,7 @@
   }
   function view() {
     const s = PV.state, wrap = (html) => `<div data-pw-root class="pw">${html}</div>`;
-    if (s.error) return wrap(DSUI.empty({ title: tr("読み込めませんでした"), body: s.error, button: { label: tr("もう一度"), data: { "pw-retry": "1" } } }));
+    if (s.error) return wrap(DSUI.empty({ title: tr("読み込めませんでした"), body: s.error, button: { label: tr("再試行"), data: { "pw-retry": "1" } } }));
     if (!s.loaded) return wrap(SERVED ? DSUI.loading("rows") : "");
     if (!s.exists) return wrap(DSUI.empty({ icon: I.shield, title: tr("合言葉を決めて始めます"), body: tr("ID とパスワードを暗号化して、この PC にしまいます。開けられるのは合言葉を知っている人だけです。"), button: { label: tr("合言葉を決める"), primary: true, data: { "pw-setup": "1" } } }));
     if (!s.open) return wrap(DSUI.empty({ icon: I.shield, title: tr("鍵がかかっています"), button: { label: tr(s.enrolled ? "Touch ID で開く" : "合言葉で開く"), primary: true, data: { "pw-open": "1" } } }));

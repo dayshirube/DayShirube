@@ -83,7 +83,7 @@ window.TravelRates = (() => {
       if (!latest) {
         controls.replaceChildren();
         body.innerHTML = '<p class="tr-fx-notice">' + esc(data.message || tr("参照レートを取得できませんでした。")) + '</p>' +
-          current + '<div class="tr-fx-foot"><button type="button" class="btn sm" data-fx-retry>'+tr("再取得")+'</button>' + TravelModel.link(source, "Frankfurter") + '</div>';
+          current + '<div class="tr-fx-foot"><button type="button" class="btn sm" data-fx-retry>'+tr("再試行")+'</button>' + TravelModel.link(source, "Frankfurter") + '</div>';
         return;
       }
       controls.innerHTML = '<div class="tr-fx-tabs" role="group" aria-label="'+tr("表示期間")+'">' + periods.map(period =>
@@ -102,7 +102,7 @@ window.TravelRates = (() => {
       if (!trip.id) adoptionLabel = tr("旅を作成すると見積に反映できます");
       else if (!used && typeof EDIT !== "undefined" && !EDIT) adoptionLabel = tr("編集モードで見積に反映できます");
       const canAdopt = !!trip.id && !used && (typeof EDIT === "undefined" || EDIT);
-      const status = data.status === "stale" ? '<p class="tr-fx-notice">'+tr("更新できなかったため、取得済みの履歴を表示しています。")+' <button type="button" data-fx-retry>'+tr("再取得")+'</button></p>' : "";
+      const status = data.status === "stale" ? '<p class="tr-fx-notice">'+tr("更新できなかったため、取得済みの履歴を表示しています。")+' <button type="button" data-fx-retry>'+tr("再試行")+'</button></p>' : "";
       body.innerHTML = status + '<div class="tr-fx-quote"><div><small>' + perUnit() + '</small><strong>' +
         tr("{0}<em>円</em>", {0: number.format(latest.rate)}) + '</strong></div><span class="tr-fx-trend">' + trend + '</span></div>' +
         '<div class="tr-fx-asof">' + tr("{0} の参照レート", {0: esc(latest.date)}) + '</div>' + chart(rows, body.clientWidth) +

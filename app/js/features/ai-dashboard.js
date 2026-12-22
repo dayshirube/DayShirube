@@ -578,7 +578,7 @@ const aiDashboard = (() => {
     const tab = current();
     const tabs = `<div class="ai-nav"><div class="seg board-seg ai-tabs">${[["overview","概要"],["usage","利用明細"],["queue","空いたらやる"],["stats","実績"]].map(([id,label]) =>
       `<a class="${id===tab?"on":""}" ${id===tab ? 'aria-current="page"' : ""} href="#/claude?tab=${id}">${tr(label)}</a>`).join("")}</div>
-      ${["stats","queue"].includes(tab) ? "" : `<button class="btn sm" data-cl-refresh ${CL.loading?"disabled":""} aria-label="${tr("利用枠を再確認")}" title="${tr("利用枠を再確認")}">${I.refresh}</button>`}</div>`;
+      ${["stats","queue"].includes(tab) ? "" : `${DSUI.refresh(tr("利用枠を再確認"), { data: { clRefresh: "" }, busy: !!CL.loading })}`}</div>`;
     if (tab==="usage") return tabs;
     const queue = sparePanel();
     const d = SPARE.data;

@@ -68,7 +68,7 @@ function skillGrowHtml() {
     <a class="btn sm" href="#/ai-history?view=skills">${tr("スキルの変更履歴と復元")}</a>
     <p class="sub">${tr("改善案を作ると、手順書と記録した気づきを Claude Code に送ります。")}</p>
     ${busy ? `<p role="status">${tr(busy)}</p>` : ""}
-    ${error ? `<div class="cl-warn" role="alert">${I.alert}<span>${esc(error)}</span><button class="btn sm" data-skill-grow>${tr("再読み込み")}</button></div>` : ""}
+    ${error ? `<div class="cl-warn" role="alert">${I.alert}<span>${esc(error)}</span><button class="btn sm" data-skill-grow>${tr("再試行")}</button></div>` : ""}
     ${seeds}${cards}${skillGrowAutoHtml()}
     ${seeds || cards || SKILL_GROW.auto.length || busy || error ? "" : `<div class="ds-empty-line">${tr("スキルの手順書を開き、「気づきを記録」から追加できます。")}</div>`}
   </div>`;

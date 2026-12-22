@@ -78,7 +78,7 @@ function launchAllTier(all, VI, q) {
   const order = new Map(all.map((x, i) => [x.id, i]));
   const items = all.filter((x) => !q || `${x.title} ${x.hint || ""} ${x._g}`.toLowerCase().includes(q))
     .sort((a, b) => launchUse(b.id).n - launchUse(a.id).n || order.get(a.id) - order.get(b.id));
-  const ver = SERVED ? `<button class="btn sm" data-ver-refresh ${LAUNCH.verBusy ? "disabled" : ""} title="${tr("アプリのバージョンを今すぐ取り直す")}">${I.refresh}${LAUNCH.verBusy ? tr("取得中…") : tr("版を確認")}${LAUNCH.ver?.fetched_at ? `<small class="ver-age">${esc(agoText(LAUNCH.ver.fetched_at))}</small>` : ""}</button>` : "";
+  const ver = SERVED ? launchVersionRefresh() : "";
   const hid = (LAUNCH.auto || []).filter((x) => x.hidden);
   const notes = [
     hid.length ? `<span class="lh-note">${tr("出さないアプリ")}: ${hid.map((x) => `<button class="lh-unhide" data-launch-unhide="${esc(x.id)}" title="${tr("ランチャーに戻す")}">${esc(x.title)} ${I.plus}</button>`).join("")}</span>` : "",

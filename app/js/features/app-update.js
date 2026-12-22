@@ -134,7 +134,7 @@ function appUpdateNotice(state, close) {
     : security ? tr("安全上の問題を直した版です。早めに更新してください。") : tr("{0} から {1} へ更新できます。", { 0: current, 1: version }));
   const go = phase === "available" ? appUpdateGo("btn sm primary", tr(state.page ? "ダウンロードページを開く" : "更新する"), state) : "";
   const acts = working ? "" : security ? `<button class="btn sm" type="button" data-srv-hide>${tr("あとで")}</button>${go}` : `${phase === "available" ? `<a class="btn sm" href="${releaseHref(version)}" data-release-open data-app-update-read>${tr("変更点を見る")}</a>` : ""}
-    ${go || `<button class="btn sm primary" type="button" ${restoring ? "data-app-restore" : "data-app-update-install"}>${tr("もう一度試す")}</button>`}${close || appUpdateClose()}`;
+    ${go || `<button class="btn sm primary" type="button" ${restoring ? "data-app-restore" : "data-app-update-install"}>${tr("再試行")}</button>`}${close || appUpdateClose()}`;
   const card = appUpdateCard(key, { phase, headline, message, acts, progress: phase === "downloading" ? progress : null });
   if (card && asked && phase === "available" && state.skipped) card.dataset.reopened = version;
   card?.classList.toggle("restoring", !!restoring);   // nothing to download

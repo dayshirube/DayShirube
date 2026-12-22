@@ -302,7 +302,7 @@
     app.classList.remove("editing");
     S.lang = document.documentElement.lang;
     if (S.error) {
-      app.innerHTML = DSUI.empty({ title: tr("スライドを読み込めませんでした"), body: S.error, icon: false, button: { label: tr("もう一度読む"), data: { act: "reload" } } });
+      app.innerHTML = DSUI.empty({ title: tr("スライドを読み込めませんでした"), body: S.error, icon: false, button: { label: tr("再試行"), data: { act: "reload" } } });
       return;
     }
     if (!S.key) {

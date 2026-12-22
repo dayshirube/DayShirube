@@ -21,7 +21,7 @@ window.BKIntake=({month,draw})=>{
   }
   const button=(key,title)=>`<button class="ds-btn sm" data-act="intake-${key}">${esc(title)}</button>`;
   function view(){
-    return `<div class="bk-f"><div id="bk-inbox"></div><details><summary>取込点検・CSV・紙の領収書</summary><div class="ds-bar"><div class="ds-h">取込前の点検</div><span class="ds-spacer"></span>${button("refresh","再読込")}</div>
+    return `<div class="bk-f"><div id="bk-inbox"></div><details><summary>取込点検・CSV・紙の領収書</summary><div class="ds-bar"><div class="ds-h">取込前の点検</div><span class="ds-spacer"></span></div>
       <p class="bk-memo">各項目の最終保存結果です。点検ボタンで ${esc(month())} の依頼文を開きます。仕訳は自動で作りません。</p>
       ${!status?'<p class="bk-warn">点検結果を読み込めません。再読込してください。</p>':""}
       ${Object.entries(jobs).map(([key,j])=>{
@@ -34,7 +34,6 @@ window.BKIntake=({month,draw})=>{
   }
   async function click(el){
     const key=el.dataset.act.slice(7);
-    if(key==="refresh"){await load();draw();return;}
     if(jobs[key])return DSUI.chat(`会計帳簿の${month()}分。${jobs[key].request} まず intake.py で保存せずに結果を示してください。仕訳・承認・証憑登録は行わないでください。`,{draft:true});
   }
   return {load,view,click};

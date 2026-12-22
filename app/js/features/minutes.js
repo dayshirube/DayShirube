@@ -81,7 +81,7 @@ function viewMinutes() {
     doc = `<div class="min-bar"><span class="sub" title="${esc(v.path)}">${esc(v.path.replace(/^\/home\/[^/]+\/projects\//, ""))}</span><span class="memo-spacer"></span>${copyBtn(winPath(fileUrl(v.path)), tr("パスをコピーしました"))}<button class="btn sm" data-doc="${esc(v.path)}" title="${tr("資料のビューアで開く（本文のコピー・図の拡大）")}">${tr("{0}コピー用に開く", { 0: I.copy })}</button>${trash}</div><article class="md-body min-doc">${v.html}</article>`;
   }
   const chips = meetings.length > 1 ? `<div class="min-chips">${["", ...meetings].map((n) => `<button class="chip ${MIN.meeting === n ? "on" : ""}" data-min-meeting="${esc(n)}">${n ? esc(n) : tr("すべて")}</button>`).join("")}</div>` : "";
-  return head(`<div class="memo-actions"><button class="btn" data-min-refresh title="${tr("読み直す")}">${I.refresh}</button><button class="btn primary" data-memo-import title="${tr("会議の AI の要約（Teams の Copilot・Google Meet の Gemini など）を貼り付けて保存")}">${tr("{0}議事録を取り込む", { 0: I.plus })}</button></div>`) + chips + `
+  return head(`<div class="memo-actions"><button class="btn primary" data-memo-import title="${tr("会議の AI の要約（Teams の Copilot・Google Meet の Gemini など）を貼り付けて保存")}">${tr("{0}議事録を取り込む", { 0: I.plus })}</button></div>`) + chips + `
   <div class="memo-layout">
     <aside class="panel memo-list reveal" style="--i:1">${listHtml}</aside>
     <section class="panel memo-editor reveal" style="--i:2">${doc}</section>

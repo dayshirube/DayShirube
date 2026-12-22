@@ -139,7 +139,7 @@
       ${SERVED ? `<button class="btn rl-add" type="button" data-rl-action="add">${icon("plus",16)}${tr("本を登録")}</button>` : ""}</header>` : ""}
       <nav class="rl-tabs" aria-label="${tr("読書記録の画面")}">${Object.entries(tabs).map(([key,[symbol,label]]) => `<button type="button" data-rl-tab="${key}"
         aria-current="${key === tab ? 'page' : 'false'}">${icon(symbol,17)}${esc(key === "desk" ? packText(id, "desk-tab", label) : tr(label))}</button>`).join("")}</nav>
-      ${notice ? `<div class="rl-alert" role="alert">${esc(notice)} ${SERVED ? `<button type="button" class="btn sm" data-rl-action="retry">${tr("読み直す")}</button>` : ""}</div>` : ""}
+      ${notice ? `<div class="rl-alert" role="alert">${esc(notice)} ${SERVED ? `<button type="button" class="btn sm" data-rl-action="retry">${tr("再試行")}</button>` : ""}</div>` : ""}
       ${state ? body() : !notice ? DSUI.loading("photos") : ""}
       <div data-rl-timer-host></div></div>`;
   }

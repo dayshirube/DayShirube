@@ -38,8 +38,8 @@ function settingsRemote() {
   if (!SERVED) return "";
   loadRemote();
   const r = REMOTE.data;
-  const head = `<div class="panel-head"><h2>${tr("{0}スマホから開く", { 0: I.phone })}</h2><span class="memo-spacer"></span><button class="btn sm" data-remote-reload title="${tr("読み直す")}">${I.refresh}</button></div>`;
-  if (!r) return `<section class="panel reveal" style="--i:0">${head}<div class="sub" style="padding:12px 0">${REMOTE.error ? esc(REMOTE.error) : loadingShape("lines")}</div></section>`;
+  const head = `<div class="panel-head"><h2>${tr("{0}スマホから開く", { 0: I.phone })}</h2></div>`;
+  if (!r) return `<section class="panel reveal" style="--i:0">${head}<div class="sub" style="padding:12px 0">${REMOTE.error ? `${esc(REMOTE.error)} <button class="btn sm" data-remote-reload>${tr("再試行")}</button>` : loadingShape("lines")}</div></section>`;
   const dis = REMOTE.saving ? "disabled" : "";
   const sw = (k, label, on, d = false) => `<label class="ds-switch"><input type="checkbox" data-remote-pref="${k}" aria-label="${esc(tr(label))}" ${on ? "checked" : ""} ${d || REMOTE.saving ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span></label>`;
   const ok = (b, t) => `<span class="badge ${b ? "st-done" : "st-waiting"}">${b ? I.check : I.alert}${esc(t)}</span>`;

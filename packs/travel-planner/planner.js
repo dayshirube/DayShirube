@@ -17,7 +17,7 @@
   const knownCovers = new Map();
   const savedEdit=()=>!!trip?.id&&EDIT;
   const cityImage=(d,cl="")=>d?'<img class="tr-photo '+cl+'" src="'+esc(d.url||M.asset(d))+'" alt="'+esc(d.alt||d.name)+'">':"";
-  const alertBox=()=>error?'<div role="alert" class="tr-alert">'+esc(error)+act("reload",tr("読み直す"))+'</div>':"";
+  const alertBox=()=>error?'<div role="alert" class="tr-alert">'+esc(error)+act("reload",tr("再試行"))+'</div>':"";
   function credits() {
     return '<details class="tr-credits"><summary>'+tr("写真の出典")+'</summary>'+TravelDestinations.map(d=>'<p><strong>'+esc(d.name)+'</strong> '+M.photoCredit(d,true)+'</p>').join("")+'</details>';
   }

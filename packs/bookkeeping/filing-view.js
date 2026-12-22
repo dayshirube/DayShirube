@@ -82,7 +82,7 @@ window.BKFilingView = (ctx, blockers) => {
   function view(r, saved) {
     const list = forYear(r.year), v = list.find(x=>x.id===selected) || list[0];
     const reasons = blockers(r,saved,ctx.seal()), off = reasons.length || error ? "disabled" : "";
-    return `<section class="bk-filing"><div class="ds-bar"><div class="ds-h">提出と訂正</div><span class="ds-spacer"></span>${button("reload","再読み込み")}</div>
+    return `<section class="bk-filing"><div class="ds-bar"><div class="ds-h">提出と訂正</div><span class="ds-spacer"></span>${DSUI.refresh("再読込",{data:{act:"ret-file-reload"}})}</div>
       <p class="bk-memo">提出前に帳簿を保存し、送信後に使った版へ記録を追加します。保存・記録はチャットで依頼を送信し、完了後に再読み込みしてください。</p>
       ${reasons.length?`<ul class="bk-memo">${reasons.map(x=>"<li>"+esc(x)+"</li>").join("")}</ul>`:""}
       <div class="bk-actions">${button("freeze","提出用の版を保存",off)}${button("unlinked","版のない提出を記録")}</div>

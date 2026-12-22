@@ -87,8 +87,7 @@ window.TravelLibrary = (() => {
       body: history ? tr("最終日を過ぎた旅行が並びます。日付未定の旅も、基本情報で「過去の旅」に移せます。") : tr("旅先の見本か、白紙から始められます。"),
       button: history ? null : {label: tr("白紙からつくる"), icon: M.icon("plus"), primary: false, data: {tr: "new"}}});
     return `<section class="tr-library"><header class="tr-section-head"><h2 tabindex="-1">${tr("保存した旅")}</h2>
-      <div class="tr-actions"><div class="ds-chips tr-library-filter" role="group" aria-label="${tr("旅行の一覧")}">${tabs}</div>
-      <button type="button" class="tr-icon-btn" data-tr="reload" aria-label="${tr("旅の一覧を更新")}" title="${M.word("更新")}">${M.icon("refresh")}</button></div></header>${cards || empty}</section>`;
+      <div class="tr-actions"><div class="ds-chips tr-library-filter" role="group" aria-label="${tr("旅行の一覧")}">${tabs}</div></div></header>${cards || empty}</section>`;
   }
   function bindRail(root) {
     layoutObserver?.disconnect();

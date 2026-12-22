@@ -95,6 +95,13 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.sq-body').getByText('試験用の返事').waitFor();
     assert.deepEqual(historyReads, [ids[1]], '導入前の履歴は読む一件だけ取得する');
     if (process.argv[5]) await page.locator('.session-desk').screenshot({ path: process.argv[5] });
+    // Coming back to the window reads the list again; there is no refresh button.
+    const comeBack = () => page.evaluate(() => {
+      for (const hidden of [true, false]) {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+    });
     const search = page.locator('[data-sd-search]');
     await search.fill('見積');
     assert.deepEqual(await page.locator('.sd-title').allTextContents(), [titles[2]]);
@@ -113,11 +120,11 @@ const launchChromium = require('./browser-launch.cjs');
     await expectCount('unread', 2);
     assert.equal(catalogReads, 1, '進捗だけの更新で履歴一覧を取り直さない');
     fail = true;
-    await page.locator('[data-sd-refresh]').click();
+    await comeBack();
     await page.getByText(/一覧を更新できませんでした/).waitFor();
     assert.equal(await metric('all').innerText(), '8');
     fail = false;
-    await page.locator('[data-sd-refresh]').click();
+    await comeBack();
     await page.waitForFunction(() => !document.querySelector('[data-sd-sync]').textContent.includes('できません'));
     const taskId = 'PROJ-123';
     // 試験用ワークスペースにはタスクが無いので、画面のタスク一覧に一件足す（データの読み直しで消えるため使う前に毎回）。
@@ -132,7 +139,7 @@ const launchChromium = require('./browser-launch.cjs');
     }, taskId);
     await addTask();
     sessions[0].task = sessions[2].task = taskId;
-    await page.locator('[data-sd-refresh]').click();
+    await comeBack();
     await page.locator('.sd-row .task-id').nth(1).waitFor();
     await page.locator('.sd-taskpick [data-chat-pick]').click();
     await page.locator(`[data-sd-task-opt="${taskId}"]`).click();
@@ -193,7 +200,7 @@ const launchChromium = require('./browser-launch.cjs');
     });
     await page.locator('[data-sd-agent="codex"]').click();
     await page.locator('[data-sd-agent="claude"]').click();
-    await page.locator('[data-sd-refresh]').click();
+    await comeBack();
     await page.getByRole('button', { name: 'Claudeに新しい依頼' }).click();
     await panel.locator('.sc-full').waitFor();
     const sentBefore = messages.length;
@@ -207,7 +214,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.sd-queued li').waitFor({ state: 'detached' });
     assert.deepEqual(queued[1], { action: 'cancel', id: 1 });
     runs.pop();
-    await page.locator('[data-sd-refresh]').click();
+    await comeBack();
     await page.getByRole('button', { name: 'Claudeに新しい依頼' }).click();
     await panel.locator('.chat-box .chat-input').waitFor();
     assert.equal(await panel.locator('.sc-full').count(), 0, '空きがあれば予約の案内を出さない');

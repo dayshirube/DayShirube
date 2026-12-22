@@ -18,7 +18,7 @@ window.BKMonthView = ({current,read,go,reload}) => {
     }
     return {refs,projects,tasks};
   }
-  const refresh='<button class="ds-btn sm" data-mc="refresh">再点検</button>';
+  const refresh=DSUI.refresh("再点検",{data:{mc:"refresh"}});
   async function mount() {
     const root=document.getElementById("bk-month-check"), month=current();
     document.querySelector('#tabs [data-v="monthly"]')?.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -53,7 +53,7 @@ window.BKMonthView = ({current,read,go,reload}) => {
         ${cards||'<p>一覧に表示する項目はありません。</p>'}
         ${previous.length?`<details><summary>今回の点検対象から外れたタスク（${previous.length}）</summary><p class="bk-memo">元のタスクは自動で完了しません。</p>${previous.map(([,ref])=>taskLink(ref)).join(" ")}</details>`:""}
         ${data&&issues.some(x=>!refs.has(x.id))?`<div class="bk-mc-foot">
-          <p class="bk-memo">登録する項目だけを選んでください。期限は空欄にできます。依頼文を送信した後に「再点検」で反映します。</p>
+          <p class="bk-memo">登録する項目だけを選んでください。期限は空欄にできます。依頼文を送信した後に右上の再点検（↻）で反映します。</p>
           <div class="ds-bar"><select class="ds-input" aria-label="タスクの登録先"><option value="">登録先の大枠を選択</option>
           ${projects.filter(p=>/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(p.id)).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
           <button class="ds-btn" data-mc="draft" disabled>0件の登録を依頼</button></div></div>`:""}`;

@@ -55,7 +55,7 @@ function spareItem(x) {
   return `<li class="bot-prop"><div><b>${esc(spareTitle(x))}</b><div class="sub">${x.draft ? tr("検証") + " · " : x.agent.startsWith("team") ? tr("調査") + " · " : ""}${esc(note)}</div>
     ${x.draft ? `<details><summary>${tr("初回の調査")}</summary><div class="md-body">${spareMd(x.draft)}</div></details>` : ""}</div>
     <div class="bot-prop-act">${run ? `<button class="btn sm" data-spare-do="stop">${tr("止める")}</button>`
-      : `${x.draft ? `<button class="btn sm" data-spare-do="keep_draft" data-id="${x.id}">${tr("初回の結果だけ使う")}</button>` : ""}${failed ? `<button class="btn sm" data-spare-do="retry" data-id="${x.id}">${tr("もう一度")}</button>` : ""}
+      : `${x.draft ? `<button class="btn sm" data-spare-do="keep_draft" data-id="${x.id}">${tr("初回の結果だけ使う")}</button>` : ""}${failed ? `<button class="btn sm" data-spare-do="retry" data-id="${x.id}">${tr("再試行")}</button>` : ""}
       <button class="btn sm" data-spare-do="remove" data-id="${x.id}">${tr("取り消す")}</button>`}</div></li>`;
 }
 

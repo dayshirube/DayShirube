@@ -77,7 +77,7 @@ const launch = require("./browser-launch.cjs");
       await panel.getByText(/戻し済み/).waitFor();
       assert.equal(fs.readFileSync(doc,"utf8"),old);
       fs.writeFileSync(doc,edit.new);
-      await page.locator("[data-ah-refresh]").click();
+      await page.reload();
       await page.locator("[data-ah-select]").filter({hasText:"変更を検出"}).first().click();
       await panel.getByText(/以前の本文/).waitFor();
       assert.equal(await panel.locator("[data-ah-preview]").count(),0);

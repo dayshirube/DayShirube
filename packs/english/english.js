@@ -110,7 +110,7 @@
       ${head()}
       <nav class="en-tabs" aria-label="${esc(tr("英会話の画面"))}">${Object.entries(tabs).map(([key, [symbol, label]]) =>
         `<button type="button" data-en-tab="${key}" aria-current="${key === tab ? "page" : "false"}">${icon(symbol, 17)}${tr(label)}</button>`).join("")}</nav>
-      ${notice ? `<div class="en-alert" role="alert">${esc(notice)} ${SERVED ? `<button type="button" class="btn sm" data-en-action="retry">${tr("読み直す")}</button>` : ""}</div>` : ""}
+      ${notice ? `<div class="en-alert" role="alert">${esc(notice)} ${SERVED ? `<button type="button" class="btn sm" data-en-action="retry">${tr("再試行")}</button>` : ""}</div>` : ""}
       ${state ? `<div class="en-body">${body()}</div>` : !notice ? DSUI.loading("cards") : ""}
     </div>`;
   }

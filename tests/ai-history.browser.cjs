@@ -71,7 +71,7 @@ const launch = require("./browser-launch.cjs");
     await page.locator('[data-ah-edit="replace"]').click();
     await page.locator("[data-ah-form] textarea").fill("毎回確認する");
     await page.locator("[data-ah-confirm]").click();
-    await page.locator(".ah [data-ah-refresh]").waitFor();
+    await page.locator(".ah .ah-filters").waitFor();
     await page.waitForFunction(()=>!document.querySelector("[data-ah-form] textarea"));
     await page.goto(base+"/#/ai-history?thread="+row.history.thread);
     await page.locator(".ah-detail").getByText(/置き換え済み/).waitFor();
