@@ -118,7 +118,8 @@ function serverReady(origin) {
 
     const upstream = path.join(core, "packs/reading-log");
     const manifest = path.join(upstream, "pack.yaml");
-    fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replace('"1.2.0"', '"1.3.0"'));
+    const before = fs.readFileSync(manifest, "utf8").match(/^version: "([\d.]+)"/m)[1];
+    fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replace(`"${before}"`, '"99.0.0"'));
     fs.appendFileSync(path.join(upstream, "server.py"), "\n# upstream test patch\n");
     await post("/api/ui", { accent: "" });
     await page.goto(origin + "/#/packs?tab=create");
@@ -126,7 +127,7 @@ function serverReady(origin) {
     await card("my-reading-log").getByText("元の更新あり", { exact: false }).waitFor();
     await menu("my-reading-log", "preview");
     const review = page.getByRole("dialog");
-    await review.getByText("元の版 1.2.0 → 1.3.0").waitFor();
+    await review.getByText(`元の版 ${before} → 99.0.0`).waitFor();
     await review.getByText("server.py", { exact: true }).click();
     await review.getByText("+# upstream test patch", { exact: false }).waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, "pack-code-fork-review.png") });

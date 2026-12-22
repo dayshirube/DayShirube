@@ -67,6 +67,7 @@ function mSwitchTab(key) {
   if (!["more", "settings"].includes(key) && !mTabChoices().has(key)) return;
   document.body.classList.remove("m-chat-up", "m-chat-down");
   M.tab = key;
+  M.morningSeen = true;   // the person chose a screen: the morning no longer opens Today
   localStorage.setItem("m-tab", key);
   if (key === "chat") M.unread = false;
   if (key === "docs" && Date.now() - MD.at > 60000) loadMDocs();

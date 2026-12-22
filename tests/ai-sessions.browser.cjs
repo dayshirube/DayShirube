@@ -1,4 +1,5 @@
 // 空の試験用ワークスペースで実行。会話と進捗には架空のデータを使い、最後にパックを外す。
+// Server: tests/code-viewer-server.py --chat-agents --starter-packs
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 

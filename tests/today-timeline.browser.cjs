@@ -35,8 +35,8 @@ const launchChromium = require('./browser-launch.cjs');
     await page.goto(origin + '/?now=11:45#/today');
     await markerIsInView();
 
-    await timeline.evaluate(el => { el.scrollTop = 0; });
-    await page.evaluate(() => render(false));
+    // in one step: a redraw in between would leave the old element scrolled and the new one not
+    await page.evaluate(() => { document.querySelector('.tl-scroll').scrollTop = 0; render(false); });
     finishActivity();
     await timeline.locator('.tl-act').first().waitFor();
     assert.equal(await timeline.evaluate(el => el.scrollTop), 0, 'keep midnight visible through a redraw and activity load');

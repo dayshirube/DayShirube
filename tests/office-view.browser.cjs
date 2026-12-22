@@ -1,5 +1,6 @@
 // 資料ビューアで PowerPoint・Word を描けるかの試し。先に tests/office-view-server.py を動かしておく。
 // 使い方: node tests/office-view.browser.cjs <playwright-core の場所> [Chromium の実行ファイルまたは -] [URL] [スクリーンショットの置き場]
+// Server: tests/office-view-server.py
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 

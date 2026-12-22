@@ -1,5 +1,6 @@
 // Run against a fresh test workspace created with tools/setup.py.
 // node tests/agent-navigation.browser.cjs <playwright-core> - http://127.0.0.1:8766
+// Server: tests/code-viewer-server.py --chat-agents --starter-packs
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 
@@ -48,7 +49,7 @@ async function run() {
       assert(await header.evaluate(h => h.getBoundingClientRect().left === h.querySelector(".sub-seg").getBoundingClientRect().left));
     }
     assert.deepEqual(await nav.locator("a[data-route]:not([hidden])").evaluateAll(items =>
-      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "people", "memo", "retro", "pc", "claude", "packs"]);
+      items.map(item => item.dataset.route)), ["chat", "guide", "today", "calendar", "board", "people", "browser", "memo", "retro", "pc", "claude", "packs"]);
     const packsEntry = nav.locator('[data-group="packs"] + [data-route="packs"]');
     assert.equal(await nav.locator('[data-group="packs"]').textContent(), "拡張");
     await page.locator("#navPacksLink").waitFor({ state: "hidden" });

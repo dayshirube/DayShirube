@@ -1,5 +1,6 @@
 // メモ帳の @メンバー・タスクのチップ・「/タスクにする」・テンプレート（app/js/features/memo-refs.js）
 // people.yaml に「田中さん」（別名 Tanaka）がいる試験用ワークスペースのサーバーで:  node tests/memo-refs.browser.cjs <playwright-core> [chromium|-] [URL]
+// Server: tests/code-viewer-server.py --chat-agents --people
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
@@ -42,8 +43,8 @@ const launchChromium = require('./browser-launch.cjs');
   assert.equal(await dlg.locator('input').inputValue(), '相談 @田中さん に見積もりを頼む');
   await dlg.locator('input').fill('田中さんに見積もりを頼む');
   await dlg.locator('button[value=ok]').click();
-  await page.waitForFunction(() => /MISC-\d+$/.test(MEMO.cur.text.trim()));
-  const id = await page.evaluate(() => MEMO.cur.text.trim().match(/MISC-\d+$/)[0]);
+  await page.waitForFunction(() => /[A-Z]+-\d+$/.test(MEMO.cur.text.trim()));
+  const id = await page.evaluate(() => MEMO.cur.text.trim().match(/[A-Z]+-\d+$/)[0]);
   assert.equal(await page.evaluate((id) => BY_ID[id]?.title, id), '田中さんに見積もりを頼む');
   await page.locator(`${ww} .mdr-task[data-mdr-task="${id}"][data-st="未着手"]`).waitFor();
 

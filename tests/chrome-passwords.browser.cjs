@@ -1,4 +1,5 @@
 // macOS: node tests/chrome-passwords.browser.cjs <playwright-core> <Chrome for Testing executable>
+// Needs: the full Chrome for Testing (extensions do not load in the headless shell)
 // A temporary profile and a fixture-only native host; no running Dev instance required.
 const assert = require("node:assert/strict");
 const {execFileSync, spawn} = require("node:child_process");

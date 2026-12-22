@@ -9,6 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 const {setTimeout: delay} = require("node:timers/promises");
 const launchChromium = require("./browser-launch.cjs");
+const choose = require("./ds-pick.cjs");
 
 async function availablePort() {
   const probe = net.createServer().listen(0, "127.0.0.1");
@@ -95,10 +96,10 @@ async function waitForServer(origin, server) {
     const editor = page.getByRole("dialog", { name: "自分時間の予定を編集" });
     const start = editor.getByRole("button", { name: "保存して作業開始" });
     assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth));
-    await editor.locator('[name="task"]').selectOption("");
+    await choose(editor, "task", "");
     assert.equal(await start.isDisabled(), true);
     await editor.locator('[name="title"]').fill("書類の用意");
-    await editor.locator('[name="task"]').selectOption("MISC-1");
+    await choose(editor, "task", "MISC-1");
     assert.equal(await start.isEnabled(), true);
     await page.route("**/api/personal-schedule", route => route.fulfill({
       status: 500, json: { error: "試験用の予定保存エラー" },

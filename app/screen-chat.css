@@ -1,4 +1,4 @@
-body:has(#screenChat) #packAiBtn { visibility:hidden }
+body:has(#screenChat) :is(#packAiBtn, .pk-start) { visibility:hidden }   /* same corner: the chat comes first, the pack's welcome is back when it closes */
 #screenChat { position:fixed; bottom:20px; right:20px; width:min(550px,calc(100vw - 40px)); z-index:30;
   background:var(--surface); border-radius:20px; border:1px solid var(--line);
   box-shadow:0 10px 46px #172d4630, 0 2px 5px #172d460f; overflow:visible; }

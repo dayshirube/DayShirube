@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { once } = require("node:events");
 const { execFileSync, spawn } = require("node:child_process");
+const choose = require("./ds-pick.cjs");
 const launch = require("./browser-launch.cjs");
 
 function day(offset) {
@@ -84,7 +85,7 @@ async function checkWiki(page, origin, wiki) {
 
   await list.getByRole("button", { name: "ページ", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.locator("[name=template]").selectOption("決定の記録");
+  await choose(dialog, "template", "決定の記録");
   await dialog.locator("[name=title]").fill("公開方式の決定");
   await dialog.locator("[name=folder]").fill("決定");
   const saved = page.waitForResponse(r => r.url().endsWith("/api/pm") &&

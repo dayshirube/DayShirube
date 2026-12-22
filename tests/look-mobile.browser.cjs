@@ -1,6 +1,7 @@
 // スマホの画面（m.html）にも、PC の設定の「見た目」で選んだ着せ替えと差し色が効くかを確かめる（docs/screens.md）
 // 起動: node tests/look-mobile.browser.cjs <playwright-core> - http://127.0.0.1:<試験用 serve のポート> [スクリーンショットの置き場]
 // 試験用ワークスペースで和紙と墨（skin-sumi）を入れておく（pack on skin-sumi --yes）。最後に標準・着せ替えの色に戻す
+// Setup: pack on skin-sumi --yes
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 

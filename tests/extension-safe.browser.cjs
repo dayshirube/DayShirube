@@ -106,7 +106,7 @@ function writeExtension(ws, id, files) {
     const approve = Object.fromEntries(waiting.extensions.map(x => [x.id, x.digest]));
     const outside = await fetch(origin + "/api/extensions/review", {method: "POST", headers: {"X-Focus": "1"}, body: JSON.stringify({approve})});
     assert.equal(outside.status, 403, "a request that is not from the screen is refused");
-    if (process.platform === "darwin") {   // another program with the headers of a browser, cut off from the test
+    if (process.platform === "darwin" && process.env.DAYSHIRUBE_TEST_PIPE !== "1") {   // needs a real port; another program with the headers of a browser, cut off from the test
       const copied = `/usr/bin/curl -s -H "X-Focus: 1" -H "Origin: ${origin}" -H "Sec-Fetch-Site: same-origin" -d '${JSON.stringify({approve})}' ${origin}/api/extensions/review`;
       assert.match(execFileSync("/bin/sh", ["-c", `(sleep 0.3; ${copied}) &`], {encoding: "utf8"}), /画面からだけ/);
     }
@@ -161,6 +161,22 @@ function writeExtension(ws, id, files) {
     await page.waitForURL(origin + "/#/today");
     await note.waitFor();
     assert.equal(await bar.count(), 0);
+
+    // Switched off and on again on the Packs screen
+    const inUse = page.locator('[data-pack-ext="today-note"]');
+    const scripts = () => page.evaluate(() => document.querySelectorAll('script[src*="/ext/today-note/"]').length);
+    await page.goto(origin + "/#/packs?tab=create");
+    for (const on of [false, true]) {
+      await inUse.setChecked(on);
+      await page.waitForFunction(on => D.pack_extensions.find(x => x.id === "today-note").enabled === on, on);
+      await page.reload();
+      await inUse.waitFor();
+      await page.waitForFunction(() => typeof EXT_LOADED !== "undefined");
+      assert.equal(await inUse.isChecked(), on);
+      assert.equal(await scripts(), on ? 1 : 0, "the switch decides whether the code is loaded");
+    }
+    await page.goto(origin + "/#/today");
+    await note.waitFor();
 
     // Changed code stops until it is approved again
     fs.appendFileSync(path.join(ws, "extensions/today-note/main.js"), "// changed\n");

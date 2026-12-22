@@ -299,6 +299,7 @@ async function test(mobile) {
       await d.evaluate((el) => el.style.removeProperty("width"));
     }
     await d.locator(".dg-layout").selectOption("layers");
+    await page.waitForFunction(() => new Set([...document.querySelectorAll(".chat-md ds-diagram svg > text")].map((t) => t.getBBox().y)).size > 1).catch(() => {});   // redrawn for the width restored above
     assert.equal(await d.locator(".dg-info li").count(), 3);
     const labels = await d.locator("svg > text").evaluateAll((ts) => ts.map((t) => t.getBBox().y));
     assert.equal(new Set(labels).size, 3);

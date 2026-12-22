@@ -123,6 +123,23 @@ function habitsPanel(w) {
 // ================= 週報（週の区切り＝profile の week_end。既定は木曜。data/weekly/<締め日>.md）と KPT =================
 const WEEK_END_IDX = () => { const i = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].indexOf(P.week_end || "thu"); return i < 0 ? 3 : i; };
 const KPT_META = [["keep", "Keep", "よかった・続けること", "check"], ["problem", "Problem", "困った・うまくいかなかったこと", "alert"], ["try", "Try", "次の1週間で試すこと", "target"]];
+// The server writes the facts of a week in Japanese (data/weekly; the skills read its headings). Only the fixed words follow
+// the language of the screen: names of tasks and what the person wrote stay as they are.
+function weeklyText(text) {
+  if (uiLanguage === "ja") return text;
+  const day = (ja) => uiWeekday(new Date(2024, 0, 1 + "月火水木金土日".indexOf(ja)));   // 2024-01-01 is a Monday
+  const cell = (x) => tr(x.trim().replace(/^\d+(?=件$)/, "{0}"), { 0: parseInt(x, 10) });
+  const end = text.indexOf("<!-- /自動"), auto = end < 0 ? text : text.slice(0, end);
+  return auto.split("\n").map((line) => {
+    const due = line.match(/^## 次の1週間の期限（(.)〜(.)）$/);
+    if (due) return "## " + tr("次の1週間の期限（{0}〜{1}）", { 0: day(due[1]), 1: day(due[2]) });
+    if (/^## (数字で見る|完了|進行中|待ち)$/.test(line)) return "## " + tr(line.slice(3));
+    if (/^\| (集中作業|大枠) \|/.test(line) || /^\| タスクなし \|/.test(line) || /\| \d+件 \|$/.test(line)) return "| " + line.split("|").slice(1, -1).map(cell).join(" | ") + " |";
+    if (line === "- なし") return "- " + tr("なし");
+    return line.replace(/^(- \d\d\/\d\d\()([月火水木金土日])\)/, (_, a, d) => a + day(d) + ")")
+      .replace(/（次: (.+)）$/, (_, next) => ` (${tr("次: {0}", { 0: next })})`).replace(/: 返答待ち$/, `: ${tr("返答待ち")}`);
+  }).join("\n") + text.slice(auto.length);
+}
 function weeklyPanel(w) {
   const ei = WEEK_END_IDX(); const thu = addDays(pd(w.monday), ei); const fri = addDays(thu, -6); const key = iso(thu);
   const span = `${uiWeekday(fri)}${uiLanguage === "ja" ? "〜" : "–"}${uiWeekday(thu)}`;
@@ -134,7 +151,7 @@ function weeklyPanel(w) {
     const facts = (D.weekly_facts || []).find((x) => x.date === key);
     return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="sub">${tr("{0}で1週間", { 0: span })}</span><span class="memo-spacer"></span>${ask}</div>
     <div class="sub">${facts ? tr("実績は自動でまとめています。KPT はまだありません。") : tr("まだ週報がありません。")}</div>
-    ${facts ? `<details class="wk-details" open><summary>${tr("この週の実績")}</summary><article class="md-body">${mdHtml(facts.text)}</article></details>` : ""}</section>`;
+    ${facts ? `<details class="wk-details" open><summary>${tr("この週の実績")}</summary><article class="md-body">${mdHtml(weeklyText(facts.text))}</article></details>` : ""}</section>`;
   }
   const k = W.kpt; const empty = (a) => !a.length || (a.length === 1 && /未記入/.test(a[0]));
   const cards = KPT_META.map(([id, name, sub, ic]) => `<div class="kpt kpt-${id}"><div class="kpt-h">${I[ic]}<b>${name}</b><small>${tr(sub)}</small></div>${empty(k[id]) ? `<div class="sub kpt-empty">${tr("未記入")}</div>` : `<ul>${k[id].map((x) => `<li>${md(x)}</li>`).join("")}</ul>`}</div>`).join("");
@@ -142,7 +159,7 @@ function weeklyPanel(w) {
   const body = W.text.replace(/^# .*\n+/, "").replace(/^> .*\n+/m, "");
   return `<section class="panel reveal wk-panel" style="--i:9;margin-top:20px"><div class="panel-head"><h2>${I.note}${esc(title)}</h2><span class="memo-spacer"></span>${KPT_META.every(([id]) => empty(k[id])) ? ask : ""}${copyBtn(W.text, tr("週報（Markdown）をコピーしました"), "MD")}<button class="btn sm" data-doc="${esc(W.path)}" title="${tr("資料のビューアで開く（本文を書式付きでコピーできます）")}">${tr("{0}コピー用に開く", { 0: I.copy })}</button></div>
     ${prev}<div class="kpt-grid">${cards}</div>
-    <details class="wk-details" ${empty(k.keep) && empty(k.problem) ? "open" : ""}><summary>${tr("週報の本文（数字・完了・待ち・次の期限）")}</summary><article class="md-body">${mdHtml(body)}</article></details></section>`;
+    <details class="wk-details" ${empty(k.keep) && empty(k.problem) ? "open" : ""}><summary>${tr("週報の本文（数字・完了・待ち・次の期限）")}</summary><article class="md-body">${mdHtml(weeklyText(body))}</article></details></section>`;
 }
 function askWeekly(key) {
   const end = pd(key);

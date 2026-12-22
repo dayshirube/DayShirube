@@ -1,14 +1,20 @@
 // Reporting a pack (app/js/features/pack-flag.js, docs/pack-safety.md ④). Prepare a workspace with a catalog pack in use:
 //   BRIDGE_HOME=<ws> python3 tools/tasks.py pack add tests/fixtures/hello-pack   (then set source / source_catalog in its pack.yaml)
 //   BRIDGE_HOME=<ws> python3 tools/tasks.py pack on hello-pack --yes
-// Run: node tests/packs-flag.browser.cjs <playwright-core> <screenshot dir> [http://127.0.0.1:<port>]
+// Run: node tests/packs-flag.browser.cjs <playwright-core> - [http://127.0.0.1:<port>] [screenshot dir]
 // Checks: the "…" menu opens the dialog, the GitHub issue form opens with the pack filled in, "turn off now" stops the pack.
+// Setup: pack add tests/fixtures/hello-pack
+// Setup: pack on hello-pack --yes
 const assert = require('node:assert/strict');
-const { chromium } = require(process.argv[2]);
-const OUT = process.argv[3] || require('os').tmpdir(), O = process.argv[4] || 'http://127.0.0.1:8770';
+const launchChromium = require("./browser-launch.cjs");
+const OUT = process.argv[5] || require('os').tmpdir(), O = process.argv[4] || 'http://127.0.0.1:8770';
+const manifest = require('path').join(process.env.BRIDGE_HOME || '', 'packs/hello-pack/pack.yaml'), fs = require('fs');
 (async () => {
+ // What adding it from the official catalog would have written: only a pack from outside can be reported.
+ if (process.env.DAYSHIRUBE_TEST_PIPE === '1' && !/^source_catalog:/m.test(fs.readFileSync(manifest, 'utf8')))
+  fs.appendFileSync(manifest, '\nsource: "https://example.com/hello-pack"\nsource_catalog: "https://example.com/catalog.json"\n');
  for (const [name, vp, scheme] of [['pc', {width:1200,height:900}, 'light'], ['dark', {width:1200,height:900}, 'dark'], ['phone', {width:390,height:844}, 'light']]) {
-  const b = await chromium.launch({ args: ['--single-process','--disable-gpu'] });
+  const b = await launchChromium();
   const ctx = await b.newContext({ viewport: vp, colorScheme: scheme });
   await ctx.route('https://github.com/**', r => r.fulfill({ contentType: 'text/html', body: 'stub' }));
   const p = await ctx.newPage(); const errs = [];

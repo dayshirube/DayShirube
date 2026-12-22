@@ -14,7 +14,18 @@ def no_activity(days, *_args, **_kwargs):
     return {day: [] for day in days}
 
 
+def refuse_own_workspace():
+    """Tests install packs, write settings and make themes: never serve the workspace someone works in."""
+    home = os.environ.get("BRIDGE_HOME")
+    config = Path.home() / ".config/bridge/home"
+    own = config.read_text(encoding="utf-8").strip() if config.is_file() else ""
+    if not home or own and Path(home).resolve() == Path(own).expanduser().resolve():
+        sys.exit("pack-browser-server: set BRIDGE_HOME to a throwaway workspace, not your own")
+
+
 if __name__ == "__main__":
+    refuse_own_workspace()
     os.environ["BRIDGE_AUTORELOAD"] = "0"
+    tasks.plan_draft_loop = lambda *args: None   # a plan drafted while a test runs opens Today on the phone in the morning only
     with patch.object(activity, "days_activity", no_activity):
         sys.exit(tasks.main(sys.argv))

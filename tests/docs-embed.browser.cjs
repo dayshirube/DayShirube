@@ -1,5 +1,6 @@
 // 資料の本文に ![](図.drawio)・![](表.html)・SVG を埋め込めるかの試し。先に tests/docs-embed-server.py を動かしておく。
 // 使い方: node tests/docs-embed.browser.cjs <playwright-core の場所> [Chromium の実行ファイルまたは -] [URL] [スクリーンショットの置き場]
+// Server: tests/docs-embed-server.py
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 

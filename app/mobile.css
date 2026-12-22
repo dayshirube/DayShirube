@@ -211,6 +211,7 @@ body:has(#m-screen-ai:not([hidden])) .m-pad { bottom: max(calc(var(--bottom) + 6
 .m-fmt { overflow-x: auto; scrollbar-width: none; }
 .m-fmt button:not(.m-btn) { min-width: 30px; }
 @media (max-width: 360px) { .m-fmt .m-btn { padding-inline: 9px; } }
+@media (max-width: 340px) { .m-fmt { gap: 0; } }   /* seven tools and Save fit in 320px */
 .m-compose .m-input { flex: 1; min-height: 0; resize: none; background: transparent; box-shadow: none; padding: 10px 2px 4px; font-size: calc(16.5px * var(--fs, 1)); line-height: 1.75; }
 .m-compose .m-input:focus { box-shadow: none; }
 .m-memo-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }

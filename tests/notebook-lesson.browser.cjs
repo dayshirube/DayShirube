@@ -137,7 +137,7 @@ async function run() {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "ja-JP" });
     const errors = [];
     page.on("pageerror", (e) => { if (!/ViewTransition/.test(e.message)) errors.push(e.message); });
-    page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push(m.text()); });
+    page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push(`${m.text()} ${m.location().url}`); });
     page.setDefaultTimeout(10000);
 
     // 読み込み中に一覧へ戻って別のページを選んでも、そのページが開く
@@ -190,7 +190,9 @@ async function run() {
       await page.locator(".nbl[data-mounted] h1", { hasText: "値付けの考え方" }).waitFor();
       assert.match(await page.locator(".nbl-main").textContent(), /値付けの話を続けます/);
     } finally {
+      const late = page.waitForResponse((r) => new URL(r.url()).searchParams.get("path")?.endsWith("/01_fixed-cost.md"));
       releaseFirst();
+      await late;   // taking the route away while it still answers would send the request past the test server
       await page.unrouteAll({ behavior: "wait" });
     }
     await page.locator("[data-nbl-close]").click();

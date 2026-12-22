@@ -1,6 +1,8 @@
 // パックの画面: 入れる・外すで、サイドバーの画面が出る・消える（docs/packs.md）
 // 起動: node tests/packs.browser.cjs <playwright-core> - http://127.0.0.1:<試験用 serve のポート>
 // 試験の途中で「学習」パックを外して戻す（ワークスペースの data/packs.yaml を書く）。本物のワークスペースでは動かさない。
+// Setup: pack on learning --yes
+// Setup: pack on engineer --yes
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 

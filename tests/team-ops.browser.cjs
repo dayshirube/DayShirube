@@ -103,7 +103,7 @@ async function run() {
     const frameEl = page.locator('iframe[data-pack-frame="team-ops"]');
     const fr = page.frameLocator('iframe[data-pack-frame="team-ops"]');
     const home = fr.locator("#v-home");
-    const tab = key => fr.locator('#tab [data-go="' + key + '"]').click();
+    const tab = key => fr.locator('#tab [data-v="' + key + '"]').click();
     const settings = async () => { await tab("home"); await fr.locator('#v-home [data-go="charter"]').first().click(); };
     const workMode = async key => { await tab("progress"); await fr.locator('#workBar [data-go="' + key + '"]').click(); };
     const noOther = async sel => assert.doesNotMatch(await sel.innerText(), /兼務先の限定タスク|中止した作業/);

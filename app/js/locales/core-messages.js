@@ -2,6 +2,13 @@
 "use strict";
 
 for (const [key, [en, ...rest]] of Object.entries({
+  // app/js/views/retro.js: the facts of a week
+  "数字で見る": ["In numbers", "数据一览", "數據一覽", "숫자로 보기", "Con số", "En cifras", "Em números", "In Zahlen", "En chiffres"],
+  "時間（集中＋連絡）": ["Time (focus + communication)", "时间（专注＋沟通）", "時間（專注＋溝通）", "시간(집중＋연락)", "Thời gian (tập trung + liên lạc)", "Tiempo (concentración + comunicación)", "Tempo (foco + comunicação)", "Zeit (Fokus + Kommunikation)", "Temps (concentration + communication)"],
+  "次の1週間の期限（{0}〜{1}）": ["Due in the next week ({0}–{1})", "下一周的截止事项（{0}–{1}）", "下一週的截止事項（{0}–{1}）", "다음 1주일의 기한({0}~{1})", "Hạn trong tuần tới ({0}–{1})", "Vencen la próxima semana ({0}–{1})", "Prazos da próxima semana ({0}–{1})", "Fällig in der nächsten Woche ({0}–{1})", "Échéances de la semaine à venir ({0}–{1})"],
+  "返答待ち": ["waiting for a reply", "等待回复", "等待回覆", "답변 대기", "chờ trả lời", "a la espera de respuesta", "aguardando resposta", "wartet auf Antwort", "en attente de réponse"],
+  // the bookkeeping pack, on the PC and the phone
+  "会計帳簿": ["Bookkeeping", "会计账簿", "會計帳簿", "회계 장부", "Sổ kế toán", "Contabilidad", "Contabilidade", "Buchhaltung", "Comptabilité"],
   // app/js/features/bots-today.js
   "実行": ["Run", "执行", "執行", "실행", "Chạy", "Ejecutar", "Executar", "Ausführen", "Exécuter"],
   "下書きをコピーしました": ["Draft copied", "已复制草稿", "已複製草稿", "초안을 복사했습니다", "Đã sao chép bản nháp", "Borrador copiado", "Rascunho copiado", "Entwurf kopiert", "Brouillon copié"],

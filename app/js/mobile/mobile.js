@@ -200,6 +200,8 @@ mScreenAi.addEventListener("click", () => {
 function mMorningTab() {
   if (M.morningSeen || !D || !M.freshD) return;   // decide on fresh data, not yesterday's cached copy
   M.morningSeen = true;
+  // Never pull the screen away from someone who opened a settings link or is already writing (a tapped tab: mSwitchTab)
+  if (M.tab === "settings" || document.activeElement?.matches("input, textarea, [contenteditable=true]")) return;
   const now = new Date(), day = D.daily?.[iso(now)];
   if (!day?.blocks?.length || /朝の確認[:：]\s*済/.test(day.meta || "") || now.getHours() >= 13) return;
   if (localStorage.getItem("m-morning-today") === iso(now)) return;

@@ -204,7 +204,11 @@ async function run() {
     propose(guide, { kind: "update", before, after, reason: "現行の運用基準と照合しました。",
       sources: [{ title: "公開時の運用基準", path: "refs/運用基準.md", checked: new Date().toLocaleDateString("sv-SE") }] });
     fs.writeFileSync(path.join(files, guide), original + "編集中の追記\n");
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => {   // coming back to the window reads again, unless it is still reading after the undo
+      if (document.querySelector('[data-org-tab="pending"] .org-seg-n')?.textContent === "1") return true;
+      window.dispatchEvent(new Event("focus"));
+      return false;
+    }, null, { polling: 500 });
     await tab("pending").click();
     await button("この案を適用").click(); await confirm("適用する");
     await page.getByRole("alert").filter({ hasText: "資料が提案時から変わりました。" }).waitFor();

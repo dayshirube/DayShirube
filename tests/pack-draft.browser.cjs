@@ -1,4 +1,7 @@
 // 有効な hello-pack がある試験用ワークスペースで実行。引数は tests/browser-launch.cjs と共通。
+// Setup: pack add tests/fixtures/hello-pack
+// Setup: pack on hello-pack --yes
+// Server: tests/pack-browser-server.py serve 8976
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 
@@ -62,6 +65,8 @@ const launch = require("./browser-launch.cjs");
     const press = async (n) => { await besideView.locator("#beside" + n).click(); await besideView.locator("#beside" + n + "[data-result=true]").waitFor(); };
     await press(1);
     assert.equal(await composer.inputValue(), "段落1について");
+    assert.equal(await page.locator("#pkStart").count(), 1);   // the pack is new here, so its welcome is waiting
+    assert.equal(await page.locator("#pkStart").isVisible(), false, "the welcome of a new pack does not cover the chat");
     await press(2);
     assert.equal(await composer.inputValue(), "段落2について");
     await composer.fill("自分の言葉");

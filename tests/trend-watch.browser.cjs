@@ -1,6 +1,7 @@
 // node tests/trend-watch.browser.cjs <playwright-core> - <trusted pack with editions> [shots] [--builtin]
 // 「毎日のトレンド」（枠の中のパック）の、いちばん新しい号を試験サーバーで開いて確かめる:
 // 表紙から記事を切り替える・写真・立体（canvas）・スライド・動く図解・Mermaid・動画・さわる部品・クイズ・気になる（保存先）・学ぶリスト → 学習ノート・興味の地図・CSP に止められたものが無い
+// Args: {workspace}/data/trend-watch - --builtin
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -13,7 +14,7 @@ const launch = require("./browser-launch.cjs");
 const core = path.resolve(__dirname, "..");
 const taskScript = path.join(__dirname, "pack-browser-server.py");
 const pack = path.resolve(process.argv[4]);
-const shots = process.argv[5] || os.tmpdir();
+const shots = process.argv[5]?.replace(/^-$/, "") || os.tmpdir();
 const builtin = process.argv.includes("--builtin");
 
 const blockSelectors = {

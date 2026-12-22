@@ -2,10 +2,10 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require(process.argv[2]);
+const launch = require("./browser-launch.cjs");
 
 (async()=>{
-  const browser=await chromium.launch(process.argv[3]==='-'?{}:{executablePath:process.argv[3]});
+  const browser=await launch();
   try {
     const page=await browser.newPage({colorScheme:'light'});
     const issues=[];

@@ -39,6 +39,8 @@ async function run() {
     const errors = [];
     page.on("pageerror", err => errors.push(err.message));
     page.setDefaultTimeout(5500);
+    // the shell moves to the layout of the new width in steps: measure after that
+    const resize = async size => { await page.setViewportSize(size); await page.waitForTimeout(400); };
     await page.goto(origin + "/#/packs?tab=installed");
     await page.locator('[data-pack="career"]').click();
     const [install] = await Promise.all([
@@ -53,6 +55,12 @@ async function run() {
     assert.ok(fs.existsSync(path.join(ws, ".agents/skills/career/SKILL.md")));
     const frame = page.frameLocator('iframe[data-pack-frame="career"]');
     const button = name => frame.getByRole("button", {name, exact: true});
+    // the tabs come in two groups (self-analysis, paths); only those of the open group are there
+    const tab = value => ({click: async () => {
+      const group = ["companies", "roadmap"].includes(value) ? "進路" : "自己分析", one = frame.locator(`#tabs [data-v="${value}"]`);
+      if (!await one.count()) await frame.locator("#tabs [data-group]").filter({hasText: group}).click();
+      await one.click();
+    }});
     const storePath = path.join(ws, "data/pack-store/career.json");
     const saved = () => JSON.parse(fs.readFileSync(storePath, "utf8"));
     const until = async (check, message) => {
@@ -74,24 +82,33 @@ async function run() {
     assert.equal(await frame.locator("body").evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
     const initialTheme = await page.locator("html").evaluate(el => getComputedStyle(el).colorScheme);
     const themeButton = page.locator("#themeBtn");
+    const outside = () => page.locator('iframe[data-pack-frame="career"]').evaluate(el =>
+      [getComputedStyle(el).backgroundColor, getComputedStyle(el.ownerDocument.body).color].join());
+    const inside = () => frame.locator(".sheet").first().evaluate(el =>
+      [getComputedStyle(el).backgroundColor, getComputedStyle(document.body).color].join());
     for (const theme of [initialTheme === "dark" ? "light" : "dark", initialTheme]) {
+      const before = await inside();
       await themeButton.press("Enter");
       await page.waitForFunction(theme => document.documentElement.dataset.theme === theme && !document.documentElement.matches(":active-view-transition"), theme);
-      const palette = await page.locator('iframe[data-pack-frame="career"]').evaluate(el => ({
-        surface: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el.ownerDocument.body).color
-      }));
-      await page.frame({url: /\/pack-frame\/career\/index\.html/}).waitForFunction(({surface, ink}) =>
-        getComputedStyle(document.querySelector(".sheet")).backgroundColor === surface && getComputedStyle(document.body).color === ink, palette);
+      // the colours of the shell fade to the new theme: compare what both show now, not what the shell showed first
+      let now;
+      for (let i = 0; i < 40; i++) {
+        now = [await inside(), await outside()];
+        if (now[0] === now[1] && now[0] !== before) break;   // still equal, in the old colours: not changed yet
+        await page.waitForTimeout(100);
+      }
+      assert.equal(now[0], now[1], theme);
+      assert.notEqual(now[0], before, theme);
     }
     await themeButton.blur();
-    await button("SWOT").click();
+    await tab("swot").click();
     assert.equal(await frame.locator(".swot-grid button").count(), 4);
     await button("機会を編集").click();
     await frame.locator("#quadrant-text").fill("社内の見学会で仕事を知れる。");
     await save();
     assert.equal(saved().personalSwot.o, "社内の見学会で仕事を知れる。");
     assert.equal(saved().targets.length, 0);
-    await button("年表・意欲").click();
+    await tab("timeline").click();
     await frame.getByText("まずは、よく覚えている", {exact: false}).waitFor();
     await button("経験を追加").click();
     await button("保存").click();
@@ -117,7 +134,7 @@ async function run() {
     await nextStep.click();
     assert.equal(await frame.locator("#strength-title").inputValue(), "ヒアリング");
     await button("閉じる").click();
-    await button("年表・意欲").click();
+    await tab("timeline").click();
     await frame.getByRole("heading", {name:"新人の伴走を始めた"}).waitFor();
     assert.equal(await frame.locator("#plot circle").count(), 4);
     assert.equal(await frame.locator(".entry h3").first().innerText(), "新人の伴走を始めた");
@@ -191,7 +208,7 @@ async function run() {
     await button("新しい取り組みを編集").click();
     assert.equal(await frame.locator("#score").inputValue(), "3.5");
     await button("閉じる").click();
-    await button("スキル").click();
+    await tab("skills").click();
     // スキルは現在地の表と別の形（回数と時期の一覧）で見せる。
     assert.equal(await frame.locator(".atlas").count(), 0);
     const skill = frame.locator('[data-skill="ヒアリング"]');
@@ -206,13 +223,13 @@ async function run() {
     await frame.locator("#role").fill("窓口担当");
     await save();
     assert.equal(saved().events[0].role, "窓口担当");
-    await button("気になる会社").click();
+    await tab("companies").click();
     await button("会社を追加").click();
     await frame.locator("#name").fill("見本工房");
     await frame.locator("#interest").fill("利用者の声を聞ける");
     await frame.locator("#question").fill("企画担当が利用者と話す場はあるか");
     await save();
-    await checkCompanySearch({page, frame, button, save, storePath, saved});
+    await checkCompanySearch({page, frame, button, tab, save, storePath, saved});
     await button("見本工房").click();
     await button("AIと質問を考える").click();
     await page.getByRole("button", {name:"下書きに追加"}).click();
@@ -220,7 +237,7 @@ async function run() {
     const draft = await page.evaluate(() => CH.panes[CH.ap].draft);
     assert.match(draft, /見本工房/);
     assert.match(draft, /配属や研修/);
-    await button("年表・意欲").click();
+    await tab("timeline").click();
     await button("AIと振り返る").click();
     await page.getByRole("button", {name:"キャンセル"}).click();
     assert.equal(await page.evaluate(() => CH.panes[CH.ap].draft), draft);
@@ -239,7 +256,7 @@ async function run() {
     await button("削除を確定").click();
     await closed();
     assert.ok(!saved().events.some(e => e.title === "新しい取り組み"));
-    await button("現在地").click();
+    await tab("current").click();
     await button("AIに候補を相談").click();
     await page.getByRole("button", {name:"下書きに追加"}).click();
     await frame.getByText("チャットの下書きに追加しました", {exact:true}).waitFor();
@@ -281,7 +298,7 @@ async function run() {
     await save();
     const roleId = saved().targets[0].id;
     assert.equal(saved().targets[0].strengthId, saved().strengths[0].id);
-    await button("気になる会社").click();
+    await tab("companies").click();
     await button("見本工房").click();
     await button("企画・調査担当の現在地を見る").click();
     assert.match(await frame.locator(".role-heading h3").innerText(), /見本工房/);
@@ -314,7 +331,7 @@ async function run() {
     await save();
     assert.equal(saved().personalSwot.o, "別画面からの機会");
     assert.equal(saved().targets[0].s, "聞き取った困りごとから改善案を作れる。");
-    await page.setViewportSize({width:390, height:844});
+    await resize({width:390, height:844});
     const bounds = await frame.locator(".swot-cell").evaluateAll(cells => cells.map(el => {
       const r = el.getBoundingClientRect();
       return {left:r.left, top:r.top, right:r.right, width:r.width};
@@ -333,10 +350,10 @@ async function run() {
     assert.equal(saved().personalSwot.s, "別画面からの強み");
     await button("閉じる").click();
     await page.reload();
-    await button("SWOT").click();
+    await tab("swot").click();
     assert.match(await frame.locator(".swot-grid").innerText(), /別画面からの強み/);
-    await page.setViewportSize({width:1300, height:1420});
-    await button("現在地").click();
+    await resize({width:1300, height:1420});
+    await tab("current").click();
     await button("役割・求人を追加").click();
     await frame.locator("#target-title").fill("業務改善担当");
     await frame.locator("#target-url").fill("例");
@@ -363,7 +380,7 @@ async function run() {
     assert.deepEqual(await frame.locator(".step-date span").allTextContents(), ["2027-01-15","2027-01-29"]);
     if (process.argv[7]) await frame.locator("main").screenshot({path:process.argv[7]});
     await page.reload();
-    await button("ロードマップ").click();
+    await tab("roadmap").click();
     await frame.locator(".step-card").first().getByRole("button", {name:"進捗・振り返りを記録"}).click();
     await frame.locator("#step-status").selectOption("done");
     await frame.locator("#step-result").fill("利用者を選んだ理由をメモから説明できた。");
@@ -373,7 +390,7 @@ async function run() {
     await frame.locator("[data-role-reference]").first().click();
     await button("ロードマップで見る（完了）").waitFor();
     assert.equal(await frame.locator("[data-plan]").count(),0);
-    await page.setViewportSize({width: 390, height: 844});
+    await resize({width: 390, height: 844});
     const overflows = await frame.locator("body").evaluate(body => body.scrollWidth > document.documentElement.clientWidth + 1);
     assert.equal(overflows, false, "スマホ幅に収まる");
     await frame.locator(".evidence-row").first().click();
@@ -385,7 +402,7 @@ async function run() {
     assert.equal(saved().steps.length,2);
     assert.equal(saved().steps[0].targetId,"");
     assert.equal(saved().steps[0].roleLabel,"企画・調査担当");
-    await button("ロードマップ").click();
+    await tab("roadmap").click();
     assert.match(await frame.locator(".step-card").first().innerText(), /企画・調査担当/);
 
     // 意欲の入力がなく、期間やスキルの数が大きく異なる既存の年表を表示する。
@@ -412,7 +429,7 @@ async function run() {
       await frame.locator("#atlas-title").waitFor();
       return raw;
     };
-    await page.setViewportSize({width:1300, height:1100});
+    await resize({width:1300, height:1100});
     const exampleBook = await replaceEvents(examples);
     assert.deepEqual(await frame.locator(".atlas-column b").allTextContents(), ["2", "4", "5", "3"]);
     assert.equal(await frame.locator(".atlas-empty-bar").count(), 1);
@@ -448,35 +465,35 @@ async function run() {
     assert.equal(await frame.locator("#strength-title").inputValue(), "試作");
     assert.equal(await frame.locator("#evidence-options input:checked").count(), 1);
     await button("閉じる").click();
-    await page.setViewportSize({width:390, height:844});
+    await resize({width:390, height:844});
     await frame.locator('[data-skill="育成"]').click();
     assert.equal(await skillDetail.locator("li b").first().innerText(), "若手に調査を引き継いだ");
     // スマホ幅では詳細が一覧の下に回るので、選ぶと詳細が見える位置まで送る。
-    await page.setViewportSize({width:390, height:420});
+    await resize({width:390, height:420});
     const topSkill = frame.locator("[data-skill]").first();
     await topSkill.evaluate(el => el.scrollIntoView({block:"start"}));
     await topSkill.dispatchEvent("click");
     const shown = await skillDetail.boundingBox();
     assert.ok(shown.y < 420 && shown.y + shown.height > 0, "選んだスキルの詳細が画面に入る");
-    await page.setViewportSize({width:390, height:844});
+    await resize({width:390, height:844});
     await frame.locator('[data-skill="育成"]').click();
     assert.equal(await frame.locator("body").evaluate(body => body.scrollWidth > body.ownerDocument.documentElement.clientWidth + 1), false);
     await button("強みとして整理").click();
     assert.equal(await frame.locator(".strength-title").innerText(), "育成");
     assert.equal(await frame.locator("body").evaluate(body => body.scrollWidth > body.ownerDocument.documentElement.clientWidth + 1), false);
-    await button("年表・意欲").click();
+    await tab("timeline").click();
     assert.equal(await frame.locator("#plot .mot-provisional").count(), 14);
     assert.equal(await frame.locator("#plot circle").count(), 14);
     assert.equal(await frame.locator("#plot .mot-curve").count(), 1);
     assert.equal(await frame.locator(".entry").count(), 14);
-    await button("現在地").click();
+    await tab("current").click();
     await frame.locator("#strength-picker > button").click();
     await frame.getByRole("option", {name:"育成", exact:true}).click();
     assert.equal(await frame.locator(".strength-title").innerText(), "育成");
     assert.equal(fs.readFileSync(storePath, "utf8"), exampleBook, "図を読む操作で経歴を書き換えない");
     // 既にある名前に変えるとまとめ、同じ経験の重複は1つにする。
-    await page.setViewportSize({width:1300, height:1100});
-    await button("スキル").click();
+    await resize({width:1300, height:1100});
+    await tab("skills").click();
     await frame.locator('[data-skill="試作"]').click();
     await button("名前を変える・まとめる").click();
     await frame.locator("#skill-new").fill("企画");
@@ -503,12 +520,12 @@ async function run() {
     await button("2025年12月の経験1件").click();
     assert.equal(await trail.locator("li").count(), 1);
     // 役割がまだ無いロードマップから、現在地に戻れる。
-    await button("ロードマップ").click();
+    await tab("roadmap").click();
     await button("先に現在地で役割を決める").click();
     await frame.locator("#atlas-title").waitFor();
     const tagged = {...examples[1], month:"2026-01", skills:["Q&A", "Q&A"]};
     await replaceEvents([solo, tagged, {...examples[2], month:"2026-01", skills:["Q&A"]}]);
-    await button("スキル").click();
+    await tab("skills").click();
     assert.equal(await frame.locator(".skill-row").count(), 1);
     assert.match(await frame.locator('[data-skill="Q&A"]').getAttribute("aria-label"), /経験2件/);
     assert.equal(await frame.locator("#skill-detail li").count(), 2);
@@ -521,7 +538,7 @@ async function run() {
       {...examples[3], month:"2025-03", score:null}
     ];
     await replaceEvents(ratingEvents);
-    await button("年表・意欲").click();
+    await tab("timeline").click();
     assert.equal(await frame.locator("#plot circle").count(), 4);
     assert.equal(await frame.locator("#plot .mot-provisional").count(), 2);
     const february = frame.locator('[data-chart-event="sample-1"]');
@@ -562,14 +579,14 @@ async function run() {
     assert.equal(saved().events[3].score, 1);
     await page.keyboard.press("Escape");
     await page.reload();
-    await button("年表・意欲").click();
+    await tab("timeline").click();
     assert.equal(await frame.locator('[data-chart-event="sample-3"]').getAttribute("aria-valuenow"), "1");
     // 0.5刻みのボタンで保存し、同じ数字をもう一度押すと未入力に戻す。
     await frame.locator('[data-chart-event="sample-0"]').focus();
     await page.keyboard.press("Enter");
     const quick = frame.locator('[data-quick-rate="sample-0"][data-score="2.5"]');
     assert.equal(await frame.locator("[data-quick-rate]").count(), 9);
-    await page.setViewportSize({width:390, height:844});
+    await resize({width:390, height:844});
     assert.equal(await frame.locator(".mot-quick").evaluate(el => el.scrollWidth <= el.clientWidth), true);
     await quick.click();
     await quick.and(frame.locator('[aria-pressed="true"]')).waitFor();
@@ -581,7 +598,7 @@ async function run() {
     const spaced = [3,3,4,5,null,4,2,null,1].map((score, i) =>
       ({...examples[i], month:"2026-" + String(i + 1).padStart(2, "0"), score}));
     await replaceEvents(spaced);
-    await button("年表・意欲").click();
+    await tab("timeline").click();
     const spans = await frame.locator("#plot").evaluate(plot => {
       const curves = plot.querySelectorAll(".mot-curve");
       const markers = [...plot.querySelectorAll("circle")].map(p => ({x:p.cx.baseVal.value,y:p.cy.baseVal.value}));

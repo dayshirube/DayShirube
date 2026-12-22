@@ -1,4 +1,5 @@
 // 新規の試験用ワークスペースで実行する。カレンダーを入れ、最後に初期状態に戻す。
+// Server: tests/code-viewer-server.py --chat-agents --starter-packs
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
@@ -10,7 +11,12 @@ const launchChromium = require('./browser-launch.cjs');
     const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(origin + '/#/packs');
+    await page.waitForFunction(() => typeof D !== 'undefined' && D.packs?.length);
+    // A new workspace starts with a few packs: take them out first, so that this one is added to an empty app
+    await page.evaluate(async () => { for (const p of D.packs.filter(p => p.official && p.owned)) await api('/api/packs', { action: 'uninstall', id: p.id }); });
     await page.goto(origin);
+    await page.reload();
     const install = page.getByRole('button', { name: '追加', exact: true }).and(page.locator('[data-pack-install="calendar"]')).first();   // おすすめ枠・注目・一覧に同じボタンがある（隠れたスライドは役割の一覧に出ない）
     await install.waitFor();
     assert.deepEqual(await page.evaluate(() => D.packs.filter(p => p.enabled).map(p => p.id)), []);

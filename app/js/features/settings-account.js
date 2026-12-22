@@ -211,6 +211,11 @@ function acctEndpoint(url, isDefault) {
   </span>`;
 }
 
+// The server puts the reason inside its sentence: translate the sentence, keep the reason.
+function acctWarning(text) {
+  const reason = /^入口に届きません（([\s\S]*)）$/.exec(text || "");
+  return reason ? tr("入口に届きません（{0}）", { 0: reason[1] }) : tr(text || "");
+}
 // つなぐ前の知らせ: 番号の期限切れ・入口の混雑（自動でやり直す）・入口に届かない
 function acctStartNotice(a) {
   if (ACCT.retryAt > Date.now()) {
@@ -220,7 +225,7 @@ function acctStartNotice(a) {
   if (ACCT.expired) {
     return notice("warn", tr("番号の期限が切れました"), `<button class="btn sm primary" data-acct-connect ${ACCT.lastNew ? 'data-new="1"' : ""}>${tr("新しい番号を出す")}</button>`);
   }
-  return a.warning ? notice("warn", `<span title="${esc(tr(a.warning))}">${tr("{0} に届きません", { 0: esc(acctHost(a.cloud_url)) })}</span>`) : "";
+  return a.warning ? notice("warn", `<span title="${esc(acctWarning(a.warning))}">${tr("{0} に届きません", { 0: esc(acctHost(a.cloud_url)) })}</span>`) : "";
 }
 
 // 上のカード: つないでいない／つないでいる途中／つないだ、の3つの形
@@ -274,7 +279,7 @@ function accountCard(a, fromStart = false) {
   const badge = p.active ? `<span class="badge st-done">${I.check}${esc(p.plan_name || "")}</span>` : a.plan?.plan ? `<span class="badge">${tr("無料")}</span>` : "";
   const keyLine = a.key_id ? `<small class="sub">${tr("この PC {0} · 鍵の期限 {1}", { 0: `<code dir="ltr">${esc(a.key_id)}</code>`, 1: esc(acctDate(a.key_expires)) })}</small>` : "";
   const warn = a.key_invalid ? notice("warn", tr("この PC の鍵が期限切れか、取り消されています。いったん外して、つなぎ直してください。"))
-    : a.warning ? notice("warn", esc(tr(a.warning))) : "";
+    : a.warning ? notice("warn", esc(acctWarning(a.warning))) : "";
   return `<section class="panel reveal acct-card" style="--i:0">
     <div class="acct-avatar">${developerAvatar(a.developer?.author || who, a.developer?.author_icon)}</div>
     <div class="acct-main">

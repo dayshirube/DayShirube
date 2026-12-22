@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
-module.exports = async function checkCompanySearch({page, frame, button, save, storePath, saved}) {
+module.exports = async function checkCompanySearch({page, frame, button, tab, save, storePath, saved}) {
   const pick = async (id, name) => {
     const menu = frame.locator("#" + id);
     await menu.locator(".ds-pick-btn").click();
@@ -18,7 +18,7 @@ module.exports = async function checkCompanySearch({page, frame, button, save, s
   const raw = JSON.stringify(legacy);
   fs.writeFileSync(storePath, raw);
   await page.reload();
-  await button("気になる会社").click();
+  await tab("companies").click();
   await button(name).click();
   assert.match(await frame.locator("#company-notes").innerText(), /企画担当が利用者と話す場/);
   await page.keyboard.press("Escape");
@@ -83,9 +83,13 @@ module.exports = async function checkCompanySearch({page, frame, button, save, s
   await pick("compare-company-0", /灯台デザイン/);
   assert.match(await frame.locator("#compare-company-1 .ds-pick-btn").innerText(), /見本工房/);
   await page.setViewportSize({width:390,height:844});
-  const packBox = await page.locator('iframe[data-pack-frame="career"]').boundingBox();
-  const navBox = await page.locator(".sidebar").boundingBox();
-  assert.ok(packBox.y + packBox.height <= navBox.y, "パックの編集画面は下部ナビより上に収まる");
+  // the layout follows the new width in a moment: read the boxes once it has settled
+  const fits = async () => {
+    const packBox = await page.locator('iframe[data-pack-frame="career"]').boundingBox(), navBox = await page.locator(".sidebar").boundingBox();
+    return packBox.y + packBox.height <= navBox.y;
+  };
+  for (let i = 0; i < 30 && !await fits(); i++) await page.waitForTimeout(100);
+  assert.ok(await fits(), "パックの編集画面は下部ナビより上に収まる");
   assert.equal(await frame.locator("body").evaluate(el => el.scrollWidth > el.ownerDocument.documentElement.clientWidth + 1), false);
   await button(name + "の会社メモを開く").click();
   await page.route("https://example.org/jobs/graduate", route => route.fulfill({body:"求人票の見本"}));
@@ -101,7 +105,7 @@ module.exports = async function checkCompanySearch({page, frame, button, save, s
   await frame.locator("#editor").waitFor({state:"hidden"});
   await page.setViewportSize({width:1300,height:1420});
   await page.reload();
-  await button("気になる会社").click();
+  await tab("companies").click();
   assert.deepEqual(await companyNames(), ["灯台デザイン", name]);
   assert.equal(saved().companies[0].interest, interest);
   await pick("company-view", "2社を比較");
