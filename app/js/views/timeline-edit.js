@@ -5,7 +5,7 @@
 // ================= タイムラインの編集（serve 経由で daily の時間割に書き込む） =================
 const KINDS_TL = [["🎯", "集中作業"], ["🗓", "会議"], ["💬", "連絡・ヒアリング"], ["📝", "棚卸"], ["", "その他（記号なし）"]];
 const splitKind = (title) => { const m = String(title || "").match(/^(🎯|🗓|💬|📝)\s*/u); return m ? [m[1], title.slice(m[0].length)] : ["", title || ""]; };
-const blockLabel = (b) => `「${planTitle(splitKind(b.title)[1]) || tr("無題")}」`;
+const blockLabel = (b) => { const name = planTitle(splitKind(b.title)[1]) || tr("無題"); return uiLanguage === "ja" ? `「${name}」` : `“${name}”`; };
 function planBlocks() {
   const plan = D.daily?.[iso(VDAY())];
   if (plan?.blocks?.length) return plan.blocks.map((b) => ({ ...b }));
@@ -53,7 +53,7 @@ function editBlock(bi, preset) {
       dlg.remove();
       if (v === "ok") {
         if (isNew) { blocks.push(vals); resolve(await saveBlocks(blocks, tr("{0}（{1}-{2}）を追加", { 0: blockLabel(vals), 1: vals.start, 2: vals.end }))); }
-        else { blocks[bi] = vals; resolve(await saveBlocks(blocks, tr("{0}を編集{1}", { 0: blockLabel(b), 1: b.start !== vals.start || b.end !== vals.end ? `（${b.start}-${b.end} → ${vals.start}-${vals.end}）` : "" }))); }
+        else { blocks[bi] = vals; resolve(await saveBlocks(blocks, tr("{0}を編集{1}", { 0: blockLabel(b), 1: b.start !== vals.start || b.end !== vals.end ? (uiLanguage === "ja" ? `（${b.start}-${b.end} → ${vals.start}-${vals.end}）` : ` (${b.start}–${b.end} → ${vals.start}–${vals.end})`) : "" }))); }
       } else if (v === "delete") {
         blocks.splice(bi, 1); resolve(await saveBlocks(blocks, tr("{0}（{1}-{2}）を削除", { 0: blockLabel(b), 1: b.start, 2: b.end })));
       } else resolve(false);

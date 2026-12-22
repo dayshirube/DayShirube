@@ -1,5 +1,5 @@
 // Run with tests/code-viewer-server.py, using the same arguments as code-viewer.browser.cjs.
-// Titles the app writes into a plan are shown in the display language, and stay Japanese in the saved plan.
+// Titles and history lines the app writes into a plan are shown in the display language, and stay Japanese in the saved plan.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -60,6 +60,31 @@ const PLAN = [
     const evening = await page.locator('#view').innerHTML();
     assert.doesNotMatch(evening, JA); assert.ok(evening.includes(EN[SMALL]), 'outside work hours');
 
+    // Change history: the lines the server writes, exactly as its source has them
+    const from = (file, text) => assert.ok(fs.readFileSync(path.join(__dirname, '../tools', file), 'utf8').includes(text), file + ': ' + text);
+    from('plan_draft.py', 'ルールで自動下書きを作成'); from('parts/31_plan_draft.py', '画面で自動の下書きをこのまま確定'); from('parts/31_plan_draft.py', '画面で朝の確認（変更なし）');
+    from('parts/36_week_schedule.py', '「今週」で {label} を追加（{start}–{end}）'); from('parts/36_week_schedule.py', '「今週」で {label} を移動（{origin} {source_block[\'start\']} → {destination} {start}）');
+    from('parts/06_status.py', '{label}に {task_id} を付けた（作業の記録から）'); from('parts/06_status.py', 'via: str = "画面で"');
+    const lines = {
+      '08:00 ルールで自動下書きを作成': '08:00 Draft made by rules',
+      '08:05 画面で自動の下書きをこのまま確定': '08:05 On screen: accepted the draft as it is',
+      '08:06 画面で朝の確認（変更なし）': '08:06 On screen: morning check-in (no changes)',
+      [`08:10 画面で「今週」で 💬 ${SMALL} を追加（11:30–12:00）`]: `08:10 This week: added 💬 ${EN[SMALL]} (11:30–12:00)`,
+      '08:11 画面で「今週」で 🎯 Report を移動（2026-12-22 09:00 → 2026-12-23 10:00）': '08:11 This week: moved 🎯 Report (2026-12-22 09:00 → 2026-12-23 10:00)',
+      '09:00 09:00–10:00「Report」に PROJ-1 を付けた（作業の記録から）': '09:00 Linked PROJ-1 to 09:00–10:00 “Report” from the work log',
+      '09:30 画面でEdited “Report”': '09:30 On screen: Edited “Report”',
+      '10:00 画面を見て、自分で組み直した': '10:00 画面を見て、自分で組み直した',   // written by a person
+    };
+    assert.deepEqual(await page.evaluate((list) => list.map(planChange), Object.keys(lines)), Object.values(lines));
+    await page.locator('[data-today-view="work"]').click();
+    const history = (language) => page.evaluate(([code, list]) => {
+      D.daily[iso(new Date())].changes = list; D.ui = { ...D.ui, language: code }; setUiLanguage(code); render(false);
+      const all = [...document.querySelectorAll('#view .d-list li')].map((li) => li.textContent);
+      return all.filter((text) => /^\d\d:\d\d /.test(text));
+    }, [language, Object.keys(lines)]);
+    assert.deepEqual(await history('ja'), Object.keys(lines));
+    assert.deepEqual(await history('en'), Object.values(lines));
+
     // Edit form: shown in English, and saving it untouched keeps the Japanese title
     const edit = async (change) => {
       await page.evaluate(() => { editBlock(0); });
@@ -68,7 +93,9 @@ const PLAN = [
       await page.locator('.tl-dlg button[value="ok"]').click();
       await page.locator('.tl-dlg').waitFor({ state: 'detached' });
       await assert.doesNotReject(async () => { for (let i = 0; i < 100 && !saved.length; i++) await new Promise((done) => setTimeout(done, 20)); assert.ok(saved.length); });
-      return [before, saved.pop().blocks[0].title];
+      const sent = saved.pop();
+      assert.equal(sent.change, `Edited “${EN[SMALL]}”`);
+      return [before, sent.blocks[0].title];
     };
     assert.deepEqual(await edit(), [EN[SMALL], '💬 ' + SMALL]);
     assert.deepEqual(await edit('Reply to mail'), [EN[SMALL], '💬 Reply to mail']);

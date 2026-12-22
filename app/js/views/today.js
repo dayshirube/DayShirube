@@ -189,7 +189,7 @@ function viewWorkToday() {
       ${EDIT && !past ? `<div class="tl-hint">${I.grip}${tr("ドラッグで移動・下端で長さ変更・クリックで編集・空きをクリックで追加")}</div>` : ""}
       ${dualTimeline(plan, mts, day)}
       ${workDoneSec(day)}
-      ${plan?.changes?.length ? `<div class="d-sec" style="margin-top:14px"><h4>${I.log}${tr("変更履歴")}</h4><ul class="d-list">${plan.changes.map((c) => `<li>${md(c)}</li>`).join("")}</ul></div>` : ""}
+      ${plan?.changes?.length ? `<div class="d-sec" style="margin-top:14px"><h4>${I.log}${tr("変更履歴")}</h4><ul class="d-list">${plan.changes.map((c) => `<li>${md(planChange(c))}</li>`).join("")}</ul></div>` : ""}
       ${plan?.notes?.length ? `<ul class="notes">${plan.notes.map((n) => `<li>${I.alert}<span>${md(n)}</span></li>`).join("")}</ul>` : ""}
       ${plan?.review ? `<div class="d-sec" style="margin-top:14px"><h4>${I.log}${tr("棚卸")}</h4><div class="d-list" style="white-space:pre-wrap;font-size:calc(13px * var(--fs, 1));background:var(--surface-2);padding:12px;border-radius:12px">${md(plan.review)}</div></div>` : ""}
     </section>
