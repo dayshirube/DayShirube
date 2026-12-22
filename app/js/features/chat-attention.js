@@ -6,7 +6,8 @@ const chatAttention = (() => {
   const zero = () => CAPS.map(() => 0);
   const held = new Map();       // pane → seconds written in a new chat before it has an id
   let stay = null;              // { pane, chat, from, read, compose, engaged, voice }: what this window is showing now
-  let lastOp = 0, counted = zero(), writing = false, card = null;
+  let lastOp = 0, counted = zero(), writing = false, reportId = 0, enabled = false;
+  const questions = new Map();  // chat → card, retired jobs and most recent report
 
   const post = async (body) => {
     try {
@@ -37,8 +38,9 @@ const chatAttention = (() => {
       const h = held.get(s.pane)?.msgs === s.pane.msgs ? held.get(s.pane) : { compose: zero(), voice: false };
       held.set(s.pane, { msgs: s.pane.msgs, compose: h.compose.map((v, i) => v + s.compose[i]), voice: h.voice || s.voice });
     }
-    post({ chat: s.chat, start_ago: (now - s.from) / 1000, op_ago: (now - lastOp) / 1000, left, engaged: s.engaged, voice: s.voice,
-      read: secs(s.chat ? s.read : zero()), compose: secs(s.chat ? s.compose : zero()) }).then((r) => { if (r?.ask) ask(r.ask, s.pane); });
+    const id = ++reportId, chat = s.chat;
+    post({ chat, start_ago: (now - s.from) / 1000, op_ago: (now - lastOp) / 1000, left, engaged: s.engaged, voice: s.voice,
+      read: secs(chat ? s.read : zero()), compose: secs(chat ? s.compose : zero()) }).then((r) => { if (chat && r?.ask) ask(chat, r.ask, r.away, id); });
     if (left) stay = null;
     else Object.assign(s, { from: now, read: zero(), compose: zero(), engaged: false, voice: false });
   }
@@ -75,31 +77,55 @@ const chatAttention = (() => {
     if (now - lastOp >= IDLE_MS) begin(now);
     count(now); lastOp = now; counted = zero(); stay.engaged = true;
   }
-  // One turn in five: was there work we cannot see from here?
-  function ask(job, p) {
-    card?.box.remove();
+  function question(chat) {
+    if (!questions.has(chat)) questions.set(chat, { card: null, retired: new Set(), latest: 0 });
+    return questions.get(chat);
+  }
+  function retire(state) {
+    if (!state.card) return;
+    state.retired.add(state.card.job);
+    state.card.box.remove();
+    state.card = null;
+  }
+  function sent(chat) {
+    if (!enabled || !chat) return;
+    const state = question(chat);
+    state.latest = reportId;
+    retire(state);
+  }
+  function ask(chat, job, away, id) {
+    const state = question(chat);
+    if (id <= state.latest || state.retired.has(job)) return;
+    state.latest = id;
+    if (state.card?.job === job) return;
+    retire(state);
     const box = document.createElement("div");
     box.className = "chat-att"; box.setAttribute("role", "group"); box.setAttribute("aria-label", tr("ひとつ前の返事について"));
-    const choices = [[0, tr("なし")], [60, tr("約1分")], [300, tr("約5分")], [600, tr("10分以上")]];
-    box.innerHTML = `<span>${tr("ひとつ前の返事を、ほかの場所でも確認・手直ししましたか？")}</span>`
+    const choices = [[0, tr("していない")], [60, tr("約1分")], [300, tr("約5分")], [600, tr("10分以上")]];
+    const minutes = Math.max(1, Math.round(away / 60));
+    box.innerHTML = `<span>${esc(tr("前の返事のあと、約{0}分チャットを離れていました。その返事の確認や手直しをしましたか？", { 0: minutes }))}</span>`
       + choices.map(([v, label]) => `<button type="button" class="btn sm" data-att="${v}">${esc(label)}</button>`).join("")
       + `<button type="button" class="chat-att-x" aria-label="${esc(tr("閉じる"))}">${I.x}</button>`;
     box.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.att) post({ answer: Number(b.dataset.att), job });
-      box.remove(); card = null;
+      retire(state);
+      post(b.dataset.att === undefined ? { close: true, job } : { answer: Number(b.dataset.att), job });
     };
-    card = { box, pane: p }; place();
+    state.card = { box, job }; place();
   }
   function place() {   // a repaint of the chat may drop it
-    if (!card) return;
-    const i = CH.panes.indexOf(card.pane), spot = chatVisible(i) && i >= 0 ? document.querySelector(`.chat-status[data-pane="${i}"]`) : null;
-    if (!spot) card.box.remove();
-    else if (card.box.nextElementSibling !== spot) spot.before(card.box);
+    for (const [chat, { card }] of questions) {
+      if (!card) continue;
+      const i = CH.panes.findIndex((p, index) => p.cur === chat && chatVisible(index));
+      const spot = i >= 0 ? document.querySelector(`.chat-status[data-pane="${i}"]`) : null;
+      if (!spot) card.box.remove();
+      else if (card.box.nextElementSibling !== spot) spot.before(card.box);
+    }
   }
 
   post({}).then((r) => {
     if (!r?.enabled) return;
+    enabled = true;
     for (const type of ["keydown", "pointerdown", "wheel", "touchmove", "input"]) document.addEventListener(type, op, { capture: true, passive: true });
     for (const type of ["focus", "blur"]) window.addEventListener(type, look);
     document.addEventListener("visibilitychange", look);
@@ -107,5 +133,5 @@ const chatAttention = (() => {
     setInterval(() => { look(); settle(); place(); }, 1000);
     look();
   });
-  return { look };
+  return { look, place, sent };
 })();

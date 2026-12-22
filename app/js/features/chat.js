@@ -499,6 +499,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   if (VOICE.on && VOICE.p === P) { VOICE.rec.onresult = null; VOICE.base = ""; voiceStop(); }  // 送った文が止めた後に戻らないように
   if (whisperOn(P)) whisperStop(true);
   const mark = handoff && { role: "handoff", agent, text: "", pending: true };   // サーバーが引き継ぎを登録したら、メモを入れる
+  if (typeof chatAttention !== "undefined") chatAttention?.sent(sid);
   if (mark) msgs.push(mark);
   const outbound = { role: "user", text, imgs: imgs.map((x) => x.url) };
   msgs.push(outbound);

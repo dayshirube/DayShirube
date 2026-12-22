@@ -28,7 +28,9 @@ CAPS = (30, 60, 120)     # Seconds counted after the last action. 60 is the rule
 RULE = CAPS.index(60)
 AWAY = 120               # A shorter absence is not a call-back. Also counted from 60 and 300 seconds for review.
 KEEP_DAYS = 90
-ASK_EVERY = 5            # Ask about work outside the screen for one turn in five
+ASK_EVERY = 3            # Ask about work outside the screen for one eligible turn in three
+ASK_AWAY = 60
+ASK_WINDOW = 600
 OUTSIDE = (0, 60, 300, 600)
 READ, COMPOSE = [f"read_{c}" for c in CAPS], [f"compose_{c}" for c in CAPS]
 
@@ -37,7 +39,8 @@ CREATE TABLE IF NOT EXISTS turns (
     job TEXT PRIMARY KEY, chat TEXT NOT NULL, agent TEXT, model TEXT, started REAL NOT NULL, ended REAL,
     {", ".join(f"{c} REAL NOT NULL DEFAULT 0" for c in READ + COMPOSE)},
     call_backs INTEGER NOT NULL DEFAULT 0, back_60 INTEGER NOT NULL DEFAULT 0, back_300 INTEGER NOT NULL DEFAULT 0,
-    near_returns INTEGER NOT NULL DEFAULT 0, voice INTEGER NOT NULL DEFAULT 0, asked INTEGER NOT NULL DEFAULT 0, outside INTEGER);
+    near_returns INTEGER NOT NULL DEFAULT 0, voice INTEGER NOT NULL DEFAULT 0, asked INTEGER NOT NULL DEFAULT 0, outside INTEGER,
+    closed INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS turns_chat ON turns (chat, started);
 CREATE TABLE IF NOT EXISTS chats (
     chat TEXT PRIMARY KEY, seen_until REAL NOT NULL, voice INTEGER NOT NULL DEFAULT 0,
@@ -67,8 +70,22 @@ def _open(ws: Path):
     path.touch(mode=0o600)   # only this user reads it
     db = sqlite3.connect(path, timeout=5, isolation_level=None)
     db.row_factory = sqlite3.Row
-    db.executescript(SCHEMA)
+    try:
+        db.executescript(SCHEMA)
+        if not _has_closed(db):
+            db.execute("BEGIN IMMEDIATE")
+            # Another connection may have migrated while this one waited for the lock.
+            if not _has_closed(db):
+                db.execute("ALTER TABLE turns ADD COLUMN closed INTEGER NOT NULL DEFAULT 0")
+            db.commit()
+    except BaseException:
+        db.close()
+        raise
     return db
+
+
+def _has_closed(db) -> bool:
+    return any(column["name"] == "closed" for column in db.execute("PRAGMA table_info(turns)"))
 
 
 def _number(value, limit: float) -> float:
@@ -140,7 +157,7 @@ def report(ws: Path, req: dict, *, now: float | None = None) -> dict:
     if not req:
         return {"enabled": True}
     now = time.time() if now is None else now
-    if "answer" in req:
+    if "answer" in req or "close" in req:
         return _answer(ws, req)
     if "wrote" in req:
         return _wrote(ws, req, now)
@@ -192,7 +209,7 @@ def report(ws: Path, req: dict, *, now: float | None = None) -> dict:
         except BaseException:
             db.execute("ROLLBACK")
             raise
-    return {"enabled": True, "ask": ask}
+    return {"enabled": True, "ask": ask[0], "away": ask[1]} if ask else {"enabled": True, "ask": None}
 
 
 def _wrote(ws: Path, req: dict, now: float) -> dict:
@@ -211,23 +228,40 @@ def _wrote(ws: Path, req: dict, now: float) -> dict:
     return {"enabled": True}
 
 
-def _ask(db, chat: str, now: float) -> str | None:
-    """After the person moved on to the next message, ask about one earlier turn in five."""
+def _ask(db, chat: str, now: float) -> tuple[str, int] | None:
+    """Ask about eligible previous replies and keep offering unanswered questions."""
     rows = db.execute("SELECT * FROM turns WHERE chat = ? ORDER BY started DESC LIMIT 2", (chat,)).fetchall()
-    if len(rows) < 2 or now - rows[0]["started"] > 600:
+    if len(rows) < 2:
         return None
-    turn = rows[1]
-    if turn["asked"] or turn["ended"] is None or not turn[READ[-1]] or zlib.crc32(turn["job"].encode()) % ASK_EVERY:
+    latest, turn = rows
+    start, end = turn["ended"], latest["started"]
+    if start is None or end - start < ASK_AWAY or turn["outside"] is not None or turn["closed"]:
         return None
-    db.execute("UPDATE turns SET asked = 1 WHERE job = ?", (turn["job"],))
-    return turn["job"]
+    if not turn["asked"] and (now - end > ASK_WINDOW or not turn[READ[-1]]
+                              or zlib.crc32(turn["job"].encode()) % ASK_EVERY):
+        return None
+    busy = db.execute("SELECT COALESCE(SUM(MIN(until, ?) - MAX(since, ?)), 0) "
+                      "FROM busy WHERE since < ? AND until > ?", (end, start, end, start)).fetchone()[0]
+    away = end - start - busy
+    if away < ASK_AWAY:
+        return None
+    if not turn["asked"]:
+        db.execute("UPDATE turns SET asked = 1 WHERE job = ?", (turn["job"],))
+    return turn["job"], int(away)
 
 
 def _answer(ws: Path, req: dict) -> dict:
-    if req["answer"] not in OUTSIDE or type(req["answer"]) is not int or not isinstance(req.get("job"), str):
+    close = "close" in req
+    answer = req.get("answer")
+    if (not isinstance(req.get("job"), str)
+            or (close and (req["close"] is not True or "answer" in req))
+            or (not close and (type(answer) is not int or answer not in OUTSIDE))):
         raise ValueError("Invalid answer")
     with closing(_open(ws)) as db:
-        db.execute("UPDATE turns SET outside = ? WHERE job = ? AND asked = 1", (req["answer"], req["job"]))
+        if close:
+            db.execute("UPDATE turns SET closed = 1 WHERE job = ? AND asked = 1 AND outside IS NULL", (req["job"],))
+        else:
+            db.execute("UPDATE turns SET outside = ? WHERE job = ? AND asked = 1 AND closed = 0", (answer, req["job"]))
     return {"enabled": True}
 
 

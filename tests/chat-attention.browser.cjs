@@ -28,25 +28,24 @@ const launchChromium = require('./browser-launch.cjs');
       await page.goto(origin + '/#/chat');
       await ready();
     };
-    let minute = 0;
+    const pauses = [10, 20, 40];
     const ready = async () => {
       await page.locator('.chat-input[data-pane="0"]').waitFor();
       await page.locator('.chat-msg.ai').first().waitFor();
-      await page.clock.pauseAt(new Date(`2026-12-22T09:${minute += 10}:00`));   // from here only the test moves time
+      await page.clock.pauseAt(new Date(`2026-12-22T09:${pauses.shift()}:00`));   // from here only the test moves time
     };
     const turnOn = async () => {
       const beats = [];
-      let ask = null;
+      const questions = new Map();
       await page.route((url) => url.pathname === '/api/attention', (route) => {
         const body = route.request().postDataJSON();
         beats.push(body);
-        const reply = { enabled: true, ask: body.chat && !body.left ? ask : null };
-        if (reply.ask) ask = null;
-        return route.fulfill({ json: reply });
+        const ask = !body.left && questions.get(body.chat);
+        return route.fulfill({ json: ask ? { enabled: true, ask, away: 91 } : { enabled: true, ask: null } });
       });
       await page.reload();
       await ready();
-      return { beats, asks: (job) => { ask = job; } };
+      return { beats, asks: (job, chat = 'chat-a') => questions.set(chat, job) };
     };
     const settle = () => new Promise((ok) => setTimeout(ok, 120));   // reports reach the test a moment later
     // A second at a time: every timer fires, without drawing sixty frames for each second
@@ -139,18 +138,81 @@ const launchChromium = require('./browser-launch.cjs');
     await run(16000);
     assert.equal(beats.some((b) => b.engaged), false);
 
-    // The question: one press answers, and a repaint does not lose it
+    // Repeated reports keep the same controls and focus.
     asks('job-1'); await wheel(); await run(16000);
     const card = page.locator('.chat-att');
+    const fiveMinutes = card.locator('[data-att="300"]');
     await card.waitFor();
-    await page.evaluate(() => render(false)); await run(3000);
+    assert.match(await card.innerText(), /約2分チャットを離れていました/);
+    assert.deepEqual(await card.locator('[data-att]').allTextContents(), ['していない', '約1分', '約5分', '10分以上']);
+    await fiveMinutes.focus();
+    await fiveMinutes.evaluate((button) => { window.__questionButton = button; });
+    await run(16000);
+    assert.ok(await fiveMinutes.evaluate((button) => button === window.__questionButton && button === document.activeElement));
+    await page.evaluate(() => render(false)); await run(1000);
     assert.equal(await card.count(), 1);
-    assert.deepEqual(await card.locator('[data-att]').allTextContents(), ['なし', '約1分', '約5分', '10分以上']);
-    if (process.argv[5]) await page.screenshot({ path: process.argv[5] });
-    beats.length = 0;
-    await card.locator('[data-att="300"]').click();
+    assert.ok(await card.evaluate((box) => box.nextElementSibling.matches('.chat-status')));
+
+    // A reply for another chat stays with that chat, even in a reused pane.
+    await page.evaluate(() => openChatSession('chat-b'));
+    await run(1000);
     assert.equal(await card.count(), 0);
+    asks('job-b', 'chat-b'); await wheel(); await run(16000);
+    await card.waitFor();
+    await page.evaluate(() => openChatSession('chat-a'));
+    await run(1000);
+    await card.waitFor();
+    assert.ok(await fiveMinutes.evaluate((button) => button === window.__questionButton));
+
+    await page.setViewportSize({ width: 390, height: 700 });
+    await run(1000);
+    assert.ok(await card.evaluate((box) => {
+      const text = box.querySelector('span').getBoundingClientRect();
+      return box.scrollWidth <= box.clientWidth && [...box.querySelectorAll('button')].every((button) => {
+        const b = button.getBoundingClientRect();
+        return text.right <= b.left || b.right <= text.left || text.bottom <= b.top || b.bottom <= text.top;
+      });
+    }));
+    if (process.argv[5]) await page.screenshot({ path: process.argv[5] });
+
+    beats.length = 0;
+    await fiveMinutes.click();
+    assert.equal(await card.count(), 0);
+    await settle();
     assert.ok(beats.some((b) => b.answer === 300 && b.job === 'job-1'));
+    await wheel(); await run(16000);
+    assert.equal(await card.count(), 0);
+
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.evaluate(() => openChatSession('chat-b'));
+    await card.waitFor();
+    await card.getByRole('button', { name: '閉じる' }).click();
+    assert.equal(await card.count(), 0);
+    await wheel(); await run(16000);
+    assert.ok(beats.some((b) => b.close === true && b.job === 'job-b' && !('answer' in b)));
+    assert.equal(await card.count(), 0);
+
+    asks('job-2', 'chat-b'); await wheel(); await run(16000);
+    await card.waitFor();
+    asks('job-3', 'chat-b'); await wheel(); await run(16000);
+    assert.equal(await card.count(), 1);
+    await page.evaluate(() => {
+      CH.panes[CH.ap].submitChat = () => new Promise(() => {});
+      void chatSend('Next request');
+    });
+    assert.equal(await card.count(), 0);
+    await wheel(); await run(16000);
+    assert.equal(await card.count(), 0);
+
+    // A fresh page displays a still-pending question supplied by the server.
+    asks('job-after-reload');
+    await page.reload();
+    await ready();
+    await wheel(); await run(16000);
+    await card.waitFor();
+    await card.locator('[data-att="0"]').click();
+    await settle();
+    assert.ok(beats.some((b) => b.answer === 0 && b.job === 'job-after-reload'));
 
     assert.deepEqual(errors, []);
     console.log('chat-attention: ok');

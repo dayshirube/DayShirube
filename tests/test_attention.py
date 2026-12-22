@@ -1,5 +1,6 @@
 """Time spent in chats (tools/attention.py): seconds per turn, call-backs, and what is kept."""
-from contextlib import redirect_stdout
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -171,22 +172,77 @@ class AttentionTests(unittest.TestCase):
             attention.cli(self.ws, ["clear", "--yes"])
         self.assertEqual(busy(), [])
 
-    def test_question_for_one_turn_in_five(self):
-        asked = []
-        for n in range(60):
-            at = n * 100
-            self.beat(at, at + 10, compose=10)
-            self.run_ai(f"job{n}", at + 10, at + 20)
-            got = self.beat(at + 10, at + 40, read=20)["ask"]
-            if got:
-                self.assertEqual(got, f"job{n - 1}")
-                asked.append(got)
-        self.assertTrue(5 <= len(asked) <= 20, asked)
-        before = attention.seconds(self.turn(asked[0]))
-        attention.report(self.ws, {"answer": 300, "job": asked[0]})
-        self.assertEqual(attention.seconds(self.turn(asked[0])), before + 300)
+    def question_turns(self, next_start, *, first="a", busy=()):
+        self.beat(0, 10, compose=10)
+        self.run_ai(first, 10, 20)
+        self.beat(10, 20, read=10)
+        with closing(attention._open(self.ws)) as db:
+            db.executemany("INSERT INTO busy (since, until) VALUES (?, ?)",
+                           [(T + start, T + end) for start, end in busy])
+        self.run_ai("next", next_start)
+
+    def test_question_requires_at_least_sixty_seconds_away(self):
+        self.question_turns(79)
+        self.assertEqual(self.beat(79, 80), {"enabled": True, "ask": None})
+        self.assertEqual(self.turn()["asked"], 0)
+
+    def test_question_subtracts_only_busy_overlap_and_includes_sixty_seconds(self):
+        self.question_turns(120, busy=((25, 55), (110, 130)))
+        self.assertEqual(self.beat(120, 121), {"enabled": True, "ask": "a", "away": 60})
+
+    def test_busy_overlap_can_reduce_away_below_sixty_seconds(self):
+        self.question_turns(120, busy=((25, 56), (110, 130)))
+        self.assertIsNone(self.beat(120, 121)["ask"])
+        self.assertEqual(self.turn()["asked"], 0)
+
+    def test_question_does_not_start_after_ten_minutes(self):
+        self.question_turns(80)
+        self.assertIsNone(self.beat(681, 681)["ask"])
+        self.assertEqual(self.turn()["asked"], 0)
+
+    def test_question_skips_jobs_outside_the_sample(self):
+        self.question_turns(80, first="b")
+        self.assertEqual(attention.ASK_EVERY, 3)
+        self.assertIsNone(self.beat(80, 81)["ask"])
+
+    def test_question_persists_until_answered(self):
+        self.question_turns(80)
+        self.assertEqual(self.beat(80, 81)["away"], 60)
+        self.assertEqual(self.beat(700, 701)["ask"], "a")
         with self.assertRaises(ValueError):
-            attention.report(self.ws, {"answer": 5, "job": asked[0]})
+            attention.report(self.ws, {"answer": 5, "job": "a"})
+        attention.report(self.ws, {"answer": 0, "job": "a"})
+        self.assertEqual(self.beat(702, 703), {"enabled": True, "ask": None})
+        self.assertEqual((self.turn()["outside"], self.turn()["closed"], self.turn()["asked"]), (0, 0, 1))
+
+    def test_question_persists_until_closed_without_an_answer(self):
+        self.question_turns(80)
+        self.assertEqual(self.beat(80, 81)["ask"], "a")
+        self.assertEqual(self.beat(700, 701)["ask"], "a")
+        attention.report(self.ws, {"close": True, "job": "a"})
+        attention.report(self.ws, {"answer": 300, "job": "a"})
+        self.assertIsNone(self.beat(702, 703)["ask"])
+        self.assertEqual((self.turn()["outside"], self.turn()["closed"], self.turn()["asked"]), (None, 1, 1))
+
+    def test_question_stops_when_another_turn_starts(self):
+        self.question_turns(80)
+        self.assertEqual(self.beat(80, 81)["ask"], "a")
+        self.run_ai("later", 90)
+        self.assertIsNone(self.beat(90, 91)["ask"])
+        self.assertEqual(self.turn()["asked"], 1)
+
+    def test_legacy_database_migrates_concurrently_without_losing_records(self):
+        path = self.ws / ".bridge/attention.sqlite3"
+        with closing(sqlite3.connect(path)) as db:
+            old_schema = attention.SCHEMA.replace(",\n    closed INTEGER NOT NULL DEFAULT 0", "")
+            db.executescript(old_schema)
+            db.execute("INSERT INTO turns (job, chat, started, asked, outside) VALUES ('a', 'x', ?, 1, 300)", (T,))
+            db.commit()
+        with ThreadPoolExecutor(max_workers=8) as workers:
+            records = list(workers.map(attention.rows, [self.ws] * 8))
+        for rows in records:
+            self.assertEqual(len(rows), 1)
+            self.assertEqual((rows[0]["job"], rows[0]["asked"], rows[0]["outside"], rows[0]["closed"]), ("a", 1, 300, 0))
 
     def test_voice_and_unseen_turns_are_not_measured(self):
         self.beat(0, 10, compose=10, voice=True)
