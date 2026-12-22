@@ -207,8 +207,11 @@ Switch a result between **Comparison table** and **Report**. It also works for r
 - The table lines up prices, numbers of people and so on for each subject. Copy it into a spreadsheet, or save it with **Save as CSV**.
 - The report starts with the conclusion in a green box, then numbered sections with tables, evidence, what to check next and sources. You can copy or save it as Markdown.
 - Press a number in the table to open its source. Missing information is marked “Not checked”. Older results with nothing to compare are listed by source.
-- The report includes up to two charts to suit the numbers. A monthly trend with three or more points becomes a line chart. Shares from one source that add up to 100% become a pie chart. Ordinary comparisons use bars.
+- The report includes up to two charts to suit the numbers. A monthly trend with three or more points becomes a line chart. Shares from one source that add up to 100% become a pie chart. Ordinary comparisons use horizontal bars.
+- To compare several trends, ask for example “Compare the revenue of Company A and Company B over the last four quarters.” When the values share the same dates and units, one chart shows up to five lines on the same scale. Line colors, line styles and marker shapes tell them apart.
 - Values that disagree between sources, or are given as a range, stay in the table. The evidence diagram links sources to key points with arrows, and pressing a source opens its page. Charts and diagrams also go into Word and PDF files.
+- In **Comparison table** or **Report**, **Save as Excel** puts the comparison table and the evidence on two separate sheets. If any values can be charted, bar, line or pie charts appear below the table. Change a value in the table in Excel and the chart changes too. The original conclusion and sources stay the same.
+- In **Comparison table** or **Report**, **Save as PowerPoint** turns the comparison table, charts and sources into slides. A report also includes the conclusion, evidence and what to check next. To change chart values, select the chart in PowerPoint and edit its data. The table and conclusion on other slides don’t update by themselves.
 - **Save as Word** gives a .docx with tables you can edit, and **Save as PDF** an A4 PDF. Both keep the source links. PDF needs Edge, Chrome or Chromium on your PC.
 - **Save to notes** makes a new note from the table or report shown. The note stays even if you delete the research history.
 
