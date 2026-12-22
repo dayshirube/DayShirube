@@ -392,19 +392,24 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
     @outside_sandbox
     def test_how_the_ai_was_chosen_is_handed_to_the_record(self):
         import turn_work
+
+        def start(message, model=None):   # one at a time: this test starts more chats than may run at once
+            job = tasks.chat_start(message, None, model, "auto", ask=False)
+            self.wait(job, lambda reply: reply["done"])
+            return job
         with patch.object(turn_work, "begin") as begin:
             for model, chosen, chance in ((None, "default", None), ("opus", "person", None), ("auto", "auto", 1.0)):
                 with self.subTest(model=model):
-                    job = tasks.chat_start("調べて", None, model, "auto", ask=False)
+                    job = start("調べて", model)
                     self.assertEqual(begin.call_args.args, (tasks.ROOT, job))
                     got = begin.call_args.kwargs
                     self.assertEqual((got["by"], got["chance"], got["history"], got["may_ask"]), (chosen, chance, None, False))
             self.assertEqual(got["effort"], "medium")
             begin.reset_mock()
-            tasks.chat_start("これは記録しないで", None, None, "auto", ask=False)
+            start("これは記録しないで")
             begin.assert_not_called()
         with patch.object(turn_work, "begin", side_effect=RuntimeError), patch("sys.stderr"):
-            self.assertIn(tasks.chat_start("調べて", None, None, "auto", ask=False), tasks.CHAT_JOBS)   # the chat never depends on it
+            self.assertIn(start("調べて"), tasks.CHAT_JOBS)   # the chat never depends on it
 
     def test_auto_deny_chat_ends_after_the_reply(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
