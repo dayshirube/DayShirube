@@ -2,6 +2,11 @@
 "use strict";
 
 const UI_MESSAGES_EN = {
+  "単価不明": "Price unknown",
+  "単価不明の利用を含みます": "Includes usage with unknown pricing",
+  "秘密の保管庫にある OpenAI の API キーを読み込めず、DayShirube Cloud にも接続されていません。": "The OpenAI API key could not be read from the vault, and DayShirube Cloud is not connected.",
+  "DayShirube AIの入口から返答を受け取れませんでした。": "DayShirube AI could not get a response.",
+  "DayShirube Cloud に接続するか、個人の OpenAI API キーを登録してください。": "Connect DayShirube Cloud or register a personal OpenAI API key.",
   "AI": "AI",
   "複数行の値は、メモ帳の「🔒 秘密」で表示できます": "You can view multiline values in “🔒 Secrets” in Notepad.",
   "ID とパスワードをこの PC に暗号化してしまい、必要なときにすぐコピーできます。": "Store IDs and passwords encrypted on this PC and copy them when you need them.",
