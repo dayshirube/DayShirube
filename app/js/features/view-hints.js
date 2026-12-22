@@ -3,7 +3,7 @@
 // Only the host page gets hints. Embedded packs keep their own controls and focus.
 const viewHints = (() => {
   const messages = {
-    "today": () => personalToday() ? tr("{0}{1} で日付を移動 ・ {2} で勤務の時間割へ", hintKeys("←", "→", "x")) : tr("{0}{1} で日付を移動 ・ {2} で自分時間へ", hintKeys("←", "→", "x")),
+    "today": () => personalToday() ? tr("{0}{1} で日付を移動 ・ {2} で勤務の時間割へ", hintKeys("⇧←", "⇧→", "x")) : tr("{0}{1} で日付を移動 ・ {2} で自分時間へ", hintKeys("⇧←", "⇧→", "x")),
     "board": () => {
       if (document.body.classList.contains("dragging")) return tr("移動先の列で離す ・ {0} で取り消す", hintKeys("Esc"));
       return EDIT ? tr("カードをクリックで詳細 ・ 別の列にドラッグで状態を変更") : tr("カードをクリックで詳細 ・ {0} で検索", hintKeys("/"));
@@ -17,25 +17,25 @@ const viewHints = (() => {
       return tr("行頭に {0} で挿入 ・ {1} でメモをリンク ・ {2} でメンバー", hintKeys("/", "[[", "@"));
     },
     "projects": () => tr("「完了も表示」で終了したタスクも確認"),
-    "people": () => tr("{0}{1} で表示を切り替え ・ 名前をクリックで詳細", hintKeys("←", "→")),
+    "people": () => tr("{0}{1} で表示を切り替え ・ 名前をクリックで詳細", hintKeys("⇧←", "⇧→")),
     "retro": () => tr("両端の矢印で週を移動 ・ 「今週」で戻る"),
-    "launcher": () => tr("{0}{1} で表示を切り替え ・ クリックで開く", hintKeys("←", "→")),
+    "launcher": () => tr("{0}{1} で表示を切り替え ・ クリックで開く", hintKeys("⇧←", "⇧→")),
     "minutes": () => tr("左の一覧から選んで開く ・ 「議事録を取り込む」で追加"),
-    "claude": () => tr("{0}{1} でタブを移動", hintKeys("←", "→")),
+    "claude": () => tr("{0}{1} でタブを移動", hintKeys("⇧←", "⇧→")),
     "toolbox": () => tr("{0} でスキルを検索", hintKeys("/")),
     "toolbox-rules": () => tr("「場所」で確認するフォルダを切り替え"),
     "ai-history": () => tr("種類や期間で履歴を絞り込む"),
     "bots": () => tr("一覧から bot を選んで会話を開く"),
     "chat": () => tr("設定の「AI」で使う AI を確認"),
     "settings": () => tr("{0}{1} で移動 ・ {2} で開く", hintKeys("↑", "↓", "Enter")),
-    "apps": () => tr("{0}{1} でタブを移動 ・ 「取り直す」で一覧を更新", hintKeys("←", "→")),
-    "pc": () => tr("{0}{1} でタブを移動 ・ 「更新」で最新の状態を確認", hintKeys("←", "→")),
+    "apps": () => tr("{0}{1} でタブを移動 ・ 「取り直す」で一覧を更新", hintKeys("⇧←", "⇧→")),
+    "pc": () => tr("{0}{1} でタブを移動 ・ 「更新」で最新の状態を確認", hintKeys("⇧←", "⇧→")),
     "pc-processes": () => tr("「更新」で負荷の高いプロセスを確認"),
-    "pc-settings": () => tr("{0}{1} で PC のタブを移動", hintKeys("←", "→")),
+    "pc-settings": () => tr("{0}{1} で PC のタブを移動", hintKeys("⇧←", "⇧→")),
     "packs": () => tr("名前やキーワードでパックを検索"),
     "guide": () => tr("{0}{1} で移動 ・ {2} で開く", hintKeys("↑", "↓", "Enter")),
-    "week": () => tr("{0}{1} で表示を切り替え ・ 「今週」で戻る", hintKeys("←", "→")),
-    "calendar": () => tr("{0}{1} で表示を切り替え ・ 「今月」で戻る", hintKeys("←", "→")),
+    "week": () => tr("{0}{1} で表示を切り替え ・ 「今週」で戻る", hintKeys("⇧←", "⇧→")),
+    "calendar": () => tr("{0}{1} で表示を切り替え ・ 「今月」で戻る", hintKeys("⇧←", "⇧→")),
     "long": () => tr("{0} でリストへ切り替え", hintKeys("x")),
     "jira": () => tr("チケット番号を選んで詳細を確認"),
     "ai-sessions": () => tr("「判断待ち」で返事が必要な依頼を確認"),

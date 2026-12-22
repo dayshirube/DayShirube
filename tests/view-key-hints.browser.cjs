@@ -49,12 +49,12 @@ const launch = require("./browser-launch.cjs");
 
     await page.goto(origin + "/#/today");
     await page.locator('[data-today-view="work"]').click();
-    await check(/自分時間へ/, ["←", "→", "x"]);
+    await check(/自分時間へ/, ["⇧←", "⇧→", "x"]);
     await page.keyboard.press("x");
-    await check(/勤務の時間割へ/, ["←", "→", "x"]);
-    await page.keyboard.press("ArrowRight");
+    await check(/勤務の時間割へ/, ["⇧←", "⇧→", "x"]);
+    await page.keyboard.press("Shift+ArrowRight");
     await page.locator('.ds-day.on').first().waitFor();
-    await check(/勤務の時間割へ/, ["←", "→", "x"]);
+    await check(/勤務の時間割へ/, ["⇧←", "⇧→", "x"]);
 
     await page.goto(origin + "/#/memo");
     const editor = page.locator(".memo-ed .toastui-editor-ww-container .ProseMirror");

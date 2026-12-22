@@ -97,7 +97,7 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await hint.count(), 0);
     await page.keyboard.press("?");
     await context.waitFor();
-    assert.deepEqual(await keys(), ["←", "→", "↓"]);
+    assert.deepEqual(await keys(), ["⇧←", "⇧→", "↓"]);
     await closeHelp();
     assert.deepEqual(errors, []);
     console.log("On-demand hints passed for", routes.length, "views, including focus changes, typing and legacy preferences");

@@ -14,7 +14,7 @@ Edit mode is off. Press the pen at the top right, or **Edit off** at the bottom 
 
 ### How do I switch a pack’s tabs with the keyboard?
 
-Press Tab to reach the rounded tabs, then use the left and right arrow keys. With two rows, the down arrow goes to the lower row and Esc goes back up.
+Move the blue frame to a tab with the arrow keys and press Enter. `Shift+←` and `Shift+→` switch to the tab on either side right away.
 
 ### It says “App update · Switches automatically after chats finish.”
 

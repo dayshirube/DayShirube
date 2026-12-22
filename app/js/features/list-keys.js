@@ -45,54 +45,37 @@ const listKeys = (() => {
     !item.matches(":disabled, [aria-disabled=true]") && getComputedStyle(item).visibility === "visible";
   function focus(item) {
     if (!item) return;
-    if (item.matches(".cal-cell")) {
-      const prev = item.parentElement.querySelector('.cal-cell[tabindex="0"]');
-      if (prev) prev.tabIndex = -1;
-      item.tabIndex = 0;
-    }
     item.focus({ preventScroll: true });
     item.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
-  // Board columns scroll independently. Skip empty columns and keep the nearest visible height.
-  function sideways(items, item, step, group) {
-    const columns = [...new Set(items.map(row => row.closest(group)).filter(Boolean))];
-    const dest = columns[columns.indexOf(item.closest(group)) + step];
-    if (!dest) return;
-    const y = item.getBoundingClientRect().top;
-    const distance = row => Math.abs(row.getBoundingClientRect().top - y);
-    return items.filter(row => dest.contains(row)).reduce((best, row) => distance(row) < distance(best) ? row : best);
+  /** Where the frame of key-move.js starts on a screen: today's date, the open conversation, or the first row. */
+  function first(view) {
+    const query = selector(view);
+    const items = query ? [...view.querySelectorAll(query)].filter(visible) : [];
+    return items.find(el => el.matches('.cal-cell[tabindex="0"], .is-today > .day-head, .on')) || items[0];
   }
 
-  function neighbor(items, item, key, route) {
-    const step = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
-    const horizontal = key === "ArrowLeft" || key === "ArrowRight";
-    if (route === "board") {
-      if (horizontal) return sideways(items, item, step, ".b-col");
-      items = items.filter(row => item.closest(".b-col").contains(row));
-    }
-    if (key === "Home") return items[0];
-    if (key === "End") return items.at(-1);
-    if (route === "calendar") return items[items.indexOf(item) + step * (horizontal ? 1 : 7)];
-    if (horizontal && route === "week" && item.closest(".day-col")) return sideways(items, item, step, ".day-col");
-    if (horizontal && route === "projects") return sideways(items, item, step, ".pcard");
-    return items[items.indexOf(item) + step];
-  }
+  // A month is a single Tab stop: the day last visited
+  document.addEventListener("focusin", e => {
+    const cell = e.target.closest?.("#view .cal-cell[data-day]");
+    if (!cell || cell !== e.target || cell.tabIndex === 0) return;
+    cell.parentElement.querySelectorAll('.cal-cell[tabindex="0"]').forEach(el => { el.tabIndex = -1; });
+    cell.tabIndex = 0;
+  });
 
   document.addEventListener("keydown", e => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const key = e.key;
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Enter", " ", "Escape"].includes(key)) return;
+    if (!["Home", "End", "Enter", " ", "Escape"].includes(key)) return;
     const view = document.getElementById("view"), query = selector(view);
     if (!query || drawer.classList.contains("open") || document.querySelector("dialog[open], .ds-modal, body.dragging")) return;
     const a = document.activeElement;
-    const fromNav = a?.matches("#nav a.active, #nav [data-nav-folder].active");
-    if (!a || (a !== document.body && !fromNav && !view.contains(a)) ||
+    if (!a || !view.contains(a) ||
         a.closest("input, textarea, select, [contenteditable], .chat-pick, .ds-pick, .monaco-editor, .toastui-editor-defaultUI, .chat-log")) return;
     const item = a.matches(query) ? a : null;
-    if (!item) {
-      if (!["ArrowDown", "ArrowUp"].includes(key) || !(a === document.body || fromNav || a === view || a.closest(".page-head .seg, .today-view-switch, .pk-tabs"))) return;
-    } else if (key === "Enter" || key === " ") {
+    if (!item) return;
+    if (key === "Enter" || key === " ") {
       if (item.matches(native)) return;
       e.preventDefault();
       if (!e.repeat) item.click();
@@ -103,12 +86,11 @@ const listKeys = (() => {
       if (tab && visible(tab)) focus(tab); else item.blur();
       return;
     }
-    const items = [...view.querySelectorAll(query)].filter(visible);
-    if (!items.length) return;
+    // Home and End stay in the column on a board
+    const column = item.closest(".b-col");
+    const items = [...(column || view).querySelectorAll(query)].filter(visible);
     e.preventDefault();
-    if (item) focus(neighbor(items, item, key, view.dataset.route));
-    else focus(items.find(el => el.matches('.cal-cell[tabindex="0"], .is-today > .day-head, .on')) ||
-      (key === "ArrowDown" ? items[0] : items.at(-1)));
+    focus(key === "Home" ? items[0] : items.at(-1));
   });
 
   document.addEventListener("click", e => {
@@ -141,5 +123,5 @@ const listKeys = (() => {
     return tr("{0}{1} で移動 ・ {2} で開く", hintKeys("↑", "↓", "Enter"));
   }
   const hasRows = view => !!selector(view) && [...view.querySelectorAll(selector(view))].some(visible);
-  return { prepare, hint, hasRows, restore };
+  return { prepare, hint, hasRows, restore, first };
 })();

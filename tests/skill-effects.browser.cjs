@@ -31,7 +31,7 @@ const launch = require("./browser-launch.cjs");
     const primary = page.locator('.agent-head [aria-selected="true"]');
     const secondary = page.locator('[data-skill-tabs] [aria-selected="true"]');
     assert.equal(await secondary.innerText(),"スキル一覧");
-    await secondary.press("ArrowRight");
+    await secondary.press("Shift+ArrowRight");
     const row = page.locator(".effect-row").first();
     const help=page.getByRole("button",{name:"集計の見方"});
     await help.waitFor();

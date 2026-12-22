@@ -46,15 +46,16 @@ function kbSingles() {
   m["/"] = ["any", tr("検索"), tr("検索欄へ。Shift を押しながら（?）でこの一覧")];
   m.n = ["any", tr("タスク追加"), tr("タスクを追加（編集モードのとき）")];
   m.escape = ["any", tr("閉じる"), tr("開いている画面・ダイアログを閉じる／検索を消す／入力欄から出る（出た後は数字キーなどで画面を移れる）。ドラッグ中は取り消し")];
-  m.arrowup = ["any", tr("上へ"), tr("資料庫や資料の前の項目へ")];
-  m.arrowdown = ["any", tr("下へ"), tr("資料庫や資料の次の項目へ")];
-  m.arrowleft = ["any", tr("左へ"), tr("切り替えを左へ。今日では前の日、資料ではフォルダを閉じるか親の項目へ（入口のボタンでは左のボタンへ）")];
-  m.arrowright = ["any", tr("右へ"), tr("切り替えを右へ。今日では次の日、資料ではフォルダを開くか中へ（入口のボタンでは右のボタンへ）")];
+  m.enter = ["any", tr("押す"), tr("枠が付いている所を押す。入力欄では入力を始める")];
+  m.arrowup = ["any", tr("上へ"), tr("枠を上へ動かす。いちばん上では検索のバーが出る")];
+  m.arrowdown = ["any", tr("下へ"), tr("枠を下へ動かす")];
+  m.arrowleft = ["any", tr("左へ"), tr("枠を左へ動かす。左の端ではサイドバーが出る。資料ではフォルダを閉じる")];
+  m.arrowright = ["any", tr("右へ"), tr("枠を右へ動かす。資料ではフォルダを開く")];
   return m;
 }
 // 組み合わせのキー（画面ごと）。押すキーの id の並び
 const kbCombos = (mac, primary = mac ? "meta" : "control") => [
-  ["どこでも", [[`${primary} k`, "操作・画面・タスク・会話を名前で探す"], ["f", "画面のボタンに文字を出して押す"], [`${primary} ;`, "入力中に、ボタンに文字を出して押す"], ["shift j", "下へスクロール"], ["shift k", "上へスクロール"], ["shift i", "入力欄へ"], ["shift d", "選んでいるタスクを完了にする・戻す"], ["shift e", "画面での編集を切り替え"], ["alt n", "新しい会話を始める"]]],
+  ["どこでも", [[`${primary} k`, "操作・画面・タスク・会話を名前で探す"], ["f", "画面のボタンに文字を出して押す"], [`${primary} ;`, "入力中に、ボタンに文字を出して押す"], ["shift arrowleft", "前の日・左のタブへ"], ["shift arrowright", "次の日・右のタブへ"], ["shift j", "下へスクロール"], ["shift k", "上へスクロール"], ["shift i", "入力欄へ"], ["shift d", "選んでいるタスクを完了にする・戻す"], ["shift e", "画面での編集を切り替え"], ["alt n", "新しい会話を始める"]]],
   ["メモ帳・資料の編集", [[`${primary} s`, "保存"], [`${primary} b`, "太字"], [`${primary} i`, "斜体"], [`${primary} k`, "リンク"], [`${primary} shift 8`, "箇条書き"], [`${primary} shift 7`, "番号付き"], [`${primary} shift 9`, "ToDo"]]],
   ["チャット", [["enter", "送信"], ["shift enter", "改行"], [mac ? "meta v" : "control v", "画像を貼り付け"], ["escape", "入力欄から出る（数字キーで画面を移れる）"], ["alt arrowup", "前の会話へ"], ["alt arrowdown", "次の会話へ"], ["alt 4", "入力中のまま画面を移る"], ["m", "音声入力（入力欄の外）"], ["control m", "音声入力（入力中）"]]],
   ["ノート", [[`${primary} enter`, "知りたいことで学び始める"]]],
@@ -93,6 +94,7 @@ function showKeys() {
       <button type="button" class="btn sm" data-tour-replay>${I.spark || ""}${tr("この画面の説明")}</button>
       ${closeBtn('value="ok"', { cls: "", escKey: true, submit: true })}</header>
     <div class="kb-cap" aria-live="polite" tabindex="-1" autofocus><span class="kb-cap-k"></span><span class="kb-cap-t">${tr("キーにマウスを乗せるか、")}<b>${tr("実際に押してみて")}</b>${tr("ください（ここでは画面は切り替わりません）")}</span></div></div>
+    <div class="kb-basic"><b>${tr("これだけで使えます")}</b><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>${tr("枠を動かす")}</span><span><kbd>Enter</kbd>${tr("押す")}</span><span><kbd>Esc</kbd>${tr("戻る")}</span></div>
     ${board}${legend}<h4 class="kb-sub">${tr("画面ごとの組み合わせ")} <span class="sub">${tr("（押すと、キーボードの上で光ります）")}</span></h4>${combos}</form>`;
   const context = viewHints.forShortcuts($("#view"));
   if (context) {

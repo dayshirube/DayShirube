@@ -1,6 +1,6 @@
-// ← →: 主な切り替え（data-seg-main。無ければ画面のいちばん上の切り替え）。ボタンにフォーカスがあれば、その切り替えを動かす
-// x: data-seg-keys="cycle" の切り替えを次へ進め、最後から先頭に戻る。今日の ← → は前の日・次の日（boot.js）
-// 文字の入力中・修飾キーを押している間・ダイアログやタスク詳細を開いている間は効かない
+// Shift+← →: 主な切り替え（data-seg-main。無ければ画面のいちばん上の切り替え）。ボタンにフォーカスがあれば、その切り替えを動かす
+// x: data-seg-keys="cycle" の切り替えを次へ進め、最後から先頭に戻る。今日の Shift+← → は前の日・次の日（boot.js）
+// 文字の入力中・ほかの修飾キーを押している間・ダイアログやタスク詳細を開いている間は効かない
 // 押すと設定が変わる切り替え（PC の電源など）には data-seg-keys="off" を付けて外す
 const SEGK_GROUP = ".seg, .pk-tabs, .en-tabs, .rl-tabs";
 const SEGK_ACTIVE = '.on, [aria-current="page"], [aria-selected="true"]';
@@ -9,10 +9,11 @@ const segkList = () => [...document.getElementById("view").querySelectorAll(SEGK
 const segkMain = (segs) => segs.find((s) => s.hasAttribute("data-seg-main")) || segs[0];
 const segkCycle = (segs) => segs.find((s) => s.dataset.segKeys === "cycle");
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.defaultPrevented || e.isComposing) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || e.isComposing) return;
   const cycle = e.key.toLowerCase() === "x";
   if (cycle && e.repeat) return;
   if (!cycle && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  if (e.shiftKey === cycle) return;   // the arrows alone move the frame (js/core/key-move.js)
   if ((!cycle && route() === "today") || drawer.classList.contains("open") || document.querySelector("dialog[open], .ds-modal, body.dragging")) return;
   const a = document.activeElement;
   if (a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable || a.closest?.("[contenteditable=true], .toastui-editor-defaultUI, .monaco-editor"))) return;

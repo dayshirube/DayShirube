@@ -32,12 +32,22 @@
     return null;
   }
 
-  function collect() {
+  // Cards fade in one after another. One that is still on its way in counts as shown.
+  function appearing(el) {
+    if (!el.checkVisibility({ visibilityProperty: true })) return false;
+    for (let p = el, i = 0; p && i < 6; p = p.parentElement, i++) {
+      if (getComputedStyle(p).opacity === "0") return p.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
+    }
+    return false;
+  }
+
+  /** Everything that can be pressed in view. With reach, also what lies that many pixels outside it ({ at: null }), for key-move.js. */
+  function collect(root = document.body, reach = 0) {
     const found = [];
     const seen = new Set();
-    for (const el of document.querySelectorAll("body *:not(svg *)")) {
+    for (const el of root.querySelectorAll("*:not(svg *)")) {
       const r = el.getBoundingClientRect();
-      if (!r.width || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
+      if (!r.width || r.bottom <= -reach || r.top >= innerHeight + reach || r.right <= -reach || r.left >= innerWidth + reach) continue;
       const control = el.matches(CONTROL);
       // Rows and cards answer clicks without being buttons. The pointer cursor tells them apart; their children inherit it.
       if (!control) {
@@ -45,12 +55,12 @@
         if (el.closest(CONTROL) || (el.control && seen.has(el.control))) continue;
       }
       if (el.matches(':disabled, [aria-disabled="true"]') || el.closest("[inert]")) continue;
-      if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !appearing(el)) continue;
       const at = spot(el);
-      if (!at) continue;
+      if (!at && !reach) continue;
       seen.add(el);
       if (el.control) seen.add(el.control);
-      found.push({ el, ...at });
+      found.push(reach ? { el, r, at } : { el, ...at });
     }
     return found;
   }
@@ -168,7 +178,7 @@
       if (chord) e.preventDefault();
       up({ op: "key", key: e.key, chord });
     });
-    window.keyHints = Object.freeze({ collect });
+    window.keyHints = Object.freeze({ collect, press, spot, typing, CONTROL, TEXT_INPUT, CONFIRM });
     return;
   }
 
@@ -296,7 +306,7 @@
     frameKey?.(m, frame);
   });
 
-  window.keyHints = Object.freeze({ start, stop, collect, press, scroll, typing,
+  window.keyHints = Object.freeze({ start, stop, collect, press, scroll, typing, spot, CONTROL, TEXT_INPUT, CONFIRM,
     /** The app decides which other keys pressed inside a pack it takes (js/features/key-actions.js). */
     onFrameKey: (fn) => { frameKey = fn; } });
 })();

@@ -103,7 +103,7 @@ function docsKeyboardBrowse(e) {
   const control = item.matches?.("[data-docs-mode], [data-docs-layout]");
   const fromPage = item === document.body || item === view || item.matches?.('#nav a[data-route="docs"]');
   if (!library && !entry && !row && !cardHeading && !fromPage && !(control && vertical)) return;
-  let next;
+  let next, turned = false;   // turned: a folder opened or closed
 
   if (library) {
     // 資料庫の一覧: ↑↓ で資料庫を切り替え、→ でその中身へ
@@ -140,12 +140,12 @@ function docsKeyboardBrowse(e) {
       if (!folder.open) {
         folder.open = true;
         docsSyncBranch(folder);
-        next = item;
+        next = item; turned = true;
       } else next = rowsIn(folder).find((child) => child !== item) || item;
     } else if (left && folder?.open) {
       folder.open = false;
       docsSyncBranch(folder);
-      next = item;
+      next = item; turned = true;
     } else if (left) {
       const parent = (folder || item).parentElement.closest("details.doc-dir");
       next = parent?.querySelector(":scope > summary") || card || selected || item;
@@ -160,7 +160,7 @@ function docsKeyboardBrowse(e) {
     else if (left) next = selected;
   }
 
-  if (!next) return;
+  if (!next || (next === item && !turned)) return;   // at an edge the frame moves on (js/core/key-move.js)
   e.preventDefault();
   if (next !== item) docsFocus(next);
 }
