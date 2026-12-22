@@ -51,6 +51,14 @@ const launch = require("./browser-launch.cjs");
     await page.waitForFunction(() => document.querySelector("#tooltip").classList.contains("show"), null, { timeout: 300 });
     assert.equal(await tip.innerText(), "閉じる");
 
+    // A frame's title is its accessible name, never a tooltip.
+    await page.evaluate(() => document.querySelector("#tipTest").insertAdjacentHTML("beforeend", `<iframe id="frame" title="パックの画面" style="width:200px;height:60px"></iframe>`));
+    await page.mouse.move(700, 500);
+    await page.locator("#frame").hover();
+    await page.waitForTimeout(700);
+    assert.equal(await tip.evaluate(el => el.classList.contains("show")), false);
+    assert.equal(await page.locator("#frame").getAttribute("title"), "パックの画面");
+
     assert.deepEqual(errors, []);
     console.log("tooltip-title ok");
   } finally {

@@ -29,7 +29,9 @@
       || (control.querySelector("svg") && !control.textContent.trim()));
     if (icon) return control;
     const titled = node.closest("[title]");
-    if (!titled || titled.closest(".tooltip, .ds-select-menu")) return null;
+    // A frame's title names it for screen readers. As a tooltip it would stay where the pointer entered,
+    // because the page stops getting pointer events once the pointer is inside the frame.
+    if (!titled || titled.matches("iframe") || titled.closest(".tooltip, .ds-select-menu")) return null;
     const title = titled.getAttribute("title");
     return title || savedTitle.has(titled) || active?.element === titled ? titled : null;
   }
