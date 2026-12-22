@@ -15,6 +15,7 @@ def deps_status(force: bool = False) -> dict:
     if not (APP / ".git").exists():
         return {"items": [], "counts": {}}
     import json
+    import deps
     try:
         old = json.loads(DEPS_FILE.read_text(encoding="utf-8"))
     except Exception:
@@ -22,14 +23,15 @@ def deps_status(force: bool = False) -> dict:
     if old and not force:
         try:
             if dt.datetime.now() - dt.datetime.fromisoformat(old["checked_at"]) < dt.timedelta(hours=24):
-                return old
+                return deps.review_cached(old)
         except Exception:
             pass
     try:
-        import deps
         r = deps.check()
     except Exception as ex:
-        return old or {"error": f"調べられませんでした（ネットにつながっていない など）: {ex}"}
+        if old:
+            return deps.review_cached(old)
+        return {"error": f"調べられませんでした（ネットにつながっていない など）: {ex}"}
     try:
         GEN.mkdir(exist_ok=True)
         DEPS_FILE.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")

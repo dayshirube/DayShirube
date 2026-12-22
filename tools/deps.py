@@ -216,16 +216,33 @@ def check() -> dict:
             it["vulns"] = None
         res.append(it)
     for it in res:
+        it["pulled"] = [h for h in it.get("held") or [] if h["reason"] == "取り下げ"]
+    return apply_reviews({"checked_at": dt.datetime.now().isoformat(timespec="seconds"), "items": res,
+                          "errors": errors, "pulled": sum(len(i["pulled"]) for i in res)}, rows)
+
+
+def apply_reviews(result: dict, rows: list[dict]) -> dict:
+    """Classify a fresh or saved scan using the supplied review decisions."""
+    counts = dict.fromkeys(("vuln", "update", "major", "wait", "unknown", "ok"), 0)
+    for it in result["items"]:
         deps_watch.split_reviewed(it, rows)
         it["status"] = ("vuln" if it.get("vulns") else
                         "unknown" if it.get("vulns") is None else
                         "update" if it.get("same") else
                         "major" if it.get("latest") else
                         "wait" if any(h["reason"] == "待ち" for h in it.get("held") or []) else "ok")
-        it["pulled"] = [h for h in it.get("held") or [] if h["reason"] == "取り下げ"]
-    return {"checked_at": dt.datetime.now().isoformat(timespec="seconds"), "items": res, "errors": errors,
-            "counts": {k: sum(1 for i in res if i["status"] == k) for k in ("vuln", "update", "major", "wait", "unknown", "ok")},
-            "pulled": sum(len(i.get("pulled") or []) for i in res)}
+        counts[it["status"]] += 1
+    result["counts"] = counts
+    return result
+
+
+def review_cached(result: dict) -> dict:
+    try:
+        rows = deps_watch.reviewed()
+    except (OSError, ValueError, KeyError, TypeError):
+        # An unreadable policy must not keep old suppressions active.
+        rows = []
+    return apply_reviews(result, rows)
 
 
 def _sri_ok(data: bytes, integrity: str) -> bool:

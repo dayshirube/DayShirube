@@ -260,9 +260,10 @@ def reviewed(today: dt.date | None = None) -> list[dict]:
 
 
 def split_reviewed(item: dict, rows: list[dict]) -> None:
-    """Move the advisories that were found not to apply from vulns to reviewed."""
+    """Reclassify advisories from a fresh or saved scan."""
     open_, done = [], []
-    for v in item.get("vulns") or []:
+    for v in [*(item.get("vulns") or []), *item.get("reviewed", [])]:
+        v = {key: value for key, value in v.items() if key != "until"}
         name, version = v.get("part") or item["name"], v.get("part_version") or item["version"]
         hit = next((r for r in rows if r["id"] in (v["id"], *v.get("aliases", [])) and r["in"] == item["name"] and (r["package"], r["version"]) == (name, version)), None)
         (done if hit else open_).append({**v, "until": hit["until"]} if hit else v)
