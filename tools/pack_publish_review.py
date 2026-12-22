@@ -1,8 +1,11 @@
 """配布候補を実行せず、点検が必要な箇所を拾う。"""
 from __future__ import annotations
 
+import json
 import posixpath
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -63,7 +66,38 @@ def _link_problem(source: str, target: str, files: set[str]) -> str:
     return ""
 
 
-def inspect(candidate: Path, paths: list[str], pack: dict, *, generated_scripts=()) -> dict:
+JS_REFERENCE = re.compile(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*", re.ASCII)
+
+
+def _js_reference_hits(body, suffix, hits):
+    """Only AST-confirmed references can clear generic named alerts in bundled JS."""
+    if suffix not in {".js", ".cjs", ".mjs"}:
+        return set()
+    possible = []
+    for index, hit in enumerate(hits):
+        if hit["kind"] not in {"password", "token"}:
+            continue
+        start, end = hit["start"], hit["end"]
+        reference = body[start:end].rstrip(",;)}]")
+        if JS_REFERENCE.fullmatch(reference):
+            # Acorn reports UTF-16 positions, unlike CPython string indices.
+            offset = len(body[:start].encode("utf-16-le")) // 2
+            possible.append((index, [offset, offset + len(reference)]))
+    node = shutil.which("node") if possible else None
+    if node is None:
+        return set()
+    payload = dict(source=body, spans=[span for _, span in possible], module=suffix == ".mjs")
+    try:
+        child = subprocess.run([node, "--expose-internals", str(Path(__file__).with_name("pack_js_references.cjs"))],
+                               input=json.dumps(payload), text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               env={}, check=True, timeout=5)
+        return {possible[i][0] for i in json.loads(child.stdout)}
+    except (OSError, ValueError, IndexError, TypeError, subprocess.SubprocessError):
+        # No parser, unsupported syntax, or timeout: keep the original findings.
+        return set()
+
+
+def inspect(candidate: Path, paths: list[str], pack: dict, *, generated_scripts=(), bundled=False) -> dict:
     files = set(paths)
     ai_files = [path for path in paths if path in {"rules.md", "harness.yaml"}
                 or path.startswith("skills/") and path.endswith("/SKILL.md")]
@@ -88,7 +122,11 @@ def inspect(candidate: Path, paths: list[str], pack: dict, *, generated_scripts=
         suffix = file.suffix.lower()
         if suffix in organizer_files.MARKDOWN:
             source_lines.extend((path, body.count("\n", 0, m.start()) + 1) for m in SOURCE_HEADING.finditer(body))
-        for hit in secrets_vault.find_raw(body):
+        hits = secrets_vault.find_raw(body)
+        references = _js_reference_hits(body, suffix, hits) if bundled else set()
+        for index, hit in enumerate(hits):
+            if index in references:
+                continue
             line = body.count("\n", 0, hit["start"]) + 1
             findings.append((path, line, "秘密の値の可能性（" + hit["kind"] + "）"))
         if suffix in LINK_FILES:

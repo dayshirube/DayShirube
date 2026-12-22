@@ -2,7 +2,7 @@ id: travel-planner
 category: life
 name: 旅のしおり
 description: 旅程・地図・旅費・持ち物を、AI と一冊の旅のしおりにまとめます。
-version: 5
+version: "4"
 icon: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM16 8l-2.5 5.5L8 16l2.5-5.5z"
 routes: [travel-planner]
 customize: {name: true, description: true}
