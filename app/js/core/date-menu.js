@@ -14,6 +14,41 @@
   // While a year is being typed the value passes through years like 0002; those do not move the calendar.
   const parse = (v) => { const m = /^([1-9]\d{3})-(\d\d)-(\d\d)$/.exec(v || ""); return m && day(+m[1], m[2] - 1, +m[3]); };
   const now = () => typeof TODAY !== "undefined" ? TODAY : new Date();
+
+  // Japan's public holidays by the law's rules, as { "2026-11-03": "文化の日" }. Known from 2007, when today's set began.
+  const years = {};
+  function japan(y) {
+    if (years[y]) return years[y];
+    const out = {};
+    if (y < 2007 || y > 2099) return years[y] = out;
+    const put = (m, d, name) => { out[key(day(y, m - 1, d))] = name; };
+    const monday = (m, nth) => 1 + (8 - day(y, m - 1, 1).getDay()) % 7 + (nth - 1) * 7;
+    const equinox = (base) => Math.floor(base + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+    put(1, 1, "元日"); put(1, monday(1, 2), "成人の日"); put(2, 11, "建国記念の日");
+    if (y >= 2020) put(2, 23, "天皇誕生日"); else if (y <= 2018) put(12, 23, "天皇誕生日");
+    put(3, equinox(20.8431), "春分の日"); put(4, 29, "昭和の日");
+    put(5, 3, "憲法記念日"); put(5, 4, "みどりの日"); put(5, 5, "こどもの日");
+    // The Tokyo Olympics moved three days in 2020 and 2021.
+    const moved = { 2020: [23, 10, 24], 2021: [22, 8, 23] }[y];
+    put(7, moved ? moved[0] : monday(7, 3), "海の日");
+    if (y >= 2016) put(8, moved ? moved[1] : 11, "山の日");
+    if (moved) put(7, moved[2], "スポーツの日"); else put(10, monday(10, 2), y >= 2020 ? "スポーツの日" : "体育の日");
+    put(9, monday(9, 3), "敬老の日"); put(9, equinox(23.2488), "秋分の日");
+    put(11, 3, "文化の日"); put(11, 23, "勤労感謝の日");
+    if (y === 2019) { put(5, 1, "天皇の即位の日"); put(10, 22, "即位礼正殿の儀"); }
+    const named = Object.keys(out).map(parse);
+    for (const d of named) if (out[key(add(d, 2))] && !out[key(add(d, 1))]) out[key(add(d, 1))] = "国民の休日";
+    for (const d of named) if (!d.getDay()) {   // on a Sunday: the next day that is not a holiday
+      let next = add(d, 1);
+      while (out[key(next)]) next = add(next, 1);
+      out[key(next)] = "振替休日";
+    }
+    return years[y] = out;
+  }
+  // The holidays and days off in the profile count too (app screens only; a pack frame does not have them).
+  const holiday = (d) => (locale().startsWith("ja") && japan(d.getFullYear())[key(d)])
+    || (typeof HOL !== "undefined" && HOL.has(key(d)) ? say("祝日・休暇") : "");
+  const tone = (d) => holiday(d) || !d.getDay() ? "sun" : d.getDay() === 6 ? "sat" : "";
   const allowed = ({ input }, from, to = from) => (!input.min || to >= input.min) && (!input.max || from <= input.max);
 
   F.add("date", {
@@ -51,13 +86,13 @@
             ${allowed(c, key(first), key(day(y, i + 1, 0))) ? "" : "disabled"}>${first.toLocaleDateString(locale(), { month: "short" })}</button>`;
         }).join("")}</div>`;
       } else {
-        const first = day(y, m, 1), start = add(first, -((first.getDay() + 6) % 7));   // weeks start on Monday, as on the app's calendars
+        const first = day(y, m, 1), start = add(first, -first.getDay());   // weeks start on Sunday
         body.innerHTML = `<div class="ds-date-days" role="grid"><div role="row">${Array.from({ length: 7 }, (_, i) =>
-          `<small role="columnheader">${add(start, i).toLocaleDateString(locale(), { weekday: "narrow" })}</small>`).join("")}</div>${Array.from({ length: 6 }, (_, w) =>
+          `<small role="columnheader" class="${["sun", "", "", "", "", "", "sat"][i]}">${add(start, i).toLocaleDateString(locale(), { weekday: "narrow" })}</small>`).join("")}</div>${Array.from({ length: 6 }, (_, w) =>
           `<div role="row">${Array.from({ length: 7 }, (_, i) => {
-            const d = add(start, w * 7 + i), v = key(d);
-            return `<button type="button" role="gridcell" data-date="${v}" tabindex="${v === key(cursor) ? 0 : -1}" class="${d.getMonth() === m ? "" : "out"}"
-              aria-label="${long.format(d)}" aria-selected="${v === input.value}" ${v === today ? 'aria-current="date"' : ""} ${allowed(c, v) ? "" : 'aria-disabled="true"'}>${d.getDate()}</button>`;
+            const d = add(start, w * 7 + i), v = key(d), off = holiday(d);
+            return `<button type="button" role="gridcell" data-date="${v}" tabindex="${v === key(cursor) ? 0 : -1}" class="${tone(d)}${d.getMonth() === m ? "" : " out"}"
+              aria-label="${long.format(d)}" ${off && `title="${off}"`} aria-selected="${v === input.value}" ${v === today ? 'aria-current="date"' : ""} ${allowed(c, v) ? "" : 'aria-disabled="true"'}>${d.getDate()}</button>`;
           }).join("")}</div>`).join("")}</div>`;
       }
       if (focus) body.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
@@ -71,7 +106,7 @@
       this.draw(c, inside && !!b.dataset.month);
     },
     key(c, e) {
-      const { cursor, months } = c, k = e.key, side = getComputedStyle(c.menu).direction === "rtl" ? -1 : 1, wd = (cursor.getDay() + 6) % 7;
+      const { cursor, months } = c, k = e.key, side = getComputedStyle(c.menu).direction === "rtl" ? -1 : 1, wd = cursor.getDay();
       const step = { ArrowLeft: -side, ArrowRight: side, ArrowUp: months ? -4 : -7, ArrowDown: months ? 4 : 7, Home: months ? -cursor.getMonth() : -wd, End: months ? 11 - cursor.getMonth() : 6 - wd }[k];
       if (step !== undefined) c.cursor = months ? addMonths(cursor, step) : add(cursor, step);
       else if (k === "PageUp" || k === "PageDown") c.cursor = addMonths(cursor, (k === "PageUp" ? -1 : 1) * (months || e.shiftKey ? 12 : 1));

@@ -3036,6 +3036,8 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 .set-clock:is(:focus, [aria-expanded=true]) { box-shadow: inset 0 0 0 2px var(--accent); }
 .set-clock:disabled { opacity: .55; }
 .set-form .set-period .set-clock { width: 4em; padding: 4px 2px; border-radius: 8px; background: transparent; }
+/* The x is there only when a time is set; its place is kept so that the frame does not change its width */
+.set-period:not(:has(.set-clock:not(:placeholder-shown))) .ds-x { visibility: hidden; }
 .set-form .set-period .set-clock:is(:hover, :focus, [aria-expanded=true]) { background: var(--surface); }
 .set-form .set-time { width: 6.5em; text-align: center; }
 .set-days { display: flex; gap: 6px; flex-wrap: wrap; }

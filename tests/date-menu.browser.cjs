@@ -39,7 +39,7 @@ const launch = require("./browser-launch.cjs");
     assert.match(await title.innerText(), /2026.*12/);
     assert.equal(await menu.locator("[aria-selected=true]").getAttribute("data-date"), "2026-12-22");
     assert.equal(await menu.locator("[aria-current=date]").getAttribute("data-date"), "2026-12-22");
-    assert.equal(await menu.locator(".ds-date-days button").first().getAttribute("data-date"), "2026-11-30", "weeks start on Monday");
+    assert.equal(await menu.locator(".ds-date-days button").first().getAttribute("data-date"), "2026-11-29", "weeks start on Sunday");
     const box = await menu.boundingBox(), field = await a.boundingBox();
     assert(box.y >= field.y + field.height, "opens below the field");
     assert(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest(".ds-field-menu"), { x: box.x + 20, y: box.y + 100 }), "on top of the dialog");
@@ -48,6 +48,20 @@ const launch = require("./browser-launch.cjs");
       await page.waitForTimeout(250);
       await page.screenshot({ path: `${process.argv[5]}/date-menu-${theme}.png`, clip: { x: box.x - 30, y: field.y - 40, width: 400, height: 440 } });
     }
+
+    // Sundays and holidays, Saturdays, and the names of the holidays.
+    const holidays = async (month) => {
+      await a.fill(month + "-15");
+      return menu.locator(".ds-date-days button[title]:not(.out)").evaluateAll(els => els.map(e => e.dataset.date.slice(5) + e.title + (e.classList.contains("sun") ? "" : "?")));
+    };
+    assert.deepEqual(await holidays("2026-05"), ["05-03憲法記念日", "05-04みどりの日", "05-05こどもの日", "05-06振替休日"]);
+    assert.deepEqual(await holidays("2026-09"), ["09-21敬老の日", "09-22国民の休日", "09-23秋分の日"]);
+    assert.deepEqual(await holidays("2027-03"), ["03-21春分の日", "03-22振替休日"]);
+    assert.deepEqual(await holidays("2021-08"), ["08-08山の日", "08-09振替休日"]);
+    assert.deepEqual(await holidays("2019-05"), ["05-01天皇の即位の日", "05-02国民の休日", "05-03憲法記念日", "05-04みどりの日", "05-05こどもの日", "05-06振替休日"]);
+    assert.deepEqual(await holidays("2026-06"), []);
+    assert.match(await date("2026-06-13").getAttribute("class"), /sat/);
+    assert.match(await date("2026-06-14").getAttribute("class"), /sun/);
 
     // Typing moves the calendar.
     await a.fill("2027-02-14");
@@ -89,13 +103,13 @@ const launch = require("./browser-launch.cjs");
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await gone();
-    assert.equal(await a.inputValue(), "2027-03-14");
+    assert.equal(await a.inputValue(), "2027-03-13");
     await a.press("F4");
     await menu.waitFor();
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Escape");
     await gone();
-    assert.equal(await a.inputValue(), "2027-03-14");
+    assert.equal(await a.inputValue(), "2027-03-13");
     assert.equal(await focused(), "a");
     assert.equal(await page.evaluate(() => document.getElementById("dateTest").open), true);
 

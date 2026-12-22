@@ -176,32 +176,21 @@ function settingsProfileTime(name, value) {
   return settingsClock(`name="${name}" ${edge === "end" ? "data-end" : ""}`, value, label);
 }
 
-function settingsTimeRange(key, start, end) {
-  return `<div class="set-period">${I.clock}${settingsProfileTime(`${key}_start`, start)}<span aria-hidden="true">–</span>${settingsProfileTime(`${key}_end`, end)}</div>`;
+function settingsTimeRange(key, start, end, clearable = false) {
+  return `<div class="set-period">${I.clock}${settingsProfileTime(`${key}_start`, start)}<span aria-hidden="true">–</span>${settingsProfileTime(`${key}_end`, end)}${clearable ? xBtn("data-set-period-clear", tr("時刻を解除")) : ""}</div>`;
 }
 
-function settingsProfilePeriod(key, start = "", end = "", open = false) {
-  const optional = key !== "work";
-  const editing = !optional || open || start || end;
-  return `<dd class="set-work-hours" data-set-profile-period="${key}">
-    ${editing ? `${settingsTimeRange(key, start, end)}
-      ${optional ? `<button class="btn sm" type="button" data-set-period-toggle>${tr("時刻を解除")}</button>` : ""}`
-      : `<input type="hidden" name="${key}_start" value=""><input type="hidden" name="${key}_end" value="">
-        <span class="sub">${tr("なし")}</span><button class="btn sm" type="button" data-set-period-toggle>${tr("時刻を設定")}</button>`}
-  </dd>`;
+function settingsProfilePeriod(key, start = "", end = "") {
+  return `<dd class="set-work-hours" data-set-profile-period="${key}">${settingsTimeRange(key, start, end, key !== "work")}</dd>`;
 }
 
 document.addEventListener("click", (e) => {
-  const toggle = e.target.closest?.("[data-set-period-toggle]");
-  if (toggle) {
-    const row = toggle.closest("[data-set-profile-period]");
-    const form = row.closest("form");
-    const key = row.dataset.setProfilePeriod;
-    const opening = !row.querySelector(".set-clock");
-    row.outerHTML = settingsProfilePeriod(key, "", "", opening);
-    form.querySelector(`[data-set-profile-period="${key}"] ${opening ? ".set-clock" : "[data-set-period-toggle]"}`).focus();
-    if (!opening) settingsQueueProfile(form, true);
-  }
+  const clear = e.target.closest?.("[data-set-period-clear]");
+  if (!clear) return;
+  const clocks = clear.closest(".set-period").querySelectorAll(".set-clock");
+  for (const el of clocks) el.value = el.defaultValue = "";
+  clocks[0].focus();
+  settingsQueueProfile(clear.form, true);
 });
 
 function settingsProfile(p) {
