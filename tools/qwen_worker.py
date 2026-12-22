@@ -207,10 +207,19 @@ def _enable_fast_decode(model):
         return
 
 
-def _generate(model, text, max_tokens):
+def _audio_filter(rate, lower):
+    chain = f"atempo={rate}"
+    if lower:
+        # The reference shifts 48 kHz to 44.1 kHz. The worker streams 24 kHz.
+        chain += ",asetrate=22050,aresample=24000,atempo=1.088435"
+    return chain
+
+
+def _generate(model, text, max_tokens, *, lower=False):
     return model.generate(
         text, voice="ono_anna", lang_code="japanese", temperature=0.65,
-        instruct="落ち着いた穏やかな声で、信頼できる秘書のように、自然な間をとって丁寧に話してください。",
+        instruct=("機械的で平坦な合成音声のように、一定のテンポで、抑揚を抑えて正確に読み上げてください。"
+                  if lower else "落ち着いた穏やかな声で、信頼できる秘書のように、自然な間をとって丁寧に話してください。"),
         max_tokens=max_tokens, stream=True, streaming_interval=0.48,
     )
 
@@ -231,9 +240,10 @@ def _render(model, request, emit, commands):
     import numpy as np
 
     # Keep pitch while changing speed. Read concurrently so neither pipe can fill.
+    lower = request.get("lower", False)
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-probesize", "32", "-analyzeduration", "0",
            "-f", "f32le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
-           "-af", f"atempo={request['rate']}", "-f", "s16le", "-flush_packets", "1", "pipe:1"]
+           "-af", _audio_filter(request["rate"], lower), "-f", "s16le", "-flush_packets", "1", "pipe:1"]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as encoder:
         def forward():
             while data := encoder.stdout.read(4800):
@@ -244,7 +254,7 @@ def _render(model, request, emit, commands):
         try:
             mx.random.seed(42)
             quiet = 0
-            for chunk in _generate(model, request["text"], 640):
+            for chunk in _generate(model, request["text"], 640, lower=lower):
                 # The server serializes requests. While decoding, only a
                 # cancellation marker can be waiting on the command pipe.
                 if select.select([commands], [], [], 0)[0]:
@@ -277,7 +287,9 @@ def synthesize(model, request, output, commands, recent):
     for key in list(recent):
         if now - recent[key][0] >= 300:
             del recent[key]
-    key = (hashlib.sha256(request["text"].encode()).digest(), request["rate"])
+    lower = (Path.cwd() / "low-flat-voice").is_file()
+    request = dict(request, lower=lower)
+    key = (hashlib.sha256(request["text"].encode()).digest(), request["rate"], lower)
     if key in recent:
         for packet in recent[key][1]:
             if select.select([commands], [], [], 0)[0]:

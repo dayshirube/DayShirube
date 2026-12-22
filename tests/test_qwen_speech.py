@@ -103,6 +103,27 @@ class QwenSpeechTest(unittest.TestCase):
                 self.assertIs(worker.load_voice(path, standard), standard.return_value)
                 self.assertEqual(fast.call_count, 2)
 
+    def test_local_voice_switch_keeps_speed_and_separates_replays(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(Path, "cwd", return_value=Path(root)), \
+                patch.object(worker, "_render") as render:
+            def emit_audio(model, request, emit, commands):
+                emit(b"pcm")
+                return True
+            render.side_effect = emit_audio
+            recent = {}
+            for lower in (False, True):
+                if lower:
+                    (Path(root) / "low-flat-voice").touch()
+                worker.synthesize(None, dict(text="hello", rate=1.2), io.BytesIO(), None, recent)
+                self.assertEqual(render.call_args.args[1]["lower"], lower)
+            self.assertEqual(len(recent), 2)
+        self.assertEqual(worker._audio_filter(1.2, False), "atempo=1.2")
+        self.assertEqual(worker._audio_filter(1.2, True),
+                         "atempo=1.2,asetrate=22050,aresample=24000,atempo=1.088435")
+        model = Mock()
+        worker._generate(model, "hello", 640, lower=True)
+        self.assertIn("抑揚を抑えて", model.generate.call_args.kwargs["instruct"])
+
     def test_replay_only_for_identical_text_and_rate_before_expiry(self):
         def render(model, request, emit, commands):
             emit(b"audio\n")
