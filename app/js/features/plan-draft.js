@@ -21,7 +21,9 @@ function planStateTags(plan, day) {
   else if (known) tags.push(tag("", "", tr("計画あり"), meta));
   else tags.push(`<span class="sub" style="overflow-wrap:anywhere" title="${esc(meta)}">${esc(origin)}</span>`);
   if (/確認[:：]\s*済/.test(meta)) tags.push(tag("st-done", I.check, tr("朝の確認 済み"), meta));
-  else if (same(day, TODAY) && /確認[:：]\s*未/.test(meta)) tags.push(tag("", I.clock, tr("朝の確認 まだ"), meta));
+  else if (same(day, TODAY) && /確認[:：]\s*未/.test(meta)) tags.push(SERVED
+    ? `<button type="button" class="badge st-doing" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認 まだ")}</button>`
+    : tag("", I.clock, tr("朝の確認 まだ"), meta));
   return wrap(tags.join(""));
 }
 
