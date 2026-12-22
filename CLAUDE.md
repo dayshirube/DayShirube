@@ -20,6 +20,6 @@
 - **本体（共通 Core）と個人の部分を分ける。** ある人だけの画面・API は、本体ではなくその人のワークスペースの `extensions/`（`docs/extensions.md`）に、自分だけのスキルはワークスペースの `skills/` に置く。拡張に見せる約束は `window.Bridge` と `api.py` の `handle` だけ。変えるときは拡張 API の版（`app/js/core/extensions.js` と `tools/extensions.py`）と CHANGELOG を見る。
 - `tools/` の Python を変えても再起動は要らない（serve が数秒で自分で起動し直す。`tools/autoreload.py`）。反映されないときは serve のログの `[自動再起動]` を見る。
 - 動作確認はワークスペースで行う（`cd <ワークスペース> && python3 tools/tasks.py check`）。データの場所は `BRIDGE_HOME` → 今のフォルダ → `~/.config/bridge/home`。
-- 本体を直したら、まず `python3 tests/verify.py <変えたファイル>…` を1回流す（構文と関係する試験を並行で動かし、失敗だけを出す。`docs/code-structure.md` の「まとめて試す」）。
+- 本体を直したら、まず `python3 tests/verify.py <変えたファイル>…` を1回流す（構文と関係する試験を並行で動かし、失敗だけを出す。`docs/code-structure.md` の「まとめて試す」）。「not checked」に出た試験（端末・ダウンロード・PDF など）は、出たコマンド（`--outside`）を制限の外で流す。
 - ブラウザテストは Playwright のテスト専用 Chromium を使う（`docs/code-structure.md` の「ブラウザテスト」）。macOS の Codex から、普段使いの Google Chrome をテスト用に起動すると問題レポートが出る。サンドボックスの中でそのまま流す（ポートを開けないときは試験サーバーを管でつなぐ。`tests/pipe-fixture.cjs`）。そのために制限を外さない。
 - ワークスペースのテンプレートは `template/workspace/`（`tools/setup.py` が写す）。データの項目を増やしたら、テンプレートも直す。

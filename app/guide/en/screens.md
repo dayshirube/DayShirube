@@ -67,7 +67,7 @@ How tasks are going, and the people you work with.
 | [Board](#/board) | Tasks in four states. With editing on, drag to change the state. By category groups them by project |
 | [People](#/people) | Who you meet next, what you said last time, and what to talk about. Record your talks here too |
 
-When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. The − and + buttons adjust the estimate in 15-minute steps.
+When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. Select the month and year at the top to jump to another month. Saturdays are blue; Sundays and holidays are red. On a computer, other date fields open the same calendar. Time fields open a list: select the hour, then the minute. For a minute between the five-minute steps, type it in the field. The − and + buttons adjust the estimate in 15-minute steps.
 
 Tasks with no estimate get a suggestion from similar finished work. Press it to use it (when the same project has at least two finished tasks with recorded time).
 
@@ -148,6 +148,10 @@ Usage appears just below the remaining quota in the overview, and at the top of 
 
 Search, shortcuts and edit mode are available everywhere.
 
+To work from the keyboard alone, **the arrow keys, `Enter` and `Esc` are enough**. The arrows move a blue frame, `Enter` presses what is in it and `Esc` goes back. `←` at the left edge opens the sidebar, and `↑` at the top opens the search bar. In a text field, `Enter` starts typing and `Esc` leaves it.
+
+The table lists shortcuts. You do not need to learn them.
+
 | Control | What it does |
 |---|---|
 | `f` | Show letters on the buttons and cards, then type them to press one. While typing: `Ctrl+;` (`⌘+;` on a Mac) |
@@ -157,7 +161,7 @@ Search, shortcuts and edit mode are available everywhere.
 | Number keys `1` to `0` | Switch screens. A screen keeps its key when you hide others or add packs |
 | `n` | Add a task (in edit mode) |
 | `m` | Start or stop voice input |
-| Arrow keys and `Enter` | Select and open items in lists and cards. `Esc` goes back |
+| `Shift+←` / `Shift+→` | Previous or next day, or the tab to the left or right |
 | `Shift+J` / `Shift+K` | Scroll down / up |
 | `Shift+D` | Complete the task selected with the arrow keys (in edit mode) |
 | `Shift+I` | Go to the text field. `Esc` leaves it |
@@ -230,8 +234,10 @@ Meetings, due dates, and AI chats that need approval or have finished are listed
 
 ## Change your name and working hours
 
-Use the profile in [Settings → General](#/settings?tab=general). Changes are saved automatically.
+Use the profile in [Settings → General](#/settings?tab=general). For a time, select its field and pick the hour and minute, or type it. The × at the end clears a meal time. Changes are saved automatically.
 
 Breakfast, lunch, dinner and regular meetings are set here too. On free days, you can add breakfast and dinner from personal time.
 
 ![Your profile in Settings](images/settings-profile.png)
+
+If you work in Japan, turn on **Count Japan’s public holidays as days off** to leave them out of your plans and workload. For your own days off, ask AI: “I’m off from December 29 to January 3.”

@@ -180,6 +180,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `app/js/features/voice-key.js` | どこでも `M` で音声入力（チャットは入力欄、ほかは検索欄へ） |
 | `app/js/features/search-all.js` | 横断検索（上の検索欄で Enter。結果を中央のドロワーに出し、押すと会話・メモ・資料へ移る。タスクは画面側で探す） |
 | `app/js/core/key-hints.js` | `f` で押せるものに文字を出して押す。本体とパックの枠の両方で動く（枠には `tools/packs.py` が差し込む） |
+| `app/js/core/key-move.js` | 矢印で動く枠。`key-hints.js` の `collect` で押せるものを集め、いちばん近いものへ移す。本体とパックの枠の両方で動く |
 | `app/js/features/key-actions.js`・`command-palette.js` | `Shift`・`Alt` のキーと、`Ctrl/⌘+K` の名前で探す画面 |
 | `app/js/features/keys.js` | ショートカットキーの一覧（キーボードの絵） |
 | `app/js/features/seg-keys.js` | ← → で画面の上の切り替え（種類別 ／ プロジェクト別 など）を動かす |
@@ -257,12 +258,35 @@ node tests/guide-shot-list.test.cjs                             # 撮り方の�
 python3 tests/verify.py app/js/features/chat-toc.js tools/agents.py   # 変えたファイル → 構文と、関係する試験
 python3 tests/verify.py chat-list test_agents 'memo-*'                # 名前で選ぶ
 python3 tests/verify.py --changed --list                              # 未コミットの変更すべてで、何が流れるかを見る
+python3 tests/verify.py --outside                                     # サンドボックスの外で: 中では最後まで流せない試験をまとめて
 ```
 
 - 関係する試験は、名前が同じものと、そのファイルを読み込むものです。1ファイル12件までで、流さなかった試験は名前を出します。
 - 並行で落ちたブラウザテストは、1件だけでもう一度流します。2回目に通ったものは「不安定」と出します。
 - 終了コード: 0 全部通った、1 失敗あり、2 確かめられなかったものがある（見つからない名前・足りない道具・ポートや端末が要るため流せない試験。名前を出します）。
 - 試験サーバーの起動の指定（`--browser-pack` など）は、試験のファイルの先頭のコメントから読みます。新しい試験で指定が要るときは、そこに書きます。
+- 試験には普段のワークスペースを渡しません。`BRIDGE_HOME` は、実行のたびに `template/workspace` から作る使い捨ての場所です（`tests/pack-browser-server.py` も、普段のワークスペースなら起動を断ります）。
+- 試験の先頭15行のコメントに、必要なものを書けます。
+
+| 書き方 | 意味 |
+| --- | --- |
+| `// Server: tests/docs-embed-server.py` | いつもと違う試験サーバーや、その起動の指定 |
+| `// Setup: pack on skin-sumi --yes` | 始める前に、使い捨ての場所で動かす `tasks.py` のコマンド（1行に1つ） |
+| `// Args: {workspace}/data/trend-watch - --builtin` | ブラウザの後ろに渡す引数。`{workspace}` は普段のワークスペース（読むだけの試験に限る） |
+| `// Outside: a terminal` | サンドボックスの中では最後まで流せない理由。名前を省いた `--outside` で流れる |
+| `// Needs: Chrome for Testing` | `--fetch` で用意する道具（ほかに `@vscode/test-web`）。中では流さず「確かめられなかった」に名前を出し、`--outside` で道具があれば流す |
+
+**サンドボックスの外で流す（`--outside`。中身は `tests/verify_outside.py`）**
+
+端末・ダウンロード・PDF・Chrome の拡張・VS Code の試験は、本物のポートと道具が要ります。`--outside` は次のように流します。
+
+- 試験ごとに、使い捨てのホームフォルダ・ワークスペース・一時フォルダと、空いているポートを使います。環境変数は `PATH` など数個だけを渡します（普段の設定や鍵に触れない）。
+- 終わったら、試験が残した処理（ターミナルの番人など）を止め、フォルダを消します。
+- 名前を付ければ、ほかのブラウザテストも同じ方法で流せます。
+- 道具が要るのは `chrome-passwords` と `vscode-diagram` の2つです。先に `python3 tests/verify.py --fetch`（約700MB。一時フォルダの `verify-tools`。場所は `VERIFY_TOOLS` で変えられる）を1回流します。`registry.npmjs.org`・`cdn.playwright.dev`・`storage.googleapis.com` につながれば、サンドボックスの中で流せます。`chrome-passwords` は Mac だけです。
+
+- 日付欄（`<input type="date">`）を押すと `app/js/core/date-menu.js` のカレンダーが、時刻欄（`type="time"`）を押すと `time-menu.js` の時・分の一覧が開きます（どちらも `.ds-field-menu`。開閉・位置・キーは `field-menu.js`）。24:00 を使う欄は `<input type="text" data-field-menu="time">` にし、終わりの時刻に `data-end`、毎日の時刻に `data-daily` を付けます。試験では `fill("2026-12-22")` か、開いて `[data-date="2026-12-22"]` （時刻は `[data-h="9"]`・`[data-m="30"]`）を押します。ほかのボタンから開くときは `fieldMenu.open(input, { anchor, none })` です。
+- 共通部品（DSUI）の選択欄は、本物の `<select>` が隠れているので `selectOption` では押せません。`tests/ds-pick.cjs` の `choose(root, 名前, 値か表示名)` を使います。タブは `[data-v="値"]` で探します。
 - push の前の確認（`tools/release.py prepush`）の代わりにはなりません。
 
 ### ブラウザテスト

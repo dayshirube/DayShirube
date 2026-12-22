@@ -8,6 +8,17 @@ passing output, nor on finding playwright-core, a browser and a test server by h
   python3 tests/verify.py chat-list test_agents tests/md-blocks.browser.cjs    tests by name
   python3 tests/verify.py --changed        every uncommitted file (another session's changes are included)
   python3 tests/verify.py --list <names>   show what would run
+  python3 tests/verify.py --outside [names]    browser tests on real ports (tests/verify_outside.py): run it outside a command
+                                           sandbox. Without names, the tests that say '// Outside:' at their top
+  python3 tests/verify.py --fetch          download the Chrome and VS Code that two of them need, to a temporary folder
+
+No test sees your own workspace: BRIDGE_HOME is a throwaway copy of template/workspace. A browser test says what it needs
+in the comment at its top (docs/code-structure.md):
+  // Server: tests/docs-embed-server.py       a server other than the usual one, or its options
+  // Setup: pack on skin-sumi --yes           tasks.py commands run in the throwaway workspace first (one per line)
+  // Outside: a terminal                      what makes only --outside check all of it
+  // Needs: Chrome for Testing                a tool from --fetch: only --outside runs the test, once the tool is there
+  // Args: {workspace}/data/trend-watch - --builtin    what follows the browser; {workspace}: your own, to read from
 
 Browser tests run without a port (tests/pipe-fixture.cjs), so parallel runs and other sessions do not collide and a
 command sandbox can run them. This does not replace tools/release.py prepush, which runs everything before a push.
@@ -20,6 +31,8 @@ import argparse
 import concurrent.futures as cf
 import os
 import re
+import shlex
+import shutil
 import signal
 import site
 import subprocess
@@ -30,16 +43,18 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 APP = HERE.parent
-sys.path.insert(0, str(APP / "tools"))
+sys.path[:0] = [str(APP / "tools"), str(HERE)]
 
 import prepush  # noqa: E402
+import verify_outside  # noqa: E402
 
 UNIT, BROWSER = "test_*.py", "*.browser.cjs"
 RELATED_MAX = 12   # related tests per changed file; the rest is named, never dropped silently
 SHOWN = 12         # lines of one failure
-SERVERS = {"8770": "tests/pack-browser-server.py serve 8770"}   # default origin in a test → the server it expects; others use browser-launch.cjs's
+PACKS = "tests/pack-browser-server.py"   # serves BRIDGE_HOME as it is: only ever a throwaway workspace
+SERVERS = {"8770": f"{PACKS} serve 8770"}   # default origin in a test → the server it expects; others use browser-launch.cjs's
 VIEWER = "tests/code-viewer-server.py"
-OUTSIDE = re.compile(r"No answer in 30s: .*cannot pass the pipe|download\.\w+: canceled|ERR_ACCESS_DENIED at http://127\.")   # what a run without a port, or inside a command sandbox, cannot do
+OUTSIDE = re.compile(r"No answer in 30s: .*cannot pass the pipe|download\.\w+: canceled|page\.pdf: Protocol error|ERR_ACCESS_DENIED at http://127\.")   # what a run without a port, or inside a command sandbox, cannot do
 NOISE = re.compile(r"^\s*(at |node:|Node\.js v|\[pid=|- |\^|$)|SharedImage|^\s*[{}]\s*$")
 
 
@@ -66,6 +81,43 @@ def find_browser() -> str:
     return str(max(found, key=lambda p: int(re.search(r"shell-(\d+)", str(p)).group(1)))) if found else "-"
 
 
+def child_env(home: Path) -> dict[str, str]:
+    """What a test may inherit: never your own workspace, nor the tokens of the chat this runs in."""
+    kept = {k: v for k, v in os.environ.items() if not k.startswith("DAYSHIRUBE_") or k.startswith(("DAYSHIRUBE_TEST_", "DAYSHIRUBE_PIPE_"))}
+    return {**kept, "BRIDGE_HOME": str(home)}
+
+
+def make_home(home: Path, setup: list[str] = ()) -> Path:
+    """A new workspace as tools/setup.py leaves it, then the commands a test asks for."""
+    shutil.copytree(APP / "template/workspace", home)
+    first = "import sys; from pathlib import Path; sys.path.insert(0, 'tools'); import packs; packs.initialize_workspace(Path(sys.argv[1]))"
+    with tempfile.TemporaryDirectory(prefix="v-") as own:   # a home of its own: the commands read the AI's session history there, and yours is long
+        env = {**child_env(home), "HOME": own, "USERPROFILE": own, "PYTHONUSERBASE": site.getuserbase()}
+        for cmd in ([sys.executable, "-B", "-c", first, str(home)], *([sys.executable, "-B", "tools/tasks.py", *shlex.split(line)] for line in setup)):
+            done = subprocess.run(cmd, cwd=APP, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            if done.returncode:
+                raise RuntimeError(f"Setup failed: {' '.join(cmd[2:])}\n{(done.stderr or done.stdout)[-600:]}")
+    return home
+
+
+def declared(path: Path, word: str) -> list[str]:
+    top = "\n".join(path.read_text(encoding="utf-8").splitlines()[:15])
+    return [x.strip() for x in re.findall(rf"^// {word}: (.+)$", top, re.M)]
+
+
+def tool_job(path: Path, cmd: list[str], env: dict[str, str]) -> tuple[list[str], dict[str, str]] | None:
+    """The job of a test with '// Needs:' on the tool it names, or None when the tool is not here."""
+    for needs in declared(path, "Needs"):
+        found = verify_outside.find_tool(needs)
+        if not found:
+            return None
+        if verify_outside.CHROME in needs:
+            cmd = [*cmd[:3], found, *cmd[4:]]
+        else:
+            env = {**env, "VERIFY_WEB": found}
+    return cmd, env
+
+
 def browser_job(path: Path, core: str, shell: str) -> tuple[list[str], dict[str, str]]:
     """The command and environment of a browser test. What the third argument means is read from the test itself."""
     text = path.read_text(encoding="utf-8")
@@ -75,8 +127,15 @@ def browser_job(path: Path, core: str, shell: str) -> tuple[list[str], dict[str,
     top = "\n".join(text.splitlines()[:15])
     pack = (re.search(r"path\.resolve\(process\.argv\[4\]\)", text) and re.search(r"packs/([a-z0-9-]+)", text)
             or re.search(r"<([a-z0-9-]+) パックのフォルダ>", top))
+    server, given = declared(path, "Server"), declared(path, "Args")
     if "URL を省くと" in top:   # makes its own workspace
         pass
+    elif given:
+        homes = [Path(os.environ["BRIDGE_HOME"])] if os.environ.get("BRIDGE_HOME") else sorted(APP.parent.glob("*workspace*"))
+        args += [x.replace("{workspace}", str(homes[0] if homes else "missing")) for x in shlex.split(given[0])]
+    elif server:
+        args.append(f"http://127.0.0.1:{8976 if VIEWER in server[0] or not port else port.group(1)}")   # the viewer answers on its own port only
+        env["DAYSHIRUBE_PIPE_SERVER"] = server[0]
     elif port and port.group(1) in SERVERS:
         args.append(f"http://127.0.0.1:{port.group(1)}")
         env["DAYSHIRUBE_PIPE_SERVER"] = SERVERS[port.group(1)]
@@ -151,24 +210,30 @@ def resolve(words: list[str]) -> tuple[list[Path], list[Path], list[str], list[s
     return list(dict.fromkeys(files)), list(dict.fromkeys(tests)), notes, unknown
 
 
-def run(cmd: list[str], env: dict[str, str], timeout: int, log: Path) -> tuple[int, float]:
+def run(cmd: list[str], env: dict[str, str], timeout: int, log: Path, outside: bool = False) -> tuple[int, float]:
     start = time.monotonic()
+    home = log.parent / "home"
+    setup = declared(Path(cmd[1]), "Setup") if cmd[1].endswith(".cjs") and env else []
+    if outside and env:
+        return verify_outside.run(cmd, env, timeout, log, lambda folder: make_home(folder, setup))
+    if setup or env.get("DAYSHIRUBE_PIPE_SERVER", "").startswith(PACKS):   # its server writes to the workspace: one of its own
+        home = log.with_suffix(".home")
+        try:
+            make_home(home, setup)
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            log.write_text(str(error), encoding="utf-8")
+            return 1, time.monotonic() - start
     with log.open("wb") as out:
-        proc = subprocess.Popen(cmd, cwd=APP, env={**os.environ, **env}, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+        proc = subprocess.Popen(cmd, cwd=APP, env={**child_env(home), **env}, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                                 start_new_session=os.name != "nt")
         try:
             code = proc.wait(timeout)
         except subprocess.TimeoutExpired:
             code = -1
         finally:   # a browser or a test server must not outlive its test
-            if os.name != "nt":
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
-            elif proc.poll() is None:
-                proc.kill()
-            proc.wait()
+            verify_outside.end(proc)
+            if home.suffix == ".home":
+                shutil.rmtree(home, ignore_errors=True)
     return code, time.monotonic() - start
 
 
@@ -208,9 +273,24 @@ def main() -> int:
     ap.add_argument("--changed", action="store_true", help="all uncommitted files")
     ap.add_argument("--list", action="store_true", help="show what would run")
     ap.add_argument("--timeout", type=int, default=180, help="seconds for one test")
-    ap.add_argument("--jobs", type=int, default=max(2, min(6, (os.cpu_count() or 4) // 2)))
+    ap.add_argument("--jobs", type=int, help="tests at the same time (default: half the processor cores, 6 at most; 3 with --outside)")
+    ap.add_argument("--outside", action="store_true", help="browser tests on real ports; without names, those that need it")
+    ap.add_argument("--fetch", action="store_true", help="download the tools of the tests that say '// Needs:'")
     a = ap.parse_args()
+    a.jobs = a.jobs or max(2, min(3 if a.outside else 6, (os.cpu_count() or 4) // 2))
+    if a.fetch:
+        core, node = find_playwright(), prepush.find_node()
+        if not core or not node:
+            print("✗ playwright-core or node was not found")
+            return 2
+        return verify_outside.fetch(node, core)
+    if a.outside and not a.list and not verify_outside.ports_work():
+        print("✗ --outside needs real ports, which this command may not open. Run it outside the command sandbox.")
+        return 2
     words = a.what + ([n for n, code in prepush._status().items() if "D" not in code and (APP / n).is_file()] if a.changed else [])
+    if a.outside and not words:
+        words = [t.name for t in sorted(HERE.glob(BROWSER)) if declared(t, "Outside") or declared(t, "Needs")]
+        words = [f"tests/{name.removesuffix('.browser.cjs')}" for name in words]
     files, tests, notes, unknown = resolve(words)
     for word in unknown:
         print(f"? {word}: no such file or test")
@@ -220,22 +300,29 @@ def main() -> int:
     jobs: list[tuple[str, list[str], dict[str, str]]] = [(f"syntax {f.relative_to(APP)}", cmd, {}) for f in files if (cmd := syntax_job(f))]
     jobs += [(t.stem, [sys.executable, "-B", "-W", "ignore", "-m", "unittest", "discover", "-s", "tests", "-p", t.name], {}) for t in tests if t.suffix == ".py"]
     browser = [t for t in tests if t.suffix == ".cjs"]
-    missing = ""
+    missing, no_tool = "", [t.name[:-len(".browser.cjs")] for t in browser if declared(t, "Needs")]
     if browser:
         core = find_playwright()
         missing = "" if core and prepush.find_node() else "node" if core else "playwright-core (set PLAYWRIGHT_CORE to its folder)"
         if not missing:
             shell = find_browser()
-            jobs += [(t.name[:-len(".browser.cjs")], *browser_job(t, core, shell)) for t in browser]
+            for t in browser:
+                name, job = t.name[:-len(".browser.cjs")], browser_job(t, core, shell)
+                if name in no_tool and a.outside and (job := tool_job(t, *job)):
+                    no_tool.remove(name)
+                if name not in no_tool:
+                    jobs.append((name, *job))
     if a.list:
         for name, cmd, _ in jobs:
             print(name, "" if name.startswith("syntax") else " ".join(cmd[4:] if cmd[0].endswith("node") else []))
-        print("\n".join(notes))
+        print("\n".join(notes + [f"{name}: its tool is not here (--fetch)" if a.outside else f"{name}: only with --outside" for name in no_tool]))
         return 0
     logs = Path(tempfile.mkdtemp(prefix="verify-"))
+    make_home(logs / "home")
     failed, skipped, again, outside, start = 0, 0, [], [], time.monotonic()
+    outside += no_tool if not missing else []
     with cf.ThreadPoolExecutor(a.jobs) as pool:
-        going = {pool.submit(run, cmd, env, a.timeout, logs / (re.sub(r"[^\w.-]+", "_", name) + ".log")): name for name, cmd, env in jobs}
+        going = {pool.submit(run, cmd, env, a.timeout, logs / (re.sub(r"[^\w.-]+", "_", name) + ".log"), a.outside): name for name, cmd, env in jobs}
         for done in cf.as_completed(going):
             name, (code, sec) = going[done], done.result()
             log = logs / (re.sub(r"[^\w.-]+", "_", name) + ".log")
@@ -249,20 +336,23 @@ def main() -> int:
                 skipped += int(m.group(1)) if m else 0
     for name, cmd, env in [j for j in jobs if j[0] in again]:
         log = logs / f"{name}.second.log"
-        code, sec = run(cmd, env, a.timeout, log)
-        if code and (OUTSIDE.search(log.read_text(encoding="utf-8", errors="replace")) or ".xterm" in Path(cmd[1]).read_text(encoding="utf-8")):
+        code, sec = run(cmd, env, a.timeout, log, a.outside)
+        if code and not a.outside and (OUTSIDE.search(log.read_text(encoding="utf-8", errors="replace")) or ".xterm" in Path(cmd[1]).read_text(encoding="utf-8")):
             outside.append(name)
         elif code:
             failed += 1
             report(name, sec, log, code, a.timeout)
         else:
             notes.append(f"{name}: failed in parallel, passed alone (unstable; first failure: {logs / (name + '.log')})")
+    shutil.rmtree(logs / "home", ignore_errors=True)
     for note in notes:
         print("· " + note)
     if skipped:
         print(f"· {skipped} unit tests were skipped (some only run outside a command sandbox)")
-    if outside:
-        print(f"! not checked, they need a real port or terminal (docs/code-structure.md, outside a command sandbox): {' '.join(outside)}")
+    if outside and a.outside:
+        print(f"! not checked, their tools are not here (python3 tests/verify.py --fetch): {' '.join(outside)}")
+    elif outside:
+        print(f"! not checked, they need a real port, a terminal or another browser. Outside a command sandbox: python3 tests/verify.py --outside {' '.join(outside)}")
     if missing:
         print(f"✗ {len(browser)} browser tests did not run: {missing} was not found")
     kinds = sum(n.startswith("syntax") for n, _, _ in jobs)

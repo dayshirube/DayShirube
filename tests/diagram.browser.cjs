@@ -1,4 +1,5 @@
 // Run with code-viewer-server.py and the standard browser-launch arguments.
+// Outside: a PDF
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 const origin = process.argv[4] || "http://127.0.0.1:8976";

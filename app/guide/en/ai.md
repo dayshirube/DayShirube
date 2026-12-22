@@ -13,7 +13,15 @@ Just talk normally in the [Chat](#/chat). There are no set phrases to learn. For
 ]}
 ```
 
-Don’t paste keys or passwords into the chat. Put them in the secrets vault. Keys that are detected are replaced with `[REDACTED]` before sending, but the contents of files you attach are not changed.
+Don’t paste keys or passwords into the chat. Put them in the secrets vault. If a message seems to contain a key or password, you are asked before it is sent.
+
+- **Hide and send**: replaces the value with `[REDACTED]`.
+- **Save to vault and send**: moves the value to the vault and gives the AI only its name (on the PC).
+- **Send as is**: for text that is not a secret. It is not offered for payment keys, AI keys and private keys.
+
+Not every secret can be detected. Pictures and attached files are not checked, so crop out any keys first.
+
+You are also asked when an AI is about to read a file that usually holds keys, such as `.env` or a private key. Claude shows an approval card. Other AIs stop their reply; to let them read it, ask again with a line that says only “You may read .env”.
 
 ## Things to ask for
 
@@ -82,7 +90,7 @@ Use the same `diagram` block in Notepad, documents and learning notebook lessons
 Start another chat without waiting for a reply.
 
 - **Find one**: press a count above the list on the left to show only chats that are replying, need approval or have something new.
-- **Ask for more**: a message sent during a reply is **Queued** and goes out when the reply is done.
+- **Ask for more**: a message sent during a reply is **Queued** and goes out when the reply is done, even if you have moved to another conversation.
 - **Stop**: press **Stop**.
 - **Rename**: double-click the chat’s name at the top.
 - **More**: the … at the top has **Delegate work**, **Log to task** and **Save as a skill**.

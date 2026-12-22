@@ -5,7 +5,7 @@ import json, os, shutil, sys, tempfile
 from pathlib import Path
 
 core = Path(__file__).resolve().parents[1]
-port = int(sys.argv[1]) if len(sys.argv) > 1 else 8978
+port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get('FIXTURE_PORT') or 8978)
 root = Path(tempfile.mkdtemp(prefix='bridge-embed-fixture-'))
 workspace = root / 'workspace'
 shutil.copytree(core / 'template/workspace', workspace)

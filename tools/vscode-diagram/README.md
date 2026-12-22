@@ -36,4 +36,4 @@ The extension uses the same renderer, translations and artwork as DayShirube. It
 
 ## Preview test
 
-Copy `diagram.md` from this directory to a disposable folder. Start `@vscode/test-web` with `--quality stable --browser none --extensionDevelopmentPath` followed by the build directory and the disposable folder. From the repository, run `node tests/vscode-diagram.browser.cjs <playwright-core> <chromium> http://localhost:3000/`. The test edits the sample in memory and checks the updated preview.
+`python3 tests/verify.py --fetch` once, then `python3 tests/verify.py --outside vscode-diagram` prepares everything and runs it. By hand: copy `diagram.md` from this directory to a disposable folder. Start `@vscode/test-web` with `--quality stable --browser none --extensionDevelopmentPath` followed by the build directory and the disposable folder. From the repository, run `node tests/vscode-diagram.browser.cjs <playwright-core> <chromium> http://localhost:3000/`. The test edits the sample in memory and checks the updated preview.

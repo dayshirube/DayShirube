@@ -349,6 +349,7 @@ const UI_TRANSLATIONS = {
   "時": ["时", "時", "시", "giờ", "hora", "hora", "Stunde", "heure"],
   "分": ["分", "分", "분", "phút", "minutos", "minutos", "Minute", "minutes"],
   "時刻を解除": ["清除时间", "清除時間", "시간 지우기", "Xóa giờ", "Quitar la hora", "Remover horário", "Zeit entfernen", "Effacer l’heure"],
+  "日本の祝日を休日にする": ["将日本的法定假日算作休息日", "將日本的國定假日算作休息日", "일본의 공휴일을 휴일로 계산", "Tính ngày lễ của Nhật Bản là ngày nghỉ", "Contar los festivos de Japón como días libres", "Contar os feriados do Japão como dias de folga", "Japanische Feiertage als freie Tage zählen", "Compter les jours fériés japonais comme jours de repos"],
   "出社日": ["到岗日", "進公司日", "출근일", "Ngày đến văn phòng", "Días de oficina", "Dias no escritório", "Bürotage", "Jours au bureau"],
   "集中したい時間帯": ["希望专注的时段", "希望專注的時段", "집중하고 싶은 시간대", "Khung giờ muốn tập trung", "Franja para concentrarse", "Horário preferido para foco", "Bevorzugte Fokuszeit", "Plage de concentration"],
   "午前": ["上午", "上午", "오전", "Buổi sáng", "Mañana", "Manhã", "Vormittag", "Matin"],

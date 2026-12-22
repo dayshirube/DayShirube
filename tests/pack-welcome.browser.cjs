@@ -1,4 +1,5 @@
 // 新規の試験用ワークスペースで実行する。パックを入れても会話は始めず、その画面を初めて開くと右下に使い始めの案内が出る。数字の足りない画面に文字キーが付く。最後に外す。
+// Server: tests/code-viewer-server.py --chat-agents --starter-packs
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
@@ -75,7 +76,9 @@ const launchChromium = require('./browser-launch.cjs');
     assert.match(keys.pm || '', /^[0-9a-z]$/);
     const vis = await page.evaluate(() => $$('#nav a[data-route]').filter(a => !a.hidden).map(a => a.dataset.route));
     const missing = vis.filter(r => !keys[r]);
-    assert.deepEqual(missing, [], 'キーの無い画面: ' + missing.join(','));
+    // Every official pack at once has more screens than keys (10 digits and the free letters): no key may be left unused then
+    const free = await page.evaluate(() => [..."1234567890abcdefghijklmnopqrstuvwxyz"].filter(k => !NAV_KEYS[k] && !NAV_RESERVED.includes(k)));
+    assert.ok(!missing.length || !free.length, 'キーの無い画面: ' + missing.join(',') + ' / 空いているキー: ' + free.join(','));
     assert.equal(new Set(Object.values(keys)).size, Object.values(keys).length, 'キーの重複');
     // 画面を初めて開くと、右下に使い始めの案内
     await page.goto(origin + '/#/pm');
@@ -110,6 +113,7 @@ const launchChromium = require('./browser-launch.cjs');
     await card.waitFor();
     assert.equal(await page.locator('.pk-welcome-notice').count(), 0, 'ストアにお知らせを出さない');
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.waitForFunction(() => innerWidth === 360 && document.querySelector('.pk-row').getBoundingClientRect().right <= 360);   // laid out for the new width
     const more = card.getByLabel('「プロジェクト管理」のその他の操作');
     const uninstall = card.getByRole('button', {name:'外す'});
     await more.waitFor();
@@ -118,7 +122,7 @@ const launchChromium = require('./browser-launch.cjs');
     await more.press('Enter');
     await uninstall.waitFor();
     const bounds = await uninstall.boundingBox();
-    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 360, '狭い画面でもメニューが横に収まる');
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 360, '狭い画面でもメニューが横に収まる ' + JSON.stringify(bounds));
     await uninstall.press('Escape');
     assert.equal(await uninstall.isVisible(), false);
     assert.equal(await more.evaluate(el => el === document.activeElement), true);
@@ -159,6 +163,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(off, null);
     // インストール済みの画面によって空いている文字は変わる。m は音声入力で予約済み。
     const auto = await page.evaluate(() => {
+      D.ui.nav_hidden = [...(D.ui.nav_hidden || []), 'wardrobe', 'body-make'];   // with every official pack on, all keys are taken: make room
       packView({ route: 'money-test', title: '試し', render: () => '' });
       applyNav();
       return NAV_KEY_LIST.find(([, route]) => route === 'money-test')?.[0];

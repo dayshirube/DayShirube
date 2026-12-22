@@ -1,5 +1,6 @@
 // node tests/passwords.browser.cjs <playwright-core> <test Chromium or -> [directory for README screenshots]
 // Password ledger in a temporary workspace: passphrase, entries, locking, backup, moving from the memo vault, and the Mac app link (stand-in).
+// Outside: a download
 const assert = require("node:assert/strict");
 const {execFileSync, spawn} = require("node:child_process");
 const {once} = require("node:events");

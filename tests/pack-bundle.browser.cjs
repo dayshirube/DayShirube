@@ -1,5 +1,6 @@
 // パックをファイル1つで渡す（app/js/features/pack-bundle.js・tools/pack_bundle.py）: 作る側の「…」から書き出し、別のワークスペースのマイパックで取り込む
 // node tests/pack-bundle.browser.cjs <playwright-core> [試験専用 Chromium] [スクリーンショット先]
+// Outside: a download
 const assert = require("node:assert/strict");
 const { execFileSync, spawn } = require("node:child_process");
 const { once } = require("node:events");

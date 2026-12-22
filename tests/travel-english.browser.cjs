@@ -1,6 +1,7 @@
 // node tests/travel-english.browser.cjs <playwright-core> <test Chromium or -> [screenshot dir]
 // Goes through the Travel planner pack in English (samples, a saved trip, its tabs, forms and booklet) and fails when Japanese is left.
 // PART=samples|trips runs one part, so that they can go side by side.
+// Outside: a download
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const net = require("node:net");

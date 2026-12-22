@@ -74,6 +74,7 @@ update_notice.latest_release = lambda *args: None   # no request to GitHub
 tasks.deps_status=lambda **kwargs: {'items':[], 'counts':{}, 'checked_at':'2026-11-21T00:00:00'}
 tasks.refresh_icons=lambda **kwargs: {}
 tasks.plan_notify_loop=lambda: None
+tasks.plan_draft_loop=lambda *args: None   # results must not depend on the time of day
 # Keep the real history loader but never enumerate the user's Claude transcripts.
 tasks.CLAUDE_HOME = root / '.claude'
 tasks._claude_bin=lambda: None
@@ -188,6 +189,7 @@ if '--people' in sys.argv:   # people.browser.cjs: someone you meet in two days,
 orgs: {{}}
 people:
   - name: 田中さん
+    aliases: [Tanaka]
     team: Web 制作   # kept
     relation: 報告先
     circles: [work]

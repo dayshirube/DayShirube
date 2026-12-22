@@ -393,9 +393,22 @@ async function chatFlushQueue(run) {
     chatQueueDraft(run, q);
     return;
   }
+  // The conversation may no longer be open in any window: send it from a window that is never shown.
+  let history = run.msgs;
+  if (run.sid && !history?.length && !CH.panes.some(p => p.cur === run.sid)) {
+    try { history = (await apiGet("/api/chat?session=" + encodeURIComponent(run.sid))).history; }
+    catch { history = null; }
+  }
   const pi = CH.panes.findIndex(p => run.sid && p.cur === run.sid);
-  if (pi < 0 || runOfSid(run.sid)) chatQueueDraft(run, q);
-  else {
+  if (!run.sid || runOfSid(run.sid) || (pi < 0 && !history)) chatQueueDraft(run, q);
+  else if (pi < 0) {
+    const st = chatSetOf(run.sid);
+    const away = chatPane({ cur: run.sid, msgs: history, model: st.model, effort: st.effort || "", speed: st.speed || "", mode: st.mode,
+      agent: chatSess(run.sid)?.agent || run.agent || "claude" });
+    const result = await chatSend(text, undefined, imgs, true, null, away);
+    if (!result) chatQueueDraft(run, q);
+    else if (result.error) toast(tr("送信待ちの文は、その会話の入力欄に戻しました"), "err");
+  } else {
     const prev = CH.ap; CH.ap = pi;
     const submitted = chatSend(text, undefined, imgs, true);
     if (prev !== pi && CH.panes[prev]) { CH.ap = prev; chatSavePanes(); if (chatVisible()) render(false); }
@@ -423,10 +436,17 @@ document.addEventListener("click", async (e) => {
 // 一番下へ（送信・会話を開いたとき）。下に付けて、以後は伸びても下に付いたまま（chat-scroll.js）
 function chatScroll(i) { (i == null ? CH.panes.map((_, k) => k) : [i]).forEach((k) => { chatPinBottom(String(k)); const b = $(`.chat-log[data-pane="${k}"]`); if (b) b.scrollTop = b.scrollHeight; }); }
 // fromQueue: 送信待ちを送るとき（今の入力欄・画像には触らない。返事が終わった直後なので、処理中の判定も飛ばす）
-async function chatSend(override, title, oimgs, fromQueue = false, welcome = null) {
-  const ta = chatTa(); const P = CH.panes[CH.ap];
+// away: a pane outside CH.panes, for a conversation that no window shows. Nothing on screen is touched for it.
+async function chatSend(override, title, oimgs, fromQueue = false, welcome = null, away = null) {
+  let ta = away ? null : chatTa(); const P = away || CH.panes[CH.ap];
   if (override == null) dictationFinish();
   if (override == null && attachBusy(P.files)) { toast(tr("ファイルを送っています。終わってから送信してください")); return; }
+  if (override == null && ta && (secretScan(ta.value).length || secretMaybe(ta.value).length)) {   // ask first (secret-scan.js)
+    const checked = await secretBeforeSend(ta.value, { vault: secMoveForChat });
+    ta = chatTa();   // the screen may have been redrawn while the question was open
+    if (checked == null || CH.panes[CH.ap] !== P || !ta) { ta?.focus(); return; }
+    ta.value = P.draft = checked;
+  }
   const typed = override ?? ta?.value ?? "";
   const files = override == null ? P.files : [];
   const note = attachNote(files);   // 添付したファイルは、場所を発言の最後に書き足す（chat-attach.js）
@@ -440,7 +460,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
     return openIcsManager();
   }
   // この画面で返事を書いている途中なら、送信待ちに入れて、返事が終わったらすぐ送る（割り込み。返事を待たずに書いておける）
-  const busyRun = curRun();
+  const busyRun = away ? null : curRun();
   if (busyRun && override == null) {
     const entry = { text, imgs };
     (busyRun.queue ||= []).push(entry); P.imgs = []; P.files = []; P.draft = ""; chatStash(P);
@@ -455,7 +475,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   }
   if (chatHistoryLoading(P)) { toast(tr("読み込み中…")); return; }
   if (!fromQueue && chatLocked()) { toast(tr("処理中です。終わってから送信できます（入力した文は残ります）")); return; }
-  const msgs = P.msgs, sid = P.cur, agent = chatAgentId();
+  const msgs = P.msgs, sid = P.cur, agent = away ? P.agent : chatAgentId();
   const handoff = sid && chatNextAgent(P) ? { agent, note: P.next.note } : null;   // 別の AI を予約していれば、この発言から引き継ぐ
   const session = chatSess(sid);
   const activeSession = session?.active_session || session?.id;
@@ -485,9 +505,9 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   msgs.push({ role: "assistant", text: "", live: true, shown: chatTypeOn() ? 0 : null });
   if (override == null) { P.draft = ""; chatStash(P); }
   const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, draftSlot: P.draftSlot, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome };
-  if (!welcome && typeof chatTools !== "undefined") chatTools.startSpeech?.(pending);
+  if (!welcome && !away && typeof chatTools !== "undefined") chatTools.startSpeech?.(pending);
   CH.runs[pending.job] = pending; chatNavBadge();
-  render(false); chatScroll(CH.ap);
+  if (away) chatPaintSoft(); else { render(false); chatScroll(CH.ap); }
   try {
     const intro = !sid && !override && typeof screenChat !== "undefined" ? screenChat.intro(msgs) : "";
     const here = typeof screenChat !== "undefined" ? await screenChat.ready(msgs) : "";
@@ -506,7 +526,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
     const tracked = chatTrackRun(r.job, pending);
     const sender = CH.panes.find((x) => !x.cur && x.msgs === tracked.msgs);
     if (sender) { sender.job = r.job; chatSavePanes(); }   // a reload before the conversation has an ID finds this window again
-    chatReadNotify(sid);
+    if (!away) chatReadNotify(sid);
     return r; }
   catch (e) {
     pending.readReply?.(null);

@@ -1,5 +1,6 @@
 // Run with a fresh code-viewer-server.py --starter-packs --chat-agents --start-folders.
 // Only the Cloud account and relay are simulated. Registration uses the fixture's loopback phone server.
+// Outside: a real port for the phone
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const launch = require("./browser-launch.cjs");

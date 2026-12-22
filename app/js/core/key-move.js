@@ -11,7 +11,7 @@
   const DIR = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
   // Things that move something of their own with the arrows. Esc leaves them.
   const OWN = '[role="listbox"], [role="menu"], [role="slider"], [role="separator"], [role="application"], [role="tree"], [role="grid"], [role="spinbutton"], ' +
-    'video, audio, canvas, svg, .monaco-editor, .chat-pick.open, .ds-pick.open, .mdb-menu, .due-calendar, .ds-date-menu, select[aria-expanded="true"]';
+    'video, audio, canvas, svg, .monaco-editor, .chat-pick.open, .ds-pick.open, .mdb-menu, .ds-field-menu, select[aria-expanded="true"]';
   const BUSY = "#keysDlg, .tour, body.dragging";
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 

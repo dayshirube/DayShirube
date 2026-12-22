@@ -131,8 +131,15 @@ async function answer(route) {
 // A test's own route that lets a request go on (continue) must still reach the piped server, not the network
 // and a route that fetches the real answer to change it gets it from the pipe.
 function keepPiped(target) {
-  const route = target.route.bind(target);
-  target.route = (url, handler, options) => route(url, (r, ...rest) => {
+  target.setDefaultNavigationTimeout?.(45000);   // hundreds of files pass the pipe one after another: opening the screen takes longer than a test allows a click
+  const route = target.route.bind(target), unroute = target.unroute.bind(target), wrapped = new Map();
+  // unroute() compares handlers: give it the wrapper that stands for the test's own function
+  target.unroute = (url, handler) => unroute(url, handler && (wrapped.get(handler) || handler));
+  target.route = (url, handler, options) => {
+    if (!wrapped.has(handler)) wrapped.set(handler, wrap(handler));
+    return route(url, wrapped.get(handler), options);
+  };
+  const wrap = (handler) => (r, ...rest) => {
     if (isPiped(r.request().url())) {
       const fallback = r.fallback.bind(r), fulfill = r.fulfill.bind(r);
       r.continue = (opts) => fallback(opts);
@@ -154,7 +161,7 @@ function keepPiped(target) {
       };
     }
     return handler(r, ...rest);
-  }, options);
+  };
 }
 // page.request / context.request do not pass routes: answer piped URLs like APIResponse
 function apiResponse(url, res) {

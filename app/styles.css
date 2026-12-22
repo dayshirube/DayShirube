@@ -103,7 +103,7 @@ body.side-resizing iframe { pointer-events: none; }
   .edge-bar { display: block; position: fixed; }
   .sidebar-dock { z-index: 40; inset: 0 auto 0 0; width: var(--edge-size); }
   .topbar-dock { z-index: 39; inset: 0 0 auto var(--edge-size); height: var(--edge-size); }
-  .topbar-dock:has(:focus-visible) { z-index: 41; }
+  .topbar-dock:is(:has(:focus-visible), .key-at) { z-index: 41; }
   .sidebar-dock > .sidebar {
     position: absolute; inset: 0 auto 0 0; width: var(--side-w, 232px); height: auto;
   }
@@ -113,7 +113,7 @@ body.side-resizing iframe { pointer-events: none; }
   }
   .sidebar-dock > .side-resizer { position: absolute; }
   .edge-bar > * { opacity: 0; pointer-events: none; transition: opacity .16s var(--ease); }
-  .edge-bar:is(:hover:not(.dismissed), :has(:focus-visible)) > *,
+  .edge-bar:is(:hover:not(.dismissed), :has(:focus-visible), .key-at) > *,
   body.side-resizing .sidebar-dock > * { opacity: 1; pointer-events: auto; }
   .edge-bar:has(:focus-visible) > * { transition: none; }
 }
@@ -1148,7 +1148,6 @@ button.hb.ok:hover { background: color-mix(in srgb, var(--good, #1f9d62) 22%, tr
 .launch-t small.ver.off { color: var(--ink-3); }
 .ver-up { margin-left: 6px; padding: 0 6px; border-radius: 99px; font-style: normal; font-size: calc(9.5px * var(--fs, 1)); font-weight: 700; color: var(--good, #1f9d62); background: color-mix(in srgb, var(--good, #1f9d62) 14%, transparent); }
 .head-actions { display: flex; gap: 8px; align-items: center; }
-.ver-age { margin-left: 6px; color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); font-weight: 500; }
 .btn[disabled] { opacity: .6; pointer-events: none; }
 .btn:is(.primary, .danger)[disabled] { opacity: 1; background: var(--surface-2); color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }   /* gray, not a faded accent */
 button:disabled:is(.icon-btn, [data-tip]) { pointer-events: auto; cursor: default; }
@@ -3071,6 +3070,7 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 /* QR codes need a light background and quiet zone to scan, also in dark mode */
 .remote-qr { width: 168px; height: 168px; padding: 8px; border-radius: var(--r); background: #fff; box-shadow: inset 0 0 0 1px var(--line); flex: none; }
 .remote-qr svg { display: block; width: 100%; height: 100%; }
+.set-holidays .ds-switch { margin-left: -10px; }
 .set-days label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 32px; padding: 0 10px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); cursor: pointer; transition: background .15s, box-shadow .15s, color .15s; }
 .set-days label:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 .set-days label:has(input:checked) { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px transparent; }
@@ -3411,3 +3411,7 @@ dialog.cmdk .cmdk-in input { flex: 1; min-width: 0; padding: 4px 0; border: 0; o
 .cmdk-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmdk-row small { flex: none; color: var(--ink-3); }
 .cmdk-in kbd, .cmdk-row kbd { flex: none; min-width: 22px; padding: 2px 6px; border-radius: 6px; text-align: center; font: 600 calc(11px * var(--fs, 1))/1.5 var(--font); color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+/* The keys that are enough, above the keyboard of all of them */
+.kb-basic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 14px; padding: 12px 16px; border-radius: 14px; background: var(--accent-soft); font-size: calc(14px * var(--fs, 1)); }
+.kb-basic span { display: inline-flex; align-items: center; gap: 5px; }
+.kb-basic kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 7px; font: 650 calc(12.5px * var(--fs, 1))/1 var(--font); color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 var(--line); }

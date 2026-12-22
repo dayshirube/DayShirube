@@ -1,5 +1,7 @@
 // Arguments: playwright-core, Chromium path, @vscode/test-web server URL.
 // Serve the built extension and a disposable folder containing diagram.md (see extension README).
+// Needs: @vscode/test-web
+// Server: tests/vscode-web-server.py
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 
@@ -8,7 +10,7 @@ async function run() {
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 960 }, locale: "ja-JP" });
     page.setDefaultTimeout(20000);
-    await page.goto(process.argv[4]);
+    await page.goto(process.argv[4].replace("127.0.0.1", "localhost"));   // VS Code opens its previews on *.localhost
     await page.locator(".monaco-list-row").filter({ hasText: "diagram.md" }).first().dblclick();
     await page.locator(".view-lines").filter({ hasText: "予約" }).first().waitFor();
     const mod = process.platform === "darwin" ? "Meta" : "Control";

@@ -5,7 +5,7 @@ import json, os, shutil, sys, tempfile, zipfile
 from pathlib import Path
 
 core = Path(__file__).resolve().parents[1]
-port = int(sys.argv[1]) if len(sys.argv) > 1 else 8977
+port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get('FIXTURE_PORT') or 8977)
 root = Path(tempfile.mkdtemp(prefix='bridge-office-fixture-'))
 workspace = root / 'workspace'
 shutil.copytree(core / 'template/workspace', workspace)
@@ -38,7 +38,9 @@ with zipfile.ZipFile(docs / 'report.docx', 'w') as z:
 os.environ['BRIDGE_HOME'] = str(workspace)
 sys.path.insert(0, str(core / 'tools'))
 import tasks
+import activity
 # 外のサービス・アカウントにつながないようにする
+activity.days_activity = lambda *_args, **_kwargs: {}   # nor read the real session history, which is long
 import update_notice
 update_notice.latest_release = lambda *args: None   # no request to GitHub
 tasks.deps_status = lambda **kwargs: {'items': [], 'counts': {}, 'checked_at': '2026-11-21T00:00:00'}

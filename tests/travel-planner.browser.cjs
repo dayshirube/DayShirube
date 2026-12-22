@@ -1,5 +1,6 @@
 // node tests/travel-planner.browser.cjs <playwright-core> <Chromium または -> [画像の出力先]
 // 一時ワークスペースで実行する。旅行の保存は本物の API、為替・地図タイル・AI の受付は試験用。
+// Outside: a download
 const assert = require('node:assert/strict');
 const {readFile, writeFile, mkdir, mkdtemp, cp, rm} = require('node:fs/promises');
 const {once} = require('node:events');

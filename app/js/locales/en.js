@@ -1102,6 +1102,7 @@ const UI_MESSAGES_EN = {
   "5営業日以内": "Within 5 workdays",
   "進行中": "In progress",
   "出社日": "Office days",
+  "日本の祝日を休日にする": "Count Japan’s public holidays as days off",
   "在宅": "Remote",
   "休日": "Day off",
   "件": " items",

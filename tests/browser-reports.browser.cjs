@@ -1,4 +1,5 @@
 // Isolated browser-pack fixture only. All research records are fictional.
+// Outside: a real port
 const launch=require('./browser-launch.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');

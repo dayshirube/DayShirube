@@ -1,5 +1,6 @@
 // Run with tests/code-viewer-server.py and the same arguments as chat-sources.browser.cjs.
 // Needs pseudo-terminals (run outside sandboxes that block /dev/ptmx). Optional 5th argument: screenshot path.
+// Outside: a terminal
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
