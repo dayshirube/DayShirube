@@ -1,6 +1,20 @@
 const { basename } = require('node:path');
+const { startPipe, hookBrowser, isPiped, PIPE_MODE } = require('./pipe-fixture.cjs');
 
-function launchChromium(args = []) {
+// A test that takes the origin of a separately started server (argv[4]) cannot reach one inside a sandbox that may not
+// listen on local ports. There the test server is started without a port and its origin is routed to it:
+// DAYSHIRUBE_PIPE_SERVER chooses the server and its options (default below; "0" turns this off).
+const DEFAULT_SERVER = 'tests/code-viewer-server.py --chat-agents';
+async function pipedServer() {
+  let origin;
+  try { origin = new URL(process.argv[4]); } catch { return null; }
+  const spec = process.env.DAYSHIRUBE_PIPE_SERVER || (PIPE_MODE ? DEFAULT_SERVER : '');
+  if (!spec || spec === '0' || !/^https?:$/.test(origin.protocol) || !/^(127\.0\.0\.1|localhost)$/.test(origin.hostname) || isPiped(origin.href)) return null;
+  const [script, ...args] = spec.split(/\s+/).filter(Boolean);
+  return startPipe(require('node:path').resolve(__dirname, '..', script), args, { port: Number(origin.port) || 80 });
+}
+
+async function launchChromium(args = []) {
   const { chromium } = require(process.argv[2]);
   const executablePath = process.argv[3] === '-' ? undefined : process.argv[3];
   const usesHeadlessShell = !executablePath || basename(executablePath) === 'chrome-headless-shell';
@@ -8,11 +22,18 @@ function launchChromium(args = []) {
   const macShellArgs = process.platform === 'darwin' && usesHeadlessShell
     ? ['--single-process', '--disable-gpu', '--disable-crashpad', '--disable-breakpad']
     : [];
-  return chromium.launch({
+  const pipe = await pipedServer();
+  const browser = hookBrowser(await chromium.launch({
     executablePath,
     headless: true,
     args: [...new Set([...args, ...macShellArgs])],
-  });
+  }));
+  if (pipe) {
+    const close = browser.close.bind(browser);
+    browser.close = async (...a) => { try { await close(...a); } finally { await pipe.close(); } };
+    process.once('exit', () => pipe.child.kill());
+  }
+  return browser;
 }
 
 module.exports = launchChromium;

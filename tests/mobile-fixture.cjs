@@ -6,12 +6,17 @@ const os = require("node:os");
 const path = require("node:path");
 const { once } = require("node:events");
 const { spawn } = require("node:child_process");
+const { startPipe, canListen } = require("./pipe-fixture.cjs");
+
+let ports = 0;
+const port0 = () => 41000 + (process.pid % 500) * 20 + (ports++ % 20);   // a name only: nothing listens on it
 
 async function startFixture({ people = [], packs = {}, officialPacks = [] } = {}) {
   const core = path.resolve(__dirname, "..");
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "mobile-fixture-"));
-  let server;
+  let server, pipe;
   const close = async () => {
+    await pipe?.close();
     if (server && server.exitCode === null && server.signalCode === null) {
       const closed = once(server, "close");
       server.kill();
@@ -33,6 +38,12 @@ async function startFixture({ people = [], packs = {}, officialPacks = [] } = {}
     }
     fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({ enabled: Object.keys(packs), catalogs: [], installed_official: officialPacks }));
 
+    // Inside a sandbox that may not listen, the server takes requests through a pipe (tests/pipe-fixture.cjs)
+    if (process.env.DAYSHIRUBE_TEST_PIPE === "1" || !(await canListen())) {
+      const port = port0();
+      pipe = await startPipe(path.join(__dirname, "pack-browser-server.py"), ["serve", String(port)], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, port });
+      return { origin: pipe.origin, ws, close };
+    }
     const probe = net.createServer().listen(0, "127.0.0.1");
     await once(probe, "listening");
     const port = probe.address().port;

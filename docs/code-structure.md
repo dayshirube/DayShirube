@@ -2,6 +2,8 @@
 
 > 対象: 本体 1.1.0 以降
 > 最終更新: 2026-12-22
+> 変更履歴: 2026-12-22 構文・単体・ブラウザの試験をまとめて流す `tests/verify.py` を追加
+> 変更履歴: 2026-12-22 ポートを開けないサンドボックスの中でブラウザテストを流す仕組み（`tests/pipe-fixture.cjs`・`tests/pipe_server.py`）を追加
 > 変更履歴: 2026-12-21 スマホの閉じる（`mClose`）を足し、手書きの×を共通部品にそろえた。切り替えボタン（`segBar`）・閉じるボタン（`closeBtn`）・短い日時（`uiStamp`・`uiClock`）・棒（`barLine`）・空の表示を共通部品にした
 > 変更履歴: 2026-12-20 読み込み中の表示（`loading.js`・`loading.css`）を追加
 > 変更履歴: 2026-12-20 開発版のアプリ（DayShirube Dev）の作り方を追加
@@ -240,6 +242,22 @@ node tests/guide-shot-list.test.cjs                             # 撮り方の�
 - PC（`/api/pc`）と AI エージェント（`/api/claude`）は、この PC の実際の状態と会話の記録を読む画面なので、ブラウザで API の答えを見本の値に差し替えて撮ります（`tests/sample-pc.cjs` と、スクリプトの `agentSample`）。画面が読む項目を変えたら、見本の値も合わせます。
 - 撮ったあとは、写真に自分の情報が写っていないかを開いて確かめます。
 
+### まとめて試す（`tests/verify.py`）
+
+変えたファイルか試験の名前を渡すと、構文の確認と、関係する単体テスト・ブラウザテストを並行に流し、**失敗だけ**を数行で出します（全文はログのファイル）。`playwright-core`・テスト用 Chromium・試験サーバーは自分で用意します。サンドボックスの中で動きます。
+
+```bash
+python3 tests/verify.py app/js/features/chat-toc.js tools/agents.py   # 変えたファイル → 構文と、関係する試験
+python3 tests/verify.py chat-list test_agents 'memo-*'                # 名前で選ぶ
+python3 tests/verify.py --changed --list                              # 未コミットの変更すべてで、何が流れるかを見る
+```
+
+- 関係する試験は、名前が同じものと、そのファイルを読み込むものです。1ファイル12件までで、流さなかった試験は名前を出します。
+- 並行で落ちたブラウザテストは、1件だけでもう一度流します。2回目に通ったものは「不安定」と出します。
+- 終了コード: 0 全部通った、1 失敗あり、2 確かめられなかったものがある（見つからない名前・足りない道具・ポートや端末が要るため流せない試験。名前を出します）。
+- 試験サーバーの起動の指定（`--browser-pack` など）は、試験のファイルの先頭のコメントから読みます。新しい試験で指定が要るときは、そこに書きます。
+- push の前の確認（`tools/release.py prepush`）の代わりにはなりません。
+
 ### ブラウザテスト
 
 `tests/*.browser.cjs` は、既定で Playwright のテスト専用 Chromium（headless shell）を使います。macOS の Codex から普段使いの Google Chrome を直接起動すると、アプリの登録時にクラッシュして問題レポートが出ることがあります。
@@ -274,3 +292,16 @@ node tests/mobile-pack-tabs.browser.cjs "$playwright_core" - /path/to/packs/care
 ```
 
 スマホのテストの一時ワークスペースは `tests/mobile-fixture.cjs` が作ります（パックの `data/` は写しません）。
+
+**ポートを開けないサンドボックスの中で流す**
+
+Claude Code のサンドボックス（macOS）は、ローカルのポートを開くこと（listen）も、そこへつなぐことも禁じます。ポートを開けると、サンドボックスの中のコマンドが動いている DayShirube の API（承認カードなど）に届くため、許可しません。そこでブラウザテストは、ポートが開けないと分かると試験サーバーを管（パイプ）でつなぎます。テストのコードを変える必要はありません。
+
+- 判定と差し替えは `tests/pipe-fixture.cjs`（`tests/browser-launch.cjs` が読み込む）。`DAYSHIRUBE_TEST_PIPE=1` で常に、`0` で使いません。
+- サーバー側は `tests/pipe_server.py`。`tests/pipe-site/sitecustomize.py` を `PYTHONPATH` に入れて起動すると、`ThreadingHTTPServer` が待ち受けの代わりに fd 3 から要求を読み、fd 4 へ答えます（1行1件の JSON）。要求ごとに socketpair を使うので、ハンドラはそのままです。
+- テストが自分で `tools/tasks.py serve <ポート>`（`tests/*-server.py serve <ポート>` も）を起動する形は、空きポートの確認（`listen(0)`）に作った番号を返し、起動を管つきに差し替えます。`mobile-fixture.cjs` も同じです。
+- 別に起動したサーバーの URL を受け取る形（3つ目の引数に `http://127.0.0.1:8976` など）は、`browser-launch.cjs` が試験サーバーを管で起動します。既定は `tests/code-viewer-server.py --chat-agents` で、ほかの起動の仕方が要るテストは `DAYSHIRUBE_PIPE_SERVER="tests/code-viewer-server.py --starter-packs"` のように指定します。
+- ブラウザの要求は `context.route`、テストの `fetch()`・`page.request`・`http.get()`・`route.fetch()` は管に回します。ポートを使わないので、同じ URL のテストを並行に流せます。
+- 管を通る要求は、試験サーバーを起動したテスト（ブラウザもその子）から来たものとして、画面からの操作の確認（`tools/screen_caller.py`）を通します。ポートで動かすときと同じ扱いです。
+- サンドボックスの中で流せないもの: 流れ続ける答え（SSE・WebSocket。30 秒で 504）、ブラウザの外の別のプロセスから試験サーバーにつなぐテスト（`extension-safe`）、疑似端末（`chat-terminal`）、ダウンロードの保存（`download.saveAs` がサンドボックスの中では取り消される）。これらはサンドボックスの外で流します。
+- `DAYSHIRUBE_PIPE_DEBUG=1` で、管を通った要求と答えの頭をテストの標準エラーに出します。
