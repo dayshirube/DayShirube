@@ -35,6 +35,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
       }
       return route.fulfill({ json: { sessions: [], cli: true } });
     });
+    let previews = 0;
     let ready = false, sent = null, calls = 0, warmups = 0, hold = false, heldRoute, previewRoute, delayPreview = false;
     await page.route('**/api/voice', (route) => {
       if (route.request().postDataJSON().action === 'warmup') warmups++;
@@ -42,6 +43,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     });
     await page.route('**/api/voice/transcribe**', (route) => {
       if (new URL(route.request().url()).searchParams.has('preview')) {
+        previews++;
         if (delayPreview) { previewRoute = route; return; }
         return route.fulfill({ json: { text: '明日の午前中' } });
       }
@@ -71,6 +73,10 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await page.waitForFunction(() => WHISPER.preview.enabled);
     await feedVoice(page, 1.2);
     await page.waitForFunction(() => document.querySelector('.chat-dictation-preview').textContent === '明日の午前中');
+    assert.equal(previews, 1);
+    await feedVoice(page, 0.8);
+    await page.waitForFunction(() => !WHISPER.preview.running);
+    assert.equal(previews, 2, 'fast previews refresh after one more second of speech');
     assert.equal(await ta.inputValue(), 'メモ:');
     assert.equal(await page.evaluate(() => WHISPER.p.draft), 'メモ:');
     assert.equal(sent, null);
@@ -159,6 +165,9 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     const request = page.waitForRequest(r => r.url().includes('preview=1'));
     await feedVoice(page, 1.2);
     await request;
+    const pendingCount = previews;
+    await feedVoice(page, 2);
+    assert.equal(previews, pendingCount, 'a slow preview must never queue a second request');
     await page.evaluate(() => whisperStop(true));
     await previewRoute.fulfill({ json: { text: 'Late preview' } });
     await page.waitForFunction(() => !WHISPER.preview.running);

@@ -345,11 +345,15 @@ def _audio_context(wav: bytes, *, conversation: bool = False) -> int:
     return 0  # Use Whisper's full window for longer audio and other formats.
 
 
-def _via_server(port: int, wav: bytes, lang: str, prompt: str, audio_ctx: int = 0) -> str:
+def _via_server(port: int, wav: bytes, lang: str, prompt: str, audio_ctx: int = 0, *, speculative: bool = False) -> str:
     b = "----ds" + uuid.uuid4().hex
     parts = []
-    for k, v in (("response_format", "json"), ("temperature", "0"), ("language", lang), ("prompt", prompt),
-                 ("audio_ctx", str(audio_ctx))):
+    fields = {"response_format": "json", "temperature": "0", "language": lang,
+              "prompt": prompt, "audio_ctx": str(audio_ctx)}
+    if speculative:
+        # Skip temperature fallback on partial words. Final segments keep the server defaults.
+        fields["temperature_inc"] = "0"
+    for k, v in fields.items():
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
     parts.append(f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="in.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode() + wav + b"\r\n")
     parts.append(f"--{b}--\r\n".encode())
@@ -380,7 +384,7 @@ def preview(wav: bytes, lang: str) -> dict:
     port = warmup()
     if not port:
         return {"text": ""}
-    text = clean(_via_server(port, wav, LANGS.get(lang[:2], "auto"), "", 400))
+    text = clean(_via_server(port, wav, LANGS.get(lang[:2], "auto"), "", 400, speculative=True))
     return {"text": "" if _has_repetition(text) else text}
 
 

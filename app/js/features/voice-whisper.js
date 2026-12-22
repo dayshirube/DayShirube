@@ -145,7 +145,8 @@ async function whisperPreview(preview, P, key) {
   if (!preview.enabled || preview.pending || preview.running) return;
   const { bufs, rate } = WHISPER;
   preview.running = true;
-  preview.next = WHISPER.voiced + 1.8;
+  const started = performance.now(), voiced = WHISPER.voiced;
+  preview.next = voiced + 1.0;
   try {
     const tail = bufs.slice(-Math.ceil(6 * rate / bufs[0].length));
     const q = new URLSearchParams({ lang: uiLocale().slice(0, 2), preview: "1" });
@@ -156,6 +157,11 @@ async function whisperPreview(preview, P, key) {
   } catch {
     preview.enabled = false;
   } finally {
+    // Leave the decoder time for final segments on slower machines.
+    if (WHISPER.bufs === bufs) {
+      const elapsed = (performance.now() - started) / 1000;
+      preview.next = Math.max(preview.next, voiced + Math.min(1.8, 2 * elapsed));
+    }
     preview.running = false;
   }
 }

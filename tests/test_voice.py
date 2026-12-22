@@ -17,7 +17,15 @@ class VoiceTest(unittest.TestCase):
                 voice, "_via_server", return_value="明日の予定を確認します。") as decode:
             self.assertEqual(voice.preview(wav, "ja")["text"], "")
             self.assertEqual(voice.preview(wav, "ja")["text"], "明日の予定を確認します。")
-            decode.assert_called_once_with(1234, wav, "ja", "", 400)
+            decode.assert_called_once_with(1234, wav, "ja", "", 400, speculative=True)
+
+    def test_only_previews_disable_temperature_fallback(self):
+        with patch.object(voice.urllib.request, "urlopen") as send:
+            send.return_value.__enter__.return_value.read.return_value = b'{"text":"ok"}'
+            for preview in (True, False):
+                voice._via_server(1234, b"wave", "ja", "", 400, speculative=preview)
+                payload = send.call_args.args[0].data
+                self.assertEqual(b'name="temperature_inc"\r\n\r\n0\r\n' in payload, preview)
 
     def test_clean_drops_silence_phrases(self):
         self.assertEqual(voice.clean("ご視聴ありがとうございました\n"), "")
