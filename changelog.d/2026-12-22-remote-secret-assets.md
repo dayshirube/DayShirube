@@ -1,0 +1,1 @@
+- Load the chat secret confirmation and its styles on paired phones.
