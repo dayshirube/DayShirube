@@ -37,11 +37,6 @@ def texts(value, change):
 
 def claude(event, hide):
     result, files = event["tool_response"], event.get("tool_name") in ("Read", "Grep")
-    if files:
-        import key_files
-        # The person was asked before this file was read (chat_outside.Guard) and let the AI see it.
-        if key_files.touched(event["tool_name"], event["tool_input"], event.get("cwd")):
-            return None
     safe = texts(result, lambda text: hide(text, files))
     return None if safe == result else replaced(safe, FILES if files else None)
 

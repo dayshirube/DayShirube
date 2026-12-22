@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 import shlex
 
-from secret_patterns import find_raw   # not the vault: output_hook.py loads this without packages
+from secret_patterns import find_raw
 
 RUN = "プログラムを実行します。中で何をするかは、コマンドからは分かりません。"
 # Claude Code's own sandbox: a command asks to leave it, or to reach a host that is not allowed yet.

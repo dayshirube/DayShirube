@@ -2,7 +2,7 @@
 
 Claude Code: every command of the AI runs behind output_shell.sh, failed ones included. Where that cannot be used
 (Windows, or the user has a wrapper of their own) a PostToolUse hook does it for commands that succeed. The same hook
-does it for files and searches (Read, Grep), and marks_over_values() keeps the mark from replacing a value in a file.
+does it for files and searches (Read, Grep), also for a key file the person allowed, and marks_over_values() keeps the mark from replacing a value in a file.
 Codex: its shells start with codex_shell/, which puts the same wrapper around the AI's commands and leaves the command that
 is approved and shown as it is. Where the shell is neither zsh nor bash (Windows) a PostToolUse hook, trusted for this
 launch only, does it when a command has finished. The user's settings and the trust of their hooks stay as they are.
@@ -29,8 +29,7 @@ PYTHON_ENV = "DAYSHIRUBE_OUTPUT_PYTHON"
 SHELL_ENV = HERE / "codex_shell"
 GUIDANCE = ("コマンドの出力・読んだファイル・検索結果にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない"
             "（ファイルには元の値が残っている）。この印をファイルや設定に書き戻さず、伏せた行を避けて編集する。"
-            "値を別の方法で取り出そうとしない。値が必要なら本人に入力してもらう。"
-            "本人が読むことを許可した鍵のファイルだけは、Claude の Read・Grep で値も見える。")
+            "値を別の方法で取り出そうとしない。値が必要なら本人に入力してもらう。")
 MARK_REASON = ("This file holds values that were shown to you as [REDACTED]. Writing the mark would erase them, so DayShirube stopped "
                "this change. Use smaller edits that leave those lines alone; if a value itself must change, ask the user to do it.")
 

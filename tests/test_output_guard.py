@@ -271,7 +271,7 @@ class Hook(unittest.TestCase):
         found = {"mode": "content", "filenames": [], "content": f"b.yml:3:password: {SECRET}"}
         self.assertEqual(ask("Grep", found, pattern="password")["updatedToolOutput"], {**found, "content": "b.yml:3:password: [REDACTED]"})
         self.assertIsNone(ask("Read", {"type": "image", "file": {"base64": f"password:{SECRET}"}}, file_path="/work/p.png"))
-        self.assertIsNone(ask("Read", read, file_path="/work/.env"))   # the person let the AI read this file
+        self.assertNotIn(SECRET, json.dumps(ask("Read", read, file_path="/work/.env")))   # also a key file the person allowed
 
     def test_the_mark_does_not_replace_a_value(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -286,8 +286,11 @@ class Hook(unittest.TestCase):
                 self.assertFalse(stops("Write", file_path=f"{tmp}/{name}", content="[REDACTED] and [REDACTED]"))
 
     def test_a_broken_event_withholds_the_output(self):
-        broken = {"tool_name": "Read", "tool_response": {"type": "text", "file": {"content": SECRET}}}   # no input
-        shown = self.ask("claude", broken)["hookSpecificOutput"]["updatedToolOutput"]
+        with patch.object(patterns, "hide_output", side_effect=RuntimeError), patch.object(sys, "stdout") as out, patch.object(sys, "stdin") as given:
+            import output_hook
+            given.buffer.read.return_value = json.dumps({"tool_name": "Read", "tool_response": {"type": "text", "file": {"content": SECRET}}}).encode()
+            output_hook.main("claude")
+        shown = json.loads(out.write.call_args[0][0])["hookSpecificOutput"]["updatedToolOutput"]
         self.assertEqual((shown["type"], SECRET in json.dumps(shown)), ("text", False))
         self.assertIn("could not check", self.ask("codex", "{")["reason"])
         self.assertIn("could not check", self.ask("claude", "{}")["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
@@ -377,14 +380,14 @@ class Installed(unittest.TestCase):
                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
         texts = [json.dumps(r["content"]) for r in results]
         self.assertEqual(len(texts), len(calls), run.stdout + run.stderr)
-        for text in texts[:3]:
+        for text in (*texts[:3], texts[5]):   # the last one is a key file the person allowed on the card
             self.assertNotIn(SECRET, text)
             self.assertIn("[REDACTED]", text)
         self.assertIn("would erase them", texts[3])
         self.assertFalse(results[4].get("is_error"), texts[4])   # an edit beside a hidden value still works
         self.assertNotIn(SECRET, texts[4])
         self.assertEqual(conf.read_text(), f"name=y\npassword: {SECRET}\n")
-        self.assertIn(SECRET, texts[5])   # the person allowed this one on the card
+        self.assertIn("DB_PASSWORD=", texts[5])
         self.assertEqual([e["key_files"] for e in events if e["k"] == "approve"], [[".env"]])
 
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CODEX_E2E") and shutil.which("codex"), "set DAYSHIRUBE_CODEX_E2E")
