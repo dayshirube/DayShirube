@@ -60,12 +60,12 @@ async function test() {
     await card.locator("[data-pk-doc-open]").click();
     const talk = page.locator("#drawerBody .pk-talk-item");
     await talk.first().waitFor();
-    assert.equal(await talk.count(), 2);
+    assert.equal(await talk.count(), 3);
     for (const theme of ["dark","light"]) {
       await page.evaluate(t => document.documentElement.dataset.theme = t,theme);
       await page.setViewportSize({width:theme === "dark" ? 390 : 1400,height:980});
       await talk.last().scrollIntoViewIfNeeded();
-      assert.equal(await talk.locator("img").count(),2);
+      assert.equal(await talk.locator("img").count(),3);
       await talk.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
       if (process.argv[5]) await page.screenshot({path:path.join(path.dirname(process.argv[5]),"pack-" + theme + ".png")});
     }
