@@ -20,7 +20,7 @@ function chatPhase(run, e) {
   if (e.k === "phase") { run.phase = e.s; run.pname = e.name || ""; run.ptext = e.text || ""; run.pcount = e.n || 0; }
   else if (e.k === "init") { if (run.phase === "start") run.phase = "think"; }
   else if (e.k === "delta" || e.k === "text") run.phase = "write";
-  else if (e.k === "tool") { run.phase = "tool"; run.pname = e.name; run.ptext = e.say ? tr(e.say) : e.text || ""; }
+  else if (e.k === "tool") { run.phase = "tool"; run.pname = e.name; run.papp = e.app || ""; run.ptext = e.say ? tr(e.say) : e.doing || e.text || ""; }
 }
 const CHAT_PHASE = {
   start: () => tr("起動中…"),
@@ -30,7 +30,7 @@ const CHAT_PHASE = {
   // The reply is done, but Claude Code keeps the turn open until background commands end
   bg: (r) => tr("裏の作業 {count}件の終了待ち", { count: r.pcount || 1 }),
   prep: (r) => isShellTool(r.pname) ? tr("ターミナル操作を準備中…") : tr("{tool} を準備中…", { tool: r.pname || tr("ツール") }),
-  tool: (r) => { const n = chatAgentsBusy(r); return n ? tr("サブエージェント {count}件が作業中", { count: n }) : isShellTool(r.pname) ? tr("ターミナルで作業中") : chatToolDoing(r.pname); },
+  tool: (r) => { const n = chatAgentsBusy(r); return n ? tr("サブエージェント {count}件が作業中", { count: n }) : isShellTool(r.pname) ? tr("ターミナルで作業中") : r.papp ? tr("{0} を操作中", { 0: r.papp }) : chatToolDoing(r.pname); },
 };
 // What a running tool is doing, in the user's words rather than the tool's internal name.
 const CHAT_TOOL_DOING = {
@@ -80,7 +80,7 @@ function chatStatusHtml(i) {
   const step = current ? `<span class="chat-status-t cs-running">${esc(current.label)}</span>` : "";
   const time = chatElapsed(Date.now() - (r.started || Date.now()));
   const elapsed = r.shells?.size ? tr("依頼から {time}", { time }) : time;
-  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}<span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
+  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}<span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>${chatWatch.button(r)}` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
 }
 // Second line of a running conversation in the list: what it is doing and for how long (e.g. "Editing a file… · 1:20")
 function chatRunLine(r) {

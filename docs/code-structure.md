@@ -2,6 +2,7 @@
 
 > 対象: 本体 1.1.0 以降
 > 最終更新: 2026-12-22
+> 変更履歴: 2026-12-22 ブラウザテストの様子をチャットに映す `tests/browser-watch.cjs` を追加
 > 変更履歴: 2026-12-22 構文・単体・ブラウザの試験をまとめて流す `tests/verify.py` を追加
 > 変更履歴: 2026-12-22 ポートを開けないサンドボックスの中でブラウザテストを流す仕組み（`tests/pipe-fixture.cjs`・`tests/pipe_server.py`）を追加
 > 変更履歴: 2026-12-21 スマホの閉じる（`mClose`）を足し、手書きの×を共通部品にそろえた。切り替えボタン（`segBar`）・閉じるボタン（`closeBtn`）・短い日時（`uiStamp`・`uiClock`）・棒（`barLine`）・空の表示を共通部品にした
@@ -291,6 +292,8 @@ python3 tests/verify.py --outside                                     # サン�
 - push の前の確認（`tools/release.py prepush`）の代わりにはなりません。
 
 ### ブラウザテスト
+
+DayShirube のチャットから流したテストは、動いている様子がチャットの［AI の画面］に映ります（`tests/browser-watch.cjs`。`tests/browser-launch.cjs` で起動したブラウザが対象で、テストの書き足しは要りません）。
 
 `tests/*.browser.cjs` は、既定で Playwright のテスト専用 Chromium（headless shell）を使います。macOS の Codex から普段使いの Google Chrome を直接起動すると、アプリの登録時にクラッシュして問題レポートが出ることがあります。
 

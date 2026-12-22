@@ -12,6 +12,7 @@ import chat_quota
 import chat_subagents
 import codex_chat
 import chat_steps
+import chat_watch
 from agents import CLAUDE_EFFORTS, CLAUDE_MODELS, INTERRUPTED_EXIT_CODES, claude_model_id
 
 # ---------- チャット（画面から Claude Code の CLI を動かす。サブスクのログインで動くので API の従量課金は使わない） ----------
@@ -277,6 +278,7 @@ def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> 
     if not f:
         return out
     from secrets_vault import redact_record
+    looking: dict = {}   # tool call id → what it looked at
     for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             j = json.loads(line)
@@ -291,7 +293,8 @@ def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> 
         m = j.get("message") or {}
         if j.get("type") == "user" and not j.get("isMeta"):
             for block in chat_media.claude_tool_results(m):
-                if not block.get("is_error") and (images := _chat_tool_image(block.get("tool_use_id"), block.get("content"), save=False)):
+                about = {**looking.pop(block.get("tool_use_id"), {}), **_chat_time_ms(j.get("timestamp"))}
+                if not block.get("is_error") and (images := _chat_tool_image(block.get("tool_use_id"), block.get("content"), save=False, about=about)):
                     out.append(images)
             c = m.get("content")
             if isinstance(c, str) and not c.lstrip().startswith("<"):
@@ -310,6 +313,8 @@ def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> 
                     else:
                         out.append({"role": "assistant", "text": body, "id": m.get("id")})
                 elif c.get("type") == "tool_use":
+                    if c.get("id") and (about := chat_watch.describe_tool(c.get("name"), c.get("input"))):
+                        looking[c["id"]] = about
                     if step_event := chat_steps.claude(c):
                         out.append({"role": "steps", "steps": step_event["steps"]})
                         continue
@@ -444,12 +449,13 @@ def _chat_images(images) -> list[dict]:
 CHAT_LOGS = DATA / "chat_logs"   # 生成物（.gitignore）
 
 
-def _chat_tool_image(bid, blocks, *, save: bool = True) -> dict | None:
+def _chat_tool_image(bid, blocks, *, save: bool = True, about: dict | None = None) -> dict | None:
+    """about: which app the picture shows and when (chat_watch.py), for the "AI's screen" tab"""
     if not isinstance(bid, str) or not bid:
         return None
     paths = chat_media.tool_image_paths(blocks, CHAT_LOGS / "images", bid, save=save)
     if paths:
-        return {"role": "image", "bid": bid, "paths": paths}
+        return {"role": "image", "bid": bid, "paths": paths, **(about or {})}
 
 
 def _chat_user_images(blocks) -> list[str]:
@@ -463,6 +469,14 @@ def _chat_user_images(blocks) -> list[str]:
 def _chat_agent_of(sid: str | None) -> str:
     x = next((x for x in _chat_session_rows() if x["id"] == sid), None) if sid else None
     return (x or {}).get("agent") or "claude"
+
+
+def _chat_time_ms(stamp) -> dict:
+    """{"at": ms} from the ISO time of a Claude transcript line"""
+    try:
+        return {"at": int(dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp() * 1000)}
+    except (AttributeError, ValueError):
+        return {}
 
 
 def _chat_log_add(sid: str, rec: dict) -> None:
@@ -721,6 +735,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     env = dict(os.environ, BRIDGE_HOME=str(ROOT))
     _chat_env(env, exe, language)
     env["DAYSHIRUBE_CHAT_JOB"] = jid
+    env.update(chat_watch.prepare(GEN, jid))
     if agent_id == "bridge-ai":
         env["DAYSHIRUBE_AI_REQUEST_ID"] = request_id
         env["DAYSHIRUBE_AI_SPEED"] = service_tier or "default"
@@ -868,10 +883,11 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                 elif job["native"] and e["k"] == "steps":
                     _chat_log_add(job["native"], {"role": "steps", "steps": e["steps"]})
                 elif job["native"] and e["k"] == "tool":
-                    fields = ("name", "text", "say", "cmd", "path", "add", "del", "hunks")
+                    fields = ("name", "text", "say", "cmd", "path", "add", "del", "hunks", "app", "doing")
                     _chat_log_add(job["native"], {"role": "tool", **{k: e[k] for k in fields if k in e}})
                 elif e["k"] == "image":
-                    image_rec = _chat_tool_image(f"{jid}:{e['id']}", e["blocks"])
+                    about = {k: e[k] for k in ("app", "doing", "file") if k in e}
+                    image_rec = _chat_tool_image(f"{jid}:{e['id']}", e["blocks"], about={**about, "at": int(time.time() * 1000)})
                     if image_rec:
                         if job["native"]:
                             _chat_log_add(job["native"], image_rec)
@@ -1004,6 +1020,8 @@ def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str
         ended = time.time()
         if tmp is not None:
             shutil_rm(tmp)
+        if job["proc"] is proc:
+            chat_watch.discard(GEN, jid)
         with _CHAT_LOCK:
             development = job["proc"] is proc and job.get("development")
         if development:
@@ -1513,7 +1531,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     for d in _chat_mentioned_dirs(message, cwd) if mode != "reply" else []:
         argv += ["--add-dir", d]
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
-    env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **chat_steps.CLAUDE_ENV, **plan_env)
+    env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **chat_watch.prepare(GEN, jid), **chat_steps.CLAUDE_ENV, **plan_env)
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     events = job["events"]
@@ -1561,6 +1579,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         approvals.on_request = lambda: chat_approve_notify(job)
     _chat_handoff_begin(job)
     cur = {"id": None, "texts": []}
+    looking: dict = {}   # tool call id → what it looks at, until its result brings a picture
     subs = chat_subagents.SubAgents()   # サブエージェント（Agent ツール）の動き。中の出力はメインの返事に混ぜない
     shells = chat_subagents.BackgroundShells()   # background Bash that keeps the turn open after the reply
 
@@ -1648,6 +1667,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                             emit(step_event)
                             continue
                         tool = tool_ev(c, pid)
+                        if not pid and c.get("id") and (about := chat_watch.describe_tool(c.get("name"), c.get("input"))):
+                            looking[c["id"]] = about
                         if measurement and not pid:
                             measurement.tool(tool)
                         if tool.get("path") and c.get("id"):
@@ -1680,7 +1701,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                         error = _chat_exit_notice({"k": "toolerr", "text": txt[:300]})
                         if not (error.get("interrupted") and job.get("stopped")):
                             emit(error)
-                    elif tool_images := _chat_tool_image(c.get("tool_use_id"), c.get("content")):
+                    elif tool_images := _chat_tool_image(c.get("tool_use_id"), c.get("content"), about={
+                            **looking.pop(c.get("tool_use_id"), {}), "at": int(time.time() * 1000)}):
                         emit({"k": "image", **tool_images})
             elif t == "rate_limit_event":
                 info = j.get("rate_limit_info") or {}
@@ -1807,6 +1829,12 @@ def chat_poll(jid: str, since: int, *, local_controls: bool = False) -> dict:
     if not local_controls:
         events = [event for event in events if event["k"] not in ("openai_key_form", "skill_feedback")]
     return {"events": events, "next": end, "done": done, "session": job["session"]}
+
+
+def chat_watch_frames(jid: str) -> dict:
+    """Hidden browsers of the tests this reply is running (chat_watch.py)"""
+    job = CHAT_JOBS.get(jid)
+    return {"frames": chat_watch.frames(GEN, jid) if job and not job["done"] else []}
 
 
 def chat_approve_notify(job: dict) -> bool:

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import chat_approve
 import chat_steps
+import chat_watch
 import claude_api_chat
 
 INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
@@ -223,7 +224,9 @@ class Codex(Agent):
                 calls = st.setdefault("browser_calls", set())
                 if call_id not in calls:
                     calls.add(call_id)
-                    return [{"k": "tool", "name": "cua_repl.js", "text": ""}]
+                    about = chat_watch.describe_app_call(it.get("arguments"), st.setdefault("watch_apps", {}))
+                    st.setdefault("watch_calls", {})[call_id] = about
+                    return [{"k": "tool", "name": "cua_repl.js", "text": "", **about}]
         if t == "item.completed":
             if k in ("agent_message", "assistant_message"):
                 commentary = it.get("phase") == "commentary" or it.get("id") in st.get("commentary", ())
@@ -262,7 +265,10 @@ class Codex(Agent):
                     events.append({"k": "tool", "name": f"{it.get('server')}.{it.get('tool')}", "text": ""})
                 blocks = (it.get("result") or {}).get("content")
                 if blocks and it.get("status") == "completed":
-                    events.append({"k": "image", "id": it.get("id"), "blocks": blocks})
+                    about = st.get("watch_calls", {}).pop(it.get("id"), None)
+                    if about is None and it.get("server") != "cua_repl":
+                        about = chat_watch.describe_tool(f"mcp__{it.get('server')}__{it.get('tool')}", it.get("arguments"))
+                    events.append({"k": "image", "id": it.get("id"), "blocks": blocks, **(about or {})})
                 return events
             if k == "web_search":
                 return [{"k": "tool", "name": "WebSearch", "text": str(it.get("query") or "")[:160]}]

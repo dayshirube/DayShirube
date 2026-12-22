@@ -69,12 +69,13 @@ function chpLabel(t) {
   if (t.kind === "changes") return tr("変更");
   if (t.kind === "follow") return tr("この応答の変更");
   if (t.kind === "weblib") return tr("ブックマークと履歴");
+  if (t.kind === "watch") return tr("AI の画面");
   if (t.kind === "term") return t.title || tr("ターミナル");
   if (t.kind === "screen") return chpScreen(t.id)?.title || t.title || t.id;
   if (t.kind === "web") { if (t.title) return t.title; try { return new URL(t.url).host; } catch { return "Web"; } }
   return chpBase(t.path);
 }
-const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star" };
+const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star", watch: "eye" };
 // サイドバーの項目（今日・カレンダーなど）を1つずつ。週／月のような中の切り替えは、開いた画面の上で選ぶ。
 // id はサイドバーの項目。開くのはその中で最後に見た画面（サイドバーと同じ）。会話の画面そのものは入れない
 function chpScreens() {
@@ -155,6 +156,7 @@ function chpHomeHtml() {
       ${card(`data-chp-open="folder"`, "folder", tr("フォルダ"), cwd ? chpBase(cwd) : tr("会話のフォルダがありません"), !cwd)}
       ${card(`data-chp-open="recent"`, "clock", tr("新しい順"), tr("最近変わった資料"), !cwd)}
       ${card(`data-chp-open="changes"`, "swap", tr("変更"), sid ? tr("この会話で AI が直したファイル") : tr("会話を始めると見られます"), !sid)}
+      ${card(`data-chp-open="watch"`, "eye", tr("AI の画面"), tr("AI が見ているアプリやブラウザー"), !chatWatch.any(CH.msgs))}
       ${D.bridge?.native_windows ? "" : card(`data-chp-open="term"`, "term", tr("ターミナル"), cwd ? tr("{0} で開く", { 0: chpBase(cwd) }) : tr("会話のフォルダがありません"), !cwd)}
     </div>${typeof webLibHomeHtml === "function" ? webLibHomeHtml() : ""}${chpScreenCards()}</div>`);
 }
@@ -204,6 +206,7 @@ async function chpOpen(t, from, restoring = false) {
   if (t.kind === "follow") { if (!chatFollowShow(t.changes || chatFollowChanges.get(CH.msgs), true)) chpOpen({ kind: "changes" }, from); return; }
   if (t.kind === "web") { const W = t.id && WEBS.get(t.id); if (W?.info) { webRender(t.id, W.mode || "page", from); return; } const u = chatWebUrl(t.url); if (u) chatOpenWeb(u, "", from, t.id); return; }
   if (t.kind === "weblib") { webLibShow(from); return; }
+  if (t.kind === "watch") { chatWatch.show(from); return; }
   if (t.kind === "term") { if (t.id) termShow(t.id, from); else termNew(chatDocCwd(), from); return; }
   if (t.kind === "screen") {
     const s = chpScreen(t.id); if (!s) return;

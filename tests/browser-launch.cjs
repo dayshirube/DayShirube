@@ -1,5 +1,6 @@
 const { basename } = require('node:path');
 const { startPipe, hookBrowser, isPiped, PIPE_MODE } = require('./pipe-fixture.cjs');
+const watchBrowser = require('./browser-watch.cjs');
 
 // A test that takes the origin of a separately started server (argv[4]) cannot reach one inside a sandbox that may not
 // listen on local ports. There the test server is started without a port and its origin is routed to it:
@@ -23,11 +24,11 @@ async function launchChromium(args = []) {
     ? ['--single-process', '--disable-gpu', '--disable-crashpad', '--disable-breakpad']
     : [];
   const pipe = await pipedServer();
-  const browser = hookBrowser(await chromium.launch({
+  const browser = watchBrowser(hookBrowser(await chromium.launch({
     executablePath,
     headless: true,
     args: [...new Set([...args, ...macShellArgs])],
-  }));
+  })));
   if (pipe) {
     const close = browser.close.bind(browser);
     browser.close = async (...a) => { try { await close(...a); } finally { await pipe.close(); } };

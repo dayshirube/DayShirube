@@ -682,7 +682,7 @@ function chatApply(run, r) {
       else if (last?.live) last.live = false;
       msgs.push({ role: e.k, name: e.name, text: e.text });
     }
-    else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.say ? { say: e.say } : {}), ...(e.cmd ? { cmd: e.cmd } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
+    else if (e.k === "tool") { const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop(); else if (m) m.live = false; msgs.push({ role: "tool", name: e.name, text: e.text, ...(e.app ? { app: e.app } : {}), ...(e.doing ? { doing: e.doing } : {}), ...(e.say ? { say: e.say } : {}), ...(e.cmd ? { cmd: e.cmd } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.path ? { path: e.path, add: e.add, del: e.del, hunks: e.hunks } : {}) }); }
     else if (e.k === "openai_key_form") msgs.push({ ...e, role: "openai_key_form" });
     else if (e.k === "image") {
       if (e.bid && msgs.some((m) => m.role === "image" && m.bid === e.bid)) continue;
@@ -690,7 +690,8 @@ function chatApply(run, r) {
       if (last?.role === "assistant" && last.live) {
         if (last.text) last.live = false; else msgs.pop();
       }
-      msgs.push({ role: "image", bid: e.bid, paths: e.paths });
+      msgs.push({ role: "image", bid: e.bid, paths: e.paths, app: e.app, doing: e.doing, file: e.file, at: e.at });
+      if (msgs === CH.msgs) chatWatch.paint();
     }
     else if (e.k === "toolerr") msgs.push({ role: "toolerr", text: chatFailureText(e) });
     else if (e.k === "approve" || e.k === "approved") {
