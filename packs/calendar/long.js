@@ -11,7 +11,7 @@ function viewLong() {
   const projDue = PROJECTS.filter((p) => p.due && p.status !== "done" && (!state.proj.size || state.proj.has(p.id)));
 
   // 期間: 今日 〜 最遠の期限 + 1週
-  const start = addDays(TODAY, -((TODAY.getDay() + 6) % 7));
+  const start = weekStart(TODAY);
   const last = [...dated.map((t) => t.dueD), ...projDue.map((p) => pd(p.due)), addDays(TODAY, 42)].reduce((a, b) => (a > b ? a : b));
   const endD = addDays(last, 10);
   const span = (endD - start) / 864e5;

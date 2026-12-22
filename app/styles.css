@@ -375,7 +375,7 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 
 /* ---------- カレンダー ---------- */
 /* Month grid: one hairline grid, not a box per day. */
-.cal { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, .55fr)); gap: 1px; background: var(--line);
+.cal { display: grid; grid-template-columns: minmax(0, .55fr) repeat(5, minmax(0, 1fr)) minmax(0, .55fr); gap: 1px; background: var(--line);
   border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .cal-wd { font-size: calc(12px * var(--fs, 1)); font-weight: 700; color: var(--ink-3); padding: 8px 10px 6px; background: var(--surface); }
 .cal-cell { position: relative; min-height: 112px; padding: 8px; background: var(--surface); cursor: pointer;

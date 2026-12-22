@@ -15,7 +15,7 @@ function calendarHeader(current, title, controls) {
 
 function viewCalendar() {
   const m = new Date(TODAY.getFullYear(), TODAY.getMonth() + state.monthOffset, 1);
-  const first = addDays(m, -((m.getDay() + 6) % 7));
+  const first = weekStart(m);
   monthGoogleCalendar = googleCalendarRange(first, addDays(first, 42));
   monthIcsCalendar = icsCalendarRange(first, addDays(first, 42));
   const ts = TASKS.filter((t) => t.dueD && t.status !== "dropped" && matches(t));

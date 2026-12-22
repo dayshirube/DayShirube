@@ -28,6 +28,7 @@ const pd = (s) => { if (!s) return null; const [y, m, d] = String(s).slice(0, 10
 const firstTaskId = (v) => (String(v || "").match(/[A-Z][A-Z0-9]*-\d+/) || [])[0];
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const weekStart = (d) => addDays(d, -d.getDay());   // calendars and date strips show weeks from Sunday
 const same = (a, b) => a && b && iso(a) === iso(b);
 const md_ = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
 const mdw = (d) => `${md_(d)}(${uiLanguage === "ja" ? WD[d.getDay()] : uiWeekday(d)})`;

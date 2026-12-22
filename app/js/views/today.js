@@ -22,8 +22,8 @@ function dayKind(d) {
   return isTentative(plan) ? { cls: "tent", label: tr("仮") } : { cls: "plan", label: tr("計画") };
 }
 function dayStrip(personal = false) {
-  const v = VDAY(); const mon = addDays(v, -((v.getDay() + 6) % 7));
-  const days = [...Array(7)].map((_, i) => addDays(mon, i)).filter((d) => viewable(d) || same(d, v));
+  const v = VDAY(); const first = weekStart(v);
+  const days = [...Array(7)].map((_, i) => addDays(first, i)).filter((d) => viewable(d) || same(d, v));
   return `<div class="day-strip">
     <button class="icon-btn sm" data-dstep="-1" title="${tr("前の日（←）")}">${I.left}</button>
     <div class="ds-days">${days.map((d) => { const k = personal ? personalDayKind(d) : dayKind(d); return `<button class="ds-day ${k.cls} ${same(d, v) ? "on" : ""}" data-vday="${iso(d)}" aria-pressed="${same(d, v)}"><b>${md_(d)}<small>(${uiLanguage === "ja" ? WD[d.getDay()] : uiWeekday(d)})</small></b><span>${k.label}</span></button>`; }).join("")}</div>

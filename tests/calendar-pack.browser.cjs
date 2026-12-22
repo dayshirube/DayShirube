@@ -42,10 +42,27 @@ const launchChromium = require('./browser-launch.cjs');
     await page.reload();
     await page.locator('.day-col').first().waitFor();
     assert.equal(await page.locator('.day-col').count(), before ? 5 : 7);
+    // Weeks run from Sunday to Saturday, and the five-day view keeps Monday to Friday
+    const columns = () => page.locator('.day-col').evaluateAll(cols => cols.map(col => new Date(col.dataset.weekDate + 'T00:00').getDay()));
+    const week = [0, 1, 2, 3, 4, 5, 6];
+    assert.deepEqual(await columns(), before ? week.slice(1, 6) : week);
     await weekends.click();
     await page.waitForFunction(before => D.ui.week_show_weekends === before, before);
+    assert.deepEqual(await columns(), before ? week : week.slice(1, 6));
+    // On a Sunday, "this week" is the week that starts that day; on a Saturday, the one that ends
+    for (const [day, first] of [['2026-11-28', '2026-11-22'], ['2026-11-29', '2026-11-29']]) {
+      await page.goto(`${origin}/?today=${day}#/week`);
+      await page.locator('.day-col').first().waitFor();
+      assert.equal(await page.evaluate(() => iso(addDays(pd(document.querySelector('.day-col').dataset.weekDate), D.ui.week_show_weekends ? 0 : -1))), first);
+    }
+    await page.goto(origin + '/#/week');
+    await page.locator('.day-col').first().waitFor();
 
     await page.getByRole('tab', { name: '月', exact: true }).click();
+    assert.equal(await page.locator('.cal-wd').allInnerTexts().then(names => names.join('')), '日月火水木金土');
+    assert.ok(await page.locator('.cal-cell').evaluateAll(cells => cells.every((cell, i) => new Date(cell.dataset.day + 'T00:00').getDay() === i % 7)));
+    const widths = await page.locator('.cal-wd').evaluateAll(cells => cells.map(cell => cell.offsetWidth));
+    assert.ok(Math.abs(widths[0] - widths[6]) <= 1 && widths[5] > widths[6] + 20, `only Sunday and Saturday are narrow: ${widths}`);
     await page.locator('[data-month="1"]').click();
     await page.waitForFunction(() => state.monthOffset === 1);
     await page.locator('[data-month="0"]').click();

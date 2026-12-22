@@ -56,8 +56,8 @@ function personalGaps(range, busy) {
 }
 
 function personalGoogleRange(day) {
-  const monday = addDays(day, -((day.getDay() + 6) % 7));
-  return googleCalendarRange(monday, addDays(monday, 7));
+  const first = weekStart(day);
+  return googleCalendarRange(first, addDays(first, 7));
 }
 
 function personalGoogleEvents(day) {
@@ -234,8 +234,8 @@ function personalStats(day, { work, plans, free, freeAll }) {
 }
 
 function personalWeekPanel(day) {
-  const monday = addDays(day, -((day.getDay() + 6) % 7));
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => {
+  const first = weekStart(day);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(first, i)).map((d) => {
     const plan = personalDayPlan(d);
     const free = plan.freeAll.reduce((sum, b) => sum + b.e - b.s, 0);
     return { d, free, span: plan.range.e - plan.range.s };

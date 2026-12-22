@@ -6,24 +6,22 @@ let weekWeekendSaving = false;
 
 // ================= ビュー: 今週 =================
 function viewWeek() {
-  const base = addDays(TODAY, state.weekOffset * 7);
-  const mon = addDays(base, -((base.getDay() + 6) % 7));
+  const start = weekStart(addDays(TODAY, state.weekOffset * 7)), next = addDays(start, 7);
   const showWeekends = D.ui?.week_show_weekends === true;
-  const days = Array.from({ length: showWeekends ? 7 : 5 }, (_, i) => addDays(mon, i));
-  const lastDay = days[days.length - 1];
+  const days = Array.from({ length: showWeekends ? 7 : 5 }, (_, i) => addDays(start, showWeekends ? i : i + 1));
+  const firstDay = days[0], lastDay = days[days.length - 1];
   const canSchedule = EDIT && lastDay >= TODAY;
-  const nextMon = addDays(mon, 7);
   const ts = active();
-  const label = state.weekOffset === 0 ? tr("今週") : state.weekOffset === 1 ? tr("来週") : state.weekOffset === -1 ? tr("先週") : tr("{0} の週", { 0: md_(mon) });
-  const googleCalendar = googleCalendarRange(mon, addDays(lastDay, 1));
-  const icsCalendar = icsCalendarRange(mon, addDays(lastDay, 1));
-  const inWeek = ts.filter((t) => t.dueD && t.dueD >= mon && t.dueD < nextMon);
-  const overdue = state.weekOffset === 0 ? ts.filter((t) => t.dueD && t.dueD < mon) : [];
+  const label = state.weekOffset === 0 ? tr("今週") : state.weekOffset === 1 ? tr("来週") : state.weekOffset === -1 ? tr("先週") : tr("{0} の週", { 0: md_(firstDay) });
+  const googleCalendar = googleCalendarRange(firstDay, addDays(lastDay, 1));
+  const icsCalendar = icsCalendarRange(firstDay, addDays(lastDay, 1));
+  const inWeek = ts.filter((t) => t.dueD && t.dueD >= start && t.dueD < next);
+  const overdue = state.weekOffset === 0 ? ts.filter((t) => t.dueD && t.dueD < start) : [];
   const wh = P.work_hours || { start: "09:00", end: "17:30" };
   const dayLen = hm(wh.end) - hm(wh.start) - (P.lunch ? hm(P.lunch.end) - hm(P.lunch.start) : 0);
 
   return `
-  ${calendarHeader("week", `<h1>${label} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${md_(mon)} – ${md_(lastDay)}</span></h1>`, `
+  ${calendarHeader("week", `<h1>${label} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${md_(firstDay)} – ${md_(lastDay)}</span></h1>`, `
       <button class="icon-btn" data-week="-1" aria-label="${tr("前の週")}">${I.left}</button>
       <button class="btn" data-week="0">${tr("今週")}</button>
       <button class="icon-btn" data-week="1" aria-label="${tr("次の週")}">${I.right}</button>

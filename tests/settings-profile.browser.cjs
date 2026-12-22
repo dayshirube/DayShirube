@@ -182,7 +182,8 @@ const launch = require("./browser-launch.cjs");
     await editor.waitFor({ state: "detached" });
     await meal.waitFor({ state: "detached" });
     await breakfast.waitFor();
-    await page.locator('.personal-date-nav [data-vday="2026-11-29"]').click();
+    await page.locator('.personal-date-nav [data-dstep="1"]').click();   // Sunday opens the next week
+    await page.locator('.personal-date-nav .on[data-vday="2026-11-29"]').waitFor();
     await breakfast.waitFor();
     console.log("Profile autosave, queued edit, validation, retry, weekday picker, work and meal pickers, meal suggestions, personal event validation, save retry, deletion and reload passed");
   } finally {
