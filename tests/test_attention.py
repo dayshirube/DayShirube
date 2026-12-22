@@ -155,6 +155,22 @@ class AttentionTests(unittest.TestCase):
         self.beat(80, 90, read=10)
         self.assertEqual((self.turn()["agent"], self.turn()["model"]), ("claude", "claude-opus-5-6"))
 
+    def test_busy_stretches_join_and_leave_out_idle_time(self):
+        def busy():
+            with sqlite3.connect(self.ws / ".bridge/attention.sqlite3") as db:
+                return [(a - T, b - T) for a, b in db.execute("SELECT since, until FROM busy ORDER BY since")]
+        self.beat(0, 30, compose=30)
+        self.beat(70, 100, chat="y", read=30)            # another chat, 40 seconds later: the same stretch
+        self.beat(100, 400, chat="y", read=60, op=110)   # idle from 110: counted until 170
+        self.assertEqual(busy(), [(0, 170)])
+        self.beat(400, 415, read=0, engaged=False)       # in front, nobody there
+        self.beat(2000, 2015, chat=None, read=15)        # another screen of the app
+        self.beat(3000, 3015, read=15)
+        self.assertEqual(busy(), [(0, 170), (3000, 3015)])
+        with redirect_stdout(io.StringIO()):
+            attention.cli(self.ws, ["clear", "--yes"])
+        self.assertEqual(busy(), [])
+
     def test_question_for_one_turn_in_five(self):
         asked = []
         for n in range(60):

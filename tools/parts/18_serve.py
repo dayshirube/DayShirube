@@ -2098,6 +2098,18 @@ def serve(port: int = 8765) -> None:
                 import notify_presence
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 return self._json(200, notify_presence.report(bool(req.get("active"))))
+            if self.path == "/api/attention":   # seconds the person spends in each chat; off unless turned on (tools/attention.py)
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                import attention
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    req = json.loads(self.rfile.read(size)) if 0 < size <= 4096 else None
+                    if not isinstance(req, dict):
+                        raise ValueError("Invalid measurement")
+                    return self._json(200, attention.report(ROOT, req))
+                except ValueError as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/notify/test":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
