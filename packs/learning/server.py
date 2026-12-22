@@ -38,15 +38,17 @@ def _yaml_save(f: Path, data) -> None:
     f.write_text(yaml.safe_dump(_jsonable(data), allow_unicode=True, sort_keys=False, default_flow_style=False), encoding="utf-8")
 
 
-def learn_commit(msg: str) -> None:
-    """学習ノートの置き場が Git なら、変更をコミットする（復習・理解度の記録を履歴に残す）"""
+def learn_commit(message: str, file: Path, *more_files: Path) -> None:
+    """Commit the files written by this learning operation."""
     import subprocess
     root = learning_dir()
     if not root or not (root / ".git").exists():
         return
-    run = lambda *a: subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
-    run("add", "-A")
-    run("commit", "-q", "-m", msg)
+    paths = [str(f.absolute()) for f in (file, *more_files)]
+    git = ["git", "--literal-pathspecs", "-C", str(root)]
+    added = subprocess.run([*git, "add", "--", *paths], capture_output=True)
+    if added.returncode == 0:
+        subprocess.run([*git, "commit", "--only", "-q", "-m", message, "--", *paths], capture_output=True)
 
 
 def learning_subjects(root: Path) -> list[dict]:
@@ -139,7 +141,7 @@ def learn_note(subject: str, question: str, gist: str, src: str = "", day: dt.da
         lg.write_text(f"# {day.isoformat()} 学習ログ\n\n", encoding="utf-8")
     with lg.open("a", encoding="utf-8") as w:
         w.write(f"- 作業中に聞いた" + (f"（{src}）" if src else "") + f": {question}" + (f" → {gist}" if gist else "") + "（未整理。inbox.md）\n")
-    learn_commit(f"未整理の学び: {question[:40]}")
+    learn_commit("Record learning note", f, lg)
     return {"subject": subject, "file": str(f), "line": line}
 
 
@@ -235,7 +237,7 @@ def learn_review(rel: str, result: str, day: dt.date | None = None) -> dict:
     r["next"] = (day + dt.timedelta(days=LEARN_INTERVALS[step])).isoformat()
     r.setdefault("history", []).append({"date": day.isoformat(), "result": result})
     _yaml_save(f, data)
-    learn_commit(f"復習: {rel}（{ {'ok': '覚えていた', 'again': 'あやしい', 'new': '章を作成・書き足し'}[result] }）")
+    learn_commit("Record learning review", f)
     return {"rel": rel, "next": r["next"], "step": step}
 
 
@@ -254,7 +256,7 @@ def learn_level(subject: str, topic: str, level: int, chapter: str | None = None
                 if chapter:
                     t["chapter"] = chapter
                 _yaml_save(f, d)
-                learn_commit(f"理解度: {subject}/{topic} → {LEARN_LEVELS[t['level']]}")
+                learn_commit("Update learning level", f)
                 return {"subject": subject, "topic": topic, "level": t["level"]}
     raise ValueError(f"地図に項目がありません: {subject}/{topic}")
 
@@ -437,7 +439,7 @@ def _learn_doc_saved(f: Path) -> None:
     """画面で学習ノートの章を直したら、学習ノートの Git にもコミットする"""
     lr = learning_dir()
     if lr and lr.resolve() in f.parents:
-        learn_commit(f"資料の編集（画面）: {f.relative_to(lr.resolve())}")
+        learn_commit("Save learning document", f)
 
 
 def _learn_post(req: dict) -> dict:
