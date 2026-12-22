@@ -347,8 +347,11 @@ document.addEventListener("drop", (e) => {
   const files = [...(e.dataTransfer?.files || [])]; if (!files.length) return;
   e.preventDefault(); botAddImages(files);
 });
-// ほかの画面へ移ったら、bot の入力欄への音声入力を止める
-addEventListener("hashchange", () => { if (route() !== "bots") botVoiceStop(); });
+// Leaving for another screen stops voice input into the bot's box. route() comes from router.js, which loads after this file,
+// and a column can change its hash before then: listen once every script is in.
+document.addEventListener("DOMContentLoaded", () => {
+  addEventListener("hashchange", () => { if (route() !== "bots") botVoiceStop(); });
+}, { once: true });
 // 決めていない案の数をサイドバーに出す（起動して少したってから・その後は数分おき）
 if (SERVED && !document.documentElement.hasAttribute("data-column-frame")) {
   document.addEventListener("DOMContentLoaded", () => {

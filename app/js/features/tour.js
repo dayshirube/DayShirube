@@ -338,7 +338,10 @@ document.addEventListener("keydown", (e) => {
 // Space presses a focused button on key release; the tour already moved on at key press.
 document.addEventListener("keyup", (e) => { if (TOUR.el && e.key === " ") { e.preventDefault(); e.stopPropagation(); } }, true);
 // Screens may rewrite their own URL (an opened memo, a tab); only leaving the screen ends the tour.
-window.addEventListener("hashchange", () => { if (route() !== TOUR.route) tourClose(false); });
+// route() comes from router.js, which loads after this file: listen once every script is in.
+document.addEventListener("DOMContentLoaded", () => {
+  window.addEventListener("hashchange", () => { if (route() !== TOUR.route) tourClose(false); });
+}, { once: true });
 // BRIDGE_EVENTS is defined by core/extensions.js, which loads after this file. The first screen may
 // already be painted by then, so check it once as well.
 document.addEventListener("DOMContentLoaded", () => {

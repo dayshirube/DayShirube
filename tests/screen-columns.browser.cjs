@@ -235,6 +235,22 @@ const launchChromium = require('./browser-launch.cjs');
     });
     await reopened.reload();
     await reopenedMiddle.locator('#view[data-route="today"] .tl-scroll').waitFor();
+
+    // A column can be sent to another view while its page is still loading: nothing may ask for the route before router.js is in
+    const early = await context.newPage();
+    early.on('pageerror', error => errors.push('while loading: ' + error.message));
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await early.route('**/js/core/router.js', async route => { await held; await route.continue(); });
+    const loaded = early.goto(origin + '/?today=2026-12-04&column=1#/today');
+    await early.waitForFunction(() => typeof TOUR !== 'undefined');   // tour.js is the last of these listeners before router.js
+    await early.evaluate(() => new Promise(resolve => {
+      addEventListener('hashchange', () => setTimeout(resolve), { once: true });
+      location.hash = '#/calendar';
+    }));
+    release();
+    await loaded;
+    await early.locator('#view[data-route="calendar"] .cal').waitFor();
     assert.deepEqual(errors, []);
     console.log('Column resizing, navigation, chat and layout restoration after reload and reopening passed');
   } finally {
