@@ -37,10 +37,10 @@
   }
 
   // ---------- Finding the place ----------
-  function byText(text, inTag) {
+  function byText(text, inTag, root) {
     const want = norm(text);
     if (!want) return null;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => n.nodeValue.includes(want.slice(0, 2)) && norm(n.nodeValue).includes(want) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
     });
     const hits = [];
@@ -50,7 +50,7 @@
     let hit = hits.find((el) => fits(el) && norm(el.textContent) === want) || hits.find(fits) || (!inTag && hits[0]);
     if (!hit) {   // the words run over several elements: take the smallest one that holds all of them
       let best = null;
-      for (const el of document.body.querySelectorAll(inTag ? `${inTag}, ${PICK}` : PICK)) {
+      for (const el of root.querySelectorAll(inTag ? `${inTag}, ${PICK}` : PICK)) {
         if (!shown(el) || !fits(el) || !norm(el.textContent).includes(want)) continue;
         if (!best || el.textContent.length < best.textContent.length) best = el;
       }
@@ -61,29 +61,34 @@
     const near = hit.closest(PICK);
     return near && near.textContent.length < hit.textContent.length + 200 ? near : hit;
   }
-  function byLabel(text) {
+  function byLabel(text, root) {
     const want = norm(text);
-    for (const label of document.body.querySelectorAll("label, th, dt, legend, .ds-label, [class*='label']")) {
+    for (const label of root.querySelectorAll("label, th, dt, legend, .ds-label, [class*='label']")) {
       if (!shown(label) || !norm(label.textContent).includes(want)) continue;
       const control = label.control || label.querySelector("input, select, textarea")
         || label.parentElement?.querySelector("input, select, textarea") || label.nextElementSibling?.querySelector?.("input, select, textarea");
       if (shown(control)) return control;
       if (label.tagName !== "TH" && label.tagName !== "DT") return label;
     }
-    return [...document.body.querySelectorAll("input, select, textarea, button")]
+    return [...root.querySelectorAll("input, select, textarea, button")]
       .find((el) => shown(el) && (norm(el.getAttribute("aria-label")).includes(want) || norm(el.getAttribute("placeholder")).includes(want))) || null;
   }
+  function findIn(root, t) {
+    if (t.selector) { try { const el = [...root.querySelectorAll(t.selector)].find(shown); if (el) return el; } catch { /* a bad selector falls back to words */ } }
+    if (t.label) { const el = byLabel(t.label, root); if (el) return el; }
+    return t.text ? byText(t.text, t.in, root) : null;
+  }
+  /** The place on screen. What a modal dialog covers cannot be pressed, so the dialog is searched first. */
   function find(t) {
     if (!t) return null;
-    if (t.selector) { try { const el = [...document.querySelectorAll(t.selector)].find(shown); if (el) return el; } catch { /* a bad selector falls back to words */ } }
-    if (t.label) { const el = byLabel(t.label); if (el) return el; }
-    return t.text ? byText(t.text, t.in) : null;
+    const top = host();
+    return (top !== document.body && findIn(top, t)) || findIn(document.body, t);
   }
   const selected = (el) => el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-current") === "page" || el.classList.contains("on");
   async function go(names) {
     for (const name of names) {
       let el = null;
-      for (let end = Date.now() + 3000; !el && Date.now() < end; await wait(120)) {
+      for (let end = Date.now() + 8000; !el && Date.now() < end; await wait(120)) {
         el = [...document.querySelectorAll(GO)].find((x) => shown(x) && norm(x.textContent).startsWith(name));
       }
       if (!el) return false;
@@ -205,7 +210,11 @@
     if (!run) return;
     const { ring, bubble, arrow } = run;
     let el = run.el;
-    if (el && !shown(el)) el = run.el = null;
+    if (el && !shown(el)) {   // the page drew itself again, or the place was closed: look for it again
+      el = run.el = null;
+      const { turn, i, spec } = run;
+      if (!spec.steps[i].el) queueMicrotask(() => { if (run?.turn === turn) seek(turn, false); });   // it may end this run: not in the middle of drawing
+    }
     const vw = innerWidth, vh = innerHeight, bw = bubble.offsetWidth, bh = bubble.offsetHeight;
     const appear = bubble.style.opacity !== "1";
     if (appear) css(bubble, { opacity: "1" });
@@ -316,19 +325,30 @@
       if (step.auto) run.timer = setTimeout(() => { if (run?.turn === turn) show(i + 1); }, step.auto);
       return;
     }
-    if (step.go.length) await go(step.go);
+    if (step.go.length && !run.home) await go(step.go);   // the tabs are in the pack behind the dialog
     if (!run || run.turn !== turn) return;
     if (!step.target) { place(); return; }
-    let el = null;
-    for (let end = Date.now() + FIND_MS; !(el = find(step.target)) && Date.now() < end; await wait(150)) if (!run || run.turn !== turn) return;
-    if (!run || run.turn !== turn) return;
-    if (!el) {   // keep looking: a dialog or a page may open later
-      fill(true);
-      const again = () => { if (!run || run.turn !== turn) return; const found = find(step.target); if (found) { fill(false); reveal(found); } else run.timer = setTimeout(again, 600); };
-      run.timer = setTimeout(again, 600);
-      return;
+    seek(turn);
+  }
+  /** Looks for the place of the current step until it is there: a page may still load, and a dialog may open later. */
+  async function seek(turn, focus = true) {
+    const token = run.seeking = {}, i = run.i, { target } = run.spec.steps[i], end = Date.now() + FIND_MS;
+    let told = false, missing = false;
+    const tell = (n) => { try { run.onSeek?.(n); } catch { /* the app has gone */ } };
+    while (run && run.turn === turn && run.seeking === token) {
+      if (run.home && host() === document.body) { run.home(i); return; }   // the dialog closed: back to the pack behind it
+      const el = run.home ? findIn(host(), target) : find(target);   // the same words may be in the chat beside the dialog
+      if (el) {
+        run.seeking = null;
+        if (told) tell(-1);
+        if (missing) fill(false);
+        reveal(el, focus);
+        return;
+      }
+      if (!told) { told = true; tell(i); }
+      if (!missing && Date.now() > end) { missing = true; fill(true); }
+      await wait(missing ? 600 : 150);
     }
-    reveal(el);
   }
   function reveal(el, focus = true) {
     if (run.lit && run.el !== el) {   // gliding to a new place: ping when it arrives
@@ -389,7 +409,7 @@
   }
   function begin(spec, opts) {
     const labels = { ...DEFAULT_LABELS, ...(opts.labels || {}) };
-    run = { spec, labels, i: 0, onStep: opts.onStep, onEnd: opts.onEnd, onAway: opts.onAway,
+    run = { spec, labels, i: 0, onStep: opts.onStep, onEnd: opts.onEnd, onAway: opts.onAway, onSeek: opts.onSeek, home: opts.home,
       away: Array.isArray(opts.away) ? opts.away.filter(Number.isInteger) : [], ...layer() };
     run.onClick = (e) => {
       const step = run?.spec.steps[run.i];
@@ -412,7 +432,21 @@
   }
 
   // ---------- Handing over to a pack frame ----------
-  let packFrame = null, packOpts = null;   // the pack frame that runs the current guide, when the page is a pack
+  let packFrame = null, packOpts = null, packSpec = null, dialogTimer = 0;   // the pack frame that runs the current guide, when the page is a pack
+  /** An add-on may open its dialog in the app, over the pack. The pack cannot see it: the guide goes on in the dialog, and back when it closes. */
+  function watchDialog(i) {
+    clearInterval(dialogTimer);
+    if (i < 0) return;
+    const target = clean(packSpec)?.steps[i]?.target;
+    if (target) dialogTimer = setInterval(() => {
+      const top = host();
+      if (!packFrame) { clearInterval(dialogTimer); return; }
+      if (top === document.body || !findIn(top, target)) return;
+      const spec = packSpec, opts = packOpts;
+      packOpts = null; stopAll();   // handed over, not ended
+      start(spec, { ...opts, at: i, home: (n) => { run.onEnd = null; stop(); runHere(spec, { ...opts, at: n }); } });
+    }, 250);
+  }
   function viewFrame() {
     const view = document.getElementById("view");
     return view && [...view.querySelectorAll("iframe[data-pack-frame]")].find((f) => f.getClientRects().length) || null;
@@ -421,7 +455,7 @@
     stopAll();
     const frame = viewFrame();
     if (!frame) return start(spec, opts);
-    packFrame = frame; packOpts = opts;
+    packFrame = frame; packOpts = opts; packSpec = spec;
     const message = { dayshirube: 1, guide: { spec, at: opts.at || 0, labels: opts.labels || {}, away: opts.away || [] } };
     for (let end = Date.now() + 8000; Date.now() < end && packFrame === frame; await wait(300)) {
       if (frame.dataset.guideAck === "1") return true;
@@ -430,6 +464,7 @@
     return frame.dataset.guideAck === "1";
   }
   function stopAll() {
+    clearInterval(dialogTimer);
     stop();
     if (packFrame) {
       const end = packOpts?.onEnd;
@@ -447,7 +482,7 @@
       parent.postMessage({ dayshirube: 1, guideAck: 1 }, "*");
       const tell = (data) => parent.postMessage({ dayshirube: 1, ...data }, "*");   // progress for the chat card
       if (run?.raw !== JSON.stringify(g)) {
-        start(g.spec, { ...g, onStep: (i) => tell({ guideStep: i }), onEnd: () => tell({ guideEnd: 1 }), onAway: (i) => tell({ guideAway: i }) });
+        start(g.spec, { ...g, onStep: (i) => tell({ guideStep: i }), onEnd: () => tell({ guideEnd: 1 }), onAway: (i) => tell({ guideAway: i }), onSeek: (i) => tell({ guideSeek: i }) });
         if (run) run.raw = JSON.stringify(g);
       }
     });
@@ -455,7 +490,8 @@
     addEventListener("message", (e) => {
       if (!e.data || e.data.dayshirube !== 1 || !packFrame || packFrame.contentWindow !== e.source) return;
       if (e.data.guideAck === 1) packFrame.dataset.guideAck = "1";
-      else if (Number.isInteger(e.data.guideStep)) { try { packOpts?.onStep?.(e.data.guideStep); } catch { /* closed */ } }
+      else if (Number.isInteger(e.data.guideSeek)) watchDialog(e.data.guideSeek);
+      else if (Number.isInteger(e.data.guideStep)) { clearInterval(dialogTimer); try { packOpts?.onStep?.(e.data.guideStep); } catch { /* closed */ } }
       else if (Number.isInteger(e.data.guideAway)) { const away = packOpts?.onAway; packFrame.dataset.guideAck = ""; packFrame = packOpts = null; try { away?.(e.data.guideAway); } catch { /* closed */ } }
       else if (e.data.guideEnd === 1) { const end = packOpts?.onEnd; packFrame.dataset.guideAck = ""; packFrame = packOpts = null; try { end?.(); } catch { /* closed */ } }
     });

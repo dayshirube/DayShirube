@@ -91,6 +91,47 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     await page.evaluate(() => guideRunner.stop());
     await pack.waitForFunction(() => !document.querySelector("[data-guide-ui]"));
 
+    // The pack draws its page again after loading: the light returns to the new button, and stays with it
+    const lit = () => pack.waitForFunction(() => {
+      const ring = document.querySelector('[data-guide-ui][aria-hidden="true"]'), at = document.getElementById("settings")?.getBoundingClientRect();
+      return at && ring?.style.opacity === "1" && Math.abs(ring.getBoundingClientRect().top - (at.top - 5)) < 2;
+    }, null, { polling: 50 });
+    const redraw = () => pack.evaluate(() => { document.getElementById("view").innerHTML = '<div style="height:120px"></div><button id="settings">取得・接続設定</button>'; });
+    await redraw();
+    await page.evaluate(() => { window.seen = [];
+      guideRunner.run({ steps: [{ target: "取得・接続設定", say: "ここを押します", next: "click" }, { target: "保存せずに点検", say: "窓の中を押します" }] },
+        { onStep: (i) => window.seen.push(i), onEnd: () => window.seen.push("end") }); });
+    await lit();
+    await pack.evaluate(() => { document.getElementById("view").innerHTML = "<p>読み込み中</p>"; });
+    await page.waitForTimeout(400);
+    await redraw();
+    await lit();
+
+    // An add-on opens its dialog in the app, over the pack: the guide goes on in it, returns when it closes, and comes again
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", '<p>保存せずに点検</p><dialog id="over"><button>保存せずに点検</button></dialog>');   // the chat beside it says the same words
+      window.over = () => document.getElementById("over").showModal();
+    });
+    const inDialog = page.locator('#over [data-guide-ui="1"][role="dialog"]');
+    await pack.locator("#settings").click();
+    await bubble.getByText("窓の中を押します").waitFor();
+    for (let round = 0; round < 2; round++) {
+      await page.evaluate(() => window.over());
+      await inDialog.getByText("窓の中を押します").waitFor();
+      await page.waitForFunction(() => {
+        const ring = document.querySelector('#over [data-guide-ui="1"][aria-hidden="true"]'), at = document.querySelector("#over button").getBoundingClientRect();
+        return ring?.style.opacity === "1" && Math.abs(ring.getBoundingClientRect().top - (at.top - 5)) < 2;
+      }, null, { polling: 50 });
+      await pack.waitForFunction(() => !document.querySelector('[data-guide-ui="1"]'));
+      if (round) break;
+      await page.evaluate(() => document.getElementById("over").close());
+      await bubble.getByText("窓の中を押します").waitFor();
+    }
+    assert.ok(!(await page.evaluate(() => window.seen)).includes("end"), "moving between the pack and the dialog is not the end");
+    await inDialog.getByRole("button", { name: "完了" }).click();
+    await page.waitForFunction(() => window.seen.at(-1) === "end" && !document.querySelector("[data-guide-ui]"));
+    await page.evaluate(() => document.getElementById("over").close());
+
     // A message from anything but the parent is ignored
     await pack.evaluate(() => window.postMessage({ dayshirube: 1, guide: { spec: { steps: [{ say: "偽物" }] } } }, "*"));
     await page.waitForTimeout(200);
