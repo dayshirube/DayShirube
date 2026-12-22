@@ -158,7 +158,7 @@ function meetingsFor(d) {
 // 祝日の表示名: 休暇（schedule_exceptions に「休」を含む予定がある日）は「休」、それ以外は「祝」
 function holLabel(d) {
   const x = (P.schedule_exceptions || []).find((e) => String(e.date).slice(0, 10) === iso(d) && /休/.test(e.title || ""));
-  return x ? { short: tr("休"), long: tr("休暇"), title: x.title } : { short: tr("祝"), long: tr("祝日"), title: tr("祝日") };
+  return x ? { short: tr("休"), long: tr("休暇"), title: x.title } : { short: tr("祝"), long: tr("祝日"), title: holidayName(d) || tr("祝日") };
 }
 
 // Due dates are promises unless the task says `due_type: target` (a self-set aim). Only promises count as overdue.

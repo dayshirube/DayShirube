@@ -50,7 +50,7 @@ Today’s schedule and what’s coming up.
 
 **Calendar**
 
-- Weeks start on Sunday. Week shows Monday to Friday; **Show weekends** adds Sunday and Saturday.
+- Weeks start on Sunday. Week shows Monday to Friday; **Show weekends** adds Sunday and Saturday. Saturdays are blue; Sundays and your days off are red.
 - In Week, drag a task onto a day to make a work block (with editing on).
 - Add events from other calendars with **ICS subscriptions** in Week or Month.
 

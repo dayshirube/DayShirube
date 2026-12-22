@@ -55,6 +55,26 @@ const launchChromium = require('./browser-launch.cjs');
       await page.locator('.day-col').first().waitFor();
       assert.equal(await page.evaluate(() => iso(addDays(pd(document.querySelector('.day-col').dataset.weekDate), D.ui.week_show_weekends ? 0 : -1))), first);
     }
+    // Sundays and holidays share one color, Saturdays have another, and weekdays keep the normal one (Nov 23 is a holiday)
+    const color = async selector => {
+      await page.locator(selector).first().waitFor();
+      return page.evaluate(selector => getComputedStyle(document.querySelector(selector)).color, selector);   // in one step: a redraw replaces the element
+    };
+    await page.goto(origin + '/?today=2026-11-25#/week');
+    await page.locator('[data-week-date="2026-11-23"]').waitFor();
+    const holiday = page.locator('[data-week-date="2026-11-23"] .day-head > div');
+    assert.equal(await holiday.getAttribute('title'), '勤労感謝の日');
+    const red = await color('[data-week-date="2026-11-23"] .dnum');
+    assert.notEqual(red, await color('[data-week-date="2026-11-24"] .dnum'));
+    await page.getByRole('tab', { name: '月', exact: true }).click();
+    const cell = day => color(`.cal-cell[data-day="2026-11-${day}"] .cal-num > b`);
+    assert.equal(await cell(23), red);
+    assert.equal(await cell(22), red);
+    assert.equal(await color('.cal-wd'), red);
+    const [saturday, weekday] = [await cell(21), await cell(24)];
+    assert.equal(new Set([red, saturday, weekday]).size, 3);
+    assert.equal(await color('.cal-wd:nth-child(7)'), saturday);
+    assert.equal(await cell(25), 'rgb(255, 255, 255)', 'today keeps its own mark');
     await page.goto(origin + '/#/week');
     await page.locator('.day-col').first().waitFor();
 

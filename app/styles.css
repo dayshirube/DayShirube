@@ -332,6 +332,7 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 .day-head { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 4px 8px; border-bottom: 1px solid var(--line); }
 .day-head .dnum { font-size: calc(22px * var(--fs, 1)); font-weight: 750; letter-spacing: -.02em; }
 .day-head .dwk { font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); font-weight: 600; }
+.day-head :is(.sun, .sat) { color: var(--day); }
 .day-col.is-today .dnum { color: var(--accent); }
 .mtg { display: flex; gap: 8px; font-size: calc(12px * var(--fs, 1)); padding: 4px 8px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); }
 .day-col.is-weekend .mtg { background: var(--surface); }
@@ -385,6 +386,7 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 .cal-cell.out > * { opacity: .38; }
 .cal-cell.weekend, .cal-cell.holiday { background: var(--surface-2); }
 .cal-cell.today { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.cal :is(.sun, .sat) { color: var(--day); }
 .cal-num { display: flex; align-items: center; justify-content: space-between; font-size: calc(13px * var(--fs, 1)); font-weight: 700; }
 .cal-cell.today .cal-num > b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; }
 .cal-hol { font-size: calc(10.5px * var(--fs, 1)); color: var(--critical); font-weight: 600; }

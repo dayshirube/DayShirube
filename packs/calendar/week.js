@@ -40,7 +40,7 @@ function viewWeek() {
       const hol = HOL.has(iso(d)); const office = (P.office_days || []).includes(WK[d.getDay()]);
       const weekend = d.getDay() === 0 || d.getDay() === 6;
       return `<div class="day-col reveal ${same(d, TODAY) ? "is-today" : ""} ${hol ? "is-holiday" : ""} ${weekend ? "is-weekend" : ""}" style="--i:${i}" data-week-date="${iso(d)}"${EDIT && d >= TODAY ? " data-week-drop" : ""}>
-        <div class="day-head"><div><span class="dnum">${d.getDate()}</span> <span class="dwk">${uiLanguage === "ja" ? WD[d.getDay()] + "曜" : uiWeekday(d)}</span></div>
+        <div class="day-head"><div title="${esc(holidayName(d))}"><span class="dnum ${dayTone(d)}">${d.getDate()}</span> <span class="dwk ${dayTone(d)}">${uiLanguage === "ja" ? WD[d.getDay()] + "曜" : uiWeekday(d)}</span></div>
           <span class="muted" title="${office ? tr("出社日") : tr("在宅")}">${hol ? `<span class="cal-hol" title="${esc(holLabel(d).title)}">${holLabel(d).long}</span>` : office ? I.building : ""}</span></div>
         ${hol || weekend ? "" : `<div title="${tr("会議 {0}分 / 稼働 {1}分", { 0: mtgMin, 1: dayLen })}"><div class="day-sec">${tr("会議 {0}h · {1}%", { 0: Math.round(mtgMin / 6) / 10, 1: load })}</div><div class="day-load"><i style="width:${load}%"></i></div></div>`}
         ${weekScheduleRows(d, blocks)}

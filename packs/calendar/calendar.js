@@ -30,7 +30,7 @@ function viewCalendar() {
     const googleEvents = googleCalendarEvents(monthGoogleCalendar, d);
     const subscribed = icsCalendarEvents(monthIcsCalendar, d);
     cells.push(`<div class="cal-cell ${d.getMonth() !== m.getMonth() ? "out" : ""} ${d.getDay() % 6 === 0 ? "weekend" : ""} ${hol ? "holiday" : ""} ${same(d, TODAY) ? "today" : ""}" data-day="${iso(d)}">
-      <div class="cal-num"><b>${d.getDate()}</b>${hol ? `<span class="cal-hol" title="${esc(holLabel(d).title)}">${holLabel(d).short}</span>` : mts.length ? `<span class="cal-mt" title="${tr("会議 {0}件", { 0: mts.length })}">${I.users}${mts.length}</span>` : ""}</div>
+      <div class="cal-num"><b class="${dayTone(d)}" title="${esc(holidayName(d))}">${d.getDate()}</b>${hol ? `<span class="cal-hol" title="${esc(holLabel(d).title)}">${holLabel(d).short}</span>` : mts.length ? `<span class="cal-mt" title="${tr("会議 {0}件", { 0: mts.length })}">${I.users}${mts.length}</span>` : ""}</div>
       ${pd_.map((p) => `<div class="cal-chip" style="--pc:${p.color}" title="${tr("{0}（大枠の期限）", { 0: esc(p.name) })}"><span class="dot"></span><span>${esc(p.short || p.name)} 〆</span></div>`).join("")}
       ${due.slice(0, 3).map((t) => `<div class="cal-chip" style="--pc:${t.project.color};${t.status === "done" ? "opacity:.5;text-decoration:line-through" : ""}" title="${esc(t.id)} ${esc(t.title)}"><span class="dot"></span><span>${esc(t.title)}</span></div>`).join("")}
       ${due.length > 3 ? `<div class="cal-more">${tr("+{0}件", { 0: due.length - 3 })}</div>` : ""}
@@ -55,7 +55,7 @@ function viewCalendar() {
   `)}
   <section class="panel reveal" style="--i:1">
     <div class="cal-wrap ${dir < 0 ? "from-left" : ""}">
-      <div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="cal-wd">${uiWeekday(addDays(first, i))}</div>`).join("")}${cells.join("")}</div>
+      <div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="cal-wd ${["sun", "", "", "", "", "", "sat"][i]}">${uiWeekday(addDays(first, i))}</div>`).join("")}${cells.join("")}</div>
     </div>
   </section>`;
 }

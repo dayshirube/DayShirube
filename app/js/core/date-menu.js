@@ -49,6 +49,7 @@
   const holiday = (d) => (locale().startsWith("ja") && japan(d.getFullYear())[key(d)])
     || (typeof HOL !== "undefined" && HOL.has(key(d)) ? say("祝日・休暇") : "");
   const tone = (d) => holiday(d) || !d.getDay() ? "sun" : d.getDay() === 6 ? "sat" : "";
+  Object.assign(window, { holidayName: holiday, dayTone: tone });   // the calendar screens use the same names and colors
   const allowed = ({ input }, from, to = from) => (!input.min || to >= input.min) && (!input.max || from <= input.max);
 
   F.add("date", {
