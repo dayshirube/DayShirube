@@ -10,8 +10,9 @@ const context = vm.createContext({
 const evaluate = source => vm.runInContext(source, context);
 const catalogScripts = page => Array.from(page.matchAll(
   /src="(js\/(?:locales\/[\w-]+|core\/i18n|features\/(?:allowance-overview|spare-plans|chat-routing))\.js)"/g
-), ([, file]) => new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), {filename: file}));
-const desktopCatalog = catalogScripts(fs.readFileSync(path.join(root, "index.html"), "utf8"));
+), ([, file]) => Object.assign(new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), {filename: file}), {filename: file}));
+const desktop = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const desktopCatalog = catalogScripts(desktop);
 for (const script of desktopCatalog) script.runInContext(context);
 const mobile = fs.readFileSync(path.join(root, "m.html"), "utf8");
 const mobileCatalog = catalogScripts(mobile);
@@ -31,9 +32,11 @@ const placeholders = text => (text.match(/\{\w+\}/g) || []).sort();
 const markers = text => (text.match(/[🔒🔑⚠🎯💬]/gu) || []).sort();
 assert.equal(codes.length, 10);
 const english = evaluate("UI_MESSAGES_EN");
+const desktopScripts = new Set(Array.from(desktop.matchAll(/src="(js\/[\w/-]+\.js)"/g), ([, file]) => path.join(root, file)));
+const phoneOnly = file => mobileScripts.has(file) && !desktopScripts.has(file);
 const translations = evaluate("UI_TRANSLATIONS");
 // Every Japanese message passed to tr() as a literal needs an English entry (and so, by the check above, all columns).
-const missing = [];
+const used = [];
 const scripts = directory => fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
   const file = path.join(directory, entry.name);
   if (entry.isDirectory()) return ["locales", "vendor"].includes(entry.name) ? [] : scripts(file);
@@ -59,7 +62,7 @@ for (const file of [...scripts(path.join(root, "js")), ...scripts(path.join(root
         const key = JSON.parse(literal.replace(/\\'/g, "'"));
         if (!compared && (/[\u3040-\u30ff\u4e00-\u9fff]/.test(key) || key === "、")) {
           if (mobileScripts.has(file)) mobileKeys.add(key);
-          if (!Object.hasOwn(english, key)) missing.push(`${path.relative(path.join(root, ".."), file)}: ${key}`);
+          used.push([file, key]);
         }
         i += literal.length - 1;
         continue;
@@ -70,6 +73,12 @@ for (const file of [...scripts(path.join(root, "js")), ...scripts(path.join(root
     }
   }
 }
+// The phone page has message files of its own. Their rows get the same checks, but a desktop script cannot rely on them.
+const desktopKeys = new Set(Object.keys(english));
+const desktopFiles = new Set(desktopCatalog.map(({filename}) => filename));
+for (const script of mobileCatalog) if (!desktopFiles.has(script.filename)) script.runInContext(context);
+const missing = used.filter(([file, key]) => !(phoneOnly(file) ? Object.hasOwn(english, key) : desktopKeys.has(key)))
+  .map(([file, key]) => `${path.relative(path.join(root, ".."), file)}: ${key}`);
 assert.deepEqual(missing, [], "Add these messages to app/js/locales");
 for (const key of Object.keys(english)) assert.ok(Object.hasOwn(translations, key), key);
 for (const key of ["勤務前", "月の勤怠", "雑談", "動画", "ダッシュボード", "ガント", "抜き書きを削除"]) {
@@ -154,10 +163,10 @@ for (const code of codes) {
   for (const key of Object.keys(english)) {
     const expected = code === "ja" ? key : code === "en" ? english[key] : translations[key][column];
     assert.equal(switched(key), expected, `Language switch ${code}: ${key}`);
-    assert.equal(desktopTr(key), expected, `Desktop ${code}: ${key}`);
+    if (desktopKeys.has(key)) assert.equal(desktopTr(key), expected, `Desktop ${code}: ${key}`);
   }
 }
-console.log(`Cold starts checked for ${codes.length} languages: ${Object.keys(english).length} desktop, ${mobileKeys.size} mobile messages`);
+console.log(`Cold starts checked for ${codes.length} languages: ${desktopKeys.size} desktop, ${mobileKeys.size} mobile messages`);
 
 for (const keys of [["許可", "拒否"], ["ログインが必要", "ログイン済み"], ["連携する", "解除する"],
                     ["確認なし（制限なし）", "確認なし（作業範囲内）", "範囲外の操作は確認"]]) {

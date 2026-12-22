@@ -400,6 +400,9 @@ for (const [key, [en, ...rest]] of Object.entries({
   "保存してオンにする": ["Save and enable", "保存并启用", "儲存並啟用", "저장하고 켜기", "Lưu và bật", "Guardar y activar", "Salvar e ativar", "Speichern und aktivieren", "Enregistrer et activer"],
   "AIを2つ以上選んでください": ["Select at least two AIs", "请选择至少两个 AI", "請選擇至少兩個 AI", "AI를 두 개 이상 선택하세요", "Chọn ít nhất hai AI", "Elige al menos dos IA", "Escolha pelo menos duas IAs", "Mindestens zwei KIs auswählen", "Choisissez au moins deux IA"],
   "接続と利用枠を確認できませんでした。もう一度お試しください。": ["Couldn’t check connections and quotas. Try again.", "无法确认连接和额度。请重试。", "無法確認連線和額度。請重試。", "연결과 한도를 확인하지 못했습니다. 다시 시도하세요.", "Không thể kiểm tra kết nối và hạn mức. Hãy thử lại.", "No se pudieron comprobar las conexiones y cuotas. Inténtalo de nuevo.", "Não foi possível verificar as conexões e cotas. Tente novamente.", "Verbindungen und Kontingente konnten nicht geprüft werden. Versuche es erneut.", "Impossible de vérifier les connexions et les quotas. Réessayez."],
+  // app/js/core/chat-browser.js: the app the AI is working in (PC and phone)
+  "{0} を操作中": ["Working in {0}", "正在操作 {0}", "正在操作 {0}", "{0} 조작 중", "Đang thao tác trên {0}", "Trabajando en {0}", "Trabalhando em {0}", "Arbeitet in {0}", "Travaille dans {0}"],
+  "{0} の操作": ["Work in {0}", "{0} 的操作", "{0} 的操作", "{0} 조작", "Thao tác trên {0}", "Acciones en {0}", "Ações em {0}", "Aktionen in {0}", "Actions dans {0}"],
 })) {
   UI_MESSAGES_EN[key] = en;
   if (typeof UI_TRANSLATIONS !== "undefined") UI_TRANSLATIONS[key] = rest;

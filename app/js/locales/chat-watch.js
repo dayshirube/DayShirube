@@ -12,8 +12,6 @@ for (const [key, [en, ...rest]] of Object.entries({
   "表示中": ["Live", "显示中", "顯示中", "표시 중", "Đang hiển thị", "En vivo", "Ao vivo", "Live", "En direct"],
   "{0}前の画面": ["{0} ago", "{0}前的画面", "{0}前的畫面", "{0} 전 화면", "{0} trước", "Hace {0}", "Há {0}", "Vor {0}", "Il y a {0}"],
   "テスト中のブラウザー": ["Browser under test", "测试中的浏览器", "測試中的瀏覽器", "테스트 중인 브라우저", "Trình duyệt đang kiểm thử", "Navegador en prueba", "Navegador em teste", "Browser im Test", "Navigateur en test"],
-  "{0} を操作中": ["Working in {0}", "正在操作 {0}", "正在操作 {0}", "{0} 조작 중", "Đang thao tác trên {0}", "Trabajando en {0}", "Trabalhando em {0}", "Arbeitet in {0}", "Travaille dans {0}"],
-  "{0} の操作": ["Work in {0}", "{0} 的操作", "{0} 的操作", "{0} 조작", "Thao tác trên {0}", "Acciones en {0}", "Ações em {0}", "Aktionen in {0}", "Actions dans {0}"],
   "画像ファイル": ["Image file", "图片文件", "圖片檔案", "이미지 파일", "Tệp hình ảnh", "Archivo de imagen", "Arquivo de imagem", "Bilddatei", "Fichier image"],
 })) {
   UI_MESSAGES_EN[key] = en;
