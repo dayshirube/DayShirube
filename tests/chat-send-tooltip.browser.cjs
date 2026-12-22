@@ -119,6 +119,8 @@ const launchChromium = require('./browser-launch.cjs');
     const groups = dialog.locator('.notify-history-list h4');
     assert.deepEqual(await groups.allTextContents(), ['確認が必要', 'ほかの通知']);
     assert.match(await items.last().textContent(), /週報を作る/);
+    assert.deepEqual(await items.locator('.notify-mark').evaluateAll(marks => marks.map(mark => mark.dataset.tone)), ['bad', 'ask', 'soon', 'done']);
+    assert.equal(await items.locator('.notify-mark svg').count(), 4);
     await filters.getByRole('button', { name: 'AI', exact: true }).click();
     assert.equal(await items.count(), 1);
     assert.match(await items.first().textContent(), /週報を作る/);

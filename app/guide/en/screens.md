@@ -220,6 +220,7 @@ Meetings, due dates, and AI chats that need approval or have finished are listed
 
 - Press one to open the event, task or chat it came from.
 - Approvals, deadlines and anything else waiting for you come first, under **Needs your attention**.
+- Colors and icons tell the kinds apart: red for failures and overdue tasks, orange for approvals, yellow for deadlines, green for finished work.
 - Each conversation takes one line, and reading it in Chat clears it from the bell too.
 - Reminders before a due date come on the last working day before it (Friday for something due Monday).
 - Choose sounds in [Settings → Notifications](#/settings?tab=notify) and check them with **Send a test notification**. If nothing arrives on a Mac, allow it in System Settings → Notifications.

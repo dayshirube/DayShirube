@@ -113,6 +113,14 @@ const ALLOWANCE_NOTIFICATION = "ai-allowance";
 const CLI_UPDATE_NOTIFICATION = "cli-update";
 const TASK_NOTIFICATION_LABELS = { "due-soon": "期限前", due: "期限当日", overdue: "期限超過", followup: "催促候補" };
 
+// [tone, icon] of each kind. The label says the same in words, so color is never the only cue.
+const NOTIFICATION_LOOKS = {
+  "chat-approval": ["wait", "shield"], "chat-failed": ["bad", "alert"], chat: ["done", "check"],
+  overdue: ["bad", "flag"], due: ["soon", "flag"], "due-soon": ["soon", "clock"], followup: ["ask", "send"],
+  meeting: ["event", "cal"], [DEPLETION_NOTIFICATION]: ["soon", "alert"],
+  [ALLOWANCE_NOTIFICATION]: ["info", "spark"], [CLI_UPDATE_NOTIFICATION]: ["info", "refresh"],
+};
+
 function notificationCategory(kind) {
   if (Object.hasOwn(TASK_NOTIFICATION_LABELS, kind)) return "task";
   if (kind === DEPLETION_NOTIFICATION) return "ai";
@@ -184,7 +192,9 @@ function paintNotificationHistory() {
       ? chatSess(item.link)?.title || item.title || tr("会話") : item.title;
     const detail = item.kind === "chat-failed" && !item.link ? tr("会話の作成前に失敗しました") : "";
     const deadline = item.kind === "due-soon" && item.due ? ` · ${esc(tr("期限 {0}", { 0: mdw(pd(item.due)) }))}` : "";
+    const [tone, icon] = NOTIFICATION_LOOKS[item.kind] || ["info", "bell"];
     return `<li><button type="button" class="notify-item${item.seen ? "" : " unread"}" data-notify-item="${esc(item.id)}">
+      <span class="notify-mark" data-tone="${tone}" aria-hidden="true">${I[icon]}</span>
       <small>${esc(tr(labels[item.kind]))}${deadline} · ${esc(format.format(new Date(item.created * 1000)))}${item.seen ? "" : ` · ${tr("未読")}`}</small>
       <b>${esc(title)}</b>
       ${item.alternative ? `<b>${esc(item.alternative.text)}</b>` : ""}

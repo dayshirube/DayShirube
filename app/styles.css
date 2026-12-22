@@ -2895,8 +2895,17 @@ button.chat-doc-crumb:hover { background: var(--surface-2); color: var(--accent)
 .notify-history-list li + li { margin-top:4px; }
 .notify-history-group h4 { margin:12px 0 4px; color:var(--ink-2); font-size:calc(12px * var(--fs, 1)); font-weight:600; }
 .notify-history-group:first-child h4 { margin-top:0; }
-.notify-item { display:grid; gap:3px; width:100%; padding:8px 10px; text-align:start; overflow-wrap:anywhere; border-radius:8px; }
+.notify-item { display:grid; grid-template-columns:28px minmax(0, 1fr); column-gap:10px; row-gap:3px; width:100%; padding:8px 10px; text-align:start; overflow-wrap:anywhere; border-radius:8px; }
+.notify-item > :not(.notify-mark) { grid-column:2; }
 .notify-item:is(:hover,.unread) { background:var(--accent-soft); }
+.notify-mark { --tone:var(--ink-2); grid-area:1 / 1 / span 2; align-self:center; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--tone) 16%, var(--surface)); color:color-mix(in srgb, var(--tone) 80%, var(--ink)); }
+.notify-mark svg { width:15px; height:15px; }
+.notify-mark[data-tone="bad"] { --tone:var(--critical); }
+.notify-mark[data-tone="wait"] { --tone:var(--c2); }
+.notify-mark[data-tone="soon"] { --tone:var(--c4); }
+.notify-mark[data-tone="ask"] { --tone:var(--c7); }
+.notify-mark[data-tone="event"] { --tone:var(--c1); }
+.notify-mark[data-tone="done"] { --tone:var(--good); }
 .notify-item small, [data-notify-history-status] { color:var(--ink-2); font-size:calc(12px * var(--fs, 1)); }
 [data-notify-history-status]:empty { display:none; }
 .foot-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
