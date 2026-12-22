@@ -75,6 +75,11 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(new Set([red, saturday, weekday]).size, 3);
     assert.equal(await color('.cal-wd:nth-child(7)'), saturday);
     assert.equal(await cell(25), 'rgb(255, 255, 255)', 'today keeps its own mark');
+    // January 2027 needs a sixth week, and its last row is full; January 1 is a day off without listing it in the profile
+    await page.goto(origin + '/?today=2027-01-12#/calendar');
+    await page.locator('.cal-cell.holiday[data-day="2027-01-01"] .cal-hol').waitFor();
+    assert.equal(await page.locator('.cal-cell').count(), 42);
+    assert.equal(await page.evaluate(() => isWork(pd('2027-01-01'))), false);
     await page.goto(origin + '/#/week');
     await page.locator('.day-col').first().waitFor();
 

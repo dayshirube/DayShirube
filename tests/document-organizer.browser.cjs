@@ -102,7 +102,7 @@ async function run() {
     }
     await page.locator('#drawer.open [data-pack-install="document-organizer"]').click();
     const nav = page.locator('#nav a[data-route="document-organizer"]');
-    await nav.waitFor();
+    await nav.waitFor({ timeout: 45000 });   // the whole screen loads again after a pack is added
     const openPack = async () => {
       await page.mouse.move(5, 120);
       await page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).opacity === "1");
@@ -211,7 +211,13 @@ async function run() {
     }, null, { polling: 500 });
     await tab("pending").click();
     await button("この案を適用").click(); await confirm("適用する");
-    await page.getByRole("alert").filter({ hasText: "資料が提案時から変わりました。" }).waitFor();
+    const refusal = page.getByRole("alert").filter({ hasText: "資料が提案時から変わりました。" });
+    await refusal.waitFor();
+    const readAgain = page.waitForResponse(res => res.url().includes("/api/document-organizer?root="));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await readAgain;
+    await page.waitForTimeout(200);
+    assert.ok(await refusal.isVisible(), "the reason stays when the list is read again in the background");
     await button("見送る").click(); await confirm("見送る");
     await page.waitForFunction(() => document.querySelector('[data-org-tab="pending"] .org-seg-n')?.textContent === "0");
     assert.ok(fs.readFileSync(path.join(files, guide), "utf8").endsWith("編集中の追記\n"));
@@ -276,6 +282,12 @@ async function run() {
     assert.equal(fs.readFileSync(path.join(files, "tools/report_options.toml"), "utf8"), 'format = "csv"\n');
     fs.writeFileSync(path.join(files, "README.md"), "# 月次報告\n[集計用スクリプト](tools/monthly_export.sh)\n");
     await button("参照を再確認").click();
+    await page.locator(".org-detail").getByText("最新の参照確認").waitFor();
+    const listed = page.waitForResponse(res => res.url().includes("/api/document-organizer?root=") && res.url().includes("days="));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));   // the result also stays when the list is read again
+    await listed;
+    await page.waitForTimeout(200);
+    assert.ok(await button("この案を適用").isEnabled());
     await button("この案を適用").click(); await confirm("適用する");
     await page.waitForFunction(() => document.querySelector('[data-org-tab="pending"] .org-seg-n')?.textContent === "0");
     assert.ok(fs.existsSync(path.join(files, "tools/monthly_export.sh")));
@@ -379,6 +391,7 @@ async function run() {
     propose(handbook, {kind:"editorial", focus:"diagram", headline:"差し戻しの担当を明記", reason:"担当者が何を確認するかを図に加えます。", before:diagramBlock, after:newDiagram});
     propose(handbook, {kind:"editorial", focus:"diagram", headline:"図を読み込めない例", reason:"表示できるかを確認します。", before:diagramBlock,
       after:"\x60\x60\x60mermaid\nflowchart TD\n A[unfinished\n\x60\x60\x60"});
+    // The list may still be loading after the undo: returning to the window then must read it once more
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await tab("scan").click();
     await candidate.getByRole("button", {name:/差し戻しの担当を明記/}).click();

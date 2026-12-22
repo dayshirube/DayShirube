@@ -67,8 +67,16 @@ def to_date(v) -> dt.date | None:
 
 
 # ---------- 営業日計算 ----------
+def public_holidays_on(profile: dict) -> bool:
+    import public_holidays
+    return public_holidays.enabled(profile, load_ui()["language"])
+
+
 def holidays(profile: dict) -> set[dt.date]:
-    return {to_date(h) for h in (profile.get("holidays") or [])}
+    """Days that are not workdays: the profile's own days off and, unless turned off, Japan's public holidays."""
+    import public_holidays
+    own = {to_date(h) for h in (profile.get("holidays") or [])}
+    return own | public_holidays.days() if public_holidays_on(profile) else own
 
 
 def is_workday(d: dt.date, hol: set[dt.date]) -> bool:

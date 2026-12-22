@@ -201,6 +201,7 @@ function settingsProfile(p) {
       <dt>${tr("名前")}</dt><dd><input type="text" name="name" value="${esc(p.name)}" maxlength="40" required></dd>
       ${SET_PROFILE_PERIODS.map(([key, label]) => `<dt>${tr(label)}</dt>${settingsProfilePeriod(key, p[`${key}_start`], p[`${key}_end`])}`).join("")}
       <dt>${tr("出社日")}</dt><dd class="set-days">${SET_WD.map(([k, n], i) => `<label><input type="checkbox" name="office_days" value="${k}" ${p.office_days.includes(k) ? "checked" : ""}>${uiLanguage === "ja" ? n : uiWeekday(new Date(2024, 0, i + 1))}</label>`).join("")}</dd>
+      <dt>${tr("祝日")}</dt><dd class="set-holidays"><label class="ds-switch"><input type="checkbox" name="public_holidays" ${p.public_holidays ? "checked" : ""}><span class="ds-switch-track" aria-hidden="true"></span>${tr("日本の祝日を休日にする")}</label></dd>
       <dt>${tr("集中したい時間帯")}</dt><dd><input type="text" name="focus_time" value="${esc(tr(p.focus_time))}" maxlength="30" placeholder="${tr("午前")}"></dd>
       <dt>${tr("週の区切り")}</dt><dd>${settingsWeekEndPick(p.week_end)} <small class="sub">${tr("週報を締める日")}</small></dd>
       <dt>${tr("固定の会議")}</dt><dd>${p.meetings.length ? p.meetings.map((m) => `<div>${esc(settingsMeeting(m))}</div>`).join("") : `<span class="sub">${tr("なし")}</span>`}</dd>
@@ -310,6 +311,7 @@ function settingsQueueProfile(form, immediate) {
   const fields = new FormData(form);
   const draft = Object.fromEntries(fields);
   draft.office_days = fields.getAll("office_days");
+  draft.public_holidays = fields.has("public_holidays");
   // The two usual answers are shown translated and saved as the planner and the start screen know them
   draft.focus_time = ["午前", "午後"].find((x) => x === draft.focus_time || tr(x) === draft.focus_time) || draft.focus_time;
   const saved = SETTINGS.data.profile;

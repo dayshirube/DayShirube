@@ -501,7 +501,7 @@ def settings_overview() -> dict:
         gcal_target = None
     prefs.update(gcal_accounts=[row for row in gcal if row.get("index", 0) > 0], gcal_target=gcal_target)
     rows = chat_agents()
-    return {"profile": settings.profile_overview(prof, load_people_doc().get("me") or {}),
+    return {"profile": {**settings.profile_overview(prof, load_people_doc().get("me") or {}), "public_holidays": public_holidays_on(prof)},
             "prefs": prefs,
             "ai": settings.ai_overview(ROOT, prof, rows[0], usage),
             "chat": {"agents": rows, "max_running_options": settings.CHAT_RUNNING_CHOICES}}

@@ -47,6 +47,8 @@ const launchChromium = require('./browser-launch.cjs');
     await page.evaluate(() => { location.hash = '#/today'; });
     await markerIsInView();
 
+    // November 23 is a public holiday; this workspace works on it
+    await page.evaluate(() => api('/api/settings', { profile: { name: 'Test', work_start: '09:00', work_end: '17:30', lunch_start: '12:00', lunch_end: '13:00', public_holidays: false } }));
     await page.goto(origin + '/?today=2026-11-23&now=11:45#/today');
     await markerIsInView();
     await page.locator('[data-vday="2026-11-24"]').click();

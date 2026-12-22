@@ -126,7 +126,9 @@ def summary(day: dt.date) -> str:
     out = [f"# タスクサマリ {day:%Y-%m-%d}({WEEKDAYS_JA[day.weekday()]})"]
 
     if not is_workday(day, hol):
-        out.append("\n> ⚠ この日は休日です。")
+        import public_holidays
+        name = public_holidays.name(day) if day in hol else ""
+        out.append(f"\n> ⚠ この日は休日です{f'（{name}）' if name else ''}。")
     elif WEEKDAYS[day.weekday()] in (profile.get("office_days") or []):
         out.append("\n> 🏢 出社日")
 

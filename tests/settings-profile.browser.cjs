@@ -121,6 +121,20 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await input("work_end").inputValue(), "24:00");
     assert.equal(await input("breakfast_start").inputValue(), "07:00");
     assert.equal(await input("dinner_end").inputValue(), "20:00");
+    // Japan's public holidays are days off until the switch is turned off
+    const newYear = `${new Date().getFullYear()}-01-01`;
+    const dayOff = () => page.evaluate((day) => HOL.has(day), newYear);
+    assert.equal(await input("public_holidays").isChecked(), true);
+    assert.equal(await dayOff(), true);
+    await input("public_holidays").uncheck();
+    await page.waitForFunction((day) => !HOL.has(day), newYear);
+    await page.reload();
+    await form.waitFor();
+    assert.equal(await input("public_holidays").isChecked(), false);
+    assert.equal(await dayOff(), false);
+    await input("public_holidays").check();
+    await page.waitForFunction((day) => HOL.has(day), newYear);
+    await status.filter({ hasText: /^保存しました$/ }).waitFor();
 
     await page.goto(origin + "/?today=2026-11-28&now=06:00#/today");
     await page.locator('[data-today-view="personal"]').click();

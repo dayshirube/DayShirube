@@ -49,7 +49,7 @@ async function run() {
     ]);
     assert.ok(install.ok(), "パックを有効にする応答 " + install.status());
     const careerNav = page.locator('#nav a[data-route="career"]');
-    await careerNav.waitFor();
+    await careerNav.waitFor({timeout: 45000});   // the whole screen loads again after a pack is added
     await page.locator(".sidebar-dock").hover({position:{x:3,y:150}});
     await careerNav.click();
     assert.ok(fs.existsSync(path.join(ws, ".agents/skills/career/SKILL.md")));
@@ -66,6 +66,11 @@ async function run() {
     const until = async (check, message) => {
       for (let i = 0; i < 60; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 100)); }
       assert.fail(message);
+    };
+    // A dialog's close event, which returns the focus, comes after the dialog is hidden
+    const focused = async target => {
+      for (let i = 0; i < 40; i++) { if (await target.evaluate(el => el === el.ownerDocument.activeElement)) return true; await page.waitForTimeout(50); }
+      return false;
     };
     const closed = () => frame.locator("#editor").waitFor({state: "hidden"});
     const save = async () => { await button("保存").click(); await closed(); };
@@ -281,7 +286,7 @@ async function run() {
     await evidence.click();
     await frame.getByRole("dialog", {name:"サービス改善の企画を担当"}).waitFor();
     await page.keyboard.press("Escape");
-    assert.equal(await evidence.evaluate(el=>el === el.ownerDocument.activeElement), true);
+    assert.equal(await focused(evidence), true);
 
     await frame.locator(".examples summary").click();
     await button("企画・調査担当").click();
@@ -450,7 +455,7 @@ async function run() {
     await untagged.click();
     await frame.getByRole("dialog", {name:"書店の売場を担当"}).waitFor();
     await page.keyboard.press("Escape");
-    assert.equal(await untagged.evaluate(el => el === el.ownerDocument.activeElement), true);
+    assert.equal(await focused(untagged), true);
     await button("スキルの棚卸し（9種類）").click();
     assert.equal(await frame.locator(".skill-row").count(), 9);
     await frame.locator('[data-skill="文書化"]').click();
@@ -556,10 +561,10 @@ async function run() {
     assert.equal(saved().events[1].note, "別画面で書いた成果");
     assert.equal(saved().events[1].reason, ratingEvents[1].reason);
     assert.equal(await frame.locator("#plot .mot-provisional").count(), 1);
-    assert.equal(await rating.evaluate(el => el === el.ownerDocument.activeElement), true);
+    assert.equal(await focused(rating), true);
     await button("未入力の経験へ →").click();
     const visitor = frame.locator('[data-chart-event="sample-3"]');
-    assert.equal(await visitor.evaluate(el => el === el.ownerDocument.activeElement), true);
+    assert.equal(await focused(visitor), true);
     await page.keyboard.press("ArrowUp");
     await until(() => saved().events[3].score === 3.5, "仮の3から↑で3.5");
     await frame.locator('[data-chart-event="sample-3"][aria-valuenow="3.5"]').waitFor();

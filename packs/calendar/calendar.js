@@ -23,7 +23,7 @@ function viewCalendar() {
   const cells = [];
   for (let i = 0; i < 42; i++) {
     const d = addDays(first, i);
-    if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+    if (i === 35 && d.getMonth() !== m.getMonth()) break;   // the sixth week is shown whole or not at all
     const due = ts.filter((t) => same(t.dueD, d)).sort(sortTasks);
     const mts = meetingsFor(d).filter((m) => !m.off); const hol = HOL.has(iso(d));   // 休み（有給など）は会議に数えない
     const pd_ = projDue.filter((p) => p.due === iso(d));

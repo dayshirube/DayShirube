@@ -10,7 +10,8 @@
   const layout = { paths: new Set(), category: "all", query: "", asking: false };
   const state = { folders: null, root: sessionStorage.getItem("organizer-folder") || "", days: 90, offset: 0,
     tab: sessionStorage.getItem("organizer-tab") === "scan" ? "scan" : "layout", focus: "all",
-    board: null, selected: "", error: "", busy: false, seq: 0 };
+    board: null, selected: "", error: "", refusal: "", busy: false, again: false, seq: 0,
+    impacts: {} };   // proposal id → the latest check of its references, kept when the list is read again (the server checks once more when applying)
   const root = () => state.folders?.find(f => f.id === state.root);
   function repaint() {
     if (route() !== page) return;
@@ -83,7 +84,10 @@
     } catch (e) {
       if (seq === state.seq) { state.board = null; state.error = e.message; }
     } finally {
-      if (seq === state.seq) { state.busy = false; repaint(); }
+      if (seq === state.seq) {
+        state.busy = false; repaint();
+        if (state.again) { state.again = false; refreshQuietly(); }
+      }
     }
   }
 
@@ -120,13 +124,13 @@
 
   function impactList(row) {
     if (row.kind !== "relocate") return "";
-    const found = row.liveImpacts ?? row.impacts ?? [];
+    const latest = state.impacts[row.id], found = latest ?? row.impacts ?? [];
     const location = i => {
       const label = i.path + (i.line ? ":" + i.line : "");
       return !i.path.startsWith("workspace/") && !i.path.split("/").some(part => part.startsWith("."))
         ? sourceLink(i.path, label) : `<code>${esc(label)}</code>`;
     };
-    return `<section class="org-evidence"><h4>${tr(row.liveImpacts ? "最新の参照確認" : "提案時の参照確認")}</h4>
+    return `<section class="org-evidence"><h4>${tr(latest ? "最新の参照確認" : "提案時の参照確認")}</h4>
       ${found.length ? `<ul>${found.map(i => `<li>${location(i)} · ${esc(tr(i.reason))}</li>`).join("")}</ul>
       <p>${tr("参照元を整えてから再確認してください。")}</p>` : `<p>${tr("調査範囲で移動に影響する参照は見つかりませんでした。")}</p>`}
       ${row.status === "pending" ? btn("impact", "参照を再確認") : ""}</section>`;
@@ -147,7 +151,7 @@
     const original = moves(row) && row.status === "applied" ? row.to : row.path;
     const actions = [];
     if (row.status === "pending") actions.push(btn("dismiss", "見送る"));
-    const blocked = row.status === "pending" && (row.liveImpacts ?? row.impacts)?.length > 0;
+    const blocked = row.status === "pending" && (state.impacts[row.id] ?? row.impacts)?.length > 0;
     if (["pending", "applying"].includes(row.status)) {
       const diagram = row.kind === "editorial" && row.mode === "edit" && /^\s*\x60{3}mermaid\s*$/im.test(row.after);
       const apply = btn("apply", recordsOnly(row) ? "確認結果を記録" : "この案を適用", true, blocked || diagram);
@@ -177,7 +181,7 @@
         [30, 90, 180, 365].map(n => [String(n), tr("{0} 日", {0:n})])) : ""}
       ${workspace && state.tab === "scan" ? `<button class="btn primary" data-org="ask" ${!data || state.busy || !data.total ? "disabled" : ""}>${I.spark}${tr("まとめて診断を頼む")}</button>` : ""}</div></div>
       <div class="panel org-panel">
-      ${state.error ? `<p role="alert" class="org-error">${esc(state.error)}</p>` : ""}
+      ${[state.refusal, state.error].filter(Boolean).map(text => `<p role="alert" class="org-error">${esc(text)}</p>`).join("")}
       ${state.busy ? DSUI.loading("rows", tr("資料を確認しています…")) : !workspace ? empty("ワークスペースに data/docs を作るか、作業フォルダを登録してください。")
         : data ? (state.tab === "layout" ? layoutList(data.layout) : state.tab === "scan" ? candidateList(data) : review(data)) : ""}</div></section>`;
   }
@@ -204,7 +208,7 @@
       DSUI.toast(tr({ apply: recordsOnly(row) ? "確認結果を記録しました" : "提案を適用しました", dismiss: "提案を見送りました", undo: "元に戻しました" }[action]));
       if (key === state.root) await load();
     } catch (e) {
-      if (key === state.root) { state.error = e.message; repaint(); }
+      if (key === state.root) { state.refusal = e.message; repaint(); }
     }
   }
 
@@ -218,17 +222,16 @@
       const text = `organize-documents の「リポジトリ構成」の手順に従う。ワークスペースで python3 tools/tasks.py organize-docs selection ${folder.id} ${selection} を実行すると、本人が選んだファイルと版が読める。選択範囲で Bridge 標準・固定パス・コードと設定の参照を照合し、妥当な移動だけを kind=relocate、selection=${selection} として一件ずつ propose に登録する。手順は organize-docs guide で読める。原本を編集・移動せず、「確認待ち」を案内する。`;
       await DSUI.chat(text, { title: tr("リポジトリ構成") + " · " + folder.name });
     } catch (e) {
-      if (folder.id === state.root) state.error = e.message;
+      if (folder.id === state.root) state.refusal = e.message;
     } finally { layout.asking = false; repaint(); }
   }
 
   async function refreshImpact(id) {
-    const key = state.root, row = state.board?.rows.find(r => r.id === id);
-    if (!row) return;
+    const key = state.root;
     try {
       const result = await api(endpoint + "?" + new URLSearchParams({root: key, impact: id}));
-      if (key === state.root) { row.liveImpacts = result.impacts; state.error = ""; repaint(); }
-    } catch (e) { if (key === state.root) { state.error = e.message; repaint(); } }
+      if (key === state.root) { state.impacts[id] = result.impacts; repaint(); }
+    } catch (e) { if (key === state.root) { state.refusal = e.message; repaint(); } }
   }
 
   document.addEventListener("change", e => {
@@ -265,6 +268,7 @@
 
   document.addEventListener("click", e => {
     const b = e.target.closest(".org button"); if (!b) return;
+    if (!b.matches("[data-chat-pick]")) state.refusal = "";   // why something was refused stays until the next press, also through background reads
     if (b.dataset.orgPick) { choose(b); return; }
     if (b.dataset.orgTab) { if (b.dataset.orgTab !== state.tab) switchTab(b.dataset.orgTab); return; }
     if (b.dataset.orgId) { state.selected = b.dataset.orgId; repaint(); return; }
@@ -290,7 +294,8 @@
   }
   // 開いたままチャットで提案が増えたときは、画面に戻ったときに静かに読み直す
   const refreshQuietly = () => {
-    if (route() === page && SERVED && !state.busy && state.folders && !document.querySelector(".org .chat-pick.open")) load(true, true);
+    if (state.busy) { state.again = true; return; }   // what is being read may be older than the return to this window
+    if (route() === page && SERVED && state.folders && !document.querySelector(".org .chat-pick.open")) load(true, true);
   };
   window.addEventListener("focus", refreshQuietly);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshQuietly(); });

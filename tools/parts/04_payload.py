@@ -212,6 +212,15 @@ def save_ui(req: dict) -> dict:
     return d
 
 
+def _screen_holidays(profile: dict) -> list[str]:
+    """The profile's days off, plus the public holidays around this year (the screens treat both as days off)."""
+    import public_holidays
+    year = dt.date.today().year
+    own = {str(h) for h in profile.get("holidays") or []}
+    near = public_holidays.days(year - 2, year + 3) if public_holidays_on(profile) else ()
+    return sorted(own | {day.isoformat() for day in near})
+
+
 def build_app() -> Path:
     import packs
     import personal_schedule
@@ -233,7 +242,7 @@ def build_app() -> Path:
     payload = {
         "initial_work": {"day": setup.get("day"), "tasks": initial_tasks},
         "generated_at": dt.datetime.now().isoformat(timespec="minutes"),
-        "profile": _jsonable(profile),
+        "profile": {**_jsonable(profile), "holidays": _screen_holidays(profile)},
         "projects": _jsonable(projects),
         "people": _jsonable(load_people()),
         "contacts": _jsonable(load_contacts()),

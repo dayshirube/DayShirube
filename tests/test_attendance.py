@@ -23,7 +23,7 @@ class Attendance(unittest.TestCase):
             p = patch.object(target, value, self.root)
             p.start()
             self.addCleanup(p.stop)
-        p = patch.object(tasks, "load_profile", lambda: {"office_days": ["fri"], "holidays": ["2026-12-31"]})
+        p = patch.object(tasks, "load_profile", lambda: {"office_days": ["fri"], "holidays": ["2026-12-31"], "public_holidays": False})
         p.start()
         self.addCleanup(p.stop)
         self.today = date.today().isoformat()

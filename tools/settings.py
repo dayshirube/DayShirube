@@ -140,6 +140,8 @@ def save_profile(data: Path, req: dict) -> None:
     for meal, (start, end) in meals.items():
         set_value(prof, [meal], f"{{start: {q(start)}, end: {q(end)}}}" if start else "null")
     set_value(prof, ["office_days"], "[" + ", ".join(days) + "]")
+    if isinstance(req.get("public_holidays"), bool):
+        set_value(prof, ["public_holidays"], "true" if req["public_holidays"] else "false")
     set_value(prof, ["preferences", "focus_time"], q(focus))
     set_value(prof, ["week_end"], wend)
     set_value(data / "people.yaml", ["me", "name"], q(name))
