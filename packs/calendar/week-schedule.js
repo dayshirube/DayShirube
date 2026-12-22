@@ -29,7 +29,7 @@ function weekScheduleRows(day, blocks) {
   return `<div class="week-schedule">
     ${blocks.map((b) => {
       const time = b.allDay ? tr("終日") : `${esc(b.start)}–${esc(b.end)}`;
-      const title = esc(splitKind(b.title)[1]);
+      const title = esc(planTitle(splitKind(b.title)[1]));
       const content = `<span class="week-slot-time">${time}</span><span class="week-slot-title">${title}</span>`;
       const work = b.index != null && /^(🎯|💬)/u.test(b.title);
       if (editable && work) return `<button type="button" class="week-slot work" data-week-block="${b.index}" draggable="true" title="${tr("作業枠を移動")}">${content}</button>`;
@@ -65,7 +65,7 @@ function openWeekSchedule(date, { id, source } = {}) {
   dlg.setAttribute("aria-label", title);
   dlg.innerHTML = `<form>
     <h3>${title}</h3>
-    ${source ? `<div>${esc(splitKind(source.title)[1])}</div>` :
+    ${source ? `<div>${esc(planTitle(splitKind(source.title)[1]))}</div>` :
       `<label>${tr("タスク")}<select name="id" aria-label="${tr("タスク")}" required><option value="">${tr("タスクを選ぶ")}</option>
         ${options.map((task) => `<option value="${esc(task.id)}">${esc(task.id)} ${esc(task.title)}</option>`).join("")}
       </select></label>`}

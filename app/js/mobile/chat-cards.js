@@ -183,7 +183,7 @@ const mCards = (() => {
     const spec = chatReview.parse("dayplan", src);
     if (!spec) return false;
     const day = spec.date, blocks = (D?.daily?.[day]?.blocks || []).filter((b) => b.start && b.end).map((b) => ({ ...b }));
-    const name = (b) => splitKind(b.title)[1], live = (b) => !/不参加/.test(b.title);
+    const name = (b) => planTitle(splitKind(b.title)[1]), live = (b) => !/不参加/.test(b.title);
     if (!blocks.some(live)) { el.innerHTML = head(IC.cal, tr("もしも時間割"), day) + `<p class="m-card-note">${tr("この日の時間割はありません")}</p>`; return; }
     const end = hm(prof().work_hours?.end || "17:30"), outside = chatSchedule.anchors(day, blocks);
     const locks = new Set(blocks.flatMap((b, i) => (chatSchedule.fixed(b) || hm(b.end) > end ? [i] : [])));

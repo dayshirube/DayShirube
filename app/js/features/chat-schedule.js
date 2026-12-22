@@ -3,7 +3,7 @@
 
 const chatSchedule = (() => {
   const bounds = b => ({ s: hm(b.start), e: hm(b.end), title: b.title });
-  const label = b => splitKind(b.title)[1];
+  const label = b => planTitle(splitKind(b.title)[1]);
   const fixed = b => /🗓|会議|面談|打ち合わせ|定例|休憩|昼休み|lunch|meeting|team sync/i.test(b.title);
   const skipped = b => /不参加/.test(b.title);
   const overlap = (a, b) => a.s < b.e && b.s < a.e;
@@ -24,7 +24,7 @@ const chatSchedule = (() => {
     const fixedAfter = current.slice(at + 1).filter(b => locks.has(b.i));
     const held = [...external, ...fixedAfter, ...current.slice(0, at)].sort((a,b) => a.s - b.s);
     const hit = held.find(b => overlap(b, next));
-    if (hit) return { error: tr("固定予定と重なります · {0}", {0: hit.title}) };
+    if (hit) return { error: tr("固定予定と重なります · {0}", {0: planTitle(hit.title)}) };
     let finish = next.e;
     const work = [next];
     for (const b of current.slice(at + 1)) {
@@ -54,7 +54,7 @@ const chatSchedule = (() => {
     const all = [...result.current, ...result.proposed], start = Math.min(...all.map(x => x.s)), end = Math.max(...all.map(x => x.e));
     const pct = m => (m - start) * 100 / (end - start);
     const row = (name, items) => `<div class="ct-track"><small>${tr(name)}</small><div>${items.map(b =>
-      `<span class="ct-slot tone${b.i !== target && locks.has(b.i) ? 4 : b.i % 4}" title="${esc(b.title)} ${fmtHM(b.s)}–${fmtHM(b.e)}" style="left:${pct(b.s)}%;width:${pct(b.e) - pct(b.s)}%">${esc(label(b))}</span>`).join("")}</div></div>`;
+      `<span class="ct-slot tone${b.i !== target && locks.has(b.i) ? 4 : b.i % 4}" title="${esc(planTitle(b.title))} ${fmtHM(b.s)}–${fmtHM(b.e)}" style="left:${pct(b.s)}%;width:${pct(b.e) - pct(b.s)}%">${esc(label(b))}</span>`).join("")}</div></div>`;
     const ticks = [];
     for (let m = start + 60; m < end - 29; m += 60) {
       if (end - start <= 360 || (m - start) % 180 === 0) ticks.push(`<small style="left:${pct(m)}%">${fmtHM(m)}</small>`);
@@ -144,7 +144,7 @@ const chatSchedule = (() => {
       const available = next ? Math.min(n, Math.max(0, next.s - now - 5)) : n;
       const picks = TASKS.filter(t => isActive(t) && t.status !== "waiting" && t.estimate_h > 0 && Math.ceil(60 * t.estimate_h) <= available).sort(sortTasks).slice(0,5);
       body.innerHTML = `<div class="ct-row"><div data-span></div><b class="ct-big">${tr("使える時間 {count}分", { count: available })}</b>
-        ${next ? `<small class="ds-muted">${esc(fmtHM(next.s) + " " + next.title)}</small>` : ""}</div>
+        ${next ? `<small class="ds-muted">${esc(fmtHM(next.s) + " " + planTitle(next.title))}</small>` : ""}</div>
         ${!available ? DSUI.empty({ icon: I.clock, title: tr("今は予定の時間です") })
           : picks.length ? `<div class="ct-list">${picks.map(t => `<button type="button" class="ct-item" data-task="${esc(t.id)}"><small class="ct-min">${uiMinutes(Math.ceil(t.estimate_h * 60))}</small><span>${esc(t.next_action || t.title)}</span></button>`).join("")}</div>`
           : DSUI.empty({ icon: I.clock, title: tr("見積が収まるタスクはありません") })}

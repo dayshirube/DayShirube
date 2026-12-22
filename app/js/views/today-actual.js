@@ -75,7 +75,7 @@ const isAllDay = (b) => b.s <= 0 && b.e >= 24 * 60;
 function allDayBar(plan, mts) {
   const xs = [...(plan?.blocks || []).map((b) => ({ s: hm(b.start), e: hm(b.end), title: b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, "") })), ...mts]
     .filter(isAllDay).map((x) => x.title).filter((t, i, a) => a.indexOf(t) === i);
-  return xs.length ? `<div class="tl-allday"><span>${tr("終日")}</span>${xs.map((t) => `<b class="${ACT_REST.test(t) ? "rest" : ""}">${esc(t)}</b>`).join("")}</div>` : "";
+  return xs.length ? `<div class="tl-allday"><span>${tr("終日")}</span>${xs.map((t) => `<b class="${ACT_REST.test(t) ? "rest" : ""}">${esc(planTitle(t))}</b>`).join("")}</div>` : "";
 }
 
 function timelineColumns(day, planHtml, { rest, scrollAttrs, minutePx = ACT_PX, allDay = "", hiddenActual = [] }) {

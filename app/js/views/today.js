@@ -66,7 +66,7 @@ function nowPanel() {
   const S = nowState(), { cur, next, now, plan } = S;
   const morningDone = /朝の確認[:：]\s*済/.test(plan?.meta || "");
   const reviewDone = !!plan?.review;
-  const label = (b) => esc(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""));
+  const label = (b) => esc(planTitle(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, "")));
   const icon = (k) => ({ meeting: I.cal, comm: I.note, focus: I.target, review: I.log, weekly: I.note, lunch: I.moon }[k] || I.clock);
   const acts = [];
   const banded = plan?.blocks?.length && (isPlanDraft(plan) || morningPending());   // the band above already offers "AI と直す" (features/plan-draft.js)
@@ -280,13 +280,13 @@ function timeline(plan, mts, day = TODAY) {
     const personalEdit = b.personalId && SERVED && day >= TODAY && !D.personal_schedule_error;
     const tag = personalEdit ? "button" : "div";
     const period = `${fmtHM(b.s0)}–${fmtHM(b.e0)}`;
-    const editAttrs = personalEdit ? `type="button" data-personal-edit="${esc(b.personalId)}" aria-label="${esc(tr("{title}を編集（{time}）", { title: b.title, time: period }))}"`
+    const editAttrs = personalEdit ? `type="button" data-personal-edit="${esc(b.personalId)}" aria-label="${esc(tr("{title}を編集（{time}）", { title: planTitle(b.title), time: period }))}"`
       : b.task ? `data-task="${esc(b.task.id)}"` : "";
     const notes = /meeting/.test(b.type) ? (D.meeting_notes || []).filter((n) => n.date === iso(day) && n.start === fmtHM(b.s)) : [];
     const noteHtml = notes.map((n) => n.minutes ? `<button class="tl-note" data-doc="${esc(n.minutes)}" title="${tr("議事録を開く")}">${I.note}${tr("議事録")}</button>` : `<button class="tl-note" data-memo-go="${esc(n.memo)}" data-src="${esc(n.source || "")}" title="${n.source ? tr("この会議の {0} の要約（整理待ち）", { 0: recapLabel(n.source) }) : tr("この会議のメモ（未整理）")}">${I.edit}${n.source ? tr("要約") : tr("メモ")}</button>`).join("");
     html += `<${tag} class="tl-block reveal ${b.type} ${short ? "short" : ""} ${cur ? "current" : ""} ${past ? "past" : ""}" data-s="${b.s0}" data-e="${b.e0}" style="top:${(b.s - start) * PX + 1}px;height:${h}px;${b.lanes > 1 ? `left:calc(${(b.lane / b.lanes) * 100}% + ${b.lane ? 3 : 0}px);right:auto;width:calc(${100 / b.lanes}% - ${b.lane ? 3 : 0}px - ${b.lane < b.lanes - 1 ? 3 : 0}px);` : ""}--i:${i};${b.task ? `--pc:${b.task.project.color}` : ""}" ${editAttrs} ${ed ? `data-bi="${b.bi}"` : ""} ${b.type === "free" ? `data-free="${b.s}-${b.e}"` : ""}>
       <span class="tl-time">${period}${b.task ? `<span class="task-id">${b.task.parentT ? `${esc(b.task.parentT.id)} › ` : ""}${esc(b.task.id)}</span>` : ""}</span>
-      <span class="tl-title">${esc(b.title)}${noteHtml}${ed && !b.task && !b.type && !/空き/.test(b.title) ? `<button class="tl-note tl-link" data-tl-link="${b.bi}" title="${tr("この枠にタスクを付ける（付けた枠の時間が、見積と実績に数えられます）")}">${I.plus}${tr("タスク")}</button>` : ""}</span>${b.action ? `<div class="tl-action">${md(b.action)}</div>` : ""}${ed ? `<i class="tl-resize" title="${tr("ドラッグで終了時刻を変更")}"></i>` : ""}</${tag}>`;
+      <span class="tl-title">${esc(planTitle(b.title))}${noteHtml}${ed && !b.task && !b.type && !/空き/.test(b.title) ? `<button class="tl-note tl-link" data-tl-link="${b.bi}" title="${tr("この枠にタスクを付ける（付けた枠の時間が、見積と実績に数えられます）")}">${I.plus}${tr("タスク")}</button>` : ""}</span>${b.action ? `<div class="tl-action">${md(b.action)}</div>` : ""}${ed ? `<i class="tl-resize" title="${tr("ドラッグで終了時刻を変更")}"></i>` : ""}</${tag}>`;
   });
   if (isToday && now >= start && now <= end) html += `<div class="tl-now" style="top:${(now - start) * PX}px"></div>`;
   // 定時以降は薄い帯で「残業」と分かるようにする

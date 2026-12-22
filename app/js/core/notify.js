@@ -89,7 +89,7 @@ function notifyCheck() {
     if (now < at || now > it.s || NOTIFY.sent.has(key)) continue; // 始まった後に開いた予定は通知しない
     NOTIFY.sent.add(key);
     if (SERVED && it.mtg) syncNotificationHistory({ action: "meeting", day: iso(today), start: fmtHM(it.s), title: it.title.slice(0, 200) });
-    const head = it.s > now ? tr("{0}分後 {1} {2}", { 0: it.s - now, 1: fmtHM(it.s), 2: it.title }) : `${fmtHM(it.s)} ${it.title}`;
+    const head = it.s > now ? tr("{0}分後 {1} {2}", { 0: it.s - now, 1: fmtHM(it.s), 2: planTitle(it.title) }) : `${fmtHM(it.s)} ${planTitle(it.title)}`;
     toast(head, "ok", { label: tr("閉じる"), icon: I.x });
     if ("Notification" in window && Notification.permission === "granted") { try { new Notification(head, { body: it.sub || "DayShirube", tag: key }); } catch {} }
   }

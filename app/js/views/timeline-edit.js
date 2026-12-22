@@ -5,13 +5,13 @@
 // ================= タイムラインの編集（serve 経由で daily の時間割に書き込む） =================
 const KINDS_TL = [["🎯", "集中作業"], ["🗓", "会議"], ["💬", "連絡・ヒアリング"], ["📝", "棚卸"], ["", "その他（記号なし）"]];
 const splitKind = (title) => { const m = String(title || "").match(/^(🎯|🗓|💬|📝)\s*/u); return m ? [m[1], title.slice(m[0].length)] : ["", title || ""]; };
-const blockLabel = (b) => `「${splitKind(b.title)[1] || tr("無題")}」`;
+const blockLabel = (b) => `「${planTitle(splitKind(b.title)[1]) || tr("無題")}」`;
 function planBlocks() {
   const plan = D.daily?.[iso(VDAY())];
   if (plan?.blocks?.length) return plan.blocks.map((b) => ({ ...b }));
   // 計画が無い日は、固定会議と昼休みを土台にする
   const out = meetingsFor(VDAY()).map((m) => ({ start: fmtHM(m.s), end: fmtHM(m.e), title: `🗓 ${m.title}`, task: null, action: null }));
-  if (lunchFor(VDAY())) out.push({ start: lunchFor(VDAY()).start, end: lunchFor(VDAY()).end, title: tr("昼休み"), task: null, action: null });
+  if (lunchFor(VDAY())) out.push({ start: lunchFor(VDAY()).start, end: lunchFor(VDAY()).end, title: "昼休み", task: null, action: null });
   return out;
 }
 async function saveBlocks(blocks, change) {
@@ -26,7 +26,7 @@ async function saveBlocks(blocks, change) {
 function editBlock(bi, preset) {
   const blocks = planBlocks();
   const isNew = bi == null; const b = isNew ? preset : blocks[bi];
-  const [kind, body] = splitKind(b.title);
+  const [kind, body] = splitKind(b.title), shown = planTitle(body);   // left as shown, the saved title stays as it was
   const opts = TASKS.filter((t) => isActive(t) || t.id === b.task).sort(sortTasks);
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask tl-dlg";
@@ -34,7 +34,7 @@ function editBlock(bi, preset) {
       <h3>${isNew ? tr("予定を追加") : tr("予定を編集")}</h3>
       <div class="row2"><label>${tr("開始")}<input type="time" name="start" step="300" value="${esc(b.start)}" required></label><label>${tr("終了")}<input type="time" name="end" step="300" value="${esc(b.end)}" required></label></div>
       <label>${tr("種類")}<select name="kind">${KINDS_TL.map(([k, l]) => `<option value="${k}" ${k === kind ? "selected" : ""}>${k ? k + " " : ""}${tr(l)}</option>`).join("")}</select></label>
-      <label>${tr("内容")}<input name="title" value="${esc(body)}" placeholder="${tr("例: Jiraダッシュボード：仕上げ")}" required></label>
+      <label>${tr("内容")}<input name="title" value="${esc(shown)}" placeholder="${tr("例: Jiraダッシュボード：仕上げ")}" required></label>
       <label>${tr("タスク")}<select name="task"><option value="">${tr("なし")}</option>${opts.map((t) => `<option value="${esc(t.id)}" ${t.id === b.task ? "selected" : ""}>${esc(t.id)} ${esc(t.title)}</option>`).join("")}</select></label>
       <label>${tr("一手（任意）")}<input name="action" value="${esc(b.action || "")}" placeholder="${tr("この枠でやる具体的な一手")}"></label>
       <p class="err" hidden></p>
@@ -49,7 +49,7 @@ function editBlock(bi, preset) {
       if (e.submitter?.value === "ok" && f.end.value <= f.start.value) { e.preventDefault(); const er = $(".err", dlg); er.hidden = false; er.textContent = tr("終了は開始より後にしてください"); }
     });
     dlg.addEventListener("close", async () => {
-      const v = dlg.returnValue; const vals = { start: f.start.value, end: f.end.value, title: `${f.kind.value ? f.kind.value + " " : ""}${f.title.value.trim()}`, task: f.task.value || null, action: f.action.value.trim() || null };
+      const v = dlg.returnValue; const vals = { start: f.start.value, end: f.end.value, title: `${f.kind.value ? f.kind.value + " " : ""}${f.title.value.trim() === shown ? body : f.title.value.trim()}`, task: f.task.value || null, action: f.action.value.trim() || null };
       dlg.remove();
       if (v === "ok") {
         if (isNew) { blocks.push(vals); resolve(await saveBlocks(blocks, tr("{0}（{1}-{2}）を追加", { 0: blockLabel(vals), 1: vals.start, 2: vals.end }))); }
@@ -105,7 +105,7 @@ async function linkNowBlock(id) {
   // 別のタスクが付いていれば並べる（実績は等分）。tasks.py worklog の link_now_block と同じ動き
   blocks[bi] = have.length ? { ...b, title: /^(🎯|💬)/u.test(b.title) ? b.title : `🎯 ${b.title}`, task: [...have, id].join(", ") } : linkedBlock(b, id);
   try { const j = await api("/api/daily", { date: day, blocks, change: tr("{0}に {1} を紐づけ（作業の記録から）", { 0: blockLabel(b), 1: id }) }); apply(j.data, false);
-    toast(tr("今の枠（{0}–{1} {2}）に {3} を付けました", { 0: b.start, 1: b.end, 2: splitKind(b.title)[1], 3: id }), "ok", { label: tr("元に戻す"), run: () => undoChange(j.result.undo) }); } catch {}
+    toast(tr("今の枠（{0}–{1} {2}）に {3} を付けました", { 0: b.start, 1: b.end, 2: planTitle(splitKind(b.title)[1]), 3: id }), "ok", { label: tr("元に戻す"), run: () => undoChange(j.result.undo) }); } catch {}
 }
 // ドラッグで移動・下端で長さ変更（5分刻み）。動かさずに離したら編集ダイアログ
 let tl = null;

@@ -45,4 +45,4 @@ function nowSlot() {
     || sl.filter((x) => x.kind === "meeting" && x.e <= now && now - x.e <= 15).pop();
   if (!hit) return null; const { s, e, ...c } = hit; return c;
 }
-const slotLabel = (c) => c ? `${c.time || ""} ${String(c.title || "").replace(/^(🎯|🗓|💬|📝)\s*/u, "")}`.trim() : "";
+const slotLabel = (c) => c ? `${c.time || ""} ${planTitle(c.title || "").replace(/^(🎯|🗓|💬|📝)\s*/u, "")}`.trim() : "";

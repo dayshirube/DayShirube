@@ -11,7 +11,7 @@ const MEMO_MODES = [
 ];
 const MEMO_DRAFT = "focus-memo-draft";
 const memoKind = (title) => /🗓/.test(title) ? "meeting" : /💬/.test(title) ? "comm" : /🎯/.test(title) ? "focus" : "other";
-const ctxLabel = (c) => c ? `${c.date && c.date !== iso(new Date()) ? mdw(pd(c.date)) + " " : ""}${c.time || ""} ${c.title}`.trim() : "";
+const ctxLabel = (c) => c ? `${c.date && c.date !== iso(new Date()) ? mdw(pd(c.date)) + " " : ""}${c.time || ""} ${planTitle(c.title)}`.trim() : "";
 // 今日の時間帯の候補: daily の時間割 ＋ 固定会議（重複は除く）
 function memoSlots(d = new Date()) {
   const day = iso(d), out = [], seen = new Set();
@@ -131,7 +131,7 @@ function memoImport() {
     try {
       const r = await api("/api/memo", { action: "import", text, context: sl });
       MEMO.list = r.memos; await loadMinutes(true); location.hash = "#/minutes"; minSelect("m:" + r.memo.id);
-      const c = r.memo.meta.context || {}; toast(tr("取り込みました（{0} {1} {2}）", { 0: c.date || "", 1: c.time || "", 2: (c.title || "").replace(/^\S+\s/, "") }));
+      const c = r.memo.meta.context || {}; toast(tr("取り込みました（{0} {1} {2}）", { 0: c.date || "", 1: c.time || "", 2: planTitle(c.title || "").replace(/^\S+\s/, "") }));
       if (auto) minOrganize(r.memo.id);
     } catch (e) { toast(tr("取り込めませんでした: {0}", { 0: e.message }), "err"); }
   });
@@ -143,7 +143,7 @@ function memoItem(m) {
   const tm = (m.created || "").slice(11, 16);
   return `<button class="memo-item ${on ? "on" : ""}" data-memo-open="${esc(m.id)}">
     <span class="memo-item-t"><b>${esc(m.title)}</b>${recMark(m)}${m.source ? `<span class="memo-src" title="${tr("{0} の要約", { 0: esc(recapLabel(m.source)) })}">${esc(recapLabel(m.source))}</span>` : ""}<span class="memo-st ${m.status}">${m.minutes ? tr("議事録あり") : m.tasks?.length ? tr("タスク化") : m.status === "organized" ? tr("整理済み") : c?.kind === "meeting" ? tr("未整理") : ""}</span></span>
-    <small>${esc(tm)}${c ? ` · ${ic}${esc(c.title.replace(/^\S+\s/, ""))}` : ""}</small></button>`;
+    <small>${esc(tm)}${c ? ` · ${ic}${esc(planTitle(c.title).replace(/^\S+\s/, ""))}` : ""}</small></button>`;
 }
 function memoListHtml() {
   const q = state.q.toLowerCase().trim();

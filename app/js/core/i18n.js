@@ -36,6 +36,14 @@ function tr(message, values = {}) {
   return (text ?? message).replace(/\{(\w+)\}/g, (token, name) => Object.hasOwn(values, name) ? values[name] : token);
 }
 
+// Titles the app itself writes into a plan (tools/plan_draft.py, tools/parts/36_week_schedule.py). The saved plan keeps the
+// Japanese words, because notifications and totals look for them. Translate only where a title is shown.
+const PLAN_TITLES = new Set(["昼休み", "細切れ作業（連絡・返信・小さなタスク）"]);
+function planTitle(title) {
+  const [, mark = "", name] = /^((?:🎯|🗓|💬|📝)\uFE0F?\s*)?(.*)$/su.exec(title || "");
+  return PLAN_TITLES.has(name) ? mark + tr(name) : title;
+}
+
 const uiLocale = () => UI_LOCALES[uiLanguage] || UI_LOCALES.ja;
 const uiWeekday = (day, width = "short") => day.toLocaleDateString(uiLocale(), { weekday: width });
 const uiDayTitle = (day) => uiLanguage === "ja"

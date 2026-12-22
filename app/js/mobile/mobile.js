@@ -142,14 +142,14 @@ function viewToday() {
   if (nowB) {
     const pct = Math.round(((cur - nowB.s) / Math.max(1, nowB.e - nowB.s)) * 100);
     card = `<div class="m-now-time"><span>${esc(nowB.start)} – ${esc(nowB.end || "")}</span><span>${tr("あと{time}", { time: mins(nowB.e - cur) })}</span></div>
-      <p class="m-now-title">${esc(plain(nowB.title))}</p>${sub(nowB) ? `<div class="m-now-sub">${sub(nowB)}</div>` : ""}
+      <p class="m-now-title">${esc(planTitle(plain(nowB.title)))}</p>${sub(nowB) ? `<div class="m-now-sub">${sub(nowB)}</div>` : ""}
       <div class="m-now-bar" role="progressbar" aria-label="${tr("この枠の経過")}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
   } else if (blocks.length) {
     card = `<div class="m-now-time"><span>${tr("今")}</span>${next ? `<span>${tr("次まで{time}", { time: mins(next.s - cur) })}</span>` : ""}</div><p class="m-now-title">${next ? tr("空き時間") : tr("今日の予定はおしまい")}</p>`;
   } else {
     card = `<p class="m-now-title">${tr("今日の計画はまだありません")}</p><div class="m-now-sub">${tr("「朝の確認」で、チャットに計画を作ってもらえます")}</div>`;
   }
-  const nx = nowB && next ? `<div class="m-now-next"><b>${esc(next.start)}</b><span>${esc(plain(next.title))}</span></div>` : "";
+  const nx = nowB && next ? `<div class="m-now-next"><b>${esc(next.start)}</b><span>${esc(planTitle(plain(next.title)))}</span></div>` : "";
   // 今日のフォーカス（PC の画面の「今日のフォーカス」と同じ考え方。長期のものは期限が近いときだけ）と待ち
   const open = all.filter((t) => ["todo", "doing", "waiting"].includes(t.status));
   const planned = new Set(blocks.map((b) => b.task).filter(Boolean));
@@ -166,7 +166,7 @@ function viewToday() {
     const st = cur >= b.e ? " past" : b === nowB ? " now" : "";
     const attr = b.t ? `role="button" tabindex="0" data-task-open="${esc(b.t.id)}" style="--pc:${b.t.pc}"` : "";
     return `<div class="m-block ${b.kind}${st}${b.t ? " has-task" : ""}" ${attr}><time>${esc(b.start)}<small>${esc(b.end || "")}</small></time>
-      <div class="m-block-body"><div class="m-block-title">${esc(b.title)}</div>${sub(b) ? `<div class="m-block-sub">${sub(b)}</div>` : ""}</div></div>`;
+      <div class="m-block-body"><div class="m-block-title">${esc(planTitle(b.title))}</div>${sub(b) ? `<div class="m-block-sub">${sub(b)}</div>` : ""}</div></div>`;
   };
   return `<section class="m-hero">
       <div class="m-hero-top"><div><div class="m-hero-greet">${greet}</div><h1>${uiDayTitle(now)}</h1></div>

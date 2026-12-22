@@ -80,7 +80,7 @@ function personalDayPlan(day, excludedId = null, extendToMidnight = false) {
   const fixed = meetings.filter((m) => !isLeave(m.title) && !blocks.some((b) =>
     hm(b.start) === m.s && b.title.includes(m.title.replace(/（.*$/, ""))));
   const existing = [...fixed, ...daily].filter((b) => b.s < b.e).map((b) => ({
-    ...b, title: b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, ""), source: "DayShirube",
+    ...b, title: planTitle(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, "")), source: "DayShirube",
   }));
   const outsideWork = (plans) => plans.flatMap((plan) =>
     personalGaps(plan, work).map((slot) => ({ ...plan, ...slot })));

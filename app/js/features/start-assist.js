@@ -156,8 +156,8 @@ function startOfferBody(offer) {
   const time = (b) => `<time>${esc(b.start)}–${esc(b.end)}</time>`;
   const first = tasks[0];
   return `<header>${heading}<small>${esc(offer.date)} · ${tr("作業 {n} 枠", { n: tasks.length })}</small></header>
-    <details><summary><span>${time(first)} ${esc(first.title)}</span><span>${tr("時間割の詳細")}</span></summary>
-      <ol>${offer.blocks.map(b => `<li class="${b.task ? "work" : ""}">${time(b)}<span>${esc(b.title)}</span></li>`).join("")}</ol>
+    <details><summary><span>${time(first)} ${esc(planTitle(first.title))}</span><span>${tr("時間割の詳細")}</span></summary>
+      <ol>${offer.blocks.map(b => `<li class="${b.task ? "work" : ""}">${time(b)}<span>${esc(planTitle(b.title))}</span></li>`).join("")}</ol>
     </details>
     <small>${tr("既存の日誌を避け、空いている営業日に提案します。見積なしは仮に60分です。")}
     ${offer.busy ? tr("カレンダーの予定 {n} 件を避けました。", { n: offer.busy }) : ""}
