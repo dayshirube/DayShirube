@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 
-from intake import JST, LIMIT, PRIVATE, ROOT, Hold, evidence, fingerprint, read, require, save, sha, safe, original
+from intake import BOOK, JST, LIMIT, PRIVATE, ROOT, Hold, evidence, fingerprint, read, require, save, sha, safe, original
 
 
 def options(p):
@@ -181,6 +181,10 @@ def run(a):
             break
         require(token not in pages, "ページの重複を検出しました")
         pages.add(token)
+    # Originals the review tied to a registered payment (another copy of the same receipt). Voiding that evidence brings them back.
+    live = {e["id"] for e in existing.values()}
+    reviewed = read(BOOK / "group-intake" / ("review-" + a.month + ".json"), {}).get("items", {})
+    known = {digest for digest, hint in reviewed.items() if hint.get("same") in live}
     candidates, verified, count = {}, set(), 0
     for rec in records.values():
         for f in rec["files"]:
@@ -196,7 +200,8 @@ def run(a):
             p = PRIVATE / "objects" / (digest + "." + f["ext"])
             if a.commit or p.exists():
                 require(safe(p).is_file() and sha(p.read_bytes()) == digest, "保存原本の欠落または変更を確認してください")
-            candidates[digest] = str(p.relative_to(ROOT))
+            if digest not in known:
+                candidates[digest] = str(p.relative_to(ROOT))
     issues = [r["issue"] for r in records.values() if r["issue"]]
     return dict(messages=len(records), files=count, pending=len(candidates), held=len(issues),
                 added=new if a.commit else 0), dict(candidates=list(candidates.values()), issues=issues)

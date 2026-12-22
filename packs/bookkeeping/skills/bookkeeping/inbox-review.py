@@ -4,6 +4,7 @@ import datetime
 import importlib.util
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 import credential_text
 import receipt_reader
@@ -52,7 +53,15 @@ def main():
         result.append(row)
         if args.review:
             item=updates[key]
-            check(isinstance(item,dict) and item and set(item)<={"partner","date","yen","fx","entry","duplicate","reason"})
+            check(isinstance(item,dict) and item and set(item)<={"partner","date","yen","fx","entry","duplicate","same","reason"})
+            if "same" in item:   # the same payment as a registered one: it stops being a candidate, so the match must be exact
+                twin=next((d for d in docs.values() if d["id"]==item["same"]),None)
+                check(row["source"]=="mail" and key not in docs and twin and "duplicate" not in item and "reason" not in item)
+                if "fx" in item:
+                    fx=twin.get("fx") or {}
+                    check(fx.get("currency")==item["fx"].get("currency") and Decimal(str(fx["original"]))==Decimal(item["fx"]["original"]))
+                else:
+                    check(item.get("yen")==twin["amount"])
             for k,v in item.items():
                 if k=="yen":
                     check(type(v) is int and 0<v<10**15)

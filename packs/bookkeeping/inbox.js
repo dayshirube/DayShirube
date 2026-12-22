@@ -23,18 +23,18 @@ window.BKInbox=({read,go,reload})=>{
     const active=items.filter(x=>x.status==="ok");
     const raw=data?.items||active.filter(x=>x.date.startsWith(ym)).map(x=>({date:x.date,id:x.sha256,name:x.partner,ev:x.id,kind:"登録原本",source:x.source==="paper"?"paper":"ledger"}));
     const rows=raw.map(x=>{
-      const doc=active.find(e=>e.id===x.ev),a=review?.[x.id]||{};
+      const a=review?.[x.id]||{},twin=!x.ev&&active.find(e=>e.id===a.same),doc=twin||active.find(e=>e.id===x.ev);   // twin: another copy of a registered receipt
       const name=doc?.partner||a.partner||x.name,date=doc?.date||a.date||x.date;
       const amount=doc?doc.amount:x.amount??a.yen,fx=doc?.fx||a.fx;
       const near=e=>Math.abs(Date.parse(date)-Date.parse(e.date))<=7*86400000;
       const same=e=>similar(name,e.partner)||similar(name,e.memo);
-      const possible=active.filter(e=>e.id!==x.ev&&(e.id===a.duplicate||near(e)&&same(e)&&(amount==null||e.amount===amount)));
+      const possible=active.filter(e=>e.id!==x.ev&&e!==twin&&(e.id===a.duplicate||near(e)&&same(e)&&(amount==null||e.amount===amount)));
       const entries=[...all,...pre].filter(e=>!e.reversed_by&&!e.moved_to&&e.status!=="void"&&
         (doc?.entries?.includes(e.id)||e.id&&e.id===a.entry||near(e)&&(same(e)||amount!=null&&amount===e.amount)));
       const bank=raw.filter(b=>b.source==="bank"&&b.id!==x.id&&b.direction==="out"&&near(b)&&(similar(b.name,name)||amount!=null&&b.amount===amount));
       const reason=x.issue||(!doc&&a.reason)||(fx&&amount==null?"円額未確定":!doc&&possible.length?"重複候補":!doc&&entries.length?"仕訳候補あり":"");
       const status=reason?"review":doc?"done":"todo";
-      return {...x,name,doc,amount,fx,possible,entries,bank,reason,status,trade:doc?.date||a.date};
+      return {...x,name,doc,twin,amount,fx,possible,entries,bank,reason,status,trade:doc?.date||a.date};
     }).sort((a,b)=>Number(a.status==="done")-Number(b.status==="done")||b.date.localeCompare(a.date));
     const report=BKSubscriptions.report(ctx);
     const due=report.rows.filter(r=>r.due&&r.due<=DSUI.date.today());
@@ -81,7 +81,7 @@ window.BKInbox=({read,go,reload})=>{
         `<div class="ds-split"><div class="ds-list">${list.map(x=>`<button class="ds-item ${x===r?"on":""}" data-row="${esc(x.id)}"><small>${esc(x.date)} ・ ${esc(x.kind.toUpperCase())}　<span class="ds-tag ${x.reason?"warn":"accent"}">${labels[x.status]}</span></small><b>${chosen.has(x.id)?"✓ ":""}${esc(x.name)}</b><small>${esc(price(x))}　${esc(x.reason)}</small></button>`).join("")}</div>
         <section class="ds-card"><div class="ds-bar"><div class="ds-h">${esc(r.name)}</div><span class="ds-spacer"></span>${button("choose",chosen.has(r.id)?"選択を外す":"選択")}</div>
         ${line(r.source==="mail"?"受信日":"取引日",r.date+(r.trade?"　取引 "+r.trade:"")+(r.count>1?"　同一原本 "+r.count+"件":""))}
-        ${line(r.doc?"登録内容 "+r.ev:"読取候補",price(r))}${r.reason?line("確認事項",r.reason):""}
+        ${line(r.doc?"登録内容 "+r.doc.id:"読取候補",price(r))}${r.twin?line("登録済みの証憑と同じ支払い","このメールは登録不要です"):""}${r.reason?line("確認事項",r.reason):""}
         ${r.source==="bank"?line("明細",r.direction==="in"?"入金":"出金"):available&&r.kind!=="link"?button("preview","原本を見る"):""}
         ${r.possible.map(x=>line("同じ請求の可能性",x.date+" "+x.partner+" "+price(x)+" "+x.id)).join("")}
         ${r.entries.map(x=>line("関連仕訳・開業費候補",[x.date,x.partner,x.memo,yen(x.amount),x.id,x.evidence?"証憑あり":"証憑未連携"].join(" "))).join("")}
