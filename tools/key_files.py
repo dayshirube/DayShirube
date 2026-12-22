@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 
 import command_words
+from env_values import NOT_FILES, SAMPLE
 
 GUIDANCE = ("鍵や接続情報が入るファイル（.env・秘密鍵・.tfvars など）は、値が必要なときだけ読む。"
             "項目名だけで足りるなら .env.example などの見本やコードの参照箇所から調べ、値を返事・ログ・別のファイルに書かない。"
@@ -25,8 +26,6 @@ _NAMES = re.compile(
     r"\.env(?:rc|\..+)?|.+\.env|.+\.(?:pem|key|p8|p12|pfx|jks|keystore|ppk|tfvars|tfvars\.json|tfstate|tfstate\.backup)"
     r"|id_(?:rsa|dsa|ecdsa|ed25519)(?:_[\w-]+)?|\.netrc|_netrc|\.pypirc|\.pgpass|\.git-credentials"
     r"|credentials\.json|service[-_]?account[\w-]*\.json|client_secret[\w.-]*\.json", re.I)
-_SAMPLE = re.compile(r"[._-](?:example|sample|template|tmpl|dist|defaults?)\b", re.I)
-_NOT_FILES = {"process.env", "import.meta.env"}
 _MAYBE_PUBLIC = (".pem", ".key")   # certificates and public keys, and Keynote slides
 
 # Programs that name a file without showing what is in it.
@@ -52,7 +51,7 @@ def _holds_key(path: Path) -> bool:
 
 def _key(text: str, cwd: Path) -> Path | None:
     name = re.split(r"[/\\]", text)[-1]
-    if not name or name in _NOT_FILES:
+    if not name or name in NOT_FILES:
         return None
     path = Path(os.path.expanduser(text))
     path = path if path.is_absolute() else cwd / path
@@ -60,7 +59,7 @@ def _key(text: str, cwd: Path) -> Path | None:
         real = path.resolve()   # a link with a harmless name
     except (OSError, RuntimeError, ValueError):
         real = path
-    if not any(_NAMES.fullmatch(n) and not _SAMPLE.search(n) for n in (name, real.name)):
+    if not any(_NAMES.fullmatch(n) and not SAMPLE.search(n) for n in (name, real.name)):
         return None
     if real.is_dir() or real.suffix.lower() in _MAYBE_PUBLIC and not _holds_key(real):
         return None

@@ -10,6 +10,7 @@ import signal
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves this folder out
+import env_values  # noqa: E402
 from secret_patterns import Output  # noqa: E402
 
 IDLE = 1.0   # seconds before an unfinished line (a prompt, a progress mark) is passed on
@@ -84,18 +85,19 @@ def terminal(argv):
 
 def main(argv):
     keys, restore, idle = None, lambda: None, IDLE
+    env = env_values.for_command(argv[-1] if "-c" not in argv else argv[argv.index("-c") + 1], os.getcwd())
     try:
         pid, keys, restore = terminal(argv) if os.isatty(0) and os.isatty(1) else (0, None, restore)
     except OSError:   # a sandbox may refuse new terminals: the output is still checked, through a pipe
         pid = 0
     if pid:
-        sources, idle = {keys: (1, Output())}, 0.1   # someone is waiting for the prompt
+        sources, idle = {keys: (1, Output(env=env))}, 0.1   # someone is waiting for the prompt
     else:
         targets = [[1, 2]] if same(1, 2) else [[1], [2]]   # one pipe keeps the order of a shared file
         sources, ends = {}, []
         for fds in targets:
             r, w = os.pipe()
-            sources[r] = (fds[0], Output())
+            sources[r] = (fds[0], Output(env=env))
             ends += [(fd, w) for fd in fds]
         pid = start(argv, ends)
         for w in {w for _, w in ends}:

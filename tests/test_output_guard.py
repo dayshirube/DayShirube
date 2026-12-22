@@ -22,6 +22,7 @@ CORE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CORE / "tools"))
 sys.path.insert(0, str(CORE / "tests"))
 import claude_sandbox
+import env_values
 import journal_owner
 import output_guard
 import secret_patterns as patterns
@@ -80,6 +81,100 @@ class Shapes(unittest.TestCase):
 
 
 @unittest.skipIf(os.name == "nt", "the shell wrapper is for macOS and Linux")
+class EnvFiles(unittest.TestCase):
+    TEXT = ('# main settings\nNAME=made-up\nPORT=3000\nexport REGION=tokyo-east # near\n#OLD=was-this\nEMPTY=\nON=1\n'
+            'QUOTED="two words"\nCERT="first part\nab\nlast part"\nLAST: yaml-like\n')
+    VALUES = ("made-up", "3000", "tokyo", "was-this", "two words", "first part", "ab\n", "last part", "yaml-like")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        (self.dir / ".env").write_text(self.TEXT)
+        (self.dir / ".env.example").write_text("NAME=sample\n")
+        (self.dir / "python").mkdir()
+        (self.dir / "python/.env").mkdir()
+
+    def shown(self, command, output):
+        return patterns.hide_output(output, env=env_values.for_command(command, self.dir))
+
+    def safe(self, text):
+        for value in self.VALUES:
+            self.assertNotIn(value, text)
+
+    def test_a_whole_file_keeps_names_remarks_and_lines(self):
+        got = env_values.hide_file(self.TEXT)
+        self.safe(got)
+        self.assertEqual(len(got.splitlines()), len(self.TEXT.splitlines()))
+        for line in ("# main settings", "NAME=[REDACTED]", "export REGION=[REDACTED]", "#OLD=[REDACTED]", "EMPTY=", "ON=[REDACTED]"):
+            self.assertIn(line, got.splitlines())
+        self.assertEqual(env_values.hide_file("rest of a value\nQUJDRA==\n"), "[REDACTED]\n[REDACTED]\n")   # read from the middle
+        self.assertEqual(env_values.hide_file("layout python\nexport A=b\n", script=True), "layout python\nexport A=[REDACTED]\n")
+
+    def test_which_files(self):
+        (self.dir / "link.txt").symlink_to(self.dir / ".env")
+        for name in (".env", ".env.local", "prod.env", ".envrc", "link.txt"):
+            self.assertTrue(env_values.is_env(name, self.dir), name)
+        for name in (".env.example", "env.py", "python/.env", "process.env", "", None):
+            self.assertFalse(env_values.is_env(name, self.dir), name)
+
+    def test_commands_that_show_the_file(self):
+        numbered = "".join(f"{i:6}\t{line}" for i, line in enumerate(self.TEXT.splitlines(True), 1))
+        for command, output in (("cat .env", self.TEXT), (f"cat '{self.dir}/.env'", self.TEXT), ("cat -n .env", numbered), ("cat .env*", self.TEXT),
+                                ("cut -d= -f2 .env", "made-up\n3000\ntokyo-east # near\nwas-this\n"), ("source .env; echo $NAME", "made-up\n"),
+                                ("docker compose --env-file .env config", 'env:\n    NAME: made-up\n    PORT: "3000"\n'),
+                                ("git diff .env", "-NAME=made-up\n+NAME=new-value\n"), ("git show HEAD:.env", "GONE=old-value\n"),
+                                ("ssh host cat /srv/.env", "a=far-away\n"), ("grep -rn = .", "./.env:2:NAME=made-up\n./.env-3-PORT=3000\n")):
+            with self.subTest(command=command):
+                got = self.shown(command, output)
+                self.safe(got)
+                self.assertIn("[REDACTED]", got)
+                for value in ("new-value", "old-value", "far-away"):
+                    self.assertNotIn(value, got)
+
+    def test_other_output_stays(self):
+        for command, output in (("cat .env.example", "NAME=sample\n"), ("node -e 'console.log(process.env.NAME)'", "NAME=x\n"),
+                                ("python/.env/bin/python run.py", "a=b\n"), ("ls -la .env", "-rw-r--r-- 1 me staff 30 .env\n"),
+                                ("source .env; make", "time=2026 level=info\nCODE=0\n1\nport 3000\n"),
+                                ("grep -rn NAME .", "./.env.example:1:NAME=sample\nsrc/a.py:1:NAME=1\nsee .env: it is there\n.gitignore:.env\n")):
+            with self.subTest(command=command):
+                self.assertEqual(self.shown(command, output), output)
+
+    def test_the_command_wrapper(self):
+        run = subprocess.run([sys.executable, "-ISB", str(CORE / "tools/output_shell.py"), "/bin/sh", "-c", "cat .env; . ./.env; echo got $NAME; exit 3"],
+                             cwd=self.dir, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+        self.safe(run.stdout)
+        self.assertIn("NAME=[REDACTED]", run.stdout)
+        self.assertIn("got [REDACTED]", run.stdout)
+        self.assertEqual(run.returncode, 3)
+
+    def test_the_hooks(self):
+        def ask(kind, tool, response, **given):
+            run = subprocess.run([sys.executable, "-ISB", str(CORE / "tools/output_hook.py"), kind], capture_output=True, text=True, timeout=20,
+                                 input=json.dumps({"tool_name": tool, "tool_input": given, "tool_response": response, "cwd": str(self.dir)}))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return json.loads(run.stdout) if run.stdout else None
+        path = str(self.dir / ".env")
+        read = {"type": "text", "file": {"filePath": path, "content": self.TEXT, "numLines": 12}}
+        got = ask("claude", "Read", read, file_path=path)["hookSpecificOutput"]["updatedToolOutput"]["file"]
+        self.safe(got["content"])
+        self.assertEqual((got["filePath"], got["numLines"]), (path, 12))
+        found = {"mode": "content", "filenames": [], "content": "2:NAME=made-up\n3-PORT=3000"}
+        self.assertEqual(ask("claude", "Grep", found, pattern="NAME", path=path)["hookSpecificOutput"]["updatedToolOutput"]["content"],
+                         "2:NAME=[REDACTED]\n3-PORT=[REDACTED]")
+        found["content"] = ".env:2:NAME=made-up\n.env.example:1:NAME=sample"
+        self.assertEqual(ask("claude", "Grep", found, pattern="NAME")["hookSpecificOutput"]["updatedToolOutput"]["content"],
+                         ".env:2:NAME=[REDACTED]\n.env.example:1:NAME=sample")
+        self.assertIsNone(ask("claude", "Grep", {"mode": "files_with_matches", "filenames": [".env"], "numFiles": 1}, pattern="NAME", path=path))
+        self.safe(json.dumps(ask("codex", "Bash", self.TEXT, command="cat .env")))
+        self.safe(json.dumps(ask("claude", "Bash", {"stdout": self.TEXT, "stderr": ""}, command="cat .env")))
+
+    def test_the_mark_does_not_replace_a_setting(self):
+        stops = lambda name: output_guard.marks_over_values("Write", {"file_path": str(self.dir / name), "content": "NAME=[REDACTED]\n"}, self.dir)
+        self.assertTrue(stops(".env"))
+        self.assertFalse(stops(".env.example"))
+
+
 class Shell(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -352,7 +447,7 @@ class Installed(unittest.TestCase):
         from test_journal_owner_claude import api
         ws = self.dir / "ws"
         conf, env_file = ws / "conf.txt", ws / ".env"
-        env_file.write_text(f"DB_PASSWORD={SECRET}\n")
+        env_file.write_text(f"DB_PASSWORD={SECRET}\nPLAIN_NAME=made-up-value\n")
         (ws / "n.ipynb").write_text(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
             {"id": "a", "cell_type": "code", "metadata": {}, "execution_count": 1, "outputs": [], "source": [f"password = '{SECRET}'"]}]}))
         calls = [("Read", {"file_path": str(conf)}), ("Grep", {"pattern": "password", "output_mode": "content", "path": str(ws)}),
@@ -388,6 +483,8 @@ class Installed(unittest.TestCase):
         self.assertNotIn(SECRET, texts[4])
         self.assertEqual(conf.read_text(), f"name=y\npassword: {SECRET}\n")
         self.assertIn("DB_PASSWORD=", texts[5])
+        self.assertIn("PLAIN_NAME=[REDACTED]", texts[5])
+        self.assertNotIn("made-up-value", texts[5])
         self.assertEqual([e["key_files"] for e in events if e["k"] == "approve"], [[".env"]])
 
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CODEX_E2E") and shutil.which("codex"), "set DAYSHIRUBE_CODEX_E2E")

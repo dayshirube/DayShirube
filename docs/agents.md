@@ -1,6 +1,7 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
 > 最終更新: 2026-12-22
+> 変更履歴: 2026-12-22 `.env` の値を項目名に関係なくすべて伏せるようにした（`tools/env_values.py`）
 > 変更履歴: 2026-12-22 Claude が読んだファイルと検索の結果の秘密も伏せるようにした
 > 変更履歴: 2026-12-22 コマンドの出力の秘密を、AI に渡る前に伏せるようにした（`tools/output_guard.py`）
 > 変更履歴: 2026-12-22 鍵や接続情報のファイルを AI が読む前に確認するようにした（`tools/key_files.py`）
@@ -177,10 +178,11 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
   - Claude（Windows と、本人が `CLAUDE_CODE_SHELL_PREFIX` を設定しているとき）: PostToolUse フック（`output_hook.py`）で置き換えます。Claude Code の制約で、失敗したコマンドの出力は置き換えられません。
   - Codex（macOS・Linux・WSL）: 起動時の環境で `ZDOTDIR` と `BASH_ENV` を `tools/codex_shell/` に向け、zsh・bash が最初に読む設定から、AI のコマンドだけを `output_shell.py` で包みます。動いている途中の出力、端末つき（`tty`）のコマンド、終了コードも扱い、Codex の会話の記録にも伏せたあとの出力が残ります。承認カードに出るコマンドと許可の判定は変わりません。AI のコマンドかどうかは `CODEX_TOOL_CALL_ID` の有無で見分け、Codex が本人のシェルの設定を読むときとフックの実行は包みません。本人の `ZDOTDIR`・`BASH_ENV` は、包む前に元へ戻します。会計帳簿の保護がオンのときは、その `.zshenv` の内側で動きます。
   - Codex のフック: 包みが効かないとき（Windows、ほかのシェル、`shell_environment_policy` で環境を絞っているとき）のために、PostToolUse フックの `block` でも、終わったコマンドの結果を伏せた文に置き換えます。動いている途中の出力には呼ばれません。フックの信頼は起動時の `-c hooks.state` で自分の分だけ渡し、本人の設定とほかのフックの信頼は変えません。信頼の値は Codex の版ごとに1回、空の `CODEX_HOME` で `hooks/list` に聞きます（約1秒）。受け付けない版では、フックなしで動きます。
-  - Claude の Read・Grep: PostToolUse フック（`output_hook.py claude`）の `updatedToolOutput` で、結果の形と行番号を保ったまま置き換え、伏せたことを `additionalContext` で伝えます。ノートブックのセルと出力も対象です。画像は対象外です。本人が承認カードで許可した鍵のファイル（`tools/key_files.py`）も伏せます。見分けられない形の値はそのまま渡るので、許可の確認は残します。
+  - Claude の Read・Grep: PostToolUse フック（`output_hook.py claude`）の `updatedToolOutput` で、結果の形と行番号を保ったまま置き換え、伏せたことを `additionalContext` で伝えます。ノートブックのセルと出力も対象です。画像は対象外です。本人が承認カードで許可した鍵のファイル（`tools/key_files.py`）も伏せます。`.env` 以外では見分けられない形の値がそのまま渡るので、許可の確認は残します。
+  - `.env` の値（`tools/env_values.py`）: `.env`・`.env.*`・`*.env`・`.envrc` の値は、項目名に関係なくすべて伏せ、項目名・コメント・行番号だけを残します（コメントにした設定と、複数行の値も）。`.env.example` などの見本は対象外です。コマンドは、文字列に `.env` のファイル名があるときに中身を読み、同じ項目名の行と、値そのもの（6文字以上はどこでも、3〜5文字はその行に値だけがあるとき）を伏せます。ファイルを読めないとき（別の機械など）は `名前=値` の行をすべて、`git` では大文字の `NAME=値` の行も伏せます。`grep -r` のように行頭に `.env` のファイル名が付く行は、コマンドに名前がなくても伏せます。
   - 伏せた印での上書き防止: `Edit`・`Write` が、伏せた値のあるファイルに `[REDACTED]` を新しく書こうとしたら、PreToolUse フック（`chat_outside.Guard` から `output_guard.marks_over_values`）で拒否します。元から `[REDACTED]` という文字があるファイルは、伏せた印と区別できないので止めません。コマンドでの書き込みは見ません。
   - 限界: MCP の結果、Claude の bot、ほかの AI は対象外です。チャットに添付したファイルと、編集のあとに Claude Code が自分で差し込むファイルの抜粋には、フックが効きません。知らない形の秘密は見つけられません。
-  - 限界: コマンドに名前が出ない読み取り（プログラムが自分で `.env` を開く、フォルダごと検索する）は検知しません。
+  - 限界: コマンドに名前が出ない読み取り（プログラムが自分で `.env` を開く、フォルダごと検索する）は検知しません。`.env` の値を符号化・分割して出したときも、値として見分けられません。
 - **外の文章を読んだ会話の確認**（試作。画面の Claude チャットのみ。`preferences.outside_guard` は既定でオン）: Web 検索・ページの閲覧・メールやチャットの読み取り・`curl` などの実行直前に会話に印を付けます。取得に失敗しても印は残ります。印は別の AI への引き継ぎ後も残り、Claude で再開すると確認が働きます。push・PR・公開・データ送信・メールや投稿・制限を外した実行を検出すると「おまかせ」でも承認カードを出し、自動拒否のモードでは拒否します（`tools/chat_outside.py`）。
   - PC の「おまかせ」で［この会話では許可］を押すと、同じ会話で単純な `git push` の送信先名、または単純な `curl` 送信の HTTPS ホストが一致したときに追加の確認を省きます。ブランチ・パス・本文や Git の送信先名に対応する URL の変更は区別しません。連携ツールや制限を外した実行では毎回確認します。記録は `.bridge/chat_outside.json` に直近500会話、参照先は各20件まで。「設定 → AI → 承認の記憶」で全会話の許可を消せます。
   - 仕組み: Claude Code の PreToolUse フック（`tools/chat_outside_hook.py`）が PC 内の承認窓口に問い合わせます。接続できなければ終了コード2で操作を止めます。フック自体の起動失敗や時間切れも止める設定は Claude Code 2.1.295 以降で有効です。[出典：Claude Code Hooks reference](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)。印のファイルを編集禁止にし、印が付いた後に設定の書き換えを検出すると確認します。

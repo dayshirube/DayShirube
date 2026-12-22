@@ -19,8 +19,15 @@ FILES = ("DayShirube replaced secrets in this result with [REDACTED]. The files 
 _AS_IS = {"base64", "filePath", "filenames", "type", "mode", "cell_id"}   # pictures, names and what kind of result it is
 
 
+def command(event, hide):
+    """Hide what the command printed; it may have shown a .env file."""
+    import env_values
+    env = env_values.for_command(str((event.get("tool_input") or {}).get("command") or ""), event.get("cwd"))
+    return lambda text: hide(text, env=env)
+
+
 def codex(event, hide):
-    result = event["tool_response"]
+    result, hide = event["tool_response"], command(event, hide)
     text = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
     safe = hide(text)
     return None if safe == text else {"decision": "block", "reason": safe + NOTE}
@@ -37,7 +44,15 @@ def texts(value, change):
 
 def claude(event, hide):
     result, files = event["tool_response"], event.get("tool_name") in ("Read", "Grep")
-    safe = texts(result, lambda text: hide(text, files))
+    if files:
+        import env_values
+        given = event["tool_input"]
+        path = given.get("file_path") or given.get("path")
+        env, script = env_values.is_env(path, event.get("cwd")), env_values.is_script(path)
+        change = lambda text: hide(env_values.hide_file(text, script) if env else text, True)
+    else:
+        change = command(event, hide)
+    safe = texts(result, change)
     return None if safe == result else replaced(safe, FILES if files else None)
 
 

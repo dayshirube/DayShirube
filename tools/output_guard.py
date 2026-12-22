@@ -20,6 +20,7 @@ import threading
 import time
 
 import claude_sandbox
+import env_values
 from secret_patterns import HIDDEN, hide_output
 
 HERE = Path(__file__).resolve().parent
@@ -28,7 +29,7 @@ HOOK = HERE / "output_hook.py"
 PYTHON_ENV = "DAYSHIRUBE_OUTPUT_PYTHON"
 SHELL_ENV = HERE / "codex_shell"
 GUIDANCE = ("コマンドの出力・読んだファイル・検索結果にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない"
-            "（ファイルには元の値が残っている）。この印をファイルや設定に書き戻さず、伏せた行を避けて編集する。"
+            "（ファイルには元の値が残っている）。.env の値は項目名に関係なくすべて伏せ、名前だけを見せる。この印をファイルや設定に書き戻さず、伏せた行を避けて編集する。"
             "値を別の方法で取り出そうとしない。値が必要なら本人に入力してもらう。")
 MARK_REASON = ("This file holds values that were shown to you as [REDACTED]. Writing the mark would erase them, so DayShirube stopped "
                "this change. Use smaller edits that leave those lines alone; if a value itself must change, ask the user to do it.")
@@ -65,10 +66,12 @@ def marks_over_values(name: str, inp: dict, cwd) -> bool:
     if new.count(HIDDEN) <= old.count(HIDDEN):
         return False
     try:
-        text = (Path(cwd) / str(inp.get("file_path") or "")).read_text(encoding="utf-8", errors="surrogateescape")
+        path = Path(cwd) / str(inp.get("file_path") or "")
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
     except OSError:
         return False   # a new file
-    return HIDDEN not in text and hide_output(text) != text   # a file about the mark itself may gain another one
+    hidden = env_values.hide_file(text, env_values.is_script(path)) if env_values.is_env(path) else hide_output(text)
+    return HIDDEN not in text and hidden != text   # a file about the mark itself may gain another one
 
 
 def codex_env(env: dict) -> dict:

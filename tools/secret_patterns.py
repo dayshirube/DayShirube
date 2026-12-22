@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import re
 
+import env_values
+
 ASCII_NAME = r"[A-Za-z0-9](?:[.-]?[A-Za-z0-9]){0,59}"
 NAME_CHAR = r"[A-Za-z0-9ぁ-ゖ゙-ゟァ-ヺー-ヿ々〇㐀-鿿豈-﫿０-９Ａ-Ｚａ-ｚ𠀀-𲎯]"
 NAME = rf"{NAME_CHAR}(?:[.-]?{NAME_CHAR}){{0,59}}"
@@ -79,7 +81,7 @@ def find_raw(text: str) -> list[dict]:
 # ---------- What a command printed ----------
 # Commands show source code far more often than secrets, and a program often prints a key's name next to an expression.
 # So the shapes that go by a name ("password: …") need a value that can be one. The shapes with their own mark stay as they are.
-HIDDEN = "[REDACTED]"
+HIDDEN = env_values.HIDDEN
 _NAMED = {"password", "token", "json-secret", "azure-key", "url-password"}
 _WORD = r"[A-Za-z_$][\w$]*"
 _CODE = re.compile(
@@ -149,7 +151,8 @@ class Output:
     """Hide secrets in output that arrives in pieces. feed() returns what is ready; an unfinished line waits."""
     LIMIT = 256 * 1024   # a longer line is handled in parts
 
-    def __init__(self, keep_lines: bool = False):
+    def __init__(self, keep_lines: bool = False, env: env_values.Known | None = None):
+        self.env = env   # the .env files the command names
         self.keep_lines = keep_lines   # give every line of a private key a mark, so that line numbers stay right
         self.rest = b""      # the unfinished line
         self.shown = b""     # what idle() already gave of it
@@ -185,7 +188,7 @@ class Output:
     def _clean(self, data: bytes) -> bytes:
         try:
             text = data.decode("utf-8", "surrogateescape")
-            if not self.key and not _maybe(text):
+            if not self.key and not self.env and ".env" not in text and not _maybe(text):
                 return data
             return "".join(self._line(x) for x in re.split(r"(?<=[\n\r])", text) if x).encode("utf-8", "surrogateescape")
         except Exception:
@@ -202,10 +205,14 @@ class Output:
                 self.key = 0
         if _KEY_LINE.search(line) and _KEY_LINE.search(line).end() == len(line.rstrip()):
             self.key = 1
+        if self.env:
+            line = self.env.line(line)
+        if ".env" in line:
+            line = env_values.hide_hit(line)
         return _hide(line) if _maybe(line) else line
 
 
-def hide_output(text: str, keep_lines: bool = False) -> str:
-    output = Output(keep_lines)
+def hide_output(text: str, keep_lines: bool = False, env: env_values.Known | None = None) -> str:
+    output = Output(keep_lines, env)
     data = text.encode("utf-8", "surrogatepass")
     return (output.feed(data) + output.close()).decode("utf-8", "surrogatepass")
