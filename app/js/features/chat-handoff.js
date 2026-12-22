@@ -54,6 +54,7 @@ function chatHandoffBarHtml() {
 
 function chatPickAgent(agent) {
   const P = CH.panes[CH.ap]; if (!P.cur || chatLocked()) return;
+  if (agent !== chatAgentId()) delete P.allowAllConfirmation;
   const own = chatSess(P.cur)?.agent || "claude";
   P.next = agent === own ? null : { sid: P.cur, agent, note: null };
   P.model = ""; P.effort = "";   // 選んだ AI の既定に戻す
@@ -91,6 +92,6 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest?.("[data-chat-handoff-note]")) { chatEditHandoffNote(); return; }
   if (e.target.closest?.("[data-chat-handoff-cancel]")) {
-    const P = CH.panes[CH.ap]; P.next = null; P.model = ""; P.effort = ""; chatSavePanes(); render(false); chatTa()?.focus();
+    const P = CH.panes[CH.ap]; delete P.allowAllConfirmation; P.next = null; P.model = ""; P.effort = ""; chatSavePanes(); render(false); chatTa()?.focus();
   }
 });

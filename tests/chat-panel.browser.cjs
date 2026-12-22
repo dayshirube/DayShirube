@@ -86,20 +86,27 @@ const launchChromium = require('./browser-launch.cjs');
 
     // The picker hands PDF and Word to their existing save paths.
     const exports = [];
+    let exportReloads = 0;
     await page.route(url => url.pathname === '/api/md', route => {
-      if (route.request().method() !== 'POST') return route.continue();
+      if (route.request().method() !== 'POST') {
+        if (new URL(route.request().url()).searchParams.get('path') === readme) exportReloads++;
+        return route.continue();
+      }
       const payload = route.request().postDataJSON();
       exports.push(payload);
       const ext = payload.action === 'word' ? 'docx' : 'pdf';
       return route.fulfill({ json: { path: readme.replace(/\.md$/, '.' + ext), downloads: true } });
     });
-    for (const format of ['pdf', 'word']) {
+    for (const [format, name, extension] of [['pdf', 'PDF', 'pdf'], ['word', 'Word', 'docx']]) {
       await exportButton.click();
-      const saved = page.waitForResponse(r => r.url().endsWith('/api/md') && r.request().method() === 'POST');
-      await exportMenu.locator(`[data-doc-export="${format}"]`).click();
-      await saved;
+      await Promise.all([
+        page.waitForResponse(r => r.url().endsWith('/api/md') && r.request().method() === 'POST' && r.request().postDataJSON()?.action === format),
+        exportMenu.locator(`[data-doc-export="${format}"]`).click(),
+      ]);
+      await page.getByText(`${name} を「ダウンロード」に保存しました（README.${extension}。資料庫には書きません）`, { exact: true }).waitFor();
       await exportMenu.waitFor({ state: 'hidden' });
     }
+    assert.equal(exportReloads, 0, 'exports to Downloads keep the source document open');
     assert.deepEqual(exports.map(({ action, path }) => [action, path]), [['pdf', readme], ['word', readme]]);
     assert.match(exports[0].html, /Markdown remains readable/);
     assert.match(exports[1].data, /^UEsDB/);
@@ -193,7 +200,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.deepEqual(await tabs.allInnerTexts(), ['README.md', screenName]);
     await page.waitForFunction(() => {
       const doc = document.querySelector('#drawer .chp-screen-frame')?.contentDocument;
-      return doc?.documentElement.hasAttribute('data-column-frame') && doc.querySelector('#view')?.children.length > 0;
+      return doc?.documentElement?.hasAttribute('data-column-frame') && doc.querySelector('#view')?.children.length > 0;
     });
     const box = await frame.boundingBox();
     assert.ok(box.height > 400, 'the screen fills the right column');

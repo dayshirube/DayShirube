@@ -47,6 +47,7 @@ async function chatActivate(i) {
   if (i === CH.ap || !CH.panes[i]) return;
   const allowed = chatPanelCanSwitch();
   if (allowed !== true && (!await allowed || !CH.panes[i])) return;
+  delete CH.panes[CH.ap].allowAllConfirmation;
   CH.ap = i; chatSavePanes();
   $$(".chat-main").forEach((x) => x.classList.toggle("on", +x.dataset.pane === i));
   $$("[data-chat-open]").forEach((b) => b.classList.toggle("on", CH.panes.some((x) => x.cur === b.dataset.chatOpen)));
@@ -294,6 +295,7 @@ async function chatNewConversation(agent = "", folder = null, manual = false) {
   if (!folder) folder = !chatNewDraft() ? chatNextFolder(pane) : CH.draftFolder || { proj: pane.proj || "", place: pane.place || "" };
   const keepChoice=!agent && !pane.cur && !pane.draftSlot && chatNewDraft() && pane.autoChoice;
   if (!keepChoice) aiAutoSwitch.reset(pane);
+  delete pane.allowAllConfirmation;
   delete pane.draftSlot;
   delete pane.title;
   Object.assign(pane, folder, { cur: null, job: undefined, msgs: [], task: null, model: "", effort: "", speed: "", mode: "" });
@@ -348,7 +350,7 @@ async function chatOpen(sid, inNew = false, refreshHistory = false) {
     if (CH.panes.length < CHAT_MAX_PANES) { CH.panes.splice(CH.ap + 1, 0, chatPane({ proj: CH.proj, place: CH.place, agent: CH.agent })); CH.ap++; }
     else toast(tr("窓は{0}つまでです。選んでいる窓で開きました", { 0: CHAT_MAX_PANES }), "warn");
   }
-  const P = CH.panes[CH.ap]; chatStash(P); aiAutoSwitch.reset(P); P.cur = sid; P.msgs = []; chatUnstash(P);
+  const P = CH.panes[CH.ap]; chatStash(P); aiAutoSwitch.reset(P); delete P.allowAllConfirmation; P.cur = sid; P.msgs = []; chatUnstash(P);
   if (sid) { const st = chatSetOf(sid); P.model = st.model; P.effort = st.effort || ""; P.speed = st.speed || ""; P.mode = st.mode; }
   chatSavePanes();
   const run = runOfSid(sid); if (run) { P.msgs = run.msgs; if (chatVisible()) { render(false); chatScroll(); } return; }
@@ -1691,11 +1693,14 @@ function chatPickHtml(name, val, opts, { attr = "data-chat-pick-opt", disabled =
 }
 // Claude without confirmations: explained and confirmed on every pick, and kept for this conversation only
 async function chatAllowAll() {
-  const pane = CH.panes[CH.ap], { cur, msgs, agent } = pane;
-  if (pane.mode === "allow-all") return;
+  const pane = CH.panes[CH.ap], { cur } = pane, agent = chatAgentId();
+  const confirmation = pane.allowAllConfirmation = {};
   const text = [tr("この会話で確認なしにしますか？"), tr(CHAT_PICK.mode.note["allow-all"]), tr("鍵のファイルを読むときと、AI が画面を操作するときは確認します。")].join("\n");
-  if (!await askOk(text, { ok: tr("確認なしにする"), danger: true })) return;
-  if (!CH.panes.includes(pane) || pane.cur !== cur || pane.msgs !== msgs || pane.agent !== agent) return;   // the pane moved on to another chat
+  const accepted = await askOk(text, { ok: tr("確認なしにする"), danger: true });
+  if (pane.allowAllConfirmation !== confirmation) return;
+  delete pane.allowAllConfirmation;
+  // History may be replaced and a draft may receive its session ID while the dialog is open.
+  if (!accepted || CH.panes[CH.ap] !== pane || !chatVisible(CH.ap) || (cur && pane.cur !== cur) || chatAgentId() !== agent) return;
   pane.mode = "allow-all"; chatSavePanes(); render(false);
 }
 function chatPickClose(except) { $$(".chat-pick.open").forEach((x) => { if (x !== except) { x.classList.remove("open"); x.querySelector("[data-chat-pick]")?.setAttribute("aria-expanded", "false"); } }); }
@@ -1706,7 +1711,7 @@ document.addEventListener("click", (e) => {
     if (name === "model") CH.model = v; else if (name === "effort") CH.effort = v; else if (name === "speed") CH.speed = v; else { CH.mode = v; if (v === "auto" && chatAgent().id === "claude") toast(tr("おまかせ: Claude Code の自動判定で、危なくない操作は確認なしで実行します"), "warn"); }
     chatSavePanes(); render(false); return; }
   const ao = e.target.closest?.("[data-chat-agent-opt]");
-  if (ao) { chatPickClose(); delete CH.panes[CH.ap].autoChoice; delete CH.panes[CH.ap].autoPending; CH.agent = ao.dataset.chatAgentOpt; CH.model = ""; CH.effort = ""; CH.speed = ""; localStorage.setItem("focus-chat-agent", CH.agent); chatSavePanes(); render(false); return; }
+  if (ao) { chatPickClose(); const pane = CH.panes[CH.ap]; delete pane.allowAllConfirmation; delete pane.autoChoice; delete pane.autoPending; CH.agent = ao.dataset.chatAgentOpt; CH.model = ""; CH.effort = ""; CH.speed = ""; localStorage.setItem("focus-chat-agent", CH.agent); chatSavePanes(); render(false); return; }
   const pj = e.target.closest?.("[data-chat-proj-opt]");
   if (pj) { chatPickClose(); CH.proj = pj.dataset.chatProjOpt; CH.place = pj.dataset.folderPath || ""; if (chatAgent().id === "codex") CH.model = ""; chatSavePanes(); render(false); return; }
   const pl = e.target.closest?.("[data-chat-place-opt]");

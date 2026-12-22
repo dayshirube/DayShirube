@@ -1113,8 +1113,11 @@ async function docPdf(overwrite = false) {
       return;
     }
     const name = r.path.split("/").pop();
-    await docsCheck({ self: true });
-    if (docShown() && DOCS.cur?.path === path) openDoc(path, { push: false });   // 「PDF を開く」とツリーに出す
+    if (!r.downloads) {
+      await docsCheck({ self: true });
+      // Refresh the source view so the sibling PDF appears in the toolbar and tree.
+      if (docShown() && DOCS.cur?.path === path) openDoc(path, { push: false });
+    }
     toast(r.downloads ? tr("PDF を「ダウンロード」に保存しました（{0}。資料庫には書きません）", { 0: name }) : tr("PDF を保存しました（同じフォルダの {0}）", { 0: name }), "ok", r.downloads ? null : { label: tr("開く"), run: () => openDoc(r.path) });
   } catch (e) { toast(tr("PDF を作れませんでした: {0}", { 0: e.message }), "err"); }
   finally { DOC_PDF_BUSY = false; }
