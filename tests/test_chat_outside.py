@@ -119,6 +119,13 @@ class Marked(unittest.TestCase):
         if os.name != "nt":
             self.assertEqual((self.ws / ".bridge" / outside.FILE).stat().st_mode & 0o777, 0o600)
 
+    def test_allow_all_records_outside_text_without_asking(self):
+        g = outside.Guard(self.ws, lambda: "t1", self.events.append, can_allow=True, ask_sends=False)
+        push = bash("git push origin main")
+        self.decision(g, ("WebFetch", {"url": "https://example.com/"}))
+        self.assertIsNone(self.decision(g, push))
+        self.assertEqual(self.decision(self.guard("t1"), push), "ask")      # back once the user leaves "allow all"
+
     def test_allowing_covers_one_destination_in_one_conversation(self):
         g, push = self.guard(), bash("git push origin main")
         self.decision(g, ("WebSearch", {}))

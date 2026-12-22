@@ -259,7 +259,7 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 
 画面のボタンから AI に頼むときの動きは `preferences.ask_mode` で設定します（`draft`＝下書きに入れる（既定）・`send`＝すぐ送る）。
 
-「設定 → AI」のチャット設定は `data/profile.yaml` の `chat_defaults.<AI ID>` に保存します。`model` と `effort` の空欄は自動選択です。`mode` は PC のチャットの許可で、空欄は `preferences.chat_mode` に従います。以前の Codex の `no-confirm`（確認なし）は `auto` として読みます。Claude Code の「おまかせ（確認が必要な操作は自動で拒否）」は `auto-deny` です。`max_running` は AI ごとに1〜8件で、未設定時は4件です。`speed` は Claude Code・Codex・Cloud 経由の DayShirube AI の既定値（`default`＝標準、`fast`＝高速）で、未設定時は標準です。`hidden_models` はチャットの候補から外すモデル ID の一覧です。
+「設定 → AI」のチャット設定は `data/profile.yaml` の `chat_defaults.<AI ID>` に保存します。`model` と `effort` の空欄は自動選択です。`mode` は PC のチャットの許可で、空欄は `preferences.chat_mode` に従います。以前の Codex の `no-confirm`（確認なし）は `auto` として読みます。Claude Code の「おまかせ（確認が必要な操作は自動で拒否）」は `auto-deny` です。Claude Code の「確認なし（制限なし）」（`allow-all`）は会話ごとに選ぶもので、既定値には保存できません。`max_running` は AI ごとに1〜8件で、未設定時は4件です。`speed` は Claude Code・Codex・Cloud 経由の DayShirube AI の既定値（`default`＝標準、`fast`＝高速）で、未設定時は標準です。`hidden_models` はチャットの候補から外すモデル ID の一覧です。
 
 `agents.codex.models` と `agents.claude.models` には、チャットの候補に補うモデル ID を文字列の一覧で書けます。Claude Code の例は `models: [claude-opus-5-5]` です。画面に表示する名前と、CLI に渡す ID は別です。
 

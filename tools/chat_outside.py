@@ -232,8 +232,10 @@ def _ask(reason: str) -> dict:
 class Guard:
     """The mark of one conversation. `thread` returns the conversation id once it is known."""
 
-    def __init__(self, ws: Path, thread, emit, *, can_allow: bool, outside: bool = True):
-        """outside=False: the user turned the outside-text check off; key files are still asked about."""
+    def __init__(self, ws: Path, thread, emit, *, can_allow: bool, outside: bool = True, ask_sends: bool = True):
+        """outside=False: the user turned the outside-text check off; key files are still asked about.
+        ask_sends=False: the user allowed everything. Outside text is still recorded, so the check is back when they switch."""
+        self.ask_sends = ask_sends
         self.ws, self.thread, self.emit, self.can_allow, self.outside = ws, thread, emit, can_allow, outside
         self.cwd = str(ws)
         self.native = ""   # a new conversation is known by the AI's session id
@@ -284,7 +286,7 @@ class Guard:
             incoming = sources(name, inp)
             combined = incoming and name in _SHELL and re.search(r"[;&|\n]", str(inp.get("command") or ""))
             allowed = row.get("allowed", []) if self.can_allow else []
-            if (row.get("sources") or combined) and any(key is None or key not in allowed for key in sends(name, inp)):
+            if self.ask_sends and (row.get("sources") or combined) and any(key is None or key not in allowed for key in sends(name, inp)):
                 answer = _ask(REASON)
             if answer and row.get("sources"):
                 return answer

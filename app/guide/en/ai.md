@@ -118,7 +118,7 @@ When AI wants to do something that needs your OK, an approval card appears.
 - **If you don’t want to be asked every time**: choose **Automatic (denies anything that needs approval)** from the shield menu (Claude).
 - **For new chats**: set **Permission for new chats** in [Settings → AI](#/settings?tab=ai).
 
-> With **No confirmation (unrestricted)** in Codex, even deleting files and sending data outside happen without asking.
+> With **No confirmation (unrestricted)** in the shield menu, even deleting files and sending data outside happen without asking (Claude and Codex). Claude asks you to confirm each time you pick it, and it applies to that chat only. You are still asked before Claude reads key files.
 
 ## Protect chats that have read outside text
 

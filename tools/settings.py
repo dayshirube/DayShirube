@@ -190,7 +190,7 @@ def _chat_defaults_map(profile: dict) -> dict:
 
 
 def _chat_default_valid(agent: str, field: str, value) -> bool:
-    from agents import AGENTS, CLAUDE_CHAT_MODES, CLAUDE_EFFORTS, claude_model_id
+    from agents import AGENTS, CLAUDE_CHAT_MODES, CLAUDE_CONVERSATION_MODES, CLAUDE_EFFORTS, claude_model_id
 
     if field == "max_running":
         return type(value) is int and value in CHAT_RUNNING_CHOICES
@@ -201,6 +201,8 @@ def _chat_default_valid(agent: str, field: str, value) -> bool:
         return agent in ("claude", "codex", "bridge-ai") and value in ("default", "fast")
     if field == "mode":
         options = CLAUDE_CHAT_MODES if agent == "claude" else AGENTS[agent].modes if agent in AGENTS else ()
+        if agent == "claude" and value in CLAUDE_CONVERSATION_MODES:
+            return False
         return isinstance(value, str) and (not value or value in dict(options))
     if field == "hidden_models":
         return (isinstance(value, list) and len(value) <= 300

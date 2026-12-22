@@ -77,6 +77,27 @@ const launchChromium = require('./browser-launch.cjs');
     await send('盾で選び直した許可');
     assert.equal(sent.at(-1).mode, 'safe');
 
+    // Claude's "allow all" is confirmed on every pick, never carried over from Codex, and never a default
+    const pickMode = async (v) => { await modePick.click(); await page.locator(`[data-chat-pick-opt="mode"][data-v="${v}"]`).first().click(); };
+    const pickAgent = async (id) => { await page.locator('.chat-pick:has([data-chat-agent-opt]) [data-chat-pick]').first().click(); await page.locator(`[data-chat-agent-opt="${id}"]`).first().click(); };
+    await pickMode('unrestricted');
+    await page.evaluate(() => { CH.agents.find(a => a.id === 'claude').ok = true; render(false); });   // the test server has no Claude Code
+    await pickAgent('claude');
+    await send('Codex の確認なしは引き継がない');
+    assert.equal(sent.at(-1).mode, 'safe');
+    await pickMode('allow-all');
+    await page.locator('dialog.ask-ok button[value="cancel"]').click();
+    await send('やめた');
+    assert.equal(sent.at(-1).mode, 'safe');
+    await pickMode('allow-all');
+    await page.locator('dialog.ask-ok button[value="ok"]').click();
+    await send('確認なし');
+    assert.equal(sent.at(-1).mode, 'allow-all');
+    await page.goto(origin + '/#/settings?tab=ai');
+    await page.locator('#set-chat-claude-mode').click();
+    assert.equal(await page.locator('[data-set-chat-default="mode"][data-agent="claude"][data-v="allow-all"]').count(), 0);
+    await page.keyboard.press('Escape');
+
     await page.goto(origin + '/#/settings?tab=ai');
     await codexMode.click();
     await codexOptions.filter({ hasText: '共通設定' }).click();

@@ -38,7 +38,7 @@ function settingsChatDefaults(chat) {
   };
   const rows = chat.agents.filter((agent) => agent.chat_defaults && !agent.account_provider).map((agent) => {
     const models = settingsChatModels(agent);
-    const modes = [["", "共通設定"], ...chatModeOptions(agent).map(([key, name]) => [key, chatPickShort(name)])];
+    const modes = [["", "共通設定"], ...chatModeOptions(agent).filter(([key]) => key !== "allow-all").map(([key, name]) => [key, chatPickShort(name)])];
     const effortOptions = agent.efforts?.map(([key, name]) => [key, key ? CHAT_EFFORT_LABEL[key] || name : "自動で選ぶ"]);
     const hidden = agent.chat_defaults.hidden_models || [];
     const candidates = models.filter(([id]) => id);

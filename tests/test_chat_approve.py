@@ -416,6 +416,32 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         self.assertTrue(self.wait(job, lambda r: r["done"])["events"][-1]["ok"])
 
     @outside_sandbox
+    def test_allow_all_skips_confirmations_only_in_a_local_claude_chat(self):
+        self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
+                             "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
+                             "json.loads(sys.stdin.readline())\n"
+                             "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}))\n")
+        req = {"message": "やって", "agent": "claude", "model": "opus", "mode": "allow-all"}
+        with self.assertRaises(ValueError):
+            tasks.chat_start_request(req, local_controls=False)
+        with self.assertRaises(ValueError):
+            tasks.chat_start("やって", None, None, "allow-all", local_controls=True, ask=False)
+        job = tasks.chat_start_request(req, local_controls=True)
+        self.assertTrue(self.wait(job, lambda r: r["done"])["events"][-1]["ok"])
+        argv = json.loads(Path(str(self.fake) + ".argv").read_text())
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
+        settings = json.loads(argv[argv.index("--settings") + 1])
+        self.assertNotIn("enabled", settings.get("sandbox") or {})
+        self.assertIn("PreToolUse", settings["hooks"])          # key files are still asked about
+        self.assertIn("--permission-prompt-tool", argv)
+
+    def test_allow_all_is_never_a_default(self):
+        import settings
+        self.assertFalse(settings._chat_default_valid("claude", "mode", "allow-all"))
+        self.assertEqual(settings.chat_defaults({"chat_defaults": {"claude": {"mode": "allow-all"}}}, "claude")["mode"], "")
+        self.assertNotIn("allow-all", settings.CHAT_MODES)
+
+    @outside_sandbox
     def test_auto_deny_keeps_auto_mode_without_opening_approval_cards(self):
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\n"
                              "open(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"

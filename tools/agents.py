@@ -51,7 +51,10 @@ CLAUDE_CHAT_MODES = (
     ("safe", "許可: 編集と tasks.py だけ"),
     ("auto", "許可: おまかせ（自動判定）"),
     ("auto-deny", "許可: おまかせ（確認が必要な操作は自動で拒否）"),
+    # Not Codex's "unrestricted": a mode carried over from another AI must never skip Claude's own confirmation.
+    ("allow-all", "許可: 確認なし（制限なし）"),
 )
+CLAUDE_CONVERSATION_MODES = ("allow-all",)   # picked per conversation, never saved as a default
 
 
 class Agent:

@@ -1592,6 +1592,7 @@ const CHAT_PICK = {
     safe: "ファイルの編集と tasks.py だけ。ほかは毎回確認",
     auto: "危なくない操作は確認なしで実行",
     "auto-deny": "Claude Code が自動で許可した操作を実行し、確認が必要な操作はカードを出さずに拒否します。",
+    "allow-all": "PC のファイル操作やネット接続を確認なしで実行します。削除や外部送信も可能です。",
   } },
 };
 const CODEX_MODE_NOTES = {
@@ -1603,7 +1604,7 @@ const BRIDGE_AI_MODE_NOTES = {   // DayShirube AI（Cloud 経由）。読むの�
   safe: "読むのは確認なし。ファイルの書き換えとタスクの更新は、承認カードで確認します。",
   auto: "ファイルの書き換えとタスクの更新も、確認なしで行います。",
 };
-const chatModeOptions = (agent) => agent.modes.filter(([id]) => id !== "auto-deny" || chatAppOk());
+const chatModeOptions = (agent) => agent.modes.filter(([id]) => !["auto-deny", "allow-all"].includes(id) || chatAppOk());
 const chatModeNotes = (agent) => clIsCodex(agent.id) ? CODEX_MODE_NOTES
   : agent.id === "bridge-ai" ? BRIDGE_AI_MODE_NOTES : CHAT_PICK.mode.note;
 function chatMode(agent, selected) {
@@ -1672,19 +1673,29 @@ function chatModelEffortHtml(agent, models, model, effort, pickerOptions) {
 }
 
 // A short name for the permission chip, shown beside its shield when the row has room (hidden with the other names when narrow).
-const CHAT_MODE_SHORT = { safe: "確認つき", auto: "おまかせ", "auto-deny": "自動のみ", unrestricted: "すべて許可" };
+const CHAT_MODE_SHORT = { safe: "確認つき", auto: "おまかせ", "auto-deny": "自動のみ", "allow-all": "すべて許可", unrestricted: "すべて許可" };
 const chatModeShort = ([id, label]) => tr(CHAT_MODE_SHORT[id] || chatPickShort(label || "").replace(/[（(].*$/, "").trim());
 function chatPickHtml(name, val, opts, { attr = "data-chat-pick-opt", disabled = false, notes } = {}) {
   const k = CHAT_PICK[name], cur = opts.find(([v]) => v === val) || opts[0] || ["", ""];
   const label = tr(chatPickShort(cur[1]));
   const descriptions = notes || k.note;
-  return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny", "unrestricted"].includes(cur[0])),
+  return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny", "allow-all", "unrestricted"].includes(cur[0])),
     bare: name === "mode" || name === "speed", short: name === "mode" ? chatModeShort(cur) : "", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
     groups: [{ h: tr(k.cap), items: opts.map(([v, l]) => ({ attrs: `${attr}="${name}" data-v="${esc(v)}"`, name: tr(chatPickShort(l)), note: descriptions[v] ? tr(descriptions[v]) : "", on: v === val })) }] });
+}
+// Claude without confirmations: explained and confirmed on every pick, and kept for this conversation only
+async function chatAllowAll() {
+  const pane = CH.panes[CH.ap], { cur, msgs, agent } = pane;
+  if (pane.mode === "allow-all") return;
+  const text = [tr("この会話で確認なしにしますか？"), tr(CHAT_PICK.mode.note["allow-all"]), tr("鍵のファイルを読むときと、AI が画面を操作するときは確認します。")].join("\n");
+  if (!await askOk(text, { ok: tr("確認なしにする"), danger: true })) return;
+  if (!CH.panes.includes(pane) || pane.cur !== cur || pane.msgs !== msgs || pane.agent !== agent) return;   // the pane moved on to another chat
+  pane.mode = "allow-all"; chatSavePanes(); render(false);
 }
 function chatPickClose(except) { $$(".chat-pick.open").forEach((x) => { if (x !== except) { x.classList.remove("open"); x.querySelector("[data-chat-pick]")?.setAttribute("aria-expanded", "false"); } }); }
 document.addEventListener("click", (e) => {
   const opt = e.target.closest?.("[data-chat-pick-opt]");
+  if (opt?.dataset.chatPickOpt === "mode" && opt.dataset.v === "allow-all") { chatPickClose(); chatAllowAll(); return; }
   if (opt) { const name = opt.dataset.chatPickOpt, v = opt.dataset.v; chatPickClose();
     if (name === "model") CH.model = v; else if (name === "effort") CH.effort = v; else if (name === "speed") CH.speed = v; else { CH.mode = v; if (v === "auto" && chatAgent().id === "claude") toast(tr("おまかせ: Claude Code の自動判定で、危なくない操作は確認なしで実行します"), "warn"); }
     chatSavePanes(); render(false); return; }

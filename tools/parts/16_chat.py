@@ -23,6 +23,7 @@ CHAT_MODES = {
     "safe": ["--permission-mode", "acceptEdits", "--allowedTools", "Bash(python3 tools/tasks.py *)", "Bash(git log *)", "Bash(git diff *)", "Bash(git status *)", "Bash(ls *)"],
     "auto": ["--permission-mode", "auto"],
     "auto-deny": ["--permission-mode", "auto"],
+    "allow-all": ["--permission-mode", "bypassPermissions"],
     "reply": ["--restricted", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
               "--permission-mode", "dontAsk", "--tools", ""],
 }
@@ -144,6 +145,9 @@ def _claude_approval_hint(mode: str, ask: bool, user_denies: bool = False) -> st
     if mode == "auto-deny":
         return ("許可の設定は「確認が必要な操作は自動で拒否」。拒否された操作は本人に実行を頼まず、"
                 "何が止まったかと「許可を『おまかせ（自動判定）』にすれば承認カードで聞ける」ことを一度だけ短く伝える。")
+    if mode == "allow-all":
+        return ("許可の設定は「確認なし（制限なし）」。本人がこの会話で選んだもので、操作は確認なしで実行される。"
+                "依頼の範囲を超える削除・上書き・外部への送信は、実行する前に返事で本人に確かめる。")
     if not ask:
         return ""
     if user_denies:
@@ -1143,7 +1147,7 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
     development = req.get("development") is True
     if development and (not local_controls or req.get("session") or "welcome" in req):
         raise ValueError("専用ブランチは、この PC の新しい開発チャットで選べます")
-    if req.get("mode") in ("auto-deny", "unrestricted") and (not local_controls or "welcome" in req):
+    if req.get("mode") in ("auto-deny", "allow-all", "unrestricted") and (not local_controls or "welcome" in req):
         raise ValueError("確認なしは、この PC のチャットから送るときに使えます")
     if "welcome" in req:
         import packs
@@ -1242,6 +1246,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         claude_like = is_claude_agent(agent)   # 既定の Claude Code か、追加した Claude Code 接続
         if mode == "unrestricted" and (not local_controls or not ask or not (agent == "codex" or account)):
             raise ValueError("確認なしは、この PC の Codex チャットで使えます")
+        if mode == "allow-all" and (not claude_like or not local_controls or not ask):
+            raise ValueError("確認なしは、この PC のチャットから送るときに使えます")
         if mode == "auto-deny" and (not claude_like or not local_controls):
             raise ValueError("確認が必要な操作の自動拒否は、この PC の Claude チャットで使えます")
         if not claude_like and adapter is None:
@@ -1436,7 +1442,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         mode_args = [*mode_args, f"Bash({skill_grow.note_command()} *)"]
     ws_args, ws_hint = _chat_workspace_args(mode, cwd)
     # ask: 許可が要る操作は、画面の承認カード（chat_approve.py）で本人に聞く
-    user_denies = ask and mode not in ("reply", "auto-deny") and _claude_user_denies_prompts()
+    user_denies = ask and mode not in ("reply", "auto-deny", "allow-all") and _claude_user_denies_prompts()
     stream_in = ask or bool(imgs)
     import chat_plan
     if model == "auto":   # おまかせ: Sonnet or Opus and the effort from the depth pick (standard without a pick)
@@ -1451,7 +1457,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     argv = [exe, "-p", *(["--input-format", "stream-json"] if stream_in else [message]), "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--append-system-prompt", redact("\n\n".join(filter(None, (_chat_system(language), CHAT_REPLY_FORMATS, ws_hint, _chat_activity_hint(mode),
                                                                _claude_approval_hint(mode, ask, user_denies),
-                                                               chat_outside.GUIDANCE if watch_outside else "",
+                                                               chat_outside.GUIDANCE if watch_outside and mode != "allow-all" else "",
                                                                key_files.GUIDANCE if watch_calls else "",
                                                                output_guard.GUIDANCE if watch_calls else "",
                                                                worklog_guidance() if mode != "reply" else "",
@@ -1468,7 +1474,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         # Claude Code saves oversized successful output and returns a short preview.
         launch_settings["bashOutputMaxChars"] = 10_000
         import claude_sandbox
-        if box := claude_sandbox.defaults(cwd, account_env):
+        if mode != "allow-all" and (box := claude_sandbox.defaults(cwd, account_env)):   # the user's own setting still wins
             launch_settings["sandbox"] = box
         import claude_scratch   # reading back its own screenshots and saved output asks nobody
         claude_scratch.add(launch_settings, account_env)
@@ -1507,8 +1513,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     guard = None
     try:
         if watch_calls:
-            guard = chat_outside.Guard(ROOT, lambda: job.get("session") or thread, events.append, can_allow=mode == "auto",
-                                       outside=watch_outside)
+            guard = chat_outside.Guard(ROOT, lambda: job.get("session") or thread, events.append, can_allow=mode in ("auto", "allow-all"),
+                                       outside=watch_outside, ask_sends=mode != "allow-all")
             outside_token, outside_env = chat_approve.watch_outside(guard)
             env.update(outside_env)
         if approvals is not None:
