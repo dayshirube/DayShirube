@@ -183,7 +183,7 @@ function viewWorkToday() {
 
   <div class="grid-2">
     <section class="panel reveal tl-panel" style="--i:3">
-      <div class="panel-head"><h2>${I.clock}${tr("タイムライン")}</h2>${!past ? scheduleShotBtn(day) : ""}<span class="sub">${plan ? esc(plan.meta || tr("計画あり")) : past ? tr("この日の記録はありません") : tr("固定会議のみ — /review で計画（仮）を作成")}</span></div>
+      <div class="panel-head"><h2>${I.clock}${tr("タイムライン")}</h2>${!past ? scheduleShotBtn(day) : ""}${planStateTags(plan, day)}</div>
       ${dayStrip()}
       ${isTentative(plan) && !isPlanDraft(plan) ? `<div class="tl-tent">${I.alert}${tr("仮の予定です。前日の棚卸（/review）で確定します")}</div>` : ""}
       ${EDIT && !past ? `<div class="tl-hint">${I.grip}${tr("ドラッグで移動・下端で長さ変更・クリックで編集・空きをクリックで追加")}</div>` : ""}

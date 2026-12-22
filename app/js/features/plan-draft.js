@@ -6,6 +6,25 @@
 
 const isPlanDraft = (plan) => /自動下書き・仮/.test(plan?.meta || "");
 
+// Timeline heading: the plan's header line ("計画: … / 朝の確認: …") as short tags instead of raw text.
+// The original line stays readable in the tooltip; a hand-written header (e.g. a day off) is kept as a short note.
+function planStateTags(plan, day) {
+  const tag = (cls, icon, label, title = "") => `<span class="badge ${cls}"${title ? ` title="${esc(title)}"` : ""}>${icon}${label}</span>`;
+  const wrap = (html) => `<span class="plan-tags" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;min-width:0;margin-left:auto">${html}</span>`;
+  const past = day < TODAY;
+  if (!plan) return wrap(past ? tag("", "", tr("記録なし")) : tag("", "", tr("固定会議のみ"), tr("固定会議のみ — /review で計画（仮）を作成")));
+  const meta = plan.meta || "";
+  const origin = meta.split(/\s+\/\s+/)[0].replace(/^計画[:：]\s*/, "").trim();
+  const known = !origin || /作成|確定|自動下書き/.test(origin);
+  const tags = [];
+  if (isPlanDraft(plan)) tags.push(tag(past ? "" : "soon", I.edit, tr("下書き"), meta));
+  else if (known) tags.push(tag("", "", tr("計画あり"), meta));
+  else tags.push(`<span class="sub" style="overflow-wrap:anywhere" title="${esc(meta)}">${esc(origin)}</span>`);
+  if (/確認[:：]\s*済/.test(meta)) tags.push(tag("st-done", I.check, tr("朝の確認 済み"), meta));
+  else if (same(day, TODAY) && /確認[:：]\s*未/.test(meta)) tags.push(tag("", I.clock, tr("朝の確認 まだ"), meta));
+  return wrap(tags.join(""));
+}
+
 // The note style colors every svg inside it; icons inside buttons keep the button color.
 const planDraftIcon = (svg) => svg.replace("<svg ", '<svg style="color:inherit;margin-top:0" ');
 
