@@ -62,7 +62,8 @@ async function run() {
     const picker=page.locator("dialog.ask-ok");
     await picker.locator("input[type=file]").setInputFiles(path.join(pack,"docs/oyakodon.jpg"));
     await picker.getByRole("button",{name:"写真を添えてチャットを開く"}).click();
-    await page.waitForURL("**/#/chat");
+    await page.locator("#screenChat .chat-input").waitFor();
+    assert.equal(new URL(page.url()).hash, "#/meal-kitchen");
     const draft=await page.evaluate(()=>({text:CH.panes[CH.ap].draft,photos:CH.panes[CH.ap].imgs.length}));
     assert.equal(draft.photos,1);assert.match(draft.text,/調味料/);
     const request=draft.text.match(/依頼ID：(\w+)/)[1];
@@ -75,7 +76,7 @@ async function run() {
       return "確認待ちに保存";
     }
     const pantry={kind:"pantry",foods:["ご飯","卵","鶏もも肉","玉ねぎ"],seasonings:["しょうゆ","みりん","だし汁"],uncertain:["奥の瓶"]};
-    propose(pantry); await go();
+    propose(pantry); await page.reload();
     await btn("写真に写った食材・調味料 を確認").click();
     assert.match(await frame.locator("#detail").innerText(),/奥の瓶/);
     await btn("確認したものを追加").click(); await saved();

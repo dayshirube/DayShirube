@@ -188,8 +188,8 @@ async function run() {
       if (request.url().endsWith("/api/chat") && request.method() === "POST") sent.push(request);
     });
     await panel.getByRole("button", { name: "日程の調整をAIに相談" }).click();
-    await page.waitForURL("**/#/chat");
-    await page.waitForFunction(() => route() === "chat" && chatTa()?.value.includes("REL-1"));
+    await page.locator("#screenChat .chat-input").waitFor();
+    assert.ok(await panel.isVisible());
     const draft = await page.evaluate(() => chatTa().value);
     assert.deepEqual(await page.evaluate(() => ({session: CH.cur, project: CH.proj})), {session: null, project: ""});
     assert.match(draft, /REL-1[\s\S]*OPS-2[\s\S]*前提の期限が開始予定より後/);

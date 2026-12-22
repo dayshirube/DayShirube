@@ -436,8 +436,8 @@ network: [https://api.example.com]
 | `ui.openTask` | tasks | タスクの詳細を開く `{id}` |
 | 案件の情報 | tasks | `projects.list({cases:true})` は目的・期限とWikiの利用可否を追加。`tasks.list({projectIds, caseNotes:true})` は完了条件・待ち先・直近の作業記録・再開メモ・タスクの節目・関連資料を追加。 |
 | 案件の詳細を開く | tasks | `ui.openTask({id, detail:"issue"})` はプロジェクト管理の課題詳細（単体では通常の詳細）。`ui.openProjectWiki({projectId})` はプロジェクト管理が有効なときに大枠のWikiを開きます。 |
-| `chat.draft` | 毎回本人が確認 | `{text}`（4000文字まで）。本文を確認すると、ワークスペースで始める新しい会話に下書きを作る。戻り値は追加なら true、キャンセルなら false。送信は本人がチャットで行う。 |
-| 画面の横で話す `chat.draft` | 利用者が押した操作の中だけ | `{text, beside:true}`。開いているパックの画面の横にチャットを出し、入力欄に `text` を入れる。全文が見え、送信は本人が押すため、確認の画面は出ない。本人が書きかけた文は残し、その下に足す。横に出せないとき（スマホ・ほかの画面など）は通常の `chat.draft` と同じ確認になる。この操作で開いたチャットの間は、返事が届いてもパックの画面を読み直さない（読んでいた場所と書きかけを保つため。データの変化はパックが自分で読み直す）。標準パックでは `DSUI.chat(text, {draft: true, beside: true})` で小窓を開く。部品では `DSUI.chat(text, {beside: true})`。 |
+| `chat.draft` | 毎回本人が確認 | `{text}`（4000文字まで）。本文を確認すると、ワークスペースで始める新しい会話に下書きを作る。PC でそのパックを開いていれば右下に表示する。戻り値は追加なら true、キャンセルなら false。送信は本人がチャットで行う。 |
+| 画面の横で話す `chat.draft` | 利用者が押した操作の中だけ | `{text, beside:true}`。開いているパックの画面の横にチャットを出し、入力欄に `text` を入れる。全文が見え、送信は本人が押すため、確認の画面は出ない。本人が書きかけた文は残し、その下に足す。横に出せないとき（スマホ・ほかの画面など）は通常の `chat.draft` と同じ確認になる。この操作で開いたチャットの間は、返事が届いてもパックの画面を読み直さない（読んでいた場所と書きかけを保つため。データの変化はパックが自分で読み直す）。標準パックでは `DSUI.chat(text, {draft: true, beside: true})` で同じ画面の小窓を再利用する。部品では `DSUI.chat(text, {beside: true})`。 |
 | 写真付きの `chat.draft` | 毎回本人が写真を選択 | `{text, choosePhotos:true}`。本体の確認画面で本人が選んだ写真を添えて、ワークスペースで新しいチャットの下書きを開く。パックに返すのは追加できたかどうかだけ。 |
 | `ui.toast` | - | 下に一言出す `{text}` |
 | `ui.style` | - | 本体の色（`--ink`・`--surface`・`--accent` など） |
@@ -549,7 +549,7 @@ if (!await DSUI.openTask("PROJ-1")) …                          // タスクを
 | `DSUI.fields(欄, 値)`・`DSUI.values(el)` | 入力欄を並べた HTML・その値を読む（`dialog` の中身と同じ。画面に直接置くときに） |
 | `DSUI.chip(札, 選んだか)`・`DSUI.icon` | 札1つの HTML・小さなアイコン（`down` `left` `right` `check` `plus` `x` `search` `refresh` `inbox`） |
 | `DSUI.yen` | 円の書式 |
-| `DSUI.copy`・`DSUI.chat`・`DSUI.openTask`・`DSUI.openDoc` | コピー・AI に頼む・タスクと資料を開く。どれも Promise。本体の画面の `DSUI.chat` は、本人の設定（画面のボタンから AI に頼むとき。既定は下書き）に従う。`DSUI.chat(text, {draft: true})` は設定にかかわらず下書きを開く。本体の画面では本体のもの、枠の中では窓口（`chat.draft`・`ui.openTask`・`ui.openReference`。`/pack-sdk.js` が要る）を使う |
+| `DSUI.copy`・`DSUI.chat`・`DSUI.openTask`・`DSUI.openDoc` | コピー・AI に頼む・タスクと資料を開く。どれも Promise。PC 本体の画面の `DSUI.chat` は通常、右下の小窓に新しい会話を開き、本人の設定（画面のボタンから AI に頼むとき。既定は下書き）に従う。`DSUI.chat(text, {draft: true})` は設定にかかわらず下書きを開く。本体の画面では本体のもの、枠の中では窓口（`chat.draft`・`ui.openTask`・`ui.openReference`。`/pack-sdk.js` が要る）を使う |
 
 | クラス | 中身 |
 |---|---|

@@ -106,7 +106,8 @@ const launchChromium = require('./browser-launch.cjs');
 
   // 「AI に頼む」: チャットの下書きに make-pack の依頼が入る（送るのは本人）
   await p.locator('[data-look-ai]').click();
-  await p.waitForFunction(() => location.hash.startsWith('#/chat'));
+  await p.locator('#screenChat .chat-input').waitFor();
+  assert.match(new URL(p.url()).hash, /^#\/settings/);
   await p.waitForFunction(() => CH.panes.some((x) => (x.draft || '').includes('/make-pack') && x.draft.endsWith('雰囲気: ')));   // 試験用では AI が無く入力欄は出ない
   await p.evaluate(() => { location.hash = '#/settings?tab=look'; }); await p.locator('.look-skin.on').waitFor();
 

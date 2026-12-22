@@ -40,7 +40,15 @@ function clProject(cwd) {
   const f = (D.folders || []).filter((x) => cwd === x.path || cwd.startsWith(x.path + "/")).sort((a, b) => b.path.length - a.path.length)[0];
   return f ? PROJECTS.find((p) => p.id === f.project) || null : null;
 }
-const cwdShort = (c) => (c || "").replace(/^\/home\/[^/]+\/projects\//, "").replace(/^\/home\/[^/]+\//, "~/");
+// Shorten the home folder on Linux, macOS and Windows.
+const cwdShort = (c) => (c || "").replace(/^\/home\/[^/]+\/projects\//, "").replace(/^\/(?:home|Users(?!\/Shared\/))\/[^/]+\//, "~/").replace(/^[A-Za-z]:\\Users\\(?!Public\\)[^\\]+\\/i, "~\\");
+// Name of a registered folder: its project, or its own name when the project has several folders of the same role.
+function folderLabel(f) {
+  const p = f.project && PROJECTS.find((x) => x.id === f.project), role = (x) => x.role || "作業";
+  const own = f.name || String(f.path || "").split(/[\\/]/).filter(Boolean).at(-1) || "";
+  const shared = p && (D.folders || []).some((x) => x.project === f.project && x.path !== f.path && role(x) === role(f));
+  return p && !(shared && own) ? p.short || p.name : own;
+}
 function clSetAgent(a) {
   if ((!CL_AGENT[a] && !clAccount(a)) || CL.agent === a) return;
   CL.agent = a; try { localStorage.setItem("focus-cl-agent", a); } catch {}

@@ -34,6 +34,7 @@ function mchatHtml(html, cwd, done) {
   const t = document.createElement("template"); t.innerHTML = html;
   if (done) chatPlainChoices(t.content);
   chatChecklists(t.content);
+  mCards.decorate(t.content, done);   // delegate, taskreview, map … (chat-cards.js)
   chatMediaLinks(t.content, (src) => mdocLocal(src, cwd), done);
   t.content.querySelectorAll("img[src]").forEach((im) => {
     const src = mchatImgSrc(im.getAttribute("src"), cwd);

@@ -156,5 +156,5 @@ const chatSchedule = (() => {
     }
     paint(15);
   }
-  return { plan, time, simulate };
+  return { plan, time, simulate, anchors, fixed };
 })();

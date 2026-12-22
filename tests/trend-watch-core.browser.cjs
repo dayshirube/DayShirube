@@ -50,7 +50,20 @@ async function availablePort() {
     const view = page.frameLocator("iframe[data-pack-frame='trend-watch']");
     const go = () => page.goto(origin + "/#/trend-watch");
     await go();
-    await view.locator("[data-make]").waitFor();
+    const messages = [];
+    await page.route("**/api/chat", r => {
+      const body = r.request().postDataJSON();
+      if (body?.message) messages.push(body.message);
+      return r.fulfill({json: {sessions: [], running: [], cli: true, ask_mode: "send"}});
+    });
+    await view.locator("[data-make]").click();
+    const input = page.locator("#screenChat .chat-input");
+    await input.waitFor();
+    assert.match(await input.inputValue(), /毎日のトレンド/);
+    assert.equal(new URL(page.url()).hash, "#/trend-watch");
+    assert.deepEqual(messages, []);
+    await input.fill("");
+    await page.locator("#screenChat [data-screen-fold]").click();
     assert.equal(fs.existsSync(store), false);
     if (source) {
       fs.cpSync(path.join(source, "data/trend-watch/editions"), editions, {recursive: true});
@@ -101,6 +114,14 @@ async function availablePort() {
     }
     assert.equal(seen.size, dates.length * 4);
     const current = await key();
+    await view.locator(".td-panel summary").click();
+    await view.locator("[data-angle]").first().click();
+    await view.getByRole("button", {name: "下書きへ"}).click();
+    await input.waitFor();
+    assert.match(await input.inputValue(), /記事ID/);
+    assert.equal(await key(), current);
+    assert.deepEqual(messages, []);
+    await page.locator("#screenChat [data-screen-fold]").click();
     await view.locator('.tw-foot [data-voice="tell"]').click();
     await view.locator("[data-study-story]").first().click();
     await view.locator('[data-mode="map"]').click();

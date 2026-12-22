@@ -35,13 +35,14 @@ The screens you use most are at the bottom. Choose up to five in More → **Edit
 
 | Tab | What you can do |
 |---|---|
-| Today | The current and next blocks, today’s tasks and the schedule. Record finished tasks with **One-minute review** |
+| Today | Waiting on you (approvals and AI replies you haven’t read), the current and next blocks, today’s tasks and the schedule. Record finished tasks with **One-minute review** |
 | Tasks | Press the circle to finish a task, or the row for details. Add one with **Add task** |
 | Notes | Write and save. It goes into Notes on your PC |
 | Documents | Read documents in your registered folders (edit them on your PC) |
 | Chat | Talk to AI, or continue a chat you started on your PC |
 
 - Ask AI about the screen you’re viewing with the sparkle icon at the bottom right.
+- Cards in the AI’s replies work on the phone too: ask another AI, pick task changes to apply, check the source of a decision, try out a block running over, and view maps. Saving the schedule and lighting up places on the screen are done on the PC.
 - In a chat, press the speaker under the latest reply to get a two or three sentence summary so far, shown and read aloud. If your phone has no suitable voice, only the text appears. Each summary uses a little of your AI allowance.
 - Press the pencil on an attached photo to hide parts of it or draw on it.
 
@@ -96,7 +97,16 @@ The originals stay on your phone. Later changes to one copy don’t reach the ot
 
 ## Get notifications
 
-Open More → Settings → Notifications and press **Send notifications to this phone**. You’ll hear about things like the end of a focus timer even with the screen closed.
+Open More → Settings → Notifications and press **Send notifications to this phone**. Notifications arrive even with the screen closed.
+
+| What | When |
+|---|---|
+| The AI needs approval | For chats started on the PC or the phone. While you’re using the PC, only if you don’t answer for 20 seconds |
+| The AI failed | Always |
+| The AI finished | When you’re not using the PC. Always for chats you sent from the phone |
+| The end of a focus timer and similar | At the set time |
+
+Tap one to open that chat. If it needs approval, choose **Allow** or **Deny** there. Notifications never show the chat’s title or text. If you miss one, it stays under **Waiting on you** on Today.
 
 - **iPhone**: works in the app, or when you open DayShirube from your home screen.
 - **App**: connect your PC to DayShirube Cloud and press **Agree and turn on notifications**. **See details** shows what is given to Apple.

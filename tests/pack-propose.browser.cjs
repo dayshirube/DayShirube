@@ -83,7 +83,7 @@ async function availablePort() {
     assert.equal(await dialog.locator("[data-pk-propose-send]").isDisabled(), true);
     if (process.env.BLOCK_SHOT) await dialog.screenshot({path: process.env.BLOCK_SHOT});
     await dialog.getByRole("button", {name: "AI に直してもらう"}).click();
-    await page.waitForFunction(() => location.hash === "#/chat" && /author_id: example-dev/.test(CH.panes[CH.ap].draft));
+    await page.waitForFunction(() => route() === "packs" && document.querySelector("#screenChat") && /author_id: example-dev/.test(CH.panes[CH.ap].draft));
 
     // Fixed and signed in: the author confirms, then the proposal is sent once
     fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replace('\nauthor_id: ""', "\nauthor_id: example-dev"));

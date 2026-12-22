@@ -147,6 +147,20 @@ def notify_history_status(req: dict | None = None) -> dict:
                           approvals=_chat_approval_notifications(), read_sessions=read_sessions)
 
 
+def phone_waiting_status(req: dict | None = None) -> dict:
+    """Waiting on you, for the phone's Today (tools/phone_waiting.py). Titles only, never the text of a chat."""
+    import notification_history as history
+    import phone_waiting
+    sessions = []
+    if req is not None:
+        sessions = req.get("sessions")
+        if (req.get("action") != "read" or not isinstance(sessions, list) or len(sessions) > phone_waiting.MAX_ITEMS
+                or not all(isinstance(x, str) and 0 < len(x) <= 200 for x in sessions)):
+            raise ValueError("通知の指定が不正です")
+    rows = history.status(GEN, approvals=_chat_approval_notifications(), read_sessions=sessions)["items"]
+    return {"items": phone_waiting.items(rows, {r["session"] for r in chat_running() if r["session"]})}
+
+
 def notify_chat_url(session: str | None) -> str:
     url = "http://localhost:8765/#/chat"
     return url + "?" + urlencode({"session": session}) if session else url
@@ -158,17 +172,21 @@ def _chat_notification_title(job: dict) -> str:
 
 def notify_chat_completed(jid: str, job: dict) -> None:
     import notification_history as history
+    import phone_waiting
     session = job.get("session")
     done = next((e for e in reversed(job["events"]) if e.get("k") == "done"), {})
     if done.get("ok") is False:
         if not job.get("stopped"):
             history.record(GEN, [(history.event_id("chat-failed", jid), "chat-failed",
                                   _chat_notification_title(job), session or "")])
+            phone_waiting.finished(ROOT, job, False)
         return
     if not session or not done.get("ok"):
         return
     title = (job.get("title") or "")[:120]
     history.record(GEN, [(history.event_id("chat", jid), "chat", title, session)])
+    if not job.get("stopped"):
+        phone_waiting.finished(ROOT, job, True)
     pref = load_profile().get("preferences") or {}
     import notify_presence
     if pref.get("notify_chat") is True and not job.get("stopped") and not notify_presence.screen_active():   # in front: the in-app toast is enough

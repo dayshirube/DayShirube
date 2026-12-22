@@ -224,6 +224,7 @@ function paintReviewCount() {
 }
 function viewChat() {
   if (!M.agents) loadChat();
+  mWaitSeenChat(M.chat.sid);
   if (M.chat.sid && !M.run) markReviewRead(M.chat.sid);   // 会話を開いている＝読んでいる
   loadReviewCount();
   const ok = (M.agents || []).filter((a) => a.ok), cur = curAgent();

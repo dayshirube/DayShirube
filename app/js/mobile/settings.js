@@ -195,8 +195,8 @@ async function mPushOff() {
 function mPushSection() {
   if (!mPush.state) mPushCheck().then(() => M.tab === "settings" && render());
   const note = {
-    on: "このスマホから PC の AI に依頼した作業の承認待ちや完了、集中タイマーの終了などを知らせます。",
-    off: "PC の AI への依頼の承認待ちや完了、集中タイマーの終了などを、画面を閉じていても知らせます。",
+    on: "PC の AI の許可待ち・完了・失敗と、集中タイマーの終了などを知らせます。",
+    off: "PC の AI の許可待ち・完了・失敗と、集中タイマーの終了などを、画面を閉じていても知らせます。",
     denied: "このスマホの設定で、DayShirube の通知が止められています。スマホの設定から許可してください。",
     pwa: "iPhone では、Safari の共有ボタン →「ホーム画面に追加」で置いた DayShirube から開くと、通知を受け取れます（そこで端末の登録をもう一度します）。",
     none: "このブラウザでは通知を受け取れません。",

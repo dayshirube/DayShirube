@@ -44,8 +44,10 @@ const launch = require("./browser-launch.cjs");
           : {sid: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", draft: "先に書いていた文", cwd: "/projects/existing"});
       assert.equal(await page.evaluate(() => CH.panes.find(p => p.cur === "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa").draft), "先に書いていた文");
     }
-    await page.getByRole("button", {name: "チャットを開く", exact: true}).click();
-    assert.equal(await page.locator(".chat-main.on .chat-input").inputValue(), "相談したい内容");
+    assert.equal(new URL(page.url()).hash, "#/hello");
+    assert.equal(await page.locator("#screenChat .chat-input").inputValue(), "相談したい内容");
+    await page.locator("#screenChat [data-screen-full]").click();
+    await page.waitForURL("**/#/chat");
     await page.reload();
     await page.waitForFunction(() => chatTa()?.value === "相談したい内容" && CH.cur === null && CH.proj === "");
 
@@ -82,6 +84,7 @@ const launch = require("./browser-launch.cjs");
     await page.evaluate(() => render(false, { ifChanged: true }));
     assert.equal(await besideView.evaluate(() => window.unsaved), "kept");
     await press(1);
+    assert.equal(await composer.inputValue(), "自分の言葉\n\n段落1について");
     // Without a press the usual confirmation is still required.
     await page.locator("#screenChat [data-screen-fold]").click();
     await page.waitForTimeout(5500);   // longer than a transient activation lasts
@@ -102,6 +105,7 @@ const launch = require("./browser-launch.cjs");
     });
     await picker.getByRole("button", {name: "写真を添えてチャットを開く"}).click();
     await page.waitForFunction(() => chatTa()?.value === "写真からの相談");
+    assert.equal(new URL(page.url()).hash, "#/hello");
     assert.deepEqual(await page.evaluate(() => ({
       session: CH.cur, project: CH.proj, images: CH.panes[CH.ap].imgs.length,
     })), {session: null, project: "", images: 1});

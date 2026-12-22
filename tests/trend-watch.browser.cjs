@@ -328,9 +328,16 @@ async function run() {
         await chatWhenReady();
         Object.assign(CH.panes[CH.ap], {cur: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", draft: "別の作業の書きかけ", msgs: [{role: "user", text: "既存の会話"}]});
       });
+      await page.setViewportSize({ width: 1568, height: 1000 });
+      const before = page.url(), story = await fr.locator(".tw-story h2").elementHandle();
       await fr.getByRole("button", {name: "AI に作ってもらう", exact: true}).click();
-      await page.locator("dialog.ask-ok").getByRole("button", {name: "下書きに追加"}).click();
-      await page.getByRole("button", {name: "チャットを開く", exact: true}).click();
+      await page.locator("#screenChat .chat-input").waitFor();
+      assert.equal(page.url(), before);
+      assert.equal(await page.locator("dialog[open]").count(), 0);
+      await page.evaluate(() => render(false));
+      assert.ok(await story.evaluate(el => el.isConnected));
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: path.join(shots, "trend-request.png") });
       await page.waitForFunction(() => chatTa()?.value === "今日の「毎日のトレンド」を作ってください。");
       assert.deepEqual(await page.evaluate(() => ({
         session: CH.cur, project: CH.proj, previous: CH.panes.find(p => p.cur === "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb").draft,

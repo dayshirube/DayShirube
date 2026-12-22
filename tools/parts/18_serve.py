@@ -271,7 +271,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -604,6 +604,8 @@ def serve(port: int = 8765) -> None:
                     self._json(200, listed | {"urls": pack_catalog.catalogs(ROOT), "revoke": revoke})
                 elif pack_hook("get", u.path):   # 入っているパックの API（/api/learning など。packs/<id>/server.py）
                     self._json(200, pack_hook("get", u.path)(q))
+                elif u.path == "/api/chat-waiting":   # the phone's "Waiting on you" (tools/phone_waiting.py)
+                    self._json(200, phone_waiting_status())
                 elif u.path == "/api/notify-history":
                     self._json(200, notify_history_status())
                 elif u.path == "/api/notify":   # 計画の通知（OS の通知）の状態
@@ -1562,6 +1564,8 @@ def serve(port: int = 8765) -> None:
                     if req.get("action") == "delegate":
                         return self._json(200, delegate_requests(req, local_controls=self._term_ok()))
                     jid = chat_start_request(req, local_controls=self._term_ok())
+                    if self.headers.get("X-Bridge-Remote") and jid in CHAT_JOBS:
+                        CHAT_JOBS[jid]["from_phone"] = True   # report back even while the PC is in use (tools/phone_waiting.py)
                     return self._json(200, {"job": jid})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
@@ -2089,7 +2093,7 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, bots_action(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
-            if self.path == "/api/notify-history":
+            if self.path in ("/api/notify-history", "/api/chat-waiting"):
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
                 try:
@@ -2099,6 +2103,8 @@ def serve(port: int = 8765) -> None:
                     req = json.loads(self.rfile.read(size))
                     if not isinstance(req, dict):
                         raise ValueError("通知の指定が不正です")
+                    if self.path == "/api/chat-waiting":
+                        return self._json(200, phone_waiting_status(req))
                     return self._json(200, notify_history_status(req))
                 except ValueError as ex:
                     return self._json(400, {"error": str(ex)})
@@ -2109,7 +2115,7 @@ def serve(port: int = 8765) -> None:
                     return self._json(403, {"error": "forbidden"})
                 import notify_presence
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                return self._json(200, notify_presence.report(bool(req.get("active"))))
+                return self._json(200, notify_presence.report(bool(req.get("active")), bool(req.get("used"))))
             if self.path == "/api/attention":   # seconds the person spends in each chat; off unless turned on (tools/attention.py)
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})

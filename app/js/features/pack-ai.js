@@ -25,7 +25,8 @@ function screenAiOpen(kind = "ask") {
   const r = $("#view").dataset.route;
   if (!r || r === "chat") return;
   const p = packAiOf(r), screen = screenAiTitle(r);
-  if (kind === "community") return packCommunity.start(p, "side");
+  if (kind === "community") { screenChat.fold(false); return packCommunity.start(p, "side"); }
+  if (kind === "ask" && $("#screenChat")) return screenChat.open({ focus: true });
   // "change": the AI picks the safe way (own extension, value or code fork, skin) by the rules in rules/BRIDGE.md
   if (kind === "change") chatOpenDraft((p ? tr("「{0}」パック（画面: {1}）を自分用に変えたい。", { 0: packDisplayName(p), 1: screen })
     : tr("「{0}」の画面を自分用に変えたい。", { 0: screen })) + "\n");
@@ -69,7 +70,7 @@ function screenAiMenu() {
 
 document.addEventListener("click", (e) => {
   const item = e.target instanceof Element && e.target.closest("[data-screen-ai]");
-  if (item) { screenAiMenuClose(); screenChat.fold(false); screenAiOpen(item.dataset.screenAi); return; }
+  if (item) { screenAiMenuClose(); screenAiOpen(item.dataset.screenAi); return; }
   if ($("#packAiMenu") && !(e.target instanceof Element && e.target.closest("#packAiMenu, #packAiBtn, [data-screen-options]"))) screenAiMenuClose();
 });
 document.addEventListener("keydown", (e) => {
@@ -81,15 +82,25 @@ document.addEventListener("keydown", (e) => {
   items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
 });
 
-// ワークスペースの新しい会話に下書きを置く。元の会話の本文・添付はその会話に残す。
-async function chatOpenDraft(draft, { images = [], open = true, valid = () => true, proj = "", place, task = null, title } = {}) {
+// Keep workspace requests next to the screen that launched them.
+async function chatOpenDraft(draft, options = {}) {
+  if (options.open !== false && draft && screenChat.canRequest(options)) {
+    return screenChat.open({ request: { ...options, text: draft } });
+  }
+  const pane = await chatCreateDraft(draft, options);
+  if (pane && options.open !== false) await chatShowDraft(pane);
+  return pane;
+}
+
+// A new conversation keeps the old pane's text and attachments separate.
+async function chatCreateDraft(draft, { images = [], valid = () => true, proj = "", place, task = null, title } = {}) {
   if (!SERVED) { toast(tr("チャットは serve 経由（http://localhost:8765）で使えます"), "err"); return false; }
   if (!await chatPanelCanSwitch() || !valid()) return false;
   if (images.length && !chatAgent(chatNewAgentId()).images) throw Error(tr("チャットで画像を送れるAIを選んでください"));
   const busy = p => chatRuns().some(r => r.msgs === p.msgs) || !!chatSess(p.cur)?.running;
   let i = CH.panes.findIndex(p => !p.cur && !p.msgs.length && !p.draft && !p.imgs.length && !p.files.length && !busy(p));
   if (i < 0 && CH.panes.length < CHAT_MAX_PANES) i = CH.panes.length;
-  // 窓が埋まっていても、終了した会話は下書きを保存してから入れ替えられる。
+  // A finished conversation can be replaced after saving its draft.
   const canReplace = p => p.cur && !busy(p);
   if (i < 0) i = canReplace(CH.panes[CH.ap]) ? CH.ap : CH.panes.findIndex(canReplace);
   if (i < 0) {
@@ -102,7 +113,6 @@ async function chatOpenDraft(draft, { images = [], open = true, valid = () => tr
   CH.ap = i;
   chatStash(pane);
   chatSavePanes();
-  if (open) await chatShowDraft(pane);
   return pane;
 }
 

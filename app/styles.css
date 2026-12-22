@@ -1701,6 +1701,16 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
   .chat-ctl > .chat-pick .chat-pick-menu { max-width: 100%; }
   .chat-ctl > .chat-ctl-icon, .chat-ctl .chat-actions .chat-action-icon { width: 32px; height: 32px; border-radius: 10px; }
 }
+/* Three panes on a laptop leave about 318px. The fullest row (a running Claude chat: 5 settings, changes, 5 actions) needs 313px here. */
+.chat-ctl > .chat-agent svg { display: none; width: 14px; height: 14px; color: var(--ink-3); }
+@container chat-composer (max-width: 440px) {
+  .chat-ctl, .chat-ctl .chat-actions { gap: 2px; }
+  .chat-main .chat-ctl > .chat-pick .chat-pick-btn { width: 25px; }
+  .chat-ctl > .chat-ctl-icon, .chat-ctl .chat-actions .chat-action-icon { width: 28px; }
+  .chat-ctl > .chat-agent { position: relative; width: 25px; padding: 0; justify-content: center; }
+  .chat-ctl > .chat-agent svg { display: block; }
+  .chat-ctl > .chat-agent > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (prefers-reduced-motion: reduce) {
   /* 候補を開いた瞬間に focus() できるよう、子が継承する visibility も即時に切り替える。 */
   .chat-pick-menu, .chat-pick-menu *, .chat-pick-chev { transition: none !important; }

@@ -66,7 +66,7 @@ const launchChromium = require("./browser-launch.cjs");
     await dialog.locator("[name=want]").fill("題を大きくしたい");
     await shot("dialog", dialog);
     await dialog.getByRole("button", {name: "作る"}).click();
-    await page.waitForFunction(() => location.hash === "#/chat" && /packs\/my-notes[\s\S]*題を大きくしたい/.test(CH.panes[CH.ap]?.draft || ""));
+    await page.waitForFunction(() => location.hash === "#/packs?tab=create" && document.querySelector("#screenChat") && /packs\/my-notes[\s\S]*題を大きくしたい/.test(CH.panes[CH.ap]?.draft || ""));
     await shot("chat");
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ws, "data/pack-store/my-notes.json"), "utf8")), {memo: "残す"});
     await page.goto(origin + "/#/my-notes");

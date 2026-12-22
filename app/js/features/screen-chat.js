@@ -85,10 +85,10 @@ const screenChat = (() => {
   function place(text) {
     const ta = chatTa(), { pane, msgs } = current;
     if (!ta) return false;
-    current.frame = $("#view iframe.pk-frame");
-    const own = pane.draft.trim() && pane.draft !== placed.get(msgs) ? pane.draft.trimEnd() + "\n\n" : "";
-    ta.value = own + text;
-    placed.set(msgs, ta.value);
+    const last = placed.get(msgs);
+    const own = last && pane.draft === last.value ? last.own : pane.draft;
+    ta.value = (own.trim() ? own.trimEnd() + "\n\n" : "") + text;
+    placed.set(msgs, { own, value: ta.value });
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -119,36 +119,49 @@ const screenChat = (() => {
     return true;
   }
 
-  /** Opens beside the screen. Returns true once the given draft, if any, is in the composer. */
-  async function open({ draft = "", focus = false } = {}) {
+  // A task, a project and an embedded conversation have their own chat controls.
+  function canRequest({ proj, place, task, welcome } = {}) {
+    const r = route();
+    return !proj && !place && !task && !welcome && r && r !== "chat" && r !== "bots"
+      && $("#view").dataset.route === r && !$("dialog[open], [data-compact-chat]:not(#screenChat) .chat-main");
+  }
+
+  /** A draft fills this screen’s composer. A separate request returns its newly created pane. */
+  async function open({ draft = "", focus = false, request } = {}) {
+    // Independent requests get a fresh pane. Never send a previous question or its attachments with one.
+    if (opening) return false;
+    if (request && current) fold(false);
     if (current && active(route()) && draft) return place(draft);
     if (focus && $("#screenChat")) { chatTa()?.focus({ preventScroll: true }); return true; }
-    if (opening || current) return false;
+    if (current) return false;
     // An embedded pack conversation already owns the compact pane.
     if ($("[data-compact-chat] .chat-main")) { if (!draft) screenAiMenu(); return false; }
-    const r = route(), valid = () => route() === r && $("#view").dataset.route === r && !$("[data-compact-chat] .chat-main");
+    const r = route(), valid = () => route() === r && $("#view").dataset.route === r
+      && !$("[data-compact-chat] .chat-main") && (!request?.valid || request.valid());
     opening = true;
     try {
       await loadChat();
       if (!valid()) return false;
       const pack = packAiOf(r), screen = screenAiTitle(r);
       const title = tr("{0}について", { 0: screen });
-      const prefix = pack ? packAiDraft(pack, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n";
+      const prefix = request ? "" : pack ? packAiDraft(pack, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n";
       const previous = CH.panes[CH.ap];
       let replaced;
-      let pane = CH.panes.find(p => origins.get(p.msgs) === r);
+      let pane = !request && CH.panes.find(p => origins.get(p.msgs)?.route === r);
       if (!pane) {
         const before = CH.panes.slice();
-        pane = await chatOpenDraft("", { open: false, valid, place: "" });
+        pane = await chatCreateDraft(request?.text || "", { ...request, valid, place: "" });
         if (!pane) {
-          if (!draft && valid() && packCommunity.eligible(pack)) screenAiMenu();
+          if (!draft && !request && valid() && packCommunity.eligible(pack)) screenAiMenu();
           return false;
         }
         replaced = before[CH.ap];
-        origins.set(pane.msgs, r);
+        for (const p of before) if (origins.get(p.msgs)?.route === r) origins.delete(p.msgs);
+        origins.set(pane.msgs, { route: r, prefix });
       } else await chatActivate(CH.panes.indexOf(pane));
       if (!valid() || CH.panes[CH.ap] !== pane) return false;
-      current = { route: r, pane, msgs: pane.msgs, prefix, title, previous, replaced };
+      current = { ...origins.get(pane.msgs), pane, msgs: pane.msgs, title, previous, replaced,
+        frame: $("#view iframe.pk-frame") };
       $("#view").insertAdjacentHTML("beforeend", html(r, ""));
       paint();
       chatDraftObserve();
@@ -163,8 +176,10 @@ const screenChat = (() => {
         ], { duration: 380, easing: "cubic-bezier(.28,.72,.2,1)" });
       }
       if (draft) return place(draft);
-      chatTa().focus({ preventScroll: true });
-      return true;
+      const ta = chatTa();
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+      return request ? pane : true;
     } finally { opening = false; }
   }
 
@@ -174,7 +189,7 @@ const screenChat = (() => {
     if (!await open({ draft: text })) return false;
     const { pane } = current;
     if (!pane.cur && !pane.msgs.length) pane.title = title;
-    if (CH.askMode === "send" && !chatBusy() && chatTa()?.value === text) await chatSend();
+    if (CH.askMode === "send" && !chatBusy() && !pane.imgs.length && !pane.files.length && chatTa()?.value === text) await chatSend();
     return true;
   }
 
@@ -223,5 +238,5 @@ const screenChat = (() => {
   }
   /** True while this conversation is the one open beside the screen. */
   const holds = (msgs) => !!(active(route()) && current.msgs === msgs && $("#screenChat"));
-  return { open, ask, html, paint, look, fold, intro, ready, unsent, held, holds, repaint };
+  return { open, canRequest, ask, html, paint, look, fold, intro, ready, unsent, held, holds, repaint };
 })();

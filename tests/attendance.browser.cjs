@@ -135,7 +135,7 @@ async function waitForServer(origin, server) {
     await root.locator('[data-at-f="from"]').fill(date);
     await root.locator("[data-at-leave-add]").click();
     await root.locator("[data-at-letter-ai]").click();
-    await page.waitForFunction(() => route() === "chat" && chatTa()?.value.startsWith("/draft "));
+    await page.waitForFunction(() => route() === "attendance" && document.querySelector("#screenChat .chat-input")?.value.startsWith("/draft "));
     assert.deepEqual(await page.evaluate(() => ({session: CH.cur, project: CH.proj})), {session: null, project: ""});
     assert.deepEqual(errors.filter(e => !/status of 400/.test(e)), [], "試しの失敗（400）のほかに画面のエラーが無い");
     console.log("勤怠: 打刻、空のとき、付与と設定・付与を消す、休暇の種類の札、1日を直す・失敗で開き直す・出退勤を消す、スマホ幅を確認");

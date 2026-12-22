@@ -79,6 +79,9 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/ai-orb.css", "/js/core/ai-orb.js",   # AI orb on approval cards
                        "/vendor/mermaid.min.js", "/data.js", "/api/data", "/api/memos", "/api/memo", "/api/chat", "/api/docs", "/api/docs/search", "/api/health",
                        "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
+                       "/js/mobile/chat-cards.js", "/js/locales/mobile-cards.js", "/js/features/chat-delegate-card.js", "/js/features/chat-review.js",   # cards in chat replies
+                       "/js/features/chat-schedule.js", "/js/features/chat-map.js", "/chat-map.css", "/vendor/leaflet.js", "/vendor/leaflet.css",
+                       "/js/mobile/waiting.js", "/js/locales/mobile-waiting.js", "/api/chat-waiting",   # approvals and unread replies: titles only
                        "/js/mobile/overdue.js", "/api/overdue",   # 期限超過の振り分け（案を読むだけ。反映は _post_ok の /api/task triage）
                        "/js/mobile/quick-review.js", "/quick-review.css", "/api/review-quick"}   # one-minute review: read the planned tasks (written by _post_ok /api/daily quick_review)
 ALLOW_GET |= {f"/vendor/katex/fonts/{p.name}" for p in (Path(__file__).resolve().parent.parent / "app/vendor/katex/fonts").glob("*.woff2")}
@@ -272,6 +275,13 @@ def revoke(ws: Path, dev_id: str) -> int:
 
 
 # ================= 通してよい依頼 =================
+def _iso_day(value) -> bool:
+    try:
+        return isinstance(value, str) and len(value) == 10 and dt.date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
 def _post_ok(path: str, body: dict) -> dict | None:
     """スマホの画面が使う書き込みだけ通す。通すときは（必要なら直した）本文、通さないなら None。"""
     if path == "/api/mobile-pack-store":
@@ -298,6 +308,12 @@ def _post_ok(path: str, body: dict) -> dict | None:
         if set(body) <= {"action", "session", "brief"} and body.get("action") == "read" and isinstance(sid, str) and re.fullmatch(r"[0-9a-f-]{36}", sid):
             return {"action": "read", "session": sid, "brief": True}
         return None
+    if path == "/api/chat-waiting":   # mark replies as read
+        xs = body.get("sessions")
+        if set(body) == {"action", "sessions"} and body["action"] == "read" and isinstance(xs, list) and len(xs) <= 30 \
+                and all(isinstance(x, str) and 0 < len(x) <= 200 for x in xs):
+            return body
+        return None
     if path == "/api/reload-now":   # 画面の上の「今すぐ切り替える」（新しい本体のコードで serve を起動し直すだけ。js/mobile/update.js）
         return {}
     if path == "/api/daily":   # one-minute review only (done / carry per planned task; tools/quick_review.py checks the items)
@@ -319,6 +335,12 @@ def _post_ok(path: str, body: dict) -> dict | None:
         rid_out = {"request_id": rid} if rid is not None else {}
         if body.get("action") == "add":
             project, title = body.get("project"), body.get("title")
+            if set(body) - {"request_id"} == {"action", "project", "title", "due", "check_duplicate"}:   # picked from a chat reply (js/mobile/chat-cards.js)
+                due = body["due"]
+                if body["check_duplicate"] is True and (due is None or _iso_day(due)) and isinstance(project, str) and project.strip() \
+                        and isinstance(title, str) and 0 < len(title.strip()) <= 200:
+                    return {"action": "add", "project": project, "title": title.strip(), "due": due, "check_duplicate": True, **rid_out}
+                return None
             if set(body) - {"request_id"} == {"action", "project", "title"} and isinstance(project, str) and project.strip() \
                     and isinstance(title, str) and 0 < len(title.strip()) <= 200:
                 return {"action": "add", "project": project, "title": title.strip(), **rid_out}
@@ -335,6 +357,12 @@ def _post_ok(path: str, body: dict) -> dict | None:
                 return None
             return {"action": "triage", "items": items, **rid_out}
         f = body.get("fields")
+        if body.get("action") == "update" and isinstance(f, dict) and set(f) == {"due"}:   # only with the date it was changed from
+            old = body.get("expected_due")
+            if set(body) - {"request_id"} == {"action", "id", "fields", "expected_due"} and isinstance(body["id"], str) \
+                    and _iso_day(f["due"]) and (old is None or _iso_day(old)):
+                return {"action": "update", "id": body["id"], "fields": {"due": f["due"]}, "expected_due": old, **rid_out}
+            return None
         if body.get("action") == "update" and isinstance(body.get("id"), str) and isinstance(f, dict) and f \
                 and set(f) <= {"next_action", "waiting_for"} and all(isinstance(v, str) for v in f.values()):
             return {"action": "update", "id": body["id"], "fields": {k: v[:300] for k, v in f.items()}, **rid_out}
@@ -367,6 +395,16 @@ def _post_ok(path: str, body: dict) -> dict | None:
         if body.get("action") == "approve" and isinstance(body.get("job"), str) and isinstance(body.get("id"), str) \
                 and isinstance(body.get("allow"), bool):   # 承認カードの［許可］［拒否］
             return {"action": "approve", "job": body["job"], "id": body["id"], "allow": body["allow"]}
+        if body.get("action") == "delegate":   # the person pressed the card: one new chat, in the same folder as this one
+            xs = body.get("targets")
+            t = xs[0] if isinstance(xs, list) and len(xs) == 1 and isinstance(xs[0], dict) else {}
+            if set(body) == {"action", "session", "request", "targets", "auto_resume"} and set(t) == {"kind", "id", "message"} \
+                    and t["kind"] == "new-chat" and isinstance(t["id"], str) and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", t["id"]) \
+                    and isinstance(t["message"], str) and 0 < len(t["message"].strip()) <= 4000 and isinstance(body["session"], str) \
+                    and isinstance(body["request"], str) and re.fullmatch(r"[0-9a-f]{32}", body["request"]):
+                return {"action": "delegate", "session": body["session"], "request": body["request"],
+                        "targets": [{k: t[k] for k in ("kind", "id", "message")}], "auto_resume": True}
+            return None
         if body.get("action") == "allow-secrets" and isinstance(body.get("text"), str):   # send as is (secret-scan.js)
             return {"action": "allow-secrets", "text": body["text"][:200_000]}
         if body.get("action") == "suggest-title" and isinstance(body.get("session"), str):
@@ -756,11 +794,11 @@ def make_handler(ws: Path, serve_port: int):
                 return self._json(403, {"error": "使えない問い合わせです"})
             if (u.path == "/api/docs" and set(parse_qs(u.query)) - {"rev", "fresh", "limit"}) or (u.path == "/api/docs/search" and set(parse_qs(u.query)) - {"meta"} != {"q"}):   # 資料の一覧・検索だけ
                 return self._json(403, {"error": "使えない問い合わせです"})
-            if u.path in ("/api/ai-sessions/count", "/api/overdue", "/api/review-quick") and u.query:   # 件数だけ。問い合わせは付けない
+            if u.path in ("/api/ai-sessions/count", "/api/chat-waiting", "/api/overdue", "/api/review-quick") and u.query:   # 件数だけ。問い合わせは付けない
                 return self._json(403, {"error": "使えない問い合わせです"})
             if u.path == "/api/chat":   # 一覧・会話の続き・返事の途中経過だけ
                 q = parse_qs(u.query)
-                if set(q) - {"job", "since", "session", "through", "cache"}:   # through: 引き継いだ会話を途中まで表示
+                if set(q) - {"job", "since", "session", "through", "cache", "bot_requests"}:   # through: 引き継いだ会話を途中まで表示
                     return self._json(403, {"error": "使えない問い合わせです"})
             if u.path == "/m.html" and getattr(self, "_token", None):   # 前の SameSite=Strict のクッキーを Lax で出し直す
                 secure = self.headers.get("X-Forwarded-Proto") == "https"

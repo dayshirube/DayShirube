@@ -59,9 +59,9 @@ async function chatActivate(i) {
   chatActivate(+pn.dataset.pane);
   if (+pn.dataset.pane !== CH.ap) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true));
-// チャットを動かせるフォルダ（大枠の作業フォルダ）。{pid, path, p}
+// Registered project folders where a chat can run: {pid, path, label, p}
 const chatFolders = () => (D.folders || []).filter((f) => f.project && !["資料", "docs"].includes(f.role))
-  .map((f) => ({ pid: f.project, path: f.path, p: PROJECTS.find((x) => x.id === f.project) })).filter((x) => x.p);
+  .map((f) => ({ pid: f.project, path: f.path, label: folderLabel(f), p: PROJECTS.find((x) => x.id === f.project) })).filter((x) => x.p);
 const chatSess = (id) => (CH.list || []).find((x) => x.id === id);
 const chatCwd = (pane) => chatSess(pane.cur)?.cwd || pane.place || chatFolders().find((f) => f.pid === pane.proj)?.path || D.root;
 // 登録していない場所: ワークスペースの外で、どの登録フォルダ（作業フォルダ・資料庫）の中でもない
@@ -152,7 +152,7 @@ function chatGroupOf(cwd) {
   if (!f && cwd === D.root) return { key: cwd, label: tr("ワークスペース"), sub: cwdShort(cwd), color: "var(--ink-3)", pid: "" };  // 朝の確認・棚卸など
   const wt = !f && /\/\.claude\/worktrees\/([^/]+)/.exec(cwd || "");
   const folderName = (cwd || "").split(/[/\\]/).filter(Boolean).at(-1) || tr("作業フォルダ");
-  return { key: cwd, label: f && p ? p.short || p.name : wt ? "worktree " + wt[1] : folderName, sub: cwdShort(cwd), color: p ? p.color : "var(--ink-3)", pid: f ? f.project : null };
+  return { key: cwd, label: f && p ? folderLabel(f) : wt ? "worktree " + wt[1] : folderName, sub: cwdShort(cwd), color: p ? p.color : "var(--ink-3)", pid: f ? f.project : null };
 }
 async function loadChat(force = false) {
   if (CH.restoring) return CH.restoring;
@@ -814,11 +814,10 @@ document.addEventListener("drop", (e) => {
 // files: 画像のほかに Word・PDF などのファイルも添付できる（項目の名前を「ファイル・画像を添付」に）
 function folderPickHtml(target, { compact = false, images = false, files = false } = {}) {
   const fs = D.folders || []; if (!fs.length && !images) return "";
-  const lab = (f) => { const p = f.project && PROJECTS.find((x) => x.id === f.project); return p ? (p.short || p.name) : f.name; };
-  const grp = (role, h) => ({ h, items: fs.filter((f) => (f.role || "作業") === role).map((f) => ({ attrs: `data-folder-opt="${esc(target)}" data-path="${esc(f.path)}" data-name="${esc(lab(f))}"`, name: lab(f), note: cwdShort(f.path) })) });
+  const grp = (role, h) => ({ h, items: fs.filter((f) => (f.role || "作業") === role).map((f) => ({ attrs: `data-folder-opt="${esc(target)}" data-path="${esc(f.path)}" data-name="${esc(folderLabel(f))}"`, name: folderLabel(f), note: cwdShort(f.path) })) });
   const groups = [
     { items: images ? [{ attrs: typeof images === "string" ? images : "data-chat-attach", name: files ? tr("ファイル・画像を添付") : tr("画像を添付"), note: files ? tr("Word・PDF・Excel など") : tr("1回に{0}枚まで", { 0: CHAT_IMG_MAX }) }] : [] },
-    grp("作業", tr("作業フォルダ")), grp(tr("資料"), tr("資料")),
+    grp("作業", tr("作業フォルダの場所を入れる")), grp("資料", tr("資料の場所を入れる")),
   ];
   return pickHtml(compact
     ? { icon: "plus", label: files ? tr("ファイル・フォルダを追加") : images && fs.length ? tr("フォルダ・画像を追加") : images ? tr("画像を追加") : tr("フォルダを挿入"), cls: "chat-add", iconOnly: true, groups }
@@ -881,15 +880,20 @@ async function startWork(id) {
 // imgs: 最初のメッセージに付ける画像（chatImgPrep の形）。画像を読めない AI のときは外して送る
 // 断るのは、使う窓が動いているときだけ（選んでいる窓が動いていても、空いた窓・足した窓で始められる）
 async function chatOpenNew(o, text, title, imgs) {
-  // 復元とフォーカス移動が終わったあとに窓を選ぶ。選択から送信までは同期して進める。
-  const agent = CH.agent;
+  // Wait for pane restoration before choosing a destination.
+  const agent = CH.agent, origin = route();
   const ready = await chatWhenReady();
-  // パックの使い始め（welcome）は、本人が始めると決めた案内なのでそのまま送る
-  if (!o.welcome && CH.askMode !== "send") {
+  const beside = screenChat.canRequest(o);
+  if (beside && route() !== origin) return { error: tr("下書きを作れませんでした") };
+  // Welcome sessions and task work keep their dedicated full chat flow.
+  const send = CH.askMode === "send";
+  if (!o.welcome && (!send || (ready && beside))) {
     let im = imgs || [];
     if (im.length && !chatAgent(chatNewAgentId()).images) { toast(tr("この AI は画像を読めないため、画像を外します"), "warn"); im = []; }
     const pane = await chatOpenDraft(typeof text === "function" ? text() : text, { images: im, proj: o.proj, place: o.place, task: o.task, title });
-    return pane ? { draft: true } : { error: tr("下書きを作れませんでした") };
+    if (!pane) return { error: tr("下書きを作れませんでした") };
+    if (send && screenChat.holds(pane.msgs)) return chatSend();
+    return { draft: true };
   }
   if (!await chatPanelCanSwitch()) return { error: tr("編集中の資料を閉じてから、会話を切り替えてください") };
   const paneBusy = (P) => chatRuns().some((r) => r.msgs === P.msgs) || !!(P.cur && chatSess(P.cur)?.running);
@@ -1537,8 +1541,8 @@ function chatPaneHtml(i, compact = false) {
           if (CH.cur) return `<small>${titleSpinner || I.folder}${tr("会話を準備中…")}</small>`;
           const cf = chatFolders(), place = CH.place, curF = cf.find((f) => f.pid === CH.proj && (!place || f.path === place));
           const places = [...new Set([...(place && !curF ? [place] : []), ...chatRecentPlaces()])];
-          return `${titleSpinner}<span>${tr("新しい会話を")}</span>${pickHtml({ icon: "folder", label: place ? chatBaseName(place) : curF ? (curF.p.short || curF.p.name) : tr("ワークスペース"), down: true, cls: "proj-pick", title: tr("会話を始めるフォルダを選ぶ（AI はそのフォルダで動きます）"),
-            groups: [{ h: tr("会話を始めるフォルダ"), items: [{ attrs: `data-chat-proj-opt=""`, name: tr("ワークスペース"), note: cwdShort(D.root || ""), on: !curF && !place }, ...cf.map((f) => ({ attrs: `data-chat-proj-opt="${esc(f.pid)}" data-folder-path="${esc(f.path)}"`, name: f.p.short || f.p.name, note: cwdShort(f.path), on: f === curF }))] },
+          return `${titleSpinner}<span>${tr("新しい会話を")}</span>${pickHtml({ icon: "folder", label: curF ? curF.label : place ? chatBaseName(place) : tr("ワークスペース"), down: true, cls: "proj-pick", title: tr("会話を始めるフォルダを選ぶ（AI はそのフォルダで動きます）"),
+            groups: [{ h: tr("会話を始めるフォルダ"), items: [{ attrs: `data-chat-proj-opt=""`, name: tr("ワークスペース"), note: cwdShort(D.root || ""), on: !curF && !place }, ...cf.map((f) => ({ attrs: `data-chat-proj-opt="${esc(f.pid)}" data-folder-path="${esc(f.path)}"`, name: f.label, note: cwdShort(f.path), on: f === curF }))] },
               { h: tr("登録していない場所"), items: [...places.map((x) => ({ attrs: `data-chat-place-opt="${esc(x)}"`, name: chatBaseName(x), note: cwdShort(x), on: x === place })),
                 { attrs: `data-chat-place-pick`, name: tr("ほかのフォルダを選ぶ…"), note: tr("ホームの下ならどこでも") }] }] })}<span>${tr("で始める")}</span>`; })()}</div>
           <div class="chat-where-tools">

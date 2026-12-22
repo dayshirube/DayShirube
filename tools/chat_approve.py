@@ -398,6 +398,11 @@ class Approvals:
             now = time.monotonic()
             return next((rid for rid in reversed(self.pending) if self.pending[rid].deadline > now), None)
 
+    def is_waiting(self, rid: str) -> bool:
+        with self.lock:
+            request = self.pending.get(rid)
+            return bool(request) and request.deadline > time.monotonic()
+
     def close(self) -> None:
         with _server_lock:
             _sessions.pop(self.token, None)

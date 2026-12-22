@@ -57,10 +57,11 @@ async function checkStorage({page,frame,btn,saved,propose,pack,shots}) {
   const batch=prompt.match(/依頼ID：(\w+)/)[1];
   await choose.locator("input[type=file]").setInputFiles([path.join(pack,"docs/oyakodon.jpg"),path.join(pack,"docs/nikujaga.jpg")]);
   await choose.getByRole("button",{name:"写真を添えてチャットを開く"}).click();
-  await page.waitForURL("**/#/chat");
+  await page.locator("#screenChat .chat-input").waitFor();
+  assert.equal(new URL(page.url()).hash, "#/meal-kitchen");
   await page.waitForFunction(id=>CH.panes[CH.ap].draft.includes(id) || [...document.querySelectorAll("textarea")].some(t=>t.value.includes(id)),batch);
   assert.match(propose(photo,batch),/確認待ちに保存/);
-  await page.goto(page.url().split("#")[0]+"#/meal-kitchen");
+  await page.reload();
   await frame.getByRole("heading",{name:"献立の候補"}).waitFor();
   await btn("写真に写った食材・調味料 を確認").click();
   const rows=dialog.locator("[data-stock-row]");

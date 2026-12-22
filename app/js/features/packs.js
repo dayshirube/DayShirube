@@ -90,6 +90,9 @@ async function packChatDraft(args, id, frame) {
   const allowed = await askOk(tr("「{0}」の依頼文を新しいチャットの下書きに入れますか？", { 0: id }) + "\n" + text,
     { ok: tr("下書きに追加"), danger: false });
   if (!allowed || !valid()) return false;
+  if ($("#view").contains(frame) && !frame.classList.contains("pk-slot-frame") && screenChat.canRequest()) {
+    return !!await chatOpenDraft(text, { valid });
+  }
   const pane = await chatOpenDraft(text, { open: false, valid });
   if (!pane) return false;
   toast(tr("依頼文を下書きに追加しました"), "ok", { label: tr("チャットを開く"), run: () => chatShowDraft(pane) });
@@ -116,10 +119,7 @@ async function packChatPhotoDraft(text, id, frame) {
   if (files.length > CHAT_IMG_MAX) throw Error(tr("画像は1回に {0} 枚までです", {0: CHAT_IMG_MAX}));
   const photos = [];
   for (const file of files) photos.push(await chatImgPrep(file));
-  const pane = await chatOpenDraft(text, { images: photos, open: false, valid });
-  if (!pane) return false;
-  chatShowDraft(pane);
-  return true;
+  return !!await chatOpenDraft(text, { images: photos, valid });
 }
 
 // 参照先は本体の画面で開く。パックに資料やチャットの中身は返さない。
@@ -647,8 +647,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("click", async (e) => {
   const start = e.target.closest?.("[data-pk-create-chat]"); if (!start) return;
   const idea = start.dataset.pkCreateChat;   // 例のボタンなら「家計簿」など
-  const pane = await chatOpenDraft(idea ? tr("{0}のパックを作りたい", { 0: idea }) : tr("〇〇のパックを作りたい"), { open: false });
-  if (pane) chatShowDraft(pane);
+  await chatOpenDraft(idea ? tr("{0}のパックを作りたい", { 0: idea }) : tr("〇〇のパックを作りたい"));
 });
 
 // 自分で置いた拡張は本体と同じ権限で動く。

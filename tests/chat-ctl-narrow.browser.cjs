@@ -67,7 +67,7 @@ async function checkThreePanes(origin) {
       render(false);
     });
 
-    const rows = await page.locator('.chat-ctl').evaluateAll(controls => controls.map(control => {
+    const measure = () => page.locator('.chat-ctl').evaluateAll(controls => controls.map(control => {
       const row = control.getBoundingClientRect();
       const buttons = [...control.querySelectorAll('button.chat-pick-btn, button.chat-action-icon:not([hidden]), button.chat-ctl-icon')];
       return {
@@ -79,13 +79,26 @@ async function checkThreePanes(origin) {
         }),
       };
     }));
-    assert.equal(rows.length, 3);
-    assert.ok(rows.every(row => row.width < 350 && row.height <= 36 && row.aligned), JSON.stringify(rows));
+    const oneRow = (rows, state) => {
+      assert.equal(rows.length, 3);
+      assert.ok(rows.every(row => row.width < 350 && row.height <= 36 && row.aligned), `${state}: ${JSON.stringify(rows)}`);
+    };
+    oneRow(await measure(), 'Codex running');
     if (process.argv[5]) {
       const { x, width } = await page.locator('.chat-panes').boundingBox();
       const { y, height } = await page.locator('.chat-box').first().boundingBox();
       await page.screenshot({ path: process.argv[5], clip: { x: Math.floor(x) - 3, width: Math.ceil(width) + 6, y: Math.floor(y) - 14, height: Math.ceil(height) + 18 } });
     }
+
+    // A running Claude chat has the most buttons: the stop button and the changes button.
+    await page.evaluate(() => {
+      const pane = CH.panes[0];
+      CH.runs.claude = { sid: pane.cur, agent: 'claude', msgs: pane.msgs, started: Date.now() };
+      render(false);
+    });
+    assert.equal(await page.locator('.chat-main').first().locator('[data-chat-stop], [data-aied-session]').count(), 2);
+    oneRow(await measure(), 'Claude running');
+    assert.equal(await page.locator('.chat-main').first().locator('.chat-agent').textContent(), 'Claude Code');
 
     const busy = page.locator('.chat-main').last();
     const permission = busy.locator('.chat-ctl > .chat-pick').filter({ has: page.locator('[data-chat-pick-opt="mode"]') });

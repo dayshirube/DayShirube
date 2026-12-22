@@ -189,6 +189,11 @@ def subscribed(ws: Path, device: str) -> bool:
                for s in _load(_dir(ws) / "push_subs.json", []))
 
 
+def any_subscribed(ws: Path) -> bool:
+    import apppush
+    return any(s.get("kind") != "apns" or apppush.agreed(s) for s in _load(_dir(ws) / "push_subs.json", []))
+
+
 def drop_devices(ws: Path, keep_devices: set[str]) -> None:
     """端末の登録を外したら、その端末への通知もやめる。"""
     with _LOCK:
@@ -298,14 +303,24 @@ def tick(ws: Path, now: float | None = None, send=_http_send) -> int:
     return sum(_deliver(ws, x, send) for x in due if now - x["at"] <= LATE_DROP)
 
 
+AI_TITLES = {
+    "approval": "PC の AI が承認を待っています",
+    "done": "PC の AI の作業が完了しました",
+    "failed": "PC の AI が作業を完了できませんでした",
+    "stopped": "PC の AI の作業が停止しました",
+}
+
+
+def chat(ws: Path, tag: str, state: str, session: str) -> int:
+    """A chat on this PC needs the person (tools/phone_waiting.py). Opens that chat, on every subscribed phone."""
+    return _deliver(ws, {"tag": tag, "title": AI_TITLES[state], "body": "タップして会話を開きます。",
+                         "url": "m.html#pc-chat=" + session if session else "m.html#pc-waiting"},
+                    send=_http_send, replace_pending=True)
+
+
 def phone_ai(ws: Path, device: str, tag: str, state: str, *, notice: str | None = None) -> int:
     """Keep the lock screen generic and recheck the target subscription at delivery."""
-    title = {
-        "approval": "PC の AI が承認を待っています",
-        "done": "PC の AI の作業が完了しました",
-        "failed": "PC の AI が作業を完了できませんでした",
-        "stopped": "PC の AI の作業が停止しました",
-    }[state]
+    title = AI_TITLES[state]
     url = "m.html"
     body = "［PC の AI に依頼］で確認してください。"
     if notice:

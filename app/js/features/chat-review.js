@@ -210,5 +210,5 @@ const chatReview = (() => {
     if (!options.length) result.textContent = tr("比較する別の会話がありません");
     else if (options.includes(preset)) { select.value = preset; pick.set(preset); select.onchange(); }
   }
-  return { decorate, decisions, review, compare, validReport };
+  return { parse, decorate, decisions, review, compare, validReport };
 })();

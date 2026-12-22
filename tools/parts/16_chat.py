@@ -1181,12 +1181,15 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
     if (local_controls and req.get("voice_fast") is True and isinstance(req.get("voice_ticket"), str)
             and not req.get("session") and not development and req.get("agent") == "codex"):
         context["voice_ticket"] = req["voice_ticket"]
-    return chat_start(str(req.get("message") or ""), req.get("session") or None, req.get("model") or None,
-                      req.get("mode") or "safe", req.get("project") or None, str(req.get("title") or "")[:60] or None,
-                      req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
-                      req.get("active_session"), str(req.get("handoff_note") or "") or None, req.get("effort") or None,
-                      request_id=req.get("request_id"), local_controls=local_controls, development=development,
-                      service_tier=req.get("service_tier"), **context)
+    jid = chat_start(str(req.get("message") or ""), req.get("session") or None, req.get("model") or None,
+                     req.get("mode") or "safe", req.get("project") or None, str(req.get("title") or "")[:60] or None,
+                     req.get("images") or None, req.get("agent") or None, req.get("handoff_from"),
+                     req.get("active_session"), str(req.get("handoff_note") or "") or None, req.get("effort") or None,
+                     request_id=req.get("request_id"), local_controls=local_controls, development=development,
+                     service_tier=req.get("service_tier"), **context)
+    if phone_delivery is not None and jid in CHAT_JOBS:
+        CHAT_JOBS[jid]["phone_watched"] = True   # tools/phone_ai.py reports this one to the phone that sent it
+    return jid
 
 
 def chat_start(message: str, session: str | None, model: str | None, mode: str, project: str | None = None,
@@ -1292,7 +1295,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             development = bool(baseline)
         import skill_grow
         if mode != "reply":
-            chosen_effort = effort
+            chosen_effort, chosen_model = effort, model
             model = model or defaults["model"] or None
             effort = effort or defaults["effort"] or None
             if model == "auto":   # おまかせ: the depth pick decides the effort unless this chat chose one
@@ -1302,6 +1305,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         if voice_fast and mode != "reply" and (claude_like or "low" in dict(adapter.efforts or [])):
             effort = "low"
         codex_auto = codex_like and model == "auto"
+        by_rule, run_effort = model == "auto", None
         speed = service_tier if service_tier in ("default", "fast") else defaults.get("speed")
         language = load_ui()["language"]
         import skill_effects
@@ -1351,6 +1355,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             if model == "auto" and options["plan"]:
                 import chat_plan as _cp
                 m, e = _cp.model_for(options["plan"])
+                run_effort = effort or e
                 label = f"{dict(CLAUDE_MODELS).get(m, m)}・{effort or e}"
                 ev = {"k": "skill_pick", "name": "Model (auto)" if language == "en" else "モデルの選択（おまかせ）", "text": label}
                 skill_ev = [skill_ev, ev] if skill_ev else ev
@@ -1409,6 +1414,17 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             raise
         if jid in CHAT_JOBS:
             CHAT_JOBS[jid].update(user_request=user_request, new_thread=not session, auto_title=not (session or title), reply_mode=mode, reply_model=model, reply_effort=effort, development=development, development_baseline=baseline)
+        if mode != "reply" and not effects.private:
+            try:   # Record only, and only while the attention record is on
+                import skill_pick, turn_work
+                # A model picked by rule is always the same for the same request, so its chance is 1
+                turn_work.begin(ROOT, jid, chat=session, message=user_request, chance=1.0 if by_rule and not auto_selected else None,
+                                by="limit" if auto_selected else "auto" if by_rule else "person" if chosen_model else "default",
+                                depth=(picked or {}).get("depth"), effort=run_effort or effort,
+                                history=(lambda sid=native: _chat_native_history(sid, _chat_agent_of(sid))) if native else None,
+                                may_ask=skill_pick.enabled(prof))
+            except Exception as exc:
+                sys.stderr.write(f"Could not record how the AI was chosen: {type(exc).__name__}\n")
         if skill_ev and jid in CHAT_JOBS:
             for ev in reversed(skill_ev if isinstance(skill_ev, list) else [skill_ev]):
                 CHAT_JOBS[jid]["events"].insert(0, ev)
@@ -1794,7 +1810,9 @@ def chat_poll(jid: str, since: int, *, local_controls: bool = False) -> dict:
 
 
 def chat_approve_notify(job: dict) -> bool:
-    """許可待ちを OS の通知で知らせる（画面を見ていなくても気づけるように）。preferences.notify_os のときだけ"""
+    """Announce a waiting approval: to the phone (tools/phone_waiting.py), and as an OS notification when preferences.notify_os is on."""
+    import phone_waiting
+    phone_waiting.approval(ROOT, job)
     if not _notify_on(load_profile().get("preferences") or {}):
         return False
     _, mod = _notifier()

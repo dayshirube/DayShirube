@@ -104,6 +104,11 @@ async function run() {
     const nav = page.locator('#nav a[data-route="document-organizer"]');
     await nav.waitFor({ timeout: 45000 });   // the whole screen loads again after a pack is added
     const openPack = async () => {
+      if (await page.locator("#screenChat").count()) {
+        await page.reload();
+        await page.locator(".org").waitFor();
+        return;
+      }
       await page.mouse.move(5, 120);
       await page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).opacity === "1");
       await nav.click();
@@ -153,7 +158,7 @@ async function run() {
     const item = page.locator(".org-candidate").filter({ hasText: "公開手順書" });
     await item.getByText("更新から日数が経過").waitFor();
     await item.getByRole("button", { name: "この資料を調べる" }).click();
-    await page.waitForURL("**/#/chat");
+    await page.locator("#screenChat .chat-input").waitFor();
     // 既定は下書き。本人が送る
     await sendDraft("organize-documents");
     for (let i = 0; !sent.length && i < 60; i++) await page.waitForTimeout(100);
@@ -253,7 +258,7 @@ async function run() {
     assert.ok(await checkedFile(script).isChecked());
     assert.equal(await checkedFile("test_totals.py").isChecked(), false);
     await button("選んだ 2 件の構成案を頼む").click();
-    await page.waitForURL("**/#/chat");
+    await page.locator("#screenChat .chat-input").waitFor();
     await sendDraft("organize-docs selection");
     for (let i = 0; !sent.some(s => s.includes("organize-docs selection")) && i < 60; i++) await page.waitForTimeout(100);
     const request = sent.find(s => s.includes("organize-docs selection"));
@@ -310,7 +315,7 @@ async function run() {
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width, "狭い画面でも選択肢を読める");
     await focusMenu.getByRole("option", {name:"図解",exact:true}).click();
     await candidate.getByRole("button", {name:"この資料を調べる"}).click();
-    await page.waitForURL("**/#/chat");
+    await page.locator("#screenChat .chat-input").waitFor();
     await sendDraft("kind=editorial");
     for (let i = 0; !sent.some(s => s.includes(handbook) && s.includes("診断する観点は 図解")) && i < 60; i++) await page.waitForTimeout(100);
     assert.ok(sent.some(s => s.includes(handbook) && s.includes("診断する観点は 図解") && s.includes("kind=editorial")));

@@ -49,7 +49,7 @@
   const storyItem = (st) => studyOf(st, "story", "s", st.title, st.lead || "");
   const learnBtn = (id, attr) => (isStudied(id) ? '<span class="tw-learn done">ノートに残した</span>'
     : `<button type="button" class="tw-learn${inStudy(id) ? " on" : ""}" ${attr} aria-pressed="${inStudy(id)}">学ぶ</button>`);
-  const draft = async (text) => (await call("chat.draft", { text: DSUI.t(text) }).catch(() => false)) && DSUI.toast("チャットの下書きに入れました");
+  const draft = async (text) => (await call("chat.draft", { text: DSUI.t(text), beside: true }).catch(() => false)) && DSUI.toast("チャットの下書きに入れました");
 
 
   const kinds = (st) => [...new Set((st.blocks || []).map((b) => KIND[b.type]).filter(Boolean))];

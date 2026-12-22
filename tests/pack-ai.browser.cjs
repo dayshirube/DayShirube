@@ -115,7 +115,9 @@ async function waitForServer(origin, server) {
     assert.equal(await options.evaluate(b => b === document.activeElement), true);
     await options.click();
     await page.getByRole("menuitem", {name: "この画面について聞く"}).click();
-    await page.waitForFunction(() => chatTa()?.value === "「今日」の画面について。\n");
+    assert.equal(new URL(page.url()).hash, "#/today");
+    assert.equal(await input.inputValue(), "Draft");
+    assert.equal(await input.evaluate(t => t === document.activeElement), true);
     await btn.waitFor({state: "hidden"});
     await page.goto(origin + "/#/settings");
     await page.getByRole("button", {name: "「設定」について AI と話す"}).waitFor();
@@ -130,28 +132,23 @@ async function waitForServer(origin, server) {
     await options.click();
     if (process.env.MENU_SHOT) await page.screenshot({path: process.env.MENU_SHOT});
     await page.getByRole("menuitem", {name: "この画面について聞く"}).click();
-    await page.waitForFunction(() => location.hash === "#/chat");
-    const ta = page.locator(".chat-input").first();
-    await ta.waitFor();
-    await page.waitForFunction(() => CH.draft.startsWith("「勤怠」パックについて"));   // 下書きは入力欄の用意を待ってから入る
-    const text = await page.evaluate(() => CH.panes[CH.ap].draft);
-    assert.match(text, /^「勤怠」パックについて（画面: .+）。/, "下書きにパックと画面の名前");
+    assert.equal(new URL(page.url()).hash, "#/attendance");
+    await input.waitFor();
+    assert.equal(await input.inputValue(), "");
+    assert.match(await page.evaluate(() => screenChat.intro(CH.msgs)), /^「勤怠」パックについて（画面: .+）。/);
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains("chat-input")), true, "入力欄にフォーカス");
     assert.equal(sent.length, 2, "押しただけでは送らない");
     await btn.waitFor({state: "hidden"});
 
     // "Change this screen" leaves a draft naming the pack and screen; the AI picks the safe way (rules/BRIDGE.md)
-    await page.goto(origin + "/#/attendance");
-    await page.locator("[data-at-root]").waitFor();
-    await btn.click();
     await options.click();
     await page.getByRole("menuitem", {name: "この画面を自分用に変える"}).click();
-    await page.waitForFunction(() => location.hash === "#/chat");
+    assert.equal(new URL(page.url()).hash, "#/attendance");
     await page.waitForFunction(() => /^「勤怠」パック（画面: .+）を自分用に変えたい。\n$/.test(CH.panes[CH.ap].draft));
     assert.equal(sent.length, 2, "選んだだけでは送らない");
 
     // Release the unsent customization draft before testing the split layout.
-    await page.locator(".chat-main.on .chat-input").fill("");
+    await input.fill("");
     await page.goto(origin + "/#/today");
     await btn.waitFor();
     await page.evaluate(() => setScreenColumns(2));

@@ -36,7 +36,7 @@ function chatAgentPicker(ag) {
     })), ...(typeof chatRouting !== "undefined" && !curRun() && !CH.panes[CH.ap].submitChat ? [chatRouting.menu()] : [])] }] });
 
   const own = chatSess(CH.cur)?.agent || "claude";
-  if (chatLocked() || !CH.agents.some((a) => a.id !== own && a.ok)) return `<span class="chat-agent">${esc(ag.label)}</span>`;
+  if (chatLocked() || !CH.agents.some((a) => a.id !== own && a.ok)) return `<span class="chat-agent" title="${esc(ag.label)}">${I.chat}<span>${esc(ag.label)}</span></span>`;
   return pickHtml({ cap: "AI", icon: "chat", label: ag.label, hot: ag.id !== own, title: tr("この会話を続ける AI を選ぶ"),
     groups: [{ h: tr("この会話を続ける AI"), items: CH.agents.map((a) => ({
       attrs: `data-chat-handoff="${esc(a.id)}" ${a.ok ? "" : "disabled"}`, name: a.label, on: a.id === ag.id,

@@ -42,7 +42,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     await a.page.locator('[aria-labelledby="m-settings-account"] a[href="https://cloud.example/mypage"]').waitFor();
     assert.equal(await a.page.locator('a[href="/mypage"]').count(), 0);
     assert.equal(await a.page.locator('a[href="https://cloud.example/billing"]').count(), 0);
-    await a.page.getByText(/承認待ちや完了/).waitFor();
+    await a.page.getByText(/許可待ち・完了・失敗/).waitFor();
     await a.page.getByText(/米国の Apple に渡します/).waitFor();
     if (process.env.SHOT) await a.page.locator('#m-settings-push').locator('..').screenshot({ path: process.env.SHOT });
     await a.page.locator('[data-push-details]').click();

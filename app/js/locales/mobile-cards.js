@@ -1,0 +1,15 @@
+// Japanese labels, followed by English and the eight translation columns.
+for (const [key, [en, ...rest]] of Object.entries({
+  "カードを読み込めませんでした": ["Could not load this card", "无法加载此卡片", "無法載入此卡片", "카드를 불러오지 못했습니다", "Không tải được thẻ này", "No se pudo cargar esta tarjeta", "Não foi possível carregar este cartão", "Karte konnte nicht geladen werden", "Impossible de charger cette carte"],
+  "延長する時間": ["Extra time", "延长时间", "延長時間", "연장할 시간", "Thời gian kéo dài", "Tiempo adicional", "Tempo adicional", "Zusätzliche Zeit", "Temps supplémentaire"],
+  "この変更を下書きに入れる": ["Draft this change", "将此更改放入草稿", "將此變更放入草稿", "이 변경을 초안에 넣기", "Đưa thay đổi này vào bản nháp", "Preparar este cambio", "Preparar esta alteração", "Änderung als Entwurf einfügen", "Préparer cette modification"],
+  "PC の画面での手順": ["Steps on your PC", "电脑上的操作步骤", "電腦上的操作步驟", "PC 화면에서 할 일", "Các bước trên PC", "Pasos en tu PC", "Passos no seu PC", "Schritte am PC", "Étapes sur votre PC"],
+  "PC でこの会話を開くと、押す場所を光らせて案内します。": ["Open this chat on your PC to see each place lit up.", "在电脑上打开此对话，会高亮显示要按的位置。", "在電腦上開啟此對話，會標示要按的位置。", "PC에서 이 대화를 열면 누를 곳을 빛으로 안내합니다.", "Mở cuộc trò chuyện này trên PC để được chỉ rõ chỗ cần nhấn.", "Abre este chat en tu PC para ver resaltado cada lugar.", "Abra este chat no seu PC para ver cada local destacado.", "Öffne diesen Chat am PC, um die Stellen hervorgehoben zu sehen.", "Ouvrez ce chat sur votre PC pour voir chaque endroit mis en évidence."],
+  "検査結果の確認と判断は、PC でこの会話を開いて行います。": ["Open this chat on your PC to review the results and decide.", "请在电脑上打开此对话，查看检查结果并作出判断。", "請在電腦上開啟此對話，查看檢查結果並作出判斷。", "검사 결과 확인과 판단은 PC에서 이 대화를 열어 진행합니다.", "Hãy mở cuộc trò chuyện này trên PC để xem kết quả và quyết định.", "Abre este chat en tu PC para revisar los resultados y decidir.", "Abra este chat no seu PC para rever os resultados e decidir.", "Öffne diesen Chat am PC, um die Ergebnisse zu prüfen und zu entscheiden.", "Ouvrez ce chat sur votre PC pour examiner les résultats et décider."],
+})) {
+  UI_MESSAGES_EN[key] = en;
+  if (typeof UI_TRANSLATIONS !== "undefined") UI_TRANSLATIONS[key] = rest;
+  ["zh-Hans", "zh-Hant", "ko", "vi", "es", "pt-BR", "de", "fr"].forEach((lang, i) => {
+    if (UI_MESSAGES[lang]) UI_MESSAGES[lang][key] = rest[i];
+  });
+}

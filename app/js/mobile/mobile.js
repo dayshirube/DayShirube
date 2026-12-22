@@ -176,6 +176,7 @@ function viewToday() {
       ${acts.length ? `<div class="m-hero-acts">${acts.join("")}</div>` : ""}
       ${goals.length ? `<ul class="m-goals" aria-label="${tr("今日のゴール")}">${goals.map((g) => `<li>${IC.check}<span>${esc(g)}</span></li>`).join("")}</ul>` : ""}
     </section>
+    ${mWaitHtml()}
     <section class="m-panel"><div class="m-panel-head">${tr("今日のフォーカス")}<small>${focus.length}${tr("件")}</small>${triage}</div>${focus.length ? fold(focus, "focus") : `<div class="m-empty">${tr("今日やるべきタスクはありません")}</div>`}</section>
     ${waiting.length ? `<section class="m-panel"><div class="m-panel-head">${tr("待ち")}<small>${waiting.length}${tr("件")}</small></div>${fold(waiting, "waiting")}</section>` : ""}
     ${blocks.length ? `<section class="m-panel"><div class="m-panel-head">${tr("時間割")}<small>${blocks.length}${tr("枠")}</small></div><div class="m-tl">${blocks.map(row).join("")}</div></section>` : ""}`;

@@ -627,3 +627,47 @@ body:has(.m-chat-bar) .m-toast { bottom: calc(var(--bottom) + 80px); }
 .m-sheet .mh-key { margin: 8px 0; }
 .m-sheet .mh-out { padding: 10px 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
 .m-sheet-head [data-memo-hist] { margin-left: auto; margin-right: 8px; }
+/* Waiting on you (js/mobile/waiting.js) */
+.m-wait-read { margin-left: auto; margin-block: -8px; }
+.m-wait-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; text-align: start; color: var(--ink); }
+.m-wait-row + .m-wait-row { border-top: 1px solid var(--ring); }
+.m-wait-row:active { background: var(--surface-2); }
+.m-wait-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; color: var(--ink-3); }
+.m-wait-mark svg { width: 18px; height: 18px; }
+.m-wait-body { min-width: 0; display: grid; gap: 2px; }
+.m-wait-body b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14.5px * var(--fs, 1)); font-weight: 600; }
+.m-wait-body small { color: var(--ink-3); font-size: calc(12.5px * var(--fs, 1)); }
+.m-wait-row.approval small { color: var(--accent); font-weight: 600; }
+.m-wait-row.failed .m-wait-mark, .m-wait-row.failed small { color: var(--critical); }
+/* Cards in chat replies (js/mobile/chat-cards.js) */
+.m-card { display: block; margin: 8px 0 4px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-size: calc(14px * var(--fs, 1)); overflow-wrap: anywhere; }
+.m-msg.ai:has(.m-card) { width: 92%; max-width: 92%; }
+.m-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.m-card-head svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.m-card-head small { margin-left: auto; white-space: nowrap; }
+.m-card small, .m-card-note { color: var(--ink-3); font-size: calc(12.5px * var(--fs, 1)); }
+.m-card p.m-card-note, .m-card p.m-card-warn { margin: 8px 0 0; }
+.m-card .m-card-warn { color: var(--critical); font-size: calc(13px * var(--fs, 1)); }
+.m-card-quote { max-height: 200px; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); white-space: pre-wrap; }
+.m-card .m-input { background: var(--surface-2); }
+.m-card-acts { display: grid; gap: 8px; margin-top: 12px; }
+.m-card-row { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.m-card-row label { display: flex; align-items: flex-start; gap: 10px; min-height: 32px; }
+.m-card-row label > span { display: grid; gap: 2px; min-width: 0; }
+.m-card-row input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.m-card-row.done label { opacity: .55; }
+.m-card-row output:empty { display: none; }
+.m-card-row output { font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }
+.m-card-source { border-top: 1px solid var(--line); }
+.m-card-source summary::before, .m-card-source summary::after { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.m-card-source summary > * { grid-column: 1; }
+.m-card-source summary { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 0; list-style: none; cursor: pointer; }
+.m-card-source summary::-webkit-details-marker { display: none; }
+.m-card-source .k-decision { color: var(--accent); font-weight: 600; }
+.m-card-source .k-withdrawn { color: var(--critical); font-weight: 600; }
+.m-card-source blockquote { margin: 0 0 8px; white-space: pre-wrap; }
+.m-card-field { display: grid; gap: 4px; }
+.m-card-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 10px 0; }
+.m-card-seg button { min-height: 40px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-weight: 600; }
+.m-card-seg button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.m-card-steps { margin: 0; padding-left: 1.5em; display: grid; gap: 6px; }
