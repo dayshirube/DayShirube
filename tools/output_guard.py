@@ -1,7 +1,8 @@
-"""Hide secrets in command output before the AI of a chat sees it (docs/agents.md).
+"""Hide secrets in command output, files and search results before the AI of a chat sees them (docs/agents.md).
 
 Claude Code: every command of the AI runs behind output_shell.sh, failed ones included. Where that cannot be used
-(Windows, or the user has a wrapper of their own) a PostToolUse hook does it for commands that succeed.
+(Windows, or the user has a wrapper of their own) a PostToolUse hook does it for commands that succeed. The same hook
+does it for files and searches (Read, Grep), and marks_over_values() keeps the mark from replacing a value in a file.
 Codex: its shells start with codex_shell/, which puts the same wrapper around the AI's commands and leaves the command that
 is approved and shown as it is. Where the shell is neither zsh nor bash (Windows) a PostToolUse hook, trusted for this
 launch only, does it when a command has finished. The user's settings and the trust of their hooks stay as they are.
@@ -19,14 +20,19 @@ import threading
 import time
 
 import claude_sandbox
+from secret_patterns import HIDDEN, hide_output
 
 HERE = Path(__file__).resolve().parent
 SHELL = HERE / "output_shell.sh"
 HOOK = HERE / "output_hook.py"
 PYTHON_ENV = "DAYSHIRUBE_OUTPUT_PYTHON"
 SHELL_ENV = HERE / "codex_shell"
-GUIDANCE = ("コマンドの出力にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない。"
-            "この印をファイルや設定に書き戻さず、値を別の方法で取り出そうとしない。値が必要なら本人に入力してもらう。")
+GUIDANCE = ("コマンドの出力・読んだファイル・検索結果にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない"
+            "（ファイルには元の値が残っている）。この印をファイルや設定に書き戻さず、伏せた行を避けて編集する。"
+            "値を別の方法で取り出そうとしない。値が必要なら本人に入力してもらう。"
+            "本人が読むことを許可した鍵のファイルだけは、Claude の Read・Grep で値も見える。")
+MARK_REASON = ("This file holds values that were shown to you as [REDACTED]. Writing the mark would erase them, so DayShirube stopped "
+               "this change. Use smaller edits that leave those lines alone; if a value itself must change, ask the user to do it.")
 
 
 def _shell_ready() -> bool:
@@ -45,9 +51,25 @@ def add_claude(settings: dict, env: dict, cwd) -> None:
     if _shell_ready() and not claude_sandbox.own_prefix(cwd, env):
         env[claude_sandbox.SHELL_PREFIX] = str(SHELL)
         env[PYTHON_ENV] = sys.executable
-        return
+        tools = "Read|Grep"
+    else:
+        tools = "Read|Grep|Bash|PowerShell"
     hook = {"type": "command", "command": sys.executable, "args": ["-ISB", str(HOOK), "claude"], "timeout": 30}
-    settings.setdefault("hooks", {}).setdefault("PostToolUse", []).append({"matcher": "Bash|PowerShell", "hooks": [hook]})
+    settings.setdefault("hooks", {}).setdefault("PostToolUse", []).append({"matcher": tools, "hooks": [hook]})
+
+
+def marks_over_values(name: str, inp: dict, cwd) -> bool:
+    """True when an edit would put the mark into a file that holds hidden values: the AI saw only the mark there."""
+    if name not in ("Edit", "Write"):
+        return False
+    new, old = str(inp.get("new_string" if name == "Edit" else "content") or ""), str(inp.get("old_string") or "")
+    if new.count(HIDDEN) <= old.count(HIDDEN):
+        return False
+    try:
+        text = (Path(cwd) / str(inp.get("file_path") or "")).read_text(encoding="utf-8", errors="surrogateescape")
+    except OSError:
+        return False   # a new file
+    return HIDDEN not in text and hide_output(text) != text   # a file about the mark itself may gain another one
 
 
 def codex_env(env: dict) -> dict:

@@ -149,7 +149,8 @@ class Output:
     """Hide secrets in output that arrives in pieces. feed() returns what is ready; an unfinished line waits."""
     LIMIT = 256 * 1024   # a longer line is handled in parts
 
-    def __init__(self):
+    def __init__(self, keep_lines: bool = False):
+        self.keep_lines = keep_lines   # give every line of a private key a mark, so that line numbers stay right
         self.rest = b""      # the unfinished line
         self.shown = b""     # what idle() already gave of it
         self.key = 0         # inside a private key: 1 before its body, 2 in it
@@ -196,7 +197,7 @@ class Output:
                 self.key = 0
             elif _KEY_BODY.search(line) or self.key == 2 and _KEY_LAST.match(line) or self.key == 1 and _KEY_HEAD.match(line):
                 first, self.key = self.key == 1 and _KEY_BODY.search(line), 2 if self.key == 2 or _KEY_BODY.search(line) else 1
-                return HIDDEN + "\n" if first else ""
+                return HIDDEN + line[len(line.rstrip("\r\n")):] if first or self.keep_lines else ""
             else:
                 self.key = 0
         if _KEY_LINE.search(line) and _KEY_LINE.search(line).end() == len(line.rstrip()):
@@ -204,7 +205,7 @@ class Output:
         return _hide(line) if _maybe(line) else line
 
 
-def hide_output(text: str) -> str:
-    output = Output()
+def hide_output(text: str, keep_lines: bool = False) -> str:
+    output = Output(keep_lines)
     data = text.encode("utf-8", "surrogatepass")
     return (output.feed(data) + output.close()).decode("utf-8", "surrogatepass")

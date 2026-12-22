@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 
 import command_words
 import key_files
+import output_guard
 
 PREFERENCE = "outside_guard"   # on unless the profile says false
 FILE = "chat_outside.json"
@@ -259,6 +260,9 @@ class Guard:
         inp = inp if isinstance(inp, dict) else {}
         self.native = self.native or str(event.get("session_id") or "")
         self.cwd = str(event.get("cwd") or self.cwd)
+        if output_guard.marks_over_values(name, inp, self.cwd):
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                           "permissionDecisionReason": output_guard.MARK_REASON}}
         answer = self._outside(name, inp) if self.outside else {}
         if not answer and self.key_files(name, inp):
             answer = _ask(KEY_REASON)

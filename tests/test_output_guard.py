@@ -210,7 +210,8 @@ class Shell(unittest.TestCase):
     def test_launch_setup(self):
         env, settings = {"HOME": str(self.dir)}, {}
         output_guard.add_claude(settings, env, self.dir)
-        self.assertEqual((env[claude_sandbox.SHELL_PREFIX], settings), (str(output_guard.SHELL), {}))
+        self.assertEqual(env[claude_sandbox.SHELL_PREFIX], str(output_guard.SHELL))
+        self.assertEqual([h["matcher"] for h in settings["hooks"]["PostToolUse"]], ["Read|Grep"])   # commands have the wrapper
         self.assertEqual(claude_sandbox.read(self.dir, env), {})   # ours does not count as the user's own
         for own in ({"env": {claude_sandbox.SHELL_PREFIX: "/x"}}, None):   # the user's wrapper stays; a hook takes over
             env, settings = {"HOME": str(self.dir)}, {"hooks": {"PreToolUse": ["kept"]}}
@@ -224,7 +225,7 @@ class Shell(unittest.TestCase):
             output_guard.add_claude(settings, env, self.dir)
             self.assertEqual(env, before)
             self.assertEqual(settings["hooks"]["PreToolUse"], ["kept"])
-            self.assertEqual(settings["hooks"]["PostToolUse"][0]["matcher"], "Bash|PowerShell")
+            self.assertEqual(settings["hooks"]["PostToolUse"][0]["matcher"], "Read|Grep|Bash|PowerShell")
 
     @unittest.skipUnless(sys.platform == "darwin", "bookkeeping protection is for macOS")
     def test_the_bookkeeping_wrapper_runs_it_inside(self):
@@ -254,7 +255,40 @@ class Hook(unittest.TestCase):
         answer = self.ask("claude", {"tool_response": result})["hookSpecificOutput"]
         self.assertEqual(answer["updatedToolOutput"], {**result, "stdout": "password: [REDACTED]"})
 
+    def test_claude_files_and_searches(self):
+        def ask(tool, response, **given):
+            answer = self.ask("claude", {"tool_name": tool, "tool_input": given, "tool_response": response, "cwd": "/work"})
+            return answer and answer["hookSpecificOutput"]
+        read = {"type": "text", "file": {"filePath": "/work/a.txt", "content": "x\n" + KEY + f"password: {SECRET}\n", "numLines": 9}}
+        got = ask("Read", read, file_path="/work/a.txt")
+        lines = got["updatedToolOutput"]["file"]["content"].split("\n")
+        self.assertEqual(len(lines), len(read["file"]["content"].split("\n")))   # line numbers stay right
+        self.assertEqual(lines[-2], "password: [REDACTED]")
+        self.assertNotIn("QUJD", json.dumps(got))
+        self.assertIn("never write the mark back", got["additionalContext"])
+        cells = {"type": "notebook", "file": {"cells": [{"source": f"password = '{SECRET}'", "outputs": [{"text": f"password: {SECRET}"}]}]}}
+        self.assertNotIn(SECRET, json.dumps(ask("Read", cells, file_path="/work/n.ipynb")))
+        found = {"mode": "content", "filenames": [], "content": f"b.yml:3:password: {SECRET}"}
+        self.assertEqual(ask("Grep", found, pattern="password")["updatedToolOutput"], {**found, "content": "b.yml:3:password: [REDACTED]"})
+        self.assertIsNone(ask("Read", {"type": "image", "file": {"base64": f"password:{SECRET}"}}, file_path="/work/p.png"))
+        self.assertIsNone(ask("Read", read, file_path="/work/.env"))   # the person let the AI read this file
+
+    def test_the_mark_does_not_replace_a_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "conf.yml").write_text(f"name: x\npassword: {SECRET}\n")
+            (Path(tmp) / "plain.txt").write_text("nothing here\n")
+            (Path(tmp) / "about.md").write_text(f"[REDACTED] hides password: {SECRET}\n")
+            stops = lambda name, **inp: output_guard.marks_over_values(name, inp, tmp)
+            self.assertTrue(stops("Write", file_path=f"{tmp}/conf.yml", content="name: y\npassword: [REDACTED]\n"))
+            self.assertTrue(stops("Edit", file_path=f"{tmp}/conf.yml", old_string="name: x", new_string="name: y\npassword: [REDACTED]"))
+            self.assertFalse(stops("Edit", file_path=f"{tmp}/conf.yml", old_string="name: x", new_string="name: y"))
+            for name in ("plain.txt", "about.md", "new.md"):
+                self.assertFalse(stops("Write", file_path=f"{tmp}/{name}", content="[REDACTED] and [REDACTED]"))
+
     def test_a_broken_event_withholds_the_output(self):
+        broken = {"tool_name": "Read", "tool_response": {"type": "text", "file": {"content": SECRET}}}   # no input
+        shown = self.ask("claude", broken)["hookSpecificOutput"]["updatedToolOutput"]
+        self.assertEqual((shown["type"], SECRET in json.dumps(shown)), ("text", False))
         self.assertIn("could not check", self.ask("codex", "{")["reason"])
         self.assertIn("could not check", self.ask("claude", "{}")["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
 
@@ -307,6 +341,51 @@ class Installed(unittest.TestCase):
                         self.assertIn("[REDACTED]", text, command)
                 if wrapper:
                     self.assertNotIn(SECRET, run.stdout)
+
+    @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CLAUDE_E2E") and shutil.which("claude"), "set DAYSHIRUBE_CLAUDE_E2E")
+    def test_claude_files(self):
+        import chat_approve
+        import chat_outside
+        from test_journal_owner_claude import api
+        ws = self.dir / "ws"
+        conf, env_file = ws / "conf.txt", ws / ".env"
+        env_file.write_text(f"DB_PASSWORD={SECRET}\n")
+        (ws / "n.ipynb").write_text(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
+            {"id": "a", "cell_type": "code", "metadata": {}, "execution_count": 1, "outputs": [], "source": [f"password = '{SECRET}'"]}]}))
+        calls = [("Read", {"file_path": str(conf)}), ("Grep", {"pattern": "password", "output_mode": "content", "path": str(ws)}),
+                 ("Read", {"file_path": str(ws / "n.ipynb")}),
+                 ("Write", {"file_path": str(conf), "content": "name=y\npassword: [REDACTED]\n"}),
+                 ("Edit", {"file_path": str(conf), "old_string": "name=x", "new_string": "name=y"}),
+                 ("Read", {"file_path": str(env_file)})]
+        results, events = [], []
+        server = api(calls, results)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        approvals = chat_approve.Approvals(events.append)
+        approvals.outside = chat_outside.Guard(self.dir, lambda: "s", events.append, can_allow=True, outside=False)
+        approvals.on_request = lambda: approvals.answer([e for e in events if e["k"] == "approve"][-1]["id"], True)
+        token, watch = chat_approve.watch_outside(approvals.outside)
+        self.addCleanup(chat_approve.unwatch_outside, token)
+        args, more = approvals.launch_options()
+        self.addCleanup(approvals.close)
+        env = {"HOME": str(self.dir), "PATH": os.environ["PATH"], "TMPDIR": str(self.dir), "ANTHROPIC_API_KEY": "sk-fake",
+               "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", **watch, **more}
+        settings = chat_outside.settings(self.dir)
+        output_guard.add_claude(settings, env, ws)
+        run = subprocess.run([shutil.which("claude"), "-p", "go", "--model", "claude-haiku-4-5", "--permission-mode", "acceptEdits",
+                              "--allowedTools", "Read,Grep", "--settings", json.dumps(settings), *args], cwd=ws, env=env,
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        texts = [json.dumps(r["content"]) for r in results]
+        self.assertEqual(len(texts), len(calls), run.stdout + run.stderr)
+        for text in texts[:3]:
+            self.assertNotIn(SECRET, text)
+            self.assertIn("[REDACTED]", text)
+        self.assertIn("would erase them", texts[3])
+        self.assertFalse(results[4].get("is_error"), texts[4])   # an edit beside a hidden value still works
+        self.assertNotIn(SECRET, texts[4])
+        self.assertEqual(conf.read_text(), f"name=y\npassword: {SECRET}\n")
+        self.assertIn(SECRET, texts[5])   # the person allowed this one on the card
+        self.assertEqual([e["key_files"] for e in events if e["k"] == "approve"], [[".env"]])
 
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CODEX_E2E") and shutil.which("codex"), "set DAYSHIRUBE_CODEX_E2E")
     def test_codex(self):
