@@ -58,12 +58,16 @@ const workPanel = (() => {
   }
   const opText = (o) => KIND_TEXT[o.kind]?.(o) || (o.changes || []).map(changeText).join("・") || tr("タスクを変更");
   const opTitle = (o) => o.title || o.id || (o.date ? tr("{0} の計画", { 0: day(o.date) }) : tr("タスク"));
+  const chatTitleOf = (o) => chatSess(o.session)?.title || o.chat || "";
   function opRow(o) {
     const at = new Date(o.at * 1000), today = at.toDateString() === new Date().toDateString();
     const text = [opText(o), o.id].filter(Boolean).join(" · ");
-    return `<li class="work-row op${o.undone ? " undone" : ""}"><button type="button" class="work-open" data-work-op="${esc(o.op)}">
+    const chat = o.by === "ai" && [tr("AI が操作"), chatTitleOf(o)].filter(Boolean).join(" · ");
+    const by = !chat ? "" : o.session ? `<button type="button" class="work-by" data-work-by="${esc(o.op)}" title="${esc(tr("会話を開く"))}">${I.spark}<span dir="auto">${esc(chat)}</span></button>`
+      : `<span class="work-by">${I.spark}<span dir="auto">${esc(chat)}</span></span>`;
+    return `<li class="work-row op${o.undone ? " undone" : ""}${chat ? " ai" : ""}"><button type="button" class="work-open" data-work-op="${esc(o.op)}">
       <time>${esc(today ? clock(o.at) : `${at.getMonth() + 1}/${at.getDate()}`)}</time><span class="work-text"><b dir="auto">${esc(opTitle(o))}</b><small title="${esc(text)}">${esc(o.undone ? tr("戻しました") : text)}</small></span></button>
-      <button type="button" class="btn sm" data-work-switch="${esc(o.op)}" ${switching === o.op ? "disabled" : ""}>${o.undone ? tr("やり直す") : tr("元に戻す")}</button></li>`;
+      <button type="button" class="btn sm" data-work-switch="${esc(o.op)}" ${switching === o.op ? "disabled" : ""}>${o.undone ? tr("やり直す") : tr("元に戻す")}</button>${by}</li>`;
   }
   function opsHtml(ops) {
     if (!ops.length) return "";
@@ -106,10 +110,10 @@ const workPanel = (() => {
     if (!open) return;
     // Elapsed times change every second: only a change of rows redraws, so the focus and a press in progress survive.
     const shape = JSON.stringify([data?.active.map((r) => [keyOf(r), titleOf(r), waiting(r), stopping.has(keyOf(r))]),
-      data?.recent.map((r) => [r.id, titleOf(r), CH.unread.has(r.session), r.did]), data?.operations?.map((o) => [o.op, o.undone]), all, switching, armed, failed && !data]);
+      data?.recent.map((r) => [r.id, titleOf(r), CH.unread.has(r.session), r.did]), data?.operations?.map((o) => [o.op, o.undone, o.by && chatTitleOf(o)]), all, switching, armed, failed && !data]);
     if (body._shape !== shape) {
       const el = body.contains(document.activeElement) ? document.activeElement : null;
-      const at = el && ["workStop", "workOpen", "workSwitch", "workOp", "workMore"].find((k) => el.dataset[k]);
+      const at = el && ["workStop", "workOpen", "workSwitch", "workOp", "workBy", "workMore"].find((k) => el.dataset[k]);
       const again = at && [at, el.dataset[at]];
       body.innerHTML = html(); body._shape = shape;
       if (again) [...body.querySelectorAll("button")].find((b) => b.dataset[again[0]] === again[1])?.focus({ preventScroll: true });
@@ -197,9 +201,10 @@ const workPanel = (() => {
     panel.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) show(true); });
     panel.addEventListener("focusout", (e) => { if (!panel.contains(e.relatedTarget) && !dock.matches(":hover")) later(false, LEAVE_MS); });
     panel.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-work-stop], [data-work-open], [data-work-switch], [data-work-op], [data-work-more], .work-all");
+      const b = e.target.closest("[data-work-stop], [data-work-open], [data-work-switch], [data-work-op], [data-work-by], [data-work-more], .work-all");
       if (b?.dataset.workSwitch) switchOp(b.dataset.workSwitch);
       else if (b?.dataset.workOp) goOp(b.dataset.workOp);
+      else if (b?.dataset.workBy) { const o = data.operations.find((x) => x.op === b.dataset.workBy); if (o) { show(false); chatNotice(o.session); } }
       else if (b?.matches("[data-work-more]")) { all = !all; paint(); }
       else if (b?.dataset.workStop) stop(b.dataset.workStop);
       else if (b?.dataset.workOpen) go(b.dataset.workOpen);

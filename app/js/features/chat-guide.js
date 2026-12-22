@@ -93,7 +93,15 @@ const chatGuide = (() => {
   async function open(name) {
     if (OPENERS[name]) return OPENERS[name]();
     const where = screenFor(name);
-    if (!where) return window;
+    if (!where) {
+      if (!name) return window;   // no screen given: guide on the one that is open
+      // Left out of the sidebar but still there: the main view can show it. Anything else is a wrong name or a pack that is off
+      if (typeof VIEWS === "undefined" || !Object.hasOwn(VIEWS, name) || packOffRoutes().has(name)) {
+        throw Object.assign(new Error(tr("案内の画面「{name}」が見つかりません。画面名が違うか、パックがオフです。", { name: String(name).slice(0, 40) })), { kind: "err" });
+      }
+      if (route() !== name) location.hash = "#/" + name;
+      return (await ready(window, name)) ? window : null;
+    }
     if (typeof chatVisible === "function" && chatVisible() && typeof chatDockFits === "function" && chatDockFits()) {
       await chpOpen({ kind: "screen", id: where.screen.group });
       const frame = drawer.querySelector(".chp-screen-frame");
@@ -111,10 +119,10 @@ const chatGuide = (() => {
     const key = JSON.stringify(spec), name = screenAt(spec, at), turn = ++turns;
     stop(key);
     follow(key, at);
-    let win = null, why = "";
-    try { win = await open(name); } catch (ex) { why = ex.message; }
+    let win = null, why = "", kind = "ok";
+    try { win = await open(name); } catch (ex) { why = ex.message; kind = ex.kind || kind; }
     if (turn !== turns) return;   // pressed again meanwhile
-    if (!win?.guideRunner) { follow(key, -1); toast(why || tr("案内する画面を開けませんでした"), why ? "ok" : "err"); return; }
+    if (!win?.guideRunner) { follow(key, -1); toast(why || tr("案内する画面を開けませんでした"), why ? kind : "err"); return; }
     active = win;
     // Steps on another screen are handed back here: the guide opens that screen and goes on (also with "back")
     const away = spec.steps.map((_, i) => i).filter((i) => screenAt(spec, i) !== name);

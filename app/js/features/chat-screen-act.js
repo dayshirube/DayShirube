@@ -76,7 +76,15 @@ const chatScreenAct = (() => {
     return { ...result, screen: `画面: ${screen.title}（${route}）\n${result.screen || ""}` };
   }
 
-  async function perform(e) {
+  /** A dialog that opens on the right takes the keyboard. Give it back to the chat box: the person's next Enter belongs there,
+   * not to the form the AI just filled. */
+  async function keepTyping(work) {
+    const el = document.activeElement;
+    const typing = el?.matches?.("textarea, input, [contenteditable]") && !drawer.contains(el);
+    try { return await work(); } finally { if (typing && el.isConnected && document.activeElement !== el) el.focus({ preventScroll: true }); }
+  }
+
+  async function perform(e, job) {
     if (e.op === "open") return open(e.screen);
     const frame = frameOf();
     const name = frame?.dataset.route;
@@ -84,7 +92,9 @@ const chatScreenAct = (() => {
     const group = columnScreens().find((s) => s.routes.includes(name))?.group || name;
     if (!allowed(group) || !allowed(name)) return { error: "この画面は AI からは操作できません" };
     if (!frame.contentWindow?.screenAct) return { error: "画面の読み込みが終わっていません" };
-    return frame.contentWindow.screenAct.run({ op: e.op, target: e.target, value: e.value });
+    const labels = e.op === "review" ? { title: tr("AI が入れた内容"), filled: tr("ここを入れました"), review: tr("合っていれば、ここを押してください。AI は押しません。"),
+      again: tr("もう一度見る"), empty: tr("（空）"), close: tr("案内を閉じる") } : undefined;
+    return keepTyping(() => frame.contentWindow.screenAct.run({ op: e.op, target: e.target, value: e.value, say: e.say, labels, job }));
   }
 
   const paneOf = (run) => run.sid ? CH.panes.findIndex((p) => p.cur === run.sid) : paneOfMsgs(run.msgs);
@@ -109,7 +119,7 @@ const chatScreenAct = (() => {
     if (document.visibilityState !== "visible") return;
     if (!chatDockFits()) return { error: "窓の幅が狭いか「画面を並べる」の表示中のため、右に画面を開けません。窓を広げるか並べる表示を閉じてもらってから、もう一度試してください" };
     if (route() !== "chat" || CH.ap !== paneOf(run)) return { error: "この会話の画面に切り替えられませんでした" };
-    return perform(e);
+    return perform(e, run.job);
   }
 
   async function event(run, e) {

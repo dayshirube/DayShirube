@@ -81,7 +81,7 @@ async function run() {
       await page.goto(origin + "/" + hash);
       await page.locator(ready).first().waitFor({ state: "attached" });
       if (act) await act();
-      await page.mouse.move(page.viewportSize().width - 3, page.viewportSize().height / 2);   // サイドバー・上のバー・説明の吹き出しを開かない場所に置く
+      await page.mouse.move(page.viewportSize().width - 24, page.viewportSize().height / 2);   // a spot that opens no sidebar, top bar, tooltip or right-edge panel
       await page.waitForTimeout(600);
       await (crop ? page.locator(crop) : page).screenshot({ path: path.join(out, name + ".png") });
       console.log("撮った:", name);

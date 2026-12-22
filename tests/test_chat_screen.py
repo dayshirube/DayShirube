@@ -1,4 +1,5 @@
 """The chat AI's screen tool: asked once per conversation, carried out by the screen, answered back to the AI."""
+from sandbox_skip import outside_sandbox  # noqa: E402  (tests/sandbox_skip.py)
 import json
 from pathlib import Path
 import sys
@@ -41,6 +42,7 @@ def answer_soon(approvals, result, kind="screen"):
 
 
 class ChatScreenTest(unittest.TestCase):
+    @outside_sandbox
     def test_codex_token_only_works_for_its_live_screen(self):
         import tomllib
         import urllib.error
@@ -71,6 +73,7 @@ class ChatScreenTest(unittest.TestCase):
         approvals.close()
         self.assertEqual(listing("/screen"), 403)
 
+    @outside_sandbox
     def test_the_tool_is_listed_next_to_the_approval_tool(self):
         # Claude Code hides the permission prompt's server from the model, so the screen tool is a server of its own
         self.assertEqual([t["name"] for t in chat_approve._McpHandler._call(None, {"method": "tools/list"})["tools"]], ["ask"])
@@ -117,6 +120,15 @@ class ChatScreenTest(unittest.TestCase):
                 chat_screen.call(approvals, {"op": "inspect", "screen": "bookkeeping", **extra})
         self.assertEqual(approvals.asked, [])
 
+    def test_review_hands_the_button_and_the_words_to_the_screen(self):
+        approvals = FakeApprovals()
+        answer_soon(approvals, {"screen": "shown"})
+        args = {"op": "review", "target": {"text": "訂正を記録"}, "say": "x" * 300}
+        self.assertEqual(chat_screen.call(approvals, args), "shown")
+        sent = [e for e in approvals.events if e["k"] == "screen"][-1]
+        self.assertEqual((sent["target"], len(sent["say"])), ({"text": "訂正を記録"}, 200))
+        self.assertEqual(chat_screen.say(args), "入れた内容を見せて［訂正を記録］を本人に任せる")
+
     def test_refused_consent_sends_nothing_to_the_screen(self):
         approvals = FakeApprovals(allow=False)
         self.assertEqual(chat_screen.call(approvals, {"op": "look"}), chat_screen.REFUSED)
@@ -133,7 +145,7 @@ class ChatScreenTest(unittest.TestCase):
 
     def test_bad_input_is_refused_before_asking(self):
         approvals = FakeApprovals()
-        for args in ({"op": "delete"}, {"op": "click"}, {"op": "open"}):
+        for args in ({"op": "delete"}, {"op": "click"}, {"op": "open"}, {"op": "review"}):
             with self.assertRaises(ValueError):
                 chat_screen.call(approvals, args)
         self.assertEqual(approvals.asked, [])

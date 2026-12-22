@@ -205,7 +205,7 @@ def _fields(block: list[str] | None) -> dict:
         return {}
 
 
-def _short(value) -> str:
+def short(value) -> str:
     return " ".join(str(value if value is not None else "").split())[:80]
 
 
@@ -218,9 +218,9 @@ def describe(kind: str, files: list[dict], *, date: str = "", tid: str = "") -> 
     out = {"kind": kind, "date": date, "count": len(tasks)}
     if len(tasks) == 1 and not date:
         old, new = _fields(tasks[0]["before"]), _fields(tasks[0]["after"])
-        out.update(id=tasks[0]["id"], title=_short((new or old).get("title")))
+        out.update(id=tasks[0]["id"], title=short((new or old).get("title")))
         if old and new:
-            out["changes"] = [{"key": k, "from": _short(old.get(k)), "to": _short(new.get(k))}
+            out["changes"] = [{"key": k, "from": short(old.get(k)), "to": short(new.get(k))}
                               for k in FIELDS if old.get(k) != new.get(k)]
     return out
 

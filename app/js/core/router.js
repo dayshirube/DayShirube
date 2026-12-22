@@ -83,8 +83,12 @@ function render(animate = true, opts = {}) {
   const r = route(), view = $("#view"), same = !animate && view.dataset.route === r;
   if (r === "chat" && view.dataset.route === r && chatSideDeferPaint(() => render(animate, opts), true)) return;
   if (same && IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
-  const html = same && opts.ifChanged ? viewHtml(r) : null;
-  if (html != null && LAST_VIEW.r === r && LAST_VIEW.html === html) return;
+  const held = same && packFrameHeld(view);
+  const html = same && (opts.ifChanged || held) ? viewHtml(r) : null;
+  if (html != null && LAST_VIEW.r === r && LAST_VIEW.html === html) {
+    if (held && !opts.ifChanged) view.dataset.packStale = "1";   // redrawn when the AI is done (js/core/screen-act.js)
+    return;
+  }
   // A pack that put its question beside itself keeps its frame: rebuilding it would lose the reader's place and answers.
   const aside = same && typeof screenChat !== "undefined" && screenChat.held(r);
   const keep = same ? {

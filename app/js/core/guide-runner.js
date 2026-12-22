@@ -10,7 +10,8 @@
   const INFRAME = window.parent !== window && location.pathname.includes("/pack-frame/");
   const MAX_STEPS = 12, FIND_MS = 6000, Z = 2147483000;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)");
-  const DEFAULT_LABELS = { back: "戻る", next: "次へ", done: "完了", close: "案内を閉じる", missing: "この場所は、いまの画面に見当たりません。画面が変わると光ります。" };
+  const DEFAULT_LABELS = { back: "戻る", next: "次へ", done: "完了", close: "案内を閉じる", missing: "この場所は、いまの画面に見当たりません。画面が変わると光ります。",
+    again: "もう一度見る", empty: "（空）" };
   // Only these are pressed for the person: tabs, tab groups and sidebar links. They change the page shown, never data.
   const GO = '[role="tab"], .ds-tab-groups [data-group], [role="group"] > button[aria-pressed], #nav a[data-route], .sub-nav a, [data-sub-route]';
   const PICK = 'button, a[href], [role="tab"], [role="button"], summary, label, tr, li, [data-act], th, dt, h1, h2, h3, h4, [tabindex]:not([tabindex="-1"])';
@@ -21,6 +22,7 @@
   const SPRING = "cubic-bezier(.34, 1.4, .5, 1)", SMOOTH = "cubic-bezier(.22, 1, .36, 1)";
   const moving = () => !REDUCE.matches;
   const fx = (el, frames, opts) => { if (!moving() || !el?.animate) return null; try { return el.animate(frames, opts); } catch { return null; } };
+  // A tour (js/core/act-show.js) is a run whose steps hold elements instead of words to look for: { el, say, auto, list, press }
   let run = null;   // { spec, i, labels, ring, halo, bubble, el, raf, timer, onClick, onKey, onStep, onEnd }
 
   function clean(spec) {
@@ -104,6 +106,21 @@
     b.type = "button";
     return b;
   }
+  // A popover sits in the top layer, so the light stays above modal dialogs and toasts; undo the browser's popover look
+  function onTop(el) {
+    el.dataset.guideUi = "1"; el.setAttribute("translate", "no");
+    if (POPOVER) { el.popover = "manual"; css(el, { inset: "auto", left: "0", top: "0", margin: "0", overflow: "visible" }); }
+    return el;
+  }
+  // The pointer that presses for the person, so they see what was done
+  function pointer() {
+    const cursor = make("div", { position: "fixed", left: "0", top: "0", zIndex: Z + 2, pointerEvents: "none", opacity: "0",
+      transition: moving() ? `transform .5s ${SMOOTH}, opacity .2s` : "none", filter: "drop-shadow(0 2px 3px rgba(15, 23, 42, .35))" });
+    cursor.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" style="display:block"><path d="M4 2.5 19.5 12l-6.8 1.6 3.9 7.1-2.6 1.4-3.9-7.2L5 19.6z" fill="#fff" stroke="#1f2937" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    onTop(cursor);
+    cursor.setAttribute("aria-hidden", "true");
+    return css(cursor, { padding: "0", background: "transparent", border: "0" });
+  }
   function layer() {
     // Position and size follow a spring in frame(); CSS only fades
     const ring = make("div", { position: "fixed", left: "0", top: "0", pointerEvents: "none", zIndex: Z, borderRadius: "10px",
@@ -123,18 +140,10 @@
     const arrow = make("div", { position: "absolute", width: "12px", height: "12px", left: "20px", background: "var(--surface, #fff)",
       border: "1px solid var(--line, rgba(0,0,0,.12))", transform: "rotate(45deg)", display: "none", pointerEvents: "none" });
     bubble.append(arrow, track, content);   // the arrow goes under the bar, so it reads as one shape
-    // The pointer that presses tabs for the person, so they see what the guide did
-    const cursor = make("div", { position: "fixed", left: "0", top: "0", zIndex: Z + 2, pointerEvents: "none", opacity: "0",
-      transition: moving() ? `transform .5s ${SMOOTH}, opacity .2s` : "none", filter: "drop-shadow(0 2px 3px rgba(15, 23, 42, .35))" });
-    cursor.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" style="display:block"><path d="M4 2.5 19.5 12l-6.8 1.6 3.9 7.1-2.6 1.4-3.9-7.2L5 19.6z" fill="#fff" stroke="#1f2937" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-    for (const el of [ring, bubble, cursor]) {
-      el.dataset.guideUi = "1"; el.setAttribute("translate", "no");
-      // A popover sits in the top layer, so the light stays above modal dialogs and toasts; undo the browser's popover look
-      if (POPOVER) { el.popover = "manual"; css(el, { inset: "auto", left: "0", top: "0", margin: "0", overflow: "visible" }); }
-    }
+    const cursor = pointer();
+    for (const el of [ring, bubble]) onTop(el);
     css(ring, { padding: "0", background: "transparent" });
-    css(cursor, { padding: "0", background: "transparent", border: "0" });
-    ring.setAttribute("aria-hidden", "true"); cursor.setAttribute("aria-hidden", "true");
+    ring.setAttribute("aria-hidden", "true");
     bubble.setAttribute("role", "dialog");
     fx(halo, [{ opacity: 0.9, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.12)" }], { duration: 1400, iterations: Infinity, easing: "ease-out" });
     return { ring, halo, bubble, bar, content, arrow, cursor, spring: {} };
@@ -152,20 +161,37 @@
     head.append(close);
     const words = make("div", {}, step.say);
     content.append(head, words);
+    if (step.list) content.append(changes(step.list()));
     if (missing) {
       const note = make("div", { fontSize: "12px", marginTop: "6px", opacity: ".75" }, labels.missing);
       content.append(note);
       fx(note, [{ opacity: 0.4 }, { opacity: 0.85 }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
     }
     const row = make("div", { display: "flex", justifyContent: "flex-end", gap: "6px", marginTop: "10px" });
-    if (i > 0) { const back = button(labels.back); back.onclick = () => show(i - 1); row.append(back); }
-    const next = button(last ? labels.done : labels.next, true);
-    next.onclick = () => (last ? stop("done") : show(i + 1));
-    row.append(next);
-    content.append(row);
+    if (step.el) {   // a tour moves on by itself, and its last step has no button: only the person's press on the lit place ends it
+      if (step.press && i > 0) { const again = button(labels.again); again.onclick = () => show(0); row.append(again); content.append(row); }
+    } else {
+      if (i > 0) { const back = button(labels.back); back.onclick = () => show(i - 1); row.append(back); }
+      const next = button(last ? labels.done : labels.next, true);
+      next.onclick = () => (last ? stop("done") : show(i + 1));
+      row.append(next);
+      content.append(row);
+    }
     bubble.setAttribute("aria-label", step.say);
     // The words slide in from the side the person is heading to
     if (turned) fx(words, [{ opacity: 0, transform: `translateX(${forward ? 14 : -14}px)` }, { opacity: 1, transform: "none" }], { duration: 300, easing: SMOOTH });
+  }
+  /** What was changed, as "name: before → now". The caller reads the values from the screen. */
+  function changes(list) {
+    const box = make("dl", { margin: "8px 0 0", display: "grid", gap: "6px", maxHeight: "38vh", overflowY: "auto" });
+    for (const { name, from, to } of list) {
+      const item = make("div", { padding: "6px 8px", borderRadius: "8px", background: "var(--surface-2, rgba(0,0,0,.04))" });
+      const values = make("dd", { margin: "0", overflowWrap: "anywhere" });
+      values.append(make(from ? "s" : "span", { opacity: ".6" }, from || run.labels.empty), make("span", { opacity: ".6" }, " → "), make("b", {}, to || run.labels.empty));
+      item.append(make("dt", { fontSize: "12px", opacity: ".7" }, name), values);
+      box.append(item);
+    }
+    return box;
   }
   // A soft spring: the light and the words glide to the next place and settle with a small overshoot
   function spring(key, target, dt, snap) {
@@ -228,17 +254,20 @@
   }
   async function point(el) {
     if (!run?.cursor || !moving()) return;
-    const c = run.cursor, r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 60), y = r.top + r.height / 2;
     clearTimeout(run.cursorOff);
+    await travel(run.cursor, el, run.bubble.getBoundingClientRect(), () => !!run);
+  }
+  /** Moves a pointer to the place and presses there (looks only). It appears near "from" when it was hidden. */
+  async function travel(c, el, from, still = () => true) {
+    const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 60), y = r.top + r.height / 2;
     if (c.style.opacity !== "1") {   // appear near the words, then travel
-      const b = run.bubble.getBoundingClientRect();
-      css(c, { transition: "none", transform: `translate(${b.width ? b.left + b.width / 2 : x + 80}px, ${b.width ? b.top + 20 : y + 80}px)` });
+      css(c, { transition: "none", transform: `translate(${from?.width ? from.left + from.width / 2 : x + 80}px, ${from?.width ? from.top + 20 : y + 80}px)` });
       c.getBoundingClientRect();
       css(c, { transition: `transform .5s ${SMOOTH}, opacity .2s`, opacity: "1" });
     }
     c.style.transform = `translate(${x - 4}px, ${y - 3}px)`;
     await wait(520);
-    if (!run) return;
+    if (!still()) return;
     fx(c.firstElementChild, [{ transform: "scale(1)" }, { transform: "scale(.8)" }, { transform: "scale(1)" }], { duration: 240, easing: "ease-out" });
     ripple(x, y);
     await wait(140);
@@ -259,6 +288,11 @@
     if (!run) return;
     const dt = run.t && now ? Math.min(64, now - run.t) : 16.7;
     run.t = now;
+    const step = run.spec.steps[run.i];
+    // The lit button left the screen: the dialog was saved with the person's press, or closed without it
+    if (step.press && !shown(step.el)) return stop(run.pressed ? "done" : undefined);
+    // Pressed, but the dialog stayed and is not saving: it shows an error, which the words would cover
+    if (step.press && run.pressed && Date.now() - run.pressed > 400 && !step.el.disabled) return stop();
     mount(); place(dt);
     run.raf = requestAnimationFrame(frame);
   }
@@ -276,6 +310,12 @@
     run.i = i; run.el = null; clearTimeout(run.timer);
     fill(false);
     try { run.onStep?.(i, run.spec.steps.length); } catch { /* the chat beside it was closed */ }
+    if (step.el) {   // a tour: the place is known, and the keyboard stays where the person is typing
+      if (!shown(step.el)) return stop();
+      reveal(step.el, false);
+      if (step.auto) run.timer = setTimeout(() => { if (run?.turn === turn) show(i + 1); }, step.auto);
+      return;
+    }
     if (step.go.length) await go(step.go);
     if (!run || run.turn !== turn) return;
     if (!step.target) { place(); return; }
@@ -290,7 +330,7 @@
     }
     reveal(el);
   }
-  function reveal(el) {
+  function reveal(el, focus = true) {
     if (run.lit && run.el !== el) {   // gliding to a new place: ping when it arrives
       const halo = run.halo;
       setTimeout(() => fx(halo, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.3)" }], { duration: 600, easing: "ease-out" }), 380);
@@ -298,7 +338,7 @@
     run.el = el;
     const r = el.getBoundingClientRect();
     if (r.top < 60 || r.bottom > innerHeight - 140) el.scrollIntoView({ block: "center", behavior: REDUCE.matches ? "auto" : "smooth" });
-    el.focus?.({ preventScroll: true });
+    if (focus) el.focus?.({ preventScroll: true });
   }
 
   // Finished: a few sparks fly out of the place (or the words) and fade
@@ -320,11 +360,12 @@
   }
   function stop(how) {
     if (!run) return;
-    const { ring, bubble, cursor, raf, timer, cursorOff, onClick, onKey, onEnd, el, lit } = run;
+    const { ring, bubble, cursor, raf, timer, cursorOff, onClick, onKey, onInput, onEnd, el, lit } = run;
     const done = how === "done" && moving(), spot = done && (lit && el?.isConnected ? ring : bubble).getBoundingClientRect();
     run = null;
     cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(cursorOff);
     removeEventListener("click", onClick, true); removeEventListener("keydown", onKey, true);
+    removeEventListener("input", onInput, true); removeEventListener("change", onInput, true);
     if (moving()) {   // fade out; what is leaving is no longer the guide on screen
       for (const x of [ring, bubble, cursor]) { x.dataset.guideUi = "out"; x.removeAttribute("role"); }
       if (spot) burst(spot);
@@ -339,12 +380,20 @@
     if (run) run.onEnd = null;   // replaced, not ended: the new guide reports its own steps
     stop();
     const spec = clean(raw);
-    if (!spec) return false;
+    return spec ? begin(spec, opts) : false;
+  }
+  /** Shows places one after another and stops at the last, which the person presses (js/core/act-show.js). */
+  function tour(steps, opts = {}) {
+    stopAll();
+    return begin({ title: opts.title || "", steps }, opts);
+  }
+  function begin(spec, opts) {
     const labels = { ...DEFAULT_LABELS, ...(opts.labels || {}) };
     run = { spec, labels, i: 0, onStep: opts.onStep, onEnd: opts.onEnd, onAway: opts.onAway,
       away: Array.isArray(opts.away) ? opts.away.filter(Number.isInteger) : [], ...layer() };
     run.onClick = (e) => {
       const step = run?.spec.steps[run.i];
+      if (step?.press && e.isTrusted) run.pressed = e.target instanceof Node && step.el.contains(e.target) ? Date.now() : 0;
       if (!step || step.next !== "click" || !run.el || !(e.target instanceof Node) || !run.el.contains(e.target)) return;
       const i = run.i;
       ripple(e.clientX, e.clientY);
@@ -352,6 +401,9 @@
       setTimeout(() => { if (run && run.i === i) (i < run.spec.steps.length - 1 ? show(i + 1) : stop("done")); }, 350);
     };
     run.onKey = (e) => { if (e.key === "Escape") stop(); };
+    // The person may still correct a value: the list follows the screen
+    run.onInput = () => { if (run?.spec.steps[run.i].list) fill(false); };
+    addEventListener("input", run.onInput, true); addEventListener("change", run.onInput, true);
     addEventListener("click", run.onClick, true);
     addEventListener("keydown", run.onKey, true);
     frame();
@@ -409,5 +461,6 @@
     });
   }
 
-  window.guideRunner = Object.freeze({ run: runHere, stop: stopAll, clean, find, go, shown, accent });
+  window.guideRunner = Object.freeze({ run: runHere, stop: stopAll, clean, find, go, shown, accent,
+    tour, touring: () => !!run?.spec.steps[0].el, ui: Object.freeze({ make, css, fx, host, moving, pointer, travel }) });
 })();

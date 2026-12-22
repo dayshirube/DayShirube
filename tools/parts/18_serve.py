@@ -269,7 +269,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -609,6 +609,14 @@ def serve(port: int = 8765) -> None:
                     self._json(200, bots_status((q.get("bot") or [None])[0]))
                 elif u.path == "/api/spare":   # work for spare quota (parts/38_spare_queue.py)
                     self._json(200, spare_status())
+                elif u.path == "/api/work":   # what is running now and what finished today (tools/work_now.py)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                        return True
+                    import time
+                    import work_now
+                    self._json(200, {**work_now.snapshot(GEN, time.time(), manager=_BOTS, queue=_SPARE),
+                                     "operations": operations_store().recent()})
                 elif u.path == "/api/slack":   # 設定の「連携」の Slack の状態
                     self._json(200, slack_api())
                 elif u.path == "/api/secrets":   # 秘密の保管庫の一覧（値は返さない）と、生の秘密の見分け方（貼り付けの検出用）
@@ -2268,13 +2276,28 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, {"launcher": result})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/work":   # take back a change from the history, or make it again (parts/41_operations.py)
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") not in ("undo", "redo"):
+                        raise ValueError("action が不明です")
+                    with worklog_lock():
+                        res = operation_switch(str(req.get("id") or ""), undone=req["action"] == "undo")
+                    refresh_outputs()
+                    with _BACKUP_LOCK:
+                        backup("画面: 操作履歴から" + ("元に戻す" if res["undone"] else "やり直す"))
+                    return self._json(200, {"result": res, "data": app_payload()})
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path not in ("/api/status", "/api/daily", "/api/task"):
                 return self._json(404, {"error": "not found"})
             try:
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 if req.get("undo"):
                     with worklog_lock():
-                        res = undo(req["undo"], req.get("fallback"))
+                        res = operation_undo_token(req["undo"], req.get("fallback"))
                     msg = "画面: 直前の変更を元に戻す"
                 elif self.path == "/api/daily" and req.get("action") == "week_schedule":
                     res = week_schedule_apply(req)
@@ -2299,6 +2322,7 @@ def serve(port: int = 8765) -> None:
                 elif self.path == "/api/task":
                     with worklog_lock():
                         res = task_action(req)
+                        operation_record(self.path, req, res, self.headers.get("X-Screen-AI"))
                         if req.get("action") == "add" and self.headers.get("X-Bridge-Remote") == "limited":
                             _UNDO.pop(res.pop("undo"), None)   # 通常権限の端末には追加だけを許可する
                     msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録", "triage": "の期限超過を振り分け"}.get(req.get("action"), "を編集")
@@ -2306,6 +2330,8 @@ def serve(port: int = 8765) -> None:
                     res = set_status(req["id"], req["status"], note=req.get("note") or "",
                                      waiting_for=req.get("waiting_for"))
                     msg = f"画面: {res['id']} を{STATUS_JA[res['to']]}に"
+                if self.path != "/api/task" and not req.get("undo"):
+                    operation_record(self.path, req, res, self.headers.get("X-Screen-AI"))
                 refresh_outputs()
                 with _BACKUP_LOCK:
                     backup(msg)

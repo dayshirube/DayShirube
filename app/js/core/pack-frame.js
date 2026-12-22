@@ -21,6 +21,10 @@ function packFrameStop(frame) {
   frame.replaceWith(note);
 }
 
+/** True while a dialog is open inside a pack on this screen, or the chat AI is working in it (js/core/screen-act.js sets both).
+ * Redrawing would rebuild the frame and lose what was typed there, or what the AI filled in and the person is about to confirm. */
+const packFrameHeld = (view) => !!view?.querySelector("iframe[data-pack-frame]:is([data-hold], [data-acting])");
+
 function listenPackBroker(selector, getPack, broker) {
   addEventListener("load", (event) => {
     const frame = event.target;
@@ -34,6 +38,7 @@ function listenPackBroker(selector, getPack, broker) {
     const frame = [...document.querySelectorAll(selector)].find(item => item.contentWindow === event.source);
     if (!frame || packFramesLeft.has(frame)) return;
     if (message.left === 1) return packFrameStop(frame);
+    if (typeof message.hold === "boolean") return void frame.toggleAttribute("data-hold", message.hold);
     if (typeof message.method !== "string") return;
     const reply = result => event.source.postMessage({ re: message.id, ...result }, "*");
     const pack = getPack(frame.dataset.packFrame);

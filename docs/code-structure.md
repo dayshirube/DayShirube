@@ -63,6 +63,8 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | | `tooltip.js` | PC の共通ツールチップ。アイコンの説明は `data-tip="操作名\|説明"` を優先し、無ければ `title` や `aria-label` を使う |
 | | `guide-runner.js` | チャットの案内（`guide`）で場所を光らせ、横に説明を出す。本体の画面と、パックの枠の中（`tools/packs.py` が足す）の両方で動く。本体からは `guideRunner.run`、枠の中へは `postMessage` |
 | | `screen-act.js` | チャットの AI が右パネルの画面を読む（番号付きの行）・押す・入力する。`guide-runner.js` の探し方を使う。パックの枠の中にも足す（`postMessage` の `act` / `actResult`） |
+| | `act-show.js` | AI の画面操作を本人に見せる（ポインター・文字の入力・入れた内容の確認）。`screen-act.js` から使う。押す・保存する処理は持たない |
+| | `screen-author.js` | 保存が AI の画面操作によるものか本人のものかを見分け、AI の分だけ `api()` に `X-Screen-AI`（会話のジョブ）を付ける。本人が押すかキーを打つと消える |
 | | `loading.js` | PC・スマホ共通の読み込み中の表示。`loadingShape("形")` が、届く中身の形の枠を返す。描き直しても点滅させない時計合わせ、画面全体で1つの光、枠から中身への切り替えもここ（見た目は `loading.css`）。画面いっぱいや一覧にはこれを使い、1行だけの場所は `tr("読み込み中…")`（`motion.js` が回る印を付ける）のまま |
 | | `motion.js` | PC・スマホ共通の動き。人が開け閉めした折りたたみ（`details`）の高さ、タブ（`.seg`・`.set-nav` など）の選択の玉の移動と中身の横からの出方、スマホの押した波紋、数字の回転（`motionRoll`）、トーストの重なり（`motionToastStack`）、流している返事の新しい文字のふわっと表示（`motionTextTail`）、「読み込み中…」だけの要素への回る印。スマホのチャット（`js/mobile/chat.js`）も同じ動きを使う。左のメニューの選択の印は `motionSlideTo`（transform だけの動きで、次の画面を作っている間も止まらない）。画面の切り替え（View Transitions）はぼかしを使わない（WebKit で重いため）。見た目は `app/motion.css`。新しい動きはここに足し、OS の動きを減らす設定では止める |
 | | `boot.js` | キー操作・イベント・起動（最後に読む） |

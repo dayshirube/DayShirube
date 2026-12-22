@@ -1,12 +1,13 @@
-/* Operating a screen for the chat AI: read it as numbered lines, press, type. Needs js/core/guide-runner.js.
+/* Operating a screen for the chat AI: read it as numbered lines, press, type, and show the person what was typed
+ * before their own press. Needs js/core/guide-runner.js and js/core/act-show.js.
  * The same file runs in two places, like the guide:
  *   the app's screen beside the chat … window.screenAct.run(op) (called by app/js/features/chat-screen-act.js)
  *   a pack frame (sandboxed, other origin) … the app posts { dayshirube: 1, act: { id, ...op } }, the frame answers actResult
  * Presses are synthetic (isTrusted false, no user activation): screens that need the person's own press refuse them. */
 "use strict";
 (() => {
-  if (window.screenAct || !window.guideRunner) return;
-  const G = window.guideRunner;
+  if (window.screenAct || !window.guideRunner || !window.actShow) return;
+  const G = window.guideRunner, SHOW = window.actShow;
   const INFRAME = window.parent !== window && location.pathname.includes("/pack-frame/");
   // A pack's tab component may focus its new selection even on a synthetic click.
   if (INFRAME && location.search === "?inspect=1") document.documentElement.inert = true;
@@ -16,13 +17,22 @@
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const visible = (el) => G.shown(el) && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : true);
   let refs = [];
+  const filled = new Map();   // field -> { name, from }: its value before the AI first typed there
 
   const PRESS = 'button, a[href], [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, [data-act], .ds-tab-groups [data-group]';
   const FIELD = "input, select, textarea";
   const TEXT = 'p, li, dt, dd, figcaption, caption, [role="alert"], [role="status"], .ds-h, .sub, small';
 
+  // A pack's dialog hides the select and shows its own button (dialogPicks in pack-ui.js): the select holds the value
+  const pickOf = (el) => (el.matches(".ds-pick-btn") && el.closest(".ds-field")?.querySelector("select[hidden]")) || null;
+  const faceOf = (field) => (field.hidden && field.closest(".ds-field")?.querySelector(".ds-pick-btn")) || field;
+  function fieldOf(el) {
+    if (el.matches(FIELD)) return el;
+    const inner = pickOf(el) || el.querySelector(FIELD) || (el.tagName === "LABEL" && el.control);
+    return inner && (inner.matches(FIELD) ? inner : pickOf(inner)) || null;
+  }
   function fieldName(el) {
-    const own = el.labels?.[0] || el.closest("label");
+    const own = el.labels?.[0] || el.closest("label") || el.closest(".ds-field")?.querySelector("label");
     const text = own ? norm([...own.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.(FIELD)).map((n) => n.textContent).join(" ")) : "";
     return cut(text || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.name || el.id || el.type, 60);
   }
@@ -31,6 +41,12 @@
     if (el.type === "checkbox" || el.type === "radio") return el.checked ? "オン" : "オフ";
     if (el.tagName === "SELECT") return `${cut(el.selectedOptions[0]?.textContent, 60)}（候補: ${[...el.options].slice(0, 12).map((o) => cut(o.textContent, 30)).join(" / ")}）`;
     return cut(el.value, 200);
+  }
+  /** The value alone, as the person reads it. */
+  function valueText(el) {
+    if (el.type === "password") return "";
+    if (el.tagName === "SELECT") return norm(el.selectedOptions[0]?.textContent);
+    return el.type === "checkbox" || el.type === "radio" ? fieldValue(el) : norm(el.value);
   }
   const on = (el) => el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-current") || el.classList.contains("on");
 
@@ -58,6 +74,8 @@
           continue;
         }
         if (child.matches(FIELD)) { if (child.type !== "hidden") add(`[${ref(child)}] 欄 ${fieldName(child)}: ${fieldValue(child)}`); continue; }
+        const picked = pickOf(child);
+        if (picked) { add(`[${ref(child)}] 欄 ${fieldName(picked)}: ${fieldValue(picked)}`); continue; }
         if (child.matches(PRESS)) {
           const name = cut(child.textContent || child.getAttribute("aria-label") || child.title, 80);
           if (name) add(`[${ref(child)}] ${child.matches('[role="tab"], .ds-tab-groups [data-group]') ? "タブ" : "ボタン"} ${name}${on(child) ? "（選択中）" : ""}${child.disabled ? "（押せない）" : ""}`);
@@ -80,29 +98,16 @@
     return G.find(t);
   }
 
-  /** A short light on the place the AI is about to press or fill, so the person sees what happens. */
-  function flash(el) {
-    const r = el.getBoundingClientRect(), color = G.accent();
-    const ring = document.createElement("div");
-    ring.dataset.guideUi = "1";
-    ring.setAttribute("aria-hidden", "true");
-    Object.assign(ring.style, { position: "fixed", left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px`,
-      border: `2px solid ${color}`, borderRadius: "8px", pointerEvents: "none", zIndex: 2147483000, boxShadow: `0 0 0 4px ${color}33` });
-    const tag = document.createElement("span");
-    tag.textContent = "AI";
-    Object.assign(tag.style, { position: "absolute", top: "-10px", right: "-6px", background: color, color: "#fff", font: "600 10px/16px system-ui, sans-serif",
-      padding: "0 5px", borderRadius: "8px" });
-    ring.append(tag);
-    document.body.append(ring);
-    setTimeout(() => ring.remove(), 900);
-  }
   async function bring(el) {
     const r = el.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) { el.scrollIntoView({ block: "center" }); await wait(120); }
-    flash(el);
-    await wait(380);
+    await SHOW.point(el);
   }
 
+  function write(el, value) {
+    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
+  }
   function setValue(el, value) {
     if (el.tagName === "SELECT") {
       const want = norm(value), option = [...el.options].find((o) => o.value === value || norm(o.textContent) === want) || [...el.options].find((o) => norm(o.textContent).includes(want));
@@ -114,10 +119,7 @@
       return;
     } else if (el.type === "file" || el.type === "password") {
       throw Error("この欄は本人が入力します");
-    } else {
-      const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
-    }
+    } else write(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
@@ -144,24 +146,48 @@
     return {};
   }
 
+  /** Lights what the AI typed, then stops at the button for the person. Only values read from the screen are listed. */
+  function review(op) {
+    const button = target(op.target);
+    if (!button?.matches(PRESS)) return { error: "本人に押してもらうボタンが見つかりません。look で番号を確かめてください", screen: outline() };
+    if (button.disabled) return { error: "このボタンは今は押せません", screen: outline() };
+    const box = button.closest('dialog, [role="dialog"], form') || document.body;
+    const changes = [...filled].filter(([el, was]) => el.isConnected && box.contains(el) && G.shown(faceOf(el)) && valueText(el) !== was.from)
+      .map(([el, was]) => ({ face: faceOf(el), name: was.name, from: was.from, now: () => valueText(el) }));
+    if (!changes.length) return { error: "この画面に、fill で変えた欄がありません", screen: outline() };
+    SHOW.review(button, changes, cut(op.say, 200), op.labels && typeof op.labels === "object" ? op.labels : {});
+    const list = changes.map((c) => `- ${c.name}: ${cut(c.from) || "（空）"} → ${cut(c.now()) || "（空）"}`).join("\n");
+    return { screen: `変えた欄を本人に見せています。［${cut(button.textContent, 40)}］は本人が押します（まだ押されていません）。\n${list}` };
+  }
+
   async function runHere(op) {
     try {
       if (op.op === "look") return { screen: outline() };
+      if (op.op === "review") return review(op);
       if (INFRAME && op.op === "inspect-tab") return selectTab(op.label);
       if (!(await settled())) return { error: "本人の操作の直後なので、押さずに止めました。少し待ってからもう一度試してください" };
       let el = op.target && target(op.target);
       for (let end = Date.now() + 2500; !el && Date.now() < end; await wait(150)) el = target(op.target);
       if (!el) return { error: "その場所が画面に見つかりません。look で番号を確かめてください", screen: outline() };
+      if (G.touring()) G.stop();   // the values are about to change: what was shown is out of date
       const before = outline();
-      await bring(el);
+      const field = op.op === "fill" ? fieldOf(el) : null;
+      await bring(field ? faceOf(field) : el);
       if (op.op === "click") {
         if (el.disabled) return { error: "このボタンは今は押せません", screen: outline() };
+        window.screenAuthor?.ai(op.job);   // not loaded in a pack frame, which cannot save tasks
         el.click();
       } else if (op.op === "fill") {
-        const field = el.matches(FIELD) ? el : el.querySelector(FIELD) || el.labels?.[0]?.control;
         if (!field) return { error: "そこは入力欄ではありません", screen: outline() };
-        field.focus({ preventScroll: true });
-        setValue(field, op.value ?? "");
+        if (field.disabled || field.readOnly) return { error: "この欄は今は変えられません", screen: outline() };
+        for (const old of filled.keys()) if (!old.isConnected) filled.delete(old);
+        const from = valueText(field), value = String(op.value ?? "");
+        // No focus: the person may be typing in the chat, and Enter in this field could save the form
+        window.screenAuthor?.ai(op.job);
+        await SHOW.type(field, value, (part) => write(field, part));
+        window.screenAuthor?.ai(op.job);
+        setValue(field, value);
+        if (!filled.has(field)) filled.set(field, { name: fieldName(field).replace(/\s*\*$/, ""), from });
       } else return { error: "知らない操作です" };
       await wait(450);
       const after = outline();
@@ -175,7 +201,7 @@
   }
 
   // ---------- Handing over to a pack frame ----------
-  const waiting = new Map(), handled = new Set();
+  const waiting = new Map(), handled = new Set(), kept = new WeakMap(), ACTING_MS = 15000;
   function viewFrame() {
     const view = document.getElementById("view");
     return view && [...view.querySelectorAll("iframe[data-pack-frame]")].find((f) => f.getClientRects().length) || null;
@@ -184,11 +210,26 @@
     const frame = !INFRAME && viewFrame();
     if (!frame) return runHere(op);
     // The pack's broker lives in this window and reads its activation: it must be over here too
-    if (op.op !== "look" && !(await settled())) return { error: "本人の操作の直後なので、押さずに止めました。少し待ってからもう一度試してください" };
-    return sendToFrame(frame, op);
+    if (!["look", "review"].includes(op.op) && !(await settled())) return { error: "本人の操作の直後なので、押さずに止めました。少し待ってからもう一度試してください" };
+    const { job, ...own } = op;   // the pack has no use for the conversation
+    return sendToFrame(frame, own);
+  }
+
+  /** Keeps the pack's frame while the AI works in it, from one operation to the next. New data that came meanwhile is drawn after. */
+  function keep(frame) {
+    frame.setAttribute("data-acting", "");
+    clearTimeout(kept.get(frame));
+    kept.set(frame, setTimeout(() => {
+      frame.removeAttribute("data-acting");
+      const view = frame.isConnected && frame.closest("#view");
+      if (!view || !view.dataset.packStale || frame.hasAttribute("data-hold")) return;
+      delete view.dataset.packStale;
+      render(false);
+    }, ACTING_MS));
   }
 
   function sendToFrame(frame, op, timeout = 12000) {
+    if (!frame.hasAttribute("data-pack-inspect")) keep(frame);
     const id = Math.random().toString(36).slice(2);
     return new Promise((resolve) => {
       // The pack may still be loading: ask again until it answers (it runs each id once)
@@ -201,6 +242,13 @@
   }
 
   if (INFRAME) {
+    // The app keeps this frame while a dialog is open in it (packFrameHeld in js/core/pack-frame.js)
+    let held = false;
+    const report = () => {
+      const now = !!document.querySelector(".ds-modal, dialog[open]");
+      if (now !== held) parent.postMessage({ dayshirube: 1, hold: held = now }, "*");
+    };
+    new MutationObserver(report).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
     addEventListener("message", async (e) => {
       if (e.source !== parent || e.data?.dayshirube !== 1 || !e.data.act || typeof e.data.act !== "object") return;
       const { id, ...op } = e.data.act;

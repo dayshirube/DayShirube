@@ -19,7 +19,16 @@ def _operation_kind(path: str, req: dict) -> str:
     return str(req.get("action") or ("daily" if path == "/api/daily" else "update"))
 
 
-def operation_record(path: str, req: dict, res: dict) -> None:
+def _operation_author(ai_job: str | None) -> dict:
+    """The AI pressed for this save (app/js/core/screen-author.js). Nothing for the person's own changes."""
+    if not ai_job:
+        return {}
+    import operations
+    job = CHAT_JOBS.get(ai_job) or {}   # gone after a restart: still the AI's
+    return {"by": "ai", "session": job.get("session") or "", "chat": operations.short(job.get("title"))}
+
+
+def operation_record(path: str, req: dict, res: dict, ai_job: str | None = None) -> None:
     """Remember a change that has just been saved. A failure here never fails the change itself."""
     import operations
     token = res.get("undo")
@@ -32,7 +41,8 @@ def operation_record(path: str, req: dict, res: dict) -> None:
         changed = hit if isinstance(hit, list) else [hit]
         files = [operations.capture(p.resolve().relative_to(ROOT.resolve()).as_posix(), before, after) for p, before, after in changed]
         if files:
-            operations_store().add(token, operations.describe(_operation_kind(path, req), files, date=str(res.get("date") or ""), tid=str(res.get("id") or "")), files)
+            label = operations.describe(_operation_kind(path, req), files, date=str(res.get("date") or ""), tid=str(res.get("id") or ""))
+            operations_store().add(token, {**label, **_operation_author(ai_job)}, files)
     except Exception as ex:
         sys.stderr.write(f"operation history: {type(ex).__name__}: {ex}\n")
 

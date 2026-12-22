@@ -173,6 +173,14 @@ if '--browser-pack' in sys.argv:
     (workspace / 'data/packs.yaml').write_text('installed_official: [browser]\nenabled: [browser]\n')
 if '--bookkeeping' in sys.argv:
     (workspace / 'data/packs.yaml').write_text('installed_official: [bookkeeping]\nenabled: [bookkeeping]\n')
+    if '--bookkeeping-entry' in sys.argv:   # chat-act-show.browser.cjs: one posted entry with a wrong amount
+        import datetime as dt, json
+        today = dt.date.today()
+        journal = workspace / 'data/pack-store/bookkeeping/group-journal'
+        journal.mkdir(parents=True)
+        (journal / f'{today:%Y-%m}.json').write_text(json.dumps({'entries': [{
+            'id': 'demo-1', 'status': 'ok', 'date': f'{today:%Y-%m}-01', 'dr': '消耗品費', 'cr': '普通預金', 'tax': 'out', 'amount': 12800,
+            'memo': '見本の文具', 'partner': '見本商店', 'history': [{'by': 'screen', 'at': f'{today:%Y-%m}-01T09:00:00'}]}]}, ensure_ascii=False))
 if '--people' in sys.argv:   # people.browser.cjs: someone you meet in two days, a friend, and work logged since the last meeting
     import datetime as dt
     day = lambda n: (dt.date.today() + dt.timedelta(days=n)).isoformat()

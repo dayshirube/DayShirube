@@ -1,6 +1,6 @@
 # Screens
 
-Move the pointer to the left edge for the sidebar, or to the top edge for search and settings. Rest it on the right edge to see what the AI is running and which conversations finished today; press one to open it. Tasks and plans you changed on screen stay under "Your changes" for 7 days, and Undo takes them back one at a time. Similar screens share one place, and you switch between them at the top (for example Week / Month / Long term).
+Move the pointer to the left edge for the sidebar, or to the top edge for search and settings. Rest it on the right edge to see what the AI is running and which conversations finished today; press one to open it. Tasks and plans changed on screen stay under "Recent changes" for 7 days, and Undo takes them back one at a time. Changes the AI made by operating the screen are marked "By AI". Similar screens share one place, and you switch between them at the top (for example Week / Month / Long term).
 
 If you can’t find a screen, turn it on with the slider icon at the bottom of the sidebar, or add it from [Packs](#/packs).
 

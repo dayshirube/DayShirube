@@ -34,6 +34,15 @@
 .work-row.new b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 6px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
 .work-row.undone .work-text b { text-decoration: line-through; color: var(--ink-2); }
 .work-body ul:has(+ .work-more) { margin-bottom: 2px; }
+/* The AI pressed for this change: a second line under the text column, which opens the conversation. */
+.work-row.ai { flex-wrap: wrap; }
+.work-row.op time { min-width: 2.9em; }
+.work-by { flex: 0 1 100%; min-width: 0; display: flex; align-items: center; gap: 5px; box-sizing: border-box; margin-top: -6px; padding: 2px 4px 8px calc(20px + 2.9em); border: 0; background: none;
+  color: var(--accent); font: inherit; font-size: calc(11.5px * var(--fs, 1)); text-align: start; }
+.work-by svg { flex: none; width: 12px; height: 12px; }
+.work-by span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.work-by { cursor: pointer; }
+button.work-by:hover span { text-decoration: underline; }
 .work-more { display: block; margin: 0 0 16px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: calc(12px * var(--fs, 1)); cursor: pointer; }
 .work-more:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 .work-empty { margin: 0 0 16px; padding: 4px 10px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }

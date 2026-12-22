@@ -26,8 +26,8 @@ const launchChromium = require('./browser-launch.cjs');
       ],
       operations: [
         { op: 'a', at: now - 60, kind: 'status', id: 'PROJ-1', title: '見積書を送る', changes: [{ key: 'status', from: 'doing', to: 'done' }], undone: false },
-        { op: 'b', at: now - 120, kind: 'update', id: 'PROJ-2', title: '定例の資料を作る', changes: [{ key: 'due', from: '2026-12-22', to: '2026-12-24' }, { key: 'priority', from: 'mid', to: 'high' }], undone: false },
-        { op: 'c', at: now - 180, kind: 'daily', date: '2026-12-22', count: 0, undone: false },
+        { op: 'b', at: now - 120, kind: 'update', id: 'PROJ-2', title: '定例の資料を作る', changes: [{ key: 'due', from: '2026-12-22', to: '2026-12-24' }, { key: 'priority', from: 'mid', to: 'high' }], undone: false, by: 'ai', session: 's3', chat: '期限の見直し' },
+        { op: 'c', at: now - 180, kind: 'daily', date: '2026-12-22', count: 0, undone: false, by: 'ai', session: '', chat: '' },
         ...[1, 2, 3, 4].map(n => ({ op: 'o' + n, at: now - 86400 * n, kind: 'add', id: 'PROJ-' + (n + 10), title: '前のタスク ' + n, count: 1, undone: false })),
       ],
     };
@@ -101,7 +101,11 @@ const launchChromium = require('./browser-launch.cjs');
     // Changes made on the screen: a few at first, taken back one at a time while editing is on.
     assert.match(await row('見積書を送る').innerText(), /進行中 → 完了 · PROJ-1/);
     assert.match(await row('定例の資料').innerText(), /期限 12\/22 → 12\/24・優先度 中 → 高/);
-    assert.match(await row('12/22 の計画').innerText(), /時間割を変更/);
+    assert.match(await row('12/22 の計画').innerText(), /時間割を変更.*AI が操作/s);
+    // Changes the AI pressed for are marked; the mark opens the conversation when it is known.
+    assert.doesNotMatch(await row('見積書を送る').innerText(), /AI が操作/);
+    assert.match(await row('定例の資料').locator('button.work-by').innerText(), /AI が操作 · 期限の見直し/);
+    assert.equal(await row('12/22 の計画').locator('button.work-by').count(), 0);
     assert.match(await row('資料を直す').innerText(), /タスク 3件に記録 · 決定 1件 · 許可 4件/);
     assert.equal(await panel.locator('.work-row.op').count(), 5);
     await panel.getByRole('button', { name: 'ほか 2件' }).click();
@@ -149,6 +153,12 @@ const launchChromium = require('./browser-launch.cjs');
     // Pressing a row opens the conversation.
     await page.mouse.move(900, 300); await page.mouse.move(1278, 300);
     await row('週報を作る').locator('.work-open').click();
+    await page.waitForFunction(() => location.hash.startsWith('#/chat'));
+    assert.equal(await isOpen(), false);
+
+    await page.evaluate(() => { location.hash = '#/today'; });
+    await page.mouse.move(900, 300); await page.mouse.move(1278, 300);
+    await row('定例の資料').locator('.work-by').click();
     await page.waitForFunction(() => location.hash.startsWith('#/chat'));
     assert.equal(await isOpen(), false);
 

@@ -69,6 +69,18 @@ class OperationsTest(unittest.TestCase):
     def task(self, tid):
         return next((t for t in yaml.safe_load(self.file.read_text(encoding="utf-8"))["tasks"] if t["id"] == tid), None)
 
+    def test_changes_pressed_by_the_ai_are_marked(self):
+        with patch.dict(tasks.CHAT_JOBS, {"job1": {"session": "s1", "title": "Weekly plan"}}):
+            for job in (None, "job1", "gone"):
+                res = tasks.update_task("PROJ-1", {"title": f"By {job}"})
+                tasks.operation_record("/api/task", {"action": "update"}, res, job)
+        gone, ai, own = self.ops()
+        self.assertNotIn("by", own)
+        self.assertEqual((ai["by"], ai["session"], ai["chat"]), ("ai", "s1", "Weekly plan"))
+        self.assertEqual((gone["by"], gone["session"]), ("ai", ""))   # the server restarted meanwhile
+        tasks.operation_switch(gone["op"], undone=True)
+        self.assertEqual(self.ops()[0]["by"], "ai")
+
     def test_undo_and_redo_are_exact_when_nothing_else_changed(self):
         self.status("PROJ-1", "waiting", waiting_for="Reply")
         after = self.file.read_text(encoding="utf-8")
