@@ -30,6 +30,15 @@ const sample = { checked_at: new Date().toISOString(), errors: [], counts: { vul
       assert.equal(await rows.nth(0).locator('small:visible').count(), 5);
       assert.match(await rows.nth(2).textContent(), /読んで対応不要と確かめた告知 1 件.*中の部品で未確認: inner-a、inner-b/s);
     }
+    if (name === 'wide') {   // the server sends Japanese names and steps; the screen translates them
+      const shipped = { checked_at: sample.checked_at, errors: [], counts: { unknown: 1 }, items: [{ name: 'Node.js', label: 'Node.js（Mac・Windows の配布版）', version: '1.0.0', status: 'unknown', vulns: null,
+        reviewed: [], unchecked: ['npm の中の部品', 'libffi'], held: [{ version: '1.0.1', reason: '待ち', age: 2, days_left: 5, note: '出てから2日（7日たってから上げる）' }], how: 'tools/windows_app.py の版とハッシュを差し替える' }] };
+      const text = (language) => page.evaluate(([data, code]) => { DEPS = data; setUiLanguage(code); const html = depsSection(); setUiLanguage('ja'); return new DOMParser().parseFromString(html, 'text/html').querySelector('.dev-list').textContent; }, [shipped, language]);
+      assert.match(await text('ja'), /1\.0\.1: 出てから2日（7日たってから上げる）/);
+      const english = await text('en');
+      assert.doesNotMatch(english, /[ぁ-んァ-ヶ一-龥]/);
+      assert.match(english, /Node\.js \(Mac and Windows releases\)[\s\S]*parts inside npm, libffi[\s\S]*Released 2 days ago \(updated after 7 days\)/);
+    }
     assert.ok(await list.evaluate((el) => el.scrollWidth <= el.clientWidth), 'no sideways overflow');
     if (shots) await list.screenshot({ path: `${shots}/deps-list-${name}.png` });
     assert.deepEqual(errors, []);

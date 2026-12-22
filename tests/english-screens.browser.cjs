@@ -70,6 +70,14 @@ const leftovers = () => {
     page.setDefaultTimeout(8000);
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/api/pc", (r) => r.request().method() === "GET" ? r.fulfill({ json: L(pcSample()) }) : r.abort());
+    // The real names and steps of the shipped parts, without the lookups that need the network
+    const parts = JSON.parse(execFileSync("python3", ["-c", `import json, sys
+sys.path.insert(0, "tools")
+import deps_watch as w
+held = [{"version": "9.9.9", "reason": "待ち", "note": "", "age": 2, "days_left": 5}]
+print(json.dumps([{**i, "status": "unknown", "vulns": None, "held": held, "unchecked": w.NODE_UNCHECKED + w.PYTHON_UNCHECKED} for i in w.shipped()]))`], { cwd: core, encoding: "utf8" }));
+    let listed = 0;
+    await page.route((url) => url.pathname === "/api/deps", (r) => { listed++; return r.fulfill({ json: { checked_at: new Date().toISOString(), errors: [], counts: { unknown: parts.length }, items: parts } }); });
     const look = async (where, wait = 350) => {
       await page.waitForTimeout(wait);
       for (const text of await page.evaluate(leftovers)) if (!missing.has(text) && !isData(where, text)) missing.set(text, where);
@@ -101,6 +109,7 @@ const leftovers = () => {
       await page.evaluate(() => { location.hash = "#/settings"; }); await look("settings");
       const links = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[href^="#/settings"], a[href^="#/start"], a[href^="#/packs"], a[href^="#/pack"]')].map((a) => a.getAttribute("href")))]);
       for (const hash of links) { await page.evaluate((h) => { location.hash = h; }, hash); await look("settings " + hash); await unfold(); await look("settings " + hash + " open", 200); }
+      assert.ok(listed, "the developer tab asked for the parts");
     }
     if (want("phone")) {
       await page.setViewportSize({ width: 390, height: 844 });

@@ -281,15 +281,15 @@ function depsSection() {
       const next = i.status === "update" ? i.same : ["major", "vuln"].includes(i.status) ? i.latest : null;
       return `<li class="dev-row">
         <div class="dev-row-head dev-dep-head">
-          <strong>${esc(i.label || i.name)}</strong>
+          <strong>${esc(tr(i.label || i.name))}</strong>
           <span><code>${esc(i.version)}</code>${next ? ` → <code>${esc(next)}</code>` : ""}</span>
           ${label ? `<span class="dev-status ${tone}">${label}</span>` : ""}</div>
         ${(i.vulns || []).slice(0, 3).map(advisory).join("")}
         ${i.vulns?.length > 3 ? `<details class="dev-note"><summary>${tr("ほか {0} 件", { 0: i.vulns.length - 3 })}</summary>${i.vulns.slice(3).map(advisory).join("")}</details>` : ""}
         ${i.reviewed?.length ? `<small title="${esc(i.reviewed.map((v) => v.id).join("、"))}">${tr("読んで対応不要と確かめた告知 {0} 件", { 0: i.reviewed.length })}</small>` : ""}
-        ${i.unchecked?.length ? `<small>${tr("中の部品で未確認: {0}", { 0: esc(i.unchecked.join("、")) })}</small>` : ""}
-        ${(i.held || []).map((h) => `<small>${esc(h.version)}: ${h.reason === "取り下げ" ? tr("取り下げられた版なので使いません") : esc(h.note)}</small>`).join("")}
-        ${i.status !== "ok" && i.how ? `<small>${tr("上げ方: {0}", { 0: esc(i.how) })}</small>` : ""}</li>`;
+        ${i.unchecked?.length ? `<small>${tr("中の部品で未確認: {0}", { 0: esc(i.unchecked.map((x) => tr(x)).join(tr("、"))) })}</small>` : ""}
+        ${(i.held || []).map((h) => `<small>${esc(h.version)}: ${h.reason === "取り下げ" ? tr("取り下げられた版なので使いません") : h.age != null ? tr("出てから{0}日（{1}日たってから上げる）", { 0: h.age, 1: h.age + h.days_left }) : esc(h.note)}</small>`).join("")}
+        ${i.status !== "ok" && i.how ? `<small>${tr("上げ方: {0}", { 0: esc(tr(i.how)) })}</small>` : ""}</li>`;
     }).join("")}</ul>`;
   const checked = d?.checked_at ? tr("最終確認：{0}", { 0: esc(agoText(d.checked_at)) }) : "";
   const n = d?.counts?.update || 0;

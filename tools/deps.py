@@ -133,7 +133,7 @@ def npm_targets(meta: dict, cur: str, now: bool = False, vulns: list[dict] | Non
         except Exception:
             age = None
         if age is not None and age < COOLDOWN_DAYS and not now and v != fix:
-            held.append({"version": v, "reason": "待ち", "note": f"出てから{age}日（{COOLDOWN_DAYS}日たってから上げる）", "days_left": COOLDOWN_DAYS - age})
+            held.append({"version": v, "reason": "待ち", "note": f"出てから{age}日（{COOLDOWN_DAYS}日たってから上げる）", "age": age, "days_left": COOLDOWN_DAYS - age})
             continue
         ok.append(v)
     held.sort(key=lambda h: _ver(h["version"]))

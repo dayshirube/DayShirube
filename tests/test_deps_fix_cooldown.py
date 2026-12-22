@@ -19,6 +19,7 @@ class FixCooldownTest(unittest.TestCase):
         tg = deps.npm_targets(_meta({"1.0.0": 90, "1.0.1": 2}), "1.0.0")
         self.assertIsNone(tg["same"])
         self.assertEqual([h["version"] for h in tg["held"]], ["1.0.1"])
+        self.assertEqual(tg["held"][0]["age"] + tg["held"][0]["days_left"], deps.COOLDOWN_DAYS)
 
     def test_fix_version_skips_cooldown_but_newer_waits(self):
         meta = _meta({"1.0.0": 90, "1.0.1": 2, "1.0.2": 1})

@@ -174,6 +174,17 @@ class Check(unittest.TestCase):
         self.assertEqual(names, {"Python", "Node.js", "PyYAML", "truststore", "Microsoft.Web.WebView2", "@openai/codex", "NSIS"})
         self.assertNotIn("?", [i["version"] for i in watch.shipped()])
 
+    def test_every_name_and_step_is_translated(self):
+        messages = (ROOT / "app/js/locales/dev-parts.js").read_text(encoding="utf-8")
+        with mock.patch("mac_app.pinned", return_value=("0", "")):   # the entry of a PyYAML that is not the shipped one
+            system = deps._python_items()
+        self.assertTrue(system)
+        shown = [text for i in [*watch.shipped(), *system] for text in (i.get("label"), i["how"]) if text]
+        shown += [*watch.PYTHON_UNCHECKED, *watch.NODE_UNCHECKED, *(f"Python（{where} の配布版）" for where in ("Mac・Windows", "Mac", "Windows"))]
+        for text in shown:
+            if not text.isascii():
+                self.assertIn(f"  {json.dumps(text, ensure_ascii=False)}: [", messages)
+
 
 if __name__ == "__main__":
     unittest.main()
