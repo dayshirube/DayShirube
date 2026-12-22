@@ -336,9 +336,9 @@ def ai_overview(ws: Path, profile: dict, claude_info: dict, usage: dict | None) 
     from agent_accounts import stores
     connections = stores()
     rows = [{"id": "claude", "label": "Claude Code", "ok": bool(claude_info.get("ok")), "bridge_ai": False, "how": "Claude の契約（定額）"}]
-    how = {"codex": "ChatGPT の契約（定額）", "antigravity": "Google アカウント（無料・定額）", "bridge-ai": "振り分けて安く済ませる（従量課金）", "codex-api": "API キー（従量課金）"}
+    how = {"codex": "ChatGPT の契約（定額）", "antigravity": "Google アカウント（無料・定額）", "bridge-ai": "振り分けて安く済ませる（従量課金）", "codex-api": "API キー（従量課金）", "claude-api": "開発版のみ（従量課金）"}
     for a in agents.AGENTS.values():
-        if not a.hidden:
+        if not a.hidden and a.available(ws):
             rows.append({"id": a.id, "label": a.label, "ok": bool(a.workspace_bin(ws)), "bridge_ai": a.id in ("bridge-ai", "codex-api"), "how": how.get(a.id, "")})
     for row in rows:
         if store := connections.get(row["id"]):

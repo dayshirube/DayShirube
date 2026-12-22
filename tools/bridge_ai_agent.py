@@ -370,9 +370,14 @@ SKIP_SECTIONS = ("# 3. ③ 窓", "## 本体の更新", "## 使っている部品
 
 
 def bridge_rules(rules: str = "core") -> str:
+    """rules: "full", "core" (without the screen chapters) or "records" (only the basics and the data chapter)."""
     t = (APP / "rules" / "BRIDGE.md").read_text(encoding="utf-8")
     if rules == "full":
         return "# 共通ルール（rules/BRIDGE.md）\n" + t
+    if rules == "records":
+        chapters = re.split(r"(?m)^(?=# (?:DayShirube|\d\.))", t)
+        return ("# 共通ルール（rules/BRIDGE.md のうち基本と記録の章。ほかの章は `read app:rules/BRIDGE.md` で読む）\n"
+                + "".join(c for c in chapters if c.startswith(("# DayShirube", "# 1."))))
     parts = re.split(r"(?m)^(?=#{1,3} )", t)
     keep = [x for x in parts if not x.startswith(SKIP_SECTIONS)]
     return ("# 共通ルール（rules/BRIDGE.md の抜粋。画面・本体の更新・作業フォルダの型・チーム運営などの章は "

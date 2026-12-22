@@ -533,7 +533,7 @@ def chat_agents(agent_ids=None) -> list[dict]:
                         "ok": bool(out[0]["ok"]) and acc.logged_in_hint(), "login_required": not acc.logged_in_hint(),
                         "default_model": acc.default_model()})
     for a in [*agents.AGENTS.values(), *chat_account_adapters()]:
-        if a.hidden or (agent_ids is not None and a.id not in agent_ids) or (a.id in BRIDGE_AI_AGENTS and not bridge_ai_enabled(prof)):
+        if a.hidden or not a.available(ROOT) or (agent_ids is not None and a.id not in agent_ids) or (a.id in BRIDGE_AI_AGENTS and not bridge_ai_enabled(prof)):
             continue
         i = a.info(ROOT)
         i["modes"] = [list(x) for x in i["modes"]]
@@ -647,7 +647,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     # Owner mode needs the app server even when nobody can answer: only there can the books be protected per command.
     app_server = ask_codex or ((agent_id == "codex" or account is not None) and mode in ("safe", "auto")
                                and journal_owner.enabled(ROOT))
-    ask_bridge = agent_id == "bridge-ai" and ask and mode == "safe"   # DayShirube AI（Cloud 経由）がデータを変える前に聞く
+    ask_bridge = agent_id in ("bridge-ai", "claude-api") and ask and mode == "safe"   # DayShirube AI（Cloud 経由）がデータを変える前に聞く
     guidance = "\n\n".join(filter(None, (worklog_guidance(), place_guidance(cwd)))) if mode != "reply" else ""
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
                      "画面の承認カードで本人が答えると、そのまま処理が続きます。") if ask_codex else ""
@@ -1366,9 +1366,9 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             options["remember_approvals"] = local_controls and ask
             if mode != "reply":
                 options["service_tier"] = "priority" if speed == "fast" else "default"
-        elif agent == "bridge-ai":
+        elif agent in ("bridge-ai", "claude-api"):
             options["ask"] = ask and mode != "reply"
-            if mode != "reply":
+            if agent == "bridge-ai" and mode != "reply":
                 options["service_tier"] = speed
         if claude_like and agent != "claude":
             options["agent"] = agent

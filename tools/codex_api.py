@@ -12,6 +12,7 @@ ChatGPT のプランの Codex（~/.codex）とは設定フォルダを分ける�
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import subprocess
 import sys
@@ -97,7 +98,20 @@ def openai_key(name: str = "openai-api", ws: Path | None = None) -> tuple[str | 
         if cands:
             name = max(cands, key=lambda n: ("open" in n.lower(), str(s[n].get("updated") or s[n].get("created") or "")))
             key = s[name]["value"]
+    if not key and (shared := _dev_login_key(Path(ws or _workspace()))):
+        return shared, "codex-api login"
     return key, name
+
+
+def _dev_login_key(ws: Path) -> str | None:
+    """DayShirube Dev has its own vault but shares the AI sign-ins: reuse the key of the Codex (API key) login there."""
+    import claude_api_chat
+    if not claude_api_chat.enabled(ws):
+        return None
+    try:
+        return json.loads((API.home() / "auth.json").read_text(encoding="utf-8")).get("OPENAI_API_KEY") or None
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def login(name: str = "openai-api") -> int:

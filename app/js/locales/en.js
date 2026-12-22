@@ -3003,6 +3003,7 @@ const UI_MESSAGES_EN = {
   "ChatGPT の契約（定額）": "ChatGPT subscription",
   "Google アカウント（無料・定額）": "Google account (free or subscription)",
   "API キー（従量課金）": "API key (pay as you go)",
+  "開発版のみ（従量課金）": "DayShirube Dev only (pay as you go)",
   "集計範囲": "What’s counted",
   "この PC の個人 API キーで動いた会話と、1回で済む AI 処理を集計します。": "Includes chats and single-request AI tasks using a personal API key on this PC.",
   "OpenAI API キー（従量課金）": "OpenAI API key (pay as you go)",

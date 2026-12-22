@@ -1,6 +1,6 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
-> 最終更新: 2026-12-20
+> 最終更新: 2026-12-22
 > 変更履歴: 2026-12-20 Codex のおまかせで複数工程の依頼を標準以上に補正
 > 変更履歴: 2026-12-20 承認・保管庫の API を画面専用にした（`tools/screen_caller.py`）
 > 変更履歴: 2026-12-20 管理用のファイルを AI の編集から守るようにした（`tools/protected_files.py`）
@@ -249,6 +249,8 @@ PC・スマホ版の Codex チャットでは、入力欄の稲妻で［既定�
 確定議事録と、後日書かれた同じ会議の出席者メモが食い違う場合は、議事録に基づく現方針を先に示し、メモとの相違と両方の出典を添えます。正式な訂正や、その後の変更決議が確認できた場合は、その内容を現方針に反映します。
 
 個人のCodex APIログインがない場合、招待済みのPCではチャットで「DayShirube AI」を選び、Cloud経由で頼める。チャットは道具つきのエージェント（`tools/bridge_ai_agent.py`）で、モデル・指示・道具の定義は Cloud の入口が決め（`agent_step`。モデルは `gpt-6-luna`）、ファイルを読む・書く・`tasks.py` を動かすのはこの PC。書き換えたあとの check → html → sync も PC が自動で回す。PDF・Word・Excel・PowerPoint は、読む道具が中の文字だけを取り出して渡す（`tools/doc_text.py`。PDF は macOS の PDFKit、ほかの OS は pdftotext。中の図・スキャンした PDF は読めない）。PNG・JPEG は画像として AI に渡す（`tools/agent_images.py`。長い辺 1600px・1枚 180,000 文字までに縮め、会話に残すのは直近2枚。`drawio png`・`doc shot` が書く一時フォルダの PNG も読める）。図を作ったら画像にして見て直す。スキルは本体の `skills/` とワークスペースのものに加え、`skills-global/` の資料作成（`doc-writing`）・図（`drawio`）も使う。許可が「データの変更は確認」のときは、ファイルの書き換えと `tasks.py` のデータを変えるコマンドの前に承認カードで聞き（読むだけのコマンドは聞かない。拒否すると変更せずに続ける。承認カードを出せない依頼では変更しない）、「おまかせ」は聞かずに変える。Codex（API キー）に回したときも同じで、確認モードは Codex App Server を読むだけの枠で動かし、書き換え・コマンドの許可を承認カードで聞く。1依頼は呼び出し24回・$0.10・ウェブ検索3回まで、1日の依頼は試用30回・有料200回まで。入口が古い版のときは1回の呼び出しで答える。AI が読んだワークスペースの内容は中継を通って OpenAI に送られる（保存しない設定）。評価は `tests/bridge_ai_eval/`（ワークスペースの一時複製で依頼を流して採点。`--compare-to claude` で同じ依頼を Claude Code にもさせ、その仕事を手本に並べて比べる採点も付く。ランナー `agent-haiku`・`agent-sonnet` は同じループを Claude の Messages API で動かす実験用で、`tools/claude_api.py` が項目と応答を変換する。認証は `ant auth login` か ANTHROPIC_API_KEY。Cloud の中継は OpenAI のみ）。 朝の確認はタスクサマリと日誌を中継に送り、時間割を下書きする。「今なにする？」は個人キーがあれば本人契約を使い、キーがない連携済みPCでは候補とサマリを中継に送る。
+
+**Claude API（開発版のみ）**: DayShirube Dev のチャットでは「Claude API」も選べる（`tools/claude_api_chat.py`。見分けは、見本のワークスペースの親フォルダにある `.dayshirube-dev`）。上の道具つきエージェントのループを、本人の Anthropic API アカウントで動かす従量課金の接続。認証は ANTHROPIC_API_KEY、無ければ `ant auth login` のサインイン。モデルは Opus 5.5（既定）・Sonnet 5.5・Haiku 5.5。許可は「データの変更は確認」と「おまかせ」。画像は渡せない。普段のワークスペースと配布版には出ない。開発版の保管庫に OpenAI のキーが無ければ、Codex（API キー）のログインのキーを使う。依頼は先に振り分ける（OpenAI の Decisions API。使えるキーが無ければ Haiku が判定）: 軽い質問はタスクのサマリだけを添えた1回の呼び出し（モデル未指定なら Haiku）、タスクの追加・変更はルールの基本と記録の章だけで道具を回し、ほかはいつものルールで回す。
 
 有料プラン（こちらで AI の代金を払う形）の試作で、原価を測るための口です。ChatGPT のプランの Codex とは別の AI「DayShirube AI」としてチャットと AI エージェントタブに出ます。モデルは `data/profile.yaml` の `agents.codex-api.models`（例: `gpt-6.1-terra`・`gpt-6-luna`）。
 

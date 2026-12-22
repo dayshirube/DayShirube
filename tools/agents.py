@@ -23,6 +23,7 @@ from pathlib import Path
 
 import chat_approve
 import chat_steps
+import claude_api_chat
 
 INTERRUPTED_EXIT_CODES = {-15, -2, 130, 143}
 
@@ -82,6 +83,10 @@ class Agent:
         for c in sorted(Path.home().glob(f".nvm/versions/node/*/bin/{self.cmd}"), reverse=True):
             return str(c)
         return None
+
+    def available(self, ws: Path | None) -> bool:
+        """False hides the connection from the lists for this workspace."""
+        return True
 
     def default_model(self) -> str | None:
         """「モデル: 既定」のときに実際に使われるモデルの名前（分かれば）。"""
@@ -459,4 +464,41 @@ class BridgeAI(Agent):
         return Codex.parse(self, j, st)
 
 
-AGENTS: dict[str, Agent] = {a.id: a for a in (BridgeAI(), Codex(), CodexAPI(), Antigravity())}   # Claude は tasks.py 側（id: claude）
+class ClaudeAPI(Agent):
+    """The user's Anthropic API account, DayShirube Dev only (tools/claude_api_chat.py)."""
+    id = "claude-api"
+    label = "Claude API"
+    cmd = "python3"
+    install = "Claude API は開発版（DayShirube Dev）でのみ使えます。"
+    models = [("", "モデル: 既定"), *claude_api_chat.MODELS]
+    modes = [("safe", "許可: データの変更は確認"), ("auto", "許可: おまかせ（データの変更も自動）")]
+    efforts = [("", "既定"), ("low", "low"), ("medium", "medium"), ("high", "high"), ("xhigh", "xhigh"), ("max", "max")]
+    rules_file = "AGENTS.md"
+    watch_edits = True
+    edit_point = Codex.edit_point
+
+    def available(self, ws):
+        return claude_api_chat.enabled(ws)
+
+    def bin(self):
+        import sys
+        return sys.executable
+
+    def workspace_bin(self, ws):
+        return self.bin() if self.available(ws) else None
+
+    def default_model(self):
+        return claude_api_chat.DEFAULT_MODEL
+
+    def argv(self, exe, message, session, model, mode, cwd, workspace, images, system, effort=None):
+        a = [exe, str(Path(__file__).resolve().parent / "claude_api_chat.py"), "--cwd", str(cwd), "--workspace", str(workspace), "--mode", mode]
+        for flag, value in (("--model", model), ("--effort", effort), ("--session", session), ("--system", system)):
+            if value:
+                a += [flag, value]
+        return a + ["--", message]
+
+    def parse(self, j, st):
+        return [e for e in j.get("bridge") or [] if isinstance(e, dict) and e.get("k")]
+
+
+AGENTS: dict[str, Agent] = {a.id: a for a in (BridgeAI(), Codex(), CodexAPI(), Antigravity(), ClaudeAPI())}   # Claude は tasks.py 側（id: claude）

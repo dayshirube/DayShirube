@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -22,6 +23,17 @@ class OpenAIKeyTest(unittest.TestCase):
     def test_requested_name_comes_first(self):
         vault = {"openai-api": {"value": "sk-a", "updated": "2026-01-01"}, "open-2": {"value": "sk-b", "updated": "2026-02-01"}}
         self.assertEqual(self.pick(vault), ("sk-a", "openai-api"))
+
+    def test_only_the_dev_workspace_borrows_the_login_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            ws, home = Path(d) / "workspace", Path(d) / "codex-api"
+            ws.mkdir()
+            home.mkdir()
+            (home / "auth.json").write_text('{"OPENAI_API_KEY": "sk-login"}', encoding="utf-8")
+            with mock.patch("secrets_vault.load", return_value={}), mock.patch.object(codex_api.API, "home", return_value=home):
+                self.assertIsNone(codex_api.openai_key(ws=ws)[0])
+                (ws.parent / ".dayshirube-dev").write_text("", encoding="utf-8")
+                self.assertEqual(codex_api.openai_key(ws=ws)[0], "sk-login")
 
 
 if __name__ == "__main__":

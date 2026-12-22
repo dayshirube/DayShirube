@@ -14,7 +14,7 @@ function settingsAI(a, prefs, chat) {
 
 const aiDetailBtn = (id, label = tr("詳細")) => `<button type="button" class="btn sm" data-ai-conn="${esc(id)}">${esc(label)}</button>`;
 
-const aiConnIcon = (id) => `<img src="brand/${id === "bridge-ai" ? "bridge-64" : esc(id)}.png" alt="" width="26" height="26">`;
+const aiConnIcon = (id) => `<img src="brand/${id === "bridge-ai" ? "bridge-64" : id === "claude-api" ? "claude" : esc(id)}.png" alt="" width="26" height="26">`;
 
 function aiConnCards(a) {
   const by = Object.fromEntries(a.agents.map((x) => [x.id, x]));

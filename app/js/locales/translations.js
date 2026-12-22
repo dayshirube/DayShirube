@@ -2071,6 +2071,7 @@ const UI_TRANSLATIONS = {
   "見出しへのリンクをコピー": ["复制标题链接", "複製標題連結", "제목 링크 복사", "Sao chép liên kết tiêu đề", "Copiar enlace al encabezado", "Copiar link do título", "Link zur Überschrift kopieren", "Copier le lien du titre"],
   "見出しへのリンクをコピーしました": ["已复制标题链接", "已複製標題連結", "제목 링크를 복사했습니다", "Đã sao chép liên kết tiêu đề", "Enlace al encabezado copiado", "Link do título copiado", "Link zur Überschrift kopiert", "Lien du titre copié"],
   "黄": ["黄色", "黃色", "노랑", "Vàng", "Amarillo", "Amarelo", "Gelb", "Jaune"],
+  "開発版のみ（従量課金）": ["仅限开发版（按量计费）", "僅限開發版（按量計費）", "개발판 전용 (종량제)", "Chỉ có trong bản phát triển (trả theo mức dùng)", "Solo en la versión de desarrollo (pago por uso)", "Somente na versão de desenvolvimento (pago pelo uso)", "Nur in der Entwicklungsversion (nutzungsabhängig)", "Version de développement uniquement (paiement à l'usage)"],
   "ピンク": ["粉色", "粉紅色", "분홍", "Hồng", "Rosa", "Rosa", "Rosa", "Rose"],
   "本文に戻る": ["返回正文", "返回正文", "본문으로 돌아가기", "Quay lại nội dung", "Volver al texto", "Voltar ao texto", "Zurück zum Text", "Retour au texte"],
   "会話を開く": ["打开对话", "開啟對話", "대화 열기", "Mở cuộc trò chuyện", "Abrir conversación", "Abrir conversa", "Chat öffnen", "Ouvrir la discussion"],
