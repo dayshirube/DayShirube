@@ -140,6 +140,21 @@ class AttentionTests(unittest.TestCase):
         self.beat(20, 70, read=5)
         self.assertEqual([t["job"] for t in attention.rows(self.ws)], ["a", "b"])
 
+    def test_model_name_is_completed_but_a_hand_over_keeps_the_first_ai(self):
+        self.beat(0, 1)
+        self.run_ai("a", 1)
+        self.beat(1, 5, read=4)
+        self.assertEqual(self.turn()["model"], "opus")
+        self.run_ai("a", 1, model="claude-opus-5-6")
+        self.beat(5, 10, read=5)
+        self.assertEqual(self.turn()["model"], "claude-opus-5-6")
+        self.run_ai("a", 1, 60, model=None)
+        self.beat(60, 70, read=10)
+        self.assertEqual(self.turn()["model"], "claude-opus-5-6")
+        self.run_ai("a", 1, 80, agent="codex", model="gpt-5.6-sol")
+        self.beat(80, 90, read=10)
+        self.assertEqual((self.turn()["agent"], self.turn()["model"]), ("claude", "claude-opus-5-6"))
+
     def test_question_for_one_turn_in_five(self):
         asked = []
         for n in range(60):

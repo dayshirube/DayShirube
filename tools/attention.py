@@ -106,7 +106,9 @@ def _sync(db, runs: list[dict], since: float) -> bool:
         # A hand-over to another AI continues the same job, so it stays one turn.
         new = db.execute("INSERT OR IGNORE INTO turns (job, chat, agent, model, started) VALUES (?, ?, ?, ?, ?)",
                          (run["job"], chat, run.get("agent"), run.get("model"), run["started"])).rowcount
-        db.execute("UPDATE turns SET ended = ? WHERE job = ?", (run.get("ended"), run["job"]))
+        # The full model name comes a few seconds after the start. After a hand-over the turn keeps the AI it began with.
+        db.execute("UPDATE turns SET ended = ?, model = CASE WHEN agent IS ? THEN COALESCE(?, model) ELSE model END WHERE job = ?",
+                   (run.get("ended"), run.get("agent"), run.get("model"), run["job"]))
         wrote = db.execute("SELECT * FROM chats WHERE chat = ?", (chat,)).fetchone() if new else None
         if wrote and (wrote[COMPOSE[-1]] or wrote["voice"]):
             sent = True
