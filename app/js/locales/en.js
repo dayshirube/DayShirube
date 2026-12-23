@@ -3524,7 +3524,6 @@ const UI_MESSAGES_EN = {
   "{0}拡大": "{0}Enlarge",
   "図を描いています…": "Rendering diagram…",
   "{0}図にできませんでした（{1}）。「コード」で中身を見られます": "{0}Could not render the diagram ({1}). Select Code to see the source.",
-  "返事が終わったら図にします": "The diagram will render when the reply finishes",
   "返事が終わったら地図にします": "The map will render when the reply finishes",
   "地図": "Map",
   "大きく": "Larger",

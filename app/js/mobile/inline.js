@@ -35,15 +35,18 @@ Object.assign(CW_HOST, {
 });
 
 // html: marked → DOMPurify → mdocLinks の後。done = 返事を出し終えた（流している途中は部品にしない）
+// writing = the last code block has not been closed yet; the ones before it are drawn without waiting for the end
 // act = 操作のボタンを出す（チャットの返事だけ。資料のシートでは出さない）
-function minlineHtml(html, cwd, done, act = false) {
+function minlineHtml(html, cwd, done, act = false, writing = false) {
   const t = document.createElement("template"); t.innerHTML = html;
+  if (writing) [...t.content.querySelectorAll("pre")].at(-1)?.setAttribute("data-writing", "");
   for (const code of t.content.querySelectorAll("pre > code")) {
     const lang = ((code.className.match(/language-([\w-]+)/) || [])[1] || "").toLowerCase();
     if (!CW_KINDS[lang]) continue;
     const box = document.createElement("div"); box.className = "cw m-cw";
-    if (done) cwFill(box, lang, code.textContent.replace(/\n$/, ""), "", act);
-    else box.innerHTML = `<span class="m-cw-wait">${esc(tr("返事が終わったら表示します"))}</span>`;
+    const wait = !done && (lang === "widget" || code.parentElement.hasAttribute("data-writing"));
+    if (!wait) cwFill(box, lang, code.textContent.replace(/\n$/, ""), "", act && done);
+    else box.innerHTML = `<span class="m-cw-wait">${esc(lang === "widget" ? tr("返事が終わったら表示します") : tr("返信を作成中…"))}</span>`;
     code.parentElement.replaceWith(box);
   }
   // Places on the PC's Today screen (features/screen-point.js) are plain words here

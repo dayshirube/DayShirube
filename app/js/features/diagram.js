@@ -28,6 +28,16 @@
     swimlane: "スイムレーン型",
     free: "自由配置",
   };
+  // IDs may be written in any language: replies often use the visible word itself, such as `入口 -> 入力`.
+  const ID = "\\p{L}[\\p{L}\\p{N}\\p{M}_・-]*";
+  const centerRow = new RegExp(`^center +(${ID})$`, "u"),
+    placeRow = new RegExp(`^place +(${ID}) +(\\d+) +(\\d+)$`, "u"),
+    // Without a quoted name, an icon or a description is required so that a stray word is still reported.
+    nodeRow = new RegExp(
+      `^(?:(actor|case) +)?(${ID})(?: +"([^"]+)"|(?= +[@:] *\\S))(?: +@([a-z][a-z0-9.-]*))?(?: +: +(.+))?$`,
+      "u",
+    ),
+    idOnly = new RegExp(`^${ID}$`, "u");
   let serial = 0;
   const metrics = document.createElement("canvas").getContext("2d");
   function measure(t, size) {
@@ -89,12 +99,12 @@
           }
           continue;
         }
-        if ((m = /^center +([a-z][a-z0-9_-]*)$/.exec(s))) {
+        if ((m = centerRow.exec(s))) {
           if (center) fail(tr("指定が重複しています") + "　center");
           center = { id: m[1], line };
           continue;
         }
-        if ((m = /^place +([a-z][a-z0-9_-]*) +(\d+) +(\d+)$/.exec(s))) {
+        if ((m = placeRow.exec(s))) {
           const id = m[1],
             point = { x: Number(m[2]), y: Number(m[3]), line };
           if (places.has(id)) fail(tr("指定が重複しています") + "　" + id);
@@ -121,10 +131,8 @@
           groups.push({ name: m[1], ids, line });
           continue;
         }
-        if (
-          (m = /^(?:(actor|case) +)?([a-z][a-z0-9_-]*) +"([^"]+)"(?: +@([a-z][a-z0-9.-]*))?(?: +: +(.+))?$/.exec(s))
-        ) {
-          let [, role = "node", id, name, icon, detail] = m;
+        if ((m = nodeRow.exec(s))) {
+          let [, role = "node", id, name = m[2], icon, detail] = m;
           if (["scene", "type", "layout", "title", "group", "actor", "case"].includes(id))
             fail(tr("予約語は ID に使えません"));
           if (nodes.has(id)) fail(tr("指定が重複しています") + "　" + id);
@@ -148,7 +156,7 @@
         s = s.slice(0, j);
       }
       let parts = s.split(/ +(->|~>|\.\.>|--) +/);
-      if (parts.length < 3 || parts.some((t, i) => i % 2 === 0 && !/^[a-z][a-z0-9_-]*$/.test(t)))
+      if (parts.length < 3 || parts.some((t, i) => i % 2 === 0 && !idOnly.test(t)))
         fail(tr("部品または接続を確認してください。例　web -> api"));
       if (parts.length > 3 && indent) fail(tr("1手順に矢印を1つだけ書きます"));
       for (let i = 0; i < parts.length - 2; i += 2) {

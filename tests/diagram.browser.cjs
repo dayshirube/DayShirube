@@ -221,6 +221,9 @@ async function test(mobile) {
           'a "A" @https://example.org/icon.svg',
           Array.from({ length: 41 }, (_, i) => "n" + i + ' "Node"').join("\n"),
           'a "' + "x".repeat(32000) + '"',
+          "入口 : 基本手順・本人確認\n入力・確認 @browser\nAPI \"予約\"\n入口 -> 入力・確認 -> API",
+          "入口",
+          "scene : x",
         ],
       );
       const direct = await page.evaluate((layouts) => {
@@ -263,7 +266,7 @@ async function test(mobile) {
         }
       }, layouts);
       assert(direct);
-      assert.deepEqual(checks, [2, 2, ...Array(9).fill("error")]);
+      assert.deepEqual(checks, [2, 2, ...Array(9).fill("error"), 2, "error", "error"]);
     }
     assert.equal(await d.locator(".dg-play,.dg-controls,input[type=range]").count(), 0);
     assert(await d.locator(".dg-info").isHidden());

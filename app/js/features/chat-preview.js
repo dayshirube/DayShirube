@@ -6,7 +6,7 @@
 // Mermaid → 図 ／ HTML → 切り離した枠で表示 ／ SVG → 画像 ／ Markdown → 整えた表示 ／ CSV・TSV → 表。
 // 「プレビュー ／ コード」で切り替え。コピーはどのコードにも。チャットは返事の途中で何度も描き直すので、
 // 図は中身ごとに覚えておいて（キャッシュ）、描き直しでちらつかないようにする。
-const CPV = { mm: new Map(), tab: new Map(), seen: new Set(), seq: 0, busy: false, again: false };
+const CPV = { mm: new Map(), drawing: new Map(), tab: new Map(), seen: new Set(), seq: 0, busy: false, again: false };
 const CPV_KINDS = { diagram: "構成図", mermaid: "図", html: "HTML", svg: "SVG", markdown: "Markdown", md: "Markdown", csv: "表", tsv: "表", map: "地図", compare: "比較", timeline: "流れ", stats: "数字", refs: "文献", gallery: "画像", widget: "画面" };
 const CPV_SHOT = new Set(["compare", "timeline", "stats", "refs", "map"]);
 const cpvKey = (lang, src) => lang + ":" + src.length + ":" + src.slice(0, 80) + src.slice(-80);
@@ -15,7 +15,13 @@ function cpvTable(src, sep) {
   if (!rows.length) return "";
   return `<div class="cpv-table"><table><thead><tr>${rows[0].map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
-async function cpvMermaid(src) {
+// Repaints of a streaming reply ask for the same diagram many times, so share the one being drawn
+function cpvMermaid(src) {
+  const k = cpvKey("mermaid", src);
+  if (!CPV.drawing.has(k)) CPV.drawing.set(k, cpvMermaidDraw(src).finally(() => CPV.drawing.delete(k)));
+  return CPV.drawing.get(k);
+}
+async function cpvMermaidDraw(src) {
   const k = cpvKey("mermaid", src); if (CPV.mm.has(k)) return CPV.mm.get(k);
   const m = await loadMermaid();
   const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
@@ -55,7 +61,11 @@ async function cpvEnhance(root = document, again = false) {
     const lang = ((code.className.match(/language-([\w-]+)/) || [])[1] || "").toLowerCase();
     const src = code.textContent.replace(/\n$/, "");
     const live = !!pre.closest(".chat-msg")?.querySelector(".chat-typing") || !!pre.closest(".chat-msg.live");
-    if (again && (!CPV.seen.has(cpvKey(lang, src)) || (live && lang === "html"))) continue;   // a frame would reload for every streamed chunk
+    // A finished block is drawn while the rest of the reply is still arriving. Frames and maps would restart on every
+    // streamed chunk, so those wait for the end of the reply.
+    const writing = live && pre.hasAttribute("data-writing"), wait = writing || (live && (lang === "widget" || lang === "map"));
+    const steady = live && (!writing || lang === "mermaid" || lang === "map" || !!CW_KINDS[lang]);   // no need to wait for a pause
+    if (again && ((live && lang === "html") || (!steady && !CPV.seen.has(cpvKey(lang, src))))) continue;
     CPV.seen.add(cpvKey(lang, src));
     pre.dataset.cpv = "1";
     // 図は「画像コピー」と「コードコピー」を並べる（貼り付け先によって欲しいほうが違う）
@@ -76,13 +86,12 @@ async function cpvEnhance(root = document, again = false) {
       <div class="cpv-view" ${tab === "code" ? "hidden" : ""}>${lang === "mermaid" ? `<div class="cpv-mm"><span class="sub">${tr("図を描いています…")}</span></div>` : cpvPreview(lang, src)}</div>`);
     pre.hidden = tab !== "code";
     if (lang === "map") { const box = wrap.querySelector(".cmap-box"); if (box) { if (live) box.innerHTML = `<span class="sub">${tr("返事が終わったら地図にします")}</span>`; else if (tab !== "code") cmapDraw(box); } }
-    if (typeof cwMount === "function" && CW_KINDS[lang]) cwMount(wrap, lang, src, live);
+    if (typeof cwMount === "function" && CW_KINDS[lang]) cwMount(wrap, lang, src, wait);
     if (lang === "mermaid") {
       const box = wrap.querySelector(".cpv-mm");
       const cached = CPV.mm.get(key);
       if (cached) box.innerHTML = cached.svg || `<div class="cpv-err">${tr("{0}図にできませんでした（{1}）。「コード」で中身を見られます", { 0: I.alert, 1: esc(cached.err) })}</div>`;
-      else if (live) box.innerHTML = `<span class="sub">${tr("返事が終わったら図にします")}</span>`;
-      else cpvMermaid(src).then((r) => { if (!box.isConnected) return; box.innerHTML = r.svg || `<div class="cpv-err">${tr("{0}図にできませんでした（{1}）。「コード」で中身を見られます", { 0: I.alert, 1: esc(r.err) })}</div>`; });
+      else if (!writing) cpvMermaid(src).then((r) => { if (!box.isConnected) return; box.innerHTML = r.svg || `<div class="cpv-err">${tr("{0}図にできませんでした（{1}）。「コード」で中身を見られます", { 0: I.alert, 1: esc(r.err) })}</div>`; });
     }
   }
 }

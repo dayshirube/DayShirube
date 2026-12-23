@@ -83,7 +83,7 @@ function msgHtml(m, choices) {
   if (!body) return `<div class="m-msg ai"><span class="m-dots" aria-label="${tr("考えています")}"><i></i><i></i><i></i></span></div>`;
   const done = !m.live && !flowing;
   const cwd = chatCwd();
-  if (m._src !== body || m._done !== done || m._cwd !== cwd || m._ver !== MCH.ver) { m._html = mchatHtml(md(body), cwd, done); m._src = body; m._done = done; m._cwd = cwd; m._ver = MCH.ver; }   // 出し終えた返事は整えた HTML を覚えておく。資料へのリンクは押すと開く（doc.js）、画像・選択肢・図は chat-media.js
+  if (m._src !== body || m._done !== done || m._cwd !== cwd || m._ver !== MCH.ver) { m._html = mchatHtml(md(body), cwd, done, !done && cwFenceOpen(body)); m._src = body; m._done = done; m._cwd = cwd; m._ver = MCH.ver; }   // 出し終えた返事は整えた HTML を覚えておく。資料へのリンクは押すと開く（doc.js）、画像・選択肢・図は chat-media.js
   const html = chatDistinctChoices(m._html, choices);
   return m._html && !html ? "<div hidden></div>" : `<div class="m-msg ai">${done ? html : caret(html)}</div>`;
 }

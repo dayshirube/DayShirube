@@ -157,7 +157,9 @@ function chatReplyHtml(body, cwd, complete) {
   if (renderer) renderer.blockquote = function ({ text, tokens }) {
     return `<blockquote data-chat-quote-source="${esc(text)}">\n${this.parser.parse(tokens)}</blockquote>\n`;
   };
-  template.innerHTML = mdHtml(cwLooseFence(chatWithoutCommitMetadata(body)), renderer && { renderer });
+  const source = cwLooseFence(chatWithoutCommitMetadata(body));
+  template.innerHTML = mdHtml(source, renderer && { renderer });
+  if (!complete) cwMarkWriting(template.content, source);   // chat-widgets.js
   chatReplyImages(template.content, cwd);
   chatMediaLinks(template.content, (src) => chatLocalFile(src, cwd), complete);
   if (typeof chatChoicesDom === "function") chatChoicesDom(template.content, complete);   // 選択肢のボタン（chat-choices.js）

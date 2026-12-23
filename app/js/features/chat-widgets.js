@@ -32,6 +32,22 @@ function cwLooseFence(text) {
     : part.replace(CW_LOOSE, (all, kind, json) => { try { JSON.parse(json); } catch { return all; } return "```" + kind + "\n" + json + "\n```"; })).join("");
 }
 
+// True while a reply that is still arriving ends inside a code block that has not been closed yet.
+function cwFenceOpen(text) {
+  let fence = "";
+  for (const line of String(text || "").split("\n")) {
+    const [, mark, rest] = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line) || [];
+    if (!mark) continue;
+    if (!fence) { if (mark[0] === "~" || !rest.includes("`")) fence = mark; }
+    else if (mark.startsWith(fence) && !rest.trim()) fence = "";
+  }
+  return !!fence;
+}
+// Mark the block being written, so that the finished ones can be drawn before the whole reply ends
+function cwMarkWriting(root, text) {
+  if (cwFenceOpen(text)) [...root.querySelectorAll("pre")].at(-1)?.setAttribute("data-writing", "");
+}
+
 // Recover an explicit end-of-reply choice list when the model omits the fence.
 function chatPlainChoices(root) {
   const list = root.lastElementChild;
@@ -165,7 +181,7 @@ document.addEventListener("click", (e) => {
 
 // プレビューの中身（chat-preview.js の cpvPreview から呼ぶ）。描くのは cwMount
 function cwHtml(lang, src) {
-  return `<div class="cw" data-cw="${esc(lang)}"><span class="sub">${tr("返事が終わったら表示します")}</span></div>`;
+  return `<div class="cw" data-cw="${esc(lang)}"><span class="sub">${lang === "widget" ? tr("返事が終わったら表示します") : tr("返信を作成中…")}</span></div>`;
 }
 
 // 型（compare・timeline・stats）を描く。チャットと資料（docs-widgets.js）で共通。act はチャットの返事のときだけ true
@@ -185,9 +201,10 @@ function cwFill(box, lang, src, errHint, act = false) {
     box.innerHTML = `<div class="cpv-err">${tr("{0}表示できませんでした（{1}）", { 0: typeof I === "object" ? I.alert : "", 1: esc(e.message) })}${errHint || ""}</div>`;
   }
 }
-function cwMount(wrap, lang, src, live) {
-  const box = wrap.querySelector(".cw"); if (!box || live) return;
-  cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai"));
+// wait: the block is still being written. The choice buttons appear only once the whole reply has ended.
+function cwMount(wrap, lang, src, wait) {
+  const box = wrap.querySelector(".cw"); if (!box || wait) return;
+  cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai:not(.live)"));
   cwMarkChosen(box, wrap.closest(".chat-msg"));
   if (lang === "refs") cwRefLinks(box, wrap.closest(".chat-msg"));
 }

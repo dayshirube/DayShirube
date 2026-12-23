@@ -28,8 +28,8 @@ function mchatChoices(text) {
 }
 
 // 返事の HTML（marked → DOMPurify の後）を整える。done = 返事を出し終えた（流している途中は図にせず、選択肢も押せない）
-function mchatHtml(html, cwd, done) {
-  html = minlineHtml(html, cwd, done, true);   // 生成 UI・注記・タスクの札・パス（inline.js）。比較の「これにする」も
+function mchatHtml(html, cwd, done, writing = false) {
+  html = minlineHtml(html, cwd, done, true, writing);   // 生成 UI・注記・タスクの札・パス（inline.js）。比較の「これにする」も
   if (!/<(?:a|img|video|pre|input)[\s>]/.test(html) && !(done && /<\/(?:ul|ol)>\s*$/.test(html))) return html;
   const t = document.createElement("template"); t.innerHTML = html;
   if (done) chatPlainChoices(t.content);
@@ -60,7 +60,7 @@ function mchatHtml(html, cwd, done) {
       box.className = "m-pv m-pv-table"; box.innerHTML = mchatTable(src, lang === "csv" ? "," : "\t");
     } else if (lang === "html" && done) {
       box.className = "m-pv"; box.innerHTML = `<iframe class="m-pv-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${esc(src)}" title="${tr("HTML のプレビュー")}"></iframe>`;
-    } else if (lang === "mermaid" && done) {
+    } else if (lang === "mermaid" && (done || !pre.hasAttribute("data-writing"))) {
       const r = MCH.mm.get(src);
       if (!r) { MCH.mm.set(src, null); mchatMermaid(); return; }   // 描けたら描き直す
       if (r.err) return;   // 書き方の誤りはコードのまま
