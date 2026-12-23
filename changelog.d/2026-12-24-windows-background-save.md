@@ -1,1 +1,0 @@
-- Prevent Windows background Git backups from blocking memo saves and delaying responses to paired phones.

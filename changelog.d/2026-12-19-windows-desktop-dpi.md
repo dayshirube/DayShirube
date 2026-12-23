@@ -1,1 +1,0 @@
-- Render the Windows desktop window at the monitor's DPI to keep text sharp on scaled displays.

@@ -5,6 +5,13 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- Prevent Windows background Git backups from blocking memo saves and delaying responses to paired phones.
+- Keep Windows PC load monitoring and phone connections active after closing the window, with reopening and exit available from the notification area.
+- Added optional Windows sign-in startup for the installed app, with minimized launch and an in-app removal button.
+- Added continuous CPU and physical-memory monitoring, load history, and sustained-load notifications to the native Windows app.
+- Added a native PowerShell terminal to the Windows chat panel using ConPTY, with local-only access and session cleanup.
+- Render the Windows desktop window at the monitor's DPI to keep text sharp on scaled displays.
+- Update the Windows desktop smoke test to recognize the current setup welcome screen.
 - 同梱パックの版番号を直近の配布版に合わせ、公開前の検査で JavaScript の変数参照とファイルに書かれた秘密の値を区別するようにしました。
 - 手間の計測がオンの間、チャットの送信ごとに仕事の種類と AI の選び方を記録するようにしました。AI の選び方は変わりません。
 - PC の「毎日のトレンド」などで AI に頼むと、今の画面を見ながら右下の小窓で依頼・返信・追加質問ができるようになりました。

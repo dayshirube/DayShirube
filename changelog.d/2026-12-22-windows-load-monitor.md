@@ -1,1 +1,0 @@
-- Added continuous CPU and physical-memory monitoring, load history, and sustained-load notifications to the native Windows app.

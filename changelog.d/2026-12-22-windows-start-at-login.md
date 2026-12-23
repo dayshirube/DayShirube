@@ -1,1 +1,0 @@
-- Added optional Windows sign-in startup for the installed app, with minimized launch and an in-app removal button.

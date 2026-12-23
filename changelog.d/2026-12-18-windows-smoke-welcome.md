@@ -1,1 +1,0 @@
-- Update the Windows desktop smoke test to recognize the current setup welcome screen.
