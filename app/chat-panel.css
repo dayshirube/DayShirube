@@ -105,3 +105,9 @@ span.wl-open { cursor: default; }
 .wl-row > .icon-btn, .wl-row > .btn { flex: none; margin-right: 6px; }
 .wl-row:not(:hover) > .icon-btn { opacity: .35; }
 .wl-q { height: 36px; padding: 0 12px; }
+
+/* Icon-only actions above documents and pictures (iconBtn in parts.js) */
+.mdoc-bar .icon-btn { flex: none; }
+.mdoc-bar .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
+.mm-tools .icon-btn svg { display: block; width: 14px; height: 14px; max-height: none; }
+.cpv-bar:not(.solo) .cpv-btn > svg:only-child { width: 15px; height: 15px; }

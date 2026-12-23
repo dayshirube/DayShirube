@@ -131,7 +131,7 @@ document.addEventListener("click", (e) => {
   const b = e.target instanceof Element && e.target.closest("[data-cmap-big]"); if (!b) return;
   const box = b.closest(".cpv")?.querySelector(".cmap-box"); if (!box) return;
   const big = box.classList.toggle("big");
-  b.textContent = big ? tr("小さく") : tr("大きく");   // 測り直しは cmapDraw の ResizeObserver
+  b.innerHTML = big ? I.shrink : I.expand; b.title = big ? tr("小さく") : tr("大きく"); b.setAttribute("aria-label", b.title);   // 測り直しは cmapDraw の ResizeObserver
 });
 
 // ================= 地図を画像にする（資料の HTML・PDF・Word・リッチコピー） =================

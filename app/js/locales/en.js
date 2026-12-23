@@ -1485,6 +1485,7 @@ const UI_MESSAGES_EN = {
   "右で開く": "Open on right",
   "資料を開く": "Open document",
   "アプリで開く": "Open in app",
+  "別のタブで開く": "Open in new tab",
   "{0} を開きました": "Opened {0}",
   "{0}アプリで開く": "{0}Open in app",
   "PC の既定のアプリ（Keynote・PowerPoint・Word など）で開いて直す": "Open in the default app (Keynote, PowerPoint, Word, etc.) to edit",

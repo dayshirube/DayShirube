@@ -51,6 +51,12 @@ const segSelect = (root, attr, cur) => root.querySelectorAll(`[${attr}]`).forEac
 // `submit` closes the surrounding <form method="dialog">. `label` replaces "閉じる"; `tip` shows a data-tip balloon instead of the title.
 const closeBtn = (attrs = "", { cls = "sm", escKey = false, submit = false, label = "閉じる", tip = "" } = {}) =>
   `<button type="${submit ? "submit" : "button"}" class="icon-btn${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(tr(label))}" ${tip ? `data-tip="${esc(tr(tip))}"` : `title="${esc(tr(escKey && label === "閉じる" ? "閉じる（Esc）" : label))}"`}>${I.x}</button>`;
+// Icon-only button for an action whose icon says enough (edit, copy, back, save an image…). The label is read out and shown
+// as the tooltip; `tip` adds a longer explanation. With `href` it is a link that opens in a new tab.
+const iconBtn = (icon, label, attrs = "", { cls = "sm", tip = "", href = "" } = {}) => {
+  const common = `class="icon-btn${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(label)}" title="${esc(tip || label)}"`;
+  return href ? `<a ${common} href="${esc(href)}" target="_blank" rel="noopener">${icon}</a>` : `<button type="button" ${common}>${icon}</button>`;
+};
 // Small x inside a chip, tab or input (remove this item / clear the field). Standalone x buttons use closeBtn(attrs, { label }).
 const xBtn = (attrs = "", label = "外す", cls = "") =>
   `<button type="button" class="ds-x${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(label)}" title="${esc(label)}">${I.x}</button>`;

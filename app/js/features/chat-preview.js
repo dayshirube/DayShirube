@@ -69,11 +69,11 @@ async function cpvEnhance(root = document, again = false) {
     CPV.seen.add(cpvKey(lang, src));
     pre.dataset.cpv = "1";
     // 図は「画像コピー」と「コードコピー」を並べる（貼り付け先によって欲しいほうが違う）
-    let copy = `${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-img title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.image })}</button>` : ""}${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コードコピー", { 0: I.copy })}</button>` : `<button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button>`}`;
+    let copy = `${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-img aria-label="${tr("画像をコピー")}" title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${I.image}</button>` : ""}${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" title="${tr("コードをコピー")}">${I.copy}</button>` : `<button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button>`}`;
     const kind = lang === "diagram" ? tr(CPV_KINDS[lang]) : CPV_KINDS[lang];
     const key = cpvKey(lang, src), tab = CPV.tab.get(key) || "preview";
     // 比較・流れ・数字・地図は、プレビューでは見えている部品を画像に、コードではコードをコピー（タブで入れ替える）
-    if (CPV_SHOT.has(lang)) copy = `<button type="button" class="cpv-btn" data-cpv-shot data-cpv-for="preview" ${tab === "code" ? "hidden" : ""} title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${tr("{0}画像コピー", { 0: I.image })}</button><button type="button" class="cpv-btn" data-cpv-for="code" ${tab === "code" ? "" : "hidden"} data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" title="${tr("コードをコピー")}">${tr("{0}コピー", { 0: I.copy })}</button>`;
+    if (CPV_SHOT.has(lang)) copy = `<button type="button" class="cpv-btn" data-cpv-shot data-cpv-for="preview" ${tab === "code" ? "hidden" : ""} aria-label="${tr("画像をコピー")}" title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${I.image}</button><button type="button" class="cpv-btn" data-cpv-for="code" ${tab === "code" ? "" : "hidden"} data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" title="${tr("コードをコピー")}">${I.copy}</button>`;
     const wrap = document.createElement("div"); wrap.className = "cpv";
     pre.replaceWith(wrap); wrap.appendChild(pre);
     if (!kind) {
@@ -82,7 +82,7 @@ async function cpvEnhance(root = document, again = false) {
       continue;
     }
     wrap.dataset.cpvKey = key;
-    pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar"><span class="cpv-lang">${esc(kind)}</span>${segBar("data-cpv-tab", [["preview", tr("プレビュー")], ["code", tr("コード")]], tab, { label: tr("表示"), cls: "cpv-seg" })}<span class="memo-spacer"></span>${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-zoom title="${tr("図を拡大")}" aria-label="${tr("図を拡大")}">${I.expand}</button>` : ""}${lang === "map" ? `<button type="button" class="cpv-btn" data-cmap-big>${tr("大きく")}</button>` : ""}${copy}</div>
+    pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar"><span class="cpv-lang">${esc(kind)}</span>${segBar("data-cpv-tab", [["preview", tr("プレビュー")], ["code", tr("コード")]], tab, { label: tr("表示"), cls: "cpv-seg" })}<span class="memo-spacer"></span>${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-zoom title="${tr("図を拡大")}" aria-label="${tr("図を拡大")}">${I.expand}</button>` : ""}${lang === "map" ? `<button type="button" class="cpv-btn" data-cmap-big aria-label="${tr("大きく")}" title="${tr("大きく")}">${I.expand}</button>` : ""}${copy}</div>
       <div class="cpv-view" ${tab === "code" ? "hidden" : ""}>${lang === "mermaid" ? `<div class="cpv-mm"><span class="sub">${tr("図を描いています…")}</span></div>` : cpvPreview(lang, src)}</div>`);
     pre.hidden = tab !== "code";
     if (lang === "map") { const box = wrap.querySelector(".cmap-box"); if (box) { if (live) box.innerHTML = `<span class="sub">${tr("返事が終わったら地図にします")}</span>`; else if (tab !== "code") cmapDraw(box); } }
