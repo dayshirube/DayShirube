@@ -73,7 +73,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `js/mobile/` | `mobile.js`・`chat.js`・`day.js`・`task.js`・`memo.js`・`doc.js`・`update.js`・`cache.js` | スマホの画面（`m.html`・`mobile.css`）。PC の画面の部品は使わず、これだけで完結。`mobile.js` は土台（API・知らせ・下から出るシート・描画）と今日タブ、`chat.js` はチャット、`day.js` は今日の予定の計算（固定会議・作業できる時間・今の時間帯）、`task.js` はタスクの行と詳細、`memo.js` はメモ、`doc.js` は資料タブ（一覧・検索）と資料を読むシート（チャット・タスクのリンクから）、`update.js` は本体の新しいコードへの切り替え待ちの知らせ、`cache.js` は端末に覚えておく控え（開いたらすぐ出し、裏で取り直す。いちばん先に読む）。`mobile.js` のあとに `update.js` を読む。例外として、生成 UI・注記・タスクの札は PC と共通の `js/features/chat-widgets.js`・`chat-inline.js`・`chat-widgets.css` を読み、スマホで違うところだけ `inline.js` が `CIN_HOST` で差し替える（スマホの入口で通すファイルは `tools/remote.py` の `ALLOW_GET`） |
 | | `nav.js`・`pack.js` | 下タブの選択・並べ替えと「その他」、利用中のパックの隔離枠とスマホ側の窓口 |
 | `js/views/` | `today.js` `today-actual.js` `today-worklog.js` `week.js` `calendar.js` `long.js` `board.js` `projects.js` `people.js` `retro.js` `timeline-edit.js` | タスク管理の画面 |
-| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `docs-word-math.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `guide-scenes.js` `guide-search.js` `apps.js` `pc.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
+| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `docs-word-math.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `guide-scenes.js` `guide-search.js` `apps.js` `pc.js` `pc-disk.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
 
 画面を足すとき（本体）:
 
@@ -105,6 +105,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `pc_health_mac.py` | macOS の CPU・メモリ（プレッシャー・圧縮・スワップ）・熱・ディスク・起動してからの日数・プロセス・電源を読み、電源設定やアクティビティモニタを開く |
 | `pc_ai.py` | PC の状態の「AI・Bridge が使っている分」。Claude Code・Codex・serve とその子孫のプロセスを ps で集める（macOS・WSL 共通） |
 | `pc_watch.py` | PC の状態の「見張る」。数十秒のあいだ CPU を数秒おきに測り、推移と重かったプロセスを返す |
+| `pc_disk.py` | PC の「ディスク」。大きいフォルダを `du` の並列で測り、種類と片付け方の目安を付ける（読むだけ。`/api/pc/disk`） |
 | `pc_running_mac.py` | PC の状態の「アプリ別」（macOS）。動いているアプリごとのメモリ・CPU と、アプリの終了（NSRunningApplication の terminate） |
 | `pc_startup.py` | PC の状態の「ログイン時に起動するもの」。macOS の LaunchAgents・ログイン項目、Windows のスタートアップ（読むだけ） |
 | `autostart_mac.py` | Mac の自動起動（launchd の LaunchAgent）の登録・解除・状態。`autostart.sh` が Mac のときに呼ぶ |

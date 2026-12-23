@@ -183,7 +183,7 @@
 .ds-track em.soft { opacity: .5; }
 .ds-tag { display: inline-flex; align-items: center; font-size: calc(11px * var(--fs, 1)); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
 .ds-tag.accent { background: var(--accent-soft); color: var(--accent); }
-.ds-tag.warn { background: rgba(237, 161, 0, .15); color: #8a5a00; }
+.ds-tag.warn { background: rgba(237, 161, 0, .15); color: color-mix(in srgb, #eda100 48%, var(--ink)); }
 .ds-table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--fs, 1)); }
 .ds-table th { text-align: left; font-weight: 600; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .ds-table td { padding: 9px 8px; border-bottom: 1px solid var(--line); }

@@ -56,6 +56,7 @@ def serve(port: int = 8765) -> None:
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     import mac_update
     import update_notice
+    import pc_disk
     import pc_monitor
 
     def notify_pc_load(event):
@@ -74,6 +75,7 @@ def serve(port: int = 8765) -> None:
                           url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
 
     monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform == "darwin" else None
+    disk = pc_disk.Disk(GEN)
 
     import phone_ai
     phone_requests = phone_ai.PhoneAI(chat_agents, chat_start_request, chat_poll, chat_stop, _CHAT_LOCK,
@@ -1107,10 +1109,38 @@ def serve(port: int = 8765) -> None:
                     self._json(500, {"error": "Could not access Mac load history"})
             return True
 
+        def _pc_disk_api(self) -> bool:
+            """What fills the disk (tools/pc_disk.py). Folder names stay on this computer: never through the remote entrance."""
+            from urllib.parse import parse_qs, urlparse
+            u = urlparse(self.path)
+            if u.path != "/api/pc/disk":
+                return False
+            if not self._term_ok():
+                self._json(403, {"error": "forbidden"})
+                return True
+            try:
+                if self.command == "POST":
+                    size = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < size <= 8192:
+                        raise ValueError("Invalid disk request")
+                    req = json.loads(self.rfile.read(size))
+                    if req.get("action") == "scan":
+                        disk.start()
+                    elif req.get("action") == "reveal":
+                        disk.reveal(str(req.get("path") or ""))
+                    else:
+                        raise ValueError("Unknown action")
+                self._json(200, disk.view((parse_qs(u.query).get("path") or [""])[0]))
+            except (ValueError, AttributeError) as ex:
+                self._json(400, {"error": str(ex)})
+            except OSError:
+                self._json(500, {"error": "Could not read the disk usage"})
+            return True
+
         def do_GET(self):
             if self._chat_video() or self._rec_file():
                 return
-            if self._pc_monitor_api() or self._gen_or_ext() or self._ext_api("GET"):
+            if self._pc_monitor_api() or self._pc_disk_api() or self._gen_or_ext() or self._ext_api("GET"):
                 return
             if self._doc_api():
                 return
@@ -1200,7 +1230,7 @@ def serve(port: int = 8765) -> None:
                 except (ValueError, TypeError, AttributeError):
                     return self._json(400, {"error": "日付が不正です"})
                 return self._json(200, {**r, "text": gcal_push_text(r)})
-            if self._pc_monitor_api() or self._ext_api("POST"):
+            if self._pc_monitor_api() or self._pc_disk_api() or self._ext_api("POST"):
                 return
             if self.path == "/api/people":   # people screen: add / update a person, record / remove a talk (tools/people_edit.py)
                 if not self._local_ok():

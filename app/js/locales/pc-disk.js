@@ -1,0 +1,55 @@
+"use strict";
+// The "Disk" tab of the PC screen. English, then the eight translation columns.
+for (const [key, [en, ...rest]] of Object.entries({
+  "PC の状態・ディスクの内訳・アプリ・ランチャーと、AI bot": ["PC status, disk usage, apps, launcher and AI bots", "电脑状态、磁盘明细、应用、启动器和 AI 机器人", "電腦狀態、磁碟明細、應用程式、啟動器和 AI 機器人", "PC 상태, 디스크 내역, 앱, 런처와 AI 봇", "Trạng thái PC, dung lượng ổ đĩa, ứng dụng, trình khởi chạy và bot AI", "Estado del PC, uso del disco, apps, lanzador y bots de IA", "Status do PC, uso do disco, apps, lançador e bots de IA", "PC-Status, Speicherbelegung, Apps, Launcher und KI-Bots", "État du PC, utilisation du disque, apps, lanceur et bots IA"],
+  "内訳を見る": ["See what uses it", "查看明细", "查看明細", "내역 보기", "Xem chi tiết", "Ver el desglose", "Ver detalhamento", "Aufschlüsselung ansehen", "Voir le détail"],
+  "内訳を調べる": ["Measure", "开始分析", "開始分析", "내역 조사", "Phân tích", "Analizar", "Analisar", "Analysieren", "Analyser"],
+  "調べ直す": ["Measure again", "重新分析", "重新分析", "다시 조사", "Phân tích lại", "Volver a analizar", "Analisar novamente", "Erneut analysieren", "Analyser à nouveau"],
+  "何が容量を使っているか調べます": ["Find out what fills your disk", "查看是什么占用了空间", "查看是什麼佔用了空間", "무엇이 용량을 쓰는지 알아봅니다", "Tìm xem thứ gì đang chiếm dung lượng", "Descubre qué ocupa espacio", "Descubra o que ocupa espaço", "Herausfinden, was Speicher belegt", "Découvrez ce qui occupe l’espace"],
+  "1分ほどかかります。macOS が、フォルダを読む許可を求めることがあります。": ["It takes about a minute. macOS may ask for permission to read some folders.", "大约需要 1 分钟。macOS 可能会请求读取文件夹的权限。", "大約需要 1 分鐘。macOS 可能會要求讀取檔案夾的權限。", "1분 정도 걸립니다. macOS가 폴더 읽기 권한을 요청할 수 있습니다.", "Mất khoảng một phút. macOS có thể xin quyền đọc thư mục.", "Tarda alrededor de un minuto. macOS puede pedir permiso para leer algunas carpetas.", "Leva cerca de um minuto. O macOS pode pedir permissão para ler algumas pastas.", "Dauert etwa eine Minute. macOS fragt eventuell nach der Erlaubnis, Ordner zu lesen.", "Cela prend environ une minute. macOS peut demander l’autorisation de lire certains dossiers."],
+  "調べています… {0}%": ["Measuring… {0}%", "正在分析… {0}%", "正在分析… {0}%", "조사 중… {0}%", "Đang phân tích… {0}%", "Analizando… {0}%", "Analisando… {0}%", "Wird analysiert… {0}%", "Analyse en cours… {0} %"],
+  "調べられませんでした: {error}": ["Couldn't measure the disk: {error}", "无法分析：{error}", "無法分析：{error}", "조사하지 못했습니다: {error}", "Không thể phân tích: {error}", "No se pudo analizar: {error}", "Não foi possível analisar: {error}", "Analyse fehlgeschlagen: {error}", "Analyse impossible : {error}"],
+  "ディスクの内訳を調べました": ["Disk usage measured", "磁盘明细分析完成", "磁碟明細分析完成", "디스크 내역을 조사했습니다", "Đã phân tích xong ổ đĩa", "Análisis del disco terminado", "Análise do disco concluída", "Speicheranalyse abgeschlossen", "Analyse du disque terminée"],
+  "ディスクの使用量": ["Disk usage", "磁盘使用量", "磁碟使用量", "디스크 사용량", "Dung lượng đã dùng", "Uso del disco", "Uso do disco", "Speicherbelegung", "Utilisation du disque"],
+  "全体 {0}": ["{0} in total", "共 {0}", "共 {0}", "전체 {0}", "Tổng {0}", "{0} en total", "{0} no total", "{0} insgesamt", "{0} au total"],
+  "前回から": ["Since last time", "与上次相比", "與上次相比", "지난번 이후", "So với lần trước", "Desde la última vez", "Desde a última vez", "Seit dem letzten Mal", "Depuis la dernière fois"],
+  "ほぼ同じ": ["About the same", "基本不变", "幾乎不變", "거의 같음", "Gần như không đổi", "Casi igual", "Quase igual", "Fast unverändert", "Presque identique"],
+  "{0}と比較": ["Compared with {0}", "与{0}比较", "與{0}比較", "{0}과 비교", "So với {0}", "Comparado con {0}", "Comparado com {0}", "Verglichen mit {0}", "Comparé à {0}"],
+  "{0}に測定": ["Measured {0}", "{0}测量", "{0}測量", "{0} 측정", "Đo {0}", "Medido {0}", "Medido {0}", "Gemessen {0}", "Mesuré {0}"],
+  "読めない場所が {0} か所ありました": ["{0} places could not be read", "有 {0} 处无法读取", "有 {0} 處無法讀取", "읽을 수 없는 곳이 {0}곳 있었습니다", "Có {0} nơi không đọc được", "No se pudieron leer {0} lugares", "{0} locais não puderam ser lidos", "{0} Orte waren nicht lesbar", "{0} emplacements illisibles"],
+  "クラウドのフォルダは調べていません": ["Cloud folders are not measured", "未分析云端文件夹", "未分析雲端檔案夾", "클라우드 폴더는 조사하지 않았습니다", "Không phân tích thư mục đám mây", "Las carpetas en la nube no se analizan", "As pastas na nuvem não são analisadas", "Cloud-Ordner werden nicht analysiert", "Les dossiers cloud ne sont pas analysés"],
+  "大きい場所": ["Largest places", "占用较大的位置", "佔用較大的位置", "용량이 큰 곳", "Nơi chiếm nhiều nhất", "Lo que más ocupa", "O que mais ocupa", "Größte Speicherorte", "Emplacements les plus lourds"],
+  "フォルダをたどる": ["Browse folders", "逐级查看文件夹", "逐層查看檔案夾", "폴더 따라가기", "Duyệt thư mục", "Explorar carpetas", "Explorar pastas", "Ordner durchsehen", "Parcourir les dossiers"],
+  "この PC": ["This computer", "此电脑", "此電腦", "이 PC", "Máy tính này", "Este equipo", "Este computador", "Dieser Computer", "Cet ordinateur"],
+  "小さいフォルダとファイル": ["Small folders and files", "小文件夹和文件", "小檔案夾和檔案", "작은 폴더와 파일", "Thư mục và tệp nhỏ", "Carpetas y archivos pequeños", "Pastas e arquivos pequenos", "Kleine Ordner und Dateien", "Petits dossiers et fichiers"],
+  "システムと、読めなかった場所": ["System and unreadable places", "系统及无法读取的位置", "系統及無法讀取的位置", "시스템과 읽지 못한 곳", "Hệ thống và nơi không đọc được", "Sistema y lugares ilegibles", "Sistema e locais ilegíveis", "System und nicht lesbare Orte", "Système et emplacements illisibles"],
+  "中を見る": ["Look inside", "查看内容", "查看內容", "안을 보기", "Xem bên trong", "Ver el contenido", "Ver o conteúdo", "Inhalt ansehen", "Voir le contenu"],
+  "フォルダを開く": ["Open the folder", "打开文件夹", "打開檔案夾", "폴더 열기", "Mở thư mục", "Abrir la carpeta", "Abrir a pasta", "Ordner öffnen", "Ouvrir le dossier"],
+  "{0} のフォルダを開く": ["Open the folder of {0}", "打开 {0} 的文件夹", "打開 {0} 的檔案夾", "{0} 폴더 열기", "Mở thư mục của {0}", "Abrir la carpeta de {0}", "Abrir a pasta de {0}", "Ordner von {0} öffnen", "Ouvrir le dossier de {0}"],
+  "減らし方を相談": ["Ask how to free space", "咨询如何释放空间", "諮詢如何釋放空間", "줄이는 방법 상담", "Hỏi cách giảm dung lượng", "Consultar cómo liberar espacio", "Perguntar como liberar espaço", "Fragen, wie Platz frei wird", "Demander comment libérer de l’espace"],
+  "ディスクの空きが {0} です。次の大きい場所を調べて、減らせるものと減らし方を提案してください。消す前に必ず確認してください。": ["My disk has {0} free. Look into these large places and suggest what can be reduced and how. Always ask me before deleting anything.", "磁盘剩余 {0}。请检查以下占用较大的位置，建议哪些可以减少以及如何减少。删除前请务必向我确认。", "磁碟剩餘 {0}。請檢查以下佔用較大的位置，建議哪些可以減少以及如何減少。刪除前請務必向我確認。", "디스크 여유 공간이 {0}입니다. 다음 큰 위치를 조사해 줄일 수 있는 것과 방법을 제안해 주세요. 삭제하기 전에 반드시 확인해 주세요.", "Ổ đĩa còn trống {0}. Hãy xem các nơi lớn sau và đề xuất những gì có thể giảm và cách làm. Luôn hỏi tôi trước khi xóa.", "Quedan {0} libres en el disco. Revisa estos lugares grandes y propón qué se puede reducir y cómo. Pregúntame siempre antes de borrar.", "O disco tem {0} livres. Verifique estes locais grandes e sugira o que pode ser reduzido e como. Sempre me pergunte antes de apagar.", "Auf der Festplatte sind {0} frei. Prüfe diese großen Orte und schlage vor, was sich wie verkleinern lässt. Frag mich immer, bevor du etwas löschst.", "Il reste {0} libres sur le disque. Examine ces emplacements volumineux et propose ce qui peut être réduit et comment. Demande-moi toujours avant de supprimer."],
+  "仮想マシン": ["Virtual machine", "虚拟机", "虛擬機", "가상 머신", "Máy ảo", "Máquina virtual", "Máquina virtual", "Virtuelle Maschine", "Machine virtuelle"],
+  "コンテナ": ["Containers", "容器", "容器", "컨테이너", "Container", "Contenedores", "Contêineres", "Container", "Conteneurs"],
+  "iOS シミュレーター": ["iOS Simulator", "iOS 模拟器", "iOS 模擬器", "iOS 시뮬레이터", "Trình mô phỏng iOS", "Simulador de iOS", "Simulador do iOS", "iOS-Simulator", "Simulateur iOS"],
+  "ビルドしたもの": ["Build output", "构建产物", "建置產物", "빌드 결과물", "Kết quả build", "Resultado de compilación", "Resultado de build", "Build-Ausgabe", "Résultat de build"],
+  "依存パッケージ": ["Dependencies", "依赖包", "相依套件", "의존 패키지", "Gói phụ thuộc", "Dependencias", "Dependências", "Abhängigkeiten", "Dépendances"],
+  "Git の作業コピー": ["Git worktrees", "Git 工作树", "Git 工作樹", "Git 작업 트리", "Git worktree", "Worktrees de Git", "Worktrees do Git", "Git-Worktrees", "Worktrees Git"],
+  "AI の記録と作業": ["AI history and work", "AI 记录与工作", "AI 記錄與工作", "AI 기록과 작업", "Lịch sử và công việc AI", "Historial y trabajo de IA", "Histórico e trabalho de IA", "KI-Verlauf und -Arbeit", "Historique et travail de l’IA"],
+  "写真・音楽・動画": ["Photos, music, videos", "照片、音乐、视频", "照片、音樂、影片", "사진·음악·동영상", "Ảnh, nhạc, video", "Fotos, música y vídeos", "Fotos, músicas e vídeos", "Fotos, Musik, Videos", "Photos, musique, vidéos"],
+  "一時ファイル": ["Temporary files", "临时文件", "暫存檔案", "임시 파일", "Tệp tạm", "Archivos temporales", "Arquivos temporários", "Temporäre Dateien", "Fichiers temporaires"],
+  "システム": ["System", "系统", "系統", "시스템", "Hệ thống", "Sistema", "Sistema", "System", "Système"],
+  "また作れる": ["Can be remade", "可重新生成", "可重新產生", "다시 만들 수 있음", "Tạo lại được", "Se puede regenerar", "Pode ser refeito", "Wiederherstellbar", "Recréable"],
+  "消しても、必要になったときに作り直すか取り直します": ["If deleted, it is made or downloaded again when needed", "删除后，需要时会重新生成或下载", "刪除後，需要時會重新產生或下載", "삭제해도 필요할 때 다시 만들거나 내려받습니다", "Nếu xóa, sẽ được tạo hoặc tải lại khi cần", "Si se borra, se vuelve a crear o descargar cuando haga falta", "Se apagado, é refeito ou baixado de novo quando necessário", "Wird nach dem Löschen bei Bedarf neu erstellt oder geladen", "Si vous le supprimez, il est recréé ou retéléchargé au besoin"],
+  "アプリで整理": ["Tidy in the app", "在应用中整理", "在應用程式中整理", "앱에서 정리", "Dọn trong ứng dụng", "Ordenar en la app", "Organizar no app", "In der App aufräumen", "À trier dans l’app"],
+  "ファイルを直接消さず、使っているアプリの中で整理します": ["Don't delete the files directly; tidy up in the app that uses them", "不要直接删除文件，请在使用它的应用中整理", "不要直接刪除檔案，請在使用它的應用程式中整理", "파일을 직접 지우지 말고 사용하는 앱에서 정리하세요", "Không xóa tệp trực tiếp; hãy dọn trong ứng dụng dùng chúng", "No borres los archivos directamente; ordénalos en la app que los usa", "Não apague os arquivos diretamente; organize no app que os usa", "Dateien nicht direkt löschen, sondern in der zugehörigen App aufräumen", "Ne supprimez pas les fichiers directement ; faites le tri dans l’app qui les utilise"],
+  "中を確認": ["Check first", "先确认内容", "先確認內容", "내용 확인", "Kiểm tra trước", "Revisar antes", "Verificar antes", "Erst prüfen", "À vérifier"],
+  "必要なものが混ざっていることがあります": ["It may contain things you need", "其中可能有需要的内容", "其中可能有需要的內容", "필요한 것이 섞여 있을 수 있습니다", "Có thể chứa thứ bạn cần", "Puede contener cosas que necesitas", "Pode conter coisas de que você precisa", "Kann Dinge enthalten, die du brauchst", "Peut contenir des éléments utiles"],
+  "触らない": ["Leave alone", "请勿改动", "請勿更動", "건드리지 않기", "Không động vào", "No tocar", "Não mexer", "Nicht anfassen", "Ne pas toucher"],
+  "OS やアプリが管理しています": ["Managed by the system or apps", "由系统或应用管理", "由系統或應用程式管理", "OS나 앱이 관리합니다", "Do hệ điều hành hoặc ứng dụng quản lý", "Lo gestionan el sistema o las apps", "Gerenciado pelo sistema ou por apps", "Wird vom System oder von Apps verwaltet", "Géré par le système ou les apps"],
+})) {
+  UI_MESSAGES_EN[key] = en;
+  if (typeof UI_TRANSLATIONS !== "undefined") UI_TRANSLATIONS[key] = rest;
+  ["zh-Hans", "zh-Hant", "ko", "vi", "es", "pt-BR", "de", "fr"].forEach((lang, i) => {
+    if (UI_MESSAGES[lang]) UI_MESSAGES[lang][key] = rest[i];
+  });
+}
