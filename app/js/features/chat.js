@@ -1060,6 +1060,7 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
   if (m.role === "openai_key_form") return chatOpenAIKeyFormHtml(m);
   if (m.role === "toolerr") return `<div class="chat-tool err">${I.alert}<span>${esc(m.text)}</span></div>`;
   if (m.role === "error") {
+    if (m.event) m.text ??= chatFailureText(m.event) || tr("失敗しました");   // read back from the history
     if (clIsCodex(agent) && codexManagedPreferencesError(m.text)) {
       const restart = canRestartDayShirube() ? `<button type="button" class="btn sm" data-srv-restart>${tr("サーバーを再起動")}</button>` : "";
       return `<div class="readonly-note">${I.alert}<span>${tr("Codex が Mac の管理設定を読み込めませんでした")}</span>${restart}</div>`;

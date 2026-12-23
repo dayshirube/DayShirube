@@ -265,6 +265,23 @@ def chat_sessions_list() -> list[dict]:
 
 
 def _chat_native_history(sid: str, agent: str, *, compactions: bool = False) -> list[dict]:
+    """The conversation, with the notices of replies that failed (tools/chat_notices.py)."""
+    import chat_notices
+    return chat_notices.merge(CHAT_LOGS, sid, _chat_transcript(sid, agent, compactions=compactions))
+
+
+def _chat_keep_notice(job: dict, event: dict) -> None:
+    sid = job.get("native")
+    if not sid:
+        return
+    import chat_notices
+    try:
+        chat_notices.add(CHAT_LOGS, sid, _chat_transcript(sid, job.get("agent") or "claude"), event)
+    except (OSError, ValueError) as exc:
+        sys.stderr.write(f"Could not keep the notice of a failed reply: {type(exc).__name__}\n")
+
+
+def _chat_transcript(sid: str, agent: str, *, compactions: bool = False) -> list[dict]:
     """過去のやりとり（会話ログから、本人の発言と Claude の文章・使ったツール）"""
     import json
     if not re.match(r"^[0-9a-f-]{36}$", sid or ""):
@@ -1019,6 +1036,7 @@ def _chat_emit_done(job: dict, event: dict) -> None:
         event = {**event, "ok": False, "stopped": True, "text": None}
     elif not event.get("ok"):
         event = _chat_exit_notice(event)
+        _chat_keep_notice(job, event)
     if job.get("effects"):
         complete = bool(event.get("ok")) and not any(event.get(k) for k in ("blocked", "stopped", "interrupted"))
         if items := job["effects"].finish(completed=complete):

@@ -13,6 +13,7 @@ from itertools import islice
 import os
 from pathlib import Path
 import re
+import shlex
 
 import command_words
 from env_values import NOT_FILES, SAMPLE
@@ -136,6 +137,19 @@ def _command(command: str, cwd: Path, depth: int = 0) -> list[Path]:
     return found
 
 
+def _unwrapped(command: str) -> str:
+    """Codex asks about `<command>` and then reports it as `/bin/zsh -lc '<command>'`. Judge both as the same text:
+    otherwise a script inside the quotes looks like a redirect, and the reply stops without a card."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return command
+    if len(words) == 3 and re.split(r"[/\\]", words[0])[-1].lower().removesuffix(".exe") in command_words._SHELLS \
+            and re.fullmatch(r"-l?c|-command", words[1], re.I):
+        return words[2]
+    return command
+
+
 def touched(name: str, inp: dict, cwd) -> list[Path]:
     """Key files this call would show to the AI."""
     cwd = Path(cwd or Path.cwd())
@@ -146,7 +160,7 @@ def touched(name: str, inp: dict, cwd) -> list[Path]:
         if inp.get("glob"):
             found += _find(str(inp["glob"]), Path(str(inp.get("path") or cwd)))
     elif name in ("Bash", "PowerShell", "Monitor"):
-        found = _command(str(inp.get("command") or ""), cwd)
+        found = _command(_unwrapped(str(inp.get("command") or "")), cwd)
     else:
         return []
     return list(dict.fromkeys(found))

@@ -84,6 +84,9 @@ class Chat(unittest.TestCase):
             self.start()
             self.wait(lambda: self.job["done"])
         self.assertIn("を読んでよい", self.job["blocked"])
+        for _ in range(2):   # the notice is still there when the conversation is opened again
+            last = base.tasks._chat_native_history(base.SESSION, "codex")[-1]
+            self.assertEqual((last["role"], last["event"]["text"]), ("error", self.job["blocked"]))
 
 
 if __name__ == "__main__":

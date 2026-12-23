@@ -295,11 +295,12 @@ async function loadHistory(sid, run) {
   const h = await api("/api/chat?" + query);
   if (M.chat.sid !== sid) return;
   // Keep browser activity and file changes; other tool history stays collapsed out of the log.
-  M.msgs = (h.history || []).filter((m) => ["user", "assistant", "compaction"].includes(m.role) || (m.role === "image" && m.paths?.length) || mobileQuotaSource(m.reason) || m.role === "tool").map((m) =>
+  M.msgs = (h.history || []).filter((m) => ["user", "assistant", "compaction", "error"].includes(m.role) || (m.role === "image" && m.paths?.length) || mobileQuotaSource(m.reason) || m.role === "tool").map((m) =>
     m.role === "tool" ? { role: "tool", name: m.name, path: m.path, hide: !isChatBrowserTool(m) }
       : m.role === "image" ? { role: "image", paths: m.paths }
       : m.role === "handoff" ? { role: "meta", text: mobileQuotaHandoff(m) }
       : m.role === "compaction" ? { role: "compaction" }
+      : m.role === "error" ? { role: "err", text: chatFailureText(m.event || {}) || tr("失敗しました") }
       : { role: m.role === "user" ? "user" : "ai", text: m.text || "", nimg: m.nimg || 0, ...(m.img_paths?.length ? { imgs: m.img_paths.map(mchatImg) } : {}) });
   M.histSid = sid; mcacheChat(sid, M.msgs);
 }

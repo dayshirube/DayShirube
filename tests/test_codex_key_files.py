@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import sys
 import tempfile
@@ -96,6 +97,19 @@ class Asking(Base):
         self.assertIsNone(guard.key_file(elsewhere))         # this command had its card
         with patch.object(codex_key_files, "SEEN_WAIT", 0.05):
             self.assertIn("を読んでよい", guard.key_file({**elsewhere, "command": "head .env.local"}))
+
+    def test_the_hook_and_the_report_judge_the_same_text(self):
+        """Codex reports the command inside `/bin/zsh -lc '...'`. The quotes must not turn a script into a redirect."""
+        guard = harness.ChatGuard(self.ws)
+        asker = self.bind(codex_key_files.Asker())
+        guard.key_asked = asker.saw
+        script = "cat > a.py <<'PY'\nif self.a < self.key:\n    pass\nPY"
+        self.assertEqual(self.ask(asker, script), {})
+        event = {"k": "tool", "name": "Bash", "cwd": str(self.ws)}
+        with patch.object(codex_key_files, "SEEN_WAIT", 0.05):
+            self.assertIsNone(guard.key_file({**event, "command": "/bin/zsh -lc " + shlex.quote(script)}))
+            for command in ("cat < .env.local", "python3 - <<'PY'\nopen('.env.local')\nPY", "cd . && cat .env.local"):
+                self.assertIn("を読んでよい", guard.key_file({**event, "command": "/bin/zsh -lc " + shlex.quote(command)}))
 
     def test_a_failing_hook_refuses(self):
         def run(**env):
