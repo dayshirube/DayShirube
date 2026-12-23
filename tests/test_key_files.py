@@ -67,6 +67,20 @@ class KeyFiles(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.names("Bash", {"command": command}), [])
 
+    def test_an_attribute_in_a_program_is_not_a_file(self):
+        code = ("rg -n -e 'self.key' tools", "python3 - <<'E'\nx.replace('event.key', 'y')\nE", "sed -n -e 's/self.key/x/p' a.py")
+        for command in code:
+            with self.subTest(command=command):
+                self.assertEqual(self.names("Bash", {"command": command}), [])
+        # A missing file with any other name, or in a folder, still asks
+        for command, want in (("cat server.key", ["server.key"]), ("cat certs/self.key", ["self.key"]),
+                              ("python3 -c \"open('server.key')\"", ["server.key"]), ("cat self.key .env", [".env"])):
+            with self.subTest(command=command):
+                self.assertEqual(self.names("Bash", {"command": command}), want)
+        (self.ws / "self.key").write_text(PRIVATE)
+        self.assertEqual(self.names("Bash", {"command": "cat self.key"}), ["self.key"])
+        self.assertEqual(self.names("Bash", {"command": code[0]}), ["self.key"])
+
     def test_file_tools(self):
         self.assertEqual(self.names("Read", {"file_path": str(self.ws / ".env")}), [".env"])
         self.assertEqual(self.names("Read", {"file_path": str(self.ws / "README.md")}), [])

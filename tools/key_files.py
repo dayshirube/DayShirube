@@ -28,6 +28,9 @@ _NAMES = re.compile(
     r"|id_(?:rsa|dsa|ecdsa|ed25519)(?:_[\w-]+)?|\.netrc|_netrc|\.pypirc|\.pgpass|\.git-credentials"
     r"|credentials\.json|service[-_]?account[\w-]*\.json|client_secret[\w.-]*\.json", re.I)
 _MAYBE_PUBLIC = (".pem", ".key")   # certificates and public keys, and Keynote slides
+# An attribute in a program (self.key) unless a file really has that name. Other missing names still ask, because the
+# command may run in another folder or on another computer.
+_ATTRIBUTE = re.compile(r"(?:self|this|cls|e|ev|evt|event|item|entry|row)\.key")
 
 # Programs that name a file without showing what is in it.
 _QUIET = {"ls", "rm", "test", "[", "[[", "chmod", "chown", "touch", "mkdir", "rmdir", "echo", "printf", "stat", "du",
@@ -65,6 +68,8 @@ def _key(text: str, cwd: Path) -> Path | None:
     except (OSError, RuntimeError, ValueError):
         real = path
     if not any(map(is_key_name, (name, real.name))):
+        return None
+    if _ATTRIBUTE.fullmatch(text) and not os.path.lexists(path):
         return None
     if real.is_dir() or real.suffix.lower() in _MAYBE_PUBLIC and not _holds_key(real):
         return None
