@@ -47,14 +47,10 @@ def _ws() -> Path:
 
 def _rules() -> str:
     """本体の共通ルールから、時間割の組み方と daily の書式だけを抜き出す。"""
-    t = (HERE.parent / "rules" / "BRIDGE.md").read_text(encoding="utf-8")
-    out = []
-    for head in ("## 時間割の組み方", "## daily ファイルの書式"):
-        i = t.find(head)
-        if i >= 0:
-            j = t.find("\n## ", i + 3)
-            out.append(t[i:j if j > 0 else None].strip())
-    return "\n\n".join(out)
+    path = HERE.parent / "rules" / "topics" / "planning.md"
+    text = path.read_text(encoding="utf-8")
+    # The daily template itself contains second-level headings.
+    return text[text.index("## 時間割の組み方"):].strip()
 
 
 def _section(md: str, head: str) -> str:

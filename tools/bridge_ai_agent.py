@@ -391,27 +391,21 @@ def _ws_rules(ws: Path) -> str:
     return t[:20000]
 
 
-# 秘書の仕事に使わない章（画面・本体の更新・コードの閲覧など）。rules="core" のときは省き、必要なら app:rules/BRIDGE.md を読ませる
-SKIP_SECTIONS = ("# 3. ③ 窓", "## 本体の更新", "## 使っている部品の版", "## 画面での操作の扱い", "## 作業フォルダの共通の型",
-                 "## フォルダ連携", "## チーム運営", "### AI 管理画面", "## コードの閲覧", "### Bridge を開くブラウザ", "### 複数フォルダの資料一覧")
-
-
 def bridge_rules(rules: str = "core") -> str:
-    """rules: "full", "core" (without the screen chapters) or "records" (only the basics and the data chapter)."""
-    t = (APP / "rules" / "BRIDGE.md").read_text(encoding="utf-8")
+    """Keep the shared safeguards in every mode. Load other topics on demand."""
+    root = APP / "rules"
+    common = (root / "BRIDGE.md").read_text(encoding="utf-8")
     if rules == "full":
-        return "# 共通ルール（rules/BRIDGE.md）\n" + t
-    if rules == "records":
-        chapters = re.split(r"(?m)^(?=# (?:DayShirube|\d\.))", t)
-        return ("# 共通ルール（rules/BRIDGE.md のうち基本と記録の章。ほかの章は `read app:rules/BRIDGE.md` で読む）\n"
-                + "".join(c for c in chapters if c.startswith(("# DayShirube", "# 1."))))
-    parts = re.split(r"(?m)^(?=#{1,3} )", t)
-    keep = [x for x in parts if not x.startswith(SKIP_SECTIONS)]
-    return ("# 共通ルール（rules/BRIDGE.md の抜粋。画面・本体の更新・作業フォルダの型・チーム運営などの章は "
-            "`read app:rules/BRIDGE.md` で読む）\n" + "".join(keep))
+        paths = sorted((root / "topics").glob("*.md"))
+    else:
+        names = ["data", "tasks"]
+        if rules != "records":
+            names.extend(["daily", "planning", "notes", "skills"])
+        paths = [root / "topics" / (name + ".md") for name in names]
+    return "\n\n".join([common, *(p.read_text(encoding="utf-8") for p in paths)])
 
 
-MAX_CONTEXT = 48000   # 中継に送る参考情報の上限（文字数。入口の ai_agent.MAX_CONTEXT と同じ）
+MAX_CONTEXT = 48000   # Match the relay context limit.
 
 
 def instructions(ws: Path, system: str = "", language: str = "ja", rules: str = "core", core: bool = True, *, cwd: Path | None = None) -> str:
