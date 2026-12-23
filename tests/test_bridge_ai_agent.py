@@ -374,6 +374,7 @@ class JournalSandboxTest(unittest.TestCase):
         root = Path(tmp.name).resolve()
         self.ws = root / "workspace"
         self.cwd = root / "project"
+        self.ws.mkdir()
         self.cwd.mkdir()
         (self.cwd / "fixture.md").write_text("# Fixture\n\n## Slide\n\nFixture content\n")
         with mock.patch.object(journal_owner, "authenticate"):
