@@ -75,7 +75,21 @@ def serve(port: int = 8765) -> None:
                           url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
 
     monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform == "darwin" else None
-    disk = pc_disk.Disk(GEN)
+
+    def notify_disk(event):
+        profile = load_profile()
+        _, notifier = _notifier(profile.get("preferences") or {})
+        if notifier:
+            import server_text
+            say = partial(server_text.say, load_ui()["language"])
+            free, grown = (f"{event[k] / 1048576:.0f}" for k in ("free", "grown"))
+            low = event["reason"] == "low"
+            notifier.show(say("ディスクの空きが少なくなっています") if low else say("ディスクの使用量が増えています"),
+                          say("空きは {n} GB です。減らせるものを確かめられます。", n=free) if low else
+                          say("前回の測定から {n} GB 増えました。減らせるものを確かめられます。", n=grown),
+                          url=f"http://localhost:{port}/#/pc-disk", tag="dayshirube-pc-disk")
+
+    disk = pc_disk.Disk(GEN, ROOT, notify_disk)
 
     import phone_ai
     phone_requests = phone_ai.PhoneAI(chat_agents, chat_start_request, chat_poll, chat_stop, _CHAT_LOCK,
@@ -1128,6 +1142,10 @@ def serve(port: int = 8765) -> None:
                         disk.start()
                     elif req.get("action") == "reveal":
                         disk.reveal(str(req.get("path") or ""))
+                    elif req.get("action") == "keep" and type(req.get("on")) is bool:
+                        disk.keep(str(req.get("path") or ""), req["on"])
+                    elif req.get("action") == "auto" and type(req.get("on")) is bool:
+                        disk.choices.set_auto(req["on"])
                     else:
                         raise ValueError("Unknown action")
                 self._json(200, disk.view((parse_qs(u.query).get("path") or [""])[0]))
@@ -1571,6 +1589,12 @@ def serve(port: int = 8765) -> None:
                         chat_approve_answer(str(req.get("job") or ""), str(req.get("id") or ""), req.get("allow") is True,
                                             remember=remember, via="phone" if self.headers.get("X-Bridge-Remote") else "pc" if self._term_ok() else "")
                         return self._json(200, {"ok": True})
+                    if req.get("action") == "screen-phase":   # wait for the person, or start (tools/chat_screen.py)
+                        if self.headers.get("X-Bridge-Remote"):
+                            return self._json(403, {"error": "画面の操作は PC の画面だけで行います"})
+                        import chat_screen
+                        ok = chat_screen.job_phase(CHAT_JOBS.get(str(req.get("job") or "")), str(req.get("id") or ""), str(req.get("phase") or ""))
+                        return self._json(200, {"ok": ok})
                     if req.get("action") == "screen-result":   # the right panel ran what the AI asked (tools/chat_screen.py)
                         if self.headers.get("X-Bridge-Remote"):
                             return self._json(403, {"error": "画面の操作は PC の画面だけで行います"})
@@ -1730,10 +1754,12 @@ def serve(port: int = 8765) -> None:
                 if not self._local_ok() or self.headers.get("X-Focus") != "1":
                     return self._json(403, {"error": "forbidden"})
                 try:
-                    import secrets_vault
+                    import secret_env, secrets_vault
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     try:
-                        res = secrets_vault.action(DATA, req, MEMO_DIR)
+                        res = secrets_vault.action(DATA, req, MEMO_DIR, env_roots=[f["path"] for f in work_folders() if f.get("path")])
+                    except secret_env.Exists as ex:   # the screen asks, then calls again with env.replace
+                        return self._json(409, {"error": str(ex), "exists": True})
                     except secrets_vault.Locked as ex:   # 画面はパスワードを聞いて、もう一度呼ぶ
                         return self._json(423, {"error": str(ex), "locked": True})
                     if req.get("action") in ("get", "unlock", "lock", "lock-set", "lock-off"):
@@ -2498,6 +2524,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=plan_notify_loop, daemon=True).start()   # 計画の通知（OS の通知。preferences.notify_os のときだけ鳴る）
         if monitor is not None:
             threading.Thread(target=monitor.run, name="pc-monitor", daemon=True).start()
+        threading.Thread(target=disk.run, name="pc-disk-weekly", daemon=True).start()
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         import cli_updates

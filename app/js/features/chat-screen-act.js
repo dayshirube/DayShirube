@@ -1,8 +1,9 @@
-/* PC chat screen requests after consent. Only foreground actions may switch chats or use the drawer. */
+/* PC chat screen requests after consent. Actions use the drawer of the chat the person is looking at, and wait until then. */
 "use strict";
 
 const chatScreenAct = (() => {
   const FRESH_SECONDS = 20;   // a reloaded page replays old events: those are not run again
+  const HOLD_TICK = 400;
   const OFF_GROUPS = new Set(["chat", "settings", "packs", "claude", "pc"]);
   const done = new Set();
 
@@ -99,6 +100,13 @@ const chatScreenAct = (() => {
 
   const paneOf = (run) => run.sid ? CH.panes.findIndex((p) => p.cur === run.sid) : paneOfMsgs(run.msgs);
 
+  // The person is looking at this conversation.
+  const front = (run) => document.visibilityState === "visible" && route() === "chat" && paneOf(run) >= 0 && CH.ap === paneOf(run);
+
+  const phase = (run, e, name) => api("/api/chat", { action: "screen-phase", job: run.job, id: e.id, phase: name })
+    .then((r) => r?.ok === true, () => false);
+
+  /** Only the person's press on the notice moves them to the conversation. */
   async function bringChat(run) {
     // The hash changes synchronously, but boot.js closes the old drawer on hashchange.
     if (route() !== "chat") {
@@ -107,29 +115,62 @@ const chatScreenAct = (() => {
         location.hash = "#/chat";
       });
     }
-    if (route() !== "chat" || document.visibilityState !== "visible" || !chatDockFits()) return;
     const pane = paneOf(run);
-    if (pane < 0 && run.sid) await chatOpen(run.sid);
-    else if (pane >= 0 && CH.ap !== pane) await chatActivate(pane);
+    if (pane >= 0) await chatActivate(pane);
+    else if (run.sid) await chatOpen(run.sid);
   }
 
+  function mark(run, id) {
+    if (id) run.screenHold = id; else delete run.screenHold;
+    if (typeof chatPaintSoft === "function") chatPaintSoft();
+  }
+
+  /** Never pull the person out of what they are doing: tell them once, and wait until they open the conversation. */
+  async function untilFront(run, e) {
+    if (front(run)) return true;
+    if (!(await phase(run, e, "hold"))) return false;
+    mark(run, e.id);
+    const title = (chatSess(run.sid)?.title || run.title || tr("会話")).slice(0, 30);
+    toast(tr("画面の操作を待っています: {0}", { 0: title }), "ok", { label: tr("開く"), lead: "", run: () => bringChat(run) });
+    try {
+      for (let tick = 1, seen = 0; ; tick++) {
+        await new Promise((r) => setTimeout(r, HOLD_TICK));
+        if (!CH.runs[run.job]) return false;
+        seen = front(run) ? seen + 1 : 0;
+        if (seen > 1) return true;   // two looks in a row: the panel has finished switching conversations
+        if (tick % 12 === 0 && !(await phase(run, e, "held"))) return false;   // given up, or another window took it
+      }
+    } finally { if (run.screenHold === e.id) mark(run); }
+  }
+
+  /** A website can be opened, read and filled without the person being there. Pointing at a button needs them. */
+  const outOfSight = async (run, e) => e.k === "screen-web" && e.op !== "web-review" && !front(run) && await chatWebAssist.background();
+
   async function foreground(run, e) {
-    if (paneOf(run) < 0 && (!run.sid || !chatDockFits())) return;
-    if (chatDockFits()) await bringChat(run);
-    if (document.visibilityState !== "visible") return;
     if (!chatDockFits()) return { error: "窓の幅が狭いか「画面を並べる」の表示中のため、右に画面を開けません。窓を広げるか並べる表示を閉じてもらってから、もう一度試してください" };
-    if (route() !== "chat" || CH.ap !== paneOf(run)) return { error: "この会話の画面に切り替えられませんでした" };
-    return perform(e, run.job);
+    return e.k === "screen-web" ? chatWebAssist(e, run) : perform(e, run.job);
   }
 
   async function event(run, e) {
-    if (done.has(e.id) || Date.now() / 1000 - (+e.at || 0) > FRESH_SECONDS) return;
+    if (done.has(e.id)) return;
     done.add(e.id);
-    if (typeof paneOfMsgs !== "function" || document.visibilityState !== "visible") return;
+    if (typeof paneOfMsgs !== "function") return;
+    const behind = await outOfSight(run, e);   // also while the person is in another app
+    if (!behind && document.visibilityState !== "visible") return;
     if (COLUMN_FRAME || (e.k === "screen-inspect") !== (e.op === "inspect")) return;
+    // An old event is a replay after a reload. Only one that is still waiting for the person goes on.
+    const old = Date.now() / 1000 - (+e.at || 0) > FRESH_SECONDS;
+    if (old && (e.op === "inspect" || !(await phase(run, e, "held")))) return;
     let result;
     try {
-      result = e.op === "inspect" ? await inspect(e) : await foreground(run, e);
+      if (e.op === "inspect") result = await inspect(e);
+      else if (behind) {
+        if (!(await phase(run, e, "start"))) return;
+        result = await chatWebAssist(e, run, true);
+      } else {
+        if (!(await untilFront(run, e)) || !(await phase(run, e, "start"))) return;
+        result = await foreground(run, e);
+      }
     } catch (error) { result = { error: error.message || String(error) }; }
     if (!result) return;
     try { await api("/api/chat", { action: "screen-result", job: run.job, id: e.id, result }); } catch { /* the conversation ended */ }

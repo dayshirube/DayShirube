@@ -163,6 +163,7 @@ function chatReplyHtml(body, cwd, complete) {
   if (typeof chatChoicesDom === "function") chatChoicesDom(template.content, complete);   // 選択肢のボタン（chat-choices.js）
   if (typeof screenPoint !== "undefined") screenPoint.decorate(template.content, complete);   // places on the Today screen (screen-point.js)
   if (typeof chatGuide !== "undefined") chatGuide.dom(template.content, complete);   // guides that light up a place (chat-guide.js)
+  if (typeof chatSecret !== "undefined") chatSecret.dom(template.content, complete);   // the field for a token (chat-secret.js)
   chatChecklists(template.content);
   if (typeof chatDelegateDom === "function") chatDelegateDom(template.content, complete);   // AI からの依頼カード（chat-delegate-card.js）
   if (complete && typeof chatReview !== "undefined" && route() === "chat") chatReview.decorate(template.content);

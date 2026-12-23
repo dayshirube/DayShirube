@@ -11,7 +11,7 @@ function chatApproveEvent(msgs, run, e) {
     if (msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = msgs[msgs.length - 1];
     if (last?.role === "assistant" && last.live) { if (last.text) last.live = false; else msgs.pop(); }
-    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, keyFiles: e.key_files, hasCommand: e.has_command });
+    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, keyFiles: e.key_files, facts: e.facts, unsandboxed: e.unsandboxed, hasCommand: e.has_command });
   } else if (e.k === "approved") {
     const m = msgs.find((x) => x.role === "approve" && x.id === e.id);
     if (m) { m.answer = e.allow; m.expired = e.expired; m.remembered = e.remembered; m.busy = false; }
@@ -20,14 +20,17 @@ function chatApproveEvent(msgs, run, e) {
 function chatApproveHtml(m) {
   const open = m.answer === undefined && CH.runs[m.job];
   const tool = `<span class="chat-approve-tool">${esc(approvalToolName(m.name))}</span>`;
-  const preview = m.text ? `<code class="chat-approve-text">${esc(m.text)}</code>` : "";
   if (!open) {   // 答えたあとは、ツールの行と同じ小さな1行にする
     const [cls, icon, label] = m.answer === true ? ["ok", I.check, tr(m.remembered ? "許可を記憶しました" : "許可しました")]
       : m.expired ? ["ng", I.shield, tr("時間切れのため拒否しました")]
       : m.answer === false ? ["ng", I.shield, tr("拒否しました")]
       : ["", I.shield, tr("答えずに終わりました")];
-    return `<div class="chat-approve done ${cls}" data-approve-id="${esc(m.id)}">${icon}<span class="chat-approve-state">${label}</span>${tool}${preview}</div>`;
+    const what = m.note ? `<span class="chat-approve-what" dir="auto">${esc(m.note)}</span>`
+      : `${tool}${m.text ? `<code class="chat-approve-text">${esc(m.text)}</code>` : ""}`;
+    return `<div class="chat-approve done ${cls}" data-approve-id="${esc(m.id)}">${icon}<span class="chat-approve-state">${label}</span>${what}</div>`;
   }
+  const text = approvalPreview(m);
+  const preview = text ? `<code class="chat-approve-text">${esc(text)}</code>` : "";
   const data = `data-job="${esc(m.job)}" data-id="${esc(m.id)}" ${m.busy ? "disabled" : ""}`;
   const conversation = m.canRemember === "conversation";   // a destination after outside text (chat-outside.js), or a key file
   const rememberLabel = m.canRemember && (conversation && m.keyFiles ? tr("この会話では、表示されたファイルを次回から確認せずに読めます")

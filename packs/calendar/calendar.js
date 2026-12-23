@@ -33,6 +33,7 @@ function viewCalendar() {
       <div class="cal-num"><b class="${dayTone(d)}" title="${esc(holidayName(d))}">${d.getDate()}</b>${hol ? `<span class="cal-hol" title="${esc(holLabel(d).title)}">${holLabel(d).short}</span>` : mts.length ? `<span class="cal-mt" title="${tr("会議 {0}件", { 0: mts.length })}">${I.users}${mts.length}</span>` : ""}</div>
       ${pd_.map((p) => `<div class="cal-chip" style="--pc:${p.color}" title="${tr("{0}（大枠の期限）", { 0: esc(p.name) })}"><span class="dot"></span><span>${esc(p.short || p.name)} 〆</span></div>`).join("")}
       ${due.slice(0, 3).map((t) => `<div class="cal-chip" style="--pc:${t.project.color};${t.status === "done" ? "opacity:.5;text-decoration:line-through" : ""}" title="${esc(t.id)} ${esc(t.title)}"><span class="dot"></span><span>${esc(t.title)}</span></div>`).join("")}
+      ${secretDueChips(d)}
       ${due.length > 3 ? `<div class="cal-more">${tr("+{0}件", { 0: due.length - 3 })}</div>` : ""}
       ${googleEvents.slice(0, 2).map((e) => `<div class="cal-chip" title="${tr("{0}（Google カレンダー）", { 0: esc((e.start ? `${e.start}–${e.end} ` : (tr("終日") + " ")) + e.title) })}">${I.cal}<span>${e.start ? esc(e.start) + " " : ""}${esc(e.title)}</span></div>`).join("")}
       ${subscribed.slice(0, 2).map((event) => `<div class="cal-chip" title="${esc(event.source)}">

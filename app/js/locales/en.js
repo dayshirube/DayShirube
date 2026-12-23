@@ -2,6 +2,12 @@
 "use strict";
 
 const UI_MESSAGES_EN = {
+  "画面の操作を待っています: {0}": "Waiting to use the screen: {0}",
+  "開くと画面を操作します": "Open to let AI use the screen",
+  "このサイトを開き、この依頼の間は、本文と操作項目をAIに渡します。ログイン状態や個人情報を含むことがあります。": "Open this site and share its text and controls with AI for this request. They may include signed-in or personal information.",
+  "この依頼の間、このサイトの本文と操作項目をAIに渡します。個人情報を含むことがあります。": "Share this site’s text and controls with AI for this request. They may contain personal information.",
+  "このサイトの空欄に入力します。入力した時点でサイトに送られることがあります。": "Fill an empty field. The site may receive the text immediately.",
+  "このサイトの項目を強調します。AIは押しません。": "Highlight this control. AI will not click it.",
   "単価不明": "Price unknown",
   "単価不明の利用を含みます": "Includes usage with unknown pricing",
   "秘密の保管庫にある OpenAI の API キーを読み込めず、DayShirube Cloud にも接続されていません。": "The OpenAI API key could not be read from the vault, and DayShirube Cloud is not connected.",

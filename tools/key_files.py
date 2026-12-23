@@ -1,7 +1,7 @@
 """Files that usually hold keys or connection details (.env, private keys, .tfvars): ask before an AI reads one.
 
-Claude chats ask on the approval card (chat_outside.Guard, through its PreToolUse hook). The other AIs run a
-command before DayShirube can ask, so ChatGuard stops the reply; a line saying "<name> を読んでよい" in the
+Claude and Codex chats ask on the approval card, through a PreToolUse hook (chat_outside.Guard, codex_key_files.py).
+The other AIs run a command before DayShirube can ask, so ChatGuard stops the reply; a line saying "<name> を読んでよい" in the
 user's own message lets that file through for the turn.
 
 Only names visible in the call are noticed. A program that opens such a file by itself is not.

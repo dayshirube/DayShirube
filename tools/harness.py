@@ -397,6 +397,7 @@ class ChatGuard:
         self.protection = Protection(ws, self.h["protect"])
         self.on_block = None
         self.message = ""   # the user's own message of this turn, which may let a key file through
+        self.key_asked = None   # codex_key_files.Asker.saw: the person was asked on the card, so the reply goes on
         self.check_state = None
         self.before = self._snap(self.h["after_edit"])
 
@@ -460,8 +461,9 @@ class ChatGuard:
         name, text = ev.get("name"), str(ev.get("command") or ev.get("path") or ev.get("text") or "")
         files = key_files.touched(name, {"command": text, "path": text}, ev.get("cwd") or self.ws)
         allowed = key_files.allowed_in(self.message)
-        names = list(dict.fromkeys(f.name for f in files if f.name not in allowed))
-        if not names:
+        files = [f for f in files if f.name not in allowed]
+        names = list(dict.fromkeys(f.name for f in files))
+        if not names or self.key_asked and self.key_asked(files, text):
             return None
         if self.on_block:
             self.on_block("key_file", name)

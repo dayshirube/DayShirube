@@ -23,7 +23,7 @@ DayShirube is **a screen for running your workday with AI as your assistant**. T
 ]}
 ```
 
-> **If you forget to wrap up**, a tentative schedule is made from due dates and priorities. Press **Looks good** to accept it, or **Fix with AI** to adjust it. If **Enable editing** appears, press that first.
+> **If you forget to wrap up**, a tentative schedule is made from due dates and priorities. Press **Looks good** to accept it, or **Fix with AI** to adjust it.
 
 > **If you work at night or early in the morning**, ask something like “Count 8 pm to 11 pm as working time too.”
 

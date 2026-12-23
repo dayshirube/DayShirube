@@ -50,6 +50,10 @@ function mchatHtml(html, cwd, done) {
       const { ask, opts } = mchatChoices(src); if (!opts.length) return;
       box.className = "m-choices";
       box.innerHTML = `${ask ? `<p>${esc(ask)}</p>` : ""}${opts.map((o) => `<button type="button" class="m-choice" data-hint="${esc(o)}" ${done ? "" : "disabled"}>${esc(o)}</button>`).join("")}`;
+    } else if (lang === "secret") {   // the vault opens on the PC only
+      let name; try { name = JSON.parse(src).name; } catch { return; }
+      if (typeof name !== "string") return;
+      box.className = "m-choices"; box.innerHTML = `<p>${esc(tr("🔒{0} の入力欄は、PC の画面に出ます。", { 0: name.slice(0, 60) }))}</p>`;
     } else if (lang === "svg") {
       box.className = "m-pv"; box.innerHTML = `<img class="m-zoomable" alt="${tr("SVG のプレビュー")}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}">`;
     } else if (lang === "csv" || lang === "tsv") {

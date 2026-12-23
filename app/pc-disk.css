@@ -3,7 +3,7 @@
 .pc-disk-progress i { transition: width .8s var(--ease); }
 .pc-disk-note { margin: 12px 0 0; color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
 .pc-disk-list { list-style: none; margin: 8px 0 0; padding: 0; }
-.pc-disk-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 210px) minmax(60px, 1fr) 84px 30px; gap: 12px; align-items: center; padding: 7px 0; font-size: calc(13px * var(--fs, 1)); }
+.pc-disk-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 210px) minmax(60px, 1fr) 84px 30px 30px; gap: 12px; align-items: center; padding: 7px 0; font-size: calc(13px * var(--fs, 1)); }
 .pc-disk-row + .pc-disk-row { border-top: 1px solid var(--line); }
 .pc-disk-row.rest { color: var(--ink-2); }
 .pc-disk-row.rest b { font-weight: 500; }
@@ -17,6 +17,8 @@ button.pc-disk-name:hover b { color: var(--accent); }
 .pc-disk-size strong { font-weight: 600; white-space: nowrap; }
 .pc-disk-size small { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
 .pc-disk-size small.up { color: var(--serious); }
+.pc-disk-keep[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.pc-overview .pc-monitor-toggle { margin-left: auto; }
 .pc-disk-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 10px; font-size: calc(13px * var(--fs, 1)); }
 .pc-disk-trail button { padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .pc-disk-trail button:hover { background: var(--accent-soft); }
@@ -24,10 +26,11 @@ button.pc-disk-name:hover b { color: var(--accent); }
 .pc-disk-trail span { padding: 2px 4px; font-weight: 600; }
 .pc-metric-link { display: inline-block; margin-top: 2px; font-size: calc(12px * var(--fs, 1)); color: var(--accent); }
 @media (max-width: 760px) {
-  .pc-disk-row { grid-template-columns: minmax(0, 1fr) auto 30px; gap: 4px 10px; }
+  .pc-disk-row { grid-template-columns: minmax(0, 1fr) auto 30px 30px; gap: 4px 10px; }
   .pc-disk-name { grid-column: 1; }
   .pc-disk-size { grid-column: 2; grid-row: 1; }
-  .pc-disk-row > .icon-btn { grid-column: 3; grid-row: 1; }
+  .pc-disk-row > .icon-btn { grid-column: 4; grid-row: 1; }
+  .pc-disk-row > .pc-disk-keep { grid-column: 3; }
   .pc-disk-tags { grid-column: 1 / -1; grid-row: 2; }
   .pc-disk-bar { grid-column: 1 / -1; grid-row: 3; }
   .pc-disk-tags:empty { display: none; }

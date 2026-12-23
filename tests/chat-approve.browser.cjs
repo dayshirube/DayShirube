@@ -112,7 +112,28 @@ const launchChromium = require('./browser-launch.cjs');
     const otherCard = page.locator('[data-approve-id="r2"]');
     await otherCard.getByText('other-tool …', { exact: true }).waitFor();
     await otherCard.getByText('この操作の内容は、コマンドからは自動で判定できません。', { exact: true }).waitFor();
-    await card.getByText('AI の説明：' + ask.note, { exact: true }).waitFor();
+    assert.deepEqual(await card.locator('.approve-say > *').allTextContents(), ['AI の説明', ask.note]);
+    // The files and destinations found in the command, with the ones to look at first.
+    await page.evaluate(job => {
+      const box = document.createElement('div');
+      box.id = 'facts-card';
+      box.style.cssText = 'position:fixed;top:0;left:0;width:560px;z-index:9999';
+      box.innerHTML = chatApproveHtml({ job, id: 'facts', name: 'Bash', text: 'cd …', note: 'サイトを公開し、古い版を片付ける', hasCommand: true,
+        unsandboxed: true, outside: ['Web'], effects: ['外部へ送信・公開する操作が含まれています。'], facts: [
+          { k: 'send', strong: true, items: [{ s: 'GitHub などへ push（{0}）', a: ['origin main'] }] },
+          { k: 'run', items: [{ t: 'tools/site.py', d: 'サイトを <dist> に組み立てる' }], more: 2 }] });
+      document.body.append(box);
+    }, job);
+    const factsCard = page.locator('#facts-card .chat-approve.open');
+    assert.deepEqual(await factsCard.locator('.approve-facts li').allTextContents(),
+      ['外に送信GitHub などへ push（origin main）', '実行tools/site.pyサイトを <dist> に組み立てるほか2件']);
+    assert.equal(await factsCard.locator('li.strong').count(), 1);
+    assert.equal(await factsCard.locator('.chat-approve-text, .chat-approve-summary').count(), 0);
+    assert.equal(await factsCard.locator('.approve-why').textContent(),
+      '確認する理由：外の文章（Web 検索など）を読んだ会話で、書き込み先や通信先の制限の外で動かすため');
+    assert.equal(await factsCard.locator('dist').count(), 0);   // shown as text
+    if (process.argv[7]) await factsCard.screenshot({ path: process.argv[7] });
+    await page.evaluate(() => document.getElementById('facts-card').remove());
     // A sandboxed command asking for a new host. Rendered apart so the live chat does not scroll.
     await page.evaluate(job => {
       const box = document.createElement('div');

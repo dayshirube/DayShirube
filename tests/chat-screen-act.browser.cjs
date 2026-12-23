@@ -35,13 +35,19 @@ const launch = require("./browser-launch.cjs");
     }
 
     let serial = 0;
-    async function send(op) {
+    async function send(op, meanwhile) {
       const id = "screen-" + ++serial;
-      const posted = page.waitForRequest(req => req.method() === "POST" &&
-        req.url().endsWith("/api/chat") && req.postDataJSON()?.id === id);
+      const wait = action => page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/api/chat")
+        && req.postDataJSON()?.id === id && req.postDataJSON().action === action);
+      const posted = wait("screen-result"), held = meanwhile && wait("screen-phase");
+      posted.catch(() => {});
       await page.evaluate(({ id, op }) => {
         chatApply(CH.runs.job, { events: [{ k: "screen", id, at: Date.now() / 1000, ...op }], next: 1 });
       }, { id, op });
+      if (meanwhile) {
+        assert.equal((await held).postDataJSON().phase, "hold");
+        await meanwhile();
+      }
       const answer = (await posted).postDataJSON();
       assert.equal(answer.action, "screen-result");
       assert.equal(answer.job, "job");
@@ -104,7 +110,15 @@ const launch = require("./browser-launch.cjs");
     for (const [view, panes] of [["today", ["requested"]], ["today", ["other"]],
       ["chat", ["other"]], ["chat", ["other", "requested"]]]) {
       await restore(view, panes);
-      const opened = await send({ op: "open", screen: "today" });
+      const opened = await send({ op: "open", screen: "today" }, async () => {
+        // The person stays where they are until they press the notice.
+        await page.waitForSelector("#toast.show .toast-act");
+        await page.waitForTimeout(1000);
+        assert.deepEqual(await page.evaluate(() => [route(), CH.cur, drawer.classList.contains("open")]), [view, panes[0], false]);
+        if (view === "chat") assert.match(await page.locator('[data-chat-open="requested"]').innerText(), /開くと画面を操作します/);
+        if (process.env.HOLD_SHOT) await page.screenshot({ path: `${process.env.HOLD_SHOT}-${view}.png` });
+        await page.click("#toast .toast-act");
+      });
       assert.equal(opened.error, undefined);
       assert.match(opened.screen, /（today）/);
       assert.deepEqual(await page.evaluate(() => [route(), CH.cur, drawer.classList.contains("open")]),
@@ -116,8 +130,16 @@ const launch = require("./browser-launch.cjs");
     }
     await page.setViewportSize({ width: 800, height: 800 });
     await restore("today", ["requested"]);
-    assert.match((await send({ op: "open", screen: "today" })).error, /幅/);
-    assert.equal(await page.evaluate(() => route()), "today");
+    assert.match((await send({ op: "open", screen: "today" }, async () => {
+      assert.equal(await page.evaluate(() => route()), "today");
+      await page.evaluate(() => { location.hash = "#/chat"; });   // opening the chat without the notice works too
+    })).error, /幅/);
+    // A stopped conversation drops its waiting operation.
+    await restore("chat", ["other"]);
+    await page.evaluate(() => chatApply(CH.runs.job, { events: [{ k: "screen", id: "gone", at: Date.now() / 1000, op: "look" }], next: 1 }));
+    await page.waitForFunction(() => CH.runs.job.screenHold === "gone");
+    await page.evaluate(() => { window.gone = CH.runs.job; delete CH.runs.job; });
+    await page.waitForFunction(() => !window.gone.screenHold);
     assert.deepEqual(errors, []);
     console.log("chat screen switching: ok");
   } finally {

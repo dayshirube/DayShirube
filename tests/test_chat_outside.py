@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -176,6 +177,35 @@ class Marked(unittest.TestCase):
     def run_hook(self, env, event):
         return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event), text=True, capture_output=True,
                               env={**os.environ, **env})
+
+    @unittest.skipIf(os.name == "nt", "commands are always asked about on Windows")
+    def test_a_command_that_only_looks_needs_no_card(self):
+        approvals, kept = chat_approve.Approvals(self.events.append), []
+        approvals.outside = guard = self.guard()
+        approvals.history = lambda rid, state, **more: kept.append((state, more.get("via")))
+        guard.cwd = str(Path(__file__).resolve().parent)
+        look = {"command": "ls && grep -n x test_chat_outside.py | head -3", "dangerouslyDisableSandbox": True}
+
+        def cards(name, inp):
+            before = len(self.events)
+            thread = threading.Thread(target=approvals.request, args=(name, inp))
+            thread.start()
+            thread.join(.3)
+            asked = [e for e in self.events[before:] if e["k"] == "approve"]
+            for e in asked:
+                approvals.answer(e["id"], False)
+            thread.join(5)
+            return len(asked)
+        self.assertEqual(cards("Bash", look), 1)   # off unless the chat turns it on
+        approvals.look_from = guard
+        kept.clear()
+        with mock.patch.object(chat_approve.look_only, "_visible", return_value=True):
+            self.assertEqual(cards("Bash", look), 0)
+            self.assertEqual(kept, [("allowed", "look")])
+            for name, inp in (("Bash", {**look, "command": "ls; rm x"}), ("Bash", {**look, "command": "git push"}), ("Bash", {**look, "command": "cat .env"}),
+                              ("Bash", {**look, "unknown": 1}), ("PowerShell", look), ("SandboxNetworkAccess", {"host": "example.com"})):
+                with self.subTest(name=name, inp=inp):
+                    self.assertEqual(cards(name, inp), 1)
 
     @outside_sandbox
     def test_the_hook_process(self):

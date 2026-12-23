@@ -1,6 +1,8 @@
 # データ構成
 
 > 最終更新: 2026-12-23
+> 変更履歴: 2026-12-23 `data/pc-disk.json`（残しておく場所と自動測定）を追加
+> 変更履歴: 2026-12-23 保管庫の有効期限と `.env` への書き込みを追記
 > 変更履歴: 2026-12-23 個人 API キーでの DayShirube AI の作業費用の記録を追加
 > 変更履歴: 2026-12-23 PCの依頼結果を受け取った会話で確認まで続ける条件を追記
 > 変更履歴: 2026-12-22 チャット計測に質問を閉じた記録を追加
@@ -219,7 +221,7 @@ PC チャットの高精度音声入力で優先したい製品名・人名・�
 |---|---|
 | `data/launcher.private.yaml` | ランチャーの「自分用」。画面の編集モードで作る |
 | チャットと会計帳簿の秘密情報 | 各社の鍵、パスワード、接続 URL の中のパスワード、JSON の値、カード番号などを検出する（`tools/secret_patterns.py` の `PATTERNS`。変えたら `python3 tools/secrets_vault.py patterns` で画面用の `app/js/core/secret-patterns.js` を書き直す）。カード番号は検査数字の合うものだけで、4242… のようなテスト番号は除く。メモは秘密の保管庫への参照に変え、チャットは送信と履歴保存の前に伏せ字にする。仕訳の保存時は拒否し、既存の摘要・履歴はCSV出力時に伏せる。過去の保存内容を一括変更しない。 |
-| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`） |
+| `data/secrets.private.yaml` | 秘密の保管庫（トークン・パスワード・接続文字列）。メモには名前の参照だけが残る。日本語を含む名前は `🔒『審査用パスワード』` の形式で、従来の英数字の名前は `🔒review-password` の形式で記録する。権限 600。Mac はキーチェーン（`enc.v: 1`）、Windows（WSL）は現在の Windows ユーザーの DPAPI（`enc.v: 2`）で暗号化する（`tools/vault_crypt.py`）。画面用の任意のパスワードのハッシュと有効時間も `lock` に置く（`tools/secrets_vault.py`）。項目は値・補足 `note`・有効期限 `expires`（任意。YYYY-MM-DD）・作成と更新の日時。`/api/secrets` の `set` に `env: {file, key}` を付けるか `env` を呼ぶと、値を作業フォルダの `.env` にも書く（`tools/secret_env.py`。Git に入るファイル・見本・リンク・登録外の場所は断り、別の値があれば `replace` が付くまで 409）。書いた場所は `envs`（`{file, key}` の並び）に残り、値を変えると、前の値が入っている `.env` も新しい値にする（結果は `synced`。`done`・別の値 `exists`・行が無い `gone`＝以後は外す・`error`。`sync: false` で止める。`.env` に書けなくても保管庫は更新する） |
 | `data/passwords.private.yaml` | パスワードのパックの保管庫。画面（`packs/passwords/box.js`）が合言葉で封をした箱と版の番号だけを持ち、サーバー（`packs/passwords/server.py`）は合言葉も中身も受け取らない。合言葉→PBKDF2-SHA-256（65万回）の鍵でランダムなデータ鍵を包み、項目全体（名前・ID・URL・補足を含む）を AES-256-GCM で暗号化する。権限 600、Git と自動バックアップの対象外。控え `.dsvault` も同じ形式で、別の合言葉を使う |
 
 AI・AI ＋ Cloud の契約付与分と単発購入分は Cloud の Azure Table `Subscriptions` に利用者ID単位で保存します。契約期間、残高、利用予約、入金ごとの記録を持ちます。PC は `/me` から現在の残高を読み取ります。
@@ -240,6 +242,8 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `.bridge/skill_picks.jsonl` | スキル自動選択の記録（依頼の先頭120字を含む）。30日を過ぎた行は毎日整理する。Mac・Linux では追記と整理の前に既存ファイルも所有者だけが読み書きできる権限（0600）にする。設定できなければその依頼は記録せず、チャットを続ける。Windows 版は保存先のアクセス権に従う。 |
 | `.bridge/pc-monitor.sqlite3` | Mac の負荷監視のオン・オフ、直近24時間の CPU・メモリプレッシャー・スワップ使用量、検知時のプロセス名と数値。この PC だけに置く |
 | `.bridge/icons/` | ランチャーのアイコン（アプリは Windows のシェル・Mac の .app から、Web サイトは favicon）。`tasks.py icons`（全部取り直しは `--force`） |
+| `.bridge/pc-disk.json` | 画面の「PC → ディスク」の測定結果（50 MB 以上のフォルダのパスと大きさ、比べる前回分）。この PC だけに置く |
+| `data/pc-disk.json` | 「PC → ディスク」で決めたこと。`auto`（週1回の自動測定）と `keep`（残しておく場所。`~` で始まるパスごとに、決めたときの大きさ `kb`・日付 `at`・理由 `note`）。書き込みは画面か `tasks.py disk keep`・`unkeep` |
 | `.bridge/installed_apps.json`（Windows/WSL）、`.bridge/installed_apps_macos.json`（macOS） | 画面の「アプリ」の一覧、前回からの変化、確認済みの記録。`python3 tools/installed_apps.py <ワークスペース>` でも取り直せる |
 | `.bridge/code-notes/` | 資料の画面の「AI で説明を作る」の結果 |
 | `.bridge/notifications.sqlite3` の `ai_reset_sample` | 同一接続で期間が切り替わったとき、リセット前1時間以内の最後の観測値を記録。14日分を表示し、次回記録時に期限切れを削除。 |

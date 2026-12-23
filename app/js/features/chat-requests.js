@@ -71,6 +71,7 @@ function requestProgressText(sid) {
   const run = runOfSid(sid);
   if (!run) return tr("起動中…");
   if (chatWaitingApproval(run)) return tr("許可待ち");
+  if (run.screenHold) return tr("開くと画面を操作します");
   const label = (CHAT_PHASE[run.phase] || CHAT_PHASE.think)(run);
   if (run.phase === "tool" && run.ptext) return label + " · " + run.ptext;
   const last = run.msgs.at(-1);

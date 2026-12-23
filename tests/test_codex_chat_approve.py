@@ -75,8 +75,11 @@ if "test-screen" in message:
     assert token not in " ".join(sys.argv) and server["url"].endswith("/screen")
     assert "dayshirube_screen" in turn["params"]["input"][0]["text"]
     results = []
-    for n, args in enumerate([{"op": "inspect", "screen": "bookkeeping", "tabs": ["仕訳帳"]},
-                              {"op": "open", "screen": "today"}, {"op": "look"}]):
+    calls = [{"op": "inspect", "screen": "bookkeeping", "tabs": ["仕訳帳"]},
+             {"op": "open", "screen": "today"}, {"op": "look"}]
+    if "test-screen-web" in message:
+        calls = [{"op": "web-look", "url": "https://example.org"}]
+    for n, args in enumerate(calls):
         item = {"type": "mcpToolCall", "server": "dayshirube_screen", "id": str(n), "tool": "screen", "arguments": args}
         send(method="item/started", params={**context, "item": item})
         if policy == "on-request":
@@ -320,6 +323,28 @@ class CodexChatApprove(unittest.TestCase):
                                  "inspect / open / look" if allow else "declined")
                 self.assertTrue(events[-1]["ok"])
                 self.assertFalse(chat_approve._codex_screens)
+
+    @outside_sandbox
+    def test_web_approval_on_start_and_resume_in_unrestricted_mode(self):
+        for session, allow in [(None, True), (SESSION, False)]:
+            with self.subTest(session=session):
+                job = tasks.chat_start_request({"message": "test-screen-web", "agent": "codex", "mode": "unrestricted",
+                                                "session": session}, local_controls=True)
+                card = self.approve(job, "Web")
+                self.assertEqual(card["text"], "https://example.org")
+                self.assertFalse(card.get("can_remember"))
+                self.assertFalse(any(e["k"] == "screen-web" for e in tasks.chat_poll(job, 0)["events"]))
+                tasks.chat_approve_answer(job, card["id"], allow, via="pc")
+                if allow:
+                    events = self.wait(job, lambda r: any(e["k"] == "screen-web" for e in r["events"]))
+                    call = next(e for e in events if e["k"] == "screen-web")
+                    self.assertEqual(call["op"], "web-look")
+                    self.assertTrue(tasks.chat_screen_result(job, call["id"], {"screen": "example page"}))
+                events = self.wait(job, lambda r: r["done"])
+                self.assertEqual(sum(e["k"] == "screen-web" for e in events), int(allow))
+                reply = next(e["text"] for e in events if e["k"] == "text")
+                self.assertIn("example page" if allow else chat_approve.chat_screen.REFUSED, reply)
+                self.assertTrue(events[-1]["ok"])
 
     def test_remote_chat_has_no_screen_tool(self):
         job = tasks.chat_start_request({"message": "hello", "agent": "codex"}, local_controls=False)

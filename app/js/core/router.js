@@ -4,7 +4,7 @@
 
 // ================= ルーティング・描画 =================
 const VIEWS = { today: viewToday, board: viewBoard, projects: viewProjects, people: viewPeople, retro: viewRetro, docs: viewDocs, launcher: viewLauncher, memo: viewMemo, minutes: viewMinutes, claude: viewClaude, toolbox: viewToolbox, "toolbox-rules": viewToolbox, bots: viewBots, chat: viewChat, start: viewStart, settings: viewSettings, apps: viewApps, pc: viewPc, packs: viewPacks, guide: viewGuide };
-Object.assign(VIEWS, { "pc-processes": viewPc, "pc-settings": viewPc });
+Object.assign(VIEWS, { "pc-processes": viewPc, "pc-settings": viewPc, "pc-disk": viewPcDisk });
 VIEWS["ai-history"] = viewAiHistory;
 // 画面を描いた後に呼ぶ処理（拡張の画面の after）。route → 関数
 const VIEW_AFTER = { settings: ({ el }) => settingsSupportAfter(el), packs: packsAfter, guide: guideAfter };
@@ -17,7 +17,7 @@ const NAV_SUBS = {
   calendar: [["week", "週"], ["calendar", "月"], ["long", "長期"]],
   board: [["board", "状態別"], ["projects", "カテゴリ別"], ["jira", "チケット"]],
   memo: [["memo", "メモ"], ["minutes", "議事録"]],
-  pc: [["pc", "概要"], ["pc-processes", "稼働中"], ["apps", "アプリ"], ["pc-settings", "設定"]],
+  pc: [["pc", "概要"], ["pc-processes", "稼働中"], ["apps", "アプリ"], ["pc-disk", "ディスク"], ["pc-settings", "設定"]],
   guide: [["guide", "使い方"], ["hello", "パックを作る"]],   // パックを作る＝公式の hello パック（入れたときだけ出る）
 };
 const NAV_ALIAS = Object.fromEntries(Object.entries(NAV_SUBS).flatMap(([g, xs]) => xs.map(([r]) => [r, g])));   // 画面 → サイドバーのどの項目の中か

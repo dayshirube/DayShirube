@@ -96,7 +96,7 @@ function macPcThermal(w) {
 function pcDisk(w, mac) {
   if (!w.disk_total) return null;
   const used = (1 - w.disk_free / w.disk_total) * 100;
-  return { l: mac ? tr("ディスク") : tr("C ドライブ"), v: `${Math.round(w.disk_free)}<small>${tr("GB 空き")}</small>`, sub: tr("全体 {0} GB・使用 {1}%", { 0: Math.round(w.disk_total), 1: Math.round(used) }), bar: pcBar(used, 90) };
+  return { l: mac ? tr("ディスク") : tr("C ドライブ"), v: `${Math.round(w.disk_free)}<small>${tr("GB 空き")}</small>`, sub: tr("全体 {0} GB・使用 {1}%", { 0: Math.round(w.disk_total), 1: Math.round(used) }), link: `<a class="pc-metric-link" href="#/pc-disk">${tr("内訳を見る")}</a>`, bar: pcBar(used, 90) };
 }
 function pcPageHead(tab, actions = "") {
   return `<div class="pc-tab-row">${subSeg(tab)}${actions ? `<div class="memo-actions">${actions}</div>` : ""}</div>`;
@@ -122,7 +122,7 @@ function pcMeasuredAt(d) {
 }
 
 function pcMetrics(rows) {
-  return `<div class="pc-metrics">${rows.filter(Boolean).map((x) => `<div class="pc-metric"><div class="stat-label">${x.l}</div><div class="stat-value" data-status="${esc(x.status || "")}">${x.v}</div>${x.bar || ""}<div class="rt-sub">${esc(x.sub)}</div></div>`).join("")}</div>`;
+  return `<div class="pc-metrics">${rows.filter(Boolean).map((x) => `<div class="pc-metric"><div class="stat-label">${x.l}</div><div class="stat-value" data-status="${esc(x.status || "")}">${x.v}</div>${x.bar || ""}<div class="rt-sub">${esc(x.sub)}</div>${x.link || ""}</div>`).join("")}</div>`;
 }
 
 function pcQuitButton(x) {

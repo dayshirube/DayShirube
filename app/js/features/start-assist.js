@@ -146,8 +146,7 @@ function startOfferBody(offer) {
   if (offer.saved) {
     const draft = isPlanDraft(D.daily?.[offer.date]);
     const label = draft ? "{date} の下書きを開く" : "{date} の時間割を開く";
-    const hint = EDIT ? "下書きを開き、［このままでよい］で確定できます。"
-      : "下書きを開き、［編集をオンにする］→［このままでよい］で確定できます。";
+    const hint = "下書きを開き、［このままでよい］で確定できます。";
     return `<header>${heading}<button class="btn sm" type="button" data-vday-open="${esc(offer.date)}">${esc(tr(label, { date: offer.date }))}</button></header>
       ${draft && offer.date >= iso(TODAY) ? `<small>${tr(hint)}</small>` : ""}`;
   }

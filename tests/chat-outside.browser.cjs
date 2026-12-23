@@ -27,7 +27,7 @@ const launchChromium = require('./browser-launch.cjs');
       if (query.has('outside')) return route.fulfill({ json: { outside: ['example.com'] } });
       if (query.has('job')) {
         const events = [{ k: 'init', session: sid, agent: 'claude' }, { k: 'outside', sources },
-          { k: 'approve', id: 'r1', name: 'Bash', text: 'git push origin', effects: ['外部へ送信・公開する操作が含まれています。'], has_command: true, outside: sources, can_remember: 'conversation' }];
+          { k: 'approve', id: 'r1', name: 'Bash', text: 'git push origin', note: '直した案内ページを GitHub に送る', facts: [{ k: 'send', strong: true, items: [{ s: 'GitHub などへ push（{0}）', a: ['origin'] }] }], has_command: true, outside: sources, can_remember: 'conversation' }];
         if (answered) events.push({ k: 'approved', id: 'r1', allow: true, remembered: true });
         return route.fulfill({ json: { events: events.slice(+query.get('since')), next: events.length, done: false, session: sid } });
       }
@@ -39,7 +39,7 @@ const launchChromium = require('./browser-launch.cjs');
     });
     await page.goto(origin + '/#/chat', { waitUntil: 'commit' });
     const card = page.locator('.chat-approve.open');
-    await card.getByText('外の文章の参照先：example.com、Web 検索など ほか1件', { exact: true }).waitFor();
+    await card.getByText('外の文章（example.com、Web 検索など ほか1件）を読んだ会話').waitFor();
     assert.deepEqual(await card.getByRole('button').allTextContents(), ['コマンド全文', '拒否', 'この会話では許可', '許可']);
     const mark = page.getByRole('button', { name: '外の文章あり', exact: true });
     await mark.waitFor();

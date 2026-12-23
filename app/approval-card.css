@@ -1,0 +1,20 @@
+/* What an approval card says (js/core/command-words.js). Shared by the chat, the tray, bots and the phone. */
+.approve-say { display: grid; gap: 2px; min-width: 0; }
+.approve-say small { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
+.approve-say p { margin: 0; font-size: calc(15px * var(--fs, 1)); font-weight: 650; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.approve-facts { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; border-radius: 10px; overflow: hidden; background: var(--line); border: 1px solid var(--line); }
+.approve-facts li { display: grid; grid-template-columns: 7.2em minmax(0, 1fr); gap: 10px; margin: 0; padding: 7px 11px; background: var(--surface); line-height: 1.5; }
+.approve-facts li > b { display: flex; align-items: flex-start; gap: 4px; font-weight: 500; color: var(--ink-2); }
+.approve-facts li > div { display: grid; gap: 3px; min-width: 0; color: var(--ink); }
+.approve-item { min-width: 0; overflow-wrap: anywhere; }
+.approve-item small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.approve-facts small { color: var(--ink-3); font-size: .9em; }
+.approve-facts li.strong { background: color-mix(in srgb, var(--serious) 11%, var(--surface)); }
+.approve-facts li.strong > b { font-weight: 700; color: var(--ink); }
+.approve-facts li.strong .approve-item > bdi { font-weight: 650; }
+:is(.approve-facts li.strong > b, .chat-approve-summary.strong) svg { flex: none; width: 16px; height: 16px; margin-top: .15em; color: var(--serious); }
+.chat-approve-summary.strong { display: flex; gap: 6px; font-weight: 650; }
+.approve-why { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); line-height: 1.5; }
+.chat-approve-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.m-approve, .m-notice) :is(.approve-say, .approve-facts, .approve-why) { margin-top: 8px; }
+.m-approve .approve-say p { margin: 0; }

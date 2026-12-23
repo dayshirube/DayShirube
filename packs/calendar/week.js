@@ -46,6 +46,7 @@ function viewWeek() {
         ${weekScheduleRows(d, blocks)}
         ${googleCalendarEvents(googleCalendar, d).length ? `<div class="day-sec">${tr("Google カレンダー")}</div>${googleCalendarRows(googleCalendar, d, true)}` : ""}
         ${icsCalendarEvents(icsCalendar, d).length ? `<div class="day-sec">${tr("購読カレンダー")}</div>${icsCalendarRows(icsCalendar, d)}` : ""}
+        ${secretsDue(d).length ? `<div class="day-sec">${tr("トークンの有効期限")}</div>${secretDueRows(d)}` : ""}
         ${due.length ? `<div class="day-sec">${tr("期限")}</div>${taskList(due, { compact: true, weekDrag: canSchedule })}` : ""}
       </div>`;
     }).join("")}

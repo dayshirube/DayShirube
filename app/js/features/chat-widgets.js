@@ -54,6 +54,24 @@ function chatPlainChoices(root) {
   list.replaceWith(pre);
 }
 
+// A background completion can produce a second reply with the same choices in a single turn.
+function chatDistinctChoices(html, seen) {
+  if (!seen || !/class="(?:chat|m)-choices"/.test(html)) return html;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  let changed = false;
+  for (const card of template.content.querySelectorAll(".chat-choices, .m-choices")) {
+    const options = [...card.querySelectorAll("button.chat-choice, button.m-choice")].map(button => button.textContent);
+    if (!options.length || card.closest("blockquote")) continue;
+    const key = JSON.stringify([card.querySelector("p")?.textContent || "", options]);
+    if (seen.has(key)) {
+      card.remove();
+      changed = true;
+    } else seen.add(key);
+  }
+  return changed ? template.innerHTML.trim() : html;
+}
+
 function cwParse(src) {
   let d;
   try { d = JSON.parse(src); } catch { throw new Error(tr("JSON を読めません")); }

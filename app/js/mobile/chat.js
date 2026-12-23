@@ -67,7 +67,7 @@ const md = (t) => window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.
 // 流している最中は、最後の段落の末尾にカーソルを置く
 const caret = (html) => { const c = `<span class="m-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|td|th|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
 const typing = (m) => m.shown != null && m.shown < (m.text || "").length;
-function msgHtml(m) {
+function msgHtml(m, choices) {
   if (m.role === "user") {
     const pics = m.imgs?.length ? `<div class="m-msg-imgs">${m.imgs.map((u, k) => `<button data-zoom="${esc(u)}" aria-label="${tr("添付した画像 {0} を拡大", { 0: k + 1 })}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>`
       : m.nimg ? `<div class="m-msg-nimg">${IC.image}${tr("画像")} ${m.nimg} ${tr("枚")}</div>` : "";
@@ -84,23 +84,26 @@ function msgHtml(m) {
   const done = !m.live && !flowing;
   const cwd = chatCwd();
   if (m._src !== body || m._done !== done || m._cwd !== cwd || m._ver !== MCH.ver) { m._html = mchatHtml(md(body), cwd, done); m._src = body; m._done = done; m._cwd = cwd; m._ver = MCH.ver; }   // 出し終えた返事は整えた HTML を覚えておく。資料へのリンクは押すと開く（doc.js）、画像・選択肢・図は chat-media.js
-  return `<div class="m-msg ai">${done ? m._html : caret(m._html)}</div>`;
+  const html = chatDistinctChoices(m._html, choices);
+  return m._html && !html ? "<div hidden></div>" : `<div class="m-msg ai">${done ? html : caret(html)}</div>`;
 }
 // 連続するツールの行は「ツール n回」の1つにまとめる（応答中の最後のまとまりは開いておく）
 // 返事ごとに（次の自分の発言まで）、作った・直したファイルをカードにまとめて返事の最後に出す（doc.js の mdocFilesHtml）
 function items() {
   const xs = M.msgs, out = []; let files = new Map(), turn = 0;
+  const choices = new Set();
   const tail = M.run ? xs.length - (xs.at(-1)?.live && !xs.at(-1).text ? 1 : 0) : -1;
   const flush = () => { if (files.size) out.push(mdocFilesHtml(files, turn)); files = new Map(); };
   for (let k = 0; k < xs.length; k++) {
     if (xs[k].role === "user") { flush(); turn = k + 1; }
+    if (xs[k].role === "user" || xs[k].role === "handoff") choices.clear();
     const browser = chatBrowserRow(xs, k, tail, IC.tool, "m-tools", "m-tool");
     if (browser) {
       if (browser.html) out.push(browser.html);
       k = browser.next - 1;
       continue;
     }
-    if (xs[k].role !== "tool") { out.push(msgHtml(xs[k])); continue; }
+    if (xs[k].role !== "tool") { out.push(msgHtml(xs[k], choices)); continue; }
     const all = [];
     while (xs[k]?.role === "tool" && !isChatBrowserTool(xs[k])) all.push(xs[k++]);
     const live = k === tail; k--;

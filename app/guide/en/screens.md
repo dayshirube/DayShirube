@@ -91,7 +91,7 @@ What you wrote, and where your time went.
 | Pick out to-dos | **Suggest tasks** |
 | Have gaps and contradictions checked | … → **Add feedback on this note** |
 | Comment on one part | Select the text, then **Comment** |
-| Use a password or key | **🔒 Add a secret**. The value goes into the vault and only its name stays in the note |
+| Use a password or key | **🔒 Add a secret**. The value goes into the vault and only its name stays in the note. Add an expiry date to see it in the week and month calendars; Today also reminds you from 14 days before. Select **Enter a new value** to renew it; the `.env` files it was written to are updated too |
 | Record sound or the screen | **Record audio** or **Record screen**. When you stop, it plays inside the note |
 | Write a formula | `$x^2$` in a sentence, or lines between two `$$` lines. A finished formula is shown drawn; put the cursor on it to see what you wrote |
 | Highlight text | Select text, press the [Highlight] button at the top and pick a color (yellow, green, blue, pink, violet). You can also write `==the key point==` (yellow) or `=={green}the key point==`, or use "/" → [Highlight]. Inside a highlight, pick another color to change it, or [Remove] to take it off |
@@ -121,11 +121,13 @@ Documents, apps and how your PC is doing.
 |---|---|
 | [Document library](#/docs) (pack: Document creation) | Read and edit documents in your registered folders. Export to HTML, PDF or Word |
 | [Launcher](#/launcher) (pack: PC and integrations) | Open the apps and sites you use. Sets open several at once |
-| [PC](#/pc) | How busy your PC is, what’s running, and updates for installed apps |
+| [PC](#/pc) | How busy your PC is, what’s running, updates for installed apps, and what fills the disk |
 
 On a Mac, press **Monitoring off** on the PC screen to turn monitoring on. You’re then notified when the load stays high. Press the notification to see the graph for that time and the likely cause.
 
 ![Document library, showing a document in a registered folder](images/docs.png)
+
+When the disk is running low, open **Disk** in PC and press **Measure**. The largest places are listed in order, and you can go into folders to find the cause. **Ask how to free space** hands that list to the AI, which looks into it and suggests what to clear. Only what you choose is deleted. Press the pin, **Keep**, on a place you never want to clear and it is left out. After the first time, the disk is measured once a week, and you are notified when space runs low or usage jumps.
 
 ![Launcher, with buttons for often-used apps and sites](images/launcher.png)
 

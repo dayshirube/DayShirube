@@ -76,7 +76,7 @@ def _migrate(data: Path, d: dict, s: dict) -> None:
 
 
 def load(data: Path) -> dict:
-    """{名前: {value, note, created, updated}}。復号できなければ vault_crypt.Unavailable"""
+    """{名前: {value, note, expires, created, updated}}。復号できなければ vault_crypt.Unavailable"""
     import vault_crypt
     d = _read(data)
     if "enc" in d or not d.get("secrets") or not vault_crypt.enabled():
@@ -147,8 +147,23 @@ def listing(data: Path, memo_dir: Path | None = None) -> list[dict]:
             except OSError:
                 pass
     return [{"name": k, "note": v.get("note") or "", "created": str(v.get("created") or ""), "updated": str(v.get("updated") or ""),
-             "length": len(str(v.get("value") or "")), "memos": sorted(used.get(k, []), reverse=True)}
+             "expires": str(v.get("expires") or ""), "envs": _places(v), "length": len(str(v.get("value") or "")), "memos": sorted(used.get(k, []), reverse=True)}
             for k, v in sorted(load(data).items())]
+
+
+def _places(entry: dict | None, new: dict | None = None) -> list[dict]:
+    """The .env settings that got this value ({file, key}), with `new` added once. A new value is written there too."""
+    rows = [{"file": str(x.get("file") or ""), "key": str(x.get("key") or "")} for x in (entry or {}).get("envs") or [] if isinstance(x, dict)]
+    return rows + [new] if new and new not in rows else rows
+
+
+def _expires(value) -> str:
+    """The day a token stops working (YYYY-MM-DD), or "" when it has none. The calendar shows it."""
+    text = str(value or "").strip()
+    try:
+        return dt.date.fromisoformat(text).isoformat() if text else ""
+    except ValueError:
+        raise ValueError("有効期限は YYYY-MM-DD の日付で入れてください") from None
 
 
 def _unique(s: dict, base: str) -> str:
@@ -233,20 +248,22 @@ def _lock_action(data: Path, act: str, req: dict) -> dict:
     return lock_state(data)
 
 
-def action(data: Path, req: dict, memo_dir: Path | None = None) -> dict:
+def action(data: Path, req: dict, memo_dir: Path | None = None, *, env_roots=()) -> dict:
     """画面から: set（追加・上書き。rename で名前を変える＝メモの参照も書き換える）/ get（値を返す）/ delete
+    / env（保存済みの値を .env へ書く）。set に env: {file, key, replace} を付けると、保存と同時に書く（secret_env.py）
+    set で値が変わると、前に書いた .env（envs）も新しい値にする（sync: false で止める。結果は synced）
     と鍵の unlock / lock / lock-set / lock-off。鍵があって閉じているとき、get・delete・値の上書きは Locked"""
     with _write_lock(data):
-        return _action(data, req, memo_dir)
+        return _action(data, req, memo_dir, env_roots)
 
 
-def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
+def _action(data: Path, req: dict, memo_dir: Path | None, env_roots=()) -> dict:
     act = req.get("action")
     if act in ("unlock", "lock", "lock-set", "lock-off"):
         return {"lock": _lock_action(data, act, req)}
     d = _read(data)
     s = _entries(d)
-    if act in ("get", "delete"):
+    if act in ("get", "delete", "env"):
         _need_open(data)
     if act == "get":
         name = _check_name(req.get("name"))
@@ -254,13 +271,27 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
             raise ValueError(f"保管庫に「{name}」がありません")
         _migrate(data, d, s)
         return {"name": name, "value": str(s[name].get("value") or "")}
+    into = req.get("env") if act in ("set", "env") else None
+    if into is not None:
+        import secret_env
+        file, key = secret_env.place(into if isinstance(into, dict) else {}, env_roots)
+    if act == "env":
+        name = _check_name(req.get("name"))
+        if into is None or name not in s:
+            raise ValueError(f"保管庫に「{name}」がありません")
+        value = str(s[name].get("value") or "")
+        secret_env.check(file, key, value, replace=into.get("replace") is True)
+        secret_env.write(file, key, value)
+        s[name]["envs"] = _places(s[name], {"file": str(file), "key": key})
+        _save(data, s)
+        return {"name": name, "env": {"file": str(file), "key": key}}
     if act == "delete":
         name = _check_name(req.get("name"))
         s.pop(name, None)
         _save(data, s)
         return {"deleted": name}
     if act != "set":
-        raise ValueError("action は set / get / delete")
+        raise ValueError("action は set / get / delete / env")
     name = _check_name(req.get("name"))
     old = _check_name(req.get("rename")) if req.get("rename") else None
     value = req.get("value")
@@ -276,7 +307,12 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
     value = str(value)
     if not value.strip() or len(value) > 20_000:
         raise ValueError("値が空か、長すぎます（2万文字まで）")
-    s[name] = {"value": value, "note": str(req.get("note") if "note" in req else (cur or {}).get("note") or "")[:200],
+    if into is not None:   # refuse before the vault changes
+        secret_env.check(file, key, value, replace=into.get("replace") is True)
+    expires = _expires(req["expires"] if "expires" in req else (cur or {}).get("expires"))
+    target = {"file": str(file), "key": key} if into is not None else None
+    envs, before = _places(cur, target), str((cur or {}).get("value") or "")
+    s[name] = {"value": value, **({"expires": expires} if expires else {}), **({"envs": envs} if envs else {}), "note": str(req.get("note") if "note" in req else (cur or {}).get("note") or "")[:200],
                "created": (cur or {}).get("created") or _now(), "updated": _now()}
     _save(data, s)
     changed = []
@@ -287,7 +323,18 @@ def _action(data: Path, req: dict, memo_dir: Path | None) -> dict:
             if t2 != t:
                 f.write_text(t2, encoding="utf-8")
                 changed.append(f.stem)
-    return {"name": name, "renamed_in": changed}
+    answer = {"name": name, "renamed_in": changed}
+    if into is not None:
+        secret_env.write(file, key, value)
+        answer["env"] = target
+    others = [x for x in envs if x != target]
+    if others and value != before and req.get("sync") is not False:
+        import secret_env
+        kept, answer["synced"] = secret_env.renew(others, before, value, env_roots)
+        if len(kept) < len(others):
+            s[name]["envs"] = [x for x in envs if x == target or x in kept]
+            _save(data, s)
+    return answer
 
 
 # Values the user chose to send as they are. Only digests are kept, in this process, and only `redact(..., sent=True)`

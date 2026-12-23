@@ -213,6 +213,9 @@ def main(argv):
         return check()
     elif cmd == "chat-activity":
         return chat_activity.cli(GEN, argv[2:])
+    elif cmd == "disk":  # what fills the disk, what to leave alone, and a look before deleting (tools/pc_tidy.py)
+        import pc_tidy
+        return pc_tidy.cli(ROOT, GEN, argv[2:])
     elif cmd == "attention":  # how long the person spends on each chat turn (tools/attention.py)
         import attention
         return attention.cli(ROOT, argv[2:])

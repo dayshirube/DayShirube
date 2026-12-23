@@ -11,7 +11,11 @@ import threading
 import time
 
 import chat_screen
+import command_facts
 import command_words
+import key_files
+import look_only
+import look_powershell
 from secrets_vault import find_raw
 
 SERVER_NAME = "dayshirube_approval"
@@ -25,6 +29,8 @@ URL_ENV = "DAYSHIRUBE_APPROVAL_URL"
 OUTSIDE_TOKEN_ENV = "DAYSHIRUBE_OUTSIDE_TOKEN"
 OUTSIDE_URL_ENV = "DAYSHIRUBE_OUTSIDE_URL"
 WAIT_SECONDS = 30 * 60
+# One screen call can wait for the card, then for the person to come to the chat, then for the screen.
+SCREEN_CALL_SECONDS = WAIT_SECONDS + chat_screen.HOLD_SECONDS + chat_screen.WAIT_SECONDS + 30
 KEEPALIVE_SECONDS = 15   # An HTTP client may drop a tool call that stays silent for minutes
 DENY_MESSAGE = "本人が画面で拒否しました。この操作はせず、別の方法を考えるか、文章で確認してください。"
 TIMEOUT_MESSAGE = "承認の待ち時間を過ぎました。この操作はせず、別の方法を考えるか、文章で確認してください。"
@@ -58,7 +64,7 @@ def codex_screen_options() -> tuple[list[str], dict[str, str]]:
     with _server_lock:
         port = _listen()
     config = (f'mcp_servers.{SCREEN_SERVER}={{url="http://127.0.0.1:{port}/screen",'
-              f'bearer_token_env_var="{SCREEN_TOKEN_ENV}",tool_timeout_sec={WAIT_SECONDS + chat_screen.WAIT_SECONDS + 30}}}')
+              f'bearer_token_env_var="{SCREEN_TOKEN_ENV}",tool_timeout_sec={SCREEN_CALL_SECONDS}}}')
     return ["-c", config], {SCREEN_TOKEN_ENV: secrets.token_urlsafe(32)}
 
 
@@ -204,6 +210,8 @@ def shell_words(name: str, inp: dict) -> dict:
     """Plain-language fields for a shell operation: summary / effects / note (the AI's explanation)."""
     if name == NETWORK_TOOL:
         return {"summary": command_words.NEW_HOST}
+    if name == "Web" and inp.get("web_op") in chat_screen.web.OPS:
+        return {"summary": chat_screen.web.SUMMARIES[inp["web_op"]]}
     if name == chat_screen.CONSENT_NAME:
         return {"summary": chat_screen.CONSENT_SUMMARY}
     if name not in ("Bash", "PowerShell"):
@@ -217,6 +225,42 @@ def shell_words(name: str, inp: dict) -> dict:
         effects = [command_words.UNSANDBOXED, *(effects or ([] if summary else [command_words.RUN]))]
     words = {"summary": summary, "effects": effects, "note": command_words.note(inp)}
     return {key: value for key, value in words.items() if value}
+
+
+def operation_facts(name: str, inp: dict, cwd: str = "") -> dict:
+    """{"facts": what the operation touches} for the card (command_facts.py), and whether it leaves the sandbox."""
+    if name in ("Edit", "Write", "NotebookEdit", "Read"):
+        path = _preview(name, inp)
+        return {"facts": [{"k": "read" if name == "Read" else "write", "items": [{"t": path}]}]} if path else {}
+    if name != "Bash":   # PowerShell quotes differently, so its words stay with command_words
+        return {}
+    commands = [str(inp.get("command") or "")] if inp.get("command") else [str(c) for c in inp.get("commands") or []]
+    try:
+        found = command_facts.facts("\n".join(commands), str(inp.get("cwd") or cwd or ""))
+    except Exception:   # the card has to come up whatever the command looks like
+        return {}
+    return {"facts": found, **({"unsandboxed": True} if inp.get("dangerouslyDisableSandbox") is True else {})}
+
+
+def only_looks(name: str, inp: dict, cwd: str) -> bool:
+    """True for a command that can run without a card because it only looks (look_only.py, look_powershell.py)."""
+    usual = {"command", "description", "timeout", "run_in_background", "dangerouslyDisableSandbox"}
+    judge = {"Bash": look_only.allowed, "PowerShell": look_powershell.allowed}.get(name)
+    try:
+        return bool(judge) and not set(inp) - usual and judge(inp.get("command"), cwd) and not key_files.touched(name, inp, cwd)
+    except Exception:   # any surprise means asking
+        return False
+
+
+class Folder:
+    """Knows the folder that a bot's commands run in. A bot has no chat_outside.Guard, but the same hook reports to this."""
+
+    def __init__(self, cwd):
+        self.cwd = str(cwd)
+
+    def hook(self, event: dict) -> dict:
+        self.cwd = str(event.get("cwd") or self.cwd)
+        return {}
 
 
 def tool_say(name: str, inp: dict, *, fallback: str | None = None) -> dict:
@@ -253,6 +297,7 @@ class Approvals:
         self.history = None
         self.remember_scope = remember_scope
         self.outside = None   # chat_outside.Guard of a conversation that may read outside text
+        self.look_from = None   # Claude: has the folder commands run in (.cwd). Those that only look then need no card
         self.on_request = None   # 問い合わせが来たとき（OS の通知を出す。16_chat.py が付ける）
         self.token = secrets.token_urlsafe(32)
         self.screen_token = None
@@ -280,17 +325,18 @@ class Approvals:
         server = lambda path: {
             "type": "http", "url": f"http://127.0.0.1:{port}{path}",
             "headers": {"Authorization": "Bearer ${" + TOKEN_ENV + "}"},
-            "timeout": (WAIT_SECONDS + 30) * 1000,   # Claude Code gives up after 60 seconds by default, before the card expires
+            "timeout": SCREEN_CALL_SECONDS * 1000,   # Claude Code gives up after 60 seconds by default, before the card expires
         }
         config = {"mcpServers": {SERVER_NAME: server("/mcp"), SCREEN_SERVER: server("/screen")}}
         return ["--permission-prompt-tool", f"mcp__{SERVER_NAME}__{TOOL_NAME}",
                 "--mcp-config", json.dumps(config)], {
                     TOKEN_ENV: self.token,
                     # Claude Code also aborts a tool call that reports nothing for a while, whatever its own timeout is
-                    "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": str((WAIT_SECONDS + 30) * 1000)}
+                    "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": str(SCREEN_CALL_SECONDS * 1000)}
 
-    def request(self, name: str, inp: dict, *, identity: tuple | None = None) -> dict:
-        if name == SCREEN_TOOL:   # the screen tool asks the person once per conversation by itself (chat_screen.py)
+    def request(self, name: str, inp: dict, *, identity: tuple | None = None, look: tuple | None = None) -> dict:
+        """look: (tool, input, folder) that says whether this only looks, where `inp` is not in Claude's form."""
+        if name == SCREEN_TOOL:   # chat_screen.call asks for consent itself, including each website action
             return {"behavior": "allow", "updatedInput": inp}
         rid = secrets.token_urlsafe(12)
         request = Pending(time.monotonic() + WAIT_SECONDS)
@@ -304,18 +350,24 @@ class Approvals:
         files, grants = self.outside.key_card(name, inp) if self.outside else ([], [])
         # One button covers the whole call, so every part of it has to be rememberable.
         request.outside = [] if read and not sends or files and not grants else [*sends, *grants]
-        def track(state, prior=""):
+        def track(state, prior="", via=""):
             if self.history:
                 effects = shell_words(name, inp).get("effects", [])
                 labels = [k for k, v in command_words.SENTENCES.items() if v in effects]
                 if sends and request.outside and "send" not in labels:
                     labels.append("send")
                 category = name if name in ("Bash", "PowerShell", "Edit", "Write", "Read", "WebFetch") else "tool"
-                self.history(rid, state, target=category, effects=labels, prior=prior)
+                self.history(rid, state, target=category, effects=labels, prior=prior, via=via)
 
+        if look is None and self.look_from is not None:
+            look = name, inp, self.look_from.cwd
+        looks = look is not None and not files and only_looks(*look)
         with self.lock:
             if self.closed:
                 return {"behavior": "deny", "message": CLOSED_MESSAGE}
+            if looks:
+                track("allowed", via="look")
+                return {"behavior": "allow", "updatedInput": inp}
             if request.fingerprint is not None:
                 with _remembered_lock:
                     if request.fingerprint in _remembered:
@@ -324,6 +376,7 @@ class Approvals:
             self.pending[rid] = request
             event = {"k": "approve", "id": rid, "name": _mask(name), "text": _preview(name, inp)}
             event.update(shell_words(name, inp))
+            event.update(operation_facts(name, inp, getattr(self.outside, "cwd", "")))
             if request.command:
                 event["has_command"] = True
             if request.fingerprint is not None:

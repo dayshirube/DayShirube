@@ -8,6 +8,7 @@ import time
 import uuid
 
 import ai_history
+import chat_watch
 import codex_chat
 import journal_owner
 import protected_files
@@ -39,6 +40,7 @@ class Connection:
         self.segment = uuid.uuid4().hex
         self.root, self.cwd, self.argv, self.sandbox = root, cwd, argv, sandbox
         self.env = {**env, "DAYSHIRUBE_CHAT_JOB": self.job, ai_history.SEGMENT: self.segment}
+        self.env[chat_watch.ENV] = str(chat_watch.folder(root / ".bridge", self.job))
         self.deadline = time.monotonic() + TTL
         self.proc = self.stderr = None
         self.ready = False

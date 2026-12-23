@@ -6,7 +6,7 @@ does it for files and searches (Read, Grep), also for a key file the person allo
 marks_over_values() keeps the mark from replacing a value in a file. Bots get the same setup from claude_bot().
 Codex: its shells start with codex_shell/, which puts the same wrapper around the AI's commands and leaves the command that
 is approved and shown as it is. Where the shell is neither zsh nor bash (Windows) a PostToolUse hook, trusted for this
-launch only, does it when a command has finished. The user's settings and the trust of their hooks stay as they are.
+launch only, does it when a command has finished. codex_key_hook.py is set up beside it (tools/codex_key_files.py). The user's settings and the trust of their hooks stay as they are.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from secret_patterns import HIDDEN, hide_output
 HERE = Path(__file__).resolve().parent
 SHELL = HERE / "output_shell.sh"
 HOOK = HERE / "output_hook.py"
+KEY_HOOK = HERE / "codex_key_hook.py"
 PYTHON_ENV = "DAYSHIRUBE_OUTPUT_PYTHON"
 SHELL_ENV = HERE / "codex_shell"
 GUIDANCE = ("コマンドの出力・読んだファイル・検索結果・外部の接続の結果にある [REDACTED] は、DayShirube がパスワードやトークンらしい文字を伏せた印で、元の値ではない"
@@ -103,14 +104,17 @@ def codex_env(env: dict) -> dict:
     return out
 
 
-def _codex_hook() -> list[str]:
-    argv = [sys.executable, "-ISB", str(HOOK), "codex"]
-    command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
-    return ["-c", f'hooks.PostToolUse=[{{matcher="Bash|mcp__.*|read_mcp_resource",hooks=[{{type="command",command={json.dumps(command, ensure_ascii=False)},timeout=30}}]}}]']
+def _codex_hooks() -> list[str]:
+    def one(event, matcher, timeout, *script):
+        argv = [sys.executable, "-ISB", *map(str, script)]
+        command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
+        return ["-c", f'hooks.{event}=[{{matcher="{matcher}",hooks=[{{type="command",command={json.dumps(command, ensure_ascii=False)},timeout={timeout}}}]}}]']
+    # The second one waits for the person's answer on a card (codex_key_hook.WAIT is shorter than its timeout)
+    return [*one("PostToolUse", "Bash|mcp__.*|read_mcp_resource", 30, HOOK, "codex"), *one("PreToolUse", "Bash", 1900, KEY_HOOK)]
 
 
-def _ask_codex(exe: str, options: list[str]) -> dict | None:
-    """What Codex says about our hook, asked in an empty home so that nothing of the user's is read or changed."""
+def _ask_codex(exe: str, options: list[str]) -> list[dict]:
+    """What Codex says about our hooks, asked in an empty home so that nothing of the user's is read or changed."""
     with tempfile.TemporaryDirectory(prefix="ds-codex-", ignore_cleanup_errors=True) as home:
         proc = subprocess.Popen([exe, "app-server", *options], cwd=home, env={**os.environ, "CODEX_HOME": home}, text=True,
                                 encoding="utf-8", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -126,12 +130,12 @@ def _ask_codex(exe: str, options: list[str]) -> dict | None:
                 reply = json.loads(line)
                 if reply.get("id") == 2:
                     hooks = [h for d in reply["result"]["data"] for h in d["hooks"]]
-                    return hooks[0] if len(hooks) == 1 else None
+                    return hooks if len(hooks) == 2 else []
         finally:
             timer.cancel()
             proc.kill()
             proc.communicate()
-    return None
+    return []
 
 
 _codex: dict[tuple, tuple[float, list[str]]] = {}
@@ -140,7 +144,7 @@ RETRY = 600   # seconds before a Codex that could not be set up is asked again
 
 
 def codex_options(exe: str) -> list[str]:
-    """Codex options with our hook, or [] when this Codex does not accept it (its chats then work as before)."""
+    """Codex options with our hooks, or [] when this Codex does not accept it (its chats then work as before)."""
     try:
         path = Path(exe).resolve(strict=True)
         key = (str(path), path.stat().st_mtime_ns)
@@ -150,14 +154,16 @@ def codex_options(exe: str) -> list[str]:
         until, options = _codex.get(key, (0.0, []))
         if until > time.monotonic():
             return list(options)
-        options = _codex_hook()
+        options = _codex_hooks()
         try:
-            hook = _ask_codex(exe, options)
             # Codex runs a hook only when its hash is trusted. This adds ours for one launch, on top of the user's.
-            options += ["-c", f'hooks.state={{{json.dumps(hook["key"])}={{trusted_hash={json.dumps(hook["currentHash"])}}}}}']
-            hook = _ask_codex(exe, options)
-            if hook["trustStatus"] != "trusted":
-                raise ValueError("the hook is not trusted")
+            hooks = _ask_codex(exe, options)
+            if not hooks:
+                raise ValueError("the hooks are not known")
+            trust = ",".join(f'{json.dumps(h["key"])}={{trusted_hash={json.dumps(h["currentHash"])}}}' for h in hooks)
+            options += ["-c", f"hooks.state={{{trust}}}"]
+            if [h["trustStatus"] for h in _ask_codex(exe, options)] != ["trusted"] * 2:
+                raise ValueError("the hooks are not trusted")
             _codex[key] = (float("inf"), options)
         except (OSError, ValueError, KeyError, TypeError) as ex:
             print(f"[output guard] Codex chats run without hiding secrets in command output: {type(ex).__name__}", file=sys.stderr)

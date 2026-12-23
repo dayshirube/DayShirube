@@ -1,5 +1,6 @@
 /* What fills the disk: the "Disk" tab of the PC screen. The server measures (tools/pc_disk.py, /api/pc/disk).
- * Measured only when the button is pressed; until then the last result is shown. Nothing can be deleted from here. */
+ * The first measurement starts with the button; after that the server repeats it once a week unless switched off.
+ * Places marked "keep" stay out of the request to the AI until they grow. Nothing can be deleted from here. */
 "use strict";
 
 const PC_DISK = { data: null, path: "", loading: false, starting: false, error: "", timer: 0 };
@@ -50,14 +51,17 @@ async function pcDiskScan() {
   pcDiskLoad();
 }
 
-function pcDiskRow(x, max, { place = false } = {}) {
-  const care = PC_DISK_CARE[x.care], diff = pcDiskDiff(x.diff);
+function pcDiskRow(x, max, { place = false, root = false } = {}) {
+  const care = PC_DISK_CARE[x.care], diff = pcDiskDiff(x.diff), keep = x.keep;
+  const advice = keep ? `<span class="ds-tag" title="${esc(keep.note || tr("片付けの相談に含めません"))}">${tr("残しておく")}</span>${keep.grown ? `<span class="ds-tag warn" title="${tr("残すと決めたあとに増えたので、相談に含めます")}">${tr("その後 +{0}", { 0: pcDiskGb(keep.grown) })}</span>` : ""}`
+    : care ? `<span class="ds-tag ${care[2]}" title="${tr(care[1])}">${tr(care[0])}</span>` : "";
   const name = `<b>${esc(x.name)}</b>${place ? `<small title="${esc(x.short)}"><bdi>${esc(x.short)}</bdi></small>` : ""}`;
   return `<li class="pc-disk-row">
     ${x.more ? `<button type="button" class="pc-disk-name" data-pc-disk-open="${esc(x.path)}" title="${tr("中を見る")}">${name}</button>` : `<span class="pc-disk-name">${name}</span>`}
-    <span class="pc-disk-tags">${x.kind ? `<span class="ds-tag">${tr(PC_DISK_KIND[x.kind])}</span>` : ""}${care ? `<span class="ds-tag ${care[2]}" title="${tr(care[1])}">${tr(care[0])}</span>` : ""}</span>
+    <span class="pc-disk-tags">${x.kind ? `<span class="ds-tag">${tr(PC_DISK_KIND[x.kind])}</span>` : ""}${advice}</span>
     ${barLine(x.kb / Math.max(1, max) * 100, { slim: true, cls: "pc-disk-bar" })}
     <span class="pc-disk-size"><strong>${pcDiskGb(x.kb)}</strong>${diff ? `<small class="${x.diff > 0 ? "up" : ""}">${diff}</small>` : ""}</span>
+    ${root ? "<span></span>" : `<button type="button" class="icon-btn sm pc-disk-keep" data-pc-disk-keep="${esc(x.path)}" aria-pressed="${!!keep?.own}" title="${tr(keep?.own ? "「残しておく」をやめる" : "残しておく")}" aria-label="${tr("{0} を残しておく", { 0: esc(x.name) })}">${I.pin}</button>`}
     <button type="button" class="icon-btn sm" data-pc-disk-reveal="${esc(x.path)}" title="${tr("フォルダを開く")}" aria-label="${tr("{0} のフォルダを開く", { 0: esc(x.name) })}">${I.folder}</button></li>`;
 }
 
@@ -66,10 +70,10 @@ function pcDiskFolder(f) {
   const trail = crumbs.map((c, i) => i === crumbs.length - 1 ? `<span aria-current="page">${esc(c.name)}</span>` : `<button type="button" data-pc-disk-open="${esc(c.path)}">${esc(c.name)}</button>`).join('<i aria-hidden="true">/</i>');
   const max = Math.max(f.items[0]?.kb || 0, f.rest);
   const rest = f.rest >= 51200 ? `<li class="pc-disk-row rest"><span class="pc-disk-name"><b>${f.path ? tr("小さいフォルダとファイル") : tr("システムと、読めなかった場所")}</b></span><span class="pc-disk-tags"></span>
-    ${barLine(f.rest / Math.max(1, max) * 100, { slim: true, cls: "pc-disk-bar" })}<span class="pc-disk-size"><strong>${pcDiskGb(f.rest)}</strong></span><span></span></li>` : "";
+    ${barLine(f.rest / Math.max(1, max) * 100, { slim: true, cls: "pc-disk-bar" })}<span class="pc-disk-size"><strong>${pcDiskGb(f.rest)}</strong></span><span></span><span></span></li>` : "";
   return `<section class="panel pc-disk-folder"><div class="pc-section-head"><h2>${tr("フォルダをたどる")}</h2><span class="sub">${pcDiskGb(f.kb)}</span></div>
     <nav class="pc-disk-trail" aria-label="${tr("フォルダをたどる")}">${trail}</nav>
-    <ul class="pc-disk-list">${f.items.map((x) => pcDiskRow(x, max)).join("")}${rest}</ul></section>`;
+    <ul class="pc-disk-list">${f.items.map((x) => pcDiskRow(x, max, { root: !f.path })).join("")}${rest}</ul></section>`;
 }
 
 function viewPcDisk() {
@@ -89,14 +93,29 @@ function viewPcDisk() {
   const metrics = pcMetrics([
     { l: tr("使用中"), v: pcDiskGb(k.used), sub: tr("全体 {0}", { 0: pcDiskGb(k.total) }), bar: pcBar(used, 90) },
     { l: tr("空き"), v: pcDiskGb(k.free), sub: `${Math.round(100 - used)}%` },
+    d.remake?.length ? { l: tr("また作れるもの"), v: pcDiskGb(d.remake.reduce((n, r) => n + r.kb, 0)), sub: d.remake.map((r) => tr(PC_DISK_KIND[r.kind])).join("・") } : null,
     grown == null ? null : { l: tr("前回から"), v: pcDiskDiff(grown) || tr("ほぼ同じ"), sub: tr("{0}と比較", { 0: agoText(d.prev.at) }) },
   ]);
   const notes = [d.denied ? tr("読めない場所が {0} か所ありました", { 0: d.denied }) : "", d.skipped?.length ? tr("クラウドのフォルダは調べていません") : ""].filter(Boolean).join("・");
+  const auto = `<button type="button" class="btn sm pc-monitor-toggle" data-pc-disk-auto aria-pressed="${!!d.auto}" title="${tr("空きが少ないときと、急に増えたときにお知らせします")}"><i aria-hidden="true"></i>${tr("週1回、自動で調べる")}</button>`;
   return head + `<div class="pc-dashboard">${progress}
-    <section class="panel pc-overview"><div class="pc-section-head"><h2>${tr("ディスクの使用量")}</h2><span class="sub">${tr("{0}に測定", { 0: esc(agoText(d.at)) })}</span></div>${metrics}${notes ? `<p class="pc-disk-note">${esc(notes)}</p>` : ""}</section>
+    <section class="panel pc-overview"><div class="pc-section-head"><h2>${tr("ディスクの使用量")}</h2><span class="sub">${tr("{0}に測定", { 0: esc(agoText(d.at)) })}</span>${auto}</div>${metrics}${notes ? `<p class="pc-disk-note">${esc(notes)}</p>` : ""}</section>
     <section class="panel"><div class="pc-section-head"><h2>${tr("大きい場所")}</h2></div>
       <ul class="pc-disk-list">${d.hot.map((x) => pcDiskRow(x, d.hot[0].kb, { place: true })).join("")}</ul></section>
     ${pcDiskFolder(d.folder)}</div>`;
+}
+
+async function pcDiskSet(body) {
+  const path = PC_DISK.path;
+  try { await api("/api/pc/disk", body); } catch (x) { toast(x.message, "err"); return; }
+  await pcDiskLoad(path);
+}
+
+function pcDiskAsk(d) {
+  const places = d.hot.filter((x) => x.care !== "system" && (!x.keep || x.keep.grown)).slice(0, 10);
+  const lines = [...places.map((x) => `- ${x.short}: ${pcDiskGb(x.kb)}`),
+    ...(d.remake || []).map((r) => `- ${tr("また作れるもの")}（${tr(PC_DISK_KIND[r.kind])}）: ${tr("{0} か所", { 0: r.count })}・${pcDiskGb(r.kb)}`)];
+  return `${tr("/disk-cleanup でディスクを片付けたいです。空きは {0} です。次の場所を調べて、減らせるものを提案してください。消す前に必ず確認してください。", { 0: pcDiskGb(d.disk.free) })}\n${lines.join("\n")}`;
 }
 
 document.addEventListener("click", async (e) => {
@@ -111,8 +130,8 @@ document.addEventListener("click", async (e) => {
   }
   const show = el.closest("[data-pc-disk-reveal]");
   if (show) { api("/api/pc/disk", { action: "reveal", path: show.dataset.pcDiskReveal }).catch((x) => toast(x.message, "err")); return; }
-  if (el.closest("[data-pc-disk-ask]")) {
-    const d = PC_DISK.data;
-    screenChat.open({ draft: `${tr("ディスクの空きが {0} です。次の大きい場所を調べて、減らせるものと減らし方を提案してください。消す前に必ず確認してください。", { 0: pcDiskGb(d.disk.free) })}\n${d.hot.slice(0, 10).map((x) => `- ${x.short}: ${pcDiskGb(x.kb)}`).join("\n")}`, focus: true });
-  }
+  const keep = el.closest("[data-pc-disk-keep]");
+  if (keep) { pcDiskSet({ action: "keep", path: keep.dataset.pcDiskKeep, on: keep.getAttribute("aria-pressed") !== "true" }); return; }
+  if (el.closest("[data-pc-disk-auto]")) { pcDiskSet({ action: "auto", on: !PC_DISK.data.auto }); return; }
+  if (el.closest("[data-pc-disk-ask]")) screenChat.open({ draft: pcDiskAsk(PC_DISK.data), focus: true });
 });

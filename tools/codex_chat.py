@@ -6,12 +6,15 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
+import shlex
 import signal
 import subprocess
 from threading import Timer
 
 import chat_approve
 import chat_screen
+import codex_key_files
 import output_guard
 from codex_connection import sqlite_args
 
@@ -47,8 +50,18 @@ def launch(root, argv, cwd, env, stderr, sandbox, *, screen=False):
     if screen:
         options, screen_env = chat_approve.codex_screen_options()
         argv, env = [*argv, *options], {**env, **screen_env}
-    proc = journal_owner.launch(root, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=stderr, text=True, env=env, start_new_session=True, codex=sandbox)
+    asker = codex_key_files.Asker()   # answers nothing until the turn binds it
+    try:
+        token, key_env = chat_approve.watch_outside(asker)
+    except OSError:   # no local port: the hook stays silent and ChatGuard stops the reply as before
+        token, key_env = None, {}
+    try:
+        proc = journal_owner.launch(root, argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=stderr, text=True, env={**env, **key_env}, start_new_session=True, codex=sandbox)
+    except BaseException:
+        chat_approve.unwatch_outside(token)
+        raise
+    proc.key_asker, proc.key_token = asker, token
     if screen:
         proc.screen_token = screen_env[chat_approve.SCREEN_TOKEN_ENV]
     return proc
@@ -78,6 +91,43 @@ def _tool_request(method: str, params: dict, item: dict) -> tuple[str, dict]:
     command = params.get("command") or item.get("command") or ""
     return "Bash", {"command": command, "commands": [action["command"] for action in actions if action.get("command")],
                     "cwd": params.get("cwd") or item.get("cwd"), "description": params.get("reason")}
+
+
+# Only where systems keep them: a program called zsh in a work folder could be anything.
+_POSIX_SHELL = re.compile(r"(?:/usr|/usr/local|/opt/homebrew)?/bin/(?:zsh|bash|sh)")
+_POWERSHELL = re.compile(r"[a-z]:\\(?:program files\\powershell\\\d+\\pwsh|windows\\system32\\windowspowershell\\v1\.0\\powershell)\.exe", re.I)
+_UTF8_OUTPUT = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;\n"   # Codex puts this before a PowerShell command
+
+
+def _script(command: str) -> tuple[str, str] | None:
+    """(tool, script) of "/bin/zsh -lc '<script>'". None unless the quoting leaves no doubt about the script."""
+    # In double quotes shlex keeps a backslash that a shell drops.
+    if "\0" in command or re.search(r"\\[$`\n]", command) and not re.fullmatch(r"[^\s'\"]+(?: -\w+)+ '[^']*'", command):
+        return None
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    if len(words) < 3:
+        return None
+    path, *options, script = words
+    if _POSIX_SHELL.fullmatch(path) and options in (["-lc"], ["-c"]):
+        return "Bash", script
+    if _POWERSHELL.fullmatch(path) and [o.lower() for o in options] in (["-command"], ["-noprofile", "-command"]):
+        return "PowerShell", script.removeprefix(_UTF8_OUTPUT)
+    return None
+
+
+def _look(method: str, params: dict) -> tuple | None:
+    """What Approvals.request needs to pass a command that only looks: only a plain request to run one whole command."""
+    usual = {"itemId", "threadId", "turnId", "startedAtMs", "reason", "command", "cwd", "commandActions", "availableDecisions",
+             "proposedExecpolicyAmendment"}   # the last one is only a suggestion; "accept" does not take it up
+    if (method != COMMAND_APPROVAL or params.get("kind") not in (None, "command")
+            or params.get("environmentId") not in (None, "local")   # another computer
+            or any(v is not None for k, v in params.items() if k not in usual | {"kind", "environmentId"})):
+        return None
+    found = _script(str(params.get("command") or ""))
+    return (found[0], {"command": found[1]}, str(params.get("cwd") or "")) if found else None
 
 
 def _screen_item(item: dict) -> bool:
@@ -181,6 +231,7 @@ def _legacy_item(item: dict) -> dict:
 
 
 def _close(proc) -> None:
+    chat_approve.unwatch_outside(getattr(proc, "key_token", None))
     try:
         proc.stdin.close()
     except OSError:
@@ -307,7 +358,7 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                                     identity = _approval_identity(method, params, item, tool_input, cwd)
                                 except (OSError, RuntimeError, ValueError):
                                     pass   # 照合できない操作は1回だけの承認にする。
-                            if approvals.request(name, tool_input, identity=identity)["behavior"] == "allow":
+                            if approvals.request(name, tool_input, identity=identity, look=_look(method, params))["behavior"] == "allow":
                                 decision = "accept"
                     _send(proc, id=rid, result={"decision": decision})
                 elif method == MCP_ELICITATION and screen_approvals and _screen_request(params, items):

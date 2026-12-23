@@ -4,7 +4,8 @@
 
 function botApproveHtml(m) {
   const tool = `<span class="chat-approve-tool">${esc(m.name || "")}</span>`;
-  const preview = m.text ? `<code class="chat-approve-text">${esc(m.text)}</code>` : "";
+  const text = m.open ? approvalPreview(m) : m.text;
+  const preview = text ? `<code class="chat-approve-text">${esc(text)}</code>` : "";
   if (!m.open) {   // 答えたあとは、小さな1行にする
     const [cls, icon, label] = m.answer === true ? ["ok", I.check, tr("許可しました")]
       : m.expired ? ["ng", I.shield, tr("時間切れのため拒否しました")]

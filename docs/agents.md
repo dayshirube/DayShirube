@@ -1,6 +1,8 @@
 # いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）
 
-> 最終更新: 2026-12-22
+> 最終更新: 2026-12-23
+> 変更履歴: 2026-12-23 Mac の右パネルの Web 操作に毎回の許可を追加
+> 変更履歴: 2026-12-23 Codex でも、鍵のファイルを読む前に承認カードで聞くようにした（`tools/codex_key_files.py`）
 > 変更履歴: 2026-12-22 外部の接続（MCP）の結果と、Claude の bot でも伏せるようにした
 > 変更履歴: 2026-12-22 `.env` の値を項目名に関係なくすべて伏せるようにした（`tools/env_values.py`）
 > 変更履歴: 2026-12-22 Claude が読んだファイルと検索の結果の秘密も伏せるようにした
@@ -187,7 +189,9 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
   - 限界: Windows・Linux は接続元を調べず、これまでのヘッダの検査だけです。AI が本物のブラウザを操作する場合と、許可済みの改造からの呼び出しは防げません。
 - **鍵のファイルを読む前の確認**（`tools/key_files.py`）: `.env`・秘密鍵・`.tfvars`・`credentials.json` などを、ファイルを読む道具・検索・コマンドで開くときに確認します。`.env.example` などの見本、公開鍵や証明書だけの `.pem`、Keynote の `.key` は対象外です。
   - Claude: 下の「外の文章」と同じ PreToolUse フックで承認カードを出します。［この会話では許可］はファイルごとに覚えます。「外の文章」の確認をオフにしても働きます。承認カードを出せない依頼と自動拒否のモードでは拒否します。
-  - Codex など: 実行の前に聞けないため、読む操作の開始を検知した時点で返事を止めます（`harness.py` の `ChatGuard.key_file`）。速いコマンドは止める前に終わることがあります。本人の発言に「<ファイル名> を読んでよい」だけの行があれば、その回は通します。
+  - Codex: PreToolUse フック（`tools/codex_key_hook.py`）が PC 内の承認窓口に問い合わせ、カードの答えが出るまでコマンドを待たせます（`tools/codex_key_files.py`）。［この会話では許可］は Claude と同じ場所にファイルごとに覚えます。Codex のフックは「聞く」という返し方に対応せず、失敗してもコマンドが動くため、フック自身が答えを待ち、失敗したら拒否を返します。[出典：Codex Hooks](https://learn.chatgpt.com/docs/hooks)。フックを使えない版、承認カードを出せない依頼、フックが見ていないコマンドは、次の「ほかの AI」と同じ扱いです。
+  - ほかの AI: 実行の前に聞けないため、読む操作の開始を検知した時点で返事を止めます（`harness.py` の `ChatGuard.key_file`）。速いコマンドは止める前に終わることがあります。
+  - Codex とほかの AI では、本人の発言に「<ファイル名> を読んでよい」だけの行があれば、その回は聞かずに通します。
 - **コマンドの出力とファイルの秘密を伏せる**（`tools/output_guard.py`）: AI が実行したコマンドの出力と、Claude が読んだファイル・検索の結果にある秘密を、AI に渡る前に `[REDACTED]` に置き換えます。見分け方はチャットの送信前の確認と同じ `tools/secret_patterns.py` です。出力にはソースコードが多いので、`password: …` のように名前で見分ける形は、値が変数・関数の呼び出し・パス・見本の文字のときは伏せません（`hide_output`）。
   - Claude（macOS・Linux・WSL）: `CLAUDE_CODE_SHELL_PREFIX` に `output_shell.sh` を渡し、AI のコマンドだけを `output_shell.py` で包みます。失敗したコマンドの出力も伏せ、終了コードと中断はそのまま伝えます。画面へのデータと Claude Code の会話の記録にも、伏せたあとの出力だけが残ります。フックと MCP サーバーは包みません。会計帳簿の保護がオンのときは、その包みの内側で動きます。包みを起動できないときは、コマンドを実行しません。
   - Claude（Windows と、本人が `CLAUDE_CODE_SHELL_PREFIX` を設定しているとき）: PostToolUse フック（`output_hook.py`）で置き換えます。Claude Code の制約で、失敗したコマンドの出力は置き換えられません。
@@ -200,6 +204,16 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
   - Claude の bot（定時・手動・別の AI からの依頼・bot との会話・Slack の DM）: 起動の直前に `output_guard.claude_bot` が、チャットと同じ設定と説明を足します。伏せた印での上書きは、`output_hook.py edit` で拒否します。
   - 限界: ほかの AI は対象外です。外部の接続がエラーで返した文には、Claude Code でも Codex でもフックが効かず、そのまま渡ります。Codex の会話の記録には、AI に渡した伏せた結果とは別に、接続が返した元の結果が残ります。チャットに添付したファイルと、編集のあとに Claude Code が自分で差し込むファイルの抜粋には、フックが効きません。知らない形の秘密は見つけられません。
   - 限界: コマンドに名前が出ない読み取り（プログラムが自分で `.env` を開く、フォルダごと検索する）は検知しません。`.env` の値を符号化・分割して出したときも、値として見分けられません。
+- **見るだけのコマンドは聞かない**（Claude・Codex のチャットと AI bot。`tools/look_only.py`、PowerShell は `tools/look_powershell.py`）: 変更も送信もしないと言い切れるコマンドは、カードを出さずに通し、「操作・承認」の履歴に「許可 · 見るだけ」と残します（bot には履歴がありません）。
+  - 使える文字・プログラム・オプションの一覧に載っているものだけを通す方式です。1つでも外れたらカードを出します（`$( )`・ヒアドキュメント・繰り返し・プログラムの実行・`curl`・`awk`・環境変数の表示など）。
+  - 読める場所は、ホームの下の普通のフォルダと Claude の一時フォルダだけです。`~/.ssh` などの隠しフォルダ・`~/Library`・鍵のファイル・秘密らしい名前のファイルは、読むだけでも聞きます。
+  - Git は、リポジトリの設定やフックが別のプログラムを動かさないと確かめたときだけ通します。
+  - フォルダを探しながらリンクをたどる書き方（`rg -L`・`grep -R`・`diff -r`）は、見せない場所に届くので聞きます。
+  - Codex: `/bin/zsh -lc '…'` の中身を取り出して判定します（`tools/codex_chat.py` の `_look`）。通信・追加の権限・別の環境・知らない項目を含む依頼は、コマンドを見ずに聞きます。
+  - AI bot（Claude）: 今いるフォルダを、チャットと同じフックで窓口に知らせます（`chat_approve.Folder`）。
+  - PowerShell: 引用符の中のワイルドカード、`Get-ChildItem | Select-String` で開かれるファイル、読み取ってよい項目名まで確かめます。オブジェクトを丸ごと出す `select *` やメソッドを呼ぶ書き方は聞きます。
+  - Windows の Git Bash は今までどおり聞きます。
+  - 止めるとき: Claude は `tools/parts/16_chat.py` と `tools/bots.py` の `look_from`、Codex は `tools/codex_chat.py` の `look=` を外します。
 - **外の文章を読んだ会話の確認**（試作。画面の Claude チャットのみ。`preferences.outside_guard` は既定でオン）: Web 検索・ページの閲覧・メールやチャットの読み取り・`curl` などの実行直前に会話に印を付けます。取得に失敗しても印は残ります。印は別の AI への引き継ぎ後も残り、Claude で再開すると確認が働きます。push・PR・公開・データ送信・メールや投稿・制限を外した実行を検出すると「おまかせ」でも承認カードを出し、自動拒否のモードでは拒否します（`tools/chat_outside.py`）。
   - PC の「おまかせ」で［この会話では許可］を押すと、同じ会話で単純な `git push` の送信先名、または単純な `curl` 送信の HTTPS ホストが一致したときに追加の確認を省きます。ブランチ・パス・本文や Git の送信先名に対応する URL の変更は区別しません。連携ツールや制限を外した実行では毎回確認します。記録は `.bridge/chat_outside.json` に直近500会話、参照先は各20件まで。「設定 → AI → 承認の記憶」で全会話の許可を消せます。
   - 仕組み: Claude Code の PreToolUse フック（`tools/chat_outside_hook.py`）が PC 内の承認窓口に問い合わせます。接続できなければ終了コード2で操作を止めます。フック自体の起動失敗や時間切れも止める設定は Claude Code 2.1.295 以降で有効です。[出典：Claude Code Hooks reference](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)。印のファイルを編集禁止にし、印が付いた後に設定の書き換えを検出すると確認します。
@@ -246,6 +260,7 @@ Mac の「会話を保存せず試す」は、App Server で一時会話を初�
 
 画面から送った Codex のチャットは、既存のセッションも Codex App Server の標準入出力で動かします。Codex が許可を求めたコマンド・編集は、PC または登録済みスマホで承認できます。［許可］はその問い合わせの1回に適用され、［拒否］または3分経過で拒否を返します。無人の依頼処理は従来の `codex exec --json` で動きます。[出典：Codex App Server の承認仕様](https://learn.chatgpt.com/docs/app-server#approvals)
 
+Mac アプリのチャットから外部サイトを扱うときは、デスクトップのブラウザ接続を必要としない右パネルの Web を使えます。ローカルの `dayshirube_screen` で `web-open` に HTTPS の URL、`web-look` にオリジン（例は `https://example.org`）を渡します。`web-fill` と `web-review` は、同じオリジンと直近の読み取りで得た番号・表示名を使います。対象サイト・項目・入力値をカードで提示し、許可されるまで実行しません。開く・入力・強調は操作ごと、読むのはサイトと依頼ごとに1回です（開く許可に、その依頼の間の読み取りも含む）。本人が別の会話や別のアプリにいる間も、開く・読む・入力は裏で進みます。場所の強調は、本人がその会話を開くまで待ちます。ログインとボタン操作は本人が行います。
 OpenAI Platform のキー発行画面を開く要求には、チャットで1回限りの承認が出ます。発行フォームを表示できないときは、案内された公式ページで本人が発行できます。キーの値はチャットに貼らず、利用先の保管機能を使います。署名や公証で通常のログイン環境が必要なときは、失敗した操作と確認済みの範囲を含む引き継ぎ文が返ります。[出典：OpenAI API キーの管理](https://help.openai.com/en/articles/4936850-where-do-i-find-my-openai-api-key)
 
 PC・スマホ版の Codex チャットでは、入力欄の稲妻で［既定］［標準］［高速］を選べます。［既定］は DayShirube の「設定 → AI」の値を使い、初期値は［標準］です。選択した速度は次の送信の `turn/start` に `serviceTierForTurn` で渡します。高速の提供条件と利用枠の消費は、モデル・契約に従います。[出典：Codex App Server](https://learn.chatgpt.com/docs/app-server#start-a-turn) [出典：Codex の速度設定](https://learn.chatgpt.com/docs/agent-configuration/speed)

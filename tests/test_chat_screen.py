@@ -6,6 +6,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import chat_approve
@@ -142,6 +143,51 @@ class ChatScreenTest(unittest.TestCase):
             self.assertEqual(chat_screen.call(approvals, {"op": "look"}), chat_screen.NO_SCREEN)
         finally:
             chat_screen.WAIT_SECONDS = old
+
+    def _held_call(self, approvals):
+        out = []
+        worker = threading.Thread(target=lambda: out.append(chat_screen.call(approvals, {"op": "look"})), daemon=True)
+        worker.start()
+        for _ in range(300):
+            if approvals.events:
+                break
+            time.sleep(0.01)
+        return worker, out, approvals.events[-1]["id"]
+
+    def test_a_held_call_waits_for_the_person_and_runs_once(self):
+        approvals = FakeApprovals()
+        with patch.object(chat_screen, "WAIT_SECONDS", 0.3):
+            worker, out, cid = self._held_call(approvals)
+            self.assertFalse(chat_screen.phase(approvals, cid, "held"), "nobody holds it yet")
+            self.assertTrue(chat_screen.phase(approvals, cid, "hold"))
+            time.sleep(0.6)
+            self.assertEqual(out, [], "a held call outlives the usual wait")
+            self.assertTrue(chat_screen.job_phase({"done": False, "approvals": approvals}, cid, "held"))
+            self.assertFalse(chat_screen.job_phase({"done": True, "approvals": approvals}, cid, "held"))
+            self.assertFalse(chat_screen.job_phase(None, cid, "held"))
+            self.assertTrue(chat_screen.phase(approvals, cid, "start"))
+            self.assertFalse(chat_screen.phase(approvals, cid, "start"), "a second window must not run it too")
+            self.assertFalse(chat_screen.phase(approvals, cid, "held"))
+            chat_screen.answer(approvals, cid, {"screen": "done"})
+            worker.join(3)
+        self.assertEqual(out, ["done"])
+
+    def test_a_held_call_gives_up_when_the_person_does_not_come(self):
+        approvals = FakeApprovals()
+        with patch.object(chat_screen, "WAIT_SECONDS", 0.3), patch.object(chat_screen, "HOLD_SECONDS", 0.5):
+            worker, out, cid = self._held_call(approvals)
+            chat_screen.phase(approvals, cid, "hold")
+            worker.join(3)
+        self.assertEqual(out, [chat_screen.AWAY])
+        self.assertFalse(chat_screen.phase(approvals, cid, "start"))
+
+    def test_a_held_call_ends_with_the_conversation(self):
+        approvals = FakeApprovals()
+        worker, out, cid = self._held_call(approvals)
+        chat_screen.phase(approvals, cid, "hold")
+        approvals.closed = True
+        worker.join(3)
+        self.assertFalse(worker.is_alive())
 
     def test_bad_input_is_refused_before_asking(self):
         approvals = FakeApprovals()

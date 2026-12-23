@@ -7,4 +7,4 @@ icon: "M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM9
 routes: [pc, apps, launcher]
 features: [bots]   # AI bot は単独でも入れられる（packs/bots）
 customize: {name: true, description: true}
-skills: []
+# skills/disk-cleanup is found by its folder

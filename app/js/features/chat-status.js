@@ -76,7 +76,7 @@ function chatShellsHtml(run, compact = false) {
 }
 function chatStatusHtml(i) {
   const r = chatRunOfMsgs(CH.panes[i]?.msgs); if (!r) return "";
-  const label = (CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r);
+  const label = r.screenHold ? tr("開くと画面を操作します") : (CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r);
   const progress = typeof chatTools !== "undefined" && route() === "chat";
   const plan = progress ? chatSteps.latest(r.msgs) : [];
   const current = plan.find(s => s.state === "in_progress");
@@ -88,6 +88,7 @@ function chatStatusHtml(i) {
 // Second line of a running conversation in the list: what it is doing and for how long (e.g. "Editing a file… · 1:20")
 function chatRunLine(r) {
   if (chatWaitingApproval(r)) return tr("許可待ち");
+  if (r.screenHold) return tr("開くと画面を操作します");
   return `${(CHAT_PHASE[r.phase] || CHAT_PHASE.think)(r)} · ${chatElapsed(Date.now() - (r.started || Date.now()))}`;
 }
 // 帯だけを描き直す（ログ全体は描き直さない）。応答中の会話がある間は1秒ごとに呼ぶ

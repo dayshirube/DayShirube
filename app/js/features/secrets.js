@@ -24,7 +24,7 @@ async function secApi(body) {
     const r = await fetch("/api/secrets", { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
     if (r.status === 423 && j.locked) { if (!await secUnlock()) throw Object.assign(new Error(tr("鍵を開けませんでした")), { cancel: true }); continue; }
-    if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
+    if (!r.ok || j.error) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { exists: !!j.exists });   // exists: a .env already has another value
     if (j.lock) SEC.lock = j.lock;
     return j;
   }
@@ -89,6 +89,7 @@ async function secLockSettings() {
   }
 }
 
+const secNameOk = (name) => [...name].length <= 60 && new RegExp(`^(?:${SEC_NAME})$`, "u").test(name);
 const secFind = (name) => (SEC.list || []).find((s) => s.name === name);
 const secUnique = (base) => { const has = (n) => secFind(n); let n = base, i = 2; while (has(n)) n = `${base}-${i++}`; return n; };
 async function secCopy(name) {
@@ -97,13 +98,30 @@ async function secCopy(name) {
 }
 
 // 追加・編集のダイアログ。決まったら名前を返す（キャンセルは null）
-function secEdit({ name = "", value = "", note = "", rename = null, title = tr("秘密を保管庫に入れる") } = {}) {
+const secEnvPlace = (x) => x.file.split(/[\\/]/).slice(-2).join("/");
+/** Tell what happened to the .env files that had the old value (`synced` of /api/secrets), and ask about one that holds another value. */
+async function secSynced(r) {
+  const say = (x) => ({ file: secEnvPlace(x), key: x.key });
+  const rows = r.synced || [], done = rows.filter((x) => x.done);
+  if (done.length) toast(tr("{0} も新しい値にしました", { 0: done.map((x) => `${secEnvPlace(x)} ${x.key}`).join(", ") }));
+  for (const x of rows) {
+    if (x.gone) toast(tr("{file} に {key} が無いため、更新先から外しました", say(x)));
+    if (x.error) toast(tr("{file} の {key} は更新できませんでした: {error}", { ...say(x), error: x.error }), "err");
+    if (x.exists && await askOk(`${tr("{file} の {key} には、保管庫と違う値が入っています。", say(x))}\n${tr("新しい値に置き換えますか？")}`)) {
+      try { await secApi({ action: "env", name: r.name, env: { file: x.file, key: x.key, replace: true } }); toast(tr("{0} も新しい値にしました", { 0: `${secEnvPlace(x)} ${x.key}` })); }
+      catch (ex) { secErr(ex); }
+    }
+  }
+}
+function secEdit({ name = "", value = "", note = "", expires = "", rename = null, title = tr("秘密を保管庫に入れる") } = {}) {
   return new Promise((resolve) => {
-    const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg";
+    const dlg = document.createElement("dialog"), envs = (rename && secFind(rename)?.envs) || []; dlg.className = "ask sec-dlg";
     dlg.innerHTML = `<form method="dialog"><h3>${I.lock}${esc(title)}</h3>
       <label>${tr("名前")}<input name="sname" required autocomplete="off" spellcheck="false" placeholder="${tr("例: 審査用パスワード")}" value="${esc(name)}"></label>
-      <label>${tr("保存する内容{0}", { 0: rename ? tr("（空欄なら変更しません）") : "" })}<div class="sec-val"><textarea name="svalue" rows="3" ${rename ? "" : "required"} autocomplete="off" spellcheck="false" class="sec-hidden" placeholder="${tr("パスワードなど")}">${esc(value)}</textarea><button type="button" class="btn sm" data-sec-peek>${tr("表示")}</button></div></label>
-      <label>${tr("補足（任意）")}<input name="snote" maxlength="200" autocomplete="off" placeholder="${tr("例: 使いみちや有効期限")}" value="${esc(note)}"></label>
+      <label>${tr("保存する内容{0}", { 0: rename ? tr("（空欄なら変更しません）") : "" })}<div class="sec-val"><textarea name="svalue" rows="3" data-private ${rename ? "" : "required"} autocomplete="off" spellcheck="false" class="sec-hidden" placeholder="${tr("パスワードなど")}">${esc(value)}</textarea><button type="button" class="btn sm" data-sec-peek>${tr("表示")}</button></div></label>
+      <label>${tr("補足（任意）")}<input name="snote" maxlength="200" autocomplete="off" placeholder="${tr("例: 使いみち")}" value="${esc(note)}"></label>
+      <label>${tr("有効期限（任意）")}<input type="date" name="sexpires" value="${esc(expires)}"></label>
+      ${envs.length ? `<label class="ds-check sec-envs"><input type="checkbox" name="ssync" checked><span>${tr(".env の値も更新する")}<small>${envs.map((x) => `<code title="${esc(x.file)}">${esc(secEnvPlace(x))}</code> ${esc(x.key)}`).join("<br>")}</small></span></label>` : ""}
       <p class="sec-err" role="alert" hidden></p>
       <p class="ask-hint">${tr("この端末の保管庫に保存します。メモに残るのは名前だけです。")}</p>
       ${askActions(tr("保存"))}</form>`;
@@ -114,13 +132,13 @@ function secEdit({ name = "", value = "", note = "", rename = null, title = tr("
       if (e.submitter?.value !== "ok") return; e.preventDefault();
       const err = $(".sec-err", dlg); err.hidden = true;
       const n = f.sname.value.trim().replace(/^🔒/, "").replace(/[\s_]+/g, "-"); f.sname.value = n;
-      if ([...n].length > 60 || !new RegExp(`^(?:${SEC_NAME})$`, "u").test(n)) { err.textContent = tr("名前には日本語・英数字を使えます。区切りにはハイフンかピリオドを使い、60文字以内で入力してください。"); err.hidden = false; f.sname.focus(); return; }
+      if (!secNameOk(n)) { err.textContent = tr("名前には日本語・英数字を使えます。区切りにはハイフンかピリオドを使い、60文字以内で入力してください。"); err.hidden = false; f.sname.focus(); return; }
       if (n !== rename && secFind(n) && !await askOk(tr("「{0}」はもうあります。値を上書きしますか？", { 0: n }))) return;
       try {
-        const body = { action: "set", name: n, note: f.snote.value.trim() }; if (f.svalue.value) body.value = f.svalue.value; if (rename) body.rename = rename;
+        const body = { action: "set", name: n, note: f.snote.value.trim(), expires: f.sexpires.value }; if (f.svalue.value) body.value = f.svalue.value; if (rename) body.rename = rename; if (f.ssync && !f.ssync.checked) body.sync = false;
         const r = await secApi(body); SEC.list = r.secrets;
         if (r.renamed_in?.length) { toast(tr("名前を変えました（メモ {0}件の参照も）", { 0: r.renamed_in.length })); MEMO.list = null; if (MEMO.cur?.id && r.renamed_in.includes(MEMO.cur.id) && !MEMO.cur.dirty) { const id = MEMO.cur.id; MEMO.cur = null; memoOpen(id); } }
-        dlg.remove(); resolve(n); if (!r.renamed_in?.length) toast(tr("🔒{0} を保管庫に保存しました", { 0: n }));
+        dlg.remove(); resolve(n); if (!r.renamed_in?.length) toast(tr("🔒{0} を保管庫に保存しました", { 0: n })); secSynced(r);
       } catch (ex) { if (!ex.cancel) { err.textContent = tr("保存できませんでした: {error}", { error: ex.message }); err.hidden = false; } }   // ダイアログの裏の toast は見えないので、ダイアログの中に出す
     });
     dlg.addEventListener("close", () => { if (dlg.isConnected) { dlg.remove(); resolve(null); } });
@@ -135,7 +153,7 @@ async function secPanel() {
   const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg sec-panel";
   const ib = (k, name, icon, label) => `<button type="button" class="icon-btn sm" data-sec-${k}="${esc(name)}" title="${label}" aria-label="${label}">${icon}</button>`;
   const row = (s, name, here) => `<div class="sec-row ${s ? "" : "missing"}"><div class="sec-row-main"><span class="sec-chip" title="🔒${esc(name)}">🔒${esc(name)}</span>${here ? `<span class="sec-here">${tr("このメモ")}</span>` : ""}
-      <span class="sec-row-note">${esc(s?.note || "")}${s ? "" : tr("保管庫にありません")}</span></div>
+      <span class="sec-row-note">${esc(s?.note || "")}${s ? "" : tr("保管庫にありません")}</span>${secretExpiryBadge(s)}</div>
       <span class="sec-row-act">${s ? ib("copy", name, I.copy, tr("コピー")) + ib("show", name, I.eye, tr("表示")) + ib("edit", name, I.edit, tr("編集")) + ib("del", name, I.trash, tr("保管庫から削除")) : `<button type="button" class="btn sm primary" data-sec-add="${esc(name)}">${tr("値を入れる")}</button>`}</span>
       <span class="sec-row-v" data-sec-v="${esc(name)}" hidden></span></div>`;
   const others = (SEC.list || []).filter((s) => !used.includes(s.name));   // このメモで使っているものを上に
@@ -153,7 +171,7 @@ async function secPanel() {
     if (d.secCopy) secCopy(d.secCopy);
     else if (d.secShow) { const v = $(`[data-sec-v="${CSS.escape(d.secShow)}"]`, dlg); if (v.classList.contains("shown")) { v.classList.remove("shown"); v.hidden = true; v.textContent = ""; b.classList.remove("on"); b.title = tr("表示"); return; }
       try { const j = await secApi({ action: "get", name: d.secShow }); v.textContent = j.value; v.hidden = false; v.classList.add("shown"); b.classList.add("on"); b.title = tr("隠す"); } catch (ex) { secErr(ex); } }
-    else if (d.secEdit) { const s = secFind(d.secEdit); dlg.close(); await secEdit({ name: s.name, note: s.note, rename: s.name, title: tr("秘密を編集") }); secPanel(); }
+    else if (d.secEdit) { const s = secFind(d.secEdit); dlg.close(); await secEdit({ name: s.name, note: s.note, expires: s.expires, rename: s.name, title: tr("秘密を編集") }); secPanel(); }
     else if (d.secAdd) { dlg.close(); await secEdit({ name: d.secAdd }); secPanel(); }
     else if (d.secDel) { const s = secFind(d.secDel); if (!await askOk(tr("🔒{0} を保管庫から削除しますか？{1}", { 0: d.secDel, 1: s?.memos?.length ? tr("\n（メモ {0}件が参照しています。参照は残り、値は戻せません）", { 0: s.memos.length }) : tr("（値は戻せません）") }))) return;
       try { const r = await secApi({ action: "delete", name: d.secDel }); SEC.list = r.secrets; dlg.close(); secPanel(); } catch (ex) { secErr(ex); } }
@@ -228,7 +246,7 @@ document.addEventListener("paste", (e) => {
 function secPop(name, x, y) {
   $("#secPop")?.remove();
   const s = secFind(name); const pop = document.createElement("div"); pop.id = "secPop"; pop.className = "sec-pop";
-  pop.innerHTML = `<span class="sec-chip">🔒${esc(name)}</span><span class="sec-row-v">${s ? secMask(s.length) : tr("（保管庫にありません）")}</span>${s?.note ? `<small>${esc(s.note)}</small>` : ""}
+  pop.innerHTML = `<span class="sec-chip">🔒${esc(name)}</span><span class="sec-row-v">${s ? secMask(s.length) : tr("（保管庫にありません）")}</span>${s?.note ? `<small>${esc(s.note)}</small>` : ""}${secretExpiryBadge(s)}
     <span class="sec-row-act">${s ? `<button type="button" class="btn sm primary" data-pop-copy>${tr("コピー")}</button><button type="button" class="btn sm" data-pop-show>${tr("表示")}</button>` : `<button type="button" class="btn sm primary" data-pop-add>${tr("値を入れる")}</button>`}</span>`;
   document.body.appendChild(pop);
   const r = pop.getBoundingClientRect(); pop.style.left = Math.min(x, innerWidth - r.width - 12) + "px"; pop.style.top = (y + 14 + r.height > innerHeight ? y - r.height - 10 : y + 14) + "px";

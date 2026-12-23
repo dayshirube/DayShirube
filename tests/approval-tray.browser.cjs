@@ -13,7 +13,10 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const jobs = {
-      one: { sid: 'chat-one', title: '週報を作る', asks: [{ k: 'approve', id: 'a1', name: 'Bash', text: 'rm -r build', effects: ['ファイルやフォルダを削除する操作が含まれています。'], note: '古い生成物を消します', has_command: true }] },
+      one: { sid: 'chat-one', title: '週報を作る', asks: [{ k: 'approve', id: 'a1', name: 'Bash', text: 'rm -r build', note: '開発版アプリを今の作業内容で作り直し、古い生成物を消す', has_command: true, unsandboxed: true, outside: ['Web'], facts: [
+        { k: 'delete', strong: true, items: [{ s: '{0}（フォルダごと）', a: ['~/projects/site/build'] }] },
+        { k: 'write', items: [{ t: 'app/index.html' }, { t: 'docs/release.md' }], more: 2 },
+        { k: 'run', items: [{ t: 'tools/dev_app.py', d: '開発版のアプリを作り、アプリケーションフォルダに置く' }] }] }] },
       two: { sid: 'chat-two', title: '資料を直す', asks: [{ k: 'approve', id: 'b1', name: 'Bash', text: 'python3 check.py', summary: 'プログラムを実行します。', has_command: true }] },
     };
     let running = ['one', 'two'];
@@ -52,8 +55,8 @@ const launchChromium = require('./browser-launch.cjs');
     await card('週報を作る').waitFor();
     await card('資料を直す').waitFor();
     assert.match(page.url(), /#\/today$/);
-    assert.equal(await card('週報を作る').locator('.risky').count(), 1);
-    assert.equal(await card('資料を直す').locator('.risky').count(), 0);
+    assert.equal(await card('週報を作る').locator('.strong').count(), 1);
+    assert.equal(await card('資料を直す').locator('.strong').count(), 0);
     const boxes = await tray.locator('.approve-tray-card').evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
     assert.ok(boxes.every(b => b.top >= 0 && b.bottom <= 900 && b.right <= 1280), JSON.stringify(boxes));
     if (shots) await page.screenshot({ path: shots + '/tray-light.png' });
@@ -115,7 +118,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.deepEqual(await titles(), ['スマホからの依頼', '二番目']);
     await tray.getByText('あと 2件').waitFor();
     assert.equal(await allow('二番目').count(), 0);
-    assert.equal(await card('二番目').locator('.approve-tray-body p:visible').textContent(), '動いているプログラムを止める操作が含まれています。');
+    assert.equal(await card('二番目').locator('.chat-approve-summary:visible').textContent(), '動いているプログラムを止める操作が含まれています。');
     if (shots) await page.screenshot({ path: shots + '/tray-queue.png' });
     // The leaving card is short-lived: catch it in the page rather than by polling from here.
     await page.evaluate(() => new MutationObserver((_, o) => {

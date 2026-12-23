@@ -703,7 +703,7 @@ function chatApply(run, r) {
       chatApproveEvent(msgs, run, e);
       if (wasWaiting !== !!chatWaitingApproval(run)) approvalChanged = true;
     }
-    else if (e.k === "screen" || e.k === "screen-inspect") { if (typeof chatScreenAct !== "undefined") chatScreenAct.event(run, e); }
+    else if (e.k === "screen-web" || e.k === "screen" || e.k === "screen-inspect") { if (typeof chatScreenAct !== "undefined") chatScreenAct.event(run, e); }
     else if (e.k === "limit") setClaudeLimits(e.info);
     else if (e.k === "development") {
       if (e.commit) msgs.push({ role: "meta", text: tr("コミットしました（{0}）", { 0: e.commit }) });
@@ -1047,7 +1047,7 @@ function chatOpenAIKeyFormHtml(m) {
   return m._formHtml;
 }
 
-function chatMsgHtml(m, cwd, agent, index, keepPlan = false) {
+function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
   if (m.role === "compaction") return `<div class="chat-meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
@@ -1085,7 +1085,9 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false) {
       m._mdComplete = complete;
       m._mdCwd = cwd;
     }
-    html = complete ? m._md : chatCaret(m._md);
+    html = chatDistinctChoices(m._md, choices);
+    if (m._md && !html && !wl) return "<div hidden></div>";
+    if (!complete) html = chatCaret(html);
   }
   return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing" role="status" aria-label="${esc(tr("返信を作成中…"))}">${aiOrb(true)}</span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
 }
@@ -1131,6 +1133,7 @@ function chatFilesHtml(files, key) {
 }
 function chatItems(msgs, cwd, agent, sid) {
   const out = []; let files = new Map(), turn = 0;
+  const choices = new Set();
   let owner = -1, slot = -1, plan;
   const finishPlan = (running, end = msgs.length) => {
     if (plan?.length && owner >= 0) out.splice(slot, 0, chatSteps.card(plan, running, msgs[owner], owner, chatSteps.untracked(msgs.slice(owner + 1, end))));
@@ -1139,7 +1142,7 @@ function chatItems(msgs, cwd, agent, sid) {
   const tail = chatRunOfMsgs(msgs) ? msgs.length - (msgs[msgs.length - 1]?.live && !msgs[msgs.length - 1].text ? 1 : 0) : -1;  // 応答中なら、末尾のツールのまとまりは開いて、最後の1件を「実行中」に
   const flush = () => { if (files.size) out.push(chatFilesHtml(files, `files:${sid || ""}:${turn}`)); files = new Map(); };
   for (let k = 0; k < msgs.length; k++) {
-    if (msgs[k].role === "user" || msgs[k].role === "handoff") { flush(); turn = k + 1; }
+    if (msgs[k].role === "user" || msgs[k].role === "handoff") { flush(); choices.clear(); turn = k + 1; }
     if (msgs[k].role === "user") {
       finishPlan(false, k);
       owner = k;
@@ -1159,7 +1162,7 @@ function chatItems(msgs, cwd, agent, sid) {
       continue;
     }
     if (msgs[k].role !== "tool") {
-      const html = chatMsgHtml(msgs[k], cwd, agent, k, owner < 0);
+      const html = chatMsgHtml(msgs[k], cwd, agent, k, owner < 0, choices);
       if (html) out.push(html);   // 空の所要時間など、DOM に出ない項目は数えない
       continue;
     }
@@ -1475,7 +1478,7 @@ function viewChat() {
   const projNote = hiddenByProj ? `<div class="sub chat-proj-note" style="padding:8px">${tr("大枠「{0}」で絞り込み中のため、{1}件の会話を隠しています", { 0: esc(projNames), 1: hiddenByProj })} <button type="button" class="btn sm" data-proj="">${tr("すべて表示")}</button></div>` : "";
   const item = (x) => {
     const run = runOfSid(x.id);
-    const waiting = !!chatWaitingApproval(run);
+    const waiting = !!(chatWaitingApproval(run) || run?.screenHold);
     const mark = waiting ? `<span class="chat-approval-mark" aria-hidden="true">${aiOrb(true)}</span>`
       : run ? `<span class="chat-spin" role="img" aria-label="${tr("応答中")}" title="${tr("応答中")}"></span>`
       : CH.unread.has(x.id) ? `<span class="memo-src chat-new" title="${tr("見ていない間に返事が届きました")}">${tr("新着")}</span>`

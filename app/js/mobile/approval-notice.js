@@ -81,7 +81,7 @@
           return;
         }
         if (!showing) {
-          const card = result.approval;
+          const card = { ...result.approval, keyFiles: result.approval.key_files };
           reset(tr("許可しますか？"));
           if (approvalHasWords(card)) {
             const words = document.createElement("div");
@@ -89,7 +89,7 @@
             panel.append(words);
           }
           const preview = document.createElement("pre");
-          preview.textContent = [toolLabel(card.name), card.text].filter(Boolean).join(" · ");
+          preview.textContent = [toolLabel(card.name), approvalPreview(card)].filter(Boolean).join(" · ");
           const note = document.createElement("small");
           note.textContent = tr("許可はこの操作の1回限りです。");
           panel.append(preview, note);

@@ -333,12 +333,86 @@ final class WeakHandler: NSObject, WKScriptMessageHandler {
 }
 
 // ---- 右パネルの Web: タブごとに1枚の WKWebView（DayShirube の画面の上に重ねる） ----
+// Fixed operations in an isolated world. No script or selector comes from the chat.
+let WEB_ASSIST_WORLD = WKContentWorld.world(name: "DayShirubeWebAssist")
+let WEB_ASSIST_JS = #"""
+const { action, origin, job, ref, label, value, background } = request;
+const fail = error => ({error});
+if (location.origin !== origin || location.protocol !== "https:" || (!background && document.hidden) || window !== top)
+  return fail("The approved site is not visible.");
+const visible = el => el.isConnected && el.getClientRects().length &&
+  getComputedStyle(el).visibility === "visible" && !el.closest('[hidden],[inert],[aria-hidden=true]');
+if (/\/(login|signin|sign-in|sso|authorize|oauth2?|saml2?)(?:[/.]|$)/i.test(location.pathname)) return fail("Login requires the person.");
+if (!document.body || document.readyState === "loading") return fail("Page is loading.");
+if ([...document.querySelectorAll('input[type=password],input[autocomplete*="one-time-code" i],input[autocomplete*="cc-" i]')].some(visible))
+  return fail("Login, verification and payment forms require the person.");
+const compact = s => (s || "").replace(/\s+/g," ").trim();
+const sensitive = /pass(word|code|key)|secret|token|pin\b|otp|verification|2fa|security.code|credit.card|card.number|cvv|cvc|api.key|one.time|パスワード|パスコード|暗証|認証|秘密|カード番号|確認コード|合言葉|ワンタイム|セキュリティコード|(?:^|\D)\d{6}(?:\D|$)/i;
+function describe(el) {
+  const input = el.matches("input,textarea,select");
+  const caption = el.labels?.[0];
+  if (el.isContentEditable || el.closest('pre,code,[role=textbox],[contenteditable]') ||
+      [el, caption].some(node => node?.querySelector('textarea,select,[contenteditable],[role=textbox],code,pre'))) return null;
+  const name = compact(el.getAttribute("aria-label") || (caption && visible(caption) && caption.innerText) ||
+    (input ? el.placeholder : el.innerText) || el.title);
+  if (!name || name.length > 90 || sensitive.test(name+" "+el.id+" "+(el.name||"")+" "+(el.autocomplete||""))) return null;
+  const fillable = el.matches("input") && ["text","search","email","url"].includes(el.type) &&
+    ["","off","on","name","email","given-name","family-name","url"].includes(el.autocomplete)
+    && !el.readOnly && !el.disabled && !el.value && !el.form?.querySelector('[type=password]');
+  return {name, fillable};
+}
+if (action === "web-look") {
+  const refs = new Map(), lines = [];
+  globalThis.dsWebSnapshot = { refs, job, url: location.href };
+  for (const el of document.querySelectorAll("button,a[href],input,textarea,select,[role=button],[role=tab],[role=link]")) {
+    if (refs.size >= 90 || lines.join("").length > 6500) break;
+    if (!visible(el)) continue;
+    const info = describe(el);
+    if (!info) continue;
+    const id = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+    if (refs.has(id)) continue;
+    refs.set(id, {el, name:info.name, fillable:info.fillable, type:el.type, form:el.form});
+    lines.push("["+id+"] "+(info.fillable ? "field" : "review")+" "+info.name);
+  }
+  // Read rendered labels and text, never attributes containing values, links, or editable content.
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let text = "", count = 0;
+  while (walk.nextNode() && text.length < 4600 && ++count < 12000) {
+    const el = walk.currentNode.parentElement;
+    if (!el || el.isContentEditable || el.closest("script,style,noscript,textarea,select,input,pre,code,[role=textbox]") || !visible(el)) continue;
+    const line = compact(walk.currentNode.data);
+    if (line && !sensitive.test(line)) text += line.slice(0,500)+"\n";
+  }
+  return {screen:origin+"\n"+lines.join("\n")+"\n"+text.slice(0,4600)};
+}
+const snap = globalThis.dsWebSnapshot, item = snap?.refs.get(ref);
+if (!item || snap.job !== job || snap.url !== location.href || !visible(item.el) ||
+    item.name !== label || describe(item.el)?.name !== label) return fail("Stale target. Use web-look again.");
+const el = item.el;
+if (action === "web-fill") {
+  if (!item.fillable || item.type !== el.type || item.form !== el.form || !describe(el).fillable || !value || value.length > 160 || (el.maxLength >= 0 && value.length > el.maxLength))
+    return fail("Only empty ordinary fields can be filled.");
+  snap.refs.delete(ref);
+  el.value = value;
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+  return el.value === value ? {screen:"Field filled. No button pressed."} : fail("Could not verify the field.");
+}
+if (action !== "web-review") return fail("Unsupported operation.");
+el.scrollIntoView({block:"center"});
+el.animate([{outline:"4px solid #007aff"},{outline:"4px solid #ff9800"}],
+                         {duration:1000,iterations:12,direction:"alternate"});
+return {screen:"Highlighted for the person. No button pressed."};
+"""#
+
 final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   let id: String
   let view: WKWebView
   var observers: [NSKeyValueObservation] = []
   var onState: ((Panel) -> Void)?
   var downloads: [ObjectIdentifier: URL] = [:]
+  // The AI works on this page while the person is elsewhere: it stays out of sight and must not open windows over their work.
+  var behind = false
+  var rest: DispatchWorkItem?
 
   init(id: String, zoom: CGFloat) {
     self.id = id
@@ -429,22 +503,23 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
 
   // http・https だけ。メールのリンクなどは Mac の既定のアプリへ
   func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
-    if a.shouldPerformDownload { return decisionHandler(.download, preferences) }
+    if a.shouldPerformDownload { return decisionHandler(behind ? .cancel : .download, preferences) }
     guard let u = a.request.url, let s = u.scheme?.lowercased() else { return decisionHandler(.cancel, preferences) }
     if ["http", "https", "about", "blob", "data"].contains(s) { return decisionHandler(.allow, preferences) }
+    if behind { return decisionHandler(.cancel, preferences) }
     NSWorkspace.shared.open(u); decisionHandler(.cancel, preferences)
   }
   func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
     let http = r.response as? HTTPURLResponse
     let attachment = (http?.value(forHTTPHeaderField: "Content-Disposition") ?? "").lowercased().hasPrefix("attachment")
-    decisionHandler(r.isForMainFrame && (attachment || !r.canShowMIMEType) ? .download : .allow)
+    decisionHandler(r.isForMainFrame && (attachment || !r.canShowMIMEType) ? (behind ? .cancel : .download) : .allow)
   }
   // A link that opens a new window (target=_blank) becomes a new right-panel tab.
   // A script popup (window.open with a size, e.g. a login) stays in this panel.
   var onNewTab: ((URL) -> Void)?
   var icon = ""   // the page's icon address (sent to the screen for the tab)
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
-    guard a.targetFrame == nil, let u = a.request.url else { return nil }
+    guard a.targetFrame == nil, !behind, let u = a.request.url else { return nil }
     if a.navigationType == .linkActivated && f.width == nil && f.height == nil, ["http", "https"].contains(u.scheme ?? "") { onNewTab?(u) } else { w.load(a.request) }
     return nil
   }
@@ -501,20 +576,23 @@ final class Panel: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
 
   // JavaScript の確認・ファイル選択
   func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    if behind { return completionHandler() }
     let a = NSAlert(); a.messageText = m; a.runModal(); completionHandler()
   }
   func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    if behind { return completionHandler(false) }
     let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "キャンセル")
     completionHandler(a.runModal() == .alertFirstButtonReturn)
   }
   func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+    if behind { return completionHandler(nil) }
     let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection; o.canChooseDirectories = p.allowsDirectories
     completionHandler(o.runModal() == .OK ? o.urls : nil)
   }
   // 外のサイトのマイク・カメラは、そのつど確認する（許すのは DayShirube 自身の画面だけ）
   @available(macOS 12.0, *)
   func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-    decisionHandler(.prompt)
+    decisionHandler(behind ? .deny : .prompt)
   }
 }
 
@@ -1105,6 +1183,36 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
           let b = m.body as? [String: Any], let op = b["op"] as? String else { return }
     let id = b["id"] as? String ?? ""
     switch op {
+    case "webAssist":
+      guard let key = b["key"] as? String else { return }
+      func reply(_ result: [String: Any]) {
+        callHost("webAssistResult", ["key": key, "result": result])
+      }
+      let background = b["background"] as? Bool ?? false
+      if background, let p = panels[id] { placeBehind(p) }
+      guard let p = panels[id], background || (p === shown && p.view.window?.isVisible == true && !p.view.isHiddenOrHasHiddenAncestor), !p.view.isLoading,
+            let url = p.view.url, url.scheme == "https", url.user == nil, url.password == nil,
+            let host = url.host, url.port == nil || url.port == 443, b["origin"] as? String == "https://" + host else {
+        reply(["error": "The approved site must be loaded and visible. Check the tab and login."])
+        return
+      }
+      p.view.callAsyncJavaScript(WEB_ASSIST_JS, arguments: ["request": b], in: nil,
+                                 in: WEB_ASSIST_WORLD) { [weak self] result in
+        guard let self, self.panels[id] === p, background || self.shown === p, p.view.url == url, case .success(let payload) = result,
+              let answer = payload as? [String: Any] else {
+          reply(["error": "Page changed or did not respond. Check the tab before retrying."])
+          return
+        }
+        reply(answer)
+      }
+    case "webAssistInfo":   // the screen asks whether this app can work on a page that is not on screen
+      if let key = b["key"] as? String { callHost("webAssistResult", ["key": key, "result": ["background": true]]) }
+    case "webAssistLoad":   // open a page for the AI without showing it
+      guard let url = URL(string: b["url"] as? String ?? ""), url.scheme == "https", url.user == nil, url.password == nil else { return }
+      let p = panels[id] ?? makePanel(id)
+      placeBehind(p)
+      log("右パネル \(id) で裏で開く: \(url.host ?? "")")
+      p.view.load(URLRequest(url: url))
     case "browserLoad":
       // Load the other explicitly opened work-set tabs without bringing them to the front.
       guard id.hasPrefix("wb"), let url = URL(string: b["url"] as? String ?? ""),
@@ -1116,6 +1224,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
             let r = b["rect"] as? [String: Double], let x = r["x"], let y = r["y"], let w = r["w"], let h = r["h"] else { return }
       let p = panels[id] ?? makePanel(id)
       if shown !== p { shown?.view.removeFromSuperview(); web.superview?.addSubview(p.view, positioned: .above, relativeTo: web); shown = p }
+      p.behind = false; p.rest?.cancel(); p.view.alphaValue = 1
       let z = web.pageZoom, hh = web.bounds.height   // 画面の位置は拡大前の大きさで届くので、拡大率を掛ける
       p.view.frame = NSRect(x: web.frame.minX + x * z, y: web.frame.minY + hh - (y + h) * z, width: w * z, height: h * z)
       p.view.wantsLayer = true
@@ -1355,6 +1464,23 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     if let u = URL(string: "x-apple.systempreferences:com.apple.Passwords-Settings.extension") { NSWorkspace.shared.open(u) }
   }
 
+  /// Keep the AI's page in the window, under the DayShirube screen and fully transparent, so it lays out and runs like a
+  /// visible page. It takes no click or key there. It leaves the window when the AI has not used it for a while; the page stays.
+  func placeBehind(_ p: Panel) {
+    guard p !== shown, let root = web.superview else { return }
+    p.behind = true
+    p.view.alphaValue = 0
+    p.view.layer?.cornerRadius = 0
+    p.view.frame = web.frame
+    if p.view.superview !== root { root.addSubview(p.view, positioned: .below, relativeTo: web) }
+    p.rest?.cancel()
+    let rest = DispatchWorkItem { [weak self, weak p] in
+      guard let p, p !== self?.shown else { return }
+      p.view.removeFromSuperview()
+    }
+    p.rest = rest
+    DispatchQueue.main.asyncAfter(deadline: .now() + 180, execute: rest)
+  }
   func makePanel(_ id: String) -> Panel {
     let p = Panel(id: id, zoom: web.pageZoom)
     p.onCredential = { [weak self] host, user, pw in self?.offerSave(host, user, pw) }

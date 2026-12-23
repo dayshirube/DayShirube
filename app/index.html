@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="startup.css"><!-- the mark until the first screen is drawn -->
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="usage-metrics.css">
+  <link rel="stylesheet" href="pc-disk.css">
   <link rel="stylesheet" href="ai-history.css">
   <link rel="stylesheet" href="quick-review.css">
   <link rel="stylesheet" href="secret-ask.css"><!-- 送信前の秘密の確認（secret-scan.js） -->
@@ -27,6 +28,7 @@
   <link rel="stylesheet" href="screen-chat.css">
   <link rel="stylesheet" href="screen-point.css">
   <link rel="stylesheet" href="chat-guide.css">
+  <link rel="stylesheet" href="chat-secret.css">
   <link rel="stylesheet" href="guide.css"><!-- 使い方（guide.js） -->
   <link rel="stylesheet" href="guide-scenes.css"><!-- moving samples and folding in the guide (guide-scenes.js) -->
   <link rel="stylesheet" href="guide-search.css"><!-- search in the guide (guide-search.js) -->
@@ -34,6 +36,7 @@
   <link rel="stylesheet" href="start-assist.css">
   <link rel="stylesheet" href="start-account.css">
   <link rel="stylesheet" href="work-panel.css"><!-- what is running, from the right edge (work-panel.js) -->
+  <link rel="stylesheet" href="approval-card.css"><!-- what an approval card says (command-words.js) -->
   <link rel="stylesheet" href="approval-tray.css"><!-- approvals answered from any screen (approval-tray.js) -->
   <link rel="stylesheet" href="remote-approve.css"><!-- phone registration by approval (remote-approve.js) -->
   <link rel="stylesheet" href="start-buy.css">
@@ -282,9 +285,13 @@
   <script defer src="js/locales/recorder.js"></script>
   <script defer src="js/locales/recorder-speakers.js"></script>
   <script defer src="js/locales/secret-scan.js"></script>
+  <script defer src="js/locales/approval-facts.js"></script>
+  <script defer src="js/locales/chat-secret.js"></script>
   <script defer src="js/core/secret-patterns.js"></script>
   <script defer src="js/core/secret-scan.js"></script>
   <script defer src="js/features/secrets.js"></script>
+  <script defer src="js/features/secret-expiry.js"></script>
+  <script defer src="js/features/chat-secret.js"></script>
   <script defer src="js/features/minutes.js"></script>
   <script defer src="js/features/last-value.js"></script>
   <script defer src="js/features/allowance-overview.js"></script>
@@ -401,6 +408,7 @@
   <script defer src="js/features/apps.js"></script>
   <script defer src="js/features/pc-monitor.js"></script>
   <script defer src="js/features/pc.js"></script>
+  <script defer src="js/features/pc-disk.js"></script>
   <script defer src="js/features/keys.js"></script>
   <script defer src="js/locales/en-view-hints.js"></script>
   <script defer src="js/features/view-hints.js"></script>
@@ -459,6 +467,7 @@
   <script defer src="js/features/chat-guide.js"></script>
   <script defer src="js/core/act-show.js"></script>
   <script defer src="js/core/screen-act.js"></script>
+  <script defer src="js/features/chat-web-assist.js"></script>
   <script defer src="js/features/chat-screen-act.js"></script>
   <script defer src="js/core/key-hints.js"></script>
   <script defer src="js/core/key-move.js"></script>
@@ -476,6 +485,7 @@
   <script defer src="js/locales/chat-attention.js"></script>
   <script defer src="js/features/chat-attention.js"></script><!-- seconds spent in each chat; off unless turned on -->
   <script defer src="js/locales/usage-metrics.js"></script>
+  <script defer src="js/locales/pc-disk.js"></script>
   <script defer src="js/features/usage-metrics.js"></script>
   <script defer src="js/locales/plan-changes.js"></script>
   <script defer src="js/views/plan-changes.js"></script>

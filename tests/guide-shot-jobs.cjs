@@ -19,7 +19,7 @@ module.exports = [
   { test: "start-assist", server: ["--starter-packs", "--chat-agents", "--start-folders"], args: inDir(""), photos: same("start-insight", "start-offer", "start-routine") },
   { test: "app-update", server: [], args: inDir(""), photos: same("mac-app-updating", "release-notes") },
   { test: "screen-columns", server: [], args: inDir("a.png"), photos: { "screen-columns": "a.png" } },
-  { test: "chat-approve", server: [], args: inDir("a.png"), photos: { "chat-approval-summary": "a.png" } },
+  { test: "chat-approve", server: [], args: inDir("summary.png", "network.png", "a.png"), photos: { "chat-approval-summary": "a.png" } },
   { test: "approval-tray", server: [], args: inDir(""), photos: { "chat-approval-tray": "tray-guide.png" } },
   { test: "chat-outside", server: [], args: inDir("page.png", "card.png"), photos: { "chat-outside": "card.png" } },
   { test: "chat-steps", server: [], args: inDir("a.png"), photos: { "chat-steps": "a.png" } },

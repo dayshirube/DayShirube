@@ -61,6 +61,12 @@ function chatPanelStarted(msgs, sid) {
   if (chpOwner === msgs) chpOwner = sid;
 }
 const CHP_MAX = 8;
+/** The right panel of a conversation, also one that is not on screen (key: its id, or its messages while it is new). */
+function chpPanelOf(key = chpOwner, make = true) {
+  if (key === chpOwner) return CHP;
+  if (!chatPanels.has(key) && make) chatPanels.set(key, { tabs: [], cur: "", q: "", open: false });
+  return chatPanels.get(key);
+}
 const chpKey = (t) => t.kind + ":" + (t.kind === "web" && t.id ? t.id : t.path || t.url || t.sid || t.id || "");
 const chpBase = (p) => String(p || "").split("/").filter(Boolean).pop() || p;
 function chpLabel(t) {
@@ -97,7 +103,7 @@ function chpDetect(m) {
   return p ? { kind: "doc", path: p } : null;
 }
 // タブに入れる。今のタブが「新しいタブ」なら、そこを置き換える（ブラウザと同じ）
-function chpNote(t) {
+function chpNote(t, CHP = chpPanelOf()) {
   const k = chpKey(t);
   const had = CHP.tabs.find((x) => chpKey(x) === k);
   if (had) { Object.assign(had, t); CHP.cur = k; return; }   // 同じタブの中で移った（Web の行き先・題など）

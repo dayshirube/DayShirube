@@ -13,8 +13,12 @@ const launchChromium = require('./browser-launch.cjs');
     page.on('pageerror', error => errors.push(error.message));
     const sid = 'choices-fixture';
     const manifest = `自動コミット: ${JSON.stringify({ 'private-diff.txt': 'a'.repeat(40) })}`;
+    const repeated = '```choices\n次はどうしますか？\n- 概要を開く\n- そのまま進む\n```';
+    const revised = repeated.replace('そのまま進む', '日程を見直す');
     await page.addInitScript(sid => {
       localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: sid, agent: 'codex' }]));
+      localStorage.setItem('m-tab', 'chat');
+      localStorage.setItem('m-chat', JSON.stringify({ sid, agent: 'codex' }));
     }, sid);
     const sent = [];
     await page.route(url => url.pathname === '/api/chat', route => {
@@ -27,8 +31,15 @@ const launchChromium = require('./browser-launch.cjs');
       }
       const query = new URL(req.url()).searchParams;
       return route.fulfill({ json: query.has('session') ? { history: [
+        { role: 'user', text: '進捗を確認して' },
+        { role: 'assistant', text: `確認しました。\n\n${repeated}` },
+        { role: 'assistant', text: `作業ログも保存しました。\n\n${repeated}` },
+        { role: 'assistant', text: `日程によっては調整できます。\n\n${revised}` },
+        { role: 'user', text: 'あらためて状況を確認して' },
+        { role: 'assistant', text: `状況は同じです。\n\n${repeated}` },
         { role: 'user', text: '資料を作って' },
         { role: 'assistant', text: `候補を絞りました。\n\n\`\`\`text\n${manifest}\n\`\`\`\n\n**どちらを選びますか？**\n\n- Markdown で作る\n- スライドで作る\n\n${manifest}` },
+        { role: 'assistant', text: '控えにも保存しました。\n\n```choices\nどちらを選びますか？\n- Markdown で作る\n- スライドで作る\n```' },
       ] } : {
         sessions: [{ id: sid, cwd: '/tmp', agent: 'codex', title: '選択肢' }],
         agents: [{ id: 'codex', label: 'Codex', ok: true, models: [['', '既定']], modes: [['auto', 'おまかせ']] }],
@@ -39,6 +50,12 @@ const launchChromium = require('./browser-launch.cjs');
     await page.goto(origin + '/#/chat');
     const choice = page.getByRole('button', { name: 'スライドで作る' });
     await choice.waitFor();
+    const checkCards = async () => {
+      await page.getByText('作業ログも保存しました。', { exact: true }).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'そのまま進む', exact: true }).count(), 2);
+      assert.equal(await page.getByRole('button', { name: '日程を見直す', exact: true }).count(), 1);
+    };
+    await checkCards();
     await page.getByText('どちらを選びますか？').waitFor();
     assert.equal(await page.locator('.chat-md p').filter({ hasText: 'private-diff.txt' }).count(), 0);
     assert.equal(await page.locator('.chat-md pre code').textContent(), manifest + '\n');
@@ -68,9 +85,14 @@ const launchChromium = require('./browser-launch.cjs');
       });
     });
     assert.deepEqual(counts, [2, 0, 2, 2, 0, 0, 0, 0]);
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/chat' &&
+      r.request().method() === 'POST' && r.request().postDataJSON()?.message === 'スライドで作る');
     await choice.click();
-    await page.waitForTimeout(500);
-    assert.ok(sent.some(b => b.message === 'スライドで作る'), JSON.stringify(sent));
+    await response;
+    assert.equal(sent.filter(b => b.message === 'スライドで作る').length, 1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(origin + '/m.html');
+    await checkCards();
     assert.deepEqual(errors, []);
     console.log('ok chat-choices');
   } finally {

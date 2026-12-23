@@ -64,7 +64,7 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/mobile-nav.css", "/pack-sdk.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js", "/js/core/pack-frame.js",
                        "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/chat-recap-turns.js", "/js/locales/chat-recap.js", "/js/locales/chat-speech.js", "/js/mobile/chat-recap.js", "/js/core/ask-actions.js",
                        "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/md-footnotes.js", "/js/core/chat-browser.js", "/js/locales/extension-review.js", "/math.css", "/js/core/math.js", "/vendor/katex/katex.min.js", "/vendor/katex/katex.min.css", "/js/core/command-words.js",
-                       "/secret-ask.css", "/js/core/secret-patterns.js", "/js/core/secret-scan.js", "/js/locales/secret-scan.js",
+                       "/secret-ask.css", "/js/core/secret-patterns.js", "/js/core/secret-scan.js", "/js/locales/secret-scan.js", "/js/locales/chat-secret.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/code-highlight.css", "/js/core/code-highlight.js", "/js/core/md-anchors.js", "/js/core/md-cjk.js", "/js/core/md-mark.js", "/js/features/chat-toc.js",
                        "/vendor/highlight.min.js", "/vendor/highlight-powershell.min.js", "/vendor/highlight-dockerfile.min.js",   # chat replies: code colors, headings, marks, contents list
@@ -76,7 +76,7 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/js/locales/diagram.js", "/js/features/diagram-icons.js", "/js/features/diagram-layouts.js", "/js/features/diagram.js",
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
                        "/motion.css", "/js/core/motion.js", "/loading.css", "/js/core/loading.js", "/js/core/select-menu.js", "/js/core/field-menu.js", "/js/core/date-menu.js", "/js/core/time-menu.js", "/js/core/tooltip.js", "/startup.css",   # shared motion (accordion, chat entrance)
-                       "/ai-orb.css", "/js/core/ai-orb.js",   # AI orb on approval cards
+                       "/ai-orb.css", "/js/core/ai-orb.js", "/approval-card.css", "/js/locales/approval-facts.js",   # AI orb on approval cards
                        "/vendor/mermaid.min.js", "/data.js", "/api/data", "/api/memos", "/api/memo", "/api/chat", "/api/docs", "/api/docs/search", "/api/health",
                        "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
                        "/js/mobile/chat-cards.js", "/js/locales/mobile-cards.js", "/js/features/chat-delegate-card.js", "/js/features/chat-review.js",   # cards in chat replies

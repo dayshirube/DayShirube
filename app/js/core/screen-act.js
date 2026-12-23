@@ -36,15 +36,16 @@
     const text = own ? norm([...own.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.(FIELD)).map((n) => n.textContent).join(" ")) : "";
     return cut(text || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.name || el.id || el.type, 60);
   }
+  const secret = (el) => el.type === "password" || el.hasAttribute("data-private");   // a token stays hidden also while the person shows it
   function fieldValue(el) {
-    if (el.type === "password") return el.value ? "（入力済み・非表示）" : "";
+    if (secret(el)) return el.value ? "（入力済み・非表示）" : "";
     if (el.type === "checkbox" || el.type === "radio") return el.checked ? "オン" : "オフ";
     if (el.tagName === "SELECT") return `${cut(el.selectedOptions[0]?.textContent, 60)}（候補: ${[...el.options].slice(0, 12).map((o) => cut(o.textContent, 30)).join(" / ")}）`;
     return cut(el.value, 200);
   }
   /** The value alone, as the person reads it. */
   function valueText(el) {
-    if (el.type === "password") return "";
+    if (secret(el)) return "";
     if (el.tagName === "SELECT") return norm(el.selectedOptions[0]?.textContent);
     return el.type === "checkbox" || el.type === "radio" ? fieldValue(el) : norm(el.value);
   }
@@ -117,7 +118,7 @@
       const want = /^(true|on|1|オン|はい|yes)$/i.test(norm(value));
       if (el.checked !== want) el.click();
       return;
-    } else if (el.type === "file" || el.type === "password") {
+    } else if (el.type === "file" || secret(el)) {
       throw Error("この欄は本人が入力します");
     } else write(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));

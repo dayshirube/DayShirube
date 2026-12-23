@@ -50,7 +50,7 @@ function aiHistoryAfter({ el }) {
     harness: "編集後の検査", incomplete: "検査未完了",
     approval: "確認の依頼", pending: "確認待ち", allowed: "許可", denied: "拒否", closed: "中断",
     expired: "期限切れ", reused: "以前の許可を使用", success: "成功", failed: "失敗", unknown: "結果不明",
-    pc: "PC", phone: "連携スマホ", once: "今回のみ", thread: "この会話", session: "再起動まで",
+    pc: "PC", phone: "連携スマホ", look: "見るだけ", once: "今回のみ", thread: "この会話", session: "再起動まで",
     send: "外部送信・公開", network: "通信", write: "書き込み", delete: "削除", run: "コマンド実行",
     admin: "管理者権限", permission: "権限変更", install: "インストール", move: "移動", discard: "変更の破棄", stop: "停止", commit: "コミット",
   };

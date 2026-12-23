@@ -9,10 +9,14 @@ const WEB_SEARCH_NATIVE = "https://www.google.com/search?hl=ja&q=";
 // DayShirube 自身（同じ出どころ）は今までどおり枠で出す。ほかの http(s) はアプリが重ねる
 const webNativeOk = (url) => WEB_NATIVE && /^https?:$/.test(url.protocol) && url.origin !== location.origin;
 
+let webNativeBehind = null;   // (id, url): load a page for the AI without showing it (chat-web-assist.js)
+
 if (WEB_NATIVE) {
   const post = (m) => { try { window.webkit.messageHandlers.dsWeb.postMessage(m); } catch { /* アプリが閉じている */ } };
   let last = "", lastIds = "";
   const sent = {};   // タブごとに、アプリへ伝えた（アプリが今開いている）アドレス
+
+  webNativeBehind = (id, url) => { sent[id] = url; post({ op: "webAssistLoad", id, url }); };   // showing it later does not load it again
 
   // アプリからの知らせ: ページの中で移った・題が変わった・戻れる／進めるが変わった
   window.DayShirubeHost = {
@@ -20,6 +24,7 @@ if (WEB_NATIVE) {
       const W = WEBS.get(e.id); if (!W) return;
       if (e.url) { W.url = e.url; sent[e.id] = e.url; }
       if (e.icon) W.icon = e.icon;
+      W.loading = !!e.loading;
       W.creation = e.creation?.token ? e.creation : null;
       W.title = e.title || W.title || ""; W.nav = { canBack: !!e.canBack, canForward: !!e.canForward };
       if (!e.loading && typeof webLibVisit === "function") webLibVisit(W.url, W.title);   // history (web-library.js)
@@ -150,7 +155,8 @@ if (WEB_NATIVE) {
     const d = drawer.classList.contains("open") ? drawer : document.querySelector(".wb-page");
     const v = d && d.querySelector('.chp-view[data-chp="web"]');
     // 開いている Web のタブの一覧（閉じたタブのページをアプリが捨てられるように）
-    const ids = [...new Set([...(typeof CHP !== "undefined" ? CHP.tabs : []).filter((t) => t.kind === "web" && t.id).map((t) => t.id), ...[...WEBS].filter(([, w]) => w.browser && w.mode === "native").map(([id]) => id), ...(v ? [v.dataset.wid] : [])])];
+    const ids = [...new Set([...(typeof CHP !== "undefined" ? CHP.tabs : []).filter((t) => t.kind === "web" && t.id).map((t) => t.id), ...[...WEBS].filter(([, w]) => w.browser && w.mode === "native").map(([id]) => id),
+      ...(typeof chatWebAssist === "function" ? chatWebAssist.keep() : []), ...(v ? [v.dataset.wid] : [])])];
     const idKey = ids.join(",");
     if (idKey !== lastIds) { lastIds = idKey; post({ op: "sync", ids }); }
     let msg = { op: "hide" };

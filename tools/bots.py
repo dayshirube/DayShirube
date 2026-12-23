@@ -32,6 +32,7 @@ import agents
 import bot_meeting
 import bot_quiet
 import chat_approve
+import chat_outside
 import chat_quota
 import output_guard
 from secrets_vault import agent_env, redact, redact_record
@@ -634,7 +635,7 @@ class Bots:
         if e.get("k") == "approve":
             ask["cards"].append({"role": "approve", "id": e["id"], "name": e.get("name", ""), "text": e.get("text", ""),
                                  "has_command": bool(e.get("has_command")), "open": True,
-                                 **{k: e[k] for k in ("summary", "effects", "note") if k in e},
+                                 **{k: e[k] for k in ("summary", "effects", "note", "facts", "unsandboxed") if k in e},
                                  "at": dt.datetime.now().isoformat(timespec="seconds")})
         elif e.get("k") == "approved":
             for card in ask["cards"]:
@@ -705,14 +706,20 @@ class Bots:
     def _say(self, bid: str, key: str, agent: str, sent_at: str, argv: list[str], stdin: str | None,
              env_extra: dict[str, str] | None = None) -> None:
         msg: dict = {"role": "bot"}
-        ask = self.asks.get(bid)
+        ask, token = self.asks.get(bid), None
         try:
             env = agent_env(dict(os.environ, BRIDGE_HOME=str(self.ws), **(env_extra or {})))
             exe = Path(argv[0])
             dirs = [str(exe.resolve().parent), str(exe.parent), str(Path.home() / ".local" / "bin")]
             env["PATH"] = os.pathsep.join(dict.fromkeys(dirs)) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
             if agent == "claude":
-                output_guard.claude_bot(argv, env, self.ws)
+                before = []
+                if ask:   # commands that only look need no card, as long as the folder they run in is known
+                    ask["ap"].look_from = chat_approve.Folder(self.ws)
+                    token, report_env = chat_approve.watch_outside(ask["ap"].look_from)
+                    env.update(report_env)
+                    before.append(chat_outside.report("Bash|PowerShell"))
+                output_guard.claude_bot(argv, env, self.ws, before)
             if isinstance(stdin, dict):   # Codex（App Server）
                 p = None
                 j = _run_codex_turn(argv, self.ws, env, stdin, ask["ap"] if ask else None)
@@ -731,6 +738,7 @@ class Bots:
         except Exception as ex:
             msg.update(text=f"うまく返事を作れませんでした: {str(ex)[:300]}", error=True)
             sess = None
+        chat_approve.unwatch_outside(token)
         if ask:
             ask["ap"].close()
         msg["at"] = dt.datetime.now().isoformat(timespec="seconds")

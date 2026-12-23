@@ -13,7 +13,7 @@ Just talk normally in the [Chat](#/chat). There are no set phrases to learn. For
 ]}
 ```
 
-Don’t paste keys or passwords into the chat. Put them in the secrets vault. If a message seems to contain a key or password, you are asked before it is sent.
+Don’t paste keys or passwords into the chat. Put them in the secrets vault. When you ask an AI to set up a token, its reply shows a card. The AI fills in the name, the purpose and the expiry date: paste the value and select **Save and continue**. The value goes straight to the vault, and the AI is told only its name. If the card names a `.env` file, the value is written there too; clear the check box if you don’t want that. If a message seems to contain a key or password, you are asked before it is sent.
 
 - **Hide and send**: replaces the value with `[REDACTED]`.
 - **Save to vault and send**: moves the value to the vault and gives the AI only its name (on the PC).
@@ -21,7 +21,7 @@ Don’t paste keys or passwords into the chat. Put them in the secrets vault. If
 
 Not every secret can be detected. Pictures and attached files are not checked, so crop out any keys first.
 
-You are also asked when an AI is about to read a file that usually holds keys, such as `.env` or a private key. Claude shows an approval card. Other AIs stop their reply; to let them read it, ask again with a line that says only “You may read .env”.
+You are also asked when an AI is about to read a file that usually holds keys, such as `.env` or a private key. Claude and Codex show an approval card and go on once you allow it. Other AIs stop their reply; to let them read it, ask again with a line that says only “You may read .env”.
 
 With Claude and Codex, anything that looks like a key or password in the result of a command is replaced with `[REDACTED]` before the AI sees it. The same goes for files that Claude reads and searches, and for the results of connectors (MCP). Bots are covered too. The files and data themselves do not change. An error message from a connector is not replaced. This also applies to key files that you allow on the card. In `.env` files, every value is hidden whatever its name is, and the AI sees only the names (samples such as `.env.example` are shown as they are). With Codex on Windows, results shown while a long command is still running are not replaced.
 
@@ -64,7 +64,8 @@ Buttons and text in a reply can go straight into your next request.
 | Follow a process | Ask “Show me the architecture of a booking system.” Select a component to highlight its connections and show its description below the diagram. Choose from eight layouts in the upper right, including Hub and Isometric. In Free layout, drag a component or use the arrow keys to move it. Changes last only while the diagram is open. If the diagram includes scenarios, select one to see the route and steps. Select it again to close. |
 | Answer a question with choices | Press a button at the end of the reply, or type your own answer |
 | Check a pack while you keep working | In a desktop chat, ask “Read the bookkeeping journal in the background.” After you approve screen access, AI reads the pack without switching chats or moving your cursor. This works for packs without network permission. AI cannot type or save in the background. |
-| Have AI operate a screen | In a desktop chat with Claude Code or Codex, ask “open the calendar on the right.” Approve screen access once per request, even in unrestricted mode. AI can read the screen, click and type. A pointer marked “AI” shows where it clicks. Before a save or an approval, AI lights up each field it filled, shows the value before and after, and waits at the final button. If it is right, you press it. You can also correct a field right there. |
+| Have AI operate a screen | In a desktop chat with Claude Code or Codex, ask “open the calendar on the right.” Approve screen access once per request, even in unrestricted mode. If you are in another chat or screen, AI does not move you: it waits until you press “Open” on the notice or open that chat. In the Mac app, AI can open, read and fill a Web tab in the background once you approve. AI can read the screen, click and type. A pointer marked “AI” shows where it clicks. Before a save or an approval, AI lights up each field it filled, shows the value before and after, and waits at the final button. If it is right, you press it. You can also correct a field right there. |
+| Get help with a website on Mac | Ask “Open this site on the right and find the form.” Check the website and details on each approval card before AI opens a page, reads it, fills a blank field or highlights a control. Page text may contain personal information. The site may receive text as soon as it is entered. Sign in and press buttons yourself. |
 | Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place is outlined and marked **Press here**, and the instruction appears next to it. Press the outlined button to go on, or **Next** when there is only something to read or fill in. The card shows the step you are on, and **Stop the guide** ends it |
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
@@ -112,15 +113,18 @@ A new chat uses the same folder as the one you’re viewing. You can choose anot
 
 ## Allow or deny
 
-When AI wants to do something that needs your OK, an approval card appears.
+When AI wants to do something that needs your OK, an approval card appears. Claude, Codex and AI bots go ahead without asking when they only look at or search files (key files and hidden folders are still asked about).
 
-- **Allow it**: press **Allow** on the right. If unsure, check **Full command**.
-- **How to read it**: the top line is what the app read from the operation. The AI’s explanation is the reason AI wrote, and it may not match what actually happens.
+- **Allow it**: press **Allow** on the right.
+- **First, the bold text**: “In the AI’s words” is what AI says it is about to do.
+- **Then the table**: what the app read from the command: what it deletes, sends, writes and runs. If it doesn’t match the AI’s words, press **Deny**.
+- **Colored rows**: operations that are hard to undo, such as deleting or sending out. Always read these.
+- **When it says something is only known when it runs**: part of the command couldn’t be read. Check **Full command**, or press **Deny** and ask AI.
 - **When you’re on another screen**: answer on the card at the bottom right. With several waiting, you answer **oldest first** (the next one shows as a summary, the rest as a count). **After 30 minutes without an answer, it’s denied.**
 - **If you don’t want to be asked every time**: choose **Automatic (denies anything that needs approval)** from the shield menu (Claude).
 - **For new chats**: set **Permission for new chats** in [Settings → AI](#/settings?tab=ai).
 
-> With **No confirmation (unrestricted)** in the shield menu, even deleting files and sending data outside happen without asking (Claude and Codex). Claude asks you to confirm each time you pick it, and it applies to that chat only. You are still asked before Claude reads key files.
+> With **No confirmation (unrestricted)** in the shield menu, even deleting files and sending data outside happen without asking (Claude and Codex). Claude asks you to confirm each time you pick it, and it applies to that chat only. You are still asked before either of them reads key files.
 
 ## Protect chats that have read outside text
 

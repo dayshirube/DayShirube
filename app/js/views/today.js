@@ -62,14 +62,14 @@ function workStartButton(task) {
 }
 function nowPanel() {
   const workPlan = isWork(TODAY) || !!D.daily?.[iso(TODAY)];
-  if (!workPlan && !personalEntries(TODAY).length) return "";
+  if (!SERVED && !workPlan && !personalEntries(TODAY).length) return "";
   const S = nowState(), { cur, next, now, plan } = S;
   const morningDone = /朝の確認[:：]\s*済/.test(plan?.meta || "");
   const reviewDone = !!plan?.review;
   const label = (b) => esc(planTitle(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, "")));
   const icon = (k) => ({ meeting: I.cal, comm: I.note, focus: I.target, review: I.log, weekly: I.note, lunch: I.moon }[k] || I.clock);
   const acts = [];
-  const banded = plan?.blocks?.length && (isPlanDraft(plan) || morningPending());   // the band above already offers "AI と直す" (features/plan-draft.js)
+  const banded = plan?.blocks?.length && !isPlanDraft(plan) && morningPending();   // the morning band above already offers "AI と直す" (features/plan-draft.js)
   if (SERVED && workPlan && !morningDone && !banded && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
   if (cur && SERVED) {
     if (cur.kind === "meeting") acts.push(`<button class="btn sm primary" data-now-memo title="${tr("メモ帳を開き、この会議の枠で新しいメモを書く（あとで /memo で議事録に）")}">${I.note}${tr("会議メモを書く")}</button>`);
@@ -84,6 +84,7 @@ function nowPanel() {
   if (SERVED && wb && now >= wb.s && !weeklyDone()) acts.push(`<button class="btn sm ${cur === wb || now >= wb.e ? "primary" : ""}" data-day-skill="weekly" title="${tr("ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る")}">${I.note}${tr("週報と KPT")}${now >= wb.e ? tr("（未実施）") : ""}</button>`);
   if (EDIT && hasQuickReview(plan)) acts.push(`<button type="button" class="btn sm" data-quick-review>${I.check}${tr("1分の棚卸")}</button>`);
   else if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= Math.min(S.dayEnd - 30, S.reviewAt))) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
+  if (SERVED) acts.push(nextStepButton());
   const taskChip = (t) => t ? `<button class="task-id" data-task="${esc(t.id)}" title="${tr("タスクを開く")}">${esc(t.id)}</button>${t.status === "done" ? `<span class="badge st-done">${tr("完了")}</span>` : ""}` : "";
   let main;
   if (cur) {
@@ -100,12 +101,12 @@ function nowPanel() {
     main = `<div class="now-cur k-free"><div class="now-ico">${I.clock}</div><div class="now-body"><div class="now-title"><b>${msg}</b></div></div></div>`;
   }
   const nx = next ? `<div class="now-next"><small>${tr("次")}</small><span class="now-nt">${hmStr(next.s)}</span>${icon(next.kind)}${taskChip(next.task)}<span class="now-nl">${label(next)}</span><span class="sub">${tr("あと{time}", { time: minsStr(next.s - now) })}</span></div>` : "";
-  return `<section class="panel now-card" id="now-card"><div class="now-row">${main}${acts.length ? `<div class="now-acts">${acts.join("")}</div>` : ""}</div>${nx}</section>`;
+  return `<section class="panel now-card" id="now-card"><div class="now-row">${main}${acts.length ? `<div class="now-acts">${acts.join("")}</div>` : ""}</div>${nextStepResult()}${nx}</section>`;
 }
 
 // ================= ビュー: 今日 =================
 function viewToday() {
-  return todayViewSwitch() + (same(VDAY(), TODAY) ? syncBanner() + startBanner() + nextStepCard() : "") + (personalToday() ? viewPersonalTime() : viewWorkToday());
+  return todayViewSwitch() + (same(VDAY(), TODAY) ? syncBanner() + secretDueBanner() + startBanner() : "") + (personalToday() ? viewPersonalTime() : viewWorkToday());
 }
 
 // PC 間の同期が止まっているときの知らせ（tools/pcsync.py の problem。直ると消える）
@@ -170,7 +171,6 @@ function viewWorkToday() {
     </div>
     ${plan?.goals?.length ? `<ol class="goals">${plan.goals.map((g, i) => `<li><b>${i + 1}</b><span>${md(g)}</span></li>`).join("")}</ol>` : ""}
   </section>
-  ${planDraftBand(plan, day)}
   ${planMorningBand(plan, day)}
   ${isT ? overdueBand(ts) : ""}
   ${isT ? nowPanel() : ""}

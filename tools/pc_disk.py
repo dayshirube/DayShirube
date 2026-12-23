@@ -2,7 +2,8 @@
 
   python3 tools/pc_disk.py            measure this computer and print the largest places
 
-- Runs only when asked. Several `du` processes share the work at low priority; Windows without `du` walks with scandir.
+- The first measurement runs only when asked. After that it repeats once a week (tools/pc_tidy.py), unless switched off.
+- Several `du` processes share the work at low priority; Windows without `du` walks with scandir.
 - Read-only: nothing is deleted from here. Only sizes of folders of 50 MB or more are kept, in .bridge/pc-disk.json.
 - The page can ask only for folders found by the last measurement, never for an arbitrary path.
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import re
 import shutil
@@ -27,6 +29,8 @@ KEEP_KB = 50 * 1024
 HOT_KB = 1024 * 1024
 HOT_MAX = 14
 BATCH = 8
+CHECK_EVERY = 3600
+LOG = logging.getLogger(__name__)
 BASELINE = dt.timedelta(hours=20)   # measuring twice in a row must not wipe out the older figures to compare with
 # Listing a cloud folder can make macOS download it
 SKIP = ("Library/CloudStorage", "Library/Mobile Documents")
@@ -222,7 +226,9 @@ def hot(nodes: dict[str, int], starts: list[str], tree: dict[str, list[str]] | N
 
 
 class Disk:
-    def __init__(self, gen: Path):
+    def __init__(self, gen: Path, workspace: Path, notify=lambda event: None):
+        import pc_tidy
+        self.tidy, self.choices, self.notify = pc_tidy, pc_tidy.Choices(workspace), notify
         self.file = Path(gen) / "pc-disk.json"
         self.lock = threading.Lock()
         self.running = False
@@ -236,12 +242,43 @@ class Disk:
         except (OSError, ValueError):
             return {}
 
-    def start(self) -> None:
+    def _begin(self) -> bool:
         with self.lock:
             if self.running:
-                return
+                return False
             self.running, self.progress, self.error = True, 0.0, ""
-        threading.Thread(target=self.scan, name="pc-disk", daemon=True).start()
+            return True
+
+    def start(self) -> None:
+        if self._begin():
+            threading.Thread(target=self.scan, name="pc-disk", daemon=True).start()
+
+    def tick(self) -> None:
+        """The weekly measurement. Never the first one: macOS may ask for access to folders, so a person has to start it."""
+        d = self._load()
+        if not d or not self.tidy.due(d["at"]) or not self.choices.load()["auto"] or not self._begin():
+            return
+        self.scan()
+        event = None if self.error else self.tidy.alert(self._load())
+        if event:
+            self.notify(event)
+
+    def run(self) -> None:
+        while True:
+            time.sleep(CHECK_EVERY)
+            try:
+                self.tick()
+            except Exception:   # one bad week must not stop the later ones
+                LOG.warning("The weekly disk measurement failed", exc_info=True)
+
+    def size_of(self, path: str) -> int | None:
+        return (self._load().get("nodes") or {}).get(path)
+
+    def keep(self, path: str, on: bool) -> None:
+        kb = self.size_of(path)
+        if kb is None:
+            raise ValueError("This folder is not in the last measurement")
+        self.choices.keep(path, kb) if on else self.choices.unkeep(path)
 
     def scan(self) -> None:
         def step(done: int, total: int) -> None:
@@ -267,7 +304,8 @@ class Disk:
 
     def view(self, path: str = "") -> dict:
         state = {"scanning": self.running, "progress": round(self.progress, 3), "failed": self.error, "platform": sys.platform}
-        d = self._load()
+        d, chosen = self._load(), self.choices.load()
+        state["auto"] = chosen["auto"]
         if not d:
             return {**state, "disk": usage()}
         nodes, starts, prev = d["nodes"], d["roots"], d.get("prev") or {}
@@ -279,7 +317,8 @@ class Disk:
 
         def item(p: str) -> dict:
             kind, care = kind_of(p)
-            row = {"path": p, "name": short(p) if p in top and p != str(Path.home()) else os.path.basename(p) or p, "short": short(p), "kb": nodes[p], "kind": kind, "care": care, "more": bool(tree.get(p))}
+            row = {"path": p, "name": short(p) if p in top and p != str(Path.home()) else os.path.basename(p) or p, "short": short(p), "kb": nodes[p], "kind": kind, "care": care, "more": bool(tree.get(p)),
+                   "keep": self.tidy.kept(p, nodes, chosen["keep"])}
             if before:
                 row["diff"] = nodes[p] - before.get(p, 0)
             return row
@@ -296,6 +335,7 @@ class Disk:
                 "skipped": [short(s) for s in d.get("skipped") or []],
                 "prev": {"at": prev["at"], "used": prev["used"]} if prev else None,
                 "hot": [item(p) for p in hot(nodes, starts, tree)],
+                "remake": self.tidy.remakeable(nodes, chosen["keep"]),
                 "folder": {"path": path, "trail": trail, "kb": total, "items": [item(p) for p in listed],
                            "rest": max(0, total - sum(nodes[p] for p in listed))}}
 

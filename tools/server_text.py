@@ -194,6 +194,23 @@ TEXTS = {
     "CPU が最大 {n}% になりました。": (
         "CPU reached {n}%.", "CPU 最高达到 {n}%。", "CPU 最高達到 {n}%。", "CPU가 최대 {n}%에 도달했습니다.", "CPU đạt tới {n}%.", "La CPU llegó al {n}%.", "A CPU chegou a {n}%.",
         "Die CPU erreichte {n}%.", "Le processeur a atteint {n}%."),
+    # Weekly disk measurement (tools/pc_tidy.py)
+    "ディスクの空きが少なくなっています": (
+        "Your disk is running low", "磁盘可用空间不足", "磁碟可用空間不足", "디스크 여유 공간이 부족합니다", "Ổ đĩa sắp hết dung lượng trống",
+        "Queda poco espacio en el disco", "Resta pouco espaço no disco", "Der freie Speicherplatz wird knapp", "L’espace disque devient faible"),
+    "ディスクの使用量が増えています": (
+        "Disk usage has grown", "磁盘使用量增加", "磁碟使用量增加", "디스크 사용량이 늘었습니다", "Dung lượng ổ đĩa đã dùng tăng lên",
+        "Ha aumentado el uso del disco", "O uso do disco aumentou", "Die Speicherbelegung ist gestiegen", "L’utilisation du disque a augmenté"),
+    "空きは {n} GB です。減らせるものを確かめられます。": (
+        "{n} GB is free. See what you can clear.", "可用空间为 {n} GB。可以查看能清理的内容。", "可用空間為 {n} GB。可以查看能清理的內容。",
+        "여유 공간은 {n} GB입니다. 줄일 수 있는 항목을 확인하세요.", "Còn trống {n} GB. Hãy xem những gì có thể dọn.",
+        "Quedan {n} GB libres. Consulta qué puedes liberar.", "Há {n} GB livres. Veja o que pode ser liberado.",
+        "{n} GB sind frei. Sehen Sie nach, was sich freigeben lässt.", "{n} Go sont libres. Voyez ce que vous pouvez libérer."),
+    "前回の測定から {n} GB 増えました。減らせるものを確かめられます。": (
+        "Up {n} GB since the last measurement. See what you can clear.", "比上次测量增加了 {n} GB。可以查看能清理的内容。", "比上次測量增加了 {n} GB。可以查看能清理的內容。",
+        "지난 측정보다 {n} GB 늘었습니다. 줄일 수 있는 항목을 확인하세요.", "Tăng {n} GB so với lần đo trước. Hãy xem những gì có thể dọn.",
+        "{n} GB más desde la última medición. Consulta qué puedes liberar.", "{n} GB a mais desde a última medição. Veja o que pode ser liberado.",
+        "{n} GB mehr seit der letzten Messung. Sehen Sie nach, was sich freigeben lässt.", "{n} Go de plus depuis la dernière mesure. Voyez ce que vous pouvez libérer."),
     "メモリプレッシャーの上昇が続きました。": (
         "Memory pressure stayed elevated.", "内存压力持续偏高。", "記憶體壓力持續偏高。", "메모리 압력이 계속 높았습니다.", "Áp lực bộ nhớ duy trì ở mức cao.", "La presión de memoria se mantuvo alta.",
         "A pressão de memória continuou alta.", "Der Speicherdruck blieb hoch.", "La pression mémoire est restée élevée."),

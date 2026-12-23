@@ -6,12 +6,6 @@
 const approvalTray = (() => {
   // A card that just came to the front ignores presses for a moment, so a press meant for the previous one never lands on it.
   const SETTLE_MS = 600;
-  // Sentences from tools/command_words.py that deserve a second look before allowing.
-  const RISKY = new Set([
-    "ファイルやフォルダを削除する操作が含まれています。", "まだ保存していない変更を取り消す操作が含まれています。",
-    "管理者の権限を使う操作が含まれています。", "外部へ送信・公開する操作が含まれています。",
-    "動いているプログラムを止める操作が含まれています。", "ファイルのアクセス権を変える操作が含まれています。",
-  ]);
   const looked = new Set();   // notices already checked against the list of running conversations
   let box = null, settledAt = 0, settleTimer = 0, queue = [], front = "";
   const keyOf = ({ m }) => `${m.job}/${m.id}`;
@@ -31,19 +25,13 @@ const approvalTray = (() => {
   const titleOf = (run) => (run.sid && chatSess(run.sid)?.title) || run.title || tr("会話");
 
   function fill(card, { run, m }) {
-    const { lines, note } = approvalLines(m);
     const data = `data-job="${esc(m.job)}" data-id="${esc(m.id)}"`;
-    const source = [m.summary, ...(m.effects || [])].filter(Boolean);
-    const risks = lines.map((_, i) => RISKY.has(source[i - (lines.length - source.length)]));
-    const key = Math.max(0, risks.indexOf(true));   // the one line the waiting summary keeps
-    const what = approvalHasWords(m) ? lines.map((s, i) => {
-      const names = [risks[i] && "risky", i === key && "key"].filter(Boolean).join(" ");
-      return `<p${names ? ` class="${names}"` : ""}>${risks[i] ? I.alert : ""}<span>${esc(s)}</span></p>`;
-    }).join("") : `<p class="key"><span>${esc(approvalToolName(m.name))}</span></p>`;
+    const text = approvalPreview(m);
+    const what = approvalHasWords(m) ? approvalWordsHtml(m) : `<div class="chat-approve-summary">${esc(approvalToolName(m.name))}</div>`;
     card.innerHTML = `<header>${aiOrb(true)}<b></b>
         <button type="button" class="btn sm" data-tray-open>${tr("会話を開く")}</button></header>
-      <div class="approve-tray-body">${what}${note ? `<p class="note" dir="auto">${esc(note)}</p>` : ""}
-        ${m.text ? `<code>${esc(m.text)}</code>` : ""}</div>
+      <div class="approve-tray-body">${what}
+        ${text ? `<code>${esc(text)}</code>` : ""}</div>
       <footer>${m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : ""}
         <button type="button" class="btn sm" data-chat-approve="0" ${data}>${tr("拒否")}</button>
         <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr("許可")}</button></footer>`;

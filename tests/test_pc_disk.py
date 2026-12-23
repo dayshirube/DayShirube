@@ -89,7 +89,7 @@ class TestPcDisk(unittest.TestCase):
             disk.scan()
 
     def test_growth_is_compared_with_an_older_measurement(self):
-        disk = pc_disk.Disk(self.base / "gen")
+        disk = pc_disk.Disk(self.base / "gen", self.base / "ws")
         self.assertNotIn("at", disk.view())
         self.put("a/x.bin", 300)
         self.scan(disk, 1000)
@@ -105,7 +105,7 @@ class TestPcDisk(unittest.TestCase):
         self.assertAlmostEqual(view["folder"]["items"][0]["diff"], 500, delta=60)
 
     def test_only_measured_folders_can_be_seen_or_opened(self):
-        disk = pc_disk.Disk(self.base / "gen")
+        disk = pc_disk.Disk(self.base / "gen", self.base / "ws")
         self.put("a/x.bin", 300)
         self.scan(disk, 1000)
         with patch("pc_disk.subprocess.run") as run:
@@ -117,7 +117,7 @@ class TestPcDisk(unittest.TestCase):
             run.assert_not_called()
 
     def test_a_failure_ends_the_measurement(self):
-        disk = pc_disk.Disk(self.base / "gen")
+        disk = pc_disk.Disk(self.base / "gen", self.base / "ws")
         disk.running = True
         with patch("pc_disk.measure", side_effect=RuntimeError("boom")):
             disk.scan()

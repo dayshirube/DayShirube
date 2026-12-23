@@ -17,26 +17,26 @@ function planStateTags(plan, day) {
   const origin = meta.split(/\s+\/\s+/)[0].replace(/^計画[:：]\s*/, "").trim();
   const known = !origin || /作成|確定|自動下書き/.test(origin);
   const tags = [];
-  if (isPlanDraft(plan)) tags.push(tag(past ? "" : "soon", I.edit, tr("下書き"), note));
+  if (isPlanDraft(plan)) tags.push(tag(past ? "" : "soon", I.edit, tr("下書き"), `${tr("ルールで作った下書きです")} ${tr("AI を使わず、期限と優先度から時間割を並べました。")}`));
   else if (known) tags.push(tag("", "", tr("計画あり"), note));
   else tags.push(`<span class="sub" style="overflow-wrap:anywhere" title="${esc(note)}">${esc(origin)}</span>`);
   if (/確認[:：]\s*済/.test(meta)) tags.push(tag("st-done", I.check, tr("朝の確認 済み"), note));
-  else if (same(day, TODAY) && /確認[:：]\s*未/.test(meta)) tags.push(SERVED
+  else if (same(day, TODAY) && !isPlanDraft(plan) && /確認[:：]\s*未/.test(meta)) tags.push(SERVED
     ? `<button type="button" class="badge st-doing" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認 まだ")}</button>`
     : tag("", I.clock, tr("朝の確認 まだ"), note));
-  return wrap(tags.join(""));
+  return wrap(tags.join("") + planDraftActions(plan, day));
 }
 
 // The note style colors every svg inside it; icons inside buttons keep the button color.
 const planDraftIcon = (svg) => svg.replace("<svg ", '<svg style="color:inherit;margin-top:0" ');
 
-function planDraftBand(plan, day) {
+// Buttons next to the "下書き" tag in the timeline heading, for today and later days. Confirming needs no edit mode: it is one press and can be undone from the toast.
+function planDraftActions(plan, day) {
   if (!isPlanDraft(plan) || day < TODAY) return "";
   const isToday = same(day, TODAY);
   const fix = SERVED ? `<button class="btn sm" data-day-skill="${isToday ? "morning" : "review"}" title="${isToday ? tr("ワークスペースでチャットを開き、/morning でこの下書きを整える") : tr("ワークスペースでチャットを開き、/review で棚卸をしてこの下書きを整える")}">${planDraftIcon(I.play)}${tr("AI と直す")}</button>` : "";
-  const enable = SERVED && !EDIT ? `<button type="button" class="btn sm primary" data-mode-toggle>${planDraftIcon(I.edit)}${tr("編集をオンにする")}</button>` : "";
-  const ok = EDIT ? `<button class="btn sm primary" data-plan-draft-ok="${iso(day)}" title="${tr("この下書きを計画として確定する（あとで時間割を直すこともできます）")}">${planDraftIcon(I.check)}${tr("このままでよい")}</button>` : enable;
-  return `<div class="readonly-note reveal plan-draft-band" role="status" style="background:var(--accent-soft);align-items:center">${I.alert}<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><span><b>${tr("ルールで作った下書きです")}</b> ${tr("AI を使わず、期限と優先度から時間割を並べました。")}</span><span style="display:flex;flex-wrap:wrap;gap:8px;margin-left:auto">${ok}${fix}</span></div></div>`;
+  const ok = SERVED ? `<button class="btn sm primary" data-plan-draft-ok="${iso(day)}" title="${tr("この下書きを計画として確定する（あとで時間割を直すこともできます）")}">${planDraftIcon(I.check)}${tr("このままでよい")}</button>` : "";
+  return ok + fix;
 }
 
 // Morning: today's plan exists but the morning check is not done yet (and it is before 13:00).
@@ -51,7 +51,7 @@ function planMorningBand(plan, day) {
   if (!same(day, TODAY) || !plan || isPlanDraft(plan) || !morningPending()) return "";
   const night = (() => { const m = (plan.meta || "").match(/(\d{1,2})\/(\d{1,2})/); return /棚卸で作成|前日/.test(plan.meta || "") || (m && (+m[1] !== TODAY.getMonth() + 1 || +m[2] !== TODAY.getDate()) && !/当日/.test(plan.meta || "")); })();
   const fix = SERVED ? `<button class="btn sm" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning でこの計画を見直す")}">${planDraftIcon(I.play)}${tr("AI と直す")}</button>` : "";
-  const ok = EDIT ? `<button class="btn sm primary" data-plan-morning-ok="${iso(day)}" title="${tr("変更なしで朝の確認を済ませる")}">${planDraftIcon(I.check)}${tr("このままでよい")}</button>` : "";
+  const ok = SERVED ? `<button class="btn sm primary" data-plan-morning-ok="${iso(day)}" title="${tr("変更なしで朝の確認を済ませる")}">${planDraftIcon(I.check)}${tr("このままでよい")}</button>` : "";
   return `<div class="readonly-note reveal plan-morning-band" role="status" style="background:var(--accent-soft);align-items:center">${I.moon}<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><span><b>${night ? tr("前夜に作った今日の計画です") : tr("今日の計画です")}</b> ${tr("変更がなければ、このまま始めましょう。")}</span><span style="display:flex;gap:8px;margin-left:auto">${ok}${fix}</span></div></div>`;
 }
 
