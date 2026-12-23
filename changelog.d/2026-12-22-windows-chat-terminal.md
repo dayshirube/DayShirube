@@ -1,0 +1,1 @@
+- Added a native PowerShell terminal to the Windows chat panel using ConPTY, with local-only access and session cleanup.

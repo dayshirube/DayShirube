@@ -1,0 +1,1 @@
+- Keep Windows PC load monitoring and phone connections active after closing the window, with reopening and exit available from the notification area.

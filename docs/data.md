@@ -1,6 +1,7 @@
 # データ構成
 
 > 最終更新: 2026-12-22
+> 変更履歴: 2026-12-22 Windows 単体版の PC 負荷履歴を追記
 > 変更履歴: 2026-12-22 `.bridge/attention.sqlite3` に、仕事の種類と AI の選び方を追加
 > 変更履歴: 2026-12-22 画面での操作の履歴（元に戻す用・7日）を追加
 > 変更履歴: 2026-12-21 締め済みの月別仕訳を移行するときに保持する項目を追記
@@ -234,6 +235,7 @@ dev の問い合わせ本文と返信は Azure Table `SupportInbox` に保存し
 | `.bridge/data.js` | Webアプリ用データ。`tasks.py html` で作り直す |
 | `.bridge/skill_picks.jsonl` | スキル自動選択の記録（依頼の先頭120字を含む）。30日を過ぎた行は毎日整理する。Mac・Linux では追記と整理の前に既存ファイルも所有者だけが読み書きできる権限（0600）にする。設定できなければその依頼は記録せず、チャットを続ける。Windows 版は保存先のアクセス権に従う。 |
 | `.bridge/pc-monitor.sqlite3` | Mac の負荷監視のオン・オフ、直近24時間の CPU・メモリプレッシャー・スワップ使用量、検知時のプロセス名と数値。この PC だけに置く |
+| `.bridge/pc-monitor-windows.sqlite3` | Windows 単体版の負荷監視のオン・オフ、直近24時間の CPU と物理メモリの使用率、高負荷検知時のプロセス名と数値。この PC だけに置く |
 | `.bridge/icons/` | ランチャーのアイコン（アプリは Windows のシェル・Mac の .app から、Web サイトは favicon）。`tasks.py icons`（全部取り直しは `--force`） |
 | `.bridge/installed_apps.json`（Windows/WSL）、`.bridge/installed_apps_macos.json`（macOS） | 画面の「アプリ」の一覧、前回からの変化、確認済みの記録。`python3 tools/installed_apps.py <ワークスペース>` でも取り直せる |
 | `.bridge/code-notes/` | 資料の画面の「AI で説明を作る」の結果 |

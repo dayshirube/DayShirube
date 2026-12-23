@@ -18,7 +18,7 @@ import terminal
 def _pty_ok() -> bool:
     try:
         m, s = os.openpty()
-    except OSError:
+    except (AttributeError, OSError):
         return False
     os.close(m); os.close(s)
     return True
@@ -28,6 +28,32 @@ class RemoteDenyTest(unittest.TestCase):
     def test_full_devices_cannot_reach_terminal(self):
         self.assertFalse(remote.full_ok("GET", "/api/terminal"))
         self.assertFalse(remote.full_ok("POST", "/api/terminal"))
+
+
+@unittest.skipUnless(sys.platform == "win32", "Requires a Windows pseudoconsole")
+class WindowsTerminalTest(unittest.TestCase):
+    def test_native_powershell_input_resize_and_close(self):
+        self.addCleanup(terminal.close_all)
+        with tempfile.TemporaryDirectory(prefix="日本語 & ") as folder:
+            opened = terminal.handle_post({"action": "open", "cwd": folder, "cols": 90, "rows": 24})
+            tid = opened["id"]
+            self.assertEqual(Path(opened["cwd"]), Path(folder).resolve())
+            session = terminal._get(tid)
+            terminal.handle_post({"action": "resize", "id": tid, "cols": 100, "rows": 30})
+            terminal.handle_post({"action": "input", "id": tid, "data": (
+                "Write-Output ('DAYS-' + (6 * 7)); "
+                "Write-Output ('WIDTH-' + [Console]::WindowWidth); "
+                "Write-Output (Get-Location).Path\r"
+            )})
+            output, position, end = bytearray(), 0, time.monotonic() + 15
+            while b"WIDTH-100" not in output and time.monotonic() < end:
+                row = session.poll(position, 0.5)
+                output.extend(base64.b64decode(row["data"]))
+                position = row["next"]
+            self.assertIn(b"DAYS-42", output)
+            self.assertIn(b"WIDTH-100", output)
+            terminal.handle_post({"action": "close", "id": tid})
+            self.assertTrue(session.console.finished.wait(5))
 
 
 @unittest.skipUnless(_pty_ok(), "疑似端末を開けない環境")

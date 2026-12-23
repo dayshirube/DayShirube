@@ -370,6 +370,7 @@ def status() -> dict:
             errors.append(f"AI・Bridge の集計: {ex}")
     import datetime as dt
     return {"fetched_at": dt.datetime.now().isoformat(timespec="seconds"), "win": w, "ai": ai, "throttle": thr, "schemes": sch, "wsl": wsl,
+            "load_monitor": NATIVE,
             "task_manager": TASKMGR.is_file(),
             "modes": {k: v[1] for k, v in MODES.items()}, "advice": _advice(w, thr, wsl) if w else [], "errors": errors}
 

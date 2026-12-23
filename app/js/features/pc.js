@@ -231,7 +231,7 @@ function viewPc() {
     <section class="panel pc-overview"><div class="pc-section-head"><h2>${tr("いまの状態")}</h2><span class="sub">${esc(pcMeasuredAt(d))}</span></div>${pcMetrics(stats)}</section>
     ${advice ? `<section class="pc-assessment" aria-label="${tr("確認ポイント")}"><ul class="pc-advice-list">${advice}</ul></section>` : ""}
     ${pcWatchPanel()}
-    ${mac ? pcMonitorPanel(processes) : `<section class="panel">${processes}</section>`}
+    ${mac || d.load_monitor ? pcMonitorPanel(processes) : `<section class="panel">${processes}</section>`}
     ${errs}
   </div>`;
 }
@@ -240,7 +240,7 @@ document.addEventListener("click", (e) => {
   const el = e.target; if (!(el instanceof Element) || !pcViewActive()) return;
   if (el.closest("[data-pc-refresh]")) {
     loadPc(true);
-    if (route() === "pc" && PC.data?.platform === "macos") pcLoadMonitor({ refresh: true });
+    if (route() === "pc" && (PC.data?.platform === "macos" || PC.data?.load_monitor)) pcLoadMonitor({ refresh: true });
     return;
   }
   if (el.closest("[data-pc-watch]")) { pcWatch(); return; }

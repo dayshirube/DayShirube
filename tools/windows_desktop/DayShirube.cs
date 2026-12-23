@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,7 +20,9 @@ internal sealed partial class DayShirube : Form
     private readonly Label status = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
     private readonly string workspace;
     private readonly int? port;
+    private readonly bool startMinimized;
     private Process backend;
+    private bool exitRequested;
     private bool closing;
     private bool canClose;
     private WindowsUpdate.Staged pendingInstaller;
@@ -30,15 +31,6 @@ internal sealed partial class DayShirube : Form
     {
         return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? japanese : english;
     }
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr window);
-
-    [DllImport("user32.dll")]
-    private static extern bool ShowWindowAsync(IntPtr window, int command);
-
-    [DllImport("user32.dll")]
-    private static extern bool IsIconic(IntPtr window);
 
     [STAThread]
     private static void Main(string[] args)
@@ -50,17 +42,20 @@ internal sealed partial class DayShirube : Form
         {
             int? port = null;
             string workspace = null;
-            for (int i = 0; i < args.Length; i += 2)
+            bool minimized = false;
+            for (int i = 0; i < args.Length; i++)
             {
-                if (i + 1 < args.Length && args[i] == "--workspace")
-                    workspace = Path.GetFullPath(args[i + 1]);
+                if (args[i] == "--minimized")
+                    minimized = true;
+                else if (i + 1 < args.Length && args[i] == "--workspace")
+                    workspace = Path.GetFullPath(args[++i]);
                 else
                 {
                     int specifiedPort;
                     if (i + 1 >= args.Length || args[i] != "--port" ||
-                        !int.TryParse(args[i + 1], out specifiedPort) || specifiedPort < 1 || specifiedPort > 65535)
-                        throw new ArgumentException(T("使い方: DayShirube.exe [--workspace フォルダ] [--port ポート番号]",
-                                                      "Usage: DayShirube.exe [--workspace folder] [--port port]"));
+                        !int.TryParse(args[++i], out specifiedPort) || specifiedPort < 1 || specifiedPort > 65535)
+                        throw new ArgumentException(T("使い方: DayShirube.exe [--workspace フォルダ] [--port ポート番号] [--minimized]",
+                                                      "Usage: DayShirube.exe [--workspace folder] [--port port] [--minimized]"));
                     port = specifiedPort;
                 }
             }
@@ -71,10 +66,11 @@ internal sealed partial class DayShirube : Form
             {
                 if (!primary)
                 {
-                    ActivateRunningWindow();
+                    if (!minimized)
+                        ActivateRunningWindow();
                     return;
                 }
-                using (var window = new DayShirube(workspace, port))
+                using (var window = new DayShirube(workspace, port, minimized))
                 {
                     Application.Run(window);
                     update = window.pendingInstaller;
@@ -89,28 +85,11 @@ internal sealed partial class DayShirube : Form
         }
     }
 
-    private static void ActivateRunningWindow()
-    {
-        using (var self = Process.GetCurrentProcess())
-            foreach (var other in Process.GetProcessesByName(self.ProcessName))
-                using (other)
-                {
-                    if (other.Id == self.Id || other.SessionId != self.SessionId)
-                        continue;
-                    var handle = other.MainWindowHandle;
-                    if (handle == IntPtr.Zero)
-                        continue;
-                    if (IsIconic(handle))
-                        ShowWindowAsync(handle, 9);
-                    SetForegroundWindow(handle);
-                    return;
-                }
-    }
-
-    private DayShirube(string workspace, int? port)
+    private DayShirube(string workspace, int? port, bool minimized)
     {
         this.workspace = workspace;
         this.port = port;
+        startMinimized = minimized;
         Text = "DayShirube";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -122,8 +101,16 @@ internal sealed partial class DayShirube : Form
         Controls.Add(status);
         status.BringToFront();
         AddApplicationMenu();
+        AddNotificationIcon();
         RestoreWindow();
+        if (startMinimized)
+            WindowState = FormWindowState.Minimized;
         Shown += Start;
+    }
+
+    protected override bool ShowWithoutActivation
+    {
+        get { return startMinimized && WindowState == FormWindowState.Minimized; }
     }
 
     private async void Start(object sender, EventArgs args)
@@ -164,8 +151,8 @@ internal sealed partial class DayShirube : Form
                 else if (!firstScreenReady && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
                 {
                     DropCover();
-                    status.Text = T("DayShirube の画面を読み込めませんでした。ウィンドウを開き直してください。",
-                                    "DayShirube could not load the workspace. Reopen the window to try again.");
+                    status.Text = T("DayShirube の画面を読み込めませんでした。メニューから終了して開き直してください。",
+                                    "DayShirube could not load the workspace. Choose Exit from the menu, then open DayShirube again.");
                 }
             };
 
@@ -257,7 +244,7 @@ internal sealed partial class DayShirube : Form
     {
         if (canClose || args.CloseReason == CloseReason.WindowsShutDown)
         {
-            SaveWindow();
+            if (Visible) SaveWindow();
             if (backend != null) backend.StandardInput.Close();
             base.OnFormClosing(args);
             return;
@@ -265,6 +252,12 @@ internal sealed partial class DayShirube : Form
         args.Cancel = true;
         if (closing)
             return;
+        if (args.CloseReason == CloseReason.UserClosing && !exitRequested)
+        {
+            SaveWindow();
+            Hide();
+            return;
+        }
         closing = true;
         if (backend != null)
         {
@@ -302,6 +295,8 @@ internal sealed partial class DayShirube : Form
 
     private void SaveWindow()
     {
+        if (startMinimized && WindowState == FormWindowState.Minimized)
+            return;
         var bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         using (var settings = Registry.CurrentUser.CreateSubKey(PreferencesKey))
         {
@@ -340,7 +335,8 @@ internal sealed partial class DayShirube : Form
     {
         if (IsDisposed)
             return;
+        RestoreDesktop();
         MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-        Close();
+        ExitApplication();
     }
 }

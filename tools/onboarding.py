@@ -71,8 +71,25 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
     n_folders = len(ctx.get("work_folders") or [])
     n_libraries = len(ctx.get("doc_folders") or [])
     n_items = ctx.get("launcher_private_items") or 0
-    mac = sys.platform == "darwin"
-    desktop, service = (Path(ws, "Bridge.command").is_file() if mac and ws else _desktop_shortcut()), _service_enabled()
+    mac, windows = sys.platform == "darwin", sys.platform == "win32"
+    desktop, service = False, False
+    startup = []
+    if windows:
+        import autostart_windows
+        if core and autostart_windows.supported(Path(core)):
+            registered = autostart_windows.enabled(Path(core))
+            startup.append({
+                "id": "open", "title": t("自動で開く", "Open automatically"), "optional": True,
+                "why": t("Windows にログインすると、DayShirube が最小化した状態で起動します。",
+                         "DayShirube starts minimized when you sign in to Windows."),
+                "done": registered,
+                "detail": t("登録済み", "Registered") if registered else t("まだ", "Not configured"),
+                "actions": [{"kind": "autostart-off", "label": t("自動起動を解除する", "Remove startup shortcut")}]
+                if registered else [{"kind": "autostart", "label": t("ログイン時に自動で起動する", "Start at login")}],
+            })
+    else:
+        desktop = Path(ws, "Bridge.command").is_file() if mac and ws else _desktop_shortcut()
+        service = _service_enabled()
     import onboarding_edit
     outside = onboarding_edit.app_outside_applications()   # アプリを DMG などから直接開いている → 自動起動を登録させない
     ask = lambda text, title: {"kind": "chat", "label": t("AI に頼む", "Ask AI"), "text": text, "title": title}
@@ -128,7 +145,7 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
          "why": t("よく開くサイト・アプリ・フォルダを、ボタン1つで開けます。", "Open frequently used websites, apps, and folders in one click."),
          "done": n_items > 0, "detail": t("自分用 {count}件", "Personal items: {count}").format(count=n_items),
          "actions": [{"kind": "add-launch", "label": t("アプリ・サイトを足す", "Add an app or site")}]},
-        *([] if sys.platform == "win32" else [
+        *(startup if windows else [
         {"id": "open", "title": t("自動で開く", "Open automatically"), "optional": True,
          "why": (t("DayShirube を「アプリケーション」フォルダへ移して開き直すと、使えるようになります。", "Move DayShirube to the Applications folder and reopen it to use this.")
                  if outside and not service else t("PC にログインしたら、DayShirube を裏で起動しておきます。", "Start DayShirube in the background when you sign in.")),

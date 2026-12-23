@@ -18,7 +18,17 @@ function termLoad() {
 function termTheme() {
   const cs = getComputedStyle(drawer);
   const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
-  return { background: "rgba(0,0,0,0)", foreground: cs.color, cursor: cs.color, cursorAccent: dark ? "#1e1f22" : "#ffffff", selectionBackground: dark ? "#3a4a66" : "#c9dcf7" };
+  const theme = { background: "rgba(0,0,0,0)", foreground: cs.color, cursor: cs.color, cursorAccent: dark ? "#1e1f22" : "#ffffff", selectionBackground: dark ? "#3a4a66" : "#c9dcf7" };
+  if (!dark && D.bridge?.native_windows) {
+    // PowerShell's default syntax colors assume a dark console.
+    Object.assign(theme, {
+      black: "#1f2328", red: "#a31515", green: "#116329", yellow: "#765600",
+      blue: "#0451a5", magenta: "#7b1fa2", cyan: "#006d75", white: "#475467",
+      brightBlack: "#5f6368", brightRed: "#b42318", brightGreen: "#067647", brightYellow: "#735b00",
+      brightBlue: "#175cd3", brightMagenta: "#7021a8", brightCyan: "#0e6670", brightWhite: "#344054",
+    });
+  }
+  return theme;
 }
 const termB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const termNote = (T, msg) => T.term.write(`\r\n\x1b[90m[${msg}]\x1b[0m\r\n`);

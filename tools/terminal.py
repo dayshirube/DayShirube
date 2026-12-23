@@ -5,19 +5,18 @@ PC の中で疑似端末（pty）を開いてシェルを動かし、画面と�
     （X-Bridge-Remote が無い）を確かめる。スマホ・Cloud の入口（tools/remote.py）は /api/terminal を通さない。
   - 出力は端末ごとにためて（最大 MAX_BUF バイト）、画面は「どこまで読んだか」を渡して続きをもらう（待ち受けつき）。
   - 画面が問い合わせてこなくなった端末（ページを閉じたなど）は IDLE_CLOSE 秒で閉じる。
-  - シェルは serve とは別の常駐プロセス（番人。`python3 tools/terminal.py daemon <ソケット>`）が持つ。serve は
+  - Mac・Linux のシェルは serve とは別の常駐プロセス（番人。`python3 tools/terminal.py daemon <ソケット>`）が持つ。serve は
     自分で起動し直す（autoreload の os.execv）ので、serve の子にするとそのたびにシェルが終わってしまうため。
     serve の handle_post・handle_get は、利用者だけが読めるソケット（Unix ドメイン）で番人に取り次ぐだけ。
     番人は初めて開くときに serve が起こし、端末が無いまま DAEMON_IDLE 秒たつと自分で終わる。
+  - Windows sessions use ConPTY and end when the managed server exits.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
 import json
-import fcntl
 import os
-import pty
 import secrets
 import select
 import signal
@@ -27,11 +26,16 @@ import subprocess
 import sys
 import tempfile
 import struct
-import termios
 import threading
 import time
 import warnings
 from pathlib import Path
+
+WINDOWS = sys.platform == "win32"
+if not WINDOWS:
+    import fcntl
+    import pty
+    import termios
 
 MAX_TERMS = 8
 MAX_BUF = 1024 * 1024
@@ -54,11 +58,15 @@ class Term:
         self.code: int | None = None
         self.seen = time.monotonic()
         self.cond = threading.Condition()
+        env = {k: v for k, v in os.environ.items() if k not in ("BRIDGE_HOME",)}
+        env.update(TERM="xterm-256color", COLORTERM="truecolor", TERM_PROGRAM="DayShirube")
+        if WINDOWS:
+            from terminal_windows import PseudoConsole
+            self.console = PseudoConsole(self.cwd, cols, rows, env)
+            return
         shell = os.environ.get("SHELL") or "/bin/zsh"
         if not Path(shell).is_file():
             shell = "/bin/sh"
-        env = {k: v for k, v in os.environ.items() if k not in ("BRIDGE_HOME",)}
-        env.update(TERM="xterm-256color", COLORTERM="truecolor", TERM_PROGRAM="DayShirube")
         env.setdefault("LANG", "ja_JP.UTF-8")
         with warnings.catch_warnings():   # 複数スレッドの中での fork の注意（子はすぐ exec するので問題ない）
             warnings.simplefilter("ignore", DeprecationWarning)
@@ -71,19 +79,28 @@ class Term:
                 os._exit(127)
         self.pid, self.fd = pid, fd
         self.resize(cols, rows)
+
+    def start(self) -> None:
         threading.Thread(target=self._read, daemon=True, name=f"term-{self.id}").start()
+        if WINDOWS:
+            self.console.start(lambda: time.monotonic() - self.seen > IDLE_CLOSE)
 
     def _read(self) -> None:
         while True:
             try:
-                r, _, _ = select.select([self.fd], [], [], 1.0)
-                if not r:
-                    if time.monotonic() - self.seen > IDLE_CLOSE:
-                        self.close()
-                    continue
-                data = os.read(self.fd, 65536)
+                if WINDOWS:
+                    data = self.console.read()
+                else:
+                    r, _, _ = select.select([self.fd], [], [], 1.0)
+                    if not r:
+                        if time.monotonic() - self.seen > IDLE_CLOSE:
+                            self.close()
+                        continue
+                    data = os.read(self.fd, 65536)
             except OSError:
                 data = b""
+            if not data:
+                self.code = self._finish_reading()
             with self.cond:
                 if data:
                     self.buf += data
@@ -93,23 +110,31 @@ class Term:
                         self.base += over
                 else:
                     self.alive = False
-                    try:
-                        _, st = os.waitpid(self.pid, 0)
-                        self.code = os.waitstatus_to_exitcode(st)
-                    except ChildProcessError:
-                        pass
-                    try:
-                        os.close(self.fd)
-                    except OSError:
-                        pass
                 self.cond.notify_all()
             if not data:
                 with _LOCK:
                     _TERMS.pop(self.id, None)
                 return
 
+    def _finish_reading(self):
+        if WINDOWS:
+            return self.console.finish_reading()
+        try:
+            _, status = os.waitpid(self.pid, 0)
+            return os.waitstatus_to_exitcode(status)
+        except ChildProcessError:
+            return None
+        finally:
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+
     def resize(self, cols: int, rows: int) -> None:
-        cols, rows = max(10, min(int(cols), 500)), max(3, min(int(rows), 300))
+        cols, rows = terminal_size(cols, rows)
+        if WINDOWS:
+            self.console.resize(cols, rows)
+            return
         try:
             fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         except OSError:
@@ -119,7 +144,7 @@ class Term:
         b = data.encode("utf-8")[:MAX_INPUT]
         while b:
             try:
-                n = os.write(self.fd, b)
+                n = self.console.write(b) if WINDOWS else os.write(self.fd, b)
             except BlockingIOError:
                 time.sleep(0.01)
                 continue
@@ -140,6 +165,9 @@ class Term:
     def close(self) -> None:
         if not self.alive:
             return
+        if WINDOWS:
+            self.console.close()
+            return
         for sig in (signal.SIGHUP, signal.SIGTERM):
             try:
                 os.killpg(os.getpgid(self.pid), sig)
@@ -156,6 +184,10 @@ def _get(tid: str) -> Term:
     return t
 
 
+def terminal_size(cols: int, rows: int) -> tuple[int, int]:
+    return max(10, min(int(cols), 500)), max(3, min(int(rows), 300))
+
+
 def open_term(cwd: str, cols: int = 80, rows: int = 24) -> dict:
     d = Path(os.path.expanduser(str(cwd or ""))) if cwd else Path.home()
     if not d.is_dir():
@@ -163,9 +195,9 @@ def open_term(cwd: str, cols: int = 80, rows: int = 24) -> dict:
     with _LOCK:
         if len(_TERMS) >= MAX_TERMS:
             raise ValueError(f"ターミナルは同時に {MAX_TERMS} つまでです。使っていないものを閉じてください")
-    t = Term(d.resolve(), cols, rows)
-    with _LOCK:
+        t = Term(d.resolve(), *terminal_size(cols, rows))
         _TERMS[t.id] = t
+    t.start()
     return {"id": t.id, "cwd": t.cwd}
 
 
@@ -258,8 +290,9 @@ class _Handler(socketserver.StreamRequestHandler):
             threading.Thread(target=srv.shutdown, daemon=True).start()
 
 
-class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
-    daemon_threads = True
+if not WINDOWS:
+    class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+        daemon_threads = True
 
 
 def daemon(path: str) -> None:
@@ -351,6 +384,8 @@ def _ensure() -> None:
 # ================= serve から呼ぶ（番人に取り次ぐ） =================
 def handle_post(req: dict) -> dict:
     """POST /api/terminal: {action: open|list|input|resize|close, ...}"""
+    if WINDOWS:
+        return _local_post(req)
     a = req.get("action")
     if a == "open":
         _ensure()
@@ -364,6 +399,8 @@ def handle_post(req: dict) -> dict:
 
 def handle_get(tid: str, since: int) -> dict:
     """GET /api/terminal?id=&since=: 続きの出力（無ければ少し待つ）"""
+    if WINDOWS:
+        return _get(tid).poll(max(0, int(since)), WAIT)
     try:
         return _ask({"op": "get", "id": str(tid), "since": max(0, int(since))})
     except OSError:

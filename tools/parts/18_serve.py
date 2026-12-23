@@ -48,6 +48,14 @@ def _startup_identity() -> dict:
 
 
 def serve(port: int = 8765) -> None:
+    managed_desktop = sys.platform == "win32" and os.environ.get("BRIDGE_WINDOWS_DESKTOP_MANAGED") == "1"
+    if managed_desktop:
+        # Only the shutdown watcher should read the launcher's pipe. Git and other
+        # child processes can block on Windows if they inherit that pending read.
+        desktop_pipe = os.dup(sys.stdin.fileno())
+        with open(os.devnull, "rb") as empty:
+            os.dup2(empty.fileno(), sys.stdin.fileno())
+
     import ics_subscriptions
     ics_feeds = ics_subscriptions.Subscriptions(GEN)
     """Webアプリをブラウザから編集できるようにするローカルサーバー（127.0.0.1 のみ）。"""
@@ -64,16 +72,23 @@ def serve(port: int = 8765) -> None:
         if notifier:
             english = profile.get("language") == "en"
             reason = event["reason"]
+            windows = sys.platform == "win32"
             body = {
                 "cpu": (f"CPU reached {event['peak_cpu']:.0f}%." if english else f"CPU が最大 {event['peak_cpu']:.0f}% になりました。"),
                 "memory": ("Memory pressure stayed elevated." if english else "メモリプレッシャーの上昇が続きました。"),
                 "both": ("CPU load and memory pressure stayed elevated." if english else "CPU の高負荷とメモリプレッシャーの上昇が続きました。"),
             }[reason]
+            if windows and reason in ("memory", "both"):
+                memory = event["memory_pct"]
+                body = (f"Physical memory reached {memory}%." if english else f"物理メモリの使用率が {memory}% になりました。")
+                if reason == "both":
+                    body += (f" CPU peaked at {event['peak_cpu']:.0f}%." if english else f" CPU は最大 {event['peak_cpu']:.0f}% でした。")
             event_at = event["at"]
-            notifier.show("High load on your Mac" if english else "Mac の負荷が高くなっています", body,
+            device = "PC" if windows else "Mac"
+            notifier.show(f"High load on your {device}" if english else f"{device} の負荷が高くなっています", body,
                           url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
 
-    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform == "darwin" else None
+    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform in ("darwin", "win32") else None
 
     import phone_ai
     phone_requests = phone_ai.PhoneAI(chat_agents, chat_start_request, chat_poll, chat_stop, _CHAT_LOCK,
@@ -326,9 +341,6 @@ def serve(port: int = 8765) -> None:
                     self._json(200, web_library.view(DATA, GEN))
                     return True
                 if u.path == "/api/terminal":   # ターミナルの続きの出力（tools/terminal.py。この PC の画面からだけ）
-                    if sys.platform == "win32":
-                        self._json(501, {"error": "画面内のターミナルを開くには WSL 版を使ってください"})
-                        return True
                     if not self._term_ok():
                         self._json(403, {"error": "ターミナルはこの PC の画面からだけ使えます"})
                         return True
@@ -1066,7 +1078,7 @@ def serve(port: int = 8765) -> None:
             if not self._term_ok():
                 self._json(403, {"error": "forbidden"})
             elif monitor is None:
-                self._json(404, {"error": "Mac load monitoring is unavailable"})
+                self._json(404, {"error": "PC load monitoring is unavailable"})
             else:
                 try:
                     query = parse_qs(u.query)
@@ -1088,7 +1100,7 @@ def serve(port: int = 8765) -> None:
                 except ValueError as ex:
                     self._json(400, {"error": str(ex)})
                 except (OSError, sqlite3.Error):
-                    self._json(500, {"error": "Could not access Mac load history"})
+                    self._json(500, {"error": "Could not access PC load history"})
             return True
 
         def do_GET(self):
@@ -1346,6 +1358,15 @@ def serve(port: int = 8765) -> None:
                         if not result.get("ok"):
                             raise ValueError("同期できませんでした。今日の画面で同期状況を確認してください。")
                         return self._json(200, {"start": start_overview(), "data": app_payload()})
+                    if kind in ("autostart", "autostart-off"):
+                        if not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
+                        with settings.WRITE_LOCK:
+                            if kind == "autostart":
+                                onboarding_edit.enable_autostart(ROOT, APP)
+                            else:
+                                onboarding_edit.disable_autostart(ROOT, APP)
+                        return self._json(200, {"start": start_overview(), "data": app_payload()})
                     with settings.WRITE_LOCK:
                         if kind == "basics":
                             onboarding_edit.save_basics(DATA, req)
@@ -1364,10 +1385,8 @@ def serve(port: int = 8765) -> None:
                             onboarding_edit.add_project(req, load_projects=load_projects, new_project=new_project)
                         elif kind == "person":
                             onboarding_edit.add_person(DATA, req)
-                        elif kind == "autostart":
-                            onboarding_edit.enable_autostart(ROOT, APP)
                         else:
-                            raise ValueError("kind は basics・project・person・autostart のどれかです")
+                            raise ValueError("kind は basics・project・person・autostart・autostart-off のどれかです")
                     refresh_outputs()
                     with _BACKUP_LOCK:
                         backup(f"画面: はじめに（{kind}）")
@@ -1411,8 +1430,6 @@ def serve(port: int = 8765) -> None:
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/terminal":  # 右パネルのターミナル（tools/terminal.py）。この PC の画面からだけ
-                if sys.platform == "win32":
-                    return self._json(501, {"error": "画面内のターミナルを開くには WSL 版を使ってください"})
                 if not self._term_ok():
                     return self._json(403, {"error": "ターミナルはこの PC の画面からだけ使えます"})
                 import terminal
@@ -2431,8 +2448,6 @@ def serve(port: int = 8765) -> None:
         if bot_requests_in_progress():
             bots_obj().stop_requested()
 
-    managed_desktop = sys.platform == "win32" and os.environ.get("BRIDGE_WINDOWS_DESKTOP_MANAGED") == "1"
-
     class DesktopHTTPServer(ThreadingHTTPServer):
         # On a cold start WebView2 requests many assets at once. The bundled
         # Python's default backlog of five can refuse connections on Windows.
@@ -2482,9 +2497,10 @@ def serve(port: int = 8765) -> None:
             threading.Thread(target=updater.poll, daemon=True).start()
         if managed_desktop:
             def close_with_desktop():
-                # The private stdin pipe closes on normal exit and when the launcher crashes.
+                # The pipe closes on normal exit and when the launcher crashes.
                 try:
-                    sys.stdin.buffer.read(1)
+                    with os.fdopen(desktop_pipe, "rb", buffering=0) as pipe:
+                        pipe.read(1)
                 finally:
                     try:
                         stop_busy()
@@ -2497,3 +2513,6 @@ def serve(port: int = 8765) -> None:
             httpd.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            if sys.platform == "win32" and (terminal := sys.modules.get("terminal")):
+                terminal.close_all()

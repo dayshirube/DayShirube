@@ -155,7 +155,7 @@ function chpHomeHtml() {
       ${card(`data-chp-open="folder"`, "folder", tr("フォルダ"), cwd ? chpBase(cwd) : tr("会話のフォルダがありません"), !cwd)}
       ${card(`data-chp-open="recent"`, "clock", tr("新しい順"), tr("最近変わった資料"), !cwd)}
       ${card(`data-chp-open="changes"`, "swap", tr("変更"), sid ? tr("この会話で AI が直したファイル") : tr("会話を始めると見られます"), !sid)}
-      ${D.bridge?.native_windows ? "" : card(`data-chp-open="term"`, "term", tr("ターミナル"), cwd ? tr("{0} で開く", { 0: chpBase(cwd) }) : tr("会話のフォルダがありません"), !cwd)}
+      ${card(`data-chp-open="term"`, "term", tr("ターミナル"), cwd ? tr("{0} で開く", { 0: chpBase(cwd) }) : tr("会話のフォルダがありません"), !cwd)}
     </div>${typeof webLibHomeHtml === "function" ? webLibHomeHtml() : ""}${chpScreenCards()}</div>`);
 }
 // 2つ目のアプリ: サイドバーの画面を右のタブで開く（「画面を並べる」と同じ仕組みの iframe）
@@ -197,7 +197,7 @@ async function chpOpen(t, from, restoring = false) {
     if (!DOCS.list) await loadDocs();
     if (visit !== chpVisit || !chatVisible()) return;
     chpShow(t.kind === "home" ? chpHomeHtml() : chpFolderHtml(t.view || (restoring && CHP.view)), from);
-    if (t.kind === "home") { if (!restoring) drawer.querySelector("[data-chp-q]")?.focus(); if (!D.bridge?.native_windows) termFillHome(); }
+    if (t.kind === "home") { if (!restoring) drawer.querySelector("[data-chp-q]")?.focus(); termFillHome(); }
     return;
   }
   if (t.kind === "changes") { const sid = t.sid || chpSid(); if (sid) openAiSession(sid, null, from); return; }

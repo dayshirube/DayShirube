@@ -3,7 +3,7 @@
   basics  名前・勤務時間（settings.py と同じ行の書き換え）と、固定の会議の追加（profile.yaml の every_weekday・weekly_meetings）
   project 大枠を1つ足す（new_project。id と ID の頭は自動で決める）
   person  メンバーを1人足す（people.yaml の people の末尾）
-  autostart  ログイン時に自動で開く（tools/autostart.sh install。Mac は launchd、WSL は systemd。今の Python で登録する）
+  autostart  Start at login using launchd on macOS, systemd in WSL or a Windows Startup shortcut.
 
 ほかの行・コメントには触らない（会議の欄だけは、その欄を1行の書き方で書き直す）。
 """
@@ -165,9 +165,11 @@ def app_outside_applications(executable: str | None = None) -> bool:
 
 
 def enable_autostart(ws: Path, core: Path) -> str:
-    """ログイン時の自動起動を登録する（コマンドの `bash tools/autostart.sh install` と同じ）。Windows 単体版は対象外。"""
+    """Register DayShirube to start at sign-in for the current platform."""
     if sys.platform == "win32":
-        raise ValueError("Windows 単体版では使えません")
+        import autostart_windows
+        autostart_windows.configure(core, ws, enable=True)
+        return ""
     if app_outside_applications():
         raise ValueError("DayShirube を「アプリケーション」フォルダへ移し、そこから開き直してから登録してください")
     env = {**os.environ, "BRIDGE_HOME": str(ws), "BRIDGE_PYTHON": sys.executable}
@@ -175,3 +177,10 @@ def enable_autostart(ws: Path, core: Path) -> str:
     if r.returncode:
         raise ValueError(f"自動起動を登録できませんでした: {(r.stderr or r.stdout).strip()[-300:]}")
     return (r.stdout or "").strip()
+
+
+def disable_autostart(ws: Path, core: Path) -> None:
+    if sys.platform != "win32":
+        raise ValueError("This action is available for the Windows app")
+    import autostart_windows
+    autostart_windows.configure(core, ws, enable=False)

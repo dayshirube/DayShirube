@@ -12,7 +12,8 @@ window.addEventListener("hashchange", () => { PC_MONITOR.revealed = null; });
 
 function pcMonitorNeedsRefresh() {
   const d = PC_MONITOR.data;
-  return PC_MONITOR.error === "waiting" || (d?.enabled && (d.sample_error || !d.samples.length));
+  return PC_MONITOR.error === "waiting" || (d?.enabled &&
+    (d.sample_error || !d.samples.length || (d.platform === "windows" && PC_MONITOR.at === null)));
 }
 
 function pcRetryMonitor() {
@@ -23,7 +24,8 @@ function pcRetryMonitor() {
 
 function pcScheduleMonitor() {
   if (PC_MONITOR.retry !== null || !pcMonitorNeedsRefresh()) return;
-  const interval = PC_MONITOR.error === "waiting" || PC_MONITOR.data?.sample_error ? 10000 : 4000;
+  const d = PC_MONITOR.data;
+  const interval = PC_MONITOR.error === "waiting" || d?.sample_error ? 10000 : d?.samples.length ? 30000 : 4000;
   PC_MONITOR.retry = setTimeout(() => {
     PC_MONITOR.retry = null;
     pcRetryMonitor();
@@ -82,14 +84,21 @@ function pcMonitorTime(at, full = false) {
 
 const PC_PRESSURE = { normal: ["正常", 0], warn: ["注意", 1], critical: ["危険", 2] };
 const PC_MONITOR_REASON = { both: "CPU 高負荷とメモリプレッシャー", cpu: "CPU 高負荷", memory: "メモリプレッシャー上昇" };
+const PC_WINDOWS_REASON = { both: "CPU と物理メモリの高負荷", cpu: "CPU 高負荷", memory: "物理メモリの高負荷" };
 const pcMonitorX = (at, d) => (at - d.start) / (d.end - d.start) * 600;
 const pcMonitorPressure = (value) => PC_PRESSURE[value] ? tr(PC_PRESSURE[value][0]) : "—";
 
 const PC_MONITOR_METRICS = [
-  { key: "cpu", label: "CPU の負荷", read: (row) => row[1], format: (v) => `${v}%` },
-  { key: "pressure", label: "メモリプレッシャー", read: (row) => PC_PRESSURE[row[2]]?.[1], format: (v) => pcMonitorPressure(["normal", "warn", "critical"][v]) },
+  { key: "cpu", label: "CPU の負荷", max: 100, read: (row) => row[1], format: (v) => `${v}%` },
+  { key: "pressure", label: "メモリプレッシャー", max: 2, read: (row) => PC_PRESSURE[row[2]]?.[1], format: (v) => pcMonitorPressure(["normal", "warn", "critical"][v]) },
   { key: "swap", label: "スワップ使用量", read: (row) => row[3], format: (v) => `${v.toFixed(1)} GB` },
 ];
+const PC_WINDOWS_METRICS = [
+  PC_MONITOR_METRICS[0],
+  { key: "memory", label: "物理メモリの使用率", max: 100, read: (row) => row[4], format: (v) => `${v}%` },
+];
+const pcMonitorMetrics = (d) => d.platform === "windows" ? PC_WINDOWS_METRICS : PC_MONITOR_METRICS;
+const pcMonitorReason = (event) => tr((event.memory_pct == null ? PC_MONITOR_REASON : PC_WINDOWS_REASON)[event.reason]);
 
 function pcMonitorValue(metric, row) {
   const value = metric.read(row);
@@ -130,21 +139,27 @@ function pcMonitorChart(d, metric, max, cursor, selected) {
     </div></div>`;
 }
 
-function pcMonitorReading(row) {
+function pcMonitorReading(row, d) {
+  if (d.platform === "windows") return tr("{0} ｜ CPU {1}% ｜ 物理メモリ {2}%", {
+    0: pcMonitorTime(row[0], true), 1: row[1], 2: row[4],
+  });
   return tr("{0} ｜ CPU {1}% ｜ メモリ {2} ｜ スワップ {3}", {
     0: pcMonitorTime(row[0], true), 1: row[1], 2: pcMonitorPressure(row[2]), 3: pcMonitorValue(PC_MONITOR_METRICS[2], row),
   });
 }
 
 function pcMonitorEvent(event) {
+  const value = event.reason === "memory"
+    ? (event.memory_pct == null ? pcMonitorPressure(event.pressure) : `${event.memory_pct}%`)
+    : `${event.peak_cpu}%`;
   return `<li><a class="pc-event-link" href="#/pc?event=${event.at}"><time>${pcMonitorTime(event.at, true)}</time>
-    <span>${tr(PC_MONITOR_REASON[event.reason])}</span><b>${event.reason === "memory" ? pcMonitorPressure(event.pressure) : `${event.peak_cpu}%`}</b></a></li>`;
+    <span>${pcMonitorReason(event)}</span><b>${value}</b></a></li>`;
 }
 
 function pcMonitorCauses(event) {
   return `<section class="pc-monitor-focused" data-pc-monitor-target>
     <div class="pc-section-head"><h3 tabindex="-1">${tr("原因候補")}</h3><time>${pcMonitorTime(event.at, true)}</time></div>
-    <p class="pc-focus-reason">${tr(PC_MONITOR_REASON[event.reason])}<span>${tr("検知前の CPU 最大 {0}%", { 0: event.peak_cpu })}</span></p>
+    <p class="pc-focus-reason">${pcMonitorReason(event)}<span>${tr("検知前の CPU 最大 {0}%", { 0: event.peak_cpu })}</span></p>
     ${pcUsageTable(event.top_cpu || [], event.top_mem || [])}
     <a class="pc-history-back" href="#/pc">${tr("直近の履歴に戻る")}</a>
   </section>`;
@@ -187,9 +202,9 @@ function pcMonitorPanel(processes) {
   const swapMax = Math.ceil(Math.max(2, ...d.samples.map((row) => row[3] ?? 0)) / 2) * 2;
   const full = new Date(d.start * 1000).toDateString() !== new Date(d.end * 1000).toDateString();
   const charts = selected ? `<div class="pc-monitor-charts">
-    ${PC_MONITOR_METRICS.map((metric, index) => pcMonitorChart(d, metric, [100, 2, swapMax][index], pcMonitorX(selected[0], d).toFixed(1), selected)).join("")}
+    ${pcMonitorMetrics(d).map((metric) => pcMonitorChart(d, metric, metric.max ?? swapMax, pcMonitorX(selected[0], d).toFixed(1), selected)).join("")}
     <div class="pc-monitor-axis">${[0, 1, 2, 3, 4].map((i) => `<span>${pcMonitorTime(d.start + (d.end - d.start) * i / 4, full && (i === 0 || i === 4))}</span>`).join("")}</div>
-    <label class="pc-monitor-scrub"><span>${tr("表示時刻")}</span><input type="range" min="0" max="${d.samples.length - 1}" value="${selectedIndex}" data-pc-monitor-scrub aria-valuetext="${esc(pcMonitorReading(selected))}"><output data-pc-monitor-reading>${pcMonitorTime(selected[0], true)}</output></label>
+    <label class="pc-monitor-scrub"><span>${tr("表示時刻")}</span><input type="range" min="0" max="${d.samples.length - 1}" value="${selectedIndex}" data-pc-monitor-scrub aria-valuetext="${esc(pcMonitorReading(selected, d))}"><output data-pc-monitor-reading>${pcMonitorTime(selected[0], true)}</output></label>
   </div>` : `<div class="ds-empty-line"><strong>${tr(!d.enabled ? "負荷の監視はオフです" : d.sample_error ? "負荷を計測できていません" : "負荷データの記録待ち")}</strong>
     ${d.enabled && !d.sample_error ? `<small>${tr("最初の測定値を自動で表示します")}</small>` : ""}</div>`;
   const toggle = `<button class="btn sm pc-monitor-toggle" data-pc-monitor-toggle aria-label="${tr("負荷の監視と通知")}" aria-pressed="${d.enabled}" title="${tr("負荷の監視と通知")}"><i aria-hidden="true"></i>${tr(d.enabled ? "監視オン" : "監視オフ")}</button>`;
@@ -219,10 +234,10 @@ function pcSelectSample(panel, index) {
   if (!row) return;
   const input = panel.querySelector("[data-pc-monitor-scrub]");
   input.value = index;
-  input.setAttribute("aria-valuetext", pcMonitorReading(row));
+  input.setAttribute("aria-valuetext", pcMonitorReading(row, d));
   panel.querySelector("[data-pc-monitor-reading]").textContent = pcMonitorTime(row[0], true);
   for (const [i, value] of [...panel.querySelectorAll("[data-pc-value]")].entries()) {
-    value.textContent = pcMonitorValue(PC_MONITOR_METRICS[i], row);
+    value.textContent = pcMonitorValue(pcMonitorMetrics(d)[i], row);
   }
   const x = pcMonitorX(row[0], d).toFixed(1);
   for (const line of panel.querySelectorAll(".pc-monitor-cursor")) {

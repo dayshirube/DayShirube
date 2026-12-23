@@ -2502,7 +2502,7 @@ dialog.drawio-edit iframe { width: 100%; height: 100%; border: 0; display: block
 .pc-monitor-chart .pc-spark > i { width: 42px; left: -49px; color: var(--ink-2); }
 .pc-monitor-chart .pc-spark svg { cursor: crosshair; touch-action: pan-y; }
 .pc-monitor-series { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.pc-lane-pressure .pc-monitor-series { stroke: color-mix(in srgb, var(--good) 76%, var(--ink)); }
+.pc-lane-pressure .pc-monitor-series, .pc-lane-memory .pc-monitor-series { stroke: color-mix(in srgb, var(--good) 76%, var(--ink)); }
 .pc-lane-swap .pc-monitor-series { stroke: color-mix(in srgb, var(--accent) 54%, var(--ink-2)); }
 .pc-monitor-chart .pc-monitor-hot-zone { fill: color-mix(in srgb, var(--serious) 10%, transparent); stroke: none; }
 .pc-monitor-chart .pc-monitor-dot { fill: var(--accent); stroke: none; }
