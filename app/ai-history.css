@@ -57,14 +57,18 @@
   border: 0; padding: 0; margin: 0; border-radius: 12px;
 }
 .chat-feedback[open] { width: 100%; }
-.chat-feedback.ds-group > summary { padding: 8px 12px; gap: 8px; border-radius: inherit; color: var(--ink); }
-.chat-feedback > summary span:first-of-type { flex: none; max-width: calc(100% - 72px); }
+.chat-feedback.ds-group > summary {
+  display: grid; grid-auto-flow: column;
+  grid-template-columns: max-content minmax(0, max-content) minmax(1.25em, 1fr);
+  padding: 8px; gap: 6px; border-radius: inherit; color: var(--ink);
+}
+.chat-feedback > summary span:first-of-type { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-feedback > summary:hover { background: var(--surface-2); }
 .chat-feedback > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-feedback > summary svg { color: var(--ink-2); }
 .chat-feedback .feedback-name {
-  padding: 1px 8px; background: var(--surface-2); color: var(--ink-2); border-radius: 6px;
-  font-size: .94em; font-weight: 500; overflow-wrap: anywhere;
+  padding: 1px 4px; background: var(--surface-2); color: var(--ink-2); border-radius: 6px;
+  font-size: .94em; font-weight: 500; overflow-wrap: anywhere; justify-self: start; max-width: 100%;
 }
 .chat-feedback:not([open]) .feedback-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-feedback[open] summary.multi :is(.feedback-name, small) { display: none; }

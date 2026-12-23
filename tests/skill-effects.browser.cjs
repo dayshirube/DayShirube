@@ -173,6 +173,19 @@ const launch = require("./browser-launch.cjs");
     await multi.locator(".effect-vote").first().waitFor({state:"hidden"});
     await multi.evaluate(el=>el.remove());
     await page.setViewportSize({width:1280,height:860});
+    await page.evaluate(()=>{
+      const markup = chatMsgHtml({role:"skill_feedback",job:"short-name",items:[{key:"task",name:"task"}]});
+      document.body.insertAdjacentHTML("afterbegin", `<div id="skill-feedback-layout" style="width:220px;--fs:1.2">${markup}</div>`);
+    });
+    const layout = page.locator("#skill-feedback-layout");
+    const title = layout.locator("summary > span").first();
+    assert.equal(await title.evaluate(el=>{
+      const text = new Range();
+      text.selectNodeContents(el);
+      return text.getClientRects().length===1 && el.scrollWidth<=el.clientWidth+1;
+    }),true,"The full Japanese heading fits on one line next to a short skill name");
+    assert.equal(await layout.locator(".feedback-name").innerText(),"task");
+    await layout.evaluate(el=>el.remove());
     await page.evaluate(({key, name, recent})=>{
       const m={role:"skill_feedback",job:recent[0].rid,items:[{key,name}]};
       document.body.insertAdjacentHTML("afterbegin",chatMsgHtml(m));
