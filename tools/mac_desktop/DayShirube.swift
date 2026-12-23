@@ -842,6 +842,7 @@ final class QuickPasswords: NSObject, NSTextFieldDelegate, NSTableViewDataSource
 final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   var window: NSWindow!
   var web: WKWebView!
+  private var titleBarHeight: CGFloat = 0
   var status: NSTextField!
   var spinner: NSProgressIndicator!
   var cover: WKWebView?   // the startup mark (app/startup.html), over the window until the first screen is ready
@@ -890,6 +891,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       status.centerXAnchor.constraint(equalTo: root.centerXAnchor), status.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 12),
     ])
     window.contentView = root
+    titleBarHeight = window.frame.height - root.bounds.height
     // 画面（メニューバーと Dock を除いた部分）に収める。前回の大きさがあれば、それを使う
     if let vf = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame { window.setFrame(vf.insetBy(dx: 12, dy: 8), display: false) }
     window.setFrameAutosaveName("DayShirubeMain")
@@ -1075,7 +1077,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   // 読み込めたら、画面を出す。試験用の引数があれば、少し待って処理する
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     web.isHidden = false; status.isHidden = true; spinner.isHidden = true; spinner.stopAnimation(nil)
-    if w === web { liftCover() }
+    if w === web { liftCover(); syncFullScreenInset() }
     if wantFeatures { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.printFeatures() } }
     if demoQuick, w === web { demoQuick = false; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.runDemoQuick() }; return }
     if let u = demoWeb, w === web { demoWeb = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.runDemoWeb(u) }; return }
@@ -1533,6 +1535,21 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   }
 
   // ---- 窓・メニュー ----
+  // Full-screen AppKit chrome slides over the web view. Reserve space only
+  // for the floating search bar, in CSS pixels, without resizing the page.
+  private func syncFullScreenInset() {
+    let menu = max(NSStatusBar.system.thickness, NSApp.mainMenu?.menuBarHeight ?? 0)
+    let height = window.styleMask.contains(.fullScreen) ? ceil((menu + titleBarHeight) / web.pageZoom) : 0
+    callHost("fullScreenInset", height)
+  }
+  func windowWillEnterFullScreen(_ n: Notification) {
+    titleBarHeight = window.frame.height - window.contentLayoutRect.height
+  }
+  func windowDidEnterFullScreen(_ n: Notification) { syncFullScreenInset() }
+  func windowDidExitFullScreen(_ n: Notification) { syncFullScreenInset() }
+  func windowDidChangeScreen(_ n: Notification) {
+    if window.styleMask.contains(.fullScreen) { syncFullScreenInset() }
+  }
   func windowShouldClose(_ s: NSWindow) -> Bool { NSApp.terminate(nil); return true }   // 窓を閉じたらアプリも終わる（serve は裏で動き続ける）
   func applicationWillTerminate(_ n: Notification) { clearCopiedSecret() }
   // false: closing the main window already quits (above). With true, the quick window going away while the main one is hidden quit the app.
@@ -1542,6 +1559,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
   @objc func zoom(_ s: NSMenuItem) {
     let z = s.tag == 0 ? 1.0 : min(3.0, max(0.5, web.pageZoom + (s.tag > 0 ? 0.1 : -0.1)))
     web.pageZoom = z; UserDefaults.standard.set(z, forKey: ZOOM_KEY)
+    syncFullScreenInset()
     for p in panels.values { p.view.pageZoom = z }   // 右パネルのページも同じ倍率に
   }
   // Cmd+F / Cmd+L work on the right-panel page that is showing: the page's own box (in the DayShirube screen) takes focus

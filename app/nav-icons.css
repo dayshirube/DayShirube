@@ -34,6 +34,19 @@
   :root[data-nav="icons"] .sidebar-dock > * { opacity: 1; pointer-events: auto; }
   :root[data-nav="icons"] .topbar-dock { left: var(--rail-w); }
   :root[data-nav="icons"] .topbar-dock > .topbar { left: 0; }
+
+  /* Aim at the handle before reaching the Mac menu bar. The view stays in place. */
+  .topbar-dock[data-mac-fullscreen]::before {
+    content: ""; position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+    width: 64px; height: 4px; border-radius: 4px; background: var(--ink-3); opacity: .48;
+  }
+  .topbar-dock[data-mac-fullscreen]:hover::before { background: var(--accent); opacity: 1; }
+  .topbar-dock[data-mac-fullscreen] > .topbar {
+    top: var(--mac-chrome); margin-inline: 12px; padding: 10px 16px;
+    border: 1px solid var(--ring); border-radius: 14px; background: var(--surface);
+  }
+  :root[data-screen-columns] .topbar-dock[data-mac-fullscreen] > .topbar { top: max(56px, var(--mac-chrome)); }
+  .topbar-dock[data-mac-fullscreen].crossing:not(.dismissed) > .topbar { opacity: 1; pointer-events: auto; }
 }
 
 /* 「サイドバーを整える」の表示の切り替え */

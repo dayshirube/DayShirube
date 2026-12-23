@@ -29,10 +29,14 @@ const assert = require('node:assert/strict');
   // 左端に寄せてサイドバーを出し、「サイドバーを整える」を開く
   await p.mouse.move(4, 300); await p.waitForTimeout(300); await p.mouse.move(100, 700); await p.waitForTimeout(300);
   await p.locator('#navEditBtn').click();
-  await p.locator('#navEditDlg [data-nav-style="icons"]').click();
-  await p.waitForTimeout(400);
+  // The segmented control reflects the saved style only after the server replies.
+  const selectStyle = async style => {
+    const choice = p.locator(`#navEditDlg [data-nav-style="${style}"]`);
+    await choice.click();
+    await choice.and(p.locator('[aria-pressed="true"]')).waitFor();
+  };
+  await selectStyle('icons');
   assert.equal(await p.evaluate(() => document.documentElement.dataset.nav), 'icons');
-  assert.equal(await p.locator('#navEditDlg [data-nav-style="icons"]').getAttribute('aria-pressed'), 'true');
   if (out) await p.screenshot({ path: out + '/icons-dialog.png' });
   await p.keyboard.press('Escape'); await p.mouse.move(700, 400); await p.waitForTimeout(400);
   // 再読み込みしても残る（ui.yaml に保存）
@@ -68,7 +72,7 @@ const assert = require('node:assert/strict');
   await mobile.close();
   // 戻す
   await p.mouse.move(30, 700); await p.locator('#navEditBtn').click();
-  await p.locator('#navEditDlg [data-nav-style="labels"]').click(); await p.waitForTimeout(300);
+  await selectStyle('labels');
   assert.equal(await p.evaluate(() => document.documentElement.dataset.nav), undefined);
   assert.equal(await p.locator('#nav a[data-route="today"]').getAttribute('data-tip'), null);
   assert.match(await p.locator('#navEditBtn').getAttribute('title'), /サイドバーを整える/);
