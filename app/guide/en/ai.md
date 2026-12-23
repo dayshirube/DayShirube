@@ -156,6 +156,8 @@ In a new chat, **What if a meeting runs over?** lets you try rearranging a sched
 
 The panel to the right of the chat holds documents, web pages and other chats. Press + to open more.
 
+- **Terminal** opens a shell in the chat’s working folder on this PC. On Windows it opens PowerShell. Close the terminal tab to end the session.
+
 - **Bookmarks**: press ☆ in the bar at the top.
 - **Passwords** (Mac app): after you sign in, you’re asked whether to save it. Next time, use the key button and Touch ID. Passwords stay in the Mac’s keychain and are never given to AI.
 - **Clear sign-ins** (Mac app): remove them site by site under **Site data**.

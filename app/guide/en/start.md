@@ -33,6 +33,10 @@ DayShirube is **a screen for running your workday with AI as your assistant**. T
 
 > **The Windows app** opens from the Start menu. Use the DayShirube menu at the top to check for updates or quit.
 
+PC load monitoring and phone connections stay active when you close the window if you have enabled them. Double-click the DayShirube icon in the notification area to reopen the window, or right-click it and select **Exit** to quit.
+
+To launch DayShirube when you sign in to Windows, select **Set up later** on the setup completion screen, then **Start at login**. The app opens minimized and is available from the taskbar. Use **Remove startup shortcut** on the same screen to turn this off.
+
 ## Talk to AI, or do it on screen
 
 | When you want to | Use |

@@ -1,4 +1,5 @@
 """Exercise the end-of-turn guard with the server's YAML cache under pressure."""
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -16,6 +17,8 @@ class HarnessCacheTurnTest(unittest.TestCase):
         (ws / "data").mkdir()
         config = ws / "data/harness.yaml"
         config.write_text("never: [initial]", encoding="utf-8")
+        # Separate the two edits even when the filesystem batches timestamps.
+        os.utime(config, (1_700_000_000, 1_700_000_000))
         self.enterContext(patch.object(harness, "_pack_harness", return_value=[]))
         self.enterContext(patch.object(harness.yaml, "safe_load", harness.yaml.safe_load))
         yaml_cache.install()

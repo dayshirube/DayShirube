@@ -104,9 +104,11 @@ def _build_launcher(root: Path, package: Path, csc: Path, path_converter: str | 
         source = release.APP / "tools" / "windows_desktop"
         subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
                         f"/out:{winpath(root / 'DayShirube.exe')}", f"/win32icon:{winpath(release.APP / 'app/brand/bridge.ico')}",
+                        f"/win32manifest:{winpath(source / 'DayShirube.manifest')}",
                         "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
                         *(f"/reference:{winpath(root / name)}" for name in assemblies),
-                        winpath(source / "DayShirube.cs"), winpath(source / "StartupCover.cs"), winpath(source / "WindowsUpdate.cs"), winpath(signing)], check=True)
+                        winpath(source / "DayShirube.cs"), winpath(source / "DesktopLifetime.cs"),
+                        winpath(source / "StartupCover.cs"), winpath(source / "WindowsUpdate.cs"), winpath(signing)], check=True)
         subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
                         f"/out:{winpath(root / 'DayShirube.Notification.exe')}",
                         f"/win32icon:{winpath(release.APP / 'app/brand/bridge.ico')}",

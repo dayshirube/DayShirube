@@ -236,7 +236,7 @@ internal sealed partial class DayShirube
         updateItem = new ToolStripMenuItem(T("更新を確認", "Check for updates"));
         updateItem.Click += async (sender, args) => await CheckUpdate(true);
         application.DropDownItems.Add(updateItem);
-        application.DropDownItems.Add(T("終了", "Exit"), null, (sender, args) => Close());
+        application.DropDownItems.Add(T("終了", "Exit"), null, (sender, args) => ExitApplication());
         menu.Items.Add(application);
         Controls.Add(menu);
         menu.SendToBack();   // docking goes from back to front: the menu takes its row first, the page fills the rest
@@ -289,7 +289,7 @@ internal sealed partial class DayShirube
             if (closing || IsDisposed)
                 return;
             pendingInstaller = staged;
-            Close();
+            ExitApplication();
         }
         catch (Exception error)
         {

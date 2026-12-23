@@ -122,7 +122,7 @@ class OnboardingEditTest(unittest.TestCase):
             trial.return_value = {"state": "unavailable"}
             self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["state"], "error")
 
-    def test_optional_steps_open_dialogs_and_windows_has_no_autostart(self):
+    def test_optional_steps_open_dialogs(self):
         from unittest import mock
         ctx = {"profile": self.load("profile.yaml"), "projects": [{"id": "misc"}, {"id": "p1", "name": "新サービス"}], "agents": [], "people": ["佐藤さん"]}
         by = {s["id"]: s for s in onboarding.steps(ctx)}
@@ -130,13 +130,35 @@ class OnboardingEditTest(unittest.TestCase):
         self.assertEqual(by["projects"]["people"], ["佐藤さん"])
         self.assertEqual([a["kind"] for a in by["docs"]["actions"]], ["add-folder"])
         self.assertEqual([a["kind"] for a in by["launcher"]["actions"]], ["add-launch"])
-        with mock.patch.object(onboarding, "_service_enabled", return_value=False):
+        with mock.patch.object(onboarding.sys, "platform", "linux"), mock.patch.object(onboarding, "_service_enabled", return_value=False):
             self.assertIn("autostart", [a["kind"] for a in {s["id"]: s for s in onboarding.steps(ctx)}["open"]["actions"]])
-        with mock.patch.object(onboarding.sys, "platform", "win32"), mock.patch.object(onboarding, "_service_enabled", return_value=False), \
-                mock.patch.object(onboarding, "_desktop_shortcut", return_value=False):
-            self.assertNotIn("open", [s["id"] for s in onboarding.steps(ctx)])   # Windows 単体版には自動起動の仕組みが無い
-        with mock.patch.object(onboarding_edit.sys, "platform", "win32"), self.assertRaises(ValueError):
-            onboarding_edit.enable_autostart(Path(self.tmp.name), CORE)
+
+    def test_windows_startup_is_available_only_for_installed_app(self):
+        from unittest import mock
+        import autostart_windows
+
+        workspace = Path(self.tmp.name) / "workspace"
+        local = Path(self.tmp.name) / "local"
+        core = local / "Programs" / "DayShirubePreview" / "app"
+        core.mkdir(parents=True)
+        (core / "DayShirube.exe").touch()
+        ctx = {"core": str(core), "ws": str(workspace)}
+        with mock.patch.object(onboarding.sys, "platform", "win32"), \
+                mock.patch.dict("os.environ", {"LOCALAPPDATA": str(local)}), \
+                mock.patch.object(autostart_windows, "_startup_dir", return_value=local):
+            steps = {s["id"]: s for s in onboarding.steps(ctx)}
+            self.assertFalse(steps["open"]["done"])
+            self.assertEqual(steps["open"]["actions"][0]["kind"], "autostart")
+            preview_link = local / "DayShirube Preview.lnk"
+            preview_link.touch()
+            steps = {s["id"]: s for s in onboarding.steps(ctx)}
+            self.assertTrue(steps["open"]["done"])
+            self.assertEqual(steps["open"]["actions"][0]["kind"], "autostart-off")
+            onboarding_edit.disable_autostart(workspace, core)
+            self.assertFalse(preview_link.exists())
+            self.assertNotIn("open", [s["id"] for s in onboarding.steps({**ctx, "core": str(CORE)})])
+            with self.assertRaises(ValueError):
+                onboarding_edit.enable_autostart(workspace, CORE)
 
     def test_autostart_needs_the_app_in_applications(self):
         from unittest import mock

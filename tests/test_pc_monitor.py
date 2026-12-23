@@ -13,6 +13,10 @@ from pc_monitor import Monitor
 
 class TestPcMonitor(unittest.TestCase):
     def setUp(self):
+        # Existing fixtures use macOS pressure and swap data on every test host.
+        platform = patch("pc_monitor.sys.platform", "darwin")
+        platform.start()
+        self.addCleanup(platform.stop)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.notify = Mock()
@@ -35,6 +39,25 @@ class TestPcMonitor(unittest.TestCase):
             current = pc_monitor.sample()
         self.assertEqual(current["cpu"], 25.0)
         self.assertEqual(current["swap"], 1.5)
+
+    def test_windows_history_and_processes_are_recorded_when_load_persists(self):
+        with patch("pc_monitor.sys.platform", "win32"):
+            self.monitor = Monitor(self.monitor.path.parent, self.notify)
+        self.enable()
+        with patch("pc_monitor_windows.processes", return_value={"top_mem": [{"n": "Example", "v": 42}]}) as detail:
+            for at in (100, 130, 160):
+                sample = {"at": at, "cpu": 10, "pressure": "warn", "swap": None, "memory_pct": 88,
+                          "top_cpu": [], "top_mem": []}
+                with patch("pc_monitor.sample", return_value=sample):
+                    self.monitor.tick()
+        detail.assert_called_once()
+        self.notify.assert_called_once()
+        with patch("pc_monitor.time.time", return_value=200):
+            history = self.monitor.view(1)
+        self.assertEqual(history["platform"], "windows")
+        self.assertEqual(history["samples"][-1], [160, 10, "warn", None, 88])
+        self.assertEqual(history["events"][0]["top_mem"], [{"n": "Example", "v": 42}])
+        self.assertEqual(history["events"][0]["reason"], "memory")
 
     def test_unexpected_error_does_not_stop_the_loop(self):
         class Stop(BaseException):

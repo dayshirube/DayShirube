@@ -44,7 +44,8 @@ const launchChromium = require('./browser-launch.cjs');
     // 標準パックとして最初から有効なワークスペースでは、インストールを飛ばす。
     await page.waitForFunction(() => typeof D !== 'undefined' && D.packs?.some(p => p.id === 'ai-sessions'));
     if (!await page.evaluate(() => D.packs.find(p => p.id === 'ai-sessions').enabled)) {
-      const install = page.locator('[data-pack-install="ai-sessions"]').filter({ visible: true }).first();   // a spotlight slide and the shelf have the same button
+      // The spotlight can also contain this button on a slide outside the viewport.
+      const install = page.locator('.pk-card [data-pack-install="ai-sessions"]').filter({ visible: true }).first();
       await install.waitFor();
       assert.equal(await page.locator('#nav [data-route="ai-sessions"]').count(), 0);
       await install.click();

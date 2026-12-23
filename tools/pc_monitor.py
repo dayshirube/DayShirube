@@ -1,4 +1,4 @@
-"""Optional Mac load sampling while the local DayShirube server is running."""
+"""Optional Windows and macOS load sampling while the local server is running."""
 from __future__ import annotations
 
 from contextlib import closing
@@ -7,7 +7,7 @@ import logging
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
+import sys
 import threading
 import time
 
@@ -22,12 +22,15 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), enabled_at REAL);
 CREATE TABLE IF NOT EXISTS samples (
     at REAL PRIMARY KEY, cpu REAL NOT NULL, pressure TEXT, swap REAL,
-    active INTEGER NOT NULL, event TEXT
+    active INTEGER NOT NULL, event TEXT, memory_pct REAL
 );
 """
 
 
 def sample() -> dict:
+    if sys.platform == "win32":
+        import pc_monitor_windows
+        return pc_monitor_windows.sample()
     import pc_health_mac
 
     memory = pc_health_mac._memory()
@@ -42,7 +45,8 @@ def sample() -> dict:
 
 class Monitor:
     def __init__(self, folder: Path, notify):
-        self.path = folder / "pc-monitor.sqlite3"
+        self.windows = sys.platform == "win32"
+        self.path = folder / ("pc-monitor-windows.sqlite3" if self.windows else "pc-monitor.sqlite3")
         self.notify = notify
         self.lock = threading.Lock()
         self.wake = threading.Event()
@@ -76,6 +80,8 @@ class Monitor:
         oldest = end - max(HOURS) * 3600
         start = end - span
         out = {"enabled": False, "sample_error": self.error, "start": start, "end": end, "samples": [], "events": []}
+        if self.windows:
+            out["platform"] = "windows"
         if not self.path.is_file():
             return out
         with self.lock, self.connect() as db:
@@ -85,8 +91,11 @@ class Monitor:
             ).fetchone():
                 out["start"] = start = max(oldest, min(start, event_at - span / 2))
                 out["end"] = end = start + span
-            for row in db.execute("SELECT at, cpu, pressure, swap, event FROM samples WHERE at BETWEEN ? AND ? ORDER BY at", (start, end)):
-                out["samples"].append([row["at"], row["cpu"], row["pressure"], row["swap"]])
+            for row in db.execute("SELECT * FROM samples WHERE at BETWEEN ? AND ? ORDER BY at", (start, end)):
+                values = [row["at"], row["cpu"], row["pressure"], row["swap"]]
+                if self.windows:
+                    values.append(row["memory_pct"])
+                out["samples"].append(values)
                 if row["event"]:
                     out["events"].append({"at": row["at"], **json.loads(row["event"])})
         return out
@@ -113,9 +122,13 @@ class Monitor:
                     "pressure": current["pressure"], "swap": current["swap"],
                     "top_cpu": current["top_cpu"], "top_mem": current["top_mem"],
                 }
+                if self.windows:
+                    event["memory_pct"] = current["memory_pct"]
         with db:
-            db.execute("INSERT INTO samples VALUES (?, ?, ?, ?, ?, ?)",
+            db.execute("INSERT INTO samples (at, cpu, pressure, swap, active, event) VALUES (?, ?, ?, ?, ?, ?)",
                        (at, current["cpu"], current["pressure"], current["swap"], active, json.dumps(event) if event else None))
+            if self.windows:
+                db.execute("UPDATE samples SET memory_pct = ? WHERE at = ?", (current["memory_pct"], at))
             db.execute("DELETE FROM samples WHERE at < ?", (at - max(HOURS) * 3600,))
         return {"at": at, **event} if event else None
 
@@ -135,6 +148,13 @@ class Monitor:
             event = self.record(db, current, enabled_at)
             self.error = False
         if event:
+            if self.windows:
+                import pc_monitor_windows
+                event.update(pc_monitor_windows.processes())
+                with self.lock, self.connect() as db, db:
+                    db.execute("UPDATE samples SET event = ? WHERE at = ?", (json.dumps(event), event["at"]))
+                    if self.enabled_at(db) != enabled_at:
+                        return
             self.notify(event)
 
     def run(self):
@@ -145,6 +165,6 @@ class Monitor:
                 self.tick()
             except Exception:  # an unexpected error must not end the thread and stop all recording
                 if not self.error:
-                    LOG.warning("Mac load monitoring failed", exc_info=True)
+                    LOG.warning("PC load monitoring failed", exc_info=True)
                 self.error = True
             self.wake.wait(max(0, INTERVAL - (time.monotonic() - started)))
