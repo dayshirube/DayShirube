@@ -86,14 +86,15 @@ async function run() {
     await frame.locator(".sheet.first").getByRole("button", {name:"経験を追加"}).waitFor();
     assert.equal(await frame.locator("body").evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
     const initialTheme = await page.locator("html").evaluate(el => getComputedStyle(el).colorScheme);
-    const themeButton = page.locator("#themeBtn");
     const outside = () => page.locator('iframe[data-pack-frame="career"]').evaluate(el =>
       [getComputedStyle(el).backgroundColor, getComputedStyle(el.ownerDocument.body).color].join());
     const inside = () => frame.locator(".sheet").first().evaluate(el =>
       [getComputedStyle(el).backgroundColor, getComputedStyle(document.body).color].join());
     for (const theme of [initialTheme === "dark" ? "light" : "dark", initialTheme]) {
       const before = await inside();
-      await themeButton.press("Enter");
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.locator("#cmdk input").fill("theme");
+      await page.getByRole("option", {name:"テーマ切替", exact:true}).click();
       await page.waitForFunction(theme => document.documentElement.dataset.theme === theme && !document.documentElement.matches(":active-view-transition"), theme);
       // the colours of the shell fade to the new theme: compare what both show now, not what the shell showed first
       let now;
@@ -105,7 +106,6 @@ async function run() {
       assert.equal(now[0], now[1], theme);
       assert.notEqual(now[0], before, theme);
     }
-    await themeButton.blur();
     await tab("swot").click();
     assert.equal(await frame.locator(".swot-grid button").count(), 4);
     await button("機会を編集").click();

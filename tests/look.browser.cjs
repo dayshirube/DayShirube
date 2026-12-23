@@ -86,11 +86,19 @@ const launchChromium = require('./browser-launch.cjs');
   await p.waitForFunction(() => !document.documentElement.hasAttribute('data-theme'));
   assert.equal(await page(), '#f4f4f1');
   assert.equal(await p.evaluate(() => localStorage.getItem('focus-theme')), null);
-  // 上のボタンで切り替えても ui.yaml に残る
-  await Promise.all([saved('"theme":"dark"'), p.evaluate(() => document.getElementById('themeBtn').click())]);   // 上の帯は寄せたときだけ出る
-  await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  assert.equal(await p.locator('.topbar #themeBtn').count(), 0);
+  assert.ok(await p.locator('.topbar #filters [data-proj]').count());
+  await Promise.all([saved('"theme":"light"'), p.locator('[data-look-theme="light"]').click()]);
+  await p.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   await p.evaluate(() => localStorage.clear());
-  await p.reload(); await p.locator('[data-look-theme="dark"].on').waitFor();
+  await p.reload(); await p.locator('[data-look-theme="light"].on').waitFor();
+  await Promise.all([saved('"theme":""'), p.locator('[data-look-theme=""]').click()]);
+  await p.waitForFunction(() => !document.documentElement.hasAttribute('data-theme'));
+
+  await p.keyboard.press('ControlOrMeta+k');
+  await p.locator('#cmdk input').fill('theme');
+  await p.getByRole('option', { name: 'テーマ切替', exact: true }).click();
+  await p.locator('[data-look-theme="dark"].on').waitFor();
   await p.locator('[data-look-theme=""]').click();
   await p.waitForFunction(() => !document.documentElement.hasAttribute('data-theme'));
 

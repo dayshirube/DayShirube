@@ -232,11 +232,6 @@ $("#keysBtn").addEventListener("click", showKeys);
 $("#drawerClose").addEventListener("click", closeDrawer);
 backdrop.addEventListener("click", closeDrawer);
 
-$("#themeBtn").addEventListener("click", () => {
-  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  lookSetTheme(cur === "dark" ? "light" : "dark");   // data/ui.yaml の theme に残す（look.js。設定の「見た目」で「自動」に戻せる）
-});
-
 async function copyText(s, msg) {
   try { await navigator.clipboard.writeText(s); }
   catch {

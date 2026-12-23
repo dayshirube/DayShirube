@@ -36,7 +36,7 @@ const commandPalette = (() => {
       { id: "do:search", icon: I.search, label: tr("検索"), words: "search find", key: "/", run: () => $("#search").focus() },
       { id: "do:notify", icon: $("#notifyBtn svg")?.outerHTML, label: tr("通知"), words: "notifications", run: click("#notifyBtn") },
       { id: "do:edit", icon: $("#editBtn svg")?.outerHTML, label: tr("画面での編集"), words: "edit mode", key: "Shift+E", run: () => { if (SERVED) toggleEdit(); } },
-      { id: "do:theme", icon: $("#themeBtn .moon")?.outerHTML, label: tr("テーマ切替"), words: "dark light theme", run: click("#themeBtn") },
+      { id: "do:theme", icon: I.palette, label: tr("テーマ切替"), words: "dark light theme", run: lookToggleTheme },
       { id: "do:columns", icon: $("[data-screen-columns-open] svg")?.outerHTML, label: tr("画面を並べる"), words: "columns split", run: click("[data-screen-columns-open]") },
       { id: "do:tour", icon: I.spark, label: tr("この画面の説明"), words: "tour help", run: () => tourReplay() },
       { id: "do:keys", icon: I.info, label: tr("ショートカットキーの一覧"), words: "shortcuts keyboard help", key: "?", run: () => showKeys() },

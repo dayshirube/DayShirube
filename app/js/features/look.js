@@ -63,7 +63,13 @@ function lookApply() {
 }
 $("#skinCss")?.addEventListener("load", () => { if (typeof packFramePushStyle === "function") packFramePushStyle(); });   // 着せ替えの CSS が届いてから送り直す
 
-// 明るさを変える（上のボタン・設定の「見た目」）。切り替えはなめらかに
+function lookToggleTheme() {
+  const current = document.documentElement.dataset.theme ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  lookSetTheme(current === "dark" ? "light" : "dark");
+}
+
+// Animate appearance changes from Settings and the command palette.
 function lookSetTheme(theme) {
   const go = () => { lookSave({ theme }); };   // 保存の返事は待たない（待つと、その間の画面が固まる）
   const motion = document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
