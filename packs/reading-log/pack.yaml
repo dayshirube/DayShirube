@@ -2,7 +2,7 @@ id: reading-log
 category: learn
 name: 読書記録
 description: 読んだ日をひと押しで記録し、抜き書きのクイズで本の中身を思い出します。
-version: "1.2.2"
+version: "1.2.1"
 icon: "M12 6.1C9.8 4.4 6.3 4 2.5 4.6v14.2c3.8-.6 7.3-.2 9.5 1.5 2.2-1.7 5.7-2.1 9.5-1.5V4.6c-3.8-.6-7.3-.2-9.5 1.5Zm0 0v14.2"
 routes: [reading-log]
 customize:

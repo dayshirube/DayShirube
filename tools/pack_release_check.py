@@ -151,7 +151,7 @@ def _static_checks(root: Path, snap: dict, report: dict) -> None:
     # packs.frame_file supplies the official reader with an empty index even before its first issue.
     generated = ("editions/index.js",) if root.name == "trend-watch" else ()
     checks = pack_publish_review.inspect(root, list(snap["files"]), dict(pack, network=network),
-                                         generated_scripts=generated)
+                                         generated_scripts=generated, bundled=True)
     for name, line, issue in checks["findings"]:
         errors.append(f"{name}:{line or '-'} {issue}")
     for name in checks["unchecked"]:

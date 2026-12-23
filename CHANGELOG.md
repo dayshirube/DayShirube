@@ -4,7 +4,8 @@
 仕組み（データ構成・ルール・スキル・画面）を変えたら、このファイルではなく `changelog.d/` に変更ごとの新しいファイルを作って1行書く（版を作るときに `release.py` がここへ取り込む）。新しいものが上。
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
-## 1.11.1（2026-12-20）
+## 1.12.0（2026-12-22）
+- 同梱パックの版番号を直近の配布版に合わせ、公開前の検査で JavaScript の変数参照とファイルに書かれた秘密の値を区別するようにしました。
 - 手間の計測がオンの間、チャットの送信ごとに仕事の種類と AI の選び方を記録するようにしました。AI の選び方は変わりません。
 - PC の「毎日のトレンド」などで AI に頼むと、今の画面を見ながら右下の小窓で依頼・返信・追加質問ができるようになりました。
 - Claude のチャットで、AI が読んだファイルと検索の結果にある鍵やパスワードも `[REDACTED]` に置き換えるようにした。伏せた印でファイルの元の値を上書きする編集は止める
@@ -329,6 +330,8 @@
 - Keep the work-type menu open and focused when agent recommendations finish refreshing.
 - Shorten the AI Agents overview so usage details appear right below the remaining quota. The quota chart moved to Usage details, and queued work and results stay in their own tabs.
 - Use shared menus for work type, spare work location and agent, and result ratings.
+
+## 1.11.1（2026-12-20）
 - Avoid macOS Command Line Tools prompts when reading Git status or backing up and syncing a workspace without Git.
 
 ## 1.11.0（2026-12-17）
