@@ -805,16 +805,18 @@ function docFigDialog(pngs) {
 function docBack() { DOCS.stack.pop(); const prev = DOCS.stack[DOCS.stack.length - 1]; if (prev) openDoc(prev, { push: false }); else closeDrawer(); }
 
 // フォルダを足す（folders.yaml）: 資料庫（role: 資料。読むだけ）か作業フォルダ（大枠と結ぶ）。資料庫は外すこともできる
-function docsAddDlg(opts = {}) {   // opts.kind: work / doc。opts.force: 編集モードでなくても開く（はじめにから）。opts.onClose: 閉じたあと
+function docsAddDlg(opts = {}) {   // fixedProject limits registration to the given work project.
   if (!EDIT && !opts.force) return;
-  const projects = PROJECTS.filter((p) => p.status !== "done");
+  const fixed = PROJECTS.find((p) => p.id === opts.fixedProject);
+  if (opts.fixedProject && !fixed) return;
+  const projects = fixed ? [fixed] : PROJECTS.filter((p) => p.status !== "done");
   const dlg = document.createElement("dialog"); dlg.className = "ask wide";
   dlg.innerHTML = `<form method="dialog">
     <h3>${tr("フォルダを足す")}</h3>
-    <div class="seg docs-kind" role="radiogroup" aria-label="${tr("種類")}">
+    ${fixed ? "" : `<div class="seg docs-kind" role="radiogroup" aria-label="${tr("種類")}">
       <button type="button" role="radio" data-kind="doc">${tr("資料庫")}</button>
       <button type="button" role="radio" data-kind="work">${tr("作業フォルダ")}</button>
-    </div>
+    </div>`}
     <p class="ask-hint" data-for="doc">${tr("読むだけ。中には何も作りません。")}</p>
     <p class="ask-hint" data-for="work">${tr("大枠と結び、チャットの作業場所にします。")}</p>
     <div class="ask-field">${tr("フォルダの場所")}
@@ -823,12 +825,12 @@ function docsAddDlg(opts = {}) {   // opts.kind: work / doc。opts.force: 編集
     </div>
     <label data-for="work">${tr("大枠")}<select name="project">${projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name || p.id)}</option>`).join("")}</select></label>
     <label>${tr("表示名（任意）")}<input name="name" maxlength="40" placeholder="${tr("例: 共有の手順書")}"></label>
-    <label class="docs-check" data-for="work"><input type="checkbox" name="scaffold" checked>${tr("README などが無ければ作る")}</label>
+    <label class="docs-check" data-for="work"><input type="checkbox" name="scaffold" ${fixed ? "" : "checked"}>${tr("README などが無ければ作る")}</label>
     ${askActions(tr("登録"))}
   </form>`;
   document.body.appendChild(dlg);
   const f = $("form", dlg), pickBtn = $("[data-pick]", dlg), placesBox = $(".docs-places", dlg);
-  let kind = opts.kind === "work" && projects.length ? "work" : "doc";
+  let kind = fixed || (opts.kind === "work" && projects.length) ? "work" : "doc";
   const setKind = (k) => {
     kind = k;
     dlg.querySelectorAll("[data-kind]").forEach((b) => { b.classList.toggle("on", b.dataset.kind === k); b.setAttribute("aria-checked", String(b.dataset.kind === k)); });
@@ -836,8 +838,9 @@ function docsAddDlg(opts = {}) {   // opts.kind: work / doc。opts.force: 編集
     f.name.placeholder = k === "work" ? tr("例: 新サービスの検討") : tr("例: 共有の手順書");
   };
   if (opts.project && projects.some((p) => p.id === opts.project)) f.project.value = opts.project;
-  dlg.querySelector('[data-kind="work"]').disabled = !projects.length;
-  dlg.querySelector(".docs-kind").addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b && !b.disabled) setKind(b.dataset.kind); });
+  const workChoice = $('[data-kind="work"]', dlg);
+  if (workChoice) workChoice.disabled = !projects.length;
+  $(".docs-kind", dlg)?.addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b && !b.disabled) setKind(b.dataset.kind); });
   setKind(kind);
   const pick = async (start = "") => {
     pickBtn.disabled = true; pickBtn.textContent = tr("選んでいます…");
@@ -870,9 +873,12 @@ function docsAddDlg(opts = {}) {   // opts.kind: work / doc。opts.force: 編集
 }
 async function docsRemove(path) {
   if (!EDIT) return;
-  const lib = DOCS.catalog?.libraries.find((f) => f.removable && f.path === path); if (!lib) return;
-  if (!await askOk(tr("「{0}」の登録を外しますか？", { 0: lib.name }) + "\n" + (lib.work ? tr("中身は残ります（タスクとチャットの作業場所から外れます）") : tr("中身は残ります")))) return;
-  try { const r = await api("/api/folders", { action: "remove", catalog: true, path }); docsSetBrowseCatalog(r); apply(r.data, false); toast(tr("「{0}」の登録を外しました", { 0: lib.name })); }
+  const lib = DOCS.catalog?.libraries.find((f) => f.removable && f.path === path);
+  if (lib) await docsRemoveFolder(lib);
+}
+async function docsRemoveFolder(lib) {
+  if (!await askOk(tr("「{0}」の登録を外しますか？", { 0: lib.name }) + "\n" + (lib.work ? tr("中身は残ります（タスクとチャットの作業場所から外れます）") : tr("中身は残ります")), { ok: tr("登録を外す") })) return;
+  try { const r = await api("/api/folders", { action: "remove", catalog: true, path: lib.path }); docsSetBrowseCatalog(r); apply(r.data, false); toast(tr("「{0}」の登録を外しました", { 0: lib.name })); }
   catch (ex) { toast(tr("外せませんでした: {error}", { error: ex.message }), "err"); }
 }
 

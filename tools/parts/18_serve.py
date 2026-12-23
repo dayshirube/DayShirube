@@ -1390,6 +1390,30 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, {"settings": settings_overview(), "data": app_payload()})
                 except (OSError, ValueError) as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/settings/projects":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                import onboarding_edit
+                import project_settings
+                import settings
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    with settings.WRITE_LOCK, worklog_lock():
+                        action = req.get("action") if isinstance(req, dict) else None
+                        if action == "add":
+                            pid = onboarding_edit.add_project(req, load_projects=load_projects, new_project=new_project)
+                        elif action == "update":
+                            pid = project_settings.update(PROJECTS, load_projects(), req)
+                        else:
+                            raise ValueError("プロジェクトの操作を指定してください")
+                        refresh_outputs(project=pid)
+                        docs_invalidate()
+                        data = app_payload()
+                    with _BACKUP_LOCK:
+                        backup("画面: プロジェクトの設定")
+                    return self._json(200, {"data": data})
+                except (OSError, ValueError, yaml.YAMLError) as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/start":  # はじめに: AI なしで入力したもの（名前・勤務時間・会議・大枠・メンバー。tools/onboarding_edit.py）
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})

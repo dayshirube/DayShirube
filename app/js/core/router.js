@@ -271,7 +271,7 @@ function renderProjectFilter() {
   const cap = tr("プロジェクト");
   const names = selected.map((p) => p.short || p.name);
   const label = names.length > 1 ? tr("{0}件のプロジェクト", { 0: names.length }) : names[0] || cap;
-  const hint = names.length ? `${cap}: ${names.join(", ")}` : cap;
+  const hint = names.length ? `${cap}: ${selected.map((p) => p.name || p.short).join(", ")}` : cap;
   const current = document.activeElement;
   const menu = $(".chat-pick.open .chat-pick-menu", slot);
   const scrollTop = menu?.scrollTop;
@@ -279,7 +279,7 @@ function renderProjectFilter() {
   const option = focused ? current.dataset.proj : undefined;
   const all = !state.proj.size;
   const items = [{ attrs: 'data-proj=""', name: tr("すべて"), on: all }, ...PROJECTS.map((p) => ({
-    attrs: `data-proj="${esc(p.id)}"`, name: p.short || p.name, on: state.proj.has(p.id),
+    attrs: `data-proj="${esc(p.id)}" style="--pc:${esc(p.color)}"`, name: p.name || p.short || p.id, on: state.proj.has(p.id),
   }))];
 
   slot.innerHTML = pickHtml({ cap, capHidden: true, label, icon: "folder", title: hint, ariaLabel: hint,
