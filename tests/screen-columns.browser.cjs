@@ -84,8 +84,25 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await input.inputValue(), '次の週の予定とタスクを確認したい');
 
     const initialTwo = await widths();
+    const checkConversationList = async () => {
+      await page.locator('#view .chat-side.rail [data-chat-side]').click();
+      const row = page.locator('#view .chat-side-list [data-chat-open="sess-1"]');
+      await row.waitFor();
+      assert.ok(await row.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), 'the title is visible and clickable between the toolbar and usage footer');
+      assert.ok(await input.evaluate(el => el.getBoundingClientRect().bottom <=
+        document.querySelector('#view').getBoundingClientRect().bottom), 'the list leaves room for the composer');
+      await row.click();
+      await page.locator('#view .chat-side-top [data-chat-side]').click();
+      await page.locator('#view .chat-side.rail').waitFor();
+      assert.equal(await input.inputValue(), '次の週の予定とタスクを確認したい');
+      assert.ok(await middle.locator('#view[data-route="today"] .tl-scroll').isVisible());
+    };
     await dragDivider(0, 100);
     await waitWidth(0, initialTwo[0] + 100);
+    await checkConversationList();
     const draggedTwo = await widths();
     near(draggedTwo[0], initialTwo[0] + 100);
     near(draggedTwo[1], initialTwo[1] - 100);
@@ -101,6 +118,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await frames.count(), 2);
     assert.equal(await separators.count(), 2);
     const initialThree = await widths();
+    await checkConversationList();
     await dragDivider(1, 70);
     await waitWidth(1, initialThree[1] + 70);
     const draggedThree = await widths();

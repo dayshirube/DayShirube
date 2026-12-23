@@ -92,14 +92,31 @@
   .view[data-route="board"] .board, .view[data-route="week"] .week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .day-col, .b-col, .b-list { min-height: 0; }
   .b-empty { min-height: 52px; }
-  .chat-layout:not(.side-off) { grid-template-columns: minmax(0, 1fr); }
-  .chat-layout:not(.side-off) .chat-side { height: auto; min-height: 0; max-height: 150px; position: static; }
+  .chat-layout:not(.side-off) { grid-template-columns: 260px minmax(0, 1fr); }
+  .chat-layout:not(.side-off) .chat-side {
+    height: var(--chat-h); min-height: 0; max-height: none; position: static; overflow-y: auto;
+  }
+  /* Keep rows reachable even when the toolbar and usage footer wrap. */
+  .chat-layout .chat-side-list { min-height: 96px; }
   .chat-layout.side-off { grid-template-columns: 44px minmax(0, 1fr); }
   .chat-layout.side-off .chat-side.rail {
     flex-direction: column; height: var(--chat-h); min-height: 0; max-height: none; position: static;
   }
   .chat-layout .chat-main { height: var(--chat-h); min-height: 280px; }
   .chat-panes { grid-template-columns: minmax(0, 1fr); }
+}
+@container primary-column (max-width: 680px) {
+  /* Split the available height between the list and chat in a single stack. */
+  .chat-layout:not(.side-off) {
+    --list-height: clamp(240px, calc(var(--chat-h) * .42), 420px);
+    grid-template-columns: minmax(0, 1fr); gap: 8px;
+  }
+  .chat-layout:not(.side-off) .chat-side { height: var(--list-height); }
+  .chat-layout:not(.side-off) .chat-main {
+    height: calc(var(--chat-h) - var(--list-height) - 8px);
+    overflow-y: auto;
+  }
+  .chat-layout:not(.side-off) .chat-log { min-height: 100px; }
 }
 @container primary-column (max-width: 620px) {
   .personal-date-nav { width: 100%; min-width: 0; }
