@@ -1,0 +1,1 @@
+- Make chat approval and edit-check tests independent of local sandbox directories and filesystem timestamp precision.
