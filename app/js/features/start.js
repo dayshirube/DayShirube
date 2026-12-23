@@ -599,13 +599,13 @@ async function startAct(key) {
   if (a.kind === "chat") chatOpenNew({ proj: "" }, a.text, a.title);
   if (a.kind === "add-folder") docsAddDlg({ kind: a.folder, force: true, onClose: () => loadStart(true) });
   if (a.kind === "add-launch" && await addLaunch(true)) loadStart(true);
-  if (a.kind === "autostart") {
+  if (a.kind === "autostart" || a.kind === "autostart-off") {
     START.saving = true;
     try {
-      const j = await api("/api/start", { kind: "autostart" });
+      const j = await api("/api/start", { kind: a.kind });
       START.data = j.start;
-      toast(tr("ログイン時に自動で起動するようにしました"), "ok");
-    } catch (e) { toast(tr("登録できませんでした: {error}", { error: e.message }), "err"); }
+      toast(tr(a.kind === "autostart" ? "ログイン時に自動で起動するようにしました" : "自動起動を解除しました"), "ok");
+    } catch (e) { toast(tr("保存できませんでした: {msg}", { msg: e.message }), "err"); }
     finally { START.saving = false; render(false); }
   }
 }

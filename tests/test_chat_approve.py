@@ -258,6 +258,9 @@ print(json.dumps({"type": "result", "is_error": False}))
         self.assertIn("やって", argv)
 
     def test_shell_defaults_reach_every_chat_that_can_run_commands(self):
+        # Linux sandbox write rules only cover paths that already exist.
+        protected = self.root / "data" / "harness.yaml"
+        protected.touch()
         self.fake.write_text("#!/usr/bin/env python3\nimport json, sys\nopen(sys.argv[0] + '.argv', 'w').write(json.dumps(sys.argv[1:]))\n"
                              "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'ok'}))\n")
         for mode, default, expected in (("safe", {"enabled": True}, {"enabled": True}), ("auto", {"enabled": True}, {"enabled": True}),
@@ -270,6 +273,8 @@ print(json.dumps({"type": "result", "is_error": False}))
                 sandbox = settings.get("sandbox") or {}
                 files = sandbox.pop("filesystem", {})   # files the app manages (tools/protected_files.py)
                 self.assertEqual(bool(files.get("denyWrite")), mode != "reply")
+                if mode != "reply":
+                    self.assertIn(str(protected.resolve()), files["denyWrite"])
                 self.assertEqual(sandbox or None, expected)
                 self.assertEqual(settings.get("bashOutputMaxChars"), None if mode == "reply" else 10_000)
 

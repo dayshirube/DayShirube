@@ -191,6 +191,14 @@ TEXTS = {
         "Die Änderungen wurden nicht übernommen. Bitte Claude, „den Sync-Konflikt zu beheben“", "Les modifications n’ont pas été intégrées. Demandez à Claude de « résoudre le conflit de synchronisation »"),
     "Mac の負荷が高くなっています": (
         "High load on your Mac", "Mac 负载过高", "Mac 負載過高", "Mac의 부하가 높습니다", "Máy Mac đang tải cao", "Carga alta en tu Mac", "Carga alta no seu Mac", "Hohe Last auf deinem Mac", "Charge élevée sur votre Mac"),
+    "PC の負荷が高くなっています": (
+        "High load on your PC", "电脑负载过高", "電腦負載過高", "PC의 부하가 높습니다", "Máy tính đang tải cao",
+        "Carga alta en tu PC", "Carga alta no seu PC", "Hohe Last auf deinem PC", "Charge élevée sur votre PC"),
+    "物理メモリの使用率が {n}% になりました。": (
+        "Physical memory reached {n}%.", "物理内存使用率达到 {n}%。", "實體記憶體使用率達到 {n}%。",
+        "물리 메모리 사용률이 {n}%에 도달했습니다.", "Mức sử dụng bộ nhớ vật lý đạt {n}%.",
+        "El uso de la memoria física llegó al {n}%.", "O uso da memória física chegou a {n}%.",
+        "Die Auslastung des physischen Speichers erreichte {n}%.", "L’utilisation de la mémoire physique a atteint {n} %."),
     "CPU が最大 {n}% になりました。": (
         "CPU reached {n}%.", "CPU 最高达到 {n}%。", "CPU 最高達到 {n}%。", "CPU가 최대 {n}%에 도달했습니다.", "CPU đạt tới {n}%.", "La CPU llegó al {n}%.", "A CPU chegou a {n}%.",
         "Die CPU erreichte {n}%.", "Le processeur a atteint {n}%."),

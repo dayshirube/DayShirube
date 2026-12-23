@@ -5,6 +5,14 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- Make chat approval and edit-check tests independent of local sandbox directories and filesystem timestamp precision.
+- Prevent Windows background Git backups from blocking memo saves and delaying responses to paired phones.
+- Keep Windows PC load monitoring and phone connections active after closing the window, with reopening and exit available from the notification area.
+- Added optional Windows sign-in startup for the installed app, with minimized launch and an in-app removal button.
+- Added continuous CPU and physical-memory monitoring, load history, and sustained-load notifications to the native Windows app.
+- Added a native PowerShell terminal to the Windows chat panel using ConPTY, with local-only access and session cleanup.
+- Render the Windows desktop window at the monitor's DPI to keep text sharp on scaled displays.
+- Update the Windows desktop smoke test to recognize the current setup welcome screen.
 - PCの高精度音声入力で、仮字幕だけ再試行を省き、認識が速いときは発声約1秒ごとに字幕を更新します。確定文の認識方法は従来どおりです。
 - 「今日」の上の2段を減らしました。「今なにする？」は今の枠のカードのボタンになり、答えは押したときだけ開きます。自動の下書きの［このままでよい］［AI と直す］は、タイムラインの見出しの「下書き」の横に移り、［このままでよい］は編集オフのままでも押せます。
 - AI が画面や Web タブを操作しようとしたとき、見ている会話や画面から勝手に移動しないようにしました。Mac アプリの Web タブは、許可すれば別の会話や別のアプリを使っている間も裏で開いて読み、入力します。DayShirube の画面の操作と、本人が押す場所の案内は、知らせの［開く］を押すかその会話を開くと始まります。
