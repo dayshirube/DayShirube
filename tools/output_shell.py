@@ -99,8 +99,15 @@ def terminal(argv):
 
 
 def main(argv):
+    from build_queue import slot
+    command = argv[argv.index("-c") + 1] if "-c" in argv else argv[-1]
+    with slot(command):
+        return run_command(argv, command)
+
+
+def run_command(argv, command):
     keys, restore, idle = None, lambda: None, IDLE
-    env = env_values.for_command(argv[-1] if "-c" not in argv else argv[argv.index("-c") + 1], os.getcwd())
+    env = env_values.for_command(command, os.getcwd())
     try:
         pid, keys, restore = terminal(argv) if os.isatty(0) and os.isatty(1) else (0, None, restore)
     except OSError:   # a sandbox may refuse new terminals: the output is still checked, through a pipe
