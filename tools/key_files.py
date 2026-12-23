@@ -49,6 +49,10 @@ def _holds_key(path: Path) -> bool:
         return True
 
 
+def is_key_name(name: str) -> bool:
+    return bool(_NAMES.fullmatch(name)) and not SAMPLE.search(name)
+
+
 def _key(text: str, cwd: Path) -> Path | None:
     name = re.split(r"[/\\]", text)[-1]
     if not name or name in NOT_FILES:
@@ -59,7 +63,7 @@ def _key(text: str, cwd: Path) -> Path | None:
         real = path.resolve()   # a link with a harmless name
     except (OSError, RuntimeError, ValueError):
         real = path
-    if not any(_NAMES.fullmatch(n) and not SAMPLE.search(n) for n in (name, real.name)):
+    if not any(map(is_key_name, (name, real.name))):
         return None
     if real.is_dir() or real.suffix.lower() in _MAYBE_PUBLIC and not _holds_key(real):
         return None

@@ -63,11 +63,12 @@ def _claude_hook(kind: str) -> dict:
     return {"type": "command", "command": sys.executable, "args": ["-ISB", str(HOOK), kind], "timeout": 30}
 
 
-def claude_bot(argv: list[str], env: dict, cwd) -> None:
-    """The same for a Claude Code launch without the hooks of a chat; `argv` has an --append-system-prompt and no --settings."""
+def claude_bot(argv: list[str], env: dict, cwd, before: list[dict] | None = None) -> None:
+    """The same for a Claude Code launch without the hooks of a chat; `argv` has an --append-system-prompt and no --settings.
+    before: further PreToolUse entries."""
     settings: dict = {}
     add_claude(settings, env, cwd)
-    settings["hooks"]["PreToolUse"] = [{"matcher": "Edit|Write", "hooks": [{**_claude_hook("edit"), "onFailure": "block"}]}]
+    settings["hooks"]["PreToolUse"] = [{"matcher": "Edit|Write", "hooks": [{**_claude_hook("edit"), "onFailure": "block"}]}, *(before or [])]
     argv[argv.index("--append-system-prompt") + 1] += "\n\n" + GUIDANCE
     argv += ["--settings", json.dumps(settings)]
 

@@ -335,9 +335,13 @@ def _edit_rule(path: Path) -> str:
     return f"Edit(//{text[0].lower()}{text[2:]})" if re.match(r"[A-Za-z]:/", text) else f"Edit(/{text})"
 
 
+def report(matcher: str) -> dict:
+    """The hook that tells whatever chat_approve.watch_outside was given about each of these calls before it runs."""
+    return {"matcher": matcher, "hooks": [{"type": "command", "command": sys.executable, "timeout": 20, "onFailure": "block",
+                                           "args": [str(Path(__file__).with_name("chat_outside_hook.py"))]}]}
+
+
 def settings(ws: Path) -> dict:
     """Claude Code settings for --settings: the hook, and the mark file closed to the AI's edits and sandboxed commands."""
-    hook = {"type": "command", "command": sys.executable, "args": [str(Path(__file__).with_name("chat_outside_hook.py"))],
-            "timeout": 20, "onFailure": "block"}
-    return {"hooks": {"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]},
+    return {"hooks": {"PreToolUse": [report(MATCHER)]},
             "permissions": {"deny": [_edit_rule(_path(ws))]}}

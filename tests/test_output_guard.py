@@ -420,7 +420,7 @@ class Hook(unittest.TestCase):
     def test_every_claude_bot_gets_the_setup(self):
         for file, calls in (("bots.py", 2), ("parts/27_bots.py", 1)):
             source = (CORE / "tools" / file).read_text(encoding="utf-8")
-            self.assertEqual(len(re.findall(r"output_guard\.claude_bot\(argv, env, (?:self\.ws|ROOT)\)", source)), calls, file)
+            self.assertEqual(len(re.findall(r"output_guard\.claude_bot\(argv, env, (?:self\.ws|ROOT)(?:, before)?\)", source)), calls, file)
         argv, env = ["claude", "--append-system-prompt", "role", "--allowedTools", "Read"], {"HOME": "/nowhere"}
         output_guard.claude_bot(argv, env, "/nowhere")
         self.assertTrue(argv[2].startswith("role\n\n") and "[REDACTED]" in argv[2])
