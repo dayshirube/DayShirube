@@ -1,0 +1,1 @@
+- Replace the desktop project chips with one cross-screen project picker and a clear button.

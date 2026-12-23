@@ -262,6 +262,37 @@ function renderChrome() {
   // サイドバーの下: 1行目＝モード（押すと編集のオン・オフ）と、データを作った時刻（今日なら時刻だけ）。2行目＝使っている人（押すとアカウント）
   const gen = (D.generated_at || "").replace("T", " "), genShort = gen.startsWith(iso(TODAY)) ? gen.slice(11, 16) : gen.slice(5, 16).replace("-", "/");
   $("#updated").innerHTML = `<div class="foot-row"><button type="button" class="mode ${EDIT ? "on" : ""}" data-mode-toggle title="${EDIT ? tr("編集モード: オン（押すとオフ）") : SERVED ? tr("編集モード: オフ。オンにすると、完了のチェック・ドラッグ・時間割・タスクの追加と編集ができます") : tr("ファイルを直接開いています。編集するには python3 tools/tasks.py serve")}"><i></i>${EDIT ? tr("編集中") : SERVED ? tr("編集オフ") : tr("表示専用")}</button><span class="foot-time" title="${tr("データ更新: {0}", { 0: esc(gen) })}">${esc(genShort)} ${tr("更新")}</span></div><div class="foot-row">${footMe()}${footAlert()}</div>`;
-  $("#filters").innerHTML = `<button class="chip ${state.proj.size ? "" : "on"}" data-proj="">${tr("すべて")}</button>` +
-    PROJECTS.map((p) => `<button class="chip ${state.proj.has(p.id) ? "on" : ""}" style="--pc:${p.color}" data-proj="${esc(p.id)}"><span class="dot"></span>${esc(p.short || p.name)}</button>`).join("");
+  renderProjectFilter();
+}
+
+function renderProjectFilter() {
+  const slot = $("#filters");
+  const selected = PROJECTS.filter((p) => state.proj.has(p.id));
+  const cap = tr("プロジェクト");
+  const names = selected.map((p) => p.short || p.name);
+  const label = names.length > 1 ? tr("{0}件のプロジェクト", { 0: names.length }) : names[0] || cap;
+  const hint = names.length ? `${cap}: ${names.join(", ")}` : cap;
+  const current = document.activeElement;
+  const menu = $(".chat-pick.open .chat-pick-menu", slot);
+  const scrollTop = menu?.scrollTop;
+  const focused = slot.contains(current);
+  const option = focused ? current.dataset.proj : undefined;
+  const all = !state.proj.size;
+  const items = [{ attrs: 'data-proj=""', name: tr("すべて"), on: all }, ...PROJECTS.map((p) => ({
+    attrs: `data-proj="${esc(p.id)}"`, name: p.short || p.name, on: state.proj.has(p.id),
+  }))];
+
+  slot.innerHTML = pickHtml({ cap, capHidden: true, label, icon: "folder", title: hint, ariaLabel: hint,
+    down: true, hot: !all, multiple: true, groups: [{ items }] }) +
+    (all ? "" : `<button type="button" class="icon-btn project-filter-clear" data-proj="" aria-label="${esc(tr("絞り込みを解除"))}" title="${esc(tr("絞り込みを解除"))}">${I.x}</button>`);
+  const trigger = $("[data-chat-pick]", slot);
+  if (menu) {
+    trigger.parentElement.classList.add("open");
+    trigger.setAttribute("aria-expanded", "true");
+    $(".chat-pick-menu", slot).scrollTop = scrollTop;
+  }
+  if (focused) {
+    const next = menu && option !== undefined ? $(`.chat-pick-opt[data-proj="${CSS.escape(option)}"]`, slot) : trigger;
+    (next || trigger).focus({ preventScroll: true });
+  }
 }

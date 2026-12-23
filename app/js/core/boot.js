@@ -132,7 +132,7 @@ document.addEventListener("click", async (e) => {
   if (proj) {
     const id = proj.dataset.proj;
     if (!id) state.proj.clear(); else state.proj.has(id) ? state.proj.delete(id) : state.proj.add(id);
-    localStorage.setItem("focus-proj", JSON.stringify([...state.proj])); renderChrome(); render(); return;
+    localStorage.setItem("focus-proj", JSON.stringify([...state.proj])); renderChrome(); render(false); return;
   }
   const pr = el.closest("[data-project]"); if (pr) { state.proj = new Set([pr.dataset.project]); renderChrome(); location.hash = "#/projects"; return; }
   const day = el.closest("[data-day]"); if (day) { openDay(day.dataset.day); return; }

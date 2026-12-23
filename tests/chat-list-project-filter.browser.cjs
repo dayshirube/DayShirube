@@ -19,7 +19,7 @@ const launchChromium = require('./browser-launch.cjs');
     ];
     await page.addInitScript(() => {
       localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: 'ws-1', agent: 'claude' }]));
-      localStorage.setItem('focus-proj', JSON.stringify(['misc']));
+      if (!localStorage.getItem('focus-proj')) localStorage.setItem('focus-proj', JSON.stringify(['misc']));
     });
     const agents = [{ id: 'claude', label: 'Claude Code', ok: true, models: [['', '既定']], modes: [['safe', '編集だけ']] }];
     await page.route(url => url.pathname === '/api/chat', route => {
@@ -49,6 +49,32 @@ const launchChromium = require('./browser-launch.cjs');
     assert.deepEqual((await ids()).sort(), ['misc-1', 'ws-1', 'ws-2']);
     assert.equal(await list.locator('.chat-proj-note').count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem('focus-proj')), '[]');
+    const toolbar = page.locator('#filters');
+    const trigger = toolbar.locator('[data-chat-pick]');
+    await trigger.press('Enter');
+    const misc = toolbar.locator('[data-proj="misc"]');
+    await misc.press('Enter');
+    assert.equal(await misc.getAttribute('aria-selected'), 'true');
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+    await misc.press('Escape');
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
+    await note.waitFor();
+
+    await page.goto(origin + '/#/docs');
+    assert.equal(await page.evaluate(() => state.proj.has('misc')), true);
+    await page.goto(origin + '/#/chat');
+    await note.waitFor();
+    assert.deepEqual((await ids()).sort(), ['misc-1', 'ws-1']);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await trigger.press('Enter');
+    const bounds = await toolbar.getByRole('listbox').boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 391, 'Project menu fits the viewport');
+    await misc.press('Escape');
+    await toolbar.locator('.project-filter-clear').click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('focus-proj')), '[]');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await list.locator('[data-chat-open="ws-2"]').waitFor();
     assert.deepEqual(errors, []);
     console.log('ok chat-list-project-filter');
   } finally {

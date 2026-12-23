@@ -148,7 +148,10 @@ body.side-resizing iframe { pointer-events: none; }
 .search input { flex: 1; border: 0; outline: 0; background: none; font: inherit; color: var(--ink); min-width: 0; }
 .search input::-webkit-search-cancel-button { display: none; }
 kbd { font-family: inherit; font-size: calc(11px * var(--fs, 1)); padding: 1px 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-3); }
-.filters { display: flex; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+#filters { display: flex; align-items: center; gap: 4px; min-width: 0; margin-inline-end: auto; }
+#filters .project-filter-clear { width: 28px; height: 28px; border-radius: 50%; }
+#filters .project-filter-clear svg { width: 14px; height: 14px; }
+#filters .chat-pick-opt b { overflow-wrap: anywhere; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; white-space: nowrap;
   font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ring);
   transition: transform .2s var(--spring), background .2s, color .2s, box-shadow .2s; }
@@ -505,11 +508,10 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
   .nav a { flex: 0 0 auto; min-width: 46px; white-space: nowrap; flex-direction: column; gap: 2px; font-size: calc(10.5px * var(--fs, 1)); padding: 8px 4px; }
   .nav-indicator { top: 0; left: 0; right: auto; height: 100%; }
   .topbar { padding: 10px 14px; flex-wrap: wrap; gap: 8px; }
-  /* 1行目＝検索とアイコン、2行目＝大枠の絞り込みを幅いっぱいに（狭い幅で絞り込みが切れないように） */
   .search { flex: 1 1 0; min-width: 120px; }
   .search kbd, #keysBtn { display: none; }   /* キーボードの案内はスマホ幅では出さない */
   .topbar > .icon-btn { width: 34px; height: 34px; }
-  .filters { order: 10; flex: 1 1 100%; }
+  #filters { order: 10; flex: 1 1 100%; }
   .view { padding: 20px 16px 120px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bento { grid-template-columns: 1fr; }
@@ -533,7 +535,6 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
 .g-proj { display: flex; align-items: center; gap: 6px; } .g-proj svg { width: 15px; height: 15px; color: var(--ink-2); }
 .pcard .goal { display: flex; gap: 6px; align-items: flex-start; } .pcard .goal svg { width: 15px; height: 15px; margin-top: 2px; color: var(--pc); }
 .tl-block.short .tl-time { flex: none; }
-.filters { mask-image: linear-gradient(90deg, #000 92%, transparent); }
 @media (max-width: 860px) { .tl-block.short .tl-time .task-id { display: none; } .tl-block { padding: 4px 8px; } }
 
 /* ---------- メンバー ---------- */

@@ -2,6 +2,7 @@
 "use strict";
 
 Object.assign(UI_MESSAGES_EN, {
+  "{0}件のプロジェクト": "{0} projects",
   // Themes and packs
   "くっきり": "High contrast",
   "森と苔": "Forest and moss",
