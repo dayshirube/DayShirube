@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- Make chat approval and edit-check tests independent of local sandbox directories and filesystem timestamp precision.
 - Prevent Windows background Git backups from blocking memo saves and delaying responses to paired phones.
 - Keep Windows PC load monitoring and phone connections active after closing the window, with reopening and exit available from the notification area.
 - Added optional Windows sign-in startup for the installed app, with minimized launch and an in-app removal button.
