@@ -3,6 +3,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import chat_activity
@@ -22,6 +23,24 @@ class ChatActivity(unittest.TestCase):
 
     def publish(self, now):
         self.recorder.publish([chat_activity.entry("here", self.job)], self.titles, now=now)
+
+    def test_one_write_per_snapshot_and_no_write_until_heartbeat(self):
+        create = chat_activity.NamedTemporaryFile
+        writes = []
+
+        def track(**kwargs):
+            file = create(**kwargs)
+            write = file.write
+            file.write = lambda text: writes.append(len(text)) or write(text)
+            return file
+
+        with patch.object(chat_activity, "NamedTemporaryFile", track):
+            self.publish(1001)
+            self.publish(1002)
+            self.assertEqual(len(writes), 1)
+            self.publish(1001 + chat_activity.HEARTBEAT)
+            self.assertEqual(len(writes), 2)
+        self.assertEqual(self.read()["active"][0]["title"], self.titles["session-a"])
 
     def test_current_activity_and_privacy_of_tool_inputs(self):
         self.job["events"] += [{"k": "tool", "name": "Edit", "text": "秘密の引数"},

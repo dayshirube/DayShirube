@@ -19,7 +19,7 @@ def _chat_save_session_rows(rows: list[dict]) -> None:
     try:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CHAT_SESSIONS.parent, delete=False) as f:
             name = Path(f.name)
-            json.dump(rows, f, ensure_ascii=False, indent=1)
+            f.write(json.dumps(rows, ensure_ascii=False, indent=1))
         name.replace(CHAT_SESSIONS)
     finally:
         if name is not None:

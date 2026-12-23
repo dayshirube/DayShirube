@@ -207,6 +207,28 @@ class Shell(unittest.TestCase):
         return subprocess.run([str(output_guard.SHELL), command + kwargs.pop("mark", MARK)], env=self.env, cwd=self.dir,
                               capture_output=True, timeout=20, **kwargs)
 
+    @unittest.skipUnless(sys.platform == "darwin", "macOS command scheduling")
+    def test_command_priority_under_load(self):
+        import output_shell
+
+        with patch.object(output_shell, "os") as system:
+            system.cpu_count.return_value = 10
+            system.getpriority.return_value = 0
+            system.getloadavg.return_value = (9, 20, 30)
+            output_shell.yield_on_busy_mac()
+            system.setpriority.assert_not_called()
+            system.getloadavg.return_value = (10, 0, 0)
+            output_shell.yield_on_busy_mac()
+            system.setpriority.assert_called_once_with(system.PRIO_PROCESS, 0, 5)
+            system.setpriority.reset_mock()
+            system.getpriority.return_value = 12
+            output_shell.yield_on_busy_mac()
+            system.setpriority.assert_not_called()
+            system.getpriority.return_value = 0
+            system.setpriority.side_effect = PermissionError()
+            output_shell.yield_on_busy_mac()
+            system.setpriority.assert_called_once()
+
     def test_status_and_streams(self):
         done = self.run_(f"eval 'echo ok; echo password: {SECRET} >&2; exit 3'")
         self.assertEqual((done.returncode, done.stdout, done.stderr), (3, b"ok\n", b"password: [REDACTED]\n"))

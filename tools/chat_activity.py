@@ -96,7 +96,9 @@ class Recorder:
         try:
             with NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent, prefix=".chat-activity-", delete=False) as file:
                 tmp = Path(file.name)
-                json.dump({"schema": 1, "updated": now, "runs": list(current.values())}, file, ensure_ascii=False)
+                # Encode the bounded snapshot once instead of streaming each JSON token through the file wrapper.
+                snapshot = {"schema": 1, "updated": now, "runs": list(current.values())}
+                file.write(json.dumps(snapshot, ensure_ascii=False))
             os.replace(tmp, self.path)
         finally:
             if tmp is not None:

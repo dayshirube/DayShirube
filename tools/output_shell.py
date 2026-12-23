@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves thi
 import env_values  # noqa: E402
 from secret_patterns import Output  # noqa: E402
 
+BUSY_NICE = 5
 IDLE = 1.0   # seconds before an unfinished line (a prompt, a progress mark) is passed on
 
 
@@ -36,8 +37,22 @@ def start(argv, pipes):
     start_here(argv)
 
 
+def yield_on_busy_mac():
+    """Give interactive work preference when the one-minute load reaches CPU capacity."""
+    if sys.platform != "darwin":
+        return
+    try:
+        cores = os.cpu_count()
+        if cores and os.getloadavg()[0] >= cores and os.getpriority(os.PRIO_PROCESS, 0) < BUSY_NICE:
+            os.setpriority(os.PRIO_PROCESS, 0, BUSY_NICE)
+    except OSError:
+        # A restricted command can still run with its inherited priority.
+        pass
+
+
 def start_here(argv):
     """Become the command."""
+    yield_on_busy_mac()
     try:
         for name in ("SIGPIPE", "SIGXFSZ"):   # Python ignores these; the command must not
             signal.signal(getattr(signal, name), signal.SIG_DFL)

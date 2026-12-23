@@ -15,6 +15,22 @@ import codex_stats
 
 
 class SessionCacheTest(unittest.TestCase):
+    def test_unchanged_cache_is_not_replaced_but_deleted_transcripts_are_removed(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(tasks, "_task_id_re", return_value=None), \
+                patch.object(tasks, "claude_running", return_value={}):
+            home = Path(tmp)
+            log = home / "projects" / "demo" / "example.jsonl"
+            log.parent.mkdir(parents=True)
+            log.write_text('{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"content":"test"}}\n')
+            cache = home / "cache.json"
+            tasks.claude_sessions(home, cache)
+            os.utime(cache, (100, 100))
+            self.assertEqual(tasks.claude_sessions(home, cache)[0]["turns"], 1)
+            self.assertEqual(cache.stat().st_mtime, 100)
+            log.unlink()
+            self.assertEqual(tasks.claude_sessions(home, cache), [])
+            self.assertNotIn(str(log), json.loads(cache.read_text()))
+
     def test_skill_counts_keep_dates_across_resumed_sessions(self):
         old = "2026-11-01T00:00:00Z"
         recent = "2026-12-19T15:00:00Z"

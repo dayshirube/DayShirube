@@ -172,7 +172,8 @@ def _cl_read_sessions(home: Path, cache_path: Path, scan: _ClScan | None = None)
         cache = {}
     tid_re = _task_id_re()
     sig = "v3|" + (tid_re.pattern if tid_re else "")
-    if cache.get("_sig") != sig:
+    reset = cache.get("_sig") != sig
+    if reset:
         cache = {"_sig": sig}
     scan.cache = cache
     files = [(f, f.stat()) for f in (home / "projects").glob("*/**/*.jsonl")]
@@ -199,9 +200,11 @@ def _cl_read_sessions(home: Path, cache_path: Path, scan: _ClScan | None = None)
             save()
             saved = time.monotonic()
     live = {str(f) for f in scan.files}
-    for k in [k for k in cache if k != "_sig" and k not in live]:
+    removed = [k for k in cache if k != "_sig" and k not in live]
+    for k in removed:
         cache.pop(k)
-    save()
+    if reset or stale or removed:
+        save()
     return _cl_merge(home, scan.files, cache)
 
 
