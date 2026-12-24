@@ -136,6 +136,37 @@ def _task_slot(lines: list[str]) -> tuple[int, str]:
     return j, a
 
 
+def _meeting_note(meeting):
+    if not isinstance(meeting, dict) or not all(isinstance(meeting.get(k), str) and _one_line(meeting[k])
+                                                for k in ("date", "name", "note")):
+        raise ValueError("会議日・会議名・記録が必要です")
+    day = dt.date.fromisoformat(meeting["date"])
+    name, note = _one_line(meeting["name"]), _one_line(meeting["note"])
+    if day.isoformat() != meeting["date"] or len(name) > 120 or len(note) > 1000 or "｜" in name:
+        raise ValueError("会議日・会議名・記録を確認してください")
+    return f"[会議] {day} {name}｜{note}"
+
+
+def _record_meeting(req, req_marker):
+    tid = req["id"]
+    project, task = _task_and_project(tid)
+    if task["title"] != req.get("title"):
+        raise ValueError("タスク名が変更されています。会議の記録先を確認してください")
+    note = _meeting_note(req.get("meeting"))
+    if any(row.get("note") == note for row in task.get("log") or []):
+        return {"id": tid, "duplicate": True}
+    path = PROJECTS / project["_file"]
+    before = path.read_text(encoding="utf-8")
+    lines = before.split("\n")
+    start, end, ind = _find_task_block(lines, tid)
+    _log_append(lines, start, end, ind, dt.date.today().isoformat(), note, req_marker)
+    after = "\n".join(lines)
+    saved = next(t for t in yaml.safe_load(after)["tasks"] if t["id"] == tid)
+    if saved["log"][-1]["note"] != note:
+        raise RuntimeError("Meeting log verification failed")
+    return {"id": tid, "undo": _save_checked(path, before, after, tid)}
+
+
 def add_task(req: dict, req_marker: str | None = None) -> dict:
     """大枠の tasks の末尾にタスクを足す。次の一手が空なら「未整理（inbox）」として入れ、棚卸で整理する。"""
     pid = req.get("project")
@@ -179,6 +210,8 @@ def add_task(req: dict, req_marker: str | None = None) -> dict:
         block.append(f"{b}inbox: true")
     note = req.get("note") or f"{SCREEN_TAG} タスクを追加" + ("（未整理。棚卸で期限・次の一手を決める）" if inbox else "")
     block += [f"{b}log:", f"{b}  - {{date: {today}, note: {_yaml_str(note)}" + (f', req: "{req_marker}"' if req_marker else "") + "}"]
+    if "meeting" in req:
+        block.append(f"{b}  - {{date: {today}, note: {_yaml_str(_meeting_note(req['meeting']))}}}")
     lines[j:j] = ([""] if lines[j - 1].strip() and not lines[j - 1].startswith("tasks:") else []) + block
     after = "\n".join(lines)
     if not after.endswith("\n"):
@@ -373,7 +406,7 @@ def worklog_cli(args: list[str]) -> int:
 def task_action(req: dict) -> dict:
     act = req.get("action")
     req_marker = None
-    if act in ("add", "update", "triage") and req.get("request_id") is not None:   # resend-safe (tools/request_ids.py); caller holds worklog_lock
+    if act in ("add", "update", "triage", "meeting") and req.get("request_id") is not None:   # resend-safe (tools/request_ids.py); caller holds worklog_lock
         import request_ids
         if not request_ids.valid(req["request_id"]):
             raise ValueError("request_id が不正です")
@@ -384,6 +417,8 @@ def task_action(req: dict) -> dict:
         if done:
             return done
         req_marker = request_ids.marker(req)
+    if act == "meeting":
+        return _record_meeting(req, req_marker)
     if act == "work_start":
         return work_start(req["id"])
     if act == "work_log":

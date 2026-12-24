@@ -127,7 +127,7 @@ const launch = require("./browser-launch.cjs");
       await close();
       const title = "提案書を確認 " + Date.now();
       await add(fence("taskreview",{items:[
-        {action:"add", project:"misc", title, due:"2026-12-15"},
+        {action:"add", project:"misc", title, due:"2026-12-15", meeting:{date:"2026-12-01", name:"定例", note:"初回確認"}},
         {action:"add", project:"misc", title:"未選択の候補"},
         {action:"add", project:"misc", title:title.replace(" ", "  ")},
         {action:"add", project:"misc", title:title.replace(" ", "")},
@@ -155,6 +155,7 @@ const launch = require("./browser-launch.cjs");
       await add(id + "\n\n" + fence("taskreview",{items:[{ action:"due",id,due:"2026-12-17" },
         {action:"add", project:"misc", title}, {action:"add", project:"misc", title:title.replace(" ", "")},
         {action:"add", project:"misc", title:"提案書をチェック", possibleMatch:{id,title,why:"同じ提案書の内容確認"}},
+        {action:"meeting", id, title, meeting:{date:"2026-12-08", name:"定例", note:"再確認"}},
         {action:"add", project:"misc", title:"提案書を承認"}]}));
       await page.evaluate(() => chatCatchup.read(CH.panes[0]));
       await $(".ct-call[data-ct-open=review]").last().click();
@@ -168,8 +169,12 @@ const launch = require("./browser-launch.cjs");
       assert.equal(await $("[data-match]").last().textContent(), "新規候補");
       assert.ok(await adds.nth(3).isEnabled());
       assert.ok(!await adds.nth(3).isChecked());
+      assert.match(await $(".ct-operation details").textContent(), /2026-12-01 定例｜初回確認/);
+      await adds.nth(4).check();
+      await shot("meeting");
       await click(".ct-operation input");
       await click("[data-apply]");
+      await page.waitForFunction(id => BY_ID[id].log.some(l => l.note.includes("定例｜再確認")),id);
       await page.waitForFunction(id => BY_ID[id]?.due === "2026-12-17",id);
       await close();
       await page.evaluate(async ({id, title}) => {
@@ -177,6 +182,12 @@ const launch = require("./browser-launch.cjs");
           try { await api("/api/task", req); } catch { return; }
           throw new Error("Stale or duplicate task request was accepted");
         };
+        const req = {action:"meeting", id, title, meeting:{date:"2026-12-08",name:"定例",note:"再確認"}};
+        const replay = await api("/api/task",req);
+        if (!replay.result.duplicate || BY_ID[id].log.filter(l => l.note.startsWith("[会議] ")).length !== 2)
+          throw new Error("Unexpected meeting history");
+        await expectRejected({...req,title:"stale"});
+        await expectRejected({...req,meeting:{...req.meeting,date:"2026-02-30"}});
         await expectRejected({action:"update",id,fields:{due:"2026-12-20"},expected_due:"2026-12-15"});
         await expectRejected({action:"add",project:"misc",title,check_duplicate:true});
       },{id,title});

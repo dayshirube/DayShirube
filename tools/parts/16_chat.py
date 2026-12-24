@@ -83,6 +83,8 @@ CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作
                       "taskreview の add は対象の大枠の既存タスク（ワークスペースの data/projects、完了分も含む）の番号・題名を確認し、意味で照合する。"
                       "同じ対象・期間・工程の言い換え（在庫確認と在庫チェックなど）が一意なら add に possibleMatch を付け、id と title に既存番号と元の題名、why に共通の根拠を240文字以内で書く。"
                       "別の月・店舗・工程（作成と承認など）は別件。候補が複数で絞れない、または照合できない場合は possibleMatch を null、該当なしなら省略。"
+                      "会議の履歴は taskreview で、既存の仕事と確定したら action:meeting に既存の id・title、新規なら add に、meeting（date:会議日YYYY-MM-DD、name:会議名、note:その仕事の要点）を付ける。"
+                      "日付や会議名は推測しない。言い換えの疑いだけでは既存に記録しない。期限変更は別行。"
                       "試算や選んで反映する依頼では先に書き込まない。"
                       "本体同梱パックの公開判断は packrelease で表示できる。検査結果から作成し、承認・公開とは分ける。"
                       "公開前のAIレビューは docs/chat-content.md の packrelease に従い、pack-review で未確認の指摘と実物を照合する。"

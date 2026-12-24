@@ -21,7 +21,7 @@ const day = "2026-12-14";
     });
     const data = { ui: { language: "ja" }, profile: { work_hours: { start: "09:00", end: "17:30" } },
       projects: [{ id: "other", name: "別件", status: "doing", tasks: [] }, { id: "misc", name: "そのほか", status: "doing", tasks: [
-        { id: "TEST-2", title: "Ａ社 12月分", status: "done" },
+        { id: "TEST-2", title: "Ａ社 12月分", status: "done", log: [{date:"2026-12-01",note:"[会議] 2026-12-01 定例｜完了"}] },
         { id: "TEST-1", title: "レビュー", status: "doing", due: "2026-12-15", log: [{ date: "2026-12-10", note: "公開日は一度白紙に戻す" }] }] }],
       daily: { [day]: { blocks: [{ start: "13:00", end: "13:30", title: "🗓 打ち合わせ" }, { start: "13:30", end: "14:30", title: "🎯 提案書" }] } } };
     const reply = [
@@ -34,7 +34,9 @@ const day = "2026-12-14";
         { action: "add", project: "misc", title: "棚卸", reason: "先月資料から今月分を転記" },
         { action: "add", project: "misc", title: "A社の12月分をチェック", possibleMatch: { id: "TEST-2", title: "Ａ社 12月分", why: "同じ対象 <b>12月</b>" } },
         { action: "add", project: "misc", title: "確認", possibleMatch: { id: "TEST-1", title: "以前の題名", why: "stale" } },
-        { action: "add", project: "misc", title: "再確認", possibleMatch: null }] }),
+        { action: "add", project: "misc", title: "再確認", possibleMatch: null },
+        ...["完了","再掲"].map(note => ({action:"meeting", id:"TEST-2",title:"Ａ社 12月分",meeting:{date:"2026-12-01",name:"定例",note}})),
+        {action:"meeting", id:"TEST-2",title:"変更前",meeting:{date:"2026-12-02",name:"定例",note:"確認"}}] }),
       fence("decisions", { items: [{ date: "2026-12-11", kind: "proposal", title: "月曜を再提案", source: "TEST-1", quote: "無い引用" },
         { date: "2026-12-10", kind: "withdrawn", title: "公開日を取り消し", source: "TEST-1", quote: "一度白紙に戻す" }] }),
       fence("dayplan", { date: day, start: "13:00", extra: 30 }),
@@ -110,13 +112,18 @@ const day = "2026-12-14";
     assert.ok(await boxes.nth(3).isDisabled());
     assert.ok(!await boxes.nth(3).isChecked());
     assert.ok(await go.isDisabled());
+    assert.ok(await boxes.nth(10).isDisabled());
+    assert.ok(await boxes.nth(12).isDisabled());
+    assert.match(await review.locator("details").first().textContent(), /定例｜完了/);
+    await boxes.nth(11).check();
     await boxes.nth(0).check(); await boxes.nth(1).check();
     await shoot("taskreview", "taskreview");
     await go.click();
     await review.getByText("反映済み TEST-1").waitFor();
     assert.deepEqual(tasks.map(({ request_id, ...x }) => x), [
       { action: "add", project: "misc", title: "案内文を確認する", due: "2026-12-18", check_duplicate: true },
-      { action: "update", id: "TEST-1", fields: { due: "2026-12-17" }, expected_due: "2026-12-15" }]);
+      { action: "update", id: "TEST-1", fields: { due: "2026-12-17" }, expected_due: "2026-12-15" },
+      {action:"meeting", id:"TEST-2",title:"Ａ社 12月分",meeting:{date:"2026-12-01",name:"定例",note:"再掲"}}]);
     assert.ok(tasks.every((x) => /^[0-9a-f]{32}$/.test(x.request_id)));
 
     // Oldest first, and the quote is checked against the record

@@ -12,6 +12,13 @@ const chatReview = (() => {
     if (!Array.isArray(spec?.items) || !spec.items.length || spec.items.length > 30) return;
     for (const x of spec.items) {
       if (!x || typeof x !== "object" || Array.isArray(x)) return;
+      if (type === "taskreview" && (x.action === "meeting" || x.meeting !== undefined)) {
+        const m = x.meeting;
+        if (!date(m?.date) || !valid(m.name) || m.name.length > 120 || m.name.includes("｜")
+          || !valid(m.note) || m.note.length > 1000 || !valid(x.title)) return;
+        if (x.action === "meeting" && valid(x.id) && !("due" in x)) continue;
+        if (x.action !== "add") return;
+      }
       if (type === "decisions") {
         if (!valid(x.title) || !valid(x.source) || !date(x.date) || !valid(x.quote)) return;
       } else if (x.action === "due") {
@@ -172,23 +179,44 @@ const chatReview = (() => {
     }
     return conflict;
   }
+  function meetingInfo(x, task) {
+    if (!x.meeting) return { html: "", blocked: false };
+    const { date, name, note } = x.meeting;
+    const line = "[会議] " + date + " " + oneLine(name) + "｜" + oneLine(note);
+    const stale = x.action === "meeting" && task?.title !== x.title;
+    const history = (stale ? [] : task?.log || []).map(row => row.note)
+      .filter(n => typeof n === "string" && n.startsWith("[会議] ")).sort().reverse();
+    const duplicate = history.includes(line);
+    const status = stale ? tr("記録先を確認してください") : duplicate ? tr("登録済み") : "";
+    const past = history.length ? `<details><summary>${tr("会議履歴")} (${history.length})</summary>${history.map(n => `<p>${esc(n.slice(5))}</p>`).join("")}</details>` : "";
+    return { blocked: stale || duplicate, html: `<div><small>${esc(line.slice(5))}</small> <b>${esc(status)}</b>${past}</div>` };
+  }
+  function reviewRequest(r, due) {
+    const { x } = r;
+    if (x.action === "meeting") return { action: "meeting", id: x.id, title: x.title, meeting: x.meeting };
+    if (x.action === "due") return { action: "update", id: x.id, fields: { due: x.due }, expected_due: due || null };
+    return { action: "add", project: r.pick.value, title: x.title.trim(), due: x.due || null, check_duplicate: true,
+      ...(x.meeting ? { meeting: x.meeting } : {}) };
+  }
   function review(panel) {
     const { body, box, p } = panel, spec = find(panel, "taskreview");
     if (!spec) return request(panel, tr("この会議メモからタスクの追加と期限変更の候補を taskreview にまとめて。判断の根拠を添えて。不明な期限は推測せず、登録・変更はしないで。"));
     const projects = PROJECTS.filter(x => x.status !== "done");
     const sid = p.cur;
     const rows = spec.items.map(x => {
-      const task = x.action === "due" && BY_ID[x.id]?.id === x.id ? BY_ID[x.id] : null;
+      const task = x.action !== "add" && BY_ID[x.id]?.id === x.id ? BY_ID[x.id] : null;
       const key = chatDelegateId(sid, "review", JSON.stringify([chatTools.textOf(panel.message), x]));
       const done = chatTools.stored("applied", key);
-      const disabled = !!done || (x.action === "due" && (!task || task.due === x.due));
+      const meeting = meetingInfo(x, task);
+      const disabled = meeting.blocked || !!done || (x.action === "due" && (!task || task.due === x.due));
       const project = projects.some(a => a.id === x.project) ? x.project : p.proj;
-      const title = x.action === "due" ? (x.id + " " + (task?.title || tr("タスクが見つかりません"))) : x.title;
+      const title = x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? (x.id + " " + (task?.title || tr("タスクが見つかりません"))) : x.title;
       return { x, key, title, task, disabled, project, html: `<div class="ct-operation${done ? " done" : ""}">
-        <label class="ds-check"><input type="checkbox" ${disabled ? "disabled" : ""}><span class="ct-tag">${tr(x.action === "due" ? "期限変更" : "追加")}</span><b>${esc(title)}</b></label>
-        <div class="ct-meta">${x.action === "due" ? `<span class="ds-num">${esc(task?.due || "—")} → ${esc(x.due)}</span>` :
+        <label class="ds-check"><input type="checkbox" ${disabled ? "disabled" : ""}><span class="ct-tag">${tr(x.action === "meeting" ? "会議を記録" : x.action === "due" ? "期限変更" : "追加")}</span><b>${esc(title)}</b></label>
+        <div class="ct-meta">${x.action === "meeting" ? "" : x.action === "due" ? `<span class="ds-num">${esc(task?.due || "—")} → ${esc(x.due)}</span>` :
           `${disabled ? "" : "<div data-project></div><span data-match></span>"}<span class="ds-num">${esc(x.due || tr("期限なし"))}</span>`}
           <output>${done ? esc(tr("反映済み") + " " + done) : ""}</output></div>
+        ${meeting.html}
         ${valid(x.reason) ? `<small class="ds-muted">${esc(x.reason)}</small>` : ""}</div>` };
     });
     body.innerHTML = `${rows.map(r => r.html).join("")}
@@ -216,9 +244,7 @@ const chatReview = (() => {
           const { x, el, task } = r;
           const out = $("output", el);
           try {
-            const req = x.action === "add"
-              ? { action: "add", project: r.pick.value, title: x.title, due: x.due || null, check_duplicate: true }
-              : { action: "update", id: x.id, fields: { due: x.due }, expected_due: task.due || null };
+            const req = reviewRequest(r, task?.due);
             const j = await api("/api/task", req);
             latest = j.data;
             chatTools.stored("applied", r.key, j.result.id);
@@ -277,5 +303,5 @@ const chatReview = (() => {
     if (!options.length) result.textContent = tr("比較する別の会話がありません");
     else if (options.includes(preset)) { select.value = preset; pick.set(preset); select.onchange(); }
   }
-  return { parse, checkAdds, decorate, decisions, review, compare, validReport };
+  return { parse, meetingInfo, reviewRequest, checkAdds, decorate, decisions, review, compare, validReport };
 })();

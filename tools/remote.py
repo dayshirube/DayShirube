@@ -335,13 +335,28 @@ def _post_ok(path: str, body: dict) -> dict | None:
         if rid is not None and not request_ids.valid(rid):
             return None
         rid_out = {"request_id": rid} if rid is not None else {}
+        meeting = {}
+        if "meeting" in body:
+            m = body["meeting"]
+            if not (isinstance(m, dict) and set(m) == {"date", "name", "note"} and _iso_day(m["date"])
+                    and all(isinstance(m[k], str) and m[k].strip() and len(m[k]) <= limit
+                            for k, limit in (("name", 120), ("note", 1000))) and "｜" not in m["name"]):
+                return None
+            if body.get("action") == "meeting":
+                if set(body) - {"request_id"} == {"action", "id", "title", "meeting"} and all(
+                        isinstance(body[k], str) and body[k].strip() for k in ("id", "title")):
+                    return body
+                return None
+            if body.get("action") != "add" or "check_duplicate" not in body:
+                return None
+            meeting = {"meeting": m}
         if body.get("action") == "add":
             project, title = body.get("project"), body.get("title")
-            if set(body) - {"request_id"} == {"action", "project", "title", "due", "check_duplicate"}:   # picked from a chat reply (js/mobile/chat-cards.js)
+            if set(body) - {"request_id", "meeting"} == {"action", "project", "title", "due", "check_duplicate"}:   # picked from a chat reply (js/mobile/chat-cards.js)
                 due = body["due"]
                 if body["check_duplicate"] is True and (due is None or _iso_day(due)) and isinstance(project, str) and project.strip() \
                         and isinstance(title, str) and 0 < len(title.strip()) <= 200:
-                    return {"action": "add", "project": project, "title": title.strip(), "due": due, "check_duplicate": True, **rid_out}
+                    return {"action": "add", "project": project, "title": title.strip(), "due": due, "check_duplicate": True, **meeting, **rid_out}
                 return None
             if set(body) - {"request_id"} == {"action", "project", "title"} and isinstance(project, str) and project.strip() \
                     and isinstance(title, str) and 0 < len(title.strip()) <= 200:
