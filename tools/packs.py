@@ -73,6 +73,8 @@ def state_lock(ws: Path):
         else:
             import fcntl
             fcntl.flock(guard, fcntl.LOCK_EX)
+        if _state(ws).get("_invalid"):
+            raise ValueError("パックの利用設定を読み込めません。data/packs.yaml を復元してください")
         yield
 
 
@@ -106,10 +108,29 @@ URL_RE = re.compile(r"^https://[a-z0-9.-]+(:\d+)?$")
 def _state(ws: Path) -> dict:
     f = _state_file(ws)
     try:
-        d = yaml.safe_load(f.read_text(encoding="utf-8")) if f.exists() else {}
-    except (OSError, yaml.YAMLError):
-        d = {}
-    return d if isinstance(d, dict) else {}
+        d = yaml.safe_load(f.read_text(encoding="utf-8"))
+        legacy = not (ws / ".bridge/packs-initialized").exists()
+        known = {"installed_official", "disabled", "enabled", "catalogs", "forks", "revoked", "linked", "welcome"}
+        if (isinstance(d, dict) and (not d and legacy or known.intersection(d))
+                and (legacy or "installed_official" in d or "disabled" in d) and all(
+                isinstance(d[k], list) and all(isinstance(v, str) and ID_RE.fullmatch(v) for v in d[k])
+                for k in ("installed_official", "enabled", "paused", "disabled") if k in d)):
+            return d
+    except FileNotFoundError:
+        if not (ws / ".bridge/packs-initialized").exists():
+            return {}  # Pre-selection workspaces used the legacy defaults.
+    except (OSError, UnicodeError, yaml.YAMLError):
+        pass
+    return {"installed_official": [], "enabled": [], "_invalid": True}
+
+
+def active(ws: Path, pack_id: str) -> bool:
+    """Check a built-in feature at dispatch time, including parent membership."""
+    try:
+        off, replacements = hook_selection(ws)
+        return pack_id in replacements or (pack_id not in off and (APP / "packs" / pack_id / "pack.yaml").is_file())
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
 
 
 @lru_cache(maxsize=128)
@@ -1193,12 +1214,17 @@ def initialize_workspace(ws: Path) -> None:
 
 
 def _save_state(ws: Path, state: dict) -> None:
+    if _state(ws).get("_invalid"):
+        raise ValueError("パックの利用設定を読み込めません。data/packs.yaml を復元してください")
     f = _state_file(ws)
     f.parent.mkdir(parents=True, exist_ok=True)
     body = yaml.safe_dump(state, allow_unicode=True, sort_keys=False)
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=f.parent, delete=False, suffix=".tmp") as t:
         t.write(body)
     Path(t.name).replace(f)
+    if "installed_official" in state:
+        (ws / ".bridge").mkdir(parents=True, exist_ok=True)
+        (ws / ".bridge/packs-initialized").touch()
 
 
 def _redeploy(ws: Path) -> None:

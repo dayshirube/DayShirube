@@ -170,6 +170,11 @@ else:
 if '--starter-packs' in sys.argv:   # 新しく作ったワークスペースと同じ最初の標準パックだけ（tools/setup.py と同じ。sidebar.browser.cjs）
     import packs
     packs.initialize_workspace(workspace)
+if '--pack-data' in sys.argv:
+    store = workspace / 'data/pack-store'
+    store.mkdir(exist_ok=True)
+    for pid in ('demo-retired', 'calendar', 'bookkeeping'):
+        (store / (pid + '.json')).write_text('{"fixture":true}')
 if '--browser-pack' in sys.argv:
     (workspace / 'data/packs.yaml').write_text('installed_official: [browser]\nenabled: [browser]\n')
 if '--bookkeeping' in sys.argv:

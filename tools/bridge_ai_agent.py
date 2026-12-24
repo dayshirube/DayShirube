@@ -166,7 +166,18 @@ class Box:
         return primary, ""
 
     def _private(self, f: Path) -> bool:
+        from pack_data import data_owner
+        import packs
         name = f.name
+        if f.is_relative_to(self.ws):
+            owner = data_owner(f.relative_to(self.ws))
+            if owner:
+                state = self.ws / "data/packs.yaml"
+                stamp = state.stat().st_mtime_ns if state.exists() else None
+                if getattr(self, "_pack_snapshot", ())[:1] != (stamp,):
+                    self._pack_snapshot = (stamp, {p["id"] for p in packs.enabled_packs(self.ws)})
+                if owner not in self._pack_snapshot[1]:
+                    return True
         if (".private." in name or name in self.protect.names or name.startswith(".env")
                 or self.protect.packs.matches(str(f), self.ws)):
             return True
@@ -356,7 +367,13 @@ def _skill_dirs(ws: Path) -> list[Path]:
 
 def find_skill(ws: Path, name: str) -> Path | None:
     name = (name or "").strip().lstrip("/")
+    import packs
+    if not name or Path(name).name != name or name in (".", ".."):
+        return None
+    hidden = packs.hidden_skills(ws)
     for d in _skill_dirs(ws):
+        if name in hidden and d != ws / "skills":
+            continue
         f = d / name / "SKILL.md"
         if f.exists():
             return f
@@ -365,13 +382,15 @@ def find_skill(ws: Path, name: str) -> Path | None:
 
 def skills_list(ws: Path) -> list[tuple[str, str]]:
     """この AI が使えるスキルの (名前, 説明)。近い場所が先（同じ名前は上書きしない＝先のもの）。"""
+    import packs
+    hidden = packs.hidden_skills(ws)
     seen, rows = set(), []
     for d in _skill_dirs(ws):
         if not d.is_dir():
             continue
         for f in sorted(d.glob("*/SKILL.md")):
             n = f.parent.name
-            if n in seen or n in ("setup", "bridge-ui-verify", "make-pack", "hello", "bridge-log"):
+            if (n in hidden and d != ws / "skills") or n in seen or n in ("setup", "bridge-ui-verify", "make-pack", "hello", "bridge-log"):
                 continue
             seen.add(n)
             m = re.search(r"^description:\s*(.+)$", f.read_text(encoding="utf-8"), re.M)

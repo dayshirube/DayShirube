@@ -76,11 +76,13 @@ def _roots(cwd: Path, agent: str):
 
 def _catalog(ws: Path, cwd: Path, agent: str) -> dict:
     """Local metadata only. A nearby copy shadows the user copy even without a description."""
+    import packs
+    hidden = packs.hidden_skills(ws)
     out = {}
     local_scope = "workspace" if cwd == ws else "folder"
     for root in reversed(_roots(cwd, agent)):
         for md in sorted((root / "skills").glob("*/SKILL.md")):
-            if not md.is_file():
+            if not md.is_file() or (md.parent.name in hidden and md.resolve().is_relative_to(CORE)):
                 continue
             fm = _front(md)
             name = fm.get("name") or md.parent.name

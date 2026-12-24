@@ -14,19 +14,20 @@ async function loadSettings(force = false) {
 }
 
 // 設定の欄（左の並び。狭い画面では上）。選んだ欄は URL に残し、読み直しても同じ欄を開く
-const SET_TABS = [["general", "一般", "sliders"], ["look", "見た目", "palette"], ["projects", "プロジェクト", "folder"], ["account", "アカウント", "user"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "bell"], ["ai", "AI", "spark"], ["auto", "自動", "clock"], ["integrations", "連携", "link"], ["remote", "スマホ", "phone"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "help"], ["about", "アプリ情報", "info"]];
+const SET_TABS = [["general", "一般", "sliders"], ["look", "見た目", "palette"], ["projects", "プロジェクト", "folder"], ["account", "アカウント", "user"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "bell"], ["ai", "AI", "spark"], ["auto", "自動", "clock"], ["data", "データ管理", "folder"], ["integrations", "連携", "link"], ["remote", "スマホ", "phone"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "help"], ["about", "アプリ情報", "info"]];
 const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1] || "").get("tab"); return SET_TABS.some(([k]) => k === t) ? t : "general"; };
 
 function viewSettings() {   // 画面の題は上の帯に出るので、見出しの行は作らない
   const tab = setTab();
   if (!SERVED && !["look", "about"].includes(tab)) return `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (tab === "usage") loadAccount(!ACCT.error && Date.now() - ACCT.seen > 60000);
-  if (!["account", "remote", "developer", "support", "look", "about", "projects"].includes(tab)) loadSettings(tab === "usage" && Date.now() - SETTINGS.checkedAt > 60000);
+  if (!["account", "remote", "developer", "support", "look", "about", "projects", "data"].includes(tab)) loadSettings(tab === "usage" && Date.now() - SETTINGS.checkedAt > 60000);
   const nav = `<nav class="set-nav" role="tablist" aria-label="${tr("設定")}">${SET_TABS.map(([k, name, icon]) => `<a href="#/settings?tab=${k}" data-set-tab="${k}" role="tab"${k === tab ? ' class="on" aria-selected="true"' : ""}>${I[icon] || ""}<span>${esc(tr(name))}</span>${k === "developer" && D.bridge?.git ? depsBadge() : ""}</a>`).join("")}</nav>`;
   return `<div class="set-layout">${nav}<div class="set-main" data-set-main="${tab}">${settingsBody(tab)}</div></div>`;
 }
 
 function settingsBody(tab) {
+  if (tab === "data") return settingsPackData();
   if (tab === "projects") return settingsProjects();
   if (tab === "remote") return typeof settingsRemote === "function" ? settingsRemote() : "";   // settings-remote.js
   if (tab === "account") return typeof settingsAccount === "function" ? settingsAccount() : "";   // settings-account.js
@@ -488,4 +489,91 @@ document.addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-set-quota-topup]")) { settingsSaveQuota({ quota_topup: true }, tr("このPCの今月の予算目安を ${0} 増やしました", { 0: SETTINGS.data?.ai?.topup_usd })); return; }
   if (e.target.closest("[data-set-open-usage]")) { CL.agent = "codex-api"; CL.data = CL.cache["codex-api"] || null; try { localStorage.setItem("focus-cl-agent", "codex-api"); } catch {} }
+});
+
+// Local inventory only. Keep filenames out of the normal screen payload.
+const PACK_DATA = { items: null, busy: false, error: false, selected: "", paths: [], confirm: "" };
+
+function settingsPackData() {
+  const s = PACK_DATA;
+  if (!s.items && !s.busy && !s.error) packDataAction("list");
+  const disabled = s.busy ? "disabled" : "";
+  const title = `<div><div class="panel-head"><h2>${tr("データ管理")}</h2>${iconBtn(I.refresh, tr("再読み込み"), `data-record-action="list" ${disabled}`)}</div>`;
+  const note = `<p class="sub">${tr("パックを停止したり、外したりしても記録は残ります。")}</p>`;
+  if (s.error) return title + `<p role="alert">${tr("記録を確認できません。再読み込みしてください")}</p></div>`;
+  if (!s.items) return title + loadingShape("rows") + "</div>";
+  const labels = { active: tr("利用中"), paused: tr("停止中"), removed: tr("未インストール"), blocked: tr("確認できません") };
+  const rows = s.items.map(r => {
+    const open = s.selected === r.id;
+    const button = (action, label, danger = false) => `<button type="button" class="btn sm${danger ? " danger" : ""}" data-record-action="${action}" data-record-id="${esc(r.id)}" ${disabled}>${esc(label)}</button>`;
+    const actions = r.protected || r.state === "blocked" ? "" : button(open ? "close" : "preview", open ? tr("閉じる") : tr("詳細"));
+    const size = r.size < 1024 ? r.size + " B" : r.size < 1048576 ? (r.size / 1024).toFixed(1) + " KB" : (r.size / 1048576).toFixed(1) + " MB";
+    let body = r.protected ? `<small class="sub">${tr("保護された記録です")}</small>` : "";
+    if (open) {
+      const warning = tr("このパックの専用記録をすべて削除します。バックアップの履歴には残ります。");
+      body = `<div style="overflow-wrap:anywhere">${r.name === r.id ? "" : `<small class="sub">${esc(r.id)}</small>`}
+        <ul style="max-height:12rem;overflow:auto">${s.paths.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
+        ${r.count > s.paths.length ? `<p class="sub">${tr("先頭100件を表示")}</p>` : ""}
+        ${s.confirm === r.id ? `<p role="alert">${warning}</p>${button("cancel", tr("キャンセル"))} ${button("delete", tr("すべて削除"), true)}`
+        : `${button("export", tr("書き出す") + " (ZIP)")} ${r.state === "active" ? `<small class="sub">${tr("削除するにはパックを停止してください")}</small>` : button("confirm", tr("記録を削除"), true)}`}</div>`;
+    }
+    return settingsIntCard({ name: tr(r.name || r.id), icon: I.folder, status: labels[r.state],
+      desc: r.count ? `${size} · ${tr("{0} ファイル", { 0: r.count })}` : "", on: r.state === "active", warn: r.state === "blocked", actions, body });
+  }).join("");
+  return title + note + `</div><section class="int-list" aria-busy="${s.busy}">${rows || `<p>${tr("記録はありません")}</p>`}</section>`;
+}
+
+async function packDataAction(action, id = "") {
+  const s = PACK_DATA;
+  if (s.busy) return;
+  const row = s.items?.find(r => r.id === id);
+  const path = "/api/pack-data", body = { action, id, version: row?.version };
+  const paint = () => { if (route() === "settings" && setTab() === "data") render(false); };
+  s.busy = true;
+  if (s.items) {
+    for (const btn of document.querySelectorAll("[data-set-main=data] [data-record-action]")) btn.disabled = true;
+  }
+  try {
+    if (action === "export") {
+      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1", ...window.screenAuthor?.headers() }, body: JSON.stringify(body) });
+      if (!response.ok || response.headers.get("Content-Type") !== "application/zip") throw Error();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await response.blob());
+      link.download = id + ".zip";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } else if (action === "preview") {
+      s.paths = (await api(path, body)).paths;
+      s.selected = id;
+    } else if (action === "close") {
+      s.selected = "";
+      s.paths = [];
+    } else if (action === "list" || action === "delete") {
+      if (action === "delete") {
+        if (!id || s.confirm !== id || id !== s.selected) return;
+        await api(path, { ...body, confirm: id });
+        toast(tr("削除しました"));
+      }
+      s.selected = "";
+      s.paths = [];
+      s.items = (await api(path, { action: "list" })).items;
+      s.error = false;
+    }
+    s.confirm = action === "confirm" ? id : "";
+  } catch {
+    Object.assign(s, { error: true, confirm: "", selected: "", paths: [], items: null });
+  } finally {
+    s.busy = false;
+    paint();
+  }
+}
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-set-main=data] [data-record-action]");
+  if (btn && e.isTrusted) packDataAction(btn.dataset.recordAction, btn.dataset.recordId);
+});
+addEventListener("hashchange", () => {
+  if (setTab() !== "data" || route() !== "settings") {
+    Object.assign(PACK_DATA, { items: null, selected: "", paths: [], confirm: "", error: false });
+  }
 });

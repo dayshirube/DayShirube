@@ -18,7 +18,7 @@ function settingsIntCard({ id = "", icon = "", name, desc = "", on = false, stat
 
 function settingsIntegrations(x) {
   const setup = new URLSearchParams(location.hash.split("?")[1] || "").get("setup");
-  const slack = settingsSlack(setup === "slack");
+  const slack = packOffRoutes().has("bots") ? "" : settingsSlack(setup === "slack");
   const cards = settingsGcalCard(x) + slack + packSlot("settings.integrations");
   const empty = SLACK.loading ? tr("読み込み中…") : SLACK.error ? tr("読み込めませんでした") : tr("設定済みの連携はありません");
   return `<section class="int-list reveal" style="--i:0">${cards || (SLACK.loading ? loadingShape("rows") : `<p class="sub" role="status">${empty}</p>`)}</section>`;
@@ -42,6 +42,6 @@ function settingsGcalCard(x) {
     : target?.error ? tr("接続確認に失敗") : writable ? "" : tr("書き込み未認証");
   const error = !rows && x.gcal_error ? `<div class="sub" style="color:var(--critical)">${esc(x.gcal_error)}</div>` : "";
   return settingsIntCard({ ...base, on: true, warn: !writable, status,
-    body: rows + error + setPrefSwitch(x, "gcal_push") + setPrefSwitch(x, "gcal_memo") });
+    body: rows + error + setPrefSwitch(x, "gcal_push") + (packOffRoutes().has("memo") ? "" : setPrefSwitch(x, "gcal_memo")) });
 }
 

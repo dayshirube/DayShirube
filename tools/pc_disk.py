@@ -263,11 +263,12 @@ class Disk:
         if event:
             self.notify(event)
 
-    def run(self) -> None:
+    def run(self, active=lambda: True) -> None:
         while True:
             time.sleep(CHECK_EVERY)
             try:
-                self.tick()
+                if active():
+                    self.tick()
             except Exception:   # one bad week must not stop the later ones
                 LOG.warning("The weekly disk measurement failed", exc_info=True)
 

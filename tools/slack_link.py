@@ -142,10 +142,11 @@ def listen(ws: Path, on_message, stop: threading.Event | None = None) -> None:
     """Socket Mode でつなぎっぱなしにする。本人からの DM が届いたら on_message(text, reply) を別スレッドで呼ぶ。
     reply(text) は同じ DM に返す。会話の続きは DM（チャンネル）ごとに覚える。鍵が無ければ待ち、入ったらつなぐ（画面から入れた直後にも効く）"""
     import relay_link
+    import packs
     stop = stop or threading.Event()
     wait = 5
     while not stop.is_set():
-        c = load(ws)
+        c = load(ws) if packs.active(ws, "bots") else None
         if not c:
             STATE.update(connected=False, error="")
             stop.wait(10)
@@ -157,7 +158,8 @@ def listen(ws: Path, on_message, stop: threading.Event | None = None) -> None:
             wait = 5
             while not stop.is_set():
                 op, data = sock.recv()
-                if op == 8:
+                if op == 8 or not packs.active(ws, "bots"):
+                    sock.close()
                     break
                 if op != 1:
                     continue

@@ -2,7 +2,7 @@
 "use strict";
 
 async function openDelegateDialog({ session, bot, run, index, message = "", target = "" }) {
-  const [catalog, botStatus] = await Promise.all([apiGet("/api/chat"), api("/api/bots")]);
+  const [catalog, botStatus] = await Promise.all([apiGet("/api/chat"), packOffRoutes().has("bots") ? { cli: false } : api("/api/bots")]);
   const agents = new Set((catalog.agents || []).filter((a) => a.ok).map((a) => a.id));
   const canReply = (agent) => ["claude", "codex"].includes(agent || "claude");
   const chats = catalog.sessions.filter((s) => s.id !== session && canReply(s.agent) && agents.has(s.agent || "claude"));

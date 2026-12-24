@@ -224,7 +224,7 @@ const packCreateOpen = () => packTab() === "create";   // 作る人向け（派�
 
 function packAssetsChanged(packs) {
   const active = items => new Set(items.filter(p => p.enabled &&
-    (p.code_fork || p.scripts?.length || p.styles?.length || p.screens?.length))
+    (["bots", "pc", "memo", "people"].includes(p.id) || p.code_fork || p.scripts?.length || p.styles?.length || p.screens?.length))
     .map(p => JSON.stringify([p.id, p.official])));
   const before = active(D.packs || []), after = active(packs);
   return before.size !== after.size || [...before].some(id => !after.has(id));

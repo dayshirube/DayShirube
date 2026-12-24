@@ -242,6 +242,7 @@ async function run() {
     const draft = await page.evaluate(() => CH.panes[CH.ap].draft);
     assert.match(draft, /見本工房/);
     assert.match(draft, /配属や研修/);
+    await page.locator("#screenChat [data-screen-fold]").click();
     await tab("timeline").click();
     await button("AIと振り返る").click();
     await page.getByRole("button", {name:"キャンセル"}).click();
@@ -266,6 +267,7 @@ async function run() {
     await page.getByRole("button", {name:"下書きに追加"}).click();
     await frame.getByText("チャットの下書きに追加しました", {exact:true}).waitFor();
     assert.match(await page.evaluate(() => CH.panes[CH.ap].draft), /取り込めるJSON/);
+    await page.locator("#screenChat [data-screen-fold]").click();
     const eventIds = saved().events.slice(0, 2).map(e => e.id);
     await button("強みを登録").click();
     await frame.locator("#import-box summary").click();
@@ -517,6 +519,7 @@ async function run() {
     await page.getByRole("button", {name:"下書きに追加"}).click();
     await frame.getByText("チャットの下書きに追加しました", {exact:true}).waitFor();
     assert.match(await page.evaluate(() => CH.panes[CH.ap].draft), /まとめた名前/);
+    await page.locator("#screenChat [data-screen-fold]").click();
 
     const solo = {...examples[0], month:"2025-12", skills:[]};
     await replaceEvents([solo]);

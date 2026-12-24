@@ -10,6 +10,7 @@ const botChatAgents = () => BOTS.data?.chat_agents ?? [{ id: "claude", label: "C
 const botCanSend = (b) => b && !b.error && !b.replying && !BOTS.busy && botChatAgents().some((a) => a.id === (b.chat_agent || "claude") && a.ok);
 
 async function loadBots(force = false) {
+  if (packOffRoutes().has("bots")) { BOTS.data = null; botsNavBadge(); return; }
   if (!SERVED || BOTS.loading || BOTS.busy || (BOTS.data && !force)) return;
   BOTS.loading = true;
   try { BOTS.data = await api("/api/bots" + (route() === "bots" && BOTS.cur && !BOTS.page ? "?bot=" + encodeURIComponent(BOTS.cur) : "")); BOTS.error = ""; }

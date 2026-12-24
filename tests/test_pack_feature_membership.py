@@ -77,6 +77,8 @@ class PackFeatureMembership(unittest.TestCase):
             ({"installed_official": [self.parent]}, True), ({"installed_official": []}, False),
         ]:
             with self.subTest(prior=prior):
+                # These workspaces predate the explicit-selection marker.
+                (self.ws / ".bridge/packs-initialized").unlink(missing_ok=True)
                 state.write_text(yaml.safe_dump(prior), encoding="utf-8")
                 self.assertEqual(self.item(self.feature)["enabled"], active)
                 self.assertFalse(self.item(self.feature)["direct"])

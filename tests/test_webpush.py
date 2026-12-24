@@ -46,6 +46,11 @@ class WebPushTest(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.ws = Path(d.name)
         self.sent = []
+        pack = self.ws / "packs/focus-timer"
+        pack.mkdir(parents=True)
+        (pack / "pack.yaml").write_text("id: focus-timer\nname: Timer\n")
+        (self.ws / "data").mkdir()
+        (self.ws / "data/packs.yaml").write_text("installed_official: []\nenabled: [focus-timer]\n")
 
     def send(self, code=201):
         def f(endpoint, headers):
@@ -87,6 +92,15 @@ class WebPushTest(unittest.TestCase):
             webpush.unsubscribe(self.ws, "d1")
             self.assertEqual(webpush.phone_ai(self.ws, "d1", "pc-ai-two", "done"), 0)
         self.assertEqual([endpoint for endpoint, _ in self.sent], [EP, EP])
+
+    def test_disabled_pack_drops_due_notification(self):
+        webpush.subscribe(self.ws, "d1", EP)
+        now = time.time()
+        webpush.schedule(self.ws, "focus-timer:end", (now + 60) * 1000, "Demo")
+        (self.ws / "data/packs.yaml").write_text("installed_official: []\nenabled: []\n")
+        self.assertEqual(webpush.tick(self.ws, now + 65, self.send()), 0)
+        self.assertEqual(webpush.queue(self.ws), [])
+        self.assertFalse(self.sent)
 
     def test_schedule_replace_cancel_and_send_when_due(self):
         webpush.subscribe(self.ws, "d1", EP)

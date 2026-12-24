@@ -239,15 +239,16 @@ def build_app() -> Path:
     setup = start_state()
     initial_tasks = {x["task"]: (setup.get("place") if setup.get("place") in x["folders"] else next(iter(x["folders"]), ""))
                      for x in setup.get("items", []) if x.get("task")}
+    people_on = packs.active(ROOT, "people")
     payload = {
         "initial_work": {"day": setup.get("day"), "tasks": initial_tasks},
         "generated_at": dt.datetime.now().isoformat(timespec="minutes"),
         "profile": {**_jsonable(profile), "holidays": _screen_holidays(profile)},
         "projects": _jsonable(projects),
-        "people": _jsonable(load_people()),
-        "contacts": _jsonable(load_contacts()),
-        "me": _jsonable(load_people_doc().get("me") or {}),
-        "orgs": _jsonable(load_people_doc().get("orgs") or {}),
+        "people": _jsonable(load_people()) if people_on else [],
+        "contacts": _jsonable(load_contacts()) if people_on else [],
+        "me": _jsonable(load_people_doc().get("me") or {}) if people_on else {},
+        "orgs": _jsonable(load_people_doc().get("orgs") or {}) if people_on else {},
         "daily": daily,
         "personal_schedule": schedule,
         "personal_schedule_error": schedule_error,

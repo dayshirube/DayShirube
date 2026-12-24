@@ -72,7 +72,8 @@ def search_all(q: str) -> dict:
     add("chat", "チャットの会話", hits)   # chat_all_sessions が新しい順
 
     hits = []
-    for f in sorted(MEMO_DIR.glob("*.md"), reverse=True):
+    memos = builtin_active("memo")
+    for f in sorted(MEMO_DIR.glob("*.md"), reverse=True) if memos else ():
         try:
             m = read_memo(f)
         except Exception:
@@ -85,7 +86,7 @@ def search_all(q: str) -> dict:
     add("memo", "メモ", hits)
 
     hits, minute_paths = [], set()
-    for it in list_minutes()["minutes"]:
+    for it in list_minutes()["minutes"] if memos else ():
         minute_paths.add(it["path"])
         t = _search_file(Path(it["path"]))
         r = t and _search_text_hit(it["title"], t[1], t[2], words)

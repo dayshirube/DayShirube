@@ -1114,7 +1114,7 @@ def serve(port: int = 8765) -> None:
             u = urlparse(self.path)
             if u.path != "/api/pc/monitor":
                 return False
-            if not self._term_ok():
+            if not self._term_ok() or not builtin_active("pc"):
                 self._json(403, {"error": "forbidden"})
             elif monitor is None:
                 self._json(404, {"error": "PC load monitoring is unavailable"})
@@ -1148,7 +1148,7 @@ def serve(port: int = 8765) -> None:
             u = urlparse(self.path)
             if u.path != "/api/pc/disk":
                 return False
-            if not self._term_ok():
+            if not self._term_ok() or not builtin_active("pc"):
                 self._json(403, {"error": "forbidden"})
                 return True
             try:
@@ -1174,7 +1174,19 @@ def serve(port: int = 8765) -> None:
                 self._json(500, {"error": "Could not read the disk usage"})
             return True
 
+        def _inactive_feature(self):
+            from urllib.parse import urlparse
+            path = urlparse(self.path).path
+            owner = {"/api/pc": "pc", "/api/apps": "pc", "/api/launcher": "pc", "/api/slack": "bots",
+                     "/api/people": "people", "/api/memos": "memo", "/api/memo": "memo",
+                     "/api/minutes": "memo", "/api/minutes/trash": "memo"}.get(path)
+            if path.startswith("/api/memo-img/"):
+                owner = "memo"
+            return owner and not builtin_active(owner)
+
         def do_GET(self):
+            if self._inactive_feature():
+                return self._json(404, {"error": "パックは停止中です"})
             if self._chat_video() or self._rec_file():
                 return
             if self._pc_monitor_api() or self._pc_disk_api() or self._gen_or_ext() or self._ext_api("GET"):
@@ -1191,6 +1203,33 @@ def serve(port: int = 8765) -> None:
             import screen_caller
             if screen_caller.guarded(self.path) and not screen_caller.allowed(self.client_address[1], self.server.server_address[1]):
                 return self._json(403, {"error": screen_caller.REFUSED})
+            if self._inactive_feature():
+                return self._json(404, {"error": "パックは停止中です"})
+            if self.path == "/api/pack-data":
+                if not self._term_ok() or self.headers.get("X-Screen-AI"):
+                    return self._json(403, {"error": "forbidden"})
+                import pack_data
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    req = json.loads(self.rfile.read(length)) if 0 < length <= 2048 else None
+                    if not isinstance(req, dict):
+                        raise ValueError("invalid request")
+                    with _BACKUP_LOCK:
+                        result = pack_data.manage(ROOT, req)
+                        if req.get("action") == "delete":
+                            backup("画面: パックの専用記録を削除")
+                except (ValueError, OSError, TypeError):
+                    return self._json(400, {"error": "記録を確認できません。再読み込みしてください"})
+                if req.get("action") != "export":
+                    return self._json(200, result)
+                with result:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(os.fstat(result.fileno()).st_size))
+                    self.end_headers()
+                    self.copyfile(result, self.wfile)
+                return
             if self.path == "/api/usage-metrics":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -2098,6 +2137,7 @@ def serve(port: int = 8765) -> None:
                             res = packs.uninstall(ROOT, pid) if req["action"] == "uninstall" else packs.restore(ROOT, pid, confirm=req.get("confirm") is True)
                             build_app()
                             backup(f"画面: パック {pid} を" + ("アンインストールした" if req["action"] == "uninstall" else "戻した"))
+                        stop_inactive_pack_work(res["packs"])
                         return self._json(200, res | {"pack_shelf": packs.shelved(ROOT)})
                     if req.get("action") == "pause":   # 持ったまま止める／再開する（標準パック・パックに含まれる機能も）
                         pid = str(req.get("id") or "")
@@ -2105,6 +2145,7 @@ def serve(port: int = 8765) -> None:
                             res = packs.set_paused(ROOT, pid, req.get("paused") is True)
                             build_app()
                             backup(f"画面: パック {pid} を" + ("止めた" if req.get("paused") is True else "再開した"))
+                        stop_inactive_pack_work(res["packs"])
                         return self._json(200, res)
                     if not isinstance(req.get("enabled"), bool):
                         raise ValueError("enabled は true か false")
@@ -2119,6 +2160,7 @@ def serve(port: int = 8765) -> None:
                         res = packs.set_enabled(ROOT, str(req.get("id") or ""), req["enabled"], confirm=req.get("confirm") is True)   # 本体の外のパックは画面の確認が要る
                         build_app()
                         backup("画面: パックを" + ("入れた" if req["enabled"] else "外した"))
+                    stop_inactive_pack_work(res["packs"])
                     return self._json(200, res)
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
@@ -2579,8 +2621,8 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=plan_draft_loop, args=(plan_draft_saved,), daemon=True).start()   # 計画の自動下書き（棚卸の無い夜・計画の無い朝。parts/31_plan_draft.py）
         threading.Thread(target=plan_notify_loop, daemon=True).start()   # 計画の通知（OS の通知。preferences.notify_os のときだけ鳴る）
         if monitor is not None:
-            threading.Thread(target=monitor.run, name="pc-monitor", daemon=True).start()
-        threading.Thread(target=disk.run, name="pc-disk-weekly", daemon=True).start()
+            threading.Thread(target=monitor.run, args=(lambda: builtin_active("pc"),), name="pc-monitor", daemon=True).start()
+        threading.Thread(target=disk.run, args=(lambda: builtin_active("pc"),), name="pc-disk-weekly", daemon=True).start()
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         import cli_updates

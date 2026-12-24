@@ -37,6 +37,7 @@ def chat_bot_request(req: dict) -> dict:
         return {"requests": requests.for_session(session)}
     if not any(row["id"] == session for row in chat_all_sessions()):
         raise ValueError("依頼元の会話が見つかりません")
+    require_bots()
     bot = bots_obj().get(str(req.get("bot") or ""))
     if bot.get("error"):
         raise ValueError(bot["error"])
@@ -56,7 +57,8 @@ def chat_bot_request(req: dict) -> dict:
 def chat_bot_request_status(sessions: list[str]) -> dict:
     requests = ChatRequests(GEN)
     roots = {_chat_thread_id(_chat_session_id(sid)) for sid in sessions[:3]}
-    sessions = {sid: requests.for_session(sid) for sid in roots}
+    include_bots = builtin_active("bots")
+    sessions = {sid: [r for r in requests.for_session(sid) if include_bots or not r.get("bot")] for sid in roots}
     for row in (r for rows in sessions.values() for r in rows):
         if row["resume_review"] and _chat_agent_of(_chat_active_native(row["session"])) != "claude":
             row["resume_review"] = 0
@@ -84,6 +86,8 @@ def delegate_requests(req: dict, *, origin_bot: str | None = None, local_control
     if session and session not in sessions:
         raise ValueError("依頼元の会話が見つかりません")
     service = bots_obj()
+    if origin_bot:
+        require_bots()
     source = service.get(origin_bot) if origin_bot else None
     if source and source.get("error"):
         raise ValueError(source["error"])
@@ -101,6 +105,7 @@ def delegate_requests(req: dict, *, origin_bot: str | None = None, local_control
             raise ValueError("依頼文は1〜4000文字で入力してください")
         agent = "claude"
         if kind == "bot":
+            require_bots()
             if not service.claude:
                 raise ValueError("bot の実行には Claude Code が必要です")
             bot = service.get(ident)
@@ -266,7 +271,7 @@ def _start_queued_bot_request(requests: ChatRequests) -> None:
 
     waiting = requests.waiting(1, bots=True)
     batch = next((b for b in requests.batches("ready") if b["origin_bot"]), None)
-    if not waiting and not batch:
+    if (not waiting and not batch) or not builtin_active("bots"):
         return
     service = bots_obj()
     if service.running_readonly():
@@ -315,6 +320,8 @@ def _start_bot_continuations(requests: ChatRequests) -> None:
             transition("ready", "manual")
             continue
         members = requests.batch_members(row["id"]) if batch else []
+        if (not batch or any(m.get("bot") for m in members)) and not builtin_active("bots"):
+            continue
         settings = chat_delegation.resume_options(row, members, agent) if batch else None
         text = _batch_result_prompt(members, review=bool(settings)) if batch else (
                 "【DayShirube の自動再開】AI bot の調査結果が届きました。"
@@ -358,6 +365,8 @@ def _start_queued_chat_requests(requests: ChatRequests) -> dict[str, str]:
     """Start what can start now. Returns why each of the others is still waiting."""
     waits = {}
     for row in requests.waiting():
+        if row.get("bot") and not builtin_active("bots"):
+            continue
         target = row["target_chat"]
         if target:
             agent = _request_chat_agent(target)

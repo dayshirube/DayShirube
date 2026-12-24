@@ -7,6 +7,16 @@ from __future__ import annotations
 _BOTS = None
 
 
+def builtin_active(pid: str) -> bool:
+    import packs
+    return packs.active(ROOT, pid)
+
+
+def require_bots() -> None:
+    if not builtin_active("bots"):
+        raise ValueError("AI bot は停止中です")
+
+
 def bots_obj():
     """ワークスペースの bot（1つを使い回す。動いている bot を覚えておくため）"""
     global _BOTS
@@ -35,7 +45,7 @@ def _bot_task_mark(tid: str) -> str | None:
 
 def _bot_ask(bot: dict, card: dict) -> None:
     """話している最中に許可待ちになったら OS の通知（チャットの chat_approve_notify と同じ。preferences.notify_os のときだけ）"""
-    if not _notify_on(load_profile().get("preferences") or {}):
+    if not builtin_active("bots") or not _notify_on(load_profile().get("preferences") or {}):
         return
     mod = _notifier()[1]
     if mod:
@@ -63,6 +73,8 @@ def _bot_done(bot: dict, run: dict) -> None:
 
 
 def bots_status(bot: str | None = None) -> dict:
+    if not builtin_active("bots"):
+        return {"bots": [], "brief": [], "inbox": [], "cli": False, "unseen": 0}
     import slack_link
     b = bots_obj()
     if bot:   # 会話を開いている bot の結果は既読にする（サイドバーと一覧の数から消える）
@@ -86,6 +98,7 @@ def bots_status(bot: str | None = None) -> dict:
 
 
 def bots_action(req: dict) -> dict:
+    require_bots()
     b = bots_obj()
     act = req.get("action")
     if act == "run":
@@ -137,6 +150,7 @@ def bots_action(req: dict) -> dict:
 
 def slack_api(req: dict | None = None) -> dict:
     """設定の「連携」の Slack: 状態（req なし）・つなぐ・外す・試しに送る"""
+    require_bots()
     import slack_link
     act = (req or {}).get("action")
     if act == "save":
@@ -163,6 +177,13 @@ def bots_loop() -> None:
 
 
 def bots_cli(args: list[str]) -> int:
+    if not builtin_active("bots"):
+        if args and args[0] == "brief":
+            import spare_queue
+            print(spare_queue.text_brief(spare_obj().results()) or "なし")
+            return 0
+        print("AI bot は停止中です")
+        return 1
     import bots
     b = bots_obj()
     if not args:
@@ -207,6 +228,8 @@ SLACK_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
 
 def _slack_message(text: str, reply, key: str) -> None:
     """本人の DM: 「新しく」で会話を始め直す・「bot」で一覧・「bot <id>」で今すぐ動かす。ほかは AI に渡して返事をする"""
+    if not builtin_active("bots"):
+        return
     import json, subprocess
     t = re.sub(r"<@[A-Z0-9]+>", "", text).strip()
     sessions = _json_load(SLACK_SESSIONS, {}) or {}

@@ -29,13 +29,29 @@ def _routine_agent(cfg: dict) -> str:
 
 
 def _routine_launch(item: dict, cfg: dict, message: str) -> str:
+    if not any(row["key"] == item["key"] and row["ask"] == item["ask"] for row in _routine_items()):
+        raise ValueError("パックの利用状態が変わりました")
     agent = _routine_agent(cfg)
     title = f"{item['pack_name']}: {item['title']}"[:60]
     # Nobody is there to answer a card: Claude's own check decides, and what it would ask about is refused.
     claude = is_claude_agent(agent)
     job = chat_start(message + ROUTINE_NOTE, None, cfg["model"] or None, "auto-deny" if claude else "auto", title=title,
                      agent=agent, effort=cfg["effort"] or None, ask=False, local_controls=claude)
+    with _CHAT_LOCK:
+        if job in CHAT_JOBS:
+            CHAT_JOBS[job]["routine_owner"] = item["pack"]
     return job
+
+
+def stop_inactive_pack_work(items: list[dict]) -> None:
+    """Only stop work launched by a pack, never the person's own chats."""
+    enabled = {p["id"] for p in items if p["enabled"] and not p.get("error")}
+    if _BOTS is not None and "bots" not in enabled:
+        _BOTS.stop_scheduled()
+    with _CHAT_LOCK:
+        for jid, job in list(CHAT_JOBS.items()):
+            if job.get("routine_owner") and job["routine_owner"] not in enabled and not job.get("done"):
+                chat_stop(jid)
 
 
 def _routine_watch(job_id: str | None) -> dict | None:

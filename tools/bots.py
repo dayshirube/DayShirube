@@ -28,6 +28,7 @@ import uuid
 from pathlib import Path
 
 import yaml
+import packs
 import agents
 import bot_meeting
 import bot_quiet
@@ -286,6 +287,9 @@ class Bots:
     # ---------- 動かす ----------
     def tick(self, now: dt.datetime | None = None) -> list[str]:
         """時刻が来た bot を動かす（同時に1体まで。裏で動かして、すぐ返る）。動かし始めた bot の id を返す"""
+        if not packs.active(self.ws, "bots"):
+            self.stop_scheduled()
+            return []
         with self.lock:
             now = now or dt.datetime.now()
             self.expire(now)
@@ -314,6 +318,12 @@ class Bots:
         with self.lock:
             return any(not k.startswith("chat:") for k in self.running)
 
+    def stop_scheduled(self) -> None:
+        with self.lock:
+            for bid in list(self.running):
+                if bid not in self.stopping:
+                    self.stop(bid)
+
     def stop_requested(self) -> None:
         with self.lock:
             for bid in self.requested:
@@ -339,6 +349,8 @@ class Bots:
         late.start()
 
     def start(self, bid: str, trigger: str = "手動", wait: bool = False, *, request: dict | None = None) -> dict:
+        if not packs.active(self.ws, "bots"):
+            raise ValueError("AI bot は停止中です")
         b = self.get(bid)
         if b.get("error"):
             raise ValueError(b["error"])
@@ -411,6 +423,9 @@ class Bots:
             for index in (2, argv.index("--append-system-prompt") + 1):
                 argv[index] = redact(argv[index])
             output_guard.claude_bot(argv, env, self.ws)
+            if not packs.active(self.ws, "bots"):
+                self.stopping.add(b["id"])
+                raise RuntimeError("AI bot は停止中です")
             p = subprocess.Popen(argv, cwd=self.ws, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  text=True, env=env, start_new_session=True)
             with self.lock:
@@ -447,13 +462,14 @@ class Bots:
             result = {"state": "interrupted", "error": "途中で止めました"}
         try:
             run = self._update_run(rid, lambda r: r.update(result, ended=dt.datetime.now().isoformat(timespec="seconds")))
-            run = self._auto_approve(b, run)
+            if packs.active(self.ws, "bots"):
+                run = self._auto_approve(b, run)
         finally:
             with self.lock:
                 self.running.pop(b["id"], None)
                 self.requested.discard(b["id"])
                 self.stopping.discard(b["id"])
-        if self.on_done and run.get("state") != "interrupted":
+        if self.on_done and run.get("state") != "interrupted" and packs.active(self.ws, "bots"):
             try:
                 self.on_done(b, run)
             except Exception as ex:

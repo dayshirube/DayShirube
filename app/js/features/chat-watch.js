@@ -107,7 +107,7 @@ const chatWatch = (() => {
 
   // Hidden browsers are asked for only while a tool runs in a chat on screen: every second with the tab open, else every third.
   async function poll() {
-    if (busy || document.hidden || !SERVED || !chatVisible()) return;
+    if (busy || document.hidden || !SERVED || typeof route !== "function" || !chatVisible()) return;
     const runs = CH.panes.map((p) => chatRunOfMsgs(p.msgs)).filter((r) => r?.job && (["tool", "bg"].includes(r.phase) || frames.get(r.job)?.length));
     if (!runs.length) return;
     busy = true;

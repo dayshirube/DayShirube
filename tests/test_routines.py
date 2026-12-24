@@ -199,13 +199,22 @@ class RunTest(unittest.TestCase):
 
 class LaunchTest(unittest.TestCase):
     """Nobody is at the screen, so a run must never wait for a card or get wider permissions."""
-    item = {"key": "p/today", "pack_name": "Pack", "title": "Today"}
+    item = {"key": "p/today", "pack": "p", "pack_name": "Pack", "title": "Today", "ask": "Do it"}
 
     def start(self, agents, **cfg):
         cfg = {"agent": "", "model": "", "effort": "", **cfg}
-        with patch.object(tasks, "chat_agents", lambda: agents), patch.object(tasks, "chat_start", return_value="j1") as start:
+        with (patch.object(tasks, "_routine_items", return_value=[self.item]),
+              patch.object(tasks, "chat_agents", lambda: agents),
+              patch.object(tasks, "chat_start", return_value="j1") as start):
             self.assertEqual(tasks._routine_launch(self.item, cfg, "Do it"), "j1")
         return start.call_args
+
+    def test_stopped_or_changed_before_launch(self):
+        for items in ([], [{**self.item, "ask": "Other"}]):
+            with patch.object(tasks, "_routine_items", return_value=items), patch.object(tasks, "chat_start") as start:
+                with self.assertRaises(ValueError):
+                    tasks._routine_launch(self.item, {}, "Do it")
+                start.assert_not_called()
 
     def test_claude_refuses_what_it_would_ask(self):
         args, kw = self.start([{"id": "codex", "ok": True}, {"id": "claude", "ok": True}], model="opus", effort="high")
@@ -220,6 +229,14 @@ class LaunchTest(unittest.TestCase):
         for agents, chosen in (([], ""), ([{"id": "claude", "ok": True}], "codex")):
             with self.assertRaises(ValueError):
                 self.start(agents, agent=chosen)
+
+    def test_only_stop_associated_work(self):
+        jobs = {"plain": {}, "kept": {"routine_owner": "k"}, "stopped": {"routine_owner": "s"},
+                "done": {"routine_owner": "s", "done": True}}
+        with patch.object(tasks, "CHAT_JOBS", jobs), patch.object(tasks, "chat_stop") as stop, patch.object(tasks, "_BOTS") as bots:
+            tasks.stop_inactive_pack_work([{"id": "k", "enabled": True}, {"id": "s", "enabled": False}])
+            stop.assert_called_once_with("stopped")
+            bots.stop_scheduled.assert_called_once()
 
     def test_result_of_the_chat(self):
         done = {"done": True, "session": "s1", "events": [{"k": "text", "text": "ok"}, {"k": "done", "ok": True}]}

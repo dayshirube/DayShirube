@@ -157,12 +157,13 @@ class Monitor:
                         return
             self.notify(event)
 
-    def run(self):
+    def run(self, active=lambda: True):
         while True:
             self.wake.clear()
             started = time.monotonic()
             try:
-                self.tick()
+                if active():
+                    self.tick()
             except Exception:  # an unexpected error must not end the thread and stop all recording
                 if not self.error:
                     LOG.warning("PC load monitoring failed", exc_info=True)

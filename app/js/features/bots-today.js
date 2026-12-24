@@ -39,7 +39,7 @@ function botTodayItem(x) {
 }
 
 packSlotAdd("today.side", (day) => {
-  if (!same(day, TODAY)) return "";
+  if (packOffRoutes().has("bots") || !same(day, TODAY)) return "";
   botTodayLoad();
   const items = BOTS.data?.brief || [];
   if (!items.length) return "";

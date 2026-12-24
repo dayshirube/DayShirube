@@ -302,7 +302,11 @@ def tick(ws: Path, now: float | None = None, send=_http_send) -> int:
         _save(f, [x for x in q if x["at"] + GRACE > now])
     if not _load(_dir(ws) / "push_subs.json", []):
         return 0
-    return sum(_deliver(ws, x, send) for x in due if now - x["at"] <= LATE_DROP)
+    # The desktop and phone brokers prefix each scheduled tag with its owner.
+    import packs
+    active = {p["id"] for p in packs.enabled_packs(ws)}
+    return sum(_deliver(ws, x, send) for x in due if now - x["at"] <= LATE_DROP
+               and (":" not in x["tag"] or x["tag"].partition(":")[0] in active))
 
 
 AI_TITLES = {

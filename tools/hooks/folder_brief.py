@@ -39,7 +39,7 @@ def main() -> None:
         import packs
         learning_on = "learning" not in packs.disabled(ws)
     except Exception:
-        learning_on = True
+        learning_on = False
     if learning_on:
         out.append("学びの記録: 本人が理解のための質問（〇〇とは・違い・なぜ・仕組み）をして答えたら、答えの最後に "
                    f"`python3 {ws}/tools/tasks.py learn-note <科目> \"<問い>\" \"<要点1〜2文>\" \"<このフォルダ名の作業中>\"` で学習ノートの未整理の学びに残し、"

@@ -90,6 +90,8 @@ def gcal_push_tick(now: dt.datetime | None = None, push=None) -> list[dict]:
 # profile の preferences.gcal_memo: true のとき、serve が1分おきに見る。取り込んだ予定はカレンダーから消す（gcal_memo_keep: true なら ✓ を付けて残す）。
 def gcal_memo_take() -> dict:
     """今ある「メモ」の予定を取り込む。返り値: {taken: [{id, title}], error?}。メモを保存できた予定だけを片づける"""
+    if not builtin_active("memo"):
+        return {"taken": []}
     import google_calendar
     pref = load_profile().get("preferences") or {}
     prefix = str(pref.get("gcal_memo_prefix") or "メモ").strip() or "メモ"
@@ -97,6 +99,8 @@ def gcal_memo_take() -> dict:
     taken = []
     try:
         for e in google_calendar.memo_events(GEN, prefix, account):
+            if not builtin_active("memo"):
+                break
             body = "\n\n".join(x for x in [e["text"], e["note"]] if x) + f"\n\n（スマホのカレンダーから。予定の日時: {e['when']}）"
             m = memo_action({"action": "save", "text": body, "title": (e["text"] or e["note"].splitlines()[0])[:120]})
             google_calendar.memo_event_done(GEN, e["id"], e["summary"], account, keep)
@@ -116,7 +120,7 @@ def gcal_push_loop() -> None:
     while True:
         try:
             memo_err = ""
-            if (load_profile().get("preferences") or {}).get("gcal_memo") and not local_off("gcal_memo"):
+            if builtin_active("memo") and (load_profile().get("preferences") or {}).get("gcal_memo") and not local_off("gcal_memo"):
                 r = gcal_memo_take()
                 memo_err = r.get("error") or ""
                 for t in r["taken"]:
