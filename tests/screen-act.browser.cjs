@@ -49,7 +49,11 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     // A closed drawer still has a layout box outside the viewport.
     const outlines = await page.evaluate(() => {
       const host = document.createElement("div");
-      host.innerHTML = `<button>Run checks</button><dialog><button>Confirm checks</button></dialog>
+      // The single-column layout uses two boxless wrappers around the view.
+      host.innerHTML = `<div style="display:contents"><section style="display:contents">
+          <button>Run checks</button><div hidden><button>Hidden action</button></div>
+          <dialog><button>Confirm checks</button></dialog>
+        </section></div>
         <aside role="dialog" aria-modal="true" aria-hidden="true" style="transform:translateX(110%)"><button>Drawer action</button></aside>`;
       document.body.append(host);
       const normal = screenAct.outline();
@@ -64,7 +68,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
       return { normal, modal, opened };
     });
     assert.match(outlines.normal, /Run checks/);
-    assert.doesNotMatch(outlines.normal, /Drawer action/);
+    assert.doesNotMatch(outlines.normal, /Drawer action|Hidden action/);
     assert.match(outlines.modal, /Confirm checks/);
     assert.doesNotMatch(outlines.modal, /Run checks|Drawer action/);
     assert.match(outlines.opened, /Drawer action/);

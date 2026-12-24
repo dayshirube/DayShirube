@@ -65,7 +65,11 @@
     const walk = (el) => {
       for (const child of el.children) {
         if (child.closest("[data-guide-ui]") || ["SCRIPT", "STYLE", "TEMPLATE", "SVG", "svg"].includes(child.tagName)) continue;
-        if (!visible(child)) continue;
+        if (!visible(child)) {
+          // Boxless layout wrappers can still contain visible controls.
+          if (child.childElementCount && getComputedStyle(child).display === "contents") walk(child);
+          continue;
+        }
         if (/^H[1-4]$/.test(child.tagName) || child.getAttribute("role") === "heading") { add(`## ${cut(child.textContent, 120)}`); continue; }
         if (child.tagName === "TR") {
           if (++rows > MAX_ROWS) { if (rows === MAX_ROWS + 1) add("（行が多いので、ここまで）"); continue; }
