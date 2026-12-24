@@ -37,6 +37,10 @@ ROWS = [
     {"group": "press", "name": "Web を開く・検索する", "site": "開いたサイト", "hosts": ["www.bing.com", "www.google.com"], "send": "検索の言葉"},
     {"group": "press", "name": "図のロゴ・記事やスライドの写真", "hosts": ["registry.npmjs.org", "*.wikimedia.org", "lucide.dev"], "send": "検索の言葉"},
     {"group": "press", "name": "週間予報", "hosts": ["api.met.no", "www.jma.go.jp"], "send": "選んだ空港", "pack": "browser"},
+    {"group": "press", "name": "エネルギー図鑑の公開データの取り込み", "pack": "energy-atlas",
+     "hosts": ["api.worldbank.org", "data.un.org", "files.ember-energy.org", "policies.env.go.jp",
+               "raw.githubusercontent.com", "www.e-stat.go.jp", "www.fit-portal.go.jp", "www.jepx.jp", "www.soumu.go.jp"],
+     "send": ""},
     {"group": "press", "name": "漏えいの確認", "hosts": ["api.pwnedpasswords.com"], "send": "変換した値の先頭5文字（パスワードは送らない）", "pack": "passwords"},
     # ---- link: only after the person connected the service
     {"group": "link", "name": "Claude", "hosts": ["api.anthropic.com", "claude.ai", "platform.claude.com"], "send": "依頼文と AI が読んだファイル"},
