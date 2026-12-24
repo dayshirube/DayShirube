@@ -13,6 +13,34 @@
 - 結果は候補フォルダの隣の `proposal.json`（PR の URL・番号・fork・コミット）。ダイアログは最後の申請を「申請済み」として出す。
 - 直すものがあると［AI に直してもらう］で、直す項目を入れた下書きを新しい会話に入れる。
 
+## 出典と利用条件
+
+パックは仕事でも使われます。申請する人は、自分が作っていないものすべてについて、**商用でも使えることを提供元の利用条件で確かめ**、`pack.yaml` の `sources` に書きます。改良版を公開するときも同じです。
+
+```yaml
+sources:
+  - {name: Natural Earth, license: Public domain, terms: "https://www.naturalearthdata.com/about/terms-of-use/", commercial: true, files: [map.js]}
+  - {name: Frankfurter, license: Free for commercial use, terms: "https://frankfurter.dev/", commercial: true, network: ["https://api.frankfurter.dev"]}
+  - {name: 自作, own: true, files: [assets/]}
+```
+
+| 項目 | 書くこと |
+|---|---|
+| `name` | 提供元か作者 |
+| `license`・`terms` | ライセンスか利用条件の名前と、そのページ（https） |
+| `commercial` | 商用でも使えると確かめたら `true`。確かめられないものは外す |
+| `files` | 当てはまるファイル。`assets/` のように書くとフォルダごと |
+| `network` | 当てはまる通信先 |
+| `own` | 自分で作ったものは `true`（`license`・`terms`・`commercial` は要らない） |
+
+次のどれかがあると申請できません（`tools/pack_sources.py`）。
+
+- 出典のない画像・音声・動画・フォント・CSV・大きな JSON、`vendor/` のファイル、先頭のコメントに出典がある生成データ（`docs/` の画面写真は除く）
+- 利用条件のない通信先（`network:`）
+- `commercial: true` がないものと、`license` に非商用（NC など）と書かれたもの
+
+点検できるのは申告の有無までです。書かれた条件が本当に正しいかは、PR に載る表のリンクを開いて審査で確かめます。スキルが取り込むデータのように `network:` に出ない取得元は、自動では見つかりません。出典の表を README に書き、同じように確かめます。本体に同梱するパックは単体テスト（`tests/test_pack_sources.py`）で同じ点検をします。
+
 ## 配布するファイルを手元で確認する
 
 ```bash

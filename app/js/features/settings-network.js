@@ -15,6 +15,9 @@ async function networkLoad() {
 }
 
 const networkHosts = (x) => [x.site && tr(x.site), ...x.hosts].filter(Boolean);
+// Pages with the conditions of a service, named by their host
+const networkTerms = (x) => (x.terms || []).filter((u) => /^https:\/\//.test(u)).map((u) =>
+  `<a class="net-terms" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(tr("サービスの利用条件"))}: ${esc(new URL(u).hostname)}</a>`).join("");
 const networkCols = (group) => [tr("機能"), ...(group === "auto" ? [tr("いつ")] : []), tr("通信先"), tr("送る内容")];
 const networkCells = (x) => [tr(x.name), ...(x.group === "auto" ? [tr(x.when)] : []), networkHosts(x), x.send ? tr(x.send) : tr("なし")];
 
@@ -34,7 +37,7 @@ function settingsNetwork() {
     if (!rows.length) return "";
     return `<section class="net-group"><h3>${esc(tr(title))}</h3><p class="sub">${esc(tr(note))}</p>
       <div class="net-scroll"><table class="ds-table net-table net-${group}"><thead><tr>${networkCols(group).map((x) => `<th scope="col">${esc(x)}</th>`).join("")}</tr></thead>
-      <tbody>${rows.map((x) => `<tr>${networkCells(x).map((c) => `<td>${Array.isArray(c) ? c.map((h) => `<span class="net-host">${esc(h)}</span>`).join("") : esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+      <tbody>${rows.map((x) => `<tr>${networkCells(x).map((c) => `<td>${Array.isArray(c) ? c.map((h) => `<span class="net-host">${esc(h)}</span>`).join("") + networkTerms(x) : esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
   };
   return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.globe}${tr("外部との通信")}</h2></div>
     <div class="set-block"><div class="set-agent"><div><b>${label}</b><small class="sub">${esc(tr("更新の確認など、DayShirube が自分から行う通信を止めます。この PC だけの設定です。"))}</small></div><span class="memo-spacer"></span>

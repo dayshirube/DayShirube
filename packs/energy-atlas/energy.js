@@ -22,7 +22,7 @@ const openEnergy=(()=>{
     box.innerHTML=`<div id="energyWait">${DSUI.loading("stats")}<div class="ds-card">${DSUI.loading("area")}</div></div>`;
     try {
       const got=await DayShirube.call("store.get",{group:"balance",key:"flows"});
-      if(!got) box.innerHTML=noData("エネルギーの流れのデータがまだありません","エネルギー図鑑の日本のエネルギーの流れを取り込んで");
+      if(!got) box.innerHTML=noData("エネルギーの流れのデータがまだありません","エネルギーマップの日本のエネルギーの流れを取り込んで");
       else {
         data=got;
         year=Object.keys(data.years).filter(split).at(-1)||Object.keys(data.years).at(-1);

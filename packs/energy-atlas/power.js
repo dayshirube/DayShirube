@@ -136,7 +136,7 @@ const openPower=(()=>{
 
   function draw() {
     const price=layer==="price", plants=layer==="plants", empty=price&&!index;
-    $("powerNone").innerHTML=empty?noData("卸価格がまだありません","エネルギー図鑑の卸価格を取り込んで"):"";
+    $("powerNone").innerHTML=empty?noData("卸価格がまだありません","エネルギーマップの卸価格を取り込んで"):"";
     $("powerGrid").hidden=empty;
     for(const id of ["powerMonth","powerDay","powerSpan"]) $(id).hidden=!price||empty;
     if(span==="month") $("powerDay").hidden=true;

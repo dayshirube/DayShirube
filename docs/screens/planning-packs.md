@@ -30,6 +30,6 @@
 
 [パックの説明](../../packs/ai-burden/README.md)
 
-### エネルギー図鑑（標準パック）
+### エネルギーマップ（標準パック）
 
 [パックの説明](../../packs/energy-atlas/README.md)

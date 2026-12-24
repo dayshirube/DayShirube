@@ -35,7 +35,7 @@ async function openWorld() {
   try {
     const [early,late]=await Promise.all(["elec-2000","elec-2013"].map(key=>DayShirube.call("store.get",{group:"world",key})));
     if(!early||!late) {
-      $("world").innerHTML=noData("世界のデータがまだありません","エネルギー図鑑の世界のデータを取り込んで");
+      $("world").innerHTML=noData("世界のデータがまだありません","エネルギーマップの世界のデータを取り込んで");
       return;
     }
     const elec={};

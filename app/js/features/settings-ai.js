@@ -16,7 +16,10 @@ function settingsAI(a, prefs, chat) {
 
 const aiDetailBtn = (id, label = tr("詳細")) => `<button type="button" class="btn sm" data-ai-conn="${esc(id)}">${esc(label)}</button>`;
 
-const aiConnIcon = (id) => `<img src="brand/${id === "bridge-ai" ? "bridge-64" : id === "claude-api" ? "claude" : esc(id)}.png" alt="" width="26" height="26">`;
+// Letters instead of the makers' logos: their guidelines ask for permission before a product shows the logo.
+const AI_MARKS = { claude: "Cl", "claude-api": "Cl", codex: "Cx", antigravity: "Ag" };
+const aiConnIcon = (id) => (id === "bridge-ai" ? `<img src="brand/bridge-64.png" alt="" width="26" height="26">`
+  : `<span class="ai-mark" aria-hidden="true">${esc(AI_MARKS[id] || String(id).slice(0, 2))}</span>`);
 
 function aiConnCards(a) {
   const by = Object.fromEntries(a.agents.map((x) => [x.id, x]));

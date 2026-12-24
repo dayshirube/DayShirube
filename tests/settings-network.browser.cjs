@@ -32,6 +32,8 @@ const launchChromium = require('./browser-launch.cjs');
     assert.ok(await table('auto').count() >= 5);
     assert.ok(await table('press').count() >= 8);
     assert.ok(await table('link').count() >= 8);
+    const osm = table('press').filter({ hasText: 'tile.openstreetmap.org' }).locator('.net-terms').first();
+    assert.equal(await osm.getAttribute('href'), 'https://operations.osmfoundation.org/policies/tiles/');
     assert.match(await table('auto').first().innerText(), /アプリの更新の確認[\s\S]*6時間ごと[\s\S]*api\.github\.com[\s\S]*なし/);
     if (shots) await page.screenshot({ path: shots + '/settings-network.png', fullPage: true });
 
@@ -80,6 +82,12 @@ const launchChromium = require('./browser-launch.cjs');
     if (shots) await page.screenshot({ path: shots + '/settings-network-narrow.png', fullPage: true });
     await page.locator('.ds-switch:has([data-network-quiet])').click();
     await page.waitForFunction(() => D.quiet_network === false && !NETWORK.saving);
+    await page.setViewportSize({ width: 1200, height: 900 });   // no logos of the AI makers, only letters
+    await page.goto(origin + '/#/settings?tab=ai');
+    await page.locator('.ai-mark').first().waitFor();
+    assert.deepEqual([...new Set(await page.locator('.ai-mark').allInnerTexts())].filter(x => !['Cl', 'Cx', 'Ag'].includes(x)), []);
+    assert.deepEqual(await page.$$eval('.int-icon img', xs => xs.filter(x => !x.src.includes('/brand/bridge-')).map(x => x.src)), []);
+    if (shots) await page.screenshot({ path: shots + '/settings-ai-marks.png' });
     assert.deepEqual(errors, []);
     console.log('settings network: ok');
   } finally { await browser.close(); }

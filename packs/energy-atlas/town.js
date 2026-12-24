@@ -44,7 +44,7 @@ const openTown=(()=>{
       const [towns,past,...plants]=await Promise.all([...["towns","history","plants-wind","plants-other","plants-solar"].map(get),typeof TOWNS==="undefined"?script("townmap.js"):null]);
       plants.pop();
       if(!towns||!past||plants.some(p=>!p)) {
-        box.innerHTML=noData("町のデータがまだありません","エネルギー図鑑の町のデータを取り込んで");
+        box.innerHTML=noData("町のデータがまだありません","エネルギーマップの町のデータを取り込んで");
         return;
       }
       data={...towns,past,listed:plants[0].date,plants:plants.flatMap(p=>p.rows).sort((a,b)=>b[2]-a[2])};

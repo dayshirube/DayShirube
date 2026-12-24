@@ -6,16 +6,6 @@ DayShirube 本体は MIT ライセンスです（[LICENSE](LICENSE)）。DayShir
 
 DayShirube is licensed under the MIT License. It bundles the third-party software listed below, each distributed under its own license.
 
-## AI 接続カードのアイコン
-
-各アイコンの権利は各社に帰属します。接続先を示すために、公式サイトの画像データを改変せずに表示しています。社外配布に必要な許可の取得状況は未確認です。
-
-| アイコン | 権利者 | 公式サイトの画像 | 利用条件 |
-|---|---|---|---|
-| `app/brand/claude.png` | Anthropic, PBC | [Claude Code ドキュメントのファビコン](https://code.claude.com/docs/mintlify-assets/_mintlify/favicons/claude-code/pLsy-mRpNksna2sx/_generated/favicon/android-chrome-192x192.png) | [Anthropic Trademark Guidelines](https://www.anthropic.com/legal/trademark-guidelines) |
-| `app/brand/codex.png` | OpenAI | [Codex 製品ページのアイコン](https://images.ctfassets.net/kftzwdyauwt9/YgXvGzKvVcDvpJGOFyroe/777616dd860276400c9c955688dce373/codex-app.png.png) | [OpenAI Design Guidelines](https://openai.com/brand/) |
-| `app/brand/antigravity.png` | Google LLC | [Antigravity プレス素材のカラーアイコン](https://antigravity.google/assets/image/brand/antigravity-icon__full-color.png) | [Google 製品アイコンのガイドライン](https://about.google/brand-resource-center/brand-elements/#product-icons) |
-
 ## 画面のアイコン
 
 `app/js/core/icons.js` の後半（「From Lucide」の印から後）のアイコンは [Lucide](https://lucide.dev)（v1.31.0）の形を写したものです。ISC ライセンス。ライセンス文は `app/vendor/lucide.LICENSE.txt`。
@@ -38,7 +28,7 @@ DayShirube is licensed under the MIT License. It bundles the third-party softwar
 | `app/assets/human/`（人体モデル） | [MakeHuman Team](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) | [CC0 1.0 Universal](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) | 三角形への分割と数値の圧縮 |
 | `packs/wardrobe/assets/`（見本の服と人物） | DayShirube がこのパックのために生成した画像 | 本体と同じ | なし |
 
-エネルギー図鑑が、頼まれたときに提供元から取り込むデータ（配布物には入っていません）の出典と条件は、`packs/energy-atlas/README.md` の「データの出典」にあります。
+エネルギーマップが、頼まれたときに提供元から取り込むデータ（配布物には入っていません）の出典と条件は、`packs/energy-atlas/README.md` の「データの出典」にあります。
 
 ## Windows 単体用 ZIP のランタイム
 

@@ -54,7 +54,7 @@ const openLands=(()=>{
     box.innerHTML=`<div class="landPair" id="landWait"><div class="ds-card">${DSUI.loading("area")}</div><div class="ds-card">${DSUI.loading("area")}</div></div>`;
     try {
       const got=await DayShirube.call("store.get",{group:"balance",key:"lands"});
-      if(!got) {box.innerHTML=noData("ほかの国のデータがまだありません","エネルギー図鑑の各国のエネルギーの流れを取り込んで");return;}
+      if(!got) {box.innerHTML=noData("ほかの国のデータがまだありません","エネルギーマップの各国のエネルギーの流れを取り込んで");return;}
       await Promise.all(pair.map(load));
       index=got.lands.map(([iso])=>iso);
       year=years().at(-1);

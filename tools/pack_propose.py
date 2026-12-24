@@ -26,6 +26,7 @@ import pack_publish
 import pack_publish_approval
 import pack_publish_github as github
 import pack_remix
+import pack_sources
 import packs
 
 OFFICIAL = "dayshirube/packs"
@@ -84,6 +85,7 @@ def problems(candidate: Path, manifest: dict) -> list[str]:
         if f.stat().st_size > MAX_FILE:
             out.append(f"512KB を超えるファイルです: {rel}")
     import pack_lint
+    out += pack_sources.problems(candidate, manifest)
     out += pack_lint.frame_escape_problems(candidate)
     out += pack_lint.ai_problems(candidate, manifest.get("network") or [])
     return out
@@ -199,7 +201,7 @@ def _fork_url(fork: str) -> str:
     return f"https://github.com/{fork}.git"
 
 
-def _body(record: dict, approval: dict, review: dict, files: int, extra: dict) -> str:
+def _body(record: dict, approval: dict, review: dict, files: int, extra: dict, sources: list[str] = ()) -> str:
     perms = "・".join(record.get("permissions") or []) or "なし"
     ai = "・".join(f"`{x}`" for x in review.get("ai_files") or []) or "なし"
     kind = {"skin": "着せ替え", "customization": "値の派生"}.get(record.get("kind"), "画面")
@@ -218,6 +220,7 @@ def _body(record: dict, approval: dict, review: dict, files: int, extra: dict) -
         lines += [f"- `{path}{':' + str(line) if line else ''}` {why}" for path, line, why in findings]
         lines += [f"- 自動で点検できなかったファイル: `{path}`" for path in unchecked]
         lines.append("")
+    lines += sources
     lines.append("DayShirube の「みんなに公開を申請」から送りました。審査の観点は CONTRIBUTING.md の「審査で見ること」です。")
     return "\n".join(lines) + "\n"
 
@@ -335,7 +338,8 @@ def propose(ws: Path, pack_id: str, candidate_id: str) -> dict:
                                push_url=_fork_url(fork), extra_files=extra, before_push=unchanged)
         files = sum(1 for f in snapshot.rglob("*") if f.is_file())
     title = f"Publish pack {pack_id} v{record['version']}"
-    pr = _pull_request(upstream, login, sent["branch"], title, _body(record, approval, report.get("review") or {}, files, extra))
+    pr = _pull_request(upstream, login, sent["branch"], title, _body(record, approval, report.get("review") or {}, files, extra,
+                                                                  pack_sources.table(manifest)))
     result = {"pack": pack_id, "candidate": candidate_id, "version": record["version"], "url": pr["url"], "number": pr["number"],
               "fork": fork, "branch": sent["branch"], "commit": sent["commit"], "sha256": approval["sha256"],
               "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "reused": pr["reused"]}
