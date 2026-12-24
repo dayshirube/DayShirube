@@ -162,6 +162,7 @@ PREFS = {
     "review_notify_at": (str, "棚卸を知らせる時刻"),
     "gcal_push": (bool, "時間割を Google カレンダーへ書き出す"),
     "gcal_memo": (bool, "スマホのカレンダーの「メモ …」を取り込む"),
+    "plan_draft": (bool, "計画がない日は時間割の下書きを作る"),
     "auto_worklog": (bool, "AI が作業ログを自動で記録する"),
     "pack_welcome": (bool, "パックの使い始めを AI が手伝う"),
     "chat_mode": (str, "新しい会話の許可"),
@@ -175,7 +176,7 @@ PREFS = {
     "skill_seed": (bool, "合うスキルが無かった依頼から、新しいスキルの案を作る"),
 }
 
-PREFS_ON = {"outside_guard", "pack_welcome", "notify_sound", "notify_review"}
+PREFS_ON = {"plan_draft", "outside_guard", "pack_welcome", "notify_sound", "notify_review"}
 REVIEW_AT = re.compile(r"(?:1[2-9]|2[0-3]):[0-5]\d")   # 棚卸を時刻で知らせるとき（その日のうち。tools/parts/19_plan_notify.py と同じ）
 CHAT_MODES = ("safe", "auto")   # 新しい会話の許可。safe＝データの変更は確認（使い始めはこちら）・auto＝おまかせ
 ASK_MODES = ("draft", "send")   # 画面のボタンから AI に頼むとき。draft＝下書きに入れる・send＝すぐ送る

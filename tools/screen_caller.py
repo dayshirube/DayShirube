@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 # Approvals and secrets, and what could be used instead of an approval: starting a chat with wider permissions,
 # running a command in the terminal, approving for a bot, adding a phone, turning a check off.
 GUARDED = {"/api/chat", "/api/bots", "/api/secrets", "/api/passwords", "/api/extensions/review", "/api/terminal",
-           "/api/remote", "/api/settings"}
+           "/api/remote", "/api/routines", "/api/settings"}
 REFUSED = "この操作は、DayShirube の画面からだけできます（ブラウザは「アプリケーション」フォルダに入れてください）"
 AI = {"claude", "codex", "agy"}
 TOOLS = re.compile(r"(node|node_repl|bun|deno|python[\d.]*|ruby|perl|curl|wget|bash|zsh|sh)", re.I)

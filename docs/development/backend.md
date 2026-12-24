@@ -62,6 +62,7 @@
 | `cloud_link.py` | PC から DayShirube Cloud の入口に WebSocket でつなぎっぱなしにする（コードでの結びつけ・PC 用の鍵の保管・つなぎ直し）。受け渡しは `relay_link.py` の部品を使う |
 | `relay_link.py` | PC から外向きにつなぐ最小限の WebSocket と、届いた依頼を `remote.py` に渡す受け渡し・つなぎ直し（`cloud_link.py`・`slack_link.py` が使う。Azure Relay でつなぐ方法は外した） |
 | `bots.py` `slack_link.py` | AI bot（定義・いつ動くか・読むだけの実行・受信箱・案の承認）と、その Slack の出入り口（Socket Mode。`docs/bots.md`） |
+| `routines.py` | 自動で始める仕事（パックの宣言・日時の判定・結果の記録。`docs/routines.md`） |
 | `spare_queue.py` | 空いたらやる（余りそうな週の枠で、読むだけの仕事を動かす。`docs/spare.md`） |
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
@@ -85,6 +86,7 @@
 | `26_pcsync.py` | PC 間の同期を、自動コミット（送り出し）・serve（起動時と数分おきの取り込み）・`tasks.py pcsync` につなぐ。パスの読み替え `local_path` |
 | `27_bots.py` | AI bot を serve の裏の実行（30秒ごと）・`/api/bots`・`tasks.py bots`・Slack の DM への返事につなぐ（中身は `tools/bots.py`・`tools/slack_link.py`） |
 | `38_spare_queue.py` | 空いたらやるを serve の裏の実行（1分ごと）・`/api/spare`・`tasks.py spare` につなぐ（中身は `tools/spare_queue.py`） |
+| `42_routines.py` | 自動で始める仕事を serve の裏の実行（1分ごと）・`/api/routines`・`tasks.py routines` につなぐ（中身は `tools/routines.py`） |
 | `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |

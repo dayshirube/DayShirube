@@ -1,4 +1,4 @@
-/* Bridge — 設定（#/settings）。左の欄（一般・アカウント・通知・AI・連携・スマホ）で切り替える。選んだ欄は #/settings?tab=… に残す。
+/* Bridge — 設定（#/settings）。左の欄（一般・アカウント・通知・AI・自動・連携・スマホ）で切り替える。選んだ欄は #/settings?tab=… に残す。
  * 一般＝表示言語とプロフィール、通知、AI＝DayShirube AI（API キーと代金・使える量の枠）と使える AI。アカウント（プラン）は settings-account.js、連携は settings-integrations.js、スマホは settings-remote.js。サーバーは tools/settings.py。
  * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
 "use strict";
@@ -14,7 +14,7 @@ async function loadSettings(force = false) {
 }
 
 // 設定の欄（左の並び。狭い画面では上）。選んだ欄は URL に残し、読み直しても同じ欄を開く
-const SET_TABS = [["general", "一般", "sliders"], ["look", "見た目", "palette"], ["projects", "プロジェクト", "folder"], ["account", "アカウント", "user"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "bell"], ["ai", "AI", "spark"], ["integrations", "連携", "link"], ["remote", "スマホ", "phone"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "help"], ["about", "アプリ情報", "info"]];
+const SET_TABS = [["general", "一般", "sliders"], ["look", "見た目", "palette"], ["projects", "プロジェクト", "folder"], ["account", "アカウント", "user"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "bell"], ["ai", "AI", "spark"], ["auto", "自動", "clock"], ["integrations", "連携", "link"], ["remote", "スマホ", "phone"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "help"], ["about", "アプリ情報", "info"]];
 const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1] || "").get("tab"); return SET_TABS.some(([k]) => k === t) ? t : "general"; };
 
 function viewSettings() {   // 画面の題は上の帯に出るので、見出しの行は作らない
@@ -41,6 +41,7 @@ function settingsBody(tab) {
   if (!s?.ai) return lang + loadingShape("form");
   if (tab === "notify") return settingsNotify(s.prefs);
   if (tab === "ai") return settingsAI(s.ai, s.prefs, s.chat);
+  if (tab === "auto") return settingsAuto(s.prefs);   // settings-auto.js
   if (tab === "integrations") return typeof settingsIntegrations === "function" ? settingsIntegrations(s.prefs) : "";   // settings-integrations.js
   return lang + settingsProfile(s.profile);
 }

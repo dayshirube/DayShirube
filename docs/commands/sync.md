@@ -36,7 +36,7 @@ python3 ~/Developer/bridge/tools/setup.py ~/Developer/bridge-workspace --join <U
 |---|---|
 | clone | ワークスペースが無ければ clone する。既にあって別のリモートなら、何もせずに止める |
 | 認証の確認 | 入力を求めない形で取り込みを試す（裏の同期と同じ条件）。だめなら `gh auth setup-git` を案内して止める |
-| `data/local.yaml` | 無ければ `skip: [gcal_memo, gcal_push, recurring, plan_draft]` を書く（1台目と二重に動かさない） |
+| `data/local.yaml` | 無ければ `skip: [gcal_memo, gcal_push, recurring, plan_draft, routines]` を書く（1台目と二重に動かさない） |
 | つなぐ | `--link` と同じ（本体へのリンク・`~/.config/bridge/home`） |
 | 切り替えの知らせ | 前のワークスペースがあれば、その場所を出す（前のデータは残る） |
 | 自動起動 | WSL の `bridge-serve` が前のワークスペースを指していれば、付け替える |
@@ -50,7 +50,7 @@ python3 ~/Developer/bridge/tools/setup.py ~/Developer/bridge-workspace --join <U
 | その PC に無いフォルダ | 登録だけ残り、資料の一覧などには出ない（エラーにはしない） |
 | 片方でしか動かない拡張 | `extension.yaml` に `os: mac`（`wsl`・`linux`・`windows`）を書くと、合わない PC では読み込まない |
 | PC ごとに入れ直すもの | Google カレンダーの認証（`tasks.py gcal auth`）、Python の部品、Git の認証（裏で送り出すので、聞かれずに push できること）、画面の開き方（WSL はショートカット・自動起動、Mac は `setup.py --mac-launcher`） |
-| 2台で serve を同時に動かす | 同じ自動の処理を両方でしないように、片方の `data/local.yaml` に `skip: [gcal_memo, gcal_push, recurring, plan_draft]`（スマホのメモの取り込み・カレンダーへの書き出し・定常タスクの自動生成・計画の自動下書きを、その PC では止める）。定常タスクは、作る前にほかの PC の変更を取り込むので、同時でなければ二重にはならない |
+| 2台で serve を同時に動かす | 同じ自動の処理を両方でしないように、片方の `data/local.yaml` に `skip: [gcal_memo, gcal_push, recurring, plan_draft, routines]`（スマホのメモの取り込み・カレンダーへの書き出し・定常タスクの自動生成・計画の自動下書きを、その PC では止める）。定常タスクは、作る前にほかの PC の変更を取り込むので、同時でなければ二重にはならない |
 | 自動を止める | `data/profile.yaml` の `sync.auto: false`（手で `pcsync now`） |
 | 外へのバックアップとの関係 | リモートがあるリポジトリは、リモートが外の写しなので `offsite` の対象から外れる |
 

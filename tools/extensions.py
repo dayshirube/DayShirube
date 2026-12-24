@@ -66,6 +66,7 @@ def list_extensions(workspace: Path) -> list[dict]:
                 "scripts": _files(m.get("scripts")), "styles": _files(m.get("styles")),
                 "api": (d / "api.py").exists(), "api_version": int(m.get("api_version") or 1),   # not written = made for the first version
             })
+            rec["background"] = m.get("background") is True   # works while the app is open, so Settings > Automatic lists it
             parents = m.get("extends")   # extends: <pack id> or a list — an add-on of that pack; runs only while it is on
             parents = [parents] if isinstance(parents, str) else parents if isinstance(parents, list) else []
             rec["extends"] = [str(x) for x in parents if ID_RE.match(str(x))]

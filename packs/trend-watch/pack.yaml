@@ -2,11 +2,24 @@ id: trend-watch
 category: learn
 name: 毎日のトレンド
 description: 仕事・興味・世の中・寄り道の4つの記事を図や出典つきで読み、気になる点を AI に質問できます。
-version: "1.0.1"
+version: "1.1.0"
 icon: "M3 4v16h18M6 15l5-5 4 3 6-7m-4 0h4v4"
 screens:
   - {route: trend-watch, title: 毎日のトレンド, file: index.html, group: info}
 permissions: [records]
+routines:
+  - id: today
+    title: 今日の号を作る
+    note: ウェブで調べて4つの記事を書きます。AI の枠を使います。
+    when: {every: daily, at: "07:00"}
+    done: {file: "data/trend-watch/editions/index.js", has: '"date": "{date}"'}
+    ask: |
+      今日（{date}）の「毎日のトレンド」の号を作ってください。
+      - 手順: 標準パックの trend スキル（SKILL.md）に従う
+      - 仕事の枠は、今日の計画 data/daily/{date}.md があれば、そのゴールに関係する話を優先する
+      - 保存先: data/trend-watch/editions/{date}/ に edition.js と写真・動画（号の一覧は検査が書き直す）
+      - 完了の条件: 号の検査 `python3 tools/tasks.py trends check {date}` が「合格」になり、4件（仕事・興味・世の中・寄り道）すべてに、実際に開いて確かめた出典が付いている
+      - 終わったら、4件の題を1行ずつ報告する
 talk:
   - {say: "今日のトレンドを作って", then: "今日の予定と関心に合わせて、出典と図のある4記事をまとめます。"}
   - {say: "この記事の仕組みを教えて", then: "記事と資料を確認し、回答と出典を記事の深掘りに残します。"}

@@ -658,6 +658,11 @@ def serve(port: int = 8765) -> None:
                     self._json(200, notify_status())
                 elif u.path == "/api/bots":   # AI の bot の一覧・受信箱（?bot=<id> でその bot との会話も）（parts/27_bots.py）
                     self._json(200, bots_status((q.get("bot") or [None])[0]))
+                elif u.path == "/api/routines":   # work that starts by itself (parts/42_routines.py)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        self._json(200, routines_status())
                 elif u.path == "/api/spare":   # work for spare quota (parts/38_spare_queue.py)
                     self._json(200, spare_status())
                 elif u.path == "/api/work":   # what is running now and what finished today (tools/work_now.py)
@@ -2194,6 +2199,14 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, slack_api(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/routines":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, routines_action(req))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/spare":
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -2572,6 +2585,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         import cli_updates
         threading.Thread(target=cli_updates.loop, args=(GEN,), name="cli-updates", daemon=True).start()
+        threading.Thread(target=routines_loop, name="routines", daemon=True).start()   # work the person turned on in Settings > Automatic (parts/42_routines.py)
         threading.Thread(target=spare_loop, name="spare-queue", daemon=True).start()   # read-only work on quota about to expire (parts/38_spare_queue.py)
         threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()
         import github_watch

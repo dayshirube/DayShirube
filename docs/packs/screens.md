@@ -37,6 +37,8 @@ cards:                        # 今日の画面に出す小さな欄（枠の中
   - {slot: today.personal.side, title: あいさつ, file: card.html, height: 150}   # slot: today.top・today.side・today.personal・today.personal.side。height: 60〜480
 talk:                         # 説明の「話すとこうなる」（3つまで）。say: チャットでの一言 / then: AI がすること / shot: 結果の画面（パックのフォルダの png・jpg・webp・gif。任意）
   - {say: "今週の動画を探して", then: "字幕のある動画を3本選び、「動画」に並べます", shot: docs/videos.webp}
+routines:                     # 「設定 → 自動」で本人が入れられる AI の仕事（3件まで。書き方は docs/routines.md）
+  - {id: today, title: 今日の分を作る, when: {every: daily, at: "07:00"}, done: "data/x/{date}.json", ask: "今日（{date}）の分を作ってください"}
 permissions: [tasks]          # tasks: タスクと大枠を読む / network: 通信（network: に宛先）
 network: [https://api.example.com]
 ```

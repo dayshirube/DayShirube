@@ -21,6 +21,7 @@ import json
 import developer_profile
 from contained_paths import check_tree, child, linked
 import pack_lineage
+import routines
 import yaml
 
 APP = Path(__file__).resolve().parent.parent
@@ -308,7 +309,7 @@ def _record(d: Path, official: bool, enabled: bool, official_ids: set, *,
                     "cards": [] if privileged else _cards(d, m.get("cards")),
                     "network": [] if official else [str(x) for x in (m.get("network") or []) if URL_RE.match(str(x))],
                     "ai_text": "" if official else _ai_text(d),
-                    "readme": _readme(d), "talk": _talk(d, m.get("talk")),
+                    "readme": _readme(d), "talk": _talk(d, m.get("talk")), "routines": routines.declared(m.get("routines")),
                     "history": pack_lineage.history(d), "sharing": pack_lineage.sharing(m, official or pack_lineage.official_catalog(m)),
                     "swatch": [str(x) for x in (m.get("swatch") or []) if re.fullmatch(r"#[0-9a-fA-F]{6}", str(x))][:4],
                     "harness": (d / "harness.yaml").is_file(), "dir": str(d),

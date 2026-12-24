@@ -220,6 +220,18 @@ When a weekly allowance renews within 24 hours and some is likely to be left, su
 
 After checking a result, you can rate its quality separately from whether you use it. **Performance** under usage compares results by type of work. Enter your monthly fee, extra charges and what one useful result is worth to estimate how much of the cost the spare allowance earned back over the last 14 days.
 
+## Start work automatically on set days
+
+Turn on an item in [Settings → Auto](#/settings?tab=auto) and AI starts it at the time you choose. For example, it can make today’s issue of Daily Trends every morning.
+
+- **Repeat** can be daily, workdays, chosen weekdays or monthly.
+- If DayShirube was closed at that time, the work starts after you next open it. Daily work is not made for days that have passed.
+- Under **AI settings**, choose the AI, model and depth. The work uses your AI allowance.
+- To try it now, press the play icon. The result is kept in a new chat.
+- Operations that need your approval are not done. If a run fails, the reason appears on the same page.
+
+You can also ask in the chat: “Make Daily Trends automatically at 6 on workdays.”
+
 ## Use spare allowance for research
 
 Research and reviews that aren’t urgent can run by themselves when a weekly allowance is likely to be left over. Say “review this when there’s quota to spare,” or add it to **When quota is spare** in [AI Agents](#/claude?tab=queue).
