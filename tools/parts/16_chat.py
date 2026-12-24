@@ -595,10 +595,12 @@ def chat_agents(agent_ids=None) -> list[dict]:
         model_provider = provider
         if provider == "bridge-ai":
             from bridge_ai import personal_key
-            from bridge_ai_agent import MODEL
+            import ai_priority
             local_bridge = bool(personal_key(ROOT))
             model_provider = "codex-api" if local_bridge else None
-            row["default_model"] = MODEL if local_bridge else None
+            row["default_model"] = ai_priority.DEFAULT if local_bridge else None
+            if local_bridge:
+                models.update(ai_priority.PRIORITIES)
         for model in (conf.get(model_provider) or {}).get("models") or []:
             if provider == "bridge-ai" and not agents.BridgeAI.supports_model(model):
                 continue

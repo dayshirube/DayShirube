@@ -152,6 +152,11 @@ for (const [key, [en, ...rest]] of Object.entries({
   "要約・タスク整理": ["Summaries and task organization", "摘要与任务整理", "摘要與任務整理", "요약 및 작업 정리", "Tóm tắt và sắp xếp nhiệm vụ", "Resúmenes y organización de tareas", "Resumos e organização de tarefas", "Zusammenfassungen und Aufgabenplanung", "Synthèse et organisation des tâches"],
   "温存": ["Conserve quota", "节省额度", "節省額度", "한도 절약", "Tiết kiệm hạn mức", "Ahorrar cuota", "Economizar cota", "Kontingent schonen", "Économiser le quota"],
   "バランス": ["Balanced", "均衡使用", "均衡使用", "균형 있게 사용", "Cân bằng", "Equilibrado", "Equilibrado", "Ausgewogen", "Équilibré"],
+  "節約": ["Saver", "节省", "節省", "절약", "Tiết kiệm", "Ahorro", "Economia", "Sparsam", "Économie"],
+  "正確さ": ["Accurate", "准确", "準確", "정확도", "Chính xác", "Precisión", "Precisão", "Genau", "Précision"],
+  "安い AI だけ。抜けが少し増えます": ["Low-cost AI only. May miss a little more", "仅用低价 AI。遗漏会略有增加", "僅用低價 AI。遺漏會略有增加", "저렴한 AI만 사용. 누락이 조금 늘어납니다", "Chỉ dùng AI giá rẻ. Có thể sót nhiều hơn một chút", "Solo IA económica. Puede omitir algo más", "Só IA de baixo custo. Pode omitir um pouco mais", "Nur günstige KI. Übersieht etwas mehr", "IA économique seule. Un peu plus d'oublis"],
+  "仕事に合わせて AI を使い分けます": ["Picks the AI to suit the task", "根据任务选用 AI", "依工作選用 AI", "작업에 맞춰 AI를 나누어 사용합니다", "Chọn AI tùy theo công việc", "Elige la IA según la tarea", "Escolhe a IA conforme a tarefa", "Wählt die KI je nach Aufgabe", "Choisit l'IA selon la tâche"],
+  "正確な AI だけ。費用は高くなります": ["Accurate AI only. Costs more", "仅用准确的 AI。费用更高", "僅用準確的 AI。費用較高", "정확한 AI만 사용. 비용이 더 듭니다", "Chỉ dùng AI chính xác. Tốn nhiều chi phí hơn", "Solo IA precisa. Cuesta más", "Só IA precisa. Custa mais", "Nur genaue KI. Kostet mehr", "IA précise seule. Coûte plus cher"],
   "積極活用": ["Maximize usage", "充分利用额度", "充分運用額度", "한도 최대 활용", "Tận dụng hạn mức", "Aprovechar la cuota", "Aproveitar a cota", "Kontingent ausschöpfen", "Optimiser l’utilisation du quota"],
   // packs/browser/bookmarks.js and tabs.js
   "解除": ["Remove folder", "移除文件夹", "移除資料夾", "폴더 해제", "Bỏ thư mục", "Quitar carpeta", "Remover pasta", "Ordner entfernen", "Retirer le dossier"],

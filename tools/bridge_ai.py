@@ -17,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import ai_priority
 import chat_approve
 import cloud_link
 import bridge_ai_agent
@@ -133,13 +134,17 @@ def cloud_agent(ws: Path, cwd: Path, conf: dict, s: dict, message: str, system: 
 
 
 def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | None, system: str, *,
-          key: str = "", relay: dict | None = None, speed: str = "default") -> int:
+          key: str = "", relay: dict | None = None, speed: str = "default", fallback: str | None = None,
+          extra: dict | None = None, prompt: str | None = None) -> int:
+    """fallback: another model to start over with when this one fails before changing anything.
+    extra: usage already spent on this request, added to the reported total.
+    prompt: what the AI is asked, when it differs from the message kept in the conversation."""
     items = list(s.get("agent_items") or [])
     sess = {"items": items}
-    prompt = message
+    prompt = request = prompt or message
     history_start = s.get("agent_history_length", len(s["history"])) if items else 0
     if history := _recap(s["history"][history_start:]):
-        prompt = f"Recent conversation:\n{history}\n\nCurrent request:\n{message}"
+        prompt = f"Recent conversation:\n{history}\n\nCurrent request:\n{request}"
     approve = None if mode == "auto" else chat_approve.ask_via_env
     model = model or bridge_ai_agent.MODEL
     usage = {}
@@ -147,12 +152,18 @@ def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | No
     result = None
     error = None
     detail = None
+    edited = []
+
+    def on_edit(paths: list[str]) -> None:
+        edited.extend(paths)
+        _emit_edits(paths)
+
     if relay is None:
         emit({"k": "init", "session": s["id"], "model": model})
     try:
         result = bridge_ai_agent.run_turn(ws, cwd, sess, prompt, system=system, key=key, model=model,
                                           relay=relay, approve=approve, usage=usage, speed=speed,
-                                          on_edit=_emit_edits if relay is None else None,
+                                          on_edit=on_edit if relay is None else None,
                                           language=os.environ.get("DAYSHIRUBE_REPLY_LANGUAGE", "ja"))
     except cloud_link.Unsupported:
         raise
@@ -171,8 +182,11 @@ def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | No
         cost = None if unknown else round(amount, 6)
         oneshot.record(ws / ".bridge", {"job": "agent", "model": model, "u": tokens, "cost": cost,
                                         "sec": round(time.monotonic() - started, 1), "ok": result is not None})
-    reported = {"input_tokens": usage.get("input_tokens", 0), "output_tokens": usage.get("output_tokens", 0),
-                "cost_usd": cost}
+    reported = _add_usage({"input_tokens": usage.get("input_tokens", 0), "output_tokens": usage.get("output_tokens", 0),
+                           "cost_usd": cost}, extra)
+    if result is None and fallback and not edited:
+        emit({"k": "tool", "name": "振り分け", "text": f"{model} が答えられなかったので {fallback} で続けます"})
+        return agent(ws, cwd, s, message, mode, fallback, system, key=key, speed=speed, extra=reported)
     if result is None:
         emit({"k": "done", "ok": False, "exit_code": 1, "text": error, "usage": reported,
               **({"detail": detail} if detail else {})})
@@ -185,6 +199,38 @@ def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | No
     emit({"k": "text", "id": f"b{len(s['history'])}", "text": result["text"]},
          {"k": "done", "ok": True, "text": None, "usage": reported})
     return 0
+
+
+def _add_usage(a: dict, b: dict | None) -> dict:
+    if not b:
+        return a
+    costs = (a["cost_usd"], b["cost_usd"])
+    return {"input_tokens": a["input_tokens"] + b["input_tokens"], "output_tokens": a["output_tokens"] + b["output_tokens"],
+            "cost_usd": None if None in costs else round(sum(costs), 6)}
+
+
+def pair(ws: Path, cwd: Path, s: dict, message: str, mode: str, plan: dict, system: str, *, key: str) -> int:
+    """Two light AIs look into it separately and plan["model"] checks where they differ. Without both answers, plan["fallback"] does it alone."""
+    history = _recap(s["history"])
+    prompt = f"Recent conversation:\n{history}\n\nCurrent request:\n{message}" if history else message
+    rows = ai_priority.drafts(ws, cwd, prompt, system=system, key=key, emit=emit,
+                              language=os.environ.get("DAYSHIRUBE_REPLY_LANGUAGE", "ja"))
+    spent = None
+    for row in rows:
+        u = row["usage"]
+        cached, written = u.get("cached_tokens", 0), u.get("cache_write_tokens", 0)
+        tokens = [max(u.get("input_tokens", 0) - cached - written, 0), u.get("output_tokens", 0), cached, written]
+        amount, unknown = codex_api.cost({row["model"]: tokens}, bridge_ai_quota.profile_prices(ws))
+        cost = None if unknown else round(amount, 6)
+        oneshot.record(ws / ".bridge", {"job": "agent", "model": row["model"], "u": tokens, "cost": cost,
+                                        "sec": row["sec"], "ok": row["text"] is not None})
+        spent = _add_usage({"input_tokens": u.get("input_tokens", 0), "output_tokens": u.get("output_tokens", 0), "cost_usd": cost}, spent)
+    if not all(row["text"] for row in rows):
+        emit({"k": "tool", "name": "振り分け", "text": f"2人の答えがそろわなかったので {plan['fallback']} で続けます"})
+        return agent(ws, cwd, s, message, mode, plan["fallback"], system, key=key, extra=spent)
+    emit({"k": "tool", "name": "振り分け", "text": f"2人の答えを比べ、食い違う所を {plan['model']} が確かめます"})
+    return agent(ws, cwd, s, message, mode, plan["model"], system, key=key, extra=spent,
+                 prompt=ai_priority.settle_prompt(message, rows))
 
 
 def _cloud_turn(ws, cwd, conf, session, message, system, mode, legacy_message) -> int:
@@ -248,28 +294,46 @@ def main() -> int:
     light = bool(q and q["over"])   # 枠を使い切ったら、止めずに軽いモデルで続ける
     if light:
         emit({"k": "tool", "name": "使える量の枠", "text": f"このPCの予算目安（${q['total_usd']:g}）に達したので、軽いモデル（{q['light_model']}）で続けます。予算目安は設定の「AI」で変更できます"})
-    one_model = bridge_ai_quota.LIGHT_MODEL if light else None
-    work_model = bridge_ai_quota.LIGHT_MODEL if light else a.model or bridge_ai_agent.MODEL
+    # A model picked by name does the work as is. Otherwise what the user puts first decides, by the kind of work.
+    priority = None if light else (a.model or ai_priority.DEFAULT)
+    if not ai_priority.is_priority(priority):
+        priority = None
+    one_model = bridge_ai_quota.LIGHT_MODEL if light or priority == ai_priority.SAVE else None
     try:
-        r = decide.route(ws, msg, _recap(s["history"], 4, 300))
+        r = decide.route(ws, msg, _recap(s["history"], 4, 300), kinds=ai_priority.KINDS if priority else None)
     except (RuntimeError, OSError, ValueError, vault_crypt.Unavailable, yaml.YAMLError) as ex:
         if isinstance(ex, decide.AuthenticationError) and (conf := cloud_connection(ws)):
             return _cloud_turn(ws, cwd, conf, s, msg, a.system, a.mode, legacy_message)
         r = {"route": "agent_work", "confidence": 0, "cost": 0, "sec": None, "error": str(ex)}
     conf = r.get("confidence") or 0
     route = r["route"] if conf >= MIN_CONFIDENCE else "agent_work"
-    how = f"1回で済ませる（{'Luna' if light else 'Terra'}）" if route in ("morning_plan", "quick_answer") else work_model
+    kind = r.get("kind") if (r.get("kind_confidence") or 0) >= ai_priority.MIN_CONFIDENCE else ai_priority.OTHER
+    if priority:
+        plan = ai_priority.choose(priority, kind, bridge_ai_agent.MODEL, ai_priority.haiku_ready(ws))
+    else:
+        plan = {"model": bridge_ai_quota.LIGHT_MODEL if light else a.model, "pair": False, "fallback": None}
+    work_model = "Luna と Haiku の2人" if plan["pair"] else plan["model"]
+    how = f"1回で済ませる（{'Luna' if one_model else 'Terra'}）" if route in ("morning_plan", "quick_answer") else work_model
     note = f"{ROUTE_LABEL.get(r['route'], r['route'])}（確信 {conf:.2f}）→ {how}" + ("・自信が低いのでエージェントへ" if route != r["route"] else "")
+    if priority:
+        topic = f"・{ai_priority.KIND_LABEL[kind]}" if kind in ai_priority.KIND_LABEL and route not in ("morning_plan", "quick_answer") else ""
+        note = f"{ai_priority.label(priority)}{topic}・{note}"
     emit({"k": "tool", "name": "振り分け", "text": note})
+
+    def work() -> int:
+        if plan["pair"]:
+            return pair(ws, cwd, s, msg, a.mode, plan, a.system, key=key)
+        return agent(ws, cwd, s, msg, a.mode, plan["model"], a.system, key=key, fallback=plan["fallback"])
+
     if route not in ("morning_plan", "quick_answer"):
-        return agent(ws, cwd, s, msg, a.mode, work_model, a.system, key=key)
+        return work()
     try:
         if route == "morning_plan":
             text, usage = morning(ws, one_model or PLAN_MODEL, language=language)
         else:
             text, usage = answer(ws, msg, s["history"], one_model or ANSWER_MODEL, language=language)
     except (RuntimeError, OSError, ValueError, vault_crypt.Unavailable, yaml.YAMLError):
-        return agent(ws, cwd, s, msg, a.mode, work_model, a.system, key=key)
+        return work()
     s["history"].extend([{"role": "user", "text": msg}, {"role": "assistant", "text": text}])
     _save(ws, s)
     emit({"k": "text", "id": f"b{len(s['history'])}", "text": text},

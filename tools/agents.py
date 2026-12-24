@@ -435,7 +435,7 @@ class BridgeAI(Agent):
     label = "DayShirube AI"
     cmd = "python3"
     install = "DayShirube Cloud に接続するか、個人の OpenAI API キーを登録してください。"
-    models = [("", "作業のモデル: 既定")]
+    models = [("", "作業のモデル: 既定")]   # with a personal key, tools/parts/16_chat.py adds ai_priority.PRIORITIES
     modes = [("safe", "許可: データの変更は確認"), ("auto", "許可: おまかせ（データの変更も自動）")]
     rules_file = "AGENTS.md"
     images = False
@@ -448,7 +448,8 @@ class BridgeAI(Agent):
 
     @staticmethod
     def supports_model(model):
-        return isinstance(model, str) and bool(re.fullmatch(
+        import ai_priority
+        return ai_priority.is_priority(model) or isinstance(model, str) and bool(re.fullmatch(
             r"(?:gpt-[56](?:\.\d+)?(?:-(?:luna|terra|sol|astra|mini|nano|pro))?|o[134](?:-mini|-pro)?)(?:-\d{4}-\d{2}-\d{2})?",
             model))
 

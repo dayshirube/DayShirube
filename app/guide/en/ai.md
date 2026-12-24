@@ -193,6 +193,14 @@ Set them for each chat in the message box. Set the defaults in [Settings → AI]
 
 - **Let it choose the model**. Claude Code uses Sonnet and Opus. Codex can choose Terra for simple requests. When it detects several steps, such as preparing a Daily Trends issue, it selects Sol even if the request is short. Automatic selection keeps Sol for the rest of that conversation.
 - **Go faster**: choose **Fast** from the lightning icon. **It uses more of your allowance or credits** (DayShirube AI costs twice the standard rate). In Claude Code, it’s available only with Opus.
+- **Choose what DayShirube AI puts first**. When you use your own OpenAI API key on your PC, pick one from the model menu.
+
+  | Choice | What it does |
+  |---|---|
+  | Saver | Uses low-cost AI only. May miss a little more |
+  | Balanced (default) | Low-cost AI for lookups with a definite answer, accurate AI for the rest |
+  | Accurate | Uses accurate AI only. Costs more |
+
 - **Shorten the list**: use **Visible models**.
 - **How many at once**: 1 to 8 for each AI. It starts at 4.
 
@@ -257,7 +265,7 @@ With **Research and verify with two AIs**, Claude Code and Codex read the same f
 
 ## DayShirube AI allowance and plans
 
-When you use your OpenAI API key on your PC, the default model for work is GPT‑6.1 Terra. You can select a configured work model in chat. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks.
+When you use your OpenAI API key on your PC, DayShirube AI uses GPT‑6 Luna or GPT‑6.1 Terra to suit the task. In chat, you can choose Saver, Balanced, Accurate, or a configured model. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks.
 
 See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
 

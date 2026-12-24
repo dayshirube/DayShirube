@@ -22,6 +22,15 @@ function chatDefaultOptions(options, defaultId, fallback = "既定") {
   return [["", name], ...options.filter(([id]) => id && id !== defaultId)];
 }
 
+// What DayShirube AI puts first (tools/ai_priority.py), offered in the model menu.
+const AI_PRIORITY_NOTE = {
+  "priority-save": "安い AI だけ。抜けが少し増えます",
+  "priority-balance": "仕事に合わせて AI を使い分けます",
+  "priority-accurate": "正確な AI だけ。費用は高くなります",
+};
+const aiDefaultModelNote = (agent) => AI_PRIORITY_NOTE[agent.chat_defaults?.model || agent.default_model]
+  || (agent.default_model ? "設定 → AI で既定を変更できます" : "依頼に応じて自動で選びます");
+
 function chatVisibleModels(agent, models, current) {
   const hidden = agent?.chat_defaults?.hidden_models || [];
   return models.filter(([id]) => !id || id === current || !hidden.includes(id));

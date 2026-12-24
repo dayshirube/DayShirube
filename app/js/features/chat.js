@@ -1681,7 +1681,7 @@ function pickMenuHtml(o) {
 function chatModelEffortHtml(agent, models, model, effort, pickerOptions) {
   const defaultNote = agent.chat_defaults ? "設定 → AI で既定を変更できます" : "AI の設定のまま";
   const modelPicker = chatPickHtml("model", models.some(([id]) => id === model) ? model : "", models,
-    { ...pickerOptions, notes: { ...CHAT_PICK.model.note, "": agent.id === "bridge-ai" ? "依頼に応じて自動で選びます" : defaultNote } });
+    { ...pickerOptions, notes: { ...CHAT_PICK.model.note, ...AI_PRIORITY_NOTE, "": agent.id === "bridge-ai" ? aiDefaultModelNote(agent) : defaultNote } });
   if (!agent.efforts) return modelPicker;
   const efforts = chatEffortOptions(agent, CHAT_EFFORT_LABEL);
   return modelPicker + chatPickHtml("effort", efforts.some(([id]) => id === effort) ? effort : "", efforts,

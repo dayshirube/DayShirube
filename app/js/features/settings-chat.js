@@ -19,6 +19,9 @@ function settingsChatModels(agent) {
   }
   const cli = catalog?.model || agent.default_model;
   if (cli && agent.id !== "claude" && !models.has(cli)) models.set(cli, cli);
+  if (AI_PRIORITY_NOTE[agent.default_model]) {
+    return chatDefaultOptions(Array.from(models, ([id, name]) => [id, chatModelLabel(id, name)]), agent.default_model);
+  }
   return [["", tr("自動で選ぶ")], ...Array.from(models, ([id, name]) => [id, chatModelLabel(id, name)])];
 }
 
@@ -32,7 +35,8 @@ function settingsChatDefaults(chat) {
       disabled: SETTINGS.saving, groups: [{ items: options.map(([key, name]) => ({
         attrs: `data-set-chat-default="${field}" data-agent="${esc(agent.id)}" data-v="${esc(key)}"`,
         name: tr(name), on: key === value,
-        note: field === "mode" ? tr(key ? chatModeNotes(agent)[key] || "" : "「新しい会話の許可」の共通設定を使います。")
+        note: field === "model" ? tr(AI_PRIORITY_NOTE[key || agent.default_model] || "")
+          : field === "mode" ? tr(key ? chatModeNotes(agent)[key] || "" : "「新しい会話の許可」の共通設定を使います。")
           : field === "speed" && key === "fast" ? tr(agent.fast_models ? "Opus の高速モード。追加の利用クレジットを消費します" : agent.id === "bridge-ai" ? "高速時のモデル単価は標準の2倍です" : CHAT_PICK.speed.note.fast) : "",
       })) }] });
   };
