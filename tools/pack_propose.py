@@ -56,8 +56,8 @@ def status() -> dict:
     return {"gh": True, "login": login}
 
 
-def problems(candidate: Path, manifest: dict) -> list[str]:
-    """What the catalog would refuse, found before anything is sent."""
+def problems(candidate: Path, manifest: dict, pack_id: str = "") -> list[str]:
+    """What the catalog would refuse, found before anything is sent. With pack_id, lines its maintainers have reviewed are let through."""
     out = []
     kind = manifest.get("kind")
     if manifest.get("listed") is False:
@@ -89,7 +89,7 @@ def problems(candidate: Path, manifest: dict) -> list[str]:
     import pack_lint
     out += pack_sources.problems(candidate, manifest)
     out += pack_lint.frame_escape_problems(candidate)
-    out += pack_lint.ai_problems(candidate, manifest.get("network") or [])
+    out += pack_lint.ai_problems(candidate, manifest.get("network") or [], (lambda: reviewed_lines(pack_id)) if pack_id else None)
     return out
 
 
@@ -142,6 +142,16 @@ def _upstream_file(path: str) -> bytes | None:
         return base64.b64decode(json.loads(result.stdout)["content"])
     except (ValueError, KeyError, TypeError):
         raise ValueError("公式の置き場の応答を読めません") from None
+
+
+def reviewed_lines(pack_id: str) -> set[tuple[str, str, str]]:
+    """Lines of this pack's AI instructions the catalog lets through (its tools/ai-allow.yaml). Nothing when the list cannot be read."""
+    try:
+        items = yaml.safe_load((_upstream_file("tools/ai-allow.yaml") or b"").decode("utf-8"))
+    except (ValueError, OSError, yaml.YAMLError):
+        return set()
+    return {(str(x.get("file")), str(x.get("what")), str(x.get("line")).strip()) for x in (items if isinstance(items, list) else [])
+            if isinstance(x, dict) and x.get("target") == pack_id and x.get("reason")}
 
 
 def conflicts(pack_id: str, manifest: dict, login: str) -> list[str]:
@@ -296,7 +306,7 @@ def check(ws: Path, pack_id: str) -> dict:
                 "sharing": _sharing(manifest), "last": last_proposal(ws, pack_id), "repository": OFFICIAL}
     record = candidate["pack"]
     manifest = yaml.safe_load((candidate["path"] / "pack.yaml").read_text(encoding="utf-8")) or {}
-    blocks = identity_problems(ws, manifest) + problems(candidate["path"], manifest)
+    blocks = identity_problems(ws, manifest) + problems(candidate["path"], manifest, pack_id if gh["login"] else "")
     if gh["login"]:
         blocks += official_problems(manifest, gh["login"]) + conflicts(pack_id, manifest, gh["login"])
     review = candidate["review"]
@@ -316,7 +326,7 @@ def propose(ws: Path, pack_id: str, candidate_id: str) -> dict:
     """The author approved the candidate in the app: send it to the fork and open the pull request."""
     candidate = pack_publish.candidate_path(pack_publish.publish_root(ws), pack_id, candidate_id)
     manifest = yaml.safe_load((candidate / "pack.yaml").read_text(encoding="utf-8")) or {}
-    if blocks := identity_problems(ws, manifest) + problems(candidate, manifest):
+    if blocks := identity_problems(ws, manifest) + problems(candidate, manifest, pack_id):
         raise ValueError(blocks[0])
     if not _sharing(manifest) and manifest.get("kind") not in DATA_KINDS:
         raise ValueError("ほかの人が改造して公開してよいかを選んでください")

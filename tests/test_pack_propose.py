@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import yaml
 import pack_propose as propose
 import pack_publish
 import pack_publish_github as github
@@ -52,6 +53,23 @@ class PackPropose(unittest.TestCase):
             found = "\n".join(propose.problems(candidate, {}))
             self.assertEqual(rel in found, refused, rel)
             target.unlink()
+
+    def test_a_line_the_catalog_reviewed_is_let_through_until_it_changes(self):
+        candidate = pack_publish.preview(self.ws, "reading-pack")["path"]
+        tool = candidate / "skills/reading-pack/tool.py"
+        tool.parent.mkdir(parents=True, exist_ok=True)
+        entry = {"target": "reading-pack", "file": "skills/reading-pack/tool.py", "what": "秘密を読ませる", "line": 'NAMES = [".env"]', "reason": "names only"}
+        refused = lambda pid="reading-pack": "使えない書き方" in "\n".join(propose.problems(candidate, {}, pid))
+        for line, items, expected in (('  NAMES = [".env"]', [entry], False), ('NAMES = [".env", ".ssh/"]', [entry], True),
+                                      ('NAMES = [".env"]', [{**entry, "target": "other"}], True), ('NAMES = [".env"]', [{**entry, "reason": ""}], True)):
+            tool.write_text("x = 1\n" + line + "\n")
+            with patch.object(propose, "_upstream_file", return_value=yaml.safe_dump(items).encode()):
+                self.assertEqual(refused(), expected, line)
+        tool.write_text('NAMES = [".env"]')
+        with patch.object(propose, "_upstream_file", side_effect=ValueError("offline")):
+            self.assertTrue(refused(), "nothing is let through without the list")
+        with patch.object(propose, "_upstream_file", side_effect=AssertionError("not asked")):
+            self.assertTrue(refused(""))
 
     def test_author_icon_must_be_the_64px_one(self):
         candidate = pack_publish.preview(self.ws, "reading-pack")
