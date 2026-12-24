@@ -100,7 +100,7 @@ function viewBoard() {
     next: () => boardCards(g.next.slice(0, NEXT_MAX)) + (g.next.length > NEXT_MAX ? boardFold("next-more", tr("ほか"), g.next.length - NEXT_MAX, boardCards(g.next.slice(NEXT_MAX)), open) : ""),
     doing: () => {
       const still = g.doing.filter(isStale), moving = g.doing.filter((t) => !isStale(t));
-      return boardCards(moving) + (still.length ? boardFold("doing-still", tr("しばらく動いていない"), still.length, boardCards(still), open) : "");
+      return ageLine(g.doing) + boardCards(moving) + (still.length ? boardFold("doing-still", tr("しばらく動いていない"), still.length, boardCards(still), open) : "");
     },
     waiting: () => boardCards(g.waiting),
     done: () => boardDoneHtml(g.done, open),
