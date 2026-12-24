@@ -65,6 +65,7 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/chat-recap-turns.js", "/js/locales/chat-recap.js", "/js/locales/chat-speech.js", "/js/mobile/chat-recap.js", "/js/core/ask-actions.js",
                        "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/md-footnotes.js", "/js/core/chat-browser.js", "/js/locales/extension-review.js", "/math.css", "/js/core/math.js", "/vendor/katex/katex.min.js", "/vendor/katex/katex.min.css", "/js/core/command-words.js",
                        "/secret-ask.css", "/js/core/secret-patterns.js", "/js/core/secret-scan.js", "/js/locales/secret-scan.js", "/js/locales/chat-secret.js",
+                       "/js/core/claude-payg-ask.js", "/js/locales/claude-billing.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
                        "/code-highlight.css", "/js/core/code-highlight.js", "/js/core/md-anchors.js", "/js/core/md-cjk.js", "/js/core/md-mark.js", "/js/features/chat-toc.js",
                        "/vendor/highlight.min.js", "/vendor/highlight-powershell.min.js", "/vendor/highlight-dockerfile.min.js",   # chat replies: code colors, headings, marks, contents list
