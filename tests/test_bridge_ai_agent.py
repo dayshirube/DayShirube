@@ -366,6 +366,7 @@ class JournalSandboxTest(unittest.TestCase):
     def setUp(self):
         import journal_owner
         import subprocess
+        import packs
         if subprocess.run(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)", "/usr/bin/true"],
                           capture_output=True).returncode:
             self.skipTest("macOS sandbox cannot start inside the current sandbox")
@@ -376,6 +377,8 @@ class JournalSandboxTest(unittest.TestCase):
         self.cwd = root / "project"
         self.ws.mkdir()
         self.cwd.mkdir()
+        packs.initialize_workspace(self.ws)
+        packs.set_enabled(self.ws, "bookkeeping", True)
         (self.cwd / "fixture.md").write_text("# Fixture\n\n## Slide\n\nFixture content\n")
         with mock.patch.object(journal_owner, "authenticate"):
             journal_owner.mode(self.ws, True, {"enable": True})
