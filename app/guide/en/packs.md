@@ -31,7 +31,7 @@ Choose one under Discover in [Packs](#/packs) and press **Add**. What you record
 |---|---|
 | Add several at once | **Get all** on a set. You can turn off each pack inside it |
 | Be shown how to use it | **Start with AI** the first time. Later, … → **Start guide** |
-| Ask AI about a pack | The sparkle icon at the bottom right of its screen |
+| Ask AI about a pack | The glowing orb at the bottom right of its screen |
 | Pause it | Turn off its switch in **My Packs** |
 | Stop using it | … → **Remove** in My Packs |
 | Move from your own copy to the standard version | **Use standard version** on the pack’s card. Your records stay, and your copy is kept. If an older copy already occupies the backup location, the switch stops to preserve both copies. |
@@ -61,7 +61,7 @@ To make one yourself, press **Create from this theme** on one you like, change c
 
 ## Change a screen to suit you
 
-1. Press the sparkle icon at the bottom right → … → **Change this screen for me**.
+1. Press the glowing orb at the bottom right → … → **Change this screen for me**.
 2. Write what you want and send it, for example “Show how many replies I’m waiting for at the top.”
 
 Your changes are listed under **My customizations** in [Create](#/packs?tab=create). Turn them off with a switch. They stay when the app is updated.

@@ -41,7 +41,7 @@ The screens you use most are at the bottom. Choose up to five in More → **Edit
 | Documents | Read documents in your registered folders (edit them on your PC) |
 | Chat | Talk to AI, or continue a chat you started on your PC |
 
-- Ask AI about the screen you’re viewing with the sparkle icon at the bottom right.
+- Ask AI about the screen you’re viewing with the glowing orb at the bottom right.
 - Cards in the AI’s replies work on the phone too: ask another AI, choose tasks to add or due dates to change, read the original record behind a decision, try out a block running over, and view maps. Saving the schedule and lighting up places on the screen are done on the PC.
 - In a chat, press the speaker under the latest reply to get a two or three sentence summary so far, shown and read aloud. If your phone has no suitable voice, only the text appears. Each summary uses a little of your AI allowance.
 - Press the pencil on an attached photo to hide parts of it or draw on it.

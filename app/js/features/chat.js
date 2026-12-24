@@ -147,7 +147,17 @@ function chatGrow(ta) {
   chatDraftSync(ta);
 }
 const runOfSid = (sid) => sid && chatRuns().find((r) => r.sid === sid);
-function chatNavBadge() { const n = chatRuns().length; const a = $('.nav a[href="#/chat"]'); if (!a) return; let b = a.querySelector(".nav-run"); if (!n) { b?.remove(); return; } if (!b) { b = document.createElement("span"); b.className = "nav-run"; a.appendChild(b); } b.textContent = n; b.title = tr("応答中の会話 {0}件", { 0: n }); }
+function chatNavBadge(reply = false) {
+  const runs = chatRuns(), n = runs.length;
+  aiOrbStatus($("#packAiBtn"), n > 0, runs.some(chatWaitingApproval), reply);
+  const a = $('.nav a[href="#/chat"]');
+  if (!a) return;
+  let b = a.querySelector(".nav-run");
+  if (!n) { b?.remove(); return; }
+  if (!b) { b = document.createElement("span"); b.className = "nav-run"; a.appendChild(b); }
+  b.textContent = n;
+  b.title = tr("応答中の会話 {0}件", { 0: n });
+}
 function chatGroupOf(cwd) {
   const f = (D.folders || []).find((x) => x.path === cwd); const p = clProject(cwd);
   if (!f && cwd === D.root) return { key: cwd, label: tr("ワークスペース"), sub: cwdShort(cwd), color: "var(--ink-3)", pid: "" };  // 朝の確認・棚卸など
@@ -723,13 +733,15 @@ function chatApply(run, r) {
       msgs.push({ role: "meta", text: `${e.ms ? Math.round(e.ms / 1000) + "秒" : ""}` });
     }
   }
+  if (approvalChanged && !r.done) chatNavBadge();
   if (approvalEvent) { (COLUMN_FRAME ? window.parent : window).syncNotificationHistory?.(); approvalTray.paint(); }
   run.readReply?.(r);
   chatFollowEdits(run, r.events);
   if (r.done) {
     const usedAgent = run.agent || chatSess(run.sid)?.agent;
     if (clIsCodex(usedAgent)) codexChatLimits(usedAgent).stale = true;
-    delete CH.runs[run.job]; chatNavBadge();
+    delete CH.runs[run.job];
+    chatNavBadge(r.events.some(e => e.k === "done" && e.ok && !e.stopped));
     chatListSoon();
     if (typeof chatCacheRefresh === "function") chatCacheRefresh(run.sid);
     chatAfterDoneSoon();

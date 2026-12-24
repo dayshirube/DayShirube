@@ -90,3 +90,29 @@
   0%, 100% { opacity: .62; transform: scale(.96); }
   50% { opacity: 1; transform: scale(1.15) rotate(36deg); }
 }
+
+/* Screen chat launcher, including the smaller slot in the browser toolbar. */
+/* Visibility must change synchronously when Escape returns keyboard focus. */
+#packAiBtn { background: transparent; box-shadow: none; transition-property: none; }
+:is(#packAiBtn, #m-screen-ai) > .ai-orb {
+  --size: 90%;
+  animation: none;
+}
+:is(#packAiBtn, #m-screen-ai) .ai-orb::before { inset: -28%; }
+[data-orb="busy"] > .ai-orb.live { --cycle: 4.5s; --pulse: 2.3s; }
+[data-orb="approval"] > .ai-orb.live { --cycle: 15s; --pulse: 2s; }
+[data-orb="approval"] .ai-orb-glass { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-orb="approval"] .ai-orb.live::before { animation-name: ai-orb-prompt; }
+}
+@keyframes ai-orb-prompt {
+  0%, 100% { opacity: .4; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(#packAiBtn, #m-screen-ai) > .ai-orb { transition: transform .2s ease, filter .2s ease; }
+  :is(#packAiBtn, #m-screen-ai):hover > .ai-orb { transform: scale(1.09); filter: brightness(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#packAiBtn, #m-screen-ai) :is(.ai-orb, .ai-orb *) { transition-property: none; }
+}

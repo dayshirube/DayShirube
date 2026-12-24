@@ -3355,12 +3355,8 @@ dialog.ask-ok .ask-hint { max-height: 55vh; overflow: auto; }
 
 /* チャット以外の画面の右下に出す「AI と話す」 */
 .pack-ai-fab { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 999px;
-  color: var(--ink); background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: var(--shadow-lg); cursor: pointer;
-  backdrop-filter: blur(8px); transition: transform .16s var(--ease), box-shadow .16s var(--ease); }
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
 .pack-ai-fab[hidden] { display: none; }
-.pack-ai-fab svg { width: 17px; height: 17px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
-.pack-ai-fab:hover { transform: translateY(-1px); }
 .pack-ai-fab:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (max-width: 860px) { .pack-ai-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
 @media print { .pack-ai-fab { display: none; } }

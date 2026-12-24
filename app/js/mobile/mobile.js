@@ -192,7 +192,12 @@ function viewToday() {
 // ================= 描画 =================
 const VIEWS = { today: viewToday, tasks: viewTasks, memo: viewMemo, docs: viewDocs, chat: viewChat, more: viewMore, settings: viewMobileSettings };
 const mScreenAi = $("#m-screen-ai");
-mScreenAi.innerHTML = IC.spark;
+mScreenAi.innerHTML = aiOrb(true);
+function mScreenAiStatus(reply = false) {
+  const job = M.run?.job;
+  const waiting = job && M.msgs.some(m => m.role === "approve" && m.job === job && m.answer === undefined);
+  aiOrbStatus(mScreenAi, !!M.run, waiting, reply);
+}
 function mScreenAiTitle(tab) { return tr(tab?.title || "その他"); }
 mScreenAi.addEventListener("click", () => {
   if (mScreenAi.hidden) return;
@@ -226,6 +231,7 @@ function render() {
   const view = $("#m-view"), selected = choices.get(M.tab);
   mScreenAi.hidden = !D || ["chat", "settings"].includes(M.tab);
   if (!mScreenAi.hidden) {
+    mScreenAiStatus();
     const label = tr("「{0}」について AI と話す", { 0: mScreenAiTitle(selected) });
     mScreenAi.setAttribute("aria-label", label);
     mScreenAi.title = label;

@@ -310,6 +310,7 @@ function resume(run) {
     const k = M.msgs.map((m) => m.role).lastIndexOf("user"); if (k >= 0) M.msgs.length = k + 1;
   }
   M.run = { job: run.job, started: Date.parse(run.started || "") || Date.now(), phase: "think", queue: [], replay: true };
+  if (M.tab !== "chat") mScreenAiStatus();
   M.job = run.job; M.next = run.replay_since ?? 0; poll();
 }
 // 画面から新しい相談を始めても、元の会話へ戻ればその入力を続けられる。
@@ -376,6 +377,7 @@ async function send(text, imgs) {
   M.msgs.push({ role: "ai", text: "", live: true, shown: typeOn() ? 0 : null });
   M.run = { job: null, started: Date.now(), phase: "start", queue: [] }; M.job = "pending";
   if (M.tab === "chat") { render(); scrollEnd(); }
+  else mScreenAiStatus();
   try {
     const j = await claudePaygSend(() => api("/api/chat", { message: text || tr("この画像を見てください"), request_id: M.chat.agent === "bridge-ai" ? aiRequestId() : undefined,
       session: M.chat.sid, agent: M.chat.agent, mode: "safe", effort: curEffort() || undefined, service_tier: curSpeed() || undefined, model: curModel() || undefined,
@@ -391,7 +393,7 @@ async function send(text, imgs) {
 const liveMsg = () => { let m = M.msgs[M.msgs.length - 1]; if (!m || m.role !== "ai" || !m.live) { m = { role: "ai", text: "", live: true, shown: typeOn() && !M.run?.replay ? 0 : null }; M.msgs.push(m); } return m; };
 async function poll() {
   const r = M.run; if (!r?.job) return;
-  let changed = false, done = false;
+  let changed = false, done = false, reply = false, approvalChanged = false;
   try {
     const j = await api(`/api/chat?job=${encodeURIComponent(r.job)}&since=${M.next}`);
     if (M.run !== r) return;   // 別の会話に移った
@@ -427,8 +429,9 @@ async function poll() {
         M.msgs.push({ role: "image", paths: e.paths });
       }
       else if (e.k === "toolerr") M.msgs.push({ role: "err", text: chatFailureText(e) });
-      else if (e.k === "approve" || e.k === "approved") mchatApproveEvent(e);   // 承認カード（chat-approve.js）
+      else if (e.k === "approve" || e.k === "approved") { mchatApproveEvent(e); approvalChanged = true; }
       else if (e.k === "done") {
+        reply = e.ok === true && !e.stopped;
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop();
         M.msgs.forEach((x) => (x.live = false));
         if (e.stopped) M.msgs.push({ role: "meta", text: tr("返事を中断しました") });
@@ -441,6 +444,7 @@ async function poll() {
     done = !!j.done;
   } catch (e) { if (M.run !== r) return; M.msgs.forEach((x) => (x.live = false)); M.msgs.push({ role: "err", text: e.message }); done = true; }
   if (done) finish(r);
+  if (M.tab !== "chat" && (approvalChanged || done)) mScreenAiStatus(done && reply);
   if (changed) typeKick();
   if (M.tab === "chat") { const end = nearEnd(); paintLog(); paintStatus(); if (end) scrollEnd(); }
   if (!done) setTimeout(poll, 500);

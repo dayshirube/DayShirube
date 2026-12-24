@@ -30,7 +30,7 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('#m-chat-in').waitFor();
 
     await page.locator('[data-sheet]').tap();
-    const list = page.locator('#m-sheet-list'), reading = list.getByText('読み込み中…'), open = id => list.locator(`[data-open-session="${id}"]`);
+    const list = page.locator('#m-sheet-list'), reading = list.getByRole('status').filter({hasText: '読み込み中…'}), open = id => list.locator(`[data-open-session="${id}"]`);
     await reading.waitFor();
     assert.equal(await list.getByText('まだ会話がありません').count(), 0);
     await page.waitForTimeout(400);
