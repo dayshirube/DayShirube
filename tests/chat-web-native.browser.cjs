@@ -33,6 +33,12 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await view.locator('.chat-web-unavailable').count(), 0);
     assert.equal(await view.locator('.chp-web-mode').count(), 0);
     await page.waitForFunction(() => window.__ds.some(m => m.op === 'show'));
+    // A permission card with no room beside the panel: the page ends above it instead of covering it.
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
+      '<div id="approvalTray"><div style="position:fixed;right:20px;top:600px;width:380px;height:200px"></div></div>'));
+    await page.waitForFunction(() => { const r = window.__ds.filter(m => m.op === 'show').pop().rect; return r.y + r.h === 592; });
+    await page.evaluate(() => document.getElementById('approvalTray').remove());
+    await page.waitForFunction(() => { const r = window.__ds.filter(m => m.op === 'show').pop().rect; return r.y + r.h > 800; });
     const show = await page.evaluate(() => window.__ds.filter(m => m.op === 'show').pop());
     assert.equal(show.url, 'https://login.microsoftonline.com/x/oauth2/authorize');
     assert.equal(await page.evaluate(() => window.__ds.find(m => m.op === 'show').nav), true);   // the first one asks the app to load

@@ -1,0 +1,1 @@
+- Mac app: permission cards for other conversations are no longer hidden behind the in-app browser.

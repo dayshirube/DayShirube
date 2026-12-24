@@ -62,6 +62,18 @@ const launchChromium = require('./browser-launch.cjs');
     if (shots) await page.screenshot({ path: shots + '/tray-light.png' });
     if (shots) await page.screenshot({ path: shots + '/tray-guide.png', clip: { x: 660, y: 170, width: 620, height: 730 } });
 
+    // The Mac app draws its browser above HTML: cards move left of it, and come back when it closes.
+    // (Positions settle a frame later, so wait for them.)
+    const rightEdge = (test) => page.waitForFunction((src) => { approvalTray.place();
+      const x = Math.max(...[...document.querySelectorAll('.approve-tray-card')].map(el => el.getBoundingClientRect().right));
+      return new Function('x', `return ${src}`)(x); }, test);
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
+      '<div class="wb-page" id="fakeWeb" style="position:fixed;left:700px;right:0;top:0;bottom:0"><div class="chp-view" data-chp="web"><div class="chat-web-native"></div></div></div>'));
+    await rightEdge('x <= 700');
+    if (shots) await page.screenshot({ path: shots + '/tray-browser.png' });
+    await page.evaluate(() => document.getElementById('fakeWeb').remove());
+    await rightEdge('x === 1260');
+
     // The full command opens from the tray, without leaving the screen.
     await card('週報を作る').getByRole('button', { name: 'コマンド全文' }).click();
     await page.getByRole('dialog', { name: 'コマンド全文' }).getByText('rm -r build').waitFor();

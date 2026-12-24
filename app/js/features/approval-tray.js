@@ -39,10 +39,19 @@ const approvalTray = (() => {
   }
 
   // Stay above the chat composer and the small chat window, which share this corner.
+  // The Mac app draws its in-app browser above all HTML, so a card behind it is never seen: move left of that panel.
   function place() {
-    const width = box.offsetWidth, left = innerWidth - 20 - width;
+    if (!box) return;
+    const width = box.offsetWidth;
+    const page = $$('.chp-view[data-chp="web"] .chat-web-native').map((el) => el.closest("#drawer, .wb-page"))
+      .find((el) => el && (el.matches(".wb-page") || el.classList.contains("open")))?.getBoundingClientRect();
+    // Without room on the left, the card stays in the corner and the browser page is shortened (chat-web-native.js).
+    const aside = page?.width && page.right > innerWidth - 20 - width && page.left - 10 - width >= 0;
+    const right = aside ? Math.round(innerWidth - page.left + 10) : 20;
+    box.style.setProperty("--tray-right", `${right}px`);
+    const left = innerWidth - right - width;
     const tops = $$("#screenChat, .chat-box:not(.orb-morph *), #packAiBtn").map((el) => el.getBoundingClientRect())
-      .filter((r) => r.width && r.right > left && r.bottom > innerHeight - 140).map((r) => r.top);
+      .filter((r) => r.width && r.right > left && r.left < left + width && r.bottom > innerHeight - 140).map((r) => r.top);
     const bottom = tops.length ? innerHeight - Math.min(...tops) + 10 : 20;
     // A tall chat window leaves no room above it: cover its upper part rather than leave the screen.
     box.style.setProperty("--tray-bottom", `${Math.round(Math.max(20, Math.min(bottom, innerHeight - 260)))}px`);
@@ -146,5 +155,5 @@ const approvalTray = (() => {
     addEventListener("resize", () => { if (box) place(); });
     setInterval(() => { if (box || chatRuns().length) paint(); }, 1000);
   }, { once: true });
-  return { paint, discover };
+  return { paint, discover, place };
 })();
