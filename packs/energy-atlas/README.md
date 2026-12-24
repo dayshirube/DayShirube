@@ -51,8 +51,8 @@
 | 市区町村の境界 | [国土数値情報 行政区域データ（国土交通省）](https://nlftp.mlit.go.jp/ksj/)、[スマートニュース メディア研究所](https://github.com/smartnews-smri/japan-topography)が軽量化したもの | 出典と加工の記載 |
 | 発電所の住所の位置 | [Geolonia 住所データ](https://github.com/geolonia/japanese-addresses) | CC BY 4.0 |
 | 電気の地図の発電所 | [Global Power Plant Database（World Resources Institute）](https://github.com/wri/global-power-plant-database) | CC BY 4.0 |
-| 卸価格 | [日本卸電力取引所（JEPX）](https://www.jepx.jp/) | 出所の記載 |
-| 送電線の計画 | [電力広域的運営推進機関（OCCTO）](https://www.occto.or.jp/) | 出典の記載 |
+| 卸価格 | [日本卸電力取引所（JEPX）](https://www.jepx.jp/) | 出所の明示 |
+| 送電線の計画 | [電力広域的運営推進機関（OCCTO）](https://www.occto.or.jp/) | [出典と加工の記載](https://www.occto.or.jp/chosakuken.html) |
 | 世界地図 | [Natural Earth](https://www.naturalearthdata.com/) | パブリックドメイン |
 
 - 世界地図の国境は Natural Earth の区分をそのまま使ったもので、領有についての立場を示すものではありません。

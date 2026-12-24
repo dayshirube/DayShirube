@@ -220,7 +220,9 @@ DMG を作り直した場合も、原本から新しいコピーを作って確�
 ## 他者の部品のライセンス表示
 
 - 同梱している他者の部品と、そのライセンスは [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にまとめています。配布 ZIP にもアプリにも入ります。
-- 画面のライブラリのライセンス文は `app/vendor/<名前>.LICENSE.txt` です。`VENDOR.json` に書いておくと、`tools/deps.py fetch` が本体と一緒に取り寄せます。部品を足す・上げるときは、ライセンス文と THIRD_PARTY_NOTICES.md の表も直します。
+- 画面のライブラリのライセンス文は `app/vendor/<名前>.LICENSE.txt` です。`VENDOR.json` に書いておくと、`tools/deps.py fetch` が本体と一緒に取り寄せます。部品を足すときは、ライセンス文と THIRD_PARTY_NOTICES.md の表も直します。`deps.py update` で上げた版は、表にも自動で入ります。
+- パックに入れるデータ・写真・生成したデータも、同じ THIRD_PARTY_NOTICES.md の「パックと画面に同梱しているデータ・写真」に、出典・条件・加工を書きます。生成したデータのファイルは、先頭のコメントに出典と条件を英語で書きます（点検がこれを目印にします）。
+- `python3 tools/notices.py` が、版のずれ・ライセンス文の案内漏れ・出典のない同梱ファイルを出します。単体テスト（`tests/test_notices.py`）でも確かめるので、抜けがあると push 前の確認で止まります。
 - Mermaid・draw.io が実際に取り込んだ依存のライセンス文を `app/vendor/<名前>.DEPENDENCIES.LICENSE.txt` にまとめます。Mermaid は公式 npm 配布物のソースマップを使います。draw.io は公開タグのビルド設定と同梱ファイルを照合して `tools/deps.py` の収録版を更新します。版を上げたら `python3 tools/deps.py bundle-licenses mermaid drawio` で作り直します。
 - 画面では、「設定 → アプリ情報 → ライセンス」で THIRD_PARTY_NOTICES.md を開けます。
 - Mac のアプリは、同梱の Python に組み込まれた部品のライセンス文（python-build-standalone の完全版の `python/licenses/`）と PyYAML のライセンス文を、`Contents/Resources/licenses/` に入れます（`mac_app.py` の `add_licenses`）。

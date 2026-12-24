@@ -33,6 +33,7 @@
 | `google_calendar.py` | Google カレンダーの予定を読み取り、時間割の枠を書き出し（`push_day`。Bridge の印の付いた予定だけを作り直す）、書き込みの権限での認証（`authorize`）をし、ノート・資料の紐づけをローカル保存する（`/api/google-calendar`、`app/js/features/google-calendar.js`、`calendar-links.js`） |
 | `codex_setup.py` | Codex の公式の単体版を入れる・状態を見る |
 | `cli_updates.py` | AI の CLI の版を1日1回比べて知らせ、入れ方に合った方法で更新する（画面は `features/cli-updates.js`。`docs/agents.md`） |
+| `notices.py` | 同梱物の台帳 `THIRD_PARTY_NOTICES.md` と実物のずれを点検し、部品の版をそろえる |
 | `deps.py` `deps_watch.py` | 使っている部品の版と脆弱性を調べて上げる。`deps_watch.py` は部品の中の部品・draw.io・配布版に同梱する Python などを調べる。対応不要と確かめた告知は `deps_reviewed.json`（`docs/release.md`） |
 | `launcher_apps.py` | ランチャー: スタートメニューのアプリを探す |
 | `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
