@@ -100,6 +100,7 @@ Use the same `diagram` block in Notepad, documents and learning notebook lessons
 Start another chat without waiting for a reply.
 
 - **Find one**: press a count above the list on the left to show only chats that are replying, need approval or have something new.
+- **Read the icons** A glowing orb beside a chat means it needs your approval. If you see a spinner and “Open to let AI use the screen”, open that chat so the AI can continue.
 - **Ask for more**: a message sent during a reply is **Queued** and goes out when the reply is done, even if you have moved to another conversation.
 - **Stop**: press **Stop**.
 - **Rename**: double-click the chat’s name at the top.

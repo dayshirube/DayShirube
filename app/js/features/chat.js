@@ -1501,7 +1501,7 @@ function viewChat() {
   const projNote = hiddenByProj ? `<div class="sub chat-proj-note" style="padding:8px">${tr("大枠「{0}」で絞り込み中のため、{1}件の会話を隠しています", { 0: esc(projNames), 1: hiddenByProj })} <button type="button" class="btn sm" data-proj="">${tr("すべて表示")}</button></div>` : "";
   const item = (x) => {
     const run = runOfSid(x.id);
-    const waiting = !!(chatWaitingApproval(run) || run?.screenHold);
+    const waiting = !!chatWaitingApproval(run);
     const mark = waiting ? `<span class="chat-approval-mark" aria-hidden="true">${aiOrb(true)}</span>`
       : run ? `<span class="chat-spin" role="img" aria-label="${tr("応答中")}" title="${tr("応答中")}"></span>`
       : CH.unread.has(x.id) ? `<span class="memo-src chat-new" title="${tr("見ていない間に返事が届きました")}">${tr("新着")}</span>`
