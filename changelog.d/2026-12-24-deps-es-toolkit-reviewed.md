@@ -1,1 +1,0 @@
-- 依存の確認: mermaid に同梱の es-toolkit の告知（GHSA-mc5p-3gj7-h877、template だけの問題）は、同梱の版に template が入っていないため「影響なし」とした
