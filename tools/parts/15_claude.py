@@ -698,6 +698,8 @@ def agent_setup(agent: str) -> dict:
                 "login": "ログイン済み" if ok else "未ログイン" if ok is False else "不明", "managed": False,
                 "login_cmd": account.login_command(exe or "claude"), "state_dir": str(account.home),
                 "install": "Claude Code を入れてください（https://claude.com/claude-code）", "doc": "docs/agents.md"}
+    import claude_billing
+    from secrets_vault import agent_env
     cs = claude_setup.status()
     exe, ver, login = cs["path"], cs["version"], None
     ok = None
@@ -712,6 +714,7 @@ def agent_setup(agent: str) -> dict:
         pass
     return {"agent": "claude", "path": exe, "version": ver, "login": login, "default_model": model, "managed": False,
             "auth_state": {True: "signed_in", False: "signed_out"}.get(ok, "unknown"),
+            "billing": claude_billing.detect(None, exe, agent_env()) if ok else None,
             "source": cs["source_label"],
             "doc": "docs/agents.md",
             **_cli_setup_details("claude", exe, "https://code.claude.com/docs/en/setup#install-claude-code", "auth", "login")}

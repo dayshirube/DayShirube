@@ -130,7 +130,7 @@ function clUsage() {
   const modelLabel = (k, html) => { const n = k === "?" ? tr("不明") : k.replace(/^claude-/, "").replace(/-(\d)-(\d)/, " $1.$2"); return html ? esc(n) : n; };
   const meter = codex ? (L?.primary || L?.secondary ? codexLimitMeter(L) : "") : (L?.unifiedWindows ? limitMeter(L) : "");
   const limPanel = meter ? `<section class="panel reveal cl-lim" style="--i:0"><div class="panel-head"><h2>${tr("{0}プランの使用量", { 0: I.clock })}</h2></div>${meter}</section>` : "";
-  return `${limPanel}
+  return `${CL.agent === "claude" ? claudeBilling.panel(CL.data.limits) : ""}${limPanel}
   <section class="stats">${stats.map((x, k) => `<div class="stat reveal" style="--i:${k}"><div class="stat-label">${x.ic}${x.l}</div><div class="stat-value">${x.v}</div><div class="rt-sub">${esc(x.sub)}</div></div>`).join("")}</section>
   <section class="panel reveal" style="--i:5"><div class="panel-head"><h2>${tr("{0}日ごとのトークン", { 0: I.chart || I.clock })}</h2><span class="sub">${!clIsClaude(CL.agent) ? tr("入力＋出力（キャッシュから読んだ入力は除く）") : tr("入力＋出力＋キャッシュ書き込み（キャッシュ読み込みは除く）")}</span></div><div class="cl-bars">${bars}</div></section>
   <div class="cl-two">

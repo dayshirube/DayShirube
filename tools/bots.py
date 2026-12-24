@@ -306,6 +306,10 @@ class Bots:
                     key = f"{b['id']}|{s}"
                     if key in st["done"] or not (h * 60 + m <= cur <= h * 60 + m + LATE_MIN):
                         continue
+                    try:
+                        self._payg_guard()
+                    except ValueError:   # not marked as done: it still runs if the answer comes in time
+                        return []
                     st["done"].append(key)
                     self._save_state(st)
                     if st["count"].get(b["id"], 0) >= b["max_runs_per_day"]:
@@ -348,6 +352,11 @@ class Bots:
         late.daemon = True
         late.start()
 
+    def _payg_guard(self) -> None:
+        """No run while a switch from the plan to pay as you go waits for the person's answer."""
+        import claude_billing
+        claude_billing.guard(self.ws / "data/claude_limits.json", self.ws / ".bridge", self.claude, agent_env())
+
     def start(self, bid: str, trigger: str = "手動", wait: bool = False, *, request: dict | None = None) -> dict:
         if not packs.active(self.ws, "bots"):
             raise ValueError("AI bot は停止中です")
@@ -356,6 +365,7 @@ class Bots:
             raise ValueError(b["error"])
         if not self.claude:
             raise RuntimeError("claude コマンドが見つかりません（bot は Claude Code で動きます）")
+        self._payg_guard()
         with self.lock:
             if bid in self.running or (request and self.running_readonly()):
                 raise BotBusy(f"{b['name']} は動いています")
@@ -613,6 +623,8 @@ class Bots:
         if not text and not images:
             raise ValueError("メッセージが空です")
         key = "chat:" + bid
+        if self.get(bid).get("chat_agent") == "claude":
+            self._payg_guard()
         with self.lock:
             b = self.get(bid)
             if b.get("error"):

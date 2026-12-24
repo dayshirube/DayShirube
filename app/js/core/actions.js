@@ -15,7 +15,7 @@ const savingAction = (body) => !/^(get|list|read|search|preview|check|talk)/.tes
 async function apiAnswer(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1", ...window.screenAuthor?.headers() }, body: JSON.stringify(body) } : { cache: "no-store", headers: { "X-Focus": "1" } });
   const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
+  if (!r.ok || j.error) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { code: j.code });
   if (body && (path === "/api/status" || path === "/api/daily" ||
       (path === "/api/task" && ["add", "update"].includes(body.action)) ||
       (path === "/api/chat" && !body.action && body.message && j.job))) window.usageWork?.();

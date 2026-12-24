@@ -208,6 +208,17 @@ To hand over to another AI automatically, choose it in [Settings → AI](#/setti
 
 ![Which AI takes over when Claude or Codex reaches its limit](images/chat-usage-handoff.png)
 
+## When Claude switches to pay as you go
+
+If your plan’s sign-in ends, Claude Code may keep running on pay-as-you-go API billing. DayShirube stops the message and asks first.
+
+- **Sign in with your plan**: opens the sign-in. Send the message again when you finish.
+- **Send with pay as you go**: sends without asking until you return to your plan.
+
+You also get a notification and a notice above the message box when the sign-in ends, and from three days before.
+
+While you pay as you go, the estimated cost for today and this month appears at the bottom left of the chat and in [AI Agents](#/claude). Check Claude Console for the actual charges.
+
 ## Choose the right AI for the job
 
 In the [AI Agents overview](#/claude?tab=overview), choose the type of work and a usage policy to see which AI fits what you have left. **Review recipient** opens a new chat, where you check the request and the AI before sending. Put work that isn’t urgent into **When quota is spare**.

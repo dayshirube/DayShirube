@@ -1661,6 +1661,13 @@ def serve(port: int = 8765) -> None:
                         if sys.platform != "darwin" or not self._term_ok():
                             return self._json(403, {"error": "再開コマンドはこの Mac の画面からコピーしてください"})
                         return self._json(200, {"command": chat_codex_resume_command(req.get("session"))})
+                    if req.get("action") == "claude-payg-ok":   # [Send with pay as you go] (core/claude-payg-ask.js)
+                        import claude_billing
+                        return self._json(200, {"limits": claude_billing.accept(CLAUDE_LIMITS)})
+                    if req.get("action") == "claude-login":   # is the person back from the sign-in?
+                        import claude_billing
+                        from secrets_vault import agent_env
+                        return self._json(200, {"limits": claude_billing.check_login(CLAUDE_LIMITS, GEN, _claude_bin(), agent_env())})
                     if req.get("action") == "allow-secrets":   # [Send as is] in the check before sending (secret-scan.js)
                         import secrets_vault
                         secrets_vault.allow(str(req.get("text") or ""))
@@ -1704,7 +1711,7 @@ def serve(port: int = 8765) -> None:
                         adapter = chat_agent_adapter(agent)
                         account = adapter if isinstance(adapter, codex_accounts.ManagedCodex) else claude_account(agent)
                         options = dict(agent=agent, bridge_ai=bridge_ai_enabled(),
-                                       claude=_claude_bin(), codex=codex_setup.find_bin(), account=account)
+                                       claude=_claude_bin_for_extras(), codex=codex_setup.find_bin(), account=account)
                         if editing:
                             return self._json(200, chat_suggest.edit_dictation(ROOT, str(req.get("text") or ""), **options))
                         if req["action"] == "recap":
@@ -1725,7 +1732,8 @@ def serve(port: int = 8765) -> None:
                         CHAT_JOBS[jid]["from_phone"] = True   # report back even while the PC is in use (tools/phone_waiting.py)
                     return self._json(200, {"job": jid})
                 except Exception as ex:
-                    return self._json(400, {"error": str(ex)})
+                    from claude_billing import NeedsConsent
+                    return self._json(400, {"error": str(ex), **({"code": ex.code} if isinstance(ex, NeedsConsent) else {})})
             if self.path.startswith("/api/chat-file"):  # チャット・AI bot へのファイルの添付（本文はファイルそのもの。tools/chat_files.py）
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})

@@ -247,6 +247,10 @@ def _slack_message(text: str, reply, key: str) -> None:
     exe = _claude_bin()
     if not exe:
         return reply("この PC で Claude Code が見つかりません。")
+    try:
+        _claude_payg_guard()
+    except ValueError as ex:
+        return reply(f":warning: {ex}")
     argv = [exe, "-p", t, "--output-format", "json", "--append-system-prompt",
             "\n\n".join(filter(None, (SLACK_SYSTEM, worklog_guidance()))), "--disallowedTools", "AskUserQuestion", *CHAT_MODES["safe"]]
     if sessions.get(key):

@@ -9,7 +9,7 @@ def _chat_title_candidate(user: str, reply: str, agent: str) -> str:
     import chat_suggest
     import codex_setup
     return chat_suggest.title(ROOT, user, reply, agent=agent, bridge_ai=bridge_ai_enabled(),
-                              claude=_claude_bin(), codex=codex_setup.find_bin(), **({"account": account} if account else {}))
+                              claude=_claude_bin_for_extras(), codex=codex_setup.find_bin(), **({"account": account} if account else {}))
 
 
 def chat_suggest_title(sid: str) -> str:

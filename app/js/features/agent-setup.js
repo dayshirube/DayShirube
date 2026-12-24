@@ -70,15 +70,17 @@ async function openAgentSetup(a = CL.agent) {
     cliNote = parts.filter(Boolean).map(esc).join(" · ");
   }
   const missing = s.path ? cliUpdateLine(s.update, s.update_allowed) : agentInstall(s, retry("CLI を探し直す"));
-  const loginExtra = s.path && !loginOk ? `
+  const payg = loginOk && s.billing === "api";   // signed in, but not with the plan
+  const loginExtra = s.path && (!loginOk || payg) ? `
     <div class="conn-acts">${retry("ログインを確かめる")}</div>${agentManualLogin(s)}` : "";
   const testDis = canTest ? "" : "disabled";
   const loginNote = !s.path ? tr("CLI を検出したあとに確認します。")
+    : payg ? tr("API の従量課金でログインしています。プランで使うには、ログインし直してください。")
     : loginOk ? esc(tr(s.auth_state ? "ログイン済み" : s.login))
       : loginUnknown ? tr("ログイン状態を確認できませんでした。ログイン済みなら、もう一度確認できます。") : "";
   const steps = `<ol class="conn-steps">
     ${agentStep(1, s.path ? "ok" : "todo", tr("CLI"), cliNote, missing)}
-    ${agentStep(2, !s.path ? "wait" : loginOk ? "ok" : "todo", tr("ログイン"), loginNote, loginExtra)}
+    ${agentStep(2, !s.path ? "wait" : loginOk && !payg ? "ok" : "todo", tr("ログイン"), loginNote, loginExtra)}
     ${agentStep(3, canTest ? "todo" : "wait", tr("試す"), tr("チャットで新しい会話を始めて確かめます（使用量はわずか）。"),
       `<div class="conn-acts"><button class="btn sm" data-agent-test="text" data-agent="${esc(a)}" ${testDis}>${tr("返事のテスト")}</button><button class="btn sm" data-agent-test="tool" data-agent="${esc(a)}" ${testDis}>${tr("ツールのテスト")}</button></div>`)}
   </ol>`;

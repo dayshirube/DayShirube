@@ -377,9 +377,9 @@ async function send(text, imgs) {
   M.run = { job: null, started: Date.now(), phase: "start", queue: [] }; M.job = "pending";
   if (M.tab === "chat") { render(); scrollEnd(); }
   try {
-    const j = await api("/api/chat", { message: text || tr("この画像を見てください"), request_id: M.chat.agent === "bridge-ai" ? aiRequestId() : undefined,
+    const j = await claudePaygSend(() => api("/api/chat", { message: text || tr("この画像を見てください"), request_id: M.chat.agent === "bridge-ai" ? aiRequestId() : undefined,
       session: M.chat.sid, agent: M.chat.agent, mode: "safe", effort: curEffort() || undefined, service_tier: curSpeed() || undefined, model: curModel() || undefined,
-      title: M.chat.sid ? undefined : chatRedactKeys(M.pendingTitle) || undefined, images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined });
+      title: M.chat.sid ? undefined : chatRedactKeys(M.pendingTitle) || undefined, images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined }), { mobile: true });
     M.pendingTitle = null; M.run.job = M.job = j.job; M.next = 0; poll();
     markReviewRead(M.chat.sid);
   } catch (e) {

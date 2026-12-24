@@ -405,6 +405,8 @@ def _post_ok(path: str, body: dict) -> dict | None:
                 return {"action": "delegate", "session": body["session"], "request": body["request"],
                         "targets": [{k: t[k] for k in ("kind", "id", "message")}], "auto_resume": True}
             return None
+        if body.get("action") == "claude-payg-ok":   # pay as you go was chosen in the check before sending
+            return {"action": "claude-payg-ok"}
         if body.get("action") == "allow-secrets" and isinstance(body.get("text"), str):   # send as is (secret-scan.js)
             return {"action": "allow-secrets", "text": body["text"][:200_000]}
         if body.get("action") == "suggest-title" and isinstance(body.get("session"), str):

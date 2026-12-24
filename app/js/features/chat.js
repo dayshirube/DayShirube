@@ -525,7 +525,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
     if (switchGuard) body.auto_switch=switchGuard;
     if (pending.voiceFast) body.voice_fast = true;
     if (pending.voiceTicket) body.voice_ticket = pending.voiceTicket;
-    const r = await (P.submitChat ? P.submitChat(body) : api("/api/chat", body));
+    const r = await claudePaygSend(() => P.submitChat ? P.submitChat(body) : api("/api/chat", body), { login: claudeBilling.login });
     const tracked = chatTrackRun(r.job, pending);
     const sender = CH.panes.find((x) => !x.cur && x.msgs === tracked.msgs);
     if (sender) { sender.job = r.job; chatSavePanes(); }   // a reload before the conversation has an ID finds this window again
@@ -1326,6 +1326,7 @@ function chatLimitRefreshButton(agent) {
 function setClaudeLimits(limits) {
   CH.limits = limits;
   if (CL.cache.claude) CL.cache.claude.limits = limits;
+  claudeBilling.paint();
 }
 async function refreshClaudeLimits(auto = false) {   // auto: チャットを開いたときの自動の取り直し。失敗しても知らせない（ログインしていない など）
   if (CHAT_LIMITS.claudeBusy || !SERVED) return;
@@ -1358,6 +1359,7 @@ function chatLimitsHtml() {
   const label = codex ? chatAgent(agent).label : "Claude";
   const now = Date.now(), hour = 3600e3;
   const payg = codex ? state.limits?.billing === "api" : CH.limits?.billing === "api";
+  if (payg && !codex) return claudeBilling.side();
   if (payg) return `<div class="chat-limit-head"><b>${tr("{0} の使用量", { 0: esc(label) })}</b></div>
     <div class="sub">${tr("API キー（従量課金）なのでプランの枠はありません。代金の目安は AI エージェントタブで見られます。")}</div>`;
   if (agent === "claude" && CH.cli && now - CHAT_LIMITS.claudeAutoAt > hour &&
@@ -1377,6 +1379,7 @@ function chatLimitsHtml() {
 function chatPaintLimits() {
   const foot = $(".chat-side-foot");
   if (foot) foot.innerHTML = chatLimitsHtml();
+  claudeBilling.paint();
 }
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-lim-refresh]");
@@ -1569,6 +1572,7 @@ function chatPaneHtml(i, compact = false) {
           ${chatBotRequestsPanel(CH.cur)}
           ${aiAutoSwitch.banner(CH.panes[i],i)}
           ${chatHandoffBarHtml()}
+          <div data-claude-billing="${esc(chatAgentId())}">${claudeBilling.banner(chatAgentId())}</div>
           <div class="chat-queue" data-pane="${i}">${chatQueueHtml(i)}</div>
           <div class="chat-imgs" data-pane="${i}">${chatImgsHtml(i)}</div>
           ${dictationMeterHtml(CH.panes[i])}

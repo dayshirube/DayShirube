@@ -111,6 +111,7 @@ function warnDepletion(items) {
 }
 const ALLOWANCE_NOTIFICATION = "ai-allowance";
 const CLI_UPDATE_NOTIFICATION = "cli-update";
+const CLAUDE_NOTIFICATION_LABELS = { "claude-billing": "Claude が従量課金に切り替わりました", "claude-login": "Claude のログインを確認してください" };
 const TASK_NOTIFICATION_LABELS = { "due-soon": "期限前", due: "期限当日", overdue: "期限超過", followup: "催促候補" };
 
 // [tone, icon] of each kind. The label says the same in words, so color is never the only cue.
@@ -119,19 +120,20 @@ const NOTIFICATION_LOOKS = {
   overdue: ["bad", "flag"], due: ["soon", "flag"], "due-soon": ["soon", "clock"], followup: ["ask", "send"],
   meeting: ["event", "cal"], [DEPLETION_NOTIFICATION]: ["soon", "alert"],
   [ALLOWANCE_NOTIFICATION]: ["info", "spark"], [CLI_UPDATE_NOTIFICATION]: ["info", "refresh"],
+  "claude-billing": ["bad", "alert"], "claude-login": ["bad", "alert"],
 };
 
 function notificationCategory(kind) {
   if (Object.hasOwn(TASK_NOTIFICATION_LABELS, kind)) return "task";
   if (kind === DEPLETION_NOTIFICATION) return "ai";
-  if ([ALLOWANCE_NOTIFICATION, CLI_UPDATE_NOTIFICATION].includes(kind) || Object.hasOwn(CHAT_NOTIFICATION_LABELS, kind)) return "ai";
+  if ([ALLOWANCE_NOTIFICATION, CLI_UPDATE_NOTIFICATION].includes(kind) || Object.hasOwn(CLAUDE_NOTIFICATION_LABELS, kind) || Object.hasOwn(CHAT_NOTIFICATION_LABELS, kind)) return "ai";
   return kind;
 }
 
 // What still needs the user: waiting approvals, and unread deadlines, failures and low allowances.
 function notificationNeedsUser(item) {
   if (item.kind === "chat-approval") return true;
-  return !item.seen && (item.kind === "chat-failed" || item.kind === DEPLETION_NOTIFICATION || Object.hasOwn(TASK_NOTIFICATION_LABELS, item.kind));
+  return !item.seen && (item.kind === "chat-failed" || item.kind === DEPLETION_NOTIFICATION || Object.hasOwn(CLAUDE_NOTIFICATION_LABELS, item.kind) || Object.hasOwn(TASK_NOTIFICATION_LABELS, item.kind));
 }
 // Unread replies of conversations that are on the screen right now.
 function notificationSessionsOnScreen(items) {
@@ -151,6 +153,7 @@ function syncNotificationHistory(body) {
       approvalTray.discover(NOTIFICATION_HISTORY.data.items);
       await addDepletionAlternatives(NOTIFICATION_HISTORY.data.items);
       warnDepletion(NOTIFICATION_HISTORY.data.items);
+      claudeBilling.warn(NOTIFICATION_HISTORY.data.items);
       return true;
     } catch (error) {
       NOTIFICATION_HISTORY.offline = true;
@@ -184,6 +187,7 @@ function paintNotificationHistory() {
   const list = history.querySelector("ul");
   const focus = document.activeElement?.closest("[data-notify-item]")?.dataset.notifyItem;
   const labels = { meeting: "会議", [ALLOWANCE_NOTIFICATION]: "AI の利用枠が増えました", [CLI_UPDATE_NOTIFICATION]: "CLI の更新あり",
+    ...CLAUDE_NOTIFICATION_LABELS,
     [DEPLETION_NOTIFICATION]: "AI の利用枠が残りわずかです",
     ...TASK_NOTIFICATION_LABELS, ...CHAT_NOTIFICATION_LABELS };
   const format = new Intl.DateTimeFormat(uiLocale(), { month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
@@ -249,7 +253,7 @@ function bindNotificationHistory(dialog) {
       return;
     }
     dialog.close();
-    if (item.kind === CLI_UPDATE_NOTIFICATION) { openAgentSetup(item.link); return; }
+    if (item.kind === CLI_UPDATE_NOTIFICATION || Object.hasOwn(CLAUDE_NOTIFICATION_LABELS, item.kind)) { openAgentSetup(item.link); return; }
     if (item.kind === "meeting") {
       state.day = item.link === iso(TODAY) ? null : item.link;
       state.tlExtra = 0;

@@ -2828,6 +2828,9 @@ button.chat-doc-crumb:hover { background: var(--surface-2); color: var(--accent)
 }
 .chat-side-foot { flex: none; border-top: 1px solid var(--line); margin: 8px -10px -10px; padding: 10px 12px 10px; background: var(--surface); }
 .chat-side-foot:empty { display: none; }
+.chat-side-foot > .sub b { color: var(--ink); }
+.chat-side-foot > .sub + .btn { margin-top: 8px; }
+[data-claude-billing] > .notice { margin-bottom: 8px; }
 .chat-limit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: calc(11.5px * var(--fs, 1)); margin-bottom: 6px; }
 .chat-side-foot .lims { min-width: 0; }
 .chat-side-foot .lim { grid-template-columns: 58px 1fr 36px; font-size: calc(11.5px * var(--fs, 1)); }

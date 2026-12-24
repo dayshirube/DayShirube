@@ -354,11 +354,23 @@ def plan_notify_loop() -> None:
     import time
     import threading
     import ai_allowance_watch
+    import claude_billing
     import notification_history as history
+    from secrets_vault import agent_env
+
     watch = ai_allowance_watch.Watch(ROOT, GEN, load_profile, lambda: _json_load(CLAUDE_LIMITS, {}) or {},
                                      limits_refresh)
     threading.Thread(target=watch.run, name="ai-allowance", daemon=True).start()
+    login_check = 0
     while True:
+        # The first round runs at startup: tell about a lost sign-in before the first message. The wall clock also
+        # makes it run right after the PC wakes up.
+        if not 0 <= time.time() - login_check < 300:
+            login_check = time.time()
+            try:
+                claude_billing.check_login(CLAUDE_LIMITS, GEN, _claude_bin(), agent_env())
+            except Exception as ex:
+                sys.stderr.write(f"Claude sign-in check failed: {type(ex).__name__}\n")
         try:
             plan_notify_tick()
         except Exception as ex:

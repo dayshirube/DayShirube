@@ -193,31 +193,42 @@ def claude_limits_file(agent: str = "claude") -> Path:
 
 
 def _limits_merge(info: dict, agent: str = "claude") -> dict:
-    """rate_limit_event を claude_limits.json に重ねて保存する。枠（unifiedWindows）は枠ごとに取得時刻 at を持ち、
-    今回の応答に無い枠（Fable を使ったときだけ出る seven_day_overage_included など）は前の値を残す。"""
+    """Merge a rate_limit_event into claude_limits.json. Each window keeps its own time (at), and a window missing
+    from this reply (such as seven_day_overage_included, sent only for Fable) keeps its last value."""
+    import claude_billing
     now = dt.datetime.now().isoformat(timespec="seconds")
-    path = claude_limits_file(agent)
-    old = _json_load(path, None) or {}
-    wins = dict(old.get("unifiedWindows") or {})
-    for k, v in (info.get("unifiedWindows") or {}).items():
-        wins[k] = {**v, "at": now}
-    new = {**old, **info, "at": now, "unifiedWindows": wins}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    _json_save(path, new)
-    return new
+
+    def change(old):
+        wins = dict(old.get("unifiedWindows") or {})
+        for k, v in (info.get("unifiedWindows") or {}).items():
+            wins[k] = {**v, "at": now}
+        # Only a plan sends windows, so they also prove how this reply was paid for.
+        base = claude_billing.subscription(old) if info.get("unifiedWindows") else old
+        return {**base, **info, "at": now, "unifiedWindows": wins}
+    return claude_billing.update(claude_limits_file(agent), change)
 
 
-def _billing_save(api_key_source, agent: str = "claude") -> None:
-    """Claude の init の apiKeySource から、サブスク（none）か API キー（従量課金）かを覚える。
-    API キーの人には rate_limit_event が来ないので、画面はこれを見て枠の代わりに代金の目安を出す。"""
-    if api_key_source is None:
-        return
-    billing = "subscription" if api_key_source == "none" else "api"
-    path = claude_limits_file(agent)
-    old = _json_load(path, None) or {}
-    if old.get("billing") != billing:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _json_save(path, {**old, "billing": billing, "apiKeySource": api_key_source})
+def _claude_payg_guard() -> None:
+    import claude_billing
+    from secrets_vault import agent_env
+    claude_billing.guard(CLAUDE_LIMITS, GEN, _claude_bin(), agent_env())
+
+
+def _claude_bin_for_extras() -> str | None:
+    """For small helpers nobody asked for (titles, suggestions): they rest while a switch to pay as you go waits for an answer."""
+    import claude_billing
+    return None if claude_billing.needs_consent(_json_load(CLAUDE_LIMITS, {}) or {}) else _claude_bin()
+
+
+def _billing_save(api_key_source, agent: str, exe: str, env: dict) -> dict:
+    """Remember whether Claude Code runs on the plan or is billed by usage (tools/claude_billing.py).
+    Pay as you go has no rate_limit_event, so the screens show an estimated cost instead of the windows."""
+    if api_key_source is None:   # a CLI too old to say
+        return {}
+    import claude_billing
+    account = claude_account(agent)
+    return claude_billing.record(claude_limits_file(agent), claude_billing.detect(api_key_source, exe, env), GEN,
+                                 source=api_key_source, agent=agent, label=account.label if account else "Claude Code")
 
 
 def limits_refresh(agent: str = "claude", *, store: bool = True) -> dict:
@@ -234,15 +245,15 @@ def limits_refresh(agent: str = "claude", *, store: bool = True) -> dict:
     if agent != "claude" and account is None:
         raise ValueError("Claude Code 接続が見つかりません")
     from secrets_vault import agent_env
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, cwd=str(Path.home()),
-                       env=agent_env(account.process_env() if account else None))
+    env = agent_env(account.process_env() if account else None)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, cwd=str(Path.home()), env=env)
     for line in r.stdout.splitlines():
         try:
             j = json.loads(line)
         except Exception:
             continue
         if store and j.get("type") == "system" and j.get("subtype") == "init":
-            _billing_save(j.get("apiKeySource"), agent)
+            _billing_save(j.get("apiKeySource"), agent, exe, env)
         if j.get("type") == "rate_limit_event":
             info = j.get("rate_limit_info") or {}
             return _limits_merge(info, agent) if store else info
@@ -1332,6 +1343,8 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             raise ValueError("確認が必要な操作の自動拒否は、この PC の Claude チャットで使えます")
         if not claude_like and adapter is None:
             raise ValueError(f"知らない AI です: {agent}")
+        if agent == "claude":
+            _claude_payg_guard()
         prof = load_profile() if (DATA / "profile.yaml").exists() else {}
         defaults = settings.chat_defaults(prof, chat_provider(agent))
         _chat_require_slot(agent, defaults)
@@ -1708,7 +1721,9 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                     chat_plan.remember(ROOT, job["native"], plan)
                     chat_plan.record(ROOT, job["native"], cwd, {**plan, "model": model, "effort": effort}, plan_how)
                 job["activity_model"] = j.get("model") or model
-                _billing_save(j.get("apiKeySource"), agent)
+                billing = _billing_save(j.get("apiKeySource"), agent, exe, account_env)
+                if billing.get("billing") == "api" and agent == "claude":
+                    emit({"k": "limit", "info": billing})
                 emit({"k": "init", "session": job["session"], "agent": agent, "native": job["native"], "model": j.get("model")})
             elif t == "system" and j.get("subtype") == "compact_boundary":
                 if not pid and not j.get("isSidechain"):
@@ -1812,6 +1827,10 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                         pass
         err = proc.stderr.read()
         proc.wait()
+        import claude_billing
+        spent = claude_billing.add_cost(claude_limits_file(agent), (final or {}).get("cost"))
+        if spent and agent == "claude":
+            emit({"k": "limit", "info": spent})
         if final is None:
             msg = "\n".join(l for l in (err or "").splitlines() if "MCP servers blocked" not in l)[-800:]
             final = {"k": "done", "ok": False, "text": msg, "exit_code": proc.returncode}
