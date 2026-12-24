@@ -1,36 +1,40 @@
+/* .orb-leaving is the closed panel on its way back to the button (orbChat.leave). It keeps the look, not the id. */
 body:has(#screenChat) :is(#packAiBtn, .pk-start) { visibility:hidden }   /* same corner: the chat comes first, the pack's welcome is back when it closes */
-#screenChat { position:fixed; bottom:20px; right:20px; width:min(550px,calc(100vw - 40px)); z-index:30;
+:is(#screenChat, .orb-leaving) { position:fixed; bottom:20px; right:20px; width:min(550px,calc(100vw - 40px)); z-index:30;
   background:var(--surface); border-radius:20px; border:1px solid var(--line);
   box-shadow:0 10px 46px #172d4630, 0 2px 5px #172d460f; overflow:visible; }
-#screenChat > header { display:flex; align-items:center; padding:9px 12px 7px 16px; font-size:14px; gap:8px; }
-#screenChat > header .ai-orb { --size: 19px; }
-#screenChat > header .btn { background:transparent; border:0; color:var(--ink-2); box-shadow:none; padding:0 4px; }
-#screenChat .chat-main { min-height:0; height:auto; max-height:calc(78dvh - 60px); border:0; box-shadow:none; border-radius:0 0 20px 20px; overflow:visible; }
-#screenChat .chat-where, #screenChat.empty-chat .chat-log { display:none }
-#screenChat .chat-box { padding:10px 14px 12px; flex:none; border-radius:0 0 20px 20px; }
-#screenChat.empty-chat .chat-box { border:0; padding-top:2px }
-#screenChat .chat-log { flex:auto; min-height:0; max-height:38vh; padding:8px 16px 15px; gap:8px; }
-#screenChat .chat-box textarea { min-height:43px; max-height:108px; }
-#screenChat .chat-ctl { gap:6px; }
-#screenChat .chat-status:not(.on) { display:none; }
+:is(#screenChat, .orb-leaving) > header { display:flex; align-items:center; padding:9px 12px 7px 16px; font-size:14px; gap:8px; }
+:is(#screenChat, .orb-leaving) > header .ai-orb { --size: 19px; }
+:is(#screenChat, .orb-leaving) > header .btn { background:transparent; border:0; color:var(--ink-2); box-shadow:none; padding:0 4px; }
+:is(#screenChat, .orb-leaving) .chat-main { min-height:0; height:auto; max-height:calc(78dvh - 60px); border:0; box-shadow:none; border-radius:0 0 20px 20px; overflow:visible; }
+:is(#screenChat, .orb-leaving) .chat-where, :is(#screenChat, .orb-leaving).empty-chat .chat-log { display:none }
+:is(#screenChat, .orb-leaving) .chat-box { padding:10px 14px 12px; flex:none; border-radius:0 0 20px 20px; }
+:is(#screenChat, .orb-leaving).empty-chat .chat-box { border:0; padding-top:2px }
+:is(#screenChat, .orb-leaving) .chat-log { flex:auto; min-height:0; max-height:38vh; padding:8px 16px 15px; gap:8px; }
+:is(#screenChat, .orb-leaving) .chat-box textarea { min-height:43px; max-height:108px; }
+:is(#screenChat, .orb-leaving) .chat-ctl { gap:6px; }
+:is(#screenChat, .orb-leaving) .chat-status:not(.on) { display:none; }
 @media(max-width:860px) { #screenChat { bottom:calc(76px + env(safe-area-inset-bottom)); right:14px; width:calc(100vw - 28px); } }
 
-#screenChat > header b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#screenChat > header button { flex:none; }
-#screenChat .chat-pick { position:static; }
-#screenChat .chat-pick-menu { max-width:100%; }
+:is(#screenChat, .orb-leaving) > header b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:is(#screenChat, .orb-leaving) > header button { flex:none; }
+:is(#screenChat, .orb-leaving) .chat-pick { position:static; }
+:is(#screenChat, .orb-leaving) .chat-pick-menu { max-width:100%; }
 :root[data-screen-columns] #screenChat { position:absolute; bottom:12px; right:12px; width:min(550px, 100% - 24px); }
 .screen-chat-about { margin:0; padding:0 16px 7px; font-size:12px; line-height:1.4; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .screen-chat-about:empty { display:none; }
 /* Docked over the place a screen names for it (screen-chat.js): the width of that place, and never all of its height. */
-#screenChat.docked { border-radius:14px; }
-#screenChat.docked .chat-main { max-height:calc(var(--dock-h) * .72 - 76px); border-radius:0 0 14px 14px; }
-#screenChat.docked .chat-log { max-height:none; }
-#screenChat.docked .chat-box { border-radius:0 0 14px 14px; }
-#screenChat.docked [data-screen-full] { width:30px; overflow:hidden; font-size:0; gap:0; }
+:is(#screenChat, .orb-leaving).docked { border-radius:14px; }
+:is(#screenChat, .orb-leaving).docked .chat-main { max-height:calc(var(--dock-h) * .72 - 76px); border-radius:0 0 14px 14px; }
+:is(#screenChat, .orb-leaving).docked .chat-log { max-height:none; }
+:is(#screenChat, .orb-leaving).docked .chat-box { border-radius:0 0 14px 14px; }
+:is(#screenChat, .orb-leaving).docked [data-screen-full] { width:30px; overflow:hidden; font-size:0; gap:0; }
+/* The moving shell has the size, the place and the shadow. */
+.orb-morph > :is(#screenChat, .orb-leaving) { position:absolute; inset:0; width:auto; box-shadow:none; }
+.orb-leaving * { animation:none; transition:none; }
 /* Conversations started on this screen */
 .screen-chat-history { width:min(360px, calc(100vw - 28px)); overflow:auto; overscroll-behavior:contain; }
 .screen-chat-history button > span:first-child { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .screen-chat-history small { flex:none; color:var(--ink-3); font-size:12px; }
 .screen-chat-history [aria-current] { background:var(--accent-soft); }
-@media print { #screenChat { display:none; } }
+@media print { :is(#screenChat, .orb-morph) { display:none; } }

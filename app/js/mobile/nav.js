@@ -74,7 +74,7 @@ function mSwitchTab(key) {
   if (key === "docs" && Date.now() - MD.at > 60000) loadMDocs();
   render();
   scrollTo(0, key === "chat" ? document.body.scrollHeight : 0);
-  if (bar && !mScreenAi.hidden) orbChat.morph(orbChat.bounds(mScreenAi), bar, true);
+  if (bar && !mScreenAi.hidden) orbChat.leave(orbChat.bounds(mScreenAi), bar);
   if (key === "settings") {
     mCheckConnection();
     $("#m-view h1")?.focus({ preventScroll: true });

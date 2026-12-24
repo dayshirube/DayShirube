@@ -123,9 +123,10 @@
 /* Ignore the moving shell for clicks and drops. */
 .orb-morph {
   position: fixed; pointer-events: none; z-index: 31; border-radius: 20px;
-  background: linear-gradient(105deg, var(--surface) 55%, #c1e5ff 85%, #e2d2ff);
+  background: linear-gradient(105deg, var(--surface) 55%, color-mix(in srgb, #36a9ff 30%, var(--surface)) 85%, color-mix(in srgb, #9a63ff 28%, var(--surface)));   /* mixed: a pale sheet would flash in the dark */
 }
-.orb-morph .ai-orb { --size: 40px; position: absolute; bottom: 2px; right: 2px; }
+.orb-morph > .ai-orb { --size: 40px; position: absolute; bottom: 2px; right: 2px; }
+.orb-morph.leaving { box-shadow: 0 10px 46px #172d4630, 0 2px 5px #172d460f; }
 :is(#packAiBtn, #m-screen-ai).orb-drop {
   outline: 2px dashed var(--accent); outline-offset: 5px;
   box-shadow: 0 0 0 7px var(--surface), 0 0 24px var(--accent);

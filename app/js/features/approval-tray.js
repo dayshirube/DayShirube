@@ -41,7 +41,7 @@ const approvalTray = (() => {
   // Stay above the chat composer and the small chat window, which share this corner.
   function place() {
     const width = box.offsetWidth, left = innerWidth - 20 - width;
-    const tops = $$("#screenChat, .chat-box, #packAiBtn").map((el) => el.getBoundingClientRect())
+    const tops = $$("#screenChat, .chat-box:not(.orb-morph *), #packAiBtn").map((el) => el.getBoundingClientRect())
       .filter((r) => r.width && r.right > left && r.bottom > innerHeight - 140).map((r) => r.top);
     const bottom = tops.length ? innerHeight - Math.min(...tops) + 10 : 20;
     // A tall chat window leaves no room above it: cover its upper part rather than leave the screen.

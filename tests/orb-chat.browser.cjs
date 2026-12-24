@@ -28,7 +28,11 @@ async function test(phone) {
       window.flights = [];
       const animate = Element.prototype.animate;
       Element.prototype.animate = function(frames, opts) {
-        if (this.matches(".orb-morph")) flights.push(opts.direction);
+        if (this.matches(".orb-morph")) flights.push({
+          leaving: this.matches(".leaving"), from: frames[0].opacity,
+          content: this.querySelector(".orb-leaving .chat-input")?.value,
+          findable: !!this.querySelector("[id], [data-pane], [data-compact-chat]"),
+        });
         return animate.call(this, frames, opts);
       };
     });
@@ -89,10 +93,30 @@ async function test(phone) {
     if (phone) {
       await page.locator('.m-tabs [data-tab="today"]').tap();
       await btn.waitFor();
-    } else await page.keyboard.press("Escape");
+    } else {
+      await page.mouse.move(300, 300);   // over the button its tooltip is right
+      await page.keyboard.press("Escape");
+    }
     const flights = await page.evaluate(() => window.flights);
-    assert.deepEqual(flights.slice(-2), ["normal", "reverse"]);
+    const [opened, closed] = flights.slice(-2);
+    assert.equal(opened.leaving, false);
+    // The panel must not vanish before the way back starts: solid from the first frame, with what it showed.
+    assert.deepEqual({ leaving: closed.leaving, from: closed.from, findable: closed.findable }, { leaving: true, from: 1, findable: false });
+    if (!phone) assert.equal(closed.content, "draft\n\na < b\nsecond line");
     await page.locator(".orb-morph").first().waitFor({state:"detached"});
+    if (!phone) {
+      assert.equal(await page.locator("#tooltip.show").count(), 0, "returning focus does not open the button's tooltip");
+      // Reopened during the way back, and closed while still opening
+      await btn.click();
+      await page.keyboard.press("Escape");
+      await btn.click();
+      await ta.waitFor();
+      assert.equal(await page.locator("#screenChat").count(), 1);
+      assert.ok(await page.locator(".orb-morph").count() <= 1);
+      await page.keyboard.press("Escape");
+      await page.locator(".orb-morph").first().waitFor({state:"detached"});
+      assert.equal(await page.locator(".orb-leaving").count(), 0);
+    }
     await page.emulateMedia({reducedMotion:"reduce"});
     if (phone) {
       // A protected draft must not be overwritten or receive an attachment.

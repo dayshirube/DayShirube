@@ -217,7 +217,12 @@ const screenChat = (() => {
       ta.focus({ preventScroll: true });
       ta.setSelectionRange(ta.value.length, ta.value.length);
       if (loading) {
+        const height = box.offsetHeight;
         await loading;
+        if (box.isConnected && active(r)) {
+          paint();   // the composer may have been drawn again with the hint of the chat screen
+          orbChat.grow(box, height);
+        }
         if (pane.cur === sid) origins.set(pane.msgs, { route: r, prefix });
       }
       return request ? pane : true;
@@ -278,16 +283,18 @@ const screenChat = (() => {
       CH.ap = Math.max(0, CH.panes.indexOf(previous));
       chatSavePanes();
     }
-    const panel = focus && orbChat.bounds($("#screenChat"));
-    $("#screenChat")?.remove();
+    const panel = orbChat.lift($("#screenChat"));
     $("#view [data-chat-dock]")?.style.removeProperty("--chat-room");
     paint();
     if (kept && LAST_VIEW.r === r) LAST_VIEW = { r, html: viewHtml(r) };   // closing the chat is not a change of the screen
     chatDraftObserve();
     if (focus) {
       const button = $("#packAiBtn");
+      // Focus only comes back here. The button's tooltip would cover the panel on its way.
+      button?.setAttribute("data-tip-quiet", "");
       button?.focus({ preventScroll: true });
-      orbChat.morph(orbChat.bounds(button), panel, true);
+      button?.removeAttribute("data-tip-quiet");
+      orbChat.leave(orbChat.bounds(button), panel);
     }
   }
 
