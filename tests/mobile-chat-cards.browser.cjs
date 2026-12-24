@@ -31,7 +31,10 @@ const day = "2026-12-14";
         { action: "add", project: "misc", title: "Ａ社 12月分" },
         { action: "add", project: "misc", title: "A社12月分" },
         { action: "add", project: "misc", title: "Ａ社 1月分" },
-        { action: "add", project: "misc", title: "棚卸", reason: "先月資料から今月分を転記" }] }),
+        { action: "add", project: "misc", title: "棚卸", reason: "先月資料から今月分を転記" },
+        { action: "add", project: "misc", title: "A社の12月分をチェック", possibleMatch: { id: "TEST-2", title: "Ａ社 12月分", why: "同じ対象 <b>12月</b>" } },
+        { action: "add", project: "misc", title: "確認", possibleMatch: { id: "TEST-1", title: "以前の題名", why: "stale" } },
+        { action: "add", project: "misc", title: "再確認", possibleMatch: null }] }),
       fence("decisions", { items: [{ date: "2026-12-11", kind: "proposal", title: "月曜を再提案", source: "TEST-1", quote: "無い引用" },
         { date: "2026-12-10", kind: "withdrawn", title: "公開日を取り消し", source: "TEST-1", quote: "一度白紙に戻す" }] }),
       fence("dayplan", { date: day, start: "13:00", extra: 30 }),
@@ -92,6 +95,14 @@ const day = "2026-12-14";
     assert.ok(await boxes.nth(4).isEnabled());
     assert.equal(await hints.nth(3).textContent(), "新規候補");
     assert.match(await hints.nth(4).textContent(), /転記元/);
+    const ai = hints.nth(5);
+    assert.match(await ai.textContent(), /要確認.*AIの言い換え候補.*TEST-2.*完了.*同じ対象 <b>12月/);
+    assert.equal(await ai.locator("b").count(), 0);
+    for (const i of [6, 7]) assert.equal(await hints.nth(i).textContent(), "要確認 · AIの照合結果を確認できません");
+    await review.locator("select").nth(5).selectOption("other");
+    assert.equal(await ai.textContent(), "新規候補");
+    await review.locator("select").nth(5).selectOption("misc");
+    assert.ok(!await boxes.nth(7).isChecked());
     const project = review.locator("select").nth(1);
     await project.selectOption("other");
     await boxes.nth(3).check();

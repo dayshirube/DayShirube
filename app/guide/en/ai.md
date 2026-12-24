@@ -153,6 +153,7 @@ In a new chat, **What if a meeting runs over?** lets you try rearranging a sched
 - To use your own events, press **Back to my schedule**. To apply the result, press **Apply to schedule**. Right afterwards, **Undo** takes it back.
 - **What fits in my free time now?** finds tasks that fit the time you have.
 - Schedule options, the history of a decision, and tasks from meeting notes also come with buttons in the reply, so you choose what to apply.
+- For a possible paraphrase, the AI shows the existing task ID, title and reason. Leave the row unchecked if it is the same work. Selecting it creates a separate task.
 - Choosing a project checks proposed additions against existing tasks. An identical title shows the task ID and blocks another copy. For “Needs review”, check spelling variants and dates in the original notes before selecting the proposal.
 
 ![The current plan above, and the plan with the meeting 30 minutes longer below](images/chat-tools.png)

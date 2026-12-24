@@ -111,6 +111,16 @@ const chatReview = (() => {
   // Match the server's one-line title rule. Looser matches are advisory only.
   const oneLine = s => s.replace(/[\s\u001c-\u001f\u0085]+/gu, " ").trim();
   const titleKey = s => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+  // The model can suggest a link, never select a row or change the task to update.
+  function paraphraseHint(x, project) {
+    if (x.project !== project.id || x.possibleMatch === undefined) return;
+    const match = x.possibleMatch;
+    const task = valid(match?.id) && project.tasks?.find(t => t.id === match.id);
+    if (!task || task.title !== match.title || !valid(match.why) || match.why.length > 240)
+      return tr("AIの照合結果を確認できません");
+    return [tr("AIの言い換え候補"), task.id + " " + task.title,
+      task.status === "done" ? tr("完了") : "", match.why.trim()].filter(Boolean).join(" · ");
+  }
   function checkAdds(rows, projects) {
     const groups = new Map(), indexes = new Map();
     for (const { x, el, pick } of rows) {
@@ -143,6 +153,8 @@ const chatReview = (() => {
       }
       const warnings = [];
       if (matches.length) warnings.push(matches.map(t => t.id + " " + t.title).join(" / "));
+      const suggestion = paraphraseHint(x, project);
+      if (suggestion) warnings.push(suggestion);
       if (copied) warnings.push(tr("転記元の日付を確認"));
       const group = JSON.stringify([project.id, key]);
       if (!groups.has(group)) groups.set(group, []);

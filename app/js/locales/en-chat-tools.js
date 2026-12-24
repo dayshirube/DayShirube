@@ -3,6 +3,8 @@
 
 Object.assign(UI_MESSAGES_EN, {
   "表記の似た候補があります": "Another proposal has a similar title",
+  "AIの言い換え候補": "Possible paraphrase suggested by AI",
+  "AIの照合結果を確認できません": "AI match could not be verified",
   "新規候補": "Possible new task",
   "転記元の日付を確認": "Check the date of the original notes",
   "同名の候補は1件だけ選択": "Select only one proposal with this title",

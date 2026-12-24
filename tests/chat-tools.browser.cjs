@@ -153,13 +153,21 @@ const launch = require("./browser-launch.cjs");
       const id = await page.evaluate(t => TASKS.find(x => x.title === t).id,title);
       await close();
       await add(id + "\n\n" + fence("taskreview",{items:[{ action:"due",id,due:"2026-12-17" },
-        {action:"add", project:"misc", title}, {action:"add", project:"misc", title:title.replace(" ", "")}]}));
+        {action:"add", project:"misc", title}, {action:"add", project:"misc", title:title.replace(" ", "")},
+        {action:"add", project:"misc", title:"提案書をチェック", possibleMatch:{id,title,why:"同じ提案書の内容確認"}},
+        {action:"add", project:"misc", title:"提案書を承認"}]}));
       await page.evaluate(() => chatCatchup.read(CH.panes[0]));
       await $(".ct-call[data-ct-open=review]").last().click();
       assert.ok(await adds.nth(1).isDisabled());
       assert.ok((await $("[data-match]").first().textContent()).includes(id));
       assert.ok(await adds.nth(2).isEnabled());
-      assert.ok((await $("[data-match]").last().textContent()).includes(id));
+      assert.ok((await $("[data-match]").nth(1).textContent()).includes(id));
+      const suggestion = await $("[data-match]").nth(2).textContent();
+      assert.ok(suggestion.includes(id + " " + title));
+      assert.match(suggestion, /要確認.*AIの言い換え候補.*同じ提案書の内容確認/);
+      assert.equal(await $("[data-match]").last().textContent(), "新規候補");
+      assert.ok(await adds.nth(3).isEnabled());
+      assert.ok(!await adds.nth(3).isChecked());
       await click(".ct-operation input");
       await click("[data-apply]");
       await page.waitForFunction(id => BY_ID[id]?.due === "2026-12-17",id);
