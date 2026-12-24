@@ -55,8 +55,8 @@ window.WardrobeGeometry = (() => {
       if(spec.fold)swell+=spec.fold(a,y);
       const p=[cx+(rx+swell)*u,y,cz+(rz+swell)*v];
       spec.deform?.(p,a);
+      if(spec.head)p.uv=[((a/tau)%1+1)%1,clamp((1-p[1])/spec.head.length,0,1)];
       if(shoulderShift) p[1]+=shoulderShift*bell(y,.799,.044)*clamp(Math.abs(p[0])/.085,0,1);
-      if(spec.head)p.uv=[((a/tau)%1+1)%1,clamp((1-y)/spec.head.length,0,1)];
       if(spec.atlas) {
         const [low,high]=spec.range;
         p.cloth=[((a/tau)%1+1)%1,clamp((high-y)/(high-low||1),0,1)];
@@ -208,7 +208,7 @@ window.WardrobeGeometry = (() => {
     // clipping through the throat or leaving a horizontal edge across the chest.
     const neckRows=[torso(.773,.078,.047,-.004),torso(.799,.071,.044,-.003),
       torso(.817,.055,.038,-.003),torso(.832,.040,.032,-.002),row(.85,.029*neckWidth,.030*profile.neckDepth,0,spine(.85)),
-      row((.85+neckTop)/2,.029*neckWidth,.032*profile.neckDepth,0,.003),row(neckTop,.033*neckWidth,.034*profile.neckDepth,0,.009)];
+      row((.85+neckTop)/2,.029*neckWidth,.032*profile.neckDepth,0,.003),row(neckTop,.031*neckWidth,.029*profile.neckDepth,0,.001)];
     shell(neckRows,skin,{skin:"neck",spacing:.0038,deform:(p,a)=>{
       const v=Math.cos(a),y=p[1];p[2]+=.0025*Math.max(0,v)**13*bell(y,.864,.014);
       p[1]+=.005*Math.max(0,-v)*smooth((y-.835)/.03);
@@ -229,10 +229,16 @@ window.WardrobeGeometry = (() => {
         // base; the nape side closes in towards the neck.
         const line=head.leading(rel),edge=z+rz,outline=line===null?edge:edge+(clamp(line-cz*.13,edge-.02,edge+.02)-edge)*smooth((rel-.18)/.14);
         const front=outline-.026*clamp((rel-.93)/.07,0,1)**3,back=z-rz+rz*.95*jaw;
-        return row(1-length*rel,Math.max(.002,rx*(1-.60*clamp((rel-.80)/.20,0,1)**2.2)*cap),
+        return row(1-length*rel,Math.max(.002,rx*(1-.56*clamp((rel-.80)/.20,0,1)**2.8)*cap),
           Math.max(.003,(front-back)*.5*cap),x,(front+back)*.5+cz*.13);
       });
     }
+    // The jaw climbs from the chin to below the ear, where the neck comes into view. Behind
+    // the ear the hair hangs down again.
+    const jawLift=(relative,a)=>{
+      const turn=Math.acos(Math.cos(a)),rise=clamp((.93-Math.cos(a))/.86,0,1);
+      return .112*length*rise**2*(1-smooth((turn-1.72)/.50))*smooth((relative-.66)/.34);
+    };
     shell(headRows,(a,y,abs)=>{
       if(y> .965-.057*(1-Math.cos(abs))/2)return [90,75,65];
       return skin;
@@ -240,7 +246,7 @@ window.WardrobeGeometry = (() => {
       const front=Math.max(0,Math.cos(a)),relative=(1-p[1])/length;
       // The photographed side outline includes the nose. Keep its tip, then
       // recede across the cheeks to avoid adding that projection to the whole face.
-      if(head) {p[2]+=head.depthOffset(relative,Math.cos(a));p[0]*=head.lateral(relative,a);}
+      if(head) {p[2]+=head.depthOffset(relative,Math.cos(a));p[0]*=head.lateral(relative,a);p[1]+=jawLift(relative,a);}
       else p[2]+=.014*Math.exp(-((relative-.59)**2)/.006)*front**46+.002*Math.exp(-((relative-.80)**2)/.003)*front**15;
     }});
     // The weight is on the rear leg. The forward foot, free knee and opposing
