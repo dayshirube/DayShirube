@@ -158,6 +158,7 @@ function openTask(id, keep = false) {
     ${repoBlock(t.project, true) ? `<div class="d-sec">${repoBlock(t.project, true)}</div>` : ""}
     ${packSlot("task.detail", t)}
     ${(t.requirements || []).length ? `<div class="d-sec"><h4>${I.req}${tr("要求・条件")}</h4><ul class="d-list">${t.requirements.map((r) => `<li>${md(r)}</li>`).join("")}</ul></div>` : ""}
+    ${t.assignee ? `<div class="d-sec"><h4>${I.users}${tr("担当")}</h4><div>${esc(t.assignee)}</div></div>` : ""}
     ${(t.people || []).length ? `<div class="d-sec"><h4>${I.users}${tr("一緒に作業する人")}</h4><div class="people">${t.people.map((n) => { const x = personOf(n); return `<button class="person" data-person="${esc(pkey(n))}">${avatar(n)}<span>${esc(n)}${x?.role ? `<small>${esc(x.role)}</small>` : ""}</span></button>`; }).join("")}</div></div>` : ""}
     ${(t.project.report_to || []).length ? `<div class="d-sec"><h4>${I.send}${tr("報告先")}</h4><div class="people">${t.project.report_to.map((n) => { const x = personOf(n); return `<button class="person" data-person="${esc(pkey(n))}">${avatar(n)}<span>${esc(n)}${x?.role ? `<small>${esc(x.role)}</small>` : ""}</span></button>`; }).join("")}</div></div>` : ""}
     ${(t.links || []).length ? `<div class="d-sec"><h4>${I.link}${tr("作業リンク")}</h4><div class="links">${t.links.map(linkChip).join("")}</div></div>` : ""}

@@ -85,6 +85,8 @@ CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作
                       "別の月・店舗・工程（作成と承認など）は別件。候補が複数で絞れない、または照合できない場合は possibleMatch を null、該当なしなら省略。"
                       "会議の履歴は taskreview で、既存の仕事と確定したら action:meeting に既存の id・title、新規なら add に、meeting（date:会議日YYYY-MM-DD、name:会議名、note:その仕事の要点）を付ける。"
                       "日付や会議名は推測しない。言い換えの疑いだけでは既存に記録しない。期限変更は別行。"
+                      "taskreview の新規は担当者名を題名に入れず、明示された場合だけ assignee に入れる。既存の担当・状態の確定変更は会議記録と別行で action を assignee または status、id・title は既存の値、from は台帳の現在値（担当未設定は空文字）、to は変更先、reason は根拠。"
+                      "担当交代は前任者を照合。状態は未着手todo、進行中doing、待ちwaiting、完了done、撤回dropped。着手・正式再開はdoing。案・否定・転記・既に反映済みの変更は出さない。"
                       "試算や選んで反映する依頼では先に書き込まない。"
                       "本体同梱パックの公開判断は packrelease で表示できる。検査結果から作成し、承認・公開とは分ける。"
                       "公開前のAIレビューは docs/chat-content.md の packrelease に従い、pack-review で未確認の指摘と実物を照合する。"

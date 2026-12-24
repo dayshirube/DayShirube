@@ -103,11 +103,11 @@ const mCards = (() => {
       const was = done[key], from = String(task?.due || "").slice(0, 10);
       const meeting = chatReview.meetingInfo(x, task);
       return { x, key, was, from, meeting, off: meeting.blocked || !!was || (x.action === "due" && (!task || from === x.due)),
-        title: x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? `${x.id} ${task?.title || tr("タスクが見つかりません")}` : x.title };
+        title: chatReview.change(x) || x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? `${x.id} ${task?.title || tr("タスクが見つかりません")}` : x.title };
     });
     el.innerHTML = head(IC.check, tr("選んで反映"), rows.length + tr("件")) + rows.map((r, i) => `<div class="m-card-row${r.was ? " done" : ""}" data-row="${i}">
         <label><input type="checkbox" ${r.off ? "disabled" : ""}><span><b dir="auto">${esc(r.title)}</b>
-          <small>${tr(r.x.action === "meeting" ? "会議を記録" : r.x.action === "due" ? "期限変更" : "追加")}${r.x.action === "meeting" ? "" : " · "}${r.x.action === "meeting" ? "" : r.x.action === "due" ? `${esc(r.from || "—")} → ${esc(r.x.due)}` : esc(r.x.due || tr("期限なし"))}</small>
+          <small>${chatReview.rowLabel(r.x)}${r.x.action === "due" ? ` · ${esc(r.from || "—")} → ${esc(r.x.due)}` : r.x.action === "add" ? " · " + esc(r.x.due || tr("期限なし")) : ""}</small>
           ${text(r.x.reason) ? `<small dir="auto">${esc(r.x.reason)}</small>` : ""}</span></label>
         ${r.meeting.html}
         ${r.x.action === "add" && !r.off ? `<select class="m-input" aria-label="${esc(tr("大枠"))}"><option value="">${esc(tr("大枠を選ぶ"))}</option>${projects.map((p) =>

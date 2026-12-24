@@ -335,6 +335,13 @@ def _post_ok(path: str, body: dict) -> dict | None:
         if rid is not None and not request_ids.valid(rid):
             return None
         rid_out = {"request_id": rid} if rid is not None else {}
+        if body.get("action") in ("assignee", "status"):
+            if set(body) - {"request_id"} != {"action", "id", "title", "from", "to"} or not all(
+                    isinstance(body[k], str) and (body[k].strip() or k == "from") for k in ("id", "title", "from", "to")):
+                return None
+            if body["action"] == "status":
+                return body if body["to"] in ("doing", "done", "dropped") else None
+            return body if len(body["to"]) <= 100 else None
         meeting = {}
         if "meeting" in body:
             m = body["meeting"]
@@ -351,8 +358,13 @@ def _post_ok(path: str, body: dict) -> dict | None:
                 return None
             meeting = {"meeting": m}
         if body.get("action") == "add":
+            if "assignee" in body:
+                name = body["assignee"]
+                if not isinstance(name, str) or not name.strip() or len(name) > 100 or "check_duplicate" not in body:
+                    return None
+                meeting["assignee"] = name
             project, title = body.get("project"), body.get("title")
-            if set(body) - {"request_id", "meeting"} == {"action", "project", "title", "due", "check_duplicate"}:   # picked from a chat reply (js/mobile/chat-cards.js)
+            if set(body) - {"request_id", "meeting", "assignee"} == {"action", "project", "title", "due", "check_duplicate"}:   # picked from a chat reply (js/mobile/chat-cards.js)
                 due = body["due"]
                 if body["check_duplicate"] is True and (due is None or _iso_day(due)) and isinstance(project, str) and project.strip() \
                         and isinstance(title, str) and 0 < len(title.strip()) <= 200:

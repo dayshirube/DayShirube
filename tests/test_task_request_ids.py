@@ -93,6 +93,33 @@ class MeetingHistory(Workspace):
             self.assertIsNone(remote._post_ok("/api/task", {**req, "meeting": {**meeting, "other": 1}}))
 
 
+class ReviewedChanges(Workspace):
+    def test_assignee_status_and_replay(self):
+        add = dict(action="add", project="PROJ", title="Stock", assignee="A", due=None, check_duplicate=True)
+        tid = tasks.task_action(remote._post_ok("/api/task", add))["id"]
+        def change(action, old, new):
+            return {"action": action, "id": tid, "title": "Stock", "from": old, "to": new}
+        move = change("assignee", "A", "B")
+        tasks.task_action(remote._post_ok("/api/task", move))
+        with self.assertRaises(ValueError):
+            tasks.task_action(change("assignee", "A", "C"))
+        done = dict(change("status", "todo", "done"), request_id=RID)
+        tasks.task_action(remote._post_ok("/api/task", done))
+        with self.assertRaises(ValueError):
+            tasks.task_action(change("status", "todo", "dropped"))
+        with self.assertRaises(ValueError):
+            tasks.task_action(change("status", "done", "dropped"))
+        tasks.task_action(change("status", "done", "doing"))
+        self.assertTrue(tasks.task_action(done)["replayed"])
+        tasks.task_action(change("status", "doing", "dropped"))
+        tasks.task_action(change("status", "dropped", "doing"))
+        task = self.tasks_in_file()[-1]
+        self.assertEqual((task["title"],task["assignee"],task["status"]), ("Stock","B","doing"))
+        self.assertIn("A → B", task["log"][1]["note"])
+        self.assertIsNone(remote._post_ok("/api/task", dict(move, fields={})))
+        self.assertIsNone(remote._post_ok("/api/task", change("status","doing","invalid")))
+
+
 class RequestIds(Workspace):
     def test_resent_add_returns_the_saved_task(self):
         first = self.add()

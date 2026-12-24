@@ -126,6 +126,7 @@ function taskDlg(t) {
     const dlg = document.createElement("dialog"); dlg.className = "ask tl-dlg";
     dlg.innerHTML = `<form method="dialog">
       <h3>${isNew ? tr("タスクを追加") : tr("{0} を編集", { 0: esc(t.id) })}</h3>
+      <label>${tr("担当")}<input name="assignee" maxlength="100" value="${esc(t?.assignee || "")}"></label>
       <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
       ${isNew ? `<label>${tr("大枠")}<select name="project">${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === defProj ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
       <div class="row2 task-terms"><div class="ask-field">${tr("期限")}<div class="task-due"><input type="date" aria-label="${tr("期限")}" name="due" value="${esc(t?.due ? String(t.due).slice(0, 10) : "")}"></div></div><div class="ask-field">${tr("見積（残り・時間）")}${DSUI.stepper({ name: "estimate_h", value: t?.estimate_h ?? "", min: 0, max: 999, step: 0.25, unit: tr("時間"), placeholder: "1.5", label: tr("見積（残り・時間）") })}</div></div>
@@ -148,6 +149,7 @@ function taskDlg(t) {
     f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && !e.isComposing) { e.preventDefault(); $("button[value=ok]", dlg).click(); } });
     dlg.addEventListener("close", () => {
       const v = dlg.returnValue === "ok" ? { title: f.title.value.trim(), due: f.due.value || null, estimate_h: f.estimate_h.value === "" ? null : +f.estimate_h.value, priority: f.priority.value, next_action: f.next_action.value.trim(), due_type: f.due_target.checked ? "target" : null } : null;
+      if (v && f.assignee.value.trim() !== (t?.assignee || "")) v.assignee = f.assignee.value.trim();
       if (v && f.project) v.project = f.project.value;
       if (v && f.waiting_for) v.waiting_for = f.waiting_for.value.trim();
       dlg.remove(); resolve(v);

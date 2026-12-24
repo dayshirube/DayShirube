@@ -127,7 +127,7 @@ const launch = require("./browser-launch.cjs");
       await close();
       const title = "提案書を確認 " + Date.now();
       await add(fence("taskreview",{items:[
-        {action:"add", project:"misc", title, due:"2026-12-15", meeting:{date:"2026-12-01", name:"定例", note:"初回確認"}},
+        {action:"add", project:"misc", title, assignee:"青木", due:"2026-12-15", meeting:{date:"2026-12-01", name:"定例", note:"初回確認"}},
         {action:"add", project:"misc", title:"未選択の候補"},
         {action:"add", project:"misc", title:title.replace(" ", "  ")},
         {action:"add", project:"misc", title:title.replace(" ", "")},
@@ -156,7 +156,10 @@ const launch = require("./browser-launch.cjs");
         {action:"add", project:"misc", title}, {action:"add", project:"misc", title:title.replace(" ", "")},
         {action:"add", project:"misc", title:"提案書をチェック", possibleMatch:{id,title,why:"同じ提案書の内容確認"}},
         {action:"meeting", id, title, meeting:{date:"2026-12-08", name:"定例", note:"再確認"}},
-        {action:"add", project:"misc", title:"提案書を承認"}]}));
+        {action:"add", project:"misc", title:"提案書を承認"},
+        {action:"assignee",id,title,from:"青木",to:"森",reason:"引き継ぎ"},
+        {action:"status",id,title,from:"todo",to:"done",reason:"提出済み"},
+        {action:"assignee",id,title,from:"林",to:"森",reason:"古い情報"}]}));
       await page.evaluate(() => chatCatchup.read(CH.panes[0]));
       await $(".ct-call[data-ct-open=review]").last().click();
       assert.ok(await adds.nth(1).isDisabled());
@@ -171,9 +174,15 @@ const launch = require("./browser-launch.cjs");
       assert.ok(!await adds.nth(3).isChecked());
       assert.match(await $(".ct-operation details").textContent(), /2026-12-01 定例｜初回確認/);
       await adds.nth(4).check();
+      assert.ok(await adds.nth(8).isDisabled());
+      assert.match(await body.innerText(), /青木 → 森/);
+      await adds.nth(6).check();
+      await adds.nth(7).check();
+      await adds.nth(7).scrollIntoViewIfNeeded();
       await shot("meeting");
       await click(".ct-operation input");
       await click("[data-apply]");
+      await page.waitForFunction(id => BY_ID[id].status === "done" && BY_ID[id].assignee === "森",id);
       await page.waitForFunction(id => BY_ID[id].log.some(l => l.note.includes("定例｜再確認")),id);
       await page.waitForFunction(id => BY_ID[id]?.due === "2026-12-17",id);
       await close();

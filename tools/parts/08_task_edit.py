@@ -6,7 +6,7 @@ from __future__ import annotations
 
 # ---------- タスクの編集・追加・催促（Webアプリから） ----------
 SCREEN_TAG = "[画面]"
-FIELD_JA = {"title": "タイトル", "due": "期限", "priority": "優先度", "estimate_h": "見積",
+FIELD_JA = {"assignee": "担当", "title": "タイトル", "due": "期限", "priority": "優先度", "estimate_h": "見積",
             "next_action": "次の一手", "waiting_for": "待ち", "due_type": "期限の種類", "next_up": "次にやる"}
 INBOX_NEXT = "期限と次の一手を決める（棚卸で整理）"
 
@@ -53,7 +53,15 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
         if key not in fields:
             continue
         v = fields[key]
-        if key in ("title", "next_action", "waiting_for"):
+        if key == "assignee":
+            if not isinstance(v, str) or len(v) > 100:
+                raise ValueError("担当は100文字以内で指定してください")
+            v, o = _one_line(v), _one_line(old.get(key))
+            if v == o:
+                continue
+            out = _yaml_str(v)
+            changes.append(f"担当 {o or '未設定'} → {v or '未設定'}")
+        elif key in ("title", "next_action", "waiting_for"):
             v, o = _one_line(v), _one_line(old.get(key))
             if key != "waiting_for" and not v:
                 raise ValueError(f"{FIELD_JA[key]}が空")
@@ -189,6 +197,11 @@ def add_task(req: dict, req_marker: str | None = None) -> dict:
     b = a + "  "
     block = [f"{a}- id: {tid}", f"{b}title: {_yaml_str(title)}", f"{b}status: todo", f"{b}priority: {pri}"]
     import json
+    if "assignee" in req:
+        if not isinstance(req["assignee"], str) or len(req["assignee"]) > 100:
+            raise ValueError("担当は100文字以内で指定してください")
+        if _one_line(req["assignee"]):
+            block.append(f"{b}assignee: {_yaml_str(_one_line(req['assignee']))}")
     kind = req.get("kind") or ("deadline" if due else None)
     if kind:
         if kind not in KINDS:
@@ -406,7 +419,7 @@ def worklog_cli(args: list[str]) -> int:
 def task_action(req: dict) -> dict:
     act = req.get("action")
     req_marker = None
-    if act in ("add", "update", "triage", "meeting") and req.get("request_id") is not None:   # resend-safe (tools/request_ids.py); caller holds worklog_lock
+    if act in ("add", "update", "triage", "meeting", "assignee", "status") and req.get("request_id") is not None:   # resend-safe (tools/request_ids.py); caller holds worklog_lock
         import request_ids
         if not request_ids.valid(req["request_id"]):
             raise ValueError("request_id が不正です")
@@ -417,6 +430,20 @@ def task_action(req: dict) -> dict:
         if done:
             return done
         req_marker = request_ids.marker(req)
+    if act in ("assignee", "status"):
+        _, task = _task_and_project(req["id"])
+        current = task.get(act) or ""
+        target = req.get("to")
+        if task["title"] != req.get("title") or current != req.get("from") or current == target:
+            raise ValueError("タスクの内容が変わりました。変更前の値を確認してください")
+        if act == "assignee":
+            if not isinstance(target, str) or not _one_line(target):
+                raise ValueError("担当を指定してください")
+            return update_task(req["id"], {"assignee": target}, req_marker)
+        allowed = ("doing",) if current in ("done", "dropped") else ("done", "dropped", "doing")
+        if target not in allowed:
+            raise ValueError("状態の変更先を確認してください")
+        return set_status(req["id"], target, req_marker=req_marker)
     if act == "meeting":
         return _record_meeting(req, req_marker)
     if act == "work_start":

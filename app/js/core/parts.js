@@ -104,6 +104,7 @@ function taskCard(t, i = 0, opts = {}) {
     <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div>
     ${t.kids.length ? `<div class="t-kids-head">${kidsBar(t)}</div>${opts.inGroup || opts.board ? "" : kidsList(t)}` : ""}
     <div class="task-top">${opts.board ? "" : statusBadge(t)}${dueBadge(t)}${opts.board ? ageBadge(t) : ""}${unplannedBadge(t)}${t.priority === "high" ? `<span class="badge">${tr("優先度 高")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting" title="${tr("クイック追加したまま。期限・次の一手を決める")}">${tr("未整理")}</span>` : ""}${waitBadge(t)}${packSlot("task.badges", t)}</div>
+    ${t.assignee ? `<div class="task-next">${I.users}<span>${tr("担当")} · ${esc(t.assignee)}</span></div>` : ""}
     ${t.next_action ? `<div class="task-next">${I.arrow}<span>${esc(t.next_action)}</span></div>` : ""}
     ${t.status === "waiting" && t.waiting_for ? `<div class="task-next">${I.pause}<span>${esc(t.waiting_for)}</span></div>` : ""}
     ${(people || nLinks || stale || t.estimate_h) ? `<div class="task-meta">${people ? `<span class="avatars">${people}</span>` : ""}${t.estimate_h ? `<span>${I.clock}${t.estimate_h}h</span>` : ""}${nLinks ? `<span>${I.link}${nLinks}</span>` : ""}${stale}</div>` : ""}

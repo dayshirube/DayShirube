@@ -4,6 +4,9 @@ const chatReview = (() => {
   const types = { dayplan: ["schedule", "もしも時間割"], decisions: ["decisions", "決定の経緯"], taskreview: ["review", "選んで反映"] };
   const valid = s => typeof s === "string" && !!s.trim();
   const date = s => valid(s) && /^\d{4}-\d\d-\d\d$/.test(s) && iso(pd(s)) === s;
+  const states = { todo: "未着手", doing: "進行中", waiting: "待ち", done: "完了", dropped: "中止" };
+  const change = x => x.action === "assignee" || x.action === "status";
+  const owner = v => valid(v) && v.length <= 100 && v === v.trim() && !/[\r\n]/.test(v);
   function parse(type, text) {
     if (!text || text.length > 64000) return;
     let spec;
@@ -12,6 +15,15 @@ const chatReview = (() => {
     if (!Array.isArray(spec?.items) || !spec.items.length || spec.items.length > 30) return;
     for (const x of spec.items) {
       if (!x || typeof x !== "object" || Array.isArray(x)) return;
+      if (type === "taskreview" && x.action === "add" && "assignee" in x && !owner(x.assignee)) return;
+      if (type === "taskreview" && change(x)) {
+        if (!valid(x.id) || !valid(x.title) || !valid(x.reason) || x.from === x.to || "meeting" in x || "due" in x) return;
+        if (x.action === "assignee") {
+          if (!(x.from === "" || owner(x.from)) || !owner(x.to)) return;
+        } else if (!valid(x.from) || !Object.hasOwn(states, x.from) || !["doing", "done", "dropped"].includes(x.to)
+          || (["done", "dropped"].includes(x.from) && x.to !== "doing")) return;
+        continue;
+      }
       if (type === "taskreview" && (x.action === "meeting" || x.meeting !== undefined)) {
         const m = x.meeting;
         if (!date(m?.date) || !valid(m.name) || m.name.length > 120 || m.name.includes("｜")
@@ -179,8 +191,18 @@ const chatReview = (() => {
     }
     return conflict;
   }
+  function rowLabel(x) {
+    return tr(({ meeting: "会議を記録", due: "期限変更", add: "追加", assignee: "担当", status: "状態" })[x.action]);
+  }
   function meetingInfo(x, task) {
-    if (!x.meeting) return { html: "", blocked: false };
+    if (change(x)) {
+      const blocked = task?.title !== x.title || (task?.[x.action] ?? "") !== x.from;
+      const show = value => x.action === "status" ? tr(states[value]) : value || tr("未設定");
+      const text = show(x.from) + " → " + show(x.to);
+      return { blocked, html: `<div><b>${esc(text)}</b> ${blocked ? esc(tr("記録先を確認してください")) : ""}</div>` };
+    }
+    const initial = x.action === "add" && x.assignee ? `<div>${tr("担当")} · ${esc(x.assignee)}</div>` : "";
+    if (!x.meeting) return { html: initial, blocked: false };
     const { date, name, note } = x.meeting;
     const line = "[会議] " + date + " " + oneLine(name) + "｜" + oneLine(note);
     const stale = x.action === "meeting" && task?.title !== x.title;
@@ -189,14 +211,15 @@ const chatReview = (() => {
     const duplicate = history.includes(line);
     const status = stale ? tr("記録先を確認してください") : duplicate ? tr("登録済み") : "";
     const past = history.length ? `<details><summary>${tr("会議履歴")} (${history.length})</summary>${history.map(n => `<p>${esc(n.slice(5))}</p>`).join("")}</details>` : "";
-    return { blocked: stale || duplicate, html: `<div><small>${esc(line.slice(5))}</small> <b>${esc(status)}</b>${past}</div>` };
+    return { blocked: stale || duplicate, html: initial + `<div><small>${esc(line.slice(5))}</small> <b>${esc(status)}</b>${past}</div>` };
   }
   function reviewRequest(r, due) {
     const { x } = r;
+    if (change(x)) return { action: x.action, id: x.id, title: x.title, from: x.from, to: x.to };
     if (x.action === "meeting") return { action: "meeting", id: x.id, title: x.title, meeting: x.meeting };
     if (x.action === "due") return { action: "update", id: x.id, fields: { due: x.due }, expected_due: due || null };
     return { action: "add", project: r.pick.value, title: x.title.trim(), due: x.due || null, check_duplicate: true,
-      ...(x.meeting ? { meeting: x.meeting } : {}) };
+      ...(x.assignee ? { assignee: x.assignee } : {}), ...(x.meeting ? { meeting: x.meeting } : {}) };
   }
   function review(panel) {
     const { body, box, p } = panel, spec = find(panel, "taskreview");
@@ -210,10 +233,10 @@ const chatReview = (() => {
       const meeting = meetingInfo(x, task);
       const disabled = meeting.blocked || !!done || (x.action === "due" && (!task || task.due === x.due));
       const project = projects.some(a => a.id === x.project) ? x.project : p.proj;
-      const title = x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? (x.id + " " + (task?.title || tr("タスクが見つかりません"))) : x.title;
+      const title = change(x) || x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? (x.id + " " + (task?.title || tr("タスクが見つかりません"))) : x.title;
       return { x, key, title, task, disabled, project, html: `<div class="ct-operation${done ? " done" : ""}">
-        <label class="ds-check"><input type="checkbox" ${disabled ? "disabled" : ""}><span class="ct-tag">${tr(x.action === "meeting" ? "会議を記録" : x.action === "due" ? "期限変更" : "追加")}</span><b>${esc(title)}</b></label>
-        <div class="ct-meta">${x.action === "meeting" ? "" : x.action === "due" ? `<span class="ds-num">${esc(task?.due || "—")} → ${esc(x.due)}</span>` :
+        <label class="ds-check"><input type="checkbox" ${disabled ? "disabled" : ""}><span class="ct-tag">${rowLabel(x)}</span><b>${esc(title)}</b></label>
+        <div class="ct-meta">${change(x) || x.action === "meeting" ? "" : x.action === "due" ? `<span class="ds-num">${esc(task?.due || "—")} → ${esc(x.due)}</span>` :
           `${disabled ? "" : "<div data-project></div><span data-match></span>"}<span class="ds-num">${esc(x.due || tr("期限なし"))}</span>`}
           <output>${done ? esc(tr("反映済み") + " " + done) : ""}</output></div>
         ${meeting.html}
@@ -303,5 +326,5 @@ const chatReview = (() => {
     if (!options.length) result.textContent = tr("比較する別の会話がありません");
     else if (options.includes(preset)) { select.value = preset; pick.set(preset); select.onchange(); }
   }
-  return { parse, meetingInfo, reviewRequest, checkAdds, decorate, decisions, review, compare, validReport };
+  return { parse, rowLabel, change, meetingInfo, reviewRequest, checkAdds, decorate, decisions, review, compare, validReport };
 })();
