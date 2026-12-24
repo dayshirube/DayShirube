@@ -6,12 +6,42 @@
 
 | 段階 | すること |
 |---|---|
-| 確かめる（`propose-check`） | 配布候補を作り（`pack publish --preview` と同じ）、置き場の CI（`dayshirube/packs` の `tools/catalog.py validate`）が断るものを先に出す: `author_id` が設定の開発者 ID と同じか（人から受け取ったパックは申請できない）・`listed: false`・`screens`・`author_icon` が 64px の正方形の PNG か・CHANGELOG.md の今の版・置けない種類と 512KB を超えるファイル・Python。ログイン中なら、同じ id が別の作者で出ていないか・同じ版が公開済みでないかも見る。何も送らない |
+| 確かめる（`propose-check`） | 配布候補を作り（`pack publish --preview` と同じ）、置き場の CI（`dayshirube/packs` の `tools/catalog.py validate`）が断るものを先に出す: `author_id` が設定の開発者 ID と同じか（人から受け取ったパックは申請できない）・`listed: false`・`screens`・`author_icon` が 64px の正方形の PNG か・CHANGELOG.md の今の版・置けない種類と 512KB を超えるファイル・`skills/` の外の Python（スキルの道具は Node.js でも Python でもよい。AI がいつもの承認を通して動かし、Python の無い PC では本体に同梱のものを使う。`server.py` のような本体で動くコードは置けない）。ログイン中なら、同じ id が別の作者で出ていないか・同じ版が公開済みでないかも見る。何も送らない |
 | 申請（`propose`） | 本人が中身を確かめて［申請する］を押すと、公式の置き場への承認を記録し（`--approve` と同じ）、照合した候補を自分の fork の `dayshirube/publish/<候補ID>` に送り、`dayshirube/packs` へ PR を作る。開発者ページ（`developers/<ID>.json`）が置き場に無ければ、設定の開発者プロフィールから一緒に入れる。同じ候補をもう一度申請すると、送ったコミットと開いている PR を使い直す |
 | 審査・掲載 | 管理者が PR を審査してマージ（観点は置き場の CONTRIBUTING.md）。CI が `catalog.json` を作り直し、管理者が手元で署名を置く（下の「置き場（catalog）と更新」） |
 
 - 結果は候補フォルダの隣の `proposal.json`（PR の URL・番号・fork・コミット）。ダイアログは最後の申請を「申請済み」として出す。
 - 直すものがあると［AI に直してもらう］で、直す項目を入れた下書きを新しい会話に入れる。
+
+## 出典と利用条件
+
+パックは仕事でも使われます。申請する人は、自分が作っていないものすべてについて、**商用でも使えることを提供元の利用条件で確かめ**、`pack.yaml` の `sources` に書きます。改良版を公開するときも同じです。
+
+```yaml
+sources:
+  - {name: Natural Earth, license: Public domain, terms: "https://www.naturalearthdata.com/about/terms-of-use/", commercial: true, files: [map.js]}
+  - {name: Frankfurter, license: Free for commercial use, terms: "https://frankfurter.dev/", commercial: true, network: ["https://api.frankfurter.dev"]}
+  - {name: 自作, own: true, files: [assets/]}
+```
+
+| 項目 | 書くこと |
+|---|---|
+| `name` | 提供元か作者 |
+| `license`・`terms` | ライセンスか利用条件の名前と、そのページ（https） |
+| `commercial` | 商用でも使えると確かめたら `true`。確かめられないものは外す |
+| `files` | 当てはまるファイル。`assets/` のように書くとフォルダごと |
+| `network` | 当てはまる通信先 |
+| `own` | 自分で作ったものは `true`（`license`・`terms`・`commercial` は要らない） |
+
+次のどれかがあると申請できません（`tools/pack_sources.py`）。
+
+- 出典のない画像・音声・動画・フォント・CSV・大きな JSON、`vendor/` のファイル、先頭のコメントに出典がある生成データ（`docs/` の画面写真は除く）
+- 利用条件のない通信先（`network:`）
+- `commercial: true` がないものと、`license` に非商用（NC など）と書かれたもの
+
+公式の置き場の CI（`tools/catalog.py validate`）でも、PR で変えたパックに同じ点検をします。決まりを変えるときは両方を直します。
+
+点検できるのは申告の有無までです。書かれた条件が本当に正しいかは、PR に載る表のリンクを開いて審査で確かめます。スキルが取り込むデータのように `network:` に出ない取得元は、自動では見つかりません。出典の表を README に書き、同じように確かめます。本体に同梱するパックは単体テスト（`tests/test_pack_sources.py`）で同じ点検をします。
 
 ## 配布するファイルを手元で確認する
 

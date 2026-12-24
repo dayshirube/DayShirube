@@ -261,23 +261,33 @@ async function loadDeps(force = false) {
   try { DEPS = await api("/api/deps" + (force ? "?refresh=1" : "")); } catch (e) { DEPS = { error: e.message }; }
   renderChrome(); refreshDeveloperViews();
 }
+// An advisory that was read meanwhile leaves the screen without a reload
+async function recheckDeps() {
+  if (!DEPS?.counts?.vuln || DEPS_BUSY || document.hidden) return;
+  const now = await api("/api/deps").catch(() => null);
+  if (!now?.counts || DEPS_BUSY || JSON.stringify(now.items) === JSON.stringify(DEPS.items)) return;
+  DEPS = now; renderChrome(); refreshDeveloperViews();
+}
+setInterval(recheckDeps, 60000);
 function depsBadge() {
   const c = DEPS?.counts; if (!c) return "";
-  if (c.vuln) return ` <span class="deps-bad" title="${tr("使っている部品に既知の脆弱性があります")}">${tr("⚠ 脆弱性 {0}", { 0: c.vuln })}</span>`;
+  if (c.affected) return ` <span class="deps-bad" title="${tr("使っている部品に既知の脆弱性があります")}">${tr("⚠ 脆弱性 {0}", { 0: c.affected })}</span>`;
+  // Most advisories turn out not to reach DayShirube, so one that nobody has read yet stays quiet (tools/deps_reviewed.json)
+  if (c.vuln) return ` <span class="deps-check" title="${tr("部品の告知が届いています。影響があるかはまだ確かめていません")}">${tr("確認待ち {0}", { 0: c.vuln })}</span>`;
   if (c.update) return ` <span class="deps-up" title="${tr("上げられる部品があります")}">↑${c.update}</span>`;
   return "";
 }
 function depsSection() {
   if (!SERVED) return "";
-  const lab = { vuln: [tr("脆弱性あり"), "bad"], update: [tr("更新可能"), "up"], major: [tr("大きな更新（要確認）"), "up"], wait: [tr("更新待機中"), "wait"], unknown: [tr("未確認"), "wait"], ok: [tr("最新版"), "ok"] };
+  const lab = { affected: [tr("脆弱性あり"), "bad"], vuln: [tr("確認待ち"), "wait"], update: [tr("更新可能"), "up"], major: [tr("大きな更新（要確認）"), "up"], wait: [tr("更新待機中"), "wait"], unknown: [tr("未確認"), "wait"], ok: [tr("最新版"), "ok"] };
   const d = DEPS;
   const order = { vuln: 0, unknown: 1, update: 2, major: 3, wait: 4, ok: 5 };
-  const advisory = (v) => `<small>${v.part ? tr("中の {0}: ", { 0: esc(`${v.part} ${v.part_version}`) }) : ""}${esc(v.id)} ${esc(v.severity || "")} ${esc(v.summary)}${v.fixed ? tr("（{0} で修正）", { 0: esc(v.fixed) }) : ""}</small>`;
+  const advisory = (v) => `<small>${v.part ? tr("中の {0}: ", { 0: esc(`${v.part} ${v.part_version}`) }) : ""}${esc(v.id)} ${esc(v.severity || "")} ${esc(v.summary)}${v.fixed ? tr("（{0} で修正）", { 0: esc(v.fixed) }) : ""}${v.reason ? `<br>${esc(v.reason)}` : ""}${v.auto ? ` ${tr("（AI が自動で確認）")}` : ""}</small>`;
   const items = d?.items?.slice().sort((a, b) => (order[a.status] ?? 6) - (order[b.status] ?? 6)) || [];
   const body = !d ? `<p class="dev-note">${tr("調べています…")}</p>`
     : d.error ? `<p class="dev-note deps-bad">${esc(d.error)}</p>`
     : `<ul class="dev-list">${items.map((i) => {
-      const [label, tone] = lab[i.status] || ["", ""];
+      const [label, tone] = lab[i.vulns?.some((v) => v.affected) ? "affected" : i.status] || ["", ""];
       const next = i.status === "update" ? i.same : ["major", "vuln"].includes(i.status) ? i.latest : null;
       return `<li class="dev-row">
         <div class="dev-row-head dev-dep-head">
@@ -286,7 +296,7 @@ function depsSection() {
           ${label ? `<span class="dev-status ${tone}">${label}</span>` : ""}</div>
         ${(i.vulns || []).slice(0, 3).map(advisory).join("")}
         ${i.vulns?.length > 3 ? `<details class="dev-note"><summary>${tr("ほか {0} 件", { 0: i.vulns.length - 3 })}</summary>${i.vulns.slice(3).map(advisory).join("")}</details>` : ""}
-        ${i.reviewed?.length ? `<small title="${esc(i.reviewed.map((v) => v.id).join("、"))}">${tr("読んで対応不要と確かめた告知 {0} 件", { 0: i.reviewed.length })}</small>` : ""}
+        ${i.reviewed?.length ? `<details class="dev-note" data-detail-key="reviewed ${esc(i.name)}"><summary>${tr("読んで対応不要と確かめた告知 {0} 件", { 0: i.reviewed.length })}</summary>${i.reviewed.map(advisory).join("")}</details>` : ""}
         ${i.unchecked?.length ? `<small>${tr("中の部品で未確認: {0}", { 0: esc(i.unchecked.map((x) => tr(x)).join(tr("、"))) })}</small>` : ""}
         ${(i.held || []).map((h) => `<small>${esc(h.version)}: ${h.reason === "取り下げ" ? tr("取り下げられた版なので使いません") : h.age != null ? tr("出てから{0}日（{1}日たってから上げる）", { 0: h.age, 1: h.age + h.days_left }) : esc(h.note)}</small>`).join("")}
         ${i.status !== "ok" && i.how ? `<small>${tr("上げ方: {0}", { 0: esc(tr(i.how)) })}</small>` : ""}</li>`;

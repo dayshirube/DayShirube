@@ -513,6 +513,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   if (away) chatPaintSoft(); else { render(false); chatScroll(CH.ap); }
   try {
     const intro = !sid && !override && typeof screenChat !== "undefined" ? screenChat.intro(msgs) : "";
+    const from = !sid && !welcome && typeof screenChat !== "undefined" && screenChat.holds(msgs) ? route() : undefined;
     const here = typeof screenChat !== "undefined" ? await screenChat.ready(msgs) : "";
     const body = { message: chatRedactKeys(intro + text + here), request_id: agent === "bridge-ai" ? aiRequestId() : undefined,
       session: sid || undefined, project: sid ? undefined : P.proj, cwd: !sid && P.place ? P.place : undefined,
@@ -520,7 +521,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
       model: model || undefined, effort: effort || undefined, service_tier: speed || undefined, mode, agent: !sid || handoff ? agent : undefined,
       active_session: activeSession, handoff_from: handoff ? activeSession : undefined, handoff_note: chatRedactKeys(handoff?.note) || undefined,
       title: sid ? undefined : chatRedactKeys(title || P.title), welcome: welcome || undefined,
-      screen: typeof screenPoint !== "undefined" ? screenPoint.context(msgs) : undefined,
+      screen: typeof screenPoint !== "undefined" ? screenPoint.context(msgs) : undefined, from_screen: from,
       images: imgs.length ? imgs.map((x) => ({ media_type: x.media_type, data: x.data })) : undefined };
     if (switchGuard) body.auto_switch=switchGuard;
     if (pending.voiceFast) body.voice_fast = true;
@@ -1681,7 +1682,7 @@ function pickMenuHtml(o) {
 function chatModelEffortHtml(agent, models, model, effort, pickerOptions) {
   const defaultNote = agent.chat_defaults ? "設定 → AI で既定を変更できます" : "AI の設定のまま";
   const modelPicker = chatPickHtml("model", models.some(([id]) => id === model) ? model : "", models,
-    { ...pickerOptions, notes: { ...CHAT_PICK.model.note, "": agent.id === "bridge-ai" ? "依頼に応じて自動で選びます" : defaultNote } });
+    { ...pickerOptions, notes: { ...CHAT_PICK.model.note, ...AI_PRIORITY_NOTE, "": agent.id === "bridge-ai" ? aiDefaultModelNote(agent) : defaultNote } });
   if (!agent.efforts) return modelPicker;
   const efforts = chatEffortOptions(agent, CHAT_EFFORT_LABEL);
   return modelPicker + chatPickHtml("effort", efforts.some(([id]) => id === effort) ? effort : "", efforts,

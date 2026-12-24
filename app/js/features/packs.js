@@ -164,7 +164,7 @@ const PACK_BROKER = {
   "ui.openReference": [null, packOpenReference],
   "ui.showReport": [null, packShowReport],
   "ui.toast": [null, (a) => { toast(String(a?.text || "").slice(0, 200)); return true; }],
-  "ui.style": [null, packFrameStyle],
+  "ui.style": [null, (_args, _id, frame) => ({ ...packFrameStyle(), "--chat-room": screenChat.covered(frame) })],
   // 欄（cards）の高さを中身に合わせる
   "ui.resize": [null, (a, id, frame) => {
     if (!frame.classList.contains("pk-slot-frame")) return false;

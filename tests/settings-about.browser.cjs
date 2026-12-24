@@ -42,8 +42,18 @@ const launchChromium = require('./browser-launch.cjs');
     assert.doesNotMatch(await page.locator('#updated').innerText(), /DayShirube \d/);
     assert.equal(await me.getAttribute('href'), '#/settings?tab=account');
 
-    // In a working copy, parts with a known vulnerability are flagged beside the name and on the developer tab.
-    await page.evaluate(() => { D.bridge.git = true; DEPS = { counts: { vuln: 2 }, items: [] }; renderChrome(); render(false); });
+    // In a working copy, an advisory that nobody has read is noted quietly beside the name and on the developer tab,
+    // leaves without a reload once it is read, and is red only when it reaches DayShirube.
+    await page.evaluate(() => { D.bridge.git = true; DEPS = { counts: { vuln: 2, affected: 0 }, items: [{ name: 'a' }] }; renderChrome(); render(false); });
+    await page.locator('#updated .foot-alert .deps-check').waitFor();
+    assert.equal((await page.locator('.set-nav [data-set-tab="developer"] .deps-check').innerText()).trim(), '確認待ち 2');
+    assert.equal(await page.locator('.deps-bad').count(), 0);
+    if (shots) await page.screenshot({ path: shots + '/settings-about-review.png' });
+    await page.route(url => url.pathname === '/api/deps', route => route.fulfill({ json: { counts: { vuln: 0, affected: 0 }, items: [] } }));
+    await page.evaluate(() => recheckDeps());
+    assert.equal(await page.locator('.deps-check, .foot-alert').count(), 0);
+    await page.evaluate(() => { DEPS = { counts: { vuln: 2, affected: 1 }, items: [] }; renderChrome(); render(false); });
+    assert.match(await page.locator('.set-nav [data-set-tab="developer"] .deps-bad').innerText(), /脆弱性 1/);
     await page.locator('#updated .foot-alert[href="#/settings?tab=developer"]').waitFor();
     await page.locator('.set-nav [data-set-tab="developer"] .deps-bad').waitFor();
     if (shots) await page.screenshot({ path: shots + '/settings-about-me.png' });

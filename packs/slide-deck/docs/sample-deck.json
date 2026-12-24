@@ -18,8 +18,7 @@
     "body": {
      "subtitle": "よくある質問の一次回答を AI に任せる3か月の試行",
      "presenter": "サポート課 田中",
-     "date": "2026年12月18日",
-     "image": "media/d20261213-support-ai/call-center.jpg"
+     "date": "2026年12月18日"
     },
     "notes": "本日は、問い合わせ対応の一部を自動化する試行について承認をいただきたく、お時間をいただきました。",
     "comments": []
@@ -58,8 +57,7 @@
     "title": "現状と課題",
     "message": "",
     "body": {
-     "no": "01",
-     "image": "media/d20261213-support-ai/floor.jpg"
+     "no": "01"
     },
     "notes": "",
     "comments": []
@@ -132,12 +130,10 @@
    },
    {
     "id": "s5b",
-    "kind": "image",
+    "kind": "cards",
     "title": "現場の様子",
     "message": "夕方は全員が定型の回答に追われ、難しい相談が翌日に回る",
     "body": {
-     "layout": "half",
-     "image": "media/d20261213-support-ai/operators.jpg",
      "items": [
       {
        "head": "16〜18時",

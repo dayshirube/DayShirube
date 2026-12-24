@@ -41,7 +41,7 @@
 | `data/recurring.yaml` | 定常タスク（繰り返し）のルール（下の「定常タスク」） |
 | `data/attendance.json` | 勤怠パック。日ごとの打刻 `days`（`in`・`out`・休憩 `breaks: [{start, end}]`・場所 `place`（office・home・out・trip）と行き先 `placeNote`・メモ `note`）、在席の状態 `presence`（`status`: auto か手で選んだ状態・選んだ日 `date`・ひと言 `note`）、有給の付与 `grants`（付与日・日数。2年で失効）、休暇 `leaves`（種類・期間・時間休の時間・理由・状態 draft／requested／approved／rejected／cancelled）、設定（1日の勤務時間 `dayHours`・申請文の宛名 `approver`）。最初の打刻で作成し、パックを外しても保持する。 |
 | `data/english.json` | 英会話パック。設定（レベル・目標時間・興味）、終了した会話の全文と振り返り（使ってみた表現と使えたか・言い直しの種類・その会話で意識したこと）、表現帳と復習予定（会話で使えた回数）、動画と視聴状況を保存する。初回保存時に作成し、パックを外しても保持する。 |
-| `data/reading-log.json` | 読書記録パック。週の読書日数の目標と版（`revision`・目標の版 `goalRev`）、本ごとの書誌（書名・著者・ISBN・出版社・出版年・新聞などの書評の掲載）・状態・ページ・次に読む印・最後に変わった版 `rev`・読了日の履歴 `finishes`（再読ごとに足す。日付不明は null）・読書の回・抜き書き。各回に日付・到達ページ・読んだ分数・本人のメモ・次回のしおり、メモと抜き書きに振り返りの段階 `recall`（`step`・次の日 `due`・最後に答えた日 `last`。1→7→30→90日）を保存する。`afterword` は本人の本文・戻りたい場面・更新日。旧版の `finishedOn`・`reviewedOn` は読むときに今の形へ直す。最初の入力時に作成し、パックを外しても保持する。 |
+| `data/reading-log.json` | 読書記録パック。週の読書日数の目標と版（`revision`・目標の版 `goalRev`）、本ごとの書誌（書名・著者・ISBN・出版社・出版年）・状態・ページ・次に読む印・最後に変わった版 `rev`・読了日の履歴 `finishes`（再読ごとに足す。日付不明は null）・読書の回・抜き書き。各回に日付・到達ページ・読んだ分数・本人のメモ・次回のしおり、メモと抜き書きに振り返りの段階 `recall`（`step`・次の日 `due`・最後に答えた日 `last`。1→7→30→90日）を保存する。`afterword` は本人の本文・戻りたい場面・更新日。旧版の `finishedOn`・`reviewedOn` は読むときに今の形へ直す。最初の入力時に作成し、パックを外しても保持する。 |
 | `data/reading-log-covers.json` | 読書記録パックの表紙の画像（本の ID → data URL）。本探しで取り込んだ表紙か、本人が撮った写真を縮めたもの。 |
 | `data/jira.yaml` | 外部チケットとタスクの対応（下の「チケット管理」）。チケット管理パックを入れたときに雛形が入る（`packs/engineer/data/`） |
 | `data/ui.yaml` | ワークスペースごとの画面の設定。`language` は `ja`（既定）、`en`、`zh-Hans`、`zh-Hant`、`ko`、`vi`、`es`、`pt-BR`、`de`、`fr`。Mac で新しく作るときは Mac の優先言語に合わせます。表示、チャットの返答、音声認識の既定に使います。`nav_hidden` はサイドバーで隠す画面、`nav_keys` は画面を開くキー（画面 ID → 数字か英小文字1つ。隠した画面・外したパックの分も残す）、`nav_folders` はタブグループの一覧（`name` と、2つ以上の画面 ID を並べた `routes`。空の名前には標準の表示名を使用）。`week_show_weekends` は週表示に土日を含める設定です（既定は `false`）。`nav_style` はサイドバーの表示で、`labels`（既定）か `icons`（アイコンのみ）です。`skin` は着せ替えのパックの id（空なら標準）、`accent` は差し色（`blue`・`indigo`・`violet`・`pink`・`red`・`orange`・`green`・`teal`・`graphite`。空なら着せ替えの色）です。`accent_scope` は差し色を使う場所（未指定・空は差し色のみ、`screen` は背景とカードにも反映。差し色が空なら無効）です。`theme` は明るさ（`light`・`dark`。空なら OS に合わせる。PC の画面だけ）、`text_size` は文字の大きさ（`small`・`standard`（既定）・`large`・`xlarge`。PC・スマホ・パックの枠の中）です |
@@ -53,6 +53,7 @@
 | `packs/<id>/pack.yaml`・`overrides.yaml` | 公式パックの値の派生は `kind: customization` と `based_on` で元を指定し、変更した文言・選択肢・表示と順番だけを保存します。使う派生の ID は `data/packs.yaml` の `enabled` に保存します。 |
 | `packs/<id>/.base/`・`.prev/` | 更新を合流させるための控え。`.base/` は受け取ったとき（派生なら元）の中身、`.prev/` は更新前の一式。カタログのパック・改造版・コード派生が持ちます。配布物には入りません。 |
 | `data/packs.yaml` の `forks` と `.bridge/code-forks/` | コード派生を作成した記録と、同期されない PC ごとの控え。両方が一致した派生をその PC で有効にできます。 |
+| `.bridge/code-tests.json` | DayShirube AI が試験を動かしてよいと答えたフォルダと、断ったフォルダ。PC ごとで、同期しません。 |
 | `data/pack-reports/<id>.json` | この端末でパック画面に関連付けた HTML 資料。ルート名ごとに資料の相対パスと切り替えの表示名を指定する（[パックの窓口](../packs.md)）。 |
 | `data/document-organizer/<提案ID>.json` | 資料整理の対象、原本のハッシュ、変更箇所、理由、出典と本人の決定。本文診断（`editorial`）は観点・見出し・該当行またはページ・原文と改善案・矛盾の照合箇所を保持します。同じ版の別々の一節を個別に適用・復元でき、中断した操作も再開できます。 |
 | `data/document-organizer/selections/<選択ID>.json` | 構成案を依頼した作業フォルダと、選んだ相対パスごとの SHA-256。構成案は選択 ID と参照確認の結果（パス・行・理由）を提案に保存します。 |
@@ -78,7 +79,7 @@
 | `data/pack-store/meal-kitchen.json` と `meal-kitchen/group-entries/`・`group-storage-photos/` | 食品ごとの購入日・表示期限・置き場所と段、間取り上の収納の位置、確認済みの候補ID。名前だけの旧在庫も読める。`entries` は食事・レシピ・写真からの候補（AI が1件1ファイルで書き、形は画面が確かめる）、`storage-photos` は本人が登録した間取りや収納の参考写真。食事の合計には確定した記録と食べた人分を使う |
 | `data/pack-store/<id>.json` | パックごとの記録。画面から更新前の値を添えて保存すると、先に別の画面が書いた変更を保護できる（[パックの窓口](../packs.md)）。チーム運営の議論ボードはチームごとに画像・出典、静的な図、カード間の接続と自由配置の手描き線を保存する |
 | `data/wardrobe/wardrobe.private.json` と `media/*.private.jpg` | ワードローブの服・コーデ・全身写真の向きと、縮小した写真。台帳の版で同時編集を検出する。端末内で保管し、自動 Git 同期からは除外する。 |
-| `data/local.yaml` | その PC だけの設定（Git に入れない・PC 間の同期で送らない）。`paths: [{from, to}]` で、同期したデータのパスをその PC の場所に読み替える。`skip: [gcal_memo, gcal_push, recurring]` で、その PC では止める自動の処理（[commands.md](../commands.md) の「PC 間の同期」） |
+| `data/local.yaml` | その PC だけの設定（Git に入れない・PC 間の同期で送らない）。`paths: [{from, to}]` で、同期したデータのパスをその PC の場所に読み替える。`skip: [gcal_memo, gcal_push, recurring]` で、その PC では止める自動の処理（[commands.md](../commands.md) の「PC 間の同期」）。`quiet_network: true` で、自動で行う外部との通信を控える（画面の「設定 → 通信」） |
 
 チャットの完了通知は `data/profile.yaml` の `preferences.notify_chat` で切り替えます。既定はオフです。通知音は `preferences.notify_sound` で切り替えます。既定はオンです。
 macOS で選んだ通知音の名前は `preferences.notify_sound_name` に保存します。未設定の場合や、保存した音がその Mac にない場合は Glass を使います。

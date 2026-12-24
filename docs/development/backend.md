@@ -12,6 +12,7 @@
 | `pack_code_fork.py` | 自分用コード派生の作成、取り込む版の照合・点検・入れ替え、前の版への切り替え。マイパックの操作は `app/js/features/pack-code-fork.js`。 |
 | `pack_code_merge.py` | 3者マージ、競合した3つの版の表示、選んだ解消案の検証。版の選択とAIからの提案の確認は `app/js/features/pack-code-resolve.js`。 |
 | `pack_catalog.py` | カタログから着せ替えの元と派生を取得・照合し、点検した一式を配置する。`app/js/features/pack-catalog.js` が追加・更新・配布候補の確認を扱う。 |
+| `pack_fetch.py` | GitHub から、選んだパックのフォルダだけを Git なしで取る。`packs.Fetched` が使い、中身のハッシュの照合は呼ぶ側が行う。 |
 | `pack_customize.py` | 公式パックの `customize` の点検と、値の派生の読み込み・保存。編集画面は `app/js/features/pack-customize.js`。 |
 | `codeview.py` | 資料の画面のコード: Git の変更（最後のコミットから）・履歴・コミットごとの差分（読むだけ） |
 | `codenotes.py` | コードの構造（アウトライン）と、AI が書く説明（ファイルの役割・フォルダの責務。`.bridge/code-notes/` に残す） |
@@ -32,6 +33,7 @@
 | `google_calendar.py` | Google カレンダーの予定を読み取り、時間割の枠を書き出し（`push_day`。Bridge の印の付いた予定だけを作り直す）、書き込みの権限での認証（`authorize`）をし、ノート・資料の紐づけをローカル保存する（`/api/google-calendar`、`app/js/features/google-calendar.js`、`calendar-links.js`） |
 | `codex_setup.py` | Codex の公式の単体版を入れる・状態を見る |
 | `cli_updates.py` | AI の CLI の版を1日1回比べて知らせ、入れ方に合った方法で更新する（画面は `features/cli-updates.js`。`docs/agents.md`） |
+| `notices.py` | 同梱物の台帳 `THIRD_PARTY_NOTICES.md` と実物のずれを点検し、部品の版をそろえる |
 | `deps.py` `deps_watch.py` | 使っている部品の版と脆弱性を調べて上げる。`deps_watch.py` は部品の中の部品・draw.io・配布版に同梱する Python などを調べる。対応不要と確かめた告知は `deps_reviewed.json`（`docs/release.md`） |
 | `launcher_apps.py` | ランチャー: スタートメニューのアプリを探す |
 | `folder_pick.py` | フォルダを足す（資料庫・作業フォルダ）: OS のフォルダを選ぶ画面と、よく使う場所（クラウドの同期フォルダ）の候補（`/api/folders` の `pick`・`places`） |
@@ -40,6 +42,8 @@
 | `mac_app.py` `mac_desktop/DayShirube.swift` | Mac の `DayShirube.app`。Swift の窓（WKWebView）が同梱の Python で `first_run.py --from-app --window` を動かし、出てきたアドレスを開く。組み立て・署名・DMG は `mac_app.py`（`mac_desktop/DayShirube.entitlements` はマイクの権限） |
 | `windows_installer.py` `windows_desktop/DayShirube.nsi` | Windows のユーザー単位のセットアップ、ファイルの入れ替え、アンインストール |
 | `update_notice.py` | Windows 版と配布 ZIP で新しい版を、Git の作業コピーで安全のための更新を調べ、Mac 版と同じカードで知らせる（入れ替えはしない。ボタンはリリースのページを開くか、`git pull` をコピーする） |
+| `voice_setup.py` | 音声入力（Whisper）のプログラムとモデルの取り寄せと、持ち込んだファイルの取り込み |
+| `net_policy.py` | 外部の通信先の一覧（`ROWS`）と、自動の通信を控える設定の読み書き。自動で通信する処理は、始める前に `net_quiet()`（`parts/43_network.py`）を見る |
 | `windows_desktop/WindowsUpdate.cs` | Windows の安定版リリース確認と、SHA-256・署名の照合を伴う更新 |
 | `extensions.py` | 個人の拡張（一覧・静的ファイル・`api.py` の呼び出し・雛形） |
 | `extension_approval.py` | 拡張のコードを、本人が許可した中身のときだけ動かす |
@@ -62,6 +66,7 @@
 | `cloud_link.py` | PC から DayShirube Cloud の入口に WebSocket でつなぎっぱなしにする（コードでの結びつけ・PC 用の鍵の保管・つなぎ直し）。受け渡しは `relay_link.py` の部品を使う |
 | `relay_link.py` | PC から外向きにつなぐ最小限の WebSocket と、届いた依頼を `remote.py` に渡す受け渡し・つなぎ直し（`cloud_link.py`・`slack_link.py` が使う。Azure Relay でつなぐ方法は外した） |
 | `bots.py` `slack_link.py` | AI bot（定義・いつ動くか・読むだけの実行・受信箱・案の承認）と、その Slack の出入り口（Socket Mode。`docs/bots.md`） |
+| `advisory_review.py` | 部品の告知の影響を AI に確かめさせ、判定を検査して `deps_reviewed.json` に記録する（`docs/routines.md`） |
 | `routines.py` | 自動で始める仕事（パックの宣言・日時の判定・結果の記録。`docs/routines.md`） |
 | `spare_queue.py` | 空いたらやる（余りそうな週の枠で、読むだけの仕事を動かす。`docs/spare.md`） |
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
@@ -87,6 +92,7 @@
 | `27_bots.py` | AI bot を serve の裏の実行（30秒ごと）・`/api/bots`・`tasks.py bots`・Slack の DM への返事につなぐ（中身は `tools/bots.py`・`tools/slack_link.py`） |
 | `38_spare_queue.py` | 空いたらやるを serve の裏の実行（1分ごと）・`/api/spare`・`tasks.py spare` につなぐ（中身は `tools/spare_queue.py`） |
 | `42_routines.py` | 自動で始める仕事を serve の裏の実行（1分ごと）・`/api/routines`・`tasks.py routines` につなぐ（中身は `tools/routines.py`） |
+| `43_network.py` | 「設定 → 通信」の `/api/network` と、自動の通信を控えているかを答える `net_quiet()` |
 | `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |

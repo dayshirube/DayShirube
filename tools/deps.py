@@ -232,6 +232,7 @@ def apply_reviews(result: dict, rows: list[dict]) -> dict:
                         "major" if it.get("latest") else
                         "wait" if any(h["reason"] == "待ち" for h in it.get("held") or []) else "ok")
         counts[it["status"]] += 1
+    counts["affected"] = sum(any(v.get("affected") for v in it.get("vulns") or []) for it in result["items"])
     result["counts"] = counts
     return result
 
@@ -428,7 +429,7 @@ def fetch(names: list[str]) -> list[str]:
 def update(names: list[str] | None = None, major: bool = False, now: bool = False) -> list[str]:
     """画面のライブラリを上げる。変えたものの説明の一覧を返す。"""
     man = load_manifest()
-    done = []
+    done, before = [], {}
     for name, x in man.items():
         if names and name not in names:
             continue
@@ -443,9 +444,12 @@ def update(names: list[str] | None = None, major: bool = False, now: bool = Fals
             continue
         _write(name, x, _fetch_files(name, x, target))
         x["version"] = target
+        before[name] = cur
         done.append(f"{name} {cur} → {target}")
     if done:
         MANIFEST.write_text(json.dumps(man, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        import notices
+        notices.sync(before)   # the ledger shown in the app says the versions we ship
         _changelog("画面のライブラリを上げた（`tools/deps.py update`）: " + "、".join(done))
     return done
 

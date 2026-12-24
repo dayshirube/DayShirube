@@ -5,7 +5,7 @@ description: DayShirube の読書記録パックで本を探して登録し、�
 
 ワークスペースで `python3 tools/tasks.py reading-log` を実行すると、画面と共通の本棚が JSON で返る。依頼に関係する本と記録を使う。同名の本が複数あるときは著者や前回のしおりで特定する。
 
-- **本を登録する**ときは `python3 tools/tasks.py reading-log search "<書名か ISBN>"` で候補を探し、書名・著者・出版社・出版年を本人に見せて選んでもらう。選んだ候補の `title`・`author`・`totalPages`・`isbn`・`publisher`・`published`・`pressReviews`・`coverUrl` を `add` に渡す。見つからなければ書名だけで登録する。
+- **本を登録する**ときは `python3 tools/tasks.py reading-log search "<書名か ISBN>"` で候補を探し、書名・著者・出版社・出版年を本人に見せて選んでもらう。選んだ候補の `title`・`author`・`totalPages`・`isbn`・`publisher`・`published`・`coverUrl` を `add` に渡す。見つからなければ書名だけで登録する。
 - **次の一冊を選ぶ**ときは、読書中の本のしおり、積読に本人が書いた「読みたい理由」、`upNext`（次に読む印）を手掛かりにする。相談だけの段階では状態を変えない。
 - **読書を記録する**ときは、本人が伝えた読書日・到達ページ・読んだ時間・ひと言を保存する。記録は日付だけでもよい（書くことを求めすぎない）。感想を言葉にしたいときは「本を閉じて、誰かに一つだけ話すなら？」など、一つの問いを渡す。AI の解釈や本のあらすじを本人の感想として保存しない。本の言葉をそのまま残したいときは抜き書き（`quote`）にする。
 - **振り返る**ときは、`recall.due` が今日以前のメモと抜き書きを、期日の古い順に1日3件まで選ぶ。本と日付を示して内容を思い出してもらい（抜き書きは書名を伏せて「どの本の一節？」と聞く）、答えたあとに元の言葉を見せ、思い出せたかを `recall` で保存する。過去のメモを直接探してほしい依頼なら、そのまま該当箇所を示す。
@@ -19,7 +19,7 @@ description: DayShirube の読書記録パックで本を探して登録し、�
 
 | action | 欄と意味 |
 |---|---|
-| `add` / `edit` | `title` が書名。`author`・`intention`（読みたい理由）・`totalPages`・`isbn`・`publisher`・`published`・`pressReviews` は任意。`add` では `coverUrl`（本探しの候補の表紙）も渡せる。追加すると積読になり、編集は `id` と変更欄を渡す。 |
+| `add` / `edit` | `title` が書名。`author`・`intention`（読みたい理由）・`totalPages`・`isbn`・`publisher`・`published` は任意。`add` では `coverUrl`（本探しの候補の表紙）も渡せる。追加すると積読になり、編集は `id` と変更欄を渡す。 |
 | `start` | `id` の本を読書中にする（読了済みなら再読）。 |
 | `pin` | `id` と `upNext`（true / false）。積読の先頭に出す。 |
 | `log` | `id`・`date`（YYYY-MM-DD）。`page` はその回の最終ページ、`minutes` は読んだ分数、`note` は本人の言葉、`next` は次回のしおり。日付だけでも記録できる。`finished: true` で読了する（`finishes` に読了日が足される）。 |

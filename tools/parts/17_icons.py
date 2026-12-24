@@ -148,6 +148,8 @@ def refresh_icons(force: bool = False) -> dict:
     import launcher_home
     # 自分用は、外へ取りに行かないアプリのアイコンだけ（サイトの favicon は取らない）。自動で並べたアプリも
     items = [i for i in launcher_items_all() if (not i.get("private") or i.get("kind") == "app") and (force or i["id"] not in have)]
+    if not force and net_quiet():   # site icons come from the sites; the icons of apps are on this PC
+        items = [i for i in items if i.get("kind") != "url"]
     now = dt.datetime.now().isoformat(timespec="seconds")
     res, win = {}, []
     for i in items:

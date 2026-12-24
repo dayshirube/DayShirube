@@ -21,3 +21,15 @@
 ### 旅のしおり（標準パック）
 
 [パックの説明](../../packs/travel-planner/README.md) · [本体での表示と操作](packs/travel-planner.md)
+
+### トークンの見直し（標準パック）
+
+[パックの説明](../../packs/token-coach/README.md)
+
+### AI 研究室（標準パック）
+
+[パックの説明](../../packs/ai-burden/README.md)
+
+### エネルギーマップ（標準パック）
+
+[パックの説明](../../packs/energy-atlas/README.md)

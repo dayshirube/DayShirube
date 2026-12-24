@@ -1,0 +1,21 @@
+id: energy-atlas
+category: learn
+name: エネルギーマップ
+description: 輸入から使い道までのエネルギーの流れ、1,741市区町村の再エネと発電所、風の強さ、屋根の太陽光の余地、世界の国の電源構成、電気の卸価格と送電線を、公開データの図と地図で調べられます。
+version: "0.1.1"
+icon: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M13 7l-5 6h4l-1 4 5-6h-4z"
+screens:
+  - {route: energy-atlas, title: エネルギーマップ, file: index.html, group: info}
+sources:   # who made the bundled data, and the terms that allow commercial use (tools/pack_sources.py)
+  - {name: 国土交通省 国土数値情報（スマートニュース メディア研究所が軽量化）, license: 国土数値情報の利用規約, terms: "https://nlftp.mlit.go.jp/ksj/other/agreement.html", commercial: true, files: [townmap.js, regions.js]}
+  - {name: 環境省 REPOS, license: 公共データ利用規約 1.0, terms: "https://repos.env.go.jp/web/help/question", commercial: true, files: [windmap.js, roofmap.js]}
+  - {name: Global Power Plant Database（World Resources Institute）, license: CC BY 4.0, terms: "https://creativecommons.org/licenses/by/4.0/", commercial: true, files: [sites.js]}
+  - {name: Natural Earth, license: Public domain, terms: "https://www.naturalearthdata.com/about/terms-of-use/", commercial: true, files: [worldmap.js]}
+  - {name: 電力広域的運営推進機関（OCCTO）, license: リンク・著作権等（出典と加工の記載）, terms: "https://www.occto.or.jp/chosakuken.html", commercial: true, files: [power.js]}
+permissions: [records]   # 取り込んだ公開データの記録
+talk:
+  - {say: "エネルギーマップで、家庭のエネルギーはもとをたどると何？", then: "国の統計から、家庭で使う電気・ガス・石油製品の割合と、そのもとの燃料を答えます。図は「エネルギーの流れ」に出ます。", shot: docs/energy.png}
+  - {say: "エネルギーマップで、能代市の再エネと大きな発電所は？", then: "町の電気使用量とつくる電気の目安を比べ、風力・バイオマスなどの発電所を大きい順に挙げます。地図は「町のエネルギー」に出ます。", shot: docs/noshiro.png}
+  - {say: "エネルギーマップで、秋田県で風が強いのに風力発電所がない町は？", then: "環境省の風況マップと発電所の一覧を重ね、平均の風速が強い順に町を挙げます。地図は「町のエネルギー」の「風の地図」に出ます。", shot: docs/wind-akita.png}
+  - {say: "エネルギーマップで、横浜市の屋根にはあとどのくらい太陽光を置ける？", then: "環境省の見積もりから、建物の種類ごとに置ける量と、戸建ての屋根の設置ずみの割合を答えます。地図は「町のエネルギー」の「屋根の地図」に出ます。", shot: docs/roof-yokohama.png}
+  - {say: "エネルギーマップで、日本とドイツの電気のつくり方を比べて", then: "石炭・ガス・原子力・再エネの割合と、2000年からの変化を比べて答えます。地図は「日本と世界」に出ます。", shot: docs/world.png}

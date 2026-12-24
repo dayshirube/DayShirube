@@ -40,7 +40,7 @@ DSUI.translate?.({ en: {
   "{0} を外す": "Remove {0}",
   "記事の「ここから広げる」や、地図のうすい話題を押すと、ここに集まります。": "Press “Explore from here” in an article or a faint topic on the map, and it’s collected here.",
   "学ぶリスト": "To learn",
-  "朝の計画のときに学習ノートへ移ります": "Moves to your learning notes when you plan the morning",
+  "自動保存がオンなら朝の計画で学習ノートへ移ります": "Moves to your learning notes during morning planning if autosave is on",
   "いま学習ノートに残す": "Save to learning notes now",
   "学び": "Learning",
   "「ことば」の「学ぶ」を押したものと、まちがえたクイズがここに集まります。": "Words you marked with Learn and quiz questions you missed are collected here.",

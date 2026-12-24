@@ -7,12 +7,35 @@ import runpy
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import Mock
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class LearningSaveTest(unittest.TestCase):
+    def test_auto_notes_require_consent_but_explicit_saves_still_work(self):
+        save = Mock(return_value={"file": "sample", "line": "sample"})
+        prefs = {}
+        cli = runpy.run_path(str(ROOT / "packs/learning/server.py"), init_globals={
+            "pack_register": lambda *args, **kwargs: None, "load_profile": lambda: {"preferences": prefs},
+            "yaml": yaml, "refresh_outputs": Mock(),
+        })["_learn_note_cli"]
+        cli.__globals__["learn_note"] = save
+        args = ["tasks", "learn-note", "topic", "question", "gist"]
+        for value in (None, "true", False, 1):
+            prefs.update(auto_learning_notes=value, auto_worklog=True, token_coach_history=True)
+            self.assertEqual(cli(args), 1)
+            save.assert_not_called()
+        prefs["auto_learning_notes"] = True
+        self.assertEqual(cli(args), 0)
+        prefs["auto_learning_notes"] = False
+        self.assertEqual(cli(args), 1)
+        self.assertEqual(cli(args[:2] + ["--manual"] + args[2:]), 0)
+        self.assertEqual(save.call_count, 2)
+        save.assert_called_with("topic", "question", "gist", "")
+
     def test_note_commits_only_the_inbox_and_log(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

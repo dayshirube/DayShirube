@@ -1,0 +1,258 @@
+[hidden] {display:none!important}
+main {max-width:1250px;margin:auto;font-variant-numeric:tabular-nums}
+.note, summary, .key {color:var(--ink-2);font-size:calc(12px * var(--fs,1))}
+#scene {position:relative;border-radius:var(--r);overflow:hidden;margin:10px 0 12px;background:#22688f;color:#fff}
+#map {display:block;width:100%;height:clamp(420px,70vh,720px)}
+#map text {fill:#fff;stroke:#071523;stroke-opacity:.72;stroke-width:3.4;paint-order:stroke;text-anchor:middle;font-size:calc(var(--label,14) * 1px);font-weight:650}
+#map .num {font-weight:800;font-size:calc(var(--number,21) * 1px);letter-spacing:-.02em}
+#map g[data-area] {cursor:pointer;outline:none}
+#map .land {stroke:rgba(255,255,255,.62);stroke-width:.8;vector-effect:non-scaling-stroke}
+#map .hit {fill:transparent;stroke:none}
+#map .shelf {stroke:#bfe9ff;stroke-opacity:.07;stroke-width:22}
+#map .shelf.near {stroke-opacity:.12;stroke-width:9}
+#map .inset {stroke:#fff;stroke-opacity:.28;stroke-width:1.2;stroke-dasharray:3 6}
+#map g[data-area]:is(:focus-visible,:hover,.active) .land {stroke:#fff;stroke-width:2.6}
+#map g[data-area]:is(:focus-visible,:hover,.active) text {fill:#ffe9a8}
+#map .hub {fill:#fff;stroke:#071523;stroke-width:1.4}
+#map .leader {stroke:#fff;stroke-opacity:.7;stroke-width:1.2}
+#map .tag {fill:#0c2236;fill-opacity:.88;stroke-width:1.6}
+#map .tag ~ text {stroke:none}
+.line {display:flex;align-items:center;gap:7px;font-size:calc(13px * var(--fs,1));padding:3px 0}
+.line b {margin-left:auto}
+.line small {width:44px;text-align:right;color:var(--ink-2);font-size:calc(12px * var(--fs,1))}
+details {padding:8px 0}
+summary {cursor:pointer}
+@media(max-width:810px) {
+ body {padding:12px 10px 52px}
+ .ds-card {padding:12px}
+}
+#map [data-site] {cursor:pointer}
+#map [data-site]:hover {stroke:var(--ink);stroke-width:2}
+@media(max-width:810px) {
+ #map {height:auto;aspect-ratio:740/722;--label:22;--number:29}
+ #map .num {letter-spacing:-.04em}
+}
+#plans text {--label:14;--number:17}
+#plans .place {--label:15}
+@media(max-width:810px) {
+ #plans text {--label:17;--number:19}
+ #plans .place {--label:17}
+}
+#place {margin-bottom:14px}
+#worldBar {margin-bottom:12px}
+.worldWait {display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+#worldLinks {display:flex;gap:8px;flex-wrap:wrap}
+#yearSet {display:flex;align-items:center;gap:8px;margin-left:auto}
+#worldYear {font-size:calc(20px * var(--fs,1));font-weight:800;white-space:nowrap}
+#worldGrid {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:14px}
+#worldGrid > * {min-width:0;margin:0}
+#worldGrid {grid-template-rows:auto 1fr auto}
+#versus {grid-column:2;grid-row:1/3}
+#ranks {grid-column:1/-1}
+#trendPlot text {fill:var(--ink-2);stroke:none;font-size:14px;text-anchor:middle}
+#globe {display:block;width:100%;margin:8px 0}
+#globe [data-iso] {stroke:var(--surface);stroke-width:.7}
+#globe .chosen {stroke-width:2;pointer-events:none}
+#globe text {fill:var(--ink);stroke:var(--surface);stroke-width:4;paint-order:stroke;text-anchor:middle;font-size:18px;font-weight:700}
+#globeKey, #trendKey, #mixKey {display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:center}
+#globeKey i, #trendKey i, #mixKey i {width:14px;height:10px;border-radius:3px;display:inline-block}
+#globeKey .none {background:var(--surface-2);border:1px solid var(--line)}
+#trendKey svg {vertical-align:middle}
+#globeNote {text-align:center;margin-top:6px}
+#measureNote {margin-top:7px}
+#trendPlot {display:block;width:100%;height:210px;cursor:crosshair;touch-action:pan-y}
+#trendPlot:focus-visible {outline:2px solid var(--accent)}
+#trendYears {position:relative;height:18px}
+#trendYears span {position:absolute;transform:translateX(-50%)}
+#versus {display:flex;flex-direction:column;gap:10px}
+#versus .ds-kpis {grid-template-columns:1fr 1fr;margin:0}
+#versus .line span {width:122px}
+#versus .ds-bar, #versus .ds-h {margin:0}
+#versus .ds-table td:not(:first-child), #versus .ds-table th:not(:first-child) {text-align:right;white-space:nowrap}
+#versus .on td {background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.mixRow {display:grid;grid-template-columns:1fr auto;gap:3px 8px}
+.mixRow small {color:var(--ink-2)}
+.mixBar i {font:700 calc(11px * var(--fs,1))/18px inherit;font-style:normal;color:#fff;text-align:center;text-shadow:0 0 3px #0009;overflow:hidden}
+.mixBar {grid-column:1/-1;height:18px;gap:2px;display:flex;border-radius:6px;overflow:hidden;background:var(--surface-2)}
+#rankRows {columns:2;column-gap:28px}
+#rankRows .line {width:100%;text-align:left;break-inside:avoid}
+#rankRows small {width:20px;color:var(--ink-2);flex-shrink:0}
+#rankRows span {width:104px}
+#rankRows span, #versus .line span {flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rankRows i, #versus .line i {flex:1;min-width:0}
+#rankRows u, #versus .line u {display:block;height:9px;border-radius:3px;min-width:1px}
+#rankRows b {width:88px;text-align:right;flex-shrink:0}
+#versus .line b {width:54px;text-align:right;flex-shrink:0}
+#rankRows .japan span {color:#d5342b;font-weight:800}
+#rankRows .rival span {font-weight:800}
+@media(max-width:810px) {
+ #worldGrid {grid-template-columns:100%;grid-template-rows:auto}
+ #versus {grid-column:auto;grid-row:auto}
+ #yearSet {margin-left:0}
+ #rankRows {columns:1}
+ #globe text {font-size:31px;stroke-width:6}
+ #globeCard {padding:12px 6px}
+ #trendPlot {height:170px}
+}
+#townBar {margin-bottom:12px}
+#townBack {margin-left:auto}
+#townGrid {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);grid-template-rows:auto auto 1fr;gap:14px}
+#townGrid > * {min-width:0;margin:0}
+#townCard {grid-row:1/4}
+#townRanks {grid-column:1/-1}
+#townMap {display:block;width:100%;height:760px;margin:8px 0;touch-action:manipulation}
+#townShapes path {stroke:var(--surface);stroke-width:.35px;vector-effect:non-scaling-stroke;cursor:pointer}
+#townShapes .far {opacity:.28}
+#townMarks path {fill:none;stroke:#d5342b;stroke-width:2.4px;vector-effect:non-scaling-stroke;pointer-events:none}
+#townSites circle {fill-opacity:.5;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+#townSites .plan {fill-opacity:.1;stroke-dasharray:3 2}
+#townSites .on {fill-opacity:.9}
+.near #townRaster image {image-rendering:pixelated}
+.raster #townMarks path {stroke:var(--ink)}
+.raster #townShapes path {stroke:#fff;stroke-opacity:.5}
+.raster #townShapes .far {fill:var(--surface);opacity:.72}
+.raster #townSites circle {fill-opacity:.85}
+.raster #townSites .plan {fill-opacity:.15;stroke-width:1.5px}
+#town .key .dotKey {width:11px;height:11px;border-radius:50%}
+#townSites .ring {fill:none;stroke:var(--ink);stroke-width:2px;pointer-events:none}
+#town .key {display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:center}
+#town .key i {width:14px;height:10px;border-radius:3px;display:inline-block}
+#town .key .ringKey {width:12px;height:12px;border-radius:50%;border:1px dashed var(--ink-2)}
+#town .key svg {vertical-align:middle}
+#town .townYears {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;text-align:center;margin-bottom:6px}
+.townPlot {display:block;width:100%;height:170px}
+.townName {font-size:calc(20px * var(--fs,1));font-weight:800}
+.townName small {font-size:calc(13px * var(--fs,1));font-weight:500;color:var(--ink-2)}
+#townPanel {display:flex;flex-direction:column;gap:10px}
+#townPanel .ds-kpis {grid-template-columns:1fr 1fr;margin:0}
+#townPanel .ds-h {margin:0}
+.supply {display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center}
+.supply .mixBar {grid-column:auto}
+.supply small {color:var(--ink-2)}
+.supply b {font-size:calc(13px * var(--fs,1));text-align:right}
+#townPanel .line {width:100%;text-align:left}
+#townPanel .line span {width:46%;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#townPanel .line[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:6px}
+#townPanel .line i, .townRows i {flex:1;min-width:0}
+#townPanel .line u, .townRows u {display:block;height:9px;border-radius:3px;min-width:1px}
+#townPanel .line b {width:84px;white-space:nowrap;text-align:right;flex-shrink:0}
+.townRows {columns:2;column-gap:28px}
+.townRows .line {width:100%;text-align:left;break-inside:avoid}
+.townRows small {width:34px;color:var(--ink-2);flex-shrink:0}
+.townRows span {width:150px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.townRows em {font-style:normal;color:var(--ink-2);font-size:calc(11px * var(--fs,1))}
+.townRows b {width:70px;text-align:right;flex-shrink:0}
+.townRows .japan span {color:#d5342b;font-weight:800}
+#townLinks {display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:810px) {
+ #townGrid {grid-template-columns:100%;grid-template-rows:auto}
+ #townCard {grid-row:auto;padding:12px 6px}
+ #townMap {height:auto;min-height:0;aspect-ratio:1/1}
+ #townBack {margin-left:0}
+ #townMode {flex-basis:100%}
+ #townBar .ds-pick-menu {max-width:min(250px,62vw)}
+ .townRows {columns:1}
+}
+#energyBar {margin-bottom:12px}
+#energySet {display:flex;align-items:center;gap:8px;margin-left:auto}
+#energyYear {font-size:calc(20px * var(--fs,1));font-weight:800;white-space:nowrap}
+#energySet .ds-btn {white-space:nowrap}
+#energyWait .ds-card {margin-top:14px}
+#energySum {margin-bottom:12px}
+.flowChart {display:block;width:100%;stroke:none;touch-action:pan-y}
+.flowChart path {stroke-linecap:butt}
+.flowChart [data-node] {cursor:pointer}
+.flowChart [data-node]:focus {outline:none}
+.flowChart [data-node]:focus-visible .hit {stroke:var(--accent);stroke-width:1.5}
+.flowChart text {fill:var(--ink);stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;paint-order:stroke;font-size:calc(13px * var(--fs,1));font-weight:700;dominant-baseline:central}
+.flowChart tspan {font-weight:500}
+.flowChart .dim {opacity:.32}
+.flowChart [aria-pressed=true] text {fill:var(--accent)}
+#energyGrid {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;margin:14px 0}
+#energyDetail .line {width:100%;text-align:left}
+#energyDetail .line span {width:38%;flex-shrink:0}
+#energyDetail .line i {flex:1;min-width:0}
+#energyDetail .line u {display:block;height:9px;border-radius:3px;min-width:1px}
+#energyDetail .line b {width:52px;text-align:right;flex-shrink:0}
+#energyHead {display:flex;gap:12px;align-items:flex-start;justify-content:space-between;min-height:calc(46px * var(--fs,1))}
+#energyHead .ds-btn {flex-shrink:0}
+#energyHead .energyName {font-size:calc(18px * var(--fs,1))}
+#energyDetail .ds-h:not(:first-child) {margin-top:14px}
+#energyPast {height:280px;cursor:crosshair;touch-action:pan-y}
+#energyPast:focus-visible {outline:2px solid var(--accent)}
+#energyYears {position:relative;height:18px}
+#energyYears span {position:absolute;transform:translateX(-50%)}
+#energyKey {display:flex;gap:4px 12px;flex-wrap:wrap}
+#energyKey i {width:14px;height:10px;border-radius:3px;display:inline-block}
+#energyLinks {display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:810px) {
+ #energySet {margin-left:0;gap:6px}
+ #energyYear {font-size:calc(17px * var(--fs,1))}
+ #energyGrid {grid-template-columns:100%}
+ #energyCard {padding:12px 10px}
+ .flowChart text {font-size:calc(11px * var(--fs,1));stroke-width:3px}
+ #energyPast {height:180px}
+}
+.landBar {margin-bottom:6px}
+.landYears {display:flex;align-items:center;gap:8px;margin-left:auto}
+.landYears .ds-btn {white-space:nowrap}
+#landYear {font-size:calc(20px * var(--fs,1));font-weight:800;white-space:nowrap}
+#landNote {min-height:calc(20px * var(--fs,1));margin-bottom:10px}
+#landNote b {color:var(--ink);font-size:calc(15px * var(--fs,1))}
+.landPair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.landMore {align-items:start}
+.landHead {display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.landHead > i {width:14px;height:14px;border-radius:4px;flex-shrink:0}
+.land .ds-kpis {grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
+.land .ds-kpi {padding:8px 10px}
+.land .ds-kpi b {font-size:calc(16px * var(--fs,1))}
+.landKey, #landKey {display:flex;gap:4px 14px;flex-wrap:wrap}
+.landKey i, #landKey i {width:14px;height:10px;border-radius:3px;display:inline-block}
+#landRows .ds-h {margin-top:14px}
+.duel {display:flex;align-items:center;gap:8px;width:100%;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+button.duel {cursor:pointer}
+.duel span {width:32%;flex-shrink:0}
+.duel i {flex:1;min-width:0;display:grid;gap:3px}
+.duel u {display:block;height:8px;border-radius:3px;min-width:1px}
+.duel b {width:66px;flex-shrink:0;text-align:right;display:grid;line-height:1.15;font-size:calc(12px * var(--fs,1))}
+.duel em {font-style:normal}
+#landPast {height:280px;cursor:crosshair;touch-action:pan-y}
+#landPast:focus-visible {outline:2px solid var(--accent)}
+#landAxis {position:relative;height:18px}
+#landAxis span {position:absolute;transform:translateX(-50%)}
+.landLinks {display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:810px) {
+ .landPair {grid-template-columns:100%}
+ .landYears {margin-left:0;gap:6px}
+ .land {padding:12px 10px}
+ .land .ds-kpis {grid-template-columns:1fr 1fr}
+ #landPast {height:180px}
+}
+
+/* The "電気の地図" page */
+#powerBar {margin-bottom:12px}
+#powerGrid {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(292px,1fr);gap:14px;align-items:start}
+#powerGrid > * {min-width:0;margin:0}
+#powerPast {grid-column:1/-1}
+#powerSide button.line {width:100%;text-align:left}
+#powerSide .ds-h {margin-top:14px}
+#pricePlot {touch-action:pan-y;cursor:crosshair}
+#pricePlot:focus-visible {outline:2px solid var(--accent)}
+#powerKey, #priceKey {display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}
+#powerKey i {display:inline-block;width:15px;height:10px;border-radius:3px}
+#powerKey .stroke {width:24px;height:0;border-radius:0;vertical-align:middle}
+#powerSide .line > span {width:64px;flex-shrink:0}
+#powerSide .line > i {flex:1;height:10px}
+#powerSide .line u {display:block;height:100%;border-radius:3px}
+#powerSide .due {white-space:nowrap}
+#powerSide .ds-kpis {grid-template-columns:1fr 1fr}
+.powerHours {display:flex;justify-content:space-between}
+#powerLinks {display:flex;flex-wrap:wrap;gap:6px}
+#powerSite {max-width:100%}
+@media(max-width:810px) {
+ #powerGrid {grid-template-columns:100%}
+ #powerBar {position:relative}
+ #powerBar .ds-pick {position:static}
+ #powerBar .ds-pick-menu {left:0;right:auto;max-width:100%}
+ #powerPast {grid-row:2}
+}

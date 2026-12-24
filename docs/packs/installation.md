@@ -69,6 +69,7 @@ python3 tools/tasks.py pack revoked           # 一覧を取り直し、置き�
 
 - **公式の置き場**は [github.com/dayshirube/packs](https://github.com/dayshirube/packs)（`https://raw.githubusercontent.com/dayshirube/packs/main/catalog.json`）。`data/packs.yaml` に `catalogs:` が無ければこれを使う（`catalogs: []` と書くと置き場なし）。
 - 一覧の各パックには `ref`（取り込んだコミット）と `sha256`（中身のハッシュ。公式の置き場の `tools/catalog.py` と本体の `packs.tree_hash` で同じ作り方）がある。写す・更新のときはそのコミットを取り、ハッシュが合わなければ入れない。入れたパックの `pack.yaml` に `source_ref`・`source_sha256` を残す。
+- 取るのは選んだパックのフォルダだけで、Git は要らない（`tools/pack_fetch.py`）。GitHub の API でそのフォルダのファイル一覧を1回読み、各ファイルを `raw.githubusercontent.com` から取って一覧の番号と照合する。API の回数制限（同じ接続元から1時間60回）などで読めないときは、`codeload.github.com` の圧縮ファイルを読みながら、選んだパックだけを取り出す。どちらでも読めないとき（非公開のリポジトリなど）だけ、Git があればその認証で取る。`pack add` に GitHub の URL を渡したときも同じ。
 - 画面は「パック」→「見つける」の「カタログ」。一覧の「追加」で写し、「マイパック」で確認して有効にする。新しい版があれば「更新（2 → 3）」が出る。見出し横の「配布元」を開くと、カタログの URL を足したり外したりできる。
 - 試す版は公式一覧を RSA-3072/SHA-256 で検証する。現行一覧の署名と公開鍵は `tools/catalog-trust/` に同梱。更新版は一覧の隣の `catalog.json.sig` を使う。配布者は置き場の一覧が変わったら（main に入ると CI が作り直す）、手元で `git pull` → `python3 tools/catalog_signature.py catalog.json --key <試す版の署名用秘密鍵>` → `catalog.json.sig` をコミットして push する。署名がまだ合わないあいだは、前回確かめた一覧の控えを出し、画面には「署名の確認待ち」とだけ控えめに出す（控えも無ければ追加・更新を止める）。控えから読むときも署名を検証する。利用者が登録した独自の置き場はこの署名の対象外。
 - 公式の一覧は通し番号 `serial` を持つ（置き場の CI が中身の変わったときだけ1つ上げる。各パックの `ref` はそのフォルダを最後に変えたコミットなので、資料だけのコミットでは一覧も署名も変わらない）。アプリは確かめた番号を `.bridge/pack-catalog.json` の `official_serial` に残し、それより小さい一覧は署名が合っていても使わず、前回の一覧を出す（控えも無ければ追加・更新を止める）。

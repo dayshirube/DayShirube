@@ -21,6 +21,10 @@ After setting up a new workspace, you can open **Browser** from the desktop side
 
 After adding **Bookkeeping** (会計帳簿), open it under Records to review journal entries proposed by AI. If your workspace already has a local copy, DayShirube keeps using it.
 
+**Token review** (トークンの見直し) shows what your AI use would cost and why it grew. **AI lab** (AI 研究室) shows how much of your own time AI work takes. Both read records on this computer; after adding one, ask AI from its screen to collect the numbers.
+
+**Energy map** (エネルギーマップ) shows where energy comes from and where it goes, renewables by town, electricity around the world and wholesale prices, all from public data. After adding it, use the button on its screen to ask AI to download the data.
+
 Choose one under Discover in [Packs](#/packs) and press **Add**. What you recorded stays even if you remove the pack.
 
 | To do this | Do this |

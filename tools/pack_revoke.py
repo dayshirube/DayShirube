@@ -190,12 +190,12 @@ def check(ws: Path) -> dict:
     return apply(ws)
 
 
-def loop(ws: Path, lock, on_change, first_wait: int = 120):
+def loop(ws: Path, lock, on_change, quiet=lambda: False, first_wait: int = 120):
     """serve: once after start, then once a day. Nothing is fetched while no pack from outside the app is present."""
     time.sleep(first_wait)
     while True:
         try:
-            if _outside(ws):
+            if _outside(ws) and not quiet():
                 res = check(ws)
                 if res.get("changed"):
                     with lock:

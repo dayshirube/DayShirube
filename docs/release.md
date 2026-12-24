@@ -220,7 +220,9 @@ DMG を作り直した場合も、原本から新しいコピーを作って確�
 ## 他者の部品のライセンス表示
 
 - 同梱している他者の部品と、そのライセンスは [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にまとめています。配布 ZIP にもアプリにも入ります。
-- 画面のライブラリのライセンス文は `app/vendor/<名前>.LICENSE.txt` です。`VENDOR.json` に書いておくと、`tools/deps.py fetch` が本体と一緒に取り寄せます。部品を足す・上げるときは、ライセンス文と THIRD_PARTY_NOTICES.md の表も直します。
+- 画面のライブラリのライセンス文は `app/vendor/<名前>.LICENSE.txt` です。`VENDOR.json` に書いておくと、`tools/deps.py fetch` が本体と一緒に取り寄せます。部品を足すときは、ライセンス文と THIRD_PARTY_NOTICES.md の表も直します。`deps.py update` で上げた版は、表にも自動で入ります。
+- パックに入れるデータ・写真・生成したデータも、同じ THIRD_PARTY_NOTICES.md の「パックと画面に同梱しているデータ・写真」に、出典・条件・加工を書きます。生成したデータのファイルは、先頭のコメントに出典と条件を英語で書きます（点検がこれを目印にします）。
+- `python3 tools/notices.py` が、版のずれ・ライセンス文の案内漏れ・出典のない同梱ファイルを出します。単体テスト（`tests/test_notices.py`）でも確かめるので、抜けがあると push 前の確認で止まります。
 - Mermaid・draw.io が実際に取り込んだ依存のライセンス文を `app/vendor/<名前>.DEPENDENCIES.LICENSE.txt` にまとめます。Mermaid は公式 npm 配布物のソースマップを使います。draw.io は公開タグのビルド設定と同梱ファイルを照合して `tools/deps.py` の収録版を更新します。版を上げたら `python3 tools/deps.py bundle-licenses mermaid drawio` で作り直します。
 - 画面では、「設定 → アプリ情報 → ライセンス」で THIRD_PARTY_NOTICES.md を開けます。
 - Mac のアプリは、同梱の Python に組み込まれた部品のライセンス文（python-build-standalone の完全版の `python/licenses/`）と PyYAML のライセンス文を、`Contents/Resources/licenses/` に入れます（`mac_app.py` の `add_licenses`）。
@@ -253,10 +255,10 @@ python3 tools/deps.py update --now <名前> # 待ち期間をすべて飛ばす�
 ```
 
 - **毎日の確認**: GitHub の `.github/workflows/dependency-watch.yml` が毎朝7時台に `check --strict` を走らせます。PC を開いていなくても動きます。失敗すると、この予定を最後に変えた人へ GitHub が通知します（GitHub の通知設定で Actions の失敗を受け取る設定が要ります）。対応するまで毎日失敗します。公開リポジトリに60日動きがないと、GitHub が予定を止めます。
-- **知らせが来たら**: ①直した版があれば上げる ②読んで DayShirube に影響しないと確かめたら、`tools/deps_reviewed.json` に告知の番号・部品・版・理由・期限（100日以内）を書く。版が変わるか期限が過ぎると、また出ます。「たぶん大丈夫」では書きません。
+- **知らせが来たら**: ①直した版があれば上げる ②読んで DayShirube に影響しないと確かめたら、`tools/deps_reviewed.json` に告知の番号・部品・版・理由・期限（100日以内）を書く。版が変わるか期限が過ぎると、また出ます。「たぶん大丈夫」では書きません。③影響すると確かめたら、同じ形に `"affected": true` を付けて書き、版を上げるか使い方を変える。未対応のまま残り、画面で赤くなります。「設定 → 自動」の「部品の告知の影響を確かめる」をオンにすると、②と③の記録を AI が行います（[自動で始める仕事](routines.md)）。
 - **未確認**: 調べる先が無いもの（NSIS）と、中の版を確かめられない部品は「未確認」と出します。毎日の確認は失敗にしません。通信の失敗などで調べられなかったときは「未確認」と出し、失敗にします。
 - 出る場所: Git の作業コピーだけです。配布版では一覧を出さず、調べる通信もしません。`/api/deps` の更新と `deps.py update` も断ります（試していない組み合わせを利用者の PC で作らないため）。
-- 画面: 設定の左の欄の「開発者」に、脆弱性があれば「⚠ 脆弱性 n」、上げられる部品があれば「↑n」が付く（脆弱性はサイドバーの下にも出る）。開くと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
+- 画面: 設定の左の欄の「開発者」に、まだ読んでいない告知があれば控えめな「確認待ち n」、影響すると確かめたもの（`affected`）があれば赤い「⚠ 脆弱性 n」、どちらも無く上げられる部品があれば「↑n」が付く（↑以外はサイドバーの下にも出る）。告知の多くは使っていない機能の話なので、確かめる前は赤くしない。対応不要と書くと、開いたままの画面からも1分ほどで消える。開くと一覧と「今すぐ調べる」「上げる」。serve が1日1回だけ調べる（結果はワークスペースの `.bridge/deps.json`）。
 - 調べ方: 版は npm の公式レジストリ（draw.io は npm に公式の版が無いので、GitHub の jgraph/drawio のリリース）、脆弱性は OSV（api.osv.dev）。送るのは部品の名前と版だけ。OSV は載っていない部品にも「0件」と答えるので、次のものは `tools/deps_watch.py` が別に調べる。
   - draw.io: 開発元の GitHub の告知を読み、版の範囲と比べる。
   - 部品の中の部品: Mermaid と draw.io は `*.DEPENDENCIES.LICENSE.txt` の一覧、ほかは npm の依存の情報と、ファイルに残る DOMPurify の版を使う。

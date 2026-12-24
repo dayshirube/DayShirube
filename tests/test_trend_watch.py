@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
+import runpy
 
 CORE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CORE / "tools"))
@@ -26,6 +28,21 @@ class Trends(unittest.TestCase):
         self.issues.mkdir(parents=True)
         self.state = self.data / "packs.yaml"
         self.state.write_text('{"installed_official":["trend-watch"]}', encoding="utf-8")
+
+    def test_morning_transfer_stops_before_reading_the_queue_without_consent(self):
+        with patch.dict(os.environ, BRIDGE_HOME=str(self.ws)):
+            main = runpy.run_path(str(CORE / "packs/trend-watch/skills/trend/study.py"))["main"]
+        status = Mock(return_value=subprocess.CompletedProcess([], 0, "off"))
+        load = Mock(return_value={})
+        main.__globals__.update(tasks=status, load=load)
+        self.assertEqual(main(["send"]), 0)
+        status.assert_called_once_with("learn-note", "--status")
+        load.assert_not_called()
+        self.assertEqual(main(["send", "--manual"]), 0)
+        load.assert_called_once()
+        status.return_value.stdout = "on"
+        self.assertEqual(main(["send"]), 0)
+        self.assertEqual(load.call_count, 2)
 
     def test_private_files_and_disabled_reader(self):
         self.assertTrue(packs.mobile_screen_pack(self.ws, ID))

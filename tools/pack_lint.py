@@ -205,9 +205,15 @@ def ai_findings(pack_dir: Path, network=()) -> list[dict]:
     return out
 
 
-def ai_problems(pack_dir: Path, network=()) -> list[str]:
-    """Errors in the AI instructions, as messages that stop a proposal."""
+def ai_problems(pack_dir: Path, network=(), reviewed=None) -> list[str]:
+    """Errors in the AI instructions, as messages that stop a proposal.
+    reviewed() gives the lines the catalog's maintainers let through, as (file, what, whole line). It is asked only when something is found."""
     errs = [x for x in ai_findings(pack_dir, network) if x["level"] == "error"]
+    if errs and reviewed and (known := reviewed()):
+        def whole(x):
+            lines = (Path(pack_dir) / x["file"]).read_text(encoding="utf-8").splitlines() if x["line"] else []
+            return lines[x["line"] - 1].strip() if lines else ""
+        errs = [x for x in errs if not (line := whole(x)) or INVISIBLE.search(line) or (x["file"], x["what"], line) not in known]
     if not errs:
         return []
     shown = "、".join(f"{x['file']}:{x['line']}（{x['what']}）" for x in errs[:5]) + ("…" if len(errs) > 5 else "")

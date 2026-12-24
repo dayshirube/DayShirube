@@ -2209,6 +2209,7 @@ dialog.mm-edit { width: min(1280px, calc(100vw - 40px)); max-width: none; }
 /* 使っている部品（版と脆弱性） */
 .deps-bad { color: var(--critical); font-weight: 600; }
 .deps-up { color: var(--accent); font-weight: 600; }
+.deps-check { color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); }
 /* 設定の「開発者」と版の引き出し */
 .dev-title { margin: 0; font-size: calc(23px * var(--fs, 1)); }
 .dev-section {
@@ -3224,6 +3225,7 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 .int-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .int-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--surface-2); color: var(--ink-2); }
 .int-icon svg { width: 19px; height: 19px; }
+.ai-mark { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink-2); font-size: 12px; font-weight: 700; line-height: 1; }
 .int-card.on .int-icon { background: var(--accent-soft); color: var(--accent); }
 .int-name { flex: 1; min-width: 10em; display: flex; flex-direction: column; gap: 1px; }
 .int-name b { font-size: calc(14px * var(--fs, 1)); }

@@ -330,11 +330,12 @@ def tick(folder: Path) -> bool:
     return complete
 
 
-def loop(folder: Path) -> None:
+def loop(folder: Path, quiet=lambda: False) -> None:
     time.sleep(30)
     while True:
         try:
-            tick(folder)
+            if not quiet():
+                tick(folder)
         except Exception as error:
             sys.stderr.write(f"CLI update check failed: {type(error).__name__}: {error}\n")
         time.sleep(RETRY_SECONDS)

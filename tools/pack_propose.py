@@ -26,6 +26,7 @@ import pack_publish
 import pack_publish_approval
 import pack_publish_github as github
 import pack_remix
+import pack_sources
 import packs
 
 OFFICIAL = "dayshirube/packs"
@@ -55,8 +56,8 @@ def status() -> dict:
     return {"gh": True, "login": login}
 
 
-def problems(candidate: Path, manifest: dict) -> list[str]:
-    """What the catalog would refuse, found before anything is sent."""
+def problems(candidate: Path, manifest: dict, pack_id: str = "") -> list[str]:
+    """What the catalog would refuse, found before anything is sent. With pack_id, lines its maintainers have reviewed are let through."""
     out = []
     kind = manifest.get("kind")
     if manifest.get("listed") is False:
@@ -78,14 +79,17 @@ def problems(candidate: Path, manifest: dict) -> list[str]:
             continue
         rel = f.relative_to(candidate).as_posix()
         if f.suffix.lower() == ".py":
-            out.append(f"Python のファイルは置けません: {rel}")
+            # The AI runs the tools of a skill with the usual approvals, like the .js ones. Anything else would be app code.
+            if not rel.startswith("skills/"):
+                out.append(f"Python のファイルは skills/ の中にだけ置けます: {rel}")
         elif f.suffix.lower() not in ALLOWED_EXT:
             out.append(f"置けない種類のファイルです: {rel}")
         if f.stat().st_size > MAX_FILE:
             out.append(f"512KB を超えるファイルです: {rel}")
     import pack_lint
+    out += pack_sources.problems(candidate, manifest)
     out += pack_lint.frame_escape_problems(candidate)
-    out += pack_lint.ai_problems(candidate, manifest.get("network") or [])
+    out += pack_lint.ai_problems(candidate, manifest.get("network") or [], (lambda: reviewed_lines(pack_id)) if pack_id else None)
     return out
 
 
@@ -138,6 +142,16 @@ def _upstream_file(path: str) -> bytes | None:
         return base64.b64decode(json.loads(result.stdout)["content"])
     except (ValueError, KeyError, TypeError):
         raise ValueError("公式の置き場の応答を読めません") from None
+
+
+def reviewed_lines(pack_id: str) -> set[tuple[str, str, str]]:
+    """Lines of this pack's AI instructions the catalog lets through (its tools/ai-allow.yaml). Nothing when the list cannot be read."""
+    try:
+        items = yaml.safe_load((_upstream_file("tools/ai-allow.yaml") or b"").decode("utf-8"))
+    except (ValueError, OSError, yaml.YAMLError):
+        return set()
+    return {(str(x.get("file")), str(x.get("what")), str(x.get("line")).strip()) for x in (items if isinstance(items, list) else [])
+            if isinstance(x, dict) and x.get("target") == pack_id and x.get("reason")}
 
 
 def conflicts(pack_id: str, manifest: dict, login: str) -> list[str]:
@@ -199,7 +213,7 @@ def _fork_url(fork: str) -> str:
     return f"https://github.com/{fork}.git"
 
 
-def _body(record: dict, approval: dict, review: dict, files: int, extra: dict) -> str:
+def _body(record: dict, approval: dict, review: dict, files: int, extra: dict, sources: list[str] = ()) -> str:
     perms = "・".join(record.get("permissions") or []) or "なし"
     ai = "・".join(f"`{x}`" for x in review.get("ai_files") or []) or "なし"
     kind = {"skin": "着せ替え", "customization": "値の派生"}.get(record.get("kind"), "画面")
@@ -218,6 +232,7 @@ def _body(record: dict, approval: dict, review: dict, files: int, extra: dict) -
         lines += [f"- `{path}{':' + str(line) if line else ''}` {why}" for path, line, why in findings]
         lines += [f"- 自動で点検できなかったファイル: `{path}`" for path in unchecked]
         lines.append("")
+    lines += sources
     lines.append("DayShirube の「みんなに公開を申請」から送りました。審査の観点は CONTRIBUTING.md の「審査で見ること」です。")
     return "\n".join(lines) + "\n"
 
@@ -291,7 +306,7 @@ def check(ws: Path, pack_id: str) -> dict:
                 "sharing": _sharing(manifest), "last": last_proposal(ws, pack_id), "repository": OFFICIAL}
     record = candidate["pack"]
     manifest = yaml.safe_load((candidate["path"] / "pack.yaml").read_text(encoding="utf-8")) or {}
-    blocks = identity_problems(ws, manifest) + problems(candidate["path"], manifest)
+    blocks = identity_problems(ws, manifest) + problems(candidate["path"], manifest, pack_id if gh["login"] else "")
     if gh["login"]:
         blocks += official_problems(manifest, gh["login"]) + conflicts(pack_id, manifest, gh["login"])
     review = candidate["review"]
@@ -311,7 +326,7 @@ def propose(ws: Path, pack_id: str, candidate_id: str) -> dict:
     """The author approved the candidate in the app: send it to the fork and open the pull request."""
     candidate = pack_publish.candidate_path(pack_publish.publish_root(ws), pack_id, candidate_id)
     manifest = yaml.safe_load((candidate / "pack.yaml").read_text(encoding="utf-8")) or {}
-    if blocks := identity_problems(ws, manifest) + problems(candidate, manifest):
+    if blocks := identity_problems(ws, manifest) + problems(candidate, manifest, pack_id):
         raise ValueError(blocks[0])
     if not _sharing(manifest) and manifest.get("kind") not in DATA_KINDS:
         raise ValueError("ほかの人が改造して公開してよいかを選んでください")
@@ -335,7 +350,8 @@ def propose(ws: Path, pack_id: str, candidate_id: str) -> dict:
                                push_url=_fork_url(fork), extra_files=extra, before_push=unchanged)
         files = sum(1 for f in snapshot.rglob("*") if f.is_file())
     title = f"Publish pack {pack_id} v{record['version']}"
-    pr = _pull_request(upstream, login, sent["branch"], title, _body(record, approval, report.get("review") or {}, files, extra))
+    pr = _pull_request(upstream, login, sent["branch"], title, _body(record, approval, report.get("review") or {}, files, extra,
+                                                                  pack_sources.table(manifest)))
     result = {"pack": pack_id, "candidate": candidate_id, "version": record["version"], "url": pr["url"], "number": pr["number"],
               "fork": fork, "branch": sent["branch"], "commit": sent["commit"], "sha256": approval["sha256"],
               "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "reused": pr["reused"]}

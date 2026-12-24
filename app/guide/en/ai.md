@@ -25,6 +25,12 @@ You are also asked when an AI is about to read a file that usually holds keys, s
 
 With Claude and Codex, anything that looks like a key or password in the result of a command is replaced with `[REDACTED]` before the AI sees it. The same goes for files that Claude reads and searches, and for the results of connectors (MCP). Bots are covered too. The files and data themselves do not change. An error message from a connector is not replaced. This also applies to key files that you allow on the card. In `.env` files, every value is hidden whatever its name is, and the AI sees only the names (samples such as `.env.example` are shown as they are). With Codex on Windows, results shown while a long command is still running are not replaced.
 
+## Choose what to save and analyze
+
+Both options start off in [Settings → AI](#/settings?tab=ai). Learning can save questions, key points and work context to your inbox and learning log. You can still ask to save one note with automatic saving off.
+
+Token Coach can read past Claude Code and Codex chats across accounts on this PC, including archives. It saves usage, chat and folder names and up to 44 initial characters per request. AI Lab also uses this permission for cost estimates. Turning it off stops future collection and keeps previous results and cache files.
+
 ## Things to ask for
 
 Mornings, wrapping up, meetings and writing.
@@ -193,6 +199,14 @@ Set them for each chat in the message box. Set the defaults in [Settings → AI]
 
 - **Let it choose the model**. Claude Code uses Sonnet and Opus. Codex can choose Terra for simple requests. When it detects several steps, such as preparing a Daily Trends issue, it selects Sol even if the request is short. Automatic selection keeps Sol for the rest of that conversation.
 - **Go faster**: choose **Fast** from the lightning icon. **It uses more of your allowance or credits** (DayShirube AI costs twice the standard rate). In Claude Code, it’s available only with Opus.
+- **Choose what DayShirube AI puts first**. When you use your own OpenAI API key on your PC, pick one from the model menu.
+
+  | Choice | What it does |
+  |---|---|
+  | Saver | Uses low-cost AI only. May miss a little more |
+  | Balanced (default) | Low-cost AI for lookups with a definite answer, accurate AI for the rest |
+  | Accurate | Uses accurate AI only. Costs more |
+
 - **Shorten the list**: use **Visible models**.
 - **How many at once**: 1 to 8 for each AI. It starts at 4.
 
@@ -257,7 +271,9 @@ With **Research and verify with two AIs**, Claude Code and Codex read the same f
 
 ## DayShirube AI allowance and plans
 
-When you use your OpenAI API key on your PC, the default model for work is GPT‑6.1 Terra. You can select a configured work model in chat. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks.
+When you use your OpenAI API key on your PC, DayShirube AI uses GPT‑6 Luna or GPT‑6.1 Terra to suit the task. In chat, you can choose Saver, Balanced, Accurate, or a configured model. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks. When it edits code or configuration files, it checks for syntax errors and fixes them. If any remain, the end of the reply tells you.
+
+On a Mac, after it changes code in a work folder, it also runs the related Python and Node.js tests. An approval card asks once for each new folder. Tests cannot connect to the internet and can write only to the work folder and a temporary folder. If tests fail, the AI tries to fix the code up to twice. The result appears at the end of the reply, such as “Tests: 12 passed”. To change your answer, ask “Forget the test permission for this folder”, and you will be asked again next time.
 
 See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
 

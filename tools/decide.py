@@ -179,10 +179,19 @@ def rule_pick(projects: list[dict], today: dt.date, is_bg, near_days: int = 5) -
             "cost": 0.0, "sec": round((dt.datetime.now() - t0).total_seconds(), 2)}
 
 
-def route(ws: Path, message: str, context: str = "") -> dict:
-    """チャットの依頼の行き先。confidence が低いときは呼ぶ側で本格的な作業に回す。"""
+def route(ws: Path, message: str, context: str = "", *, kinds: list[dict] | None = None) -> dict:
+    """Where a chat request goes. The caller sends an unsure answer to the full agent.
+    With kinds, the same call also judges the kind of work (kind and kind_confidence)."""
     inp = (f"直前のやり取り:\n{context}\n\n" if context else "") + f"今回の依頼:\n{message}"
-    d, sec = call(inp, [{"type": "choice", "name": "route", "instructions": "この依頼をどの処理に回すか", "choices": ROUTES}], _key(ws))
+    questions = [{"type": "choice", "name": "route", "instructions": "この依頼をどの処理に回すか", "choices": ROUTES}]
+    if kinds:
+        questions.append({"type": "choice", "name": "kind", "instructions": "この依頼はどの種類の仕事か", "choices": kinds})
+    d, sec = call(inp, questions, _key(ws))
     cost = _record(ws, "route", d, sec)
-    a = (d.get("answers") or [{}])[0]
-    return {"route": a.get("choice") if a.get("type") == "choice" else "agent_work", "confidence": a.get("confidence") or 0, "cost": cost, "sec": sec}
+    answers = d.get("answers") or [{}]
+    a = answers[0]
+    out = {"route": a.get("choice") if a.get("type") == "choice" else "agent_work", "confidence": a.get("confidence") or 0, "cost": cost, "sec": sec}
+    if kinds:
+        k = answers[1] if len(answers) > 1 else {}
+        out.update(kind=k.get("choice") if k.get("type") == "choice" else None, kind_confidence=k.get("confidence") or 0)
+    return out

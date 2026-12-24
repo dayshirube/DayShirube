@@ -66,6 +66,13 @@ function serverReady(origin) {
     browser = await launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, colorScheme: "light", reducedMotion: "reduce" });
     page.setDefaultTimeout(20000);
+    // Repeated reloads otherwise fetch hundreds of unchanged assets per switch.
+    // Serve only static app files here. Pack bundles, data and APIs stay live.
+    await page.route(url => url.origin === origin &&
+      /^\/(?:js\/[\w/-]+\.js|(?!packs\.css$)[\w-]+\.css)$/.test(url.pathname), route => {
+      const file = path.join(core, "app", new URL(route.request().url()).pathname);
+      return fs.existsSync(file) ? route.fulfill({ path: file }) : route.continue();
+    });
     const errors = [];
     page.on("pageerror", error => {
       // 低速な起動時に旧版の bot のタイマーがルーターより先に動くことがある。
@@ -103,8 +110,14 @@ function serverReady(origin) {
     fs.writeFileSync(serverFile, fs.readFileSync(serverFile, "utf8").replace(
       "state = json.loads(raw)", 'state = json.loads(raw)\n        if query is not None:\n            state["local_patch"] = True'));
     await card("my-reading-log").locator("input[data-pack]").check();
+    // The AI review posts to the same endpoint before the actual toggle.
     const [enabled] = await Promise.all([
-      page.waitForResponse(r => r.url().endsWith("/api/packs") && r.request().method() === "POST"),
+      page.waitForResponse(r => {
+        if (!r.url().endsWith("/api/packs") || r.request().method() !== "POST") return false;
+        const body = r.request().postDataJSON();
+        return body?.id === "my-reading-log" && body.enabled === true;
+      }),
+      page.waitForEvent("load"),
       page.getByRole("dialog").getByRole("button", { name: "入れる", exact: true }).click(),
     ]);
     if (!enabled.ok()) throw new Error(await enabled.text());

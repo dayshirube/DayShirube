@@ -22,7 +22,7 @@ window.ReadingEditor = (() => {
   const button = (key, label, style = "", glyph = "") =>
     `<button type="button" class="btn ${style}" data-ed-action="${key}">${glyph ? icon(glyph) : ""}${t(label)}</button>`;
   const submit = text => `<button type="submit" class="btn primary" data-ed-submit>${t(text)}</button>`;
-  const remoteCover = url => /^https:\/\/(?:covers\.openlibrary\.org|cover\.openbd\.jp)\//.test(url || "") ? url : "";
+  const remoteCover = url => /^https:\/\/covers\.openlibrary\.org\//.test(url || "") ? url : "";
 
   // 写真を表紙の大きさ（幅360px まで）の JPEG にしてから保存する。
   async function shrink(file) {
@@ -49,7 +49,7 @@ window.ReadingEditor = (() => {
     const meta = [item.author, [item.publisher, item.published].filter(Boolean).join(" "), item.totalPages ? tr("{n}ページ", {n:item.totalPages}) : ""].filter(Boolean);
     return `<li><button type="button" class="rl-ed-candidate" data-ed-pick="${index}">
       ${cover ? `<img src="${e(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="rl-ed-candidate-blank" aria-hidden="true">${ui().icon("book-open",16)}</span>`}
-      <span><b>${e(item.title)}</b><small>${e(meta.join(" · "))}</small>${item.pressReviews?.length ? `<small class="rl-ed-candidate-press">${t("新聞などの書評 {n} 件", {n:item.pressReviews.length})}</small>` : ""}</span></button></li>`;
+      <span><b>${e(item.title)}</b><small>${e(meta.join(" · "))}</small></span></button></li>`;
   }
 
   function bookFields(book) {
@@ -314,8 +314,8 @@ window.ReadingEditor = (() => {
         if (!results.isConnected) return;
         found = data.candidates || [];
         results.innerHTML = data.status !== "ok" ? `<p class="rl-ed-muted">${t("書誌の検索につながりませんでした。書名だけでも登録できます。")}</p>`
-          : found.length ? `<ul>${found.map(candidateRow).join("")}</ul><p class="rl-ed-source">${t("出典 Open Library・openBD")}</p>`
-          : `<p class="rl-ed-muted">${t("見つかりませんでした。ISBN（本の裏の978から始まる番号）だと見つかりやすくなります。")}</p>`;
+          : found.length ? `<ul>${found.map(candidateRow).join("")}</ul><p class="rl-ed-source">${t("出典 Open Library")}</p>`
+          : `<p class="rl-ed-muted">${t("見つかりませんでした。書名だけでも登録できます。")}</p>`;
       } catch (error) {
         if (results.isConnected) results.innerHTML = `<p class="rl-ed-muted">${e(error.message)}</p>`;
       } finally { trigger.disabled = false; }
@@ -342,8 +342,7 @@ window.ReadingEditor = (() => {
       const text = name => (data.get(name) || "").trim();
       return {title:text("title"), author:text("author"), intention:text("intention"), isbn:text("isbn"),
         publisher:text("publisher"), published:text("published"), color:data.get("color") || "pine",
-        totalPages:text("totalPages") === "" ? null : Number(text("totalPages")),
-        ...(pick && pick.isbn === text("isbn").replace(/[^\dXx]/g, "") ? {pressReviews:pick.pressReviews || []} : {})};
+        totalPages:text("totalPages") === "" ? null : Number(text("totalPages"))};
     }
 
     dialog.onsubmit = event => {

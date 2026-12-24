@@ -228,6 +228,7 @@ internal sealed partial class DayShirube
     private WindowsUpdate.Release availableUpdate;
     private bool updateBusy;
     private Timer updateTimer;
+    private Uri networkSetting;
 
     private void AddApplicationMenu()
     {
@@ -243,13 +244,21 @@ internal sealed partial class DayShirube
         MainMenuStrip = menu;
     }
 
-    private async void StartUpdateChecks()
+    private async void StartUpdateChecks(Uri page)
     {
+        networkSetting = new Uri(page, "/api/network");
         updateTimer = new Timer { Interval = 6 * 60 * 60 * 1000 };
         updateTimer.Tick += async (sender, args) => await CheckUpdate(false);
         FormClosed += (sender, args) => updateTimer.Dispose();
         updateTimer.Start();
         await CheckUpdate(false);
+    }
+
+    // Settings > Network can hold back automatic checks. Without an answer the next one is six hours away; the menu always works.
+    private bool NetworkQuiet()
+    {
+        using (var client = new WebClient { Proxy = null })
+            return client.DownloadString(networkSetting).Contains("\"quiet\": true");
     }
 
     private async Task CheckUpdate(bool interactive)
@@ -260,6 +269,8 @@ internal sealed partial class DayShirube
         updateItem.Enabled = false;
         try
         {
+            if (!interactive && await Task.Run(() => NetworkQuiet()))
+                return;
             availableUpdate = availableUpdate != null && interactive ? availableUpdate : await Task.Run(() => WindowsUpdate.Check());
             if (closing || IsDisposed)
                 return;

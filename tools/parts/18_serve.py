@@ -20,6 +20,8 @@ def deps_status(force: bool = False) -> dict:
         old = json.loads(DEPS_FILE.read_text(encoding="utf-8"))
     except Exception:
         old = None
+    if not force and net_quiet():
+        return deps.review_cached(old) if old else {"items": [], "counts": {}}
     if old and not force:
         try:
             if dt.datetime.now() - dt.datetime.fromisoformat(old["checked_at"]) < dt.timedelta(hours=24):
@@ -304,7 +306,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/network", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -641,13 +643,14 @@ def serve(port: int = 8765) -> None:
                         self._json(200, card)
                 elif u.path == "/api/pack-catalog":   # パックの置き場の一覧（tools/pack_catalog.py。?cached=1 で控えだけ）
                     import pack_catalog, pack_revoke
-                    listed = pack_catalog.listing(ROOT, refresh=(q.get("cached") or [""])[0] != "1")
+                    held = net_quiet() and q.get("asked") != ["1"]   # opening the page is not a request to connect
+                    listed = pack_catalog.listing(ROOT, refresh=(q.get("cached") or [""])[0] != "1" and not held)
                     revoke = pack_revoke.apply(ROOT)   # withdrawn packs stop here too (docs/pack-safety.md ③)
                     if revoke["changed"]:
                         with _BACKUP_LOCK:
                             build_app()
                             backup("画面: 取り下げられたパックを反映")
-                    self._json(200, listed | {"urls": pack_catalog.catalogs(ROOT), "revoke": revoke})
+                    self._json(200, listed | {"urls": pack_catalog.catalogs(ROOT), "revoke": revoke, "held": held})
                 elif pack_hook("get", u.path):   # 入っているパックの API（/api/learning など。packs/<id>/server.py）
                     self._json(200, pack_hook("get", u.path)(q))
                 elif u.path == "/api/chat-waiting":   # the phone's "Waiting on you" (tools/phone_waiting.py)
@@ -658,6 +661,8 @@ def serve(port: int = 8765) -> None:
                     self._json(200, notify_status())
                 elif u.path == "/api/bots":   # AI の bot の一覧・受信箱（?bot=<id> でその bot との会話も）（parts/27_bots.py）
                     self._json(200, bots_status((q.get("bot") or [None])[0]))
+                elif u.path == "/api/network":   # where this PC connects (parts/43_network.py)
+                    self._json(200, network_status())
                 elif u.path == "/api/routines":   # work that starts by itself (parts/42_routines.py)
                     if not self._term_ok():
                         self._json(403, {"error": "forbidden"})
@@ -1810,6 +1815,9 @@ def serve(port: int = 8765) -> None:
                         if u.path != "/api/voice/speakers/sound" or not 0 < n <= speakers.PART_MAX:
                             raise ValueError("音声が空か、長すぎます")
                         return self._json(200, speakers.add((parse_qs(u.query).get("job") or [""])[0], self.rfile.read(n)))
+                    if u.path == "/api/voice/file":   # a file brought along instead of the download (tools/voice_setup.py)
+                        self.close_connection = True   # a refused file leaves its body unread
+                        return self._json(200, voice.add_file(self.rfile.read, n))
                     if u.path != "/api/voice":
                         return self._json(404, {"error": "not found"})
                     req = json.loads(self.rfile.read(n) or b"{}")
@@ -2249,6 +2257,17 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, slack_api(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/network":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    with _BACKUP_LOCK:   # the screen reads the switch from its data (browser speech recognition)
+                        saved = network_save(req)
+                        build_app()
+                    return self._json(200, saved)
+                except (OSError, ValueError) as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/routines":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -2634,7 +2653,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         import cli_updates
-        threading.Thread(target=cli_updates.loop, args=(GEN,), name="cli-updates", daemon=True).start()
+        threading.Thread(target=cli_updates.loop, args=(GEN, net_quiet), name="cli-updates", daemon=True).start()
         threading.Thread(target=routines_loop, name="routines", daemon=True).start()   # work the person turned on in Settings > Automatic (parts/42_routines.py)
         threading.Thread(target=spare_loop, name="spare-queue", daemon=True).start()   # read-only work on quota about to expire (parts/38_spare_queue.py)
         threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()
@@ -2643,7 +2662,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=security_watch.loop, args=(ROOT, _BACKUP_LOCK, backup), daemon=True).start()
         import pack_revoke   # withdrawn packs: once after start, then daily, only with packs from outside the app
         threading.Thread(target=pack_revoke.loop, args=(ROOT, _BACKUP_LOCK,
-                         lambda res: (build_app(), backup("パックの取り下げを反映"))), daemon=True).start()
+                         lambda res: (build_app(), backup("パックの取り下げを反映")), net_quiet), daemon=True).start()
         threading.Thread(target=slack_listen, daemon=True).start()   # Slack の bot（つないだときだけ。tools/slack_link.py）
         refresh_outputs()
         backup("自動バックアップ: serve 起動時")
@@ -2659,7 +2678,7 @@ def serve(port: int = 8765) -> None:
                 updater.before_switch = lambda: core_edits.save(APP, ROOT)
                 mac_update.cleanup_previous(updater.app, APP)
                 updater.find_previous()
-            threading.Thread(target=updater.poll, daemon=True).start()
+            threading.Thread(target=updater.poll, args=(net_quiet,), daemon=True).start()
         if managed_desktop:
             def close_with_desktop():
                 # The pipe closes on normal exit and when the launcher crashes.

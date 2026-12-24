@@ -65,7 +65,9 @@ Choose **English** under **Settings → General → Display language** on your P
 
 ## 画面例に使った写真
 
-写真は縮小して WebP に変換し、画面の枠に合わせて切り抜いています。各写真の原作と利用条件を、パックを入れる前にも確認できます。
+写真は縮小して WebP に変換し、画面の枠に合わせて切り抜いています。一覧には3枚、アルバムには京都とソウル、日程にはリスボンを使いました。京都の写真は、切り抜きや縮小後の写真部分も [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) で提供します。
+
+日程の背景地図は [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) の地図データ（ODbL）を使い、DayShirube が訪問先と経路を重ねました。
 
 | 都市 | 撮影者と利用条件 | 原作 |
 |---|---|---|

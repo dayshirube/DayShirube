@@ -10,7 +10,7 @@
 
 ### 読書記録
 
-標準パック `reading-log` を入れたワークスペースでは `python3 tools/tasks.py reading-log` で本棚と週目標を JSON で取得できます。`python3 tools/tasks.py reading-log apply` は標準入力から、取得した版と一件分の変更を受け付けます（本の追加・読書の記録・抜き書きの追加は版がずれていても保存し、同じ本や週目標が先に変わっていたときだけ断ります）。`python3 tools/tasks.py reading-log search "<書名か ISBN>"` は Open Library と openBD から書誌の候補を返します。操作別の項目は[読書記録スキル](../../packs/reading-log/skills/reading-log/SKILL.md)で確認できます。
+標準パック `reading-log` を入れたワークスペースでは `python3 tools/tasks.py reading-log` で本棚と週目標を JSON で取得できます。`python3 tools/tasks.py reading-log apply` は標準入力から、取得した版と一件分の変更を受け付けます（本の追加・読書の記録・抜き書きの追加は版がずれていても保存し、同じ本や週目標が先に変わっていたときだけ断ります）。`python3 tools/tasks.py reading-log search "<書名か ISBN>"` は Open Library から書誌の候補を返します。操作別の項目は[読書記録スキル](../../packs/reading-log/skills/reading-log/SKILL.md)で確認できます。
 
 ### 資料の自動整理
 

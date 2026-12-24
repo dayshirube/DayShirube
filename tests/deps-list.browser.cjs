@@ -5,7 +5,7 @@ const launchChromium = require('./browser-launch.cjs');
 const origin = process.argv[4] || 'http://127.0.0.1:8976', shots = process.argv[5];
 const advisory = (n, extra = {}) => ({ id: `GHSA-${n}`, severity: 'HIGH', summary: `<b>bug ${n}</b>`, fixed: '3.0.0', ...extra });
 const sample = { checked_at: new Date().toISOString(), errors: [], counts: { vuln: 1, unknown: 1, ok: 1 }, items: [
-  { name: 'fine', version: '1.0.0', status: 'ok', vulns: [], reviewed: [advisory(9)], unchecked: ['inner-a', 'inner-b'] },
+  { name: 'fine', version: '1.0.0', status: 'ok', vulns: [], reviewed: [advisory(9, { reason: 'Only in <i>template()</i>.', auto: true })], unchecked: ['inner-a', 'inner-b'] },
   { name: 'NSIS', version: '3.12.0', status: 'unknown', vulns: null, reviewed: [], how: 'x' },
   { name: 'editor', version: '3.2.2', status: 'vuln', reviewed: [], vulns: [1, 2, 3, 4, 5].map((n) => advisory(n, { part: 'dompurify', part_version: '2.3.3' })) }] };
 
@@ -23,11 +23,15 @@ const sample = { checked_at: new Date().toISOString(), errors: [], counts: { vul
       const rows = list.locator('.dev-row');
       assert.deepEqual(await rows.locator('strong').allTextContents(), ['editor', 'NSIS', 'fine']);
       assert.equal(await rows.nth(1).locator('.dev-status').textContent(), '未確認');
+      assert.equal(await rows.nth(0).locator('.dev-status.wait').textContent(), '確認待ち');
+      assert.equal(await page.evaluate(() => { const old = DEPS; DEPS = { items: [{ name: 'x', version: '1', status: 'vuln', vulns: [{ id: 'A', summary: '', affected: true }] }] }; const html = depsSection(); DEPS = old; return new DOMParser().parseFromString(html, 'text/html').querySelector('.dev-status.bad')?.textContent; }), '脆弱性あり');
       assert.equal(await rows.nth(0).locator('b').count(), 0, 'advisory text is escaped');
       assert.match(await rows.nth(0).textContent(), /中の dompurify 2\.3\.3: GHSA-1/);
       assert.equal(await rows.nth(0).locator('small:visible').count(), 3);
       await rows.nth(0).locator('summary').click();
       assert.equal(await rows.nth(0).locator('small:visible').count(), 5);
+      await rows.nth(2).locator('summary').click();
+      assert.match(await rows.nth(2).locator('small:visible').first().textContent(), /GHSA-9.*Only in <i>template\(\)<\/i>\..*AI が自動で確認/);
       assert.match(await rows.nth(2).textContent(), /読んで対応不要と確かめた告知 1 件.*中の部品で未確認: inner-a、inner-b/s);
     }
     if (name === 'wide') {   // the server sends Japanese names and steps; the screen translates them

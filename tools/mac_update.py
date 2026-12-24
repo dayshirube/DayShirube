@@ -419,9 +419,10 @@ class Updater:
             self.release = release
             self.phase = "available" if release else "current"
 
-    def poll(self) -> None:
+    def poll(self, quiet=lambda: False) -> None:
         while True:
-            self.check()
+            if not quiet():
+                self.check()
             time.sleep(INTERVAL)
 
     def apply(self, version: str) -> dict:

@@ -15,6 +15,12 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
+/* While the chat of the app covers the bottom of the frame (js/features/screen-chat.js), the page scrolls that much further
+ * and dialogs stay in the space above it, so that their last buttons can be pressed. */
+:root[data-chat-room] { padding-bottom: var(--chat-room); scroll-padding-bottom: var(--chat-room); }
+:root[data-chat-room] dialog:modal { bottom: var(--chat-room); }
+:root[data-chat-room] .ds-modal { padding-bottom: var(--chat-room); }
+:root[data-chat-room] :is(dialog:modal, .ds-modal > div) { max-height: max(240px, calc(100dvh - var(--chat-room) - 24px)); }
 body { padding: 20px 24px 48px; font: calc(14px * var(--fs, 1))/1.55 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

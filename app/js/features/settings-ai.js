@@ -10,12 +10,16 @@ function settingsAI(a, prefs, chat) {
   ${cliUpdatePanel()}
   ${aiAutoSwitch.settings(prefs)}
   ${chat?.agents?.some((agent) => agent.chat_defaults) ? settingsChatDefaults(chat) : ""}
-  ${aiBehavior(a, prefs)}`;
+  ${aiBehavior(a, prefs)}
+  ${voiceSetupPanel()}`;
 }
 
 const aiDetailBtn = (id, label = tr("詳細")) => `<button type="button" class="btn sm" data-ai-conn="${esc(id)}">${esc(label)}</button>`;
 
-const aiConnIcon = (id) => `<img src="brand/${id === "bridge-ai" ? "bridge-64" : id === "claude-api" ? "claude" : esc(id)}.png" alt="" width="26" height="26">`;
+// Letters instead of the makers' logos: their guidelines ask for permission before a product shows the logo.
+const AI_MARKS = { claude: "Cl", "claude-api": "Cl", codex: "Cx", antigravity: "Ag" };
+const aiConnIcon = (id) => (id === "bridge-ai" ? `<img src="brand/bridge-64.png" alt="" width="26" height="26">`
+  : `<span class="ai-mark" aria-hidden="true">${esc(AI_MARKS[id] || String(id).slice(0, 2))}</span>`);
 
 function aiConnCards(a) {
   const by = Object.fromEntries(a.agents.map((x) => [x.id, x]));
@@ -93,6 +97,8 @@ function aiBehavior(a, prefs) {
   ].filter(Boolean);
   const switches = prefs ? `<div class="set-block">
       ${setPrefSwitch(prefs, "auto_worklog")}
+      ${prefs.labels.auto_learning_notes ? setPrefSwitch(prefs, "auto_learning_notes", tr("学習パックが質問・要点・作業場所を未整理の学びと学習ログに残します。オフでも個別に保存を頼めます")) : ""}
+      ${prefs.labels.token_coach_history ? setPrefSwitch(prefs, "token_coach_history", tr("このPCの複数アカウントのClaude Code・Codexの過去の会話を読み、使用量・会話名・フォルダ名・依頼の冒頭最大44字などを保存します。AI 研究室の代金計算にも使います。オフにしても保存済みの記録は残ります")) : ""}
       ${prefs.labels.outside_guard ? setPrefSwitch(prefs, "outside_guard", tr("Claude が Web やメールなどを読んだ会話では、「おまかせ」でも、送信・公開・制限を外した実行の前に承認カードで確認します")) : ""}
       ${setPrefSwitch(prefs, "pack_welcome", tr("パックの画面を初めて開いたとき、AI と使い始める案内を出します"))}
       ${setPrefSwitch(prefs, "skill_pick", skillPickHelp, !(a.bridge_ai && (a.key_saved || a.cloud_linked)))}

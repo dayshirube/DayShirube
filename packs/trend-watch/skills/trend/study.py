@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Move selected items to learning notes. Usage: trends study [send [--subject ID]]"""
+"""Move selected items to learning notes. Usage: trends study [send [--manual] [--subject ID]]"""
 import os
 import re
 import subprocess
@@ -23,7 +23,12 @@ def load() -> dict:
     return packs.store(WS, "trend-watch") or {}
 
 
-def send(subject: str) -> int:
+def send(subject: str, manual: bool) -> int:
+    if not manual:
+        status = tasks("learn-note", "--status")
+        if status.returncode or status.stdout.strip() != "on":
+            print("学習ノートへの自動保存はオフです。学ぶリストはそのままです。")
+            return 0
     d = load()
     queue = [x for x in d.get("study") or [] if isinstance(x, dict) and x.get("q")]
     if not queue:
@@ -52,7 +57,7 @@ def send(subject: str) -> int:
         if f"Q: {q}" in inbox:
             done.append((x, "入っていました"))
             continue
-        r = tasks("learn-note", subject, q, gist, src)
+        r = tasks("learn-note", *(["--manual"] if manual else []), subject, q, gist, src)
         if r.returncode == 0:
             done.append((x, "残しました"))
             inbox += f"Q: {q}\n"
@@ -74,7 +79,7 @@ def send(subject: str) -> int:
 
 def main(argv: list) -> int:
     if argv[:1] == ["send"]:
-        return send(argv[argv.index("--subject") + 1] if "--subject" in argv else SUBJECT)
+        return send(argv[argv.index("--subject") + 1] if "--subject" in argv else SUBJECT, "--manual" in argv)
     if argv:
         print(__doc__)
         return 1

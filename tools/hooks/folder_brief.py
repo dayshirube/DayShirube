@@ -37,13 +37,16 @@ def main() -> None:
     try:  # 学習パックを入れているときだけ（tools/packs.py）
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         import packs
-        learning_on = "learning" not in packs.disabled(ws)
+        import yaml
+        profile = yaml.safe_load((ws / "data/profile.yaml").read_text(encoding="utf-8")) or {}
+        learning_on = ((profile.get("preferences") or {}).get("auto_learning_notes") is True
+                       and "learning" not in packs.disabled(ws))
     except Exception:
         learning_on = False
     if learning_on:
         out.append("学びの記録: 本人が理解のための質問（〇〇とは・違い・なぜ・仕組み）をして答えたら、答えの最後に "
                    f"`python3 {ws}/tools/tasks.py learn-note <科目> \"<問い>\" \"<要点1〜2文>\" \"<このフォルダ名の作業中>\"` で学習ノートの未整理の学びに残し、"
-                   "「学習ノートに残しました」と一言添える（科目は `tasks.py learn` で確認。手順だけの質問・エラーの直し方は残さない）。")
+                   "成功したときだけ「学習ノートに残しました」と一言添える（科目は `tasks.py learn` で確認。手順だけの質問・エラーの直し方は残さない）。")
     if not os.environ.get("DAYSHIRUBE_CHAT_JOB"):
         try:
             import yaml

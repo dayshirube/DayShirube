@@ -42,7 +42,7 @@ const CHAT_TOOL_DOING = {
   Edit: "ファイルを直しています…", MultiEdit: "ファイルを直しています…", NotebookEdit: "ファイルを直しています…",
   Write: "ファイルに書いています…",
   WebSearch: "Web で調べています…", WebFetch: "Web のページを読んでいます…",
-  "cua_repl.js": "ブラウザーで操作中",
+  "cua_repl.js": "ブラウザーで操作中", 試験の実行: "試験を動かしています…",
   TodoWrite: "ToDo を更新しています…", Skill: "手順を読み込んでいます…",
 };
 const chatToolDoing = (name) => CHAT_TOOL_DOING[name] ? tr(CHAT_TOOL_DOING[name]) : name ? tr("{tool} を実行中", { tool: toolLabel(name) }) : tr("作業中…");

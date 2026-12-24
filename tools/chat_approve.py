@@ -11,6 +11,7 @@ import threading
 import time
 
 import chat_screen
+import code_tests
 import command_facts
 import command_words
 import key_files
@@ -39,6 +40,7 @@ CLOSED_MESSAGE = "承認の問い合わせは終了しました。この操作�
 _sessions: dict[str, Approvals] = {}
 _codex_screens: dict[str, Approvals] = {}
 _outside: dict[str, object] = {}   # token -> chat_outside.Guard
+_tests: dict[str, object] = {}     # token -> code_tests.Desk
 _server_lock = threading.Lock()
 _server: ThreadingHTTPServer | None = None
 _remembered: dict[str, str] = {}
@@ -80,6 +82,22 @@ def watch_outside(guard) -> tuple[str, dict[str, str]]:
 def unwatch_outside(token: str | None) -> None:
     with _server_lock:
         _outside.pop(token, None)
+
+
+def watch_tests(desk) -> tuple[str, dict[str, str]]:
+    """Let DayShirube AI ask this desk to run tests. Returns (token for unwatch_tests, environment)."""
+    token = secrets.token_urlsafe(32)
+    with _server_lock:
+        port = _listen()
+        _tests[token] = desk
+    return token, {code_tests.URL_ENV: f"http://127.0.0.1:{port}/tests", code_tests.TOKEN_ENV: token}
+
+
+def unwatch_tests(token: str | None) -> None:
+    with _server_lock:
+        desk = _tests.pop(token, None)
+    if desk:
+        desk.close()
 
 
 def user_line(content) -> str:
@@ -214,6 +232,8 @@ def shell_words(name: str, inp: dict) -> dict:
         return {"summary": chat_screen.web.SUMMARIES[inp["web_op"]]}
     if name == chat_screen.CONSENT_NAME:
         return {"summary": chat_screen.CONSENT_SUMMARY}
+    if name == code_tests.CARD:
+        return {"summary": code_tests.CARD_SUMMARY}
     if name not in ("Bash", "PowerShell"):
         return {}
     summary = _shell_summary(name, inp)
@@ -478,7 +498,7 @@ class _McpHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         auth = self.headers.get("Authorization", "")
         with _server_lock:
-            known = {"/mcp": _sessions, "/screen": _sessions, "/outside": _outside}.get(self.path, {})
+            known = {"/mcp": _sessions, "/screen": _sessions, "/outside": _outside, "/tests": _tests}.get(self.path, {})
             approvals = known.get(auth.removeprefix("Bearer ")) if auth.startswith("Bearer ") else None
             if self.path == "/screen" and approvals is None and auth.startswith("Bearer "):
                 approvals = _codex_screens.get(auth.removeprefix("Bearer "))
@@ -495,7 +515,7 @@ class _McpHandler(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             self.send_error(400)
             return
-        if self.path == "/outside":
+        if self.path in ("/outside", "/tests"):
             if not isinstance(msg, dict):
                 self.send_error(400)
                 return

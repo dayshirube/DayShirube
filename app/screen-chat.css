@@ -29,4 +29,9 @@ body:has(#screenChat) :is(#packAiBtn, .pk-start) { visibility:hidden }   /* same
 #screenChat.docked .chat-log { max-height:none; }
 #screenChat.docked .chat-box { border-radius:0 0 14px 14px; }
 #screenChat.docked [data-screen-full] { width:30px; overflow:hidden; font-size:0; gap:0; }
+/* Conversations started on this screen */
+.screen-chat-history { width:min(360px, calc(100vw - 28px)); overflow:auto; overscroll-behavior:contain; }
+.screen-chat-history button > span:first-child { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.screen-chat-history small { flex:none; color:var(--ink-3); font-size:12px; }
+.screen-chat-history [aria-current] { background:var(--accent-soft); }
 @media print { #screenChat { display:none; } }

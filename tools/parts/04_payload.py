@@ -254,6 +254,7 @@ def build_app() -> Path:
         "personal_schedule_error": schedule_error,
         "ui": _jsonable(load_ui()),
         "packs": _jsonable(_packs()),
+        "quiet_network": net_quiet(),
         "pack_extensions": _jsonable(_pack_ext()),
         "pack_shelf": _jsonable(packs.shelved(ROOT)),
         "pack_catalog_guides": packs.catalog_guides(),

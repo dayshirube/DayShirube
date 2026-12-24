@@ -226,8 +226,12 @@ async function run() {
     assert.equal(q1.study.filter((x) => x.kind === "term").length, 1);
     assert.equal(q1.study.filter((x) => x.kind === "quiz").length, wrong, "まちがえたクイズは自動で学ぶリストに入る");
     assert.equal(await fr.locator("[data-study-card] .tw-study li").count(), q1.study.length, "学ぶリストに並ぶ");
-    const sent = execFileSync("python3", [path.join(helpers, "study.py"), "send"],
+    const sendStudy = (...args) => execFileSync("python3", [path.join(helpers, "study.py"), "send", ...args],
       { env: { ...process.env, BRIDGE_HOME: ws, TREND_TASKS: taskScript }, encoding: "utf8" });
+    assert.match(sendStudy(), /自動保存はオフ/);
+    assert.deepEqual(readStore().study, q1.study);
+    assert.equal(fs.existsSync(path.join(ws, "data/learning/trend/inbox.md")), false);
+    const sent = sendStudy("--manual");
     assert.match(sent, new RegExp("未整理の学びに " + q1.study.length + "件 残しました"));
     const inbox = fs.readFileSync(path.join(ws, "data/learning/trend/inbox.md"), "utf8");
     assert.equal((inbox.match(/^- \[ \] /gm) || []).length, q1.study.length, "学習ノートの未整理の学びに入る");

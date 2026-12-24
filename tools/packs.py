@@ -20,6 +20,8 @@ from pathlib import Path
 import json
 import developer_profile
 from contained_paths import check_tree, child, linked
+import git_runtime
+import pack_fetch
 import pack_lineage
 import routines
 import yaml
@@ -179,7 +181,7 @@ def linkable_features(ws: Path, pack_id: str) -> list[str]:
 
 def _legacy_builtins(ws: Path, state: dict) -> set[str]:
     """Keep these existing workspace packs until their owners switch versions."""
-    return {pack for pack in ("trend-watch", "cloud-costs", "bookkeeping")
+    return {pack for pack in ("trend-watch", "cloud-costs", "bookkeeping", "token-coach", "ai-burden")
             if pack not in (state.get("installed_official") or [])
             and (local_root(ws) / pack / "pack.yaml").is_file()}
 
@@ -203,8 +205,8 @@ def _selections(ws: Path, d: dict) -> tuple[set[str], dict[str, list[str]], set[
         if "basics" in off:  # 分割前のカレンダーの状態を引き継ぐ
             off.add("calendar")
         # 旧形式では標準パックは既定でオン。そこから切り出した機能は親からだけ引き継ぐ。
-        # Do not activate the new accounting workflow implicitly on legacy workspaces.
-        direct = manifests.keys() - off - features - {"bookkeeping"}
+        # Do not activate packs that keep books, read AI transcripts or need a download implicitly on legacy workspaces.
+        direct = manifests.keys() - off - features - {"bookkeeping", "token-coach", "ai-burden", "energy-atlas"}
     active = direct - set(d.get("paused") or [])   # 止めている標準パックは持ったまま動かさない
     included_by = {}
     for parent, manifest in manifests.items():
@@ -1286,8 +1288,6 @@ class Fetched:
             raise
 
     def _fetch(self):
-        import shutil
-        import subprocess
         p = Path(self.src).expanduser()
         if p.is_dir():
             self.base = p
@@ -1298,28 +1298,20 @@ class Fetched:
             owner, repo, sub = m.group(1), m.group(2), (m.group(3) or "").strip("/")
             if self.ref and not re.fullmatch(r"[0-9a-f]{7,40}", self.ref):
                 raise ValueError(f"ref はコミットの番号にしてください（{self.ref}）")
+            if ".." in Path(sub).parts:
+                raise ValueError("パスが不正です")
             fixed = bool(self.ref and self.sha256 and re.fullmatch(
                 r"https://github\.com/[\w.-]+/[\w.-]+/tree/[0-9a-f]{40}/packs/[a-z0-9][a-z0-9-]{0,40}", self.src))
             self.tmp = Path(tempfile.mkdtemp(prefix="dayshirube-pack-"))
-            clone = ["git", "clone", "--depth", "1"] + (["--no-checkout"] if fixed else [])
-            r = subprocess.run(clone + [f"https://github.com/{owner}/{repo}.git", str(self.tmp / "repo")],
-                               capture_output=True, text=True, timeout=120)
-            g = ["git", "-C", str(self.tmp / "repo")]
-            if not r.returncode and self.ref:   # 一覧が指すコミットの中身にする（main がその後に書き換わっていても、確かめた版を取る）
-                r = subprocess.run(g + ["fetch", "--depth", "1", "origin", self.ref], capture_output=True, text=True, timeout=120)
-                if not r.returncode and not fixed:
-                    r = subprocess.run(g + ["checkout", "-q", "FETCH_HEAD"], capture_output=True, text=True, timeout=60)
-            if r.returncode:
-                raise ValueError(f"取得できませんでした: {r.stderr.strip()[:200]}")
-            if fixed:
-                self.base = self.tmp / "pack" / Path(sub).name
-                _copy_pinned_tree(g, sub, self.base)
-                self.src = f"https://github.com/{owner}/{repo}/tree/{self.ref}/{sub}"
-            else:
-                self.base = self.tmp / "repo" / sub
-                if ".." in Path(sub).parts or not self.base.resolve().is_relative_to((self.tmp / "repo").resolve()):
-                    raise ValueError("パスが不正です")
-                self.src = f"https://github.com/{owner}/{repo}" + (f"/tree/HEAD/{sub}" if sub else "")
+            self.base = self.tmp / "pack" / (Path(sub).name or repo)
+            try:   # only the chosen folder, no Git needed
+                pack_fetch.download(owner, repo, sub, self.ref, self.base)
+            except pack_fetch.FetchError:   # private repositories need the Git sign-in of this PC
+                git = git_runtime.find()
+                if not git:
+                    raise
+                self._clone(git, owner, repo, sub, fixed)
+            self.src = f"https://github.com/{owner}/{repo}" + (f"/tree/{self.ref if fixed else 'HEAD'}/{sub}" if sub else "")
         check_tree(self.base, skip=(".git", "__pycache__", ".DS_Store"))
         mf = self.base / "pack.yaml"
         if not mf.is_file():
@@ -1338,6 +1330,26 @@ class Fetched:
         if (APP / "packs" / self.id).exists():
             raise ValueError(f"本体のパックと同じ id です（{self.id}）")
         return self
+
+    def _clone(self, git: str, owner: str, repo: str, sub: str, fixed: bool) -> None:
+        import subprocess
+        clone = [git, "clone", "--depth", "1"] + (["--no-checkout"] if fixed else [])
+        r = subprocess.run(clone + [f"https://github.com/{owner}/{repo}.git", str(self.tmp / "repo")],
+                           capture_output=True, text=True, timeout=120)
+        g = [git, "-C", str(self.tmp / "repo")]
+        if not r.returncode and self.ref:   # 一覧が指すコミットの中身にする（main がその後に書き換わっていても、確かめた版を取る）
+            r = subprocess.run(g + ["fetch", "--depth", "1", "origin", self.ref], capture_output=True, text=True, timeout=120)
+            if not r.returncode and not fixed:
+                r = subprocess.run(g + ["checkout", "-q", "FETCH_HEAD"], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise ValueError(f"取得できませんでした: {r.stderr.strip()[:200]}")
+        if fixed:
+            self.base = self.tmp / "pack" / Path(sub).name
+            _copy_pinned_tree(g, sub, self.base)
+        else:
+            self.base = self.tmp / "repo" / sub
+            if not self.base.resolve().is_relative_to((self.tmp / "repo").resolve()):
+                raise ValueError("パスが不正です")
 
     def __exit__(self, *exc):
         import shutil

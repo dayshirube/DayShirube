@@ -5,7 +5,7 @@
 
 const isShellTool = (name) => name === "Bash" || name === "PowerShell";
 // Claude Code asks with this name when a sandboxed command wants to reach a new host.
-const approvalToolName = (name) => (name === "SandboxNetworkAccess" ? tr("インターネット接続") : name || "");
+const approvalToolName = (name) => (name === "SandboxNetworkAccess" ? tr("インターネット接続") : name === "試験の実行" ? tr(name) : name || "");
 const toolLabel = (name) => (isShellTool(name) ? tr("ターミナル") : approvalToolName(name));
 const approvalHasWords = (card) => isShellTool(card.name) || !!card.facts?.length || !!card.summary || !!card.outside?.length || !!card.keyFiles?.length;
 

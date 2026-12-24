@@ -13,6 +13,8 @@ def browser_weather_observation(query):
     station = (query.get("station") or [""])[0]
     if query.get("forecast") == ["week"]:
         return browser_weather.forecast(station)
+    if net_quiet():
+        return {}
     return {k: v for k, v in browser_weather.lookup(station).items() if k != "point"}
 
 

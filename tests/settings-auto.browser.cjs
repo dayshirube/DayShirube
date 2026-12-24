@@ -15,7 +15,8 @@ const launchChromium = require('./browser-launch.cjs');
     const data = { local_off: false, background: [{ id: 'prices', name: 'Price updates', description: 'Reads public prices', own_enabled: true }], items: [
       { ...base, key: 'trend-watch/today', pack: 'trend-watch', pack_name: '毎日のトレンド', title: '今日の号を作る', note: 'ウェブで調べて4つの記事を書きます。AI の枠を使います。', ask: 'Make <b>today</b>', official: true },
       { ...base, key: 'other/week', pack: 'other', pack_name: 'Weekly notes', title: 'Weekly summary', note: '', ask: 'Collect', official: false, on: true, changed: true,
-        every: 'week', last: { state: 'failed', at: '2026-12-21T08:00:00', error: '作業は終わりましたが、できあがりを確認できませんでした', session: 's1' } }] };
+        every: 'week', last: { state: 'failed', at: '2026-12-21T08:00:00', error: '作業は終わりましたが、できあがりを確認できませんでした', session: 's1' } },
+      { ...base, key: 'core/advisories', pack: 'core', pack_name: 'DayShirube 本体', title: '部品の告知の影響を確かめる', note: '確認待ちの告知があるときだけ、AI が影響を調べて記録します。AI の枠を使います。', ask: 'Check', official: true, on: true, idle: true, next: '2026-12-25T09:00' }] };
     await page.route(url => url.pathname === '/api/routines', route => {
       const req = route.request();
       if (req.method() === 'POST') {
@@ -39,6 +40,11 @@ const launchChromium = require('./browser-launch.cjs');
     assert.match(await other.innerText(), /できあがりを確認できませんでした/);
     assert.equal(await other.locator('[data-auto-on]').isChecked(), false);
     assert.equal(await page.locator('[data-pack-ext="prices"]').isChecked(), true);
+
+    const core = page.locator('[data-auto-key="core/advisories"]');   // nothing to do now: it cannot be started by hand
+    assert.match(await core.innerText(), /今は対象なし/);
+    assert.equal(await core.locator('[data-auto-run]').count(), 0);
+    if (shots) await core.screenshot({ path: shots + '/settings-auto-core.png' });
 
     await trend.locator('.ds-switch').click();
     await trend.locator('.auto-when').waitFor();

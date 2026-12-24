@@ -41,6 +41,8 @@
 
 ### [みんなに公開を申請する（公式の置き場への PR）](packs/publishing.md#みんなに公開を申請する公式の置き場への-pr)
 
+### [出典と利用条件](packs/publishing.md#出典と利用条件)
+
 ### [配布するファイルを手元で確認する](packs/publishing.md#配布するファイルを手元で確認する)
 
 ### [承認した候補を照合する](packs/publishing.md#承認した候補を照合する)

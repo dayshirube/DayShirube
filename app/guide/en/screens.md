@@ -192,6 +192,7 @@ Take the tour, or ask AI right there.
 - **Take the tour**: press `?` → **Tour this screen** for a walk through each part. It starts by itself the first time you open a screen.
 - **Ask AI**: use the sparkle icon at the bottom right. AI knows which screen you’re looking at.
 - **Ask from a screen**. On desktop, request buttons open a small chat at the bottom right. Read replies and ask follow-up questions while you work. Select × to collapse the chat.
+- **Return to an earlier chat**: press the icon on the same screen to continue a chat from the past day. Pick older ones from the clock icon, or press + to start a new one.
 - **Read on in a larger view**: press **Open in chat**.
 
 ![Asking what to do if a meeting runs over while looking at today’s schedule](images/screen-ai.png)
@@ -209,7 +210,7 @@ Hide screens you don’t use, and group the ones you open now and then.
 
 Speak into the microphone and your words appear in the message box.
 
-- **Write by voice**: press the microphone, speak, and press it again to stop. Press **Set up** the first time to use high-accuracy recognition that runs on your PC, so your voice never leaves it (a one-time download of about 570 MB). Before sending, check that everything was captured.
+- **Write by voice**: press the microphone, speak, and press it again to stop. Press **Set up** the first time to use high-accuracy recognition that runs on your PC, so your voice never leaves it (a one-time download of about 570 MB). You can also set it up under **Accurate voice input** in [Settings → AI](#/settings?tab=ai). Before sending, check that everything was captured.
 - **Teach it words**: ask in the chat, giving the correct spelling.
 - **Polish the text**: after recording, press **Polish text** → **Generate an AI revision**. This sends the transcript to the AI you connected.
 - **Listen**: press the speaker under a reply. Change the voice in **Voice and speed**. It uses voices on your PC and sends nothing out.

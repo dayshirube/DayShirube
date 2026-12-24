@@ -86,8 +86,7 @@ async function waitForServer(origin, server) {
 
     // 書名で探して、候補から書誌を入れる（外部の検索は試験用の答えに差し替える）。
     await page.route("**/api/reading-search?*", request => request.fulfill({json:{status:"ok", candidates:[{
-      title, author:"散歩会", publisher:"架空書房", published:"2024-05", totalPages:120, isbn:"9784000000002", coverUrl:"",
-      pressReviews:[{source:"架空新聞", reviewer:"", date:"2024-06-01", link:""}]}]}}));
+      title, author:"散歩会", publisher:"架空書房", published:"2024-05", totalPages:120, isbn:"9784000000002", coverUrl:""}]}}));
     await button(main, "本を登録する").click();
     await field("lookup").fill("散歩帳");
     await field("lookup").press("Enter");
@@ -99,7 +98,7 @@ async function waitForServer(origin, server) {
     await commit("本棚に追加");
     await main.locator(".rl-queue-row").getByText(title, {exact:true}).last().waitFor();
     const book = (await state()).books[0];
-    assert.deepEqual([book.status, book.color, book.isbn, book.publisher, book.pressReviews.length], ["queued", "ochre", "9784000000002", "架空書房", 1]);
+    assert.deepEqual([book.status, book.color, book.isbn, book.publisher], ["queued", "ochre", "9784000000002", "架空書房"]);
 
     // ワンタップで今日の読書を記録し、あとからひと言を足す。
     await button(main, "読み始める").click();
@@ -193,7 +192,6 @@ async function waitForServer(origin, server) {
     await main.locator(".rl-ac-entry").first().click();
     await dialog.getByRole("heading", {name:"本の詳細"}).waitFor();
     assert.equal(await dialog.locator('a[href^="https://bookmeter.com/search?"]').count(), 1);
-    await dialog.locator(".rl-reception-press").getByText("架空新聞").waitFor();
     await dialog.getByRole("button", {name:"閉じる", exact:true}).click();
     await main.locator('[data-rl-tab="shelf"]').click();
     await main.locator('[data-rl-lib-status="finished"]').click();

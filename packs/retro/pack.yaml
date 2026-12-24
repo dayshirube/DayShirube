@@ -4,7 +4,7 @@ kind: feature
 category: work
 name: ふりかえり
 description: 時間の使い方と見積を実績と比べ、週ごとに振り返ります。
-version: 1
+version: 2
 icon: "M4 20V10M10 20V4M16 20v-7M22 20H2"
 routes: [retro]
 customize: {name: true, description: true}
