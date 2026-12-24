@@ -101,7 +101,7 @@ const mCards = (() => {
     const rows = spec.items.map((x) => {
       const task = x.action !== "add" ? taskById(x.id) : null, key = chatDelegateId(M.chat.sid || "", "review", JSON.stringify([src, x]));
       const was = done[key], from = String(task?.due || "").slice(0, 10);
-      const meeting = chatReview.meetingInfo(x, task);
+      const meeting = chatReview.meetingInfo(x, task, spec.items);
       return { x, key, was, from, meeting, off: meeting.blocked || !!was || (x.action === "due" && (!task || from === x.due)),
         title: chatReview.change(x) || x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? `${x.id} ${task?.title || tr("タスクが見つかりません")}` : x.title };
     });

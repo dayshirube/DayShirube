@@ -27,7 +27,7 @@ const day = "2026-12-14";
     const reply = [
       fence("delegate", "to: codex\n表紙の画像を作って <img src=x>"),
       fence("taskreview", { items: [{ action: "add", project: "misc", title: "案内文を確認する", due: "2026-12-18", reason: "会議で依頼された" },
-        { action: "due", id: "TEST-1", due: "2026-12-17", reason: "レビュー日が変わった" }, { action: "due", id: "NONE-9", due: "2026-12-17" },
+        { action: "due", id: "TEST-1", due: "2026-12-17", reason: "レビュー日が変わった", sourceMeeting: {date: "2026-12-01", name: "定例"} }, { action: "due", id: "NONE-9", due: "2026-12-17" },
         { action: "add", project: "misc", title: "Ａ社 12月分" },
         { action: "add", project: "misc", title: "A社12月分" },
         { action: "add", project: "misc", title: "Ａ社 1月分" },
@@ -87,6 +87,7 @@ const day = "2026-12-14";
       targets: [{ kind: "new-chat", id: "codex", message: "表紙の画像を2枚作って" }] });
 
     // Nothing is chosen or changed until the person does it
+    assert.match(await card("taskreview").locator("[data-missing-meeting]").innerText(), /2026-12-01 定例/);
     const review = card("taskreview"), go = review.getByRole("button", { name: "選んだ変更を反映" });
     assert.ok(await go.isDisabled());
     assert.equal(tasks.length, 0);

@@ -194,7 +194,20 @@ const chatReview = (() => {
   function rowLabel(x) {
     return tr(({ meeting: "会議を記録", due: "期限変更", add: "追加", assignee: "担当", status: "状態" })[x.action]);
   }
-  function meetingInfo(x, task) {
+  function meetingInfo(x, task, items = []) {
+    // Match only explicitly sourced deadlines. Never infer a meeting from adjacent rows.
+    const source = x.sourceMeeting;
+    if (x.action === "due" && task && date(source?.date) && valid(source.name)
+      && source.name.length <= 120 && !source.name.includes("｜") && oneLine(source.name)) {
+      const label = source.date + " " + oneLine(source.name);
+      const prefix = "[会議] " + label + "｜";
+      const saved = task.log?.some(row => typeof row.note === "string" && row.note.startsWith(prefix)
+        && row.note.slice(prefix.length).trim());
+      const proposed = items.some(y => y.action === "meeting" && y.id === x.id && y.title === task.title
+        && y.meeting.date === source.date && oneLine(y.meeting.name) === oneLine(source.name));
+      if (!saved && !proposed) return { blocked: false,
+        html: `<div data-missing-meeting><strong>${esc(tr("会議記録がありません"))}</strong> · ${esc(label)}<br>${esc(tr("このまま反映すると期限だけが変わります。"))}</div>` };
+    }
     if (change(x)) {
       const blocked = task?.title !== x.title || (task?.[x.action] ?? "") !== x.from;
       const show = value => x.action === "status" ? tr(states[value]) : value || tr("未設定");
@@ -203,8 +216,8 @@ const chatReview = (() => {
     }
     const initial = x.action === "add" && x.assignee ? `<div>${tr("担当")} · ${esc(x.assignee)}</div>` : "";
     if (!x.meeting) return { html: initial, blocked: false };
-    const { date, name, note } = x.meeting;
-    const line = "[会議] " + date + " " + oneLine(name) + "｜" + oneLine(note);
+    const { date: meetingDate, name, note } = x.meeting;
+    const line = "[会議] " + meetingDate + " " + oneLine(name) + "｜" + oneLine(note);
     const stale = x.action === "meeting" && task?.title !== x.title;
     const history = (stale ? [] : task?.log || []).map(row => row.note)
       .filter(n => typeof n === "string" && n.startsWith("[会議] ")).sort().reverse();
@@ -230,7 +243,7 @@ const chatReview = (() => {
       const task = x.action !== "add" && BY_ID[x.id]?.id === x.id ? BY_ID[x.id] : null;
       const key = chatDelegateId(sid, "review", JSON.stringify([chatTools.textOf(panel.message), x]));
       const done = chatTools.stored("applied", key);
-      const meeting = meetingInfo(x, task);
+      const meeting = meetingInfo(x, task, spec.items);
       const disabled = meeting.blocked || !!done || (x.action === "due" && (!task || task.due === x.due));
       const project = projects.some(a => a.id === x.project) ? x.project : p.proj;
       const title = change(x) || x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? (x.id + " " + (task?.title || tr("タスクが見つかりません"))) : x.title;

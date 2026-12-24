@@ -152,7 +152,7 @@ const launch = require("./browser-launch.cjs");
       assert.equal(await page.evaluate(() => TASKS.some(x => x.title === "未選択の候補")),false);
       const id = await page.evaluate(t => TASKS.find(x => x.title === t).id,title);
       await close();
-      await add(id + "\n\n" + fence("taskreview",{items:[{ action:"due",id,due:"2026-12-17" },
+      await add(id + "\n\n" + fence("taskreview",{items:[{ action:"due",id,due:"2026-12-17",sourceMeeting:{date:"2026-12-09",name:"定例"} },
         {action:"add", project:"misc", title}, {action:"add", project:"misc", title:title.replace(" ", "")},
         {action:"add", project:"misc", title:"提案書をチェック", possibleMatch:{id,title,why:"同じ提案書の内容確認"}},
         {action:"meeting", id, title, meeting:{date:"2026-12-08", name:"定例", note:"再確認"}},
@@ -162,6 +162,20 @@ const launch = require("./browser-launch.cjs");
         {action:"assignee",id,title,from:"林",to:"森",reason:"古い情報"}]}));
       await page.evaluate(() => chatCatchup.read(CH.panes[0]));
       await $(".ct-call[data-ct-open=review]").last().click();
+      assert.deepEqual(await page.evaluate(() => {
+        const task = { id: "TEST-1", title: "点検" };
+        const sourceMeeting = { date: "2026-12-09", name: "定例" };
+        const due = { action: "due", id: task.id, due: "2026-12-17", sourceMeeting };
+        const row = { ...task, action: "meeting", meeting: { ...sourceMeeting, note: "延期" } };
+        const warns = (x, items, log = []) => chatReview.meetingInfo(x, { ...task, log }, items).html.includes("data-missing-meeting");
+        return [
+          warns(due, [due]), warns(due, [row, due]), warns(due, [{ ...row, title: "古い題名" }]),
+          warns(due, [], [{ note: "[会議] 2026-12-09 定例｜延期" }]),
+          warns(due, [], [{ note: "[会議] 2026-12-09 定例会｜延期" }]),
+          warns({ ...due, sourceMeeting: undefined }, [row]),
+        ];
+      }), [true, false, true, false, true, false]);
+      assert.match(await $("[data-missing-meeting]").innerText(), /2026-12-09 定例/);
       assert.ok(await adds.nth(1).isDisabled());
       assert.ok((await $("[data-match]").first().textContent()).includes(id));
       assert.ok(await adds.nth(2).isEnabled());
