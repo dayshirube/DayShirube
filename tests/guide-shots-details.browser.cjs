@@ -92,7 +92,26 @@ async function run() {
       return { x, y, width: Math.max(...boxes.map(b => b.x + b.width)) + pad - x, height: Math.max(...boxes.map(b => b.y + b.height)) + pad - y };
     };
 
+    const orbMenu = async name => {
+      const phone = name.startsWith("mobile-"), before = page.viewportSize();
+      await page.setViewportSize(phone ? { width:390, height:844 } : { width:1120, height:720 });
+      await page.goto(origin + (phone ? "/m.html" : "/#/today"));
+      if (phone) await page.getByRole("tab", { name: tab("今日", "Today"), exact: true }).click();
+      const launcher = page.locator(phone ? "#m-screen-ai" : "#packAiBtn");
+      await launcher.waitFor();
+      await launcher.hover();
+      await page.mouse.down();
+      const menu = page.locator(".orb-actions");
+      await menu.waitFor();
+      await page.mouse.up();
+      await save(name, page, { clip: await around([menu, launcher]) });
+      await page.keyboard.press("Escape");
+      await page.setViewportSize(before);
+    };
+
     const photos = {
+      "orb-actions": orbMenu,
+      "mobile-orb-actions": orbMenu,
       "chat-diagram": async name => {
         const title = tab("予約管理システム", "Booking system");
         const text = ["```diagram", "title " + title, "layout flow",

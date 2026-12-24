@@ -77,7 +77,8 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/js/locales/diagram.js", "/js/features/diagram-icons.js", "/js/features/diagram-layouts.js", "/js/features/diagram.js",
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
                        "/motion.css", "/js/core/motion.js", "/loading.css", "/js/core/loading.js", "/js/core/select-menu.js", "/js/core/field-menu.js", "/js/core/date-menu.js", "/js/core/time-menu.js", "/js/core/tooltip.js", "/startup.css",   # shared motion (accordion, chat entrance)
-                       "/ai-orb.css", "/js/core/ai-orb.js", "/js/core/orb-chat.js", "/approval-card.css", "/js/locales/approval-facts.js",   # AI orb on approval cards
+                       "/ai-orb.css", "/js/core/ai-orb.js", "/js/core/orb-chat.js",
+                       "/js/core/orb-actions.js", "/js/locales/orb-actions.js", "/approval-card.css", "/js/locales/approval-facts.js",   # AI orb on approval cards
                        "/vendor/mermaid.min.js", "/data.js", "/api/data", "/api/memos", "/api/memo", "/api/chat", "/api/docs", "/api/docs/search", "/api/health",
                        "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
                        "/js/mobile/chat-cards.js", "/js/locales/mobile-cards.js", "/js/features/chat-delegate-card.js", "/js/features/chat-review.js",   # cards in chat replies

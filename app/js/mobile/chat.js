@@ -325,7 +325,6 @@ function mSwapChatDraft(sid) {
   mobileChatDrafts.delete(sid || null);
 }
 
-// 別の会話に移る。今の会話の返事が動いていても、サーバーでは続く（戻ってきたら拾い直す）。送信待ちは入力欄に戻す
 async function openSession(sid) {
   detach();
   mSwapChatDraft(sid);
@@ -344,13 +343,64 @@ async function openSession(sid) {
   if (M.tab === "chat") { render(); scrollEnd(); }
   markReviewRead(sid);
 }
+// One utterance in the new screen draft. Discard late callbacks after leaving or sending it.
+let mDictation;
+function mCancelDictation() { mDictation?.cancel(); }
+function mDictate() {
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Speech || !$("#m-chat-in")) return toast(tr("キーボードの音声入力をお使いください"));
+  const stop = document.createElement("button");
+  stop.type = "button";
+  stop.className = "orb-voice-stop";
+  stop.innerHTML = I.mic;
+  stop.append(tr("音声入力を止める"));
+  const finish = () => {
+    stop.remove();
+    mDictation = null;
+    document.removeEventListener("visibilitychange", cancel);
+    window.removeEventListener("pagehide", cancel);
+  };
+  let rec;
+  function cancel() {
+    finish();
+    rec.onend = rec.onresult = rec.onerror = null;
+    rec.abort();
+  }
+  try {
+    rec = new Speech();
+    rec.lang = uiLocale();
+    rec.onresult = event => {
+      const text = event.results[0]?.[0]?.transcript;
+      const box = $("#m-chat-in");
+      if (!text || M.tab !== "chat" || M.chat.sid || !box) return;
+      box.value += text;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      box.setSelectionRange(box.value.length, box.value.length);
+    };
+    rec.onerror = e => toast(tr("音声入力のエラー: {error}", { error: e.error }), { err: true });
+    rec.onend = finish;
+    stop.onclick = () => rec.stop();
+    $(".m-chat-bar").prepend(stop);
+    mDictation = { stop, cancel };
+    document.addEventListener("visibilitychange", cancel);
+    window.addEventListener("pagehide", cancel);
+    rec.start();
+  } catch (e) {
+    finish();
+    toast(tr("音声入力を始められませんでした: {error}", { error: e.message }), { err: true });
+  }
+}
+
+// Leave the server job running and return queued messages to this draft.
 function detach() {
+  mCancelDictation();
   const r = M.run; if (!r) return;
   if (r.queue.length) { M.chatText = [M.chatText, ...r.queue.map((x) => attachSplit(x.text).body)].filter((part) => part.trim()).join("\n\n"); M.files = [...M.files, ...r.queue.flatMap((x) => x.files || [])]; M.imgs = [...M.imgs, ...r.queue.flatMap((x) => x.imgs)].slice(0, IMG_MAX); }
   M.run = null; M.job = null; M.msgs.forEach((m) => { m.live = false; m.shown = null; });
 }
 // 返事の途中なら送信待ちに入れる（返事が終わったら、まとめて1通で送る）
 async function sendChat(override) {
+  mCancelDictation();
   let box = $("#m-chat-in"), raw = override ?? box?.value ?? "";
   if (override == null && raw && (secretScan(raw).length || secretMaybe(raw).length)) {   // ask first (core/secret-scan.js)
     const sid = M.chat.sid;

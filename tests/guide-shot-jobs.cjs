@@ -28,7 +28,7 @@ module.exports = [
   { test: "voice-whisper", server: [], env: dir => ({ GUIDE_SHOTS: dir }), photos: same("chat-voice-waveform") },
   { test: "guide-shots-details", server: null, args: dir => [dir], photos: same("chat-diagram", "chat-panel-doc", "chat-running-filter", "chat-read-aloud", "chat-live-speech", "chat-claude-speed",
     "chat-development-branch", "chat-settings-aligned", "chat-usage-handoff", "estimate-suggestion", "ics-subscriptions", "pc-load-history", "today-personal",
-    "screen-ai", "mobile-task-add", "quick-review") },
+    "screen-ai", "orb-actions", "mobile-orb-actions", "mobile-task-add", "quick-review") },
   { test: "pack-community", server: null, args: dir => [dir], photos: same("pack-community-compare") },
   { test: "pack-customize", server: null, args: dir => [dir], photos: same("pack-customize") },
   { test: "pack-lineage", server: null, args: dir => [dir], photos: same("pack-lineage-derived", "pack-lineage-history") },

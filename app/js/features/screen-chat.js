@@ -320,6 +320,22 @@ const screenChat = (() => {
   }
   /** True while this conversation is the one open beside the screen. */
   const holds = (msgs) => !!(active(route()) && current.msgs === msgs && $("#screenChat"));
+  orbActions($("#packAiBtn"), {
+    view: $("#view"),
+    ask: draft => open({ draft }),
+    async voice() {
+      const screen = route();
+      if (!await open() || !active(screen) || route() !== screen) return;
+      const mic = $("#screenChat [data-chat-mic]");
+      if (!mic || mic.disabled) return toast(tr("このブラウザは音声入力に対応していません（Chrome か Edge で開いてください）"), "err");
+      if (mic.getAttribute("aria-pressed") !== "true") mic.click();
+    },
+    async recent() {
+      await loadChat(true);
+      return [...(CH.list || [])].sort((a, b) => at(b) - at(a));
+    },
+    resume: row => row.from_screen === route() ? open({ session: row.id }) : chatNotice(row.id),
+  });
   orbChat.drops($("#packAiBtn"), async (text, files) => {
     const screen = route();
     if (!await open() || !active(screen) || route() !== screen) return;
