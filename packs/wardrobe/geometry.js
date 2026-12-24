@@ -225,8 +225,11 @@ window.WardrobeGeometry = (() => {
         const [,nx,nz,,cz]=mix(lo,hi,t);
         const [rx,rz,x,z]=head.section(rel,nx,nz);
         const jaw=clamp((rel-.91)/.09,0,1),cap=clamp(rel/.045,0,1);
-        return row(1-length*rel,Math.max(.002,(rx*(1-jaw*.62))*cap),
-          Math.max(.003,(rz*(1-jaw*.50))*cap),x,z+jaw*.013+cz*.13);
+        // The chin keeps the leading edge seen in profile and rounds under only at its
+        // base; the nape side closes in towards the neck.
+        const front=z+rz-.024*jaw**3,back=z-rz+rz*.95*jaw;
+        return row(1-length*rel,Math.max(.002,rx*(1-.60*clamp((rel-.80)/.20,0,1)**2.2)*cap),
+          Math.max(.003,(front-back)*.5*cap),x,(front+back)*.5+cz*.13);
       });
     }
     shell(headRows,(a,y,abs)=>{
@@ -236,7 +239,7 @@ window.WardrobeGeometry = (() => {
       const front=Math.max(0,Math.cos(a)),relative=(1-p[1])/length;
       // The photographed side outline includes the nose. Keep its tip, then
       // recede across the cheeks to avoid adding that projection to the whole face.
-      if(head) p[2]+=head.depthOffset(relative,Math.cos(a));
+      if(head) {p[2]+=head.depthOffset(relative,Math.cos(a));p[0]*=head.lateral(relative,a);}
       else p[2]+=.014*Math.exp(-((relative-.59)**2)/.006)*front**46+.002*Math.exp(-((relative-.80)**2)/.003)*front**15;
     }});
     // The weight is on the rear leg. The forward foot, free knee and opposing

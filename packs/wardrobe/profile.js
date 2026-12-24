@@ -227,9 +227,10 @@ window.WardrobeProfile = (() => {
     }
     const lengths=available.map(jawLength),sides=[lengths[1],lengths[3]].filter(Boolean);
     const sideLength=sides.length?sides.reduce((a,b)=>a+b)/sides.length:null;
-    const observed=sideLength&&lengths[0]?sideLength*.72+lengths[0]*.28:sideLength||lengths[0];
-    const length=clamp(observed||.133,.108,.153);
-    const sourceLength=lengths.map(n=>n?clamp(n,length*.96,length*1.04):length);
+    // A profile shows the chin itself. From the front only the narrowing jaw is visible,
+    // which reads short and would drag the eyes and mouth down the face.
+    const length=clamp(sideLength||lengths[0]||.133,.108,.153);
+    const sourceLength=lengths.map((n,i)=>n&&(i||!sideLength)?clamp(n,length*.96,length*1.04):length);
     const sourceFraction=(index,f)=>f*sourceLength[index]/length;
     // In profile, a nasal contour expands the leading edge of an entire row.
     // Keep that extra depth local to the bridge and tip, rather than swelling the
@@ -282,36 +283,105 @@ window.WardrobeProfile = (() => {
       const [rx,cx]=scan(f,[0,2],"x",neutralX), [rz,cz]=scan(f,[1,3],"z",neutralZ);
       return [Math.min(rx,maxWidth*1.14),Math.min(rz,.093),cx,cz];
     }
+    // Beside the cheeks a row of the photograph also holds the hair behind them. Bring the
+    // front of the head in to the width of the skin, leaving the hair at its own width.
+    const cheekRows=32, cheekLine=available[0]?cheekWidths(available[0]):null;
+    function cheekWidths(front){
+      const rows=Array.from({length:cheekRows+1},(_,i)=>sourceFraction(0,length*i/cheekRows));
+      const bandWidth=rows.map(f=>front.headBand(f).width/front.face.height), from=Math.round(cheekRows*.62);
+      const spans=rows.map((f,i)=>i<from?null:cheekSpan(front,f)), around=(list,i,r)=>list.slice(Math.max(0,i-r),i+r+1).filter(Boolean);
+      const seen=around(spans,from+1,2);
+      if(seen.length<2)return null;
+      // Eyes and brows interrupt the skin, so the rows above keep the width of the cheekbone.
+      const widths=spans.map((_,i)=>i<=from+1?median(seen):median(around(spans,i,2).length?around(spans,i,2):seen));
+      for(let i=from+2;i<=cheekRows;i++)widths[i]=Math.min(widths[i],widths[i-1]);
+      const mean=(list,i)=>{const near=around(list,i,3);return near.reduce((x,y)=>x+y)/near.length;};
+      return widths.map((_,i)=>{
+        const ratio=clamp(mean(widths,i)/mean(bandWidth,i),.58,1),t=clamp((i/cheekRows-.40)/.22,0,1);
+        return 1-(1-ratio)*t*t*(3-2*t);
+      });
+    }
+    function lateral(relative,theta){
+      if(!cheekLine)return 1;
+      const pos=clamp(relative,0,1)*cheekRows,i=Math.floor(pos),next=Math.min(i+1,cheekRows);
+      const inner=cheekLine[i]+(cheekLine[next]-cheekLine[i])*(pos-i),turn=Math.acos(Math.cos(theta));
+      const t=clamp((turn-1.68)/.42,0,1),u=t*t*(3-2*t);
+      // Behind the ears the hair keeps the full outline seen from the front.
+      const full=1+(Math.min(1/Math.max(.1,Math.sin(turn)),1.14)-1)*clamp((1-inner)*3.5,0,1);
+      return inner+(full-inner)*u;
+    }
     // One colour atlas for the whole head, so turning never overlays two faces.
-    // The front photograph covers the face up to about 65 degrees, where hair or
-    // an ear hides the seam; the profiles and the back photograph cover the rest.
-    const w=384,h=112,texture=new Uint8ClampedArray(w*h*3);
+    // The front photograph covers the face, the profiles and the back photograph the rest.
+    const w=512,h=168,texture=new Uint8ClampedArray(w*h*3);
     const priority=[(Math.cos(.436)/Math.cos(1.134))**12,1,1,1];
     const directions=Array.from({length:w},(_,i)=>photoAngles.map((a,k)=>{
       const theta=i*Math.PI*2/w-a,cos=Math.cos(theta);
       return {x:Math.sin(theta)*.486,weight:priority[k]*Math.max(0,cos)**12};
     }));
     const crown=anchor.headBand(.029);
-    const hairColor=anchor.headSample(crown.cx,anchor.face.top+.029*anchor.face.height);
+    const strands=[-.2,-.1,0,.1,.2].flatMap(x=>[.029,.038].map(f=>anchor.headSample(crown.cx+x*crown.width,anchor.face.top+f*anchor.face.height)));
+    const luma=c=>c[0]*.3+c[1]*.59+c[2]*.11;
+    const hairColor=strands.sort((a,b)=>luma(a)-luma(b))[2].slice(0,3);   // between the highlights
+    // The rim of the crown is mixed with the backdrop: take its hair from just inside.
+    const inside=f=>f+.013*Math.max(0,1-f/.032)**2;
+    const bands=Array.from({length:h},(_,j)=>available.map((v,i)=>v?.headBand(sourceFraction(i,inside(length*j/(h-1))))));
+    function sample(k,i,j){
+      const v=available[k],theta=i*Math.PI*2/w,row=bands[j][k],relative=j/(h-1);
+      const x=clamp(directions[i][k].x*(k%2?1:lateral(relative,theta)),-.486,.486);
+      const shift=k%2?depthOffset(relative,Math.cos(theta))*v.face.height*(k===1?1:-1):0;
+      return v.headSample(row.cx+x*row.width+shift,v.face.top+sourceFraction(k,inside(length*relative))*v.face.height);
+    }
+    // Join the front photograph to each profile along the path where the two agree best.
+    // A fixed angle would show a lock of hair or the edge of an eye twice.
+    function seam(k){
+      if(!available[0]||!available[k])return null;
+      const sign=k===1?-1:1,first=Math.round(w*36/360),count=Math.round(w*40/360);
+      const total=[],from=[];
+      for(let j=0;j<h;j++){
+        const relative=j/(h-1);total[j]=new Float32Array(count);from[j]=new Int8Array(count);
+        for(let n=0;n<count;n++){
+          const degrees=(first+n)*360/w,i=(sign*(first+n)+w)%w,a=sample(0,i,j),b=sample(k,i,j);
+          let cost=Math.min(150,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]))+Math.abs(degrees-48)*1.2;
+          if(relative>.36&&relative<.64&&degrees<46)cost+=200;   // the profile repeats the eye here
+          let best=0;
+          if(j){
+            best=Infinity;
+            for(let d=-2;d<=2;d++){
+              const c=total[j-1][n+d];
+              if(c!==undefined&&c+Math.abs(d)*4<best){best=c+Math.abs(d)*4;from[j][n]=d;}
+            }
+          }
+          total[j][n]=cost+best;
+        }
+      }
+      const path=new Float32Array(h);
+      let n=total[h-1].indexOf(Math.min(...total[h-1]));
+      for(let j=h-1;j>=0;j--){path[j]=first+n;n+=from[j][n];}
+      return path;
+    }
+    const seams=[null,seam(1),null,seam(3)], feather=w*6/360;
     for(let j=0;j<h;j++){
-      const f=length*j/(h-1), band=available.map((v,i)=>v?.headBand(sourceFraction(i,f)));
       for(let i=0;i<w;i++){
         const dirs=directions[i], color=[0,0,0];let total=0;
+        const away=i>w/2?w-i:i, join=seams[i>w/2?1:3];
+        const face=join?clamp((join[j]+feather-away)/(2*feather),0,1):null;
         for(let k=0;k<4;k++){
-          const v=available[k], d=dirs[k];
-          if(!v || d.weight<.000001)continue;
-          const row=band[k],profileShift=k%2?depthOffset(j/(h-1),Math.cos(i*Math.PI*2/w))*v.face.height*(k===1?1:-1):0;
-          const c=v.headSample(row.cx+d.x*row.width+profileShift,v.face.top+sourceFraction(k,f)*v.face.height);
+          const cover=face===null?1:k===0?face*face*(3-2*face):1-face*face*(3-2*face);
+          const weight=face!==null&&k===0?cover:dirs[k].weight*cover;
+          if(!available[k] || weight<.000001)continue;
+          const c=sample(k,i,j);
           if(c[3]<100)continue;
-          total+=d.weight;
-          for(let t=0;t<3;t++)color[t]+=c[t]*d.weight;
+          total+=weight;
+          for(let t=0;t<3;t++)color[t]+=c[t]*weight;
         }
-        const hair=f < length*.42 || Math.cos(i*Math.PI*2/w)<-.2, idx=3*(j*w+i);
-        for(let t=0;t<3;t++)texture[idx+t]=total ? color[t]/total : (hair?hairColor:skinColor)[t];
+        // Directions nobody photographed fade into plain hair or skin, not a hard edge.
+        const relative=j/(h-1),behind=clamp((away*360/w-84)/14,0,1),above=clamp((.50-relative)/.12,0,1);
+        const hair=Math.max(behind,above),idx=3*(j*w+i),plain=face===null?.012:total?0:1;
+        for(let t=0;t<3;t++)texture[idx+t]=(color[t]+(skinColor[t]+(hairColor[t]-skinColor[t])*hair)*plain)/(total+plain);
       }
     }
     const layers=[texture,texture,texture,texture];
-    const result={length,section,depthOffset,w,h,layers};headCache.set(anchor,{inputs:available,result});return result;
+    const result={length,section,depthOffset,lateral,w,h,layers};headCache.set(anchor,{inputs:available,result});return result;
   }
   function bodySections(views) {
     const fronts=[views.front,views.back].filter(Boolean), sides=[views.right,views.left].filter(Boolean);
