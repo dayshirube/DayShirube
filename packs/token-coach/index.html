@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/pack-ui.css">
+<link rel="stylesheet" href="coach.css">
+<script src="/pack-sdk.js"></script>
+<script src="/pack-ui.js"></script>
+<div class="ds-bar tc-top"><div id="tabs"></div><span class="ds-spacer"></span><span class="ds-muted tc-at" id="at"></span></div>
+<div class="ds-bar tc-filter" id="filter"><div id="span"></div><div id="ai"></div></div>
+<div id="app"></div>
+<script>document.getElementById("app").innerHTML = DSUI.loading("stats");</script>
+<script src="model.js"></script>
+<script src="view.js"></script>
+<script src="flow.js"></script>
+<script src="app.js"></script>

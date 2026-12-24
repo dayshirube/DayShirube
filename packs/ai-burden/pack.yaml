@@ -1,0 +1,14 @@
+id: ai-burden
+category: work
+name: AI 研究室
+description: AI との働き方をこの PC の計測で調べ、モデル・仕事の種類・報酬関数・時間帯を分析し、使い方の改善を実験で確かめます。
+version: "0.4.2"
+icon: "M9.5 3h5M10.5 3v6.2L5 18.4A1.8 1.8 0 0 0 6.6 21h10.8a1.8 1.8 0 0 0 1.6-2.6L13.5 9.2V3M8 16l2.6-2 2.4 1.6 3-3.1"
+screens:
+  - {route: ai-burden, title: AI 研究室, file: index.html, group: info}
+permissions: [records]   # 集計した数字と、実測の記録
+talk:
+  - {say: "AI の手間を分析して", then: "直近14日の計測を集計し、1回の負担と割り込みがどう変わったかを答えます。数字は「まとめ」に出ます", shot: docs/sum.png}
+  - {say: "どの AI だと楽？", then: "モデルごとの負担を比べ、差があると言えるか、まだ分からないかを答えます", shot: docs/compare.png}
+  - {say: "どの仕事をどの AI に頼むと楽？", then: "仕事の種類の割合をそろえてモデルを比べ、差があると言えるかを答えます。画面は「仕事」です", shot: docs/work.png}
+  - {say: "割り込みの重みを変えると結論は変わる？", then: "割り込み1回の重みを0〜5分に変え、最も軽いモデルが入れ替わるかを答えます。画面は「報酬関数」です", shot: docs/reward.png}
