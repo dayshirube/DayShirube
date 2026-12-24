@@ -36,7 +36,7 @@ The screens you use most are at the bottom. Choose up to five in More → **Edit
 | Tab | What you can do |
 |---|---|
 | Today | Waiting on you (approvals and AI replies you haven’t read), the current and next blocks, today’s tasks and the schedule. Record finished tasks with **One-minute review** |
-| Tasks | Press the circle to finish a task, or the row for details. Add one with **Add task** |
+| Tasks | Press the circle to finish a task, or the row for details. Add one with **+** at the top right |
 | Notes | Write and save. It goes into Notes on your PC |
 | Documents | Read documents in your registered folders (edit them on your PC) |
 | Chat | Talk to AI, or continue a chat you started on your PC |

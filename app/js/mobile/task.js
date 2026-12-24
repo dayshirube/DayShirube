@@ -37,8 +37,8 @@ function viewTasks() {
   const xs = all.filter(FILTER_FN[M.filter]).sort(byDue);
   const seg = `<div class="m-seg" role="group" aria-label="${tr("絞り込み")}">${Object.entries(FILTERS).map(([k, n]) => `<button data-filter="${k}" class="${M.filter === k ? "on" : ""}" aria-pressed="${M.filter === k}">${tr(n)}<small>${all.filter(FILTER_FN[k]).length}</small></button>`).join("")}</div>`;
   const add = mobileTaskProjects().length
-    ? `<div class="m-panel-head"><button type="button" class="m-btn ghost" data-mobile-task-add>${tr("タスクを追加")}</button></div>` : "";
-  return add + seg + `<section class="m-panel">${xs.length ? xs.map((t) => taskRow(t)).join("") : `<div class="m-empty"><b>${M.filter === "open" ? tr("終わっていないタスクはありません") : tr("{0}のタスクはありません", { 0: tr(FILTERS[M.filter]) })}</b></div>`}</section>`;
+    ? `<button type="button" class="m-icon" data-mobile-task-add aria-label="${tr("タスクを追加")}">${IC.plus}</button>` : "";
+  return `<div class="m-seg-row">${seg}${add}</div><section class="m-panel">${xs.length ? xs.map((t) => taskRow(t)).join("") : `<div class="m-empty"><b>${M.filter === "open" ? tr("終わっていないタスクはありません") : tr("{0}のタスクはありません", { 0: tr(FILTERS[M.filter]) })}</b></div>`}</section>`;
 }
 
 function mobileTaskProjects() {

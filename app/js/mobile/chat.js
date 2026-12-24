@@ -176,7 +176,7 @@ function paintLog() {
 }
 const statusHtml = () => { const r = M.run; if (!r) return "";
   return `<i class="m-spin" aria-hidden="true"></i><b class="chat-shimmer">${esc((PHASE[r.phase] || PHASE.think)(r))}</b><small>${elapsed(Date.now() - r.started)}</small>
-    <button class="m-stop" data-chat-stop aria-label="${tr("返事を止める")}">${IC_STOP}${tr("止める")}</button>`; };
+    <button class="m-stop" data-chat-stop aria-label="${tr("返事を止める")}">${IC_STOP}</button>`; };
 function paintStatus() {
   const b = $("#m-chat-status"); if (!b) return; const h = statusHtml(); if (b._h === h) return;
   const was = b._elapsed; b.innerHTML = h; b._h = h; b.hidden = !h;
@@ -629,7 +629,7 @@ function sheetListHtml() {
   if (!xs.length) return M.reading ? loadingShape("list") : `<div class="m-empty">${q ? tr("見つかりません") : tr("まだ会話がありません")}</div>`;
   return xs.map((x) => { const busy = runs.has(x.id) || (M.run && x.id === M.chat.sid), folder = String(x.cwd || "").split("/").filter(Boolean).pop() || "";
     if (M.renaming === x.id) return `<form class="m-sess m-rename" data-rename="${esc(x.id)}"><input class="m-input" name="t" maxlength="60" value="${esc(x.title || "")}" aria-label="${tr("会話の題")}" enterkeyhint="done">
-      <button class="m-btn" type="button" data-suggest-title>${tr("名前を提案")}</button><button class="m-btn" type="submit">${tr("保存")}</button>${mClose("data-rename-cancel", "やめる")}</form>`;
+      <button class="m-icon" type="button" data-suggest-title aria-label="${tr("名前を提案")}">${IC.spark}</button><button class="m-icon m-icon-ok" type="submit" aria-label="${tr("保存")}">${IC.check}</button>${mClose("data-rename-cancel", "やめる")}</form>`;
     return `<div class="m-sess${x.id === M.chat.sid ? " on" : ""}"><button class="m-sess-open" data-open-session="${esc(x.id)}" data-hold="${esc(x.id)}">
       <span class="m-sess-t">${busy ? `<i class="m-spin" aria-label="${tr("返事を書いています")}"></i>` : ""}${esc(x.title || tr("（無題）"))}</span>
       <span class="m-sess-m"><span>${esc(ago(x.updated))}</span>${x.agent && label[x.agent] ? `<span>${esc(label[x.agent])}</span>` : ""}${folder ? `<span>${esc(folder)}</span>` : ""}</span></button></div>`; }).join("")

@@ -3,9 +3,10 @@
 
 async function chatSuggestTitle(sid, field, button) {
   const before = field.value;
-  const label = button.textContent;
+  const html = button.innerHTML, label = button.getAttribute("aria-label");   // the phone shows an icon only
   button.disabled = true;
-  button.textContent = tr("名前を考えています…");
+  if (label === null) button.textContent = tr("名前を考えています…");
+  else { button.innerHTML = '<i class="m-spin" aria-hidden="true"></i>'; button.setAttribute("aria-label", tr("名前を考えています…")); }
   try {
     const result = await api("/api/chat", { action: "suggest-title", session: sid });
     if (!field.isConnected || field.value !== before) return;
@@ -17,6 +18,7 @@ async function chatSuggestTitle(sid, field, button) {
     if (button.isConnected) toast(error.message);
   } finally {
     button.disabled = false;
-    button.textContent = label;
+    button.innerHTML = html;
+    if (label !== null) button.setAttribute("aria-label", label);
   }
 }

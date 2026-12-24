@@ -110,6 +110,12 @@ body:has(#m-screen-ai:not([hidden])) .m-pad { bottom: max(calc(var(--bottom) + 6
 .m-seg { display: flex; padding: 3px; gap: 2px; border-radius: 13px; background: var(--surface-2); margin-bottom: 14px; box-shadow: inset 0 0 0 1px var(--ring); }
 .m-seg button { flex: 1; min-height: 36px; border-radius: 10px; font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background .25s var(--ease), color .25s; }
 .m-seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+/* The filter and the add button share one line */
+.m-seg-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.m-seg-row .m-seg { flex: 1; min-width: 0; margin-bottom: 0; overflow-x: auto; scrollbar-width: none; }   /* long labels or counts scroll sideways */
+.m-seg-row .m-seg::-webkit-scrollbar { display: none; }
+.m-seg-row .m-seg button { flex: 1 0 auto; padding: 0 6px; }
+.m-seg-row .m-icon { flex: none; width: 42px; height: 42px; color: var(--accent); }
 .m-seg button small { color: var(--ink-3); font-weight: 600; margin-left: 3px; }
 
 /* ---------- 今日: 一番上は Web 版のヒーローと同じ青紫のカード。今の枠と次の枠をここで見せる ---------- */
@@ -391,8 +397,8 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-chat-status small { margin-left: auto; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .m-chat-status span + small { margin-left: 0; }
 .m-spin { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: m-spin .8s linear infinite; }
-.m-stop { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; }
-.m-stop svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+.m-stop { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); color: var(--ink); }
+.m-stop svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
 .m-queued { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px 0 10px; margin-bottom: 4px; border-radius: 12px; background: var(--accent-soft); font-size: calc(13px * var(--fs, 1)); }
 .m-queued small { flex: none; font-weight: 700; color: var(--accent); }
 .m-queued span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -448,7 +454,8 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-rename { gap: 6px; padding: 6px 0; }
 .m-rename .m-input { flex: 1; min-width: 0; }
 .m-rename .m-btn { min-height: 42px; padding: 0 14px; }
-.m-rename .m-icon { flex: none; }
+.m-rename .m-icon { flex: none; width: 42px; height: 42px; }
+.m-rename .m-icon-ok { background: var(--accent); color: #fff; }
 .m-chat-head .m-agent { max-width: 50%; }
 .m-pick { position: relative; flex: none; }
 .m-pick.on { color: var(--accent); background: var(--accent-soft); }
