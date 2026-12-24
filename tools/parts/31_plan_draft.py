@@ -37,20 +37,57 @@ def _daily_text(day: dt.date) -> str | None:
 
 def _carry_ids(day: dt.date, done: set[str]) -> list[str]:
     """Tasks in 🎯 blocks of the latest earlier plan (within a week) that are still open."""
+    import midday
     import plan_draft
     for back in range(1, 8):
         f = DATA / "daily" / f"{(day - dt.timedelta(days=back)).isoformat()}.md"
         if not f.exists():
             continue
-        ids = [i for b in parse_daily(f)["blocks"] if "🎯" in b["title"] for i in plan_draft.task_ids(b.get("task"))]
+        daily = parse_daily(f)
+        sent = midday.sent_ids(daily["changes"])   # moved here by a midday re-plan
+        ids = sent + [i for b in daily["blocks"] if "🎯" in b["title"] for i in plan_draft.task_ids(b.get("task"))]
+        if sent:   # the order no longer follows the plan, so the nearest due date leads
+            idx = task_index(load_projects())
+            ids.sort(key=lambda i: to_date(idx.get(i, {}).get("due")) or dt.date.max)
         return [i for i in dict.fromkeys(ids) if i not in done]
     return []
+
+
+def plan_busy(profile: dict, day: dt.date) -> tuple[list, list]:
+    """(meetings [(start, end, title)], busy ranges) from fixed meetings (with the buffer) and personal events."""
+    import personal_schedule
+    buffer = int(_plan_draft_pref(profile).get("buffer_minutes", 0) or 0)
+    meetings, busy = [], []
+    for m in meetings_for(profile, day):
+        s_, e_ = (hm(x) for x in m["time"].split("-"))
+        meetings.append((s_, e_, str(m.get("title") or "会議")))
+        busy.append((max(0, s_ - buffer), min(24 * 60, e_ + buffer)))
+    try:
+        mine = personal_schedule.load(DATA).get(day.isoformat()) or []
+    except Exception:
+        mine = []
+    busy += [(hm(x["start"]), hm(x["end"]) if x["end"] != "24:00" else 24 * 60) for x in mine if x.get("start") and x.get("end")]
+    return meetings, busy
+
+
+def plan_spans(profile: dict, day: dt.date, hol: set, busy: list) -> tuple[list, list, tuple | None]:
+    """(free time in work hours, free time in preferences.plan_windows, lunch)."""
+    import plan_draft
+    pref = _plan_draft_pref(profile)
+    lunch = (profile.get("lunch_by_weekday") or {}).get(WEEKDAYS[day.weekday()], profile.get("lunch"))
+    lunch_span = (hm(lunch["start"]), hm(lunch["end"])) if lunch else None
+    in_work, workday = pref.get("plan_draft_in_work_hours", True) is not False, is_workday(day, hol)
+    work = free_blocks(profile, busy, day) if in_work and workday else []
+    windows = plan_draft.subtract(plan_draft.parse_windows(pref.get("plan_windows")), busy + ([lunch_span] if lunch_span and workday else []))
+    wh = profile.get("work_hours") or {"start": "09:00", "end": "17:30"}
+    if in_work and workday:   # work hours are already planned as work spans
+        windows = plan_draft.subtract(windows, [(hm(wh["start"]), hm(wh["end"]))])
+    return work, windows, lunch_span
 
 
 def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(), preferred=()) -> dict:
     """Compute the draft for a day without writing it."""
     import decide
-    import personal_schedule
     import plan_draft
     import server_text
     language = load_ui()["language"]
@@ -65,30 +102,13 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(
     open_parents = {str(t["parent"]) for t in every if t.get("parent") and t.get("status") not in ("done", "dropped")}
     personal_ids = {str(t["id"]) for p in projects if p.get("area") == "personal" for t in p["tasks"] if t.get("id")}
 
-    buffer = int(pref.get("buffer_minutes", 0) or 0)
-    meetings, busy = [], list(reserved)
+    meetings, busy = plan_busy(profile, day)
+    busy += list(reserved)
     if preferred:
         priority = {tid: i for i, tid in enumerate(preferred)}
         ranked.sort(key=lambda row: priority.get(row[2]["id"], len(priority)))
-    for m in meetings_for(profile, day):
-        s_, e_ = (hm(x) for x in m["time"].split("-"))
-        meetings.append((s_, e_, str(m.get("title") or "会議")))
-        busy.append((max(0, s_ - buffer), min(24 * 60, e_ + buffer)))
-    try:
-        mine = personal_schedule.load(DATA).get(day.isoformat()) or []
-    except Exception:
-        mine = []
-    busy += [(hm(x["start"]), hm(x["end"]) if x["end"] != "24:00" else 24 * 60) for x in mine if x.get("start") and x.get("end")]
-    lunch = (profile.get("lunch_by_weekday") or {}).get(WEEKDAYS[day.weekday()], profile.get("lunch"))
-    lunch_span = (hm(lunch["start"]), hm(lunch["end"])) if lunch else None
-
-    in_work = pref.get("plan_draft_in_work_hours", True) is not False
-    workday = is_workday(day, hol)
-    work = free_blocks(profile, busy, day) if in_work and workday else []
-    windows = plan_draft.subtract(plan_draft.parse_windows(pref.get("plan_windows")), busy + ([lunch_span] if lunch_span and workday else []))
-    wh = profile.get("work_hours") or {"start": "09:00", "end": "17:30"}
-    if in_work and workday:   # work hours are already planned as work spans
-        windows = plan_draft.subtract(windows, [(hm(wh["start"]), hm(wh["end"]))])
+    in_work, workday = pref.get("plan_draft_in_work_hours", True) is not False, is_workday(day, hol)
+    work, windows, lunch_span = plan_spans(profile, day, hol, busy)
 
     cap = capacity(day)
     cap_notes = [server_text.say(language, "{mark} {date}まで: 見積 {need}h ／ 空き {free}h", mark=server_text.say(language, CAP_MARK[r["level"]]),

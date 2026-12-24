@@ -13,6 +13,7 @@ python3 tools/tasks.py event import <JSON|-> [--dry]  # 予定のスクショか
 python3 tools/tasks.py overdue                    # 期限を過ぎたタスクと新しい日付の案（docs/data.md「期限超過の振り分け」）
 python3 tools/tasks.py overdue apply --all        # 案のまま反映。個別は apply ID=today|tomorrow|friday|monday|nudge|none|done|dropped|keep|YYYY-MM-DD[:target|:promise] …
 python3 tools/tasks.py plan draft [日付] [--dry]  # ルールで時間割を下書き（既定は翌営業日。普段は serve が棚卸の無い夜・計画の無い朝に自動で。docs/data.md）
+python3 tools/tasks.py plan midday [--done ID …] [--left ID=分 …] [--interrupt 分:種類 …] [--now HH:MM] [--apply]  # 昼に残りの時間割を組み直す（試作。--apply が無ければ案だけ）
 python3 tools/tasks.py quick-review [日付]      # 時間割の棚卸候補を見る（省略時は今日）
 python3 tools/tasks.py quick-review apply DEV-1=done DEV-2=carry --note "準備まで済んだ"  # 棚卸を保存。--date YYYY-MM-DD で3日前まで指定
 python3 tools/tasks.py weekly                   # 今週の週報を作る・自動部分を更新（日付を付けるとその週）

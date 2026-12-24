@@ -310,7 +310,7 @@ def main(argv):
     elif cmd == "event":  # event import <json|-> [--dry] / event list [日付]: one-off events from a screenshot (parts/34_events.py)
         return event_cli(argv[2:])
     elif cmd == "plan":  # plan draft [日付] [--dry]: 計画の自動下書き（tools/plan_draft.py・parts/31_plan_draft.py）
-        return plan_draft_cli(argv[2:])
+        return midday_cli(argv[3:]) if arg == "midday" else plan_draft_cli(argv[2:])
     elif cmd == "offsite":  # offsite [run|maybe]: 外へのバックアップ（tools/offsite.py）
         import offsite
         sub = arg or "status"
