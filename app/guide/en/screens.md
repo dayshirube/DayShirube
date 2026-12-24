@@ -74,7 +74,7 @@ How tasks are going, and the people you work with.
 
 | Screen | What you can do |
 |---|---|
-| [Board](#/board) | Four columns: Up next, In progress, Waiting and Achievements. Tasks you have not started wait in the backlog below; the arrow button adds one to Up next (five at most). Finished work adds up by week. With automatic work logs on, work you never registered is added too, marked Unplanned. With editing on, drag to change the state. By category groups them by project |
+| [Board](#/board) | Four columns: Up next, In progress, Waiting and Achievements. Tasks you have not started wait in the backlog below; the arrow button adds one to Up next (five at most). Finished work adds up by week. With automatic work logs on, work you never registered is added too, marked Unplanned. Cards show their AI chats (Working, Approval needed, Awaiting review); press one to open it. With editing on, drag to change the state. By category groups them by project |
 | [People](#/people) | Who you meet next, what you said last time, and what to talk about. Record your talks here too |
 
 When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. Select the month and year at the top to jump to another month. Saturdays are blue; Sundays and holidays are red. On a computer, other date fields open the same calendar. Time fields open a list: select the hour, then the minute. For a minute between the five-minute steps, type it in the field. The − and + buttons adjust the estimate in 15-minute steps.

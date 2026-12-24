@@ -112,6 +112,7 @@ function viewBoard() {
     ${subSeg("board", subBadges())}
   </div>
   ${EDIT || SERVED ? "" : `<div class="readonly-note reveal">${I.alert}<span>${tr("表示専用です。編集するには {command} を実行し、{address} を開いてください。", { command: "<code>python3 tools/tasks.py serve</code>", address: `<a class="inline-link" href="http://localhost:8765/#/board">http://localhost:8765</a>` })}</span></div>`}
+  <div class="b-ai-strip" data-board-ai-strip hidden></div>
   <div class="board ${EDIT ? "editable" : ""}">
     ${COLS.map((c, ci) => `<section class="b-col reveal st-${c.s}" style="--i:${ci + 1}" data-col="${c.s}">
         <header class="b-head"><span class="b-ic">${I[c.icon]}</span><h2>${tr(c.label, { 0: "" })}</h2><span class="count">${g[c.s].length}</span></header>

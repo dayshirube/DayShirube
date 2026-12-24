@@ -6,11 +6,14 @@ outside the chat, so they are read from their own objects. Read only: stopping g
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 import ai_history
 import chat_activity
 
 RECENT = 12
+LINK_DAYS = 7
+_LINKS: dict = {}   # one entry: (files as they were read, the answer)
 
 
 def _epoch(value) -> float | None:
@@ -70,3 +73,30 @@ def snapshot(gen, now: float, *, manager=None, queue=None) -> dict:
     for row in recent:
         row["did"] = did.get(row["session"])
     return {"at": now, "active": [*active, *bots(manager), *spare(queue)], "recent": recent}
+
+
+def _stamp(path):
+    try:
+        info = path.stat()
+        return info.st_mtime_ns, info.st_size
+    except OSError:
+        return None
+
+
+def links(gen, data, now: float) -> dict:
+    """session -> the task its AI logged work to last, for the cards on the board. Conversations without a log are left out.
+
+    The board asks every few seconds, so the files are read again only after they change."""
+    root, since = gen.parent, _midnight(now) - LINK_DAYS * 86400
+    history, sessions = gen / "ai_history.sqlite3", data / "chat_sessions.json"
+    key = (str(root), since, _stamp(history), _stamp(gen / "ai_history.sqlite3-wal"), _stamp(sessions))
+    if _LINKS.get("key") == key:
+        return _LINKS["value"]
+    try:
+        titles = {s["id"]: s.get("custom_title") or s.get("title") or "" for s in json.loads(sessions.read_text(encoding="utf-8"))}
+    except (OSError, ValueError, TypeError, KeyError):
+        titles = {}
+    value = {sid: {"task": did["last"], "title": titles.get(sid, "")}
+             for sid, did in ai_history.by_conversation(root, since).items() if did.get("last")}
+    _LINKS.update(key=key, value=value)
+    return value

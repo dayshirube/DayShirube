@@ -682,8 +682,10 @@ def serve(port: int = 8765) -> None:
                         return True
                     import time
                     import work_now
-                    self._json(200, {**work_now.snapshot(GEN, time.time(), manager=_BOTS, queue=_SPARE),
-                                     "operations": operations_store().recent()})
+                    now = time.time()
+                    # The board (?links=1) wants the task of each conversation; the panel wants the change history.
+                    more = {"links": work_now.links(GEN, DATA, now)} if q.get("links") == ["1"] else {"operations": operations_store().recent()}
+                    self._json(200, {**work_now.snapshot(GEN, now, manager=_BOTS, queue=_SPARE), **more})
                 elif u.path == "/api/slack":   # 設定の「連携」の Slack の状態
                     self._json(200, slack_api())
                 elif u.path == "/api/secrets":   # 秘密の保管庫の一覧（値は返さない）と、生の秘密の見分け方（貼り付けの検出用）
