@@ -136,10 +136,11 @@ class Notice:
             self.release, self.phase = found, "available" if found else "current"
         return wait
 
-    def poll(self) -> None:
+    def poll(self, quiet=lambda: False) -> None:
         time.sleep(self._load())
         while True:
-            self.check()
+            if not quiet():
+                self.check()
             time.sleep(mac_update.INTERVAL)
 
     def apply(self, version: str) -> dict:

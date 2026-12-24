@@ -1,0 +1,13 @@
+/* Settings > Network (js/features/settings-network.js) */
+.net-group + .net-group { margin-top: 22px; }
+.net-group h3 { margin: 0; font-size: calc(13.5px * var(--fs, 1)); }
+.net-group > .sub { margin: 2px 0 6px; }
+.net-scroll { overflow-x: auto; }
+.net-table { table-layout: fixed; min-width: 520px; }
+.net-table td { vertical-align: top; overflow-wrap: anywhere; }
+.net-table th:first-child { width: 30%; }
+.net-auto th:nth-child(2) { width: 20%; }
+.net-table th:last-child { width: 22%; }
+.net-host { display: block; }
+.net-note { display: flex; gap: 6px; margin: 10px 0 0; }
+.net-note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }

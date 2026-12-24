@@ -157,7 +157,7 @@ internal sealed partial class DayShirube : Form
             };
 
             browser.Navigate(url.AbsoluteUri);
-            StartUpdateChecks();
+            StartUpdateChecks(url);
         }
         catch (WebView2RuntimeNotFoundException)
         {

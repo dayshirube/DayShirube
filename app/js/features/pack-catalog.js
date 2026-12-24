@@ -5,9 +5,10 @@
 
 const PACK_CAT = { loaded: false, pending: null, data: null, error: "", sourcesOpen: false };
 
-function packCatalogLoad(refresh = true) {
+// asked: the person pressed the button, so the list is read even while this PC holds back its own connections
+function packCatalogLoad(refresh = true, asked = false) {
   if (!SERVED || PACK_CAT.pending) return PACK_CAT.pending;
-  PACK_CAT.pending = api("/api/pack-catalog" + (refresh ? "" : "?cached=1"))
+  PACK_CAT.pending = api("/api/pack-catalog" + (asked ? "?asked=1" : refresh ? "" : "?cached=1"))
     .then((data) => {
       PACK_CAT.data = data; PACK_CAT.error = "";
       if (data?.revoke?.changed) location.reload();   // a withdrawn pack was stopped: load the new state (tools/pack_revoke.py)
@@ -28,12 +29,12 @@ function packCatalogSection() {
   const titleControls = `<button class="pk-action" type="button" data-pkcat-sources aria-controls="pk-catalog-sources"
     aria-expanded="${PACK_CAT.sourcesOpen}" ${d ? "" : "disabled"}>${tr("配布元")}</button>`;
   const urls = d?.urls || [];
-  const messages = (PACK_CAT.error ? `<p class="pk-err">${esc(PACK_CAT.error)}</p>` : "")
+  const messages = d?.held && !PACK_CAT.error ? `<p class="sub">${esc(tr("通信を控えているため、前に読んだ一覧を出しています。"))}</p>` : (PACK_CAT.error ? `<p class="pk-err">${esc(PACK_CAT.error)}</p>` : "")
     + (d?.catalogs || []).map((c) => c.error ? `<p class="pk-err">${esc(c.name)} · ${esc(c.error)}</p>`
       : c.notice ? `<p class="sub">${esc(tr(c.notice))}</p>` : "").join("");
   const feedback = messages ? `<div class="pk-catalog-feedback">
     <div role="status">${messages}</div>
-    <button class="pk-action" type="button" data-pkcat-retry ${PACK_CAT.pending ? "disabled" : ""}>${tr("再試行")}</button>
+    <button class="pk-action" type="button" data-pkcat-retry ${PACK_CAT.pending ? "disabled" : ""}>${tr(d?.held ? "最新の一覧を読み込む" : "再試行")}</button>
   </div>` : "";
   const cards = (d?.packs || []).filter((item) => !item.official).map((item) => {
     let actions = `<button type="button" class="pk-action primary" data-pkcat-add="${esc(item.id)}">${I.plus}${tr("追加")}</button>`;
@@ -129,7 +130,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   try {
-    if (t.dataset.pkcatRetry !== undefined) { t.disabled = true; await packCatalogLoad(); }
+    if (t.dataset.pkcatRetry !== undefined) { t.disabled = true; await packCatalogLoad(true, true); }
     else if (t.dataset.pkcatAdd) {
       t.disabled = true;
       const id = t.dataset.pkcatAdd;

@@ -87,7 +87,7 @@ The **Board** shows each task’s status, deadline and next action.
 | App (this repository) | `app/` `tools/` `skills/` `rules/` `docs/` `template/` | Public. Replaced as a whole on update |
 | Workspace (yours) | `data/` `minutes/` `CLAUDE.md` `extensions/` `skills/` | Stays on your PC (auto-committed locally). Never published |
 
-- Nothing leaves your PC unless you connect an AI agent or DayShirube Cloud. What each AI receives is shown in the app (Settings → AI and data).
+- Your data stays on your PC unless you connect a service such as an AI agent or DayShirube Cloud. The app also makes a few connections by itself, such as update checks. Settings → Network lists every destination and can hold the automatic ones back.
 - You can add your own screens (`extensions/`, see [docs/extensions.md](docs/extensions.md)) and your own skills without changing the app.
 
 ## Documentation
