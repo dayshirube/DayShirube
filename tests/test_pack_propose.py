@@ -43,6 +43,16 @@ class PackPropose(unittest.TestCase):
         for part in ("listed: false", "scripts", "画面（screens）", "今の版（9）", "Python"):
             self.assertIn(part, found)
 
+    def test_python_is_only_for_the_tools_of_a_skill(self):
+        candidate = pack_publish.preview(self.ws, "reading-pack")["path"]
+        for rel, refused in (("skills/reading-pack/tool.py", False), ("server.py", True), ("docs/tool.py", True)):
+            target = candidate / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("print(1)")
+            found = "\n".join(propose.problems(candidate, {}))
+            self.assertEqual(rel in found, refused, rel)
+            target.unlink()
+
     def test_author_icon_must_be_the_64px_one(self):
         candidate = pack_publish.preview(self.ws, "reading-pack")
         for icon, refused in ((ICON, False), ("", False), ("data:image/png;base64,AAAA", True)):

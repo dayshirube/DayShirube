@@ -79,7 +79,9 @@ def problems(candidate: Path, manifest: dict) -> list[str]:
             continue
         rel = f.relative_to(candidate).as_posix()
         if f.suffix.lower() == ".py":
-            out.append(f"Python のファイルは置けません: {rel}")
+            # The AI runs the tools of a skill with the usual approvals, like the .js ones. Anything else would be app code.
+            if not rel.startswith("skills/"):
+                out.append(f"Python のファイルは skills/ の中にだけ置けます: {rel}")
         elif f.suffix.lower() not in ALLOWED_EXT:
             out.append(f"置けない種類のファイルです: {rel}")
         if f.stat().st_size > MAX_FILE:
