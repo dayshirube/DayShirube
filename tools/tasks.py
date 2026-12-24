@@ -330,6 +330,9 @@ def main(argv):
         return routines_cli(argv[2:])
     elif cmd == "spare":  # spare [add|show|remove|decide]: read-only work for spare quota (parts/38_spare_queue.py)
         return spare_cli(argv[2:])
+    elif cmd == "code-tests":  # code-tests [forget <folder>]: folders where DayShirube AI may run tests (tools/code_tests.py)
+        import code_tests
+        return code_tests.cli(ROOT, argv[2:])
     elif cmd == "where":
         print(f"ワークスペース: {ROOT}\n本体: {APP}")
     elif cmd == "worklog":  # worklog <ID> --log … [--next …] [--resume …]

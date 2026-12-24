@@ -267,6 +267,8 @@ With **Research and verify with two AIs**, Claude Code and Codex read the same f
 
 When you use your OpenAI API key on your PC, DayShirube AI uses GPT‑6 Luna or GPT‑6.1 Terra to suit the task. In chat, you can choose Saver, Balanced, Accurate, or a configured model. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks. When it edits code or configuration files, it checks for syntax errors and fixes them. If any remain, the end of the reply tells you.
 
+On a Mac, after it changes code in a work folder, it also runs the related Python and Node.js tests. An approval card asks once for each new folder. Tests cannot connect to the internet and can write only to the work folder and a temporary folder. If tests fail, the AI tries to fix the code up to twice. The result appears at the end of the reply, such as “Tests: 12 passed”. To change your answer, ask “Forget the test permission for this folder”, and you will be asked again next time.
+
 See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
 
 - On a paid plan, select **View plan details** to see your account email and next renewal date or scheduled cancellation date. Select **Change plan, billing & cancellation** to manage your subscription.

@@ -24,6 +24,7 @@ import cloud_link
 import bridge_ai_agent
 import vault_crypt
 import bridge_ai_quota  # noqa: E402
+import code_tests  # noqa: E402
 import codex_api  # noqa: E402
 import decide  # noqa: E402
 import oneshot  # noqa: E402
@@ -165,6 +166,7 @@ def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | No
         result = bridge_ai_agent.run_turn(ws, cwd, sess, prompt, system=system, key=key, model=model,
                                           relay=relay, approve=approve, usage=usage, speed=speed,
                                           on_edit=on_edit if relay is None else None,
+                                          tests=code_tests.from_env() if relay is None else None,
                                           language=os.environ.get("DAYSHIRUBE_REPLY_LANGUAGE", "ja"))
     except cloud_link.Unsupported:
         raise

@@ -6,6 +6,8 @@
 
 `python3 tools/tasks.py chat-activity` は、DayShirube が同じワークスペースで起動した AI の現在と直近の稼働を JSON で返します。`--at 2026-12-02T19:41:05+09:00` を付けると、指定時刻に稼働が記録された会話を照会できます。時差を省くと PC の現地時刻で解釈します。サーバーが止まったなどで更新が途絶えたときは `status: stale` になります。
 
+`python3 tools/tasks.py code-tests` は、DayShirube AI が試験を動かしてよいフォルダの一覧です。`code-tests forget <フォルダ>` で答えを消すと、次に動かすときにもう一度聞きます。
+
 `python3 tools/tasks.py attention` は、本人がチャットに使った秒数と、離席後に呼び戻された回数の計測です。AI の選び方を考えるための記録で、選び方は変えません。DayShirube Dev の見本データでは初めからオン、ほかのワークスペースではオフです。
 
 | 操作 | コマンド |

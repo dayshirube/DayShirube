@@ -11,7 +11,8 @@ from pathlib import Path
 import re
 import sys
 
-NEVER = (".bridge/remote", ".bridge/code-forks")   # paired phones, code forks trusted on this PC
+NEVER = (".bridge/remote", ".bridge/code-forks",   # paired phones, code forks trusted on this PC
+         ".bridge/code-tests.json")                # folders where DayShirube AI may run tests
 ASK = ("data/harness.yaml", "data/packs.yaml")     # promises the AI keeps, packs that are on
 
 
