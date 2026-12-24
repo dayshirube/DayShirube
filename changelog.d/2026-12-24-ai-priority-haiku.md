@@ -1,0 +1,1 @@
+- DayShirube AI（この PC）の「節約・バランス」で Claude Haiku も使う設定 `bridge_ai_haiku` を足した（自分の Anthropic API アカウントの従量課金。書かなければ使わない）。

@@ -3,8 +3,8 @@
 The user picks one of PRIORITIES in the chat's model menu. The kind of work, judged together with the route
 (tools/decide.py), then decides which AI does it. Picking a real model instead skips this table.
 
-Haiku needs the user's Anthropic account, which only DayShirube Dev may use (tools/claude_api_chat.py),
-so every row also works without it.
+Haiku runs on the user's own Anthropic account, so it is off unless the workspace asks for it
+(profile.yaml bridge_ai_haiku: true) or is the sample of DayShirube Dev. Every row also works without it.
 """
 from __future__ import annotations
 
@@ -70,8 +70,15 @@ def choose(priority: str, kind: str, strong: str, haiku: bool) -> dict:
 
 
 def haiku_ready(ws: Path) -> bool:
+    import yaml
     import claude_api_chat
-    return claude_api_chat.enabled(ws)
+    if claude_api_chat.enabled(ws):
+        return True
+    try:
+        profile = yaml.safe_load((ws / "data" / "profile.yaml").read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError):
+        return False
+    return isinstance(profile, dict) and profile.get("bridge_ai_haiku") is True
 
 
 def _deny(name: str, detail: dict) -> dict:

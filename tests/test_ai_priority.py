@@ -49,6 +49,19 @@ class ChooseTest(unittest.TestCase):
         self.assertFalse(agents.BridgeAI.supports_model("priority-unknown"))
 
 
+class HaikuSwitchTest(unittest.TestCase):
+    def test_off_unless_the_workspace_asks_for_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "workspace"
+            self.assertFalse(ap.haiku_ready(ws))
+            (ws / "data").mkdir(parents=True)
+            for text, expected in (("bridge_ai: true\n", False), ("bridge_ai_haiku: false\n", False), ("bridge_ai_haiku: 'yes'\n", False),
+                                   ("[broken", False), ("bridge_ai_haiku: true\n", True)):
+                (ws / "data" / "profile.yaml").write_text(text)
+                with self.subTest(text=text):
+                    self.assertIs(ap.haiku_ready(ws), expected)
+
+
 class KindQuestionTest(unittest.TestCase):
     def test_one_call_judges_route_and_kind(self):
         reply = {"answers": [{"type": "choice", "choice": "agent_work", "confidence": .9},

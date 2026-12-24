@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ai_priority
 import chat_approve
+import claude_api
 import cloud_link
 import bridge_ai_agent
 import vault_crypt
@@ -172,7 +173,8 @@ def agent(ws: Path, cwd: Path, s: dict, message: str, mode: str, model: str | No
         if relay is None and isinstance(exc, RuntimeError):
             # The API error body can quote part of the key, so show only the status code.
             code = re.search(r"（(\d{3})）", str(exc))
-            detail = f"OpenAI API {code[1]}" if code else "OpenAI API connection error"
+            provider = "Claude API" if claude_api.is_claude(model) else "OpenAI API"
+            detail = f"{provider} {code[1]}" if code else f"{provider} connection error"
 
     cost = round(usage.get("cost_usd", 0), 6)
     if relay is None:
