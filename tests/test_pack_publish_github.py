@@ -15,6 +15,7 @@ import pack_publish
 import pack_publish_approval
 import pack_publish_github as github
 import pack_catalog
+import pack_fetch
 import packs
 
 
@@ -130,7 +131,9 @@ class PackPublishGitHub(unittest.TestCase):
             pack_catalog.set_catalogs(install_ws, [str(catalog)])
             env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{remote.as_uri()}.insteadOf",
                    "GIT_CONFIG_VALUE_0": "https://github.com/Example/Packs.git"}
-            with patch.dict(os.environ, env):
+            # The stand-in repository is only reachable through Git, so this also covers the Git fallback.
+            with patch.dict(os.environ, env), \
+                    patch("pack_fetch.download", side_effect=pack_fetch.FetchError("offline")):
                 installed = pack_catalog.add_from_catalog(install_ws, "reading-pack")
             self.assertEqual(installed["source"], entry["source"])
             self.assertEqual(installed["author_icon"], icon)

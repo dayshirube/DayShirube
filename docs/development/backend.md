@@ -12,6 +12,7 @@
 | `pack_code_fork.py` | 自分用コード派生の作成、取り込む版の照合・点検・入れ替え、前の版への切り替え。マイパックの操作は `app/js/features/pack-code-fork.js`。 |
 | `pack_code_merge.py` | 3者マージ、競合した3つの版の表示、選んだ解消案の検証。版の選択とAIからの提案の確認は `app/js/features/pack-code-resolve.js`。 |
 | `pack_catalog.py` | カタログから着せ替えの元と派生を取得・照合し、点検した一式を配置する。`app/js/features/pack-catalog.js` が追加・更新・配布候補の確認を扱う。 |
+| `pack_fetch.py` | GitHub から、選んだパックのフォルダだけを Git なしで取る。`packs.Fetched` が使い、中身のハッシュの照合は呼ぶ側が行う。 |
 | `pack_customize.py` | 公式パックの `customize` の点検と、値の派生の読み込み・保存。編集画面は `app/js/features/pack-customize.js`。 |
 | `codeview.py` | 資料の画面のコード: Git の変更（最後のコミットから）・履歴・コミットごとの差分（読むだけ） |
 | `codenotes.py` | コードの構造（アウトライン）と、AI が書く説明（ファイルの役割・フォルダの責務。`.bridge/code-notes/` に残す） |
