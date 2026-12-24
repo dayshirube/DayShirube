@@ -20,13 +20,18 @@ const day = "2026-12-14";
       localStorage.setItem("m-chat", JSON.stringify({ sid: "s1", agent: "claude" }));
     });
     const data = { ui: { language: "ja" }, profile: { work_hours: { start: "09:00", end: "17:30" } },
-      projects: [{ id: "misc", name: "そのほか", status: "doing", tasks: [
+      projects: [{ id: "other", name: "別件", status: "doing", tasks: [] }, { id: "misc", name: "そのほか", status: "doing", tasks: [
+        { id: "TEST-2", title: "Ａ社 12月分", status: "done" },
         { id: "TEST-1", title: "レビュー", status: "doing", due: "2026-12-15", log: [{ date: "2026-12-10", note: "公開日は一度白紙に戻す" }] }] }],
       daily: { [day]: { blocks: [{ start: "13:00", end: "13:30", title: "🗓 打ち合わせ" }, { start: "13:30", end: "14:30", title: "🎯 提案書" }] } } };
     const reply = [
       fence("delegate", "to: codex\n表紙の画像を作って <img src=x>"),
       fence("taskreview", { items: [{ action: "add", project: "misc", title: "案内文を確認する", due: "2026-12-18", reason: "会議で依頼された" },
-        { action: "due", id: "TEST-1", due: "2026-12-17", reason: "レビュー日が変わった" }, { action: "due", id: "NONE-9", due: "2026-12-17" }] }),
+        { action: "due", id: "TEST-1", due: "2026-12-17", reason: "レビュー日が変わった" }, { action: "due", id: "NONE-9", due: "2026-12-17" },
+        { action: "add", project: "misc", title: "Ａ社 12月分" },
+        { action: "add", project: "misc", title: "A社12月分" },
+        { action: "add", project: "misc", title: "Ａ社 1月分" },
+        { action: "add", project: "misc", title: "棚卸", reason: "先月資料から今月分を転記" }] }),
       fence("decisions", { items: [{ date: "2026-12-11", kind: "proposal", title: "月曜を再提案", source: "TEST-1", quote: "無い引用" },
         { date: "2026-12-10", kind: "withdrawn", title: "公開日を取り消し", source: "TEST-1", quote: "一度白紙に戻す" }] }),
       fence("dayplan", { date: day, start: "13:00", extra: 30 }),
@@ -80,6 +85,20 @@ const day = "2026-12-14";
     assert.equal(tasks.length, 0);
     const boxes = review.locator("input[type=checkbox]");
     assert.ok(await boxes.nth(2).isDisabled());
+    const hints = review.locator("[data-match]");
+    assert.ok(await boxes.nth(3).isDisabled());
+    assert.match(await hints.nth(1).textContent(), /登録済み.*TEST-2.*完了/);
+    assert.match(await hints.nth(2).textContent(), /要確認.*TEST-2/);
+    assert.ok(await boxes.nth(4).isEnabled());
+    assert.equal(await hints.nth(3).textContent(), "新規候補");
+    assert.match(await hints.nth(4).textContent(), /転記元/);
+    const project = review.locator("select").nth(1);
+    await project.selectOption("other");
+    await boxes.nth(3).check();
+    await project.selectOption("misc");
+    assert.ok(await boxes.nth(3).isDisabled());
+    assert.ok(!await boxes.nth(3).isChecked());
+    assert.ok(await go.isDisabled());
     await boxes.nth(0).check(); await boxes.nth(1).check();
     await shoot("taskreview", "taskreview");
     await go.click();

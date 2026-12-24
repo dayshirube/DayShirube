@@ -129,9 +129,22 @@ const launch = require("./browser-launch.cjs");
       await add(fence("taskreview",{items:[
         {action:"add", project:"misc", title, due:"2026-12-15"},
         {action:"add", project:"misc", title:"未選択の候補"},
+        {action:"add", project:"misc", title:title.replace(" ", "  ")},
+        {action:"add", project:"misc", title:title.replace(" ", "")},
       ]}));
       await click(".ct-call[data-ct-open=review]");
       assert.equal(await $("[data-apply]").isDisabled(),true);
+      const adds = $(".ct-operation input");
+      await adds.nth(0).check();
+      await adds.nth(2).check();
+      assert.ok(await $("[data-apply]").isDisabled());
+      await adds.nth(2).uncheck();
+      assert.ok(await $("[data-apply]").isEnabled());
+      await adds.nth(3).check();
+      assert.match(await $("[data-match]").last().textContent(), /表記の似た候補/);
+      assert.ok(await $("[data-apply]").isEnabled());
+      await adds.nth(3).uncheck();
+      await adds.nth(0).uncheck();
       await shot("review");
       await click(".ct-operation input");
       await click("[data-apply]");
@@ -139,9 +152,14 @@ const launch = require("./browser-launch.cjs");
       assert.equal(await page.evaluate(() => TASKS.some(x => x.title === "未選択の候補")),false);
       const id = await page.evaluate(t => TASKS.find(x => x.title === t).id,title);
       await close();
-      await add(id + "\n\n" + fence("taskreview",{items:[{ action:"due",id,due:"2026-12-17" }]}));
+      await add(id + "\n\n" + fence("taskreview",{items:[{ action:"due",id,due:"2026-12-17" },
+        {action:"add", project:"misc", title}, {action:"add", project:"misc", title:title.replace(" ", "")}]}));
       await page.evaluate(() => chatCatchup.read(CH.panes[0]));
       await $(".ct-call[data-ct-open=review]").last().click();
+      assert.ok(await adds.nth(1).isDisabled());
+      assert.ok((await $("[data-match]").first().textContent()).includes(id));
+      assert.ok(await adds.nth(2).isEnabled());
+      assert.ok((await $("[data-match]").last().textContent()).includes(id));
       await click(".ct-operation input");
       await click("[data-apply]");
       await page.waitForFunction(id => BY_ID[id]?.due === "2026-12-17",id);

@@ -2,6 +2,10 @@
 "use strict";
 
 Object.assign(UI_MESSAGES_EN, {
+  "表記の似た候補があります": "Another proposal has a similar title",
+  "新規候補": "Possible new task",
+  "転記元の日付を確認": "Check the date of the original notes",
+  "同名の候補は1件だけ選択": "Select only one proposal with this title",
   "未完了": "Incomplete",
   "確認つき": "Ask first",
   "自動のみ": "Auto only",

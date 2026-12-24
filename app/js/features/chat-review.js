@@ -108,6 +108,58 @@ const chatReview = (() => {
     });
     $("[data-confirm]", body).onclick = () => chatTools.append(p, tr("「{0}」について、現在の決定内容と決定日、根拠となる記録を教えてください。", {0: rows.at(-1).title}));
   }
+  // Match the server's one-line title rule. Looser matches are advisory only.
+  const oneLine = s => s.replace(/[\s\u001c-\u001f\u0085]+/gu, " ").trim();
+  const titleKey = s => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+  function checkAdds(rows, projects) {
+    const groups = new Map(), indexes = new Map();
+    for (const { x, el, pick } of rows) {
+      if (x.action !== "add" || el.classList.contains("done")) continue;
+      const input = $("input", el), hint = $("[data-match]", el);
+      const project = projects.find(p => p.id === pick?.value);
+      hint.textContent = "";
+      input.disabled = false;
+      if (!project) continue;
+      const title = oneLine(x.title), key = titleKey(title);
+      if (!indexes.has(project)) {
+        const index = new Map();
+        for (const task of project.tasks || []) {
+          const k = titleKey(oneLine(task.title));
+          if (!index.has(k)) index.set(k, []);
+          index.get(k).push(task);
+        }
+        indexes.set(project, index);
+      }
+      const matches = indexes.get(project).get(key) || [];
+      const exact = matches.find(t => oneLine(t.title) === title);
+      const source = x.title + " " + (valid(x.reason) ? x.reason : "");
+      const copied = /転記|引用|転載|再掲|前回資料|先月資料|copied|quoted|reposted/iu.test(source)
+        && /今月|来月|先月|今週|来週|先週|今日|明日|昨日|today|tomorrow|yesterday|(this|next|last) (week|month)/iu.test(source.replaceAll("先月資料", ""));
+      if (exact) {
+        hint.textContent = tr("登録済み") + " · " + exact.id + (exact.status === "done" ? " · " + tr("完了") : "");
+        input.checked = false;
+        input.disabled = true;
+        continue;
+      }
+      const warnings = [];
+      if (matches.length) warnings.push(matches.map(t => t.id + " " + t.title).join(" / "));
+      if (copied) warnings.push(tr("転記元の日付を確認"));
+      const group = JSON.stringify([project.id, key]);
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push({ title, input, hint, warnings });
+    }
+    let conflict = false;
+    for (const entries of groups.values()) {
+      const selected = entries.filter(e => e.input.checked).map(e => e.title);
+      if (new Set(selected).size < selected.length) conflict = true;
+      for (const { title, hint, warnings } of entries) {
+        if (entries.filter(e => e.title === title).length > 1) warnings.push(tr("同名の候補は1件だけ選択"));
+        if (entries.some(e => e.title !== title)) warnings.push(tr("表記の似た候補があります"));
+        hint.textContent = warnings.length ? [tr("要確認"), ...warnings].join(" · ") : tr("新規候補");
+      }
+    }
+    return conflict;
+  }
   function review(panel) {
     const { body, box, p } = panel, spec = find(panel, "taskreview");
     if (!spec) return request(panel, tr("この会議メモからタスクの追加と期限変更の候補を taskreview にまとめて。判断の根拠を添えて。不明な期限は推測せず、登録・変更はしないで。"));
@@ -123,22 +175,25 @@ const chatReview = (() => {
       return { x, key, title, task, disabled, project, html: `<div class="ct-operation${done ? " done" : ""}">
         <label class="ds-check"><input type="checkbox" ${disabled ? "disabled" : ""}><span class="ct-tag">${tr(x.action === "due" ? "期限変更" : "追加")}</span><b>${esc(title)}</b></label>
         <div class="ct-meta">${x.action === "due" ? `<span class="ds-num">${esc(task?.due || "—")} → ${esc(x.due)}</span>` :
-          `${disabled ? "" : "<div data-project></div>"}<span class="ds-num">${esc(x.due || tr("期限なし"))}</span>`}
+          `${disabled ? "" : "<div data-project></div><span data-match></span>"}<span class="ds-num">${esc(x.due || tr("期限なし"))}</span>`}
           <output>${done ? esc(tr("反映済み") + " " + done) : ""}</output></div>
         ${valid(x.reason) ? `<small class="ds-muted">${esc(x.reason)}</small>` : ""}</div>` };
     });
     body.innerHTML = `${rows.map(r => r.html).join("")}
       <div class="ct-foot">${EDIT ? "" : `<small class="ds-muted">${tr("編集モードで反映できます")}</small>`}<button type="button" data-apply class="ds-btn sm primary" disabled>${I.check}${tr("選んだ変更を反映")}</button></div>`;
     const els = $$(".ct-operation", body), applyBtn = $("[data-apply]", body);
-    rows.forEach((r, i) => { const slot = $("[data-project]", els[i]);
+    rows.forEach((r, i) => { r.el = els[i]; const slot = $("[data-project]", r.el);
       if (slot) r.pick = DSUI.pick(slot, { label: tr("大枠"), value: r.project || "", onChange: () => body.onchange(),
         items: [{ value: "", name: tr("大枠を選ぶ") }, ...projects.map(a => ({ value: a.id, name: a.name }))] }); });
-    const selected = () => rows.map((r,i) => ({...r, el: els[i]})).filter(r => !r.disabled && $("input", r.el).checked);
+    const selected = () => rows.filter(r => !$("input", r.el).disabled && $("input", r.el).checked);
     body.onchange = () => {
+      const conflict = checkAdds(rows, PROJECTS);
       const batch = selected();
-      applyBtn.disabled = !EDIT || !batch.length || batch.some(r => r.x.action === "add" && !r.pick?.value);
+      applyBtn.disabled = conflict || !EDIT || !batch.length || batch.some(r => r.x.action === "add" && !r.pick?.value);
     };
+    body.onchange();
     applyBtn.onclick = async () => {
+      body.onchange();
       if (!EDIT || !box.isConnected || body.inert || applyBtn.disabled) return;
       const batch = selected();
       body.inert = true;
@@ -160,7 +215,7 @@ const chatReview = (() => {
             $("input", el).disabled = true;
             el.classList.add("done");
             const slot = $("[data-project]", el);
-            if (slot) slot.inert = true;
+            if (slot) { slot.inert = true; $("[data-match]", el).textContent = ""; }
           } catch (err) {
             out.textContent = err.message;
             break;
@@ -168,8 +223,8 @@ const chatReview = (() => {
         }
       } finally {
         body.inert = false;
-        body.onchange();
         if (latest) apply(latest, false);
+        body.onchange();
       }
     };
   }
@@ -210,5 +265,5 @@ const chatReview = (() => {
     if (!options.length) result.textContent = tr("比較する別の会話がありません");
     else if (options.includes(preset)) { select.value = preset; pick.set(preset); select.onchange(); }
   }
-  return { parse, decorate, decisions, review, compare, validReport };
+  return { parse, checkAdds, decorate, decisions, review, compare, validReport };
 })();
