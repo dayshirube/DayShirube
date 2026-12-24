@@ -208,7 +208,7 @@ window.motionTextTail = motionTextTail;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const el = n.parentElement;
-      if (n.data.trim() !== label || !el || el.children.length || el.closest("button, option, textarea, .motion-loading")) continue;
+      if (n.data.trim() !== label || !el || el.children.length || el.closest("button, option, textarea, .motion-loading, .wait-pill, .skel-say")) continue;
       el.classList.add("motion-loading");
     }
   };

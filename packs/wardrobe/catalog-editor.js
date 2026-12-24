@@ -172,7 +172,7 @@ window.WardrobeCatalogEditor = (() => {
         if (importing && command.action === "item.save" && photoData === undefined) {
           const url = ctx.image(initialItem);
           if (url) {
-            const response = await fetch(url);
+            const response = await loadingWait(fetch(url));
             if (!response.ok) throw new Error("見本の写真を読み込めません。写真を変更して登録できます。");
             command.photoData = await WardrobeData.prepareImage(await response.blob());
           }

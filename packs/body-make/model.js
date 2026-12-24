@@ -207,7 +207,7 @@ const BodyModel = (() => {
     };
     show(angle);
     stage.setAttribute("aria-busy", "true");
-    loadHuman().then(({model, mount: mount3d}) => {
+    loadingWait(loadHuman()).then(({model, mount: mount3d}) => {
       if (dead || !canvas.isConnected) return;
       const current = bodyFor(model, spec(row, height, sex));
       const prior = comparison ? bodyFor(model, spec(comparison, comparison.height || height, sex)) : null;

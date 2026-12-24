@@ -50,7 +50,7 @@ async function officeShow(path, cd, shell) {
   OFV.viewer?.destroy?.(); OFV.viewer = null;
   const isDocx = /\.docx$/i.test(path);
   const kind = isDocx ? "Word" : "PowerPoint";
-  openDrawer(shell(`<div class="mdoc-meta sub">${cd ? tr("更新 {0}・", { 0: esc(cd.mtime) }) : ""}${kind}${tr("（見るだけ。直すときは「アプリで開く」）")}</div><div class="office-view ${isDocx ? "is-docx" : "is-pptx"}"><div class="sub">${tr("読み込み中…")}</div></div>`), true);
+  openDrawer(shell(`<div class="mdoc-meta sub">${cd ? tr("更新 {0}・", { 0: esc(cd.mtime) }) : ""}${kind}${tr("（見るだけ。直すときは「アプリで開く」）")}</div><div class="office-view ${isDocx ? "is-docx" : "is-pptx"}">${loadingNote(tr("読み込み中…"))}</div>`), true);
   DOCS.cur = { path, text: "" };
   const host = drawer.querySelector(".office-view");
   try {

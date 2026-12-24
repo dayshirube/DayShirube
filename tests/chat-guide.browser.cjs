@@ -36,7 +36,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/*", (route) => {
       const file = new URL(route.request().url()).pathname;
-      if (["/pack-sdk.js", "/pack-ui.js", "/pack-ui.css", "/js/core/guide-runner.js"].includes(file))
+      if (["/pack-sdk.js", "/pack-ui.js", "/pack-ui.css", "/js/core/loading.js", "/loading.css", "/js/core/guide-runner.js"].includes(file))
         return route.fulfill({ path: path.join(__dirname, "../app", file) });
       if (file === "/pack-frame/demo/index.html") return route.fulfill({ contentType: "text/html; charset=utf-8", body: PACK });
       return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<script src="/js/core/guide-runner.js"></script>

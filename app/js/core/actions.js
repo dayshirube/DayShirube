@@ -3,7 +3,16 @@
 "use strict";
 
 // ================= 状態の変更（serve 経由で YAML に書き込む） =================
-async function api(path, body) {
+// In a pack's screen, a press that waits for the answer shows "Loading…" unless the pack draws it (loadingWait in loading.js).
+function api(path, body) {
+  return packWait(apiAnswer(path, body), !!body && savingAction(body));
+}
+function packWait(job, saving = false) {
+  const at = typeof route === "function" ? route() : "";
+  return (D?.packs || []).some((p) => p.enabled && p.routes?.includes(at)) ? loadingWait(job, { inPack: true, saving }) : job;
+}
+const savingAction = (body) => !/^(get|list|read|search|preview|check|talk)/.test(body.action || "");
+async function apiAnswer(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1", ...window.screenAuthor?.headers() }, body: JSON.stringify(body) } : { cache: "no-store", headers: { "X-Focus": "1" } });
   const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
   if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);

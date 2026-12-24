@@ -22,7 +22,6 @@
 .skel-body i.area { height: 126px; border-radius: 14px; }
 .skel[data-skel="area"] { position: relative; width: 100%; height: 100%; }
 .sk-area, .skel-body.sk-area i.area { height: 100%; min-height: 126px; border-radius: inherit; }
-.skel[data-skel="area"] .skel-say { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
 .skel-body i.input { height: 64px; border-radius: 14px; }
 .skel-body i:is(.area, .input, .tile)::after { background: color-mix(in srgb, var(--accent) 10%, transparent); }   /* a large face needs less light */
 .skel-body i.tabs { height: 36px; border-radius: 12px; margin-bottom: 2px; }
@@ -52,14 +51,28 @@
 .sk-chart { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 20px; }
 .sk-chart > div { display: flex; flex-direction: column; gap: 18px; }
 
-/* The words come only when it takes long. */
-.skel-say { margin: 14px 0 0; text-align: center; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-3); opacity: 0; animation: skel-in .4s var(--ease) calc(2.5s + var(--age, 0ms)) forwards; }
-/* Say it once when a list loads beside its page. */
-body:has(.skel:not([data-skel="list"])) .skel[data-skel="list"] .skel-say { display: none; }
+/* The turning mark (loadingMark, loadingNote): the one look for every wait. */
+.wait-pill { display: inline-flex; align-items: center; gap: 9px; box-sizing: border-box; padding: 10px 16px; border-radius: 999px; background: var(--surface, Canvas); color: var(--ink-2, CanvasText);
+  box-shadow: 0 0 0 1px var(--ring, rgba(127, 127, 127, .25)), 0 10px 30px -8px rgba(0, 0, 0, .32), 0 2px 6px rgba(0, 0, 0, .08); font-size: calc(13px * var(--fs, 1)); font-weight: 600; line-height: 1.4; text-align: start; }
+.wait-pill::before { content: ""; flex: none; width: 15px; height: 15px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent, #2a78d6) 24%, transparent);
+  border-top-color: var(--accent, #2a78d6); box-sizing: border-box; animation: wait-turn .8s linear infinite; }
+@keyframes wait-turn { to { transform: rotate(360deg); } }
+.wait-mark { position: fixed; inset: auto; z-index: 91; width: max-content; max-width: calc(100vw - 32px); height: auto; margin: 0; border: 0; transform: translate(-50%, -50%); pointer-events: none;
+  animation: wait-in .25s var(--ease, ease-out); }
+.wait-mark[data-small] { padding: 8px; }
+.wait-mark[data-small] span { display: none; }
+@keyframes wait-in { from { opacity: 0; } }
+.skel-say { display: none; }   /* its words, for loadingMark */
+.wait-note { display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; min-height: 160px; padding: 16px; }
+
+/* A save: low, where its toast will come */
+.wait-mark[data-low] { inset: auto auto 22px 50%; transform: translateX(-50%); }
+body:has(:is(.toast, .ds-toast).show) .wait-mark[data-low] { bottom: 84px; }
+body:has(> #m-view) > .wait-mark[data-low] { bottom: calc(var(--bottom) + 12px); }   /* phone: above the tabs, and above its toast */
+body:has(> #m-view):has(.m-toast.show) > .wait-mark[data-low] { bottom: calc(var(--bottom) + 72px); }
 
 /* A quiet repaint stops every animation in the view for two frames; the shape would blink. */
 #view.quiet .skel { animation: skel-in .3s var(--ease) calc(.16s + var(--age, 0ms)) forwards !important; }
-#view.quiet .skel .skel-say { animation: skel-in .4s var(--ease) calc(2.5s + var(--age, 0ms)) forwards !important; }
 #view.quiet .skel .skel-body i::after { animation: skel-light 2.2s ease-in-out var(--light, 0ms) infinite !important; }
 
 .skel-ghost { position: fixed; z-index: 2; margin: 0; overflow: hidden; pointer-events: none; }
@@ -71,4 +84,5 @@ body:has(.skel:not([data-skel="list"])) .skel[data-skel="list"] .skel-say { disp
 }
 @media (prefers-reduced-motion: reduce) {
   .skel-body i::after, #view.quiet .skel .skel-body i::after { animation: none !important; }
+  .wait-pill::before { animation-duration: 2.4s; }
 }

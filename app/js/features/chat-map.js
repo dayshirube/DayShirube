@@ -84,7 +84,7 @@ function cmapHtml(src) {
   const legend = days.length > 1 ? `<div class="cmap-legend">${days.map((d) => `<span><i style="background:${color(d)}"></i>${esc(/^\d+$/.test(String(d)) ? tr("{0}日目", { 0: d }) : String(d))}</span>`).join("")}</div>` : "";
   const list = m.points.length ? `<ol class="cmap-list">${m.points.map((p, i) => `<li><span class="cmap-no" style="background:${color(p.day)}">${i + 1}</span><span class="cmap-name">${p.time ? `<span class="sub">${esc(p.time)}</span> ` : ""}${esc(p.name || tr("場所"))}${p.note ? `<span class="sub"> — ${esc(p.note)}</span>` : ""}</span><a href="${esc(cmapGmap(p))}" target="_blank" rel="noopener" class="cmap-gmap">${tr("Google マップ")}</a></li>`).join("")}</ol>` : "";
   const moves = m.lines.length ? `<ul class="cmap-list cmap-moves">${m.lines.map((l) => `<li><span class="cmap-line" style="background:${l.color || color(l.day)}"></span><span class="cmap-name">${esc(cmapLineName(l))}${l.label ? `<span class="sub"> — ${esc(l.label)}</span>` : ""}</span><a href="${esc(cmapRoute(l))}" target="_blank" rel="noopener" class="cmap-gmap">${tr("経路")}</a></li>`).join("")}</ul>` : "";
-  return `<div class="cmap">${m.title ? `<div class="cmap-title">${esc(m.title)}</div>` : ""}<div class="cmap-box" data-cmap-src="${esc(src)}"><span class="sub">${tr("地図を読み込んでいます…")}</span></div>${legend}${list}${moves}</div>`;
+  return `<div class="cmap">${m.title ? `<div class="cmap-title">${esc(m.title)}</div>` : ""}<div class="cmap-box" data-cmap-src="${esc(src)}">${loadingNote(tr("地図を読み込んでいます…"))}</div>${legend}${list}${moves}</div>`;
 }
 
 async function cmapDraw(box) {

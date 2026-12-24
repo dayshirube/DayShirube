@@ -5,6 +5,26 @@
 "use strict";
 (() => {
   let seq = 0;
+  // Shows "Loading…" when a press waits and the pack draws nothing itself (js/core/loading.js). It comes with pack-ui.js;
+  // a page without that gets it from here, and the requests already on their way are handed over.
+  const early = new Map(), here = document.currentScript?.src;
+  const wait = (job, o) => {
+    if (typeof loadingWait === "function") return loadingWait(job, o);
+    const settled = () => early.delete(job);
+    early.set(job, o); job.then(settled, settled);
+    return job;
+  };
+  const handOver = () => { for (const [job, o] of early) loadingWait(job, o); early.clear(); };
+  addEventListener("DOMContentLoaded", () => {
+    if (typeof loadingWait === "function") return handOver();
+    if (!here) return;
+    const look = document.createElement("link"), code = document.createElement("script");
+    look.rel = "stylesheet"; look.href = new URL("loading.css", here); code.src = new URL("js/core/loading.js", here);
+    code.onload = handOver;
+    document.head.append(look, code);
+  });
+  const ask = window.fetch;   // answers from outside (permissions: network) are waited for as well
+  window.fetch = (...args) => wait(ask.apply(window, args));
   const waiting = new Map();
   // Owner authentication can take 90 seconds before the store finishes writing.
   // The frame path may include a relay prefix. It only selects a timeout, never permissions.
@@ -20,7 +40,7 @@
   window.DayShirube = Object.freeze({
     call(method, args) {
       const id = ++seq;
-      return new Promise((resolve, reject) => {
+      const job = new Promise((resolve, reject) => {
         const request = { resolve, reject };
         parent.postMessage({ dayshirube: 1, id, method, args }, "*");
         waiting.set(id, request);
@@ -33,6 +53,9 @@
             : "応答がありません"));
         }, ownerSave ? 120000 : 15000);
       });
+      // Calls that wait for the person's answer, or only pass something to the app, are left out.
+      if (/^(ui|chat)\./.test(method) || method === "githubWatch.change") return job;
+      return wait(job, { saving: method === "store.set" });
     },
   });
 })();

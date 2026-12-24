@@ -1,15 +1,23 @@
 /* Loading screens: the shape of what is coming, in place of a "Loading…" line in an empty page.
  *
  * loadingShape(kind) returns the HTML. Three rules keep it calm:
- *   - a fast load shows nothing (the shape fades in after a short wait, the words only when it takes long)
+ *   - a fast load shows nothing (the shape fades in after a short wait, the turning mark and its words a little later)
  *   - one light crosses the whole screen: every bar is timed from where it sits, not from its own start
  *   - the shape melts into the content that replaces it, with no blank frame in between
  * Packs use it through DSUI.loading; inside a pack frame the server adds this file (tools/packs.py frame_file).
- * Repaints while still loading keep the same clock, so the shape does not blink. Styles: loading.css. */
+ * Repaints while still loading keep the same clock, so the shape does not blink. Styles: loading.css.
+ *
+ * loadingWait(job) covers the waits no screen draws (a tab that reads first, a save): when the person pressed something and
+ * nothing on the page says so, a mark comes up. pack-sdk.js and api() (actions.js, mobile.js) pass their calls through it.
+ *
+ * loadingMark draws every turning mark ("Loading…") on top of the page, in the middle of what is loading, so its look and
+ * place do not depend on the shape or on a pack's styles. loadingNote(text) is the same look inside a box that waits. */
 "use strict";
 
 const LOADING_WAVE_MS = 2200;    // one pass of the light; matches skel-light in loading.css
 const LOADING_SETTLED_MS = 500;  // the shape is fully visible from here
+const LOADING_SAY_MS = 800;      // the mark joins the shape
+const LOADING_WAIT_MS = 600;     // a press is answered within this, or loadingWait speaks up
 
 const loadingShape = (() => {
   const bar = (w, cls = "") => `<i${cls ? ` class="${cls}"` : ""} style="--w:${w}"></i>`;
@@ -43,6 +51,36 @@ const loadingShape = (() => {
   return (kind, label = said()) =>
     `<div class="skel" data-skel="${kind}" role="status"><div class="skel-body sk-${kind}" aria-hidden="true">${(Object.hasOwn(SHAPES, kind) ? SHAPES[kind] : SHAPES.rows)()}</div><p class="skel-say"><span>${label}</span></p></div>`;
 })();
+
+const loadingNote = (text) => `<div class="wait-note" role="status"><span class="wait-pill">${text}</span></div>`;
+
+// key: which wait it is. at: { x, y } the middle, in window coordinates, or null for the place of a toast; small: no room for words.
+const loadingMark = (() => {
+  const marks = new Map();
+  return {
+    show(key, text, at, small = false) {
+      let el = marks.get(key);
+      if (!el?.isConnected) {
+        el = document.createElement("div"); el.className = "wait-mark wait-pill"; el.setAttribute("role", "status");
+        el.append(document.createElement("span"));
+        document.body.append(el); marks.set(key, el);
+        if (el.showPopover) { el.popover = "manual"; el.showPopover(); }   // above an open dialog as well
+      }
+      if (el.firstChild.textContent !== text) el.firstChild.textContent = text;
+      el.toggleAttribute("data-small", small); el.toggleAttribute("data-low", !at);
+      el.style.left = at ? `${Math.round(at.x)}px` : ""; el.style.top = at ? `${Math.round(at.y)}px` : "";
+    },
+    hide(key) { marks.get(key)?.remove(); marks.delete(key); },
+    keep(keys, prefix) { for (const key of [...marks.keys()]) if (key.startsWith(prefix) && !keys.has(key)) this.hide(key); },
+  };
+})();
+const LOADING_OVER = "#drawer, dialog, .ds-modal, .m-sheet-bg";   // what lies over the page
+// The part of the window a box can use: on a phone, not under the tabs
+function loadingBox(el) {
+  const r = el && el !== document.body ? el.getBoundingClientRect() : { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+  const tabs = document.querySelector("body > .m-tabs"), floor = tabs?.getClientRects().length && !el?.closest(LOADING_OVER) ? tabs.getBoundingClientRect().top : innerHeight;
+  return { left: Math.max(r.left, 0), right: Math.min(r.right, innerWidth), top: Math.max(r.top, 0), bottom: Math.min(r.bottom, floor), floor };
+}
 
 // A reload: the shape of the screen named in the address, from the first frame until boot.js draws it.
 function startupShape() {
@@ -91,6 +129,55 @@ const loadingChat = (cls) => `<div class="${cls} chat-loading skel" data-skel="c
     el.animate({ opacity: [1, 0] }, { duration: 320, easing: "ease-out", fill: "forwards" }).finished.finally(() => el.remove());
   }
 
+  const rootOf = (el) => el.closest(LOADING_OVER) || el.closest("#view, #m-view") || document.body;
+  // Nothing of the page comes below this: the wait has the rest of the window to itself.
+  function last(el, root, bottom) {
+    for (let at = el; at && at !== root; at = at.parentElement) {
+      for (let next = at.nextElementSibling; next; next = next.nextElementSibling) {
+        const r = next.getBoundingClientRect();
+        if (r.width && r.height && r.top >= bottom - 4 && getComputedStyle(next).position !== "fixed") return false;
+      }
+    }
+    return true;
+  }
+  // Shapes with the same words are one wait: one mark, in the middle of all they cover.
+  let ids = 0, timer = 0; const id = new WeakMap(), numbered = (el) => { if (!id.has(el)) id.set(el, ++ids); return id.get(el); };
+  function say() {
+    const now = performance.now(), groups = new Map(), shown = new Set();
+    if (!live.size) { clearInterval(timer); timer = 0; return loadingMark.keep(shown, "shape"); }
+    for (const [el, s] of live) {
+      const text = el.querySelector(".skel-say")?.textContent.trim(), r = el.getBoundingClientRect();
+      if (!text || now - s.born < LOADING_SAY_MS || !r.width || !r.height) continue;
+      const root = rootOf(el), key = `shape ${numbered(root)} ${text}`, g = groups.get(key);
+      if (!g) groups.set(key, { root, text, low: el, left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      else {
+        if (r.bottom > g.bottom) g.low = el;
+        Object.assign(g, { left: Math.min(g.left, r.left), right: Math.max(g.right, r.right), top: Math.min(g.top, r.top), bottom: Math.max(g.bottom, r.bottom) });
+      }
+    }
+    for (const [key, g] of groups) {
+      const box = loadingBox(g.root);
+      if (!g.root.matches(LOADING_OVER)) box.bottom = box.floor;   // a short page still has the whole window
+      const left = Math.max(g.left, box.left), right = Math.min(g.right, box.right), top = Math.max(g.top, box.top);
+      const wide = g.right - g.left > (box.right - box.left) * .7;
+      const bottom = wide && last(g.low, g.root, g.bottom) ? box.bottom : Math.min(g.bottom, box.bottom);
+      if (bottom - top < 16 || right - left < 16) continue;   // scrolled away
+      const at = { x: (left + right) / 2, y: (top + bottom) / 2 }, over = document.elementFromPoint(at.x, at.y)?.closest(LOADING_OVER);
+      if (over && !g.root.contains(over)) continue;   // something else was opened over it
+      shown.add(key); loadingMark.show(key, g.text, at, right - left < 130);
+    }
+    loadingMark.keep(shown, "shape");
+  }
+  addEventListener("scroll", () => { if (live.size) say(); }, { capture: true, passive: true });
+  addEventListener("resize", () => { if (live.size) say(); });
+
+  // One map, photo or drawing that is the whole page fills the window.
+  function fill(el) {
+    if (el.dataset.skel !== "area" || el.closest(`.panel, .ds-card, ${LOADING_OVER}`)) return;
+    const root = rootOf(el), box = loadingBox(root), r = el.getBoundingClientRect();
+    if (r.width > (box.right - box.left) * .7 && r.height < 200 && last(el, root, r.bottom)) Object.assign(el.style, { borderRadius: "16px", height: `${Math.max(126, Math.round(box.floor - r.top - 24))}px` });
+  }
+
   function sync() {
     if (!found.length && !live.size) return;
     const now = performance.now(), gone = [];
@@ -102,11 +189,62 @@ const loadingChat = (cls) => `<div class="${cls} chat-loading skel" data-skel="c
       const s = { kind, born, screen: screen(), parent: el.parentElement, width: innerWidth };
       live.set(el, s);
       el.style.setProperty("--age", `${Math.round(born - now)}ms`);
-      place(el, s); light(el, now);
+      fill(el); place(el, s); light(el, now);
       el.addEventListener("animationend", (e) => { if (e.target === el) place(el, s); });
     }
+    if (live.size) timer ||= setInterval(say, 100);
+    say();
     if (reduce.matches) return;
     for (const [el, s] of gone) if ((s.screen === screen() || !s.screen) && now - s.born > LOADING_SETTLED_MS && ![...live.values()].some((x) => x.parent === s.parent)) melt(el, s);
   }
   new MutationObserver(sync).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+/** Passes a request through and shows a small mark while the person waits for it. Work nobody pressed for (a poll) stays silent.
+ * o.saving: say "Saving…". o.inPack: count only presses inside the open screen, not in the chat or the menu beside it. */
+const loadingWait = (() => {
+  const INSIDE = "#view, #drawer, dialog, .ds-modal, #m-view, .m-sheet, .m-toast", SHOWN = ".skel, .motion-loading, .motion-spinner, .ds-refresh[aria-busy=true]";
+  const LINK_MS = 300, PRESS_MS = 1200;   // requests this close to each other, or to the press, belong to the same wait
+  let pressed = Infinity, inside = false;   // Infinity: the first request of a page counts, however late its scripts came
+  let since = 0, ended = -Infinity, saving = false, timer = 0;
+  const jobs = new Set();
+  const press = (e) => {
+    if (e.type === "keydown" && (e.key !== "Enter" || e.isComposing)) return;
+    pressed = performance.now(); inside = !!e.target.closest?.(INSIDE);
+  };
+  for (const type of ["click", "change", "submit", "drop", "keydown"]) addEventListener(type, press, { capture: true, passive: true });
+
+  addEventListener("hashchange", () => {   // moving to a screen waits for that screen, no longer for the one before
+    pressed = performance.now(); inside = true; jobs.clear(); ended = -Infinity; hide();
+  });
+
+  const say = (text) => window.DSUI?.t ? DSUI.t(text) : typeof tr === "function" ? tr(text) : text;
+  const told = () => [...document.querySelectorAll(SHOWN)].some((el) => el.getClientRects().length && (window.DayShirube || el.closest(INSIDE)));
+  function hide() {
+    clearInterval(timer); timer = 0;
+    loadingMark.hide("wait");
+  }
+  function look() {
+    const now = performance.now();
+    if (!jobs.size && now - ended >= LINK_MS) return hide();
+    if (!jobs.size || now - since < LOADING_WAIT_MS) return;
+    if (told()) return loadingMark.hide("wait");
+    if (saving) return loadingMark.show("wait", say("保存中…"), null);   // the page stays readable: beside the place of its toast
+    const over = [...document.querySelectorAll("dialog:modal, .ds-modal, .m-sheet")].filter((el) => el.getClientRects().length).pop();
+    const box = loadingBox(over || document.querySelector(window.DayShirube ? "body" : "#view, #m-view"));
+    if (!over) box.bottom = box.floor;
+    loadingMark.show("wait", say("読み込み中…"), { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
+  }
+  return (job, o = {}) => {
+    const now = performance.now(), linked = jobs.size > 0 || now - ended < LINK_MS;
+    pressed = Math.min(pressed, now);
+    if (!linked && (now - pressed > PRESS_MS || o.inPack && !inside)) return job;
+    if (!linked) since = now;
+    saving = !!o.saving;
+    jobs.add(job);
+    timer ||= setInterval(look, 100);
+    const done = () => { if (jobs.delete(job)) ended = performance.now(); };
+    job.then(done, done);
+    return job;
+  };
 })();

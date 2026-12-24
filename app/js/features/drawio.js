@@ -51,7 +51,7 @@ async function drawioEdit() {
   let rev = cur.drawio.rev, ready = false, exitAfter = false, pendingXml = "";
   const qs = new URLSearchParams({ embed: "1", proto: "json", configure: "1", spin: "1", saveAndExit: "1", noExitBtn: "0", libraries: "1", lang: uiLanguage === "en" ? "en" : "ja", ui: "kennedy", dark: document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) ? "1" : "0" });
   const dlg = document.createElement("dialog"); dlg.className = "drawio-edit";
-  dlg.innerHTML = `<div class="drawio-edit-wait sub">${tr("draw.io のエディタを読み込んでいます…")}</div><iframe title="draw.io" src="${DRAWIO_EMBED}/?${qs}" allow="clipboard-read; clipboard-write"></iframe>`;
+  dlg.innerHTML = `<div class="drawio-edit-wait sub">${loadingNote(tr("draw.io のエディタを読み込んでいます…"))}</div><iframe title="draw.io" src="${DRAWIO_EMBED}/?${qs}" allow="clipboard-read; clipboard-write"></iframe>`;
   document.body.appendChild(dlg);
   const frame = $("iframe", dlg), wait = $(".drawio-edit-wait", dlg);
   const post = (msg) => frame.contentWindow?.postMessage(JSON.stringify(msg), DRAWIO_EMBED);

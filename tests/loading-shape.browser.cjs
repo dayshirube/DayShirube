@@ -25,10 +25,10 @@ const launch = require("./browser-launch.cjs");
         if (shape) {
           const opacity = +getComputedStyle(shape).opacity;
           if (opacity < window.seen.last - .05) window.seen.dips++;   // a repaint must not blink
-          const said = shape.querySelector(".skel-say").getAnimations()[0];
-          if (said?.currentTime < 2300 + (parseFloat(shape.style.getPropertyValue("--age")) || 0) && +getComputedStyle(said.effect.target).opacity > 0) window.seen.early++;
+          window.seen.start ||= performance.now();
+          if (document.querySelector(".wait-mark") && performance.now() - window.seen.start < 700) window.seen.early++;
           window.seen.last = opacity; window.seen.most = Math.max(window.seen.most, opacity);
-        } else window.seen.last = 0;
+        } else window.seen.last = window.seen.start = 0;
         if (ghost) window.seen.ghosts++;
         requestAnimationFrame(look);
       };
@@ -57,7 +57,7 @@ const launch = require("./browser-launch.cjs");
     await page.evaluate(() => { for (let i = 0; i < 4; i++) setTimeout(() => render(false), i * 60); });   // repaints while loading
     await page.waitForTimeout(350);
     assert.equal(await page.evaluate(() => window.seen.dips), 0, "a repaint keeps the shape on screen");
-    assert.equal(await page.evaluate(() => window.seen.early), 0, "no words in the first seconds");
+    assert.equal(await page.evaluate(() => window.seen.early), 0, "no words at first");
     await page.locator(".docs-library-panel").waitFor();
     const after = await page.locator(".docs-library-panel").boundingBox();
     for (const side of ["x", "y", "width"]) assert.ok(Math.abs(before[side] - after[side]) < 6, `${side}: ${before[side]} → ${after[side]}`);
@@ -90,7 +90,7 @@ const launch = require("./browser-launch.cjs");
     await page.locator("#view .skel").first().waitFor();
     assert.equal(await page.locator("#view .skel").count(), 2);
     await page.waitForFunction(() => {
-      const said = [...document.querySelectorAll("#view .skel-say")].filter((el) => el.getClientRects().length);
+      const said = [...document.querySelectorAll(".wait-mark")];
       return said.length === 1 && getComputedStyle(said[0]).opacity === "1";   // once, not beside every shape
     });
     const off = await page.evaluate(() => {

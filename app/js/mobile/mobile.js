@@ -42,7 +42,14 @@ const M = {
 };
 M.chat = { sid: M.chat.sid || null, agent: M.chat.agent || null, effort: M.chat.effort || "", speed: M.chat.speed || "", model: M.chat.model || "" };
 
-async function api(path, body) {
+// Tasks, memos and documents: a press that waits for the answer shows "Loading…" or "Saving…" unless the screen draws it
+// (loadingWait in loading.js). The chat has marks of its own.
+const M_WAIT = /^\/?api\/(task|status|memos?|docs|md|daily|review-quick|overdue)(\/|\?|$)/;
+function api(path, body) {
+  const job = apiAnswer(path, body);
+  return M_WAIT.test(path) ? loadingWait(job, { inPack: true, saving: !!body }) : job;
+}
+async function apiAnswer(path, body) {
   path = path.replace(/^\//, "");   // m.html からの相対にする（外からの入口は /<接続口>/m.html の下にあるので、/api/… だと Relay 自体に行ってしまう）
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1" }, body: JSON.stringify(body) } : { cache: "no-store", headers: { "X-Focus": "1" } });
   if (r.status === 401 && location.port !== "8765") { mcache.drop(); location.href = "pair"; throw new Error(tr("端末が登録されていません")); }   // 外からの入口（tools/remote.py）で鍵が無効になったとき

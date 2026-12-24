@@ -60,7 +60,7 @@ window.TravelBook = (() => {
     const d = M.photo(t);
     let image = d?.custom ? d.url : "";
     if (d && !d.custom) {
-      const res = await fetch(d.url);
+      const res = await loadingWait(fetch(d.url));
       if (!res.ok) throw Error(tr("表紙画像を読み込めませんでした。もう一度お試しください。"));
       const blob = await res.blob();
       image = await new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=reject; reader.readAsDataURL(blob); });

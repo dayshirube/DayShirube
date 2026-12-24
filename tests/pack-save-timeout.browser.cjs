@@ -15,7 +15,7 @@ const launchChromium = require("./browser-launch.cjs");
     await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
     await page.route("**/*", route => {
       const file = new URL(route.request().url()).pathname;
-      if (["/pack-sdk.js", "/pack-ui.js", "/js/core/pack-frame.js"].includes(file))
+      if (["/pack-sdk.js", "/pack-ui.js", "/js/core/pack-frame.js", "/js/core/loading.js", "/loading.css"].includes(file))
         return route.fulfill({ path: path.join(__dirname, "../app", file) });
       const body = file === "/" ? `<script src="/js/core/pack-frame.js"></script>
         <script>
