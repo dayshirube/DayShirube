@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 _ROUTINES = None
+_ADVISORY_SCAN = 0.0
 ROUTINE_NOTE = (
     "\n\n---\nこの依頼は、本人が「設定 → 自動」で入れた自動の仕事として始まりました。本人は画面の前にいないので、質問で止まらず、"
     "決められることはおすすめで進めてください。許可が下りない操作は飛ばし、できなかったことを最後に書いてください。"
@@ -10,9 +11,10 @@ ROUTINE_NOTE = (
 
 
 def _routine_items() -> list[dict]:
+    import advisory_review
     import packs
     return [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
-            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []]
+            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []] + advisory_review.items(APP, GEN)
 
 
 def _routine_agent(cfg: dict) -> str:
@@ -33,13 +35,21 @@ def _routine_launch(item: dict, cfg: dict, message: str) -> str:
         raise ValueError("パックの利用状態が変わりました")
     agent = _routine_agent(cfg)
     title = f"{item['pack_name']}: {item['title']}"[:60]
+    advisories = None
+    if item["key"] == "core/advisories":
+        import advisory_review
+        advisories = advisory_review.pending(GEN)
+        message += advisory_review.message(APP, advisories)
     # Nobody is there to answer a card: Claude's own check decides, and what it would ask about is refused.
     claude = is_claude_agent(agent)
     job = chat_start(message + ROUTINE_NOTE, None, cfg["model"] or None, "auto-deny" if claude else "auto", title=title,
                      agent=agent, effort=cfg["effort"] or None, ask=False, local_controls=claude)
     with _CHAT_LOCK:
         if job in CHAT_JOBS:
-            CHAT_JOBS[job]["routine_owner"] = item["pack"]
+            if advisories is None:
+                CHAT_JOBS[job]["routine_owner"] = item["pack"]
+            else:   # the core's own work: no pack to stop it with
+                CHAT_JOBS[job]["advisories"] = advisories
     return job
 
 
@@ -61,6 +71,12 @@ def _routine_watch(job_id: str | None) -> dict | None:
     if not job["done"]:
         return None
     state, text = _chat_request_result(job)
+    if state == "done" and job.get("advisories"):
+        import advisory_review
+        try:
+            advisory_review.record(APP, GEN, text, job["advisories"])
+        except (OSError, ValueError) as ex:
+            state, text = "failed", str(ex)
     return {"state": {"done": "done", "interrupted": "stopped"}.get(state, "failed"), "error": text[:300] if state == "failed" else "",
             "session": job.get("session")}
 
@@ -117,6 +133,17 @@ def routines_action(req: dict) -> dict:
     return routines_status()
 
 
+def _advisory_scan() -> None:
+    """Keep the daily scan fresh without a screen open. deps_status() asks the net only when the last one is a day old."""
+    import time
+    import advisory_review
+    global _ADVISORY_SCAN
+    item = next(iter(advisory_review.items(APP, GEN)), None)
+    if item and time.time() - _ADVISORY_SCAN > 3600 and routines_obj().config(item)["on"]:
+        _ADVISORY_SCAN = time.time()
+        deps_status()
+
+
 def routines_loop() -> None:
     """Runs inside serve. One server per workspace starts the work."""
     import time
@@ -127,6 +154,7 @@ def routines_loop() -> None:
             time.sleep(60)   # first: the app has just started
             try:
                 if not local_off("routines"):
+                    _advisory_scan()
                     routines_obj().tick(ready=_routine_ready)
                 last = ""
             except Exception as ex:
@@ -166,5 +194,5 @@ def routines_cli(args: list[str]) -> int:
         state = "依頼文が変わったため停止中" if x["changed"] else "オン" if x["on"] else "オフ"
         ai = "・".join(filter(None, (x["agent"], x["model"], x["effort"]))) or "AI は自動"
         print(f"{x['key']}  {x['pack_name']}: {x['title']}  [{state}] {when} {x['at']} 以降  {ai}"
-              + (f"  次: {x['next']}" if x["next"] else "") + (f"  前回: {x['last']['state']} {x['last']['at']} {x['last']['error']}" if x["last"] else ""))
+              + ("  今は対象なし" if x["idle"] else "") + (f"  次: {x['next']}" if x["next"] else "") + (f"  前回: {x['last']['state']} {x['last']['at']} {x['last']['error']}" if x["last"] else ""))
     return 0

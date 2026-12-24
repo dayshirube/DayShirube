@@ -143,7 +143,8 @@ def _write(path: Path, value: dict) -> None:
 
 
 class Routines:
-    """items: callable returning [{key, pack, pack_name, official, **declared}] of the packs in use."""
+    """items: callable returning [{key, pack, pack_name, official, **declared}] of the packs in use.
+    An item of the core may have needed(): False means that there is nothing to do now, so no AI is started."""
 
     def __init__(self, root: Path, items, is_workday, launch, watch):
         self.root, self.items, self.is_workday = Path(root), items, is_workday
@@ -208,6 +209,10 @@ class Routines:
         except (OSError, UnicodeError):
             return False
 
+    @staticmethod
+    def idle(item: dict) -> bool:
+        return bool(item.get("needed")) and not item["needed"]()
+
     def _turn(self, cfg: dict, now: dt.datetime) -> dt.date:
         """The turn a run started now would be for."""
         return slot({**cfg, "since": None}, now, self.is_workday) or now.date()
@@ -264,7 +269,7 @@ class Routines:
                         state[key] = {"slot": day.isoformat(), "day": now.date().isoformat(), "state": "made", "tries": 0,
                                       "at": now.isoformat(timespec="seconds"), "session": None, "error": ""}
                         continue
-                    if not ready(cfg):
+                    if self.idle(item) or not ready(cfg):   # idle: looked at again later the same day
                         continue
                     self._launch(item, cfg, state, day, now, "auto")
                     started = key
@@ -275,6 +280,8 @@ class Routines:
 
     def run(self, key: str, now: dt.datetime | None = None) -> None:
         now, item = now or dt.datetime.now(), self.get(key)
+        if self.idle(item):
+            raise ValueError("今は対象がありません")
         with LOCK:
             state = _read(self.state_path)
             if self._collect({key: item}, state, now):
@@ -295,6 +302,7 @@ class Routines:
             last = state.get(item["key"])
             out.append({**{k: item[k] for k in ("key", "pack", "pack_name", "title", "note", "ask", "official")}, **cfg,
                         "made": self.made(item, now.date(), self._turn(cfg, now)) is True,
+                        "idle": self.idle(item),
                         "next": next_run(cfg, now, self.is_workday) if cfg["on"] and not cfg["changed"] else None,
                         "last": {k: last.get(k) for k in ("state", "at", "error", "session")} if last else None})
         return out
