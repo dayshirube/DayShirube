@@ -1,1 +1,0 @@
-- Remove the theme toggle from the desktop top bar. Choose light, dark, or system appearance in Settings.

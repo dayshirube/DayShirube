@@ -1,1 +1,0 @@
-- Add project settings for registration, names, colors, and work folders, and show project colors in the top picker.

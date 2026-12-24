@@ -5,6 +5,23 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- Remove the theme toggle from the desktop top bar. Choose light, dark, or system appearance in Settings.
+- 整理直後の個人用スキルでも週次の自動最適化を開始でき、候補がない週は AI を使わず端末内で点検するようにした。
+- スキルの長さ・重複・注意点を点検し、希望する人は会話の手直し推定と、比較試験を通った個人用手順書の整理・復元を使えるようにした。
+- チャットの「スキルの評価（任意）」の見出しを1行に収め、幅が足りないときはスキル名を省略表示するようにしました。
+- PCで画面を2列・3列に並べたとき、見出しの6点のつまみをドラッグするか左右キーで列を移動できます。画面ごとの幅を保ち、並び順を覚えます。
+- AI秘書の共通ルールを業務ごとに分け、朝の計画作成で日誌の書式を最後まで読み込むようにしました。
+- Add project settings for registration, names, colors, and work folders, and show project colors in the top picker.
+- Replace the desktop project chips with one cross-screen project picker and a clear button.
+- Mac 版の全画面表示で、上端中央の短い線にマウスを合わせると、検索バーがウィンドウの閉じるボタンや列の切り替えと重ならない位置に開くようにしました。
+- 鍵のファイルを読む前の確認で、プログラムの中の `self.key`・`event.key` のような書き方を、その名前のファイルが実在しないときは鍵のファイルと数えないようにしました。
+- 資料とチャットの図の上に並ぶ操作（編集・戻る・別のタブで開く・画像をコピーなど）をアイコンだけにし、本文に使える幅を広げました。名前はマウスを乗せると出ます。
+- 設定・パック・秘密の保管庫で、行ごとに並ぶ編集・外す・コピー・表示・試聴などの操作をアイコンだけにしました。名前はマウスを乗せると出ます。
+- 開発資料とAIの操作案内を機能ごとに分け、並行作業で共通の変更履歴がぶつかるのを防ぎました。資料のリンクと目次も自動で検査します。
+- 資料の上部で、ファイルの場所の文字を押すとパスをコピーできるようにしました。まぎらわしかった2つ目のコピーのアイコンをなくし、資料のコピーと書き出しはアイコンだけにしました。
+- チャットの構成図で、日本語の部品名や表示名の省略を受け取れるようにしました（「手順の説明は scene 内に書きます」と出て図が見えないことがありました）。図・比較・流れ・数字などは、返事の全体を待たず、その部分を書き終えた時点でプレビューになります。地図と操作できる画面は、これまでどおり返事が終わってから出ます。
+- チャットの返事が止まった理由（黄色の表示）が、別の会話から戻っても元の場所に残るようにしました。Codex が鍵のファイルを読むか確かめるとき、許可カードを出さずに返事が止まることがある不具合も直しました。
+- PCで画面を並べたとき、チャットの左の矢印を押しても会話が見えない不具合を修正。列の幅に合わせて一覧をチャットの左か上に表示します。
 - Make chat approval and edit-check tests independent of local sandbox directories and filesystem timestamp precision.
 - Prevent Windows background Git backups from blocking memo saves and delaying responses to paired phones.
 - Keep Windows PC load monitoring and phone connections active after closing the window, with reopening and exit available from the notification area.
