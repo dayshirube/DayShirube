@@ -28,7 +28,13 @@ DayShirube is licensed under the MIT License. It bundles the third-party softwar
 | `app/assets/human/`（人体モデル） | [MakeHuman Team](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) | [CC0 1.0 Universal](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) | 三角形への分割と数値の圧縮 |
 | `packs/wardrobe/assets/`（見本の服と人物） | DayShirube がこのパックのために生成した画像 | 本体と同じ | なし |
 
-エネルギーマップが、頼まれたときに提供元から取り込むデータ（配布物には入っていません）の出典と条件は、`packs/energy-atlas/README.md` の「データの出典」にあります。
+### 画面例の出典と加工
+
+- `packs/travel-planner/docs/overview.jpg` は上表の3都市、`album.jpg` は京都とソウル、`plan.jpg` はリスボンの写真を画面の枠に合わせて切り抜き・縮小しました。Basile Morin の京都の写真部分は加工後も [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) です。日程の地図には [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) のデータ（ODbL）を使い、訪問先と経路を重ねています。
+- `packs/energy-atlas/docs/` の図は DayShirube が公開資料を集計・加工して作成しました。元の統計ファイルは同梱せず、以下の画面例に集計結果を掲載しています。各資料のURLは [エネルギーマップの出典一覧](packs/energy-atlas/README.md) に記載しています。
+  - `energy.png` は資源エネルギー庁「総合エネルギー統計」（[e-Stat](https://www.e-stat.go.jp/terms-of-use)）、`lands.png` は [UNdata](https://data.un.org/Host.aspx?Content=UNdataUse) Energy Balances、[Ember](https://ember-energy.org/data/yearly-electricity-data/)、[世界銀行](https://data.worldbank.org/indicator/SP.POP.TOTL) の値を使用。後二者は [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+  - `world.png` は Ember の統計を上表の Natural Earth の地図に表示。日本の地域図は上表の国土交通省の行政区域データを加工。地区別の価格（`power.png`）は[日本卸電力取引所（JEPX）](https://www.jepx.jp/)の約定価格を使用。
+  - `town.png`、`noshiro.png` は資源エネルギー庁、環境省、総務省の公開資料や [Geolonia 住所データ](https://github.com/geolonia/japanese-addresses)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使用。`wind.png`、`wind-akita.png`、`roof.png`、`roof-yokohama.png` は上表の環境省 REPOS の陸上風況・建物系太陽光と設備情報を集計・可視化しました。
 
 ## Windows 単体用 ZIP のランタイム
 
