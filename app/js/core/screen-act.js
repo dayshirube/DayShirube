@@ -15,7 +15,9 @@
   const norm = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const cut = (s, n = 160) => { s = norm(s); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const visible = (el) => G.shown(el) && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : true);
+  // Offscreen drawers retain their layout boxes while closed.
+  const visible = (el) => G.shown(el) && !el.closest('[role="dialog"][aria-hidden="true"], [aria-modal="true"][aria-hidden="true"]')
+    && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : true);
   let refs = [];
   const filled = new Map();   // field -> { name, from }: its value before the AI first typed there
 
