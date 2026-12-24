@@ -70,12 +70,10 @@ class ReadingLog(unittest.TestCase):
         key = self.change("add", title="耳で聴く物語")["books"][0]["id"]
         book = self.change("log", id=key, date=self.yesterday)["books"][0]
         self.assertEqual((book["status"], book["page"], book["totalPages"]), ("reading", 0, None))
-        self.change("edit", id=key, author="筆者", totalPages=60, color="slate",
-                    pressReviews=[{"source": "架空新聞", "date": "2024-01-02", "link": "http://insecure"}])
+        self.change("edit", id=key, author="筆者", totalPages=60, color="slate")
         book = self.change("edit", id=key, author="", totalPages=None)["books"][0]
         self.assertEqual((book["title"], book["author"], book["totalPages"], book["color"]),
                          ("耳で聴く物語", "", None, "slate"))
-        self.assertEqual(book["pressReviews"], [{"source": "架空新聞", "reviewer": "", "date": "2024-01-02", "link": ""}])
         self.change("log", id=key, date=self.today, finished=True)
         book = self.change("log", id=key, date=self.today, note="もう一度聴きたい")["books"][0]
         self.assertEqual((book["status"], len(book["sessions"]), book["finishes"]), ("finished", 3, [self.today]))
@@ -164,7 +162,7 @@ class ReadingLog(unittest.TestCase):
         self.change("cover", id=key, coverData=PNG)
         self.assertEqual((self.book(key)["cover"], tasks.reading_log_covers()["covers"][key]), (1, PNG))
         with patch("reading_books.fetch_cover", return_value=PNG):
-            other = self.change("add", title="表紙のある本", coverUrl="https://cover.openbd.jp/x.jpg")["books"][1]
+            other = self.change("add", title="表紙のある本", coverUrl="https://covers.openlibrary.org/b/id/2-M.jpg")["books"][1]
         self.assertEqual(other["cover"], 1)
         for bad in ("data:image/png;base64,AAAA", "data:image/gif;base64,R0lGOD", "x" * 10):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
@@ -200,7 +198,6 @@ class ReadingLog(unittest.TestCase):
         invalid = [
             {"action": "add", "title": "   "}, {"action": "add", "title": "本", "color": []},
             {"action": "add", "title": "本", "isbn": "12345"},
-            {"action": "add", "title": "本", "pressReviews": [{"source": ""}]},
             {"action": "edit", "id": key, "totalPages": 10},
             {"action": "goal", "goal": True}, {"action": "goal", "goal": 8},
             {"action": "log", "id": key, "date": "2025-02-29"},

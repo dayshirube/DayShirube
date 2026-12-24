@@ -91,7 +91,6 @@
 .rl-ed-candidate > span { display: grid; gap: 1px; min-width: 0; }
 .rl-ed-candidate b { font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
 .rl-ed-candidate small { color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); }
-.rl-ed-candidate .rl-ed-candidate-press { color: light-dark(#7a5a1e, #e5c98d); }
 .rl-ed-source { margin: 4px 0 0 !important; color: var(--ink-3); font-size: calc(10px * var(--fs, 1)); text-align: end; }
 .rl-ed-picked { display: flex; align-items: center; gap: 6px; color: var(--rl-green, #35634f); font-size: calc(12px * var(--fs, 1)); font-weight: 600; }
 .rl-ed-cover-tools { display: grid; justify-items: center; gap: 2px; }

@@ -35,7 +35,7 @@ def _rl_normalize(state):
     """古い形の本棚（finishedOn・reviewedOn）を今の形にそろえる。読むたびに行い、保存時にそのまま書く。"""
     state.setdefault("goalRev", 0)
     for book in state["books"]:
-        for key, value in (("isbn", ""), ("publisher", ""), ("published", ""), ("pressReviews", []),
+        for key, value in (("isbn", ""), ("publisher", ""), ("published", ""),
                            ("cover", 0), ("upNext", False), ("quotes", []), ("rev", 0), ("author", ""),
                            ("intention", ""), ("totalPages", None), ("color", "pine")):
             book.setdefault(key, value)
@@ -131,20 +131,6 @@ def _reading_log_pages(value, *, total=False):
     return value
 
 
-def _rl_reviews(value):
-    if not isinstance(value, list) or len(value) > 10:
-        raise ValueError("書評の掲載を確認してください")
-    out = []
-    for item in value:
-        if not isinstance(item, dict) or not isinstance(item.get("source"), str) or not item["source"].strip():
-            raise ValueError("書評の掲載を確認してください")
-        link = item.get("link") or ""
-        out.append({"source": item["source"].strip()[:80], "reviewer": str(item.get("reviewer") or "").strip()[:120],
-                    "date": str(item.get("date") or "")[:10],
-                    "link": link if isinstance(link, str) and link.startswith("https://") and len(link) <= 500 else ""})
-    return out
-
-
 def _reading_log_metadata(book, req):
     fields = (("title", "書名", 240), ("author", "著者名", 240), ("intention", "読みたい理由", 1000),
               ("publisher", "出版社", 120), ("published", "出版年", 10))
@@ -158,8 +144,6 @@ def _reading_log_metadata(book, req):
         if raw and not isbn:
             raise ValueError("ISBN は10桁か13桁で入力してください")
         book["isbn"] = isbn
-    if "pressReviews" in req or "pressReviews" not in book:
-        book["pressReviews"] = _rl_reviews(req.get("pressReviews") or [])
     color = req.get("color", book.get("color", "pine"))
     if color not in _RL_COLORS:
         raise ValueError("表紙の色を選んでください")
