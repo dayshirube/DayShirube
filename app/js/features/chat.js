@@ -1321,7 +1321,7 @@ function limitMeter(L, showRefresh = true) {
 function chatLimitRefreshButton(agent) {
   const codex = clIsCodex(agent), busy = codex ? codexChatLimits(agent).busy : CHAT_LIMITS.claudeBusy;
   const hint = codex ? tr("この PC の Codex の使用量の記録を読み直す") : tr("使用量を取り直す（Haiku に一言だけ聞く）");
-  return `<button class="lim-refresh" data-lim-refresh="${agent}" title="${hint}"${busy ? " disabled" : ""}>${busy ? tr("取得中…") : tr("↻ 更新")}</button>`;
+  return iconBtn(busy ? '<span class="motion-spinner" aria-hidden="true"></span>' : I.refresh, busy ? tr("取得中…") : tr("更新"), `data-lim-refresh="${agent}"${busy ? " disabled" : ""}`, { cls: "sm lim-refresh", tip: busy ? "" : hint });
 }
 function setClaudeLimits(limits) {
   CH.limits = limits;
@@ -1692,7 +1692,9 @@ function chatPickHtml(name, val, opts, { attr = "data-chat-pick-opt", disabled =
   const label = tr(chatPickShort(cur[1]));
   const descriptions = notes || k.note;
   return pickHtml({ cap: tr(k.cap), icon: k.icon, label, hot: (name === "speed" && cur[0] === "fast") || (name === "mode" && ["auto", "auto-deny", "allow-all", "unrestricted"].includes(cur[0])),
-    bare: name === "mode" || name === "speed", short: name === "mode" ? chatModeShort(cur) : "", ariaLabel: name === "speed" ? `${tr(k.cap)}: ${label}` : "", capHidden: name === "model", disabled, tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
+    bare: name === "mode" || name === "speed", short: name === "mode" ? chatModeShort(cur) : "", ariaLabel: name === "mode" ? "" : `${tr(k.cap)}: ${label}`, capHidden: true, disabled,
+    cls: !val && (name === "model" || name === "effort") ? "at-default" : "",   // the icon alone until something else is picked
+    tip: `${tr(k.cap)}: ${label}|${tr(descriptions[cur[0]] || k.cap + "を選ぶ")}`,
     groups: [{ h: tr(k.cap), items: opts.map(([v, l]) => ({ attrs: `${attr}="${name}" data-v="${esc(v)}"`, name: tr(chatPickShort(l)), note: descriptions[v] ? tr(descriptions[v]) : "", on: v === val })) }] });
 }
 // Claude without confirmations: explained and confirmed on every pick, and kept for this conversation only

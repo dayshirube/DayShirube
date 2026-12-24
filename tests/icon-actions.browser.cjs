@@ -67,10 +67,21 @@ const launchChromium = require('./browser-launch.cjs');
       return route.fulfill({ json: q.has('session') ? { history: [{ role: 'user', text: 'Show' },
         { role: 'assistant', text: ['```mermaid', 'flowchart LR', '  A[Start] --> B[Done]', '```', '', '```map', map, '```'].join('\n') }] }
         : { sessions: [{ id: sid, cwd: '/tmp', agent: 'codex', title: 'Icons' }],
-          agents: [{ id: 'codex', label: 'Codex', ok: true, models: [['', 'Default']], modes: [['auto', 'Auto']] }], cli: true } });
+          agents: [{ id: 'codex', label: 'Codex', ok: true, models: [['', 'Default'], ['big', 'Big model']], modes: [['auto', 'Auto']] }], cli: true } });
     });
     await page.goto(origin + '/#/chat');
     await page.reload();
+    // Model stays an icon while it is the default, and shows the name once another one is picked
+    const model = page.locator('.chat-ctl > .chat-pick').filter({ has: page.locator('[data-chat-pick-opt="model"]') });
+    const shown = () => model.locator('[data-chat-pick] b').evaluate((el) => el.getBoundingClientRect().width > 10);
+    assert.equal(await shown(), false);
+    assert.equal(await model.locator('[data-chat-pick]').getAttribute('aria-label'), 'モデル: 既定');
+    assert.match(await model.locator('[data-chat-pick]').getAttribute('data-tip'), /^モデル: 既定\|./);
+    await model.locator('[data-chat-pick]').click();
+    await model.locator('[data-v="big"]').click();
+    await page.waitForFunction(() => CH.model === 'big');
+    assert.equal(await shown(), true);
+    await iconOnly(page.locator('[data-lim-refresh]'), '更新');
     const mm = page.locator('.chat-md .cpv').filter({ has: page.locator('code.language-mermaid') });
     await mm.locator('.cpv-mm svg').waitFor();
     await iconOnly(mm.locator('[data-cpv-img]'), '画像をコピー');

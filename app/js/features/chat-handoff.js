@@ -49,7 +49,7 @@ function chatHandoffBarHtml() {
   const agent = chatNextAgent(); if (!agent) return "";
   const P = CH.panes[CH.ap];
   return `<div class="chat-next-agent">${I.chat}<span>${tr("次の発言から")} <b>${esc(chatHandoffLabel(agent))}</b> ${tr("が続けます。これまでの流れは自動で伝えます{0}", { 0: P.next.note ? tr("（メモを手直し済み）") : "" })}</span>
-    <span class="memo-spacer"></span><button type="button" class="btn sm" data-chat-handoff-note ${chatLocked() ? "disabled" : ""}>${tr("メモを見る・直す")}</button><button type="button" class="btn sm" data-chat-handoff-cancel>${tr("やめる")}</button></div>`;
+    <span class="memo-spacer"></span><button type="button" class="btn sm" data-chat-handoff-note ${chatLocked() ? "disabled" : ""}>${tr("メモを見る・直す")}</button>${closeBtn("data-chat-handoff-cancel", { label: "やめる" })}</div>`;
 }
 
 function chatPickAgent(agent) {

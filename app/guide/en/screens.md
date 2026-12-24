@@ -2,7 +2,7 @@
 
 Move the pointer to the left edge for the sidebar, or to the top edge for search and settings. Rest it on the right edge to see what the AI is running and which conversations finished today; press one to open it. Tasks and plans changed on screen stay under "Recent changes" for 7 days, and Undo takes them back one at a time. Changes the AI made by operating the screen are marked "By AI". Similar screens share one place, and you switch between them at the top (for example Week / Month / Long term).
 
-Use **Project** in the top bar to keep the same filter as you move between screens. Select **×** to show everything again.
+Choose a project from the folder icon in the top bar to keep the same filter as you move between screens. Select **×** to show everything again.
 
 In full screen on Mac, hover over the short line at the top center to show the search bar. In split view, the column controls stay above the search bar.
 

@@ -282,7 +282,8 @@ function renderProjectFilter() {
     attrs: `data-proj="${esc(p.id)}" style="--pc:${esc(p.color)}"`, name: p.name || p.short || p.id, on: state.proj.has(p.id),
   }))];
 
-  slot.innerHTML = pickHtml({ cap, capHidden: true, label, icon: "folder", title: hint, ariaLabel: hint,
+  // Nothing selected: the folder alone. A selection shows its name.
+  slot.innerHTML = pickHtml({ cap, capHidden: true, label, icon: "folder", title: hint, ariaLabel: hint, cls: all ? "at-default" : "",
     down: true, hot: !all, multiple: true, groups: [{ items }] }) +
     (all ? "" : `<button type="button" class="icon-btn project-filter-clear" data-proj="" aria-label="${esc(tr("絞り込みを解除"))}" title="${esc(tr("絞り込みを解除"))}">${I.x}</button>`);
   const trigger = $("[data-chat-pick]", slot);

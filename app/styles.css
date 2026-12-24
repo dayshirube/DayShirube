@@ -526,7 +526,6 @@ h2 .count { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(-
   .topbar { padding-inline: 12px; column-gap: 6px; }
   .topbar .search { min-width: 0; }
   .topbar .add-btn { flex: none; width: 34px; height: 34px; justify-content: center; padding: 0; }
-  .topbar .add-btn span { display: none; }
 }
 
 .g-proj { display: flex; align-items: center; gap: 6px; } .g-proj svg { width: 15px; height: 15px; color: var(--ink-2); }
@@ -806,7 +805,7 @@ dialog.ask-ok .btn.danger { background: var(--critical-soft); font-weight: 600; 
 .timeline.tl-past-day .tl-block { opacity: .85; }
 
 /* ---------- タスクの追加ボタン ---------- */
-.add-btn { flex: none; }
+.add-btn { flex: none; width: 38px; height: 38px; justify-content: center; padding: 0; }
 .add-btn[hidden] { display: none; }
 .add-btn svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 
@@ -1665,6 +1664,9 @@ dialog.ask label.chat-bot-resume { display: flex; align-items: flex-start; gap: 
 .chat-pick-opt svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .chat-actions .chat-action-icon { width: 36px; height: 36px; justify-content: center; padding: 0; border-radius: 12px; }
 /* アイコンだけのボタン（名前はマウスを近づけたときのツールチップ）。UI をすっきりさせる */
+/* Still on the default: the icon says which setting it is, the name stays for screen readers */
+.chat-pick.at-default > .chat-pick-btn :is(small, b) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.chat-pick.at-default > .chat-pick-btn { padding: 0 8px; gap: 3px; }
 .chat-pick-btn.bare { gap: 2px; padding: 0 7px 0 9px; }
 .chat-pick-btn.bare .chat-pick-chev svg { width: 11px; height: 11px; }
 .chat-pick-btn.bare > b { font-size: calc(12px * var(--fs, 1)); font-weight: 600; margin-left: 2px; }
@@ -1910,9 +1912,10 @@ dialog.keys-dlg { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh 
 /* 使用量: 取得時刻と更新ボタン、リセット済みの枠 */
 .lim.reset b { color: var(--ink-3); }
 .lim-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); }
-.lim-refresh { all: unset; cursor: pointer; font-size: calc(11px * var(--fs, 1)); color: var(--accent); padding: 1px 6px; border-radius: 6px; }
+.icon-btn.lim-refresh { flex: none; background: none; box-shadow: none; color: var(--accent); }
 .lim-refresh:hover { background: var(--accent-soft); }
 .lim-refresh[disabled] { color: var(--ink-3); cursor: default; }
+.lim-refresh .motion-spinner { width: 12px; height: 12px; }
 
 /* Starting work: the work-note card */
 .d-acts { display: flex; gap: 8px; flex-wrap: wrap; }
