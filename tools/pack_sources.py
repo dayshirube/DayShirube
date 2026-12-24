@@ -3,6 +3,7 @@
 A pack is installed by people who may use it at work, and DayShirube itself is a commercial product. So whoever publishes a
 pack, or a changed copy of one, says for every bundled file and every destination who made it, under which terms, and that
 commercial use is allowed. The check cannot read the terms: the AI review and the catalog owner compare them with the page.
+The official catalog runs a copy of these rules on every pull request (tools/catalog.py there): change both.
 
   sources:
     - {name: Natural Earth, license: Public domain, terms: https://…, commercial: true, files: [map.js]}
