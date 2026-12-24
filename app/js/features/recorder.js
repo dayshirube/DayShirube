@@ -263,7 +263,7 @@ function recOrphanHtml() {
   return `<div class="rec-orphans"><div class="memo-day">${tr("メモに入っていない録音・録画")}</div>${list.map((r) => `<div class="rec-orphan">
       <span class="rec-orphan-t" title="${esc(recTitle(r))}"><b>${recIcon(r)}${esc(recWhen(r))}</b><small>${r.duration_ms ? recFmt(r.duration_ms) + " · " : ""}${recSize(r.size)}</small></span>
       <button type="button" class="btn sm" data-rec-note="${esc(r.id)}">${tr("メモにする")}</button>
-      <button type="button" class="icon-btn sm" data-rec-del="${esc(r.id)}" title="${tr("削除")}" aria-label="${tr("削除")}">${I.trash}</button></div>`).join("")}</div>`;
+      ${iconBtn(I.trash, tr("削除"), `data-rec-del="${esc(r.id)}"`)}</div>`).join("")}</div>`;
 }
 function recListHtml(c) {
   if (!REC.open) return "";
@@ -276,7 +276,7 @@ function recListHtml(c) {
         <span class="memo-spacer"></span>
         ${rectBtnHtml(r)}
         <a class="btn sm" href="/rec-file/${encodeURIComponent(r.id)}?dl=1" download>${tr("保存")}</a>
-        <button class="icon-btn sm" data-rec-del="${esc(r.id)}" title="${tr("削除")}" aria-label="${tr("削除")}" ${r.status === "recording" && REC.cur?.id === r.id ? "disabled" : ""}>${I.trash}</button></div>
+        ${iconBtn(I.trash, tr("削除"), `data-rec-del="${esc(r.id)}" ${r.status === "recording" && REC.cur?.id === r.id ? "disabled" : ""}`)}</div>
       ${r.status === "recording" && REC.cur?.id === r.id ? "" : r.kind === "video" ? `<video controls preload="metadata" src="/rec-file/${encodeURIComponent(r.id)}"></video>` : `<audio controls preload="metadata" src="/rec-file/${encodeURIComponent(r.id)}"></audio>`}
     </div>`).join("")}<div class="sub rec-note">${REC_KEEP_NOTE()}</div></div>`;
 }

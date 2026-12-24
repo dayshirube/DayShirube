@@ -25,9 +25,9 @@ function dayStrip(personal = false) {
   const v = VDAY(); const first = weekStart(v);
   const days = [...Array(7)].map((_, i) => addDays(first, i)).filter((d) => viewable(d) || same(d, v));
   return `<div class="day-strip">
-    <button class="icon-btn sm" data-dstep="-1" title="${tr("前の日（←）")}">${I.left}</button>
+    ${iconBtn(I.left, tr("前の日（←）"), 'data-dstep="-1"')}
     <div class="ds-days">${days.map((d) => { const k = personal ? personalDayKind(d) : dayKind(d); return `<button class="ds-day ${k.cls} ${same(d, v) ? "on" : ""}" data-vday="${iso(d)}" aria-pressed="${same(d, v)}"><b>${md_(d)}<small>(${uiLanguage === "ja" ? WD[d.getDay()] : uiWeekday(d)})</small></b><span>${k.label}</span></button>`; }).join("")}</div>
-    <button class="icon-btn sm ds-next" data-dstep="1" title="${tr("次の日（→）")}">${I.left}</button>
+    ${iconBtn(I.left, tr("次の日（→）"), 'data-dstep="1"', { cls: "sm ds-next" })}
     ${state.day ? `<button class="btn sm" data-vday="">${tr("今日へ")}</button>` : ""}
   </div>`;
 }

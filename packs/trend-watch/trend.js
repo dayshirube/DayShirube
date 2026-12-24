@@ -62,11 +62,11 @@
       ${mid}<span class="ds-spacer"></span>
       <div class="tw-themes"><small>テーマ</small>${registered().map((t) => `<span class="ds-tag">${esc(t)}</span>`).join("")}</div></header>`;
   const curiousCard = () => `<div class="ds-card"><div class="ds-h">気になるリスト<small>次の号を作るときに AI が読みます</small></div>
-      ${S.store.curious.length ? `<div class="tw-chips">${S.store.curious.map((c) => `<span class="tw-chip on keep">${esc(c.label)}<button type="button" data-uncurious="${esc(c.label)}" aria-label="${esc(c.label)} を外す">×</button></span>`).join("")}</div>
+      ${S.store.curious.length ? `<div class="tw-chips">${S.store.curious.map((c) => `<span class="tw-chip on keep">${esc(c.label)}${DSUI.removeButton(`${c.label} を外す`, { data: { uncurious: c.label } })}</span>`).join("")}</div>
         <div class="tw-more-act"><button type="button" class="ds-btn sm primary" data-curious-ask>次の号で扱ってもらう</button></div>`
         : '<p class="ds-muted tw-none">記事の「ここから広げる」や、地図のうすい話題を押すと、ここに集まります。</p>'}</div>`;
   const studyCard = () => `<div class="ds-card" data-study-card><div class="ds-h">学ぶリスト<small>朝の計画のときに学習ノートへ移ります</small></div>
-      ${S.store.study.length ? `<ul class="tw-study">${S.store.study.map((x) => `<li><span class="ds-tag">${esc(STUDY[x.kind] || "学び")}</span><span>${esc(x.q)}</span><button type="button" data-unstudy="${esc(x.id)}" aria-label="${esc(x.q)} を外す">×</button></li>`).join("")}</ul>
+      ${S.store.study.length ? `<ul class="tw-study">${S.store.study.map((x) => `<li><span class="ds-tag">${esc(STUDY[x.kind] || "学び")}</span><span>${esc(x.q)}</span>${DSUI.removeButton(`${x.q} を外す`, { data: { unstudy: x.id } })}</li>`).join("")}</ul>
         <div class="tw-more-act"><button type="button" class="ds-btn sm primary" data-study-send>いま学習ノートに残す</button></div>`
         : '<p class="ds-muted tw-none">「ことば」の「学ぶ」を押したものと、まちがえたクイズがここに集まります。</p>'}
       ${S.store.studied.length ? `<p class="ds-muted tw-none tw-studied">学習ノートに残した ${S.store.studied.length}件</p>` : ""}</div>`;
@@ -120,8 +120,8 @@
       app.querySelector(".tw-foot").innerHTML = footHtml(ed, st);
       app.querySelector(".tw-more").innerHTML = moreHtml(ed, key);
     } else {
-      app.innerHTML = `${head(`<div class="tw-date"><button type="button" class="ds-btn icon ghost" data-day="1" aria-label="前の号"${at < S.list.length - 1 ? "" : " disabled"}>${DSUI.icon.left}</button>
-          <b>${dateLabel(ed.date)}</b><button type="button" class="ds-btn icon ghost" data-day="-1" aria-label="次の号"${at > 0 ? "" : " disabled"}>${DSUI.icon.right}</button></div>`)}
+      app.innerHTML = `${head(`<div class="tw-date">${DSUI.iconButton("left", "前の号", { data: { day: "1" }, disabled: at >= S.list.length - 1 })}
+          <b>${dateLabel(ed.date)}</b>${DSUI.iconButton("right", "次の号", { data: { day: "-1" }, disabled: at <= 0 })}</div>`)}
       ${S.list[0].date < DSUI.today() ? `<div class="tw-stale"><span>今日（${dateLabel(DSUI.today())}）の号はまだありません。</span><button type="button" class="ds-btn sm primary" data-make>AI に作ってもらう</button></div>` : ""}
       <nav class="tw-covers" aria-label="今日の記事">${coversHtml(ed, st, base)}</nav>
       <div class="tw-body">

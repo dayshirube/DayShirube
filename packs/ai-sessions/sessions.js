@@ -90,7 +90,7 @@
       return `<li${q.error ? ' class="error"' : ""}><span><b>${esc(q.title || tr("名前のない会話"))}</b>
         <small>${esc([agentName(q.agent), folder].filter(Boolean).join(" · "))}</small>${q.error ? `<small role="alert">${esc(q.error)}</small>` : ""}</span>
         ${q.error ? `<button type="button" class="btn sm" data-sd-queue="retry" data-id="${q.id}" data-sd-key="retry-${q.id}">${tr("再試行")}</button>` : ""}
-        <button type="button" class="icon-btn sm" data-sd-queue="cancel" data-id="${q.id}" data-sd-key="cancel-${q.id}" aria-label="${esc(tr("「{title}」の予約を取り消す", { title: q.title || "" }))}" title="${tr("予約を取り消す")}">${I.x}</button></li>`;
+        ${DSUI.iconButton("undo", tr("「{title}」の予約を取り消す", { title: q.title || "" }), { tip: tr("予約を取り消す"), data: { sdQueue: "cancel", id: q.id, sdKey: "cancel-" + q.id } })}</li>`;
     }).join("")}</ol>`;
   }
 
@@ -112,7 +112,7 @@
         <div class="sd-meta">${taskChip}${meta}${flags}${parent ? `<button type="button" data-sd-open="${esc(parent.id)}" data-sd-key="parent-${esc(s.id)}" title="${esc(parent.title)}">${I.corner}${esc(tr("依頼元の会話"))}</button>` : ""}</div>
         ${request ? `<p class="sd-request"><span>${tr("今回の依頼")}</span>${esc(request)}</p>` : ""}</div>
       <div class="sd-activity">${review ? `<button type="button" class="sd-review" data-sd-open="${esc(s.id)}" data-sd-key="review-${esc(s.id)}">${tr(review)}${I.right}</button>` : progress ? `<b>${esc(progress)}</b>` : ""}${started ? `<small>${esc(tr("開始 {time}", { time: started }))}</small>` : ""}${s.time ? `<small data-sd-time="${s.time}" data-elapsed="${!!s.run}"></small>` : ""}</div>
-      ${s.id ? `<button type="button" class="icon-btn sm sd-split" data-sd-open="${esc(s.id)}" data-sd-split data-sd-key="split-${esc(s.id)}" aria-label="${esc(tr("「{title}」を別の窓に並べる", { title: s.title }))}" title="${tr("別の窓に並べる")}">${I.split}</button>` : ""}</li>`;
+      ${s.id ? `${DSUI.iconButton(I.split, tr("「{title}」を別の窓に並べる", { title: s.title }), { cls: "sd-split", tip: tr("別の窓に並べる"), data: { sdOpen: s.id, sdSplit: "", sdKey: "split-" + s.id } })}` : ""}</li>`;
   }
 
   function list(rows, total) {

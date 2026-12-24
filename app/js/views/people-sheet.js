@@ -68,7 +68,7 @@ function openPerson(key, keep = false) {
     ${SERVED ? `<div class="ps-acts">
       <button type="button" class="btn primary" data-ppl-prep="${esc(x.key)}">${I.spark}${tr("AI と準備する")}</button>
       <button type="button" class="btn" data-ppl-talk="${esc(x.key)}">${I.chat}${tr("話したことを残す")}</button>
-      <button type="button" class="btn" data-ppl-edit="${esc(x.key)}">${I.edit}${tr("編集")}</button></div>` : ""}
+      ${iconBtn(I.edit, tr("編集"), `data-ppl-edit="${esc(x.key)}"`)}</div>` : ""}
     <div class="d-sec ps-last" data-ps-last="${esc(x.key)}">${lastTalkHtml(x, null)}</div>
     ${topicsHtml(x)}
     <div class="d-sec"><h4>${I.clock}${tr("これまでのやりとり")}</h4><div data-pt="${esc(x.key)}">${personTimelineHtml(x)}</div></div>

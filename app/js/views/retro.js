@@ -68,9 +68,9 @@ function viewRetro() {
     <div><div class="eyebrow">REVIEW</div><h1>${cur ? `${tr("今週")} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${range}</span>` : range}</h1><div class="sub">${tr("時間割（daily）と、枠の外で AI と作業した時間から集計。先の日は予定として薄く表示")}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <button type="button" class="btn sm" data-retro-weekends aria-pressed="${retroShowWeekends}">${tr("土日を表示")}</button>
-      <button class="icon-btn" data-retro="-1" aria-label="${tr("前の週")}" ${i === 0 ? "disabled" : ""}>${I.left}</button>
+      ${iconBtn(I.left, tr("前の週"), `data-retro="-1" ${i === 0 ? "disabled" : ""}`, { cls: "" })}
       <button class="btn" data-retro="0">${tr("今週")}</button>
-      <button class="icon-btn" data-retro="1" aria-label="${tr("次の週")}" ${cur ? "disabled" : ""}>${I.right}</button>
+      ${iconBtn(I.right, tr("次の週"), `data-retro="1" ${cur ? "disabled" : ""}`, { cls: "" })}
     </div>
   </div>
   ${healthPanel(R.health)}

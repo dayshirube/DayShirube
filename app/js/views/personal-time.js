@@ -334,7 +334,7 @@ function personalTimeBody(day) {
           ${b.source ? `<small>${b.source}</small>` : ""}
           ${b.task && BY_ID[b.task] ? `<button type="button" class="task-id" data-open-task="${esc(b.task)}">${esc(b.task)}</button>` : ""}
         </div>
-        ${editable && b.id ? `<button type="button" class="btn sm" data-personal-edit="${esc(b.id)}" aria-label="${esc(tr("{title}を編集", { title: b.title }))}">${tr("編集")}</button>` : ""}
+        ${editable && b.id ? `${iconBtn(I.edit, tr("{title}を編集", { title: b.title }), `data-personal-edit="${esc(b.id)}"`)}` : ""}
       </li>`).join("")}</ul>` : `<p class="ds-empty-line">${tr("予定はまだありません")}</p>`}
     </section>
   </div></details>

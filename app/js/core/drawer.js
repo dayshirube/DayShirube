@@ -55,7 +55,7 @@ function docSizeApply() {
   drawer.style.setProperty("--doc-w", w ? Math.min(w, innerWidth - 24) + "px" : "");
   drawer.style.setProperty("--doc-h", h ? Math.min(h, innerHeight - 24) + "px" : "");
   if (!w) drawer.style.removeProperty("--doc-w"); if (!h) drawer.style.removeProperty("--doc-h");
-  const b = drawer.querySelector("[data-doc-max]"); if (b) { b.innerHTML = max ? I.shrink : I.expand; b.title = max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる（端のドラッグで好きな大きさに）"); }
+  const b = drawer.querySelector("[data-doc-max]"); if (b) { b.innerHTML = max ? I.shrink : I.expand; b.title = max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる（端のドラッグで好きな大きさに）"); b.setAttribute("aria-label", max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる")); }
 }
 const docSizeSave = () => { try { localStorage.setItem("focus-doc-size", JSON.stringify(DOCSIZE)); } catch {} };
 function docMaxToggle() { DOCSIZE.max = !DOCSIZE.max; docSizeSave(); docSizeApply(); }

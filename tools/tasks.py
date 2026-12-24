@@ -56,6 +56,7 @@
   python3 tools/tasks.py doc difference <基準値> <比較値>  同じ単位の数値の差（比較値 − 基準値）を表示する
   python3 tools/tasks.py doc slides <資料.md>    スライドの素材を用意する（見出しごとの骨組み slides.json と、埋め込みの SVG・draw.io・Mermaid・HTML を余白を切った画像に。--out）
   python3 tools/tasks.py bots [run <id>|inbox]  AI の bot（data/bots/）の一覧 / 今すぐ1回動かす / まだ決めていない案（tools/bots.py）
+  python3 tools/tasks.py routines [on|off|set <パック/仕事> --every daily|workdays|week|month --week mon,fri --day N --at HH:MM --agent … --model … --effort …]  自動で始める仕事の一覧 / 変更（tools/routines.py）
   python3 tools/tasks.py spare [add "依頼" --folder <パス>|--web]  空いたらやる（余った枠で読むだけの仕事を動かす）の一覧 / 追加。show・remove・decide <番号> yes|no も（tools/spare_queue.py）
 """
 from __future__ import annotations
@@ -325,6 +326,8 @@ def main(argv):
         return pcsync_cmd(argv[2:])
     elif cmd == "bots":  # bots [run <id>|inbox]: AI の bot（parts/27_bots.py・tools/bots.py）
         return bots_cli(argv[2:])
+    elif cmd == "routines":  # routines [on|off|set <key> …]: work that starts by itself (parts/42_routines.py)
+        return routines_cli(argv[2:])
     elif cmd == "spare":  # spare [add|show|remove|decide]: read-only work for spare quota (parts/38_spare_queue.py)
         return spare_cli(argv[2:])
     elif cmd == "where":
@@ -563,7 +566,8 @@ def main(argv):
             problem = packs.check_problem(p)
             print(f"{p['id']}: {problem or 'パックの定義とアイコンの設定を確認しました'}")
             import pack_lint   # 止めない助言（px の文字の大きさなど。tools/pack_lint.py）
-            for x in pack_lint.px_font_warnings(Path(p["dir"])) + pack_lint.history_warnings(p):
+            import icon_lint
+            for x in pack_lint.px_font_warnings(Path(p["dir"])) + pack_lint.history_warnings(p) + icon_lint.pack_warnings(Path(p["dir"])):
                 print(f"  助言: {x}")
             if not p.get("official"):   # the app stops such a frame, and the catalog refuses it
                 for x in pack_lint.frame_escape_problems(Path(p["dir"])):

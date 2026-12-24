@@ -24,7 +24,7 @@ function startProjectFields(v) {
       </div>
       ${g.folders.map((path) => `<div class="start-folder"><label><input type="radio" name="place" value="${esc(path)}" ${path === (v.place || paths[0]) ? "checked" : ""}>
         <span><b>${esc(chatBaseName(path))}</b> ${startRegistered(path) ? tr("登録済み") : ""}<small>${esc(path)}</small></span></label>
-        <button type="button" class="btn sm" data-remove-folder>${tr("外す")}</button></div>${startFiles(path, g)}`).join("")}
+        ${iconBtn(I.trash, tr("外す"), "data-remove-folder")}</div>${startFiles(path, g)}`).join("")}
       ${project ? `<b>${tr("登録済み")} · ${esc(project.name)}</b>` : input("name", "プロジェクト名", 40, "text", "例：サイトのリニューアル")}
       <div class="start-task-pair">
         ${input("task", "最初にやること（任意）", 120, "text", "例：トップページの原稿を確認する")}

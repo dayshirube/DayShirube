@@ -15,7 +15,7 @@ function calendarDetailPaint(detail, keep = false) {
   const rows = links?.map((link, i) => {
     const open = link.kind === "note" ? `data-gcal-note="${esc(link.target)}"` : `data-doc="${esc(link.target)}"`;
     return `<li><button type="button" class="btn sm" ${open}>${link.kind === "note" ? I.note : I.file}${esc(link.title)}</button>
-      <button type="button" class="btn sm" data-gcal-remove="${i}" aria-label="${tr("{0} の紐づけを外す", { 0: esc(link.title) })}" ${detail.busy ? "disabled" : ""}>${tr("外す")}</button></li>`;
+      ${iconBtn(I.trash, tr("{0} の紐づけを外す", { 0: link.title }), `data-gcal-remove="${i}"${detail.busy ? " disabled" : ""}`)}</li>`;
   }).join("");
   openDrawer(`<section data-gcal-detail>
     <div class="eyebrow">${tr("Google カレンダー")}</div>

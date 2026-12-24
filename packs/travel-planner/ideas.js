@@ -49,7 +49,7 @@ window.TravelIdeas = (() => {
     dlg.setAttribute("aria-labelledby", "tr-idea-title");
     const row = (label, value) => value ? '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>' : '';
     dlg.innerHTML = (p ? '<figure class="tr-idea-hero"><img src="'+esc(p.url)+'" alt="'+esc(p.alt || i.name)+'"><figcaption>'+M.photoCredit({...p, custom: true})+'</figcaption></figure>' : '')+
-      '<header><span class="tr-place-type">'+M.icon("pin")+esc([i.country, i.currency].filter(Boolean).join(tr("　・　")))+'</span><button type="button" aria-label="'+tr("閉じる")+'" data-close>×</button></header>'+
+      '<header><span class="tr-place-type">'+M.icon("pin")+esc([i.country, i.currency].filter(Boolean).join(tr("　・　")))+'</span>'+DSUI.closeButton({data:{close:""}})+'</header>'+
       '<h2 id="tr-idea-title">'+esc(i.name)+(i.theme ? ' <small>'+esc(i.theme)+'</small>' : '')+'</h2>'+
       (i.why ? '<p class="tr-idea-why">'+esc(i.why)+'</p>' : '')+(i.description ? '<p class="tr-place-note">'+esc(i.description)+'</p>' : '')+
       '<dl class="tr-place-facts">'+row(tr("ベストシーズン"), i.season)+row(tr("目安の日数"), i.days ? M.text.days(i.days) : "")+row(tr("旅費の目安"), [yen(i.budget), i.budgetNote].filter(Boolean).join("　"))+row(tr("調べた日"), i.checked)+'</dl>'+

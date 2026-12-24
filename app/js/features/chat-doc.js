@@ -33,7 +33,7 @@ function chatDockBtn() {
   const label = tr(CHD.on ? "中央に出す" : "横に並べる");
   const tip = tr(CHD.on ? "右に並べるのをやめて、画面の中央に大きく出す" : "チャットの右に並べて出す（書きながら読める）");
   const icon = CHD.on ? I.centerWindow : I.split;
-  return `<button type="button" class="icon-btn sm" data-doc-dock aria-label="${label}" title="${tip}">${icon}</button>`;
+  return iconBtn(icon, label, "data-doc-dock", { tip });
 }
 document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element) || !e.target.closest("[data-doc-dock]")) return;
@@ -157,7 +157,7 @@ function chatFollowShow(changes, force = false) {
   return true;
 }
 function chatFollowBtn() {
-  return `<button class="icon-btn sm chat-follow ${CHD.follow ? "on" : ""}" data-chat-follow aria-pressed="${CHD.follow}" aria-label="${tr("追いかける")}" data-tip="${CHD.follow ? tr("追いかける: オン|AI の変更を右の列に差分で表示します（押すとオフ）") : tr("追いかける: オフ|押すと、AI の変更を右の列に差分で表示します")}">${I.target}</button>`;
+  return `${iconBtn(I.target, tr("追いかける"), `data-chat-follow aria-pressed="${CHD.follow}"`, { cls: `sm chat-follow ${CHD.follow ? "on" : ""}`, tip: CHD.follow ? tr("追いかける: オン|AI の変更を右の列に差分で表示します（押すとオフ）") : tr("追いかける: オフ|押すと、AI の変更を右の列に差分で表示します") })}`;
 }
 document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element) || !e.target.closest("[data-chat-follow]")) return;

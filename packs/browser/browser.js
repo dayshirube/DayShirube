@@ -341,7 +341,7 @@
       `<label><input type="checkbox" value="${id}" ${t.selected ?? (id===active) ? "checked":""}> ${esc(title(t))}<br><small>${esc(t.url)}</small></label>`).join("");
     const pages=`<div class="wb-targets"><strong>${tr("対象のページ")} <span class="wb-count"></span></strong>${list || tr("ページを開いてください")}</div>`;
     const query = relatedQuery || task || (w.url ? webIsSearch(new URL(w.url)) || webLibHost(w.url) : "");
-    box.innerHTML = `<div class="wb-links">${header}<button type="button" class="btn sm wb-dismiss" data-wb="dismiss" aria-label="${tr("閉じる")}">×</button></div>
+    box.innerHTML = `<div class="wb-links">${header}${DSUI.closeButton({cls:"wb-dismiss", data:{wb:"dismiss"}})}</div>
       <select aria-label="${tr("タスク")}"><option value="">${tr("タスクを選択")}</option>${options}</select>
       ${panel==="AI"?"":research.shelf(task)}
       ${panel==="関連" ? `<form class="wb-local"><input value="${esc(query || "")}" placeholder="${tr("資料・会話を検索")}"><button class="btn sm">${tr("検索")}</button></form><div class="wb-hits"></div>` :

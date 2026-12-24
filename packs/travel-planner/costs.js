@@ -80,7 +80,7 @@ window.TravelCosts = (() => {
     const name = id => t.items.find(i => i.id === id)?.name || "";
     return '<section class="tr-panel tr-spend"><div class="tr-mini-head"><h3>'+M.icon("list")+tr("記録した支出")+' <small>'+rows.length+'</small></h3>'+(editable ? '<button type="button" class="tr-btn tr-text" data-tr="spend-add">'+M.icon("plus")+M.word("記録")+'</button>' : '')+'</div>'+
       (rows.length ? '<ul>'+rows.map(({s}) => '<li><span class="tr-type-icon" data-kind="'+s.kind+'">'+M.icon(s.kind)+'</span><div><small>'+esc([s.day ? M.text.day(s.day) : tr("出発前"), kinds[s.kind], name(s.item), s.paidBy ? tr("{0}が支払い", {0: s.paidBy})+(s.split?.length ? tr("（{0}で割る）", {0: s.split.join(tr("・"))}) : '') : ''].filter(Boolean).join(' · '))+'</small><strong>'+esc(s.title)+'</strong></div><b>'+esc(M.money(s.amount, s.priceCurrency || t.currency))+'</b>'+
-        (editable ? '<button type="button" class="tr-icon-btn" data-tr="spend-edit" data-value="'+esc(s.id)+'" aria-label="'+esc(tr("{0}を編集", {0: s.title}))+'">'+M.icon("edit")+'</button>' : '')+'</li>').join("")+'</ul>'
+        (editable ? ''+DSUI.iconButton("edit", tr("{0}を編集", {0: s.title}), {data:{tr:"spend-edit", value:s.id}})+'' : '')+'</li>').join("")+'</ul>'
         : '<p class="tr-muted">'+tr("旅行中に払ったお金を記録すると、見積と比べられます。")+'</p>')+'</section>';
   }
   function ledger(t, editable) {
@@ -100,7 +100,7 @@ window.TravelCosts = (() => {
   function render(t, editable) {
     const c = compute(t);
     return '<div class="tr-section-head"><h2 tabindex="-1">'+tr("旅の費用")+'</h2><div class="tr-actions">'+
-      (editable ? '<button type="button" class="tr-btn tr-text" data-tr="settings">'+M.icon("edit")+tr("予算を編集")+'</button><button type="button" class="tr-btn tr-primary" data-tr="spend-add">'+M.icon("plus")+tr("支出を記録")+'</button>' : '')+'</div></div>'+
+      (editable ? DSUI.iconButton("edit", tr("予算を編集"), {data:{tr:"settings"}})+'<button type="button" class="tr-btn tr-primary" data-tr="spend-add">'+M.icon("plus")+tr("支出を記録")+'</button>' : '')+'</div></div>'+
       cards(t, c)+'<div class="tr-cost-grid">'+dayTable(t, c)+kindBars(t, c)+spendList(t, editable)+TravelSplit.render(t, editable)+ledger(t, editable)+'</div>'+fx(t, editable);
   }
   function bind(root) {

@@ -14,7 +14,7 @@ window.BKSubscriptionView = ({current,settings,all,draw,reload})=>{
     const tone=status==="契約額と一致"?"bk-match":["明細未確認","記帳漏れ候補","契約を特定できません","契約額と差あり","複数の仕訳"].includes(status)?"bk-warn":"bk-memo";
     return `<article class="ds-card bk-sub">
       <div class="ds-bar"><strong>${esc(c.name)}</strong><span class="${tone}">${esc(status)}</span><span class="ds-spacer"></span>
-        <button class="ds-btn sm ghost" data-act="sub-edit" data-id="${c.id}">編集</button></div>
+        ${DSUI.iconButton("edit","編集",{data:{act:"sub-edit",id:c.id}})}</div>
       <div class="bk-memo">${esc(c.partner)}${c.keyword?" ・ 摘要に「"+esc(c.keyword)+"」":""}　利用 ${esc(c.start)} 〜 ${esc(c.end||"継続中")}
       ${c.pauseFrom?"　休止 "+esc(c.pauseFrom)+" 〜 "+esc(c.pauseTo||"再開未定"):""}</div>
       <dl>${pair(yearly?"年払い":"月払い",money(amount))}${pair("次回更新",r.renew)}${pair("次回支払",r.next)}

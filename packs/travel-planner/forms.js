@@ -7,7 +7,7 @@ window.TravelForms = (() => {
     if (document.querySelector(".tr-dialog[open]")) return;
     const opener = document.activeElement, dlg=document.createElement("dialog");
     dlg.className="tr-dialog"; dlg.setAttribute("aria-labelledby","tr-form-title");
-    dlg.innerHTML='<form><header><h2 id="tr-form-title">'+esc(title)+'</h2><button type="button" aria-label="'+tr("閉じる")+'" data-close>×</button></header>'+(hint?'<p class="tr-hint">'+esc(hint)+'</p>':'')+'<div class="tr-fields">'+fields+'</div><p class="tr-form-error" role="alert"></p><footer>'+(onRemove?'<button type="button" class="tr-del" data-remove>'+tr("削除")+'</button>':'')+'<button type="button" class="tr-btn" data-close>'+tr("キャンセル")+'</button><button class="tr-btn tr-primary" type="submit">'+esc(accept)+'</button></footer></form>';
+    dlg.innerHTML='<form><header><h2 id="tr-form-title">'+esc(title)+'</h2>'+DSUI.closeButton({data:{close:""}})+'</header>'+(hint?'<p class="tr-hint">'+esc(hint)+'</p>':'')+'<div class="tr-fields">'+fields+'</div><p class="tr-form-error" role="alert"></p><footer>'+(onRemove?'<button type="button" class="tr-del" data-remove>'+tr("削除")+'</button>':'')+'<button type="button" class="tr-btn" data-close>'+tr("キャンセル")+'</button><button class="tr-btn tr-primary" type="submit">'+esc(accept)+'</button></footer></form>';
     document.body.append(dlg);
     const form=dlg.querySelector("form"), error=dlg.querySelector("[role=alert]"); let busy=false;
     dlg.addEventListener("close",()=>{dlg.remove(); if(opener?.isConnected) opener.focus({preventScroll:true}); else document.querySelector('.tr-work h2, .tr-home h2')?.focus({preventScroll:true});},{once:true});

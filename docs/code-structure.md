@@ -11,6 +11,7 @@
 - [画面と共通部品](development/frontend.md)
 - [サーバー・CLI](development/backend.md)
 - [検証・開発版・ブラウザテスト](development/testing.md)
+- [操作のボタン：アイコンにするもの・文字を残すもの](development/icon-actions.md)
 - [資料の管理](development/documentation.md)
 
 ## 見出しから探す

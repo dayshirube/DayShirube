@@ -17,7 +17,7 @@ const BodyEditor = (() => {
     dialog.setAttribute("aria-labelledby","bm-editor-title");
     dialog.innerHTML = `<form>
       <header class="bm-editor-head"><h2 id="bm-editor-title">${tr("計測を記録")}</h2>
-        <button class="icon-btn sm" type="button" data-close aria-label="${tr("閉じる")}" title="${tr("閉じる（Esc）")}">${I.x}</button></header>
+        ${DSUI.closeButton({data:{close:""}, tip:tr("閉じる（Esc）")})}</header>
       <div class="bm-form-scroll"><label class="bm-date-field">${tr("計測日")} <input type="date" name="date" max="${M.today()}" required></label>
         <fieldset disabled class="bm-entry-fields"><div class="bm-field-grid bm-main-fields">${field("weight")}${field("fat")}</div>
         <p class="bm-field-note">${tr("体重だけでも保存できます。体脂肪率には体組成計で測った値を入力します。")}</p>

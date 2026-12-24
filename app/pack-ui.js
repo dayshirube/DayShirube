@@ -22,12 +22,13 @@
   const lang = LANG_NAME.exec(window.name)?.[1] || "ja";
   // Words that pack-ui.js and pack-blocks.js show by themselves
   const PARTS_EN = {
+    "閉じる": "Close", "外す": "Remove",
     "再生": "Play", "再生位置": "Position", "速さ": "Speed", "大きく表示": "View larger", "消音": "Mute", "前の手順": "Previous step", "次の手順": "Next step", "もう一度": "Again", "止める": "Pause",
     "元の大きさに戻す": "Back to normal size", "AI の解説": "AI explains", "自分への関係": "What it means for me", "AI の見立て": "AI’s view", "発表の要点": "Key points to present", "メモ": "Notes",
     "前のスライド": "Previous slide", "次のスライド": "Next slide", "{0}枚目": "Slide {0}", "← → で送れます": "Use ← → to move", "立体の図": "3D figure", "ドラッグで回せます": "Drag to turn",
     "図を描いています…": "Drawing the figure…", "動画を開く": "Open video", "1問だけ": "One question", "式を確かめてください": "Check the formula", "この部品は読み込めませんでした": "Couldn’t load this part",
     "前の月": "Previous month", "月を選ぶ": "Choose month", "前の年": "Previous year", "次の年": "Next year", "今月に戻る": "Back to this month", "次の月": "Next month", "今日": "Today", "日付": "Date", "日付なし": "No date", "時": "Hour", "分": "Minute", "現在": "Now", "時刻を設定": "Set time", "時刻なし": "No time", "分類": "Category", "元に戻す": "Undo",
-    "キャンセル": "Cancel", "読み込み中…": "Loading…", "{0}を入力してください": "Enter {0}", "減らす": "Less", "増やす": "More", "本体の窓口（/pack-sdk.js）を読み込んでください": "Load the app’s interface (/pack-sdk.js)", "コピーできませんでした": "Couldn’t copy",
+    "キャンセル": "Cancel", "読み込み中…": "Loading…", "保存中…": "Saving…", "{0}を入力してください": "Enter {0}", "減らす": "Less", "増やす": "More", "本体の窓口（/pack-sdk.js）を読み込んでください": "Load the app’s interface (/pack-sdk.js)", "コピーできませんでした": "Couldn’t copy",
     "コピーしました": "Copied",
   };
   let words = null, rules = [];
@@ -104,6 +105,7 @@
   const locale = () => host()?.locale?.() || (words ? lang : "ja-JP");
   const ICON = {
     down: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+    up: '<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>',
     left: '<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
     right: '<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
@@ -113,6 +115,13 @@
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     refresh: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>',
     inbox: '<svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg>',
+    // Same shapes as app/js/core/icons.js, so an action looks the same in the app and in a pack
+    edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+    trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+    external: '<svg viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
   };
   const svg = (icon) => !icon ? "" : String(icon).startsWith("<svg") ? icon : ICON[icon] || "";
 
@@ -381,6 +390,23 @@
     return `<button type="button" class="ds-btn icon ghost ds-refresh"${dataAttrs(o.data)} aria-label="${name}" title="${name}"${o.busy ? ' aria-busy="true"' : ""}${o.busy || o.disabled ? " disabled" : ""}>${ICON.refresh}</button>`;
   }
 
+  // An action whose icon says enough: no text, the name in its tooltip. icon: a DSUI.icon name or <svg>.
+  // o = { data: { act: "edit" }, id, tip (longer explanation; "name|explanation" shows both in the app), danger, on (a toggle: true / false),
+  //   disabled, kind ("ghost" | "primary" | "" for an outlined button), href (a link that opens in a new tab),
+  //   submit (closes <form method="dialog">), cls, attrs (raw, already escaped) }.
+  // When to use an icon and when to keep the text: docs/development/icon-actions.md. Returns HTML.
+  function iconButton(icon, label, o = {}) {
+    const name = esc(t(label)), tip = o.tip ? t(o.tip) : "", rich = tip.includes("|"), kind = o.kind ?? "ghost";
+    const said = rich && host() ? `data-tip="${esc(tip)}"` : `title="${tip ? esc(rich ? tip.split("|").pop() : tip) : name}"`;
+    const common = `class="ds-btn icon${kind ? ` ${kind}` : ""} sm${o.danger ? " danger" : ""}${o.cls ? ` ${o.cls}` : ""}"${o.id ? ` id="${esc(o.id)}"` : ""}${dataAttrs(o.data)}${o.attrs ? ` ${o.attrs}` : ""} aria-label="${name}" ${said}`;
+    return o.href ? `<a ${common} href="${esc(o.href)}" target="_blank" rel="noopener noreferrer">${svg(icon)}</a>`
+      : `<button type="${o.submit ? "submit" : "button"}" ${common}${o.on == null ? "" : ` aria-pressed="${!!o.on}"`}${o.disabled ? " disabled" : ""}>${svg(icon)}</button>`;
+  }
+  // The × at the top of a panel or dialog
+  const closeButton = (o = {}) => iconButton("x", o.label || "閉じる", o);
+  // The small × inside a chip or a row of the pack's own list: remove this one item
+  const removeButton = (label = "外す", o = {}) => `<button type="button" class="ds-x${o.cls ? ` ${o.cls}` : ""}"${dataAttrs(o.data)} aria-label="${esc(t(label))}" title="${esc(t(label))}">${ICON.x}</button>`;
+
   // 下に一言。undo を渡すと「元に戻す」。kind: "ok"・"warn"（気をつけて）・"err"
   let toastEl, toastT;
   function toast(text, { undo, kind = "ok", ms = 5000 } = {}) {
@@ -634,7 +660,7 @@
   const yen = (n) => (n < 0 ? "-¥" : "¥") + Math.abs(Math.round(n)).toLocaleString("ja-JP");
   window.DSUI = Object.freeze({
     version: VERSION, get host() { return host() ? "app" : "frame"; },
-    theme, pick, month, seg, tabs, chips, chip, empty, loading, refresh, toast, confirm, dialog, ask, fields, values, stepper,
+    theme, pick, month, seg, tabs, chips, chip, empty, loading, refresh, iconButton, closeButton, removeButton, toast, confirm, dialog, ask, fields, values, stepper,
     copy, chat, openTask, openDoc,
     t, translate, esc, yen, date, today: localToday, locale, icon: Object.freeze({ ...ICON }),
   });

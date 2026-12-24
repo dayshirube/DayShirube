@@ -155,7 +155,7 @@ async function secPanel() {
   await loadSecrets(true);
   const used = secRefs(MEMO.cur?.text || "");
   const dlg = document.createElement("dialog"); dlg.className = "ask sec-dlg sec-panel";
-  const ib = (k, name, icon, label) => `<button type="button" class="icon-btn sm" data-sec-${k}="${esc(name)}" title="${label}" aria-label="${label}">${icon}</button>`;
+  const ib = (k, name, icon, label) => iconBtn(icon, label, `data-sec-${k}="${esc(name)}"`);
   const row = (s, name, here) => `<div class="sec-row ${s ? "" : "missing"}"><div class="sec-row-main"><span class="sec-chip" title="🔒${esc(name)}">🔒${esc(name)}</span>${here ? `<span class="sec-here">${tr("このメモ")}</span>` : ""}
       <span class="sec-row-note">${esc(s?.note || "")}${s ? "" : tr("保管庫にありません")}</span>${secretExpiryBadge(s)}</div>
       <span class="sec-row-act">${s ? ib("copy", name, I.copy, tr("コピー")) + ib("show", name, I.eye, tr("表示")) + ib("edit", name, I.edit, tr("編集")) + ib("del", name, I.trash, tr("保管庫から削除")) : `<button type="button" class="btn sm primary" data-sec-add="${esc(name)}">${tr("値を入れる")}</button>`}</span>

@@ -45,7 +45,7 @@ function launchTile(x, VI) {
   const inner = `${icHtml}<span class="launch-t"><b>${esc(x.title)}${x.private ? `<span class="launch-lock" title="${tr("自分用（Claude には読ませない）")}">${tr("自分用")}</span>` : ""}</b>${miss ? `<small class="launch-miss" title="${esc(missTip)}">${tr("この PC に見つかりません")}</small>` : x.hint ? `<small>${esc(x.hint)}</small>` : ""}${verLine(VI[x.id])}</span>`;
   const main = SERVED ? `<button class="launch ${miss ? "missing" : ""}" data-launch="${esc(x.id)}" data-title="${esc(x.title)}" title="${esc(x.kind === "url" ? x.target : x.hint || x.title)}">${inner}</button>`
     : x.kind === "url" ? `<a class="launch" href="${esc(x.target)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="launch off" title="${tr("アプリの起動は serve 経由（http://localhost:8765）で使えます")}">${inner}</span>`;
-  const tools = x.auto ? `<span class="launch-tools">${closeBtn(`data-launch-hide="${esc(x.id)}"`, { label: "ランチャーに出さない" })}</span>` : EDIT && x.private ? `<span class="launch-tools"><button class="icon-btn sm" data-launch-edit="${esc(x.id)}" title="${tr("編集")}" aria-label="${tr("編集")}">${I.edit}</button><button class="icon-btn sm" data-launch-del="${esc(x.id)}" title="${tr("削除")}" aria-label="${tr("削除")}">${I.trash}</button></span>` : "";
+  const tools = x.auto ? `<span class="launch-tools">${closeBtn(`data-launch-hide="${esc(x.id)}"`, { label: "ランチャーに出さない" })}</span>` : EDIT && x.private ? `<span class="launch-tools">${iconBtn(I.edit, tr("編集"), `data-launch-edit="${esc(x.id)}"`)}${iconBtn(I.trash, tr("削除"), `data-launch-del="${esc(x.id)}"`)}</span>` : "";
   return `<div class="launch-wrap">${main}${tools}</div>`;
 }
 // ボタン1つ（大枠の links。作業フォルダ・資料・Teams・OneNote など）

@@ -7,7 +7,7 @@ const sessionSameFolder = (desk, cwd, sid) => cwd ? desk.runs.filter(r => r.cwd 
 const SESSION_KINDS = { question: "質問", failed: "失敗", report: "結果の報告" };
 // アイコンだけのボタン。名前と説明はマウスを乗せるとすぐ出し（本体の data-tip）、読み上げにも付ける。
 const SESSION_END_TIP = "今動いている分の返事も判断待ちに出しません。また話しかけると戻ります";
-const sessionIconBtn = (attrs, label, desc, icon, size = "") => `<button type="button" class="icon-btn${size}" ${attrs} aria-label="${esc(tr(label))}" data-tip="${esc(tr(label) + "|" + tr(desc))}">${icon}</button>`;
+const sessionIconBtn = (attrs, label, desc, icon, size = "") => DSUI.iconButton(icon, tr(label), { attrs, tip: tr(label) + "|" + tr(desc), kind: attrs.includes("data-sq-main") ? "primary" : "ghost" });
 
 function sessionReviewDesk(desk, patch, agentName) {
   let queue = { count: 0, head: null, next: null, reports: 0, old: 0 }, olderIds = null;

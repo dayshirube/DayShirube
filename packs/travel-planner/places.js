@@ -43,7 +43,7 @@ window.TravelPlaces = (() => {
     const details = fields(item).map(([label, value]) => '<div><dt>'+esc(label)+'</dt><dd'+(value?"":' class="tr-place-missing"')+'>'+esc(value || M.word("未登録"))+'</dd></div>').join("");
     const links = [M.link(mapLink(trip,item), positioned ? tr("地図アプリで開く") : tr("地図で検索")), ...references(item)].filter(Boolean).join("");
     const amount = item.amount === null || item.amount === undefined ? tr("費用未入力") : M.money(item.amount,item.priceCurrency || trip.currency);
-    dialog.innerHTML = '<header><span class="tr-place-type">'+M.icon(item.kind)+esc([M.kinds[item.kind], item.place].filter(Boolean).join("　/　"))+'</span><button type="button" aria-label="'+tr("閉じる")+'" data-close>×</button></header>'+
+    dialog.innerHTML = '<header><span class="tr-place-type">'+M.icon(item.kind)+esc([M.kinds[item.kind], item.place].filter(Boolean).join("　/　"))+'</span>'+DSUI.closeButton({data:{close:""}})+'</header>'+
       '<h2 id="tr-place-title">'+esc(item.name)+'</h2><p class="tr-place-when">'+esc([day,item.time,item.mode,amount].filter(Boolean).join("　·　"))+'</p>'+
       (item.note?'<p class="tr-place-note">'+esc(item.note)+'</p>':"")+'<dl class="tr-place-facts">'+details+'</dl>'+
       (item.hoursChecked?'<p class="tr-place-checked">'+tr("現地情報の確認 {0}", {0: esc(item.hoursChecked)})+'</p>':"")+

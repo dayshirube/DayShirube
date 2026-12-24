@@ -102,8 +102,8 @@ const PasswordSafety = (() => {
       return `<li>
         <div class="ps-name"><b>${esc(x.title)}</b><span>${esc([x.user, host].filter(Boolean).join(" · "))}</span></div>
         <div class="ps-tags">${tagsFor(x, labels)}</div>
-        <div class="ps-actions">${host ? `<a class="icon-btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(site)}" aria-label="${esc(x.title + " · " + site)}">${I.link}</a>` : ""}
-          <button type="button" class="btn sm" data-pw-edit="${esc(x.id)}" aria-label="${esc(tr("{0} を編集", {0:x.title}))}">${I.edit}${esc(tr("編集"))}</button></div>
+        <div class="ps-actions">${host ? `${DSUI.iconButton(I.link, x.title + " · " + site, {href:x.url, tip:site})}` : ""}
+          ${DSUI.iconButton("edit", tr("{0} を編集", {0:x.title}), {data:{pwEdit:x.id}})}</div>
       </li>`;
     };
     const empty = !items.length ? tr("まだ何も入っていません") :

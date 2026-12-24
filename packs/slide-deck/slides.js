@@ -246,7 +246,7 @@
   const glyph = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
   const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>';
   const iconButton = (action, label, icon, style = "", hint = label) =>
-    `<button type="button" class="ds-btn icon ${style}" data-act="${action}" aria-label="${esc(label)}" title="${esc(hint)}">${icon}</button>`;
+    DSUI.iconButton(icon, label, { data: { act: action }, kind: style, tip: hint });
   const playButton = id => id
     ? `<button type="button" class="ds-btn sm" data-act="play" data-id="${esc(id)}">${playIcon} ${tr("ここから再生")}</button>`
     : iconButton("play", tr("スライドショー"), playIcon, "primary");
@@ -399,8 +399,7 @@
     return true;
   }
 
-  const pencil = glyph("M4 20h4L19 9l-4-4L4 16zM13 7l4 4");
-  const editButton = s => `<button type="button" class="ds-btn sm sld-edit" data-act="edit" data-id="${esc(s.id)}">${pencil} ${tr("編集")}</button>`;
+  const editButton = s => DSUI.iconButton("edit", tr("編集"), { cls: "sld-edit", data: { act: "edit", id: s.id } });
   function pageItem(s, i, ss) {
     return `<div class="sld-page${s.kind === "section" ? " sec" : ""}" data-page="${esc(s.id)}">
         <button type="button" class="sld-tile" data-act="open" data-id="${esc(s.id)}" title="${tr("ドラッグで並べ替え")}">
@@ -409,8 +408,8 @@
           <span class="sld-cap-text">${openComments(s) ? `<span class="ds-tag accent">${tr("コメント {0}", { 0: openComments(s) })}</span> ` : ""}${esc(s.message || s.title)}</span>
         </button>
         <span class="sld-move" data-no-drag>
-          <button type="button" class="ds-btn sm ghost icon" data-act="up" data-id="${esc(s.id)}" aria-label="${tr("上へ")}" title="${tr("上へ")}" ${samePart(s, ss[i-1]) ? "" : "disabled"}>↑</button>
-          <button type="button" class="ds-btn sm ghost icon" data-act="down" data-id="${esc(s.id)}" aria-label="${tr("下へ")}" title="${tr("下へ")}" ${samePart(s, ss[i+1]) ? "" : "disabled"}>↓</button>
+          ${DSUI.iconButton("up", tr("上へ"), { data: { act: "up", id: s.id }, disabled: !samePart(s, ss[i-1]) })}
+          ${DSUI.iconButton("down", tr("下へ"), { data: { act: "down", id: s.id }, disabled: !samePart(s, ss[i+1]) })}
         </span>
       </div>`;
   }
@@ -438,7 +437,7 @@
         ${cs.length ? `<div class="sld-clist">${cs.map((c) => `
           <label class="sld-c${c.done ? " done" : ""}"><input type="checkbox" class="ds-check" data-act="done" data-cid="${esc(c.id)}" ${c.done ? "checked" : ""}>
             <span>${esc(c.text)}</span>
-            <button type="button" class="ds-btn sm ghost icon" data-act="rmc" data-cid="${esc(c.id)}" aria-label="${tr("消す")}">${DSUI.icon.x}</button></label>`).join("")}</div>` : ""}
+            ${DSUI.iconButton("trash", tr("消す"), { data: { act: "rmc", cid: c.id } })}</label>`).join("")}</div>` : ""}
         <div class="sld-add"><input class="ds-input" data-sld="comment" aria-label="${tr("直してほしいこと")}" placeholder="${tr("例: 数字の出典を入れて")}" maxlength="400">
           <button type="button" class="ds-btn primary" data-act="addc">${tr("足す")}</button></div>
       </div>

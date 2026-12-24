@@ -86,7 +86,7 @@ const CloudImprovements=(()=>{
     dialog.className="ci-findings";
     dialog.setAttribute("aria-label","インフラレビュー");
     dialog.innerHTML=`<header class="ds-bar"><b>インフラレビュー</b><span class="ds-spacer"></span>
-      <button class="ds-btn sm" autofocus>閉じる</button></header>
+      ${DSUI.closeButton({attrs:"autofocus"})}</header>
       <p class="ds-muted">${esc(report.date)} 時点<br>稼働の集計期間　${esc(report.period)}</p>`+
       selected.map(r=>`<section>
         <div class="ds-bar"><span class="op-tag ${r.level==="優先"?"bad":r.level==="余力あり"?"good":""}">${esc(r.level)}</span>

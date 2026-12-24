@@ -80,15 +80,15 @@ function memoCmtsHtml(c) {
   const to = MC.reply && cs.find((x) => x.id === MC.reply);
   const one = (x) => `<article class="mc-item ${x.resolved ? "done" : ""} ${x.by === "AI" ? "ai" : ""}" data-mc="${esc(x.id)}">
       <header><b>${x.by === "AI" ? mcIc("spark") : ""}${esc(x.by || "")}</b><span class="sub">${esc(mhWhen(x.at))}</span><span class="memo-spacer"></span>
-        <button type="button" class="icon-btn sm" data-mc-resolve="${esc(x.id)}" title="${x.resolved ? tr("もう一度開く") : tr("解決にする")}" aria-label="${x.resolved ? tr("もう一度開く") : tr("解決にする")}">${x.resolved ? mcIc("undo") : mcIc("check")}</button>
-        ${pc ? `<button type="button" class="icon-btn sm" data-mc-del="${esc(x.id)}" aria-label="${tr("削除")}">${mcIc("trash")}</button>` : ""}</header>
+        ${DSUI.iconButton(mcIc(x.resolved ? "undo" : "check"), x.resolved ? tr("もう一度開く") : tr("解決にする"), { data: { mcResolve: x.id } })}
+        ${pc ? `${DSUI.iconButton(mcIc("trash"), tr("削除"), { data: { mcDel: x.id } })}` : ""}</header>
       ${x.quote ? `<button type="button" class="mc-quote" data-mc-quote="${esc(x.id)}" title="${tr("本文のこの場所へ")}">${esc(x.quote)}</button>` : ""}
       <p>${esc(x.text)}</p>
       ${(x.replies || []).map((r) => `<div class="mc-reply"><header><b>${esc(r.by || "")}</b><span class="sub">${esc(mhWhen(r.at))}</span></header><p>${esc(r.text)}</p></div>`).join("")}
       ${x.resolved ? "" : `<button type="button" class="mc-reply-btn" data-mc-reply="${esc(x.id)}">${tr("返信")}</button>`}
     </article>`;
-  const pending = to ? `<div class="mc-pending"><span class="mc-to">${tr("{0} への返信", { 0: to.by || "" })}</span><button type="button" class="icon-btn sm" data-mc-unreply aria-label="${tr("返信をやめる")}">${mcIc("x")}</button></div>`
-    : MC.quote ? `<div class="mc-pending"><span class="mc-quote">${esc(MC.quote)}</span><button type="button" class="icon-btn sm" data-mc-unquote aria-label="${tr("本文の文字を外す")}">${mcIc("x")}</button></div>` : "";
+  const pending = to ? `<div class="mc-pending"><span class="mc-to">${tr("{0} への返信", { 0: to.by || "" })}</span>${DSUI.closeButton({ label: tr("返信をやめる"), data: { mcUnreply: "" } })}</div>`
+    : MC.quote ? `<div class="mc-pending"><span class="mc-quote">${esc(MC.quote)}</span>${DSUI.closeButton({ label: tr("本文の文字を外す"), data: { mcUnquote: "" } })}</div>` : "";
   return `<section class="memo-cmts" id="memoCmts"><h4>${mcIc("chat")}${tr("コメント")}${open.length ? `（${open.length}）` : ""}${pc ? "" : `<span class="memo-spacer"></span><button type="button" class="btn sm" data-mc-review title="${tr("AI が本文を読み、抜け・あいまいな所・矛盾などをコメントで指摘します（本文は直しません）")}">${mcIc("spark")}${tr("AI にレビュー")}</button>`}</h4>
     ${open.map(one).join("")}
     ${done.length ? `<details class="mc-done"><summary>${tr("解決済み {0}件", { 0: done.length })}</summary>${done.map(one).join("")}</details>` : ""}

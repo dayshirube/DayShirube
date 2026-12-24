@@ -43,10 +43,10 @@ window.ATMonth = (() => {
         <td class="num ${r.over ? "at-over" : ""}">${r.over ? hmText(r.over) : ""}</td><td class="at-note">${esc(r.day.note || "")}</td></tr>`;
     }).join("");
     return `<div class="at-month">
-      <div class="at-month-head"><div class="at-monthnav"><button type="button" class="icon-btn sm" data-at-month="-1" aria-label="${tr("前の月")}">${I.left}</button>
-        <h2>${esc(label(month))}</h2><button type="button" class="icon-btn sm" data-at-month="1" aria-label="${tr("次の月")}">${I.right}</button>
+      <div class="at-month-head"><div class="at-monthnav">${DSUI.iconButton("left", tr("前の月"), { data: { atMonth: "-1" } })}
+        <h2>${esc(label(month))}</h2>${DSUI.iconButton("right", tr("次の月"), { data: { atMonth: "1" } })}
         ${month !== todayIso().slice(0, 7) ? `<button type="button" class="btn sm" data-at-month="0">${tr("今月")}</button>` : ""}</div>
-        <button type="button" class="btn sm" data-at-copy-month>${I.copy}${tr("表をコピー")}</button></div>
+        ${DSUI.iconButton("copy", tr("表をコピー"), { data: { atCopyMonth: "" } })}</div>
       <div class="at-kpis">${kpis.map(([k, v]) => `<div><span>${tr(k)}</span><b>${v}</b></div>`).join("")}</div>
       <div class="panel at-table-wrap"><table class="at-table"><thead><tr><th>${tr("日")}</th><th>${tr("場所・休暇")}</th><th class="num">${tr("出勤")}</th><th class="num">${tr("退勤")}</th>
         <th class="num">${tr("休憩")}</th><th class="num">${tr("実働")}</th><th class="num">${tr("残業")}</th><th>${tr("メモ")}</th></tr></thead><tbody>${body}</tbody></table></div>

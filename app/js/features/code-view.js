@@ -85,7 +85,7 @@ function codeOpen(path, j, shell, cd) {
       ["notes", tr("{0}構造", { 0: I.list || I.folder }), `title="${tr("中のクラス・関数の一覧と、AI の説明（このファイルの役割・フォルダの責務）")}"`],
       ["ai", tr("{0}AI の編集", { 0: I.chat }), `title="${tr("このファイルを直した AI（Claude Code）の会話と、会話での変化")}"`]], "code", { label: tr("表示") })}
       <span class="memo-spacer"></span><span class="code-tools"></span></div>
-    <div class="code-body"><div class="code-host"><div class="sub" style="padding:18px">${tr("エディタを読み込み中…")}</div></div></div>`), true);
+    <div class="code-body"><div class="code-host">${loadingNote(tr("エディタを読み込み中…"))}</div></div>`), true);
   codeTools();
   codeMountEditor();
 }
@@ -96,8 +96,8 @@ function codeTools() {
   const side = `<button class="btn sm ${CODEV.side ? "on" : ""}" data-code-opt="side" title="${tr("変更前と変更後を左右に並べる（切ると1列で、消した行・足した行を上下に）")}">${tr("左右に並べる")}</button>`;
   const edit = !CODEV.editable ? `<span class="sub" title="${tr("資料庫（読むだけのフォルダ）か、Terraform が書くファイル")}">${tr("読むだけ")}</span>`
     : CODEV.editing ? `<span class="sub code-dirty" hidden>${tr("未保存")}</span><button class="btn sm" data-code-edit="end">${tr("{0}編集を終える", { 0: I.x })}</button><button class="btn sm primary" data-code-edit="save" title="${tr("保存（Ctrl+S）")}">${tr("{0}保存", { 0: I.check })}</button>`
-    : `<button type="button" class="icon-btn sm" data-code-edit="start" aria-label="${tr("編集")}" title="${tr("このファイルを直す（Ctrl+S で保存）")}">${I.edit}</button>`;
-  const read = `<button type="button" class="icon-btn sm" data-code-read="find" aria-label="${tr("検索")}" title="${tr("検索")}">${I.search}</button>
+    : `${iconBtn(I.edit, tr("編集"), 'data-code-edit="start"', { tip: tr("このファイルを直す（Ctrl+S で保存）") })}`;
+  const read = `${iconBtn(I.search, tr("検索"), 'data-code-read="find"')}
     <form data-code-jump><input class="ds-input sm" type="number" inputmode="numeric" min="1" step="1" required aria-label="${tr("行番号")}" placeholder="${tr("行番号")}" style="width:6em"><button class="btn sm">${tr("移動")}</button></form>
     <button class="btn sm" data-code-read="copy" title="${tr("選択範囲がかかる行を丸ごとコピー。未選択なら現在の行")}">${tr("{0}選択行をコピー", { 0: I.copy })}</button>`;
   box.innerHTML = t === "notes" ? "" : t === "code" ? read + wrap + edit : t === "log" ? segBar("data-code-scope", [["file", tr("このファイル")], ["dir", tr("このフォルダ"), `title="${tr("同じフォルダの中のファイル全部")}"`]], CODEV.scope) + side : side;

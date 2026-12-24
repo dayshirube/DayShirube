@@ -128,7 +128,7 @@ const lastReply = () => { const m = M.msgs.at(-1); return !M.run && ["ai", "assi
 function replyActsHtml() {
   if (!lastReply()) return "";
   // Shared parts (DSUI): ghost icon buttons and chips.
-  const icon = (act, svg, label) => `<button type="button" class="ds-btn icon ghost" data-reply-act="${act}" aria-label="${label}">${svg}</button>`;
+  const icon = (act, svg, label) => DSUI.iconButton(svg, label, { data: { replyAct: act } });
   if (M.replyEdit === M.msgs.length) return `<div class="m-acts open">${icon("close", IC.x, tr("閉じる"))}${EDIT_HINTS.map((x) => DSUI.chip({ label: tr(x), data: { replyEdit: tr(x) } })).join("")}</div>`;
   return `<div class="m-acts">${icon("edit", IC.edit, tr("この返事を直す"))}${icon("note", IC.note, tr("付箋に残す"))}${M.chat.sid ? icon("recap", mRecap.icon, tr("これまでの内容を聞く")) : ""}</div>`;
 }

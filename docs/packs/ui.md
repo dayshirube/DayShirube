@@ -30,8 +30,11 @@ const s = DSUI.seg(el, { items: [{ value, label, icon }], onChange });  // 2〜4
 const tb = DSUI.tabs(el, { items: [{ value, label, count, icon }], onChange });   // 画面の中の大きな区切り（矢印キーで移る。icon は DSUI.icon の名前か <svg>）
 const c = DSUI.chips(el, { items: [{ value, label, count }], multi: true, onChange });   // 絞り込みの札（1つ選ぶときは、もう一度押すと外れて null）
 el.innerHTML = DSUI.empty({ title: "まだ本がありません", body: "書名で探して足します", button: { label: "本を足す", data: { act: "add" } } });   // 空のとき
+el.innerHTML = DSUI.iconButton("edit", "直す", { data: { act: "edit" } });   // 印だけで伝わる操作。名前は説明に出る（icon は DSUI.icon の名前か <svg>。id・tip・on（切り替え）・danger・disabled・cls も渡せる）。使い分けは docs/development/icon-actions.md
+el.innerHTML = DSUI.closeButton({ data: { close: "" } });      // 枠の右上の×（閉じる）
+el.innerHTML = DSUI.removeButton("東京を外す", { data: { del: "1" } });  // 札の中の小さな×（その1つを外す）
 el.innerHTML = DSUI.refresh("取り直す", { data: { act: "reload" }, busy });   // 取り直すボタン（アイコンだけ。名前は説明に出る。busy の間は回る）。外から取る・測り直すときだけ置き、開けば新しくなる画面には置かない
-el.innerHTML = DSUI.loading("cards");                          // 読み込み中。届く中身の形（rows 行・list 一覧・cards カード・photos 写真・stats 数字とグラフ・form 入力欄・doc 文章・lines 数行・area 地図や写真など大きな1枚）。2つ目に長くかかるときの文（既定は「読み込み中…」）。中身を入れると溶けるように替わる
+el.innerHTML = DSUI.loading("cards");                          // 読み込み中。届く中身の形（rows 行・list 一覧・cards カード・photos 写真・stats 数字とグラフ・form 入力欄・doc 文章・lines 数行・area 地図や写真など大きな1枚）。2つ目に長くかかるときの文（既定は「読み込み中…」）。0.8秒を超えると回る印と文が付く。中身を入れると溶けるように替わる。枠を出さない待ち（保存など）は、`DayShirube.call` が0.6秒を超えると本体が自動で印を出すので、パックで作らなくてよい
 DSUI.toast("記録しました", { undo: () => … });                  // 下に一言（元に戻す。kind: "warn" で注意・"err" で失敗）
 if (await DSUI.confirm("消しますか？", { ok: "消す", danger: true })) …   // confirm() の代わり
 const v = await DSUI.dialog({ title: "本を足す", ok: "足す", fields: [   // 入力つきの枠（prompt()・自前の dialog の代わり）。キャンセルは null

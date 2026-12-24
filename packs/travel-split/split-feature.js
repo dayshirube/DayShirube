@@ -78,7 +78,7 @@
   function detail(record) {
     const history = record.spend.slice().reverse().map(item => `<li><span><strong>${esc(item.label)}</strong><small>${text("{name} が支払い", {name: item.paidBy})}</small></span><b>${esc(money(item.amount))}</b></li>`).join("");
     const settled = record.settlements.map((item, index) => `<li><span>${esc(item.from)} → ${esc(item.to)} <b>${esc(money(item.amount))}</b></span>
-      <button type="button" class="btn sm" data-split-undo="${index}" ${state.saving ? "disabled" : ""}>${text("取り消す")}</button></li>`).reverse().join("");
+      ${DSUI.iconButton("undo", text("取り消す"), {data:{splitUndo:index}, disabled:state.saving})}</li>`).reverse().join("");
     return `${back()}<h1>${esc(record.index.title)}</h1><p class="sf-note">${text("{count}人で均等に割ります。", {count: record.members.length})}</p>
       <div class="sf-grid">${expenseForm(record)}${balances(SplitSettlement.settle(record))}</div>
       <section class="panel" data-split-history><h2>${text("支出の履歴")}</h2>

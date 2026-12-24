@@ -167,7 +167,7 @@ window.TravelAlbum = (() => {
     const dlg=document.createElement("dialog");
     dlg.className="tr-al-viewer";
     dlg.setAttribute("aria-label",tr("アルバムの写真"));
-    dlg.innerHTML='<div class="tr-al-view-head"><span data-al-number></span><button type="button" data-al="close" aria-label="'+tr("写真を閉じる")+'">×</button></div>'+
+    dlg.innerHTML='<div class="tr-al-view-head"><span data-al-number></span>'+DSUI.closeButton({label:tr("写真を閉じる"), data:{al:"close"}})+'</div>'+
       '<div class="tr-al-stage"><button type="button" data-al="prev" aria-label="'+tr("前の写真")+'">‹</button><div class="tr-al-slide"></div><button type="button" data-al="next" aria-label="'+tr("次の写真")+'">›</button></div>'+
       '<div class="tr-al-details"><div><small data-al-date></small><h3 data-al-place></h3><p data-al-note></p></div>'+
       '<div class="tr-actions">'+action("plan",tr("旅程で見る"),"tr-text")+(view.editable?action("edit",tr("写真を編集")):"")+'</div></div>';

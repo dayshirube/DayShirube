@@ -67,7 +67,7 @@ document.addEventListener("click", (event) => {
   const dialog = document.createElement("dialog");
   dialog.className = "chat-markdown-preview";
   dialog.setAttribute("aria-labelledby", "chat-markdown-title");
-  dialog.innerHTML = `<form method="dialog"><h2 id="chat-markdown-title">${title}</h2><button autofocus>${esc(tr("閉じる"))}</button></form>
+  dialog.innerHTML = `<form method="dialog"><h2 id="chat-markdown-title">${title}</h2>${DSUI.closeButton({ submit: true, attrs: "autofocus" })}</form>
     <div class="chat-user-markdown" tabindex="0">${chatUserMarkdown(input?.value) || `<p>${esc(tr("メッセージを入力してください"))}</p>`}</div>`;
   dialog.addEventListener("keydown", (e) => e.stopPropagation());
   dialog.addEventListener("close", () => dialog.remove(), { once: true });

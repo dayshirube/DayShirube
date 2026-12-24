@@ -66,7 +66,7 @@ window.slideHistory = (() => {
     const title = tr("編集前に戻す"), names = new Intl.ListFormat(DSUI.locale(), { type: "conjunction" });
     const el = slideWorkbench.overlay("sld-library sld-history", title, `
       <div class="ds-bar"><strong>${title}</strong><span class="ds-spacer"></span>
-        <button type="button" class="ds-btn sm" data-close>${tr("閉じる")}</button></div>
+        ${DSUI.closeButton({ data: { close: "" } })}</div>
       <small class="ds-muted">${tr("戻したあとも、いまの内容はここから選べます。")}</small>
       <div class="sld-shelf">${list.map((v, i) => {
         const at = new Date(v.at), parts = PARTS.filter(([, fields]) => fields.some(k => !same(page, v.page, k))).map(([label]) => tr(label));

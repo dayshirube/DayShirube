@@ -41,7 +41,7 @@ window.WardrobeCatalogEditor = (() => {
     return `<div class="wdc-edit-grid"><div class="wdc-image-field">
       <div class="wdc-edit-photo" data-wde-preview></div>
       <div class="wdc-upload-controls"><label class="wdc-button wdc-upload">${icon("photo",16)}<span data-wde-upload-label>写真を選ぶ</span><input type="file" name="photoFile" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif" aria-label="服の写真"></label>
-      <button type="button" class="wdc-text-button" data-wde-action="clear-photo">写真を外す</button></div>
+      ${DSUI.iconButton("trash", "写真を外す", {data:{wdeAction:"clear-photo"}})}</div>
       <p class="wdc-help">服が中央に写った写真を選ぶと、試着に使う色を拾えます。</p>
       </div><div class="wdc-edit-fields">
       <fieldset class="wdc-status"><legend>登録先</legend>

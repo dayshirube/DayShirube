@@ -21,7 +21,7 @@ const mRecap = (() => {
     const b = strip.box.querySelector("[data-recap-speak]"), label = tr(voice ? "読み上げを停止" : "まとめを読み上げる");
     b.hidden = !voice && !voices().length;
     b.innerHTML = voice ? square : speaker;
-    b.setAttribute("aria-label", label);
+    b.title = label; b.setAttribute("aria-label", label);
   }
   function stop() {
     if (!voice) return;
@@ -76,8 +76,8 @@ const mRecap = (() => {
     const box = document.createElement("div");
     box.className = "m-recap";
     box.innerHTML = `<p role="status"><b>${esc(tr("これまでの内容"))}</b><span>${esc(tr("これまでの内容をまとめています…"))}</span></p>
-      <button type="button" class="ds-btn icon ghost" data-recap-speak></button>
-      <button type="button" class="ds-btn icon ghost" data-recap-close aria-label="${esc(tr("まとめを閉じる"))}">${IC.x}</button>`;
+      ${DSUI.iconButton("", tr("まとめを読み上げる"), { data: { recapSpeak: "" } })}
+      ${DSUI.closeButton({ label: tr("まとめを閉じる"), data: { recapClose: "" } })}`;
     const text = kept?.key === key ? Promise.resolve(kept.text) : api("/api/chat", {
       action: "recap", turns: chatRecapTurns(M.msgs, body), language: uiLocale(), agent: M.chat.agent || "claude",
     }).then((r) => { if (!r.text) throw Error("Empty summary"); made.set(sid, { key, text: r.text }); return r.text; });

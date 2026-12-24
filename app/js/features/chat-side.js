@@ -12,7 +12,7 @@ CHAT_NARROW.addEventListener("change", () => { CHSIDE.narrowOff = true; if (rout
 // たたんだときの細い帯: 開く・新しい会話・応答中／新着の数
 function chatSideRail() {
   const nRun = chatRuns().length, nNew = CH.unread.size;
-  return `<aside class="panel memo-list chat-side rail reveal" style="--i:1"><button class="icon-btn" data-chat-side title="${tr("会話の一覧を開く")}">${I.right}</button><button class="icon-btn" data-chat-new title="${tr("新しい会話")}">${I.plus}</button>${packSlot("chat.sidebar", true)}${nRun ? `<span class="memo-src chat-run" title="${tr("応答中の会話")}">${nRun}</span>` : ""}${nNew ? `<span class="memo-src chat-new" title="${tr("見ていない間に返事が届いた会話")}">${nNew}</span>` : ""}</aside>`;
+  return `<aside class="panel memo-list chat-side rail reveal" style="--i:1">${iconBtn(I.right, tr("会話の一覧を開く"), "data-chat-side", { cls: "" })}${iconBtn(I.plus, tr("新しい会話"), "data-chat-new", { cls: "" })}${packSlot("chat.sidebar", true)}${nRun ? `<span class="memo-src chat-run" title="${tr("応答中の会話")}">${nRun}</span>` : ""}${nNew ? `<span class="memo-src chat-new" title="${tr("見ていない間に返事が届いた会話")}">${nNew}</span>` : ""}</aside>`;
 }
 document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element) || !e.target.closest("[data-chat-side]")) return;

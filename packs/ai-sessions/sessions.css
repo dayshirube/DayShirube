@@ -77,7 +77,6 @@ body:has(#drawer.dock.open) .view:has([data-compact-chat] .chat-main) { padding-
 .sq-compose textarea:focus { outline: none; border-color: var(--accent); }
 .sq-actions { margin-top: 15px; }
 .sq-actions [data-sq-later] { display: contents; }
-.sq-actions .icon-btn[data-sq-main] { background: var(--accent); color: #fff; box-shadow: none; }
 .sq-todo { margin: -6px 0 14px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font-size: calc(13.5px * var(--fs, 1)); font-weight: 600; }
 .sq-todo.ask { background: var(--accent-soft); color: var(--accent); }
 .sq-todo.ng { background: var(--critical-soft); color: var(--critical); }

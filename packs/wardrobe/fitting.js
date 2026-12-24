@@ -170,7 +170,7 @@ window.WardrobeFitting = (() => {
     function slots() {
       grid.innerHTML=Object.entries(angles).map(([a,name])=>{
         const file=ctx.state.photos?.[a], src=photoSource(file);
-        return '<div class="wf-slot"><div class="wf-slot-preview">'+(src?'<img src="'+esc(src)+'" alt="'+name+'の全身写真">':icon("body"))+'</div><strong>'+name+'</strong><label class="wf-upload">'+icon("photo")+(src?"変更":"写真を選ぶ")+'<input type="file" accept="image/*" aria-label="'+name+'の全身写真を選ぶ" data-wf-photo="'+a+'"></label>'+(src?'<button type="button" data-wf-clear="'+a+'">外す</button>':'')+'</div>';
+        return '<div class="wf-slot"><div class="wf-slot-preview">'+(src?'<img src="'+esc(src)+'" alt="'+name+'の全身写真">':icon("body"))+'</div><strong>'+name+'</strong><label class="wf-upload">'+icon("photo")+(src?"変更":"写真を選ぶ")+'<input type="file" accept="image/*" aria-label="'+name+'の全身写真を選ぶ" data-wf-photo="'+a+'"></label>'+(src?DSUI.iconButton("trash", name+"の全身写真を外す", {data:{wfClear:a}}):'')+'</div>';
       }).join("");
     }
     function enable(on) {for (const el of dlg.querySelectorAll("input,button"))el.disabled=!on;}

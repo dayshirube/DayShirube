@@ -97,7 +97,7 @@ window.ReadingEditor = (() => {
     const quotes = [...(book.quotes || [])].reverse();
     return `<section class="rl-ed-section rl-ed-quotes"><h4>${icon("quote")}${t("抜き書き")} <small>${t("{n} 件", {n:quotes.length})}</small></h4>
       ${quotes.length ? `<ul>${quotes.map(q => `<li><blockquote>${e(q.text)}</blockquote><div>${q.page != null ? `<span>p. ${e(q.page)}</span>` : ""}
-        <button type="button" class="rl-ed-amend" data-ed-action="quote" data-quote="${e(q.id)}">${icon("pencil")}${t("直す")}</button></div></li>`).join("")}</ul>`
+        ${DSUI.iconButton("edit", t("直す"), {data:{edAction:"quote", quote:q.id}})}</div></li>`).join("")}</ul>`
         : `<p class="rl-ed-muted">${t("心に残った一文を書き写しておくと、振り返りで「どの本の一節？」と出題されます。")}</p>`}
       <button type="button" class="btn sm" data-ed-action="quote">${ui().icon("plus",14)}${t("抜き書きを足す")}</button></section>`;
   }
@@ -244,7 +244,7 @@ window.ReadingEditor = (() => {
       else body = bookFields(mode === "edit" && editDraft ? editDraft : book);
       dialog.dataset.mode = mode;
       dialog.innerHTML = `<form class="rl-ed-form"><header><div>${icon(glyph)}<h2 id="rl-ed-title" tabindex="-1">${t(title)}</h2></div>
-        <button type="button" class="icon-btn" aria-label="${t("閉じる")}" title="${t("閉じる")}" data-ed-action="close">${icon("x")}</button></header>
+        ${DSUI.closeButton({data:{edAction:"close"}})}</header>
         <div class="rl-ed-scroll">${body}</div><p class="rl-ed-error" role="alert"></p><footer>${footer(mode, book, quote)}</footer></form>`;
       if (mode === "detail") window.ReadingReception?.bind(dialog, book);
       if (mode === "add" || mode === "edit") paintPreview();

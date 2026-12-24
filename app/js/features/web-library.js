@@ -43,7 +43,7 @@ function webLibVisit(url, title) {
 function webLibStarBtn(href) {
   if (!SERVED) return "";
   const on = webLibMarked(href);
-  return `<button type="button" class="icon-btn sm web-star${on ? " on" : ""}" data-web-star aria-pressed="${on}" aria-label="${tr("ブックマーク")}" title="${on ? tr("ブックマークから外す") : tr("ブックマークに追加")}">${I.star}</button>`;
+  return `${iconBtn(I.star, tr("ブックマーク"), `data-web-star aria-pressed="${on}"`, { cls: `sm web-star${on ? " on" : ""}`, tip: on ? tr("ブックマークから外す") : tr("ブックマークに追加") })}`;
 }
 function webLibStarSync() {
   document.querySelectorAll('.chp-view[data-chp="web"] [data-web-star]').forEach((b) => {
@@ -94,12 +94,12 @@ function webLibWhen(s) {
 function webLibRow(x, kind) {
   const sub = kind === "history" ? `${webLibHost(x.url)} · ${webLibWhen(x.at)}` : webLibHost(x.url);
   return `<div class="wl-row"><button type="button" class="wl-open" data-wl-open="${esc(x.url)}" title="${esc(x.url)}">${kind === "bookmarks" ? I.star : I.globe}<span><b>${esc(x.title || webLibHost(x.url))}</b><small>${esc(sub)}</small></span></button>
-    <button type="button" class="icon-btn sm" data-wl-del="${kind}" data-url="${esc(x.url)}" aria-label="${tr("削除")}" title="${kind === "bookmarks" ? tr("ブックマークから外す") : tr("履歴から消す")}">${I.trash}</button></div>`;
+    ${iconBtn(I.trash, tr("削除"), `data-wl-del="${kind}" data-url="${esc(x.url)}"`, { tip: kind === "bookmarks" ? tr("ブックマークから外す") : tr("履歴から消す") })}</div>`;
 }
 function webLibSiteRow(s) {
   const kinds = [s.cookies && "Cookie", s.storage && tr("保存データ"), s.cache && tr("キャッシュ")].filter(Boolean).join(" · ");
   return `<div class="wl-row"><span class="wl-open">${I.globe}<span><b>${esc(s.host)}</b><small>${esc(kinds)}</small></span></span>
-    <button type="button" class="btn sm" data-wl-forget="${esc(s.host)}">${tr("削除")}</button></div>`;
+    ${iconBtn(I.trash, tr("削除"), `data-wl-forget="${esc(s.host)}"`)}</div>`;
 }
 function webLibBody() {
   const q = WEBLIB.q.trim().toLowerCase(), tab = WEBLIB.tab;
@@ -117,7 +117,7 @@ function webLibBody() {
     const never = P.never.filter((h) => !q || h.toLowerCase().includes(q));
     return `<div class="wl-head"><span class="sub">${tr("Mac のキーチェーンに保存。入力は Web のバーの鍵から（Touch ID で確認）")}</span><button type="button" class="btn sm" data-wl-pwapp>${tr("パスワードアプリを開く")}</button></div>`
       + (items.length ? items.map((x) => `<div class="wl-row"><span class="wl-open">${I.key}<span><b>${esc(x.host)}</b><small>${esc(x.account || tr("（ユーザー名なし）"))}</small></span></span>
-        <button type="button" class="btn sm" data-wl-pwdel="${esc(x.host)}" data-account="${esc(x.account)}">${tr("削除")}</button></div>`).join("") : `<p class="sub chp-none">${tr("保存したパスワードはありません。ログインすると保存するか聞きます")}</p>`)
+        ${iconBtn(I.trash, tr("削除"), `data-wl-pwdel="${esc(x.host)}" data-account="${esc(x.account)}"`)}</div>`).join("") : `<p class="sub chp-none">${tr("保存したパスワードはありません。ログインすると保存するか聞きます")}</p>`)
       + (never.length ? `<div class="chp-h">${tr("保存しないサイト")}</div>` + never.map((h) => `<div class="wl-row"><span class="wl-open">${I.globe}<span><b>${esc(h)}</b></span></span><button type="button" class="btn sm" data-wl-allow="${esc(h)}">${tr("保存を許可する")}</button></div>`).join("") : "");
   }
   if (tab === "history") {
@@ -160,7 +160,7 @@ function webPasswordButton(creation) {
     const label = esc(tr("パスワードを作成"));
     return `<button type="button" class="btn sm pw-create" data-web-pw="${esc(creation.token)}" aria-label="${label}" title="${label}">${I.key}<span>${esc(tr("生成"))}</span></button>`;
   }
-  return `<button type="button" class="icon-btn sm" data-web-pw aria-label="${tr("パスワードを入力")}" title="${tr("保存したパスワードを入力")}">${I.key}</button>`;
+  return `${iconBtn(I.key, tr("パスワードを入力"), "data-web-pw", { tip: tr("保存したパスワードを入力") })}`;
 }
 
 if (webLibNative() && window.DayShirubeHost) {

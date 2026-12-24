@@ -200,7 +200,7 @@ const browserObservations = (() => {
     dialog.className = "ask wb-forecast";
     dialog.setAttribute("aria-labelledby","wb-forecast-title");
     dialog.innerHTML = `<header><h3 id="wb-forecast-title">${name(code)} · ${tr("週間予報")}</h3>
-      <button class="btn sm" type="button" aria-label="${tr("閉じる")}">×</button></header>
+      ${DSUI.closeButton()}</header>
       <div aria-live="polite"></div>`;
     const body = dialog.querySelector("div");
     dialog.querySelector("button").onclick = () => dialog.close();

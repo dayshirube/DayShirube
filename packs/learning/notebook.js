@@ -126,7 +126,7 @@ function nbAsk() {
   nbChat("ask", nbSubject(), q);
 }
 // 「今、何を知りたい？」の画像（Ctrl+V の貼り付け・ドラッグ＆ドロップ・ボタン）。チャットの添付と同じ縮小をして、最初のメッセージに付ける
-const nbImgsHtml = () => NB.imgs.map((x, k) => `<span class="chat-thumb"><img src="${esc(x.url)}" alt=""><button class="icon-btn sm" data-nb-img-del="${k}" title="${tr("外す")}">${I.x}</button></span>`).join("");
+const nbImgsHtml = () => NB.imgs.map((x, k) => `<span class="chat-thumb"><img src="${esc(x.url)}" alt="">${DSUI.removeButton(tr("外す"), { data: { nbImgDel: k } })}</span>`).join("");
 async function nbAddImages(files) {
   for (const f of files) {
     if (NB.imgs.length >= CHAT_IMG_MAX) { DSUI.toast(tr("画像は {0} 枚までです", { 0: CHAT_IMG_MAX }), { kind: "err" }); break; }

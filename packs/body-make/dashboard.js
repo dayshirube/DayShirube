@@ -113,12 +113,12 @@
           const fat = M.fatValue(r);
           return `<tr><th scope="row">${M.formatDay(r.date,true)}</th><td>${measure(r,"weight")}</td><td>${fat ? `${fat.value}% <small>${tr(fat.source)}</small>` : "—"}</td>
             <td>${measure(r,"waist")}</td><td class="bm-cell-note">${esc(r.note || "—")}</td>
-            <td><button type="button" class="bm-text-btn" data-bm-edit="${r.date}" aria-label="${tr("{date}の計測を編集",{date:r.date})}">${I.edit}${tr("編集")}</button></td></tr>`;
+            <td>${DSUI.iconButton("edit", tr("{date}の計測を編集",{date:r.date}), {data:{bmEdit:r.date}})}</td></tr>`;
         }).join("")}</tbody></table></div>` : DSUI.empty({icon:false, body:tr("記録した日をここから開いて、追記や修正ができます。")})}
       ${pages > 1 ? `<div class="bm-pager">
-        <button type="button" class="icon-btn" data-bm-page="-1" aria-label="${tr("前のページ")}" title="${tr("前のページ")}" ${state.history === 0 ? "disabled" : ""}>${I.left}</button>
+        ${DSUI.iconButton("left", tr("前のページ"), {data:{bmPage:"-1"}, disabled:state.history === 0})}
         <span>${state.history + 1} / ${pages}</span>
-        <button type="button" class="icon-btn" data-bm-page="1" aria-label="${tr("次のページ")}" title="${tr("次のページ")}" ${state.history === pages - 1 ? "disabled" : ""}>${I.right}</button>
+        ${DSUI.iconButton("right", tr("次のページ"), {data:{bmPage:"1"}, disabled:state.history === pages - 1})}
       </div>` : ""}</section>`;
   }
   function view() {

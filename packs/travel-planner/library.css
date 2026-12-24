@@ -34,7 +34,7 @@
 .tr-city-facts dt,.tr-city-facts small { font-size:calc(11px * var(--fs, 1)); color:var(--tr-muted); }
 .tr-city-facts dd { text-align:right; font-size:calc(12px * var(--fs, 1)); }
 .tr-city-facts dd small { display:block; }
-.tr-library .tr-icon-btn { align-self:center; }
+.tr-library .ds-btn.icon { align-self:center; }
 .tr-library-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr)); gap:15px; }
 .tr-app .tr-year { display:flex; gap:14px; align-items:center; font:600 calc(18px * var(--fs, 1))/1.4 var(--tr-serif); margin:14px 0 10px; color:var(--tr-green); }
 .tr-year::after { content:""; flex:1; height:1px; background:var(--tr-line); }

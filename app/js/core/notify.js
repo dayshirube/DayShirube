@@ -31,7 +31,7 @@ function showNotifications() {
     <header class="ask-head">
       <h3 id="notifyTitle">${tr(SERVED ? "通知履歴" : "通知")}</h3>
       <div class="head-actions">
-        ${SERVED ? `<button type="button" class="icon-btn" data-notify-read-all disabled aria-label="${tr("すべて既読にする")}" title="${tr("すべて既読にする")}">${I.checks}</button>` : ""}
+        ${SERVED ? `${iconBtn(I.checks, tr("すべて既読にする"), "data-notify-read-all disabled", { cls: "" })}` : ""}
         ${closeBtn('data-notify-close autofocus', { cls: "", escKey: true, submit: true })}
       </div>
     </header>
@@ -48,7 +48,7 @@ function showNotifications() {
     <p data-notify-status role="status"></p>
     <div class="ask-actions">
       <button type="button" class="btn" data-notify-toggle></button>
-      ${SERVED ? `<a class="icon-btn" href="#/settings?tab=notify" aria-label="${tr("通知設定")}" title="${tr("通知設定")}">${I.settings}</a>` : ""}
+      ${SERVED ? `${iconBtn(I.settings, tr("通知設定"), "", { cls: "", href: "#/settings?tab=notify" })}` : ""}
     </div></form>`;
   const toggle = dialog.querySelector("[data-notify-toggle]");
   toggle.addEventListener("click", async () => {

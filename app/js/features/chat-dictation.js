@@ -134,7 +134,7 @@ function dictationReview(P, button) {
   const dialog = document.createElement("dialog");
   dialog.className = "chat-markdown-preview chat-dictation-review";
   dialog.setAttribute("aria-labelledby", "chat-dictation-title");
-  dialog.innerHTML = `<form method="dialog"><h2 id="chat-dictation-title">${esc(tr("文章を整える"))}</h2><button autofocus>${esc(tr("閉じる"))}</button></form>
+  dialog.innerHTML = `<form method="dialog"><h2 id="chat-dictation-title">${esc(tr("文章を整える"))}</h2>${DSUI.closeButton({ submit: true, attrs: "autofocus" })}</form>
     <div class="chat-dictation-body">
       <div class="chat-dictation-texts">
         <label>${esc(tr("書き起こしの原文"))}<textarea readonly data-dictation-original rows="5"></textarea></label>

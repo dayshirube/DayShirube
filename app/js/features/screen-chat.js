@@ -17,7 +17,7 @@ const screenChat = (() => {
     const started = current.msgs.length > 0;
     return `<aside id="screenChat" data-compact-chat class="${started ? "conversation" : "empty-chat"}" aria-label="${tr("この画面について聞く")}">
       <header><span>${I.spark}</span><b>${esc(current.title)}</b><div class="memo-spacer"></div>
-        <button type="button" class="icon-btn sm" data-screen-options aria-label="${tr("その他")}" aria-haspopup="menu" aria-expanded="false">${I.ellipsis}</button>
+        ${iconBtn(I.ellipsis, tr("その他"), 'data-screen-options aria-haspopup="menu" aria-expanded="false"')}
         <button type="button" class="btn sm" data-screen-full>${I.expand}${tr("チャットで開く")}</button>
         ${closeBtn("data-screen-fold", { label: "たたむ" })}</header>
       <p class="screen-chat-about"></p>

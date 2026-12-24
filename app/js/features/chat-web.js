@@ -105,7 +105,7 @@ function webRender(wid, state, from) {
     ? `<p class="sub">${esc(info.error)}</p><div class="chat-web-hint">${openWindow}</div>`
     : (info.results || []).map((x) => { let host = ""; try { host = new URL(x.url).host; } catch { /* 表示だけ */ }
       return `<section class="chp-result"><a href="${esc(x.url)}">${esc(x.title || x.url)}</a><small class="sub">${esc(host)}</small>${x.snippet ? `<p>${esc(x.snippet)}</p>` : ""}</section>`; }).join("")}</article>`;
-  else if (state === "native") body = `<div class="chat-web-native sub">${tr("読み込み中…")}</div>`;
+  else if (state === "native") body = `<div class="chat-web-native sub">${loadingNote(tr("読み込み中…"))}</div>`;
   else if (state === "loading") body = loadingShape("list");
   else if (state === "read") body = `<div class="chat-web-hint">${info.frame_ok ? "" : `<span class="sub">${tr("このサイトはほかのページへの埋め込みを断っているので、本文だけを表示しています。")}</span>`}${openWindow}</div>
     <article class="md-body chp-reader">${W.read?.title ? `<h1>${esc(W.read.title)}</h1>` : ""}${W.read?.html || `<p class="sub">${tr("本文を取り出せませんでした")}</p>`}</article>`;
@@ -119,18 +119,18 @@ function webRender(wid, state, from) {
   const seg = canRead ? segBar("data-web-mode", [["page", tr("ページ")], ["read", tr("本文")]], state, { label: tr("表示"), cls: "chp-web-mode" }) : "";
   const html = `<div class="mdoc chp-view chat-web-doc" data-chp="web" data-wid="${esc(wid)}" data-url="${href}" data-title="${esc(name)}">
     <div class="mdoc-bar chp-webbar"${state === "native" ? " data-tip-above" : ""}>
-      <button type="button" class="icon-btn sm" data-web-back ${(W.nav ? W.nav.canBack : W.i > 0) ? "" : "disabled"} aria-label="${tr("戻る")}" title="${tr("戻る")}">${I.left}</button>
-      <button type="button" class="icon-btn sm" data-web-fwd ${(W.nav ? W.nav.canForward : W.i < W.hist.length - 1) ? "" : "disabled"} aria-label="${tr("進む")}" title="${tr("進む")}">${I.right}</button>
-      <button type="button" class="icon-btn sm" data-web-reload aria-label="${tr("読み込み直す")}" title="${tr("読み込み直す")}">${I.refresh}</button>
+      ${iconBtn(I.left, tr("戻る"), `data-web-back ${(W.nav ? W.nav.canBack : W.i > 0) ? "" : "disabled"}`)}
+      ${iconBtn(I.right, tr("進む"), `data-web-fwd ${(W.nav ? W.nav.canForward : W.i < W.hist.length - 1) ? "" : "disabled"}`)}
+      ${iconBtn(I.refresh, tr("読み込み直す"), "data-web-reload")}
       <form class="chp-addr" data-web-addr><input name="u" value="${href}" aria-label="${tr("アドレス")}" spellcheck="false" autocomplete="off" enterkeyhint="go"></form>
       ${state === "native" ? `<form class="chp-find" data-web-find hidden><input name="q" type="search" placeholder="${tr("ページ内を検索")}" aria-label="${tr("ページ内を検索")}" autocomplete="off" spellcheck="false"><span class="sub" data-web-found></span>${closeBtn('data-web-find-close')}</form>` : ""}
       ${seg}
       <span class="mdoc-path" title="${href}" hidden><bdi>${esc(url.host)}</bdi></span>
-      ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-clip aria-label="${tr("メモに切り抜く")}" title="${tr("メモに切り抜く（選択中ならその部分）")}">${I.note}</button>` : ""}
-      ${state === "native" ? `<button type="button" class="icon-btn sm" data-web-ai aria-label="${tr("このページを AI に渡す")}" title="${tr("このページを AI に渡す（選択中ならその部分）")}">${I.spark}</button>` : ""}
+      ${state === "native" ? `${iconBtn(I.note, tr("メモに切り抜く"), "data-web-clip", { tip: tr("メモに切り抜く（選択中ならその部分）") })}` : ""}
+      ${state === "native" ? `${iconBtn(I.spark, tr("このページを AI に渡す"), "data-web-ai", { tip: tr("このページを AI に渡す（選択中ならその部分）") })}` : ""}
       ${state === "separate" || typeof webLibStarBtn !== "function" ? "" : webLibStarBtn(url.href)}
       ${state === "native" ? webPasswordButton(W.creation) : ""}
-      <a class="icon-btn sm" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${tr("別タブで開く")}" title="${tr("ブラウザの別タブで開く")}">${I.link}</a>
+      ${iconBtn(I.link, tr("別タブで開く"), "", { href: url.href, tip: tr("ブラウザの別タブで開く") })}
       ${chatDockBtn()}
       ${closeBtn('data-doc-close', { cls: "sm mdoc-close", escKey: true })}
     </div>

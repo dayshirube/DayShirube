@@ -105,7 +105,7 @@ a[data-ref]:hover { text-decoration: underline; }
 .tw-chip:hover { box-shadow: inset 0 0 0 1px var(--ink-3); }
 .tw-chip.on { background: var(--accent-soft); color: var(--accent); box-shadow: none; } .tw-chip.on::before { content: "✓"; color: var(--accent); }
 .tw-chip.sm { padding: 3px 9px; font-size: calc(11.5px * var(--fs, 1)); flex: none; }
-.tw-chip.keep::before { content: none; } .tw-chip.keep button { color: var(--accent); font-size: calc(14px * var(--fs, 1)); line-height: 1; padding: 0 0 0 2px; }
+.tw-chip.keep::before { content: none; } .tw-chip.keep .ds-x { margin: -3px -7px -3px 0; }
 .tw-ask { display: block; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.55; transition: background .15s; }
 .tw-ask + .tw-ask { margin-top: 6px; } .tw-ask:hover { background: var(--accent-soft); }
 .tw-sources li + li { margin-top: 9px; } .tw-sources a { font-size: calc(13px * var(--fs, 1)); line-height: 1.5; display: block; } .tw-sources small { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
@@ -118,7 +118,6 @@ a[data-ref]:hover { text-decoration: underline; }
 .tw-foot .tw-learn.done { font-size: calc(12.5px * var(--fs, 1)); }
 .tw-study li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: calc(13px * var(--fs, 1)); line-height: 1.5; }
 .tw-study li:last-child { border-bottom: 0; } .tw-study li > span:nth-child(2) { flex: 1; min-width: 0; } .tw-study .ds-tag { flex: none; }
-.tw-study button { flex: none; color: var(--ink-3); font-size: calc(15px * var(--fs, 1)); line-height: 1; padding: 2px 4px; } .tw-study button:hover { color: var(--ink); }
 .tw-studied { margin-top: 10px; }
 .tw-side { display: grid; gap: 0; align-content: start; }
 

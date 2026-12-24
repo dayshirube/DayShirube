@@ -24,7 +24,7 @@ window.slideWorkbench = (() => {
     const hint = tr("タイトル・相手・目的・見出しで検索");
     const el = overlay("sld-library", title, `
       <div class="ds-bar"><strong>${title}</strong><span class="ds-spacer"></span>
-        <button class="ds-btn sm" data-close>${tr("閉じる")}</button></div>
+        ${DSUI.closeButton({ data: { close: "" } })}</div>
       <input class="ds-input" type="search" placeholder="${hint}" aria-label="${hint}" autofocus>
       <small class="ds-muted" role="status"></small><div class="sld-shelf"></div>`);
     el.showModal();

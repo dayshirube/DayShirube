@@ -103,7 +103,6 @@ ul > .chat-check-item { list-style-type: none; }
 .chat-markdown-preview[open] { display: flex; flex-direction: column; }
 .chat-markdown-preview form { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .chat-markdown-preview form h2 { margin: 0; font-size: 1rem; }
-.chat-markdown-preview form button { min-height: 36px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; }
 .chat-markdown-preview .chat-user-markdown { padding: 14px 16px; overflow: auto; line-height: 1.6; }
 
 /* 装飾も入力欄と同じ折り返しと行送りにする。文字の幅が変わる書体・サイズは使わない。 */

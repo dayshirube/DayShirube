@@ -37,7 +37,6 @@
 .tr-spend small { display:block; color:var(--tr-muted); font-size:calc(11px * var(--fs, 1)); }
 .tr-spend strong { display:block; font-size:calc(13px * var(--fs, 1)); font-weight:600; }
 .tr-spend b { font-size:calc(13px * var(--fs, 1)); font-variant-numeric:tabular-nums; }
-.tr-spend .tr-icon-btn { min-height:28px; padding:4px 7px; }
 
 .tr-ledger>button { display:flex; width:100%; justify-content:space-between; align-items:baseline; gap:10px; border:0; border-bottom:1px solid var(--tr-line); background:none; color:inherit; padding:7px 4px; font-size:calc(12px * var(--fs, 1)); text-align:left; cursor:pointer; }
 .tr-ledger>button:hover { background:var(--tr-tint); }

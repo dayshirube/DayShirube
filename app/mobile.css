@@ -621,9 +621,9 @@ body:has(.m-chat-bar) .m-toast { bottom: calc(var(--bottom) + 80px); }
 .memo-cmts .btn, .mc-sel-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13px * var(--fs, 1)); font-weight: 600; }
 .memo-cmts .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .memo-cmts .btn svg, .mc-sel-btn svg { width: 15px; height: 15px; }
-.memo-cmts .icon-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink-2); }
-.memo-cmts .icon-btn svg { width: 17px; height: 17px; }
-.memo-cmts .mc-item header .icon-btn { opacity: 1; }
+.memo-cmts .ds-btn.icon { width: 40px; height: 40px; }
+.memo-cmts .ds-btn.icon svg { width: 17px; height: 17px; }
+.memo-cmts .mc-item header .ds-btn.icon { opacity: 1; }
 .m-sheet .memo-cmts { margin-top: 18px; }
 .m-sheet .memo-cmts textarea { font-size: calc(16px * var(--fs, 1)); }   /* iOS が拡大しない大きさ */
 .m-sheet .mc-new { grid-template-columns: 1fr auto; }

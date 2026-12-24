@@ -33,7 +33,7 @@ window.TravelPrep = (() => {
       '<div><small>'+esc([M.text.day(i.day), i.time, M.kinds[i.kind]].filter(Boolean).join(" · "))+'</small><strong>'+esc(i.name)+'</strong>'+
       (facts.length ? '<span class="tr-booking-facts'+(soon ? ' warn' : '')+'">'+esc(facts.join(tr(" ・ ")))+'</span>' : '')+'</div>'+
       '<span class="tr-chip" data-state="'+(state || "unknown")+'">'+esc(M.bookings[state])+'</span>'+
-      '<button type="button" class="tr-icon-btn" data-tr="'+(editable ? "item" : "place")+'" data-value="'+esc(i.id)+'" aria-label="'+esc(tr(editable ? "{0}の予約を編集" : "{0}の詳細", {0: i.name}))+'">'+M.icon(editable ? "edit" : "pin")+'</button></li>';
+      ''+DSUI.iconButton(editable ? "edit" : M.icon("pin"), tr(editable ? "{0}の予約を編集" : "{0}の詳細", {0: i.name}), {data:{tr:editable ? "item" : "place", value:i.id}})+'</li>';
   }
   function prepRow(r, editable) {
     const late = !r.done && r.due && r.due < today();
@@ -45,7 +45,7 @@ window.TravelPrep = (() => {
     return '<li class="tr-prep-row'+(r.done ? ' done' : '')+'">'+box+'<div><strong>'+esc(r.title)+'</strong>'+
       (r.note ? '<p>'+esc(r.note)+'</p>' : '')+
       '<span class="tr-prep-meta">'+(r.due ? '<small class="'+(late ? 'late' : '')+'">'+M.icon("clock")+esc(late ? tr("{0} 期限切れ", {0: shortDate(r.due)}) : M.text.until(shortDate(r.due)))+'</small>' : '')+task+'</span></div>'+
-      (editable ? '<button type="button" class="tr-icon-btn" data-tr="prep-edit" data-value="'+esc(r.id)+'" aria-label="'+esc(tr("{0}を編集", {0: r.title}))+'">'+M.icon("edit")+'</button>' : '')+'</li>';
+      (editable ? ''+DSUI.iconButton("edit", tr("{0}を編集", {0: r.title}), {data:{tr:"prep-edit", value:r.id}})+'' : '')+'</li>';
   }
   function list(t, kind, editable) {
     const rows = (t.prep || []).filter(r => r.kind === kind)

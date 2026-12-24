@@ -262,7 +262,7 @@ window.slideCanvas = (() => {
     dlg.className = "sc-editor";
     const btn = (act, label, style = "") => `<button type="button" class="ds-btn sm ${style}" data-sc="${act}">${esc(tr(label))}</button>`;
     const tool = (act, label, icon = act) => `<button type="button" class="ds-btn sm ghost sc-tool" data-sc="${act}" aria-label="${esc(tr(label))}" title="${esc(tr(label))}">${svg(icon)}<span>${esc(tr(label))}</span></button>`;
-    const turn = (act, label, icon) => `<button type="button" class="ds-btn sm ghost icon" data-sc="${act}" aria-label="${tr(label)}" title="${tr(label)} (${act === "prev" ? "PageUp" : "PageDown"})">${DSUI.icon[icon]}</button>`;
+    const turn = (act, label, icon) => DSUI.iconButton(icon, tr(label), { data: { sc: act }, tip: `${tr(label)} (${act === "prev" ? "PageUp" : "PageDown"})` });
     dlg.setAttribute("aria-label", tr("スライドを編集"));
     dlg.innerHTML = `<div class="sc-tools sc-top">
         <span class="sc-turn">${turn("prev", "前のスライド", "left")}<span data-sc-page></span>${turn("next", "次のスライド", "right")}</span>

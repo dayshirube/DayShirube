@@ -61,8 +61,8 @@ function pcDiskRow(x, max, { place = false, root = false } = {}) {
     <span class="pc-disk-tags">${x.kind ? `<span class="ds-tag">${tr(PC_DISK_KIND[x.kind])}</span>` : ""}${advice}</span>
     ${barLine(x.kb / Math.max(1, max) * 100, { slim: true, cls: "pc-disk-bar" })}
     <span class="pc-disk-size"><strong>${pcDiskGb(x.kb)}</strong>${diff ? `<small class="${x.diff > 0 ? "up" : ""}">${diff}</small>` : ""}</span>
-    ${root ? "<span></span>" : `<button type="button" class="icon-btn sm pc-disk-keep" data-pc-disk-keep="${esc(x.path)}" aria-pressed="${!!keep?.own}" title="${tr(keep?.own ? "「残しておく」をやめる" : "残しておく")}" aria-label="${tr("{0} を残しておく", { 0: esc(x.name) })}">${I.pin}</button>`}
-    <button type="button" class="icon-btn sm" data-pc-disk-reveal="${esc(x.path)}" title="${tr("フォルダを開く")}" aria-label="${tr("{0} のフォルダを開く", { 0: esc(x.name) })}">${I.folder}</button></li>`;
+    ${root ? "<span></span>" : `${iconBtn(I.pin, tr("{0} を残しておく", { 0: x.name }), `data-pc-disk-keep="${esc(x.path)}" aria-pressed="${!!keep?.own}"`, { cls: "sm pc-disk-keep", tip: tr(keep?.own ? "「残しておく」をやめる" : "残しておく") })}`}
+    ${iconBtn(I.folder, tr("{0} のフォルダを開く", { 0: x.name }), `data-pc-disk-reveal="${esc(x.path)}"`, { tip: tr("フォルダを開く") })}</li>`;
 }
 
 function pcDiskFolder(f) {

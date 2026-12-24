@@ -10,6 +10,7 @@
 - [いろいろな AI とつなぐ（Claude・Codex・Antigravity ほか）](agents.md)
 - [パック（職種や仕事ごとの機能のまとまり）](packs.md)
 - [本体のコードの分け方](code-structure.md)
+- [操作のボタン：アイコンにするもの・文字を残すもの](development/icon-actions.md)
 - [チャットの地図と生成UI](chat-content.md)
 
 ## 専門資料・設計案
@@ -21,6 +22,7 @@
 - [Google カレンダーとつなぐ（上級者向け）](google-calendar.md)
 - [審査用デモPCの中継（Mac）](demo-pc.md)
 - [空いたらやる（余った枠の使い道）](spare.md)
+- [自動で始める仕事（設定 → 自動）](routines.md)
 - [パックの版管理と公開前検査の設計案](pack-release-design.md)
 - [Chrome からパスワードを使う（Mac・DayShirube Dev）](passwords-chrome.md)
 - [パックを使う人と作る人が、一緒に改善するには](pack-community.md)

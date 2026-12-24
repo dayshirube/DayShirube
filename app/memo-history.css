@@ -37,9 +37,9 @@ dialog.ask.mh-dlg { width: min(960px, calc(100vw - 32px)); }
 @keyframes mc-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
 .mc-item header { display: flex; align-items: center; gap: 8px; font-size: calc(12.5px * var(--fs, 1)); }
 .mc-item header .sub { font-size: calc(11.5px * var(--fs, 1)); }
-.mc-item header .icon-btn { opacity: 0; }
-.mc-item:hover header .icon-btn, .mc-item header .icon-btn:focus-visible { opacity: 1; }
-@media (pointer: coarse) { .mc-item header .icon-btn { opacity: 1; } }
+.mc-item header .ds-btn.icon { opacity: 0; }
+.mc-item:hover header .ds-btn.icon, .mc-item header .ds-btn.icon:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .mc-item header .ds-btn.icon { opacity: 1; } }
 .mc-item p { margin: 2px 0 0; font-size: calc(13.5px * var(--fs, 1)); white-space: pre-wrap; }
 .mc-item.done { opacity: .7; }
 .mc-quote { display: block; max-width: 100%; margin: 4px 0 2px; padding: 0 0 0 8px; border: 0; border-left: 3px solid color-mix(in srgb, var(--warning) 60%, transparent); background: none; color: var(--ink-2); font: inherit; font-size: calc(12.5px * var(--fs, 1)); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

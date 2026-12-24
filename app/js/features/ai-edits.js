@@ -68,7 +68,7 @@ async function openAiSession(sid, sel = null, from = null) {
   if (!current()) return;
   const key = "ai:" + sid;
   CODEV.path = key; CODEV.tab = "ai";
-  const shell = (inner) => `<div class="mdoc is-code code-wide"><div class="mdoc-bar"><span class="aied-h">${tr("{0}AI の会話の変更", { 0: I.chat })}</span><span class="mdoc-path"></span><button class="icon-btn sm" data-doc-max title="${DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる")}">${DOCSIZE.max ? I.shrink : I.expand}</button>${closeBtn('data-doc-close', { cls: "sm mdoc-close", escKey: true })}</div><div class="mdoc-grid"><div class="mdoc-main">${inner}</div></div></div>`;
+  const shell = (inner) => `<div class="mdoc is-code code-wide"><div class="mdoc-bar"><span class="aied-h">${tr("{0}AI の会話の変更", { 0: I.chat })}</span><span class="mdoc-path"></span>${iconBtn(DOCSIZE.max ? I.shrink : I.expand, DOCSIZE.max ? tr("元の大きさに戻す") : tr("画面いっぱいに広げる"), "data-doc-max")}${closeBtn('data-doc-close', { cls: "sm mdoc-close", escKey: true })}</div><div class="mdoc-grid"><div class="mdoc-main">${inner}</div></div></div>`;
   openDrawer(shell(loadingShape("doc")), drawer.classList.contains("open") && drawer.classList.contains("center"), { center: true, from });
   const loading = drawer.querySelector(".mdoc");
   const stillOpen = () => current() && loading.isConnected && drawer.classList.contains("open") && CODEV.path === key;

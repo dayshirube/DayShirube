@@ -18,8 +18,8 @@ const chatSpeech = (() => {
   const speaker = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>';
   const square = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>';
   const label = () => tr("返事を読み上げる");
-  const button = () => `<button type="button" class="ds-btn icon ghost ct-act" data-ct-speak aria-label="${esc(label())}" data-tip="${esc(label())}">${speaker}</button>
-    <button type="button" class="ds-btn icon ghost ct-act" data-ct-voice aria-label="${esc(tr("声と速さ"))}" data-tip="${esc(tr("声と速さ"))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h4m4 0h8M4 16h9m4 0h3"/><circle cx="10" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg></button>`;
+  const button = () => `${DSUI.iconButton(speaker, label(), { cls: "ct-act", data: { ctSpeak: "" } })}
+    ${DSUI.iconButton('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h4m4 0h8M4 16h9m4 0h3"/><circle cx="10" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg>', tr("声と速さ"), { cls: "ct-act", data: { ctVoice: "" } })}`;
   const key = () => "chat-speech:" + uiLocale();
   const defaultRate = () => uiLocale().startsWith("ja") ? 0.95 : 1;
   function preference() {
@@ -41,7 +41,7 @@ const chatSpeech = (() => {
     const dialog = document.createElement("dialog");
     dialog.className = "chat-markdown-preview ct-speech-settings";
     dialog.setAttribute("aria-labelledby", "ct-voice-title");
-    dialog.innerHTML = `<form method="dialog"><h2 id="ct-voice-title">${esc(tr("声と速さ"))}</h2><button>${esc(tr("閉じる"))}</button></form>
+    dialog.innerHTML = `<form method="dialog"><h2 id="ct-voice-title">${esc(tr("声と速さ"))}</h2>${DSUI.closeButton({ submit: true })}</form>
       <div class="chat-dictation-body">
         <label>${esc(tr("声の種類"))}<select></select></label>
         <section class="ct-iro" hidden></section>
@@ -172,8 +172,8 @@ const chatSpeech = (() => {
       b.textContent = playing ? tr("読み上げを停止") : tr("試聴する");
       return;
     }
-    b.dataset.tip = playing ? tr("読み上げを停止") : b.dataset.idle || label();
-    b.setAttribute("aria-label", b.dataset.tip);
+    b.title = playing ? tr("読み上げを停止") : b.dataset.idle || label();
+    b.setAttribute("aria-label", b.title);
     b.toggleAttribute("data-speaking", playing);
     b.innerHTML = playing ? square : speaker;
   }
@@ -357,8 +357,8 @@ const chatSpeech = (() => {
         paint(b, true);
         b.classList.toggle("icon", !title);
         if (title) {
-          b.dataset.tip = title + " · " + tr("読み上げを停止");
-          b.setAttribute("aria-label", b.dataset.tip);
+          b.title = title + " · " + tr("読み上げを停止");
+          b.setAttribute("aria-label", b.title);
           b.insertAdjacentHTML("beforeend", `<span class="ct-live-title">${esc(title)}</span>`);
         }
       }

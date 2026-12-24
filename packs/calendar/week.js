@@ -22,9 +22,9 @@ function viewWeek() {
 
   return `
   ${calendarHeader("week", `<h1>${label} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${md_(firstDay)} – ${md_(lastDay)}</span></h1>`, `
-      <button class="icon-btn" data-week="-1" aria-label="${tr("前の週")}">${I.left}</button>
+      ${DSUI.iconButton("left", tr("前の週"), { data: { week: "-1" } })}
       <button class="btn" data-week="0">${tr("今週")}</button>
-      <button class="icon-btn" data-week="1" aria-label="${tr("次の週")}">${I.right}</button>
+      ${DSUI.iconButton("right", tr("次の週"), { data: { week: "1" } })}
   `)}
   ${SERVED ? `<div class="head-tools week-tools">
     <button class="btn sm week-weekends" type="button" data-week-weekends aria-pressed="${showWeekends}"${weekWeekendSaving ? ' aria-disabled="true"' : ""}>${tr("土日を表示")}</button>

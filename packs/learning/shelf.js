@@ -34,7 +34,7 @@ function cardHtml(c, i, pages) {
       <button class="nb-card-main" data-nbl-open="${esc(c.path)}"><div class="nb-card-meta">${areas.map((a) => `<span>${esc(a)}</span>`).join("")}${c.topics[0] ? levelTag(chapterLevel(c)) : ""}</div>
         <h3>${esc(c.title)}</h3>${c.summary ? `<p>${esc(c.summary)}</p>` : ""}</button>
       ${pages ? pagesHtml(c) : ""}
-      <div class="nb-card-foot"><span class="sub">${datesHtml(c)}</span><button type="button" class="icon-btn" data-nb-chapter="${esc(c.rel)}" aria-label="${esc(tr("続きを学ぶ"))}" title="${esc(tr("この章の続き・隣の話題を AI と学ぶ"))}">${I.users}</button></div></article>`;
+      <div class="nb-card-foot"><span class="sub">${datesHtml(c)}</span>${DSUI.iconButton(I.users, tr("続きを学ぶ"), { tip: tr("この章の続き・隣の話題を AI と学ぶ"), data: { nbChapter: c.rel } })}</div></article>`;
 }
 const datesHtml = (c) => `${c.created ? tr("{0} 作成", { 0: esc(nbDate(c.created)) }) : ""}${c.reviews ? tr(" · 復習 {0}回", { 0: c.reviews }) : ""}${c.next ? tr(" · 次の復習 {0}", { 0: esc(nbDate(c.next)) }) : ""}`;
 const pagesHtml = (c) => c.pages?.length > 1 ? `<ol class="nb-card-pages" role="list" aria-label="${tr("章のページ")}">${c.pages.map((p, i) => `<li><button type="button" data-nbl-open="${esc(p.path)}">${esc(nbPageTitle(p, i))}</button></li>`).join("")}</ol>` : "";

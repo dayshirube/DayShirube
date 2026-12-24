@@ -1,0 +1,32 @@
+{
+ "app/js/core/md-mark.js": {
+  "text": 1
+ },
+ "app/js/features/chat-requests.js": {
+  "text": 1
+ },
+ "app/js/features/packs.js": {
+  "text": 1
+ },
+ "app/js/features/recorder.js": {
+  "text": 1
+ },
+ "app/js/features/spare.js": {
+  "text": 1
+ },
+ "app/js/features/start-projects.js": {
+  "text": 1
+ },
+ "app/js/features/tour.js": {
+  "text": 1
+ },
+ "packs/attendance/attendance-leave.js": {
+  "text": 1
+ },
+ "packs/bookkeeping/stripe-view.js": {
+  "text": 1
+ },
+ "packs/travel-planner/forms.js": {
+  "text": 1
+ }
+}

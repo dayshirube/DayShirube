@@ -42,6 +42,21 @@ const page_ = (before = '') => `<!doctype html><html><head><style>${css}</style>
     const days = await page.evaluate(() => { const d = DSUI.date; return [d.md('2026-12-03'), d.weekday('2026-12-03'), d.mdw(new Date(2026, 11, 3)), d.title('2026-12-03')]; });
     assert.deepEqual(days, ['12/3', '木', '12/3（木）', '12月3日（木）']);
 
+    // Icon buttons: no text, the name in aria-label and the tooltip, and a click always lands on the button itself
+    const icons = await page.evaluate(() => {
+      const box = document.getElementById('b');
+      box.innerHTML = DSUI.iconButton('edit', '<b>直す', { data: { act: 'edit', rowId: '7' }, id: 'one', tip: '詳しい説明' })
+        + DSUI.iconButton('eye', '表示', { on: true }) + DSUI.iconButton('trash', '外す', { disabled: true, cls: 'mine', attrs: 'hidden' }) + DSUI.closeButton({ data: { close: '' } });
+      const all = [...box.querySelectorAll('button')], r = all[0].getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const out = { text: box.textContent, names: all.map((b) => b.getAttribute('aria-label')), tips: all.map((b) => b.title), data: { ...all[0].dataset }, id: all[0].id,
+        size: [r.width, r.height], svg: all.every((b) => b.querySelector('svg')), hit: hit === all[0], on: all.map((b) => b.getAttribute('aria-pressed')),
+        off: all[2].disabled && all[2].classList.contains('mine') && !all[2].getClientRects().length, close: 'close' in all[3].dataset };
+      box.innerHTML = ''; return out;
+    });
+    assert.deepEqual(icons, { text: '', names: ['<b>直す', '表示', '外す', '閉じる'], tips: ['詳しい説明', '表示', '外す', '閉じる'], data: { act: 'edit', rowId: '7' }, id: 'one',
+      size: [32, 32], svg: true, hit: true, on: [null, 'true', null, null], off: true, close: true });
+
     // タブ: 押す・矢印キー・onChange
     await page.evaluate(() => { window.log = []; window.tb = DSUI.tabs(document.getElementById('a'), { items: [{ value: 'all', label: 'すべて', count: 4, icon: 'inbox' }, { value: 'done', label: '完了', icon: 'check' }], onChange: (v) => log.push(['tab', v]) }); });
     await page.click('#a [data-v="done"]');

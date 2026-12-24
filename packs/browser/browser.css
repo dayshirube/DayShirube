@@ -500,7 +500,7 @@ dialog.ask.wb-forecast {
 .wb-matches .sa-t b,.wb-matches .sa-snip { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0 }
 .wb-matches .sa-snip { display:block }
 .wb-compose,.wb-extras,.wb-preview form,.wb-preview label { display:grid;gap:9px;min-width:0 }
-.wb-side .wb-dismiss { margin-left:auto;font-size:calc(18px * var(--fs, 1));line-height:1;border:none;background:none;box-shadow:none }
+.wb-side .wb-dismiss { margin-left:auto }
 .wb-count { float:right;padding:1px 8px;border-radius:9px;background:var(--wb-tint);color:var(--wb-focus);font-size:.9em;font-weight:600;font-variant-numeric:tabular-nums }
 .wb-side.wb-asking { padding:12px;gap:7px;background:linear-gradient(155deg,var(--wb-wash),var(--surface) 55%) }
 .wb-side.wb-asking>.wb-links,.wb-asking .wb-ai-body .wb-targets>strong { background:none }

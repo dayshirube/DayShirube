@@ -64,7 +64,7 @@ function packTilesHtml(tiles) {
 }
 
 // 棚の前へ・次へ（絞り込んでいないときの種類ごとの棚）
-const packShelfNav = () => `<div class="pk-shelf-nav"><button type="button" class="icon-btn" data-pk-shelf="-1" aria-label="${esc(tr("前へ"))}">${I.left}</button><button type="button" class="icon-btn" data-pk-shelf="1" aria-label="${esc(tr("次へ"))}">${I.right}</button></div>`;
+const packShelfNav = () => `<div class="pk-shelf-nav">${iconBtn(I.left, tr("前へ"), 'data-pk-shelf="-1"', { cls: "" })}${iconBtn(I.right, tr("次へ"), 'data-pk-shelf="1"', { cls: "" })}</div>`;
 
 // ---------- 作る: AI と作る入口（色の面・例のボタン・右に公式パックの写真を重ねる） ----------
 const PACK_IDEAS = ["家計簿", "筋トレの記録", "レシピ帳", "子どもの予定", "請求書の管理", "観た映画の記録"];

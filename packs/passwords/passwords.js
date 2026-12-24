@@ -42,8 +42,8 @@
       <span class="pw-cat">${CATS[x.category] ? esc(tr(CATS[x.category])) : ""}</span>
       <span class="pw-date" title="${esc(tr("パスワードを最後に変えた日"))}">${esc((x.changed || "").replaceAll("-", "/"))}</span>
       <span class="pw-act">${past}${copy("user", "ID", tr("ID をコピー"), !x.user)}${copy("copy", tr("パスワード"), tr("パスワードをコピー"))}${x.url
-        ? `<a class="icon-btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(link)}" aria-label="${esc(`${x.title}: ${link}`)}">${I.link}</a>`
-        : `<button type="button" class="icon-btn" title="${esc(link)}" aria-label="${esc(`${x.title}: ${link}`)}" disabled>${I.link}</button>`}</span>${expanded ? historyPanel(x) : ""}</li>`;
+        ? `${DSUI.iconButton(I.link, `${x.title}: ${link}`, { href: x.url, tip: link })}`
+        : `${DSUI.iconButton(I.link, `${x.title}: ${link}`, { tip: link, disabled: true })}`}</span>${expanded ? historyPanel(x) : ""}</li>`;
   }
   function list() {
     const groups = PasswordSafety.reuseGroups(PV.items);
@@ -100,10 +100,10 @@
   function passwordTools(x, length) {
     const input = document.querySelector('.ds-modal [name="value"]'); if (!input) return;
     const box = document.createElement("div"); box.className = "pw-tools";
-    box.innerHTML = `<button type="button" class="ds-btn" data-k="peek">${esc(tr("表示"))}</button><button type="button" class="ds-btn" data-k="make">${esc(tr(length ? "作り直す" : "自動で作る"))}</button>`;
+    box.innerHTML = `${DSUI.iconButton("eye", tr("表示"), { data: { k: "peek" }, on: false })}<button type="button" class="ds-btn" data-k="make">${esc(tr(length ? "作り直す" : "自動で作る"))}</button>`;
     input.closest(".ds-field").after(box);
     const peek = box.querySelector('[data-k="peek"]');
-    const reveal = (on) => { input.type = on ? "text" : "password"; peek.textContent = tr(on ? "隠す" : "表示"); };
+    const reveal = (on) => { input.type = on ? "text" : "password"; peek.setAttribute("aria-pressed", on); peek.title = tr(on ? "隠す" : "表示"); peek.setAttribute("aria-label", peek.title); };
     peek.onclick = () => {
       if (input.type === "password" && !input.value && x) {
         if (/[\r\n]/.test(x.value)) return DSUI.toast(tr("複数行の値は、コピーして使ってください"), { kind: "warn" });   // a one-line field would drop the line breaks

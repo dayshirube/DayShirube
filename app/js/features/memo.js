@@ -190,13 +190,13 @@ function viewMemo() {
   const status = c.meta?.status === "organized" ? `<span class="badge st-done">${tr("{0}整理済み", { 0: I.check })}</span>` : "";
   const stamp = `<span class="memo-stamp">${c.dirty ? `<span class="memo-dirty">${tr("● 未保存{0}", { 0: c.restored ? tr("（前回の下書きを復元）") : "" })}</span>` : c.meta?.updated ? `<span class="sub">${tr("保存 {0}", { 0: esc(String(c.meta.updated).replace("T", " ")) })}</span>` : ""}</span>`;
   const preview = MEMO.mode !== "edit" ? `<article class="md-body memo-preview">${c.text.trim() ? DOMPurify.sanitize(marked.parse(c.text, { gfm: true, breaks: true })) : `<p class="sub">${tr("（まだ何も書いていません）")}</p>`}</article>` : "";
-  const editor = MEMO.mode === "edit" ? `<div id="memoEdHost" class="memo-ed-host"><div class="memo-src">${memoToolsHtml()}<div class="sub" style="padding:16px 22px">${tr("エディタを読み込み中…")}</div></div></div>` : MEMO.mode !== "view" ? `<div class="memo-src">${memoToolsHtml()}<textarea id="memoText" class="memo-text" spellcheck="false">${esc(c.text)}</textarea></div>` : "";
+  const editor = MEMO.mode === "edit" ? `<div id="memoEdHost" class="memo-ed-host"><div class="memo-src">${memoToolsHtml()}${loadingNote(tr("エディタを読み込み中…"))}</div></div>` : MEMO.mode !== "view" ? `<div class="memo-src">${memoToolsHtml()}<textarea id="memoText" class="memo-text" spellcheck="false">${esc(c.text)}</textarea></div>` : "";
   return head(`<div class="memo-actions">${memoModeMenu()}
       <button class="btn" data-memo-new title="${tr("新しいメモ")}">${tr("{0}新規", { 0: I.plus })}</button></div>`) + `
   <div class="memo-layout">
     <aside class="panel memo-list reveal" style="--i:1">${listHtml}</aside>
     <section class="panel memo-editor reveal" style="--i:2">
-      <div class="memo-bar">${ctxSel}${recBarHtml(c)}${secBarHtml()}${kindNote}${toTask}${minBtn}${taskLink}${madeTasks}${mlinks}${status}<div class="memo-note-tools">${stamp}${c.id ? `<button type="button" class="icon-btn sm" data-memo-tpl-save title="${tr("このページをテンプレートに保存")}" aria-label="${tr("このページをテンプレートに保存")}">${I.copy}</button><button class="icon-btn sm" data-memo-history title="${tr("版の履歴")}" aria-label="${tr("版の履歴")}">${I.clock}</button>` : ""}<button class="icon-btn sm" data-memo-del aria-label="${esc(tr(c.id ? "削除" : "破棄"))}">${I.trash}</button><span class="memo-note-actions-host">${memoActionsMenu(c)}</span></div></div>
+      <div class="memo-bar">${ctxSel}${recBarHtml(c)}${secBarHtml()}${kindNote}${toTask}${minBtn}${taskLink}${madeTasks}${mlinks}${status}<div class="memo-note-tools">${stamp}${c.id ? `${iconBtn(I.copy, tr("このページをテンプレートに保存"), "data-memo-tpl-save")}${iconBtn(I.clock, tr("版の履歴"), "data-memo-history")}` : ""}${iconBtn(I.trash, tr(c.id ? "削除" : "破棄"), "data-memo-del")}<span class="memo-note-actions-host">${memoActionsMenu(c)}</span></div></div>
       ${recListHtml(c)}
       ${memoCrumbHtml(c)}
       <div class="memo-title-row">

@@ -36,7 +36,7 @@ window.ATLeave = (() => {
       ${b.year ? `<div class="at-bal-year"><div><span>${tr("年5日の取得（{from} から1年）", { from: DSUI.date.md(b.year.from) })}</span><b>${num(b.year.used)} / 5</b></div>
         <div class="at-meter" role="img" aria-label="${esc(tr("{n}日 / 5日", { n: num(b.year.used) }))}"><span style="width:${year / 5 * 100}%"></span></div></div>` : ""}
       <details class="at-grants"><summary>${tr("付与の記録 {n}件", { n: grants.length })}</summary>
-        ${grants.map((g) => `<div class="at-grant"><span>${esc(dateText(g.date))}</span><b>${num(g.days)}${tr("日")}</b><button type="button" class="icon-btn sm" data-at-grant-del="${g.id}" aria-label="${esc(tr("{d} の付与を消す", { d: dateText(g.date) }))}">${I.trash}</button></div>`).join("")}</details>
+        ${grants.map((g) => `<div class="at-grant"><span>${esc(dateText(g.date))}</span><b>${num(g.days)}${tr("日")}</b>${DSUI.iconButton("trash", tr("{d} の付与を消す", { d: dateText(g.date) }), { data: { atGrantDel: g.id } })}</div>`).join("")}</details>
       <button type="button" class="at-link" data-at-grant-open>${tr("付与と設定")}${I.right}</button></section>`;
   }
 
@@ -76,10 +76,10 @@ window.ATLeave = (() => {
     const cancel = ["draft", "requested", "approved"].includes(x.status) ? `<button type="button" class="btn sm danger" data-at-leave-set="cancelled">${tr("取り消す")}</button>` : "";
     return `<section class="panel at-detail"><div class="at-detail-head"><h3>${esc(when(x))} ${esc(tr(KINDS[x.kind]))}</h3><span class="at-tag at-st-${x.status}">${tr(LEAVE_STATUS[x.status])}</span></div>
       <pre class="at-letter" data-at-letter>${esc(requestText(x))}</pre>
-      <div class="at-detail-act"><button type="button" class="btn sm" data-at-letter-copy>${I.copy}${tr("文面をコピー")}</button>
+      <div class="at-detail-act">${DSUI.iconButton("copy", tr("文面をコピー"), { data: { atLetterCopy: "" } })}
         <button type="button" class="btn sm" data-at-letter-ai>${I.spark}${tr("AI に整えてもらう")}</button>
         <span style="flex:1"></span>${next.map(([st, label, cls]) => `<button type="button" class="btn sm ${cls}" data-at-leave-set="${st}">${tr(label)}</button>`).join("")}${cancel}
-        ${x.status === "draft" ? `<button type="button" class="icon-btn sm" data-at-leave-del aria-label="${tr("下書きを消す")}" title="${tr("下書きを消す")}">${I.trash}</button>` : ""}</div></section>`;
+        ${x.status === "draft" ? `${DSUI.iconButton("trash", tr("下書きを消す"), { data: { atLeaveDel: "" } })}` : ""}</div></section>`;
   }
 
   function render() {

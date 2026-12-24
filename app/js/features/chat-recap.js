@@ -22,8 +22,8 @@ function open(p) {
   const box = document.createElement("div");
   box.className = "ct-recap";
   box.innerHTML = `<p role="status"><b>${esc(tr("これまでの内容"))}</b> <span>${esc(tr("これまでの内容をまとめています…"))}</span></p>
-    <button type="button" class="ds-btn icon ghost ct-act" data-ct-recap-speak data-idle="${esc(tr("まとめを読み上げる"))}"></button>
-    <button type="button" class="ds-btn icon ghost ct-act" data-ct-recap-close aria-label="${esc(tr("まとめを閉じる"))}" data-tip="${esc(tr("まとめを閉じる"))}">${I.x}</button>`;
+    ${DSUI.iconButton("", tr("まとめを読み上げる"), { cls: "ct-act", data: { ctRecapSpeak: "", idle: tr("まとめを読み上げる") } })}
+    ${DSUI.closeButton({ label: tr("まとめを閉じる"), cls: "ct-act", data: { ctRecapClose: "" } })}`;
   const request = api("/api/chat", { action: "recap", turns: chatRecapTurns(p.msgs, chatTools.textOf), live: !!runOf(p), language: uiLocale(), agent: chatSess(sid)?.agent || "claude" });
   const strip = { box, version: version(p), text: request.then(r => {
     if (!r.text) throw Error("Empty summary");

@@ -11,9 +11,9 @@
 .tr-app button,.tr-dialog button { cursor:pointer; font:inherit; color:inherit; }
 .tr-app :is(button,a,input,select):focus-visible,.tr-dialog :is(input,textarea,button,select,summary):focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .tr-app .tr-icon,.tr-dialog .tr-icon { width:17px; height:17px; display:inline-block; flex:none; vertical-align:middle; }
-.tr-btn,.tr-back,.tr-icon-btn { display:inline-flex; justify-content:center; align-items:center; gap:7px; background:var(--tr-paper); border:1px solid var(--tr-line); border-radius:8px; padding:9px 14px; min-height:38px; }
+.tr-btn,.tr-back { display:inline-flex; justify-content:center; align-items:center; gap:7px; background:var(--tr-paper); border:1px solid var(--tr-line); border-radius:8px; padding:9px 14px; min-height:38px; }
 .tr-app .tr-btn,.tr-dialog .tr-btn { font-size:calc(13px * var(--fs, 1)); font-weight:640; }
-.tr-btn:hover,.tr-back:hover,.tr-icon-btn:hover { background:var(--tr-tint); border-color:var(--tr-green); }
+.tr-btn:hover,.tr-back:hover { background:var(--tr-tint); border-color:var(--tr-green); }
 .tr-btn.tr-primary { background:#235641; border-color:#235641; color:white; }
 .tr-btn.tr-primary:hover { background:#143e2d; color:white; }
 .tr-btn.tr-text,.tr-back { border:0; background:transparent; color:var(--tr-green); padding:6px 3px; }
@@ -73,8 +73,6 @@
 .tr-stop p,.tr-guide-card p { color:var(--tr-muted); font-size:calc(13px * var(--fs, 1)); white-space:pre-line; }
 .tr-stop-links { display:flex; align-items:center; gap:13px; flex-wrap:wrap; font-size:calc(11px * var(--fs, 1)); margin-top:5px; }
 .tr-link { color:var(--tr-green); text-decoration:underline; text-underline-offset:3px; }
-.tr-icon-btn { padding:6px; align-self:start; min-height:29px; border:0; background:transparent; color:var(--tr-muted); }
-.tr-icon-btn .tr-icon { width:14px; height:14px; }
 .tr-mini-head,.tr-panel>h3 { margin:0 0 9px; }
 .tr-mini-head h3,.tr-panel>h3 { font-size:calc(15px * var(--fs, 1)); }
 .tr-panel .tr-mini-head .tr-btn { min-height:24px; font-size:calc(11px * var(--fs, 1)); }

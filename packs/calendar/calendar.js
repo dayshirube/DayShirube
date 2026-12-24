@@ -50,9 +50,9 @@ function viewCalendar() {
       ${googleCalendarRangeBar(monthGoogleCalendar)}
       ${icsControls(monthIcsCalendar)}
     </div>`, `
-      <button class="icon-btn" data-month="-1" aria-label="${tr("前の月")}">${I.left}</button>
+      ${DSUI.iconButton("left", tr("前の月"), { data: { month: "-1" } })}
       <button class="btn" data-month="0">${tr("今月")}</button>
-      <button class="icon-btn" data-month="1" aria-label="${tr("次の月")}">${I.right}</button>
+      ${DSUI.iconButton("right", tr("次の月"), { data: { month: "1" } })}
   `)}
   <section class="panel reveal" style="--i:1">
     <div class="cal-wrap ${dir < 0 ? "from-left" : ""}">

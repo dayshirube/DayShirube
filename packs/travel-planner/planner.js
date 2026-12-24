@@ -140,7 +140,7 @@
   }
   function entry(i,t,candidate=false,state="",warn=[]){
     return '<div class="tr-entry '+(candidate?'candidate':'')+'"'+(state?' data-now="'+state+'"':'')+'><div class="tr-time">'+(candidate?'':esc(i.time||tr("未定"))+(i.end?'<span>–'+esc(i.end)+'</span>':''))+(state==="next"?'<b>'+tr("次")+'</b>':'')+'</div><span class="tr-type-icon" data-kind="'+i.kind+'">'+icon(i.kind)+'</span><div class="tr-stop"><small>'+esc([M.kinds[i.kind],i.mode,i.place].filter(Boolean).join(" · "))+'</small><h4>'+esc(i.name)+'</h4>'+(i.note?'<p>'+esc(i.note)+'</p>':'')+(warn.length?'<ul class="tr-warn" aria-label="'+tr("確認したいこと")+'">'+warn.map(w=>'<li>'+esc(w)+'</li>').join("")+'</ul>':'')+'<div class="tr-stop-links">'+bookingChip(i)+(i.amount!=null?'<span>'+esc(M.money(i.amount,i.priceCurrency||t.currency))+'</span>':'')+'<button class="tr-place-link" data-tr="place" data-value="'+esc(i.id)+'" aria-label="'+esc(tr("{0}のスポット情報", {0: i.name}))+'">'+icon("pin")+tr("スポット情報")+'</button>'+M.link(i.url,tr("参照先"))+'</div>'+(savedEdit()&&candidate?act("schedule",tr("{0}日目に入れる", {0: day}),"plus","tr-text",i.id):'')+(t.id&&!candidate?'<div class="tr-entry-photos" data-al-item="'+esc(i.id)+'" hidden></div>':'')+'</div>'+
-      (savedEdit()?'<button type="button" class="tr-icon-btn" aria-label="'+esc(tr("{0}を編集", {0: i.name}))+'" data-tr="item" data-value="'+esc(i.id)+'">'+icon("edit")+'</button>':"")+'</div>';
+      (savedEdit()?''+DSUI.iconButton("edit", tr("{0}を編集", {0: i.name}), {data:{tr:"item", value:i.id}})+'':"")+'</div>';
   }
   function plan(t) {
     const items=M.dayItems(t,day), candidates=M.dayItems(t,0), now=M.phase(t);

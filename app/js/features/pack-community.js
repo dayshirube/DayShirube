@@ -8,7 +8,7 @@ const packCommunity = (() => {
   const glyphs = {question:"chat",idea:"spark",bug:"alert",tip:"moon"};
   const flags = {support:"私も使いたい",trial:"試してみたい",thanks:"助かった",adopt:"標準でも選びたい"};
   const actions = {post:"相談を投稿",reply:"返信する",status:"対応を記録",result:"結果を伝える"};
-  const icon = (action, title, name) => `<button type="button" class="icon-btn" data-pc="${action}" aria-label="${text(title)}" title="${text(title)}">${I[name]}</button>`;
+  const icon = (action, title, name) => iconBtn(I[name], tr(title), `data-pc="${action}"`, { cls: "" });
   const button = (action, title, name, cls="") => `<button type="button" class="ds-btn ${cls}" data-pc="${action}">${name ? I[name] : ""}${text(title)}</button>`;
   const when = at => new Date(at).toLocaleDateString(uiLocale(),{month:"short",day:"numeric"});
   const lookup = id => D.packs?.find(x => x.id === id);

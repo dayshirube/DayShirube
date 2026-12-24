@@ -76,7 +76,7 @@ function autoItem(x) {
   return `<div class="auto-item" data-auto-key="${esc(x.key)}">
     <div class="set-agent"><div><b>${esc(tr(x.pack_name))}<span class="sub"> · ${esc(title)}</span></b>${x.note ? `<small class="sub">${esc(tr(x.note))}</small>` : ""}</div><span class="memo-spacer"></span>
       ${x.made ? `<span class="badge st-done">${I.check}${tr("今回の分はできています")}</span>`
-        : `<button type="button" class="icon-btn" data-auto-run data-tip="${tr("今すぐ始める")}" aria-label="${tr("今すぐ始める")}: ${esc(title)}" ${running || AUTO.saving ? "disabled" : ""}>${running ? I.clock : I.play}</button>`}
+        : `${iconBtn(running ? I.clock : I.play, `${tr("今すぐ始める")}: ${title}`, `data-auto-run ${running || AUTO.saving ? "disabled" : ""}`, { cls: "", tip: tr("今すぐ始める") })}`}
       <label class="ds-switch"><input type="checkbox" data-auto-on aria-label="${esc(tr(x.pack_name))} ${esc(title)}" ${on ? "checked" : ""} ${AUTO.saving ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span></label></div>
     ${on ? autoSchedule(x) : ""}${autoState(x)}${on || x.changed || !x.official ? autoDetail(x) : ""}</div>`;
 }

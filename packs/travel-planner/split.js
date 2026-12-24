@@ -20,7 +20,7 @@ window.TravelSplit = (() => {
         (editable ? '<button type="button" class="tr-btn tr-text" data-tr="settle" data-value="'+n+'">'+M.icon("check")+tr("精算した")+'</button>' : '')+'</li>').join("")+'</ul>'
       : '<p class="tr-split-done">'+M.icon("check")+(s.paid ? tr("精算は済んでいます") : tr("支出に「払った人」を付けると精算を計算します"))+'</p>';
     const done = s.done.length ? '<details class="tr-settled"><summary>'+tr("精算済み {0}件", {0: s.done.length})+'</summary><ul>'+s.done.map(d => '<li>'+esc(d.from)+' → '+esc(d.to)+' '+esc(M.money(d.amount, d.priceCurrency || t.currency))+(d.date ? ' <small>'+esc(d.date)+'</small>' : '')+
-        (editable ? '<button type="button" class="tr-btn tr-text" data-tr="settle-undo" data-value="'+esc(d.id)+'">'+tr("取り消す")+'</button>' : '')+'</li>').join("")+'</ul></details>' : '';
+        (editable ? DSUI.iconButton("undo", tr("取り消す"), {data:{tr:"settle-undo", value:d.id}}) : '')+'</li>').join("")+'</ul></details>' : '';
     return '<section class="tr-panel tr-split">'+head+table+moves+(s.unpaid ? '<p class="tr-muted">'+tr("払った人が未入力の支出 {0}件は精算に入りません。", {0: s.unpaid, count: s.unpaid})+'</p>' : '')+done+'</section>';
   }
   // 「精算した」：その受け渡しを、計算に使った通貨のまま記録する。
