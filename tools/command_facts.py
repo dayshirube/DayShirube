@@ -544,6 +544,8 @@ class _Reader:
             action = " ".join(a for a in plain[:2] if re.fullmatch(r"[a-z][a-z-]{0,30}|[A-Z][A-Z0-9]{0,15}-\d{1,6}", a))
             if plain[:1] == ["worklog"]:
                 self.add("write", {"s": "DayShirube の作業ログ（{0}）", "a": [plain[1] if action.count(" ") else "?"]})
+            elif plain[:1] == ["achieve"]:
+                self.add("write", {"s": "DayShirube の作業ログ（{0}）", "a": ["achieve"]})
             else:
                 self.add("run", {"s": "DayShirube の操作（{0}）", "a": [action or "tasks.py"]})
             return

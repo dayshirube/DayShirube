@@ -133,7 +133,7 @@ function openTask(id, keep = false) {
     <div class="task-top">${projTag(t.project)}<span class="task-id">${esc(t.id)}</span></div>
     ${crumb(t) ? `<div style="margin-top:6px">${crumb(t)}</div>` : ""}
     <h2 class="d-title">${esc(t.title)}</h2>
-    <div class="task-top" style="margin-top:10px">${statusBadge(t)}${dueBadge(t)}${isStale(t) ? `<span class="badge">${I.zz}${tr("放置気味")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting">${tr("未整理")}</span>` : ""}${waitBadge(t)}</div>
+    <div class="task-top" style="margin-top:10px">${statusBadge(t)}${dueBadge(t)}${unplannedBadge(t)}${isStale(t) ? `<span class="badge">${I.zz}${tr("放置気味")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting">${tr("未整理")}</span>` : ""}${waitBadge(t)}</div>
     ${(SERVED && !["done", "dropped"].includes(t.status)) || EDIT ? `<div class="d-acts" style="margin-top:12px">${SERVED && !["done", "dropped"].includes(t.status) ? `<button class="btn sm primary" data-start-work="${esc(t.id)}" title="${tr("このタスクの作業フォルダでチャットを開き、次の一手・再開メモ・リンクを渡して始める")}">${I.target}${tr("作業開始")}</button>` : ""}${EDIT ? `<button class="btn sm ${t.inbox ? "primary" : ""}" data-edit-task="${esc(t.id)}">${I.edit}${tr("編集（期限・見積・次の一手）")}</button>` : ""}</div>` : ""}
     ${VIEWS.browser?.workButton?.(t) || ""}
     ${stSeg}

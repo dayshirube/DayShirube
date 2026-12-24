@@ -88,6 +88,8 @@ def check() -> int:
                 errors.append(f"{f}:{tid} estimate_orig_h は数値にする")
             if t.get("due_type") not in (None, "target"):
                 errors.append(f"{f}:{tid} due_type は target か省略（省略は約束の期限）")
+            if t.get("unplanned") not in (None, True, False):
+                errors.append(f"{f}:{tid} unplanned は true / false にする")
             if t.get("next_up") not in (None, True, False):
                 errors.append(f"{f}:{tid} next_up は true / false にする")
             if t.get("inbox") not in (None, True, False):

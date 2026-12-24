@@ -118,6 +118,24 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
     return {"id": task_id, "changed": changes, "undo": _save_checked(path, before, after, task_id)}
 
 
+def _task_slot(lines: list[str]) -> tuple[int, str]:
+    """Where a new task goes: the line after the last task, and the indent of `- id:`. Adds `tasks:` when it is missing."""
+    ti = next((i for i, l in enumerate(lines) if re.match(r"^tasks:\s*(\[\s*\])?\s*(#.*)?$", l)), None)
+    if ti is None:
+        lines += ["tasks:"] if not lines[-1].strip() else ["", "tasks:"]
+        ti = len(lines) - 1
+    lines[ti] = re.sub(r"^tasks:\s*\[\s*\]", "tasks:", lines[ti])
+    j = ti + 1  # the end of the tasks section, before the next top-level key
+    while j < len(lines) and not (lines[j].strip() and not lines[j].lstrip().startswith("#")
+                                  and not lines[j].startswith((" ", "-"))):
+        j += 1
+    while j > ti + 1 and not lines[j - 1].strip():
+        j -= 1
+    m = next((x for x in (re.match(r"^(\s*)- id:", l) for l in lines[ti + 1:j]) if x), None)
+    a = " " * (len(m.group(1)) if m else 2)
+    return j, a
+
+
 def add_task(req: dict, req_marker: str | None = None) -> dict:
     """大枠の tasks の末尾にタスクを足す。次の一手が空なら「未整理（inbox）」として入れ、棚卸で整理する。"""
     pid = req.get("project")
@@ -136,19 +154,7 @@ def add_task(req: dict, req_marker: str | None = None) -> dict:
     path = PROJECTS / p["_file"]
     before = path.read_text(encoding="utf-8")
     lines = before.split("\n")
-    ti = next((i for i, l in enumerate(lines) if re.match(r"^tasks:\s*(\[\s*\])?\s*(#.*)?$", l)), None)
-    if ti is None:
-        lines += ["tasks:"] if not lines[-1].strip() else ["", "tasks:"]
-        ti = len(lines) - 1
-    lines[ti] = re.sub(r"^tasks:\s*\[\s*\]", "tasks:", lines[ti])
-    j = ti + 1  # tasks の節の終わり（次のトップレベルの項目の手前）
-    while j < len(lines) and not (lines[j].strip() and not lines[j].lstrip().startswith("#")
-                                  and not lines[j].startswith((" ", "-"))):
-        j += 1
-    while j > ti + 1 and not lines[j - 1].strip():
-        j -= 1
-    m = next((x for x in (re.match(r"^(\s*)- id:", l) for l in lines[ti + 1:j]) if x), None)
-    a = " " * (len(m.group(1)) if m else 2)
+    j, a = _task_slot(lines)
     b = a + "  "
     block = [f"{a}- id: {tid}", f"{b}title: {_yaml_str(title)}", f"{b}status: todo", f"{b}priority: {pri}"]
     import json
@@ -169,7 +175,7 @@ def add_task(req: dict, req_marker: str | None = None) -> dict:
         block.append(f"{b}inbox: true")
     note = req.get("note") or f"{SCREEN_TAG} タスクを追加" + ("（未整理。棚卸で期限・次の一手を決める）" if inbox else "")
     block += [f"{b}log:", f"{b}  - {{date: {today}, note: {_yaml_str(note)}" + (f', req: "{req_marker}"' if req_marker else "") + "}"]
-    lines[j:j] = ([""] if j > ti + 1 and lines[j - 1].strip() else []) + block
+    lines[j:j] = ([""] if lines[j - 1].strip() and not lines[j - 1].startswith("tasks:") else []) + block
     after = "\n".join(lines)
     if not after.endswith("\n"):
         after += "\n"
@@ -246,12 +252,16 @@ def worklog_guidance() -> str:
         return ""
     from shlex import quote
     command = f"BRIDGE_HOME={quote(str(ROOT))} python3 {quote(str(APP / 'tools' / 'tasks.py'))} worklog"
+    achieve = command.removesuffix("worklog") + "achieve"
     return ("DayShirube の作業ログ自動記録はオンです。本人が継続的に許可しています。今の依頼で残すべき作業、決定、改善案や再開の手がかりがあれば、"
             "区切りや返信の前に、本人の確認やボタン操作を待たず、新しく進んだ内容だけを短く記録してください。"
             f"対象のタスクが明らかなら `{command} <ID> --log \"要点\"` を実行し、"
             "次の一手や再開メモが変わったときだけ `--next` や `--resume` を付けてください。"
             "あとの作業でも守る方針・仕様を本人が決めたときは、同じコマンドに `--decision \"決めたことを1文で\" --why \"理由\"` を付けてください"
             "（1回に1つ。AI の提案、未決定のこと、一度きりの段取りは付けない）。似た前の決定が表示されたら、無効になるものを案内のコマンドで置き換えてください。"
+            "タスクに登録していなかった仕事が「〇〇ができた」と言えるところまで終わったら、"
+            f"`{achieve} <関係するタスクの ID か大枠> \"できたこと\" --log \"何がどう変わったか\"` で実績を1枚積んでください（ボードの「実績」に「登録なし」と出ます）。"
+            "1つの会話で原則1枚です。タスクの次の一手を進めただけのもの、途中のもの、質問・調査・小さな直しだけのものは積まず、続きは同じ実績の ID に worklog で足してください。"
             "対象のタスクが判別できなければ記録を見送ってください。メモ帳への保存やログのためだけのタスク作成は不要です。"
             "同じ内容は繰り返さないでください。本人が記録しないよう指定した内容や秘密の値は含めず、"
             "記録案のプレビューを明示的に求められた場合はその操作に従ってください。")

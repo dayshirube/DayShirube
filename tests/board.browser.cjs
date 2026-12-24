@@ -17,7 +17,7 @@ const tasks = () => [
   { id: "T-7", title: "Picked", status: "todo", next_up: true },
   { id: "T-8", title: "Someday", status: "todo", due: day(60) },
   { id: "T-9", title: "Waiting", status: "waiting", waiting_for: "a reply" },
-  { id: "T-10", title: "Finished now", status: "done", last_touched: day(0) },
+  { id: "T-10", title: "Finished now", status: "done", unplanned: true, last_touched: day(0) },
   { id: "T-11", title: "Finished before", status: "done", last_touched: day(-7) },
   { id: "T-12", title: "Finished before too", status: "done", last_touched: day(-7) },
   { id: "T-13", title: "Finished long ago", status: "done", last_touched: day(-200) },
@@ -63,6 +63,8 @@ const tasks = () => [
     assert.deepEqual(await ids(`${col("doing")} .b-fold .b-card`), ["T-3"]);
     assert.equal(await page.locator(`${col("doing")} .b-fold`).evaluate((el) => el.open), false);
     assert.deepEqual(await ids(`${col("done")} .b-list > .b-card`), ["T-10"], "this week is open");
+    assert.match(await page.locator(`${col("done")} [data-task="T-10"]`).innerText(), /登録なし/);
+    assert.doesNotMatch(await page.locator(`${col("done")} .b-fold`).first().evaluate((el) => el.textContent), /登録なし/);
     assert.deepEqual(await page.locator(`${col("done")} .b-fold`).evaluateAll((els) => els.map((el) => el.querySelectorAll(".b-card").length)), [2, 1]);
     assert.deepEqual(await ids(".b-backlog .b-row"), ["T-8", "T-5"]);
 
