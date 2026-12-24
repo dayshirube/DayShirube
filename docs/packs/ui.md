@@ -10,6 +10,8 @@
 
 パックの CSS も、色は本体の変数（`--ink`・`--accent` など）で書き、文字の大きさは `font-size: calc(13px * var(--fs, 1))` の形で書く（設定の「文字の大きさ」に従う。枠の中へは `DSUI.theme()` が `--fs` を渡す）。書き出し・印刷用の画面は、好みに左右されないよう px のままでよい。
 
+右下のチャットが枠に重なっている間は、隠れる高さが `--chat-room` に入り、`/pack-ui.css` がページの下にそのぶんの余白を足し、ダイアログ（`DSUI.dialog` と `<dialog>` の `showModal()`）をチャットの上の空きに収める。`DSUI.theme()` を呼ぶパックは何もしなくてよい。ページではなく中の欄をスクロールさせるパックは、その欄に `padding-bottom: var(--chat-room, 0px)` を書く。
+
 ```mermaid
 flowchart LR
   ui["app/pack-ui.js（DSUI）<br>app/ui-parts.css（.ds-*）"]

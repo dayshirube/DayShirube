@@ -62,11 +62,22 @@ const launch = require("./browser-launch.cjs");
         b.onclick = async () => { b.dataset.result = await DayShirube.call("chat.draft", {text: "段落" + n + "について", beside: true}); };
         document.body.prepend(b);
       }
+      addEventListener("message", e => { if (e.data?.style && "--chat-room" in e.data.style) window.chatRoom = e.data.style["--chat-room"]; });
     });
+    // The pack is told how much of its page the chat hides, so that its last buttons can be scrolled into sight.
+    const chatRoom = async (open) => {
+      await besideView.waitForFunction(on => on ? parseInt(window.chatRoom) > 0 : window.chatRoom === "", open);
+      const [room, hidden, asked] = [await besideView.evaluate(() => parseInt(window.chatRoom) || 0),
+        await page.evaluate(() => { const box = $("#screenChat"); return box ? $("#view iframe.pk-frame").getBoundingClientRect().bottom - box.getBoundingClientRect().top : 0; }),
+        await besideView.evaluate(async () => parseInt((await DayShirube.call("ui.style"))["--chat-room"]) || 0)];
+      assert.ok(open ? room >= hidden && room < hidden + 20 : room === 0, "room " + room + " for " + hidden);
+      assert.equal(asked, room, "a frame that loads later gets the same room");
+    };
     const composer = page.locator("#screenChat .chat-input");
     const press = async (n) => { await besideView.locator("#beside" + n).click(); await besideView.locator("#beside" + n + "[data-result=true]").waitFor(); };
     await press(1);
     assert.equal(await composer.inputValue(), "段落1について");
+    await chatRoom(true);
     assert.equal(await page.locator("#pkStart").count(), 1);   // the pack is new here, so its welcome is waiting
     assert.equal(await page.locator("#pkStart").isVisible(), false, "the welcome of a new pack does not cover the chat");
     await press(2);
@@ -81,6 +92,7 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await composer.inputValue(), "自分の言葉\n\n段落3について");
     assert.equal(await besideView.evaluate(() => window.unsaved), "kept");
     await page.locator("#screenChat [data-screen-fold]").click();
+    await chatRoom(false);
     await page.evaluate(() => render(false, { ifChanged: true }));
     assert.equal(await besideView.evaluate(() => window.unsaved), "kept");
     await press(1);

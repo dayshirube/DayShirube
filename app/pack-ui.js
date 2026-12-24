@@ -145,7 +145,11 @@
 
   // 本体の色・角丸・文字を受け取って当てる（ライト・ダーク・着せ替え・文字の大きさ）。開いている間に本体の見た目が変わっても当て直す。本体の画面では何もしない
   const STYLE_KEY = /^--[a-z0-9-]{1,30}$/;
-  const applyStyle = (st) => { for (const [k, v] of Object.entries(st || {})) if (STYLE_KEY.test(k) && typeof v === "string") v ? document.documentElement.style.setProperty(k, v) : document.documentElement.style.removeProperty(k); };
+  const applyStyle = (st) => {
+    const root = document.documentElement;
+    for (const [k, v] of Object.entries(st || {})) if (STYLE_KEY.test(k) && typeof v === "string") v ? root.style.setProperty(k, v) : root.style.removeProperty(k);
+    root.toggleAttribute("data-chat-room", !!root.style.getPropertyValue("--chat-room"));   // the chat covers the bottom of this frame (pack-ui.css)
+  };
   let themeOn = false;
   async function theme() {
     if (host() || typeof DayShirube === "undefined") return;

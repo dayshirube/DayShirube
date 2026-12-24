@@ -9,6 +9,8 @@ const screenChat = (() => {
   let current = null, opening = false;
   // What each conversation was last told about the place in front of the person.
   const told = new WeakMap();
+  // The room each pack frame was last given for the chat.
+  const rooms = new WeakMap();
   const active = (r) => {
     if (!current || current.route !== r || CH.panes[CH.ap] !== current.pane) return false;
     // Reading the history replaces the message array of the same conversation.
@@ -45,7 +47,7 @@ const screenChat = (() => {
   function paint() {
     const box = $("#screenChat");
     $("#packAiBtn")?.setAttribute("aria-expanded", String(!!box));
-    if (!box) { current = null; sizes.disconnect(); return; }
+    if (!box) { current = null; sizes.disconnect(); makeRoom(); return; }
     const ta = $(".chat-input", box);
     ta.rows = 1;
     if (!chatLocked()) {
@@ -82,6 +84,24 @@ const screenChat = (() => {
       : { left: "", right: "", width: "", bottom: "" });
     box.style.setProperty("--dock-h", on ? r.height + "px" : "");
     place?.style.setProperty("--chat-room", on ? box.offsetHeight + "px" : "");
+    makeRoom();
+  }
+  const FRAMES = "#view iframe.pk-frame:not(.pk-slot-frame)";
+  /** How much of the bottom of a pack's frame lies under the chat, as a CSS length. "" while nothing does. */
+  function covered(frame) {
+    const box = $("#screenChat");
+    if (!box || !frame?.matches(FRAMES)) return "";
+    const a = box.getBoundingClientRect(), b = frame.getBoundingClientRect();
+    return a.left < b.right && a.right > b.left && a.top < b.bottom ? Math.ceil(b.bottom - a.top) + 12 + "px" : "";
+  }
+  /** Lets the end of a pack's page scroll out from under the chat (pack-ui.css). A frame that loads later asks with ui.style. */
+  function makeRoom() {
+    for (const frame of $$(FRAMES)) {
+      const room = covered(frame);
+      if ((rooms.get(frame) || "") === room) continue;
+      rooms.set(frame, room);
+      frame.contentWindow?.postMessage({ dayshirube: 1, style: { "--chat-room": room } }, "*");
+    }
   }
   const sizes = new ResizeObserver(dock);
   window.addEventListener("resize", dock);
@@ -300,5 +320,5 @@ const screenChat = (() => {
   }
   /** True while this conversation is the one open beside the screen. */
   const holds = (msgs) => !!(active(route()) && current.msgs === msgs && $("#screenChat"));
-  return { open, canRequest, ask, html, paint, look, fold, intro, ready, unsent, held, holds, repaint };
+  return { open, canRequest, ask, html, paint, look, fold, intro, ready, unsent, held, holds, repaint, covered };
 })();
