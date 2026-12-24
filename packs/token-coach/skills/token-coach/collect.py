@@ -207,7 +207,20 @@ def parse_all(jobs) -> dict:
     return out
 
 
-def parse_parallel(jobs, workers: int) -> dict:
+def history_allowed(ws: Path) -> bool:
+    """Missing, malformed and legacy settings must never imply permission."""
+    try:
+        import yaml
+    except ImportError:
+        return False
+    try:
+        profile = yaml.safe_load((ws / "data/profile.yaml").read_text(encoding="utf-8"))
+        return (profile.get("preferences") or {}).get("token_coach_history") is True
+    except (OSError, AttributeError, ValueError, yaml.YAMLError):
+        return False
+
+
+def parse_parallel(ws: Path, jobs, workers: int) -> dict:
     """jobs: (size, kind, path), largest first. Child processes, because process pools need semaphores that sandboxes refuse."""
     if workers < 2 or len(jobs) < 2:
         return parse_all([j[1:] for j in jobs])
@@ -218,7 +231,7 @@ def parse_parallel(jobs, workers: int) -> dict:
         b[1].append([kind, path])
 
     def run(bucket):
-        p = subprocess.run([sys.executable, "-B", __file__, "--worker"], input=json.dumps(bucket[1]), capture_output=True, text=True, encoding="utf-8",
+        p = subprocess.run([sys.executable, "-B", __file__, "--worker", "--workspace", str(ws)], input=json.dumps(bucket[1]), capture_output=True, text=True, encoding="utf-8",
                            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         if p.returncode:
             raise RuntimeError(p.stderr[-500:])
@@ -278,7 +291,7 @@ def load(ws: Path, days: int, workers: int):
     stale.sort(reverse=True)
     if stale:
         sigs = {k: sig for _, _, k, sig in stale}
-        for path, data in parse_parallel([j[:3] for j in stale], workers).items():
+        for path, data in parse_parallel(ws, [j[:3] for j in stale], workers).items():
             cache[path] = {"sig": sigs[path], "data": data}
         live = {k for *_, k in found}
         write_json(cache_file, {k: v for k, v in cache.items() if k == "_v" or k in live})
@@ -620,10 +633,8 @@ def default_workspace() -> str:
 
 
 def main() -> int:
-    if sys.argv[1:] == ["--worker"]:
-        json.dump(parse_all(json.load(sys.stdin)), sys.stdout, ensure_ascii=False)
-        return 0
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(allow_abbrev=False)
+    ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--workspace", default=default_workspace())
     ap.add_argument("--days", type=int, default=60)
     ap.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2)))
@@ -633,6 +644,12 @@ def main() -> int:
     if not (ws / "data").is_dir():
         print("workspace not found:", ws, file=sys.stderr)
         return 2
+    if not history_allowed(ws):
+        print("会話履歴は読みませんでした。「設定 → AI」で「トークンの見直しに会話履歴を使う」を確認してください。", file=sys.stderr)
+        return 2
+    if a.worker:
+        json.dump(parse_all(json.load(sys.stdin)), sys.stdout, ensure_ascii=False)
+        return 0
     threads = load(ws, a.days, a.workers)
     daily, models, tools, folders, sessions, unknown, chores = analyse(threads)
     store = ws / "data/pack-store" / PACK / "group-usage"

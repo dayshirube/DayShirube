@@ -164,6 +164,8 @@ PREFS = {
     "gcal_memo": (bool, "スマホのカレンダーの「メモ …」を取り込む"),
     "plan_draft": (bool, "計画がない日は時間割の下書きを作る"),
     "auto_worklog": (bool, "AI が作業ログを自動で記録する"),
+    "auto_learning_notes": (bool, "作業中の質問を学習ノートに自動保存する"),
+    "token_coach_history": (bool, "トークンの見直しに会話履歴を使う"),
     "pack_welcome": (bool, "パックの使い始めを AI が手伝う"),
     "chat_mode": (str, "新しい会話の許可"),
     "ask_mode": (str, "画面のボタンから AI に頼むとき"),
@@ -258,6 +260,8 @@ def prefs_overview(profile: dict, notify: dict, gcal: list[dict], gcal_connected
 
     p = profile.get("preferences") or {}
     values = {k: bool(p.get(k, k in PREFS_ON)) for k, (t, _) in PREFS.items() if t is bool}
+    for key in ("auto_learning_notes", "token_coach_history"):
+        values[key] = p.get(key) is True
     values["notify_minutes"] = int(p.get("notify_minutes") or 5)
     values["review_notify_minutes"] = int(p.get("review_notify_minutes") or 10)
     at = str(p.get("review_notify_at") or "").strip()

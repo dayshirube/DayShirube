@@ -393,9 +393,23 @@ def _learn_review_cli(argv) -> int:
 
 
 def _learn_note_cli(argv) -> int:
-    """learn-note <科目> "<問い>" "<要点>" [どこで]: 作業中に聞いたことを、未整理の学びに残す（どのフォルダの会話からでも）"""
-    if len(argv) < 5:
-        print('使い方: learn-note <科目> "<問い>" "<要点>" [どこで（例: ops の作業中）]')
+    """Old hooks use the bare command. Only an explicit save may skip the automatic preference."""
+    manual = argv[2:3] == ["--manual"]
+    if manual:
+        argv = argv[:2] + argv[3:]
+    else:
+        try:
+            enabled = (load_profile().get("preferences") or {}).get("auto_learning_notes") is True
+        except (AttributeError, OSError, ValueError, yaml.YAMLError):
+            enabled = False
+        if argv[2:] == ["--status"]:
+            print("on" if enabled else "off")
+            return 0
+        if not enabled:
+            print("学習メモの自動保存はオフです。記録していません。")
+            return 1
+    if len(argv) not in (5, 6):
+        print('使い方: learn-note [--manual] <科目> "<問い>" "<要点>" [どこで]')
         return 1
     try:
         r = learn_note(argv[2], argv[3], argv[4], argv[5] if len(argv) > 5 else "")

@@ -64,12 +64,12 @@ python3 tools/tasks.py learn                     # 科目の理解度・章・�
 python3 tools/tasks.py learn-review azure/chapters/01_terraform-state.md ok   # 復習の結果（ok / again / new）で次の復習日を決める
 python3 tools/tasks.py learn-level azure rbac 2  # 地図の項目の理解度（0〜3）
 python3 tools/tasks.py learn-check [章のパス | 科目]   # 章がレッスンの型どおりかの点検（✗ 直す所・△ 気になる所。型がレッスンの章の ✗ は tasks.py check にも出る）
-python3 tools/tasks.py learn-note azure "NSG と Azure Firewall の違いは？" "要点…" "作業中"   # 作業中に聞いたことを未整理の学びに（どの会話からでも）
+python3 tools/tasks.py learn-note --manual azure "NSG と Azure Firewall の違いは？" "要点…" "作業中"   # 作業中に聞いたことを未整理の学びに（どの会話からでも）
 ```
 
 `learn-check` は、問い・図・解答に加え、選ぶ問題と書く問題が各1問以上あるかを点検します。選ぶ問題では、正解を1つだけ `[x]` で示します。
 
-学習ノートの置き場が Git 管理されている場合、各操作が書いたファイルをコミットします。`learn-note` の対象は科目の受信箱と当日の学習ログです。
+学習ノートの置き場が Git 管理されている場合、各操作が書いたファイルをコミットします。`learn-note --status` が `on` のときだけ自動保存できます。個別に保存を頼まれたときだけ `--manual` を使います。`learn-note` の対象は科目の受信箱と当日の学習ログです。
 
 ### フォルダと画面
 

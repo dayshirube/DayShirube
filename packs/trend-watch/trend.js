@@ -65,7 +65,7 @@
       ${S.store.curious.length ? `<div class="tw-chips">${S.store.curious.map((c) => `<span class="tw-chip on keep">${esc(c.label)}${DSUI.removeButton(`${c.label} を外す`, { data: { uncurious: c.label } })}</span>`).join("")}</div>
         <div class="tw-more-act"><button type="button" class="ds-btn sm primary" data-curious-ask>次の号で扱ってもらう</button></div>`
         : '<p class="ds-muted tw-none">記事の「ここから広げる」や、地図のうすい話題を押すと、ここに集まります。</p>'}</div>`;
-  const studyCard = () => `<div class="ds-card" data-study-card><div class="ds-h">学ぶリスト<small>朝の計画のときに学習ノートへ移ります</small></div>
+  const studyCard = () => `<div class="ds-card" data-study-card><div class="ds-h">学ぶリスト<small>自動保存がオンなら朝の計画で学習ノートへ移ります</small></div>
       ${S.store.study.length ? `<ul class="tw-study">${S.store.study.map((x) => `<li><span class="ds-tag">${esc(STUDY[x.kind] || "学び")}</span><span>${esc(x.q)}</span>${DSUI.removeButton(`${x.q} を外す`, { data: { unstudy: x.id } })}</li>`).join("")}</ul>
         <div class="tw-more-act"><button type="button" class="ds-btn sm primary" data-study-send>いま学習ノートに残す</button></div>`
         : '<p class="ds-muted tw-none">「ことば」の「学ぶ」を押したものと、まちがえたクイズがここに集まります。</p>'}

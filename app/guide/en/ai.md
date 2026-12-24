@@ -25,6 +25,12 @@ You are also asked when an AI is about to read a file that usually holds keys, s
 
 With Claude and Codex, anything that looks like a key or password in the result of a command is replaced with `[REDACTED]` before the AI sees it. The same goes for files that Claude reads and searches, and for the results of connectors (MCP). Bots are covered too. The files and data themselves do not change. An error message from a connector is not replaced. This also applies to key files that you allow on the card. In `.env` files, every value is hidden whatever its name is, and the AI sees only the names (samples such as `.env.example` are shown as they are). With Codex on Windows, results shown while a long command is still running are not replaced.
 
+## Choose what to save and analyze
+
+Both options start off in [Settings → AI](#/settings?tab=ai). Learning can save questions, key points and work context to your inbox and learning log. You can still ask to save one note with automatic saving off.
+
+Token Coach can read past Claude Code and Codex chats across accounts on this PC, including archives. It saves usage, chat and folder names and up to 44 initial characters per request. AI Lab also uses this permission for cost estimates. Turning it off stops future collection and keeps previous results and cache files.
+
 ## Things to ask for
 
 Mornings, wrapping up, meetings and writing.

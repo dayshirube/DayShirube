@@ -33,7 +33,7 @@
   }
   function draw() {
     $("filter").hidden = !S.latest || S.open || !["now", "review", "share"].includes(S.tab);
-    if (!S.latest) { app.innerHTML = DSUI.empty({ title: "まだ集計していません", body: "この PC に残っている Claude Code と Codex の記録を読んで、量と代金の目安を出します", button: { label: "AI に集計を頼む", data: { ask: "refresh" } } }); return; }
+    if (!S.latest) { app.innerHTML = DSUI.empty({ title: "まだ集計していません", body: "会話履歴の利用は初期オフです。「設定 → AI」で許可すると、この PC の Claude Code と Codex の記録から使用量と代金の目安を出せます。", button: { label: "AI に集計を頼む", data: { ask: "refresh" } } }); return; }
     if (S.open) {
       app.innerHTML = CoachFlow.flow(S);
       DSUI.seg($("order"), { value: S.order, items: [{ value: "time", label: "時間順" }, { value: "cost", label: "代金順" }], onChange: (v) => { S.order = v; const y = scrollY; draw(); scrollTo(0, y); } });

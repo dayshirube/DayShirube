@@ -97,6 +97,8 @@ function aiBehavior(a, prefs) {
   ].filter(Boolean);
   const switches = prefs ? `<div class="set-block">
       ${setPrefSwitch(prefs, "auto_worklog")}
+      ${prefs.labels.auto_learning_notes ? setPrefSwitch(prefs, "auto_learning_notes", tr("学習パックが質問・要点・作業場所を未整理の学びと学習ログに残します。オフでも個別に保存を頼めます")) : ""}
+      ${prefs.labels.token_coach_history ? setPrefSwitch(prefs, "token_coach_history", tr("このPCの複数アカウントのClaude Code・Codexの過去の会話を読み、使用量・会話名・フォルダ名・依頼の冒頭最大44字などを保存します。AI 研究室の代金計算にも使います。オフにしても保存済みの記録は残ります")) : ""}
       ${prefs.labels.outside_guard ? setPrefSwitch(prefs, "outside_guard", tr("Claude が Web やメールなどを読んだ会話では、「おまかせ」でも、送信・公開・制限を外した実行の前に承認カードで確認します")) : ""}
       ${setPrefSwitch(prefs, "pack_welcome", tr("パックの画面を初めて開いたとき、AI と使い始める案内を出します"))}
       ${setPrefSwitch(prefs, "skill_pick", skillPickHelp, !(a.bridge_ai && (a.key_saved || a.cloud_linked)))}

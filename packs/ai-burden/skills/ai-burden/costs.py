@@ -14,7 +14,22 @@ SETTLE = 60          # A transcript can lag a little behind the end of a run
 GIVE_UP = 2 * 86400  # After this a turn without a transcript stays without a cost
 
 
+def history_allowed(ws: Path) -> bool:
+    """Missing, malformed and legacy settings must never imply permission."""
+    try:
+        import yaml
+    except ImportError:
+        return False
+    try:
+        profile = yaml.safe_load((ws / "data/profile.yaml").read_text(encoding="utf-8"))
+        return (profile.get("preferences") or {}).get("token_coach_history") is True
+    except (OSError, AttributeError, ValueError, yaml.YAMLError):
+        return False
+
+
 def token_coach(ws: Path):
+    if not history_allowed(ws):
+        return None
     inner = "token-coach/skills/token-coach/collect.py"
     script = ws / "packs" / inner
     if not script.is_file():   # the bundled copy, and only for people who already use that pack
