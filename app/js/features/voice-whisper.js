@@ -9,12 +9,14 @@ const whisperKey = (P) => P.cur || P.draftSlot || "__new";
 
 function whisperApply(s) {
   WHISPER.ready = !!s.ready; WHISPER.can = !!s.can_prepare; WHISPER.prep = s.prep || null;
+  WHISPER.setup = s;
 }
 async function whisperStatus() {
   if (!SERVED) return;
   const ready = WHISPER.ready;
   try { whisperApply(await api("/api/voice", { action: "status" })); WHISPER.stale = false; } catch { WHISPER.stale = true; }
   if (ready !== WHISPER.ready && typeof voiceBtn === "function") voiceBtn();
+  voiceSetupPaint();   // voice-setup.js
 }
 // 準備（whisper.cpp とモデル 約570MB）。進み具合をトーストで見せ、終わったら知らせる
 async function whisperPrepare() {
@@ -23,7 +25,7 @@ async function whisperPrepare() {
     await whisperStatus();
     const p = WHISPER.prep || {};
     if (WHISPER.ready) { toast(tr("高精度の音声入力が使えます（マイクを押して話し、もう一度押すと文字になります）")); voiceBtn(); return; }
-    if (p.step === "error") { toast(tr("音声入力の準備に失敗しました: {error}", { error: p.error }), "err"); return; }
+    if (p.step === "error") { toast(tr("音声入力の準備に失敗しました: {error}", { error: tr(p.error) }), "err", setTab() === "ai" && route() === "settings" ? null : { lead: "", label: tr("設定を開く"), run: () => { location.hash = "#/settings?tab=ai"; } }); return; }
     const pct = p.total ? Math.floor((p.done / p.total) * 100) : 0;
     toast(p.step === "model" ? tr("音声入力のモデルを取り寄せています… {pct}%", { pct }) : tr("音声入力の部品を入れています…"));
     setTimeout(tick, 1500);

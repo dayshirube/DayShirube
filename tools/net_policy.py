@@ -29,7 +29,7 @@ ROWS = [
     # ---- press: only when the person uses it
     {"group": "press", "name": "パックの追加と更新", "hosts": ["api.github.com", "raw.githubusercontent.com", "codeload.github.com", "github.com"], "send": ""},
     {"group": "press", "name": "アプリの更新", "hosts": ["github.com", "*.githubusercontent.com"], "send": ""},
-    {"group": "press", "name": "高精度の音声入力の準備", "hosts": ["huggingface.co", "*.hf.co", "formulae.brew.sh", "ghcr.io"], "send": ""},
+    {"group": "press", "name": "高精度の音声入力の準備", "hosts": ["huggingface.co", "*.hf.co", "github.com", "*.githubusercontent.com", "formulae.brew.sh", "ghcr.io"], "send": ""},
     {"group": "press", "name": "話している人を分ける準備", "hosts": ["github.com", "*.githubusercontent.com", "huggingface.co", "*.hf.co"], "send": ""},
     {"group": "press", "name": "AI の道具を入れる・更新する",
      "hosts": ["claude.ai", "registry.npmjs.org", "api.github.com", "github.com", "antigravity.google", "nodejs.org"], "send": ""},

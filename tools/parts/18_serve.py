@@ -1815,6 +1815,9 @@ def serve(port: int = 8765) -> None:
                         if u.path != "/api/voice/speakers/sound" or not 0 < n <= speakers.PART_MAX:
                             raise ValueError("音声が空か、長すぎます")
                         return self._json(200, speakers.add((parse_qs(u.query).get("job") or [""])[0], self.rfile.read(n)))
+                    if u.path == "/api/voice/file":   # a file brought along instead of the download (tools/voice_setup.py)
+                        self.close_connection = True   # a refused file leaves its body unread
+                        return self._json(200, voice.add_file(self.rfile.read, n))
                     if u.path != "/api/voice":
                         return self._json(404, {"error": "not found"})
                     req = json.loads(self.rfile.read(n) or b"{}")

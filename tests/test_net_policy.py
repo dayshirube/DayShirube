@@ -19,7 +19,7 @@ import update_notice  # noqa: E402
 LINKS = {
     "aa.usno.navy.mil", "claude.com", "code.claude.com", "learn.chatgpt.com", "platform.openai.com", "developers.openai.com",
     "dayshirube.com", "frankfurter.dev", "developer.microsoft.com", "www.python.org", "github.com.helper",
-    "api.nuget.org", "files.pythonhosted.org", "pypi.org", "go.microsoft.com", "nsis.sourceforge.io", "dev.dayshirube.com",
+    "api.nuget.org", "aka.ms", "files.pythonhosted.org", "pypi.org", "go.microsoft.com", "nsis.sourceforge.io", "dev.dayshirube.com",
 }
 HOST = re.compile(r"https://([a-zA-Z0-9.-]+\.[a-z]{2,})|HTTPSConnection\(\"([a-z0-9.-]+)\"")
 SAMPLE = re.compile(r"(^|\.)example(\.(com|org|net|jp))?$|\.(invalid|test|local)$")

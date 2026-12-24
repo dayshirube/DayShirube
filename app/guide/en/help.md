@@ -68,7 +68,8 @@ Turn on “Hold back automatic connections” in [Settings → Network](#/settin
 
 - **What continues**　Services you connected, such as AI and calendars, and anything you use, such as maps or adding packs. When you ask an AI, your request and the files it reads are sent to that AI’s company.
 - **Updates**　You are not told about new versions. Check in **About the app** from time to time.
-- **Voice input**　The method that sends your voice to the browser’s maker is turned off. Set up accurate voice input in Chat to have speech recognized on your PC.
+- **Voice input**　The method that sends your voice to the browser’s maker is turned off. Set up accurate voice input to have speech recognized on your PC.
+- **When voice input setup cannot reach the publisher**　Download the files listed under “Accurate voice input” in [Settings → AI](#/settings?tab=ai) on another PC, then choose them with “Add from files”.
 - **A list for approval**　Copy “Where this PC connects” on the same page and paste it into a spreadsheet or a request form.
 
 ## Where your data is kept

@@ -10,7 +10,8 @@ function settingsAI(a, prefs, chat) {
   ${cliUpdatePanel()}
   ${aiAutoSwitch.settings(prefs)}
   ${chat?.agents?.some((agent) => agent.chat_defaults) ? settingsChatDefaults(chat) : ""}
-  ${aiBehavior(a, prefs)}`;
+  ${aiBehavior(a, prefs)}
+  ${voiceSetupPanel()}`;
 }
 
 const aiDetailBtn = (id, label = tr("詳細")) => `<button type="button" class="btn sm" data-ai-conn="${esc(id)}">${esc(label)}</button>`;

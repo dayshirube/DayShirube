@@ -30,6 +30,8 @@
   - 認識済みの区切りは、入力欄に短く流れるように表示します。編集や送信を始めると、その区切りをすぐ最後まで表示します。動きを減らす設定では全文をすぐ表示します。
   - 録音後の［文章を整える］で原文を表示します。［AI で修正案を作る］を押すと、入力欄の本文を接続済みの AI に送ります。修正案は原文と並べて表示し、その場で編集できます。［修正案を入力欄に入れる］を押すと入力欄を置き換えます。チャットへの送信は通常の送信操作で行います。
   - `app/js/features/voice-whisper.js` は区切りごとに 16kHz の WAV を `POST /api/voice/transcribe` に送り、直前の文と大枠の ID を渡します。`tools/voice.py` は録音開始時の `POST /api/voice {action: warmup}` で whisper-server のモデル読み込みを始め、15分使わなければ終了します（`~/.cache/dayshirube/whisper/server.json`）。常駐できない場合は whisper-cli を使います。3秒を超え10秒以内の音声は20秒分の処理範囲で文字にします。3秒以内の音声は標準の処理範囲を使います。音声は PC の外に出ません。
-  - 準備がまだなら、いままでのブラウザの音声認識で聞き、トーストで1回だけ「準備する」を勧めます。押すと Mac は Homebrew で whisper.cpp（MIT）を入れ、モデル `ggml-large-v3-turbo-q5_0.bin`（約570MB・MIT。Hugging Face の whisper.cpp 公式。sha256 を照合）を `~/.cache/dayshirube/whisper/` に取り寄せます（`POST /api/voice {action: prepare|status}`）。Windows・Linux は `whisper-cli` を PATH に置けば使えます。
+  - 準備がまだなら、いままでのブラウザの音声認識で聞き、トーストで1回だけ「準備する」を勧めます。押すと Mac は Homebrew で whisper.cpp（MIT）を入れ、モデル `ggml-large-v3-turbo-q5_0.bin`（約570MB・MIT。Hugging Face の whisper.cpp 公式。sha256 を照合）を `~/.cache/dayshirube/whisper/` に取り寄せます（`POST /api/voice {action: prepare|status}`）。Windows（x64）と Linux（x64・arm64）は、whisper.cpp 公式の配布（v1.9.2。以降の v1.9.6 までには実行ファイルが付かないので版を固定）を同じフォルダの `whisper.cpp-1.9.2/` に入れます。`whisper-cli` が PATH にあればそれを使います。
+  - 準備は「設定 → AI」の「高精度の音声入力」でもできます（`app/js/features/voice-setup.js`・`tools/voice_setup.py`）。配布元につながらない PC では、同じ欄のリンクのファイルを別の PC で取り寄せ、［ファイルから入れる］で選びます（`POST /api/voice/file`。本文はファイルそのもの）。種類は大きさで見分け、固定した sha256 と一致したものだけを入れます。プログラムは入れる前に一度動かし、動かなければ使える状態にしません。
+  - Windows 用のプログラムは Microsoft Visual C++ の実行部品（`msvcp140.dll`・`vcruntime140.dll`・`vcruntime140_1.dll`・`vcomp140.dll`）を使います。`System32` に無ければ、取り寄せる前に知らせて入手先を出します。
   - Chrome のブラウザ音声認識では、音声は Google の認識サーバーに送られます。
   - もう一度押すか送信すると止まります。送信は紙飛行機のアイコンか `Enter` で行います。

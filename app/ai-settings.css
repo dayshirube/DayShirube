@@ -74,3 +74,14 @@
   .cli-row { flex-wrap: wrap; row-gap: 6px; }
   .cli-row .conn-update { flex: 1 1 100%; justify-content: space-between; }
 }
+/* Local dictation (voice-setup.js) */
+[data-voice-setup] .panel-head { flex-wrap: wrap; row-gap: 8px; }
+[data-voice-setup] .set-block > .sub { margin: 0 0 8px; padding: 0; }
+.voice-setup-actions { display: flex; gap: 8px; margin-left: auto; white-space: nowrap; }
+.voice-setup-note { display: flex; align-items: center; gap: 6px; }
+.voice-setup-note > svg { flex: none; width: 15px; height: 15px; }
+.voice-setup-files { list-style: none; margin: 8px 0; padding: 0; }
+.voice-setup-files li { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.voice-setup-files li + li { border-top: 1px solid var(--line); }
+.voice-setup-name { min-width: 0; overflow-wrap: anywhere; }
+.voice-setup-files li > small { margin-right: auto; white-space: nowrap; }
