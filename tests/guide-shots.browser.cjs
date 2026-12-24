@@ -102,6 +102,7 @@ async function run() {
 
     const acts = {
       board: async () => {
+        await page.evaluate(() => document.getElementById("pkStart")?.remove());   // the pack's own invitation would cover the backlog
         await page.keyboard.press("ArrowDown");
         await page.locator(".b-card:focus-visible").waitFor();
       },

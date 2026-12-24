@@ -15,7 +15,7 @@ If you can’t find a screen, turn it on with the slider icon at the bottom of t
   {"label": "Past the due date", "text": "Triage suggests new dates, so you can choose them all at once", "go": "#/today",
    "shot": "images/today.png", "at": [84.8, 56.2, 6.9, 4.1]},
   {"label": "See everything", "text": "Drag a card on the Board to change its status", "go": "#/board",
-   "shot": "images/board.png", "at": [27.2, 8.7, 21.6, 25]},
+   "shot": "images/board.png", "at": [27.2, 15.4, 21.6, 25]},
   {"label": "Write it down", "text": "After writing a note, Suggest tasks picks out the to-dos", "go": "#/memo",
    "shot": "images/memo.png", "at": [82.4, 10.1, 10.6, 4.5]}
 ]}
@@ -74,7 +74,7 @@ How tasks are going, and the people you work with.
 
 | Screen | What you can do |
 |---|---|
-| [Board](#/board) | Tasks in four states. With editing on, drag to change the state. By category groups them by project |
+| [Board](#/board) | Four columns: Up next, In progress, Waiting and Achievements. Tasks you have not started wait in the backlog below; the arrow button adds one to Up next (five at most). Finished work adds up by week. With editing on, drag to change the state. By category groups them by project |
 | [People](#/people) | Who you meet next, what you said last time, and what to talk about. Record your talks here too |
 
 When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. Select the month and year at the top to jump to another month. Saturdays are blue; Sundays and holidays are red. On a computer, other date fields open the same calendar. Time fields open a list: select the hour, then the minute. For a minute between the five-minute steps, type it in the field. The − and + buttons adjust the estimate in 15-minute steps.

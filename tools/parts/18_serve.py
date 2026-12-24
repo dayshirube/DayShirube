@@ -2563,7 +2563,7 @@ def serve(port: int = 8765) -> None:
                     msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録", "triage": "の期限超過を振り分け"}.get(req.get("action"), "を編集")
                 else:
                     res = set_status(req["id"], req["status"], note=req.get("note") or "",
-                                     waiting_for=req.get("waiting_for"))
+                                     waiting_for=req.get("waiting_for"), next_up=req.get("next_up") is True)
                     msg = f"画面: {res['id']} を{STATUS_JA[res['to']]}に"
                 if self.path != "/api/task" and not req.get("undo"):
                     operation_record(self.path, req, res, self.headers.get("X-Screen-AI"))

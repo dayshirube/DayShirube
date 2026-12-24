@@ -21,7 +21,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><script src="/js/core/key-hin
       const res = await route.fetch();
       await route.fulfill({ response: res, body: await res.text() + `
         ;window.TASK_DATA.projects = [{id:"T",name:"Test",status:"active",tasks:[
-          {id:"T-1",title:"Write the report",status:"todo"},{id:"T-2",title:"Call the shop",status:"todo"}]}];` });
+          {id:"T-1",title:"Write the report",status:"todo",next_up:true},{id:"T-2",title:"Call the shop",status:"todo",next_up:true}]}];` });
     });
     await page.route((url) => url.pathname === "/pack-frame/demo/index.html", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: PACK,
       headers: { "content-security-policy": "default-src 'none'; script-src * 'unsafe-inline'; style-src 'unsafe-inline'; sandbox allow-scripts" } }));

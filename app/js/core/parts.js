@@ -92,15 +92,15 @@ function taskCard(t, i = 0, opts = {}) {
     // rank: mark priority and status (used where all cards share one category color)
     const rank = opts.rank && isActive(t);
     const marks = rank ? `${t.priority === "high" ? `<span class="badge pri-high">${tr("優先度 高")}</span>` : ""}${t.status !== "todo" ? statusBadge(t) : ""}` : "";
-    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}${rank ? ` ranked pri-${PRI[t.priority] ? t.priority : "mid"}` : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
-      <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${marks}${dueBadge(t)}</div>
+    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}${opts.board ? " b-card" : ""}${rank ? ` ranked pri-${PRI[t.priority] ? t.priority : "mid"}` : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
+      <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${marks}${opts.board && t.status === "done" ? "" : dueBadge(t)}</div>
       <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div></article>`;
   }
   return `<article class="task reveal ${t.status === "done" ? "done" : ""} ${opts.board ? "b-card" : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
     <div class="task-top">${projTag(t.project)}<span class="task-id">${esc(t.id)}</span>${opts.board && EDIT ? `<span class="grip" aria-hidden="true">${I.grip}</span>` : ""}</div>
     ${opts.inGroup && !opts.skipParent ? "" : crumb(t)}
     <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div>
-    ${t.kids.length ? `<div class="t-kids-head">${kidsBar(t)}</div>${opts.inGroup ? "" : kidsList(t)}` : ""}
+    ${t.kids.length ? `<div class="t-kids-head">${kidsBar(t)}</div>${opts.inGroup || opts.board ? "" : kidsList(t)}` : ""}
     <div class="task-top">${opts.board ? "" : statusBadge(t)}${dueBadge(t)}${t.priority === "high" ? `<span class="badge">${tr("優先度 高")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting" title="${tr("クイック追加したまま。期限・次の一手を決める")}">${tr("未整理")}</span>` : ""}${waitBadge(t)}${packSlot("task.badges", t)}</div>
     ${t.next_action ? `<div class="task-next">${I.arrow}<span>${esc(t.next_action)}</span></div>` : ""}
     ${t.status === "waiting" && t.waiting_for ? `<div class="task-next">${I.pause}<span>${esc(t.waiting_for)}</span></div>` : ""}

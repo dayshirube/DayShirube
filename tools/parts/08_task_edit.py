@@ -7,7 +7,7 @@ from __future__ import annotations
 # ---------- タスクの編集・追加・催促（Webアプリから） ----------
 SCREEN_TAG = "[画面]"
 FIELD_JA = {"title": "タイトル", "due": "期限", "priority": "優先度", "estimate_h": "見積",
-            "next_action": "次の一手", "waiting_for": "待ち", "due_type": "期限の種類"}
+            "next_action": "次の一手", "waiting_for": "待ち", "due_type": "期限の種類", "next_up": "次にやる"}
 INBOX_NEXT = "期限と次の一手を決める（棚卸で整理）"
 
 
@@ -76,6 +76,14 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
             changes.append("期限を目安に" if v else "期限を約束に")
             expect[key] = v
             continue
+        elif key == "next_up":   # picked for the "next" column of the board; absent = backlog
+            v = True if v is True else None
+            if v == (True if old.get("next_up") is True else None):
+                continue
+            e += _set_field(lines, s, e, ind, key, "true") if v else _del_field(lines, s, e, ind, key)
+            changes.append("「次にやる」に入れた" if v else "バックログに戻した")
+            expect[key] = v
+            continue
         elif key == "priority":
             o = old.get("priority")
             if v not in PRIORITIES:
@@ -103,7 +111,7 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
     after = "\n".join(lines)
     got = next(t for t in yaml.safe_load(after)["tasks"] if t.get("id") == task_id)
     for key, v in expect.items():
-        g = to_date(got.get(key)) if key == "due" else got.get(key) if key == "due_type" else _num(got.get(key)) if key == "estimate_h" else \
+        g = to_date(got.get(key)) if key == "due" else got.get(key) if key in ("due_type", "next_up") else _num(got.get(key)) if key == "estimate_h" else \
             got.get(key) if key == "priority" else _one_line(got.get(key))
         if g != v:
             raise RuntimeError(f"書き換えの検証に失敗（{key} が一致しない）")

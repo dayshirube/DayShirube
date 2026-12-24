@@ -93,10 +93,10 @@ function editOffToast() {
   toast(tr("編集モードがオフです"), "warn", { label: tr("オンにする"), lead: I.edit, run: toggleEdit });
 }
 // 状態を変える。成功したら true。待ち・中止は理由を聞く
-async function changeStatus(id, to, { silent = false } = {}) {
+async function changeStatus(id, to, { silent = false, nextUp = false } = {}) {
   const t = BY_ID[id]; if (!t || t.status === to) return false;
   if (!EDIT) { editOffToast(); return false; }
-  const body = { id, status: to };
+  const body = { id, status: to, ...(nextUp ? { next_up: true } : {}) };
   if (to === "waiting") {
     const v = await ask({ title: tr("{0} を「待ち」に", { 0: id }), label: tr("誰の・何を待っていますか"), value: t.waiting_for || "", placeholder: tr("例: 田中さんの資料レビューの返事"), ok: tr("待ちにする"), required: true });
     if (v == null) return false; body.waiting_for = v;
@@ -221,7 +221,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!EDIT || e.button !== 0) return;
   const card = e.target.closest(".board .b-card");
   if (!card || e.target.closest("[data-tick], [data-person], a, button")) return;
-  drag = { card, id: card.dataset.task, from: card.dataset.status, x0: e.clientX, y0: e.clientY, on: false };
+  drag = { card, id: card.dataset.task, from: card.closest("[data-col]")?.dataset.col || card.dataset.status, x0: e.clientX, y0: e.clientY, on: false };
 });
 document.addEventListener("pointermove", (e) => {
   if (!drag) return;
@@ -255,7 +255,7 @@ const endDrag = async (e, cancel = false) => {
   // 落とした列へ吸い込まれる
   const list = $(".b-list", col) || col; const lr = list.getBoundingClientRect();
   d.ghost.classList.add("landing"); d.ghost.style.transform = `translate(${lr.left - d.rect.left}px, ${lr.top - d.rect.top}px) scale(.96)`; d.ghost.style.opacity = to === "dropped" ? "0" : "";
-  const ok = await changeStatus(d.id, to);
+  const ok = await moveBoardCard(d.id, to);
   if (ok) { d.ghost.remove(); } else { d.ghost.classList.remove("landing"); back(); }
 };
 document.addEventListener("pointerup", (e) => endDrag(e));
