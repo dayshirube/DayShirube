@@ -750,7 +750,13 @@ function chatApply(run, r) {
     const reading = chatVisible(paneOfMsgs(msgs));
     if (reading) chatReadNotify(run.sid);
     if (run.onDone) { if (run.sid && !reading) { CH.unread.add(run.sid); chatSaveUnread(); } run.onDone(run, msgs.some((m) => m.role === "error") || !!run.stopped); }
-    else if (!reading) { if (run.sid) { CH.unread.add(run.sid); chatSaveUnread(); } const sid = run.sid; toast(tr("返事が届きました: {0}", { 0: (chatSess(sid)?.title || run.title || tr("会話")).slice(0, 30) }), "ok", sid ? { label: tr("開く"), lead: "", run: () => chatNotice(sid) } : null); }
+    else if (!reading) {
+      const sid = run.sid;
+      if (sid) { CH.unread.add(sid); chatSaveUnread(); }
+      toast(tr("返事が届きました: {0}", { 0: (chatSess(sid)?.title || run.title || tr("会話")).slice(0, 30) }),
+        "ok", sid ? { label: tr("開く"), lead: "", run: () => chatNotice(sid) } : null);
+      orbChat.hint($("#packAiBtn"), $("#toast"));
+    }
   }
   if (changed) chatTypeKick();
   chatStatusPaint();

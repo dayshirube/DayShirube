@@ -33,7 +33,7 @@ const screenChat = (() => {
     if (!active(r) || content.includes("<div data-compact-chat")) return "";
     const others = history(r).some(x => x.id !== current.pane.cur);
     return `<aside id="screenChat" data-compact-chat class="${started() ? "conversation" : "empty-chat"}" aria-label="${tr("この画面について聞く")}">
-      <header><span>${I.spark}</span><b>${esc(current.title)}</b><div class="memo-spacer"></div>
+      <header>${aiOrb()}<b>${esc(current.title)}</b><div class="memo-spacer"></div>
         ${started() ? iconBtn(I.plus, tr("新しい会話"), "data-screen-new") : ""}
         ${others ? iconBtn(I.history, tr("この画面の会話"), 'data-screen-history aria-haspopup="menu" aria-expanded="false"') : ""}
         ${iconBtn(I.ellipsis, tr("その他"), 'data-screen-options aria-haspopup="menu" aria-expanded="false"')}
@@ -47,6 +47,7 @@ const screenChat = (() => {
   function paint() {
     const box = $("#screenChat");
     $("#packAiBtn")?.setAttribute("aria-expanded", String(!!box));
+    if (box) { orbChat.unpin(); orbChat.follow(box); }
     if (!box) { current = null; sizes.disconnect(); makeRoom(); return; }
     const ta = $(".chat-input", box);
     ta.rows = 1;
@@ -210,13 +211,7 @@ const screenChat = (() => {
       chatScroll(CH.ap);
       if (pane.cur) { CH.unread.delete(pane.cur); chatSaveUnread(); chatReadNotify(pane.cur); }
       const box = $("#screenChat");
-      if (!into && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        box.animate([
-          { clipPath: "inset(calc(100% - 44px) 0 0 calc(100% - 44px) round 22px)" },
-          { clipPath: "inset(calc(100% - 48px) 0 0 0 round 22px)", offset: .53 },
-          { clipPath: "inset(0 round 20px)" },
-        ], { duration: 380, easing: "cubic-bezier(.28,.72,.2,1)" });
-      }
+      if (!into) orbChat.morph(orbChat.bounds($("#packAiBtn")), orbChat.bounds(box));
       if (draft) return place(draft);
       const ta = chatTa();
       ta.focus({ preventScroll: true });
@@ -283,12 +278,17 @@ const screenChat = (() => {
       CH.ap = Math.max(0, CH.panes.indexOf(previous));
       chatSavePanes();
     }
+    const panel = focus && orbChat.bounds($("#screenChat"));
     $("#screenChat")?.remove();
     $("#view [data-chat-dock]")?.style.removeProperty("--chat-room");
     paint();
     if (kept && LAST_VIEW.r === r) LAST_VIEW = { r, html: viewHtml(r) };   // closing the chat is not a change of the screen
     chatDraftObserve();
-    if (focus) $("#packAiBtn")?.focus({ preventScroll: true });
+    if (focus) {
+      const button = $("#packAiBtn");
+      button?.focus({ preventScroll: true });
+      orbChat.morph(orbChat.bounds(button), panel, true);
+    }
   }
 
   document.addEventListener("click", e => {
@@ -320,5 +320,18 @@ const screenChat = (() => {
   }
   /** True while this conversation is the one open beside the screen. */
   const holds = (msgs) => !!(active(route()) && current.msgs === msgs && $("#screenChat"));
+  orbChat.drops($("#packAiBtn"), async (text, files) => {
+    const screen = route();
+    if (!await open() || !active(screen) || route() !== screen) return;
+    const ta = chatTa();
+    if (!ta || !ta.closest("#screenChat")) return;
+    if (text) {
+      ta.value += (ta.value ? "\n\n" : "") + text;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+    if (files.length) await chatAddImages(CH.ap, files);
+  }, message => toast(message, "err"));
+
   return { open, canRequest, ask, html, paint, look, fold, intro, ready, unsent, held, holds, repaint, covered };
 })();

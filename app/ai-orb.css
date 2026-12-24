@@ -114,5 +114,30 @@
   :is(#packAiBtn, #m-screen-ai):hover > .ai-orb { transform: scale(1.09); filter: brightness(1.08); }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(#packAiBtn, #m-screen-ai) :is(.ai-orb, .ai-orb *) { transition-property: none; }
+  /* The global reduced-motion rule still gives pseudo-elements a transition duration. */
+  :is(#packAiBtn, #m-screen-ai) *,
+  :is(#packAiBtn, #m-screen-ai) *::before,
+  :is(#packAiBtn, #m-screen-ai) *::after { transition-property: none; }
 }
+
+/* Ignore the moving shell for clicks and drops. */
+.orb-morph {
+  position: fixed; pointer-events: none; z-index: 31; border-radius: 20px;
+  background: linear-gradient(105deg, var(--surface) 55%, #c1e5ff 85%, #e2d2ff);
+}
+.orb-morph .ai-orb { --size: 40px; position: absolute; bottom: 2px; right: 2px; }
+:is(#packAiBtn, #m-screen-ai).orb-drop {
+  outline: 2px dashed var(--accent); outline-offset: 5px;
+  box-shadow: 0 0 0 7px var(--surface), 0 0 24px var(--accent);
+}
+
+:is(#toast, #m-toast).orb-hint {
+  left: auto; right: var(--orb-right); bottom: var(--orb-bottom);
+  width: max-content; max-width: min(330px, calc(100vw - var(--orb-right) - 10px));
+  padding: 9px 14px; border-radius: 17px 17px 5px 17px;
+  transform-origin: bottom right; transform: translateY(5px) scale(.94);
+  transition: opacity .18s;
+}
+:is(#toast, #m-toast).orb-hint.show { transform: none; }
+.orb-hint > span { overflow-wrap: anywhere; }
+.orb-hint > button { flex: none; }

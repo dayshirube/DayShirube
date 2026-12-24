@@ -65,6 +65,7 @@ function mSyncTabs(choices) {
 
 function mSwitchTab(key) {
   if (!["more", "settings"].includes(key) && !mTabChoices().has(key)) return;
+  const bar = M.tab === "chat" && key !== "chat" && orbChat.bounds($(".m-chat-bar"));
   document.body.classList.remove("m-chat-up", "m-chat-down");
   M.tab = key;
   M.morningSeen = true;   // the person chose a screen: the morning no longer opens Today
@@ -73,6 +74,7 @@ function mSwitchTab(key) {
   if (key === "docs" && Date.now() - MD.at > 60000) loadMDocs();
   render();
   scrollTo(0, key === "chat" ? document.body.scrollHeight : 0);
+  if (bar && !mScreenAi.hidden) orbChat.morph(orbChat.bounds(mScreenAi), bar, true);
   if (key === "settings") {
     mCheckConnection();
     $("#m-view h1")?.focus({ preventScroll: true });

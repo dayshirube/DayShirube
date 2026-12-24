@@ -85,6 +85,17 @@ class PhoneWaiting(unittest.TestCase):
             tasks.notify_chat_completed("3", dict(job, events=[{"k": "done", "ok": False}]))
         self.assertEqual([c.args[2] for c in finished.call_args_list], [True, False])
 
+    def test_recent_meeting_only_exposes_start_time(self):
+        row = {"kind": "meeting", "title": "23:59 Private", "seen": False,
+               "link": time.strftime("%Y-%m-%d"), "created": time.time()}
+        with patch.object(notification_history, "status", return_value={"items": [row]}), \
+             patch.object(tasks, "chat_running", return_value=[]), patch.object(tasks, "_chat_approval_notifications", return_value=[]):
+            self.assertEqual(tasks.phone_waiting_status(), {"items": [], "meeting_start": "23:59"})
+            row["seen"] = True
+            self.assertEqual(tasks.phone_waiting_status(), {"items": []})
+            row.update(seen=False, created=time.time() - 61)
+            self.assertEqual(tasks.phone_waiting_status(), {"items": []})
+
     def test_list_and_read(self):
         now = time.time()
         row = lambda kind, link, seen=0, created=now: {"kind": kind, "link": link, "title": link, "seen": seen, "created": created}

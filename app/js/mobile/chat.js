@@ -454,7 +454,11 @@ function finish(r) {
   if (M.chat.sid) delete reviewReadAt[M.chat.sid];   // 新しい返事。次に見たときに外す
   if (M.tab === "chat" && M.chat.sid) markReviewRead(M.chat.sid); else loadReviewCount(true);   // 見ている間に届いた返事は読んだことにする
   if (M.chat.sid) loadMeta(M.chat.sid);   // 送ったのでキャッシュが延び、会話も長くなった
-  if (M.tab !== "chat") { M.unread = true; toast(tr("チャットの返事が届きました"), { label: tr("開く"), run: () => { M.tab = "chat"; M.unread = false; localStorage.setItem("m-tab", "chat"); render(); scrollEnd(); } }); }
+  if (M.tab !== "chat") {
+    M.unread = true;
+    toast(tr("チャットの返事が届きました"), { label: tr("開く"), run: () => { mSwitchTab("chat"); scrollEnd(); } });
+    orbChat.hint(mScreenAi, $("#m-toast"));
+  }
   if (r.queue.length) {   // 送信待ちを、まとめて1通で送る
     const text = r.queue.map((x) => x.text).filter(Boolean).join("\n\n"), imgs = r.queue.flatMap((x) => x.imgs).slice(0, IMG_MAX);
     setTimeout(() => send(text, imgs), 0);
