@@ -265,7 +265,7 @@ With **Research and verify with two AIs**, Claude Code and Codex read the same f
 
 ## DayShirube AI allowance and plans
 
-When you use your OpenAI API key on your PC, DayShirube AI uses GPT‑6 Luna or GPT‑6.1 Terra to suit the task. In chat, you can choose Saver, Balanced, Accurate, or a configured model. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks.
+When you use your OpenAI API key on your PC, DayShirube AI uses GPT‑6 Luna or GPT‑6.1 Terra to suit the task. In chat, you can choose Saver, Balanced, Accurate, or a configured model. When you reach your PC budget target, DayShirube AI continues with GPT‑6 Luna. In **Confirm data changes** mode, an approval card appears before it changes files or tasks. When it edits code or configuration files, it checks for syntax errors and fixes them. If any remain, the end of the reply tells you.
 
 See what’s left in [Settings → Plan and usage](#/settings?tab=usage).
 

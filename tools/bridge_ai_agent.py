@@ -35,9 +35,11 @@ APP = HERE.parent
 sys.path.insert(0, str(HERE))
 
 import claude_api  # noqa: E402
+import code_syntax  # noqa: E402
 
 MODEL = os.environ.get("DAYSHIRUBE_AI_MODEL", "gpt-6.1-terra")
 MAX_STEPS = 24
+MAX_REPAIRS = 2   # how many times one turn is sent back to repair a syntax error
 API_URL = "https://api.openai.com/v1/responses"
 WEEK = "月火水木金土日"
 
@@ -138,6 +140,7 @@ class Box:
         self.edited_paths: list[str] = []
         self.changed: list[str] = []
         self.checked = False   # 最後の書き換えのあと check を通したか
+        self.syntax = code_syntax.Watch()
 
     # ---- パス ----
     def _path(self, p: str) -> Path:
@@ -293,11 +296,12 @@ class Box:
         if n > 1 and not all:
             raise ValueError(f"old が {n} か所にあります。前後を含めて1か所に決まる長さにしてください")
         self._confirm("ファイルの書き換え", self.show(f))
+        self.syntax.opening(f)
         f.write_text(text.replace(old, new) if all else text.replace(old, new, 1), encoding="utf-8")
         self.edited_paths.append(str(f))
         self.changed.append(self.show(f))
         self.checked = False
-        return note + f"書き換えました: {self.show(f)}（{n if all else 1} か所）"
+        return note + f"書き換えました: {self.show(f)}（{n if all else 1} か所）" + self.syntax.note(f)
 
     def write(self, path: str, content: str, overwrite: bool = False) -> str:
         target, note = self._target(path)
@@ -306,12 +310,13 @@ class Box:
             raise ValueError("既にあります。一部を直すなら edit、作り直すなら overwrite: true")
         self._confirm("ファイルの書き込み", self.show(f))
         f.parent.mkdir(parents=True, exist_ok=True)
+        self.syntax.opening(f)
         f.write_text(content, encoding="utf-8")
         self.read_files.add(str(f))
         self.edited_paths.append(str(f))
         self.changed.append(self.show(f))
         self.checked = False
-        return note + f"書きました: {self.show(f)}（{len(content.splitlines())} 行）"
+        return note + f"書きました: {self.show(f)}（{len(content.splitlines())} 行）" + self.syntax.note(f)
 
     def tasks(self, args: str) -> str:
         argv = shlex.split(args or "")
@@ -547,7 +552,7 @@ def run_turn(ws: Path, cwd: Path, session: dict, message: str, *, system: str = 
     if usage is None:
         usage = {}
     usage.update(input_tokens=0, cached_tokens=0, cache_write_tokens=0, output_tokens=0, calls=0, cost_usd=0.0)
-    text, steps = "", 0
+    text, steps, repairs = "", 0, 0
     while steps < MAX_STEPS:
         steps += 1
         body = {"model": model, "instructions": inst, "input": _trim_old(items, start), "tools": tools, "store": False,
@@ -590,6 +595,13 @@ def run_turn(ws: Path, cwd: Path, session: dict, message: str, *, system: str = 
                 items.append({"role": "user", "content": f"[DayShirube] 書き換えのあとの tasks.py check が失敗しました。直してください。直したあとの返事は、本人の依頼への答え全体を"
                                                           f"書き直す（check を直したことは最後に一言だけ）:\n{fail}"})
                 continue
+            broken = box.syntax.broken() if repairs < MAX_REPAIRS and steps < MAX_STEPS else {}
+            if broken:   # do not let the turn end on a file that no longer parses
+                repairs += 1
+                on_event({"k": "toolerr", "text": "構文エラーが残っているので直します: " + "、".join(p.name for p in broken)})
+                items.append({"role": "user", "content": "[DayShirube] 書き換えたファイルに構文エラーが残っています。直してください。直したあとの返事は、本人の依頼への答え全体を"
+                                                          "書き直す（構文を直したことは最後に一言だけ）:\n" + _broken_list(box, broken)})
+                continue
             break
         for c in calls:
             try:
@@ -614,8 +626,15 @@ def run_turn(ws: Path, cwd: Path, session: dict, message: str, *, system: str = 
             items[:] = agent_images.drop_old(items)
     else:
         text = text or "手順が長くなりすぎたので、ここで止めました。続けるなら「続けて」と送ってください。"
+    if broken := box.syntax.broken():   # the user must hear about it even if the AI does not say so
+        head = "構文エラーが残っています。このままでは動きません。" if language == "ja" else "These files still have syntax errors and will not run."
+        text += f"\n\n> [!WARNING]\n> {head}\n" + "\n".join("> " + x for x in _broken_list(box, broken).splitlines())
     session["items"] = items
     return {"text": text, "usage": usage, "changed": box.changed, "steps": steps}
+
+
+def _broken_list(box: Box, broken: dict[Path, str]) -> str:
+    return "\n".join(f"- `{box.show(p)}`: {why}" for p, why in broken.items())
 
 
 def after_edit(box: Box) -> str | None:
