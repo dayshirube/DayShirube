@@ -1399,6 +1399,12 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
         import skill_effects
         effects = skill_effects.Request(ROOT, cwd, agent, user_request, local_controls and mode != "reply")
         effects.selection["private"] = effects.private
+        if local_controls and not (handoff_from or delegation_resume or delegation_child or images):
+            try:
+                import skill_feedback
+                skill_feedback.follow_up(effects, session, user_request, CHAT_JOBS)
+            except Exception:
+                pass  # Optional measurements must not block chat.
         skill_hint, skill_ev, picked = "", None, None
         if handoff_from is None and mode != "reply" and not delegation_resume:
             try:

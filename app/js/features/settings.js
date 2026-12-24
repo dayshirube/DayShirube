@@ -19,7 +19,7 @@ const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1]
 
 function viewSettings() {   // 画面の題は上の帯に出るので、見出しの行は作らない
   const tab = setTab();
-  if (!SERVED && tab !== "about") return `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
+  if (!SERVED && !["look", "about"].includes(tab)) return `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (tab === "usage") loadAccount(!ACCT.error && Date.now() - ACCT.seen > 60000);
   if (!["account", "remote", "developer", "support", "look", "about", "projects"].includes(tab)) loadSettings(tab === "usage" && Date.now() - SETTINGS.checkedAt > 60000);
   const nav = `<nav class="set-nav" role="tablist" aria-label="${tr("設定")}">${SET_TABS.map(([k, name, icon]) => `<a href="#/settings?tab=${k}" data-set-tab="${k}" role="tab"${k === tab ? ' class="on" aria-selected="true"' : ""}>${I[icon] || ""}<span>${esc(tr(name))}</span>${k === "developer" && D.bridge?.git ? depsBadge() : ""}</a>`).join("")}</nav>`;
@@ -232,7 +232,7 @@ function settingsNotifySound(x, canPreview) {
     <label for="set-notify-sound"><b>${esc(title)}</b></label><span class="memo-spacer"></span>
     ${pickHtml({ id: "set-notify-sound", label: current, cap: title, capHidden: true, title, down: true,
       cls: "set-pick set-pick-end", disabled: !x.values.notify_sound || SETTINGS.saving, groups: [{ items }] })}
-    ${canPreview ? `<button type="button" class="btn sm" data-set-notify-preview="${esc(current)}" ${SETTINGS.saving || SETTINGS.previewingSound ? "disabled" : ""}>${tr("試聴")}</button>` : ""}
+    ${canPreview ? iconBtn(I.play, tr("試聴"), `data-set-notify-preview="${esc(current)}" ${SETTINGS.saving || SETTINGS.previewingSound ? "disabled" : ""}`) : ""}
   </div>`;
 }
 

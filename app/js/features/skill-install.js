@@ -29,8 +29,8 @@ function skiHtml() {
       <p class="sub">${tr("入れたあと、新しく開いた会話から /名前 で使えます。スクリプト入りのものは、中身を見てから入れてください。")}</p></div>`;
   const mine = SKI.installed.length ? `<div class="d-sec"><h4>${tr("取り込んだスキル")}</h4><ul class="ski-mine">${SKI.installed.map((x) => `<li>
       <span><b>${esc(x.name)}</b> <small class="sub">${esc(skiScopeLabel(x.scope))}・${esc((x.url || "").replace("https://github.com/", ""))}${x.path ? "/" + esc(x.path) : ""}${x.commit ? " @" + esc(x.commit.slice(0, 7)) : ""}</small></span>
-      <span><button class="btn sm" data-ski-update="${esc(x.name)}" ${SKI.busy ? "disabled" : ""}>${I.refresh}${tr("取り直す")}</button>
-      <button class="btn sm" data-ski-remove="${esc(x.name)}" ${SKI.busy ? "disabled" : ""}>${I.trash}${tr("外す")}</button></span></li>`).join("")}</ul></div>` : "";
+      <span>${iconBtn(I.refresh, tr("取り直す"), `data-ski-update="${esc(x.name)}" ${SKI.busy ? "disabled" : ""}`)}
+      ${iconBtn(I.trash, tr("外す"), `data-ski-remove="${esc(x.name)}" ${SKI.busy ? "disabled" : ""}`)}</span></li>`).join("")}</ul></div>` : "";
   return `<div class="task-top"><span class="task-id">${tr("AI エージェント")}</span></div><h2 class="d-title">${tr("スキルを入れる")}</h2>
     <form class="ski-form" data-ski-form><input name="src" value="${esc(SKI.src)}" placeholder="${esc(tr("GitHub の URL か owner/repo（例: obra/superpowers）"))}" autocomplete="off" spellcheck="false">
       <button class="btn" ${SKI.busy ? "disabled" : ""}>${SKI.busy ? tr("取得中…") : tr("探す")}</button></form>

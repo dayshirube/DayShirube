@@ -19,7 +19,7 @@ function effectForm(request, key, label, rating, reason, revision) {
   return `<div class="effect-vote ah-actions" data-revision="${effectVotes.get(id)?.revision || 0}" data-vote-request="${esc(request)}" data-vote-key="${esc(key)}">
     ${label ? `<strong>${esc(label)}</strong>` : ""}
     ${Object.entries(effectOptions).map(([v,t])=>`<button type="button" class="btn sm" data-vote="${v}" aria-pressed="${vote===v}">${tr(t)}</button>`).join("")}
-    <button type="button" class="btn sm" data-vote="" ${vote?"":"hidden"}>${tr("取り消す")}</button>
+    ${iconBtn(I.undo, tr("取り消す"), `data-vote="" ${vote?"":"hidden"}`)}
     <div role="group" class="ah-actions" data-reasons ${vote==="rework"?"":"hidden"} aria-label="${tr("手直しの理由（任意）")}">
       <small>${tr("手直しの理由（任意）")}</small>
       ${Object.entries(effectReasons).map(([v,t])=>`<button type="button" class="btn sm" data-reason="${v}" aria-pressed="${chosen===v}">${tr(t)}</button>`).join("")}

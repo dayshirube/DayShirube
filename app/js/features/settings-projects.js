@@ -10,13 +10,13 @@ function settingsProjects() {
     const linked = folders.filter((folder) => folder.project === project.id);
     const folderRows = linked.map((folder) => `<div class="set-agent project-folder-row">
       <div><b>${esc(folder.name)}</b><small class="sub">${esc(folder.path)}</small></div>
-      <button type="button" class="btn sm" data-project-folder-remove="${esc(folder.path)}" aria-label="${esc(tr("「{0}」の登録を外す", { 0: folder.name }))}">${tr("登録を外す")}</button>
+      ${iconBtn(I.trash, tr("「{0}」の登録を外す", { 0: folder.name }), `data-project-folder-remove="${esc(folder.path)}"`)}
     </div>`).join("");
     return `<div class="set-block project-settings-row">
       <div class="set-agent">
         <span class="dot" style="--pc:${esc(project.color)}" aria-hidden="true"></span>
         <div><b>${esc(project.name || project.id)}</b></div>
-        <button type="button" class="btn sm" data-project-edit="${id}" aria-label="${esc(tr("{0}を編集", { 0: project.name || project.id }))}">${tr("編集")}</button>
+        ${iconBtn(I.edit, tr("{0}を編集", { 0: project.name || project.id }), `data-project-edit="${id}"`)}
       </div>
       <details class="project-folders" data-detail-key="project-folders:${id}">
         <summary>${tr("作業フォルダ（{0}件）", { 0: linked.length })}</summary>

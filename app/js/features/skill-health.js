@@ -31,7 +31,7 @@ function skillHealthPanel() {
       ${result ? `<p role="status">${esc(tr(states[result.state] || result.state))}
         ${result.at ? esc(tr("各3問 · なし {x} / 現行 {y} / 改善案 {z} · 手順書の削減見込み {n}字",
           {x:result.baseline,y:result.before,z:result.after,n:result.saved})) + " · " + esc(result.at.slice(0,10)) : ""}</p>` : ""}
-      ${r.plan || r.enabled ? `<p class="sub">${tr("Claude Code に手順書を渡し、架空の依頼で手順を比較します。1回最大6呼び出し。週次オンで合格した整理を自動反映します。")}</p>
+      ${r.plan || r.can_weekly || r.enabled ? `<p class="sub">${tr("Claude Code に手順書を渡し、架空の依頼で手順を比較します。1回最大6呼び出し。週次オンで合格した整理を自動反映します。")}</p>
         <div class="memo-actions">${r.plan ? button("trial", "反映せず比較する", i) : ""}
         ${button("optimize", r.enabled ? "週次を停止" : "週次の自動反映を開始", i)}</div>` : ""}
     </details>`;

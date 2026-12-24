@@ -34,6 +34,18 @@ const launchChromium = require('./browser-launch.cjs');
     await page.locator('.mm-tools').waitFor({ state: 'attached' });
     await iconOnly(page.locator('.mdoc-bar [data-doc-back]'), '戻る');
     await iconOnly(page.locator('.mdoc-bar [data-doc-edit]'), '編集');
+    for (const [cls, name] of [['doc-copy-pick', 'コピー'], ['doc-export-pick', '書き出し']]) {
+      const pick = page.locator(`.mdoc-bar .${cls} [data-chat-pick]`);
+      assert.deepEqual([(await pick.textContent()).trim(), await pick.getAttribute('aria-label'), await pick.locator('svg').count()], ['', name, 1]);
+      await pick.click();
+      await page.locator(`.mdoc-bar .${cls}.open [role="menuitem"]`).first().waitFor();
+      await page.keyboard.press('Escape');
+    }
+    // The path itself copies the path: the only copy icon in the bar is the one for the document
+    assert.equal(await page.locator('.mdoc-bar .copy').count(), 0);
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copiedText = text; } } }); });
+    await page.locator('.mdoc-path-copy').click();
+    assert.equal(await page.waitForFunction(() => window.copiedText).then((h) => h.jsonValue()), doc.path);
     await iconOnly(page.locator('.mm-tools [data-mm="edit"]'), '編集');
     await iconOnly(page.locator('.mm-tools [data-mm="save"]'), '保存');
     await iconOnly(page.locator('.mm-tools [data-mm="copy"]'), '画像をコピー');

@@ -92,6 +92,8 @@ The **Board** shows each task’s status, deadline and next action.
 
 ## Documentation
 
+[Browse all documentation by topic](docs/README.md) (Japanese)
+
 | Topic | Document (Japanese) |
 |---|---|
 | Concept (layers, goals, principles) | [docs/concept.md](docs/concept.md) |

@@ -86,6 +86,7 @@ async function run() {
       await (crop ? page.locator(crop) : page).screenshot({ path: path.join(out, name + ".png") });
       console.log("撮った:", name);
     };
+    await shot("settings-projects", "#/settings?tab=projects", ".project-settings", null, ".project-settings");
     const activityApi = (url) => url.pathname === "/api/activity";
     await page.route(activityApi, (r) => r.fulfill({ json: { blocks: [
       { s: 480, e: 505, title: L("サイトの公開手順を整理"), session: "sample-activity-1", project: "web" },

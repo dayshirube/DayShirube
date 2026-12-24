@@ -14,7 +14,7 @@ function packProposeGithub(gh) {
   const cmd = "gh auth login --web";
   const install = gh.gh ? "" : `<a class="btn sm" href="https://cli.github.com/" target="_blank" rel="noopener">${tr("GitHub CLI を入れる")}</a>`;
   return `<div class="pk-propose-gh">${I.alert}<span>${tr(gh.gh ? "GitHub にログインしてから、もう一度開いてください。ターミナルで次を実行します。" : "GitHub CLI（gh）を入れ、ターミナルで次を実行してログインしてから、もう一度開いてください。")}</span>
-    ${install}<code>${esc(cmd)}</code><button type="button" class="btn sm" data-copy="${esc(cmd)}">${I.copy}${tr("コピー")}</button></div>`;
+    ${install}<code>${esc(cmd)}</code>${iconBtn(I.copy, tr("コピー"), `data-copy="${esc(cmd)}"`)}</div>`;
 }
 
 function packProposeSize(n) {

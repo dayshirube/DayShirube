@@ -26,7 +26,7 @@ import skill_import
 from contained_paths import child, linked, check_tree
 
 CORE = Path(__file__).resolve().parent.parent
-COMMANDS = {"note", "proposals", "grow", "adopt", "dismiss", "done", "revert", "new"}
+COMMANDS = {"health", "note", "proposals", "grow", "adopt", "dismiss", "done", "revert", "new"}
 AUTO_DAYS = 7
 AUTO_MIN_NOTES = 2
 SMALL_ADDED = 15     # 自動で採用する「小さな直し」: 足す行の上限
@@ -513,6 +513,11 @@ def _try_auto_adopt(ws: Path, folders, p: dict) -> bool:
     if shipped(ws, p["scope"]) or not path:
         return False
     old = path.read_text(encoding="utf-8")
+    # A skill enrolled in verification must not also take the untested shortcut.
+    import skill_optimize
+    slot = skill_optimize.target(p["scope"], p["skill"])
+    if skill_optimize.config(ws).get(slot, {}).get("enabled"):
+        return False
     if not small(p["diff"], old, p["new"]):
         return False
     decide(ws, folders, p["skill"], p["scope"], p["id"], adopt=True, expected=p)
@@ -550,6 +555,9 @@ def overview(ws: Path, folders) -> list[dict]:
 
 def action(ws: Path, folders, req: dict) -> dict:
     act = req.get("action")
+    if act in {"health", "conversation", "trial", "optimize"}:
+        import skill_optimize
+        return skill_optimize.action(ws, folders, req)
     if act == "note":
         path = str(req.get("path") or "")
         name = _name(Path(path).parent.name)
@@ -641,9 +649,16 @@ def auto(ws: Path, folders, profile: dict, *, today: dt.date | None = None, ask=
 
 def loop(ws: Path, folders, profile) -> None:
     import time
-    checked = pruned = None
+    checked = pruned = maintenance = None
     while True:
         today = dt.date.today()
+        if maintenance != today:
+            maintenance = today
+            try:
+                import skill_optimize
+                skill_optimize.daily(ws, folders(), profile())
+            except Exception:
+                print("Skill maintenance incomplete", file=sys.stderr)
         if pruned != today:   # regardless of the settings: turning the feature off must not keep old requests
             pruned = today
             try:
@@ -665,6 +680,10 @@ def loop(ws: Path, folders, profile) -> None:
 
 def main(ws: Path, folders, argv: list[str]) -> int:
     command, *args = argv
+    if command == "health":
+        import skill_health
+        print(_json_text(skill_health.scan(ws, folders)))
+        return 0
     parser = argparse.ArgumentParser(prog=f"tasks.py skill {command}")
     if command == "new":
         parser.add_argument("name")

@@ -99,7 +99,7 @@ function chpDetect(m) {
   if (m.classList.contains("chat-follow-panel")) return { kind: "follow" };
   if (m.classList.contains("chat-web-doc")) { const u = m.querySelector(".mdoc-path")?.title; return u ? { kind: "web", url: u } : null; }
   if (m.querySelector(".aied-h")) return String(CODEV.path || "").startsWith("ai:") ? { kind: "changes", sid: CODEV.path.slice(3) } : null;
-  const p = m.querySelector(".mdoc-bar .mdoc-path[title]")?.title;
+  const p = m.querySelector(".mdoc-bar [data-doc-path]")?.dataset.docPath;
   return p ? { kind: "doc", path: p } : null;
 }
 // タブに入れる。今のタブが「新しいタブ」なら、そこを置き換える（ブラウザと同じ）

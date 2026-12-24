@@ -2,6 +2,10 @@
 
 Move the pointer to the left edge for the sidebar, or to the top edge for search and settings. Rest it on the right edge to see what the AI is running and which conversations finished today; press one to open it. Tasks and plans changed on screen stay under "Recent changes" for 7 days, and Undo takes them back one at a time. Changes the AI made by operating the screen are marked "By AI". Similar screens share one place, and you switch between them at the top (for example Week / Month / Long term).
 
+Use **Project** in the top bar to keep the same filter as you move between screens. Select **×** to show everything again.
+
+In full screen on Mac, hover over the short line at the top center to show the search bar. In split view, the column controls stay above the search bar.
+
 If you can’t find a screen, turn it on with the slider icon at the bottom of the sidebar, or add it from [Packs](#/packs).
 
 ```scene
@@ -16,6 +20,12 @@ If you can’t find a screen, turn it on with the slider icon at the bottom of t
    "shot": "images/memo.png", "at": [82.4, 10.1, 10.6, 4.5]}
 ]}
 ```
+
+## Add a project
+
+In [Settings → Project](#/settings?tab=projects), enter a name and register it. Use the pencil icon to change its name or color later. To use an existing folder for documents and chats, register it under **Work folders** for that project.
+
+![Project settings](images/settings-projects.png)
 
 ## Home
 
@@ -170,8 +180,10 @@ The table lists shortcuts. You do not need to learn them.
 | `Alt+N` (`⌥+N` on a Mac) | Start a new chat |
 | `Alt+↑` / `Alt+↓` (`⌥` on a Mac) | Previous / next chat |
 | The pen at the top right | **Edit mode**. Turn it on to edit tasks on screen |
-| The gear at the top right | Open [Settings](#/settings) |
+| The gear at the top right | Open [Settings](#/settings). Choose light, dark, or system under [Appearance](#/settings?tab=look) |
 | **Arrange screens** at the top | Put Chat, Calendar and others side by side. **1 column** puts it back |
+
+**To reorder columns**, drag the six dots beside a screen name to another column. The thick line shows where the column will land. Press `Esc` to cancel, or focus the handle and use `←` and `→` to move it. Each screen keeps its width, and the order is saved for next time.
 
 ## When you’re not sure what to do
 

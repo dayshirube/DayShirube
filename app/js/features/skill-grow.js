@@ -69,6 +69,7 @@ function skillGrowHtml() {
     <p class="sub">${tr("改善案を作ると、手順書と記録した気づきを Claude Code に送ります。")}</p>
     ${busy ? `<p role="status">${tr(busy)}</p>` : ""}
     ${error ? `<div class="cl-warn" role="alert">${I.alert}<span>${esc(error)}</span><button class="btn sm" data-skill-grow>${tr("再試行")}</button></div>` : ""}
+    ${skillHealthPanel()}
     ${seeds}${cards}${skillGrowAutoHtml()}
     ${seeds || cards || SKILL_GROW.auto.length || busy || error ? "" : `<div class="ds-empty-line">${tr("スキルの手順書を開き、「気づきを記録」から追加できます。")}</div>`}
   </div>`;
@@ -80,7 +81,7 @@ function paintSkillGrow() {
 
 async function openSkillGrow() {
   const request = ++SKILL_GROW.request;
-  Object.assign(SKILL_GROW, { rows: [], auto: [], busy: "読み込み中…", error: "" });
+  Object.assign(SKILL_GROW, { rows: [], auto: [], health: null, busy: "読み込み中…", error: "" });
   openDrawer(skillGrowHtml(), false, { center: true });
   try {
     const { skills, auto } = await api("/api/skill-grow");

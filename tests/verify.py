@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+from functools import lru_cache
 import os
 import re
 import shlex
@@ -157,12 +158,29 @@ def browser_job(path: Path, core: str, shell: str) -> tuple[list[str], dict[str,
     return args, env
 
 
+@lru_cache(maxsize=1)
+def documentation_consumers() -> dict[str, list[Path]]:
+    """Index explicit document references once even for a large move."""
+    refs: dict[str, list[Path]] = {}
+    for pattern in (UNIT, BROWSER):
+        for test in sorted(HERE.glob(pattern)):
+            for name in set(re.findall(r"(?:docs|rules)/[\w./-]+\.md", test.read_text(encoding="utf-8"))):
+                refs.setdefault(name, []).append(test)
+    return refs
+
+
 def related(name: str) -> tuple[list[Path], list[Path]]:
     """Tests about a changed file: named after it, or loading it. Returns (to run, left out because there are too many)."""
     path = APP / name
     stem = re.sub(r"^\d+_", "", path.stem)
     if path.parent == HERE:
         return ([path] if path.match(UNIT) or path.match(BROWSER) else []), []
+    documentation = path.suffix == ".md" and (name.startswith(("docs/", "rules/")) or name in {"README.md", "README.ja.md", "CLAUDE.md"})
+    check = HERE / "test_documentation.py"
+    if documentation and name.split("/")[0] in ("docs", "rules") and name.count("/") >= 2:
+        # New topic pages share names with unrelated browser tests. Keep explicit consumers.
+        found = [check, *(t for t in documentation_consumers().get(name, []) if t != check)]
+        return found[:RELATED_MAX], found[RELATED_MAX:]
     unit = sorted(HERE.glob(UNIT))
     if path.suffix == ".py":
         word = re.compile(rf"\bimport {re.escape(stem)}\b|\bfrom {re.escape(stem)} import|\bimport [\w, ]*\b{re.escape(stem)}\b|{re.escape(path.name)}")
@@ -179,6 +197,8 @@ def related(name: str) -> tuple[list[Path], list[Path]]:
         word = re.compile(rf"packs/{re.escape(rel[1])}\b" if inside else rf"(?<![\w-]){re.escape(path.name)}")
         found = [] if inside else found
         found += [t for t in [*browser, *unit] if t not in found and word.search(t.read_text(encoding="utf-8"))]
+    if documentation and check not in found:
+        return [check, *found[:RELATED_MAX]], found[RELATED_MAX:]
     return found[:RELATED_MAX], found[RELATED_MAX:]
 
 

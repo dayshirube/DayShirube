@@ -2152,6 +2152,8 @@ def serve(port: int = 8765) -> None:
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     result = skill_grow.action(ROOT, growth_folders(), req)
+                    if req["action"] in {"health", "conversation", "trial", "optimize"}:
+                        return self._json(200, result)
                     if req["action"] != "grow" and not result.get("duplicate"):
                         with _BACKUP_LOCK:
                             backup(f"スキルの改善: {req['action']}")

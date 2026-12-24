@@ -32,7 +32,10 @@ const launch = require("./browser-launch.cjs");
 
     const edit = page.getByRole("dialog", { name: "プロジェクトを編集" });
     let row = page.locator(".project-settings-row").filter({ hasText: project.name });
-    await row.locator("[data-project-edit]").click();
+    const editIcon = row.locator("[data-project-edit]");
+    assert.equal((await editIcon.textContent()).trim(), "", "the row action is an icon");
+    assert.match(await editIcon.getAttribute("aria-label"), /を編集$/);
+    await editIcon.click();
     await edit.getByLabel("プロジェクト名").fill("新版 #1");
     const changedColor = project.color === 8 ? 7 : 8;
     await edit.locator(`input[name="color"][value="${changedColor}"]`).check();

@@ -97,8 +97,8 @@ async function openAgentSetup(a = CL.agent) {
       <p class="sub conn-folder-status" role="status" data-codex-folder-status></p>
       <button type="button" class="btn sm" data-codex-restart data-srv-restart hidden>${tr("サーバーを再起動")}</button></div>` : "";
   const own = managed ? `<div class="d-sec"><h4>${tr("この接続")}</h4><div class="conn-acts">
-      <button type="button" class="btn sm" data-ai-acct-rename="${esc(a)}" data-name="${esc(s.account || name)}">${I.edit}${tr("名前を変える")}</button>
-      <button type="button" class="btn sm danger" data-ai-acct-remove="${esc(a)}" data-name="${esc(s.account || name)}" data-note="${esc(s.removal_note || "")}">${I.trash}${tr("外す")}</button></div></div>` : "";
+      ${iconBtn(I.edit, tr("名前を変える"), `data-ai-acct-rename="${esc(a)}" data-name="${esc(s.account || name)}"`)}
+      ${iconBtn(I.trash, tr("外す"), `data-ai-acct-remove="${esc(a)}" data-name="${esc(s.account || name)}" data-note="${esc(s.removal_note || "")}"`, { cls: "sm danger" })}</div></div>` : "";
 
   const waiting = !s.path ? "CLI が未検出" : loginUnknown ? "ログインの確認が必要" : "ログインが必要";
   const info = `<div class="d-sec"><h4>${tr("詳細")}</h4><dl class="setup-dl">${details.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>

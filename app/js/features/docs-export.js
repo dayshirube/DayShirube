@@ -101,7 +101,7 @@ async function docExportPage(inner, path, { extra = "", before = "" } = {}) {
 
 function docExportPicker() {
   return pickHtml({
-    label: tr("書き出し"), down: true, actions: true, cls: "doc-export-pick",
+    label: tr("書き出し"), icon: "down", iconOnly: true, down: true, actions: true, cls: "doc-export-pick",
     groups: [{ items: [
       { attrs: 'data-doc-export="html"', name: "HTML" },
       { attrs: 'data-doc-export="pdf"', name: "PDF" },

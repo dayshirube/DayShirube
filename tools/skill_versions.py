@@ -46,6 +46,10 @@ def adoption(ws, proposal, old, automatic, copied):
     ctx = _context(ws)
     row = {key: proposal[key] for key in ("id", "skill", "scope", "summary", "diff", "new")}
     row.update(direct=bool(proposal.get("direct")), old=old, at=dt.datetime.now().astimezone().isoformat(), copied=copied)
+    if proposal.get("optimized"):
+        row["optimized"] = True
+    if proposal.get("detail"):
+        row["detail"] = proposal["detail"]
     if copied:
         source = grow._roots(ws, ())[row["scope"]] / row["skill"]
         row["copy_from"] = str(source.relative_to(grow.CORE if grow.CORE in source.parents else ws))
@@ -118,6 +122,11 @@ def versions(ws, folders=()):
     return sorted(result, key=lambda r: r["at"], reverse=True)
 
 
+def detail_intact(path, row):
+    import skill_optimize
+    return skill_optimize.intact(path, row)
+
+
 def preview(ws, folders, vid):
     with grow.change_lock(ws):
         _, _, row = _find(ws, vid)
@@ -127,7 +136,7 @@ def preview(ws, folders, vid):
             state = "restored"
         elif not path:
             state = "missing"
-        elif path.read_text(encoding="utf-8") != row["new"]:
+        elif path.read_text(encoding="utf-8") != row["new"] or not detail_intact(path, row):
             state = "changed"
         diff = "\n".join(difflib.unified_diff(row["old"].splitlines(), row["new"].splitlines(), lineterm=""))
         return {"state": state, "version": _token(row), "diff": diff}
@@ -154,10 +163,17 @@ def restore(ws, folders, vid, *, version=None):
         def write(text):
             grow._write(path, text.replace("\n", "\r\n") if crlf else text)
 
+        import skill_optimize
+        if not detail_intact(path, row):
+            raise ValueError("参照資料が変更されています")
+        if row.get("optimized"):
+            skill_optimize.update(ws, skill_optimize.target(row["scope"], row["skill"]),
+                                  enabled=False, ticket=None, started=0, result={"state": "restored"})
         write(row["old"])
         row["reverted"] = dt.datetime.now().astimezone().isoformat()
         try:
-            _save(file, rows)
+            with skill_optimize.remove_ref(path, row):
+                _save(file, rows)
         except Exception:
             if path.read_text(encoding="utf-8") == row["old"]:
                 write(row["new"])

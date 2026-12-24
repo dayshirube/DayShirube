@@ -21,7 +21,7 @@ Don’t paste keys or passwords into the chat. Put them in the secrets vault. Wh
 
 Not every secret can be detected. Pictures and attached files are not checked, so crop out any keys first.
 
-You are also asked when an AI is about to read a file that usually holds keys, such as `.env` or a private key. Claude and Codex show an approval card and go on once you allow it. Other AIs stop their reply; to let them read it, ask again with a line that says only “You may read .env”.
+You are also asked when an AI is about to read a file that usually holds keys, such as `.env` or a private key. Claude and Codex show an approval card and go on once you allow it. Other AIs stop their reply; to let them read it, ask again with a line that says only “You may read .env”. The reason a reply stopped stays in the chat, so you can still read it after visiting another one.
 
 With Claude and Codex, anything that looks like a key or password in the result of a command is replaced with `[REDACTED]` before the AI sees it. The same goes for files that Claude reads and searches, and for the results of connectors (MCP). Bots are covered too. The files and data themselves do not change. An error message from a connector is not replaced. This also applies to key files that you allow on the card. In `.env` files, every value is hidden whatever its name is, and the AI sees only the names (samples such as `.env.example` are shown as they are). With Codex on Windows, results shown while a long command is still running are not replaced.
 
@@ -266,6 +266,16 @@ Skills are written instructions for AI. In [Settings → AI](#/settings?tab=ai),
 - **Choose automatically**: available when connected to DayShirube Cloud (uses your allowance). Otherwise, register your own OpenAI API key. Don’t paste the key into a chat.
 - **Add a new skill**: when AI asks whether to make a skill, say yes. You can also get weekly ideas based on what you often ask for.
 - **Check improvements**: they’re listed in AI Agents → Skills → **Improve skills**. If small fixes are adopted automatically, a risky change may go unnoticed. Turn that off to check everything yourself.
+
+### Health check and automatic optimization
+
+On your PC, open **Improve skills** and select **Health check and automatic optimization**. Inspect long instructions, repeated material, network references and executable files. The check runs locally without calling AI or running bundled scripts. Always check the source of an imported skill, even if there are no warnings.
+
+- **Compare without applying** sends eligible instructions to Claude Code. It compares plans for three fictional requests with no skill, the current skill and the proposed edit. The character estimate covers the three requests. It does not measure cost or tokens.
+- **Enable weekly automatic changes** for an eligible personal skill to collapse duplicate paragraphs or move conditional steps to a separate file after a passing comparison. Weeks without a candidate only require a local check. Editing the instructions manually pauses weekly runs. Stop weekly runs here or undo the change in history.
+- **Estimate corrections from conversations** sends excerpts of future PC requests, replies and follow-ups to Claude Code. Estimates stay separate from your ratings. Requests marked private are excluded. Stop analysis before working with sensitive information.
+
+Weekly changes and conversation analysis start off. Comparisons use up to six Claude Code calls per trial and analysis uses up to five calls per day.
 
 ### Undo a change to a skill
 

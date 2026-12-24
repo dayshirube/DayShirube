@@ -1,14 +1,5 @@
 # パックの安全（AI への指示の点検・不適切な内容・取り下げと通報）
 
-> 最終更新: 2026-12-17
-> 変更履歴: 2026-12-17 画面からの取得元と名前付き記録の確認範囲を追記
-> 変更履歴: 2026-12-16 パックのコピー、表示、配布候補、保存先の確認を追記
-> 変更履歴: 2026-12-15 ② 言葉の点検を作った（置き場の `tools/ng-words.txt`・`reserved-names.txt`・`ng-allow.yaml`、`catalog.py` の `ng_findings`、スキル `publish-pack` の下読み）
-> 変更履歴: 2026-12-15 ④ 通報を作った（置き場の `.github/ISSUE_TEMPLATE/report.yml`、本体の `tools/pack_flag.py`・`app/js/features/pack-flag.js`）
-> 変更履歴: 2026-12-15 ③ 取り下げを作った（置き場の `revoked.yaml`・`catalog.py revoke`、本体の `tools/pack_revoke.py`）
-> 変更履歴: 2026-12-15 要確認を決定にした。① AI への指示の点検を作った（`tools/pack_lint.py` の `ai_findings`・確認の画面・置き場の CI）
-> 変更履歴: 2026-12-15 初版（設計）
-
 | 項目 | 中身 |
 |---|---|
 | 目的 | 他の人のパックを安心して入れられるようにする。危ないものは公開前に止め、公開後に見つかったものは入れた人の手元で止める |

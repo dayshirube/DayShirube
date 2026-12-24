@@ -213,6 +213,26 @@ class ChatDevelopmentTest(unittest.TestCase):
                   {"k": "done", "ok": True}]
         return chat_development.finish_direct(self.source, baseline, events, stopped=False, exit_code=0)
 
+    def test_parallel_screen_changes_commit_independently(self):
+        root = Path(__file__).resolve().parents[1]
+        names = ["docs/screens/today.md", "docs/screens/chat/approvals.md"]
+        for name in names:
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((root / name).read_bytes())
+        git(self.source, "add", *names)
+        git(self.source, "commit", "--only", "-qm", "fixture", "--", *names)
+        starts = [chat_development.direct_start(self.source) for _ in names]
+        for name in names:
+            with (self.source / name).open("a") as stream:
+                stream.write("Additional details\n")
+        for name, other, start in zip(names, reversed(names), starts):
+            digest = git(self.source, "hash-object", name)
+            line = chat_development.DIRECT_PREFIX + json.dumps({name: digest})
+            events = [{"k": "text", "text": line}, {"k": "done", "ok": True}]
+            chat_development.finish_direct(self.source, start, events, stopped=False, exit_code=0, overlap={other})
+            self.assertEqual(git(self.source, "diff", "--name-only", "HEAD^", "HEAD"), name)
+
     def test_direct_commit_takes_only_this_turns_lines_from_a_mixed_file(self):
         path, lines, baseline = self._mixed_fixture()
         lines[8] = "this turn"

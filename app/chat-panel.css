@@ -111,3 +111,14 @@ span.wl-open { cursor: default; }
 .mdoc-bar .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
 .mm-tools .icon-btn svg { display: block; width: 14px; height: 14px; max-height: none; }
 .cpv-bar:not(.solo) .cpv-btn > svg:only-child { width: 15px; height: 15px; }
+.icon-btn.danger { color: var(--critical); }
+.sec-val .icon-btn.on { color: var(--accent); }
+.slack-setup li .icon-btn { display: inline-grid; vertical-align: middle; }
+:is(.set-agent, .conn-acts, .cloud-link, .pk-url, .pk-propose-gh, .ah-actions, .ski-mine, .sec-val) .icon-btn { flex: none; }
+/* Click the path of a document to copy it */
+.mdoc-path[data-doc-path] { direction: ltr; }
+.mdoc-path-copy { display: block; max-width: 100%; padding: 3px 6px; margin-left: -6px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: copy;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.mdoc-path-copy:hover { color: var(--ink); background: var(--surface-2); }
+.mdoc-bar .chat-pick-btn.chat-action-icon { width: 26px; height: 26px; min-height: 0; padding: 0; justify-content: center; border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ring); }
+.mdoc-bar .chat-action-icon svg { width: 13px; height: 13px; stroke: var(--ink-2); }

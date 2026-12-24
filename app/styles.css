@@ -163,9 +163,6 @@ kbd { font-family: inherit; font-size: calc(11px * var(--fs, 1)); padding: 1px 6
   background: var(--surface); box-shadow: inset 0 0 0 1px var(--ring); transition: transform .2s var(--spring), color .2s; position: relative; overflow: hidden; }
 .icon-btn:hover { color: var(--ink); }
 .icon-btn:active { transform: scale(.9); }
-#themeBtn .moon { display: none; }
-:root[data-theme="dark"] #themeBtn .sun { display: none; }
-:root[data-theme="dark"] #themeBtn .moon { display: block; }
 
 .view { padding: 28px 32px 80px; max-width: 1680px; width: 100%; margin: 0 auto; }
 /* 横に広げると見やすい画面は、画面の幅いっぱいまで使う */

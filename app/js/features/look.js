@@ -103,7 +103,7 @@ function lookPreview([bg, ink, ac]) {
 // 選んでいる着せ替えから派生を作る。手元の着せ替えには「直す」も出す（look-editor.js）
 function lookMakeButtons(cur) {
   const own = cur && !cur.official && !cur.source_catalog && cur.theme;
-  return (own ? `<button type="button" class="btn sm" data-look-ed-open="${esc(cur.id)}">${I.edit || ""}${tr("直す")}</button>` : "")
+  return (own ? iconBtn(I.edit, tr("直す"), `data-look-ed-open="${esc(cur.id)}"`) : "")
     + (cur?.theme ? `<button type="button" class="btn sm" data-look-fork="${esc(cur.id)}">${I.plus || ""}${tr("これをもとに作る")}</button>` : "")
     + `<button type="button" class="btn sm" data-look-ed-open="">${I.plus || ""}${tr(cur?.theme ? "新しく作る" : "自分で作る")}</button>`
     + `<button type="button" class="btn sm" data-look-ai>${I.spark || ""}${tr("AI に頼む")}</button>`;

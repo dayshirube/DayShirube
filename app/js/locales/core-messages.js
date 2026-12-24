@@ -2,6 +2,7 @@
 "use strict";
 
 for (const [key, [en, ...rest]] of Object.entries({
+  "ドラッグまたは左右キーで列を移動": ["Drag or use the left and right arrow keys to move the column", "拖动或按左右方向键移动列", "拖曳或按左右方向鍵移動欄位", "드래그하거나 좌우 방향키로 열 이동", "Kéo hoặc dùng phím mũi tên trái và phải để di chuyển cột", "Arrastra o usa las flechas izquierda y derecha para mover la columna", "Arraste ou use as setas esquerda e direita para mover a coluna", "Spalte durch Ziehen oder mit den Pfeiltasten nach links und rechts verschieben", "Déplacez la colonne par glisser-déposer ou avec les flèches gauche et droite"],
   // app/js/views/retro.js: the facts of a week
   "数字で見る": ["In numbers", "数据一览", "數據一覽", "숫자로 보기", "Con số", "En cifras", "Em números", "In Zahlen", "En chiffres"],
   "時間（集中＋連絡）": ["Time (focus + communication)", "时间（专注＋沟通）", "時間（專注＋溝通）", "시간(집중＋연락)", "Thời gian (tập trung + liên lạc)", "Tiempo (concentración + comunicación)", "Tempo (foco + comunicação)", "Zeit (Fokus + Kommunikation)", "Temps (concentration + communication)"],

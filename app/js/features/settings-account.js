@@ -88,7 +88,7 @@ function developerSettings(profile) {
           <span class="acct-dev-pick-ic">${I.image}</span>
           <input type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-label="${esc(tr("アイコン画像"))}">
         </label>
-        <button type="button" class="btn sm acct-quiet" data-developer-remove ${profile.author_icon ? "" : "hidden"}>${tr("画像を外す")}</button>
+        ${iconBtn(I.trash, tr("画像を外す"), `data-developer-remove ${profile.author_icon ? "" : "hidden"}`)}
       </div>
       <div class="ds-fields acct-dev-fields">
         <label class="ds-field">${tr("開発者名")}<input class="ds-input" name="author" maxlength="60" value="${esc(profile.author || "")}"></label>

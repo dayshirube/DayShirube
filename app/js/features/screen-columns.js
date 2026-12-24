@@ -1,4 +1,4 @@
-/* 既存のビューを横に並べる。左は現在のビュー、追加の列は同じアプリの画面を表示する。 */
+/* Keep the primary view and each embedded screen mounted when changing their visual order. */
 "use strict";
 
 const COLUMN_FRAME = document.documentElement.hasAttribute("data-column-frame");
@@ -13,7 +13,12 @@ let columnDrag = null;
 let columnResizeObserver;
 
 const columnCount = () => Number(document.documentElement.dataset.screenColumns || 1);
-const columnSizes = () => $$(".screen-column:not([hidden])", COLUMN_GRID).map((column) => column.getBoundingClientRect().width);
+const columnOrder = () => COLUMN_LAYOUT.order.filter(index => index < columnCount());
+function visibleColumns() {
+  const columns = $$(":scope > .screen-column", COLUMN_GRID);
+  return columnOrder().map(index => columns[index]);
+}
+const columnSizes = () => visibleColumns().map(column => column.getBoundingClientRect().width);
 const columnMinWidth = () => parseFloat(getComputedStyle(COLUMN_GRID).getPropertyValue("--column-min-width"));
 
 function loadColumnLayout() {
@@ -30,12 +35,14 @@ function loadColumnLayout() {
   }
   const routes = Array.isArray(saved?.routes) ? saved.routes.slice(0, 3).map((name) =>
     typeof name === "string" && /^[a-z0-9][a-z0-9-]*$/.test(name) ? name : "") : [];
-  return { count: [2, 3].includes(saved?.count) ? saved.count : 1, routes, widths };
+  const order = Array.isArray(saved?.order) && saved.order.length === 3 && [0, 1, 2].every(i => saved.order.includes(i))
+    ? saved.order : [0, 1, 2];
+  return { count: [2, 3].includes(saved?.count) ? saved.count : 1, routes, widths, order };
 }
 
 function saveColumnLayout() {
   const widths = Object.fromEntries(COLUMN_WIDTHS);
-  try { localStorage.setItem(COLUMN_LAYOUT_KEY, JSON.stringify({ count: COLUMN_LAYOUT.count, routes: COLUMN_LAYOUT.routes, widths })); }
+  try { localStorage.setItem(COLUMN_LAYOUT_KEY, JSON.stringify({ ...COLUMN_LAYOUT, widths })); }
   catch {}
 }
 
@@ -63,7 +70,7 @@ function syncColumnSeparators() {
 function applyColumnWidths() {
   const widths = COLUMN_WIDTHS.get(columnCount());
   if (widths) {
-    const tracks = widths.map((width) => `minmax(var(--column-min-width), ${width}fr)`).join(" var(--column-divider-width) ");
+    const tracks = columnOrder().map(i => `minmax(var(--column-min-width), ${widths[i]}fr)`).join(" var(--column-divider-width) ");
     COLUMN_GRID.style.setProperty("--column-tracks", tracks);
   } else COLUMN_GRID.style.removeProperty("--column-tracks");
 }
@@ -77,17 +84,75 @@ function resizeColumnPair(handle, widths, delta) {
   const updated = widths.slice();
   updated[index] = left;
   updated[index + 1] = total - left;
-  COLUMN_WIDTHS.set(widths.length, updated);
+  // Persist widths by screen identity, while dividers operate on visual neighbors.
+  const byScreen = [];
+  columnOrder().forEach((id, position) => { byScreen[id] = updated[position]; });
+  COLUMN_WIDTHS.set(widths.length, byScreen);
   applyColumnWidths();
+}
+
+function applyColumnOrder() {
+  const columns = visibleColumns();
+  columns.forEach((column, index) => {
+    column.style.order = index * 2;
+    const head = $(".screen-column-head", column);
+    if (!index && COLUMN_BAR.parentElement !== head) head.append(COLUMN_BAR);
+    if (!$("[data-column-move]", head)) {
+      head.insertAdjacentHTML("afterbegin", `<span class="screen-column-grip" data-column-move role="slider"
+        tabindex="0" aria-valuemin="1">${I.grip}</span>`);
+    }
+    const grip = $("[data-column-move]", head);
+    grip.setAttribute("aria-valuenow", index + 1);
+    grip.setAttribute("aria-valuemax", columns.length);
+  });
+  $$("[data-column-divider]:not([hidden])", COLUMN_GRID).forEach((handle, index) => {
+    handle.style.order = index * 2 + 1;
+    handle.setAttribute("aria-controls", columns[index].id + " " + columns[index + 1].id);
+  });
+  applyColumnWidths();
+  syncColumnSeparators();
+}
+
+function moveColumn(from, to) {
+  const order = columnOrder();
+  if (to < 0 || to >= order.length || to === from) return;
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+  // Keep the hidden third screen's slot when moving the other two.
+  COLUMN_LAYOUT.order = COLUMN_LAYOUT.order.map(id => id < columnCount() ? order.shift() : id);
+  applyColumnOrder();
+  syncColumnSelectors();
+  saveColumnLayout();
+}
+
+function previewColumnMove(event) {
+  const { columns, from } = columnDrag;
+  const { clientX: x, clientY: y } = event;
+  const grid = COLUMN_GRID.getBoundingClientRect();
+  const to = x < grid.left || x > grid.right || y < grid.top || y > grid.bottom ? -1 :
+    columns.findIndex(column => {
+      const rect = column.getBoundingClientRect();
+      return x >= rect.left && x <= rect.right;
+    });
+  if (to === columnDrag.to) return;
+  columnDrag.to = to;
+  for (const column of columns) delete column.dataset.columnDrop;
+  if (to >= 0 && to !== from) columns[to].dataset.columnDrop = to < from ? "before" : "after";
 }
 
 function finishColumnDrag(cancel = false) {
   if (!columnDrag) return;
-  const { handle, pointerId, widths, previous } = columnDrag;
+  const { handle, pointerId, widths, previous, columns, from, to } = columnDrag;
   columnDrag = null;
   handle.classList.remove("dragging");
-  COLUMN_GRID.classList.remove("column-resizing");
+  COLUMN_GRID.classList.remove("column-resizing", "column-moving");
   if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+  if (columns) {
+    handle.dataset.tip = handle.getAttribute("aria-label");
+    for (const column of columns) delete column.dataset.columnDrop;
+    if (!cancel) moveColumn(from, to);
+    return;
+  }
   if (cancel) {
     if (previous) COLUMN_WIDTHS.set(widths.length, previous);
     else COLUMN_WIDTHS.delete(widths.length);
@@ -97,21 +162,32 @@ function finishColumnDrag(cancel = false) {
 
 function columnResizeInit() {
   COLUMN_GRID.addEventListener("pointerdown", (event) => {
-    const handle = event.target.closest("[data-column-divider]");
+    const handle = event.target.closest("[data-column-divider], [data-column-move]");
     if (!handle || event.button !== 0 || columnDrag) return;
     event.preventDefault();
-    const widths = columnSizes();
-    columnDrag = { handle, pointerId: event.pointerId, x: event.clientX, widths, previous: COLUMN_WIDTHS.get(widths.length) };
+    if (handle.hasAttribute("data-column-move")) {
+      const columns = visibleColumns();
+      delete handle.dataset.tip;
+      columnDrag = { handle, pointerId: event.pointerId, columns, from: columns.indexOf(handle.closest(".screen-column")), to: -1 };
+      COLUMN_GRID.classList.add("column-moving");
+    } else {
+      const widths = columnSizes();
+      columnDrag = { handle, pointerId: event.pointerId, x: event.clientX, widths, previous: COLUMN_WIDTHS.get(widths.length) };
+      COLUMN_GRID.classList.add("column-resizing");
+    }
     handle.focus({ preventScroll: true });
     handle.setPointerCapture(event.pointerId);
     handle.classList.add("dragging");
-    COLUMN_GRID.classList.add("column-resizing");
   });
   COLUMN_GRID.addEventListener("pointermove", (event) => {
-    if (columnDrag?.pointerId === event.pointerId) resizeColumnPair(columnDrag.handle, columnDrag.widths, event.clientX - columnDrag.x);
+    if (columnDrag?.pointerId !== event.pointerId) return;
+    if (columnDrag.columns) previewColumnMove(event);
+    else resizeColumnPair(columnDrag.handle, columnDrag.widths, event.clientX - columnDrag.x);
   });
   COLUMN_GRID.addEventListener("pointerup", (event) => {
-    if (columnDrag?.pointerId === event.pointerId) finishColumnDrag();
+    if (columnDrag?.pointerId !== event.pointerId) return;
+    if (columnDrag.columns) previewColumnMove(event);
+    finishColumnDrag();
   });
   for (const name of ["pointercancel", "lostpointercapture"]) COLUMN_GRID.addEventListener(name, (event) => {
     if (columnDrag?.pointerId === event.pointerId) finishColumnDrag(true);
@@ -123,11 +199,22 @@ function columnResizeInit() {
     saveColumnLayout();
   });
   COLUMN_GRID.addEventListener("keydown", (event) => {
-    const handle = event.target.closest("[data-column-divider]");
+    const handle = event.target.closest("[data-column-divider], [data-column-move]");
     if (!handle) return;
     if (event.key === "Escape" && columnDrag) {
       event.stopPropagation();
       finishColumnDrag(true);
+      return;
+    }
+    if (columnDrag) return;
+    if (handle.hasAttribute("data-column-move")) {
+      const from = visibleColumns().indexOf(handle.closest(".screen-column"));
+      const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: columnCount() - 1 }[event.key];
+      if (to == null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveColumn(from, to);
+      handle.scrollIntoView({ block: "nearest", inline: "nearest" });
       return;
     }
     const delta = { ArrowLeft: -24, ArrowRight: 24, Home: -Infinity, End: Infinity }[event.key];
@@ -163,9 +250,9 @@ function columnScreenTarget(screen) {
 function syncColumnSelectors() {
   if (columnCount() < 2) return;
   const screens = columnScreens();
-  $$(".screen-column:not([hidden])", COLUMN_GRID).forEach((column) => {
+  visibleColumns().forEach((column, index) => {
     const picker = $("[data-screen-route]", column);
-    const frame = $("iframe", column);
+    const frame = $(":scope > iframe", column);
     const current = frame?.dataset.route || route();
     const selected = columnScreenFor(screens, current);
     const value = selected?.group || current;
@@ -173,10 +260,14 @@ function syncColumnSelectors() {
     if (!selected) items.unshift({ value, name: current });
     const key = JSON.stringify(items);
     let state = COLUMN_PICKERS.get(picker);
-    if (!state) {
-      const label = frame ? tr("列 {0} の画面", { 0: Number(frame.dataset.columnIndex) + 1 }) : tr("左の画面");
+    const grip = $("[data-column-move]", column);
+    const moveLabel = `${selected?.title || current} · ${tr("ドラッグまたは左右キーで列を移動")}`;
+    grip.setAttribute("aria-label", moveLabel);
+    if (columnDrag?.handle !== grip) grip.dataset.tip = moveLabel;
+    if (!state || state.index !== index) {
+      const label = index ? tr("列 {0} の画面", { 0: index + 1 }) : tr("左の画面");
       const control = DSUI.pick(picker, {
-        label, value, items, right: !!frame,
+        label, value, items, right: index > 0,
         onChange: (group) => {
           const screen = columnScreens().find((item) => item.group === group);
           if (!screen) return;
@@ -187,7 +278,7 @@ function syncColumnSelectors() {
           } else location.hash = "#/" + name;
         },
       });
-      state = { control, key };
+      state = { control, key, index };
       COLUMN_PICKERS.set(picker, state);
     } else if (state.key !== key || state.control.value !== value) {
       const focused = picker.contains(document.activeElement);
@@ -255,7 +346,7 @@ async function setScreenColumns(count, { restore = false } = {}) {
   for (let index = $$(".screen-column", COLUMN_GRID).length; index < count; index++) columnAdd(index);
   $$(".screen-column", COLUMN_GRID).slice(1).forEach((column, index) => { column.hidden = index + 1 >= count; });
   $$("[data-column-divider]", COLUMN_GRID).forEach((handle) => { handle.hidden = Number(handle.dataset.columnDivider) + 2 > count; });
-  applyColumnWidths();
+  applyColumnOrder();
   $$("[data-screen-count]", COLUMN_BAR).forEach((button) => {
     const selected = Number(button.dataset.screenCount) === count;
     button.classList.toggle("on", selected);

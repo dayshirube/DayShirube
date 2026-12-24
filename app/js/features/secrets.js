@@ -113,12 +113,16 @@ async function secSynced(r) {
     }
   }
 }
+// Show/hide toggle of a value: the eye stays, and the state is told by the color and the name.
+const secEye = (button, shown) => {
+  button.classList.toggle("on", shown); button.title = tr(shown ? "隠す" : "表示"); button.setAttribute("aria-label", button.title);
+};
 function secEdit({ name = "", value = "", note = "", expires = "", rename = null, title = tr("秘密を保管庫に入れる") } = {}) {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"), envs = (rename && secFind(rename)?.envs) || []; dlg.className = "ask sec-dlg";
     dlg.innerHTML = `<form method="dialog"><h3>${I.lock}${esc(title)}</h3>
       <label>${tr("名前")}<input name="sname" required autocomplete="off" spellcheck="false" placeholder="${tr("例: 審査用パスワード")}" value="${esc(name)}"></label>
-      <label>${tr("保存する内容{0}", { 0: rename ? tr("（空欄なら変更しません）") : "" })}<div class="sec-val"><textarea name="svalue" rows="3" data-private ${rename ? "" : "required"} autocomplete="off" spellcheck="false" class="sec-hidden" placeholder="${tr("パスワードなど")}">${esc(value)}</textarea><button type="button" class="btn sm" data-sec-peek>${tr("表示")}</button></div></label>
+      <label>${tr("保存する内容{0}", { 0: rename ? tr("（空欄なら変更しません）") : "" })}<div class="sec-val"><textarea name="svalue" rows="3" data-private ${rename ? "" : "required"} autocomplete="off" spellcheck="false" class="sec-hidden" placeholder="${tr("パスワードなど")}">${esc(value)}</textarea>${iconBtn(I.eye, tr("表示"), "data-sec-peek")}</div></label>
       <label>${tr("補足（任意）")}<input name="snote" maxlength="200" autocomplete="off" placeholder="${tr("例: 使いみち")}" value="${esc(note)}"></label>
       <label>${tr("有効期限（任意）")}<input type="date" name="sexpires" value="${esc(expires)}"></label>
       ${envs.length ? `<label class="ds-check sec-envs"><input type="checkbox" name="ssync" checked><span>${tr(".env の値も更新する")}<small>${envs.map((x) => `<code title="${esc(x.file)}">${esc(secEnvPlace(x))}</code> ${esc(x.key)}`).join("<br>")}</small></span></label>` : ""}
@@ -127,7 +131,7 @@ function secEdit({ name = "", value = "", note = "", expires = "", rename = null
       ${askActions(tr("保存"))}</form>`;
     document.body.appendChild(dlg);
     const f = $("form", dlg).elements;
-    $("[data-sec-peek]", dlg).onclick = (e) => { const h = f.svalue.classList.toggle("sec-hidden"); e.target.textContent = h ? tr("表示") : tr("隠す"); };
+    $("[data-sec-peek]", dlg).onclick = (e) => { const h = f.svalue.classList.toggle("sec-hidden"); secEye(e.currentTarget, !h); };
     $("form", dlg).addEventListener("submit", async (e) => {
       if (e.submitter?.value !== "ok") return; e.preventDefault();
       const err = $(".sec-err", dlg); err.hidden = true;
@@ -247,14 +251,14 @@ function secPop(name, x, y) {
   $("#secPop")?.remove();
   const s = secFind(name); const pop = document.createElement("div"); pop.id = "secPop"; pop.className = "sec-pop";
   pop.innerHTML = `<span class="sec-chip">🔒${esc(name)}</span><span class="sec-row-v">${s ? secMask(s.length) : tr("（保管庫にありません）")}</span>${s?.note ? `<small>${esc(s.note)}</small>` : ""}${secretExpiryBadge(s)}
-    <span class="sec-row-act">${s ? `<button type="button" class="btn sm primary" data-pop-copy>${tr("コピー")}</button><button type="button" class="btn sm" data-pop-show>${tr("表示")}</button>` : `<button type="button" class="btn sm primary" data-pop-add>${tr("値を入れる")}</button>`}</span>`;
+    <span class="sec-row-act">${s ? `${iconBtn(I.copy, tr("コピー"), "data-pop-copy")}${iconBtn(I.eye, tr("表示"), "data-pop-show")}` : `<button type="button" class="btn sm primary" data-pop-add>${tr("値を入れる")}</button>`}</span>`;
   document.body.appendChild(pop);
   const r = pop.getBoundingClientRect(); pop.style.left = Math.min(x, innerWidth - r.width - 12) + "px"; pop.style.top = (y + 14 + r.height > innerHeight ? y - r.height - 10 : y + 14) + "px";
   pop.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if ("popCopy" in b.dataset) { secCopy(name); pop.remove(); }
-    else if ("popShow" in b.dataset) { const v = $(".sec-row-v", pop); if (v.classList.contains("shown")) { v.classList.remove("shown"); v.textContent = secMask(s.length); b.textContent = tr("表示"); return; }
-      try { v.textContent = (await secApi({ action: "get", name })).value; v.classList.add("shown"); b.textContent = tr("隠す"); } catch (ex) { secErr(ex); } }
+    else if ("popShow" in b.dataset) { const v = $(".sec-row-v", pop); if (v.classList.contains("shown")) { v.classList.remove("shown"); v.textContent = secMask(s.length); secEye(b, false); return; }
+      try { v.textContent = (await secApi({ action: "get", name })).value; v.classList.add("shown"); secEye(b, true); } catch (ex) { secErr(ex); } }
     else if ("popAdd" in b.dataset) { pop.remove(); await secEdit({ name }); }
   });
 }

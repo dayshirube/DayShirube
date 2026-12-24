@@ -52,7 +52,7 @@ function settingsRemote() {
     ? `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("アカウントに結びつけた PC を、スマホから開けるようにします")}</small>
         ${keyInvalid ? `<small class="sub">${tr("設定の「アカウント」で、つなぎ直してください。")} <a href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}</a></small>` : ""}</div><span class="memo-spacer"></span>${cloudState} ${sw("remote_cloud", "DayShirube Cloud でつなぐ", r.remote_cloud, !r.remote || keyInvalid)}</div>
       ${r.remote_cloud ? `<div class="cloud-link cloud-phone"><small class="sub">${tr("スマホで開く URL")}</small><a href="${esc(r.cloud_url)}" target="_blank" rel="noopener">${esc(r.cloud_url)}</a>
-        <button class="btn sm" data-copy-text="${esc(r.cloud_url)}">${tr("コピー")}</button></div>` : ""}`
+        ${iconBtn(I.copy, tr("コピー"), `data-copy-text="${esc(r.cloud_url)}"`)}</div>` : ""}`
     : `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("先にこの PC を DayShirube のアカウントにつなぎます")}</small></div><span class="memo-spacer"></span>
         <a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}${I.arrow}</a></div>`;
   const qrUrl = remotePairUrl(r, REMOTE.code);

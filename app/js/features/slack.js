@@ -25,11 +25,11 @@ function settingsSlack(showSetup = false) {
   const base = { id: "slack", icon: I.chat, name: "Slack", desc: tr("bot の結果を DM で受け取り、DM から話しかける") };
   if (!s) return settingsIntCard({ ...base, status: SLACK.error || tr("読み込み中…") });
   if (s.ready) return settingsIntCard({ ...base, on: true, warn: !s.connected, status: s.connected ? "" : s.error ? tr("つなぎ直し中") : tr("つないでいます"),
-    actions: `<button class="btn sm" data-slack-test ${dis}>${tr("試しに送る")}</button><button class="btn sm" data-slack-forget ${dis}>${tr("外す")}</button>`,
+    actions: `<button class="btn sm" data-slack-test ${dis}>${tr("試しに送る")}</button>${iconBtn(I.trash, tr("外す"), `data-slack-forget ${dis}`)}`,
     body: (s.team ? `<small class="sub">${esc(s.team)}</small>` : "") + (s.error ? `<p class="tb-bad">${esc(s.error)}</p>` : "") });
   return settingsIntCard({ ...base, body: `<details class="slack-setup"><summary>${tr("つなぐ")}</summary>
       <ol class="bot-steps">
-        <li>${tr("api.slack.com/apps で Create New App → From a manifest、自分のワークスペースを選んで manifest を貼る")} <button class="btn sm" data-copy="${esc(s.manifest)}" data-copy-msg="${tr("manifest をコピーしました")}">${I.copy}${tr("manifest をコピー")}</button></li>
+        <li>${tr("api.slack.com/apps で Create New App → From a manifest、自分のワークスペースを選んで manifest を貼る")} ${iconBtn(I.copy, tr("manifest をコピー"), `data-copy="${esc(s.manifest)}" data-copy-msg="${tr("manifest をコピーしました")}"`)}</li>
         <li>${tr("Basic Information › App-Level Tokens で connections:write のトークン（xapp-…）を作る")}</li>
         <li>${tr("Install App で入れて、Bot User OAuth Token（xoxb-…）をコピー")}</li>
         <li>${tr("自分のプロフィール › ︙ › メンバー ID をコピー（U…）")}</li>
