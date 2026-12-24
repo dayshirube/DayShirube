@@ -351,8 +351,12 @@ if (params.get("task")) openTask(params.get("task"));
 if (params.get("day")) openDay(params.get("day"));
 // 個人の拡張（ワークスペースの extensions/）を読み込み、画面が増えていれば描き直す
 loadDeps();   // 部品の版と脆弱性（サーバーが1日1回調べた結果。古ければ調べ直す）
+if (COLUMN_FRAME) $("#view").addEventListener("click", event => {
+  if (event.target.closest("[data-column-reload]") && !Object.hasOwn(VIEWS, route())) location.reload();
+});
 loadExtensions().then((xs) => {
-  if (xs.length) {
+  columnViewsReady = true;
+  if (xs.length || (COLUMN_FRAME && !Object.hasOwn(VIEWS, route()))) {
     const r = (location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute());
     if (EXT_OWNER[r] || $("#view").dataset.route !== route()) render(false);
     else if (r !== "chat") render(false, { ifChanged: true });   // blocks added with Bridge.slot, and errors on the Packs screen

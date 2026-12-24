@@ -50,14 +50,27 @@ function homeRoute() {
   if (typeof morningPending === "function" && morningPending()) return "today";   // morning: show today's plan first (features/plan-draft.js)
   return "chat";   // チャットはサイドバーから隠せない（nav-edit.js）
 }
+// Extension views register after the first paint. Keep a requested panel on its
+// own route so the fallback chat cannot restore a second copy of the session.
+let columnViewsReady = false;
 const route = () => {
   const hash = location.hash.replace(/^#\/?/, "").split("?")[0] || homeRoute();
   const r = hash === "pc-startup" ? "pc-settings" : hash;
+  if (document.documentElement.hasAttribute("data-column-frame") && /^[a-z0-9][a-z0-9-]*$/.test(r)) return r;
   return VIEWS[r] ? r : homeRoute();
 };
 
 function viewHtml(r) {
   try {
+    if (document.documentElement.hasAttribute("data-column-frame") && !Object.hasOwn(VIEWS, r)) {
+      if (!columnViewsReady) return `<div class="ds-loading" role="status">${tr("画面を読み込んでいます…")}</div>`;
+      const ext = EXT_LOADED.find(x => x.id === r);
+      const waiting = ext?.pending && ext.enabled && !ext.error && !ext.safe;
+      const detail = waiting ? tr("許可が必要") : ext?.error || tr("画面を読み込めませんでした。");
+      return `<div class="ds-empty-line" role="alert"><strong>${esc(ext?.name || r)}</strong><p>${esc(detail)}</p>
+        ${waiting ? `<button class="btn" data-ext-review>${tr("コードを確かめる")}</button>` : ""}
+        <button class="btn primary" data-column-reload>${tr("再読み込み")}</button></div>`;
+    }
     const content = VIEWS[r]();
     return content && typeof screenChat !== "undefined" ? content + screenChat.html(r, content) : content;
   }
