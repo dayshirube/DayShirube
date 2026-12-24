@@ -11,7 +11,7 @@ function chatApproveEvent(msgs, run, e) {
     if (msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = msgs[msgs.length - 1];
     if (last?.role === "assistant" && last.live) { if (last.text) last.live = false; else msgs.pop(); }
-    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, keyFiles: e.key_files, facts: e.facts, unsandboxed: e.unsandboxed, hasCommand: e.has_command });
+    msgs.push({ role: "approve", job: run.job, id: e.id, name: e.name, text: e.text, web: e.web, agent_label: e.agent_label, summary: e.summary, effects: e.effects, note: e.note, canRemember: e.can_remember, outside: e.outside, keyFiles: e.key_files, facts: e.facts, unsandboxed: e.unsandboxed, hasCommand: e.has_command });
   } else if (e.k === "approved") {
     const m = msgs.find((x) => x.role === "approve" && x.id === e.id);
     if (m) { m.answer = e.allow; m.expired = e.expired; m.remembered = e.remembered; m.busy = false; }
@@ -19,7 +19,7 @@ function chatApproveEvent(msgs, run, e) {
 }
 function chatApproveHtml(m) {
   const open = m.answer === undefined && CH.runs[m.job];
-  const tool = `<span class="chat-approve-tool">${esc(approvalToolName(m.name))}</span>`;
+  const tool = `<span class="chat-approve-tool">${esc(approvalOperation(m))}</span>`;
   if (!open) {   // 答えたあとは、ツールの行と同じ小さな1行にする
     const [cls, icon, label] = m.answer === true ? ["ok", I.check, tr(m.remembered ? "許可を記憶しました" : "許可しました")]
       : m.expired ? ["ng", I.shield, tr("時間切れのため拒否しました")]
@@ -41,10 +41,10 @@ function chatApproveHtml(m) {
   const command = m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : "";
   const shell = isShellTool(m.name);
   const terminal = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></svg>';
-  const words = approvalHasWords(m) ? approvalWordsHtml(m) : "";
+  const words = approvalHasWords(m) ? approvalWordsHtml(m, true) : "";
   return `<div class="chat-approve open" data-approve-id="${esc(m.id)}">
     <div class="chat-approve-head">
-      ${aiOrb(true)}<b>${tr("許可しますか？")}</b>
+      ${aiOrb(true)}${approvalAgentHtml(m)}<b>${tr("許可しますか？")}</b>
       ${shell ? `<span class="chat-approve-tool">${terminal}${tr("ターミナル操作")}</span>` : tool}
     </div>
     ${words}
@@ -53,7 +53,7 @@ function chatApproveHtml(m) {
       <div class="chat-approve-actions">
         <button type="button" class="btn sm chat-approve-deny" data-chat-approve="0" ${data}>${tr("拒否")}</button>
         ${remember}
-        <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr("許可")}</button>
+        <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr(approvalAllowKey(m))}</button>
       </div>
     </div>
   </div>`;

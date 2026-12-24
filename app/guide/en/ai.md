@@ -71,7 +71,7 @@ Buttons and text in a reply can go straight into your next request.
 | Answer a question with choices | Press a button at the end of the reply, or type your own answer |
 | Check a pack while you keep working | In a desktop chat, ask “Read the bookkeeping journal in the background.” After you approve screen access, AI reads the pack without switching chats or moving your cursor. This works for packs without network permission. AI cannot type or save in the background. |
 | Have AI operate a screen | In a desktop chat with Claude Code or Codex, ask “open the calendar on the right.” Approve screen access once per request, even in unrestricted mode. If you are in another chat or screen, AI does not move you: it waits until you press “Open” on the notice or open that chat. In the Mac app, AI can open, read and fill a Web tab in the background once you approve. AI can read the screen, click and type. A pointer marked “AI” shows where it clicks. Before a save or an approval, AI lights up each field it filled, shows the value before and after, and waits at the final button. If it is right, you press it. You can also correct a field right there. |
-| Get help with a website on Mac | Ask “Open this site on the right and find the form.” Check the website and details on each approval card before AI opens a page, reads it, fills a blank field or highlights a control. Page text may contain personal information. The site may receive text as soon as it is entered. Sign in and press buttons yourself. |
+| Get help with a website on Mac | Ask AI to open the site and find a field. Allowing it to open a page also lets it reread that site during this request. Each new opening, field entry and highlight requires approval. Sign in and submit the form yourself. |
 | Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place is outlined and marked **Press here**, and the instruction appears next to it. Press the outlined button to go on, or **Next** when there is only something to read or fill in. The card shows the step you are on, and **Stop the guide** ends it |
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
@@ -122,7 +122,9 @@ A new chat uses the same folder as the one you’re viewing. You can choose anot
 
 When AI wants to do something that needs your OK, an approval card appears. Claude, Codex and AI bots go ahead without asking when they only look at or search files (key files and hidden folders are still asked about).
 
-- **Allow it**: press **Allow** on the right.
+- **Check the request**. Read the AI name and target. Deny the request if the destination or file is unexpected.
+- **Web access**. Check which site the AI can read and for how long. Page text may include personal data and sign-in status. The site may receive text as soon as a field is filled.
+- **Give permission**. Choose **Allow** or the specific action, such as **Allow opening and reading**.
 - **First, the bold text**: “In the AI’s words” is what AI says it is about to do.
 - **Then the table**: what the app read from the command: what it deletes, sends, writes and runs. If it doesn’t match the AI’s words, press **Deny**.
 - **Colored rows**: operations that are hard to undo, such as deleting or sending out. Always read these.
@@ -130,6 +132,8 @@ When AI wants to do something that needs your OK, an approval card appears. Clau
 - **When you’re on another screen**: answer on the card at the bottom right. With several waiting, you answer **oldest first** (the next one shows as a summary, the rest as a count). **After 30 minutes without an answer, it’s denied.**
 - **If you don’t want to be asked every time**: choose **Automatic (denies anything that needs approval)** from the shield menu (Claude).
 - **For new chats**: set **Permission for new chats** in [Settings → AI](#/settings?tab=ai).
+
+![Scope and privacy notice for opening and reading a site](images/chat-approval-web.png)
 
 > With **No confirmation (unrestricted)** in the shield menu, even deleting files and sending data outside happen without asking (Claude and Codex). Claude asks you to confirm each time you pick it, and it applies to that chat only. You are still asked before either of them reads key files.
 

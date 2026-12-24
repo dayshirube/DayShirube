@@ -847,6 +847,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     if codex_screen:
         approvals.bind_codex_screen(proc.screen_token)
     if approvals:
+        approvals.agent_label = ag.label
         approvals.history = turn.approval
     if ask_codex and guard:   # a key file is asked about on the card instead of stopping the reply
         import chat_outside
@@ -1658,6 +1659,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     turn = ai_history.Turn(ROOT, job, env, jid, agent, (seg or {}).get("message") or redact(message),
                            session, thread, job.get("history_turn"))
     if approvals:
+        approvals.agent_label = "Claude Code"
         approvals.history = turn.approval
     if user_denies:   # 画面にも出す（AI の返事だけだと「チャットの作り」と誤解されやすい）
         events.append({"k": "toolerr", "text": CLAUDE_DENY_NOTICE})

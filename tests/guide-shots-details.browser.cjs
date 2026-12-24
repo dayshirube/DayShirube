@@ -129,6 +129,23 @@ async function run() {
         await page.evaluate(() => document.activeElement?.blur());
         await save(name, diagram);
       },
+      "chat-approval-web": async name => {
+        const title = tab("利用状況を確認", "Review usage");
+        const url = "https://example.org/usage";
+        await chat({
+          sessions: [{ id: "old", title: "Notes", agent: "claude" }, { id: "web", title, agent: "codex" }],
+          agents: [claude, { ...claude, id: "codex", label: "Codex" }],
+          running: [{ job: "job-web", session: "web", agent: "codex" }],
+          events: { "job-web": [{ k: "approve", id: "w1", agent_label: "Codex", name: "Web", text: url,
+            note: tab("今月の利用状況を確認します。", "Check this month’s usage."), web: { op: "web-open", url } }] },
+        });
+        // The chat may resume on the waiting conversation, where the card is inline.
+        await page.locator(".chat-approval-mark").first().waitFor();
+        await page.evaluate(() => { location.hash = "#/today"; });
+        const card = page.locator("#approvalTray .approve-tray-card").first();
+        await card.locator(".approve-details").waitFor();
+        await save(name, card);
+      },
       "chat-running-filter": async name => {
         const cwd = "/example/DayShirube";
         await chat({

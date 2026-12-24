@@ -118,7 +118,7 @@ const launchChromium = require('./browser-launch.cjs');
       const box = document.createElement('div');
       box.id = 'facts-card';
       box.style.cssText = 'position:fixed;top:0;left:0;width:560px;z-index:9999';
-      box.innerHTML = chatApproveHtml({ job, id: 'facts', name: 'Bash', text: 'cd …', note: 'サイトを公開し、古い版を片付ける', hasCommand: true,
+      box.innerHTML = chatApproveHtml({ job, id: 'facts', agent_label: 'Claude Code', name: 'Bash', text: 'cd …', note: 'サイトを公開し、古い版を片付ける', hasCommand: true,
         unsandboxed: true, outside: ['Web'], effects: ['外部へ送信・公開する操作が含まれています。'], facts: [
           { k: 'send', strong: true, items: [{ s: 'GitHub などへ push（{0}）', a: ['origin main'] }] },
           { k: 'run', items: [{ t: 'tools/site.py', d: 'サイトを <dist> に組み立てる' }], more: 2 }] });
@@ -144,10 +144,43 @@ const launchChromium = require('./browser-launch.cjs');
     }, job);
     const netCard = page.locator('#net-card .chat-approve.open');
     assert.equal(await netCard.locator('.chat-approve-tool').textContent(), 'インターネット接続');
-    assert.equal(await netCard.locator('.chat-approve-text').textContent(), 'registry.example.com');
+    assert.equal(await netCard.locator('.approve-details .approve-item').textContent(), 'registry.example.com');
     await netCard.getByText('コマンドが、まだ許可していない接続先と通信しようとしています。', { exact: true }).waitFor();
     if (process.argv[6]) await netCard.screenshot({ path: process.argv[6] });
     await page.evaluate(() => document.getElementById('net-card').remove());
+    await page.evaluate(job => {
+      const box = document.createElement('div');
+      box.id = 'more-cards';
+      box.style.cssText = 'position:fixed;top:0;left:0;width:350px;z-index:9999';
+      box.innerHTML = chatApproveHtml({ job, id: 'field', name: 'Web', agent_label: 'Codex',
+        web: { op: 'web-fill', url: 'https://example.org', target: '<input> · Search', value: '<img src=x>' } })
+        + botApproveHtml({ open: true, name: 'Network', agent_label: 'Codex', text: 'example.org', id: 'net' });
+      document.body.append(box);
+    }, job);
+    const more = page.locator('#more-cards');
+    assert.equal(await more.locator('img,input').count(), 0);
+    assert.equal(await more.locator('.approve-agent').count(), 2);
+    await more.getByText('入力を許可', { exact: true }).waitFor();
+    await more.getByText('入力した時点でサイトに送られることがあります。').waitFor();
+    await more.getByText('example.org', { exact: true }).waitFor();
+    assert.equal(await more.evaluate(el => el.scrollWidth > el.clientWidth), false);
+    await more.evaluate(el => el.remove());
+    const gaps = await page.evaluate(() => {
+      const missing = [];
+      const labels = [...WEB_APPROVALS.values()].flat().concat([...APPROVAL_ACTIONS.values()],
+        ['対象', '接続先', '入力欄', '操作項目', '入力内容', 'AI に渡す情報', 'ページの本文と操作項目', '許可の範囲',
+         '今回の依頼中は同じサイトを再度読めます。開く・入力・強調は毎回確認します。',
+         'ログイン状態や個人情報が含まれる場合があります。', '入力した時点でサイトに送られることがあります。',
+         'AI は押しません。', '操作の詳細を確認できません。', '許可はこの操作の1回限りです。']);
+      for (const lang of Object.keys(UI_LANGUAGES)) {
+        if (lang === 'ja') continue;
+        setUiLanguage(lang);
+        for (const label of labels) if (!uiMessage(label)) missing.push([lang, label]);
+      }
+      setUiLanguage('ja');
+      return missing;
+    });
+    assert.deepEqual(gaps, []);
     // A shell row reads as a sentence; the command opens from it.
     const groups = log.locator('.chat-tools');
     const sayRow = log.locator('.cmd-say');

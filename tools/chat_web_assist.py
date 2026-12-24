@@ -72,4 +72,8 @@ def approval(op):
         preview += " ← " + op["value"]
     if not plain(preview, 160):
         raise ValueError("The full action must fit on the approval card")
-    return {"path": preview, "web_op": op["op"]}
+    return {"path": preview, "web_op": op["op"], "web": {
+        "op": op["op"], "url": op["url"],
+        **({"target": op["target"]["text"]} if "target" in op else {}),
+        **({"value": op["value"]} if "value" in op else {}),
+    }}

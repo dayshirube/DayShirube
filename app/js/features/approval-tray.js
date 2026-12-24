@@ -28,13 +28,13 @@ const approvalTray = (() => {
     const data = `data-job="${esc(m.job)}" data-id="${esc(m.id)}"`;
     const text = approvalPreview(m);
     const what = approvalHasWords(m) ? approvalWordsHtml(m) : `<div class="chat-approve-summary">${esc(approvalToolName(m.name))}</div>`;
-    card.innerHTML = `<header>${aiOrb(true)}<b></b>
+    card.innerHTML = `<header>${aiOrb(true)}${approvalAgentHtml(m)}<b></b>
         <button type="button" class="btn sm" data-tray-open>${tr("会話を開く")}</button></header>
       <div class="approve-tray-body">${what}
         ${text ? `<code>${esc(text)}</code>` : ""}</div>
       <footer>${m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : ""}
         <button type="button" class="btn sm" data-chat-approve="0" ${data}>${tr("拒否")}</button>
-        <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr("許可")}</button></footer>`;
+        <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr(approvalAllowKey(m))}</button></footer>`;
     card.querySelector("[data-tray-open]").onclick = () => { if (run.sid) chatNotice(run.sid); else location.hash = "#/chat"; };
   }
 
