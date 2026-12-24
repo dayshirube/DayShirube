@@ -22,6 +22,9 @@ const tasks = () => [
   { id: "T-12", title: "Finished before too", status: "done", last_touched: day(-7) },
   { id: "T-13", title: "Finished long ago", status: "done", last_touched: day(-200) },
 ];
+// A finished project: what was achieved stays, what was left open does not come up again.
+const ended = [{ id: "E-1", title: "Achieved there", status: "done", last_touched: day(0) }, { id: "E-2", title: "Left open", status: "doing", last_touched: day(0) },
+  { id: "E-3", title: "Left in the backlog", status: "todo" }];
 
 (async () => {
   const browser = await launch();
@@ -31,7 +34,7 @@ const tasks = () => [
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => { if (window !== top) return; localStorage.setItem("focus-tour-off", "1"); localStorage.setItem("focus-edit", "on"); });
     let list = tasks(); const sent = [];
-    const projects = () => given ? JSON.parse(given) : [{ id: "T", name: "Test", status: "active", tasks: list }];
+    const projects = () => given ? JSON.parse(given) : [{ id: "T", name: "Test", status: "active", tasks: list }, { id: "E", name: "Ended", status: "done", tasks: ended }];
     let base;
     await page.route((url) => url.pathname.endsWith("/data.js"), async (route) => {
       const res = await route.fetch();
@@ -62,7 +65,8 @@ const tasks = () => [
     assert.deepEqual(await ids(`${col("doing")} .b-list > .b-card`), ["T-2", "T-4"], "a parent steps aside only while a child is on the board");
     assert.deepEqual(await ids(`${col("doing")} .b-fold .b-card`), ["T-3"]);
     assert.equal(await page.locator(`${col("doing")} .b-fold`).evaluate((el) => el.open), false);
-    assert.deepEqual(await ids(`${col("done")} .b-list > .b-card`), ["T-10"], "this week is open");
+    assert.deepEqual((await ids(`${col("done")} .b-list > .b-card`)).sort(), ["E-1", "T-10"], "this week is open, finished projects included");
+    assert.equal(await page.locator('[data-task="E-2"], [data-task="E-3"]').count(), 0);
     assert.match(await page.locator(`${col("done")} [data-task="T-10"]`).innerText(), /登録なし/);
     assert.doesNotMatch(await page.locator(`${col("done")} .b-fold`).first().evaluate((el) => el.textContent), /登録なし/);
     assert.deepEqual(await page.locator(`${col("done")} .b-fold`).evaluateAll((els) => els.map((el) => el.querySelectorAll(".b-card").length)), [2, 1]);

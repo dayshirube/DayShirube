@@ -93,7 +93,7 @@ async function moveBoardCard(id, to) {
 }
 
 function viewBoard() {
-  const g = boardGroups(TASKS.filter((t) => t.status !== "dropped" && t.project.status !== "done" && matches(t)));
+  const g = boardGroups(TASKS.filter((t) => t.status !== "dropped" && (t.project.status !== "done" || t.status === "done") && matches(t)));
   const open = boardFolds();
   const empty = `<div class="b-empty">${EDIT ? tr("ここにドロップ") : tr("なし")}</div>`;
   const body = {
