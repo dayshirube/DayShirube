@@ -122,8 +122,8 @@ async function run() {
         await page.evaluate(() => document.activeElement?.blur());
       },
       settings: async () => {
-        await page.locator('[data-look-add="skin-sumi"]').click();
-        await page.locator('[data-look-fork="skin-sumi"]').waitFor();
+        await page.locator('[data-look-add="skin-amber"]').click();
+        await page.locator('[data-look-fork="skin-amber"]').waitFor();
       },
       chat: () => page.getByText(L("読み込み中…")).first().waitFor({ state: "detached" }).catch(() => {}),
       docs: async () => {   // 作業フォルダ web の資料を開いた状態で
@@ -135,11 +135,17 @@ async function run() {
     };
     await shot("settings-profile", "#/settings?tab=general", "[data-set-profile]", null, "[data-set-profile]");
 
+    // The board, people, notes and review screens need the basics pack; the pack list is shown before it is added
+    const useBasics = on => page.evaluate(async enabled => { D.packs = (await api("/api/packs", { id: "basics", enabled, confirm: false })).packs; }, on);
+    await useBasics(true);
+    await page.reload();
     // [写真の名前, 画面の URL]
     for (const [name, hash] of [["today", "today"], ["week", "week"], ["board", "board"], ["people", "people"], ["memo", "memo"], ["retro", "retro"],
       ["docs", "docs"], ["launcher", "launcher"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["agent", "claude?tab=usage"]]) {
+      if (name === "packs") await useBasics(false);
       await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name], name === "start" ? ".start-wizard" : undefined);
       // Restore the default skin before opening the initial setup.
+      if (name === "packs") await useBasics(true);
       if (name === "settings") await page.evaluate(() => lookSave({ skin: "" }));
     }
 
@@ -245,18 +251,18 @@ async function run() {
     await page.goto(origin + "/#/settings?tab=look");
     await page.waitForFunction(() => typeof lookEdOpen === "function");
     await page.evaluate(async name => {
-      await lookEdOpen("skin-sumi", true);
+      await lookEdOpen("skin-amber", true);
       LOOK_ED.name = name;
       for (const mode of ["light", "dark"]) LOOK_ED.theme[mode] = { ...(LOOK_ED.theme[mode] || {}), accent: mode === "light" ? "#3f7d5c" : "#7fc4a0" };
       await lookEdSave();
       // 保存すると派生が入って見た目が変わるので、写す前に止める（作るタブではスイッチが切れた状態で写る）
       const made = D.packs.find((p) => p.name === name);
       D.packs = (await api("/api/packs", { id: made.id, enabled: false, confirm: false })).packs;
-    }, L("和紙と緑"));
+    }, L("琥珀と緑"));
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.goto(origin + "/#/packs?tab=create"); await page.reload();
     await shot("pack-create", "#/packs?tab=create", ".pk-create-start", async () => {
-      await page.locator(".pk-row", { hasText: L("和紙と緑") }).locator(".pk-manage-menu summary").click();
+      await page.locator(".pk-row", { hasText: L("琥珀と緑") }).locator(".pk-manage-menu summary").click();
       await page.evaluate(() => document.scrollingElement.scrollTo(0, 0));
     });
     await page.setViewportSize({ width: 1280, height: 800 });

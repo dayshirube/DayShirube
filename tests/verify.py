@@ -15,7 +15,7 @@ passing output, nor on finding playwright-core, a browser and a test server by h
 No test sees your own workspace: BRIDGE_HOME is a throwaway copy of template/workspace. A browser test says what it needs
 in the comment at its top (docs/code-structure.md):
   // Server: tests/docs-embed-server.py       a server other than the usual one, or its options
-  // Setup: pack on skin-sumi --yes           tasks.py commands run in the throwaway workspace first (one per line)
+  // Setup: pack on skin-aurora --yes         tasks.py commands run in the throwaway workspace first (one per line)
   // Outside: a terminal                      what makes only --outside check all of it
   // Needs: Chrome for Testing                a tool from --fetch: only --outside runs the test, once the tool is there
   // Args: {workspace}/data/trend-watch - --builtin    what follows the browser; {workspace}: your own, to read from

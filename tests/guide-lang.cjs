@@ -36,7 +36,7 @@ const EN = {
   "**大きな組み直しは要りません。** 定例は15時15分に終わるので、料金表づくりの開始を5分だけ遅らせましょう。": "**No big changes needed.** The weekly meeting will end at 15:15, so start the price list just 5 minutes later.", "5分だけ遅らせましょう": "just 5 minutes later", "定例が15分延びたら、どうしよう？": "What if the weekly meeting runs 15 minutes over?",
   "スマホから資料を追加する": "Add documents from a phone", "公開日を決める": "Set the launch date", "構成案を共有した": "Shared the layout options",
   // Other sample values
-  "ときどき見る": "Now and then", "和紙と緑": "Paper and green", "仕事用 Mac": "Work Mac", "仕事用 iPhone": "Work iPhone", "朝の散歩": "Morning walk", "共有予定表": "Team calendar", "動画の書き出し": "Video export", "ブラウザ": "Browser", "表計算": "Spreadsheet", "チャット": "Chat",
+  "ときどき見る": "Now and then", "琥珀と緑": "Amber and green", "仕事用 Mac": "Work Mac", "仕事用 iPhone": "Work iPhone", "朝の散歩": "Morning walk", "共有予定表": "Team calendar", "動画の書き出し": "Video export", "ブラウザ": "Browser", "表計算": "Spreadsheet", "チャット": "Chat",
   "編集だけ": "Edits only", "既定": "Default", "標準": "Standard", "高速": "Fast",
   "いまは落ち着いています。重くなったら「30 秒見張る」で原因をつかめます。": "All calm right now. If it slows down, watch it for 30 seconds to find the cause.",
   // Names of buttons and labels on screen

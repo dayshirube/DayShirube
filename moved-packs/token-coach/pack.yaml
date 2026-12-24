@@ -2,7 +2,10 @@ id: token-coach
 category: work
 name: トークンの見直し
 description: AI のトークンの使い方をこの PC の記録で調べ、見直しを試して、減ったかを数字で確かめます。
-version: "0.2.3"
+version: "0.2.4"
+author: DayShirube
+author_id: dayshirube   # official name: only catalog maintainers can publish it
+sharing: open   # 改造して公開してよい
 icon: "M4 19V11M9 19V5M14 19v-6M3.5 21.5h13M14 9.5l3 3L22 6"
 screens:
   - {route: token-coach, title: トークンの見直し, file: index.html, group: info}   # group: plan|work|record|info（サイドバーの置き場）、key: 開く文字キー
@@ -12,3 +15,5 @@ talk:
   - {say: "AI に任せなくてよい作業は？", then: "決まった実行と、読む・探すだけの手を分けて、スクリプトや軽い AI に任せられる候補を答えます。中身は「任せ方」に出ます", shot: docs/share.png}
   - {say: "トークンを減らす案を出して", then: "代金の大きい使い方から、数字で裏の取れる案を3つまで「試す」に並べます", shot: docs/try.png}
   - {say: "トークンの見直しの効果を見て", then: "始める前と後を比べ、減ったかどうかを答えます。続けるものは「学び」に残します", shot: docs/learn.png}
+sources:
+  - {name: Sample token-coach screenshots, own: true, files: [docs/flow.png, docs/learn.png, docs/now.png, docs/review.png, docs/share.png, docs/try.png]}

@@ -22,14 +22,14 @@
 
 [パックの説明](../../packs/travel-planner/README.md) · [本体での表示と操作](packs/travel-planner.md)
 
-### トークンの見直し（標準パック）
+### トークンの見直し（みんなのパック）
 
-[パックの説明](../../packs/token-coach/README.md)
+[パックの説明](../../moved-packs/token-coach/README.md)
 
-### AI 研究室（標準パック）
+### AI 研究室（みんなのパック）
 
-[パックの説明](../../packs/ai-burden/README.md)
+[パックの説明](../../moved-packs/ai-burden/README.md)
 
-### エネルギーマップ（標準パック）
+### エネルギーマップ（みんなのパック）
 
-[パックの説明](../../packs/energy-atlas/README.md)
+[パックの説明](../../moved-packs/energy-atlas/README.md)

@@ -2,11 +2,15 @@ id: energy-atlas
 category: learn
 name: エネルギーマップ
 description: 輸入から使い道までのエネルギーの流れ、1,741市区町村の再エネと発電所、風の強さ、屋根の太陽光の余地、世界の国の電源構成、電気の卸価格と送電線を、公開データの図と地図で調べられます。
-version: "0.1.1"
+version: "0.1.2"
+author: DayShirube
+author_id: dayshirube   # official name: only catalog maintainers can publish it
+sharing: open   # 改造して公開してよい
 icon: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M13 7l-5 6h4l-1 4 5-6h-4z"
 screens:
   - {route: energy-atlas, title: エネルギーマップ, file: index.html, group: info}
 sources:   # who made the bundled data, and the terms that allow commercial use (tools/pack_sources.py)
+  - {name: Sample energy-atlas screenshots, own: true, files: [docs/energy.png, docs/lands.png, docs/noshiro.png, docs/power.png, docs/roof-yokohama.png, docs/roof.png, docs/town.png, docs/wind-akita.png, docs/wind.png, docs/world.png]}
   - {name: 国土交通省 国土数値情報（スマートニュース メディア研究所が軽量化）, license: 国土数値情報の利用規約, terms: "https://nlftp.mlit.go.jp/ksj/other/agreement.html", commercial: true, files: [townmap.js, regions.js]}
   - {name: 環境省 REPOS, license: 公共データ利用規約 1.0, terms: "https://repos.env.go.jp/web/help/question", commercial: true, files: [windmap.js, roofmap.js]}
   - {name: Global Power Plant Database（World Resources Institute）, license: CC BY 4.0, terms: "https://creativecommons.org/licenses/by/4.0/", commercial: true, files: [sites.js]}

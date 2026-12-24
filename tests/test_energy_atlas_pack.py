@@ -1,4 +1,4 @@
-"""The bundled energy atlas: opt-in, only sources that may be shared, and loaders that keep the saved records on failure."""
+"""The energy atlas, kept in moved-packs/ for the people who used it: only sources that may be shared, and loaders that keep the saved records on failure."""
 import contextlib
 import importlib
 import io
@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ from unittest import mock
 import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
-PACK = ROOT / "packs/energy-atlas"
+PACK = ROOT / "moved-packs/energy-atlas"
 LOADERS = PACK / "skills/energy-atlas"
 sys.path.insert(0, str(ROOT / "tools"))
 import packs
@@ -48,12 +49,14 @@ class EnergyAtlas(unittest.TestCase):
     def record(self, group, key):
         return json.loads((self.store / f"group-{group}/{key}.json").read_text(encoding="utf-8"))
 
-    def test_added_only_when_asked_for(self):
-        (self.ws / "data/packs.yaml").write_text("{}")   # the state before packs were chosen one by one
-        found = [p for p in packs.list_packs(self.ws, check_updates=False) if p["id"] == "energy-atlas"]
-        self.assertEqual(len(found), 1)
-        self.assertIsNone(packs.check_problem(found[0]))
-        self.assertFalse(found[0]["enabled"])
+    def test_works_as_a_pack_of_the_workspace(self):
+        def found():
+            return [p for p in packs.list_packs(self.ws, check_updates=False) if p["id"] == "energy-atlas"]
+        self.assertEqual(found(), [])   # the kept files are not offered or run by themselves
+        shutil.copytree(PACK, self.ws / "packs/energy-atlas", ignore=shutil.ignore_patterns("__pycache__"))
+        self.assertEqual(len(found()), 1)
+        self.assertIsNone(packs.check_problem(found()[0]))
+        self.assertFalse(found()[0]["enabled"])
 
     def test_sources_without_clear_terms_stay_out(self):
         text = "\n".join(p.read_text(encoding="utf-8") for p in PACK.rglob("*") if p.suffix in (".js", ".py", ".md", ".html"))

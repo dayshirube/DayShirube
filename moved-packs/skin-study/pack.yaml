@@ -1,0 +1,12 @@
+# パック（配れる形）。書き方は本体の docs/packs.md・公式の置き場 github.com/dayshirube/packs の README
+id: skin-study
+name: 夜の書斎
+description: 紺と真鍮の色、明朝の見出しで、落ち着いた書斎の雰囲気にします。
+version: "1.0.1"
+author: DayShirube
+author_id: dayshirube   # official name: only catalog maintainers can publish it
+sharing: open   # 改造して公開してよい
+icon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"
+kind: skin   # 着せ替え。設定の「見た目」で選んだときだけ読む。色は theme.yaml（CSS は本体が作る）
+sources:
+  - {name: Sample skin-study screenshots, own: true, files: [docs/dark.png, docs/light.png]}
