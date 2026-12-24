@@ -1276,6 +1276,9 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
                          service_tier=req.get("service_tier"), **context)
         if jid in CHAT_JOBS:
             CHAT_JOBS[jid]["person_sent"] = True
+            opened_on = req.get("from_screen")   # the screen whose small chat started this conversation
+            if isinstance(opened_on, str) and re.fullmatch(r"[\w.:/-]{1,80}", opened_on):
+                CHAT_JOBS[jid]["from_screen"] = opened_on
     if phone_delivery is not None and jid in CHAT_JOBS:
         CHAT_JOBS[jid]["phone_watched"] = True   # tools/phone_ai.py reports this one to the phone that sent it
     return jid
@@ -1918,6 +1921,8 @@ def chat_all_sessions(claude_rows: list[dict] | None = None) -> list[dict]:
             row["bot_request"] = request_refs[row["id"]]
         if row["id"] in child_refs:
             row["parent"] = child_refs[row["id"]]
+        if (mine.get(row["id"]) or {}).get("from_screen"):
+            row["from_screen"] = mine[row["id"]]["from_screen"]
     return sorted((x for x in joined if x["id"] in live or x["running"] or not _chat_stale(x.get("updated"), days)),
                   key=_chat_updated_key, reverse=True)
 

@@ -192,6 +192,7 @@ Take the tour, or ask AI right there.
 - **Take the tour**: press `?` → **Tour this screen** for a walk through each part. It starts by itself the first time you open a screen.
 - **Ask AI**: use the sparkle icon at the bottom right. AI knows which screen you’re looking at.
 - **Ask from a screen**. On desktop, request buttons open a small chat at the bottom right. Read replies and ask follow-up questions while you work. Select × to collapse the chat.
+- **Return to an earlier chat**: press the icon on the same screen to continue a chat from the past day. Pick older ones from the clock icon, or press + to start a new one.
 - **Read on in a larger view**: press **Open in chat**.
 
 ![Asking what to do if a meeting runs over while looking at today’s schedule](images/screen-ai.png)

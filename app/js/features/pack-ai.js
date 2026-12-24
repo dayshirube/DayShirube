@@ -33,21 +33,20 @@ function screenAiOpen(kind = "ask") {
   else chatOpenDraft(p ? packAiDraft(p, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n");
 }
 
-// Additional actions live in the compact chat header.
+// Menus of the compact chat header: more actions, and the conversations started on this screen.
+let screenAiMenuBy = "[data-screen-options]";
+const screenAiMenuOwner = () => $(screenAiMenuBy) || $("#packAiBtn");
 function screenAiMenuClose(focus = false) {
   const m = $("#packAiMenu"); if (!m) return;
   m.remove();
-  const b = $("[data-screen-options]") || $("#packAiBtn");
+  const b = screenAiMenuOwner();
   b?.setAttribute("aria-expanded", "false");
   if (focus) b?.focus();
 }
 
 function screenAiMenu() {
-  const b = $("[data-screen-options]") || $("#packAiBtn");
-  if ($("#packAiMenu")) { screenAiMenuClose(); return; }
-  const m = document.createElement("div");
-  m.id = "packAiMenu"; m.className = "pack-ai-menu"; m.setAttribute("role", "menu");
-  m.setAttribute("aria-label", b.getAttribute("aria-label") || "");
+  const m = screenAiMenuNew("[data-screen-options]");
+  if (!m) return;
   m.innerHTML = `<button type="button" role="menuitem" data-screen-ai="ask">${I.chat}<span>${tr("この画面について聞く")}</span></button>
     <button type="button" role="menuitem" data-screen-ai="change">${I.edit}<span>${tr("この画面を自分用に変える")}</span></button>
     ${packCommunity.eligible(packAiOf($("#view").dataset.route)) ? `<button type="button" role="menuitem" data-screen-ai="community">${I.users}<span>${tr("この画面の相談")}</span></button>` : ""}`;
@@ -60,10 +59,26 @@ function screenAiMenu() {
     item.onclick = () => { screenAiMenuClose(true); action.run(); };
     m.prepend(item);
   }
+  screenAiMenuShow(m);
+}
+
+/** Returns null when the button closes the menu it had opened. */
+function screenAiMenuNew(by) {
+  const open = $("#packAiMenu") && screenAiMenuBy === by;
+  screenAiMenuClose();
+  if (open) return null;
+  screenAiMenuBy = by;
+  const m = document.createElement("div");
+  m.id = "packAiMenu"; m.className = "pack-ai-menu"; m.setAttribute("role", "menu");
+  m.setAttribute("aria-label", screenAiMenuOwner().getAttribute("aria-label") || "");
+  return m;
+}
+function screenAiMenuShow(m) {
+  const b = screenAiMenuOwner(), r = b.getBoundingClientRect(), above = r.top - 16, below = innerHeight - r.bottom - 16;
   document.body.append(m);
-  const r = b.getBoundingClientRect();
   m.style.right = `${Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, innerWidth - r.right))}px`;
-  m.style.bottom = `${Math.max(8, innerHeight - r.top + 8)}px`;
+  if (m.offsetHeight > above && below > above) Object.assign(m.style, { top: `${r.bottom + 8}px`, maxHeight: `${below}px` });
+  else Object.assign(m.style, { bottom: `${Math.max(8, innerHeight - r.top + 8)}px`, maxHeight: `${above}px` });
   b.setAttribute("aria-expanded", "true");
   m.querySelector("button").focus();
 }
@@ -71,7 +86,7 @@ function screenAiMenu() {
 document.addEventListener("click", (e) => {
   const item = e.target instanceof Element && e.target.closest("[data-screen-ai]");
   if (item) { screenAiMenuClose(); screenAiOpen(item.dataset.screenAi); return; }
-  if ($("#packAiMenu") && !(e.target instanceof Element && e.target.closest("#packAiMenu, #packAiBtn, [data-screen-options]"))) screenAiMenuClose();
+  if ($("#packAiMenu") && !(e.target instanceof Element && e.target.closest("#packAiMenu, #packAiBtn, [data-screen-options], [data-screen-history]"))) screenAiMenuClose();
 });
 document.addEventListener("keydown", (e) => {
   const m = $("#packAiMenu"); if (!m) return;
@@ -93,12 +108,13 @@ async function chatOpenDraft(draft, options = {}) {
 }
 
 // A new conversation keeps the old pane's text and attachments separate.
-async function chatCreateDraft(draft, { images = [], valid = () => true, proj = "", place, task = null, title } = {}) {
+async function chatCreateDraft(draft, { images = [], valid = () => true, proj = "", place, task = null, title, into } = {}) {
   if (!SERVED) { toast(tr("チャットは serve 経由（http://localhost:8765）で使えます"), "err"); return false; }
   if (!await chatPanelCanSwitch() || !valid()) return false;
   if (images.length && !chatAgent(chatNewAgentId()).images) throw Error(tr("チャットで画像を送れるAIを選んでください"));
   const busy = p => chatRuns().some(r => r.msgs === p.msgs) || !!chatSess(p.cur)?.running;
-  let i = CH.panes.findIndex(p => !p.cur && !p.msgs.length && !p.draft && !p.imgs.length && !p.files.length && !busy(p));
+  let i = CH.panes.indexOf(into);   // the pane to reuse, when the caller names one
+  if (i < 0) i = CH.panes.findIndex(p => !p.cur && !p.msgs.length && !p.draft && !p.imgs.length && !p.files.length && !busy(p));
   if (i < 0 && CH.panes.length < CHAT_MAX_PANES) i = CH.panes.length;
   // A finished conversation can be replaced after saving its draft.
   const canReplace = p => p.cur && !busy(p);

@@ -42,7 +42,8 @@ def _chat_thread_id(sid: str) -> str:
 
 def _chat_touch(sid: str, title: str | None, model: str | None, cwd: str | None = None,
                 agent: str | None = None, thread: str | None = None, handoff_note: str | None = None,
-                segment: dict | None = None, pack_welcome: dict | None = None, awaiting_title: bool = False) -> None:
+                segment: dict | None = None, pack_welcome: dict | None = None, awaiting_title: bool = False,
+                from_screen: str | None = None) -> None:
     with _CHAT_LOCK:
         rows = _chat_session_rows()
         now = dt.datetime.now().isoformat(timespec="seconds")
@@ -59,6 +60,8 @@ def _chat_touch(sid: str, title: str | None, model: str | None, cwd: str | None 
                 row["awaiting_title"] = True
             if pack_welcome:
                 row["pack_welcome"] = pack_welcome
+            if from_screen:
+                row["from_screen"] = from_screen
             if thread:
                 row["thread"] = thread
                 if handoff_note is not None:   # 以前の形（引き継ぎメモを1通目として送っていた）
@@ -212,7 +215,8 @@ def _chat_bind_session(job: dict, sid: str, model: str | None) -> None:
             raise ValueError("引き継ぎ先が新しいセッションを作成できませんでした")
         _chat_touch(sid, job["title"], model, job["cwd"], job["agent"], thread, segment=seg,
                     pack_welcome=job.get("pack_welcome") if not seg else None,
-                    awaiting_title=bool(job.get("auto_title") and not thread))
+                    awaiting_title=bool(job.get("auto_title") and not thread),
+                    from_screen=job.get("from_screen") if not seg else None)
         job["native"] = sid
         job["session"] = job["session"] or sid
         if seg:

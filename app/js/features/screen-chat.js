@@ -9,14 +9,31 @@ const screenChat = (() => {
   let current = null, opening = false;
   // What each conversation was last told about the place in front of the person.
   const told = new WeakMap();
-  const active = (r) => current && current.route === r && CH.panes[CH.ap] === current.pane
-    && current.pane.msgs === current.msgs;
+  const active = (r) => {
+    if (!current || current.route !== r || CH.panes[CH.ap] !== current.pane) return false;
+    // Reading the history replaces the message array of the same conversation.
+    if (current.sid && current.pane.cur === current.sid) current.msgs = current.pane.msgs;
+    return current.pane.msgs === current.msgs;
+  };
+  const started = () => current.msgs.length > 0 || !!current.pane.cur;
+
+  // The server keeps the screen a conversation was started on, so it is found again after its pane is closed.
+  const RESUME_MS = 24 * 60 * 60 * 1000;
+  const at = (x) => new Date(x.updated || 0).getTime();
+  const history = (r) => (CH.list || []).filter(x => x.from_screen === r).sort((a, b) => at(b) - at(a));
+  /** The conversation to continue: the newest one here, while it is recent or its reply has not been read. */
+  function recent(r) {
+    const x = history(r)[0];
+    return x && !x.running && (runOfSid(x.id) || CH.unread.has(x.id) || Date.now() - at(x) < RESUME_MS) ? x : null;
+  }
 
   function html(r, content) {
     if (!active(r) || content.includes("<div data-compact-chat")) return "";
-    const started = current.msgs.length > 0;
-    return `<aside id="screenChat" data-compact-chat class="${started ? "conversation" : "empty-chat"}" aria-label="${tr("この画面について聞く")}">
+    const others = history(r).some(x => x.id !== current.pane.cur);
+    return `<aside id="screenChat" data-compact-chat class="${started() ? "conversation" : "empty-chat"}" aria-label="${tr("この画面について聞く")}">
       <header><span>${I.spark}</span><b>${esc(current.title)}</b><div class="memo-spacer"></div>
+        ${started() ? iconBtn(I.plus, tr("新しい会話"), "data-screen-new") : ""}
+        ${others ? iconBtn(I.history, tr("この画面の会話"), 'data-screen-history aria-haspopup="menu" aria-expanded="false"') : ""}
         ${iconBtn(I.ellipsis, tr("その他"), 'data-screen-options aria-haspopup="menu" aria-expanded="false"')}
         <button type="button" class="btn sm" data-screen-full>${I.expand}${tr("チャットで開く")}</button>
         ${closeBtn("data-screen-fold", { label: "たたむ" })}</header>
@@ -33,7 +50,7 @@ const screenChat = (() => {
     ta.rows = 1;
     if (!chatLocked()) {
       const own = PACK_CHAT.get(current.route)?.placeholder, hint = typeof own === "function" ? own() : own;
-      ta.placeholder = current.msgs.length ? tr("続けて聞く…") : tr(hint || "この画面について聞く…");
+      ta.placeholder = started() ? tr("続けて聞く…") : tr(hint || "この画面について聞く…");
     }
     chatGrow(ta);
     look();
@@ -126,8 +143,9 @@ const screenChat = (() => {
       && $("#view").dataset.route === r && !$("dialog[open], [data-compact-chat]:not(#screenChat) .chat-main");
   }
 
-  /** A draft fills this screen’s composer. A separate request returns its newly created pane. */
-  async function open({ draft = "", focus = false, request } = {}) {
+  /** A draft fills this screen’s composer. A separate request returns its newly created pane.
+   *  session: a past conversation of this screen. into: the pane it (or a fresh composer) replaces. */
+  async function open({ draft = "", focus = false, request, session = "", into } = {}) {
     // Independent requests get a fresh pane. Never send a previous question or its attachments with one.
     if (opening) return false;
     if (request && current) fold(false);
@@ -147,20 +165,24 @@ const screenChat = (() => {
       const prefix = request ? "" : pack ? packAiDraft(pack, screen) : tr("「{0}」の画面について。", { 0: screen }) + "\n";
       const previous = CH.panes[CH.ap];
       let replaced;
-      let pane = !request && CH.panes.find(p => origins.get(p.msgs)?.route === r);
+      let pane = !request && !session && !into && CH.panes.find(p => origins.get(p.msgs)?.route === r);
+      const sid = session || (!pane && !request && !draft && !into && recent(r)?.id) || "";
+      let loading;
+      if (sid) pane = CH.panes.find(p => p.cur === sid);
       if (!pane) {
         const before = CH.panes.slice();
-        pane = await chatCreateDraft(request?.text || "", { ...request, valid, place: "" });
+        pane = await chatCreateDraft(request?.text || "", { ...request, valid, place: "", into });
         if (!pane) {
           if (!draft && !request && valid() && packCommunity.eligible(pack)) screenAiMenu();
           return false;
         }
         replaced = before[CH.ap];
         for (const p of before) if (origins.get(p.msgs)?.route === r) origins.delete(p.msgs);
-        origins.set(pane.msgs, { route: r, prefix });
+        if (sid) loading = chatOpen(sid);   // the pane shows "loading" until the history arrives
       } else await chatActivate(CH.panes.indexOf(pane));
       if (!valid() || CH.panes[CH.ap] !== pane) return false;
-      current = { ...origins.get(pane.msgs), pane, msgs: pane.msgs, title, previous, replaced,
+      if (!origins.has(pane.msgs)) origins.set(pane.msgs, { route: r, prefix });
+      current = { ...origins.get(pane.msgs), pane, msgs: pane.msgs, sid: pane.cur, title, previous, replaced,
         frame: $("#view iframe.pk-frame") };
       $("#view").insertAdjacentHTML("beforeend", html(r, ""));
       paint();
@@ -168,7 +190,7 @@ const screenChat = (() => {
       chatScroll(CH.ap);
       if (pane.cur) { CH.unread.delete(pane.cur); chatSaveUnread(); chatReadNotify(pane.cur); }
       const box = $("#screenChat");
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (!into && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         box.animate([
           { clipPath: "inset(calc(100% - 44px) 0 0 calc(100% - 44px) round 22px)" },
           { clipPath: "inset(calc(100% - 48px) 0 0 0 round 22px)", offset: .53 },
@@ -179,6 +201,10 @@ const screenChat = (() => {
       const ta = chatTa();
       ta.focus({ preventScroll: true });
       ta.setSelectionRange(ta.value.length, ta.value.length);
+      if (loading) {
+        await loading;
+        if (pane.cur === sid) origins.set(pane.msgs, { route: r, prefix });
+      }
       return request ? pane : true;
     } finally { opening = false; }
   }
@@ -191,6 +217,38 @@ const screenChat = (() => {
     if (!pane.cur && !pane.msgs.length) pane.title = title;
     if (CH.askMode === "send" && !chatBusy() && !pane.imgs.length && !pane.files.length && chatTa()?.value === text) await chatSend();
     return true;
+  }
+
+  /** Shows another conversation (or a fresh composer) here. It takes over the pane, so the chat screen gains no window. */
+  async function swap(session = "") {
+    const { pane } = current;
+    if (opening || (session && pane.cur === session)) return;
+    // An unsent question follows the person into the conversation they pick.
+    const kept = !pane.cur && !pane.msgs.length ? { draft: pane.draft, imgs: pane.imgs, files: pane.files } : null;
+    if (kept) { Object.assign(pane, { draft: "", imgs: [], files: [] }); $("#screenChat .chat-input").value = ""; }
+    fold(false);
+    await open({ session, into: CH.panes[CH.ap] });
+    if (!kept || !current) return;
+    const { pane: next } = current, ta = chatTa();
+    next.imgs = [...next.imgs, ...kept.imgs];
+    next.files = [...next.files, ...kept.files];
+    chatPaintImgs(CH.ap);
+    if (!kept.draft.trim() || !ta) return;
+    ta.value = [ta.value.trimEnd(), kept.draft].filter(Boolean).join("\n\n");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function historyMenu() {
+    const m = screenAiMenuNew("[data-screen-history]");
+    if (!m) return;
+    m.classList.add("screen-chat-history");
+    m.innerHTML = history(current.route).slice(0, 30).map(x => {
+      const mark = runOfSid(x.id) ? `<span class="chat-spin" role="img" aria-label="${tr("応答中")}"></span>`
+        : CH.unread.has(x.id) ? `<span class="memo-src chat-new">${tr("新着")}</span>` : "";
+      return `<button type="button" role="menuitem" data-screen-session="${esc(x.id)}"${x.id === current.pane.cur ? ' aria-current="true"' : ""}>
+        <span>${esc(x.title)}</span>${mark}<small>${esc(agoText(x.updated))}</small></button>`;
+    }).join("");
+    screenAiMenuShow(m);
   }
 
   function fold(focus = true) {
@@ -214,7 +272,11 @@ const screenChat = (() => {
   }
 
   document.addEventListener("click", e => {
+    const past = e.target.closest?.("[data-screen-session]");
+    if (past && current) { screenAiMenuClose(); swap(past.dataset.screenSession); return; }
     if (!e.target.closest?.("#screenChat")) return;
+    if (e.target.closest("[data-screen-new]")) { swap(); return; }
+    if (e.target.closest("[data-screen-history]")) { historyMenu(); return; }
     if (e.target.closest("[data-screen-options]")) screenAiMenu();
     if (e.target.closest("[data-screen-fold]")) fold();
     if (e.target.closest("[data-screen-full]")) {

@@ -1969,6 +1969,7 @@ const UI_MESSAGES_EN = {
   "枠": " blocks",
   "最新にする": "Refresh",
   "データを読み込めませんでした。DayShirube の画面（serve）から開いてください。": "Could not load the data. Open from the DayShirube server.",
+  "この画面の会話": "Chats on this screen",
   "この画面を描けませんでした": "Could not display this screen",
   "端末が登録されていません": "This device is not registered",
   "読み直しました": "Refreshed",
