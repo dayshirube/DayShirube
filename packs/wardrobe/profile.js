@@ -260,6 +260,17 @@ window.WardrobeProfile = (() => {
       const amount=relief[i]+(relief[Math.min(i+1,reliefRows-1)]-relief[i])*(pos-i);
       return amount*(Math.max(0,cos)**42-(1+cos)*.5);
     }
+    // The line from forehead to chin as the profiles show it, in front of the head's axis.
+    function leading(relative){
+      const values=[1,3].filter(k=>available[k]).map(k=>{
+        const v=available[k],sign=k===1?1:-1,axis=v.headBand(sourceFraction(k,.062)).cx;
+        return [-.007,0,.007].reduce((sum,d)=>{
+          const r=v.headBand(sourceFraction(k,length*clamp(relative+d,0,.965)));
+          return sum+(sign*(r.cx-axis)+r.width*.5)/v.face.height/3;
+        },0);
+      });
+      return values.length?values.reduce((a,b)=>a+b)/values.length:null;
+    }
     function scan(f,indices,axis,neutral) {
       const values=[];
       for(const i of indices) {
@@ -380,8 +391,32 @@ window.WardrobeProfile = (() => {
         for(let t=0;t<3;t++)texture[idx+t]=(color[t]+(skinColor[t]+(hairColor[t]-skinColor[t])*hair)*plain)/(total+plain);
       }
     }
-    const layers=[texture,texture,texture,texture];
-    const result={length,section,depthOffset,lateral,w,h,layers};headCache.set(anchor,{inputs:available,result});return result;
+    // Seen from the side, the front photograph is stretched thin over the nose and lips.
+    // A second atlas per profile carries that photograph all the way to the facial outline.
+    function profileLayer(k){
+      if(!available[0]||!available[k])return texture;
+      const layer=texture.slice(),join=seams[k],sign=k===1?-1:1;
+      const view=available[k],apart=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+      for(let j=0;j<h;j++){
+        const y=view.face.top+sourceFraction(k,length*j/(h-1))*view.face.height;
+        const backdrop=view.frame.sample(k===1?view.frame.w-2:1,y);
+        let strand=null,solid=0;
+        for(let n=Math.floor(join[j]+feather);n>=0;n--){
+          const i=(sign*n+w)%w;let c=sample(k,i,j);
+          if(c[3]<100)continue;
+          // Loose hair lets the backdrop through at the outline: carry the last full strand.
+          const contrast=apart(c,backdrop);
+          if(j<h*.45&&strand&&contrast<solid*.80&&luma(strand)<95&&!matches?.(...c))c=strand;
+          else {strand=c;solid=Math.max(solid,contrast);}
+          for(let t=0;t<3;t++)layer[3*(j*w+i)+t]=c[t];
+          // The far side of the nose and brow shows a little before the full profile.
+          if(n<w*25/360)for(let t=0;t<3;t++)layer[3*(j*w+(w-i)%w)+t]=c[t];
+        }
+      }
+      return layer;
+    }
+    const layers=[texture,profileLayer(1),texture,profileLayer(3)];
+    const result={length,section,depthOffset,leading,lateral,w,h,layers};headCache.set(anchor,{inputs:available,result});return result;
   }
   function bodySections(views) {
     const fronts=[views.front,views.back].filter(Boolean), sides=[views.right,views.left].filter(Boolean);

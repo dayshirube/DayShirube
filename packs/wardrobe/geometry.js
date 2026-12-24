@@ -227,7 +227,8 @@ window.WardrobeGeometry = (() => {
         const jaw=clamp((rel-.91)/.09,0,1),cap=clamp(rel/.045,0,1);
         // The chin keeps the leading edge seen in profile and rounds under only at its
         // base; the nape side closes in towards the neck.
-        const front=z+rz-.024*jaw**3,back=z-rz+rz*.95*jaw;
+        const line=head.leading(rel),edge=z+rz,outline=line===null?edge:edge+(clamp(line-cz*.13,edge-.02,edge+.02)-edge)*smooth((rel-.18)/.14);
+        const front=outline-.026*clamp((rel-.93)/.07,0,1)**3,back=z-rz+rz*.95*jaw;
         return row(1-length*rel,Math.max(.002,rx*(1-.60*clamp((rel-.80)/.20,0,1)**2.2)*cap),
           Math.max(.003,(front-back)*.5*cap),x,(front+back)*.5+cz*.13);
       });
