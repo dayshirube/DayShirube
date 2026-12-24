@@ -30,6 +30,8 @@
                                                決めたことは --decision "1文" [--why "理由"] [--replaces D-012] で決定の台帳にも残す
   python3 tools/tasks.py achieve <ID か大枠> "できたこと" --log "何がどう変わったか" [--date YYYY-MM-DD]
                                                タスクに登録せずにやった仕事を、完了した実績として1件積む（unplanned: true）
+  python3 tools/tasks.py backlog [propose --from <JSON>]
+                                               長く触っていないバックログと、手入れ案の作り方を表示。propose で案を保存（選ぶのはボード）
   python3 tools/tasks.py decision [add|replace|drop|find|list|missed]   決定の台帳（data/decisions.yaml）。find は有効・無効の印つき
   python3 tools/tasks.py folder-tasks [パス] [--brief]    そのフォルダ（既定: 今のフォルダ）の大枠の、終わっていないタスクを表示
   python3 tools/tasks.py where                  ワークスペース（データ）と本体の場所を表示
@@ -341,6 +343,8 @@ def main(argv):
         return worklog_cli(argv[2:])
     elif cmd == "achieve":  # achieve <ID|project> "what got done" --log … (parts/44_achievements.py)
         return achieve_cli(argv[2:])
+    elif cmd == "backlog":  # backlog [propose --from <file>]: suggestions for old backlog tasks (parts/45_backlog.py)
+        return backlog_cli(argv[2:])
     elif cmd == "decision":  # decision add|replace|drop|find|list|missed (parts/39_decisions.py)
         return decision_cli(argv[2:])
     elif cmd == "contact":  # contact add|list|remove: who you talked to (parts/40_contacts.py)

@@ -46,7 +46,7 @@ const workPanel = (() => {
   const day = (s) => { const [, m, d] = String(s).split("-"); return m && d ? `${+m}/${+d}` : tr("なし"); };
   const KIND_TEXT = {
     add: () => tr("タスクを足した"), nudge: () => tr("催促を記録"), work_start: () => tr("作業を開始"), work_log: () => tr("作業を記録"),
-    triage: (o) => tr("期限超過を振り分け（{0}件）", { 0: o.count }), quick_review: () => tr("1分の棚卸"),
+    triage: (o) => tr("期限超過を振り分け（{0}件）", { 0: o.count }), backlog: (o) => tr("バックログの手入れ（{0}件）", { 0: o.count }), quick_review: () => tr("1分の棚卸"),
     morning_ok: () => tr("朝の確認"), confirm_draft: () => tr("下書きを計画として確定"), daily: () => tr("時間割を変更"), week_schedule: () => tr("時間割を変更"),
   };
   function changeText({ key, from, to }) {

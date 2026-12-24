@@ -2562,7 +2562,7 @@ def serve(port: int = 8765) -> None:
                         operation_record(self.path, req, res, self.headers.get("X-Screen-AI"))
                         if req.get("action") == "add" and self.headers.get("X-Bridge-Remote") == "limited":
                             _UNDO.pop(res.pop("undo"), None)   # 通常権限の端末には追加だけを許可する
-                    msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録", "triage": "の期限超過を振り分け"}.get(req.get("action"), "を編集")
+                    msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録", "triage": "の期限超過を振り分け", "backlog": "のバックログを手入れ"}.get(req.get("action"), "を編集")
                 else:
                     res = set_status(req["id"], req["status"], note=req.get("note") or "",
                                      waiting_for=req.get("waiting_for"), next_up=req.get("next_up") is True)

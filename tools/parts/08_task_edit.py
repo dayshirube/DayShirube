@@ -163,6 +163,10 @@ def add_task(req: dict, req_marker: str | None = None) -> dict:
         if kind not in KINDS:
             raise ValueError(f"kind 不正: {kind}")
         block.append(f"{b}kind: {kind}")
+    if req.get("parent"):
+        if not any(t.get("id") == req["parent"] for t in p["tasks"]):
+            raise ValueError(f"親タスクが同じ大枠にない: {req['parent']}")
+        block.append(f"{b}parent: {req['parent']}")
     block += [f"{b}due: {due.isoformat() if due else 'null'}", f"{b}estimate_h: {est if est is not None else 'null'}"]
     if due and req.get("due_type") == "target":
         block.append(f"{b}due_type: target")
@@ -401,4 +405,6 @@ def task_action(req: dict) -> dict:
         return nudge_task(req["id"])
     if act == "triage":   # parts/32_overdue.py
         return overdue_apply(req.get("items"))
+    if act == "backlog":   # parts/45_backlog.py
+        return backlog_apply(req.get("items"))
     raise ValueError(f"不明な操作: {act}")

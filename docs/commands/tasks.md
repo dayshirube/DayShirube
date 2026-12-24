@@ -41,6 +41,15 @@ python3 tools/tasks.py decision missed 7              # 直近7日の log から
 
 決定を残すと、同じ大枠の似た決定が3件まで表示されます。記録した AI が、無効になるものを `replace` で置き換えます。この仕組みは AI を呼ばず、言葉の重なりで探します。有効な決定は `folder-tasks` が会話の始めに新しい順で渡します（40件・約2,400文字まで）。
 
+### バックログの手入れ案（backlog）
+
+```bash
+python3 tools/tasks.py backlog                             # 長く触っていないタスクの材料と、案の作り方
+python3 tools/tasks.py backlog propose --from <JSON>       # 案を保存（タスクは変えない。- なら標準入力）
+```
+
+選んで反映するのはボードです（[ボード](../screens/board.md)）。
+
 ### 登録せずにやった仕事を実績に積む（achieve）
 
 ```bash

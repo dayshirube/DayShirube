@@ -120,7 +120,7 @@ function viewBoard() {
       </section>`).join("")}
   </div>
   <section class="b-backlog reveal" style="--i:5" data-col="backlog">
-    <header class="b-head"><span class="b-ic">${I.list}</span><h2>${tr("バックログ")}</h2><span class="count">${g.backlog.length}</span></header>
+    <header class="b-head"><span class="b-ic">${I.list}</span><h2>${tr("バックログ")}</h2>${groomButton()}<span class="count">${g.backlog.length}</span></header>
     ${groups.map(([p, list]) => boardFold(`backlog-${p.id}`, `<i class="b-dot" style="--pc:${p.color}"></i>${esc(p.name)}`, list.length, list.map(boardRow).join(""), open)).join("") || `<div class="sub">${tr("なし")}</div>`}
   </section>
   ${EDIT ? `<div class="b-drop-drop" data-col="dropped">${I.trash}<span>${tr("ここにドロップで「中止」")}</span></div>` : ""}`;

@@ -617,6 +617,8 @@ button.person .avatar { margin: 0; box-shadow: none; }
 .b-age-line b { margin-left: auto; font-weight: 600; }
 .b-fold-list { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
 .b-backlog { --sc: var(--ink-3); margin-top: 16px; padding: 12px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--surface-2) 70%, transparent); box-shadow: inset 0 0 0 1px var(--ring); }
+.gr-why { margin-top: 4px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); overflow-wrap: anywhere; }
+.gr-parts { margin: 4px 0 0; padding-left: 18px; font-size: calc(12.5px * var(--fs, 1)); }
 .b-backlog.over { box-shadow: inset 0 0 0 2px var(--accent); }
 .b-backlog .b-fold-list { gap: 0; padding: 0 0 6px 20px; }
 .b-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--pc); }
