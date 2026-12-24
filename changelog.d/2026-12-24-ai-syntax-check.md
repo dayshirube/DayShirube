@@ -1,1 +1,0 @@
-- DayShirube AI がコードや設定ファイル（Python・JavaScript・JSON・YAML・TOML）を書き換えたとき、構文を自動で確かめて直すようにした。直しきれなかったときは返事の最後に知らせる。
