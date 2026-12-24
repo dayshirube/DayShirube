@@ -1,1 +1,0 @@
-- Load the Claude extra-usage confirmation on paired phones.
