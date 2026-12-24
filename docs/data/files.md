@@ -53,6 +53,7 @@
 | `packs/<id>/pack.yaml`・`overrides.yaml` | 公式パックの値の派生は `kind: customization` と `based_on` で元を指定し、変更した文言・選択肢・表示と順番だけを保存します。使う派生の ID は `data/packs.yaml` の `enabled` に保存します。 |
 | `packs/<id>/.base/`・`.prev/` | 更新を合流させるための控え。`.base/` は受け取ったとき（派生なら元）の中身、`.prev/` は更新前の一式。カタログのパック・改造版・コード派生が持ちます。配布物には入りません。 |
 | `data/packs.yaml` の `forks` と `.bridge/code-forks/` | コード派生を作成した記録と、同期されない PC ごとの控え。両方が一致した派生をその PC で有効にできます。 |
+| `.bridge/code-tests.json` | DayShirube AI が試験を動かしてよいと答えたフォルダと、断ったフォルダ。PC ごとで、同期しません。 |
 | `data/pack-reports/<id>.json` | この端末でパック画面に関連付けた HTML 資料。ルート名ごとに資料の相対パスと切り替えの表示名を指定する（[パックの窓口](../packs.md)）。 |
 | `data/document-organizer/<提案ID>.json` | 資料整理の対象、原本のハッシュ、変更箇所、理由、出典と本人の決定。本文診断（`editorial`）は観点・見出し・該当行またはページ・原文と改善案・矛盾の照合箇所を保持します。同じ版の別々の一節を個別に適用・復元でき、中断した操作も再開できます。 |
 | `data/document-organizer/selections/<選択ID>.json` | 構成案を依頼した作業フォルダと、選んだ相対パスごとの SHA-256。構成案は選択 ID と参照確認の結果（パス・行・理由）を提案に保存します。 |

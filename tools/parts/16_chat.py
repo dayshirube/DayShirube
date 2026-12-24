@@ -7,6 +7,7 @@ from __future__ import annotations
 import chat_activity
 import journal_owner
 import chat_approve
+import code_tests
 import chat_media
 import chat_quota
 import chat_subagents
@@ -714,7 +715,9 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     # Owner mode needs the app server even when nobody can answer: only there can the books be protected per command.
     app_server = ask_codex or ((agent_id == "codex" or account is not None) and mode in ("safe", "auto")
                                and journal_owner.enabled(ROOT))
-    ask_bridge = agent_id in ("bridge-ai", "claude-api") and ask and mode == "safe"   # Confirm changes before running a tool.
+    runs_tests = agent_id == "bridge-ai" and mode in ("safe", "auto") and code_tests.suitable(ROOT, cwd)
+    # Confirm changes before running a tool. In "auto" the only card is the one about tests, once per folder.
+    ask_bridge = ask and (agent_id in ("bridge-ai", "claude-api") and mode == "safe" or runs_tests)
     guidance = "\n\n".join(filter(None, (worklog_guidance(), place_guidance(cwd)))) if mode != "reply" else ""
     approval_hint = ("コマンドや編集で実行許可が必要なときは、Codex のツールの承認機能を使ってください。"
                      "画面の承認カードで本人が答えると、そのまま処理が続きます。") if ask_codex else ""
@@ -804,6 +807,10 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     bridge_approvals = chat_approve.Approvals(job["events"].append) if ask_bridge else None
     if bridge_approvals is not None:
         env.update(bridge_approvals.agent_env())
+    tests_token = None
+    if runs_tests:   # the server runs them: the AI's own process may already be in the sandbox for the books
+        tests_token, tests_env = chat_approve.watch_tests(code_tests.Desk(ROOT, cwd, bridge_approvals))
+        env.update(tests_env)
     watch = None
     if ag.watch_edits:   # Codex・Antigravity は変更の中身を出さないので、作業フォルダの変化から差分を作る（tools/codex_edits.py）
         try:
@@ -828,6 +835,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         shutil_rm(tmp)
         if bridge_approvals is not None:
             bridge_approvals.close()
+        chat_approve.unwatch_tests(tests_token)
         raise
     activity_started = time.time()
     if replacement and job.get("activity_started") is not None:
@@ -1006,7 +1014,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
         if replacement and not job["native"]:
             outcome.update(ok=False, text=f"利用上限に達しました。{ag.label} を開始できませんでした。\n" + (outcome.get("text") or "")[-800:])
         _chat_emit_done(job, outcome)
-    threading.Thread(target=_chat_read_job, args=(jid, reader, tmp), daemon=True).start()
+    threading.Thread(target=_chat_read_job, args=(jid, reader, tmp), kwargs={"tests_token": tests_token}, daemon=True).start()
     return jid
 
 
@@ -1057,7 +1065,8 @@ def _chat_emit_done(job: dict, event: dict) -> None:
     job["events"].append(event)
 
 
-def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str | None = None) -> None:
+def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str | None = None,
+                   tests_token: str | None = None) -> None:
     import time
     job = CHAT_JOBS[jid]
     proc = job["proc"]
@@ -1070,6 +1079,8 @@ def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str
     finally:
         if outside_token:
             chat_approve.unwatch_outside(outside_token)
+        if tests_token:
+            chat_approve.unwatch_tests(tests_token)   # stops tests that are still running
         if approvals is not None:
             approvals.close()
         proc.wait()
