@@ -23,6 +23,8 @@ const sample = { checked_at: new Date().toISOString(), errors: [], counts: { vul
       const rows = list.locator('.dev-row');
       assert.deepEqual(await rows.locator('strong').allTextContents(), ['editor', 'NSIS', 'fine']);
       assert.equal(await rows.nth(1).locator('.dev-status').textContent(), '未確認');
+      assert.equal(await rows.nth(0).locator('.dev-status.wait').textContent(), '確認待ち');
+      assert.equal(await page.evaluate(() => { const old = DEPS; DEPS = { items: [{ name: 'x', version: '1', status: 'vuln', vulns: [{ id: 'A', summary: '', affected: true }] }] }; const html = depsSection(); DEPS = old; return new DOMParser().parseFromString(html, 'text/html').querySelector('.dev-status.bad')?.textContent; }), '脆弱性あり');
       assert.equal(await rows.nth(0).locator('b').count(), 0, 'advisory text is escaped');
       assert.match(await rows.nth(0).textContent(), /中の dompurify 2\.3\.3: GHSA-1/);
       assert.equal(await rows.nth(0).locator('small:visible').count(), 3);

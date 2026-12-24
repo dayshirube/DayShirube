@@ -2,6 +2,9 @@
 "use strict";
 
 for (const [key, [en, ...rest]] of Object.entries({
+  // app/js/core/extensions.js: advisories for the parts in use that nobody has read yet
+  "確認待ち {0}": ["To review: {0}", "待确认 {0}", "待確認 {0}", "확인 대기 {0}", "Chờ xem xét: {0}", "Por revisar: {0}", "A revisar: {0}", "Zu prüfen: {0}", "À vérifier : {0}"],
+  "部品の告知が届いています。影響があるかはまだ確かめていません": ["There is an advisory for a dependency. Whether it affects DayShirube has not been checked yet", "收到组件的安全公告，尚未确认是否受影响", "收到元件的安全公告，尚未確認是否受影響", "구성 요소에 대한 보안 공지가 있습니다. 영향 여부는 아직 확인하지 않았습니다", "Có thông báo bảo mật cho một thành phần. Chưa kiểm tra xem có bị ảnh hưởng không", "Hay un aviso sobre un componente. Aún no se ha comprobado si afecta a DayShirube", "Há um aviso sobre um componente. Ainda não foi verificado se afeta o DayShirube", "Zu einer Komponente liegt ein Hinweis vor. Ob er DayShirube betrifft, ist noch nicht geprüft", "Un avis concerne un composant. Son impact sur DayShirube n’a pas encore été vérifié"],
   "ドラッグまたは左右キーで列を移動": ["Drag or use the left and right arrow keys to move the column", "拖动或按左右方向键移动列", "拖曳或按左右方向鍵移動欄位", "드래그하거나 좌우 방향키로 열 이동", "Kéo hoặc dùng phím mũi tên trái và phải để di chuyển cột", "Arrastra o usa las flechas izquierda y derecha para mover la columna", "Arraste ou use as setas esquerda e direita para mover a coluna", "Spalte durch Ziehen oder mit den Pfeiltasten nach links und rechts verschieben", "Déplacez la colonne par glisser-déposer ou avec les flèches gauche et droite"],
   // app/js/views/retro.js: the facts of a week
   "数字で見る": ["In numbers", "数据一览", "數據一覽", "숫자로 보기", "Con số", "En cifras", "Em números", "In Zahlen", "En chiffres"],

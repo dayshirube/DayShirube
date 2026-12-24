@@ -128,6 +128,15 @@ class Reviewed(unittest.TestCase):
         self.assertEqual(self.split(version="1.0.1"), (1, 0))
         self.assertEqual(self.split(name="other"), (1, 0))
 
+    def test_an_affected_advisory_stays_open_and_is_counted(self):
+        def scan():
+            return {"items": [{"name": "lib", "version": "1.0.0", "vulns": [{"id": "CVE-1", "severity": ""}]}]}
+        self.assertEqual(deps.apply_reviews(scan(), [])["counts"] | {"ok": 0}, {"vuln": 1, "affected": 0, "update": 0, "major": 0, "wait": 0, "unknown": 0, "ok": 0})
+        saved = deps.apply_reviews(scan(), [{**self.ROW, "affected": True}])
+        self.assertEqual((saved["counts"]["vuln"], saved["counts"]["affected"], saved["items"][0]["reviewed"]), (1, 1, []))
+        again = deps.apply_reviews(saved, [])   # the decision was taken back: the saved mark does not stay
+        self.assertEqual((again["counts"]["vuln"], again["counts"]["affected"]), (1, 0))
+
     def test_entries_end(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(watch, "REVIEWED", Path(tmp) / "r.json"):
             watch.REVIEWED.write_text(json.dumps([self.ROW]))

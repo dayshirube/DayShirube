@@ -260,13 +260,19 @@ def reviewed(today: dt.date | None = None) -> list[dict]:
 
 
 def split_reviewed(item: dict, rows: list[dict]) -> None:
-    """Reclassify advisories from a fresh or saved scan."""
+    """Reclassify advisories from a fresh or saved scan.
+
+    A row says that the advisory needs no action, or with "affected": true that it does reach DayShirube.
+    An affected advisory stays open and is marked, so that the screen shows only those in red."""
     open_, done = [], []
     for v in [*(item.get("vulns") or []), *item.get("reviewed", [])]:
-        v = {key: value for key, value in v.items() if key != "until"}
+        v = {key: value for key, value in v.items() if key not in ("until", "affected")}
         name, version = v.get("part") or item["name"], v.get("part_version") or item["version"]
         hit = next((r for r in rows if r["id"] in (v["id"], *v.get("aliases", [])) and r["in"] == item["name"] and (r["package"], r["version"]) == (name, version)), None)
-        (done if hit else open_).append({**v, "until": hit["until"]} if hit else v)
+        if hit and hit.get("affected") is not True:
+            done.append({**v, "until": hit["until"]})
+        else:
+            open_.append({**v, "affected": True} if hit else v)
     if item.get("vulns") is not None:
         rank = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 2, "MEDIUM": 2, "": 3, "LOW": 4}
         item["vulns"] = sorted(open_, key=lambda v: rank.get(v["severity"], 3))

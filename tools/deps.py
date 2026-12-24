@@ -232,6 +232,7 @@ def apply_reviews(result: dict, rows: list[dict]) -> dict:
                         "major" if it.get("latest") else
                         "wait" if any(h["reason"] == "待ち" for h in it.get("held") or []) else "ok")
         counts[it["status"]] += 1
+    counts["affected"] = sum(any(v.get("affected") for v in it.get("vulns") or []) for it in result["items"])
     result["counts"] = counts
     return result
 

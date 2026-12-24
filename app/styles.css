@@ -2209,6 +2209,7 @@ dialog.mm-edit { width: min(1280px, calc(100vw - 40px)); max-width: none; }
 /* 使っている部品（版と脆弱性） */
 .deps-bad { color: var(--critical); font-weight: 600; }
 .deps-up { color: var(--accent); font-weight: 600; }
+.deps-check { color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); }
 /* 設定の「開発者」と版の引き出し */
 .dev-title { margin: 0; font-size: calc(23px * var(--fs, 1)); }
 .dev-section {
