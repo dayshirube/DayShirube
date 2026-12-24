@@ -58,6 +58,12 @@ def serve(port: int = 8765) -> None:
         with open(os.devnull, "rb") as empty:
             os.dup2(empty.fileno(), sys.stdin.fileno())
 
+    try:   # packs that left the app move to the workspace before the first screen is served
+        import pack_handoff
+        if handed := pack_handoff.run(ROOT):
+            print(f"[pack handoff] now in the workspace: {', '.join(handed)}")
+    except Exception as ex:
+        print(f"[pack handoff] {ex}")
     import ics_subscriptions
     ics_feeds = ics_subscriptions.Subscriptions(GEN)
     """Webアプリをブラウザから編集できるようにするローカルサーバー（127.0.0.1 のみ）。"""

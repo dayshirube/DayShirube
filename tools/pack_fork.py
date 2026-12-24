@@ -66,12 +66,24 @@ def _manifest(d: Path) -> dict:
     return m if isinstance(m, dict) else {}
 
 
+def _moved_parent_root(pack_id: str, local: Path) -> Path | None:
+    """Where a bundled parent went when it left the app: the workspace copy from the official catalog, or the kept files."""
+    from pack_catalog import OFFICIAL
+    copy = packs.pack_path(local, pack_id)
+    if (copy / "pack.yaml").is_file() and _manifest(copy).get("source_catalog") == OFFICIAL:
+        return local
+    moved = packs.APP / "moved-packs"
+    return moved if packs.pack_path(moved, pack_id).is_dir() else None
+
+
 def parent_dir(pack_dir: Path, b: dict, *, ws: Path | None = None, staged: Path | None = None,
                feature_values: bool = False) -> Path:
     """カタログの元は登録済みの取得元と照合する。描画時にネットには接続しない。"""
     root = pack_dir.parent.parent if pack_dir.parent.name == "_uninstalled" else pack_dir.parent
     if b["source"] == "official":
-        root = packs.APP / "packs"
+        local, root = packs.local_root(ws) if ws is not None else root, packs.APP / "packs"
+        if not packs.pack_path(root, b["id"]).is_dir():
+            root = _moved_parent_root(b["id"], local) or root
     elif b["source"] == "catalog" or feature_values:
         root = packs.local_root(ws) if ws is not None else root
         if staged is not None and staged.name != "_uninstalled" and packs.pack_path(staged, b["id"]).is_dir():
