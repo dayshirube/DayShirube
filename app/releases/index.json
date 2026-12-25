@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.12.1",
+    "date": "2026-12-26",
+    "security": true,
+    "ja": {
+      "title": "チャットの地図の安全に関わる修正",
+      "summary": "AI が書いた地図に仕込まれたプログラムが、画面の中で動くおそれがあった問題を直しました。"
+    },
+    "en": {
+      "title": "Security fix for maps in chat",
+      "summary": "Fixes a problem where code hidden in a map written by the AI could run inside the app."
+    }
+  },
+  {
     "version": "1.12.0",
     "date": "2026-12-24",
     "ja": {
