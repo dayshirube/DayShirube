@@ -132,6 +132,16 @@ class Replan(unittest.TestCase):
         self.assertEqual(carried[:2], ["A-4", "A-2"])   # tomorrow: nearest due date first, and what was moved is there
         self.assertLessEqual({x["id"] for x in r["sent"]}, set(carried))
 
+    def test_waiting_task_leaves_the_plan(self):
+        r = tasks.midday_build([], {}, [], NOON, {"A-4": "田中さん"})
+        self.assertNotIn("A-4", [b["task"] for b in r["blocks"]] + [x["id"] for x in r["sent"]] + r["unsaid"])
+        with patch.object(tasks, "set_status", return_value={}) as st:
+            tasks.midday_apply([], {}, [], NOON, {"A-4": "田中さん"})
+        st.assert_called_once_with("A-4", "waiting", note=midday.MARK, waiting_for="田中さん")
+        for args in ((["A-4"], {}), ([], {"A-4": 30})):   # waiting and finished or left at once
+            with self.assertRaises(ValueError):
+                tasks.midday_build(*args, [], NOON, {"A-4": ""})
+
     def test_moved_work_still_counts_as_planned(self):
         now = lambda: next(x for x in tasks.plan_health(FRI, 1)["rows"])["planned"]
         before = set(now())

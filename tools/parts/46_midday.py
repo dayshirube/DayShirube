@@ -5,8 +5,8 @@
 from __future__ import annotations
 
 
-def midday_build(done=(), left=None, interrupts=(), now: dt.datetime | None = None) -> dict:
-    """Work out the rest of today without writing anything."""
+def midday_build(done=(), left=None, interrupts=(), now: dt.datetime | None = None, waits: dict | None = None) -> dict:
+    """Work out the rest of today without writing anything. waits: {task ID: who or what it waits for}"""
     import midday as md
     import plan_draft
     now = now or dt.datetime.now()
@@ -18,16 +18,18 @@ def midday_build(done=(), left=None, interrupts=(), now: dt.datetime | None = No
         raise ValueError("今日の計画がありません。先に「おはよう」（/morning）で計画を作ってください")
     profile, projects = load_profile(), load_projects()
     pref, hol, idx = _plan_draft_pref(profile), holidays(profile), task_index(projects)
-    left = dict(left or {})
-    if unknown := [i for i in [*done, *left] if i not in idx]:
+    left, waits = dict(left or {}), dict(waits or {})
+    if unknown := [i for i in [*done, *left, *waits] if i not in idx]:
         raise ValueError("見つからないタスク: " + "、".join(unknown))
     if both := [i for i in done if i in left]:
         raise ValueError("済みと残りの両方に指定されています: " + "、".join(both))
+    if both := [i for i in waits if i in left or i in done]:
+        raise ValueError("待ちと、済み・残りの両方に指定されています: " + "、".join(both))
     if any(not 5 <= m <= 480 for m in left.values()):
         raise ValueError("残りの時間は5〜480分で指定してください")
     stay, again = md.split(blocks, cur)
     minutes = md.planned_minutes(again)
-    closed = {i for i, t in idx.items() if t.get("status") in ("done", "dropped", "waiting")} | set(done)
+    closed = {i for i, t in idx.items() if t.get("status") in ("done", "dropped", "waiting")} | set(done) | set(waits)
     parents = {str(t["parent"]) for t in idx.values() if t.get("parent") and t.get("status") not in ("done", "dropped")}
     personal = {str(t["id"]) for p in projects if p.get("area") == "personal" for t in p["tasks"] if t.get("id")}
     today_due = [i for i, t in idx.items() if i not in minutes and t.get("status") in ("todo", "doing") and not t.get("inbox")
@@ -57,19 +59,20 @@ def midday_build(done=(), left=None, interrupts=(), now: dt.datetime | None = No
             "due": {x["id"]: x["due"] for x in items}}
 
 
-def midday_apply(done=(), left=None, interrupts=(), now: dt.datetime | None = None) -> dict:
-    """Write the new timetable and close finished tasks. All or nothing."""
+def midday_apply(done=(), left=None, interrupts=(), now: dt.datetime | None = None, waits: dict | None = None) -> dict:
+    """Write the new timetable, close finished tasks and mark waiting ones. All or nothing."""
     import midday as md
     import plan_draft
     now = now or dt.datetime.now()
     with worklog_lock():
-        res = midday_build(done, left, interrupts, now)
+        waits = dict(waits or {})
+        res = midday_build(done, left, interrupts, now, waits)
         text = md.rewrite(res["before"], res["rows"], res["change"])
         if plan_draft.status(res["before"]).startswith("draft"):   # an accepted draft must not be drafted over again
             text = text.replace(f"{plan_draft.DRAFT_MARK}・仮", f"{plan_draft.DRAFT_MARK}を昼に確定", 1).replace("。棚卸か朝の確認で確定する）", "）", 1)
         path = DATA / "daily" / f"{res['date']}.md"
         files = {path: res["before"]}
-        for i in done:
+        for i in [*done, *waits]:
             p, _ = _task_and_project(i)
             f = PROJECTS / p["_file"]
             files.setdefault(f, f.read_text(encoding="utf-8"))
@@ -79,6 +82,8 @@ def midday_apply(done=(), left=None, interrupts=(), now: dt.datetime | None = No
             for i in done:
                 if idx[i].get("status") not in ("done", "dropped"):
                     tokens.append(set_status(i, "done", note=md.MARK).get("undo"))
+            for i, who in waits.items():
+                tokens.append(set_status(i, "waiting", note=md.MARK, waiting_for=who or None).get("undo"))
             path.write_text(text, encoding="utf-8")
             if len(parse_daily(path)["blocks"]) != len(res["rows"]):
                 raise RuntimeError("書き換えた計画を読み直せませんでした")
@@ -93,9 +98,9 @@ def midday_apply(done=(), left=None, interrupts=(), now: dt.datetime | None = No
 
 
 def midday_cli(args: list[str]) -> int:
-    """plan midday [--done ID ...] [--left ID=分 ...] [--interrupt 分:種類 ...] [--now HH:MM] [--apply]"""
+    """plan midday [--done ID ...] [--left ID=分 ...] [--wait ID=相手 ...] [--interrupt 分:種類 ...] [--now HH:MM] [--apply]"""
     import midday as md
-    opts: dict[str, list[str]] = {"--done": [], "--left": [], "--interrupt": [], "--now": []}
+    opts: dict[str, list[str]] = {"--done": [], "--left": [], "--wait": [], "--interrupt": [], "--now": []}
     key, apply = None, False
     try:
         for a in args:
@@ -116,7 +121,8 @@ def midday_cli(args: list[str]) -> int:
             if not (m.isascii() and m.isdigit()):
                 raise ValueError(f"残りは ID=分 で指定してください: {v}")
             left[i] = int(m)
-        res = (midday_apply if apply else midday_build)(list(dict.fromkeys(opts["--done"])), left, md.parse_interrupts(opts["--interrupt"]), now)
+        waits = {i: who.strip() for i, _, who in (v.partition("=") for v in opts["--wait"])}
+        res = (midday_apply if apply else midday_build)(list(dict.fromkeys(opts["--done"])), left, md.parse_interrupts(opts["--interrupt"]), now, waits)
     except (ValueError, RuntimeError) as ex:
         print(f"✗ {ex}")
         return 1
