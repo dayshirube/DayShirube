@@ -326,6 +326,13 @@ def main() -> int:
         except ValueError as ex:
             print(f"✗ {ex}"); return 1
     ws.mkdir(parents=True, exist_ok=True)
+    if (ws / "data" / "profile.yaml").exists():
+        try:   # before the skills of the chosen packs are linked
+            import packs
+            if packs.record_legacy_choice(ws):
+                made.append("data/packs.yaml（今までのパックだけを引き継ぎ。ほかは画面の「見つける」から追加）")
+        except Exception as ex:   # a missing PyYAML or a damaged file must not stop the linking
+            print(f"パックの選択を引き継げませんでした: {ex}")
     if not link_only:
         fresh = not (ws / "data" / "profile.yaml").exists()
         if fresh:
