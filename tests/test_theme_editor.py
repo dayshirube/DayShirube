@@ -63,11 +63,11 @@ class ThemeEditor(unittest.TestCase):
         self.assertEqual(theme_editor.save(self.ws, {"name": "もう一つ", "theme": STD})["id"], "my-theme-2")
 
     def test_official_skins_are_copied_not_edited(self):
-        loaded = theme_editor.load(self.ws, "skin-sumi")
+        loaded = theme_editor.load(self.ws, "skin-aurora")
         self.assertFalse(loaded["editable"])
-        self.assertEqual(loaded["theme"]["light"]["page"], "#f3efe6")
+        self.assertEqual(loaded["theme"]["light"]["page"], "#ecf4f7")
         with self.assertRaisesRegex(ValueError, "直せる着せ替え"):
-            theme_editor.save(self.ws, {"id": "skin-sumi", "name": "x", "theme": loaded["theme"]})
+            theme_editor.save(self.ws, {"id": "skin-aurora", "name": "x", "theme": loaded["theme"]})
         with self.assertRaisesRegex(ValueError, "名前"):
             theme_editor.save(self.ws, {"name": " ", "theme": STD})
         with self.assertRaisesRegex(ValueError, "直してから"):

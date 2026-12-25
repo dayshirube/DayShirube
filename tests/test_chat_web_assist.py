@@ -6,6 +6,26 @@ from test_chat_screen import FakeApprovals, answer_soon, chat_screen, chat_appro
 class BrowserConsent(unittest.TestCase):
     url = "https://example.org"
 
+    def test_approval_contains_only_visible_web_fields(self):
+        events = []
+        approvals = chat_approve.Approvals(events.append)
+        self.addCleanup(approvals.close)
+        approvals.agent_label = "Codex"
+        approvals.on_request = lambda: approvals.answer(events[-1]["id"], False)
+        args = {"op": "web-fill", "url": self.url, "purpose": "Find a book",
+                "target": {"ref": 3, "text": "Find · book"}, "value": "A ← B"}
+        self.assertEqual(chat_screen.call(approvals, args), chat_screen.REFUSED)
+        card = events[0]
+        self.assertEqual(card["agent_label"], "Codex")
+        self.assertEqual(card["note"], "Find a book")
+        self.assertEqual(card["web"], {"op": "web-fill", "url": self.url, "target": "Find · book", "value": "A ← B"})
+        self.assertFalse(any(e["k"] == "screen-web" for e in events))
+
+    def test_purpose_is_not_sent_to_the_site(self):
+        approvals = FakeApprovals()
+        self.ask(approvals, {"op": "web-open", "url": self.url, "purpose": "Find a book"})
+        self.assertNotIn("purpose", approvals.events[-1])
+
     def test_registered_and_scoped(self):
         tool = chat_approve._McpHandler._call(None, {"method": "tools/list"}, screen=True)["tools"][0]
         self.assertIn("web-look", tool["inputSchema"]["properties"]["op"]["enum"])

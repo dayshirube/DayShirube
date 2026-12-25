@@ -38,7 +38,7 @@ function entry(folder, version, name) {
     fs.appendFileSync(path.join(ws, "data/ui.yaml"), "\nlanguage: ja\n");
     const writeBase = (version, page) => {
       fs.writeFileSync(path.join(base, "pack.yaml"), `id: base-palette\nname: 元の着せ替え\nkind: skin\nversion: "${version}"\n`);
-      fs.writeFileSync(path.join(base, "theme.yaml"), fs.readFileSync(path.join(repo, "packs/skin-sumi/theme.yaml"), "utf8").replace("#f3efe6", page));
+      fs.writeFileSync(path.join(base, "theme.yaml"), fs.readFileSync(path.join(repo, "packs/skin-aurora/theme.yaml"), "utf8").replace("#ecf4f7", page));
     };
     const writeChild = (version, accent) => {
       fs.writeFileSync(path.join(child, "pack.yaml"), `id: author-palette\nname: 作者の着せ替え\nkind: skin\nversion: "${version}"\nbased_on: {id: base-palette, source: catalog, catalog: ${JSON.stringify(catalog)}}\n`);
@@ -46,7 +46,7 @@ function entry(folder, version, name) {
     };
     const writeCatalog = (baseVersion, childVersion) => fs.writeFileSync(catalog, JSON.stringify({ name: "試験用カタログ",
       packs: [entry(base, baseVersion, "元の着せ替え"), entry(child, childVersion, "作者の着せ替え")] }));
-    writeBase("1.0.0", "#f3efe6");
+    writeBase("1.0.0", "#ecf4f7");
     writeChild("1.0.0", "#2f7a4a");
     writeCatalog("1.0.0", "1.0.0");
 
@@ -88,7 +88,7 @@ function entry(folder, version, name) {
     const enabled = page.waitForResponse(r => r.url().endsWith("/api/packs") && r.request().postDataJSON()?.enabled === true);
     await dialog.getByRole("button", { name: "入れる", exact: true }).click();
     assert.ok((await enabled).ok());
-    assert.match(await css(), /--page: #f3efe6;/);
+    assert.match(await css(), /--page: #ecf4f7;/);
     assert.match(await css(), /--accent: #2f7a4a;/);
 
     writeBase("2.0.0", "#f6f2ea");
@@ -109,8 +109,8 @@ function entry(folder, version, name) {
     assert.match(await css(), /--accent: #3c5068;/);
 
     // 別の自作派生で、画面から配布候補を作る。候補は試験用ワークスペース内にだけ保存する。
-    const official = await post("/api/theme", { action: "load", id: "skin-sumi" });
-    const local = await post("/api/theme", { action: "save", base: "skin-sumi", name: "配布用の着せ替え", theme: official.theme });
+    const official = await post("/api/theme", { action: "load", id: "skin-aurora" });
+    const local = await post("/api/theme", { action: "save", base: "skin-aurora", name: "配布用の着せ替え", theme: official.theme });
     await page.goto(origin + "/#/packs?tab=create");
     await page.reload();
     await card(local.id).locator(".pk-manage-menu summary").click();

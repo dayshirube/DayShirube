@@ -29,7 +29,7 @@ AWAY = ("本人が別の会話か画面にいるため、操作せずに待ち�
 REFUSED = "本人が画面の操作を許可しませんでした。手順を文章か guide のカードで示してください。"
 
 DESCRIPTION = (
-    "Use DayShirube screens. Prefer op=inspect {screen, tabs?} for reading a pack in the background. "
+    "Use DayShirube screens. Include a short purpose in the user’s language for the approval card, without secrets. Prefer op=inspect {screen, tabs?} for reading a pack in the background. "
     "Example: screen=bookkeeping, tabs=[\"決算・申告\",\"申告\",\"3 減価償却\"]. "
     "Each inspect starts fresh and closes automatically. Its numbers cannot be clicked. "
     "Never switch to foreground if a background request fails. All other operations use the visible right panel. "
@@ -47,6 +47,7 @@ DESCRIPTION = (
 SCHEMA = {"type": "object", "properties": {
     "op": {"type": "string", "enum": list(OPS)},
     "screen": {"type": "string"},
+    "purpose": {"type": "string", "maxLength": 160},
     "url": {"type": "string", "maxLength": 160},
     "tabs": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 60}, "maxItems": 5},
     "target": {"type": "object", "properties": {
@@ -134,23 +135,32 @@ def _clean(args: dict) -> dict:
     return out
 
 
-def consent(approvals) -> bool:
+def _purpose(args):
+    value = args.get("purpose")
+    return {"description": value} if isinstance(value, str) and len(value) <= 160 else {}
+
+
+def consent(approvals, args=None) -> bool:
     """Share one card between Codex's tool request and the actual MCP call."""
     state = _state(approvals)
     with state["consent"]:
         if not state["allowed"]:
-            state["allowed"] = approvals.request(CONSENT_NAME, {}).get("behavior") == "allow"
+            args = args or {}
+            info = _purpose(args)
+            if args.get("op") in ("open", "inspect") and isinstance(args.get("screen"), str):
+                info["path"] = args["screen"][:60]
+            state["allowed"] = approvals.request(CONSENT_NAME, info).get("behavior") == "allow"
         return state["allowed"] and not approvals.closed
 
 
-def _web_consent(approvals, op: dict) -> bool:
+def _web_consent(approvals, op: dict, args: dict) -> bool:
     """One card lets the AI read a site for the rest of this request (approvals live as long as the request).
 
     Opening an address, filling a field and pointing at a button always ask: they send or change something.
     """
     state = _state(approvals)
     site = web.reads(op)
-    ask = lambda: approvals.request("Web", web.approval(op)).get("behavior") == "allow" and not approvals.closed
+    ask = lambda: approvals.request("Web", {**web.approval(op), **_purpose(args)}).get("behavior") == "allow" and not approvals.closed
     if op["op"] != "web-look":
         allowed = ask()
         if allowed and site:
@@ -164,12 +174,13 @@ def _web_consent(approvals, op: dict) -> bool:
 
 def call(approvals, args: dict) -> str:
     """Run one operation on the screen. Returns the text the AI reads."""
-    op = _clean(args if isinstance(args, dict) else {})
+    args = args if isinstance(args, dict) else {}
+    op = _clean({k: v for k, v in args.items() if k != "purpose"})
     browser = op["op"] in web.OPS
     if browser:
-        if not _web_consent(approvals, op):
+        if not _web_consent(approvals, op, args):
             return REFUSED
-    elif not consent(approvals):
+    elif not consent(approvals, args):
         return REFUSED
     state = _state(approvals)
     cid = secrets.token_urlsafe(9)

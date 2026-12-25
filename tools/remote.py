@@ -77,7 +77,8 @@ ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "
                        "/js/locales/diagram.js", "/js/features/diagram-icons.js", "/js/features/diagram-layouts.js", "/js/features/diagram.js",
                        "/chat-widgets.css", "/js/features/chat-widgets.js", "/js/features/chat-inline.js", "/js/mobile/inline.js",   # 生成 UI・注記・タスクの札
                        "/motion.css", "/js/core/motion.js", "/loading.css", "/js/core/loading.js", "/js/core/select-menu.js", "/js/core/field-menu.js", "/js/core/date-menu.js", "/js/core/time-menu.js", "/js/core/tooltip.js", "/startup.css",   # shared motion (accordion, chat entrance)
-                       "/ai-orb.css", "/js/core/ai-orb.js", "/approval-card.css", "/js/locales/approval-facts.js",   # AI orb on approval cards
+                       "/ai-orb.css", "/js/core/ai-orb.js", "/js/core/orb-chat.js",
+                       "/js/core/orb-actions.js", "/js/locales/orb-actions.js", "/approval-card.css", "/js/locales/approval-facts.js",   # AI orb on approval cards
                        "/vendor/mermaid.min.js", "/data.js", "/api/data", "/api/memos", "/api/memo", "/api/chat", "/api/docs", "/api/docs/search", "/api/health",
                        "/api/ai-sessions/count",   # AI管制塔の判断待ちの件数だけ（本文は返さない）
                        "/js/mobile/chat-cards.js", "/js/locales/mobile-cards.js", "/js/features/chat-delegate-card.js", "/js/features/chat-review.js",   # cards in chat replies
@@ -334,13 +335,40 @@ def _post_ok(path: str, body: dict) -> dict | None:
         if rid is not None and not request_ids.valid(rid):
             return None
         rid_out = {"request_id": rid} if rid is not None else {}
+        if body.get("action") in ("assignee", "status"):
+            if set(body) - {"request_id"} != {"action", "id", "title", "from", "to"} or not all(
+                    isinstance(body[k], str) and (body[k].strip() or k == "from") for k in ("id", "title", "from", "to")):
+                return None
+            if body["action"] == "status":
+                return body if body["to"] in ("doing", "done", "dropped") else None
+            return body if len(body["to"]) <= 100 else None
+        meeting = {}
+        if "meeting" in body:
+            m = body["meeting"]
+            if not (isinstance(m, dict) and set(m) == {"date", "name", "note"} and _iso_day(m["date"])
+                    and all(isinstance(m[k], str) and m[k].strip() and len(m[k]) <= limit
+                            for k, limit in (("name", 120), ("note", 1000))) and "｜" not in m["name"]):
+                return None
+            if body.get("action") == "meeting":
+                if set(body) - {"request_id"} == {"action", "id", "title", "meeting"} and all(
+                        isinstance(body[k], str) and body[k].strip() for k in ("id", "title")):
+                    return body
+                return None
+            if body.get("action") != "add" or "check_duplicate" not in body:
+                return None
+            meeting = {"meeting": m}
         if body.get("action") == "add":
+            if "assignee" in body:
+                name = body["assignee"]
+                if not isinstance(name, str) or not name.strip() or len(name) > 100 or "check_duplicate" not in body:
+                    return None
+                meeting["assignee"] = name
             project, title = body.get("project"), body.get("title")
-            if set(body) - {"request_id"} == {"action", "project", "title", "due", "check_duplicate"}:   # picked from a chat reply (js/mobile/chat-cards.js)
+            if set(body) - {"request_id", "meeting", "assignee"} == {"action", "project", "title", "due", "check_duplicate"}:   # picked from a chat reply (js/mobile/chat-cards.js)
                 due = body["due"]
                 if body["check_duplicate"] is True and (due is None or _iso_day(due)) and isinstance(project, str) and project.strip() \
                         and isinstance(title, str) and 0 < len(title.strip()) <= 200:
-                    return {"action": "add", "project": project, "title": title.strip(), "due": due, "check_duplicate": True, **rid_out}
+                    return {"action": "add", "project": project, "title": title.strip(), "due": due, "check_duplicate": True, **meeting, **rid_out}
                 return None
             if set(body) - {"request_id"} == {"action", "project", "title"} and isinstance(project, str) and project.strip() \
                     and isinstance(title, str) and 0 < len(title.strip()) <= 200:

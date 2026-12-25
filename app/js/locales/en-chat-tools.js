@@ -2,6 +2,17 @@
 "use strict";
 
 Object.assign(UI_MESSAGES_EN, {
+  "表記の似た候補があります": "Another proposal has a similar title",
+  "AIの言い換え候補": "Possible paraphrase suggested by AI",
+  "AIの照合結果を確認できません": "AI match could not be verified",
+  "会議記録がありません": "Meeting record missing",
+  "このまま反映すると期限だけが変わります。": "Applying this change will only update the due date.",
+  "会議を記録": "Log meeting",
+  "会議履歴": "Meeting history",
+  "記録先を確認してください": "Check the target task",
+  "新規候補": "Possible new task",
+  "転記元の日付を確認": "Check the date of the original notes",
+  "同名の候補は1件だけ選択": "Select only one proposal with this title",
   "未完了": "Incomplete",
   "確認つき": "Ask first",
   "自動のみ": "Auto only",

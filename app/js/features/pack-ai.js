@@ -164,7 +164,7 @@ const screenAiButton = (() => {
   const b = document.createElement("button");
   b.type = "button"; b.id = "packAiBtn"; b.className = "pack-ai-fab"; b.hidden = true;
   b.setAttribute("aria-controls", "screenChat"); b.setAttribute("aria-expanded", "false");
-  b.innerHTML = I.spark;
+  b.innerHTML = aiOrb(true);
   b.addEventListener("click", () => screenChat.open());
   $("#view").after(b);
   Bridge.on("render", screenAiPaint);

@@ -147,7 +147,17 @@ function chatGrow(ta) {
   chatDraftSync(ta);
 }
 const runOfSid = (sid) => sid && chatRuns().find((r) => r.sid === sid);
-function chatNavBadge() { const n = chatRuns().length; const a = $('.nav a[href="#/chat"]'); if (!a) return; let b = a.querySelector(".nav-run"); if (!n) { b?.remove(); return; } if (!b) { b = document.createElement("span"); b.className = "nav-run"; a.appendChild(b); } b.textContent = n; b.title = tr("応答中の会話 {0}件", { 0: n }); }
+function chatNavBadge(reply = false) {
+  const runs = chatRuns(), n = runs.length;
+  aiOrbStatus($("#packAiBtn"), n > 0, runs.some(chatWaitingApproval), reply);
+  const a = $('.nav a[href="#/chat"]');
+  if (!a) return;
+  let b = a.querySelector(".nav-run");
+  if (!n) { b?.remove(); return; }
+  if (!b) { b = document.createElement("span"); b.className = "nav-run"; a.appendChild(b); }
+  b.textContent = n;
+  b.title = tr("応答中の会話 {0}件", { 0: n });
+}
 function chatGroupOf(cwd) {
   const f = (D.folders || []).find((x) => x.path === cwd); const p = clProject(cwd);
   if (!f && cwd === D.root) return { key: cwd, label: tr("ワークスペース"), sub: cwdShort(cwd), color: "var(--ink-3)", pid: "" };  // 朝の確認・棚卸など
@@ -723,13 +733,15 @@ function chatApply(run, r) {
       msgs.push({ role: "meta", text: `${e.ms ? Math.round(e.ms / 1000) + "秒" : ""}` });
     }
   }
+  if (approvalChanged && !r.done) chatNavBadge();
   if (approvalEvent) { (COLUMN_FRAME ? window.parent : window).syncNotificationHistory?.(); approvalTray.paint(); }
   run.readReply?.(r);
   chatFollowEdits(run, r.events);
   if (r.done) {
     const usedAgent = run.agent || chatSess(run.sid)?.agent;
     if (clIsCodex(usedAgent)) codexChatLimits(usedAgent).stale = true;
-    delete CH.runs[run.job]; chatNavBadge();
+    delete CH.runs[run.job];
+    chatNavBadge(r.events.some(e => e.k === "done" && e.ok && !e.stopped));
     chatListSoon();
     if (typeof chatCacheRefresh === "function") chatCacheRefresh(run.sid);
     chatAfterDoneSoon();
@@ -738,7 +750,13 @@ function chatApply(run, r) {
     const reading = chatVisible(paneOfMsgs(msgs));
     if (reading) chatReadNotify(run.sid);
     if (run.onDone) { if (run.sid && !reading) { CH.unread.add(run.sid); chatSaveUnread(); } run.onDone(run, msgs.some((m) => m.role === "error") || !!run.stopped); }
-    else if (!reading) { if (run.sid) { CH.unread.add(run.sid); chatSaveUnread(); } const sid = run.sid; toast(tr("返事が届きました: {0}", { 0: (chatSess(sid)?.title || run.title || tr("会話")).slice(0, 30) }), "ok", sid ? { label: tr("開く"), lead: "", run: () => chatNotice(sid) } : null); }
+    else if (!reading) {
+      const sid = run.sid;
+      if (sid) { CH.unread.add(sid); chatSaveUnread(); }
+      toast(tr("返事が届きました: {0}", { 0: (chatSess(sid)?.title || run.title || tr("会話")).slice(0, 30) }),
+        "ok", sid ? { label: tr("開く"), lead: "", run: () => chatNotice(sid) } : null);
+      orbChat.hint($("#packAiBtn"), $("#toast"));
+    }
   }
   if (changed) chatTypeKick();
   chatStatusPaint();
@@ -1483,7 +1501,7 @@ function viewChat() {
   const projNote = hiddenByProj ? `<div class="sub chat-proj-note" style="padding:8px">${tr("大枠「{0}」で絞り込み中のため、{1}件の会話を隠しています", { 0: esc(projNames), 1: hiddenByProj })} <button type="button" class="btn sm" data-proj="">${tr("すべて表示")}</button></div>` : "";
   const item = (x) => {
     const run = runOfSid(x.id);
-    const waiting = !!(chatWaitingApproval(run) || run?.screenHold);
+    const waiting = !!chatWaitingApproval(run);
     const mark = waiting ? `<span class="chat-approval-mark" aria-hidden="true">${aiOrb(true)}</span>`
       : run ? `<span class="chat-spin" role="img" aria-label="${tr("応答中")}" title="${tr("応答中")}"></span>`
       : CH.unread.has(x.id) ? `<span class="memo-src chat-new" title="${tr("見ていない間に返事が届きました")}">${tr("新着")}</span>`

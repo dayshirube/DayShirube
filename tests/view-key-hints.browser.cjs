@@ -12,7 +12,7 @@ const launch = require("./browser-launch.cjs");
     page.on("pageerror", e => errors.push(e.message));
     await page.route(url => url.pathname.endsWith("/data.js"), async route => {
       const res = await route.fetch();
-      const body = await res.text() + '\n;(window.TASK_DATA.projects ||= []).push({id:"T",name:"Test",tasks:[{id:"T-1",title:"Task",status:"todo"}]});';
+      const body = await res.text() + '\n;(window.TASK_DATA.projects ||= []).push({id:"T",name:"Test",tasks:[{id:"T-1",title:"Task",status:"todo",next_up:true}]});';
       await route.fulfill({ response: res, body });
     });
     const hint = page.locator("#keysDlg .kb-context");

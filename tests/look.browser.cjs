@@ -1,7 +1,7 @@
 // 設定の「見た目」: 着せ替え（kind: skin のパック）を選ぶ・公式の着せ替えを入れる・AI に頼む・差し色・明るさ・文字の大きさ・保存（data/ui.yaml の skin・accent・theme・text_size）を確かめる（docs/screens.md）
 // 起動: node tests/look.browser.cjs <playwright-core> - http://127.0.0.1:<試験用 serve のポート> [スクリーンショットの置き場]
-// 試験用ワークスペースで和紙と墨（skin-sumi）を入れておく（pack on skin-sumi --yes）。最後に標準・着せ替えの色に戻す
-// Setup: pack on skin-sumi --yes
+// 試験用ワークスペースでオーロラ（skin-aurora）を入れておく（pack on skin-aurora --yes）。最後に標準・着せ替えの色に戻す
+// Setup: pack on skin-aurora --yes
 const assert = require('node:assert/strict');
 const launchChromium = require('./browser-launch.cjs');
 
@@ -18,22 +18,22 @@ const launchChromium = require('./browser-launch.cjs');
   // 標準・着せ替えの色から始める（試験用ワークスペースの前の状態に左右されない）
   assert.ok((await p.request.post(origin + '/api/ui', { data: { skin: '', accent: '', theme: '', text_size: 'standard' }, headers: { 'X-Focus': '1' } })).ok());
   // 着せ替えの CSS は、選ぶまで読まない（/packs.css に入らない）
-  assert.ok(!(await (await p.request.get(origin + '/packs.css')).text()).includes('pack skin-sumi'), 'skin is not bundled');
+  assert.ok(!(await (await p.request.get(origin + '/packs.css')).text()).includes('pack skin-aurora'), 'skin is not bundled');
   await p.goto(origin + '/#/settings?tab=look');
   await p.locator('.look-skin[data-look-skin=""]').waitFor();
   assert.equal(await p.locator('.look-skin[data-look-skin=""]').getAttribute('aria-pressed'), 'true');
   assert.equal(await accent(), '#2a78d6');
 
-  // 和紙と墨を選ぶと、すぐ着せ替わる
-  await Promise.all([saved('"skin":"skin-sumi"'), p.locator('.look-skin[data-look-skin="skin-sumi"]').click()]);
-  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#c0392b');
-  assert.equal(await page(), '#f3efe6');
-  assert.equal(await p.locator('#skinCss').getAttribute('href'), '/skin/skin-sumi.css');
+  // オーロラを選ぶと、すぐ着せ替わる
+  await Promise.all([saved('"skin":"skin-aurora"'), p.locator('.look-skin[data-look-skin="skin-aurora"]').click()]);
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#08756f');
+  assert.equal(await page(), '#ecf4f7');
+  assert.equal(await p.locator('#skinCss').getAttribute('href'), '/skin/skin-aurora.css');
 
   // 差し色は着せ替えの色より強い。暗いテーマでは暗い用の色
   await Promise.all([saved('"accent":"green"'), p.locator('[data-look-accent="green"]').click()]);
   await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#2b8a4b');
-  assert.equal(await page(), '#f3efe6', 'skin background stays');
+  assert.equal(await page(), '#ecf4f7', 'skin background stays');
   if (out) await p.screenshot({ path: out + '/look-light.png' });
   await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(200);
   assert.equal(await accent(), '#42a865');
@@ -42,22 +42,22 @@ const launchChromium = require('./browser-launch.cjs');
 
   // 読み直しても残る（ui.yaml に保存）
   await p.reload(); await p.locator('.look-skin.on').waitFor();
-  assert.equal(await p.locator('.look-skin.on').getAttribute('data-look-skin'), 'skin-sumi');
+  assert.equal(await p.locator('.look-skin.on').getAttribute('data-look-skin'), 'skin-aurora');
   assert.equal(await p.locator('.look-ac.on').getAttribute('data-look-accent'), 'green');
   assert.equal(await accent(), '#2b8a4b');
 
   await Promise.all([saved('"accent_scope":"screen"'), p.locator('[data-look-scope="screen"]').click()]);
-  assert.notEqual(await page(), '#f3efe6');
+  assert.notEqual(await page(), '#ecf4f7');
   await p.reload();
   await p.locator('[data-look-scope="screen"].on').waitFor();
   assert.equal(await accent(), '#2b8a4b');
   assert.ok(await p.locator('html[data-tint]').count());
   await Promise.all([saved('"accent_scope":""'), p.locator('[data-look-scope=""]').click()]);
-  assert.equal(await page(), '#f3efe6');
+  assert.equal(await page(), '#ecf4f7');
 
   // 戻す
   await p.locator('[data-look-accent=""]').click();
-  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#c0392b');
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#08756f');
   await p.locator('.look-skin[data-look-skin=""]').click();
   await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#2a78d6');
   assert.equal(await p.evaluate(() => document.documentElement.dataset.accent), undefined);
@@ -103,11 +103,11 @@ const launchChromium = require('./browser-launch.cjs');
   await p.waitForFunction(() => !document.documentElement.hasAttribute('data-theme'));
 
   // まだ入れていない公式の着せ替えも並び、押すと入れて選ぶ
-  assert.ok((await p.request.post(origin + '/api/packs', { data: { id: 'skin-forest', enabled: false }, headers: { 'X-Focus': '1' } })).ok());
-  await p.reload(); await p.locator('.look-skin.add[data-look-add="skin-forest"]').waitFor();
-  await p.locator('[data-look-add="skin-forest"]').click();
-  await p.locator('.look-skin.on[data-look-skin="skin-forest"]').waitFor();
-  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#2f6b45');
+  assert.ok((await p.request.post(origin + '/api/packs', { data: { id: 'skin-grove', enabled: false }, headers: { 'X-Focus': '1' } })).ok());
+  await p.reload(); await p.locator('.look-skin.add[data-look-add="skin-grove"]').waitFor();
+  await p.locator('[data-look-add="skin-grove"]').click();
+  await p.locator('.look-skin.on[data-look-skin="skin-grove"]').waitFor();
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#386728');
   if (out) await p.screenshot({ path: out + '/look-add.png' });
   await p.locator('.look-skin[data-look-skin=""]').click();
   await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#2a78d6');
@@ -121,11 +121,11 @@ const launchChromium = require('./browser-launch.cjs');
 
   // 作るタブで公式の着せ替えをもとに作り、保存して選ぶ
   await p.goto(origin + '/#/packs?tab=create');
-  const parentCard = p.locator('.pk-card[data-pk-doc="skin-sumi"]');
+  const parentCard = p.locator('.pk-card[data-pk-doc="skin-aurora"]');
   await parentCard.locator('summary').click();
   await parentCard.getByRole('button', { name: 'これをもとに作る' }).click();
-  await p.locator('#lookEd .look-ed-base').getByText(/和紙と墨/).waitFor();
-  await p.getByRole('textbox', { name: '着せ替えの名前' }).fill('和紙と緑');
+  await p.locator('#lookEd .look-ed-base').getByText(/オーロラ/).waitFor();
+  await p.getByRole('textbox', { name: '着せ替えの名前' }).fill('オーロラと緑');
   await p.locator('[data-look-ed-color="accent"]').fill('#2f7a4a');
   const [forkResponse] = await Promise.all([
     p.waitForResponse(r => r.url().endsWith('/api/theme') && r.request().postDataJSON().action === 'save'),
@@ -134,18 +134,18 @@ const launchChromium = require('./browser-launch.cjs');
   assert.ok(forkResponse.ok(), await forkResponse.text());
   const { id: forkId } = await forkResponse.json();
   await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#2f7a4a');
-  assert.equal(await page(), '#f3efe6');
+  assert.equal(await page(), '#ecf4f7');
   await p.reload();
   await p.locator(`.look-skin.on[data-look-skin="${forkId}"]`).waitFor();
   await p.getByRole('button', { name: 'これをもとに作る' }).click();
-  await p.locator('#lookEd .look-ed-base').getByText(/和紙と緑/).waitFor();
+  await p.locator('#lookEd .look-ed-base').getByText(/オーロラと緑/).waitFor();
   await p.getByRole('button', { name: 'やめる' }).click();
 
   // 元の説明を開き、今の配色で切り離す
   await p.goto(origin + '/#/packs?tab=create');
   const forkCard = p.locator(`.pk-card[data-pk-doc="${forkId}"]`);
-  await forkCard.locator('[data-pk-base="skin-sumi"]').click();
-  await p.locator('#drawer .d-title').getByText('和紙と墨').waitFor();
+  await forkCard.locator('[data-pk-base="skin-aurora"]').click();
+  await p.locator('#drawer .d-title').getByText('オーロラ').waitFor();
   await p.keyboard.press('Escape');
   await forkCard.locator('summary').click();
   await forkCard.getByRole('button', { name: '元から切り離す' }).click();

@@ -6,8 +6,8 @@ from __future__ import annotations
 
 # ---------- タスクの編集・追加・催促（Webアプリから） ----------
 SCREEN_TAG = "[画面]"
-FIELD_JA = {"title": "タイトル", "due": "期限", "priority": "優先度", "estimate_h": "見積",
-            "next_action": "次の一手", "waiting_for": "待ち", "due_type": "期限の種類"}
+FIELD_JA = {"assignee": "担当", "title": "タイトル", "due": "期限", "priority": "優先度", "estimate_h": "見積",
+            "next_action": "次の一手", "waiting_for": "待ち", "due_type": "期限の種類", "next_up": "次にやる"}
 INBOX_NEXT = "期限と次の一手を決める（棚卸で整理）"
 
 
@@ -53,7 +53,15 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
         if key not in fields:
             continue
         v = fields[key]
-        if key in ("title", "next_action", "waiting_for"):
+        if key == "assignee":
+            if not isinstance(v, str) or len(v) > 100:
+                raise ValueError("担当は100文字以内で指定してください")
+            v, o = _one_line(v), _one_line(old.get(key))
+            if v == o:
+                continue
+            out = _yaml_str(v)
+            changes.append(f"担当 {o or '未設定'} → {v or '未設定'}")
+        elif key in ("title", "next_action", "waiting_for"):
             v, o = _one_line(v), _one_line(old.get(key))
             if key != "waiting_for" and not v:
                 raise ValueError(f"{FIELD_JA[key]}が空")
@@ -74,6 +82,14 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
                 continue
             e += _set_field(lines, s, e, ind, key, v) if v else _del_field(lines, s, e, ind, key)
             changes.append("期限を目安に" if v else "期限を約束に")
+            expect[key] = v
+            continue
+        elif key == "next_up":   # picked for the "next" column of the board; absent = backlog
+            v = True if v is True else None
+            if v == (True if old.get("next_up") is True else None):
+                continue
+            e += _set_field(lines, s, e, ind, key, "true") if v else _del_field(lines, s, e, ind, key)
+            changes.append("「次にやる」に入れた" if v else "バックログに戻した")
             expect[key] = v
             continue
         elif key == "priority":
@@ -103,11 +119,60 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
     after = "\n".join(lines)
     got = next(t for t in yaml.safe_load(after)["tasks"] if t.get("id") == task_id)
     for key, v in expect.items():
-        g = to_date(got.get(key)) if key == "due" else got.get(key) if key == "due_type" else _num(got.get(key)) if key == "estimate_h" else \
+        g = to_date(got.get(key)) if key == "due" else got.get(key) if key in ("due_type", "next_up") else _num(got.get(key)) if key == "estimate_h" else \
             got.get(key) if key == "priority" else _one_line(got.get(key))
         if g != v:
             raise RuntimeError(f"書き換えの検証に失敗（{key} が一致しない）")
     return {"id": task_id, "changed": changes, "undo": _save_checked(path, before, after, task_id)}
+
+
+def _task_slot(lines: list[str]) -> tuple[int, str]:
+    """Where a new task goes: the line after the last task, and the indent of `- id:`. Adds `tasks:` when it is missing."""
+    ti = next((i for i, l in enumerate(lines) if re.match(r"^tasks:\s*(\[\s*\])?\s*(#.*)?$", l)), None)
+    if ti is None:
+        lines += ["tasks:"] if not lines[-1].strip() else ["", "tasks:"]
+        ti = len(lines) - 1
+    lines[ti] = re.sub(r"^tasks:\s*\[\s*\]", "tasks:", lines[ti])
+    j = ti + 1  # the end of the tasks section, before the next top-level key
+    while j < len(lines) and not (lines[j].strip() and not lines[j].lstrip().startswith("#")
+                                  and not lines[j].startswith((" ", "-"))):
+        j += 1
+    while j > ti + 1 and not lines[j - 1].strip():
+        j -= 1
+    m = next((x for x in (re.match(r"^(\s*)- id:", l) for l in lines[ti + 1:j]) if x), None)
+    a = " " * (len(m.group(1)) if m else 2)
+    return j, a
+
+
+def _meeting_note(meeting):
+    if not isinstance(meeting, dict) or not all(isinstance(meeting.get(k), str) and _one_line(meeting[k])
+                                                for k in ("date", "name", "note")):
+        raise ValueError("会議日・会議名・記録が必要です")
+    day = dt.date.fromisoformat(meeting["date"])
+    name, note = _one_line(meeting["name"]), _one_line(meeting["note"])
+    if day.isoformat() != meeting["date"] or len(name) > 120 or len(note) > 1000 or "｜" in name:
+        raise ValueError("会議日・会議名・記録を確認してください")
+    return f"[会議] {day} {name}｜{note}"
+
+
+def _record_meeting(req, req_marker):
+    tid = req["id"]
+    project, task = _task_and_project(tid)
+    if task["title"] != req.get("title"):
+        raise ValueError("タスク名が変更されています。会議の記録先を確認してください")
+    note = _meeting_note(req.get("meeting"))
+    if any(row.get("note") == note for row in task.get("log") or []):
+        return {"id": tid, "duplicate": True}
+    path = PROJECTS / project["_file"]
+    before = path.read_text(encoding="utf-8")
+    lines = before.split("\n")
+    start, end, ind = _find_task_block(lines, tid)
+    _log_append(lines, start, end, ind, dt.date.today().isoformat(), note, req_marker)
+    after = "\n".join(lines)
+    saved = next(t for t in yaml.safe_load(after)["tasks"] if t["id"] == tid)
+    if saved["log"][-1]["note"] != note:
+        raise RuntimeError("Meeting log verification failed")
+    return {"id": tid, "undo": _save_checked(path, before, after, tid)}
 
 
 def add_task(req: dict, req_marker: str | None = None) -> dict:
@@ -128,27 +193,24 @@ def add_task(req: dict, req_marker: str | None = None) -> dict:
     path = PROJECTS / p["_file"]
     before = path.read_text(encoding="utf-8")
     lines = before.split("\n")
-    ti = next((i for i, l in enumerate(lines) if re.match(r"^tasks:\s*(\[\s*\])?\s*(#.*)?$", l)), None)
-    if ti is None:
-        lines += ["tasks:"] if not lines[-1].strip() else ["", "tasks:"]
-        ti = len(lines) - 1
-    lines[ti] = re.sub(r"^tasks:\s*\[\s*\]", "tasks:", lines[ti])
-    j = ti + 1  # tasks の節の終わり（次のトップレベルの項目の手前）
-    while j < len(lines) and not (lines[j].strip() and not lines[j].lstrip().startswith("#")
-                                  and not lines[j].startswith((" ", "-"))):
-        j += 1
-    while j > ti + 1 and not lines[j - 1].strip():
-        j -= 1
-    m = next((x for x in (re.match(r"^(\s*)- id:", l) for l in lines[ti + 1:j]) if x), None)
-    a = " " * (len(m.group(1)) if m else 2)
+    j, a = _task_slot(lines)
     b = a + "  "
     block = [f"{a}- id: {tid}", f"{b}title: {_yaml_str(title)}", f"{b}status: todo", f"{b}priority: {pri}"]
     import json
+    if "assignee" in req:
+        if not isinstance(req["assignee"], str) or len(req["assignee"]) > 100:
+            raise ValueError("担当は100文字以内で指定してください")
+        if _one_line(req["assignee"]):
+            block.append(f"{b}assignee: {_yaml_str(_one_line(req['assignee']))}")
     kind = req.get("kind") or ("deadline" if due else None)
     if kind:
         if kind not in KINDS:
             raise ValueError(f"kind 不正: {kind}")
         block.append(f"{b}kind: {kind}")
+    if req.get("parent"):
+        if not any(t.get("id") == req["parent"] for t in p["tasks"]):
+            raise ValueError(f"親タスクが同じ大枠にない: {req['parent']}")
+        block.append(f"{b}parent: {req['parent']}")
     block += [f"{b}due: {due.isoformat() if due else 'null'}", f"{b}estimate_h: {est if est is not None else 'null'}"]
     if due and req.get("due_type") == "target":
         block.append(f"{b}due_type: target")
@@ -161,7 +223,9 @@ def add_task(req: dict, req_marker: str | None = None) -> dict:
         block.append(f"{b}inbox: true")
     note = req.get("note") or f"{SCREEN_TAG} タスクを追加" + ("（未整理。棚卸で期限・次の一手を決める）" if inbox else "")
     block += [f"{b}log:", f"{b}  - {{date: {today}, note: {_yaml_str(note)}" + (f', req: "{req_marker}"' if req_marker else "") + "}"]
-    lines[j:j] = ([""] if j > ti + 1 and lines[j - 1].strip() else []) + block
+    if "meeting" in req:
+        block.append(f"{b}  - {{date: {today}, note: {_yaml_str(_meeting_note(req['meeting']))}}}")
+    lines[j:j] = ([""] if lines[j - 1].strip() and not lines[j - 1].startswith("tasks:") else []) + block
     after = "\n".join(lines)
     if not after.endswith("\n"):
         after += "\n"
@@ -238,12 +302,16 @@ def worklog_guidance() -> str:
         return ""
     from shlex import quote
     command = f"BRIDGE_HOME={quote(str(ROOT))} python3 {quote(str(APP / 'tools' / 'tasks.py'))} worklog"
+    achieve = command.removesuffix("worklog") + "achieve"
     return ("DayShirube の作業ログ自動記録はオンです。本人が継続的に許可しています。今の依頼で残すべき作業、決定、改善案や再開の手がかりがあれば、"
             "区切りや返信の前に、本人の確認やボタン操作を待たず、新しく進んだ内容だけを短く記録してください。"
             f"対象のタスクが明らかなら `{command} <ID> --log \"要点\"` を実行し、"
             "次の一手や再開メモが変わったときだけ `--next` や `--resume` を付けてください。"
             "あとの作業でも守る方針・仕様を本人が決めたときは、同じコマンドに `--decision \"決めたことを1文で\" --why \"理由\"` を付けてください"
             "（1回に1つ。AI の提案、未決定のこと、一度きりの段取りは付けない）。似た前の決定が表示されたら、無効になるものを案内のコマンドで置き換えてください。"
+            "タスクに登録していなかった仕事が「〇〇ができた」と言えるところまで終わったら、"
+            f"`{achieve} <関係するタスクの ID か大枠> \"できたこと\" --log \"何がどう変わったか\"` で実績を1枚積んでください（ボードの「実績」に「登録なし」と出ます）。"
+            "1つの会話で原則1枚です。タスクの次の一手を進めただけのもの、途中のもの、質問・調査・小さな直しだけのものは積まず、続きは同じ実績の ID に worklog で足してください。"
             "対象のタスクが判別できなければ記録を見送ってください。メモ帳への保存やログのためだけのタスク作成は不要です。"
             "同じ内容は繰り返さないでください。本人が記録しないよう指定した内容や秘密の値は含めず、"
             "記録案のプレビューを明示的に求められた場合はその操作に従ってください。")
@@ -351,7 +419,7 @@ def worklog_cli(args: list[str]) -> int:
 def task_action(req: dict) -> dict:
     act = req.get("action")
     req_marker = None
-    if act in ("add", "update", "triage") and req.get("request_id") is not None:   # resend-safe (tools/request_ids.py); caller holds worklog_lock
+    if act in ("add", "update", "triage", "meeting", "assignee", "status") and req.get("request_id") is not None:   # resend-safe (tools/request_ids.py); caller holds worklog_lock
         import request_ids
         if not request_ids.valid(req["request_id"]):
             raise ValueError("request_id が不正です")
@@ -362,6 +430,22 @@ def task_action(req: dict) -> dict:
         if done:
             return done
         req_marker = request_ids.marker(req)
+    if act in ("assignee", "status"):
+        _, task = _task_and_project(req["id"])
+        current = task.get(act) or ""
+        target = req.get("to")
+        if task["title"] != req.get("title") or current != req.get("from") or current == target:
+            raise ValueError("タスクの内容が変わりました。変更前の値を確認してください")
+        if act == "assignee":
+            if not isinstance(target, str) or not _one_line(target):
+                raise ValueError("担当を指定してください")
+            return update_task(req["id"], {"assignee": target}, req_marker)
+        allowed = ("doing",) if current in ("done", "dropped") else ("done", "dropped", "doing")
+        if target not in allowed:
+            raise ValueError("状態の変更先を確認してください")
+        return set_status(req["id"], target, req_marker=req_marker)
+    if act == "meeting":
+        return _record_meeting(req, req_marker)
     if act == "work_start":
         return work_start(req["id"])
     if act == "work_log":
@@ -383,4 +467,6 @@ def task_action(req: dict) -> dict:
         return nudge_task(req["id"])
     if act == "triage":   # parts/32_overdue.py
         return overdue_apply(req.get("items"))
+    if act == "backlog":   # parts/45_backlog.py
+        return backlog_apply(req.get("items"))
     raise ValueError(f"不明な操作: {act}")

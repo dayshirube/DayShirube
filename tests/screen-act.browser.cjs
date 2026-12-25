@@ -46,6 +46,34 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
           src="/pack-frame/demo/index.html" style="width:960px;height:640px;border:0"></iframe></div>` });
     });
     await page.goto("http://localhost/");
+    // A closed drawer still has a layout box outside the viewport.
+    const outlines = await page.evaluate(() => {
+      const host = document.createElement("div");
+      // The single-column layout uses two boxless wrappers around the view.
+      host.innerHTML = `<div style="display:contents"><section style="display:contents">
+          <button>Run checks</button><div hidden><button>Hidden action</button></div>
+          <dialog><button>Confirm checks</button></dialog>
+        </section></div>
+        <aside role="dialog" aria-modal="true" aria-hidden="true" style="transform:translateX(110%)"><button>Drawer action</button></aside>`;
+      document.body.append(host);
+      const normal = screenAct.outline();
+      host.querySelector("dialog").showModal();
+      const modal = screenAct.outline();
+      host.querySelector("dialog").close();
+      const drawer = host.querySelector("aside");
+      drawer.style.transform = "none";
+      drawer.setAttribute("aria-hidden", "false");
+      const opened = screenAct.outline();
+      host.remove();
+      return { normal, modal, opened };
+    });
+    assert.match(outlines.normal, /Run checks/);
+    assert.doesNotMatch(outlines.normal, /Drawer action|Hidden action/);
+    assert.match(outlines.modal, /Confirm checks/);
+    assert.doesNotMatch(outlines.modal, /Run checks|Drawer action/);
+    assert.match(outlines.opened, /Drawer action/);
+    assert.doesNotMatch(outlines.opened, /Run checks/);
+
     const pack = page.frame({ url: "**/pack-frame/demo/index.html" });
     await pack.waitForFunction(() => window.screenAct && document.querySelector("[data-group]"));
     // page.evaluate runs as a user gesture; the AI's operations must not, so they go through CDP without one

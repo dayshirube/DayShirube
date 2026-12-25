@@ -133,7 +133,7 @@ function openTask(id, keep = false) {
     <div class="task-top">${projTag(t.project)}<span class="task-id">${esc(t.id)}</span></div>
     ${crumb(t) ? `<div style="margin-top:6px">${crumb(t)}</div>` : ""}
     <h2 class="d-title">${esc(t.title)}</h2>
-    <div class="task-top" style="margin-top:10px">${statusBadge(t)}${dueBadge(t)}${isStale(t) ? `<span class="badge">${I.zz}${tr("放置気味")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting">${tr("未整理")}</span>` : ""}${waitBadge(t)}</div>
+    <div class="task-top" style="margin-top:10px">${statusBadge(t)}${dueBadge(t)}${unplannedBadge(t)}${isStale(t) ? `<span class="badge">${I.zz}${tr("放置気味")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting">${tr("未整理")}</span>` : ""}${waitBadge(t)}</div>
     ${(SERVED && !["done", "dropped"].includes(t.status)) || EDIT ? `<div class="d-acts" style="margin-top:12px">${SERVED && !["done", "dropped"].includes(t.status) ? `<button class="btn sm primary" data-start-work="${esc(t.id)}" title="${tr("このタスクの作業フォルダでチャットを開き、次の一手・再開メモ・リンクを渡して始める")}">${I.target}${tr("作業開始")}</button>` : ""}${EDIT ? `<button class="btn sm ${t.inbox ? "primary" : ""}" data-edit-task="${esc(t.id)}">${I.edit}${tr("編集（期限・見積・次の一手）")}</button>` : ""}</div>` : ""}
     ${VIEWS.browser?.workButton?.(t) || ""}
     ${stSeg}
@@ -158,6 +158,7 @@ function openTask(id, keep = false) {
     ${repoBlock(t.project, true) ? `<div class="d-sec">${repoBlock(t.project, true)}</div>` : ""}
     ${packSlot("task.detail", t)}
     ${(t.requirements || []).length ? `<div class="d-sec"><h4>${I.req}${tr("要求・条件")}</h4><ul class="d-list">${t.requirements.map((r) => `<li>${md(r)}</li>`).join("")}</ul></div>` : ""}
+    ${t.assignee ? `<div class="d-sec"><h4>${I.users}${tr("担当")}</h4><div>${esc(t.assignee)}</div></div>` : ""}
     ${(t.people || []).length ? `<div class="d-sec"><h4>${I.users}${tr("一緒に作業する人")}</h4><div class="people">${t.people.map((n) => { const x = personOf(n); return `<button class="person" data-person="${esc(pkey(n))}">${avatar(n)}<span>${esc(n)}${x?.role ? `<small>${esc(x.role)}</small>` : ""}</span></button>`; }).join("")}</div></div>` : ""}
     ${(t.project.report_to || []).length ? `<div class="d-sec"><h4>${I.send}${tr("報告先")}</h4><div class="people">${t.project.report_to.map((n) => { const x = personOf(n); return `<button class="person" data-person="${esc(pkey(n))}">${avatar(n)}<span>${esc(n)}${x?.role ? `<small>${esc(x.role)}</small>` : ""}</span></button>`; }).join("")}</div></div>` : ""}
     ${(t.links || []).length ? `<div class="d-sec"><h4>${I.link}${tr("作業リンク")}</h4><div class="links">${t.links.map(linkChip).join("")}</div></div>` : ""}

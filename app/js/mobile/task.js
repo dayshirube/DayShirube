@@ -138,6 +138,7 @@ function taskSheetHtml(t) {
       ${mClose()}</div>
     <div class="m-sheet-body">
       <h2 class="m-ts-title">${esc(t.title)}</h2>
+      ${t.assignee ? `<div>${tr("担当")} · ${esc(t.assignee)}</div>` : ""}
       <div class="m-task-meta">${dueBadge(t)}${PRI_JA[t.priority] ? `<span class="badge">${tr(PRI_JA[t.priority])}</span>` : ""}${t.estimate_h ? `<span class="badge">${tr("見積")} ${esc(t.estimate_h)}${tr("時間")}</span>` : ""}</div>
       <div class="m-seg m-ts-st" role="group" aria-label="${tr("状態")}">${Object.entries(ST_ALL).map(([k, n]) => `<button data-task-st="${k}" class="${t.status === k ? "on" : ""}" aria-pressed="${t.status === k}">${tr(n)}</button>`).join("")}</div>
       ${S.edit === "waiting" || t.status === "waiting" ? `<div class="m-ts-sec"><h3>${tr("待っているもの")}</h3>${field("waiting", tr("待っているもの"), t.waiting_for, tr("誰の・何を待っていますか"))}</div>` : ""}

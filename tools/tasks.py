@@ -28,6 +28,10 @@
   python3 tools/tasks.py worklog <ID> --log "やったこと" [--next "次の一手"] [--resume "再開メモ"]
                                                作業の記録（log に [作業] …・次の一手・再開メモ・最終更新）。どのフォルダからでも
                                                決めたことは --decision "1文" [--why "理由"] [--replaces D-012] で決定の台帳にも残す
+  python3 tools/tasks.py achieve <ID か大枠> "できたこと" --log "何がどう変わったか" [--date YYYY-MM-DD]
+                                               タスクに登録せずにやった仕事を、完了した実績として1件積む（unplanned: true）
+  python3 tools/tasks.py backlog [propose --from <JSON>]
+                                               長く触っていないバックログと、手入れ案の作り方を表示。propose で案を保存（選ぶのはボード）
   python3 tools/tasks.py decision [add|replace|drop|find|list|missed]   決定の台帳（data/decisions.yaml）。find は有効・無効の印つき
   python3 tools/tasks.py folder-tasks [パス] [--brief]    そのフォルダ（既定: 今のフォルダ）の大枠の、終わっていないタスクを表示
   python3 tools/tasks.py where                  ワークスペース（データ）と本体の場所を表示
@@ -306,7 +310,7 @@ def main(argv):
     elif cmd == "event":  # event import <json|-> [--dry] / event list [日付]: one-off events from a screenshot (parts/34_events.py)
         return event_cli(argv[2:])
     elif cmd == "plan":  # plan draft [日付] [--dry]: 計画の自動下書き（tools/plan_draft.py・parts/31_plan_draft.py）
-        return plan_draft_cli(argv[2:])
+        return midday_cli(argv[3:]) if arg == "midday" else plan_draft_cli(argv[2:])
     elif cmd == "offsite":  # offsite [run|maybe]: 外へのバックアップ（tools/offsite.py）
         import offsite
         sub = arg or "status"
@@ -337,6 +341,10 @@ def main(argv):
         print(f"ワークスペース: {ROOT}\n本体: {APP}")
     elif cmd == "worklog":  # worklog <ID> --log … [--next …] [--resume …]
         return worklog_cli(argv[2:])
+    elif cmd == "achieve":  # achieve <ID|project> "what got done" --log … (parts/44_achievements.py)
+        return achieve_cli(argv[2:])
+    elif cmd == "backlog":  # backlog [propose --from <file>]: suggestions for old backlog tasks (parts/45_backlog.py)
+        return backlog_cli(argv[2:])
     elif cmd == "decision":  # decision add|replace|drop|find|list|missed (parts/39_decisions.py)
         return decision_cli(argv[2:])
     elif cmd == "contact":  # contact add|list|remove: who you talked to (parts/40_contacts.py)

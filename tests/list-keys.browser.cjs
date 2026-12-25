@@ -15,8 +15,8 @@ const launch = require("./browser-launch.cjs");
       const body = await res.text() + `
         ;window.TASK_DATA.people = [{name:"Alice"},{name:"Bob"}];
         window.TASK_DATA.projects = [{id:"T",name:"Test",status:"active",tasks:[
-          {id:"T-1",title:"One",status:"todo"},
-          {id:"T-2",title:"Two",status:"todo"},
+          {id:"T-1",title:"One",status:"todo",next_up:true},
+          {id:"T-2",title:"Two",status:"todo",next_up:true},
           {id:"T-3",title:"Three",status:"waiting"}
         ]}];`;
       await route.fulfill({ response: res, body });

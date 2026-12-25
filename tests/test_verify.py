@@ -68,9 +68,9 @@ class VerifyTest(unittest.TestCase):
     def test_what_a_test_declares_at_its_top_is_followed(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder, "x.browser.cjs")
-            path.write_text("// Setup: pack on skin-sumi --yes\n// Setup: pack on learning --yes\n// Needs: a visible window\n"
+            path.write_text("// Setup: pack on skin-aurora --yes\n// Setup: pack on learning --yes\n// Needs: a visible window\n"
                             "// Server: tests/docs-embed-server.py\nconst origin = process.argv[4];\n", encoding="utf-8")
-            self.assertEqual(verify.declared(path, "Setup"), ["pack on skin-sumi --yes", "pack on learning --yes"])
+            self.assertEqual(verify.declared(path, "Setup"), ["pack on skin-aurora --yes", "pack on learning --yes"])
             self.assertEqual(verify.declared(path, "Needs"), ["a visible window"])
             self.assertEqual(verify.browser_job(path, "core", "-")[1]["DAYSHIRUBE_PIPE_SERVER"], "tests/docs-embed-server.py")
             path.write_text("// Args: {workspace}/data/x - --builtin\n", encoding="utf-8")
@@ -83,8 +83,8 @@ class VerifyTest(unittest.TestCase):
             env = verify.child_env(Path(folder))
             self.assertEqual((env["BRIDGE_HOME"], env["DAYSHIRUBE_TEST_PIPE"]), (folder, "1"))
             self.assertNotIn("DAYSHIRUBE_APPROVE_TOKEN", env)
-            home = verify.make_home(Path(folder, "home"), ["pack on skin-sumi --yes"])
-            self.assertIn("skin-sumi", (home / "data/packs.yaml").read_text(encoding="utf-8"))
+            home = verify.make_home(Path(folder, "home"), ["pack on skin-aurora --yes"])
+            self.assertIn("skin-aurora", (home / "data/packs.yaml").read_text(encoding="utf-8"))
             with self.assertRaises(RuntimeError):
                 verify.make_home(Path(folder, "other"), ["no-such-command"])
 

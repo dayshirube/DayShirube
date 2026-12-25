@@ -5,7 +5,7 @@ const listKeys = (() => {
   const tasks = ".task[data-task]";
   const selectors = {
     today: tasks + ", .stat[data-jump], .tl-block[data-task], li[data-task], .personal-timeline button[data-personal-edit]",
-    board: ".b-card[data-task]",
+    board: ".b-card[data-task], .b-row[data-task]",
     projects: tasks + ", .pcard-more[data-open-proj]",
     people: ".person-card[data-person]",
     week: ".day-col[data-week-date] > .day-head, " + tasks,

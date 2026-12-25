@@ -151,6 +151,7 @@ function syncNotificationHistory(body) {
       if (sessions.length) NOTIFICATION_HISTORY.data = await api("/api/notify-history", { action: "read-chat", sessions });
       NOTIFICATION_HISTORY.offline = false;
       approvalTray.discover(NOTIFICATION_HISTORY.data.items);
+      orbMeetingNotice(NOTIFICATION_HISTORY.data.items);
       await addDepletionAlternatives(NOTIFICATION_HISTORY.data.items);
       warnDepletion(NOTIFICATION_HISTORY.data.items);
       claudeBilling.warn(NOTIFICATION_HISTORY.data.items);

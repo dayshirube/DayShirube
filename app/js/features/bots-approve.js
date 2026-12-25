@@ -3,7 +3,7 @@
 "use strict";
 
 function botApproveHtml(m) {
-  const tool = `<span class="chat-approve-tool">${esc(m.name || "")}</span>`;
+  const tool = `<span class="chat-approve-tool">${esc(approvalOperation(m))}</span>`;
   const text = m.open ? approvalPreview(m) : m.text;
   const preview = text ? `<code class="chat-approve-text">${esc(text)}</code>` : "";
   if (!m.open) {   // 答えたあとは、小さな1行にする
@@ -15,15 +15,15 @@ function botApproveHtml(m) {
   }
   const data = `data-id="${esc(m.id)}" ${BOTS.busy ? "disabled" : ""}`;
   const command = m.has_command ? approvalCommandButton(m.id) : "";
-  const words = approvalHasWords(m) ? approvalWordsHtml(m) : "";
+  const words = approvalHasWords(m) ? approvalWordsHtml({ ...m, keyFiles: m.key_files }, true) : "";
   return `<div class="chat-approve open">
-    <div class="chat-approve-head">${aiOrb(true)}<b>${tr("許可しますか？")}</b>${tool}</div>
+    <div class="chat-approve-head">${aiOrb(true)}${approvalAgentHtml(m)}<b>${tr("許可しますか？")}</b>${tool}</div>
     ${words}
     ${preview}
     <div class="chat-approve-btns">${command}
       <div class="chat-approve-actions">
         <button type="button" class="btn sm chat-approve-deny" data-bot-approve="0" ${data}>${tr("拒否")}</button>
-        <button type="button" class="btn sm primary" data-bot-approve="1" ${data}>${I.check}${tr("許可")}</button>
+        <button type="button" class="btn sm primary" data-bot-approve="1" ${data}>${I.check}${tr(approvalAllowKey(m))}</button>
       </div>
     </div>
   </div>`;

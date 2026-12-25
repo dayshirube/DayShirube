@@ -58,6 +58,12 @@ def serve(port: int = 8765) -> None:
         with open(os.devnull, "rb") as empty:
             os.dup2(empty.fileno(), sys.stdin.fileno())
 
+    try:   # packs that left the app move to the workspace before the first screen is served
+        import pack_handoff
+        if handed := pack_handoff.run(ROOT):
+            print(f"[pack handoff] now in the workspace: {', '.join(handed)}")
+    except Exception as ex:
+        print(f"[pack handoff] {ex}")
     import ics_subscriptions
     ics_feeds = ics_subscriptions.Subscriptions(GEN)
     """Webアプリをブラウザから編集できるようにするローカルサーバー（127.0.0.1 のみ）。"""
@@ -676,8 +682,10 @@ def serve(port: int = 8765) -> None:
                         return True
                     import time
                     import work_now
-                    self._json(200, {**work_now.snapshot(GEN, time.time(), manager=_BOTS, queue=_SPARE),
-                                     "operations": operations_store().recent()})
+                    now = time.time()
+                    # The board (?links=1) wants the task of each conversation; the panel wants the change history.
+                    more = {"links": work_now.links(GEN, DATA, now)} if q.get("links") == ["1"] else {"operations": operations_store().recent()}
+                    self._json(200, {**work_now.snapshot(GEN, now, manager=_BOTS, queue=_SPARE), **more})
                 elif u.path == "/api/slack":   # 設定の「連携」の Slack の状態
                     self._json(200, slack_api())
                 elif u.path == "/api/secrets":   # 秘密の保管庫の一覧（値は返さない）と、生の秘密の見分け方（貼り付けの検出用）
@@ -2554,10 +2562,10 @@ def serve(port: int = 8765) -> None:
                         operation_record(self.path, req, res, self.headers.get("X-Screen-AI"))
                         if req.get("action") == "add" and self.headers.get("X-Bridge-Remote") == "limited":
                             _UNDO.pop(res.pop("undo"), None)   # 通常権限の端末には追加だけを許可する
-                    msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録", "triage": "の期限超過を振り分け"}.get(req.get("action"), "を編集")
+                    msg = f"画面: {res['id']} " + {"add": "を追加", "nudge": "を催促", "work_start": "の作業開始", "work_log": "の作業を記録", "triage": "の期限超過を振り分け", "backlog": "のバックログを手入れ"}.get(req.get("action"), "を編集")
                 else:
                     res = set_status(req["id"], req["status"], note=req.get("note") or "",
-                                     waiting_for=req.get("waiting_for"))
+                                     waiting_for=req.get("waiting_for"), next_up=req.get("next_up") is True)
                     msg = f"画面: {res['id']} を{STATUS_JA[res['to']]}に"
                 if self.path != "/api/task" and not req.get("undo"):
                     operation_record(self.path, req, res, self.headers.get("X-Screen-AI"))

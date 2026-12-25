@@ -176,7 +176,7 @@ const launchChromium = require('./browser-launch.cjs');
     const board = page.frames().find(frame => frame.url().endsWith('#/board'));
     await board.evaluate(() => apply({ ...D, projects: [{
       id: 'exam', name: '試験プロジェクト',
-      tasks: [{ id: 'EXAM-1', title: '資料を仕上げる', status: 'doing', due: '2026-12-08' }],
+      tasks: [{ id: 'EXAM-1', title: '資料を仕上げる', status: 'doing', due: '2026-12-08', last_touched: iso(TODAY) }],
     }] }, false));
     await right.getByText('資料を仕上げる', { exact: true }).waitFor();
     await middle.locator('.week').getByText('資料を仕上げる', { exact: true }).waitFor();

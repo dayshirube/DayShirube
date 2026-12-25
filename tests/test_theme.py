@@ -26,12 +26,12 @@ class Theme(unittest.TestCase):
         self.assertEqual((t["radius"], t["shadow"], t["texture"], t["font"], t["glass"]), ("standard", "standard", "none", "standard", True))
 
     def test_sample_pack_passes(self):
-        t, errors, warnings = theme.load(CORE / "packs" / "skin-sumi" / "theme.yaml")
+        t, errors, warnings = theme.load(CORE / "packs" / "skin-aurora" / "theme.yaml")
         self.assertEqual((errors, warnings), ([], []))
-        css = theme.css(t, "skin-sumi")
-        self.assertIn("--page: #f3efe6;", css)
+        css = theme.css(t, "skin-aurora")
+        self.assertIn("--page: #ecf4f7;", css)
         self.assertIn(':root[data-theme="dark"]', css)
-        self.assertIn("--r: 10px;", css)
+        self.assertIn("--r: 20px;", css)
 
     def test_required_modes_and_colors(self):
         _, errors, _ = theme.check({"version": 1, "light": {"page": "#ffffff"}})
