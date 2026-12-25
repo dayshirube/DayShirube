@@ -218,7 +218,8 @@ def snapshot(root, live=()):
 
 
 def by_conversation(root, since):
-    """thread -> what its AI did since then: tasks it logged work to, decisions it recorded, approvals it was given."""
+    """thread -> what its AI did since then: tasks it logged work to, decisions it recorded, approvals it was given.
+    "last" is the task it logged to most recently (absent without a log)."""
     if not (root / ".bridge" / "ai_history.sqlite3").exists():
         return {}
     try:
@@ -230,8 +231,10 @@ def by_conversation(root, since):
     for (body,) in rows:
         e = json.loads(body)
         found = out.setdefault(e.get("thread") or "", {"tasks": [], "decisions": 0, "allowed": 0})
-        if (e["kind"], e["state"]) == ("worklog", "success") and e["target"] not in found["tasks"]:
-            found["tasks"].append(e["target"])
+        if (e["kind"], e["state"]) == ("worklog", "success"):
+            found["last"] = e["target"]
+            if e["target"] not in found["tasks"]:
+                found["tasks"].append(e["target"])
         elif (e["kind"], e["state"]) == ("decision", "success"):
             found["decisions"] += 1
         elif (e["kind"], e["state"]) == ("approval", "allowed"):

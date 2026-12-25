@@ -115,7 +115,13 @@ const launch = require("./browser-launch.cjs");
         await page.waitForSelector("#toast.show .toast-act");
         await page.waitForTimeout(1000);
         assert.deepEqual(await page.evaluate(() => [route(), CH.cur, drawer.classList.contains("open")]), [view, panes[0], false]);
-        if (view === "chat") assert.match(await page.locator('[data-chat-open="requested"]').innerText(), /開くと画面を操作します/);
+        if (view === "chat") {
+          const row = page.locator('[data-chat-open="requested"]');
+          assert.match(await row.innerText(), /開くと画面を操作します/);
+          assert.equal(await row.locator(".chat-approval-mark").count(), 0);
+          assert.equal(await row.evaluate(el => el.classList.contains("approval-wait")), false);
+          assert.equal(await row.locator(".chat-spin").evaluate(el => getComputedStyle(el).animationName), "chatspin");
+        }
         if (process.env.HOLD_SHOT) await page.screenshot({ path: `${process.env.HOLD_SHOT}-${view}.png` });
         await page.click("#toast .toast-act");
       });

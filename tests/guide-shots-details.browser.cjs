@@ -92,7 +92,26 @@ async function run() {
       return { x, y, width: Math.max(...boxes.map(b => b.x + b.width)) + pad - x, height: Math.max(...boxes.map(b => b.y + b.height)) + pad - y };
     };
 
+    const orbMenu = async name => {
+      const phone = name.startsWith("mobile-"), before = page.viewportSize();
+      await page.setViewportSize(phone ? { width:390, height:844 } : { width:1120, height:720 });
+      await page.goto(origin + (phone ? "/m.html" : "/#/today"));
+      if (phone) await page.getByRole("tab", { name: tab("今日", "Today"), exact: true }).click();
+      const launcher = page.locator(phone ? "#m-screen-ai" : "#packAiBtn");
+      await launcher.waitFor();
+      await launcher.hover();
+      await page.mouse.down();
+      const menu = page.locator(".orb-actions");
+      await menu.waitFor();
+      await page.mouse.up();
+      await save(name, page, { clip: await around([menu, launcher]) });
+      await page.keyboard.press("Escape");
+      await page.setViewportSize(before);
+    };
+
     const photos = {
+      "orb-actions": orbMenu,
+      "mobile-orb-actions": orbMenu,
       "chat-diagram": async name => {
         const title = tab("予約管理システム", "Booking system");
         const text = ["```diagram", "title " + title, "layout flow",
@@ -109,6 +128,23 @@ async function run() {
         await diagram.locator(".dg-info").waitFor();
         await page.evaluate(() => document.activeElement?.blur());
         await save(name, diagram);
+      },
+      "chat-approval-web": async name => {
+        const title = tab("利用状況を確認", "Review usage");
+        const url = "https://example.org/usage";
+        await chat({
+          sessions: [{ id: "old", title: "Notes", agent: "claude" }, { id: "web", title, agent: "codex" }],
+          agents: [claude, { ...claude, id: "codex", label: "Codex" }],
+          running: [{ job: "job-web", session: "web", agent: "codex" }],
+          events: { "job-web": [{ k: "approve", id: "w1", agent_label: "Codex", name: "Web", text: url,
+            note: tab("今月の利用状況を確認します。", "Check this month’s usage."), web: { op: "web-open", url } }] },
+        });
+        // The chat may resume on the waiting conversation, where the card is inline.
+        await page.locator(".chat-approval-mark").first().waitFor();
+        await page.evaluate(() => { location.hash = "#/today"; });
+        const card = page.locator("#approvalTray .approve-tray-card").first();
+        await card.locator(".approve-details").waitFor();
+        await save(name, card);
       },
       "chat-running-filter": async name => {
         const cwd = "/example/DayShirube";

@@ -115,7 +115,7 @@ Claude Code のプラン枠で停止したときは、取得できた枠とリ�
 - [大枠・タスク・メンバー](topics/tasks.md)
 - [スキル・ツール・フック](topics/skills.md)
 - [日次ルーティン](topics/daily.md)
-- [計画・予定・bot・時間割・日誌の書式](topics/planning.md)
+- [計画・予定・bot・時間割・昼の組み直し・日誌の書式](topics/planning.md)
 - [資料の編集・メモ帳・議事録](topics/notes.md)
 - [画面・チャット・サーバー](topics/screens.md)
 - [本体の更新・拡張・パック配布・脆弱性](topics/updates.md)

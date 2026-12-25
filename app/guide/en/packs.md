@@ -21,6 +21,8 @@ After setting up a new workspace, you can open **Browser** from the desktop side
 
 After adding **Bookkeeping** (会計帳簿), open it under Records to review journal entries proposed by AI. If your workspace already has a local copy, DayShirube keeps using it.
 
+Add the next three from Community packs under Discover.
+
 **Token review** (トークンの見直し) shows what your AI use would cost and why it grew. **AI lab** (AI 研究室) shows how much of your own time AI work takes. Both read records on this computer; after adding one, ask AI from its screen to collect the numbers.
 
 **Energy map** (エネルギーマップ) shows where energy comes from and where it goes, renewables by town, electricity around the world and wholesale prices, all from public data. After adding it, use the button on its screen to ask AI to download the data.
@@ -31,7 +33,7 @@ Choose one under Discover in [Packs](#/packs) and press **Add**. What you record
 |---|---|
 | Add several at once | **Get all** on a set. You can turn off each pack inside it |
 | Be shown how to use it | **Start with AI** the first time. Later, … → **Start guide** |
-| Ask AI about a pack | The sparkle icon at the bottom right of its screen |
+| Ask AI about a pack | The glowing orb at the bottom right of its screen |
 | Pause it | Turn off its switch in **My Packs** |
 | Stop using it | … → **Remove** in My Packs |
 | Move from your own copy to the standard version | **Use standard version** on the pack’s card. Your records stay, and your copy is kept. If an older copy already occupies the backup location, the switch stops to preserve both copies. |
@@ -61,7 +63,7 @@ To make one yourself, press **Create from this theme** on one you like, change c
 
 ## Change a screen to suit you
 
-1. Press the sparkle icon at the bottom right → … → **Change this screen for me**.
+1. Press the glowing orb at the bottom right → … → **Change this screen for me**.
 2. Write what you want and send it, for example “Show how many replies I’m waiting for at the top.”
 
 Your changes are listed under **My customizations** in [Create](#/packs?tab=create). Turn them off with a switch. They stay when the app is updated.

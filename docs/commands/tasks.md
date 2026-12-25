@@ -13,6 +13,7 @@ python3 tools/tasks.py event import <JSON|-> [--dry]  # 予定のスクショか
 python3 tools/tasks.py overdue                    # 期限を過ぎたタスクと新しい日付の案（docs/data.md「期限超過の振り分け」）
 python3 tools/tasks.py overdue apply --all        # 案のまま反映。個別は apply ID=today|tomorrow|friday|monday|nudge|none|done|dropped|keep|YYYY-MM-DD[:target|:promise] …
 python3 tools/tasks.py plan draft [日付] [--dry]  # ルールで時間割を下書き（既定は翌営業日。普段は serve が棚卸の無い夜・計画の無い朝に自動で。docs/data.md）
+python3 tools/tasks.py plan midday [--done ID …] [--left ID=分 …] [--interrupt 分:種類 …] [--now HH:MM] [--apply]  # 昼に残りの時間割を組み直す（試作。--apply が無ければ案だけ）
 python3 tools/tasks.py quick-review [日付]      # 時間割の棚卸候補を見る（省略時は今日）
 python3 tools/tasks.py quick-review apply DEV-1=done DEV-2=carry --note "準備まで済んだ"  # 棚卸を保存。--date YYYY-MM-DD で3日前まで指定
 python3 tools/tasks.py weekly                   # 今週の週報を作る・自動部分を更新（日付を付けるとその週）
@@ -40,6 +41,27 @@ python3 tools/tasks.py decision missed 7              # 直近7日の log から
 ```
 
 決定を残すと、同じ大枠の似た決定が3件まで表示されます。記録した AI が、無効になるものを `replace` で置き換えます。この仕組みは AI を呼ばず、言葉の重なりで探します。有効な決定は `folder-tasks` が会話の始めに新しい順で渡します（40件・約2,400文字まで）。
+
+### バックログの手入れ案（backlog）
+
+```bash
+python3 tools/tasks.py backlog                             # 長く触っていないタスクの材料と、案の作り方
+python3 tools/tasks.py backlog propose --from <JSON>       # 案を保存（タスクは変えない。- なら標準入力）
+```
+
+選んで反映するのはボードです（[ボード](../screens/board.md)）。
+
+### 登録せずにやった仕事を実績に積む（achieve）
+
+```bash
+python3 tools/tasks.py achieve DEV-1 "一覧を検索できるようにした" --log "名前と日付で絞り込める。試験も追加"
+python3 tools/tasks.py achieve dev "古い画像を片付けた" --log "2GB 空いた" --date 2026-12-20   # 過ぎた日の分
+```
+
+- 1つ目はタスクの ID（同じ大枠に入る）か大枠の `id`・`prefix`。状態が完了、`unplanned: true` のタスクが1件でき、ボードの「実績」と週報の「完了」に「登録なし」と出ます。親タスクは付けません（親の進み具合の分母を変えないため）。
+- 同じ名前のタスクか、前後14日の実績に似た名前があると止まり、その ID を示します。続きなら `worklog <ID>`、別の成果なら `--force` を付けます。
+- 取り消すときは `set-status <ID> dropped`、または画面で「中止」にします。
+- 自動記録（`preferences.auto_worklog`）がオンなら、AI が仕事の区切りで1会話に原則1枚積みます。途中のもの・質問・調査・小さな直しは積みません（`worklog_guidance`）。
 
 ### worklog の結果の見方
 

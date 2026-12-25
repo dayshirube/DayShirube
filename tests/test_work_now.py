@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import ai_history
 import chat_activity
 import spare_queue
 import work_now
@@ -50,6 +51,26 @@ class WorkNowTest(unittest.TestCase):
         active = work_now.snapshot(self.gen, self.noon, manager=manager, queue=queue)["active"]
         self.assertEqual([(r["kind"], r["id"], r["title"], r["started"]) for r in active],
                          [("bot", "morning", "Morning", self.noon), ("spare", "3", "Check the docs", self.noon)])
+
+    def test_links_give_the_task_logged_last_and_follow_changes(self):
+        import json
+        data = self.gen / "data"
+        data.mkdir()
+        (data / "chat_sessions.json").write_text(json.dumps([{"id": "a", "title": "Plan"}, {"id": "b", "title": "x", "custom_title": "Notes"}]), encoding="utf-8")
+        gen = self.gen / ".bridge"
+        gen.mkdir()
+        self.assertEqual(work_now.links(gen, data, self.noon), {})
+
+        def log(key, at, thread, target, kind="worklog", state="success"):
+            with ai_history._db(self.gen) as db, db:
+                db.execute("INSERT INTO events(id, at, body) VALUES (?, ?, ?)",
+                           (key, at, json.dumps({"kind": kind, "state": state, "target": target, "thread": thread})))
+        n = self.noon
+        log("1", n - 50, "a", "T-1"); log("2", n - 40, "a", "T-2"); log("3", n - 30, "a", "T-1")
+        log("4", n - 20, "a", "T-3", state="failed"); log("5", n - 20, None, "T-4"); log("6", n - 9 * 86400, "old", "T-5")
+        self.assertEqual(work_now.links(gen, data, n), {"a": {"task": "T-1", "title": "Plan"}})
+        log("7", n - 10, "b", "T-6")
+        self.assertEqual(work_now.links(gen, data, n)["b"], {"task": "T-6", "title": "Notes"})
 
     def test_spare_queue_lists_what_it_runs(self):
         queue = spare_queue.Spare(self.gen, binaries=None, quotas=None, folders=lambda: [], chats_running=lambda: False)

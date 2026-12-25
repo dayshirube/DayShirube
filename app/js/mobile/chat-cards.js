@@ -99,44 +99,53 @@ const mCards = (() => {
     if (!spec) return false;
     const projects = mobileTaskProjects(), done = applied();
     const rows = spec.items.map((x) => {
-      const task = x.action === "due" ? taskById(x.id) : null, key = chatDelegateId(M.chat.sid || "", "review", JSON.stringify([src, x]));
+      const task = x.action !== "add" ? taskById(x.id) : null, key = chatDelegateId(M.chat.sid || "", "review", JSON.stringify([src, x]));
       const was = done[key], from = String(task?.due || "").slice(0, 10);
-      return { x, key, was, from, off: !!was || (x.action === "due" && (!task || from === x.due)),
-        title: x.action === "due" ? `${x.id} ${task?.title || tr("タスクが見つかりません")}` : x.title };
+      const meeting = chatReview.meetingInfo(x, task, spec.items);
+      return { x, key, was, from, meeting, off: meeting.blocked || !!was || (x.action === "due" && (!task || from === x.due)),
+        title: chatReview.change(x) || x.action === "meeting" ? x.id + " " + x.title : x.action === "due" ? `${x.id} ${task?.title || tr("タスクが見つかりません")}` : x.title };
     });
     el.innerHTML = head(IC.check, tr("選んで反映"), rows.length + tr("件")) + rows.map((r, i) => `<div class="m-card-row${r.was ? " done" : ""}" data-row="${i}">
         <label><input type="checkbox" ${r.off ? "disabled" : ""}><span><b dir="auto">${esc(r.title)}</b>
-          <small>${tr(r.x.action === "due" ? "期限変更" : "追加")} · ${r.x.action === "due" ? `${esc(r.from || "—")} → ${esc(r.x.due)}` : esc(r.x.due || tr("期限なし"))}</small>
+          <small>${chatReview.rowLabel(r.x)}${r.x.action === "due" ? ` · ${esc(r.from || "—")} → ${esc(r.x.due)}` : r.x.action === "add" ? " · " + esc(r.x.due || tr("期限なし")) : ""}</small>
           ${text(r.x.reason) ? `<small dir="auto">${esc(r.x.reason)}</small>` : ""}</span></label>
+        ${r.meeting.html}
         ${r.x.action === "add" && !r.off ? `<select class="m-input" aria-label="${esc(tr("大枠"))}"><option value="">${esc(tr("大枠を選ぶ"))}</option>${projects.map((p) =>
-          `<option value="${esc(p.id)}" ${p.id === r.x.project ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>` : ""}
+          `<option value="${esc(p.id)}" ${p.id === r.x.project ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select><small data-match></small>` : ""}
         <output>${r.was ? esc(`${tr("反映済み")} ${r.was}`) : ""}</output></div>`).join("")
       + `<div class="m-card-acts"><button type="button" class="m-btn" data-go disabled>${tr("選んだ変更を反映")}</button></div>`;
     const go = $("[data-go]", el), at = (i) => $(`[data-row="${i}"]`, el);
-    const picked = () => rows.map((r, i) => ({ ...r, el: at(i) })).filter((r) => $("input", r.el).checked && !$("input", r.el).disabled);
-    const check = () => { const xs = picked(); go.disabled = !xs.length || xs.some((r) => r.x.action === "add" && !$("select", r.el).value); };
+    rows.forEach((r, i) => { r.el = at(i); r.pick = $("select", r.el); });
+    const picked = () => rows.filter((r) => $("input", r.el).checked && !$("input", r.el).disabled);
+    const check = () => {
+      const conflict = chatReview.checkAdds(rows, mobileTaskProjects());
+      const xs = picked();
+      go.disabled = conflict || !xs.length || xs.some(r => r.x.action === "add" && !r.pick.value);
+    };
+    check();
     el.onchange = check;
     go.onclick = async () => {
+      check();
+      if (go.disabled || el.inert) return;
       const batch = picked();
       el.inert = true;
       let latest;
       for (const r of batch) {
         const out = $("output", r.el), { x } = r;
         try {
-          const j = await apiOnce("/api/task", x.action === "add"
-            ? { action: "add", project: $("select", r.el).value, title: x.title.trim(), due: x.due || null, check_duplicate: true }
-            : { action: "update", id: x.id, fields: { due: x.due }, expected_due: r.from || null });
+          const j = await apiOnce("/api/task", chatReview.reviewRequest(r, r.from));
           latest = j.data;
           setApplied(r.key, j.result.id);
           out.textContent = `${tr("反映済み")} ${j.result.id}`;
           r.el.classList.add("done");
           $("input", r.el).checked = false; $("input", r.el).disabled = true;
           $("select", r.el)?.remove();
+          $("[data-match]", r.el)?.remove();
         } catch (err) { out.textContent = tr(err.message); break; }   // keep the rest unsent: the person decides
       }
       el.inert = false;
-      check();
       if (latest) { D = latest; mcache.set("data", D); }
+      check();
     };
   }
 

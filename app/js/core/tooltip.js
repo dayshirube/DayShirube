@@ -159,7 +159,7 @@
   });
   document.addEventListener("focusin", event => {
     const target = event.target;
-    if (!target.matches?.(":focus-visible")) return;
+    if (!target.matches?.(":focus-visible") || target.hasAttribute("data-tip-quiet")) return;
     // A popover can restore focus while the browser is still closing it.
     requestAnimationFrame(() => {
       if (document.activeElement === target && target.matches(":focus-visible")) show(targetFor(target));

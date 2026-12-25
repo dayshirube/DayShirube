@@ -41,66 +41,66 @@ class PackFork(unittest.TestCase):
         self.assertEqual(pack_fork.merge(base, d), full)
 
     def test_editor_fork_keeps_only_diff_and_follows_parent(self):
-        t = theme_editor.load(self.ws, "skin-sumi")["theme"]
+        t = theme_editor.load(self.ws, "skin-aurora")["theme"]
         t["light"]["accent"] = "#2f7a4a"
-        r = theme_editor.save(self.ws, {"base": "skin-sumi", "name": "墨の緑", "theme": t})
+        r = theme_editor.save(self.ws, {"base": "skin-aurora", "name": "オーロラの緑", "theme": t})
         pid = r["id"]
         self.assertEqual(self.read(pid, "theme.yaml"), {"version": 1, "light": {"accent": "#2f7a4a"}})
         based = self.read(pid, "pack.yaml")["based_on"]
-        self.assertEqual((based["id"], based["source"], based["mode"]), ("skin-sumi", "official", "values"))
-        self.assertEqual(based["sha256"], packs.tree_hash(CORE / "packs" / "skin-sumi"))
+        self.assertEqual((based["id"], based["source"], based["mode"]), ("skin-aurora", "official", "values"))
+        self.assertEqual(based["sha256"], packs.tree_hash(CORE / "packs" / "skin-aurora"))
         p = {x["id"]: x for x in r["packs"]}[pid]
-        self.assertEqual((p["error"], p["based_on"]["name"], p["enabled"]), (None, "和紙と墨", True))
+        self.assertEqual((p["error"], p["based_on"]["name"], p["enabled"]), (None, "オーロラ", True))
         css = packs.skin_css(self.ws, pid)
         self.assertIn("--accent: #2f7a4a;", css)
-        self.assertIn("--page: #f3efe6;", css)
+        self.assertIn("--page: #ecf4f7;", css)
         # 直す: 読み込みは元を重ねた見た目、保存は差だけ
         loaded = theme_editor.load(self.ws, pid)
         self.assertTrue(loaded["editable"])
-        self.assertEqual(loaded["theme"]["light"]["page"], "#f3efe6")
+        self.assertEqual(loaded["theme"]["light"]["page"], "#ecf4f7")
         loaded["theme"]["dark"]["accent"] = "#3a9a5c"
-        theme_editor.save(self.ws, {"id": pid, "name": "墨の緑", "theme": loaded["theme"]})
+        theme_editor.save(self.ws, {"id": pid, "name": "オーロラの緑", "theme": loaded["theme"]})
         self.assertEqual(self.read(pid, "theme.yaml"), {"version": 1, "light": {"accent": "#2f7a4a"}, "dark": {"accent": "#3a9a5c"}})
 
     def test_parent_update_flows_into_fork(self):
         # 元を手元に写して、元の色を変える（本体の更新の代わり）
         parent = self.ws / "packs" / "base-skin"
-        shutil.copytree(CORE / "packs" / "skin-sumi", parent)
+        shutil.copytree(CORE / "packs" / "skin-aurora", parent)
         m = yaml.safe_load((parent / "pack.yaml").read_text(encoding="utf-8"))
         m["id"] = "base-skin"
         (parent / "pack.yaml").write_text(yaml.safe_dump(m, allow_unicode=True), encoding="utf-8")
-        d = pack_fork.write_fork(self.ws, "my-sumi", "", "base-skin")
-        self.assertEqual(self.read("my-sumi", "pack.yaml")["based_on"]["source"], "local")
+        d = pack_fork.write_fork(self.ws, "my-aurora", "", "base-skin")
+        self.assertEqual(self.read("my-aurora", "pack.yaml")["based_on"]["source"], "local")
         pack_fork.save_diff(d, pack_fork.merge(pack_fork.theme_raw(parent), {"light": {"accent": "#2f7a4a"}}))
-        self.assertIn("--page: #f3efe6;", theme.css_for(d, "my-sumi"))
+        self.assertIn("--page: #ecf4f7;", theme.css_for(d, "my-aurora"))
         raw = yaml.safe_load((parent / "theme.yaml").read_text(encoding="utf-8"))
         raw["light"]["page"] = "#f6f2ea"
         (parent / "theme.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
         m["version"] = "9.0.0"
         (parent / "pack.yaml").write_text(yaml.safe_dump(m, allow_unicode=True), encoding="utf-8")
-        css = theme.css_for(d, "my-sumi")
+        css = theme.css_for(d, "my-aurora")
         self.assertIn("--page: #f6f2ea;", css, "元の更新は派生にもそのまま効く")
         self.assertIn("--accent: #2f7a4a;", css, "自分で変えたところは残る")
         info = pack_fork.parent_info(d)
-        self.assertEqual((info["version"], info["current"], info["updated"]), ("2.0.0", "9.0.0", True))
+        self.assertEqual((info["version"], info["current"], info["updated"]), ("1.1.0", "9.0.0", True))
         # 切り離す: 今の見た目を全部書き、元の更新にはついていかない
-        pack_fork.detach(self.ws, "my-sumi")
-        self.assertNotIn("based_on", self.read("my-sumi", "pack.yaml"))
-        self.assertEqual(self.read("my-sumi", "theme.yaml")["light"]["page"], "#f6f2ea")
+        pack_fork.detach(self.ws, "my-aurora")
+        self.assertNotIn("based_on", self.read("my-aurora", "pack.yaml"))
+        self.assertEqual(self.read("my-aurora", "theme.yaml")["light"]["page"], "#f6f2ea")
         raw["light"]["page"] = "#ffffff"
         (parent / "theme.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
-        self.assertIn("--page: #f6f2ea;", theme.css_for(d, "my-sumi"))
+        self.assertIn("--page: #f6f2ea;", theme.css_for(d, "my-aurora"))
 
     def test_editor_preserves_upstream_changes_during_a_save(self):
         app = self.ws / "core"
-        parent = app / "packs" / "skin-sumi"
-        shutil.copytree(CORE / "packs" / "skin-sumi", parent)
+        parent = app / "packs" / "skin-aurora"
+        shutil.copytree(CORE / "packs" / "skin-aurora", parent)
         with mock.patch.object(packs, "APP", app):
-            loaded = theme_editor.load(self.ws, "skin-sumi")["theme"]
+            loaded = theme_editor.load(self.ws, "skin-aurora")["theme"]
             updated = pack_fork.merge(loaded, {"light": {"page": "#f6f2ea"}})
             (parent / "theme.yaml").write_text(yaml.safe_dump(updated), encoding="utf-8")
             changed = pack_fork.merge(loaded, {"light": {"accent": "#2f7a4a"}})
-            pid = theme_editor.save(self.ws, {"base": "skin-sumi", "name": "墨の緑",
+            pid = theme_editor.save(self.ws, {"base": "skin-aurora", "name": "オーロラの緑",
                                               "theme": changed, "original": loaded})["id"]
             self.assertEqual(self.read(pid, "theme.yaml"), {"version": 1, "light": {"accent": "#2f7a4a"}})
             self.assertIn("--page: #f6f2ea;", packs.skin_css(self.ws, pid))
@@ -109,18 +109,18 @@ class PackFork(unittest.TestCase):
             updated["dark"]["page"] = "#100e0c"
             (parent / "theme.yaml").write_text(yaml.safe_dump(updated), encoding="utf-8")
             changed = pack_fork.merge(loaded, {"light": {"accent": updated["light"]["accent"]}})
-            theme_editor.save(self.ws, {"id": pid, "name": "墨: 緑", "theme": changed, "original": loaded})
+            theme_editor.save(self.ws, {"id": pid, "name": "オーロラ: 緑", "theme": changed, "original": loaded})
             self.assertEqual(self.read(pid, "theme.yaml"), {"version": 1})
-            self.assertEqual(self.read(pid, "pack.yaml")["name"], "墨: 緑")
+            self.assertEqual(self.read(pid, "pack.yaml")["name"], "オーロラ: 緑")
             self.assertIn("--page: #100e0c;", packs.skin_css(self.ws, pid))
 
     def test_rejects_bad_based_on(self):
         with self.assertRaisesRegex(ValueError, "着せ替えだけ"):
             pack_fork.write_fork(self.ws, "my-cal", "", "calendar")
-        d = pack_fork.write_fork(self.ws, "my-a", "", "skin-sumi")
+        d = pack_fork.write_fork(self.ws, "my-a", "", "skin-aurora")
         m = yaml.safe_load((d / "pack.yaml").read_text(encoding="utf-8"))
-        for based, msg in (({"id": "skin-sumi", "mode": "code"}, "values"), ({"id": "nothing-here"}, "見つかりません"),
-                           ({"id": "skin-sumi", "source": "catalog"}, "source")):
+        for based, msg in (({"id": "skin-aurora", "mode": "code"}, "values"), ({"id": "nothing-here"}, "見つかりません"),
+                           ({"id": "skin-aurora", "source": "catalog"}, "source")):
             m["based_on"] = based
             (d / "pack.yaml").write_text(yaml.safe_dump(m, allow_unicode=True), encoding="utf-8")
             rec = {x["id"]: x for x in packs.list_packs(self.ws)}["my-a"]
@@ -132,14 +132,14 @@ class PackFork(unittest.TestCase):
 
     def test_local_fork_cannot_be_published(self):
         parent = self.ws / "packs" / "base-skin"
-        shutil.copytree(CORE / "packs" / "skin-sumi", parent)
+        shutil.copytree(CORE / "packs" / "skin-aurora", parent)
         m = yaml.safe_load((parent / "pack.yaml").read_text(encoding="utf-8"))
         m["id"] = "base-skin"
         (parent / "pack.yaml").write_text(yaml.safe_dump(m, allow_unicode=True), encoding="utf-8")
-        pack_fork.write_fork(self.ws, "my-sumi", "", "base-skin")
+        pack_fork.write_fork(self.ws, "my-aurora", "", "base-skin")
         with mock.patch.object(pack_publish, "publish_root", return_value=self.ws / ".bridge" / "publish"):
             with self.assertRaisesRegex(ValueError, "detach"):
-                pack_publish.preview(self.ws, "my-sumi")
+                pack_publish.preview(self.ws, "my-aurora")
 
     def test_catalog_fork_distribution_and_updates(self):
         base_catalog = "https://themes.example.com/catalog.json"
@@ -147,7 +147,7 @@ class PackFork(unittest.TestCase):
         decoy_catalog = "https://elsewhere.example.com/catalog.json"
         distribution = self.ws / "distribution"
         base = distribution / "base-skin"
-        shutil.copytree(CORE / "packs" / "skin-sumi", base)
+        shutil.copytree(CORE / "packs" / "skin-aurora", base)
         manifest = pack_fork._manifest(base)
         manifest.update(id="base-skin", version="1.0.0", source_catalog=decoy_catalog, sharing="open")
         (base / "pack.yaml").write_text(yaml.safe_dump(manifest, allow_unicode=True), encoding="utf-8")
@@ -236,7 +236,7 @@ class PackFork(unittest.TestCase):
     def test_catalog_fork_rejects_dependency_with_modified_files(self):
         upstream = self.ws / "upstream"
         parent = upstream / "base-skin"
-        shutil.copytree(CORE / "packs" / "skin-sumi", parent)
+        shutil.copytree(CORE / "packs" / "skin-aurora", parent)
         fields = pack_fork._manifest(parent)
         fields["id"] = parent.name
         (parent / "pack.yaml").write_text(yaml.safe_dump(fields), encoding="utf-8")

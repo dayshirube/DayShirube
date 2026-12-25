@@ -241,6 +241,7 @@ def build_app() -> Path:
                      for x in setup.get("items", []) if x.get("task")}
     people_on = packs.active(ROOT, "people")
     payload = {
+        "backlog_review": backlog_payload(projects),
         "initial_work": {"day": setup.get("day"), "tasks": initial_tasks},
         "generated_at": dt.datetime.now().isoformat(timespec="minutes"),
         "profile": {**_jsonable(profile), "holidays": _screen_holidays(profile)},

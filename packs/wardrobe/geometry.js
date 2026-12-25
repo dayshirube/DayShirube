@@ -55,8 +55,8 @@ window.WardrobeGeometry = (() => {
       if(spec.fold)swell+=spec.fold(a,y);
       const p=[cx+(rx+swell)*u,y,cz+(rz+swell)*v];
       spec.deform?.(p,a);
+      if(spec.head)p.uv=[((a/tau)%1+1)%1,clamp((1-p[1])/spec.head.length,0,1)];
       if(shoulderShift) p[1]+=shoulderShift*bell(y,.799,.044)*clamp(Math.abs(p[0])/.085,0,1);
-      if(spec.head)p.uv=[((a/tau)%1+1)%1,clamp((1-y)/spec.head.length,0,1)];
       if(spec.atlas) {
         const [low,high]=spec.range;
         p.cloth=[((a/tau)%1+1)%1,clamp((high-y)/(high-low||1),0,1)];
@@ -208,7 +208,7 @@ window.WardrobeGeometry = (() => {
     // clipping through the throat or leaving a horizontal edge across the chest.
     const neckRows=[torso(.773,.078,.047,-.004),torso(.799,.071,.044,-.003),
       torso(.817,.055,.038,-.003),torso(.832,.040,.032,-.002),row(.85,.029*neckWidth,.030*profile.neckDepth,0,spine(.85)),
-      row((.85+neckTop)/2,.029*neckWidth,.032*profile.neckDepth,0,.003),row(neckTop,.033*neckWidth,.034*profile.neckDepth,0,.009)];
+      row((.85+neckTop)/2,.029*neckWidth,.032*profile.neckDepth,0,.003),row(neckTop,.031*neckWidth,.029*profile.neckDepth,0,.001)];
     shell(neckRows,skin,{skin:"neck",spacing:.0038,deform:(p,a)=>{
       const v=Math.cos(a),y=p[1];p[2]+=.0025*Math.max(0,v)**13*bell(y,.864,.014);
       p[1]+=.005*Math.max(0,-v)*smooth((y-.835)/.03);
@@ -225,10 +225,20 @@ window.WardrobeGeometry = (() => {
         const [,nx,nz,,cz]=mix(lo,hi,t);
         const [rx,rz,x,z]=head.section(rel,nx,nz);
         const jaw=clamp((rel-.91)/.09,0,1),cap=clamp(rel/.045,0,1);
-        return row(1-length*rel,Math.max(.002,(rx*(1-jaw*.62))*cap),
-          Math.max(.003,(rz*(1-jaw*.50))*cap),x,z+jaw*.013+cz*.13);
+        // The chin keeps the leading edge seen in profile and rounds under only at its
+        // base; the nape side closes in towards the neck.
+        const line=head.leading(rel),edge=z+rz,outline=line===null?edge:edge+(clamp(line-cz*.13,edge-.02,edge+.02)-edge)*smooth((rel-.18)/.14);
+        const front=outline-.026*clamp((rel-.93)/.07,0,1)**3,back=z-rz+rz*.95*jaw;
+        return row(1-length*rel,Math.max(.002,rx*(1-.56*clamp((rel-.80)/.20,0,1)**2.8)*cap),
+          Math.max(.003,(front-back)*.5*cap),x,(front+back)*.5+cz*.13);
       });
     }
+    // The jaw climbs from the chin to below the ear, where the neck comes into view. Behind
+    // the ear the hair hangs down again.
+    const jawLift=(relative,a)=>{
+      const turn=Math.acos(Math.cos(a)),rise=clamp((.93-Math.cos(a))/.86,0,1);
+      return .112*length*rise**2*(1-smooth((turn-1.72)/.50))*smooth((relative-.66)/.34);
+    };
     shell(headRows,(a,y,abs)=>{
       if(y> .965-.057*(1-Math.cos(abs))/2)return [90,75,65];
       return skin;
@@ -236,7 +246,7 @@ window.WardrobeGeometry = (() => {
       const front=Math.max(0,Math.cos(a)),relative=(1-p[1])/length;
       // The photographed side outline includes the nose. Keep its tip, then
       // recede across the cheeks to avoid adding that projection to the whole face.
-      if(head) p[2]+=head.depthOffset(relative,Math.cos(a));
+      if(head) {p[2]+=head.depthOffset(relative,Math.cos(a));p[0]*=head.lateral(relative,a);p[1]+=jawLift(relative,a);}
       else p[2]+=.014*Math.exp(-((relative-.59)**2)/.006)*front**46+.002*Math.exp(-((relative-.80)**2)/.003)*front**15;
     }});
     // The weight is on the rear leg. The forward foot, free knee and opposing
@@ -256,12 +266,12 @@ window.WardrobeGeometry = (() => {
       return row(y,w*(1+(hips-1)*(.31+.69*upper)),d*(1+(hipDepth-1)*(.37+.63*upper)),x,base+z);
     }
     const spread=profile.armSpread;
-    const armPlacement=[.395,spread.palm,.49,spread.wrist,.615,spread.elbow,.68,spread.bicep,.773,1];
+    const armPlacement=[.395,spread.palm,.49,spread.wrist,.615,spread.elbow,.68,spread.bicep,.765,1-(1-spread.bicep)*.4,.812,1];
     const armWidth=[.464,profile.wristWidth,.55,profile.forearmWidth,.672,profile.upperArmWidth,.769,profile.upperArmWidth,.817,shoulders];
     const upperDepth=profile.armDepth??profile.upperArmWidth, lowerDepth=profile.forearmDepth??profile.forearmWidth;
     const armThickness=[.464,profile.wristWidth,.55,lowerDepth,.675,upperDepth,.77,upperDepth,.817,1];
     function armCenter(y,side) {
-      const x=interpKey([.38,.159,.465,.160,.54,.153,.608,.139,.70,.127,.764,.112,.788,.102,.803,.092,.819,.078],y);
+      const x=interpKey([.38,.159,.465,.160,.54,.153,.608,.139,.70,.127,.764,.110,.788,.104,.803,.097,.819,.087],y);
       const elbow=-.031*bell(y,.594,.081);
       const swing=side*(.003+.028*(1-smooth((y-.427)/.37)));
       const forward=.019*(1-smooth((y-.455)/.13));
@@ -346,7 +356,7 @@ window.WardrobeGeometry = (() => {
         arm(.812,s,.010,.016),arm(.818,s,.0018,.003)];
       const visibleArm=nakedArm.filter(r=>r[0]<armLimit);
       if(armLimit<nakedArm.at(-1)[0])visibleArm.push(at(nakedArm,armLimit));
-      shell(visibleArm,skin,{skin:"arm",side:s,spacing:.007,deform:(p,a)=>capSlope(p,a,s,.010)});
+      shell(visibleArm,skin,{skin:"arm",side:s,spacing:.007,deform:(p,a)=>capSlope(p,a,s,.006)});
       hand(s);
       const nakedLeg=[legRow(.018,.02,.028,s,.005),legRow(.05,.017,.020,s),legRow(.087,.0178,.022,s),
         legRow(.122,.021,.029,s,-.003),legRow(.164,.029,.039,s,-.006),legRow(.193,.032,.041,s,-.006),
@@ -379,19 +389,35 @@ window.WardrobeGeometry = (() => {
     const bottomColor=itemColor(bottoms,stone);
     if(skirt) {
       const rows=[torso(.245,.150,.102),torso(.324,.144,.098),torso(.412,.132,.091),torso(.475,.116,.085),
-        torso(.521,.108,.080),torso(.545,.103,.076),torso(.579,.087,.064)];
+        torso(.512,.105,.077),torso(.530,.099,.072),torso(.579,.084,.062)];
       shell(rows,cloth(bottoms,stone,.245,.579,"skirt"),{atlas:materialFor(bottoms,"skirt"),spacing:.008,hem:true,
         fold:(a,y)=>.0053*(1-smooth((y-.28)/.26))*(Math.cos(9*a+1.1*y)+.44*Math.sin(5*a-2.7*y)),
         deform:(p,a)=>{const t=1-smooth((p[1]-.25)/.20);p[1]+=.0045*t*Math.cos(5*a-.7);p[2]+=.01*t*Math.cos(a-.4);}});
     } else if(bottoms || !dress) {
       const wide=/ワイド|タック|wide|pleat/i.test(bottoms?.name||""),hem=short ? .322:.034;
+      const rise=[torso(.450,.107,.066),torso(.471,.108,.069,-.003),torso(.491,.107,.075,-.005),
+        torso(.514,.102,.077,-.005),torso(.535,.097,.072,-.002),torso(.561,.090,.066),torso(.581,.086,.063)];
+      const seat=(p,a)=>{
+        const back=Math.max(0,-Math.cos(a)),y=p[1];
+        p[2]+=-.0063*(1-back**55)*back*bell(y,.512,.036)+.0027*back**45*bell(y,.515,.052);
+      };
+      // Above the crotch each leg opens out into its half of the hips. The leg cloth
+      // reaches under the top's hem, so no panel edge crosses the front.
+      const intoHips=(p,a,s)=>{
+        const t=smooth((p[1]-.446)/.052);
+        if(!t)return;
+        const [y,w,d,cx,cz]=at(rise,p[1]),u=(Math.sin(a)*s+1)/2,front=Math.cos(a)<0 ? -1:1;
+        const hip=[cx+w*u*s,y,cz+d*Math.sqrt(1-u*u)*front];
+        seat(hip,Math.atan2(u*s,Math.sqrt(1-u*u)*front));
+        p[0]+=t*(hip[0]-p[0]);p[2]+=t*(hip[2]-p[2]);
+      };
       for(const s of [-1,1]) {
         const w=wide ? .004:.000, leg=(y,x,z,off=0)=>legRow(y,x,z,s,off);
         const all=[leg(.034,.032+w,.041,.008),leg(.040,.033+w,.043,.008),leg(.046,.034+w,.044,.006),leg(.055,.033+w,.043,.004),
           leg(.068,.0345+w,.042,.003),leg(.081,.033+w,.039),leg(.115,.032+w,.039),leg(.177,.035+w,.043,-.004),
           leg(.217,.034+w,.043,-.004),leg(.248,.033+w,.039,-.001),leg(.27,.034+w,.04,.003),
           leg(.287,.035+w,.041,.005),leg(.322,.039+w,.047,.003),leg(.363,.045+w,.055),
-          leg(.409,.052+w,.062),leg(.450,.057,.066,-.001),leg(.476,.053,.058,-.002),leg(.499,.043,.046,-.003),leg(.516,.026,.031,-.004)];
+          leg(.409,.052+w,.062),leg(.450,.057,.066,-.001),leg(.524,.057,.066,-.003)];
         const rows=all.filter(r=>r[0]>=hem),hue=cloth(bottoms,stone,hem,.51,"leg",s);
         const knee=.259+(s>0 ? .004:-.006);
         const crease=(a,y)=>{
@@ -405,26 +431,21 @@ window.WardrobeGeometry = (() => {
         shell(rows,(a,y,abs)=>{const c=hue(a,y);return Math.abs(abs-Math.PI/2)<.055||y<hem+.003?darken(c,.89):c;},
           {atlas:materialFor(bottoms,"leg",s),side:s,spacing:.006,hem:true,fold:crease,deform:(p,a)=>{
             p[1]+=(short ? .0038:.0054)*Math.cos(a+s*.4)*(1-smooth((p[1]-hem)/.039));
+            intoHips(p,a,s);
           }});
       }
-      const rise=[torso(.456,.078,.056),torso(.471,.095,.067,-.004),torso(.491,.105,.076,-.006),
-        torso(.514,.108,.081,-.005),torso(.535,.104,.076,-.002),torso(.561,.094,.068),torso(.581,.087,.064)];
-      if(!dress)shell(rise,cloth(bottoms,stone,.456,.581,"pelvis"),{atlas:materialFor(bottoms,"pelvis"),spacing:.006,
-        deform:(p,a)=>{
-          const front=Math.cos(a),inner=1-Math.abs(Math.sin(a)),y=p[1];
-          p[1]+=.028*(1-inner**2)*(1-smooth((y-.456)/.048));
-          p[2]-=.0063*(1-Math.max(0,-front)**55)*Math.max(0,-front)*bell(y,.512,.036);
-          p[2]+=.0027*Math.max(0,-front)**45*bell(y,.515,.052);
-        }});
+      // The waist sits just inside the leg cloth until the top's hem covers both.
+      const waistRows=[.512,.524,.535,.561,.581].map(y=>{const r=at(rise,y);if(y<.53){r[1]-=.002;r[2]-=.002;}return r;});
+      if(!dress)shell(waistRows,cloth(bottoms,stone,.512,.581,"pelvis"),{atlas:materialFor(bottoms,"pelvis"),range:[.456,.581],spacing:.006,deform:seat});
     }
     const belt=[torso(.565,.094,.069,-.001),torso(.568,.0945,.0695,-.001),torso(.578,.091,.067),torso(.581,.089,.066)];
     if(!dress)shell(belt,darken(bottomColor,.86),{atlas:materialFor(bottoms,"belt"),spacing:.003,kind:"trim"});
 
-    const mainRows=[torso(hem,dress ? .151:.105,dress ? .106:.078,-.001)];
+    const mainRows=[torso(hem,dress ? .151:.109,dress ? .106:.081,-.001)];
     if(dress)mainRows.push(torso(.397,.135,.094),torso(.477,.114,.086));
-    mainRows.push(torso(.535,.106,.079),torso(.572,.098,.072),torso(.62,.089,.067),torso(.669,.095,.068),
-      torso(.714,.106,.075),torso(.75,.111,.077),torso(.777,.113,.071),torso(.794,.110,.062),
-      torso(.81,.098,.054),torso(.823,.074,.046),torso(.836,.053,.041),torso(.847,.038,.035));
+    mainRows.push(torso(.535,.107,.080),torso(.572,.098,.072),torso(.62,.089,.067),torso(.669,.095,.068),
+      torso(.714,.106,.075),torso(.75,.111,.077),torso(.777,.113,.071),torso(.794,.112,.062),
+      torso(.81,.106,.054),torso(.823,.087,.046),torso(.836,.059,.041),torso(.847,.038,.035));
     const patterned=!!textiles[upper?.id]?.frontDetails;
     const collared=!!(top&&!dress&&/シャツ|オックスフォード|ブラウス|shirt|oxford|blouse/i.test(top.name)&&!/Tシャツ|Ｔシャツ|T-shirt/i.test(top.name));
     const throat=vOpening(mainRows,.819,.848,.0185*shoulders);
@@ -450,8 +471,8 @@ window.WardrobeGeometry = (() => {
         const all=[limb(.461,.0187,.0216),limb(.467,.0208,.0235),limb(.482,.023,.026),limb(.495,.0261,.0303),
           limb(.52,.0258,.032),limb(.553,.0285,.034),limb(.584,.0267,.0325),limb(.611,.026,.03),
           limb(.65,.0284,.0334),limb(.682,.0313,.0366),limb(.697,.0328,.0394),limb(.728,.0345,.041),
-          limb(.755,.0357,.0425),limb(.777,.0344,.041),limb(.792,.029,.0377),limb(.806,.023,.031),
-          limb(.817,.012,.020),limb(.822,.003,.006)];
+          limb(.755,.0350,.0425),limb(.777,.0335,.041),limb(.792,.030,.0377),limb(.806,.0245,.031),
+          limb(.817,.0155,.020),limb(.823,.004,.006)];
         const rows=[at(all,end),...all.filter(r=>r[0]>end)],low=end;
         const atlas=materialFor(item,"sleeve",s),hue=cloth(item,linen,low,.813,"sleeve",s);
         const wrinkles=(a,y)=>{
@@ -463,7 +484,7 @@ window.WardrobeGeometry = (() => {
         };
         shell(rows,hue,{atlas,spacing:.005,hem:true,fold:wrinkles,deform:(p,a)=>{
           p[1]+=.0037*Math.sin(a)*s*(1-smooth((p[1]-low)/.03));p[1]+=.0023*s*bell(p[1],.78,.046);
-          capSlope(p,a,s,.015);
+          capSlope(p,a,s,.007);
         }});
         const cuffHeight=long ? .020:clamp(.008+.022*(.70-low),.007,.015);
         const cuff=[0,.002,cuffHeight-.002,cuffHeight].map((dy,i)=>{
@@ -483,8 +504,8 @@ window.WardrobeGeometry = (() => {
       if(coat)rows.push(torso(.423,.132,.103,-.003),torso(.486,.125,.097,-.003));
       rows.push(torso(.527,.117,.093,-.002),torso(.567,.111,.084),torso(.612,.102,.080),
         torso(.668,.105,.081),torso(.723,.116,.086),torso(.759,.12,.085),
-        torso(.783,.120,.077),torso(.798,.114,.068),torso(.810,.103,.061),torso(.823,.084,.053),
-        torso(.836,.060,.046),torso(.849,.042,.038));
+        torso(.783,.120,.077),torso(.798,.114,.068),torso(.810,.112,.061),torso(.823,.095,.053),
+        torso(.836,.066,.046),torso(.849,.042,.038));
       // A woven outer panel spans the space under the ribs. Its front and back
       // fall independently between the upper chest and the hem, with room for
       // the wearer's actual hip, belly and bust wherever they meet the cloth.

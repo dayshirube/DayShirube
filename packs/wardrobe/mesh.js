@@ -105,7 +105,7 @@ window.WardrobeMesh = (() => {
   }
   function rasterizer() {
     const layer=document.createElement("canvas"), output=layer.getContext("2d");
-    let buffer,depth,owner,screen=new Float32Array(0),headWeights=new Float32Array(0);
+    let buffer,depth,owner,screen=new Float32Array(0);
     return function drawBody(ctx,mesh,c,s,scale,cx,floor,density,angle,pitch,head,moving) {
       // Keep the silhouette supersampled while turning; settle to full display detail.
       const upscale=moving ? Math.min(1.35,570/scale) : Math.min(Math.max(1.5,density),940/scale);
@@ -116,20 +116,11 @@ window.WardrobeMesh = (() => {
         buffer=output.createImageData(w,h);depth=new Float32Array(w*h);owner=new Uint16Array(w*h);
       }
       const pixels=buffer.data;pixels.fill(0);depth.fill(-Infinity);owner.fill(0);
-      const viewAngle=((angle%360)+360)%360/90, cardinal=Math.floor(viewAngle);
-      const firstView=head?.layers[cardinal], nextView=head?.layers[(cardinal+1)%4];
-      let blend=nextView===firstView ? 0 : viewAngle-cardinal;blend=blend*blend*(3-2*blend);
-      // A cheek photographed edge-on should not place a second eye over the
-      // frontal photograph. Weight adjacent views by the local surface angle too.
-      if(firstView && blend>0) {
-        if(headWeights.length!==head.w)headWeights=new Float32Array(head.w);
-        for(let i=0;i<head.w;i++) {
-          const dir=i*tau/head.w+cardinal*Math.PI*.5;
-          const frontCos=Math.max(0,Math.cos(dir)),nextCos=Math.max(0,-Math.sin(dir));
-          const wa=(1-blend)*(.018+frontCos**3),wb=blend*(.018+nextCos**3);
-          headWeights[i]=wb/(wa+wb);
-        }
-      }
+      // The profile photograph takes over just before the side view. Both show an eye, so
+      // the exchange is kept to a few degrees and a still picture only ever uses one of them.
+      const turn=((angle%360)+360)%360, fromFront=Math.min(turn,360-turn);
+      const firstView=head?.layers[0], nextView=head?.layers[turn<180?1:3];
+      let blend=nextView===firstView ? 0 : moving ? clamp((fromFront-68)/6,0,1) : +(fromFront>71);blend=blend*blend*(3-2*blend);
       const elevation=pitch*Math.PI/180,ct=Math.cos(elevation),st=Math.sin(elevation);
       const stride=7, count=mesh.vertices.length;
       if(screen.length<count*stride)screen=new Float32Array(count*stride);
@@ -195,7 +186,7 @@ window.WardrobeMesh = (() => {
               const diffuse=t*screen[a+3]+u*screen[b+3]+v*screen[d+3];
               // Face and fabric photographs retain their native fine-scale contrast.
               const light=1+(diffuse-.95)*(portrait ? .36 : .74);
-              const viewWeight=portrait && blend>0 ? headWeights[x0] : 0;
+              const viewWeight=portrait ? blend : 0;
               for(let k=0;k<3;k++) {
                 let rgb=bilinear(bytes,p00,p10,p01,p11,kx,ky,k);
                 if(viewWeight)rgb+=(bilinear(nextView,p00,p10,p01,p11,kx,ky,k)-rgb)*viewWeight;

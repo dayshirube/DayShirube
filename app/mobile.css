@@ -41,7 +41,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 #m-view { padding: calc(14px + env(safe-area-inset-top)) 14px calc(var(--bottom) + 20px); max-width: 640px; margin: 0 auto; }
 #m-screen-ai { position: fixed; z-index: 21; right: 14px; bottom: calc(var(--bottom) + 8px);
-  width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--accent); box-shadow: var(--shadow-lg); }
+  width: 44px; height: 44px; grid-template-columns: 1fr; border-radius: 50%; background: transparent; box-shadow: none; }
 #m-screen-ai[hidden] { display: none; }
 body:has(#m-screen-ai:not([hidden])) #m-view:not(.m-pack-view) { padding-bottom: calc(var(--bottom) + 60px); }
 body:has(#m-screen-ai:not([hidden])) .m-pad { bottom: max(calc(var(--bottom) + 60px), calc(var(--kb, 0px) + 8px)); }

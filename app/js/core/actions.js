@@ -93,10 +93,10 @@ function editOffToast() {
   toast(tr("編集モードがオフです"), "warn", { label: tr("オンにする"), lead: I.edit, run: toggleEdit });
 }
 // 状態を変える。成功したら true。待ち・中止は理由を聞く
-async function changeStatus(id, to, { silent = false } = {}) {
+async function changeStatus(id, to, { silent = false, nextUp = false } = {}) {
   const t = BY_ID[id]; if (!t || t.status === to) return false;
   if (!EDIT) { editOffToast(); return false; }
-  const body = { id, status: to };
+  const body = { id, status: to, ...(nextUp ? { next_up: true } : {}) };
   if (to === "waiting") {
     const v = await ask({ title: tr("{0} を「待ち」に", { 0: id }), label: tr("誰の・何を待っていますか"), value: t.waiting_for || "", placeholder: tr("例: 田中さんの資料レビューの返事"), ok: tr("待ちにする"), required: true });
     if (v == null) return false; body.waiting_for = v;
@@ -126,6 +126,7 @@ function taskDlg(t) {
     const dlg = document.createElement("dialog"); dlg.className = "ask tl-dlg";
     dlg.innerHTML = `<form method="dialog">
       <h3>${isNew ? tr("タスクを追加") : tr("{0} を編集", { 0: esc(t.id) })}</h3>
+      <label>${tr("担当")}<input name="assignee" maxlength="100" value="${esc(t?.assignee || "")}"></label>
       <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
       ${isNew ? `<label>${tr("大枠")}<select name="project">${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === defProj ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
       <div class="row2 task-terms"><div class="ask-field">${tr("期限")}<div class="task-due"><input type="date" aria-label="${tr("期限")}" name="due" value="${esc(t?.due ? String(t.due).slice(0, 10) : "")}"></div></div><div class="ask-field">${tr("見積（残り・時間）")}${DSUI.stepper({ name: "estimate_h", value: t?.estimate_h ?? "", min: 0, max: 999, step: 0.25, unit: tr("時間"), placeholder: "1.5", label: tr("見積（残り・時間）") })}</div></div>
@@ -148,6 +149,7 @@ function taskDlg(t) {
     f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && !e.isComposing) { e.preventDefault(); $("button[value=ok]", dlg).click(); } });
     dlg.addEventListener("close", () => {
       const v = dlg.returnValue === "ok" ? { title: f.title.value.trim(), due: f.due.value || null, estimate_h: f.estimate_h.value === "" ? null : +f.estimate_h.value, priority: f.priority.value, next_action: f.next_action.value.trim(), due_type: f.due_target.checked ? "target" : null } : null;
+      if (v && f.assignee.value.trim() !== (t?.assignee || "")) v.assignee = f.assignee.value.trim();
       if (v && f.project) v.project = f.project.value;
       if (v && f.waiting_for) v.waiting_for = f.waiting_for.value.trim();
       dlg.remove(); resolve(v);
@@ -221,7 +223,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!EDIT || e.button !== 0) return;
   const card = e.target.closest(".board .b-card");
   if (!card || e.target.closest("[data-tick], [data-person], a, button")) return;
-  drag = { card, id: card.dataset.task, from: card.dataset.status, x0: e.clientX, y0: e.clientY, on: false };
+  drag = { card, id: card.dataset.task, from: card.closest("[data-col]")?.dataset.col || card.dataset.status, x0: e.clientX, y0: e.clientY, on: false };
 });
 document.addEventListener("pointermove", (e) => {
   if (!drag) return;
@@ -255,7 +257,7 @@ const endDrag = async (e, cancel = false) => {
   // 落とした列へ吸い込まれる
   const list = $(".b-list", col) || col; const lr = list.getBoundingClientRect();
   d.ghost.classList.add("landing"); d.ghost.style.transform = `translate(${lr.left - d.rect.left}px, ${lr.top - d.rect.top}px) scale(.96)`; d.ghost.style.opacity = to === "dropped" ? "0" : "";
-  const ok = await changeStatus(d.id, to);
+  const ok = await moveBoardCard(d.id, to);
   if (ok) { d.ghost.remove(); } else { d.ghost.classList.remove("landing"); back(); }
 };
 document.addEventListener("pointerup", (e) => endDrag(e));

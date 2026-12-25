@@ -28,7 +28,7 @@ def _progress(result, *, summary=False):
         key = event.get("id")
         if kind == "approve":
             card = {field: event.get(field, "") for field in ("id", "name", "summary", "text")}
-            card.update({field: event[field] for field in ("effects", "note", "facts", "unsandboxed", "outside", "key_files") if event.get(field)})
+            card.update({field: event[field] for field in ("effects", "note", "facts", "unsandboxed", "outside", "key_files", "agent_label", "web") if event.get(field)})
             approvals[key] = card
         elif kind == "approved":
             approvals.pop(key, None)

@@ -310,6 +310,7 @@ function resume(run) {
     const k = M.msgs.map((m) => m.role).lastIndexOf("user"); if (k >= 0) M.msgs.length = k + 1;
   }
   M.run = { job: run.job, started: Date.parse(run.started || "") || Date.now(), phase: "think", queue: [], replay: true };
+  if (M.tab !== "chat") mScreenAiStatus();
   M.job = run.job; M.next = run.replay_since ?? 0; poll();
 }
 // 画面から新しい相談を始めても、元の会話へ戻ればその入力を続けられる。
@@ -324,7 +325,6 @@ function mSwapChatDraft(sid) {
   mobileChatDrafts.delete(sid || null);
 }
 
-// 別の会話に移る。今の会話の返事が動いていても、サーバーでは続く（戻ってきたら拾い直す）。送信待ちは入力欄に戻す
 async function openSession(sid) {
   detach();
   mSwapChatDraft(sid);
@@ -343,13 +343,64 @@ async function openSession(sid) {
   if (M.tab === "chat") { render(); scrollEnd(); }
   markReviewRead(sid);
 }
+// One utterance in the new screen draft. Discard late callbacks after leaving or sending it.
+let mDictation;
+function mCancelDictation() { mDictation?.cancel(); }
+function mDictate() {
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Speech || !$("#m-chat-in")) return toast(tr("キーボードの音声入力をお使いください"));
+  const stop = document.createElement("button");
+  stop.type = "button";
+  stop.className = "orb-voice-stop";
+  stop.innerHTML = I.mic;
+  stop.append(tr("音声入力を止める"));
+  const finish = () => {
+    stop.remove();
+    mDictation = null;
+    document.removeEventListener("visibilitychange", cancel);
+    window.removeEventListener("pagehide", cancel);
+  };
+  let rec;
+  function cancel() {
+    finish();
+    rec.onend = rec.onresult = rec.onerror = null;
+    rec.abort();
+  }
+  try {
+    rec = new Speech();
+    rec.lang = uiLocale();
+    rec.onresult = event => {
+      const text = event.results[0]?.[0]?.transcript;
+      const box = $("#m-chat-in");
+      if (!text || M.tab !== "chat" || M.chat.sid || !box) return;
+      box.value += text;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      box.setSelectionRange(box.value.length, box.value.length);
+    };
+    rec.onerror = e => toast(tr("音声入力のエラー: {error}", { error: e.error }), { err: true });
+    rec.onend = finish;
+    stop.onclick = () => rec.stop();
+    $(".m-chat-bar").prepend(stop);
+    mDictation = { stop, cancel };
+    document.addEventListener("visibilitychange", cancel);
+    window.addEventListener("pagehide", cancel);
+    rec.start();
+  } catch (e) {
+    finish();
+    toast(tr("音声入力を始められませんでした: {error}", { error: e.message }), { err: true });
+  }
+}
+
+// Leave the server job running and return queued messages to this draft.
 function detach() {
+  mCancelDictation();
   const r = M.run; if (!r) return;
   if (r.queue.length) { M.chatText = [M.chatText, ...r.queue.map((x) => attachSplit(x.text).body)].filter((part) => part.trim()).join("\n\n"); M.files = [...M.files, ...r.queue.flatMap((x) => x.files || [])]; M.imgs = [...M.imgs, ...r.queue.flatMap((x) => x.imgs)].slice(0, IMG_MAX); }
   M.run = null; M.job = null; M.msgs.forEach((m) => { m.live = false; m.shown = null; });
 }
 // 返事の途中なら送信待ちに入れる（返事が終わったら、まとめて1通で送る）
 async function sendChat(override) {
+  mCancelDictation();
   let box = $("#m-chat-in"), raw = override ?? box?.value ?? "";
   if (override == null && raw && (secretScan(raw).length || secretMaybe(raw).length)) {   // ask first (core/secret-scan.js)
     const sid = M.chat.sid;
@@ -376,6 +427,7 @@ async function send(text, imgs) {
   M.msgs.push({ role: "ai", text: "", live: true, shown: typeOn() ? 0 : null });
   M.run = { job: null, started: Date.now(), phase: "start", queue: [] }; M.job = "pending";
   if (M.tab === "chat") { render(); scrollEnd(); }
+  else mScreenAiStatus();
   try {
     const j = await claudePaygSend(() => api("/api/chat", { message: text || tr("この画像を見てください"), request_id: M.chat.agent === "bridge-ai" ? aiRequestId() : undefined,
       session: M.chat.sid, agent: M.chat.agent, mode: "safe", effort: curEffort() || undefined, service_tier: curSpeed() || undefined, model: curModel() || undefined,
@@ -391,7 +443,7 @@ async function send(text, imgs) {
 const liveMsg = () => { let m = M.msgs[M.msgs.length - 1]; if (!m || m.role !== "ai" || !m.live) { m = { role: "ai", text: "", live: true, shown: typeOn() && !M.run?.replay ? 0 : null }; M.msgs.push(m); } return m; };
 async function poll() {
   const r = M.run; if (!r?.job) return;
-  let changed = false, done = false;
+  let changed = false, done = false, reply = false, approvalChanged = false;
   try {
     const j = await api(`/api/chat?job=${encodeURIComponent(r.job)}&since=${M.next}`);
     if (M.run !== r) return;   // 別の会話に移った
@@ -427,8 +479,9 @@ async function poll() {
         M.msgs.push({ role: "image", paths: e.paths });
       }
       else if (e.k === "toolerr") M.msgs.push({ role: "err", text: chatFailureText(e) });
-      else if (e.k === "approve" || e.k === "approved") mchatApproveEvent(e);   // 承認カード（chat-approve.js）
+      else if (e.k === "approve" || e.k === "approved") { mchatApproveEvent(e); approvalChanged = true; }
       else if (e.k === "done") {
+        reply = e.ok === true && !e.stopped;
         const m = M.msgs[M.msgs.length - 1]; if (m?.live && !m.text) M.msgs.pop();
         M.msgs.forEach((x) => (x.live = false));
         if (e.stopped) M.msgs.push({ role: "meta", text: tr("返事を中断しました") });
@@ -441,6 +494,7 @@ async function poll() {
     done = !!j.done;
   } catch (e) { if (M.run !== r) return; M.msgs.forEach((x) => (x.live = false)); M.msgs.push({ role: "err", text: e.message }); done = true; }
   if (done) finish(r);
+  if (M.tab !== "chat" && (approvalChanged || done)) mScreenAiStatus(done && reply);
   if (changed) typeKick();
   if (M.tab === "chat") { const end = nearEnd(); paintLog(); paintStatus(); if (end) scrollEnd(); }
   if (!done) setTimeout(poll, 500);
@@ -450,7 +504,11 @@ function finish(r) {
   if (M.chat.sid) delete reviewReadAt[M.chat.sid];   // 新しい返事。次に見たときに外す
   if (M.tab === "chat" && M.chat.sid) markReviewRead(M.chat.sid); else loadReviewCount(true);   // 見ている間に届いた返事は読んだことにする
   if (M.chat.sid) loadMeta(M.chat.sid);   // 送ったのでキャッシュが延び、会話も長くなった
-  if (M.tab !== "chat") { M.unread = true; toast(tr("チャットの返事が届きました"), { label: tr("開く"), run: () => { M.tab = "chat"; M.unread = false; localStorage.setItem("m-tab", "chat"); render(); scrollEnd(); } }); }
+  if (M.tab !== "chat") {
+    M.unread = true;
+    toast(tr("チャットの返事が届きました"), { label: tr("開く"), run: () => { mSwitchTab("chat"); scrollEnd(); } });
+    orbChat.hint(mScreenAi, $("#m-toast"));
+  }
   if (r.queue.length) {   // 送信待ちを、まとめて1通で送る
     const text = r.queue.map((x) => x.text).filter(Boolean).join("\n\n"), imgs = r.queue.flatMap((x) => x.imgs).slice(0, IMG_MAX);
     setTimeout(() => send(text, imgs), 0);

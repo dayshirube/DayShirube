@@ -61,7 +61,9 @@ const launchChromium = require('./browser-launch.cjs');
     let releaseCatalog;
     let failNextCatalog = false;
     const catalogReady = new Promise(resolve => { releaseCatalog = resolve; });
-    await page.route('**/api/pack-catalog', async request => {
+    const asked = [];   // whether each read says that the person asked for it (?asked=1)
+    await page.route(url => url.pathname === '/api/pack-catalog', async request => {
+      asked.push(new URL(request.request().url()).searchParams.get('asked') === '1');
       await catalogReady;
       if (failNextCatalog) {
         failNextCatalog = false;
@@ -105,6 +107,7 @@ const launchChromium = require('./browser-launch.cjs');
     await retry.click();
     await retry.waitFor({ state: 'detached' });
     assert.equal(await reading.isVisible(), true);
+    assert.deepEqual(asked.slice(-2), [false, true], 'only the retry button counts as asked');
     assert.deepEqual(errors, []);
     console.log('ok pack-doc');
   } finally { await browser.close(); }

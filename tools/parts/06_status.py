@@ -174,7 +174,7 @@ def undo(token: str, fallback: dict | None = None) -> dict:
 
 
 def set_status(task_id: str, status: str, note: str = "", waiting_for: str | None = None,
-               revert: dict | None = None, req_marker: str | None = None) -> dict:
+               revert: dict | None = None, req_marker: str | None = None, next_up: bool = False) -> dict:
     """タスクの status を書き換える。コメントや書式は保ったまま、該当行だけ直す。
     revert={last_touched, waiting_for} のときは「元に戻す」: 直前のボード操作ログを消して値を戻す。"""
     if status not in STATUSES:
@@ -189,6 +189,11 @@ def set_status(task_id: str, status: str, note: str = "", waiting_for: str | Non
     old = next(t for t in target["tasks"] if t.get("id") == task_id)
     today = dt.date.today().isoformat()
     e += _set_field(lines, s, e, ind, "status", status)
+    # The pick for the board's "next" column only means something while the task is todo
+    if status == "todo" and next_up:
+        e += _set_field(lines, s, e, ind, "next_up", "true")
+    elif old.get("next_up") is not None and status != old.get("status"):
+        e += _del_field(lines, s, e, ind, "next_up")
     if revert is not None:
         if revert.get("last_touched"):
             e += _set_field(lines, s, e, ind, "last_touched", revert["last_touched"])

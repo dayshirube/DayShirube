@@ -41,12 +41,18 @@ The screens you use most are at the bottom. Choose up to five in More → **Edit
 | Documents | Read documents in your registered folders (edit them on your PC) |
 | Chat | Talk to AI, or continue a chat you started on your PC |
 
-- Ask AI about the screen you’re viewing with the sparkle icon at the bottom right.
+- Ask AI about the screen you’re viewing with the glowing orb at the bottom right. On devices that support drag and drop, drop text or files onto the orb to prepare a draft. Review it before sending.
+- Press and hold the orb for voice input, questions about this screen, or recent conversations. If your browser doesn’t support voice input, use keyboard dictation.
+- Choose **Select part of the screen** and tap a button or heading to draft a question without activating the item. Inside a pack, the draft includes the screen name and position. Review it before sending.
+- The orb picks up your skin or accent color and moves up to make room for buttons.
+- The orb shows new reply alerts and the start time of meetings announced on your computer.
 - Cards in the AI’s replies work on the phone too: ask another AI, choose tasks to add or due dates to change, read the original record behind a decision, try out a block running over, and view maps. Saving the schedule and lighting up places on the screen are done on the PC.
 - In a chat, press the speaker under the latest reply to get a two or three sentence summary so far, shown and read aloud. If your phone has no suitable voice, only the text appears. Each summary uses a little of your AI allowance.
 - Press the pencil on an attached photo to hide parts of it or draw on it.
 
 ![The Today tab on a phone](images/mobile.png)
+
+![Menu shown when you press and hold the orb](images/mobile-orb-actions.png)
 
 ![Reviewing today’s tasks on a phone](images/quick-review.png)
 

@@ -42,7 +42,7 @@ function writeExtension(ws, id, files) {
   try {
     fs.cpSync(path.join(app, "template/workspace"), ws, {recursive: true});
     fs.mkdirSync(testHome);
-    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({installed_official: ["skin-sumi"], enabled: [], catalogs: []}));
+    fs.writeFileSync(path.join(ws, "data/packs.yaml"), JSON.stringify({installed_official: ["skin-aurora"], enabled: [], catalogs: []}));
     writeExtension(ws, "today-note", {
       "extension.yaml": "id: today-note\nname: 今日のひとこと\ndescription: " + "長い説明が続きます。".repeat(60) + "\nscripts: [main.js]\nstyles: [style.css]\n",
       "main.js": 'Bridge.slot("today.top", (day) => `<section class="panel" id="ext-today-note">${Bridge.util.esc(Bridge.util.iso(day))}</section>`);\n',
@@ -65,7 +65,7 @@ function writeExtension(ws, id, files) {
     const page = await browser.newPage({viewport: {width: 1280, height: 900}, reducedMotion: "reduce", locale: "ja-JP"});
     page.setDefaultTimeout(10000);
     page.on("pageerror", e => { if (!/試験のエラー/.test(e.message)) errors.push(e.stack || e.message); });
-    await page.addInitScript(() => { try { localStorage.setItem("bridge.skin", "skin-sumi"); } catch {} });
+    await page.addInitScript(() => { try { localStorage.setItem("bridge.skin", "skin-aurora"); } catch {} });
 
     // New code waits until the person has seen and approved it on this screen
     await page.goto(origin + "/#/today");
@@ -120,8 +120,8 @@ function writeExtension(ws, id, files) {
     // The slot block shows on Today, with the extension's CSS
     await note.waitFor();
     assert.equal(await note.evaluate(el => getComputedStyle(el).borderTopStyle), "dashed");
-    const sumi = await page.evaluate(() => fetch("/skin/skin-sumi.css").then(r => r.text()));
-    assert.ok(sumi.length > 0, "the skin is served normally");
+    const skin = await page.evaluate(() => fetch("/skin/skin-aurora.css").then(r => r.text()));
+    assert.ok(skin.length > 0, "the skin is served normally");
 
     // The broken one is named, with fix and turn-off actions
     await bar.getByText("自分の改造「壊れた改造」でエラーが出ました。").waitFor();
@@ -155,7 +155,7 @@ function writeExtension(ws, id, files) {
     await bar.getByText("セーフモード").waitFor();
     assert.equal(await note.count(), 0, "extensions are not loaded in safe mode");
     assert.equal(await page.evaluate(() => EXT_LOADED.find(x => x.id === "today-note").safe), true);
-    assert.equal(await page.evaluate(() => fetch("/skin/skin-sumi.css").then(r => r.text())), "", "safe mode keeps the standard look");
+    assert.equal(await page.evaluate(() => fetch("/skin/skin-aurora.css").then(r => r.text())), "", "safe mode keeps the standard look");
     if (process.env.SAFE_SHOT) await page.screenshot({path: process.env.SAFE_SHOT});
     await bar.getByRole("button", {name: "通常に戻す"}).click();
     await page.waitForURL(origin + "/#/today");

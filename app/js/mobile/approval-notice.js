@@ -85,15 +85,16 @@
           reset(tr("許可しますか？"));
           if (approvalHasWords(card)) {
             const words = document.createElement("div");
-            words.innerHTML = approvalWordsHtml(card);
+            words.innerHTML = approvalAgentHtml(card) + approvalWordsHtml(card);
             panel.append(words);
           }
           const preview = document.createElement("pre");
           preview.textContent = [toolLabel(card.name), approvalPreview(card)].filter(Boolean).join(" · ");
           const note = document.createElement("small");
           note.textContent = tr("許可はこの操作の1回限りです。");
-          panel.append(preview, note);
-          action("許可", () => check(true));
+          if (approvalPreview(card)) panel.append(preview);
+          if (!["画面の操作", "試験の実行", "Web"].includes(card.name)) panel.append(note);
+          action(approvalAllowKey(card), () => check(true));
           action("拒否", () => check(false));
           showing = true;
         }

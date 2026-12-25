@@ -28,21 +28,30 @@ const approvalTray = (() => {
     const data = `data-job="${esc(m.job)}" data-id="${esc(m.id)}"`;
     const text = approvalPreview(m);
     const what = approvalHasWords(m) ? approvalWordsHtml(m) : `<div class="chat-approve-summary">${esc(approvalToolName(m.name))}</div>`;
-    card.innerHTML = `<header>${aiOrb(true)}<b></b>
+    card.innerHTML = `<header>${aiOrb(true)}${approvalAgentHtml(m)}<b></b>
         <button type="button" class="btn sm" data-tray-open>${tr("会話を開く")}</button></header>
       <div class="approve-tray-body">${what}
         ${text ? `<code>${esc(text)}</code>` : ""}</div>
       <footer>${m.hasCommand && chatAppOk() ? approvalCommandButton(m.id, m.job) : ""}
         <button type="button" class="btn sm" data-chat-approve="0" ${data}>${tr("拒否")}</button>
-        <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr("許可")}</button></footer>`;
+        <button type="button" class="btn sm primary" data-chat-approve="1" ${data}>${I.check}${tr(approvalAllowKey(m))}</button></footer>`;
     card.querySelector("[data-tray-open]").onclick = () => { if (run.sid) chatNotice(run.sid); else location.hash = "#/chat"; };
   }
 
   // Stay above the chat composer and the small chat window, which share this corner.
+  // The Mac app draws its in-app browser above all HTML, so a card behind it is never seen: move left of that panel.
   function place() {
-    const width = box.offsetWidth, left = innerWidth - 20 - width;
-    const tops = $$("#screenChat, .chat-box, #packAiBtn").map((el) => el.getBoundingClientRect())
-      .filter((r) => r.width && r.right > left && r.bottom > innerHeight - 140).map((r) => r.top);
+    if (!box) return;
+    const width = box.offsetWidth;
+    const page = $$('.chp-view[data-chp="web"] .chat-web-native').map((el) => el.closest("#drawer, .wb-page"))
+      .find((el) => el && (el.matches(".wb-page") || el.classList.contains("open")))?.getBoundingClientRect();
+    // Without room on the left, the card stays in the corner and the browser page is shortened (chat-web-native.js).
+    const aside = page?.width && page.right > innerWidth - 20 - width && page.left - 10 - width >= 0;
+    const right = aside ? Math.round(innerWidth - page.left + 10) : 20;
+    box.style.setProperty("--tray-right", `${right}px`);
+    const left = innerWidth - right - width;
+    const tops = $$("#screenChat, .chat-box:not(.orb-morph *), #packAiBtn").map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width && r.right > left && r.left < left + width && r.bottom > innerHeight - 140).map((r) => r.top);
     const bottom = tops.length ? innerHeight - Math.min(...tops) + 10 : 20;
     // A tall chat window leaves no room above it: cover its upper part rather than leave the screen.
     box.style.setProperty("--tray-bottom", `${Math.round(Math.max(20, Math.min(bottom, innerHeight - 260)))}px`);
@@ -146,5 +155,5 @@ const approvalTray = (() => {
     addEventListener("resize", () => { if (box) place(); });
     setInterval(() => { if (box || chatRuns().length) paint(); }, 1000);
   }, { once: true });
-  return { paint, discover };
+  return { paint, discover, place };
 })();

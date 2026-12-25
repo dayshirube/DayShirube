@@ -5,7 +5,7 @@ Object.assign(UI_MESSAGES_EN, {
   "{0}{1} でカード ・ {2}{3} で列 ・ {4} で詳細": "{0}{1} card · {2}{3} column · {4} for details",
   " ・ {0} で一覧へ": " · {0} to browse",
   "気になる時間帯を選んで原因を確認 ・ 「費用」で月末の見込みを確認": "Select an hour to look into causes • Open 費用 for the month-end estimate",
-  "右下のきらめきから「{0}」の使い方を AI に質問": "Use the sparkle at the bottom right to ask AI about {0}",
+  "右下の光る球から「{0}」の使い方を AI に質問": "Use the glowing orb at the bottom right to ask AI about {0}",
   "質問を入力 ・ {0}+{1} で AI に聞く": "Type a question · {0}+{1} to ask AI",
   "{0} でこの日の勤怠を編集": "{0} to edit this day",
   "{0}{1} で週を移動": "{0}{1} to change weeks",

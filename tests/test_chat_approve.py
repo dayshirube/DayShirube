@@ -40,6 +40,30 @@ sys.stdin.read()
 '''
 
 
+class CardDetails(unittest.TestCase):
+    def test_codex_changes_show_deletions_first_without_diffs(self):
+        import codex_chat
+        changes = [{"kind": {"type": "update", "move_path": "b.md"}, "path": "a.md"},
+                   {"kind": {"type": "add"}, "path": "c.md", "diff": "private draft"},
+                   {"kind": {"type": "delete"}, "path": "old.md"}]
+        name, inp = codex_chat._tool_request(codex_chat.FILE_APPROVAL, {"reason": "Update docs"}, {"changes": changes})
+        rows = chat_approve.operation_facts(name, inp)["facts"]
+        self.assertEqual([r["k"] for r in rows], ["delete", "move", "write"])
+        self.assertTrue(rows[0]["strong"])
+        self.assertEqual(rows[1]["items"][0]["t"], "a.md → b.md")
+        self.assertNotIn("private draft", str(inp))
+        self.assertEqual(inp["description"], "Update docs")
+
+    def test_web_fetch_omits_queries_and_private_paths(self):
+        self.assertEqual(chat_approve._preview("WebFetch", {"url": "https://example.org/private?q=data"}), "example.org")
+        self.assertEqual(chat_approve._preview("WebFetch", {"url": "https://me:pw@example.org/"}), "")
+
+    def test_builtin_and_api_edits_show_paths(self):
+        for name in ("ファイルの書き換え", "ファイルの書き込み"):
+            row, = chat_approve.operation_facts(name, {"path": "docs/a.md"})["facts"]
+            self.assertEqual(row, {"k": "write", "items": [{"t": "docs/a.md"}]})
+
+
 class ChatApprove(unittest.TestCase):
     def test_preview_only_formats_the_program(self):
         self.assertEqual(chat_approve._program("git\tstatus"), "git …")
@@ -63,6 +87,8 @@ class ChatApprove(unittest.TestCase):
             "CHAT_LOGS": data / "logs", "CLAUDE_HOME": self.root / ".claude", "CLAUDE_LIMITS": data / "limits.json",
             "CHAT_JOBS": {}, "HARNESS_PENDING": {}, "_chat_cwd": lambda *_: self.root, "_claude_bin": lambda: str(self.fake),
             "load_profile": lambda: {}, "load_projects": lambda: [], "load_ui": lambda: {"language": "ja", "skin": ""}, "pack_hooks": lambda *_: [],
+            # As in the Codex approval fixture, leave output regeneration and backup to their own tests.
+            "_chat_save_after": lambda *_: None,
             "CLAUDE_USER_SETTINGS": self.root / "user-settings.json",
         }.items():
             stack.enter_context(patch.object(tasks, name, val))

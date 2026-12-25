@@ -2,7 +2,7 @@
 
 ## デザインパック（見た目の着せ替え）
 
-`pack.yaml` に `kind: skin` を書き、色を **`theme.yaml`（値だけ）** に書くパック。CSS は本体が作る（`tools/theme.py`）。画面（`routes`）もスキルも持たない。見本は `packs/skin-sumi/`（和紙と墨）。
+`pack.yaml` に `kind: skin` を書き、色を **`theme.yaml`（値だけ）** に書くパック。CSS は本体が作る（`tools/theme.py`）。画面（`routes`）もスキルも持たない。見本は `packs/skin-aurora/`（オーロラ）。
 
 - 公式の着せ替えは、入れる前から設定の「見た目」に点線のカードで並び、押すと入れて選ぶ。入れると設定の「見た目」にカードで並び、そのまま選んだ状態になる（`data/ui.yaml` の `skin`。入れ直しでは本人の選択を変えない）。選んだ1つだけを `/skin/<id>.css` で配る（`/packs.css` には入らない。AI の使い始めの案内も出さない）。PC とスマホ（`m.html`。外からの入口 `tools/remote.py` も `/skin/<id>.css` だけ通す）の両方に効く。
 - 設定の差し色（`data-accent`）は着せ替えの差し色より強い。

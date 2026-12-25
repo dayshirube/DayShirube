@@ -91,7 +91,23 @@ function notifyCheck() {
     if (SERVED && it.mtg) syncNotificationHistory({ action: "meeting", day: iso(today), start: fmtHM(it.s), title: it.title.slice(0, 200) });
     const head = it.s > now ? tr("{0}分後 {1} {2}", { 0: it.s - now, 1: fmtHM(it.s), 2: planTitle(it.title) }) : `${fmtHM(it.s)} ${planTitle(it.title)}`;
     toast(head, "ok", { label: tr("閉じる"), icon: I.x });
+    if (it.mtg) orbChat.hint($("#packAiBtn"), $("#toast"));
     if ("Notification" in window && Notification.permission === "granted") { try { new Notification(head, { body: it.sub || "DayShirube", tag: key }); } catch {} }
   }
+}
+// Native reminders already have a history record. Never schedule or send another notification.
+function orbMeetingNotice(items) {
+  if (COLUMN_FRAME || !notifyWin() || NOTIFY.win.muted || document.hidden || $("#toast.show")) return;
+  const button = $("#packAiBtn");
+  if (!button || button.hidden || $("#screenChat")) return;
+  const now = new Date();
+  const row = items.find(x => x.kind === "meeting" && !x.seen && x.link === iso(now) && now / 1000 - x.created < 60);
+  if (!row) return;
+  const start = row.title.slice(0, 5), title = planTitle(row.title.slice(6));
+  orbChat.meeting(start, minutes => {
+    toast(minutes ? tr("{0}分後 {1} {2}", {0: minutes, 1: start, 2: title}) : start + " " + title,
+      "ok", {label: tr("閉じる"), icon: I.x});
+    orbChat.hint(button, $("#toast"));
+  });
 }
 setInterval(notifyCheck, 20000);

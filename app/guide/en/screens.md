@@ -15,7 +15,7 @@ If you can’t find a screen, turn it on with the slider icon at the bottom of t
   {"label": "Past the due date", "text": "Triage suggests new dates, so you can choose them all at once", "go": "#/today",
    "shot": "images/today.png", "at": [84.8, 56.2, 6.9, 4.1]},
   {"label": "See everything", "text": "Drag a card on the Board to change its status", "go": "#/board",
-   "shot": "images/board.png", "at": [27.2, 8.7, 21.6, 25]},
+   "shot": "images/board.png", "at": [27.2, 15.4, 21.6, 25]},
   {"label": "Write it down", "text": "After writing a note, Suggest tasks picks out the to-dos", "go": "#/memo",
    "shot": "images/memo.png", "at": [82.4, 10.1, 10.6, 4.5]}
 ]}
@@ -74,7 +74,7 @@ How tasks are going, and the people you work with.
 
 | Screen | What you can do |
 |---|---|
-| [Board](#/board) | Tasks in four states. With editing on, drag to change the state. By category groups them by project |
+| [Board](#/board) | Four columns: Up next, In progress, Waiting and Achievements. Tasks you have not started wait in the backlog below; the arrow button adds one to Up next (five at most). For tasks left untouched, the button in the backlog heading has AI suggest whether to do, split, drop or keep each one, and you choose in one go. Finished work adds up by week. With automatic work logs on, work you never registered is added too, marked Unplanned. Cards show their AI chats (Working, Approval needed, Awaiting review); press one to open it. Tasks in progress show which day they are on; one that takes longer than usual turns yellow, and a press asks AI how to move it on. With editing on, drag to change the state. By category groups them by project |
 | [People](#/people) | Who you meet next, what you said last time, and what to talk about. Record your talks here too |
 
 When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. Select the month and year at the top to jump to another month. Saturdays are blue; Sundays and holidays are red. On a computer, other date fields open the same calendar. Time fields open a list: select the hour, then the minute. For a minute between the five-minute steps, type it in the field. The − and + buttons adjust the estimate in 15-minute steps.
@@ -190,12 +190,19 @@ The table lists shortcuts. You do not need to learn them.
 Take the tour, or ask AI right there.
 
 - **Take the tour**: press `?` → **Tour this screen** for a walk through each part. It starts by itself the first time you open a screen.
-- **Ask AI**: use the sparkle icon at the bottom right. AI knows which screen you’re looking at.
+- **Ask AI**: use the glowing orb at the bottom right. AI knows which screen you’re looking at.
+- **Press and hold the orb** for voice input, questions about this screen, or recent conversations. You can also right-click or focus the orb and press ↓.
+- **Ask about an item** with **Select part of the screen**. Choose a button or heading to draft a question without activating the item. Inside a pack, the draft includes the screen name and position. Review the draft before sending. Choose Cancel or press Esc to stop selecting.
+- The orb picks up your skin or accent color and moves up to make room for buttons.
+- **Add text or files** by dragging them onto the orb. The chat opens with the selection appended to your draft or the files attached. Review the draft before sending.
+- **Reminders** appear beside the orb when a reply arrives while you’re on another screen or a meeting reminder is due.
 - **Ask from a screen**. On desktop, request buttons open a small chat at the bottom right. Read replies and ask follow-up questions while you work. Select × to collapse the chat.
 - **Return to an earlier chat**: press the icon on the same screen to continue a chat from the past day. Pick older ones from the clock icon, or press + to start a new one.
 - **Read on in a larger view**: press **Open in chat**.
 
 ![Asking what to do if a meeting runs over while looking at today’s schedule](images/screen-ai.png)
+
+![Menu shown when you press and hold the orb](images/orb-actions.png)
 
 ## Tidy the sidebar
 

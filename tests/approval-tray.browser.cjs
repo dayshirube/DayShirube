@@ -13,7 +13,7 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const jobs = {
-      one: { sid: 'chat-one', title: '週報を作る', asks: [{ k: 'approve', id: 'a1', name: 'Bash', text: 'rm -r build', note: '開発版アプリを今の作業内容で作り直し、古い生成物を消す', has_command: true, unsandboxed: true, outside: ['Web'], facts: [
+      one: { sid: 'chat-one', title: '週報を作る', asks: [{ k: 'approve', id: 'a1', agent_label: 'Claude Code', name: 'Bash', text: 'rm -r build', note: '開発版アプリを今の作業内容で作り直し、古い生成物を消す', has_command: true, unsandboxed: true, outside: ['Web'], facts: [
         { k: 'delete', strong: true, items: [{ s: '{0}（フォルダごと）', a: ['~/projects/site/build'] }] },
         { k: 'write', items: [{ t: 'app/index.html' }, { t: 'docs/release.md' }], more: 2 },
         { k: 'run', items: [{ t: 'tools/dev_app.py', d: '開発版のアプリを作り、アプリケーションフォルダに置く' }] }] }] },
@@ -60,7 +60,19 @@ const launchChromium = require('./browser-launch.cjs');
     const boxes = await tray.locator('.approve-tray-card').evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
     assert.ok(boxes.every(b => b.top >= 0 && b.bottom <= 900 && b.right <= 1280), JSON.stringify(boxes));
     if (shots) await page.screenshot({ path: shots + '/tray-light.png' });
-    if (shots) await page.screenshot({ path: shots + '/tray-guide.png', clip: { x: 660, y: 390, width: 620, height: 510 } });
+    if (shots) await page.screenshot({ path: shots + '/tray-guide.png', clip: { x: 660, y: 170, width: 620, height: 730 } });
+
+    // The Mac app draws its browser above HTML: cards move left of it, and come back when it closes.
+    // (Positions settle a frame later, so wait for them.)
+    const rightEdge = (test) => page.waitForFunction((src) => { approvalTray.place();
+      const x = Math.max(...[...document.querySelectorAll('.approve-tray-card')].map(el => el.getBoundingClientRect().right));
+      return new Function('x', `return ${src}`)(x); }, test);
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
+      '<div class="wb-page" id="fakeWeb" style="position:fixed;left:700px;right:0;top:0;bottom:0"><div class="chp-view" data-chp="web"><div class="chat-web-native"></div></div></div>'));
+    await rightEdge('x <= 700');
+    if (shots) await page.screenshot({ path: shots + '/tray-browser.png' });
+    await page.evaluate(() => document.getElementById('fakeWeb').remove());
+    await rightEdge('x === 1260');
 
     // The full command opens from the tray, without leaving the screen.
     await card('週報を作る').getByRole('button', { name: 'コマンド全文' }).click();
@@ -79,6 +91,23 @@ const launchChromium = require('./browser-launch.cjs');
     await tray.waitFor({ state: 'detached' });
     assert.deepEqual(sent[1], { action: 'approve', job: 'two', id: 'b1', allow: false });
     assert.match(page.url(), /#\/today$/);
+
+    jobs.web = { sid: 'chat-web', title: '利用状況を確認', asks: [{ k: 'approve', id: 'web1',
+      name: 'Web', agent_label: 'Codex', note: '今月の利用状況を確認します。', text: 'https://example.org/usage',
+      web: { op: 'web-open', url: 'https://example.org/usage' } }] };
+    running.push('web');
+    await page.evaluate(() => syncNotificationHistory());
+    const web = card('利用状況を確認');
+    await web.getByText('Codex', { exact: true }).waitFor();
+    assert.equal(await web.locator('.approve-details li').count(), 3);
+    assert.match(await web.innerText(), /今回の依頼中/);
+    assert.match(await web.innerText(), /個人情報/);
+    assert.equal((await web.innerText()).split('https://example.org/usage').length, 2);
+    await page.waitForTimeout(700);
+    if (shots) await web.screenshot({ path: shots + '/tray-web.png' });
+    await web.getByRole('button', { name: '開いて読むことを許可' }).click();
+    await web.waitFor({ state: 'detached' });
+    assert.deepEqual(sent[2], { action: 'approve', job: 'web', id: 'web1', allow: true });
 
     // A conversation started on a phone is picked up through the notice.
     jobs.three = { sid: 'chat-three', title: 'スマホからの依頼', asks: [{ k: 'approve', id: 'c1', name: 'SandboxNetworkAccess', text: 'example.com' }] };

@@ -40,6 +40,19 @@ const launchChromium = require('./browser-launch.cjs');
     await page.goto(`${origin}/m.html`);
     const card = page.locator('.m-approve.open');
     await card.waitFor();
+    await page.evaluate(() => {
+      const box = document.createElement('div');
+      box.id = 'mobile-web';
+      box.innerHTML = mchatApproveHtml({ job: M.run.job, id: 'read', name: 'Web', agent_label: 'Codex',
+        web: { op: 'web-look', url: 'https://example.org' } });
+      document.body.append(box);
+    });
+    const web = page.locator('#mobile-web');
+    await web.getByRole('button', { name: '読み取りを許可' }).waitFor();
+    assert.match(await web.innerText(), /再度読めます/);
+    assert.equal(await web.evaluate(el => el.scrollWidth > el.clientWidth), false);
+    await web.evaluate(el => el.remove());
+    await card.waitFor();
     await card.getByText('パックの設定とアイコンを点検します。', { exact: true }).waitFor();
     await card.getByText('外の文章（example.com）を読んだ会話').waitFor();
     assert.deepEqual(await card.locator('.approve-facts li').allTextContents(), ['書き込みdocs/a.md']);

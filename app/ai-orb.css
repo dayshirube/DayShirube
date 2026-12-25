@@ -90,3 +90,88 @@
   0%, 100% { opacity: .62; transform: scale(.96); }
   50% { opacity: 1; transform: scale(1.15) rotate(36deg); }
 }
+
+/* Screen chat launcher, including the smaller slot in the browser toolbar. */
+/* Visibility must change synchronously when Escape returns keyboard focus. */
+#packAiBtn { background: transparent; box-shadow: none; transition-property: none; }
+:is(#packAiBtn, #m-screen-ai) > .ai-orb {
+  --size: 90%;
+  animation: none;
+}
+:is(#packAiBtn, #m-screen-ai) .ai-orb::before { inset: -28%; }
+[data-orb="busy"] > .ai-orb.live { --cycle: 4.5s; --pulse: 2.3s; }
+[data-orb="approval"] > .ai-orb.live { --cycle: 15s; --pulse: 2s; }
+[data-orb="approval"] .ai-orb-glass { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-orb="approval"] .ai-orb.live::before { animation-name: ai-orb-prompt; }
+}
+@keyframes ai-orb-prompt {
+  0%, 100% { opacity: .4; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(#packAiBtn, #m-screen-ai) > .ai-orb { transition: transform .2s ease, filter .2s ease; }
+  :is(#packAiBtn, #m-screen-ai):hover > .ai-orb { transform: scale(1.09); filter: brightness(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The global reduced-motion rule still gives pseudo-elements a transition duration. */
+  :is(#packAiBtn, #m-screen-ai) *,
+  :is(#packAiBtn, #m-screen-ai) *::before,
+  :is(#packAiBtn, #m-screen-ai) *::after { transition-property: none; }
+}
+
+/* Ignore the moving shell for clicks and drops. */
+.orb-morph {
+  position: fixed; pointer-events: none; z-index: 31; border-radius: 20px;
+  background: linear-gradient(105deg, var(--surface) 55%, color-mix(in srgb, #36a9ff 30%, var(--surface)) 85%, color-mix(in srgb, #9a63ff 28%, var(--surface)));   /* mixed: a pale sheet would flash in the dark */
+}
+.orb-morph > .ai-orb { --size: 40px; position: absolute; bottom: 2px; right: 2px; }
+.orb-morph.leaving { box-shadow: 0 10px 46px #172d4630, 0 2px 5px #172d460f; }
+:is(#packAiBtn, #m-screen-ai).orb-drop {
+  outline: 2px dashed var(--accent); outline-offset: 5px;
+  box-shadow: 0 0 0 7px var(--surface), 0 0 24px var(--accent);
+}
+
+:is(#toast, #m-toast).orb-hint {
+  left: auto; right: var(--orb-right); bottom: var(--orb-bottom);
+  width: max-content; max-width: min(330px, calc(100vw - var(--orb-right) - 10px));
+  padding: 9px 14px; border-radius: 17px 17px 5px 17px;
+  transform-origin: bottom right; transform: translateY(5px) scale(.94);
+  transition: opacity .18s;
+}
+:is(#toast, #m-toast).orb-hint.show { transform: none; }
+.orb-hint > span { overflow-wrap: anywhere; }
+.orb-hint > button { flex: none; }
+
+:is(#packAiBtn, #m-screen-ai) { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+.orb-actions, .orb-pick > div {
+  position: fixed; z-index: 101; padding: 6px; border-radius: 18px;
+  color: var(--ink); background: var(--surface); box-shadow: 0 6px 28px #10244826, 0 0 0 1px var(--ring);
+  font-size: calc(14px * var(--fs, 1));
+}
+.orb-actions { width: min(258px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; }
+.orb-actions button, .orb-pick button, .orb-voice-stop {
+  display: flex; align-items: center; gap: 10px; border: none; background: transparent; color: inherit;
+  font: inherit; text-align: start; min-height: 44px; padding: 8px 12px; border-radius: 12px; cursor: pointer;
+}
+.orb-actions button { width: 100%; }
+.orb-actions span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orb-actions svg, .orb-voice-stop svg { width: 19px; height: 19px; flex: none; color: var(--accent); }
+.orb-actions button:is(:hover,:focus-visible), .orb-pick button:hover, .orb-voice-stop {
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface)); color: var(--accent);
+}
+.orb-pick { position: fixed; inset: 0; z-index: 101; cursor: crosshair; background: #1124410d; touch-action: none; }
+.orb-pick > div { top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 20px); display: flex; align-items: center; gap: 6px; padding-left: 16px; cursor: default; }
+.orb-pick.bottom > div { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); }
+.orb-pick button { color: var(--accent); flex: none; }
+.orb-pick i { position: fixed; pointer-events: none; border-radius: 8px; outline: 3px solid var(--accent); outline-offset: 2px; }
+.orb-voice-stop { margin: 0 auto 6px; }
+
+/* Tint the moving pigment under the glass. Keep the original palette without a skin or accent. */
+:root:is([data-accent], :has(#skinCss[href])) .ai-orb-flow {
+  background:
+    radial-gradient(ellipse 44% 46% at 78% 72%, #ffe4fa 4%, color-mix(in srgb, var(--accent) 35%, #ed95ff) 31%, transparent 79%),
+    radial-gradient(ellipse 48% 44% at 27% 72%, #bdfffa 5%, color-mix(in srgb, var(--accent) 50%, #60deff) 40%, transparent 83%),
+    linear-gradient(145deg, color-mix(in srgb, var(--accent) 44%, white), var(--accent) 51%, color-mix(in srgb, var(--accent) 60%, #987bfc) 75%, #ffdbfb);
+}
