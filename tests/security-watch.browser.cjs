@@ -433,6 +433,28 @@ async function test() {
       assert.equal(fromCode().length,alerts.length);
       assert.equal(fromCode()[0].action,"Review notes");
       assert.ok(!fromCode()[0].githubAbsent);
+      // An unhandled finding that left GitHub's open list is set aside; a handled one stays in the queue.
+      const leftCount = () => fr.locator('#tabs [data-v="queue"]').innerText().then(s=>Number(s.match(/\d+/)?.[0] || 0));
+      const codeAlerts = fs.readFileSync(fixture + ".code","utf8");
+      const before = await leftCount();
+      fs.writeFileSync(fixture + ".code",JSON.stringify(alerts.slice(-1)));
+      await tab("home"); await click("github"); await click("github-refresh"); await notice("CodeQL 未解決 1件");
+      const absent = stored().findings.filter(f=>f.githubAbsent);
+      const untouched = absent.filter(f=>!f.action);
+      assert.ok(untouched.length && untouched.length < absent.length);
+      await tab("home");
+      await fr.locator('[data-act="show-gone"]').filter({hasText:untouched.length + "件"}).click();
+      assert.match(await fr.locator("#group-count").innerText(), new RegExp(untouched.length + "件 ／"));
+      const left = await leftCount();
+      assert.ok(left < before);
+      await click("report");
+      assert.match(await fr.locator("#report-text").inputValue(), /GitHub から消えた指摘　\d+件/);
+      await fr.locator("#editor").press("Escape");
+      fs.writeFileSync(fixture + ".code",codeAlerts);
+      await tab("home"); await click("github"); await click("github-refresh"); await notice("CodeQL 未解決 " + alerts.length + "件");
+      assert.ok(!fromCode()[0].githubAbsent);
+      assert.equal(await leftCount(), before);
+      await tab("home"); await click("to-queue");
       await tab("queue");
       await fr.locator(".record").filter({hasText:"CodeQL #42"}).click();
       await fr.locator("#impact").selectOption("影響なし");

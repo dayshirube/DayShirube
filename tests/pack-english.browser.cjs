@@ -148,6 +148,15 @@ const leftovers = () => {
         await view.locator('[data-act="close"]:visible').first().click({ timeout: 1000 }).catch(() => {});   // a saved review closes by itself
       }
       await tab("home"); await act("report"); await look("security-watch", "report");
+      // Findings that left GitHub's open list are set aside.
+      const storeFile = path.join(ws, "data/pack-store/security-watch.json"), store = JSON.parse(fs.readFileSync(storeFile, "utf8"));
+      const at = new Date().toISOString();
+      store.findings.push(...[1, 2].map((n) => ({ ...store.findings[0], id: "gone-" + n, key: "gone-" + n, kind: "GitHub CodeQL", ref: "py/path-injection", title: "Uncontrolled data", component: "CodeQL #" + n,
+        severity: "high", githubRepo: "example/repo", location: "app.py:" + n, first: at, last: at, impact: "未判定", phase: "未着手", owner: "", due: "", decision: "", action: "", verification: "", githubAbsent: at })));
+      fs.writeFileSync(storeFile, JSON.stringify(store));
+      view = await open("security-watch"); await view.locator('[data-act="show-gone"]').waitFor(); await look("security-watch", "gone home");
+      await act("show-gone"); await look("security-watch", "gone list");
+      await act("report"); assert.match(await view.locator("#report-text").inputValue(), /Gone from GitHub: 2/); await look("security-watch", "gone report");
     }
     assert.equal(missing.size, 0, missing.size + " Japanese texts left");
     assert.deepEqual(errors, []);
