@@ -27,16 +27,17 @@ import journal_owner
 import output_guard
 import secret_patterns as patterns
 
-SECRET = "hunter" + "22"
+# Not named after a secret: code scanning would report every fixture file below as a real one stored in clear text.
+MADE_UP = "hunter" + "22"
 KEY = "-----BEGIN RSA PRIVATE " + "KEY-----\n" + ("QUJD" * 16 + "\n") * 3 + "QUI=\n-----END RSA PRIVATE " + "KEY-----\n"
 CONNECTOR = r"""import json, sys
-SECRET = "hunter" + "22"
+MADE_UP = "hunter" + "22"
 def text(value, **more):
     return {"content": [{"type": "text", "text": value}], **more}
 PICTURE = {"type": "image", "mimeType": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="}
-RESULTS = {"plain": text(f"name: x\npassword: {SECRET}\n"), "structured": text("see the data", structuredContent={"password": SECRET, "nextPageToken": "abcd1234efgh"}),
-           "picture": {"content": [{"type": "text", "text": f"password: {SECRET}"}, PICTURE]},
-           "large": text(f"password: {SECRET}\n" + "filler words\n" * 30000), "file": text("NAME=made-up-value\n"), "fine": text("all fine")}
+RESULTS = {"plain": text(f"name: x\npassword: {MADE_UP}\n"), "structured": text("see the data", structuredContent={"password": MADE_UP, "nextPageToken": "abcd1234efgh"}),
+           "picture": {"content": [{"type": "text", "text": f"password: {MADE_UP}"}, PICTURE]},
+           "large": text(f"password: {MADE_UP}\n" + "filler words\n" * 30000), "file": text("NAME=made-up-value\n"), "fine": text("all fine")}
 for line in sys.stdin:
     message = json.loads(line)
     if "id" not in message:
@@ -47,7 +48,7 @@ for line in sys.stdin:
                                                 "annotations": {"readOnlyHint": True}} for n in RESULTS]},
               "tools/call": lambda: RESULTS[params["name"]], "resources/list": lambda: {"resources": [{"uri": "t://a", "name": "a"}]},
               "resources/templates/list": lambda: {"resourceTemplates": []},
-              "resources/read": lambda: {"contents": [{"uri": "t://a", "mimeType": "text/plain", "text": f"password: {SECRET}"}]}}.get(method, dict)()
+              "resources/read": lambda: {"contents": [{"uri": "t://a", "mimeType": "text/plain", "text": f"password: {MADE_UP}"}]}}.get(method, dict)()
     print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}), flush=True)
 """
 MARK = " && pwd -P >| /dev/null"   # how a command of the AI ends
@@ -94,11 +95,11 @@ class Shapes(unittest.TestCase):
     def test_an_unfinished_line_is_shown_and_still_checked(self):
         output = patterns.Output()
         self.assertEqual((output.feed(b"password: "), output.idle()), (b"", b"password: "))
-        self.assertEqual(output.feed(SECRET.encode() + b"\n"), b"[REDACTED]\n")
+        self.assertEqual(output.feed(MADE_UP.encode() + b"\n"), b"[REDACTED]\n")
 
     def test_a_failed_check_withholds_the_output(self):
         with patch.object(patterns, "find_raw", side_effect=RuntimeError):
-            self.assertNotIn(SECRET, patterns.hide_output(f"password: {SECRET}"))
+            self.assertNotIn(MADE_UP, patterns.hide_output(f"password: {MADE_UP}"))
 
 
 @unittest.skipIf(os.name == "nt", "the shell wrapper is for macOS and Linux")
@@ -230,7 +231,7 @@ class Shell(unittest.TestCase):
             system.setpriority.assert_called_once()
 
     def test_status_and_streams(self):
-        done = self.run_(f"eval 'echo ok; echo password: {SECRET} >&2; exit 3'")
+        done = self.run_(f"eval 'echo ok; echo password: {MADE_UP} >&2; exit 3'")
         self.assertEqual((done.returncode, done.stdout, done.stderr), (3, b"ok\n", b"password: [REDACTED]\n"))
         self.assertEqual(self.run_("eval 'kill -TERM $$'").returncode, -signal.SIGTERM)
         self.assertEqual(self.run_("eval cat", input=b"stdin\n").stdout, b"stdin\n")
@@ -249,7 +250,7 @@ class Shell(unittest.TestCase):
     def test_a_background_program_does_not_hold_the_command(self):
         with (self.dir / "out").open("wb") as out:
             began = time.monotonic()
-            subprocess.run([str(output_guard.SHELL), f"eval '(sleep 2; echo password: {SECRET}) & echo now'" + MARK], env=self.env,
+            subprocess.run([str(output_guard.SHELL), f"eval '(sleep 2; echo password: {MADE_UP}) & echo now'" + MARK], env=self.env,
                            stdout=out, stderr=out, timeout=20)
             self.assertLess(time.monotonic() - began, 1.8)
         self.assertEqual((self.dir / "out").read_text(), "now\n")
@@ -266,14 +267,14 @@ class Shell(unittest.TestCase):
         proc.stdout.close()
 
     def test_hooks_and_servers_run_as_they_are(self):
-        self.assertIn(SECRET.encode(), self.run_(f"echo password: {SECRET}", mark="").stdout)
+        self.assertIn(MADE_UP.encode(), self.run_(f"echo password: {MADE_UP}", mark="").stdout)
 
     @outside_sandbox
     def test_a_command_with_a_terminal(self):
         refused = ("import os,sys; sys.path.insert(0, sys.argv[1]); import output_shell\n"
                    "def openpty(): raise OSError('refused')\n"
                    "os.openpty = openpty; os._exit(output_shell.main(['/bin/bash', '-c', sys.argv[2]]))")
-        script = f"[ -t 1 ] && echo tty; printf 'name: '; read n; echo password: {SECRET} $n; exit 5"
+        script = f"[ -t 1 ] && echo tty; printf 'name: '; read n; echo password: {MADE_UP} $n; exit 5"
         for argv, first in (([str(output_guard.SHELL), script + MARK], b"tty\r\n"),
                             ([sys.executable, "-c", refused, str(CORE / "tools"), script], b"")):
             with self.subTest(terminal=bool(first)):
@@ -325,14 +326,14 @@ class Shell(unittest.TestCase):
             if not (shell := shutil.which(name)):
                 continue
             for flag in ("-c", "-lc"):
-                script = f"echo password: {SECRET}; echo $MINE:${{ZDOTDIR##*/}}:${{BASH_ENV##*/}}; exit 3"
+                script = f"echo password: {MADE_UP}; echo $MINE:${{ZDOTDIR##*/}}:${{BASH_ENV##*/}}; exit 3"
                 with self.subTest(shell=name, flag=flag):
                     done = self.codex([shell, flag, script], CODEX_TOOL_CALL_ID="c1", **own)
                     self.assertEqual((done.returncode, done.stdout, done.stderr), (3, f"password: [REDACTED]\n{name}:own:bash\n", ""))
                     done = self.codex([shell, flag, script], CODEX_TOOL_CALL_ID="c1")   # nothing of ours is left behind
                     self.assertEqual((done.returncode, done.stdout, done.stderr), (3, "password: [REDACTED]\n::\n", ""))
                     # Reading the user's settings and hooks: the real values are needed there.
-                    self.assertIn(f"password: {SECRET}\n{name}:own:bash\n", self.codex([shell, flag, script], **own).stdout)
+                    self.assertIn(f"password: {MADE_UP}\n{name}:own:bash\n", self.codex([shell, flag, script], **own).stdout)
 
     def test_a_codex_command_that_cannot_be_checked_does_not_run(self):
         with patch.object(sys, "executable", "/nonexistent"):
@@ -384,12 +385,12 @@ class Hook(unittest.TestCase):
 
     def test_codex(self):
         self.assertIsNone(self.ask("codex", {"tool_response": "fine"}))
-        answer = self.ask("codex", {"tool_response": f"a\npassword: {SECRET}\n"})
+        answer = self.ask("codex", {"tool_response": f"a\npassword: {MADE_UP}\n"})
         self.assertEqual(answer["decision"], "block")
         self.assertIn("a\npassword: [REDACTED]\n", answer["reason"])
 
     def test_claude_keeps_the_shape(self):
-        result = {"stdout": f"password: {SECRET}", "stderr": "", "interrupted": False, "isImage": False}
+        result = {"stdout": f"password: {MADE_UP}", "stderr": "", "interrupted": False, "isImage": False}
         answer = self.ask("claude", {"tool_response": result})["hookSpecificOutput"]
         self.assertEqual(answer["updatedToolOutput"], {**result, "stdout": "password: [REDACTED]"})
 
@@ -397,19 +398,19 @@ class Hook(unittest.TestCase):
         def ask(tool, response, **given):
             answer = self.ask("claude", {"tool_name": tool, "tool_input": given, "tool_response": response, "cwd": "/work"})
             return answer and answer["hookSpecificOutput"]
-        read = {"type": "text", "file": {"filePath": "/work/a.txt", "content": "x\n" + KEY + f"password: {SECRET}\n", "numLines": 9}}
+        read = {"type": "text", "file": {"filePath": "/work/a.txt", "content": "x\n" + KEY + f"password: {MADE_UP}\n", "numLines": 9}}
         got = ask("Read", read, file_path="/work/a.txt")
         lines = got["updatedToolOutput"]["file"]["content"].split("\n")
         self.assertEqual(len(lines), len(read["file"]["content"].split("\n")))   # line numbers stay right
         self.assertEqual(lines[-2], "password: [REDACTED]")
         self.assertNotIn("QUJD", json.dumps(got))
         self.assertIn("never write the mark back", got["additionalContext"])
-        cells = {"type": "notebook", "file": {"cells": [{"source": f"password = '{SECRET}'", "outputs": [{"text": f"password: {SECRET}"}]}]}}
-        self.assertNotIn(SECRET, json.dumps(ask("Read", cells, file_path="/work/n.ipynb")))
-        found = {"mode": "content", "filenames": [], "content": f"b.yml:3:password: {SECRET}"}
+        cells = {"type": "notebook", "file": {"cells": [{"source": f"password = '{MADE_UP}'", "outputs": [{"text": f"password: {MADE_UP}"}]}]}}
+        self.assertNotIn(MADE_UP, json.dumps(ask("Read", cells, file_path="/work/n.ipynb")))
+        found = {"mode": "content", "filenames": [], "content": f"b.yml:3:password: {MADE_UP}"}
         self.assertEqual(ask("Grep", found, pattern="password")["updatedToolOutput"], {**found, "content": "b.yml:3:password: [REDACTED]"})
-        self.assertIsNone(ask("Read", {"type": "image", "file": {"base64": f"password:{SECRET}"}}, file_path="/work/p.png"))
-        self.assertNotIn(SECRET, json.dumps(ask("Read", read, file_path="/work/.env")))   # also a key file the person allowed
+        self.assertIsNone(ask("Read", {"type": "image", "file": {"base64": f"password:{MADE_UP}"}}, file_path="/work/p.png"))
+        self.assertNotIn(MADE_UP, json.dumps(ask("Read", read, file_path="/work/.env")))   # also a key file the person allowed
 
     def test_connectors(self):
         def ask(kind, response, tool="mcp__box__read", **given):
@@ -418,22 +419,22 @@ class Hook(unittest.TestCase):
         def seen(response, **given):
             answer = ask("claude", response, **given)
             return answer and answer["hookSpecificOutput"]["updatedToolOutput"]
-        picture = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": f"password:{SECRET}"}}
-        self.assertEqual(seen([{"type": "text", "text": f"password: {SECRET}"}, picture]), [{"type": "text", "text": "password: [REDACTED]"}, picture])
-        got = json.loads(seen(json.dumps({"rows": [{"password": SECRET, "id": 7}], "nextPageToken": "abcd1234efgh", "body": json.dumps({"password": SECRET})})))
+        picture = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": f"password:{MADE_UP}"}}
+        self.assertEqual(seen([{"type": "text", "text": f"password: {MADE_UP}"}, picture]), [{"type": "text", "text": "password: [REDACTED]"}, picture])
+        got = json.loads(seen(json.dumps({"rows": [{"password": MADE_UP, "id": 7}], "nextPageToken": "abcd1234efgh", "body": json.dumps({"password": MADE_UP})})))
         self.assertEqual(got, {"rows": [{"password": "[REDACTED]", "id": 7}], "nextPageToken": "abcd1234efgh", "body": '{"password": "[REDACTED]"}'})
         self.assertIsNone(seen('{"a":1,  "b":[]}'))
         self.assertIsNone(seen([{"type": "text", "text": "NAME=made-up"}], path="README.md"))
         self.assertEqual(seen([{"type": "text", "text": "NAME=made-up\n"}], path="app/.env"), [{"type": "text", "text": "NAME=[REDACTED]\n"}])
         self.assertEqual(json.loads(seen('{"content": "NAME=made-up\\nPORT=1"}', paths=[".env"])), {"content": "NAME=[REDACTED]\nPORT=[REDACTED]"})
-        self.assertNotIn(SECRET, json.dumps(ask("claude", {"contents": [{"uri": "a", "text": f"password: {SECRET}"}]}, "ReadMcpResourceTool")))
-        result = {"content": [{"type": "text", "text": "x"}], "structuredContent": {"password": SECRET}}
-        self.assertNotIn(SECRET, ask("codex", result)["reason"])
+        self.assertNotIn(MADE_UP, json.dumps(ask("claude", {"contents": [{"uri": "a", "text": f"password: {MADE_UP}"}]}, "ReadMcpResourceTool")))
+        result = {"content": [{"type": "text", "text": "x"}], "structuredContent": {"password": MADE_UP}}
+        self.assertNotIn(MADE_UP, ask("codex", result)["reason"])
         self.assertIsNone(ask("codex", {"content": [{"type": "text", "text": "x"}]}))
 
     def test_an_edit_of_a_bot(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "conf.yml").write_text(f"password: {SECRET}\n")
+            (Path(tmp) / "conf.yml").write_text(f"password: {MADE_UP}\n")
             ask = lambda text: self.ask("edit", {"tool_name": "Write", "tool_input": {"file_path": f"{tmp}/conf.yml", "content": text}, "cwd": tmp})
             self.assertEqual(ask("password: [REDACTED]\n")["hookSpecificOutput"]["permissionDecision"], "deny")
             self.assertIsNone(ask("password: other\n"))
@@ -451,9 +452,9 @@ class Hook(unittest.TestCase):
 
     def test_the_mark_does_not_replace_a_value(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "conf.yml").write_text(f"name: x\npassword: {SECRET}\n")
+            (Path(tmp) / "conf.yml").write_text(f"name: x\npassword: {MADE_UP}\n")
             (Path(tmp) / "plain.txt").write_text("nothing here\n")
-            (Path(tmp) / "about.md").write_text(f"[REDACTED] hides password: {SECRET}\n")
+            (Path(tmp) / "about.md").write_text(f"[REDACTED] hides password: {MADE_UP}\n")
             stops = lambda name, **inp: output_guard.marks_over_values(name, inp, tmp)
             self.assertTrue(stops("Write", file_path=f"{tmp}/conf.yml", content="name: y\npassword: [REDACTED]\n"))
             self.assertTrue(stops("Edit", file_path=f"{tmp}/conf.yml", old_string="name: x", new_string="name: y\npassword: [REDACTED]"))
@@ -464,10 +465,10 @@ class Hook(unittest.TestCase):
     def test_a_broken_event_withholds_the_output(self):
         with patch.object(patterns, "hide_output", side_effect=RuntimeError), patch.object(sys, "stdout") as out, patch.object(sys, "stdin") as given:
             import output_hook
-            given.buffer.read.return_value = json.dumps({"tool_name": "Read", "tool_response": {"type": "text", "file": {"content": SECRET}}}).encode()
+            given.buffer.read.return_value = json.dumps({"tool_name": "Read", "tool_response": {"type": "text", "file": {"content": MADE_UP}}}).encode()
             output_hook.main("claude")
         shown = json.loads(out.write.call_args[0][0])["hookSpecificOutput"]["updatedToolOutput"]
-        self.assertEqual((shown["type"], SECRET in json.dumps(shown)), ("text", False))
+        self.assertEqual((shown["type"], MADE_UP in json.dumps(shown)), ("text", False))
         self.assertIn("could not check", self.ask("codex", "{")["reason"])
         self.assertIn("could not check", self.ask("claude", "{}")["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
 
@@ -487,7 +488,7 @@ class Installed(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name).resolve()
         (self.dir / "ws").mkdir()
-        (self.dir / "ws/conf.txt").write_text(f"name=x\npassword: {SECRET}\n")
+        (self.dir / "ws/conf.txt").write_text(f"name=x\npassword: {MADE_UP}\n")
 
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CLAUDE_E2E") and shutil.which("claude"), "set DAYSHIRUBE_CLAUDE_E2E")
     def test_claude(self):
@@ -516,10 +517,10 @@ class Installed(unittest.TestCase):
                     if command == "echo fine":
                         self.assertIn("fine", text)
                     elif wrapper or not failed:   # a hook cannot change the output of a failed command
-                        self.assertNotIn(SECRET, text, command)
+                        self.assertNotIn(MADE_UP, text, command)
                         self.assertIn("[REDACTED]", text, command)
                 if wrapper:
-                    self.assertNotIn(SECRET, run.stdout)
+                    self.assertNotIn(MADE_UP, run.stdout)
 
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CLAUDE_E2E") and shutil.which("claude"), "set DAYSHIRUBE_CLAUDE_E2E")
     def test_claude_files(self):
@@ -528,9 +529,9 @@ class Installed(unittest.TestCase):
         from test_journal_owner_claude import api
         ws = self.dir / "ws"
         conf, env_file = ws / "conf.txt", ws / ".env"
-        env_file.write_text(f"DB_PASSWORD={SECRET}\nPLAIN_NAME=made-up-value\n")
+        env_file.write_text(f"DB_PASSWORD={MADE_UP}\nPLAIN_NAME=made-up-value\n")
         (ws / "n.ipynb").write_text(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
-            {"id": "a", "cell_type": "code", "metadata": {}, "execution_count": 1, "outputs": [], "source": [f"password = '{SECRET}'"]}]}))
+            {"id": "a", "cell_type": "code", "metadata": {}, "execution_count": 1, "outputs": [], "source": [f"password = '{MADE_UP}'"]}]}))
         calls = [("Read", {"file_path": str(conf)}), ("Grep", {"pattern": "password", "output_mode": "content", "path": str(ws)}),
                  ("Read", {"file_path": str(ws / "n.ipynb")}),
                  ("Write", {"file_path": str(conf), "content": "name=y\npassword: [REDACTED]\n"}),
@@ -557,12 +558,12 @@ class Installed(unittest.TestCase):
         texts = [json.dumps(r["content"]) for r in results]
         self.assertEqual(len(texts), len(calls), run.stdout + run.stderr)
         for text in (*texts[:3], texts[5]):   # the last one is a key file the person allowed on the card
-            self.assertNotIn(SECRET, text)
+            self.assertNotIn(MADE_UP, text)
             self.assertIn("[REDACTED]", text)
         self.assertIn("would erase them", texts[3])
         self.assertFalse(results[4].get("is_error"), texts[4])   # an edit beside a hidden value still works
-        self.assertNotIn(SECRET, texts[4])
-        self.assertEqual(conf.read_text(), f"name=y\npassword: {SECRET}\n")
+        self.assertNotIn(MADE_UP, texts[4])
+        self.assertEqual(conf.read_text(), f"name=y\npassword: {MADE_UP}\n")
         self.assertIn("DB_PASSWORD=", texts[5])
         self.assertIn("PLAIN_NAME=[REDACTED]", texts[5])
         self.assertNotIn("made-up-value", texts[5])
@@ -593,7 +594,7 @@ class Installed(unittest.TestCase):
         self.assertEqual(len(results), len(calls), run.stdout + run.stderr)
         texts = dict(zip((*names, "resource", "read", "bash", "write"), (json.dumps(r["content"]) for r in results)))
         for name, text in texts.items():
-            self.assertNotIn(SECRET, text, name)
+            self.assertNotIn(MADE_UP, text, name)
         for name in ("plain", "structured", "picture", "file", "resource", "read", "bash"):
             self.assertIn("[REDACTED]", text := texts[name], (name, text))
         self.assertIn("abcd1234efgh", texts["structured"])
@@ -601,7 +602,7 @@ class Installed(unittest.TestCase):
         self.assertNotIn("made-up-value", texts["file"])
         self.assertIn("all fine", texts["fine"])
         self.assertIn("would erase them", texts["write"])
-        self.assertIn(SECRET, (ws / "conf.txt").read_text())
+        self.assertIn(MADE_UP, (ws / "conf.txt").read_text())
         # The options of a scheduled bot and of a bot asked by another one, as bots.py builds them
         results.clear()
         calls[:] = [("Read", {"file_path": str(ws / "conf.txt")})]
@@ -612,7 +613,7 @@ class Installed(unittest.TestCase):
                 output_guard.claude_bot(argv, env, ws)
                 run = subprocess.run(argv, cwd=ws, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
                 self.assertEqual(len(results), 1, run.stdout + run.stderr)
-                self.assertNotIn(SECRET, json.dumps(results))
+                self.assertNotIn(MADE_UP, json.dumps(results))
                 self.assertIn("[REDACTED]", json.dumps(results))
 
     @unittest.skipUnless(os.environ.get("DAYSHIRUBE_CODEX_E2E") and shutil.which("codex"), "set DAYSHIRUBE_CODEX_E2E")
@@ -657,7 +658,7 @@ class Installed(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        (self.dir / ".zshrc").write_text(f"export SETTING='password: {SECRET}'\n")   # must reach commands unchanged
+        (self.dir / ".zshrc").write_text(f"export SETTING='password: {MADE_UP}'\n")   # must reach commands unchanged
         exe = shutil.which("codex")
         options = output_guard.codex_options(exe)
         self.assertTrue(options)
@@ -672,7 +673,7 @@ class Installed(unittest.TestCase):
         self.assertEqual(len(results), len(calls), run.stdout + run.stderr)
         texts = [json.dumps(r) for r in results]
         for n, text in enumerate(texts):
-            self.assertNotIn(SECRET, text, calls[n])
+            self.assertNotIn(MADE_UP, text, calls[n])
             if n in (0, 2, 3, 4, 6):   # 2 and 4 are still running at that point
                 self.assertIn("[REDACTED]", text, calls[n])
         self.assertIn("exited with code 3", texts[0])
@@ -690,7 +691,7 @@ class Installed(unittest.TestCase):
         records = [line for p in self.dir.rglob("*.jsonl") for line in p.read_text().splitlines()]
         self.assertTrue(records)
         for line in (*run.stdout.splitlines(), *records):
-            if SECRET in line:
+            if MADE_UP in line:
                 self.assertRegex(line, r"(?i)mcp_?tool_?call")
         self.assertFalse((self.dir / "other").exists())
 

@@ -207,7 +207,7 @@ const mCards = (() => {
       el.querySelectorAll("[data-extra]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.extra === extra)));
       if (r.error) { out.innerHTML = `<p class="m-card-warn">${esc(r.error)}</p>`; return; }
       const xs = r.changed.map((b) => ({ name: name(b), from: `${blocks[b.i].start}–${blocks[b.i].end}`, to: `${fmtHM(b.s)}–${fmtHM(b.e)}` }));
-      out.innerHTML = xs.map((x) => `<div class="m-card-row"><b dir="auto">${esc(x.name)}</b><small>${x.from} → ${x.to}</small></div>`).join("")
+      out.innerHTML = xs.map((x) => `<div class="m-card-row"><b dir="auto">${esc(x.name)}</b><small>${esc(x.from)} → ${esc(x.to)}</small></div>`).join("")
         + `<div class="m-card-acts"><button type="button" class="m-btn" data-go>${tr("この変更を下書きに入れる")}</button></div>`;
       $("[data-go]", out).onclick = () => draft(tr("{0}の時間割を次のように変更してください。他の予定は維持してください。", { 0: day }) + "\n" + xs.map((x) => `${x.name}　${x.from} → ${x.to}`).join("\n"));
     };
@@ -241,7 +241,7 @@ const mCards = (() => {
     async connectedCallback() {
       if (this.drawn) return;
       this.drawn = true;
-      const { kind, src } = this.dataset;
+      const { kind, body: src } = this.dataset;
       const plain = () => { const pre = document.createElement("pre"); pre.textContent = src; this.replaceChildren(pre); };
       if (!Object.hasOwn(DRAW, kind)) { plain(); return; }
       try {
@@ -263,7 +263,7 @@ const mCards = (() => {
       if (!Object.hasOwn(DRAW, kind || "") || code.closest("blockquote")) continue;
       const card = document.createElement(done ? "m-chat-card" : "div");
       card.className = "m-card";
-      if (done) { card.dataset.kind = kind; card.dataset.src = code.textContent.replace(/\n$/, ""); }
+      if (done) { card.dataset.kind = kind; card.dataset.body = code.textContent.replace(/\n$/, ""); }
       else card.innerHTML = `<span class="m-cw-wait">${esc(tr("返事が終わったら表示します"))}</span>`;
       code.parentElement.replaceWith(card);
     }
