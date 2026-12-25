@@ -11,7 +11,7 @@ const chatSchedule = (() => {
     const date = pd(day), lunch = lunchFor(date);
     const ms = meetingsFor(date).filter(m => !blocks.some(b => hm(b.start) === m.s && b.title.includes(m.title.replace(/（.*$/, ""))));
     if (lunch && !blocks.some(b => b.start === lunch.start && /昼|lunch/i.test(b.title))) ms.push({ ...bounds(lunch), title: tr("昼休み") });
-    return ms.concat(personalEntries(date).map(bounds));
+    return ms.concat(personalEntries(date).map(bounds), calendarBusy(day));
   }
 
   // Place each block in the earliest free interval at or after its original start.
@@ -82,7 +82,7 @@ const chatSchedule = (() => {
       paint();
     }
     function paint(refocus) {
-      const result = target < 0 ? null : simulate(blocks, target, extra, locks, external, end, split);
+      const result = target < 0 ? null : !demo && calendarPending(day) ? {error: calendarNotice()} : simulate(blocks, target, extra, locks, external, end, split);
       const changes = result?.changed?.map(b => `${label(b)}　${blocks[b.i].start}–${blocks[b.i].end} → ${range(b)}`) || [];
       const canSave = !demo && EDIT && SERVED && day >= iso(TODAY);
       const opened = $("details", body)?.open;
@@ -123,7 +123,7 @@ const chatSchedule = (() => {
           if (!box.isConnected) return;
           apply(fresh.data, false);
           if (!box.isConnected) return;
-          if (JSON.stringify(D.daily?.[date]?.blocks) !== JSON.stringify(expected) || JSON.stringify(anchors(date, expected)) !== anchorsBefore) {
+          if (calendarPending(date) || JSON.stringify(D.daily?.[date]?.blocks) !== JSON.stringify(expected) || JSON.stringify(anchors(date, expected)) !== anchorsBefore) {
             load();
             return toast(tr("予定が変わりました。新しい案を確認してください"), "warn");
           }
@@ -139,6 +139,10 @@ const chatSchedule = (() => {
   }
   function time({ p, body }) {
     function paint(n, refocus) {
+      if (calendarPending()) {
+        body.innerHTML = DSUI.empty({ icon: I.cal, title: calendarNotice() });
+        return;
+      }
       const now = nowMin(), blocks = D.daily?.[iso(TODAY)]?.blocks || [];
       const next = anchors(iso(TODAY), blocks).concat(blocks.filter(b => !skipped(b) && fixed(b)).map(bounds)).filter(b => b.e > now).sort((a,b) => a.s - b.s)[0];
       const available = next ? Math.min(n, Math.max(0, next.s - now - 5)) : n;

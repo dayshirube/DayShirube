@@ -47,6 +47,7 @@ function nowState() {
   bl.push(...personalEntries(TODAY).map((b) => ({
     s: hm(b.start), e: hm(b.end), title: b.title, task: BY_ID[b.task], kind: "other",
   })));
+  bl.push(...calendarBusy(iso(TODAY)));
   bl.sort((a, b) => a.s - b.s);
   const cur = bl.filter((b) => b.s <= now && now < b.e).sort((a, b) => BK_PRI[a.kind] - BK_PRI[b.kind])[0] || null;
   const next = bl.find((b) => b.s > now && b !== cur) || null;
@@ -97,11 +98,11 @@ function nowPanel() {
       ${cur.kind === "focus" ? shortSteps.resume(cur.task) : ""}
       ${barLine(pct, { slim: true, cls: "now-bar", color: "var(--kc)" })}</div></div>`;
   } else {
-    const freeMsg = next ? tr("空き時間です（次の枠まで{time}）", { time: minsStr(next.s - now) }) : tr("この後の枠はありません");
+    const freeMsg = calendarPending() ? calendarNotice() : next ? tr("空き時間です（次の枠まで{time}）", { time: minsStr(next.s - now) }) : tr("この後の枠はありません");
     const msg = !workPlan ? freeMsg : now < S.start ? (next ? tr("始業前です。最初の枠は {time} から", { time: hmStr(next.s) }) : tr("始業前です")) : now >= S.dayEnd ? (reviewDone ? tr("今日の棚卸は済んでいます。お疲れさまでした") : tr("今日の枠は終わりました。棚卸をして、翌営業日の計画を作りましょう"))
       : freeMsg;
     const limit = Math.min(30, S.dayEnd - now, next ? next.s - now - 5 : 30);
-    const pick = workPlan && !reviewDone && now >= S.start && limit >= 5 ? shortSteps.picks(limit)[0] : null;
+    const pick = !calendarPending() && workPlan && !reviewDone && now >= S.start && limit >= 5 ? shortSteps.picks(limit)[0] : null;
     main = `<div class="now-cur k-free"><div class="now-ico">${I.clock}</div><div class="now-body"><div class="now-title"><b>${msg}</b></div>${pick ? shortSteps.card(pick) : ""}</div></div>`;
   }
   const nx = next ? `<div class="now-next"><small>${tr("次")}</small><span class="now-nt">${hmStr(next.s)}</span>${icon(next.kind)}${taskChip(next.task)}<span class="now-nl">${label(next)}</span><span class="sub">${tr("あと{time}", { time: minsStr(next.s - now) })}</span></div>` : "";

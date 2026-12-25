@@ -140,6 +140,9 @@ TEXTS = {
         "Nếu không, hãy cập nhật ở mục Hôm nay. Bạn có thể nhờ AI sắp xếp lại", "Si no, actualízalo en Hoy. Puedes pedir a la IA que reorganice el plan",
         "Se não, atualize em Hoje. Você pode pedir à IA para reorganizar o plano", "Falls nicht, aktualisiere es unter „Heute“. Die KI kann den Plan neu ordnen",
         "Sinon, mettez-la à jour dans Aujourd’hui. L’IA peut réorganiser le plan"),
+    "外部予定は未確認です": (
+        "External events are unverified", "外部日程尚未确认", "外部行程尚未確認", "외부 일정 미확인", "Chưa xác nhận lịch bên ngoài",
+        "Eventos externos sin verificar", "Eventos externos não verificados", "Externe Termine ungeprüft", "Événements externes non vérifiés"),
     "負荷は収まっています": (
         "Your workload fits the time you have", "工作量在可用时间内", "工作量在可用時間內", "작업량이 가용 시간 안에 들어갑니다", "Khối lượng việc vừa với thời gian hiện có",
         "La carga cabe en el tiempo disponible", "A carga cabe no tempo disponível", "Die Arbeit passt in die verfügbare Zeit", "La charge tient dans le temps disponible"),

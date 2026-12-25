@@ -96,6 +96,7 @@ function editOffToast() {
 async function changeStatus(id, to, { silent = false, nextUp = false } = {}) {
   const t = BY_ID[id]; if (!t || t.status === to) return false;
   if (!EDIT) { editOffToast(); return false; }
+  if (to === "doing" && !await taskAdvice.confirmStart(t)) return false;
   const body = { id, status: to, ...(nextUp ? { next_up: true } : {}) };
   if (to === "waiting") {
     const v = await ask({ title: tr("{0} を「待ち」に", { 0: id }), label: tr("誰の・何を待っていますか"), value: t.waiting_for || "", placeholder: tr("例: 田中さんの資料レビューの返事"), ok: tr("待ちにする"), required: true });
@@ -141,6 +142,7 @@ function taskDlg(t) {
     document.body.appendChild(dlg);
     const f = $("form", dlg);
     bindEstimateSuggestion(f, t);
+    if (isNew || t.status === "todo") taskAdvice.preview(f, t);
     // Keep the native field when the calendar module is unavailable.
     import("./due-calendar.js").then(({ bindDueCalendar }) => {
       if (dlg.open) bindDueCalendar(f.due);

@@ -18,27 +18,30 @@ def _daily_blocks(d: dt.date) -> list[dict]:
         return []
 
 
-def day_free_minutes(profile: dict, d: dt.date, hol: set, from_min: int | None = None) -> tuple[int, int]:
+def day_free_minutes(profile: dict, d: dt.date, hol: set, from_min: int | None = None, *, calendar=None, personal=None, capture=None) -> tuple[int, int]:
     """その日の作業に使える時間（分）を (全部, 余白を残した枠) で返す。
     営業日: 勤務時間 − 会議 − 昼休み（計画で「不参加」にした会議は除く）＋ 計画済みの定時外の集中作業。
     休日: 計画（daily）に集中作業 🎯 を入れた分だけ。"""
     fill = float((profile.get("preferences") or {}).get("fill_ratio", 0.75))
     blocks = _daily_blocks(d)
     focus = [(hm(b["start"]), hm(b["end"])) for b in blocks if "🎯" in b["title"]]
+    import plan_draft
+    import midday
+    skipped = [b for b in blocks if "不参加" in b["title"]]
+    busy = plan_busy(profile, d, calendar=calendar, skipped=skipped, personal=personal)[1]
+    busy += planned_fixed(profile, [b for b in blocks if not midday.movable(b)])
     if is_workday(d, hol):
-        skipped = [b for b in blocks if "不参加" in b["title"]]
-        busy = []
-        for m in meetings_for(profile, d):
-            s_, e_ = (hm(x) for x in m["time"].split("-"))
-            if any(hm(b["start"]) == s_ and re.split(r"[（(]", m["title"])[0] in b["title"] for b in skipped):
-                continue
-            busy.append((s_, e_))
         spans = free_blocks(profile, busy, d)
         wh = profile.get("work_hours") or {"start": "09:00", "end": "17:30"}
         ws, we = hm(wh["start"]), hm(wh["end"])
         extra = [(s_, min(e_, ws)) for s_, e_ in focus if s_ < ws] + [(max(s_, we), e_) for s_, e_ in focus if e_ > we]
     else:
         spans, extra = [], focus
+    extra = plan_draft.subtract(extra, busy)
+    if capture is not None:
+        # A start warning may be opened hours after the screen was loaded.
+        capture.extend((max(s, from_min or 0), e) for s, e in spans + extra if e > (from_min or 0))
+
     def total(xs):
         return sum(max(0, e_ - max(s_, from_min if from_min is not None else s_)) for s_, e_ in xs)
     raw_in, raw_ex = total(spans), total(extra)
@@ -49,6 +52,12 @@ def capacity(day: dt.date, now: bool = False) -> dict:
     """期限ごとに「その日までの見積合計」と「その日までの空き時間」を突き合わせる。
     level: short（空きを全部使っても足りない）/ tight（余白を残した枠を超える）/ ok。"""
     profile, projects = load_profile(), load_projects()
+    import personal_schedule
+    calendar = availability.snapshot(GEN)
+    try:
+        personal = personal_schedule.load(DATA)
+    except (OSError, ValueError):
+        personal = {}
     hol = holidays(profile)
     idx = task_index(projects)
     alive = lambda t: t.get("status") not in ("done", "dropped")
@@ -75,20 +84,24 @@ def capacity(day: dt.date, now: bool = False) -> dict:
                     missing.append(u["id"])
     rows, need, free, plan = [], 0.0, 0, 0
     now_min = dt.datetime.now().hour * 60 + dt.datetime.now().minute if now and day == dt.date.today() else None
-    cur = day
+    cur, today_free = day, []
     for due in sorted({u["due"] for u in units}):
         while cur <= due:
-            a, b = day_free_minutes(profile, cur, hol, now_min if cur == day else None)
+            a, b = day_free_minutes(profile, cur, hol, now_min if cur == day else None, calendar=calendar,
+                                    personal=personal, capture=today_free if cur == day else None)
             free, plan = free + a, plan + b
             cur += dt.timedelta(days=1)
         ts = [u for u in units if u["due"] == due]
         need += sum(u["est"] for u in ts)
         level = "short" if need * 60 > free else "tight" if need * 60 > plan else "ok"
         rows.append({"due": due, "bd": business_days_between(day, due, hol), "need_h": round(need, 2),
-                     "free_h": round(free / 60, 1), "plan_h": round(plan / 60, 1), "level": level,
+                     "free_min": free, "free_h": round(free / 60, 1), "plan_h": round(plan / 60, 1), "level": level,
                      "tasks": [{"id": u["id"], "title": u["title"], "est": u["est"], "overdue": u["overdue"]} for u in ts]})
     worst = "short" if any(r["level"] == "short" for r in rows) else "tight" if any(r["level"] == "tight" for r in rows) else "ok"
-    return {"as_of": day, "fill": float((profile.get("preferences") or {}).get("fill_ratio", 0.75)),
+    external = {k: calendar[k] for k in ("first", "stop", "days", "pending", "at") if k in calendar}
+    if availability.pending(calendar, rows[-1]["due"] if rows else day):
+        external["pending"] = True
+    return {"external": external, "today_free": today_free, "as_of": day, "fill": float((profile.get("preferences") or {}).get("fill_ratio", 0.75)),
             "rows": rows, "missing": missing, "worst": worst}
 
 
@@ -98,6 +111,12 @@ CAP_MARK = {"short": "🔴 不足", "tight": "🟠 余裕なし", "ok": "🟢"}
 def capacity_text(day: dt.date, now: bool = False) -> list[str]:
     c = capacity(day, now)
     out = [f"\n## ⏱ 負荷（期限までの見積合計と空き時間。枠＝空きの{int(c['fill'] * 100)}%。{CAP_HORIZON}営業日先まで）"]
+    if c.get("external", {}).get("pending"):
+        out.append("- ⚠ " + availability.NOTICE)
+        out.extend(f"- {r['due']}まで: 見積 {r['need_h']}h（空き時間は未確認）" for r in c["rows"])
+        if c["missing"]:
+            out.append(f"- 見積なし: {'、'.join(c['missing'])}")
+        return out
     if not c["rows"]:
         out.append("- 期限と見積のあるタスクなし")
     for r in c["rows"]:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from functools import cache
 import http.client
 import ipaddress
 import json
@@ -110,11 +111,20 @@ def download(value):
     raise ValueError("購読先の転送が多すぎます")
 
 
+@cache
+def _feed_state(path):
+    """Serialize changes and stale downloads across the server and the planning loop."""
+    return threading.Lock(), threading.Event()
+
+
 class Subscriptions:
     def __init__(self, directory: Path):
         self.path = directory / "ics-subscriptions.json"
-        self.lock = threading.Lock()
-        self.refreshing = False
+        self.lock, self._refreshing = _feed_state(self.path)
+
+    @property
+    def refreshing(self):
+        return self._refreshing.is_set()
 
     def _read(self):
         if not self.path.exists():
@@ -192,7 +202,7 @@ class Subscriptions:
                             break
         finally:
             with self.lock:
-                self.refreshing = False
+                self._refreshing.clear()
 
     def view(self, first="", stop="", tz=""):
         if first or stop:
@@ -204,7 +214,7 @@ class Subscriptions:
             if first and stop and not self.refreshing:
                 stale = [feed.copy() for feed in feeds if time.time() - feed["attempt"] >= REFRESH_SECONDS]
                 if stale:
-                    self.refreshing = True
+                    self._refreshing.set()
                     threading.Thread(target=self._refresh_stale, args=(stale,), daemon=True).start()
         days = {}
         errors = []

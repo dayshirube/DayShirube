@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import availability
 
 PLAN_DRAFT_STATE = GEN / "plan_draft_state.json"   # days already drafted automatically (generated, not in Git)
 PLAN_DRAFT_MORNING_LEAD = 60                         # minutes before work starts
@@ -58,20 +59,25 @@ def _carry_ids(day: dt.date, done: set[str], *, idx=None, balances=None) -> list
     return []
 
 
-def plan_busy(profile: dict, day: dt.date) -> tuple[list, list]:
+def plan_busy(profile: dict, day: dt.date, *, calendar=None, skipped=(), personal=None) -> tuple[list, list]:
     """(meetings [(start, end, title)], busy ranges) from fixed meetings (with the buffer) and personal events."""
     import personal_schedule
     buffer = int(_plan_draft_pref(profile).get("buffer_minutes", 0) or 0)
     meetings, busy = [], []
     for m in meetings_for(profile, day):
         s_, e_ = (hm(x) for x in m["time"].split("-"))
+        if any(hm(b["start"]) == s_ and re.split(r"[（(]", m["title"])[0] in b["title"] for b in skipped):
+            continue
         meetings.append((s_, e_, str(m.get("title") or "会議")))
         busy.append((max(0, s_ - buffer), min(24 * 60, e_ + buffer)))
     try:
-        mine = personal_schedule.load(DATA).get(day.isoformat()) or []
+        mine = (personal_schedule.load(DATA) if personal is None else personal).get(day.isoformat()) or []
     except Exception:
         mine = []
     busy += [(hm(x["start"]), hm(x["end"]) if x["end"] != "24:00" else 24 * 60) for x in mine if x.get("start") and x.get("end")]
+    if calendar is None:
+        calendar = availability.snapshot(GEN)
+    busy.extend(tuple(span) for span in calendar.get("days", {}).get(str(day), []))
     return meetings, busy
 
 
@@ -90,7 +96,7 @@ def plan_spans(profile: dict, day: dt.date, hol: set, busy: list) -> tuple[list,
     return work, windows, lunch_span
 
 
-def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(), preferred=()) -> dict:
+def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=None, preferred=()) -> dict:
     """Compute the draft for a day without writing it."""
     import decide
     import midday
@@ -108,8 +114,12 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(
     open_parents = {str(t["parent"]) for t in every if t.get("parent") and t.get("status") not in ("done", "dropped")}
     personal_ids = {str(t["id"]) for p in projects if p.get("area") == "personal" for t in p["tasks"] if t.get("id")}
 
-    meetings, busy = plan_busy(profile, day)
-    busy += list(reserved)
+    # Setup supplies freshly checked intervals directly.
+    calendar = availability.snapshot(GEN) if reserved is None else {}
+    if availability.pending(calendar, day):
+        raise availability.Unchecked(availability.NOTICE)
+    meetings, busy = plan_busy(profile, day, calendar=calendar)
+    busy += list(reserved or ())
     if preferred:
         priority = {tid: i for i, tid in enumerate(preferred)}
         ranked.sort(key=lambda row: priority.get(row[2]["id"], len(priority)))
@@ -143,7 +153,11 @@ def plan_draft_make(day: dt.date, now: dt.datetime | None = None, dry: bool = Fa
     st = plan_draft.status(old)
     if st not in ("none", "draft"):
         return {"day": day.isoformat(), "made": False, "status": st, "blocks": 0}
-    plan = plan_draft_build(day, now)
+    try:
+        plan = plan_draft_build(day, now)
+    except availability.Unchecked:
+        # Saving a review is independent of drafting tomorrow.
+        return {"day": day.isoformat(), "made": False, "status": "unchecked", "blocks": 0}
     text = plan_draft.render(day, plan, now, memo=plan_draft.memo_section(old), language=load_ui()["language"])
     out = {"day": day.isoformat(), "made": not dry, "status": st, "blocks": len(plan["blocks"]), "text": text}
     if dry:
@@ -224,6 +238,8 @@ def plan_draft_tick(now: dt.datetime | None = None, on_made=None) -> list[dict]:
     out = []
     for day, why in targets:
         r = plan_draft_make(day, now)
+        if r["status"] == "unchecked":
+            continue
         _plan_draft_mark(day, now)
         r["why"] = why
         out.append(r)
@@ -235,9 +251,13 @@ def plan_draft_tick(now: dt.datetime | None = None, on_made=None) -> list[dict]:
 def plan_draft_loop(on_made=None) -> None:
     """Runs inside serve. Errors are reported once until they change."""
     import time
+    import ics_subscriptions
+    feeds = ics_subscriptions.Subscriptions(GEN)
     last = ""
     while True:
         try:
+            if availability.refresh(GEN, feeds, dt.date.today()):
+                build_app()
             for r in plan_draft_tick(on_made=on_made):
                 if r["made"]:
                     sys.stderr.write(f"計画の自動下書きを作りました: {r['day']}（{r['blocks']}枠）\n")
@@ -260,6 +280,9 @@ def plan_draft_cli(args: list[str]) -> int:
     profile = load_profile()
     day = to_date(rest[0]) if rest else _next_workday(dt.date.today(), holidays(profile))
     r = plan_draft_make(day, dry=dry)
+    if r["status"] == "unchecked":
+        print(availability.NOTICE)
+        return 1
     if r["status"] not in ("none", "draft"):
         label = {"draft-edited": "画面で直した下書き", "tentative": "AI が作った仮の計画", "confirmed": "確定した計画"}[r["status"]]
         print(f"{day.isoformat()} には{label}があるので、作りませんでした")

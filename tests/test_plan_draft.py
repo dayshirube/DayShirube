@@ -48,7 +48,8 @@ class Workspace:
         (self.data / "daily").mkdir()
         for day, text in self.dailies.items():
             (self.data / "daily" / f"{day.isoformat()}.md").write_text(text, encoding="utf-8")
-        self.patches = [patch.object(tasks, "DATA", self.data), patch.object(tasks, "load_profile", return_value=self.prof),
+        self.patches = [patch.object(tasks, "GEN", self.data / ".bridge"),
+                        patch.object(tasks, "DATA", self.data), patch.object(tasks, "load_profile", return_value=self.prof),
                         patch.object(tasks, "load_projects", return_value=self.projs), patch.object(tasks, "holidays", return_value=set()),
                         patch.object(tasks, "capacity", return_value={"rows": []}), patch.object(tasks, "local_off", return_value=False),
                         patch.object(tasks, "pcsync_on", return_value=False),

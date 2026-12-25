@@ -71,7 +71,7 @@ class InLanguage(unittest.TestCase):
             data = Path(folder) / "data"
             (data / "daily").mkdir(parents=True)
             (data / "ui.yaml").write_text(f"language: {language}\n", encoding="utf-8")
-            with patch.object(tasks, "DATA", data), patch.object(tasks, "UI_FILE", data / "ui.yaml"), \
+            with patch.object(tasks, "DATA", data), patch.object(tasks, "GEN", data.parent / ".bridge"), patch.object(tasks, "UI_FILE", data / "ui.yaml"), \
                  patch.object(tasks, "load_profile", return_value=PROFILE), patch.object(tasks, "load_projects", return_value=PROJECTS), \
                  patch.object(tasks, "holidays", return_value=set()):
                 return work(data)

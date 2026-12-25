@@ -50,6 +50,9 @@ Today’s schedule and what’s coming up.
 
 - Press an empty slot to add an event. Press an event to edit it.
 - When a block begins, press **Start work**. A chat opens in the task’s work folder.
+- On PC, automatic drafts wait until connected Google and ICS calendars have been checked. Free time is recalculated after the calendars refresh.
+- When starting a task would leave too little time for another commitment, you can see what to finish first. Cancel to keep the current status.
+- Look for **Suggested work for AI** in workload warnings or task details. Select **Review request** to edit the draft. The AI only starts when you send it.
 - On a PC, turn on editing in the work schedule. Choose **Replan afternoon** on a day with a plan. Mark only what changed as done, waiting, or minutes left. Review the shortfalls and carryovers before applying. **Undo** restores the schedule and task statuses together.
 - Interruption minutes go in the log. Reserve a new time range or set an earlier cutoff for this proposal. Move existing meetings on the timeline first.
 - Focus blocks show the start of your resume note. During gaps, a suggestion can take you up to five minutes before the next event. A stop time indicates partial work. In a new chat, choose 5, 15, or 30 minutes for more suggestions.

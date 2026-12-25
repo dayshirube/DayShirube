@@ -24,19 +24,11 @@ def start_busy(feeds, first, stop, tz):
     if feeds.refreshing:
         raise ValueError("カレンダーを更新中です。少し待ってからもう一度お試しください。")
     sources = [calendars, google_calendar.calendar_range(GEN, first, stop, tz)]
-    busy = {}
+    import availability
     for source in sources:
         if source.get("errors") or any(f.get("error") for f in source.get("feeds", [])):
             raise ValueError("予定をすべて確認できません。カレンダーの接続を確認し、もう一度お試しください。")
-        for date, events in source.get("days", {}).items():
-            for event in events:
-                if event.get("busy") is False:
-                    continue
-                start, end = event.get("start"), event.get("end")
-                span = (hm(start), hm(end)) if start and end else (0, 1440)
-                if span[0] < span[1]:
-                    busy.setdefault(date, []).append(span)
-    return busy
+    return availability.intervals(sources)
 
 
 def start_day_offer(feeds, tz, now=None):

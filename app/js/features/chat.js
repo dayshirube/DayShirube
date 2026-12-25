@@ -891,6 +891,7 @@ async function startWork(id) {
     toast(tr("作業先が見つかりません。プロジェクトから選び直してください。"), "err");
     return;
   }
+  if (!await taskAdvice.confirmStart(t)) return;
   // 進行中にする保存（出力の作り直しと控えで時間がかかる）は待たずに、すぐチャットを開く
   closeDrawer();
   const prompt = workPrompt({ ...t, status: t.status === "todo" ? "doing" : t.status });

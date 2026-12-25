@@ -140,6 +140,7 @@ function openTask(id, keep = false) {
     ${t.kids.length ? `<div class="d-sec"><h4>${tr("{0}子タスク（{1}/{2} 完了）", { 0: I.list, 1: kidsDone(t), 2: t.kids.length })}</h4><div class="t-kids-head">${kidsBar(t)}</div>${kidsList(t)}</div>` : ""}
     ${t.resume_note ? `<div class="d-sec"><h4>${tr("{0}再開メモ（前回どこまで・次に何を考えるか）", { 0: I.note })}</h4><div class="d-resume">${md(String(t.resume_note).trim()).replace(/\n/g, "<br>")}</div></div>` : ""}
     ${(t.milestones || []).length ? `<div class="d-sec"><h4>${I.cal}${tr("マイルストーン")}</h4><ul class="d-ms">${[...t.milestones].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((m) => { const d = pd(m.date); const late = !m.done && d < TODAY; return `<li class="${m.done ? "done" : late ? "late" : ""}"><time>${d ? mdw(d) : "—"}</time><span>${m.done ? I.check : ""}${esc(m.title)}</span>${!m.done && d ? `<small>${late ? tr("{0}営業日超過", { 0: -bizDays(TODAY, d) }) : same(d, TODAY) ? tr("今日") : tr("あと{0}営業日", { 0: bizDays(TODAY, d) })}</small>` : ""}</li>`; }).join("")}</ul></div>` : ""}
+    ${taskAdvice.card(t)}
     ${t.next_action ?`<div class="d-sec"><h4>${I.arrow}${tr("次の一手")}</h4><div class="d-next">${I.target}<span>${esc(t.next_action)}</span></div></div>` : ""}
     ${t.status === "waiting" && t.waiting_for ? `<div class="d-sec"><h4>${I.pause}${tr("待っているもの")}</h4><div class="d-wait">${esc(t.waiting_for)}</div></div>` : ""}
     ${t.status === "waiting" ? (() => { const w = waitInfo(t), txt = nudgeText(t);

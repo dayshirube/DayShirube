@@ -5,6 +5,17 @@
 from __future__ import annotations
 
 
+def planned_fixed(profile, blocks):
+    """Use identical meeting buffers for capacity and re-planning."""
+    buffer = int(_plan_draft_pref(profile).get("buffer_minutes", 0) or 0)
+    busy = []
+    for b in blocks:
+        if "不参加" not in b["title"]:
+            pad = buffer if "🗓" in b["title"] else 0
+            busy.append((max(0, hm(b["start"]) - pad), min(1440, hm(b["end"]) + pad)))
+    return busy
+
+
 def midday_build(done=(), left=None, interrupts=(), now: dt.datetime | None = None, waits: dict | None = None, *, until=None, reserve=None) -> dict:
     """Work out the rest of today without writing anything. waits: {task ID: who or what it waits for}"""
     import midday as md
@@ -61,9 +72,11 @@ def midday_build(done=(), left=None, interrupts=(), now: dt.datetime | None = No
         items.append({"id": i, "title": str(t.get("title") or i), "action": t.get("next_action") or None, "need": need,
                       "due": to_date(t.get("due")) if t.get("due_type") != "target" else None, "personal": i in personal})
     buffer = int(pref.get("buffer_minutes", 0) or 0)
-    fixed = [(max(0, md.hm(b["start"]) - (buffer if "🗓" in b["title"] else 0)), md.hm(b["end"]) + (buffer if "🗓" in b["title"] else 0))
-             for b in stay if md.hm(b["end"]) > cur and "不参加" not in b["title"]]
-    fixed += plan_busy(profile, day)[1]
+    fixed = planned_fixed(profile, [b for b in stay if md.hm(b["end"]) > cur])
+    calendar = availability.snapshot(GEN)
+    if availability.pending(calendar, day):
+        raise ValueError(availability.NOTICE)
+    fixed += plan_busy(profile, day, calendar=calendar, skipped=[b for b in blocks if "不参加" in b["title"]])[1]
     if reserve:
         start, end = reserve
         if not cur <= start < end <= 1440 or any(start < e and end > s for s, e in fixed):

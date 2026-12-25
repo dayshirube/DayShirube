@@ -221,6 +221,8 @@ def read_range(data: str, first: dt.date, stop: dt.date, zone) -> tuple[dict, in
                 for day, row in _rows(occurrence, duration, title, first, stop, zone):
                     identity = (uid, day, row["start"], row["end"], title)
                     if identity not in seen:
+                        if _value(event, "TRANSP").upper() == "TRANSPARENT":
+                            row["busy"] = False
                         days[day].append(row)
                         seen.add(identity)
                     if len(seen) >= 10000:
