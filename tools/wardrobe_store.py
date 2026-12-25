@@ -55,7 +55,7 @@ def _atomic(path, data):
 
 
 @contextmanager
-def _locked(ws):
+def locked(ws):
     # flock は CLI と serve の間でも版確認・差し替え・不要になった写真の削除を直列化する。
     folder = _directory(ws)
     if (folder.resolve() != ws.resolve() / "data" / "wardrobe"
@@ -221,29 +221,35 @@ def _jpeg_bytes(value):
     raise ValueError("JPEGの写真が壊れています。写真を選び直してください")
 
 
-def _references(state):
-    return {row["photo"] for row in state["items"] if row.get("photo")} | set(state["photos"].values())
+def references(state):
+    return {row[side] for row in state["items"] for side in ("photo", "backPhoto") if row.get(side)} | set(state["photos"].values())
 
 
 def _image_path(folder, key):
     return folder / "media" / f"{key}.private.jpg"
 
 
-def image(ws, key):
-    if not isinstance(key, str) or not IMAGE_KEY.fullmatch(key) or key not in _references(load(ws)):
+def image_path(ws, key):
+    if not isinstance(key, str) or not IMAGE_KEY.fullmatch(key) or key not in references(load(ws)):
         raise FileNotFoundError("写真が見つかりません")
     path = _image_path(_directory(ws), key)
     if path.is_symlink() or path.resolve() != path:
         raise FileNotFoundError("写真が見つかりません")
-    return path.read_bytes()
+    return path
 
 
-def _change(state, request, photo_key):
+def image(ws, key):
+    return image_path(ws, key).read_bytes()
+
+
+def _change(state, request, photo_key, back_key):
     action = request.get("action")
     if action == "item.save":
         row = _item(state, request)
         if "photoData" in request:
             row["photo"] = photo_key
+        if "backPhotoData" in request:
+            row["backPhoto"] = back_key
     elif action == "item.remove":
         _remove_item(state, request.get("id"))
     elif action == "look.save":
@@ -268,35 +274,39 @@ def _change(state, request, photo_key):
 def save(ws, request):
     if not isinstance(request, dict) or type(request.get("revision")) is not int or request["revision"] < 0:
         raise ValueError("保存前にクローゼットを読み込んでください")
-    raw = None
-    photo_key = ""
-    if "photoData" in request and request["photoData"] != "":
-        if request.get("action") not in ("item.save", "photo.set"):
+    pictures = {}   # key → bytes
+    keys = {"photoData": "", "backPhotoData": ""}
+    for name, actions in (("photoData", ("item.save", "photo.set")), ("backPhotoData", ("item.save",))):
+        if request.get(name, "") == "":
+            continue
+        if request.get("action") not in actions:
             raise ValueError("写真を保存する服か向きを選んでください")
-        raw = _jpeg_bytes(request["photoData"])
-        photo_key = hashlib.sha256(raw).hexdigest()
-    with _locked(ws) as folder:
+        raw = _jpeg_bytes(request[name])
+        keys[name] = hashlib.sha256(raw).hexdigest()
+        pictures[keys[name]] = raw
+    with locked(ws) as folder:
         state = load(ws)
         if request["revision"] != state["revision"]:
             raise ValueError("別の画面でクローゼットが更新されました。最新の記録を読み直してください")
-        previous = _references(state)
-        _change(state, request, photo_key)
+        previous = references(state)
+        _change(state, request, keys["photoData"], keys["backPhotoData"])
         state["revision"] += 1
-        new_photo = None
-        if raw:
-            target = _image_path(folder, photo_key)
+        added = []
+        for key, raw in pictures.items():
+            target = _image_path(folder, key)
             if not target.exists():
                 target.parent.mkdir(mode=0o700, exist_ok=True)
                 _atomic(target, raw)
-                new_photo = target
+                added.append((key, target))
         try:
             _atomic(folder / LEDGER, (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         except OSError:
-            if new_photo and photo_key not in previous:
-                new_photo.unlink(missing_ok=True)
+            for key, target in added:
+                if key not in previous:
+                    target.unlink(missing_ok=True)
             raise
         # 写真→台帳の順で保存する。前回この間に停止しても、未参照の実体を次の保存で回収する。
-        active = _references(state)
+        active = references(state)
         for picture in (folder / "media").glob("*.private.jpg"):
             key = picture.name.removesuffix(".private.jpg")
             if IMAGE_KEY.fullmatch(key) and key not in active:

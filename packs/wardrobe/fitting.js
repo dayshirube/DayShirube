@@ -8,7 +8,7 @@ window.WardrobeFitting = (() => {
     photo:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.5"/>',
     hanger:'<path d="M10 6a2 2 0 1 1 3 1.7c-.8.4-1 1-1 2.1v1l8.5 5.2c1.4.9.7 2.7-.7 2.7H4.2c-1.4 0-2.1-1.8-.7-2.7l8.5-5.2"/>',
     bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',plus:'<path d="M12 5v14M5 12h14"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>',
-    left:'<path d="m14.5 5-7 7 7 7"/>',right:'<path d="m9.5 5 7 7-7 7"/>',check:'<path d="m5 12 4 4L19 6"/>',play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M9 5v14M15 5v14"/>',
+    left:'<path d="m14.5 5-7 7 7 7"/>',right:'<path d="m9.5 5 7 7-7 7"/>',check:'<path d="m5 12 4 4L19 6"/>',sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v5M16.5 18.5h5"/>',play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M9 5v14M15 5v14"/>',
   };
   const icon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(glyphs[name]||"")+'</svg>';
   const esc=DSUI.esc;   // エスケープ・確かめるは部品（DSUI）
@@ -234,6 +234,11 @@ window.WardrobeFitting = (() => {
     input.onkeydown=e=>{if(e.key==="Enter" && !e.isComposing){e.preventDefault();save();}};
     dlg.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
   }
+  function finish(s) {
+    const {ctx,d,person,photos}=s;
+    WardrobeFinish.open({dialog,items:selected(d,ctx.items),demo:ctx.demo,person:person?preferredPerson:"own",
+      thumb:item=>picture(ctx,item),bodies:Object.fromEntries(photos.map(p=>[p.angle,p.url]))});
+  }
   function mount(r,ctx) {
     const {person,photos,photoSet}=modelSources(ctx);
     // Keep the preceding outfit visible while the new fabric is being prepared.
@@ -268,7 +273,7 @@ window.WardrobeFitting = (() => {
       (count?'<ul class="wf-pieces">'+items.map(row).join("")+'</ul>':'<div class="wf-rack-empty">'+icon("hanger")+'<strong>最初の一着を選ぶ</strong><small>手持ちの服と気になる服を一緒に試せます。</small></div>')+
       '<button type="button" class="wf-add" data-wf-add>'+icon("plus")+(ctx.items.length?"服を選ぶ":"クローゼットに服を登録")+'</button><div class="wf-save-area">'+
       (count?'<div class="wf-palette" aria-label="組み合わせの配色">'+items.map(i=>'<i title="'+esc(i.name)+'" style="background:'+(/^#[0-9a-f]{6}$/i.test(i.color)?i.color:"#b7b3a8")+'"></i>').join("")+'</div>':'')+
-      '<button type="button" data-wf-save class="wf-primary" '+(!count&&!ctx.demo?'disabled':'')+'>'+icon("bookmark")+(ctx.demo?"自分の服で作る":ctx.looks.some(l=>l.id===d.lookId)?"コーデを更新":"コーデを保存")+'</button></div></aside></div></section>';
+      '<button type="button" data-wf-save class="wf-primary" '+(!count&&!ctx.demo?'disabled':'')+'>'+icon("bookmark")+(ctx.demo?"自分の服で作る":ctx.looks.some(l=>l.id===d.lookId)?"コーデを更新":"コーデを保存")+'</button><button type="button" data-wf-finish class="wf-outline" '+(count?'':'disabled')+'>'+icon("sparkle")+'<span>写真で仕上げる</span></button></div></aside></div></section>';
     const studio=r.querySelector(".wf-studio");
     if(previousCanvas) studio.querySelector("canvas").replaceWith(previousCanvas);
     stageReadout(r,d.angle,d.pitch);
@@ -295,6 +300,7 @@ window.WardrobeFitting = (() => {
       if(b.hasAttribute("data-wf-add"))outfitPicker(surface);
       if(b.hasAttribute("data-wf-photos"))editPhotos(surface);
       if(b.hasAttribute("data-wf-save"))saveLook(surface);
+      if(b.hasAttribute("data-wf-finish"))finish(surface);
       if(b.hasAttribute("data-wf-view"))turn(Number(b.dataset.wfView));
       if(b.hasAttribute("data-wf-step"))turn(d.angle+Number(b.dataset.wfStep));
       if(b.hasAttribute("data-wf-play")){mounted?.play(!mounted.isPlaying());stageReadout(r,d.angle,d.pitch);}
@@ -304,6 +310,7 @@ window.WardrobeFitting = (() => {
       }
     };
     studio.querySelector("[data-wf-range]").oninput=e=>turn(+e.target.value);
+    WardrobeFinish.resume();
     model(surface).catch(()=>unavailable(surface,"試着を準備できませんでした","写真と服を読み直して、もう一度お試しください。"));
   }
   return {mount, destroy:disposeView, wear(item){pending={kind:"wear",value:item};},openLook(look){pending={kind:"look",value:look};}};

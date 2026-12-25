@@ -93,6 +93,11 @@
 .wdc-upload-controls { justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 10px; }
 .wdc-upload { cursor: pointer; position: relative; overflow: hidden; }
 .wdc-dialog .wdc-upload input[type=file] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.wdc-back { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.wdc-back[hidden] { display: none; }
+.wdc-back-thumb { width: 38px; height: 38px; border-radius: 6px; overflow: hidden; background: var(--wdc-field); }
+.wdc-back-thumb:empty { display: none; }
+.wdc-back-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .wdc-help { margin: 10px 0 0; color: var(--wdc-muted); font-size: calc(12px * var(--fs, 1)); line-height: 1.55; }
 .wdc-edit-fields { display: grid; gap: 13px; align-content: start; min-width: 0; }
 .wdc-field-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
