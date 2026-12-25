@@ -11,9 +11,9 @@ If you can’t find a screen, turn it on with the slider icon at the bottom of t
 ```scene
 {"title": "Screens you’ll use most", "steps": [
   {"label": "Not sure what to do", "text": "What should I do now? picks the one thing to start", "go": "#/today",
-   "shot": "images/today.png", "at": [3.7, 10.4, 50, 4.9]},
+   "shot": "images/today.png", "at": [81.8, 59.9, 14.2, 4.3]},
   {"label": "Past the due date", "text": "Triage suggests new dates, so you can choose them all at once", "go": "#/today",
-   "shot": "images/today.png", "at": [84.8, 56.2, 6.9, 4.1]},
+   "shot": "images/today.png", "at": [85.1, 46.8, 6.4, 4.2]},
   {"label": "See everything", "text": "Drag a card on the Board to change its status", "go": "#/board",
    "shot": "images/board.png", "at": [27.2, 15.4, 21.6, 25]},
   {"label": "Write it down", "text": "After writing a note, Suggest tasks picks out the to-dos", "go": "#/memo",
@@ -50,6 +50,9 @@ Today’s schedule and what’s coming up.
 
 - Press an empty slot to add an event. Press an event to edit it.
 - When a block begins, press **Start work**. A chat opens in the task’s work folder.
+- On a PC, turn on editing in the work schedule. Choose **Replan afternoon** on a day with a plan. Mark only what changed as done, waiting, or minutes left. Review the shortfalls and carryovers before applying. **Undo** restores the schedule and task statuses together.
+- Interruption minutes go in the log. Reserve a new time range or set an earlier cutoff for this proposal. Move existing meetings on the timeline first.
+- Focus blocks show the start of your resume note. During gaps, a suggestion can take you up to five minutes before the next event. A stop time indicates partial work. In a new chat, choose 5, 15, or 30 minutes for more suggestions.
 - **One-minute review** records what you finished: press **Done** for each task. If tomorrow has no plan, it can draft one too. On a PC, it appears when editing is on.
 - You can also add events by telling the chat the date, time and title. Events outside working hours go to personal time.
 - Press the activity beside an event to open the AI chats from that time.

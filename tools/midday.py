@@ -82,6 +82,7 @@ def layout(items: list[dict], spans: list[tuple[int, int, str]], *, day: dt.date
            fill: float, min_block: int) -> dict:
     """Place items [{id, title, action, need, due, personal}] in free spans [(start, end, "work"|"window")].
     Returns {blocks, placed: {id: min}, sent: [{id, title, left, due, risk}], margin}."""
+    from plan_draft import MAX_BLOCK
     free = [list(s) for s in sorted(spans) if s[1] > s[0]]
     total = sum(e - s for s, e, _ in free)
     budget, used, blocks, placed, sent = int(total * fill) // 5 * 5, 0, [], {}, []
@@ -99,10 +100,13 @@ def layout(items: list[dict], spans: list[tuple[int, int, str]], *, day: dt.date
                 take = left
             if take <= 0 or take < min(min_block, left):
                 continue
-            blocks.append({"start": fmt(sp[0]), "end": fmt(sp[0] + take), "title": f"🎯 {it['title']}", "task": it["id"],
-                           "action": it.get("action")})
             placed[it["id"]] = placed.get(it["id"], 0) + take
-            sp[0] += take
+            count = (take + MAX_BLOCK - 1) // MAX_BLOCK
+            for part in range(count):
+                length = take // count + int(part < take % count)
+                blocks.append({"start": fmt(sp[0]), "end": fmt(sp[0] + length), "title": f"🎯 {it['title']}",
+                               "task": it["id"], "action": it.get("action")})
+                sp[0] += length
             used += take
             left -= take
         if left > 0:
@@ -152,3 +156,89 @@ def rewrite(text: str, blocks: list[dict], change: str) -> str:
         items = [i for i in range(log[0] + 1, log[1]) if lines[i].startswith("- ")]
         lines.insert(items[-1] + 1 if items else log[0] + 1, change)
     return "\n".join(lines)
+
+
+def planning_tasks(projects, completed=()):
+    """Copy scheduling fields. The closest explicit date wins, including its type."""
+    idx = {t["id"]: t for p in projects for t in p["tasks"] if t.get("id")}
+    closed = set(completed) | {i for i, t in idx.items() if t.get("status") in ("done", "dropped")}
+    for p in projects:
+        if p.get("status") in ("paused", "done", "dropped"):
+            continue
+        rows = []
+        for original in p["tasks"]:
+            if not original.get("id"):
+                continue
+            t = dict(original)
+            seen = set()
+            current = original
+            while current and current["id"] not in seen:
+                seen.add(current["id"])
+                if current.get("due"):
+                    t["due"], t["due_type"] = current["due"], current.get("due_type")
+                    break
+                current = idx.get(current.get("parent"))
+            t["_blocked"] = [i for i in t.get("depends_on") or [] if i not in closed]
+            rows.append(t)
+        yield {**p, "tasks": rows}
+
+
+def estimate(task):
+    """Full remaining minutes, independent of a single work block's size."""
+    import math
+    return max(0, math.ceil(float(task.get("estimate_h") or 0) * 60 - 1e-8))
+
+
+def baseline(changes):
+    for line in changes:
+        if LINE_RE.match(line) and (m := re.search(r" / 朝の対象: ([^/）]*)", line)):
+            return ID_RE.findall(m[1])
+    return None
+
+
+def balances(changes, idx, *, same_day=False):
+    """Only the newest replan applies. An edited estimate supersedes the transfer."""
+    for line in reversed(changes):
+        if LINE_RE.match(line):
+            # Today's confirmed remainder and the part sent to tomorrow are different quantities.
+            field = "再計画時" if same_day else "残り"
+            section = line.partition(" / " + field + ": ")[2].split(" / ")[0]
+            return {i: int(n) for i, n, old in re.findall(r"([A-Z][A-Z0-9]*-\d+)=(\d+)分\(元(\d+)分\)", section)
+                    if i in idx and estimate(idx[i]) == int(old)}
+    return {}
+
+
+def balance_note(label, quantities, idx):
+    return label + ": " + "、".join(f"{i}={n}分(元{estimate(idx[i])}分)" for i, n in quantities.items())
+
+
+def revision(result, done, left, waits):
+    """Include the original file and the displayed schedule. Ignore only the clock label."""
+    import hashlib
+    import json
+    state = {k: v for k, v in result.items() if k != "change"}
+    payload = [state, result["change"].split(MARK, 1)[1], done, left, waits]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def options(req):
+    def clock(value):
+        if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+            raise ValueError("時刻を確認してください")
+        return hm(value)
+
+    done, left, waits = [], {}, {}
+    for item in req.get("items", []):
+        i, mode = item["id"], item["mode"]
+        if not ID_RE.fullmatch(i) or i in done or i in waits or i in left:
+            raise ValueError("タスクを確認してください")
+        if mode == "done":
+            done.append(i)
+        elif mode == "wait":
+            waits[i] = " ".join(str(item.get("who") or "").split())[:100]
+        elif mode == "left" and type(item.get("minutes")) is int:
+            left[i] = item["minutes"]
+        else:
+            raise ValueError("残り時間を確認してください")
+    reserve = (clock(req.get("start")), clock(req.get("end"))) if req.get("start") or req.get("end") else None
+    return done, left, waits, parse_interrupts(req.get("interrupts", [])), clock(req["until"]) if req.get("until") else None, reserve

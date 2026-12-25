@@ -1,0 +1,1 @@
+- Fix deadline inheritance and remaining work across midday plans, add afternoon preview and undo, and surface short next steps with resume notes.

@@ -82,6 +82,7 @@ function nowPanel() {
   // 週報と KPT: 枠の時間になったら出し、KPT を書くまで（枠を過ぎても）出し続ける
   const wb = S.bl.find((b) => b.kind === "weekly");
   if (SERVED && wb && now >= wb.s && !weeklyDone()) acts.push(`<button class="btn sm ${cur === wb || now >= wb.e ? "primary" : ""}" data-day-skill="weekly" title="${tr("ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る")}">${I.note}${tr("週報と KPT")}${now >= wb.e ? tr("（未実施）") : ""}</button>`);
+  if (EDIT && !reviewDone && plan?.blocks?.length) acts.push(`<button type="button" class="btn sm" data-midday>${I.clock}${tr("午後を組み直す")}</button>`);
   if (EDIT && hasQuickReview(plan)) acts.push(`<button type="button" class="btn sm" data-quick-review>${I.check}${tr("1分の棚卸")}</button>`);
   else if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= Math.min(S.dayEnd - 30, S.reviewAt))) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
   if (SERVED) acts.push(nextStepButton());
@@ -93,12 +94,15 @@ function nowPanel() {
       <div class="now-time">${hmStr(cur.s)}–${hmStr(cur.e)}<span>${tr("あと{time}", { time: minsStr(cur.e - now) })}</span></div>
       <div class="now-title">${taskChip(cur.task)}<b>${label(cur)}</b></div>
       ${cur.action && cur.action !== "-" ? `<div class="now-act">${I.arrow}<span>${md(cur.action)}</span></div>` : ""}
+      ${cur.kind === "focus" ? shortSteps.resume(cur.task) : ""}
       ${barLine(pct, { slim: true, cls: "now-bar", color: "var(--kc)" })}</div></div>`;
   } else {
     const freeMsg = next ? tr("空き時間です（次の枠まで{time}）", { time: minsStr(next.s - now) }) : tr("この後の枠はありません");
     const msg = !workPlan ? freeMsg : now < S.start ? (next ? tr("始業前です。最初の枠は {time} から", { time: hmStr(next.s) }) : tr("始業前です")) : now >= S.dayEnd ? (reviewDone ? tr("今日の棚卸は済んでいます。お疲れさまでした") : tr("今日の枠は終わりました。棚卸をして、翌営業日の計画を作りましょう"))
       : freeMsg;
-    main = `<div class="now-cur k-free"><div class="now-ico">${I.clock}</div><div class="now-body"><div class="now-title"><b>${msg}</b></div></div></div>`;
+    const limit = Math.min(30, S.dayEnd - now, next ? next.s - now - 5 : 30);
+    const pick = workPlan && !reviewDone && now >= S.start && limit >= 5 ? shortSteps.picks(limit)[0] : null;
+    main = `<div class="now-cur k-free"><div class="now-ico">${I.clock}</div><div class="now-body"><div class="now-title"><b>${msg}</b></div>${pick ? shortSteps.card(pick) : ""}</div></div>`;
   }
   const nx = next ? `<div class="now-next"><small>${tr("次")}</small><span class="now-nt">${hmStr(next.s)}</span>${icon(next.kind)}${taskChip(next.task)}<span class="now-nl">${label(next)}</span><span class="sub">${tr("あと{time}", { time: minsStr(next.s - now) })}</span></div>` : "";
   return `<section class="panel now-card" id="now-card"><div class="now-row">${main}${acts.length ? `<div class="now-acts">${acts.join("")}</div>` : ""}</div>${nextStepResult()}${nx}</section>`;

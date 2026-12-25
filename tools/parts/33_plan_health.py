@@ -27,7 +27,10 @@ def plan_health(today: dt.date | None = None, window: int | None = None) -> dict
         except Exception:
             daily = None
         blocks = (daily or {}).get("blocks") or []
-        ids = ph.planned_tasks(blocks) + midday.sent_ids((daily or {}).get("changes") or [])   # work moved away at midday was planned too
+        changes = (daily or {}).get("changes") or []
+        ids = midday.baseline(changes)
+        if ids is None:
+            ids = ph.planned_tasks(blocks) + midday.sent_ids(changes)
         planned = [i for i in dict.fromkeys(ids) if i in idx]
         followed = [i for i in planned if ph.worked_on(idx[i], day, children_of(i, idx))]
         rows.append({"date": day.isoformat(), "has_plan": bool(blocks), "made": ph.made_when((daily or {}).get("meta") or "", day) if blocks else "",

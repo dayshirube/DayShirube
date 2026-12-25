@@ -35,7 +35,7 @@ def _daily_text(day: dt.date) -> str | None:
     return f.read_text(encoding="utf-8") if f.exists() else None
 
 
-def _carry_ids(day: dt.date, done: set[str]) -> list[str]:
+def _carry_ids(day: dt.date, done: set[str], *, idx=None, balances=None) -> list[str]:
     """Tasks in 🎯 blocks of the latest earlier plan (within a week) that are still open."""
     import midday
     import plan_draft
@@ -46,8 +46,13 @@ def _carry_ids(day: dt.date, done: set[str]) -> list[str]:
         daily = parse_daily(f)
         sent = midday.sent_ids(daily["changes"])   # moved here by a midday re-plan
         ids = sent + [i for b in daily["blocks"] if "🎯" in b["title"] for i in plan_draft.task_ids(b.get("task"))]
+        if balances is not None and idx is not None:
+            # A planned slot is not evidence of completion. Prefer the unscheduled
+            # remainder, or the last confirmed minutes if the task is still open.
+            balances.update(midday.balances(daily["changes"], idx, same_day=True))
+            balances.update(midday.balances(daily["changes"], idx))
         if sent:   # the order no longer follows the plan, so the nearest due date leads
-            idx = task_index(load_projects())
+            idx = idx if idx is not None else task_index(load_projects())
             ids.sort(key=lambda i: to_date(idx.get(i, {}).get("due")) or dt.date.max)
         return [i for i in dict.fromkeys(ids) if i not in done]
     return []
@@ -88,6 +93,7 @@ def plan_spans(profile: dict, day: dt.date, hol: set, busy: list) -> tuple[list,
 def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(), preferred=()) -> dict:
     """Compute the draft for a day without writing it."""
     import decide
+    import midday
     import plan_draft
     import server_text
     language = load_ui()["language"]
@@ -95,7 +101,7 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(
     profile, projects = load_profile(), load_projects()
     pref = _plan_draft_pref(profile)
     hol = holidays(profile)
-    live = [p for p in projects if str(p.get("status") or "active") not in ("done", "dropped", "paused")]
+    live = list(midday.planning_tasks(projects))
     ranked = decide.rank_tasks(live, day, lambda t: is_background(t, day, hol))
     every = [t for p in projects for t in p["tasks"] if t.get("id")]
     done = {str(t["id"]) for t in every if t.get("status") in ("done", "dropped", "waiting")}
@@ -117,7 +123,10 @@ def plan_draft_build(day: dt.date, now: dt.datetime | None = None, *, reserved=(
     overdue = sum(1 for t in every if t.get("status") in ("todo", "doing") and t.get("due_type") != "target"
                   and to_date(t.get("due")) and to_date(t.get("due")) < day)
     from_min = now.hour * 60 + now.minute if day == now.date() else None
-    plan = plan_draft.build(day, ranked=ranked, carry_ids=[] if preferred else _carry_ids(day, done), work_spans=work, window_spans=windows,
+    balances = {}
+    carry = [] if preferred else _carry_ids(day, done, idx=task_index(live), balances=balances)
+    ranked = [row for row in ranked if not row[2]["_blocked"]]
+    plan = plan_draft.build(day, ranked=ranked, carry_ids=carry, balances=balances, work_spans=work, window_spans=windows,
                             meetings=meetings, lunch=lunch_span if in_work and workday else None,
                             pref=pref, personal_ids=personal_ids, open_parent_ids=open_parents,
                             week_start=day - dt.timedelta(days=day.weekday()), from_min=from_min,

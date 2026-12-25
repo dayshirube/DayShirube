@@ -2547,6 +2547,11 @@ def serve(port: int = 8765) -> None:
                     with worklog_lock():
                         res = operation_undo_token(req["undo"], req.get("fallback"))
                     msg = "画面: 直前の変更を元に戻す"
+                elif self.path == "/api/daily" and req.get("action") == "midday_preview":
+                    return self._json(200, {"result": midday_screen(req)})
+                elif self.path == "/api/daily" and req.get("action") == "midday_apply":
+                    res = midday_screen(req)
+                    msg = f"画面: {res['date']} の昼の組み直し"
                 elif self.path == "/api/daily" and req.get("action") == "week_schedule":
                     res = week_schedule_apply(req)
                     msg = "画面: 週の時間割を更新"

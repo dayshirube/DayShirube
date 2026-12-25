@@ -19,7 +19,7 @@ function nextStepResult() {
     : r.rest ? `<span><b>${tr("今は休みましょう")}</b>${r.probability == null ? "" : ` <small class="sub">（${pct(r.probability)}）</small>`}</span>`
     : !r.choice ? `<span class="sub">${esc(r.message || tr("選べませんでした"))}</span>`
     : `<span class="next-step-pick"><button class="badge" data-open-task="${esc(r.choice)}">${esc(r.choice)}</button> <b>${esc(r.title || "")}</b> <small class="sub">${esc(r.project || "")}${r.how === "rule" || r.probability != null ? "・" : ""}${r.how === "rule" ? tr("ルール: {0}", { 0: esc(r.why || "") }) : pct(r.probability)}</small>
-        ${r.next_action ? `<span class="next-step-act">${I.target || ""}${tr("一手:")} ${esc(r.next_action)}</span>` : ""}</span>`;
+        ${r.next_action ? `<span class="next-step-act">${I.target || ""}${tr("一手:")} ${esc(r.next_action)}</span>` : ""}${shortSteps.resume(BY_ID[r.choice])}</span>`;
   const alts = r && r.alternatives?.length && !NEXT_STEP.busy ? `<div class="next-step-alts sub">${tr("ほかの候補:")} ${r.alternatives.map((a) => a.id === "休む" ? tr("休む {0}", { 0: pct(a.probability) }) : `<button class="badge" data-open-task="${esc(a.id)}" title="${esc(a.title)}">${esc(a.id)}</button>${a.probability != null ? " " + pct(a.probability) : ""}`).join("・")}</div>` : "";
   const meta = r && !NEXT_STEP.busy ? `<small class="sub next-step-meta">${esc(NEXT_STEP.at || "")}・${r.how === "rule" ? tr("ルール（AI なし）") : tr("{0}秒", { 0: r.sec ?? "-" })}</small>${r.note ? `<small class="sub">${esc(r.note)}</small>` : ""}` : "";
   const close = NEXT_STEP.busy ? "" : `<button type="button" class="btn sm" data-next-step-close title="${tr("閉じる")}" aria-label="${tr("閉じる")}">${I.x}</button>`;
