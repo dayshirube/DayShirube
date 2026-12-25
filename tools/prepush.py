@@ -268,9 +268,10 @@ def run(*, tests: bool = True, push: bool = False) -> int:
     for p in problems:
         print("✗ " + p)
         ok = False
-    ahead = git("rev-list", "--count", f"{base}..HEAD").strip()
+    head = git("rev-parse", "HEAD").strip()   # push exactly this commit: another chat may commit while the tests run
+    ahead = git("rev-list", "--count", f"{base}..{head}").strip()
     print(f"・push するコミット: {ahead} 件")
-    for row in git("log", "--format=%h %s", f"{base}..HEAD").splitlines()[:20]:   # 題名の一覧（ほかの会話のコミットが混ざっていないかを見るため）
+    for row in git("log", "--format=%h %s", f"{base}..{head}").splitlines()[:20]:   # 題名の一覧（ほかの会話のコミットが混ざっていないかを見るため）
         print("    " + row)
     for label, hits in (("個人の情報の混入", personal_info(base)), ("公開しないパスの混入", private_paths(base)), ("構文", syntax()), *((("単体テスト", unit_tests()),) if tests else ())):
         if hits:
@@ -285,7 +286,11 @@ def run(*, tests: bool = True, push: bool = False) -> int:
         print(f"・未コミットの変更が {len(dirty)} 件あります（push には含まれません）: " + "、".join(list(dirty)[:6]) + (" ほか" if len(dirty) > 6 else ""))
     print("→ push してよい" if ok else "→ push しないでください（✗ を直してからもう一度）")
     if ok and push:   # one command for the check and the push, so it takes one approval
-        r = subprocess.run(["git", "-C", str(APP), "push"], text=True)
+        later = git("rev-list", "--count", f"{head}..HEAD").strip()
+        if later != "0":
+            print(f"・確認の途中で増えたコミット {later} 件は送りません（次の push で確認します）")
+        remote, branch = base.split("/", 1)
+        r = subprocess.run(["git", "-C", str(APP), "push", remote, f"{head}:refs/heads/{branch}"], text=True)
         print("→ push しました" if r.returncode == 0 else "✗ push できませんでした（上の git の出力を見てください）")
         return r.returncode
     return 0 if ok else 1

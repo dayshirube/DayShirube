@@ -112,6 +112,27 @@ class Prepush(unittest.TestCase):
         _, problems = prepush.fold()
         self.assertIn("未コミットの変更", problems[0])
 
+    def test_a_commit_made_during_the_checks_is_not_pushed(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        remote = Path(self.tmp.name) / "remote.git"
+        git(self.d, "init", "-q", "--bare", str(remote))
+        git(self.d, "remote", "add", "origin", str(remote))
+        git(self.d, "push", "-q", "-u", "origin", "main")
+        self.commit("checked.md", "checked\n")
+        checked = git(self.d, "rev-parse", "HEAD").strip()
+
+        def tests():
+            self.commit("later.md", "later\n")
+            return []
+
+        out = io.StringIO()
+        with patch.object(prepush, "syntax", return_value=[]), patch.object(prepush, "unit_tests", tests), contextlib.redirect_stdout(out):
+            self.assertEqual(prepush.run(push=True), 0)
+        self.assertEqual(git(remote, "rev-parse", "main").strip(), checked)
+        self.assertIn("1 件は送りません", out.getvalue())
+
     def test_find_node_outside_path_prefers_newest_nvm(self):
         """PATH に node が無くても、nvm の中の新しい版を使う（版の数字で比べる。v9 より v22）。無ければ None。"""
         from unittest import mock
