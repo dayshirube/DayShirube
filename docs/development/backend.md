@@ -68,6 +68,7 @@
 | `bots.py` `slack_link.py` | AI bot（定義・いつ動くか・読むだけの実行・受信箱・案の承認）と、その Slack の出入り口（Socket Mode。`docs/bots.md`） |
 | `advisory_review.py` | 部品の告知の影響を AI に確かめさせ、判定を検査して `deps_reviewed.json` に記録する（`docs/routines.md`） |
 | `routines.py` | 自動で始める仕事（パックの宣言・日時の判定・結果の記録。`docs/routines.md`） |
+| `mac_awake.py` | Mac が本当に起きているか（スリープ中の数秒の復帰では自動の仕事を始めない） |
 | `spare_queue.py` | 空いたらやる（余りそうな週の枠で、読むだけの仕事を動かす。`docs/spare.md`） |
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |

@@ -259,7 +259,7 @@ After checking a result, you can rate its quality separately from whether you us
 Turn on an item in [Settings → Auto](#/settings?tab=auto) and AI starts it at the time you choose. For example, it can make today’s issue of Daily Trends every morning.
 
 - **Repeat** can be daily, workdays, chosen weekdays or monthly.
-- If DayShirube was closed at that time, the work starts after you next open it. Daily work is not made for days that have passed.
+- If DayShirube was closed or your Mac was asleep at that time, the work starts after you next open it. Daily work is not made for days that have passed.
 - Under **AI settings**, choose the AI, model and depth. The work uses your AI allowance.
 - To try it now, press the play icon. The result is kept in a new chat.
 - Operations that need your approval are not done. If a run fails, the reason appears on the same page.

@@ -81,9 +81,18 @@ def _routine_watch(job_id: str | None) -> dict | None:
             "session": job.get("session")}
 
 
+_ROUTINE_AWAKE = None
+
+
 def _routine_ready(cfg: dict) -> bool:
+    global _ROUTINE_AWAKE
     import autoreload
     import time
+    if _ROUTINE_AWAKE is None:
+        import mac_awake
+        _ROUTINE_AWAKE = mac_awake.Settled()
+    if not _ROUTINE_AWAKE():
+        return False   # a Mac that wakes for a few seconds in its sleep would cut the work off
     if autoreload.holding():
         return False
     try:
