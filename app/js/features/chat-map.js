@@ -34,6 +34,8 @@ function cmapLoad() {
 }
 
 const cmapNum = (v) => (typeof v === "number" ? v : parseFloat(v));
+// The map comes from a model: only a hex colour or a colour name may reach the page's HTML
+const cmapCssColor = (v) => (typeof v === "string" && /^(#[\da-f]{3,8}|[a-z]{3,20})$/i.test(v) ? v : undefined);
 const cmapOkLatLng = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180;
 
 // JSON を読み、点と線を確かめた形にする。読めなければ例外（メッセージは画面に出す）
@@ -59,7 +61,7 @@ function cmapParse(src) {
     if (path.length < 2) continue;
     const first = byName.get(String(raw[0] ?? ""));
     const names = raw.map((v) => (typeof v === "string" && byName.has(v) ? v : ""));
-    lines.push({ path, from: names[0], to: names[names.length - 1], label: String(l.label ?? ""), mode: String(l.mode ?? "").toLowerCase(), day: l.day ?? first?.day ?? null, color: l.color });
+    lines.push({ path, from: names[0], to: names[names.length - 1], label: String(l.label ?? ""), mode: String(l.mode ?? "").toLowerCase(), day: l.day ?? first?.day ?? null, color: cmapCssColor(l.color) });
   }
   if (!points.length && !lines.length) throw new Error(tr("緯度・経度のある場所がありません"));
   return { title: String(d.title ?? ""), points, lines };
