@@ -15,7 +15,9 @@ class SummaryWaitingTest(unittest.TestCase):
         day = dt.date(2026, 12, 17)
         task = {"id": "WEB-2", "title": "Get a quote", "status": "waiting", "due": due, "last_touched": day}
         project = {"id": "web", "name": "Web", "status": "active", "tasks": [task]}
-        with mock.patch.object(tasks, "load_projects", return_value=[project]):
+        # No workspace data: a clean checkout has no data/profile.yaml.
+        with mock.patch.object(tasks, "load_projects", return_value=[project]), \
+                mock.patch.object(tasks, "load_profile", return_value={}):
             return tasks.summary(day)
 
     def test_waiting_task_with_a_near_deadline_is_named_under_waiting(self):
