@@ -22,7 +22,7 @@ SKIP = {"vendor", "node_modules", "locales", "_uninstalled", ".base", ".prev", "
 SHARED = {"parts.js", "pack-ui.js"}   # where the shared buttons themselves are written
 ROUTINE = {"編集", "直す", "コピー", "削除", "外す", "消す", "閉じる", "戻る", "← 戻る", "取り消す", "再読み込み", "再読込",
            "Edit", "Copy", "Delete", "Remove", "Close", "Back", "Undo", "Reload", "Refresh"}
-BUTTON = re.compile(r"<button\b((?:[^<>`]|=>|\$\{[^{}]*\})*)>((?:(?!</?button\b)[^\n]){0,240}?)</button>")
+BUTTON = re.compile(r"<button\b((?:[^<>`$]|=>|\$\{[^{}]*\}|\$(?!\{[^{}]*\}))*)>((?:(?!</?button\b)[^\n]){0,240}?)</button>")
 CALL = re.compile(r"""(?:esc\()?\b(?:tr|t|text)\(\s*(["'])(.*?)\1\s*\)\)?""")
 DRAWING = re.compile(r"<svg\b.*?</svg>|\$\{\s*(?:I|IC|ICON|M|DSUI\.icon)\.\w+\s*\}|\$\{\s*(?:\w+\.|ui\(\)\.)?(?:icon|glyph|svg)\([^{}]*\)\s*\}|\b(?:\w+\.)?icon\([^()]*\)\s*\+", re.S)
 CROSS = re.compile(r"^[×✕✖✎]$")
