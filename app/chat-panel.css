@@ -43,7 +43,7 @@
 .chp-folder .chat-doc-head { top: 46px; margin: 0 0 4px; border-radius: 10px; background: var(--surface-2); border: 0; }
 
 /* 変更（ai-edits.js）を右の列で: 一覧を上、差分を下に */
-.drawer.dock .code-wide .code-split { grid-template-columns: minmax(0, 1fr); }
+.drawer.dock .code-wide .code-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .drawer.dock .code-wide .code-side { max-height: 180px; overflow: auto; }
 
 /* ターミナル（chat-terminal.js）: 右の列の高さいっぱいに */

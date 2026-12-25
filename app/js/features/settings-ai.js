@@ -104,7 +104,9 @@ function aiBehavior(a, prefs) {
       ${setPrefSwitch(prefs, "skill_pick", skillPickHelp, !(a.bridge_ai && (a.key_saved || a.cloud_linked)))}
       ${prefs.labels.skill_grow ? setPrefSwitch(prefs, "skill_grow", tr("チャットで確かめた改善点を記録し、同じスキルに気づきが2件以上たまると、手順書と気づきを Claude Code に送って改善案を作ります")) : ""}
       ${prefs.labels.skill_grow_auto_adopt ? setPrefSwitch(prefs, "skill_grow_auto_adopt", tr("気づき1件から案を作り、権限・承認・送信・公開・削除に関する表現を検出すると確認待ちにします"), !prefs.values.skill_grow) : ""}
-      ${prefs.labels.skill_seed ? setPrefSwitch(prefs, "skill_seed", tr("週に1回、合うスキルが無かった依頼の文（先頭120字）と使えるスキルの名前・説明を Claude Code に送り、3回以上くり返した作業の手順書の案を「スキルを育てる」に出します"), !prefs.values.skill_pick) : ""}
+      ${prefs.labels.skill_seed ? setPrefSwitch(prefs, "skill_seed", a.bridge_ai && prefs.values.skill_pick
+        ? tr("週に1回、合うスキルが無かった依頼の文（先頭120字）と使えるスキルの名前・説明を Claude Code に送り、3回以上くり返した作業の手順書の案を「スキルを育てる」に出します")
+        : tr("週に1回、この PC の Claude Code の会話からスキルを使わなかった依頼の文（先頭120字）を集め、使えるスキルの名前・説明と一緒に Claude Code に送り、3回以上くり返した作業の手順書の案を「スキルを育てる」に出します")) : ""}
     </div>` : "";
   if (!blocks.length && !switches) return "";
   return `<section class="panel reveal" style="--i:2"><div class="panel-head"><h2>${I.chat}${tr("チャットの動き")}</h2></div>

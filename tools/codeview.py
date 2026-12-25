@@ -98,8 +98,26 @@ def changes(f: Path) -> dict:
         if SECRET_NAMES.search(r) or any(x.startswith(".") for x in r.split("/")):
             continue
         files.append({"path": p.rstrip("/"), "rel": r + ("/" if p.endswith("/") else ""), "st": code})
+    changed = (head or "") != (cur or "")
     return {"repo": str(top), "repo_name": top.name, "rel": rel, "tracked": head is not None,
-            "old": head or "", "new": cur or "", "changed": (head or "") != (cur or ""), "files": files}
+            "old": head or "", "new": cur or "", "changed": changed, "files": files,
+            "latest": None if changed else latest_commit(top, rel)}
+
+
+def latest_commit(top: Path, rel: str) -> dict | None:
+    """The newest commit on any local or remote branch that touched rel, and whether HEAD already has it.
+
+    An assistant often commits on a feature branch and switches back to main, so HEAD alone would show nothing."""
+    try:
+        sha = _git(top, "log", "-n1", "--date-order", "--no-merges", "--format=%H", "HEAD", "--branches", "--remotes", "--", f":(literal){rel}").strip()
+        if not sha:
+            return None
+        res = commit(top, sha)
+        in_head = not _git(top, "rev-list", "-n1", sha, "^HEAD").strip()
+        branches = [] if in_head else _git(top, "for-each-ref", f"--contains={sha}", "--format=%(refname:short)", "refs/heads", "refs/remotes").split()
+        return {**res, "in_head": in_head, "branch": branches[0] if branches else None}
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+        return None
 
 
 LOG_FMT = "%H%x1f%h%x1f%ad%x1f%an%x1f%s%x1e"

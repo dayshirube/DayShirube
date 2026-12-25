@@ -104,6 +104,9 @@ CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作
                       "名前・補足・有効期限・書き込み先は AI が埋め、本人は値を貼るだけにする。"
                       "\n\nこれらの型、地図（map）や生成UI（diagram（構成図・処理の流れ・ユースケース図）・compare・timeline・stats・refs・gallery・widget・guide・secret）を使うと分かりやすいときは、"
                       f"先に `{APP / 'docs' / 'chat-content.md'}` の共通ルールと使う型の節を読む。仕様を確認できないときは文章や表で答える。"
+                      "チャットの返事に構成図・処理の流れ・ユースケース図を描くときは、Mermaid ではなく diagram で書く。"
+                      "シーケンス図・ガントチャートなど diagram に無い種類と、本人が Mermaid を頼んだときは Mermaid で書く。"
+                      "資料のファイル（.md）に入れる図は、そのフォルダの決まりに従い、決まりが無ければ Mermaid で書く。"
                       "\n\n注意・前提・決定事項など目立たせたい1〜3行は、GitHub と同じ注記（> [!NOTE]・> [!TIP]・> [!IMPORTANT]・> [!WARNING]・> [!CAUTION]）で書くと色付きの枠になる。"
                       "タスクの番号（PROJ-123 の形）とコードの書式のファイルのパス（`docs/a.md:12` のように / を含む）は画面で押せるので、そのまま書く。")
 
@@ -1692,6 +1695,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         if approvals is not None:
             approvals.close()
         raise
+    import chat_approve_stdio
+    prompts = chat_approve_stdio.Prompts(approvals, proc.stdin) if approvals is not None else None
     activity_started = time.time()
     if replacement:
         job.setdefault("activity_prior", []).append(chat_activity.entry(jid, job, ended=activity_started))
@@ -1738,6 +1743,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             try:
                 j = json.loads(line)
             except Exception:
+                continue
+            if prompts and prompts.handle(j):   # 許可の問い合わせ（承認カードへ）
                 continue
             t = j.get("type")
             pid = subs.owner(j)
@@ -1847,11 +1854,15 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                          "ms": j.get("duration_ms"), "text": j.get("result") if failed else None}
                 # A finished background task can start another turn after this, so the approval card and the
                 # outside-text check stay open until the process ends (_chat_read_job closes them).
-                if stream_in:
+                if prompts:
+                    prompts.result()
+                elif stream_in:
                     try:
                         proc.stdin.close()
                     except OSError:
                         pass
+        if prompts:
+            prompts.close()
         err = proc.stderr.read()
         proc.wait()
         import claude_billing
@@ -1982,12 +1993,13 @@ def chat_approve_notify(job: dict) -> bool:
     phone_waiting.approval(ROOT, job)
     if not _notify_on(load_profile().get("preferences") or {}):
         return False
-    _, mod = _notifier()
+    name, mod = _notifier()
     if not mod:
         return False
     title = str(job.get("title") or "").strip().split("\n")[0][:60]
+    once = {"history": False} if name == "windows" else {}   # approvals come often and are answered soon; the bell keeps them
     return bool(mod.show(server_text.say(load_ui()["language"], "許可待ち"), title,
-                         url=notify_chat_url(job.get("session")), tag=f"bridge-approve-{id(job)}"))
+                         url=notify_chat_url(job.get("session")), tag=f"bridge-approve-{id(job)}", **once))
 
 
 def chat_approve_command(jid: str, rid: str) -> dict:

@@ -12,7 +12,8 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-KINDS = {"trouble": "障害・不具合", "request": "急な依頼", "question": "質問・相談", "meeting": "急な会議", "review": "確認・承認", "other": "その他"}
+KINDS = {"trouble": "障害・不具合", "request": "急な依頼", "question": "質問・相談", "meeting": "急な会議",
+         "meeting-change": "会議の変更", "hours-change": "勤務時間の変更", "review": "確認・承認", "other": "その他"}
 MARK = "昼に組み直し"
 SENT = "明日へ"
 MOVABLE = ("🎯", "💬")      # rows that are laid out again; every other row is fixed

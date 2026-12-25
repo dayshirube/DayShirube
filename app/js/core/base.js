@@ -181,7 +181,7 @@ function dueInfo(t) {
 
 // ================= 状態 =================
 const state = {
-  q: "", proj: new Set(JSON.parse(localStorage.getItem("focus-proj") || "[]")),
+  q: "", proj: new Set(JSON.parse(localStorage.getItem("focus-proj") || "[]").filter((id) => PROJECTS.some((p) => p.id === id))),   // a project that is gone would hide everything
   weekOffset: 0, monthOffset: 0, retroIdx: null, tlExtra: 0, day: params.get("vday") || null, longMode: "gantt", showDone: false,
 };
 const matches = (t) => {

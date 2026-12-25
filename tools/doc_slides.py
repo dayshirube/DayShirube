@@ -118,8 +118,8 @@ def _shot(page: Path, out: Path, w: int, h: int, scale: float, timeout: int = 60
     with tempfile.TemporaryDirectory(prefix="doc-slides-") as tmp:
         t = Path(tmp)
         args = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-                f"--user-data-dir={t / 'profile'}", f"--window-size={w},{h}", f"--force-device-scale-factor={scale}",
-                "--virtual-time-budget=15000", "--allow-file-access-from-files", f"--screenshot={t / 'shot.png'}", page.as_uri()]
+                f"--user-data-dir={drawio_png.for_browser(exe, t / 'profile')[0]}", f"--window-size={w},{h}", f"--force-device-scale-factor={scale}",
+                "--virtual-time-budget=15000", "--allow-file-access-from-files", f"--screenshot={drawio_png.for_browser(exe, t / 'shot.png')[0]}", drawio_png.for_browser(exe, page)[1]]
         r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env={**os.environ})
         if not (t / "shot.png").exists():
             raise RuntimeError("画像にできませんでした: " + (r.stderr.strip().splitlines() or ["（理由不明）"])[-1][:300])

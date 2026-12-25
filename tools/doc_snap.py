@@ -48,14 +48,14 @@ def html(f: Path, width: int = 690, height: int = 0, timeout: int = 60) -> dict:
     with tempfile.TemporaryDirectory(prefix="doc-snap-") as tmp:
         t = Path(tmp)
         page = t / "page.html"
-        page.write_text(f'<base href="{f.parent.as_uri()}/">' + HIDE + measure + text, encoding="utf-8")
+        page.write_text(f'<base href="{drawio_png.for_browser(exe, f.parent)[1]}/">' + HIDE + measure + text, encoding="utf-8")
         base = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-                f"--user-data-dir={t / 'profile'}", "--virtual-time-budget=8000", "--allow-file-access-from-files"]
-        r = subprocess.run(base + [f"--window-size={width},1000", "--dump-dom", page.as_uri()], capture_output=True, text=True, timeout=timeout, env={**os.environ})
+                f"--user-data-dir={drawio_png.for_browser(exe, t / 'profile')[0]}", "--virtual-time-budget=8000", "--allow-file-access-from-files"]
+        r = subprocess.run(base + [f"--window-size={width},1000", "--dump-dom", drawio_png.for_browser(exe, page)[1]], capture_output=True, text=True, timeout=timeout, env={**os.environ})
         m = re.search(r'<meta name="snap-h" content="(\d+)"', r.stdout)
         h = int(m.group(1)) + 2 if m else (height or 420)
         h = max(80, min(8000, h))
-        r = subprocess.run(base + [f"--window-size={width},{h}", "--force-device-scale-factor=2", f"--screenshot={t / 'shot.png'}", page.as_uri()],
+        r = subprocess.run(base + [f"--window-size={width},{h}", "--force-device-scale-factor=2", f"--screenshot={drawio_png.for_browser(exe, t / 'shot.png')[0]}", drawio_png.for_browser(exe, page)[1]],
                            capture_output=True, text=True, timeout=timeout, env={**os.environ})
         shot = t / "shot.png"
         if not shot.exists():

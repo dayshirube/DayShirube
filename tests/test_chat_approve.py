@@ -13,25 +13,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import tasks
 import chat_approve
 
-# 発言を読み、MCP に Bash の許可を問い合わせ、答えを result に書く。
+# 発言を読み、標準出力で Bash の許可を問い合わせ、標準入力に届いた答えを result に書く。
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
-from urllib.request import Request, urlopen
 open(sys.argv[0] + ".argv", "w").write(json.dumps(sys.argv[1:]))
 def out(o): print(json.dumps(o), flush=True)
 first = json.loads(sys.stdin.readline())
 out({"type": "system", "subtype": "init", "session_id": "10000000-1000-4000-8000-000000000001"})
-config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
-def rpc(method, params):
-    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    req = Request(config["url"], data, {name: os.path.expandvars(value) for name, value in config["headers"].items()})
-    with urlopen(req, timeout=8) as reply:
-        return json.load(reply)["result"]
-rpc("initialize", {"protocolVersion": "2025-03-26"})
-name = rpc("tools/list", {})["tools"][0]["name"]
+def ask(name, inp, rid="ask-1"):
+    print(json.dumps({"type": "control_request", "request_id": rid, "request": {"subtype": "can_use_tool", "tool_name": name, "input": inp}}), flush=True)
+    reply = json.loads(sys.stdin.readline())["response"]
+    assert (reply["subtype"], reply["request_id"]) == ("success", rid), reply
+    return reply["response"]
 inp = {"command": "env PREVIEW_VALUE=fictional-value cat fictional-credential", "description": "メモを読みます"}
-call = rpc("tools/call", {"name": name, "arguments": {"tool_name": "Bash", "input": inp}})
-r = json.loads(call["content"][0]["text"])
+r = ask("Bash", inp)
 if r["behavior"] == "allow":
     assert r["updatedInput"] == inp
 out({"type": "result", "is_error": r["behavior"] == "deny", "result": r["behavior"] + ":" + json.dumps(r.get("updatedInput") or r.get("message"), ensure_ascii=False)
@@ -137,7 +132,14 @@ class ChatApprove(unittest.TestCase):
     @outside_sandbox
     def test_screen_tool_round_trip(self):
         """The AI asks to read the screen: one consent card, then the PC screen's answer reaches the AI."""
-        self.fake.write_text(FAKE.split("name = rpc(")[0].replace('["dayshirube_approval"]', '["dayshirube_screen"]') + r'''
+        self.fake.write_text(FAKE.split("def ask(")[0] + r'''
+from urllib.request import Request, urlopen
+config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_screen"]
+def rpc(method, params):
+    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    req = Request(config["url"], data, {name: os.path.expandvars(value) for name, value in config["headers"].items()})
+    with urlopen(req, timeout=8) as reply:
+        return json.load(reply)["result"]
 texts = []
 for args in [{"op": "inspect", "screen": "bookkeeping"}, {"op": "look"}]:
     call = rpc("tools/call", {"name": "screen", "arguments": args})
@@ -202,8 +204,8 @@ print(json.dumps({"type": "result", "is_error": False}))
         done = self.run_with(True)
         self.assertTrue(done["ok"])
         argv = json.loads(Path(str(self.fake) + ".argv").read_text())
-        self.assertIn("mcp__dayshirube_approval__ask", argv)
-        self.assertIn("--mcp-config", argv)
+        self.assertEqual(argv[argv.index("--permission-prompt-tool") + 1], "stdio")   # company policies can refuse MCP servers
+        self.assertNotIn("dayshirube_approval", " ".join(argv))
         self.assertNotIn("やって", argv)   # 発言は標準入力から
 
     @outside_sandbox
@@ -361,28 +363,25 @@ out({"type": "result", "is_error": True, "result": json.dumps(said)})
         """A finished background task starts another turn in the same process, after the first `result`."""
         self.fake.write_text(r"""#!/usr/bin/env python3
 import json, os, subprocess, sys
-from urllib.request import Request, urlopen
-open(sys.argv[0] + ".argv", "w").write(json.dumps(sys.argv[1:]))
+def ask(name, inp, rid="ask-1"):
+    print(json.dumps({"type": "control_request", "request_id": rid, "request": {"subtype": "can_use_tool", "tool_name": name, "input": inp}}), flush=True)
+    reply = json.loads(sys.stdin.readline())["response"]
+    assert (reply["subtype"], reply["request_id"]) == ("success", rid), reply
+    return reply["response"]
 def out(o): print(json.dumps(o), flush=True)
 sid = "10000000-1000-4000-8000-000000000001"
 sys.stdin.readline()
 out({"type": "system", "subtype": "init", "session_id": sid})
+out({"type": "system", "subtype": "background_tasks_changed", "tasks": [{"task_id": "b1"}]})
 out({"type": "result", "is_error": False, "result": "first"})
-sys.stdin.read()   # DayShirube sends nothing more
+out({"type": "system", "subtype": "background_tasks_changed", "tasks": []})
+out({"type": "system", "subtype": "init", "session_id": sid})
 hook = json.loads(sys.argv[sys.argv.index("--settings") + 1])["hooks"]["PreToolUse"][0]["hooks"][0]
 run = subprocess.run([hook["command"], *hook["args"]], text=True, capture_output=True,
                      input=json.dumps({"session_id": sid, "tool_name": "Bash", "tool_input": {"command": "echo ok"}}))
-config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
-name = sys.argv[sys.argv.index("--permission-prompt-tool") + 1].split("__")[-1]
-body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-        "params": {"name": name, "arguments": {"tool_name": "Bash", "input": {"command": "echo ok"}}}}
-try:
-    with urlopen(Request(config["url"], json.dumps(body).encode(),
-                         {k: os.path.expandvars(v) for k, v in config["headers"].items()}), timeout=8) as reply:
-        answer = json.loads(json.load(reply)["result"]["content"][0]["text"])["behavior"]
-except OSError as ex:
-    answer = str(ex)
+answer = ask("Bash", {"command": "echo ok"})["behavior"]
 out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, answer])})
+sys.stdin.read()   # like Claude Code, stay until the input closes
 """)
         job = tasks.chat_start("調べて", None, None, "auto")
         reply = self.wait(job, lambda r: r["done"] or any(e["k"] == "approve" for e in r["events"]))
@@ -390,9 +389,6 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
             tasks.chat_approve_answer(job, ask["id"], True)
         events = self.wait(job, lambda r: r["done"])["events"]
         self.assertIn('[0, "allow"]', events[-1]["text"])
-        argv = json.loads(Path(str(self.fake) + ".argv").read_text())
-        server = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
-        self.assertGreater(server["timeout"], chat_approve.WAIT_SECONDS * 1000)   # Claude waits longer than the card
         self.assertEqual([e["k"] for e in events].count("done"), 1)
         self.assertEqual((chat_approve._outside, chat_approve._sessions), ({}, {}))   # closed with the process
 
@@ -403,12 +399,14 @@ out({"type": "result", "is_error": True, "result": json.dumps([run.returncode, a
         approvals = chat_approve.Approvals(emitted.append)
         self.addCleanup(approvals.close)
         args, env = approvals.launch_options()
-        server = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
+        screen = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["dayshirube_screen"]
+        self.assertGreater(screen["timeout"], chat_approve.WAIT_SECONDS * 1000)   # Claude waits longer than the card
+        url = approvals.agent_env()[chat_approve.URL_ENV]
         self.assertGreater(int(env["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"]), chat_approve.WAIT_SECONDS * 1000)
         body = {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
                 "params": {"name": "ask", "arguments": {"tool_name": "Bash", "input": {"command": "echo ok"}}}}
         with patch.object(chat_approve, "KEEPALIVE_SECONDS", 0.05):
-            request = Request(server["url"], json.dumps(body).encode(), {
+            request = Request(url, json.dumps(body).encode(), {
                 "Authorization": f"Bearer {env[chat_approve.TOKEN_ENV]}",
                 "Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
             with urlopen(request, timeout=5) as reply:

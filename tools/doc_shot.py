@@ -30,8 +30,9 @@ def _alive(url: str) -> bool:
 
 
 def _chrome(exe: str, profile: Path, args: list[str], timeout: int) -> subprocess.CompletedProcess:
+    import drawio_png
     base = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-            f"--user-data-dir={profile}", "--virtual-time-budget=25000"]
+            f"--user-data-dir={drawio_png.for_browser(exe, profile)[0]}", "--virtual-time-budget=25000"]
     return subprocess.run(base + args, capture_output=True, text=True, timeout=timeout, env={**os.environ})
 
 
@@ -55,7 +56,7 @@ def shot(path: Path, out: Path, width: int = 1000, url: str = "", scale: float =
         info = json.loads(unescape(m.group(1)))
         h = max(200, min(MAX_H, int(info.get("height") or 0) + 4))
         # 2回目: その高さで撮る
-        _chrome(exe, t / "p2", [f"--window-size={width},{h}", f"--force-device-scale-factor={scale}", f"--screenshot={t / 'shot.png'}", page], timeout)
+        _chrome(exe, t / "p2", [f"--window-size={width},{h}", f"--force-device-scale-factor={scale}", f"--screenshot={drawio_png.for_browser(exe, t / 'shot.png')[0]}", page], timeout)
         if not (t / "shot.png").exists():
             raise RuntimeError("画像にできませんでした")
         out.parent.mkdir(parents=True, exist_ok=True)

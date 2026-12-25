@@ -33,6 +33,7 @@ import agents
 import bot_meeting
 import bot_quiet
 import chat_approve
+import chat_approve_stdio
 import chat_outside
 import chat_quota
 import output_guard
@@ -931,6 +932,7 @@ def _run_until_result(argv: list[str], cwd: Path, env: dict, stdin: str, approva
     """承認カードを使うときの claude -p: 入力を開けたまま、結果の行が来たら閉じる（閉じると CLI が終わる）"""
     p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, env=env, start_new_session=True)
+    prompts = chat_approve_stdio.Prompts(approvals, p.stdin)
     timer = threading.Timer(RUN_TIMEOUT, p.kill)
     timer.start()
     err: list[str] = []
@@ -944,17 +946,17 @@ def _run_until_result(argv: list[str], cwd: Path, env: dict, stdin: str, approva
         except (OSError, ValueError):
             pass
         for line in p.stdout:
-            out.append(line)
             try:
-                done = json.loads(line).get("type") == "result"
+                j = json.loads(line)
+                if prompts.handle(j):
+                    continue
+                done = j.get("type") == "result"
             except (ValueError, AttributeError):
                 done = False
-            if done:
+            out.append(line)
+            if done:   # a bot's reply is one turn, so it does not wait for background tasks
                 approvals.close()
-                try:
-                    p.stdin.close()
-                except OSError:
-                    pass
+                prompts.close()
         p.wait()
         reader.join(5)
     finally:

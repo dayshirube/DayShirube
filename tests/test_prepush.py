@@ -146,6 +146,23 @@ class SandboxedTests(unittest.TestCase):
         with patch.object(prepush, "can_listen", return_value=True), patch.object(prepush.subprocess, "run", return_value=done):
             self.assertEqual(prepush.unit_tests(), [])
 
+    def test_unit_tests_run_against_a_new_workspace(self):
+        import os
+        from unittest.mock import patch
+        seen = {}
+
+        def run(cmd, **kwargs):
+            home = Path(kwargs["env"]["BRIDGE_HOME"])
+            seen.update(home=home, ready=(home / "data/profile.yaml").is_file())
+            return subprocess.CompletedProcess(cmd, 0, "", "OK")
+
+        with tempfile.TemporaryDirectory() as own, patch.dict(os.environ, BRIDGE_HOME=own), \
+             patch.object(prepush, "can_listen", return_value=True), patch.object(prepush.subprocess, "run", run):
+            self.assertEqual(prepush.unit_tests(), [])
+            self.assertNotEqual(seen["home"], Path(own))
+        self.assertTrue(seen["ready"])
+        self.assertFalse(seen["home"].exists())
+
 
 class ScratchReads(unittest.TestCase):
     def test_chat_reads_its_own_scratch_and_saved_output_only(self):

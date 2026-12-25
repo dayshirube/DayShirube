@@ -74,7 +74,11 @@ from pathlib import Path
 
 import yaml
 
+import wsl_env  # noqa: E402
 import yaml_cache  # noqa: E402  （tools/ は実行時に読み込み先に入っている）
+
+if __name__ == "__main__":
+    wsl_env.ensure()
 
 if __name__ == "__main__" and sys.platform == "win32" and os.environ.get("BRIDGE_WINDOWS_DESKTOP_MANAGED") == "1":
     # Use Windows chain building so a fresh Windows install can retrieve missing CA certificates.

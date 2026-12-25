@@ -1,4 +1,4 @@
-"""Optional Windows and macOS load sampling while the local server is running."""
+"""Optional Windows (native or around WSL) and macOS load sampling while the local server is running."""
 from __future__ import annotations
 
 from contextlib import closing
@@ -11,6 +11,8 @@ import sys
 import threading
 import time
 
+import wsl_env
+
 INTERVAL = 30
 MAX_GAP = 45
 CPU_HIGH = 85
@@ -22,7 +24,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), enabled_at REAL);
 CREATE TABLE IF NOT EXISTS samples (
     at REAL PRIMARY KEY, cpu REAL NOT NULL, pressure TEXT, swap REAL,
-    active INTEGER NOT NULL, event TEXT, memory_pct REAL
+    active INTEGER NOT NULL, event TEXT, memory_pct REAL, wsl_pct REAL
 );
 """
 
@@ -31,6 +33,9 @@ def sample() -> dict:
     if sys.platform == "win32":
         import pc_monitor_windows
         return pc_monitor_windows.sample()
+    if wsl_env.is_wsl():
+        import pc_monitor_wsl
+        return pc_monitor_wsl.sample()
     import pc_health_mac
 
     memory = pc_health_mac._memory()
@@ -45,8 +50,9 @@ def sample() -> dict:
 
 class Monitor:
     def __init__(self, folder: Path, notify):
-        self.windows = sys.platform == "win32"
-        self.path = folder / ("pc-monitor-windows.sqlite3" if self.windows else "pc-monitor.sqlite3")
+        self.wsl = wsl_env.is_wsl()
+        self.windows = sys.platform == "win32" or self.wsl   # physical memory of Windows instead of macOS pressure
+        self.path = folder / ("pc-monitor-wsl.sqlite3" if self.wsl else "pc-monitor-windows.sqlite3" if self.windows else "pc-monitor.sqlite3")
         self.notify = notify
         self.lock = threading.Lock()
         self.wake = threading.Event()
@@ -81,7 +87,7 @@ class Monitor:
         start = end - span
         out = {"enabled": False, "sample_error": self.error, "start": start, "end": end, "samples": [], "events": []}
         if self.windows:
-            out["platform"] = "windows"
+            out["platform"] = "wsl" if self.wsl else "windows"
         if not self.path.is_file():
             return out
         with self.lock, self.connect() as db:
@@ -95,6 +101,8 @@ class Monitor:
                 values = [row["at"], row["cpu"], row["pressure"], row["swap"]]
                 if self.windows:
                     values.append(row["memory_pct"])
+                if self.wsl:
+                    values.append(row["wsl_pct"])
                 out["samples"].append(values)
                 if row["event"]:
                     out["events"].append({"at": row["at"], **json.loads(row["event"])})
@@ -124,11 +132,17 @@ class Monitor:
                 }
                 if self.windows:
                     event["memory_pct"] = current["memory_pct"]
+                if self.wsl:
+                    import pc_monitor_wsl
+                    event["wsl_pct"] = current["wsl_pct"]
+                    event["inside"] = pc_monitor_wsl.is_inside(event)
         with db:
             db.execute("INSERT INTO samples (at, cpu, pressure, swap, active, event) VALUES (?, ?, ?, ?, ?, ?)",
                        (at, current["cpu"], current["pressure"], current["swap"], active, json.dumps(event) if event else None))
             if self.windows:
                 db.execute("UPDATE samples SET memory_pct = ? WHERE at = ?", (current["memory_pct"], at))
+            if self.wsl:
+                db.execute("UPDATE samples SET wsl_pct = ? WHERE at = ?", (current["wsl_pct"], at))
             db.execute("DELETE FROM samples WHERE at < ?", (at - max(HOURS) * 3600,))
         return {"at": at, **event} if event else None
 
@@ -140,6 +154,9 @@ class Monitor:
             if enabled_at is None:
                 with db:
                     db.execute("DELETE FROM samples WHERE at < ?", (time.time() - max(HOURS) * 3600,))
+                if self.wsl:
+                    import pc_monitor_wsl
+                    pc_monitor_wsl.close()   # nothing is left running on Windows while monitoring is off
                 return
         current = sample()
         with self.lock, self.connect() as db:
@@ -149,8 +166,12 @@ class Monitor:
             self.error = False
         if event:
             if self.windows:
-                import pc_monitor_windows
-                event.update(pc_monitor_windows.processes())
+                if self.wsl:
+                    import pc_monitor_wsl
+                    event.update(pc_monitor_wsl.processes(event))
+                else:
+                    import pc_monitor_windows
+                    event.update(pc_monitor_windows.processes())
                 with self.lock, self.connect() as db, db:
                     db.execute("UPDATE samples SET event = ? WHERE at = ?", (json.dumps(event), event["at"]))
                     if self.enabled_at(db) != enabled_at:

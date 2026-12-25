@@ -7,12 +7,15 @@ const PPL = { circle: localStorage.getItem("people-circle") || "all", sort: loca
 // 接点が近い順（記録の無い人は後ろ、名前順）。薄く見せる人も消さずに最後へ
 const byRecent = (xs) => [...xs].sort((a, b) => (isFaded(a) - isFaded(b)) || ((lastContact(b) || 0) - (lastContact(a) || 0)) || tasksOf(b).length - tasksOf(a).length || a.name.localeCompare(b.name, "ja"));
 const circlesOf = (x) => [].concat(x?.circles || []).filter((c) => CIRCLES[c]);
-const inCircle = (x) => PPL.circle === "all" || (PPL.circle === "none" ? !circlesOf(x).length : circlesOf(x).includes(PPL.circle));
+// The saved choice only counts while its button is on screen, otherwise nobody could switch it off
+const circleNow = () => (PPL.circle === "none" ? PEOPLE.some((x) => circlesOf(x).length) && PEOPLE.some((x) => !circlesOf(x).length)
+  : PEOPLE.some((x) => circlesOf(x).includes(PPL.circle))) ? PPL.circle : "all";
+const inCircle = (x, now = circleNow()) => now === "all" || (now === "none" ? !circlesOf(x).length : circlesOf(x).includes(now));
 const asNames = (v) => [].concat(v || []).filter(Boolean);
 // タスクに出てくる人（一緒の人・待ち相手・提出先）。名前のゆれは pkey でまとめる
 const peopleIn = (t, names) => PEOPLE.filter((x) => names.some((n) => pkey(n) === x.key || String(n).includes(x.key)));
 // 絞り込み中は、選んだ関わりの人が出てくる行だけ（人が分からない行は「すべて」のときだけ出す）
-const rowInCircle = (xs) => PPL.circle === "all" || xs.some(inCircle);
+const rowInCircle = (xs) => circleNow() === "all" || xs.some((x) => inCircle(x));
 
 function circleChips() {
   const sort = segBar("data-ppl-sort", [["recent", tr("近く会う順")], ["team", tr("チーム別")]], PPL.sort, { label: tr("並び") })
@@ -20,7 +23,7 @@ function circleChips() {
   if (!PEOPLE.some((x) => circlesOf(x).length)) return `<div class="ppl-tools">${sort}</div>`;
   const keys = Object.keys(CIRCLES).filter((c) => PEOPLE.some((x) => circlesOf(x).includes(c)));
   const opts = [["all", tr("すべて")], ...keys.map((c) => [c, tr(CIRCLES[c])]), ...(PEOPLE.some((x) => !circlesOf(x).length) ? [["none", tr("未分類")]] : [])];
-  return `<div class="ppl-tools">${segBar("data-ppl-circle", opts.map(([k, v]) => [k, esc(v)]), PPL.circle, { label: tr("関わり") })}${sort}</div>`;
+  return `<div class="ppl-tools">${segBar("data-ppl-circle", opts.map(([k, v]) => [k, esc(v)]), circleNow(), { label: tr("関わり") })}${sort}</div>`;
 }
 
 function peopleAgenda(i = 0) {

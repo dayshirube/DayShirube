@@ -16,6 +16,8 @@ python3 tools/tasks.py disk check <パス>…        # 消す前の点検。戻�
 python3 tools/tasks.py disk keep <パス> --note "理由"
 ```
 
+WSL で C ドライブを扱うときは `disk --windows`・`disk scan --windows` を使う（パスは `C:/…`）。ごみ箱・アプリ・Docker・WSL の仮想ディスクは、WSL から直接消さず、Windows の画面やそのアプリで片付けてもらう。
+
 ## 1. 調べる
 
 1. `disk` を見る。1週間より古ければ `disk scan`。`KEEP` は候補に入れない。`but grew by` が付いた物は、増えた分だけを候補にする。

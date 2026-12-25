@@ -93,10 +93,36 @@ function macPcThermal(w) {
   const limited = (t.speed_limit ?? 100) < 100 || t.thermal_level > 0 || t.perf_level > 0;
   return { l: tr("熱"), v: limited ? tr("制限中") : tr("正常"), sub: t.speed_limit != null ? tr("CPU の速度の上限 {0}%", { 0: t.speed_limit }) : limited ? tr("熱で CPU の速度が抑えられている") : tr("熱による速度の制限なし"), bar: "" };
 }
-function pcDisk(w, mac) {
+function pcDisk(w, mac, query = "") {
   if (!w.disk_total) return null;
   const used = (1 - w.disk_free / w.disk_total) * 100;
-  return { l: mac ? tr("ディスク") : tr("C ドライブ"), v: `${Math.round(w.disk_free)}<small>${tr("GB 空き")}</small>`, sub: tr("全体 {0} GB・使用 {1}%", { 0: Math.round(w.disk_total), 1: Math.round(used) }), link: `<a class="pc-metric-link" href="#/pc-disk">${tr("内訳を見る")}</a>`, bar: pcBar(used, 90) };
+  return { l: mac ? tr("ディスク") : tr("C ドライブ"), v: `${Math.round(w.disk_free)}<small>${tr("GB 空き")}</small>`, sub: tr("全体 {0} GB・使用 {1}%", { 0: Math.round(w.disk_total), 1: Math.round(used) }), link: `<a class="pc-metric-link" href="#/pc-disk${query}">${tr("内訳を見る")}</a>`, bar: pcBar(used, 90) };
+}
+function pcLinuxHealth(x) {
+  const { failed, updates, ports } = x, open = (ports || []).filter((p) => p.open);
+  const list = (xs) => xs.slice(0, 3).join(tr("、")) + (xs.length > 3 ? ` +${xs.length - 3}` : "");
+  const name = (p) => p.name ? `${p.port} ${p.name}` : String(p.port);
+  const ask = failed?.length || updates?.count ? `<button type="button" class="btn sm" data-pc-linux-ask>${I.spark}<span>${tr("AI に相談")}</span></button>` : "";
+  return `<div class="pc-section-head pc-linux-head"><h3>${tr("Linux の状態")}</h3>${ask}</div>${pcMetrics([
+    failed && { l: tr("失敗しているサービス"), v: failed.length, status: failed.length ? "warn" : "normal", sub: failed.length ? list(failed) : tr("ありません") },
+    updates && { l: tr("更新待ち"), v: updates.count, status: updates.security ? "warn" : "", sub: [updates.security ? tr("うちセキュリティ {0}", { 0: updates.security }) : "", updates.checked ? tr("一覧の確認: {0}", { 0: agoText(updates.checked) }) : ""].filter(Boolean).join("・") },
+    ports && { l: tr("待ち受け中のポート"), v: ports.length, sub: open.length ? tr("外からも届く: {0}", { 0: list(open.map(name)) }) : ports.length ? tr("この PC の中だけ: {0}", { 0: list(ports.filter((p) => p.name).concat(ports.filter((p) => !p.name)).map(name)) }) : tr("ありません") },
+  ])}`;
+}
+function pcLinuxAsk({ failed, updates }) {
+  return [tr("WSL の Linux の状態を見て、直したほうがよいものを教えてください。変更する前に確認してください。"),
+    ...(failed || []).map((n) => `- ${tr("失敗しているサービス")}: ${n}`),
+    ...(updates?.count ? [`- ${tr("更新待ち")}: ${updates.count}${updates.security ? `（${tr("うちセキュリティ {0}", { 0: updates.security })}）` : ""}`] : [])].join("\n");
+}
+// What WSL uses of the PC. Its virtual disk is one file on the C drive
+function pcWslPanel(x) {
+  const share = (used, total) => total ? pcBar(used / total * 100, 85) : "";
+  return `<section class="panel pc-overview" data-pc-wsl-state><div class="pc-section-head"><h2>${esc(x.name ? `WSL（${x.name}）` : "WSL")}</h2></div>${pcMetrics([
+    { l: tr("CPU の負荷"), v: x.cpu == null ? "—" : `${x.cpu}<small>%</small>`, sub: tr("{0} コア", { 0: x.cpus }), bar: x.cpu == null ? "" : pcBar(x.cpu, 85) },
+    { l: tr("メモリ"), v: `${pcGb(x.mem_used)}<small>/ ${pcGb(x.mem_total)} GB</small>`, sub: tr("空き {0} GB", { 0: pcGb(Math.max(0, x.mem_total - x.mem_used)) }), bar: share(x.mem_used, x.mem_total) },
+    x.swap_total ? { l: tr("スワップ使用量"), v: `${pcGb(x.swap_used)}<small>/ ${pcGb(x.swap_total)} GB</small>`, sub: tr("空き {0} GB", { 0: pcGb(Math.max(0, x.swap_total - x.swap_used)) }), bar: share(x.swap_used, x.swap_total) } : null,
+    { l: tr("仮想ディスク"), v: `${pcGb(x.vhd_gb ?? x.disk_used)}<small>GB</small>`, sub: tr("中のファイル {0} GB", { 0: pcGb(x.disk_used) }), link: `<a class="pc-metric-link" href="#/pc-disk">${tr("内訳を見る")}</a>` },
+  ])}${x.linux ? pcLinuxHealth(x.linux) : ""}</section>`;
 }
 function pcPageHead(tab, actions = "") {
   return `<div class="pc-tab-row">${subSeg(tab)}${actions ? `<div class="memo-actions">${actions}</div>` : ""}</div>`;
@@ -220,7 +246,7 @@ function viewPc() {
   const stats = [
     { l: tr("CPU の負荷"), v: w.cpu != null ? `${Math.round(w.cpu)}<small>%</small>` : "—", sub: w.cores ? tr("{0} コア", { 0: w.cores }) : "", bar: w.cpu == null ? "" : pcBar(w.cpu, 85) },
     mac ? macPcMemory(w) : { l: tr("メモリ（Windows）"), v: memUsed != null ? `${pcGb(memUsed)}<small>/ ${pcGb(w.mem_total)} GB</small>` : "—", sub: tr("空き {0} GB", { 0: pcGb(w.mem_free) }), bar: memUsed == null ? "" : pcBar(memUsed / w.mem_total * 100, 85) },
-    pcDisk(w, mac),
+    pcDisk(w, mac, d.wsl ? "?drive=c" : ""),
     mac ? macPcPower(w) : { l: tr("電源"), v: b ? `${b.charge}<small>%</small>` : "AC", sub: b ? (charging ? tr("電源につないでいる") : tr("バッテリー駆動")) : tr("バッテリーなし"), bar: "" },
   ];
 
@@ -229,6 +255,7 @@ function viewPc() {
   const processes = `<section class="pc-current-processes"><div class="pc-section-head"><h3>${tr("いま負荷が大きいプロセス")}</h3></div>${pcUsageTable(w.top_cpu || [], w.top_mem || [], true)}</section>`;
   return head + `<div class="pc-dashboard">
     <section class="panel pc-overview"><div class="pc-section-head"><h2>${tr("いまの状態")}</h2><span class="sub">${esc(pcMeasuredAt(d))}</span></div>${pcMetrics(stats)}</section>
+    ${d.wsl?.mem_total ? pcWslPanel(d.wsl) : ""}
     ${advice ? `<section class="pc-assessment" aria-label="${tr("確認ポイント")}"><ul class="pc-advice-list">${advice}</ul></section>` : ""}
     ${pcWatchPanel()}
     ${mac || d.load_monitor ? pcMonitorPanel(processes) : `<section class="panel">${processes}</section>`}
@@ -238,6 +265,7 @@ function viewPc() {
 
 document.addEventListener("click", (e) => {
   const el = e.target; if (!(el instanceof Element) || !pcViewActive()) return;
+  if (el.closest("[data-pc-linux-ask]")) { screenChat.open({ draft: pcLinuxAsk(PC.data.wsl.linux), focus: true }); return; }
   if (el.closest("[data-pc-refresh]")) {
     loadPc(true);
     if (route() === "pc" && (PC.data?.platform === "macos" || PC.data?.load_monitor)) pcLoadMonitor({ refresh: true });

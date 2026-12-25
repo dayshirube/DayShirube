@@ -65,7 +65,7 @@ class SkillSeed(unittest.TestCase):
 
     def test_auto_make_adopt_dismiss(self):
         self.log(self.work, "dev に配備して", "Cloud を dev に配備", "3ファイルをコミットして dev に配備して")
-        self.assertEqual(seed.auto(self.ws, [str(self.work)], {"preferences": {"skill_seed": True}}, today=TODAY), [])   # 選択がオフなら作らない
+        self.assertEqual(seed.auto(self.ws, [str(self.work)], {"preferences": {"skill_pick": True}}, today=TODAY), [])   # off: nothing is made
         bad = {"name": "Bad Name", "summary": "x", "skill": SKILL, "examples": [0]}
         other = {"name": "other", "summary": "名前が合わない", "skill": SKILL, "examples": []}
         made = seed.auto(self.ws, [str(self.work)], ON, today=TODAY,
@@ -91,6 +91,31 @@ class SkillSeed(unittest.TestCase):
         self.assertEqual(again, [])
         with self.assertRaisesRegex(ValueError, "ID が不正"):
             seed.decide(self.ws, "../x", adopt=True)
+
+    def test_without_the_automatic_choice_the_conversations_are_read(self):
+        def user(text, day=1, **more):
+            at = dt.datetime(2026, 12, day, 10).astimezone().isoformat()
+            return {"type": "user", "cwd": str(self.work), "timestamp": at, "message": {"content": text}, **more}
+
+        def tool(name):
+            return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": {}}]}}
+        rows = [user("dev に配備して"), tool("Bash"), user([{"type": "tool_result", "content": "done"}]),
+                user("朝の計画を作って"), tool("Skill"), user("続けて"),
+                user("バックグラウンドの作業が終わりました", origin={"kind": "task-notification"}),
+                user("アプリが足した説明の文", isMeta=True),
+                user("Cloud を dev に配備", 3), user("[Image: source: /tmp/a.png] 検証して dev に配備", 5)]
+        file = self.home / ".claude/projects/work/a.jsonl"
+        file.parent.mkdir(parents=True)
+        file.write_text("\n".join(json.dumps(r, separators=(",", ":"), ensure_ascii=False) for r in rows), encoding="utf-8")
+        with mock.patch.dict("os.environ"):
+            __import__("os").environ.pop("CLAUDE_CONFIG_DIR", None)
+            want = ["dev に配備して", "Cloud を dev に配備", "検証して dev に配備"]
+            self.assertEqual([r["q"] for r in seed.asked(TODAY)[str(self.work)]], want)
+            off = {"bridge_ai": False, "preferences": {"skill_seed": True}}
+            made = seed.auto(self.ws, [str(self.work)], off, today=TODAY,
+                             ask=answer([{"name": "deploy-dev", "summary": "配備", "skill": SKILL, "examples": [0, 1, 2]}]))
+            self.assertEqual(made[0]["examples"], want)
+            self.assertEqual(seed.asked(TODAY, seed._state(self.ws)["since"]), {})   # sent once only
 
     def test_new_from_chat(self):
         draft = self.work / "draft.md"

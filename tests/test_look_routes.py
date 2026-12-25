@@ -21,21 +21,21 @@ PLAIN = {"itemId": "i", "threadId": "t", "turnId": "u", "startedAtMs": 1, "reaso
 # Reports two commands through the hook it was given, like Claude Code does, and then asks about each.
 FAKE = r"""#!/usr/bin/env python3
 import json, os, subprocess, sys
-from urllib.request import Request, urlopen
+def ask(name, inp, rid="ask-1"):
+    print(json.dumps({"type": "control_request", "request_id": rid, "request": {"subtype": "can_use_tool", "tool_name": name, "input": inp}}), flush=True)
+    reply = json.loads(sys.stdin.readline())["response"]
+    assert (reply["subtype"], reply["request_id"]) == ("success", rid), reply
+    return reply["response"]
 sys.stdin.readline()
 entry = next(e for e in json.loads(sys.argv[sys.argv.index("--settings") + 1])["hooks"]["PreToolUse"] if "PowerShell" in e["matcher"])
 hook = entry["hooks"][0]
-config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
 said = []
 for folder in ("src", "."):
     given = {"command": "cat only-in-src.txt ; ls"}
     event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": given, "cwd": os.path.abspath(folder)}
     done = subprocess.run([hook["command"], *hook["args"]], input=json.dumps(event), text=True, capture_output=True)
     assert (done.returncode, done.stdout) == (0, "{}"), done
-    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "ask", "arguments": {
-        "tool_name": "Bash", "input": given if folder == "src" else {"command": "touch x"}}}}).encode()
-    with urlopen(Request(config["url"], data, {k: os.path.expandvars(v) for k, v in config["headers"].items()}), timeout=8) as r:
-        said.append(json.loads(json.load(r)["result"]["content"][0]["text"])["behavior"])
+    said.append(ask("Bash", given if folder == "src" else {"command": "touch x"}, folder)["behavior"])
 print(json.dumps({"type": "result", "is_error": False, "session_id": "s1", "result": " ".join(said)}), flush=True)
 sys.stdin.read()
 """

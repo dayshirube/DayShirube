@@ -140,10 +140,22 @@ async function codeChanges(sel) {
   if (CODEV.path !== path || CODEV.tab !== "changes") return;
   if (!j.repo) { body.innerHTML = `<div class="readonly-note">${I.note}<span>${tr("このフォルダは Git のリポジトリではないので、変更・履歴は出せません。")}</span></div>`; return; }
   const cur = sel || path;
+  // Nothing uncommitted in this file: show the newest commit that touched it instead of an empty diff.
+  if (!j.changed && j.latest?.files.some((f) => f.rel === j.rel)) { codeLatest(body, j, cur); return; }
   const list = j.files.map((f) => { const dir = f.rel.endsWith("/"); return `<button class="code-file ${f.path === cur ? "on" : ""}" ${dir || f.st === "D" ? "disabled" : `data-code-chg="${esc(f.path)}"`} title="${esc(f.rel)}">${stBadge(f.st)}<span>${shortRel(f.rel.replace(/\/$/, ""))}${dir ? "<small>（フォルダごと）</small>" : ""}</span></button>`; }).join("");
   body.innerHTML = `<div class="code-split"><aside class="code-side"><div class="code-side-h">${tr("{0} の変更 {1}件", { 0: esc(j.repo_name), 1: j.files.length })}<small>${tr("最後のコミットから（まだコミットしていないもの）")}</small></div>${list || `<div class="sub" style="padding:8px">${tr("変更はありません")}</div>`}</aside>
     <div class="code-main"><div class="code-cap">${stBadge(j.changed ? (j.tracked ? "M" : "?") : "")}<b>${esc(j.rel)}</b><span class="sub">${j.changed ? (j.tracked ? tr("左＝最後のコミット・右＝今") : tr("Git にまだ入れていないファイル（全部が追加）")) : tr("最後のコミットから変わっていません")}</span>${cur !== path && (DOCS.list || []).some((d) => d.path === cur) ? `<button class="btn sm" data-doc="${esc(cur)}">${tr("開く")}</button>` : ""}</div><div class="code-host diff"></div></div></div>`;
   codeShowDiff(body.querySelector(".code-host"), j.old, j.new, cur);
+}
+function codeLatest(body, j, cur) {
+  const c = j.latest, f = c.files.find((x) => x.rel === j.rel);
+  const where = c.in_head ? tr("コミット済みです。このファイルを最後に変えたコミットを出しています。") : tr("コミット済みです。変更はブランチ {0} にあり、いま開いているファイルには入っていません。", { 0: esc(c.branch || c.short) });
+  const pending = j.files.filter((x) => !x.rel.endsWith("/") && x.st !== "D");
+  body.innerHTML = `<div class="code-split"><aside class="code-side"><div class="code-side-h">${tr("このコミットのファイル {0}件", { 0: c.files.length })}<small><code>${esc(c.short)}</code> ${esc(c.subject)}</small></div>
+      ${c.files.map((x) => `<button class="code-file ${x.rel === f.rel ? "on" : ""}" data-code-cfile="${esc(x.rel)}" data-old-rel="${esc(x.old_rel || "")}" data-sha="${esc(c.sha)}" title="${esc(x.rel)}">${stBadge(x.st)}<span>${shortRel(x.rel)}</span>${x.add != null ? `<small class="add">+${x.add}</small><small class="del">−${x.del}</small>` : ""}</button>`).join("")}
+      ${pending.length ? `<div class="code-side-h">${tr("まだコミットしていない変更 {0}件", { 0: pending.length })}</div>${pending.map((x) => `<button class="code-file" data-code-chg="${esc(x.path)}" title="${esc(x.rel)}">${stBadge(x.st)}<span>${shortRel(x.rel)}</span></button>`).join("")}` : ""}</aside>
+    <div class="code-main"><div class="code-cap"><span>${where}</span><span class="sub">${esc(c.date)}・${esc(c.author)}・${tr("左＝コミットの前・右＝コミットの後")}</span></div><div class="code-host diff"></div></div></div>`;
+  codeCommitFile(c.sha, f.rel, f.old_rel);
 }
 // ---- タブ「履歴」: このファイル（かフォルダ）のコミット。選ぶと、そのコミットで変わったファイルと差分 ----
 async function codeLog() {

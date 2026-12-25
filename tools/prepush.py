@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
@@ -234,7 +235,11 @@ def can_listen() -> bool:
 
 def unit_tests() -> list[str]:
     sandboxed = not can_listen()
-    r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"], capture_output=True, text=True, cwd=APP)
+    with tempfile.TemporaryDirectory() as tmp:   # a new workspace, as tests/verify.py uses: never the user's own data
+        home = Path(tmp) / "workspace"
+        shutil.copytree(APP / "template/workspace", home)
+        r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
+                           capture_output=True, text=True, cwd=APP, env={**os.environ, "BRIDGE_HOME": str(home)})
     if r.returncode == 0:
         # The skipped tests (local ports, nested sandbox) must still run before a push
         return ["サンドボックスの中なので、ポートなどを使うテストを飛ばしました。サンドボックスの外で流してください"

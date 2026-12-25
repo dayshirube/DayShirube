@@ -34,7 +34,8 @@ class WorklogResults(unittest.TestCase):
             f"  - path: {self.writable.parent}\n    project: dev\n",
             encoding="utf-8",
         )
-        for name, value in (("ROOT", self.root), ("DATA", self.data), ("GEN", self.gen), ("PROJECTS", projects)):
+        for name, value in (("ROOT", self.root), ("DATA", self.data), ("GEN", self.gen), ("PROJECTS", projects),
+                            ("REC_FILE", self.data / "recurring.yaml"), ("pack_hooks", lambda *args: [])):
             self.enterContext(patch.object(tasks, name, value))
         self.enterContext(patch.object(tasks, "CLAUDE_HOME", self.root / "claude"))
         self.enterContext(patch("codex_stats.codex_home", return_value=self.root / "codex"))

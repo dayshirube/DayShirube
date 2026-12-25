@@ -56,6 +56,8 @@ def work():
 class Rules(unittest.TestCase):
     def test_interrupts(self):
         self.assertEqual(midday.parse_interrupts(["60:trouble", "15"]), [{"min": 60, "kind": "trouble"}, {"min": 15, "kind": "other"}])
+        changed = midday.parse_interrupts(["60:meeting-change", "30:hours-change"])
+        self.assertIn("割り込み 60分・会議の変更 / 割り込み 30分・勤務時間の変更", midday.change_line(NOON, changed, [], []))
         for bad in ("0:trouble", "x:trouble", "30:A社", "999:other", "²:other"):
             with self.assertRaises(ValueError):
                 midday.parse_interrupts([bad])

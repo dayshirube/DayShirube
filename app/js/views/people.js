@@ -6,7 +6,7 @@
 function viewPeople() {
   const q = state.q.toLowerCase();
   const list = PEOPLE.filter((x) => !q || [x.name, x.team, x.role, x.relation, ...(x.handles || []), ...(x.report_for || [])].join(" ").toLowerCase().includes(q))
-    .filter(inCircle)
+    .filter((x) => inCircle(x))
     .filter((x) => !state.proj.size || tasksOf(x).some((t) => state.proj.has(t.project.id)) || reportProjectsOf(x).some((p) => state.proj.has(p.id)) || PROJECTS.some((p) => state.proj.has(p.id) && (p.members || []).some((n) => pkey(n) === x.key)));
   const teams = [...new Set(list.map((x) => x.team || tr("その他")))];
   let i = 1;
@@ -25,6 +25,8 @@ function viewPeople() {
       <div class="people-grid">${bySoon(list.filter((x) => (x.team || tr("その他")) === tm)).map((x) => personCard(x, i++)).join("")}</div>
     </section>`).join("")}</div>`
     : `<div class="people-grid people-recent">${bySoon(list).map((x) => personCard(x, i++)).join("")}</div>`)
+    : PEOPLE.length && state.proj.size ? DSUI.empty({ icon: I.users, title: tr("該当するメンバーがいません"),   // the filter may be out of sight, so name it here
+      body: PROJECTS.filter((p) => state.proj.has(p.id)).map((p) => p.name || p.short).join(tr("、")), button: { icon: I.x, label: tr("絞り込みを解除"), data: { proj: "" } } })
     : PEOPLE.length ? `<div class="ds-empty-line">${tr("該当するメンバーがいません")}</div>`
     : DSUI.empty({ icon: I.users, body: tr("よく話す人を1人追加すると、会う前に前回の話を見返せます"), button: SERVED ? { icon: I.plus, label: tr("メンバーを追加"), data: { pplAdd: "" } } : null })}
   ${peopleAgenda(i++)}

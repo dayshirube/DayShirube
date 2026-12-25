@@ -28,6 +28,15 @@ class ChatNotification(unittest.TestCase):
             self.assertEqual(show.call_args.args, ("許可待ち", "ファイル整理"))
             self.assertEqual(show.call_args.kwargs["url"], "http://localhost:8765/#/chat?session=chat%26approve")
 
+    def test_a_windows_approval_is_announced_once_with_sound(self):
+        with patch.object(tasks, "load_profile", return_value={"preferences": {"notify_os": True}}), \
+             patch.object(wintoast, "available", return_value=True), patch.object(wintoast.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            self.assertTrue(tasks.chat_approve_notify({"session": "chat", "title": "ファイル整理"}))
+            values = [base64.b64decode(line) for line in run.call_args.kwargs["input"].splitlines()]
+        self.assertEqual(values[4], b"")   # no second entry in Notification Center
+        self.assertEqual([v.decode() for v in values[6:]], ["許可待ち", "ファイル整理", "http://localhost:8765/#/chat?session=chat", "Default"])
+
     def test_completion_independently_respects_chat_and_sound_settings(self):
         job = {"session": "chat-session", "title": "テスト", "events": [{"k": "done", "ok": True}]}
         cases = [

@@ -11,6 +11,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+import chat_approve_stdio
 import chat_screen
 import code_tests
 import command_facts
@@ -22,7 +23,8 @@ from secrets_vault import find_raw
 
 SERVER_NAME = "dayshirube_approval"
 TOOL_NAME = "ask"
-# Claude Code hides the server that answers permission prompts from the model, so the screen tool has its own
+# Claude Code asks over its own input and output (chat_approve_stdio.py); this server is for DayShirube AI (ask_via_env).
+# The screen tool is an MCP server of its own, and is missing where a company policy refuses unlisted servers.
 SCREEN_SERVER = "dayshirube_screen"
 SCREEN_TOOL = f"mcp__{SCREEN_SERVER}__{chat_screen.TOOL}"
 SCREEN_TOKEN_ENV = "DAYSHIRUBE_SCREEN_TOKEN"
@@ -360,24 +362,25 @@ class Approvals:
         return {URL_ENV: f"http://127.0.0.1:{self._listen()}/mcp", TOKEN_ENV: self.token}
 
     def launch_options(self) -> tuple[list[str], dict[str, str]]:
+        """For Claude Code. The caller passes the output lines to chat_approve_stdio.Prompts, which answers the questions."""
         port = self._listen()
         server = lambda path: {
             "type": "http", "url": f"http://127.0.0.1:{port}{path}",
             "headers": {"Authorization": "Bearer ${" + TOKEN_ENV + "}"},
             "timeout": SCREEN_CALL_SECONDS * 1000,   # Claude Code gives up after 60 seconds by default, before the card expires
         }
-        config = {"mcpServers": {SERVER_NAME: server("/mcp"), SCREEN_SERVER: server("/screen")}}
-        return ["--permission-prompt-tool", f"mcp__{SERVER_NAME}__{TOOL_NAME}",
-                "--mcp-config", json.dumps(config)], {
+        config = {"mcpServers": {SCREEN_SERVER: server("/screen")}}
+        return [*chat_approve_stdio.ARGS, "--mcp-config", json.dumps(config)], {
                     TOKEN_ENV: self.token,
                     # Claude Code also aborts a tool call that reports nothing for a while, whatever its own timeout is
                     "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": str(SCREEN_CALL_SECONDS * 1000)}
 
-    def request(self, name: str, inp: dict, *, identity: tuple | None = None, look: tuple | None = None) -> dict:
+    def request(self, name: str, inp: dict, *, identity: tuple | None = None, look: tuple | None = None,
+                rid: str | None = None) -> dict:
         """look: (tool, input, folder) that says whether this only looks, where `inp` is not in Claude's form."""
         if name == SCREEN_TOOL:   # chat_screen.call asks for consent itself, including each website action
             return {"behavior": "allow", "updatedInput": inp}
-        rid = secrets.token_urlsafe(12)
+        rid = rid or secrets.token_urlsafe(12)
         request = Pending(time.monotonic() + WAIT_SECONDS)
         if name in ("Bash", "PowerShell") and isinstance(inp.get("command"), str):
             request.command = inp["command"]
@@ -485,6 +488,12 @@ class Approvals:
                         _remembered[request.fingerprint] = rid
             self._finish(rid, allow, remember=remember, via=via)
 
+    def cancel(self, rid: str) -> None:
+        """The AI withdrew the question, for example because the turn was interrupted."""
+        with self.lock:
+            if rid in self.pending:
+                self._finish(rid, None)
+
     def command_details(self, rid: str) -> dict:
         with self.lock:
             request = self.pending.get(rid)
@@ -514,7 +523,7 @@ class Approvals:
 
 
 class _McpHandler(BaseHTTPRequestHandler):
-    """Claude CLI が呼ぶローカル専用の MCP ツール。トークンは会話ごとに発行する。"""
+    """Claude CLI（画面の操作）と DayShirube AI（承認）が呼ぶローカル専用の MCP ツール。トークンは会話ごとに発行する。"""
 
     def log_message(self, *_args):
         pass

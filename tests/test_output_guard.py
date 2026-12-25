@@ -551,9 +551,9 @@ class Installed(unittest.TestCase):
                "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", **watch, **more}
         settings = chat_outside.settings(self.dir)
         output_guard.add_claude(settings, env, ws)
-        run = subprocess.run([shutil.which("claude"), "-p", "go", "--model", "claude-haiku-4-5", "--permission-mode", "acceptEdits",
-                              "--allowedTools", "Read,Grep", "--settings", json.dumps(settings), *args], cwd=ws, env=env,
-                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        import claude_stdio
+        run = claude_stdio.run([shutil.which("claude"), "-p", "--model", "claude-haiku-4-5", "--permission-mode", "acceptEdits",
+                              "--allowedTools", "Read,Grep", "--settings", json.dumps(settings), *args], approvals, cwd=ws, env=env, timeout=120)
         texts = [json.dumps(r["content"]) for r in results]
         self.assertEqual(len(texts), len(calls), run.stdout + run.stderr)
         for text in (*texts[:3], texts[5]):   # the last one is a key file the person allowed on the card

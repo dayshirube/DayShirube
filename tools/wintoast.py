@@ -70,8 +70,8 @@ try {
     } finally { $child.Dispose() }
 } finally { $ready.Dispose() }
 
-# The shell balloon carries the visible logo. Keep the clickable entry in Notification Center.
-try {
+# The shell balloon carries the visible logo. Keep the clickable entry in Notification Center, unless one is enough.
+if ($historyXml) { try {
     [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime] > $null
     [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType=WindowsRuntime] > $null
     $content = New-Object Windows.Data.Xml.Dom.XmlDocument
@@ -80,7 +80,7 @@ try {
     if ($tag) { $toast.Tag = $tag }
     $toast.SuppressPopup = $true
     [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('DayShirube').Show($toast)
-} catch { Write-Warning $_ }
+} catch { Write-Warning $_ } }
 """
 COMMAND = base64.b64encode(SCRIPT.encode("utf-16-le")).decode("ascii")
 
@@ -90,7 +90,8 @@ def available() -> bool:
 
 
 def show(title: str, body: str = "", url: str | None = None, tag: str | None = None,
-         sound: bool = False, sound_name: str | None = None) -> bool:
+         sound: bool = False, sound_name: str | None = None, history: bool = True) -> bool:
+    """history=False shows the balloon alone, without a second entry in Notification Center."""
     if not available():
         return False
     text = "\n".join(line.strip() for line in body.splitlines() if line.strip())
@@ -109,8 +110,8 @@ def show(title: str, body: str = "", url: str | None = None, tag: str | None = N
         key = hashlib.sha256(build_input + icon).hexdigest()[:16].encode("ascii")
         assets = (helper_path, key, b"" if bundled else build_input, icon)
         message = tuple(value.replace("\0", "").encode() for value in (title, text, url or "", selected_sound))
-        history = (ET.tostring(toast, encoding="utf-8"), (tag or "")[:60].encode("utf-8"))
-        payload = b"\n".join(map(base64.b64encode, (*assets, *history, *message))) + b"\n"
+        entry = (ET.tostring(toast, encoding="utf-8") if history else b"", (tag or "")[:60].encode("utf-8"))
+        payload = b"\n".join(map(base64.b64encode, (*assets, *entry, *message))) + b"\n"
         result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-EncodedCommand", COMMAND],
                                 input=payload, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
                                 creationflags=subprocess.CREATE_NO_WINDOW if NATIVE else 0)

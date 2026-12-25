@@ -199,6 +199,10 @@ TEXTS = {
         "물리 메모리 사용률이 {n}%에 도달했습니다.", "Mức sử dụng bộ nhớ vật lý đạt {n}%.",
         "El uso de la memoria física llegó al {n}%.", "O uso da memória física chegou a {n}%.",
         "Die Auslastung des physischen Speichers erreichte {n}%.", "L’utilisation de la mémoire physique a atteint {n} %."),
+    "WSL のメモリの使用率が {n}% になりました。": (
+        "WSL memory usage reached {n}%.", "WSL 的内存使用率已达到 {n}%。", "WSL 的記憶體使用率已達到 {n}%。", "WSL 메모리 사용률이 {n}%에 도달했습니다.",
+        "Mức sử dụng bộ nhớ của WSL đã đạt {n}%.", "El uso de memoria de WSL llegó al {n}%.", "O uso de memória do WSL chegou a {n}%.",
+        "Die Speicherauslastung von WSL erreichte {n}%.", "L’utilisation de la mémoire de WSL a atteint {n} %."),
     "CPU が最大 {n}% になりました。": (
         "CPU reached {n}%.", "CPU 最高达到 {n}%。", "CPU 最高達到 {n}%。", "CPU가 최대 {n}%에 도달했습니다.", "CPU đạt tới {n}%.", "La CPU llegó al {n}%.", "A CPU chegou a {n}%.",
         "Die CPU erreichte {n}%.", "Le processeur a atteint {n}%."),

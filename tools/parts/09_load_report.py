@@ -124,15 +124,23 @@ def reports(day: dt.date) -> list[dict]:
     hol = holidays(profile)
     idx = task_index(projects)
     out, seen = [], set()
-    for off in range(0, 8):
+
+    def held(d):   # regular meetings are not held on days off; one-off events carry their own date
+        return [m for m in meetings_for(profile, d) if m.get("date") or d not in hol]
+    ahead = []   # the coming week, not counting days off, so a meeting after a long holiday is still listed
+    for off in range(0, 31):
         d = day + dt.timedelta(days=off)
-        for m in meetings_for(profile, d):
+        ahead.append(d)
+        if sum(x not in hol for x in ahead) >= 8:
+            break
+    for d in ahead:
+        for m in held(d):
             who = [person_key(n) for n in m.get("report_to") or []]
             if not who or m["title"] in seen:
                 continue
             seen.add(m["title"])
             prev = next((day - dt.timedelta(days=k) for k in range(1, 29)
-                         if any(x["title"] == m["title"] for x in meetings_for(profile, day - dt.timedelta(days=k)))), None)
+                         if any(x["title"] == m["title"] for x in held(day - dt.timedelta(days=k)))), None)
             since = prev or day - dt.timedelta(days=7)
             ps = [p for p in projects if p.get("id") in (m.get("report_projects") or [])] \
                 or [p for p in projects if any(person_key(n) in who for n in p.get("report_to") or [])] \

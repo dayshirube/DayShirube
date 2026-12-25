@@ -74,6 +74,7 @@ def serve(port: int = 8765) -> None:
     import update_notice
     import pc_disk
     import pc_monitor
+    import wsl_env
 
     def notify_pc_load(event):
         profile = load_profile()
@@ -82,10 +83,11 @@ def serve(port: int = 8765) -> None:
             import server_text
             say = partial(server_text.say, load_ui()["language"])
             reason = event["reason"]
-            windows = sys.platform == "win32"
+            windows = sys.platform != "darwin"
             cpu = say("CPU が最大 {n}% になりました。", n=f"{event['peak_cpu']:.0f}")
             if windows and reason in ("memory", "both"):
-                body = say("物理メモリの使用率が {n}% になりました。", n=event["memory_pct"])
+                body = say("WSL のメモリの使用率が {n}% になりました。", n=event["wsl_pct"]) if event.get("inside") else \
+                    say("物理メモリの使用率が {n}% になりました。", n=event["memory_pct"])
                 if reason == "both":
                     body += " " + cpu
             else:
@@ -99,9 +101,9 @@ def serve(port: int = 8765) -> None:
             notifier.show(title, body,
                           url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
 
-    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform in ("darwin", "win32") else None
+    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform in ("darwin", "win32") or wsl_env.is_wsl() else None
 
-    def notify_disk(event):
+    def notify_disk(event, drive=""):
         profile = load_profile()
         _, notifier = _notifier(profile.get("preferences") or {})
         if notifier:
@@ -112,9 +114,11 @@ def serve(port: int = 8765) -> None:
             notifier.show(say("ディスクの空きが少なくなっています") if low else say("ディスクの使用量が増えています"),
                           say("空きは {n} GB です。減らせるものを確かめられます。", n=free) if low else
                           say("前回の測定から {n} GB 増えました。減らせるものを確かめられます。", n=grown),
-                          url=f"http://localhost:{port}/#/pc-disk", tag="dayshirube-pc-disk")
+                          url=f"http://localhost:{port}/#/pc-disk{'?drive=' + drive if drive else ''}", tag=f"dayshirube-pc-disk{drive}")
 
-    disk = pc_disk.Disk(GEN, ROOT, notify_disk)
+    disks = {"": pc_disk.Disk(GEN, ROOT, notify_disk)}
+    if wsl_env.is_wsl():
+        disks["c"] = pc_disk.WindowsDisk(GEN, ROOT, partial(notify_disk, drive="c"))
 
     import phone_ai
     phone_requests = phone_ai.PhoneAI(chat_agents, chat_start_request, chat_poll, chat_stop, _CHAT_LOCK,
@@ -803,6 +807,9 @@ def serve(port: int = 8765) -> None:
             if act == "changes":
                 res = codeview.changes(diff_path(arg("path")))
                 res["files"] = [f for f in res["files"] if visible(f["path"])]
+                if res.get("latest"):
+                    res["latest"]["files"] = [f for f in res["latest"]["files"] if visible(f["path"]) and
+                                              (not f["old_rel"] or visible(Path(res["repo"]) / f["old_rel"]))]
                 self._json(200, res)
             elif act == "log":
                 self._json(200, codeview.log(doc_safe_any(arg("path"))))
@@ -1165,6 +1172,10 @@ def serve(port: int = 8765) -> None:
                 self._json(403, {"error": "forbidden"})
                 return True
             try:
+                query = parse_qs(u.query)
+                disk = disks.get((query.get("drive") or [""])[0])
+                if disk is None:
+                    raise ValueError("Unknown drive")
                 if self.command == "POST":
                     size = int(self.headers.get("Content-Length") or 0)
                     if not 0 < size <= 8192:
@@ -1180,7 +1191,7 @@ def serve(port: int = 8765) -> None:
                         disk.choices.set_auto(req["on"])
                     else:
                         raise ValueError("Unknown action")
-                self._json(200, disk.view((parse_qs(u.query).get("path") or [""])[0]))
+                self._json(200, disk.view((query.get("path") or [""])[0]))
             except (ValueError, AttributeError) as ex:
                 self._json(400, {"error": str(ex)})
             except OSError:
@@ -2657,7 +2668,8 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=plan_notify_loop, daemon=True).start()   # 計画の通知（OS の通知。preferences.notify_os のときだけ鳴る）
         if monitor is not None:
             threading.Thread(target=monitor.run, args=(lambda: builtin_active("pc"),), name="pc-monitor", daemon=True).start()
-        threading.Thread(target=disk.run, args=(lambda: builtin_active("pc"),), name="pc-disk-weekly", daemon=True).start()
+        for disk in disks.values():
+            threading.Thread(target=disk.run, args=(lambda: builtin_active("pc"),), name="pc-disk-weekly", daemon=True).start()
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         import cli_updates

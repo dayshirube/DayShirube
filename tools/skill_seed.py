@@ -2,13 +2,15 @@
 
 スキルの自動選択（tools/skill_pick.py）が「なし」だった依頼は .bridge/skill_picks.jsonl に残る。週に1回、作業フォルダごとに
 その依頼の文（先頭120字）と、その場所で使えるスキルの名前・説明を Claude Code に送り、同じ種類の作業が3回以上あれば
-SKILL.md の下書きを作る。案は「スキルを育てる」に出し、本人が採用したものだけを置く（置き場所は skill_import と同じ）。
+SKILL.md の下書きを作る。自動選択を使っていないときは、この PC の Claude Code の会話の記録から、スキルを使わなかった依頼を集める
+（tools/own_words.py）。案は「スキルを育てる」に出し、本人が採用したものだけを置く（置き場所は skill_import と同じ）。
 チャットで頼まれたときは `tasks.py skill new` で、AI が書いた下書きをすぐに登録する。
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import threading
 import uuid
@@ -46,8 +48,27 @@ def trivial(message: str) -> bool:
 
 
 def enabled(profile: dict) -> bool:
-    prefs = profile.get("preferences") or {}
-    return prefs.get("skill_seed") is True and prefs.get("skill_pick") is True and profile.get("bridge_ai") is not False
+    return (profile.get("preferences") or {}).get("skill_seed") is True
+
+
+def _picking(ws: Path, profile: dict) -> bool:
+    """Whether the automatic choice of skills is on and has left a record to read."""
+    file = ws / ".bridge" / "skill_picks.jsonl"
+    return ((profile.get("preferences") or {}).get("skill_pick") is True and profile.get("bridge_ai") is not False
+            and file.is_file() and file.stat().st_size > 0)
+
+
+def asked(today: dt.date, since: dict | None = None, home: Path | None = None) -> dict[str, list[dict]]:
+    """The same shape as misses(), from the conversation records of Claude Code. Only the default account is read:
+    the drafts are written with that account, so nothing reaches a service that has not already seen it."""
+    import own_words
+    home = home or Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    out: dict[str, list[dict]] = {}
+    for cwd, rows in own_words.requests(today - dt.timedelta(days=DAYS), today, home).items():
+        kept = [{"at": at.isoformat(timespec="seconds"), "q": q} for at, q in rows if not trivial(q)]
+        if kept := [r for r in kept if r["at"] > (since or {}).get(cwd, "")]:
+            out[cwd] = kept
+    return out
 
 
 def _dir(ws: Path) -> Path:
@@ -247,7 +268,8 @@ def auto(ws: Path, folders, profile: dict, *, today: dt.date | None = None, ask=
     made = []
     _RUNNING.set()
     try:
-        for cwd, rows in misses(ws, today, st["since"]).items():
+        found = misses(ws, today, st["since"]) if _picking(ws, profile) else asked(today, st["since"])
+        for cwd, rows in found.items():
             if len(rows) < MIN_REQUESTS or not Path(cwd).is_dir():
                 continue
             made += make(ws, folders, cwd, rows, ask=ask)
