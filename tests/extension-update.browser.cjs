@@ -102,6 +102,33 @@ async function availablePort() {
     for (let i = 0; state().core !== version && i < 50; i++) await delay(100);
     assert.equal(state().core, version);
     assert.equal(await bar.count(), 0);
+    // In a right panel, slow or missing extension scripts must never reveal a second chat.
+    let release, requested;
+    const gate = new Promise(resolve => { release = resolve; });
+    const loading = new Promise(resolve => { requested = resolve; });
+    let fail = false;
+    await page.route("**/ext/board/main.js", async r => {
+      requested(); await gate;
+      if (fail) await r.abort(); else await r.continue();
+    });
+    await page.evaluate(() => {
+      const f = document.createElement("iframe");
+      f.id = "test-panel"; f.src = "/?column=1#/my-table"; document.body.append(f);
+    });
+    const panel = page.frameLocator("#test-panel");
+    await loading;
+    try {
+      await panel.locator("#view .ds-loading").waitFor({timeout:3000});
+      assert.equal(await panel.locator(".chat-input").count(), 0);
+    } finally { release(); }
+    await panel.locator("#view h1").getByText("表").waitFor();
+    fail = true;
+    await page.evaluate(() => document.getElementById("test-panel").contentWindow.location.reload());
+    await panel.locator("[data-column-reload]").waitFor();
+    assert.equal(await panel.locator(".chat-input").count(), 0);
+    fail = false;
+    await panel.locator("[data-column-reload]").click();
+    await panel.locator("#view h1").getByText("表").waitFor();
     assert.deepEqual(errors, []);
     console.log("extension-update: broken and outdated customizations, edited app files, asked until answered, clean update passed");
   } catch (error) {

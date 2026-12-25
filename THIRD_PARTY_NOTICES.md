@@ -16,12 +16,12 @@ DayShirube is licensed under the MIT License. It bundles the third-party softwar
 
 | 同梱しているファイル | 出典 | 条件 | 加工 |
 |---|---|---|---|
-| `packs/energy-atlas/townmap.js`・`packs/energy-atlas/regions.js`（市区町村と地域の境界） | [国土交通省 国土数値情報（行政区域データ・2021年）](https://nlftp.mlit.go.jp/ksj/)を[スマートニュース メディア研究所](https://github.com/smartnews-smri/japan-topography)が軽量化したもの | [国土数値情報の利用規約](https://nlftp.mlit.go.jp/ksj/other/agreement.html)（出典と加工の記載） | 投影、簡略化、地域ごとの結合 |
-| `packs/energy-atlas/windmap.js`（風の強さ） | [環境省 REPOS 風況マップ](https://repos.env.go.jp/web/data/wind_map) | [公共データ利用規約 1.0](https://repos.env.go.jp/web/help/question)（出典と加工の記載） | 約2km四方と町ごとに集計 |
-| `packs/energy-atlas/roofmap.js`（屋根の太陽光の余地） | [環境省 REPOS 太陽光（建物系）導入ポテンシャル](https://repos.env.go.jp/web/data/mounted_data) | [公共データ利用規約 1.0](https://repos.env.go.jp/web/help/question)（出典と加工の記載） | 約1km四方と町ごとに集計 |
-| `packs/energy-atlas/sites.js`（発電所） | [Global Power Plant Database（World Resources Institute）](https://github.com/wri/global-power-plant-database) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 日本の分を抜き出し、投影と地域分け |
-| `packs/energy-atlas/worldmap.js`（世界地図） | [Natural Earth](https://www.naturalearthdata.com/) | パブリックドメイン | 投影 |
-| `packs/energy-atlas/power.js` の中の送電線の計画 | [電力広域的運営推進機関（OCCTO）](https://www.occto.or.jp/) | [リンク・著作権等](https://www.occto.or.jp/chosakuken.html)（出典と加工の記載） | 公表資料の数値を書き写し |
+| `moved-packs/energy-atlas/townmap.js`・`moved-packs/energy-atlas/regions.js`（市区町村と地域の境界） | [国土交通省 国土数値情報（行政区域データ・2021年）](https://nlftp.mlit.go.jp/ksj/)を[スマートニュース メディア研究所](https://github.com/smartnews-smri/japan-topography)が軽量化したもの | [国土数値情報の利用規約](https://nlftp.mlit.go.jp/ksj/other/agreement.html)（出典と加工の記載） | 投影、簡略化、地域ごとの結合 |
+| `moved-packs/energy-atlas/windmap.js`（風の強さ） | [環境省 REPOS 風況マップ](https://repos.env.go.jp/web/data/wind_map) | [公共データ利用規約 1.0](https://repos.env.go.jp/web/help/question)（出典と加工の記載） | 約2km四方と町ごとに集計 |
+| `moved-packs/energy-atlas/roofmap.js`（屋根の太陽光の余地） | [環境省 REPOS 太陽光（建物系）導入ポテンシャル](https://repos.env.go.jp/web/data/mounted_data) | [公共データ利用規約 1.0](https://repos.env.go.jp/web/help/question)（出典と加工の記載） | 約1km四方と町ごとに集計 |
+| `moved-packs/energy-atlas/sites.js`（発電所） | [Global Power Plant Database（World Resources Institute）](https://github.com/wri/global-power-plant-database) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 日本の分を抜き出し、投影と地域分け |
+| `moved-packs/energy-atlas/worldmap.js`（世界地図） | [Natural Earth](https://www.naturalearthdata.com/) | パブリックドメイン | 投影 |
+| `moved-packs/energy-atlas/power.js` の中の送電線の計画 | [電力広域的運営推進機関（OCCTO）](https://www.occto.or.jp/) | [リンク・著作権等](https://www.occto.or.jp/chosakuken.html)（出典と加工の記載） | 公表資料の数値を書き写し |
 | `packs/travel-planner/assets/lisbon.webp` | [Lisboa Sunrise - Miradouro das Portas do Sol](https://commons.wikimedia.org/wiki/File:Lisboa_Sunrise_-_Miradouro_das_Portas_do_Sol_%2848659416258%29.jpg) · Theo Crazzolara | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | 縮小、WebP に変換 |
 | `packs/travel-planner/assets/kyoto.webp` | [Yasaka-dori early morning with street lanterns and the Tower of Yasaka](https://commons.wikimedia.org/wiki/File:Yasaka-dori_early_morning_with_street_lanterns_and_the_Tower_of_Yasaka_%28Hokan-ji_Temple%29,_Kyoto,_Japan.jpg) · © Basile Morin | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 縮小、WebP に変換（変換後も CC BY-SA 4.0） |
 | `packs/travel-planner/assets/seoul.webp` | [경복궁경회루](https://commons.wikimedia.org/wiki/File:%EA%B2%BD%EB%B3%B5%EA%B6%81%EA%B2%BD%ED%9A%8C%EB%A3%A8.jpg) · 신재미 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 縮小、WebP に変換 |
@@ -31,7 +31,7 @@ DayShirube is licensed under the MIT License. It bundles the third-party softwar
 ### 画面例の出典と加工
 
 - `packs/travel-planner/docs/overview.jpg` は上表の3都市、`album.jpg` は京都とソウル、`plan.jpg` はリスボンの写真を画面の枠に合わせて切り抜き・縮小しました。Basile Morin の京都の写真部分は加工後も [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) です。日程の地図には [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) のデータ（ODbL）を使い、訪問先と経路を重ねています。
-- `packs/energy-atlas/docs/` の図は DayShirube が公開資料を集計・加工して作成しました。元の統計ファイルは同梱せず、以下の画面例に集計結果を掲載しています。各資料のURLは [エネルギーマップの出典一覧](packs/energy-atlas/README.md) に記載しています。
+- `moved-packs/energy-atlas/docs/` の図は DayShirube が公開資料を集計・加工して作成しました。元の統計ファイルは同梱せず、以下の画面例に集計結果を掲載しています。各資料のURLは [エネルギーマップの出典一覧](moved-packs/energy-atlas/README.md) に記載しています。
   - `energy.png` は資源エネルギー庁「総合エネルギー統計」（[e-Stat](https://www.e-stat.go.jp/terms-of-use)）、`lands.png` は [UNdata](https://data.un.org/Host.aspx?Content=UNdataUse) Energy Balances、[Ember](https://ember-energy.org/data/yearly-electricity-data/)、[世界銀行](https://data.worldbank.org/indicator/SP.POP.TOTL) の値を使用。後二者は [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
   - `world.png` は Ember の統計を上表の Natural Earth の地図に表示。日本の地域図は上表の国土交通省の行政区域データを加工。地区別の価格（`power.png`）は[日本卸電力取引所（JEPX）](https://www.jepx.jp/)の約定価格を使用。
   - `town.png`、`noshiro.png` は資源エネルギー庁、環境省、総務省の公開資料や [Geolonia 住所データ](https://github.com/geolonia/japanese-addresses)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使用。`wind.png`、`wind-akita.png`、`roof.png`、`roof-yokohama.png` は上表の環境省 REPOS の陸上風況・建物系太陽光と設備情報を集計・可視化しました。

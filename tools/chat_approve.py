@@ -9,6 +9,7 @@ import re
 import secrets
 import threading
 import time
+from urllib.parse import urlsplit
 
 import chat_screen
 import code_tests
@@ -155,6 +156,14 @@ def _preview(name: str, inp: dict) -> str:
         if cwd := inp.get("cwd"):
             preview = f"{preview} （{cwd}）"
         return _mask(preview)
+    if name == "WebFetch":
+        try:
+            url = urlsplit(str(inp.get("url") or ""))
+            if url.scheme in ("http", "https") and url.hostname and not url.username and not url.password:
+                return _mask(url.hostname)
+        except ValueError:
+            pass
+        return ""
     if name == NETWORK_TOOL:
         host = str(inp.get("host") or "")
         return host if re.fullmatch(r"[\w.:*\[\]-]{1,255}", host) else ""
@@ -249,7 +258,16 @@ def shell_words(name: str, inp: dict) -> dict:
 
 def operation_facts(name: str, inp: dict, cwd: str = "") -> dict:
     """{"facts": what the operation touches} for the card (command_facts.py), and whether it leaves the sandbox."""
-    if name in ("Edit", "Write", "NotebookEdit", "Read"):
+    if name == "Edit" and isinstance(inp.get("file_operations"), dict):
+        rows = []
+        for action in ("delete", "move", "write"):
+            paths = inp["file_operations"].get(action)
+            if isinstance(paths, list) and paths:
+                rows.append({"k": action, "items": [{"t": _mask(str(path))} for path in paths[:8]],
+                             "more": max(0, len(paths) - 8), "strong": action == "delete"})
+        if rows:
+            return {"facts": rows}
+    if name in ("Edit", "Write", "NotebookEdit", "Read", "ファイルの書き込み", "ファイルの書き換え"):
         path = _preview(name, inp)
         return {"facts": [{"k": "read" if name == "Read" else "write", "items": [{"t": path}]}]} if path else {}
     if name != "Bash":   # PowerShell quotes differently, so its words stay with command_words
@@ -315,6 +333,7 @@ class Approvals:
     def __init__(self, emit, *, remember_scope: tuple[str, ...] | None = None):
         self.emit = emit
         self.history = None
+        self.agent_label = ""
         self.remember_scope = remember_scope
         self.outside = None   # chat_outside.Guard of a conversation that may read outside text
         self.look_from = None   # Claude: has the folder commands run in (.cwd). Those that only look then need no card
@@ -395,6 +414,14 @@ class Approvals:
                         return {"behavior": "allow", "updatedInput": inp}
             self.pending[rid] = request
             event = {"k": "approve", "id": rid, "name": _mask(name), "text": _preview(name, inp)}
+            if self.agent_label:
+                event["agent_label"] = _mask(self.agent_label)
+            if name in ("Web", chat_screen.CONSENT_NAME, "Network", "Edit", "Write", "Read", "NotebookEdit", NETWORK_TOOL):
+                if note := command_words.note(inp):
+                    event["note"] = note
+            if name == "Web" and inp.get("web_op") in chat_screen.web.OPS and isinstance(inp.get("web"), dict):
+                event["web"] = {k: _mask(v) for k, v in inp["web"].items()
+                                if k in ("op", "url", "target", "value") and isinstance(v, str)}
             event.update(shell_words(name, inp))
             event.update(operation_facts(name, inp, getattr(self.outside, "cwd", "")))
             if request.command:

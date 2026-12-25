@@ -73,7 +73,7 @@ python3 tests/verify.py --outside                                     # サン�
 | 書き方 | 意味 |
 | --- | --- |
 | `// Server: tests/docs-embed-server.py` | いつもと違う試験サーバーや、その起動の指定 |
-| `// Setup: pack on skin-sumi --yes` | 始める前に、使い捨ての場所で動かす `tasks.py` のコマンド（1行に1つ） |
+| `// Setup: pack on skin-aurora --yes` | 始める前に、使い捨ての場所で動かす `tasks.py` のコマンド（1行に1つ） |
 | `// Args: {workspace}/data/trend-watch - --builtin` | ブラウザの後ろに渡す引数。`{workspace}` は普段のワークスペース（読むだけの試験に限る） |
 | `// Outside: a terminal` | サンドボックスの中では最後まで流せない理由。名前を省いた `--outside` で流れる |
 | `// Needs: Chrome for Testing` | `--fetch` で用意する道具（ほかに `@vscode/test-web`）。中では流さず「確かめられなかった」に名前を出し、`--outside` で道具があれば流す |

@@ -126,7 +126,7 @@ Object.assign(UI_MESSAGES_EN, {
   "この画面を自分用に変える": "Change this screen for me",
   "「{0}」の画面を自分用に変えたい。": "I want to change the {0} screen for myself.",
   "「{0}」パック（画面: {1}）を自分用に変えたい。": "I want to change the {0} pack (screen: {1}) for myself.",
-  "今ある画面を変えたいときは、右下のきらめき →［…］→「この画面を自分用に変える」。": "To change a screen you already have, use \"Change this screen for me\" in the … menu of the chat at the lower right.",
+  "今ある画面を変えたいときは、右下の光る球 →［…］→「この画面を自分用に変える」。": "To change a screen you already have, use \"Change this screen for me\" in the … menu of the chat at the lower right.",
   "自分の改造": "My customizations",
   "本体の画面に足した、自分だけの改造です。うまく動かないときはスイッチで止めます。": "Changes you made to the built-in screens, just for you. If one misbehaves, turn it off with its switch.",
   "AI と直す": "Fix with AI",

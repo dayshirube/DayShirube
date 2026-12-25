@@ -97,6 +97,12 @@ class _Reader:
     def temporary(self, path: str) -> bool:
         if self.unclear(path):
             return False
+        if path == _TEMP_MARK or path.startswith(_TEMP_MARK + "/"):
+            return True
+        # The work folder itself may sit under the temporary folder (a test checkout, a throwaway clone): what is in it is
+        # still the user's work, so it is named rather than called temporary.
+        if self.base and (path == self.base or path.startswith(self.base + "/")):
+            return False
         roots = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders", os.path.normpath(tempfile.gettempdir()))
         return any(path.startswith(root + "/") for root in roots)
 
@@ -544,6 +550,8 @@ class _Reader:
             action = " ".join(a for a in plain[:2] if re.fullmatch(r"[a-z][a-z-]{0,30}|[A-Z][A-Z0-9]{0,15}-\d{1,6}", a))
             if plain[:1] == ["worklog"]:
                 self.add("write", {"s": "DayShirube の作業ログ（{0}）", "a": [plain[1] if action.count(" ") else "?"]})
+            elif plain[:1] == ["achieve"]:
+                self.add("write", {"s": "DayShirube の作業ログ（{0}）", "a": ["achieve"]})
             else:
                 self.add("run", {"s": "DayShirube の操作（{0}）", "a": [action or "tasks.py"]})
             return

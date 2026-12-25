@@ -20,7 +20,7 @@ from pathlib import Path
 KEEP_SECONDS = 7 * 24 * 60 * 60
 KEEP_ROWS = 200
 SHOWN = 30
-FIELDS = ("status", "title", "due", "due_type", "priority", "estimate_h", "next_action", "waiting_for")
+FIELDS = ("status", "title", "due", "due_type", "priority", "estimate_h", "next_action", "waiting_for", "next_up")
 TASK_START = re.compile(r"^(\s*)- id:\s*[\"']?([^\"'\s#]+)[\"']?\s*(#.*)?$")
 # Any later write to the task moves these, so they never block taking an earlier change back.
 SOFT = re.compile(r"^\s*last_touched:")

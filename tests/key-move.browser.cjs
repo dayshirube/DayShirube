@@ -16,13 +16,13 @@ const PACK = `<!doctype html><meta charset="utf-8"><script src="/js/core/key-hin
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => { if (window !== top) return; localStorage.setItem("focus-tour-off", "1"); });
+    await page.addInitScript(() => { if (window !== top) return; localStorage.setItem("focus-tour-off", "1"); localStorage.setItem("focus-board-open", '["next-more"]'); });
     await page.route((url) => url.pathname.endsWith("/data.js"), async (route) => {
       const res = await route.fetch();
       await route.fulfill({ response: res, body: await res.text() + `
         ;window.TASK_DATA.people = [{name:"Alice"},{name:"Bob"}];
         window.TASK_DATA.projects = [{id:"T",name:"Test",status:"active",tasks:[
-          ...Array.from({length:14},(_,i)=>({id:"T-"+(i+1),title:"Task "+(i+1),status:"todo"})),
+          ...Array.from({length:14},(_,i)=>({id:"T-"+(i+1),title:"Task "+(i+1),status:"todo",next_up:true})),
           {id:"T-20",title:"Waiting one",status:"waiting"}]}];` });
     });
     await page.route((url) => url.pathname === "/pack-frame/demo/index.html", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: PACK,
@@ -59,7 +59,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><script src="/js/core/key-hin
     await visit("today"); await visit("board");
     await press("ArrowDown");
     await page.waitForFunction(() => keyMove.at?.dataset.task === "T-1");
-    await press(...Array(13).fill("ArrowDown"));
+    await press(...Array(14).fill("ArrowDown"));   // 13 cards and the line that folds those after the fifth
     await is('[data-task="T-14"]', "14 down");
     assert.ok(await page.locator('.b-card[data-task="T-14"]').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
 

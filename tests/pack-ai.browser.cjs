@@ -10,6 +10,17 @@ const path = require("node:path");
 const {setTimeout: delay} = require("node:timers/promises");
 const launchChromium = require("./browser-launch.cjs");
 
+async function checkOrb(button, reduced) {
+  const orb = button.locator(".ai-orb.live");
+  const hit = await button.boundingBox(), ball = await orb.boundingBox();
+  assert.equal(hit.width, 44);
+  assert.equal(hit.height, 44);
+  assert.ok(ball.width >= 38 && ball.width <= 44 && ball.height === ball.width);
+  assert.equal(await orb.getAttribute("aria-hidden"), "true");
+  assert.equal(await orb.locator(".ai-orb-flow").evaluate(el => getComputedStyle(el).animationName),
+    reduced ? "none" : "ai-orb-orbit");
+}
+
 async function availablePort() {
   const probe = net.createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
@@ -71,6 +82,7 @@ async function waitForServer(origin, server) {
     await page.goto(origin + "/#/today");
     const btn = page.locator("#packAiBtn");
     await page.getByRole("button", {name: "「今日」について AI と話す"}).waitFor();
+    await checkOrb(btn, true);
     if (process.env.SCREEN_SHOT) await page.screenshot({path: process.env.SCREEN_SHOT});
     const quick = page.locator("#screenChat");
     const options = quick.locator("[data-screen-options]");
@@ -126,7 +138,7 @@ async function waitForServer(origin, server) {
     await btn.waitFor();
     assert.match(await btn.getAttribute("aria-label"), /勤怠.*AI と話す/);
     assert.equal((await btn.textContent()).trim(), "");
-    assert.equal(await btn.locator("svg").count(), 1);
+    await checkOrb(btn, true);
     if (process.env.SHOT) await page.screenshot({path: process.env.SHOT});
     await btn.click();
     await options.click();
@@ -168,6 +180,21 @@ async function waitForServer(origin, server) {
     await second.locator('#view[data-route="chat"]').waitFor();
     await second.locator("#packAiBtn").waitFor({state: "hidden"});
 
+    await page.emulateMedia({reducedMotion: "no-preference"});
+    await checkOrb(btn, false);
+    assert.deepEqual(await page.evaluate(() => {
+      const button = document.querySelector("#packAiBtn");
+      const run = CH.runs.orb = {job: "orb", msgs: [], started: Date.now()};
+      chatNavBadge();
+      const states = [button.dataset.orb];
+      for (const k of ["approve", "approved"]) {
+        chatApply(run, {events: [{k, id:"check", name:"Read", text:"test", allow:true}]});
+        states.push(button.dataset.orb);
+      }
+      delete CH.runs.orb;
+      chatNavBadge(true);
+      return [...states, button.dataset.orb, button.querySelector(".ai-orb").getAnimations().length];
+    }), ["busy", "approval", "busy", "idle", 1]);
     await browser.close();
     browser = await launchChromium();
     const mobile = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, locale: "ja-JP"});
@@ -178,6 +205,23 @@ async function waitForServer(origin, server) {
       await mobile.locator(`.m-tabs [data-tab="${id}"]`).tap();
       await mobile.getByRole("button", {name: `「${title}」について AI と話す`}).waitFor();
     }
+    await checkOrb(mobileAi, false);
+    await mobile.emulateMedia({reducedMotion: "reduce"});
+    await checkOrb(mobileAi, true);
+    assert.deepEqual(await mobile.evaluate(() => {
+      M.run = {job: "orb", queue: []};
+      const card = {role: "approve", job: "orb"};
+      M.msgs.push(card);
+      mScreenAiStatus();
+      const waiting = mScreenAi.dataset.orb;
+      card.answer = true;
+      mScreenAiStatus();
+      const busy = mScreenAi.dataset.orb;
+      M.msgs.pop();
+      M.run = null;
+      mScreenAiStatus(true);
+      return [waiting, busy, mScreenAi.dataset.orb, mScreenAi.getAnimations({subtree:true}).length];
+    }), ["approval", "busy", "idle", 0]);
     if (process.env.MOBILE_SHOT) {
       await mobile.locator('.m-tabs [data-tab="today"]').tap();
       await mobile.screenshot({path: process.env.MOBILE_SHOT});

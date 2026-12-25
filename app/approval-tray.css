@@ -2,7 +2,7 @@
 #approvalTray {
   /* The padding leaves room for the shadows, which a scrolling box would cut off. */
   --pad: 14px; box-sizing: border-box; padding: var(--pad); pointer-events: none;
-  position: fixed; z-index: 75; right: calc(20px - var(--pad)); bottom: calc(var(--tray-bottom, 20px) - var(--pad));
+  position: fixed; z-index: 75; right: calc(var(--tray-right, 20px) - var(--pad)); bottom: calc(var(--tray-bottom, 20px) - var(--pad));
   width: min(408px, 100vw); max-height: calc(100dvh - var(--tray-bottom, 20px)); overflow: hidden auto; overscroll-behavior: contain;
   display: flex; flex-direction: column-reverse; gap: 10px;
 }

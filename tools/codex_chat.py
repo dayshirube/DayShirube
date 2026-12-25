@@ -80,12 +80,18 @@ def _send(proc, **packet) -> None:
 
 def _tool_request(method: str, params: dict, item: dict) -> tuple[str, dict]:
     if method == FILE_APPROVAL:
-        paths = []
+        paths, operations = [], {}
         for change in item.get("changes", []):
-            paths.extend(filter(None, (change.get("path"), (change.get("kind") or {}).get("move_path"))))
-        return "Edit", {"path": "、".join(paths) or params.get("grantRoot")}
+            kind = change.get("kind") or {}
+            pair = list(filter(None, (change.get("path"), kind.get("move_path"))))
+            paths.extend(pair)
+            action = "delete" if kind.get("type") == "delete" else "move" if kind.get("move_path") else "write"
+            if pair:
+                operations.setdefault(action, []).append(" → ".join(pair))
+        return "Edit", {"path": "、".join(paths) or params.get("grantRoot"),
+                        "description": params.get("reason"), "file_operations": operations}
     if network := params.get("networkApprovalContext"):
-        return "Network", {"path": network.get("host")}
+        return "Network", {"path": network.get("host"), "description": params.get("reason")}
     # commandActions は、外側のシェルを除いたコマンドを返す。引数は承認カードに渡さない。
     actions = params.get("commandActions") or item.get("commandActions") or []
     command = params.get("command") or item.get("command") or ""
@@ -363,7 +369,7 @@ def events(proc, approvals, *, cwd: Path, session: str | None, model: str | None
                     _send(proc, id=rid, result={"decision": decision})
                 elif method == MCP_ELICITATION and screen_approvals and _screen_request(params, items):
                     allowed = (current and turn_id and params.get("turnId") == turn_id
-                               and chat_screen.consent(screen_approvals))
+                               and chat_screen.consent(screen_approvals, params["_meta"]["tool_params"]))
                     _send(proc, id=rid, result={"action": "accept" if allowed else "decline",
                                                "content": {} if allowed else None})
                 elif method == MCP_ELICITATION and _openai_key_setup_approval(params, items):

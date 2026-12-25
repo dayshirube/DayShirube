@@ -20,13 +20,25 @@ const day = "2026-12-14";
       localStorage.setItem("m-chat", JSON.stringify({ sid: "s1", agent: "claude" }));
     });
     const data = { ui: { language: "ja" }, profile: { work_hours: { start: "09:00", end: "17:30" } },
-      projects: [{ id: "misc", name: "そのほか", status: "doing", tasks: [
+      projects: [{ id: "other", name: "別件", status: "doing", tasks: [] }, { id: "misc", name: "そのほか", status: "doing", tasks: [
+        { id: "TEST-2", title: "Ａ社 12月分", status: "done", log: [{date:"2026-12-01",note:"[会議] 2026-12-01 定例｜完了"}] },
         { id: "TEST-1", title: "レビュー", status: "doing", due: "2026-12-15", log: [{ date: "2026-12-10", note: "公開日は一度白紙に戻す" }] }] }],
       daily: { [day]: { blocks: [{ start: "13:00", end: "13:30", title: "🗓 打ち合わせ" }, { start: "13:30", end: "14:30", title: "🎯 提案書" }] } } };
     const reply = [
       fence("delegate", "to: codex\n表紙の画像を作って <img src=x>"),
       fence("taskreview", { items: [{ action: "add", project: "misc", title: "案内文を確認する", due: "2026-12-18", reason: "会議で依頼された" },
-        { action: "due", id: "TEST-1", due: "2026-12-17", reason: "レビュー日が変わった" }, { action: "due", id: "NONE-9", due: "2026-12-17" }] }),
+        { action: "due", id: "TEST-1", due: "2026-12-17", reason: "レビュー日が変わった", sourceMeeting: {date: "2026-12-01", name: "定例"} }, { action: "due", id: "NONE-9", due: "2026-12-17" },
+        { action: "add", project: "misc", title: "Ａ社 12月分" },
+        { action: "add", project: "misc", title: "A社12月分" },
+        { action: "add", project: "misc", title: "Ａ社 1月分" },
+        { action: "add", project: "misc", title: "棚卸", reason: "先月資料から今月分を転記" },
+        { action: "add", project: "misc", title: "A社の12月分をチェック", possibleMatch: { id: "TEST-2", title: "Ａ社 12月分", why: "同じ対象 <b>12月</b>" } },
+        { action: "add", project: "misc", title: "確認", possibleMatch: { id: "TEST-1", title: "以前の題名", why: "stale" } },
+        { action: "add", project: "misc", title: "再確認", possibleMatch: null },
+        ...["完了","再掲"].map(note => ({action:"meeting", id:"TEST-2",title:"Ａ社 12月分",meeting:{date:"2026-12-01",name:"定例",note}})),
+        {action:"meeting", id:"TEST-2",title:"変更前",meeting:{date:"2026-12-02",name:"定例",note:"確認"}},
+        {action:"status",id:"TEST-2",title:"Ａ社 12月分",from:"done",to:"doing",reason:"正式再開"},
+        {action:"assignee",id:"TEST-2",title:"Ａ社 12月分",from:"",to:"森",reason:"新担当"}] }),
       fence("decisions", { items: [{ date: "2026-12-11", kind: "proposal", title: "月曜を再提案", source: "TEST-1", quote: "無い引用" },
         { date: "2026-12-10", kind: "withdrawn", title: "公開日を取り消し", source: "TEST-1", quote: "一度白紙に戻す" }] }),
       fence("dayplan", { date: day, start: "13:00", extra: 30 }),
@@ -75,18 +87,51 @@ const day = "2026-12-14";
       targets: [{ kind: "new-chat", id: "codex", message: "表紙の画像を2枚作って" }] });
 
     // Nothing is chosen or changed until the person does it
+    assert.match(await card("taskreview").locator("[data-missing-meeting]").innerText(), /2026-12-01 定例/);
     const review = card("taskreview"), go = review.getByRole("button", { name: "選んだ変更を反映" });
     assert.ok(await go.isDisabled());
     assert.equal(tasks.length, 0);
     const boxes = review.locator("input[type=checkbox]");
     assert.ok(await boxes.nth(2).isDisabled());
+    const hints = review.locator("[data-match]");
+    assert.ok(await boxes.nth(3).isDisabled());
+    assert.match(await hints.nth(1).textContent(), /登録済み.*TEST-2.*完了/);
+    assert.match(await hints.nth(2).textContent(), /要確認.*TEST-2/);
+    assert.ok(await boxes.nth(4).isEnabled());
+    assert.equal(await hints.nth(3).textContent(), "新規候補");
+    assert.match(await hints.nth(4).textContent(), /転記元/);
+    const ai = hints.nth(5);
+    assert.match(await ai.textContent(), /要確認.*AIの言い換え候補.*TEST-2.*完了.*同じ対象 <b>12月/);
+    assert.equal(await ai.locator("b").count(), 0);
+    for (const i of [6, 7]) assert.equal(await hints.nth(i).textContent(), "要確認 · AIの照合結果を確認できません");
+    await review.locator("select").nth(5).selectOption("other");
+    assert.equal(await ai.textContent(), "新規候補");
+    await review.locator("select").nth(5).selectOption("misc");
+    assert.ok(!await boxes.nth(7).isChecked());
+    const project = review.locator("select").nth(1);
+    await project.selectOption("other");
+    await boxes.nth(3).check();
+    await project.selectOption("misc");
+    assert.ok(await boxes.nth(3).isDisabled());
+    assert.ok(!await boxes.nth(3).isChecked());
+    assert.ok(await go.isDisabled());
+    assert.ok(await boxes.nth(10).isDisabled());
+    assert.ok(await boxes.nth(12).isDisabled());
+    assert.match(await review.locator("details").first().textContent(), /定例｜完了/);
+    await boxes.nth(11).check();
+    assert.match(await review.innerText(), /完了 → 進行中/);
+    await boxes.nth(13).check();
+    await boxes.nth(14).check();
     await boxes.nth(0).check(); await boxes.nth(1).check();
     await shoot("taskreview", "taskreview");
     await go.click();
     await review.getByText("反映済み TEST-1").waitFor();
     assert.deepEqual(tasks.map(({ request_id, ...x }) => x), [
       { action: "add", project: "misc", title: "案内文を確認する", due: "2026-12-18", check_duplicate: true },
-      { action: "update", id: "TEST-1", fields: { due: "2026-12-17" }, expected_due: "2026-12-15" }]);
+      { action: "update", id: "TEST-1", fields: { due: "2026-12-17" }, expected_due: "2026-12-15" },
+      {action:"meeting", id:"TEST-2",title:"Ａ社 12月分",meeting:{date:"2026-12-01",name:"定例",note:"再掲"}},
+      {action:"status",id:"TEST-2",title:"Ａ社 12月分",from:"done",to:"doing"},
+      {action:"assignee",id:"TEST-2",title:"Ａ社 12月分",from:"",to:"森"}]);
     assert.ok(tasks.every((x) => /^[0-9a-f]{32}$/.test(x.request_id)));
 
     // Oldest first, and the quote is checked against the record

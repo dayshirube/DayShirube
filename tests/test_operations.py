@@ -69,6 +69,24 @@ class OperationsTest(unittest.TestCase):
     def task(self, tid):
         return next((t for t in yaml.safe_load(self.file.read_text(encoding="utf-8"))["tasks"] if t["id"] == tid), None)
 
+    def test_pick_for_the_next_column(self):
+        undo = self.edit("PROJ-1", next_up=True)
+        self.assertIs(self.task("PROJ-1")["next_up"], True)
+        self.assertEqual(tasks.update_task("PROJ-1", {"next_up": True})["changed"], [])
+        tasks.operation_undo_token(undo, None)
+        self.assertNotIn("next_up", self.task("PROJ-1"))
+        # The pick goes away once the task is no longer todo, and comes back only when asked for
+        self.edit("PROJ-1", next_up=True)
+        self.status("PROJ-1", "doing")
+        self.assertNotIn("next_up", self.task("PROJ-1"))
+        self.status("PROJ-1", "todo")
+        self.assertNotIn("next_up", self.task("PROJ-1"))
+        self.status("PROJ-1", "doing")
+        self.status("PROJ-1", "todo", next_up=True)
+        self.assertIs(self.task("PROJ-1")["next_up"], True)
+        self.edit("PROJ-1", next_up=False)
+        self.assertNotIn("next_up", self.task("PROJ-1"))
+
     def test_changes_pressed_by_the_ai_are_marked(self):
         with patch.dict(tasks.CHAT_JOBS, {"job1": {"session": "s1", "title": "Weekly plan"}}):
             for job in (None, "job1", "gone"):

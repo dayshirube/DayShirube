@@ -18,3 +18,24 @@
 .chat-approve-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.m-approve, .m-notice) :is(.approve-say, .approve-facts, .approve-why) { margin-top: 8px; }
 .m-approve .approve-say p { margin: 0; }
+
+/* Shared by open cards only. Keep long host names, labels and pasted text readable. */
+.approve-agent {
+  display: inline-block; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 3px 8px; border-radius: 7px; color: var(--accent); font-weight: 650; line-height: 1.4;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: .88em;
+}
+.approve-action { font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; font-size: 1.1em; }
+.approve-say + .approve-action { font-size: 1em; color: var(--ink-2); }
+.approve-details li { grid-template-columns: minmax(0, 28%) minmax(0, 1fr); }
+.approve-facts li > b { overflow-wrap: anywhere; }
+.approve-details li:first-child bdi { font-weight: 600; }
+.approve-details .approve-item { white-space: pre-wrap; }
+.approve-caution {
+  display: flex; align-items: flex-start; gap: 7px; border-radius: 10px; padding: 9px 11px;
+  background: color-mix(in srgb, var(--serious) 9%, var(--surface)); color: var(--ink); font-size: .96em; line-height: 1.5;
+}
+.approve-caution svg { width: 16px; height: 16px; flex: none; margin-top: .13em; color: var(--serious); }
+:is(.m-approve, .m-notice) :is(.approve-action, .approve-caution) { margin-top: 8px; }
+.m-approve-head { flex-wrap: wrap; }
+.m-approve-btns button, .approve-tray-card .btn, .chat-approve-actions .btn { overflow-wrap: anywhere; white-space: normal; height: auto; }

@@ -223,18 +223,18 @@ class Packs(unittest.TestCase):
         ui = self.ws / "data" / "ui.yaml"
         ui.write_text("accent: green\nnav_style: icons\n", encoding="utf-8")
         (self.ws / "data" / "packs.yaml").write_text("installed_official: []\n", encoding="utf-8")   # 着せ替えを入れる前の状態
-        packs.set_enabled(self.ws, "skin-sumi", True)
+        packs.set_enabled(self.ws, "skin-aurora", True)
         d = yaml.safe_load(ui.read_text(encoding="utf-8"))
-        self.assertEqual((d["skin"], d["accent"], d["nav_style"]), ("skin-sumi", "green", "icons"))
-        self.assertEqual(self.by_id()["skin-sumi"]["kind"], "skin")
-        self.assertNotIn("pack skin-sumi", packs.bundle(self.ws, "styles"))
-        self.assertIn("--accent", packs.skin_css(self.ws, "skin-sumi"))
+        self.assertEqual((d["skin"], d["accent"], d["nav_style"]), ("skin-aurora", "green", "icons"))
+        self.assertEqual(self.by_id()["skin-aurora"]["kind"], "skin")
+        self.assertNotIn("pack skin-aurora", packs.bundle(self.ws, "styles"))
+        self.assertIn("--accent", packs.skin_css(self.ws, "skin-aurora"))
         d["skin"] = ""
         ui.write_text(yaml.safe_dump(d), encoding="utf-8")
-        packs.set_enabled(self.ws, "skin-sumi", True)   # すでに入っている
+        packs.set_enabled(self.ws, "skin-aurora", True)   # すでに入っている
         self.assertEqual(yaml.safe_load(ui.read_text(encoding="utf-8"))["skin"], "")
-        packs.set_enabled(self.ws, "skin-sumi", False)
-        self.assertEqual(packs.skin_css(self.ws, "skin-sumi"), "", "外したら配らない")
+        packs.set_enabled(self.ws, "skin-aurora", False)
+        self.assertEqual(packs.skin_css(self.ws, "skin-aurora"), "", "外したら配らない")
         packs.set_enabled(self.ws, "calendar", True)   # 着せ替えでないパックは選ばない
         self.assertEqual(yaml.safe_load(ui.read_text(encoding="utf-8"))["skin"], "")
 

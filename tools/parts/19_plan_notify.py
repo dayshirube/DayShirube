@@ -158,7 +158,17 @@ def phone_waiting_status(req: dict | None = None) -> dict:
                 or not all(isinstance(x, str) and 0 < len(x) <= 200 for x in sessions)):
             raise ValueError("通知の指定が不正です")
     rows = history.status(GEN, approvals=_chat_approval_notifications(), read_sessions=sessions)["items"]
-    return {"items": phone_waiting.items(rows, {r["session"] for r in chat_running() if r["session"]})}
+    result = {"items": phone_waiting.items(rows, {r["session"] for r in chat_running() if r["session"]})}
+    # Only the time of an actual recent reminder, never a meeting title or the PC notification list.
+    now = dt.datetime.now()
+    for row in rows:
+        if (row["kind"] == "meeting" and not row["seen"] and row["link"] == now.date().isoformat()
+                and 0 <= now.timestamp() - row["created"] < 60):
+            start = row["title"][:5]
+            if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start) and start >= now.strftime("%H:%M"):
+                result["meeting_start"] = start
+                break
+    return result
 
 
 def notify_chat_url(session: str | None) -> str:

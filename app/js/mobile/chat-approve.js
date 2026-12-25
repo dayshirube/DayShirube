@@ -7,7 +7,7 @@ function mchatApproveEvent(e) {
     if (M.msgs.some((m) => m.role === "approve" && m.id === e.id)) return;
     const last = M.msgs[M.msgs.length - 1];
     if (last?.live && !last.text) M.msgs.pop(); else if (last) last.live = false;
-    M.msgs.push({ role: "approve", job: M.run?.job, id: e.id, name: e.name, text: e.text, summary: e.summary, effects: e.effects, note: e.note, outside: e.outside, keyFiles: e.key_files, facts: e.facts, unsandboxed: e.unsandboxed });
+    M.msgs.push({ role: "approve", job: M.run?.job, id: e.id, name: e.name, text: e.text, web: e.web, agent_label: e.agent_label, summary: e.summary, effects: e.effects, note: e.note, outside: e.outside, keyFiles: e.key_files, facts: e.facts, unsandboxed: e.unsandboxed });
     if (M.tab !== "chat") toast(tr("許可待ち"), { label: tr("開く"), run: () => { M.tab = "chat"; localStorage.setItem("m-tab", "chat"); render(); } });
   } else {
     const m = M.msgs.find((x) => x.role === "approve" && x.id === e.id);
@@ -19,10 +19,10 @@ function mchatApproveHtml(m) {
   const state = m.answer === true ? tr("許可しました") : m.expired ? tr("時間切れのため拒否しました")
     : m.answer === false ? tr("拒否しました") : tr("答えずに終わりました");
   const shell = open && isShellTool(m.name), text = open ? approvalPreview(m) : m.text;
-  return `<div class="m-approve${open ? " open" : ""}"><div class="m-approve-head">${open ? aiOrb(true) : ""}<b>${tr("許可しますか？")}</b> <small>${shell ? tr("ターミナル操作") : esc(approvalToolName(m.name))}</small></div>
-    ${open && approvalHasWords(m) ? approvalWordsHtml(m) : ""}
+  return `<div class="m-approve${open ? " open" : ""}"><div class="m-approve-head">${open ? aiOrb(true) + approvalAgentHtml(m) : ""}<b>${tr("許可しますか？")}</b> <small>${shell ? tr("ターミナル操作") : esc(approvalOperation(m))}</small></div>
+    ${open && approvalHasWords(m) ? approvalWordsHtml(m, true) : ""}
     ${!open && m.note ? `<p dir="auto">${esc(m.note)}</p>` : text ? (shell ? `<code class="chat-approve-text">${esc(text)}</code>` : `<p>${esc(text)}</p>`) : ""}
-    ${open ? `<div class="m-approve-btns"><button data-m-approve="1" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("許可")}</button><button data-m-approve="0" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("拒否")}</button></div>`
+    ${open ? `<div class="m-approve-btns"><button data-m-approve="1" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr(approvalAllowKey(m))}</button><button data-m-approve="0" data-job="${esc(m.job)}" data-id="${esc(m.id)}">${tr("拒否")}</button></div>`
       : `<small class="m-approve-state">${state}</small>`}</div>`;
 }
 document.addEventListener("click", async (e) => {

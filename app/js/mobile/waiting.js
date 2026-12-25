@@ -16,7 +16,15 @@ function mWaitLoad() {
   if (mWait.busy) return mWait.busy;
   mWait.at = Date.now();
   // Keep the last list when the PC cannot be reached
-  mWait.busy = api("api/chat-waiting").then((j) => mWaitSet(j.items), () => {}).finally(() => { mWait.busy = null; });
+  mWait.busy = api("api/chat-waiting").then(j => {
+    mWaitSet(j.items);
+    if (!j.meeting_start || mScreenAi.hidden || $("#m-toast.show") || $(".m-sheet-bg")) return;
+    orbChat.meeting(j.meeting_start, minutes => {
+      const start = j.meeting_start, title = tr("会議");
+      toast(minutes ? tr("{0}分後 {1} {2}", {0: minutes, 1: start, 2: title}) : start + " " + title);
+      orbChat.hint(mScreenAi, $("#m-toast"));
+    });
+  }, () => {}).finally(() => { mWait.busy = null; });
   return mWait.busy;
 }
 async function mWaitRead(sessions) {
@@ -95,8 +103,17 @@ whenLoaded(() => {
     mWaitLoad();
     if (M.tab === "chat" && data.hash === "#pc-chat=" + M.chat.sid) return;
     toast(tr(data.title), { label: tr("開く"), run: () => mWaitRoute(data.hash) });
+    orbChat.hint(mScreenAi, $("#m-toast"));
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) mWaitLoad(); });
-  setInterval(() => { if (M.tab === "today" && !document.hidden) mWaitLoad(); }, 20000);
+  setInterval(() => {
+    if (document.hidden) return;
+    if (M.tab === "today") return mWaitLoad();
+    // On other screens only check near a scheduled meeting, using the same phone endpoint.
+    if (!D || mScreenAi.hidden) return;
+    const now = new Date(), clock = now.getHours() * 60 + now.getMinutes();
+    const lead = Number(prof().preferences?.notify_minutes ?? 5);
+    if (memoSlots(now).some(x => x.kind === "meeting" && Math.abs(hm(x.time.split("-")[0]) - clock - lead) <= 1)) mWaitLoad();
+  }, 20000);
   mWaitFromLocation();
 });

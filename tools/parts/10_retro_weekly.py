@@ -183,7 +183,7 @@ def retro(today: dt.date, now: bool = False, weeks_back: int = 5) -> dict:
                 touched = to_date(t.get("last_touched")) or dt.date.min
                 if t.get("status") == "done":
                     if touched in days:
-                        sec["完了"].append(f"- {name}")
+                        sec["完了"].append(f"- {name}" + ("（登録なし）" if t.get("unplanned") is True else ""))
                     continue
                 if t.get("status") == "waiting":
                     sec["待ち"].append(f"- {name}: {t.get('waiting_for') or '返答待ち'}")
@@ -283,7 +283,7 @@ def _weekly_auto(thu: dt.date) -> str:
             touched = to_date(t.get("last_touched")) or dt.date.min
             if t.get("status") == "done":
                 if touched in days:
-                    sec["完了"].append(f"- {name}")
+                    sec["完了"].append(f"- {name}" + ("（登録なし）" if t.get("unplanned") is True else ""))
                 continue
             if t.get("status") == "waiting":
                 sec["待ち"].append(f"- {name}: {t.get('waiting_for') or '返答待ち'}")
@@ -293,9 +293,11 @@ def _weekly_auto(thu: dt.date) -> str:
             if dd and thu < dd <= nxt_end:
                 sec[due_key].append(f"- {dd:%m/%d}({WEEKDAYS_JA[dd.weekday()]}) {name}")
     sec[due_key].sort()
+    n = sum(x.endswith("（登録なし）") for x in sec["完了"])
+    extra = f"（うち登録なし {n}件）" if n else ""
     out = [AUTO_BEGIN, "## 数字で見る", "",
            "| 集中作業 | 連絡 | 会議 | 完了 |", "|---|---|---|---|",
-           f"| {round(f / 60, 1)}h | {round(c / 60, 1)}h | {round(m / 60, 1)}h | {len(sec['完了'])}件 |", ""]
+           f"| {round(f / 60, 1)}h | {round(c / 60, 1)}h | {round(m / 60, 1)}h | {len(sec['完了'])}件{extra} |", ""]
     if bp:
         out += ["| 大枠 | 時間（集中＋連絡） |", "|---|---|"] + [f"| {k} | {round(v / 60, 1)}h |" for k, v in sorted(bp.items(), key=lambda x: -x[1]) if v >= 6] + [""]
     for k, items in sec.items():

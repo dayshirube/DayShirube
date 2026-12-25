@@ -83,7 +83,7 @@ function packCreateStartHtml(official) {
       </div>
       <div class="pk-ideas" role="group" aria-label="${esc(tr("作るものの例"))}">${PACK_IDEAS.map(x =>
         `<button type="button" data-pk-create-chat="${esc(tr(x))}">${esc(tr(x))}</button>`).join("")}</div>
-      <p class="pk-create-hint">${I.spark}<span>${tr("今ある画面を変えたいときは、右下のきらめき →［…］→「この画面を自分用に変える」。")}</span></p>
+      <p class="pk-create-hint">${aiOrb()}<span>${tr("今ある画面を変えたいときは、右下の光る球 →［…］→「この画面を自分用に変える」。")}</span></p>
     </div>
     ${art}
   </section>`;

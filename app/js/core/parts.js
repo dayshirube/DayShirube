@@ -72,6 +72,8 @@ const barLine = (pct, { tone = "", color = "", marks = [], slim = false, cls = "
 const notice = (kind, body, action = "") => `<div class="notice ${kind}" role="status">${{ ok: I.check, info: I.clock }[kind] || I.alert}<span>${body}</span>${action}</div>`;
 // 確認番号（スマホの登録・PC をアカウントにつなぐ）。4桁ずつ区切って大きく出し、横のボタンで番号だけ（区切りなし）をコピーする
 const pairCode = (code, label = "") => `<div class="pair-code">${label ? `<small>${label}</small>` : ""}<span class="pair-code-row"><code dir="ltr">${esc(String(code).slice(0, 4))} ${esc(String(code).slice(4))}</code>${copyBtn(String(code), tr("番号をコピーしました"))}</span></div>`;
+// Finished work that was never registered as a task (tasks.py achieve)
+const unplannedBadge = (t) => t.unplanned === true ? `<span class="badge" title="${tr("タスクに登録せずにやった仕事")}">${tr("登録なし")}</span>` : "";
 const dueBadge = (t) => { const d = dueInfo(t); return d ? `<span class="badge ${d.cls}">${I[d.icon]}${esc(d.label)}</span>` : ""; };
 
 const tick = (t) => EDIT ? `<button class="tick ${t.status === "done" ? "on" : ""}" data-tick="${esc(t.id)}" aria-label="${t.status === "done" ? tr("未完了に戻す") : tr("完了にする")}" title="${t.status === "done" ? tr("未完了に戻す") : tr("完了にする")}">${I.check}</button>` : "";
@@ -92,16 +94,17 @@ function taskCard(t, i = 0, opts = {}) {
     // rank: mark priority and status (used where all cards share one category color)
     const rank = opts.rank && isActive(t);
     const marks = rank ? `${t.priority === "high" ? `<span class="badge pri-high">${tr("優先度 高")}</span>` : ""}${t.status !== "todo" ? statusBadge(t) : ""}` : "";
-    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}${rank ? ` ranked pri-${PRI[t.priority] ? t.priority : "mid"}` : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
-      <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${marks}${dueBadge(t)}</div>
+    return `<article class="task compact reveal ${t.status === "done" ? "done" : ""}${opts.board ? " b-card" : ""}${rank ? ` ranked pri-${PRI[t.priority] ? t.priority : "mid"}` : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
+      <div class="task-top">${t.parentT ? `<span class="task-id" title="${esc(t.parentT.title)}">${esc(t.parentT.id)} ›</span>` : ""}<span class="task-id">${esc(t.id)}</span>${marks}${opts.board && t.status === "done" ? "" : dueBadge(t)}${unplannedBadge(t)}</div>
       <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div></article>`;
   }
   return `<article class="task reveal ${t.status === "done" ? "done" : ""} ${opts.board ? "b-card" : ""}${weekDrag}"${draggable} style="--pc:${t.project.color};--i:${i};${opts.board ? vtName(t) : ""}" data-task="${esc(t.id)}" data-status="${esc(t.status)}">
     <div class="task-top">${projTag(t.project)}<span class="task-id">${esc(t.id)}</span>${opts.board && EDIT ? `<span class="grip" aria-hidden="true">${I.grip}</span>` : ""}</div>
     ${opts.inGroup && !opts.skipParent ? "" : crumb(t)}
     <div class="task-title">${tick(t)}<span>${esc(t.title)}</span></div>
-    ${t.kids.length ? `<div class="t-kids-head">${kidsBar(t)}</div>${opts.inGroup ? "" : kidsList(t)}` : ""}
-    <div class="task-top">${opts.board ? "" : statusBadge(t)}${dueBadge(t)}${t.priority === "high" ? `<span class="badge">${tr("優先度 高")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting" title="${tr("クイック追加したまま。期限・次の一手を決める")}">${tr("未整理")}</span>` : ""}${waitBadge(t)}${packSlot("task.badges", t)}</div>
+    ${t.kids.length ? `<div class="t-kids-head">${kidsBar(t)}</div>${opts.inGroup || opts.board ? "" : kidsList(t)}` : ""}
+    <div class="task-top">${opts.board ? "" : statusBadge(t)}${dueBadge(t)}${opts.board ? ageBadge(t) : ""}${unplannedBadge(t)}${t.priority === "high" ? `<span class="badge">${tr("優先度 高")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting" title="${tr("クイック追加したまま。期限・次の一手を決める")}">${tr("未整理")}</span>` : ""}${waitBadge(t)}${packSlot("task.badges", t)}</div>
+    ${t.assignee ? `<div class="task-next">${I.users}<span>${tr("担当")} · ${esc(t.assignee)}</span></div>` : ""}
     ${t.next_action ? `<div class="task-next">${I.arrow}<span>${esc(t.next_action)}</span></div>` : ""}
     ${t.status === "waiting" && t.waiting_for ? `<div class="task-next">${I.pause}<span>${esc(t.waiting_for)}</span></div>` : ""}
     ${(people || nLinks || stale || t.estimate_h) ? `<div class="task-meta">${people ? `<span class="avatars">${people}</span>` : ""}${t.estimate_h ? `<span>${I.clock}${t.estimate_h}h</span>` : ""}${nLinks ? `<span>${I.link}${nLinks}</span>` : ""}${stale}</div>` : ""}

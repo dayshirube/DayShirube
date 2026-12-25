@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="start.css">
   <link rel="stylesheet" href="start-assist.css">
   <link rel="stylesheet" href="start-account.css">
+  <link rel="stylesheet" href="board-ai.css"><!-- AI conversations on the board cards (board-ai.js) -->
   <link rel="stylesheet" href="work-panel.css"><!-- what is running, from the right edge (work-panel.js) -->
   <link rel="stylesheet" href="approval-card.css"><!-- what an approval card says (command-words.js) -->
   <link rel="stylesheet" href="approval-tray.css"><!-- approvals answered from any screen (approval-tray.js) -->
@@ -230,6 +231,9 @@
   <script defer src="js/core/speech-gate.js"></script>
   <script defer src="js/core/icons.js"></script>
   <script defer src="js/core/ai-orb.js"></script><!-- aiOrb (ai-orb.css) -->
+  <script defer src="js/core/orb-chat.js"></script>
+  <script defer src="js/locales/orb-actions.js"></script>
+  <script defer src="js/core/orb-actions.js"></script>
   <script defer src="js/core/parts.js"></script>
   <script defer src="js/features/google-calendar.js"></script>
   <script defer src="js/features/calendar-subscriptions.js"></script>
@@ -353,6 +357,7 @@
   <script defer src="js/features/chat-steps.js"></script>
   <script defer src="js/features/chat-status.js"></script>
   <script defer src="js/locales/chat-watch.js"></script>
+  <script defer src="js/locales/board.js"></script>
   <script defer src="js/features/chat-watch.js"></script><!-- the "AI's screen" tab (tools/chat_watch.py) -->
   <script defer src="js/features/chat-cache.js"></script>
   <script defer src="js/features/chat-outside.js"></script>
@@ -463,6 +468,9 @@
   <script defer src="js/features/look-editor.js"></script>
   <script defer src="js/features/edge-bars.js"></script>
   <script defer src="js/features/work-panel.js"></script>
+  <script defer src="js/features/board-ai.js"></script>
+  <script defer src="js/features/task-age.js"></script>
+  <script defer src="js/features/backlog-review.js"></script>
   <script defer src="js/features/sidebar-resize.js"></script>
   <script defer src="js/core/router.js"></script>
   <script defer src="pack-ui.js"></script><!-- 部品（DSUI）。標準パックはこれを使う -->

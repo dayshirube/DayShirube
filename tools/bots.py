@@ -646,6 +646,7 @@ class Bots:
             if agent in ("claude", "codex"):   # 許可が要る操作は、チャットと同じ承認カードで本人に聞く
                 ask = {"cards": []}
                 ask["ap"] = chat_approve.Approvals(lambda e, ask=ask: self._ask_event(ask, e))
+                ask["ap"].agent_label = CHAT_AGENTS.get(agent, agent)
                 if self.on_ask:   # Approvals は問い合わせを出したあとに呼ぶ（失敗しても答えは待つ）
                     ask["ap"].on_request = lambda b=b, ask=ask: self.on_ask(b, ask["cards"][-1] if ask["cards"] else {})
                 if agent == "claude":
@@ -663,7 +664,7 @@ class Bots:
         if e.get("k") == "approve":
             ask["cards"].append({"role": "approve", "id": e["id"], "name": e.get("name", ""), "text": e.get("text", ""),
                                  "has_command": bool(e.get("has_command")), "open": True,
-                                 **{k: e[k] for k in ("summary", "effects", "note", "facts", "unsandboxed") if k in e},
+                                 **{k: e[k] for k in ("summary", "effects", "note", "facts", "unsandboxed", "agent_label", "web", "outside", "key_files") if k in e},
                                  "at": dt.datetime.now().isoformat(timespec="seconds")})
         elif e.get("k") == "approved":
             for card in ask["cards"]:

@@ -192,9 +192,14 @@ function viewToday() {
 // ================= 描画 =================
 const VIEWS = { today: viewToday, tasks: viewTasks, memo: viewMemo, docs: viewDocs, chat: viewChat, more: viewMore, settings: viewMobileSettings };
 const mScreenAi = $("#m-screen-ai");
-mScreenAi.innerHTML = IC.spark;
+mScreenAi.innerHTML = aiOrb(true);
+function mScreenAiStatus(reply = false) {
+  const job = M.run?.job;
+  const waiting = job && M.msgs.some(m => m.role === "approve" && m.job === job && m.answer === undefined);
+  aiOrbStatus(mScreenAi, !!M.run, waiting, reply);
+}
 function mScreenAiTitle(tab) { return tr(tab?.title || "その他"); }
-mScreenAi.addEventListener("click", () => {
+function mOpenScreenChat(text = "", files = []) {
   if (mScreenAi.hidden) return;
   const tab = mTabChoices().get(M.tab);
   const screen = mScreenAiTitle(tab);
@@ -202,8 +207,24 @@ mScreenAi.addEventListener("click", () => {
   const about = pack ? tr("「{0}」パックについて（画面: {1}）。", { 0: pack.name, 1: screen })
     : tr("「{0}」の画面について。", { 0: screen });
   const skillNote = pack?.skills?.length ? tr("パックのスキル（{0}）とルールを見てから答えてください。", { 0: pack.skills.join("・") }) + "\n" : "";
-  chatDraft(about + "\n" + skillNote);
+  const origin = orbChat.bounds(mScreenAi);
+  if (!chatDraft(about + "\n" + skillNote + text)) return;
+  orbChat.morph(origin, orbChat.bounds($(".m-chat-bar")));
+  if (files.length) return addFiles(files);
+  return true;
+}
+mScreenAi.addEventListener("click", () => mOpenScreenChat());
+orbActions(mScreenAi, {
+  view: $("#m-view"),
+  ask: mOpenScreenChat,
+  voice: () => { if (mOpenScreenChat()) mDictate(); },
+  async recent() { await loadSessions(); return M.sessions; },
+  resume(row) {
+    mSwitchTab("chat");
+    if (row.id !== M.chat.sid && M.job !== "pending") openSession(row.id);
+  },
 });
+orbChat.drops(mScreenAi, mOpenScreenChat, message => toast(message, { err: true }));
 // Morning (today's plan exists, morning check not done, before 13:00): open on Today once a day.
 function mMorningTab() {
   if (M.morningSeen || !D || !M.freshD) return;   // decide on fresh data, not yesterday's cached copy
@@ -223,9 +244,12 @@ function render() {
   mLookApply();   // 着せ替えと差し色（look.js）
   const choices = mTabChoices();
   mSyncTabs(choices);
+  if (M.tab !== "chat") mCancelDictation();
   const view = $("#m-view"), selected = choices.get(M.tab);
   mScreenAi.hidden = !D || ["chat", "settings"].includes(M.tab);
+  if (mScreenAi.hidden) orbChat.unpin();
   if (!mScreenAi.hidden) {
+    mScreenAiStatus();
     const label = tr("「{0}」について AI と話す", { 0: mScreenAiTitle(selected) });
     mScreenAi.setAttribute("aria-label", label);
     mScreenAi.title = label;
@@ -244,6 +268,8 @@ function render() {
   if (!D) { $("#m-view").innerHTML = `<div class="m-empty">${tr("データを読み込めませんでした。DayShirube の画面（serve）から開いてください。")}</div>`; return; }
   try { chatPaintWithVideo($("#m-view"), VIEWS[M.tab]()); }
   catch (e) { $("#m-view").innerHTML = `<div class="m-empty">${tr("この画面を描けませんでした")}<br><code>${esc(e.message)}</code></div>`; }
+  if (mDictation) $(".m-chat-bar")?.prepend(mDictation.stop);
+  if (M.tab === "chat") orbChat.follow($(".m-chat-bar"));
   if (keep != null && M.tab === "chat") { const b = $("#m-chat-in"); b.value = keep; b.focus(); }
   if (M.tab === "memo") memoMount(edFocus);
   if (mf) { const b = document.getElementById(mf.id); if (b) { b.focus({ preventScroll: true }); b.setSelectionRange(mf.s, mf.e); } }

@@ -68,7 +68,7 @@ const viewHints = (() => {
     }
     if (Object.hasOwn(messages, route)) return messages[route]();
     const pack = packAiOf(route);
-    if (pack && SERVED) return tr("右下のきらめきから「{0}」の使い方を AI に質問", { 0: esc(pack.name) });
+    if (pack && SERVED) return tr("右下の光る球から「{0}」の使い方を AI に質問", { 0: esc(pack.name) });
     return tr("{0} でショートカット一覧 ・ {1} で次の操作へ", hintKeys("?", "Tab"));
   }
 

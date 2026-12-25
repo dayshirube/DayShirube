@@ -14,7 +14,7 @@ def _routine_items() -> list[dict]:
     import advisory_review
     import packs
     return [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
-            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []] + advisory_review.items(APP, GEN)
+            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []] + [*advisory_review.items(APP, GEN), backlog_routine()]
 
 
 def _routine_agent(cfg: dict) -> str:
@@ -46,10 +46,10 @@ def _routine_launch(item: dict, cfg: dict, message: str) -> str:
                      agent=agent, effort=cfg["effort"] or None, ask=False, local_controls=claude)
     with _CHAT_LOCK:
         if job in CHAT_JOBS:
-            if advisories is None:
-                CHAT_JOBS[job]["routine_owner"] = item["pack"]
-            else:   # the core's own work: no pack to stop it with
+            if advisories is not None:
                 CHAT_JOBS[job]["advisories"] = advisories
+            elif item["pack"] != "core":   # the core's own work has no pack to stop it with
+                CHAT_JOBS[job]["routine_owner"] = item["pack"]
     return job
 
 

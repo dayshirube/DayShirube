@@ -144,7 +144,7 @@ window.WardrobeSkin = (() => {
         for (let channel=0;channel<3;channel++) color[channel]+=rgb[channel]*w;
       }
       // Beneath the jaw and near the knuckles, reflected light is warmer than on the face.
-      const shade=part==="neck" ? -.10+.025*Math.cos(theta) : part==="hand" ? -.035 : -.018;
+      const shade=part==="neck" ? -.055+.015*Math.cos(theta) : part==="hand" ? -.035 : -.018;
       return base.map((value,k)=>{
         const neutral=value*(1+shade)+(part==="hand" && k===0 ? 2 : 0);
         return weight ? Math.round(neutral*.24+(color[k]/weight)*.76) : Math.round(neutral);

@@ -80,6 +80,15 @@ CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作
                       "画面では依頼カードになり、本人が［依頼する］を押したときだけ新しいチャットが同じフォルダで動き、終わると結果がこの会話に届いて続きが再開する。"
                       "1つの返事に1つまで。"
                       "\n\nPCのチャットでは、時間割の延長試算は dayplan、決定の経緯は decisions、会議メモから選んで登録する未実行のタスク追加・期限変更案は taskreview のコードブロックを使える。"
+                      "taskreview の add は対象の大枠の既存タスク（ワークスペースの data/projects、完了分も含む）の番号・題名を確認し、意味で照合する。"
+                      "同じ対象・期間・工程の言い換え（在庫確認と在庫チェックなど）が一意なら add に possibleMatch を付け、id と title に既存番号と元の題名、why に共通の根拠を240文字以内で書く。"
+                      "別の月・店舗・工程（作成と承認など）は別件。候補が複数で絞れない、または照合できない場合は possibleMatch を null、該当なしなら省略。"
+                      "会議の履歴は taskreview で、既存の仕事と確定したら action:meeting に既存の id・title、新規なら add に、meeting（date:会議日YYYY-MM-DD、name:会議名、note:その仕事の要点）を付ける。"
+                      "日付や会議名は推測しない。言い換えの疑いだけでは既存に記録しない。会議で既存作業の期限変更が確定し対象・会議日・会議名が明確なら、各action:due行にsourceMeeting（date:会議日YYYY-MM-DD、name:会議名）を付け、同じidのaction:meetingも別行で必ず提案する。noteに新期限を明記し、同じ会議の同じ作業の記録は1件にまとめる。"
+                      "taskreview の新規は担当者名を題名に入れず、明示された場合だけ assignee に入れる。既存の担当・状態の確定変更は会議記録と別行で action を assignee または status、id・title は既存の値、from は台帳の現在値（担当未設定は空文字）、to は変更先、reason は根拠。"
+                      "担当交代は前任者を照合。状態は未着手todo、進行中doing、待ちwaiting、完了done、撤回dropped。着手・正式再開はdoing。案・否定・転記・既に反映済みの変更は出さない。"
+                      "期限はその作業について明示されたものだけ。隣の作業から引き継がない。継続・再掲だけでは着手と見なさず、状態を変えない。"
+                      "会議記録には担当交代などの決定も残す。交代時は前任者と後任者を note に明記する。未決の案しかない仕事は会議記録も提案しない。"
                       "試算や選んで反映する依頼では先に書き込まない。"
                       "本体同梱パックの公開判断は packrelease で表示できる。検査結果から作成し、承認・公開とは分ける。"
                       "公開前のAIレビューは docs/chat-content.md の packrelease に従い、pack-review で未確認の指摘と実物を照合する。"
@@ -847,6 +856,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
     if codex_screen:
         approvals.bind_codex_screen(proc.screen_token)
     if approvals:
+        approvals.agent_label = ag.label
         approvals.history = turn.approval
     if ask_codex and guard:   # a key file is asked about on the card instead of stopping the reply
         import chat_outside
@@ -1658,6 +1668,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     turn = ai_history.Turn(ROOT, job, env, jid, agent, (seg or {}).get("message") or redact(message),
                            session, thread, job.get("history_turn"))
     if approvals:
+        approvals.agent_label = "Claude Code"
         approvals.history = turn.approval
     if user_denies:   # 画面にも出す（AI の返事だけだと「チャットの作り」と誤解されやすい）
         events.append({"k": "toolerr", "text": CLAUDE_DENY_NOTICE})

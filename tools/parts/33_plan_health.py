@@ -7,6 +7,7 @@ from __future__ import annotations
 
 def plan_health(today: dt.date | None = None, window: int | None = None) -> dict:
     """The last `window` workdays before today (GET payload "retro.health", `tasks.py health`)."""
+    import midday
     import plan_health as ph
     today = today or dt.date.today()
     window = window or ph.WINDOW
@@ -26,7 +27,8 @@ def plan_health(today: dt.date | None = None, window: int | None = None) -> dict
         except Exception:
             daily = None
         blocks = (daily or {}).get("blocks") or []
-        planned = [i for i in ph.planned_tasks(blocks) if i in idx]
+        ids = ph.planned_tasks(blocks) + midday.sent_ids((daily or {}).get("changes") or [])   # work moved away at midday was planned too
+        planned = [i for i in dict.fromkeys(ids) if i in idx]
         followed = [i for i in planned if ph.worked_on(idx[i], day, children_of(i, idx))]
         rows.append({"date": day.isoformat(), "has_plan": bool(blocks), "made": ph.made_when((daily or {}).get("meta") or "", day) if blocks else "",
                      "planned": planned, "followed": followed})
