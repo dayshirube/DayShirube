@@ -104,7 +104,10 @@ FRAME_SHARED_REF = re.compile(rb"""(\b(?:src|href)\s*=\s*)(["'])(""" + _SHARED_A
 # key-move.js moves the frame with the arrow keys.
 # Pages only name pack-ui.js, so these go in just before that.
 FRAME_UI_SCRIPT = re.compile(rb"""<script\b[^>]*\bsrc\s*=\s*["']/pack-ui\.js["'][^>]*>""", re.I)
-URL_RE = re.compile(r"^https://[a-z0-9.-]+(:\d+)?$")
+# A pack's network entry: an https origin, or an origin and a path that ends with "/" (the CSP then allows only what
+# is under that path, e.g. one repository's files on a shared host). Only plain path characters: the entry goes into
+# the Content-Security-Policy header as it is.
+URL_RE = re.compile(r"^https://[a-z0-9.-]+(:\d+)?(/(?:(?!\.\.?/)[A-Za-z0-9._~-]+/)+)?$")
 
 
 def _state(ws: Path) -> dict:
