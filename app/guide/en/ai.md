@@ -146,6 +146,15 @@ When Claude has read web pages or mail in a chat, you get an approval card befor
 - Some operations can’t be detected, and the check works only with Claude.
 - Writing outside the work folder is also confirmed with a card. Only when a password has to be typed, use **…** → **Copy command to resume in Mac Terminal**.
 
+## Check before asking people to review
+
+When you ask AI to create a pull request, it first looks for anything that would make people approve twice: new changes in main that you haven’t merged, conflicts, or changes you forgot to commit. AI fixes what it finds and then creates the pull request. Work in progress and draft pull requests aren’t stopped.
+
+- To look for yourself, open a code file in the [Document library](#/docs) and choose **Changes** → **Whole branch**. It shows everything the pull request will contain.
+- To go ahead with a problem left in place, say so and give the reason.
+- The screen compares with main as it was last fetched. Ask AI to check before the pull request, and it fetches the latest first.
+- Only Claude is actually stopped. Other AIs are told to check first.
+
 ## Try out a change of plans
 
 In a new chat, **What if a meeting runs over?** lets you try rearranging a schedule. The example isn’t saved.

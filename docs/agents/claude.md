@@ -45,6 +45,7 @@ DayShirube は利用者の PC にある公式の Claude Code を呼び出しま�
   - PowerShell: 引用符の中のワイルドカード、`Get-ChildItem | Select-String` で開かれるファイル、読み取ってよい項目名まで確かめます。オブジェクトを丸ごと出す `select *` やメソッドを呼ぶ書き方は聞きます。
   - Windows の Git Bash は今までどおり聞きます。
   - 止めるとき: Claude は `tools/parts/16_chat.py` と `tools/bots.py` の `look_from`、Codex は `tools/codex_chat.py` の `look=` を外します。
+- **人に頼む前の確認**: 同じ PreToolUse フックで、`gh pr create`・`gh pr ready` の前に `tasks.py pr-check` の結果を見ます。今のコミットの結果が無いか問題が残っていれば拒否し、直し方を AI に返します。承認カードは出しません。「外の文章」の確認をオフにしても働きます（`tools/pr_check.py`。試験は `DAYSHIRUBE_CLAUDE_E2E=1 python3 tests/test_pr_check.py`）。
 - **外の文章を読んだ会話の確認**（試作。画面の Claude チャットのみ。`preferences.outside_guard` は既定でオン）: Web 検索・ページの閲覧・メールやチャットの読み取り・`curl` などの実行直前に会話に印を付けます。取得に失敗しても印は残ります。印は別の AI への引き継ぎ後も残り、Claude で再開すると確認が働きます。push・PR・公開・データ送信・メールや投稿・制限を外した実行を検出すると「おまかせ」でも承認カードを出し、自動拒否のモードでは拒否します（`tools/chat_outside.py`）。
   - PC の「おまかせ」で［この会話では許可］を押すと、同じ会話で単純な `git push` の送信先名、または単純な `curl` 送信の HTTPS ホストが一致したときに追加の確認を省きます。ブランチ・パス・本文や Git の送信先名に対応する URL の変更は区別しません。連携ツールや制限を外した実行では毎回確認します。記録は `.bridge/chat_outside.json` に直近500会話、参照先は各20件まで。「設定 → AI → 承認の記憶」で全会話の許可を消せます。
   - 仕組み: Claude Code の PreToolUse フック（`tools/chat_outside_hook.py`）が PC 内の承認窓口に問い合わせます。接続できなければ終了コード2で操作を止めます。フック自体の起動失敗や時間切れも止める設定は Claude Code 2.1.295 以降で有効です。[出典：Claude Code Hooks reference](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)。印のファイルを編集禁止にし、印が付いた後に設定の書き換えを検出すると確認します。

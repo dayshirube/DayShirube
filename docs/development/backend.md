@@ -15,6 +15,7 @@
 | `pack_fetch.py` | GitHub から、選んだパックのフォルダだけを Git なしで取る。`packs.Fetched` が使い、中身のハッシュの照合は呼ぶ側が行う。 |
 | `pack_customize.py` | 公式パックの `customize` の点検と、値の派生の読み込み・保存。編集画面は `app/js/features/pack-customize.js`。 |
 | `codeview.py` | 資料の画面のコード: Git の変更（最後のコミットから）・履歴・コミットごとの差分（読むだけ） |
+| `pr_check.py` | 人にレビューを頼む前の確認（`tasks.py pr-check`）、AI の `gh pr create` を止める判定（Git も通信も使わず、残した結果と `.git/HEAD` だけを読む）、コード画面の「ブランチ全体」 |
 | `codenotes.py` | コードの構造（アウトライン）と、AI が書く説明（ファイルの役割・フォルダの責務。`.bridge/code-notes/` に残す） |
 | `ai_edits.py` | AI（Claude Code）の会話ごとの変更: 直したファイル・会話の前と今・1回ごとの差分（`~/.claude` を読むだけ） |
 | `codex_stats.py` | AI エージェントタブの Codex 側（`~/.codex` の記録の集計） |

@@ -818,6 +818,21 @@ def serve(port: int = 8765) -> None:
                 res["files"] = [f for f in res["files"] if visible(f["path"]) and
                                 (not f["old_rel"] or visible(Path(res["repo"]) / f["old_rel"]))]
                 self._json(200, res)
+            elif act == "branch":   # everything a pull request from this branch would contain (tools/pr_check.py)
+                import pr_check
+                res = pr_check.view(doc_safe_any(arg("path")))
+                shown = [f for f in res["files"] if visible(f["path"]) and
+                         (not f["old_rel"] or visible(Path(res["repo"]) / f["old_rel"]))]
+                self._json(200, {**res, "files": shown, "hidden": len(res["files"]) - len(shown)})
+            elif act == "branch-file":
+                import pr_check
+                at = doc_safe_any(arg("path"))
+                top = codeview.repo_root(at)
+                if not top:
+                    raise FileNotFoundError("Git のリポジトリではありません")
+                for r in filter(None, (arg("rel"), arg("old_rel"))):
+                    diff_path(str(top / r), must_exist=False)
+                self._json(200, pr_check.file_between(at, arg("from"), arg("to"), arg("rel"), arg("old_rel") or None))
             elif act == "file":   # path = リポジトリの中の何か（開いているファイル）、rel = 見たいファイル
                 top = codeview.repo_root(doc_safe_any(arg("path")))
                 if not top:

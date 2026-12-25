@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 import command_words
 import key_files
 import output_guard
+import pr_check
 
 PREFERENCE = "outside_guard"   # on unless the profile says false
 FILE = "chat_outside.json"
@@ -281,6 +282,9 @@ class Guard:
         if output_guard.marks_over_values(name, inp, self.cwd):
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                            "permissionDecisionReason": output_guard.MARK_REASON}}
+        if name in ("Bash", "PowerShell") and (reason := pr_check.gate(self.ws / ".bridge", str(inp.get("command") or ""), self.cwd)):
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                           "permissionDecisionReason": reason}}
         answer = self._outside(name, inp) if self.outside else {}
         if not answer and self.key_files(name, inp):
             answer = _ask(KEY_REASON)

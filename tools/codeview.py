@@ -144,20 +144,10 @@ def log(target: Path, n: int = 60) -> dict:
     return {"repo": str(top), "repo_name": top.name, "rel": rel, "is_file": target.is_file(), "commits": commits}
 
 
-def commit(root_hint: Path, sha: str) -> dict:
-    """コミットの説明と、変えたファイルの一覧（追加・削除の行数つき）"""
-    if not SHA_RE.match(sha or ""):
-        raise ValueError("コミットの指定が不正です")
-    top = repo_root(root_hint)
-    if not top:
-        raise FileNotFoundError("Git のリポジトリではありません")
-    meta = _git(top, "show", "-s", "--date=format:%Y-%m-%d %H:%M", "--format=%H%x1f%h%x1f%ad%x1f%an%x1f%s%x1f%b%x1f%P", sha)
-    full, short, date, author, subject, body, parents = (meta.split("\x1f") + [""] * 7)[:7]
-    first = parents.split()[0] if parents.split() else None
-    # 最初のコミット（親なし）は空の木と比べる
-    base = first or _git(top, "hash-object", "-t", "tree", "/dev/null").strip()
-    num = _git(top, "diff", "--numstat", "-z", "-M", base, full)
-    names = _git(top, "diff", "--name-status", "-z", "-M", base, full).split("\0")
+def diff_files(top: Path, base: str, new: str) -> list[dict]:
+    """The files that differ between two commits, with the number of added and removed lines."""
+    num = _git(top, "diff", "--numstat", "-z", "-M", base, new)
+    names = _git(top, "diff", "--name-status", "-z", "-M", base, new).split("\0")
     st, i = {}, 0
     while i < len(names):
         code = names[i]
@@ -186,8 +176,23 @@ def commit(root_hint: Path, sha: str) -> dict:
         code, old = st.get(name, ("M", None))
         files.append({"rel": name, "path": str(top / name), "old_rel": old, "st": code,
                       "add": None if a == "-" else int(a or 0), "del": None if d == "-" else int(d or 0)})
+    return files
+
+
+def commit(root_hint: Path, sha: str) -> dict:
+    """コミットの説明と、変えたファイルの一覧（追加・削除の行数つき）"""
+    if not SHA_RE.match(sha or ""):
+        raise ValueError("コミットの指定が不正です")
+    top = repo_root(root_hint)
+    if not top:
+        raise FileNotFoundError("Git のリポジトリではありません")
+    meta = _git(top, "show", "-s", "--date=format:%Y-%m-%d %H:%M", "--format=%H%x1f%h%x1f%ad%x1f%an%x1f%s%x1f%b%x1f%P", sha)
+    full, short, date, author, subject, body, parents = (meta.split("\x1f") + [""] * 7)[:7]
+    first = parents.split()[0] if parents.split() else None
+    # 最初のコミット（親なし）は空の木と比べる
+    base = first or _git(top, "hash-object", "-t", "tree", "/dev/null").strip()
     return {"repo": str(top), "repo_name": top.name, "sha": full, "short": short, "date": date, "author": author,
-            "subject": subject, "body": body.strip(), "parent": first, "files": files}
+            "subject": subject, "body": body.strip(), "parent": first, "files": diff_files(top, base, full)}
 
 
 def file_at(root_hint: Path, sha: str, rel: str, old_rel: str | None = None) -> dict:
@@ -197,11 +202,18 @@ def file_at(root_hint: Path, sha: str, rel: str, old_rel: str | None = None) -> 
     top = repo_root(root_hint)
     if not top:
         raise FileNotFoundError("Git のリポジトリではありません")
+    parent = (_git(top, "rev-parse", f"{sha}^", timeout=5).strip() if _git(top, "show", "-s", "--format=%P", sha).strip() else None)
+    return {**file_versions(top, parent, sha, rel, old_rel), "sha": sha}
+
+
+def file_versions(top: Path, start: str | None, end: str, rel: str, old_rel: str | None = None) -> dict:
+    """The text of one file in two commits (no start: the file is new)."""
+    if not all(SHA_RE.match(sha) for sha in (start or end, end)):
+        raise ValueError("コミットの指定が不正です")
     for r in (rel, old_rel or rel):
         if r.startswith("/") or ".." in r.split("/") or SECRET_NAMES.search(r):
             raise PermissionError("このファイルは出せません")
-    parent = (_git(top, "rev-parse", f"{sha}^", timeout=5).strip() if _git(top, "show", "-s", "--format=%P", sha).strip() else None)
-    new = _blob_text(top, sha, rel)
-    old = _blob_text(top, parent, old_rel or rel) if parent else None
-    return {"repo": str(top), "rel": rel, "path": str(top / rel), "sha": sha, "old": old or "", "new": new or "",
+    new = _blob_text(top, end, rel)
+    old = _blob_text(top, start, old_rel or rel) if start else None
+    return {"repo": str(top), "rel": rel, "path": str(top / rel), "old": old or "", "new": new or "",
             "added": old is None, "deleted": new is None}

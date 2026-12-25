@@ -6,7 +6,7 @@
 "use strict";
 
 const CODEV = { path: null, text: "", editable: false, ed: null, diff: null, models: [], tab: "code", editing: false, saved: 0, busy: false,
-  wrap: localStorage.getItem("focus-code-wrap") === "1", side: localStorage.getItem("focus-code-side") !== "0", scope: "file", sel: null };
+  wrap: localStorage.getItem("focus-code-wrap") === "1", side: localStorage.getItem("focus-code-side") !== "0", scope: "file", span: "work", sel: null };
 let MONACO_P = null;
 
 // ---- Monaco の読み込み（AMD）。読み込んだ後は define.amd を隠す（後から読む Mermaid・Toast UI が AMD の部品として登録されて、window に出なくなるため） ----
@@ -100,7 +100,7 @@ function codeTools() {
   const read = `${iconBtn(I.search, tr("検索"), 'data-code-read="find"')}
     <form data-code-jump><input class="ds-input sm" type="number" inputmode="numeric" min="1" step="1" required aria-label="${tr("行番号")}" placeholder="${tr("行番号")}" style="width:6em"><button class="btn sm">${tr("移動")}</button></form>
     <button class="btn sm" data-code-read="copy" title="${tr("選択範囲がかかる行を丸ごとコピー。未選択なら現在の行")}">${tr("{0}選択行をコピー", { 0: I.copy })}</button>`;
-  box.innerHTML = t === "notes" ? "" : t === "code" ? read + wrap + edit : t === "log" ? segBar("data-code-scope", [["file", tr("このファイル")], ["dir", tr("このフォルダ"), `title="${tr("同じフォルダの中のファイル全部")}"`]], CODEV.scope) + side : side;
+  box.innerHTML = t === "notes" ? "" : t === "code" ? read + wrap + edit : t === "changes" ? codeSpanBar() + side : t === "log" ? segBar("data-code-scope", [["file", tr("このファイル")], ["dir", tr("このフォルダ"), `title="${tr("同じフォルダの中のファイル全部")}"`]], CODEV.scope) + side : side;
   codeDirtyMark();
 }
 function codeDirtyMark() { const m = drawer.querySelector(".code-dirty"); if (m) m.hidden = !codeDirty(); }
@@ -132,12 +132,13 @@ const shortRel = (rel) => esc(rel.split("/").pop() || rel) + (rel.includes("/") 
 
 // ---- タブ「変更」: 最後のコミットからの差分。左にリポジトリ全体の変わったファイル ----
 async function codeChanges(sel) {
+  if (CODEV.span === "branch") { codeBranch(); return; }   // code-branch.js
   const body = drawer.querySelector(".code-body"), path = CODEV.path;
   body.innerHTML = loadingShape("lines");
   let j;
   try { [j] = await Promise.all([apiGet("/api/code?action=changes&path=" + encodeURIComponent(sel || path)), loadMonaco()]); }
   catch (e) { body.innerHTML = `<div class="readonly-note">${I.alert}<span>${esc(e.message)}</span></div>`; return; }
-  if (CODEV.path !== path || CODEV.tab !== "changes") return;
+  if (CODEV.path !== path || CODEV.tab !== "changes" || CODEV.span === "branch") return;
   if (!j.repo) { body.innerHTML = `<div class="readonly-note">${I.note}<span>${tr("このフォルダは Git のリポジトリではないので、変更・履歴は出せません。")}</span></div>`; return; }
   const cur = sel || path;
   // Nothing uncommitted in this file: show the newest commit that touched it instead of an empty diff.

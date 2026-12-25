@@ -22,6 +22,7 @@
   python3 tools/tasks.py attention [on|off|recent [件数]|clear --yes]   本人がチャットに使った秒数と割り込みの計測（初めはオフ。この PC の中だけ）
   python3 tools/tasks.py chat-activity [--at ISO日時]   画面が起動したAIの稼働状況・直近の稼働時刻を読み出す（JSON）
   python3 tools/tasks.py dev-backlog [--commit]   本体に溜まった未コミットの変更を、直した会話ごとにまとめる（--commit で会話ごとにコミット。tools/dev_backlog.py）
+  python3 tools/tasks.py pr-check [フォルダ] [--base ブランチ] [--accept 理由]   PR を作る・レビューを頼む前に、遅れ・ぶつかり・入れ忘れを確かめる（tools/pr_check.py）
   python3 tools/tasks.py set-status <ID> <status> [メモ]   タスクの状態を変える（log にも追記）
   python3 tools/tasks.py capacity [YYYY-MM-DD]  負荷（期限までの見積合計と空き時間）を表示
   python3 tools/tasks.py report [YYYY-MM-DD]    次の会議で報告すること（報告先ごとの文面）を表示
@@ -228,6 +229,9 @@ def main(argv):
     elif cmd == "attention":  # how long the person spends on each chat turn (tools/attention.py)
         import attention
         return attention.cli(ROOT, argv[2:])
+    elif cmd == "pr-check":  # what would make somebody approve twice (tools/pr_check.py)
+        import pr_check
+        return pr_check.cli(GEN, argv[2:])
     elif cmd == "dev-backlog":
         import dev_backlog
         running = lambda: {r[k] for r in chat_activity.query(GEN)["active"] if Path(r["cwd"]).resolve() == APP.resolve()

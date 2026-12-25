@@ -2642,6 +2642,7 @@ dialog.drawio-edit iframe { width: 100%; height: 100%; border: 0; display: block
 .code-side { border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; }
 .code-side-h { font-size: calc(12px * var(--fs, 1)); font-weight: 700; color: var(--ink-2); padding: 4px 6px 8px; display: flex; flex-direction: column; gap: 2px; }
 .code-side-h small { font-weight: 400; color: var(--ink-3); }
+.code-side-h small.code-warn { color: color-mix(in srgb, var(--warning) 45%, var(--ink)); }
 .code-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .code-cap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: calc(13px * var(--fs, 1)); }
 .code-cap code { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }

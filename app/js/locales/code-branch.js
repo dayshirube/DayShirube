@@ -1,0 +1,21 @@
+/* Messages for the whole-branch view of the code screen (features/code-branch.js). Columns after English: zh-Hans, zh-Hant, ko, vi, es, pt-BR, de, fr. */
+"use strict";
+
+for (const [key, [en, ...rest]] of Object.entries({
+  "最後のコミットから": ["Since the last commit", "自上次提交以来", "自上次提交以來", "마지막 커밋 이후", "Từ commit gần nhất", "Desde el último commit", "Desde o último commit", "Seit dem letzten Commit", "Depuis le dernier commit"],
+  "まだコミットしていない変更": ["Changes that are not committed yet", "尚未提交的更改", "尚未提交的變更", "아직 커밋하지 않은 변경", "Các thay đổi chưa commit", "Cambios aún sin confirmar", "Alterações ainda sem commit", "Noch nicht committete Änderungen", "Modifications pas encore validées"],
+  "ブランチ全体": ["Whole branch", "整个分支", "整個分支", "브랜치 전체", "Toàn bộ nhánh", "Toda la rama", "Branch inteiro", "Ganzer Branch", "Toute la branche"],
+  "分かれてからコミットした変更の全部（PR に入る差分）": ["Everything committed since it branched off (what a pull request contains)", "分叉以来提交的全部更改（PR 中包含的差异）", "分岔以來提交的全部變更（PR 中包含的差異）", "갈라진 뒤 커밋한 모든 변경(PR에 들어가는 차이)", "Mọi thay đổi đã commit từ khi tách nhánh (nội dung của PR)", "Todo lo confirmado desde que se separó (lo que incluye el PR)", "Tudo o que teve commit desde a separação (o que entra no PR)", "Alles, was seit der Abzweigung committet wurde (Inhalt des PR)", "Tout ce qui a été validé depuis la séparation (contenu de la PR)"],
+  "比べる相手のブランチ（main など）が見つかりません。": ["No branch to compare with (such as main) was found.", "找不到可比较的分支（如 main）。", "找不到可比較的分支（如 main）。", "비교할 브랜치(main 등)를 찾을 수 없습니다.", "Không tìm thấy nhánh để so sánh (như main).", "No se encontró una rama con la que comparar (como main).", "Nenhum branch para comparar (como main) foi encontrado.", "Kein Branch zum Vergleichen (z. B. main) gefunden.", "Aucune branche de comparaison (comme main) n’a été trouvée."],
+  "{0} とぶつかるファイル {1}件": ["{1} files conflict with {0}", "与 {0} 冲突的文件：{1} 个", "與 {0} 衝突的檔案：{1} 個", "{0}과(와) 충돌하는 파일 {1}개", "{1} tệp xung đột với {0}", "{1} archivos en conflicto con {0}", "{1} arquivos em conflito com {0}", "{1} Dateien im Konflikt mit {0}", "{1} fichiers en conflit avec {0}"],
+  "{0} の新しいコミット {1}件が未取り込み": ["{1} new commits in {0} are not merged in", "{0} 有 {1} 个新提交尚未合并进来", "{0} 有 {1} 個新提交尚未合併進來", "{0}의 새 커밋 {1}개를 아직 가져오지 않음", "Chưa hợp nhất {1} commit mới của {0}", "Faltan por integrar {1} commits nuevos de {0}", "{1} novos commits de {0} ainda não integrados", "{1} neue Commits aus {0} sind nicht übernommen", "{1} nouveaux commits de {0} ne sont pas intégrés"],
+  "ぶつかる": ["Conflict", "冲突", "衝突", "충돌", "Xung đột", "Conflicto", "Conflito", "Konflikt", "Conflit"],
+  "{0} との差分 {1}件": ["{1} files differ from {0}", "与 {0} 的差异：{1} 个文件", "與 {0} 的差異：{1} 個檔案", "{0}과(와) 다른 파일 {1}개", "{1} tệp khác với {0}", "{1} archivos distintos de {0}", "{1} arquivos diferentes de {0}", "{1} Dateien weichen von {0} ab", "{1} fichiers diffèrent de {0}"],
+  "コミット {0}件": ["{0} commits", "{0} 个提交", "{0} 個提交", "커밋 {0}개", "{0} commit", "{0} commits", "{0} commits", "{0} Commits", "{0} commits"],
+  "ほか {0}件は、秘密の値が入りうるため出していません": ["{0} more are not shown because they may hold secrets", "另有 {0} 个文件可能包含机密，未显示", "另有 {0} 個檔案可能包含機密，未顯示", "비밀 값이 있을 수 있는 {0}개는 표시하지 않았습니다", "Không hiển thị {0} tệp khác vì có thể chứa bí mật", "No se muestran otros {0} porque pueden contener secretos", "Outros {0} não são exibidos porque podem conter segredos", "{0} weitere werden nicht gezeigt, weil sie Geheimnisse enthalten können", "{0} autres ne sont pas affichés, car ils peuvent contenir des secrets"],
+  "左＝{0} から分かれた時点・右＝最後のコミット": ["Left: where it branched off {0} · Right: last commit", "左：从 {0} 分叉时 · 右：最后一次提交", "左：從 {0} 分岔時 · 右：最後一次提交", "왼쪽: {0}에서 갈라진 시점 · 오른쪽: 마지막 커밋", "Trái: lúc tách khỏi {0} · Phải: commit gần nhất", "Izquierda: al separarse de {0} · Derecha: último commit", "Esquerda: ao se separar de {0} · Direita: último commit", "Links: Abzweigung von {0} · Rechts: letzter Commit", "À gauche : séparation de {0} · À droite : dernier commit"],
+  "{0} は {1} に取得": ["{0} as of {1}", "{0} 获取于 {1}", "{0} 取得於 {1}", "{0}: {1}에 가져옴", "{0} được tải lúc {1}", "{0} obtenido el {1}", "{0} obtido em {1}", "{0} vom {1}", "{0} récupéré le {1}"],
+})) {
+  UI_MESSAGES_EN[key] = en;
+  if (typeof UI_TRANSLATIONS !== "undefined") UI_TRANSLATIONS[key] = rest;
+}
