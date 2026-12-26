@@ -3,7 +3,7 @@
 "use strict";
 
 const CIRCLES = { work: "仕事", side: "副業", private: "私的" };
-const PPL = { focus: "all", circle: localStorage.getItem("people-circle") || "all", sort: localStorage.getItem("people-sort") || "recent" };
+const PPL = { map: false, focus: "all", circle: localStorage.getItem("people-circle") || "all", sort: localStorage.getItem("people-sort") || "recent" };
 // 接点が近い順（記録の無い人は後ろ、名前順）。薄く見せる人も消さずに最後へ
 const byRecent = (xs) => [...xs].sort((a, b) => (isFaded(a) - isFaded(b)) || ((lastContact(b) || 0) - (lastContact(a) || 0)) || tasksOf(b).length - tasksOf(a).length || a.name.localeCompare(b.name, "ja"));
 const circlesOf = (x) => [].concat(x?.circles || []).filter((c) => CIRCLES[c]);
@@ -13,7 +13,7 @@ const circleNow = () => (PPL.circle === "none" ? PEOPLE.some((x) => circlesOf(x)
 const inCircle = (x, now = circleNow()) => now === "all" || (now === "none" ? !circlesOf(x).length : circlesOf(x).includes(now));
 const asNames = (v) => [].concat(v || []).filter(Boolean);
 function circleChips() {
-  const sort = segBar("data-ppl-sort", [["recent", tr("近く会う順")], ["team", tr("チーム別")]], PPL.sort, { label: tr("並び") })
+  const sort = segBar("data-ppl-sort", [["recent", tr("近く会う順")], ["team", tr("チーム別")], ["map", tr("関係性マップ")]], PPL.map ? "map" : PPL.sort, { label: tr("表示"), cls: "ppl-mode" })
     + (SERVED ? `<button type="button" class="btn" data-ppl-add>${I.plus}${tr("メンバーを追加")}</button>` : "");
   if (!PEOPLE.some((x) => circlesOf(x).length)) return `<div class="ppl-tools">${sort}</div>`;
   const keys = Object.keys(CIRCLES).filter((c) => PEOPLE.some((x) => circlesOf(x).includes(c)));
@@ -124,7 +124,12 @@ function peopleAgenda(i, list, summaries) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-ppl-circle]"), o = e.target.closest("[data-ppl-sort]"), f = e.target.closest("[data-ppl-focus]");
   if (b) { PPL.circle = b.dataset.pplCircle; localStorage.setItem("people-circle", PPL.circle); render(false); }
-  if (o) { PPL.sort = o.dataset.pplSort; localStorage.setItem("people-sort", PPL.sort); render(false); }
+  if (o) {
+    PPL.map = o.dataset.pplSort === "map";
+    if (!PPL.map) { PPL.sort = o.dataset.pplSort; localStorage.setItem("people-sort", PPL.sort); }
+    render(false);
+    document.querySelector(".ppl-mode .on")?.focus({ preventScroll: true });
+  }
   if (f) {
     PPL.focus = f.dataset.pplFocus;
     render(false);

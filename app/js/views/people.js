@@ -1,13 +1,17 @@
-/* Bridge — メンバー
- * 素の JS（ビルド不要）。index.html の順に読み込み、ファイルの直下の const / function は全ファイルで共有する。 */
+/* People: cards, relationship map and Today slot. */
 "use strict";
 
-// ================= ビュー: メンバー =================
 function viewPeople() {
   const q = state.q.trim().toLowerCase();
   const summaries = peopleSummaries(q);
+  const index = PPL.map ? peopleMapIndex() : null;
+  const matchesProject = x => {
+    if (!state.proj.size) return true;
+    if (index) return index.get(x).length > 0;
+    return summaries.get(x).st.projs.some(p => state.proj.has(p.id)) || reportProjectsOf(x).some(p => state.proj.has(p.id));
+  };
   const base = PEOPLE.filter((x) => inCircle(x))
-    .filter((x) => !state.proj.size || summaries.get(x).st.projs.some((p) => state.proj.has(p.id)) || reportProjectsOf(x).some((p) => state.proj.has(p.id)))
+    .filter(matchesProject)
     .filter((x) => !q || summaries.get(x).search.includes(q));
   const list = base.filter((x) => summaries.get(x).flags[PPL.focus]);
   let i = 1;
@@ -23,7 +27,7 @@ function viewPeople() {
     ${circleChips()}
   </div>
   ${base.length || PPL.focus !== "all" ? peopleFilters(base, summaries) : ""}
-  ${list.length ? (PPL.sort === "team" ? `<div class="people-flow">${teams.map((tm) => `
+  ${index && list.length ? peopleMap(index, list) : list.length ? (PPL.sort === "team" ? `<div class="people-flow">${teams.map((tm) => `
     <section class="team reveal" style="--i:${i++};--n:${Math.min(list.filter((x) => (x.team || tr("その他")) === tm).length, 4)}">
       <h2>${I.users}${esc(tm)} <span class="count">${list.filter((x) => (x.team || tr("その他")) === tm).length}</span></h2>
       <div class="people-grid">${cards(list.filter((x) => (x.team || tr("その他")) === tm))}</div>
@@ -35,8 +39,7 @@ function viewPeople() {
       body: PROJECTS.filter((p) => state.proj.has(p.id)).map((p) => p.name || p.short).join(tr("、")), button: { icon: I.x, label: tr("絞り込みを解除"), data: { proj: "" } } })
     : PEOPLE.length ? `<div class="ds-empty-line">${tr("該当するメンバーがいません")}</div>`
     : DSUI.empty({ icon: I.users, body: tr("よく話す人を1人追加すると、会う前に前回の話を見返せます"), button: SERVED ? { icon: I.plus, label: tr("メンバーを追加"), data: { pplAdd: "" } } : null })}
-  ${peopleAgenda(i++, list, summaries)}
-  ${me}`;
+  ${index ? "" : peopleAgenda(i++, list, summaries) + me}`;
 }
 
 function personCard(x, i, summary) {
@@ -81,3 +84,87 @@ function peopleToday(day) {
   return rows.length ? `<section class="panel pf-today"><div class="panel-head"><h2>${I.chat}${tr("次に聞きたいこと")}</h2></div>
     ${rows.sort((a, b) => a.start - b.start).map((r) => r.html).join("")}</section>` : "";
 }
+
+// A one-hop map keeps names legible at any team size. State is local to this tab.
+const PEOPLE_MAP = { center: "", peer: "", kind: "", page: 0 };
+function peopleMap(index, list) {
+  const s = PEOPLE_MAP;
+  const kinds = { task: "タスク", project: "大枠", team: "チーム", meeting: "会議・予定", talk: "話したこと" };
+  const available = state.proj.size ? ["task", "project"] : Object.keys(kinds);
+  if (!available.includes(s.kind)) s.kind = "";
+  const { center, links } = peopleConnections(index, list, s.center, s.kind);
+  const pages = Math.ceil(links.length / 6);
+  s.page = center.key === s.center ? Math.max(0, Math.min(s.page, pages - 1)) : 0;
+  s.center = center.key;
+  const batch = links.slice(s.page * 6, s.page * 6 + 6);
+  const pair = batch.find(l => l.other.key === s.peer) || batch[0];
+  s.peer = pair?.other.key || "";
+  const option = (val, label, selected) => `<option value="${esc(val)}"${selected ? " selected" : ""}>${esc(label)}</option>`;
+  const tools = `<div class="pm-tools">
+    <label>${tr("中心の人")}<select data-pm-center>${list.map(x => option(x.key, x.name, x === center)).join("")}</select></label>
+    <label>${tr("共通点")}<select data-pm-kind>${option("", tr("すべて"), !s.kind)}${available.map(k => option(k, tr(kinds[k]), s.kind === k)).join("")}</select></label>
+    <span class="sub">${tr("つながり {0}人", { 0: links.length })}</span></div>`;
+  const note = state.proj.size ? tr("選んだ大枠とそのタスクだけを表示します。") : tr("会議と会話は直近90日分です。");
+  const pager = pages < 2 ? "" : `<div class="pm-pager">
+    <button class="btn sm" data-pm-page="-1" ${!s.page ? "disabled" : ""}>${tr("前へ")}</button>
+    <span>${s.page + 1} / ${pages}</span>
+    <button class="btn sm" data-pm-page="1" ${s.page + 1 === pages ? "disabled" : ""}>${tr("次へ")}</button></div>`;
+  const face = x => `<span class="avatar" aria-hidden="true" style="--h:${hue(x.key)}">${initials(x.name)}</span><b>${esc(x.name)}</b>`;
+  const positions = [
+    [], [[50, 15]], [[15, 50], [85, 50]], [[50, 14], [19, 79], [81, 79]],
+    [[23, 17], [77, 17], [77, 83], [23, 83]],
+    [[50, 13], [84, 36], [73, 83], [27, 83], [16, 36]],
+    [[29, 15], [71, 15], [85, 50], [71, 85], [29, 85], [15, 50]]
+  ][batch.length];
+  const edges = batch.map((link, i) => {
+    const [x, y] = positions[i];
+    const line = `x1="50" y1="50" x2="${x}" y2="${y}" vector-effect="non-scaling-stroke"`;
+    return `<g class="${pair === link ? "selected" : ""}" data-pm-peer="${esc(link.other.key)}">
+      <line ${line}/><line class="pm-hit" ${line}/></g>`;
+  }).join("");
+  const nodes = batch.map((link, i) => {
+    const [x, y] = positions[i];
+    return `<button class="pm-node" data-pm-peer="${esc(link.other.key)}" aria-pressed="${pair === link}" title="${esc(link.other.name)}"
+      style="left:${x}%;top:${y}%">${face(link.other)}<small>${tr(kinds[link.reasons[0].kind])}${link.reasons.length > 1 ? " +" + (link.reasons.length - 1) : ""}</small></button>`;
+  }).join("");
+  const diagram = `<div class="pm-canvas">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${edges}</svg>
+    <button class="pm-node pm-root" data-person="${esc(center.key)}" title="${esc(center.name)}">${face(center)}</button>${nodes}</div>`;
+  const reason = r => {
+    const text = `<small>${tr(kinds[r.kind])}</small><span>${esc(r.label)}</span>`;
+    const attr = r.kind === "task" ? "data-open-task" : "data-open-proj";
+    return r.id ? `<button class="pm-reason" ${attr}="${esc(r.id)}">${text}${I.arrow}</button>` : `<div class="pm-reason">${text}</div>`;
+  };
+  const person = x => `<button data-person="${esc(x.key)}">${esc(x.name)}</button>`;
+  const details = pair ? `<section class="pm-detail" aria-live="polite">
+    <h3>${person(center)} <span>↔</span> ${person(pair.other)}</h3>
+    <button class="btn sm" data-pm-move="${esc(pair.other.key)}">${tr("この人を中心にする")}</button>
+    <div class="pm-records">${pair.reasons.map(reason).join("")}</div></section>` :
+    `<div class="pm-detail">${DSUI.empty({ icon: I.users, title: tr("共通の記録がありません"), body: tr("中心の人や絞り込みを変えてみてください。") })}</div>`;
+  return `<section class="panel pm-map">${tools}<div class="pm-body"><div>${diagram}${pager}</div>${details}</div>
+    <div class="sub">${tr("周りの人や線を選ぶと、共通点がわかります。")} ${note}</div></section>`;
+}
+
+function changePeopleMap(changes, focus) {
+  Object.assign(PEOPLE_MAP, { peer: "", page: 0 }, changes);
+  render(false);
+  document.querySelector(".pm-map " + focus)?.focus({ preventScroll: true });
+}
+document.addEventListener("change", e => {
+  if (e.target.matches("[data-pm-center]")) changePeopleMap({ center: e.target.value }, "[data-pm-center]");
+  if (e.target.matches("[data-pm-kind]")) changePeopleMap({ kind: e.target.value }, "[data-pm-kind]");
+});
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-pm-peer],[data-pm-move],[data-pm-page]");
+  if (!el) return;
+  const { pmPeer, pmMove, pmPage } = el.dataset;
+  if (pmPeer) {
+    changePeopleMap({ peer: pmPeer, page: PEOPLE_MAP.page }, ".pm-node[aria-pressed=true]");
+    const detail = document.querySelector(".pm-detail");
+    if (detail && detail.getBoundingClientRect().top > innerHeight - 180) {
+      detail.scrollIntoView({ block: "center" });
+    }
+  }
+  if (pmMove) changePeopleMap({ center: pmMove, peer: PEOPLE_MAP.center }, ".pm-root");
+  if (pmPage) changePeopleMap({ page: PEOPLE_MAP.page + Number(pmPage) }, ".pm-node[aria-pressed=true]");
+});

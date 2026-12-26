@@ -129,3 +129,69 @@ function followupHistory(x, j) {
       ${followupButton("dismiss", "見送る", { ...data, kind: r.kind })}</div></div>`;
   });
 }
+
+// Index groups rather than every pair. Even a large team costs one entry per member.
+// Resolve names before filtering: hiding one of two namesakes must not resolve an ambiguity.
+function peopleMapIndex() {
+  const names = new Map(), byMember = new Map(PEOPLE.map(x => [x, []]));
+  for (const x of PEOPLE) for (const raw of [x.name, ...x.aliases]) {
+    const key = pkey(raw);
+    if (key) names.set(key, names.has(key) && names.get(key) !== x ? null : x);
+  }
+  function group(kind, label, members, id = "") {
+    const people = new Set(members.filter(Boolean));
+    const record = { kind, label, people, id };
+    for (const x of people) byMember.get(x).push(record);
+  }
+  const resolve = (...fields) => fields.flatMap(asNames).map(n => names.get(pkey(n)));
+  const selected = p => !state.proj.size || state.proj.has(p.id);
+  for (const t of TASKS) if (selected(t.project) && isActive(t)) {
+    group("task", t.title, resolve(t.people, t.assignee, t.deliver_to), t.id);
+  }
+  for (const p of PROJECTS) if (selected(p) && p.status !== "done") {
+    group("project", p.name || p.id, resolve(p.members, p.report_to), p.id);
+  }
+  // Other sources have no project attribution.
+  if (state.proj.size) return byMember;
+  const teams = new Map();
+  for (const x of PEOPLE) {
+    const team = String(x.team || "").trim();
+    if (!team) continue;
+    if (!teams.has(team)) teams.set(team, []);
+    teams.get(team).push(x);
+  }
+  for (const [team, members] of teams) group("team", team, members);
+  const since = addDays(TODAY, -89);
+  for (let d = TODAY; d >= since; d = addDays(d, -1)) {
+    for (const m of meetingsFor(d)) {
+      if (m.off || (+d === +TODAY && m.e > nowMin()) || asNames(m.attendees).length < 2) continue;
+      group("meeting", [iso(d), m.title].filter(Boolean).join(" · "), resolve(m.attendees));
+    }
+  }
+  for (const c of D.contacts || []) {
+    const d = pd(c.date);
+    if (d && d >= since && d <= TODAY && asNames(c.who).length > 1) {
+      group("talk", iso(d) + " · " + tr(TALK_KINDS[c.kind] || "その他"), resolve(c.who));
+    }
+  }
+  return byMember;
+}
+
+function peopleConnections(index, list, centerKey, kind) {
+  const visible = new Set(list);
+  const records = x => index.get(x).filter(r => !kind || r.kind === kind);
+  const shared = r => {
+    let n = 0;
+    for (const x of r.people) if (visible.has(x) && ++n === 2) return true;
+    return false;
+  };
+  const center = list.find(x => x.key === centerKey) || list.find(x => records(x).some(shared)) || list[0];
+  const edges = new Map();
+  for (const r of records(center)) for (const other of r.people) {
+    if (other === center || !visible.has(other)) continue;
+    if (!edges.has(other)) edges.set(other, { other, reasons: [] });
+    edges.get(other).reasons.push(r);
+  }
+  const links = [...edges.values()].sort((a, b) => b.reasons.length - a.reasons.length || a.other.name.localeCompare(b.other.name));
+  return { center, links };
+}

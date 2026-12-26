@@ -63,6 +63,14 @@ Under **Check past action items**, open the minutes and choose whose turn it is 
 
 ![Topics, open commitments and suggestions to review](images/people-card.png)
 
+### See what two people have in common
+
+In [People](#/people), choose **Connections** and pick a person under **Focus on**. Select a person around the center or a line to see shared open tasks, projects, teams, and meetings or conversations recorded in the last 90 days. Select a task or project to open its details.
+
+Choose **Center on this person** to follow their connections. Search and filters apply to both people. Selecting a project limits the map to that project and its tasks.
+
+![Alex and Robin’s shared work and meeting](images/people-map.png)
+
 ## Getting better results
 
 Ask for one thing at a time, so results are easy to check.
