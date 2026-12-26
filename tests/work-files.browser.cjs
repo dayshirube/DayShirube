@@ -89,14 +89,20 @@ const launch = require("./browser-launch.cjs");
     await dlg.locator("[name=path]").fill("Preview");
     await tap("checkFile");
     await dlg.getByText("data/docs/Preview.md").waitFor();
+    assert(!calls.includes("check_sources"));
     if(process.env.WORK_FILE_NEW){
+      await dlg.locator("[name=autoGaps]").uncheck();
       await tap("execute");
       await tap("reloadRun");
+      assert(!calls.includes("check_sources"));
       await tap("retry");
       await dlg.getByText("data/docs/Preview.md").waitFor();
       await dlg.locator("[name=note]").fill("First-time attendees");
+      await tap("checkGaps");
+      await page.waitForFunction(()=>!document.querySelector("[data-ahead=checkGaps]").disabled);
       await tap("execute");
       await tap("reloadRun");
+      assert.equal(calls.filter(x=>x==="check_sources").length,1);
       await tap("reviewFile");
       await dlg.getByText("data/docs/Preview.md").waitFor();
       assert(!calls.includes("save_file"));
@@ -106,12 +112,17 @@ const launch = require("./browser-launch.cjs");
       assert.deepEqual(errors,[]);
       return;
     }
-    await tap("clearFile");
+    // Leave the preview while the automatic check is still in flight.
+    await dlg.evaluate(el=>{
+      el.querySelector("[data-ahead=execute]").click();
+      el.querySelector("[data-ahead=clearFile]").click();
+    });
     await tap("editFile");
     await dlg.locator("[name=path]").selectOption("demo.md");
     await tap("checkFile");
     await dlg.getByText(/感想は|Comments/).first().waitFor();
     assert(!calls.includes("execute"));
+    assert.equal(await dlg.locator("[data-source-gaps]").count(),0);
     await tap("execute");
     await tap("reloadRun");
     await tap("reviewFile");

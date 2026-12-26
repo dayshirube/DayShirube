@@ -43,28 +43,50 @@
     const panel=form.querySelector("[data-source-gaps]");
     const check=panel.querySelector('[data-ahead="checkGaps"]');
     const output=panel.querySelector('[role="status"]');
-    const note=form.elements.note;
-    let version=0;
+    const {note,autoGaps}=form.elements;
+    const run=form.querySelector('[data-ahead="execute"]');
+    const execute=actions.execute;
+    let version=0, state="unchecked";
+    function update(){
+      const pending=check.disabled;
+      autoGaps.disabled=pending;
+      run.disabled=pending || state==="changed";
+      run.textContent=tr(pending?"不足している資料を確認中…":
+        state==="gaps"?"不足のまま作成":
+        autoGaps.checked && state!=="clear"?"確認して作成":"この内容で実行");
+    }
+    autoGaps.onchange=update;
     note.addEventListener("input",()=>{
       version++;
+      if(state==="changed")return;
+      state="unchecked";
       output.replaceChildren();
       delete actions.gapMatches;
+      update();
     });
-    actions.checkGaps=async ()=>{
+    async function review(thenCreate){
       if(check.disabled)return;
       const at=version;
+      const instructions=note.value;
+      state="unchecked";
+      delete actions.gapMatches;
       check.disabled=true;
+      update();
       output.textContent=tr("不足している資料を確認中…");
       try {
-        const result=await sourceRequest(panel,{...request,action:"check_sources",note:note.value});
-        if(!result || at!==version)return;
+        const result=await sourceRequest(panel,{...request,action:"check_sources",note:instructions});
+        if(!result || at!==version || instructions!==note.value)return;
         if(result.changed){
+          state="changed";
           output.textContent=tr("資料が変わりました。選び直してください。");
+          output.scrollIntoView({block:"nearest"});
           return;
         }
         if(!Array.isArray(result.gaps))throw new Error();
         if(!result.gaps.length){
+          state="clear";
           output.textContent=tr("今回の確認では、重要な不足は見つかりませんでした。");
+          if(thenCreate)execute();
           return;
         }
         const suggestions=new Map();
@@ -78,13 +100,25 @@
         output.innerHTML=`<p>${tr("不足の可能性がある資料と、その候補です。")}</p>${rows.join("")}
           ${result.partial?`<small>${tr("一部の資料は検索できませんでした。")}</small>`:""}
           ${suggestions.size?button("gapMatches","候補から選び直す"):""}`;
+        state="gaps";
         output.scrollIntoView({block:"nearest"});
       } catch(ex) {
-        if(at===version)output.textContent=tr("不足を確認できませんでした。選択内容は変わっていません。");
+        if(at===version && panel.isConnected){
+          output.textContent=tr("不足を確認できませんでした。選択内容は変わっていません。");
+          output.scrollIntoView({block:"nearest"});
+        }
       } finally {
         check.disabled=false;
+        update();
       }
+    }
+    actions.checkGaps=()=>review(false);
+    actions.execute=()=>{
+      if(run.disabled)return;
+      if(autoGaps.checked && state==="unchecked")return review(true);
+      return execute();
     };
+    update();
   }
 
   // Search has its own lifetime. Leaving the picker must never replace the next screen.
@@ -494,6 +528,8 @@
             `<div>${button("newFile","資料を新規作成")} ${button("editFile","ファイルを編集")}</div>`}
           <label class="qr-note">${tr("補足（任意）")}<textarea class="ds-input" name="note" maxlength="600">${esc(options.note??record?.note??"")}</textarea></label>
           ${preview?.file.mode==="new"?`<section class="ahead-sources" data-source-gaps>
+            <label><input type="checkbox" name="autoGaps" checked> ${tr("作成前に不足を自動確認")}</label>
+            <small>${tr("不足やエラーがあれば作成前に止まります。")}</small>
             <div class="qr-row"><div><small>${tr("題名・下書き・補足と選択した本文をAIに渡し、定額枠で1回確認します。")}</small></div>
               ${button("checkGaps","AIに不足を確認してもらう")}</div>
             <div role="status"></div></section>`:""}

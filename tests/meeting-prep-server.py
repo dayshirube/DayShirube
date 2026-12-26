@@ -147,7 +147,8 @@ with tempfile.TemporaryDirectory() as directory:
             assert all(set(item) == {"number", "format", "text"} for item in payload["sources"])
             if payload["instructions"] == "Offline test":
                 return None
-            if any(item["format"] == "Markdown" for item in payload["sources"]):
+            if (not payload["sources"] or payload["instructions"] == "Product team"
+                    or any(item["format"] == "Markdown" for item in payload["sources"])):
                 return json.dumps(dict(gaps=[]))
             return json.dumps(dict(gaps=[
                 dict(need="Original survey questions" if english else "アンケートの質問原文",

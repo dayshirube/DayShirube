@@ -8,7 +8,7 @@ First, just tell the chat what’s wrong. AI will look into it.
 
 On Today on your PC, accept a draft from **New task suggestions**. You can also open a previously accepted suggestion in **Preferences and history**. You can delegate it before adding it to your tasks.
 
-Choose **Review request**, check the title and draft and optionally add a note. Avoid entering secrets. **Run once** asks the assistant that suggested the task to use your subscription allowance for one run. You can close the dialog while DayShirube is running.
+Choose **Review request**, check the title and draft and optionally add a note. Avoid entering secrets. **Run once** uses one subscription request with the assistant that suggested the task. Checking for gaps in a new document uses a separate request. Once the task is queued, you can close the dialog and keep DayShirube running.
 
 ![AI prepares the survey and leaves distribution to you](images/work-execution.png)
 
@@ -34,7 +34,11 @@ The search checks matching file names first, then recently modified files. It re
 
 Choose **Review** and expand each document to see the text the AI will receive. The numbers follow selection order and are available in history. Each source can contain up to 8,000 characters. Embedded Office images and formula cells are excluded. The original files stay unchanged.
 
-Before creating a document, choose **Check for gaps with AI** to see up to three missing sources or facts and why they matter. For example, a response count alone cannot tell you the response rate. You also need the number of people invited. Each check uses one subscription request and shares the title, draft, note, output format and selected source text with the AI.
+For new documents, **Automatically check for gaps before creating** is on by default. **Check and create** asks the AI to review the title, draft, note, output format and selected text. If it finds no gaps, creation starts automatically. The check and creation each use one subscription request. Clear the checkbox to skip the check.
+
+If information is missing, creation pauses. The AI lists up to three gaps and explains why they matter. For example, a response rate needs both the response count and the number of people invited. Update the note or sources and choose **Check and create** again, or choose **Create despite gaps** to proceed with the information you have.
+
+**Check for gaps with AI** runs only the check. Creating from the same preview with an unchanged note reuses that result. Creation does not start if the check fails or if you change the note or close the dialog during the check.
 
 ![Potential gaps and a suggested local source](images/work-source-gaps.png)
 
