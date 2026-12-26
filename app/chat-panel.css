@@ -183,8 +183,16 @@ body:has(#drawer.dock.open [data-chp="visual"]) .view[data-route="chat"] {
 .visual-history > summary::-webkit-details-marker { display: none; }
 .visual-history > summary span { margin-inline-start: auto; color: var(--accent); }
 .visual-revisions { max-height: min(32vh, 260px); overflow: auto; }
-.visual-revision { padding: 8px 12px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.visual-revision small { color: var(--ink-2); margin-inline-end: auto; font-size: 12px; }
+.visual-tree { position: relative; min-width: calc(var(--tree-width) + 185px); isolation: isolate; }
+.visual-tree > svg { position: absolute; inset: 0 auto 0 0; width: var(--tree-width); height: 100%; pointer-events: none; z-index: 1; fill: none; stroke: var(--ink-3); stroke-width: 1.5; }
+.visual-tree path.on-route { stroke: var(--accent); stroke-width: 2.5; }
+.visual-revision { position: relative; padding: 7px 12px 7px var(--tree-width); box-shadow: inset 0 1px var(--line); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 44px; }
+.visual-node { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink-3); }
+.visual-node.on-route { border-color: var(--accent); background: var(--accent); }
+.visual-revision[aria-current] .visual-node { outline: 2px solid var(--accent); border-color: var(--surface); width: 13px; height: 13px; }
+.visual-revision:has([aria-pressed="true"]) .visual-node { border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); border-color: var(--accent); background: var(--surface); width: 12px; height: 12px; }
+.visual-lineage { display: flex; flex: 1 1 90px; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.visual-lineage small { color: var(--ink-2); font-size: 12px; }
 .visual-revision[aria-current], .visual-revision button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .visual-history > button { margin: 8px 12px; }
 .visual-diff-note { margin-top: 12px; }

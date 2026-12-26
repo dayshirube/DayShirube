@@ -275,8 +275,35 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     const rows = historyBox.locator(".visual-revision");
     const restore = i => historyBox.locator(`[data-version-restore="${i}"]`);
     const diff = i => historyBox.locator(`[data-version-compare="${i}"]`);
+    // Match actual SVG endpoints to node centers, including after the buttons wrap.
+    async function checkTree(parents, route) {
+      await historyBox.locator(".visual-tree path").first().waitFor({state:"attached"});
+      const result = await historyBox.evaluate(async (box, parents) => {
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const tree = box.querySelector(".visual-tree");
+        const nodes = [...tree.querySelectorAll(".visual-node")].reverse();
+        const paths = [...tree.querySelectorAll("path")];
+        function connected(path, length, index) {
+          const pt = path.getPointAtLength(length).matrixTransform(path.getScreenCTM());
+          const r = nodes[index].getBoundingClientRect();
+          return Math.hypot(pt.x-r.x-r.width/2, pt.y-r.y-r.height/2) < 1.5;
+        }
+        return {
+          route: nodes.flatMap((n,i) => n.classList.contains("on-route") ? [i] : []),
+          edges: paths.flatMap((p,i) => p.classList.contains("on-route") ? [i+1] : []),
+          links: paths.map((p,i) => connected(p,0,i+1) && connected(p,p.getTotalLength(),parents[i])),
+          lanes: new Set(nodes.map(n => {
+            const r = n.getBoundingClientRect();
+            return Math.round(r.left + r.width/2);
+          })).size,
+          fits: tree.scrollWidth <= tree.parentElement.clientWidth + 1
+        };
+      },parents);
+      assert.deepEqual(result,{route,edges:route.slice(1),links:parents.map(()=>true),lanes:2,fits:true});
+    }
     await historyBox.locator("summary").click();
     assert.equal(await rows.count(),3);
+    await checkTree([0,0],[0,2]);
     assert((await rows.first().innerText()).includes(L("第1版から変更","From version 1")));
     await diff(1).click();
     await beforeView.getByText(L("9月","September"),{exact:true}).waitFor();
@@ -297,6 +324,13 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
       await page.locator("#toast.show").waitFor({state:"hidden"});
       await page.screenshot({path:process.env.HISTORY_SHOT+".png"});
     }
+    await checkTree([0,0,2],[0,2,3]);
+    await page.setViewportSize({width:960,height:850});
+    await page.evaluate(() => { document.documentElement.dataset.theme="dark"; });
+    await checkTree([0,0,2],[0,2,3]);
+    if (process.env.HISTORY_SHOT) await page.screenshot({path:process.env.HISTORY_SHOT+"-dark.png",animations:"disabled"});
+    await page.setViewportSize({width:1440,height:900});
+    await page.evaluate(() => { document.documentElement.dataset.theme="light"; });
     await undo.click();
     await currentView.getByText("¥27,000").waitFor();
     await undo.click();
@@ -306,10 +340,16 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await beforeView.getByText("¥36,000").waitFor();
     await restore(1).click();
     await currentView.getByText(L("9月","September"),{exact:true}).waitFor();
+    await checkTree([0,0,2],[0,1]);
     assert.equal(await beforeView.count(),0);
+    await ask.fill("Extend this branch");
+    await revise.click();
+    await submit("| Month | Cost |\n| --- | --- |\n| October | 1200 |");
+    await currentView.getByText("October").waitFor();
+    await checkTree([0,0,2,1],[0,1,4]);
     await restore(3).click();
     await currentView.getByText("¥36,000").waitFor();
-    assert.equal(await rows.count(),4);
+    await checkTree([0,0,2,1],[0,2,3]);
     assert.equal(await tab.getAttribute("data-visual-id"),tableId);
     await buttons.nth(4).click();
     await ask.fill("Change B");

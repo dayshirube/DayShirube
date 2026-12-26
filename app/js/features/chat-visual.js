@@ -345,22 +345,70 @@ const chatVisual = (() => {
 
   const versionLabel = index => tr("第{0}版", { 0: index + 1 });
 
+  // Walk newest first. Keep a lane until its parent appears, then reuse it.
+  function revisionGraph(versions, current) {
+    const waiting = new Map(), free = [], lanes = [], route = new Set();
+    let count = 0;
+    for (let i = current; i != null; i = versions[i].parent) route.add(i);
+    for (let i = versions.length - 1; i >= 0; --i) {
+      const incoming = waiting.get(i);
+      const lane = incoming ? incoming[0] : free.pop() ?? count++;
+      lanes[i] = lane;
+      if (incoming) {
+        for (let j = 1; j < incoming.length; j++) free.push(incoming[j]);
+        waiting.delete(i);
+      }
+      const parent = versions[i].parent;
+      if (parent == null) continue;
+      if (!waiting.has(parent)) waiting.set(parent, []);
+      waiting.get(parent).push(lane);
+    }
+    const spacing = count > 4 ? 16 : 22;
+    return { route, x: lanes.map(lane => 18 + lane * spacing), width: 36 + (count - 1) * spacing };
+  }
+
+  function drawBranches(tree, versions, graph) {
+    const rows = [...tree.querySelectorAll(".visual-revision")].reverse();
+    const svg = tree.querySelector("svg");
+    // Buttons can wrap when the panel narrows or the comparison label changes.
+    const resize = new ResizeObserver(() => {
+      if (!tree.isConnected || !tree.offsetHeight) return;
+      const y = rows.map(row => row.offsetTop + row.offsetHeight / 2);
+      const edges = [];
+      for (let i = 1; i < versions.length; i++) {
+        const parent = versions[i].parent;
+        const x = graph.x[i], end = graph.x[parent], bottom = y[parent];
+        const bend = Math.min(32, (bottom - y[i]) / 2);
+        const path = x === end ? `V${bottom}` :
+          `V${bottom - bend} Q${x} ${bottom} ${end} ${bottom}`;
+        edges.push(`<path class="${graph.route.has(i) ? "on-route" : ""}" d="M${x} ${y[i]} ${path}"/>`);
+      }
+      svg.innerHTML = edges.join("");
+    });
+    rows.forEach(row => resize.observe(row));
+  }
+
   function mountHistory(root, tab) {
     const box = document.createElement("details");
     box.className = "visual-history";
     box.open = !!tab.historyOpen;
+    const graph = revisionGraph(tab.versions, tab.revision);
     const rows = tab.versions.map((v, i) => {
       const current = i === tab.revision;
       return `<div class="visual-revision" role="group" aria-label="${esc(versionLabel(i))}" ${current ? 'aria-current="true"' : ""}>
-        <b>${esc(versionLabel(i))}</b>
-        <small>${esc(i === 0 ? tr("初版") : tr("第{0}版から変更", { 0: v.parent + 1 }))}</small>
+        <span aria-hidden="true" class="visual-node${graph.route.has(i) ? " on-route" : ""}" style="left:${graph.x[i]}px"></span>
+        <div class="visual-lineage"><b>${esc(versionLabel(i))}</b>
+          <small>${esc(i === 0 ? tr("初版") : tr("第{0}版から変更", { 0: v.parent + 1 }))}</small></div>
         ${current ? `<strong>${esc(tr("表示中"))}</strong>` :
           `<button type="button" class="btn sm" data-version-compare="${i}" aria-pressed="false">${esc(tr("比較"))}</button>
            <button type="button" class="btn sm" data-version-restore="${i}">${esc(tr("この版を開く"))}</button>`}
       </div>`;
     });
     box.innerHTML = `<summary>${esc(tr("変更履歴 · {0}", { 0: tab.versions.length }))}<span>${esc(versionLabel(tab.revision))}</span></summary>
-      <div class="visual-revisions">${rows.reverse().join("")}</div>`;
+      <div class="visual-revisions"><div class="visual-tree" style="--tree-width:${graph.width}px">
+        <svg aria-hidden="true"></svg>${rows.reverse().join("")}
+      </div></div>`;
+    drawBranches(box.querySelector(".visual-tree"), tab.versions, graph);
     if (typeof chatVisualLibrary !== "undefined" && chatVisualLibrary.saveHistory) {
       box.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm" data-visual-save-history>${I.star}${esc(tr("履歴ごと保存"))}</button>`);
     }
