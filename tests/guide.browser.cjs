@@ -55,11 +55,12 @@ async function run() {
     const guideCenter = (chapters.x + article.x + article.width) / 2;
     assert.ok(Math.abs(guideCenter - (view.x + view.width / 2)) <= 2, "章一覧と本文が表示領域の中央に並ぶ");
     assert.ok(Math.abs(tabs.x - chapters.x) <= 3, "切り替えと章一覧の左端がそろう");
-    // 写真が読める（app/guide/ja/images/）
-    const shot = page.locator(".guide-shot img").first();
+    // Photos load (app/guide/ja/images/). Found by file name: other photos may come before it
+    const figure = page.locator(".guide-shot", { has: page.locator('img[src*="start-intro.png"]') });
+    const shot = figure.locator("img");
     await shot.scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => { const im = document.querySelector(".guide-shot img"); return im && im.complete && im.naturalWidth > 0; });
-    assert.match(await page.locator(".guide-shot figcaption").first().innerText(), /セットアップを始める/);
+    await page.waitForFunction((im) => im.complete && im.naturalWidth > 0, await shot.elementHandle());
+    assert.match(await figure.locator("figcaption").innerText(), /セットアップを始める/);
     if (shots) await page.screenshot({ path: path.join(shots, "guide-start.png") });
 
     // 章を切り替える・「次へ」で進む
