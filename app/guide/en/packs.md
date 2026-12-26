@@ -139,7 +139,9 @@ In **Discussions & tips** in [Packs](#/packs) on your PC, write down what’s ha
 
 ## Explore the whole network
 
-In [People](#/people), open **Connections** and choose **Everyone’s network**. The diagram includes everyone matching your filters. A line connects two people who share a record. Gray avatars have no shared records under the current filters.
+In [People](#/people), open **Connections** and choose **Everyone’s network**. The diagram includes everyone matching your filters. A line connects two people who share a record. In the default **Person** view, gray avatars have no shared records under the current filters.
+
+Set **Color by** to **Organization / location** or **Team** to give members of the same group a shared color. Gray now means unassigned. A dashed ring marks someone with no shared records. Select a group in the legend to highlight its members, then select it again to clear the highlight. Counts include only people on the current diagram. Both maps use the same color setting, which this browser remembers.
 
 ![Nine people, twelve connected pairs and one person with no shared records](images/people-network.png)
 

@@ -140,3 +140,15 @@ button.pm-reason { color:var(--accent); }
   .pm-node { font-size:calc(12px * var(--fs,1)); }
   .pm-canvas { height:360px; }
 }
+
+/* Shared organization and team legend for both maps. */
+.pm-legend { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:12px; max-height:108px; overflow:auto; padding:3px; font-size:calc(12px * var(--fs,1)); }
+.pm-legend button, .pm-unlinked { display:flex; align-items:center; gap:7px; max-width:100%; padding:5px 10px; color:var(--ink-2); border-radius:16px; }
+.pm-legend button { background:var(--surface-2); border:1px solid var(--line); }
+.pm-legend button span { overflow-wrap:anywhere; }
+.pm-legend button:hover, .pm-legend button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); color:var(--ink); }
+.pm-legend i { flex:none; width:12px; height:12px; border-radius:50%; }
+.pm-legend b { color:var(--ink); font-variant-numeric:tabular-nums; }
+.pm-unlinked i { border:1.5px dashed var(--ink-2); }
+.pm-map .pm-match .avatar { outline:3px solid var(--ink); outline-offset:3px; }
+.pm-map .pm-match b { text-decoration:underline; text-underline-offset:2px; }

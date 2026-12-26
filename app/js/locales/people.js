@@ -1,5 +1,10 @@
 // People screen (views/people*.js). Japanese labels, followed by English and the eight translation columns.
 for (const [key, [en, ...rest]] of Object.entries({
+  "色分け": ["Color by", "着色方式", "著色方式", "색상 기준", "Tô màu theo", "Colorear por", "Colorir por", "Farbe nach", "Couleur par"],
+  "個人": ["Person", "个人", "個人", "개인", "Cá nhân", "Persona", "Pessoa", "Person", "Personne"],
+  "組織・拠点": ["Organization / location", "组织或地点", "組織或據點", "조직・거점", "Tổ chức / địa điểm", "Organización o sede", "Organização ou local", "Organisation / Standort", "Organisation ou site"],
+  "所属未設定": ["Unassigned", "未设置归属", "未設定歸屬", "소속 미설정", "Chưa phân nhóm", "Sin asignar", "Sem grupo", "Nicht zugeordnet", "Sans affectation"],
+  "共通の記録なし": ["No shared records", "无共同记录", "無共同記錄", "공통 기록 없음", "Không có bản ghi chung", "Sin registros en común", "Sem registros em comum", "Keine gemeinsamen Einträge", "Aucune entrée commune"],
   "1人を中心に": ["One person", "以一人为中心", "以一人為中心", "한 명 중심", "Một người", "Una persona", "Uma pessoa", "Einzelperson", "Une personne"],
   "全員のネットワーク": ["Everyone’s network", "全员关系网", "全員關係網", "전체 네트워크", "Mạng lưới mọi người", "Red completa", "Rede completa", "Gesamtes Netzwerk", "Réseau complet"],
   "{0}人・{1}組・共通の記録なし {2}人": ["People: {0} · Pairs: {1} · No shared records: {2}", "{0}人 · {1}对 · 无共同记录 {2}人", "{0}人 · {1}對 · 無共同記錄 {2}人", "{0}명 · {1}쌍 · 공통 기록 없음 {2}명", "{0} người · {1} cặp · Không có bản ghi chung: {2}", "{0} personas · {1} pares · Sin registros comunes: {2}", "{0} pessoas · {1} pares · Sem registros em comum: {2}", "{0} Personen · {1} Paare · Ohne gemeinsame Einträge: {2}", "{0} personnes · {1} paires · Sans entrée commune : {2}"],

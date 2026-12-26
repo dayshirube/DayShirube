@@ -37,3 +37,6 @@
   .pn-scroll { height:420px; }
   .pm-views.seg button { white-space:normal; }
 }
+.pn-member.alone [data-pm-swatch] { outline:2px dashed var(--ink-2); outline-offset:3px; }
+.pn-member.pm-match { opacity:1; z-index:1; }
+.pn-member.alone.pm-match [data-pm-swatch] { outline:3px dashed var(--ink); }

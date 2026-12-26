@@ -86,7 +86,39 @@ function peopleToday(day) {
 }
 
 // A one-hop map keeps names legible at any team size. State is local to this tab.
-const PEOPLE_MAP = { network: false, center: "", peer: "", kind: "", page: 0 };
+const PEOPLE_MAP = { network: false, center: "", peer: "", kind: "", page: 0,
+  color: localStorage.getItem("people-map-color") || "person" };
+
+// Assign colors across the roster before filtering. Only the people drawn in
+// this view contribute to the legend, including the center on a paged map.
+function peopleMapColors(visible, isolated = false) {
+  const mode = PEOPLE_MAP.color;
+  const grouped = mode === "org" || mode === "team";
+  const group = x => String(x[mode] ?? "").trim();
+  const palette = ["#1765ad", "#ad4c08", "#007864", "#8746a8", "#af315f", "#516a10", "#226777", "#5e51bb"];
+  const keys = grouped ? [...new Set(PEOPLE.map(group).filter(Boolean))].sort() : [];
+  const groups = new Map(keys.map((key, i) => [key, {
+    label: mode === "org" ? ORGS[key]?.label || key : key,
+    color: palette[i] || `hsl(${(i * 137.508) % 360} 66% 32%)`, i, count: 0
+  }]));
+  groups.set("", { label: tr("所属未設定"), color: "#69717e", i: -1, count: 0 });
+  if (grouped) for (const x of visible) groups.get(group(x)).count++;
+  const options = [["person", "個人"], ["org", "組織・拠点"], ["team", "チーム"]];
+  const control = `<label>${tr("色分け")}<select data-pm-color>${options.map(([v, label]) =>
+    `<option value="${v}"${v === mode ? " selected" : ""}>${tr(label)}</option>`).join("")}</select></label>`;
+  const legend = grouped ? `<div class="pm-legend" role="group" aria-label="${tr("色分け")}">
+    ${[...groups.values()].filter(g => g.count).map(g =>
+      `<button type="button" data-pm-group="${g.i}" aria-pressed="false"><i aria-hidden="true" style="background:${g.color}"></i><span>${esc(g.label)}</span><b>${g.count}</b></button>`).join("")}
+    ${isolated ? `<span class="pm-unlinked"><i aria-hidden="true"></i>${tr("共通の記録なし")}</span>` : ""}
+  </div>` : "";
+  const label = x => grouped ? x.name + " · " + groups.get(group(x)).label : x.name;
+  const face = x => {
+    const g = grouped && groups.get(group(x));
+    const style = g ? `data-pm-swatch="${g.i}" style="background:${g.color}"` : `style="--h:${hue(x.key)}"`;
+    return `<span class="avatar" aria-hidden="true" ${style}>${initials(x.name)}</span><b>${esc(x.name)}</b>`;
+  };
+  return { control, legend, label, face };
+}
 function peopleMap(index, list) {
   const s = PEOPLE_MAP;
   const kinds = { task: "タスク", project: "大枠", team: "チーム", meeting: "会議・予定", talk: "話したこと" };
@@ -110,15 +142,15 @@ function peopleMap(index, list) {
   const batch = links.slice(s.page * 6, s.page * 6 + 6);
   const pair = batch.find(l => l.other.key === s.peer) || batch[0];
   s.peer = pair?.other.key || "";
+  const colors = peopleMapColors([center, ...batch.map(l => l.other)]);
   const tools = `<div class="pm-tools">${modes}
     <label>${tr("中心の人")}<select data-pm-center>${list.map(x => option(x.key, x.name, x === center)).join("")}</select></label>
-    ${filter}
+    ${filter}${colors.control}
     <span class="sub">${tr("つながり {0}人", { 0: links.length })}</span></div>`;
   const pager = pages < 2 ? "" : `<div class="pm-pager">
     <button class="btn sm" data-pm-page="-1" ${!s.page ? "disabled" : ""}>${tr("前へ")}</button>
     <span>${s.page + 1} / ${pages}</span>
     <button class="btn sm" data-pm-page="1" ${s.page + 1 === pages ? "disabled" : ""}>${tr("次へ")}</button></div>`;
-  const face = x => `<span class="avatar" aria-hidden="true" style="--h:${hue(x.key)}">${initials(x.name)}</span><b>${esc(x.name)}</b>`;
   const positions = [
     [], [[50, 15]], [[15, 50], [85, 50]], [[50, 14], [19, 79], [81, 79]],
     [[23, 17], [77, 17], [77, 83], [23, 83]],
@@ -133,12 +165,12 @@ function peopleMap(index, list) {
   }).join("");
   const nodes = batch.map((link, i) => {
     const [x, y] = positions[i];
-    return `<button class="pm-node" data-pm-peer="${esc(link.other.key)}" aria-pressed="${pair === link}" title="${esc(link.other.name)}"
-      style="left:${x}%;top:${y}%">${face(link.other)}<small>${tr(kinds[link.reasons[0].kind])}${link.reasons.length > 1 ? " +" + (link.reasons.length - 1) : ""}</small></button>`;
+    return `<button class="pm-node" data-pm-peer="${esc(link.other.key)}" aria-pressed="${pair === link}" title="${esc(colors.label(link.other))}" aria-label="${esc(colors.label(link.other))} · ${tr(kinds[link.reasons[0].kind])}"
+      style="left:${x}%;top:${y}%">${colors.face(link.other)}<small>${tr(kinds[link.reasons[0].kind])}${link.reasons.length > 1 ? " +" + (link.reasons.length - 1) : ""}</small></button>`;
   }).join("");
   const diagram = `<div class="pm-canvas">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${edges}</svg>
-    <button class="pm-node pm-root" data-person="${esc(center.key)}" title="${esc(center.name)}">${face(center)}</button>${nodes}</div>`;
+    <button class="pm-node pm-root" data-person="${esc(center.key)}" title="${esc(colors.label(center))}" aria-label="${esc(colors.label(center))}">${colors.face(center)}</button>${nodes}</div>`;
   const reason = r => {
     const text = `<small>${tr(kinds[r.kind])}</small><span>${esc(r.label)}</span>`;
     const attr = r.kind === "task" ? "data-open-task" : "data-open-proj";
@@ -150,7 +182,7 @@ function peopleMap(index, list) {
     <button class="btn sm" data-pm-move="${esc(pair.other.key)}">${tr("この人を中心にする")}</button>
     <div class="pm-records">${pair.reasons.map(reason).join("")}</div></section>` :
     `<div class="pm-detail">${DSUI.empty({ icon: I.users, title: tr("共通の記録がありません"), body: tr("中心の人や絞り込みを変えてみてください。") })}</div>`;
-  return `<section class="panel pm-map">${tools}<div class="pm-body"><div>${diagram}${pager}</div>${details}</div>
+  return `<section class="panel pm-map">${tools}${colors.legend}<div class="pm-body"><div>${diagram}${pager}</div>${details}</div>
     <div class="sub">${tr("周りの人や線を選ぶと、共通点がわかります。")} ${note}</div></section>`;
 }
 
@@ -160,10 +192,29 @@ function changePeopleMap(changes, focus) {
   document.querySelector(".pm-map " + focus)?.focus({ preventScroll: true });
 }
 document.addEventListener("change", e => {
+  if (e.target.matches("[data-pm-color]")) {
+    const color = e.target.value;
+    localStorage.setItem("people-map-color", color);
+    const old = document.querySelector(".pn-scroll");
+    const offset = old && [old.scrollLeft, old.scrollTop];
+    const { peer, page } = PEOPLE_MAP;
+    changePeopleMap({ color, peer, page }, "[data-pm-color]");
+    if (offset) document.querySelector(".pn-scroll")?.scrollTo(...offset);
+  }
   if (e.target.matches("[data-pm-center]")) changePeopleMap({ center: e.target.value }, "[data-pm-center]");
   if (e.target.matches("[data-pm-kind]")) changePeopleMap({ kind: e.target.value }, "[data-pm-kind]");
 });
 document.addEventListener("click", e => {
+  const group = e.target.closest("[data-pm-group]");
+  if (group) {
+    const map = group.closest(".pm-map");
+    const on = group.getAttribute("aria-pressed") !== "true";
+    for (const b of map.querySelectorAll("[data-pm-group]")) b.setAttribute("aria-pressed", String(on && b === group));
+    for (const icon of map.querySelectorAll("[data-pm-swatch]")) {
+      icon.parentElement.classList.toggle("pm-match", on && icon.dataset.pmSwatch === group.dataset.pmGroup);
+    }
+    return;
+  }
   const mode = e.target.closest("[data-pm-view]");
   if (mode) {
     const network = mode.dataset.pmView === "network";

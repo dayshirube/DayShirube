@@ -96,15 +96,16 @@ function peopleNetwork(index, list, modes, filter, note) {
   if (!active) s.highlight = "";
   const { width, height } = peopleNetworkLayout(nodes);
   const isolated = nodes.filter(n => !n.peers.size).length;
+  const colors = peopleMapColors(list, isolated > 0);
   const zoom = s.zoom || 1;
   const member = n => {
     const on = n === active;
     const dim = active && !on && !active.peers.has(n);
     const x = n.person;
-    const title = x.name + " · " + tr("つながり {0}人", { 0: n.peers.size });
+    const title = colors.label(x) + " · " + tr("つながり {0}人", { 0: n.peers.size });
     return `<button type="button" data-net-node="${esc(x.key)}" aria-pressed="${on}" title="${esc(title)}" aria-label="${esc(title)}"
       class="pn-member${dim ? " dim" : ""}${n.peers.size ? "" : " alone"}" style="left:${n.x}%;top:${n.y}%">
-      <span class="avatar" style="--h:${hue(x.key)}">${initials(x.name)}</span><b>${esc(x.name)}</b></button>`;
+      ${colors.face(x)}</button>`;
   };
   const pairAttrs = (a, b) => `data-net-a="${esc(a.person.key)}" data-net-b="${esc(b.person.key)}"`;
   const paths = [], hot = [];
@@ -126,7 +127,8 @@ function peopleNetwork(index, list, modes, filter, note) {
   const summary = tr("{0}人・{1}組・共通の記録なし {2}人", {0:nodes.length, 1:edges.length, 2:isolated});
   const zoomBtn = (icon, title, value, disabled) => `<button class="btn sm" aria-label="${title}" title="${title}" data-net-zoom="${value}" ${disabled ? "disabled" : ""}>${icon}</button>`;
   return `<section class="panel pm-map pn-map">
-    <div class="pm-tools">${modes}${filter}<label>${tr("メンバー")}<select data-net-select><option value="">${tr("全員")}</option>${choices}</select></label></div>
+    <div class="pm-tools">${modes}${filter}<label>${tr("メンバー")}<select data-net-select><option value="">${tr("全員")}</option>${choices}</select></label>${colors.control}</div>
+    ${colors.legend}
     <div class="pn-bar"><b>${summary}</b><div>
       ${zoomBtn(I.minus, tr("縮小"), -1, zoom <= 1)}
       ${zoomBtn(I.expand, tr("全体表示"), 0, zoom === 1)}
