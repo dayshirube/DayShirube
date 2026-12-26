@@ -13,7 +13,19 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
   await tap("newFile");
   await dlg.locator("[name=format]").selectOption("docx");
   await dlg.locator("[name=path]").fill("Report");
-  for(const name of names)await checkbox(name).check();
+  await checkbox(names[0]).check();
+  assert(!calls.includes("find_sources"));
+  if(process.env.FIND_SHOT)await dlg.screenshot({path:process.env.FIND_SHOT});
+  await tap("findSources");
+  await dlg.locator(".ahead-source-options small").first().waitFor();
+  assert(calls.includes("source_results") && !calls.includes("file_preview") && !calls.includes("execute"));
+  assert.match(await dlg.locator(".ahead-source-options").innerText(),/Rating/);
+  for(const name of names.slice(0,3))assert(await checkbox(name).isChecked());
+  assert(!await checkbox("demo.md").isChecked());
+  if(process.env.MATCH_SHOT)await dlg.screenshot({path:process.env.MATCH_SHOT});
+  await checkbox(names[2]).uncheck();
+  assert.equal(await dlg.locator(".ahead-source-title span").textContent(),"2 / 5");
+  for(const name of names.slice(2))await checkbox(name).check();
   assert.equal(await dlg.locator(".ahead-source-title span").textContent(),names.length+" / 5");
   if(media)assert(await checkbox("photo.jpg").isDisabled());
   if(process.env.SOURCE_SHOT && !media)await dlg.screenshot({path:process.env.SOURCE_SHOT});
@@ -32,9 +44,25 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
   await summaries.nth(1).click();
   assert.match(await dlg.innerText(),/S1.B2/);
   assert(!calls.includes("execute"));
+  await dlg.locator("[name=note]").fill("Offline test");
   await tap("changeSources");
   await selected();
+  if(!media){
+    const find=dlg.locator('[data-ahead="findSources"]');
+    const message=dlg.locator(".ahead-sources [role=status]");
+    const initial=await message.textContent();
+    await tap("findSources");
+    await page.waitForFunction(start=>{
+      const panel=document.querySelector(".ahead-sources");
+      return panel.querySelector("[role=status]").textContent!==start &&
+        !panel.querySelector('[data-ahead="findSources"]').disabled;
+    },initial);
+    assert(await find.isVisible());
+    await selected();
+    assert.equal(await dlg.locator("[name=source]:checked").count(),3);
+  }
   await tap("checkFile");
+  await dlg.locator("[name=note]").fill("");
   await tap("execute");
   await tap("reloadRun");
   await tap("retry");

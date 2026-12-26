@@ -884,3 +884,112 @@ class WorkAhead(TestCase):
             source.unlink()
             self.assertEqual(self.edit("review_file", id=key)["changedSources"], [1])
         media._expire()
+
+    def test_source_search_is_private_scoped_and_does_not_run_work(self):
+        import time
+        import work_office
+        docs = self.documents()
+        key = self.execution_idea()
+        (docs / "rating.xlsx").write_bytes(work_office.create(".xlsx", "Topic\tScore\nDemo\t4"))
+        (docs / "notes.md").write_text("Interview: ＤＥＭＯ opinions")
+        (docs / "other.md").write_text("Unrelated confidential content")
+        (docs / "demo.private.md").write_text("Secret")
+        (docs / "demo.html").write_text("Not supported")
+        (docs / "demo.txt").write_text("https://example.test")
+        (docs / "locked").mkdir()
+        (docs / "locked/demo.md").write_text("Not eligible")
+        (docs / "demo.md").symlink_to(docs / "notes.md")
+        before = self.path.read_bytes()
+        with patch.multiple(tasks, local_off=lambda _:False, net_quiet=lambda:False, _chat_has_slot=lambda _:True), \
+                patch.object(autonomy, "generate", return_value='{"terms":["Demo","Rating","demo"]}') as model:
+            token = self.edit("find_sources", id=key, note="Summarize evidence")["token"]
+            self.addCleanup(work.search._forget, token)
+            for _ in range(200):
+                result = self.edit("source_results", id=key, token=token)
+                if not result.get("pending"):
+                    break
+                time.sleep(.01)
+        model.assert_called_once()
+        agent, payload, prompt = model.call_args.args
+        self.assertEqual(agent, "codex")
+        self.assertEqual(set(payload), {"task", "material", "instructions"})
+        self.assertEqual(payload["instructions"], "Summarize evidence")
+        for hidden in ("rating.xlsx", "opinions", "confidential", str(self.root)):
+            self.assertNotIn(hidden, str(model.call_args))
+        self.assertTrue(result["partial"])
+        self.assertEqual(result["matches"], [dict(path="rating.xlsx", terms=["Demo", "Rating"]),
+                                             dict(path="notes.md", terms=["Demo"])])
+        self.assertEqual(before, self.path.read_bytes())
+        self.agent.assert_not_called()
+        with self.assertRaises(ValueError):
+            self.edit("source_results", id=key, token="bogus")
+        with self.assertRaises(ValueError):
+            work.search.result(("other", key, self.edit()["revision"]), token)
+
+    def test_source_search_requires_active_accepted_idea(self):
+        self.documents()
+        key = self.execution_idea()
+        with patch.object(autonomy, "generate") as model:
+            for note in ("[REDACTED]", "x"*601, 12):
+                with self.assertRaises(ValueError):
+                    self.edit("find_sources", id=key, note=note)
+            with self.assertRaises(ValueError):
+                work.editor(self.path, dict(action="find_sources", id=key, revision=self.edit()["revision"]),
+                            tasks.work_ahead_snapshot(self.now), self.now, True)
+            with self.assertRaises(ValueError):
+                self.edit("find_sources", id=key, revision="stale")
+            self.edit("undo_feedback", id=key)
+            with self.assertRaises(ValueError):
+                self.edit("find_sources", id=key)
+            model.assert_not_called()
+
+    def test_source_search_terms_limits_and_empty_results(self):
+        docs = self.documents()
+        for n in range(7):
+            (docs / f"商品{n}.txt").write_text("在庫リスト")
+        search = work.search
+        for raw in ({"terms":["../data"]}, {"terms":[{"path":"a.md"}]}, {"terms":["term"]*11},
+                    {"terms":["[REDACTED]"]}, {"path":"a.md"}):
+            with self.assertRaises(ValueError):
+                search.terms_from(json.dumps(raw))
+        documents = tasks.work_ahead_snapshot(self.now)["documents"]
+        self.assertEqual(search.match(documents, {"契約":"契約"})["matches"], [])
+        terms = search.terms_from('{"terms":["商品","在庫"]}')
+        self.assertEqual(len(search.match(documents, terms)["matches"]), 5)
+        with patch.object(search, "MAX_DOCS", 2):
+            limited = search.match(documents, terms)
+        self.assertTrue(limited["partial"])
+        self.assertEqual(len(limited["matches"]), 2)
+
+    def test_source_search_blocks_overlapping_calls_and_rejects_invalid_reply(self):
+        import threading
+        import time
+        self.documents()
+        key = self.execution_idea()
+        started = threading.Event()
+        release = threading.Event()
+
+        def wait_for_model(*args):
+            started.set()
+            release.wait(3)
+            return "invalid response"
+
+        with patch.multiple(tasks, local_off=lambda _:False, net_quiet=lambda:False, _chat_has_slot=lambda _:True), \
+                patch.object(autonomy, "generate", side_effect=wait_for_model) as model:
+            token = self.edit("find_sources", id=key)["token"]
+            try:
+                self.assertTrue(started.wait(2))
+                self.assertTrue(self.edit("source_results", id=key, token=token)["pending"])
+                with self.assertRaises(ValueError):
+                    self.edit("find_sources", id=key)
+            finally:
+                release.set()
+            for _ in range(200):
+                result = self.edit("source_results", id=key, token=token)
+                if not result.get("pending"):
+                    break
+                time.sleep(.01)
+            self.assertEqual(result, {"failed": True})
+            model.assert_called_once()
+            work.search._forget(token)
+        self.assertNotIn("execution", self.edit()["history"][0])

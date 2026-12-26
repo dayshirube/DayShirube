@@ -149,26 +149,30 @@ class Documents:
             path = item.get("path") if checked else item
             if not isinstance(path, str) or path in seen:
                 raise ValueError(SOURCE_ERROR)
-            ext = Path(path).suffix.lower()
-            if ext in media.FORMATS:
-                p = self.target("edit", path, source=True)
-                with p.open("rb") as stream:
-                    raw = stream.read(media.MAX_BYTES + 1)
-                version = hashlib.sha256(raw).hexdigest()
-                if checked and item.get("version") != version:
-                    raise ValueError(CHANGED)
-                text = media.read(raw, ext, version, LIMIT, deadline, validate_text)
-                file = dict(mode="edit", path=path, version=version, textVersion=core.stamp(text))
-                current = dict(file=file, original=text)
-            else:
-                current = self.preview("edit", path)
-            if checked and item != current["file"]:
-                raise ValueError(CHANGED)
-            if not current["original"].strip():
-                raise ValueError(SOURCE_ERROR)
+            current = self.source_preview(path, deadline, item if checked else None)
             seen.add(path)
             sources.append(current)
         return sources
+
+    def source_preview(self, path, deadline, expected=None):
+        ext = Path(path).suffix.lower()
+        if ext in media.FORMATS:
+            p = self.target("edit", path, source=True)
+            with p.open("rb") as stream:
+                raw = stream.read(media.MAX_BYTES + 1)
+            version = hashlib.sha256(raw).hexdigest()
+            if expected is not None and expected.get("version") != version:
+                raise ValueError(CHANGED)
+            text = media.read(raw, ext, version, LIMIT, deadline, validate_text)
+            file = dict(mode="edit", path=path, version=version, textVersion=core.stamp(text))
+            current = dict(file=file, original=text)
+        else:
+            current = self.preview("edit", path)
+        if expected is not None and expected != current["file"]:
+            raise ValueError(CHANGED)
+        if not current["original"].strip():
+            raise ValueError(SOURCE_ERROR)
+        return current
 
     def source_versions(self, sources, destination):
         """Check freshness for review without displaying any unconfirmed replacement text."""

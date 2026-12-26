@@ -8,6 +8,7 @@ def work_ahead_snapshot(now):
     off = holidays(profile)
     day = now.date()
     return dict(projects=load_projects(), language=load_ui()["language"], workday=is_workday(day, off),
+                search_ready=lambda agent: not local_off("routines") and not net_quiet() and _chat_has_slot(agent),
                 documents=Documents(DATA / "docs", doc_editable, doc_save_text, docs_invalidate, load_folders),
                 nudge=lambda t: waiting_info(t, day, off, profile)["nudge"])
 

@@ -141,6 +141,16 @@ with tempfile.TemporaryDirectory() as directory:
                                draft="• Check the demo unit and power supply.\n• Rehearse the main steps.\n• Prepare a backup." if english else
                                      "・実演用の商品と電源を確認する。\n・見せたい操作を順番に試す。\n・動かないときに見せる資料を用意する。"))
 
+    def simulate_search(agent, payload, prompt):
+        assert agent == "codex" and set(payload) == {"task", "material", "instructions"}
+        if payload["instructions"] == "Offline test":
+            return None
+        return json.dumps(dict(terms=["Rating", "Trial" if english else "体験"]))
+
+    import autonomy
+    autonomy.generate = simulate_search
+    tasks._chat_has_slot = lambda agent: True
+
     def simulate_work(req):
         result = work_editor(req)
         if req.get("action") in ("allow", "execute"):

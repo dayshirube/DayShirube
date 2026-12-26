@@ -20,6 +20,16 @@ Choose **Create a document** when reviewing the request. Select **File format** 
 
 When creating a document, select up to five **Source documents (optional)**. For example, combine feedback in Word, ratings in Excel and a PowerPoint demo. In your note, ask for a single report on ratings and improvements for the product team. You can also leave the selection empty.
 
+Choose **Find sources with AI** to have the AI suggest search terms and synonyms from the task title, draft and note. This uses one subscription request in addition to document creation. The AI receives no file names or document contents during the search.
+
+![Find sources with AI in the source picker](images/work-source-search.png)
+
+Your computer searches file names and text and shows the matching terms. It keeps your selections and checks suggested files up to five in total. Uncheck any you do not need or add others. Manual selection remains available if the search fails.
+
+![Suggested files with matching terms](images/work-source-matches.png)
+
+The search checks matching file names first, then recently modified files. It reads up to 50 files, including up to six PDFs or images. A notice appears if files were unreadable or the search reached a limit. Searching alone does not create or save a document.
+
 ![Reviewing Office sources and text recognized in a scanned PDF and an image](images/work-sources.png)
 
 Choose **Review** and expand each document to see the text the AI will receive. The numbers follow selection order and are available in history. Each source can contain up to 8,000 characters. Embedded Office images and formula cells are excluded. The original files stay unchanged.

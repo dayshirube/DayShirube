@@ -11,6 +11,7 @@ import work_discovery as discovery
 import work_ideas as ideas
 import work_execution as execution
 import work_files
+import work_source_search as search
 
 AUTOMATIC = ("discover", "idea")
 
@@ -109,11 +110,18 @@ def editor(path, req, view, now, paused):
     if action != "read":
         if req.get("revision") != core.stamp(data):
             raise ValueError(core.STALE)
-        if action in ("file_list", "file_preview", "review_file", "save_file"):
+        if action in ("file_list", "file_preview", "review_file", "save_file", "find_sources", "source_results"):
             entry = history.get(req.get("id"))
             if not entry or not execution.accepted(entry) or entry["rule"]["project"] not in groups(view["projects"]):
                 raise ValueError(core.STALE)
             docs = view["documents"]
+            if action in ("find_sources", "source_results"):
+                if paused:
+                    raise ValueError(core.STALE)
+                scope = (str(path), req["id"], req["revision"])
+                if action == "source_results":
+                    return search.result(scope, req.get("token"))
+                return search.start(scope, entry, req.get("note", ""), view)
             if action == "file_list":
                 return dict(files=docs.choices(sources=req.get("purpose") == "source"),
                             sourceLimit=work_files.SOURCE_LIMIT)

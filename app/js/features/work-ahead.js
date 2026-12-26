@@ -25,6 +25,61 @@
   const button = (id,title,main=false) => `<button type="button" class="btn sm${main?" primary":""}" data-ahead="${id}">${tr(title)}</button>`;
   const submit = title => `<button type="submit" class="btn primary">${tr(title)}</button>`;
 
+  // Search has its own lifetime. Leaving the picker must never replace the next screen.
+  function bindSourceSearch(picker,boxes,selected,limit,filter,update,request) {
+    const panel=picker.parentElement,find=panel.querySelector('[data-ahead="findSources"]');
+    const status=panel.querySelector('[role="status"]');
+    const touched=new Set();
+    picker.addEventListener("change",e=>touched.add(e.target.value));
+    const live=()=>picker.isConnected && picker.closest("dialog")?.open;
+    const wait=()=>new Promise(resolve=>setTimeout(resolve,800));
+    return async ()=>{
+      if(find.disabled)return;
+      find.dataset.running="1";
+      find.disabled=true;
+      touched.clear();
+      status.textContent=tr("参照資料を検索中…");
+      try {
+        const {token}=await send({...request,action:"find_sources"});
+        let result;
+        const until=Date.now()+120000;
+        do {
+          await wait();
+          if(!live())return;
+          result=await send({action:"source_results",token,id:request.id,revision:request.revision});
+          if(!live())return;
+        } while(result.pending && Date.now()<until);
+        if(!Array.isArray(result.matches))throw new Error();
+        const byName=new Map(boxes.map(box=>[box.value,box]));
+        const rows=[];
+        for(const {path,terms} of result.matches){
+          const box=byName.get(path);
+          if(!box)continue;
+          const row=box.parentElement,reason=document.createElement("small");
+          reason.textContent=tr("一致した言葉")+" · "+terms.join(" / ");
+          row.querySelector("span").append(document.createElement("br"),reason);
+          rows.push(row);
+          if(selected.size<limit && !touched.has(path)){
+            selected.add(path);
+            box.checked=true;
+          }
+        }
+        if(filter)filter.value="";
+        const checked=[...selected].map(name=>byName.get(name).parentElement);
+        picker.prepend(...new Set([...checked,...rows]));
+        picker.scrollTop=0;
+        status.textContent=tr(rows.length?"候補を上に表示しました。選択内容を確認してください。":"一致する資料がありません。");
+        if(result.partial)status.textContent+=" "+tr("一部の資料は検索できませんでした。");
+        find.remove();
+        update();
+      } catch(ex) {
+        status.textContent=tr("検索できませんでした。手動で選べます。");
+        delete find.dataset.running;
+        update();
+      }
+    };
+  }
+
   class WorkAhead extends HTMLElement {
     connectedCallback() {
       this.onclick=e=>{
@@ -296,6 +351,9 @@
             ${creating && (files.length||selected.size)?`<section class="ahead-sources">
               <div class="ahead-source-title"><strong>${tr("参照資料（任意）")}</strong><span aria-live="polite"></span></div>
               <small>${tr("複数選ぶと、内容をまとめて新しい資料を作ります。")} ${tr("PDF・PNG・JPEGは文字のみ参照できます。")}</small>
+              <div class="qr-row"><div><small role="status">${tr("題名・下書き・補足だけをAIに渡し、定額枠で1回検索します。候補は空き枠に追加します。")}</small></div>
+                ${button("findSources","AIに資料を探してもらう")}
+              </div>
               ${files.length>6?`<input class="ds-input" type="search" name="filter" aria-label="${tr("ファイル名で絞り込む")}" placeholder="${tr("ファイル名で絞り込む")}">`:""}
               <div class="ahead-source-options">${[...new Set([...selected,...files])].map(name=>`<label>
                 <input type="checkbox" name="source" value="${esc(name)}" ${selected.has(name)?"checked":""}>
@@ -307,7 +365,9 @@
           const picker=body.querySelector(".ahead-source-options");
           if(picker){
             const boxes=[...picker.querySelectorAll("input")],filter=form.elements.filter;
+            const find=body.querySelector('[data-ahead="findSources"]');
             const update=()=>{
+              find.disabled=find.dataset.running==="1" || selected.size>=sourceLimit;
               const term=filter?.value.trim().toLowerCase()||"";
               body.querySelector(".ahead-source-title span").textContent=selected.size+" / "+sourceLimit;
               for(const box of boxes){
@@ -320,6 +380,8 @@
               else selected.delete(target.value);
               update();
             };
+            handlers.findSources=bindSourceSearch(picker,boxes,selected,sourceLimit,filter,update,
+              {id,revision:data.revision,note:current});
             if(filter)filter.oninput=update;
             update();
           }
