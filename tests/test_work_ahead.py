@@ -265,3 +265,110 @@ class WorkAhead(TestCase):
         self.assertFalse(self.tick())
         self.assertFalse(self.edit()["results"])
         self.agent.assert_called_once()
+
+    def discovery_draft(self, index=3):
+        self.allow(kind="discover", workdays=False)
+        self.agent.return_value = self.pick(index, draft="Private previous draft", why="Past decision")
+        self.assertTrue(self.tick())
+        return self.edit()["results"][0]["id"]
+
+    def test_explicit_feedback_is_scoped_and_changes_ranking_and_generation(self):
+        key = self.discovery_draft()
+        self.projects[0]["tasks"].extend([
+            task("QA-5", status="doing"), task("QA-6", priority="high"),
+            task("QA-7", due="2026-11-07")])
+        rule, = self.edit()["jobs"]
+        def order():
+            rows = work.selected(rule, tasks.work_ahead_snapshot(self.now), self.now.date(), autonomy.read(self.path))
+            return [r["id"] for r in rows]
+        self.assertLess(order().index("QA-6"), order().index("QA-5"))
+        view = self.edit("feedback", id=key, vote="accept")
+        self.assertEqual(view["results"], [])
+        self.assertEqual(view["history"][0]["text"], "Private previous draft")
+        self.assertEqual(set(self.edit(summary=True)), {"jobs", "results"})
+        self.assertEqual(view["profiles"][0]["cues"], {"doing":[1,0]})
+        self.assertEqual(view["profiles"][0]["formats"], {"questions":[1,0]})
+        self.assertLess(order().index("QA-5"), order().index("QA-6"))
+        self.assertEqual(order()[0], "QA-1")
+        self.assertFalse(self.tick())
+        self.now += timedelta(days=1)
+        self.agent.side_effect = work.generate
+        with patch.object(autonomy, "generate", return_value=self.pick(1)) as model:
+            self.assertTrue(self.tick())
+            agent, payload, prompt = model.call_args.args
+            self.assertEqual(list(payload), ["day","tasks"])
+            self.assertIn('"questions": "prefer"', prompt)
+            self.assertIn('"doing": "prefer"', prompt)
+            for value in ("Past decision", "Private previous draft", key, "accept"):
+                self.assertNotIn(value, str(model.call_args))
+        other = view["groups"][1]
+        self.assertFalse(work_discovery.profile(autonomy.read(self.path), other)["ids"])
+
+    def test_reasons_undo_and_reset_without_losing_saved_text(self):
+        key = self.discovery_draft()
+        for vote, cues, formats in (
+                ("reject_task", {"doing":[0,1]}, {}),
+                ("reject_format", {}, {"questions":[0,1]}),
+                ("reject", {"doing":[0,1]}, {"questions":[0,1]})):
+            result = self.edit("feedback", id=key, vote=vote)
+            profile, = result["profiles"]
+            self.assertEqual(profile["cues"], cues)
+            self.assertEqual(profile["formats"], formats)
+            hints = work_discovery.hints(profile, [{"cue":"doing"}])
+            self.assertTrue(all(x == "less" for d in hints.values() for x in d.values()))
+            with self.assertRaises(ValueError):
+                self.edit("feedback", id=key, vote="accept")
+            result = self.edit("undo_feedback", id=key)
+            self.assertFalse(result["profiles"])
+            self.assertEqual(result["results"][0]["id"], key)
+        self.edit("feedback", id=key, vote="accept")
+        self.edit("reset_feedback", project=self.args["project"])
+        current = self.edit()
+        self.assertEqual(current["history"][0]["text"], "Private previous draft")
+        self.assertFalse(current["profiles"][0]["ids"])
+        self.assertFalse(current["profiles"][0]["cues"])
+        self.assertFalse(current["profiles"][0]["formats"])
+
+    def test_stale_or_non_discovery_drafts_are_not_learning_signals(self):
+        self.allow()
+        self.assertTrue(self.tick())
+        manual = self.edit()["results"][0]["id"]
+        with self.assertRaises(ValueError):
+            self.edit("feedback", id=manual, vote="accept")
+        self.edit("dismiss", id=manual)
+        self.assertFalse(self.edit()["profiles"])
+        key = self.discovery_draft()
+        for fields in (dict(vote="unknown"), dict(vote="accept",revision="old")):
+            with self.assertRaises(ValueError):
+                self.edit("feedback", id=key, **fields)
+        self.other["status"] = "done"
+        with self.assertRaises(ValueError):
+            self.edit("feedback", id=key, vote="reject")
+        self.assertFalse(self.edit()["history"])
+        self.assertEqual(self.edit()["results"][0]["id"], key)
+
+    def test_preferences_only_use_recent_votes_and_never_demote_urgent_work(self):
+        group = self.args["project"]
+        history = {str(i):dict(rule=dict(project=group), vote="accept" if i == 0 else "reject",
+                               format="questions", rows=[dict(cue="tomorrow")]) for i in range(21)}
+        stats = work_discovery.profile({"history":history}, group)
+        self.assertEqual(stats["formats"], {"questions":[0,20]})
+        self.assertFalse(stats["cues"])
+        self.assertNotIn("0", stats["ids"])
+        stats["cues"]["doing"] = [20,0]
+        rows = [dict(id=str(i), title=c, cue=c, due="", status="doing")
+                for i,c in enumerate(reversed(work_discovery.ORDER))]
+        shortlist = work_discovery.shortlist(rows, {}, "x", 6, stats)
+        self.assertEqual([r["cue"] for r in shortlist[:3]], ["overdue","today","tomorrow"])
+
+    def test_reset_during_generation_discards_the_outdated_answer(self):
+        key = self.discovery_draft()
+        self.edit("feedback", id=key, vote="accept")
+        self.now += timedelta(days=1)
+        def reset(job):
+            self.edit("reset_feedback", project=self.args["project"])
+            return self.pick(1)
+        self.agent.side_effect = reset
+        self.assertFalse(self.tick())
+        self.assertFalse(self.edit()["results"])
+        self.assertEqual(self.edit()["jobs"][0]["state"], "changed")

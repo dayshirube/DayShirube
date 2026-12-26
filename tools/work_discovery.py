@@ -13,6 +13,52 @@ KINDS = ("plan", "checklist", "questions", "message")
 ORDER = ("overdue", "today", "tomorrow", "followup", "week", "next", "high", "doing", "todo")
 
 
+WINDOW = 20
+URGENT = ("overdue", "today", "tomorrow")
+VOTES = ("accept", "reject_task", "reject_format", "reject")
+
+
+def profile(data, project):
+    """Recompute from explicit choices so undo and reset have immediate effect."""
+    selected = []
+    for key, entry in reversed(list(data.get("history", {}).items())):
+        if entry["rule"]["project"] == project and entry.get("learn", True):
+            selected.append((key, entry))
+            if len(selected) == WINDOW:
+                break
+    cues, formats = {}, {}
+    for _, entry in selected:
+        vote = entry["vote"]
+        cue, kind = entry["rows"][0]["cue"], entry["format"]
+        if vote not in VOTES or cue not in ORDER or kind not in KINDS:
+            continue
+        positive = vote == "accept"
+        if vote != "reject_format" and cue not in URGENT:
+            cues.setdefault(cue, [0, 0])[0 if positive else 1] += 1
+        if vote != "reject_task":
+            formats.setdefault(kind, [0, 0])[0 if positive else 1] += 1
+    return dict(cues=cues, formats=formats, ids=[k for k, _ in selected])
+
+
+def score(counts):
+    yes, no = counts
+    return (yes - no) / (yes + no + 2)
+
+
+def hints(stats, rows):
+    """Only fixed vocabulary goes to the assistant, never prior drafts or counts."""
+    current = {r["cue"] for r in rows}
+    hints = {}
+    for field, keys in (("cues", ORDER), ("formats", KINDS)):
+        for key in keys:
+            if field == "cues" and (key in URGENT or key not in current):
+                continue
+            weight = score(stats[field].get(key, (0, 0)))
+            if weight:
+                hints.setdefault(field, {})[key] = "prefer" if weight > 0 else "less"
+    return hints
+
+
 def signal(t, view, day, due):
     if t.get("start") and str(t["start"]) > str(day):
         return None
@@ -61,11 +107,19 @@ def identity(row):
     return core.stamp([row[k] for k in ("title", "status", "due", "cue")])
 
 
-def shortlist(rows, data, grant, limit):
+def shortlist(rows, data, grant, limit, stats):
     seen = data.get("seen", {}).get(grant, {})
     pending = {r["id"] for d in data.get("drafts", {}).values() for r in d["rows"]}
     eligible = [r for r in rows if r["id"] not in pending and seen.get(r["id"]) != identity(r)]
-    eligible.sort(key=lambda r:(ORDER.index(r["cue"]), r["due"] or "9999", r["id"]))
+
+    def rank(row):
+        cue = row["cue"]
+        weight = score(stats["cues"].get(cue, (0, 0)))
+        # Keep the three urgent buckets first. Within a cue, deadlines still win.
+        return (cue not in URGENT, ORDER.index(cue) - 3 * weight, -weight,
+                row["due"] or "9999", row["id"])
+
+    eligible.sort(key=rank)
     # Give different situations a place before filling the rest in urgency order.
     first = {}
     for row in eligible:
@@ -90,6 +144,12 @@ def generate(job):
         "usable plain text for just that task (<=1000 characters). Do not mention other candidates. "
         "Do not invent facts, names, dates, numbers or actions taken. No tools or links. Language: "
         + job.source["language"])
+    preferences = job.source.get("preferences")
+    if preferences:
+        prompt += (
+            ". If candidates are similarly useful, favor the indicated signals and draft formats. "
+            "Less preferred options are still allowed. Never downgrade imminent or overdue commitments. "
+            "Do not mention preferences or history. " + json.dumps(preferences, sort_keys=True))
     return core.generate(job.rule["agent"], payload, prompt)
 
 

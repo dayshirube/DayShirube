@@ -57,6 +57,14 @@ At most once a day after the chosen time on this computer, AI compares up to six
 
 Open the task title on Today to see the assistant’s reasoning, draft and source. It can prepare a work plan, checklist, questions or message. It never sends a draft to anyone. **Stop** prevents further preparation and keeps existing drafts.
 
+**Accept draft** helps the assistant learn which tasks and formats you prefer. For **Reject draft**, choose the task, the format, or both. For example, if you liked the task but did not need a message, choose **Wrong draft format**. Copying or discarding a draft has no effect on preferences.
+
+![Acceptances and rejections by task signal and draft format](images/work-preferences.png)
+
+**Preferences and history** shows trends from your last 20 decisions for this project. Preferences never lower the priority of tasks overdue or due by tomorrow. Decisions and drafts stay on this PC. AI receives candidate details and preference trends on future runs.
+
+Use **Open** in the history to copy an accepted draft. **Undo decision** returns it to pending drafts. **Reset preferences** keeps your history and drafts and starts learning again with your next decision.
+
 ### Prepare for a meeting in advance
 
 On your computer, open Today in work mode and turn editing on. Open **Prepare a meeting** (or **List** if a draft is showing). Choose **Set up AI prep** for a meeting, then choose the project, assistant, lead time, minutes per demo and minimum Q&A time. Nothing runs until you select **Allow AI prep**. For a weekly meeting you can also choose to repeat it.

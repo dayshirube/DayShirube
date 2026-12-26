@@ -36,7 +36,7 @@ def selected(rule, view, day, data=None):
         pool = discovery.pool(project, counts, view, day)
         if data is None:  # Validating a saved choice, independent of the other candidates.
             return pool
-        return discovery.shortlist(pool, data, rule.get("grant"), LIMIT)
+        return discovery.shortlist(pool, data, rule.get("grant"), LIMIT, discovery.profile(data, group))
     rows = []
     for t in project["tasks"]:
         if not t.get("id") or counts[t["id"]] != 1 or not t.get("title") or t.get("inbox"):
@@ -87,6 +87,14 @@ def editor(path, req, view, now, paused):
     drafts = data.setdefault("drafts", {})
     action = req["action"]
     day = now.date()
+    history = data.get("history", {})
+
+    def valid(d):
+        current = selected(d["rule"], view, day)
+        if d["rule"]["kind"] == "discover":
+            return len(d["rows"]) == 1 and d["rows"][0] in current
+        return current == d["rows"]
+
     if action != "read":
         if req.get("revision") != core.stamp(data):
             raise ValueError(core.STALE)
@@ -105,6 +113,26 @@ def editor(path, req, view, now, paused):
         elif action == "stop" and req.get("id") in rules:
             del rules[req["id"]]
             data.get("seen", {}).pop(req["id"], None)
+        elif action == "feedback" and req.get("id") in drafts:
+            key, vote = req["id"], req.get("vote")
+            d = drafts[key]
+            if (d["rule"]["kind"] != "discover" or vote not in discovery.VOTES or key in history
+                    or d.get("format") not in discovery.KINDS or not valid(d)):
+                raise ValueError(core.STALE)
+            history[key] = dict(drafts.pop(key), vote=vote, decided=now.isoformat(timespec="microseconds"))
+            data["history"] = history
+        elif action == "undo_feedback" and req.get("id") in history:
+            key = req["id"]
+            if key in drafts or len(drafts) >= MAX_PENDING:
+                raise ValueError("未確認の案が4件あります。確認するまで新しい準備を待ちます。")
+            record = history.pop(key)
+            drafts[key] = {k:v for k,v in record.items() if k not in ("vote", "decided", "learn")}
+        elif action == "reset_feedback":
+            affected = [h for h in history.values() if h["rule"]["project"] == req.get("project")]
+            if not affected:
+                raise ValueError(core.STALE)
+            for entry in affected:
+                entry["learn"] = False
         elif action == "dismiss" and req.get("id") in drafts:
             del drafts[req["id"]]
         else:
@@ -132,15 +160,15 @@ def editor(path, req, view, now, paused):
             elif rule.get("last") == core.stamp(current):
                 state = "unchanged"
         jobs.append(dict(rule, state=state))
-    def valid(d):
-        current = selected(d["rule"], view, day)
-        if d["rule"]["kind"] == "discover":
-            return len(d["rows"]) == 1 and d["rows"][0] in current
-        return current == d["rows"]
-
     results = [dict(d, id=k, valid=valid(d))
                for k, d in reversed(list(drafts.items()))]
+    if action == "read" and req.get("summary") is True:
+        return dict(jobs=jobs, results=results)
+    projects = {core.stamp(entry["rule"]["project"]):entry["rule"]["project"] for entry in history.values()}
+    profiles = [dict(project=p, **discovery.profile(data, p)) for p in projects.values()]
+    decisions = [dict(entry, id=key) for key, entry in reversed(list(history.items()))]
     return dict(revision=core.stamp(data), groups=groups(view["projects"]), jobs=jobs, results=results,
+                history=decisions, profiles=profiles,
                 paused=paused, full=len(drafts) >= MAX_PENDING)
 
 
@@ -177,8 +205,11 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
             rows = selected(rule, view, now.date(), data)
             if not rows or rule.get("last") == core.stamp(rows):
                 continue
-            yield core.Job(slot(rule, now.date()), str(now.date()), rule,
-                           dict(rows=rows, language=view["language"]))
+            source = dict(rows=rows, language=view["language"])
+            if rule["kind"] == "discover":
+                stats = discovery.profile(data, rule["project"])
+                source.update(preferences=discovery.hints(stats, rows), feedback=core.stamp(stats))
+            yield core.Job(slot(rule, now.date()), str(now.date()), rule, source)
 
     def prepare(job):
         from secrets_vault import redact

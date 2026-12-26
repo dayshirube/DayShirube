@@ -12,6 +12,9 @@
   const cues = {overdue:"期限超過",today:"今日が期限",tomorrow:"明日が期限",week:"7日以内に期限",
     followup:"催促の候補",next:"次にやる仕事",high:"優先度 高",doing:"進行中",todo:"未着手"};
   const formats = {message:"連絡文の下書き",plan:"作業の段取り",questions:"確認したいこと",checklist:"チェックリスト"};
+  const votes = {accept:"案を採用",reject_task:"仕事の選び方が合わない",reject_format:"下書きの形式が合わない",reject:"どちらも合わない"};
+  const sameGroup = (a,b) => a.id===b.id && a.file===b.file && a.name===b.name;
+  const notice = "判断はこのPCに保存し、同じ大枠の次の提案に反映します。AIには好みの傾向だけを伝えます。";
   const states = {todo:"未着手",doing:"進行中",waiting:"待ち",done:"完了"};
   const facts = t => [...new Set([tr(states[t.status]),t.cue && tr(cues[t.cue]),t.due].filter(Boolean))].join(" · ");
   const rows = items => items.map(t=>`<div class="qr-row"><div><small>${esc(t.id+" · "+facts(t))}</small>${esc(t.title)}</div></div>`).join("");
@@ -30,7 +33,7 @@
     async refresh() {
       const generation=this.generation;
       try {
-        const data=await send({action:"read"});
+        const data=await send({action:"read",summary:true});
         if(this.isConnected && this.generation===generation) this.update(data);
       } catch {
         if(this.isConnected && this.generation===generation) this.innerHTML=button("list","業務の先回り");
@@ -98,13 +101,18 @@
         return `<div class="qr-row"><div><small>${esc(label(j))}</small>${esc(j.brief||tr(examples[j.kind]))}
           <small>${tr(j.workdays?"営業日のみ":"毎日")} · ${esc(j.at)} · ${tr(statuses[j.state])}</small></div>${button("stop"+i,"停止する")}</div>`;
       }).join("");
+      const profiles=data.profiles.filter(p=>inScope(p.project)).map(({project},i)=>{
+        actions["learning"+i]=()=>learning(project);
+        return `<div class="qr-row"><div>${esc(project.name)}</div>${button("learning"+i,"好みと履歴")}</div>`;
+      }).join("");
       const canAdd=data.groups.some(inScope);
       show(tr("条件に合う仕事があれば、AIが下書きを用意します。"),
         (data.paused?`<strong>${tr("一時停止中")}</strong>`:"")+
         (data.full?`<p>${tr("未確認の案が4件あります。確認するまで新しい準備を待ちます。")}</p>`:"")+
         (results?`<section><strong>${tr("AIの下書き")}</strong>${results}</section>`:"")+
         (jobs?`<section><strong>${tr("設定")}</strong>${jobs}</section>`:"")+
-        (!jobs && !results?`<section>${Object.keys(scopes).filter(k=>k!=="discover").map(k=>`<div class="qr-row"><div><small>${tr(scopes[k])}</small>${tr(examples[k])}</div></div>`).join("")}</section>`:"")+
+        profiles+
+        (!jobs && !results && !profiles?`<section>${Object.keys(scopes).filter(k=>k!=="discover").map(k=>`<div class="qr-row"><div><small>${tr(scopes[k])}</small>${tr(examples[k])}</div></div>`).join("")}</section>`:"")+
         (!canAdd?`<p>${tr("対象なし")}</p>`:""),canAdd?button("add","追加")+button("discover","AIに仕事を探してもらう",true):"",actions);
     }
     function edit(previous,discover=false) {
@@ -147,21 +155,60 @@
         <div>${tr(rule.workdays?"営業日のみ":"毎日")} · ${esc(rule.at)}</div>
         <p>${tr(rule.kind==="discover"?"指定時刻以降に1日1回まで。今後もこの大枠から最大6件の題名・状態・約束の期限と候補になった理由をAIに渡します。":"指定時刻以降に1日1回まで。条件に合う最大6件の題名・状態・約束の期限と依頼文をAIに渡します。")}</p>
         <p>${tr("定額プランの利用枠を使います。自動送信やタスク変更はしません。")}</p>
+        ${rule.kind==="discover"?`<p>${tr(notice)}</p>`:""}
         <strong>${tr("今の対象")}</strong>${rows(p.rows)||tr("対象なし")}`,
         button("edit","条件を変える")+button("allow","先回りを許可",true),
         {edit:()=>edit(rule),allow:()=>request({action:"allow",...rule,preview:p.preview})});
     }
+    function learning(project) {
+      const profile=data.profiles.find(p=>sameGroup(p.project,project));
+      if(!profile)return list();
+      const actions={reset:()=>show(project.name,`<p>${tr("この大枠の好みをリセットします。判断の履歴と下書きは残ります。")}</p>`,
+        button("back","戻る")+button("resetConfirm","好みをリセット",true),
+        {back:()=>learning(project),resetConfirm:()=>request({action:"reset_feedback",project},()=>learning(project))})};
+      const trends=(counts,labels)=>Object.entries(counts).map(([key,[yes,no]])=>
+        `<div class="qr-row"><div>${tr(labels[key])}<small>${tr("案を採用")} · ${yes}　${tr("案を却下")} · ${no}</small></div>
+          <b>${tr(yes===no?"中立":yes>no?"優先する":"控えめにする")}</b></div>`).join("");
+      const recent=data.history.filter(d=>sameGroup(d.rule.project,project)).map((d,i)=>{
+        actions["past"+i]=()=>review(d);
+        return `<div class="qr-row"><div><small>${esc(d.decided.slice(0,10))} · ${tr(votes[d.vote])}
+          ${profile.ids.includes(d.id)?"":" · "+tr("学習対象外")}</small>${esc(d.rows[0].title)}</div>${button("past"+i,"開く")}</div>`;
+      }).join("");
+      show(project.name+" · "+tr("好みと履歴"),`<section class="ahead-trends">
+        <strong>${tr("学習中の判断")} · ${profile.ids.length} / 20</strong>
+        <p>${tr("直近20件を反映します。明日までの期限は常に優先します。")}</p>
+        ${trends(profile.cues,cues)}${trends(profile.formats,formats)}</section>
+        <section><strong>${tr("判断の履歴")}</strong>${recent}</section>`,
+        button("list","一覧")+(profile.ids.length?button("reset","好みをリセット"):""),actions);
+    }
     function review(d) {
       const actions={dismiss:()=>request({action:"dismiss",id:d.id}),copy:()=>copyText(d.text,tr("コピーしました"))};
-      show(label(d.rule),`${!d.valid?`<p class="ahead-warning">${tr("元の仕事が変わりました。内容を見直してください。")}</p>`:""}
+      const project=d.rule.project, canVote=d.valid && d.rule.kind==="discover";
+      const decide=vote=>request({action:"feedback",id:d.id,vote},()=>learning(project));
+      actions.accept=()=>decide("accept");
+      actions.reject=()=>{
+        const choices={back:()=>review(d)};
+        const reasons=["reject_task","reject_format","reject"].map(vote=>{
+          choices[vote]=()=>decide(vote);
+          return button(vote,votes[vote]);
+        }).join("");
+        show(tr("案を却下"),`<strong>${esc(d.rows[0].title)}</strong><p>${tr(notice)}</p>
+          <section>${reasons}</section>`,button("back","戻る"),choices);
+      };
+      actions.back=()=>learning(project);
+      actions.undo=()=>request({action:"undo_feedback",id:d.id},()=>review(data.results.find(item=>item.id===d.id)));
+      show(label(d.rule),`${d.vote?`<strong>${esc(d.decided.slice(0,10))} · ${tr(votes[d.vote])}</strong>`:!d.valid?`<p class="ahead-warning">${tr("元の仕事が変わりました。内容を見直してください。")}</p>`:""}
         ${d.format?`<section class="discovery-reason">
           <small>${esc(facts(d.rows[0]))}</small><strong>${esc(d.rows[0].title)}</strong>
           <div><b>${tr("AIが選んだ理由")}</b><p>${esc(d.why)}</p></div>
         </section><strong>${tr(formats[d.format])}</strong>`:`<strong>${esc(d.rule.brief||tr(examples[d.rule.kind]))}</strong>`}
 
         <div class="ahead-draft">${esc(d.text)}</div>
-        <details><summary>${tr("元の記録")} · ${d.rows.length}</summary>${rows(d.rows)}</details>`,
-        button("list","一覧")+button("dismiss","案を破棄")+(d.valid?button("copy","コピー",true):""),actions);
+        <details><summary>${tr("元の記録")} · ${d.rows.length}</summary>${rows(d.rows)}</details>
+        ${canVote?`<div class="qr-row"><div><small>${tr(notice)}</small></div>
+          ${button("reject","案を却下")}${button("accept","案を採用",true)}</div>`:""}`,
+        d.vote?button("back","好みと履歴")+button("undo","判断を取り消す")+(d.vote==="accept"?button("copy","コピー"):""):
+          button("list","一覧")+button("dismiss","案を破棄")+(d.valid?button("copy","コピー",!canVote):""),actions);
     }
     form.onsubmit=e=>{e.preventDefault();if(!busy)handlers.submit?.();};
     form.onclick=e=>{
